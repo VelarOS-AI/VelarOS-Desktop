@@ -34,7 +34,7 @@
     "@types/ws": "8.18.1",
     "@typescript-eslint/eslint-plugin": "^8.59.3",
     "@typescript-eslint/parser": "^8.59.3",
-    "@velaros-ai/arch-guard": "^0.1.0",
+    "@velaros-ai/arch-guard": "^0.2.0",
     "@velaros/arch-guard-velaros": "workspace:*",
     "@vitejs/plugin-react": "^4.3.0",
     "bun-types": "^1.3.13",

@@ -1,10 +1,8 @@
 import { type CheckReportSection, defineCheck } from '@velaros-ai/arch-guard'
+import { CodeStyleFixPhase, collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, walk } from '@velaros-ai/arch-guard/checks/code-style'
 import type { FixContext } from '@velaros-ai/arch-guard/plugin'
 import { replaceModuleSpecifierLiterals } from '@velaros-ai/arch-guard/plugin'
 import ts from 'typescript'
-
-import { collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, walk } from './_shared'
-import { VelarosCodeStyleFixPhase } from './fixPhases'
 
 /** 权威的 JSON 「plain object」读取器 —— 唯一定义克隆入口。 */
 const CanonicalUnknownJsonRecordFile = 'packages/core/src/utils/unknownJsonRecord.ts'
@@ -155,7 +153,7 @@ function reportReadStringNullishChains(
     fingerprintInput: `${relativePath}::prefer-read-first-string`,
     suggestion:
       'Use `readFirstString(record?.field, fallback?.field)` for multi-field string fallbacks.',
-    fixPhase: VelarosCodeStyleFixPhase.preferReadFirstString,
+    fixPhase: CodeStyleFixPhase.preferReadFirstString,
     fixStartOffset: firstPlan.node.getStart(sourceFile),
     applyFix: fixReadStringNullishChains(relativePath, sourceFile, importInfo, plans),
   })

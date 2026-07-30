@@ -1,8 +1,7 @@
 import { defineCheck } from '@velaros-ai/arch-guard'
+import { getCachedSourceFile, lineOf, toRelative, walk } from '@velaros-ai/arch-guard/checks/code-style'
 import { deleteLineAt } from '@velaros-ai/arch-guard/plugin'
 import ts from 'typescript'
-
-import { getCachedSourceFile, lineOf, toRelative, walk } from './_shared'
 
 const Specifiers = new Set(['@velaros-ai/core/extensions', '@shared/extensions'])
 

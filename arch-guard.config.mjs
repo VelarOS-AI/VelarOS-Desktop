@@ -6,7 +6,8 @@ import velaros from '@velaros/arch-guard-velaros'
  * VelarOS Desktop 仓库的 arch-guard 配置入口。
  *
  * 一行 plugin 接管全部检查：
- *   - velaros/code-style/*（拆自旧的 monolithic code-style-guardrails，并包含单属性条件 spread 等项目代码风格规则）
+ *   - code-style/*（公开包 @velaros-ai/arch-guard/checks/code-style 的语言级通用族，37 条）
+ *   - velaros/code-style/*（本仓专属族 7 条：前后端强转风格、unknown JSON 单源、注入式全局、i18n 文案、ToolContext、AppError、extensions 装载）
  *   - 4 条原生 velaros 架构规则（model provider bindings、centralized runtime config、shared-core single source、renderer styles）
  *   - 5 条剩余 velaros legacy 业务规则（IPC、source layer boundaries、object assembly、renderer registries、publishable package boundaries）
  *   - docs / i18n / comments / packages 等 VelarOS-hosted 策略型 checks
@@ -29,7 +30,7 @@ import velaros from '@velaros/arch-guard-velaros'
  *
  * 按需关闭某条 check：
  *   rules: {
- *     'velaros/code-style/forbid-raw-timers':   { severity: 'warning' },  // 降级
+ *     'code-style/forbid-raw-timers':   { severity: 'warning' },  // 降级
  *   },
  *
  * 需要整体关闭项目专属架构规则时：
@@ -48,15 +49,15 @@ export default defineConfig({
   // 代码风格类规则在 VelarOS plugin 内统一降一级，保留提示但不阻断架构检查。
   rules: {
     'comments/responsibility-comment-drift': { severity: 'warning' },
-    'velaros/code-style/prefer-boolean-data-attributes': { severity: 'error' },
-    'velaros/code-style/prefer-conditional-jsx-and': { severity: 'error' },
+    'code-style/prefer-boolean-data-attributes': { severity: 'error' },
+    'code-style/prefer-conditional-jsx-and': { severity: 'error' },
     // —— 存量债务棘轮门（docs/debt-census-2026-07.md §6）——
     // 这些门要拦净新违规，须为 error（plugin 会把 code-style 默认降一级，此处显式钉回）。
     // 存量由 .arch-guard/baseline.json 逐条豁免，只降不升；新增即红。
-    'velaros/code-style/forbid-double-cast-bridge': { severity: 'error' },
-    'velaros/code-style/forbid-undefined-coalescing': { severity: 'error' },
+    'code-style/forbid-double-cast-bridge': { severity: 'error' },
+    'code-style/forbid-undefined-coalescing': { severity: 'error' },
     // 一行转发门从 info 提牙到 warn（覆盖面已扩到 local const 箭头转发）。
-    'velaros/code-style/forbid-trivial-function-wrapper': { severity: 'warning' },
+    'code-style/forbid-trivial-function-wrapper': { severity: 'warning' },
     // forbid-explicit-undefined-union / forbid-swallowed-errors 走 plugin 默认降级（error→warning）
     // 作为软性计数门：存量入基线冻结，新增在 CI 日志可见但不硬拦（避免误伤边界注解 / 真 fallback）。
   },

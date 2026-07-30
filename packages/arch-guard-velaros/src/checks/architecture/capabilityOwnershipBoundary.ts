@@ -21,17 +21,20 @@ const ExtractedBrowserRuntimeSemanticPattern =
   /\b(?:BrowserActionPolicyRequest|BrowserActionPolicyDecision(?:Kind)?|checkBrowserActionPolicy|enterBrowserToolMode|leaveBrowserToolMode)\b/u
 const KernelWorkspaceCrewImportPattern =
   /(?:from\s+|import\s*\()\s*['"]@velaros-ai\/agent(?:\/[^'"]*)?['"]/u
+const DesktopGameInternalImportPattern =
+  /(?:from\s+|import\s*\()\s*['"]@velaros-ai\/game(?:['"]|\/(?:core|runtime|tools)(?:['"]|\/))/u
 
 const capabilityOwnershipBoundary = defineCheck({
   id: 'velaros/capability-ownership-boundary',
   title: 'Capability Package Ownership Boundary',
   description:
-    'Workspace 与 Browser 由 VelarOS-Capabilities 注入；Kernel/Core 不得再充当具体能力语义仓库。',
+    'Workspace、Browser 与 Game 由 VelarOS-Platform capability 包注入；Desktop 只持有产品 composition 与端口适配，不得内吞能力实现。',
   verifies: [
     'Desktop 不再从 Core 导入 Workspace/Browser 具体常量、DTO helper 或产品装配策略。',
     'Desktop 同时安装 Workspace 与 Browser 的独立 capability packages。',
     '产品 scope、工具空间和展示策略由 Desktop composition 自持。',
     'Workspace Crew 的会话、台账与调试投影属于 Desktop，不回流通用 Agent Runtime。',
+    'Desktop 使用 Game capability 时只能从 @velaros-ai/game/composition 进入，不得导入 core/runtime/tools 或包根。',
   ],
   tags: ['velaros', 'capabilities', 'workspace', 'browser', 'boundary'],
   defaultSeverity: 'error',
@@ -72,6 +75,11 @@ const capabilityOwnershipBoundary = defineCheck({
             `${relativePath}: Workspace Crew 是 Desktop 产品会话语义，不得从 Agent Runtime 导入。`
           )
         }
+        if (DesktopGameInternalImportPattern.test(source)) {
+          section.add(
+            `${relativePath}: Game 薄壳只能导入 @velaros-ai/game/composition；core/runtime/tools 属 Platform 包内部。`
+          )
+        }
       }
     }
 
@@ -81,6 +89,7 @@ const capabilityOwnershipBoundary = defineCheck({
     for (const packageName of [
       '@velaros-ai/workspace',
       '@velaros-ai/browser',
+      '@velaros-ai/game',
     ]) {
       if (packageSource.includes(`"${packageName}"`)) continue
       section.add(`package.json: Desktop 缺少注入能力包 ${packageName}。`)

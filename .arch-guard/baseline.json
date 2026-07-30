@@ -2,67 +2,46 @@
   "version": 1,
   "entries": [
     {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "1a1f637caeb285b5",
-      "message": "apps/desktop/src/main/workspace/collaboration/Coordinator.ts:99: 值位 `Nullable<string> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "apps/desktop/src/main/workspace/collaboration/Coordinator.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "5feb16ceaada227d",
-      "message": "apps/desktop/src/renderer/src/utils/storage/localStorageStore.ts:59: 值位 `StorageLogger | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "apps/desktop/src/renderer/src/utils/storage/localStorageStore.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "6652d370026278fb",
+      "checkId": "code-style/forbid-explicit-undefined-union",
+      "ruleId": "code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "2999c1f8af31c52c",
       "message": "apps/desktop/src/main/workspace/collaboration/Coordinator.ts:56: 值位 `readonly string[] | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "apps/desktop/src/main/workspace/collaboration/Coordinator.ts"
     },
     {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "6922281bc7843466",
-      "message": "apps/desktop/src/renderer/src/utils/style/tintedSurfaceStyle.ts:36: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "apps/desktop/src/renderer/src/utils/style/tintedSurfaceStyle.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "ac9eb8b0f169a059",
-      "message": "apps/desktop/src/renderer/src/utils/style/tintedSurfaceStyle.ts:184: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "apps/desktop/src/renderer/src/utils/style/tintedSurfaceStyle.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "d117b50a0988d074",
-      "message": "apps/desktop/src/renderer/src/utils/storage/localStorageStore.ts:61: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "checkId": "code-style/forbid-explicit-undefined-union",
+      "ruleId": "code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "b25043ce8f5da017",
+      "message": "apps/desktop/src/renderer/src/utils/storage/localStorageStore.ts:59: 值位 `StorageLogger | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "apps/desktop/src/renderer/src/utils/storage/localStorageStore.ts"
     },
     {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "e7a126801fe92e46",
-      "message": "apps/desktop/src/renderer/src/utils/style/tintedSurfaceStyle.ts:185: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "apps/desktop/src/renderer/src/utils/style/tintedSurfaceStyle.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "f3b830b902182da4",
+      "checkId": "code-style/forbid-explicit-undefined-union",
+      "ruleId": "code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "b298f0f9c9a29ae2",
       "message": "apps/desktop/src/main/system/storage/commands/CommandSandbox.ts:79: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "apps/desktop/src/main/system/storage/commands/CommandSandbox.ts"
     },
     {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "f7df42c345f14b50",
+      "checkId": "code-style/forbid-explicit-undefined-union",
+      "ruleId": "code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "b5be59c01ded4fe9",
+      "message": "apps/desktop/src/main/workspace/collaboration/Coordinator.ts:99: 值位 `Nullable<string> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "apps/desktop/src/main/workspace/collaboration/Coordinator.ts"
+    },
+    {
+      "checkId": "code-style/forbid-explicit-undefined-union",
+      "ruleId": "code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "c46731d39c3a09fd",
       "message": "apps/desktop/src/renderer/src/hooks/ui/useObjectUrl.ts:4: 值位 `Blob | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "apps/desktop/src/renderer/src/hooks/ui/useObjectUrl.ts"
+    },
+    {
+      "checkId": "code-style/forbid-explicit-undefined-union",
+      "ruleId": "code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "cadcc85c89787f34",
+      "message": "apps/desktop/src/renderer/src/utils/storage/localStorageStore.ts:61: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "apps/desktop/src/renderer/src/utils/storage/localStorageStore.ts"
     }
   ]
 }

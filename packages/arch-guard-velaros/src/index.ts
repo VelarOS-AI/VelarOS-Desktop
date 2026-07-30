@@ -1,8 +1,9 @@
 import { type Check, definePlugin, type SeverityLevel } from '@velaros-ai/arch-guard'
+import { createCodeStyleDefaults } from '@velaros-ai/arch-guard/checks/code-style'
 import { crossFileDuplication, duplicationChecks } from '@velaros-ai/arch-guard/checks/duplication'
 
 import { architectureChecks } from './checks/architecture'
-import { velarosCodeStyleChecks } from './checks/code-style'
+import { velarosCodeStyleChecks, velarosProjectCodeStyleChecks } from './checks/code-style'
 import { codeStyleChecks } from './checks/generic/code-style'
 import { commentsChecks, responsibilityCommentDrift } from './checks/generic/comments'
 import {
@@ -20,6 +21,12 @@ import { VelarosPaths } from './paths'
 import {
   VelarosAliases,
   VelarosBarrelImports,
+  VelarosCodeStyleFrontendRoots,
+  VelarosCodeStylePerCheckOptions,
+  VelarosCodeStylePortablePrefixes,
+  VelarosCodeStyleRuntimeRoots,
+  VelarosCodeStyleScanRoots,
+  VelarosCodeStyleSkipPatterns,
   VelarosForbiddenImports,
   VelarosLayerRules,
   VelarosLayers,
@@ -39,7 +46,7 @@ interface VelarosPluginOptions {
    */
   includeLegacyVelarosChecks?: boolean
   /**
-   * 是否注册 VelarOS 自研 code-style 拆分（packages/arch-guard-velaros/src/checks/code-style/*）。
+   * 是否注册 code-style 规则集（公开包通用族 + 本插件专属族）。
    * 默认 true。这些 check 替代了旧的 `velaros/code-style-guardrails` 单体。
    */
   includeVelarosCodeStyleChecks?: boolean
@@ -142,6 +149,21 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
     checks,
     severities: buildCodeStyleSeverities(checks),
     defaults: {
+      // 公开包的 code-style 规则集只认 options 注入的仓库坐标；这里一次声明、扇出到全部规则。
+      ...createCodeStyleDefaults({
+        scope: {
+          scanRoots: VelarosCodeStyleScanRoots,
+          runtimeRoots: VelarosCodeStyleRuntimeRoots,
+          frontendRoots: VelarosCodeStyleFrontendRoots,
+          portableLibraryPrefixes: VelarosCodeStylePortablePrefixes,
+          skipPatterns: VelarosCodeStyleSkipPatterns,
+        },
+        perCheck: {
+          ...VelarosCodeStylePerCheckOptions,
+          // 本仓专属那几条同样吃这套坐标（它们复用公开包的共享收集器）。
+          ...Object.fromEntries(velarosProjectCodeStyleChecks.map((check) => [check.id, {}])),
+        },
+      }),
       'imports/forbidden-imports': {
         entries: VelarosForbiddenImports,
       },
@@ -187,7 +209,7 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
         moduleDir: VelarosPaths.modulesDocsDir,
       },
       // 注：VelarOS-hosted generic/code-style/* 不在 defaults 中注入；
-      // VelarOS 走自研的 velaros/code-style/* 拆分（packages/arch-guard-velaros/src/checks/code-style）。
+      // 本仓走「公开包 code-style/* 通用族 + 本插件 velaros/code-style/* 专属族」的组合。
       'comments/responsibility-comment-drift': {
         rules: VelarosResponsibilityCommentDriftRules,
         roots: ['apps/desktop/src', 'packages'],

@@ -36,7 +36,7 @@
 | 面 | 范围 | 差异 |
 | --- | --- | --- |
 | **VelarOS-Desktop**（本仓） | `apps/desktop/src/**`（main / preload / renderer / shared）+ 本仓 `packages/**`（`ipc`、`arch-guard-velaros`）+ `scripts/**`、`tools/**` | 有 renderer 层附加规则；**不设单测层** |
-| **VelarOS-Platform** | 单版本火车 monorepo：kernel / agent / core / model / capabilities / memory / ui / html-artifacts | 各域自持域门（`check:<domain>-arch` / `-schemas`）；**保留 maintained 测试与 probe** |
+| **VelarOS-Platform** | 单版本火车 monorepo：kernel / agent / core / model / capabilities / memory / ui / html-artifacts | 各域自持域门（`check:<domain>-arch` / `-schemas`，**全量矩阵见 Platform `docs/gate-coverage-matrix.md`**）+ 与本仓同源的 `code-style/*` 写法门（`check:code-style`）；**保留 maintained 测试与 probe** |
 | 三宿主 | Desktop（Electron）/ Workbench（sibling 仓）/ `velaros serve`（headless） | 宿主专属能力一律 app 侧 `extends`，不往包接口加必选成员（会 break `LocalSystemKernel`） |
 
 两仓共用同一套 eslint 本地风格插件（`velaros-style/explicit-public-methods`、
@@ -539,7 +539,24 @@
 > 这么改、平台差异、临时桥接的退场条件、安全边界。
 > **反例**：`// 遍历 items 并累加`（噪音）。
 > **该写的**：`// better-sqlite3 无泛型，行类型断言是 §12.5 白名单边界`。
-> `现行` `门：velaros/code-style/require-chinese-comments（解释性注释必须中文）`
+> `现行` `门：code-style/require-chinese-comments（解释性注释必须中文；两仓同门）`
+>
+> **中文口径分档（2026-07-30 QI 主控裁决，两仓同效）**：
+>
+> | 面 | 语言 | 判据 |
+> | --- | --- | --- |
+> | 两仓 `src/**` 实现代码注释 | **中文**（有门） | 团队语言，与"这段代码发布给谁"无关 |
+> | **公开 API 的 JSDoc 块**（挂在导出声明及其成员上的 `/** */`） | **英文合理**（门已豁免） | 那是写给外部 mod / 包消费者看的 API 文档；豁免由 `exemptExportedJsDoc` 选项实现，默认开 |
+> | README / docs / CHANGELOG 等 Markdown | 不受本门约束 | 本来就在扫描面外（门只扫 `.ts/.tsx`） |
+>
+> **存量与力度（两仓不同，别混）**：一次性把存量改成中文的成本远大于收益，故一律冻结不清。
+> - **Platform**：severity 钉 **error**，存量 **84 条**一次冻结进 `.arch-guard/baseline.json`，
+>   **新增即红**（负向自检见 QI 批记录）。
+> - **Desktop**：沿用本仓「code-style 统一降一级」策略，该门停在 **info**（软计数器，当前 74 条），
+>   不入基线也不拦提交。要把它提成硬门，在 `arch-guard.config.mjs` 钉 `severity: 'error'`
+>   并同步冻结存量——**这是一条明确的待办，不是遗漏**。
+>
+> 两处数字都是**豁免公开 API JSDoc 之后**的口径（豁免前 Desktop 149 条）。
 > （内容口径见 rules.md：非显而易见的业务规则/权限判断/状态迁移/平台差异/临时桥接/安全边界要写
 > 简短解释；自解释代码不写复述实现的噪音）
 > **脚本另有硬形状**：`scripts/**/*.{js,mjs}` 首行必须是 `// 用途：…`（`门：check:scripts`）。
@@ -746,9 +763,27 @@
 
 **状态口径**：`已有门` = 现在就会红；`可加门` = 本文给落点建议，**未实装**；`靠评审` = 判据类
 规则，机械化代价高于收益。
+**两仓覆盖状态（2026-07-30 QI 劈包后，先看这段再挑落点）**：原来住在本仓私有插件的 44 条
+`velaros/code-style/*` 已按判据分家——
+
+- **通用族 37 条**（判据只认识 TS/JS 语言构件 + 一套可配置 helper 词表）已劈进公开包
+  **`@velaros-ai/arch-guard/checks/code-style`**，id 由 `velaros/code-style/*` 改成 **`code-style/*`**，
+  **两仓共依同一份实现**（Desktop 经私有插件装配、Platform 经 `arch-guard.config.mjs` 直装）。
+  本仓**不留副本**——改判据只改公开包（§3.7 单源）。
+- **专属族 7 条**（`canonical-coercion` / `canonical-unknown-json-record` /
+  `forbid-global-this-velaros-globals` / `forbid-iszh-locale-copy-ternary` /
+  `forbid-manual-core-extensions-import` / `prefer-app-error-message` /
+  `prefer-tool-context-non-null-assertion`）判据认识本产品概念（前后端分层、渲染层 barrel、注入式
+  全局、i18n 字典、桌面进程入口、`AppError` 具体类型、`ToolContext` 能力面），**留本仓自持**。
+- **Platform 侧**：`bun run check:code-style`（→ `arch-guard verify`），存量 **1915 条**一次冻结在
+  `.arch-guard/baseline.json`，新增即红；扫描面坐标在 `arch-guard.config.mjs` 一处声明。
+  Platform 各域门的全量矩阵见该仓 `docs/gate-coverage-matrix.md`（**门覆盖问题先查那张表**）。
+
 **落点约定**（本仓；Platform 侧对应 `eslint/<domain>.config.mjs` + `scripts/<domain>/check-*.mjs`）：
 
-- **通用写法检查** → `packages/arch-guard-velaros/src/checks/code-style/<name>.ts`，注册进
+- **语言级通用写法检查** → **公开包** `VelarOS-Arch-Guard/src/checks/code-style/<name>.ts`，注册进
+  该目录 `index.ts` 的 `codeStyleChecks`；仓库坐标一律走 options，**不许在规则里硬编码目录名**。
+- **产品专属写法检查** → `packages/arch-guard-velaros/src/checks/code-style/<name>.ts`，注册进
   `.../src/index.ts`，severity 在 `arch-guard.config.mjs` 钉。
 - **架构/边界检查** → `.../src/checks/architecture/<name>.ts`；策略数据（禁止导入表、barrel 表、
   层定义、注释漂移规则表）住 `.../src/policies.ts`。
@@ -774,7 +809,7 @@
 | A-12 | 门自身的登记完整性（§6.3） | **可加门（低成本）** | `check:scripts` 或新增小检查：断言 `full-root-scripts.mjs` 的 `check:*` 键集合 ⊆ `registry.mjs` 说明表键集合。**当前缺 3 条**（`check:agent-mods` / `check:kernel-assembly` / `check:mod-installer`）——这正是"门骗一层安全感"的同族问题 |
 | A-13 | 文档链接与索引完整性 | **已有门** | `generic/docs/markdown-link-integrity`（死链）、`docs/markdown-path-lowercase`（文件名小写）、`docs/module-docs-index`（`docs/modules/readme.md` 索引齐）。**本文自身受这三条约束**，改链接后跑 `check:architecture` |
 | A-14 | 复杂核心的导览注释（§5.3b） | **靠评审**（弱机械化候选） | 可机械化的只有**存在性**：为登记在册的「核心文件清单」断言文件头有导览段（≥N 行注释且含不变量/所有权关键词）。**刻意不做强门**：注释质量无法机械判定，硬门只会催生凑字数注释——比没注释更坏（它让读者信任一段没信息的文字）。清单驱动、随 Q 战役各批把自己领地的核心文件登记进去 |
-| A-15 | 依赖表诚实（§4.6） | **已有门（warn + 棘轮）** | `react-hooks/exhaustive-deps` 在 `eslint.config.mjs` 停在 **warn**（假阳性对 ref / 稳定函数有名，直接 error 会逼人写错代码）；硬门是 `check:hook-deps` → `scripts/checks/reactHookDeps.mjs`，存量逐文件记在 `scripts/checks/baselines/react-hook-deps.json`，**只准缩小**（清完要 `--update` 收紧）。配套改动：`lint` 从 `--max-warnings=0` 改 `--quiet`（只收 error），该探针**兼守**「eslint 配置里不许出现别的未登记 warn 级规则」，否则 `--quiet` 会把新规则静默吞掉。存量 49 条 / 28 文件，清理路线见 A-15 备注 |
+| A-15 | 依赖表诚实（§4.6） | **已有门（warn + 棘轮）** | `react-hooks/exhaustive-deps` 在 `eslint.config.mjs` 停在 **warn**（假阳性对 ref / 稳定函数有名，直接 error 会逼人写错代码）；硬门是 `check:hook-deps` → `scripts/checks/reactHookDeps.mjs`，存量逐文件记在 `scripts/checks/baselines/react-hook-deps.json`，**只准缩小**（清完要 `--update` 收紧）。配套改动：`lint` 从 `--max-warnings=0` 改 `--quiet`（只收 error），该探针**兼守**「eslint 配置里不许出现别的未登记 warn 级规则」，否则 `--quiet` 会把新规则静默吞掉。存量 49 条 / 28 文件，清理路线见 A-15 备注。**Platform 侧同形态已落地**（QH 批）：门名 `check:ui-hook-deps` → `scripts/ui/check/reactHookDeps.mjs`，基线 `baselines/ui/react-hook-deps.json`（存量 **15 条 / 11 文件**，只准缩小），`lint` 同样走 `--quiet` 并由该探针兼守「eslint 配置里不许出现未登记的 warn 级规则」。**两仓判据已一致**，差别只剩存量规模 |
 | A-16 | 死导出（只在本文件内用却 export） | **已有门（清单棘轮）** | `check:dead-exports` → `scripts/checks/deadExports.mjs`：标识符级全文索引，某导出名在**除自身文件外**全仓源码都不出现即计入。基线 `scripts/checks/baselines/dead-exports.json` **逐名单只准缩小**；逃生门 `// check:dead-export-ok <原因>`（形态照 `arch-guard:silent-catch-ok`）。存量 792 条 / 352 文件（main 317 / renderer 475）。**刻意不逐条删**：收益低且与并行实例频繁撞车，价值在"新写的代码不许再多一个" |
 | A-17 | `isObject` + `as Record` 惯用式（§1.4 / §1.6） | **已有门（软性计数）** | `velaros/code-style/prefer-is-plain-object-over-guarded-record-cast`：`isObject(x)` 只保证"非 null 的 object"（含数组 / Date / 类实例），所以之后必然还要 `x as Record<string, unknown>` 才能读字段——断言把 TS 踢出这一步。改用 `isPlainObject`（= `isRecord`，core 已有）直接收窄成 `Record<string, unknown>`，断言整条删掉。**不覆盖 `isObject` 的合法用法**（真要接受数组/类实例且之后没有 Record 断言的）。走 plugin 默认降级为 warning（软性计数门，避免误伤"断言目标不是 Record 形态"的边界写法） |
 | A-18 | 副作用排序（§2.9） | **可加门（AST，中成本）** | 检测同一函数体内「注册表 / 计数器 / 状态位写入」与其**后续** `await` 可失败调用的相对位置：写入在前、可失败调用在后 → 报。判据来源 = Q5c 一批 8 个 bug 里 **4 个同形态**（先写后验 ×2、先占后翻 ×1、先播后解析 ×1）。**假阳性面**：确实需要"先占位再校验"的乐观并发写法（应带幂等回滚注释豁免）。**为什么值得做**：这类错误 typecheck 与 lint **全盲**，只在异常路径现形，是本战役发现的最隐蔽形态 |
@@ -870,6 +905,7 @@ arch-guard 侧现共 **71 条**注册检查（`bun run check:architecture:list` 
 | `!` 非空断言 | 直觉上"应禁" | **明确许可**：两仓 `no-non-null-assertion` 均 `off`；js-ts-code-style 明写内部不变量优先用局部 `!`，且**不要**为回避 `!` 写一串 guard return。 |
 | 文件行数上限 | 直觉上"应设" | **不设全仓硬闸**：全仓无任何行数门，14+ 文件超 1000 行且最大两个是 i18n locale 表。改为 800 行**信号** + 建议只对新增文件设棘轮（§3.5 / A-7）。 |
 | 单测层 | Desktop"不设单测层" vs Platform 有 `tests/**/maintained` + `probe:*` | **按仓分档**（§6.1）：Desktop 判决**不外溢** Platform。 |
+| 门覆盖按仓分档 | 本文附录 A 的门大多以 Desktop 落点书写，易被读成「两仓同覆盖」 | **按仓分档**：语言级 `code-style/*` 37 条**两仓共依公开包**（判据单源，力度可各自钉）；`velaros/*` 架构族**只在 Desktop**；Platform 的域门（`check:*-arch` / `-schemas` / `probe:*`）**只在 Platform**，本仓无对应物。任何「我们有门吗」先查 Platform `docs/gate-coverage-matrix.md` 与本文附录 A 两张表，别按单仓印象推断。 |
 | `check:schemas` | 部分文档仍列在本仓 check 链 | **已退役**（2026-07-24 拆仓硬切）：schema 完整性门归 Platform 各域自持（`check:*-schemas`）。 |
 | sibling 仓路径 | CLAUDE.md（`../VelarOS-Kernel/.../ForgivingSchema.ts`）、`workstreams.json`、`scripts/package-scripts/registry.mjs`、service-rules.md / renderer-rules.md / agent-execution-hardening.md 的"包位置提醒"均指向 `../VelarOS-Kernel`、`-Capabilities`、`-Memory`、`-Model`、`-UI` | **全部是死路径**：磁盘上只有 `../VelarOS-Platform`（唯一权威单仓）。ForgivingSchema 真身 = `../VelarOS-Platform/packages/core/src/utils/ForgivingSchema.ts`。**已处置（QD 文档总清理，2026-07-30）**：CLAUDE.md、`workstreams.json` 与 `docs/**` 活文档全部修实为 Platform 路径 + 合包新名；`docs/archive/**` 与已归档目录（superpowers / maintenance / refactor）**刻意不动**——路径是历史事实。**剩余欠账**：`scripts/package-scripts/registry.mjs` 第 28 行注释与 `probe:memory` 描述仍写旧仓名（脚本簇领地，无门覆盖，因为 docs/ 与注释都在 arch-guard 路径检查面外）。 |
-| arch-guard 规则数 | `packages/arch-guard-velaros/README.md` 写"39 条 code-style"，并列 `prefer-prototype-extensions` | **实况（2026-07-30 实测 `velarosPlugin({}).checks`）：注册总数 70 条**，其中 `velaros/code-style/*` **43 条**、`docs/*` 3 条（link-integrity / path-lowercase / module-docs-index）、其余为架构与领域边界检查。`prefer-prototype-extensions` 已改名 `prefer-emptiness-helpers`，`forbid-double-as-any` 是 legacy opt-in **未注册**。以 `src/index.ts` 注册数组为准，README 待修。**注意口径**：这 70 是"注册检查数"，不等于 grep 命中数，也不等于会报违规的检查数（一次全量跑只有 ~28 个检查产出违规）。 |
+| arch-guard 规则数 | `packages/arch-guard-velaros/README.md` 写"39 条 code-style"，并列 `prefer-prototype-extensions` | **实况（2026-07-30 QI 劈包后实测 `velarosPlugin({}).checks`）：注册总数 71 条**，其中 code-style 家族 **44 条 = 公开包 `code-style/*` 37 条 + 本仓 `velaros/code-style/*` 7 条**、`docs/*` 3 条（link-integrity / path-lowercase / module-docs-index）、其余为架构与领域边界检查。`prefer-prototype-extensions` 已改名 `prefer-emptiness-helpers`，`forbid-double-as-any` 是 legacy opt-in **未注册**（现由公开包导出但不入默认数组）。以 `src/index.ts` 注册数组为准，README 已随 QI 批修正。**注意口径**：这 71 是"注册检查数"，不等于 grep 命中数，也不等于会报违规的检查数（一次全量跑只有 ~28 个检查产出违规）。 |

@@ -1,9 +1,7 @@
 import { defineCheck } from '@velaros-ai/arch-guard'
+import { CodeStyleFixPhase, collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, walk } from '@velaros-ai/arch-guard/checks/code-style'
 import type { FixContext } from '@velaros-ai/arch-guard/plugin'
 import ts from 'typescript'
-
-import { collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, walk } from './_shared'
-import { VelarosCodeStyleFixPhase } from './fixPhases'
 
 /**
  * {@link packages/core/src/extensions.ts} 已把 **Log / toNullable / mapDefined / isString / …** 挂到 **全局**；
@@ -77,7 +75,7 @@ const forbidGlobalThisVelarosGlobals = defineCheck({
           line,
           message: `${info.relativePath}:${line}: "${snippetOf(sourceFile, node)}" — VelarOS 全局已注入，请用 \`${bare}\` 而非 \`globalThis.${bare}\`（可 arch-guard run --fix）。`,
           fingerprintInput: `${info.relativePath}::${line}::no-global-this::${bare}`,
-          fixPhase: VelarosCodeStyleFixPhase.preferBareVelarosGlobals,
+          fixPhase: CodeStyleFixPhase.preferBareInjectedGlobals,
           fixStartOffset: node.getStart(sourceFile),
           applyFix: fixReplaceGlobalThisPrefix(info.relativePath, sourceFile, node, bare),
         })

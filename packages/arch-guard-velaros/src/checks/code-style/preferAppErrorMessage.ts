@@ -1,9 +1,7 @@
 import { defineCheck } from '@velaros-ai/arch-guard'
+import { CodeStyleFixPhase, collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, walk } from '@velaros-ai/arch-guard/checks/code-style'
 import type { FixContext } from '@velaros-ai/arch-guard/plugin'
 import ts from 'typescript'
-
-import { collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, walk } from './_shared'
-import { VelarosCodeStyleFixPhase } from './fixPhases'
 
 interface ErrorMessageConditional {
   messageArgumentText: string
@@ -38,7 +36,7 @@ const preferAppErrorMessage = defineCheck({
           line,
           message: `${info.relativePath}:${line}: "${snippetOf(sourceFile, node)}" — use ${replacement}.`,
           fingerprintInput: `${info.relativePath}::${line}::prefer-app-error-message`,
-          fixPhase: VelarosCodeStyleFixPhase.preferAppErrorMessage,
+          fixPhase: CodeStyleFixPhase.preferAppErrorMessage,
           fixStartOffset: node.getStart(sourceFile),
           applyFix: fixReplaceText(info.relativePath, sourceFile, node, replacement),
         })

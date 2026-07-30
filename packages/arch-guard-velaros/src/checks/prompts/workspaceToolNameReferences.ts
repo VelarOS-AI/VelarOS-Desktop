@@ -1,11 +1,8 @@
 import { type CheckReportSection, defineCheck } from '@velaros-ai/arch-guard'
+import { collectCodeStyleFiles, getCachedSourceFile, lineOf, walk } from '@velaros-ai/arch-guard/checks/code-style'
 import ts from 'typescript'
 
-import { collectCodeStyleFiles, getCachedSourceFile, lineOf, walk } from '../code-style/_shared'
-
 const WorkspaceToolPromptFiles = new Set([
-  'apps/desktop/src/main/tools/collections/workspace/KernelToolShared.ts',
-  'apps/desktop/src/main/tools/collections/workspace/Kernel.tool.ts',
   'apps/desktop/src/main/tools/collections/workspace/Collection.ts',
 ])
 

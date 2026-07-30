@@ -1,7 +1,6 @@
 import { defineCheck } from '@velaros-ai/arch-guard'
+import { collectCodeStyleFiles, getCachedSourceFile, isFrontendFile, lineOf, snippetOf, walk } from '@velaros-ai/arch-guard/checks/code-style'
 import ts from 'typescript'
-
-import { collectCodeStyleFiles, FrontendSourceRoots, getCachedSourceFile, lineOf, snippetOf, walk } from './_shared'
 
 /**
  * 显式类型转换的"前后端一致风格"约定：
@@ -29,7 +28,7 @@ const canonicalCoercion = defineCheck({
   run({ context, report }) {
     const section = report.section('Canonical type coercion')
     for (const info of collectCodeStyleFiles(context)) {
-      const isFrontend = FrontendSourceRoots.some((root) => info.relativePath.startsWith(root))
+      const isFrontend = isFrontendFile(context, info.relativePath)
       const sourceFile = getCachedSourceFile(context, info)
       walk(sourceFile, (node) => {
         const message = describeCoercionViolation(node, sourceFile, isFrontend)

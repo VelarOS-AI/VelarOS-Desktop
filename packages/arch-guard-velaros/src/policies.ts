@@ -238,12 +238,83 @@ const VelarosResponsibilityCommentDriftRules = [
   },
 ] as const
 
+/**
+ * code-style 规则集在本仓的扫描面坐标。
+ *
+ * 规则本体住在公开包 `@velaros-ai/arch-guard/checks/code-style`（判据与仓库无关），
+ * 「扫哪些目录、豁免哪些文件」这类仓库坐标一律在这里声明，经 plugin defaults 注入。
+ */
+const VelarosCodeStyleScanRoots: readonly string[] = ['apps/desktop/src', 'packages']
+
+/** monorepo 中"被视为运行时业务代码"的根，code-style 主要约束这部分。 */
+const VelarosCodeStyleRuntimeRoots: readonly string[] = [
+  'apps/desktop/src/main/',
+  'apps/desktop/src/preload/',
+  'apps/desktop/src/renderer/src/',
+  'apps/desktop/src/shared/',
+  'packages/agent-runtime/src/',
+  'packages/browser-runtime/src/',
+  'packages/browser-tools/src/',
+  'packages/cli/src/',
+  'packages/core/src/',
+  'packages/model-runtime/src/',
+  'packages/office-tools/src/',
+  'packages/system-tools/src/',
+  'packages/ui/src/',
+  'packages/workspace/src/',
+]
+
+/** 前端渲染层根。某些约束（如显式强转风格）只在 frontend 生效。 */
+const VelarosCodeStyleFrontendRoots: readonly string[] = [
+  'apps/desktop/src/renderer/src/',
+  'packages/ui/src/',
+]
+
+/** 凡是 arch-guard 自身等工具包，统一豁免 VelarOS 项目风格规则。 */
+const VelarosCodeStylePortablePrefixes: readonly string[] = ['packages/arch-guard-velaros/']
+
+/**
+ * 语义扩展实现本体等不参与扫描的文件（正则源串）。
+ *
+ * - **extensions**：装配入口，内部允许被业务禁止的底层写法。
+ * - **logger**：`logRuntime` 在 extensions 完成 `globalThis` 注入前即被求值，实现层显式 import typeGuards。
+ * - **typeGuards / optionalWhen / mapDefined**：守卫与缺席值 helper 本体，语义上不能套用自身 autofix。
+ */
+const VelarosCodeStyleSkipPatterns: readonly string[] = [
+  '^packages/core/src/extensions\\.ts$',
+  '^packages/core/src/utils/optionalWhen\\.ts$',
+  '^packages/core/src/utils/mapDefined\\.ts$',
+  '^src/shared/extensions\\.ts$',
+  '^packages/core/src/logger/',
+  '^packages/core/src/typeGuards\\.ts$',
+]
+
+/** 单条规则的文件级豁免（键为公开包的 check id）。 */
+const VelarosCodeStylePerCheckOptions: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
+  'code-style/forbid-console': {
+    allowFiles: ['apps/desktop/src/renderer/src/utils/debug/runtimeInspectionBuffer.ts'],
+  },
+  'code-style/forbid-raw-timers': {
+    allowFiles: ['packages/core/src/utils/TimerScope.ts'],
+  },
+  'code-style/require-chinese-comments': {
+    // 已显式产出的英文 i18n 字典不参与团队语言约束（公开 API JSDoc 由规则自身分档豁免）。
+    skipPatterns: [...VelarosCodeStyleSkipPatterns, '/i18n/messages/en-US\\.ts$'],
+  },
+}
+
 export {
   VelarosAliases,
   VelarosAppSharedImplementationAllowlist,
   VelarosAppSharedImportAllowlist,
   VelarosBarrelImports,
   VelarosCanonicalCoreDirectImports,
+  VelarosCodeStyleFrontendRoots,
+  VelarosCodeStylePerCheckOptions,
+  VelarosCodeStylePortablePrefixes,
+  VelarosCodeStyleRuntimeRoots,
+  VelarosCodeStyleScanRoots,
+  VelarosCodeStyleSkipPatterns,
   VelarosForbiddenImports,
   VelarosLayerRules,
   VelarosLayers,

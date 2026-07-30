@@ -35,7 +35,7 @@
     "prepack": "node ../../scripts/build/buildPackageTopology.mjs --for @velaros/arch-guard-velaros"
   },
   "dependencies": {
-    "@velaros-ai/arch-guard": "github:Error-Zhang/VelarOS-Arch-Guard#d5e2d927e6db67ec24842703f1007ff6ac95cd2f"
+    "@velaros-ai/arch-guard": "^0.2.0"
   },
   "devDependencies": {
     "@types/node": "^22.19.17",

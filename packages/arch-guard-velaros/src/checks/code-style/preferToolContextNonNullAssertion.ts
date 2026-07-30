@@ -1,6 +1,4 @@
 import { defineCheck } from '@velaros-ai/arch-guard'
-import ts from 'typescript'
-
 import {
   collectCodeStyleFiles,
   getCachedSourceFile,
@@ -8,7 +6,8 @@ import {
   snippetOf,
   unwrapParensExpression,
   walk,
-} from './_shared'
+} from '@velaros-ai/arch-guard/checks/code-style'
+import ts from 'typescript'
 
 const ToolContextCapabilityNames = new Set(['conversation', 'execution'])
 
