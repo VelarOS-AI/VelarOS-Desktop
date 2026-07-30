@@ -1,91 +1,36 @@
 import { isEmpty } from '@velaros-ai/core'
 import { normalizePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
-import { type ChatPromptFeatureId, type StreamTurnContextPayload } from '@velaros-ai/core/types'
-import type { MutableRefObject } from 'react'
-
-import { type ChatConfig } from '@velaros/ipc'
+import { type ChatPromptFeatureId } from '@velaros-ai/core/types'
 
 import { updateChatSession } from '@hooks/chat/runtime/models/chatStore'
-import { type ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import { recordPendingDisabledPromptFeatures } from '@hooks/chat/runtime/models/pendingDisabledPromptFeatures'
 import { useMemoizedFn } from '@hooks/generic'
-import { projectModelChatProviderId } from '@/runtime/conversation/projectProductConversationForUi'
 
 import { PromptFeaturesDisabledEventName, PromptFeaturesEnabledEventName } from './pure'
 
-export function applyRuntimeModelFallbackToSession({
-  currentProvider,
-  runtimeModel,
-  session,
-}: {
-  currentProvider: ChatConfig['provider']
-  runtimeModel: StreamTurnContextPayload['roleRuntimeModel']
-  session: ChatSession
-}): ChatSession {
-  if (!runtimeModel) return session
-
-  const selectedProvider =
-    runtimeModel.provider === currentProvider
-      ? null
-      : projectModelChatProviderId(runtimeModel.provider)
-  if (session.selectedProvider === selectedProvider && session.selectedModel === runtimeModel.model)
-    return session
-
-  return {
-    ...session,
-    selectedProvider,
-    selectedModel: runtimeModel.model,
-    contextView: null,
-    contextViewStore: {
-      ...session.contextViewStore,
-      activeViewId: null,
-      views: [],
-    },
-    updatedAt: Date.now(),
-  }
+export interface ChatPromptFeatureCallbacks {
+  emitPromptFeaturesEnabled: (features: ChatPromptFeatureId[], sessionId: string) => void
+  emitPromptFeaturesDisabled: (features: ChatPromptFeatureId[], sessionId: string) => void
 }
 
-export function useChatRuntimeModelSyncCallbacks(params: {
-  chatConfigRef: MutableRefObject<ChatConfig>
-}): {
-  syncFallbackRuntimeModel: (
-    runtimeModel: StreamTurnContextPayload['roleRuntimeModel'],
-    sessionId: string
-  ) => void
-  emitPromptFeaturesEnabled: (
-    features: ChatPromptFeatureId[],
-    sessionId: string
-  ) => void
-  emitPromptFeaturesDisabled: (
-    features: ChatPromptFeatureId[],
-    sessionId: string
-  ) => void
-} {
-  const { chatConfigRef } = params
-
-  const syncFallbackRuntimeModel = useMemoizedFn(
-    (
-      runtimeModel: StreamTurnContextPayload['roleRuntimeModel'],
-      sessionId: string
-    ): void => {
-      updateChatSession(sessionId, (session) =>
-        applyRuntimeModelFallbackToSession({
-          currentProvider: chatConfigRef.current.provider,
-          runtimeModel,
-          session,
-        })
-      )
-    }
-  )
-
+/**
+ * 域：宿主对**执行模式（prompt features）开关**的广播——工具结果宣告开/关某模式时，
+ * 把它同步进会话粘性值，并通知正在渲染的输入框。
+ *
+ * ## 为什么每次都要写两处（会话粘性 + 事件/账本）
+ *  - **会话粘性值**是 send 省略 `promptFeatures` 时的回落源。只发事件不改粘性，下一轮 hook send
+ *    省略该字段时会把刚被关停的模式**复活**，破坏「方案批准后下轮自动退出」的一次性语义。
+ *  - **window 事件**只对当前活跃会话有效（桥按 sessionId 过滤）；后台会话（如后台批准提案）
+ *    靠 `recordPendingDisabledPromptFeatures` 的待办账本兜住，用户切回时由 composer 消费并剥除
+ *    草稿 feature。只留其一 = 要么当前会话不更新，要么后台会话永远漏掉。
+ *
+ * 空集合直接返回：广播一次空开关会让消费方误以为发生了模式变更。
+ */
+export function useChatPromptFeatureCallbacks(): ChatPromptFeatureCallbacks {
   const emitPromptFeaturesEnabled = useMemoizedFn(
-    (
-      features: ChatPromptFeatureId[],
-      sessionId: string
-    ): void => {
+    (features: ChatPromptFeatureId[], sessionId: string): void => {
       if (isEmpty(features)) return
 
-      // 会话执行模式粘性与草稿同步开启，后续 send 省略 promptFeatures 时回落值保持一致。
       updateChatSession(sessionId, (session) => ({
         ...session,
         promptFeatures: normalizePromptFeatures([...session.promptFeatures, ...features]),
@@ -105,11 +50,7 @@ export function useChatRuntimeModelSyncCallbacks(params: {
     (features: ChatPromptFeatureId[], sessionId: string): void => {
       if (isEmpty(features)) return
 
-      // 双通道:window 事件只对当前活跃会话生效(桥按 sessionId 过滤);待办账本兜住
-      // 非活跃会话(后台批准提案),用户切回时由 composer surface 消费并剥除草稿 feature。
       recordPendingDisabledPromptFeatures(sessionId, features)
-      // 同步剥除会话粘性值:否则 hook 下一轮省略 config 时回落会复活刚被宿主关停的模式,
-      // 破坏「方案批准后下轮自动退出」的一次性语义。
       const disabled = new Set(features)
       updateChatSession(sessionId, (session) => ({
         ...session,
@@ -126,5 +67,5 @@ export function useChatRuntimeModelSyncCallbacks(params: {
     }
   )
 
-  return { syncFallbackRuntimeModel, emitPromptFeaturesEnabled, emitPromptFeaturesDisabled }
+  return { emitPromptFeaturesEnabled, emitPromptFeaturesDisabled }
 }
