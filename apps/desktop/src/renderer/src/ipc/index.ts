@@ -383,6 +383,8 @@ export const rendererIpc = {
     revealSkillInFolder: (request) => invokeIpc(IpcChannel.Skill_RevealInFolder, request),
     listSkillMarket: () => invokeIpc(IpcChannel.Skill_ListMarket),
     installSkillFromMarket: (request) => invokeIpc(IpcChannel.Skill_InstallFromMarket, request),
+    uninstallSkillFromMarket: (request) =>
+      invokeIpc(IpcChannel.Skill_UninstallFromMarket, request),
     onSkillsChanged: (listener) => onIpc(IpcChannel.Skill_Changed, listener),
     onSkillMarketChanged: (listener) => onIpc(IpcChannel.Skill_MarketChanged, listener),
     reindexKnowledge: (options?) => invokeIpc(IpcChannel.Knowledge_Reindex, options),
@@ -424,6 +426,8 @@ export const rendererIpc = {
     revealSkillInFolder: (request) => invokeIpc(IpcChannel.Skill_RevealInFolder, request),
     listSkillMarket: () => invokeIpc(IpcChannel.Skill_ListMarket),
     installSkillFromMarket: (request) => invokeIpc(IpcChannel.Skill_InstallFromMarket, request),
+    uninstallSkillFromMarket: (request) =>
+      invokeIpc(IpcChannel.Skill_UninstallFromMarket, request),
     onSkillsChanged: (listener) => onIpc(IpcChannel.Skill_Changed, listener),
     onSkillMarketChanged: (listener) => onIpc(IpcChannel.Skill_MarketChanged, listener),
   },
@@ -438,6 +442,8 @@ export const rendererIpc = {
     listCustomAgentMarket: () => invokeIpc(IpcChannel.CustomAgent_ListMarket),
     installCustomAgentFromMarket: (request) =>
       invokeIpc(IpcChannel.CustomAgent_InstallFromMarket, request),
+    uninstallCustomAgentFromMarket: (request) =>
+      invokeIpc(IpcChannel.CustomAgent_UninstallFromMarket, request),
     onCustomAgentsChanged: (listener) => onIpc(IpcChannel.CustomAgent_Changed, listener),
     onCustomAgentMarketChanged: (listener) => onIpc(IpcChannel.CustomAgent_MarketChanged, listener),
   },

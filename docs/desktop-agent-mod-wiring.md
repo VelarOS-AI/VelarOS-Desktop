@@ -354,8 +354,8 @@ managed 安装的盘上结构从 latest-only 的 `mods/<id>/` 改为 `mods/<id>/
 | 通道 | 现状 | 本刀处置 |
 | --- | --- | --- |
 | **插件市场 / AppResourcePlugin**（原生二进制资源，tar.gz，SHA-256，云鉴权，闭集 7 id） | 无版本寻址 / 无签名 / 无回滚 / 无卸载 | **id 闭集开放化**落地（10.4）；签名 / 版本 / 回滚机制在唯一安装器就位，二进制安装器并入统一机制列**残余**（P1）。 |
-| **技能市场** `SkillMarketClient`（住只读 Platform 包） | 单 md + 可选 sha256，装成 local-file 技能 | 运行态已在首刀收敛为轴；市场安装入口改走唯一安装器（产物转 mod 信封分发）列**残余**——客户端在只读仓，需 Platform 开导出面。 |
-| **自定义 agent 市场** `CustomAgentMarketClient`（本仓） | 单 md + 可选 sha256，无版本 | 运行态已在二波收敛为轴；市场安装入口改走唯一安装器列**残余**。 |
+| **技能市场** `SkillMarketClient`（住只读 Platform 包） | 单 md + 可选 sha256，装成 local-file 技能 | 运行态已在首刀收敛为轴；市场入口**已于收尾批接进唯一安装器**（见 §十一）——Desktop 自持统一客户端，上游那份不再被消费。 |
+| **自定义 agent 市场** `CustomAgentMarketClient`（本仓） | 单 md + 可选 sha256，无版本 | 运行态已在二波收敛为轴；**收尾批已删除本文件**，入口并入统一市场客户端（见 §十一）。 |
 
 **收敛铁律（沿用 §8.4）**：收敛的是机制（一格式 / 一安装器 / 一注册表 / 一生命周期），**不是用户心智**
 ——市场页 / 技能页照旧按领域分视图，普通用户不被强加「mod」两个字。
@@ -370,4 +370,217 @@ managed 安装的盘上结构从 latest-only 的 `mods/<id>/` 改为 `mods/<id>/
 
 构造级探针 `scripts/checks/modInstaller.mjs`（`check:mod-installer`，零 Electron 全注入，bun 直驱 TS）：
 签名有效装得进 / 缺签名拒装 + 诊断 / 装后篡改隔离 / 版本化寻址 / 回滚 / 两段式卸载保数据 vs 清数据 /
-local-dev 免签名 / 闭集开放化后旧 7 id 仍可解析，共 15 断言。零真机——签名验签构造级验，真实产物上架是运维。
+local-dev 免签名 / 闭集开放化后旧 7 id 仍可解析，**外加收尾批的市场入口组**（§11.7），共 27 断言。
+零真机——签名验签构造级验，真实产物上架是运维。
+
+## 十一、市场入口接进唯一安装器（P5 收尾批，蓝图 §8.4 收敛表第三行收口）
+
+**判决**：三个市场（技能 / 自定义 agent / 插件）**下载归市场、落盘归安装器**。三波把安装器建成了
+唯一 owner，这一刀把两个 md 市场的入口真接上去——市场产物从此以 mod pack 形态进盘，因此自动
+获得版本化寻址 + 一档回滚窗口 + 两段式卸载，声明 `marketplace-signed` 时过 Ed25519 签名门。
+
+**收敛的是机制，不是用户心智**：技能页仍是技能页、agents 页仍是 agents 页，普通用户看不到「mod」
+两个字（§3.5）。变的只有「装到哪里、能不能退回去、卸载时删不删数据」这些**本来缺席**的能力。
+
+### 11.1 一个客户端两个领域（三份客户端 → 一份）
+
+```
+kernel/ModMarketClient.ts            // area='skill' | 'agent' 两个实例
+   ├ 清单 / 下载 / sha256 / 安装态订阅        （市场那一段）
+   └ storage/kernel/ModMarketStaging.ts       // 裸 md → 合成 pack 暂存目录
+        └ ModService.installStagedPack()      // 落盘那一段（签名门 / 版本化 / 回滚）
+```
+
+- **`agent/custom-agents/CustomAgentMarketClient.ts` 已物理删除**（本仓那份）；
+  上游只读仓的 `SkillMarketClient` **Desktop 不再消费**（Platform 侧去留见 11.6）。
+- 领域差异收进一张表（`ModMarketAreaProfiles`）：清单文件名 / 承载键 / 落哪根轴 / mod id 前缀 /
+  错误码前缀 / 市场根环境变量。没有第二条代码路径。
+- **顺带修掉的真缺陷**：`SkillMarketClient` 在装配处从未注入 `marketBase`，技能市场因此长期
+  `endpoint-not-configured`（`VELAROS_SKILL_MARKET_BASE` 被 `devFast.mjs` 设了却没人读）。
+  新客户端两个领域同一套端点解析（环境变量 → 默认 Release 基址），技能市场随之复活。
+
+### 11.2 落盘身份：mod id 与用户面 id 刻意分离
+
+| 层 | 值 | 为什么 |
+| --- | --- | --- |
+| mod pack id | `market.skill.<id>` / `market.agent.<id>` | 市场产物不该和第三方 mod 抢 id 空间；前缀让「这是市场装来的」在注册表页一眼可见 |
+| 轴条目主键 | `<id>`（原样） | 它是**用户面 id**：技能 id / 子 agent 类型 id 是派发与 `tool_read` 的键，改了等于换了个技能 |
+
+版本号形态宽容补齐成 `x.y.z`（清单里常见 `1` / `1.2`），因为寻址与回滚都以版本为键；解析不出数字
+回落 `0.0.0`（装得进，版本比较退化为「装了就是最新」）。语义层不宽容——穿越 id（`../evil`）
+一律拒绝落盘。
+
+### 11.3 正文怎么进轴：纯数据 pack 的文本资产约定
+
+`skills` / `subAgentTypes` 两轴的**声明**住 manifest，但正文按上游契约走「运行态绑定」，而绑定通常
+来自 pack 里的 JS 入口。市场产物只是一份 markdown——**不该为了交付一段文字被迫携带可执行代码**
+（那把「装一个技能」升级成「装一段代码」，安全面完全不同）。于是新增约定（`storage/kernel/ModPackTextAssets.ts`）：
+
+```
+<pack>/velaros.mod.json          # 声明（身份权威）
+<pack>/skills/<skillId>.md       # → bindings.skills[skillId].markdown
+<pack>/agents/<typeId>.md        # → bindings.subAgentTypes[typeId].promptAppend
+```
+
+- 实现落在 `createDesktopAgentModPackReader().loadBindings`（上游 `AgentModPackReader` 的可选口）：
+  **只 `readFile`，不执行任何代码**；读不到某条不是错误（交既有「缺绑定」诊断指病因）。
+- 键必须是安全路径段，否则不解析并留 `mods.text_asset_key_unsafe` 警告——manifest 里的 id 是外来数据。
+- frontmatter 在读回时剥掉（`parseFrontmatter`）：它是文件式产物的元数据，不该进提示词。
+- **声明仍是权威**：正文只是正文，id / 名称 / 描述 / 能力面 / 路由面照旧由声明与宿主盖章决定
+  （§8.2 / §9.2 一字不改）。子 agent 绑定刻意**只交 `promptAppend`**，多一个字段就会被记成
+  「绑定字段被忽略」诊断。
+
+这条约定不是市场专用：任何纯数据 pack（含开发者手写的 local-dev pack）都能用它交付正文。
+
+### 11.4 未签名旧产物的处置（终判）
+
+**判决：裸 md 市场产物合成的 pack 恒声明 `local-dev`，并在两处标「未签名来源」。**
+
+- 为什么不盖 `marketplace-signed`：签名 sidecar 钉的是 `{modId, version, artifactDigest}`，而摘要覆盖
+  **宿主此刻合成出来的那份目录**（含合成的 `velaros.mod.json`）。签发侧无法稳定复现它，硬盖 signed
+  只会让签名门变成装饰——**门是真的，标注也必须是真的**。
+- 为什么不拒装：`local-dev` 免签名档是既有语义（§10.2），旧产物走它是最小破坏路径。
+- 可见性：市场卡与 mod 注册表页各一处「未签名来源」（注册表页判据 = trust 不属
+  `{bundled-official, marketplace-signed}`，因此开发者手放的 local-dev pack 同样被标注，语义一致）。
+- **签名分发的正路**（残余）：市场改发**完整 pack 归档**（tar.gz + `velaros.mod.sig.json`），
+  Desktop 解压后原样交安装器验签——不需要第二套通道，只差「下载归档 + 解压」这一跳与发布侧的
+  `signMod.mjs` 上架流程。
+
+### 11.5 卸载入口住市场页（一件事一个开关的正确落法）
+
+市场装来的产物是 **1:1 单产物 pack**，「装它的地方」就该是「卸它的地方」：`Skill_UninstallFromMarket`
+/ `CustomAgent_UninstallFromMarket` 两条新通道走 `ModService.uninstall(modId, { clearData: true })`。
+
+这不违反 §8.5 / §9.4 的「技能页 / agents 页不给第二套生命周期入口」——那条规则挡的是
+「多贡献第三方 mod 被从某个领域页拆掉一半」。市场页卸载的是**它自己装的那一个 pack**，
+不存在第二份真相；反过来，把用户刚在市场装的技能只留给 debugOnly 的 mod 注册表页删除，
+才是把机制收敛的代价转嫁给用户。
+
+市场条目因此多带三件落盘事实：`modId` / `installedVersion` / `previousVersion`（可回滚窗口），
+契约住 `packages/ipc/src/desktopModMarketContracts.ts`（`DesktopModMarketCatalog`，替换了两个
+市场各自的核心 catalog 类型；`install.phase` 比核心类型多一个 `uninstalling`，免得借「安装中」说谎）。
+
+**存量与迁移**：改造前装进 `storage/skills/*.md` / `storage/agents/*.md` 的市场产物**原样留着**
+（本地文件来源，照旧可编辑/删除）。它们与新装的 mod 版本同 id 时，按既有裁决**本地文件那份赢**并留
+`shadowed-by-local-file` 诊断——语义正确，但会出现「市场显示已装、生效的却是旧本地文件」。
+判定为可接受：两个 md 市场在改造前都是**死链路**（技能市场端点从未注入、agent 市场清单从无生成脚本），
+现实中几乎不存在存量产物；真撞上时用户在技能页删掉本地那份即可。不写迁移器——迁移器要猜
+「这个本地文件是不是当年从市场装的」，而那个事实从来没被记账过（猜错就是删用户手写的东西）。
+
+### 11.6 Platform（只读仓）待补导出面清单
+
+Desktop 侧已不依赖 Platform 补东西才能跑；下列是**让上游更干净**的清单，按优先级：
+
+| # | 项 | 为什么 | 影响 |
+| --- | --- | --- | --- |
+| 1 | `SkillMarketClient` 退役（或标 deprecated） | Desktop 已不消费；市场客户端的正确归属是宿主（它要跟宿主的安装器、暂存根、IPC 打交道），留在 Ring 1 会长出第二条落盘路 | 删掉 `packages/agent/src/skills/SkillMarketClient.ts` 与 index 导出；`SkillMarketCatalog`/`SkillMarketEntry` 保留（Desktop 的 `DesktopModMarketEntry` 仍 `extends Omit<SkillMarketEntry,'install'>`） |
+| 2 | 轴载荷类型放宽为窄载荷 | `AgentModBindings.subAgentTypes` 钉成完整 `SubAgentTypeDescriptor`，而宿主只采信 `promptAppend`；宿主合成绑定时因此需要一次断言 | 例如 `Readonly<Record<string, Partial<SubAgentTypeDescriptor>>>` 或新增 `AgentModSubAgentTypeBinding` 窄类型；`ModPackTextAssets.ts` 的断言随之删除 |
+| 3 | 带归属的技能投影 `projectAgentModSkillRecords()` | §8.4 的老欠账：现有投影丢 modId 与声明，Desktop 只能自投影 | Desktop 可换回上游投影 |
+| 4 | `AgentModPackReader.loadBindings` 文档化「文本资产」用法 | 本刀把它用成了「读纯数据正文」的口；上游注释只提「装载代码」，容易被后人理解成必须执行代码 | 只改注释/文档 |
+| 5 | `mcpServers` 贡献轴（见 §十二） | MCP 轴化的唯一阻塞项 | 九轴 → 十轴 + 一个 contribution schema |
+
+### 11.7 门
+
+`check:mod-installer` 扩到 **27 断言**（原 15 + 市场入口 12）：裸 md 产物合成 pack 并版本化落盘 /
+正文按约定落盘且读回成绑定（frontmatter 已剥）/ 未签名产物声明 `local-dev` 且市场条目不冒充 signed /
+市场目录回显 modId 与已装/可回滚版本 / 暂存目录装完即清且点前缀不进清单 / 市场页卸载走两段式 /
+版本号形态宽容补齐 / agent 绑定只出 `promptAppend` / 穿越 id 拒装 / 缺 description 的 agent 条目拒装 /
+**端到端**（市场装完 → 真实 reader → 领域 Loader → 技能库，pack 状态 active、正文正确、宿主盖章生效）。
+零网络（`fetchImpl` 注入）、零 Electron、零真机。
+
+i18n 双语补 4 键（`marketUnsignedSourceBadge` / `marketUninstallAction` / `marketUninstallingLabel` /
+`modsUnsignedSource`）。四处登记同步：`channels.ts` / `contracts.ts` / 各自 `Ipc.ts` 主处理 /
+`renderer/ipc` 绑定（两条卸载通道）。
+
+### 11.8 收尾批**未做**的残余（按可执行度排序）
+
+| # | 残余 | 为什么没做 | 怎么做 |
+| --- | --- | --- | --- |
+| 1 | **签名产物通道**：市场发完整 pack 归档（tar.gz + sidecar） | 合成 pack 无法稳定复现摘要（11.4），签名只能走整包；发布侧也还没有上架流程 | 清单条目加 `pack`/`packSha256` 字段；下载 → sha256 → `tar.x` 解压到暂存 → **原样**交 `installStagedPack`（trust 读 pack 自己的声明，走真签名门）。`tar` 已是直接依赖（`AppResourcePluginInstaller` 在用）。发布侧跑 `scripts/tools/signMod.mjs` 后传 Releases |
+| 2 | **插件市场（AppResourcePlugin 二进制）并入唯一安装器** | 它是**平台相关二进制 + 云鉴权**，收敛前置就是 #1 的归档通道；本批不动以免同时改两条下载链 | #1 落地后，把 `AppResourcePluginInstaller` 的落盘段换成 `installStagedPack`（二进制作为 pack 内资产，manifest 声明 `provides` 而非 Agent 轴），保留其进度与云鉴权段 |
+| 3 | **三市场页收敛为一个 mod 市场页**（统一入口 + 按功能领域分区） | 三个页面的市场区**内嵌在各自领域面板的 Tabs 里**（不是独立组件），抽出来是三个面板 + 样式的真重构；本批零真机，盲改一个用户天天用的页面风险不对称 | 先把每个面板的市场区抽成独立组件（`SkillMarketList` / `CustomAgentMarketList` / `AppResourcePluginMarketList`，纯投影 + 回调），再加一个 `market` 领域分区按功能领域摆三块；`settingsRouteContract` 加 tab、`check:settings-registry` 加断言。**注意**：领域页保留自己的管理区（列表 / 编辑器），市场页只放市场区，别把管理入口搬走 |
+| 4 | **`agents-manifest.json` 发布链** | 本仓从来没有生成脚本（agent 市场因此一直是空清单） | 镜像 `scripts/build/packageSkillMarket.mjs` 写一支 `packageAgentMarket.mjs`（源目录如 `agents-market/`），产物随 Release 上架 |
+| 5 | 真机验收 | 本批零真机（约定） | 冷启动 → 技能页/agents 页市场区：装 → 看「未签名来源」标 → 技能/agent 出现在列表且可用 → 卸载 → 列表消失；`storage/mods/market.*/<version>/` 目录与 `mod-registry.json` 的 `installed` 记账逐一核对 |
+
+## 十二、MCP 轴化判决（P5 收尾批：设计 + Platform 待补，Desktop 不硬造）
+
+**判决：MCP server 以 mod 信封分发是对的（复用签名门 / 版本化 / 回滚，无需第二套安装器），
+但「mod 声明 MCP server」需要 Platform 开一根新轴 —— 九轴闭集内没有能诚实承载它的轴，
+因此本刀只出设计与待补清单，Desktop 侧不造替代物。**
+
+### 12.1 现状（本刀不动）
+
+```
+config.mcpServers（用户手配：name/command/args/env/cwd/enabled/autoApprove）
+   └ ToolService → McpServerManager.start()
+        └ 逐个 stdio 连接 → listTools → translateMcpTool → McpToolProvider（kind:'mcp'）
+             └ ToolRegistry.registerProvider（catalogRevision 递增）
+```
+
+用户手配面**保留不动**：手写 MCP 与 mod 声明的 MCP 并存，重名裁决同前两刀——**用户手写的赢**。
+
+### 12.2 为什么不能复用 `tools` 轴（否决记录）
+
+- `tools` 在上游 `PayloadRequiredAxes` 里：每个声明的工具名都必须有运行态绑定（一个 `VelaTool`）。
+  而 **MCP 的工具清单只有连上服务器之后才知道**：manifest 里枚举等于把它冻死，服务器加一个工具
+  用户就拿不到，且与 `translateMcpTool` 的动态注册路径打成两套。
+- 贡献的实体也不是工具，是**一个要被 spawn 的进程**。把它塞进 `tools` 会污染工具名唯一性与
+  类别可见性门的语义（一个「名字」背后没有工具）。
+- `hooks` 轴是 seam handler，与「外部进程工具源」无关。信封只有 `module`/`agent`/`ui` 三节
+  （strictObject），`ui` 归壳且语义错位——**没有第四节可发明**。
+- 退而求其次的「pack 里再放一份 `velaros.mcp.json`」被否决：一个 mod 一份声明是铁律
+  （`velaros.agent.mod.json` 已 clean break 退役），再开第二份 manifest 是走回头路。
+
+### 12.3 设计（待 Platform 开轴后实装）
+
+**① Platform：`AgentModContributionAxisNames` 加 `mcpServers`（九 → 十）**
+
+```ts
+const AgentModMcpServerContributionSchema = z.strictObject({
+  /** 服务器 id：全宿主唯一键（与用户手配的 name 同一命名空间，冲突时用户赢）。 */
+  id: TrimmedIdSchema,
+  label: z.string().optional(),
+  description: z.string().optional(),
+  /** 传输方式闭集；v1 只放 stdio（远端 URL 传输涉及出网面，另开里程碑）。 */
+  transport: z.enum(['stdio']),
+  /** 可执行命令。相对路径按 pack 目录解析（宿主盖章，见 ②）。 */
+  command: TrimmedIdSchema,
+  args: tolerantArray(z.string()).optional(),
+  /** 只允许**声明键名**，值由用户在设置页填（mod 不得内嵌密钥）。 */
+  envKeys: tolerantArray(TrimmedIdSchema).optional(),
+  /** 工具落哪个类别（走既有类别可见性闸门；越界剥除）。 */
+  toolCategoryId: TrimmedIdSchema.optional(),
+})
+```
+纯数据轴（进 `DataOnlyAxes`）：MCP server 声明不该带运行态绑定——它的「实现」是一个进程。
+
+**② Desktop：宿主盖章与安全收窄（与二波 `subAgentTypes` 同构）**
+
+| 面 | 判决 |
+| --- | --- |
+| `command` 解析 | 相对路径**必须**落在 pack 目录内（`assertSafeSegment` 同族校验）；绝对路径与 `PATH` 查找只对 `bundled-official` / `marketplace-signed` 开放——**未签名 pack 不许 spawn 任意系统命令** |
+| `env` | mod 只能声明键名，值走设置页（`mods.<modId>.*` 落盘面已就位）；mod 内嵌的 env 值一律剥除 + 诊断 |
+| `autoApprove` | **不对 mod 开放**（恒 false）：自动批准是用户的授权动作，声明式旁路等于给 mod 发免审令 |
+| `cwd` | 宿主盖章为 pack 目录 |
+| 工具类别 | 只认已知类别，越界剥除回落 `general`；工具名冲突按既有工具名唯一性拒载 |
+| 生命周期 | 停用 / 卸载 mod ⇒ `McpServerManager` 卸载该 provider 并关连接（与轴投影整批重放同一条：`setContributions` 形态） |
+| 重名 | **用户手配的赢**：同 id 时 mod 那条摘出可见集并留 `desktop.mod.mcp-server-shadowed-by-user-config` 诊断 |
+
+**③ 落点**：`McpServerManager` 从「只读 config」改为「读 config ∪ mod 投影」，新增
+`ModMcpServerProvider`（形态照抄 `ModSkillProvider` / `ModSubAgentTypeProvider`：声明权威 + 宿主盖章
++ 诊断回 overview）。`DesktopAgentModSupportedAxes` 加一轴，`AgentModRuntime.bindSinks` 加一个落点。
+
+**④ 门**：`check:agent-mods` 加一组断言（声明 → 连接可见 / 重名用户优先 / 未签名 pack 不许绝对路径
+command / autoApprove 恒 false / 停用即断连），零真机。
+
+### 12.4 Platform 待补清单（MCP 轴）
+
+1. `protocol/mods.ts`：`AgentModContributionAxisNames` 加 `'mcpServers'`；新增
+   `AgentModMcpServerContributionSchema` 并挂进 `AgentModContributesSchema`；导出类型。
+2. `AgentModLoader`：`mcpServers` 进 `DataOnlyAxes`（纯数据轴，拒绝运行态绑定）。
+3. `mods/AgentModProjection.ts`：补 `projectAgentModMcpServers()`（**带归属**：modId + 声明，
+   别重复技能轴丢 modId 的老坑）。
+4. `AgentModRegistry`：轴表加一格（`AgentModContributionAxisNames` 驱动，通常零改动）。
+5. `test/protocol/mods.test.ts`：轴闭集断言从九条改十条。
+
+上述五项落地后，Desktop 侧实装量 ≈ 一个 provider + 一个落点 + 一组探针（约半刀）。

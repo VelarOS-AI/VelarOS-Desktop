@@ -7,13 +7,13 @@ import { IpcChannel } from '@velaros/ipc'
 
 import { IpcEndpoint } from '../../ipc/Base'
 import { typedIpc } from '../../ipc/TypedIpc'
+import type { ModMarketClient } from '../../kernel/ModMarketClient'
 import type {
   ModSubAgentTypeCatalogEntry,
   ModSubAgentTypeProvider,
 } from '../sub-agents/ModSubAgentTypeProvider'
 
 import type { CustomAgentFileStore } from './CustomAgentFileStore'
-import type { CustomAgentMarketClient } from './CustomAgentMarketClient'
 
 function toFileDescriptor(record: CustomSubAgentDescriptor): DesktopCustomAgentDescriptor {
   return { ...record, manageable: true }
@@ -39,7 +39,7 @@ function toModDescriptor(entry: ModSubAgentTypeCatalogEntry): DesktopCustomAgent
 }
 
 /**
- * 自定义子智能体的 IPC 面：本地列表/预览/保存/删除/导入 + 目录定位 + 市场目录/安装。
+ * 自定义子智能体的 IPC 面：本地列表/预览/保存/删除/导入 + 目录定位 + 市场目录/安装/卸载。
  *
  * **一张表两个来源**：本地文件 agent（可增删改）与激活 mod 贡献的子 agent 类型（只读，带来源标注）。
  * 同 id 时本地文件那份赢——与派发链路的类型表裁决同一条（mod 供应方把被盖住的条目摘出可见集），
@@ -48,7 +48,7 @@ function toModDescriptor(entry: ModSubAgentTypeCatalogEntry): DesktopCustomAgent
 class CustomAgentIpc extends IpcEndpoint {
   constructor(
     private readonly store: CustomAgentFileStore,
-    private readonly market: CustomAgentMarketClient,
+    private readonly market: ModMarketClient,
     private readonly modTypes: ModSubAgentTypeProvider
   ) {
     super()
@@ -127,6 +127,11 @@ class CustomAgentIpc extends IpcEndpoint {
     this.handleResult(IpcChannel.CustomAgent_InstallFromMarket, (_event, request): void => {
       // 后台执行；结果经 CustomAgent_MarketChanged / CustomAgent_Changed 推送。
       void this.market.install(this.requireId(request))
+    })
+
+    this.handleResult(IpcChannel.CustomAgent_UninstallFromMarket, (_event, request): void => {
+      // 市场装来的 agent 在市场页卸载：两段式卸载走唯一安装器（停用 → 解除登记 → 清产物）。
+      void this.market.uninstall(this.requireId(request))
     })
   }
 

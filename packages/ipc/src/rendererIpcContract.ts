@@ -60,7 +60,6 @@ import type {
   ChatUpdateGoalLifecycleRequest,
   ChatUpdateGoalLifecycleResponse,
   CliConnectorCatalog,
-  CustomAgentMarketCatalog,
   ExecutionAbortSubAgentWorkerRequest,
   ExecutionAbortSubAgentWorkerResult,
   ExecutionHasPendingInteractionRequest,
@@ -72,7 +71,6 @@ import type {
   ExecutionResolveConfirmationRequest,
   ModelPricingCatalog,
   SkillListRequest,
-  SkillMarketCatalog,
   SkillSetEnabledRequest,
   ToolOverview,
 } from '@velaros-ai/core/types'
@@ -166,6 +164,7 @@ import type {
   CloudSupportChatResponse,
   CloudWebsitePageTarget,
   DesktopCustomAgentDescriptor,
+  DesktopModMarketCatalog,
   DesktopSkillSummary,
   FlaggedTaskChangedEvent,
   FlaggedTaskDetail,
@@ -612,10 +611,11 @@ export interface RendererIpcMethodTable {
   importSkillFile: () => Promise<Result<Nullable<DesktopSkillSummary>>>
   exportSkillFile: (request: SkillIdRequest) => Promise<Result<boolean>>
   revealSkillInFolder: (request: SkillIdRequest) => Promise<Result<void>>
-  listSkillMarket: () => Promise<Result<SkillMarketCatalog>>
+  listSkillMarket: () => Promise<Result<DesktopModMarketCatalog>>
   installSkillFromMarket: (request: SkillIdRequest) => Promise<Result<void>>
+  uninstallSkillFromMarket: (request: SkillIdRequest) => Promise<Result<void>>
   onSkillsChanged: (listener: (skills: DesktopSkillSummary[]) => void) => () => void
-  onSkillMarketChanged: (listener: (catalog: SkillMarketCatalog) => void) => () => void
+  onSkillMarketChanged: (listener: (catalog: DesktopModMarketCatalog) => void) => () => void
   listCustomAgents: () => Promise<Result<DesktopCustomAgentDescriptor[]>>
   readCustomAgent: (request: CustomAgentIdRequest) => Promise<Result<string>>
   saveCustomAgent: (
@@ -626,12 +626,15 @@ export interface RendererIpcMethodTable {
   ) => Promise<Result<DesktopCustomAgentDescriptor[]>>
   importCustomAgentFile: () => Promise<Result<Nullable<DesktopCustomAgentDescriptor>>>
   revealCustomAgentInFolder: (request: CustomAgentIdRequest) => Promise<Result<void>>
-  listCustomAgentMarket: () => Promise<Result<CustomAgentMarketCatalog>>
+  listCustomAgentMarket: () => Promise<Result<DesktopModMarketCatalog>>
   installCustomAgentFromMarket: (request: CustomAgentIdRequest) => Promise<Result<void>>
+  uninstallCustomAgentFromMarket: (request: CustomAgentIdRequest) => Promise<Result<void>>
   onCustomAgentsChanged: (
     listener: (agents: DesktopCustomAgentDescriptor[]) => void
   ) => () => void
-  onCustomAgentMarketChanged: (listener: (catalog: CustomAgentMarketCatalog) => void) => () => void
+  onCustomAgentMarketChanged: (
+    listener: (catalog: DesktopModMarketCatalog) => void
+  ) => () => void
   installAppResourcePlugin: (
     request: SystemInstallAppResourcePluginRequest
   ) => Promise<Result<AppResourcePluginCatalog>>
@@ -1093,6 +1096,7 @@ export interface RendererIpcApi {
     | 'revealSkillInFolder'
     | 'listSkillMarket'
     | 'installSkillFromMarket'
+    | 'uninstallSkillFromMarket'
     | 'onSkillsChanged'
     | 'onSkillMarketChanged'
     | 'reindexKnowledge'
@@ -1127,6 +1131,7 @@ export interface RendererIpcApi {
     | 'revealSkillInFolder'
     | 'listSkillMarket'
     | 'installSkillFromMarket'
+    | 'uninstallSkillFromMarket'
     | 'onSkillsChanged'
     | 'onSkillMarketChanged'
   >
@@ -1139,6 +1144,7 @@ export interface RendererIpcApi {
     | 'revealCustomAgentInFolder'
     | 'listCustomAgentMarket'
     | 'installCustomAgentFromMarket'
+    | 'uninstallCustomAgentFromMarket'
     | 'onCustomAgentsChanged'
     | 'onCustomAgentMarketChanged'
   >

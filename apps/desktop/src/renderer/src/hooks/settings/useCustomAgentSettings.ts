@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { isPresent,toNullable, toOptional } from '@velaros-ai/core'
-import type { CustomAgentMarketCatalog, CustomAgentMarketEntry } from '@velaros-ai/core/types'
 
-import type { DesktopCustomAgentDescriptor } from '@velaros/ipc'
+import type {
+  DesktopCustomAgentDescriptor,
+  DesktopModMarketCatalog,
+  DesktopModMarketEntry,
+} from '@velaros/ipc'
 
 import { useResult } from '@hooks/app/useResult'
 import type { MessageKey } from '@/i18n'
@@ -29,11 +32,15 @@ export interface CustomAgentMarketCardViewModel {
   name: string
   description: string
   versionLabel: string
+  /** 来源信任标注：未签名产物标出来，不让免签名档冒充签名级。 */
+  trustLabel: Nullable<string>
   action:
     | { kind: 'install'; label: string }
     | { kind: 'update'; label: string }
     | { kind: 'installed'; label: string }
     | { kind: 'busy'; label: string }
+  /** 已装产物的卸载入口（两段式卸载走唯一安装器）；未装时为空。 */
+  uninstallLabel: Nullable<string>
   errorLabel: Nullable<string>
 }
 
@@ -64,6 +71,7 @@ export interface UseCustomAgentSettingsReturn {
   deleteAgent(id: string): void
   revealAgent(id: string): void
   installFromMarket(id: string): void
+  uninstallFromMarket(id: string): void
   refresh(): void
 }
 
@@ -127,26 +135,39 @@ function buildCardViewModel(
 }
 
 function buildMarketViewModel(
-  entry: CustomAgentMarketEntry,
+  entry: DesktopModMarketEntry,
   t: Translate
 ): CustomAgentMarketCardViewModel {
-  const busy = entry.install?.phase === 'installing'
-  const failed = entry.install?.phase === 'failed'
+  const phase = entry.install?.phase
+  const failed = phase === 'failed'
+  const installed = entry.installState === 'installed' && !failed
 
-  const action: CustomAgentMarketCardViewModel['action'] = busy
-    ? { kind: 'busy', label: t('settings.agentInstallingLabel') }
-    : entry.installState === 'installed' && !failed
-      ? { kind: 'installed', label: t('settings.agentInstalledBadge') }
-      : entry.installState === 'update-available'
-        ? { kind: 'update', label: t('settings.agentUpdateAction') }
-        : { kind: 'install', label: t('settings.agentInstallAction') }
+  const action: CustomAgentMarketCardViewModel['action'] =
+    phase === 'installing' || phase === 'uninstalling'
+      ? {
+          kind: 'busy',
+          label:
+            phase === 'uninstalling'
+              ? t('settings.marketUninstallingLabel')
+              : t('settings.agentInstallingLabel'),
+        }
+      : installed
+        ? { kind: 'installed', label: t('settings.agentInstalledBadge') }
+        : entry.installState === 'update-available'
+          ? { kind: 'update', label: t('settings.agentUpdateAction') }
+          : { kind: 'install', label: t('settings.agentInstallAction') }
 
   return {
     id: entry.id,
     name: entry.name,
     description: entry.description,
     versionLabel: t('settings.agentVersion', { version: entry.version }),
+    // 市场产物以 mod pack 形态落盘；未签名来源必须写在卡上（签名门只对声明 signed 的产物生效）。
+    trustLabel:
+      entry.trust === 'marketplace-signed' ? null : t('settings.marketUnsignedSourceBadge'),
     action,
+    uninstallLabel:
+      entry.installState === 'not-installed' ? null : t('settings.marketUninstallAction'),
     errorLabel: failed
       ? t('settings.agentInstallFailed', {
           reason: translateAgentError(toNullable(entry.install?.error), t),
@@ -159,7 +180,7 @@ export function useCustomAgentSettings(): UseCustomAgentSettingsReturn {
   const { t, locale } = useI18n()
   const { run, loading } = useResult()
   const [descriptors, setDescriptors] = useState<DesktopCustomAgentDescriptor[]>([])
-  const [marketCatalog, setMarketCatalog] = useState<Nullable<CustomAgentMarketCatalog>>(null)
+  const [marketCatalog, setMarketCatalog] = useState<Nullable<DesktopModMarketCatalog>>(null)
   const [marketError, setMarketError] = useState<Nullable<string>>(null)
   const [previewState, setPreviewState] = useState<Nullable<{ title: string; content: string }>>(
     null
@@ -280,6 +301,11 @@ export function useCustomAgentSettings(): UseCustomAgentSettingsReturn {
     void rendererIpc.customAgent.installCustomAgentFromMarket({ id })
   }, [])
 
+  const uninstallFromMarket = useCallback((id: string): void => {
+    // 卸载结果经 CustomAgent_MarketChanged 推送市场态，列表由 CustomAgent_Changed 推送。
+    void rendererIpc.customAgent.uninstallCustomAgentFromMarket({ id })
+  }, [])
+
   const agents = useMemo(
     () => descriptors.map((descriptor) => buildCardViewModel(descriptor, t, locale)),
     [descriptors, locale, t]
@@ -318,6 +344,7 @@ export function useCustomAgentSettings(): UseCustomAgentSettingsReturn {
     deleteAgent,
     revealAgent,
     installFromMarket,
+    uninstallFromMarket,
     refresh,
   }
 }

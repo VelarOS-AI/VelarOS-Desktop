@@ -129,8 +129,9 @@ function CustomAgentCard(props: {
 function CustomAgentMarketCard(props: {
   agent: CustomAgentMarketCardViewModel
   onInstall: () => void
+  onUninstall: () => void
 }): ReactElement {
-  const { agent, onInstall } = props
+  const { agent, onInstall, onUninstall } = props
 
   return (
     <SettingsCard className={styles.agentCard}>
@@ -138,6 +139,7 @@ function CustomAgentMarketCard(props: {
         <div className={styles.agentTitleRow}>
           <h3 className={styles.agentTitle}>{agent.name}</h3>
           <span className={styles.agentMeta}>{agent.versionLabel}</span>
+          {!!agent.trustLabel && <Badge variant="outline">{agent.trustLabel}</Badge>}
         </div>
         {!!agent.description && <p className={styles.agentDescription}>{agent.description}</p>}
         {!!agent.errorLabel && <p className={styles.errorText}>{agent.errorLabel}</p>}
@@ -154,6 +156,16 @@ function CustomAgentMarketCard(props: {
             onClick={onInstall}
           >
             {agent.action.label}
+          </Button>
+        )}
+        {!!agent.uninstallLabel && (
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={agent.action.kind === 'busy'}
+            onClick={onUninstall}
+          >
+            {agent.uninstallLabel}
           </Button>
         )}
       </div>
@@ -251,6 +263,7 @@ export function CustomAgentSettingsPanel(): ReactElement {
                 key={agent.id}
                 agent={agent}
                 onInstall={() => model.installFromMarket(agent.id)}
+                onUninstall={() => model.uninstallFromMarket(agent.id)}
               />
             ))
           )}

@@ -158,6 +158,7 @@ export enum IpcChannel {
   Skill_RevealInFolder = 'skill:reveal-in-folder',
   Skill_ListMarket = 'skill:list-market',
   Skill_InstallFromMarket = 'skill:install-from-market',
+  Skill_UninstallFromMarket = 'skill:uninstall-from-market',
   Skill_Changed = 'skill:changed',
   Skill_MarketChanged = 'skill:market-changed',
 
@@ -169,6 +170,7 @@ export enum IpcChannel {
   CustomAgent_RevealInFolder = 'custom-agent:reveal-in-folder',
   CustomAgent_ListMarket = 'custom-agent:list-market',
   CustomAgent_InstallFromMarket = 'custom-agent:install-from-market',
+  CustomAgent_UninstallFromMarket = 'custom-agent:uninstall-from-market',
   CustomAgent_Changed = 'custom-agent:changed',
   CustomAgent_MarketChanged = 'custom-agent:market-changed',
 

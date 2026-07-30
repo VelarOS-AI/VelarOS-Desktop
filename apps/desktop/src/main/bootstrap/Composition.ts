@@ -57,7 +57,7 @@ import { assembleHooks } from './composition/hooks'
 import { assembleMemoryAdapter } from './composition/memory'
 import { assemblePet } from './composition/pet'
 import { assembleScheduler } from './composition/scheduler'
-import { assembleSkillCatalog } from './composition/skills'
+import { assembleModMarkets, assembleSkillCatalog } from './composition/skills'
 import { assembleTools } from './composition/tools'
 import type {
   KnowledgeRuntime,
@@ -121,14 +121,12 @@ class MainComposition {
       velarCloudRuntime: this.modelRuntime.velarCloudRuntime,
     })
 
-    // Phase 2：技能 / 自定义子智能体仓库与市场客户端。
+    // Phase 2：技能 / 自定义子智能体仓库（市场客户端要等唯一安装器就位，见 Phase 12 之后）。
     const {
       skillFileStore,
       modSkillProvider,
       customAgentFileStore,
       modSubAgentTypeProvider,
-      skillMarketClient,
-      customAgentMarketClient,
     } = assembleSkillCatalog()
 
     // Phase 3：工具注册表与内置工具引导器（执行 runtime / web 会话工具 / ToolService 共用同一份）。
@@ -379,6 +377,9 @@ class MainComposition {
     })
 
     const modService = new DesktopModService(agentModPackStore, agentModRuntime)
+    // 两个市场，一个安装器：市场只管清单 / 下载 / 校验和，落盘全部走 modService.installStagedPack
+    // （版本化寻址 + 一档回滚 + 两段式卸载）。构造放在 modService 之后是**依赖方向**的要求。
+    const { skillMarketClient, customAgentMarketClient } = assembleModMarkets(modService)
     // 壳 UI 贡献的 `invoke-capability` 出口（蓝图 10.4）：四个端口在这里绑到真实的进程内
     // Kernel 与 mod 门面上——权限判定走 host 自己的 Ring 0 broker（未注入策略 = 默认 deny），
     // 装配层不提供任何「临时放行」的替代实现。

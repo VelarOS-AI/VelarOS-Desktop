@@ -147,8 +147,9 @@ function InstalledSkillCard(props: {
 function MarketSkillCard(props: {
   skill: MarketSkillCardViewModel
   onInstall: () => void
+  onUninstall: () => void
 }): ReactElement {
-  const { skill, onInstall } = props
+  const { skill, onInstall, onUninstall } = props
 
   return (
     <SettingsCard
@@ -159,6 +160,7 @@ function MarketSkillCard(props: {
         <div className={styles.skillTitleRow}>
           <h3 className={styles.skillTitle}>{skill.name}</h3>
           <span className={styles.skillMeta}>{skill.versionLabel}</span>
+          {!!skill.trustLabel && <Badge variant="outline">{skill.trustLabel}</Badge>}
         </div>
         {!!skill.description && <p className={styles.skillDescription}>{skill.description}</p>}
         {!!skill.errorLabel && <p className={styles.errorText}>{skill.errorLabel}</p>}
@@ -175,6 +177,16 @@ function MarketSkillCard(props: {
             onClick={onInstall}
           >
             {skill.action.label}
+          </Button>
+        )}
+        {!!skill.uninstallLabel && (
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={skill.action.kind === 'busy'}
+            onClick={onUninstall}
+          >
+            {skill.uninstallLabel}
           </Button>
         )}
       </div>
@@ -284,6 +296,7 @@ export function SkillSettingsPanel(): ReactElement {
                 key={skill.id}
                 skill={skill}
                 onInstall={() => model.installFromMarket(skill.id)}
+                onUninstall={() => model.uninstallFromMarket(skill.id)}
               />
             ))
           )}

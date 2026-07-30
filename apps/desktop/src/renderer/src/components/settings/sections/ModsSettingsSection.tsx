@@ -23,9 +23,18 @@ const ModStatusLabelKey: Record<SystemModStatus, MessageKey> = {
   inactive: 'settings.modsStatusInactive',
 }
 
-/** 一行 pack 的副标题：版本 + 四态 + 轴账目 + 拒载原因，一次看完。 */
+/**
+ * 过了签名门的信任级闭集。
+ *
+ * 其余（`local-dev`，含市场那批裸 md 产物合成的 pack）一律标「未签名来源」——免签名档是刻意
+ * 保留的最小破坏路径，但它**不能冒充签名级**：装了什么必须一眼看得出来。
+ */
+const SignedModTrustLevels: ReadonlySet<string> = new Set(['bundled-official', 'marketplace-signed'])
+
+/** 一行 pack 的副标题：版本 + 四态 + 来源信任 + 轴账目 + 拒载原因，一次看完。 */
 function describePack(pack: SystemModPackDescriptor, t: Translate): string {
   const parts = [`v${pack.version || '—'}`, t(ModStatusLabelKey[pack.status])]
+  if (!SignedModTrustLevels.has(pack.trust)) parts.push(t('settings.modsUnsignedSource'))
   if (!isEmpty(pack.activeAxes)) {
     parts.push(t('settings.modsAxesActive', { axes: pack.activeAxes.join(', ') }))
   }

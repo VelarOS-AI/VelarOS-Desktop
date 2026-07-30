@@ -9,6 +9,7 @@ export type * from '../desktopCustomAgentContracts'
 export type * from '../desktopFlaggedTaskContracts'
 export type * from '../desktopHookContracts'
 export type * from '../desktopMemoryContracts'
+export type * from '../desktopModMarketContracts'
 // 值导出（领域闭集常量），故非 `export type *`。
 export * from '../desktopModSettingsContracts'
 export * from '../desktopModShellContracts'

@@ -64,7 +64,6 @@ import type {
   ChatUpdateGoalLifecycleRequest,
   ChatUpdateGoalLifecycleResponse,
   CliConnectorCatalog,
-  CustomAgentMarketCatalog,
   ExecutionAbortSubAgentWorkerRequest,
   ExecutionAbortSubAgentWorkerResult,
   ExecutionHasPendingInteractionRequest,
@@ -76,7 +75,6 @@ import type {
   ExecutionResolveConfirmationRequest,
   ModelPricingCatalog,
   SkillListRequest,
-  SkillMarketCatalog,
   SkillSetEnabledRequest,
   ToolOverview,
 } from '@velaros-ai/core/types'
@@ -149,6 +147,7 @@ import type {
   CloudSupportChatResponse,
   CloudWebsitePageTarget,
   DesktopCustomAgentDescriptor,
+  DesktopModMarketCatalog,
   DesktopSkillSummary,
   DesktopUpdateChannel,
   DesktopUpdatePolicy,
@@ -786,8 +785,9 @@ export type IpcRequestContracts = {
   [IpcChannel.Skill_ImportFile]: IpcRequestContract<void, Result<Nullable<DesktopSkillSummary>>>
   [IpcChannel.Skill_ExportFile]: IpcRequestContract<SkillIdRequest, Result<boolean>>
   [IpcChannel.Skill_RevealInFolder]: IpcRequestContract<SkillIdRequest, Result<void>>
-  [IpcChannel.Skill_ListMarket]: IpcRequestContract<void, Result<SkillMarketCatalog>>
+  [IpcChannel.Skill_ListMarket]: IpcRequestContract<void, Result<DesktopModMarketCatalog>>
   [IpcChannel.Skill_InstallFromMarket]: IpcRequestContract<SkillIdRequest, Result<void>>
+  [IpcChannel.Skill_UninstallFromMarket]: IpcRequestContract<SkillIdRequest, Result<void>>
   [IpcChannel.CustomAgent_List]: IpcRequestContract<void, Result<DesktopCustomAgentDescriptor[]>>
   [IpcChannel.CustomAgent_Read]: IpcRequestContract<CustomAgentIdRequest, Result<string>>
   [IpcChannel.CustomAgent_Save]: IpcRequestContract<
@@ -803,8 +803,12 @@ export type IpcRequestContracts = {
     Result<Nullable<DesktopCustomAgentDescriptor>>
   >
   [IpcChannel.CustomAgent_RevealInFolder]: IpcRequestContract<CustomAgentIdRequest, Result<void>>
-  [IpcChannel.CustomAgent_ListMarket]: IpcRequestContract<void, Result<CustomAgentMarketCatalog>>
+  [IpcChannel.CustomAgent_ListMarket]: IpcRequestContract<void, Result<DesktopModMarketCatalog>>
   [IpcChannel.CustomAgent_InstallFromMarket]: IpcRequestContract<CustomAgentIdRequest, Result<void>>
+  [IpcChannel.CustomAgent_UninstallFromMarket]: IpcRequestContract<
+    CustomAgentIdRequest,
+    Result<void>
+  >
 
   [IpcChannel.Scheduler_ListTasks]: IpcRequestContract<void, Result<ScheduledTask[]>>
   [IpcChannel.Scheduler_GetTask]: IpcRequestContract<string, Result<ScheduledTask>>
@@ -1210,9 +1214,9 @@ export type IpcEventContracts = {
   [IpcChannel.System_AppResourcePluginsChanged]: IpcEventContract<AppResourcePluginCatalog>
   [IpcChannel.System_CliConnectorsChanged]: IpcEventContract<CliConnectorCatalog>
   [IpcChannel.Skill_Changed]: IpcEventContract<DesktopSkillSummary[]>
-  [IpcChannel.Skill_MarketChanged]: IpcEventContract<SkillMarketCatalog>
+  [IpcChannel.Skill_MarketChanged]: IpcEventContract<DesktopModMarketCatalog>
   [IpcChannel.CustomAgent_Changed]: IpcEventContract<DesktopCustomAgentDescriptor[]>
-  [IpcChannel.CustomAgent_MarketChanged]: IpcEventContract<CustomAgentMarketCatalog>
+  [IpcChannel.CustomAgent_MarketChanged]: IpcEventContract<DesktopModMarketCatalog>
 }
 
 export type IpcRequestChannel = keyof IpcRequestContracts & string

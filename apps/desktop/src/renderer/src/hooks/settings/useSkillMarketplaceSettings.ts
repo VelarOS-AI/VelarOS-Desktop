@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { isFalse, isPresent,isUndefined, toNullable } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
-import type { SkillMarketCatalog, SkillMarketEntry } from '@velaros-ai/core/types'
 
-import type { DesktopSkillSummary } from '@velaros/ipc'
+import type { DesktopModMarketCatalog, DesktopModMarketEntry, DesktopSkillSummary } from '@velaros/ipc'
 
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useResult } from '@hooks/app/useResult'
@@ -40,11 +39,15 @@ export interface MarketSkillCardViewModel {
   name: string
   description: string
   versionLabel: string
+  /** 来源信任标注：未签名产物标出来，不让免签名档冒充签名级。 */
+  trustLabel: Nullable<string>
   action:
     | { kind: 'install'; label: string }
     | { kind: 'update'; label: string }
     | { kind: 'installed'; label: string }
     | { kind: 'busy'; label: string }
+  /** 已装产物的卸载入口（两段式卸载走唯一安装器）；未装时为空。 */
+  uninstallLabel: Nullable<string>
   errorLabel: Nullable<string>
 }
 
@@ -71,6 +74,7 @@ export interface UseSkillMarketplaceSettingsReturn {
   revealSkill(id: string): void
   setSkillEnabled(id: string, enabled: boolean): void
   installFromMarket(id: string): void
+  uninstallFromMarket(id: string): void
   refresh(): void
 }
 
@@ -177,24 +181,40 @@ function buildInstalledSkillViewModels(
   )
 }
 
-function buildMarketViewModel(entry: SkillMarketEntry, t: Translate): MarketSkillCardViewModel {
-  const busy = entry.install?.phase === 'installing'
-  const failed = entry.install?.phase === 'failed'
+function buildMarketViewModel(
+  entry: DesktopModMarketEntry,
+  t: Translate
+): MarketSkillCardViewModel {
+  const phase = entry.install?.phase
+  const failed = phase === 'failed'
+  const installed = entry.installState === 'installed' && !failed
 
-  const action: MarketSkillCardViewModel['action'] = busy
-    ? { kind: 'busy', label: t('settings.skillInstallingLabel') }
-    : entry.installState === 'installed' && !failed
-      ? { kind: 'installed', label: t('settings.skillInstalledBadge') }
-      : entry.installState === 'update-available'
-        ? { kind: 'update', label: t('settings.skillUpdateAction') }
-        : { kind: 'install', label: t('settings.skillInstallAction') }
+  const action: MarketSkillCardViewModel['action'] =
+    phase === 'installing' || phase === 'uninstalling'
+      ? {
+          kind: 'busy',
+          label:
+            phase === 'uninstalling'
+              ? t('settings.marketUninstallingLabel')
+              : t('settings.skillInstallingLabel'),
+        }
+      : installed
+        ? { kind: 'installed', label: t('settings.skillInstalledBadge') }
+        : entry.installState === 'update-available'
+          ? { kind: 'update', label: t('settings.skillUpdateAction') }
+          : { kind: 'install', label: t('settings.skillInstallAction') }
 
   return {
     id: entry.id,
     name: entry.name,
     description: entry.description,
     versionLabel: t('settings.skillVersion', { version: entry.version }),
+    // 市场产物以 mod pack 形态落盘；未签名来源必须写在卡上（签名门只对声明 signed 的产物生效）。
+    trustLabel:
+      entry.trust === 'marketplace-signed' ? null : t('settings.marketUnsignedSourceBadge'),
     action,
+    uninstallLabel:
+      entry.installState === 'not-installed' ? null : t('settings.marketUninstallAction'),
     errorLabel: failed
       ? t('settings.skillInstallFailed', {
           reason: translateSkillError(toNullable(entry.install?.error), t),
@@ -208,7 +228,7 @@ export function useSkillMarketplaceSettings(): UseSkillMarketplaceSettingsReturn
   const { debugFeaturesEnabled } = useRendererPreferences()
   const { run, loading } = useResult()
   const [installedSkills, setInstalledSkills] = useState<DesktopSkillSummary[]>([])
-  const [marketCatalog, setMarketCatalog] = useState<Nullable<SkillMarketCatalog>>(null)
+  const [marketCatalog, setMarketCatalog] = useState<Nullable<DesktopModMarketCatalog>>(null)
   const [marketError, setMarketError] = useState<Nullable<string>>(null)
   const [previewState, setPreviewState] =
     useState<Nullable<{ title: string; content: string }>>(null)
@@ -310,6 +330,14 @@ export function useSkillMarketplaceSettings(): UseSkillMarketplaceSettingsReturn
     void rendererIpc.settings.installSkillFromMarket({ id })
   }, [])
 
+  const uninstallFromMarket = useCallback(
+    (id: string): void => {
+      // 卸载结果经 Skill_MarketChanged 推送市场态；已装列表由 Skill_Changed 推送，故再拉一次。
+      void rendererIpc.settings.uninstallSkillFromMarket({ id }).then(() => refreshSkills())
+    },
+    [refreshSkills]
+  )
+
   const openPreview = useCallback(
     (id: string): void => {
       const skill = installedSkills.find((candidate) => candidate.id === id)
@@ -359,6 +387,7 @@ export function useSkillMarketplaceSettings(): UseSkillMarketplaceSettingsReturn
     revealSkill,
     setSkillEnabled,
     installFromMarket,
+    uninstallFromMarket,
     refresh,
   }
 }

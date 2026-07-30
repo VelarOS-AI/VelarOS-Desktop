@@ -245,6 +245,16 @@ class StoragePathService extends Singleton {
     return join(this.getModPacksDir(), StoragePaths.MOD_REGISTRY_FILE)
   }
 
+  /**
+   * mod 安装暂存根（市场下载 → 合成 pack → 交安装器落盘的中转站）。
+   *
+   * 点目录前缀是刻意的：安装器扫描 legacy 平铺 pack 时跳过 dot-prefixed 目录，暂存中的半成品
+   * 因此永远不会被当成一个已装 pack 读进清单。
+   */
+  public getModStagingDir(): string {
+    return this.ensureDir(join(this.getModPacksDir(), StoragePaths.MOD_STAGING_DIR))
+  }
+
   /** 向量存储目录。 */
   public getVectorDir(): string {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.VECTOR_DIR))

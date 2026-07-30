@@ -28,6 +28,8 @@ export const StoragePaths = {
   AGENTS_DIR: 'agents',
   MODS_DIR: 'mods',
   MOD_REGISTRY_FILE: 'mod-registry.json',
+  /** mod 安装暂存目录（点前缀：安装器的 legacy 平铺扫描跳过 dot-prefixed 目录）。 */
+  MOD_STAGING_DIR: '.staging',
   /**
    * 记忆权威层（`memory-files`）的全局面根目录。
    *

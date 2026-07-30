@@ -1,4 +1,4 @@
-import type { SkillFileRecord, SkillFileStore, SkillMarketClient } from '@velaros-ai/agent'
+import type { SkillFileRecord, SkillFileStore } from '@velaros-ai/agent'
 import { formatSkillDisplayMarkdown } from '@velaros-ai/agent'
 import { isFalse, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
@@ -10,6 +10,7 @@ import { IpcChannel } from '@velaros/ipc'
 
 import { IpcEndpoint } from '../../ipc/Base'
 import { typedIpc } from '../../ipc/TypedIpc'
+import type { ModMarketClient } from '../../kernel/ModMarketClient'
 
 import type { ModSkillCatalogEntry, ModSkillProvider } from './ModSkillProvider'
 
@@ -62,7 +63,7 @@ function shouldIncludeSkillSummary(
 }
 
 /**
- * 技能的 IPC 面：本地列表/预览/删除/导入导出 + 市场目录/安装。
+ * 技能的 IPC 面：本地列表/预览/删除/导入导出 + 市场目录/安装/卸载。
  *
  * **一个列表两个来源**：本地文件技能（可增删启停）与激活 mod 贡献的技能（只读，带来源标注）。
  * 同 id 时本地文件技能赢——与执行链路的技能库装配序同一条裁决，列表因此不会出现两条同名技能。
@@ -71,7 +72,7 @@ function shouldIncludeSkillSummary(
 class SkillIpc extends IpcEndpoint {
   constructor(
     private readonly store: SkillFileStore,
-    private readonly market: SkillMarketClient,
+    private readonly market: ModMarketClient,
     private readonly modSkills: ModSkillProvider
   ) {
     super()
@@ -145,6 +146,11 @@ class SkillIpc extends IpcEndpoint {
     this.handleResult(IpcChannel.Skill_InstallFromMarket, (_event, request): void => {
       // 后台执行；结果经 Skill_MarketChanged / Skill_Changed 推送。
       void this.market.install(this.requireId(request))
+    })
+
+    this.handleResult(IpcChannel.Skill_UninstallFromMarket, (_event, request): void => {
+      // 市场装来的技能在市场页卸载：两段式卸载走唯一安装器（停用 → 解除登记 → 清产物）。
+      void this.market.uninstall(this.requireId(request))
     })
   }
 

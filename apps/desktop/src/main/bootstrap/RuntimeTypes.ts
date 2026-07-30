@@ -4,7 +4,6 @@ import type {
   PromptRegistry,
   RunContext,
   SkillFileStore,
-  SkillMarketClient,
   WriteLeaseCoordinator,
 } from '@velaros-ai/agent'
 import type { ExecutionService } from '@velaros-ai/agent'
@@ -20,7 +19,6 @@ import type { AgentModelResolver } from '@velaros-ai/model'
 import type { CloudAccountService } from '../account/CloudAccountService'
 import type { ToolContextBuilder } from '../agent/context/ToolContext'
 import type { CustomAgentFileStore } from '../agent/custom-agents/CustomAgentFileStore'
-import type { CustomAgentMarketClient } from '../agent/custom-agents/CustomAgentMarketClient'
 import type { FlaggedTaskService } from '../agent/FlaggedTaskService'
 import type { ModelRuntime } from '../agent/ModelRuntime'
 import type { ModSkillProvider } from '../agent/skills/ModSkillProvider'
@@ -35,6 +33,7 @@ import type { VelarHookHttpServer } from '../hooks/VelarHookHttpServer'
 import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'
 import type { DesktopAgentModRuntime } from '../kernel/AgentModRuntime'
 import type { ModCapabilityBrokerPorts } from '../kernel/ModCapabilityBroker'
+import type { ModMarketClient } from '../kernel/ModMarketClient'
 import type { DesktopModService } from '../kernel/ModService'
 import type { KnowledgeService } from '../knowledge/Service'
 import type { ExecutionChatConfigResolver } from '../model/ExecutionChatConfig'
@@ -122,10 +121,15 @@ interface ServiceBundle {
   customAgentFileStore: CustomAgentFileStore
   /** mod 子 agent 类型供应方（激活 mod 的 `subAgentTypes` 轴贡献；与文件式自定义 agent 同一张表）。 */
   modSubAgentTypeProvider: ModSubAgentTypeProvider
-  /** 自定义 agent 市场客户端（远端 manifest + 安装）。 */
-  customAgentMarketClient: CustomAgentMarketClient
-  /** 技能市场客户端（远端 manifest + 安装）。 */
-  skillMarketClient: SkillMarketClient
+  /**
+   * 自定义 agent 市场客户端（远端 manifest → 下载 → **交唯一安装器落盘**）。
+   *
+   * 与技能市场是同一个类的两个实例：收敛的是机制（一格式 / 一安装器 / 一生命周期），
+   * 不是用户心智——两个领域各有自己的设置页。
+   */
+  customAgentMarketClient: ModMarketClient
+  /** 技能市场客户端（同上，area='skill'）。 */
+  skillMarketClient: ModMarketClient
   /** 应用托管资源插件下载安装器。 */
   appResourcePluginInstaller: AppResourcePluginInstaller
   /** 应用托管资源插件状态目录。 */

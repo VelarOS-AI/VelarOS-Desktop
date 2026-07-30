@@ -8,6 +8,7 @@ import { AppError } from '@velaros-ai/core/error'
 
 import { storagePathService } from '../core/PathService'
 
+import { loadModPackTextBindings } from './ModPackTextAssets'
 import {
   computeModArtifactDigest,
   type ModArtifactEntry,
@@ -106,15 +107,19 @@ function readManifestIdentity(raw: unknown, packDirectory: string): DesktopAgent
   if (!isString(id) || id.trim().length === 0) {
     throw new AppError('VALIDATION', `${packDirectory} 的 module 节缺少 id`)
   }
-  // trust 住 agent 节（九轴 manifest 的字段）；宿主只需其字面值来决定要不要过签名门，不解析其余。
+  // trust 与 displayName 住 agent 节（九轴 manifest 的字段）；宿主只取这两个字面值——前者决定
+  // 要不要过签名门，后者是设置页「来自 <mod>」的来源标注。**不能从 module 节取 displayName**：
+  // 那一节的 schema 是 strictObject（上游信封校验），多一个字段整包就拒载。
   const agentSection = (raw as Record<string, unknown>).agent
-  const trust = isObject(agentSection)
-    ? (agentSection as Record<string, unknown>).trust
-    : undefined
+  const agent = isObject(agentSection) ? (agentSection as Record<string, unknown>) : {}
+  const trust = agent.trust
+  const displayName = agent.displayName
   return {
     id: id.trim(),
     ...(isString(manifest.version) ? { version: manifest.version } : {}),
-    ...(isString(manifest.displayName) ? { displayName: manifest.displayName } : {}),
+    ...(isString(displayName) && displayName.trim().length > 0
+      ? { displayName: displayName.trim() }
+      : {}),
     ...(isString(trust) ? { trust } : {}),
     // `ui` 是信封的兄弟节，不在 module 节内——从 raw 顶层取，原样透传。
     ui: (raw as Record<string, unknown>).ui,
@@ -122,7 +127,11 @@ function readManifestIdentity(raw: unknown, packDirectory: string): DesktopAgent
 }
 
 /**
- * Agent mod pack 的磁盘读取端口。有界读取：只读那一个 manifest 文件名。
+ * Agent mod pack 的磁盘读取端口。有界读取：只读那一个 manifest 文件名 + 按约定的正文资产。
+ *
+ * `loadBindings` **只读文本、不执行代码**（约定与安全边界见 `ModPackTextAssets.ts`）：装一个技能
+ * 不该被迫等于装一段代码，因此纯数据 pack 的正文走「按轴放 markdown」这条通道，
+ * 而不是让市场产物携带 JS 入口。
  */
 function createDesktopAgentModPackReader(): AgentModPackReader {
   return {
@@ -130,6 +139,8 @@ function createDesktopAgentModPackReader(): AgentModPackReader {
       const raw = await readFile(join(packDirectory, manifestFileName), 'utf8')
       return JSON.parse(raw)
     },
+    loadBindings: ({ packDirectory, manifest }) =>
+      loadModPackTextBindings({ packDirectory, envelope: manifest }),
   }
 }
 
