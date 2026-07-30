@@ -319,8 +319,7 @@
   "apps/desktop/src/main/storage/kernel/ModSignature.ts": [
     "ModAttestation",
     "ModSignatureFile",
-    "ModSignaturePayload",
-    "assertModSignature"
+    "ModSignaturePayload"
   ],
   "apps/desktop/src/main/storage/migrations/MigrationManager.ts": [
     "MigrationStatus"

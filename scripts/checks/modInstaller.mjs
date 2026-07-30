@@ -26,6 +26,7 @@ import {
   createDesktopAgentModPackReader,
   DesktopAgentModPackStore,
 } from '../../apps/desktop/src/main/storage/kernel/AgentModPackStore.ts'
+import { stageModMarketPack } from '../../apps/desktop/src/main/storage/kernel/ModMarketStaging.ts'
 import {
   canonicalizeModSignaturePayload,
   computeModArtifactDigest,
@@ -43,6 +44,13 @@ const KEY_ID = 'velaros-mod-signing-v1'
 let assertions = 0
 function step(name, fn) {
   fn()
+  assertions += 1
+  console.log(`  ok - ${name}`)
+}
+
+/** step 的异步版（断言体本身要 await 时用）。 */
+async function step_async(name, fn) {
+  await fn()
   assertions += 1
   console.log(`  ok - ${name}`)
 }
@@ -430,6 +438,62 @@ step('新 id 不冒充随包已知子集', () => {
     assert.ok(!existsSync(join(modsDir, 'market.agent.no-desc')), '拒装不该留产物')
   })
   rmSync(root, { recursive: true, force: true })
+}
+
+// ── 暂存目录名的路径段门（递归删除前置） ────────────────────────────────────────
+{
+  const root = mkdtempSync(join(tmpdir(), 'velaros-mod-staging-'))
+  const stage = (modId) =>
+    stageModMarketPack({
+      stagingRoot: root,
+      modId,
+      version: '1.0.0',
+      displayName: '探针',
+      description: '探针用',
+      axis: 'skills',
+      entryKey: 'probe-entry',
+      body: '正文',
+    })
+
+  await step_async('穿越 modId 在动盘之前被拒（暂存首步是递归删除，不能靠调用方巧合保底）', async () => {
+    await assert.rejects(() => stage('../escape'), /不是合法路径段/)
+    await assert.rejects(() => stage('a/b'), /不是合法路径段/)
+  })
+  await step_async('合法 modId 仍照常合成暂存 pack', async () => {
+    const dir = await stage('market.skill.probe')
+    assert.ok(existsSync(join(dir, 'velaros.mod.json')))
+    assert.ok(existsSync(join(dir, 'skills', 'probe-entry.md')))
+  })
+  rmSync(root, { recursive: true, force: true })
+}
+
+// ── 产物摘要的编码无歧义（签名可转移防线） ─────────────────────────────────────
+{
+  const digestOf = (paths) =>
+    computeModArtifactDigest(paths.map(([path, text]) => ({ path, bytes: Buffer.from(text, 'utf8') })))
+
+  step('路径含换行即拒算摘要（挡「文件名伪装成条目边界」的签名转移）', () => {
+    assert.throws(
+      () => digestOf([['a\nDEADBEEF\nb.txt', 'x']]),
+      /控制字符/,
+      '含控制字符的路径必须 fail-closed，不能算出一个可被签名覆盖的摘要'
+    )
+  })
+
+  step('合法产物摘要与路径顺序无关、与内容有关（排序确定 + 抗改）', () => {
+    assert.equal(
+      digestOf([['a.txt', 'A'], ['b/c.txt', 'C']]),
+      digestOf([['b/c.txt', 'C'], ['a.txt', 'A']])
+    )
+    assert.notEqual(digestOf([['a.txt', 'A']]), digestOf([['a.txt', 'B']]))
+  })
+
+  step('签名 sidecar 自身不进摘要（否则「签名覆盖自身」自相矛盾）', () => {
+    assert.equal(
+      digestOf([['a.txt', 'A']]),
+      digestOf([['a.txt', 'A'], [ModSignatureFileName, '{"whatever":1}']])
+    )
+  })
 }
 
 console.log(`\nmodInstaller: 全部 ${assertions} 项断言通过。`)
