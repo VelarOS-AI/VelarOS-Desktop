@@ -38,7 +38,7 @@ import styles from '@/styles/components/chat/ChatWindow.module.css'
 const cx = StyleUtils.bindCx(styles)
 const log = Log.tag('worker-thread-panel')
 
-export interface WorkerThreadPanelProps {
+interface WorkerThreadPanelProps {
   threads: ChatWorkerThread[]
   sessionId: string
   variant?: WorkerThreadPanelVariant

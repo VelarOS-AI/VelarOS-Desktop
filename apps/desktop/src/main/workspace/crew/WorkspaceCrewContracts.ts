@@ -337,8 +337,6 @@ export type {
   WorkspaceCrewDeadlineSnapshot,
   WorkspaceCrewDebugEvent,
   WorkspaceCrewDebugScope,
-  WorkspaceCrewDelegateRequest,
-  WorkspaceCrewEnvelopeRequest,
   WorkspaceCrewExecutionTaskStatus,
   WorkspaceCrewLeaseSnapshot,
   WorkspaceCrewPresenceSnapshot,

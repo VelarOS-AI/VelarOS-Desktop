@@ -43,4 +43,4 @@ class ConfigIpc extends IpcEndpoint {
   }
 }
 
-export { ConfigIpc, ConfigIpc as ConfigIpcAdapter }
+export { ConfigIpc }

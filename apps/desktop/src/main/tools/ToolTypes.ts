@@ -37,17 +37,3 @@ export function defineVelaTool<
 >(input: DefineVelaToolInput<TInput, TCtx>): VelaTool<TInput, TCtx> {
   return defineToolRuntimeSpec(input)
 }
-
-// ─── Loop 内部 Turn 状态（对应 Claude Code query.ts State） ───────────────────
-
-/** 单轮模型调用期间的状态快照。 */
-export interface TurnState {
-  /** 当前是第几轮（从 1 开始） */
-  turn: number
-  /** 本轮是否产生了 tool call（决定是否继续循环） */
-  hasToolUse: boolean
-  /** 累积的 text delta */
-  accumulatedText: string
-  /** 本轮是否已经向上游暴露过可见输出，避免重试导致重复内容或副作用 */
-  hasVisibleOutput: boolean
-}

@@ -3,7 +3,7 @@ import { isEmpty } from '@velaros-ai/core'
 import type { ChatMessage, ChatWorkerThread } from '@hooks/chat'
 import type { MessageKey } from '@/i18n'
 
-export type WorkerThreadLayoutKind = 'single' | 'two' | 'three' | 'grid'
+type WorkerThreadLayoutKind = 'single' | 'two' | 'three' | 'grid'
 export type WorkerThreadPanelVariant = 'default' | 'side'
 
 export function shouldExpandWorkerThreadInline(variant?: WorkerThreadPanelVariant): boolean {
@@ -230,7 +230,7 @@ function createWorkerThreadOutputMessage(
   }
 }
 
-export function createWorkerThreadMessages(
+function createWorkerThreadMessages(
   thread: ChatWorkerThread,
   t: (key: MessageKey, params?: Record<string, string | number>) => string
 ): ChatMessage[] {
@@ -258,8 +258,4 @@ export function createWorkerThreadTranscriptMessages(
 
 export function resolveWorkerThreadLayoutKind(_count: number): WorkerThreadLayoutKind {
   return 'single'
-}
-
-export function formatWorkerThreadDagList(items: readonly string[], emptyLabel: string): string {
-  return !isEmpty(items) ? items.join(', ') : emptyLabel
 }

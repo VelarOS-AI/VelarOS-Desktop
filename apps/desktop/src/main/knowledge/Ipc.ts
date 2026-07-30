@@ -56,4 +56,4 @@ class KnowledgeIpc extends IpcEndpoint {
   }
 }
 
-export { KnowledgeIpc, KnowledgeIpc as KnowledgeIpcAdapter }
+export { KnowledgeIpc }

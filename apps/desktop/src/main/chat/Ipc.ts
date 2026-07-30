@@ -382,4 +382,4 @@ class ChatIpc extends IpcEndpoint {
   }
 }
 
-export { ChatIpc, ChatIpc as ChatIpcAdapter }
+export { ChatIpc }

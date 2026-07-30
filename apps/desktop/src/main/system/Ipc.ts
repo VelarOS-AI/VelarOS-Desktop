@@ -746,4 +746,4 @@ class SystemIpc extends IpcEndpoint {
   }
 }
 
-export { SystemIpc, SystemIpc as SystemIpcAdapter }
+export { SystemIpc }

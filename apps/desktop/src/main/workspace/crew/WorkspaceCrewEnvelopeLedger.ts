@@ -478,7 +478,7 @@ class WorkspaceEnvelopeLedger {
   }
 }
 
-export { createWorkspaceEnvelopeResult, WorkspaceEnvelopeLedger }
+export { WorkspaceEnvelopeLedger }
 export type {
   WorkspaceCrewDebugEventInput,
   WorkspaceEnvelopeLedgerOptions,

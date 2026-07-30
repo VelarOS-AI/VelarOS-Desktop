@@ -16,7 +16,7 @@ import { useSessionWorkspace } from '@hooks/workspace/useSessionWorkspace'
 import { useWorkspaceSessionRootSwitcher } from '@hooks/workspace/useWorkspaceSessionRootSwitcher'
 import { useI18n } from '@/i18n'
 
-export interface UseWorkspaceSessionControlViewModelOptions {
+interface UseWorkspaceSessionControlViewModelOptions {
   sessionId: string
   refreshKey?: number
   mode?: WorkspaceSessionControlProps['mode']
@@ -29,7 +29,7 @@ export interface UseWorkspaceSessionControlViewModelOptions {
   activeWorkspaceSpace?: WorkspaceSpaceKind
 }
 
-export interface UseWorkspaceSessionControlViewModelResult {
+interface UseWorkspaceSessionControlViewModelResult {
   t: ReturnType<typeof useI18n>['t']
   isLoading: boolean
   isMutating: boolean

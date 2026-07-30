@@ -27,7 +27,7 @@ type IpcSyncResultHandler<C extends IpcRequestChannel> = (
 type IpcResultResponseValue<C extends IpcRequestChannel> =
   IpcResponse<C> extends ResultValue<infer Value> ? Value : never
 
-export interface IpcResultRoute<C extends IpcRequestChannel = IpcRequestChannel> {
+interface IpcResultRoute<C extends IpcRequestChannel = IpcRequestChannel> {
   channel: C
   handler: IpcResultHandler<C>
 }

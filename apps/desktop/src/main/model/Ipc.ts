@@ -34,4 +34,4 @@ class ModelIpc extends IpcEndpoint {
   }
 }
 
-export { ModelIpc, ModelIpc as ModelIpcAdapter }
+export { ModelIpc }

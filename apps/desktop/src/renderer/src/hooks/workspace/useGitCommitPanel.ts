@@ -10,13 +10,13 @@ import { useLatest, useTimerScope } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { useWorkspaceGitActions } from '@hooks/workspace/useWorkspaceGitActions'
 
-export type GitPendingAction = Nullable<
+type GitPendingAction = Nullable<
   'commit' | 'switch' | 'create' | 'fetch' | 'update' | 'upload'
 >
 
 const DefaultNewBranchPrefix = 'velar/'
 
-export interface GitCommitPanelState {
+interface GitCommitPanelState {
   pendingAction: GitPendingAction
   pendingBranch: Nullable<string>
   branchMenuOpen: boolean
@@ -36,7 +36,7 @@ export interface GitCommitPanelState {
   isGitRemoteActionPending: boolean
 }
 
-export interface GitCommitPanelActions {
+interface GitCommitPanelActions {
   setBranchMenuOpenState: (open: boolean) => void
   setGitActionMenuOpenState: (open: boolean) => void
   setBranchSearch: (v: string) => void

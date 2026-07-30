@@ -25,4 +25,4 @@ class ToolIpc extends IpcEndpoint {
   }
 }
 
-export { ToolIpc, ToolIpc as ToolIpcAdapter }
+export { ToolIpc }

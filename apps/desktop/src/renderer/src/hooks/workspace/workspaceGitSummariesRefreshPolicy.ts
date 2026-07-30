@@ -24,7 +24,7 @@ export interface WorkspaceGitSummariesRefreshCompletion {
 export const WORKSPACE_GIT_FILES_CHANGED_DEBOUNCE_MS = 1800
 
 /** 同一 root 在间隔内已完成刷新时跳过重复 IPC / git 命令。 */
-export const WORKSPACE_GIT_MIN_REFRESH_INTERVAL_MS = 2000
+const WORKSPACE_GIT_MIN_REFRESH_INTERVAL_MS = 2000
 
 export function normalizeGitSummariesRootPath(path: LooseOptional<string>): Nullable<string> {
   const normalized = path?.trim().replace(/\\/g, '/').replace(/\/+$/, '') ?? ''

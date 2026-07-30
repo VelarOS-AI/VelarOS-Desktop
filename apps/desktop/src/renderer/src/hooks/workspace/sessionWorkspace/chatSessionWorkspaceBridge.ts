@@ -16,7 +16,7 @@ import { persistSessionWorkspaceOverview } from './sessionSync'
 
 const log = Log.tag('chat-session-workspace-bridge')
 
-export interface ChatOutboundWorkspaceDeps {
+interface ChatOutboundWorkspaceDeps {
   ensureWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
   activeWorkspaceContextRootPath?: LooseOptional<string>
   activeWorkspaceContextBrowserSiteUrl?: LooseOptional<string>
@@ -39,7 +39,7 @@ export interface WorkspaceContextRootSelectionApi {
   ) => Promise<ReturnType<typeof Result.ok<SystemOverview>>>
 }
 
-export type ActiveChatSessionWorkspaceSyncInput = ChatOutboundWorkspaceDeps & {
+type ActiveChatSessionWorkspaceSyncInput = ChatOutboundWorkspaceDeps & {
   activeWorkspaceContextRootPath?: LooseOptional<string>
   activeWorkspaceContextBrowserSiteUrl?: LooseOptional<string>
   activeWorkspaceContextSpace?: LooseOptional<WorkspaceSpaceKindValue>
