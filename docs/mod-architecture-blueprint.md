@@ -590,6 +590,9 @@ lockfile 格式 + 官方默认整合包(= 当前完整产品形态,最好的自�
 | **插件市场 / AppResourcePlugin** | 固定 id 闭集 + latest-only、无签名、无回滚的安装器 | **唯一安装器**(版本化寻址 + 签名 + 回滚)+ 唯一注册表 | 安装器基建随**第一个非 bundled 消费者**落地(v4 修订 3 的时点判决不变);id 闭集开放化随 **M2c** |
 | **agent pack** | `velaros.agent.mod.json` + Kernel ModStore 持久状态,自成一套 pack 面 | 折叠进分节单文件 `velaros.mod.json` 的 `agent` 节 | 随 **§8.3 落地批**——manifest 一分节,该系统即消失 |
 | **壳级扩展** (pages/settingsRenderers/surfaces/tours) | bundled-only,硬编码引用 → 注册表收集 | `ui` 节,产品壳注册表解释 | 沿用**裁决 6**:v1 bundled-only;外部 UI 扩展机制随 **M5**<br>【2026-07-29 改判,见 §十 10.1/10.9】「bundled-only」由**轴级**降为**档级**:T1/T2 渲染档对任何信任级开放,仅 **T3**(原生 React / 槽位替换)保留信任级限定 |
+| **【2026-07-30 补登记】外部 MCP 工具服务器** | `config.mcpServers` 用户配置面 + 自有生命周期 + 自有工具注册路径(`McpServerManager`/`McpToolProvider`)——**本表原五行从未登记它,它是第六套** | `agent` 节新增 **`mcpServers` 第十轴**(P5 收尾批已出完整设计:stdio 闭集 / `envKeys` 只声明键名不含密钥 / `toolCategoryId` 走既有类别闸门 / 未签名 pack 禁 spawn 绝对路径与 PATH 命令 / `autoApprove` 不对 mod 开放 / cwd 盖章 pack 目录 / 停用即断连 / 重名用户手配的赢) | 等 **Platform 开第十轴**(待补 5 项:轴闭集/contribution schema/DataOnlyAxes/带归属投影/闭集测试),Desktop 半刀随后;用户手配面**永久保留**并存 |
+
+> **为什么不复用既有轴**(P5 收尾批裁决,留档防重复讨论):`tools` 轴在 `PayloadRequiredAxes` 里(每个声明名必须有绑定),而 MCP 工具清单**连上服务器才知道**——manifest 枚举等于冻死清单,且与 `translateMcpTool` 的动态注册打成两套;贡献的实体本就不是工具,是一个待 spawn 的进程。`hooks` 语义无关;`ui` 归壳错位;「pack 里再放一份 velaros.mcp.json」违反一 mod 一声明铁律。
 
 - **为什么收敛**:五套并行系统 = 五份发现/校验/信任级/生命周期/孤儿语义,每加一个能力域成本 ×5,
   且五份安全门里**最弱的那份**决定实际安全水位。
