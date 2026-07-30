@@ -23,7 +23,7 @@ const AUDIENCE_LABELS = {
 
 // 注：内核 / Agent / 能力 / 模型 / 记忆 / UI 各域的包（@velaros-ai/{core,agent,browser,computer,
 // model,memory,ui,workspace,system-tools,office-tools,cli,kernel-serve,kernel-client}）已随拆仓
-// 单源硬切迁出；2026-07-29 并仓后统一住 ../VelarOS-Platform/packages/**（旧的 VelarOS-Kernel /
+// 单源硬切迁出；2026-07-29 并仓后统一住各 `@velaros-ai/*` 包内（旧的 VelarOS-Kernel /
 // -Agent / -Core / -Capabilities / -Model / -Memory / -UI 七仓已 bundle 归档，路径不在磁盘上）。
 // Desktop 默认只消费私有 registry 的正式版本；`link:local` 仅是显式源码联调入口。本仓 packages/
 // 目录下已不存在这些包的 package.json，collectPackageJsonFiles()
