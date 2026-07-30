@@ -15,7 +15,7 @@
 | --- | --- |
 | 跨端协议、事件、常量 | `apps/desktop/src/shared/**`、`packages/core/**` |
 | Electron IPC、窗口/session 解析 | `apps/desktop/src/main/*/Ipc.ts`、`apps/desktop/src/preload/**` |
-| 应用服务编排 | `apps/desktop/src/main/{chat,config,execution,knowledge,memory,model,devWorkbench,system,tools,workspace}/**` |
+| 应用服务编排 | `apps/desktop/src/main/{chat,config,execution,knowledge,memory,model,system,tools,workspace}/**` |
 | Execution 生命周期/状态机 | `apps/desktop/src/main/execution/**`、`packages/agent/src/execution/**` |
 | Agent loop/history/tool policy/team helper | `packages/agent/src/**`，main 装配在 `apps/desktop/src/main/agent/**` |
 | LLM 可见工具契约 | `apps/desktop/src/main/tools/**`、`packages/browser/src/tools/**`、`packages/computer/src/tools/**`、`packages/capabilities/{system-tools,office-tools}/src/**` |

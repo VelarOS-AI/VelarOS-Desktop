@@ -21,7 +21,7 @@
 - 不默认使用 `getXxxService()` 惰性单例工厂。
 - 不在构造函数默认参数里偷偷注入全局实例。
 - 依赖装配放在 `apps/desktop/src/main/bootstrap/Composition.ts`。
-- Feature façade 就地放在 `apps/desktop/src/main/{chat,config,execution,knowledge,memory,model,devWorkbench,system,tools,workspace}/**`。
+- Feature façade 就地放在 `apps/desktop/src/main/{chat,config,execution,knowledge,memory,model,system,tools,workspace}/**`。
 
 ## IPC / Shared 边界
 
@@ -53,7 +53,7 @@
 | 跨端 IPC 协议、事件                             | `packages/ipc/src/**`                                                                             |
 | 跨端常量、DTO、纯工具                           | `apps/desktop/src/shared/**`、`packages/core/**` 或对应能力 package                                            |
 | Electron IPC、窗口/session 解析                 | `apps/desktop/src/main/*/Ipc.ts`、`apps/desktop/src/preload/**`                                                             |
-| 应用服务编排                                    | `apps/desktop/src/main/{chat,config,execution,knowledge,memory,model,devWorkbench,system,tools,workspace}/**` |
+| 应用服务编排                                    | `apps/desktop/src/main/{chat,config,execution,knowledge,memory,model,system,tools,workspace}/**` |
 | 通用 agent loop/history/tool policy/team helper | `packages/agent/src/**`                                                                   |
 | 模型 provider/gateway/resolver                  | `../VelarOS-Platform/packages/model/src/**`                                                  |
 | memory/knowledge domain/storage/tools           | `../VelarOS-Platform/packages/memory/src/**`（knowledge = `src/knowledge/**`）              |
