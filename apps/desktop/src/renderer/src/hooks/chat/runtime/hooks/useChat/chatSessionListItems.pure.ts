@@ -57,7 +57,6 @@ export function toChatSessionListItems(session: ChatSession): ChatSessionListIte
       lastRunStartedAt: session.runtime.lastRunStartedAt,
       lastRunFinishedAt: session.runtime.lastRunFinishedAt,
       isEmpty: !hasWorkspaceContextMessages(session),
-      crewAgentRuns: session.crewAgentRuns,
     },
   ]
 }
@@ -290,8 +289,7 @@ export function areChatSessionListItemsEqual(
       item.runtimeStatus === next.runtimeStatus &&
       item.lastRunStartedAt === next.lastRunStartedAt &&
       item.lastRunFinishedAt === next.lastRunFinishedAt &&
-      item.isEmpty === next.isEmpty &&
-      item.crewAgentRuns === next.crewAgentRuns
+      item.isEmpty === next.isEmpty
     )
   })
 }

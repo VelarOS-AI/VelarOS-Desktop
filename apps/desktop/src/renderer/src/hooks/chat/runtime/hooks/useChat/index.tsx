@@ -77,7 +77,6 @@ import {
 } from './useChatQueuedSubmissionDrain'
 import { useChatSupportedModelsGateEffect } from './useChatSupportedModelsGate'
 import { useChatThinkingTranslation } from './useChatThinkingTranslation'
-import { useChatWorkspaceCrewRunProjectionSyncEffect } from './useChatWorkspaceCrewRunProjectionSync'
 import { useChatWorkspaceFilesChangedSyncEffect } from './useChatWorkspaceFilesChangedSync'
 import { useChatWorkspaceSessionSyncEffect } from './useChatWorkspaceSessionSync'
 import { useEnsureSessionWorkspacePayloadsHydrated } from './useWorkspacePayloadHydration'
@@ -99,7 +98,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const defaultRunStrategy = execution.defaultRunStrategy
   const { config: chatConfig, isReady: isChatConfigReady } = useChatConfig()
 
-  const chat = useChatStore((state) => state.chat)
   const isDiskSessionHydrated = useChatDiskHydrateEffect(defaultRunStrategy)
 
   const ensureSessionWorkspacePayloadsHydrated = useEnsureSessionWorkspacePayloadsHydrated()
@@ -125,11 +123,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   })
 
   useChatPersistence(flushAllPendingText)
-  useChatWorkspaceCrewRunProjectionSyncEffect({
-    activeSessionId: chat.activeFolderId,
-    enabled: isDiskSessionHydrated,
-    sessions: chat.sessions,
-  })
 
   useEffect(
     () =>

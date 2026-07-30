@@ -47,11 +47,9 @@ import type {
 import {
   isRootBoundSpace,
   isSiteBoundSpace,
-  resolveWorkspaceSpaceKind,
 } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { normalizeBrowserDisplayUrl } from '@utils/browser/browserAddress.utils'
 
-import { normalizeWorkspaceCrewArtifactRefs } from '../../runtime/ipc/chatWorkspaceCrewProjection.pure'
 import {
   getChatFolderSurfaceActiveKey,
   normalizeChatFolderSurfaceScope,
@@ -64,9 +62,6 @@ import type {
   ChatSessionKind,
   ChatState,
   ChatWorkerThread,
-  ChatWorkspaceCrewAgentRunRecord,
-  ChatWorkspaceCrewEnvelopeStatus,
-  ChatWorkspaceCrewRunStatus,
   ConversationCheckpoint,
   ConversationCheckpointTimeline,
   StickyDockItem,
@@ -813,152 +808,6 @@ function normalizeBrowserWorkspaceContextUrl(value: unknown): Nullable<string> {
   return toNullable(normalizeBrowserDisplayUrl(value))
 }
 
-const WorkspaceCrewRunStatuses = new Set<ChatWorkspaceCrewRunStatus>([
-  'idle',
-  'running',
-  'blocked',
-  'awaiting-input',
-  'suspended',
-  'interrupted',
-  'completed',
-  'failed',
-])
-
-const WorkspaceCrewActiveRunStatuses = new Set<ChatWorkspaceCrewRunStatus>([
-  'running',
-  'blocked',
-  'awaiting-input',
-])
-
-const WorkspaceCrewEnvelopeStatuses = new Set<ChatWorkspaceCrewEnvelopeStatus>([
-  'accepted',
-  'running',
-  'completed',
-  'failed',
-  'timeout',
-  'rejected',
-  'cancelled',
-])
-
-const WorkspaceCrewActiveEnvelopeStatuses = new Set<ChatWorkspaceCrewEnvelopeStatus>([
-  'accepted',
-  'running',
-])
-
-/** restore 语义变体：活跃态一律折叠为 interrupted（与实时投影版不同义，故不同名）。 */
-function normalizeRestoredWorkspaceCrewRunStatus(
-  value: unknown
-): Nullable<ChatWorkspaceCrewRunStatus> {
-  if (!isString(value)) return null
-  const status = value as ChatWorkspaceCrewRunStatus
-  if (!WorkspaceCrewRunStatuses.has(status)) return null
-  return WorkspaceCrewActiveRunStatuses.has(status) ? 'interrupted' : status
-}
-
-/** restore 语义变体：在途 envelope 一律折叠为 cancelled（与实时投影版不同义，故不同名）。 */
-function normalizeRestoredWorkspaceCrewEnvelopeStatus(
-  value: unknown
-): Nullable<ChatWorkspaceCrewEnvelopeStatus> {
-  if (!isPresent(value)) return null
-  if (!isString(value)) return null
-  const status = value as ChatWorkspaceCrewEnvelopeStatus
-  if (!WorkspaceCrewEnvelopeStatuses.has(status)) return null
-  return WorkspaceCrewActiveEnvelopeStatuses.has(status) ? 'cancelled' : status
-}
-
-type StoredCrewRunInput = Record<string, unknown>
-type StoredCrewRunIdentity = Pick<
-  ChatWorkspaceCrewAgentRunRecord,
-  | 'runId'
-  | 'parentCrewSessionId'
-  | 'instanceId'
-  | 'laneSourceSessionId'
-  | 'runKind'
-  | 'spaceKind'
-  | 'workspaceRoot'
-  | 'title'
->
-type StoredCrewRunLifecycle = Pick<
-  ChatWorkspaceCrewAgentRunRecord,
-  'runStatus' | 'lastEnvelopeStatus' | 'createdAt' | 'updatedAt'
->
-type StoredCrewRunRefs = Pick<
-  ChatWorkspaceCrewAgentRunRecord,
-  'transcriptRef' | 'debugRef' | 'artifactRefs'
->
-
-function normalizeStoredCrewRunIdentity(
-  record: StoredCrewRunInput
-): Nullable<StoredCrewRunIdentity> {
-  // 空间可组装（宪章 §2）：注册表宽容解析取代枚举三连判等，新空间注册后自动合法。
-  const spaceKind = resolveWorkspaceSpaceKind(record.spaceKind)
-  if (
-    !isString(record.runId) ||
-    !isString(record.parentCrewSessionId) ||
-    !isString(record.instanceId) ||
-    !isString(record.laneSourceSessionId) ||
-    (record.runKind !== 'principal' && record.runKind !== 'background') ||
-    !spaceKind ||
-    !isString(record.title)
-  )
-    return null
-
-  return {
-    runId: record.runId,
-    parentCrewSessionId: record.parentCrewSessionId,
-    instanceId: record.instanceId,
-    laneSourceSessionId: record.laneSourceSessionId,
-    runKind: record.runKind,
-    spaceKind,
-    workspaceRoot: isNonBlankString(record.workspaceRoot) ? record.workspaceRoot : null,
-    title: record.title,
-  }
-}
-
-function normalizeStoredCrewRunLifecycle(
-  record: StoredCrewRunInput
-): Nullable<StoredCrewRunLifecycle> {
-  const runStatus = normalizeRestoredWorkspaceCrewRunStatus(record.runStatus)
-  if (!runStatus || !isNumber(record.createdAt) || !isNumber(record.updatedAt)) return null
-
-  return {
-    runStatus,
-    lastEnvelopeStatus: normalizeRestoredWorkspaceCrewEnvelopeStatus(record.lastEnvelopeStatus),
-    createdAt: record.createdAt,
-    updatedAt: record.updatedAt,
-  }
-}
-
-function normalizeStoredCrewRunRefs(record: StoredCrewRunInput): Nullable<StoredCrewRunRefs> {
-  if (!isString(record.transcriptRef) || !isString(record.debugRef)) return null
-
-  return {
-    transcriptRef: record.transcriptRef,
-    debugRef: record.debugRef,
-    artifactRefs: normalizeWorkspaceCrewArtifactRefs(record.artifactRefs),
-  }
-}
-
-function normalizeStoredCrewAgentRuns(value: unknown): ChatWorkspaceCrewAgentRunRecord[] {
-  if (!isArray(value)) return []
-  return value.flatMap((entry) => {
-    if (!entry || !isObject(entry)) return []
-    const record = entry as Record<string, unknown>
-    const identity = normalizeStoredCrewRunIdentity(record)
-    const lifecycle = normalizeStoredCrewRunLifecycle(record)
-    const refs = normalizeStoredCrewRunRefs(record)
-    if (!identity || !lifecycle || !refs) return []
-
-    return [
-      {
-        ...identity,
-        ...lifecycle,
-        ...refs,
-      },
-    ]
-  })
-}
-
 /**
  * 归一化多根工作区快照。旧版单根 `workspaceRef`（`{kind:'git'|'unsupported'}`）无 root 路径，
  * 无法可靠还原，统一兜底为空快照（仅对话）。新版 `workspaceSnapshot.roots[{root,commitId}]` 校验后保留。
@@ -1172,7 +1021,6 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
         stored.nextStepSuggestionCache
       ),
       workerThreads: normalizeStoredWorkerThreads(stored.workerThreads),
-      crewAgentRuns: normalizeStoredCrewAgentRuns(stored.crewAgentRuns),
       rootPath:
         normalizeProjectRef((stored as { rootPath?: unknown }).rootPath) ??
         normalizeProjectRef(stored.workspaceSourceRoot),

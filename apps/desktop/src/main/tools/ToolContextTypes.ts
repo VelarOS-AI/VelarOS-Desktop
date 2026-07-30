@@ -19,7 +19,6 @@ import type {
 } from '@velaros-ai/workspace/agent'
 
 import type { HostExecutionSandbox } from '../execution/sandbox'
-import type { WorkspaceCrewToolContext } from '../workspace/crew/WorkspaceCrewContracts'
 
 import type { ToolComputerApi } from './context/ComputerContextTypes'
 import type { ToolGovernanceApi } from './context/GovernanceContextTypes'
@@ -136,8 +135,6 @@ export interface DesktopToolContextExtensions {
   workspace: DesktopToolWorkspaceApi
   /** Workspace 沙箱同样由能力宿主注入，Kernel 不拥有其生命周期。 */
   workspaceSandbox?: ToolWorkspaceSandboxApi
-  /** Desktop 多项目 Crew 的产品委托端口；只向 principal 运行注入。 */
-  workspaceCrew?: WorkspaceCrewToolContext
   /** 当前产品作用域是否已绑定项目根。 */
   hasWorkspaceRoot: () => boolean
   /** 当前产品作用域是否有可用的 Browser site runtime。 */

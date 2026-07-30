@@ -74,7 +74,6 @@ export interface SidebarControl {
   onNavigate: (page: PageId) => void
   collapsed: boolean
   onToggleSidebar: () => void
-  onOpenChatDebugPanel?: () => void
   /** 新增浏览器工作区后进入浏览器起始页（浏览器视图状态在 App 顶层）。 */
   onShowBrowserStartPage?: () => void
 }

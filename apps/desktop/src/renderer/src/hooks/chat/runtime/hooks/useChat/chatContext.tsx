@@ -155,7 +155,6 @@ export interface ChatSessionListItem {
   lastRunStartedAt: Nullable<number>
   lastRunFinishedAt: Nullable<number>
   isEmpty: boolean
-  crewAgentRuns: ChatSession['crewAgentRuns']
 }
 
 type ChatContextActionSlice = Pick<

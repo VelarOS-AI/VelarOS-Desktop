@@ -5,7 +5,6 @@ import { DefaultSystemConfig } from '@shared/constants/config'
 import { rendererIpc } from '@/ipc'
 
 import { reconcileSessionsPendingInteractionWithMain } from '../../runtime/ipc/chatSessionPendingInteractionEffects'
-import { reconcileSessionsWorkspaceCrewWithMain } from '../../runtime/ipc/chatWorkspaceCrewRecoveryEffects'
 import type { ChatSession, ChatState, StoredChatSession } from '../../runtime/models/chatTypes'
 
 import {
@@ -120,10 +119,8 @@ export async function loadStartupSessionFromDisk(
     markChatStartup('chat-startup-session:restored')
     if (!session) return null
 
-    const pendingReconciled = await reconcileSessionsPendingInteractionWithMain([session])
+    const [reconciled] = await reconcileSessionsPendingInteractionWithMain([session])
     markChatStartup('chat-startup-session:pending-reconciled')
-    const [reconciled] = await reconcileSessionsWorkspaceCrewWithMain(pendingReconciled)
-    markChatStartup('chat-startup-session:crew-reconciled')
     if (!reconciled) return null
 
     return {
@@ -154,8 +151,7 @@ export async function loadAllSessionsFromDisk(
     const startupSessions = chooseRestoredChatSessionsForStartup(sessions)
     if (isEmpty(startupSessions)) return null
 
-    const pendingReconciled = await reconcileSessionsPendingInteractionWithMain(startupSessions)
-    const reconciled = await reconcileSessionsWorkspaceCrewWithMain(pendingReconciled)
+    const reconciled = await reconcileSessionsPendingInteractionWithMain(startupSessions)
     const sorted = sortSessions(reconciled)
     markChatStartup('chat-all-sessions:restored')
     return { sessions: sorted, activeSessionId: sorted[0].id }

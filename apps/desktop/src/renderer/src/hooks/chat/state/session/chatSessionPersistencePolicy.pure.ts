@@ -90,32 +90,6 @@ function buildRuntimeInteractionFingerprint(session: ChatSession): Record<string
   }
 }
 
-function buildCrewAgentRunsFingerprint(session: ChatSession): Array<Record<string, unknown>> {
-  return session.crewAgentRuns.map(buildCrewAgentRunFingerprint)
-}
-
-function buildCrewAgentRunFingerprint(
-  run: ChatSession['crewAgentRuns'][number]
-): Record<string, unknown> {
-  return {
-    runId: run.runId,
-    parentCrewSessionId: run.parentCrewSessionId,
-    instanceId: run.instanceId,
-    laneSourceSessionId: run.laneSourceSessionId,
-    runKind: run.runKind,
-    spaceKind: run.spaceKind,
-    workspaceRoot: run.workspaceRoot,
-    title: run.title,
-    runStatus: run.runStatus,
-    lastEnvelopeStatus: run.lastEnvelopeStatus,
-    createdAt: run.createdAt,
-    updatedAt: run.updatedAt,
-    transcriptRef: run.transcriptRef,
-    debugRef: run.debugRef,
-    artifactRefs: run.artifactRefs,
-  }
-}
-
 function buildWorkspaceContextFingerprint(
   context: ChatSession
 ): Record<string, unknown> {
@@ -139,7 +113,6 @@ function buildWorkspaceContextFingerprint(
       lastRunStartedAt: context.runtime.lastRunStartedAt,
       lastRunFinishedAt: context.runtime.lastRunFinishedAt,
     },
-    crewAgentRuns: context.crewAgentRuns.map(buildCrewAgentRunFingerprint),
     workspaceSourceRoot: context.workspaceSourceRoot,
   }
 }
@@ -151,7 +124,6 @@ export function buildImmediateChatSessionPersistenceFingerprint(session: ChatSes
     active: buildTimelineStructureFingerprint(session.messages, session.messagePaging),
     checkpoints: buildCheckpointStructureFingerprint(session.checkpoints),
     runtimeInteraction: buildRuntimeInteractionFingerprint(session),
-    crewAgentRuns: buildCrewAgentRunsFingerprint(session),
     workspaceContext: buildWorkspaceContextFingerprint(session),
     projectRef: session.rootPath,
     workspaceSourceRoot: session.workspaceSourceRoot,

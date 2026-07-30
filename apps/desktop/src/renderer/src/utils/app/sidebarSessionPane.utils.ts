@@ -1,9 +1,5 @@
 import { toNullable } from '@velaros-ai/core'
 
-import { isScheduledTaskSessionId } from '@velaros/ipc'
-
-import type { WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'
-import { isSiteBoundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 import type { ChatSession } from '@hooks/chat'
 import {
   isPageVisible,
@@ -13,64 +9,6 @@ import {
 } from '@/config/pages.config'
 
 type SidebarPaneSession = Pick<ChatSession, 'kind'>
-type SidebarCrewRunSession = Pick<ChatSession, 'id'> & {
-  crewAgentRuns?: readonly SidebarCrewAgentRunRecord[]
-}
-type SidebarCrewRunStatus =
-  | 'idle'
-  | 'running'
-  | 'blocked'
-  | 'awaiting-input'
-  | 'suspended'
-  | 'interrupted'
-  | 'completed'
-  | 'failed'
-type SidebarCrewEnvelopeStatus =
-  | 'accepted'
-  | 'running'
-  | 'completed'
-  | 'failed'
-  | 'timeout'
-  | 'rejected'
-  | 'cancelled'
-
-export interface SidebarCrewAgentRunRecord {
-  runId: string
-  parentCrewSessionId: string
-  instanceId: string
-  laneSourceSessionId: string
-  runKind: 'principal' | 'background'
-  spaceKind: WorkspaceSpaceKindValue
-  workspaceRoot: Nullable<string>
-  title: string
-  runStatus: SidebarCrewRunStatus
-  lastEnvelopeStatus: Nullable<SidebarCrewEnvelopeStatus>
-  createdAt: number
-  updatedAt: number
-  transcriptRef: string
-  debugRef: string
-  artifactRefs: Array<{
-    artifactId: string
-    kind: string
-    label: string
-    ref: string
-  }>
-}
-
-export interface SidebarCrewAgentRunGroup {
-  parentCrewSessionId: string
-  instanceId: string
-  spaceKind: WorkspaceSpaceKindValue
-  workspaceRoot: Nullable<string>
-  runs: SidebarCrewAgentRunRecord[]
-}
-
-export interface SidebarCrewBrowserPreviewTarget {
-  parentCrewSessionId: string
-  instanceId: string
-  title: string
-  running: boolean
-}
 
 export interface SidebarSessionPaneState<TSession extends SidebarPaneSession> {
   visible: boolean
@@ -148,90 +86,4 @@ export function resolveSidebarSessionPane<TSession extends SidebarPaneSession>({
     mode,
     sessions: sessions.filter((session) => session.kind === mode),
   }
-}
-
-export function resolveCrewAgentRunSidebarGroups({
-  parentCrewSessionId,
-  runs,
-}: {
-  parentCrewSessionId: string
-  runs: readonly SidebarCrewAgentRunRecord[]
-}): SidebarCrewAgentRunGroup[] {
-  const groups = new Map<string, SidebarCrewAgentRunGroup>()
-
-  runs
-    .filter((run) => run.parentCrewSessionId === parentCrewSessionId)
-    .toSorted((left, right) => left.createdAt - right.createdAt)
-    .forEach((run) => {
-      const key = [
-        run.parentCrewSessionId,
-        run.instanceId,
-        run.spaceKind,
-        run.workspaceRoot ?? '',
-      ].join('\u0000')
-      const existing = groups.get(key)
-      if (existing) {
-        existing.runs.push(run)
-        return
-      }
-      groups.set(key, {
-        parentCrewSessionId: run.parentCrewSessionId,
-        instanceId: run.instanceId,
-        spaceKind: run.spaceKind,
-        workspaceRoot: run.workspaceRoot,
-        runs: [run],
-      })
-    })
-
-  return [...groups.values()]
-}
-
-export function isSidebarCrewAgentRunGroupCancellable(group: SidebarCrewAgentRunGroup): boolean {
-  const latestRun = group.runs.at(-1)
-  if (!latestRun) return false
-
-  if (
-    latestRun.runStatus === 'running' ||
-    latestRun.runStatus === 'blocked' ||
-    latestRun.runStatus === 'awaiting-input' ||
-    latestRun.runStatus === 'suspended'
-  )
-    return true
-
-  return latestRun.lastEnvelopeStatus === 'accepted' || latestRun.lastEnvelopeStatus === 'running'
-}
-
-/** 只允许具备真实 lane 身份的 browser 子 Agent 暴露画中画入口。 */
-export function resolveSidebarCrewBrowserPreviewTarget(
-  group: SidebarCrewAgentRunGroup
-): Nullable<SidebarCrewBrowserPreviewTarget> {
-  if (isScheduledTaskSessionId(group.parentCrewSessionId)) return null
-  if (!isSiteBoundSpace(group.spaceKind)) return null
-
-  const latestRun = group.runs.at(-1)
-  const laneSourceSessionId = latestRun?.laneSourceSessionId.trim()
-  if (!latestRun || !laneSourceSessionId) return null
-
-  return {
-    parentCrewSessionId: group.parentCrewSessionId,
-    instanceId: group.instanceId,
-    title: latestRun.title,
-    running: isSidebarCrewAgentRunGroupCancellable(group),
-  }
-}
-
-export function resolveActiveSidebarCrewAgentRunGroups({
-  activeSessionId,
-  sessions,
-}: {
-  activeSessionId: string
-  sessions: readonly SidebarCrewRunSession[]
-}): SidebarCrewAgentRunGroup[] {
-  const activeSession = sessions.find((session) => session.id === activeSessionId)
-  if (!activeSession) return []
-
-  return resolveCrewAgentRunSidebarGroups({
-    parentCrewSessionId: activeSessionId,
-    runs: activeSession.crewAgentRuns ?? [],
-  })
 }

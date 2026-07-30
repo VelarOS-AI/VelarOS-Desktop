@@ -39,7 +39,7 @@ interface SystemRuntimeDesktopActions {
   /** 桌宠管家：把管家回复推送到宠物窗（窗口已关则静默丢弃）。 */
   sendPetChatReply?: (event: PetChatReplyEvent) => void
   desktopPointerDriver?: DesktopPointerDriver
-  /** 显示独立的系统级 browser crew 画中画观察窗；hooks 与侧边栏共用主进程窗口实现。 */
+  /** 显示独立的系统级浏览器画中画观察窗；当前唯一入口是 hooks 的 showBrowserPreview 命令。 */
   showCrewBrowserPreviewWindow?: (input: {
     target: AppCrewBrowserPreviewWindowRequest
     ownerWindow?: LooseOptional<BrowserWindow>

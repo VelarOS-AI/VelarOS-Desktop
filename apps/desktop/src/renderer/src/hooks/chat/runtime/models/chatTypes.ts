@@ -265,44 +265,6 @@ export interface ChatWorkerThreadWorkspaceTarget {
   browserSessionId?: LooseOptional<string>
 }
 
-export type ChatWorkspaceCrewRunStatus =
-  | 'idle'
-  | 'running'
-  | 'blocked'
-  | 'awaiting-input'
-  | 'suspended'
-  | 'interrupted'
-  | 'completed'
-  | 'failed'
-
-export type ChatWorkspaceCrewEnvelopeStatus =
-  'accepted' | 'running' | 'completed' | 'failed' | 'timeout' | 'rejected' | 'cancelled'
-
-export interface ChatWorkspaceCrewArtifactRef {
-  artifactId: string
-  kind: string
-  label: string
-  ref: string
-}
-
-export interface ChatWorkspaceCrewAgentRunRecord {
-  runId: string
-  parentCrewSessionId: string
-  instanceId: string
-  laneSourceSessionId: string
-  runKind: 'principal' | 'background'
-  spaceKind: WorkspaceSpaceKind
-  workspaceRoot: Nullable<string>
-  title: string
-  runStatus: ChatWorkspaceCrewRunStatus
-  lastEnvelopeStatus: Nullable<ChatWorkspaceCrewEnvelopeStatus>
-  createdAt: number
-  updatedAt: number
-  transcriptRef: string
-  debugRef: string
-  artifactRefs: ChatWorkspaceCrewArtifactRef[]
-}
-
 /**
  * 线性回退检查点（轻量、按边界而非快照消息）。
  *
@@ -436,8 +398,6 @@ export interface ChatSession {
   debugIpcTrace: DebugIpcTapEvent[]
   executionGraph: Nullable<StreamExecutionGraphPayload>
   workerThreads: ChatWorkerThread[]
-  /** Crew workspace 后台 lane 的薄投影；完整 transcript/debug 仍通过 ref 指向既有存储。 */
-  crewAgentRuns: ChatWorkspaceCrewAgentRunRecord[]
   /** 当前 workspace context 内的线性回退检查点。 */
   checkpoints: ConversationCheckpointTimeline
   /** 旧版头部快照字段；新运行时保持 null。 */
@@ -557,5 +517,4 @@ export type StoredChatSession = Omit<
   debugNetworkTrace?: DebugNetworkEntry[]
   debugIpcTrace?: DebugIpcTapEvent[]
   workerThreads?: ChatWorkerThread[]
-  crewAgentRuns?: ChatWorkspaceCrewAgentRunRecord[]
 }

@@ -76,7 +76,7 @@ import type {
 } from '../../workspace/domain'
 import type { AgentRoleResolution } from '../AgentRoleEngine'
 
-import { BrowserToolContext, type WorkspaceCrewBrowserLeaseToolGate } from './BrowserTools'
+import { BrowserToolContext } from './BrowserTools'
 import { ComputerToolContext } from './ComputerTools'
 import { type DesktopGameStageSnapshot, DesktopGameToolContext } from './GameTools'
 import { SystemToolContext } from './SystemTools'
@@ -161,8 +161,6 @@ interface BuildToolContextArgs {
   hostSandbox?: ToolContext['hostSandbox']
   /** 浏览器运行时；没有时浏览器工具会不可用或报错。 */
   browserRuntime?: ToolBrowserRuntimeApi
-  /** Crew browser lane 的资源仲裁入口；普通主执行不注入。 */
-  workspaceCrewBrowserLease?: WorkspaceCrewBrowserLeaseToolGate
   /** 桌面控制 sidecar；没有时 Computer Use 工具返回不可用。 */
   computerRuntime?: ComputerSidecarManager
   /** 执行 API，用于确认/输入/计划/任务。 */
@@ -177,8 +175,6 @@ interface BuildToolContextArgs {
   dispatchSubAgent?: (input: SubAgentDispatchInput) => Promise<string>
   /** 主智能体执行声明式多 Agent Workflow。 */
   runAgentWorkflow?: (input: AgentWorkflowDefinition) => Promise<AgentWorkflowRunResult>
-  /** 多工作区 Crew 运行时控制入口。 */
-  workspaceCrew?: ToolContext['workspaceCrew']
   /** 读取当前会话拥有的内核后台 job 输出。 */
   readBackgroundJobOutput?: ToolContext['readBackgroundJobOutput']
   /** 等待当前会话拥有的内核后台 job。 */
@@ -571,7 +567,6 @@ class ToolContextBuilder {
       browserActionPolicy: toOptional(args.config.browserActionPolicy),
       browserRuntime: args.browserRuntime,
       browserSessionId,
-      workspaceCrewBrowserLease: args.workspaceCrewBrowserLease,
       projectSessionId: sessionId,
       codingSession: args.codingSession,
       events: args.events,
@@ -937,7 +932,6 @@ class ToolContextBuilder {
       query: args.query,
       dispatchSubAgent: args.dispatchSubAgent,
       runAgentWorkflow: args.runAgentWorkflow,
-      workspaceCrew: args.workspaceCrew,
       readBackgroundJobOutput: args.readBackgroundJobOutput,
       waitBackgroundJobs: args.waitBackgroundJobs,
       cancelBackgroundJob: args.cancelBackgroundJob,

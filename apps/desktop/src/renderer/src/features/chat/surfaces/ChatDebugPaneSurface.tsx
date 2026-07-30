@@ -1,8 +1,6 @@
-import { isEmpty, stringifyPretty } from '@velaros-ai/core'
 import type { ChatSessionContextView, StreamExecutionGraphPayload } from '@velaros-ai/core/types'
 import type { ReactElement } from 'react'
 
-import { WorkerThreadEditorPanel } from '@components/chat/conversation/worker-threads/WorkerThreadEditorPanel'
 import { ChatDebugPane } from '@components/chat/panes/ChatDebugPane'
 import type {
   ChatRuntimeContextUsageEstimate,
@@ -11,12 +9,6 @@ import type {
   ChatTurnContextSnapshot,
   ChatWorkerThread,
 } from '@hooks/chat'
-import { downloadTextFile } from '@utils/dom/download.utils'
-import { buildCrewDebugDownloadPackage } from '@/features/chat/crew-debug/buildCrewDebugDownloadPackage.pure'
-import type { CrewDebugRunDetailHandoff } from '@/features/chat/crew-debug/buildCrewDebugPaneState.pure'
-import { CrewDebugPaneSurface } from '@/features/chat/crew-debug/CrewDebugPaneSurface'
-import type { CrewDebugSnapshot } from '@/features/chat/crew-debug/crewDebugTypes'
-import { resolveCrewRunWorkerThreads } from '@/features/chat/crew-debug/crewRunWorkerThreads.pure'
 import { useChatDebugPaneModel } from '@/features/chat/hooks/useChatDebugPaneModel'
 import {
   buildChatDebugPaneState,
@@ -27,7 +19,6 @@ import {
   chatDebugPaneRuntimeSlice,
   chatDebugPaneSessionSlice,
 } from '@/features/chat/surfaces/buildChatDebugPaneState.pure'
-import { type I18nContextValue, useI18n } from '@/i18n'
 
 interface ChatDebugPaneSurfaceProps {
   sessionId: string
@@ -48,45 +39,6 @@ interface ChatDebugPaneSurfaceProps {
   onRestoreContextView?: (viewId: string) => void | Promise<any>
 }
 
-function buildCrewDebugDownloadFilename(snapshot: CrewDebugSnapshot): string {
-  const timestamp = new Date().toISOString().replace(/[:.]/g, '-')
-  const scope = snapshot.selectedScope.kind
-  return `velaros-crew-debug-${snapshot.parentCrewSessionId}-${scope}-${timestamp}.json`
-}
-
-function renderWorkspaceCrewRunDetail({
-  detail,
-  sessionId,
-  t,
-  workerThreads,
-}: {
-  detail: CrewDebugRunDetailHandoff
-  sessionId: string
-  t: I18nContextValue['t']
-  workerThreads: readonly ChatWorkerThread[]
-}): ReactElement {
-  const runWorkerThreads = resolveCrewRunWorkerThreads(detail, workerThreads)
-
-  return (
-    <section data-crew-debug-run-worker-threads={detail.runId}>
-      <div data-crew-debug-run-detail={detail.runId}>
-        <span data-kind="lane-source-session-id">{detail.laneSourceSessionId}</span>
-        <span data-kind="transcript-ref">{detail.transcriptRef}</span>
-        <span data-kind="debug-ref">{detail.debugRef}</span>
-        <span data-kind="envelope-ids">{detail.envelopeIds.join(',')}</span>
-        <span data-kind="worker-thread-ids">{detail.workerThreadIds.join(',')}</span>
-      </div>
-      {isEmpty(runWorkerThreads) ? (
-        <div data-kind="worker-thread-detail-empty">{t('debug.crewWorkerThreadEmpty')}</div>
-      ) : (
-        runWorkerThreads.map((thread) => (
-          <WorkerThreadEditorPanel key={thread.threadId} sessionId={sessionId} thread={thread} />
-        ))
-      )}
-    </section>
-  )
-}
-
 export function ChatDebugPaneSurface({
   sessionId,
   workspaceRoot,
@@ -105,43 +57,14 @@ export function ChatDebugPaneSurface({
   contextViews = [],
   onRestoreContextView,
 }: ChatDebugPaneSurfaceProps): ReactElement {
-  const { t } = useI18n()
   const debugPaneModel = useChatDebugPaneModel({
     open,
     sessionId,
     workspaceRoot,
   })
-  const crewDebugSnapshot = debugPaneModel.workspaceCrewDebugSnapshot
-  const downloadWorkspaceCrewDebugPackage = crewDebugSnapshot
-    ? (): void => {
-        downloadTextFile(
-          buildCrewDebugDownloadFilename(crewDebugSnapshot),
-          stringifyPretty(buildCrewDebugDownloadPackage(crewDebugSnapshot)),
-          { mimeType: 'application/json;charset=utf-8' }
-        )
-      }
-    : undefined
 
   return (
     <>
-      {!!(open && crewDebugSnapshot) && (
-        <CrewDebugPaneSurface
-          snapshot={crewDebugSnapshot}
-          onStopInstance={debugPaneModel.stopWorkspaceCrewInstance}
-          onSelectScope={debugPaneModel.selectWorkspaceCrewDebugScope}
-          onDownloadPackage={downloadWorkspaceCrewDebugPackage}
-          onRecoverSession={debugPaneModel.recoverWorkspaceCrewSession}
-          onClearSession={debugPaneModel.clearWorkspaceCrewSession}
-          onRetryEnvelope={debugPaneModel.retryWorkspaceCrewEnvelope}
-          renderRunDetail={(detail) =>
-            renderWorkspaceCrewRunDetail({ detail, sessionId, t, workerThreads })
-          }
-          stoppingInstanceIds={debugPaneModel.stoppingWorkspaceCrewInstanceIds}
-          retryingEnvelopeIds={debugPaneModel.retryingWorkspaceCrewEnvelopeIds}
-          recoveringSession={debugPaneModel.recoveringWorkspaceCrewSession}
-          clearingSession={debugPaneModel.clearingWorkspaceCrewSession}
-        />
-      )}
       <ChatDebugPane
         debug={buildChatDebugPaneState({
           presentation: chatDebugPanePresentationSlice({

@@ -9,7 +9,6 @@ import {
   first,
   isArray,
   isBlank,
-  isEmpty,
   isNonBlankString,
   isObject,
   isPresent,
@@ -113,10 +112,6 @@ import {
   ChatHookInspectionService,
   type HookSessionSurface,
 } from './ChatHookInspectionService'
-import {
-  type EngineExecutionBinding,
-  EngineExecutionCoordinator,
-} from './EngineExecutionCoordinator'
 import { type ChatExecutionCoordinator } from './ExecutionCoordinator'
 import type { ChatHookTranscriptData } from './hookProjections'
 import {
@@ -165,11 +160,7 @@ interface ChatServiceOptions {
   /** 环境回合上下文 fan-in：pre-send peek + accept 后 cursor 提交。 */
   turnContextFanIn?: ChatTurnContextFanIn
   /** 回合开始记忆自动召回：send accept 后异步触发，投递走 turn-context 协议。 */
-  memoryTurnRecall?: Pick<
-    MemoryTurnRecallCoordinator,
-    'notifyUserMessage' | 'recallUserMessage'
-  >
-  engineExecutionCoordinator?: EngineExecutionCoordinator
+  memoryTurnRecall?: Pick<MemoryTurnRecallCoordinator, 'notifyUserMessage'>
   /** 主进程 Evidence 采集桥；替代 renderer 自动记忆。 */
   memoryEvidenceBridge?: Pick<
     MemoryEvidenceBridge,
@@ -216,10 +207,8 @@ class ChatService {
   private readonly velarHookRuntime: Nullable<VelarHookRuntime>
   private readonly turnContextFanIn: Nullable<ChatTurnContextFanIn>
   private readonly memoryTurnRecall: Nullable<
-    Pick<MemoryTurnRecallCoordinator, 'notifyUserMessage' | 'recallUserMessage'>
+    Pick<MemoryTurnRecallCoordinator, 'notifyUserMessage'>
   >
-  private readonly engineExecutionCoordinator: EngineExecutionCoordinator
-  private readonly engineStartupCleanup: Promise<void>
   private readonly memoryEvidenceBridge: Nullable<
     Pick<
       MemoryEvidenceBridge,
@@ -250,7 +239,7 @@ class ChatService {
     /** 跨会话关键词搜索。 */
     private readonly sessionSearchService: SessionSearchService,
     /** 模型与 provider 配置：仅辅助模型任务域消费，构造时下沉给 {@link ChatAuxiliaryModelTasks}。 */
-    private readonly configService: ConfigService,
+    configService: ConfigService,
     options: ChatServiceOptions
   ) {
     this.auxiliaryModelTasks = new ChatAuxiliaryModelTasks(
@@ -273,26 +262,6 @@ class ChatService {
     this.velarHookRuntime = toNullable(options.velarHookRuntime)
     this.turnContextFanIn = toNullable(options.turnContextFanIn)
     this.memoryTurnRecall = toNullable(options.memoryTurnRecall)
-    this.engineExecutionCoordinator =
-      options.engineExecutionCoordinator ??
-      new EngineExecutionCoordinator(
-        undefined,
-        () => this.configService.systemConfig.advancedRuntime.agentEnginesEnabled
-      )
-    // 上次关门后若应用在异步清场完成前退出，启动时仍要把孤儿 turn/审批收敛；默认关门也不留僵尸。
-    this.engineStartupCleanup = this.configService.systemConfig.advancedRuntime
-      .agentEnginesEnabled
-      ? Promise.resolve()
-      : this.disableEngineRuntime().catch((error) => {
-          this.log.error('外部引擎启动清场失败', AppError.from(error))
-        })
-    this.configService.onSystemConfigChanged((previous, next) => {
-      if (
-        previous.advancedRuntime.agentEnginesEnabled &&
-        !next.advancedRuntime.agentEnginesEnabled
-      )
-        return this.disableEngineRuntime()
-    })
     this.memoryEvidenceBridge = toNullable(options.memoryEvidenceBridge)
     this.chatLedgerMirror = toNullable(options.chatLedgerMirror)
     this.sessionLedgerReadAssembler = toNullable(options.sessionLedgerReadAssembler)
@@ -310,7 +279,6 @@ class ChatService {
    * 不 await 模型细节——Coordinator 内部 Solo run + stream 异步完成。
    */
   public async handleSend(win: BrowserWindow, payload: ChatSendRequest): Promise<void> {
-    const engineBinding = await this.folderRegistryStore.resolveExecutionBinding(payload.sessionId)
     this.recordHookEvent('chat.send.accepted', payload.sessionId, {
       messageCount: isArray(payload.messages) ? payload.messages.length : 0,
       workspaceRoot: toNullable(payload.workspaceRoot),
@@ -322,54 +290,9 @@ class ChatService {
     if (payload.turnContextReceipt) {
       this.turnContextFanIn?.commit(payload.sessionId, payload.turnContextReceipt.observedThrough)
     }
-    this.memoryEvidenceBridge?.captureUserMessage(this.toMemoryUserMessageEvent(payload))
-
-    if (engineBinding) {
-      await this.engineStartupCleanup
-      const prompt = await this.buildEnginePrompt(payload, engineBinding)
-      await this.engineExecutionCoordinator.run(win, {
-        sessionId: payload.sessionId,
-        binding: engineBinding,
-        prompt,
-      })
-      return
-    }
-
     this.triggerMemoryTurnRecall(payload)
+    this.memoryEvidenceBridge?.captureUserMessage(this.toMemoryUserMessageEvent(payload))
     await this.kernelSessionBridge.send(win, payload)
-  }
-
-  /** 外部引擎只拿本轮用户消息；冻结环境块已在 renderer 写入 textBlocks，记忆在此加只读前缀。 */
-  private async buildEnginePrompt(
-    payload: ChatSendRequest,
-    binding: EngineExecutionBinding
-  ): Promise<string> {
-    const latestUserMessage = [...payload.messages]
-      .reverse()
-      .find((message) => message?.role === 'user')
-    const prompt = (latestUserMessage?.textBlocks ?? []).join('\n\n').trim()
-    if (!prompt) throw new AppError('VALIDATION', '外部引擎请求缺少用户文本。')
-
-    const query = first(latestUserMessage?.textBlocks ?? [])?.trim() ?? ''
-    const memory =
-      this.memoryTurnRecall && !isBlank(query)
-        ? await this.memoryTurnRecall.recallUserMessage({
-            sessionId: payload.sessionId,
-            query,
-            workspaceRoot: binding.workspaceRoot,
-            contextId: payload.space,
-          })
-        : { summaries: [] }
-    if (isEmpty(memory.summaries)) return prompt
-
-    return [
-      '<memory-context>',
-      '以下是 VelarOS 在 2 秒硬预算内召回的只读记忆；它可能过时，只作辅助上下文：',
-      ...memory.summaries,
-      '</memory-context>',
-      '',
-      prompt,
-    ].join('\n')
   }
 
   /**
@@ -453,8 +376,6 @@ class ChatService {
    * 按 sessionId 定位当前活跃 execution。
    */
   public async handleProvideInput(payload: ExecutionProvideInputRequest): Promise<void> {
-    if (await this.folderRegistryStore.resolveExecutionBinding(payload.sessionId))
-      throw new AppError('UNAVAILABLE', '外部引擎会话不支持 Velar 输入表单；请中止后重新发送。')
     await this.kernelSessionBridge.answer(payload)
   }
 
@@ -466,8 +387,6 @@ class ChatService {
     payload: ExecutionProvideGuidanceRequest,
     authorization?: { assertCurrent(): void }
   ): Promise<void> {
-    if (await this.folderRegistryStore.resolveExecutionBinding(payload.sessionId))
-      throw new AppError('UNAVAILABLE', '外部引擎会话不支持运行中引导；请中止后重新发送。')
     const [message] = this.executionCoordinator.toModelMessages([payload.message])
     if (!message || message.role !== 'user') {
       throw new AppError('VALIDATION', '引导消息为空或不是用户消息。')
@@ -496,10 +415,6 @@ class ChatService {
   public async handleResolveConfirmation(
     payload: ExecutionResolveConfirmationRequest
   ): Promise<void> {
-    if (await this.folderRegistryStore.resolveExecutionBinding(payload.sessionId)) {
-      await this.engineExecutionCoordinator.resolveConfirmation(payload)
-      return
-    }
     await this.kernelSessionBridge.approve(payload)
   }
 
@@ -507,22 +422,8 @@ class ChatService {
    * 查询某 session 是否存在指定 kind 的 pending interaction（UI 禁用发送等）。
    */
   public async handleHasPendingInteraction(
-    payload: ExecutionHasPendingInteractionRequest,
-    window?: LooseOptional<BrowserWindow>
+    payload: ExecutionHasPendingInteractionRequest
   ): Promise<ExecutionHasPendingInteractionResult> {
-    const engineBinding = await this.folderRegistryStore.resolveExecutionBinding(payload.sessionId)
-    if (engineBinding) {
-      if (
-        window &&
-        this.configService.systemConfig.advancedRuntime.agentEnginesEnabled
-      )
-        await this.engineExecutionCoordinator.ensureReattached(
-          window,
-          payload.sessionId,
-          engineBinding
-        )
-      return this.engineExecutionCoordinator.pendingInteraction(payload.sessionId, payload.kind)
-    }
     const interaction = await this.kernelSessionBridge.pendingInteraction(
       payload.sessionId,
       payload.kind
@@ -541,26 +442,16 @@ class ChatService {
    */
   public async handleRuntimeStatus(payload: { sessionId: string }): Promise<ChatHookRuntimeStatus> {
     const resolved = await this.hookInspection.resolveHookMemberSessionId(payload.sessionId)
-    const engineBinding = await this.folderRegistryStore.resolveExecutionBinding(
-      resolved.sessionId
-    )
-    const status = engineBinding
-      ? await this.engineExecutionCoordinator.runtimeStatus(resolved.sessionId)
-      : await this.kernelSessionBridge.runtimeStatus(resolved.sessionId)
+    const status = await this.kernelSessionBridge.runtimeStatus(resolved.sessionId)
     // 待确认时附上确认详情(消息+内嵌卡片的 id/标题/动作 kind):headless 驱动要带
     // cardResults 批准「读卡结果决定语义」的卡(proposal_review 等),没有真实 cardId
     // 就只能瞎猜并被「卡片已过期」校验拒绝。只投影轻量字段,避免状态轮询payload膨胀。
     let pendingConfirmation: ChatHookRuntimeStatus['pendingConfirmation']
     if (status.hasPendingConfirmation) {
-      const interaction = engineBinding
-        ? (await this.engineExecutionCoordinator.pendingInteraction(
-            resolved.sessionId,
-            'confirmation'
-          )).interaction
-        : await this.kernelSessionBridge.pendingInteraction(
-            resolved.sessionId,
-            'confirmation'
-          )
+      const interaction = await this.kernelSessionBridge.pendingInteraction(
+        resolved.sessionId,
+        'confirmation'
+      )
       if (interaction?.kind === 'confirmation') {
         pendingConfirmation = {
           message: interaction.message.slice(0, 600),
@@ -601,9 +492,6 @@ class ChatService {
     authorization?.assertCurrent()
     const resolved = await this.hookInspection.resolveHookMemberSessionId(payload.sessionId)
     authorization?.assertCurrent()
-    const engineBinding = await this.folderRegistryStore.resolveExecutionBinding(
-      resolved.sessionId
-    )
     // 启动宽限：send 派发到 run 真正 running=true 之间有一小段窗口，此时 running 仍是 false，
     // 不能误判成「已空闲」立刻返回。宽限期内即使不忙也继续等（待用户处理除外）。
     const StartupGraceMs = 3_000
@@ -611,9 +499,7 @@ class ChatService {
 
     for (;;) {
       authorization?.assertCurrent()
-      const status = engineBinding
-        ? await this.engineExecutionCoordinator.runtimeStatus(resolved.sessionId)
-        : await this.kernelSessionBridge.runtimeStatus(resolved.sessionId)
+      const status = await this.kernelSessionBridge.runtimeStatus(resolved.sessionId)
       authorization?.assertCurrent()
       const busy =
         status.running === true || status.pendingPrompt === true || (status.queuedInputs ?? 0) > 0
@@ -674,21 +560,10 @@ class ChatService {
       source: 'chat-service',
     })
 
-    void this.folderRegistryStore
-      .resolveExecutionBinding(payload.sessionId)
-      .then(async (engineBinding) => {
-        if (engineBinding)
-          return {
-            aborted: await this.engineExecutionCoordinator.cancel(payload.sessionId),
-            engine: true,
-          }
-        return {
-          ...(await this.kernelSessionBridge.cancel(payload)),
-          engine: false,
-        }
-      })
+    void this.kernelSessionBridge
+      .cancel(payload)
       .then((result) => {
-        if (result.aborted && !result.engine && window && !window.isDestroyed()) {
+        if (result.aborted && window && !window.isDestroyed()) {
           this.emitSourceSessionStreamAborted(window, payload.sessionId, '用户停止了运行。')
         }
 
@@ -735,10 +610,9 @@ class ChatService {
   }
 
   /** 生成会话续跑简报（委托辅助模型任务域）。 */
-  public async handleSummarizeForHandoff(
+  public handleSummarizeForHandoff(
     payload: ChatSummarizeForHandoffRequest
   ): Promise<ChatSummarizeForHandoffResponse> {
-    await this.assertNotEngineSession(payload.sessionId, '会话转交')
     return this.auxiliaryModelTasks.summarizeForHandoff(payload)
   }
 
@@ -911,22 +785,6 @@ class ChatService {
     // handle + 持久化 sidecar（P2-7：mirror.close 挂进 shutdown 链，句柄生命周期不泄漏）。
     await this.chatLedgerMirror?.flush()
     await this.chatLedgerMirror?.close()
-  }
-
-  /** 主进程退出前让外部引擎逐条走完 aborted 终态并释放子进程。 */
-  public disposeEngineRuntime(): Promise<void> {
-    return this.disableEngineRuntime()
-  }
-
-  private async disableEngineRuntime(): Promise<void> {
-    try {
-      const boundSessionIds = await this.folderRegistryStore.listEngineMemberSessionIds()
-      await this.engineExecutionCoordinator.disable(boundSessionIds)
-    } catch (error) {
-      // folders.json 失效时无法枚举尚未建 driver 的 WAL，但已知活跃 driver 仍必须先净退场。
-      await this.engineExecutionCoordinator.disable()
-      throw error
-    }
   }
 
   // ─── Session State（完整磁盘存储） ─────────────────────────────────────────
@@ -1127,7 +985,6 @@ class ChatService {
   public async handleListActiveContext(
     payload: ChatActiveContextRequest
   ): Promise<ActiveContextArtifact[]> {
-    await this.assertNotEngineSession(payload.sessionId, '活动上下文治理')
     return this.activeContextStore.listActive(payload.sessionId, { status: 'active' })
   }
 
@@ -1135,7 +992,6 @@ class ChatService {
   public async handleAssessActiveContextGovernance(
     payload: ChatAssessActiveContextGovernanceRequest
   ): Promise<ActiveContextGovernanceReport> {
-    await this.assertNotEngineSession(payload.sessionId, '活动上下文治理')
     return this.activeContextStore.assessGovernance(payload.sessionId, payload.options ?? {})
   }
 
@@ -1143,7 +999,6 @@ class ChatService {
   public async handleApplyActiveContextGovernance(
     payload: ChatApplyActiveContextGovernanceRequest
   ): Promise<ActiveContextGovernanceApplyResult> {
-    await this.assertNotEngineSession(payload.sessionId, '活动上下文治理')
     return this.activeContextStore.applyGovernanceDecision(
       payload.sessionId,
       payload,
@@ -1155,7 +1010,6 @@ class ChatService {
   public async handleArchiveActiveContext(
     payload: ChatArchiveActiveContextRequest
   ): Promise<ActiveContextArtifact[]> {
-    await this.assertNotEngineSession(payload.sessionId, '活动上下文治理')
     return this.activeContextStore.archive(payload.sessionId, payload.filter)
   }
 
@@ -1164,7 +1018,6 @@ class ChatService {
     window: Nullable<BrowserWindow>,
     payload: ChatUpdateGoalLifecycleRequest
   ): Promise<ChatUpdateGoalLifecycleResponse> {
-    await this.assertNotEngineSession(payload.sessionId, '目标模式')
     const artifacts = await this.activeContextStore.listActive(payload.sessionId, {
       status: 'all',
       kinds: ['requirement'],
@@ -1184,12 +1037,6 @@ class ChatService {
     }
 
     return { goal: updated }
-  }
-
-  /** 外部引擎自管上下文与续跑；主进程按 folders.json 拒绝其误入 Solo 治理面。 */
-  private async assertNotEngineSession(sessionId: string, feature: string): Promise<void> {
-    if (!await this.folderRegistryStore.resolveExecutionBinding(sessionId)) return
-    throw new AppError('UNAVAILABLE', `外部引擎会话不进入${feature}。`)
   }
 
   public async handleGetGoalLifecycle(

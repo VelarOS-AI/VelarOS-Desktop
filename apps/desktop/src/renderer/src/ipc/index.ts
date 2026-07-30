@@ -229,26 +229,12 @@ export const rendererIpc = {
         IpcChannel.Chat_GetContextRetrievalIndexDiagnostics,
         isString(input) ? { sessionId: input } : { sessionId: input.sessionId }
       ),
-    getWorkspaceCrewPresenceSnapshot: (sessionId) =>
-      invokeIpc(IpcChannel.Chat_GetWorkspaceCrewPresenceSnapshot, { sessionId }),
-    getWorkspaceCrewDebugSnapshot: (request) =>
-      invokeIpc(IpcChannel.Chat_GetWorkspaceCrewDebugSnapshot, request),
-    captureWorkspaceCrewBrowserPreview: (request) =>
-      invokeIpc(IpcChannel.Chat_CaptureWorkspaceCrewBrowserPreview, request),
     startWorkspaceCrewBrowserPreviewStream: (request) =>
       invokeIpc(IpcChannel.Chat_StartWorkspaceCrewBrowserPreviewStream, request),
     stopWorkspaceCrewBrowserPreviewStream: () =>
       invokeIpc(IpcChannel.Chat_StopWorkspaceCrewBrowserPreviewStream),
     onWorkspaceCrewBrowserPreviewEvent: (listener) =>
       onIpc(IpcChannel.Chat_WorkspaceCrewBrowserPreviewEvent, listener),
-    cancelWorkspaceCrewInstance: (request) =>
-      invokeIpc(IpcChannel.Chat_CancelWorkspaceCrewInstance, request),
-    retryWorkspaceCrewEnvelope: (request) =>
-      invokeIpc(IpcChannel.Chat_RetryWorkspaceCrewEnvelope, request),
-    reconcileWorkspaceCrewSession: (request) =>
-      invokeIpc(IpcChannel.Chat_ReconcileWorkspaceCrewSession, request),
-    clearWorkspaceCrewSession: (request) =>
-      invokeIpc(IpcChannel.Chat_ClearWorkspaceCrewSession, request),
     listActiveContext: (sessionId) => invokeIpc(IpcChannel.Chat_ListActiveContext, { sessionId }),
     assessActiveContextGovernance: (request) =>
       invokeIpc(IpcChannel.Chat_AssessActiveContextGovernance, request),

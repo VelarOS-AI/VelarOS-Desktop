@@ -133,10 +133,6 @@ import type {
   SystemSetAppResourcePluginEnabledRequest,
 } from './contracts'
 import type {
-  AgentEngineId,
-  AgentEngineProbeReport,
-} from './desktopAgentEngineContracts'
-import type {
   ChatGenerateSuggestionsRequest as DesktopChatGenerateSuggestionsRequest,
   ChatGenerateSuggestionsResponse as DesktopChatGenerateSuggestionsResponse,
   ChatHookSendTaskEvent as DesktopChatHookSendTaskEvent,
@@ -290,7 +286,6 @@ import type {
 import type { ChatWorkspaceCrewBrowserPreviewRequest } from './workspaceCrewContracts'
 
 export interface RendererIpcMethodTable {
-  probeAgentEngine: (engineId: AgentEngineId) => Promise<Result<AgentEngineProbeReport>>
   getVersion: () => Promise<string>
   getUpdateState: () => Promise<Result<DesktopUpdateState>>
   checkForUpdates: () => Promise<Result<DesktopUpdateState>>
@@ -611,8 +606,12 @@ export interface RendererIpcMethodTable {
   listCustomAgentMarket: () => Promise<Result<DesktopModMarketCatalog>>
   installCustomAgentFromMarket: (request: CustomAgentIdRequest) => Promise<Result<void>>
   uninstallCustomAgentFromMarket: (request: CustomAgentIdRequest) => Promise<Result<void>>
-  onCustomAgentsChanged: (listener: (agents: DesktopCustomAgentDescriptor[]) => void) => () => void
-  onCustomAgentMarketChanged: (listener: (catalog: DesktopModMarketCatalog) => void) => () => void
+  onCustomAgentsChanged: (
+    listener: (agents: DesktopCustomAgentDescriptor[]) => void
+  ) => () => void
+  onCustomAgentMarketChanged: (
+    listener: (catalog: DesktopModMarketCatalog) => void
+  ) => () => void
   installAppResourcePlugin: (
     request: SystemInstallAppResourcePluginRequest
   ) => Promise<Result<AppResourcePluginCatalog>>
@@ -949,7 +948,6 @@ export interface RendererIpcApi {
     | 'terminateBackgroundTask'
     | 'terminateSessionBackgroundTasks'
   > & {
-    agentEngine: RendererIpcMethodPick<'probeAgentEngine'>
     externalAgent: RendererIpcMethodPick<
       | 'getExternalAgentBridgeStatus'
       | 'startExternalAgentBridgePairing'

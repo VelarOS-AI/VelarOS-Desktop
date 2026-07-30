@@ -182,7 +182,6 @@ const createWorkspaceContextRuntimeFields = (createdAt: number): WorkspaceContex
   debugIpcTrace: [],
   executionGraph: null,
   workerThreads: [],
-  crewAgentRuns: [],
   checkpoints: createCheckpointTimeline(),
   headSnapshot: null,
   branches: [],

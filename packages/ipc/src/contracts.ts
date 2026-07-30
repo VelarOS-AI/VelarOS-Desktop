@@ -115,10 +115,6 @@ import type {
   ChatStartupSessionStateResponse,
 } from './chatPersistenceContracts'
 import type {
-  AgentEngineProbeReport,
-  AgentEngineProbeRequest,
-} from './desktopAgentEngineContracts'
-import type {
   ChatGenerateSuggestionsRequest as DesktopChatGenerateSuggestionsRequest,
   ChatGenerateSuggestionsResponse as DesktopChatGenerateSuggestionsResponse,
   ChatHookSendTaskEvent as DesktopChatHookSendTaskEvent,
@@ -458,10 +454,6 @@ export interface SystemSetAppResourcePluginEnabledRequest {
 }
 
 export type IpcRequestContracts = {
-  [IpcChannel.AgentEngine_Probe]: IpcRequestContract<
-    AgentEngineProbeRequest,
-    Result<AgentEngineProbeReport>
-  >
   [IpcChannel.App_GetVersion]: IpcRequestContract<void, string>
   [IpcChannel.App_GetUpdateState]: IpcRequestContract<void, Result<DesktopUpdateState>>
   [IpcChannel.App_CheckForUpdates]: IpcRequestContract<void, Result<DesktopUpdateState>>

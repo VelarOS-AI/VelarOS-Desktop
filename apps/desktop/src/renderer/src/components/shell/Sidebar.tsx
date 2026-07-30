@@ -1,6 +1,5 @@
-import { type ReactElement, useEffect, useMemo, useState } from 'react'
-import { PictureInPictureIcon, StopIcon } from '@phosphor-icons/react'
-import { isEmpty,Log, optionalWhenLazy } from '@velaros-ai/core'
+import { type ReactElement } from 'react'
+import { optionalWhenLazy } from '@velaros-ai/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
@@ -15,15 +14,11 @@ import {
 } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useChatSessionList } from '@hooks/chat/runtime/hooks/useChat'
-import { cancelWorkspaceCrewInstance } from '@hooks/chat/runtime/ipc/chatDebugIpcEffects'
 import { terminateSessionBackgroundTasks } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import { useSidebarSessionState } from '@hooks/useSidebarSessionState'
 import { resolveSidebarNewSessionKind } from '@utils/app/sidebarNewSession.utils'
 import {
-  isSidebarCrewAgentRunGroupCancellable,
   isSidebarSessionFolderGroupVisibleInGlobalPane,
-  resolveActiveSidebarCrewAgentRunGroups,
-  resolveSidebarCrewBrowserPreviewTarget,
   resolveSidebarSessionPane,
 } from '@utils/app/sidebarSessionPane.utils'
 import {
@@ -37,10 +32,8 @@ import {
   type PageId,
   type PageSessionKind,
 } from '@/config/pages.config'
-import { selectWorkspaceCrewDebugScopeForSession } from '@/features/chat/crew-debug/crewDebugSelectionStore'
 import { clearRemoteSessionSelection } from '@/features/chat/remote-session/remoteSessionSelectionStore'
 import { useI18n } from '@/i18n'
-import { rendererIpc } from '@/ipc'
 
 import { SidebarAccountMenu } from './sidebar/SidebarAccountMenu'
 import { SidebarBrandTitle, SidebarHeader } from './sidebar/SidebarHeader'
@@ -123,14 +116,6 @@ export function SidebarPreview(): ReactElement {
 }
 
 const cx = StyleUtils.bindCx(styles)
-const log = Log.tag('sidebar-crew-browser-preview-window')
-
-function getCrewBrowserPreviewWindowKey(identity: {
-  parentCrewSessionId: string
-  instanceId: string
-}): string {
-  return `${identity.parentCrewSessionId}\u0000${identity.instanceId}`
-}
 
 export function Sidebar({ control }: SidebarProps): ReactElement {
   const {
@@ -138,13 +123,8 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     onNavigate,
     collapsed,
     onToggleSidebar,
-    onOpenChatDebugPanel,
     onShowBrowserStartPage,
   } = control
-  const { locale, t } = useI18n()
-  const [openBrowserPreviewKeys, setOpenBrowserPreviewKeys] = useState<ReadonlySet<string>>(
-    () => new Set()
-  )
   const { debugFeaturesEnabled } = useRendererPreferences()
   const pageGateContext: PageGateContext = { debugFeaturesEnabled }
   const visibleNavigationPages = getVisibleNavigationPageDefinitions(pageGateContext)
@@ -212,37 +192,6 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
   const paneSessions = sessionPane.sessions.filter((session) =>
     paneSessionMemberIds.has(session.memberSessionId)
   )
-  const crewAgentRunGroups = useMemo(
-    () =>
-      resolveActiveSidebarCrewAgentRunGroups({
-        activeSessionId: chatSessionList.activeSessionId,
-        sessions: chatSessionList.sessions,
-      }),
-    [chatSessionList.activeSessionId, chatSessionList.sessions]
-  )
-  useEffect(() => {
-    let mounted = true
-    const applyWindowIdentities = (
-      identities: Array<{ parentCrewSessionId: string; instanceId: string }>
-    ): void => {
-      if (!mounted) return
-      setOpenBrowserPreviewKeys(
-        new Set(identities.map((identity) => getCrewBrowserPreviewWindowKey(identity)))
-      )
-    }
-    const unsubscribe = rendererIpc.app.onCrewBrowserPreviewWindowsChanged(applyWindowIdentities)
-    void rendererIpc.app
-      .getCrewBrowserPreviewWindows()
-      .then(applyWindowIdentities)
-      .catch((error) => {
-        log.debug('读取浏览器观察窗状态失败', { error: String(error) })
-      })
-
-    return () => {
-      mounted = false
-      unsubscribe()
-    }
-  }, [])
   const activeSessionKind = sessionPane.mode
   const activeSessionVisible =
     isPageVisible(activePageDefinition, pageGateContext) &&
@@ -333,122 +282,6 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
                 onToggleSidebar,
               }}
             />
-            {!collapsed && !isEmpty(crewAgentRunGroups) && (
-              <section className={styles.crewLaneSection} aria-label={t('sidebar.workspaceLanes')}>
-                <Text className={styles.crewLaneHeader}>{t('sidebar.workspaceLanes')}</Text>
-                <ul className={styles.crewLaneList}>
-                  {crewAgentRunGroups.map((group) => {
-                    const latestRun = group.runs.at(-1)
-                    if (!latestRun) return null
-                    const cancellable = isSidebarCrewAgentRunGroupCancellable(group)
-                    const resolvedBrowserPreviewTarget =
-                      resolveSidebarCrewBrowserPreviewTarget(group)
-                    const browserPreviewOpen = openBrowserPreviewKeys.has(
-                      getCrewBrowserPreviewWindowKey(group)
-                    )
-                    const browserPreviewLabelKey = browserPreviewOpen
-                      ? 'sidebar.hideCrewBrowserPreview'
-                      : 'sidebar.showCrewBrowserPreview'
-                    const statusClass = cx(
-                      'crewLaneStatusDot',
-                      latestRun.runStatus === 'running' ? 'crewLaneStatusRunning' : '',
-                      latestRun.runStatus === 'blocked' || latestRun.runStatus === 'awaiting-input'
-                        ? 'crewLaneStatusBlocked'
-                        : '',
-                      latestRun.runStatus === 'failed' || latestRun.runStatus === 'interrupted'
-                        ? 'crewLaneStatusFailed'
-                        : '',
-                      latestRun.runStatus === 'completed' ? 'crewLaneStatusCompleted' : ''
-                    )
-                    return (
-                      <li
-                        key={`${group.parentCrewSessionId}:${group.instanceId}`}
-                        className={styles.crewLaneItem}
-                      >
-                        <button
-                          type="button"
-                          className={styles.crewLaneSelectButton}
-                          aria-label={t('sidebar.inspectWorkspaceLane', {
-                            title: latestRun.title,
-                          })}
-                          title={t('sidebar.inspectWorkspaceLane', {
-                            title: latestRun.title,
-                          })}
-                          onClick={() => {
-                            selectWorkspaceCrewDebugScopeForSession(group.parentCrewSessionId, {
-                              kind: 'instance',
-                              instanceId: group.instanceId,
-                            })
-                            onOpenChatDebugPanel?.()
-                          }}
-                        >
-                          <span className={statusClass} />
-                          <div className={styles.crewLaneText}>
-                            <Text className={styles.crewLaneTitle}>{latestRun.title}</Text>
-                            <Text className={styles.crewLaneMeta}>
-                              {group.workspaceRoot ?? group.spaceKind} - {latestRun.runStatus}
-                            </Text>
-                          </div>
-                        </button>
-                        {!!resolvedBrowserPreviewTarget && (
-                          <button
-                            type="button"
-                            className={styles.crewLanePreviewButton}
-                            data-active={browserPreviewOpen}
-                            aria-pressed={browserPreviewOpen}
-                            aria-label={t(browserPreviewLabelKey)}
-                            title={t(browserPreviewLabelKey)}
-                            onClick={(event) => {
-                              event.preventDefault()
-                              event.stopPropagation()
-                              void rendererIpc.app
-                                .toggleCrewBrowserPreviewWindow({
-                                  parentCrewSessionId:
-                                    resolvedBrowserPreviewTarget.parentCrewSessionId,
-                                  instanceId: resolvedBrowserPreviewTarget.instanceId,
-                                  title: resolvedBrowserPreviewTarget.title,
-                                  locale,
-                                })
-                                .catch((error) => {
-                                  log.caught('切换浏览器观察窗失败', error)
-                                })
-                            }}
-                          >
-                            <PictureInPictureIcon
-                              size={14}
-                              weight={browserPreviewOpen ? 'fill' : 'regular'}
-                            />
-                          </button>
-                        )}
-                        {!!cancellable && (
-                          <button
-                            type="button"
-                            className={styles.crewLaneCancelButton}
-                            aria-label={t('sidebar.stopWorkspaceLane', {
-                              title: latestRun.title,
-                            })}
-                            title={t('sidebar.stopWorkspaceLane', {
-                              title: latestRun.title,
-                            })}
-                            onClick={(event) => {
-                              event.preventDefault()
-                              event.stopPropagation()
-                              void cancelWorkspaceCrewInstance({
-                                sessionId: group.parentCrewSessionId,
-                                instanceId: group.instanceId,
-                                reason: 'Workspace crew lane cancelled from sidebar.',
-                              })
-                            }}
-                          >
-                            <StopIcon size={12} />
-                          </button>
-                        )}
-                      </li>
-                    )
-                  })}
-                </ul>
-              </section>
-            )}
           </>
         )}
         <SidebarAccountMenu

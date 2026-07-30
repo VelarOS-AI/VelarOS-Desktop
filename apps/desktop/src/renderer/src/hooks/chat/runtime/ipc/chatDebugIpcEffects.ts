@@ -6,14 +6,6 @@ import type {
   ChatContextRetrievalIndexDiagnostics,
 } from '@velaros-ai/core/types'
 
-import type {
-  ChatWorkspaceCrewDebugScope,
-  ChatWorkspaceCrewEnvelopeRetryRequest,
-  ChatWorkspaceCrewInstanceCancelRequest,
-  ChatWorkspaceCrewSessionClearRequest,
-  ChatWorkspaceCrewSessionReconcileRequest,
-} from '@velaros/ipc'
-
 import { rendererIpc } from '@/ipc'
 
 export type ActiveContextGovernanceApplyData = Extract<
@@ -28,45 +20,6 @@ export async function getChatContextRetrievalIndexDiagnostics(
     sessionId,
   })
   return result.ok ? result.data : null
-}
-
-export async function getWorkspaceCrewDebugSnapshot(
-  sessionId: string,
-  selectedScope: ChatWorkspaceCrewDebugScope = { kind: 'crew' }
-): Promise<Nullable<Record<string, unknown>>> {
-  const result = await rendererIpc.chat.getWorkspaceCrewDebugSnapshot({
-    sessionId,
-    selectedScope: selectedScope ?? { kind: 'crew' },
-  })
-  return result.ok ? result.data : null
-}
-
-export async function cancelWorkspaceCrewInstance(
-  request: ChatWorkspaceCrewInstanceCancelRequest
-): Promise<boolean> {
-  const result = await rendererIpc.chat.cancelWorkspaceCrewInstance(request)
-  return result.ok
-}
-
-export async function retryWorkspaceCrewEnvelope(
-  request: ChatWorkspaceCrewEnvelopeRetryRequest
-): Promise<Nullable<Record<string, unknown>>> {
-  const result = await rendererIpc.chat.retryWorkspaceCrewEnvelope(request)
-  return result.ok ? result.data : null
-}
-
-export async function reconcileWorkspaceCrewSession(
-  request: ChatWorkspaceCrewSessionReconcileRequest
-): Promise<boolean> {
-  const result = await rendererIpc.chat.reconcileWorkspaceCrewSession(request)
-  return result.ok
-}
-
-export async function clearWorkspaceCrewSession(
-  request: ChatWorkspaceCrewSessionClearRequest
-): Promise<boolean> {
-  const result = await rendererIpc.chat.clearWorkspaceCrewSession(request)
-  return result.ok
 }
 
 export async function assessActiveContextGovernance(

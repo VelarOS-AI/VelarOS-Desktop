@@ -13,10 +13,7 @@
 import type { ChatMessageHelper } from '@velaros-ai/agent'
 import { chatStreamProtocol, ExecutionEventBus } from '@velaros-ai/agent'
 import { type SoloExecutionService } from '@velaros-ai/agent'
-import type {
-  BrowserPagePreviewFrame,
-  BrowserPagePreviewStreamEvent,
-} from '@velaros-ai/browser/core'
+import type { BrowserPagePreviewStreamEvent } from '@velaros-ai/browser/core'
 import {
   isArray,
   isEmpty,
@@ -51,10 +48,7 @@ import type { ModelMessage } from 'ai'
 import type { BrowserWindow } from 'electron'
 
 import type { ChatSendRequest } from '@velaros/ipc'
-import type {
-  ChatWorkspaceCrewBrowserPreviewRequest,
-  ChatWorkspaceCrewDebugScope,
-} from '@velaros/ipc'
+import type { ChatWorkspaceCrewBrowserPreviewRequest } from '@velaros/ipc'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
@@ -306,11 +300,6 @@ class ChatExecutionCoordinator {
     }
   }
 
-  public getWorkspaceCrewPresenceSnapshot(sessionId: string): Nullable<Record<string, unknown>> {
-    void sessionId
-    return null
-  }
-
   private runWithRequestWorkspaceRoot<T>(request: ChatSendRequest, action: () => T): T {
     const workspaceRoot = request.workspaceRoot?.trim()
     if (!workspaceRoot || !this.workspaceRootService) return action()
@@ -488,22 +477,6 @@ class ChatExecutionCoordinator {
     return summary
   }
 
-  public getWorkspaceCrewDebugSnapshot(
-    sessionId: string,
-    selectedScope: ChatWorkspaceCrewDebugScope
-  ): Nullable<Record<string, unknown>> {
-    void sessionId
-    void selectedScope
-    return null
-  }
-
-  public captureWorkspaceCrewBrowserPreview(
-    request: ChatWorkspaceCrewBrowserPreviewRequest
-  ): Promise<BrowserPagePreviewFrame> {
-    void request
-    throw new AppError('UNAVAILABLE', 'Desktop 不再提供 Workspace Crew 浏览器预览。')
-  }
-
   public startWorkspaceCrewBrowserPreviewStream(
     request: ChatWorkspaceCrewBrowserPreviewRequest,
     onEvent: (event: BrowserPagePreviewStreamEvent) => void
@@ -511,46 +484,6 @@ class ChatExecutionCoordinator {
     void request
     void onEvent
     throw new AppError('UNAVAILABLE', 'Desktop 不再提供 Workspace Crew 浏览器预览流。')
-  }
-
-  public cancelWorkspaceCrewInstance(
-    sessionId: string,
-    instanceId: string,
-    reason?: string
-  ): Array<Record<string, unknown>> {
-    void sessionId
-    void instanceId
-    void reason
-    return []
-  }
-
-  public retryWorkspaceCrewEnvelope(
-    sessionId: string,
-    envelopeId: string,
-    reason?: string
-  ): Promise<Record<string, unknown>> {
-    void sessionId
-    void envelopeId
-    void reason
-    throw new AppError('UNAVAILABLE', 'Desktop 不再提供 Workspace Crew 重试。')
-  }
-
-  public reconcileWorkspaceCrewSession(
-    sessionId: string,
-    reason?: string
-  ): Array<Record<string, unknown>> {
-    void sessionId
-    void reason
-    return []
-  }
-
-  public clearWorkspaceCrewSession(
-    sessionId: string,
-    reason?: string
-  ): Array<Record<string, unknown>> {
-    void sessionId
-    void reason
-    return []
   }
 
   public toModelMessages(messages: SerializedMessage[]): ModelMessage[] {

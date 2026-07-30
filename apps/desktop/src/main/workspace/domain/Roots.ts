@@ -286,7 +286,7 @@ class WorkspaceRootService {
    * 持久 map 态的话，同一 run 内所有经 getCurrentState 的读取（isBrowserModeActive/
    * getBrowserSiteContext）仍看到克隆里的旧值——enter_browser_site 会当场自相矛盾
    * （绑定成功却报「尚未激活」）。这里只同步 browserSiteContext 一个字段；
-   * runWithBrowserWorkspace 等显式覆盖作用域（crew lane）不经此路径，不受影响。
+   * runWithBrowserWorkspace 等显式覆盖作用域不经此路径，不受影响。
    */
   private syncBrowserSiteContextIntoRunScope(
     sessionId: string,
@@ -304,7 +304,7 @@ class WorkspaceRootService {
   public getBrowserSiteContext(sessionId?: string): Nullable<BrowserSiteContext> {
     const scopedState = this.contextStorage.getStore()
     if (scopedState && (!sessionId || scopedState.sessionId === sessionId)) {
-      // 显式浏览器工作区覆盖作用域（runWithBrowserWorkspace / crew lane）优先生效。
+      // 显式浏览器工作区覆盖作用域（runWithBrowserWorkspace）优先生效。
       if (
         scopedState.browserSiteContext &&
         scopedState.executionRootOverride === scopedState.browserSiteContext.workspaceRoot
