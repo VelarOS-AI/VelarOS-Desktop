@@ -197,6 +197,22 @@ export class FlaggedTaskService {
   }
 
   // ─── 车道调度 ───────────────────────────────────────────────────────────────
+  //
+  // 并发模型：**每 workspaceRoot 一条车道**，车道内按「声明文件集是否相交」决定能否并行，
+  // 车道之间只共享一个全局配额 `MaxConcurrentFixes`。
+  //
+  // 不变量（破一条就会出现"两个修复同时改一个文件"或"队列永久卡死"）：
+  // 1. `runningFiles` 里每个文件同时最多属于一个在跑的修复——由 `#canStartInLane` 的相交判断
+  //    保证，所以释放时可以直接 `delete` 而不需要引用计数。
+  // 2. **未声明文件的修复独占整条车道**（`runningExclusive`）。理由：不知道它要动什么，
+  //    就必须假设它会动一切。它自己也要等车道跑空（`runningCount === 0`）才起步。
+  // 3. 占用与释放必须严格配对：占用在 `#startRun`，释放只在 `#run` 的 `finally`。
+  //    因此**任何可能抛出的动作都不能夹在"已占用"与"promise 已创建"之间**（见 `#startRun`）。
+  // 4. `#pumpAllLanes` 在每次释放后重跑：释放的文件可能解锁的是**别的**车道里排队的任务。
+  //
+  // 已知非缺陷取舍：`#lanes` 只增不删（按 workspaceRoot 计，量级等于用户开过的项目数），
+  // 且 `#pumpAllLanes` 按插入序发配额（先建的车道优先），不做公平轮转——修复是用户逐个采纳的
+  // 低频操作，为它引入调度器不值当。
 
   #laneFor(workspaceRoot: Nullable<string>): RootLane {
     const key = workspaceRoot ?? '#no-root'
@@ -236,12 +252,19 @@ export class FlaggedTaskService {
   #startRun(lane: RootLane, record: FlaggedTaskRecord): void {
     const files = normalizeFiles(record.suggestion.files)
     const exclusive = isEmpty(files)
+
+    // 顺序铁律：**先做可能失败的状态翻转，再占车道与全局配额**。
+    // 反过来写（旧形状）时，`#transition` 里的 SQLite 写或 IPC 广播一旦抛出，异常会顺着
+    // `#pumpLane` → `#pumpAllLanes` 逃走，而释放逻辑挂在 `#run` 的 finally 上——那条 promise
+    // 根本没被创建。结果是 `#globalRunning` 与 `lane.runningFiles` 被永久占住，
+    // 整个修复队列此后再也调度不动，且没有任何报错指向真正的原因。
+    const running = this.#transition(record.suggestion.id, 'running', null)
+
     lane.runningCount += 1
     lane.runningExclusive = lane.runningExclusive || exclusive
     files.forEach((file) => lane.runningFiles.add(file))
     this.#globalRunning += 1
 
-    const running = this.#transition(record.suggestion.id, 'running', null)
     void this.#run(running)
       .catch((error) => {
         log.error('建议任务执行意外失败', {

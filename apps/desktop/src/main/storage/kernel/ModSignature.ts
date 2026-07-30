@@ -75,6 +75,19 @@ function canonicalValue(value: unknown): unknown {
   return value
 }
 
+/**
+ * 摘要编码的分隔符是裸 `\n`，所以路径里出现任何控制字符都会让编码产生歧义。
+ * 逐码点判定而不是正则：`no-control-regex` 禁止把控制字符写进字面量正则，且这里本来就只要
+ * 一个「码点是否落在控制区」的判断，正则没带来任何东西。
+ */
+function hasControlCharacter(value: string): boolean {
+  for (const character of value) {
+    const codePoint = character.codePointAt(0) ?? 0
+    if (codePoint <= 0x1f || codePoint === 0x7f) return true
+  }
+  return false
+}
+
 export function canonicalizeModSignaturePayload(payload: ModSignaturePayload): string {
   return JSON.stringify(canonicalValue(payload))
 }
@@ -85,12 +98,31 @@ export function canonicalizeModSignaturePayload(payload: ModSignaturePayload): s
  *
  * 稳定性来源：路径用 POSIX 分隔、排序确定、内容摘要抗改。签名 sidecar 天然被排除
  * （否则「签名覆盖自身」自相矛盾）——调用方读盘时已剔除，本函数不做假设只按传入集算。
+ *
+ * ## 为什么要挡住路径里的换行（这不是洁癖，是签名可转移漏洞）
+ * 编码用 `\n` 同时充当「路径与内容摘要的分隔」和「条目与条目的分隔」，是**非前缀无歧义**的：
+ * 一个含 `\n` 的文件名可以把自己的名字伪装成「上一条的摘要 + 下一条的路径」，于是两个**内容不同
+ * 的产物集可以算出同一个摘要**。攻击面是真实的——官方给无害包 A 签的名，能被原样搬到构造出的包 B
+ * 上（签名转移）。
+ *
+ * 修法选的是**拒绝**而不是改编码（比如加长度前缀）：改编码会让**所有已签发产物的摘要全变**，
+ * 在架签名一次性作废；而合法 pack 的路径里从来不含控制字符，拒绝对真实产物零影响。
+ * 门放在这一层而不是读盘层，是因为「喂进来的集合」才是被签名覆盖的东西——
+ * 换个调用方读盘同样绕不过去。
  */
 export function computeModArtifactDigest(entries: readonly ModArtifactEntry[]): string {
   const lines = [...entries]
     .filter((entry) => entry.path !== ModSignatureFileName)
     .sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0))
-    .map((entry) => `${entry.path}\n${createHash('sha256').update(entry.bytes).digest('base64url')}`)
+    .map((entry) => {
+      if (hasControlCharacter(entry.path)) {
+        throw new AppError(
+          'SECURITY',
+          `产物路径「${JSON.stringify(entry.path)}」含控制字符，无法无歧义地纳入签名摘要。`
+        )
+      }
+      return `${entry.path}\n${createHash('sha256').update(entry.bytes).digest('base64url')}`
+    })
   return createHash('sha256').update(lines.join('\n'), 'utf8').digest('base64url')
 }
 
@@ -176,11 +208,4 @@ export function verifyModSignature(input: {
     }
 
   return { ok: true, keyId: attestation.keyId }
-}
-
-/** 验签失败即抛 SECURITY（安装路径用）；成功回被采信的 keyId。 */
-export function assertModSignature(input: Parameters<typeof verifyModSignature>[0]): string {
-  const verdict = verifyModSignature(input)
-  if (!verdict.ok) throw new AppError('SECURITY', verdict.reason)
-  return verdict.keyId
 }

@@ -7,7 +7,6 @@ import {
   isEmpty,
   isFiniteNumber,
   isNonBlankString,
-  isObject,
   isPlainObject,
   isPositiveNumber,
   isString,
@@ -40,6 +39,7 @@ import {
 
 import { AppRuntimeConfig } from '../../config/AppRuntimeConfig'
 import { storagePathService } from '../core/PathService'
+import { KeyedSerialQueue } from '../core/SerialQueue'
 
 const activeContextStoreFile = AppRuntimeConfig.activeContext.storage
 /** 治理默认阈值：maxActiveArtifacts、staleAfterMs 等，来自 AppRuntimeConfig。 */
@@ -87,11 +87,24 @@ interface ActiveContextGovernanceDecisionRecord {
  * applyGovernanceDecision → 更新 `status` 或 `metadata` 决策记录
  * ```
  *
+ * ## 状态机（`status`）与谁能驱动它
+ * `active → completed → archived`，只有 `archived` 是终态；回退只能靠 `upsert` 显式写。
+ * **驱动者只有两个**：用户/工具显式调用，以及 {@link applyGovernanceDecision} 的 `accept`。
+ * 治理本身**永远只产出建议、绝不自行改状态**——因为活动上下文的全部价值在于「压缩杀不掉它」，
+ * 一旦允许启发式自动归档，模型就会在自己看不见的地方丢掉用户钉住的计划与需求。
+ *
+ * ## 两条容易被"顺手修掉"的保守判决
+ * 1. {@link matchesArchiveFilter} 在**空 filter 时一条都不匹配**（不是"全归档"）。批量归档是破坏性
+ *    操作，缺省必须是 no-op；写成"空即全选"会让一次参数丢失清空整个会话的活动上下文。
+ * 2. {@link isGovernanceSuggestionSuppressed} 里 `reject` 是**永久**压制，`ignore`/`accept` 只压
+ *    `ignoreTtlMs`。区别在于语义：`reject` 是用户说"这条建议本身是错的"，重复弹等于骚扰；
+ *    `ignore` 只是"现在不处理"，过期后条件仍成立就该再提醒。
+ *
  * `IPC`：{@link ChatService.handleListActiveContext} 等。
  */
 class ActiveContextStore {
   private readonly log = Log.tag('ActiveContextStore')
-  private readonly sessionMutationQueues = new Map<string, Promise<void>>()
+  private readonly sessionMutations = new KeyedSerialQueue()
 
   /** 读取指定会话当前可用的活动上下文条目，并按查询条件过滤。 */
   public async listActive(
@@ -107,7 +120,7 @@ class ActiveContextStore {
     sessionId: string,
     input: ActiveContextUpsertInput
   ): Promise<ActiveContextArtifact> {
-    return this.runSerializedSessionMutation(sessionId, () => this.upsertNow(sessionId, input))
+    return this.sessionMutations.run(sessionId.trim(), () => this.upsertNow(sessionId, input))
   }
 
   private async upsertNow(
@@ -156,7 +169,7 @@ class ActiveContextStore {
     sessionId: string,
     filter: ActiveContextArchiveFilter
   ): Promise<ActiveContextArtifact[]> {
-    return this.runSerializedSessionMutation(sessionId, () => this.archiveNow(sessionId, filter))
+    return this.sessionMutations.run(sessionId.trim(), () => this.archiveNow(sessionId, filter))
   }
 
   private async archiveNow(
@@ -245,7 +258,7 @@ class ActiveContextStore {
     input: ActiveContextApplyGovernanceDecisionInput,
     options: ActiveContextGovernanceOptions = {}
   ): Promise<ActiveContextGovernanceApplyResult> {
-    return this.runSerializedSessionMutation(sessionId, () =>
+    return this.sessionMutations.run(sessionId.trim(), () =>
       this.applyGovernanceDecisionNow(sessionId, input, options)
     )
   }
@@ -283,38 +296,6 @@ class ActiveContextStore {
     return {
       artifact: nextArtifact,
       report: await this.assessGovernance(normalizedSessionId, options),
-    }
-  }
-
-  private async runSerializedSessionMutation<T>(
-    sessionId: string,
-    fn: () => Promise<T>
-  ): Promise<T> {
-    const key = sessionId.trim()
-    const previous = this.sessionMutationQueues.get(key) ?? Promise.resolve()
-    let release!: () => void
-    const current = new Promise<void>((resolvePromise) => {
-      release = resolvePromise
-    })
-    const queued = previous
-      .catch(
-        () =>
-          undefined /* arch-guard:silent-catch-ok 串行写队列链：前序 rejection 由其自身 awaiter 上报，此处吞掉仅为保持队列续跑 */
-      )
-      .then(() => current)
-    this.sessionMutationQueues.set(key, queued)
-
-    await previous.catch(
-      () =>
-        undefined /* arch-guard:silent-catch-ok 等待前序任务落定即可，其 rejection 已由自身 awaiter 上报 */
-    )
-    try {
-      return await fn()
-    } finally {
-      release()
-      if (this.sessionMutationQueues.get(key) === queued) {
-        this.sessionMutationQueues.delete(key)
-      }
     }
   }
 
@@ -406,7 +387,7 @@ class ActiveContextStore {
     >,
     sessionId: string
   ): Nullable<ActiveContextArtifact> {
-    if (!artifact || !isObject(artifact)) return null
+    if (!isPlainObject(artifact)) return null
 
     const id = trimmedStringOrEmpty(artifact.id)
     const kind = this.normalizeKind(artifact.kind)
@@ -649,7 +630,7 @@ class ActiveContextStore {
     severity: ActiveContextGovernanceSeverity
     score: number
     reason: string
-    metadata?: Record<string, any>
+    metadata?: Record<string, unknown>
   }): ActiveContextGovernanceSuggestion {
     const suggestionId = this.createGovernanceSuggestionId(input.artifact.id, input.action)
     return {
@@ -752,11 +733,9 @@ class ActiveContextStore {
 
     const records: ActiveContextGovernanceDecisionRecord[] = []
     for (const entry of raw) {
-      if (!entry || !isObject(entry)) {
-        continue
-      }
+      if (!isPlainObject(entry)) continue
 
-      const record = entry as Record<string, unknown>
+      const record = entry
       const suggestionId = record.suggestionId
       const action = record.action
       const decision = record.decision
@@ -860,22 +839,22 @@ class ActiveContextStore {
   }
 
   /** kind 枚举白名单校验。 */
-  private normalizeKind(kind: any): Nullable<ActiveContextArtifactKind> {
+  private normalizeKind(kind: unknown): Nullable<ActiveContextArtifactKind> {
     return kind === 'plan' || kind === 'decision' || kind === 'requirement' ? kind : null
   }
 
   /** scope 枚举白名单校验。 */
-  private normalizeScope(scope: any): Nullable<ActiveContextArtifactScope> {
+  private normalizeScope(scope: unknown): Nullable<ActiveContextArtifactScope> {
     return scope === 'session' || scope === 'workspace' ? scope : null
   }
 
   /** status 枚举白名单校验。 */
-  private normalizeStatus(status: any): Nullable<ActiveContextArtifactStatus> {
+  private normalizeStatus(status: unknown): Nullable<ActiveContextArtifactStatus> {
     return status === 'active' || status === 'completed' || status === 'archived' ? status : null
   }
 
   /** governance action 枚举白名单校验。 */
-  private normalizeGovernanceAction(value: any): Nullable<ActiveContextGovernanceAction> {
+  private normalizeGovernanceAction(value: unknown): Nullable<ActiveContextGovernanceAction> {
     return value === 'keep' ||
       value === 'suggest-complete' ||
       value === 'suggest-archive' ||
@@ -885,12 +864,12 @@ class ActiveContextStore {
   }
 
   /** governance decision 枚举白名单校验。 */
-  private normalizeGovernanceDecision(value: any): Nullable<ActiveContextGovernanceDecision> {
+  private normalizeGovernanceDecision(value: unknown): Nullable<ActiveContextGovernanceDecision> {
     return value === 'accept' || value === 'reject' || value === 'ignore' ? value : null
   }
 
   /** 非法 timestamp 回退为 Date.now()。 */
-  private normalizeTimestamp(value: any): number {
+  private normalizeTimestamp(value: unknown): number {
     return isFiniteNumber(value) && value > 0 ? value : Date.now()
   }
 

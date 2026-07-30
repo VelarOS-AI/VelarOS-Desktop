@@ -46,7 +46,6 @@ import { type PermissionConfirmationMode } from '@velaros/ipc'
 
 import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { resolveWorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { getToolSpaceCategoriesByScope } from '@shared/capabilities/DesktopToolSpacePolicy'
 
 import { resolveDesktopMemoryScope } from '../../memory/DesktopMemoryScope'
 import type { ActiveContextStore } from '../../storage/chat/ActiveContextStore'
@@ -54,7 +53,6 @@ import { ChatContextPayloadStoreAdapter } from '../../storage/chat/ContextPayloa
 import type { ChatPayloadStore } from '../../storage/chat/PayloadStore'
 import type { SystemDomainService } from '../../system/domain/Service'
 import type { SystemNotificationService } from '../../system/notifications/SystemNotificationService'
-import { getToolNamesForCategories } from '../../tools/ToolCollections'
 import type { ToolRegistry } from '../../tools/ToolRegistry'
 import type {
   AgentConfig,
@@ -83,8 +81,6 @@ import { DesktopGameToolContext } from './GameTools'
 import { SystemToolContext } from './SystemTools'
 import { resolveUnattendedConfirmationRejection } from './UnattendedToolPolicy'
 import { WorkspaceToolContext } from './WorkspaceTools'
-
-const ProjectToolCategoryIds = getToolSpaceCategoriesByScope('project')
 
 interface CodingContextSignals {
   /** 当前工作区根路径。 */
@@ -201,6 +197,41 @@ interface BuildToolContextArgs {
  *
  * 把领域服务、权限配置、会话/根目录状态、角色状态包装成 ToolContext，
  * 让工具只依赖一个上下文对象，不直接碰主进程全局服务。
+ */
+/**
+ * **能力注入面**：把 Desktop 宿主的一堆具体服务，装配成工具执行时唯一能看见的那个 `ToolContext`。
+ *
+ * ## 从哪读起
+ * 只有一个入口 {@link ToolContextBuilder.buildToolContext}。它长，但形状是平的：
+ * 先算派生量（会话键、空间身份、模式开关）→ 逐域委托给 `*ToolContext` 辅助类
+ * （workspace / browser / computer / system / game）→ 把各域 API 拼成 shell 返回。
+ * **域能力不写在本文件里**——想改浏览器工具能拿到什么，去 `BrowserTools.ts`，不是这里。
+ *
+ * ## 三条贯穿全文件的所有权铁律
+ * 1. **空间身份的唯一权威是会话的「声明空间」**，不是运行态推断。
+ *    `isBrowserModeActive`（身份，看 SpaceDescriptor 的 binding）与 `isBrowserSiteBound`
+ *    （可用性，看站点真绑没绑）必须分开——把两者合取过一次，结果是浏览器空间的起始页判不出
+ *    browser 身份、浏览器工具整族隐身，而绑站点本身又需要浏览器工具，死锁。详见 `buildToolContext` 内注释。
+ * 2. **审批与交互走端口，不走 `ctx.execution!`**。`execution` 可能为空（web 桥 / 无人值守），
+ *    此时给的是 `defaultDenyApprovalPort`（fail-closed 地板）与 `defaultUnsupportedInteractionPort`，
+ *    而不是让调用点撞 null。**任何新增的"要问用户"的能力都必须挂在这两个端口上。**
+ * 3. **晚到的服务用 `attach*` 回填，不用构造注入**。scheduler / 系统通知在 Composition 里晚于
+ *    本 builder 构建；未回填时对应工具报「能力不可用」而不是崩。
+ *
+ * ## 确认闸（安全门，改前先读）
+ * `buildSessionExecutionApi` 把原始 `execution` 包一层，是**全部工具确认策略的唯一收口**：
+ * - `requireManualApproval` 与 `:dangerous` 风险域在 `never-ask` 下**也**拦——否则"实施此计划？"
+ *   和 `rm -rf` 会被一律放行，门形同虚设；
+ * - 同一 `riskScope` 的并发确认共用一个在飞 promise（`pendingConfirmations`），
+ *   避免同一批工具调用把同一个问题问用户 N 遍；
+ * - 带用户动作卡或要求人工批准的确认**不进复用表**（`resolveReusableConfirmationKey` 返回 null）：
+ *   卡片是一次性的，复用会让第二张卡拿到第一张卡的答案。
+ *
+ * ## 一个已知的非显然取舍
+ * `listTools` / `listToolCategories` 需要一个 `ToolContext` 才能做可见性判断，而它们自己又是
+ * `ToolContext` 的字段——于是用 `createLookupContext()` 造一个**列表能力为空**的查找用上下文来断环。
+ * 代价是每次列举都重建一个 shell（纯闭包引用的对象展开，不重跑域装配）。想优化成缓存的话注意：
+ * shell 里的 `getCurrentVisibleTool*` 是有状态的，缓存等于让查找上下文看到过期的可见集。
  */
 class ToolContextBuilder {
   constructor(
@@ -919,30 +950,6 @@ class ToolContextBuilder {
         describeToolInputSchema: (toolName: string) =>
           this.toolRegistry.describeToolInputSchema(createLookupContext(), toolName),
       }
-    )
-  }
-
-  /** 判断编码上下文信号是否足够强；足够时才注入预检/策略提醒。 */
-  public hasStrongCodingSignals(signals: Nullable<CodingContextSignals>): boolean {
-    if (!signals) return false
-
-    return [
-      signals.currentPaths,
-      signals.taskPathHints,
-      signals.structuralPaths,
-      signals.symbolHints,
-    ].some((items) => items.length)
-  }
-
-  /** 根据工具分类解析工具名列表；空分类时返回 undefined 表示不收窄。 */
-  public getAllowedToolNames(enabledCategories: ToolCategoryId[]): string[] | undefined {
-    return getToolNamesForCategories(enabledCategories)
-  }
-
-  /** 当前编码会话是否拥有任一工作区类工具能力。 */
-  public hasWorkspaceCategoryAccess(codingSession: ToolCodingSessionApi): boolean {
-    return ProjectToolCategoryIds.some((categoryId) =>
-      codingSession.hasToolCategoryAccess(categoryId)
     )
   }
 }

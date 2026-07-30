@@ -14,7 +14,6 @@ import {
   isBlank,
   isEmpty,
   isNumber,
-  isObject,
   isPlainObject,
   isPresent,
   isString,
@@ -29,6 +28,7 @@ import {
 import { compactToolResultForDisplay } from '@velaros-ai/core/utils/toolResultSerialization'
 
 import { storagePathService } from '../core/PathService'
+import { KeyedSerialQueue } from '../core/SerialQueue'
 
 /** 隐藏系统工作区下 payload 根目录名。 */
 const PayloadRootDirectoryName = 'payloads'
@@ -91,16 +91,28 @@ interface SaveSessionPayloadOptions {
  *   tools/{sha256(key)}.json
  * ```
  *
- * ## 写入策略
- * - 按 `blob` 增量写：`JSON` 字符串相同则 `skip`
- * - 删除 `snapshot` 中不再引用的 `blob` 文件
- * - 空 `snapshot` 时 `rm` 整个 `payloads` 目录
+ * ## 寻址：文件名 = `sha256(Record 键)`，**不是**内容哈希
+ * 键可能是 `messageId`、`toolCallId`，也可能是 `ctx-payload:<sessionId>:<contentHash>`。
+ * 之所以对键取摘要而不是直接当文件名：键里含 `:` 与任意用户可控字符，直接落盘会撞平台非法字符与
+ * 大小写不敏感文件系统。**代价是文件名不可逆**——所以 GC 只能「由键集正算文件名再做差集」
+ * （{@link deleteUnreferencedBlobs}），不能反查某文件属于谁。改哈希算法 = 全量 blob 变孤儿。
+ *
+ * ## GC：`snapshot` 是唯一真相，未被引用即删
+ * 每次 `save` 都用「本次 snapshot 的键集」为准清目录。因此**任何只在内存里存在、没进 snapshot 的
+ * blob 都会在下一次 save 被删掉**——这正是 {@link mergeContentAddressedToolResults} 存在的原因：
+ * renderer 增量保存只带可见 transcript 引用的那些键，内核折叠信封指向的**原文 blob** 不在其中，
+ * 不做 merge 就会被 GC 掉，`recall_context` 立刻变死链。两条保命线（hash 仍被引用 / 正文里仍出现
+ * `ctx-payload:` 串）都是为这个场景加的，删任一条都会复活「召回 found=false」。
+ *
+ * ## 异步 / 同步双路
+ * 每个写读方法都有 `*Sync` 孪生体，只为 `beforeunload`（Electron 退出不 await promise）。
+ * 两路必须保持语义一致：**改了异步版就得改同步版**，否则退出时落盘的形状会与运行时不同。
  *
  * 主要调用方：{@link ChatService} `persist`/`load`、{@link ContextRetrievalIndexBuilder}、
  * {@link ChatContextPayloadStoreAdapter}、{@link ContextRetrievalIndexFileStore}（指纹）。
  */
 class ChatPayloadStore {
-  private readonly sessionWriteQueues = new Map<string, Promise<void>>()
+  private readonly sessionWrites = new KeyedSerialQueue()
 
   /**
    * 异步保存整包 workspace payload snapshot。
@@ -110,7 +122,7 @@ class ChatPayloadStore {
     snapshot: ChatSessionPayloadSnapshot,
     options: SaveSessionPayloadOptions = {}
   ): Promise<void> {
-    return this.runSerializedSessionWrite(snapshot.sessionId, () =>
+    return this.sessionWrites.run(snapshot.sessionId.trim(), () =>
       this.saveSessionPayloadsNow(snapshot, options)
     )
   }
@@ -163,36 +175,13 @@ class ChatPayloadStore {
     ])
   }
 
-  private async runSerializedSessionWrite<T>(sessionId: string, fn: () => Promise<T>): Promise<T> {
-    const key = sessionId.trim()
-    const previous = this.sessionWriteQueues.get(key) ?? Promise.resolve()
-    let release!: () => void
-    const current = new Promise<void>((resolvePromise) => {
-      release = resolvePromise
-    })
-    const queued = previous
-      .catch(
-        () =>
-          undefined /* arch-guard:silent-catch-ok 串行写队列链：前序 rejection 由其自身 awaiter 上报，此处吞掉仅为保持队列续跑 */
-      )
-      .then(() => current)
-    this.sessionWriteQueues.set(key, queued)
-
-    await previous.catch(
-      () =>
-        undefined /* arch-guard:silent-catch-ok 等待前序任务落定即可，其 rejection 已由自身 awaiter 上报 */
-    )
-    try {
-      return await fn()
-    } finally {
-      release()
-      if (this.sessionWriteQueues.get(key) === queued) {
-        this.sessionWriteQueues.delete(key)
-      }
-    }
-  }
-
-  /** beforeunload 同步保存；逻辑同 {@link saveSessionPayloads}。 */
+  /**
+   * beforeunload 同步保存；逻辑同 {@link saveSessionPayloads}。
+   *
+   * **不过串行队列**：Electron 的 `beforeunload` 不 await promise，异步落盘会被进程退出截断，
+   * 所以这条路径只能走 `*Sync` IO。代价是它可能与在飞的异步写交叉——可接受，因为退出时刻
+   * renderer 已停止产生新写入，且同步版写的是同一份全量 snapshot（最后写赢即最新状态）。
+   */
   public saveSessionPayloadsSync(
     snapshot: ChatSessionPayloadSnapshot,
     options: SaveSessionPayloadOptions = {}
@@ -488,8 +477,7 @@ class ChatPayloadStore {
       if (
         parsed.version !== PayloadBlobVersion ||
         !isString(parsed.key) ||
-        !parsed.message ||
-        !isObject(parsed.message)
+        !isPlainObject(parsed.message)
       )
         return null
       const normalized = this.normalizeSerializedMessages(
@@ -511,8 +499,7 @@ class ChatPayloadStore {
       if (
         parsed.version !== PayloadBlobVersion ||
         !isString(parsed.key) ||
-        !parsed.payload ||
-        !isObject(parsed.payload)
+        !isPlainObject(parsed.payload)
       )
         return null
       const payload = this.normalizeToolResultPayload(parsed.payload)
@@ -532,8 +519,7 @@ class ChatPayloadStore {
       if (
         parsed.version !== PayloadBlobVersion ||
         !isString(parsed.key) ||
-        !parsed.artifact ||
-        !isObject(parsed.artifact)
+        !isPlainObject(parsed.artifact)
       )
         return null
 
@@ -792,17 +778,16 @@ class ChatPayloadStore {
 
   /** 过滤非法 SerializedMessage 条目，强制 role 与目录一致。 */
   private normalizeSerializedMessages(
-    messages: Record<string, SerializedMessage> | undefined,
+    messages: LooseOptional<Record<string, SerializedMessage>>,
     expectedRole: SerializedMessage['role']
   ): Record<string, SerializedMessage> {
-    if (!messages || !isObject(messages)) return {}
+    if (!isPlainObject(messages)) return {}
 
     return Object.fromEntries(
       Object.entries(messages).filter(
         ([messageId, message]) =>
           !!messageId.trim() &&
-          !!message &&
-          isObject(message) &&
+          isPlainObject(message) &&
           message.role === expectedRole &&
           isArray(message.textBlocks) &&
           isArray(message.toolCalls)
@@ -812,9 +797,9 @@ class ChatPayloadStore {
 
   /** 批量 normalize toolResults Record。 */
   private normalizeToolResults(
-    toolResults: Record<string, any> | undefined
+    toolResults: LooseOptional<Record<string, unknown>>
   ): Record<string, ChatSessionToolResultPayload> {
-    if (!toolResults || !isObject(toolResults)) return {}
+    if (!isPlainObject(toolResults)) return {}
 
     return Object.fromEntries(
       Object.entries(toolResults).flatMap(([toolCallId, payload]) => {
@@ -828,9 +813,9 @@ class ChatPayloadStore {
 
   /** 批量 normalize widget artifact 版本 Record。 */
   private normalizeWidgetArtifacts(
-    artifacts: Record<string, any> | undefined
+    artifacts: LooseOptional<Record<string, unknown>>
   ): Record<string, ChatSessionWidgetArtifactVersion> {
-    if (!artifacts || !isObject(artifacts)) return {}
+    if (!isPlainObject(artifacts)) return {}
 
     return Object.fromEntries(
       Object.entries(artifacts).flatMap(([key, artifact]) => {
@@ -843,7 +828,7 @@ class ChatPayloadStore {
   }
 
   /** 单条 tool payload 校验：serializedResult + displayResult 必填，可选 hash/payloadRef。 */
-  private normalizeToolResultPayload(payload: any): Nullable<ChatSessionToolResultPayload> {
+  private normalizeToolResultPayload(payload: unknown): Nullable<ChatSessionToolResultPayload> {
     if (!isPlainObject(payload)) return null
 
     const serializedResult = payload.serializedResult
@@ -873,7 +858,7 @@ class ChatPayloadStore {
   }
 
   /** 单条 widget artifact 版本校验：源码和编译 HTML 均必须可用。 */
-  private normalizeWidgetArtifact(payload: any): Nullable<ChatSessionWidgetArtifactVersion> {
+  private normalizeWidgetArtifact(payload: unknown): Nullable<ChatSessionWidgetArtifactVersion> {
     if (!isPlainObject(payload)) return null
 
     const artifactId = this.optionalTrimmedString(payload.artifactId)

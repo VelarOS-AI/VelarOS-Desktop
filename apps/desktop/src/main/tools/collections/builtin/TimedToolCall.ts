@@ -28,16 +28,19 @@ const timedToolCallSchema = z.object({
         notes: ['必须符合目标工具自己的 schema。'],
       })
     ),
+  // 数量参数一律钳制不拒绝（docs/agent-execution-hardening.md §3）：
+  // 旧形状用 `.int().min(1).max()` 硬拒，模型把 timeout 写大一档就整条调用报 schema 错，
+  // 而它想表达的只是"给久一点"。钳到上限后语义完全保留，调用照跑。
   timeoutMs: z
     .number()
-    .int()
-    .min(1)
-    .max(MaxTimedToolCallTimeoutMs)
+    .transform((value) =>
+      Math.min(MaxTimedToolCallTimeoutMs, Math.max(1, Math.round(value)))
+    )
     .describe(
       parameterDescription({
         description: '目标工具最长执行时间，单位毫秒。',
         notes: [
-          `最大 ${MaxTimedToolCallTimeoutMs}ms。超时后会触发目标工具 abort signal，并把 timeout 结果返回给模型。`,
+          `最大 ${MaxTimedToolCallTimeoutMs}ms（超出自动钳制到上限，不会因此报错）。超时后会触发目标工具 abort signal，并把 timeout 结果返回给模型。`,
         ],
       })
     ),

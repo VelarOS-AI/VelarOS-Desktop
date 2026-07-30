@@ -4,6 +4,7 @@ import { isEmpty, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 import { storagePathExistsSync, writeStorageTextFile } from '../../storage/core/FileSystem'
+import { KeyedSerialQueue } from '../../storage/core/SerialQueue'
 import { withTempScratchDir } from '../../storage/core/TempScratch'
 import { GitShadowSnapshotEngine } from '../snapshot/GitShadowSnapshotEngine'
 
@@ -17,7 +18,7 @@ import type {
 } from './Types'
 
 class WorkspaceWritebackCoordinator {
-  private readonly queues = new Map<string, Promise<void>>()
+  private readonly queues = new KeyedSerialQueue()
 
   constructor(
     private readonly sandboxService: WorkspaceSandboxService,
@@ -26,7 +27,7 @@ class WorkspaceWritebackCoordinator {
   ) {}
 
   public async writeBack(input: WorkspaceWritebackInput): Promise<WorkspaceWritebackResult> {
-    return this.runSerialized(input.sandbox.sourceRoot, () => this.writeBackNow(input))
+    return this.queues.run(resolve(input.sandbox.sourceRoot), () => this.writeBackNow(input))
   }
 
   private async writeBackNow(input: WorkspaceWritebackInput): Promise<WorkspaceWritebackResult> {
@@ -140,26 +141,6 @@ class WorkspaceWritebackCoordinator {
     })
   }
 
-  private async runSerialized<T>(root: string, fn: () => Promise<T>): Promise<T> {
-    const key = resolve(root)
-    const previous = this.queues.get(key) ?? Promise.resolve()
-    let release!: () => void
-    const current = new Promise<void>((resolvePromise) => {
-      release = resolvePromise
-    })
-    const queued = previous.catch(() => undefined /* arch-guard:silent-catch-ok 串行写队列链：前序 rejection 由其自身 awaiter 上报，此处吞掉仅为保持队列续跑 */).then(() => current)
-    this.queues.set(key, queued)
-
-    await previous.catch(() => undefined /* arch-guard:silent-catch-ok 等待前序任务落定即可，其 rejection 已由自身 awaiter 上报 */)
-    try {
-      return await fn()
-    } finally {
-      release()
-      if (this.queues.get(key) === queued) {
-        this.queues.delete(key)
-      }
-    }
-  }
 }
 
 export { WorkspaceWritebackCoordinator }

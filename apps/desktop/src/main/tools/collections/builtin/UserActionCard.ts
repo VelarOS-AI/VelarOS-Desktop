@@ -6,6 +6,7 @@ import {
   isNumber,
   isPlainObject,
   isString,
+  isTrue,
   Log,
   optionalWhen,
   toNullable,
@@ -28,10 +29,6 @@ import { renderParameterDescription as parameterDescription } from '../../ToolDe
 import type { ToolContext } from '../../ToolTypes'
 
 import { getUserActionFormPreset, UserActionFormPresetIds } from './UserActionFormPresets'
-
-interface ParsedUserActionCardResults {
-  userActionCardResults?: any
-}
 
 export const promptFeatureSchema = z.enum(
   DesktopPluginPromptFeatures as [ChatPromptFeatureId, ...ChatPromptFeatureId[]]
@@ -658,6 +655,23 @@ export function buildUserActionCards(input: ShowUserActionCardsInput): BuildUser
   return { ok: true, cards }
 }
 
+/**
+ * 结果里 `actionKind` 的合法闭集。
+ *
+ * **从 {@link cardActionSchema} 反查**而不是手抄一份枚举：卡片动作是 schema 说了算的，
+ * 手抄的第二份会在加动作那天悄悄落后——结果解析把新动作整条丢弃，表现为"用户点了但 agent 没收到"。
+ * `timeout`/`skip` 不是用户动作而是宿主替用户给出的收尾态，schema 里没有，只能在这里补。
+ */
+const UserActionResultKinds = new Set<UserActionCardResult['actionKind']>([
+  ...cardActionSchema.options.map((option) => option.shape.kind.value),
+  'timeout',
+  'skip',
+])
+
+function isUserActionResultKind(value: unknown): value is UserActionCardResult['actionKind'] {
+  return isString(value) && UserActionResultKinds.has(value as UserActionCardResult['actionKind'])
+}
+
 export function hasBlockingUserActionCard(input: ShowUserActionCardsInput): boolean {
   return input.cards.some((card) => card.blocking)
 }
@@ -670,7 +684,9 @@ export function buildConfirmationMessage(cards: UserActionCard[]): string {
     .join('\n\n')
 }
 
-export function normalizeResultValues(value: any): Record<string, UserActionFormValue> | undefined {
+export function normalizeResultValues(
+  value: unknown
+): Record<string, UserActionFormValue> | undefined {
   if (!isPlainObject(value)) return undefined
 
   const entries = Object.entries(value).flatMap(
@@ -688,26 +704,28 @@ export function readActionCardResults(message: Nullable<string>): UserActionCard
   if (!message) return []
 
   try {
-    const parsed = JSON.parse(message)
-    const record = isPlainObject(parsed) ? (parsed as ParsedUserActionCardResults) : null
-    return isArray(record?.userActionCardResults)
-      ? record.userActionCardResults.flatMap((item: any): UserActionCardResult[] => {
+    const parsed: unknown = JSON.parse(message)
+    const envelope = isPlainObject(parsed) ? parsed : null
+    const results = envelope?.userActionCardResults
+    return isArray(results)
+      ? results.flatMap((item): UserActionCardResult[] => {
           if (!isPlainObject(item)) return []
-          const record = item as Partial<UserActionCardResult>
-          return isString(record.cardId) &&
-            isString(record.actionKind) &&
-            isBoolean(record.approved)
-            ? [
-                {
-                  cardId: record.cardId,
-                  actionKind: record.actionKind,
-                  approved: record.approved,
-                  message: optionalWhen(isString, record.message),
-                  values: normalizeResultValues(record.values),
-                  timedOut: !!record.timedOut,
-                },
-              ]
-            : []
+          // 三个必填字段任一缺失即整条丢弃：半条结果比没有结果更危险——
+          // 缺 approved 的条目会被下游按"未批准"读，等于把用户的批准悄悄吞掉。
+          const { cardId, actionKind, approved } = item
+          if (!isString(cardId) || !isUserActionResultKind(actionKind) || !isBoolean(approved))
+            return []
+
+          return [
+            {
+              cardId,
+              actionKind,
+              approved,
+              message: optionalWhen(isString, item.message),
+              values: normalizeResultValues(item.values),
+              timedOut: isTrue(item.timedOut),
+            },
+          ]
         })
       : []
   } catch (error) {
@@ -745,17 +763,7 @@ export function enablePromptFeatureActions(
 export function normalizePresetCardTone(
   kind: PresetShowUserActionCardsInput['cards'][number]['kind']
 ): ShowUserActionCardsInput['cards'][number]['tone'] {
-  switch (kind) {
-    case 'plugin': {
-      return 'warning'
-    }
-    case 'confirm': {
-      return 'info'
-    }
-    default: {
-      return 'info'
-    }
-  }
+  return kind === 'plugin' ? 'warning' : 'info'
 }
 
 export function normalizePresetCardIcon(
@@ -825,10 +833,4 @@ export function normalizePresetUserActionCards(
       }
     }),
   }
-}
-
-export function normalizeGuidedUserActionCards(
-  input: GuidedShowUserActionCardsInput
-): ShowUserActionCardsInput {
-  return { cards: input.cards }
 }

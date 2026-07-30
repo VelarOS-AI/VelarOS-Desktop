@@ -12,33 +12,13 @@ import { AppError } from '@velaros-ai/core/error'
 import { logRuntime } from '@velaros-ai/core/logger'
 
 import { createBrowserWorkspaceFileAccess } from '../BrowserWorkspaceFileAccess'
+import { KeyedSerialQueue } from '../storage/core/SerialQueue'
 import type { WorkspaceRootService } from '../workspace/domain'
 
 type BrowserUserScriptActor = 'agent' | 'user'
 const BrowserUserScriptGlobalDirectoryName = '_user-scripts'
-const BrowserUserScriptMutationQueues = new Map<string, Promise<void>>()
-
-async function runSerializedBrowserUserScriptMutation<T>(
-  storageRoot: string,
-  action: () => Promise<T>
-): Promise<T> {
-  const previous = BrowserUserScriptMutationQueues.get(storageRoot) ?? Promise.resolve()
-  let release!: () => void
-  const current = new Promise<void>((resolve) => {
-    release = resolve
-  })
-  const queued = previous.then(() => current)
-  BrowserUserScriptMutationQueues.set(storageRoot, queued)
-  await previous
-  try {
-    return await action()
-  } finally {
-    release()
-    if (BrowserUserScriptMutationQueues.get(storageRoot) === queued) {
-      BrowserUserScriptMutationQueues.delete(storageRoot)
-    }
-  }
-}
+/** 用户脚本按存储根串行改写（读整包 → 改一条 → 整包落盘，交叉即丢改动）。 */
+const browserUserScriptMutations = new KeyedSerialQueue()
 
 /**
  * 用户脚本属于整个浏览器会话，不属于某个站点目录。
@@ -142,7 +122,7 @@ class BrowserUserScriptService {
       }
     }
 
-    return runSerializedBrowserUserScriptMutation(storageRoot, execute)
+    return browserUserScriptMutations.run(storageRoot, execute)
   }
 
   /** 页面 ready 后逐个注入；单脚本失败只更新自己的 lastRun，不阻断其他脚本与页面。 */
@@ -152,7 +132,7 @@ class BrowserUserScriptService {
     const manager = this.createManager(context.workspaceRoot)
     let scripts: Awaited<ReturnType<BrowserUserScriptManager['listRunnable']>>
     try {
-      scripts = await runSerializedBrowserUserScriptMutation(
+      scripts = await browserUserScriptMutations.run(
         resolveBrowserUserScriptStorageRoot(context.workspaceRoot),
         () => manager.listRunnable(url)
       )
@@ -168,7 +148,7 @@ class BrowserUserScriptService {
     for (const candidate of scripts) {
       try {
         const run = await this.browserRuntime.runUserScript(sessionId, context, candidate)
-        await runSerializedBrowserUserScriptMutation(
+        await browserUserScriptMutations.run(
           resolveBrowserUserScriptStorageRoot(context.workspaceRoot),
           () => manager.recordRun(candidate.script.id, run)
         )
@@ -192,7 +172,7 @@ class BrowserUserScriptService {
           finishedAt: Date.now(),
           error: AppError.from(error).message,
         }
-        await runSerializedBrowserUserScriptMutation(
+        await browserUserScriptMutations.run(
           resolveBrowserUserScriptStorageRoot(context.workspaceRoot),
           () => manager.recordRun(candidate.script.id, failure)
         ).catch(

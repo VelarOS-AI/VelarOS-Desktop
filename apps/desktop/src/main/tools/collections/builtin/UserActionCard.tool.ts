@@ -19,7 +19,7 @@ const parameterDescriptionText = (text: string): string =>
 import { isArray, isEmpty, isPresent, toOptional, trimmedStringOrEmpty } from '@velaros-ai/core'
 
 import { ActionCardGuideModules, getActionCardGuide } from './ActionCardGuide'
-import { buildConfirmationMessage, buildUserActionCards, enablePromptFeatureActions, guidedUserActionCardsSchema, hasBlockingUserActionCard, normalizeGuidedUserActionCards, normalizePresetUserActionCards, presetUserActionCardsSchema, readActionCardResults, userActionCardsSchema } from './UserActionCard'
+import { buildConfirmationMessage, buildUserActionCards, enablePromptFeatureActions, guidedUserActionCardsSchema, hasBlockingUserActionCard, normalizePresetUserActionCards, presetUserActionCardsSchema, readActionCardResults, userActionCardsSchema } from './UserActionCard'
 
 // ─── action_card_read_me：按需加载 show_user_action_cards 的完整用法（省常驻 token） ───
 const actionCardReadMeSchema = z.object({
@@ -84,8 +84,8 @@ const showUserActionCards = defineVelaTool<ShowUserActionCardsInput>({
       usage: ['action.kind 用五类之一。细节见 action_card_read_me。'],
       examples: [{ cards: [{ title: '补充需求', description: '补充背景', blocking: true, formPreset: 'general_requirements', actions: [{ kind: 'submit_form', label: '提交' }] }] }],
       notes: ['细节见 action_card_read_me。'],
+      // 无 normalize：guided 面与 base 面同形（都是 `{ cards }`），缺省即透传（expert 面同理）。
       schema: guidedUserActionCardsSchema,
-      normalize: normalizeGuidedUserActionCards,
     },
     expert: {
       role: 'control',

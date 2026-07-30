@@ -18,6 +18,12 @@ import type { ChatPayloadStore } from './PayloadStore'
 type ChatPayloadStoreLike = Pick<ChatPayloadStore, 'loadSessionPayloads' | 'saveSessionPayloads'>
 
 /**
+ * 用户长文 blob 借用 toolResults 表落盘时的合成 toolName。
+ * 它是**这一张表里的判别标记**：`findUserTextByHash` 靠它把用户正文从真工具结果里认出来。
+ */
+const ContextUserTextToolName = '__context_user_text__'
+
+/**
  * {@link ContextPayloadStore.findByHash} 命中后的内部结构。
  * key 为 toolResults 对象键（可能是 ctx-payload:… 或 toolCallId）。
  */
@@ -36,6 +42,18 @@ interface ResolvedStoredContextPayload {
  *
  * ## 调用链
  * `agent-runtime context pipeline` → `ContextPayloadStore` → 本适配器 → `ChatPayloadStore`
+ *
+ * ## 批量方法的形状不是可选项
+ * `ChatPayloadStore` 的粒度是**整包 snapshot**（一次 load 读全会话的消息 + 工具结果 + artifact，
+ * 一次 save 重写并 GC 整个 payload 目录）。所以 `putMany`/`putUserTextMany` 必须
+ * **按 sessionId 分组 → load 一次 → 在内存快照上累积 → save 一次**：
+ * - 在循环里 load，是把 O(1) 变成 O(n) 次全会话读盘；
+ * - 在循环里 save，除了慢，还会让每次 GC 只看到半截键集；
+ * - 判重若不走**累积后的** working snapshot，就看不见同批次刚写下的邻居，同 hash 会重复落盘。
+ *
+ * ## `createdAt` 恒为 0
+ * 桌面端不持久化 payload 的创建时间（blob 没有这一字段），runtime 侧也只用它排序兜底。
+ * 填 0 而不是 `Date.now()`：后者会让「同一条 payload 每次读回都不同」，破坏内容寻址的幂等语义。
  *
  * 在 {@link createExecutionRuntime} 中注入 `ToolContextBuilder`。
  */
@@ -183,6 +201,21 @@ class ChatContextPayloadStoreAdapter implements ContextPayloadStore {
     hash: string
   ): Promise<Nullable<ContextUserTextRecord>> {
     const snapshot = await this.payloadStore.loadSessionPayloads(sessionId)
+    return this.findUserTextInSnapshot(snapshot, sessionId, hash)
+  }
+
+  /**
+   * 在**已加载的**快照里按 hash 找用户长文。三级查找：直键 → userMessages 键含 hash →
+   * toolResults 里带 {@link ContextUserTextToolName} 标记的条目。
+   *
+   * 之所以劈出这个纯函数：批量写入必须在**同一份内存快照**上判重，否则每条记录各读一次全量
+   * payload（一次会话的全部消息 + 工具结果 + artifact），既慢又看不见同批次里刚写下的邻居。
+   */
+  private findUserTextInSnapshot(
+    snapshot: ChatSessionPayloadSnapshot,
+    sessionId: string,
+    hash: string
+  ): Nullable<ContextUserTextRecord> {
     const payloadRef = createContextUserTextRef(sessionId, hash)
     const direct = snapshot.userMessages[payloadRef]
     if (direct) return this.toContextUserTextRecord(sessionId, payloadRef, hash, direct)
@@ -192,7 +225,7 @@ class ChatContextPayloadStoreAdapter implements ContextPayloadStore {
     }
 
     const toolPayload = this.findStoredPayloadByHash(snapshot, hash)
-    if (toolPayload?.payload.toolName === '__context_user_text__')
+    if (toolPayload?.payload.toolName === ContextUserTextToolName)
       return {
         sessionId,
         hash,
@@ -242,7 +275,13 @@ class ChatContextPayloadStoreAdapter implements ContextPayloadStore {
         const record = records[index]
         if (!record) continue
 
-        const existing = await this.findUserTextByHash(sessionId, record.hash)
+        const workingSnapshot: ChatSessionPayloadSnapshot = {
+          ...snapshot,
+          sessionId,
+          userMessages,
+          toolResults,
+        }
+        const existing = this.findUserTextInSnapshot(workingSnapshot, sessionId, record.hash)
         if (existing) {
           results[index] = existing
           continue
@@ -263,7 +302,7 @@ class ChatContextPayloadStoreAdapter implements ContextPayloadStore {
           serializedResult: record.text,
           displayResult: record.text,
           toolCallId: record.messageKey,
-          toolName: '__context_user_text__',
+          toolName: ContextUserTextToolName,
           payloadRef: record.payloadRef,
           hash: record.hash,
         }

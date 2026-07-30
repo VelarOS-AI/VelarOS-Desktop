@@ -30,7 +30,7 @@ import { ChatSessionStateFileName } from './StateStore'
 const ChatContextRetrievalIndexFileName = 'context-retrieval-index.json'
 const log = Log.tag('ChatContextRetrievalIndexStore')
 
-function normalizeReferencedPath(value: any): Nullable<ChatContextRetrievalIndexReferencedPath> {
+function normalizeReferencedPath(value: unknown): Nullable<ChatContextRetrievalIndexReferencedPath> {
   const record = asRecord(value)
   if (!record || !isString(record.path) || !isString(record.source)) return null
 
@@ -40,7 +40,7 @@ function normalizeReferencedPath(value: any): Nullable<ChatContextRetrievalIndex
   }
 }
 
-function normalizeMessageEntry(value: any): Nullable<ChatContextRetrievalIndexMessageEntry> {
+function normalizeMessageEntry(value: unknown): Nullable<ChatContextRetrievalIndexMessageEntry> {
   const record = asRecord(value)
   if (
     !record ||!isString(record.handleId) ||!isString(record.messageId) ||!isNumber(record.messageIndex) ||!isString(record.role) ||!isNumber(record.timestamp) ||!isString(record.text) ||!isString(record.searchableText) ||!isString(record.summary)
@@ -61,7 +61,7 @@ function normalizeMessageEntry(value: any): Nullable<ChatContextRetrievalIndexMe
   }
 }
 
-function normalizeToolPayloadEntry(value: any): Nullable<ChatContextRetrievalIndexToolPayloadEntry> {
+function normalizeToolPayloadEntry(value: unknown): Nullable<ChatContextRetrievalIndexToolPayloadEntry> {
   const record = asRecord(value)
   if (
     !record ||!isString(record.handleId) ||!isString(record.toolCallId) ||!isString(record.searchableText)
@@ -123,7 +123,7 @@ function normalizeEvidence(value: unknown): Nullable<ChatContextEvidenceRecord> 
   return evidence
 }
 
-function normalizeFingerprint(value: any): Nullable<ChatContextRetrievalIndexSourceFingerprint> {
+function normalizeFingerprint(value: unknown): Nullable<ChatContextRetrievalIndexSourceFingerprint> {
   const record = asRecord(value)
   if (!record) return null
 
@@ -274,8 +274,8 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
       exists: input.exists,
       fresh: input.exists && !isPresent(input.staleReason),
       staleReason: input.staleReason,
-      builtAt: (toNullable(snapshot?.builtAt)),
-      sourceFingerprint: (toNullable(snapshot?.sourceFingerprint)),
+      builtAt: toNullable(snapshot?.builtAt),
+      sourceFingerprint: toNullable(snapshot?.sourceFingerprint),
       currentFingerprint: input.currentFingerprint,
       messageCount: snapshot?.messages.length ?? 0,
       toolPayloadCount: snapshot?.toolPayloads.length ?? 0,
@@ -290,7 +290,7 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
             : 'stale-index'
         : 'missing-index',
       lastBuildDurationMs: null,
-      lastBuiltAt: (toNullable(snapshot?.builtAt)),
+      lastBuiltAt: toNullable(snapshot?.builtAt),
       recentQueries: [],
     }
   }

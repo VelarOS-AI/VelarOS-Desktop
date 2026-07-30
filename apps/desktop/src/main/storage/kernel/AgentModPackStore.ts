@@ -98,11 +98,10 @@ function readManifestIdentity(raw: unknown, packDirectory: string): DesktopAgent
     throw new AppError('VALIDATION', `${packDirectory} 的 velaros.mod.json 不是对象`)
   }
   // 分节信封(velaros.mod.json):身份住 module 节;宿主只读 module 节,agent 节归领域 Loader。
-  const moduleSection = (raw as Record<string, unknown>).module
-  if (!isPlainObject(moduleSection)) {
+  const manifest = raw.module
+  if (!isPlainObject(manifest)) {
     throw new AppError('VALIDATION', `${packDirectory} 的 velaros.mod.json 缺少 module 节`)
   }
-  const manifest = moduleSection as Record<string, unknown>
   const id = manifest.id
   if (!isString(id) || id.trim().length === 0) {
     throw new AppError('VALIDATION', `${packDirectory} 的 module 节缺少 id`)
@@ -110,7 +109,7 @@ function readManifestIdentity(raw: unknown, packDirectory: string): DesktopAgent
   // trust 与 displayName 住 agent 节（九轴 manifest 的字段）；宿主只取这两个字面值——前者决定
   // 要不要过签名门，后者是设置页「来自 <mod>」的来源标注。**不能从 module 节取 displayName**：
   // 那一节的 schema 是 strictObject（上游信封校验），多一个字段整包就拒载。
-  const agentSection = (raw as Record<string, unknown>).agent
+  const agentSection = raw.agent
   const agent: Record<string, unknown> = isPlainObject(agentSection) ? agentSection : {}
   const trust = agent.trust
   const displayName = agent.displayName
@@ -122,7 +121,7 @@ function readManifestIdentity(raw: unknown, packDirectory: string): DesktopAgent
       : {}),
     ...(isString(trust) ? { trust } : {}),
     // `ui` 是信封的兄弟节，不在 module 节内——从 raw 顶层取，原样透传。
-    ui: (raw as Record<string, unknown>).ui,
+    ui: raw.ui,
   }
 }
 
@@ -311,6 +310,16 @@ class DesktopAgentModPackStore {
       throw new AppError('UNAVAILABLE', `mod「${id}」没有可回滚的前一版本`)
     }
     const target = entry.previousVersion
+    // 顺序铁律：**先验证回滚目标可用，再动注册表**。反过来写的话，目标目录缺失或（对
+    // marketplace-signed）复验不过时，注册表已经指向了一个装不起来的版本——mod 直接从 list()
+    // 里消失，用户看到的是「回滚报错 + mod 不见了」，且只能靠再回滚一次撞回去。
+    const directory = this.managedVersionDir(id, target)
+    const disabled = new Set(registry.disabled ?? [])
+    const record = await this.readPackRecord(directory, 'user', disabled, entry.activeVersion)
+    if (!record) {
+      throw new AppError('UNAVAILABLE', `回滚目标版本 ${target} 的产物目录已缺失`)
+    }
+
     installed[id] = {
       ...entry,
       activeVersion: target,
@@ -318,12 +327,6 @@ class DesktopAgentModPackStore {
       installedAt: new Date().toISOString(),
     }
     await this.writeRegistry({ ...registry, installed })
-    const directory = this.managedVersionDir(id, target)
-    const disabled = new Set(registry.disabled ?? [])
-    const record = await this.readPackRecord(directory, 'user', disabled, entry.activeVersion)
-    if (!record) {
-      throw new AppError('UNAVAILABLE', `回滚目标版本 ${target} 的产物目录已缺失`)
-    }
     return record
   }
 
@@ -520,9 +523,8 @@ class DesktopAgentModPackStore {
   private async readRegistry(): Promise<DesktopAgentModRegistryFile> {
     try {
       const raw = await readFile(this.registryPath, 'utf8')
-      const parsed: unknown = JSON.parse(raw)
-      if (!isPlainObject(parsed)) return {}
-      const record = parsed as Record<string, unknown>
+      const record: unknown = JSON.parse(raw)
+      if (!isPlainObject(record)) return {}
       return {
         ...(isArray(record.disabled)
           ? { disabled: record.disabled.filter((id): id is string => isString(id)) }
@@ -532,7 +534,7 @@ class DesktopAgentModPackStore {
           : {}),
         // registry v1 无 installed 节：宽容读，回落空表（一次性平滑，不需要迁移器改盘）。
         ...(isPlainObject(record.installed)
-          ? { installed: this.normalizeInstalled(record.installed as Record<string, unknown>) }
+          ? { installed: this.normalizeInstalled(record.installed) }
           : {}),
       }
     } catch {

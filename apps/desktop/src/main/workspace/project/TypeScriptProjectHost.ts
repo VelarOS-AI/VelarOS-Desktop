@@ -5,6 +5,48 @@ import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { isEmpty, isPlainObject, isPresent } from '@velaros-ai/core'
 import * as ts from 'typescript'
 
+/**
+ * TypeScript 项目宿主 —— 语言导航/诊断工具（`code_intelligence`）背后的 `ts.LanguageService` 池。
+ *
+ * ## 为什么要池化（而不是每次调用建一个 program）
+ * `ts.createLanguageService` 本身很便宜，贵的是它第一次 `getSemanticDiagnostics` 时把整个程序
+ * （项目源码 + `lib.*.d.ts` + `node_modules` 类型）解析并类型检查一遍——数百毫秒到数秒。
+ * 池化让**同一项目的连续工具调用共用增量缓存**，这是这个文件全部复杂度的唯一理由。
+ *
+ * ## 两级缓存，同一把键（`projectRoot\0configPath`）
+ * | 表 | 存什么 | 何时失效 |
+ * |---|---|---|
+ * | `projectCache` | 解析好的 `tsconfig` 配置 + **首次读入的源码快照** `diskFiles` | `config.fingerprint` 变 |
+ * | `pooledProjects` | 活的 `ts.LanguageService` + 文件版本表 | 随 `projectCache` 失效而 `dispose` |
+ *
+ * 两表必须同生共死：配置变了却留着旧 service，等于用旧 `compilerOptions` 回答新问题。
+ * 所以 {@link getOrCreateProjectCache} 在指纹不匹配时**先 dispose 池中 service 再重建快照**。
+ *
+ * ## 版本号是增量缓存的开关（改这里最容易把性能整没）
+ * `getScriptVersion` 返回的号一变，TS 就丢弃该文件的解析与类型结果。因此
+ * {@link setPooledFile} **只在内容真的变了才 +1**；写成"每次 acquire 都 bump"会让池化彻底失效，
+ * 表面看不出错，只是每次调用都慢回未池化的水平。
+ *
+ * ## overlay = 脏缓冲区，非 overlay 文件在一次 acquire 结束后必须回落磁盘态
+ * 调用方把"当前内容"作为 overlay 传进来（编辑器缓冲 / 刚读出的磁盘正文）。
+ * 上一轮的 overlay 若不在这一轮的集合里，会被还原成 `diskFiles` 里的内容（磁盘上没有则整条删）——
+ * 否则某次调用临时塞进去的正文会永久污染后续所有查询。`preserveExistingOverlays` 是显式跳过这步
+ * 的逃生口，给"多次 acquire 组成一次逻辑操作"的调用方。
+ *
+ * ## ⚠ 已知边界：`diskFiles` 不跟随磁盘变化（`fingerprint` 不含源码）
+ * {@link TypeScriptProjectConfig.fingerprint} 只覆盖 `tsconfig` 路径/选项/文件名列表与
+ * `package.json` 的 stat，**不含任何源码内容或 mtime**。于是：
+ * **进程启动后第一次 acquire 读到的源码快照，会一直用到 tsconfig 变化或进程退出为止。**
+ *
+ * 后果是 `language_diagnostics` 的**目标文件**永远新鲜（调用方按 overlay 传入现读正文），
+ * 但**它依赖的兄弟文件是快照时刻的旧版本**——agent 改完 `types.ts` 再查 `consumer.ts`，
+ * 看到的仍是改动前的类型。
+ *
+ * {@link clearTypeScriptProjectCache} 就是为这件事写的失效器，但**至今零调用方**：
+ * 真正落盘的编辑走 `@velaros-ai/workspace/agent`（Platform 侧），Desktop 这边没有接缝去通知它。
+ * 补法只有两条（都需要跨仓判决，别在清理批里顺手改）：
+ * 给 Platform 的编辑落盘加失效回调，或在 acquire 时按 mtime 重新 stat 快照文件。
+ */
 const TypeScriptExtensions = new Set(['.ts', '.tsx', '.js', '.jsx', '.cts', '.mts', '.cjs', '.mjs'])
 const JavaScriptExtensions = new Set(['.js', '.jsx', '.cjs', '.mjs'])
 const MaxTypeScriptProjectFiles = 2000
@@ -447,9 +489,8 @@ function getOrCreateProjectCache(
 }
 
 function setPooledFile(project: PooledTypeScriptProject, fileName: string, content: string): void {
-  // Only bump the version when the content actually changes. Stable versions let the
-  // TypeScript language service reuse its cached parse/type-check results for every
-  // untouched file instead of rebuilding the whole program on each request.
+  // 内容没变就不动版本号：版本稳定，TS 才会复用该文件已有的解析/类型结果。
+  // 无条件 +1 会让每次请求都重建整个 program（见文件头「版本号是增量缓存的开关」）。
   if (project.liveFiles.get(fileName) === content) return
   project.liveFiles.set(fileName, content)
   project.fileVersions.set(fileName, (project.fileVersions.get(fileName) ?? 0) + 1)
@@ -544,8 +585,7 @@ export function acquireTypeScriptLanguageService(
     pooledProjects.set(poolKey, project)
   }
 
-  // Reconcile only the dirty (overlay) files against the previous request. Disk files
-  // keep their existing versions untouched so TypeScript preserves its incremental caches.
+  // 只对账脏文件（overlay）：磁盘文件保持原版本号不动，TS 的增量缓存才留得住。
   const nextOverlayPaths = preserveExistingOverlays
     ? new Set(project.overlayPaths)
     : new Set<string>()

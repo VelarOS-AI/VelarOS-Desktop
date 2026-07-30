@@ -44,7 +44,7 @@ function parseToolCategories(raw: LooseOptional<string>): Nullable<ToolCategoryI
   const categories = trimmed
     .split(/[,，]/)
     .map((item) => item.trim())
-    .filter((item) => known.has(item)) as ToolCategoryId[]
+    .filter((item): item is ToolCategoryId => known.has(item))
   return isEmpty(categories) ? null : [...new Set(categories)]
 }
 
@@ -55,14 +55,16 @@ function parseReadonly(raw: LooseOptional<string>): Nullable<boolean> {
   return null
 }
 
-const EffortValues = new Set<ThinkingDepth>(['fast', 'balanced', 'deep'])
+const EffortValues = new Set<string>(['fast', 'balanced', 'deep'])
+
+function isThinkingDepth(value: string): value is ThinkingDepth {
+  return EffortValues.has(value)
+}
 
 /** 解析 reasoning effort（思考力度档）；无效/缺省返回 null（继承会话 effort）。 */
 function parseEffort(raw: LooseOptional<string>): Nullable<ThinkingDepth> {
   const normalized = raw?.trim().toLowerCase()
-  return normalized && EffortValues.has(normalized as ThinkingDepth)
-    ? (normalized as ThinkingDepth)
-    : null
+  return normalized && isThinkingDepth(normalized) ? normalized : null
 }
 
 /**
@@ -78,9 +80,14 @@ function parseEffort(raw: LooseOptional<string>): Nullable<ThinkingDepth> {
 class CustomAgentFileStore {
   private readonly log = logRuntime.tag('CustomAgentFileStore')
   private readonly agentsDir: () => string
+  /**
+   * 解析缓存。失效键是 **mtime + size**，与 {@link version} 判变用的键同源——
+   * 只看 mtime 会在"同一时间刻度内覆写"时读回上一版解析（文件系统 mtime 粒度可粗到秒级），
+   * 表现为改完 agent 文件后行为没变、重启才生效。
+   */
   private readonly parseCache = new Map<
     string,
-    { mtimeMs: number; record: CustomSubAgentDefinition }
+    { fingerprint: string; record: CustomSubAgentDefinition }
   >()
   private readonly listeners = new Set<() => void>()
 
@@ -169,12 +176,14 @@ class CustomAgentFileStore {
     const stagingPath = `${filePath}.tmp-${Date.now()}`
     writeFileSync(stagingPath, content.endsWith('\n') ? content : `${content}\n`, 'utf8')
     renameSync(stagingPath, filePath)
-    this.notify()
 
+    // 解析成功之后才广播：反过来写的话，写进一个解析不过的文件会先让订阅者刷新一遍，
+    // 再把 INTERNAL 抛给调用方——世界已经动了，调用方却被告知失败。
     const record = this.parseFile(filePath)
     if (!record) {
       throw new AppError('INTERNAL', `自定义子智能体写入后解析失败：${id}`)
     }
+    this.notify()
     return record
   }
 
@@ -224,8 +233,9 @@ class CustomAgentFileStore {
     const stats = statSync(filePath, { throwIfNoEntry: false })
     if (!stats) return null
 
+    const fingerprint = `${stats.mtimeMs}:${stats.size}`
     const cached = this.parseCache.get(filePath)
-    if (cached && cached.mtimeMs === stats.mtimeMs) return cached.record
+    if (cached?.fingerprint === fingerprint) return cached.record
 
     try {
       const { data, body } = parseFrontmatter(readFileSync(filePath, 'utf8'))
@@ -255,7 +265,7 @@ class CustomAgentFileStore {
         updatedAt: Math.round(stats.mtimeMs),
       }
 
-      this.parseCache.set(filePath, { mtimeMs: stats.mtimeMs, record })
+      this.parseCache.set(filePath, { fingerprint, record })
       return record
     } catch (error) {
       this.log.warn('解析自定义子智能体文件失败，忽略该文件', { filePath, error })

@@ -12,14 +12,12 @@ import type { ScheduledTask, ScheduledTaskProposal, ScheduledTaskRun, ScheduledT
 import { WorkspaceSpaceKindValues } from '@shared/capabilities/DesktopCapabilityScopes'
 
 import { renderParameterDescription as parameterDescription } from '../../ToolDescription'
-import type { ToolContext } from '../../ToolTypes'
 import { defineVelaTool } from '../../ToolTypes'
 
-/** 把 scheduling 能力取出；未接线（后台/测试上下文）时返回统一「不可用」结果。 */
-function requireScheduling(ctx: ToolContext): ToolContext['scheduling'] {
-  return ctx.scheduling
-}
-
+/**
+ * scheduler 未接线（后台/测试上下文，见 `ToolContextBuilder.attachSchedulingService`）时，
+ * 各 action 统一回这个结果而不是抛错——「能力没装上」是运行时形态，不是模型的调用错误。
+ */
 const schedulingUnavailable = {
   available: false as const,
   message: '当前运行时未接入定时任务服务，无法管理定时任务。',
@@ -277,7 +275,7 @@ const listScheduledTasks = defineVelaTool<Record<string, never>>({
   isConcurrencySafe: () => true,
   execute: async (_input, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    const scheduling = requireScheduling(ctx)
+    const scheduling = ctx.scheduling
     if (!scheduling) return schedulingUnavailable
 
     const tasks = scheduling.listTasks().map(serializeTask)
@@ -318,7 +316,7 @@ const getScheduledTaskRuns = defineVelaTool<{ taskId: string; limit?: number }>(
   isConcurrencySafe: () => true,
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    const scheduling = requireScheduling(ctx)
+    const scheduling = ctx.scheduling
     if (!scheduling) return schedulingUnavailable
 
     const runs = scheduling.listRuns(input.taskId.trim(), input.limit).map(serializeRun)
@@ -445,7 +443,7 @@ const updateScheduledTask = defineVelaTool<{
   isConcurrencySafe: () => false,
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    const scheduling = requireScheduling(ctx)
+    const scheduling = ctx.scheduling
     if (!scheduling) return schedulingUnavailable
 
     const taskId = input.taskId.trim()
@@ -519,7 +517,7 @@ const deleteScheduledTask = defineVelaTool<{ taskId: string }>({
   isConcurrencySafe: () => false,
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    const scheduling = requireScheduling(ctx)
+    const scheduling = ctx.scheduling
     if (!scheduling) return schedulingUnavailable
 
     const taskId = input.taskId.trim()
@@ -583,7 +581,7 @@ const runScheduledTaskNow = defineVelaTool<{ taskId: string }>({
   isConcurrencySafe: () => false,
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    const scheduling = requireScheduling(ctx)
+    const scheduling = ctx.scheduling
     if (!scheduling) return schedulingUnavailable
 
     const taskId = input.taskId.trim()

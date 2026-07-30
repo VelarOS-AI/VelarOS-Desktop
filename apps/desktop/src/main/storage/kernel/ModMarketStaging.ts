@@ -45,6 +45,17 @@ const StagedModTrustLevel = 'local-dev'
 const SemverVersionPattern = /^(\d+)(?:\.(\d+))?(?:\.(\d+))?/u
 
 /**
+ * 合成 pack 目录名的安全路径段（与 `AgentModPackStore.assertSafeSegment` 同一把尺）。
+ *
+ * 为什么这里必须自己再验一次：`modId` 会直接拼成暂存目录，而暂存的第一步是
+ * **`rm(stagingDirectory, { recursive: true, force: true })`**。带 `../` 的 id 会让这条递归删除
+ * 落在暂存根之外。当前唯一调用方把 `modId` 与 `entryKey` 从同一个市场 id 派生，所以
+ * `entryKey` 的路径段校验**顺带**挡住了它——但那是调用方的巧合，不是本函数的契约。
+ * 破坏性操作不能靠上游的巧合保底，所以在动盘之前显式挡一道。
+ */
+const SafeStagedModIdPattern = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/u
+
+/**
  * 把市场 manifest 的版本号补齐成 `x.y.z`（上游 manifest schema 只认三段式）。
  *
  * 这是**形态层宽容**：`1` / `1.2` 是市场清单常见写法，补零即可；完全解析不出数字时回 `0.0.0`
@@ -102,6 +113,10 @@ async function stageModMarketPack(input: ModMarketStagingInput): Promise<string>
   const bodyRelativePath = resolveModPackTextAssetPath(input.axis, input.entryKey)
   if (!bodyRelativePath) {
     throw new AppError('VALIDATION', `市场产物 id「${input.entryKey}」不是合法路径段，拒绝落盘`)
+  }
+  // 见 SafeStagedModIdPattern：这一句必须早于下面的递归删除。
+  if (!SafeStagedModIdPattern.test(input.modId) || input.modId.includes('..')) {
+    throw new AppError('VALIDATION', `mod id「${input.modId}」不是合法路径段，拒绝落盘`)
   }
 
   const version = normalizeStagedVersion(input.version)

@@ -11,6 +11,42 @@ import { codeIntelligenceService } from '../../../codeIntelligence/Runtime'
 import { executeLanguageServiceAction } from './CodeIntelligenceFallback'
 import { codingLanguageNavigationTools } from './LanguageNavigation.tool'
 
+/** provider 侧符号种类的闭集类型（真身在 Platform，这里按调用签名反查，不另抄一份类型）。 */
+type CodeNodeKind = NonNullable<Parameters<typeof codeIntelligenceService.searchNodes>[0]['kind']>
+
+/**
+ * 闭集的运行时投影。`satisfies Record<CodeNodeKind, true>` 是**编译期咬合**：
+ * Platform 那边加一个 kind 而这里没跟上，本文件直接编译不过——比"漏了也没人知道"强。
+ * 之所以需要运行时一份：schema 对 `kind` 收的是自由字符串（宽容工具不能因为拼错就整条拒绝），
+ * 所以必须在这一层判断它到底是不是合法种类。
+ */
+const CodeNodeKinds = {
+  file: true,
+  function: true,
+  method: true,
+  class: true,
+  interface: true,
+  type: true,
+  enum: true,
+  variable: true,
+  property: true,
+  route: true,
+  module: true,
+  other: true,
+} satisfies Record<CodeNodeKind, true>
+
+/**
+ * 把模型给的自由字符串收敛成合法 kind；**认不出就当没传**（放宽到全类型搜索），
+ * 而不是原样透传。透传的后果是 provider 用一个不存在的种类过滤，稳定返回空结果——
+ * 模型只会看到"没搜到"，无从知道是自己把 kind 写错了。
+ */
+function toCodeNodeKind(value: LooseOptional<string>): CodeNodeKind | undefined {
+  const normalized = value?.trim().toLowerCase()
+  return normalized && Object.hasOwn(CodeNodeKinds, normalized)
+    ? (normalized as CodeNodeKind)
+    : undefined
+}
+
 const codeSearchSymbols = defineWorkspaceVelaTool<{ query: string; kind?: string; limit?: number }>(
   {
     name: 'code_search_symbols',
@@ -43,7 +79,7 @@ const codeSearchSymbols = defineWorkspaceVelaTool<{ query: string; kind?: string
       const results = await provider.searchNodes({
         projectRoot: ctx.workspace.getRootPath(),
         query: input.query,
-        kind: input.kind as any,
+        kind: toCodeNodeKind(input.kind),
         limit,
       })
       return {
