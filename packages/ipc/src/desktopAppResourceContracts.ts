@@ -1,6 +1,16 @@
 /** Desktop-owned product contracts extracted from Kernel Core 0.3. */
 
-export type AppResourcePluginId =
+/**
+ * 资源插件 id —— **开放注册表**（蓝图 §8.4：固定 7 id 闭集 → 开放化）。
+ *
+ * 类型层不再枚举闭集：任何形态合法的 id 都可作为注册表键（市场驱动的新插件不必改这个联合）。
+ * 随包已知的那批见 {@link BundledAppResourcePluginId}；描述符 / 目录 / 文案映射对**已知子集**保持
+ * 穷举（`Record<BundledAppResourcePluginId, …>`），故旧 7 id 仍逐一可解析。
+ */
+export type AppResourcePluginId = string
+
+/** 随包已知的资源插件 id（描述符 / 目录 / 文案映射对这批保持穷举；开放注册表的已知子集）。 */
+export type BundledAppResourcePluginId =
   | 'codegraph'
   | 'markitdown'
   | 'cloakbrowser'

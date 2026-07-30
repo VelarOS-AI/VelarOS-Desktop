@@ -7,7 +7,7 @@ import { isBlank, isPresent, optionalWhen } from '@velaros-ai/core'
 import { markItDownBinaryResolver, type MarkItDownLaunchSpec } from '@velaros-ai/office-tools'
 
 import type { AppResourcePluginCapability } from '@velaros/ipc'
-import { type AppResourcePluginCatalog, type AppResourcePluginCategory, type AppResourcePluginId, type AppResourcePluginInstallSource, type AppResourcePluginInstallState, type AppResourcePluginRecord, type AppResourcePluginRuntime } from '@velaros/ipc'
+import { type AppResourcePluginCatalog, type AppResourcePluginCategory, type AppResourcePluginId, type AppResourcePluginInstallSource, type AppResourcePluginInstallState, type AppResourcePluginRecord, type AppResourcePluginRuntime, type BundledAppResourcePluginId } from '@velaros/ipc'
 
 import {
   codeGraphBinaryResolver,
@@ -80,7 +80,8 @@ interface AppResourcePluginDescriptor {
   missingReason: string
 }
 
-const PluginDescriptors: Record<AppResourcePluginId, AppResourcePluginDescriptor> = {
+// 开放注册表的随包已知子集：变量类型 Record<string,…> 供开放 id 索引，satisfies 保穷举。
+const PluginDescriptors: Record<string, AppResourcePluginDescriptor> = {
   codegraph: {
     id: 'codegraph',
     category: 'code-intelligence',
@@ -151,7 +152,7 @@ const PluginDescriptors: Record<AppResourcePluginId, AppResourcePluginDescriptor
     enhancedCapabilities: ['external-web-agent-bridge', 'chatgpt-extension-adapter'],
     missingReason: 'web-agent-bridge-resource-missing',
   },
-}
+} satisfies Record<BundledAppResourcePluginId, AppResourcePluginDescriptor>
 
 /**
  * 应用托管资源插件目录服务。

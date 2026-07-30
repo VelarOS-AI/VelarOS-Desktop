@@ -209,11 +209,14 @@ import type {
   SystemRelaunchAppRequest,
   SystemRestoreFileChangeResult,
   SystemRollbackFileChangeResult,
+  SystemRollbackModRequest,
   SystemSessionBackgroundTasksTerminateRequest,
   SystemSessionBackgroundTasksTerminateResult,
   SystemSessionRequest,
   SystemSetModEnabledRequest,
   SystemSetModEnabledResult,
+  SystemUninstallModRequest,
+  SystemUninstallModResult,
   SystemWindowScreenshotResult,
   SystemWorkspaceFilesChangedEvent,
   SystemWorkspaceGitActionRequest,
@@ -895,6 +898,14 @@ export type IpcRequestContracts = {
   >
   [IpcChannel.System_InstallModFromDirectory]: IpcRequestContract<
     SystemInstallModFromDirectoryRequest,
+    Result<SystemInstallModResult>
+  >
+  [IpcChannel.System_UninstallMod]: IpcRequestContract<
+    SystemUninstallModRequest,
+    Result<SystemUninstallModResult>
+  >
+  [IpcChannel.System_RollbackMod]: IpcRequestContract<
+    SystemRollbackModRequest,
     Result<SystemInstallModResult>
   >
   [IpcChannel.System_InvokeModCapability]: IpcRequestContract<

@@ -1,24 +1,43 @@
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
-import { isAbsolute, join, resolve } from 'node:path'
+import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 import type { AgentModPackDescriptorLike, AgentModPackReader } from '@velaros-ai/agent'
 import { AgentModPackProvidesId, VelarosModManifestFileName } from '@velaros-ai/agent/protocol'
-import { Log } from '@velaros-ai/core'
+import { isArray, isObject, isPlainObject, isString, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 import { storagePathService } from '../core/PathService'
 
+import {
+  computeModArtifactDigest,
+  type ModArtifactEntry,
+  ModSignatureFileName,
+  parseModSignatureFile,
+  verifyModSignature,
+} from './ModSignature'
+
 /**
- * 本地 mod pack 存储。
+ * 本地 mod pack 存储 —— 蓝图 §8.4 收敛表第三行的**唯一 mod 安装器**。
  *
- * kernel-contract §15.1 原则三：pack 的发现 / 启停 / 安装**单一 owner**——P3b 起从
- * Kernel ModStore（跨进程 `mods.*` RPC）收归本地。两种来源合成一份清单：
- *  1. 安装根目录 `storage/mods/<packId>/` 逐目录扫描；
- *  2. 注册表 `storage/mods/mod-registry.json` 里登记的外部 pack 目录（原地安装，不复制）。
+ * kernel-contract §15.1 原则三：pack 的发现 / 启停 / 安装 / 卸载 / 回滚**单一 owner**。
+ * 三种来源合成一份清单：
+ *  1. **managed 安装**（版本化寻址）：`storage/mods/<id>/<version>/`，活跃版本住注册表；
+ *     支持回滚（保留前一版本目录）与两段式卸载。marketplace-signed 走签名门。
+ *  2. **legacy 平铺目录**：`storage/mods/<id>/velaros.mod.json`（registry v1 遗留 / 手放），照读。
+ *  3. **external 登记目录**：注册表登记的外部 pack 目录（原地 local-dev，不复制、不回滚）。
  *
- * 状态只有「启停位 + 外部目录登记」两项，落在同一个注册表文件里；pack 的身份与版本
- * 一律现读 manifest，不做二次缓存（避免注册表与磁盘各说各话）。
+ * 蓝图 §3.4 v4 三补齐随本刀落地：**版本化寻址（去 latest-only）+ Ed25519 签名验签 + 回滚**。
+ * 签名是安全门：marketplace-signed 产物验签失败即拒装 / 隔离，给可读诊断，绝不静默降级。
  */
+
+// ─── safe path segment（id/version 来自 manifest，落盘前必须挡住路径穿越） ─────────
+const SafePathSegmentPattern = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/u
+function assertSafeSegment(value: string, what: string): string {
+  if (!SafePathSegmentPattern.test(value) || value.includes('..')) {
+    throw new AppError('VALIDATION', `${what}「${value}」含非法字符，不能作为落盘路径段`)
+  }
+  return value
+}
 
 interface DesktopAgentModPackRecord extends AgentModPackDescriptorLike {
   readonly id: string
@@ -30,59 +49,80 @@ interface DesktopAgentModPackRecord extends AgentModPackDescriptorLike {
   readonly provides: readonly string[]
   /** pack 目录绝对路径（Loader 据此读 manifest）。 */
   readonly specifier: string
+  /** manifest 声明的信任级（`bundled-official`/`marketplace-signed`/`local-dev`）；缺省 `local-dev`。 */
+  readonly trust: string
+  /** managed 安装可回滚到的前一版本；无则 undefined。 */
+  readonly previousVersion?: string
   /**
-   * manifest 的 **`ui` 节**原始载荷（未解析）。
-   *
-   * §8.3 分节信封：`module` 归 Kernel、`agent` 归领域 Loader、**`ui` 归产品壳**。本 store
-   * 是宿主侧唯一读 manifest 的地方，因此顺手把 `ui` 节**原样**带出来交给壳去解释——
-   * 它绝不在这里被解析（那就成了存储层替壳定义 UI 语义），也绝不为它再开第二次文件读取。
+   * manifest 的 **`ui` 节**原始载荷（未解析）。§8.3 分节信封：宿主只搬运不解释。
    */
   readonly ui: unknown
+}
+
+/** 两段式卸载结果：`preserved` = 是否保留了盘上产物（§3.7 orphaned-but-preserved）。 */
+interface DesktopAgentModUninstallResult {
+  readonly id: string
+  readonly preserved: boolean
+}
+
+/** managed 安装的注册表条目（版本化寻址 + 回滚 + 签名信任记账）。 */
+interface DesktopAgentModInstallEntry {
+  activeVersion: string
+  previousVersion?: string
+  trust: string
+  /** marketplace-signed 时被采信的签名 keyId（审计用）。 */
+  keyId?: string
+  installedAt: string
 }
 
 interface DesktopAgentModRegistryFile {
   /** 显式停用的 pack id；缺省即启用。 */
   disabled?: readonly string[]
-  /** 原地安装的外部 pack 目录绝对路径。 */
+  /** 原地登记的外部 pack 目录绝对路径（local-dev）。 */
   external?: readonly string[]
+  /** managed 安装（版本化寻址）；registry v1 无此节，读时回落空表。 */
+  installed?: Readonly<Record<string, DesktopAgentModInstallEntry>>
 }
 
 interface DesktopAgentModPackManifest {
   id: string
   version?: string
   displayName?: string
-  /** `ui` 节原始载荷：本层只搬运不解释。 */
+  trust?: string
   ui?: unknown
 }
 
 function readManifestIdentity(raw: unknown, packDirectory: string): DesktopAgentModPackManifest {
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+  if (!isPlainObject(raw)) {
     throw new AppError('VALIDATION', `${packDirectory} 的 velaros.mod.json 不是对象`)
   }
   // 分节信封(velaros.mod.json):身份住 module 节;宿主只读 module 节,agent 节归领域 Loader。
   const moduleSection = (raw as Record<string, unknown>).module
-  if (typeof moduleSection !== 'object' || moduleSection === null || Array.isArray(moduleSection)) {
+  if (!isPlainObject(moduleSection)) {
     throw new AppError('VALIDATION', `${packDirectory} 的 velaros.mod.json 缺少 module 节`)
   }
   const manifest = moduleSection as Record<string, unknown>
   const id = manifest.id
-  if (typeof id !== 'string' || id.trim().length === 0) {
+  if (!isString(id) || id.trim().length === 0) {
     throw new AppError('VALIDATION', `${packDirectory} 的 module 节缺少 id`)
   }
+  // trust 住 agent 节（九轴 manifest 的字段）；宿主只需其字面值来决定要不要过签名门，不解析其余。
+  const agentSection = (raw as Record<string, unknown>).agent
+  const trust = isObject(agentSection)
+    ? (agentSection as Record<string, unknown>).trust
+    : undefined
   return {
-    id,
-    ...(typeof manifest.version === 'string' ? { version: manifest.version } : {}),
-    ...(typeof manifest.displayName === 'string' ? { displayName: manifest.displayName } : {}),
+    id: id.trim(),
+    ...(isString(manifest.version) ? { version: manifest.version } : {}),
+    ...(isString(manifest.displayName) ? { displayName: manifest.displayName } : {}),
+    ...(isString(trust) ? { trust } : {}),
     // `ui` 是信封的兄弟节，不在 module 节内——从 raw 顶层取，原样透传。
     ui: (raw as Record<string, unknown>).ui,
   }
 }
 
 /**
- * Agent mod pack 的磁盘读取端口。
- *
- * 有界读取：只读 pack 目录下那一个 manifest 文件名，不遍历、不写入、不加载第三方代码。
- * 领域 Loader 的 IO 全经此注入，装载编排层因此零文件系统依赖。
+ * Agent mod pack 的磁盘读取端口。有界读取：只读那一个 manifest 文件名。
  */
 function createDesktopAgentModPackReader(): AgentModPackReader {
   return {
@@ -96,26 +136,53 @@ function createDesktopAgentModPackReader(): AgentModPackReader {
 class DesktopAgentModPackStore {
   private readonly log = Log.tag('DesktopAgentModPackStore')
 
+  /**
+   * marketplace-signed 产物 list 期复验失败被隔离的记账（id → 可读原因）。
+   *
+   * 安装期验签是硬门（{@link installStagedPack} 直接拒装）；但盘上产物可能被安装后篡改，
+   * 因此 list 期对 marketplace-signed 复验，失败即**排除出可加载清单**并在此登记原因——
+   * 不静默丢弃（{@link listQuarantine} 供设置页读回）。
+   */
+  private quarantine = new Map<string, string>()
+
   public constructor(
     private readonly packsDirectory: string = storagePathService.getModPacksDir(),
     private readonly registryPath: string = storagePathService.getModRegistryPath()
   ) {}
 
-  /** 全量清单：安装目录扫描 ∪ 外部登记目录，逐个现读 manifest 取身份。 */
+  /** 全量清单：managed 安装 ∪ legacy 平铺 ∪ external 登记，逐个现读 manifest 取身份。 */
   public async list(): Promise<readonly DesktopAgentModPackRecord[]> {
     const registry = await this.readRegistry()
     const disabled = new Set(registry.disabled ?? [])
+    const installed = registry.installed ?? {}
     const records = new Map<string, DesktopAgentModPackRecord>()
+    this.quarantine = new Map()
 
-    for (const directory of await this.listInstalledDirectories()) {
-      const record = await this.readPackRecord(directory, 'user', disabled)
+    // ① managed 安装：注册表驱动，寻址 <id>/<activeVersion>/。
+    for (const [id, entry] of Object.entries(installed)) {
+      const directory = this.managedVersionDir(id, entry.activeVersion)
+      const record = await this.readPackRecord(directory, 'user', disabled, entry.previousVersion)
       if (record) records.set(record.id, record)
     }
+
+    // ② legacy 平铺：<id>/velaros.mod.json 直接落在 <id>/ 下（registry v1 遗留），managed 里没有的才收。
+    for (const directory of await this.listLegacyFlatDirectories(new Set(Object.keys(installed)))) {
+      const record = await this.readPackRecord(directory, 'user', disabled)
+      if (record && !records.has(record.id)) records.set(record.id, record)
+    }
+
+    // ③ external 登记（local-dev 原地）：开发者自己的工作副本，同 id 时让位给它（用户手写的赢）。
     for (const directory of registry.external ?? []) {
       const record = await this.readPackRecord(directory, 'contrib', disabled)
       if (record) records.set(record.id, record)
     }
+
     return [...records.values()]
+  }
+
+  /** marketplace-signed 复验失败被隔离的记账（id → 可读原因）；供设置页非静默呈现。 */
+  public listQuarantine(): ReadonlyMap<string, string> {
+    return this.quarantine
   }
 
   public async setEnabled(id: string, enabled: boolean): Promise<boolean> {
@@ -128,21 +195,23 @@ class DesktopAgentModPackStore {
   }
 
   /**
-   * 原地安装：校验目录里有可读 manifest 后登记进注册表（不复制文件）。
+   * 原地登记外部（local-dev）pack：校验有可读 manifest 后登记进注册表（不复制、不回滚）。
    *
    * 目录已在安装根下（扫描即可发现）时不重复登记，只回其描述符。
+   * 声明 marketplace-signed 的目录也走签名门（原地也不给未签产物冒充签名级的口子）。
    */
   public async installFromDirectory(directory: string): Promise<DesktopAgentModPackRecord> {
     const packDirectory = resolve(directory)
     if (!isAbsolute(packDirectory)) {
       throw new AppError('VALIDATION', 'mod pack 目录必须是绝对路径')
     }
-    const identity = readManifestIdentity(
-      await this.readManifest(packDirectory),
-      packDirectory
-    )
+    const raw = await this.readManifest(packDirectory)
+    const identity = readManifestIdentity(raw, packDirectory)
+    await this.assertSignatureIfClaimed(packDirectory, identity)
     const registry = await this.readRegistry()
-    const installedRoots = await this.listInstalledDirectories()
+    const installedRoots = await this.listLegacyFlatDirectories(
+      new Set(Object.keys(registry.installed ?? {}))
+    )
     const alreadyScanned = installedRoots.includes(packDirectory)
     if (!alreadyScanned) {
       const external = new Set(registry.external ?? [])
@@ -158,17 +227,159 @@ class DesktopAgentModPackStore {
       enabled: !disabled.has(identity.id),
       provides: [AgentModPackProvidesId],
       specifier: packDirectory,
+      trust: identity.trust ?? 'local-dev',
       ui: identity.ui,
     }
+  }
+
+  /**
+   * managed 安装：把一份**已下载/解压到暂存目录**的 pack 版本化落盘。
+   *
+   * 流程（蓝图 §3.4 discover→validate→install）：读 manifest 取身份 → **签名门**（marketplace-signed
+   * 验签失败即抛 SECURITY 拒装）→ 复制到 `<id>/<version>/` → 更新注册表活跃版本（前一版本进
+   * `previousVersion` 供回滚，更早的版本目录清掉，只留一档回滚窗口）。
+   *
+   * 「下载」这一跳不在本层：暂存目录由市场客户端（下载→解压）备好后交进来，storage 层只管落盘。
+   */
+  public async installStagedPack(stagingDirectory: string): Promise<DesktopAgentModPackRecord> {
+    const source = resolve(stagingDirectory)
+    const raw = await this.readManifest(source)
+    const identity = readManifestIdentity(raw, source)
+    const id = assertSafeSegment(identity.id, 'mod id')
+    const version = assertSafeSegment(identity.version ?? '0.0.0', 'mod 版本')
+    // 签名门：marketplace-signed 未过验签一律拒装（不静默降级为 local-dev）。
+    const keyId = await this.assertSignatureIfClaimed(source, identity)
+
+    const targetDir = this.managedVersionDir(id, version)
+    await rm(targetDir, { recursive: true, force: true })
+    await mkdir(targetDir, { recursive: true })
+    await cp(source, targetDir, { recursive: true })
+
+    const registry = await this.readRegistry()
+    const installed = { ...(registry.installed ?? {}) }
+    const prior = installed[id]
+    // 回滚窗口只留一档：装新版时把「更早的那档」目录清掉，当前活跃版本降为 previousVersion。
+    if (prior && prior.previousVersion && prior.previousVersion !== version) {
+      await rm(this.managedVersionDir(id, prior.previousVersion), { recursive: true, force: true })
+    }
+    installed[id] = {
+      activeVersion: version,
+      ...(prior && prior.activeVersion !== version
+        ? { previousVersion: prior.activeVersion }
+        : {}),
+      trust: identity.trust ?? 'local-dev',
+      ...(keyId ? { keyId } : {}),
+      installedAt: new Date().toISOString(),
+    }
+    await this.writeRegistry({ ...registry, installed })
+
+    const disabled = new Set(registry.disabled ?? [])
+    return {
+      id,
+      kind: 'user',
+      version,
+      displayName: identity.displayName ?? id,
+      enabled: !disabled.has(id),
+      provides: [AgentModPackProvidesId],
+      specifier: targetDir,
+      trust: identity.trust ?? 'local-dev',
+      ...(installed[id].previousVersion ? { previousVersion: installed[id].previousVersion } : {}),
+      ui: identity.ui,
+    }
+  }
+
+  /**
+   * 回滚：把活跃版本切回 `previousVersion`（目录已保留），当前版本降为可再回滚档。
+   * 无前一版本时抛 UNAVAILABLE。
+   */
+  public async rollback(id: string): Promise<DesktopAgentModPackRecord> {
+    const registry = await this.readRegistry()
+    const installed = { ...(registry.installed ?? {}) }
+    const entry = installed[id]
+    if (!entry || !entry.previousVersion) {
+      throw new AppError('UNAVAILABLE', `mod「${id}」没有可回滚的前一版本`)
+    }
+    const target = entry.previousVersion
+    installed[id] = {
+      ...entry,
+      activeVersion: target,
+      previousVersion: entry.activeVersion,
+      installedAt: new Date().toISOString(),
+    }
+    await this.writeRegistry({ ...registry, installed })
+    const directory = this.managedVersionDir(id, target)
+    const disabled = new Set(registry.disabled ?? [])
+    const record = await this.readPackRecord(directory, 'user', disabled, entry.activeVersion)
+    if (!record) {
+      throw new AppError('UNAVAILABLE', `回滚目标版本 ${target} 的产物目录已缺失`)
+    }
+    return record
+  }
+
+  /**
+   * 两段式卸载的**第二段**（蓝图 §3.7）：第一段停用（`setEnabled(id,false)`）由 service/UI 先做。
+   *
+   * - `clearData: false`（默认，「留着我的东西」）：解除登记 + **保留盘上产物**（可重装/数据存活）。
+   * - `clearData: true`（用户显式确认清理）：解除登记 + 删除全部 managed 版本目录。
+   *
+   * external（local-dev 原地）只解除登记，绝不删开发者自己的工作目录。
+   * 永不静默硬删：默认保留，删除只在 clearData 显式为真时发生。
+   */
+  public async uninstall(
+    id: string,
+    options: { clearData?: boolean } = {}
+  ): Promise<DesktopAgentModUninstallResult> {
+    const clearData = !!options.clearData
+    const registry = await this.readRegistry()
+    const installed = { ...(registry.installed ?? {}) }
+    // 解除 external 登记（按 id 现读匹配；读不动的目录保守保留）。
+    const remainingExternal: string[] = []
+    for (const dir of registry.external ?? []) {
+      let matches = false
+      try {
+        const identity = readManifestIdentity(await this.readManifest(dir), dir)
+        matches = identity.id === id
+      } catch {
+        matches = false
+      }
+      if (!matches) remainingExternal.push(dir)
+    }
+
+    const hadManaged = Object.hasOwn(installed, id)
+    delete installed[id]
+    if (clearData && hadManaged) {
+      await rm(this.managedPackDir(id), { recursive: true, force: true })
+    }
+
+    await this.writeRegistry({
+      ...registry,
+      installed,
+      external: remainingExternal,
+    })
+    return { id, preserved: !clearData }
   }
 
   private async readPackRecord(
     packDirectory: string,
     kind: DesktopAgentModPackRecord['kind'],
-    disabled: ReadonlySet<string>
+    disabled: ReadonlySet<string>,
+    previousVersion?: string
   ): Promise<DesktopAgentModPackRecord | undefined> {
     try {
       const identity = readManifestIdentity(await this.readManifest(packDirectory), packDirectory)
+      // marketplace-signed 复验：安装后被篡改的产物在此隔离（不静默丢弃，记账供设置页读回）。
+      if (identity.trust === 'marketplace-signed') {
+        const verified = await this.verifyPackSignature(packDirectory, identity)
+        if (!verified.ok) {
+          this.quarantine.set(identity.id, verified.reason)
+          this.log.warn('mods.pack_signature_quarantined', {
+            packDirectory,
+            modId: identity.id,
+            reason: verified.reason,
+          })
+          return undefined
+        }
+      }
       return {
         id: identity.id,
         kind,
@@ -177,6 +388,8 @@ class DesktopAgentModPackStore {
         enabled: !disabled.has(identity.id),
         provides: [AgentModPackProvidesId],
         specifier: packDirectory,
+        trust: identity.trust ?? 'local-dev',
+        ...(previousVersion ? { previousVersion } : {}),
         ui: identity.ui,
       }
     } catch (error) {
@@ -195,22 +408,98 @@ class DesktopAgentModPackStore {
   }
 
   /**
-   * pack 目录内单个资产文件的**有界读取**（`ui` 节 T2 渲染档的 `entry` 用）。
-   *
-   * 这里只负责「把这个绝对路径读成文本」：**路径合法性不在这一层判**——包含性、扩展名白名单
-   * 与体积上限归 `main/kernel/ModShellAssets.ts` 的纯解析器（那样安全断言才能不依赖文件系统跑）。
-   * 之所以仍从这里出口：文件访问在本仓是 storage 层的专属职责（架构守卫机械拦截），
-   * 而 pack 目录本来就是这个 store 的地盘。
+   * marketplace-signed 声明的产物必须过签名门：读 sidecar → 算产物摘要 → 验签。
+   * 成功回被采信的 keyId；失败抛 SECURITY 可读诊断。非 marketplace-signed 回 undefined（不设门）。
+   */
+  private async assertSignatureIfClaimed(
+    packDirectory: string,
+    identity: DesktopAgentModPackManifest
+  ): Promise<string | undefined> {
+    if (identity.trust !== 'marketplace-signed') return undefined
+    const verdict = await this.verifyPackSignature(packDirectory, identity)
+    if (!verdict.ok) {
+      throw new AppError(
+        'SECURITY',
+        `mod「${identity.id}」声明 marketplace-signed 但验签未通过：${verdict.reason}`
+      )
+    }
+    return verdict.keyId
+  }
+
+  private async verifyPackSignature(
+    packDirectory: string,
+    identity: DesktopAgentModPackManifest
+  ): Promise<{ ok: true; keyId: string } | { ok: false; reason: string }> {
+    let signatureRaw: unknown
+    try {
+      const raw = await readFile(join(packDirectory, ModSignatureFileName), 'utf8')
+      signatureRaw = JSON.parse(raw)
+    } catch {
+      return { ok: false, reason: `缺少签名文件 ${ModSignatureFileName}` }
+    }
+    const signature = parseModSignatureFile(signatureRaw)
+    if (!signature) return { ok: false, reason: `${ModSignatureFileName} 形态非法` }
+    const entries = await this.readPackEntries(packDirectory)
+    const verdict = verifyModSignature({
+      signature,
+      expectedModId: identity.id,
+      expectedVersion: identity.version ?? '0.0.0',
+      artifactDigest: computeModArtifactDigest(entries),
+    })
+    return verdict.ok ? { ok: true, keyId: verdict.keyId } : { ok: false, reason: verdict.reason }
+  }
+
+  /** 递归读出 pack 目录内全部文件（相对 POSIX 路径 + 字节），供产物摘要计算。 */
+  private async readPackEntries(packDirectory: string): Promise<readonly ModArtifactEntry[]> {
+    const entries: ModArtifactEntry[] = []
+    const walk = async (dir: string): Promise<void> => {
+      const dirents = await readdir(dir, { withFileTypes: true })
+      for (const dirent of dirents) {
+        const abs = join(dir, dirent.name)
+        if (dirent.isDirectory()) {
+          await walk(abs)
+        } else if (dirent.isFile()) {
+          const rel = relative(packDirectory, abs).split(sep).join('/')
+          entries.push({ path: rel, bytes: await readFile(abs) })
+        }
+      }
+    }
+    await walk(packDirectory)
+    return entries
+  }
+
+  /** managed pack 的容器目录（内含各版本子目录）。 */
+  private managedPackDir(id: string): string {
+    return join(this.packsDirectory, assertSafeSegment(id, 'mod id'))
+  }
+
+  /** managed pack 某版本的目录 `<id>/<version>/`。 */
+  private managedVersionDir(id: string, version: string): string {
+    return join(this.managedPackDir(id), assertSafeSegment(version, 'mod 版本'))
+  }
+
+  /**
+   * 单个资产文件的**有界读取**（`ui` 节 T2 渲染档的 `entry` 用）。路径合法性归 kernel 层纯解析器。
    */
   public async readPackAsset(absolutePath: string): Promise<string> {
     return readFile(absolutePath, 'utf8')
   }
 
-  private async listInstalledDirectories(): Promise<readonly string[]> {
+  /**
+   * legacy 平铺目录扫描：`<id>/velaros.mod.json` 直接落在 `<id>/` 下的老结构。
+   *
+   * 排除：dot-prefixed 目录（暂存/隐藏）、managed 安装的容器目录（那是版本子目录的容器，
+   * 不是 pack 目录本身）。
+   */
+  private async listLegacyFlatDirectories(
+    managedIds: ReadonlySet<string>
+  ): Promise<readonly string[]> {
     try {
-      const entries = await readdir(this.packsDirectory, { withFileTypes: true })
-      return entries
+      const dirents = await readdir(this.packsDirectory, { withFileTypes: true })
+      return dirents
         .filter((entry) => entry.isDirectory())
+        .filter((entry) => !entry.name.startsWith('.'))
+        .filter((entry) => !managedIds.has(entry.name))
         .map((entry) => join(this.packsDirectory, entry.name))
     } catch {
       return []
@@ -221,14 +510,18 @@ class DesktopAgentModPackStore {
     try {
       const raw = await readFile(this.registryPath, 'utf8')
       const parsed: unknown = JSON.parse(raw)
-      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return {}
+      if (!isPlainObject(parsed)) return {}
       const record = parsed as Record<string, unknown>
       return {
-        ...(Array.isArray(record.disabled)
-          ? { disabled: record.disabled.filter((id): id is string => typeof id === 'string') }
+        ...(isArray(record.disabled)
+          ? { disabled: record.disabled.filter((id): id is string => isString(id)) }
           : {}),
-        ...(Array.isArray(record.external)
-          ? { external: record.external.filter((path): path is string => typeof path === 'string') }
+        ...(isArray(record.external)
+          ? { external: record.external.filter((path): path is string => isString(path)) }
+          : {}),
+        // registry v1 无 installed 节：宽容读，回落空表（一次性平滑，不需要迁移器改盘）。
+        ...(isPlainObject(record.installed)
+          ? { installed: this.normalizeInstalled(record.installed as Record<string, unknown>) }
           : {}),
       }
     } catch {
@@ -236,11 +529,37 @@ class DesktopAgentModPackStore {
     }
   }
 
+  private normalizeInstalled(
+    raw: Record<string, unknown>
+  ): Record<string, DesktopAgentModInstallEntry> {
+    const out: Record<string, DesktopAgentModInstallEntry> = {}
+    for (const [id, value] of Object.entries(raw)) {
+      if (!isObject(value)) continue
+      const entry = value as Record<string, unknown>
+      if (!isString(entry.activeVersion)) continue
+      out[id] = {
+        activeVersion: entry.activeVersion,
+        ...(isString(entry.previousVersion) ? { previousVersion: entry.previousVersion } : {}),
+        trust: isString(entry.trust) ? entry.trust : 'local-dev',
+        ...(isString(entry.keyId) ? { keyId: entry.keyId } : {}),
+        installedAt: isString(entry.installedAt) ? entry.installedAt : '',
+      }
+    }
+    return out
+  }
+
   private async writeRegistry(registry: DesktopAgentModRegistryFile): Promise<void> {
     await mkdir(this.packsDirectory, { recursive: true })
-    await writeFile(this.registryPath, `${JSON.stringify(registry, null, 2)}\n`, 'utf8')
+    const clean: DesktopAgentModRegistryFile = {
+      ...(registry.disabled && registry.disabled.length > 0 ? { disabled: registry.disabled } : {}),
+      ...(registry.external && registry.external.length > 0 ? { external: registry.external } : {}),
+      ...(registry.installed && Object.keys(registry.installed).length > 0
+        ? { installed: registry.installed }
+        : {}),
+    }
+    await writeFile(this.registryPath, `${JSON.stringify(clean, null, 2)}\n`, 'utf8')
   }
 }
 
 export { createDesktopAgentModPackReader, DesktopAgentModPackStore }
-export type { DesktopAgentModPackRecord }
+export type { DesktopAgentModPackRecord, DesktopAgentModUninstallResult }

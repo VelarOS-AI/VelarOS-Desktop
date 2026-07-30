@@ -63,7 +63,8 @@ export function ModsSettingsSection({
   onOpenSettingsDomain,
 }: ModsSettingsSectionProps = {}): ReactElement {
   const { t } = useI18n()
-  const { overview, busy, message, installFromDirectory, setEnabled } = useModSettings()
+  const { overview, busy, message, installFromDirectory, setEnabled, uninstall, rollback } =
+    useModSettings()
   const packs = overview?.packs ?? []
   const bundled = overview?.bundled ?? []
   const isEmptyRegistry = overview !== null && isEmpty(packs) && isEmpty(bundled)
@@ -116,6 +117,19 @@ export function ModsSettingsSection({
                 {t('settings.modsOpenSettings')}
               </Button>
             )}
+            {/* 回滚只对 managed 安装有意义（external local-dev 是开发者自己的工作目录，不回滚）。 */}
+            {pack.kind === 'user' && (
+              <Button variant="link" disabled={busy} onClick={() => rollback(pack.id)}>
+                {t('settings.modsRollback')}
+              </Button>
+            )}
+            {/* 两段式卸载（§3.7）：默认保留数据；清数据是显式的第二个动作。 */}
+            <Button variant="link" disabled={busy} onClick={() => uninstall(pack.id, false)}>
+              {t('settings.modsUninstall')}
+            </Button>
+            <Button variant="link" disabled={busy} onClick={() => uninstall(pack.id, true)}>
+              {t('settings.modsUninstallClearData')}
+            </Button>
             <Switch
               checked={pack.enabled}
               disabled={busy}

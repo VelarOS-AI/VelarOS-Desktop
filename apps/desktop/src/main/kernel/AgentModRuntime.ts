@@ -100,8 +100,10 @@ function createDesktopAgentModHostProfile(
     shellId: 'desktop',
     shellVersion: versions.shellVersion,
     supportedAxes: DesktopAgentModSupportedAxes,
-    // fail-closed：市场签名与本地开发信任级随各自里程碑开闸，v1 只放行随包官方 mod。
-    allowedTrustLevels: ['bundled-official'],
+    // P5 三波开闸：唯一安装器就位后，marketplace-signed 的信任由**安装期 Ed25519 验签 + list 期复验**
+    // 背书（storage/kernel/AgentModPackStore：验签失败拒装 / 隔离，不静默降级），local-dev 走原地登记。
+    // 三级全放行，宿主门只校验信任级枚举，签名门的实处在安装器（见 ModSignature.ts）。
+    allowedTrustLevels: ['bundled-official', 'marketplace-signed', 'local-dev'],
   }
 }
 

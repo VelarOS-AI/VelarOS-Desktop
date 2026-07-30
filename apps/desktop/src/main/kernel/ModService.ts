@@ -5,6 +5,7 @@ import type { ModSettingsDeclaration, ModShellContributionDeclaration } from '@v
 import type {
   DesktopAgentModPackRecord,
   DesktopAgentModPackStore,
+  DesktopAgentModUninstallResult,
 } from '../storage/kernel/AgentModPackStore'
 
 import type {
@@ -207,25 +208,54 @@ class DesktopModService {
         diagnostic.message,
       ])
     }
+    const packViews = await Promise.all(
+      packs.map((pack) =>
+        // 文件访问只从 storage 层出口（架构守卫机械拦截 kernel 层直连 node:fs）。
+        toPackView(
+          pack,
+          summaries.get(pack.id),
+          (path) => this.packStore.readPackAsset(path),
+          diagnosticsByMod.get(pack.id) ?? []
+        )
+      )
+    )
     return {
       registryAvailable: error === null,
       degradedReason: error ?? agent.degradedReason,
-      packs: await Promise.all(
-        packs.map((pack) =>
-          // 文件访问只从 storage 层出口（架构守卫机械拦截 kernel 层直连 node:fs）。
-          toPackView(
-            pack,
-            summaries.get(pack.id),
-            (path) => this.packStore.readPackAsset(path),
-            diagnosticsByMod.get(pack.id) ?? []
-          )
-        )
-      ),
+      // 隔离项(签名复验失败)以 rejected 视图并入，不静默消失。
+      packs: [...packViews, ...this.toQuarantineViews()],
       bundled: agent.mods
         .filter((summary) => !packIds.has(summary.modId))
         .map((summary) => toBundledView(summary)),
       generation: agent.generation,
     }
+  }
+
+  /**
+   * marketplace-signed 复验失败被隔离的 pack —— 不静默丢弃，作为 rejected 视图并进设置页。
+   *
+   * 隔离记账在 {@link DesktopAgentModPackStore.list} 期填充，故此处读到的是最近一次 list 的结果。
+   */
+  private toQuarantineViews(): readonly DesktopModPackView[] {
+    return [...this.packStore.listQuarantine().entries()].map(([id, reason]) => ({
+      id,
+      kind: 'user' as const,
+      displayName: id,
+      version: '',
+      enabled: false,
+      provides: [DesktopAgentModPackProvidesId],
+      specifier: '',
+      agentAxis: true,
+      trust: 'marketplace-signed',
+      status: 'rejected' as const,
+      activeAxes: [],
+      absentAxes: [],
+      unroutedAxes: [],
+      contributionCount: 0,
+      reasons: [reason],
+      settings: null,
+      shellContributions: null,
+    }))
   }
 
   /**
@@ -258,6 +288,43 @@ class DesktopModService {
     if (!pack.enabled) return { pack, reloadRequired: false }
     const activated = await this.agentModRuntime.activatePack(pack)
     return { pack, reloadRequired: !activated }
+  }
+
+  /**
+   * managed 安装：把已下载/解压好的暂存目录版本化落盘（签名门 + 回滚窗口在 store）。
+   * 装完即增量装进同一个 Loader（免重启）。
+   */
+  public async installStagedPack(
+    stagingDirectory: string
+  ): Promise<{ pack: DesktopModPack; reloadRequired: boolean }> {
+    const pack = await this.packStore.installStagedPack(stagingDirectory)
+    if (!pack.enabled) return { pack, reloadRequired: false }
+    const activated = await this.agentModRuntime.activatePack(pack)
+    return { pack, reloadRequired: !activated }
+  }
+
+  /** 回滚到前一版本：先摘除当前激活（换目录换 specifier），再增量装回退目录。 */
+  public async rollback(
+    id: string
+  ): Promise<{ pack: DesktopModPack; reloadRequired: boolean }> {
+    const pack = await this.packStore.rollback(id)
+    this.agentModRuntime.deactivate(id)
+    if (!pack.enabled) return { pack, reloadRequired: false }
+    const activated = await this.agentModRuntime.activatePack(pack)
+    return { pack, reloadRequired: !activated }
+  }
+
+  /**
+   * 两段式卸载（蓝图 §3.7）：先停用（摘除贡献，数据孤儿保全），再解除登记；
+   * `clearData` 显式为真时才删盘上产物，默认保留（永不静默硬删）。
+   */
+  public async uninstall(
+    id: string,
+    options: { clearData?: boolean } = {}
+  ): Promise<DesktopAgentModUninstallResult> {
+    await this.packStore.setEnabled(id, false)
+    this.agentModRuntime.deactivate(id)
+    return this.packStore.uninstall(id, options)
   }
 
   /**

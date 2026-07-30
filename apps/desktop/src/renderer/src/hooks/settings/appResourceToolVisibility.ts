@@ -1,4 +1,8 @@
-import type { AppResourcePluginCatalog, AppResourcePluginId } from '@velaros/ipc'
+import type {
+  AppResourcePluginCatalog,
+  AppResourcePluginId,
+  BundledAppResourcePluginId,
+} from '@velaros/ipc'
 
 const ResourceToolNamesByPlugin = {
   codegraph: ['code_graph'],
@@ -15,7 +19,7 @@ const ResourceToolNamesByPlugin = {
   whisper: [],
   'airjelly-injector': [],
   'web-agent-bridge': [],
-} as const satisfies Record<AppResourcePluginId, readonly string[]>
+} as const satisfies Record<BundledAppResourcePluginId, readonly string[]>
 
 export const AllAppResourceToolNames = Object.values(ResourceToolNamesByPlugin).flat()
 

@@ -485,3 +485,22 @@ export interface SystemInstallModResult {
   packId: string
   reloadRequired: boolean
 }
+
+export interface SystemUninstallModRequest {
+  id: string
+  /**
+   * 两段式卸载第二段的数据裁决（蓝图 §3.7）：默认 false = 解除登记但保留盘上产物；
+   * 用户显式确认清理才置 true 删除产物。永不静默硬删。
+   */
+  clearData?: boolean
+}
+
+export interface SystemUninstallModResult {
+  id: string
+  /** 是否保留了盘上产物（clearData=false 时为真）。 */
+  preserved: boolean
+}
+
+export interface SystemRollbackModRequest {
+  id: string
+}

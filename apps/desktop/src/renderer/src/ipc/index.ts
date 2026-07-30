@@ -362,6 +362,8 @@ export const rendererIpc = {
     setModEnabled: (request) => invokeIpc(IpcChannel.System_SetModEnabled, request),
     installModFromDirectory: (request?) =>
       invokeIpc(IpcChannel.System_InstallModFromDirectory, request ?? {}),
+    uninstallMod: (request) => invokeIpc(IpcChannel.System_UninstallMod, request),
+    rollbackMod: (request) => invokeIpc(IpcChannel.System_RollbackMod, request),
     invokeModCapability: (request) => invokeIpc(IpcChannel.System_InvokeModCapability, request),
     installAppResourcePlugin: (request) =>
       invokeIpc(IpcChannel.System_InstallAppResourcePlugin, request),

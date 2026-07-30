@@ -15,6 +15,10 @@ export interface ModSettingsViewModel {
   refresh: () => void
   installFromDirectory: () => void
   setEnabled: (id: string, enabled: boolean) => void
+  /** 两段式卸载第二段（§3.7）：clearData=false 保留数据，=true 清数据。 */
+  uninstall: (id: string, clearData: boolean) => void
+  /** 回滚到前一版本（版本化寻址保留的版本目录切回活跃）。 */
+  rollback: (id: string) => void
 }
 
 /**
@@ -84,5 +88,53 @@ export function useModSettings(): ModSettingsViewModel {
       .finally(() => setBusy(false))
   })
 
-  return { overview, busy, message, refresh, installFromDirectory, setEnabled }
+  const uninstall = useMemoizedFn((id: string, clearData: boolean): void => {
+    setBusy(true)
+    void rendererIpc.settings
+      .uninstallMod({ id, clearData })
+      .then(async (result) => {
+        if (!result.ok) {
+          setMessage(result.error.message)
+          return
+        }
+        setMessage(
+          result.data.preserved
+            ? t('settings.modsUninstalledPreserved', { id })
+            : t('settings.modsUninstalledCleared', { id })
+        )
+        await load()
+      })
+      .finally(() => setBusy(false))
+  })
+
+  const rollback = useMemoizedFn((id: string): void => {
+    setBusy(true)
+    void rendererIpc.settings
+      .rollbackMod({ id })
+      .then(async (result) => {
+        if (!result.ok) {
+          setMessage(result.error.message)
+          return
+        }
+        const rolledBack = t('settings.modsRolledBack', { id })
+        setMessage(
+          result.data.reloadRequired
+            ? `${rolledBack} ${t('settings.modsReloadRequired')}`
+            : rolledBack
+        )
+        await load()
+      })
+      .finally(() => setBusy(false))
+  })
+
+  return {
+    overview,
+    busy,
+    message,
+    refresh,
+    installFromDirectory,
+    setEnabled,
+    uninstall,
+    rollback,
+  }
 }

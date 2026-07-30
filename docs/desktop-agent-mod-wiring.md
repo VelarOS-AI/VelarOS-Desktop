@@ -299,3 +299,75 @@ customAgentFileStore                   // 来源③：storage/agents/*.md（用�
 自定义 agent 市场（`CustomAgentMarketClient` / 市场页 / manifest 校验链）**原样保留**，与技能市场同批次
 （蓝图 §8.4「插件市场 → 唯一安装器」那一行）随 P5 后续波处理。文件式 agent 的 `base` 仍只认内置类型：
 让本地文件 agent 继承 mod 类型会造出「停用 mod 就废掉用户手写 agent」的跨来源依赖，本刀不开这个口子。
+
+## 十、唯一 mod 安装器（P5 三波，蓝图 §8.4 收敛表第三行 + §3.4 v4）
+
+**判决**：mod 的**发现 / 校验 / 解析 / 安装 / 卸载 / 回滚**单一 owner，落在
+`storage/kernel/AgentModPackStore.ts`（storage 层唯一持 `node:fs` 的地方）。蓝图 §3.4 v4 说「版本化寻址
++ 签名验签 + 回滚 + 闭集开放化随拆浏览器仓先行」——本刀把这四件补齐。
+
+### 10.1 生命周期（discover → validate → resolve → install → uninstall/rollback）
+
+| 面 | 落法 |
+| --- | --- |
+| **discover** | `list()` 合成三源：① **managed 安装**（版本化寻址 `storage/mods/<id>/<version>/`，活跃版本住注册表）② **legacy 平铺**（`<id>/velaros.mod.json`，registry v1 遗留照读）③ **external 登记**（local-dev 原地目录）。bundled 走构建图不经安装器（§三）。 |
+| **validate** | 信封身份（module 节 id/version）+ **签名门**（见 10.2）；engines / 工具名唯一 / 冲突拒载归领域 Loader（`assembleAgentMods`），安装器只做落盘前的身份与签名校验。 |
+| **resolve** | 平铺 + 冲突拒载归 Loader；安装器侧对同 id 让位给 external（用户手写的赢，与技能/agent 轴一字不差）。 |
+| **install** | `installStagedPack(dir)`：读身份 → 签名门 → 复制到 `<id>/<version>/` → 注册表记活跃版本（前一版本进 `previousVersion` 供回滚，更早版本清掉只留一档窗口）。**下载不在本层**：市场客户端把「下载→解压好的暂存目录」交进来，storage 层只管落盘。 |
+| **uninstall** | 两段式（§3.7）：第一段停用（`setEnabled(id,false)`，摘贡献、数据孤儿保全）；第二段 `uninstall(id,{clearData})`——`false` 解除登记但**保留盘上产物**，`true` 才删。**永不静默硬删**。 |
+| **rollback** | `rollback(id)`：活跃版本切回 `previousVersion`（目录已保留），当前版本降为可再回滚档。 |
+
+### 10.2 签名是安全门（Ed25519，挪用邀请码密码学基建）
+
+- **验签器** `storage/kernel/ModSignature.ts` 是**纯模块**（只吃字节与摘要，绝不碰 `node:fs`——文件访问是
+  storage 层职责）。密码学基建挪用 `main/account/CloudOfflineRuntime.ts` 那份：`node:crypto` 的 Ed25519
+  单发验签、规范化 JSON 载荷、SPKI 公钥。
+- **信任锚是内置公钥闭集**（`TrustedModSigningKeys`）：与租约的 TOFU 不同，mod 签名密钥不在闭集里一律拒
+  ——「谁能给 marketplace-signed 背书」必须随包钉死，不能由产物自证。私钥住签发侧
+  `scripts/tools/.invite-signing-key.pem`（与邀请码同一把）；签名脚本 `scripts/tools/signMod.mjs`。
+- **签名 sidecar** `velaros.mod.sig.json`：`{ payload:{modId,version,artifactDigest}, attestation:{algorithm,keyId,publicKeySpki,signature} }`。
+  产物摘要 = 对除 sidecar 外每个文件按 POSIX 相对路径排序逐行 `<path>\n<sha256 b64url>`，拼接再 sha256
+  ——签名钉在「这个 mod / 这个版本 / 这份产物」三元组上，防跨包与降版本重放。
+- **门在哪生效**：① **安装期**——声明 `marketplace-signed` 的暂存目录验签不过即抛 `SECURITY` **拒装**，不静默
+  降级为 local-dev；② **list 期复验**——盘上产物可能被装后篡改，`list()` 对 marketplace-signed 复验，失败即
+  **排除出可加载清单**并在 `listQuarantine()` 登记可读原因（`ModService.getOverview` 把它并成 rejected 视图，
+  非静默）。`bundled-official` / `local-dev` 不设签名门。
+- **宿主信任门开闸**：`AgentModRuntime.allowedTrustLevels` 从只放 `bundled-official` 扩为三级全放
+  ——签名门的实处在安装器，宿主门只校验信任级枚举合法。
+
+### 10.3 版本化寻址与回滚落盘
+
+managed 安装的盘上结构从 latest-only 的 `mods/<id>/` 改为 `mods/<id>/<version>/`；活跃版本由注册表
+（v2）的 `installed[id].activeVersion` 寻址，`previousVersion` 保留一档回滚窗口。注册表 v2
+（`{ disabled, external, installed }`）对 v1（`{ disabled, external }`）**宽容读回落空 installed**，不需要迁移器改盘。
+
+### 10.4 闭集开放化（AppResourcePluginId）
+
+`AppResourcePluginId` 从固定 7 值闭集联合改为**开放 `string`**；随包已知那批收进
+`BundledAppResourcePluginId` 联合，描述符 / 目录 / 文案映射对**已知子集**保持穷举
+（`Record<string,…> satisfies Record<BundledAppResourcePluginId,…>`：变量类型供开放 id 索引，satisfies
+保漏一个即红），故旧 7 id 逐一仍可解析。`isAppResourcePluginId` 从成员判定改为**形态门**（开放），
+`isBundledAppResourcePluginId` 留成员判定。
+
+### 10.5 三旧通道的处置（各自去留）
+
+| 通道 | 现状 | 本刀处置 |
+| --- | --- | --- |
+| **插件市场 / AppResourcePlugin**（原生二进制资源，tar.gz，SHA-256，云鉴权，闭集 7 id） | 无版本寻址 / 无签名 / 无回滚 / 无卸载 | **id 闭集开放化**落地（10.4）；签名 / 版本 / 回滚机制在唯一安装器就位，二进制安装器并入统一机制列**残余**（P1）。 |
+| **技能市场** `SkillMarketClient`（住只读 Platform 包） | 单 md + 可选 sha256，装成 local-file 技能 | 运行态已在首刀收敛为轴；市场安装入口改走唯一安装器（产物转 mod 信封分发）列**残余**——客户端在只读仓，需 Platform 开导出面。 |
+| **自定义 agent 市场** `CustomAgentMarketClient`（本仓） | 单 md + 可选 sha256，无版本 | 运行态已在二波收敛为轴；市场安装入口改走唯一安装器列**残余**。 |
+
+**收敛铁律（沿用 §8.4）**：收敛的是机制（一格式 / 一安装器 / 一注册表 / 一生命周期），**不是用户心智**
+——市场页 / 技能页照旧按领域分视图，普通用户不被强加「mod」两个字。
+
+### 10.6 IPC 与设置页
+
+新增 `System_UninstallMod` / `System_RollbackMod` 两条通道（四处登记同步：`channels.ts` / `contracts.ts`
+/ `system/Ipc.ts` 主处理 / `renderer/ipc` 绑定）。`ModsSettingsSection`（debugOnly 开发者视图）每行加
+「回滚 / 卸载(保留数据) / 卸载并清除数据」三个入口——两段式卸载的「清数据」是**显式的第二个动作**。
+
+### 10.7 门
+
+构造级探针 `scripts/checks/modInstaller.mjs`（`check:mod-installer`，零 Electron 全注入，bun 直驱 TS）：
+签名有效装得进 / 缺签名拒装 + 诊断 / 装后篡改隔离 / 版本化寻址 / 回滚 / 两段式卸载保数据 vs 清数据 /
+local-dev 免签名 / 闭集开放化后旧 7 id 仍可解析，共 15 断言。零真机——签名验签构造级验，真实产物上架是运维。

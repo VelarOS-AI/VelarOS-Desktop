@@ -137,6 +137,20 @@ class SystemIpc extends IpcEndpoint {
       const result = await this.modService.installFromDirectory(directory)
       return { packId: result.pack.id, reloadRequired: result.reloadRequired }
     })
+    this.handleResult(IpcChannel.System_UninstallMod, async (_event, request) => {
+      if (!isString(request?.id) || isBlank(request.id)) {
+        throw new AppError('VALIDATION', 'Mod id is required')
+      }
+      // 两段式卸载第二段（§3.7）：clearData 显式为真才删产物，默认保留。
+      return this.modService.uninstall(request.id, { clearData: isTrue(request.clearData) })
+    })
+    this.handleResult(IpcChannel.System_RollbackMod, async (_event, request) => {
+      if (!isString(request?.id) || isBlank(request.id)) {
+        throw new AppError('VALIDATION', 'Mod id is required')
+      }
+      const result = await this.modService.rollback(request.id)
+      return { packId: result.pack.id, reloadRequired: result.reloadRequired }
+    })
     // 壳 UI 贡献的 `invoke-capability` 出口（蓝图 10.4）：判定链整条在
     // `invokeModCapability` 里，本处只做 IPC 边界的形状校验——把判定拆到两处，
     // 「默认 deny」就会有两个版本。

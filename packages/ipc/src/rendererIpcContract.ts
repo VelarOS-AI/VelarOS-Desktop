@@ -246,8 +246,11 @@ import type {
   SystemInstallModFromDirectoryRequest,
   SystemInstallModResult,
   SystemModOverview,
+  SystemRollbackModRequest,
   SystemSetModEnabledRequest,
   SystemSetModEnabledResult,
+  SystemUninstallModRequest,
+  SystemUninstallModResult,
 } from './desktopSystemContracts'
 import type {
   ExternalAgentBridgeDeviceRequest,
@@ -589,6 +592,10 @@ export interface RendererIpcMethodTable {
   installModFromDirectory: (
     request?: SystemInstallModFromDirectoryRequest
   ) => Promise<Result<SystemInstallModResult>>
+  /** 两段式卸载第二段（§3.7）：clearData=false 保留产物、=true 删除。 */
+  uninstallMod: (request: SystemUninstallModRequest) => Promise<Result<SystemUninstallModResult>>
+  /** 回滚到前一版本（保留的版本目录切回活跃）。 */
+  rollbackMod: (request: SystemRollbackModRequest) => Promise<Result<SystemInstallModResult>>
   /**
    * 壳 UI 贡献的能力调用出口（蓝图 10.4 `invoke-capability`）。
    *
@@ -1068,6 +1075,8 @@ export interface RendererIpcApi {
     | 'listMods'
     | 'setModEnabled'
     | 'installModFromDirectory'
+    | 'uninstallMod'
+    | 'rollbackMod'
     | 'invokeModCapability'
     | 'installAppResourcePlugin'
     | 'setAppResourcePluginEnabled'
