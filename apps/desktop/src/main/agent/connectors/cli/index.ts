@@ -8,8 +8,6 @@ export type {
   CliCommandRequest,
   CliCommandResult,
   CliConnectorDefinition,
-  CliConnectorSetup,
-  CliConnectorSetupCommand,
   CliConnectorSetupStep,
   CliProbeResult,
   CliProbeStatus,

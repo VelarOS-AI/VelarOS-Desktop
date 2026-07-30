@@ -17,7 +17,7 @@ export interface CliConnectorProbe {
 }
 
 /** 安装或鉴权引导里的一条可执行命令。 */
-export interface CliConnectorSetupCommand {
+interface CliConnectorSetupCommand {
   label: string
   command: string
   /** 仅在这些平台展示（process.platform 值：darwin / win32 / linux）。 */
@@ -34,7 +34,7 @@ export interface CliConnectorSetupStep {
 }
 
 /** CLI 的安装与鉴权引导。探针失败时原样返回给 agent，用于自愈式补齐。 */
-export interface CliConnectorSetup {
+interface CliConnectorSetup {
   install?: CliConnectorSetupStep
   auth?: CliConnectorSetupStep
 }
