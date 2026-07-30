@@ -108,8 +108,11 @@ class ChatIpc extends IpcEndpoint {
 
     this.handleResult(
       IpcChannel.Execution_HasPendingInteraction,
-      async (_event, payload: ExecutionHasPendingInteractionRequest) =>
-        this.chatService.handleHasPendingInteraction(payload)
+      async (event, payload: ExecutionHasPendingInteractionRequest) =>
+        this.chatService.handleHasPendingInteraction(
+          payload,
+          toNullable(BrowserWindow.fromWebContents(event.sender))
+        )
     )
 
     this.handleResult(

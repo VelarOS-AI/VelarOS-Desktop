@@ -35,6 +35,9 @@ const ScheduledTaskSpaceSchema = z.enum(WorkspaceSpaceKindValues)
 const ReasoningLevelSchema = z.enum(ReasoningLevelValues)
 const PromptFeaturesSchema = z.array(RequiredStringSchema).optional()
 const ExternalAgentDeviceRequestSchema = z.looseObject({ scope: z.literal('device') })
+const AgentEngineProbeRequestSchema = z.looseObject({
+  engineId: z.enum(['claude-code', 'codex']),
+})
 const RealtimeAudioProviderConfigSchema = z.looseObject({
   baseURL: z.string().max(2_048),
   model: z.string().max(300),
@@ -410,6 +413,7 @@ const CloudSupportChatRequestSchema = z.looseObject({
 })
 
 const IpcRequestArgSchemas = {
+  [IpcChannel.AgentEngine_Probe]: single(AgentEngineProbeRequestSchema),
   [IpcChannel.App_CheckForUpdates]: EmptyArgsSchema,
   [IpcChannel.App_DownloadUpdate]: EmptyArgsSchema,
   [IpcChannel.App_RestartToUpdate]: EmptyArgsSchema,
