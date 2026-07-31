@@ -14,7 +14,7 @@ const LegacyCoreCapabilityImportPattern =
 const CoreTypesImportBlockPattern =
   /import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+['"]@velaros-ai\/core\/types['"]/gu
 const ExtractedCapabilityTypePattern =
-  /\b(?:BrowserActionPolicyConfig|BrowserAutomationMode|WorkspaceGitRemoteActionOptions|WorkspaceRootEntry|WorkspaceCheckpointDiffFailure|WorkspaceCheckpointFileDiff|WorkspaceCheckpointRestoreFailure|WorkspaceCheckpointSnapshot|SystemCaptureWorkspaceCheckpoint(?:Request|Result)|SystemDeleteWorkspaceCheckpointRequest|SystemDiffWorkspaceCheckpoint(?:Request|Result)|SystemRestoreWorkspaceCheckpoint(?:Request|Result)|ChatWorkspaceCrew\w+)\b/u
+  /\b(?:BrowserActionPolicyConfig|BrowserAutomationMode|WorkspaceGitRemoteActionOptions|WorkspaceRootEntry|WorkspaceCheckpointDiffFailure|WorkspaceCheckpointFileDiff|WorkspaceCheckpointRestoreFailure|WorkspaceCheckpointSnapshot|SystemCaptureWorkspaceCheckpoint(?:Request|Result)|SystemDeleteWorkspaceCheckpointRequest|SystemDiffWorkspaceCheckpoint(?:Request|Result)|SystemRestoreWorkspaceCheckpoint(?:Request|Result)|ChatBrowserPreview\w+)\b/u
 const AgentRuntimeImportBlockPattern =
   /import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+['"]@velaros-ai\/agent(?:\/[^'"]*)?['"]/gu
 const ExtractedBrowserRuntimeSemanticPattern =
