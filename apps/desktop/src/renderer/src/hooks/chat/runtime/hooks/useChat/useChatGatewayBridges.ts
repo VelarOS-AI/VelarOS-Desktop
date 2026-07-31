@@ -143,7 +143,7 @@ export function useChatGatewayBridges({
     void syncSelectedWorkspaceContextForSpace(target, rendererIpc.workspace)
   })
 
-  const handleHookSendTask = useMemoizedFn((event: ChatHookSendTaskEvent): void => {
+  const handleHookSendTask = useMemoizedFn(async (event: ChatHookSendTaskEvent): Promise<void> => {
     const messageText = event.message.trim()
     if (isBlank(messageText)) return
     let targetSession = resolveHookTargetMemberSession(getChatState(), event)
