@@ -111,8 +111,16 @@ export function useChatDiskHydrateEffect(defaultRunStrategy: ThinkingDepth): boo
       markChatStartup('chat-disk-hydrate:started')
       // folder 注册表是 folder 元数据唯一落盘真值；缺失时 restore 内部回退成员分组兜底。
       const registry = await loadFolderRegistryFromDisk()
+      const engineMemberSessionIds = new Set(
+        registry?.folders.flatMap((folder) =>
+          folder.executionBinding ? folder.memberSessionIds : []
+        ) ?? []
+      )
       markChatStartup('chat-folder-registry:loaded')
-      const startupState = await loadStartupSessionFromDisk(defaultRunStrategy)
+      const startupState = await loadStartupSessionFromDisk(
+        defaultRunStrategy,
+        engineMemberSessionIds
+      )
       if (!isDiskSessionHydrateGenerationActive(generation)) return
 
       if (startupState) {
@@ -132,7 +140,10 @@ export function useChatDiskHydrateEffect(defaultRunStrategy: ThinkingDepth): boo
         markChatStartup('chat-startup-session:committed-to-store')
       }
 
-      const diskState = await loadAllSessionsFromDisk(defaultRunStrategy)
+      const diskState = await loadAllSessionsFromDisk(
+        defaultRunStrategy,
+        engineMemberSessionIds
+      )
       if (!isDiskSessionHydrateGenerationActive(generation)) return
 
       if (!diskState) {

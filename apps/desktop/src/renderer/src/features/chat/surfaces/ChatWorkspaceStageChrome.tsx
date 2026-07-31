@@ -45,12 +45,14 @@ import { usePointerResize } from '@velaros-ai/ui/hooks/usePointerResize'
 import type { WorkspaceRootEntry } from '@velaros-ai/workspace/contracts'
 
 import { type WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'
-import { hasWorkspaceSpaceToolScope } from '@components/business/workspace/workspaceSpaceDescriptors'
 import {
   getWorkerThreadStatusLabel,
   resolveWorkerThreadSummaryTone,
 } from '@components/chat/conversation/worker-threads/workerThreadPresentation.pure'
-import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
+import {
+  useRendererPreferences,
+  useSystemConfig,
+} from '@hooks/app/provider/AppConfigProvider'
 import type { ChatMessage, ChatWorkerThread } from '@hooks/chat'
 import { useChatStore } from '@hooks/chat/runtime/models/chatStore'
 import { useEventListener } from '@hooks/generic'
@@ -343,6 +345,7 @@ export function ChatWorkspaceStageChrome({
   workspaceRootPath = null,
 }: ChatWorkspaceStageChromeProps): ReactElement {
   const { debugFeaturesEnabled } = useRendererPreferences()
+  const { advancedRuntime } = useSystemConfig()
   const { t } = useI18n()
   const shellIntentPorts = useShellIntentPorts()
   const [topBarControlsHost, setTopBarControlsHost] = useState<Nullable<HTMLElement>>(null)
@@ -459,7 +462,7 @@ export function ChatWorkspaceStageChrome({
         ?.executionBinding ?? null
   )
   const hasEngineSession =
-    hasWorkspaceSpaceToolScope(activeWorkspaceSpace, 'engine') && !!engineBinding
+    advancedRuntime.config.agentEnginesEnabled && !!engineBinding
   const hasProjectStage = !!workspaceRootPath && !hasGameStage && !hasEngineSession
   const workspaceStageKey = `${sessionId}:${activeWorkspaceSpace}:${workspaceRootPath ?? 'system'}`
   // 工具卡走 ToolRenderRegistry（不进三轴注册表），在这里跟着同一份快照同步：mod 启停后
@@ -733,6 +736,7 @@ export function ChatWorkspaceStageChrome({
     hasEngineSession && engineBinding ? (
       <div className={styles.engineChatRail}>
         <EngineReadinessCard
+          key={engineBinding.engineId}
           engineId={engineBinding.engineId}
           workspaceRoot={engineBinding.workspaceRoot}
         />

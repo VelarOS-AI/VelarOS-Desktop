@@ -5,7 +5,6 @@ import type {
   ExecutionPendingInteractionSnapshot,
 } from '@velaros-ai/core/types'
 
-import { hasWorkspaceSpaceToolScope } from '@components/business/workspace/workspaceSpaceDescriptors'
 import {
   applyRestoredPendingInteraction,
   clearRestoredPendingInteraction,
@@ -14,6 +13,8 @@ import {
 import { rendererIpc } from '@/ipc'
 
 import type { ChatSession } from '../models/chatTypes'
+
+const NoEngineSessions: ReadonlySet<string> = new Set()
 
 async function readPendingInteractionFromMain(
   sessionId: string,
@@ -32,12 +33,14 @@ async function readPendingInteractionFromMain(
 
 // member=session：会话即工作区，直接对该成员会话对账等待交互态。
 export async function reconcileSessionPendingInteractionWithMain(
-  session: ChatSession
+  session: ChatSession,
+  engineMemberSessionIds: ReadonlySet<string> = NoEngineSessions
 ): Promise<ChatSession> {
   const persistedInteraction = sessionNeedsPendingInteractionReconcile(session)
   // WAL 可能已落审批、renderer 确认帧却尚未发出就崩溃。引擎空间在恢复时主动查一次；
-  // 这里只决定“要不要查”，执行体判定仍由主进程 folders.json 权威完成。
-  const shouldProbeEngineWal = hasWorkspaceSpaceToolScope(session.space, 'engine')
+  // renderer 只用同一份 folder 绑定决定“要不要查”，执行体判定仍由主进程 folders.json 权威完成。
+  // space 可能是旧值或未知扩展值，绝不能参与执行体分流，也不应让水合流程因查表抛错。
+  const shouldProbeEngineWal = engineMemberSessionIds.has(session.id)
   if (!persistedInteraction && !shouldProbeEngineWal) return session
 
   const kind: ExecutionPendingInteractionKind =
@@ -52,7 +55,12 @@ export async function reconcileSessionPendingInteractionWithMain(
 }
 
 export async function reconcileSessionsPendingInteractionWithMain(
-  sessions: ChatSession[]
+  sessions: ChatSession[],
+  engineMemberSessionIds: ReadonlySet<string> = NoEngineSessions
 ): Promise<ChatSession[]> {
-  return Promise.all(sessions.map((session) => reconcileSessionPendingInteractionWithMain(session)))
+  return Promise.all(
+    sessions.map((session) =>
+      reconcileSessionPendingInteractionWithMain(session, engineMemberSessionIds)
+    )
+  )
 }

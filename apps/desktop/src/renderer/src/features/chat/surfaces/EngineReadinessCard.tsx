@@ -1,4 +1,4 @@
-import { type ReactElement, useCallback, useEffect, useState } from 'react'
+import { type ReactElement, useCallback, useEffect, useRef, useState } from 'react'
 import {
   CheckCircleIcon,
   DownloadSimpleIcon,
@@ -27,25 +27,31 @@ export function EngineReadinessCard({
   const { t } = useI18n()
   const [report, setReport] = useState<Nullable<AgentEngineProbeReport>>(null)
   const [loading, setLoading] = useState(true)
+  const activeProbeRef = useRef<Nullable<AbortController>>(null)
 
   const probe = useCallback(async (): Promise<void> => {
+    activeProbeRef.current?.abort()
+    const controller = new AbortController()
+    activeProbeRef.current = controller
     setLoading(true)
-    const result = await rendererIpc.chat.agentEngine.probeAgentEngine(engineId)
-    setReport(result.ok ? result.data : null)
-    setLoading(false)
+    try {
+      const result = await rendererIpc.chat.agentEngine.probeAgentEngine(engineId)
+      if (controller.signal.aborted) return
+      setReport(result.ok ? result.data : null)
+    } catch {
+      if (controller.signal.aborted) return
+      setReport(null)
+    } finally {
+      if (!controller.signal.aborted) setLoading(false)
+    }
   }, [engineId])
 
   useEffect(() => {
-    let active = true
-    void rendererIpc.chat.agentEngine.probeAgentEngine(engineId).then((result) => {
-      if (!active) return
-      setReport(result.ok ? result.data : null)
-      setLoading(false)
-    })
+    void probe()
     return () => {
-      active = false
+      activeProbeRef.current?.abort()
     }
-  }, [engineId])
+  }, [probe])
 
   if (loading)
     return (

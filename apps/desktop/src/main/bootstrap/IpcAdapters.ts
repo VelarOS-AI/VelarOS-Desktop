@@ -55,7 +55,11 @@ const IpcDefinitions = [
   },
   {
     id: 'agent-engine',
-    create: (services): IpcAdapter => new AgentEngineIpc(services.engineSessionService),
+    create: (services): IpcAdapter =>
+      new AgentEngineIpc(
+        services.engineSessionService,
+        () => services.configService.systemConfig.advancedRuntime.agentEnginesEnabled
+      ),
   },
   {
     id: 'external-agent',

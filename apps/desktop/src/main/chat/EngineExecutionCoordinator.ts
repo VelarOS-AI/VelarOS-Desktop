@@ -14,18 +14,46 @@ import type { BrowserWindow } from 'electron'
 
 import {
   type EngineSessionService,
-  type EngineStreamItem,
   getEngineSessionService,
-} from '../agent/engines'
+} from '../agent/engines/EngineSessionService'
+import type { EngineStreamItem } from '../agent/engines/types'
 
-import { ChatStreamBridge } from './StreamBridge'
+import type { ChatStreamBridge } from './StreamBridge'
 
 export type EngineExecutionBinding = NonNullable<ChatFolderRegistryEntry['executionBinding']>
+export type EngineStreamBridge = Pick<
+  ChatStreamBridge,
+  'handleEvent' | 'handleExecutionState'
+>
+export type EngineStreamBridgeFactory = (
+  window: BrowserWindow,
+  sourceSessionId: string
+) => EngineStreamBridge
 
 interface ActiveEngineRun {
-  bridge: ChatStreamBridge
+  bridge: EngineStreamBridge
   abortController: AbortController
   promise: Promise<void>
+}
+
+export interface EngineBoundSessionRegistry {
+  listEngineMemberSessionIds(): Promise<string[]>
+}
+
+/**
+ * 启用门关闭/启动清场共用的收敛事务。枚举失败时仍先终止已知活跃 driver，再把权威源错误上抛。
+ */
+export async function convergeDisabledEngineRuntime(
+  registry: EngineBoundSessionRegistry,
+  coordinator: EngineExecutionCoordinator
+): Promise<void> {
+  try {
+    const boundSessionIds = await registry.listEngineMemberSessionIds()
+    await coordinator.disable(boundSessionIds)
+  } catch (error) {
+    await coordinator.disable()
+    throw error
+  }
 }
 
 export class EngineExecutionCoordinator {
@@ -34,7 +62,8 @@ export class EngineExecutionCoordinator {
 
   constructor(
     private readonly service: EngineSessionService = getEngineSessionService(),
-    private readonly isEnabled: () => boolean = () => false
+    private readonly isEnabled: () => boolean = () => false,
+    private readonly createStreamBridge?: EngineStreamBridgeFactory
   ) {}
 
   public async run(
@@ -51,7 +80,7 @@ export class EngineExecutionCoordinator {
       throw new AppError('CONFLICT', '该引擎会话已有一轮在执行。')
 
     const abortController = new AbortController()
-    const bridge = new ChatStreamBridge({ window, sourceSessionId: input.sessionId })
+    const bridge = this.requireStreamBridge(window, input.sessionId)
     const active: ActiveEngineRun = {
       bridge,
       abortController,
@@ -84,7 +113,7 @@ export class EngineExecutionCoordinator {
       if (!orphaned || this.activeRuns.has(sessionId)) return
 
       const abortController = new AbortController()
-      const bridge = new ChatStreamBridge({ window, sourceSessionId: sessionId })
+      const bridge = this.requireStreamBridge(window, sessionId)
       const active: ActiveEngineRun = {
         bridge,
         abortController,
@@ -201,7 +230,7 @@ export class EngineExecutionCoordinator {
   }
 
   private async consumeRun(
-    bridge: ChatStreamBridge,
+    bridge: EngineStreamBridge,
     input: {
       sessionId: string
       binding: EngineExecutionBinding
@@ -244,7 +273,7 @@ export class EngineExecutionCoordinator {
   }
 
   private async consumeReattach(
-    bridge: ChatStreamBridge,
+    bridge: EngineStreamBridge,
     sessionId: string,
     binding: EngineExecutionBinding,
     abortController: AbortController
@@ -287,7 +316,7 @@ export class EngineExecutionCoordinator {
   }
 
   private bridgeItem(
-    bridge: ChatStreamBridge,
+    bridge: EngineStreamBridge,
     sessionId: string,
     item: EngineStreamItem
   ): void {
@@ -306,5 +335,14 @@ export class EngineExecutionCoordinator {
 
   private approvalMessage(title: string, detail: Nullable<string>): string {
     return detail ? `${title}\n\n${detail}` : title
+  }
+
+  private requireStreamBridge(
+    window: BrowserWindow,
+    sourceSessionId: string
+  ): EngineStreamBridge {
+    if (!this.createStreamBridge)
+      throw new AppError('INVARIANT', 'EngineExecutionCoordinator 缺少 chat stream bridge factory。')
+    return this.createStreamBridge(window, sourceSessionId)
   }
 }

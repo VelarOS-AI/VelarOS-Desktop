@@ -1,20 +1,36 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 
-import type { ChatFolderRegistrySnapshot } from '@velaros-ai/core/types'
+import { chatStreamProtocol } from '@velaros-ai/agent'
+import type {
+  ChatFolderRegistrySnapshot,
+  ChatStreamEvent,
+  StreamStatePayload,
+} from '@velaros-ai/core/types'
+import type { BrowserWindow } from 'electron'
 
 import {
   CLAUDE_CODE_ENGINE,
   CODEX_ENGINE,
 } from '../../../../../apps/desktop/src/main/agent/engines/descriptors'
+import type { EngineDriver } from '../../../../../apps/desktop/src/main/agent/engines/EngineDriver'
 import {
   EngineSessionLedger,
   type EngineTurnWalStore,
 } from '../../../../../apps/desktop/src/main/agent/engines/EngineSessionLedger'
 import { EngineSessionService } from '../../../../../apps/desktop/src/main/agent/engines/EngineSessionService'
+import type {
+  EngineStreamItem,
+  EngineTurnRequest,
+} from '../../../../../apps/desktop/src/main/agent/engines/types'
+import {
+  convergeDisabledEngineRuntime,
+  EngineExecutionCoordinator,
+  type EngineStreamBridge,
+} from '../../../../../apps/desktop/src/main/chat/EngineExecutionCoordinator'
 import { ChatFolderRegistryStore } from '../../../../../apps/desktop/src/main/storage/chat/FolderRegistryStore'
 
 class MemoryWalStore implements EngineTurnWalStore {
@@ -34,6 +50,44 @@ class MemoryWalStore implements EngineTurnWalStore {
 
   public async remove(sessionId: string): Promise<void> {
     this.lines.delete(sessionId)
+  }
+}
+
+function createFakeDriver(
+  startTurn: (request: EngineTurnRequest) => AsyncIterable<EngineStreamItem>
+): EngineDriver {
+  return {
+    engineId: 'codex',
+    startTurn,
+    async approve() {},
+    async cancel() {},
+    async close() {},
+    async *reattach() {},
+  } as unknown as EngineDriver
+}
+
+async function waitUntil(assertion: () => Promise<boolean>): Promise<void> {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    if (await assertion()) return
+    await new Promise<void>((resolve) => setTimeout(resolve, 1))
+  }
+  assert.fail('condition did not become true before timeout')
+}
+
+function createRecordingStreamBridge(events: ChatStreamEvent[]): EngineStreamBridge {
+  return {
+    handleEvent() {},
+    handleExecutionState(payload: StreamStatePayload) {
+      events.push(
+        ...(chatStreamProtocol.isTerminalRuntimeKind(payload.kind)
+          ? chatStreamProtocol.materializeRuntimeEvents(payload, (error) => ({
+              code: error.code ?? 'UNKNOWN',
+              message: error.message,
+              context: error.context,
+            }))
+          : chatStreamProtocol.mapExecutionState(payload))
+      )
+    },
   }
 }
 
@@ -70,7 +124,47 @@ void describe('external agent engine contracts', () => {
     )
   })
 
-  void test('persists approval before exposure and rebuilds only unfinished WAL state', async () => {
+  void test('persists approval before exposing it to the stream consumer', async () => {
+    const store = new MemoryWalStore()
+    const ledger = new EngineSessionLedger(store)
+    const sessionId = 'approval-order-session'
+    const service = new EngineSessionService(ledger, () =>
+      createFakeDriver(async function* (request) {
+        yield {
+          seq: 1,
+          kind: 'approval-request',
+          approval: {
+            approvalId: 'approval-before-exposure',
+            turnSeq: request.turnSeq,
+            kind: 'command-exec',
+            title: 'Run command',
+            detail: null,
+            payload: { command: 'pwd' },
+            requestedAt: 2,
+          },
+        }
+      })
+    )
+
+    let exposed = false
+    for await (const item of service.run({
+      velarSessionId: sessionId,
+      engineId: 'codex',
+      prompt: 'test',
+      workspaceRoot: process.cwd(),
+      signal: new AbortController().signal,
+    })) {
+      assert.equal('kind' in item && item.kind, 'approval-request')
+      assert.deepEqual(
+        (await ledger.listPendingApprovals(sessionId)).map((entry) => entry.approvalId),
+        ['approval-before-exposure']
+      )
+      exposed = true
+    }
+    assert.equal(exposed, true)
+  })
+
+  void test('rebuilds approvals only from unfinished WAL state', async () => {
     const store = new MemoryWalStore()
     const ledger = new EngineSessionLedger(store)
     const sessionId = 'engine-session'
@@ -161,6 +255,146 @@ void describe('external agent engine contracts', () => {
     const settled = await ledger.getTurn(sessionId, 1)
     assert.equal(settled?.state, 'aborted')
     assert.deepEqual(settled?.pendingApprovals, [])
+  })
+
+  void test('rejects coordinator runs while the engine gate is disabled', async () => {
+    let driverCreated = false
+    const service = new EngineSessionService(
+      new EngineSessionLedger(new MemoryWalStore()),
+      () => {
+        driverCreated = true
+        return createFakeDriver(async function* () {})
+      }
+    )
+    const coordinator = new EngineExecutionCoordinator(service, () => false)
+
+    await assert.rejects(
+      coordinator.run(
+        { isDestroyed: () => true } as unknown as BrowserWindow,
+        {
+          sessionId: 'disabled-engine-session',
+          binding: {
+            kind: 'engine',
+            engineId: 'codex',
+            workspaceRoot: process.cwd(),
+          },
+          prompt: 'must not run',
+        }
+      ),
+      /当前未启用/
+    )
+    assert.equal(driverCreated, false)
+  })
+
+  void test('gate disable enumerates folders, emits aborted terminal, settles WAL, and reruns startup cleanup', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'velaros-engine-disable-'))
+    const registryPath = join(directory, 'folders.json')
+    const registry = new ChatFolderRegistryStore(() => registryPath)
+    const sessionId = 'engine-disable-session'
+    const ledger = new EngineSessionLedger(new MemoryWalStore())
+    const service = new EngineSessionService(ledger, () =>
+      createFakeDriver(async function* (request) {
+        if (!request.signal.aborted)
+          await new Promise<void>((resolve) =>
+            request.signal.addEventListener('abort', () => resolve(), { once: true })
+          )
+      })
+    )
+    const streamEvents: ChatStreamEvent[] = []
+    const coordinator = new EngineExecutionCoordinator(
+      service,
+      () => true,
+      () => createRecordingStreamBridge(streamEvents)
+    )
+    const window = { id: 1, isDestroyed: () => true } as unknown as BrowserWindow
+
+    try {
+      await registry.save({
+        version: 1,
+        activeFolderId: 'engine-folder',
+        updatedAt: 1,
+        folders: [
+          {
+            id: 'engine-folder',
+            kind: 'chat',
+            title: 'Codex',
+            titleManuallyEdited: false,
+            isPinned: false,
+            sidebarOrder: null,
+            archivedAt: null,
+            archivedMembers: [],
+            surfaceScope: null,
+            executionBinding: {
+              kind: 'engine',
+              engineId: 'codex',
+              workspaceRoot: directory,
+            },
+            createdAt: 1,
+            updatedAt: 1,
+            memberSessionIds: [sessionId],
+            activeMemberSessionId: sessionId,
+          },
+        ],
+      })
+
+      const run = coordinator.run(window, {
+        sessionId,
+        binding: {
+          kind: 'engine',
+          engineId: 'codex',
+          workspaceRoot: directory,
+        },
+        prompt: 'wait until disabled',
+      })
+      await waitUntil(async () => (await ledger.findRunningTurn(sessionId))?.state === 'running')
+
+      await convergeDisabledEngineRuntime(registry, coordinator)
+      await run
+
+      const firstTurn = await ledger.getTurn(sessionId, 1)
+      assert.equal(firstTurn?.state, 'aborted')
+      assert.deepEqual(firstTurn?.pendingApprovals, [])
+
+      assert.equal(
+        streamEvents.some(
+          (event) =>
+            event.type === 'state' &&
+            event.payload.kind === 'aborted'
+        ),
+        true
+      )
+      assert.equal(
+        streamEvents.some((event) => event.type === 'end'),
+        true
+      )
+
+      await ledger.appendTurnStart({
+        velarSessionId: sessionId,
+        engineId: 'codex',
+        engineSessionId: 'orphaned-after-restart',
+        turnSeq: 2,
+        lastEventSeq: 3,
+        deliveredTextChars: 8,
+        pendingApprovals: [
+          {
+            approvalId: 'stale-after-restart',
+            turnSeq: 2,
+            kind: 'command-exec',
+            title: 'Stale',
+            detail: null,
+            payload: {},
+            requestedAt: 3,
+          },
+        ],
+        startedAt: 2,
+        state: 'orphaned',
+      })
+      await convergeDisabledEngineRuntime(registry, coordinator)
+      assert.equal((await ledger.getTurn(sessionId, 2))?.state, 'aborted')
+      assert.deepEqual((await ledger.getTurn(sessionId, 2))?.pendingApprovals, [])
+    } finally {
+      await rm(directory, { recursive: true, force: true })
+    }
   })
 
   void test('clears stale resolvers before reattach and aborts a turn with no native handle', async () => {
@@ -284,7 +518,143 @@ void describe('external agent engine contracts', () => {
             }),
           ])
         ),
-        /只能属于一个 folder/
+        /备份并修复/
+      )
+
+      const existingFolders = [
+        folder('solo-folder', ['solo-session']),
+        folder('engine-folder', ['engine-session'], {
+          kind: 'engine',
+          engineId: 'codex',
+          workspaceRoot: directory,
+        }),
+      ]
+      await assert.rejects(
+        store.save(
+          snapshot([
+            ...existingFolders,
+            folder('root-engine-folder', ['root-engine-session'], {
+              kind: 'engine',
+              engineId: 'codex',
+              workspaceRoot: '/',
+            }),
+          ])
+        ),
+        /不能是文件系统根目录或用户主目录/
+      )
+      await assert.rejects(
+        store.save(
+          snapshot([
+            ...existingFolders,
+            folder('home-engine-folder', ['home-engine-session'], {
+              kind: 'engine',
+              engineId: 'codex',
+              workspaceRoot: homedir(),
+            }),
+          ])
+        ),
+        /不能是文件系统根目录或用户主目录/
+      )
+      const fileRoot = join(directory, 'not-a-directory')
+      await writeFile(fileRoot, 'file', 'utf8')
+      await assert.rejects(
+        store.save(
+          snapshot([
+            ...existingFolders,
+            folder('file-engine-folder', ['file-engine-session'], {
+              kind: 'engine',
+              engineId: 'codex',
+              workspaceRoot: fileRoot,
+            }),
+          ])
+        ),
+        /必须是已存在的目录/
+      )
+      await assert.rejects(
+        store.save(
+          snapshot([
+            ...existingFolders,
+            folder('missing-engine-folder', ['missing-engine-session'], {
+              kind: 'engine',
+              engineId: 'codex',
+              workspaceRoot: join(directory, 'missing'),
+            }),
+          ])
+        ),
+        /不存在或不可访问/
+      )
+    } finally {
+      await rm(directory, { recursive: true, force: true })
+    }
+  })
+
+  void test('fails closed when an authoritative folder entry has an invalid execution binding', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'velaros-engine-invalid-binding-'))
+    const path = join(directory, 'folders.json')
+    const store = new ChatFolderRegistryStore(() => path)
+    const validSnapshot: ChatFolderRegistrySnapshot = {
+      version: 1,
+      activeFolderId: 'solo-folder',
+      updatedAt: 1,
+      folders: [
+        {
+          id: 'solo-folder',
+          kind: 'chat',
+          title: 'Solo',
+          titleManuallyEdited: false,
+          isPinned: false,
+          sidebarOrder: null,
+          archivedAt: null,
+          archivedMembers: [],
+          surfaceScope: null,
+          executionBinding: null,
+          createdAt: 1,
+          updatedAt: 1,
+          memberSessionIds: ['solo-session'],
+          activeMemberSessionId: 'solo-session',
+        },
+      ],
+    }
+
+    try {
+      await writeFile(
+        path,
+        JSON.stringify({
+          ...validSnapshot,
+          folders: [
+            ...validSnapshot.folders,
+            {
+              ...validSnapshot.folders[0],
+              id: 'invalid-engine-folder',
+              executionBinding: {
+                kind: 'engine',
+                engineId: 'unknown-engine',
+                workspaceRoot: directory,
+              },
+              memberSessionIds: ['invalid-engine-session'],
+              activeMemberSessionId: 'invalid-engine-session',
+            },
+          ],
+        }),
+        'utf8'
+      )
+
+      assert.deepEqual((await store.load())?.folders.map((folder) => folder.id), [
+        'solo-folder',
+      ])
+      await assert.rejects(
+        store.resolveExecutionBinding('solo-session'),
+        /非法 executionBinding/
+      )
+      assert.throws(
+        () => store.saveSync(validSnapshot),
+        /非法 executionBinding/
+      )
+
+      await writeFile(path, '{"version":1,"folders":', 'utf8')
+      await assert.rejects(
+        store.resolveExecutionBinding('solo-session'),
+        /folders\.json 无效/
       )
     } finally {
       await rm(directory, { recursive: true, force: true })

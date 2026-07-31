@@ -58,7 +58,11 @@ export class EngineSessionService {
   /** 正在跑的会话集合 = per-session 互斥（一次发送一次 run）。 */
   private readonly runningSessions = new Set<string>()
 
-  constructor(private readonly ledger: EngineSessionLedger = getEngineSessionLedger()) {}
+  constructor(
+    private readonly ledger: EngineSessionLedger = getEngineSessionLedger(),
+    private readonly createDriver: (engineId: EngineId) => EngineDriver = (engineId) =>
+      new EngineDriver(getEngineDescriptor(engineId))
+  ) {}
 
   /** 探测某引擎的就绪度。不需要会话，设置页与探针引导卡都走它。 */
   public probe(engineId: EngineId): Promise<EngineProbeReport> {
@@ -357,7 +361,7 @@ export class EngineSessionService {
       return existing
     }
 
-    const driver = new EngineDriver(getEngineDescriptor(engineId))
+    const driver = this.createDriver(engineId)
     this.drivers.set(velarSessionId, driver)
     return driver
   }

@@ -16,6 +16,7 @@ import { ChatLedgerMirror, SessionLedgerReadAssembler } from '../../chat/ledger'
 import { PureChatExecutionService } from '../../chat/PureChatExecutionService'
 import { ChatService } from '../../chat/Service'
 import { type SessionSearchService } from '../../chat/SessionSearchService'
+import { ChatStreamBridge } from '../../chat/StreamBridge'
 import { createBrowserCurrentPageSource } from '../../chat/turncontext/BrowserCurrentPageSource'
 import { ChatTurnContextFanIn } from '../../chat/turncontext/FanIn'
 import { createProjectRootsSource } from '../../chat/turncontext/ProjectRootsSource'
@@ -148,7 +149,9 @@ export function assembleChat(deps: {
   const engineSessionService = getEngineSessionService()
   const engineExecutionCoordinator = new EngineExecutionCoordinator(
     engineSessionService,
-    () => configService.systemConfig.advancedRuntime.agentEnginesEnabled
+    () => configService.systemConfig.advancedRuntime.agentEnginesEnabled,
+    (window, sourceSessionId) =>
+      new ChatStreamBridge({ window, sourceSessionId })
   )
   const chatService = new ChatService(
     executionRuntime.executionService,

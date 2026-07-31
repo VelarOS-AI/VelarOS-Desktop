@@ -114,6 +114,7 @@ import {
   type HookSessionSurface,
 } from './ChatHookInspectionService'
 import {
+  convergeDisabledEngineRuntime,
   type EngineExecutionBinding,
   EngineExecutionCoordinator,
 } from './EngineExecutionCoordinator'
@@ -125,6 +126,7 @@ import {
   type SessionLedgerReadAssembler,
 } from './ledger'
 import type { SessionSearchService } from './SessionSearchService'
+import { ChatStreamBridge } from './StreamBridge'
 import { chatStreamSnapshotStore } from './StreamSnapshots'
 
 /** kernel 会话运行态（定型接口）+ hook 寻址回传字段。 */
@@ -277,7 +279,9 @@ class ChatService {
       options.engineExecutionCoordinator ??
       new EngineExecutionCoordinator(
         undefined,
-        () => this.configService.systemConfig.advancedRuntime.agentEnginesEnabled
+        () => this.configService.systemConfig.advancedRuntime.agentEnginesEnabled,
+        (window, sourceSessionId) =>
+          new ChatStreamBridge({ window, sourceSessionId })
       )
     // 上次关门后若应用在异步清场完成前退出，启动时仍要把孤儿 turn/审批收敛；默认关门也不留僵尸。
     this.engineStartupCleanup = this.configService.systemConfig.advancedRuntime
@@ -919,14 +923,10 @@ class ChatService {
   }
 
   private async disableEngineRuntime(): Promise<void> {
-    try {
-      const boundSessionIds = await this.folderRegistryStore.listEngineMemberSessionIds()
-      await this.engineExecutionCoordinator.disable(boundSessionIds)
-    } catch (error) {
-      // folders.json 失效时无法枚举尚未建 driver 的 WAL，但已知活跃 driver 仍必须先净退场。
-      await this.engineExecutionCoordinator.disable()
-      throw error
-    }
+    return convergeDisabledEngineRuntime(
+      this.folderRegistryStore,
+      this.engineExecutionCoordinator
+    )
   }
 
   // ─── Session State（完整磁盘存储） ─────────────────────────────────────────
