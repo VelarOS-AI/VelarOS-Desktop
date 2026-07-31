@@ -6,13 +6,13 @@
 // 用法:bun tools/agent-lab/marathon-project.mjs
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
-import { writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { finalText } from '../analyze.mjs'
 import { command, waitForTranscript, waitIdle } from '../client.mjs'
+import { writeRunProgress, writeRunReport } from '../manifest.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const PROJECT_ROOT = join(homedir(), 'VelarLab', 'marathon-todo')
@@ -173,11 +173,11 @@ async function main() {
     records.push(record)
     console.info(`  ${gt.ok ? '✅' : '❌'} 地面真值 — ${gt.detail}`)
     console.info(`  ⏱ ${(durationMs / 1000).toFixed(0)}s · tools=${h.toolCalls}(err=${h.toolErrors}) · ctx=${h.percent}% · gen=${h.compactionGen} · handoff=${h.handoffStatus}`)
-    await writeFile(join(RUN_DIR, 'progress.json'), JSON.stringify({ sessionId, records }, null, 2))
+    await writeRunProgress(RUN_DIR, { sessionId, records })
   }
 
   const passed = records.filter((r) => r.groundTruth.ok).length
-  await writeFile(join(RUN_DIR, 'report.json'), JSON.stringify({ sessionId, projectRoot: PROJECT_ROOT, passed, total: records.length, records }, null, 2))
+  await writeRunReport(RUN_DIR, { sessionId, projectRoot: PROJECT_ROOT, passed, total: records.length, records })
   console.info(`\n▶ 项目马拉松完成:${passed}/${records.length} 轮地面真值通过 · 报告 ${RUN_DIR}/report.json`)
 }
 

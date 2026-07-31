@@ -6,13 +6,13 @@
 //
 // 用法:bun tools/agent-lab/batteries/journey-context.mjs
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { finalText } from '../analyze.mjs'
 import { command, ensureBridgeAlive, waitForTranscript, waitIdle } from '../client.mjs'
+import { writeRunProgress, writeRunReport } from '../manifest.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const RUN_DIR = join(HERE, 'runs', `journey-context-${Date.now()}`)
@@ -190,10 +190,10 @@ async function main() {
     console.info(problems.length === 0 ? '  ✅ 断言全过' : problems.map((p) => `  ❌ ${p}`).join('\n'))
     if (extra) console.info(`  ↳ ${JSON.stringify(extra)}`)
     console.info(`  ⏱ ${((Date.now() - startedAt) / 1000).toFixed(0)}s · ctx=${percent}%`)
-    await writeFile(join(RUN_DIR, 'progress.json'), JSON.stringify({ sessionId: SESSION, records }, null, 2))
+    await writeRunProgress(RUN_DIR, { sessionId: SESSION, records })
   }
 
-  await writeFile(join(RUN_DIR, 'report.json'), JSON.stringify({ sessionId: SESSION, failedRounds, total: records.length, records }, null, 2))
+  await writeRunReport(RUN_DIR, { sessionId: SESSION, failedRounds, total: records.length, records })
   console.info(`\n▶ 上下文旅程完成:${records.length - failedRounds}/${records.length} 轮通过 · ${RUN_DIR}/report.json`)
   if (failedRounds > 0) process.exitCode = 1
 }

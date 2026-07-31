@@ -4,13 +4,13 @@
 // 覆盖:build_index/explore/search_symbols/find_references/callers/callees/impact/rename_symbol/
 //       move_file_update_imports/analyze_symbol_impact/find_unused_exports/git_diff/git_status/get_git_commits。
 import { existsSync, mkdirSync } from 'node:fs'
-import { writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { finalText } from '../analyze.mjs'
 import { command, waitForTranscript, waitIdle } from '../client.mjs'
+import { writeRunProgress, writeRunReport } from '../manifest.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(homedir(), 'VelarLab', 'marathon-notes-api')
@@ -84,10 +84,10 @@ async function main() {
     records.push({ round: round.id, durationMs: Date.now() - startedAt, timedOut: !!wait.timedOut, need: round.need, hit, fired: fe.fired, ok, errors: fe.errors, answerHead: answer.slice(0, 120) })
     console.info(`  ${ok ? '✅' : '❌'} 命中 ${hit.length}/${round.need.length} · fired=[${fe.fired.join(',')}]`)
     if (fe.errors.length) console.info(`  ⚠ 错误 ${fe.errors.length}: ${fe.errors.map((e) => e.tool).join(',')}`)
-    await writeFile(join(RUN_DIR, 'progress.json'), JSON.stringify({ sessionId: SESSION, records, findings }, null, 2))
+    await writeRunProgress(RUN_DIR, { sessionId: SESSION, records, findings })
   }
   const passed = records.filter((r) => r.ok).length
-  await writeFile(join(RUN_DIR, 'report.json'), JSON.stringify({ sessionId: SESSION, passed, total: records.length, records, findings }, null, 2))
+  await writeRunReport(RUN_DIR, { sessionId: SESSION, passed, total: records.length, records, findings })
   console.info(`\n▶ 代码智能横扫完成:${passed}/${records.length} · 发现 ${findings.length} 错误 · ${RUN_DIR}/report.json`)
 }
 

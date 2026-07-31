@@ -7,13 +7,13 @@
 // 用法:bun tools/agent-lab/batteries/journey-project.mjs
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { assistantTranscriptMarker, diffDebugToolSnapshots, finalText, latestDebugToolSnapshot } from '../analyze.mjs'
 import { command, ensureBridgeAlive, getAssistantTranscriptMarker, waitForTranscript, waitIdle } from '../client.mjs'
+import { writeRunProgress, writeRunReport } from '../manifest.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const PROJECT_ROOT = join(homedir(), 'VelarLab', 'journey-project')
@@ -379,7 +379,7 @@ async function main() {
     console.info(`  ${gt.ok ? '✅' : '❌'} 地面真值 — ${gt.detail}`)
     console.info(`  ⏱ ${(durationMs / 1000).toFixed(0)}s · tools=${h.toolCalls}(err=${h.toolErrors}) · ctx=${h.percent}%`)
     if (h.errorSamples.length) for (const s of h.errorSamples) console.info(`    ⚠ ${s}`)
-    await writeFile(join(RUN_DIR, 'progress.json'), JSON.stringify({ sessionId: SESSION, records }, null, 2))
+    await writeRunProgress(RUN_DIR, { sessionId: SESSION, records })
   }
 
   // 每轮都从前后两张累积快照取增量，既不重复计数，也不会因 debug limit / compaction 漏掉早期失败。
@@ -389,10 +389,7 @@ async function main() {
   )
 
   const passed = records.filter((r) => r.groundTruth.ok).length
-  await writeFile(
-    join(RUN_DIR, 'report.json'),
-    JSON.stringify({ sessionId: SESSION, projectRoot: PROJECT_ROOT, passed, total: records.length, failures, modelIssues, records }, null, 2)
-  )
+  await writeRunReport(RUN_DIR, { sessionId: SESSION, projectRoot: PROJECT_ROOT, passed, total: records.length, failures, modelIssues, records })
   console.info(`\n▶ 项目旅程完成:${passed}/${records.length} 轮通过 · 工具调用失败 ${failures.length}(门=0) · 模型/provider 记录 ${modelIssues.length} · ${RUN_DIR}/report.json`)
   for (const f of failures.slice(0, 8)) console.info(`  ⚠ ${f.tool}: ${f.sample}`)
   for (const issue of modelIssues.slice(0, 8)) console.info(`  ⚠ [${issue.round}] ${issue.issue} — ${issue.ignoredBecause}`)

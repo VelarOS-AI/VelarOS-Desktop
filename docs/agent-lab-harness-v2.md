@@ -15,19 +15,32 @@
 | 件 | 现状 |
 | --- | --- |
 | `run.mjs` / `suites.mjs` | 套件与电池调度 |
-| `client.mjs` | 经 velar-hooks 驱动真机的客户端 |
+| `client.mjs` | 经 velar-hooks 驱动真机的客户端；`waitIdle` 是全部电池等待的唯一咽喉 |
 | `analyze.mjs` | **纯函数**信号抽取（`toolsUsed` / `finalText` …）——「同一份磁盘产物→同一份结论」 |
-| `inspect.mjs` | **20 个探测器**：`stuck-streaming-block` `stuck-running-tool` `orphan-tool-call` `placeholder-leak` `protocol-leak` `empty-final-answer` `awaiting-dangling` `context-estimate-sanity` `finish-truncation` `finish-unknown` `manifest-unreadable` `dangling-registry-member` `orphan-session-dir` `tool-failure` `tool-retry-loop` `toolmap-read-loop` `turn-tool-density` … |
-| `scoreboard.mjs` | 追加 `scoreboard/history.jsonl`，逐轮记 `passedRounds/totalRounds`、`toolCalls`、`toolFailures`、`problemsByDetector`、`totalTokens`、`costUsd`、**`ctxPercent`** |
+| `detectors.mjs`（v2 新增） | 探测器内核：**19 个探测器**的纯函数本体 + 形状归一化 + 相位门 + 阈值 |
+| `inspect.mjs` | 三个输入面（磁盘/内核/注册表）的读取与汇总；探测器判据已下沉到 `detectors.mjs` |
+| `watchdog.mjs`（v2 新增） | 运行期采样与掐断动作、掐断账本 |
+| `manifest.mjs`（v2 新增） | run manifest 与归档读写唯一口 |
+| `selfcheck.mjs`（v2 新增） | 等价性回放自检（离线，不需要 app） |
+| `scoreboard.mjs` | 追加 `scoreboard/history.jsonl`，逐轮记 `passedRounds/totalRounds`、`toolCalls`、`toolFailures`、`problemsByDetector`、`totalTokens`、`costUsd`、**`ctxPercent`**；v2 起加记 `harness`/`engine`/`space`/`exitReason` |
 | `runs/<name>-<ts>/` | `progress.json` + `report.json` |
+
+**盘点勘误（实施时核对磁盘发现，两处与初稿不符，判决不变）**：
+
+- 探测器实际是 **19 个**不同的 `detector` id，不是 20 个（口径已固定成 `detectors.mjs` 的
+  `DetectorCatalog`，以后按目录条目数数；其中 `session-dir-missing` / `debug-unavailable` 是汇总
+  入口产出的状态项，不是落盘指纹）。
+- **`report.json` 早就不是纯数组**。纯数组只存在于 2026-07-12 那批已退役的 `browser-perf-*` 归档；
+  现役 16 块电池写的是 `{ sessionId, passed, total, records, …}`。所以真缺口是**缺 run 级元数据**，
+  不是「形状是数组」——`records → rounds` 的改名因此不是修 bug 而是统一口径，收益只在读侧单源。
 
 **三处真缺口**（v2 要补的就是这三处，其余不动）：
 
-1. **探测器只在跑完后才看**。`toolmap-read-loop` 早就能识别「反复搜同一个工具无进展」，
-   但它是事后分析——真机 e2e 里模型在 game 空间连搜 8 次 `tool_map` 绕了 59 秒，
+1. ~~**探测器只在跑完后才看**~~ **（已补，2026-08-01）**。`toolmap-read-loop` 早就能识别「反复搜同一个
+   工具无进展」，但它是事后分析——真机 e2e 里模型在 game 空间连搜 8 次 `tool_map` 绕了 59 秒，
    没有任何东西掐断它。**探测能力有，掐断权没有。**
-2. **`report.json` 是纯数组**（键 `0..5` = 逐轮），没有 run 级元数据（哪条电池、哪个引擎/模型、
-   哪个空间、代码 SHA、配置快照）。没有这层，横向对比与回归都无从下手。
+2. ~~**`report.json` 没有 run 级元数据**~~ **（已补，2026-08-01）**：哪条电池、哪个引擎/模型、
+   哪个空间、代码 SHA、配置快照。没有这层，横向对比与回归都无从下手。
 3. **没有渲染层**。结论只能靠人读 JSON 或看 stdout。
 
 ## 二、v2 三件事
@@ -129,10 +142,51 @@ config:    治理臂 / runProfile / 权限档 的快照
 
 ## 六、实施顺序
 
-1. 探测器抽成可增量喂 + 实时掐断（`inspect.mjs` 拆纯函数 + `client.mjs` 接线）
-2. `report.json` 加 manifest（含两个 SHA）
+1. ✅ 探测器抽成可增量喂 + 实时掐断（`inspect.mjs` 拆纯函数 + `client.mjs` 接线）
+2. ✅ `report.json` 加 manifest（含两个 SHA）
 3. `report.mjs` 单页渲染 + 规则化判词
 4. `--matrix` 对比运行与并排视图
 5. 压缩账投影与论文口径图表
 
 前两步是后面全部的地基，且不依赖任何真机结论，可先做。
+
+## 七、前两步的落地记录（2026-08-01）
+
+用法与开关看 [tools/agent-lab/README.md](../tools/agent-lab/README.md)；这里只记**判决级的差异与欠账**。
+
+**三条与初稿不同的实现判断**（实施者能动性，理由都在代码注释里）：
+
+1. **掐断按「本次等待窗口内的增量」判，不按会话累积**。`get_debug` 的轮投影是整会话累积的，
+   而电池是「同一会话连续 13 轮」的旅程——直接拿累积计数比阈值，一条每轮都合法调一次
+   `ws_list_files` 的旅程会在第 6 轮被自己掐死。每次 `waitIdle` 建一个新看门狗，首次采样只立基线。
+   这是本批**最容易写错、也最容易在真机上灾难化**的一条。
+2. **`tool-failure` 不夺取掐断权**（偏离 §二 表格的 fail 类清单）。韧性电池**故意**造工具失败与
+   权限拒绝（chaos 的工具中中止、`rejectConfirmations` 的权限门轮），一见失败就掐等于把这些
+   轮次做成不可跑。它仍是收尾体检的 fail 级门判据；要掐得显式 `--abort-on=tool-failure`。
+3. **采样走轮询 `get_debug(full)`，不走 `velar-hooks stream`**。SSE 事件里没有工具参数
+   （`payload` 不带 `input`），而同参重试判据非它不可；`waitIdle` 本来就在轮询运行态，
+   顺带采样比再拉一条 SSE 少一套生命周期。
+
+**接线点选择**：看门狗接在 `client.mjs::waitIdle`——16 块电池的 24 处等待全走它，一处接线全场
+生效、电池零改动。manifest 反过来必须每块电池自己写（写盘点在电池里），所以统一收口成
+`manifest.mjs::writeRunReport`，电池侧只换了 sink 调用、对象字面量原样不动。
+
+**正确性证明 = 等价性回放，零发热**（`bun tools/agent-lab/selfcheck.mjs`，本批实测全绿）：
+53 份历史内核归档 / 159 个时间切片逐片喂增量路径、43 个真实会话双形状喂、合成 fixture 逐条命中
+19 个探测器与相位门与掐断阈值、注入假 command 跑通掐断链路；`--baseline` 还对 246 个会话目录
+逐字比对了重构前的 `inspect.mjs`。**改探测器或阈值后必跑这条**。
+
+**欠账**：
+
+- 真机零验证：本批全程未启动 app、未跑任何电池。第一次 `friction` 跑完要确认三件事——
+  看门狗没有误掐合法长轮、`manifest.engine/space/config` 真被探到（探测走 hook，非官方账号
+  会 `FEATURE_GATED` 回落 null）、`get_debug(full)` 每 30s 一次的采样开销可接受。
+- `engine.kind` 目前恒 `'velar'`（可用 `VELAR_LAB_ENGINE_KIND` 覆盖）：hook 投影里没有引擎身份，
+  外部引擎的真实标注等 §三 `--matrix` 那步一起做。
+- 历史 `scoreboard/history.jsonl` 的老行没有身份字段，与新行只能比数字趋势。
+
+**不可增量判定的探测器**（相位门里声明为归档面独占，不是遗漏）：`awaiting-dangling`
+（`get_runtime_status` 投影只有 running/pending 三个布尔，没有 `runtime.status` 与等待 executionId）、
+`manifest-unreadable` / `dangling-registry-member` / `orphan-session-dir`（磁盘与注册表产物，
+运行期无对应观测面）。另有四条只在**空闲**相位可判：`stuck-running-tool` / `stuck-streaming-block` /
+`orphan-tool-call` / `empty-final-answer`——它们在跑的过程里全是正常态。

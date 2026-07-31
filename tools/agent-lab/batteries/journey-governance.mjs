@@ -24,13 +24,13 @@
 //   bun tools/agent-lab/batteries/journey-governance.mjs --arm A0-truncation --cap 60000
 //   bun tools/agent-lab/batteries/journey-governance.mjs --only G8-needle-sweep   # 单轮回归(不产出矩阵数据)
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { finalText } from '../analyze.mjs'
 import { command, ensureBridgeAlive, getAssistantTranscriptMarker, waitForTranscript, waitIdle } from '../client.mjs'
+import { writeRunProgress, writeRunReport } from '../manifest.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(HERE, '../../..')
@@ -656,10 +656,7 @@ async function main() {
       )
       console.info(`  ⏱ ${((Date.now() - startedAt) / 1000).toFixed(0)}s`)
 
-      await writeFile(
-        join(RUN_DIR, 'progress.json'),
-        JSON.stringify({ sessionId: SESSION, arm: ARM, cap: CAP, records }, null, 2)
-      )
+      await writeRunProgress(RUN_DIR, { sessionId: SESSION, arm: ARM, cap: CAP, records })
     }
   } finally {
     await restoreGovernance(savedGovernance)
@@ -711,14 +708,7 @@ async function main() {
     tokens: totals,
   }
 
-  await writeFile(
-    join(RUN_DIR, 'report.json'),
-    JSON.stringify(
-      { sessionId: SESSION, arm: ARM, cap: CAP, failedRounds, total: records.length, governance, records },
-      null,
-      2
-    )
-  )
+  await writeRunReport(RUN_DIR, { sessionId: SESSION, arm: ARM, cap: CAP, failedRounds, total: records.length, governance, records })
 
   console.info(`\n▶ 治理测量完成（臂 ${ARM}）`)
   console.info(`  epoch ${governance.epochCount} 次 · 平均省 ${governance.avgEpochSavingPercent}% · 收尾占用 ${governance.finalCtxPercent}%`)

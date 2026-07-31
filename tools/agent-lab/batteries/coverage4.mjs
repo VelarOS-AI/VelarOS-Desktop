@@ -5,13 +5,13 @@
 // 说明:timed 族只剩 tool_reflect(ToolExecutor 控制包装,不能当普通工具跑),不测;
 //       bg-job cancel/terminate 需先起 job,另做。
 import { mkdirSync } from 'node:fs'
-import { writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { finalText } from '../analyze.mjs'
 import { command, waitForTranscript, waitIdle } from '../client.mjs'
+import { writeRunProgress, writeRunReport } from '../manifest.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const RUN_DIR = join(HERE, 'runs', `marathon-coverage4-${Date.now()}`)
@@ -137,10 +137,10 @@ async function main() {
     console.info(`  ${ok ? '✅' : '❌'} 命中 [${hit.join(',')}] · fired=[${fe.fired.join(',')}]`)
     if (fe.errors.length)
       console.info(`  ⚠ 调用失败 ${fe.errors.length}: ${fe.errors.map((e) => e.tool).join(',')}`)
-    await writeFile(join(RUN_DIR, 'progress.json'), JSON.stringify({ sessionId: SESSION, records, findings }, null, 2))
+    await writeRunProgress(RUN_DIR, { sessionId: SESSION, records, findings })
   }
   const passed = records.filter((r) => r.ok).length
-  await writeFile(join(RUN_DIR, 'report.json'), JSON.stringify({ sessionId: SESSION, passed, total: records.length, records, findings }, null, 2))
+  await writeRunReport(RUN_DIR, { sessionId: SESSION, passed, total: records.length, records, findings })
   console.info(`\n▶ 覆盖四期完成:${passed}/${records.length} · 调用失败发现 ${findings.length} · ${RUN_DIR}/report.json`)
 }
 

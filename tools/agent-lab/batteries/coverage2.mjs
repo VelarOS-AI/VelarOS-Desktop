@@ -5,13 +5,13 @@
 // 每族按真实生命周期串成连续任务(建→查→改→删),GT=目标工具确实 fired;
 // 所有 tool-result 里的 isError/VALIDATION/tool_execution_failed 单独归档为「调用失败发现」。
 import { mkdirSync } from 'node:fs'
-import { writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { finalText } from '../analyze.mjs'
 import { command, waitForTranscript, waitIdle } from '../client.mjs'
+import { writeRunProgress, writeRunReport } from '../manifest.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const RUN_DIR = join(HERE, 'runs', `marathon-coverage2-${Date.now()}`)
@@ -148,10 +148,10 @@ async function main() {
     console.info(`  ${ok ? '✅' : '❌'} 命中 [${hit.join(',')}] · fired=[${fe.fired.join(',')}]`)
     if (fe.errors.length)
       console.info(`  ⚠ 调用失败 ${fe.errors.length}: ${fe.errors.map((e) => e.tool).join(',')}`)
-    await writeFile(join(RUN_DIR, 'progress.json'), JSON.stringify({ sessionId: SESSION, records, findings }, null, 2))
+    await writeRunProgress(RUN_DIR, { sessionId: SESSION, records, findings })
   }
   const passed = records.filter((r) => r.ok).length
-  await writeFile(join(RUN_DIR, 'report.json'), JSON.stringify({ sessionId: SESSION, passed, total: records.length, records, findings }, null, 2))
+  await writeRunReport(RUN_DIR, { sessionId: SESSION, passed, total: records.length, records, findings })
   console.info(`\n▶ 覆盖二期完成:${passed}/${records.length} · 调用失败发现 ${findings.length} · ${RUN_DIR}/report.json`)
 }
 

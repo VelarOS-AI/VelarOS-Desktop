@@ -6,25 +6,76 @@
 
 **形态铁律(2026-07-17 用户裁定)**:所有测试都是**同一会话持续推进一个任务**的连续旅程电池——像真实用户一天的用法那样一轮接一轮压同一个会话;不做散装单测、不做逐案例开新会话的探针。韧性(中止/失败恢复)、执行模式、子 agent 派发等断言一律编排为旅程中的轮次。原声明式 scenarios 单测层已整体退役。
 
-## 三层暴露面(2026-07-19 起)
+## 四层暴露面(2026-08-01 起)
 
 电池的地面真值只能断言「我们想到的问题」;真 benchmark 还要能浮出「没想到的问题」和「变坏的趋势」:
 
 1. **旅程电池(已知问题+对抗编排)**:地面真值验收 + 零工具失败门;`chaos` 电池专职折腾(流中中止/工具中中止/连发抢话/并发后台会话)。
 2. **全量异常扫描 `inspect.mjs`(未知问题)**:探测器目录=历史 bug 类的落盘指纹——卡死流式块/孤儿工具调用/协议泄漏成纯文本/截断静默放行/占位文案落盘/治理估算异常/注册表孤儿…。每块电池跑完自动对本次会话体检并计入门判据;也可离线横扫 `.data` 全部会话(**真实使用过的会话也扫**,不需要 app)。**新 bug 修复后,把它的落盘指纹加成探测器——这里是 bug 类的免疫记忆。**
-3. **评分卡 `scoreboard.mjs`(趋势回归)**:每次电池运行的耗时/工具调用/失败数/token/问题数落账,自动与上次和基线对比,抓「没坏但在变坏」(慢 30%+/调用暴涨/新增问题类)。`--snapshot-baseline` 定格基线。
+3. **运行期看门狗 `watchdog.mjs`(实时掐断)**:同一批探测器**跑的过程里**每 30s 喂一次,打转超阈值当场 `abort` 本轮(见下节)。探测能力早就有,v2 补的是**掐断权**。
+4. **评分卡 `scoreboard.mjs`(趋势回归)**:每次电池运行的耗时/工具调用/失败数/token/问题数落账,自动与上次和基线对比,抓「没坏但在变坏」(慢 30%+/调用暴涨/新增问题类)。`--snapshot-baseline` 定格基线。
 
 ## 目录结构
 
 ```
 run.mjs / suites.mjs      入口 + 套件注册表(唯一目录;每电池跑完自动体检+落账)
-client.mjs / analyze.mjs  核心基建(hook 通信/信号抽取)
+client.mjs / analyze.mjs  核心基建(hook 通信/信号抽取;waitIdle 里接了看门狗采样)
+detectors.mjs             探测器内核(纯函数;归档面与运行期增量面共用同一批判据)
 inspect.mjs               全量异常扫描器(磁盘面/内核面/注册表面;--all-sessions 离线横扫)
+watchdog.mjs              运行期看门狗(采样节奏 + 掐断动作 + 掐断账本)
+manifest.mjs              run manifest 与归档读写唯一口(两个代码 SHA / 引擎 / 空间 / 配置快照)
+selfcheck.mjs             等价性回放自检(离线、不需要 app;改探测器后必跑)
 scoreboard.mjs            评分卡(历史账本+基线回归对比)
 batteries/                旅程电池(单会话多轮编排,自包含可单独 bun 直跑)
 clean.mjs                 会话垃圾清扫器(schema 完整性检查已随拆仓归 VelarOS-Platform 各域自持)
 runs/ scoreboard/history.jsonl   输出归档与本机账本(gitignore)
 ```
+
+## 运行期看门狗(打转即掐断)
+
+一次打转同时烧掉墙钟、额度和机器温度三样,而它恰恰是最容易机械识别的失败形态
+(真机 e2e 里模型在 game 空间连搜 8 次 `tool_map` 绕了 59 秒,没有任何东西掐断它)。
+看门狗接在 `client.mjs` 的 `waitIdle` 里——**全部电池的等待都走它,一处接线全场生效**:
+
+| 触发 | 掐断阈值(**本轮增量**口径) | 默认动作 |
+|---|---|---|
+| `tool-retry-loop` 同工具同参重复 | ≥6 次 | `abort_session`,记 `abortedBy` |
+| `toolmap-read-loop` 同页深读 | ≥4 次 | 同上 |
+| `turn-tool-density` 单轮新增调用 | ≥80 次 | 同上 |
+| `placeholder-leak` / `stuck-running-tool` / `stuck-streaming-block` / `context-estimate-sanity(fail)` | 出现即算(瞬时态类要连续两次采样) | 同上 |
+| `tool-failure` 及其余 | — | **只记账**(见下) |
+
+- **打转按「本次等待窗口内的增量」判,不按会话累积**:`get_debug` 的轮投影是整会话累积的,
+  一条 13 轮旅程里每轮各合法调一次同一个工具,累积计数照样堆到阈值——不按增量判,第 6 轮
+  就会被自己掐死。每次 `waitIdle` 建一个新看门狗,第一次采样只立基线不判掐断。
+- **`tool-failure` 默认不掐断**(与 v2 设计文档表格的**刻意偏离**):韧性电池故意造工具失败与
+  权限拒绝(chaos 的工具中中止、`rejectConfirmations` 的权限门轮),一见失败就掐等于把这些轮次
+  做成不可跑。它仍是收尾体检的 fail 级门判据。真要掐:`--abort-on=tool-failure`。
+- 阈值取值依据(统计本机历史归档)写在 `detectors.mjs` 的 `DefaultLoopThresholds` 注释里,
+  **告警阈值沿用历史值不动**(动它就会改变归档结论),掐断另设更高一档。
+
+```bash
+bun tools/agent-lab/run.mjs friction --no-abort            # 只记账不掐断(诊断"为什么会打转")
+bun tools/agent-lab/run.mjs friction --no-watchdog         # 整个关掉实时探测
+bun tools/agent-lab/run.mjs friction --watchdog-interval-ms 15000
+bun tools/agent-lab/batteries/journey-project.mjs --no-abort   # 电池直跑同样认这些开关
+```
+
+掐断记录落在 `report.json` 的 `manifest.watchdog`(采样次数/命中/是否真掐),`run.mjs` 收尾会打印。
+
+## run manifest(归档形状)
+
+`report.json` / `progress.json` = `{ manifest, rounds: [...], ...电池自有字段 }`。manifest 至少有:
+电池与套件、会话 id、起止时间与 `exitReason`、**`harness.desktopGitSha` + `harness.platformGitSha`**
+(产品自身的代码身份,回归分析的锚:没有它,「这次比上次差」分不清是产品退化还是任务变难)、
+`workspace`(被测项目路径与 SHA)、`engine`(provider/模型/runProfile)、`space`、`config`(权限档
+与治理臂快照,**按白名单取,绝不整块 dump 配置**——那里有 provider 凭据)、`watchdog`。
+
+- 写:电池一律走 `manifest.mjs` 的 `writeRunReport` / `writeRunProgress`(唯一口,manifest 自动补全)。
+- 读:一律走 `runReportView(readRunReport(dir))`,它同时认新形状与两种历史旧形状
+  (`{sessionId, passed, total, records}` 和更早的纯数组)。
+- **历史归档不迁移**:那是当时的事实。`scoreboard/history.jsonl` 的老行没有身份字段(SHA/引擎),
+  与新行仍能比数字趋势,只是老行答不了「那次是哪个 commit」——从这次起的新行才有锚。
 
 ## 30 秒上手
 
@@ -59,6 +110,7 @@ bun tools/agent-lab/run.mjs quick                       # PR 级快速信心集(
 bun tools/agent-lab/run.mjs friction context            # 跑多个套件
 bun tools/agent-lab/inspect.mjs --all-sessions          # 离线横扫全部会话落盘态(不需要 app)
 bun tools/agent-lab/inspect.mjs --session <id>          # 单会话全量体检(内核+磁盘)
+bun tools/agent-lab/selfcheck.mjs                       # 探测器等价性回放(离线;改探测器/阈值后必跑)
 bun tools/agent-lab/scoreboard.mjs                      # 成绩趋势;--snapshot-baseline 定格基线
 bun tools/agent-lab/batteries/journey-project.mjs       # 单电池直跑
 bun tools/agent-lab/batteries/journey-project.mjs --only J6b-workflow-vote # 只回归 Workflow 轮次
@@ -131,7 +183,7 @@ done
 
 | 产物 | 位置 | 有什么 |
 |---|---|---|
-| 电池报告 | `batteries/runs/journey-governance-<臂>-<ts>/report.json` | `governance` 汇总块 + 逐轮 `score`/`epoch`/`usage`/`ledgerDelta` |
+| 电池报告 | `batteries/runs/journey-governance-<臂>-<ts>/report.json` | `manifest` + `governance` 汇总块 + 逐轮 `score`/`epoch`/`usage`/`ledgerDelta`(逐轮记录在 `rounds`) |
 | 迁移事件 | `.data/storage/context-migrations/<sessionId>.jsonl` | 每一次驻留态变化(带 `cause`:`evict`/`skeleton`/`distill`/`superseded`)与每一次 `fault` |
 | 评分卡 | `bun tools/agent-lab/scoreboard.mjs` | 按臂分行的趋势;`vs 上次`只在同臂之间比 |
 | 会话体检 | run.mjs 自动跑 `inspect.mjs` | 卡死/孤儿/截断等 bug 类指纹 |
@@ -170,10 +222,20 @@ done
 - **地面真值优先**:文件真的存在、独立进程冒烟真的通过、公开网页的稳定字符串——比"回答里有关键词"硬得多。
 
 **修完 bug 加探测器(免疫记忆)**:凡是修过的"用户可感知"bug,问自己一句——它在落盘会话态或
-内核轮次里留下什么指纹?把指纹写进 `inspect.mjs` 的探测器目录(带 bug 类注释),从此所有电池
+内核轮次里留下什么指纹?把指纹写进 `detectors.mjs` 的探测器目录(带 bug 类注释),从此所有电池
 的收尾体检和 `--all-sessions` 离线横扫都自动盯着它,复发即门红。已收录:卡死流式块/执行态
 卡死/孤儿工具调用/占位文案落盘/协议泄漏/length 截断/治理估算异常/压缩卡死/悬空等待态/
 注册表悬空与孤儿目录/同参重试空转/tool_map 读循环/单轮工具密度失控/空最终答复。
+
+加探测器的三条硬要求:
+1. **纯函数**——不发请求、不读时钟。掐断与采样节奏是 `watchdog.mjs` 的事,判据混进 IO 就再也
+   没法离线复算。
+2. **在 `DetectorCatalog` 里声明相位与 `abortClass`**——「块还在流」「工具还在跑」在**运行期是
+   正常态**,只有内核空闲后仍成立才是卡死。不声明相位就会把正常运行报成故障、把电池全掐死。
+3. **跑一次 `bun tools/agent-lab/selfcheck.mjs`**——等价性回放(离线、零发热、不需要 app):
+   历史归档按时间切片逐片喂增量路径,断言结论与一次性喂完整归档逐字相同;外加合成 fixture
+   逐条命中每个探测器、相位门与掐断阈值。改探测器/改阈值后**必跑**。
+   `--baseline <改动前的 inspect.mjs 副本>` 还能与旧实现逐字比对整个 `.data`。
 
 ## 断言武器库(analyze.mjs)
 

@@ -4,13 +4,13 @@
 // language_diagnostics/变更史文档。地面真值独立执行;轮败不停;逐轮健康采集。
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { finalText } from '../analyze.mjs'
 import { command, waitForTranscript, waitIdle } from '../client.mjs'
+import { writeRunProgress, writeRunReport } from '../manifest.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(homedir(), 'VelarLab', 'marathon-notes-api')
@@ -238,11 +238,11 @@ async function main() {
     console.info(`  ${gt.ok ? '✅' : '❌'} 地面真值 — ${gt.detail}`)
     console.info(`  ⏱ ${(durationMs / 1000).toFixed(0)}s · tools=${h.toolCalls}(err=${h.toolErrors}) · ctx=${h.percent}% · gen=${h.compactionGen}`)
     if (h.errorSamples.length) console.info(`  ⚠ 工具错误样本: ${h.errorSamples.join(' | ')}`)
-    await writeFile(join(RUN_DIR, 'progress.json'), JSON.stringify({ sessionId, records }, null, 2))
+    await writeRunProgress(RUN_DIR, { sessionId, records })
   }
 
   const passed = records.filter((r) => r.groundTruth.ok).length
-  await writeFile(join(RUN_DIR, 'report.json'), JSON.stringify({ sessionId, projectRoot: ROOT, passed, total: records.length, records }, null, 2))
+  await writeRunReport(RUN_DIR, { sessionId, projectRoot: ROOT, passed, total: records.length, records })
   console.info(`\n▶ 项目马拉松v2完成:${passed}/${records.length} · 报告 ${RUN_DIR}/report.json`)
 }
 

@@ -6,12 +6,12 @@
 //
 // 用法:bun tools/agent-lab/batteries/journey-browser.mjs
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
-import { writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { assistantTranscriptMarker, diffDebugToolSnapshots, finalText, latestDebugToolSnapshot } from '../analyze.mjs'
 import { command, getAssistantTranscriptMarker, waitForTranscript, waitIdle } from '../client.mjs'
+import { writeRunProgress, writeRunReport } from '../manifest.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const RUN_DIR = join(HERE, 'runs', `marathon-browser-${Date.now()}`)
@@ -144,13 +144,13 @@ async function main() {
     if (globalThis.EMPTY_STREAK >= 3) throw new Error('连续3轮空答:app 疑似不健康,中止马拉松(避免空跑)。')
     console.info(`  ${gt.ok ? '✅' : '❌'} 地面真值 — ${gt.detail}`)
     console.info(`  ⏱ ${(durationMs / 1000).toFixed(0)}s · tools=${h.toolCalls}(err=${h.toolErrors}) · ctx=${h.percent}% · gen=${h.compactionGen}`)
-    await writeFile(join(RUN_DIR, 'progress.json'), JSON.stringify({ sessionId: SESSION, records }, null, 2))
+    await writeRunProgress(RUN_DIR, { sessionId: SESSION, records })
   }
 
   const failures = records.flatMap((record) => record.health.failures ?? [])
 
   const passed = records.filter((r) => r.groundTruth.ok).length
-  await writeFile(join(RUN_DIR, 'report.json'), JSON.stringify({ sessionId: SESSION, passed, total: records.length, failures, records }, null, 2))
+  await writeRunReport(RUN_DIR, { sessionId: SESSION, passed, total: records.length, failures, records })
   console.info(`\n▶ 浏览器旅程完成:${passed}/${records.length} 轮通过 · 工具调用失败 ${failures.length}(门=0)· ${RUN_DIR}/report.json`)
   for (const f of failures.slice(0, 8)) console.info(`  ⚠ ${f.tool}: ${f.sample}`)
   if (failures.length > 0 || passed !== records.length) process.exitCode = 1

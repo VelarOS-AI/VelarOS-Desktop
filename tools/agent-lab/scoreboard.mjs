@@ -37,6 +37,13 @@ export function recordRun(entry) {
     totalTokens: entry.totalTokens ?? null,
     costUsd: entry.costUsd ?? null,
     ctxPercent: entry.ctxPercent ?? null,
+    // run manifest 的身份三件套(v2):产品自身的两个 SHA、被测引擎/模型、空间。
+    // 落进账本才能回答「这次比上次差,是产品退化还是换了引擎/换了任务」——趋势行只有数字、
+    // 没有身份的话,历史越长越不可读。
+    harness: entry.harness ?? null,
+    engine: entry.engine ?? null,
+    space: entry.space ?? null,
+    exitReason: entry.exitReason ?? null,
     // 上下文治理指标(v2 · B3):只有治理电池会填,其余电池恒 null,不影响既有行趋势对比。
     // 单独一层而不是摊平进顶层:治理是一整套互相解释的量(省了多少 ↔ 忘了多少 ↔ fault 多少),
     // 拆开落账以后想复原"这次是哪条臂、代价换来了什么"就得跨列拼,而拼错就是错误结论。

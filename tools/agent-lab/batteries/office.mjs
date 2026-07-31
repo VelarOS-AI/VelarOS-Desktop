@@ -7,7 +7,7 @@
 //   bun tools/agent-lab/batteries/office.mjs --only A   # 创建+预览+guided 简化面
 //   bun tools/agent-lab/batteries/office.mjs --only B   # PDF 链+转换器兜底
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -16,6 +16,7 @@ import JSZip from 'jszip'
 
 import { finalText } from '../analyze.mjs'
 import { command, ensureBridgeAlive, waitForTranscript, waitIdle } from '../client.mjs'
+import { writeRunReport } from '../manifest.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const REPO = join(HERE, '..', '..', '..')
@@ -199,7 +200,7 @@ async function main() {
       for (const p of r.problems) console.info(`  ❌ ${p}`)
     }
   }
-  await writeFile(join(RUN_DIR, 'report.json'), JSON.stringify({ sessionId: SESSION, results }, null, 2))
+  await writeRunReport(RUN_DIR, { sessionId: SESSION, results })
   console.info(`\n报告:${join(RUN_DIR, 'report.json')}`)
   console.info(failed === 0 ? '✅ office 门通过' : `❌ office 门失败:${failed} 阶段`)
   if (failed > 0) process.exitCode = 1

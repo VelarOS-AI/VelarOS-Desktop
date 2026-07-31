@@ -3,13 +3,13 @@
 // artifact/widget/主动指令/系统概览族/通知/多文件替换/验证计划)。
 // GT=目标工具确实被调用;所有工具错误单独归档为"发现"(修复队列的输入)。
 import { mkdirSync } from 'node:fs'
-import { writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { finalText } from '../analyze.mjs'
 import { command, waitForTranscript, waitIdle } from '../client.mjs'
+import { writeRunProgress, writeRunReport } from '../manifest.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const RUN_DIR = join(HERE, 'runs', `marathon-toolsweep-${Date.now()}`)
@@ -131,10 +131,10 @@ async function main() {
     if (globalThis.EMPTY_STREAK >= 3) throw new Error('连续3轮空答:app 疑似不健康,中止马拉松(避免空跑)。')
     console.info(`  ${ok ? '✅' : '❌'} 目标工具命中 ${hit.length}/${round.need.length} · fired=[${fe.fired.join(',')}]`)
     if (fe.errors.length) console.info(`  ⚠ 错误 ${fe.errors.length}: ${fe.errors.map((e) => e.tool).join(',')}`)
-    await writeFile(join(RUN_DIR, 'progress.json'), JSON.stringify({ sessionId: SESSION, records, findings }, null, 2))
+    await writeRunProgress(RUN_DIR, { sessionId: SESSION, records, findings })
   }
   const passed = records.filter((r) => r.ok).length
-  await writeFile(join(RUN_DIR, 'report.json'), JSON.stringify({ sessionId: SESSION, passed, total: records.length, records, findings }, null, 2))
+  await writeRunReport(RUN_DIR, { sessionId: SESSION, passed, total: records.length, records, findings })
   console.info(`\n▶ 工具横扫完成:${passed}/${records.length} · 发现 ${findings.length} 个工具错误 · ${RUN_DIR}/report.json`)
 }
 

@@ -11,7 +11,6 @@
 //
 // 用法:bun tools/agent-lab/batteries/journey-chaos.mjs
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
-import { writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -19,6 +18,7 @@ import { fileURLToPath } from 'node:url'
 import { finalText } from '../analyze.mjs'
 import { command, ensureBridgeAlive, waitForTranscript, waitIdle } from '../client.mjs'
 import { inspectSession, printInspection } from '../inspect.mjs'
+import { writeRunProgress, writeRunReport } from '../manifest.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const LAB_DIR = join(homedir(), 'VelarLab', 'journey-chaos')
@@ -187,7 +187,7 @@ async function main() {
     records.push({ round: round.id, durationMs, timedOut: !!result.wait?.timedOut, groundTruth: verdict, answerHead: (result.answer ?? '').slice(0, 150) })
     console.info(`  ${verdict.ok ? '✅' : '❌'} ${verdict.detail}`)
     console.info(`  ⏱ ${(durationMs / 1000).toFixed(0)}s`)
-    await writeFile(join(RUN_DIR, 'progress.json'), JSON.stringify({ sessionId: SESSION, records }, null, 2))
+    await writeRunProgress(RUN_DIR, { sessionId: SESSION, records })
   }
 
   // 结尾双会话全量体检:被折腾过的主会话 + 后台会话,落盘态必须零 fail 级异常。
@@ -199,10 +199,7 @@ async function main() {
 
   const passed = records.filter((r) => r.groundTruth.ok).length
   const inspectionFails = mainInspection.summary.bySeverity.fail + bgInspection.summary.bySeverity.fail
-  await writeFile(
-    join(RUN_DIR, 'report.json'),
-    JSON.stringify({ sessionId: SESSION, bgSessionId: BG_SESSION, labDir: LAB_DIR, passed, total: records.length, inspections: { main: mainInspection, bg: bgInspection }, records }, null, 2)
-  )
+  await writeRunReport(RUN_DIR, { sessionId: SESSION, bgSessionId: BG_SESSION, labDir: LAB_DIR, passed, total: records.length, inspections: { main: mainInspection, bg: bgInspection }, records })
   console.info(`\n▶ 混沌旅程完成:${passed}/${records.length} 轮通过 · 体检 fail=${inspectionFails}(门=0)· ${RUN_DIR}/report.json`)
   if (passed < records.length || inspectionFails > 0) process.exitCode = 1
 }

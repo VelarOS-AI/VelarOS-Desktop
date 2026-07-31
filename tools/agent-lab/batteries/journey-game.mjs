@@ -18,7 +18,6 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
-import { writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -36,6 +35,7 @@ import {
   waitForTranscript,
   waitIdle,
 } from '../client.mjs'
+import { writeRunProgress, writeRunReport } from '../manifest.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(HERE, '../../..')
@@ -606,29 +606,19 @@ async function main() {
     for (const failure of currentHealth.failures.slice(0, 5)) {
       console.info(`    ⚠ ${failure.tool}: ${failure.sample}`)
     }
-    await writeFile(
-      join(RUN_DIR, 'progress.json'),
-      JSON.stringify({ sessionId: SESSION, projectRoot: PROJECT_ROOT, records }, null, 2)
-    )
+    await writeRunProgress(RUN_DIR, { sessionId: SESSION, projectRoot: PROJECT_ROOT, records })
   }
 
   const failures = records.flatMap((record) => record.health.failures ?? [])
   const passed = records.filter((record) => record.groundTruth.ok).length
-  await writeFile(
-    join(RUN_DIR, 'report.json'),
-    JSON.stringify(
-      {
-        sessionId: SESSION,
-        projectRoot: PROJECT_ROOT,
-        passed,
-        total: records.length,
-        failures,
-        records,
-      },
-      null,
-      2
-    )
-  )
+  await writeRunReport(RUN_DIR, {
+    sessionId: SESSION,
+    projectRoot: PROJECT_ROOT,
+    passed,
+    total: records.length,
+    failures,
+    records,
+  })
   console.info(
     `\n▶ AI 游戏引擎旅程完成：${passed}/${records.length} 轮通过 · 工具调用失败 ${failures.length}(门=0) · ${RUN_DIR}/report.json`
   )
