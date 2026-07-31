@@ -123,8 +123,7 @@ function isFlatWorkspaceSessionRecord(value: unknown): boolean {
 }
 
 export async function loadStartupSessionFromDisk(
-  _defaultRunStrategy = DefaultSystemConfig.thinkingDepth,
-  engineMemberSessionIds?: ReadonlySet<string>
+  _defaultRunStrategy = DefaultSystemConfig.thinkingDepth
 ): Promise<Nullable<RestoredStartupChatDiskState>> {
   try {
     markChatStartup('chat-startup-session:request')
@@ -136,10 +135,7 @@ export async function loadStartupSessionFromDisk(
     markChatStartup('chat-startup-session:restored')
     if (!session) return null
 
-    const [reconciled] = await reconcileSessionsPendingInteractionWithMain(
-      [session],
-      engineMemberSessionIds
-    )
+    const [reconciled] = await reconcileSessionsPendingInteractionWithMain([session])
     markChatStartup('chat-startup-session:pending-reconciled')
     if (!reconciled) return null
 
@@ -155,8 +151,7 @@ export async function loadStartupSessionFromDisk(
 }
 
 export async function loadAllSessionsFromDisk(
-  _defaultRunStrategy = DefaultSystemConfig.thinkingDepth,
-  engineMemberSessionIds?: ReadonlySet<string>
+  _defaultRunStrategy = DefaultSystemConfig.thinkingDepth
 ): Promise<Nullable<RestoredChatDiskState>> {
   try {
     markChatStartup('chat-all-sessions:request')
@@ -172,10 +167,7 @@ export async function loadAllSessionsFromDisk(
     const startupSessions = chooseRestoredChatSessionsForStartup(sessions)
     if (isEmpty(startupSessions)) return null
 
-    const reconciled = await reconcileSessionsPendingInteractionWithMain(
-      startupSessions,
-      engineMemberSessionIds
-    )
+    const reconciled = await reconcileSessionsPendingInteractionWithMain(startupSessions)
     const sorted = sortSessions(reconciled)
     markChatStartup('chat-all-sessions:restored')
     return { sessions: sorted, activeSessionId: sorted[0].id }

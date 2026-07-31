@@ -1032,10 +1032,13 @@ export const enUSMessages = {
     terminateBackgroundTasksErrorTitle: 'Failed to stop background tasks',
     terminateBackgroundTasksErrorFallback:
       'Something went wrong while stopping background tasks for this session.',
-    browserPreviewTitle: 'Browser observation',
-    browserPreviewWaiting: 'Waiting for this session to open a browser page…',
-    browserPreviewInvalid: 'Invalid observation window target — no browser page to follow.',
-    browserPreviewNeverReady: 'No live frames for this page.',
+    crewBrowserPreviewTitle: 'Browser observation',
+    crewBrowserPreviewLive: 'Live',
+    crewBrowserPreviewReadonly: 'Read only',
+    crewBrowserPreviewWaiting: 'Waiting for this agent to open a browser page…',
+    crewBrowserPreviewUnavailable: 'Preview unavailable. Retrying…',
+    crewBrowserPreviewPaused: 'Preview paused',
+    crewBrowserPreviewLastUpdated: 'Updated {seconds}s ago',
   },
   archive: {
     title: 'Archive',

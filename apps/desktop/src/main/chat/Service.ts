@@ -76,7 +76,7 @@ import type {
 } from '@velaros-ai/model'
 import { type BrowserWindow } from 'electron'
 
-import type { ChatBrowserPreviewStreamRequest } from '@velaros/ipc'
+import type { ChatWorkspaceCrewBrowserPreviewRequest } from '@velaros/ipc'
 import {
   type ChatGenerateSuggestionsRequest,
   type ChatGenerateSuggestionsResponse,
@@ -114,7 +114,6 @@ import {
   type HookSessionSurface,
 } from './ChatHookInspectionService'
 import {
-  convergeDisabledEngineRuntime,
   type EngineExecutionBinding,
   EngineExecutionCoordinator,
 } from './EngineExecutionCoordinator'
@@ -126,7 +125,6 @@ import {
   type SessionLedgerReadAssembler,
 } from './ledger'
 import type { SessionSearchService } from './SessionSearchService'
-import { ChatStreamBridge } from './StreamBridge'
 import { chatStreamSnapshotStore } from './StreamSnapshots'
 
 /** kernel 会话运行态（定型接口）+ hook 寻址回传字段。 */
@@ -279,9 +277,7 @@ class ChatService {
       options.engineExecutionCoordinator ??
       new EngineExecutionCoordinator(
         undefined,
-        () => this.configService.systemConfig.advancedRuntime.agentEnginesEnabled,
-        (window, sourceSessionId) =>
-          new ChatStreamBridge({ window, sourceSessionId })
+        () => this.configService.systemConfig.advancedRuntime.agentEnginesEnabled
       )
     // 上次关门后若应用在异步清场完成前退出，启动时仍要把孤儿 turn/审批收敛；默认关门也不留僵尸。
     this.engineStartupCleanup = this.configService.systemConfig.advancedRuntime
@@ -923,10 +919,14 @@ class ChatService {
   }
 
   private async disableEngineRuntime(): Promise<void> {
-    return convergeDisabledEngineRuntime(
-      this.folderRegistryStore,
-      this.engineExecutionCoordinator
-    )
+    try {
+      const boundSessionIds = await this.folderRegistryStore.listEngineMemberSessionIds()
+      await this.engineExecutionCoordinator.disable(boundSessionIds)
+    } catch (error) {
+      // folders.json 失效时无法枚举尚未建 driver 的 WAL，但已知活跃 driver 仍必须先净退场。
+      await this.engineExecutionCoordinator.disable()
+      throw error
+    }
   }
 
   // ─── Session State（完整磁盘存储） ─────────────────────────────────────────
@@ -1117,11 +1117,11 @@ class ChatService {
     return this.contextRetrievalService.getRetrievalIndexDiagnostics(payload.sessionId)
   }
 
-  public handleStartBrowserPreviewStream(
-    payload: ChatBrowserPreviewStreamRequest,
+  public handleStartWorkspaceCrewBrowserPreviewStream(
+    payload: ChatWorkspaceCrewBrowserPreviewRequest,
     onEvent: (event: BrowserPagePreviewStreamEvent) => void
   ): Promise<() => Promise<void>> {
-    return this.executionCoordinator.startBrowserPreviewStream(payload, onEvent)
+    return this.executionCoordinator.startWorkspaceCrewBrowserPreviewStream(payload, onEvent)
   }
 
   /** 列出 session 下 status=active 的 Active Context artifact。 */

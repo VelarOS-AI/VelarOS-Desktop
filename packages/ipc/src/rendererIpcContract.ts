@@ -102,10 +102,6 @@ import type { WorkspaceReadFileResult } from '@velaros-ai/workspace/contracts'
 
 import type { AppConfigMap, ConfigKeyValue } from './appConfigContracts'
 import type {
-  AppBrowserPreviewWindowIdentity,
-  ChatBrowserPreviewStreamRequest,
-} from './browserPreviewContracts'
-import type {
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
   ChatSaveSessionStateRequest,
@@ -113,8 +109,9 @@ import type {
   ChatStartupSessionStateResponse,
 } from './chatPersistenceContracts'
 import type {
-  AppBrowserPreviewWindowMoveRequest,
-  AppBrowserPreviewWindowRequest,
+  AppCrewBrowserPreviewWindowIdentity,
+  AppCrewBrowserPreviewWindowMoveRequest,
+  AppCrewBrowserPreviewWindowRequest,
   AppOpenPetWindowRequest,
   AppOpenSettingsWindowRequest,
   CustomAgentIdRequest,
@@ -290,6 +287,7 @@ import type {
   SystemRestoreWorkspaceCheckpointRequest,
   SystemRestoreWorkspaceCheckpointResult,
 } from './workspaceCheckpointContracts'
+import type { ChatWorkspaceCrewBrowserPreviewRequest } from './workspaceCrewContracts'
 
 export interface RendererIpcMethodTable {
   probeAgentEngine: (engineId: AgentEngineId) => Promise<Result<AgentEngineProbeReport>>
@@ -325,14 +323,14 @@ export interface RendererIpcMethodTable {
   setPetOnboardingTourContext: (
     context: Nullable<PetOnboardingTourContext>
   ) => Promise<{ updated: boolean }>
-  toggleBrowserPreviewWindow: (request: AppBrowserPreviewWindowRequest) => Promise<boolean>
-  getBrowserPreviewWindows: () => Promise<AppBrowserPreviewWindowIdentity[]>
-  closeBrowserPreviewWindow: () => Promise<void>
-  setBrowserPreviewAspectRatio: (aspectRatio: number) => Promise<void>
-  activateBrowserPreviewWindow: () => void
-  moveBrowserPreviewWindow: (position: AppBrowserPreviewWindowMoveRequest) => void
-  onBrowserPreviewWindowsChanged: (
-    listener: (windows: AppBrowserPreviewWindowIdentity[]) => void
+  toggleCrewBrowserPreviewWindow: (request: AppCrewBrowserPreviewWindowRequest) => Promise<boolean>
+  getCrewBrowserPreviewWindows: () => Promise<AppCrewBrowserPreviewWindowIdentity[]>
+  closeCrewBrowserPreviewWindow: () => Promise<void>
+  setCrewBrowserPreviewAspectRatio: (aspectRatio: number) => Promise<void>
+  activateCrewBrowserPreviewWindow: () => void
+  moveCrewBrowserPreviewWindow: (position: AppCrewBrowserPreviewWindowMoveRequest) => void
+  onCrewBrowserPreviewWindowsChanged: (
+    listener: (windows: AppCrewBrowserPreviewWindowIdentity[]) => void
   ) => () => void
   onBackendLogNotification: (listener: (event: BackendLogNotificationEvent) => void) => () => void
 
@@ -416,11 +414,11 @@ export interface RendererIpcMethodTable {
   getChatContextRetrievalIndexDiagnostics: (
     input: string | ChatContextRetrievalIndexDiagnosticsRequest
   ) => Promise<Result<Nullable<ChatContextRetrievalIndexDiagnostics>>>
-  startBrowserPreviewStream: (
-    request: ChatBrowserPreviewStreamRequest
+  startWorkspaceCrewBrowserPreviewStream: (
+    request: ChatWorkspaceCrewBrowserPreviewRequest
   ) => Promise<Result<void>>
-  stopBrowserPreviewStream: () => Promise<Result<void>>
-  onBrowserPreviewEvent: (
+  stopWorkspaceCrewBrowserPreviewStream: () => Promise<Result<void>>
+  onWorkspaceCrewBrowserPreviewEvent: (
     listener: (event: BrowserPagePreviewStreamEvent) => void
   ) => () => void
   listActiveContext: (sessionId: string) => Promise<Result<ActiveContextArtifact[]>>
@@ -859,13 +857,13 @@ export interface RendererIpcApi {
     | 'onPetVoiceTourCommand'
     | 'petGetOnboardingTourContext'
     | 'setPetOnboardingTourContext'
-    | 'toggleBrowserPreviewWindow'
-    | 'getBrowserPreviewWindows'
-    | 'closeBrowserPreviewWindow'
-    | 'setBrowserPreviewAspectRatio'
-    | 'activateBrowserPreviewWindow'
-    | 'moveBrowserPreviewWindow'
-    | 'onBrowserPreviewWindowsChanged'
+    | 'toggleCrewBrowserPreviewWindow'
+    | 'getCrewBrowserPreviewWindows'
+    | 'closeCrewBrowserPreviewWindow'
+    | 'setCrewBrowserPreviewAspectRatio'
+    | 'activateCrewBrowserPreviewWindow'
+    | 'moveCrewBrowserPreviewWindow'
+    | 'onCrewBrowserPreviewWindowsChanged'
     | 'onBackendLogNotification'
   > & {
     account: RendererIpcMethodPick<
@@ -915,9 +913,9 @@ export interface RendererIpcApi {
     | 'persistChatSessionWorkspacePayloadsSync'
     | 'loadChatSessionWorkspacePayloads'
     | 'getChatContextRetrievalIndexDiagnostics'
-    | 'startBrowserPreviewStream'
-    | 'stopBrowserPreviewStream'
-    | 'onBrowserPreviewEvent'
+    | 'startWorkspaceCrewBrowserPreviewStream'
+    | 'stopWorkspaceCrewBrowserPreviewStream'
+    | 'onWorkspaceCrewBrowserPreviewEvent'
     | 'listActiveContext'
     | 'assessActiveContextGovernance'
     | 'applyActiveContextGovernance'
