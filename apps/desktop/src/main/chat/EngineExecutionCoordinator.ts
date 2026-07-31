@@ -25,7 +25,7 @@ export type EngineStreamBridge = Pick<
   ChatStreamBridge,
   'handleEvent' | 'handleExecutionState'
 >
-export type EngineStreamBridgeFactory = (
+type EngineStreamBridgeFactory = (
   window: BrowserWindow,
   sourceSessionId: string
 ) => EngineStreamBridge
@@ -36,7 +36,7 @@ interface ActiveEngineRun {
   promise: Promise<void>
 }
 
-export interface EngineBoundSessionRegistry {
+interface EngineBoundSessionRegistry {
   listEngineMemberSessionIds(): Promise<string[]>
 }
 
