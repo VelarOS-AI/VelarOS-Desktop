@@ -103,6 +103,9 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'capabilities/DesktopHajimiTaskPolicy.ts',
   'capabilities/DesktopPromptFeatures.ts',
   'capabilities/DesktopResidentTools.ts',
+  // 空间「此刻能不能干活」的运行期门判定：判据是 Desktop 空间 descriptor 的 runtimeGate
+  // 声明 + 宿主产品服务（mod 装载报告 / 系统设置开关），全是 app 私有语义，core 无对应物。
+  'capabilities/DesktopSpaceRuntimeGates.ts',
   'capabilities/DesktopToolCategoryOverrides.ts',
   'capabilities/DesktopToolSpacePolicy.ts',
   'capabilities/DesktopTurnContextPolicy.ts',
