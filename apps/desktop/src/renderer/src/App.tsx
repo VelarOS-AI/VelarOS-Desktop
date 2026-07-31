@@ -277,6 +277,7 @@ function MainApp(): ReactElement {
     async (engineId: AgentEngineId, workspaceRoot: string): Promise<void> => {
       await chatShellActions.startNewEngineFolder(engineId, workspaceRoot)
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- actions 容器会换引用；这里只依赖稳定的单方法。
     [chatShellActions.startNewEngineFolder]
   )
   const closeBrowserStartPage = useCallback((): void => {
@@ -295,6 +296,7 @@ function MainApp(): ReactElement {
     setEngineSetupOpen(false)
     if (!chatShellSession.currentFolderExecutionBinding) return
     chatShellActions.startNewChat()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- actions 容器会换引用；这里只依赖稳定的单方法。
   }, [
     agentEnginesEnabled,
     chatShellActions.startNewChat,
