@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // 用途：检查 scripts 下每个 JS/MJS 脚本的文件类型、用途说明和运行时依赖边界。
+import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { extname, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -89,6 +90,19 @@ const missingPurposeComments = scriptFiles
   .filter((filePath) => SCRIPT_EXTENSIONS.has(extname(filePath)))
   .filter((filePath) => !hasTopPurposeComment(readFileSync(filePath, 'utf8')))
 
+// 语法门：本门此前只核文件类型、用途说明与运行时依赖边界，**不解析语法**，
+// 于是 velar-hooks.mjs 里一对未转义的反引号（提前终止 usage 模板字符串）一路通过全部门禁
+// 提交推送，直到真机跑 CLI 才发现「整个命令行工具起不来」。
+// 用 `node --check` 纯解析（不执行——脚本大多有顶层副作用，import 进来等于跑一遍）。
+const syntaxErrors = scriptFiles
+  .filter((filePath) => SCRIPT_EXTENSIONS.has(extname(filePath)))
+  .flatMap((filePath) => {
+    const result = spawnSync(process.execPath, ['--check', filePath], { encoding: 'utf8' })
+    if (result.status === 0) return []
+    const firstLine = (result.stderr || '').split('\n').find((line) => /Error|error/.test(line))
+    return [`${normalizePath(filePath)}: ${firstLine?.trim() ?? '语法解析失败'}`]
+  })
+
 const runtimeBoundaryViolations = scriptFiles
   .filter((filePath) => SCRIPT_EXTENSIONS.has(extname(filePath)))
   .filter((filePath) => !RuntimeBoundaryAllowlist.has(normalizePath(filePath)))
@@ -113,6 +127,13 @@ if (missingPurposeComments.length > 0) {
   }
 }
 
+if (syntaxErrors.length > 0) {
+  console.error('以下脚本语法解析失败（node --check）：')
+  for (const violation of syntaxErrors) {
+    console.error(`- ${violation}`)
+  }
+}
+
 if (runtimeBoundaryViolations.length > 0) {
   console.error('以下脚本违反运行时依赖边界：')
   for (const violation of runtimeBoundaryViolations) {
@@ -123,6 +144,7 @@ if (runtimeBoundaryViolations.length > 0) {
 if (
   forbiddenTypeScriptFiles.length > 0 ||
   missingPurposeComments.length > 0 ||
+  syntaxErrors.length > 0 ||
   runtimeBoundaryViolations.length > 0
 ) {
   console.error(
@@ -131,4 +153,4 @@ if (
   process.exit(1)
 }
 
-console.log('OK: scripts 下所有 JS/MJS 脚本都符合文件类型、用途说明和运行时依赖边界。')
+console.log('OK: scripts 下所有 JS/MJS 脚本都符合文件类型、用途说明、语法解析和运行时依赖边界。')
