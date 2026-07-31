@@ -39,8 +39,9 @@
 
 | 文档 | 什么时候该读它 |
 | --- | --- |
-| [kernel-contract.md](./kernel-contract.md) | **内核宪章**。判决冲突的最终裁决面：四环分层 / §12 九条法（一包一义·组合式装配·门面收口）/ §11 处决清单 / **§15 进程拓扑判决**（库优先·唯一主干·单一 mod 轴·四仓终局·core 升格）/ §15.7 记忆后端 mod 化 / §15.8 壳 UI 轴 / §16 游戏能力域与 game 空间 |
+| [kernel-contract.md](./kernel-contract.md) | **内核宪章**。判决冲突的最终裁决面：四环分层 / §12 九条法（一包一义·组合式装配·门面收口）/ §11 处决清单 / **§15 进程拓扑判决**（库优先·唯一主干·单一 mod 轴·四仓终局·core 升格）/ §15.7 记忆后端 mod 化 / §15.8 壳 UI 轴 / §16 游戏能力域与 game 空间 / **§17 外部 agent 引擎**（executor 绑定·engine 空间·单 driver 铁律） |
 | [mod-architecture-blueprint.md](./mod-architecture-blueprint.md) | 要加扩展点、加 mod 轴、动插件市场或设置页时。蓝图 v6：单 mod 轴 / 分节 manifest（`module`·`agent`·`ui` 各 owner 只读各节）/ §3.5 设置页 mod 化 / §八 进程拓扑修订 / §九 记忆后端三档 / §十 壳 UI 贡献轴族与三档渲染信任梯 |
+| [agent-engines-blueprint.md](./agent-engines-blueprint.md) | 要接入/修改外部 agent 引擎（Claude Code / Codex，pi 留口）时：分层与文件地图 / 契约形状 / 引擎事实清单 / 执行链路与审批桥 / engine 空间 spine / 分批分工。判决在 kernel-contract §17，本文是实施蓝图 |
 | [ecosystem-repo-topology.md](./ecosystem-repo-topology.md) | **写任何跨包路径之前**：四仓终局、Platform 内部包身份、**旧名→新名对照表**、迁移去向表、发布纪律 |
 | [package-extraction-map.md](./package-extraction-map.md) | 新写的代码不知道该落哪个包时（归属判据 + intake 门） |
 | [kernel-evolution-plan.md](./kernel-evolution-plan.md) | 想看纵向长期路线（阶段目标的内容定义）时。**它是方向，不是现状**——与 kernel-contract 冲突按契约 |

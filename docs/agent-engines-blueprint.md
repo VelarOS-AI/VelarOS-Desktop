@@ -116,6 +116,12 @@ interface EngineTurnWalRecord {                   // turn 开始前先写（WAL 
 | 自家账本 | `~/.claude/projects/` | `~/.codex/sessions/` |
 | 凭据 | 全在 CLI 侧（钥匙串/家目录），Velar 零经手零注入——与 BYOK 商业口径一致 | 同左 |
 
+Codex 薄客户端初始化时保留 `capabilities.experimentalApi: true`：这是本实现使用 app-server V2
+thread/turn 流与实验性审批字段的前置，不是绕过权限的危险开关。官方 `send-message-v2` 调试流同样
+以该值初始化；命令审批文档也明确只有开启后才会下发实验性的 `additionalPermissions`。
+出处：[Codex app-server V2 调试流](https://learn.chatgpt.com/docs/developer-commands#codex-debug-app-server-send-message-v2)、
+[command execution approvals](https://learn.chatgpt.com/docs/app-server#command-execution-approvals)。
+
 ## 六、执行链路
 
 ```
@@ -128,8 +134,9 @@ ChatService.handleSend（apps/desktop/src/main/chat/Service.ts:292）
 
 - **分流键 = 主进程从 `folders.json` 权威读取的会话执行体绑定（folder 声明）**，空间和发送
   payload 均不参与路由、renderer 无法据此伪造——这一条使 workbench/game 多宿主免费。执行路由
-  使用严格读：文件存在却不可读/损坏、同一 member 重复归属时一律 fail-closed，禁止把权威源失效
-  降级成「没有绑定」后误进 Solo。
+  使用严格读：文件存在却不可读/损坏、任一 entry 的 `executionBinding` 存在却非法、同一 member
+  重复归属时一律 fail-closed，禁止把权威源失效降级成「没有绑定」后误进 Solo。非权威 UI 恢复读
+  可以跳过坏 entry；它不得参与路由。
 - turn-context chips 与记忆召回结果改为**文本前缀**拼进发给引擎的 prompt（引擎无感知）。
 - engine 的记忆召回是可等待入口，但有 **≤2s 硬预算**；超时即跳过注入，本轮不阻塞、不重试，
   任意召回失败都不得拦发送。Solo 继续走原 fire-and-forget 行为，零变化。
@@ -201,6 +208,9 @@ engine 的执行体是外部进程）；`WebConversationWorkspaceSpace` **不扩
 **folder 边界**：`executionBinding`（engineId + workspaceRoot）创建后不可变；换引擎或目录必须新建
 folder。renderer 的拖动/合并原语对 engine↔solo、不同 engine 或不同 workspaceRoot 一律拒绝，
 主进程保存门还会逐 member 比较前后绑定并拒绝重复归属，避免绕过 UI 后让一条会话混入两种执行账本。
+新绑定的 `workspaceRoot` 必须存在且是目录，并拒绝文件系统根与用户主目录。存量数据若已有重复成员
+归属，主进程不猜测删除哪一份：错误会带出 `folders.json` 路径，要求先备份、从重复 folder 中移除
+该 member id 后重启；在修复前所有权威写入与受影响路由保持 fail-closed。
 
 ## 九、交付形态与验收
 
@@ -229,4 +239,7 @@ folder。renderer 的拖动/合并原语对 engine↔solo、不同 engine 或不
 
 - **ToS**：第三方壳驱动本地 CLI 复用用户订阅登录态，两家条款口径在变；上市场前须复核（用户自装自登 + 默认不启用已是最稳姿势）。
 - **旗标漂移**：调用/沙箱/续跑模板全部落 descriptor 数据，漂移改声明不改代码。
-- **双写冲突**：引擎改工作区文件与 Velar/并行实例同根竞写——v1 靠「engine 会话不注入 Velar 编辑工具 + 同根同时只跑一个 turn」兜底；跨会话写租约留待派工副产品批对齐 `WorkspaceMutateLeaseScope`。
+- **双写冲突**：引擎改工作区文件与 Velar/并行实例同根竞写。当前代码只保证 **per-session**
+  串行，不保证同一 `workspaceRoot` 上不同 engine 会话互斥；v1 仅靠「engine 会话不注入 Velar
+  编辑工具」缩小冲突面，不能声称已有 per-root 锁。跨会话写租约留待派工副产品批对齐
+  `WorkspaceMutateLeaseScope`，在此之前同根并发仍是显式登记风险。
