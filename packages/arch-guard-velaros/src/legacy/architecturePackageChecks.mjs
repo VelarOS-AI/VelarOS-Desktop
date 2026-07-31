@@ -118,6 +118,16 @@ const SIBLING_PACKAGE_REPOS = new Map([
 ])
 const SIBLING_PACKAGE_NAMES = new Set(SIBLING_PACKAGE_REPOS.keys())
 const PrivatePackageSpecifierPattern = /^\^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
+// arch-guard 是**公开**包，住个人仓 Error-Zhang/VelarOS-Arch-Guard，发在 npmjs；
+// 而 `.npmrc` 把整个 `@velaros-ai` scope 路由到 GitHub Packages（Platform 的私有包在那儿）。
+// npm/bun 的 registry 只能按 scope 配、**不能按单个包配**，所以这个 scope 事实上劈在两个
+// registry 上，`^0.2.0` 这种 range 永远会被送去 GH Packages 然后 404。
+// 版本 tag 的 github 引用绕开 registry：公开仓免鉴权、tag 可读、按 commit 锁定可复现。
+// 允许它不是放松纪律——原来那条「必须是 npm range」的前提（npm 解析可用）在这个 scope 上不成立。
+const PublicTaggedGitHubSpecifierPattern = /^github:[\w.-]+\/[\w.-]+#v\d+\.\d+\.\d+$/
+const isAcceptableArchGuardSpecifier = (specifier) =>
+  PrivatePackageSpecifierPattern.test(specifier) ||
+  PublicTaggedGitHubSpecifierPattern.test(specifier)
 const WORKSPACE_PACKAGE = '@velaros-ai/workspace'
 const WORKSPACE_AGENT_EXPORT = '@velaros-ai/workspace/agent'
 const OBSOLETE_WORKSPACE_AGENT_TOOLS_PACKAGE = '@velaros-ai/workspace-agent-tools'
@@ -871,9 +881,9 @@ function checkRootDependencyPolicy(report) {
   ]
 
   const archGuardSpecifier = packageJson.devDependencies?.['@velaros-ai/arch-guard']
-  if (!PrivatePackageSpecifierPattern.test(archGuardSpecifier ?? '')) {
+  if (!isAcceptableArchGuardSpecifier(archGuardSpecifier ?? '')) {
     dependencySection.add(
-      '@velaros-ai/arch-guard: root devDependency must use a versioned npm range such as ^0.1.0.'
+      '@velaros-ai/arch-guard: root devDependency must be a versioned npm range (^0.2.0) or a version-tagged public GitHub ref (github:owner/repo#v0.2.0).'
     )
   }
 
