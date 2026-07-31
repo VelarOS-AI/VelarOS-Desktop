@@ -76,6 +76,9 @@ const ScheduledTaskToolNamesByScope = {
   system: ScheduledTaskSystemToolNames,
   project: ScheduledTaskProjectToolNames,
   browser: ScheduledTaskBrowserToolNames,
+  // engine 空间零 Velar 工具（执行体是外部 agent 进程）。这里给空表而不是删掉这一档：
+  // `satisfies Record<SpaceToolScope, …>` 是全集门，缺档会红，正好逼新空间在此表态。
+  engine: [],
   // Game tools require a live, user-approved runtime and are not granted to unattended tasks.
   game: [],
 } as const satisfies Record<SpaceToolScope, readonly string[]>
