@@ -78,12 +78,12 @@ export function GameWorkspaceStage({ sessionId }: GameWorkspaceStageProps): Reac
     <section className={styles.root} data-game-running={state.running}>
       <header className={styles.header}>
         <div>
-          <div className={styles.title}>Game</div>
+          <div className={styles.title}>游戏舞台</div>
           <div className={styles.subtitle}>
-            {state.running ? state.url : 'Run game_run to start the shared preview'}
+            {state.running ? state.url : '调用 game_run 启动共享预览'}
           </div>
         </div>
-        <span className={styles.status}>{state.running ? 'Running' : 'Stopped'}</span>
+        <span className={styles.status}>{state.running ? '运行中' : '已停止'}</span>
       </header>
       <div className={styles.viewport}>
         {state.running ? (
@@ -96,9 +96,7 @@ export function GameWorkspaceStage({ sessionId }: GameWorkspaceStageProps): Reac
             className={styles.webview}
           />
         ) : (
-          <div className={styles.empty}>
-            The game stage will reuse the page and process started by game_run.
-          </div>
+          <div className={styles.empty}>游戏舞台会复用 game_run 启动的页面与进程。</div>
         )}
         {!!attachError && <div className={styles.error}>{attachError}</div>}
       </div>

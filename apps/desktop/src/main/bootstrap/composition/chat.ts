@@ -94,8 +94,8 @@ export function assembleChat(deps: {
     })
   )
   turnContextFanIn.register(memoryAdapter.turnRecall.createTurnContextSource())
-  for (const source of executionRuntime.gameTurnContext.createSources(
-    resolveTurnContextSourceScopes('game.selection')
+  for (const source of executionRuntime.gameTurnContext.createSources((sourceId) =>
+    resolveTurnContextSourceScopes(sourceId)
   )) {
     turnContextFanIn.register(source)
   }

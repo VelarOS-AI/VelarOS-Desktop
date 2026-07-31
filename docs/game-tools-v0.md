@@ -125,7 +125,7 @@ runtime，也不得反向 import Desktop 的 `defineVelaTool`**；它应像 brow
   `entityId`，直接改 prefab 组件。
 - 写盘走规范化输出(canonical formatter),且**不得重排实体顺序 / 不得删 `notes`**(铁律⑦)。
 - `operations` 数组形状抄工作区先例 `editOperationsSchema`
-  (`../VelarOS-Platform/packages/capabilities/workspace/src/tool-schemas.ts:779`)；但游戏编辑的同一批操作
+  (`../VelarOS-Platform/packages/workspace/src/tool-schemas.ts:779`)；但游戏编辑的同一批操作
   必须共享一个 `target`，所以 target 在顶层，operation 里不重复路径。
 
 **失败语义**

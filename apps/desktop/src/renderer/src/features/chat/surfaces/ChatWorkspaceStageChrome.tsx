@@ -1065,7 +1065,7 @@ export function ChatWorkspaceStageChrome({
             <div ref={stagePaneRef} className={styles.stagePane}>
               <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
                 {!shouldMountWorkspaceStage ? null : hasGameStage ? (
-                  <LazyGameWorkspaceStage sessionId={sessionId} />
+                  <LazyGameWorkspaceStage key={workspaceStageKey} sessionId={sessionId} />
                 ) : workspaceRootPath ? (
                   <LazyChatProjectWorkspaceStage
                     key={workspaceStageKey}

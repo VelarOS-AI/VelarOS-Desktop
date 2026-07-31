@@ -23,6 +23,8 @@ import {
 
 import type { SystemModOverview } from '@velaros/ipc'
 
+import { RenderErrorBoundary, renderErrorSelfHealPort } from '@components/shell'
+
 import { isGameModActive } from './gameModActivation'
 
 export const GameToolNames = [
@@ -189,22 +191,27 @@ interface GameToolCardRenderProps {
   formatPathForDisplay?: (path: string) => string
 }
 
-function GameToolCardRender({
+function DefaultGameToolCallBlock({
   block,
   compact,
   sessionId,
   formatPathForDisplay,
 }: GameToolCardRenderProps): ReactElement {
-  if (!(GameToolNames as readonly string[]).includes(block.toolName)) return (
-      <ToolCallBlock
-        block={block}
-        compact={compact}
-        sessionId={sessionId}
-        formatPathForDisplay={formatPathForDisplay}
-        registry={EmptyToolRendererRegistry}
-      />
-    )
+  return (
+    <ToolCallBlock
+      block={block}
+      compact={compact}
+      sessionId={sessionId}
+      formatPathForDisplay={formatPathForDisplay}
+      registry={EmptyToolRendererRegistry}
+    />
+  )
+}
 
+function GameToolCardContent({
+  block,
+  compact,
+}: Pick<GameToolCardRenderProps, 'block' | 'compact'>): ReactElement {
   const presentation = gameToolPresentation(block.toolName as GameToolName, block)
   const status = block.isRunning ? '运行中' : block.error ? '失败' : '完成'
   return (
@@ -226,6 +233,21 @@ function GameToolCardRender({
         {status}
       </CardStatusPill>
     </ActionCard>
+  )
+}
+
+function GameToolCardRender(props: GameToolCardRenderProps): ReactElement {
+  if (!(GameToolNames as readonly string[]).includes(props.block.toolName)) return <DefaultGameToolCallBlock {...props} />
+
+  return (
+    <RenderErrorBoundary
+      scope={`game-tool-card:${props.block.toolName}`}
+      selfHeal={renderErrorSelfHealPort}
+      resetKeys={[props.block]}
+      fallback={() => <DefaultGameToolCallBlock {...props} />}
+    >
+      <GameToolCardContent block={props.block} compact={props.compact} />
+    </RenderErrorBoundary>
   )
 }
 

@@ -15,10 +15,11 @@ import {
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 import { AppError } from '@velaros-ai/core/error'
-import type {
-  GameManifestDocument,
-  GameManifestDocumentChange,
-  GameManifestDocumentStore,
+import {
+  type GameManifestDocument,
+  type GameManifestDocumentChange,
+  type GameManifestDocumentStore,
+  GameProjectFileName,
 } from '@velaros-ai/game/composition'
 
 const MaxManifestBytes = 5 * 1024 * 1024
@@ -230,7 +231,7 @@ function loadDesktopGameProjectSource(
   requestedProjectRoot: string
 ): DesktopGameProjectSource | null {
   const projectRoot = realpathSync(requestedProjectRoot)
-  const projectFile = join(projectRoot, 'game.project.json')
+  const projectFile = join(projectRoot, GameProjectFileName)
   if (!existsSync(projectFile)) return null
   const projectMetadata = lstatSync(projectFile)
   if (!projectMetadata.isFile() || projectMetadata.isSymbolicLink()) return null

@@ -379,7 +379,7 @@ class DesktopGamePageHost implements GameRuntimePageHost {
           return
         }
       } catch {
-        // The page may still be compiling or navigating.
+        // arch-guard:silent-catch-ok 页面仍可能在编译或导航；就绪轮询会在下个间隔重试。
       }
       await waitForDelay(100, abortSignal)
     }
@@ -586,6 +586,7 @@ export class DesktopGameToolContext {
   private readonly capabilities = new Map<string, CachedGameCapability>()
   private readonly unavailable = createGameCapability()
   private readonly stageListeners = new Set<DesktopGameStageListener>()
+  private nextCapabilityGeneration = 0
   private isActive: () => boolean = () => true
   private turnContext: GameTurnContextCoordinator | null = null
 
@@ -609,6 +610,7 @@ export class DesktopGameToolContext {
     try {
       source = loadDesktopGameProjectSource(requestedProjectRoot)
     } catch {
+      // arch-guard:silent-catch-ok 非游戏根或不可信工程清单按能力不可用处理，工具目录保持 fail-closed。
       return this.unavailable.toolApi
     }
     if (!source) return this.unavailable.toolApi
@@ -626,6 +628,7 @@ export class DesktopGameToolContext {
           cached.projectFingerprint = projectFingerprint
           return cached.capability.toolApi
         } catch {
+          // arch-guard:silent-catch-ok 更新失败会在下方 fail-closed 重建，不保留陈旧运行态。
           // Fall through to a fail-closed rebuild. A malformed project must not
           // leave a previously valid runtime visible with stale configuration.
         }
@@ -650,9 +653,10 @@ export class DesktopGameToolContext {
       })
     } else {
       try {
+        const capabilityGeneration = ++this.nextCapabilityGeneration
         pageHost = new DesktopGamePageHost(
           host,
-          `${args.sessionId}:game`,
+          `${args.sessionId}:game:${capabilityGeneration}`,
           projectRoot,
           join(projectRoot, '.velaros', 'game-runtime'),
           () => this.emitStageSnapshot(args.sessionId),
@@ -681,6 +685,7 @@ export class DesktopGameToolContext {
           observer,
         })
       } catch {
+        // arch-guard:silent-catch-ok 运行端口组装失败时只保留语义编辑能力，运行能力默认拒绝。
         capability = createGameCapability({
           isProjectAvailable: () => true,
           editor: createGameManifestEditor(documents),

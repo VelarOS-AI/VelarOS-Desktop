@@ -491,3 +491,123 @@ void test('revokes a running game runtime when BrowserRuntime disappears', async
     await rm(root, { recursive: true, force: true })
   }
 })
+
+void test('isolates rebuilt runtime pages by capability generation', async () => {
+  const firstRoot = await createGameProject()
+  const secondRoot = await createGameProject()
+  let releaseFirstStop: (() => void) | undefined
+  const firstStopGate = new Promise<void>((resolve) => {
+    releaseFirstStop = resolve
+  })
+  const openedSessionIds: string[] = []
+  const closedSessionIds: string[] = []
+
+  const enableReadyText = async (root: string): Promise<void> => {
+    const projectPath = join(root, 'game.project.json')
+    const project = JSON.parse(await readFile(projectPath, 'utf8')) as {
+      dev: { server: { readyText?: string } }
+    }
+    project.dev.server.readyText = 'game fixture ready'
+    await writeFile(projectPath, JSON.stringify(project))
+  }
+  const workspaceFor = (
+    root: string,
+    pid: number,
+    stopGate?: Promise<void>
+  ): ToolContext['workspace'] =>
+    ({
+      getRootPath: () => root,
+      runCommand: async (command: string, options: { background?: boolean }) => {
+        if (!options.background) await stopGate
+        return {
+          command,
+          cwd: root,
+          exitCode: options.background ? null : 0,
+          signal: null,
+          stdout: options.background ? 'game fixture ready' : '',
+          stderr: '',
+          durationMs: 1,
+          timedOut: false,
+          aborted: false,
+          truncated: false,
+          success: true,
+          ...(options.background
+            ? {
+                backgroundProcess: {
+                  taskId: `game-generation-${pid}`,
+                  sessionId: 'game-host-test',
+                  pid,
+                  logPath: null,
+                  ports: [5173],
+                  reason: null,
+                  terminateCommand: `kill ${pid}`,
+                  forceTerminateCommand: `kill -9 ${pid}`,
+                  fallbackTerminateCommand: null,
+                  requested: true,
+                  autoStarted: false,
+                },
+              }
+            : {}),
+          verification: {
+            kind: 'unknown',
+            status: 'unknown',
+            issues: [],
+          },
+        }
+      },
+    }) as unknown as ToolContext['workspace']
+  const browserRuntime = {
+    openPage: async (sessionId: string) => {
+      openedSessionIds.push(sessionId)
+    },
+    showPage: async () => ({}),
+    closeSession: async (sessionId: string) => {
+      closedSessionIds.push(sessionId)
+    },
+    evaluateScript: async () => ({
+      ok: true,
+      result: true,
+    }),
+  } as unknown as NonNullable<GameBuildArgs['browserRuntime']>
+  const system = {
+    canStartBackgroundCommands: () => true,
+  } as GameBuildArgs['system']
+
+  try {
+    await Promise.all([enableReadyText(firstRoot), enableReadyText(secondRoot)])
+    const context = new DesktopGameToolContext()
+    const first = context.buildGame(
+      buildArgs(firstRoot, {
+        browserRuntime,
+        system,
+        workspace: workspaceFor(firstRoot, 41001, firstStopGate),
+      })
+    )
+    await first.runtime.run({})
+
+    const second = context.buildGame(
+      buildArgs(secondRoot, {
+        browserRuntime,
+        system,
+        workspace: workspaceFor(secondRoot, 41002),
+      })
+    )
+    await second.runtime.run({})
+    releaseFirstStop?.()
+
+    for (let attempt = 0; attempt < 20 && closedSessionIds.length === 0; attempt += 1) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0))
+    }
+    assert.equal(openedSessionIds.length, 2)
+    assert.notEqual(openedSessionIds[0], openedSessionIds[1])
+    assert.equal(closedSessionIds[0], openedSessionIds[0])
+    assert.notEqual(closedSessionIds[0], openedSessionIds[1])
+    await context.disposeAll()
+  } finally {
+    releaseFirstStop?.()
+    await Promise.all([
+      rm(firstRoot, { recursive: true, force: true }),
+      rm(secondRoot, { recursive: true, force: true }),
+    ])
+  }
+})
