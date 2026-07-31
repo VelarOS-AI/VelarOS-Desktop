@@ -19,7 +19,7 @@ import { useChatConfigPersistence } from '@hooks/chat/config/useChatConfigPersis
 import { useChatConfigProviderSync } from '@hooks/chat/config/useChatConfigProviderSync'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { createModelSelectOption } from '@utils/model/modelOptions.utils'
-import { rendererIpc } from '@/ipc'
+import { rendererIpc, rendererIpcAvailable } from '@/ipc'
 
 import {
   normalizeChatConfig,
@@ -169,6 +169,20 @@ export function useChatConfigState({
     if (!isReady || !providerRuntimeConfigs.some(({ provider }) => provider === 'airjelly')) return
     void refresh()
   }, [isReady, providerRuntimeConfigs, refresh])
+
+  // 主进程绕开 renderer 改了 chat 配置（hook 控制面 `config_op patch --key chat`）后必须重读。
+  //
+  // 这份 state 是 chat 配置的**唯一写路径**，而每次写入都是"拿手上那份整块回写"：不重读的话
+  // 补丁只活在磁盘上，随后任意一次 chat 写入（composer 改思考力度、甚至上面那条 refresh 归一化
+  // 触发的 silent 回写）都会用补丁前的快照把它静默覆盖回去，命令层看不到任何报错。
+  // system 那份的同款订阅在 `useSystemConfigState`——主进程两个 key 都在广播，接收端不能只接一半。
+  useEffect(() => {
+    if (!rendererIpcAvailable) return
+
+    return rendererIpc.settings.onConfigChangedExternally((event) => {
+      if (event.key === 'chat') void refresh()
+    })
+  }, [refresh])
 
   const modelOptions = useMemo(() => {
     const preset = getDesktopModelProviderPreset(config.provider, providerRuntimeConfigs)

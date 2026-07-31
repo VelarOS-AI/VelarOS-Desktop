@@ -102,7 +102,18 @@ function compactHookTranscriptBlock(block: unknown): Nullable<Record<string, unk
       ...(resultText ? { result: truncateHookText(resultText, 4000) } : {}),
     }
   }
-  return { kind: isString(type) ? type : 'block' }
+  // 其余块（确认卡 / HTML 制品 / 定时任务提案 / flagged-task / 生成文件 / 各产品 notice）
+  // 一律**截断透传**，不再压成 `{kind}` 空壳。
+  //
+  // 判据：压成空壳意味着"卡片问了什么、批的是哪个动作、制品是什么"事后经 hook 完全不可复原
+  // ——确认卡在 runtime 里只有 pending 期间可见，resolve 之后转录是唯一现场。
+  // 否决过的写法：枚举一张产品块清单逐类投影——块类型来自 core 联合 + Desktop 产品块两处，
+  // 新增一类就会静默退回空壳（正是本条缺陷的成因）。透传+截断没有这个腐坏面。
+  const projected = deepTruncateHookValue(block, 600)
+  return {
+    kind: isString(type) ? type : 'block',
+    ...(isPlainObject(projected) ? projected : {}),
+  }
 }
 
 function deepTruncateHookValue(value: unknown, maxStringChars: number, depth = 0): unknown {

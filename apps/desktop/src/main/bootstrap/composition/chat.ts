@@ -11,6 +11,7 @@ import {
   getEngineSessionService,
 } from '../../agent/engines'
 import { EngineExecutionCoordinator } from '../../chat/EngineExecutionCoordinator'
+import { withEngineHookEvents } from '../../chat/EngineHookEventBridge'
 import { ChatExecutionCoordinator } from '../../chat/ExecutionCoordinator'
 import { ChatLedgerMirror, SessionLedgerReadAssembler } from '../../chat/ledger'
 import { PureChatExecutionService } from '../../chat/PureChatExecutionService'
@@ -150,8 +151,14 @@ export function assembleChat(deps: {
   const engineExecutionCoordinator = new EngineExecutionCoordinator(
     engineSessionService,
     () => configService.systemConfig.advancedRuntime.agentEnginesEnabled,
+    // 引擎流桥外面套一层 hook 事件记账：不套的话 events/stream/follow 对引擎会话整体失明
+    //（流只经引擎协调器，从不路过 Solo 协调器那条唯一的记账点）。
     (window, sourceSessionId) =>
-      new ChatStreamBridge({ window, sourceSessionId })
+      withEngineHookEvents(
+        new ChatStreamBridge({ window, sourceSessionId }),
+        sourceSessionId,
+        velarHookRuntime
+      )
   )
   const chatService = new ChatService(
     executionRuntime.executionService,

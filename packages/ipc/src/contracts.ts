@@ -1194,6 +1194,7 @@ export type IpcEventContracts = {
   [IpcChannel.System_WorkspaceRootsChanged]: IpcEventContract<SystemWorkspaceRootsChangedEvent>
   [IpcChannel.System_WorkspaceFilesChanged]: IpcEventContract<SystemWorkspaceFilesChangedEvent>
   [IpcChannel.System_BackgroundTasksChanged]: IpcEventContract<SystemBackgroundTasksChangedEvent>
+  [IpcChannel.Config_ChangedExternally]: IpcEventContract<{ key: 'chat' | 'system' }>
   [IpcChannel.System_AppResourcePluginsChanged]: IpcEventContract<AppResourcePluginCatalog>
   [IpcChannel.System_CliConnectorsChanged]: IpcEventContract<CliConnectorCatalog>
   [IpcChannel.Skill_Changed]: IpcEventContract<DesktopSkillSummary[]>

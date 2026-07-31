@@ -15,6 +15,11 @@ import {
   type VelarHookListSessionsData,
 } from '@velaros/ipc'
 
+import {
+  isWorkspaceSpaceKind,
+  type WorkspaceSpaceKind,
+} from '@shared/capabilities/DesktopCapabilityScopes'
+
 import { buildVelarHookSessionCatalog } from '../hooks/VelarHookSessionCatalog'
 import { storagePathService } from '../storage/core/PathService'
 
@@ -55,6 +60,24 @@ type ChatHookDebugData = {
 interface HookSessionIndexEntry {
   folderId: Nullable<string>
   updatedAt: number
+  /**
+   * 会话自己的空间（磁盘记录的 `space`，非法/缺席即 null）。
+   *
+   * 进索引而不是临时读盘：空间门要在**每次 send** 之前判"这个会话此刻能不能干活"，
+   * 而索引本来就随保存/删除回调维护——为一个布尔判定退回 O(N) 全量扫盘是本服务当初
+   * 建索引要消灭的那件事。
+   */
+  space: Nullable<WorkspaceSpaceKind>
+}
+
+/**
+ * 磁盘记录的 `space`（unknown）→ 索引里的空间值；非法/缺席一律 null。
+ *
+ * 刻意用**判定**而不是 `parseOptionalWorkspaceSpaceKind`：后者对陌生取值抛 TypeError，
+ * 而这里是索引重建路径——一条脏记录不该把整张索引连同所有 hook 寻址一起炸掉。
+ */
+function toIndexedSpace(value: unknown): Nullable<WorkspaceSpaceKind> {
+  return isWorkspaceSpaceKind(value) ? value : null
 }
 
 interface ChatHookInspectionDependencies {
@@ -84,7 +107,11 @@ class ChatHookInspectionService {
   public noteSessionSaved(sessionId: string, session: unknown): void {
     if (!this.sessionIndex) return
     const record = coerceChatHookSessionRecord(session)
-    this.sessionIndex.set(sessionId, { folderId: record.folderId, updatedAt: record.updatedAt })
+    this.sessionIndex.set(sessionId, {
+      folderId: record.folderId,
+      updatedAt: record.updatedAt,
+      space: toIndexedSpace(record.space),
+    })
   }
 
   /** 删除路径回调：索引同步剔除。 */
@@ -114,6 +141,27 @@ class ChatHookInspectionService {
         found: false,
       }
     )
+  }
+
+  /**
+   * 已存在会话自己的空间；会话不存在（= 这次 send 要新建）时返回 null。
+   *
+   * 空间门要判的是「这条消息最终会落在哪个空间」，而 send 的 `--space` 只对**新建**生效
+   * （已存在的会话按自己的空间跑，flag 被忽略）。不先问一句会话自己是什么，门就会去检查
+   * 一个根本不会生效的空间——对 gated 空间而言那是"该拦的没拦、不该拦的拦了"两头错。
+   */
+  public async resolveHookSessionSpace(
+    rawSessionId: string
+  ): Promise<Nullable<WorkspaceSpaceKind>> {
+    const sessionId = (rawSessionId ?? '').trim()
+    if (!sessionId) return null
+    const index = await this.ensureSessionIndex()
+    // 只查现成索引，**不**走 resolveHookMemberSessionId 的「未命中即整表重建」分支：调用点
+    // （hook 网关的空间门）传进来的已经是刚解析过的成员 id，未命中就是真·新会话——而那正是
+    // 每次 `send --session <新 id>` 的常态，为它再全量扫一遍盘等于把新建路径的磁盘开销翻倍。
+    // 查不到即 null，调用方回落到 `--space`（新建本来就该按 `--space` 判门）。
+    const resolved = this.resolveFromIndex(index, sessionId)
+    return resolved ? toNullable(index.get(resolved.sessionId)?.space) : null
   }
 
   /**
@@ -244,6 +292,7 @@ class ChatHookInspectionService {
       index.set(entry.sessionId, {
         folderId: record?.folderId ?? null,
         updatedAt: record?.updatedAt ?? 0,
+        space: toIndexedSpace(record?.space),
       })
     }
     this.sessionIndex = index

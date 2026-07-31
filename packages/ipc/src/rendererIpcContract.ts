@@ -622,6 +622,10 @@ export interface RendererIpcMethodTable {
     request: SystemSetAppResourcePluginEnabledRequest
   ) => Promise<Result<AppResourcePluginCatalog>>
   onAppResourcePluginsChanged: (listener: (catalog: AppResourcePluginCatalog) => void) => () => void
+  /** 主进程侧改了配置（如 hook 控制面 config_op）后的失效通知；收到即重读，别沿用手上的快照。 */
+  onConfigChangedExternally: (
+    listener: (event: { key: 'chat' | 'system' }) => void
+  ) => () => void
   listCliConnectors: (
     request?: SystemListCliConnectorsRequest
   ) => Promise<Result<CliConnectorCatalog>>
@@ -1063,6 +1067,7 @@ export interface RendererIpcApi {
     | 'installAppResourcePlugin'
     | 'setAppResourcePluginEnabled'
     | 'onAppResourcePluginsChanged'
+    | 'onConfigChangedExternally'
     | 'listCliConnectors'
     | 'installCliConnector'
     | 'onCliConnectorsChanged'

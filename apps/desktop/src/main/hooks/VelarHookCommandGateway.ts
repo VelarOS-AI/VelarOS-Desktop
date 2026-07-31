@@ -4,12 +4,21 @@ import { isBoolean, isNonBlankString, isPlainObject, isPresent } from '@velaros-
 import { AppError } from '@velaros-ai/core/error'
 
 import type { VelarHookCommand } from '@velaros/ipc'
-import { type VelarHookCommandResult, type VelarHookEventKind } from '@velaros/ipc'
+import {
+  isSettingsTabRouteId,
+  SettingsTabRouteIds,
+  type VelarHookCommandResult,
+  type VelarHookEventKind,
+} from '@velaros/ipc'
 
 import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
+import type { SpaceRuntimeAvailability } from '@shared/capabilities/DesktopSpaceRuntimeGates'
+import { isVelarToolFreeSpace } from '@shared/capabilities/DesktopToolSpacePolicy'
 
 import type { CloudSessionAccess, CloudSessionLease } from '../account/CloudSessionAccess'
 import { cloudSessionAccess } from '../account/CloudSessionAccess'
+import { ENGINE_DESCRIPTORS } from '../agent/engines'
+import { isScheduledTaskSupportedSpace } from '../scheduler/ScheduledTaskToolPolicy'
 
 import type { VelarHookRuntime } from './VelarHookRuntime'
 
@@ -17,6 +26,14 @@ type VelarHookCommandAdapter<Kind extends VelarHookCommand['kind']> = (
   command: Extract<VelarHookCommand, { kind: Kind }>,
   authorization: CloudSessionLease
 ) => Promise<Record<string, unknown>>
+
+/** 判定「这条 send 落在哪个空间」所需的全部输入（会话身份 + 显式空间 + 绑定参数）。 */
+interface VelarHookSendTargetInput {
+  sessionId: string
+  requestedSpace: LooseOptional<string>
+  workspaceRoot: LooseOptional<string>
+  browserSiteUrl: LooseOptional<string>
+}
 
 interface VelarHookCommandAdapters {
   sendTask: VelarHookCommandAdapter<'send_task'>
@@ -47,6 +64,16 @@ interface VelarHookCommandAdapters {
   bridgePing: VelarHookCommandAdapter<'bridge_ping'>
   /** 把传入 id（可能是 folder 或成员 id）解析到「成员（工作区）会话 id」，统一 send/读/控的寻址。 */
   resolveSessionId: (rawSessionId: string) => Promise<{ sessionId: string; found: boolean }>
+  /**
+   * 「这条 send 最终落到的空间，此刻能不能真的干活」。
+   *
+   * 生效空间由**已存在会话自己的空间**、调用方给的 `space`、以及绑定参数反推共同决定
+   * （后两者只对新建生效），判定则读该空间 descriptor 声明的运行期门——网关自己不认识
+   * game / engine。绑定参数必须一起传：不传就只能回落 system，而那是个错的结论（见实现）。
+   */
+  resolveSendTargetSpaceAvailability: (
+    input: VelarHookSendTargetInput
+  ) => Promise<SpaceRuntimeAvailability>
 }
 
 class VelarHookCommandGateway {
@@ -87,6 +114,31 @@ class VelarHookCommandGateway {
     } as VelarHookCommand
 
     this.recordCommandEvent('command.received', resolvedCommand, commandId)
+
+    // 能力门排在形状校验**之后、派发之前**：它要等寻址结果才知道生效空间是哪个。
+    // 判在这里而不是 handler 里，是为了让"空间关着"与"参数非法"走同一条 rejected 出口
+    // ——调用方看到的都是带 code 的结构化拒绝，而不是一个 ok:true 的空壳会话。
+    const gateRejection = await this.rejectClosedSpaceRuntimeGate(resolvedCommand)
+    authorization.assertCurrent()
+    if (gateRejection) {
+      this.recordCommandEvent('command.rejected', resolvedCommand, commandId, {
+        error: gateRejection,
+      })
+      return {
+        ok: false,
+        commandId,
+        kind: resolvedCommand.kind,
+        status: 'rejected',
+        error: gateRejection.error,
+        // 结构化补救随拒绝一起给：驱动方可以直接照 remedy.command 自愈，不必解析人读文案。
+        data: {
+          spaceAvailability: gateRejection.availability,
+          resolvedSessionId: resolved.sessionId,
+          sessionFound: resolved.found,
+        },
+      }
+    }
+
     this.recordCommandEvent('command.accepted', resolvedCommand, commandId)
 
     try {
@@ -138,6 +190,57 @@ class VelarHookCommandGateway {
     )
       return { sessionId: (command.sessionId ?? '').trim(), found: true }
     return this.adapters.resolveSessionId(command.sessionId.trim())
+  }
+
+  /**
+   * 空间**运行期**能力门：目标空间此刻的工具档 / 执行体真的开着吗？
+   *
+   * 与 {@link validateSendTaskExecutionTarget} 分工明确：那个校验的是「参数形状对不对」
+   * （静态、同步、只看命令本身），这个校验的是「能力此刻开没开」（动态、要问运行时）。
+   * 上一轮只补齐了前者，于是 `send --space game` 在全新机器上照样 ok:true，跑完得到一段
+   * 看起来像在干活、但 allowedTools 里一个 game 工具都没有的自然语言——静默成功比报错危险
+   * 得多，因为驱动方会拿着错的结论继续往下跑。
+   *
+   * 判据来自 descriptor 的 `runtimeGate` 声明（见 `DesktopSpaceRuntimeGates`），所以这里
+   * **没有**空间闭集：新增受门控的空间只要在注册表里声明归谁管，这道门自动罩住它。给
+   * game / engine 各写一个 `if` 是本轮反复踩的病根——抄出来的闭集不会跟着注册表长。
+   */
+  private async rejectClosedSpaceRuntimeGate(
+    command: VelarHookCommand
+  ): Promise<
+    Nullable<{ error: { code: string; message: string }; availability: SpaceRuntimeAvailability }>
+  > {
+    // 只罩 send_task：它是唯一能"凭空造出一条会话"的命令，也就是唯一能造出砖的命令。
+    // 读/控命令对着一个关着门的空间是无害的（正好用来诊断），拦了反而挡住排查。
+    if (command.kind !== 'send_task') return null
+
+    const availability = await this.adapters.resolveSendTargetSpaceAvailability({
+      sessionId: (command.sessionId ?? '').trim(),
+      requestedSpace: command.space,
+      workspaceRoot: command.workspaceRoot,
+      browserSiteUrl: command.browserSiteUrl,
+    })
+    if (availability.available) return null
+
+    const remedy = availability.remedy
+    return {
+      availability,
+      error: {
+        code: 'SPACE_UNAVAILABLE',
+        message: [
+          `space "${availability.space}" is not usable right now: ${availability.reason ?? 'gated'}`,
+          remedy ? `Enable it: ${remedy.command}` : null,
+          // 界面轴缺席 = 这道门在出厂形态下**没有**可达的界面入口（见 SpaceRuntimeGateRemedy）。
+          // 这一行随之整条不出现，而不是打印一个 null 让调用方去导航一条死路。
+          remedy?.settingsPath && remedy.settingsCommand
+            ? `Or in the UI: ${remedy.settingsPath} (${remedy.settingsCommand})`
+            : null,
+          'Sending anyway would create a session that looks fine and never actually runs.',
+        ]
+          .filter((line) => !!line)
+          .join('\n'),
+      },
+    }
   }
 
   private dispatch(
@@ -237,6 +340,13 @@ class VelarHookCommandGateway {
         return { code: 'INVALID_PAGE', message: `page must be one of: ${validPages.join(', ')}.` }
       if (isPresent(command.settingsTab) && command.page !== 'settings')
         return { code: 'INVALID_TAB', message: 'settingsTab is only valid with page=settings.' }
+      // tab 此前**零校验**原样透传：拼错一个名字，渲染层静默不切、命令照回 navigated:true。
+      // 闭集读路由契约单源（`@velaros/ipc`），不在网关抄一份 tab 清单。
+      if (isPresent(command.settingsTab) && !isSettingsTabRouteId(command.settingsTab))
+        return {
+          code: 'INVALID_TAB',
+          message: `unknown settingsTab "${String(command.settingsTab)}". Known tabs: ${SettingsTabRouteIds.join(', ')}.`,
+        }
       return null
     }
 
@@ -336,8 +446,12 @@ class VelarHookCommandGateway {
         return { code: 'INVALID_PROMPT', message: 'prompt is required.' }
       if (!isPlainObject(command.schedule))
         return { code: 'INVALID_SCHEDULE', message: 'schedule is required.' }
-      return null
+      return this.validateScheduledTaskSpace(command)
     }
+
+    // capture_window 的 sessionId 是可选的：省略 = 拍当前界面（控制面自证的唯一路径，
+    // 见协议注释）。这条豁免必须排在下面的通用 sessionId 必填闸之前。
+    if (command.kind === 'capture_window') return null
 
     if (!this.isNonBlank(command.sessionId))
       return { code: 'INVALID_SESSION', message: 'sessionId is required.' }
@@ -347,15 +461,7 @@ class VelarHookCommandGateway {
       case 'provide_guidance':
         if (!this.isNonBlank(command.message))
           return { code: 'INVALID_MESSAGE', message: 'message is required.' }
-        if (
-          command.kind === 'send_task' &&
-          isPresent(command.space) &&
-          spaceRegistry.resolve(command.space) === null
-        )
-          return {
-            code: 'INVALID_SPACE',
-            message: 'space is not a known Desktop capability scope.',
-          }
+        if (command.kind === 'send_task') return this.validateSendTaskExecutionTarget(command)
         return null
       case 'provide_input':
         if (!this.isNonBlank(command.answer))
@@ -376,7 +482,6 @@ class VelarHookCommandGateway {
         return null
       case 'abort_session':
       case 'focus_session':
-      case 'capture_window':
       case 'get_status':
       case 'get_transcript':
       case 'get_debug':
@@ -389,6 +494,125 @@ class VelarHookCommandGateway {
       default:
         return { code: 'INVALID_COMMAND', message: 'unsupported hook command.' }
     }
+  }
+
+  /**
+   * `create_scheduled_task` 的目标空间校验。
+   *
+   * 这条命令此前**一次都不过门**：`--space game` 回 ok:true，到点触发时该空间的定时任务工具档
+   * 是空表，整轮只有 `web_search`/`web_read` 两个共享工具，**与 mod 开没开无关**；`--space engine`
+   * 更彻底——`ScheduledTask` 契约里没有 engineId 这一栏，跑的是 SoloExecution。也就是说这不是
+   * 「门没挂上」，是这些空间对无人值守**结构性不支持**，所以判决是拒绝创建而不是补一道运行期门
+   * （运行期门判的是"此刻"，而定时任务在未来才触发，用创建时刻的状态判它既误拦也漏放）。
+   *
+   * 服务层有同款硬拦（三条入口共用），这里多一层是为了让 headless 拿到带 code 的结构化拒绝。
+   */
+  private validateScheduledTaskSpace(
+    command: Extract<VelarHookCommand, { kind: 'create_scheduled_task' }>
+  ): Nullable<{ code: string; message: string }> {
+    if (!isPresent(command.space)) return null
+    const descriptor = spaceRegistry.resolve(command.space)
+    if (!descriptor)
+      return {
+        code: 'INVALID_SPACE',
+        message: `unknown space "${String(command.space)}". Known spaces: ${spaceRegistry
+          .list()
+          .map((entry) => entry.id)
+          .join(', ')}.`,
+      }
+    if (!isScheduledTaskSupportedSpace(descriptor.id))
+      return {
+        code: 'SPACE_UNSUPPORTED',
+        message:
+          `space "${descriptor.id}" does not support unattended scheduled tasks: ` +
+          'a scheduled run gets none of that space\'s tools (external engines have no execution ' +
+          'binding in the scheduled-task contract; game tools need a live, user-approved runtime). ' +
+          `Supported spaces: ${spaceRegistry
+            .list()
+            .filter((entry) => isScheduledTaskSupportedSpace(entry.id))
+            .map((entry) => entry.id)
+            .join(', ')}.`,
+      }
+    return null
+  }
+
+  /**
+   * send_task 的「目标空间 + 绑定 + 执行体」校验。
+   *
+   * 三层判据，全部由 descriptor 驱动，网关里没有任何空间字面量：
+   *
+   * 1. **空间存在**：闭集来自注册表全表（gated 空间同样合法，可见性与合法性是两件事）。
+   * 2. **绑定给全**：`binding='root'` 的空间缺 `workspaceRoot` / `binding='site'` 的空间缺
+   *    `browserSiteUrl` 时判非法。缺根不是"稍后再绑"——执行根会回落到会话 scratch 目录并**当场
+   *    建目录**，授权层又因 executionRoot 覆盖判 alreadyAuthorized 放行写入，净效果是模型以为在
+   *    改项目文件、实际在改一个隐藏临时目录。**「假装干完了」比报错坏得多**（§2.4 失败方向）。
+   * 3. **执行体给全**：Velar 工具注入为空集的空间（`isVelarToolFreeSpace`，当前唯一成员 engine）
+   *    只能靠 folder 的 `executionBinding` 干活，缺 engineId 建出来的是零工具 + 无引擎的空壳。
+   *
+   * 只在**显式给了 `--space`** 时判：不给 `--space` 时空间由绑定参数反推（有根即 project、有站点
+   * 即 browser、都没有即 system），推断出来的空间天然满足自己的绑定。已存在会话按自己的空间跑、
+   * flag 被忽略，对它们显式传 `--space` 本来就是多余动作，被这道门拦下也只损失一次冗余调用。
+   */
+  private validateSendTaskExecutionTarget(
+    command: Extract<VelarHookCommand, { kind: 'send_task' }>
+  ): Nullable<{ code: string; message: string }> {
+    const knownSpaces = spaceRegistry
+      .list()
+      .map((descriptor) => descriptor.id)
+      .join(', ')
+    const descriptor = isPresent(command.space) ? spaceRegistry.resolve(command.space) : null
+    if (isPresent(command.space) && !descriptor)
+      return {
+        code: 'INVALID_SPACE',
+        message: `unknown space "${String(command.space)}". Known spaces: ${knownSpaces}.`,
+      }
+
+    if (descriptor?.binding === 'root' && !this.isNonBlank(command.workspaceRoot))
+      return {
+        code: 'INVALID_WORKSPACE_ROOT',
+        message:
+          `space "${descriptor.id}" binds a project root, so workspaceRoot is required. ` +
+          'Without it the session silently falls back to a hidden scratch directory: workspace tools ' +
+          'still answer, but every edit lands somewhere the caller never asked for.',
+      }
+    if (descriptor?.binding === 'site' && !this.isNonBlank(command.browserSiteUrl))
+      return {
+        code: 'INVALID_BROWSER_SITE',
+        message: `space "${descriptor.id}" binds a site, so browserSiteUrl is required.`,
+      }
+
+    const engineIds = ENGINE_DESCRIPTORS.map((engine) => engine.id)
+    const requiresExternalEngine = !!descriptor && isVelarToolFreeSpace(descriptor.id)
+    if (requiresExternalEngine) {
+      if (!this.isNonBlank(command.engineId) || !engineIds.includes(command.engineId))
+        return {
+          code: 'INVALID_ENGINE',
+          message:
+            `space "${descriptor.id}" runs on an external agent engine, so engineId is required ` +
+            `(one of: ${engineIds.join(', ')}). Without it the new session gets zero tools and no engine.`,
+        }
+      // 绑定是 **folder 级且不可变**的，所以引擎成员不能塞进一个已存在的（Velar Solo）对话——
+      // 那样建出来的成员同样是零工具空壳。UI 侧同款硬拦（不允许在普通 folder 里开引擎成员）。
+      if (this.isNonBlank(command.folderId))
+        return {
+          code: 'INVALID_FOLDER',
+          message: `space "${descriptor.id}" cannot join an existing folder: the engine binding is folder-level and immutable. Drop folderId and let it create its own conversation.`,
+        }
+      return null
+    }
+
+    if (isPresent(command.engineId)) {
+      const engineBackedSpaces = spaceRegistry
+        .list()
+        .filter((entry) => isVelarToolFreeSpace(entry.id))
+        .map((entry) => entry.id)
+        .join(', ')
+      return {
+        code: 'INVALID_ENGINE',
+        message: `engineId only applies to engine-backed spaces (${engineBackedSpaces}); pass that space too, or drop engineId.`,
+      }
+    }
+    return null
   }
 
   private recordCommandEvent(
@@ -435,4 +659,4 @@ class VelarHookCommandGateway {
 }
 
 export { VelarHookCommandGateway }
-export type { VelarHookCommandAdapters }
+export type { VelarHookCommandAdapters, VelarHookSendTargetInput }

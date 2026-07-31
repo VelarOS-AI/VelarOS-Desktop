@@ -79,6 +79,11 @@ function createFolderSummary(
     title: toNullable(readStringScalar(registryFolder?.title)),
     activeMemberSessionId,
     updatedAt: Math.max(registryFolder?.updatedAt ?? 0, orderedMembers[0]?.updatedAt ?? 0),
+    // 归档态与执行体绑定必须出现在发现面：前者决定 focus/send 会不会被静默忽略（命令仍报
+    // 成功），后者决定这条对话吃不吃 Velar 的 guide/input（引擎会话一律 UNAVAILABLE）。
+    // 少了这两格，驱动方只能靠踩雷去发现，而两种雷的现场都长得像"命令成功但什么也没发生"。
+    archivedAt: toNullable(registryFolder?.archivedAt),
+    executionBinding: toNullable(registryFolder?.executionBinding),
     members: orderedMembers,
   }
 }

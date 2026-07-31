@@ -1,15 +1,45 @@
+import { randomUUID } from 'node:crypto'
+
 import { isNonBlankString } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
+import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type { BrowserWindow } from 'electron'
 
 import { IpcChannel } from '@velaros/ipc'
 
 import { typedIpc } from '../ipc/TypedIpc'
 
-import { velarHookBridgeReady } from './VelarHookBridgeReady'
+import { velarHookBridgePing, velarHookBridgeReady } from './VelarHookBridgeReady'
 
 /** 新开/冷启动窗口的 renderer 完成水合并挂上 hook 桥订阅的等待上限。 */
 const HookRendererBridgeReadyTimeoutMs = 15_000
+
+/** 截图前留给 React 提交 + 合成一帧的预算（ms）。capturePage 没有"绘制完成"信号可等。 */
+const WindowFrameSettleMs = 180
+/** 落定屏障里 ping 往返的上限：桥不活时不拖慢截图，按尽力而为继续拍。 */
+const WindowFrameSettlePingTimeoutMs = 2_000
+
+/**
+ * 界面落定屏障：等 renderer 把此前排队的界面指令消费完，再给一帧预算。
+ *
+ * ping/pong 走的是同一个 webContents 的有序通道，pong 回来即证明先发的那条指令（会话选中 /
+ * 路由跳转）的回调已经执行过；但 React 提交与合成还在后面，所以补一段固定帧预算。这不是
+ * "猜多久够"——是 Electron 没有给 capturePage 提供绘制完成信号，只能用可解释的下界代替。
+ *
+ * 两个调用点共用一份：**带会话截图**（前面刚发过选中）与 **navigate 之后**（前面刚改过 hash）。
+ * 两处各写一份就会像上一轮那样只修好一处——而控制面自证路径恰恰走的是没修的那条：
+ * 不带 `--session` 的 screenshot（带了会把主窗口拉回聊天页）。
+ *
+ * 覆盖不到的一格（刻意）：首次进设置页要现下载懒 chunk，屏障管不到网络/磁盘往返；那一格
+ * 靠重拍一张，不假装屏障是全的。
+ */
+async function settleHookWindowFrame(window: BrowserWindow): Promise<void> {
+  const nonce = `hook-window-settle-${randomUUID()}`
+  const pong = velarHookBridgePing.waitForPong(nonce, WindowFrameSettlePingTimeoutMs)
+  typedIpc.renderer.send(window.webContents, IpcChannel.Chat_HookBridgePing, { nonce })
+  await pong
+  await TimerScope.sleep(WindowFrameSettleMs, { label: 'hook.window.settle' })
+}
 
 /** Desktop hook 会话恒路由主窗口聊天面。 */
 type HookSessionSurface = 'chat'
@@ -77,5 +107,10 @@ class DesktopHookWindowRouter {
   }
 }
 
-export { DesktopHookWindowRouter, HookRendererBridgeReadyTimeoutMs, normalizeHookText }
+export {
+  DesktopHookWindowRouter,
+  HookRendererBridgeReadyTimeoutMs,
+  normalizeHookText,
+  settleHookWindowFrame,
+}
 export type { HookSessionSurface }

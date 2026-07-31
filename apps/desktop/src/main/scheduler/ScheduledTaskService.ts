@@ -11,9 +11,12 @@ import type { ChatProviderId } from '@velaros-ai/model'
 
 import type { ScheduledTask, ScheduledTaskAttachment, ScheduledTaskCreateInput, ScheduledTaskRun, ScheduledTaskRunner, ScheduledTaskRunStatus, ScheduledTaskRunTranscript, ScheduledTaskSchedule, ScheduledTaskSerializedImageAttachment, ScheduledTaskUpdateInput, SystemNotificationRequest, SystemNotificationResult } from '@velaros/ipc'
 
-import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import {
-  assertWorkspaceSpaceKind, WorkspaceSpaceKind, } from '@shared/capabilities/DesktopCapabilityScopes'
+  getSpaceDescriptor,
+  inferWorkspaceSpaceFromBindings,
+} from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
+import {
+  assertWorkspaceSpaceKind, type WorkspaceSpaceKind, } from '@shared/capabilities/DesktopCapabilityScopes'
 
 import type { CloudSessionAccess } from '../account/CloudSessionAccess'
 import { cloudSessionAccess } from '../account/CloudSessionAccess'
@@ -28,6 +31,7 @@ import {
   normalizeRRuleBody,
 } from './ScheduleComputation'
 import type { ScheduledTaskStore } from './ScheduledTaskRepository'
+import { isScheduledTaskSupportedSpace } from './ScheduledTaskToolPolicy'
 
 const log = Log.tag('ScheduledTaskService')
 
@@ -164,6 +168,7 @@ export class ScheduledTaskService {
     const now = this.now()
     const enabled = input.enabled ?? true
     const execution = this.normalizeExecutionMetadata(input)
+    this.assertSpaceSupportsScheduling(execution.space)
     const task: ScheduledTask = {
       id: this.idFactory(),
       name,
@@ -206,6 +211,9 @@ export class ScheduledTaskService {
       enabled !== existing.enabled
     const now = this.now()
     const execution = this.normalizeExecutionMetadata(input, existing)
+    // 只在**显式改空间**时判：存量里可能已经躺着当年漏拦建出来的不支持空间任务，无条件判会把
+    // 它们连"改名/停用"都锁死——用户连收拾残局的路都没有。改到不支持的空间照旧拦。
+    if (isPresent(input.space)) this.assertSpaceSupportsScheduling(execution.space)
 
     const updated: ScheduledTask = {
       ...existing,
@@ -468,6 +476,22 @@ export class ScheduledTaskService {
     throw new AppError('VALIDATION', '不支持的调度类型。')
   }
 
+  /**
+   * 结构性不支持无人值守的空间一律拒绝建任务（判据见 `isScheduledTaskSupportedSpace`）。
+   *
+   * 拦在**服务层**而不是命令层：hook 的 `schedule-create`、renderer IPC、提案卡三条入口都汇到
+   * 这里，拦在任何一条上游都会漏掉另外两条。
+   */
+  private assertSpaceSupportsScheduling(space: WorkspaceSpaceKind): void {
+    if (isScheduledTaskSupportedSpace(space)) return
+    throw new AppError(
+      'VALIDATION',
+      `空间 "${space}" 不支持定时任务：无人值守运行拿不到该空间的任何工具（外部引擎执行体接不上 / game 运行时需用户在场授权）。请改用 system / project / browser 空间。`,
+      undefined,
+      { space }
+    )
+  }
+
   private normalizeExecutionMetadata(
     input: Partial<ScheduledTaskCreateInput & ScheduledTaskUpdateInput>,
     existing?: ScheduledTask
@@ -476,18 +500,18 @@ export class ScheduledTaskService {
       input.workspaceRoot === undefined
         ? existing?.workspaceRoot ?? null
         : input.workspaceRoot?.trim() || null
+    // 反推规则（有站点即浏览器 / 有根即项目 / 都没有即系统）走空间注册表单源；此前这里、hook
+    // 网关、renderer 各抄了一份，抄本之间已经分家过一次（网关那份只认显式 space）。
     const fallbackSpace =
       existing?.space ??
-      (existing?.browserUrl
-        ? WorkspaceSpaceKind.Browser
-        : existing?.workspaceRoot
-          ? WorkspaceSpaceKind.Project
-          : WorkspaceSpaceKind.System)
-    const inferredSpace = input.browserUrl?.trim()
-      ? WorkspaceSpaceKind.Browser
-      : workspaceRoot
-        ? WorkspaceSpaceKind.Project
-        : WorkspaceSpaceKind.System
+      inferWorkspaceSpaceFromBindings({
+        workspaceRoot: existing?.workspaceRoot,
+        browserSiteUrl: existing?.browserUrl,
+      })
+    const inferredSpace = inferWorkspaceSpaceFromBindings({
+      workspaceRoot,
+      browserSiteUrl: input.browserUrl,
+    })
     const space =
       input.space === undefined
         ? existing

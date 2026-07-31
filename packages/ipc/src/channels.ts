@@ -175,6 +175,14 @@ export enum IpcChannel {
   // 免得两个 mod 的写入互相覆盖（chat/system 那种整块替换在这里会丢别人的值）。
   Config_GetModSettings = 'config:get-mod-settings',
   Config_PatchModSettings = 'config:patch-mod-settings',
+  /**
+   * 主进程侧改了配置后的失效通知（renderer 收到即重读）。
+   *
+   * 存在的理由：renderer 只在挂载时 hydrate 一次，之后每次设置写入都用**手上那份**整块回写。
+   * 主进程绕开 renderer 改了配置（hook 控制面 `config_op patch`）而不通知，下一次任意设置写入
+   * 就会用陈旧快照把补丁覆盖回去——补丁静默回滚，且没有任何报错。
+   */
+  Config_ChangedExternally = 'config:changed-externally',
 
   // 哈基米 OpenAI Realtime 语音（长期 Key 只在主进程）
   RealtimeAudio_GetSettings = 'realtime-audio:get-settings',

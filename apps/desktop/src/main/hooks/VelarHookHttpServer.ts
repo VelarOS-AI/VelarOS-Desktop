@@ -165,7 +165,9 @@ class VelarHookHttpServer {
 
       if (request.method === 'GET' && url.pathname === '/v1/hooks/events') {
         authorization.assertCurrent()
-        this.writeJson(response, 200, this.options.runtime.listEvents(this.parseEventQuery(url)))
+        const query = await this.parseEventQuery(url)
+        authorization.assertCurrent()
+        this.writeJson(response, 200, this.options.runtime.listEvents(query))
         return
       }
 
@@ -286,11 +288,23 @@ class VelarHookHttpServer {
     request.on('error', cleanup)
   }
 
-  private parseEventQuery(url: URL): VelarHookEventQuery {
+  /**
+   * 事件查询解析。**sessionId 必须走与命令面同一套 folder→成员解析**：事件按成员 id 精确等值
+   * 过滤，传 folder(对话) id 进来会静默返回空列表——而 usage 承诺的是"所有命令统一解析"。
+   * SSE 分支一直在解析，只有这条 GET 漏了，于是同一个 id 在 `events` 空、在 `stream` 有。
+   */
+  private async parseEventQuery(url: URL): Promise<VelarHookEventQuery> {
+    const rawSessionId = url.searchParams.get('sessionId')?.trim()
+    const resolveSessionId = this.options.resolveSessionId
+    const sessionId: Nullable<string> = !rawSessionId
+      ? null
+      : resolveSessionId
+        ? (await resolveSessionId(rawSessionId)).sessionId
+        : rawSessionId
     return {
       afterSequence: this.parseNumber(url.searchParams.get('afterSequence')),
       limit: this.parseNumber(url.searchParams.get('limit')),
-      sessionId: toOptional(url.searchParams.get('sessionId')),
+      sessionId: toOptional(sessionId),
       kinds: this.parseKinds(url.searchParams.get('kinds')),
     }
   }

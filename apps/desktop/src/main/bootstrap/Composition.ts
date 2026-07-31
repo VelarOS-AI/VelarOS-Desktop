@@ -24,10 +24,12 @@ import {
   renderTurnContextBlock,
   TurnContextMidRunNoteLead,
 } from '@velaros-ai/core/utils/TurnContextFormat'
-import { createGameBundledModDefinition, GameModId } from '@velaros-ai/game/composition'
+import { createGameBundledModDefinition, type GameModId } from '@velaros-ai/game/composition'
 import { MemoryVectorBackendId } from '@velaros-ai/memory/vector'
 import type { ModelRuntimeComposition } from '@velaros-ai/model/node'
 import { app } from 'electron'
+
+import { GameSpaceAgentModId } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 
 import { codeIntelligenceService } from '../codeIntelligence/Runtime'
 import type { VelarOSDeploymentConfiguration } from '../EnvSchema'
@@ -88,6 +90,18 @@ import type {
   SystemRuntime,
   WorkspaceRuntime,
 } from './RuntimeTypes'
+
+/**
+ * 随包游戏 mod 的标识，同时钉住两个源头。
+ *
+ * 类型注解取自游戏能力包自报的常量，取值取自空间注册表声明的常量——两者一旦分叉当场编译红。
+ * 分叉的真机症状极难认：空间的运行期门守着一个不存在的标识、于是永远判「关着」，而工具档那边
+ * 照常激活，看上去像是门自己在抽风。
+ *
+ * 为什么不让注册表直接引用能力包常量：那个入口会拖进宿主装配件，而空间注册表住共享层、
+ * 要随渲染进程一起打包（渲染侧同样只能拿字面量）。
+ */
+const GameBundledModId: typeof GameModId = GameSpaceAgentModId
 
 /**
  * 主进程依赖组装器。
@@ -247,7 +261,7 @@ class MainComposition {
       // 通知服务唯一注入点：runtime 工厂内部自行 attach 到 contextHelper。
       systemNotificationService,
       agentModRuntime.seams,
-      () => agentModRuntime.isModActive(GameModId)
+      () => agentModRuntime.isModActive(GameBundledModId)
     )
     // mod 投影落点：工具注册表与提示词段注册表。内置轴 mod 的贡献 Desktop 已直连消费，
     // 这里只落 pack 贡献（投影与直连逐项等价，载荷对象同一性由 Loader 保证）。
@@ -382,7 +396,7 @@ class MainComposition {
     )
     const modService = new DesktopModService(agentModPackStore, agentModRuntime, {
       onDisabled: (modId) =>
-        modId === GameModId ? executionRuntime.contextHelper.disposeAllGameSessions() : undefined,
+        modId === GameBundledModId ? executionRuntime.contextHelper.disposeAllGameSessions() : undefined,
     })
 
     // Phase 11：Velar Hooks 引导中继 / 命令网关 / 本机 loopback HTTP 服务。

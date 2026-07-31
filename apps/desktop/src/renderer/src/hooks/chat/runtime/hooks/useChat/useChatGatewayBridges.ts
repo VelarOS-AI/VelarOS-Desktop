@@ -20,6 +20,7 @@ import type {
 
 import type { ChatHookSendTaskEvent } from '@velaros/ipc'
 
+import { inferWorkspaceSpaceFromBindings } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import {
   getWorkspaceSpaceBinding,
   resolveWorkspaceSpaceKind,
@@ -33,6 +34,7 @@ import {
 } from '@hooks/chat/runtime/models/chatStore'
 import type {
   ChatFolder,
+  ChatFolderExecutionBinding,
   ChatMessage,
   ChatSession,
   ChatState,
@@ -55,6 +57,7 @@ import {
 } from '../../../state/session/chatExecutionActions'
 import {
   saveFolderRegistryToDisk,
+  saveFolderRegistryToDiskSync,
   saveSessionToDisk,
 } from '../../../state/session/chatSessionDiskIO'
 import {
@@ -91,6 +94,22 @@ function resolveHookTargetMemberSession(
     if (activeMember) return activeMember
   }
   return toNullable(state.sessions.find((session) => session.folderId === event.sessionId))
+}
+
+/**
+ * hook 新建 folder 的执行体绑定：带 engineId 才有绑定，否则 Velar Solo（缺省）。
+ *
+ * 合法性（引擎 id 是否已实装、workspaceRoot 是否给了）已在 hook 网关判过，这里只做装配；
+ * 打进**已存在**会话时这里根本不会被调用——绑定不可变，切执行体必须新建 folder。
+ */
+function buildHookExecutionBinding(
+  event: Pick<ChatHookSendTaskEvent, 'engineId'>,
+  workspaceRoot: LooseOptional<string>
+): Nullable<ChatFolderExecutionBinding> {
+  const engineId = event.engineId
+  const root = workspaceRoot?.trim()
+  if (!engineId || !root) return null
+  return { kind: 'engine', engineId, workspaceRoot: root }
 }
 
 interface UseChatGatewayBridgesOptions {
@@ -153,21 +172,19 @@ export function useChatGatewayBridges({
     if (!targetSession) {
       // hook 发往不存在的目标：把调用方给的 id 作为成员(工作区/chat 单元)会话 id。执行层按成员 id
       // keyed，因此 send/follow/runtime 都能用同一个 id 寻址。工作区按参数决定：
-      // - space + workspaceRoot → 显式根绑定成员（game/project/engine）；
-      // - 仅 workspaceRoot → 项目工作区成员（space=project + rootPath），项目工具可用；
-      // - browserSiteUrl → 浏览器工作区成员；
-      // - 都没有 → 系统工作区成员。
+      // - 显式 space（+ 对应绑定参数）→ 该空间的成员（project/browser/game/engine）；
+      // - 没给 space → 按绑定参数反推（规则与优先级见 inferWorkspaceSpaceFromBindings）。
       const hookProjectRoot = event.workspaceRoot?.trim()
       const hookBrowserSite = event.browserSiteUrl?.trim()
-      const requestedSpace = resolveWorkspaceSpaceKind(event.space)
+      // 反推规则（"有根即项目 / 有站点即浏览器 / 都没有即系统"）走注册表单源：主进程的空间门
+      // 与 send 回执按同一个函数判**同一条消息**落在哪个空间，两边各写一份就会出现"界面建的是
+      // project、回执报的是 system"这种自相矛盾的结论。
       const selectedSpace =
-        requestedSpace ??
-        resolveWorkspaceSpaceKind(
-          hookProjectRoot ? 'project' : hookBrowserSite ? 'browser' : 'system'
-        )
-      if (!selectedSpace) {
-        throw new AppError('INVALID_ARGUMENT', 'hook send_task 无法解析目标产品空间')
-      }
+        resolveWorkspaceSpaceKind(event.space) ??
+        inferWorkspaceSpaceFromBindings({
+          workspaceRoot: hookProjectRoot,
+          browserSiteUrl: hookBrowserSite,
+        })
       const selectedBinding = getWorkspaceSpaceBinding(selectedSpace)
       const memberSpaceOptions = {
         space: selectedSpace,
@@ -216,7 +233,12 @@ export function useChatGatewayBridges({
         await saveFolderRegistryToDisk(getChatState())
         targetSession = session
       } else {
-        const folder = createFolder({ kind: 'chat', surfaceScope: null })
+        // 外部引擎会话的执行体权威是 folder 的 executionBinding（主进程从 folders.json 读，
+        // 不由 space 或发送载荷决定）。engine 空间的 Velar 工具注入是空集，所以缺绑定建出来的
+        // 就是零工具 + 无引擎的空壳——网关已把 engineId/workspaceRoot 判成必填，这里负责把它
+        // 真的落成绑定。
+        const executionBinding = buildHookExecutionBinding(event, hookProjectRoot)
+        const folder = createFolder({ kind: 'chat', surfaceScope: null, executionBinding })
         const session = createSession({
           id: event.sessionId,
           folderId: folder.id,
@@ -240,7 +262,10 @@ export function useChatGatewayBridges({
           )
         )
         saveSessionToDisk(session)
-        await saveFolderRegistryToDisk(getChatState())
+        // 绑定必须在下一次 await 之前落盘：主进程按 folders.json 路由，晚一步就会出现
+        // 「界面是 engine、主进程按 Solo 跑」的裂开态（与 startNewEngineFolder 同款纪律）。
+        if (executionBinding) saveFolderRegistryToDiskSync(getChatState())
+        else await saveFolderRegistryToDisk(getChatState())
         targetSession = session
       }
     }

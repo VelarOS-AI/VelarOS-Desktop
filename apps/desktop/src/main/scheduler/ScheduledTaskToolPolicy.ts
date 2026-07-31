@@ -1,4 +1,5 @@
 import type { BrowserActionPolicyConfig } from '@velaros-ai/browser/core'
+import { isEmpty } from '@velaros-ai/core'
 import { normalizePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
 import type { ChatPromptFeatureId } from '@velaros-ai/core/types'
 
@@ -171,6 +172,25 @@ const ScheduledTaskBrowserActionPolicy: BrowserActionPolicyConfig = {
     'screencast',
     'media',
   ],
+}
+
+/**
+ * 这个空间**结构性支持**无人值守定时任务吗。
+ *
+ * 判据 = 该空间的工具 scope 在上表里有没有空间基础工具。空表不是"暂时没配"，是产品判决：
+ * - `engine`：执行体是外部 agent 进程，而 `ScheduledTask` 契约里根本没有 engineId 这一栏，
+ *   触发时跑的是 SoloExecution——不是"少几个工具"，是**执行体接不上**；
+ * - `game`：game 工具需要一个用户已授权的活运行时，无人值守拿不到。
+ *
+ * 空表的空间跑起来只剩 `web_search`/`web_read` 两个共享工具，**与门开没开无关**：任务照建、
+ * 到点照跑、提示词照写"你在 game 空间"，然后什么也做不成。所以判据是拒绝创建（§2.4 失败方向：
+ * 宁可在边界喊红，不要静默产出一条永远做不成事的任务）。
+ *
+ * 刻意**不**在这里判运行期门（mod 开没开 / 开关关没关）：定时任务是未来才触发的，创建时刻的
+ * 运行态不能代表触发时刻的运行态，拿它当创建条件既会误拦也会漏放。
+ */
+export function isScheduledTaskSupportedSpace(space: WorkspaceSpaceKind): boolean {
+  return !isEmpty(ScheduledTaskToolNamesByScope[getSpaceDescriptor(space).toolScope])
 }
 
 export interface ScheduledTaskResolvedToolPolicy {

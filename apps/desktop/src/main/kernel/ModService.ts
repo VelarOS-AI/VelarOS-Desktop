@@ -187,6 +187,17 @@ class DesktopModService {
     } = {}
   ) {}
 
+  /**
+   * 某个 mod 此刻是否真的在供货（active / partial 都算开）。
+   *
+   * 读的是**装载报告**而不是 pack 的 `enabled` 持久位：启用位说的是"用户想开"，装载报告
+   * 说的是"贡献到底接上了没有"。拒载 / 需重启的 pack 两者会分叉，而调用方（空间运行期门）
+   * 要断言的永远是后者。
+   */
+  public isModActive(modId: string): boolean {
+    return this.agentModRuntime.isModActive(modId)
+  }
+
   /** 本地 pack 清单；读不动时返回空清单并留降级原因。 */
   public async listPacks(): Promise<{ packs: readonly DesktopModPack[]; error: Nullable<string> }> {
     try {

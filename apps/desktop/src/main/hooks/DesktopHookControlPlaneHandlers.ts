@@ -6,13 +6,15 @@ import {
   type ContextGovernanceSessionRegistry,
   resolveContextGovernanceArmName,
 } from '@velaros-ai/agent'
-import { isPlainObject, toOptional } from '@velaros-ai/core'
+import { isPlainObject, toNullable, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { BrowserWindow } from 'electron'
+import { app, type BrowserWindow } from 'electron'
 
 import {
   buildMainSettingsWindowRoute,
   IpcChannel,
+  isDebugOnlySettingsTabRoute,
+  isSettingsTabRouteId,
   type SystemContextGovernanceConfig,
 } from '@velaros/ipc'
 
@@ -25,10 +27,35 @@ import type { AppResourcePluginInstaller } from '../resources/AppResourcePluginI
 import type { AppResourcePluginService } from '../resources/AppResourcePluginService'
 import type { SystemRuntimeDesktopActions } from '../system/Runtime'
 
-import { HookRendererBridgeReadyTimeoutMs, normalizeHookText } from './DesktopHookWindowRouting'
+import {
+  HookRendererBridgeReadyTimeoutMs,
+  normalizeHookText,
+  settleHookWindowFrame,
+} from './DesktopHookWindowRouting'
 import { velarHookBridgeReady } from './VelarHookBridgeReady'
 import type { VelarHookCommandAdapters } from './VelarHookCommandGateway'
 import type { VelarHookGuideRelay } from './VelarHookGuideRelay'
+
+/**
+ * 配置补丁的合并语义：**嵌套对象递归合并；数组与标量整块替换**。
+ *
+ * 顶层浅合并是个陷阱。`advancedRuntime` / `browser` / `memory` 这类嵌套块只要补一个子键，
+ * 整块就被替换掉，缺席的兄弟键随后被 Normalizer 按**默认值**回填——调用方以为只改了一位，
+ * 实际把同块其它键全打回出厂。代价是这条路径根本写不出一条"可以直接复制执行"的补救命令
+ * （空间运行期门的 `remedy.command` 就曾被迫写成 get→手改→回写的两行加省略号占位符）。
+ *
+ * 数组反过来必须整块替换：`mcpServers` / `disabledToolNames` / `providerRuntimeConfigs`
+ * 按下标合并会造出调用方从未描述过的混合行，比丢字段更难发现。
+ */
+function mergeConfigPatch<T extends object>(current: T, patch: Record<string, unknown>): T {
+  const merged: Record<string, unknown> = { ...(current as Record<string, unknown>) }
+  for (const [key, value] of Object.entries(patch)) {
+    const existing = merged[key]
+    merged[key] =
+      isPlainObject(existing) && isPlainObject(value) ? mergeConfigPatch(existing, value) : value
+  }
+  return merged as T
+}
 
 interface DesktopHookControlPlaneHandlerDependencies {
   /** 与 System_* IPC 同源实例,保证 headless 与 UI 状态不分叉。 */
@@ -96,6 +123,10 @@ function createDesktopHookControlPlaneAdapters(
       invalidatedSessionId: invalidated ?? null,
     }
   }
+  /** 配置失效通知：主进程绕开 renderer 改了配置后广播，渲染层收到即重读（避免陈旧快照覆盖）。 */
+  const broadcastConfigChangedExternally = (key: 'chat' | 'system'): void => {
+    typedIpc.renderer.broadcast(IpcChannel.Config_ChangedExternally, { key })
+  }
   /** 控制面 op 内测门（official/administrator）；未达标直接判失败，不泄漏能力面。 */
   const assertControlPlaneAccess = (): void => {
     if (!controlPlaneAccess()) {
@@ -152,41 +183,82 @@ function createDesktopHookControlPlaneAdapters(
         throw new AppError('VALIDATION', 'Main window navigation is unavailable.')
       }
 
+      const settingsTab = normalizeHookText(command.settingsTab)
+      // 不可达的 tab **不许回 navigated:true**。
+      //
+      // 渲染层对不可见 tab 的策略是静默不切（`useSettingsPageModel` 早返），所以"命令成功"与
+      // "界面根本没动"在返回体上长得一模一样——上一轮给 game 门写的界面补救就是这么指向一条
+      // 死路的。这里只拦**主进程能确定**的那一格：调试档 tab 的可见性钥匙
+      // （`RendererPreferences.debugFeaturesEnabled`）在正式包里被 `AppConfigProvider` 同步强制
+      // 成 false，且它的开关只在 `import.meta.env.DEV` 分支渲染——所以打包版里这两个 tab
+      // **必然**不可达，判据是构建形态而不是任何运行态。
+      //
+      // 开发构建下的真值住在 renderer 的 localStorage，主进程看不见，于是刻意放行（宁可漏拦
+      // 也不猜）。云端资格（plugins）与"零贡献即不渲染"（extensions）同理不在覆盖面内——
+      // 覆盖边界写进 headless-driving.md，不假装这道门是全的。
+      if (
+        app.isPackaged &&
+        isSettingsTabRouteId(settingsTab) &&
+        isDebugOnlySettingsTabRoute(settingsTab)
+      ) {
+        throw new AppError(
+          'VALIDATION',
+          `settings tab "${settingsTab}" is developer-only and has no entry point in a packaged build ` +
+            '(its visibility switch only renders in dev builds). Navigating there would silently ' +
+            'land on the default tab while the command still reported success.'
+        )
+      }
+
       const route =
         command.page === 'settings'
           ? buildMainSettingsWindowRoute({
-              tab: toOptional(normalizeHookText(command.settingsTab)),
+              tab: toOptional(settingsTab),
               focus: toOptional(normalizeHookText(command.settingsFocus)),
               request: Date.now(),
             })
           : navigatePagePathById[command.page]
       await focusMainWindowAtPagePath(route)
       authorization.assertCurrent()
-      return { navigated: true, page: command.page, route }
+      // 落定屏障：`focusMainWindowAtPagePath` 只 await 到 `window.location.hash = …` 这条
+      // executeJavaScript 返回——hash 赋值即返回，hashchange → React 提交 → 绘制全在后面。
+      // 而 navigate 的既定用法就是"导航完紧跟一张不带 --session 的 screenshot 自证"，
+      // 不挡这一下就会拍到切换前那一帧，然后被读成"命令说成功、界面没动"。
+      // 窗口拿不到时跳过（导航本身已经发出去了，不该因为拿不到窗口把命令判失败）。
+      const navigatedWindow = resolveHookTargetWindow()
+      if (navigatedWindow) await settleHookWindowFrame(navigatedWindow)
+      authorization.assertCurrent()
+      return { navigated: true, page: command.page, route, settingsTab: toNullable(settingsTab) }
     },
     configOp: async (command, authorization) => {
-      // AI 操控基础动作：读/改配置。patch 是顶层浅合并 read-merge-write，
-      // 写入走 ConfigService 既有 normalizer（含 provider-script 可用性收敛）兜底。
+      // AI 操控基础动作：读/改配置。patch 是 read-merge-write（嵌套块深合并，见
+      // {@link mergeConfigPatch}），写入走 ConfigService 既有 normalizer（含 provider-script
+      // 可用性收敛）兜底。
       assertControlPlaneAccess()
       if (command.key === 'chat') {
         if (command.op === 'patch') {
-          configService.chatConfig = { ...configService.chatConfig, ...command.patch }
+          configService.chatConfig = mergeConfigPatch(configService.chatConfig, command.patch ?? {})
           authorization.assertCurrent()
+          broadcastConfigChangedExternally('chat')
         }
         return { key: 'chat', patched: command.op === 'patch', config: configService.chatConfig }
       }
 
       if (command.op === 'patch') {
         const patch = command.patch ?? {}
-        configService.systemConfig = { ...configService.systemConfig, ...patch }
+        configService.systemConfig = mergeConfigPatch(configService.systemConfig, patch)
         authorization.assertCurrent()
         // 治理配置补丁必须额外推给运行中的注册表：它装配期按值拿过一次就不再问 ConfigService，
         // 只写盘的补丁要等下次启动才生效——对跑分而言那就是一份静默错臂的数据。
+        //
+        // 推的是**合并后的整块**而不是补丁里那份：深合并之后 `patch.contextGovernance` 只是
+        // 片段，把片段当整块推等于把调用方没提到的治理键全部静默清空。
         if (isPlainObject(patch.contextGovernance)) {
-          contextGovernanceSessions.configure(
-            patch.contextGovernance as SystemContextGovernanceConfig
-          )
+          contextGovernanceSessions.configure(configService.systemConfig.contextGovernance)
         }
+        // 同理还有一处「写了盘却不生效」：renderer 只在挂载时读一次配置，之后每次设置写入
+        // 都用**手上那份**整块回写。不通知它重读，下一次任意设置写入（甚至只是装个插件触发的
+        // provider 同步）就会把这次补丁覆盖回去，命令层没有任何报错。
+        broadcastConfigChangedExternally('system')
       }
       return { key: 'system', patched: command.op === 'patch', config: configService.systemConfig }
     },

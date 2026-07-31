@@ -1,67 +1,49 @@
 import { isString } from '@velaros-ai/core'
 
+import {
+  isDebugOnlySettingsTabRoute,
+  isSettingsTabRouteId,
+  type SettingsTabRouteId,
+  SettingsTabRouteIds,
+} from '@velaros/ipc'
+
 import type { MessageKey } from '@/i18n'
 
+export type SettingsTab = SettingsTabRouteId
+
 interface SettingsTabRouteDefinitionBase {
-  value: string
+  value: SettingsTab
   labelKey: MessageKey
-  debugOnly?: boolean
+  debugOnly: boolean
 }
 
-export const SettingsTabRouteDefinitions = [
-  {
-    value: 'system',
-    labelKey: 'settings.tabSystem',
-  },
-  {
-    value: 'permissions',
-    labelKey: 'settings.tabPermissions',
-  },
-  {
-    value: 'model',
-    labelKey: 'settings.tabModel',
-  },
-  {
-    value: 'memory',
-    labelKey: 'settings.tabMemory',
-  },
-  {
-    value: 'skills',
-    labelKey: 'settings.tabSkills',
-  },
-  {
-    value: 'agents',
-    labelKey: 'settings.tabAgents',
-  },
-  {
-    value: 'plugins',
-    labelKey: 'settings.tabPlugins',
-  },
-  {
-    value: 'connectors',
-    labelKey: 'settings.tabConnectors',
-  },
-  {
-    // 扩展区：mod 设置声明没给领域提示（或给了闭集外的值）时的落点。
-    // 蓝图 §3.5 修订第 2 条「装了才出现」——零贡献时本 tab 不渲染（见
-    // SettingsDomainsAllowedEmpty 与 getVisibleSettingsTabDefinitions）。
-    value: 'extensions',
-    labelKey: 'settings.tabExtensions',
-  },
-  {
-    value: 'tools',
-    labelKey: 'settings.tabTools',
-    debugOnly: true,
-  },
-  {
-    // mod 注册表按蓝图 §3.5 走开发者视图：普通设置页不强加 mod 心智。
-    value: 'mods',
-    labelKey: 'settings.tabMods',
-    debugOnly: true,
-  },
-] as const satisfies readonly SettingsTabRouteDefinitionBase[]
+/**
+ * tab → 标签键。
+ *
+ * 闭集与顺序的权威在 `@velaros/ipc` 的 `SettingsTabRouteIds`（主进程也要按同一份判深链），
+ * 本表只补渲染层独有的文案轴——`satisfies Record<SettingsTab, MessageKey>` 让**漏一个即编译红**，
+ * 不会再出现"路由认得这个 tab、界面却没人渲染它"的半接线态。
+ */
+const SettingsTabLabelKeys = {
+  system: 'settings.tabSystem',
+  permissions: 'settings.tabPermissions',
+  model: 'settings.tabModel',
+  memory: 'settings.tabMemory',
+  skills: 'settings.tabSkills',
+  agents: 'settings.tabAgents',
+  plugins: 'settings.tabPlugins',
+  connectors: 'settings.tabConnectors',
+  extensions: 'settings.tabExtensions',
+  tools: 'settings.tabTools',
+  mods: 'settings.tabMods',
+} as const satisfies Record<SettingsTab, MessageKey>
 
-export type SettingsTab = (typeof SettingsTabRouteDefinitions)[number]['value']
+export const SettingsTabRouteDefinitions: readonly SettingsTabRouteDefinitionBase[] =
+  SettingsTabRouteIds.map((value) => ({
+    value,
+    labelKey: SettingsTabLabelKeys[value],
+    debugOnly: isDebugOnlySettingsTabRoute(value),
+  }))
 
 export const DefaultSettingsTab = 'system' satisfies SettingsTab
 
@@ -92,11 +74,9 @@ export const SettingsFocusTargetDefinitions = [
 
 export type SettingsFocusTarget = (typeof SettingsFocusTargetDefinitions)[number]['value']
 
+/** 判定走路由契约单源（`@velaros/ipc`），不在渲染层再扫一遍本地数组。 */
 export function isSettingsTab(value: LooseOptional<string>): value is SettingsTab {
-  return (
-    isString(value) &&
-    SettingsTabRouteDefinitions.some((definition) => definition.value === value)
-  )
+  return isSettingsTabRouteId(value)
 }
 
 export function isSettingsFocusTarget(

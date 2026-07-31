@@ -11,6 +11,8 @@ import {
   isBlank,
   isEmpty,
   isNonBlankString,
+  isNotNull,
+  isNull,
   isObject,
   isPresent,
   isRecord,
@@ -144,6 +146,29 @@ type ChatHookRuntimeStatus = Awaited<
   }
 }
 
+/**
+ * 这次等待**为什么返回**——`wait` 的真结论位。
+ *
+ * `running:false` 覆盖了三件完全不同的事，只看它必然误判：任务跑完了 / 任务在这次等待开始
+ * 之前就已经跑完了 / 这一轮压根没起跑。第二格与第三格从运行态快照上看逐字相同（都是
+ * 不忙 + 这次等待没见过 running），只有事件账里的历史执行活动能把它们分开。
+ */
+type ChatHookWaitSettleReason =
+  /** 会话 id 解析不到（打错了 / 还没建出来）。 */
+  | 'session-not-found'
+  /** 停在待确认 / 待输入，等的是人。 */
+  | 'pending-user'
+  /** 到达 timeoutMs 时仍在跑。 */
+  | 'timeout'
+  /** 这次等待期间见过它在跑，现在跑完了。 */
+  | 'completed'
+  /** 这次等待期间没见过它跑，但它**跑过**——即在本次等待开始前就已结束。 */
+  | 'already-idle'
+  /** 这次等待期间没见过它跑，而且它**从未跑过**——发错会话 / 发送被丢 / 桥断了。 */
+  | 'never-ran'
+  /** 事件账未装配，分不出 already-idle 与 never-ran（不装配就不假装能分）。 */
+  | 'unknown'
+
 /** 长轮询等待空闲的返回：运行态 + 等待记账。 */
 type ChatHookRuntimeIdleStatus = Awaited<
   ReturnType<ChatKernelSessionBridge<BrowserWindow>['runtimeStatus']>
@@ -153,6 +178,38 @@ type ChatHookRuntimeIdleStatus = Awaited<
   waited: boolean
   waitedMs: number
   timedOut: boolean
+  /**
+   * 这次等待期间是否**见过**会话在跑（含"跑得比轮询间隔还快、只在事件账里留了痕"）。
+   *
+   * 它只回答"这一轮有没有起跑"，回答不了"是不是早就跑完了"——那一格看 {@link settleReason}。
+   */
+  observedRunning: boolean
+  /** 这次等待的结论位；驱动方该读它而不是 `running`/`observedRunning`。 */
+  settleReason: ChatHookWaitSettleReason
+  /** 该会话最近一条执行事件的时刻（事件账未装配或从未跑过为 null），供调用方与自己的发送时刻比对。 */
+  lastExecutionEventAt: Nullable<number>
+}
+
+/**
+ * 收尾原因的判定（纯函数，优先级从"最能解释这次返回"到最弱）。
+ *
+ * 顺序不可换：id 不存在时其它位全无意义；停在待用户处理时"忙不忙"说的不是同一件事；
+ * 仍在跑却到点了就是超时。剩下的三格才是本轮真正要分开的「跑完 / 早就跑完 / 从未起跑」。
+ */
+function resolveWaitSettleReason(input: {
+  found: boolean
+  pendingUser: boolean
+  timedOut: boolean
+  observedRunning: boolean
+  /** 该会话在本进程里跑过没有；事件账未装配为 null。 */
+  everRan: Nullable<boolean>
+}): ChatHookWaitSettleReason {
+  if (!input.found) return 'session-not-found'
+  if (input.pendingUser) return 'pending-user'
+  if (input.timedOut) return 'timeout'
+  if (input.observedRunning) return 'completed'
+  if (isNull(input.everRan)) return 'unknown'
+  return input.everRan ? 'already-idle' : 'never-ran'
 }
 
 interface ChatServiceOptions {
@@ -589,12 +646,14 @@ class ChatService {
   /**
    * 长轮询等待会话空闲：服务端每 {@link PollIntervalMs} 轮询自身运行态，直到 running=false、或出现
    * 待确认/待输入、或到达 timeoutMs（clamp 到安全上限）才返回；让 hook 调用方一条请求挂起到结束，
-   * 免客户端 sleep 轮询。返回内容同 handleRuntimeStatus，另带 waited/waitedMs/timedOut。
+   * 免客户端 sleep 轮询。返回内容同 handleRuntimeStatus，另带 waited/waitedMs/timedOut 与
+   * {@link ChatHookWaitSettleReason}（真结论位）。
    */
   public async handleWaitForRuntimeIdle(
     payload: {
       sessionId: string
       timeoutMs?: number
+      startupGraceMs?: number
     },
     authorization?: { assertCurrent(): void }
   ): Promise<ChatHookRuntimeIdleStatus> {
@@ -608,10 +667,34 @@ class ChatService {
     const engineBinding = await this.folderRegistryStore.resolveExecutionBinding(
       resolved.sessionId
     )
-    // 启动宽限：send 派发到 run 真正 running=true 之间有一小段窗口，此时 running 仍是 false，
-    // 不能误判成「已空闲」立刻返回。宽限期内即使不忙也继续等（待用户处理除外）。
-    const StartupGraceMs = 3_000
+    // 启动宽限：hook 的 send 是即发即回的（发完 IPC 立刻 accepted），从命令返回到内核真的
+    // running=true 之间要走完 renderer 建会话 → 配置解析 → 内核 admit，远不止一两百毫秒。
+    // 这段窗口里 running=false **不代表跑完了**，直接判空闲就会在任务还没起跑时返回"已空闲"。
+    //
+    // 宽限只对「一次都没见过 running」有效：一旦见过，收尾判定立刻恢复成纯 busy 判断，不会
+    // 给已经跑完的会话多加等待。默认值参照 agent-lab 实测（tools/agent-lab/client.mjs 的
+    // waitIdle 用 20s）取 15s。
+    //
+    // **必须被 timeoutMs 钳住**：宽限是"还没起跑就别急着说空闲"的下界，`timeoutMs` 是调用方
+    // 给这条命令的总预算。不钳的话对一条已经跑完的会话跑 `wait --timeout-ms 3000` 会照旧
+    // 阻塞满 15 秒（甚至 --startup-grace-ms 放大到 60 秒）才返回——超时参数在这条最常见的
+    // 路径上等于不存在，而收尾判定里的 `timedOut = busy && …` 又永远不会为真。
+    const DefaultStartupGraceMs = 15_000
+    const MaxStartupGraceMs = 60_000
+    const startupGraceMs = Math.min(
+      timeoutMs,
+      MaxStartupGraceMs,
+      Math.max(0, payload.startupGraceMs ?? DefaultStartupGraceMs)
+    )
+    // 事件账里的历史执行活动：把「跑过并已结束」与「从未起跑」分开的唯一依据。运行态快照
+    // 对这两格逐字相同，而驱动方拿 observedRunning:false 会去重启桥 / 重发任务——对一条早已
+    // 正常完成的任务而言，那是白跑一遍。未装配事件账时不假装能分（settleReason='unknown'）。
+    const hookEvents = this.velarHookRuntime
+    const executionEventsAtStart = toNullable(
+      hookEvents?.sessionExecutionActivity(resolved.sessionId).executionEventCount
+    )
     const startedAt = Date.now()
+    let observedRunning = false
 
     for (;;) {
       authorization?.assertCurrent()
@@ -621,12 +704,20 @@ class ChatService {
       authorization?.assertCurrent()
       const busy =
         status.running === true || status.pendingPrompt === true || (status.queuedInputs ?? 0) > 0
+      const activity = toNullable(hookEvents?.sessionExecutionActivity(resolved.sessionId))
+      // 事件账推进也算"见过它跑"：比轮询间隔还短的一轮会在两次采样之间整个跑完，只看 busy
+      // 会把它误判成"压根没起跑"。
+      const advanced =
+        isNotNull(activity) &&
+        isNotNull(executionEventsAtStart) &&
+        activity.executionEventCount > executionEventsAtStart
+      if (busy || advanced) observedRunning = true
       const pendingUser = status.hasPendingConfirmation === true || status.hasPendingInput === true
       const elapsed = Date.now() - startedAt
-      const idleSettled = !busy && elapsed >= StartupGraceMs
+      const idleSettled = !busy && (observedRunning || elapsed >= startupGraceMs)
       const timedOut = busy && elapsed >= timeoutMs
 
-      // 收尾条件：id 不存在 / 待用户处理 / 过启动窗口后确认空闲 / 超时。
+      // 收尾条件：id 不存在 / 待用户处理 / 确认空闲 / 超时。
       if (!resolved.found || pendingUser || idleSettled || timedOut) {
         authorization?.assertCurrent()
         return {
@@ -636,6 +727,15 @@ class ChatService {
           waited: true,
           waitedMs: elapsed,
           timedOut,
+          observedRunning,
+          settleReason: resolveWaitSettleReason({
+            found: resolved.found,
+            pendingUser,
+            timedOut,
+            observedRunning,
+            everRan: isNull(activity) ? null : activity.executionEventCount > 0,
+          }),
+          lastExecutionEventAt: toNullable(activity?.lastExecutionEventAt),
         }
       }
 
@@ -651,6 +751,11 @@ class ChatService {
     rawSessionId: string
   ): Promise<{ sessionId: string; found: boolean }> {
     return this.hookInspection.resolveHookMemberSessionId(rawSessionId)
+  }
+
+  /** 已存在会话自己的空间；不存在（本次 send 要新建）时为 null（委托 hook 检视域）。 */
+  public resolveHookSessionSpace(rawSessionId: string): Promise<Nullable<WorkspaceSpaceKind>> {
+    return this.hookInspection.resolveHookSessionSpace(rawSessionId)
   }
 
   /** 解析 hook 目标会话的 surface 与项目根（委托 hook 检视域）。 */
@@ -672,40 +777,47 @@ class ChatService {
    * 若存在活跃执行，立即向发起 abort 的窗口推送 aborted/end 流事件，避免 renderer 仅依赖 agent 收尾。
    */
   public handleAbort(window: Nullable<BrowserWindow>, payload: ChatAbortRequest): void {
-    if (!payload?.sessionId) return
+    void this.handleAbortAndReport(window, payload).catch((error) => {
+      this.log.error('kernel session cancel failed', AppError.from(error))
+    })
+  }
+
+  /**
+   * 同一条中止链路的**等结果**版本：UI 侧不关心（用户已经看到界面停了），headless 驱动关心。
+   *
+   * 判据：`aborted=false` 的含义是「当时根本没有活跃执行」——打错会话、任务早就结束、
+   * 或者中止请求晚到了一步。少了这个布尔，hook 的 abort 只能恒回 `requested:true`，调用方
+   * 无法把"停住了"和"什么也没发生"分开，中止链路等于不可验证。
+   *
+   * `reason` 只落 hook 事件账：`ChatAbortRequest` 是包契约（只有 sessionId），中止对模型是硬
+   * 切断而不是一条消息，硬塞给内核只会造出一个没人读的字段。
+   */
+  public async handleAbortAndReport(
+    window: Nullable<BrowserWindow>,
+    payload: ChatAbortRequest & { reason?: LooseOptional<string> }
+  ): Promise<{ aborted: boolean; engine: boolean }> {
+    if (!payload?.sessionId) return { aborted: false, engine: false }
 
     this.recordHookEvent('chat.abort.requested', payload.sessionId, {
       source: 'chat-service',
+      reason: toNullable(payload.reason),
     })
 
-    void this.folderRegistryStore
-      .resolveExecutionBinding(payload.sessionId)
-      .then(async (engineBinding) => {
-        if (engineBinding)
-          return {
-            aborted: await this.engineExecutionCoordinator.cancel(payload.sessionId),
-            engine: true,
-          }
-        return {
-          ...(await this.kernelSessionBridge.cancel(payload)),
-          engine: false,
-        }
-      })
-      .then((result) => {
-        if (result.aborted && !result.engine && window && !window.isDestroyed()) {
-          this.emitSourceSessionStreamAborted(window, payload.sessionId, '用户停止了运行。')
-        }
+    const engineBinding = await this.folderRegistryStore.resolveExecutionBinding(payload.sessionId)
+    const result = engineBinding
+      ? { aborted: await this.engineExecutionCoordinator.cancel(payload.sessionId), engine: true }
+      : { ...(await this.kernelSessionBridge.cancel(payload)), engine: false }
 
-        if (window && isPresent(window.id)) {
-          this.log.info('stream abort requested', {
-            winId: window.id,
-            sessionId: payload.sessionId,
-          })
-        }
+    if (result.aborted && !result.engine && window && !window.isDestroyed()) {
+      this.emitSourceSessionStreamAborted(window, payload.sessionId, '用户停止了运行。')
+    }
+    if (window && isPresent(window.id)) {
+      this.log.info('stream abort requested', {
+        winId: window.id,
+        sessionId: payload.sessionId,
       })
-      .catch((error) => {
-        this.log.error('kernel session cancel failed', AppError.from(error))
-      })
+    }
+    return { aborted: result.aborted, engine: result.engine }
   }
 
   private emitSourceSessionStreamAborted(
@@ -1122,6 +1234,13 @@ class ChatService {
     onEvent: (event: BrowserPagePreviewStreamEvent) => void
   ): Promise<() => Promise<void>> {
     return this.executionCoordinator.startBrowserPreviewStream(payload, onEvent)
+  }
+
+  /** 画中画取帧可行性（与开流同一判据单源）；hook 的 show_browser_preview 随返回体交出。 */
+  public describeBrowserPreviewFrameSource(): ReturnType<
+    ChatExecutionCoordinator['describeBrowserPreviewFrameSource']
+  > {
+    return this.executionCoordinator.describeBrowserPreviewFrameSource()
   }
 
   /** 列出 session 下 status=active 的 Active Context artifact。 */

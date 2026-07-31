@@ -10,6 +10,7 @@ import {
   Log,
   optionalWhen,
   toNullable,
+  toOptional,
 } from '@velaros-ai/core'
 import type {
   ChatPromptFeatureId,
@@ -672,6 +673,101 @@ function isUserActionResultKind(value: unknown): value is UserActionCardResult['
   return isString(value) && UserActionResultKinds.has(value as UserActionCardResult['actionKind'])
 }
 
+/** 卡片自己声明的动作 kind（不含 `timeout`/`skip` 这类宿主收尾态）。 */
+type CardActionKind = z.infer<typeof cardActionSchema>['kind']
+
+/** 代点一条动作等于表达哪种意图。 */
+type CardActionHeadlessIntent = 'approve' | 'reject'
+
+/** 一条卡片动作的 headless 代点声明。 */
+interface CardActionHeadlessPolicy {
+  /** 代点它算「批准」还是「拒绝」。 */
+  intent: CardActionHeadlessIntent
+  /** 是否需要用户填的载荷（表单值 / 输入文本）；这类值编不出来，一律不代点。 */
+  requiresPayload: boolean
+}
+
+/**
+ * 卡片动作 kind 的 **headless 代点声明表** —— 声明跟着定义走，不许在调用点另写一份。
+ *
+ * 判据：这些 kind 由本文件的 {@link cardActionSchema} 定义，"能不能被 headless 代点、代点算
+ * 批准还是拒绝、要不要载荷"是 kind **自身**的属性。hook 的 `resolve_confirmation` 曾在调用点
+ * 写死「批准→acknowledge / 拒绝→reject」两条，于是真实卡型一个都没覆盖到：
+ * - preset 确认卡（{@link normalizePresetUserActionCards}）只产出 `acknowledge`，拒绝补不出；
+ * - 插件卡的批准位是 `enable_prompt_features`，批准补不出 → 一个能力都没开却回 `approved:true`；
+ * - `ask_user` 卡只有 `submit_form`，两个方向都补不出。
+ *
+ * 而「补不出来」在旧实现里**不报错也不改结论**，是最坏的一格。
+ *
+ * `satisfies Record<CardActionKind, …>` 就是这张表的门：新增动作 kind 却不声明它的代点语义
+ * 会当场编译红，不会再悄悄漏成"点不动"。
+ */
+const CardActionHeadlessPolicies = {
+  acknowledge: { intent: 'approve', requiresPayload: false },
+  // 载荷（要开哪些能力）烘在 action.promptFeatures 里，代点不需要编造任何用户输入。
+  enable_prompt_features: { intent: 'approve', requiresPayload: false },
+  // 可选的 input 只承载拒绝理由，缺席时理由由信封级 rejectionMessage 兜底，故不算载荷。
+  reject: { intent: 'reject', requiresPayload: false },
+  submit_input: { intent: 'approve', requiresPayload: true },
+  submit_form: { intent: 'approve', requiresPayload: true },
+} satisfies Record<CardActionKind, CardActionHeadlessPolicy>
+
+const CardActionHeadlessPolicyByKind = new Map<string, CardActionHeadlessPolicy>(
+  Object.entries(CardActionHeadlessPolicies)
+)
+
+/** 代点不出来的两种原因（回执与工具结果都要能说出是哪一种）。 */
+export type HeadlessCardActionGapReason =
+  /** 卡片动作面里没有一条表达该意图（如只有 `acknowledge` 的确认卡收到「拒绝」）。 */
+  | 'no_matching_action'
+  /** 有同向动作但需要用户载荷（`submit_form` / `submit_input`）——值交调用方显式给。 */
+  | 'requires_payload'
+
+/** 选中一条可代点动作，或说明为什么选不出。 */
+export type HeadlessCardActionSelection =
+  | { actionKind: UserActionCardResult['actionKind']; gapReason: null }
+  | { actionKind: null; gapReason: HeadlessCardActionGapReason }
+
+/**
+ * 按卡片的**真实动作面**选一条可无载荷代点的动作。
+ *
+ * 选不出时必须把原因交出去：headless 回执与工具结果都要能说清"这张卡没被点过"，而不是
+ * 回一个 `approved:true` 让模型拿着空手继续推进。
+ */
+export function selectHeadlessCardAction(
+  actionKinds: readonly string[],
+  intent: CardActionHeadlessIntent
+): HeadlessCardActionSelection {
+  let blockedByPayload = false
+  for (const kind of actionKinds) {
+    const policy = CardActionHeadlessPolicyByKind.get(kind)
+    if (!policy || policy.intent !== intent) continue
+    if (policy.requiresPayload) {
+      blockedByPayload = true
+      continue
+    }
+    // 表的 key 就是 schema 的 kind，必落在结果闭集内；复用同一个守卫收窄，不另开断言。
+    if (isUserActionResultKind(kind)) return { actionKind: kind, gapReason: null }
+  }
+
+  return {
+    actionKind: null,
+    gapReason: blockedByPayload ? 'requires_payload' : 'no_matching_action',
+  }
+}
+
+/**
+ * 该 kind 是不是「卡片自己声明的动作」。
+ *
+ * headless 只接受这些：`timeout` / `skip` 是宿主替用户给出的收尾态，让外部代点等于伪造
+ * 一句"用户超时了"。
+ */
+export function isDrivableCardActionKind(
+  value: string
+): value is UserActionCardResult['actionKind'] {
+  return CardActionHeadlessPolicyByKind.has(value)
+}
+
 export function hasBlockingUserActionCard(input: ShowUserActionCardsInput): boolean {
   return input.cards.some((card) => card.blocking)
 }
@@ -700,38 +796,92 @@ export function normalizeResultValues(
   return Object.fromEntries(entries)
 }
 
-export function readActionCardResults(message: Nullable<string>): UserActionCardResult[] {
-  if (!message) return []
+/** `decision.message` 解码后的两块内容。 */
+interface ConfirmationDecisionMessage {
+  /** 逐卡结果的原始条目（没有信封时为空数组）。 */
+  cardResults: unknown[]
+  /** 用户写的整体拒绝理由（信封键或裸字符串）。 */
+  rejectionMessage: Nullable<string>
+}
+
+/**
+ * `decision.message` 有**两种形态**，这里统一解码成一份。
+ *
+ * - 形态一 = 结构化信封 JSON：内核在**带卡结果**时序列化，含 `userActionCardResults` 与
+ *   `rejectionMessage` 两个键（并存，不二选一）。
+ * - 形态二 = 用户写的一句拒绝理由**裸字符串**：一条卡结果都没有时内核原样下发。
+ *
+ * 只认形态一是真踩过的坑：`reject --session S "先别动生产库"` 这类简写在补不出卡结果时走形态
+ * 二，旧实现直接 `JSON.parse` 抛错、catch 里 warn 一句返回空数组——**理由既不进模型也不进任何
+ * 账**，而 headless 回执还报 `rejectionMessageSent:true`。所以裸串不进 `JSON.parse`（它本来就
+ * 不是 JSON），直接当理由读；`{` 开头却解不动才算真坏，记一条日志并把原文留给下游。
+ */
+function decodeConfirmationDecisionMessage(
+  message: Nullable<string>
+): ConfirmationDecisionMessage {
+  const trimmed = message?.trim()
+  if (!trimmed) return { cardResults: [], rejectionMessage: null }
+  if (!trimmed.startsWith('{')) return { cardResults: [], rejectionMessage: trimmed }
 
   try {
-    const parsed: unknown = JSON.parse(message)
-    const envelope = isPlainObject(parsed) ? parsed : null
-    const results = envelope?.userActionCardResults
-    return isArray(results)
-      ? results.flatMap((item): UserActionCardResult[] => {
-          if (!isPlainObject(item)) return []
-          // 三个必填字段任一缺失即整条丢弃：半条结果比没有结果更危险——
-          // 缺 approved 的条目会被下游按"未批准"读，等于把用户的批准悄悄吞掉。
-          const { cardId, actionKind, approved } = item
-          if (!isString(cardId) || !isUserActionResultKind(actionKind) || !isBoolean(approved))
-            return []
+    const parsed: unknown = JSON.parse(trimmed)
+    if (!isPlainObject(parsed)) return { cardResults: [], rejectionMessage: trimmed }
 
-          return [
-            {
-              cardId,
-              actionKind,
-              approved,
-              message: optionalWhen(isString, item.message),
-              values: normalizeResultValues(item.values),
-              timedOut: isTrue(item.timedOut),
-            },
-          ]
-        })
-      : []
+    const results = parsed.userActionCardResults
+    return {
+      cardResults: isArray(results) ? results : [],
+      rejectionMessage: toNullable(optionalWhen(isString, parsed.rejectionMessage)),
+    }
   } catch (error) {
     Log.tag('show_user_action_cards').warn('解析用户动作卡片结果失败', { error: String(error) })
-    return []
+    return { cardResults: [], rejectionMessage: trimmed }
   }
+}
+
+export function readActionCardResults(message: Nullable<string>): UserActionCardResult[] {
+  const decoded = decodeConfirmationDecisionMessage(message)
+  // 信封级拒绝理由用作逐卡 message 的兜底：「为什么被拒」是模型继续决策的唯一依据，而按卡填
+  // 理由是 UI 表单才有的能力——headless 与产品里的"整体拒绝 + 一句话理由"本来就没有逐卡载荷，
+  // 不兜底就等于理由到不了模型。
+  //
+  // 只兜**未批准**的卡：`message` 在批准侧承载的是用户填的内容（submit_input/submit_form 的
+  // 输入值），把一句拒绝理由盖上去等于伪造用户输入。混合批（批一张退一张 + 给了理由）就是
+  // 这个边界的现实形态。
+  const envelopeRejectionMessage = toOptional(decoded.rejectionMessage)
+  return decoded.cardResults.flatMap((item): UserActionCardResult[] => {
+    if (!isPlainObject(item)) return []
+    // 三个必填字段任一缺失即整条丢弃：半条结果比没有结果更危险——
+    // 缺 approved 的条目会被下游按"未批准"读，等于把用户的批准悄悄吞掉。
+    const { cardId, actionKind, approved } = item
+    if (!isString(cardId) || !isUserActionResultKind(actionKind) || !isBoolean(approved)) return []
+
+    return [
+      {
+        cardId,
+        actionKind,
+        approved,
+        message: optionalWhen(
+          isString,
+          item.message,
+          optionalWhen(!approved, envelopeRejectionMessage)
+        ),
+        values: normalizeResultValues(item.values),
+        timedOut: isTrue(item.timedOut),
+      },
+    ]
+  })
+}
+
+/**
+ * 「用户为什么拒绝」这一句人话——两条通路统一出口。
+ *
+ * 带卡结果时它住在信封的 `rejectionMessage` 键里（同时给未批准的卡兜底，见
+ * {@link readActionCardResults}）；一条卡结果都没有时 `decision.message` 本身就是它。
+ * 读卡的工具**必须**把它交给模型：「别在生产库上跑，改成 dry-run」这种指令正是模型该收到的
+ * 下一步依据，而 `readActionCardResults` 的返回里装不下"没有任何卡结果时的整体理由"。
+ */
+export function readConfirmationRejectionMessage(message: Nullable<string>): Nullable<string> {
+  return decodeConfirmationDecisionMessage(message).rejectionMessage
 }
 
 export function enablePromptFeatureActions(

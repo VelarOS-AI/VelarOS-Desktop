@@ -1,5 +1,7 @@
 import { AppError } from '@velaros-ai/core/error'
 
+import type { SystemAdvancedRuntimeConfig } from '@velaros/ipc'
+
 import { WorkspaceSpaceKind as Scope, type WorkspaceSpaceKind } from './DesktopCapabilityScopes'
 
 export type SpaceBinding = 'root' | 'site' | 'none'
@@ -15,6 +17,45 @@ export type SpaceMemoryScopeKind = 'system' | 'project-root' | 'site-origin'
  */
 export type SpaceAvailability = 'default' | 'gated'
 
+/**
+ * `advancedRuntime` 里的布尔开关名。
+ *
+ * 从配置契约反推而不是抄一份字面量联合：开关改名/改类型会在这里编译红，
+ * 而不是变成一道「永远查不到、于是永远放行」的哑门。
+ */
+type AdvancedRuntimeFlagId = {
+  [K in keyof SystemAdvancedRuntimeConfig]-?: SystemAdvancedRuntimeConfig[K] extends boolean
+    ? K
+    : never
+}[keyof SystemAdvancedRuntimeConfig]
+
+/**
+ * 随包 game mod 的 id（Desktop 侧唯一声明）。
+ *
+ * 权威源是 `@velaros-ai/game/composition` 的 `GameModId`，但那个入口拖 host 装配件，
+ * 不能进 renderer 也会被 shared 层的消费者一起打包——所以 Desktop 侧留这一处字面量，
+ * 并在 `bootstrap/Composition.ts` 用类型注解与包自报的 id 做**编译期**对表（改错一边
+ * 当场红，而不是真机上表现成「门守着一个不存在的 mod、于是永远关着」）。
+ */
+export const GameSpaceAgentModId = 'velaros.game' as const
+
+/**
+ * 空间的**运行期**启用门。
+ *
+ * 与 {@link SpaceAvailability} 是两件事，必须分开：`availability` 答的是「默认出不出现在
+ * 产品入口」（静态档，随包不变），本字段答的是「此刻它的工具档 / 执行体到底开着没有」
+ * （动态态，随 mod 启停与设置开关变）。合并成一个字段就会得出「合法 ⇒ 能干活」这个错误
+ * 推论——headless 网关照着它放行，驱动方拿到 ok:true，对着一个零工具会话。
+ *
+ * 门的种类只是**声明**：真去问运行时的是 `DesktopSpaceRuntimeGates` 的探针，装配层才接
+ * mod 装载器与 ConfigService。shared 层不认识那些服务，也就不会被它们的加载顺序绑架。
+ */
+export type SpaceRuntimeGate =
+  /** Agent 领域 mod 未激活 → 该空间的工具类别整档缺席（DesktopAgentRuntimePolicy 判 `mod-disabled`）。 */
+  | { kind: 'agent-mod'; modId: string }
+  /** 高级运行时开关关着 → 会话建得出来，但执行体在 main 侧被拒（EngineExecutionCoordinator 抛 UNAVAILABLE）。 */
+  | { kind: 'advanced-runtime-flag'; flag: AdvancedRuntimeFlagId }
+
 export interface SpaceDescriptor {
   id: WorkspaceSpaceKind
   text: {
@@ -28,6 +69,13 @@ export interface SpaceDescriptor {
   memoryScope: SpaceMemoryScopeKind
   turnContextSourceIds: readonly string[]
   availability: SpaceAvailability
+  /**
+   * 该空间此刻能不能干活由谁说了算；`null` = 无门，随包即用。
+   *
+   * 刻意**不是可选字段**：新增空间必须显式回答这一栏，忘记写是编译错误。上一轮
+   * engine 空间就是靠「没人想起来还有一道运行开关」漏掉的。
+   */
+  runtimeGate: Nullable<SpaceRuntimeGate>
 }
 
 const descriptors: readonly SpaceDescriptor[] = [
@@ -44,6 +92,7 @@ const descriptors: readonly SpaceDescriptor[] = [
     memoryScope: 'system',
     turnContextSourceIds: ['task.lifecycle', 'memory.recall'],
     availability: 'default',
+    runtimeGate: null,
   },
   {
     id: Scope.Project,
@@ -63,6 +112,7 @@ const descriptors: readonly SpaceDescriptor[] = [
       'memory.recall',
     ],
     availability: 'default',
+    runtimeGate: null,
   },
   {
     id: Scope.Browser,
@@ -82,6 +132,7 @@ const descriptors: readonly SpaceDescriptor[] = [
       'memory.recall',
     ],
     availability: 'default',
+    runtimeGate: null,
   },
   {
     id: Scope.Game,
@@ -103,6 +154,9 @@ const descriptors: readonly SpaceDescriptor[] = [
       'memory.recall',
     ],
     availability: 'gated',
+    // 随包出厂 `defaultEnabled: false`：mod 没激活时 game 工具类别整档缺席，
+    // 会话仍建得出来（空间值合法），但一个 game 工具都注入不进去。
+    runtimeGate: { kind: 'agent-mod', modId: GameSpaceAgentModId },
   },
   {
     id: Scope.Engine,
@@ -124,6 +178,10 @@ const descriptors: readonly SpaceDescriptor[] = [
     turnContextSourceIds: ['task.lifecycle', 'memory.recall'],
     // 启用门落地前恒 gated：判决口径「默认不出现」。
     availability: 'gated',
+    // 出厂 `agentEnginesEnabled: false`。开关关着时这条会话建得出来也落得了盘，但
+    // renderer 会把带 executionBinding 的 folder 整个滤出侧边栏、main 侧执行体直接抛
+    // UNAVAILABLE——净效果是「命令成功 + 界面上看不见 + 永不起跑」，每试一次多一个孤儿。
+    runtimeGate: { kind: 'advanced-runtime-flag', flag: 'agentEnginesEnabled' },
   },
 ]
 
@@ -164,6 +222,51 @@ export const spaceRegistry = new DesktopCapabilityScopeRegistry()
 
 export function getSpaceDescriptor(id: WorkspaceSpaceKind): SpaceDescriptor {
   return spaceRegistry.get(id)
+}
+
+/**
+ * 某种绑定形态的**默认**空间（= 该 binding 下唯一 `availability: 'default'` 的空间）。
+ *
+ * 用途是「只给了绑定参数、没给空间」时反推落点：给了项目根 → 绑根空间，给了站点 → 绑站点空间，
+ * 都没给 → 无绑定空间。gated 空间（game/engine）刻意不参与反推：它们要显式点名才进得去，
+ * 否则一条普通的 `--workspace-root` 就会莫名其妙落进一个受门控的空间。
+ *
+ * 不唯一即装配错误，当场炸：这条规则的正确性依赖"每种 binding 恰好一个默认空间"，静默挑第一个
+ * 会让新增空间在某一天悄悄改变所有隐式路径的落点。
+ */
+export function getDefaultSpaceForBinding(binding: SpaceBinding): WorkspaceSpaceKind {
+  const matched = spaceRegistry
+    .listDefaultAvailable()
+    .filter((descriptor) => descriptor.binding === binding)
+  if (matched.length !== 1)
+    throw new AppError(
+      'INVARIANT',
+      `绑定形态 "${binding}" 必须恰好对应一个默认空间，实际 ${matched.length} 个`,
+      undefined,
+      { binding, matched: matched.map((descriptor) => descriptor.id) }
+    )
+  return matched[0]!.id
+}
+
+/**
+ * 由绑定参数反推目标空间——**全仓唯一一份**。
+ *
+ * 这条规则此前有三份拷贝（hook 网关 / renderer 的 hook send 桥 / 定时任务服务），且已经分家：
+ * 网关那份只认显式 `--space`、其余一律回落 system，于是最常用的
+ * `send --session <新id> --workspace-root <dir>` 建出来的是 project 会话、回执却报 `space:'system'`，
+ * 而文档正教人拿这个字段当结论。判定收进注册表这一处后，新增空间只改注册表。
+ *
+ * **两者都给时站点优先**：站点 URL 只有浏览器任务才有理由携带，而项目根还会被当作"工作目录"
+ * 顺带传下来（hook 的 send 就会用已存在 folder 的项目根回填 `workspaceRoot`）——所以它是更弱的
+ * 信号。三份拷贝当年在这一格上就不一致，这里把它定死并写明，而不是留给下一个读者再猜一次。
+ */
+export function inferWorkspaceSpaceFromBindings(input: {
+  workspaceRoot?: LooseOptional<string>
+  browserSiteUrl?: LooseOptional<string>
+}): WorkspaceSpaceKind {
+  if (input.browserSiteUrl?.trim()) return getDefaultSpaceForBinding('site')
+  if (input.workspaceRoot?.trim()) return getDefaultSpaceForBinding('root')
+  return getDefaultSpaceForBinding('none')
 }
 
 export function buildWorkspaceSpaceRecord<T>(

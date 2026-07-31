@@ -363,6 +363,7 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.System_SetAppResourcePluginEnabled, request),
     onAppResourcePluginsChanged: (listener) =>
       onIpc(IpcChannel.System_AppResourcePluginsChanged, listener),
+    onConfigChangedExternally: (listener) => onIpc(IpcChannel.Config_ChangedExternally, listener),
     listCliConnectors: (request?) => invokeIpc(IpcChannel.System_ListCliConnectors, request ?? {}),
     installCliConnector: (request) => invokeIpc(IpcChannel.System_InstallCliConnector, request),
     onCliConnectorsChanged: (listener) => onIpc(IpcChannel.System_CliConnectorsChanged, listener),

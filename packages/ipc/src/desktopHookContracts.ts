@@ -4,6 +4,7 @@ import type { ChatPromptFeatureId } from '@velaros-ai/core/types'
 import type { RunProfileSelectionId } from '@velaros-ai/core/types'
 import type { ChatProviderId, ReasoningLevel } from '@velaros-ai/model/contracts'
 
+import type { AgentEngineId } from './desktopAgentEngineContracts'
 import type { DesktopCapabilityScope } from './desktopCapabilityContracts'
 import type { ScheduledTaskSchedule } from './desktopScheduledTaskContracts'
 
@@ -135,6 +136,15 @@ export interface VelarHookSendTaskCommand extends VelarHookBaseCommand {
   folderId?: string
   /** 浏览器工作区成员的目标站点 URL；给了则把新成员建成 browser 工作区。 */
   browserSiteUrl?: string
+  /**
+   * 外部 agent 引擎 id；**engine 空间新建会话必填**（配合 `workspaceRoot`）。
+   *
+   * 为什么不能省：engine 空间的 Velar 工具注入是空集（`VelarToolFreeSpaceToolScopes`），
+   * 执行体只能来自 folder 的 `executionBinding`。没有它建出来的 engine 会话 = 零工具 + 无引擎
+   * 的空壳，发什么都跑不动且不报错。所以缺席在网关判非法，而不是让它静默变砖。
+   * 只在**新建**成员时使用；打进已存在会话时忽略（绑定不可变，切执行体必须新建 folder）。
+   */
+  engineId?: AgentEngineId
   /** 本次发送的运行参数覆盖；等价 UI composer 的模型/运行模式/思考力度等选择。 */
   config?: VelarHookSendTaskConfig
   /** 图片输入（等价 composer 贴图/选图）；renderer 会按 image part 发给模型。 */
@@ -158,6 +168,12 @@ export interface VelarHookStartWorkbenchSessionCommand {
 
 export interface VelarHookAbortSessionCommand extends VelarHookBaseCommand {
   kind: 'abort_session'
+  /**
+   * 中止原因。**不进内核**（`ChatAbortRequest` 是包契约，只有 sessionId，中止对模型是
+   * 硬切断而不是一条消息），只记进 hook 事件账（`chat.abort.requested` 的 payload）——
+   * 让事后翻 `events` 的人能知道这次中止是谁、为什么发的。想让模型"知道"为什么被打断，
+   * 用 `provide_guidance`，不要指望这个字段。
+   */
   reason?: string
 }
 
@@ -184,11 +200,23 @@ export interface VelarHookFocusSessionCommand extends VelarHookBaseCommand {
 }
 
 /**
- * 截取目标会话所在窗口的当前画面并存成 PNG 文件，返回文件路径——供外部驱动自证界面反馈
+ * 截取主窗口当前画面并存成 PNG 文件，返回文件路径——供外部驱动自证界面反馈
  * （"我这一步操作后界面确实变成了这样"）。
+ *
+ * `sessionId` **可选**，两种语义刻意分开：
+ * - 给了 = 「切到这个会话再拍」：会走窗口先行（前置 + 选中目标会话，界面被拉回聊天页）。
+ * - 省略 = 「拍现在屏幕上的东西」：不聚焦、不选会话、不改路由。
+ *
+ * 后者是控制面自证的唯一可行路径：`navigate --page settings` 之后如果截图还强行选会话，
+ * 主窗口会被拉回 `#/chat`，永远拍不到设置/插件市场/任务/归档页（真机踩坑）。
  */
-export interface VelarHookCaptureWindowCommand extends VelarHookBaseCommand {
+export interface VelarHookCaptureWindowCommand {
   kind: 'capture_window'
+  id?: string
+  source?: string
+  /** 省略 = 拍当前界面；给了 = 先切到该会话再拍。 */
+  sessionId?: string
+  metadata?: Record<string, unknown>
   /** 截图落盘目录；省略用系统临时目录。文件名由服务端按会话+时间生成。 */
   outputDir?: string
 }
@@ -252,8 +280,14 @@ export interface VelarHookResolveConfirmationCommand extends VelarHookBaseComman
    */
   cardResults?: Array<{
     cardId: string
-    /** 卡片动作 kind,如 'acknowledge' / 'reject'。 */
-    actionKind: string
+    /**
+     * 卡片动作 kind（如 'acknowledge' / 'enable_prompt_features' / 'submit_form'）。
+     *
+     * **可省略**：省略时主进程按该卡的真实动作面解析出同向的无载荷动作。调用方一般看不到卡面，
+     * 自己猜一个默认值就会指向卡上根本没有的按钮（插件卡的批准位是 enable_prompt_features，
+     * preset 确认卡没有 reject），而结果照样被收下。
+     */
+    actionKind?: string
     approved: boolean
     message?: string
     values?: Record<string, string | number | boolean | string[]>
@@ -267,12 +301,27 @@ export interface VelarHookGetRuntimeStatusCommand extends VelarHookBaseCommand {
 
 /**
  * 长轮询等待：挂起直到目标会话**空闲**（running=false）、或出现**待确认/待输入**、或到达
- * timeoutMs 上限才返回，避免调用方 sleep 轮询。返回内容同 get_runtime_status，另带 waited/timedOut。
+ * timeoutMs 上限才返回，避免调用方 sleep 轮询。返回内容同 get_runtime_status，另带
+ * waited/timedOut 与 `settleReason`（真结论位：completed / already-idle / never-ran /
+ * pending-user / timeout / session-not-found / unknown）。
  */
 export interface VelarHookWaitForIdleCommand extends VelarHookBaseCommand {
   kind: 'wait_for_idle'
-  /** 本次等待的最长挂起时间（ms）；省略用服务端默认，服务端会 clamp 到安全上限。 */
+  /**
+   * 本次等待的**总预算**（ms）；省略用服务端默认，服务端会 clamp 到安全上限。
+   * 启动宽限也被它钳住——所有路径都在这个预算内返回。
+   */
   timeoutMs?: number
+  /**
+   * 启动宽限（ms）：`send` 是即发即回的，从命令返回到内核真的 `running=true` 之间有一段窗口，
+   * 这段时间里"不忙"不等于"跑完了"。宽限内即使不忙也继续等，直到**看见过 running** 或宽限用完。
+   *
+   * 省略用服务端默认，并按 `timeoutMs` 钳制。已经确认在跑的会话不受影响（看见 running 后
+   * 宽限立即失效）。**不会**按"这个会话以前跑过"提前收尾：`send` 是即发即回的，"以前跑过 +
+   * 此刻不忙"与"新任务还在派发途中"在快照上一模一样，按前者提前返回就是把宽限白加了。
+   * 明确知道没有发送在途（例如只是复核一下空闲）时传 `--startup-grace-ms 0` 立即取结论。
+   */
+  startupGraceMs?: number
 }
 
 /** 列出所有 folder（对话）及其工作区成员（id/space/标题/活跃），用于发现成员会话 id。无需 sessionId。 */
@@ -332,6 +381,24 @@ export interface VelarHookSessionFolderSummary {
   title: Nullable<string>
   activeMemberSessionId: string
   updatedAt: number
+  /**
+   * 归档时间；非 null = 该对话只在归档页显示。
+   *
+   * 必须出现在发现面上：`focus`/`send` 对归档 folder 与 UI 同策略**静默不切**，而命令层照样
+   * 返回 `focused:true`——驱动方只有在这里看得见 archivedAt，才能把"界面没动"与"命令失败"分开。
+   */
+  archivedAt: Nullable<number>
+  /**
+   * folder 级执行体绑定；非 null = 该对话的全部成员由外部 agent 引擎执行。
+   *
+   * 同样是发现面必需：引擎会话的 `guide` / `input` 会被 ChatService 直接判 UNAVAILABLE，
+   * 不透出绑定，驱动方只能靠踩雷才知道这条对话不吃 Velar 的运行中干预。
+   */
+  executionBinding: Nullable<{
+    kind: 'engine'
+    engineId: AgentEngineId
+    workspaceRoot: string
+  }>
   members: VelarHookSessionMemberSummary[]
 }
 
@@ -434,9 +501,15 @@ export interface VelarHookModOpCommand {
   enabled?: boolean
 }
 
-/** 主窗口可导航页面 id（与 renderer 页面注册表一致；主进程侧映射到 hash 路径）。 */
+/**
+ * 主窗口可导航页面 id（与 renderer 页面注册表一致；主进程侧映射到 hash 路径）。
+ *
+ * 刻意**不含** `workbench`：Workbench 已迁出本仓成为独立应用，主进程既没有它的 hash 路由、
+ * 网关的 validPages 也不收它。留着这个枚举位只会让调用方以为能导航过去，然后拿到一句泛泛的
+ * INVALID_PAGE（能力搬走了就不许继续宣称，见 code-standard §2.10）。
+ */
 export type VelarHookNavigatePageId =
-  'chat' | 'workbench' | 'tasks' | 'archive' | 'profile' | 'token-usage' | 'settings'
+  'chat' | 'tasks' | 'archive' | 'profile' | 'token-usage' | 'settings'
 
 /**
  * 把主窗口导航到指定页面（AI 操控应用的基础动作之一）。page=settings 时可带
@@ -455,9 +528,10 @@ export interface VelarHookNavigatePageCommand {
 }
 
 /**
- * 配置读写命令（AI 操控应用的基础动作之一）。get 返回整段配置；patch 做**顶层浅合并**
- * read-merge-write（嵌套域需传完整对象），写入走 ConfigService 既有 normalizer 兜底。
- * 无需 sessionId。内测门控：official/administrator 账号。
+ * 配置读写命令（AI 操控应用的基础动作之一）。get 返回整段配置；patch 做 read-merge-write：
+ * **嵌套对象递归合并、数组与标量整块替换**，所以改一个深层键（如
+ * `{"advancedRuntime":{"agentEnginesEnabled":true}}`）不会把同块兄弟键打回默认值。
+ * 写入走 ConfigService 既有 normalizer 兜底。无需 sessionId。内测门控：official/administrator 账号。
  */
 export interface VelarHookConfigOpCommand {
   kind: 'config_op'

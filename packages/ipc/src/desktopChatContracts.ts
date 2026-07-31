@@ -10,6 +10,7 @@ import type {
 } from '@velaros-ai/core/types'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
+import type { AgentEngineId } from './desktopAgentEngineContracts'
 import type { DesktopCapabilityScope } from './desktopCapabilityContracts'
 import type { VelarHookSendTaskConfig } from './desktopHookContracts'
 
@@ -78,5 +79,7 @@ export interface ChatHookSendTaskEvent extends Omit<
   space?: DesktopCapabilityScope
   folderId?: LooseOptional<string>
   browserSiteUrl?: LooseOptional<string>
+  /** engine 空间新建成员的外部引擎 id；renderer 据此给新 folder 落 executionBinding。 */
+  engineId?: LooseOptional<AgentEngineId>
   config?: VelarHookSendTaskConfig
 }

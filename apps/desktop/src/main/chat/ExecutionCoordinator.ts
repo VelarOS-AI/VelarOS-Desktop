@@ -26,7 +26,6 @@ import {
   Log,
   toNullable,
   trimmedStringOrEmpty,
-  truncate,
 } from '@velaros-ai/core'
 import { reasoningLevelToThinkingDepth } from '@velaros-ai/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros-ai/core/error'
@@ -34,7 +33,6 @@ import type {
   AgentEvent,
   ChatSendContextView,
   SerializedMessage,
-  StreamExecutionGraphPayload,
   StreamStatePayload,
 } from '@velaros-ai/core/types'
 import { ChatRuntimeEvents } from '@velaros-ai/core/types'
@@ -62,6 +60,11 @@ import type { ToolContext } from '../tools/ToolTypes'
 import type { WorkspaceRootService } from '../workspace/domain/Roots'
 
 import type { ChatTurnContextFanIn } from './turncontext/FanIn'
+import {
+  summarizeHookAgentEvent,
+  summarizeHookDebugPayload,
+  summarizeHookStatePayload,
+} from './hookExecutionEventSummaries'
 import { type PureChatExecutionService } from './PureChatExecutionService'
 import { resolveChatRunPlan } from './RunPlan'
 import { ChatStreamBridge } from './StreamBridge'
@@ -152,7 +155,7 @@ class ChatExecutionCoordinator {
         this.recordExecutionHookEvent(
           'execution.agent',
           request,
-          this.summarizeAgentEvent(agentEvent)
+          summarizeHookAgentEvent(agentEvent)
         )
         if (chatStreamProtocol.isFailureAgentEvent(agentEvent)) {
           hasStreamFailureEvent = true
@@ -165,7 +168,7 @@ class ChatExecutionCoordinator {
         this.recordExecutionHookEvent(
           'execution.state',
           request,
-          this.summarizeStatePayload(executionState)
+          summarizeHookStatePayload(executionState)
         )
         streamBridge.handleExecutionState(executionState)
       },
@@ -173,7 +176,7 @@ class ChatExecutionCoordinator {
         this.recordExecutionHookEvent(
           'execution.debug',
           request,
-          this.summarizeDebugPayload(debugPayload)
+          summarizeHookDebugPayload(debugPayload)
         )
         streamBridge.handleExecutionDebug(debugPayload)
       },
@@ -343,31 +346,6 @@ class ChatExecutionCoordinator {
     }
   }
 
-  private summarizeAgentEvent(event: AgentEvent): Record<string, unknown> {
-    const record = asRecord(event)!
-    const summary: Record<string, unknown> = {
-      type: record.type,
-    }
-    for (const key of ['toolCallId', 'toolName', 'categoryId', 'id', 'code', 'kind']) {
-      if (isPresent(record[key])) summary[key] = record[key]
-    }
-    // runtime 事件的判别信息（done/error/phase/awaiting-*）在 payload.kind 里，提到顶层，
-    // 让 SSE 订阅方能识别「跑完 / 出错 / 换阶段 / 等用户」等节点，而不只看到笼统的 type=runtime。
-    if (record.type === 'runtime' && isPresent(record.payload) && isObject(record.payload)) {
-      const payload = record.payload as Record<string, unknown>
-      if (isPresent(payload.kind)) summary.runtimeKind = payload.kind
-      if (isPresent(payload.phase)) summary.phase = payload.phase
-      if (isString(payload.message)) summary.message = truncate(payload.message, 200)
-    }
-    if (isString(record.text)) {
-      summary.textLength = record.text.length
-    }
-    if (isString(record.message)) {
-      summary.message = truncate(record.message, 200)
-    }
-    return summary
-  }
-
   private captureObservedToolEvidence(
     request: ChatSendRequest,
     event: AgentEvent,
@@ -464,36 +442,6 @@ class ChatExecutionCoordinator {
     return text.length <= 80 ? text : `${text.slice(0, 79).trimEnd()}…`
   }
 
-  private summarizeStatePayload(payload: StreamStatePayload): Record<string, unknown> {
-    const record = asRecord(payload)!
-    return this.pickHookPayload(record, ['kind', 'phase', 'status', 'executionId', 'message'])
-  }
-
-  private summarizeDebugPayload(payload: StreamExecutionGraphPayload): Record<string, unknown> {
-    const record = asRecord(payload)!
-    return this.pickHookPayload(record, [
-      'kind',
-      'executionId',
-      'currentTaskId',
-      'activeTaskId',
-      'taskCount',
-      'nodeCount',
-    ])
-  }
-
-  private pickHookPayload(
-    record: Record<string, unknown>,
-    keys: readonly string[]
-  ): Record<string, unknown> {
-    const summary: Record<string, unknown> = {}
-    for (const key of keys) {
-      if (isPresent(record[key])) {
-        summary[key] = isString(record[key]) ? truncate(record[key], 200) : record[key]
-      }
-    }
-    return summary
-  }
-
   /**
    * 画中画观察窗取帧：转发到浏览器运行时的 CDP screencast，返回**停止闭包**。
    *
@@ -524,14 +472,9 @@ class ChatExecutionCoordinator {
     const source = this.browserPreviewSource
     const startStream = source?.startPreviewFrameStream?.bind(source)
     const stopStream = source?.stopPreviewFrameStream?.bind(source)
-    if (!startStream || !stopStream)
-      throw new AppError('UNAVAILABLE', '当前宿主未装配浏览器取帧端口，画中画观察窗不可用。')
-
-    if (this.configService.systemConfig.browser.automationMode !== 'external')
-      throw new AppError(
-        'UNAVAILABLE',
-        '观察窗只能同步「外部浏览器」模式驱动的页面；当前是内嵌浏览器模式（设置 → 系统 → 浏览器自动化）。'
-      )
+    const frameSource = this.describeBrowserPreviewFrameSource()
+    if (!frameSource.available || !startStream || !stopStream)
+      throw new AppError('UNAVAILABLE', frameSource.message)
 
     const browserSessionId = resolveBrowserRuntimeSessionId(request)
     const browserContext = this.workspaceRootService?.getBrowserSiteContext(browserSessionId)
@@ -549,6 +492,38 @@ class ChatExecutionCoordinator {
       onEvent
     )
     return () => stopStream(browserSessionId)
+  }
+
+  /**
+   * 画中画取帧的**可行性判据单源**：既是开流的门，也是 headless 能提前拿到的结论。
+   *
+   * 为什么要单独交出来：`show_browser_preview` 只回「窗口开出来了」，而观察窗最常见的结局是
+   * 「窗口在、永远不出帧」——那句终态文案只渲染在预览窗内部，而预览窗按设计不可被 hook 截图。
+   * 不把这个判据交出来，headless 就只能靠人眼看那扇窗，画中画链路等于不可验证。
+   *
+   * 两条不可行原因是**配置层面的不可能**（不是"再等等"）：宿主没装取帧端口 / 浏览器自动化不是
+   * external 模式。真正可重试的等待态（站点还没打开）不在这里判——那是 per-session 的事实。
+   */
+  public describeBrowserPreviewFrameSource(): {
+    available: boolean
+    reason: 'ok' | 'no-frame-port' | 'not-external-mode'
+    message: string
+  } {
+    const source = this.browserPreviewSource
+    if (!source?.startPreviewFrameStream || !source.stopPreviewFrameStream)
+      return {
+        available: false,
+        reason: 'no-frame-port',
+        message: '当前宿主未装配浏览器取帧端口，画中画观察窗不可用。',
+      }
+    if (this.configService.systemConfig.browser.automationMode !== 'external')
+      return {
+        available: false,
+        reason: 'not-external-mode',
+        message:
+          '观察窗只能同步「外部浏览器」模式驱动的页面；当前是内嵌浏览器模式（设置 → 系统 → 浏览器自动化）。',
+      }
+    return { available: true, reason: 'ok', message: '取帧可用（外部浏览器模式）。' }
   }
 
   public toModelMessages(messages: SerializedMessage[]): ModelMessage[] {

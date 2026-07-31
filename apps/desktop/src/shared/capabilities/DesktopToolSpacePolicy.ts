@@ -251,6 +251,18 @@ function canUseToolCategoryInSpace(
   return { allowed: true, reason: null }
 }
 
+/**
+ * 暴露面隔离：这个类别在当前运行态下**根本不该出现在工具清单里**。
+ *
+ * 与 {@link canUseToolCategoryInSpace} 的分工：那个答"能不能用"（带拒绝原因，给诊断用），
+ * 这个答"看不看得见"（给 ToolRegistry 剥工具面用）。两者对同一条前提必须给同一个答案——
+ * 曾经不是：`requiresProjectRoot` 这一条在"能不能用"侧读运行态 `hasProjectWorkspace`，在
+ * "看不看得见"侧却读 descriptor 的 `binding` 声明。于是**绑根空间但根没真的绑上**时（headless
+ * 建的无根 project 会话），ws_* 整族照常暴露：执行根回落到会话 scratch 目录、授权层按
+ * executionRoot 覆盖放行，模型以为在改项目文件，实际在改一个隐藏临时目录——**「假装干完了」
+ * 比报错坏得多**。判据统一读运行态后，无根即整族隐身；重新绑根的逃生门（`workspace_*` 属
+ * `general` 常驻档，不受本函数约束）仍在，所以失败方向是可自愈的。
+ */
 function isToolCategoryHiddenByWorkspaceIsolation(
   categoryId: ToolCategoryId,
   state: ToolSpaceRuntimeState
@@ -260,8 +272,7 @@ function isToolCategoryHiddenByWorkspaceIsolation(
   const rule = getToolSpaceCategoryRule(categoryId)
   const owningSpace = categoryScopeToWorkspaceSpace(rule.scope)
   if (owningSpace && owningSpace !== state.activeSpace) return true
-  if (rule.requiresProjectRoot && getSpaceDescriptor(state.activeSpace).binding !== 'root')
-    return true
+  if (rule.requiresProjectRoot && !state.hasProjectWorkspace) return true
   return false
 }
 

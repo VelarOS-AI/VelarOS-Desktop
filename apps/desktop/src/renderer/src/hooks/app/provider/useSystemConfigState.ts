@@ -16,7 +16,10 @@ export interface UseSystemConfigStateReturn {
 
 type SystemConfigApi = Pick<
   typeof rendererIpc.settings,
-  'getSystemConfig' | 'setSystemConfig' | 'onAppResourcePluginsChanged'
+  | 'getSystemConfig'
+  | 'setSystemConfig'
+  | 'onAppResourcePluginsChanged'
+  | 'onConfigChangedExternally'
 >
 
 function getSystemConfigApi(): Nullable<SystemConfigApi> {
@@ -73,9 +76,15 @@ export function useSystemConfigState(): UseSystemConfigStateReturn {
 
     hydrate()
     const unsubscribe = systemConfigApi.onAppResourcePluginsChanged(hydrate)
+    // 主进程侧改配置（hook 控制面 config_op）后必须重读：persistConfig 是「拿手上这份整块回写」，
+    // 不重读的话下一次任意设置写入都会用陈旧快照把主进程的补丁覆盖掉，而且一声不吭。
+    const unsubscribeConfigChanged = systemConfigApi.onConfigChangedExternally((event) => {
+      if (event.key === 'system') hydrate()
+    })
 
     return () => {
       unsubscribe()
+      unsubscribeConfigChanged()
       abandonHydrate()
     }
   }, [abandonHydrate, completeHydrateIfActive, isHydrateGenerationActive, startHydrate])

@@ -19,7 +19,7 @@ const parameterDescriptionText = (text: string): string =>
 import { isArray, isEmpty, isPresent, toOptional, trimmedStringOrEmpty } from '@velaros-ai/core'
 
 import { ActionCardGuideModules, getActionCardGuide } from './ActionCardGuide'
-import { buildConfirmationMessage, buildUserActionCards, enablePromptFeatureActions, guidedUserActionCardsSchema, hasBlockingUserActionCard, normalizePresetUserActionCards, presetUserActionCardsSchema, readActionCardResults, userActionCardsSchema } from './UserActionCard'
+import { buildConfirmationMessage, buildUserActionCards, enablePromptFeatureActions, guidedUserActionCardsSchema, hasBlockingUserActionCard, normalizePresetUserActionCards, presetUserActionCardsSchema, readActionCardResults, readConfirmationRejectionMessage, userActionCardsSchema } from './UserActionCard'
 
 // ─── action_card_read_me：按需加载 show_user_action_cards 的完整用法（省常驻 token） ───
 const actionCardReadMeSchema = z.object({
@@ -125,27 +125,41 @@ const showUserActionCards = defineVelaTool<ShowUserActionCardsInput>({
         }
       )
       const userActionCardResults = readActionCardResults(decision.message)
+      // 拒绝理由与卡结果是**两块**内容：一条卡结果都没有时理由以裸字符串下发，只读卡结果就把
+      // 它整条丢了（用户写的"先别动生产库"既不进模型也不进任何账）。解码单源在 UserActionCard。
+      const rejectionReason = readConfirmationRejectionMessage(decision.message)
 
       if (!decision.approved) return {
           shown: true,
           blocking: true,
           approved: false,
           userActionCardResults,
-          message: '用户动作卡片组未全部批准；当前执行继续处理拒绝/超时结果。',
+          rejectionReason: toOptional(rejectionReason),
+          message: rejectionReason
+            ? `用户动作卡片组未全部批准；用户给出的理由：${rejectionReason}。按这条理由调整后再继续。`
+            : '用户动作卡片组未全部批准；当前执行继续处理拒绝/超时结果。',
         }
       const enabledPromptFeatures = enablePromptFeatureActions(
         userActionCards,
         userActionCardResults,
         ctx
       )
+      // 卡结果为空 = 一个按钮都没被点过（headless 代点不出这张卡的动作，或结果在收尾里丢了）。
+      // 此时"批准"只说明执行被放行，卡上要收的东西（表单值 / 要开的能力）一样都没拿到——照旧
+      // 回"用户已完成"会让模型拿着空手继续推进，真机上就这么把没开的插件当成开好了用。
+      const cardActionsSettled = !isEmpty(userActionCardResults)
 
       return {
         shown: true,
         blocking: true,
         approved: true,
+        /** 是否真的收到了卡片动作结果；与 `approved`（执行被放行）不是一回事。 */
+        cardActionsSettled,
         enabledPromptFeatures,
         userActionCardResults,
-        message: '用户已完成阻塞式动作卡片组；当前执行已恢复。',
+        message: cardActionsSettled
+          ? '用户已完成阻塞式动作卡片组；当前执行已恢复。'
+          : '本次确认被放行，但没有收到任何卡片动作结果：卡上要收的输入没拿到、要开的能力也没有生效。不要按"用户已确认"推进，需要的话重新展示卡片或换一种方式确认。',
       }
     }
 
@@ -304,6 +318,11 @@ const askUser = defineVelaTool<AskUserInput>({
     const cardResult = readActionCardResults(decision.message).find(
       (result) => result.cardId === 'ask_user'
     )
+    const rejectionReason = readConfirmationRejectionMessage(decision.message)
+    // 提问卡只有一条 submit_form 动作——它**要用户填的值**，谁也代不了点。所以"这次确认被放行"
+    // 与"用户真的作答了"必须分开：headless 放行（或收尾态丢了结果）会给出 approved:true 却一个
+    // 值都没有，照旧回"用户已作答"等于替用户编了一整组答案让模型当拍板结果用。
+    const answered = isPresent(cardResult)
     const values = cardResult?.values ?? {}
     const answers = input.questions.map((q, index) => {
       const raw = values[`q${index}`]
@@ -321,11 +340,18 @@ const askUser = defineVelaTool<AskUserInput>({
 
     return {
       asked: true,
+      /** 是否真的收到了作答；`approved` 只说明这次确认被放行，两者不是一回事。 */
+      answered,
       approved: decision.approved,
+      rejectionReason: toOptional(rejectionReason),
       answers,
-      message: decision.approved
-        ? '用户已作答；按 answers 里的选择继续推进。'
-        : '用户未作答或取消了提问卡；不要按未确认的假设推进。',
+      message: !decision.approved
+        ? rejectionReason
+          ? `用户拒绝了提问卡，理由：${rejectionReason}。按这条理由调整，不要按未确认的假设推进。`
+          : '用户未作答或取消了提问卡；不要按未确认的假设推进。'
+        : answered
+          ? '用户已作答；按 answers 里的选择继续推进。'
+          : '本次确认被放行，但没有收到任何作答：answers 里全是空值。不要把它当成用户的选择，重新提问或换一种方式确认。',
     }
   },
 })

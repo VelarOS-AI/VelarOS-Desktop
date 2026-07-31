@@ -46,7 +46,7 @@ export type { SettingsContribution } from '@components/settings/registry/setting
 export interface SettingsTabDefinition {
   value: SettingsTab
   labelKey: MessageKey
-  debugOnly?: boolean
+  debugOnly: boolean
   /** 该 tab 下按注册顺序渲染的分区（builtin 与 mod 同构，逐条独立错误边界由页面兜）。 */
   contributions: readonly SettingsContribution[]
 }
@@ -87,8 +87,7 @@ export function getVisibleSettingsTabDefinitions(
   context: SettingsTabVisibilityContext
 ): readonly SettingsTabDefinition[] {
   return SettingsTabRouteDefinitions.filter((definition) => {
-    const debugOnly = (definition as { debugOnly?: boolean }).debugOnly
-    if (debugOnly && !context.debugFeaturesEnabled) return false
+    if (definition.debugOnly && !context.debugFeaturesEnabled) return false
     if (definition.value === 'plugins' && !context.featureAccess.pluginMarketplace) return false
     return (context.contributionIndex.get(definition.value)?.length ?? 0) > 0
   }).map((definition) => ({

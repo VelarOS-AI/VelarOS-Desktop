@@ -1,6 +1,8 @@
 import type { ContextGovernanceSessionRegistry } from '@velaros-ai/agent'
 import type { BrowserWindow } from 'electron'
 
+import type { SpaceRuntimeGateProbes } from '@shared/capabilities/DesktopSpaceRuntimeGates'
+
 import type { ChatService } from '../chat/Service'
 import type { ConfigService } from '../config/Service'
 import type { DesktopModService } from '../kernel/ModService'
@@ -45,6 +47,18 @@ function createDesktopHookCommandGateway(
     resolveHookTargetWindow: deps.resolveHookTargetWindow,
   })
 
+  /**
+   * 空间运行期门的真值源。
+   *
+   * 两条都刻意用**闭包每次现问**而不是装配期取值：mod 启停（`mod enable`）与配置开关
+   * （`config patch`）都能在进程活着时改变，取一次快照的门会一直守着启动那一刻的世界。
+   * 而 headless 驱动最常见的自愈动作恰恰就是"开了门再试一次"。
+   */
+  const spaceRuntimeGateProbes: SpaceRuntimeGateProbes = {
+    isAgentModActive: (modId) => deps.modService.isModActive(modId),
+    isAdvancedRuntimeFlagEnabled: (flag) => deps.configService.systemConfig.advancedRuntime[flag],
+  }
+
   return new VelarHookCommandGateway(deps.velarHookRuntime, {
     ...createDesktopHookSessionAdapters({
       velarHookRuntime: deps.velarHookRuntime,
@@ -54,6 +68,7 @@ function createDesktopHookCommandGateway(
       windowRouter,
       desktopActions: deps.desktopActions,
       resolveHookTargetWindow: deps.resolveHookTargetWindow,
+      spaceRuntimeGateProbes,
     }),
     ...createDesktopHookControlPlaneAdapters({
       appResourcePluginService: deps.appResourcePluginService,
