@@ -293,7 +293,7 @@ export function useChatPersistence(flushPendingStreamText?: () => void): void {
     return () => {
       subscription.dispose()
     }
-  }, [])
+  }, [reportFolderRegistryWriteError])
 
   const handleBeforeUnload = useMemoizedFn((): void => {
     flushPendingStreamTextLatest.current?.()
