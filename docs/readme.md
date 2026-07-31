@@ -145,6 +145,7 @@
 | [packaging.md](./packaging.md) | 打包、签名、资源与分发出问题时 |
 | [release-candidates.md](./release-candidates.md) | 走私有 Release 候选链路（主程序 + 资源插件两条产物线）时 |
 | [headless-driving.md](./headless-driving.md) | 要用 `velar-hooks` 从命令行驱动**正在运行的** app（发任务/批准/截图/压缩/转交）时 |
+| [agent-lab-harness-v2.md](./agent-lab-harness-v2.md) | 要改 `tools/agent-lab` 训练场形态（实时熔断 / run manifest / 单页可视化 / 跨引擎对比矩阵 / 上下文治理数据）时 |
 
 ### 4.4 排障与运维
 
