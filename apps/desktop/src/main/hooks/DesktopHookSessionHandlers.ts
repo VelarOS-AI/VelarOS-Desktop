@@ -203,22 +203,23 @@ function createDesktopHookSessionAdapters(
       return { captured: true, filePath, width: size.width, height: size.height }
     },
     showBrowserPreview: async (command, authorization) => {
-      const showBrowserPreviewWindow = desktopActions.showCrewBrowserPreviewWindow
+      const showBrowserPreviewWindow = desktopActions.showBrowserPreviewWindow
       if (!showBrowserPreviewWindow) {
         throw new AppError('VALIDATION', 'Browser picture-in-picture window is unavailable.')
       }
 
       const sessionId = command.sessionId.trim()
-      const instanceId = command.instanceId.trim()
+      const browserScopeId = normalizeHookText(command.browserScopeId)
       const { window: ownerWindow } = await resolveAndFocusHookWindow(sessionId, {
         assertCurrent: () => authorization.assertCurrent(),
       })
       authorization.assertCurrent()
       const windowState = await showBrowserPreviewWindow({
         target: {
-          parentCrewSessionId: sessionId,
-          instanceId,
-          title: normalizeHookText(command.title) ?? `Browser ${instanceId}`,
+          sessionId,
+          browserScopeId: toOptional(browserScopeId),
+          title:
+            normalizeHookText(command.title) ?? `Browser ${browserScopeId ?? sessionId}`,
           locale: command.locale === 'en-US' ? 'en-US' : 'zh-CN',
         },
         ownerWindow,

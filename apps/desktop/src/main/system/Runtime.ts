@@ -1,7 +1,7 @@
 import type { BrowserWindow } from 'electron'
 
 import type {
-  AppCrewBrowserPreviewWindowRequest,
+  AppBrowserPreviewWindowRequest,
   AppOpenPetWindowRequest,
   PetChatReplyEvent,
 } from '@velaros/ipc'
@@ -40,8 +40,8 @@ interface SystemRuntimeDesktopActions {
   sendPetChatReply?: (event: PetChatReplyEvent) => void
   desktopPointerDriver?: DesktopPointerDriver
   /** 显示独立的系统级浏览器画中画观察窗；当前唯一入口是 hooks 的 showBrowserPreview 命令。 */
-  showCrewBrowserPreviewWindow?: (input: {
-    target: AppCrewBrowserPreviewWindowRequest
+  showBrowserPreviewWindow?: (input: {
+    target: AppBrowserPreviewWindowRequest
     ownerWindow?: LooseOptional<BrowserWindow>
   }) => Promise<{
     windowId: number

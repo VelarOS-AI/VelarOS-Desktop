@@ -13,6 +13,7 @@ import type { WorkspaceReadFileResult } from '@velaros-ai/workspace'
 
 import type { SystemBrowserPagePresentationRequest, SystemBrowserPageRuntimeRequest, SystemBrowserScreenshotRequest, SystemBrowserSiteRequest, SystemBrowserViewportRequest, SystemExternalBrowserPageLaunchRequest } from '@velaros/ipc'
 import type { SystemBrowserPageNavigationRequest } from '@velaros/ipc'
+import { resolveBrowserRuntimeSessionId } from '@velaros/ipc'
 
 import { BrowserUserScriptService } from '../../browser/BrowserUserScriptService'
 import { createBrowserWorkspaceFileAccess } from '../../BrowserWorkspaceFileAccess'
@@ -39,10 +40,6 @@ function clampBrowserWorkspacePreviewMaxChars(maxChars: LooseOptional<number>): 
   if (!Number.isFinite(maxChars)) return BrowserWorkspacePreviewDefaultMaxChars
 
   return Math.min(Math.max(Math.trunc(maxChars as number), 1), BrowserWorkspacePreviewMaxChars)
-}
-
-function resolveBrowserRuntimeSessionId(request: SystemBrowserPageRuntimeRequest): string {
-  return request.browserScopeId?.trim() || request.sessionId
 }
 
 /**

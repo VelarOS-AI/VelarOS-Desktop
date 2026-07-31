@@ -1,16 +1,16 @@
 import { join } from 'node:path'
 
 import { is } from '@electron-toolkit/utils'
-import { isArray, isBlank, isEmpty,isFiniteNumber, isFunction, isNull, isObject, isPresent, isString, Log, toNullable, toOptional } from '@velaros-ai/core'
+import { isArray, isBlank, isEmpty,isFiniteNumber, isFunction, isNonBlankString, isNull, isObject, isPresent, isString, Log, toNullable, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { optionalWhen, optionalWhenLazy } from '@velaros-ai/core/utils/optionalWhen'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import { app, BrowserWindow, Menu, nativeImage, screen, shell } from 'electron'
 
-import { isScheduledTaskSessionId } from '@velaros/ipc'
+import { isScheduledTaskSessionId, resolveBrowserRuntimeSessionId } from '@velaros/ipc'
 import {
-  type AppCrewBrowserPreviewWindowIdentity,
-  type AppCrewBrowserPreviewWindowRequest,
+  type AppBrowserPreviewWindowIdentity,
+  type AppBrowserPreviewWindowRequest,
   type AppOpenPetWindowRequest,
   type AppOpenSettingsWindowRequest,
   buildMainSettingsWindowRoute,
@@ -61,8 +61,8 @@ interface MainWindowManagerOptions {
   onMainWindowClosed?: () => void
 }
 
-interface CrewBrowserPreviewWindowRecord {
-  target: AppCrewBrowserPreviewWindowRequest
+interface BrowserPreviewWindowRecord {
+  target: AppBrowserPreviewWindowRequest
   window: BrowserWindow
   aspectRatio: Nullable<number>
 }
@@ -161,7 +161,7 @@ class MainWindowManager {
   /** Desktop 主窗口：聊天、任务、归档与设置。 */
   private mainWindow: Nullable<BrowserWindow> = null
   /** Browser 子 Agent 的只读观察窗；每条 lane 独立存在，允许错位叠放和自由切层。 */
-  private crewBrowserPreviewWindows = new Map<string, CrewBrowserPreviewWindowRecord>()
+  private browserPreviewWindows = new Map<string, BrowserPreviewWindowRecord>()
   private petWindow: Nullable<BrowserWindow> = null
   private petWindowExpanded = false
   /** 主窗口发布的当前引导文案快照；宠物窗只能读取，不能注入或改写。 */
@@ -204,28 +204,28 @@ class MainWindowManager {
     typedIpc.main.on(IpcChannel.Pet_Move, this.handlePetMove)
     typedIpc.main.on(IpcChannel.Pet_SetMousePassthrough, this.handlePetSetMousePassthrough)
     typedIpc.main.handle(
-      IpcChannel.App_ToggleCrewBrowserPreviewWindow,
-      this.handleToggleCrewBrowserPreviewWindow
+      IpcChannel.App_ToggleBrowserPreviewWindow,
+      this.handleToggleBrowserPreviewWindow
     )
     typedIpc.main.handle(
-      IpcChannel.App_GetCrewBrowserPreviewWindows,
-      this.handleGetCrewBrowserPreviewWindows
+      IpcChannel.App_GetBrowserPreviewWindows,
+      this.handleGetBrowserPreviewWindows
     )
     typedIpc.main.handle(
-      IpcChannel.App_CloseCrewBrowserPreviewWindow,
-      this.handleCloseCrewBrowserPreviewWindow
+      IpcChannel.App_CloseBrowserPreviewWindow,
+      this.handleCloseBrowserPreviewWindow
     )
     typedIpc.main.handle(
-      IpcChannel.App_SetCrewBrowserPreviewAspectRatio,
-      this.handleSetCrewBrowserPreviewAspectRatio
+      IpcChannel.App_SetBrowserPreviewAspectRatio,
+      this.handleSetBrowserPreviewAspectRatio
     )
     typedIpc.main.on(
-      IpcChannel.App_ActivateCrewBrowserPreviewWindow,
-      this.handleActivateCrewBrowserPreviewWindow
+      IpcChannel.App_ActivateBrowserPreviewWindow,
+      this.handleActivateBrowserPreviewWindow
     )
     typedIpc.main.on(
-      IpcChannel.App_MoveCrewBrowserPreviewWindow,
-      this.handleMoveCrewBrowserPreviewWindow
+      IpcChannel.App_MoveBrowserPreviewWindow,
+      this.handleMoveBrowserPreviewWindow
     )
   }
 
@@ -257,7 +257,7 @@ class MainWindowManager {
         onClosed: (window) => {
           if (this.mainWindow === window) {
             this.mainWindow = null
-            this.closeAllCrewBrowserPreviewWindows()
+            this.closeAllBrowserPreviewWindows()
             this.options.onMainWindowClosed?.()
           }
         },
@@ -445,65 +445,72 @@ class MainWindowManager {
     })
   }
 
-  private getCrewBrowserPreviewWindowKey(target: AppCrewBrowserPreviewWindowIdentity): string {
-    return `${target.parentCrewSessionId}\u0000${target.instanceId}`
+  /**
+   * 窗口去重键 = 解析后的**浏览器运行时会话 id**，不是 `sessionId + scope` 的二元组。
+   *
+   * 一张浏览器页面只该有一个观察窗：`{sessionId}` 与 `{sessionId, browserScopeId: sessionId}`
+   * 指向同一张页面，二元组键会给它们各开一个窗、各起一条 CDP screencast，而
+   * `BrowserScreenshotEngine.previewStreams` 按运行时 id 单例——第二条会被
+   * 「该后台浏览器画中画已经在实时同步」直接拒掉，用户得到一个永远转圈的空窗。
+   */
+  private getBrowserPreviewWindowKey(target: AppBrowserPreviewWindowIdentity): string {
+    return resolveBrowserRuntimeSessionId(target)
   }
 
-  private normalizeCrewBrowserPreviewWindowTarget(
-    request: LooseOptional<AppCrewBrowserPreviewWindowRequest>
-  ): Nullable<AppCrewBrowserPreviewWindowRequest> {
-    const parentCrewSessionId = request?.parentCrewSessionId?.trim()
-    const instanceId = request?.instanceId?.trim()
+  private normalizeBrowserPreviewWindowTarget(
+    request: LooseOptional<AppBrowserPreviewWindowRequest>
+  ): Nullable<AppBrowserPreviewWindowRequest> {
+    const sessionId = request?.sessionId?.trim()
+    const browserScopeId = request?.browserScopeId?.trim()
     const title = request?.title?.trim().slice(0, 160)
     if (
-      !parentCrewSessionId ||
-      !instanceId ||
+      !sessionId ||
       !title ||
-      isScheduledTaskSessionId(parentCrewSessionId) ||
-      parentCrewSessionId.length > 200 ||
-      instanceId.length > 200
+      isScheduledTaskSessionId(sessionId) ||
+      sessionId.length > 200 ||
+      (browserScopeId ?? '').length > 200
     )
       return null
 
     return {
-      parentCrewSessionId,
-      instanceId,
+      sessionId,
+      browserScopeId: optionalWhen(isNonBlankString, browserScopeId),
       title,
       locale: request?.locale === 'en-US' ? 'en-US' : 'zh-CN',
     }
   }
 
-  private getCrewBrowserPreviewWindowRoute(target: AppCrewBrowserPreviewWindowRequest): string {
+  private getBrowserPreviewWindowRoute(target: AppBrowserPreviewWindowRequest): string {
     const searchParams = new URLSearchParams({
-      parentCrewSessionId: target.parentCrewSessionId,
-      instanceId: target.instanceId,
+      sessionId: target.sessionId,
       title: target.title,
       locale: target.locale,
     })
+    if (target.browserScopeId) searchParams.set('browserScopeId', target.browserScopeId)
     return `/browser-preview?${searchParams.toString()}`
   }
 
-  private getCrewBrowserPreviewWindowIdentities(): AppCrewBrowserPreviewWindowIdentity[] {
-    return [...this.crewBrowserPreviewWindows.values()].flatMap(({ target, window }) =>
+  private getBrowserPreviewWindowIdentities(): AppBrowserPreviewWindowIdentity[] {
+    return [...this.browserPreviewWindows.values()].flatMap(({ target, window }) =>
       window.isVisible()
         ? [
             {
-              parentCrewSessionId: target.parentCrewSessionId,
-              instanceId: target.instanceId,
+              sessionId: target.sessionId,
+              browserScopeId: optionalWhen(isNonBlankString, target.browserScopeId),
             },
           ]
         : []
     )
   }
 
-  private notifyCrewBrowserPreviewWindowsChanged(): void {
-    const identities = this.getCrewBrowserPreviewWindowIdentities()
+  private notifyBrowserPreviewWindowsChanged(): void {
+    const identities = this.getBrowserPreviewWindowIdentities()
     for (const window of BrowserWindow.getAllWindows()) {
       if (window.isDestroyed() || window.webContents.isDestroyed()) continue
       try {
         typedIpc.renderer.send(
           window.webContents,
-          IpcChannel.App_CrewBrowserPreviewWindowsChanged,
+          IpcChannel.App_BrowserPreviewWindowsChanged,
           identities
         )
       } catch (error) {
@@ -519,38 +526,38 @@ class MainWindowManager {
    * 以系统画中画的方式展示独立观察窗：不设置 parent，避免被主窗口裁剪或跟随最小化；
    * macOS 用 showInactive 保持当前工作焦点，用户仍可直接拖动、缩放和切层。
    */
-  private presentCrewBrowserPreviewWindow(record: CrewBrowserPreviewWindowRecord): void {
+  private presentBrowserPreviewWindow(record: BrowserPreviewWindowRecord): void {
     if (record.window.isDestroyed()) return
     if (record.window.isMinimized()) record.window.restore()
     if (!record.window.isVisible()) {
       if (process.platform === 'darwin') record.window.showInactive()
       else record.window.show()
     }
-    this.promoteCrewBrowserPreviewWindow(record.window)
+    this.promoteBrowserPreviewWindow(record.window)
   }
 
   /** 同级画中画用相对层级排序，避免 moveTop 在 macOS floating level 内不生效。 */
-  private promoteCrewBrowserPreviewWindow(window: BrowserWindow): void {
+  private promoteBrowserPreviewWindow(window: BrowserWindow): void {
     if (window.isDestroyed()) return
     const level = process.platform === 'darwin' ? 'floating' : 'normal'
-    for (const record of this.crewBrowserPreviewWindows.values()) {
+    for (const record of this.browserPreviewWindows.values()) {
       if (record.window.isDestroyed()) continue
       record.window.setAlwaysOnTop(true, level, record.window === window ? 1 : 0)
     }
     window.moveTop()
   }
 
-  private async createCrewBrowserPreviewWindow(
-    target: AppCrewBrowserPreviewWindowRequest,
+  private async createBrowserPreviewWindow(
+    target: AppBrowserPreviewWindowRequest,
     ownerWindow: Nullable<BrowserWindow>
   ): Promise<BrowserWindow> {
-    const key = this.getCrewBrowserPreviewWindowKey(target)
+    const key = this.getBrowserPreviewWindowKey(target)
     const display = ownerWindow
       ? screen.getDisplayMatching(ownerWindow.getBounds())
       : screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
     const bounds = computeBrowserPreviewWindowBounds(
       display.workArea,
-      this.crewBrowserPreviewWindows.size
+      this.browserPreviewWindows.size
     )
 
     return this.createManagedWindow({
@@ -570,32 +577,32 @@ class MainWindowManager {
       focusable: true,
       skipTaskbar: true,
       roundedCorners: true,
-      rendererRoute: this.getCrewBrowserPreviewWindowRoute(target),
+      rendererRoute: this.getBrowserPreviewWindowRoute(target),
       onCreated: (window) => {
         tagVelarWindow(window, 'browser-preview')
-        const record: CrewBrowserPreviewWindowRecord = {
+        const record: BrowserPreviewWindowRecord = {
           target,
           window,
           aspectRatio: null,
         }
-        this.crewBrowserPreviewWindows.set(key, record)
+        this.browserPreviewWindows.set(key, record)
         if (process.platform === 'darwin') {
           window.setWindowButtonVisibility(false)
           window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
         }
-        this.promoteCrewBrowserPreviewWindow(window)
+        this.promoteBrowserPreviewWindow(window)
         // 同级 always-on-top 窗口按最近点击重新排序，点击哪个就把哪个提到最前。
         window.on('focus', () => {
           if (window.isDestroyed()) return
-          this.promoteCrewBrowserPreviewWindow(window)
+          this.promoteBrowserPreviewWindow(window)
         })
-        this.notifyCrewBrowserPreviewWindowsChanged()
+        this.notifyBrowserPreviewWindowsChanged()
       },
       onClosed: (window) => {
-        const current = this.crewBrowserPreviewWindows.get(key)
+        const current = this.browserPreviewWindows.get(key)
         if (current?.window !== window) return
-        this.crewBrowserPreviewWindows.delete(key)
-        this.notifyCrewBrowserPreviewWindowsChanged()
+        this.browserPreviewWindows.delete(key)
+        this.notifyBrowserPreviewWindowsChanged()
       },
     })
   }
@@ -604,8 +611,8 @@ class MainWindowManager {
    * Hooks/自动化使用的幂等显示入口。它只负责拉起原生独立窗口，不切换 lane 运行态；
    * 同一 parent session + instance 已存在时复用，避免重复创建悬浮窗。
    */
-  public readonly showCrewBrowserPreviewWindow = async (input: {
-    target: AppCrewBrowserPreviewWindowRequest
+  public readonly showBrowserPreviewWindow = async (input: {
+    target: AppBrowserPreviewWindowRequest
     ownerWindow?: LooseOptional<BrowserWindow>
   }): Promise<{
     windowId: number
@@ -615,29 +622,29 @@ class MainWindowManager {
     resizable: boolean
     bounds: Electron.Rectangle
   }> => {
-    const target = this.normalizeCrewBrowserPreviewWindowTarget(input.target)
+    const target = this.normalizeBrowserPreviewWindowTarget(input.target)
     if (!target) {
       throw new AppError('VALIDATION', 'Invalid browser picture-in-picture target.')
     }
 
-    const key = this.getCrewBrowserPreviewWindowKey(target)
-    let record = this.crewBrowserPreviewWindows.get(key)
+    const key = this.getBrowserPreviewWindowKey(target)
+    let record = this.browserPreviewWindows.get(key)
     if (!record || record.window.isDestroyed()) {
-      const window = await this.createCrewBrowserPreviewWindow(
+      const window = await this.createBrowserPreviewWindow(
         target,
         this.getAliveWindow(input.ownerWindow) ?? this.getAliveWindow(this.mainWindow)
       )
-      record = this.crewBrowserPreviewWindows.get(key)
+      record = this.browserPreviewWindows.get(key)
       if (!record || record.window !== window) {
         throw new AppError('INVARIANT', 'Browser picture-in-picture window was not registered.')
       }
     }
 
-    this.presentCrewBrowserPreviewWindow(record)
-    this.notifyCrewBrowserPreviewWindowsChanged()
+    this.presentBrowserPreviewWindow(record)
+    this.notifyBrowserPreviewWindowsChanged()
     this.log.info('browser picture-in-picture window shown', {
-      parentCrewSessionId: target.parentCrewSessionId,
-      instanceId: target.instanceId,
+      sessionId: target.sessionId,
+      browserScopeId: target.browserScopeId,
       windowId: record.window.id,
       bounds: record.window.getBounds(),
     })
@@ -651,17 +658,17 @@ class MainWindowManager {
     }
   }
 
-  private closeAllCrewBrowserPreviewWindows(): void {
-    for (const record of [...this.crewBrowserPreviewWindows.values()]) {
+  private closeAllBrowserPreviewWindows(): void {
+    for (const record of [...this.browserPreviewWindows.values()]) {
       if (!record.window.isDestroyed()) record.window.close()
     }
   }
 
-  private findCrewBrowserPreviewWindowByWebContents(
+  private findBrowserPreviewWindowByWebContents(
     webContents: Electron.WebContents
-  ): Nullable<CrewBrowserPreviewWindowRecord> {
+  ): Nullable<BrowserPreviewWindowRecord> {
     return toNullable(
-      [...this.crewBrowserPreviewWindows.values()].find(
+      [...this.browserPreviewWindows.values()].find(
         (record) => record.window.webContents === webContents
       )
     )
@@ -1242,56 +1249,56 @@ class MainWindowManager {
   }
 
   /** 侧边栏按钮按 lane 独立切换原生画中画窗口；多个 lane 可以同时存在。 */
-  private readonly handleToggleCrewBrowserPreviewWindow = async (
+  private readonly handleToggleBrowserPreviewWindow = async (
     event: Electron.IpcMainInvokeEvent,
-    request: AppCrewBrowserPreviewWindowRequest
+    request: AppBrowserPreviewWindowRequest
   ): Promise<boolean> => {
-    const target = this.normalizeCrewBrowserPreviewWindowTarget(request)
+    const target = this.normalizeBrowserPreviewWindowTarget(request)
     if (!target) return false
 
-    const key = this.getCrewBrowserPreviewWindowKey(target)
-    const existing = this.crewBrowserPreviewWindows.get(key)
+    const key = this.getBrowserPreviewWindowKey(target)
+    const existing = this.browserPreviewWindows.get(key)
     if (existing && !existing.window.isDestroyed()) {
       if (existing.window.isVisible()) {
         existing.window.hide()
-        this.notifyCrewBrowserPreviewWindowsChanged()
+        this.notifyBrowserPreviewWindowsChanged()
         return false
       }
 
-      this.presentCrewBrowserPreviewWindow(existing)
-      this.notifyCrewBrowserPreviewWindowsChanged()
+      this.presentBrowserPreviewWindow(existing)
+      this.notifyBrowserPreviewWindowsChanged()
       return true
     }
 
     const ownerWindow = BrowserWindow.fromWebContents(event.sender)
     try {
-      await this.showCrewBrowserPreviewWindow({ target, ownerWindow })
+      await this.showBrowserPreviewWindow({ target, ownerWindow })
       return true
     } catch (error) {
-      const incomplete = this.crewBrowserPreviewWindows.get(key)
+      const incomplete = this.browserPreviewWindows.get(key)
       if (incomplete && !incomplete.window.isDestroyed()) incomplete.window.close()
       this.log.caught('browser preview window creation failed', error)
       throw error
     }
   }
 
-  private readonly handleGetCrewBrowserPreviewWindows = (): AppCrewBrowserPreviewWindowIdentity[] =>
-    this.getCrewBrowserPreviewWindowIdentities()
+  private readonly handleGetBrowserPreviewWindows = (): AppBrowserPreviewWindowIdentity[] =>
+    this.getBrowserPreviewWindowIdentities()
 
   /** 关闭请求只接受来自已登记观察窗自身的 webContents，避免误关主窗口。 */
-  private readonly handleCloseCrewBrowserPreviewWindow = (
+  private readonly handleCloseBrowserPreviewWindow = (
     event: Electron.IpcMainInvokeEvent
   ): void => {
-    const record = this.findCrewBrowserPreviewWindowByWebContents(event.sender)
+    const record = this.findBrowserPreviewWindowByWebContents(event.sender)
     if (record && !record.window.isDestroyed()) record.window.close()
   }
 
   /** 首帧返回真实 viewport 后锁定原生 resize 比例，chrome 高度不计入网页比例。 */
-  private readonly handleSetCrewBrowserPreviewAspectRatio = (
+  private readonly handleSetBrowserPreviewAspectRatio = (
     event: Electron.IpcMainInvokeEvent,
     requestedAspectRatio: number
   ): void => {
-    const record = this.findCrewBrowserPreviewWindowByWebContents(event.sender)
+    const record = this.findBrowserPreviewWindowByWebContents(event.sender)
     if (!record || !Number.isFinite(requestedAspectRatio)) return
 
     const aspectRatio = normalizeBrowserPreviewAspectRatio(requestedAspectRatio)
@@ -1318,21 +1325,21 @@ class MainWindowManager {
   }
 
   /** 整窗手动拖拽开始时显式激活，确保多个画中画按最后点击顺序叠放。 */
-  private readonly handleActivateCrewBrowserPreviewWindow = (
+  private readonly handleActivateBrowserPreviewWindow = (
     event: Electron.IpcMainEvent
   ): void => {
-    const record = this.findCrewBrowserPreviewWindowByWebContents(event.sender)
+    const record = this.findBrowserPreviewWindowByWebContents(event.sender)
     if (!record || record.window.isDestroyed()) return
     record.window.focus()
-    this.promoteCrewBrowserPreviewWindow(record.window)
+    this.promoteBrowserPreviewWindow(record.window)
   }
 
   /** renderer 只发送每帧最新位置；主进程直接移动原生窗口，不使用动画。 */
-  private readonly handleMoveCrewBrowserPreviewWindow = (
+  private readonly handleMoveBrowserPreviewWindow = (
     event: Electron.IpcMainEvent,
     position: { x: number; y: number }
   ): void => {
-    const record = this.findCrewBrowserPreviewWindowByWebContents(event.sender)
+    const record = this.findBrowserPreviewWindowByWebContents(event.sender)
     if (
       !record ||
       record.window.isDestroyed() ||

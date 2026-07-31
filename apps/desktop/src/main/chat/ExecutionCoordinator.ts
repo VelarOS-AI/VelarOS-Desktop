@@ -48,7 +48,7 @@ import type { ModelMessage } from 'ai'
 import type { BrowserWindow } from 'electron'
 
 import type { ChatSendRequest } from '@velaros/ipc'
-import type { ChatWorkspaceCrewBrowserPreviewRequest } from '@velaros/ipc'
+import { type ChatBrowserPreviewStreamRequest, resolveBrowserRuntimeSessionId } from '@velaros/ipc'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
@@ -57,6 +57,7 @@ import type { ConfigService } from '../config/Service'
 import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'
 import { embeddingChatProviderContext } from '../memory/EmbeddingChatProviderContext'
 import type { ExecutionChatConfigResolver } from '../model/ExecutionChatConfig'
+import type { ToolBrowserRuntimeApi } from '../tools/ToolBrowserTypes'
 import type { ToolContext } from '../tools/ToolTypes'
 import type { WorkspaceRootService } from '../workspace/domain/Roots'
 
@@ -64,6 +65,17 @@ import type { ChatTurnContextFanIn } from './turncontext/FanIn'
 import { type PureChatExecutionService } from './PureChatExecutionService'
 import { resolveChatRunPlan } from './RunPlan'
 import { ChatStreamBridge } from './StreamBridge'
+
+/**
+ * 画中画取帧端口：只取浏览器运行时上与观察窗相关的两个方法。
+ *
+ * 收窄到两个方法而不是收整个 `ToolBrowserRuntimeApi`，是为了让协调器与浏览器领域的耦合面
+ * 停在「取帧」这一件事上——协调器不是浏览器的第二个控制台。
+ */
+type BrowserPreviewFrameSource = Pick<
+  ToolBrowserRuntimeApi,
+  'startPreviewFrameStream' | 'stopPreviewFrameStream'
+>
 
 interface ChatExecutionCoordinatorRunOptions {
   internalFollowUps?: readonly ModelMessage[]
@@ -103,7 +115,10 @@ class ChatExecutionCoordinator {
     private readonly permissionPolicy: AgentPermissionPolicy,
     private readonly configService: ConfigService,
     private readonly resolveExecutionChatConfig: ExecutionChatConfigResolver,
-    private readonly workspaceRootService?: Pick<WorkspaceRootService, 'runWithRootOverride'>,
+    private readonly workspaceRootService?: Pick<
+      WorkspaceRootService,
+      'runWithRootOverride' | 'getBrowserSiteContext'
+    >,
     private readonly velarHookRuntime?: VelarHookRuntime,
     /** 环境回合上下文 fan-in；缺省时不做 mid-run 投递（如测试或纯聊天组合）。 */
     private readonly turnContextFanIn?: ChatTurnContextFanIn,
@@ -112,7 +127,9 @@ class ChatExecutionCoordinator {
       | 'captureComputerUseObservation'
       | 'captureWorkspaceToolObservation'
       | 'captureExecutionObservation'
-    >
+    >,
+    /** 画中画观察窗的取帧端口；缺省时观察窗拿到 UNAVAILABLE 终态而不是崩。 */
+    private readonly browserPreviewSource?: BrowserPreviewFrameSource
   ) {}
 
   public async run(
@@ -477,13 +494,61 @@ class ChatExecutionCoordinator {
     return summary
   }
 
-  public startWorkspaceCrewBrowserPreviewStream(
-    request: ChatWorkspaceCrewBrowserPreviewRequest,
+  /**
+   * 画中画观察窗取帧：转发到浏览器运行时的 CDP screencast，返回**停止闭包**。
+   *
+   * ## 为什么返回闭包而不是让调用方自己 stop
+   * 停止必须落在与启动**同一个**浏览器运行时会话 id 上。调用方（ChatIpc）只按 webContents
+   * 记账，手里没有这个 id；让它自己重算等于把寻址规则复制第二份，而两份寻址一旦漂移，stop
+   * 就会打空——CDP screencast 继续推帧、`previewStreams` 条目永不释放，下次开窗还会被
+   * 「已经在实时同步」拒掉。闭包把「停哪个」焊死在启动那一刻。
+   *
+   * ## 端口缺席不崩
+   * `startPreviewFrameStream` / `stopPreviewFrameStream` 在端口上是**可选**成员（宿主可以不
+   * 具备取帧能力）。缺席时给 UNAVAILABLE 终态而不是让 undefined 调用崩出 TypeError——观察窗
+   * 按 code 判「重试无意义」，直接显示终态文案，不再无限转圈。
+   *
+   * ## 「永不就绪」由事实判定，不由计时器猜
+   * 取帧只对**外部 CDP 页面**成立（引擎第一步就是 `getExternalPageSession`）。内嵌 webview
+   * 模式下的页面根本不是外部会话，取帧端口对它永远返回 NOT_FOUND；观察窗如果只能靠「等够久」
+   * 反推这件事，就会把「agent 还没导航」（一次模型回合远超任何合理预算）也一起判死，还给出
+   * 与事实相反的结论。所以这里先读浏览器自动化模式：不是 external 就是**配置层面的不可能**，
+   * 给终态码 + 唯一可行的解法；是 external 时 NOT_FOUND 就是纯粹的等待，可以一直等下去。
+   */
+  public async startBrowserPreviewStream(
+    request: ChatBrowserPreviewStreamRequest,
     onEvent: (event: BrowserPagePreviewStreamEvent) => void
   ): Promise<() => Promise<void>> {
-    void request
-    void onEvent
-    throw new AppError('UNAVAILABLE', 'Desktop 不再提供 Workspace Crew 浏览器预览流。')
+    // 先 bind 再判空：方法从可选成员上取下来会丢 this（运行时真身要用自己的 screenshot engine），
+    // 且 bind 后的局部常量在下面的停止闭包里仍然是收窄过的，不必再补 `!`。
+    const source = this.browserPreviewSource
+    const startStream = source?.startPreviewFrameStream?.bind(source)
+    const stopStream = source?.stopPreviewFrameStream?.bind(source)
+    if (!startStream || !stopStream)
+      throw new AppError('UNAVAILABLE', '当前宿主未装配浏览器取帧端口，画中画观察窗不可用。')
+
+    if (this.configService.systemConfig.browser.automationMode !== 'external')
+      throw new AppError(
+        'UNAVAILABLE',
+        '观察窗只能同步「外部浏览器」模式驱动的页面；当前是内嵌浏览器模式（设置 → 系统 → 浏览器自动化）。'
+      )
+
+    const browserSessionId = resolveBrowserRuntimeSessionId(request)
+    const browserContext = this.workspaceRootService?.getBrowserSiteContext(browserSessionId)
+    // 站点未绑定 = 页面还没打开。这是**可重试**的等待态（观察窗常常先于 agent 进站点开出来），
+    // 所以给 NOT_FOUND 而不是 UNAVAILABLE，让观察窗继续等而不是当场判死。
+    if (!browserContext)
+      throw new AppError('NOT_FOUND', '该浏览器会话尚未绑定站点，页面还没打开。', undefined, {
+        browserSessionId,
+      })
+
+    await startStream(
+      browserSessionId,
+      browserContext,
+      { maxWidth: request.maxWidth, quality: request.quality },
+      onEvent
+    )
+    return () => stopStream(browserSessionId)
   }
 
   public toModelMessages(messages: SerializedMessage[]): ModelMessage[] {

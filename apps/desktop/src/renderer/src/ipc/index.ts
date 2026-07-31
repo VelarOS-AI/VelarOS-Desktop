@@ -94,18 +94,18 @@ export const rendererIpc = {
     petGetOnboardingTourContext: () => invokeIpc(IpcChannel.Pet_GetOnboardingTourContext),
     setPetOnboardingTourContext: (context) =>
       invokeIpc(IpcChannel.Onboarding_SetVoiceTourContext, context),
-    toggleCrewBrowserPreviewWindow: (request) =>
-      invokeIpc(IpcChannel.App_ToggleCrewBrowserPreviewWindow, request),
-    getCrewBrowserPreviewWindows: () => invokeIpc(IpcChannel.App_GetCrewBrowserPreviewWindows),
-    closeCrewBrowserPreviewWindow: () => invokeIpc(IpcChannel.App_CloseCrewBrowserPreviewWindow),
-    setCrewBrowserPreviewAspectRatio: (aspectRatio) =>
-      invokeIpc(IpcChannel.App_SetCrewBrowserPreviewAspectRatio, aspectRatio),
-    activateCrewBrowserPreviewWindow: () =>
-      sendIpc(IpcChannel.App_ActivateCrewBrowserPreviewWindow),
-    moveCrewBrowserPreviewWindow: (position) =>
-      sendIpc(IpcChannel.App_MoveCrewBrowserPreviewWindow, position),
-    onCrewBrowserPreviewWindowsChanged: (listener) =>
-      onIpc(IpcChannel.App_CrewBrowserPreviewWindowsChanged, listener),
+    toggleBrowserPreviewWindow: (request) =>
+      invokeIpc(IpcChannel.App_ToggleBrowserPreviewWindow, request),
+    getBrowserPreviewWindows: () => invokeIpc(IpcChannel.App_GetBrowserPreviewWindows),
+    closeBrowserPreviewWindow: () => invokeIpc(IpcChannel.App_CloseBrowserPreviewWindow),
+    setBrowserPreviewAspectRatio: (aspectRatio) =>
+      invokeIpc(IpcChannel.App_SetBrowserPreviewAspectRatio, aspectRatio),
+    activateBrowserPreviewWindow: () =>
+      sendIpc(IpcChannel.App_ActivateBrowserPreviewWindow),
+    moveBrowserPreviewWindow: (position) =>
+      sendIpc(IpcChannel.App_MoveBrowserPreviewWindow, position),
+    onBrowserPreviewWindowsChanged: (listener) =>
+      onIpc(IpcChannel.App_BrowserPreviewWindowsChanged, listener),
     onBackendLogNotification: (listener) => onIpc(IpcChannel.App_BackendLogNotification, listener),
     account: {
       signInCloudAccount: (request) => invokeIpc(IpcChannel.Account_SignIn, request),
@@ -237,12 +237,12 @@ export const rendererIpc = {
         IpcChannel.Chat_GetContextRetrievalIndexDiagnostics,
         isString(input) ? { sessionId: input } : { sessionId: input.sessionId }
       ),
-    startWorkspaceCrewBrowserPreviewStream: (request) =>
-      invokeIpc(IpcChannel.Chat_StartWorkspaceCrewBrowserPreviewStream, request),
-    stopWorkspaceCrewBrowserPreviewStream: () =>
-      invokeIpc(IpcChannel.Chat_StopWorkspaceCrewBrowserPreviewStream),
-    onWorkspaceCrewBrowserPreviewEvent: (listener) =>
-      onIpc(IpcChannel.Chat_WorkspaceCrewBrowserPreviewEvent, listener),
+    startBrowserPreviewStream: (request) =>
+      invokeIpc(IpcChannel.Chat_StartBrowserPreviewStream, request),
+    stopBrowserPreviewStream: () =>
+      invokeIpc(IpcChannel.Chat_StopBrowserPreviewStream),
+    onBrowserPreviewEvent: (listener) =>
+      onIpc(IpcChannel.Chat_BrowserPreviewEvent, listener),
     listActiveContext: (sessionId) => invokeIpc(IpcChannel.Chat_ListActiveContext, { sessionId }),
     assessActiveContextGovernance: (request) =>
       invokeIpc(IpcChannel.Chat_AssessActiveContextGovernance, request),

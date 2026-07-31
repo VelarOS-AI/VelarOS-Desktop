@@ -42,7 +42,7 @@ import type {
 } from '@velaros-ai/core/types'
 import { BrowserWindow } from 'electron'
 
-import type { ChatWorkspaceCrewBrowserPreviewRequest } from '@velaros/ipc'
+import type { ChatBrowserPreviewStreamRequest } from '@velaros/ipc'
 import {
   type ChatGenerateSuggestionsRequest,
   type ChatLoadOlderMessagesRequest,
@@ -204,17 +204,17 @@ class ChatIpc extends IpcEndpoint {
     )
 
     this.handleResult(
-      IpcChannel.Chat_StartWorkspaceCrewBrowserPreviewStream,
-      async (event, payload: ChatWorkspaceCrewBrowserPreviewRequest): Promise<void> => {
+      IpcChannel.Chat_StartBrowserPreviewStream,
+      async (event, payload: ChatBrowserPreviewStreamRequest): Promise<void> => {
         const senderId = event.sender.id
         await this.stopBrowserPreviewStream(senderId)
-        const stop = await this.chatService.handleStartWorkspaceCrewBrowserPreviewStream(
+        const stop = await this.chatService.handleStartBrowserPreviewStream(
           payload,
           (previewEvent) => {
             if (event.sender.isDestroyed()) return
             typedIpc.renderer.send(
               event.sender,
-              IpcChannel.Chat_WorkspaceCrewBrowserPreviewEvent,
+              IpcChannel.Chat_BrowserPreviewEvent,
               previewEvent
             )
           }
@@ -233,7 +233,7 @@ class ChatIpc extends IpcEndpoint {
     )
 
     this.handleResult(
-      IpcChannel.Chat_StopWorkspaceCrewBrowserPreviewStream,
+      IpcChannel.Chat_StopBrowserPreviewStream,
       (event): Promise<void> => this.stopBrowserPreviewStream(event.sender.id)
     )
 

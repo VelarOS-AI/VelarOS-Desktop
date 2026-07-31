@@ -139,7 +139,9 @@ export function assembleChat(deps: {
     workspaceRuntime.workspaceRootService,
     velarHookRuntime,
     turnContextFanIn,
-    memoryAdapter.evidenceBridge
+    memoryAdapter.evidenceBridge,
+    // 画中画取帧端口：装配根显式交出浏览器运行时，协调器自己不去抓全局实例。
+    executionRuntime.browserRuntime
   )
   // 进程级唯一 owner：装配根显式登记 ledger/service，所有 surface 共享同一 driver 注册表与互斥。
   const engineSessionLedger = getEngineSessionLedger()

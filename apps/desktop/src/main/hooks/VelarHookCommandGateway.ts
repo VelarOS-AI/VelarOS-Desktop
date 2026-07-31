@@ -360,8 +360,9 @@ class VelarHookCommandGateway {
           return { code: 'INVALID_ANSWER', message: 'answer is required.' }
         return null
       case 'show_browser_preview':
-        if (!this.isNonBlank(command.instanceId))
-          return { code: 'INVALID_INSTANCE', message: 'instanceId is required.' }
+        // browserScopeId 省略即观察 sessionId 本身那张页面，所以只在显式给了空串时报错。
+        if (isPresent(command.browserScopeId) && !this.isNonBlank(command.browserScopeId))
+          return { code: 'INVALID_SCOPE', message: 'browserScopeId must not be blank.' }
         if (isPresent(command.title) && !this.isNonBlank(command.title))
           return { code: 'INVALID_TITLE', message: 'title must not be blank.' }
         if (isPresent(command.locale) && command.locale !== 'zh-CN' && command.locale !== 'en-US')

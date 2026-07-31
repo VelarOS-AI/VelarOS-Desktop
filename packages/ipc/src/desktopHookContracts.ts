@@ -194,14 +194,20 @@ export interface VelarHookCaptureWindowCommand extends VelarHookBaseCommand {
 }
 
 /**
- * 直接显示指定 browser crew lane 的系统级画中画窗口。
+ * 显示某条浏览器会话的系统级画中画观察窗。
  * 窗口由 Electron 主进程创建，不嵌在主窗口 DOM 中，可独立移动、缩放和跨桌面置顶。
  */
 export interface VelarHookShowBrowserPreviewCommand extends VelarHookBaseCommand {
   kind: 'show_browser_preview'
-  /** Workspace crew 中真实的 browser lane instance id（例如 browser-1）。 */
-  instanceId: string
-  /** 观察窗标题；省略时使用 Browser <instanceId>。 */
+  /**
+   * 浏览器运行时作用域 id；省略时观察 `sessionId` 本身那张页面。
+   *
+   * 只有一个聊天会话挂了多张浏览器页面（多条 browser-site 线程）时才需要显式指定。
+   * 前身是必填的 crew lane `instanceId`（例如 browser-1）——crew 实例已删除，那种 id
+   * 在运行时不存在，填什么都定位不到页面。
+   */
+  browserScopeId?: string
+  /** 观察窗标题；省略时使用 Browser <sessionId>。 */
   title?: string
   /** 观察窗界面语言；省略时使用 zh-CN。 */
   locale?: 'zh-CN' | 'en-US'

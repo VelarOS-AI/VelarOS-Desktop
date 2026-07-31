@@ -76,7 +76,7 @@ import type {
 } from '@velaros-ai/model'
 import { type BrowserWindow } from 'electron'
 
-import type { ChatWorkspaceCrewBrowserPreviewRequest } from '@velaros/ipc'
+import type { ChatBrowserPreviewStreamRequest } from '@velaros/ipc'
 import {
   type ChatGenerateSuggestionsRequest,
   type ChatGenerateSuggestionsResponse,
@@ -1117,11 +1117,11 @@ class ChatService {
     return this.contextRetrievalService.getRetrievalIndexDiagnostics(payload.sessionId)
   }
 
-  public handleStartWorkspaceCrewBrowserPreviewStream(
-    payload: ChatWorkspaceCrewBrowserPreviewRequest,
+  public handleStartBrowserPreviewStream(
+    payload: ChatBrowserPreviewStreamRequest,
     onEvent: (event: BrowserPagePreviewStreamEvent) => void
   ): Promise<() => Promise<void>> {
-    return this.executionCoordinator.startWorkspaceCrewBrowserPreviewStream(payload, onEvent)
+    return this.executionCoordinator.startBrowserPreviewStream(payload, onEvent)
   }
 
   /** 列出 session 下 status=active 的 Active Context artifact。 */

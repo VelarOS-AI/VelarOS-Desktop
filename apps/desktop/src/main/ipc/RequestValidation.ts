@@ -144,8 +144,8 @@ const ChatGenerateSuggestionsRequestSchema = withSession({
   thinkingDepth: ReasoningLevelSchema.optional(),
 })
 
-const ChatWorkspaceCrewBrowserPreviewRequestSchema = withSession({
-  instanceId: RequiredStringSchema,
+const ChatBrowserPreviewStreamRequestSchema = withSession({
+  browserScopeId: OptionalStringSchema,
   maxWidth: z.number().int().min(240).max(1_280).optional(),
   quality: z.number().int().min(35).max(90).optional(),
 })
@@ -443,10 +443,10 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Chat_PersistSessionWorkspacePayloadsSync]: single(
     ChatPersistSessionPayloadsRequestSchema
   ),
-  [IpcChannel.Chat_StartWorkspaceCrewBrowserPreviewStream]: single(
-    ChatWorkspaceCrewBrowserPreviewRequestSchema
+  [IpcChannel.Chat_StartBrowserPreviewStream]: single(
+    ChatBrowserPreviewStreamRequestSchema
   ),
-  [IpcChannel.Chat_StopWorkspaceCrewBrowserPreviewStream]: EmptyArgsSchema,
+  [IpcChannel.Chat_StopBrowserPreviewStream]: EmptyArgsSchema,
   [IpcChannel.Chat_UpdateGoalLifecycle]: single(ChatUpdateGoalLifecycleRequestSchema),
   [IpcChannel.Chat_GetGoalLifecycle]: single(SessionRequestSchema),
   [IpcChannel.ExternalAgent_GetStatus]: single(SessionRequestSchema),
