@@ -161,7 +161,11 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
     [UnroutedDirectory]: { manifest: envelope(UnroutedManifest) },
   })
   runtime.bindSinks({
-    tools: (tools) => Object.assign(capturedTools, tools),
+    // 工具轴 sink 收「带声明的贡献记录」（categoryId / residentInSpaces 只有 manifest 说得清）。
+    tools: (records) => {
+      for (const record of records) capturedTools[record.key] = record
+      return []
+    },
     promptSegments: (segments) => capturedPromptSegments.push(...segments),
   })
 
@@ -186,7 +190,13 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
 
   step('① 合法 pack 的工具贡献经 sink 落地，且是同一个工具对象', () => {
     assert.ok(Object.hasOwn(capturedTools, 'probe.echo'))
-    assert.equal(capturedTools['probe.echo'], legalTool)
+    assert.equal(capturedTools['probe.echo'].payload, legalTool)
+  })
+
+  step('① 工具轴 sink 拿得到 manifest 声明（类别归属的唯一权威）', () => {
+    const record = capturedTools['probe.echo']
+    assert.equal(record.modId, 'probe.legal')
+    assert.equal(record.declaration.name, 'probe.echo')
   })
 
   step('① 合法 pack 的提示词段贡献经 sink 落地，text 原样可渲染', () => {
@@ -285,15 +295,16 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
 
   step('⑥ 工具名集合相等', () => {
     const directToolNames = Object.keys(collectBuiltinAgentModTools()).sort()
-    const projectedToolNames = Object.keys(projection.tools).sort()
+    const projectedToolNames = projection.tools.map((record) => record.key).sort()
     assert.deepEqual(projectedToolNames, directToolNames)
     assert.ok(directToolNames.length > 0)
   })
 
   step('⑥ 工具载荷逐项 === 同一对象（Loader 未复制未包装）', () => {
     const directTools = collectBuiltinAgentModTools()
+    const projectedByName = new Map(projection.tools.map((record) => [record.key, record.payload]))
     for (const [name, tool] of Object.entries(directTools)) {
-      assert.equal(projection.tools[name], tool, `工具「${name}」载荷应与直连引用同一对象`)
+      assert.equal(projectedByName.get(name), tool, `工具「${name}」载荷应与直连引用同一对象`)
     }
   })
 
@@ -326,7 +337,7 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
     [LegalDirectory]: { manifest: envelope(LegalManifest), bindings: LegalBindings },
     [IllegalDirectory]: { manifest: envelope(IllegalManifest) },
   })
-  runtime.bindSinks({ tools: () => undefined, promptSegments: () => undefined })
+  runtime.bindSinks({ tools: () => [], promptSegments: () => undefined })
 
   const storeRecord = (id, specifier, enabled = true, ui = undefined) => ({
     id,

@@ -137,7 +137,7 @@ void describe('external agent engine contracts', () => {
             approvalId: 'approval-before-exposure',
             turnSeq: request.turnSeq,
             kind: 'command-exec',
-            title: 'Run command',
+            title: { 'zh-CN': 'Run command', 'en-US': 'Run command' },
             detail: null,
             payload: { command: 'pwd' },
             requestedAt: 2,
@@ -186,7 +186,7 @@ void describe('external agent engine contracts', () => {
       approvalId: 'approval-1',
       turnSeq: 1,
       kind: 'command-exec',
-      title: 'Run command',
+      title: { 'zh-CN': 'Run command', 'en-US': 'Run command' },
       detail: null,
       payload: { command: 'pwd' },
       requestedAt: 2,
@@ -241,7 +241,7 @@ void describe('external agent engine contracts', () => {
           approvalId: 'approval-orphaned',
           turnSeq: 1,
           kind: 'command-exec',
-          title: 'Run command',
+          title: { 'zh-CN': 'Run command', 'en-US': 'Run command' },
           detail: null,
           payload: {},
           requestedAt: 2,
@@ -279,6 +279,8 @@ void describe('external agent engine contracts', () => {
             workspaceRoot: process.cwd(),
           },
           prompt: 'must not run',
+          overrides: {},
+          locale: 'zh-CN',
         }
       ),
       /当前未启用/
@@ -345,6 +347,8 @@ void describe('external agent engine contracts', () => {
           workspaceRoot: directory,
         },
         prompt: 'wait until disabled',
+        overrides: {},
+        locale: 'zh-CN',
       })
       await waitUntil(async () => (await ledger.findRunningTurn(sessionId))?.state === 'running')
 
@@ -380,7 +384,7 @@ void describe('external agent engine contracts', () => {
             approvalId: 'stale-after-restart',
             turnSeq: 2,
             kind: 'command-exec',
-            title: 'Stale',
+            title: { 'zh-CN': 'Stale', 'en-US': 'Stale' },
             detail: null,
             payload: {},
             requestedAt: 3,
@@ -415,7 +419,7 @@ void describe('external agent engine contracts', () => {
           approvalId: 'stale-approval',
           turnSeq: 1,
           kind: 'tool-use',
-          title: 'Stale approval',
+          title: { 'zh-CN': 'Stale approval', 'en-US': 'Stale approval' },
           detail: null,
           payload: {},
           requestedAt: 2,
