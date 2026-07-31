@@ -6,6 +6,8 @@ import { AppError } from '@velaros-ai/core/error'
 import type { VelarHookCommand } from '@velaros/ipc'
 import { type VelarHookCommandResult, type VelarHookEventKind } from '@velaros/ipc'
 
+import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
+
 import type { CloudSessionAccess, CloudSessionLease } from '../account/CloudSessionAccess'
 import { cloudSessionAccess } from '../account/CloudSessionAccess'
 
@@ -348,7 +350,7 @@ class VelarHookCommandGateway {
         if (
           command.kind === 'send_task' &&
           isPresent(command.space) &&
-          !['system', 'project', 'browser', 'game'].includes(command.space)
+          spaceRegistry.resolve(command.space) === null
         )
           return {
             code: 'INVALID_SPACE',
