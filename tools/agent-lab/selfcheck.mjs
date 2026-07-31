@@ -13,6 +13,10 @@
 //      (c) 探测器目录里声明「运行期可判」的那些,在 running 相位下不会凭空多报。
 //   ③ 转录面回放:把真实会话归档转成 hook 转录形状(kind/tool/running 口径)再喂,
 //      断言归一化两条路给出同一批问题——形状归一化写错的典型症状就是「离线扫得到、在线扫不到」。
+//   ⑥ 报告渲染(report.mjs):对磁盘上**全部**历史归档逐份渲染,断言
+//      (a) 不崩(新旧三种形状都要渲染得出来);
+//      (b) 产物**自包含**——零外部请求,扫描器本身还要过一遍负向自检(抓不到外链的扫描器等于没有);
+//      (c) **降级诚实**——缺数据的格子必须是 `—` 而不是 0,且页面里要有对应的「没有这项数据」块。
 //
 // 用法:
 //   bun tools/agent-lab/selfcheck.mjs                     # ②③
@@ -34,6 +38,10 @@ import {
   readSessionMessages,
 } from './detectors.mjs'
 import { DefaultStorageRoot, inspectSessionDisk } from './inspect.mjs'
+import { readRunReport } from './manifest.mjs'
+import * as report from './report.mjs'
+import { buildRunModel, judgeRun } from './reportModel.mjs'
+import { loadHistory } from './scoreboard.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
@@ -346,6 +354,218 @@ async function checkWatchdogLoop() {
   return failures
 }
 
+// ─── ⑥ 报告渲染:自包含 + 降级诚实 ─────────────────────────────────────────────
+
+const VoidElements = new Set(['br', 'hr', 'img', 'input', 'meta', 'link', 'wbr', 'source', 'area', 'base', 'col', 'embed', 'param', 'track'])
+
+/**
+ * 轻量标签闭合检查。不引 DOM 解析器:这层要证的只是「渲染器有没有拼出破碎标记」,
+ * 而破碎标记里最贵的一种是**没闭合的 script/style**——那会把后面整页吞掉。
+ */
+function unbalancedTags(html) {
+  const stack = []
+  const errors = []
+  const tagRe = /<(\/?)([a-zA-Z][a-zA-Z0-9]*)\b[^>]*?(\/?)>/g
+  let match = tagRe.exec(html)
+  while (match) {
+    const [, closing, tag, selfClosing] = match
+    const name = tag.toLowerCase()
+    if (!VoidElements.has(name) && !selfClosing && name !== '!doctype') {
+      if (closing) {
+        if (stack.at(-1) === name) stack.pop()
+        else errors.push(`</${name}> 与栈顶 ${stack.at(-1) ?? '(空)'} 不匹配`)
+      } else {
+        stack.push(name)
+      }
+    }
+    match = tagRe.exec(html)
+  }
+  if (stack.length > 0) errors.push(`未闭合: ${stack.join(' > ')}`)
+  return errors
+}
+
+/** 顶部结论条的诚实钉:`data-value="null"` ⇔ 显示 `—`。反过来也查,防「有值却画成缺席」。 */
+function honestyViolations(html) {
+  const errors = []
+  const cellRe = /<b data-metric="([^"]+)" data-value="([^"]*)">(.*?)<\/b>/g
+  let match = cellRe.exec(html)
+  let cells = 0
+  while (match) {
+    cells += 1
+    const [, metric, value, display] = match
+    if (value === 'null' && display !== '—') errors.push(`${metric}: 无数据却显示「${display}」(必须是 —)`)
+    if (value !== 'null' && display === '—') errors.push(`${metric}: 有值 ${value} 却显示 —`)
+    match = cellRe.exec(html)
+  }
+  if (cells === 0) errors.push('页面里一个 data-metric 格子都没有(结论条没渲染出来?)')
+  return errors
+}
+
+/** 负向自检:抓不到外链的扫描器等于没有扫描器。 */
+function checkScannerCatchesExternals(findExternalResourceViolations) {
+  const failures = []
+  const traps = [
+    ['<img src="/pix.png">', 'src 属性'],
+    ['<p>see https://example.com/x</p>', '文本里的绝对 URL'],
+    ['<link rel="stylesheet" href="/a.css">', '<link> 外链样式'],
+    ['<style>@import "/a.css";</style>', 'CSS @import'],
+    ['<style>body{background:url(/bg.png)}</style>', 'CSS url()'],
+    ['<script>fetch("/api")</script>', '运行期 fetch'],
+    ['<style>@font-face{font-family:x}</style>', '@font-face'],
+    ['<a href="/elsewhere">x</a>', '非锚点 href'],
+  ]
+  for (const [snippet, label] of traps) {
+    if (findExternalResourceViolations(snippet).length === 0) failures.push(`扫描器漏掉了「${label}」: ${snippet}`)
+  }
+  // 正向:允许的形态不许误报(否则每份报告都写不出去)。
+  const allowed = `<a href="#r0">x</a><svg><rect fill="url(#g)" /></svg><p>https:<wbr>//example.com</p>`
+  const falsePositives = findExternalResourceViolations(allowed)
+  if (falsePositives.length > 0) failures.push(`扫描器误报合法形态: ${JSON.stringify(falsePositives[0])}`)
+  return failures
+}
+
+/**
+ * 工具计数口径:**累积不许相加**。
+ *
+ * 这条单独钉,因为它是本仓真实数据里最贵的一个坑:`analyze.mjs::latestDebugToolSnapshot` 没按
+ * toolCallId 去重,逐轮 `health.firedTools` 于是变成含重复的全会话序列(实测 [14,26,…,205],
+ * 相加 1106 而体检去重只有 69)。谁把聚合改回 `roundSum`,这里必须当场红。
+ * 反向也钉:**逐轮各开一个会话**的旧探针形态(marathon-friction / skills-battery)碰巧单调时
+ * 不许被误判成累积——那会把 36 次调用缩成 6 次。
+ */
+function checkToolSeriesCaliber(report) {
+  const failures = []
+  const cumulative = buildRunModel({
+    dir: '/tmp/fixture-cumulative',
+    report: {
+      sessionId: 'one-session',
+      records: [14, 26, 36, 54, 107, 205].map((count, index) => ({
+        round: `R${index + 1}`,
+        durationMs: 10_000,
+        groundTruth: { ok: true, detail: 'ok' },
+        health: { toolCalls: count, toolErrors: 0, firedTools: Array.from({ length: count }, (_, i) => `t${i % 4}`) },
+      })),
+    },
+  })
+  if (cumulative.toolSeries.shape !== 'cumulative') failures.push(`单调上涨的单会话序列应判累积,实得 ${cumulative.toolSeries.shape}`)
+  if (cumulative.summary.toolCalls !== 205) failures.push(`累积口径必须取峰值 205,实得 ${cumulative.summary.toolCalls}(相加是 442,那是假数字)`)
+  if (cumulative.summary.toolCountSource !== '累积口径峰值') failures.push(`口径落款错了: ${cumulative.summary.toolCountSource}`)
+  if (!judgeRun(cumulative).some((verdict) => verdict.id === 'tool-count-inflated')) failures.push('累积口径没有出 tool-count-inflated 判词')
+  if (cumulative.repeats.length > 0) failures.push('累积口径不该产出「轮内重复」结论(那是跨轮重复冒充的)')
+  const timelineHtml = report.renderReportHtml([cumulative], { generatedAt: 1 })
+  if (!timelineHtml.includes('轮内工具块已隐去')) failures.push('累积口径的时间轴仍在画轮内工具块(每轮都会是同一条彩带)')
+
+  // 逐轮独立会话 + 碰巧八成不降的序列:必须判 per-round 并相加。
+  const perRound = buildRunModel({
+    dir: '/tmp/fixture-per-round',
+    report: {
+      records: [2, 3, 3, 3, 5, 6, 3, 3, 3, 5].map((count, index) => ({
+        task: `T${index + 1}`,
+        sessionId: `probe-${index}`,
+        durationMs: 10_000,
+        firedCount: count,
+      })),
+    },
+  })
+  if (perRound.toolSeries.shape !== 'per-round') failures.push('逐轮独立会话被误判成累积(会把总数缩水)')
+  if (perRound.summary.toolCalls !== 36) failures.push(`逐轮口径必须相加得 36,实得 ${perRound.summary.toolCalls}`)
+
+  // 评分卡账本里有 inspect 的去重计数时,它优先于任何逐轮推算。
+  const authoritative = buildRunModel({
+    dir: '/tmp/fixture-authoritative',
+    report: { sessionId: 'sess-x', records: cumulative.rounds.map((round) => ({ round: round.id, durationMs: 10_000, health: { toolCalls: round.toolCalls, firedTools: round.toolNames } })) },
+    historyRows: [{ sessionId: 'sess-x', toolCalls: 69, toolFailures: 0, problemsByDetector: {} }],
+  })
+  if (authoritative.summary.toolCalls !== 69) failures.push(`有 inspect 去重计数时必须用它(69),实得 ${authoritative.summary.toolCalls}`)
+  return failures
+}
+
+/** 合成 fixture:v2 满配 / v0 纯数组 / 带 URL 的答复,三种极端都要渲染得诚实。 */
+function checkReportFixtures(report) {
+  const { renderReportHtml, findExternalResourceViolations } = report
+  const failures = []
+
+  const full = buildRunModel({
+    dir: '/tmp/fixture-v2',
+    report: {
+      manifest: {
+        battery: 'journey-fixture',
+        sessionId: 'fixture-1',
+        space: 'project',
+        startedAt: 1_700_000_000_000,
+        finishedAt: 1_700_000_600_000,
+        exitReason: 'watchdog-abort',
+        engine: { kind: 'velar', provider: 'p', model: 'm', contextWindow: 200_000 },
+        harness: { desktopGitSha: 'abc123def456', desktopDirty: true, platformGitSha: 'fff000111222' },
+        watchdog: {
+          samples: 9,
+          hits: { 'toolmap-read-loop': 2 },
+          observedProblems: { 'toolmap-read-loop': 2 },
+          aborts: [{ at: 1_700_000_500_000, detector: 'toolmap-read-loop', reason: 'tool_map 同页深读 4 次', enforced: true }],
+        },
+        inspection: { problems: [{ detector: 'tool-failure', severity: 'fail', summary: '工具调用失败: ws_edit' }] },
+      },
+      rounds: [
+        { round: 'F1', durationMs: 60_000, groundTruth: { ok: true, detail: 'ok' }, health: { percent: 20, toolCalls: 3, toolErrors: 0, firedTools: ['ws_read', 'ws_edit', 'ws_read'] } },
+        { round: 'F2', durationMs: 90_000, groundTruth: { ok: false, detail: '断言未过' }, health: { percent: 82, compactionGen: 1, toolCalls: 2, toolErrors: 1, firedTools: ['tool_map', 'tool_map'], failures: [{ tool: 'ws_edit', sample: 'tool_execution_failed' }] } },
+        { round: 'F3', durationMs: 30_000, timedOut: true, groundTruth: { ok: true, detail: 'ok' }, health: { percent: 88, compactionGen: 2, toolCalls: 1, toolErrors: 0, firedTools: ['ws_read'] }, answerHead: '参考 https://example.com/doc 与 http://localhost:3000' },
+      ],
+    },
+  })
+  const ids = new Set(judgeRun(full).map((verdict) => verdict.id))
+  for (const expected of ['watchdog-abort', 'rounds-failed', 'round-timeout', 'tool-failure', 'detector-fail', 'ctx-peak-high', 'dirty-harness']) {
+    if (!ids.has(expected)) failures.push(`满配 fixture 没命中判词 ${expected}`)
+  }
+  if (ids.has('legacy-shape')) failures.push('v2 形状不该报 legacy-shape')
+  if (full.summary.abortedBy !== 'toolmap-read-loop') failures.push('掐断归因没进结论条')
+  const fullHtml = renderReportHtml([full], { generatedAt: 1 })
+  if (!fullHtml.includes('<wbr>')) failures.push('答复里的 URL 没有被断开 scheme(自包含扫描迟早会红)')
+
+  // 纯数组(v0)与「连时长都没有」的极端:必须降级成「没有这项数据」,不能画成 0。
+  const bare = buildRunModel({ dir: '/tmp/fixture-v0', report: [{ case: 'A', pass: true, detail: 'x' }, { case: 'B', pass: false, detail: 'y' }] })
+  if (bare.shape !== 'v0-array') failures.push(`纯数组归档形状判错: ${bare.shape}`)
+  if (bare.summary.wallClockMs !== null) failures.push('无时长的归档必须报 null 墙钟,不能是 0')
+  if (bare.summary.peakCtxPercent !== null) failures.push('无占用读数的归档必须报 null,不能是 0')
+  if (bare.summary.toolCalls !== null) failures.push('无工具数据的归档必须报 null,不能是 0')
+  if (bare.summary.watchdogObserved) failures.push('没有 watchdog 记录的归档不许声称「未掐断」')
+  const bareHtml = renderReportHtml([bare], { generatedAt: 1 })
+  if (!bareHtml.includes('lab-missing')) failures.push('缺数据的归档页面里没有任何「没有这项数据」块')
+  for (const html of [fullHtml, bareHtml]) {
+    failures.push(...honestyViolations(html), ...unbalancedTags(html))
+    if (findExternalResourceViolations(html).length > 0) failures.push('fixture 渲染出的页面不是自包含的')
+  }
+  return failures
+}
+
+/** 对磁盘上**全部**历史归档逐份渲染:新旧形状都要渲染得出来、自包含、降级诚实。 */
+function checkReportOverArchives(report, limit) {
+  const { renderReportHtml, findExternalResourceViolations, discoverRunDirs } = report
+  const historyRows = loadHistory()
+  const found = discoverRunDirs().dirs
+  const dirs = limit ? found.slice(0, limit) : found
+  const results = []
+  for (const dir of dirs) {
+    const raw = readRunReport(dir)
+    const failures = []
+    let shape = 'unknown'
+    try {
+      const model = buildRunModel({ dir, report: raw, historyRows })
+      shape = model.shape
+      const html = renderReportHtml([model], { generatedAt: 1 })
+      for (const violation of findExternalResourceViolations(html)) {
+        failures.push(`外链形态 [${violation.face}/${violation.rule}] ${violation.hint}`)
+      }
+      failures.push(...honestyViolations(html), ...unbalancedTags(html))
+      const degraded = Object.values(model.facets).some((facet) => !facet.available)
+      if (degraded && !html.includes('lab-missing')) failures.push('有不可用的数据面,页面里却没有「没有这项数据」块')
+    } catch (error) {
+      failures.push(`渲染抛异常: ${error.message}`)
+    }
+    results.push({ dir, shape, failures })
+  }
+  return results
+}
+
 // ─── ① 与重构前实现逐字比对 ───────────────────────────────────────────────────
 
 async function replayAgainstBaseline(baselinePath, sessionDirs, archives) {
@@ -379,48 +599,79 @@ async function main() {
 
   const archives = collectKernelArchives(limit)
   const sessionDirs = collectSessionDirs(limit)
-  const report = { kernelReplay: [], transcriptReplay: [], fixtures: null, watchdog: null, baseline: null, failures: [] }
+  const result = {
+    kernelReplay: [],
+    transcriptReplay: [],
+    fixtures: null,
+    watchdog: null,
+    reportRender: null,
+    baseline: null,
+    failures: [],
+  }
 
   const fixtureFailures = checkSyntheticFixtures()
-  report.fixtures = { failures: fixtureFailures.length }
-  report.failures.push(...fixtureFailures.map((text) => `[合成 fixture] ${text}`))
+  result.fixtures = { failures: fixtureFailures.length }
+  result.failures.push(...fixtureFailures.map((text) => `[合成 fixture] ${text}`))
 
   const watchdogFailures = await checkWatchdogLoop()
-  report.watchdog = { failures: watchdogFailures.length }
-  report.failures.push(...watchdogFailures.map((text) => `[看门狗链路] ${text}`))
+  result.watchdog = { failures: watchdogFailures.length }
+  result.failures.push(...watchdogFailures.map((text) => `[看门狗链路] ${text}`))
+
+  const scannerFailures = checkScannerCatchesExternals(report.findExternalResourceViolations)
+  const caliberFailures = checkToolSeriesCaliber(report)
+  const reportFixtureFailures = checkReportFixtures(report)
+  const renders = checkReportOverArchives(report, limit)
+  result.reportRender = {
+    archives: renders.length,
+    shapes: renders.reduce((acc, entry) => ({ ...acc, [entry.shape]: (acc[entry.shape] ?? 0) + 1 }), {}),
+    failures:
+      scannerFailures.length +
+      caliberFailures.length +
+      reportFixtureFailures.length +
+      renders.reduce((sum, entry) => sum + entry.failures.length, 0),
+  }
+  result.failures.push(...scannerFailures.map((text) => `[自包含扫描器负向自检] ${text}`))
+  result.failures.push(...caliberFailures.map((text) => `[工具计数口径] ${text}`))
+  result.failures.push(...reportFixtureFailures.map((text) => `[报告 fixture] ${text}`))
+  for (const entry of renders) {
+    result.failures.push(...entry.failures.map((text) => `[报告渲染] ${entry.dir}: ${text}`))
+  }
 
   for (const archive of archives) {
-    const result = replayKernelArchive(archive)
-    report.kernelReplay.push(result)
-    report.failures.push(...result.failures.map((text) => `[增量回放] ${result.file}: ${text}`))
+    const replay = replayKernelArchive(archive)
+    result.kernelReplay.push(replay)
+    result.failures.push(...replay.failures.map((text) => `[增量回放] ${replay.file}: ${text}`))
   }
   for (const dir of sessionDirs) {
-    const result = replayTranscriptShape(dir)
-    if (!result) continue
-    report.transcriptReplay.push(result)
-    report.failures.push(...result.failures.map((text) => `[转录归一化] ${dir}: ${text}`))
+    const replay = replayTranscriptShape(dir)
+    if (!replay) continue
+    result.transcriptReplay.push(replay)
+    result.failures.push(...replay.failures.map((text) => `[转录归一化] ${dir}: ${text}`))
   }
   if (baselinePath) {
     const failures = await replayAgainstBaseline(baselinePath, sessionDirs, archives)
-    report.baseline = { path: baselinePath, sessions: sessionDirs.length, archives: archives.length, failures: failures.length }
-    report.failures.push(...failures.map((text) => `[归档面回归] ${text}`))
+    result.baseline = { path: baselinePath, sessions: sessionDirs.length, archives: archives.length, failures: failures.length }
+    result.failures.push(...failures.map((text) => `[归档面回归] ${text}`))
   }
 
   if (asJson) {
-    console.info(JSON.stringify(report, null, 2))
+    console.info(JSON.stringify(result, null, 2))
   } else {
-    const slices = report.kernelReplay.reduce((sum, r) => sum + r.turns, 0)
-    console.info(`▶ 增量回放:${report.kernelReplay.length} 份内核归档 / ${slices} 个时间切片`)
-    console.info(`▶ 转录归一化回放:${report.transcriptReplay.length} 个真实会话`)
-    console.info(`▶ 合成 fixture:14 个探测器逐条命中 + 相位门 + 掐断阈值(${report.fixtures.failures} 处不符)`)
-    console.info(`▶ 看门狗链路:跨轮累积不误掐 / 真打转必掐 / --no-abort 只记账(${report.watchdog.failures} 处不符)`)
-    if (report.baseline) {
-      console.info(`▶ 归档面回归:对 ${report.baseline.sessions} 会话 + ${report.baseline.archives} 归档逐字比对旧实现`)
+    const slices = result.kernelReplay.reduce((sum, r) => sum + r.turns, 0)
+    console.info(`▶ 增量回放:${result.kernelReplay.length} 份内核归档 / ${slices} 个时间切片`)
+    console.info(`▶ 转录归一化回放:${result.transcriptReplay.length} 个真实会话`)
+    console.info(`▶ 合成 fixture:14 个探测器逐条命中 + 相位门 + 掐断阈值(${result.fixtures.failures} 处不符)`)
+    console.info(`▶ 看门狗链路:跨轮累积不误掐 / 真打转必掐 / --no-abort 只记账(${result.watchdog.failures} 处不符)`)
+    console.info(
+      `▶ 报告渲染:${result.reportRender.archives} 份历史归档逐份渲染(${JSON.stringify(result.reportRender.shapes)})· 自包含扫描器负向自检 · 工具计数口径 · 降级诚实钉(${result.reportRender.failures} 处不符)`
+    )
+    if (result.baseline) {
+      console.info(`▶ 归档面回归:对 ${result.baseline.sessions} 会话 + ${result.baseline.archives} 归档逐字比对旧实现`)
     }
-    if (report.failures.length === 0) console.info('✅ 全部等价:两种喂法结论逐字一致')
-    else for (const failure of report.failures.slice(0, 40)) console.info(`❌ ${failure}`)
+    if (result.failures.length === 0) console.info('✅ 全部等价:两种喂法结论逐字一致,报告全部自包含且降级诚实')
+    else for (const failure of result.failures.slice(0, 40)) console.info(`❌ ${failure}`)
   }
-  if (report.failures.length > 0) process.exit(1)
+  if (result.failures.length > 0) process.exit(1)
 }
 
 if (import.meta.main) {

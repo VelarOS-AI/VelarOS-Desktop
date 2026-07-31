@@ -24,7 +24,9 @@ detectors.mjs             探测器内核(纯函数;归档面与运行期增量�
 inspect.mjs               全量异常扫描器(磁盘面/内核面/注册表面;--all-sessions 离线横扫)
 watchdog.mjs              运行期看门狗(采样节奏 + 掐断动作 + 掐断账本)
 manifest.mjs              run manifest 与归档读写唯一口(两个代码 SHA / 引擎 / 空间 / 配置快照)
-selfcheck.mjs             等价性回放自检(离线、不需要 app;改探测器后必跑)
+reportModel.mjs           报告的视图模型与判词表(纯函数:归档→结论,含数据缺口目录)
+report.mjs                单页报告渲染器(自包含 HTML:时间轴/上下文曲线/工具直方图/探测器面 + CLI)
+selfcheck.mjs             等价性回放自检(离线、不需要 app;改探测器或报告渲染后必跑)
 scoreboard.mjs            评分卡(历史账本+基线回归对比)
 batteries/                旅程电池(单会话多轮编排,自包含可单独 bun 直跑)
 clean.mjs                 会话垃圾清扫器(schema 完整性检查已随拆仓归 VelarOS-Platform 各域自持)
@@ -69,13 +71,57 @@ bun tools/agent-lab/batteries/journey-project.mjs --no-abort   # 电池直跑同
 电池与套件、会话 id、起止时间与 `exitReason`、**`harness.desktopGitSha` + `harness.platformGitSha`**
 (产品自身的代码身份,回归分析的锚:没有它,「这次比上次差」分不清是产品退化还是任务变难)、
 `workspace`(被测项目路径与 SHA)、`engine`(provider/模型/runProfile)、`space`、`config`(权限档
-与治理臂快照,**按白名单取,绝不整块 dump 配置**——那里有 provider 凭据)、`watchdog`。
+与治理臂快照,**按白名单取,绝不整块 dump 配置**——那里有 provider 凭据)、`watchdog`、
+`inspection`(收尾体检的 summary/metrics/problems,由 `run.mjs` 事后 stamp 回来——此前它只进 stdout
+与评分卡账本,归档自己答不出「这次体检出了什么」,单页报告只能按 sessionId 去账本回捞)。
 
 - 写:电池一律走 `manifest.mjs` 的 `writeRunReport` / `writeRunProgress`(唯一口,manifest 自动补全)。
 - 读:一律走 `runReportView(readRunReport(dir))`,它同时认新形状与两种历史旧形状
   (`{sessionId, passed, total, records}` 和更早的纯数组)。
 - **历史归档不迁移**:那是当时的事实。`scoreboard/history.jsonl` 的老行没有身份字段(SHA/引擎),
   与新行仍能比数字趋势,只是老行答不了「那次是哪个 commit」——从这次起的新行才有锚。
+
+## 单页报告(跑完直接看形状)
+
+`run.mjs` 收尾自动出一页**自包含 HTML**(路径打印在总结里),也可以随时对任意归档手动出:
+
+```bash
+bun tools/agent-lab/report.mjs                       # 最近一次 run
+bun tools/agent-lab/report.mjs --latest 5            # 最近 5 次(并排对比集)
+bun tools/agent-lab/report.mjs --battery journey-project --latest 3
+bun tools/agent-lab/report.mjs <runDir> [<runDir>…] -o out.html
+bun tools/agent-lab/report.mjs --latest 1 --json     # 只出视图模型(判词可机读)
+```
+
+页面有:顶部结论条(通过轮次/墙钟/工具与失败/探测器命中/峰值 `ctxPercent`/是否被掐断)、
+逐轮泳道时间轴、上下文占用曲线(压缩标成竖线)、工具直方图、探测器面、run 身份表、逐轮记录、
+以及一张「这份归档撑不起哪几块」的缺口表。
+
+三条纪律(改渲染前先读):
+
+- **自包含 = 零外部请求**,而且是**机械断言**:`findExternalResourceViolations()` 分三面扫产物
+  (全文禁 `http(s)://`、标签面禁 `src=`/非锚点 `href`/`<link>`、脚本样式面禁 `@import`/`url()`/`fetch(`),
+  违规就不写盘。页面里出现的 URL 是**内容**,渲染时用 `<wbr>` 断开 scheme,好让扫描保持**零豁免**——
+  一开例外口子就得判断,判断就会漏。图表是手写 SVG(内联 `<svg>` 刻意不带 `xmlns`,那条 URI 会撞扫描)。
+- **判词是规则不是 AI 总结**:结论由 `VerdictRules` 这张可枚举的纯函数表产出(掐断归因、轮次未过、
+  超时、工具失败、体检 fail、打转迹象、上下文过水位、脏工作树、历史形状…),同一份归档 → 同一份结论。
+  加判词往表里加一条,不要在渲染层写 if。
+- **缺数据说「没有」,不许画成 0**:`data-value="null"` ⇔ 显示 `—`,这条由 `selfcheck.mjs` 机械核。
+  缺什么、为什么缺、**补它要动哪一处代码**写在 `DataGapCatalog` 里,并渲染进页面底部的缺口表。
+
+**改了 report.mjs 必跑 `bun tools/agent-lab/selfcheck.mjs`**:它会把磁盘上全部历史归档逐份渲染一遍
+(新旧三种形状),断言不崩、自包含、降级诚实,外加一轮扫描器**负向自检**(抓不到外链的扫描器等于没有)。
+
+### 已知口径坑:逐轮 `firedTools` 是累积的,不能相加
+
+实测本机 52 份归档:`health.toolCalls` 序列基本都单调上涨(如 `[14,26,36,…,205]`),
+相加得 1106,而体检按 `toolCallId` 去重只有 **69**——16 倍虚高。根因是
+`analyze.mjs::latestDebugToolSnapshot` **没有按 toolCallId 去重**(`detectors.mjs::detectKernelProblems`
+有,注释里还专门写过这个坑),于是 `diffDebugToolSnapshots` 的前缀匹配对不上、退化成整份返回。
+报告因此:① 头条数字优先取评分卡账本里 inspect 的去重计数,取不到才用序列**峰值**(绝不相加);
+② 累积口径的归档**不画轮内工具块**(画出来每轮都是同一条彩带,那是伪造的「打转」);
+③ 出 `tool-count-inflated` 判词点名根因。**修在 `latestDebugToolSnapshot` 补一个 `seenCalls` 去重**,
+但它同时是电池地面真值与零失败门的输入,改完必须真机过一次 `friction`。
 
 ## 30 秒上手
 
@@ -110,7 +156,8 @@ bun tools/agent-lab/run.mjs quick                       # PR 级快速信心集(
 bun tools/agent-lab/run.mjs friction context            # 跑多个套件
 bun tools/agent-lab/inspect.mjs --all-sessions          # 离线横扫全部会话落盘态(不需要 app)
 bun tools/agent-lab/inspect.mjs --session <id>          # 单会话全量体检(内核+磁盘)
-bun tools/agent-lab/selfcheck.mjs                       # 探测器等价性回放(离线;改探测器/阈值后必跑)
+bun tools/agent-lab/report.mjs --latest 3               # 出一页自包含 HTML(离线;跑完 run.mjs 也会自动出)
+bun tools/agent-lab/selfcheck.mjs                       # 探测器等价性回放 + 报告渲染自检(离线;改探测器/阈值/渲染后必跑)
 bun tools/agent-lab/scoreboard.mjs                      # 成绩趋势;--snapshot-baseline 定格基线
 bun tools/agent-lab/batteries/journey-project.mjs       # 单电池直跑
 bun tools/agent-lab/batteries/journey-project.mjs --only J6b-workflow-vote # 只回归 Workflow 轮次

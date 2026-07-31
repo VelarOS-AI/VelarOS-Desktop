@@ -17,13 +17,14 @@
 // 前置:VelarOS app 正在运行(bun run dev),hook 桥可达。
 // 产物:每个电池自带 runs/ 归档与报告(`{manifest, rounds}`,manifest 含两个代码 SHA)。
 import { spawn } from 'node:child_process'
-import { existsSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { ensureBridgeAlive } from './client.mjs'
 import { inspectSession, printInspection } from './inspect.mjs'
 import { readRunReport, runReportView, stampRunManifest } from './manifest.mjs'
+import { assertSelfContainedHtml, loadRunModels, renderReportHtml } from './report.mjs'
 import { diffRuns, loadBaseline, loadHistory, recordRun } from './scoreboard.mjs'
 import { FullSet, QuickSet, Suites } from './suites.mjs'
 import { watchdogEnvFromArgv } from './watchdog.mjs'
@@ -76,7 +77,7 @@ async function inspectAndScore(batteryFile, startedAt, batteryOk, suiteName) {
   }
   if (!sessionId) {
     console.info(`  (未找到本次运行的 sessionId,跳过体检:${runDir ?? '无归档目录'})`)
-    return { battery, ok: batteryOk, inspection: null }
+    return { battery, ok: batteryOk, inspection: null, runDir }
   }
 
   const inspection = await inspectSession(sessionId, { live: true }).catch((error) => {
@@ -84,6 +85,13 @@ async function inspectAndScore(batteryFile, startedAt, batteryOk, suiteName) {
     return null
   })
   if (inspection) printInspection(inspection, { maxLines: 12 })
+  // 体检结论写回归档:此前它只进 stdout 与评分卡账本,于是**归档自己答不出「这次体检出了什么」**,
+  // 单页报告只能按 sessionId 去账本回捞(老 run 因此永远缺这一块)。写回后归档自足。
+  if (runDir && inspection) {
+    stampRunManifest(runDir, {
+      inspection: { summary: inspection.summary, metrics: inspection.metrics, problems: inspection.problems },
+    })
+  }
 
   const records = view.rounds ?? []
   const entry = recordRun({
@@ -119,7 +127,27 @@ async function inspectAndScore(batteryFile, startedAt, batteryOk, suiteName) {
   for (const abort of aborts) {
     console.info(`  ↳ 看门狗${abort.enforced ? '掐断' : '命中(未掐断)'}: [${abort.detector}] ${abort.reason}`)
   }
-  return { battery, ok: batteryOk && inspectionOk, inspection, aborts }
+  return { battery, ok: batteryOk && inspectionOk, inspection, aborts, runDir }
+}
+
+/**
+ * 收尾出一页自包含 HTML(`report.mjs`)。best-effort:渲染失败只打一行,不许把一次真机跑分
+ * 判失败——报告是**读结论的方便**,不是门。
+ */
+function renderRunReport(runDirs) {
+  if (runDirs.length === 0) return
+  try {
+    const models = loadRunModels(runDirs)
+    if (models.length === 0) return
+    const html = renderReportHtml(models, { generatedAt: Date.now() })
+    assertSelfContainedHtml(html)
+    const out = join(HERE, 'runs', `report-${Date.now()}.html`)
+    mkdirSync(dirname(out), { recursive: true })
+    writeFileSync(out, html)
+    console.info(`  单页报告(自包含,双击可开):${out}`)
+  } catch (error) {
+    console.info(`  (报告渲染跳过:${error.message})`)
+  }
 }
 
 function printUsage() {
@@ -207,6 +235,7 @@ async function main() {
   const abortTotal = batteryOutcomes.reduce((sum, b) => sum + (b.aborts?.length ?? 0), 0)
   console.info(`  体检问题合计 ${problemTotal} 项(明细见上;趋势:bun tools/agent-lab/scoreboard.mjs)`)
   if (abortTotal) console.info(`  看门狗命中 ${abortTotal} 次(打转被掐断的轮次:report.json 的 manifest.watchdog)`)
+  renderRunReport(batteryOutcomes.map((outcome) => outcome.runDir).filter(Boolean))
   process.exit(Object.values(outcome).every(Boolean) ? 0 : 1)
 }
 
