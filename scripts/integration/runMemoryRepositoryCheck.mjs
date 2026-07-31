@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 用途：按显式路径运行 Memory 仓自持门禁，不把跨仓检查混入 Desktop 默认门禁。
+// 用途：按显式路径运行 Platform 仓（记忆域所在单仓）自持门禁，不把跨仓检查混入 Desktop 默认门禁。
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -29,11 +29,11 @@ function resolveMemoryRepository(arguments_) {
   const repository = resolve(configuredRepository)
   const manifestPath = resolve(repository, 'package.json')
   if (!existsSync(manifestPath)) {
-    throw new Error(`Memory repository manifest is missing: ${manifestPath}`)
+    throw new Error(`Platform repository manifest is missing: ${manifestPath}`)
   }
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-  if (manifest.name !== 'velaros-memory' || !manifest.scripts?.check) {
-    throw new Error(`${manifestPath} is not a VelarOS-Memory repository with a check script.`)
+  if (manifest.name !== 'velaros-platform' || !manifest.scripts?.check) {
+    throw new Error(`${manifestPath} is not a VelarOS-Platform repository with a check script.`)
   }
   return repository
 }
@@ -46,5 +46,5 @@ const result = spawnSync('bun', ['run', 'check'], {
 })
 if (result.status !== 0) {
   const outcome = result.signal ? `signal ${result.signal}` : `exit code ${String(result.status)}`
-  throw new Error(`VelarOS-Memory check failed with ${outcome}.`)
+  throw new Error(`VelarOS-Platform check failed with ${outcome}.`)
 }

@@ -2,7 +2,7 @@
 
 WS2 的核心验收仪器：
 
-- **阶段 A（`verify`，默认）**：验证 `packages/agent-runtime/src/kernel/session-store/` 的 **SessionStore
+- **阶段 A（`verify`，默认）**：验证 `../VelarOS-Platform/packages/agent/src/kernel/session-store/` 的 **SessionStore
   树形账本引擎**在真实数据上的持久化保真度与树形/压缩/崩溃安全语义。
 - **阶段 B（`reconcile`）**：验证**影子镜像双写**——`apps/desktop/src/main/chat/ledger/` 的 `ChatLedgerMirror`
   （主进程旁路观察者）把会话保存快照投影成账本 entry 后，与「现存快照直投」逐字节对账，输出每会话 drift

@@ -7,7 +7,7 @@
 //
 // 关键等价：ToolExecutor 真正执行工具的调用点是 ExecutionPolicy.executePrepared 里的
 // `prepared.tool.execute(parseResult.data, prepared.toolContext)`
-// （packages/agent-runtime/src/tools/ExecutionPolicy.ts）。本 harness 从真实 ToolRegistry 解析出
+// （../VelarOS-Platform/packages/agent/src/tools/ExecutionPolicy.ts）。本 harness 从真实 ToolRegistry 解析出
 // 同一个 VelaTool 并以相同签名调用其 execute，即验证标准单执行路 + ApprovalPort 门控，
 // 不重复搭建编排层（并发/物化/事件）——那些非适配器代码。
 //
