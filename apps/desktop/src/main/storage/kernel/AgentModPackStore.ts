@@ -336,9 +336,7 @@ class DesktopAgentModPackStore {
     }
     installed[id] = {
       activeVersion: version,
-      ...(prior && prior.activeVersion !== version
-        ? { previousVersion: prior.activeVersion }
-        : {}),
+      ...(prior && prior.activeVersion !== version ? { previousVersion: prior.activeVersion } : {}),
       trust: identity.trust ?? 'local-dev',
       ...(keyId ? { keyId } : {}),
       installedAt: new Date().toISOString(),

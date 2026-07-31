@@ -11,7 +11,10 @@ import type { ModelMessage } from 'ai'
 import { z } from 'zod'
 
 import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
-import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import {
+  WorkspaceSpaceKind,
+  WorkspaceSpaceKindValues,
+} from '@shared/capabilities/DesktopCapabilityScopes'
 
 import { AgentPermissionPolicy } from '../agent/AgentPermissionPolicy'
 import type { WorkspaceRuntime } from '../bootstrap/RuntimeTypes'
@@ -112,12 +115,10 @@ const DesktopAgentConfigSchema = z
 const DesktopAgentExecutionScopeSchema = z
   .object({
     resourceId: z.string().trim().min(1).max(4_096).optional(),
-    surface: z
-      .enum([WorkspaceSpaceKind.Project, WorkspaceSpaceKind.Browser, WorkspaceSpaceKind.System])
-      .optional(),
-    capabilityScope: z
-      .enum([WorkspaceSpaceKind.Project, WorkspaceSpaceKind.Browser, WorkspaceSpaceKind.System])
-      .optional(),
+    // 空间全集从枚举派生，不手抄成员：手抄的那份漏了新空间会把合法请求判成非法，
+    // 且错误只在跑到那个空间时才出现（与 RequestValidation 同款写法）。
+    surface: z.enum(WorkspaceSpaceKindValues).optional(),
+    capabilityScope: z.enum(WorkspaceSpaceKindValues).optional(),
   })
   .passthrough()
 

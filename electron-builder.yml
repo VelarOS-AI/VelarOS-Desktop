@@ -93,7 +93,7 @@ mac:
   category: public.app-category.developer-tools
   # Info.plist 用途说明。Computer Use（桌面控制）需要「屏幕录制」权限来截屏观察桌面、
   # 需要「辅助功能」权限来合成鼠标/键盘输入。真正的授权仍由用户在「系统设置 → 隐私与安全性」
-  # 里完成（见 packages/computer-tools/src/Context.ts 的权限网关引导）；这里声明用途，
+  # 里完成（见 @velaros-ai/computer 的 src/tools/Context.ts 权限网关引导）；这里声明用途，
   # 覆盖会读取该说明的系统弹窗/审查场景，并记录清楚这些权限归属于 Computer Use。
   extendInfo:
     NSMicrophoneUsageDescription: 'VelarOS 的语音输入功能需要访问麦克风，以便将你的语音转换为聊天输入文本。'

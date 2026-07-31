@@ -5,7 +5,9 @@ import type { ChatPromptFeatureId } from '@velaros-ai/core/types'
 import { type ScheduledTask } from '@velaros/ipc'
 
 import {
-  getSpaceDescriptor, type SpaceToolScope, } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
+  getSpaceDescriptor,
+  type SpaceToolScope,
+} from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
 /**

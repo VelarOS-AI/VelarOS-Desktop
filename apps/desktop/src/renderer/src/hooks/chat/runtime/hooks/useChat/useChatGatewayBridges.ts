@@ -6,7 +6,7 @@
  * 状态读写全部走 chatStore；仅流式生命周期函数由 Provider 注入（与流式编排共生）。
  */
 import { useEffect } from 'react'
-import { AppError,isBlank, isPresent, Log, toNullable } from '@velaros-ai/core'
+import { AppError, isBlank, isPresent, Log, toNullable } from '@velaros-ai/core'
 import type {
   AppLocale,
   ChatHookArmHandoffEvent,
@@ -20,7 +20,10 @@ import type {
 
 import type { ChatHookSendTaskEvent } from '@velaros/ipc'
 
-import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import {
+  getWorkspaceSpaceBinding,
+  resolveWorkspaceSpaceKind,
+} from '@components/business/workspace/workspaceSpaceDescriptors'
 import {
   bumpChatConversationVersion,
   getChatState,
@@ -150,16 +153,31 @@ export function useChatGatewayBridges({
     if (!targetSession) {
       // hook 发往不存在的目标：把调用方给的 id 作为成员(工作区/chat 单元)会话 id。执行层按成员 id
       // keyed，因此 send/follow/runtime 都能用同一个 id 寻址。工作区按参数决定：
-      // - workspaceRoot → 项目工作区成员（space=project + rootPath），项目工具可用；
+      // - space + workspaceRoot → 显式根绑定成员（game/project/engine）；
+      // - 仅 workspaceRoot → 项目工作区成员（space=project + rootPath），项目工具可用；
       // - browserSiteUrl → 浏览器工作区成员；
       // - 都没有 → 系统工作区成员。
       const hookProjectRoot = event.workspaceRoot?.trim()
       const hookBrowserSite = event.browserSiteUrl?.trim()
-      const memberSpaceOptions = hookProjectRoot
-        ? { space: WorkspaceSpaceKind.Project, projectRef: hookProjectRoot }
-        : hookBrowserSite
-          ? { space: WorkspaceSpaceKind.Browser, browserSiteUrl: hookBrowserSite }
-          : {}
+      const requestedSpace = resolveWorkspaceSpaceKind(event.space)
+      const selectedSpace =
+        requestedSpace ??
+        resolveWorkspaceSpaceKind(
+          hookProjectRoot ? 'project' : hookBrowserSite ? 'browser' : 'system'
+        )
+      if (!selectedSpace) {
+        throw new AppError('INVALID_ARGUMENT', 'hook send_task 无法解析目标产品空间')
+      }
+      const selectedBinding = getWorkspaceSpaceBinding(selectedSpace)
+      const memberSpaceOptions = {
+        space: selectedSpace,
+        ...(selectedBinding === 'root' && hookProjectRoot
+          ? { projectRef: hookProjectRoot }
+          : {}),
+        ...(selectedBinding === 'site' && hookBrowserSite
+          ? { browserSiteUrl: hookBrowserSite }
+          : {}),
+      }
       // 给了 folderId 且该 folder 存在 → 作为**新成员**追加进该 folder（一 folder 多工作区成员）；
       // 否则新建独立 folder + 单成员（现状）。
       const existingFolder = resolveHookCreationFolder(getChatState(), {
@@ -274,7 +292,7 @@ export function useChatGatewayBridges({
     const effectivePureChatMode = config.pureChatMode ?? sessionForSend.pureChatMode
     const effectivePromptFeatures = effectivePureChatMode
       ? []
-      : config.promptFeatures ?? sessionForSend.promptFeatures
+      : (config.promptFeatures ?? sessionForSend.promptFeatures)
 
     prepareSessionStreamStart(memberId, {
       // 流式 <artifact> 协议解析随本次生效 feature 开关(曾写死 false 致协议全局失效)。
@@ -294,8 +312,7 @@ export function useChatGatewayBridges({
       // 浏览器常驻工具集、browser mode、fs watcher 的 root 门控全部失效。
       await prepareWorkspaceForOutboundMessage(memberId, {
         ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
-        activeWorkspaceContextRootPath:
-          event.workspaceRoot?.trim() || sessionForSend.rootPath,
+        activeWorkspaceContextRootPath: event.workspaceRoot?.trim() || sessionForSend.rootPath,
         activeWorkspaceContextBrowserSiteUrl: sessionForSend.browserSiteUrl,
         activeWorkspaceContextSpace: sessionForSend.space,
         workspaceRootApi: rendererIpc.workspace,
@@ -339,7 +356,9 @@ export function useChatGatewayBridges({
             ),
           }))
           effectiveMessages = serializeMessages(
-            nextMessages.map((message) => (message.id === frozenMessage.id ? frozenMessage : message))
+            nextMessages.map((message) =>
+              message.id === frozenMessage.id ? frozenMessage : message
+            )
           )
           turnContextReceipt = freeze.turnContext.receipt
         }
@@ -353,7 +372,7 @@ export function useChatGatewayBridges({
         locale,
         space: sessionForSend.space,
         pureChatMode: effectivePureChatMode,
-        goalMode: isSystemSpace ? false : config.goalMode ?? sessionForSend.goalMode,
+        goalMode: isSystemSpace ? false : (config.goalMode ?? sessionForSend.goalMode),
         provider: config.provider || sessionForSend.selectedProvider || undefined,
         model: config.model?.trim() || sessionForSend.selectedModel || undefined,
         runProfile: config.runProfile,
@@ -368,9 +387,7 @@ export function useChatGatewayBridges({
       setPendingClientRequest(streamScopeId, null)
       markSessionStreaming(streamScopeId, false)
       discardSessionStreamState(streamScopeId)
-      updateChatSession(memberId, (session) =>
-        applyExecutionFailureToSession(session, message)
-      )
+      updateChatSession(memberId, (session) => applyExecutionFailureToSession(session, message))
     })
   })
 
@@ -456,11 +473,21 @@ export function useChatGatewayBridges({
     // 桥活性 ping/pong 与 send_task 订阅同一 effect 同生共死:pong 能回=本代订阅真挂着,
     // 供 hook bridge_ping 做无副作用探活(不建会话/不发消息,取代旧的「回一个字:好」探针)。
     const unsubscribePing = rendererIpc.chat.onHookBridgePing((event) => {
-      void rendererIpc.chat.hookBridgePong({ nonce: event.nonce }).catch(() => undefined /* arch-guard:silent-catch-ok 探活 pong 尽力回发，失败即视作桥不活，由主进程超时判定 */)
+      void rendererIpc.chat
+        .hookBridgePong({ nonce: event.nonce })
+        .catch(
+          () =>
+            undefined /* arch-guard:silent-catch-ok 探活 pong 尽力回发，失败即视作桥不活，由主进程超时判定 */
+        )
     })
     // 订阅挂上后上报就绪：主进程冷启动窗口投递 hook 任务前会等待该信号，
     // 避免事件早于水合到达被静默丢弃。
-    void rendererIpc.chat.hookBridgeReady().catch(() => undefined /* arch-guard:silent-catch-ok 就绪信号尽力上报，失败时主进程按未就绪超时兜底 */)
+    void rendererIpc.chat
+      .hookBridgeReady()
+      .catch(
+        () =>
+          undefined /* arch-guard:silent-catch-ok 就绪信号尽力上报，失败时主进程按未就绪超时兜底 */
+      )
     return () => {
       unsubscribe()
       unsubscribeFocus()

@@ -56,8 +56,9 @@ export type ModShellCommand =
 /**
  * 可见性条件闭集（蓝图 10.3）：**只认已登记的条件键，不是谓词函数**。
  *
- * `space` 的取值是 Desktop 的工作区空间字面量（`system` / `project` / `browser`）；此处刻意
- * 用 `string` 而不引 Desktop 枚举——协议包不依赖应用层闭集，归一发生在壳的解析器里。
+ * `space` 的取值是 Desktop 的工作区空间字面量（全集见 `WorkspaceSpaceKind`，此处刻意不抄一份
+ * 值列表——抄的那份会随新空间漂）；类型用 `string` 而不引 Desktop 枚举，是因为协议包不依赖
+ * 应用层闭集，归一发生在壳的解析器里（`isWorkspaceSpaceKind` 过滤，认不出的值丢弃）。
  */
 export interface ModShellWhenCondition {
   space?: readonly string[]

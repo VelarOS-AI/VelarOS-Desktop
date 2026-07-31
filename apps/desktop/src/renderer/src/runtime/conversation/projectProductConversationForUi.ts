@@ -187,6 +187,16 @@ const ConversationUserActionCardActionIcons = new Set<ConversationUserActionCard
   'memory',
 ])
 
+type ConversationFlaggedTaskSpace = NonNullable<
+  Extract<ConversationContentBlock, { type: 'flagged-task' }>['suggestion']['space']
+>
+
+const ConversationFlaggedTaskSpaces = new Set<ConversationFlaggedTaskSpace>([
+  'system',
+  'project',
+  'browser',
+])
+
 function isConversationPromptFeatureId(value: string): value is ConversationPromptFeatureId {
   return ConversationPromptFeatureIds.has(value as ConversationPromptFeatureId)
 }
@@ -220,6 +230,21 @@ function isConversationTurnContextSourceId(
   return ConversationTurnContextSourceIds.has(
     value as NonNullable<ConversationChatMessage['turnContext']>['chips'][number]['sourceId']
   )
+}
+
+/**
+ * flagged task 卡片上的来源空间：组件库自持一份**三值闭集**（project/browser/system），宿主的
+ * 空间全集比它宽（受启用门控的 engine 空间等）。闭集外的值回落 `null`——卡片少一个来源标签，
+ * 好过把包侧没有兜底分支的枚举值送进渲染期炸掉整条消息（本文件「白名单过滤不是断言」同一判据）。
+ * 组件库扩闭集后本函数自然收窄回直通。
+ */
+function projectFlaggedTaskSpaceForConversationUi(
+  space: Nullable<string>
+): Nullable<ConversationFlaggedTaskSpace> {
+  if (!space) return null
+  return ConversationFlaggedTaskSpaces.has(space as ConversationFlaggedTaskSpace)
+    ? (space as ConversationFlaggedTaskSpace)
+    : null
 }
 
 function isConversationUserActionCardIcon(value: string): value is ConversationUserActionCardIcon {
@@ -448,6 +473,14 @@ export function projectProductConversationBlockForUi(
         type: block.type,
         card: projectUserActionCardForConversationUi(block.card),
       }
+    case 'flagged-task':
+      return {
+        ...block,
+        suggestion: {
+          ...block.suggestion,
+          space: projectFlaggedTaskSpaceForConversationUi(block.suggestion.space),
+        },
+      }
     case 'text':
     case 'thinking':
     case 'html-artifact':
@@ -455,7 +488,6 @@ export function projectProductConversationBlockForUi(
     case 'workspace-auto-approval':
     case 'system-tool-install-suggestion':
     case 'scheduled-task-proposal':
-    case 'flagged-task':
       return block
   }
 

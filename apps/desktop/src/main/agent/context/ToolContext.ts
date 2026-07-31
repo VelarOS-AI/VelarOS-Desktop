@@ -643,10 +643,7 @@ class ToolContextBuilder {
         const backend = args.memoryStoreBackend
         const erase = backend.erase?.bind(backend)
         if (!erase) {
-          throw new AppError(
-            'VALIDATION',
-            `当前记忆后端不支持归档记忆：${backend.descriptor.id}`
-          )
+          throw new AppError('VALIDATION', `当前记忆后端不支持归档记忆：${backend.descriptor.id}`)
         }
         return erase(claimId)
       },

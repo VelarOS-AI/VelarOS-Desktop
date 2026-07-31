@@ -117,7 +117,8 @@ async function toPackView(
     agentAxis,
     trust: summary?.trust ?? '',
   }
-  if (!summary) return {
+  if (!summary)
+    return {
       ...base,
       status: 'inactive',
       activeAxes: [],
@@ -308,9 +309,7 @@ class DesktopModService {
   }
 
   /** 回滚到前一版本：先摘除当前激活（换目录换 specifier），再增量装回退目录。 */
-  public async rollback(
-    id: string
-  ): Promise<{ pack: DesktopModPack; reloadRequired: boolean }> {
+  public async rollback(id: string): Promise<{ pack: DesktopModPack; reloadRequired: boolean }> {
     const pack = await this.packStore.rollback(id)
     this.agentModRuntime.deactivate(id)
     if (!pack.enabled) return { pack, reloadRequired: false }
@@ -338,9 +337,7 @@ class DesktopModService {
    * 只认**领域 Loader 的激活报告**：停用 / 卸载后 mod 就从报告里消失，残留界面派发的意图
    * 因此当场失去调用资格。同步查（进程内报告），不读盘——权限判定路径上不该有 IO 抖动。
    */
-  public resolveShellCapabilityOrigin(
-    modId: string
-  ): Nullable<{ active: boolean; trust: string }> {
+  public resolveShellCapabilityOrigin(modId: string): Nullable<{ active: boolean; trust: string }> {
     const summary = this.agentModRuntime
       .getOverview()
       .mods.find((candidate) => candidate.modId === modId)

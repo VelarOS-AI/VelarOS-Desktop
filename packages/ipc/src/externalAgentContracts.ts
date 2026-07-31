@@ -12,6 +12,12 @@ import {
 } from '@velaros-ai/core'
 import type { ReasoningLevel } from '@velaros-ai/core/types'
 
+/**
+ * 网页 agent 桥（浏览器扩展）里一条会话能绑的工作区空间。
+ *
+ * 刻意不含 `engine`：那条链路的执行体是**远端 provider**（ChatGPT 等网页会话），engine 空间的
+ * 执行体是本机外部 agent 进程——两者都是「以对方为主体」的接入，但主体不同，绑同一条会话即冲突。
+ */
 export type WebConversationWorkspaceSpace = 'system' | 'project' | 'browser'
 export type WebConversationProviderId = string
 export type WebConversationSurfaceOwner = 'provider'

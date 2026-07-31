@@ -17,8 +17,8 @@
 3. `chat/ExecutionCoordinator.ts` 组装统一 execution 参数并进入 solo execution service。
 4. `execution/domain/ExecutionService.ts` 管理 execution 生命周期、abort/input/confirmation。
 5. Solo 模式走 `execution/Solo.ts`，再进入 `agent/AgentRunner.ts`。
-6. 复杂任务由主 Agent 通过 `dispatch_agent` 进入 `agent/SubAgentDispatcher.ts`，通用子 Agent 路由 helper 来自 `packages/agent-runtime/src/team/**`。
-7. LLM 调工具时进入 `packages/agent-runtime/src/tools/Executor.ts`，由 `tools/ToolRegistry.ts` 查找工具并执行。
+6. 复杂任务由主 Agent 通过 `dispatch_agent` 进入 `agent/SubAgentDispatcher.ts`，通用子 Agent 路由 helper 来自 `@velaros-ai/agent`（`../VelarOS-Platform/packages/agent/src/team/**`）。
+7. LLM 调工具时进入 `@velaros-ai/agent` 的 `tools/Executor.ts`（`../VelarOS-Platform/packages/agent/src/tools/Executor.ts`），由 `tools/ToolRegistry.ts` 查找工具并执行。
 
 ## 主要分区
 

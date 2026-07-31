@@ -328,9 +328,7 @@ class DesktopAgentModRuntime {
     })
     this.assembled = true
     this.applyProjection()
-    return this.loader
-      .getReport()
-      .activated.some((state) => state.origin === pack.specifier)
+    return this.loader.getReport().activated.some((state) => state.origin === pack.specifier)
   }
 
   /** 停用一个 mod：贡献摘除，持久化数据按孤儿保全语义保留。 */
@@ -416,9 +414,7 @@ class DesktopAgentModRuntime {
       this.hostDiagnostics.push(...(this.sinks.skills?.(projection.skills) ?? []))
     })
     this.applyAxis('subAgentTypes', () => {
-      this.hostDiagnostics.push(
-        ...(this.sinks.subAgentTypes?.(projection.subAgentTypes) ?? [])
-      )
+      this.hostDiagnostics.push(...(this.sinks.subAgentTypes?.(projection.subAgentTypes) ?? []))
     })
   }
 

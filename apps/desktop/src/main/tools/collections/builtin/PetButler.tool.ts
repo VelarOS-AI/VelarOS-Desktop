@@ -284,6 +284,7 @@ const petCreateScheduledTask = defineVelaTool<{
   rrule?: string
   timezone?: string
   workspace_root?: string
+  /** 与 hook 的 create_scheduled_task 同底：定时任务走 Velar 无人值守 runner，不含 engine 空间。 */
   space?: 'system' | 'project' | 'browser'
   browser_url?: string
   prompt_features?: string[]

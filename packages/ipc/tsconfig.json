@@ -7,10 +7,7 @@
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "baseUrl": "../..",
-    "paths": {
-      "@velaros-ai/core/*": ["./packages/core/src/*"]
-    }
+    "baseUrl": "../.."
   },
   "include": [
     "src/**/*.ts",
