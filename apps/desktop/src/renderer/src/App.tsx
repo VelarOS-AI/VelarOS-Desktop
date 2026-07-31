@@ -88,10 +88,17 @@ function isPageSessionKind(kind: string): kind is PageSessionKind {
 }
 
 function App(): ReactElement {
+  // GlobalMessageProvider 必须在 ChatProvider **之上**：ChatProvider 体内的
+  // useChatPersistence 要用全局消息报「会话目录写盘失败」，而它此前挂在 MainApp 的 JSX 里，
+  // 也就是 ChatProvider 的下游 —— 于是 ChatProvider 一挂载就抛
+  // 「useGlobalMessage must be used within GlobalMessageProvider」，整个界面死在启动。
+  // 名字里的 Global 就是它该待的位置：任何层级的 hook 都能吐 toast，这条不变式靠位置保证。
   return (
-    <ChatProvider>
-      <MainApp />
-    </ChatProvider>
+    <GlobalMessageProvider semanticIconColors position="top-right">
+      <ChatProvider>
+        <MainApp />
+      </ChatProvider>
+    </GlobalMessageProvider>
   )
 }
 
@@ -452,7 +459,7 @@ function MainApp(): ReactElement {
   }
 
   return (
-    <GlobalMessageProvider semanticIconColors position="top-right">
+    <>
       <AppShell
         sidebarCollapsed={sidebarCollapsed}
         sidebar={
@@ -513,7 +520,7 @@ function MainApp(): ReactElement {
         onOpenChange={setEngineSetupOpen}
         onConfirm={createEngineFolder}
       />
-    </GlobalMessageProvider>
+    </>
   )
 }
 
