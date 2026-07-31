@@ -10,6 +10,10 @@
   border-color: var(--game-stage-border, var(--border));
 }
 
+.titleGroup {
+  @apply flex min-w-0 flex-col;
+}
+
 .title {
   @apply text-sm font-semibold;
   color: var(--game-stage-foreground, var(--foreground));
@@ -27,7 +31,8 @@
 
 .viewport {
   @apply relative flex min-h-0 flex-1 overflow-hidden;
-  background: var(--game-viewport-background, #080b12);
+  /* 舞台底色刻意比页面背景更暗（游戏画面在它上面），但取自 token 而非写死色值。 */
+  background: var(--game-viewport-background, color-mix(in srgb, var(--foreground) 92%, var(--background)));
 }
 
 .webview {

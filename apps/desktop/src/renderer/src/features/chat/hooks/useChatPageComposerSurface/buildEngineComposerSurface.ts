@@ -1,0 +1,844 @@
+/**
+ * 外部引擎会话的输入区投影：把引擎自报的能力声明摊成输入区的格子。
+ *
+ * ## 判决（本文件存在的全部理由）
+ * 真机截图抓到引擎会话的输入区还在显示 Velar 自己的服务商与模型选择器、运行档
+ * （「AirJelly / 均衡」）——外部引擎一个都不读，界面在让用户配一个执行体根本不看的东西。
+ *
+ * 修法**不许**是在输入区里按引擎 id 分派：那种写法每接一个引擎都要回头改输入区，
+ * 而本轮已经在三处栽在「抄一份闭集，它不跟着注册表长」。所以：
+ *  - **正面**（渲染哪些格、取值域是什么）一律查引擎自报的声明；
+ *  - **反面**（Velar 专属控件在引擎会话里隐藏）在这里写**一次**，不要求每个引擎各列否决清单。
+ *
+ * ## 六条硬约束（每一条都是上一版实锤过的破口）
+ *  1. **按 `kind` 分派，不按 `id` 分派**（见 {@link buildDeclaredControls} 的 switch）。
+ *     上一版写的是 `if (control.id !== 'personality') return []`：两个引擎都声明了的审批档因此
+ *     静默消失，此后任何新控件位也会无诊断地不渲染。现在 switch 带 never 收尾（加一种形态
+ *     不实现即编译红），运行期收到未知 kind 则**可见地**落一格禁用占位 + 一条 warn，不静默丢。
+ *  2. **显示的档必须等于真跑的档**（见 {@link resolveEngineComposerSelection}）。
+ *     草稿里存的是「用户挑了什么」，可能留着上一个模型的推理档；生效值在这里按所选模型的取值域
+ *     逐格钳制**一次**，渲染与发送共用同一份——两处各算一次必然分家。
+ *  3. **显示文案由引擎声明单源，renderer 只取当前 locale 那一格**（见 {@link resolveEngineText}）。
+ *     上一版把 main 的成品中文原样交给组件库（en-US 界面里混中文），而真正带语义的两格
+ *     （目标模式的 label/hint）干脆没渲染，界面显示的是 Velar 那句语义相反的「持续推进直到
+ *     目标完成」——引擎本轮收到的其实是「只读」。声明缺失时**不拿 Velar 文案顶替**：如实显示
+ *     引擎给的，或者这一格不渲染。
+ *  4. **「跟随引擎设置」是一个独立取值，且它是初始态**（第四轮 ②③，见
+ *     {@link resolveControlValue}）。取值域里必须有它，而且用户一格都没碰时生效的就是它——
+ *     否则「未选」只能借某个显式值表达，于是每一轮都把用户 `config.toml` 里的配置顶掉。
+ *  5. **「界面显示选中、引擎不读」是禁止状态**（第四轮 ④，见 {@link resolveInactiveControl}）。
+ *     互斥关系由引擎**声明**（`inactiveWhen`），这里机械渲染成禁用 + 原因并整格不发；
+ *     不许在这里写 `if (engineId === 'claude-code')`。
+ *  6. **「还没问到」不许渲染成「问不到」**（第四轮 ⑥，见 {@link buildModelRunSummary}）。
+ *     两跳 IPC 的中间态是 `catalog.status === 'loading'`，与 `available: false` 是两个取值；
+ *     状态分派走穷尽 switch，把「加载态被画成失败态」变成编译期不可能。
+ *
+ * ## 输入区侧零新组件
+ * 三个既有格子够用：模型选择器（引擎自报目录）、推理档（协议注释原话「档位与显示文案都由
+ * 适配器提供」）、声明式能力控件。新造组件只会多一套要维护的形态。
+ */
+import { isEmpty, isPresent, isString, Log, toNullable, toOptional } from '@velaros-ai/core'
+import type { AppLocale } from '@velaros-ai/core/types'
+import type {
+  ChatComposerCapabilityControl,
+  ChatComposerModelRunSummary,
+  ChatComposerModelSelectorControl,
+  ChatComposerReasoningControl,
+  ChatInputGoalModeCopy,
+} from '@velaros-ai/ui/conversation/composer'
+
+import {
+  AGENT_ENGINE_DEFAULT_CONTROL_VALUE,
+  type AgentEngineComposerControlDeclaration,
+  type AgentEngineComposerControlId,
+  type AgentEngineComposerControlInactiveDeclaration,
+  type AgentEngineComposerControlInitialValue,
+  type AgentEngineId,
+  type AgentEngineLocalizedText,
+  type AgentEngineModelOption,
+  type AgentEngineTurnOverrides,
+} from '@velaros/ipc'
+
+import type { ComposerEngineOverridesState } from '@hooks/chat/composer/useChatComposerDraftState'
+import type {
+  EngineComposerCapabilitiesReadyState,
+  EngineComposerCapabilitiesState,
+} from '@hooks/chat/composer/useEngineComposerCapabilities'
+import { type MessageKey, translateMessage } from '@/i18n'
+
+import type { ChatComposerCapabilities } from './buildChatPageComposerControl'
+
+const log = Log.tag('EngineComposerSurface')
+
+/**
+ * 声明里的多语文案 → 当前界面语言那一格。
+ *
+ * 判决（第三轮终验的主线）：控件的**显示文案与语义说明由引擎声明单源**，渲染层只负责取一格。
+ * 上一版 renderer 把 main 传来的成品中文原样交给组件库（en-US 界面里混中文），而两处真正带
+ * 语义的声明（目标模式的 label/hint）干脆没渲染，显示的是 Velar 自己那句语义相反的文案。
+ * 声明缺失时这里**不给 Velar 文案顶替**：要么如实显示引擎给的，要么那一格不渲染。
+ */
+function resolveEngineText(locale: AppLocale, text: AgentEngineLocalizedText): string {
+  return text[locale]
+}
+
+/**
+ * 引擎会话里 Velar 专属能力**全关**：一条判断写一次，新增引擎自动继承。
+ *
+ * 这一份同时是**首帧值**：会话的引擎绑定（folder 的 `executionBinding`）同步可得，而能力声明要
+ * 两跳 IPC。上一版在声明到达前回落 `FullChatComposerCapabilities`，于是每次打开或切换引擎会话
+ * 都先闪一帧完整的 Velar 输入区（AirJelly 模型选择器 + 运行档 + 思考深度 + 纯聊天 + 技能菜单）
+ * ——正是用户点名「错得太离谱」的那个画面。判据：Velar 专属控件在引擎会话里的答案与声明无关
+ * （一律隐藏），首帧就该关掉；只有引擎自报的那两格该等声明。
+ */
+const EngineSessionChatComposerCapabilities: ChatComposerCapabilities = {
+  attachFiles: false,
+  promptFeatures: false,
+  skills: false,
+  manualTests: false,
+  // 目标模式由声明的 goalMode 决定（两家都有原生对应物：plan 档 / thread goal）。
+  // 声明还没到时按 fail-closed 关着——宁可晚一帧出现，也不先给一个可能按了没反应的开关。
+  goalMode: false,
+  runProfile: false,
+  thinkingDepth: false,
+  pureChat: false,
+}
+
+/**
+ * 会话的引擎归属（输入区各处共用的一份事实）。
+ *
+ * `active` 同步可得且**先于**能力声明到达，两格因此刻意分开：可见性判断（Velar 控件关掉、
+ * Velar 的方案模式不注入）只需要 `active`，不该等一次 IPC。
+ */
+export interface ChatComposerEngineSession {
+  active: boolean
+  capabilities: EngineComposerCapabilitiesState
+}
+
+/** 一格控件在「草稿」与「发送覆盖项」两侧的存取口。 */
+interface EngineComposerOverrideAccessor {
+  /** 草稿里存这一格的键（草稿存「用户挑了什么」）。 */
+  draftKey: keyof ComposerEngineOverridesState
+  /** 从生效覆盖项里读回这一格（渲染要显示的就是这个值）。 */
+  read: (overrides: AgentEngineTurnOverrides) => LooseOptional<string>
+  /**
+   * 把钳制后的取值写进生效覆盖项。
+   *
+   * 入参是 `string` 而不是 `Nullable<string>`：**「不发」不走这条路**。omit 由
+   * {@link resolveControlValue} 的判别联合表达，调用点根本不会进到 write——否则「传 null 表示
+   * 不发」和「传值表示发」又挤回同一个入口，下一个轴照样会忘。
+   */
+  write: (overrides: AgentEngineTurnOverrides, value: string) => void
+}
+
+/**
+ * 控件位 → 存取口。**Record 是全量的（不是 Partial）**。
+ *
+ * 这是本轮反复栽的那类破口的机械闸门：控件闭集加一位而这里没跟上就是**编译红**，
+ * 而不是「界面渲染了这一格、发送时静默丢掉」。同时它把「按 id 写死的分支」收敛成一张表——
+ * 渲染与解析两处都查它，不再各写一串 `if (control.id === …)`。
+ * 审批档的 `write` 单独过一次校验：安全轴不接受来路不明的值。
+ */
+const EngineComposerOverrideAccessors: Record<
+  AgentEngineComposerControlId,
+  EngineComposerOverrideAccessor
+> = {
+  model: {
+    draftKey: 'model',
+    read: (overrides) => overrides.model,
+    write: (overrides, value) => {
+      overrides.model = value
+    },
+  },
+  reasoning: {
+    draftKey: 'reasoningEffort',
+    read: (overrides) => overrides.reasoningEffort,
+    write: (overrides, value) => {
+      overrides.reasoningEffort = value
+    },
+  },
+  approval: {
+    draftKey: 'approvalProfile',
+    read: (overrides) => overrides.approvalProfile,
+    write: (overrides, value) => {
+      overrides.approvalProfile = toApprovalProfile(value)
+    },
+  },
+  personality: {
+    draftKey: 'personality',
+    read: (overrides) => overrides.personality,
+    write: (overrides, value) => {
+      overrides.personality = value
+    },
+  },
+}
+
+/**
+ * 一格控件本轮**要不要发、发什么**。
+ *
+ * 判别联合而不是 `Nullable<string>`：`omit` 是一个有语义的答案（「跟随引擎自己的配置」），
+ * 不是「没算出来」。两者同形就是本轮四条缺陷的共同根。
+ */
+type EngineComposerResolvedValue = { kind: 'omit' } | { kind: 'send'; value: string }
+
+const OmitControlValue: EngineComposerResolvedValue = { kind: 'omit' }
+
+/** 一格被声明为失效的控件在界面上要说什么、显示哪一档。 */
+interface EngineComposerInactiveControl {
+  /** 引擎给的失效原因（renderer 只渲染，不自己编一份）。 */
+  reason: AgentEngineLocalizedText
+  /**
+   * 失效条件解除后会生效的那一档。
+   *
+   * 禁用着仍显示它，而不是让 select 空白——空白看着像控件坏了，而这一格其实只是本轮不生效。
+   */
+  displayValue: Nullable<string>
+}
+
+/**
+ * 引擎会话本轮**真正生效**的输入区选择。
+ *
+ * 渲染读它、发送读它，因此「界面显示 ultra、请求发 ultra」是同一个事实，不可能分家。
+ */
+interface EngineComposerSelection {
+  /** 引擎目录里当前生效的模型；目录不可用时缺席（此时模型与推理档两格整格不渲染）。 */
+  activeModel: LooseOptional<AgentEngineModelOption>
+  /**
+   * 逐格钳制后的覆盖项（不含 `goalMode`：那是逐条消息的档，由发送侧合上）。
+   *
+   * 钳制规则：取值不在所选模型/声明的取值域内 → 回落到该处声明的初始态；控件在所选模型上
+   * 不支持、或被声明为本轮失效 → 整格缺席（不发一个引擎读不到的字段）。
+   */
+  overrides: AgentEngineTurnOverrides
+  /** 本轮被声明为失效的控件位（界面禁用 + 说明原因；覆盖项里整格缺席）。 */
+  inactiveControls: Partial<Record<AgentEngineComposerControlId, EngineComposerInactiveControl>>
+}
+
+interface EngineComposerSurfaceInput {
+  /**
+   * 会话绑定的引擎 id（**声明身份，同步可得**）。
+   *
+   * 声明还没到（甚至启用门关着）时它也在，因此摘要按钮总能说出「这条会话归谁」而不是回落到
+   * 组件库那句做不到的「选择模型 / 自动」。刻意不在这里放一张 `id → 显示名` 的本地映射：
+   * 那正是「抄一份闭集，它不跟着注册表长」，新增引擎会在这一行悄悄显示成另一个引擎的名字
+   * （与 `EngineReadinessCard` 的同款判据一致）。
+   */
+  engineId: AgentEngineId
+  state: EngineComposerCapabilitiesState
+  draftOverrides: ComposerEngineOverridesState
+  /**
+   * 本轮目标模式开着没有。
+   *
+   * 进入解析器是因为它决定**别的格子还生不生效**（`inactiveWhen: 'goal-mode'`）：
+   * 渲染与发送必须按同一个 goalMode 算，否则又是「界面禁着、请求照发」。
+   */
+  goalMode: boolean
+  /** 界面语言：声明里的多语文案按它取一格（main 不往 renderer 塞成品单语文案）。 */
+  locale: AppLocale
+  disabled: boolean
+  onOverrideChange: (id: keyof ComposerEngineOverridesState, value: string) => void
+}
+
+/** 渲染期内部形状：入参 + 已到达的声明 + 已解析出的本轮生效选择。 */
+interface EngineComposerRenderInput extends EngineComposerSurfaceInput {
+  ready: EngineComposerCapabilitiesReadyState
+  selection: EngineComposerSelection
+}
+
+export interface EngineComposerSurface {
+  capabilities: ChatComposerCapabilities
+  modelSelector: LooseOptional<ChatComposerModelSelectorControl>
+  /**
+   * 摘要按钮文案（只在模型目录不可用或还没问到时给）：组件库此时回落的「选择模型 / 自动」是一句
+   * 做不到的承诺——点开是空菜单，用户一格都选不了。
+   */
+  modelRunSummary: LooseOptional<ChatComposerModelRunSummary>
+  reasoning: LooseOptional<ChatComposerReasoningControl>
+  /**
+   * 目标模式开关的文案（引擎自报的原生档：claude 的 plan / codex 的 thread goal，两家本轮都只读）。
+   *
+   * 声明没到就缺席，输入区此时按能力位把开关关着——**不拿 Velar 的「目标模式：持续推进直到完成」
+   * 顶替**，那句话与引擎真跑的「本轮只读」语义正好相反。
+   */
+  goalModeCopy: LooseOptional<ChatInputGoalModeCopy>
+  capabilityControls: ChatComposerCapabilityControl[]
+}
+
+/** 当前生效的模型：显式选择优先，否则引擎目录里自报的默认，最后退第一条。 */
+function resolveActiveModel(
+  models: readonly AgentEngineModelOption[],
+  selected: Nullable<string>
+): LooseOptional<AgentEngineModelOption> {
+  if (isPresent(selected)) {
+    const explicit = models.find((model) => model.value === selected)
+    if (explicit) return explicit
+  }
+  return models.find((model) => model.isDefault) ?? models[0]
+}
+
+/** 已到达的声明里的模型目录（还在问 / 问不到都当空目录：两格控件整格不渲染）。 */
+function readCatalogModels(
+  ready: EngineComposerCapabilitiesReadyState
+): readonly AgentEngineModelOption[] {
+  if (ready.catalog.status !== 'resolved') return []
+  return ready.catalog.catalog.available ? ready.catalog.catalog.models : []
+}
+
+/**
+ * 闭集档在当前所选模型上是否该渲染 / 该发送。
+ *
+ * 两条判断都由**声明**驱动，不写 `id === 'personality'`：
+ *  - `modelScoped: false` 的格子是 Velar 自己的轴（审批档），与模型无关，恒放行；
+ *  - `modelScoped: true` 的格子逐模型（codex 的 personality），**问不到模型目录就整格不渲染**
+ *    ——不知道会跑哪个模型却渲染一个可能被静默忽略的档，与「界面显示已选、引擎没读」同罪。
+ */
+function isChoiceControlSupported(
+  active: LooseOptional<AgentEngineModelOption>,
+  control: Extract<AgentEngineComposerControlDeclaration, { kind: 'choice' }>
+): boolean {
+  if (!control.modelScoped) return true
+  if (!active) return false
+  return !active.unsupportedControlIds.includes(control.id)
+}
+
+/**
+ * 声明的初始态 → 本轮取值。这是「未选」唯一被翻译的地方。
+ *
+ * `engine-default` → omit（整格不发，引擎读自己的配置）；`explicit` → 发那个显式值。
+ * 判别联合 + 这一处唯一映射 = 新增一个轴不可能「忘了区分未选与显式值」。
+ */
+function resolveInitialValue(
+  initial: AgentEngineComposerControlInitialValue
+): EngineComposerResolvedValue {
+  switch (initial.kind) {
+    case 'engine-default':
+      return OmitControlValue
+    case 'explicit':
+      return { kind: 'send', value: initial.value }
+    default: {
+      const unknownInitial: never = initial
+      log.warn('未知的控件初始态形态，本轮整格不发', { initial: unknownInitial })
+      return OmitControlValue
+    }
+  }
+}
+
+/**
+ * 草稿取值 + 声明的取值域 → 本轮取值。
+ *
+ * 三条路，顺序固定：显式选了「跟随引擎设置」（`AGENT_ENGINE_DEFAULT_CONTROL_VALUE`）→ `omit`；
+ * 草稿值在取值域内 → 发它；其余（一格没碰 / 草稿值已不在域内，如换模型后旧档失效）→
+ * 回落**声明的初始态**。
+ *
+ * ## 「跟随引擎设置」为什么必须是一个独立取值（两轮各实锤一次）
+ *  - `claude` 的 `ModelInfo` 没有逐模型缺省档，方言如实写 `defaultReasoningEffort: null`，
+ *    而更早的解析器回落 `efforts[0]`——实测就是 `'low'`，于是每一轮 `Claude Code` 都跑在最低推理档
+ *    （`SDK` 文档明写缺省是 `'high'`）；
+ *  - `codex` 的 `model/list` **有** `defaultReasoningEffort`（实测 `low/medium/high`），上一版拿它当
+ *    「草稿为空」时的回落值发出去，于是 `turn/start` 每轮带 `effort:'medium'`，把本机
+ *    `~/.codex/config.toml` 的 `model_reasoning_effort = "xhigh"` 静默顶掉，滑杆还高亮 medium。
+ *
+ * 同一个病：**「用户一格都没碰」被翻译成「显式选了某个值」**。取值带 `velar:` 前缀是因为两家协议里
+ * 这些档都是「引擎自报的非空字符串」，前缀不会与之相撞；它也**不跨 IPC**——这里回 `omit` 值，
+ * 覆盖项里永远不会出现它。
+ */
+function resolveControlValue(
+  draftValue: Nullable<string>,
+  domain: readonly string[],
+  initial: AgentEngineComposerControlInitialValue
+): EngineComposerResolvedValue {
+  if (draftValue === AGENT_ENGINE_DEFAULT_CONTROL_VALUE) return OmitControlValue
+  if (isPresent(draftValue) && domain.includes(draftValue))
+    return { kind: 'send', value: draftValue }
+  const fallback = resolveInitialValue(initial)
+  // 初始态是显式值时它必须落在取值域里；不在就整格不发，绝不硬塞一个引擎不认的值。
+  if (fallback.kind === 'send' && !domain.includes(fallback.value)) return OmitControlValue
+  return fallback
+}
+
+/**
+ * 这一格本轮是否被声明为失效。
+ *
+ * 判决（第四轮 ④）：claude 的审批档在目标模式下到不了 SDK（`permissionMode` 只有一格），
+ * codex 的照常生效。**互斥关系是引擎自己的事实，因此由引擎声明**，这里只做机械匹配——
+ * 一旦在这里写 `if (engineId === 'claude-code')`，下一个引擎的同类互斥就会被静默漏掉。
+ */
+function resolveInactiveControl(
+  inactiveWhen: Nullable<AgentEngineComposerControlInactiveDeclaration>,
+  goalMode: boolean
+): Nullable<AgentEngineComposerControlInactiveDeclaration> {
+  if (!inactiveWhen) return null
+  switch (inactiveWhen.when) {
+    case 'goal-mode':
+      return goalMode ? inactiveWhen : null
+    default: {
+      // 编译期穷尽：失效条件闭集加一种而这里没接线即编译红（不退化成「声明了却一直有效」）。
+      const unknownCondition: never = inactiveWhen.when
+      log.warn('未知的控件失效条件，本轮按一直有效处理', { when: unknownCondition })
+      return null
+    }
+  }
+}
+
+/**
+ * 草稿选择 + 引擎目录 → 本轮生效选择。**纯函数，渲染与发送的唯一权威源。**
+ *
+ * 为什么不在「换模型」那一下把失效取值从草稿里清掉：清掉就丢了用户偏好（切回旧模型时得重挑），
+ * 而钳制既保住粘滞又保证显示等于生效。真正致命的是**只写 model 那一格**——旧模型的 ultra 会
+ * 继续发给不认它的新模型，同时滑杆因为 `findIndex` 落空回落到第一档显示「低」。
+ *
+ * 有两个调用点（渲染装配、发送装配），它们**必须传同一组入参**：已到达的声明 + 草稿覆盖项原样 +
+ * 同一个 goalMode。同一个纯函数 + 同一组入参 = 同一个答案，所以不构成第二份真相；但任何一侧提前
+ * 加工入参（挑字段、先做一次回落、用 draft.goalMode 顶替本次发送的 goalMode）就会立刻退化成
+ * 上一版那种「界面一套、请求一套」。
+ */
+export function resolveEngineComposerSelection(
+  ready: EngineComposerCapabilitiesReadyState,
+  draftOverrides: ComposerEngineOverridesState,
+  goalMode: boolean
+): EngineComposerSelection {
+  const models = readCatalogModels(ready)
+  const activeModel = resolveActiveModel(models, draftOverrides.model)
+  const overrides: AgentEngineTurnOverrides = {}
+  const inactiveControls: EngineComposerSelection['inactiveControls'] = {}
+
+  for (const control of ready.capabilities.controls) {
+    const accessor = EngineComposerOverrideAccessors[control.id]
+    const draftValue = draftOverrides[accessor.draftKey]
+
+    switch (control.kind) {
+      case 'model-catalog': {
+        // 型号一律取目录里那一条的原样值：草稿里可能留着已下架的型号。
+        const value = toNullable(activeModel?.value)
+        if (isPresent(value)) accessor.write(overrides, value)
+        break
+      }
+      case 'reasoning-tier': {
+        const efforts = activeModel?.reasoningEfforts ?? []
+        if (isEmpty(efforts)) break
+        const resolved = resolveControlValue(
+          draftValue,
+          efforts.map((effort) => effort.value),
+          control.initial
+        )
+        if (resolved.kind === 'send') accessor.write(overrides, resolved.value)
+        break
+      }
+      case 'choice': {
+        if (!isChoiceControlSupported(activeModel, control)) break
+        const domain = control.options.map((option) => option.value)
+        const resolved = resolveControlValue(draftValue, domain, control.initial)
+        const inactive = resolveInactiveControl(control.inactiveWhen, goalMode)
+        if (inactive) {
+          // 失效 = 引擎本轮不读它 → 覆盖项整格缺席，界面禁用并说明原因。
+          // 显示值仍给出「条件解除后会生效的那一档」，避免一个空白的 select 看着像坏了。
+          inactiveControls[control.id] = {
+            reason: inactive.reason,
+            displayValue: resolved.kind === 'send' ? resolved.value : null,
+          }
+          break
+        }
+        if (resolved.kind === 'send') accessor.write(overrides, resolved.value)
+        break
+      }
+      default: {
+        // `never` 赋值是编译期穷举咬合：kind 闭集加一种而这里忘了接线 → 当场红，
+        // 不退化成「界面渲染了这一格但发送时整格丢掉」。
+        const unknownKind: never = control
+        log.debug('未知输入区控件形态，本轮不产生覆盖项', { control: unknownKind })
+        break
+      }
+    }
+  }
+
+  return { activeModel, overrides, inactiveControls }
+}
+
+/** 审批档取值域就是沙箱轴两档；任何别的字符串一律不带（安全轴不接受来路不明的值）。 */
+function toApprovalProfile(value: string): AgentEngineTurnOverrides['approvalProfile'] {
+  return value === 'default' || value === 'unattended' ? value : undefined
+}
+
+/**
+ * 声明的初始态派生出的「跟随引擎设置」那一档；`explicit` 初始态没有这一档。
+ *
+ * 刻意由 `initial` 派生而不是让 descriptor 往 `options` 里也写一份：同一档两处定义必漂，
+ * 而「这个轴有没有引擎侧配置可 follow」本来就是 `initial` 在回答的问题。
+ */
+function engineDefaultOption(
+  input: EngineComposerSurfaceInput,
+  initial: AgentEngineComposerControlInitialValue
+): LooseOptional<{ value: string; label: string; description: string }> {
+  if (initial.kind !== 'engine-default') return undefined
+  return {
+    value: AGENT_ENGINE_DEFAULT_CONTROL_VALUE,
+    label: resolveEngineText(input.locale, initial.label),
+    description: resolveEngineText(input.locale, initial.description),
+  }
+}
+
+function buildModelSelector(
+  input: EngineComposerRenderInput,
+  control: AgentEngineComposerControlDeclaration,
+  models: readonly AgentEngineModelOption[],
+  active: AgentEngineModelOption
+): ChatComposerModelSelectorControl {
+  return {
+    label: resolveEngineText(input.locale, control.label),
+    // 段头旁的说明气泡：声明里那句「由引擎自己上报的可选模型」此前全链零消费，用户无从判断这份
+    // 目录是谁给的（Velar 的 provider 目录长得一模一样）。
+    hint: resolveEngineText(input.locale, control.hint),
+    // 目录身份用引擎名而不是 API Provider id——协议注释明写这一格「仅用于界面目录的身份；
+    // 不要求它是已注册的 API Provider」，正是为这种「模型来自外部执行体」的场景留的。
+    provider: input.ready.capabilities.engineId,
+    model: active.value,
+    providers: [
+      {
+        value: input.ready.capabilities.engineId,
+        label: input.ready.capabilities.engineName,
+        defaultModel: active.value,
+        models: models.map((model) => ({
+          value: model.value,
+          label: model.label,
+          description: toOptional(model.description),
+        })),
+      },
+    ],
+    disabled: input.disabled,
+    onChange: (_provider, model) => input.onOverrideChange('model', model),
+  }
+}
+
+function buildReasoningControl(
+  input: EngineComposerRenderInput,
+  control: Extract<AgentEngineComposerControlDeclaration, { kind: 'reasoning-tier' }>,
+  active: AgentEngineModelOption
+): LooseOptional<ChatComposerReasoningControl> {
+  // 所选模型没有推理档轴 = 这一格整格不渲染。塞一份通用档位只会让界面显示「已选 high」
+  // 而引擎那边把它忽略掉。
+  if (isEmpty(active.reasoningEfforts)) return undefined
+  const engineDefault = engineDefaultOption(input, control.initial)
+  // 覆盖项缺席 ⇔ 本轮不发推理档 ⇔ 显示「跟随引擎设置」。这是一个**全函数映射**，所以显示值仍然
+  // 只有一个权威源（共享的选择解析），不是第二份真相。上一版在覆盖项缺席时整格 return undefined，
+  // 于是「没有逐模型缺省档」的引擎（claude）连滑杆都看不到。
+  const value =
+    input.selection.overrides.reasoningEffort ??
+    engineDefault?.value ??
+    active.reasoningEfforts[0].value
+  return {
+    label: resolveEngineText(input.locale, control.label),
+    hint: resolveEngineText(input.locale, control.hint),
+    // 生效值来自共享的选择解析（已按本模型取值域钳制），因此滑杆高亮的档就是本轮真发的档。
+    value,
+    options: [
+      ...(engineDefault
+        ? [
+            {
+              value: engineDefault.value,
+              label: engineDefault.label,
+              // 模型自报的 `defaultReasoningEffort` 只剩这一个用途：**展示提示**。
+              // 它绝不再成为发出去的值（那是第四轮 ② 的缺陷本体），但告诉用户「不选的话这个模型
+              // 通常跑哪档」是真话，也让「跟随引擎设置」不至于像一个信息量为零的空档。
+              description: isPresent(active.defaultReasoningEffort)
+                ? `${engineDefault.description}${translateMessage(
+                    input.locale,
+                    'chat.engineReasoningModelDefaultHint',
+                    { tier: active.defaultReasoningEffort }
+                  )}`
+                : engineDefault.description,
+            },
+          ]
+        : []),
+      ...active.reasoningEfforts.map((effort) => ({
+        value: effort.value,
+        label: effort.label,
+        description: toOptional(effort.description),
+      })),
+    ],
+    disabled: input.disabled,
+    onChange: (next) => input.onOverrideChange('reasoningEffort', next),
+  }
+}
+
+/**
+ * 闭集档 → 声明式 `capabilityControls`。
+ *
+ * 放进模型菜单（`placement: 'model-menu'`）而不是工具条：它们与模型/推理档同属「这一轮怎么跑」，
+ * 分散到两个入口只会让用户找不到。
+ */
+function buildChoiceControl(
+  input: EngineComposerRenderInput,
+  control: Extract<AgentEngineComposerControlDeclaration, { kind: 'choice' }>
+): LooseOptional<ChatComposerCapabilityControl> {
+  if (isEmpty(control.options)) return undefined
+  const accessor = EngineComposerOverrideAccessors[control.id]
+  const engineDefault = engineDefaultOption(input, control.initial)
+  const inactive = input.selection.inactiveControls[control.id]
+  // 显示的就是本轮真发的那一份（已钳制）——不回读草稿。覆盖项缺席 ⇔ 显示「跟随引擎设置」，
+  // 与推理档滑杆同一条全函数映射。失效时显示「条件解除后会生效的那一档」。
+  const value = inactive
+    ? inactive.displayValue ?? engineDefault?.value
+    : accessor.read(input.selection.overrides) ?? engineDefault?.value
+  return {
+    id: `engine:${control.id}`,
+    kind: 'choice',
+    placement: 'model-menu',
+    label: resolveEngineText(input.locale, control.label),
+    // 失效时正文换成引擎给的原因（组件库把当前选中项的 description 提到 title 上，所以失效态
+    // 同时把逐项正文摘掉，让用户看到的是「为什么这一格现在没用」而不是某一档的说明）。
+    description: inactive
+      ? resolveEngineText(input.locale, inactive.reason)
+      : resolveEngineText(input.locale, control.hint),
+    disabled: input.disabled || isPresent(inactive),
+    value: value ?? '',
+    choices: [
+      ...(engineDefault
+        ? [
+            {
+              id: engineDefault.value,
+              label: engineDefault.label,
+              description: inactive ? undefined : engineDefault.description,
+            },
+          ]
+        : []),
+      ...control.options.map((option) => ({
+        id: option.value,
+        label: resolveEngineText(input.locale, option.label),
+        description:
+          inactive || !option.description
+            ? undefined
+            : resolveEngineText(input.locale, option.description),
+      })),
+    ],
+    onChange: (next) => {
+      if (isString(next)) input.onOverrideChange(accessor.draftKey, next)
+    },
+  }
+}
+
+/**
+ * 未知渲染形态的可见占位。
+ *
+ * 判据：静默 `return []` 就是上一版那条破口——声明里有、界面上没有、链路上没有任何日志。
+ * 这里给一格禁用控件 + 一条 warn，让「引擎声明了一个本版本还不会画的控件」当场看得见。
+ */
+function buildUnsupportedControlPlaceholder(
+  input: EngineComposerRenderInput,
+  control: AgentEngineComposerControlDeclaration
+): ChatComposerCapabilityControl {
+  log.warn('引擎声明了本版本尚未实现的输入区控件形态，已落禁用占位', {
+    engineId: input.ready.capabilities.engineId,
+    controlId: control.id,
+    kind: control.kind,
+  })
+  return {
+    id: `engine:${control.id}`,
+    kind: 'toggle',
+    placement: 'model-menu',
+    label: resolveEngineText(input.locale, control.label),
+    description: translateMessage(input.locale, 'chat.engineControlUnsupported'),
+    disabled: true,
+    value: false,
+    onChange: () => undefined,
+  }
+}
+
+/**
+ * 模型目录**还在问 / 问不到**时的可见诊断行。
+ *
+ * 判据两条：
+ *  - `AgentEngineModelCatalog.reason`（未登录 / CLI 起不来 / 协议不给）此前全链零消费——两格按判决
+ *    整格不渲染，界面上却没有任何一处说过为什么；
+ *  - 「还在问」与「问不到」是两句不同的话（第四轮 ⑥）。claude 的目录探测要 spawn 一次 CLI，
+ *    那几秒里上一版断言「模型目录不可用」，几秒后自己变正常——用户看到的是一次假故障。
+ * 不回落本地型号表这条不变；把引擎给的原因如实说出来。
+ */
+function buildModelCatalogNotice(
+  input: EngineComposerRenderInput,
+  catalog: EngineComposerCapabilitiesReadyState['catalog']
+): LooseOptional<ChatComposerCapabilityControl> {
+  const loading = catalog.status === 'loading'
+  if (!loading && catalog.catalog.available) return undefined
+  return {
+    id: 'engine:model-catalog-status',
+    kind: 'toggle',
+    placement: 'model-menu',
+    label: translateMessage(
+      input.locale,
+      loading ? 'chat.engineModelCatalogLoading' : 'chat.engineModelCatalogUnavailable'
+    ),
+    description: loading ? undefined : toOptional(catalog.catalog.reason),
+    disabled: true,
+    value: false,
+    onChange: () => undefined,
+  }
+}
+
+interface DeclaredControls {
+  modelSelector: LooseOptional<ChatComposerModelSelectorControl>
+  reasoning: LooseOptional<ChatComposerReasoningControl>
+  capabilityControls: ChatComposerCapabilityControl[]
+}
+
+/** 按声明的 `kind` 分派到三个既有格子。**这里不许出现按 id 或按 engineId 的分支。** */
+function buildDeclaredControls(input: EngineComposerRenderInput): DeclaredControls {
+  const models = readCatalogModels(input.ready)
+  const active = input.selection.activeModel
+  const result: DeclaredControls = {
+    modelSelector: undefined,
+    reasoning: undefined,
+    capabilityControls: [],
+  }
+
+  for (const control of input.ready.capabilities.controls) {
+    switch (control.kind) {
+      case 'model-catalog': {
+        if (active) result.modelSelector = buildModelSelector(input, control, models, active)
+        else {
+          // 声明了模型格却还没问到 / 问不到目录：整格不渲染的同时把当前状态说出来。
+          const notice = buildModelCatalogNotice(input, input.ready.catalog)
+          if (notice) result.capabilityControls.push(notice)
+        }
+        break
+      }
+      case 'reasoning-tier': {
+        if (active) result.reasoning = buildReasoningControl(input, control, active)
+        break
+      }
+      case 'choice': {
+        if (!isChoiceControlSupported(active, control)) break
+        const choice = buildChoiceControl(input, control)
+        if (choice) result.capabilityControls.push(choice)
+        break
+      }
+      default: {
+        // 编译期穷尽：`kind` 加一种而这里没实现即编译红。运行期（IPC 送来未知字符串）走占位。
+        const exhaustive: never = control
+        result.capabilityControls.push(buildUnsupportedControlPlaceholder(input, exhaustive))
+        break
+      }
+    }
+  }
+
+  return result
+}
+
+/**
+ * 目标模式开关的文案：**引擎声明单源**，声明没有这一格就缺席（开关此时也不渲染）。
+ *
+ * 这里刻意不给任何回落：拿 Velar 的「目标模式：模型会持续推进，直到目标完成」去顶替，正是第三轮
+ * 终验抓到的那条主线缺陷——两个引擎收到的都是「本轮只读」。
+ *
+ * 导出是给**发送前询问卡**用的（`useChatPageComposerDraftQueueSubmission` → `useGoalModePreflight`）：
+ * 开关和询问卡说的必须是同一句话，两处各拼一份就又是两份真相。
+ */
+export function buildEngineGoalModeCopy(
+  state: EngineComposerCapabilitiesState,
+  locale: AppLocale
+): LooseOptional<ChatInputGoalModeCopy> {
+  if (state.status !== 'ready') return undefined
+  const declaration = state.capabilities.goalMode
+  if (!declaration) return undefined
+  return {
+    label: resolveEngineText(locale, declaration.label),
+    hint: resolveEngineText(locale, declaration.hint),
+  }
+}
+
+/**
+ * 摘要按钮文案：只在模型选择器缺席时接管（有目录时组件库自己拼「引擎名 / 型号」就是对的）。
+ *
+ * 副标题按**能力状态**分派并以 `never` 收尾（第四轮 ⑥ 的机械闸门）：
+ * 「还在问」「问不到」「门关着」是三句不同的话，上一版只有「不可用」一句，于是两跳之间的加载态
+ * 被断言成失败态。加一种状态而这里没接线就是编译红。
+ */
+function buildModelRunSummary(
+  input: EngineComposerSurfaceInput,
+  modelSelector: LooseOptional<ChatComposerModelSelectorControl>
+): LooseOptional<ChatComposerModelRunSummary> {
+  if (modelSelector) return undefined
+  const state = input.state
+  // 引擎名要等声明；声明没到就退到 engineId（判据见 `EngineComposerSurfaceInput.engineId`）。
+  const primaryLabel =
+    state.status === 'ready' ? state.capabilities.engineName : input.engineId
+  const secondaryKey = ((): MessageKey => {
+    switch (state.status) {
+      case 'idle':
+        return 'chat.engineComposerGateClosed'
+      case 'loading':
+        return 'chat.engineComposerCapabilitiesLoading'
+      case 'unavailable':
+        return 'chat.engineComposerCapabilitiesUnavailable'
+      case 'ready':
+        return state.catalog.status === 'loading'
+          ? 'chat.engineModelCatalogLoading'
+          : 'chat.engineModelCatalogUnavailable'
+      default: {
+        const unknownStatus: never = state
+        log.warn('未知的引擎能力状态，摘要按钮按不可用渲染', { state: unknownStatus })
+        return 'chat.engineComposerCapabilitiesUnavailable'
+      }
+    }
+  })()
+  return {
+    primaryLabel,
+    secondaryLabel: translateMessage(input.locale, secondaryKey),
+  }
+}
+
+export function buildEngineComposerSurface(
+  input: EngineComposerSurfaceInput
+): EngineComposerSurface {
+  // 声明还没到（或问不到 / 门关着）时**照样返回一个面**：presence 表达的是「这是引擎会话」
+  // （声明身份），不是「声明到了」。上一版把这两件事挤进一个 optional，于是装配层的
+  // `engineComposer ? … : Velar 的 provider 目录` 在门关着的存量引擎会话上落回了一个**可点的**
+  // Velar 模型下拉——选一个型号会把 Velar 的 provider/model 写进一条主进程照旧路由给引擎的会话。
+  if (input.state.status !== 'ready')
+    return {
+      capabilities: EngineSessionChatComposerCapabilities,
+      modelSelector: undefined,
+      modelRunSummary: buildModelRunSummary(input, undefined),
+      reasoning: undefined,
+      goalModeCopy: undefined,
+      capabilityControls: [],
+    }
+
+  const renderInput: EngineComposerRenderInput = {
+    ...input,
+    ready: input.state,
+    selection: resolveEngineComposerSelection(
+      input.state,
+      input.draftOverrides,
+      input.goalMode
+    ),
+  }
+  const declared = buildDeclaredControls(renderInput)
+  return {
+    capabilities: {
+      ...EngineSessionChatComposerCapabilities,
+      goalMode: isPresent(input.state.capabilities.goalMode),
+    },
+    goalModeCopy: buildEngineGoalModeCopy(input.state, input.locale),
+    modelRunSummary: buildModelRunSummary(input, declared.modelSelector),
+    ...declared,
+  }
+}
+
+/**
+ * 输入区选择 → 发送 payload 的引擎覆盖项。
+ *
+ * 只有引擎会话才带这一格：Velar 执行链会话整格缺席（主进程不读它，带上只会让 payload 里多一份
+ * 看着像配置的死数据）。`goalMode` 是逐条消息的档，在这里与会话级选择合上。
+ *
+ * 判据在 `active` 这一格上：**能力声明还没到也要带**。声明要两跳 IPC，而用户完全可能在那之前
+ * 就按下发送——按 `selection` 有没有解析出来判，等于「开着目标模式发出去、引擎那边没开」。
+ * 目标模式怎么落（plan 档 / 线程目标 / 不支持就忽略）是方言的事，中立层只负责如实携带意图。
+ */
+export function buildEngineTurnOverrides(input: {
+  active: boolean
+  selection: Nullable<EngineComposerSelection>
+  goalMode: boolean
+}): AgentEngineTurnOverrides | undefined {
+  if (!input.active) return undefined
+  return { ...(input.selection?.overrides ?? {}), goalMode: input.goalMode }
+}

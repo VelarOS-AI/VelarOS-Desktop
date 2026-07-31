@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import type { BrowserElementSelection, BrowserElementSelectionStep } from '@velaros-ai/browser/core/contracts'
-import { isBlank, isEmpty, optionalWhenLazy, toNullable, truncate } from '@velaros-ai/core'
+import { isBlank, isEmpty, optionalWhenLazy, toNullable, toOptional, truncate } from '@velaros-ai/core'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
@@ -9,6 +9,8 @@ import type {
   RunProfileSelectionId,
 } from '@velaros-ai/core/types'
 import type { ReasoningLevel } from '@velaros-ai/core/types/team'
+
+import type { AgentEngineTurnOverrides } from '@velaros/ipc'
 
 import { useLatest } from '@hooks/generic'
 import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
@@ -32,6 +34,8 @@ interface SubmitComposerDraftInput {
   thinkingDepth: ReasoningLevel
   promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
+  /** 外部引擎会话的本轮覆盖项；Velar 执行链会话恒缺席。 */
+  engineOverrides?: AgentEngineTurnOverrides
   selectedSkillIds: readonly string[]
   virtualPasteReferences: readonly ChatVirtualPasteReference[]
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
@@ -166,6 +170,7 @@ export function useChatComposerSubmission({
       thinkingDepth,
       promptFeatures,
       goalMode,
+      engineOverrides,
       selectedSkillIds,
       virtualPasteReferences,
       agentSurfaceId,
@@ -215,6 +220,7 @@ export function useChatComposerSubmission({
         thinkingDepth,
         promptFeatures,
         goalMode,
+        engineOverrides: toOptional(engineOverrides),
         selectedSkillIds: [...selectedSkillIds],
         agentSurfaceId: toNullable(agentSurfaceId),
         developerContext: toNullable(developerContext),

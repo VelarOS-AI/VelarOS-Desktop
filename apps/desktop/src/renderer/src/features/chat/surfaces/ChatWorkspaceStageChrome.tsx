@@ -49,12 +49,12 @@ import {
   getWorkerThreadStatusLabel,
   resolveWorkerThreadSummaryTone,
 } from '@components/chat/conversation/worker-threads/workerThreadPresentation.pure'
-import {
-  useRendererPreferences,
-  useSystemConfig,
-} from '@hooks/app/provider/AppConfigProvider'
+import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import type { ChatMessage, ChatWorkerThread } from '@hooks/chat'
-import { useChatStore } from '@hooks/chat/runtime/models/chatStore'
+import {
+  useAgentEnginesEnabled,
+  useSessionEngineBinding,
+} from '@hooks/chat/composer/useSessionEngineBinding'
 import { useEventListener } from '@hooks/generic'
 import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
 import {
@@ -66,7 +66,6 @@ import type { ChatWorkspaceStageFileActions } from '@/features/chat/surfaces/cha
 import { EmptyChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { EngineReadinessCard } from '@/features/chat/surfaces/EngineReadinessCard'
 import { isGameModActive, isGameWorkspaceSpace } from '@/features/game/gameModActivation'
-import { useGameToolCardRegistrations } from '@/features/game/gameToolCardChannel'
 import {
   buildWorkspaceStageActionContributions,
   defineShellSidePanelContribution,
@@ -77,7 +76,6 @@ import {
   ShellActionBar,
   type ShellContributionConditionContext,
   type ShellSidePanelContribution,
-  useModToolCardRegistrations,
   useShellIntentPorts,
   useShellModOverview,
 } from '@/features/shell/contributions'
@@ -93,11 +91,6 @@ import styles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
 const LazyChatProjectWorkspaceStage = lazy(async () =>
   import('@/features/chat/surfaces/ChatProjectWorkspaceStage').then((module) => ({
     default: module.ChatProjectWorkspaceStage,
-  }))
-)
-const LazyGameWorkspaceStage = lazy(async () =>
-  import('@/features/game/GameWorkspaceStage').then((module) => ({
-    default: module.GameWorkspaceStage,
   }))
 )
 const LazyChatSkillPreviewPanel = lazy(async () =>
@@ -345,7 +338,6 @@ export function ChatWorkspaceStageChrome({
   workspaceRootPath = null,
 }: ChatWorkspaceStageChromeProps): ReactElement {
   const { debugFeaturesEnabled } = useRendererPreferences()
-  const { advancedRuntime } = useSystemConfig()
   const { t } = useI18n()
   const shellIntentPorts = useShellIntentPorts()
   const [topBarControlsHost, setTopBarControlsHost] = useState<Nullable<HTMLElement>>(null)
@@ -454,21 +446,17 @@ export function ChatWorkspaceStageChrome({
     ]
   )
   const modShellOverview = useShellModOverview()
-  const gameModActive = isGameModActive(modShellOverview)
-  const hasGameStage = gameModActive && isGameWorkspaceSpace(activeWorkspaceSpace)
-  const engineBinding = useChatStore(
-    (state) =>
-      state.chat.folders.find((folder) => folder.memberSessionIds.includes(sessionId))
-        ?.executionBinding ?? null
-  )
-  const hasEngineSession =
-    advancedRuntime.config.agentEnginesEnabled && !!engineBinding
-  const hasProjectStage = !!workspaceRootPath && !hasGameStage && !hasEngineSession
+  // 游戏空间**不再由本组件承载舞台**：它走 ChatGameStageSurface（画面在左、聊天在右，与浏览器
+  // 空间同一形态）。这里只保留「有没有项目区」的判定——游戏空间照样有项目根，但它的主区归
+  // 游戏舞台，不该再开一份项目文件舞台。
+  const isGameSpace = isGameModActive(modShellOverview) && isGameWorkspaceSpace(activeWorkspaceSpace)
+  // 门关着时引擎跑不起来，舞台归回项目区；绑定与门是两个事实，各读一次（见两个 hook 的判决）。
+  const engineBinding = useSessionEngineBinding(sessionId)
+  const hasEngineSession = useAgentEnginesEnabled() && !!engineBinding
+  const hasProjectStage = !!workspaceRootPath && !isGameSpace && !hasEngineSession
   const workspaceStageKey = `${sessionId}:${activeWorkspaceSpace}:${workspaceRootPath ?? 'system'}`
-  // 工具卡走 ToolRenderRegistry（不进三轴注册表），在这里跟着同一份快照同步：mod 启停后
-  // 聊天流里的自定义卡随之出现 / 回落，不需要重启（10.7 缝合的渲染那一半）。
-  useModToolCardRegistrations(modShellOverview)
-  useGameToolCardRegistrations(modShellOverview)
+  // 工具卡（ToolRenderRegistry）的注册**不在这里**：它与布局无关，挂在这层外壳上会让浏览器与
+  // 游戏空间（两者都不套本外壳）拿不到自定义工具卡。现由 ChatPage 统一注册，见那边的注释。
   const modSidePanelContributions = useMemo(
     () => materializeModShellSidePanelContributions(modShellOverview),
     [modShellOverview]
@@ -481,7 +469,6 @@ export function ChatWorkspaceStageChrome({
   const sidePanelConditionContext: ShellContributionConditionContext = {
     space: activeWorkspaceSpace,
     stageVisible:
-      hasGameStage ||
       hasProjectStage ||
       hasSystemFileStage ||
       builtinSidePanelContributions.length > 0,
@@ -663,7 +650,7 @@ export function ChatWorkspaceStageChrome({
     ]
   )
   const hasWorkspaceStage =
-    hasGameStage || hasProjectStage || hasSystemFileStage || workspaceStageAuxiliaryTabs.length > 0
+    hasProjectStage || hasSystemFileStage || workspaceStageAuxiliaryTabs.length > 0
   const hasRequestedWorkspaceStagePath =
     !!requestedWorkspacePath?.trim() || !!requestedSystemWorkspacePath?.trim()
   const workspaceStageHasPendingEditorTabs =
@@ -674,17 +661,10 @@ export function ChatWorkspaceStageChrome({
   const workspaceStageHasVisibleContent =
     workspaceStageHasEditorTabs || workspaceStageHasPendingEditorTabs
   const shouldMountWorkspaceStage =
-    hasGameStage || isWorkspaceStageOpen || activatedWorkspaceStageKey === workspaceStageKey
+    isWorkspaceStageOpen || activatedWorkspaceStageKey === workspaceStageKey
   const contentStyle = optionalWhen(hasWorkspaceStage, {
     '--chat-workspace-rail-width': `${chatRailWidth}px`,
   } as CSSProperties)
-
-  useEffect(() => {
-    if (!hasGameStage) return
-    setActivatedWorkspaceStageKey(workspaceStageKey)
-    setIsWorkspaceStageExpanded(false)
-    setIsWorkspaceStageOpen(true)
-  }, [hasGameStage, workspaceStageKey])
 
   const openWorkspaceStage = useCallback(
     (options: { revealProjectFiles?: boolean } = {}): void => {
@@ -735,11 +715,7 @@ export function ChatWorkspaceStageChrome({
   const chatRail =
     hasEngineSession && engineBinding ? (
       <div className={styles.engineChatRail}>
-        <EngineReadinessCard
-          key={engineBinding.engineId}
-          engineId={engineBinding.engineId}
-          workspaceRoot={engineBinding.workspaceRoot}
-        />
+        <EngineReadinessCard key={engineBinding.engineId} engineId={engineBinding.engineId} />
         {conversationRail}
       </div>
     ) : (
@@ -1068,9 +1044,7 @@ export function ChatWorkspaceStageChrome({
             />
             <div ref={stagePaneRef} className={styles.stagePane}>
               <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
-                {!shouldMountWorkspaceStage ? null : hasGameStage ? (
-                  <LazyGameWorkspaceStage key={workspaceStageKey} sessionId={sessionId} />
-                ) : workspaceRootPath ? (
+                {!shouldMountWorkspaceStage ? null : workspaceRootPath ? (
                   <LazyChatProjectWorkspaceStage
                     key={workspaceStageKey}
                     sessionId={sessionId}

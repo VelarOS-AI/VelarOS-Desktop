@@ -44,6 +44,7 @@ import { createEngineTurnWalStore } from '../../storage/agent/engineTurnWalStore
 import type {
   EngineApprovalKind,
   EngineId,
+  EngineLocalizedText,
   EnginePendingApproval,
   EngineTurnState,
   EngineTurnWalRecord,
@@ -95,6 +96,17 @@ export interface EngineTurnWalStore {
   remove(velarSessionId: string): Promise<void>
 }
 
+/** 文案缺席时的空记录：`Record<AppLocale, string>` 是全量的，不能用 `''` 冒充「某一格没有」。 */
+const EmptyEngineLocalizedText: EngineLocalizedText = { 'zh-CN': '', 'en-US': '' }
+
+/** WAL 里的多语文案：逐语言校验，缺一格就整条判无（半份文案比没有更难排查）。 */
+function parseLocalizedText(value: unknown): Nullable<EngineLocalizedText> {
+  if (!isPlainObject(value)) return null
+  const zh = value['zh-CN']
+  const en = value['en-US']
+  return isString(zh) && isString(en) ? { 'zh-CN': zh, 'en-US': en } : null
+}
+
 function parseApproval(value: unknown): Nullable<EnginePendingApproval> {
   if (!isPlainObject(value)) return null
   const { approvalId, turnSeq, kind, title, detail, payload, requestedAt } = value
@@ -105,8 +117,10 @@ function parseApproval(value: unknown): Nullable<EnginePendingApproval> {
     kind: EngineApprovalKinds.includes(kind as EngineApprovalKind)
       ? (kind as EngineApprovalKind)
       : 'unknown',
-    title: isString(title) ? title : '',
-    detail: isString(detail) ? detail : null,
+    // 确认卡文案是多语记录（判据见 `EnginePendingApproval.title`）。WAL 是磁盘上的不可信输入，
+    // 所以逐语言校验；任何一格不是字符串就整条按「没有文案」处理，不半信半疑地拼一半。
+    title: parseLocalizedText(title) ?? EmptyEngineLocalizedText,
+    detail: parseLocalizedText(detail),
     payload: isPlainObject(payload) ? payload : {},
     requestedAt,
   }

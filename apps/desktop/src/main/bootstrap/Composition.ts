@@ -268,9 +268,11 @@ class MainComposition {
     const modToolProvider = new ModToolProvider()
     const registeredModSegmentIds = new Set<string>()
     agentModRuntime.bindSinks({
-      tools: (tools) => {
-        modToolProvider.setTools(tools)
+      tools: (records) => {
+        // 先落地（会筛掉缺绑定的条目并算出类别归属），再整体重注册 provider。
+        const diagnostics = modToolProvider.setTools(records)
         toolRegistry.registerProvider(modToolProvider)
+        return diagnostics
       },
       promptSegments: (segments) => {
         const nextIds = new Set(segments.map((segment) => segment.id))

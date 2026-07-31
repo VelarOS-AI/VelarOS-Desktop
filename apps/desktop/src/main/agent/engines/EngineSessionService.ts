@@ -32,6 +32,7 @@ import type {
   EngineProbeReport,
   EngineSandboxProfileId,
   EngineStreamItem,
+  EngineTurnOverrides,
   EngineTurnState,
   EngineTurnWalRecord,
 } from './types'
@@ -49,6 +50,13 @@ export interface EngineSessionRunRequest {
   workspaceRoot: string
   /** 省略按 `default` 档（工作区内自动、区外拦）。 */
   sandboxProfile?: EngineSandboxProfileId
+  /**
+   * 输入区控件产生的本轮覆盖项（模型 / 推理档 / 语气 / 目标模式）。
+   *
+   * 会话层**只搬运不解释**：翻译成方言参数是各 dialect 的事（既有判决「方言只做翻译」的反面
+   * 同样成立——会话层不许出现 `permissionMode` / `effort` 这种方言词）。
+   */
+  overrides?: EngineTurnOverrides
   signal: AbortSignal
 }
 
@@ -149,6 +157,7 @@ export class EngineSessionService {
         prompt: request.prompt,
         workspaceRoot: request.workspaceRoot,
         sandboxProfile: request.sandboxProfile ?? 'default',
+        overrides: request.overrides ?? {},
         signal: request.signal,
         onEngineSessionId: async (reportedSessionId) => {
           if (reportedSessionId === persistedEngineSessionId) return

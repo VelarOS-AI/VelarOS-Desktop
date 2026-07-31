@@ -122,6 +122,192 @@ thread/turn 流与实验性审批字段的前置，不是绕过权限的危险�
 出处：[Codex app-server V2 调试流](https://learn.chatgpt.com/docs/developer-commands#codex-debug-app-server-send-message-v2)、
 [command execution approvals](https://learn.chatgpt.com/docs/app-server#command-execution-approvals)。
 
+### 五之二、输入区能力声明（2026-08 落地，核实结果已写进 descriptor）
+
+真机截图抓到 engine 会话的输入区还在显示 Velar 自己的 provider/模型选择器与运行档
+（「AirJelly / Auto 均衡」）——外部引擎一个都不读。判决与形状：
+
+- **正面查表**：引擎在 `EngineDescriptor.composer` 自报输入区能力声明
+  （`controls` = 控件位 + 取值域来源 + 闭集取值；`goalMode` = 目标模式的原生机制）。
+  输入区（`features/chat/hooks/useChatPageComposerSurface/buildEngineComposerSurface.ts`）
+  **查表渲染，禁按 engineId 分派**：那种写法每接一个引擎都要回头改输入区。
+- **反面一次判定**：Velar 专属控件（运行档 / 思考深度 / 纯聊天 / 提示词特性 / 技能 / 手工测试）
+  在引擎会话里一律隐藏，判断写在装配层**一次**，不要求每个引擎各维护一份否决清单。
+- **模型与推理档必须运行时问引擎**，声明里不带取值域：Claude 走
+  `Query.supportedModels()`（逐模型 `supportedEffortLevels`），Codex 走 app-server 的
+  `model/list`（逐模型 `supportedReasoningEfforts`，且协议明写推理档是「模型自报的非空字符串」
+  不是闭集）。取不到即整格不渲染，**不许回落本地型号表**。
+- **目标模式两家机制不同**：Claude = 原生 `permissionMode: 'plan'`（目标正文落
+  `planModeInstructions`）；Codex = 原生 `thread/goal/set`（+ 本轮沙箱降到 `readOnly` 兑现
+  「不落地」承诺，且关掉时必须 `thread/goal/clear`——只 set 不 clear 就是关不掉的目标模式）。
+- **翻译只在方言**：中立层只携带 `EngineTurnOverrides`（model / reasoningEffort / personality /
+  goalMode / goalObjective），`permissionMode` / `effort` / `thread/goal` 这些方言词只出现在
+  各自适配器里。
+- **协议核实结果**（codex-cli 0.146.0 的 `codex app-server generate-json-schema` +
+  `@anthropic-ai/claude-agent-sdk` 的 `sdk.d.ts`）：`thread/start` / `thread/resume` /
+  `turn/start` 三处 params **都没有** `runtimeWorkspaceRoots` 字段——此前三处各传了一个，
+  写它的人以为多绑了可写根，实际一个都没绑（已删除，可写根走 `sandboxPolicy.writableRoots`）。
+- **仍未核实、因此刻意不声明**：codex `config` 自由对象能不能塞 `model_reasoning_effort`。
+  没实测就不进声明面（反向的 code-standard §2.10：没接就不许声称）。
+
+### 五之三、第二轮补齐（对抗校验抓出的四条，别再退回去）
+
+第一版「声明驱动」只做了一半，四处退化都被真机/校验抓到，四条判决因此固化：
+
+1. **按 `kind` 分派，不按 `id` 分派**。第一版写的是 `if (control.id !== 'personality') return []`
+   ——两个引擎都声明了的审批档因此静默消失，且此后任何新控件位都会**无诊断地不渲染**。
+   现在控件声明是按 `kind` 判别的联合（`model-catalog` / `reasoning-tier` / `choice`），
+   渲染器的 `switch` 带 `never` 收尾（加一种形态不实现即编译红），运行期收到未知 `kind`
+   则落一格**可见的**禁用占位 + 一条 warn。原来的 `source` 轴已删：形态本身就决定取值域从哪来，
+   同一件事两个字段必漂。
+2. **能力是逐模型的，不是逐引擎的**。Codex 的 `model/list` 逐模型上报 `supportsPersonality`
+   （实测默认模型 gpt-5.6-sol 为 false，只有 gpt-5.5 及更早为 true），第一版把这一格丢了，
+   于是默认模型上渲染了一个引擎读不到的「语气」选择器。两个字段固化这条：
+   `EngineModelOption.unsupportedControlIds`（这个模型不支持哪些闭集控件）与
+   `EngineComposerChoiceControl.modelScoped`（这一格是否逐模型；为真时**问不到模型目录就整格
+   不渲染**——不知道跑哪个模型却给一个可能被静默忽略的档，与「显示已选、实际没生效」同罪）。
+3. **显示的档必须等于真跑的档**。换模型只写 `model` 那一格时，旧模型的推理档会继续发给新模型，
+   而滑杆因取值不在新取值域里回落到第一档显示「低」。现在生效选择由
+   `resolveEngineComposerSelection`（纯函数）按所选模型的取值域**逐格钳制一次**，
+   渲染与所有发送路径（直发 / 队列 / 目标续跑 / 转交种子）读同一份。刻意**不**在换模型时清空
+   草稿：钳制既保住「切回旧模型时旧选择还在」的粘滞，又保证显示等于生效。
+4. **审批档接通了，不再是「声明了但不渲染」**。`EngineTurnOverrides.approvalProfile` 复用
+   Velar 沙箱轴的两档，协调器把它落到 `EngineSessionRunRequest.sandboxProfile`（方言唯一读的
+   那一格），因此全链只有一个安全权威源。此前该字段无人传、恒 `default`，claude 侧
+   `resolvePermissionMode` 因此恒 `acceptEdits`——引擎会话默认自动批准落盘且界面上没有开关。
+
+### 五之四、引擎会话里必须让位的 Velar 机制（清单，新增机制照此判）
+
+判据一句：**这条机制的权威在 Velar 执行链里，引擎不读它，就不许出现在引擎会话的界面上**。
+
+| Velar 机制 | 处理 | 理由 |
+| --- | --- | --- |
+| 方案模式（`proposal` 提示词特性的自动注入） | 引擎会话**不注入** | 引擎只搬 `engineOverrides`，`promptFeatures` 一律不读；而注入它会把 `goalMode` 强制打成 false，于是唯一被引擎原生支持的目标模式被一个引擎不读的模式静默顶掉，输入区开关却仍显示开启（P0，真机形态：用户以为「先出方案不动手」，文件已被改） |
+| 目标模式发送前询问卡 | 按引擎声明判；声明没到先不问 | 输入区里没有这个开关时弹「要不要开目标模式」= 问一个不存在的档 |
+| 上下文用量仪表 | 整格不注入 | 百分比拿 Velar 选中模型的窗口算 Velar 侧转录，引擎自管上下文与压缩。**别指望「没数据自然隐身」**：icon 档传 `includeEmpty: true`，usage 永不为空，零消息会话上也会常驻一个恒 0% 的仪表 |
+| 运行档 / 思考深度 / 纯聊天 / 技能 / 手工测试 / 附件 | 能力位关掉 | 引擎一个都不读 |
+| 输入区首帧 | 按 `executionBinding`（同步可得）先关掉 Velar 专属控件 | 等能力声明（两跳 IPC）才关 = 每次打开/切换引擎会话都先闪一帧完整的 Velar 输入区 |
+
+### 五之五、第三轮终验的六条（文案与语义单源，别再退回去）
+
+前两轮把「渲染哪些格」交给了声明，**文案与语义仍是 Velar 自己编的**——引擎声明的 label/hint 被
+IPC 一路带到 renderer 然后丢掉。六条判决因此固化：
+
+1. **控件的显示文案与语义说明由引擎声明单源，renderer 只负责渲染**。声明侧的形态是
+   **每种语言一份**（`EngineLocalizedText` = `Record<AppLocale, string>`，IPC 镜像
+   `AgentEngineLocalizedText`）：既不许 main 往 renderer 塞成品单语文案（en-US 界面里混中文），
+   也不许 main 传 renderer 的 i18n **键**——那要求消息表为每个引擎各补一份键，等于「新接一个
+   引擎要回头改 renderer」。**声明缺失时不许拿 Velar 文案顶替**：如实显示引擎给的，或者这一格
+   不渲染。
+2. **目标模式的 label/hint 必须落到全部三处**：「+」菜单开关、活动 chip、发送前询问卡。询问卡的
+   卡壳（「开启『X』？」）是 Velar 界面文案走键 + 参数，模式名与正文来自声明。两家的声明已改成
+   如实描述本轮**只读**，并写明这个开关是**粘的**（claude 每轮重算 `permissionMode`，Velar 侧
+   「批准后下轮自动退出」在引擎侧不存在）。此前显示的是 Velar 的「模型会持续推进，直到目标
+   完成」——与引擎收到的「只读」语义正好相反。
+3. **同一标签不许对应两种行为**。审批档的取值 id 仍是 Velar 沙箱轴两档（安全轴单源，方言各自
+   翻译），但**文案逐引擎写**：claude 的 `unattended` = `permissionMode:'dontAsk'`（不弹卡且未
+   预批准即拒，本链路一条预批准规则都没配 → 连工作区内编辑一起拒），codex 的 = `never` + 沙箱
+   仍 workspace-write（工作区内照常写、越界失败）。改方言映射必须同批改那份文案。
+4. **「跟随引擎缺省」与「显式选最低档」是两个取值**。`ModelInfo` 没有逐模型缺省档字段，claude
+   方言因此如实上报 `defaultReasoningEffort: null`；消费侧**不许回落 `efforts[0]`**（实测
+   `'low'`，而 SDK 缺省是 `'high'`）。滑杆最左一档是 `EngineDefaultReasoningEffortValue`，
+   含义是「本轮不发 effort」，覆盖项整格缺席。
+5. **绑定与启用门是两个事实，不许合并；门关着时输入区当场禁用并说明原因**。上一版输入区只看
+   绑定、顶栏/舞台看两个，于是关掉开关后存量引擎会话拿到一个什么控件都没有的输入区、按发送才
+   抛「未启用」。修法**不是**把门合进 `useSessionEngineBinding`——绑定的权威是 `folders.json`，
+   主进程的发送路由只读它，门关着它照旧路由给引擎协调器；把门合进去等于让选择器说谎（界面给
+   一套 Velar 控件，发送照样抛）。现在门有自己的读法（`useAgentEnginesEnabled`，聊天各面不再
+   内联 `advancedRuntime.config.agentEnginesEnabled`），门关着时：Velar 控件照样让位、引擎能力
+   那一跳不发、输入区禁用且 placeholder 说明「到设置→系统重新开启」。
+6. **`engineId` 变化即清空能力状态**。这个 hook 不按 sessionId 重挂，不清就会用上一个引擎的
+   声明与型号目录渲染，且那段窗口里的自动发送（排队草稿抽干 / 转交种子 autorun）会把上一个
+   引擎的 model id 发给新引擎。
+
+组件库（`@velaros-ai/ui/conversation/composer`）为此新增三格可选协议，都是「宿主能给出比包内
+回落更真的一份时才传」：`ChatInputExecutionControl.goalModeCopy`、
+`ChatComposerModelSelectorControl.hint`（模型段头说明）、`ChatComposerControl.modelRunSummary`
+（目录问不到时接管摘要按钮，替掉做不到的「选择模型 / 自动」）。同批把三处**声明了却从不渲染**的
+文案接上：闭集档的选项正文（`ChatComposerCapabilityControl.choices[].description`）、动态档位的
+逐档说明（`ComposerTierSliderOption.description`）、模型目录不可用的原因
+（`AgentEngineModelCatalog.reason` → 模型菜单里一行可见的禁用诊断）。
+
+### 五之六、第四轮终验：一条判据、三种病灶（**用类型钉，不写第二轮 if 补丁**）
+
+第四轮抓出的六条里有四条是同一条判据的重复例：
+
+> 「**未知 / 未选**」与「**显式选了某个值**」被挤进同一个取值来表达。
+
+三种病灶形态与各自的**类型闸门**（新接引擎时靠 typecheck 机械拦截，不靠评审记性）：
+
+1. **sentinel 取值 → 判别联合的「初始态」**。凡「引擎自己有一份配置」的轴（推理档 / 语气 /
+   未来同类），声明必须给
+   `EngineComposerControlInitialValue = { kind:'engine-default'; label; description } | { kind:'explicit'; value }`。
+   `engine-default` 语义 = 本轮**整格不发**该字段，且它**就是初始态**；取值域里因此多一格显式的
+   「跟随引擎设置」（值 = `ENGINE_DEFAULT_CONTROL_VALUE`，由 `initial` 派生，不写进 `options`）。
+   `explicit` 留给「引擎没有可 follow 的配置面」的轴（审批档 = 安全轴，fail-closed 要显式）。
+   旧的 `defaultValue: Nullable<string>` 已删除——它表达不出这两种意图的差别。
+   - 修掉的两例：codex 推理档草稿为空时回落 `model/list` 的 `defaultReasoningEffort`
+     （**模型缺省**，实测 low/medium/high），每轮显式发 `effort:'medium'`，把
+     `~/.codex/config.toml` 的 `model_reasoning_effort = "xhigh"` 静默顶掉；codex 语气档把协议的
+     显式值 `none` 标成「默认」当 defaultValue，三处 RPC 每轮都发 `personality:'none'`，
+     `personality = "pragmatic"` 从第一轮起失效。
+   - `defaultReasoningEffort` 现在只剩**展示提示**（「跟随引擎设置（当前模型通常为 medium）」），
+     绝不再成为发出去的值。
+   - 解析侧同批换成判别联合：`EngineComposerResolvedValue = { kind:'omit' } | { kind:'send'; value }`，
+     accessor 的 `write` 只收 `string`——「不发」根本进不到写入口。
+2. **判别联合取代 `X | null`**。凡「异步问来的东西」不许用 `null` 兼职表达「还在问」与「问不到」。
+   `EngineComposerCapabilitiesState` = `idle | loading | unavailable | ready`，
+   目录另有 `loading | resolved`；渲染层走穷尽 switch（`const unknown: never = …` 收尾）。
+   修掉的是：claude 的 `listModels` 会 spawn 一次 CLI，那几秒里目录为 null，界面断言
+   「Claude Code / 模型目录不可用」，几秒后自己变正常——一次假故障。
+   同批给失败结果加 **60 秒负缓存**（`ModelCatalogFailureTtlMs`）：此前失败一律不缓存，未登录的
+   引擎会话**每次挂载输入区都重 spawn 一次 CLI 探针**（延迟 + 持续发热）。
+3. **单语文案禁入 = 改字段类型**。`EngineSetupGuidance` 与 `EnginePendingApproval` 的 title /
+   description / commands[].label / nextSteps / detail 全部从 `string` 改成 `EngineLocalizedText`
+   （IPC 镜像同批）。同时把 `setup` 从 `EngineConnectorDefinition` **结构性删除**
+   （`Omit<CliConnectorDefinition, 'toolName' | 'setup'>`），引擎的引导改走
+   `EngineDescriptor.setup`：CLI 连接器那一份引导是给 **agent** 看的（gh / lark-cli / gog 把它塞进
+   工具结果让模型自愈），单语在那里是对的；引擎那一份直通就绪卡，必须多语。两个消费者答案相反，
+   所以不共用一格，且旧格删掉后**没有第二处可写**。
+   确认卡的语言由 `EngineExecutionCoordinator` 按会话最近一次发送的 `ChatSendRequest.locale`
+   解析（语言是展示事实不是执行事实，刻意不进 WAL）。
+
+另外两条：
+
+4. **输入区的执行体分派按「声明身份」，不按「声明到没到」**（P1）。
+   `buildChatPageComposerControl` 的入参从可选的 `engineComposer` 换成**必填判别联合**
+   `ChatComposerExecutorProjection = { kind:'velar' } | { kind:'engine'; surface; gateClosedNotice }`。
+   `buildEngineComposerSurface` 因此对**任何**引擎会话都产出一个面（声明没到时是 fail-closed 的空
+   面）。修掉的是：关掉引擎启用门后停在存量 codex 会话上，能力那一跳不发 → 旧代码回落 Velar 的
+   provider/模型下拉，而它**是可点的**，选一个型号会把 Velar 的 provider/model 写进一条主进程
+   照旧路由给引擎协调器的会话；门开着时也会每次闪一帧 Velar 输入区。
+5. **控件间的互斥由引擎声明，renderer 不写 if**（P2）。新增
+   `EngineComposerChoiceControl.inactiveWhen: Nullable<{ when:'goal-mode'; reason }>`（**必填**，
+   与 `modelScoped` 同一个理由：新增闭集控件必须当场表态）。claude 的审批档声明
+   `goal-mode` 失效——SDK 的 `permissionMode` 只有一格，`plan` 与 `dontAsk` 不可能同时成立；
+   codex 的目标模式只把沙箱降到 `readOnly`、`approvalPolicy` 照常传，因此**不**声明失效。
+   渲染成禁用 + 引擎给的原因，覆盖项整格不发。
+   **否决**「把 plan 与 dontAsk 真正组合起来生效」：plan 档本来就只读，再叠一层「未预批准即拒」
+   会把 plan 档合法的 Read/Grep 一起拒掉，得到一个连文件都读不了的方案模式，比现状更坏。
+   `goalMode` 因此进入 `resolveEngineComposerSelection` 的入参（它决定别的格子还生不生效），
+   三个发送入口各按自己的 goalMode 现算，不共用一份按草稿算的缓存。
+
+**登记的欠账**（本批刻意不做，理由写在这里以免下一轮当新发现重报）：
+
+- **模型轴仍是「Velar 替引擎钉一个值」**。claude 的 `ModelInfo` 没有任何缺省标记（方言只能全写
+  `isDefault: false`），于是 `resolveActiveModel` 退到 `models[0]` 并把它发出去。改成 omit 会让
+  「显示的型号 = 真跑的型号」这条不再成立（界面显示 models[0]、引擎跑自己的缺省）。要两头都真，
+  得让模型选择器接受一格 `velar:engine-default` 的合成条目，同时保住推理档/语气的取值域仍可解析
+  ——那是组件库侧的改动，另起一批。
+- **方言的 `notice` 事件（`engine-reattach-fail-closed` / `engine-goal-mode-unavailable` /
+  `engine-usage`）在 renderer 侧被 `applyNoticeToSession` 的 `default` 分支整条丢弃**，从来没有
+  显示给用户过。所以它们不属于「英文界面里的中文」，而是死文案 + 一条没接的诊断通道；
+  reattach 那句「请重新发送」的信息已由协调器的 `aborted` 终态帧送达。要不要给引擎 notice 接一条
+  可见通道，另议。
+- **main 侧运行态终态文案整族是中文单语**（`'运行已中止。'` / `'外部引擎恢复失败。'` /
+  AppError 消息）。引擎只是其中一员，本批只收口了「引擎产品词汇」那一类（确认卡 + 就绪卡）；
+  整族要做就整族做。
+
 ## 六、执行链路
 
 ```

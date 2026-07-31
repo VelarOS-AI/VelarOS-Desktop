@@ -16,7 +16,7 @@
  * 别把 `ChatSessionPaneCapabilities` 摊平成扁平总线（那正是 `UseChatReturn` 51 成员的老路，§4.1）。
  */
 import { type ReactElement, type ReactNode, type RefObject, useMemo } from 'react'
-import { optionalWhen } from '@velaros-ai/core'
+import { isPresent, optionalWhen, optionalWhenLazy } from '@velaros-ai/core'
 import type {
   ChatSuggestionItem,
   UserActionCard,
@@ -35,6 +35,7 @@ import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityS
 import type { WorkspaceSessionControlProps } from '@components/business/workspace/workspaceSessionControl.shared'
 import { ChatContextUsageIndicator } from '@components/chat/ChatContextUsageIndicator'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
+import { useSessionEngineBinding } from '@hooks/chat/composer/useSessionEngineBinding'
 import type { ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
 import { createLiveChatToolRenderCapabilities } from '@hooks/chat/toolRender/createLiveChatToolRenderCapabilities'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
@@ -145,11 +146,19 @@ export function ChatSessionPaneSurface({
   // 不要在 transcript 绘制后再 lazy/双 RAF 挂载：workspace chrome 的 Suspense 切换会重挂
   // ChatPane，进而重跑延迟流程，并在 dev 下形成数秒 composer 模块瀑布。
   // pass-5：ChatComposer 不再硬编上下文用量指示器（读会话运行态，宿主耦合），改由宿主经插槽注入。
+  //
+  // 外部引擎会话**整格不注入**：这个仪表是 Velar 上下文治理的投影——百分比拿 Velar 选中模型的
+  // 上下文窗口去算 Velar 侧转录，而引擎自管上下文与压缩（Velar 侧 turnContexts /
+  // lastContextUsageEstimate 恒空）。指望它「自然隐身」不成立：icon 档传的是 includeEmpty:true，
+  // usage 永不为 null，于是零消息的引擎会话上也常驻一个恒 0% 的仪表 + 一条无意义的 tooltip。
+  const engineBinding = useSessionEngineBinding(sessionId)
   const composerControlWithChrome: ChatComposerControl = {
     ...composerControl,
     slots: {
       ...composerControl.slots,
-      contextUsageIndicator: <ChatContextUsageIndicator variant="icon" />,
+      contextUsageIndicator: optionalWhenLazy(!isPresent(engineBinding), () => (
+        <ChatContextUsageIndicator variant="icon" />
+      )),
     },
   }
   const composer = (

@@ -136,7 +136,9 @@ import type {
   SystemSetAppResourcePluginEnabledRequest,
 } from './contracts'
 import type {
+  AgentEngineComposerCapabilities,
   AgentEngineId,
+  AgentEngineModelCatalog,
   AgentEngineProbeReport,
 } from './desktopAgentEngineContracts'
 import type {
@@ -293,6 +295,13 @@ import type {
 
 export interface RendererIpcMethodTable {
   probeAgentEngine: (engineId: AgentEngineId) => Promise<Result<AgentEngineProbeReport>>
+  readAgentEngineComposerCapabilities: (
+    engineId: AgentEngineId
+  ) => Promise<Result<AgentEngineComposerCapabilities>>
+  listAgentEngineModels: (
+    engineId: AgentEngineId,
+    refresh?: boolean
+  ) => Promise<Result<AgentEngineModelCatalog>>
   getVersion: () => Promise<string>
   getUpdateState: () => Promise<Result<DesktopUpdateState>>
   checkForUpdates: () => Promise<Result<DesktopUpdateState>>
@@ -955,7 +964,11 @@ export interface RendererIpcApi {
     | 'terminateBackgroundTask'
     | 'terminateSessionBackgroundTasks'
   > & {
-    agentEngine: RendererIpcMethodPick<'probeAgentEngine'>
+    agentEngine: RendererIpcMethodPick<
+      | 'probeAgentEngine'
+      | 'readAgentEngineComposerCapabilities'
+      | 'listAgentEngineModels'
+    >
     externalAgent: RendererIpcMethodPick<
       | 'getExternalAgentBridgeStatus'
       | 'startExternalAgentBridgePairing'

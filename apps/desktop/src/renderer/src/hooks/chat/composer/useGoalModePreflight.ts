@@ -10,9 +10,23 @@ interface ResolveGoalModeInput {
   goalMode: boolean
 }
 
+/**
+ * 询问卡的文案覆盖（外部引擎会话用引擎自报的那一份）。
+ *
+ * 判据：包内文案描述的是 **Velar** 的目标模式（「不会按时间或步骤上限提前停下，可能运行很久
+ * 并消耗大量 token 和费用」）。引擎会话里这句话是反的——两家的原生档本轮都只读，用户按下
+ * 「确认」得到的是一轮只读规划。声明有 label/hint 时就用它们，没有就不覆盖。
+ */
+interface GoalModePreflightCopy {
+  label: string
+  hint: string
+}
+
 interface UseGoalModePreflightOptions {
   enabled?: boolean
   locale: AppLocale
+  /** 缺席 = 用 Velar 自己的文案（Velar 执行链会话）。 */
+  copy?: LooseOptional<GoalModePreflightCopy>
   scopeKey?: LooseOptional<string>
 }
 
@@ -34,12 +48,18 @@ interface UseGoalModePreflightResult {
   resolveGoalModeBeforeSend: (input: ResolveGoalModeInput) => Promise<boolean>
 }
 
-function buildGoalModePreflightCard(locale: AppLocale): UserActionCard {
+function buildGoalModePreflightCard(
+  locale: AppLocale,
+  copy: LooseOptional<GoalModePreflightCopy>
+): UserActionCard {
   const createdAt = Date.now()
+  // 卡壳（「开启『X』？」「已开启 X」）是 Velar 的界面文案，走键 + 参数；参数与正文来自声明方。
   return {
     id: `goal-mode-preflight-${createdAt}`,
-    title: translateMessage(locale, 'chat.goalModePreflightTitle'),
-    description: translateMessage(locale, 'chat.goalModePreflightDescription'),
+    title: copy
+      ? translateMessage(locale, 'chat.engineGoalModePreflightTitle', { mode: copy.label })
+      : translateMessage(locale, 'chat.goalModePreflightTitle'),
+    description: copy?.hint ?? translateMessage(locale, 'chat.goalModePreflightDescription'),
     tone: 'warning',
     icon: 'target',
     blocking: true,
@@ -48,8 +68,13 @@ function buildGoalModePreflightCard(locale: AppLocale): UserActionCard {
       {
         kind: 'acknowledge',
         label: translateMessage(locale, 'chat.goalModePreflightEnable'),
-        completedLabel: translateMessage(locale, 'chat.goalModePreflightEnabled'),
-        completedDescription: translateMessage(locale, 'chat.goalModePreflightEnabledDescription'),
+        completedLabel: copy
+          ? translateMessage(locale, 'chat.engineGoalModePreflightEnabled', {
+              mode: copy.label,
+            })
+          : translateMessage(locale, 'chat.goalModePreflightEnabled'),
+        completedDescription:
+          copy?.hint ?? translateMessage(locale, 'chat.goalModePreflightEnabledDescription'),
         icon: 'confirm',
         disableAfterClick: true,
       },
@@ -66,6 +91,7 @@ function buildGoalModePreflightCard(locale: AppLocale): UserActionCard {
 export function useGoalModePreflight({
   enabled = true,
   locale,
+  copy,
   scopeKey = 'session',
 }: UseGoalModePreflightOptions): UseGoalModePreflightResult {
   const activeScopeKey = scopeKey?.trim() || 'session'
@@ -96,7 +122,7 @@ export function useGoalModePreflight({
 
       finishPending(false)
 
-      const card = buildGoalModePreflightCard(locale)
+      const card = buildGoalModePreflightCard(locale, copy)
       setCardState({ scopeKey: activeScopeKey, card })
 
       const enableGoalMode = await new Promise<boolean>((resolve) => {

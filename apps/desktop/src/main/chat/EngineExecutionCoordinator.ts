@@ -4,6 +4,7 @@
 import { toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type {
+  AppLocale,
   ChatFolderRegistryEntry,
   ExecutionHasPendingInteractionResult,
   ExecutionResolveConfirmationRequest,
@@ -12,11 +13,16 @@ import { ChatRuntimeEvents } from '@velaros-ai/core/types'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type { BrowserWindow } from 'electron'
 
+import { resolveEngineLocalizedText } from '../agent/engines/engineLocalizedText'
 import {
   type EngineSessionService,
   getEngineSessionService,
 } from '../agent/engines/EngineSessionService'
-import type { EngineStreamItem } from '../agent/engines/types'
+import type {
+  EngineLocalizedText,
+  EngineStreamItem,
+  EngineTurnOverrides,
+} from '../agent/engines/types'
 
 import type { ChatStreamBridge } from './StreamBridge'
 
@@ -56,9 +62,26 @@ export async function convergeDisabledEngineRuntime(
   }
 }
 
+/**
+ * 确认卡文案的兜底语言。
+ *
+ * 只在「这条会话从没跑过一轮就来问挂起审批」时用到（headless 探针、重启后的孤儿轮）。与
+ * `SystemService` 的同类缺省一致，不另立第二个缺省。
+ */
+const DefaultEngineLocale: AppLocale = 'zh-CN'
+
 export class EngineExecutionCoordinator {
   private readonly activeRuns = new Map<string, ActiveEngineRun>()
   private readonly reattachingSessions = new Set<string>()
+  /**
+   * 每条会话最近一次发送时的界面语言。
+   *
+   * 判据：确认卡的标题/正文是**引擎声明的多语文案**（`EnginePendingApproval.title`），落成一句话
+   * 需要一个 locale，而 `pendingInteraction` / `resolveConfirmation` 这些查询入口手上没有请求语言。
+   * 语言是**展示事实**不是执行事实，所以刻意不进 WAL：重启后按缺省语言渲染一条本来就已经
+   * fail-closed 的孤儿卡，比给 WAL 加一格永远要迁移的字段便宜。
+   */
+  private readonly localesBySession = new Map<string, AppLocale>()
 
   constructor(
     private readonly service: EngineSessionService = getEngineSessionService(),
@@ -72,12 +95,18 @@ export class EngineExecutionCoordinator {
       sessionId: string
       binding: EngineExecutionBinding
       prompt: string
+      /** 输入区控件产生的本轮覆盖项；协调器只搬运，翻译在方言。 */
+      overrides: EngineTurnOverrides
+      /** 本次发送的界面语言；确认卡按它把引擎声明的多语文案落成一句话。 */
+      locale: AppLocale
     }
   ): Promise<void> {
     if (!this.isEnabled())
       throw new AppError('UNAVAILABLE', '外部 Agent 引擎当前未启用。')
     if (this.activeRuns.has(input.sessionId))
       throw new AppError('CONFLICT', '该引擎会话已有一轮在执行。')
+
+    this.localesBySession.set(input.sessionId, input.locale)
 
     const abortController = new AbortController()
     const bridge = this.requireStreamBridge(window, input.sessionId)
@@ -168,7 +197,7 @@ export class EngineExecutionCoordinator {
       interaction: {
         kind: 'confirmation',
         executionId: sessionId,
-        message: this.approvalMessage(approval.title, approval.detail),
+        message: this.approvalMessage(sessionId, approval.title, approval.detail),
       },
     }
   }
@@ -227,6 +256,8 @@ export class EngineExecutionCoordinator {
     await Promise.allSettled(
       [...sessionIds].map((sessionId) => this.service.release(sessionId))
     )
+    // 展示语言随会话一起收场：门再打开时会由下一次发送重新写入。
+    for (const sessionId of sessionIds) this.localesBySession.delete(sessionId)
   }
 
   private async consumeRun(
@@ -235,6 +266,7 @@ export class EngineExecutionCoordinator {
       sessionId: string
       binding: EngineExecutionBinding
       prompt: string
+      overrides: EngineTurnOverrides
     },
     abortController: AbortController
   ): Promise<void> {
@@ -245,6 +277,11 @@ export class EngineExecutionCoordinator {
         engineId: input.binding.engineId,
         prompt: input.prompt,
         workspaceRoot: input.binding.workspaceRoot,
+        // 审批档：输入区选的那一格**落到唯一的安全轴**（方言只读 `sandboxProfile`）。
+        // 不在 overrides 里再留一份让方言自己去读——安全轴两个权威源的后果就是
+        // 「界面显示按需询问、实际跑的是不问」。缺席即 `default`（弹原生确认卡）。
+        sandboxProfile: input.overrides.approvalProfile ?? 'default',
+        overrides: input.overrides,
         signal: abortController.signal,
       })) {
         this.bridgeItem(bridge, input.sessionId, item)
@@ -324,7 +361,7 @@ export class EngineExecutionCoordinator {
       bridge.handleExecutionState(
         ChatRuntimeEvents.awaitingConfirmation(
           sessionId,
-          this.approvalMessage(item.approval.title, item.approval.detail)
+          this.approvalMessage(sessionId, item.approval.title, item.approval.detail)
         )
       )
       return
@@ -333,8 +370,20 @@ export class EngineExecutionCoordinator {
     bridge.handleEvent(event)
   }
 
-  private approvalMessage(title: string, detail: Nullable<string>): string {
-    return detail ? `${title}\n\n${detail}` : title
+  /**
+   * 引擎声明的多语标题/正文 → 确认卡上的一句话。
+   *
+   * 文案的所有者是引擎（类型是 `EngineLocalizedText`，方言塞不进单语字符串）；协调器只负责
+   * 按这条会话的界面语言取一格。
+   */
+  private approvalMessage(
+    sessionId: string,
+    title: EngineLocalizedText,
+    detail: Nullable<EngineLocalizedText>
+  ): string {
+    const locale = this.localesBySession.get(sessionId) ?? DefaultEngineLocale
+    const head = resolveEngineLocalizedText(locale, title)
+    return detail ? `${head}\n\n${resolveEngineLocalizedText(locale, detail)}` : head
   }
 
   private requireStreamBridge(

@@ -193,6 +193,10 @@ export const rendererIpc = {
     agentEngine: {
       probeAgentEngine: (engineId) =>
         invokeIpc(IpcChannel.AgentEngine_Probe, { engineId }),
+      readAgentEngineComposerCapabilities: (engineId) =>
+        invokeIpc(IpcChannel.AgentEngine_ReadComposerCapabilities, { engineId }),
+      listAgentEngineModels: (engineId, refresh) =>
+        invokeIpc(IpcChannel.AgentEngine_ListModels, { engineId, refresh }),
     },
     sendChat: (request) => invokeIpc(IpcChannel.Chat_Send, request),
     abortChat: (input) =>

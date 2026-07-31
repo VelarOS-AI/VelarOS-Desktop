@@ -7,7 +7,6 @@ import type {
   AgentModSeamDispatcher,
   ExecutionModeDescriptor,
   PromptSegmentDefinition,
-  VelaTool,
 } from '@velaros-ai/agent'
 import {
   AgentModLoader,
@@ -17,7 +16,6 @@ import {
   projectAgentModPromptSegments,
   projectAgentModSpaces,
   projectAgentModToolCategories,
-  projectAgentModTools,
   projectAgentModTurnContextSources,
 } from '@velaros-ai/agent'
 import type {
@@ -31,6 +29,7 @@ import { GameModId } from '@velaros-ai/game/composition'
 
 import type { ModSkillContributionRecord } from '../agent/skills/ModSkillProvider'
 import type { ModSubAgentTypeContributionRecord } from '../agent/sub-agents/ModSubAgentTypeProvider'
+import type { ModToolContributionRecord } from '../tools/ModToolProvider'
 
 /**
  * 两级注册机的宿主侧接缝（Desktop）。
@@ -118,7 +117,8 @@ function createDesktopAgentModHostProfile(
  * 但用户必须在 mod 注册表页看得见结论——因此诊断沿原路回到 overview，不留在消费面自娱自乐。
  */
 interface DesktopAgentModSinks {
-  tools?(tools: Readonly<Record<string, VelaTool<any, any>>>): void
+  /** 回本次落地诊断（声明缺绑定 / 声明了未注册的工具类别被兜底归类）。 */
+  tools?(records: readonly ModToolContributionRecord[]): readonly AgentModDiagnostic[]
   promptSegments?(segments: readonly PromptSegmentDefinition[]): void
   /** 回本次落地诊断（声明缺绑定 / role 档降级 / 与本地文件技能重名被盖住）。 */
   skills?(records: readonly ModSkillContributionRecord[]): readonly AgentModDiagnostic[]
@@ -159,7 +159,13 @@ interface DesktopAgentModOverview {
 }
 
 interface DesktopAgentModProjection {
-  tools: Readonly<Record<string, VelaTool<any, any>>>
+  /**
+   * 工具轴投影**保留贡献者身份**（modId + 声明 + 绑定），不用上游 `projectAgentModTools()`——
+   * 那支只回 `name → VelaTool`，`categoryId` / `residentInSpaces` 这些**只有 manifest 说得清**
+   * 的事实一并丢失。真机后果是 game 六件套全落进 `general`（shared scope），空间隔离与会话级
+   * 类别授权对它们同时失效。理由与 skills / subAgentTypes 两轴一字不差。
+   */
+  tools: readonly ModToolContributionRecord[]
   toolCategories: Readonly<Record<string, ToolCategoryDefinition>>
   promptSegments: readonly PromptSegmentDefinition[]
   /**
@@ -200,7 +206,7 @@ function partitionSnapshotByOwner(
 
 function projectAgentModSnapshot(snapshot: AgentModRegistrySnapshot): DesktopAgentModProjection {
   return {
-    tools: projectAgentModTools(snapshot),
+    tools: snapshot.tools,
     toolCategories: projectAgentModToolCategories(snapshot),
     promptSegments: projectAgentModPromptSegments(snapshot),
     skills: snapshot.skills,
@@ -407,7 +413,10 @@ class DesktopAgentModRuntime {
     this.recordUnroutedAxes()
     // 逐轴隔离：一个轴的落地失败（如工具名撞上 Desktop 原生工具）只废掉该轴并留诊断，
     // 不牵连其余轴，也不把整次装载拖成失败。
-    this.applyAxis('tools', () => this.sinks.tools?.(projection.tools))
+    this.applyAxis('tools', () => {
+      // 落点回的诊断并入 overview：轴接住了不等于每条贡献都落了地，差额必须可见。
+      this.hostDiagnostics.push(...(this.sinks.tools?.(projection.tools) ?? []))
+    })
     this.applyAxis('promptSegments', () => this.sinks.promptSegments?.(projection.promptSegments))
     this.applyAxis('skills', () => {
       // 落点回的诊断并入 overview：轴接住了不等于每条贡献都落了地，差额必须可见。

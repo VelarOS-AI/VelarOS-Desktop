@@ -12,43 +12,42 @@
  */
 import { toNullable } from '@velaros-ai/core'
 
-import {
-  type CliConnectorSetupStep,
-  type CliProbeResult,
-  type CliRunner,
-  probeCliConnector,
-  runCliCommand,
-} from '../connectors/cli'
+import { type CliProbeResult, type CliRunner, probeCliConnector, runCliCommand } from '../connectors/cli'
 
 import { createEngineDialectAdapter } from './dialects'
 import type {
   EngineApprovalVerdict,
   EngineDescriptor,
   EngineDialectAdapter,
+  EngineModelCatalog,
   EngineProbeReport,
   EngineReattachRequest,
   EngineSetupGuidance,
+  EngineSetupStepDeclaration,
   EngineStreamItem,
   EngineTurnRequest,
 } from './types'
 
-/** 把内部 setup 步骤投影成引导信封：按当前平台过滤命令，去掉平台标注。 */
+/**
+ * 把声明的 setup 步骤投影成引导信封：按当前平台过滤命令，去掉平台标注。
+ *
+ * 读的是 `descriptor.setup`（多语）而**不是** `connector.setup`——后者已从
+ * `EngineConnectorDefinition` 结构性删除（判据见 types.ts）：CLI 连接器那一份引导是给 agent 看的
+ * 成品单语字符串，这一份直通就绪卡，必须每种语言一份。
+ */
 function toSetupGuidance(
   action: EngineSetupGuidance['action'],
-  step: LooseOptional<CliConnectorSetupStep>
-): Nullable<EngineSetupGuidance> {
-  if (!step) return null
-  const commands = (step.commands ?? [])
-    .filter((command) => !command.platforms || command.platforms.includes(process.platform))
-    .map((command) => ({ label: command.label, command: command.command }))
-
+  step: EngineSetupStepDeclaration
+): EngineSetupGuidance {
   return {
     action,
     title: step.title,
-    description: toNullable(step.description),
-    commands,
-    documentationUrl: toNullable(step.documentationUrl),
-    nextSteps: step.nextSteps ? [...step.nextSteps] : [],
+    description: step.description,
+    commands: step.commands
+      .filter((command) => !command.platforms || command.platforms.includes(process.platform))
+      .map((command) => ({ label: command.label, command: command.command })),
+    documentationUrl: step.documentationUrl,
+    nextSteps: [...step.nextSteps],
   }
 }
 
@@ -58,9 +57,8 @@ function resolveGuidance(
   probe: CliProbeResult
 ): Nullable<EngineSetupGuidance> {
   if (probe.status === 'missing' || probe.status === 'error')
-    return toSetupGuidance('install', descriptor.connector.setup?.install)
-  if (probe.status === 'unauthenticated')
-    return toSetupGuidance('auth', descriptor.connector.setup?.auth)
+    return toSetupGuidance('install', descriptor.setup.install)
+  if (probe.status === 'unauthenticated') return toSetupGuidance('auth', descriptor.setup.auth)
   return null
 }
 
@@ -106,6 +104,16 @@ export class EngineDriver {
   /** 起一轮。返回归一化流；WAL 与互斥由 EngineSessionService 负责，driver 只管跑。 */
   public startTurn(request: EngineTurnRequest): AsyncIterable<EngineStreamItem> {
     return this.dialect.startTurn(request)
+  }
+
+  /**
+   * 问引擎自己的模型目录（含逐模型的推理档）。
+   *
+   * 只读探针，与 {@link probe} 同档；方言负责把「未登录 / 起不来 / 协议不给」收敛成
+   * `available: false`，driver 不在这里加第二层兜底（两层兜底会把真实原因吞掉）。
+   */
+  public listModels(): Promise<EngineModelCatalog> {
+    return this.dialect.listModels()
   }
 
   /** 把用户的审批结论转发回引擎。 */

@@ -119,6 +119,10 @@ import type {
   ChatStartupSessionStateResponse,
 } from './chatPersistenceContracts'
 import type {
+  AgentEngineComposerCapabilities,
+  AgentEngineComposerCapabilitiesRequest,
+  AgentEngineListModelsRequest,
+  AgentEngineModelCatalog,
   AgentEngineProbeReport,
   AgentEngineProbeRequest,
 } from './desktopAgentEngineContracts'
@@ -459,6 +463,14 @@ export type IpcRequestContracts = {
   [IpcChannel.AgentEngine_Probe]: IpcRequestContract<
     AgentEngineProbeRequest,
     Result<AgentEngineProbeReport>
+  >
+  [IpcChannel.AgentEngine_ReadComposerCapabilities]: IpcRequestContract<
+    AgentEngineComposerCapabilitiesRequest,
+    Result<AgentEngineComposerCapabilities>
+  >
+  [IpcChannel.AgentEngine_ListModels]: IpcRequestContract<
+    AgentEngineListModelsRequest,
+    Result<AgentEngineModelCatalog>
   >
   [IpcChannel.App_GetVersion]: IpcRequestContract<void, string>
   [IpcChannel.App_GetUpdateState]: IpcRequestContract<void, Result<DesktopUpdateState>>

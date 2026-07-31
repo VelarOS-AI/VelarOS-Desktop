@@ -6,6 +6,10 @@
  * 出现「每个 surface 一条执行路」。
  */
 export { CLAUDE_CODE_ENGINE, CODEX_ENGINE, ENGINE_DESCRIPTORS, getEngineDescriptor, isImplementedEngineId } from './descriptors'
+export {
+  EngineComposerCapabilityReader,
+  getEngineComposerCapabilityReader,
+} from './EngineComposerCapabilities'
 export { EngineDriver } from './EngineDriver'
 export type { EngineTurnWalPatch, EngineTurnWalStore } from './EngineSessionLedger'
 export { EngineSessionLedger, getEngineSessionLedger } from './EngineSessionLedger'
@@ -16,21 +20,32 @@ export type {
   EngineApprovalRequestItem,
   EngineApprovalVerdict,
   EngineCapabilities,
+  EngineComposerControlDeclaration,
+  EngineComposerControlId,
+  EngineComposerControlKind,
+  EngineComposerControlOption,
+  EngineComposerDeclaration,
   EngineConnectorDefinition,
   EngineDescriptor,
   EngineDialectAdapter,
   EngineDialectAdapterFactory,
   EngineDialectId,
+  EngineGoalModeDeclaration,
+  EngineGoalModeMechanism,
   EngineId,
   EngineInvocationTemplate,
+  EngineModelCatalog,
+  EngineModelOption,
   EnginePendingApproval,
   EngineProbeReport,
   EngineReadinessStatus,
+  EngineReasoningEffortOption,
   EngineSandboxProfileId,
   EngineSetupCommand,
   EngineSetupGuidance,
   EngineStreamAgentEvent,
   EngineStreamItem,
+  EngineTurnOverrides,
   EngineTurnRequest,
   EngineTurnState,
   EngineTurnWalRecord,

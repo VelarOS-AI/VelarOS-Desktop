@@ -4,6 +4,7 @@ import type { ReasoningLevel, TeamExecutionPhase, ThinkingDepth } from '@velaros
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
 import type {
+  AgentEngineTurnOverrides,
   WorkspaceCheckpointDiffFailure,
   WorkspaceCheckpointFileDiff,
   WorkspaceCheckpointSnapshot,
@@ -480,6 +481,13 @@ export interface ChatComposerSubmission {
   developerContext?: LooseOptional<AgentDeveloperContext>
   /** 用户在 composer 删掉的环境 delta id；冻结时排除且 cursor 越过（不再重现）。 */
   dismissedTurnContextDeltaIds?: string[]
+  /**
+   * 外部引擎会话的本轮覆盖项（引擎自报的模型 / 推理档 / 语气）。
+   *
+   * 与 `runProfile` / `thinkingDepth` 是两根轴：那两格喂 Velar 执行链，这一格喂外部引擎，
+   * 一条会话只有一边生效。合并成一格会让「界面显示的档」与「真实跑的档」不一致。
+   */
+  engineOverrides?: AgentEngineTurnOverrides
 }
 
 export interface QueuedChatSubmission {

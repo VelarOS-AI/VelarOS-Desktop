@@ -25,13 +25,11 @@
 import {
   type CSSProperties,
   lazy,
-  type PointerEvent as ReactPointerEvent,
   type ReactElement,
   type ReactNode,
   Suspense,
   useCallback,
   useEffect,
-  useRef,
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
@@ -49,29 +47,13 @@ import { useMemoizedFn } from '@hooks/generic'
 import { OnboardingShowBrowserSideChatEventName } from '@utils/onboarding/onboardingInteractionEvents'
 import { ChatWorkspaceStageTopBarControlsId } from '@/features/chat/surfaces/chatTopBarControlsHost'
 import { computeChatBrowserWindowLayout } from '@/features/chat/surfaces/computeChatBrowserWindowLayout'
+import { useStageSideChatWidth } from '@/features/chat/surfaces/useStageSideChatWidth'
 import { useI18n } from '@/i18n'
 
 import chatWindowStyles from '@/styles/components/chat/ChatWindow.module.css'
 import workspaceStageStyles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
 
 const cx = StyleUtils.bindCx(chatWindowStyles)
-
-const DefaultBrowserSideChatWidth = 456
-const MinimumBrowserSideChatWidth = 352
-const MaximumBrowserSideChatWidth = 720
-const MinimumBrowserMainPaneWidth = 520
-
-function clampBrowserSideChatWidth(width: number, containerWidth = window.innerWidth): number {
-  const availableMaximumWidth =
-    containerWidth > 0
-      ? Math.max(
-          MinimumBrowserSideChatWidth,
-          Math.min(MaximumBrowserSideChatWidth, containerWidth - MinimumBrowserMainPaneWidth)
-        )
-      : MaximumBrowserSideChatWidth
-
-  return Math.max(MinimumBrowserSideChatWidth, Math.min(availableMaximumWidth, width))
-}
 
 const LazyBrowserHeaderControls = lazy(async () =>
   import('@components/chat/browser/chrome/BrowserHeaderControls').then((module) => ({
@@ -163,9 +145,9 @@ export function ChatBrowserStageSurface({
   const [browserMainPaneOpen, setBrowserMainPaneOpen] = useState(true)
   const [browserSideChatOpen, setBrowserSideChatOpen] = useState(initialBrowserSideChatOpen)
   const [browserSidePaneOverrideOpen, setBrowserSidePaneOverrideOpen] = useState(true)
-  const [browserSideChatWidth, setBrowserSideChatWidth] = useState(DefaultBrowserSideChatWidth)
   const [topBarControlsHost, setTopBarControlsHost] = useState<Nullable<HTMLElement>>(null)
-  const browserSideChatWidthRef = useRef(browserSideChatWidth)
+  // 侧边聊天宽度机制与游戏空间共用一份（钳制 / 拖拽 / CSS 变量），见 useStageSideChatWidth。
+  const sideChat = useStageSideChatWidth(isBrowserLayoutActive)
   const handleOpenBrowserHome = useMemoizedFn(async (): Promise<void> => {
     await browserSurface.openBrowserHome()
     onOpenBrowserHome?.()
@@ -187,10 +169,6 @@ export function ChatBrowserStageSurface({
     !!activeBrowserPanel || (!debugPane && (showBrowserSidePaneOverride || showBrowserSidePane))
 
   useEffect(() => {
-    browserSideChatWidthRef.current = browserSideChatWidth
-  }, [browserSideChatWidth])
-
-  useEffect(() => {
     onCurrentBrowserUrlChange?.(
       toNullable(browserSurface.stage.addressUrl ?? browserSurface.browserContext?.url)
     )
@@ -199,59 +177,6 @@ export function ChatBrowserStageSurface({
     browserSurface.stage.addressUrl,
     onCurrentBrowserUrlChange,
   ])
-
-  const syncBrowserSideChatWidth = useCallback((): void => {
-    setBrowserSideChatWidth((currentWidth) => {
-      const nextWidth = clampBrowserSideChatWidth(currentWidth)
-      browserSideChatWidthRef.current = nextWidth
-      return nextWidth
-    })
-  }, [])
-
-  useEffect(() => {
-    syncBrowserSideChatWidth()
-
-    window.addEventListener('resize', syncBrowserSideChatWidth)
-    return () => {
-      window.removeEventListener('resize', syncBrowserSideChatWidth)
-    }
-  }, [isBrowserLayoutActive, syncBrowserSideChatWidth])
-
-  const handleBrowserSideChatResizePointerDown = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>): void => {
-      event.preventDefault()
-
-      const startX = event.clientX
-      const startWidth = browserSideChatWidthRef.current
-      const containerWidth = window.innerWidth
-      const previousCursor = document.body.style.cursor
-      const previousUserSelect = document.body.style.userSelect
-      document.body.style.cursor = 'col-resize'
-      document.body.style.userSelect = 'none'
-
-      const handlePointerMove = (moveEvent: PointerEvent): void => {
-        const nextWidth = clampBrowserSideChatWidth(
-          startWidth - (moveEvent.clientX - startX),
-          containerWidth
-        )
-        browserSideChatWidthRef.current = nextWidth
-        setBrowserSideChatWidth(nextWidth)
-      }
-
-      const handlePointerUp = (): void => {
-        document.body.style.cursor = previousCursor
-        document.body.style.userSelect = previousUserSelect
-        document.removeEventListener('pointermove', handlePointerMove)
-        document.removeEventListener('pointerup', handlePointerUp)
-        document.removeEventListener('pointercancel', handlePointerUp)
-      }
-
-      document.addEventListener('pointermove', handlePointerMove)
-      document.addEventListener('pointerup', handlePointerUp)
-      document.addEventListener('pointercancel', handlePointerUp)
-    },
-    []
-  )
 
   const toggleBrowserSideChat = useCallback((): void => {
     setBrowserSideChatOpen((current) => !current)
@@ -437,13 +362,13 @@ export function ChatBrowserStageSurface({
   const browserSidePaneContent = optionalWhenLazy(showBrowserSidePane, () => (
     <Suspense fallback={null}>
       <div
-        className={chatWindowStyles.browserSideChatResizeHandle}
+        className={chatWindowStyles.stageSideChatResizeHandle}
         role="separator"
         aria-orientation="vertical"
         aria-label={t('browser.resizeLinkedChat')}
-        onPointerDown={handleBrowserSideChatResizePointerDown}
+        onPointerDown={sideChat.onResizePointerDown}
       >
-        <span className={chatWindowStyles.browserSideChatResizeHandleBar} />
+        <span className={chatWindowStyles.stageSideChatResizeHandleBar} />
       </div>
       <LazyBrowserLinkedChatPane
         chatPane={chatPane}
@@ -465,7 +390,7 @@ export function ChatBrowserStageSurface({
     () => (
       <>
         {browserSidePaneOverride}
-        <div className={chatWindowStyles.browserResizableSidePane}>{browserSidePaneContent}</div>
+        <div className={chatWindowStyles.stageResizableSidePane}>{browserSidePaneContent}</div>
       </>
     )
   )
@@ -482,16 +407,14 @@ export function ChatBrowserStageSurface({
       : showBrowserSidePaneOverride
         ? sidePaneOverrideClassName
         : browserSidePaneContent
-          ? chatWindowStyles.browserResizableSidePane
+          ? chatWindowStyles.stageResizableSidePane
           : layout.sidePaneClassName
   const sidePaneStyle = optionalWhenLazy(!debugPane, () =>
     optionalWhen(showBrowserSidePaneOverride, sidePaneOverrideStyle)
   )
   const resolvedSidePaneStyle =
     !debugPane && (browserCompositeSidePane || (!showBrowserSidePaneOverride && browserSidePaneContent))
-      ? ({
-          '--browser-side-chat-width': `${browserSideChatWidth}px`,
-        } as CSSProperties)
+      ? sideChat.style
       : sidePaneStyle
 
   const browserChatPopout = optionalWhenLazy(layout.browserPopoutOpen, () => (

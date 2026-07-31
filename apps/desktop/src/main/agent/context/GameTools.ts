@@ -7,7 +7,7 @@ import {
   type BrowserSiteContext,
   checkBrowserActionPolicy,
 } from '@velaros-ai/browser/core'
-import { toOptional } from '@velaros-ai/core'
+import { isNotNull, isPresent, toNullable, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import {
@@ -26,7 +26,10 @@ import {
   buildBackgroundCommandConfirmationMessage,
 } from '@velaros-ai/workspace'
 
+import type { GameRuntimeStatus } from '@velaros/ipc'
+
 import {
+  hasDesktopGameProjectManifest,
   loadDesktopGameProjectSource,
   prepareDesktopGameArtifactRoot,
   readDesktopGameLogTail,
@@ -134,8 +137,10 @@ interface BuildDesktopGameToolContextArgs {
 
 export interface DesktopGameStageSnapshot {
   readonly sessionId: string
+  /** 三态：从未启动 / 正在跑 / 跑过又停了。判据见 ipc 契约的 GameRuntimeStatus。 */
+  readonly status: GameRuntimeStatus
   readonly running: boolean
-  readonly url: string | null
+  readonly url: Nullable<string>
 }
 
 type DesktopGameStageListener = (snapshot: DesktopGameStageSnapshot) => void
@@ -331,7 +336,9 @@ class DesktopGameProcessHost implements GameApprovedProcessHost {
 }
 
 class DesktopGamePageHost implements GameRuntimePageHost {
-  private context: BrowserSiteContext | null = null
+  private context: Nullable<BrowserSiteContext> = null
+  /** 本会话跑过至少一次；只增不减（用于把「从未启动」与「已停止」分开）。 */
+  private hasEverRun = false
   private overlayVisible = true
   private activeBrowserRuntime: ToolBrowserRuntimeApi | null = null
   private selectionPoll: TimerScope | null = null
@@ -367,6 +374,7 @@ class DesktopGamePageHost implements GameRuntimePageHost {
     await browserRuntime.showPage(this.browserSessionId, context, abortSignal)
     this.activeBrowserRuntime = browserRuntime
     this.context = context
+    this.hasEverRun = true
     this.overlayVisible = true
     this.onStateChanged()
 
@@ -401,10 +409,13 @@ class DesktopGamePageHost implements GameRuntimePageHost {
   }
 
   public getSnapshot(sessionId: string): DesktopGameStageSnapshot {
+    const running = isNotNull(this.context)
     return {
       sessionId,
-      running: this.context !== null,
-      url: this.context?.url ?? null,
+      // 「停了」必须先跑过：没跑过就是 idle，否则从未启动的会话会被显示成「已停止」。
+      status: running ? 'running' : this.hasEverRun ? 'stopped' : 'idle',
+      running,
+      url: toNullable(this.context?.url),
     }
   }
 
@@ -579,7 +590,60 @@ interface CachedGameCapability {
   projectFingerprint: string
   readonly projectRoot: string
   readonly runtimeEnabled: boolean
+  /**
+   * 本条缓存是不是「工程还没建」那一档。
+   *
+   * 必须参与复用判定：自举档的能力对象没有运行端口也没有 `updateProjectFromText`，
+   * 工程真的落盘后光靠指纹比较会走到「运行时未启用 → 认指纹、返回旧能力」那条分支，
+   * 于是 game_run 永远不可用。档位变化即整条重建。
+   */
+  readonly bootstrap: boolean
   readonly pageHost?: DesktopGamePageHost
+}
+
+/** 自举档的工程指纹哨兵：与任何真实工程文本的 sha256 都不会相等。 */
+const GameBootstrapProjectFingerprint = 'bootstrap'
+
+/**
+ * 后期绑定的 game 工具端口 —— **本文件最重要的一段，删了 game 空间就不可用**。
+ *
+ * ## 为什么必须是门面而不是直接回能力对象
+ * agent runner **一个 run 只装配一次 ToolContext**（`AgentRunner` 的 `buildToolContext`），
+ * 而 `ToolGameApi` 是被 `Object.freeze` 的。于是「装配那一刻的档位」会被冻进整个 run：
+ * 空 game 根上第一次装配拿到的是自举档（`isProjectAvailable() === false`、runtime 是不可用端口），
+ * 模型接着用 `game_scene_edit` 把 `game.project.json` 建出来——**同一个 run 里** `game_run` 拿到的
+ * 仍然是那份不可用 runtime，于是「建完工程还是跑不起来」，只能等用户再发一条消息。
+ * 指挥官验收清单第 1 项（建工程 → 写场景 → game_run → 舞台出画面）在单次 run 内因此必然走不通。
+ *
+ * 门面把「解析档位」推迟到**每次访问**：`ctx.game` 的身份稳定（可以被解构、被冻结地传下去），
+ * 而背后的能力对象可以在 run 内从自举档翻成就绪档。
+ *
+ * ## 为什么不能只把 `isProjectAvailable` 改成实时读盘
+ * 那只修好了「看得见」，没修好「跑得动」：自举档的 `runtime` 是 `UnavailableGameRuntime` 实例，
+ * 端口对象本身要换掉才行。所以逐格转发，而不是只放开一个谓词。
+ *
+ * ## 转发是逐方法写死的（不用 Proxy）
+ * 端口成员是闭集且很小（编辑 2 个 + 运行 7 个）。`Proxy` 能少写十行，但会让「哪些成员被转发」
+ * 变成运行期才知道的事，也让类型收窄失效——这一层的全部价值就是可读且可静态检查。
+ */
+function createLateBoundGameToolApi(resolve: () => ToolGameApi): ToolGameApi {
+  const api: ToolGameApi = {
+    isProjectAvailable: () => resolve().isProjectAvailable(),
+    editor: {
+      isAvailable: () => resolve().editor.isAvailable(),
+      edit: (request) => resolve().editor.edit(request),
+    },
+    runtime: {
+      isAvailable: () => resolve().runtime.isAvailable(),
+      isRunning: () => resolve().runtime.isRunning(),
+      run: (request) => resolve().runtime.run(request),
+      stop: (force) => resolve().runtime.stop(force),
+      screenshot: (request) => resolve().runtime.screenshot(request),
+      query: (request) => resolve().runtime.query(request),
+      input: (steps, options) => resolve().runtime.input(steps, options),
+    },
+  }
+  return Object.freeze(api)
 }
 
 export class DesktopGameToolContext {
@@ -598,7 +662,35 @@ export class DesktopGameToolContext {
     this.turnContext = coordinator
   }
 
+  /**
+   * 本轮的 game 工具端口。
+   *
+   * 回的是**后期绑定门面**（见 {@link createLateBoundGameToolApi}）：`ctx.game` 一个 run 只装一次，
+   * 而档位可以在 run 内翻转（模型先建工程、紧接着要跑）。门面内按 run 记一次解析结果，只有
+   * 「自举档 + 工程清单已经落盘」这一种情形才复检重建——已就绪档在 run 内不重复读盘，
+   * 那会是每轮几十次同步文件读，且行为与改动前逐字节一致（工程文本变化仍由下一个 run 的
+   * 完整装载按指纹捕获）。
+   */
   public buildGame(args: BuildDesktopGameToolContextArgs): ToolGameApi {
+    // 立刻解析一次：与改动前同频（每个 run 一次完整装载 + `host.update(args)`），于是不经工具的
+    // 路径（舞台挂载、状态快照）照样拿到**本轮**的宿主上下文，而不是上一轮残留的。
+    let resolved = this.resolveGameToolApi(args)
+    return createLateBoundGameToolApi(() => {
+      // run 内唯一需要复检的档位跃迁：自举 → 就绪。已就绪档不重复读盘。
+      if (this.hasBootstrapBeenSuperseded(args.sessionId))
+        resolved = this.resolveGameToolApi(args)
+      return resolved
+    })
+  }
+
+  /** 本轮已解析出的自举档是否已被落盘的工程清单顶掉（唯一需要 run 内复检的档位跃迁）。 */
+  private hasBootstrapBeenSuperseded(sessionId: string): boolean {
+    const cached = this.capabilities.get(sessionId)
+    if (!cached?.bootstrap) return false
+    return hasDesktopGameProjectManifest(cached.projectRoot)
+  }
+
+  private resolveGameToolApi(args: BuildDesktopGameToolContextArgs): ToolGameApi {
     if (!this.isActive()) {
       void this.disposeSession(args.sessionId)
       return this.unavailable.toolApi
@@ -614,15 +706,23 @@ export class DesktopGameToolContext {
       return this.unavailable.toolApi
     }
     if (!source) return this.unavailable.toolApi
-    const { documents, projectFile, projectRoot, projectText } = source
+    const { documents, projectFile, projectRoot } = source
+    const projectText = source.status === 'ready' ? source.projectText : null
+    const bootstrap = !isPresent(projectText)
 
-    const projectFingerprint = revisionFor(projectText)
+    const projectFingerprint = isPresent(projectText)
+      ? revisionFor(projectText)
+      : GameBootstrapProjectFingerprint
     const cached = this.capabilities.get(args.sessionId)
-    const runtimeEnabled = Boolean(args.browserRuntime)
-    if (cached?.projectRoot === projectRoot && cached.runtimeEnabled === runtimeEnabled) {
+    const runtimeEnabled = Boolean(args.browserRuntime) && !bootstrap
+    if (
+      cached?.projectRoot === projectRoot &&
+      cached.runtimeEnabled === runtimeEnabled &&
+      cached.bootstrap === bootstrap
+    ) {
       cached.host.update(args)
       if (cached.projectFingerprint === projectFingerprint) return cached.capability.toolApi
-      if (cached.capability.updateProjectFromText) {
+      if (isPresent(projectText) && cached.capability.updateProjectFromText) {
         try {
           cached.capability.updateProjectFromText(projectText, projectFile)
           cached.projectFingerprint = projectFingerprint
@@ -646,9 +746,12 @@ export class DesktopGameToolContext {
     const host = new DesktopGameHostContext(args)
     let capability: GameCapability
     let pageHost: DesktopGamePageHost | undefined
-    if (!runtimeEnabled) {
+    if (!runtimeEnabled || !isPresent(projectText)) {
+      // 自举档（工程清单还不存在）与「无浏览器运行时」共用这条装配：语义编辑器可用、运行端口
+      // 缺省 fail-closed。`isProjectAvailable` 按档如实回答——自举档回 false，于是 game_run 一族
+      // 在发现层带「缺工程」原因出现（不再隐身），而唯一的出路 game_scene_edit 照常可调。
       capability = createGameCapability({
-        isProjectAvailable: () => true,
+        isProjectAvailable: () => !bootstrap,
         editor: createGameManifestEditor(documents),
       })
     } else {
@@ -698,6 +801,7 @@ export class DesktopGameToolContext {
       projectFingerprint,
       projectRoot,
       runtimeEnabled,
+      bootstrap,
       ...(pageHost ? { pageHost } : {}),
     })
     return capability.toolApi
@@ -707,6 +811,8 @@ export class DesktopGameToolContext {
     return (
       this.capabilities.get(sessionId)?.pageHost?.getSnapshot(sessionId) ?? {
         sessionId,
+        // 没有 pageHost = 这条会话还没组装过运行端口，也就从未启动过。
+        status: 'idle',
         running: false,
         url: null,
       }

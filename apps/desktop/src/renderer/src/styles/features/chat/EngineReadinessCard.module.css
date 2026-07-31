@@ -1,40 +1,40 @@
-.compact,
-.card {
+/*
+ * 就绪 / 探测中态 = 左上角一个**小标识**，不是一整行卡片。
+ *
+ * 判决：原来是整行 aside（黑底 ✓ +「Codex 已就绪」+ 等宽字体的工作区路径），而同一个路径在
+ * 侧边栏成员名与 folder 标题里已经各有一份。既然它对「引擎就绪了吗」不提供信息，收成
+ * `inline-flex` 自适应宽度、贴左上角；只有真需要用户动手的失败态才升级成 `.card` 那档大卡。
+ */
+.badge {
+  display: inline-flex;
   flex: none;
-  margin: 12px 14px 0;
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-}
-
-.compact {
-  display: flex;
+  align-self: flex-start;
   align-items: center;
-  gap: 8px;
-  min-height: 38px;
-  padding: 8px 11px;
-  color: var(--text-secondary);
-  font-size: 12px;
-  background: var(--surface-secondary);
-}
-
-.compact[data-ready='true'] {
-  color: var(--status-success);
-}
-
-.workspace {
-  overflow: hidden;
-  margin-left: auto;
+  gap: 5px;
+  margin: 10px 14px 0;
+  padding: 2px 8px;
   color: var(--text-tertiary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 11px;
+  line-height: 1.6;
+  background: var(--surface-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--ui-radius-pill);
+}
+
+.badge[data-ready='true'] {
+  color: var(--status-success);
 }
 
 .card {
   display: grid;
+  flex: none;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 12px;
+  margin: 12px 14px 0;
   padding: 14px;
   background: var(--surface-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
 }
 
 .icon {

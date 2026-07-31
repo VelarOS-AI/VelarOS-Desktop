@@ -19,9 +19,22 @@
  * `EngineDescriptor`（引擎是什么）→ `EngineDialectAdapter`（引擎事件怎么变成 AgentEvent）→
  * `EngineTurnWalRecord`（崩溃后凭什么把一轮接回来）。
  */
-import type { AgentEvent, ApprovalDecision } from '@velaros-ai/core/types'
+import type { AgentEvent, AppLocale, ApprovalDecision } from '@velaros-ai/core/types'
 
 import type { CliConnectorDefinition } from '../connectors/cli'
+
+/**
+ * 声明里每一句**给用户看的文案**的形态：按语言给全套，不给成品单语字符串。
+ *
+ * 判决（第三轮终验抓出来的）：descriptor 住在 main，renderer 把 `label` 原样交给组件库，链路上
+ * 没有任何 translate——于是 en-US 用户在引擎会话里看到「审批 / 按需询问 / 不询问 / 语气」夹在
+ * 一片英文界面里。反过来让 main 传 i18n **键**同样不行：那要求 renderer 的消息表为每个引擎各补
+ * 一份键，等于「新接一个引擎要回头改 renderer」，正是 §五之三 判决要消灭的形态。
+ *
+ * 所以：文案的所有者是**引擎自己**，形态是「每种语言一份」，renderer 只按当前 locale 取一格。
+ * 缺一种语言即编译红（`Record<AppLocale, string>` 是全量的），不会退化成「英文界面里的中文」。
+ */
+export type EngineLocalizedText = Record<AppLocale, string>
 
 /** 引擎 id 闭集。`pi` 只占枚举位，v1 不实现（留口是为了让方言表从一开始就不是二值）。 */
 export type EngineId = 'claude-code' | 'codex' | 'pi'
@@ -91,18 +104,252 @@ export interface EngineInvocationTemplate {
 }
 
 /**
- * 引擎的 CLI 连接面：整份复用连接器定义的 executable / probe / setup 形状，只去掉 `toolName`。
+ * 引擎的 CLI 连接面：复用连接器定义的 executable / probe 形状，去掉 `toolName` 与 `setup`。
  *
  * 去掉 `toolName` 是判决：引擎**不暴露成 agent 工具**。把引擎包成 Velar 的一把手就回到了
  * 「双 agent loop 打架」，正是接入形态否决掉的路。
+ *
+ * 去掉 `setup` 是第四轮的判决：`CliConnectorSetupStep` 的文案面是**给 agent 看的**
+ * （gh / lark-cli / gog 探针失败时把引导原样塞进工具结果，模型自己照着装），成品单语字符串在那里
+ * 是对的。引擎的同一份文案却直通 renderer 的就绪卡，于是 en-US 界面里出现中文。两个消费者对
+ * 「文案该长什么形状」的答案相反，所以不共用一格：引擎的引导走 {@link EngineSetupDeclaration}
+ * （多语），并把 `setup` 从这一格**结构性删除**——留着就还会有人往里写第二份，而删掉是编译红。
  */
-export type EngineConnectorDefinition = Omit<CliConnectorDefinition, 'toolName'>
+export type EngineConnectorDefinition = Omit<CliConnectorDefinition, 'toolName' | 'setup'>
+
+/**
+ * 引导里的一条可执行命令。命令本身不翻译（它是要照抄进终端的字面量），标签翻译。
+ */
+interface EngineSetupCommandDeclaration {
+  label: EngineLocalizedText
+  command: string
+  /** 仅在这些平台展示（`process.platform` 值）。 */
+  platforms?: readonly NodeJS.Platform[]
+}
+
+/** 一步安装或鉴权引导（**全部文案多语**：这一份直通 renderer 的就绪卡）。 */
+export interface EngineSetupStepDeclaration {
+  title: EngineLocalizedText
+  description: Nullable<EngineLocalizedText>
+  commands: readonly EngineSetupCommandDeclaration[]
+  documentationUrl: Nullable<string>
+  nextSteps: readonly EngineLocalizedText[]
+}
+
+/**
+ * 引擎的安装与鉴权引导。**两步都必填**：新接一个引擎必须当场把两种失败态的自救说清楚，
+ * 而不是让就绪卡退到 Velar 那句「请检查本机 CLI 安装状态后重试」——那句话对任何引擎都不算引导。
+ */
+interface EngineSetupDeclaration {
+  install: EngineSetupStepDeclaration
+  auth: EngineSetupStepDeclaration
+}
+
+/**
+ * composer 控件闭集：引擎会话的输入区**只渲染这里列出的控件**。
+ *
+ * 判决（这一整格存在的理由）：真机截图抓到 engine 会话的输入区还在显示 Velar 自己的
+ * provider/模型选择器与运行档（「AirJelly / Auto 均衡」）——外部引擎一个都不读，界面在让用户
+ * 配一个引擎根本不看的东西。修法**不是**在 composer 里写 `engineId === 'codex' ? … : …`：
+ * 那种写法每接一个引擎都要回头改 composer，而本轮已经在三处栽在「抄一份闭集，它不跟着注册表长」。
+ * 所以引擎自报能力声明，composer 查表渲染。
+ *
+ * 新增控件位的顺序是：先在本闭集加一位 → 在需要它的引擎 descriptor 里声明 → composer 自动渲染。
+ */
+export type EngineComposerControlId = 'model' | 'reasoning' | 'approval' | 'personality'
+
+/**
+ * 控件的**渲染形态**——输入区按它分派，不按 `id` 分派。
+ *
+ * 判决（这一格是本轮第二次踩同一坑后加上的）：第一版实现按 id 分派，写成
+ * `if (control.id !== 'personality') return []`。后果是两个引擎都声明了的审批档静默消失，
+ * 且此后任何新控件位都会**无诊断地不渲染**——又一份「抄的闭集不跟着注册表长」。
+ * 改成按 kind 分派后，渲染器的 `switch` 带 never 收尾：加一种形态不实现就是编译红。
+ *
+ * 形态同时决定取值域从哪来，因此不再另设 `source` 轴（同一件事两个字段必漂）：
+ * 目录格与档位格的取值域**运行时问引擎**，闭集格的取值域就写在声明里。刻意不给型号兜底表：
+ * 手抄的型号清单当天过期，而「显示引擎其实没有的型号」比「暂时没有选择器」坏得多。
+ */
+export type EngineComposerControlKind = 'model-catalog' | 'reasoning-tier' | 'choice'
+
+export interface EngineComposerControlOption {
+  value: string
+  label: EngineLocalizedText
+  description?: EngineLocalizedText
+}
+
+/**
+ * 「跟随引擎自己的配置」这一取值。语义 = 本轮**整格不发**该字段。
+ *
+ * 带 `velar:` 前缀是因为两家协议里这些档的取值域都是「引擎自报的字符串」，命名空间前缀不会与之
+ * 相撞；它**永远不会被发出去**（{@link EngineComposerControlInitialValue} 的判决），只在
+ * renderer 的取值域里存在，用来把「用户一格都没碰」表达成一个可见、可回退的显式档。
+ */
+export const ENGINE_DEFAULT_CONTROL_VALUE = 'velar:engine-default'
+
+/**
+ * 这一格的**初始态**——用户一格都没碰时生效的取值。
+ *
+ * ## 判决（第四轮的主线，四条缺陷同一个根）
+ * 「**未知 / 未选**」与「**显式选了某个值**」被挤进同一个取值来表达，界面因此说谎：
+ *  - codex 推理档：草稿为空时回落 `model/list` 自报的**模型缺省**（实测 low/medium/high），于是
+ *    `turn/start` 每一轮都带 `effort:'medium'`，把用户 `~/.codex/config.toml` 的
+ *    `model_reasoning_effort = "xhigh"` 静默顶掉，滑杆还高亮 medium；
+ *  - codex 语气档：`defaultValue` 是协议的显式值 `none`（= 不要人格），标签却写「默认」，于是
+ *    `personality = "pragmatic"` 从第一轮起失效，而 omit（唯一尊重 config 的路径）在取值域里
+ *    根本不存在。
+ *
+ * 修法不是再加一层 if，而是**用类型把两种意图分开**：这一格是判别联合，声明方必须当场表态。
+ *  - `engine-default`：引擎自己有一份配置（`config.toml` / CLI 缺省）。初始态 = 整格不发；
+ *    取值域里因此多一格**显式的**「跟随引擎设置」，用户能看见、能选回来。文案由引擎自己写
+ *    （「跟随 Codex 的 config.toml」与「跟随 Claude Code 的缺省」不是同一句话）。
+ *  - `explicit`：引擎那边**没有**可follow的配置面，Velar 必须给一个值（如审批档 = 安全轴，
+ *    fail-closed 要求它是显式的 `default`）。
+ *
+ * 判据一句：**`'medium'` 不许同时表达「用户选了 medium」和「用户什么都没选」。**
+ */
+export type EngineComposerControlInitialValue =
+  | {
+      kind: 'engine-default'
+      /** 「跟随引擎设置」这一档在取值域里的显示名。 */
+      label: EngineLocalizedText
+      /** 这一档到底会发生什么（引擎自己的话；说清它读的是哪份配置）。 */
+      description: EngineLocalizedText
+    }
+  | { kind: 'explicit'; value: string }
+
+/**
+ * 这一格**在什么条件下失效**（引擎本轮压根不读它）。
+ *
+ * 判决（第四轮 ④）：claude 的 `permissionMode` 一格同时承载目标模式与审批档，两者不可能同时
+ * 成立——`resolvePermissionMode` 在 `goalMode` 为真时直接回 `'plan'`，审批档的 `dontAsk` 永远
+ * 到不了 SDK，而界面仍显示该档为选中项。codex 那边目标模式只把沙箱降到 `readOnly`，
+ * `approvalPolicy` 照常传，所以同一个标签在两家的行为**相反**。
+ *
+ * 不许留下「界面显示选中、实际零效果」这个状态，也不许在 renderer 里写 `if (engineId === …)`：
+ * 互斥关系是**引擎自己的事实**，因此由引擎声明，renderer 机械渲染成禁用 + 说明。
+ */
+export type EngineComposerControlInactiveCondition = 'goal-mode'
+
+interface EngineComposerControlInactiveDeclaration {
+  when: EngineComposerControlInactiveCondition
+  /** 为什么此刻失效（引擎自己的话，renderer 只渲染，不自己编一份）。 */
+  reason: EngineLocalizedText
+}
+
+interface EngineComposerControlBase {
+  id: EngineComposerControlId
+  /** 控件标题（引擎自己的产品词汇，与 Velar 的运行档/思考深度不是一回事）。 */
+  label: EngineLocalizedText
+  hint: EngineLocalizedText
+}
+
+/** 模型目录格：取值域 = 引擎运行时上报的模型清单（声明里不带任何型号）。 */
+interface EngineComposerModelCatalogControl extends EngineComposerControlBase {
+  kind: 'model-catalog'
+}
+
+/**
+ * 推理档格：取值域 = **所选模型**自报的档位。
+ *
+ * 逐模型不是逐引擎（两家协议都是逐模型给的）：换模型必须重算这一格，并丢掉新模型不认的取值。
+ */
+interface EngineComposerReasoningTierControl extends EngineComposerControlBase {
+  kind: 'reasoning-tier'
+  /**
+   * 初始态（必填）。两家目前都是 `engine-default`——它们各有一份自己的推理档配置
+   * （codex 的 `~/.codex/config.toml` `model_reasoning_effort`、claude CLI 自己的缺省）。
+   *
+   * **模型自报的 `defaultReasoningEffort` 不是这一格**：那是协议给的「这个模型通常跑哪档」，
+   * 是**展示提示**，不是用户的选择。上一版拿它当草稿为空时的回落值发出去，等于 Velar 替用户
+   * 顶掉了引擎自己的配置。
+   */
+  initial: EngineComposerControlInitialValue
+}
+
+/** 闭集单选格：取值域就在声明里（协议闭集，如 personality / 审批档）。 */
+export interface EngineComposerChoiceControl extends EngineComposerControlBase {
+  kind: 'choice'
+  /**
+   * 显式取值域（协议闭集）。**不含**「跟随引擎设置」那一档：它由
+   * {@link EngineComposerControlInitialValue} 的 `engine-default` 形态派生，取值恒为
+   * {@link ENGINE_DEFAULT_CONTROL_VALUE}——写进 options 就会出现两处定义同一档。
+   */
+  options: readonly EngineComposerControlOption[]
+  /** 初始态（必填，见 {@link EngineComposerControlInitialValue} 的判决）。 */
+  initial: EngineComposerControlInitialValue
+  /**
+   * 这一格什么时候失效（必填，`null` = 一直有效）。
+   *
+   * 必填而不给默认值，与 {@link modelScoped} 同一个理由：新增闭集控件必须当场表态。
+   * 缺省成「一直有效」会让下一个「界面显示选中、引擎不读」的格子再一次静默通过。
+   */
+  inactiveWhen: Nullable<EngineComposerControlInactiveDeclaration>
+  /**
+   * 这一格**是否逐模型**（必填，不给默认值：新增闭集控件必须当场表态）。
+   *
+   * 为真时它的可用性取决于所选模型（如 codex 的 personality：`model/list` 逐模型给
+   * `supportsPersonality`），因此**问不到模型目录时整格不渲染**——不知道跑哪个模型就渲染一个
+   * 可能被静默忽略的档，正是这一批要消灭的形态（用户选了「亲和」、界面一直显示已选、引擎没读）。
+   * 为假时它是 Velar 自己的轴（如审批档 = 沙箱档），与模型无关，目录不可用也照常渲染。
+   */
+  modelScoped: boolean
+}
+
+/** 一格 composer 控件的声明。 */
+export type EngineComposerControlDeclaration =
+  | EngineComposerModelCatalogControl
+  | EngineComposerReasoningTierControl
+  | EngineComposerChoiceControl
+
+/**
+ * 目标模式在该引擎的**原生**落法。
+ *
+ * 两家机制完全不同，所以这里存机制标签而不是布尔：
+ *  - `permission-mode-plan`：Claude Code 原生 `permissionMode: 'plan'`（只读规划档）；
+ *  - `thread-goal`：Codex 原生 `thread/goal/set`（带 objective 的线程级目标）。
+ * `null` = 该引擎没有原生对应物，目标模式在它的会话里整格隐藏（不给一个按了没反应的开关）。
+ */
+export type EngineGoalModeMechanism = 'permission-mode-plan' | 'thread-goal'
+
+export interface EngineGoalModeDeclaration {
+  mechanism: EngineGoalModeMechanism
+  /**
+   * 开关在输入区显示的名字与说明。**这两格必须描述引擎真跑的那件事**。
+   *
+   * 判决（第三轮终验最重的一条）：这两格声明了却在 renderer 一处都没渲染，输入区照旧显示 Velar
+   * 的「目标模式：模型会持续推进，直到目标完成」——而两个引擎本轮拿到的都是「只读」
+   * （claude `permissionMode:'plan'` / codex 本轮 `sandboxPolicy: readOnly`）。语义正好相反的
+   * 两句话，用户只看得到错的那句。文案单源现在在这里，renderer 只负责取当前 locale 那一格。
+   */
+  label: EngineLocalizedText
+  hint: EngineLocalizedText
+}
+
+/**
+ * 引擎的 composer 能力声明（纯数据）。
+ *
+ * **刻意只声明「支持什么」，不列「不支持什么」**：Velar 专属控件（运行档 / 思考深度 / 纯聊天 /
+ * 提示词特性 / 技能 / 手工测试）在引擎会话里一律隐藏，这条判断在 composer 装配层写**一次**，
+ * 不要求每个引擎各维护一份否决清单——否则新增引擎又是一处「忘了排除」的静默破口。
+ */
+export interface EngineComposerDeclaration {
+  controls: readonly EngineComposerControlDeclaration[]
+  goalMode: Nullable<EngineGoalModeDeclaration>
+}
 
 /** 一个外部 agent 引擎的声明式描述符（纯数据；行为在 driver / dialect）。 */
 export interface EngineDescriptor {
   id: EngineId
   name: string
   connector: EngineConnectorDefinition
+  /**
+   * 安装 / 鉴权引导（**多语，直通就绪卡**）。
+   *
+   * 与 `connector` 分开的判据见 {@link EngineConnectorDefinition}：CLI 连接器那一份引导是给 agent
+   * 看的成品字符串，这一份是给人看的界面文案。
+   */
+  setup: EngineSetupDeclaration
   dialect: EngineDialectId
   invocation: EngineInvocationTemplate
   sandboxProfiles: Record<EngineSandboxProfileId, readonly string[]>
@@ -111,6 +358,12 @@ export interface EngineDescriptor {
    * （字符串数组，只影响筛选与图标），这一格是决定 UI 与跑分怎么降级的行为位。
    */
   capabilities: EngineCapabilities
+  /**
+   * 输入区能力声明。与 {@link EngineCapabilities} 分成两格是刻意的：那一格答「UI 与跑分怎么
+   * 降级」，这一格答「输入区渲染哪些控件、每个控件的取值域是什么」。混成一格会让两个消费者
+   * 互相绑架——加一个控件位就得动跑分的降级判断。
+   */
+  composer: EngineComposerDeclaration
   /**
    * 引擎自家会话账本目录，**相对用户主目录**（`.claude/projects` / `.codex/sessions`）。
    * 只登记不搬家：Velar 不解析、不复制、不清理这些文件——那是引擎自己的持久化领地。
@@ -131,10 +384,20 @@ export interface EnginePendingApproval {
   approvalId: string
   turnSeq: number
   kind: EngineApprovalKind
-  /** 确认卡标题（方言给的一句话摘要）。 */
-  title: string
+  /**
+   * 确认卡标题（方言给的一句话摘要）。
+   *
+   * **多语而不是成品字符串**（第四轮 ⑤）：这一格经协调器落进
+   * `ChatRuntimeEvents.awaitingConfirmation`，是**用户可见**的确认卡正文。上一版方言直接写
+   * 「Codex 请求修改工作区文件」，en-US 界面里必然出中文。类型改成多语后，新方言想塞单语
+   * 字符串就是编译红——比任何新增的字符串扫描检查都便宜。
+   *
+   * 引擎/CLI 自己回报的一句话（claude 的 `options.title`）不是 Velar 的文案，两格填同一份即可
+   * （见 `sameEngineText`）——那是引擎的产品词汇，Velar 不代它翻译。
+   */
+  title: EngineLocalizedText
   /** 确认卡正文；方言没给就是 null，不要用空串冒充「有正文」。 */
-  detail: Nullable<string>
+  detail: Nullable<EngineLocalizedText>
   payload: Readonly<Record<string, unknown>>
   requestedAt: number
 }
@@ -207,6 +470,86 @@ export interface EngineTurnWalRecord {
   state: EngineTurnState
 }
 
+/**
+ * 引擎自报的一档推理力度。
+ *
+ * 值域**不是闭集**：Codex 协议把它定义成「由模型自报的非空字符串」，Claude 侧则是逐模型的
+ * `supportedEffortLevels`。所以这里只存引擎给的原样值 + 它自己的文案，绝不硬编 low/medium/high。
+ */
+export interface EngineReasoningEffortOption {
+  value: string
+  label: string
+  description: Nullable<string>
+}
+
+/** 引擎自报的一个可选模型。 */
+export interface EngineModelOption {
+  value: string
+  label: string
+  description: Nullable<string>
+  isDefault: boolean
+  /** 该模型支持的推理档；空数组 = 这个模型没有推理档轴。 */
+  reasoningEfforts: readonly EngineReasoningEffortOption[]
+  defaultReasoningEffort: Nullable<string>
+  /**
+   * 这个模型**不支持**的闭集控件位。
+   *
+   * 判决：能力是**逐模型**的，不是逐引擎的。Codex 的 `model/list` 就是逐模型上报
+   * `supportsPersonality`（实测默认模型 gpt-5.6-sol 为 false，只有 5.5 及更早为 true），
+   * 而引擎级声明只能表达上界。第一版把这一格丢了，于是默认模型上渲染出一个引擎读不到的
+   * 「语气」选择器——用户选了「亲和」、请求带上 personality、被静默忽略，界面却一直显示已选。
+   *
+   * 用「不支持清单」而不是「支持清单」：缺席即按引擎级声明放行，新增控件位不必逼所有方言
+   * 同批上报；方言拿不到判据时**不许**猜，留空并由引擎声明兜底。
+   */
+  unsupportedControlIds: readonly EngineComposerControlId[]
+}
+
+/**
+ * 运行态模型目录。
+ *
+ * `available: false` 表示这次没问到（未登录 / CLI 起不来 / 协议不给），此时 UI 整格不渲染模型
+ * 与推理档，而不是显示一份编造的清单。`reason` 是给诊断看的，不是给用户当唯一提示的。
+ */
+export interface EngineModelCatalog {
+  engineId: EngineId
+  available: boolean
+  reason: Nullable<string>
+  models: readonly EngineModelOption[]
+}
+
+/**
+ * 一轮的引擎侧覆盖项——**全部由输入区控件产生，全部在方言里才翻译成方言参数**。
+ *
+ * 「翻译只在 dialect」是既有判决（见 {@link EngineDialectAdapter}）：抽象层携带中立字段，
+ * `permissionMode: 'plan'` / `turn/start.effort` / `thread/goal/set` 这些方言词只出现在各自
+ * 的适配器里。放到上层就等于把两家协议知识复制进会话层，两处必漂。
+ */
+export interface EngineTurnOverrides {
+  /** 引擎自报的模型值（原样透传，不做归一）。 */
+  model?: string
+  /** 引擎自报的推理档值（原样透传）。 */
+  reasoningEffort?: string
+  /** personality 之类的协议闭集档，原样透传给方言。 */
+  personality?: string
+  /**
+   * 审批档 = Velar 的沙箱轴两档（`default` 弹原生确认卡 / `unattended` 不问即不批）。
+   *
+   * 刻意复用 {@link EngineSandboxProfileId} 而不新造一套「原生审批策略」枚举：安全轴分家的后果
+   * 是「界面显示按需询问、实际跑的是不问」。协调器把它落到 `EngineSessionRunRequest.sandboxProfile`
+   * （方言唯一读的那一格），因此全链仍只有一个权威源。危险档不在取值域里——安全铁律。
+   */
+  approvalProfile?: EngineSandboxProfileId
+  /**
+   * 目标/方案模式开着。
+   *
+   * 中立布尔而不是机制名：机制怎么落由方言按自己的 `composer.goalMode.mechanism` 决定。
+   */
+  goalMode?: boolean
+  /** 目标模式的目标正文（`thread-goal` 机制用它当 objective；plan 档用它当自定义工作流正文）。 */
+  goalObjective?: string
+}
+
 /** 单轮请求。prompt 已由上游拼好（turn-context chips 与记忆召回是纯文本前缀，引擎无感知）。 */
 export interface EngineTurnRequest {
   velarSessionId: string
@@ -218,6 +561,8 @@ export interface EngineTurnRequest {
   /** 引擎的工作目录 = 会话绑定的项目根；沙箱档以它为写边界。 */
   workspaceRoot: string
   sandboxProfile: EngineSandboxProfileId
+  /** 输入区控件产生的本轮覆盖项；缺省 = 全部走引擎自己的默认。 */
+  overrides: EngineTurnOverrides
   signal: AbortSignal
   /** 引擎首次回报原生会话句柄时立即补写 WAL；调用方不得等到 turn 结束。 */
   onEngineSessionId(engineSessionId: string): Promise<void>
@@ -249,6 +594,13 @@ export interface EngineDialectAdapter {
   approve(approvalId: string, verdict: EngineApprovalVerdict): Promise<void>
   cancel(): Promise<void>
   close(): Promise<void>
+  /**
+   * 问引擎自己的模型目录（含每个模型支持的推理档）。
+   *
+   * 只读探针，不影响会话状态。实现必须自己吞掉「未登录 / 起不来 / 协议不给」并回
+   * `available: false` —— 让输入区首帧不至于因为一次探测失败整块崩掉。
+   */
+  listModels(): Promise<EngineModelCatalog>
 }
 
 /** 方言适配器工厂：一条引擎会话一个实例（适配器持有进程/连接，不可跨会话共享）。 */
@@ -280,18 +632,23 @@ export interface EngineProbeReport {
   guidance: Nullable<EngineSetupGuidance>
 }
 
-/** 探针失败时给出的一步引导（原样取自 descriptor 的 connector.setup）。 */
+/**
+ * 探针失败时给出的一步引导（取自 descriptor 的 `setup`，按平台过滤命令后原样透传）。
+ *
+ * 文案**全部多语**：这份信封经 IPC 直达就绪卡，renderer 只按当前 locale 取一格。
+ */
 export interface EngineSetupGuidance {
   /** 需要用户做什么：装它，还是登录它。 */
   action: 'install' | 'auth'
-  title: string
-  description: Nullable<string>
+  title: EngineLocalizedText
+  description: Nullable<EngineLocalizedText>
   commands: readonly EngineSetupCommand[]
   documentationUrl: Nullable<string>
-  nextSteps: readonly string[]
+  nextSteps: readonly EngineLocalizedText[]
 }
 
 export interface EngineSetupCommand {
-  label: string
+  label: EngineLocalizedText
+  /** 要照抄进终端的字面量，不翻译。 */
   command: string
 }

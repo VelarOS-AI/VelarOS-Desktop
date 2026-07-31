@@ -36,6 +36,10 @@ export enum IpcChannel {
 
   // 外部 Agent 引擎（不要使用已归浏览器扩展桥占用的 ExternalAgent 前缀）
   AgentEngine_Probe = 'agent-engine:probe',
+  // 静态能力声明（同步、纯数据）与运行态模型目录（可能起进程）刻意分成两条：
+  // 输入区首帧不能等一次 CLI spawn。
+  AgentEngine_ReadComposerCapabilities = 'agent-engine:read-composer-capabilities',
+  AgentEngine_ListModels = 'agent-engine:list-models',
 
   // Chat
   Chat_Send = 'chat:send',

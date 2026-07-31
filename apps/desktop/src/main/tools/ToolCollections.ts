@@ -94,6 +94,17 @@ function resolveToolCategoryId(
   return getToolCategoryOverride(toolName) ?? fallbackCategoryId
 }
 
+/**
+ * 这个字符串是不是已注册的工具类别。
+ *
+ * mod 清单里的 `contributes.tools[].categoryId` 是自由字符串（协议层只保证 trim 过），
+ * 落进注册表前必须收窄——写错一个字母就该报诊断，而不是静默变成一个没人认识的类别、
+ * 于是所有按类别把门的判定（空间隔离 / 会话授权 / 设置页分组）全部失灵。
+ */
+function isKnownToolCategoryId(value: string): value is ToolCategoryId {
+  return Object.hasOwn(ToolCollectionsByCategory, value)
+}
+
 /** 先为每个类别建 Set，后续扫描工具集合时避免重名工具重复进入列表。 */
 const ToolCategoryNameSets = Object.fromEntries(
   Object.keys(ToolCollectionsByCategory).map((categoryId) => [categoryId, new Set<string>()])
@@ -162,6 +173,7 @@ export {
   AllToolCollections,
   getToolCategoryId,
   getToolNamesForCategories,
+  isKnownToolCategoryId,
   resolveToolCategoryId,
   ToolCategoryToolNames,
   ToolCollectionsByCategory,

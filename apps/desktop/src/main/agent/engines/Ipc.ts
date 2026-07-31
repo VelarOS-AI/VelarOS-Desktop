@@ -4,23 +4,51 @@ import { IpcChannel } from '@velaros/ipc'
 
 import { IpcEndpoint } from '../../ipc/Base'
 
+import { getEngineDescriptor } from './descriptors'
+import {
+  type EngineComposerCapabilityReader,
+  getEngineComposerCapabilityReader,
+} from './EngineComposerCapabilities'
 import type { EngineSessionService } from './EngineSessionService'
 
 /** Renderer 只读探针；执行路、driver 与凭据均不穿过 IPC。 */
 export class AgentEngineIpc extends IpcEndpoint {
   constructor(
     private readonly service: EngineSessionService,
-    private readonly isEnabled: () => boolean
+    private readonly isEnabled: () => boolean,
+    private readonly capabilities: EngineComposerCapabilityReader = getEngineComposerCapabilityReader()
   ) {
     super()
   }
 
   protected registerHandlers(): void {
     this.handleResult(IpcChannel.AgentEngine_Probe, async (_event, request) => {
-      if (!this.isEnabled())
-        throw new AppError('UNAVAILABLE', '外部 Agent 引擎当前未启用。')
+      this.assertEnabled()
       const report = await this.service.probe(request.engineId)
       return { ...report, engineId: request.engineId }
     })
+
+    // 静态声明：同步、纯数据、零副作用。输入区首帧读它，因此这条不许起进程。
+    this.handleResult(IpcChannel.AgentEngine_ReadComposerCapabilities, async (_event, request) => {
+      this.assertEnabled()
+      const declaration = this.capabilities.readDeclaration(request.engineId)
+      return {
+        engineId: request.engineId,
+        engineName: getEngineDescriptor(request.engineId).name,
+        controls: declaration.controls,
+        goalMode: declaration.goalMode,
+      }
+    })
+
+    // 运行态目录：可能起进程、带缓存、失败回 `available: false` 而不抛。
+    this.handleResult(IpcChannel.AgentEngine_ListModels, async (_event, request) => {
+      this.assertEnabled()
+      const catalog = await this.capabilities.listModels(request.engineId, !!request.refresh)
+      return { ...catalog, engineId: request.engineId }
+    })
+  }
+
+  private assertEnabled(): void {
+    if (!this.isEnabled()) throw new AppError('UNAVAILABLE', '外部 Agent 引擎当前未启用。')
   }
 }

@@ -17,9 +17,10 @@
   border-color: var(--input);
 }
 
-.browserResizableSidePane {
+/* 舞台空间（浏览器 / 游戏）共用的可拖拽侧边聊天栏；宽度由 useStageSideChatWidth 供。 */
+.stageResizableSidePane {
   @apply relative flex overflow-visible;
-  width: var(--browser-side-chat-width, 28.5rem);
+  width: var(--chat-stage-side-chat-width, 28.5rem);
   min-width: 22rem;
   max-width: min(45rem, 56vw);
 }
@@ -30,7 +31,7 @@
   max-width: min(78rem, 76vw);
 }
 
-.browserCompositeSidePaneSlot .browserResizableSidePane {
+.browserCompositeSidePaneSlot .stageResizableSidePane {
   @apply shrink-0;
 }
 
@@ -38,29 +39,29 @@
   @apply flex min-h-0 min-w-0 shrink-0 overflow-hidden;
 }
 
-.browserResizableSidePane .browserSideChatPanel {
+.stageResizableSidePane .browserSideChatPanel {
   @apply min-w-0 flex-1;
 }
 
-.browserSideChatResizeHandle {
+.stageSideChatResizeHandle {
   @apply absolute bottom-0 top-0 z-30 flex w-2 cursor-col-resize items-stretch justify-center;
   left: -0.25rem;
   -webkit-app-region: no-drag;
 }
 
-.browserSideChatResizeHandle::before {
+.stageSideChatResizeHandle::before {
   @apply absolute bottom-0 left-1/2 top-0 w-px -translate-x-1/2;
   content: '';
   background: color-mix(in srgb, var(--border) 72%, transparent);
 }
 
-.browserSideChatResizeHandleBar {
+.stageSideChatResizeHandleBar {
   @apply absolute bottom-0 left-1/2 top-0 w-px -translate-x-1/2 opacity-0 transition-[background,opacity,width];
   background: rgba(var(--status-blue-rgb), 0.55);
 }
 
-.browserSideChatResizeHandle:hover .browserSideChatResizeHandleBar,
-.browserSideChatResizeHandle:active .browserSideChatResizeHandleBar {
+.stageSideChatResizeHandle:hover .stageSideChatResizeHandleBar,
+.stageSideChatResizeHandle:active .stageSideChatResizeHandleBar {
   @apply opacity-100;
 }
 

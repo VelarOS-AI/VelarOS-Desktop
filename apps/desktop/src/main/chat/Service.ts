@@ -392,6 +392,13 @@ class ChatService {
         sessionId: payload.sessionId,
         binding: engineBinding,
         prompt,
+        // 只搬 `engineOverrides` 这一格。payload 里的 provider / model / reasoningLevel /
+        // runProfile / promptFeatures / selectedSkillIds 是 Velar 执行链的参数，外部引擎一个都
+        // 不读——刻意不做"顺手映射一下"，那会让界面显示的档与真实跑的档不一致。
+        overrides: payload.engineOverrides ?? {},
+        // 界面语言是**展示**参数（原生确认卡按它把引擎声明的多语文案落成一句话），与上面那句
+        // 「不顺手映射 Velar 执行参数」不冲突：它不进引擎请求，只决定卡上显示哪一种语言。
+        locale: payload.locale ?? 'zh-CN',
       })
       return
     }

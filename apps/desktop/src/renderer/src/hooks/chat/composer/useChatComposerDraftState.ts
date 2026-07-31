@@ -10,6 +10,24 @@ import type { ChatVirtualPasteReference } from '@utils/chat/chatVirtualPasteRefe
 
 import { normalizeChatComposerThinkingPreference } from './chatComposerThinkingPreference.pure'
 
+/**
+ * 外部引擎会话的输入区选择（模型 / 推理档 / 语气 / 审批档）。
+ *
+ * 与 `runProfile` / `thinkingDepth` **刻意分开一格**：那两格是 Velar 执行链的参数，外部引擎一个
+ * 都不读。共用会让 engine 会话看起来配好了档、实际全丢（真机截图就是这个形态）。
+ * 值是引擎自报的原样字符串，renderer 不做闭集校验——校验在方言层（它才知道自己那格是不是闭集）。
+ *
+ * **这里存的是「用户挑了什么」，不是「本轮真跑什么」**：换模型只写 model 那一格，旧模型的推理档
+ * 会留在这里。生效值由 `resolveEngineComposerSelection` 按所选模型的取值域钳制后算出，渲染与发送
+ * 共用那一份——所以切回旧模型时旧选择还在（粘滞），而界面显示的档永远等于真跑的档。
+ */
+export interface ComposerEngineOverridesState {
+  model: Nullable<string>
+  reasoningEffort: Nullable<string>
+  personality: Nullable<string>
+  approvalProfile: Nullable<string>
+}
+
 interface ComposerDraftState {
   files: File[]
   browserElementSelections: BrowserElementSelection[]
@@ -22,6 +40,8 @@ interface ComposerDraftState {
   showThinkingProcess: boolean
   promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
+  /** 仅对外部引擎会话有意义；Velar 执行链完全不读它。 */
+  engineOverrides: ComposerEngineOverridesState
   selection: Nullable<ChatInputSelectionRange>
   selectedSkillIds: string[]
   virtualPasteReferences: ChatVirtualPasteReference[]
@@ -64,6 +84,7 @@ export interface UseChatComposerDraftStateReturn {
   setShowThinkingProcess: (visible: boolean) => void
   setPromptFeatures: (promptFeatures: ChatPromptFeatureId[]) => void
   setGoalMode: (enabled: boolean) => void
+  setEngineOverride: (id: keyof ComposerEngineOverridesState, value: Nullable<string>) => void
   setSelection: (selection: ChatInputSelectionRange) => void
   setSelectedSkillIds: (selectedSkillIds: string[]) => void
   setVirtualPasteReferences: (references: ChatVirtualPasteReference[]) => void
@@ -101,6 +122,10 @@ function normalizeBrowserElementSelections(
   return [...latestByKey.values()].slice(-BrowserElementSelectionLimit)
 }
 
+function createEmptyComposerEngineOverrides(): ComposerEngineOverridesState {
+  return { model: null, reasoningEffort: null, personality: null, approvalProfile: null }
+}
+
 function createEmptyComposerDraftState(
   input: {
     goalMode?: boolean
@@ -116,6 +141,7 @@ function createEmptyComposerDraftState(
     showThinkingProcess: true,
     promptFeatures: [],
     goalMode: isTrue(input.goalMode),
+    engineOverrides: createEmptyComposerEngineOverrides(),
     selection: null,
     selectedSkillIds: [],
     virtualPasteReferences: [],
@@ -144,6 +170,9 @@ function normalizeComposerDraftState(draft: ComposerDraftState): ComposerDraftSt
     ...thinkingPreference,
     browserElementSelections: normalizeBrowserElementSelections(draft.browserElementSelections),
     dismissedTurnContextDeltaIds: draft.dismissedTurnContextDeltaIds ?? [],
+    // 老草稿缓存里没有这一格、或只有旧版本的部分键（模块级缓存跨 HMR 存活），因此按空壳
+    // **逐键**补齐——否则读它的地方会拿到 undefined 并在展开时把整格删掉。
+    engineOverrides: { ...createEmptyComposerEngineOverrides(), ...draft.engineOverrides },
     virtualPasteReferences: draft.virtualPasteReferences ?? [],
     selection: normalizeComposerDraftSelection(draft.selection, input.length),
   }
@@ -361,6 +390,14 @@ export function useChatComposerDraftState({
     },
     [setDraft]
   )
+  const setEngineOverride = useCallback(
+    (id: keyof ComposerEngineOverridesState, value: Nullable<string>): void => {
+      setDraft((previous) => ({
+        engineOverrides: { ...previous.engineOverrides, [id]: value },
+      }))
+    },
+    [setDraft]
+  )
   const setSelection = useCallback(
     (selection: ChatInputSelectionRange): void => {
       setDraft({ selection })
@@ -412,6 +449,7 @@ export function useChatComposerDraftState({
     setShowThinkingProcess,
     setPromptFeatures,
     setGoalMode,
+    setEngineOverride,
     setSelection,
     setSelectedSkillIds,
     setVirtualPasteReferences,

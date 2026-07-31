@@ -9,21 +9,34 @@
 import { useMemo } from 'react'
 import { readStringScalar } from '@utils'
 import type { BrowserElementSelection } from '@velaros-ai/browser/core/contracts'
-import { toOptional } from '@velaros-ai/core'
+import { isPresent, toNullable, toOptional } from '@velaros-ai/core'
 import type { ChatPromptFeatureId, UserActionCardResult } from '@velaros-ai/core/types'
 import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
 
 import { useAppResourcePluginAvailabilitySnapshot } from '@hooks/app/useAppResourcePluginAvailability'
+import { useEngineComposerCapabilities } from '@hooks/chat/composer/useEngineComposerCapabilities'
 import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'
+import {
+  useAgentEnginesEnabled,
+  useSessionEngineBinding,
+} from '@hooks/chat/composer/useSessionEngineBinding'
 import type { ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
 import { useChatTurnContext } from '@hooks/chat/turncontext/useChatTurnContext'
 import { useMemoizedFn } from '@hooks/generic'
+import { translateMessage } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 import { getUnavailableDesktopPromptFeaturesForScope } from '@/runtime/conversation/desktopPromptFeaturePolicy'
 
 import { type ChatSuggestionsState, useChatSuggestions } from '../useChatSuggestions'
 
-import { buildChatPageComposerControl } from './buildChatPageComposerControl'
+import {
+  buildChatPageComposerControl,
+  type ChatComposerExecutorProjection,
+} from './buildChatPageComposerControl'
+import {
+  buildEngineComposerSurface,
+  type ChatComposerEngineSession,
+} from './buildEngineComposerSurface'
 import type { UseChatPageComposerSurfaceParams } from './composerSurfaceParams'
 import { useChatPageComposerDraftQueueSubmission } from './useChatPageComposerDraftQueueSubmission'
 
@@ -56,7 +69,30 @@ export interface UseChatPageComposerSurfaceReturn {
 export function useChatPageComposerSurface(
   params: UseChatPageComposerSurfaceParams
 ): UseChatPageComposerSurfaceReturn {
-  const wiring = useChatPageComposerDraftQueueSubmission(params)
+  // 外部引擎会话：输入区能力全部来自引擎自报声明（`descriptor.composer`），Velar 的
+  // provider/模型/运行档/思考深度整格让位。判定读 folder 的 executionBinding（唯一权威源）。
+  //
+  // 这两跳**必须在装配之前**：`active` 同步可得，而声明要两跳 IPC。上一版把声明当唯一判据，
+  // 于是声明到达前回落完整 Velar 输入区，每次打开/切换引擎会话都先闪一帧「AirJelly + 运行档 +
+  // 思考深度 + 技能菜单」。同时 `active` 也是 P0 的判据：引擎会话里不许注入 Velar 的方案模式，
+  // 那条注入会把唯一被引擎原生支持的目标模式静默顶掉。
+  const engineBinding = useSessionEngineBinding(params.currentSession.id)
+  // 启用门是**第二个**事实，不能合进绑定：门关着时主进程照旧按 folders.json 把这条会话路由给
+  // 引擎协调器并抛「未启用」，所以既不能假装它是 Velar 会话（给一套用不上的控件、打完字才撞墙），
+  // 也不能照常问引擎能力（那一跳必抛）。做法是：Velar 控件照样让位，输入区**当场禁用并说明原因**。
+  const enginesEnabled = useAgentEnginesEnabled()
+  const engineCapabilities = useEngineComposerCapabilities(
+    enginesEnabled ? toNullable(engineBinding?.engineId) : null
+  )
+  const engineSession: ChatComposerEngineSession = {
+    active: isPresent(engineBinding),
+    capabilities: engineCapabilities,
+  }
+  const engineGateClosedNotice =
+    isPresent(engineBinding) && !enginesEnabled
+      ? translateMessage(params.locale, 'chat.engineSessionDisabledNotice')
+      : null
+  const wiring = useChatPageComposerDraftQueueSubmission(params, engineSession)
   const composerWorkspaceSpace = params.composerWorkspaceSpace ?? params.currentSession.space
   // 提示特性可用性收敛到装配层单源（pass-5：ChatInput 不再自读插件快照/空间枚举）：空间不支持的特性
   // ∪ 未装 computeruse 的 computer-use；连同 whisper 可用性 / 解析态一并算好，经 features 能力位传入包件壳。
@@ -95,8 +131,36 @@ export function useChatPageComposerSurface(
     void rendererIpc.workspace.openPath(params.currentSession.id, filePath)
   }
 
+  // 执行体投影：**按绑定（声明身份）判，不按声明到没到判**。
+  //
+  // 绑定同步可得，能力声明要两跳 IPC，启用门关着时那一跳根本不发。上一版把「投影存不存在」
+  // 当成「声明到没到」，于是门关着的存量引擎会话拿到一个**可点的** Velar 模型下拉（判据全文见
+  // `ChatComposerExecutorProjection`）。现在只要 folder 绑了引擎，这里就恒是 `engine` 分支，
+  // 投影内部再按能力状态决定画哪几格。
+  const executor: ChatComposerExecutorProjection = engineBinding
+    ? {
+        kind: 'engine',
+        surface: buildEngineComposerSurface({
+          engineId: engineBinding.engineId,
+          state: engineCapabilities,
+          // 与发送装配传的是**同一组入参**（引擎能力状态 + 草稿覆盖项原样 + 同一个 goalMode），
+          // 两边调用同一个纯解析器；任何一侧提前加工入参就会退回「界面一套、请求一套」。
+          draftOverrides: wiring.composerDraft.draft.engineOverrides,
+          goalMode: wiring.composerDraft.draft.goalMode,
+          // 声明里的文案是多语的，取哪一格由界面语言决定（main 不往 renderer 塞成品单语文案）。
+          locale: params.locale,
+          disabled: params.isStreaming,
+          onOverrideChange: wiring.composerDraft.setEngineOverride,
+        }),
+        gateClosedNotice: engineGateClosedNotice,
+      }
+    : { kind: 'velar' }
+
   const control = buildChatPageComposerControl({
-    capabilities: params.composerCapabilities,
+    // 引擎会话的能力位由投影给（Velar 专属控件全关，声明没到也一样），**不是**完整 Velar 输入区。
+    capabilities:
+      executor.kind === 'engine' ? executor.surface.capabilities : params.composerCapabilities,
+    executor,
     lockedPromptFeatures: params.lockedPromptFeatures,
     manualTestPrompts: params.manualTestPrompts,
     onOpenFile: openAttachedFile,

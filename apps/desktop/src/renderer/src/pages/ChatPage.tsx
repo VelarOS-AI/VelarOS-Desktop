@@ -30,6 +30,10 @@ import {
   type ChatWorkspaceStageFileActions,
   EmptyChatWorkspaceStageFileActions,
 } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
+import { isGameModActive, isGameWorkspaceSpace } from '@/features/game/gameModActivation'
+import { useGameToolCardRegistrations } from '@/features/game/gameToolCardChannel'
+import { useModToolCardRegistrations } from '@/features/shell/contributions/modToolCardChannel'
+import { useShellModOverview } from '@/features/shell/contributions/useShellContributions'
 import { rendererIpc } from '@/ipc'
 
 const LazyChatDebugPaneSurface = lazy(async () =>
@@ -47,6 +51,12 @@ const LazyChatBrowserStageEntryPoint = lazy(async () =>
 const LazyChatWorkspaceStageChrome = lazy(async () =>
   import('@/features/chat/surfaces/ChatWorkspaceStageChrome').then((module) => ({
     default: module.ChatWorkspaceStageChrome,
+  }))
+)
+// PERF GUARD 同上：游戏舞台带 webview 与 game IPC，只在游戏空间加载。
+const LazyChatGameStageSurface = lazy(async () =>
+  import('@/features/game/ChatGameStageSurface').then((module) => ({
+    default: module.ChatGameStageSurface,
   }))
 )
 const log = Log.tag('chat-page')
@@ -125,6 +135,17 @@ function LocalChatPage({
     persistedWorkspace,
   } = browser
   const isBrowserLayoutActive = shouldPresentBrowserWorkspaceStage(session.space)
+  // 游戏空间与浏览器空间同一布局形态（画面在左、聊天在右）：两者都**不**套
+  // ChatWorkspaceStageChrome（那是「聊天在左、舞台在右」的另一形态，套上就是双层舞台）。
+  const modShellOverview = useShellModOverview()
+  const isGameLayoutActive =
+    isGameModActive(modShellOverview) && isGameWorkspaceSpace(session.space)
+  // 工具卡渲染器注册（mod 的 T1 卡 + game 卡）挂在**页面**而不是某一种布局外壳里。
+  // 它们注册的是全局 ToolRenderRegistry，与「本会话用哪套布局」无关；原来挂在
+  // ChatWorkspaceStageChrome 里，于是浏览器与游戏空间（两者都不套那层外壳）拿不到自定义工具卡
+  // ——恰恰是最需要它们的两个空间。两个 hook 都是按快照同步的幂等 effect，上提零行为差异。
+  useModToolCardRegistrations(modShellOverview)
+  useGameToolCardRegistrations(modShellOverview)
   const browserLinkOpenInFlightRef = useRef<Nullable<string>>(null)
   const currentBrowserPageUrlRef = useRef<Nullable<string>>(
     toNullable(browserContext?.url ?? session.browserSiteUrl)
@@ -172,7 +193,7 @@ function LocalChatPage({
       `请对 ${relativePath} 执行 browser_run_recipe_skeleton，dryRun=true 预检。`
     )
   })
-  const chatPaneVariant = isBrowserLayoutActive ? 'side' : 'default'
+  const chatPaneVariant = isBrowserLayoutActive || isGameLayoutActive ? 'side' : 'default'
   const [requestedWorkspacePath, setRequestedWorkspacePath] = useState<Nullable<string>>(null)
   const [requestedWorkspaceRootPath, setRequestedWorkspaceRootPath] =
     useState<Nullable<string>>(null)
@@ -331,7 +352,7 @@ function LocalChatPage({
   )
   const chatPane = renderChatPane()
   const fullChatPane = renderChatPane(EmptyChatWorkspaceStageFileActions, 'default')
-  const workspaceChromeChatPane = isBrowserLayoutActive ? (
+  const workspaceChromeChatPane = isBrowserLayoutActive || isGameLayoutActive ? (
     chatPane
   ) : (
     <Suspense fallback={chatPane}>
@@ -423,6 +444,18 @@ function LocalChatPage({
             onOpenBrowserHome={onOpenBrowserStartPage}
             requestedBrowserWorkspacePath={requestedBrowserWorkspacePath}
             onRequestedBrowserWorkspacePathConsumed={clearRequestedBrowserWorkspacePath}
+          />
+        </Suspense>
+      ) : isGameLayoutActive ? (
+        <Suspense fallback={<ChatWindow mainPane={workspaceChromeChatPane} />}>
+          <LazyChatGameStageSurface
+            key={session.id}
+            sessionId={session.id}
+            workspaceSpace={session.space}
+            chatPane={workspaceChromeChatPane}
+            debugPane={debugPane}
+            debugOpen={debug.open}
+            onDebugOpenChange={debug.onOpenChange}
           />
         </Suspense>
       ) : debugPane ? (

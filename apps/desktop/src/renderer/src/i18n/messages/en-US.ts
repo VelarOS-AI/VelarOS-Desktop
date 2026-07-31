@@ -759,6 +759,13 @@ export const enUSMessages = {
     gameRoot: 'Game',
     gameRootHint: 'Build, run, and inspect the game bound to this project',
     gameStartTitle: 'Start a game workspace',
+    gameStageTitle: 'Game stage',
+    gameStageIdle: 'Not started',
+    gameStageRunning: 'Running',
+    gameStageStopped: 'Stopped',
+    gameStageEmptyIdle: 'Call game_run to start the preview; the stage reuses the page and process it opens.',
+    gameStageEmptyStopped: 'The preview stopped. Call game_run again to restart it.',
+    gameStageResizeChat: 'Resize chat pane',
     engineRoot: 'External agent',
     engineRootHint: 'Let an external coding agent own this project session',
     engineStartTitle: 'Start an external agent workspace',
@@ -1333,6 +1340,19 @@ export const enUSMessages = {
     goalModePreflightEnabledDescription:
       'Goal mode is enabled for this task and will keep going until completion, a manual stop, or a clear blocker.',
     goalModePreflightCancel: 'Cancel',
+    // Engine sessions only: the card chrome is Velar copy; the mode name and body come from the
+    // engine's own declaration (both engines run this turn read-only).
+    engineGoalModePreflightTitle: 'Enable “{mode}”?',
+    engineGoalModePreflightEnabled: '“{mode}” enabled',
+    engineReasoningModelDefaultHint: ' (this model usually runs {tier})',
+    engineModelCatalogLoading: 'Reading the model catalog…',
+    engineModelCatalogUnavailable: 'Model catalog unavailable',
+    engineComposerCapabilitiesLoading: 'Reading engine capabilities…',
+    engineComposerCapabilitiesUnavailable: 'Engine capabilities unavailable',
+    engineComposerGateClosed: 'Engine turned off',
+    engineControlUnsupported: 'This composer version cannot render that control shape yet.',
+    engineSessionDisabledNotice:
+      'External agent engines are turned off. Re-enable them in Settings → System to continue this session.',
     goalDockTitle: 'Goal',
     goalDockStatusActive: 'Active',
     goalDockStatusPaused: 'Paused',

@@ -4,17 +4,23 @@
  * 进程生命周期、WAL、互斥与 chatStreamProtocol 均由上层持有；本文件不写业务状态。
  */
 import {
+  type EffortLevel,
   getSessionMessages,
+  type ModelInfo,
   type PermissionResult,
   type Query,
   query,
   type SDKMessage,
+  type ThinkingConfig,
 } from '@anthropic-ai/claude-agent-sdk'
 import {
   isArray,
+  isEmpty,
+  isNonBlankString,
   isPlainObject,
   isPresent,
   isString,
+  optionalWhen,
   stringifyPretty,
   toNullable,
   toOptional,
@@ -22,14 +28,19 @@ import {
 import { AppError } from '@velaros-ai/core/error'
 
 import { getCliSpawnEnv } from '../../connectors/cli'
+import { sameEngineText } from '../engineLocalizedText'
 import type {
   EngineApprovalKind,
   EngineApprovalVerdict,
   EngineDescriptor,
   EngineDialectAdapter,
+  EngineLocalizedText,
+  EngineModelCatalog,
+  EngineModelOption,
   EnginePendingApproval,
   EngineReattachRequest,
   EngineStreamItem,
+  EngineTurnOverrides,
   EngineTurnRequest,
 } from '../types'
 
@@ -53,6 +64,30 @@ function stringifyDetail(value: unknown): Nullable<string> {
   } catch {
     return null
   }
+}
+
+/**
+ * 确认卡标题：**多语**（第四轮 ⑤）。
+ *
+ * SDK 自己给的一句话（`options.title` / `displayName`）是 Claude Code 的产品词汇，Velar 不代它
+ * 翻译（`sameEngineText`）；只有兜底那句是 Velar 写的，因此逐语言给全。
+ */
+function approvalTitle(
+  toolName: string,
+  title: LooseOptional<string>,
+  displayName: LooseOptional<string>
+): EngineLocalizedText {
+  const reported = title ?? displayName
+  if (isNonBlankString(reported)) return sameEngineText(reported)
+  return {
+    'zh-CN': `Claude Code 请求使用 ${toolName}`,
+    'en-US': `Claude Code wants to use ${toolName}`,
+  }
+}
+
+/** 确认卡正文：全部来自引擎（描述 / 判定原因 / 入参），Velar 一个字都不加，因此不翻译。 */
+function approvalDetail(detail: LooseOptional<string>): Nullable<EngineLocalizedText> {
+  return isNonBlankString(detail) ? sameEngineText(detail) : null
 }
 
 function messageSessionId(message: SDKMessage): Nullable<string> {
@@ -80,6 +115,99 @@ function persistedAssistantText(messages: Awaited<ReturnType<typeof getSessionMe
         : []
     })
     .join('')
+}
+
+/** SDK 的 `EffortLevel` 闭集（`sdk.d.ts` 逐字对齐；改动会在 `resolveEffortLevel` 的收窄处编译红）。 */
+const ClaudeEffortLevels = ['low', 'medium', 'high', 'xhigh', 'max'] as const satisfies
+  readonly EffortLevel[]
+
+/**
+ * SDK 的 `ModelInfo` → 中立模型项。
+ *
+ * `supportsEffort` 为假的模型**不给推理档**（空数组），而不是塞一份通用档位：模型不支持时
+ * 传 effort 只会被忽略或报错，界面上却显示成「已选 high」。
+ *
+ * `defaultReasoningEffort: null` 是**如实上报，不是遗漏**：`ModelInfo` 里没有任何逐模型缺省档
+ * 字段（`sdk.d.ts` 只给 `supportsEffort` / `supportedEffortLevels`），而 SDK 文档写的缺省是
+ * `'high'`——那是 CLI 自己的缺省，不是某个模型自报的值，抄进来就成了 Velar 替引擎钉档。
+ * 消费侧因此**不许**把 null 回落成 `efforts[0]`（实测 `'low'`）：缺席的正确读法是「本轮不发
+ * effort，让引擎用自己的缺省」——那一档由声明的 `initial.kind === 'engine-default'` 派生，
+ * 取值是 `ENGINE_DEFAULT_CONTROL_VALUE`，判决全文见 renderer 的 `resolveControlValue`。
+ */
+function toEngineModelOption(info: ModelInfo): EngineModelOption {
+  const efforts = info.supportsEffort ? (info.supportedEffortLevels ?? []) : []
+  return {
+    value: info.value,
+    label: info.displayName,
+    description: toNullable(info.description),
+    isDefault: false,
+    reasoningEfforts: efforts.map((level) => ({
+      value: level,
+      label: level,
+      description: null,
+    })),
+    defaultReasoningEffort: null,
+    // Claude Code 没有 personality 这类逐模型闭集档（它的逐模型能力全在 supportsEffort 一格，
+    // 已由空 reasoningEfforts 表达）。空数组 = 不减引擎级声明，不是「还没查」。
+    unsupportedControlIds: [],
+  }
+}
+
+/**
+ * 目标（方案）模式的原生落法：`permissionMode: 'plan'`。
+ *
+ * 目标正文走 `planModeInstructions`——SDK 明写它**替换**plan 档系统提醒里的工作流正文，
+ * 而只读前置与 ExitPlanMode 协议仍由 CLI 包在外面。所以传目标正文不会削弱只读约束。
+ *
+ * 非目标模式时按沙箱档二选一：`unattended` = 不问就拒（`dontAsk`），有人值守 = 自动接受编辑
+ * （`acceptEdits`，越权仍走 `canUseTool` 弹原生确认卡）。`bypassPermissions` 一档都不给——
+ * 它需要显式打开 `allowDangerouslySkipPermissions`，那是安全铁律禁止的。
+ *
+ * **`dontAsk` 的真实语义比「不弹卡」更狠**：`sdk.d.ts` 逐字是「不弹卡，未预先批准即拒」，而这
+ * 条链路一条预批准规则都没配，所以连工作区内的编辑一起被自动拒。descriptor 里 claude 的审批档
+ * 文案（`ClaudeApprovalProfileControl`）就是照这个事实写的，与 codex 的「越界即失败」**刻意
+ * 不共用一份文案**——改这里的映射必须同批改那份文案，否则又变成「同一标签两个引擎行为相反」。
+ *
+ * ## 目标模式优先于审批档：这是**声明过的互斥**，不是静默吞掉（第四轮 ④）
+ * `permissionMode` 是**一格**枚举，`plan` 与 `dontAsk` 不可能同时成立，所以 goalMode 为真时审批档
+ * 必然到不了 SDK。上一版的问题不在这一行的优先级，而在「界面仍显示该档为选中项」——用户以为
+ * 「不询问」生效了，实际零效果。修法是让引擎**声明**这条互斥
+ * （`ClaudeApprovalProfileControl.inactiveWhen = 'goal-mode'`），输入区据此禁用并说明原因，
+ * 覆盖项整格不发。**改这一行的优先级必须同批改那份声明**：两处分家就又回到「显示选中、实际没生效」。
+ *
+ * 刻意**没有**走「把 plan 与 dontAsk 真正组合起来生效」那条路：plan 档本身已经只读，再叠一层
+ * 「未预批准即拒」只会把 plan 档合法的 Read/Grep 一起拒掉，得到一个连文件都读不了的方案模式。
+ */
+function resolvePermissionMode(
+  overrides: EngineTurnOverrides,
+  sandboxProfile: EngineTurnRequest['sandboxProfile']
+): 'plan' | 'dontAsk' | 'acceptEdits' {
+  if (overrides.goalMode) return 'plan'
+  return sandboxProfile === 'unattended' ? 'dontAsk' : 'acceptEdits'
+}
+
+/**
+ * 推理力度 → SDK 的 `thinking` 档。
+ *
+ * `effort` 与 `thinking` 是两根轴：前者是新模型的力度档，后者是「思考开不开、给多少预算」。
+ * 输入区只暴露引擎自报的 `effort`，`thinking` 因此只做一件事——力度选了就让它自适应思考，
+ * 没选就完全不传（让 CLI 用自己的默认，不由 Velar 替它决定）。
+ */
+function resolveThinkingConfig(overrides: EngineTurnOverrides): Nullable<ThinkingConfig> {
+  return isNonBlankString(overrides.reasoningEffort) ? { type: 'adaptive' } : null
+}
+
+/**
+ * 把引擎自报的推理档值收窄回 SDK 的 `EffortLevel` 闭集。
+ *
+ * 值经过 renderer 与 IPC 一圈回来，是自由字符串；SDK 那一格是闭集。**认不出就当没选**
+ * （回 null，让 CLI 用自己的默认），不要硬塞——传一个 SDK 不认识的档只会让整轮起不来。
+ */
+function resolveEffortLevel(overrides: EngineTurnOverrides): Nullable<EffortLevel> {
+  const candidate = overrides.reasoningEffort?.trim()
+  return isPresent(candidate) && (ClaudeEffortLevels as readonly string[]).includes(candidate)
+    ? (candidate as EffortLevel)
+    : null
 }
 
 export class ClaudeAgentSdkDialect implements EngineDialectAdapter {
@@ -170,6 +298,48 @@ export class ClaudeAgentSdkDialect implements EngineDialectAdapter {
     return this.cancel()
   }
 
+  /**
+   * 问 Claude Code 自己的模型目录。
+   *
+   * 代价必须知道：SDK 没有「不起会话只查目录」的入口，所以这里起一条**最小空转** query 拿
+   * `supportedModels()` 后立刻关掉——因此本方法只该被上层的带缓存 IPC 调用，不要放进渲染热路。
+   * 任何失败（未装 / 未登录 / 版本不给这个方法）都收敛成 `available: false`：输入区宁可不显示
+   * 模型选择器，也不能显示一份编造的型号清单。
+   */
+  public async listModels(): Promise<EngineModelCatalog> {
+    let probeQuery: Nullable<Query> = null
+    try {
+      const env = await getCliSpawnEnv()
+      probeQuery = query({
+        prompt: '',
+        options: {
+          env,
+          pathToClaudeCodeExecutable: this.descriptor.connector.executable,
+          // 只读探测：不许它动任何文件，也不许弹卡。
+          permissionMode: 'plan',
+          settingSources: ['user'],
+        },
+      })
+      const models = await probeQuery.supportedModels()
+      const available = !isEmpty(models)
+      return {
+        engineId: this.descriptor.id,
+        available,
+        reason: available ? null : 'Claude Code 未上报可用模型。',
+        models: models.map(toEngineModelOption),
+      }
+    } catch (error) {
+      return {
+        engineId: this.descriptor.id,
+        available: false,
+        reason: AppError.from(error).message,
+        models: [],
+      }
+    } finally {
+      probeQuery?.close()
+    }
+  }
+
   private async runQuery(
     request: EngineTurnRequest,
     output: AsyncPushQueue<EngineStreamItem>
@@ -192,8 +362,11 @@ export class ClaudeAgentSdkDialect implements EngineDialectAdapter {
               approvalId,
               turnSeq: request.turnSeq,
               kind: approvalKind(toolName),
-              title: options.title ?? options.displayName ?? `Claude Code 请求使用 ${toolName}`,
-              detail: options.description ?? options.decisionReason ?? stringifyDetail(input),
+              title: approvalTitle(toolName, options.title, options.displayName),
+              // 正文三个来源都是引擎自己给的（描述 / 判定原因 / 入参序列化），逐字透传不翻译。
+              detail: approvalDetail(
+                options.description ?? options.decisionReason ?? stringifyDetail(input)
+              ),
               payload: {
                 toolName,
                 input,
@@ -218,12 +391,19 @@ export class ClaudeAgentSdkDialect implements EngineDialectAdapter {
             })
           },
           cwd: request.workspaceRoot,
+          effort: toOptional(resolveEffortLevel(request.overrides)),
           env,
           includePartialMessages: true,
+          model: toOptional(request.overrides.model),
           pathToClaudeCodeExecutable: this.descriptor.connector.executable,
-          permissionMode: request.sandboxProfile === 'unattended' ? 'dontAsk' : 'acceptEdits',
+          permissionMode: resolvePermissionMode(request.overrides, request.sandboxProfile),
+          planModeInstructions: optionalWhen(
+            !!request.overrides.goalMode && isNonBlankString(request.overrides.goalObjective),
+            request.overrides.goalObjective
+          ),
           resume: toOptional(request.engineSessionId),
           settingSources: ['user', 'project', 'local'],
+          thinking: toOptional(resolveThinkingConfig(request.overrides)),
         },
       })
       this.activeQuery = sdkQuery

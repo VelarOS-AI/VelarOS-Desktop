@@ -175,21 +175,31 @@ function getToolSpaceCategoryRule(categoryId: ToolCategoryId): ToolSpaceCategory
   return ToolSpaceCategoryRules[categoryId]
 }
 
-function categoryScopeToWorkspaceSpace(
-  scope: ToolSpaceCategoryScope
-): Nullable<WorkspaceSpaceKind> {
-  switch (scope) {
-    case 'system':
-      return Scope.System
-    case 'project':
-      return Scope.Project
-    case 'browser':
-      return Scope.Browser
-    case 'game':
-      return Scope.Game
-    default:
-      return null
-  }
+/** 这条类别归属的作用域是否受空间约束；共享档与虚拟 bundle 不受约束。 */
+function isCategoryScopeBoundToSpace(scope: ToolSpaceCategoryScope): boolean {
+  return scope !== 'shared' && scope !== 'virtual'
+}
+
+/**
+ * 这条类别归属是否属于当前空间。
+ *
+ * **项目档按空间描述符的绑定形态判「是否绑根」，不按空间枚举判等**（判决，别改回去）：
+ * 项目类工具（文件读写、命令执行、代码索引）的真实前提是「有一个可写的项目根」，
+ * 而哪些空间绑根是描述符声明的事实。判等的后果在游戏空间实锤过——它同样绑根，却一个文件
+ * 与命令工具都拿不到；而游戏工具自己的说明写着「玩法代码仍用工作区编辑工具」，语义编辑器
+ * 新增场景时给的自救提示也是「先用工作区工具创建场景文件」。两边直接矛盾，
+ * 「让模型建一个能跑的游戏」在该空间里物理不可能。
+ *
+ * 其余档各自对齐描述符声明的工具档轴。外部引擎空间同样绑根，但两个判定入口都先过
+ * 工具零注入空间的一票否决，不受本函数影响。
+ */
+function isCategoryScopeOwnedBySpace(
+  scope: ToolSpaceCategoryScope,
+  space: WorkspaceSpaceKind
+): boolean {
+  const descriptor = getSpaceDescriptor(space)
+  if (scope === 'project') return descriptor.binding === 'root'
+  return descriptor.toolScope === scope
 }
 
 function uniqueToolCategories(categories: readonly ToolCategoryId[]): ToolCategoryId[] {
@@ -245,8 +255,10 @@ function canUseToolCategoryInSpace(
     return { allowed: false, reason: 'missing-project-workspace' }
   if (rule.scope === 'virtual') return { allowed: false, reason: 'virtual-category' }
 
-  const owningSpace = categoryScopeToWorkspaceSpace(rule.scope)
-  if (owningSpace && owningSpace !== state.activeSpace)
+  if (
+    isCategoryScopeBoundToSpace(rule.scope) &&
+    !isCategoryScopeOwnedBySpace(rule.scope, state.activeSpace)
+  )
     return { allowed: false, reason: 'space-mismatch' }
   return { allowed: true, reason: null }
 }
@@ -270,8 +282,11 @@ function isToolCategoryHiddenByWorkspaceIsolation(
   if (isVelarToolFreeSpace(state.activeSpace)) return true
 
   const rule = getToolSpaceCategoryRule(categoryId)
-  const owningSpace = categoryScopeToWorkspaceSpace(rule.scope)
-  if (owningSpace && owningSpace !== state.activeSpace) return true
+  if (
+    isCategoryScopeBoundToSpace(rule.scope) &&
+    !isCategoryScopeOwnedBySpace(rule.scope, state.activeSpace)
+  )
+    return true
   if (rule.requiresProjectRoot && !state.hasProjectWorkspace) return true
   return false
 }
@@ -285,12 +300,6 @@ function filterToolCategoriesForSpace(
   )
 }
 
-function getToolSpaceCategoriesByScope(scope: ToolSpaceCategoryScope): ToolCategoryId[] {
-  return ToolSpaceConcreteCategoryOrder.filter(
-    (categoryId) => getToolSpaceCategoryRule(categoryId).scope === scope
-  )
-}
-
 function isCategoryDefaultForSpace(
   rule: ToolSpaceCategoryRule,
   space: WorkspaceSpaceKind,
@@ -300,7 +309,11 @@ function isCategoryDefaultForSpace(
   if (rule.deniedIn?.includes(space)) return false
   if (rule.defaultIn?.includes(space)) return true
   if (includeShared && rule.scope === 'shared' && rule.tier === 'resident') return true
-  return categoryScopeToWorkspaceSpace(rule.scope) === space && rule.tier === 'space-base'
+  return (
+    isCategoryScopeBoundToSpace(rule.scope) &&
+    isCategoryScopeOwnedBySpace(rule.scope, space) &&
+    rule.tier === 'space-base'
+  )
 }
 
 function getDefaultToolCategoriesForSpace(
@@ -325,13 +338,6 @@ function getToolCategoriesDisabledBySpaceSwitch(space: WorkspaceSpaceKind): Tool
   )
 }
 
-function isToolCategoryOwnedBySpace(
-  categoryId: ToolCategoryId,
-  space: WorkspaceSpaceKind
-): boolean {
-  return categoryScopeToWorkspaceSpace(getToolSpaceCategoryRule(categoryId).scope) === space
-}
-
 function toolCategoryRequiresProjectRoot(categoryId: ToolCategoryId): boolean {
   return !!getToolSpaceCategoryRule(categoryId).requiresProjectRoot
 }
@@ -343,10 +349,8 @@ export {
   filterToolCategoriesForSpace,
   getDefaultToolCategoriesForSpace,
   getToolCategoriesDisabledBySpaceSwitch,
-  getToolSpaceCategoriesByScope,
   getToolSpaceCategoryRule,
   isToolCategoryHiddenByWorkspaceIsolation,
-  isToolCategoryOwnedBySpace,
   isVelarToolFreeSpace,
   isWorkspaceBundleMemberCategory,
   toolCategoryRequiresProjectRoot,

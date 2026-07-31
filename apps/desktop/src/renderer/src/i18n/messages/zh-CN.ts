@@ -731,6 +731,13 @@ export const zhCNMessages = {
     gameRoot: '游戏开发',
     gameRootHint: '绑定项目目录，构建、运行并观察游戏',
     gameStartTitle: '开始一个游戏工作区',
+    gameStageTitle: '游戏舞台',
+    gameStageIdle: '未启动',
+    gameStageRunning: '运行中',
+    gameStageStopped: '已停止',
+    gameStageEmptyIdle: '调用 game_run 启动预览；舞台会复用它开出的页面与进程。',
+    gameStageEmptyStopped: '预览已停止。再次调用 game_run 可重新启动。',
+    gameStageResizeChat: '调整聊天栏宽度',
     engineRoot: '外部智能体',
     engineRootHint: '让外部编码智能体接管当前项目会话',
     engineStartTitle: '开始一个外部智能体工作区',
@@ -1278,6 +1285,19 @@ export const zhCNMessages = {
     goalModePreflightEnabledDescription:
       '目标模式已开启，本次任务会持续推进直到完成、你手动停止或出现明确阻塞。',
     goalModePreflightCancel: '取消',
+    // 引擎会话专用：卡壳是 Velar 的界面文案，模式名与正文来自引擎自报的声明（两家本轮都只读）。
+    engineGoalModePreflightTitle: '开启「{mode}」？',
+    engineGoalModePreflightEnabled: '已开启「{mode}」',
+    // 「跟随引擎设置」那一档的名字与正文**由引擎声明**（两家 follow 的不是同一份配置），
+    // 这里只剩一句 Velar 加的展示提示：模型自报的缺省档只当提示，绝不当发出去的值。
+    engineReasoningModelDefaultHint: '（当前模型通常为 {tier}）',
+    engineModelCatalogLoading: '正在读取模型目录…',
+    engineModelCatalogUnavailable: '模型目录不可用',
+    engineComposerCapabilitiesLoading: '正在读取引擎能力…',
+    engineComposerCapabilitiesUnavailable: '引擎能力不可用',
+    engineComposerGateClosed: '引擎已关闭',
+    engineControlUnsupported: '当前版本的输入区还不支持这个控件形态。',
+    engineSessionDisabledNotice: '外部智能体引擎已关闭：到「设置 → 系统」重新开启后才能继续这条会话。',
     goalDockTitle: '目标',
     goalDockStatusActive: '执行中',
     goalDockStatusPaused: '已暂停',

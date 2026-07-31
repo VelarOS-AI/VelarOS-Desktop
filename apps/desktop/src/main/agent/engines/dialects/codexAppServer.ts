@@ -3,16 +3,29 @@
  *
  * 传输相关性在 CodexAppServerClient；WAL/互斥/终态帧在 service/coordinator。
  */
-import { isArray, isString, toNullable } from '@velaros-ai/core'
+import {
+  isArray,
+  isBoolean,
+  isEmpty,
+  isNonBlankString,
+  isString,
+  toNullable,
+  toOptional,
+} from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
 
 import type {
   EngineApprovalKind,
   EngineApprovalVerdict,
+  EngineComposerControlId,
   EngineDescriptor,
   EngineDialectAdapter,
+  EngineLocalizedText,
+  EngineModelCatalog,
+  EngineModelOption,
   EnginePendingApproval,
+  EngineReasoningEffortOption,
   EngineReattachRequest,
   EngineStreamItem,
   EngineTurnRequest,
@@ -72,6 +85,63 @@ function terminalState(turn: Record<string, unknown>): 'completed' | 'aborted' |
   return null
 }
 
+/**
+ * `model/list` 的一条 `Model` → 中立模型项（字段名逐字对齐生成出来的 v2 协议 schema）。
+ *
+ * `supportsPersonality` 必须搬过来：协议是**逐模型**给这一格的（实测默认模型 gpt-5.6-sol 为
+ * false，只有 gpt-5.5 及更早为 true）。第一版把它丢了，于是默认模型上渲染出一个引擎读不到的
+ * 「语气」选择器——请求带 personality 被静默忽略，界面却一直显示已选。只有协议**明确说不支持**
+ * 才剔除：字段缺席时不猜（留给引擎级声明兜底）。
+ */
+function toEngineModelOption(record: Record<string, unknown>): Nullable<EngineModelOption> {
+  const value = readString(record, 'id')
+  if (!value) return null
+  const unsupportedControlIds: EngineComposerControlId[] =
+    isBoolean(record.supportsPersonality) && !record.supportsPersonality ? ['personality'] : []
+  const efforts: EngineReasoningEffortOption[] = asArray(record.supportedReasoningEfforts)
+    .map(asRecord)
+    .flatMap((option) => {
+      const effort = option ? readString(option, 'reasoningEffort') : null
+      if (!effort) return []
+      return [
+        {
+          value: effort,
+          label: effort,
+          description: option ? readString(option, 'description') : null,
+        },
+      ]
+    })
+  return {
+    value,
+    label: readString(record, 'displayName') ?? value,
+    description: readString(record, 'description'),
+    isDefault: isBoolean(record.isDefault) ? record.isDefault : false,
+    reasoningEfforts: efforts,
+    defaultReasoningEffort: readString(record, 'defaultReasoningEffort'),
+    unsupportedControlIds,
+  }
+}
+
+/**
+ * 目标模式下的 turn 级沙箱：只读。
+ *
+ * Codex 的原生 goal 面（`thread/goal/set`）本身不阻止写盘，所以「先出方案不动手」这层由沙箱
+ * 表达——把本轮策略降到 `readOnly`。判据：目标模式的产品承诺是「不落地」，靠模型自觉是空承诺。
+ */
+function readOnlySandboxPolicy(): Record<string, unknown> {
+  return { type: 'readOnly', networkAccess: false }
+}
+
+function workspaceWriteSandboxPolicy(workspaceRoot: string): Record<string, unknown> {
+  return {
+    type: 'workspaceWrite',
+    writableRoots: [workspaceRoot],
+    networkAccess: false,
+    excludeTmpdirEnvVar: false,
+    excludeSlashTmp: false,
+  }
+}
+
 function approvalKind(method: string): EngineApprovalKind {
   if (method.includes('fileChange') || method === 'applyPatchApproval') return 'apply-patch'
   if (method.includes('commandExecution') || method === 'execCommandApproval')
@@ -84,19 +154,40 @@ function stableApprovalId(method: string, params: Record<string, unknown>): stri
   return `codex:${String(params.threadId)}:${String(params.turnId)}:${String(params.itemId)}:${String(params.approvalId ?? method)}`
 }
 
-function approvalTitle(method: string, params: Record<string, unknown>): string {
+/**
+ * 确认卡标题：**多语**（第四轮 ⑤）。
+ *
+ * 这一格经协调器落进 `awaitingConfirmation`，是用户可见的确认卡正文；上一版写死中文，en-US 界面
+ * 必然出中文。命令原文（`params.command`）不翻译——那是要照着读的字面量。
+ */
+function approvalTitle(method: string, params: Record<string, unknown>): EngineLocalizedText {
   if (method.includes('fileChange') || method === 'applyPatchApproval')
-    return 'Codex 请求修改工作区文件'
+    return {
+      'zh-CN': 'Codex 请求修改工作区文件',
+      'en-US': 'Codex wants to modify files in the workspace',
+    }
   const command = params.command
-  if (isString(command)) return `Codex 请求执行：${command}`
-  if (isArray(command)) return `Codex 请求执行：${command.join(' ')}`
-  return 'Codex 请求执行命令'
+  const commandText = isString(command)
+    ? command
+    : isArray(command)
+      ? command.join(' ')
+      : null
+  if (!commandText)
+    return { 'zh-CN': 'Codex 请求执行命令', 'en-US': 'Codex wants to run a command' }
+  return {
+    'zh-CN': `Codex 请求执行：${commandText}`,
+    'en-US': `Codex wants to run: ${commandText}`,
+  }
 }
 
-function approvalDetail(params: Record<string, unknown>): Nullable<string> {
+function approvalDetail(params: Record<string, unknown>): Nullable<EngineLocalizedText> {
+  // 引擎给的 reason 是它自己的话，Velar 不代它翻译；只有 Velar 加的标签逐语言写。
   const reason = readString(params, 'reason')
   const cwd = readString(params, 'cwd')
-  return [reason, cwd ? `工作目录：${cwd}` : null].filter(Boolean).join('\n') || null
+  if (!reason && !cwd) return null
+  const compose = (cwdLabel: string): string =>
+    [reason, cwd ? `${cwdLabel}${cwd}` : null].filter(Boolean).join('\n')
+  return { 'zh-CN': compose('工作目录：'), 'en-US': compose('Working directory: ') }
 }
 
 export class CodexAppServerDialect implements EngineDialectAdapter {
@@ -179,6 +270,40 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
     }
   }
 
+  /**
+   * 问 Codex 自己的模型目录（含每个模型自报的推理档）。
+   *
+   * 复用常驻 app-server 连接，不额外起进程。任何失败收敛成 `available: false`：宁可不显示模型
+   * 选择器，也不能显示一份编造的型号清单（协议里推理档本来就是「模型自报的字符串」）。
+   */
+  public async listModels(): Promise<EngineModelCatalog> {
+    try {
+      const client = await this.ensureClient()
+      const response = asRecord(await client.request('model/list', { includeHidden: false }))
+      const models = asArray(response?.data)
+        .map(asRecord)
+        .flatMap((record) => {
+          if (!record) return []
+          const option = toEngineModelOption(record)
+          return option ? [option] : []
+        })
+      const available = !isEmpty(models)
+      return {
+        engineId: this.descriptor.id,
+        available,
+        reason: available ? null : 'Codex 未上报可用模型。',
+        models,
+      }
+    } catch (error) {
+      return {
+        engineId: this.descriptor.id,
+        available: false,
+        reason: AppError.from(error).message,
+        models: [],
+      }
+    }
+  }
+
   public async close(): Promise<void> {
     await this.cancel()
     this.removeClientListener?.()
@@ -202,25 +327,32 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
 
     try {
       const client = await this.ensureClient()
+      const approvalPolicy = request.sandboxProfile === 'unattended' ? 'never' : 'on-request'
+      // 可写根走 `sandboxPolicy.writableRoots`（协议里真有这一格）。此前三处还各传了一个
+      // `runtimeWorkspaceRoots`，而 `codex app-server generate-json-schema` 生成的
+      // thread/start、thread/resume、turn/start 三份 params 里**都没有这个字段**——它要么被静默
+      // 忽略、要么将来严格校验时被拒，写它的人以为多绑了一个可写根，其实一个都没绑。已删除。
       const thread = request.engineSessionId
         ? threadFromResult(
             await client.request('thread/resume', {
               threadId: request.engineSessionId,
               cwd: request.workspaceRoot,
-              runtimeWorkspaceRoots: [request.workspaceRoot],
-              approvalPolicy: request.sandboxProfile === 'unattended' ? 'never' : 'on-request',
+              approvalPolicy,
               approvalsReviewer: 'user',
               sandbox: 'workspace-write',
+              model: toOptional(request.overrides.model),
+              personality: toOptional(request.overrides.personality),
             })
           )
         : threadFromResult(
             await client.request('thread/start', {
               cwd: request.workspaceRoot,
-              runtimeWorkspaceRoots: [request.workspaceRoot],
-              approvalPolicy: request.sandboxProfile === 'unattended' ? 'never' : 'on-request',
+              approvalPolicy,
               approvalsReviewer: 'user',
               sandbox: 'workspace-write',
               ephemeral: false,
+              model: toOptional(request.overrides.model),
+              personality: toOptional(request.overrides.personality),
             })
           )
       const threadId = thread ? readString(thread, 'id') : null
@@ -228,22 +360,22 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
       this.activeThreadId = threadId
       await request.onEngineSessionId(threadId)
 
+      await this.applyThreadGoal(client, threadId, request)
+
       const terminal = this.createTerminalWaiter()
       const turn = turnFromResult(
         await client.request('turn/start', {
           threadId,
           input: [{ type: 'text', text: request.prompt, text_elements: [] }],
           cwd: request.workspaceRoot,
-          runtimeWorkspaceRoots: [request.workspaceRoot],
-          approvalPolicy: request.sandboxProfile === 'unattended' ? 'never' : 'on-request',
+          approvalPolicy,
           approvalsReviewer: 'user',
-          sandboxPolicy: {
-            type: 'workspaceWrite',
-            writableRoots: [request.workspaceRoot],
-            networkAccess: false,
-            excludeTmpdirEnvVar: false,
-            excludeSlashTmp: false,
-          },
+          effort: toOptional(request.overrides.reasoningEffort),
+          model: toOptional(request.overrides.model),
+          personality: toOptional(request.overrides.personality),
+          sandboxPolicy: request.overrides.goalMode
+            ? readOnlySandboxPolicy()
+            : workspaceWriteSandboxPolicy(request.workspaceRoot),
         })
       )
       this.activeTurnId = turn ? readString(turn, 'id') : null
@@ -256,6 +388,43 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
     } finally {
       request.signal.removeEventListener('abort', onAbort)
       this.clearActiveRun(output)
+    }
+  }
+
+  /**
+   * 目标模式 → 原生 `thread/goal/set`；关掉时显式 `thread/goal/clear`。
+   *
+   * 必须成对：goal 是**线程级**状态，只在打开时 set 而不在关闭时 clear，用户关掉开关之后
+   * 后续每一轮都还挂着上次的目标（表现成「关不掉的目标模式」）。
+   *
+   * 目标正文缺省时用本轮 prompt 当 objective：产品语义就是「把这条消息当目标」。
+   * 失败只留 notice 不中断本轮——目标面是增强，不是发消息的前提。
+   */
+  private async applyThreadGoal(
+    client: CodexAppServerClient,
+    threadId: string,
+    request: EngineTurnRequest
+  ): Promise<void> {
+    try {
+      if (!request.overrides.goalMode) {
+        await client.request('thread/goal/clear', { threadId })
+        return
+      }
+      const objective = isNonBlankString(request.overrides.goalObjective)
+        ? request.overrides.goalObjective
+        : request.prompt
+      await client.request('thread/goal/set', { threadId, objective, status: 'active' })
+    } catch (error) {
+      this.output?.push({
+        seq: this.nextSeq(),
+        type: 'notice',
+        kind: 'engine-goal-mode-unavailable',
+        payload: {
+          engineId: this.descriptor.id,
+          message: 'Codex 原生目标面本轮未生效（已按普通一轮继续）。',
+          error: AppError.from(error).message,
+        },
+      })
     }
   }
 
@@ -278,7 +447,6 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
       await client.request('thread/resume', {
         threadId: request.engineSessionId,
         cwd: request.workspaceRoot,
-        runtimeWorkspaceRoots: [request.workspaceRoot],
         approvalPolicy: 'on-request',
         approvalsReviewer: 'user',
         sandbox: 'workspace-write',

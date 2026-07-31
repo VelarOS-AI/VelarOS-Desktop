@@ -93,34 +93,68 @@ export function buildWorkspaceStageActionContributions({
       when: { stageVisible: true, stageOpen: true, hasProjectStage: true },
       command: { kind: 'builtin-callback', run: onToggleWorkspaceStageFilePanel },
     }),
-    defineShellActionContribution({
-      id: WorkspaceStageActionContributionIds.stageVisibility,
-      order: 30,
-      iconId: 'side-panel',
-      tooltip: isWorkspaceStageOpen
-        ? t('codeViewer.hideWorkspaceStage')
-        : t('codeViewer.showWorkspaceStage'),
-      active: hasWorkspaceStage && isWorkspaceStageOpen,
-      disabled: !hasWorkspaceStage,
-      command: { kind: 'builtin-callback', run: onToggleWorkspaceStageOpen },
-    }),
   ]
 
-  if (canToggleDebugPane) {
+  // 没有任何舞台可开时**整格不渲染**，而不是渲染一个恒 disabled 的按钮。
+  // 真机在外部引擎空间实锤过：那里 Velar 侧一个舞台都没有，顶栏却挂着两个永远点不动的图标
+  // ——用户读到的是「功能坏了」，实际是「这个空间没有这功能」。
+  if (hasWorkspaceStage) {
     contributions.push(
       defineShellActionContribution({
-        id: WorkspaceStageActionContributionIds.debugPane,
-        order: 40,
-        iconId: 'debug-panel',
-        tooltip: debugOpen ? t('debug.closePanel') : t('debug.openPanel'),
-        active: debugOpen,
-        when: { debugFeatures: true },
-        command: { kind: 'builtin-callback', run: onToggleDebugPane },
+        id: WorkspaceStageActionContributionIds.stageVisibility,
+        order: 30,
+        iconId: 'side-panel',
+        tooltip: isWorkspaceStageOpen
+          ? t('codeViewer.hideWorkspaceStage')
+          : t('codeViewer.showWorkspaceStage'),
+        active: isWorkspaceStageOpen,
+        command: { kind: 'builtin-callback', run: onToggleWorkspaceStageOpen },
       })
     )
   }
 
+  contributions.push(
+    ...buildDebugPaneActionContribution({ t, debugOpen, canToggleDebugPane, onToggleDebugPane })
+  )
+
   return contributions
+}
+
+interface DebugPaneActionContributionInput {
+  t: Translate
+  debugOpen: boolean
+  /** 宿主是否给了调试面板开关（没给就不注册这条，而不是注册一个点了没反应的按钮）。 */
+  canToggleDebugPane: boolean
+  onToggleDebugPane: () => void
+}
+
+/**
+ * 调试面板开关的注册项 —— **单独一格是因为不是只有工作区舞台需要它**。
+ *
+ * `chatDebugPanelOpen` 是应用级状态（跨会话、跨空间存活），而调试面板在每一种布局里都会独占侧区。
+ * 游戏空间改走 `ChatGameStageSurface` 之后一度没有这条按钮：从别的空间带着「调试面板开着」切进
+ * 游戏会话，侧区被调试面板占满、聊天整块不渲染，而面板本身是 `showCloseButton={false}`——用户
+ * 既看不到聊天也关不掉面板，只能切走。所以这一格必须能被任何布局外壳复用，而不是抄第二份
+ * （抄一份就会与图标/文案/`when` 分家）。
+ */
+export function buildDebugPaneActionContribution({
+  t,
+  debugOpen,
+  canToggleDebugPane,
+  onToggleDebugPane,
+}: DebugPaneActionContributionInput): readonly ShellActionContribution[] {
+  if (!canToggleDebugPane) return []
+  return [
+    defineShellActionContribution({
+      id: WorkspaceStageActionContributionIds.debugPane,
+      order: 40,
+      iconId: 'debug-panel',
+      tooltip: debugOpen ? t('debug.closePanel') : t('debug.openPanel'),
+      active: debugOpen,
+      when: { debugFeatures: true },
+      command: { kind: 'builtin-callback', run: onToggleDebugPane },
+    }),
+  ]
 }
 
 export interface ChatSpaceDockContributionInput<TItem> {
