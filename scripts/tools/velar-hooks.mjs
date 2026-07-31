@@ -77,7 +77,7 @@ Usage:
 
 卡片结果（approve / reject；省略时主进程按当前挂起卡的**真实动作面**补一条同向的无载荷动作）:
   reject 的理由（末尾位置参数）与自动补的卡结果**并存**：理由随卡结果进同一个信封下发，
-  逐卡 message 缺席时由信封级理由兜底 —— 所以 `reject --session S "理由"` 这个简写就是对的。
+  逐卡 message 缺席时由信封级理由兜底 —— 所以 reject --session S "理由" 这个简写就是对的。
   补不出来的卡（卡上没有同向动作 / 那条动作要用户填值）逐张列在回执的 uncoveredCards 里。
   --card ID[,ID2]         目标卡 id —— 从 runtime 返回的 pendingConfirmation.userActionCards[].id 读
   --action-kind KIND      卡片动作 kind；省略时主进程按该卡动作面解析（别自己猜默认值）

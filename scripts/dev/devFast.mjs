@@ -32,6 +32,7 @@ const WorkspaceAliases = {
   '@velaros-ai/browser': './node_modules/@velaros-ai/browser/dist',
   '@velaros-ai/computer': './node_modules/@velaros-ai/computer/dist',
   '@velaros-ai/core': './node_modules/@velaros-ai/core/dist',
+  '@velaros-ai/game': './node_modules/@velaros-ai/game/dist',
   '@velaros/ipc': './packages/ipc/src',
   '@velaros-ai/kernel-client': './node_modules/@velaros-ai/kernel-client/dist',
   '@velaros-ai/kernel-sdk': './node_modules/@velaros-ai/kernel-sdk/dist',
