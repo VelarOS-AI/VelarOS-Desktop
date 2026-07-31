@@ -106,6 +106,10 @@ import type {
 import type { WorkspaceReadFileResult } from '@velaros-ai/workspace/contracts'
 
 import type { AppConfigMap, ConfigKeyValue } from './appConfigContracts'
+import type {
+  AppBrowserPreviewWindowIdentity,
+  ChatBrowserPreviewStreamRequest,
+} from './browserPreviewContracts'
 import type { IpcChannel } from './channels'
 import type {
   ChatLoadOlderMessagesRequest,
@@ -286,7 +290,6 @@ import type {
   SystemRestoreWorkspaceCheckpointRequest,
   SystemRestoreWorkspaceCheckpointResult,
 } from './workspaceCheckpointContracts'
-import type { ChatWorkspaceCrewBrowserPreviewRequest } from './workspaceCrewContracts'
 
 export interface IpcRequestContract<Req, Res> {
   request: Req
@@ -437,17 +440,12 @@ export interface DesktopUpdateState {
   error?: string
 }
 
-export interface AppCrewBrowserPreviewWindowIdentity {
-  parentCrewSessionId: string
-  instanceId: string
-}
-
-export interface AppCrewBrowserPreviewWindowRequest extends AppCrewBrowserPreviewWindowIdentity {
+export interface AppBrowserPreviewWindowRequest extends AppBrowserPreviewWindowIdentity {
   title: string
   locale: AppLocale
 }
 
-export interface AppCrewBrowserPreviewWindowMoveRequest {
+export interface AppBrowserPreviewWindowMoveRequest {
   x: number
   y: number
 }
@@ -473,19 +471,19 @@ export type IpcRequestContracts = {
     AppOpenSettingsWindowRequest | undefined,
     void
   >
-  [IpcChannel.App_ToggleCrewBrowserPreviewWindow]: IpcRequestContract<
-    AppCrewBrowserPreviewWindowRequest,
+  [IpcChannel.App_ToggleBrowserPreviewWindow]: IpcRequestContract<
+    AppBrowserPreviewWindowRequest,
     boolean
   >
-  [IpcChannel.App_GetCrewBrowserPreviewWindows]: IpcRequestContract<
+  [IpcChannel.App_GetBrowserPreviewWindows]: IpcRequestContract<
     void,
-    AppCrewBrowserPreviewWindowIdentity[]
+    AppBrowserPreviewWindowIdentity[]
   >
-  [IpcChannel.App_CloseCrewBrowserPreviewWindow]: IpcRequestContract<void, void>
-  [IpcChannel.App_SetCrewBrowserPreviewAspectRatio]: IpcRequestContract<number, void>
-  [IpcChannel.App_ActivateCrewBrowserPreviewWindow]: IpcRequestContract<void, void>
-  [IpcChannel.App_MoveCrewBrowserPreviewWindow]: IpcRequestContract<
-    AppCrewBrowserPreviewWindowMoveRequest,
+  [IpcChannel.App_CloseBrowserPreviewWindow]: IpcRequestContract<void, void>
+  [IpcChannel.App_SetBrowserPreviewAspectRatio]: IpcRequestContract<number, void>
+  [IpcChannel.App_ActivateBrowserPreviewWindow]: IpcRequestContract<void, void>
+  [IpcChannel.App_MoveBrowserPreviewWindow]: IpcRequestContract<
+    AppBrowserPreviewWindowMoveRequest,
     void
   >
 
@@ -601,11 +599,11 @@ export type IpcRequestContracts = {
     ChatContextRetrievalIndexDiagnosticsRequest,
     Result<Nullable<ChatContextRetrievalIndexDiagnostics>>
   >
-  [IpcChannel.Chat_StartWorkspaceCrewBrowserPreviewStream]: IpcRequestContract<
-    ChatWorkspaceCrewBrowserPreviewRequest,
+  [IpcChannel.Chat_StartBrowserPreviewStream]: IpcRequestContract<
+    ChatBrowserPreviewStreamRequest,
     Result<void>
   >
-  [IpcChannel.Chat_StopWorkspaceCrewBrowserPreviewStream]: IpcRequestContract<void, Result<void>>
+  [IpcChannel.Chat_StopBrowserPreviewStream]: IpcRequestContract<void, Result<void>>
   [IpcChannel.Chat_SaveSessionState]: IpcRequestContract<ChatSaveSessionStateRequest, Result<void>>
   [IpcChannel.Chat_DeleteSessionState]: IpcRequestContract<SystemSessionRequest, Result<void>>
   [IpcChannel.Chat_SaveSessionStateSync]: IpcRequestContract<ChatSaveSessionStateRequest, void>
@@ -621,7 +619,10 @@ export type IpcRequestContracts = {
     ChatSaveFolderRegistryRequest,
     Result<void>
   >
-  [IpcChannel.Chat_SaveFolderRegistrySync]: IpcRequestContract<ChatSaveFolderRegistryRequest, void>
+  [IpcChannel.Chat_SaveFolderRegistrySync]: IpcRequestContract<
+    ChatSaveFolderRegistryRequest,
+    Result<void>
+  >
   [IpcChannel.Chat_LoadFolderRegistry]: IpcRequestContract<
     void,
     Result<Nullable<ChatFolderRegistrySnapshot>>
@@ -1162,8 +1163,8 @@ export type IpcRequestContracts = {
 
 export type IpcEventContracts = {
   [IpcChannel.App_UpdateStateChanged]: IpcEventContract<DesktopUpdateState>
-  [IpcChannel.App_CrewBrowserPreviewWindowsChanged]: IpcEventContract<
-    AppCrewBrowserPreviewWindowIdentity[]
+  [IpcChannel.App_BrowserPreviewWindowsChanged]: IpcEventContract<
+    AppBrowserPreviewWindowIdentity[]
   >
   [IpcChannel.App_BackendLogNotification]: IpcEventContract<BackendLogNotificationEvent>
   [IpcChannel.Account_SessionInvalidated]: IpcEventContract<{
@@ -1182,7 +1183,7 @@ export type IpcEventContracts = {
   [IpcChannel.Onboarding_VoiceGuideFeature]: IpcEventContract<PetVoiceGuideFeatureRequest>
   [IpcChannel.Onboarding_VoiceTourCommand]: IpcEventContract<PetOnboardingTourCommandRequest>
   [IpcChannel.Pet_ChatReply]: IpcEventContract<PetChatReplyEvent>
-  [IpcChannel.Chat_WorkspaceCrewBrowserPreviewEvent]: IpcEventContract<BrowserPagePreviewStreamEvent>
+  [IpcChannel.Chat_BrowserPreviewEvent]: IpcEventContract<BrowserPagePreviewStreamEvent>
   [IpcChannel.Chat_TurnContextChanged]: IpcEventContract<ChatTurnContextChangedEvent>
   [IpcChannel.Chat_FlaggedTaskChanged]: IpcEventContract<FlaggedTaskChangedEvent>
   [IpcChannel.ExternalAgent_BridgeEvent]: IpcEventContract<ExternalAgentBridgeEvent>

@@ -299,6 +299,8 @@ export function useChatSessionActions({
       const normalizedRoot = workspaceRoot.trim()
       if (!normalizedRoot)
         throw new AppError('VALIDATION', '外部引擎工作区目录不能为空。')
+      if (!chatStore.getState().diskSessionHydrated)
+        throw new AppError('UNAVAILABLE', '会话目录仍在恢复中，请稍后再创建外部引擎工作区。')
 
       const executionBinding: ChatFolderExecutionBinding = {
         kind: 'engine',
@@ -313,18 +315,20 @@ export function useChatSessionActions({
         title: `${engineName} · ${getWorkspaceLabel(normalizedRoot)}`,
         executionBinding,
       })
+      const previousChatState = getChatState()
       const nextChatState = activateFolderInChatState(
         {
-          ...getChatState(),
-          folders: [folder, ...getChatState().folders],
-          sessions: sortSessions([session, ...getChatState().sessions]),
+          ...previousChatState,
+          folders: [folder, ...previousChatState.folders],
+          sessions: sortSessions([session, ...previousChatState.sessions]),
         },
         folder.id
       )
+      // 先把不可变绑定同步落进 folders.json，再向 renderer 暴露 folder。写失败时本地状态根本
+      // 没有变化，等价于完整回滚；绝不留下“界面是 engine、主进程却按 Solo 路由”的裂开态。
+      saveFolderRegistryToDiskSync(nextChatState)
       setChatState(nextChatState)
       bumpConversationVersion()
-      // 先把不可变绑定同步落进 folders.json，之后发送才能被主进程权威路由接受。
-      if (chatStore.getState().diskSessionHydrated) saveFolderRegistryToDiskSync(nextChatState)
 
       try {
         Result.unwrap(

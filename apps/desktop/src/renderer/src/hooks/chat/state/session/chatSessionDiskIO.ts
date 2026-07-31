@@ -1,4 +1,5 @@
 import { isBlank, isEmpty,isObject, isString, Log } from '@velaros-ai/core'
+import { Result } from '@velaros-ai/core/result'
 import type { ChatFolderRegistrySnapshot } from '@velaros-ai/core/types'
 
 import { DefaultSystemConfig } from '@shared/constants/config'
@@ -68,12 +69,26 @@ export function serializeFolderRegistry(state: ChatState): ChatFolderRegistrySna
   }
 }
 
-export function saveFolderRegistryToDisk(state: ChatState): void {
-  void rendererIpc.chat.saveFolderRegistry({ snapshot: serializeFolderRegistry(state) })
+export async function saveFolderRegistryToDisk(state: ChatState): Promise<void> {
+  try {
+    Result.unwrap(
+      await rendererIpc.chat.saveFolderRegistry({ snapshot: serializeFolderRegistry(state) })
+    )
+  } catch (error) {
+    Log.tag('chat-persistence').warn('folder registry async write failed', { error })
+    throw error
+  }
 }
 
 export function saveFolderRegistryToDiskSync(state: ChatState): void {
-  rendererIpc.chat.saveFolderRegistrySync({ snapshot: serializeFolderRegistry(state) })
+  try {
+    Result.unwrap(
+      rendererIpc.chat.saveFolderRegistrySync({ snapshot: serializeFolderRegistry(state) })
+    )
+  } catch (error) {
+    Log.tag('chat-persistence').warn('folder registry sync write failed', { error })
+    throw error
+  }
 }
 
 export async function loadFolderRegistryFromDisk(): Promise<Nullable<ChatFolderRegistrySnapshot>> {
@@ -108,7 +123,8 @@ function isFlatWorkspaceSessionRecord(value: unknown): boolean {
 }
 
 export async function loadStartupSessionFromDisk(
-  _defaultRunStrategy = DefaultSystemConfig.thinkingDepth
+  _defaultRunStrategy = DefaultSystemConfig.thinkingDepth,
+  engineMemberSessionIds?: ReadonlySet<string>
 ): Promise<Nullable<RestoredStartupChatDiskState>> {
   try {
     markChatStartup('chat-startup-session:request')
@@ -120,7 +136,10 @@ export async function loadStartupSessionFromDisk(
     markChatStartup('chat-startup-session:restored')
     if (!session) return null
 
-    const [reconciled] = await reconcileSessionsPendingInteractionWithMain([session])
+    const [reconciled] = await reconcileSessionsPendingInteractionWithMain(
+      [session],
+      engineMemberSessionIds
+    )
     markChatStartup('chat-startup-session:pending-reconciled')
     if (!reconciled) return null
 
@@ -136,7 +155,8 @@ export async function loadStartupSessionFromDisk(
 }
 
 export async function loadAllSessionsFromDisk(
-  _defaultRunStrategy = DefaultSystemConfig.thinkingDepth
+  _defaultRunStrategy = DefaultSystemConfig.thinkingDepth,
+  engineMemberSessionIds?: ReadonlySet<string>
 ): Promise<Nullable<RestoredChatDiskState>> {
   try {
     markChatStartup('chat-all-sessions:request')
@@ -152,7 +172,10 @@ export async function loadAllSessionsFromDisk(
     const startupSessions = chooseRestoredChatSessionsForStartup(sessions)
     if (isEmpty(startupSessions)) return null
 
-    const reconciled = await reconcileSessionsPendingInteractionWithMain(startupSessions)
+    const reconciled = await reconcileSessionsPendingInteractionWithMain(
+      startupSessions,
+      engineMemberSessionIds
+    )
     const sorted = sortSessions(reconciled)
     markChatStartup('chat-all-sessions:restored')
     return { sessions: sorted, activeSessionId: sorted[0].id }

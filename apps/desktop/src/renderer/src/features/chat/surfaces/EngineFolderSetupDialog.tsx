@@ -1,5 +1,6 @@
 import { type ReactElement, useEffect, useState } from 'react'
 import { CheckCircleIcon, FolderOpenIcon, RobotIcon } from '@phosphor-icons/react'
+import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import {
@@ -38,25 +39,35 @@ export function EngineFolderSetupDialog({
   const [engineId, setEngineId] = useState<AgentEngineId>('codex')
   const [workspaceRoot, setWorkspaceRoot] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [errorMessage, setErrorMessage] = useState('')
 
   useEffect(() => {
     if (!open) return
     setEngineId('codex')
     setWorkspaceRoot('')
     setSubmitting(false)
+    setErrorMessage('')
   }, [open])
 
   const chooseFolder = async (): Promise<void> => {
-    const selected = Result.unwrap(await rendererIpc.workspace.pickDirectory())
-    if (selected?.trim()) setWorkspaceRoot(selected.trim())
+    setErrorMessage('')
+    try {
+      const selected = Result.unwrap(await rendererIpc.workspace.pickDirectory())
+      if (selected?.trim()) setWorkspaceRoot(selected.trim())
+    } catch (error) {
+      setErrorMessage(AppError.getMessage(error) || t('workspace.operationFailed'))
+    }
   }
 
   const submit = async (): Promise<void> => {
     if (!workspaceRoot || submitting) return
     setSubmitting(true)
+    setErrorMessage('')
     try {
       await onConfirm(engineId, workspaceRoot)
       onOpenChange(false)
+    } catch (error) {
+      setErrorMessage(AppError.getMessage(error) || t('workspace.operationFailed'))
     } finally {
       setSubmitting(false)
     }
@@ -82,7 +93,10 @@ export function EngineFolderSetupDialog({
                   className={styles.engineChoice}
                   data-selected={selected}
                   aria-pressed={selected}
-                  onClick={() => setEngineId(engine.id)}
+                  onClick={() => {
+                    setEngineId(engine.id)
+                    setErrorMessage('')
+                  }}
                 >
                   <RobotIcon size={20} weight="duotone" aria-hidden="true" />
                   <span>{engine.name}</span>
@@ -110,6 +124,12 @@ export function EngineFolderSetupDialog({
           </button>
           <p className={styles.hint}>{t('workspace.engineBindingHint')}</p>
         </div>
+
+        {errorMessage && (
+          <p className={styles.error} role="alert">
+            {errorMessage}
+          </p>
+        )}
 
         <DialogFooter>
           <Button variant="ghost" disabled={submitting} onClick={() => onOpenChange(false)}>

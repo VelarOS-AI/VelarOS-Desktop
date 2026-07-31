@@ -20,6 +20,7 @@
  */
 import { useEffect } from 'react'
 import { isEmpty } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 
 import {
   persistChatSessionWorkspacePayloads,
@@ -29,6 +30,7 @@ import { chatStore, type ChatStoreState } from '@hooks/chat/runtime/models/chatS
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import { flushDebugTracePersistenceNow } from '@hooks/debug/debugTracePersistence'
 import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 
 import {
   saveFolderRegistryToDisk,
@@ -164,7 +166,9 @@ function createWorkspacePayloadWriter(): {
   }
 }
 
-function createChatPersistenceSubscription(): ChatPersistenceSubscription {
+function createChatPersistenceSubscription(
+  onFolderRegistryWriteError: (error: unknown) => void
+): ChatPersistenceSubscription {
   let immediateFingerprints: Record<string, string> = {}
   let immediateInitialized = false
   let prevStreaming: Record<string, boolean> = {}
@@ -180,7 +184,8 @@ function createChatPersistenceSubscription(): ChatPersistenceSubscription {
   const evaluateFolderRegistryPersistence = (state: ChatStoreState): void => {
     const plan = planFolderRegistryPersistence(state, folderRegistryTracker)
     folderRegistryTracker = plan.tracker
-    if (plan.shouldWrite) saveFolderRegistryToDisk(state.chat)
+    if (plan.shouldWrite)
+      void saveFolderRegistryToDisk(state.chat).catch(onFolderRegistryWriteError)
   }
 
   // ── 关键结构变化即时写盘（磁盘水合完成前只登记基线，不写） ─────────────────────
@@ -243,7 +248,7 @@ function createChatPersistenceSubscription(): ChatPersistenceSubscription {
       saveSessionToDisk(session)
     }
     if (state.diskSessionHydrated) {
-      saveFolderRegistryToDisk(state.chat)
+      void saveFolderRegistryToDisk(state.chat).catch(onFolderRegistryWriteError)
     }
     payloadWriter.writeIfChanged(sessions, false)
   }
@@ -252,7 +257,7 @@ function createChatPersistenceSubscription(): ChatPersistenceSubscription {
 }
 
 /** beforeunload 同步写全部（渲染进程即将销毁，异步 IPC 来不及送达）。 */
-function persistAllChatSessionsSync(): void {
+function persistAllChatSessionsSync(onFolderRegistryWriteError: (error: unknown) => void): void {
   flushDebugTracePersistenceNow()
   const state = chatStore.getState()
   const sessions = getPersistableChatSessionsForDisk(state.chat.sessions)
@@ -260,7 +265,11 @@ function persistAllChatSessionsSync(): void {
     saveSessionToDiskSync(session)
   }
   if (state.diskSessionHydrated) {
-    saveFolderRegistryToDiskSync(state.chat)
+    try {
+      saveFolderRegistryToDiskSync(state.chat)
+    } catch (error) {
+      onFolderRegistryWriteError(error)
+    }
   }
   if (isEmpty(sessions)) return
   persistChatSessionWorkspacePayloadsSync({
@@ -270,9 +279,17 @@ function persistAllChatSessionsSync(): void {
 
 export function useChatPersistence(flushPendingStreamText?: () => void): void {
   const flushPendingStreamTextLatest = useLatest(flushPendingStreamText)
+  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const reportFolderRegistryWriteError = useMemoizedFn((error: unknown): void => {
+    messageLatest.current.error({
+      title: tLatest.current('workspace.folderRegistrySaveFailed'),
+      description:
+        AppError.getMessage(error) || tLatest.current('workspace.folderRegistrySaveFailedHint'),
+    })
+  })
 
   useEffect(() => {
-    const subscription = createChatPersistenceSubscription()
+    const subscription = createChatPersistenceSubscription(reportFolderRegistryWriteError)
     return () => {
       subscription.dispose()
     }
@@ -280,7 +297,7 @@ export function useChatPersistence(flushPendingStreamText?: () => void): void {
 
   const handleBeforeUnload = useMemoizedFn((): void => {
     flushPendingStreamTextLatest.current?.()
-    persistAllChatSessionsSync()
+    persistAllChatSessionsSync(reportFolderRegistryWriteError)
   })
 
   useEventListener('beforeunload', handleBeforeUnload)
