@@ -123,8 +123,12 @@
  * 它盖在常驻 `<webview>` 上面（容器先在场是这一版的死锁修法），所以必须是**不透明**的：
  * 半透明会让上一局停下时的最后一帧从字底下透出来。
  */
-.frameScroll {
-  @apply absolute inset-0 overflow-auto;
+/*
+ * 空态盖满整块视口（不是画框）：未运行时没有画面，画布比例不该约束内容。
+ * 见 GameWorkspaceStage.tsx 里同处的判决注释。
+ */
+.emptyOverlay {
+  @apply absolute inset-0 flex justify-center overflow-auto p-3;
   background: var(--card);
 }
 

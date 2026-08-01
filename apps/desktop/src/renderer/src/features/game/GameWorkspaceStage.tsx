@@ -131,18 +131,6 @@ export function GameWorkspaceStage({
               className={styles.webview}
             />
           </div>
-          {!runtime.running && (
-            <div className={styles.frameScroll}>
-              <GameStageEmptyState
-                snapshot={model.snapshot}
-                snapshotLoaded={model.snapshotLoaded}
-                checks={checks}
-                canStart={canStart}
-                busy={isNotNull(model.pendingAction)}
-                onStart={model.run}
-              />
-            </div>
-          )}
           {attaching && (
             <div className={styles.attachingOverlay} role="status" aria-live="polite">
               <span className={styles.attachingBar} aria-hidden="true" />
@@ -150,6 +138,26 @@ export function GameWorkspaceStage({
             </div>
           )}
         </div>
+
+        {/*
+          空态盖在**整块视口**上，而不是塞进 letterbox 画框里。
+          画布比例只在真有画面时才有意义；未运行时按 960×540 把内容框死，工程摘要加六行体检
+          会被压进一块 509×286 的小卡里——真机第一屏实测正好把「哪一行红了、为什么跑不起来」
+          截在滚动条以下，人看不见启动键不出现的原因。webview 与画框仍然常驻挂载
+          （那是投递目标必须先在场的前提），只是这一层盖在它上面。
+        */}
+        {!runtime.running && (
+          <div className={styles.emptyOverlay}>
+            <GameStageEmptyState
+              snapshot={model.snapshot}
+              snapshotLoaded={model.snapshotLoaded}
+              checks={checks}
+              canStart={canStart}
+              busy={isNotNull(model.pendingAction)}
+              onStart={model.run}
+            />
+          </div>
+        )}
 
         <div className={styles.frameFooter}>
           <Text className={styles.canvasBadge}>
