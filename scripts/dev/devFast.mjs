@@ -23,25 +23,46 @@ const require = createRequire(import.meta.url)
 // 独立包统一从当前仓 node_modules 的已构建 dist 打进 Electron CJS 主进程。
 // `bun run link:local` 可把这些目录显式切到 sibling checkout，但生产清单和默认安装
 // 始终只依赖私有 registry，不再要求固定的兄弟仓目录结构。
-const WorkspaceAliases = {
-  // 合包后一包一 dist 根：子路径（browser/core、memory/knowledge、agent/protocol …）
-  // 由 esbuild alias 的前缀匹配自动落到同名 dist 子目录，只有 dist 布局与导出子路径
-  // 不同名的 agent/chat-stream 需要显式条目（esbuild 取最长匹配）。
+//
+// ## 这份名单是什么、不是什么（2026-08 定案，动它之前读完）
+// 它**不是**「全部 @velaros 依赖」，是「**Electron 主进程内联打包**的那一份」——esbuild 那边
+// `packages: 'external'`，所以一个包只有出现在这张别名表里才会被打进主进程 bundle，同时它的
+// dist 目录才会进 `createElectronWatchRoots` 的重启监听面。renderer 专属包（ui /
+// html-artifacts）与工具链包（cli / agent-lab / arch-guard）刻意不在其中：前者打进主进程没有
+// 意义，后者进了监听面只会让主进程被不相干的改动反复重启。所以这里**不能**无脑等于
+// `package.json` 的依赖集，只能是它的一个子集。
+//
+// ## 但它必须跟着单源长：脱节要机械红，不许静默
+// 这张表此前是手抄的，于是 2026-07-29 并仓改名之后它留着一条 `@velaros-ai/kernel-sdk`——那个包
+// 早就不存在了，别名指向一个空路径，**一年没人喊过红**；`@velaros-ai/kernel-client` 同理（本仓
+// 代码明写「不经 kernel-client」，它只是 node_modules 里的安装残留）。两条都在本批删除，并把
+// 「名单 ⊆ package.json 声明的依赖」咬成 {@link createAliasMap} 里的 fail-fast：再有一次改名，
+// `bun run dev` 当场抛，而不是安静地少打一个包。
+//
+// ## 同形的第二份名单（改这里通常也要改那里）
+// `electron.vite.config.ts` 的 `main.build.externalizeDeps.exclude` 表达的是同一件事
+// （哪些 @velaros 包不外部化 = 打进主进程），删掉上面两条之后两份集合逐字相等。它跑在另一条
+// 工具链上（TS 配置，`bun run build` / `--vite-main` 兜底路径），本批没有把两者并成一份单源。
+const MainBundledWorkspacePackages = [
+  '@velaros-ai/agent',
+  '@velaros-ai/browser',
+  '@velaros-ai/computer',
+  '@velaros-ai/core',
+  '@velaros-ai/game',
+  '@velaros-ai/memory',
+  '@velaros-ai/model',
+  '@velaros-ai/office-tools',
+  '@velaros-ai/system-tools',
+  '@velaros-ai/workspace',
+]
+
+// 值不能由包名推出来的那几格：合包后一包一 dist 根，子路径（browser/core、memory/knowledge、
+// agent/protocol …）由 esbuild alias 的前缀匹配自动落到同名 dist 子目录，只有 dist 布局与导出
+// 子路径不同名的两格需要显式条目（esbuild 取最长匹配）；另外两格走源码而不是 dist。
+const WorkspaceAliasOverrides = {
   '@velaros-ai/agent/chat-stream': './node_modules/@velaros-ai/agent/dist/chat/stream',
-  '@velaros-ai/agent': './node_modules/@velaros-ai/agent/dist',
-  '@velaros-ai/browser': './node_modules/@velaros-ai/browser/dist',
-  '@velaros-ai/computer': './node_modules/@velaros-ai/computer/dist',
-  '@velaros-ai/core': './node_modules/@velaros-ai/core/dist',
-  '@velaros-ai/game': './node_modules/@velaros-ai/game/dist',
-  '@velaros/ipc': './packages/ipc/src',
-  '@velaros-ai/kernel-client': './node_modules/@velaros-ai/kernel-client/dist',
-  '@velaros-ai/kernel-sdk': './node_modules/@velaros-ai/kernel-sdk/dist',
-  '@velaros-ai/model': './node_modules/@velaros-ai/model/dist',
-  '@velaros-ai/memory': './node_modules/@velaros-ai/memory/dist',
-  '@velaros-ai/office-tools': './node_modules/@velaros-ai/office-tools/dist',
-  '@velaros-ai/system-tools': './node_modules/@velaros-ai/system-tools/dist',
   '@velaros-ai/workspace/agent': './node_modules/@velaros-ai/workspace/dist/agent-runtime',
-  '@velaros-ai/workspace': './node_modules/@velaros-ai/workspace/dist',
+  '@velaros/ipc': './packages/ipc/src',
   '@shared': './apps/desktop/src/shared',
 }
 
@@ -249,9 +270,34 @@ function isEnabledEnv(value) {
   return value === '1' || value?.toLowerCase() === 'true'
 }
 
+/**
+ * 内联包名单 + 不规则条目 → esbuild 别名表。
+ *
+ * 顺带把「名单跟着 package.json 长」咬成机械闸：名单里出现一个已经不是本仓依赖的包就当场抛。
+ * 判据是这条表此前留了一年的 `kernel-sdk` 幽灵条目（判据全文见名单上方注释）——别名指向空路径
+ * 时 esbuild 不会报错，它只是安静地不匹配，于是「少打一个包」和「一切正常」长得一模一样。
+ * 反方向（package.json 有、名单没有）**刻意不判**：那是 renderer 专属包与工具链包的正常状态。
+ */
 function createAliasMap(root) {
+  const manifest = require(resolve(root, 'package.json'))
+  const declared = new Set([
+    ...Object.keys(manifest.dependencies ?? {}),
+    ...Object.keys(manifest.devDependencies ?? {}),
+  ])
+  const stale = MainBundledWorkspacePackages.filter((name) => !declared.has(name))
+  if (stale.length > 0) {
+    throw new Error(
+      `devFast 主进程内联包名单与 package.json 脱节：${stale.join('、')} 已不是本仓依赖。` +
+        '删掉这些条目，或按 docs/ecosystem-repo-topology.md §2 的并仓改名表换成新包名；' +
+        'electron.vite.config.ts 的 externalizeDeps.exclude 通常要同批改。'
+    )
+  }
+
   return Object.fromEntries(
-    Object.entries(WorkspaceAliases).map(([key, value]) => [key, resolve(root, value)])
+    [
+      ...Object.entries(WorkspaceAliasOverrides),
+      ...MainBundledWorkspacePackages.map((name) => [name, `./node_modules/${name}/dist`]),
+    ].map(([key, value]) => [key, resolve(root, value)])
   )
 }
 
