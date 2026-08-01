@@ -702,9 +702,9 @@
 ### 6.5 行为门 = agent-lab friction
 
 > **规则**：动过 agent 链路（工具/提示词/上下文/派发）必过
-> `bun tools/agent-lab/run.mjs friction`，基线 = 零调用失败。电池形态只写"同一会话持续推进一个
+> `bun run agent-lab run --suite friction`，基线 = 零调用失败。测试形态只写"同一会话持续推进一个
 > 任务"的连续旅程，不写散装单测。
-> `现行`（CLAUDE.md / tools/agent-lab/README.md）
+> `现行`（CLAUDE.md / [agent-lab.md](./agent-lab.md)）
 
 ---
 

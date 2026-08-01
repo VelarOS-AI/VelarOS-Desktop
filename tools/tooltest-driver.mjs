@@ -1,4 +1,4 @@
-// 用途:直连真实 LocalSystemKernel 实测系统工具(单元级,无真实模型;agent 级用 tools/agent-lab)。
+// 用途:直连真实 LocalSystemKernel 实测系统工具(单元级,无真实模型;agent 级用 `bun run agent-lab`)。
 // 系统工具实测驱动：直接走真实 LocalSystemKernel，注册「基础 + 扩展」全部系统工具。
 // 用法：bun tools/tooltest-driver.mjs <batchName>
 // kernel 簇独立发布后经 registry 安装的 dist 门面导入，不再走其它仓的 src 深路径。

@@ -40,7 +40,7 @@ agent 执行的可观测数据从 **散落的多条通道**（renderer 会话记
 | C6 | 注意力 outcome 回学 `ContextAttentionBlockOutcome` | `ContextRetrievalService` → `ContextAttentionSessionRegistry`（LRU 128） | **纯内存**，下一回合读回；重启即丢 | 路由 stage 自身（运行时反馈闭环） | **保留为运行时机制**；旁路镜像 memory span 只写不读（D4，阶段 C） |
 | C7 | StreamSnapshots（增量 delta + 有序 `ChatStreamEvent`，带 sequence） | `StreamBridge` 旁路写 `chatStreamSnapshotStore` | **纯内存主进程**，终态后 2min TTL | `useChatStreamSnapshotRecovery`（重连/刷新重放） | **保留为实时 UI 恢复**；持久重放侧靠账本补位（阶段 C） |
 | C8 | get_debug 拉取投影（compact/full turn + 治理 context + ledgerRead） | `chat/Service.handleLoadSessionDebug`（读 `session.turnContexts` 磁盘权威） | 无自有状态，现拉现投 | hook 客户端、debug 下载、agent-lab | **重定向** → 读 span 账本装配（阶段 C） |
-| C9 | agent-lab 全量归档 = `get_debug{full}` 的磁盘包装 | `batteries/*.mjs` | `tools/agent-lab/runs/<id>/*.json` | `run.mjs` / `scoreboard.mjs` / `inspect.mjs` | 消费者不改，随 C8 重定向自动受益（阶段 C） |
+| C9 | agent-lab 全量归档 = `get_debug{full}` 的磁盘包装 | `@velaros-ai/agent-lab` 的 Velar Hooks Driver | `artifacts/agent-lab/<jobId>/<runId>/report.json` | 包内 report / statistics / certification | 消费者不改，随 C8 重定向自动受益（阶段 C） |
 | C10 | `SessionLedgerReadAssembler` 遥测（drift 计数器） | `chat/ledger/SessionLedgerReadAssembler` | 内存计数器 | get_debug `ledgerRead` | **收敛** → policy/diagnostic span（阶段 C） |
 
 **三大重叠面（同一事实被多算/多带）**：①C8/C9 是 C1 的磁盘冻结，同一 `turnContexts` 事实存三份；

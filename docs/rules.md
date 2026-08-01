@@ -30,8 +30,8 @@
 ## 本地自测文件
 
 - **本仓不设单测层**（`tests/` 已整体退役，见 [code-standard.md](./code-standard.md) §6.1）：质量门只有两层——
-  构建期 `bun run check` 链 + `tools/agent-lab` 真机跑分。需要长期防回归的规则**做成 check 链检查或
-  agent-lab 场景**，不要新建测试目录。
+  构建期 `bun run check` 链 + agent-lab 真机跑分（`bun run agent-lab`，见 [agent-lab.md](./agent-lab.md)）。需要长期防回归的规则**做成 check 链检查或
+  agent-lab 连续旅程**，不要新建测试目录。
 - 临时探索脚本写进 `scratchpad/`（共享白名单内，不进产品目录、不提交）。
 
 ## 命名与文件名

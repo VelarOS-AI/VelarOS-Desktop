@@ -38,17 +38,23 @@
 
 ## Benchmark 练习场(关键词:跑分 / 回归门 / 电池 / agent-lab / 摩擦扫描)
 
-用户说"跑个分""过一下回归门""跑摩擦电池"之类,指的是 `tools/agent-lab/` 的 agent benchmark 练习场。先读 [tools/agent-lab/README.md](tools/agent-lab/README.md),核心:
+用户说"跑个分""过一下回归门""跑摩擦电池"之类,指的是 agent benchmark 练习场。先读 [docs/agent-lab.md](docs/agent-lab.md),核心:
 
 ```bash
-bun tools/agent-lab/run.mjs              # 列套件
-bun tools/agent-lab/run.mjs friction     # 摩擦回归门(默认门,三大空间连续旅程,基线=零调用失败)
-bun tools/agent-lab/run.mjs quick        # PR 级(=friction+chaos)
-bun tools/agent-lab/clean.mjs --apply    # 清理测试会话垃圾(需先停 app)
+bun run agent-lab list                   # 列套件与旅程目录
+bun run agent-lab run --suite friction   # 摩擦回归门(默认门,三大空间连续旅程,基线=零调用失败)
+bun run agent-lab run --suite quick      # PR 级
+bun run agent-lab clean --apply          # 清理测试会话垃圾(需先停 app)
 ```
 
+能力住在 Platform 独立包 `@velaros-ai/agent-lab`(协议/runner/判据/归档/统计/认证),
+本仓只留薄接入 `dev/agent-lab/`(旅程目录、执行体 Driver、夹具、判据)与契约门 `bun scripts/agent-lab/check.mjs`(已进 `bun run check`)。
+`tools/agent-lab/` 已于 2026-08-01 整体删除,别再找它。
+
 前置:app 正在运行(`bun run dev`)。改动 agent 链路(工具/提示词/上下文/派发)后必过 `friction` 门。
-形态铁律:测试只写「同一会话持续推进一个任务」的连续旅程电池,不写散装单测/逐案例开会话的探针(scenarios 层已退役)。
+执行体有三个(`--executors velar-internal,codex,claude-code`),共用任务/预算/判据,各自保留原生执行;
+执行体不可用(如未登录)记 attrition、分数为 null,**不记 0 分**。跑分默认输出 `artifacts/`(已 gitignore)。
+形态铁律:测试只写「同一会话持续推进一个任务」的连续旅程,不写散装单测/逐案例开会话的探针。
 
 ## 质量门策略
 

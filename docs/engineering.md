@@ -6,7 +6,7 @@
 
 - `apps/desktop/src/main/bootstrap/**` 只做对象图装配和生命周期（`Composition.ts` 顶层编排器 + `composition/<domain>.ts` 每域一装配文件）。
 - `apps/desktop/src/main/{chat,config,knowledge,memory,model,system,tools,workspace}/**` 放 Electron main 侧应用 façade、IPC、runtime glue 和宿主上下文。
-- `tools/agent-lab/**` 提供 Agent benchmark 练习场；`apps/desktop/src/main/hooks/**` 与 `scripts/tools/velar-hooks.mjs` 提供受控的 headless 驱动入口。它们是验证与控制面，不属于产品 Workbench 编辑器实现。
+- `dev/agent-lab/**` 是 Agent benchmark 练习场在本仓的薄接入（能力在 Platform 的 `@velaros-ai/agent-lab` 包里）；`apps/desktop/src/main/hooks/**` 与 `scripts/tools/velar-hooks.mjs` 提供受控的 headless 驱动入口。它们是验证与控制面，不属于产品 Workbench 编辑器实现。
 - 通用能力优先进入 Platform 的 `packages/*` 包簇（跟单版本火车发布，npm 发布只在里程碑、服务对象是外部 mod 开发者）；抽取即清扫（跨界过 [kernel-contract.md](./kernel-contract.md) §12 九条法），包外残留 = 污染区随壳整体摘除。
 - `apps/desktop/src/main/agent/**` 保留宿主装配、角色、skills、ToolContext bridge；通用 loop、history、tool executor、prompt、team helper、dispatch、执行三件套放 `@velaros-ai/agent`（`../VelarOS-Platform/packages/agent`）。
 - 工具集合按真实能力来源聚合：generic 工具实体在 `@velaros-ai/agent` 的 `src/tool-library/**`，main collection 只留装配壳与宿主专属工具。
@@ -53,12 +53,13 @@ apps/desktop/src/main/workspace/
 Agent 验证与 headless 控制：
 
 ```text
-tools/agent-lab/
+dev/agent-lab/
+scripts/agent-lab/check.mjs
 apps/desktop/src/main/hooks/
 scripts/tools/velar-hooks.mjs
 ```
 
-Agent Lab 负责可重复的场景与回归门；Hooks 负责在明确会话、权限和 Cloud 登录边界内驱动真实产品链路。
+Agent Lab 负责可重复的连续旅程与回归门（协议、runner、判据、归档、统计在 `@velaros-ai/agent-lab`，本仓只声明旅程目录、执行体 Driver、夹具与判据，入口 `bun run agent-lab`）；Hooks 负责在明确会话、权限和 Cloud 登录边界内驱动真实产品链路。
 Workbench 产品代码已迁至 sibling 仓 `../VelarOS-Workbench`；Desktop 只在
 `apps/desktop/src/main/workspace/project/**` 与聊天页 `features/codeViewer/**` 保留轻量项目面。
 

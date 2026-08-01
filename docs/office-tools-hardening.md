@@ -60,8 +60,8 @@ markitdown 转换 ✅。产物落 system 空间会话 scratch 根（.data/.../se
   数组」的 JSON 字符串→补 name→过 zod→结构化路径)。**同类隐患**:word 的 blocks、ppt 的
   slides 也是「数组|字符串」union,字符串化传入会被当 Markdown/文本解析——尚未做恢复,
   接报后按同款模式修。
-- **office 电池已入 agent-lab**:`bun tools/agent-lab/run.mjs office`(~8min,--only A|B 分类;
-  A=创建/预览/guided 简化面,B=PDF 链金标 token/转换器兜底;断言开箱验产物+
+- **office 旅程已入 agent-lab**:`bun run agent-lab run --suite office`(`desktop-office-pipeline` 单会话 A→B 流水线;
+  A=创建/预览/guided 简化面,B=PDF 链金标 token/转换器兜底;判据开箱验产物+
   runtime.unavailable 回退哨兵)。
 
 已知欠账:旧 .doc 路径、LibreOffice/LaTeX 真实转换（本机无二进制,装上后 office 电池 B 组

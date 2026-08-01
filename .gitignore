@@ -61,11 +61,9 @@ release/
 build/icon.png
 # Developer ID provisioning profile 由 Apple Developer 账户生成，只在发布机本地保存。
 build/VelarOS_Developer_ID.provisionprofile
-tools/agent-lab/runs/
-tools/agent-lab/batteries/runs/
+# agent-lab 跑分归档(bun run agent-lab run 的默认输出根,含被测 agent 生成的临时工作区)
+artifacts/
 tools/session-ledger-lab/runs/
-# 评分卡本机历史账本(基线 baseline.json 可提交,历史不提交)
-tools/agent-lab/scoreboard/history.jsonl
 
 # electron-vite 加载配置时的临时编译产物（崩溃残留）
 electron.vite.config.*.mjs

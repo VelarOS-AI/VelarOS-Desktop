@@ -794,4 +794,4 @@ engine driver 的**能力核实**（§4.3）→ `DriverCapabilities` 声明 → 
 - [ecosystem-repo-topology.md](./ecosystem-repo-topology.md)：Platform 单版本火车的发布纪律——
   本包不单独发版，随火车走。
 - [package-extraction-map.md](./package-extraction-map.md)：§3 归属判据与 §4 intake 门。
-- [tools/agent-lab/README.md](../tools/agent-lab/README.md)：用法与开关的权威（搬迁后须同步修实）。
+- [Agent Lab 产品接线](./agent-lab.md)：重做完成后的用法与开关权威。

@@ -224,7 +224,7 @@ await Promise.all(items.map(async item => {
 
 - 有界 schema、QueryLoop 校验/修复、result envelope。
 - `bun run check`
-- `bun tools/agent-lab/run.mjs friction`
+- `bun run agent-lab run --suite friction`
 
 ### Phase 2：对抗验证 MVP
 
@@ -232,14 +232,14 @@ await Promise.all(items.map(async item => {
 - 在现有 project 连续旅程增加一轮：同一会话 fan-out 多个独立 reviewer，强制 schema 输出，
   由 runtime 计票收敛。
 - `bun run check`
-- `bun tools/agent-lab/run.mjs friction`
+- `bun run agent-lab run --suite friction`
 
 ### Phase 3：完整控制流
 
 - 无栅栏 pipeline、bounded repeat、filter、dedupe。
 - 同一 project 旅程继续覆盖，不建立散装单案例或新 tests 目录。
 - `bun run check`
-- `bun tools/agent-lab/run.mjs friction`
+- `bun run agent-lab run --suite friction`
 
 ### Phase 4：可观测性与恢复（后续增强）
 
@@ -312,7 +312,8 @@ Workflow 轮次做定向真机回归。
 
 - `PATH="$PWD/node_modules/.bin:$PATH" bun run check`：通过；architecture 0 error，scripts、
   migrations、schema/security contract、全仓 lint、Node/Web typecheck 全绿。
-- `bun tools/agent-lab/inspect.mjs --session journey-project-1784418193657`：
+- `bun tools/agent-lab/inspect.mjs --session journey-project-1784418193657`（当时的入口，练习场
+  已于 2026-08-01 重做，异常扫描现由包内 detector + `desktop-storage-integrity` 判据承担）：
   `fail=0 warn=0 info=0`。
 - 没有再次运行完整 friction 电池；这是对“不要重新跑整个电池”的遵守。完整基线失败和忽略原因
   已在 9.1 记录，Workflow MVP 的成功真机证据是 9.2 的定向连续旅程。

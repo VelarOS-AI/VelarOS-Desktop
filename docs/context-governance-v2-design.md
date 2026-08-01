@@ -418,7 +418,7 @@ epoch 的紧凑投影）——**水位触发**的 epoch 不经任何 hook，只�
 
 ## 15. B3 落地纪要（2026-07-30，测量电池 + 管道补齐）
 
-**跑法与产物在 [tools/agent-lab/README.md](../tools/agent-lab/README.md) 的「governance 套件」一节**，
+**跑法与产物在 [Agent Lab 产品接线](./agent-lab.md) 的「governance 套件」一节**，
 本节只记判决。**本批一次电池都没跑**（用户裁决：矩阵开跑等排期）。
 
 **臂切换机制：`config_op` 是个陷阱，所以新开 `governance_op`。** hook 面本来就有 `config_op patch`

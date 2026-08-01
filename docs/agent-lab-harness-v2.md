@@ -1,6 +1,10 @@
 # Agent Lab 训练场 v2：从被动归档到主动实验台
 
-> **地位声明**：本文是 `tools/agent-lab/` 的形态判决——它当前是「跑完再归档、人去翻」的被动记录器，
+> **2026-08-01 现状**：本文描述的 `tools/agent-lab/` 已整体删除，练习场重做为 Platform 独立包
+> `@velaros-ai/agent-lab` + 本仓薄接入 `dev/agent-lab/`。运行手册看 [agent-lab.md](./agent-lab.md)；
+> 本文保留为当时的动机、踩坑与判决记录，路径与命令不再修实。
+>
+> **地位声明（写作当时）**：本文是 `tools/agent-lab/` 的形态判决——它当前是「跑完再归档、人去翻」的被动记录器，
 > v2 要把它变成**主动实验台**：跑的过程里就掐断打转、跑完直接出一页可视化结论、多次运行之间能自动
 > 对比与回归。服务三个真实需求：① 迭代找 bug（提难度提广度）；② codex/claude 与内部 agent 的
 > 能力差对比（内部走 DeepSeek V4，能力差是已知前提，要量化而非猜）；③ 上下文治理的论文数据。
@@ -158,7 +162,7 @@ config:    治理臂 / runProfile / 权限档 的快照
 
 ## 七、前两步的落地记录（2026-08-01）
 
-用法与开关看 [tools/agent-lab/README.md](../tools/agent-lab/README.md)；这里只记**判决级的差异与欠账**。
+现行用法与开关看 [Agent Lab 产品接线](./agent-lab.md)；这里只记旧 v2 的**判决级差异与欠账**。
 
 **三条与初稿不同的实现判断**（实施者能动性，理由都在代码注释里）：
 
@@ -199,7 +203,7 @@ config:    治理臂 / runProfile / 权限档 的快照
 
 ## 八、第 ③ 步的落地记录（2026-08-01，`report.mjs`）
 
-用法看 [tools/agent-lab/README.md](../tools/agent-lab/README.md)「单页报告」一节；这里只记**判决级的
+现行用法看 [Agent Lab 产品接线](./agent-lab.md)；这里只记旧 v2 的**判决级
 差异、抓到的东西与欠账**。
 
 **落在两个文件而不是一个**（初稿只说「`report.mjs`（新）」）：`reportModel.mjs` = 归档→视图模型

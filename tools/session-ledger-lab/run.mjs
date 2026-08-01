@@ -31,7 +31,7 @@ import { convertSessionToLedgerDrafts } from './legacy-converter.mjs'
 const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url))
 const DATA_SESSIONS_DIR = join(REPO_ROOT, '.data', 'storage', 'chat', 'sessions')
 const RUN_ID = new Date().toISOString().replace(/[:.]/gu, '-')
-// scratch 根：仓内 gitignored 目录（对齐 tools/agent-lab/runs/ 先例），运行产物不脏工作树。
+// scratch 根：仓内 gitignored 目录（对齐 agent-lab 的 artifacts/ 先例），运行产物不脏工作树。
 const SCRATCH_ROOT = join(REPO_ROOT, 'tools', 'session-ledger-lab', 'runs', RUN_ID)
 
 /** 确定性引擎端口：固定步进时钟 + 序号 id 工厂，让账本字节可复现。 */

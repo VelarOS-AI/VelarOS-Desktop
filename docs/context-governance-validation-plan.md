@@ -44,10 +44,10 @@ LLM 参与总图：**压缩摘要=主模型（默认）→ 候选优化点；转
 
 ## 3. 现有测量能力 vs 缺口
 
-已有（都在 `tools/agent-lab/`）：
-- journey-context 六轮电池：C1 截断诚实 / C2 召回分页 / C3 堆料压缩 / C4 压缩后单针 / C5 转交布防。
-- inspect.mjs 11+ 异常探测器（compaction-stuck/failed、context-estimate-sanity、tool-retry-loop…）。
-- scoreboard（history.jsonl：tokens/cost/ctxPercent + 基线 diff）。
+已有（练习场重做后住在 `@velaros-ai/agent-lab` + 本仓 `dev/agent-lab/`，见 [agent-lab.md](./agent-lab.md)）：
+- `desktop-context-boundary` 连续旅程：截断诚实 / 召回分页 / 堆料压缩 / 压缩后单针 / 转交布防。
+- 包内 detector 库的异常探测器（compaction-stuck/failed、context-estimate-sanity、tool-retry-loop…），由 `desktop-storage-integrity` 判据在末 leg 消费。
+- 包内 statistics 归约（按 Journey 聚类的配对 bootstrap + attrition/失败分类），取代旧 scoreboard 的本机 diff。
 - hook 面 `compact_session` / `arm_handoff` / `resolve_handoff` = 确定性触发器。
 - get_debug --full 上下文投影 + 全量归档。
 

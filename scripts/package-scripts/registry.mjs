@@ -181,6 +181,11 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.rare,
     summary: '运行 scripts/package-scripts/full-root-scripts.mjs 中登记的完整 root 命令。',
   },
+  'agent-lab': {
+    category: CATEGORY_LABELS.test,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '列出、规划或运行 Desktop 连续旅程与跨执行体评测矩阵。',
+  },
   'analyze:tools': {
     category: CATEGORY_LABELS.maintenance,
     audience: AUDIENCE_LABELS.packageMaintainer,
@@ -293,6 +298,11 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.ai,
     summary:
       '验证 Desktop 运行、开发和默认检查只消费已发布包，不读取相邻仓库源码。',
+  },
+  'check:agent-lab': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '机械验证 Agent Lab 的 Journey 目录、套件、执行体、夹具与真值判据契约。',
   },
   'check:renderer-model': {
     category: CATEGORY_LABELS.quality,

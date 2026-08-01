@@ -145,8 +145,9 @@
 | [packaging.md](./packaging.md) | 打包、签名、资源与分发出问题时 |
 | [release-candidates.md](./release-candidates.md) | 走私有 Release 候选链路（主程序 + 资源插件两条产物线）时 |
 | [headless-driving.md](./headless-driving.md) | 要用 `velar-hooks` 从命令行驱动**正在运行的** app（发任务/批准/截图/压缩/转交）时 |
-| [agent-lab-harness-v2.md](./agent-lab-harness-v2.md) | 要改 `tools/agent-lab` 训练场形态（实时熔断 / run manifest / 单页可视化 / 跨引擎对比矩阵 / 上下文治理数据）时 |
-| [agent-lab-package-blueprint.md](./agent-lab-package-blueprint.md) | 要把跑分立成 Platform 独立包 `@velaros-ai/agent-lab` 时：包名与边界 / Journey-Leg-Trial-Job 抽象 / 资产逐件迁移判决 / 多执行体 driver 接缝 / 统计最小可行集 / 论文实验设计 / 生态认证接缝 / **20 条否决清单** |
+| [agent-lab.md](./agent-lab.md) | 要运行连续旅程、跨执行体矩阵、加 Desktop 任务/夹具/判据/Driver 或做上下文治理实验时 |
+| [agent-lab-harness-v2.md](./agent-lab-harness-v2.md) | 追溯已经退役的 `tools/agent-lab` v2 动机、踩坑与历史判决时；不再是运行手册 |
+| [agent-lab-package-blueprint.md](./agent-lab-package-blueprint.md) | 追溯 Platform 独立包立项前的同行评审材料和否决理由时；最终契约以 Platform 包文档为准 |
 
 ### 4.4 排障与运维
 
@@ -249,7 +250,7 @@ solo-coding-workflow-orchestrator-v3 / context-attention-router-research-brief�
 [agent-execution-hardening.md](./agent-execution-hardening.md)（**先读铁律**）→
 [modules/agent-runtime.md](./modules/agent-runtime.md) → [modules/tools.md](./modules/tools.md) →
 [modules/model-runtime.md](./modules/model-runtime.md) → [agent-role-execution.md](./agent-role-execution.md)
-→ 改完过 `bun tools/agent-lab/run.mjs friction` 门
+→ 改完按风险运行 `bun run agent-lab run --suite friction --replicates 3`
 
 ### 改 Renderer 或 Workbench
 [frontend-development.md](./frontend-development.md) → [renderer-rules.md](./renderer-rules.md) →

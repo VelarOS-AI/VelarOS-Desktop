@@ -32,6 +32,7 @@ bun run scripts:run check:architecture:fix
 | 一键发布三平台   | `bun run release`                 | 本机签名、公证并分通道上传 macOS，GitHub 独立构建 Windows/Linux；Desktop 与插件互不影响。 |
 | 使用统一 CLI     | `velaros help`                    | `@velaros-ai/cli` 提供的正式命令行门面。                                                     |
 | 查看脚本说明     | `bun run scripts:help`            | 默认只看常用命令；加 `-- --full` 查看完整命令表。                                         |
+| 运行 Agent 评测  | `bun run agent-lab list`           | 列出连续旅程；`plan` 离线生成矩阵，`run` 驱动真实 app。                                  |
 
 ## 完整命令表
 
@@ -45,6 +46,7 @@ bun run scripts:run check:architecture:fix
 | 只查当前差异架构     | `bun run scripts:run check:architecture:changed` | 类似 eslint 的 changed-files 模式，只覆盖 git diff 和未跟踪文件。                                            |
 | 启动自动重启开发环境 | `bun run scripts:run dev:auto`                   | 低频 dev 变体，不挤在 root scripts 里。                                                                      |
 | 查看完整 root 命令   | `bun run scripts:help -- --full`                 | 展示 `full-root-scripts.mjs` 的完整命令表。                                                                  |
+| 验证 Agent Lab 契约  | `bun run scripts:run check:agent-lab`            | 严格解析 Journey，重建全部夹具并核对 suite、执行体与 verifier 登记。                                        |
 
 ## VelarOS CLI 入口
 

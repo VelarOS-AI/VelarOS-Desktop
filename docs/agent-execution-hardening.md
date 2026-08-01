@@ -85,10 +85,10 @@
 
 ## 3. 测试与验证基建(怎么用)
 
-- **摩擦回归门**:`bun tools/agent-lab/run.mjs friction` —— 10 个真实任务驱动运行中的 app,覆盖 20+ 工具,基线是零调用失败。动过 agent 链路后跑一遍即知有没有弄坏。
-- **agent-lab 工作台**(`tools/agent-lab/`):连续旅程电池(单会话多轮)+ 全量归档 + 地面真值断言;`batteries/` 下加旅程即扩展(scenarios 单测层已退役,2026-07-17)。
+- **摩擦回归门**:`bun run agent-lab run --suite friction` —— 真实任务驱动运行中的 app,覆盖三大空间与几十个工具,基线是零调用失败。动过 agent 链路后跑一遍即知有没有弄坏。
+- **agent-lab 练习场**:连续旅程(单会话多轮)+ 全量归档 + 地面真值判据;能力在 Platform 的 `@velaros-ai/agent-lab` 包,本仓薄接入在 `dev/agent-lab/`,加旅程改 `Catalog.ts`(见 [agent-lab.md](./agent-lab.md))。
 - **velar-hooks CLI**(`scripts/tools/velar-hooks.mjs`):headless 驱动真实 app(发任务/批准/截图/运行态/压缩/转交),自驱测试遥控器。
-- **schema 完整性检查**:原 `bun run check` 链内的 `check:schemas`(`tools/agent-lab/check-schemas.mjs`)已随
+- **schema 完整性检查**:原 `bun run check` 链内的 `check:schemas`(旧 `tools/agent-lab/check-schemas.mjs`)已随
   单源硬切整链退役(2026-07-24 B2)——对应包级工具 bundle 构建校验/零参数退化拦截/browser 工具模型面哈希基线
   现归 **Platform 各域自持**(`VelarOS-Platform` 的 `check:<domain>-schemas` + `baselines/`),本仓 `check` 链不再包含该步骤。
 - 质量策略:重要规则内置为 check(架构守卫等)或 agent-lab 场景;本仓**不设单测层**(`tests/` 已退役、不要新增)。

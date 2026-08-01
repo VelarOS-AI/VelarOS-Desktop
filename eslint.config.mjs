@@ -197,7 +197,7 @@ export default [
       'bun.lock',
       'apps/desktop/src/renderer/public/**',
       // agent-lab 跑分运行档案（含被测 agent 生成的临时工作区源码）
-      'tools/agent-lab/runs/**',
+      'artifacts/**',
       // dev userData / 退役测试层 / electron-vite 编译配置残留
       '.data/**',
       'tests/**',
