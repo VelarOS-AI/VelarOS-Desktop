@@ -13,7 +13,10 @@ import { ChatRuntimeEvents } from '@velaros-ai/core/types'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type { BrowserWindow } from 'electron'
 
-import { resolveEngineLocalizedText } from '../agent/engines/engineLocalizedText'
+import {
+  resolveEngineErrorMessage,
+  resolveEngineLocalizedText,
+} from '../agent/engines/engineLocalizedText'
 import {
   type EngineSessionService,
   getEngineSessionService,
@@ -69,6 +72,33 @@ export async function convergeDisabledEngineRuntime(
  * `SystemService` 的同类缺省一致，不另立第二个缺省。
  */
 const DefaultEngineLocale: AppLocale = 'zh-CN'
+
+/**
+ * 运行终态文案族：**多语，且必须整族一起给**（第五轮 ④）。
+ *
+ * 判据是真机截图：这几句不是内部诊断，它们经 `ChatRuntimeEvents.aborted/error` →
+ * `setLastAssistantMessageRunMarker` 挂在最后一条 assistant 消息上**直接渲染**，中英文界面都会
+ * 出现。上一版写死中文，于是 en-US 界面里出现「运行已中止。」——与就绪卡、确认卡当初的病一样，
+ * 只是这一族当时被登记成欠账没做。
+ *
+ * 语言取会话最近一次发送时的界面语言（与确认卡共用 {@link EngineExecutionCoordinator.localesBySession}）；
+ * 重启后的孤儿轮没有那一格，按 {@link DefaultEngineLocale} 渲染——语言是展示事实不是执行事实，
+ * 刻意不进 WAL。
+ */
+const EngineRunTerminalText = {
+  aborted: {
+    'zh-CN': '运行已中止。',
+    'en-US': 'The run was stopped.',
+  },
+  reattachFailed: {
+    'zh-CN': '外部引擎恢复失败。',
+    'en-US': 'Recovering the external engine failed.',
+  },
+  reattachInterrupted: {
+    'zh-CN': '上一轮已中断，请重新发送。',
+    'en-US': 'The previous turn was interrupted — send it again.',
+  },
+} as const satisfies Record<string, EngineLocalizedText>
 
 export class EngineExecutionCoordinator {
   private readonly activeRuns = new Map<string, ActiveEngineRun>()
@@ -289,7 +319,11 @@ export class EngineExecutionCoordinator {
       bridge.handleExecutionState(ChatRuntimeEvents.turnEnd(1))
       bridge.handleExecutionState(
         abortController.signal.aborted
-          ? ChatRuntimeEvents.aborted('运行已中止。', undefined, 'EXECUTION_ABORTED')
+          ? ChatRuntimeEvents.aborted(
+              this.terminalMessage(input.sessionId, EngineRunTerminalText.aborted),
+              undefined,
+              'EXECUTION_ABORTED'
+            )
           : ChatRuntimeEvents.done()
       )
     } catch (error) {
@@ -298,11 +332,16 @@ export class EngineExecutionCoordinator {
       bridge.handleExecutionState(
         abortController.signal.aborted || appError.code === 'EXECUTION_ABORTED'
           ? ChatRuntimeEvents.aborted(
-              appError.message || '运行已中止。',
+              this.errorMessage(input.sessionId, appError) ||
+                this.terminalMessage(input.sessionId, EngineRunTerminalText.aborted),
               undefined,
               'EXECUTION_ABORTED'
             )
-          : ChatRuntimeEvents.error(appError.message, appError.code, appError.context)
+          : ChatRuntimeEvents.error(
+              this.errorMessage(input.sessionId, appError),
+              appError.code,
+              appError.context
+            )
       )
     } finally {
       this.activeRuns.delete(input.sessionId)
@@ -329,12 +368,15 @@ export class EngineExecutionCoordinator {
       if (latest?.state === 'completed') bridge.handleExecutionState(ChatRuntimeEvents.done())
       else if (latest?.state === 'failed')
         bridge.handleExecutionState(
-          ChatRuntimeEvents.error('外部引擎恢复失败。', 'EXECUTION_FAILED')
+          ChatRuntimeEvents.error(
+            this.terminalMessage(sessionId, EngineRunTerminalText.reattachFailed),
+            'EXECUTION_FAILED'
+          )
         )
       else
         bridge.handleExecutionState(
           ChatRuntimeEvents.aborted(
-            '上一轮已中断，请重新发送。',
+            this.terminalMessage(sessionId, EngineRunTerminalText.reattachInterrupted),
             undefined,
             'EXECUTION_ABORTED'
           )
@@ -344,8 +386,16 @@ export class EngineExecutionCoordinator {
       bridge.handleExecutionState(ChatRuntimeEvents.turnEnd(1))
       bridge.handleExecutionState(
         abortController.signal.aborted
-          ? ChatRuntimeEvents.aborted('运行已中止。', undefined, 'EXECUTION_ABORTED')
-          : ChatRuntimeEvents.error(appError.message, appError.code, appError.context)
+          ? ChatRuntimeEvents.aborted(
+              this.terminalMessage(sessionId, EngineRunTerminalText.aborted),
+              undefined,
+              'EXECUTION_ABORTED'
+            )
+          : ChatRuntimeEvents.error(
+              this.errorMessage(sessionId, appError),
+              appError.code,
+              appError.context
+            )
       )
     } finally {
       this.activeRuns.delete(sessionId)
@@ -381,9 +431,28 @@ export class EngineExecutionCoordinator {
     title: EngineLocalizedText,
     detail: Nullable<EngineLocalizedText>
   ): string {
-    const locale = this.localesBySession.get(sessionId) ?? DefaultEngineLocale
+    const locale = this.sessionLocale(sessionId)
     const head = resolveEngineLocalizedText(locale, title)
     return detail ? `${head}\n\n${resolveEngineLocalizedText(locale, detail)}` : head
+  }
+
+  /** 运行终态文案（Velar 自己写的那一族）→ 这条会话界面语言的一句话。 */
+  private terminalMessage(sessionId: string, text: EngineLocalizedText): string {
+    return resolveEngineLocalizedText(this.sessionLocale(sessionId), text)
+  }
+
+  /**
+   * 失败原因 → 这条会话界面语言的一句话。
+   *
+   * `EngineLocalizedAppError` 按多语取一格；其余（SDK / CLI / 第三方库抛的）按原文透传——
+   * 那是引擎的话，Velar 既不代它翻译，也不拿自己的一句话把它盖掉（盖掉就丢了唯一的诊断线索）。
+   */
+  private errorMessage(sessionId: string, error: unknown): string {
+    return resolveEngineErrorMessage(this.sessionLocale(sessionId), error)
+  }
+
+  private sessionLocale(sessionId: string): AppLocale {
+    return this.localesBySession.get(sessionId) ?? DefaultEngineLocale
   }
 
   private requireStreamBridge(

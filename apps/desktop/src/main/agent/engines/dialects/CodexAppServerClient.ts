@@ -6,9 +6,8 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 
-import { AppError } from '@velaros-ai/core/error'
-
 import { getCliSpawnEnv } from '../../connectors/cli'
+import { EngineLocalizedAppError } from '../engineLocalizedText'
 import type { EngineDescriptor } from '../types'
 
 export type CodexRpcId = number | string
@@ -22,6 +21,17 @@ export interface CodexRpcEnvelope {
 }
 
 type EnvelopeListener = (envelope: CodexRpcEnvelope) => void
+
+/**
+ * 传输已关闭：三处抛点共用一份文案（多语，第五轮 ④）。
+ *
+ * 这三条都会经方言的 `output.fail` 落到运行终态帧上渲染，所以它们是**用户可见文案**而不是内部
+ * 诊断；成品中文在 en-US 界面里就是那批「英文界面混中文」的一员。
+ */
+const ClosedText = {
+  'zh-CN': 'Codex app-server 已关闭。',
+  'en-US': 'The Codex app-server is closed.',
+} as const
 
 interface PendingRequest {
   resolve(value: unknown): void
@@ -45,9 +55,15 @@ export class CodexAppServerClient {
     child.once('close', (code) => {
       this.closed = true
       this.failAll(
-        new AppError('EXECUTION_FAILED', `Codex app-server 已退出（code=${String(code)}）。`, undefined, {
-          stderr: this.stderrTail,
-        })
+        new EngineLocalizedAppError(
+          'EXECUTION_FAILED',
+          {
+            'zh-CN': `Codex app-server 已退出（code=${String(code)}）。`,
+            'en-US': `The Codex app-server exited (code=${String(code)}).`,
+          },
+          undefined,
+          { stderr: this.stderrTail }
+        )
       )
     })
   }
@@ -85,7 +101,7 @@ export class CodexAppServerClient {
   }
 
   public request(method: string, params?: unknown): Promise<unknown> {
-    if (this.closed) return Promise.reject(new AppError('EXECUTION_FAILED', 'Codex app-server 已关闭。'))
+    if (this.closed) return Promise.reject(new EngineLocalizedAppError('EXECUTION_FAILED', ClosedText))
     const id = this.nextId++
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject })
@@ -105,11 +121,11 @@ export class CodexAppServerClient {
     if (this.closed) return
     this.closed = true
     this.child.kill()
-    this.failAll(new AppError('EXECUTION_ABORTED', 'Codex app-server 已关闭。'))
+    this.failAll(new EngineLocalizedAppError('EXECUTION_ABORTED', ClosedText))
   }
 
   private write(envelope: CodexRpcEnvelope): void {
-    if (this.closed) throw new AppError('EXECUTION_FAILED', 'Codex app-server 已关闭。')
+    if (this.closed) throw new EngineLocalizedAppError('EXECUTION_FAILED', ClosedText)
     this.child.stdin.write(`${JSON.stringify(envelope)}\n`)
   }
 
@@ -127,9 +143,15 @@ export class CodexAppServerClient {
       this.pending.delete(envelope.id)
       if (envelope.error !== undefined)
         pending.reject(
-          new AppError('EXECUTION_FAILED', 'Codex app-server 请求失败。', undefined, {
-            error: envelope.error,
-          })
+          new EngineLocalizedAppError(
+            'EXECUTION_FAILED',
+            {
+              'zh-CN': 'Codex app-server 请求失败。',
+              'en-US': 'The Codex app-server request failed.',
+            },
+            undefined,
+            { error: envelope.error }
+          )
         )
       else pending.resolve(envelope.result)
       return

@@ -28,7 +28,11 @@ import {
 import { AppError } from '@velaros-ai/core/error'
 
 import { getCliSpawnEnv } from '../../connectors/cli'
-import { sameEngineText } from '../engineLocalizedText'
+import {
+  EngineLocalizedAppError,
+  resolveEngineErrorText,
+  sameEngineText,
+} from '../engineLocalizedText'
 import type {
   EngineApprovalKind,
   EngineApprovalVerdict,
@@ -325,14 +329,21 @@ export class ClaudeAgentSdkDialect implements EngineDialectAdapter {
       return {
         engineId: this.descriptor.id,
         available,
-        reason: available ? null : 'Claude Code 未上报可用模型。',
+        // Velar 自己写的那一句 → 逐语言写全；这一格是模型菜单里那行禁用诊断的正文（用户可见）。
+        reason: available
+          ? null
+          : {
+              'zh-CN': 'Claude Code 未上报可用模型。',
+              'en-US': 'Claude Code reported no available models.',
+            },
         models: models.map(toEngineModelOption),
       }
     } catch (error) {
       return {
         engineId: this.descriptor.id,
         available: false,
-        reason: AppError.from(error).message,
+        // 失败原因可能来自 Velar（带多语）也可能是 SDK/CLI 原文（原样透传，不代它翻译）。
+        reason: resolveEngineErrorText(error),
         models: [],
       }
     } finally {
@@ -483,13 +494,29 @@ export class ClaudeAgentSdkDialect implements EngineDialectAdapter {
       return
     }
 
+    // 真机截图里那句 `Claude Code 执行失败：authentication_failed` 就是这里出去的：Velar 写的
+    // 前缀 + 引擎回报的错误码。前缀逐语言写全，错误码是引擎的原文，两语共用（不代它翻译）。
     if (message.type === 'assistant' && message.error) {
-      throw new AppError('EXECUTION_FAILED', `Claude Code 执行失败：${message.error}`)
+      throw new EngineLocalizedAppError('EXECUTION_FAILED', {
+        'zh-CN': `Claude Code 执行失败：${message.error}`,
+        'en-US': `Claude Code run failed: ${message.error}`,
+      })
     }
 
     if (message.type === 'result') {
-      if (message.subtype !== 'success')
-        throw new AppError('EXECUTION_FAILED', message.errors.join('\n') || 'Claude Code 执行失败。')
+      if (message.subtype !== 'success') {
+        // 引擎给了原文就原样透传（`sameEngineText`），没给才用 Velar 的兜底句（逐语言写全）。
+        const reported = message.errors.join('\n')
+        throw new EngineLocalizedAppError(
+          'EXECUTION_FAILED',
+          isNonBlankString(reported)
+            ? sameEngineText(reported)
+            : {
+                'zh-CN': 'Claude Code 执行失败。',
+                'en-US': 'The Claude Code run failed.',
+              }
+        )
+      }
       output.push({
         seq: this.nextSeq(),
         type: 'notice',

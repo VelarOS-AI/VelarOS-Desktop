@@ -26,8 +26,7 @@
  * `pi` 只占 {@link EngineId} 的枚举位，本表**刻意不给它描述符**——查表会走 NOT_FOUND，
  * 那正是「留口不实现」的机械表达。
  */
-import { AppError } from '@velaros-ai/core/error'
-
+import { EngineLocalizedAppError } from './engineLocalizedText'
 import {
   ENGINE_SESSION_ID_PLACEHOLDER,
   ENGINE_WORKSPACE_ROOT_PLACEHOLDER,
@@ -151,14 +150,48 @@ const CodexApprovalProfileControl: EngineComposerControlDeclaration = {
  * Claude 侧权威源 = Agent SDK 的 `Query.supportedModels()`（逐模型给 `supportedEffortLevels`）；
  * Codex 侧 = app-server 的 `model/list`（逐模型给 `supportedReasoningEfforts`，且协议明写
  * 推理档是「模型自报的非空字符串」不是闭集）。手抄型号表当天就会过期。
+ *
+ * 初始态一律 `engine-default`（本轮整格不发 `model`，引擎读自己那份配置），判据全文见
+ * `EngineComposerModelCatalogControl.initial`。两家分开写而不共用一份，与推理档同一个理由：
+ * 「引擎自己的模型配置」指的不是同一份东西（`codex` 读 `~/.codex/config.toml` 的 `model`，
+ * `claude` 读 `~/.claude/settings.json` 的 `model` 与命令行的 `/model`），共用一句就必然有一家
+ * 读到的是假话。
  */
-const RuntimeModelControl: EngineComposerControlDeclaration = {
+const CodexModelControl: EngineComposerControlDeclaration = {
   id: 'model',
   kind: 'model-catalog',
   label: { 'zh-CN': '模型', 'en-US': 'Model' },
   hint: {
     'zh-CN': '由引擎自己上报的可选模型',
     'en-US': 'Models reported by the engine itself',
+  },
+  initial: {
+    kind: 'engine-default',
+    label: { 'zh-CN': '跟随 Codex 设置', 'en-US': "Follow Codex's setting" },
+    description: {
+      'zh-CN': '本轮不发模型，由 Codex 读它自己的配置（~/.codex/config.toml 的 model）。',
+      'en-US': 'Sends no model this turn; Codex reads its own config (model in ~/.codex/config.toml).',
+    },
+  },
+}
+
+const ClaudeModelControl: EngineComposerControlDeclaration = {
+  id: 'model',
+  kind: 'model-catalog',
+  label: { 'zh-CN': '模型', 'en-US': 'Model' },
+  hint: {
+    'zh-CN': '由引擎自己上报的可选模型',
+    'en-US': 'Models reported by the engine itself',
+  },
+  initial: {
+    kind: 'engine-default',
+    label: { 'zh-CN': '跟随 Claude Code 设置', 'en-US': "Follow Claude Code's setting" },
+    description: {
+      'zh-CN':
+        '本轮不发模型，由 Claude Code 用它自己的设置（~/.claude/settings.json 的 model，或你在 CLI 里 /model 选的那个）。',
+      'en-US':
+        'Sends no model this turn; Claude Code uses its own setting (model in ~/.claude/settings.json, or whatever you picked with /model in the CLI).',
+    },
   },
 }
 
@@ -313,7 +346,7 @@ export const CLAUDE_CODE_ENGINE: EngineDescriptor = {
     costReport: true,
   },
   composer: {
-    controls: [RuntimeModelControl, ClaudeReasoningControl, ClaudeApprovalProfileControl],
+    controls: [ClaudeModelControl, ClaudeReasoningControl, ClaudeApprovalProfileControl],
     // Claude Code 的原生方案档 = `permissionMode: 'plan'`（只读规划 + ExitPlanMode 协议），
     // 与 Velar 的目标模式语义最接近的一格；正文（目标）落到 SDK 的 planModeInstructions。
     //
@@ -432,7 +465,7 @@ export const CODEX_ENGINE: EngineDescriptor = {
   },
   composer: {
     controls: [
-      RuntimeModelControl,
+      CodexModelControl,
       CodexReasoningControl,
       CodexApprovalProfileControl,
       {
@@ -508,11 +541,24 @@ const descriptorsById = new Map<EngineId, EngineDescriptor>(
   ENGINE_DESCRIPTORS.map((descriptor) => [descriptor.id, descriptor])
 )
 
-/** 按 id 取描述符；未实装的引擎（pi）走 NOT_FOUND，不给静默兜底。 */
+/**
+ * 按 id 取描述符；未实装的引擎（pi）走 NOT_FOUND，不给静默兜底。
+ *
+ * 抛多语（第五轮 ④）：这一条会经模型目录的 `reason` 与运行终态帧落到界面上，成品中文在
+ * en-US 界面里就是那批「英文界面混中文」的一员。
+ */
 export function getEngineDescriptor(id: EngineId): EngineDescriptor {
   const descriptor = descriptorsById.get(id)
   if (!descriptor)
-    throw new AppError('NOT_FOUND', `未注册的外部 agent 引擎：${id}`, undefined, { engineId: id })
+    throw new EngineLocalizedAppError(
+      'NOT_FOUND',
+      {
+        'zh-CN': `未注册的外部 agent 引擎：${id}`,
+        'en-US': `Unregistered external agent engine: ${id}`,
+      },
+      undefined,
+      { engineId: id }
+    )
   return descriptor
 }
 

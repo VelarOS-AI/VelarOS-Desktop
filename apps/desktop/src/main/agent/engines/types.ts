@@ -247,6 +247,22 @@ interface EngineComposerControlBase {
 /** 模型目录格：取值域 = 引擎运行时上报的模型清单（声明里不带任何型号）。 */
 interface EngineComposerModelCatalogControl extends EngineComposerControlBase {
   kind: 'model-catalog'
+  /**
+   * 初始态（必填）——**模型轴是同一条判据的第七例**（第五轮 ⑥）。
+   *
+   * 上一版这一格没有 `initial`，解析器无条件把 `models.find(isDefault) ?? models[0]` 写进覆盖项。
+   * 后果最狠的是 `claude`：它的 `ModelInfo` 没有任何缺省标记（方言只能全写 `isDefault: false`），
+   * 于是用户在 `Claude Code` 里 `/model opus`（落 `~/.claude/settings.json`）、回到本产品一格
+   * 不碰直接发，**每一轮都跑在挑出来的 `models[0]` 上**，而取值域里没有任何一档能退回
+   * 「跟随引擎自己的模型设置」。
+   *
+   * 与推理档 / 语气档共用同一个判别联合，因此也共用同一处翻译（渲染层的 `resolveControlValue`）：
+   * `engine-default` ⇒ 本轮整格不发 `model`，引擎读自己的配置；取值域里多一格显式可选回来的
+   * 「跟随引擎设置」。两家都是 `engine-default`（`codex` 读 `~/.codex/config.toml` 的 `model`，
+   * `claude` 读 `~/.claude/settings.json` 的 `model` 与命令行的 `/model`），但文案分开写：
+   * 「跟随 Codex 的配置」与「跟随 Claude Code 的设置」不是同一句话。
+   */
+  initial: EngineComposerControlInitialValue
 }
 
 /**
@@ -509,12 +525,23 @@ export interface EngineModelOption {
  * 运行态模型目录。
  *
  * `available: false` 表示这次没问到（未登录 / CLI 起不来 / 协议不给），此时 UI 整格不渲染模型
- * 与推理档，而不是显示一份编造的清单。`reason` 是给诊断看的，不是给用户当唯一提示的。
+ * 与推理档，而不是显示一份编造的清单。
  */
 export interface EngineModelCatalog {
   engineId: EngineId
   available: boolean
-  reason: Nullable<string>
+  /**
+   * 问不到的原因，**多语**（第五轮 ③）。
+   *
+   * 这一格的注释此前写着「是给诊断看的，不是给用户当唯一提示的」——第四轮把它接成了模型菜单里
+   * 那行禁用诊断的正文，它从那时起就是**用户可见文案**，而类型仍是 `string`，于是 main 的成品
+   * 中文直达组件库（typecheck 拦不住）。判决与就绪卡 / 确认卡同一条：main 不许往 renderer 塞
+   * 成品单语文案，所以改字段类型让编译器拦。
+   *
+   * 引擎 / CLI 自己回报的原文用 `sameEngineText` 包一层（Velar 不代它翻译）；Velar 自己写的
+   * 那一句（「未上报可用模型」之类）逐语言写全。
+   */
+  reason: Nullable<EngineLocalizedText>
   models: readonly EngineModelOption[]
 }
 

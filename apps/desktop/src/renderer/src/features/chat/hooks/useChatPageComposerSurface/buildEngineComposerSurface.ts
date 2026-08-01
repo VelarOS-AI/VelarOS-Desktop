@@ -37,7 +37,7 @@
  * 三个既有格子够用：模型选择器（引擎自报目录）、推理档（协议注释原话「档位与显示文案都由
  * 适配器提供」）、声明式能力控件。新造组件只会多一套要维护的形态。
  */
-import { isEmpty, isPresent, isString, Log, toNullable, toOptional } from '@velaros-ai/core'
+import { isEmpty, isPresent, isString, Log, toOptional } from '@velaros-ai/core'
 import type { AppLocale } from '@velaros-ai/core/types'
 import type {
   ChatComposerCapabilityControl,
@@ -102,6 +102,8 @@ const EngineSessionChatComposerCapabilities: ChatComposerCapabilities = {
   runProfile: false,
   thinkingDepth: false,
   pureChat: false,
+  // Velar 辅助模型现编的起手 / 下一步建议：引擎会话里整块不出现（判据全文见能力位声明）。
+  suggestions: false,
 }
 
 /**
@@ -196,13 +198,42 @@ interface EngineComposerInactiveControl {
 }
 
 /**
+ * 模型轴本轮的答案。
+ *
+ * 判决（第五轮 ⑥，这条判据的第七例）：上一版这一格只有一个 `activeModel`，解析器无条件把它写进
+ * 覆盖项——于是「用户一格都没碰」被翻译成「显式选了 `models.find(isDefault) ?? models[0]`」。
+ * claude 的 `ModelInfo` 没有任何缺省标记（方言只能全写 `isDefault: false`），所以用户在
+ * Claude Code 里 `/model opus` 之后回 VelarOS 直接发，**每一轮都跑在 Velar 挑的型号上**。
+ *
+ * 修法与推理档/语气档同一处翻译（{@link resolveControlValue}）：`omit` = 本轮不发 `model`。
+ * 「显示的型号 = 真跑的型号」这条不变量因此靠**显示「跟随引擎设置」那一档**保住，而不是靠
+ * 「随便挑一个显示出来并发出去」——后者是拿一个假换另一个假。
+ */
+interface EngineComposerModelSelection {
+  /** 本轮要不要发 `model`、发哪个（`omit` ⇔ 界面显示「跟随引擎设置」）。 */
+  resolved: EngineComposerResolvedValue
+  /**
+   * 逐模型取值域（推理档的档位、语气的 `unsupportedControlIds`）的**参考模型**。
+   *
+   * 用户显式选了型号时它就是那一条；跟随引擎设置时退到目录自报的缺省
+   * （`isDefault`，codex 的 `model/list` 真给这一格）、再退到第一条。
+   *
+   * 它**只决定取值域与可见性，从不被发出去**——`resolved` 才是本轮发什么。刻意保留它而不是
+   * 「模型不确定 ⇒ 两格都不渲染」：目录已经问到了（那条 fail-closed 规则针对的是**问不到目录**），
+   * 而推理档/语气本身的初始态同样是 omit，用户不主动挑就一个字段都不会发；真要精确到型号，
+   * 把模型钉成显式那一档即可。
+   */
+  reference: LooseOptional<AgentEngineModelOption>
+}
+
+/**
  * 引擎会话本轮**真正生效**的输入区选择。
  *
  * 渲染读它、发送读它，因此「界面显示 ultra、请求发 ultra」是同一个事实，不可能分家。
  */
 interface EngineComposerSelection {
-  /** 引擎目录里当前生效的模型；目录不可用时缺席（此时模型与推理档两格整格不渲染）。 */
-  activeModel: LooseOptional<AgentEngineModelOption>
+  /** 模型轴（答案 + 取值域参考模型）；目录不可用时两格都缺席。 */
+  model: EngineComposerModelSelection
   /**
    * 逐格钳制后的覆盖项（不含 `goalMode`：那是逐条消息的档，由发送侧合上）。
    *
@@ -264,16 +295,37 @@ export interface EngineComposerSurface {
   capabilityControls: ChatComposerCapabilityControl[]
 }
 
-/** 当前生效的模型：显式选择优先，否则引擎目录里自报的默认，最后退第一条。 */
-function resolveActiveModel(
+/**
+ * 草稿 + 目录 + 声明的初始态 → 模型轴本轮的答案。
+ *
+ * 与推理档/语气档共用 {@link resolveControlValue}：这是「未选」在整个文件里唯一被翻译的地方，
+ * 模型轴此前绕过了它（第五轮 ⑥）。声明里没有模型格、或目录还没到 / 问不到时两格都缺席，
+ * 模型与推理档整格不渲染（既有判决，不回落本地型号表）。
+ */
+function resolveModelSelection(
   models: readonly AgentEngineModelOption[],
-  selected: Nullable<string>
-): LooseOptional<AgentEngineModelOption> {
-  if (isPresent(selected)) {
-    const explicit = models.find((model) => model.value === selected)
-    if (explicit) return explicit
+  draftValue: Nullable<string>,
+  control: LooseOptional<Extract<AgentEngineComposerControlDeclaration, { kind: 'model-catalog' }>>
+): EngineComposerModelSelection {
+  if (!control || isEmpty(models)) return { resolved: OmitControlValue, reference: undefined }
+  const resolved = resolveControlValue(
+    draftValue,
+    models.map((model) => model.value),
+    control.initial
+  )
+  const explicit =
+    resolved.kind === 'send' ? models.find((model) => model.value === resolved.value) : undefined
+  return {
+    resolved,
+    reference: explicit ?? models.find((model) => model.isDefault) ?? models[0],
   }
-  return models.find((model) => model.isDefault) ?? models[0]
+}
+
+/** 声明里的模型格（至多一格；没有就是这个引擎不给模型选择器）。 */
+function findModelCatalogControl(
+  controls: readonly AgentEngineComposerControlDeclaration[]
+): LooseOptional<Extract<AgentEngineComposerControlDeclaration, { kind: 'model-catalog' }>> {
+  return controls.find((control) => control.kind === 'model-catalog')
 }
 
 /** 已到达的声明里的模型目录（还在问 / 问不到都当空目录：两格控件整格不渲染）。 */
@@ -398,7 +450,13 @@ export function resolveEngineComposerSelection(
   goalMode: boolean
 ): EngineComposerSelection {
   const models = readCatalogModels(ready)
-  const activeModel = resolveActiveModel(models, draftOverrides.model)
+  // 模型轴先算：推理档的取值域与语气的可用性都挂在「参考模型」上，循环里再算就会拿到半份事实。
+  const model = resolveModelSelection(
+    models,
+    draftOverrides.model,
+    findModelCatalogControl(ready.capabilities.controls)
+  )
+  const activeModel = model.reference
   const overrides: AgentEngineTurnOverrides = {}
   const inactiveControls: EngineComposerSelection['inactiveControls'] = {}
 
@@ -408,9 +466,9 @@ export function resolveEngineComposerSelection(
 
     switch (control.kind) {
       case 'model-catalog': {
-        // 型号一律取目录里那一条的原样值：草稿里可能留着已下架的型号。
-        const value = toNullable(activeModel?.value)
-        if (isPresent(value)) accessor.write(overrides, value)
+        // 只有「用户挑了某个型号」才发；跟随引擎设置时整格缺席（第五轮 ⑥）。
+        // 草稿里留着的已下架型号在 resolveControlValue 里就已经落回初始态，到不了这里。
+        if (model.resolved.kind === 'send') accessor.write(overrides, model.resolved.value)
         break
       }
       case 'reasoning-tier': {
@@ -451,7 +509,7 @@ export function resolveEngineComposerSelection(
     }
   }
 
-  return { activeModel, overrides, inactiveControls }
+  return { model, overrides, inactiveControls }
 }
 
 /** 审批档取值域就是沙箱轴两档；任何别的字符串一律不带（安全轴不接受来路不明的值）。 */
@@ -477,12 +535,26 @@ function engineDefaultOption(
   }
 }
 
+/**
+ * 模型选择器。取值域 = 引擎目录 + **一格「跟随引擎设置」**（第五轮 ⑥）。
+ *
+ * 那一格不需要组件库改动：`providers[].models` 本来就是宿主给的数据，合成条目与真型号同形，
+ * 选中它时 `getSelectedModelLabel` 照样能在清单里找到它的显示名，摘要按钮因此显示
+ * 「Codex / 跟随 Codex 设置」——「显示的 = 真跑的」这条不变量在两种取值上都成立：
+ * 显示型号 ⇒ 本轮发那个型号；显示「跟随引擎设置」⇒ 本轮整格不发，引擎读自己的配置。
+ */
 function buildModelSelector(
   input: EngineComposerRenderInput,
-  control: AgentEngineComposerControlDeclaration,
+  control: Extract<AgentEngineComposerControlDeclaration, { kind: 'model-catalog' }>,
   models: readonly AgentEngineModelOption[],
-  active: AgentEngineModelOption
+  reference: AgentEngineModelOption
 ): ChatComposerModelSelectorControl {
+  const engineDefault = engineDefaultOption(input, control.initial)
+  const selected = input.selection.model.resolved
+  // 覆盖项缺席 ⇔ 显示「跟随引擎设置」，与推理档滑杆同一条全函数映射。声明写的是 `explicit`
+  // 初始态（引擎没有可 follow 的模型配置）时没有那一档，退到参考模型。
+  const value =
+    selected.kind === 'send' ? selected.value : engineDefault?.value ?? reference.value
   return {
     label: resolveEngineText(input.locale, control.label),
     // 段头旁的说明气泡：声明里那句「由引擎自己上报的可选模型」此前全链零消费，用户无从判断这份
@@ -491,17 +563,28 @@ function buildModelSelector(
     // 目录身份用引擎名而不是 API Provider id——协议注释明写这一格「仅用于界面目录的身份；
     // 不要求它是已注册的 API Provider」，正是为这种「模型来自外部执行体」的场景留的。
     provider: input.ready.capabilities.engineId,
-    model: active.value,
+    model: value,
     providers: [
       {
         value: input.ready.capabilities.engineId,
         label: input.ready.capabilities.engineName,
-        defaultModel: active.value,
-        models: models.map((model) => ({
-          value: model.value,
-          label: model.label,
-          description: toOptional(model.description),
-        })),
+        defaultModel: value,
+        models: [
+          ...(engineDefault
+            ? [
+                {
+                  value: engineDefault.value,
+                  label: engineDefault.label,
+                  description: engineDefault.description,
+                },
+              ]
+            : []),
+          ...models.map((model) => ({
+            value: model.value,
+            label: model.label,
+            description: toOptional(model.description),
+          })),
+        ],
       },
     ],
     disabled: input.disabled,
@@ -652,22 +735,33 @@ function buildUnsupportedControlPlaceholder(
  *  - 「还在问」与「问不到」是两句不同的话（第四轮 ⑥）。claude 的目录探测要 spawn 一次 CLI，
  *    那几秒里上一版断言「模型目录不可用」，几秒后自己变正常——用户看到的是一次假故障。
  * 不回落本地型号表这条不变；把引擎给的原因如实说出来。
+ *
+ * `reason` 现在是**多语记录**（第五轮 ③）：上一版把 main 的成品中文原样交给组件库，是本批主线
+ * 「main 不许把成品单语文案塞给 renderer」在同一批里新开的第三条路，而字段类型是 `string`，
+ * typecheck 拦不住。类型改掉之后这里与别处一样只做「取当前 locale 那一格」。
  */
 function buildModelCatalogNotice(
   input: EngineComposerRenderInput,
   catalog: EngineComposerCapabilitiesReadyState['catalog']
 ): LooseOptional<ChatComposerCapabilityControl> {
-  const loading = catalog.status === 'loading'
-  if (!loading && catalog.catalog.available) return undefined
+  if (catalog.status === 'loading')
+    return {
+      id: 'engine:model-catalog-status',
+      kind: 'toggle',
+      placement: 'model-menu',
+      label: translateMessage(input.locale, 'chat.engineModelCatalogLoading'),
+      disabled: true,
+      value: false,
+      onChange: () => undefined,
+    }
+  if (catalog.catalog.available) return undefined
+  const reason = catalog.catalog.reason
   return {
     id: 'engine:model-catalog-status',
     kind: 'toggle',
     placement: 'model-menu',
-    label: translateMessage(
-      input.locale,
-      loading ? 'chat.engineModelCatalogLoading' : 'chat.engineModelCatalogUnavailable'
-    ),
-    description: loading ? undefined : toOptional(catalog.catalog.reason),
+    label: translateMessage(input.locale, 'chat.engineModelCatalogUnavailable'),
+    description: isPresent(reason) ? resolveEngineText(input.locale, reason) : undefined,
     disabled: true,
     value: false,
     onChange: () => undefined,
@@ -683,7 +777,8 @@ interface DeclaredControls {
 /** 按声明的 `kind` 分派到三个既有格子。**这里不许出现按 id 或按 engineId 的分支。** */
 function buildDeclaredControls(input: EngineComposerRenderInput): DeclaredControls {
   const models = readCatalogModels(input.ready)
-  const active = input.selection.activeModel
+  // 逐模型取值域的参考模型（不是「本轮真发的型号」，判据见 EngineComposerModelSelection.reference）。
+  const active = input.selection.model.reference
   const result: DeclaredControls = {
     modelSelector: undefined,
     reasoning: undefined,

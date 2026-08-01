@@ -19,15 +19,31 @@
  *
  * 「还没问到」和「问不到」是两件事，所以用两个取值表达；渲染层对 `status` 走穷尽 `switch`
  * （`const unknown: never = …` 收尾），把「加载态被渲染成失败态」变成**编译期不可能**。
+ *
+ * ## 为什么状态是**派生**的，不是一格 `useState` 初值（第五轮 ⑤）
+ * 上一版初值写死 `{ status: 'idle' }`，而把它改成 `loading` 的那句 `setState` 在 `useEffect` 里
+ * （它跑在浏览器绘制之后）。于是启用门**开着**、打开一条 `claude` 引擎会话时，
+ * 第一帧命中 `idle` 分支，摘要按钮副标题渲染「引擎已关闭」，下一帧才变成
+ * 「正在读取引擎能力…」——`idle` 兼职表达了「不是引擎会话 / 门关着」与「挂载了但副作用还没跑」
+ * 两件事，与第四轮判决 2（判别联合）是同构的病。
+ *
+ * 修法不是把初值改成 `loading`（那样 `engineId` 缺席时又要闪一帧「正在读取」，且切换引擎那一帧
+ * 还会显示上一个引擎的已就绪状态），而是让**渲染值由 `engineId` 直接派生**：状态里存的是
+ * 「哪个引擎问出来的什么」，`engineId` 对不上就是「这一格还没答案」。于是
+ *  - `engineId` 缺席 ⇒ 恒 `idle`（这一格现在只表达它文档里写的那两种意思）；
+ *  - 有 `engineId` 但还没有它的答案（首帧、换引擎那一帧）⇒ 恒 `loading`；
+ * 两条都在**渲染期**成立，没有任何一帧要等副作用补救。「换引擎先清空」也因此从一条要靠副作用
+ * 执行的纪律变成结构事实：另一个引擎的答案在类型上就取不出来。
  */
 import { useEffect, useState } from 'react'
 import { isPresent } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
-import type {
-  AgentEngineComposerCapabilities,
-  AgentEngineId,
-  AgentEngineModelCatalog,
+import {
+  type AgentEngineComposerCapabilities,
+  type AgentEngineId,
+  type AgentEngineModelCatalog,
+  sameAgentEngineText,
 } from '@velaros/ipc'
 
 import { rendererIpc } from '@/ipc'
@@ -63,25 +79,23 @@ export type EngineComposerCapabilitiesState =
   | { status: 'unavailable'; reason: Nullable<string> }
   | EngineComposerCapabilitiesReadyState
 
+/** 问出来的答案连同**它属于哪个引擎**；两格分不开，否则又要靠 effect 去清上一个引擎的残留。 */
+interface ResolvedEngineCapabilities {
+  engineId: AgentEngineId
+  state: EngineComposerCapabilitiesState
+}
+
+/** 两个派生态是模块级常量：每帧新造一个对象会让下游 memo 全部失效。 */
+const IdleCapabilitiesState: EngineComposerCapabilitiesState = { status: 'idle' }
+const LoadingCapabilitiesState: EngineComposerCapabilitiesState = { status: 'loading' }
+
 export function useEngineComposerCapabilities(
   engineId: Nullable<AgentEngineId>
 ): EngineComposerCapabilitiesState {
-  const [state, setState] = useState<EngineComposerCapabilitiesState>({ status: 'idle' })
+  const [resolved, setResolved] = useState<Nullable<ResolvedEngineCapabilities>>(null)
 
   useEffect(() => {
-    // **换引擎先清空**，不留上一个引擎的声明与型号目录。
-    //
-    // 判据（第三轮终验）：这个 hook 不按 sessionId 重挂，state 跨会话存活。上一版只在
-    // `engineId` 缺席时清，于是从 codex 会话切到 claude-code 会话的那一提交里，输入区渲染的还是
-    // codex 的控件与七个 codex 型号；更危险的是这段窗口里的自动发送（排队草稿抽干 / 转交种子
-    // autorun 都在挂载后同一批 effect 里同步跑，先于那次 await 回来的 IPC），会把 codex 的
-    // model id 发给 Claude Code。清空后首帧由引擎档的能力位撑住（Velar 控件仍是关的），
-    // 覆盖项则整格缺席 → 引擎用自己的缺省，不会串台。
-    if (!isPresent(engineId)) {
-      setState({ status: 'idle' })
-      return
-    }
-    setState({ status: 'loading' })
+    if (!isPresent(engineId)) return
     let disposed = false
     void (async () => {
       const declaration =
@@ -90,29 +104,38 @@ export function useEngineComposerCapabilities(
       // 静态声明拿不到（引擎开关关着 / 未注册的 id）= 引擎会话本身没有输入区能力面。
       // 如实落 `unavailable`：**不许**与「还在问」同形，否则加载中会被画成失败。
       if (!declaration.ok) {
-        setState({ status: 'unavailable', reason: AppError.getMessage(declaration.error) })
+        setResolved({
+          engineId,
+          state: { status: 'unavailable', reason: AppError.getMessage(declaration.error) },
+        })
         return
       }
       const capabilities = declaration.data
-      setState({ status: 'ready', capabilities, catalog: { status: 'loading' } })
+      setResolved({
+        engineId,
+        state: { status: 'ready', capabilities, catalog: { status: 'loading' } },
+      })
 
       // 目录是慢的那一半：单独一跳，失败也只是少两格控件。
       const catalog = await rendererIpc.chat.agentEngine.listAgentEngineModels(engineId, false)
       if (disposed) return
-      setState({
-        status: 'ready',
-        capabilities,
-        catalog: catalog.ok
-          ? { status: 'resolved', catalog: catalog.data }
-          : {
-              status: 'resolved',
-              catalog: {
-                engineId,
-                available: false,
-                reason: AppError.getMessage(catalog.error),
-                models: [],
+      setResolved({
+        engineId,
+        state: {
+          status: 'ready',
+          capabilities,
+          catalog: catalog.ok
+            ? { status: 'resolved', catalog: catalog.data }
+            : {
+                status: 'resolved',
+                catalog: {
+                  engineId,
+                  available: false,
+                  reason: sameAgentEngineText(AppError.getMessage(catalog.error)),
+                  models: [],
+                },
               },
-            },
+        },
       })
     })()
     return () => {
@@ -120,5 +143,17 @@ export function useEngineComposerCapabilities(
     }
   }, [engineId])
 
-  return state
+  // 渲染期派生（判据见文件头「为什么状态是派生的」）：
+  //  - 不是引擎会话 / 门关着 → `idle`，与 effect 跑没跑无关；
+  //  - 有引擎但答案不属于它（首帧、换引擎那一帧）→ `loading`，不会漏出上一个引擎的声明与型号目录。
+  //
+  // 后一条同时是第三轮终验那条纪律的结构化：这个 hook 不按 sessionId 重挂、state 跨会话存活，
+  // 从 codex 会话切到 claude-code 会话时若还能取出 codex 的答案，那段窗口里的自动发送
+  // （排队草稿抽干 / 转交种子 autorun 都在挂载后同一批 effect 里跑，先于那次 await 回来的 IPC）
+  // 会把 codex 的 model id 发给 Claude Code。现在它在类型上就取不出来。
+  //
+  // 刻意**不**在 `engineId` 缺席时把答案清掉：离开再回到**同一个**引擎时，上一次的答案说的仍是
+  // 这个引擎的事实，直接显示它比闪一帧「正在读取」更真；副作用照样会重问一次并覆盖。
+  if (!isPresent(engineId)) return IdleCapabilitiesState
+  return resolved?.engineId === engineId ? resolved.state : LoadingCapabilitiesState
 }

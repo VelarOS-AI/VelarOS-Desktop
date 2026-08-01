@@ -46,6 +46,25 @@ export interface ChatComposerCapabilities {
   runProfile: boolean
   thinkingDepth: boolean
   pureChat: boolean
+  /**
+   * 起手 / 下一步建议（Velar **辅助模型**生成的那两块）。
+   *
+   * 判决（第五轮 ②，真机截图）：一条已经一来一回的 codex 会话，输入框上方仍占着一大块三条
+   * 「你能做哪些具体的编程任务？…」——那不是静态起手语，是 `generateChatSuggestions` 拿 Velar
+   * 自己的辅助模型**为引擎会话现编的**。三条判据都指向关掉：
+   *  1. 内容作者错了。这一批的主线是「引擎会话里显示的是引擎说的话」；这块正文由 Velar 的模型
+   *     读着引擎的转录现编，还占据输入区上方的主要面积，是同一条主线上最大的一块反例。
+   *  2. 代价是真金白银。每一轮跑完都额外烧一次 Velar 的辅助模型调用，而引擎会话的用户完全
+   *     可能一个 Velar provider 都没配（他用的是 Claude Code / Codex 自己的订阅）。
+   *  3. 引擎给不出替代品。两家协议（Agent SDK / app-server）都没有「下一步建议」这一面，
+   *     所以正确答案是**这一格不渲染**，而不是换个来源填上——将来哪个引擎声明了这一面，
+   *     再按声明渲染，与模型/推理档两格同一条路。
+   *
+   * 与其余 Velar 专属能力位同住一格，是为了让「引擎会话里 Velar 专属能力全关」仍然只有
+   * {@link EngineSessionChatComposerCapabilities} 一处判断，不在装配层另写一条
+   * `engineBinding ? …` 的散装分支。
+   */
+  suggestions: boolean
 }
 
 /** 聊天页默认拥有全部组合器能力。 */
@@ -58,6 +77,7 @@ export const FullChatComposerCapabilities: ChatComposerCapabilities = {
   runProfile: true,
   thinkingDepth: true,
   pureChat: true,
+  suggestions: true,
 }
 
 /**

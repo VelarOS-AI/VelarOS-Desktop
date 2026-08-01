@@ -24,6 +24,7 @@ import { AppError } from '@velaros-ai/core/error'
 
 import { getEngineDescriptor } from './descriptors'
 import { EngineDriver } from './EngineDriver'
+import { EngineLocalizedAppError } from './engineLocalizedText'
 import { type EngineSessionLedger, getEngineSessionLedger } from './EngineSessionLedger'
 import type {
   EngineApprovalVerdict,
@@ -362,11 +363,20 @@ export class EngineSessionService {
     const existing = this.drivers.get(velarSessionId)
     if (existing) {
       if (existing.engineId !== engineId)
-        throw new AppError('INVARIANT', '同一条引擎会话不能中途更换引擎。', undefined, {
-          velarSessionId,
-          boundEngineId: existing.engineId,
-          requestedEngineId: engineId,
-        })
+        // 多语：这一条经 `run()` 的生成器抛出，落在协调器的错误终态帧上被渲染（第五轮 ④）。
+        throw new EngineLocalizedAppError(
+          'INVARIANT',
+          {
+            'zh-CN': '同一条引擎会话不能中途更换引擎。',
+            'en-US': 'An engine session cannot switch engines midway.',
+          },
+          undefined,
+          {
+            velarSessionId,
+            boundEngineId: existing.engineId,
+            requestedEngineId: engineId,
+          }
+        )
       return existing
     }
 
@@ -377,9 +387,15 @@ export class EngineSessionService {
 
   private beginExclusiveRun(velarSessionId: string): void {
     if (this.runningSessions.has(velarSessionId))
-      throw new AppError('INVARIANT', '该引擎会话已有一轮在执行（一次发送一次 run）。', undefined, {
-        velarSessionId,
-      })
+      throw new EngineLocalizedAppError(
+        'INVARIANT',
+        {
+          'zh-CN': '该引擎会话已有一轮在执行（一次发送一次 run）。',
+          'en-US': 'This engine session already has a turn running (one run per send).',
+        },
+        undefined,
+        { velarSessionId }
+      )
     this.runningSessions.add(velarSessionId)
   }
 

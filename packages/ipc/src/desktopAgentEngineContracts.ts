@@ -78,6 +78,16 @@ export interface AgentEngineLocalizedText {
   'en-US': string
 }
 
+/**
+ * 引擎 / CLI 自己回报的一句话：两种语言同一份（Velar 不代引擎翻译它的产品词汇）。
+ *
+ * 与 main 的 `sameEngineText` 同义、同批修改。用它而不是手写 `{ 'zh-CN': s, 'en-US': s }`，
+ * 是为了让「这里刻意不翻译」在代码里读得出来——手写字面量与「忘了翻译」长得一模一样。
+ */
+export function sameAgentEngineText(text: string): AgentEngineLocalizedText {
+  return { 'zh-CN': text, 'en-US': text }
+}
+
 export interface AgentEngineComposerControlOption {
   value: string
   label: AgentEngineLocalizedText
@@ -132,6 +142,14 @@ interface AgentEngineComposerControlBase {
 
 export interface AgentEngineComposerModelCatalogControl extends AgentEngineComposerControlBase {
   kind: 'model-catalog'
+  /**
+   * 初始态（必填，第五轮 ⑥ 补齐的第七例）。
+   *
+   * 模型轴与推理档 / 语气档是同一条判据：两家引擎各有一份自己的模型配置
+   * （`~/.codex/config.toml` 的 `model`、`~/.claude/settings.json` 的 `model` 与 CLI 的 `/model`），
+   * 所以「用户一格都没碰」必须翻译成**整格不发**，而不是 Velar 从目录里挑一条发出去。
+   */
+  initial: AgentEngineComposerControlInitialValue
 }
 
 export interface AgentEngineComposerReasoningTierControl extends AgentEngineComposerControlBase {
@@ -229,7 +247,17 @@ export interface AgentEngineModelOption {
 export interface AgentEngineModelCatalog {
   engineId: AgentEngineId
   available: boolean
-  reason: Nullable<string>
+  /**
+   * 问不到的原因，**多语**（第五轮 ③）。
+   *
+   * 判据：这一格现在**是用户可见文案**——模型菜单里那行禁用诊断的正文就是它。类型还是 `string`
+   * 时 renderer 把 main 的成品中文原样交给组件库（`buildModelCatalogNotice`），en-US 界面里必然
+   * 出中文；而这一批的主线恰恰是「main 不许把成品单语文案塞给 renderer」，就绪卡与确认卡都已
+   * 收口，这一格是同一批新开的第三条路。改成多语记录后，再往里塞单语字符串就是编译红。
+   *
+   * 引擎 / CLI 自己回报的原文用 {@link sameAgentEngineText} 包一层（Velar 不代它翻译）。
+   */
+  reason: Nullable<AgentEngineLocalizedText>
   models: readonly AgentEngineModelOption[]
 }
 

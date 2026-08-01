@@ -15,6 +15,7 @@ import { AppError } from '@velaros-ai/core/error'
 
 import { getEngineDescriptor } from './descriptors'
 import { EngineDriver } from './EngineDriver'
+import { resolveEngineErrorText } from './engineLocalizedText'
 import type { EngineComposerDeclaration, EngineId, EngineModelCatalog } from './types'
 
 const log = Log.tag('EngineComposerCapabilities')
@@ -88,9 +89,10 @@ export class EngineComposerCapabilityReader {
     try {
       return await driver.listModels()
     } catch (error) {
-      const reason = AppError.getMessage(error)
-      log.warn('engine model catalog unavailable', { engineId, reason })
-      return { engineId, available: false, reason, models: [] }
+      log.warn('engine model catalog unavailable', { engineId, reason: AppError.getMessage(error) })
+      // `reason` 是用户可见的那行禁用诊断，因此是多语：Velar 自己写的错误带多语（`NOT_FOUND` 等），
+      // CLI / 第三方库的原文按引擎原文透传（第五轮 ③）。
+      return { engineId, available: false, reason: resolveEngineErrorText(error), models: [] }
     } finally {
       // 收尾失败只记账不改结论：目录已经拿到（或已判不可用），关不掉的一次性进程不该反过来
       // 把结果改写成失败。

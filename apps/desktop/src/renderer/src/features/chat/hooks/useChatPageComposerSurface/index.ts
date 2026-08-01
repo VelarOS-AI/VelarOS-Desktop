@@ -93,6 +93,38 @@ export function useChatPageComposerSurface(
       ? translateMessage(params.locale, 'chat.engineSessionDisabledNotice')
       : null
   const wiring = useChatPageComposerDraftQueueSubmission(params, engineSession)
+
+  // 执行体投影：**按绑定（声明身份）判，不按声明到没到判**。
+  //
+  // 绑定同步可得，能力声明要两跳 IPC，启用门关着时那一跳根本不发。上一版把「投影存不存在」
+  // 当成「声明到没到」，于是门关着的存量引擎会话拿到一个**可点的** Velar 模型下拉（判据全文见
+  // `ChatComposerExecutorProjection`）。现在只要 folder 绑了引擎，这里就恒是 `engine` 分支，
+  // 投影内部再按能力状态决定画哪几格。
+  //
+  // 它算在**建议那一跳之前**：能力位是 Velar 专属能力的单源，建议是其中一格，那一跳按它决定发不发
+  // （纯函数，不引入 hook，因此 hook 顺序不变）。
+  const executor: ChatComposerExecutorProjection = engineBinding
+    ? {
+        kind: 'engine',
+        surface: buildEngineComposerSurface({
+          engineId: engineBinding.engineId,
+          state: engineCapabilities,
+          // 与发送装配传的是**同一组入参**（引擎能力状态 + 草稿覆盖项原样 + 同一个 goalMode），
+          // 两边调用同一个纯解析器；任何一侧提前加工入参就会退回「界面一套、请求一套」。
+          draftOverrides: wiring.composerDraft.draft.engineOverrides,
+          goalMode: wiring.composerDraft.draft.goalMode,
+          // 声明里的文案是多语的，取哪一格由界面语言决定（main 不往 renderer 塞成品单语文案）。
+          locale: params.locale,
+          disabled: params.isStreaming,
+          onOverrideChange: wiring.composerDraft.setEngineOverride,
+        }),
+        gateClosedNotice: engineGateClosedNotice,
+      }
+    : { kind: 'velar' }
+  // 引擎会话的能力位由投影给（Velar 专属控件全关，声明没到也一样），**不是**完整 Velar 输入区。
+  const composerCapabilities =
+    executor.kind === 'engine' ? executor.surface.capabilities : params.composerCapabilities
+
   const composerWorkspaceSpace = params.composerWorkspaceSpace ?? params.currentSession.space
   // 提示特性可用性收敛到装配层单源（pass-5：ChatInput 不再自读插件快照/空间枚举）：空间不支持的特性
   // ∪ 未装 computeruse 的 computer-use；连同 whisper 可用性 / 解析态一并算好，经 features 能力位传入包件壳。
@@ -110,6 +142,9 @@ export function useChatPageComposerSurface(
     messages: params.messages,
     runtime: params.runtime,
     isStreaming: params.isStreaming,
+    // 能力位关着 = 这条会话不产 Velar 建议（引擎会话即如此）：连**请求都不发**，不是拿到了再藏起来
+    // ——那一跳是一次真实的辅助模型调用，藏起来只省了像素，没省钱。
+    enabled: composerCapabilities?.suggestions ?? true,
   })
   const applyLandingSuggestion = useMemoizedFn((id: string): void => {
     const suggestion = suggestions.landing.find((item) => item.id === id)
@@ -131,35 +166,8 @@ export function useChatPageComposerSurface(
     void rendererIpc.workspace.openPath(params.currentSession.id, filePath)
   }
 
-  // 执行体投影：**按绑定（声明身份）判，不按声明到没到判**。
-  //
-  // 绑定同步可得，能力声明要两跳 IPC，启用门关着时那一跳根本不发。上一版把「投影存不存在」
-  // 当成「声明到没到」，于是门关着的存量引擎会话拿到一个**可点的** Velar 模型下拉（判据全文见
-  // `ChatComposerExecutorProjection`）。现在只要 folder 绑了引擎，这里就恒是 `engine` 分支，
-  // 投影内部再按能力状态决定画哪几格。
-  const executor: ChatComposerExecutorProjection = engineBinding
-    ? {
-        kind: 'engine',
-        surface: buildEngineComposerSurface({
-          engineId: engineBinding.engineId,
-          state: engineCapabilities,
-          // 与发送装配传的是**同一组入参**（引擎能力状态 + 草稿覆盖项原样 + 同一个 goalMode），
-          // 两边调用同一个纯解析器；任何一侧提前加工入参就会退回「界面一套、请求一套」。
-          draftOverrides: wiring.composerDraft.draft.engineOverrides,
-          goalMode: wiring.composerDraft.draft.goalMode,
-          // 声明里的文案是多语的，取哪一格由界面语言决定（main 不往 renderer 塞成品单语文案）。
-          locale: params.locale,
-          disabled: params.isStreaming,
-          onOverrideChange: wiring.composerDraft.setEngineOverride,
-        }),
-        gateClosedNotice: engineGateClosedNotice,
-      }
-    : { kind: 'velar' }
-
   const control = buildChatPageComposerControl({
-    // 引擎会话的能力位由投影给（Velar 专属控件全关，声明没到也一样），**不是**完整 Velar 输入区。
-    capabilities:
-      executor.kind === 'engine' ? executor.surface.capabilities : params.composerCapabilities,
+    capabilities: composerCapabilities,
     executor,
     lockedPromptFeatures: params.lockedPromptFeatures,
     manualTestPrompts: params.manualTestPrompts,

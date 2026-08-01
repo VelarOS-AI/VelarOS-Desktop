@@ -4,11 +4,9 @@ import { dirname, isAbsolute, resolve } from 'node:path'
 import { AppError } from '@velaros-ai/core/error'
 import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools'
 import { shouldSkipWorkspaceToolDirectory } from '@velaros-ai/workspace'
-import {
-  getRelativePathInsideWorkspaceRoot as getRelativePathInsideRoot,
-  toPortableWorkspaceRelativePath as toPortableRelativePath,
-} from '@velaros-ai/workspace'
+import { toPortableWorkspaceRelativePath as toPortableRelativePath } from '@velaros-ai/workspace'
 
+import { getRelativePathInsideRootCanonically as getRelativePathInsideRoot } from './domain/PathContainment'
 import type { WorkspaceRootService } from './domain'
 
 /**
@@ -35,6 +33,10 @@ class WorkspacePaths {
    *
    * 默认要求路径在工作区根目录内；只有 root service 明确允许越界访问时，
    * 才会返回根目录外路径。
+   *
+   * 包含判定走 `PathContainment` 的归一对称版本：登记的根是词法归一的，
+   * 而上游端口（如游戏工程存储）会先 realpath 再把绝对路径递回来，两侧归一方式不一致
+   * 会把根内路径误判成区外（macOS `/tmp -> private/tmp` 是最容易撞上的一例）。
    */
   public resolveWithinRoot(inputPath: string): string {
     const rootPath = this.getRootPath()

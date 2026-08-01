@@ -294,19 +294,63 @@ IPC 一路带到 renderer 然后丢掉。六条判决因此固化：
 
 **登记的欠账**（本批刻意不做，理由写在这里以免下一轮当新发现重报）：
 
-- **模型轴仍是「Velar 替引擎钉一个值」**。claude 的 `ModelInfo` 没有任何缺省标记（方言只能全写
-  `isDefault: false`），于是 `resolveActiveModel` 退到 `models[0]` 并把它发出去。改成 omit 会让
-  「显示的型号 = 真跑的型号」这条不再成立（界面显示 models[0]、引擎跑自己的缺省）。要两头都真，
-  得让模型选择器接受一格 `velar:engine-default` 的合成条目，同时保住推理档/语气的取值域仍可解析
-  ——那是组件库侧的改动，另起一批。
+- ~~**模型轴仍是「Velar 替引擎钉一个值」**~~ —— **第五轮 ⑥ 已还**，见五之七。
 - **方言的 `notice` 事件（`engine-reattach-fail-closed` / `engine-goal-mode-unavailable` /
   `engine-usage`）在 renderer 侧被 `applyNoticeToSession` 的 `default` 分支整条丢弃**，从来没有
   显示给用户过。所以它们不属于「英文界面里的中文」，而是死文案 + 一条没接的诊断通道；
   reattach 那句「请重新发送」的信息已由协调器的 `aborted` 终态帧送达。要不要给引擎 notice 接一条
   可见通道，另议。
-- **main 侧运行态终态文案整族是中文单语**（`'运行已中止。'` / `'外部引擎恢复失败。'` /
-  AppError 消息）。引擎只是其中一员，本批只收口了「引擎产品词汇」那一类（确认卡 + 就绪卡）；
-  整族要做就整族做。
+- ~~**main 侧运行态终态文案整族是中文单语**~~ —— **第五轮 ④ 已还**（引擎那一族），见五之七。
+
+### 五之七、第五轮：真机第一手证据的六条
+
+第一个真机窗口用 velar-hooks 跑了三条会话，抓到的六条（① ② 是新病灶，③ ⑤ 是前几轮判决的同构
+残留，④ ⑥ 是上面两条登记欠账的兑现）：
+
+1. **摘要按钮被固定 `max-width` 截成读不出意思的词头**（组件库 CSS）。输入区宽约 1150px、右侧一大片
+   空白，按钮却在 178px 处打省略号，两格文案再各钉 7rem / 4.5rem —— codex 会话渲染成
+   「Codex / GP…」+「跟随 Co…」。第四轮刚把「跟随引擎设置」这层语义做对，又被布局藏掉。
+   固定上限想表达的是「别把发送键挤掉」，那是 flex 收缩的职责：`.toolbarLeft` 吃掉剩余宽度并
+   `min-width: 0`、`.toolbarRight` 恒 `0 0 auto`、按钮 `flex: 0 1 auto` + `max-width: 100%`，
+   两格文案本就带 `overflow: hidden`（自动最小尺寸即 0），按内容成比例让位。**窄窗口仍省略。**
+2. **引擎会话不产 Velar 建议**。真机上一条已经一来一回的 codex 会话，输入框上方仍占着一大块三条
+   建议——那不是静态起手语，是 `generateChatSuggestions` 拿 Velar 的**辅助模型**为引擎会话现编的。
+   三条判据：内容作者错了（这一批的主线是「引擎会话里显示的是引擎说的话」）；每轮额外烧一次
+   Velar 模型调用，而引擎会话的用户可能一个 Velar provider 都没配；两家协议都没有「下一步建议」
+   这一面，所以正确答案是**这一格不渲染**而不是换个来源填上。落法 = `ChatComposerCapabilities`
+   加一位 `suggestions`，引擎档关掉，`useChatSuggestions` 按它**连请求都不发**（藏起来只省像素）。
+3. **`AgentEngineModelCatalog.reason` 是本批新开的第三条「main 塞成品单语文案给 renderer」**。
+   第四轮把它接成了模型菜单里那行禁用诊断的正文，它从那时起就是用户可见文案，而字段类型仍是
+   `string`，typecheck 拦不住。按主线判决 3 修：类型改成 `EngineLocalizedText` /
+   `AgentEngineLocalizedText`，引擎与 CLI 的原文用 `sameEngineText` / `sameAgentEngineText` 包一层。
+4. **运行终态文案族**（`'运行已中止。'` / `'外部引擎恢复失败。'` / `'上一轮已中断，请重新发送。'` /
+   方言抛出的 `AppError` 消息）**确实渲染**——真机截图里的 `Claude Code 执行失败：authentication_failed`
+   就是它，经 `ChatRuntimeEvents.aborted/error` → `setLastAssistantMessageRunMarker` 挂在最后一条
+   回复消息上。`ChatRuntimeEvents` 的签名是 `string`（Platform 侧契约，本批不动），所以多语走
+   **第三个原语** `EngineLocalizedAppError`（`AppError` 子类，多带一份多语正文）：方言抛它，
+   协调器按 `localesBySession`（与确认卡同一格）落成一句话，不带多语的错误按引擎原文透传。
+   收口范围 = **会渲染到运行终态帧上的那一族**（方言 + 传输客户端 + 会话服务 run/reattach 路径 +
+   descriptor 查表）；`resolveConfirmation` / `approve` 这类经 IPC `Result` 回渲染层的抛错是**另一条
+   通道**（全仓通病），刻意不在本批混进来。`AgentEvent.error` 里那句「工具执行失败。」同理——
+   它的契约在 Platform 的 `AgentEvent` 上，另议。
+5. **`idle` 兼职两种语义，门开着时首帧闪「引擎已关闭」**。`useEngineComposerCapabilities` 的
+   `useState` 初值写死 `idle`，而改成 `loading` 的那句 `setState` 在 `useEffect` 里（跑在浏览器绘制
+   之后），于是打开一条引擎会话的第一帧命中 `idle` → 副标题渲染 `chat.engineComposerGateClosed`。
+   这是第四轮判决 2（判别联合）的同构残留：`idle` 的文档只写了「不是引擎会话 / 门关着」两种意思，
+   漏了「挂载后、effect 前」。修法不是换初值，而是**让渲染值由 `engineId` 派生**：状态里存
+   「哪个引擎问出来的什么」，`engineId` 对不上就恒 `loading`。「换引擎先清空」因此从一条要靠
+   effect 执行的纪律变成结构事实。
+6. **模型轴 = 同一条判据的第七例（登记欠账兑现）**。`EngineComposerModelCatalogControl` 补上
+   `initial`，两家都声明 `engine-default`（文案分开：codex 读 `~/.codex/config.toml` 的 `model`，
+   claude 读 `~/.claude/settings.json` 的 `model` 与命令行 `/model`）。解析走与推理档/语气档
+   **同一处翻译** `resolveControlValue`，`omit` ⇒ 本轮整格不发 `model`。
+   - 上一批登记的顾虑（「显示的型号 = 真跑的型号」会不再成立）已解决，且**不需要组件库改动**：
+     `providers[].models` 本来就是宿主给的数据，把 `velar:engine-default` 当成一条同形的合成条目
+     放进去即可，摘要按钮因此显示「Codex / 跟随 Codex 设置」。
+   - 逐模型取值域（推理档档位、语气的 `unsupportedControlIds`）改挂 `EngineComposerModelSelection.reference`
+     ——显式选了型号就是那一条，跟随引擎设置时退到目录自报的 `isDefault`、再退第一条。它**只决定
+     取值域与可见性，从不被发出去**。刻意不采「模型不确定 ⇒ 两格都不渲染」：那条 fail-closed 规则
+     针对的是**问不到目录**，而推理档/语气本身的初始态同样是 omit，用户不主动挑就一个字段都不发。
 
 ## 六、执行链路
 

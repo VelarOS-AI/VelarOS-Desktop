@@ -15,6 +15,10 @@ import {
 import { AppError } from '@velaros-ai/core/error'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
 
+import {
+  EngineLocalizedAppError,
+  resolveEngineErrorText,
+} from '../engineLocalizedText'
 import type {
   EngineApprovalKind,
   EngineApprovalVerdict,
@@ -291,14 +295,21 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
       return {
         engineId: this.descriptor.id,
         available,
-        reason: available ? null : 'Codex 未上报可用模型。',
+        // Velar 自己写的那一句 → 逐语言写全；这一格是模型菜单里那行禁用诊断的正文（用户可见）。
+        reason: available
+          ? null
+          : {
+              'zh-CN': 'Codex 未上报可用模型。',
+              'en-US': 'Codex reported no available models.',
+            },
         models,
       }
     } catch (error) {
       return {
         engineId: this.descriptor.id,
         available: false,
-        reason: AppError.from(error).message,
+        // 失败原因可能来自 Velar（带多语）也可能是 CLI 原文（原样透传，不代它翻译）。
+        reason: resolveEngineErrorText(error),
         models: [],
       }
     }
@@ -356,7 +367,11 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
             })
           )
       const threadId = thread ? readString(thread, 'id') : null
-      if (!threadId) throw new AppError('EXECUTION_FAILED', 'Codex 未返回 thread id。')
+      if (!threadId)
+        throw new EngineLocalizedAppError('EXECUTION_FAILED', {
+          'zh-CN': 'Codex 未返回 thread id。',
+          'en-US': 'Codex returned no thread id.',
+        })
       this.activeThreadId = threadId
       await request.onEngineSessionId(threadId)
 
@@ -380,7 +395,11 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
       )
       this.activeTurnId = turn ? readString(turn, 'id') : null
       const state = await terminal
-      if (state === 'failed') throw new AppError('EXECUTION_FAILED', 'Codex turn 执行失败。')
+      if (state === 'failed')
+        throw new EngineLocalizedAppError('EXECUTION_FAILED', {
+          'zh-CN': 'Codex turn 执行失败。',
+          'en-US': 'The Codex turn failed.',
+        })
       output.end()
     } catch (error) {
       if (request.signal.aborted) output.end()
@@ -459,7 +478,11 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
         })
       )
       const turn = thread ? latestTurn(thread) : null
-      if (!turn) throw new AppError('EXECUTION_FAILED', 'Codex reattach 未读到原生 turn。')
+      if (!turn)
+        throw new EngineLocalizedAppError('EXECUTION_FAILED', {
+          'zh-CN': 'Codex reattach 未读到原生 turn。',
+          'en-US': 'Codex reattach could not read the native turn.',
+        })
       this.activeTurnId = readString(turn, 'id')
 
       const suffix = turnText(turn).slice(request.deliveredTextChars)
@@ -468,7 +491,11 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
       const persistedState = terminalState(turn)
       const state = persistedState ?? (await terminal)
       request.onTerminalState(state)
-      if (state === 'failed') throw new AppError('EXECUTION_FAILED', 'Codex 原生 turn 已失败。')
+      if (state === 'failed')
+        throw new EngineLocalizedAppError('EXECUTION_FAILED', {
+          'zh-CN': 'Codex 原生 turn 已失败。',
+          'en-US': 'The native Codex turn already failed.',
+        })
       output.end()
     } catch (error) {
       request.onTerminalState(request.signal.aborted ? 'aborted' : 'failed')
@@ -550,15 +577,29 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
     }
     if (method === 'error' && params.willRetry !== true) {
       this.terminalWaiter?.reject(
-        new AppError('EXECUTION_FAILED', 'Codex app-server 报告 turn 错误。', undefined, {
-          error: params.error,
-        })
+        new EngineLocalizedAppError(
+          'EXECUTION_FAILED',
+          {
+            'zh-CN': 'Codex app-server 报告 turn 错误。',
+            'en-US': 'The Codex app-server reported a turn error.',
+          },
+          undefined,
+          { error: params.error }
+        )
       )
       return
     }
     if (method === 'transport/error') {
       this.terminalWaiter?.reject(
-        new AppError('EXECUTION_FAILED', 'Codex app-server 连接已断开。', undefined, params)
+        new EngineLocalizedAppError(
+          'EXECUTION_FAILED',
+          {
+            'zh-CN': 'Codex app-server 连接已断开。',
+            'en-US': 'The Codex app-server connection dropped.',
+          },
+          undefined,
+          params
+        )
       )
     }
   }
