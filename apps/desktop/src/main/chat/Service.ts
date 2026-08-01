@@ -679,8 +679,8 @@ class ChatService {
     // 这段窗口里 running=false **不代表跑完了**，直接判空闲就会在任务还没起跑时返回"已空闲"。
     //
     // 宽限只对「一次都没见过 running」有效：一旦见过，收尾判定立刻恢复成纯 busy 判断，不会
-    // 给已经跑完的会话多加等待。默认值参照 agent-lab 实测（tools/agent-lab/client.mjs 的
-    // waitIdle 用 20s）取 15s。
+    // 给已经跑完的会话多加等待。默认值参照 agent-lab 实测（旧 client.mjs 的 waitIdle 用 20s，
+    // 现由 @velaros-ai/agent-lab 的 Velar Hooks Driver 承担同一职责）取 15s。
     //
     // **必须被 timeoutMs 钳住**：宽限是"还没起跑就别急着说空闲"的下界，`timeoutMs` 是调用方
     // 给这条命令的总预算。不钳的话对一条已经跑完的会话跑 `wait --timeout-ms 3000` 会照旧
