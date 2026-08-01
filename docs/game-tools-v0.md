@@ -535,7 +535,12 @@ I3 在**编辑器要采纳或要创建一份清单的那一刻**强制——那�
 | 判别字段非法(`visual.kind` 等)         | 失败                  | 合法取值清单                                                                              |
 | 继承成环                               | 失败                  | 完整链路                                                                                  |
 | revision 冲突(文件被并发改)            | 失败                  | expected/actual revision，让模型重读再改                                                  |
-| 越界数值 / 缺省字段 / 未知键           | **成功**              | 钳制/默认/旁路 → `appliedAdjustments` + `warnings`                                        |
+| 越界数值 / 缺省字段 / **无歧义**写错名字或位置 | **成功**              | 钳制/默认/归一 → `appliedAdjustments` 逐条点名（`sprite`→`visual`、顶层 `canvasWidth`→`runtime.canvas.width` …）；判据与不收的候选见清单文档 §4.1① |
+| **无歧义**写错**形状**（ECS 风 `components` 数组 / 按 id 分组的 `entities`·`assets`·`clips` 对象 / 不带内容的 null·空容器） | **成功**              | 归一 → `appliedAdjustments` 逐条点名；判据见清单文档 §4.2①                                 |
+| 解析器**读不懂**的形状（带内容的标量或数组落在键值表位置、对象落在裸标量数组位置、ECS 条目不说自己是哪个组件、同名组件两条、清单根不是对象） | 失败 | **零文件落盘**（磁盘一个字节都没动）；正文说清「你写的是什么 / 这一格要的是什么 / 怎么改」。**绝不静默摊成 `{}`/`[]` 再写回磁盘**——那是第十三轮 P0，见清单文档 §4.2 |
+| 真正未知的键                           | **成功**              | 原样保留 + `warnings` 说「不会生效」并给可用键（v0 的每一层都属于这一档，含三种清单**信封**）。见清单文档 §4.1② 与 §4.2 的 P0-3 修正 |
+| 别名与 canonical 同时写下              | **成功**（一份都不合并） | `warnings` 点名两边，让作者自己合并——替他挑一份是最坏的静默改写                            |
+| 认不出来的颜色（`visual.color` / `meta.background`） | **成功**（运行期出诊断） | 收 hex 3/4/6/8 位、`0x` 前缀、`rgb()`/`rgba()`、任何浏览器认得的 CSS 颜色；认不出来时回落并往 `game_query_state({select:'errors'})` 写一条点名诊断——**不再静默换成紫色**。见清单文档 §4.2③ |
 | `diffSummary` 超预算                   | **成功**              | 由 Kernel 通用 tool payload paging 换出并给可召回引用；game 域不复制 `sceneStateRef` 协议 |
 
 **宿主文档端口的提交语义**：先验证整批 expected revision，再为每个文件写同目录临时文件并 rename；
@@ -566,8 +571,21 @@ V0 提供批次失败回滚；不虚构普通文件系统无法提供的跨多�
   compileErrors: Array<{ file: string, line?: number, message: string }>,
   runtimeErrors: Array<{ message: string, stack?: string }>,
   startupLogTail: string,    // 尾部有界
-  restarted: boolean }
+  restarted: boolean,
+  firstFrame?: { entityCount, renderedEntities, invisibleEntities } }  // 见下方「首帧可见性」
 ```
+
+> **首帧可见性（第十二轮补，2026-08-01）**：页面就绪的下一刻读一次页面，把
+> `renderedEntities` / `invisibleEntities` 与**页面攒下的诊断**拼进结果。
+> `renderedEntities === 0 && entityCount > 0` = **跑起来了但画面上只有调试叠加层**——
+> 这是最难自己发现的一档失败（真机第一手：`entities 3`、`errors 0`、FPS 正常、截图是真 PNG，
+> 模型据此报告成功）。放在 `game_run` 而不只是 `game_query_state` 上，是因为真机上模型跑完
+> 直接截图，**从没调过查询工具**。
+>
+> `runtimeErrors` 在内置服务那条路上过去恒为空（诊断攒在**页面**里而 `waitUntilReady` 只看得到
+> 进程日志），这一批把两半接上。整段观测是 **best-effort**：读不到就照原样交回启动结果，
+> 绝不让一次观测失败把「其实跑起来了」翻成失败——那是「监控把被监控者搞挂」的经典自伤。
+> 判据与不误报的论证在 [game-scene-manifest-v0.md](./game-scene-manifest-v0.md) §4.1 ③。
 
 **实现接缝(不新造进程管理)**:dev server 进程复用既有命令执行/后台任务肌肉
 (`ws_run_command` 一族 + backgroundJobManager)。命令来自 `game.project.json` 的 `dev.server.command`,
@@ -694,7 +712,9 @@ secret/token/password 环境赋值；原始后台日志仍由既有受限任务�
 
 ```ts
 // scene
-{ select:'scene', scene:'level-1', running:true, url, entityCount:24, fps:58, elapsedMs:12_400 }
+{ select:'scene', scene:'level-1', running:true, url, entityCount:24,
+  renderedEntities:24, invisibleEntities:0,   // 两者之和 = entityCount；见清单文档 §4.1③
+  fps:58, elapsedMs:12_400 }
 // entities
 { select:'entities', entities:[{ id:'player', tags:['player'], components:{ transform:{...}, body:{ kind:'dynamic' } } }],
   total:24, truncated?:true, nextOffset?:50 }

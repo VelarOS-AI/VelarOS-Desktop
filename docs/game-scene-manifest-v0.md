@@ -478,6 +478,160 @@ overlay 里点选实体只上报 selection(见 game-tools-v0.md §4),改参数�
 >    惰性候选，内容损坏不阻塞无关编辑；把候选路径加入 `project.prefabs` 的同一批编辑会立即解析并
 >    校验，失败则整批不写盘。这样既允许工作区工具先创建文件，也不让未激活草稿污染工程真值。
 
+### 4.1 第十二轮判决（2026-08-01，真机第一手）：合理猜错的形状要么真出画面、要么大声说清
+
+**病灶**。空目录 → 一条消息建完就跑，技术上过了（内置静态服务、三份清单、FPS ~97、真 PNG），
+**但游戏是隐形的**。模型写的是 `components.sprite / components.collider` 与工程顶层的
+`pixelArt / canvasWidth / canvasHeight`；投影层只读 `components.visual` 与 `runtime.*`，
+于是三个实体只剩调试碰撞框、画布配置整段没生效，而 overlay 写着 `errors 0`。
+警告确实送到了模型手里——「已原样保留，但投影层**可以忽略**」——**它把「这个实体不会有任何画面」
+说成了「无伤大雅，继续」**，模型据此报告成功。
+
+立下的判据：**合理猜错的形状，要么让它工作（归一 + 留痕），要么大声失败。
+不许「轻声警告一句然后什么都不渲染」。** 落成三件：
+
+**① 无歧义归一（`appliedAdjustments`，不是 warning）**
+
+| 归一 | 落点 |
+| --- | --- |
+| `components.sprite` / `components.text` → `components.visual`（裸字符串提升为 `visual.asset` / `visual.text`） | `applyComponentAliases` |
+| `components.collider` → `components.body` | 同上 |
+| 组件写在**实体块**上（`entity.sprite`、`entity.transform`）→ 搬进 `entity.components` | `relocateEntityComponents` |
+| 工程清单里写错层的键（`pixelArt`、`canvasWidth`、`canvasHeight`、`port`、`actions`…）→ 唯一落点 | `relocateProjectKeys` |
+| 场景顶层的 `gravity` / `background` / `title` → `meta` | `relocateSceneMetaKeys` |
+| 自足 visual 只写了 `width/height/radius/color` → 补 `kind:'shape'` 与 `shape:'rect'\|'circle'` | `normalizeVisual` |
+
+判据（**只收无歧义的**，三条同时成立）：①在闭集里只能指向一个目标；②名字有依据——要么是本
+schema 自己的词汇表（`visual.kind` 的成员名）、要么是**真机第一手**观察到的；③canonical 那一格
+**不在场**（两个都写了 = 两种意图，替作者挑一个是最坏的静默改写，那一档走 ②）。
+
+刻意**不收**并说明理由：`shape`（同时是 `visual.shape` 与 `body.shape` 的字段名，真歧义）、
+`rect`（是那两个字段的**取值**）、`mesh`（V0 web-2d 根本不投影 mesh，给一条不产画面的路加别名
+只多一条静默改写路径）、`renderer` / `graphic` / `image`（不在词汇表里；`renderer` 在 Phaser
+里指 WebGL 渲染器，是反向含义）、`fill` / `tint` → `color`（`tint` 是贴图乘色不是填充色，归一
+会改变语义）、`size: {w,h}` → `width/height`（**`size` 在本 schema 里已经是字号**，正面撞车）。
+表外的新形状不靠猜补：真机再抓到一次就按判据②补一行。
+
+工程清单那张搬运表是**从层级已知键推导**的（`buildProjectRelocationIndex`），不是手写清单：
+叶子名与「容器名+叶子名」的驼峰复合名在整棵树里唯一才进索引，出现两次的一律不搬。schema 长出
+新字段时索引跟着长，不会漂。
+
+**推断的安全闸（必须记住的坑）**：`kind` 的形状推断**只在这份 visual 自足时才做**——实体没有
+`from`、清单没有 `extends`。补丁语义下 `{ visual: { color: '#f00' } }` 的意思是「把继承来的那个
+visual 改个颜色」，在那里推断出 `shape` 会把继承来的 sprite 整个换成方块，正面违反 V0-2 判决④。
+
+**② 警告分档（判据：模型读完这句话应该知道要不要改）**
+
+分档只有一句判据：**这一层的已知键会不会逐个变成画面、行为或运行时配置**。
+
+| 档 | 位置 | 措辞骨架 |
+| --- | --- | --- |
+| 会静默失效 | v0 的**每一层**（组件表 / 组件内部 / 实体块 / `meta` / 资产条目 / 工程清单每一层 / 场景 · prefab · 资产清单的信封） | 「`<路径>` **不会生效**：`<位置>`只读 [可用键]，`<key>` 不在其中——投影层不会去看它，你写它想要的那个效果不会发生。内容已原样留在文件里；改名或搬到正确位置才会有画面/行为。」 |
+| 保留但不解释 | 已知键**只有** `id` / `notes` 的层（v0 里是**空集**） | 「`<路径>`：`<位置>`只装文件身份与人写注解，本运行时不解释这里多出来的键。已原样保留（前向兼容），它既不影响画面也不影响行为。」 |
+
+> **第十三轮修正（P0-3）**：第十二轮把三种清单**信封**手写成第二档，理由写的是「那一层的
+> 已知键是文件身份与人写注解」。那句话对信封**不成立**——`KnownSceneKeys` /
+> `KnownPrefabKeys` / `KnownAssetsManifestKeys` 的成员恰恰是 `entities` / `components` /
+> `assets` / `extends` / `meta`，全是最会变成画面的。于是「模型把整份内容写在信封的错名键下」
+> （`{"objects":[…]}`）收到的唯一一句话是**「它既不影响画面也不影响行为」**——比更早那句
+> 「可以忽略」更肯定，而且是错的。**病灶不是三行填错了，是分档被手写**。分档现在从这一层的
+> 已知键集合推导（`isConsequentialLevel`：只要有一个键不是 `id` / `notes` 就是第一档），
+> schema 长出新字段、`visual` 按 kind 收窄、将来真出现纯元数据层都自动跟上，没有第二份可填错的表。
+> `kind` 刻意**不算**身份键：`visual.kind` / `body.kind` / 资产 `kind` 全是判别值。
+
+另外补了两处过去**完全没有信号**的洞：组件内部的未知键（`visual.wdith` 这种打错字），
+以及 `kind` 已定时不属于该形态的字段（`visual:{kind:'sprite', width:64}` —— 投影层根本不读它）。
+`script.params` 永远不下探：那是给玩法代码的纯数据，对它报未知等于对着「我们本来就不该懂的东西」报错。
+
+**③ 「跑起来了但什么都看不见」的机械信号**
+
+- **事实面（永远给）**：`game_query_state({select:'scene'})` 与 `game_run` 的 `firstFrame` 各带
+  `renderedEntities` / `invisibleEntities`（两者之和 = `entityCount`）；overlay 第一行同步写
+  `visible N`。唯一事实源是投影层的 `RuntimeEntityRecord.rendered`——`false` 只有一个来源：
+  没有可投影 `visual` 时那个 16×16、alpha 0.001 的不可见占位块。
+- **告警面（有证据才给）**：`describeUnrealizedVisual` 要求**同时**满足①这个实体没产生任何可见
+  显示对象、②它带着**未兑现意图的证据**（清单上有闭集外的键，或声明了 `visual` 却投影不出来）。
+  **不误报的论证**：触发器 / 出生点 / 纯逻辑控制器这类故意不画的实体，清单是干净的（每个键
+  都在闭集里、也没有 `visual`），第②条对它们**恒假**；命中的一定是「写了点什么、那点东西没被
+  认识、结果什么都没画」——一个不多一个不少。故意的纯调试场景在事实面显示 `visible 0`，
+  那是陈述不是告警，一条诊断都不会出。
+  **证据面 = 组件表 ∪ 实体信封（第十三轮 P1-2 修正）**：解析器只把名字在组件闭集或别名表里的键
+  搬进 `components`，闭集**外**的（`renderer` / `graphic` / 直接写在实体上的 `color`、`width`）
+  原地留在信封上。上一版只扫组件表，于是最典型的那一档在运行期一条诊断都没有——而回合上下文
+  偏偏叫模型去 `game_query_state({select:'errors'})` 看原因。两层闭集
+  （`GameKnownComponentKeys` / `GameKnownEntityKeys`）都由解析器导出，投影层不许抄第二份。
+- 放在 `game_run` 而不只是查询工具上，是因为真机上模型跑完直接截图报告成功，**从没调过
+  `game_query_state`**；可见性只挂在查询工具上等于给了一条它不会走的路。观测是 best-effort：
+  读不到就照原样交回启动结果，绝不让一次观测失败把「其实跑起来了」翻成失败。
+
+### 4.2 第十三轮判决（2026-08-01，对抗终验第一手）：读不懂可以，变没不行
+
+> **解析器遇到不认识的形状时，可以不理解它，但不许把它变没。**
+
+**病灶（比第十二轮那个更重：静默丢内容并写回磁盘）**。归一器过去有**第三条出口**——
+`recordOrEmpty` / `normalizedStringArray` 把读不懂的值静默摊成 `{}` / `[]`，只留一条
+`action:'ignored'`。而清单编辑器写盘写的是**解析后的值**（`serializeWorkspace` →
+`formatGameManifest(entry.value)`），于是一次带真实 operation 的 `game_scene_edit` 把这份丢弃
+**写回了磁盘**：
+
+| 形状（都是常见 AI 写法） | 旧行为 | 后果 |
+| --- | --- | --- |
+| `components: [{type:'transform',…},…]`（ECS 风） | 静默 → `{}` | 实体不可见、`errors 0`，连空画面信号都不报（组件表是空的、没有闭集外键当证据）；`diffSummary` 只说 `added entity: …`、`warnings` 为空 |
+| `entities: { player: {…}, ground: {…} }`（按 id 分组） | 静默 → `[]` | 一次真实编辑把「只剩新实体」的版本写回盘，`diffSummary` **不提删除** |
+
+这直接违反两条铁律：**写盘永远全保真**，以及**一次编辑的报告必须与它对磁盘做的事逐字对应**
+（原则甲）。I1（禁静默摘除）守的是「声明被移除」，**守不到「内容被解析器丢掉」**这一层。
+
+**出口只有两个**（`throwUnreadableShape` / `recordAt` / `normalizedArray`）：
+
+**① 归一并留痕**（无歧义时；一律进 `appliedAdjustments`）
+
+| 形状 | 归一 | 无歧义的机械依据 |
+| --- | --- | --- |
+| `components: [{type\|component: '<组件名>', …}]` | → 组件表；判别值**原样保留**，随后走同一套别名归一 | `type` / `component` 在整份 v0 schema 的任何一层都**不是字段名**（用 `AllKnownManifestKeys` 在模块初始化时真的过滤一遍，不是注释里的承诺）；判别值必须落在组件闭集或别名表里 |
+| `entities` / `assets` / `animation.clips` 写成按 `id`（clips 按 `name`）分组的对象 | → 数组，键写进条目的那一格 | 这三处的条目**本来就有一格**承载那个名字，键只能是它 |
+| 缺席 / 显式 `null` / 空数组 / 空对象 落在容器位置上 | → 空容器 | 这四种形状**不带内容**，转换不丢任何东西 |
+| 单个非空字符串落在数组位置上 | → 单元素数组 | 第十二轮就有的那条，未改 |
+
+**② 大声失败**（歧义或读不懂时；抛 `INVALID_MANIFEST`，**零文件落盘**）
+
+刻意**拒收**并说明理由：
+- `kind` 当 ECS 判别键——它是 `visual` / `body` / `camera` / 资产条目自己的字段名，
+  `{kind:'dynamic', width:32}` 指不出是哪个组件；`name` 同理（`project.name` /
+  `clips[].name` 都在词汇表里且都不指组件）。
+- **裸标量数组位置**（`scenes` / `prefabs` / `tags` / `layers` / `collisionLayers` /
+  `input.actions.<name>`）写成对象 map——条目里没有任何一格能接住那个键，收下就等于把键丢掉。
+- `scenes: [{ path, …其它键 }]`——`path` 之外的键在纯路径数组里无处安放。唯一例外是
+  **对路径的冗余复述**（`id` 与文件名推出来的 slug 逐字相同），那一格丢掉不损失信息。
+- 数组式 ECS 里同一个判别值出现两次——组件表按名字索引，必然有一条被盖掉。
+  （别名与 canonical **各写一条不抛**：两把键都留在盘上，由 `applyComponentAliases` 出那句
+  「两个都写了、一份都没合并」，与 `components:{sprite,visual}` 逐字同一档。）
+- 清单**根**不是对象——那不是半成品，是读不懂。
+
+**「整批拒绝」与 I4 怎么共存**（三个落点各自成立，所以正文里那句「一个字节都没动」是真话）：
+
+| 抛在哪 | 处置 | I4 |
+| --- | --- | --- |
+| 装载一份**已声明**的子清单（`parseOrReport`） | 降级成 warning，退出本次工作集；声明与文件都原样保留、**永不写盘** | 一份坏场景不打死 `target='project'` |
+| 采纳 / 目标解析 / 收尾重解 | 抛在 `writeBatch` **之前** → 整批拒绝、零文件落盘 | 拒的正是坏在那一点上的那个 target |
+| `game.project.json` 自己 | 整个工具族停摆，正文点名逐条问题 | 早已是文档化的边界：拓扑唯一来源坏了就没有「工程」可 target，拿空白工程覆盖它更糟 |
+
+**③ 颜色不许静默替换（P1-1）**
+
+`hexColor` 过去只认 6 位十六进制，`#f00` / `red` / `gold` / `rgb(…)` / `0x6b8e23` / 8 位带 alpha
+**一律静默变成同一个紫色 `0x8b5cf6`**——零 `appliedAdjustments`、零 warning、零诊断。
+而同一个字符串在 text visual 上走 Phaser 的 CSS 通道，`red` **在那边一直能用**：同一份清单里
+同一个字段两套语义。
+
+现在两条通道认同一个集合（`parseVisualColor`）：`#rgb` / `#rgba` / `#rrggbb` / `#rrggbbaa`
+（`0x` 前缀与裸写同形）、`rgb()` / `rgba()`（逗号 / 空格 / 斜杠分隔，支持百分比与 alpha）由本包
+自己解析（**没有 DOM 也成立**，所以钉得住单测）；其余任何**浏览器认得的 CSS 颜色**（具名色、
+`hsl()`、`color()`…）借页面自己的 CSS 解析器兜底——不抄一张 148 条的具名色表。
+8 位十六进制与 `rgba()` 的 alpha 不再被丢掉：它作为第二格传给 Phaser 的形状工厂。
+**认不出来时不静默回落**：往 `GameRuntimeDiagnostics` 写一条点名「你写的是什么 / 画面上会是
+什么 / 可以怎么写」的诊断（`describeUnreadableColor`），模型下一轮从
+`game_query_state({select:'errors'})` 读得到。`scene.meta.background` 与 text 的 `color` 同规矩。
+
 推论(对齐 `docs/tool-result-truncation-root-cure.md`):
 
 - **截断 ≠ 失败**。状态集合用 `limit/offset/nextOffset` 真分页；工具大结果由 Kernel 通用 payload

@@ -7,6 +7,7 @@ import {
   PlayIcon,
   StopIcon,
 } from '@phosphor-icons/react'
+import { isNotNull, isNull } from '@velaros-ai/core'
 import {
   ToolCallBlock,
   ToolRendererRegistry,
@@ -117,16 +118,31 @@ function gameToolPresentation(
       const scene = readText(result, 'scene') ?? readText(args, 'scene') ?? '入口场景'
       const port = readNumber(result, 'port')
       const readyMs = readNumber(result, 'readyMs')
+      // 首帧可见性：「跑起来了但画面是空的」在卡片上也要看得见，别只有模型读得到。
+      const firstFrame = isRecord(result.firstFrame) ? result.firstFrame : null
+      const rendered = isNull(firstFrame) ? null : readNumber(firstFrame, 'renderedEntities')
+      const entities = isNull(firstFrame) ? null : readNumber(firstFrame, 'entityCount')
+      const blind = rendered === 0 && isNotNull(entities) && entities > 0
       return {
         title: result.restarted === true ? '游戏已重启' : '运行游戏',
         description: scene,
         icon: <PlayIcon size={17} />,
         meta:
-          [port === null ? null : `端口 ${port}`, readyMs === null ? null : `${readyMs} ms`]
+          [
+            port === null ? null : `端口 ${port}`,
+            readyMs === null ? null : `${readyMs} ms`,
+            isNull(rendered) || isNull(entities) ? null : `可见 ${rendered}/${entities}`,
+          ]
             .filter(Boolean)
             .join(' · ') || '共享运行页',
-        result: failed ? errorResult : running ? '正在等待游戏可交互…' : '运行页已就绪',
-        tone,
+        result: failed
+          ? errorResult
+          : running
+            ? '正在等待游戏可交互…'
+            : blind
+              ? '运行页已就绪，但一个实体都没画出来（画面上只有调试叠加层）'
+              : '运行页已就绪',
+        tone: blind && !failed && !running ? 'warning' : tone,
       }
     }
     case 'game_stop':
@@ -154,11 +170,18 @@ function gameToolPresentation(
     case 'game_query_state': {
       const selection = readText(result, 'select') ?? readText(args, 'select') ?? 'scene'
       const total = readNumber(result, 'total')
+      const sceneRendered = selection === 'scene' ? readNumber(result, 'renderedEntities') : null
+      const sceneEntities = selection === 'scene' ? readNumber(result, 'entityCount') : null
       return {
         title: '查询游戏状态',
         description: selection,
         icon: <MagnifyingGlassIcon size={17} />,
-        meta: total === null ? '同一运行帧' : `${total} 条结果`,
+        meta:
+          isNotNull(sceneRendered) && isNotNull(sceneEntities)
+            ? `可见 ${sceneRendered}/${sceneEntities}`
+            : total === null
+              ? '同一运行帧'
+              : `${total} 条结果`,
         result: failed
           ? errorResult
           : running
