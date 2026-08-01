@@ -55,9 +55,14 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
     'bun run typecheck && node scripts/package-scripts/run.mjs check:architecture:changed --no-baseline && git diff --check',
   ],
   ['arch-guard:velaros-plugin-build', 'bun run --cwd packages/arch-guard-velaros build'],
+  // `--no-prune-stale-baseline`：门不许改棘轮。arch-guard `run` 默认 prune —— 它会把指纹失配的
+  // 冻结条目从 .arch-guard/baseline.json 里删掉**并回写**（本仓 919KB 的那份）。而基线指纹含行号，
+  // 于是「编辑一个含存量违规的文件」就会让门自己把基线改小、当场变绿；重新 checkout 基线又变红。
+  // 这正是本月一次「报告 exit 0、实测 exit 1」假绿的机制。要退役已修好的条目走
+  // `check:architecture:baseline`（显式、可审）。
   [
     'check:architecture',
-    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard run',
+    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard run --no-prune-stale-baseline',
   ],
   [
     'check:architecture:changed',
