@@ -39,6 +39,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['skills:archive', 'node scripts/build/packageSkillMarket.mjs'],
   ['scripts:help', 'node scripts/package-scripts/help.mjs'],
   ['scripts:run', 'node scripts/package-scripts/run.mjs'],
+  ['agent-lab', 'bun dev/agent-lab/cli.ts'],
   ['analyze:tools', 'bun --conditions=source scripts/tools/analyzeToolUsage.mjs'],
   ['session-ledger-lab', 'bun --conditions=source tools/session-ledger-lab/run.mjs'],
   ['hooks', 'node scripts/tools/velar-hooks.mjs'],
@@ -47,7 +48,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
     // scripts/check-schemas.mjs,①sys/②IR/④协议快照已随 kernel 簇归 VelarOS-Kernel(K2)；
     // 组件目录及其 API/文档门已随 UI 簇归 VelarOS-UI。
     'check',
-    'node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:agent-mods && node scripts/package-scripts/run.mjs check:kernel-assembly && node scripts/package-scripts/run.mjs check:mod-installer && node scripts/package-scripts/run.mjs check:settings-registry && node scripts/package-scripts/run.mjs check:shell-contributions && node scripts/package-scripts/run.mjs check:shell-renderers && node scripts/package-scripts/run.mjs check:shell-slots-broker && node scripts/package-scripts/run.mjs check:hook-deps && node scripts/package-scripts/run.mjs check:dead-exports && bun run lint && bun run typecheck',
+    'node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:agent-lab && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:agent-mods && node scripts/package-scripts/run.mjs check:kernel-assembly && node scripts/package-scripts/run.mjs check:mod-installer && node scripts/package-scripts/run.mjs check:settings-registry && node scripts/package-scripts/run.mjs check:shell-contributions && node scripts/package-scripts/run.mjs check:shell-renderers && node scripts/package-scripts/run.mjs check:shell-slots-broker && node scripts/package-scripts/run.mjs check:hook-deps && node scripts/package-scripts/run.mjs check:dead-exports && bun run lint && bun run typecheck',
   ],
   [
     // workspace preflight 与组件目录门分别由 VelarOS-Kernel / VelarOS-UI 自持。
@@ -66,7 +67,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ],
   [
     'check:architecture:changed',
-    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard run --changed',
+    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard run --changed --no-prune-stale-baseline',
   ],
   [
     'check:architecture:verify',
@@ -82,11 +83,11 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ],
   [
     'check:architecture:fix',
-    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard run --fix --log-level info',
+    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard run --fix --no-prune-stale-baseline --log-level info',
   ],
   [
     'check:architecture:changed:fix',
-    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard run --changed --fix --log-level info',
+    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard run --changed --fix --no-prune-stale-baseline --log-level info',
   ],
   [
     'check:architecture:baseline',
@@ -98,6 +99,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
     'check:sibling-sources',
     'node scripts/checks/noSiblingSourceDependencies.mjs',
   ],
+  ['check:agent-lab', 'bun scripts/agent-lab/check.mjs'],
   ['check:renderer-model', 'node scripts/checks/rendererModelBoundary.mjs'],
   // 构造级探针：Desktop AgentModRuntime 两级注册机接线 + mod 门面四态(零 Electron/IO 全注入)，bun 直驱 TS。
   ['check:agent-mods', 'bun scripts/checks/agentModWiring.mjs'],
