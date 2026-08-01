@@ -797,6 +797,7 @@ export const enUSMessages = {
     gameStageSummaryPrefabs: 'Prefabs',
     gameStageSummaryCanvas: 'Canvas',
     gameStageSummaryDevCommand: 'Dev command',
+    gameStageSummaryDevBuiltinHost: 'Built-in host server (no package.json needed)',
     gameStageSummaryUnset: 'Not declared',
     gameStageUnreadableScenes: '{count} scene manifest(s) could not be read: {paths}',
     gameStageChecklistTitle: 'Launch preflight',
@@ -811,6 +812,7 @@ export const enUSMessages = {
     gameStageCheckPackageManifestMissing:
       'No package.json in the project root (the dev command runs the "{script}" script)',
     gameStageCheckDevCommandFree: 'Dev command is not a package script; nothing to preflight',
+    gameStageCheckDevBuiltinHost: 'Served by the built-in host server (manifests are enough)',
     gameStageCheckNodeModules: 'Dependencies installed (node_modules)',
     gameStageCheckRuntimeHost: 'Host runtime port available',
     gameStageCheckPass: 'Passed',
@@ -1419,6 +1421,8 @@ export const enUSMessages = {
     engineReasoningModelDefaultHint: ' (this model usually runs {tier})',
     engineModelCatalogLoading: 'Reading the model catalog…',
     engineModelCatalogUnavailable: 'Model catalog unavailable',
+    engineModelCatalogRequestFailed:
+      'Could not read the model catalog. Try again — the engine may have been turned off in Settings → System.',
     engineComposerCapabilitiesLoading: 'Reading engine capabilities…',
     engineComposerCapabilitiesUnavailable: 'Engine capabilities unavailable',
     engineComposerGateClosed: 'Engine turned off',

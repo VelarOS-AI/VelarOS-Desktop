@@ -36,27 +36,38 @@
  * 执行的纪律变成结构事实：另一个引擎的答案在类型上就取不出来。
  */
 import { useEffect, useState } from 'react'
-import { isPresent } from '@velaros-ai/core'
+import { isPresent, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
-import {
-  type AgentEngineComposerCapabilities,
-  type AgentEngineId,
-  type AgentEngineModelCatalog,
-  sameAgentEngineText,
+import type {
+  AgentEngineComposerCapabilities,
+  AgentEngineId,
+  AgentEngineModelCatalog,
 } from '@velaros/ipc'
 
 import { rendererIpc } from '@/ipc'
 
+const log = Log.tag('EngineComposerCapabilities')
+
 /**
- * 模型目录这一跳的两态。
+ * 模型目录这一跳的三态。
  *
  * `resolved` 里的 `catalog.available` 才是「问到了没有」——「还在问」不许借用 `available: false`
  * 表达，那正是上一版把加载态画成失败态的根。
+ *
+ * `failed` 是第七轮 ② 补的第三态：**这一跳本地失败（门在两跳之间被关掉 / IPC 断 / 未注册的引擎
+ * id）不是引擎的回答**。上一版在这里现造一个 `AgentEngineModelCatalog`，把 main 的成品单语
+ * `AppError.message` 用 `sameAgentEngineText` 包成「多语」塞进 `reason`——那个原语的契约写明只收
+ * 「引擎 / CLI 自己回报的一句话」，用它包 Velar 自己的中文既骗过了第五轮 ③ 刚立的类型门，
+ * 也让 en-US 界面在模型菜单里渲染出一行中文。
+ *
+ * 现在这一态**不带正文**：引擎没说过话，就没有引擎的话可转述；界面那句由 renderer 自己的
+ * i18n 键出（`chat.engineModelCatalogRequestFailed`），main 的原文进日志（开发面），不进界面。
  */
 type EngineModelCatalogState =
   | { status: 'loading' }
   | { status: 'resolved'; catalog: AgentEngineModelCatalog }
+  | { status: 'failed' }
 
 /** 声明已到达的状态（`resolveEngineComposerSelection` 只接受这一格：没声明就没有取值域可钳制）。 */
 export interface EngineComposerCapabilitiesReadyState {
@@ -119,6 +130,14 @@ export function useEngineComposerCapabilities(
       // 目录是慢的那一半：单独一跳，失败也只是少两格控件。
       const catalog = await rendererIpc.chat.agentEngine.listAgentEngineModels(engineId, false)
       if (disposed) return
+      // 本地这一跳失败 ≠ 引擎回答「目录不可用」（后者带引擎自己写的多语 `reason`，照常走
+      // `resolved`）。原文只进日志：它是 main 的成品单语 `AppError.message`，界面上那句由
+      // renderer 的 i18n 键出（判据全文见 `EngineModelCatalogState`）。
+      if (!catalog.ok)
+        log.warn('引擎模型目录这一跳失败，输入区按本地失败态渲染', {
+          engineId,
+          reason: AppError.getMessage(catalog.error),
+        })
       setResolved({
         engineId,
         state: {
@@ -126,15 +145,7 @@ export function useEngineComposerCapabilities(
           capabilities,
           catalog: catalog.ok
             ? { status: 'resolved', catalog: catalog.data }
-            : {
-                status: 'resolved',
-                catalog: {
-                  engineId,
-                  available: false,
-                  reason: sameAgentEngineText(AppError.getMessage(catalog.error)),
-                  models: [],
-                },
-              },
+            : { status: 'failed' },
         },
       })
     })()

@@ -78,15 +78,15 @@ export interface AgentEngineLocalizedText {
   'en-US': string
 }
 
-/**
- * 引擎 / CLI 自己回报的一句话：两种语言同一份（Velar 不代引擎翻译它的产品词汇）。
+/*
+ * 这里曾有一个 `sameAgentEngineText(text)` 把一句话包成两语同一份。它已删除，理由不是它写得不对，
+ * 而是**它当时唯一的调用点是误用**：renderer 拿它把 main 的成品中文 AppError 消息包成「多语」，
+ * 绕过了刚为堵这条病加的类型门。删掉误用之后它零消费，而一个零消费的公开出口是最坏的一种假公开面
+ * （code-standard §1.9「出口是挣来的，不是摊派的」）。
  *
- * 与 main 的 `sameEngineText` 同义、同批修改。用它而不是手写 `{ 'zh-CN': s, 'en-US': s }`，
- * 是为了让「这里刻意不翻译」在代码里读得出来——手写字面量与「忘了翻译」长得一模一样。
+ * **将来真需要它时再加回来**，但先确认这句话确实是**引擎 / CLI 自己回报的原文**——
+ * 本地 IPC 失败、Velar 自己的诊断，都不是；那些该走 renderer 的 i18n 键。
  */
-export function sameAgentEngineText(text: string): AgentEngineLocalizedText {
-  return { 'zh-CN': text, 'en-US': text }
-}
 
 export interface AgentEngineComposerControlOption {
   value: string
@@ -119,6 +119,24 @@ export type AgentEngineComposerControlInitialValue =
     }
   | { kind: 'explicit'; value: string }
 
+/**
+ * **取值域由引擎运行时上报**的轴（模型目录 / 推理档）只许这一种初始态；与 main 的
+ * `EngineComposerRuntimeDomainInitialValue` 同批修改。
+ *
+ * 判据（第七轮 ①，这条判据的第七例）：`explicit` 的语义是「Velar 钉一个值」，而这两个轴的取值域
+ * 是引擎当场自报的——Velar 钉的那个值随时可能因为型号下架/改名而落到取值域外。此时解析器只能
+ * 回 `omit`（整格不发），而取值域里**没有**「跟随引擎设置」那一档可以显示 omit（那一档由
+ * `engine-default` 派生），渲染层于是被迫从目录里挑一个真值显示——「显示一个、其实没发」，
+ * 正是第四轮以来一直在消灭的形态。
+ *
+ * 所以这不是「运行期再判一次」的事，是**声明期就不许表达**：`explicit` 留给取值域随声明静态给出的
+ * 闭集轴（审批档 = 安全轴，fail-closed 需要显式初始态），它的初始值与取值域同批写、同批审。
+ */
+export type AgentEngineComposerRuntimeDomainInitialValue = Extract<
+  AgentEngineComposerControlInitialValue,
+  { kind: 'engine-default' }
+>
+
 /** 失效条件闭集；与 main 的 `EngineComposerControlInactiveCondition` 同批修改。 */
 export type AgentEngineComposerControlInactiveCondition = 'goal-mode'
 
@@ -148,19 +166,22 @@ export interface AgentEngineComposerModelCatalogControl extends AgentEngineCompo
    * 模型轴与推理档 / 语气档是同一条判据：两家引擎各有一份自己的模型配置
    * （`~/.codex/config.toml` 的 `model`、`~/.claude/settings.json` 的 `model` 与 CLI 的 `/model`），
    * 所以「用户一格都没碰」必须翻译成**整格不发**，而不是 Velar 从目录里挑一条发出去。
+   *
+   * 类型收窄到 {@link AgentEngineComposerRuntimeDomainInitialValue}（第七轮 ①）：取值域是引擎
+   * 运行时自报的，`explicit` 在这里表达不出一个能一直成立的初始值。
    */
-  initial: AgentEngineComposerControlInitialValue
+  initial: AgentEngineComposerRuntimeDomainInitialValue
 }
 
 export interface AgentEngineComposerReasoningTierControl extends AgentEngineComposerControlBase {
   kind: 'reasoning-tier'
   /**
-   * 初始态（必填）。
+   * 初始态（必填，取值域运行时上报 ⇒ 只许 `engine-default`）。
    *
    * **模型自报的 `defaultReasoningEffort` 不是这一格**：那是「这个模型通常跑哪档」的展示提示。
    * 上一版拿它当草稿为空时的回落值发出去，把用户 `config.toml` 里的推理档静默顶掉了。
    */
-  initial: AgentEngineComposerControlInitialValue
+  initial: AgentEngineComposerRuntimeDomainInitialValue
 }
 
 export interface AgentEngineComposerChoiceControl extends AgentEngineComposerControlBase {
@@ -255,7 +276,8 @@ export interface AgentEngineModelCatalog {
    * 出中文；而这一批的主线恰恰是「main 不许把成品单语文案塞给 renderer」，就绪卡与确认卡都已
    * 收口，这一格是同一批新开的第三条路。改成多语记录后，再往里塞单语字符串就是编译红。
    *
-   * 引擎 / CLI 自己回报的原文用 {@link sameAgentEngineText} 包一层（Velar 不代它翻译）。
+   * 引擎 / CLI 自己回报的原文两语写同一份（Velar 不代它翻译）；**本地 IPC 失败与 Velar 自己的
+   * 诊断不属于这一类**——那些走 renderer 的 i18n 键，别塞进这一格（那正是被删掉的那次误用）。
    */
   reason: Nullable<AgentEngineLocalizedText>
   models: readonly AgentEngineModelOption[]

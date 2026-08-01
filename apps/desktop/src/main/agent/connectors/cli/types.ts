@@ -33,7 +33,18 @@ export interface CliConnectorSetupStep {
   nextSteps?: readonly string[]
 }
 
-/** CLI 的安装与鉴权引导。探针失败时原样返回给 agent，用于自愈式补齐。 */
+/**
+ * CLI 的安装与鉴权引导。探针失败时原样返回给 agent，用于自愈式补齐。
+ *
+ * **这一族文案单语是对的，别顺手多语化**：读者是 agent 不是人——适配器把整段塞进工具结果让模型
+ * 自愈，多语化只会让 token 翻倍、多一份会漂的副本。引擎那一族直通人，所以第四轮把它从这里
+ * 结构性删掉了，改走描述符自己的多语引导。
+ *
+ * 2026-08 逐个消费者查证过：**没有第二个「人」消费者**（三处取值分别是拿去执行、取文档链接、
+ * 以及一份过 IPC 但渲染层零消费的投影）。判据与查证清单见
+ * docs/agent-engines-blueprint.md 五之九 ③。**改动前提**：哪天真要把它渲染进设置页，
+ * 必须先改成多语再渲染，不许直接把中文摆出去。
+ */
 interface CliConnectorSetup {
   install?: CliConnectorSetupStep
   auth?: CliConnectorSetupStep

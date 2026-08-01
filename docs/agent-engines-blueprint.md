@@ -373,6 +373,75 @@ IPC 一路带到 renderer 然后丢掉。六条判决因此固化：
    截断问题重新拉近，概念上仍说两遍「跟随 Codex」）；把两个轴拼进副标题一串
    （`跟随 Codex 设置 · high`，顺序即语义，读者无从知道哪半句对应哪个轴）。
 
+### 五之九、第七轮：把前六轮的两条判据钉成「写不出来」
+
+前六轮都是**发现一例、修一例**。第七轮的两条都不是新病灶，是**同两条判据的漏网构造**——
+今天不可达（两家描述符恰好都写对了），但按构造是破的。判决因此都落在类型/状态上，不落在 if。
+
+1. **「未选 vs 显式值」的第七例：模型轴的显示值**（P2，危害最大的一例）。
+   `buildEngineComposerSurface.ts` 的模型格此前写
+   `selected.kind === 'send' ? selected.value : engineDefault?.value ?? reference.value`。
+   `reference` 按定义是「逐模型取值域的**参考模型**」，第五轮 ⑥ 明写它**从不被发出去**——拿它当
+   显示值就是菜单里勾着一条真型号、本轮却整格不发 `model`。
+   触发构造：任一引擎把模型格声明成 `initial: { kind:'explicit', value:'X' }` 而 `X` 不在它自报的
+   目录里（型号下架 / 改名当天就会发生）→ `resolveControlValue` 判「初始态显式值不在取值域内 →
+   整格不发」回 `omit`，而 `engineDefaultOption` 对 `explicit` 返回 undefined（「跟随引擎设置」
+   那一档由 `engine-default` 派生），于是落到 `reference.value`。推理档格有**同构**的
+   `?? active.reasoningEfforts[0].value`（滑杆高亮最低档、本轮不发 `effort`）。
+   **判决：不在渲染层补 if，而是让这种声明写不出来。** 划一条线——
+   > **取值域由引擎运行时上报的轴**（`model-catalog` / `reasoning-tier`）只许 `engine-default`
+   > 初始态；`explicit` 只留给**取值域随声明静态给出**的闭集轴（`choice`：审批档 = 安全轴，
+   > fail-closed 需要显式初始态，且它的初始值与取值域同批写、同批审，落不到域外）。
+
+   落法 = `EngineComposerRuntimeDomainInitialValue` /
+   `AgentEngineComposerRuntimeDomainInitialValue`（`Extract<…, { kind:'engine-default' }>`），
+   两个轴的 `initial` 收窄到它，新接引擎写 `explicit` 当场编译红。于是 `omit` **一定**有一档能
+   显示，两条兜底随之删除（渲染器里留了「别再加回来」的判决注释）。
+   两家描述符零改动——这条只是把既有正确写法变成唯一可写的写法。
+
+2. **「main 单语文案 → 界面」的第四条路，开在第三条路的收口代码自己身上**（P3）。
+   `useEngineComposerCapabilities` 在模型目录那一跳失败时**现造**一个 `AgentEngineModelCatalog`，
+   把 main 的成品中文 `AppError.getMessage(...)` 用 `sameAgentEngineText` 包成「多语」塞进
+   `reason`——那个原语的契约写明只收「引擎 / CLI **自己回报**的一句话」，用它包 Velar 自己写的
+   中文，既骗过了第五轮 ③ 刚为堵这条病立的类型门，也让 en-US 界面在模型菜单里渲染出一行中文。
+   复现：界面切 en-US → 打开引擎会话 → 在 `listAgentEngineModels` 那一跳还在飞时（claude 要
+   spawn 一次 CLI）去设置里关掉「外部智能体引擎」→ `engines/Ipc.ts` 的 `assertEnabled` 抛
+   「外部 Agent 引擎当前未启用。」。
+   **判决：本地这一跳失败**（门在两跳之间关掉 / IPC 断 / 未注册的 id）**不是引擎的回答**，
+   不许伪造成一份目录。目录状态因此从两态加到三态（`loading | resolved | failed`，渲染层走穷尽
+   switch），`failed` **不带正文**——引擎一个字都没说过，就没有引擎的话可转述；界面那句走
+   renderer 自己的键 `chat.engineModelCatalogRequestFailed`（可自救：告诉用户去设置里看开关），
+   main 的原文进 `Log.tag('EngineComposerCapabilities').warn`（开发面），不进界面。
+   引擎**真的**回答「目录不可用」时照旧走 `resolved` + 引擎自己写的多语 `reason`，一字未动。
+
+   > 仍在册的欠账（第五轮 ④ 已划过范围，本轮不扩）：`resolveConfirmation` / `approve` 这类经
+   > IPC `Result` 回渲染层的抛错是**另一条通道**（全仓通病）；`descriptors.ts` 的
+   > `EngineLocalizedAppError` 过 IPC 也只剩 `.message`（zh-CN 那格）。本轮的修法之所以成立，
+   > 正是因为它**不依赖**那条通道变多语——它把「这句话该谁说」判对了。
+
+3. **`CliConnectorDefinition.setup` 的单语：查证后维持原判，不改**（第四轮 ③ 那条判决的复核）。
+   第四轮把引擎的就绪引导从 CLI 连接器那一格结构性删除时说过「连接器那一份是给 **agent** 看的，
+   单语在那里是对的」。本轮把这句话核实了一遍——**问题从来不是「它是不是单语」，而是「有没有
+   第二个消费者是人」**。全链只有三处从 `setup` 取值：
+   - `service.ts` 的 `pickPlatformInstallCommand` 取 `install.commands[].command` 去**执行**；
+   - 同处把 `documentationUrl` 摊成 `upstreamUrl` → 设置页连接器卡渲染成一个链接图标
+     （URL 语言中立，不是文案）；
+   - `toRecord` 把整段摊成 `CliConnectorRecord.setupInstall / setupAuth` 过 IPC 到 renderer，
+     而 `useCliConnectorSettings` → `CliConnectorMarketplacePanel` **一格都没消费**。
+
+   所以**没有第二个人类消费者**，处置 = 不改，只把判据与查证清单写进 `types.ts` 现场
+   （`CliConnectorSetup` 的注释）。**登记两条**：
+   - `setupInstall / setupAuth` 是过了 IPC 却零消费的投影（§2.10 邻域：声明面没有消费者）。
+     刻意不删——删它要动 Platform 的 `packages/core` 共享类型并重建 dist，收益低于风险；
+     但**哪天要把它渲染进设置页，必须先把这一族改成多语再渲染**。
+   - **邻域发现（同一张卡上真的有一句给 agent 写的中文渲染给了人）**：
+     `CliConnectorDefinition.description` —— 它是**工具描述**（正文写的是「参数以字符串数组传入，
+     例如 ["pr","list"]…」），却被 `toRecord` → 卡片正文原样渲染在设置页的连接器卡上，
+     en-US 界面同样是中文。这不属于 `setup` 那一格，修它需要产品判断（给连接器补一格面向人的
+     多语简介，还是卡片干脆不显示描述），两条现成的错解都要先否掉：**不许**在 renderer 按连接器
+     id 建一张文案表（那就是「抄一份闭集，它不跟着注册表长」），也**不许**把给 agent 的那段直接
+     多语化（本条 ③ 的判据）。本批刻意不做，登记在此。
+
 ## 六、执行链路
 
 ```

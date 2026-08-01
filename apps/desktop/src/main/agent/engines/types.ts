@@ -219,6 +219,27 @@ export type EngineComposerControlInitialValue =
   | { kind: 'explicit'; value: string }
 
 /**
+ * **取值域由引擎运行时上报**的轴（模型目录 / 推理档）只许 `engine-default` 这一种初始态。
+ *
+ * ## 判决（第七轮 ①：第四轮那条判据的第七例，也是危害最大的一例）
+ * `explicit` 的语义是「引擎那边没有可 follow 的配置面，Velar 必须钉一个值」。这句话对**闭集轴**
+ * 成立（审批档的取值域就写在同一份声明里，初始值与取值域同批写同批审），对**运行时取值域的轴**
+ * 不成立：型号下架 / 改名的当天，Velar 钉的那个值就落到取值域外了。
+ *
+ * 落到域外之后链路是这样的：`resolveControlValue` 判「初始态的显式值不在取值域内 → 整格不发」
+ * 回 `omit`，而取值域里**没有**能显示 omit 的那一档——「跟随引擎设置」是由 `engine-default`
+ * 派生出来的，`explicit` 声明没有它。于是渲染层拿不到诚实的显示值，只能从目录里挑一个真型号
+ * 显示：**界面显示一条真型号、本轮却一个 `model` 字段都不发**。
+ *
+ * 所以修法不是在渲染层再加一层 if，而是**让这种声明写不出来**：这两个轴的 `initial` 收窄到
+ * 这个类型，新接引擎写 `explicit` 当场编译红。
+ */
+type EngineComposerRuntimeDomainInitialValue = Extract<
+  EngineComposerControlInitialValue,
+  { kind: 'engine-default' }
+>
+
+/**
  * 这一格**在什么条件下失效**（引擎本轮压根不读它）。
  *
  * 判决（第四轮 ④）：claude 的 `permissionMode` 一格同时承载目标模式与审批档，两者不可能同时
@@ -261,8 +282,12 @@ interface EngineComposerModelCatalogControl extends EngineComposerControlBase {
    * 「跟随引擎设置」。两家都是 `engine-default`（`codex` 读 `~/.codex/config.toml` 的 `model`，
    * `claude` 读 `~/.claude/settings.json` 的 `model` 与命令行的 `/model`），但文案分开写：
    * 「跟随 Codex 的配置」与「跟随 Claude Code 的设置」不是同一句话。
+   *
+   * **类型只收 `engine-default`**（第七轮 ①）：判据全文见
+   * {@link EngineComposerRuntimeDomainInitialValue}——取值域是引擎当场自报的，`explicit` 一旦
+   * 落到域外就会退化成「显示一条真型号、本轮却不发 `model`」。
    */
-  initial: EngineComposerControlInitialValue
+  initial: EngineComposerRuntimeDomainInitialValue
 }
 
 /**
@@ -279,8 +304,10 @@ interface EngineComposerReasoningTierControl extends EngineComposerControlBase {
    * **模型自报的 `defaultReasoningEffort` 不是这一格**：那是协议给的「这个模型通常跑哪档」，
    * 是**展示提示**，不是用户的选择。上一版拿它当草稿为空时的回落值发出去，等于 Velar 替用户
    * 顶掉了引擎自己的配置。
+   *
+   * 与模型格同样只收 `engine-default`（第七轮 ①）：档位取值域也是所选模型运行时自报的。
    */
-  initial: EngineComposerControlInitialValue
+  initial: EngineComposerRuntimeDomainInitialValue
 }
 
 /** 闭集单选格：取值域就在声明里（协议闭集，如 personality / 审批档）。 */

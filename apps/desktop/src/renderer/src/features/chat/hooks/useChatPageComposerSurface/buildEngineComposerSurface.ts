@@ -26,6 +26,10 @@
  *  4. **「跟随引擎设置」是一个独立取值，且它是初始态**（第四轮 ②③，见
  *     {@link resolveControlValue}）。取值域里必须有它，而且用户一格都没碰时生效的就是它——
  *     否则「未选」只能借某个显式值表达，于是每一轮都把用户 `config.toml` 里的配置顶掉。
+ *     **推论（第七轮 ①）**：取值域由引擎运行时上报的两格（模型 / 推理档）在类型上只收
+ *     `engine-default` 初始态，因此 omit 一定有一档能显示；两个渲染器里那两条
+ *     「omit 时退到一个真值」的兜底（`?? reference.value` / `?? reasoningEfforts[0].value`）
+ *     已删除，别再加回来——它们正是「界面勾着一个值、本轮整格不发」。
  *  5. **「界面显示选中、引擎不读」是禁止状态**（第四轮 ④，见 {@link resolveInactiveControl}）。
  *     互斥关系由引擎**声明**（`inactiveWhen`），这里机械渲染成禁用 + 原因并整格不发；
  *     不许在这里写 `if (engineId === 'claude-code')`。
@@ -37,7 +41,7 @@
  * 三个既有格子够用：模型选择器（引擎自报目录）、推理档（协议注释原话「档位与显示文案都由
  * 适配器提供」）、声明式能力控件。新造组件只会多一套要维护的形态。
  */
-import { isEmpty, isPresent, isString, Log, toOptional } from '@velaros-ai/core'
+import { isEmpty, isPresent, isString, Log, optionalWhenLazy, toOptional } from '@velaros-ai/core'
 import type { AppLocale } from '@velaros-ai/core/types'
 import type {
   ChatComposerCapabilityControl,
@@ -53,6 +57,7 @@ import {
   type AgentEngineComposerControlId,
   type AgentEngineComposerControlInactiveDeclaration,
   type AgentEngineComposerControlInitialValue,
+  type AgentEngineComposerRuntimeDomainInitialValue,
   type AgentEngineId,
   type AgentEngineLocalizedText,
   type AgentEngineModelOption,
@@ -522,21 +527,50 @@ function toApprovalProfile(value: string): AgentEngineTurnOverrides['approvalPro
 }
 
 /**
- * 声明的初始态派生出的「跟随引擎设置」那一档；`explicit` 初始态没有这一档。
+ * 「跟随引擎设置」那一档。**取值域运行时上报的轴恒有它**，所以这里返回的是非可选值。
  *
  * 刻意由 `initial` 派生而不是让 descriptor 往 `options` 里也写一份：同一档两处定义必漂，
  * 而「这个轴有没有引擎侧配置可 follow」本来就是 `initial` 在回答的问题。
+ *
+ * 非可选是第七轮 ① 的落点：模型格与推理档格的 `initial` 已在类型上收窄成 `engine-default`
+ * （判据见 `AgentEngineComposerRuntimeDomainInitialValue`），于是「omit 有没有一档能显示」
+ * 不再是运行期的疑问——两个渲染器因此都不需要（也不许）在 omit 时另找一个真值顶上。
+ */
+function runtimeDomainDefaultOption(
+  input: EngineComposerSurfaceInput,
+  initial: AgentEngineComposerRuntimeDomainInitialValue
+): { value: string; label: string; description: string } {
+  // 类型收窄只在**编译期**成立：这份 `initial` 来自 IPC 载荷，而载荷的另一端可能是
+  // 旧版本的 main、或将来某个 mod 提供的描述符。真拿到 `explicit`（它没有 label/description
+  // 两格）时，直接解引用会让 `resolveEngineText` 读 `undefined['zh-CN']` 而**炸掉整个渲染**。
+  // 同文件另外三处对同一份载荷都是「编译期穷尽 + 运行期可见降级」（`const unknown: never`），
+  // 这里也照办：失败方向必须是降级，不是崩。
+  if (initial.kind !== 'engine-default') {
+    const unknownInitialKind: never = initial.kind
+    return {
+      value: AGENT_ENGINE_DEFAULT_CONTROL_VALUE,
+      label: String(unknownInitialKind),
+      description: '',
+    }
+  }
+  return {
+    value: AGENT_ENGINE_DEFAULT_CONTROL_VALUE,
+    label: resolveEngineText(input.locale, initial.label),
+    description: resolveEngineText(input.locale, initial.description),
+  }
+}
+
+/**
+ * 闭集档的「跟随引擎设置」那一档；`explicit` 初始态（审批档 = 安全轴）没有这一档。
+ *
+ * 闭集轴的取值域与初始值写在同一份声明里、同批审，所以这里允许 `explicit`：它落不到域外。
  */
 function engineDefaultOption(
   input: EngineComposerSurfaceInput,
   initial: AgentEngineComposerControlInitialValue
 ): LooseOptional<{ value: string; label: string; description: string }> {
   if (initial.kind !== 'engine-default') return undefined
-  return {
-    value: AGENT_ENGINE_DEFAULT_CONTROL_VALUE,
-    label: resolveEngineText(input.locale, initial.label),
-    description: resolveEngineText(input.locale, initial.description),
-  }
+  return runtimeDomainDefaultOption(input, initial)
 }
 
 /**
@@ -546,19 +580,24 @@ function engineDefaultOption(
  * 选中它时 `getSelectedModelLabel` 照样能在清单里找到它的显示名，摘要按钮因此显示
  * 「Codex / 跟随 Codex 设置」——「显示的 = 真跑的」这条不变量在两种取值上都成立：
  * 显示型号 ⇒ 本轮发那个型号；显示「跟随引擎设置」⇒ 本轮整格不发，引擎读自己的配置。
+ *
+ * **不收「参考模型」**（第七轮 ①）：上一版拿它当 omit 时的显示值兜底，那正是本轮删掉的谎。
+ * 参考模型只决定别的格子的取值域，与这一格显示什么无关，因此连参数都不传——想加回来先看
+ * 下面那段判决注释。
  */
 function buildModelSelector(
   input: EngineComposerRenderInput,
   control: Extract<AgentEngineComposerControlDeclaration, { kind: 'model-catalog' }>,
-  models: readonly AgentEngineModelOption[],
-  reference: AgentEngineModelOption
+  models: readonly AgentEngineModelOption[]
 ): ChatComposerModelSelectorControl {
-  const engineDefault = engineDefaultOption(input, control.initial)
+  const engineDefault = runtimeDomainDefaultOption(input, control.initial)
   const selected = input.selection.model.resolved
-  // 覆盖项缺席 ⇔ 显示「跟随引擎设置」，与推理档滑杆同一条全函数映射。声明写的是 `explicit`
-  // 初始态（引擎没有可 follow 的模型配置）时没有那一档，退到参考模型。
-  const value =
-    selected.kind === 'send' ? selected.value : engineDefault?.value ?? reference.value
+  // 覆盖项缺席 ⇔ 显示「跟随引擎设置」，与推理档滑杆同一条全函数映射。**这是一条全函数**：
+  // 上一版在这里写过 `?? reference.value`——`reference` 是「逐模型取值域的参考模型」，它按定义
+  // 从不被发出去（见 EngineComposerModelSelection.reference），拿它当显示值就是
+  // 「菜单里勾着一条真型号、本轮却整格不发 model」。那条兜底现在既无必要（初始态在类型上恒是
+  // `engine-default`，omit 一定有一档能显示）也不许再加回来。
+  const value = selected.kind === 'send' ? selected.value : engineDefault.value
   return {
     label: resolveEngineText(input.locale, control.label),
     // 段头旁的说明气泡：声明里那句「由引擎自己上报的可选模型」此前全链零消费，用户无从判断这份
@@ -574,15 +613,11 @@ function buildModelSelector(
         label: input.ready.capabilities.engineName,
         defaultModel: value,
         models: [
-          ...(engineDefault
-            ? [
-                {
-                  value: engineDefault.value,
-                  label: engineDefault.label,
-                  description: engineDefault.description,
-                },
-              ]
-            : []),
+          {
+            value: engineDefault.value,
+            label: engineDefault.label,
+            description: engineDefault.description,
+          },
           ...models.map((model) => ({
             value: model.value,
             label: model.label,
@@ -604,38 +639,35 @@ function buildReasoningControl(
   // 所选模型没有推理档轴 = 这一格整格不渲染。塞一份通用档位只会让界面显示「已选 high」
   // 而引擎那边把它忽略掉。
   if (isEmpty(active.reasoningEfforts)) return undefined
-  const engineDefault = engineDefaultOption(input, control.initial)
+  const engineDefault = runtimeDomainDefaultOption(input, control.initial)
   // 覆盖项缺席 ⇔ 本轮不发推理档 ⇔ 显示「跟随引擎设置」。这是一个**全函数映射**，所以显示值仍然
   // 只有一个权威源（共享的选择解析），不是第二份真相。上一版在覆盖项缺席时整格 return undefined，
   // 于是「没有逐模型缺省档」的引擎（claude）连滑杆都看不到。
-  const value =
-    input.selection.overrides.reasoningEffort ??
-    engineDefault?.value ??
-    active.reasoningEfforts[0].value
+  //
+  // 与模型格同批删掉的还有 `?? active.reasoningEfforts[0].value`（第七轮 ①）：那是同一条病的同构
+  // 残留——滑杆高亮最低档、本轮却一个 `effort` 都不发。初始态在类型上恒是 `engine-default`，
+  // omit 一定有一档能显示，兜底没有存在的余地。
+  const value = input.selection.overrides.reasoningEffort ?? engineDefault.value
   return {
     label: resolveEngineText(input.locale, control.label),
     hint: resolveEngineText(input.locale, control.hint),
     // 生效值来自共享的选择解析（已按本模型取值域钳制），因此滑杆高亮的档就是本轮真发的档。
     value,
     options: [
-      ...(engineDefault
-        ? [
-            {
-              value: engineDefault.value,
-              label: engineDefault.label,
-              // 模型自报的 `defaultReasoningEffort` 只剩这一个用途：**展示提示**。
-              // 它绝不再成为发出去的值（那是第四轮 ② 的缺陷本体），但告诉用户「不选的话这个模型
-              // 通常跑哪档」是真话，也让「跟随引擎设置」不至于像一个信息量为零的空档。
-              description: isPresent(active.defaultReasoningEffort)
-                ? `${engineDefault.description}${translateMessage(
-                    input.locale,
-                    'chat.engineReasoningModelDefaultHint',
-                    { tier: active.defaultReasoningEffort }
-                  )}`
-                : engineDefault.description,
-            },
-          ]
-        : []),
+      {
+        value: engineDefault.value,
+        label: engineDefault.label,
+        // 模型自报的 `defaultReasoningEffort` 只剩这一个用途：**展示提示**。
+        // 它绝不再成为发出去的值（那是第四轮 ② 的缺陷本体），但告诉用户「不选的话这个模型
+        // 通常跑哪档」是真话，也让「跟随引擎设置」不至于像一个信息量为零的空档。
+        description: isPresent(active.defaultReasoningEffort)
+          ? `${engineDefault.description}${translateMessage(
+              input.locale,
+              'chat.engineReasoningModelDefaultHint',
+              { tier: active.defaultReasoningEffort }
+            )}`
+          : engineDefault.description,
+      },
       ...active.reasoningEfforts.map((effort) => ({
         value: effort.value,
         label: effort.label,
@@ -730,45 +762,68 @@ function buildUnsupportedControlPlaceholder(
   }
 }
 
+/** 目录诊断行的公共外壳（三种状态只差 label / description 两格）。 */
+function buildModelCatalogStatusRow(
+  label: string,
+  description?: string
+): ChatComposerCapabilityControl {
+  return {
+    id: 'engine:model-catalog-status',
+    kind: 'toggle',
+    placement: 'model-menu',
+    label,
+    description,
+    disabled: true,
+    value: false,
+    onChange: () => undefined,
+  }
+}
+
 /**
- * 模型目录**还在问 / 问不到**时的可见诊断行。
+ * 模型目录**还在问 / 问不到 / 这一跳本地失败**时的可见诊断行。
  *
- * 判据两条：
+ * 判据三条：
  *  - `AgentEngineModelCatalog.reason`（未登录 / CLI 起不来 / 协议不给）此前全链零消费——两格按判决
  *    整格不渲染，界面上却没有任何一处说过为什么；
  *  - 「还在问」与「问不到」是两句不同的话（第四轮 ⑥）。claude 的目录探测要 spawn 一次 CLI，
- *    那几秒里上一版断言「模型目录不可用」，几秒后自己变正常——用户看到的是一次假故障。
- * 不回落本地型号表这条不变；把引擎给的原因如实说出来。
+ *    那几秒里上一版断言「模型目录不可用」，几秒后自己变正常——用户看到的是一次假故障；
+ *  - **「引擎说目录不可用」与「这一跳根本没到引擎」也是两句不同的话**（第七轮 ②）。前者的正文是
+ *    引擎自己写的多语 `reason`，如实转述；后者引擎一个字都没说过，正文因此走 renderer 自己的键
+ *    ——上一版在那里把 main 的成品中文 `AppError.message` 包成「多语」顶上，en-US 界面于是在
+ *    模型菜单里读到一行中文。
+ * 不回落本地型号表这条不变。
  *
- * `reason` 现在是**多语记录**（第五轮 ③）：上一版把 main 的成品中文原样交给组件库，是本批主线
- * 「main 不许把成品单语文案塞给 renderer」在同一批里新开的第三条路，而字段类型是 `string`，
- * typecheck 拦不住。类型改掉之后这里与别处一样只做「取当前 locale 那一格」。
+ * 三态走穷尽 switch（`never` 收尾）：目录状态加一种而这里没接线即编译红。
  */
 function buildModelCatalogNotice(
   input: EngineComposerRenderInput,
   catalog: EngineComposerCapabilitiesReadyState['catalog']
 ): LooseOptional<ChatComposerCapabilityControl> {
-  if (catalog.status === 'loading')
-    return {
-      id: 'engine:model-catalog-status',
-      kind: 'toggle',
-      placement: 'model-menu',
-      label: translateMessage(input.locale, 'chat.engineModelCatalogLoading'),
-      disabled: true,
-      value: false,
-      onChange: () => undefined,
+  switch (catalog.status) {
+    case 'loading':
+      return buildModelCatalogStatusRow(
+        translateMessage(input.locale, 'chat.engineModelCatalogLoading')
+      )
+    case 'failed':
+      return buildModelCatalogStatusRow(
+        translateMessage(input.locale, 'chat.engineModelCatalogUnavailable'),
+        translateMessage(input.locale, 'chat.engineModelCatalogRequestFailed')
+      )
+    case 'resolved': {
+      if (catalog.catalog.available) return undefined
+      const reason = catalog.catalog.reason
+      return buildModelCatalogStatusRow(
+        translateMessage(input.locale, 'chat.engineModelCatalogUnavailable'),
+        optionalWhenLazy(isPresent(reason), () => resolveEngineText(input.locale, reason!))
+      )
     }
-  if (catalog.catalog.available) return undefined
-  const reason = catalog.catalog.reason
-  return {
-    id: 'engine:model-catalog-status',
-    kind: 'toggle',
-    placement: 'model-menu',
-    label: translateMessage(input.locale, 'chat.engineModelCatalogUnavailable'),
-    description: isPresent(reason) ? resolveEngineText(input.locale, reason) : undefined,
-    disabled: true,
-    value: false,
-    onChange: () => undefined,
+    default: {
+      const unknownStatus: never = catalog
+      log.warn('未知的模型目录状态，按不可用渲染', { catalog: unknownStatus })
+      return buildModelCatalogStatusRow(
+        translateMessage(input.locale, 'chat.engineModelCatalogUnavailable')
+      )
+    }
   }
 }
 
@@ -792,7 +847,9 @@ function buildDeclaredControls(input: EngineComposerRenderInput): DeclaredContro
   for (const control of input.ready.capabilities.controls) {
     switch (control.kind) {
       case 'model-catalog': {
-        if (active) result.modelSelector = buildModelSelector(input, control, models, active)
+        // `active` 仍是这一格该不该渲染的判据（它存在 ⇔ 目录里有型号），但**不进渲染器**：
+        // 模型格显示什么只由「本轮解析出的取值」与声明的「跟随引擎设置」那一档决定。
+        if (active) result.modelSelector = buildModelSelector(input, control, models)
         else {
           // 声明了模型格却还没问到 / 问不到目录：整格不渲染的同时把当前状态说出来。
           const notice = buildModelCatalogNotice(input, input.ready.catalog)

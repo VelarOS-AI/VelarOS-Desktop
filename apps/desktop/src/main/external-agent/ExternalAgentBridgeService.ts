@@ -613,6 +613,21 @@ export class ExternalAgentBridgeService {
     }
     currentDevice.public.lastSeenAt = Date.now()
 
+    // `ping` 不带 `at`、`pong` 带——**这个不对称是刻意的，不是漏字段**（2026-08 查证定案）。
+    //
+    // 发送方在 sibling 仓 `VelarOS-Extension`（2026-07-24 拆出去的 MV3 扩展）：`background.js`
+    // 的 `attachConnection` 挂了一条 20s `setInterval` 心跳，只发 `{version,type:'ping'}`；
+    // 该仓 vendored 的 `protocol/external-agent-bridge.js` 逐字校验两种形状（ping 严格两键、
+    // pong 严格三键），与本仓依赖的 `@velaros-ai/agent/protocol/external-agent-bridge` 的
+    // zod `strictObject` 咬合。
+    //
+    // 判据：ping 是**纯心跳**——它唯一的副作用就是上面那句 `lastSeenAt = Date.now()`，而那一格
+    // 必须用**宿主时钟**（客户端时钟不可信，且时钟偏移会让活性判定假死），所以客户端带一个 `at`
+    // 不但没用还有害；pong 反过来是宿主向客户端**报自己的时钟**，字段因此只能长在这一侧。
+    //
+    // 已知欠账（登记，不是漏看）：扩展侧只校验 `pong.at` 不消费它——原本是留给 RTT/时钟偏移的
+    // 口子。删它要跨三处（本仓 + Platform 协议单源 + 扩展仓）同批改并抬 transportVersion，
+    // 收益为零，因此不动。协议单源在 Platform `packages/agent/src/protocol/external-agent-bridge.ts`。
     if (message.type === 'ping') {
       this.sendSocket(socket, {
         version: BridgeTransportProtocolVersion,

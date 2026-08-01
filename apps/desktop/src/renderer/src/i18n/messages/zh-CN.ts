@@ -768,6 +768,7 @@ export const zhCNMessages = {
     gameStageSummaryPrefabs: '预制体',
     gameStageSummaryCanvas: '画布',
     gameStageSummaryDevCommand: '启动命令',
+    gameStageSummaryDevBuiltinHost: '宿主内置静态服务（工程无需 package.json）',
     gameStageSummaryUnset: '未声明',
     gameStageUnreadableScenes: '{count} 幕场景清单读不出来：{paths}',
     gameStageChecklistTitle: '开跑体检',
@@ -779,6 +780,7 @@ export const zhCNMessages = {
     gameStageCheckDevScriptMissing: 'package.json 的 scripts 里没有 "{script}"（现有：{available}）',
     gameStageCheckPackageManifestMissing: '工程根缺 package.json（启动命令要跑 "{script}" 脚本）',
     gameStageCheckDevCommandFree: '启动命令不是包脚本，跳过体检',
+    gameStageCheckDevBuiltinHost: '由宿主内置静态服务运行（工程只需清单）',
     gameStageCheckNodeModules: '依赖已安装（node_modules）',
     gameStageCheckRuntimeHost: '宿主运行端口可用',
     gameStageCheckPass: '通过',
@@ -1361,6 +1363,10 @@ export const zhCNMessages = {
     engineReasoningModelDefaultHint: '（当前模型通常为 {tier}）',
     engineModelCatalogLoading: '正在读取模型目录…',
     engineModelCatalogUnavailable: '模型目录不可用',
+    // 目录那一跳**本地失败**（引擎一个字都没说过）时的正文：引擎说「不可用」时正文用引擎自己的
+    // 多语原因，这一句只给「根本没到引擎」的那一档——把 main 的成品中文塞过来当正文，
+    // 正是第七轮 ② 修掉的那条路。
+    engineModelCatalogRequestFailed: '读取模型目录失败，请重试；引擎可能已在「设置 → 系统」里被关闭。',
     engineComposerCapabilitiesLoading: '正在读取引擎能力…',
     engineComposerCapabilitiesUnavailable: '引擎能力不可用',
     engineComposerGateClosed: '引擎已关闭',
