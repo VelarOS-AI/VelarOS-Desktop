@@ -2,7 +2,8 @@
  * 「没在跑」时画面区里的东西。**它是这次重构的主战场**。
  *
  * 上一版这里是一块占满的纯黑矩形，正中一行灰字「调用 game_run 启动预览」——那句话是写给模型的，
- * 却显示给人看：人调不了 `game_run`，只能去求 AI。现在这一格回答三个问题：
+ * 却显示给人看：人调不了 `game_run`，只能去求 AI。现在这一格回答三个问题
+ * （**前提是它说的话必须是真的**：三档前置各说各的话，任何一档都不许拿另一档的下一步搪塞）：
  *  1. **这是什么**：工程名、入口场景、场景/实体/预制体计数、画布尺寸、启动命令——全部来自磁盘清单；
  *  2. **能不能跑**：逐条体检，缺什么直接点名；
  *  3. **下一步**：全绿就给一个真能按的「启动」；不全绿就如实说清这一版为什么跑不起来，不摆假按钮。
@@ -38,6 +39,8 @@ const CheckStateLabelKeys = {
 
 interface GameStageEmptyStateProps {
   snapshot: GameStageSnapshot
+  /** 主进程的第一份快照到了没有；没到就只说「正在读取」，不拿占位值下结论。 */
+  snapshotLoaded: boolean
   checks: readonly GameStageCheckRow[]
   canStart: boolean
   busy: boolean
@@ -46,6 +49,7 @@ interface GameStageEmptyStateProps {
 
 export function GameStageEmptyState({
   snapshot,
+  snapshotLoaded,
   checks,
   canStart,
   busy,
@@ -54,10 +58,19 @@ export function GameStageEmptyState({
   const { t } = useI18n()
   const { overview, projectRoot } = snapshot
 
-  // 两档「连摘要都谈不上」的前置：没绑目录、目录里还没有工程。它们没有体检可做，也没有可按的键。
+  // 三档「连摘要都谈不上」的前置：还没读回来、没绑目录、清单缺席或坏掉。
+  // 它们没有体检可做，也没有可按的键——但**三句话各不相同**，因为下一步各不相同。
+  if (!snapshotLoaded) return <EmptyNotice hint={t('workspace.gameStageLoading')} />
   if (!isNotNull(projectRoot)) return <EmptyNotice hint={t('workspace.gameStageNoWorkspaceRoot')} />
   if (!isNotNull(overview))
-    return (
+    return snapshot.readiness.projectManifest === 'unreadable' ? (
+      // 清单在、读不出来：说「去修它」而不是「去建一份」——后者事实错、动作也做不成
+      // （建的时候会撞上已存在的文件）。
+      <EmptyNotice
+        title={t('workspace.gameStageBrokenProjectTitle')}
+        hint={t('workspace.gameStageBrokenProjectHint')}
+      />
+    ) : (
       <EmptyNotice
         title={t('workspace.gameStageNoProjectTitle')}
         hint={t('workspace.gameStageNoProjectHint')}

@@ -451,6 +451,7 @@ function LocalChatPage({
           <LazyChatGameStageSurface
             key={session.id}
             sessionId={session.id}
+            projectRoot={session.rootPath}
             workspaceSpace={session.space}
             chatPane={workspaceChromeChatPane}
             debugPane={debugPane}

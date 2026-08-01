@@ -15,7 +15,11 @@
  */
 import { isNotNull } from '@velaros-ai/core'
 
-import type { GameStageDevCommandCheck, GameStageReadiness } from '@velaros/ipc'
+import type {
+  GameStageDevCommandCheck,
+  GameStageProjectManifestState,
+  GameStageReadiness,
+} from '@velaros/ipc'
 
 import type { MessageKey } from '@/i18n'
 
@@ -39,11 +43,7 @@ export function resolveGameStageChecks(
   activeSceneId: Nullable<string>
 ): readonly GameStageCheckRow[] {
   return [
-    {
-      id: 'project-manifest',
-      labelKey: 'workspace.gameStageCheckProjectManifest',
-      state: readiness.hasProjectManifest ? 'pass' : 'fail',
-    },
+    toProjectManifestRow(readiness.projectManifest),
     {
       id: 'entry-scene',
       labelKey: 'workspace.gameStageCheckEntryScene',
@@ -61,6 +61,26 @@ export function resolveGameStageChecks(
       state: readiness.hasRuntimeHost ? 'pass' : 'fail',
     },
   ]
+}
+
+/**
+ * 清单那一行的三档判词。
+ *
+ * `unreadable` 与 `missing` 都拦启动，但**说的不是同一句话、给的不是同一个下一步**：
+ * 前者是「清单在，读不出来，去修它」，后者才是「还没有工程，去建一份」。上一版把两者
+ * 压成同一个布尔，于是少一个逗号的工程被舞台判成「还没有游戏工程」——事实错了，
+ * 给出的下一步也做不成。
+ */
+function toProjectManifestRow(manifest: GameStageProjectManifestState): GameStageCheckRow {
+  const id = 'project-manifest'
+  switch (manifest) {
+    case 'ready':
+      return { id, labelKey: 'workspace.gameStageCheckProjectManifest', state: 'pass' }
+    case 'unreadable':
+      return { id, labelKey: 'workspace.gameStageCheckProjectManifestBroken', state: 'fail' }
+    case 'missing':
+      return { id, labelKey: 'workspace.gameStageCheckProjectManifest', state: 'fail' }
+  }
 }
 
 /** 五档判词逐一对应一行字；放行档一律不判红（体检不是权限门）。 */

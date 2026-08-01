@@ -265,6 +265,7 @@ import type {
   GameRuntimeStateChangedEvent,
   GameStageDebugSnapshot,
   GameStageOverlayRequest,
+  GameStageProjectRequest,
   GameStageRunRequest,
   GameStageScreenshotResult,
   GameStageSnapshot,
@@ -552,14 +553,18 @@ export type IpcRequestContracts = {
     GameRuntimeSessionRequest,
     Result<GameRuntimeState>
   >
+  [IpcChannel.Game_ReloadRuntimePage]: IpcRequestContract<
+    GameStageProjectRequest,
+    Result<GameStageSnapshot>
+  >
   [IpcChannel.Game_GetStageSnapshot]: IpcRequestContract<
-    GameRuntimeSessionRequest,
+    GameStageProjectRequest,
     Result<GameStageSnapshot>
   >
   [IpcChannel.Game_RunRuntime]: IpcRequestContract<GameStageRunRequest, Result<GameStageSnapshot>>
   [IpcChannel.Game_StopRuntime]: IpcRequestContract<GameStageStopRequest, Result<GameStageSnapshot>>
   [IpcChannel.Game_CaptureScreenshot]: IpcRequestContract<
-    GameRuntimeSessionRequest,
+    GameStageProjectRequest,
     Result<GameStageScreenshotResult>
   >
   [IpcChannel.Game_ReadDebugSnapshot]: IpcRequestContract<

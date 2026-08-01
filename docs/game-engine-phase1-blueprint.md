@@ -615,6 +615,46 @@ V1 首版舞台是一条说明栏 +一块占满的纯黑矩形 + 一句「调用
    与实体一节同一套诚实标准。叠加层开关不再留本地态，真值随 `GameRuntimeState.overlayVisible`
    从页面回来（`game_screenshot overlay:false` 与每次 `open()` 复位都会播报）。
 
+##### 真机首屏：工程根改走「声明」，外加三条 P2（2026-08-01，落地即成新判决）
+
+上一批做完，指挥官开真机窗口一验，**第一屏就挂在最常见的那一档**：同一屏里右侧 AI 把工程读得
+清清楚楚（画布 / 入口场景 / 三个实体全列了出来），左侧舞台却说「这个会话还没有绑定项目目录」，
+于是工具条上除缩放外一个按钮都不出现——最初那句「顶部没有任何操作按钮」的抱怨在最常见的一屏上
+原样保留。
+
+1. **工程根是声明出来的，不是查出来的**（P0，本条推翻上一批第 2 条的一半）。
+   `game_*` 工具那条路的工程根从来不查任何注册表：`ChatSession.rootPath` → `sendChat.workspaceRoot`
+   → `ExecutionCoordinator` 的 `runWithRootOverride` → 本轮执行域 → `ctx.workspace.getRootPath()`。
+   而壳侧宿主工厂读的是 `workspaceRootService.getActiveRootPath(sessionId)`——工作区服务的**运行态**
+   活跃根，它只是同一份声明经 renderer 异步同步（`prepareWorkspaceForOutboundMessage` /
+   会话选中同步）后的镜像。两者不同层：一个是声明本身，一个是声明的镜像，而镜像的写入时机与
+   舞台首帧读取互相竞态，**且舞台只在挂载时读一次，读错一次就永远错**。这是本仓反复踩的
+   「声明身份 vs 运行态」同一个病（先例：浏览器空间未绑站点死锁）。
+   **修法**：舞台请求带上声明的根（`GameStageProjectRequest.projectRoot`，与 `sendChat.workspaceRoot`
+   同一产地、同一投递方式），`DesktopGameStageHostFactory` 收它、**不再查**；`buildStageHostArgs`
+   在根为空时才回 null——那才是「这条会话真的没绑目录」。
+   **顺带修掉同源的第二个洞**：壳侧会话作用域从 `runWithSessionContext` 改成
+   `runWithRootOverride(sessionId, projectRoot, …)`，与 agent 回合同根。上一版只补会话域不补根，
+   域外执行的 cwd 会落回会话 scratch 目录——轻则 dev server 跑错目录，重则 `cwd` 越出执行根被判
+   PERMISSION。
+2. **壳的动作一律跑在壳的端口上**（安全，推翻上一批「活着的 agent 宿主端口不抢」）。旧条件是
+   「缓存里有非自举、信号未取消的能力对象就复用」，而一轮**正常结束**的回合信号并不会被取消，
+   于是「跑过一次 AI 之后」——常态——舞台起停全跑在那一轮的宿主端口上，壳刻意构造的 fail-closed
+   审批口从此不生效，危险 dev 命令绕过拒绝。现在 `resolveStageToolApi` 一律重解析：复用的是
+   **运行态**（在跑的 dev server 与页面会话），端口由 `host.update(args)` 换成本次调用这一份。
+   代价明写：agent 在飞时按舞台按钮会让那一轮降级到壳的信号与审批口（方向仍是 fail-closed）。
+3. **「重新加载页面」改走主进程**（P2）。上一版按钮直接打 `webview.reload()`，页面侧
+   `overlayVisible` 是字段初值、每次加载复位成 true，主进程那份权威副本不知情，于是重载后
+   调试抽屉的开关与画面相反。现在经 `Game_ReloadRuntimePage` → `DesktopGamePageHost.reloadForStage()`
+   → 复用 `open()`（投递目标 → 导航 → 就绪等待 → 复位叠加层 → 播报），dev server 不动。
+4. **「没有工程」与「工程坏了」分开说**（P2）。`summarizeGameProject` 回 null 时上一版一律判
+   「这个目录里还没有游戏工程，让 AI 建一份」——`game.project.json` 少个逗号时这句话事实是错的，
+   给出的下一步也做不成（建的时候会撞上已存在的文件），启动键同时被藏起来且不说原因。
+   `readDesktopGameProjectOverview` 改回三态（`missing` / `unreadable` / `ready`），
+   `GameStageReadiness.hasProjectManifest` 布尔换成 `projectManifest` 闭集，体检行与空态各说各的话。
+   同时补一档 `snapshotLoaded`：主进程第一份快照到达前画面区只说「正在读取工程」，
+   不拿占位值当结论——读失败也不翻这个位，原因走红条。
+
 ### 6.3 V2：Cloud（里程碑级）
 
 托管发布（游戏 = 一个可分享 URL）/ 云资产生成插件 / 模板与 remix 市场。三项都是**收费面**

@@ -14,7 +14,7 @@ import {
 } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
-import { isNull, isPlainObject } from '@velaros-ai/core'
+import { isNotNull, isNull, isPlainObject } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import {
   type GameManifestDocument,
@@ -375,29 +375,45 @@ function loadDesktopGameProjectSource(
 }
 
 /**
+ * 舞台读工程摘要的结果 —— **「没有」与「坏了」分开回**。
+ *
+ * 上一版这个函数回 `Nullable<GameProjectOverview>`，于是两件完全不同的事被压成同一个 null：
+ * 目录里根本没有 `game.project.json`（下一步是建一份），和清单在、但少个逗号/不合 schema
+ * （下一步是修它）。舞台拿到 null 只会说前者——对后者而言那句话事实是错的，给出的下一步
+ * 也做不成，而启动键同时被藏起来且不说原因。
+ */
+type DesktopGameProjectOverviewRead =
+  | { readonly manifest: 'missing' }
+  | { readonly manifest: 'unreadable' }
+  | { readonly manifest: 'ready'; readonly overview: GameProjectOverview }
+
+/**
  * 读一份**只读**工程摘要给舞台用。
  *
  * 领域解析全在 `@velaros-ai/game` 里（薄壳可拆铁律：壳只做端口适配，不复制 schema 知识），
- * 这里只负责「把工程根上的文本捞出来」。任何一步读不通都回 null——舞台据此说
- * 「这个目录还不是可读的游戏工程」，而不是渲染半份编出来的摘要。
+ * 这里只负责「把工程根上的文本捞出来」并如实回答清单处于哪一档。任何一步读不通都不回
+ * 半份摘要——`ready` 档的每个字段都可信，其余两档一个字段都不给。
  */
 async function readDesktopGameProjectOverview(
   projectRoot: string
-): Promise<Nullable<GameProjectOverview>> {
+): Promise<DesktopGameProjectOverviewRead> {
   let source: Nullable<DesktopGameProjectSource>
   try {
     source = loadDesktopGameProjectSource(projectRoot)
   } catch {
-    // arch-guard:silent-catch-ok 工程根不可解析等价于「没有可读工程」，由调用方 fail-closed。
-    return null
+    // arch-guard:silent-catch-ok 工程根本身不可解析：清单文件在不在决定这是「没有」还是「坏了」。
+    return { manifest: hasDesktopGameProjectManifest(projectRoot) ? 'unreadable' : 'missing' }
   }
-  if (!source || source.status !== 'ready') return null
+  // null = 清单文件在，但不可信（软链 / 越界 / 超限）——那是坏，不是没有。
+  if (!source) return { manifest: 'unreadable' }
+  if (source.status !== 'ready') return { manifest: 'missing' }
   try {
     const sceneDocuments = await source.documents.listManifests()
-    return summarizeGameProject({ projectText: source.projectText, sceneDocuments })
+    const overview = summarizeGameProject({ projectText: source.projectText, sceneDocuments })
+    return isNotNull(overview) ? { manifest: 'ready', overview } : { manifest: 'unreadable' }
   } catch {
-    // arch-guard:silent-catch-ok 清单扫描越界/读失败同样按「摘要不可得」处理。
-    return null
+    // arch-guard:silent-catch-ok 清单扫描越界/读失败同样按「清单读不出来」处理。
+    return { manifest: 'unreadable' }
   }
 }
 

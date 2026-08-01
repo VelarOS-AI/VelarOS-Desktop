@@ -447,6 +447,7 @@ export const rendererIpc = {
       getGameRuntimeState: (request) => invokeIpc(IpcChannel.Game_GetRuntimeState, request),
       attachGameRuntimePage: (request) => invokeIpc(IpcChannel.Game_AttachRuntimePage, request),
       detachGameRuntimePage: (request) => invokeIpc(IpcChannel.Game_DetachRuntimePage, request),
+      reloadGameRuntimePage: (request) => invokeIpc(IpcChannel.Game_ReloadRuntimePage, request),
       onGameRuntimeStateChanged: (listener) => onIpc(IpcChannel.Game_RuntimeStateChanged, listener),
       getGameStageSnapshot: (request) => invokeIpc(IpcChannel.Game_GetStageSnapshot, request),
       runGameRuntime: (request) => invokeIpc(IpcChannel.Game_RunRuntime, request),

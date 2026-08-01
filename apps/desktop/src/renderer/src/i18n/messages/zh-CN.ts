@@ -754,10 +754,14 @@ export const zhCNMessages = {
     gameStageActionFailed: '操作失败',
     gameStageAttachFailed: '接管游戏页面失败',
     gameStageDismissNotice: '点一下关掉这条',
+    gameStageLoading: '正在读取工程…',
     gameStageNoWorkspaceRoot:
       '这个会话还没有绑定项目目录。从左上角的空间切换器里挑一个游戏目录，舞台就会出现。',
     gameStageNoProjectTitle: '这个目录里还没有游戏工程',
     gameStageNoProjectHint: '让右侧的 AI 建一份 game.project.json 和第一幕场景，工程摘要会出现在这里。',
+    gameStageBrokenProjectTitle: 'game.project.json 读不出来',
+    gameStageBrokenProjectHint:
+      '清单文件在工程根里，但解析不通过（坏 JSON / 不合 schema / 体量越限）。修好它舞台就能读出摘要——现在不要再建一份，那会撞上已存在的文件。',
     gameStageSummaryEntry: '入口场景',
     gameStageSummaryScenes: '场景',
     gameStageSummaryEntities: '实体',
@@ -768,6 +772,7 @@ export const zhCNMessages = {
     gameStageUnreadableScenes: '{count} 幕场景清单读不出来：{paths}',
     gameStageChecklistTitle: '开跑体检',
     gameStageCheckProjectManifest: '工程清单 game.project.json',
+    gameStageCheckProjectManifestBroken: '工程清单 game.project.json 在，但读不出来',
     gameStageCheckEntryScene: '已确定要开的那一幕',
     gameStageCheckDevScript: 'package.json 里有 "{script}" 脚本',
     gameStageCheckDevScriptUnknown: 'package.json 读不出脚本表，"{script}" 未能体检',

@@ -39,14 +39,24 @@ import styles from '@/styles/features/game/GameWorkspaceStage.module.css'
 
 interface GameWorkspaceStageProps {
   sessionId: string
+  /**
+   * 会话**声明**的游戏工程根（`ChatSession.rootPath`）。
+   *
+   * 与 `sendChat.workspaceRoot` 同一个产地：舞台不去查主进程工作区服务的运行态 active root，
+   * 那只是这份声明的异步镜像，查它会与首帧读取竞态（判决见 `useGameStageModel` 文件头第 5 条）。
+   */
+  projectRoot: Nullable<string>
 }
 
 /** 工程摘要缺席时的画布回落。它只影响画框比例，不参与任何运行判定。 */
 const FallbackCanvas = { width: 960, height: 540 } as const
 
-export function GameWorkspaceStage({ sessionId }: GameWorkspaceStageProps): ReactElement {
+export function GameWorkspaceStage({
+  sessionId,
+  projectRoot,
+}: GameWorkspaceStageProps): ReactElement {
   const { t } = useI18n()
-  const model = useGameStageModel(sessionId)
+  const model = useGameStageModel(sessionId, projectRoot)
   const viewportRef = useRef<Nullable<HTMLDivElement>>(null)
   const [available, setAvailable] = useState({ width: 0, height: 0 })
   const { overview, runtime } = model.snapshot
@@ -125,6 +135,7 @@ export function GameWorkspaceStage({ sessionId }: GameWorkspaceStageProps): Reac
             <div className={styles.frameScroll}>
               <GameStageEmptyState
                 snapshot={model.snapshot}
+                snapshotLoaded={model.snapshotLoaded}
                 checks={checks}
                 canStart={canStart}
                 busy={isNotNull(model.pendingAction)}

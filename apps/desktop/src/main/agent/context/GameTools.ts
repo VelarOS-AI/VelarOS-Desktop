@@ -294,13 +294,20 @@ interface BuildDesktopGameToolContextArgs {
  *
  * 能力对象此前只在 agent 回合里装配（`buildToolContext` → `buildGame`），于是舞台上任何
  * 按钮都得等模型先跑一轮；应用重启后更是整个丢失。工厂让装配根把一份**长命**端口交给
- * 本类：会话根、后台命令、浏览器运行时都是长命服务，唯一的差别是审批端口——壳没有回合，
+ * 本类：后台命令与浏览器运行时都是长命服务，唯一的差别是审批端口——壳没有回合，
  * 弹不出确认卡，因此拿 fail-closed 的 deny 端口（危险 dev 命令一律拒，让人回聊天里走 AI 路径）。
  *
- * 返回 null = 装配根认为这条会话此刻没有游戏宿主（没有活跃工程根等）。
+ * **`projectRoot` 由调用方传进来，工厂不去查**（这一版修掉的 P0）：上一版工厂读
+ * `workspaceRootService.getActiveRootPath(sessionId)`，那是工作区服务的**运行态** active root
+ * ——而 game 会话的工程根是**声明**出来的（`ChatSession.rootPath`，随 `sendChat.workspaceRoot`
+ * 进主进程、由 `runWithRootOverride` 铺进本轮执行域）。运行态只是这份声明经 renderer
+ * 异步同步后的镜像，写入时机与舞台首帧读取互相竞态：净效果是「右边 AI 把工程读得清清楚楚、
+ * 左边舞台说这条会话没绑目录」，而且**一旦读错就永远错**（舞台只在挂载时读一次）。
+ * 现在两条路同一个产地（会话声明的根）、同一种投递方式（随请求携带）。
  */
 type DesktopGameStageHostFactory = (input: {
   readonly sessionId: string
+  readonly projectRoot: string
   readonly abortSignal: AbortSignal
 }) => Nullable<BuildDesktopGameToolContextArgs>
 
@@ -308,13 +315,17 @@ type DesktopGameStageHostFactory = (input: {
  * 会话作用域执行器 —— **游戏进程起停的必经之路**，装配根注入。
  *
  * 工作区命令的 cwd 解析走 `WorkspacePaths.getRootPath()` → `getExecutionRootPath()`，而后者
- * 读的是 `AsyncLocalStorage`：只有 agent 回合把整轮包在 `runWithSessionContext` 里。游戏的
+ * 读的是 `AsyncLocalStorage`：只有 agent 回合把整轮包在根覆盖域里。游戏的
  * dev server 却有三种发起方——agent 回合（在域内）、舞台上的启动/停止按钮、以及会话删除 /
  * 窗口关闭 / mod 停用这类生命周期回调（都不在域内）。缺这一层的后果不是「慢一点」而是
  * **spawn 之前就抛「当前没有激活的工作区」**，停止那一路更糟：终止命令抛错被吞掉，
  * dev server 活过应用退出。
+ *
+ * `projectRoot` 必须传：域外补的那层作用域要与 agent 回合**同根**（回合走的是
+ * `runWithRootOverride(sessionId, 声明的根)`）。上一版只补会话域不补根，于是域外执行的
+ * cwd 落回会话 scratch 目录——轻则 dev server 跑错目录，重则 `cwd` 越出执行根被判 PERMISSION。
  */
-type DesktopGameSessionScope = <T>(sessionId: string, action: () => T) => T
+type DesktopGameSessionScope = <T>(sessionId: string, projectRoot: string, action: () => T) => T
 
 /**
  * 舞台运行态就是 IPC 契约本身，不另抄一份形状。
@@ -334,6 +345,13 @@ type DesktopGameStageListener = (snapshot: DesktopGameStageSnapshot) => void
 class DesktopGameHostContext {
   public constructor(
     private current: BuildDesktopGameToolContextArgs,
+    /**
+     * 本能力对象绑的工程根（已 realpath）。**它不随 `update()` 变**：根变了就是另一份
+     * 能力对象（`resolveGameToolApi` 会重建），所以这里存值而不是每次去问端口——
+     * `workspace.getRootPath()` 在 agent 装配的那份端口上要求调用发生在回合的 ALS 域里，
+     * 而进程清理正是在域外发生的（会话删除 / 窗口关闭 / mod 停用）。
+     */
+    private readonly projectRoot: string,
     private readonly sessionScope: DesktopGameSessionScope
   ) {}
 
@@ -356,7 +374,7 @@ class DesktopGameHostContext {
     ...args: Parameters<ToolContext['workspace']['runCommand']>
   ): ReturnType<ToolContext['workspace']['runCommand']> {
     const { sessionId, workspace } = this.current
-    return this.sessionScope(sessionId, () => workspace.runCommand(...args))
+    return this.sessionScope(sessionId, this.projectRoot, () => workspace.runCommand(...args))
   }
 }
 
@@ -564,6 +582,8 @@ class DesktopGamePageHost implements GameRuntimePageHost {
   /** 本会话跑过至少一次；只增不减（用于把「从未启动」与「已停止」分开）。 */
   private hasEverRun = false
   private overlayVisible = true
+  /** 重载用的一次性 URL 扰动计数；只为穿过 `openPage` 的同 URL 短路，不进 `context`（见 `reloadForStage`）。 */
+  private reloadNonce = 0
   /** 页面此刻投在哪块 webview 上；与舞台当前登记的目标一致才算「已接管」。 */
   private presentedWebContentsId: Nullable<number> = null
   private activeBrowserRuntime: ToolBrowserRuntimeApi | null = null
@@ -647,6 +667,43 @@ class DesktopGamePageHost implements GameRuntimePageHost {
       await waitForDelay(100, abortSignal)
     }
     throw new AppError('PLATFORM', '游戏页面已打开，但 window.__velarosGame 未在 15 秒内就绪。')
+  }
+
+  /**
+   * 舞台的「重新加载页面」——**走 {@link open} 那条路，不让 renderer 自己打 `webview.reload()`**。
+   *
+   * 上一版按钮直接 `webview.reload()`：页面侧 `overlayVisible` 是字段初值，每次加载复位成
+   * true，而主进程这份镜像不知道页面重载过，于是重载之后调试抽屉里的叠加层开关与画面相反，
+   * 人要来回拨两次才对得上。页面状态的权威在主进程这一侧，重载就必须经它——`open()` 本来
+   * 就把「投递目标 → 导航 → 就绪等待 → 复位叠加层 → 播报」整条做完，重载与它是同一件事，
+   * 差别只是 dev server 不动。
+   */
+  public async reloadForStage(): Promise<void> {
+    const context = this.context
+    if (!context) throw new AppError('UNAVAILABLE', '游戏尚未运行。')
+    const url = new URL(context.url)
+    // **导航必须真的发生**：`openPage` 对「目标 URL == 当前 URL」一律短路不导航（那是它给
+    // 正常导航防抖用的）。上一版直接把 context.url 原样回灌走 `open()`，于是页面纹丝不动，
+    // 而 `open()` 照旧把 `overlayVisible` 镜像复位成 true —— 净效果是按钮丢了唯一的功能，
+    // 叠加层开关反而比修之前更错（镜像说开、画面还是关）。
+    //
+    // 这两件事是**同一个 bug**：只要重载真的发生，页面侧 `GameSceneProjection.overlayVisible`
+    // 的字段初值就会复位成 true，`open()` 那句镜像赋值随之变成如实陈述。
+    //
+    // 换一个每次都不同的 URL 来穿过短路，并在导航后把它擦掉：`velarosReload` 只在飞行中存在，
+    // 不进 `this.context`（否则地址栏与截图文件名里会长出一格噪声，且下一次换幕的 URL 比较也会被它污染）。
+    const scene = url.searchParams.get('velarosScene') ?? ''
+    url.searchParams.set('velarosReload', String(this.reloadNonce++))
+    await this.open({ url: url.toString(), scene })
+
+    // 把 nonce 从权威 context 里摘掉：`open()` 存的是带 nonce 的那份，而后续的换幕/重启
+    // 都拿 `context.url` 当基准比较，留着它会让「同一幕」看起来永远是新地址。
+    const settled = this.context
+    if (settled) {
+      const cleaned = new URL(settled.url)
+      cleaned.searchParams.delete('velarosReload')
+      this.context = { ...settled, url: cleaned.toString() }
+    }
   }
 
   /**
@@ -967,7 +1024,7 @@ export class DesktopGameToolContext {
   private turnContext: GameTurnContextCoordinator | null = null
   private stageHostFactory: Nullable<DesktopGameStageHostFactory> = null
   /** 未配置时退化成直通：装配根总会配上，这里只是让单元装配不至于炸。 */
-  private sessionScope: DesktopGameSessionScope = (_sessionId, action) => action()
+  private sessionScope: DesktopGameSessionScope = (_sessionId, _projectRoot, action) => action()
   /** 每条会话当前那块常驻舞台 `<webview>`；页面开在它上面。 */
   private readonly stagePresentations = new Map<string, number>()
   /** 壳发起的操作各自的取消域：它们不属于任何一个 agent 回合，只在会话销毁时被切断。 */
@@ -1076,7 +1133,7 @@ export class DesktopGameToolContext {
       this.capabilities.delete(args.sessionId)
     }
 
-    const host = new DesktopGameHostContext(args, this.sessionScope)
+    const host = new DesktopGameHostContext(args, projectRoot, this.sessionScope)
     let capability: GameCapability
     let pageHost: DesktopGamePageHost | undefined
     if (!runtimeEnabled || !isPresent(projectText)) {
@@ -1187,10 +1244,13 @@ export class DesktopGameToolContext {
    * 只回事实，不回文案（措辞归 renderer 的 i18n 表）。`readiness` 不合成 `canRun` 布尔：
    * 舞台要把「缺哪一环」摊开给人看，合成一个总分就把「为什么不能跑」又变回黑盒了。
    */
-  public async readStageSnapshot(sessionId: string): Promise<GameStageSnapshot> {
+  public async readStageSnapshot(
+    sessionId: string,
+    declaredProjectRoot: Nullable<string>
+  ): Promise<GameStageSnapshot> {
     const runtime = this.getStageSnapshot(sessionId)
-    const hostArgs = this.buildStageHostArgs(sessionId)
-    const projectRoot = toNullable(hostArgs?.workspace.getRootPath()?.trim())
+    const hostArgs = this.buildStageHostArgs(sessionId, declaredProjectRoot)
+    const projectRoot = toNullable(declaredProjectRoot?.trim())
     const hasRuntimeHost = this.isActive() && isNotNull(toNullable(hostArgs?.browserRuntime))
     if (!projectRoot)
       return {
@@ -1198,7 +1258,7 @@ export class DesktopGameToolContext {
         projectRoot: null,
         overview: null,
         readiness: {
-          hasProjectManifest: false,
+          projectManifest: 'missing',
           hasEntryScene: false,
           devCommand: null,
           hasNodeModules: false,
@@ -1206,14 +1266,15 @@ export class DesktopGameToolContext {
         },
       }
 
-    const overview = await readDesktopGameProjectOverview(projectRoot)
+    const read = await readDesktopGameProjectOverview(projectRoot)
     const probe = await probeDesktopGameDevCommand(projectRoot)
+    const overview = read.manifest === 'ready' ? read.overview : null
     return {
       runtime,
       projectRoot,
       overview: isNotNull(overview) ? toStageProjectOverview(overview) : null,
       readiness: {
-        hasProjectManifest: isNotNull(overview),
+        projectManifest: read.manifest,
         // 这里必须是 isPresent 不是 isNotNull：摘要缺席时 `overview?.entrySceneId` 是 undefined，
         // 而 isNotNull(undefined) 为真——那会让「连工程都没有」的会话报告「入口场景已声明」。
         hasEntryScene: isPresent(overview?.entrySceneId),
@@ -1230,21 +1291,41 @@ export class DesktopGameToolContext {
   /** 舞台的「启动 / 重启 / 换幕」；三个按钮同一条真路径，差别只在 `restart` 与 `sceneId`。 */
   public async runFromStage(
     sessionId: string,
+    projectRoot: Nullable<string>,
     request: { readonly sceneId?: string; readonly restart?: boolean }
   ): Promise<void> {
-    await this.resolveStageToolApi(sessionId).runtime.run({
+    await this.resolveStageToolApi(sessionId, projectRoot).runtime.run({
       scene: toOptional(request.sceneId),
       restart: toOptional(request.restart),
     })
   }
 
-  public async stopFromStage(sessionId: string, force: boolean): Promise<void> {
-    await this.resolveStageToolApi(sessionId).runtime.stop(force)
+  public async stopFromStage(
+    sessionId: string,
+    projectRoot: Nullable<string>,
+    force: boolean
+  ): Promise<void> {
+    await this.resolveStageToolApi(sessionId, projectRoot).runtime.stop(force)
+  }
+
+  /** 舞台的「重新加载页面」：只重开页面，dev server 不动（见 `reloadForStage`）。 */
+  public async reloadPageFromStage(
+    sessionId: string,
+    projectRoot: Nullable<string>
+  ): Promise<void> {
+    // 先把宿主端口换成壳的那一份（与起停同一条纪律），再让页面自己重开。
+    this.resolveStageToolApi(sessionId, projectRoot)
+    await this.requireStagePageHost(sessionId).reloadForStage()
   }
 
   /** 舞台截图落在与 `game_screenshot` 完全相同的产物目录，这样人拍的图 AI 直接能读。 */
-  public async screenshotFromStage(sessionId: string): Promise<GameStageScreenshotResult> {
-    const result = await this.resolveStageToolApi(sessionId).runtime.screenshot({ label: 'stage' })
+  public async screenshotFromStage(
+    sessionId: string,
+    projectRoot: Nullable<string>
+  ): Promise<GameStageScreenshotResult> {
+    const result = await this.resolveStageToolApi(sessionId, projectRoot).runtime.screenshot({
+      label: 'stage',
+    })
     return { path: result.path, width: result.width, height: result.height }
   }
 
@@ -1309,23 +1390,26 @@ export class DesktopGameToolContext {
   /**
    * 舞台操作要用的能力端口。
    *
-   * **活着的 agent 宿主端口不抢**：它带着可取消的信号和能弹确认卡的审批端口，两者都严格
-   * 强于壳能给的那一份；抢过来只会让正在跑的那一轮悄悄降级。只有「压根没装配过」或
-   * 「上一轮的信号已经被取消」时，才用壳自己的长命端口重新装配一份。
+   * ## 判决（这一版推翻了上一版的「活着的 agent 宿主端口不抢」）
+   * 上一版：缓存里有一份非自举、信号未取消的能力对象就直接复用。而一轮**正常结束**的回合
+   * 信号并不会被取消（要等下一条消息才 supersede），于是「跑过一次 AI」之后——也就是常态——
+   * 舞台上的每一次起停都跑在**那一轮的宿主端口**上，壳刻意构造的 fail-closed 审批口
+   * （`defaultDenyApprovalPort`）从此不生效：危险 dev 命令（`rm -rf` / `sudo` / `chmod -R` 一类）
+   * 绕过壳侧的拒绝。审批端口是安全门，安全门的缺省必须是拒绝（code-standard §2.2），
+   * 一个「常态下不生效」的安全门比没有更坏。
    *
-   * 已知边界：一轮正常结束后它的信号还没被取消（要等下一条消息才 supersede），此时壳操作
-   * 会沿用那份信号——用户紧接着发消息会把在飞的启动一起打断。这是刻意的取舍：反过来抢，
-   * 代价是可能打断正在跑的那一轮，而那更糟。
+   * 现在：壳发起的动作**一律跑在壳的端口上**。复用仍然发生，但复用的是**运行态**
+   * （已经在跑的 dev server 与页面会话）而不是端口——`resolveGameToolApi` 命中缓存时会
+   * `host.update(args)` 把端口换成本次调用的这一份，进程与页面原封不动。
    *
-   * **自举档不复用**：模型刚在这一轮里把 `game.project.json` 建出来时，缓存里躺着的是没有
-   * 运行端口的自举档；沿用它会让人点「启动」得到一句「游戏工程不可用」。档位跃迁的复检与
-   * `buildGame` 的门面走同一条重建路径。
+   * 代价（明写，不藏）：一轮 agent 还在飞时用户按了舞台按钮，那一轮后续读到的会是壳的
+   * 信号与审批口。两者同属一条会话、同一个用户，这个降级远轻于「安全门常态失效」。
+   *
+   * **自举档也走同一条**：模型刚在这一轮里把 `game.project.json` 建出来时，缓存里躺着的是
+   * 没有运行端口的自举档；重新解析会把它换成就绪档，人点「启动」才不会得到「游戏工程不可用」。
    */
-  private resolveStageToolApi(sessionId: string): ToolGameApi {
-    const cached = this.capabilities.get(sessionId)
-    if (cached && !cached.bootstrap && !cached.host.get().abortSignal.aborted)
-      return cached.capability.toolApi
-    const args = this.buildStageHostArgs(sessionId)
+  private resolveStageToolApi(sessionId: string, projectRoot: Nullable<string>): ToolGameApi {
+    const args = this.buildStageHostArgs(sessionId, projectRoot)
     if (!args) {
       throw new AppError('UNAVAILABLE', '当前会话没有游戏工程根，舞台无法接管运行态。')
     }
@@ -1339,10 +1423,22 @@ export class DesktopGameToolContext {
     return pageHost
   }
 
-  private buildStageHostArgs(sessionId: string): Nullable<BuildDesktopGameToolContextArgs> {
+  /**
+   * 壳侧宿主端口，按**调用方声明的工程根**装配。
+   *
+   * 根为空 = 这条会话真的还没绑目录（不是「查不到」），此时没有游戏宿主可谈——
+   * 见 {@link DesktopGameStageHostFactory} 的判决注释。
+   */
+  private buildStageHostArgs(
+    sessionId: string,
+    projectRoot: Nullable<string>
+  ): Nullable<BuildDesktopGameToolContextArgs> {
+    const declaredRoot = projectRoot?.trim()
+    if (!declaredRoot) return null
     return toNullable(
       this.stageHostFactory?.({
         sessionId,
+        projectRoot: declaredRoot,
         abortSignal: this.stageAbortSignal(sessionId),
       })
     )

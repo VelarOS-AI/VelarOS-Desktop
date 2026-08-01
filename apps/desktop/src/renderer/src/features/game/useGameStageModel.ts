@@ -3,7 +3,7 @@
  *
  * 组件层只拿投影和回调，不认识 `rendererIpc`（渲染层分层：数据+回调走投影，环境走注入端口）。
  *
- * ## 四条不显然的取舍
+ * ## 五条不显然的取舍
  * 1. **快照是整份取回的**，不是「运行态一格 + 摘要一格」。换幕/重启会同时改变运行态、工程摘要
  *    与体检结论；分两次取必然出现一帧自相矛盾的中间态（画面在跑、体检说没有工程）。
  * 2. **调试数据只在抽屉打开且游戏在跑时轮询**。它走的是页面 evaluate，白烧在关着的抽屉上没有
@@ -13,6 +13,10 @@
  * 4. **webview 是常驻容器，不是运行态的产物**。它一挂载就把自己登记给主进程当投递目标——
  *    游戏页面正是靠这块 webview 才建得起 BrowserRuntime 会话。上一版等 `running` 才挂它，
  *    而 `running` 又要等页面开出来，互为前提，启动键永远打不开画面。
+ * 5. **工程根是会话声明的，随每一次请求带过去**。上一版主进程自己去查工作区服务的运行态活跃根
+ *    ——那只是同一份声明的异步镜像，与舞台首帧读取竞态；真机上抓到的就是「右边模型把工程读得
+ *    清清楚楚、左边舞台说没绑目录」，且**读错一次就永远错**（舞台只在挂载时读一次）。现在与
+ *    发消息那条路同一个产地、同一种投递方式，首帧不靠竞态取胜。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isNotNull, toNullable } from '@velaros-ai/core'
@@ -50,7 +54,14 @@ function readWebContentsId(webview: Nullable<BrowserWebviewElement>): Nullable<n
   }
 }
 
-function emptySnapshot(sessionId: string): GameStageSnapshot {
+/**
+ * 首帧占位快照。
+ *
+ * `projectRoot` 用**会话声明的那一份**填，而不是 null：这一格 renderer 本来就知道，
+ * 填 null 等于让首帧说一句「这个会话没绑目录」的假话——恰恰是这一版要修的那句。
+ * 摘要与体检还没读回来，由 {@link GameStageModel.snapshotLoaded} 表达，不用占位值冒充。
+ */
+function emptySnapshot(sessionId: string, projectRoot: Nullable<string>): GameStageSnapshot {
   return {
     runtime: {
       sessionId,
@@ -60,10 +71,10 @@ function emptySnapshot(sessionId: string): GameStageSnapshot {
       presented: false,
       overlayVisible: true,
     },
-    projectRoot: null,
+    projectRoot,
     overview: null,
     readiness: {
-      hasProjectManifest: false,
+      projectManifest: 'missing',
       hasEntryScene: false,
       devCommand: null,
       hasNodeModules: false,
@@ -72,13 +83,20 @@ function emptySnapshot(sessionId: string): GameStageSnapshot {
   }
 }
 
-export type GameStageAction = 'run' | 'stop' | 'restart' | 'screenshot'
+export type GameStageAction = 'run' | 'stop' | 'restart' | 'reload' | 'screenshot'
 
 /** 画面区下方那一摞提示条；三条同时出现时按这个顺序叠，各自单独关掉。 */
 type GameStageNoticeId = 'screenshot' | 'action' | 'attach'
 
 interface GameStageModel {
   snapshot: GameStageSnapshot
+  /**
+   * 主进程的第一份快照到了没有。
+   *
+   * 在它为假之前，`snapshot` 里除 `projectRoot` 外都还只是占位——界面据此渲染「正在读取」，
+   * 而不是把占位值当结论说出来（诚实优先于可点，蓝图 §6.2.1 第 3 条）。
+   */
+  snapshotLoaded: boolean
   /** 用户选中的场景；null = 跟随工程入口场景。 */
   selectedSceneId: Nullable<string>
   /** 这次启动真正会开的那一幕：用户选的优先，否则工程入口。体检与启动读的是同一格。 */
@@ -107,10 +125,16 @@ interface GameStageModel {
   dismissNotice: (notice: GameStageNoticeId) => void
 }
 
-export function useGameStageModel(sessionId: string): GameStageModel {
+export function useGameStageModel(
+  sessionId: string,
+  projectRoot: Nullable<string>
+): GameStageModel {
   const timers = useTimerScope('GameWorkspaceStage')
   const webviewRef = useRef<Nullable<BrowserWebviewElement>>(null)
-  const [snapshot, setSnapshot] = useState<GameStageSnapshot>(() => emptySnapshot(sessionId))
+  const [snapshot, setSnapshot] = useState<GameStageSnapshot>(() =>
+    emptySnapshot(sessionId, projectRoot)
+  )
+  const [snapshotLoaded, setSnapshotLoaded] = useState(false)
   const [selectedSceneId, setSelectedSceneId] = useState<Nullable<string>>(null)
   const [zoom, setZoom] = useState<GameStageZoom>('fit')
   const [pendingAction, setPendingAction] = useState<Nullable<GameStageAction>>(null)
@@ -126,12 +150,21 @@ export function useGameStageModel(sessionId: string): GameStageModel {
   const sessionIdRef = useLatest(sessionId)
 
   const refreshSnapshot = useCallback(async (): Promise<void> => {
-    const result = await rendererIpc.workspace.game.getGameStageSnapshot({ sessionId })
-    if (result.ok && sessionIdRef.current === sessionId) setSnapshot(result.data)
-  }, [sessionId, sessionIdRef])
+    const result = await rendererIpc.workspace.game.getGameStageSnapshot({ sessionId, projectRoot })
+    if (sessionIdRef.current !== sessionId) return
+    if (!result.ok) {
+      // 读失败时**不**翻 loaded：占位快照里的体检结论一条都不可信，把它当结论说出去
+      // 就是又一次「界面说的与事实不符」。画面区继续说「正在读取」，原因走红条。
+      setActionError(result.error.message)
+      return
+    }
+    setSnapshot(result.data)
+    setSnapshotLoaded(true)
+  }, [projectRoot, sessionId, sessionIdRef])
 
   useEffect(() => {
-    setSnapshot(emptySnapshot(sessionId))
+    setSnapshot(emptySnapshot(sessionId, projectRoot))
+    setSnapshotLoaded(false)
     void refreshSnapshot()
     const unsubscribe = rendererIpc.workspace.game.onGameRuntimeStateChanged((event) => {
       if (event.state.sessionId !== sessionId) return
@@ -143,7 +176,7 @@ export function useGameStageModel(sessionId: string): GameStageModel {
       unsubscribe()
       void rendererIpc.workspace.game.detachGameRuntimePage({ sessionId })
     }
-  }, [refreshSnapshot, sessionId])
+  }, [projectRoot, refreshSnapshot, sessionId])
 
   /**
    * 一次舞台动作的公共壳：置忙 → 跑 → 落错 → 解忙。
@@ -171,6 +204,7 @@ export function useGameStageModel(sessionId: string): GameStageModel {
       void runAction(action, async () => {
         const result = await rendererIpc.workspace.game.runGameRuntime({
           sessionId,
+          projectRoot,
           ...(isNotNull(sceneId) ? { sceneId } : {}),
           ...(restart ? { restart: true } : {}),
         })
@@ -184,7 +218,7 @@ export function useGameStageModel(sessionId: string): GameStageModel {
         await refreshSnapshot()
       })
     },
-    [refreshSnapshot, runAction, sessionId]
+    [projectRoot, refreshSnapshot, runAction, sessionId]
   )
 
   const run = useCallback((): void => {
@@ -197,7 +231,7 @@ export function useGameStageModel(sessionId: string): GameStageModel {
 
   const stop = useCallback((): void => {
     void runAction('stop', async () => {
-      const result = await rendererIpc.workspace.game.stopGameRuntime({ sessionId })
+      const result = await rendererIpc.workspace.game.stopGameRuntime({ sessionId, projectRoot })
       if (result.ok) {
         setSnapshot(result.data)
         // 容器归位。停服只关掉 dev server 与页面会话，webview 里那一局还在跑自己的帧循环——
@@ -208,7 +242,7 @@ export function useGameStageModel(sessionId: string): GameStageModel {
       setActionError(result.error.message)
       await refreshSnapshot()
     })
-  }, [refreshSnapshot, runAction, sessionId])
+  }, [projectRoot, refreshSnapshot, runAction, sessionId])
 
   const selectScene = useCallback(
     (sceneId: string): void => {
@@ -221,14 +255,38 @@ export function useGameStageModel(sessionId: string): GameStageModel {
 
   const captureScreenshot = useCallback((): void => {
     void runAction('screenshot', async () => {
-      const result = await rendererIpc.workspace.game.captureGameScreenshot({ sessionId })
+      const result = await rendererIpc.workspace.game.captureGameScreenshot({
+        sessionId,
+        projectRoot,
+      })
       if (result.ok) {
         setScreenshotPath(result.data.path)
         return
       }
       setActionError(result.error.message)
     })
-  }, [runAction, sessionId])
+  }, [projectRoot, runAction, sessionId])
+
+  /**
+   * 「重新加载页面」走主进程，**不打 `webview.reload()`**。
+   *
+   * 页面每次加载都把 debug 叠加层复位成 true（那是页面侧的字段初值），而主进程持有这份状态
+   * 的权威副本。上一版直接 reload 元素，主进程无从知情，于是重载后抽屉里的开关与画面相反，
+   * 人要来回拨两次。经主进程重开页面，复位与播报都在同一处发生。
+   */
+  const reloadPage = useCallback((): void => {
+    void runAction('reload', async () => {
+      const result = await rendererIpc.workspace.game.reloadGameRuntimePage({
+        sessionId,
+        projectRoot,
+      })
+      if (result.ok) {
+        setSnapshot(result.data)
+        return
+      }
+      setActionError(result.error.message)
+    })
+  }, [projectRoot, runAction, sessionId])
 
   /**
    * 叠加层开关不留本地态：页面每次 `open()` 都把它复位成 true，`game_screenshot overlay:false`
@@ -307,6 +365,7 @@ export function useGameStageModel(sessionId: string): GameStageModel {
 
   return {
     snapshot,
+    snapshotLoaded,
     selectedSceneId,
     activeSceneId,
     zoom,
@@ -321,7 +380,7 @@ export function useGameStageModel(sessionId: string): GameStageModel {
     stop,
     restart,
     selectScene,
-    reloadPage: () => webviewRef.current?.reload?.(),
+    reloadPage,
     openDevTools: () => webviewRef.current?.openDevTools?.(),
     captureScreenshot,
     setZoom,

@@ -782,11 +782,15 @@ export const enUSMessages = {
     gameStageActionFailed: 'Action failed',
     gameStageAttachFailed: 'Could not take over the game page',
     gameStageDismissNotice: 'Click to dismiss this notice',
+    gameStageLoading: 'Reading the project…',
     gameStageNoWorkspaceRoot:
       'This session has no project directory bound. Pick a game directory from the space switcher at the top left and the stage shows up.',
     gameStageNoProjectTitle: 'No game project in this directory yet',
     gameStageNoProjectHint:
       'Ask the AI on the right to create a game.project.json and a first scene; the project summary will show up here.',
+    gameStageBrokenProjectTitle: 'game.project.json could not be read',
+    gameStageBrokenProjectHint:
+      'The manifest file is in the project root but does not parse (bad JSON / schema mismatch / over the size limit). Fix it and the summary shows up here — do not create another one, it would collide with the existing file.',
     gameStageSummaryEntry: 'Entry scene',
     gameStageSummaryScenes: 'Scenes',
     gameStageSummaryEntities: 'Entities',
@@ -797,6 +801,7 @@ export const enUSMessages = {
     gameStageUnreadableScenes: '{count} scene manifest(s) could not be read: {paths}',
     gameStageChecklistTitle: 'Launch preflight',
     gameStageCheckProjectManifest: 'Project manifest game.project.json',
+    gameStageCheckProjectManifestBroken: 'Project manifest game.project.json exists but is unreadable',
     gameStageCheckEntryScene: 'A scene to launch is resolved',
     gameStageCheckDevScript: 'package.json declares the "{script}" script',
     gameStageCheckDevScriptUnknown:

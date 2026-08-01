@@ -253,6 +253,7 @@ import type {
   GameRuntimeStateChangedEvent,
   GameStageDebugSnapshot,
   GameStageOverlayRequest,
+  GameStageProjectRequest,
   GameStageRunRequest,
   GameStageScreenshotResult,
   GameStageSnapshot,
@@ -381,12 +382,13 @@ export interface RendererIpcMethodTable {
     request: GameRuntimePagePresentationRequest
   ) => Promise<Result<GameRuntimeState>>
   detachGameRuntimePage: (request: GameRuntimeSessionRequest) => Promise<Result<GameRuntimeState>>
+  reloadGameRuntimePage: (request: GameStageProjectRequest) => Promise<Result<GameStageSnapshot>>
   onGameRuntimeStateChanged: (listener: (event: GameRuntimeStateChangedEvent) => void) => () => void
-  getGameStageSnapshot: (request: GameRuntimeSessionRequest) => Promise<Result<GameStageSnapshot>>
+  getGameStageSnapshot: (request: GameStageProjectRequest) => Promise<Result<GameStageSnapshot>>
   runGameRuntime: (request: GameStageRunRequest) => Promise<Result<GameStageSnapshot>>
   stopGameRuntime: (request: GameStageStopRequest) => Promise<Result<GameStageSnapshot>>
   captureGameScreenshot: (
-    request: GameRuntimeSessionRequest
+    request: GameStageProjectRequest
   ) => Promise<Result<GameStageScreenshotResult>>
   readGameDebugSnapshot: (
     request: GameRuntimeSessionRequest
@@ -1057,6 +1059,7 @@ export interface RendererIpcApi {
       | 'getGameRuntimeState'
       | 'attachGameRuntimePage'
       | 'detachGameRuntimePage'
+      | 'reloadGameRuntimePage'
       | 'onGameRuntimeStateChanged'
       | 'getGameStageSnapshot'
       | 'runGameRuntime'

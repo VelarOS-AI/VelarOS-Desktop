@@ -302,23 +302,38 @@ class ToolContextBuilder {
     return this.gameContextHelper.getStageSnapshot(sessionId)
   }
 
-  public readGameStageSnapshot(sessionId: string): Promise<GameStageSnapshot> {
-    return this.gameContextHelper.readStageSnapshot(sessionId)
+  public readGameStageSnapshot(
+    sessionId: string,
+    projectRoot: Nullable<string>
+  ): Promise<GameStageSnapshot> {
+    return this.gameContextHelper.readStageSnapshot(sessionId, projectRoot)
   }
 
   public runGameFromStage(
     sessionId: string,
+    projectRoot: Nullable<string>,
     request: { readonly sceneId?: string; readonly restart?: boolean }
   ): Promise<void> {
-    return this.gameContextHelper.runFromStage(sessionId, request)
+    return this.gameContextHelper.runFromStage(sessionId, projectRoot, request)
   }
 
-  public stopGameFromStage(sessionId: string, force: boolean): Promise<void> {
-    return this.gameContextHelper.stopFromStage(sessionId, force)
+  public stopGameFromStage(
+    sessionId: string,
+    projectRoot: Nullable<string>,
+    force: boolean
+  ): Promise<void> {
+    return this.gameContextHelper.stopFromStage(sessionId, projectRoot, force)
   }
 
-  public captureGameStageScreenshot(sessionId: string): Promise<GameStageScreenshotResult> {
-    return this.gameContextHelper.screenshotFromStage(sessionId)
+  public reloadGameStagePage(sessionId: string, projectRoot: Nullable<string>): Promise<void> {
+    return this.gameContextHelper.reloadPageFromStage(sessionId, projectRoot)
+  }
+
+  public captureGameStageScreenshot(
+    sessionId: string,
+    projectRoot: Nullable<string>
+  ): Promise<GameStageScreenshotResult> {
+    return this.gameContextHelper.screenshotFromStage(sessionId, projectRoot)
   }
 
   public readGameStageDebugSnapshot(sessionId: string): Promise<GameStageDebugSnapshot> {

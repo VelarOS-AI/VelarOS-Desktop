@@ -143,6 +143,7 @@ export function GameStageToolbar({
             size="icon-sm"
             label={t('workspace.gameStageReload')}
             title={t('workspace.gameStageReload')}
+            disabled={busy}
             onClick={onReload}
           >
             <ArrowsClockwiseIcon />

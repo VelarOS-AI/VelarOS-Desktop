@@ -48,6 +48,8 @@ import workspaceStageStyles from '@/styles/features/chat/ChatWorkspaceStageChrom
 
 interface ChatGameStageSurfaceProps {
   sessionId: string
+  /** 会话声明的游戏工程根（`ChatSession.rootPath`）；舞台的工程解析只认这一份声明。 */
+  projectRoot: Nullable<string>
   /** 会话所在空间；顶栏贡献项的 `when` 求值要它。 */
   workspaceSpace: WorkspaceSpaceKind
   /** 侧区聊天面板（由页面用 `variant: 'side'` 渲染）。 */
@@ -61,6 +63,7 @@ interface ChatGameStageSurfaceProps {
 
 export function ChatGameStageSurface({
   sessionId,
+  projectRoot,
   workspaceSpace,
   chatPane,
   debugPane,
@@ -123,7 +126,7 @@ export function ChatGameStageSurface({
   return (
     <>
       <ChatWindow
-        mainPane={<GameWorkspaceStage sessionId={sessionId} />}
+        mainPane={<GameWorkspaceStage sessionId={sessionId} projectRoot={projectRoot} />}
         sidePane={debugPane ?? resizableChatPane}
         sidePaneClassName={debugPane ? undefined : chatWindowStyles.stageResizableSidePane}
         sidePaneStyle={debugPane ? undefined : sideChat.style}

@@ -278,38 +278,40 @@ function createExecutionRuntime(
   //    这里给的全是长命服务，只有审批端口不同——壳没有回合，弹不出确认卡，因此 fail-closed 走
   //    deny：危险 dev 命令一律拒，人再回聊天里让 AI 带确认卡跑。游戏运行态仍由同一个能力对象
   //    持有，壳与 game_* 工具不各起一份（蓝图 §6.2）。
+  //    **工程根由调用方声明、不在这里查**：上一版读 `getActiveRootPath(sessionId)`（工作区服务
+  //    的运行态），而 game 会话的根是声明的（ChatSession.rootPath → sendChat.workspaceRoot →
+  //    runWithRootOverride）。查镜像就会与舞台首帧读取竞态，净效果是「AI 读得到工程、舞台说
+  //    没绑目录」且永不自愈。判决全文见 GameTools 的 DesktopGameStageHostFactory。
   // ② 会话作用域：工作区命令的 cwd 解析读 AsyncLocalStorage，而 agent 回合之外（舞台按钮、
   //    会话删除、窗口关闭、mod 停用）没人建过这个域——少了它，dev server 在 spawn 之前就抛
   //    「当前没有激活的工作区」，终止命令那一路更会被静默吞掉、把进程留到应用退出之后。
-  //    已经在同一会话域里时不重进：`runWithSessionContext` 会重置 agentSurfaceId，
+  //    补的域必须与 agent 回合**同根**（回合走的就是 runWithRootOverride），否则执行根落回
+  //    会话 scratch 目录：轻则 dev server 跑错目录，重则 cwd 越出执行根被判 PERMISSION。
+  //    已经在同一会话域里时不重进：重进会重置 agentSurfaceId，
   //    白套一层会让 agent 回合里的工作区副作用丢掉 surface 归属。
   contextHelper.configureGameHost({
-    stageHostFactory: ({ sessionId, abortSignal }) => {
-      const rootPath = workspaceRuntime.workspaceRootService.getActiveRootPath(sessionId)
-      if (!rootPath) return null
-      return {
-        abortSignal,
-        approval: defaultDenyApprovalPort,
-        browserRuntime,
-        sessionId,
-        // 舞台上的启动永远是人当场发起的，不存在无人值守档。
-        system: { canStartBackgroundCommands: () => true },
-        workspace: {
-          getRootPath: () => rootPath,
-          runCommand: (command, options, allowDangerous, commandSignal) =>
-            workspaceRuntime.workspaceDomainService.runCommand(
-              command,
-              { ...options, sessionId },
-              allowDangerous,
-              commandSignal ?? abortSignal
-            ),
-        },
-      }
-    },
-    sessionScope: (sessionId, action) =>
+    stageHostFactory: ({ sessionId, projectRoot, abortSignal }) => ({
+      abortSignal,
+      approval: defaultDenyApprovalPort,
+      browserRuntime,
+      sessionId,
+      // 舞台上的启动永远是人当场发起的，不存在无人值守档。
+      system: { canStartBackgroundCommands: () => true },
+      workspace: {
+        getRootPath: () => projectRoot,
+        runCommand: (command, options, allowDangerous, commandSignal) =>
+          workspaceRuntime.workspaceDomainService.runCommand(
+            command,
+            { ...options, sessionId },
+            allowDangerous,
+            commandSignal ?? abortSignal
+          ),
+      },
+    }),
+    sessionScope: (sessionId, projectRoot, action) =>
       workspaceRuntime.workspaceRootService.getCurrentSessionId() === sessionId
         ? action()
-        : workspaceRuntime.workspaceRootService.runWithSessionContext(sessionId, action),
+        : workspaceRuntime.workspaceRootService.runWithRootOverride(sessionId, projectRoot, action),
   })
   const rendererIpcTrustedOrigins = resolveTrustedRendererIpcOrigins()
   const browserAutoSnapshotService = new BrowserAutoSnapshotService(

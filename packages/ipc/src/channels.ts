@@ -240,6 +240,7 @@ export enum IpcChannel {
   Game_GetRuntimeState = 'game:get-runtime-state',
   Game_AttachRuntimePage = 'game:attach-runtime-page',
   Game_DetachRuntimePage = 'game:detach-runtime-page',
+  Game_ReloadRuntimePage = 'game:reload-runtime-page',
   Game_RuntimeStateChanged = 'game:runtime-state-changed',
   Game_GetStageSnapshot = 'game:get-stage-snapshot',
   Game_RunRuntime = 'game:run-runtime',

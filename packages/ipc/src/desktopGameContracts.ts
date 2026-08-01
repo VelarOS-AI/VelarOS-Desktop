@@ -37,6 +37,22 @@ export interface GameRuntimeSessionRequest {
   sessionId: string
 }
 
+/**
+ * 需要「这条会话绑的工程根」的舞台请求 —— **声明随请求走，不去查运行态**。
+ *
+ * `game_*` 工具那条路的工程根从来不是查出来的：它是**声明**的，随 `sendChat` 的
+ * `workspaceRoot`（= `ChatSession.rootPath`）一路进主进程，由 `runWithRootOverride`
+ * 铺进本轮的执行域，工具再从执行根读回来。舞台此前改查工作区服务的**运行态 active root**
+ * ——那是同一份声明经 renderer 异步同步后的镜像，写入时机与舞台首帧读取互相竞态，
+ * 于是出现「右边 AI 把工程读得清清楚楚、左边舞台说没绑目录」。
+ *
+ * 所以舞台也走声明：同一个产地（`ChatSession.rootPath`）、同一种投递方式（随请求携带）。
+ * 缺席即 null——那是「这条会话真的还没绑目录」，不是「查不到」。
+ */
+export interface GameStageProjectRequest extends GameRuntimeSessionRequest {
+  readonly projectRoot: Nullable<string>
+}
+
 export interface GameRuntimePagePresentationRequest extends GameRuntimeSessionRequest {
   webContentsId: number
 }
@@ -93,43 +109,59 @@ export type GameStageDevCommandCheck =
     }
 
 /**
+ * 工程清单的三态 —— **「没有」与「坏了」不是同一件事**。
+ *
+ * 上一版这里是一个布尔：`summarizeGameProject` 回 null 就判「没有工程」。于是
+ * `game.project.json` 少一个逗号 / 不合 schema 时，舞台会说「这个目录里还没有游戏工程，
+ * 让 AI 建一份吧」——事实是错的，给出的下一步也做不成（建的时候会撞上已存在的文件），
+ * 而启动键同时被藏起来且不说原因。三态之后，界面能如实说「清单在，但读不出来」。
+ */
+export type GameStageProjectManifestState =
+  /** 工程根里没有 `game.project.json`。下一步是建一份。 */
+  | 'missing'
+  /** 清单文件在，但读不出摘要（坏 JSON / 不合 schema / 越限 / 路径不可信）。下一步是修它。 */
+  | 'unreadable'
+  | 'ready'
+
+/**
  * 「这个工程此刻能不能被启动」的机械体检。
  *
  * 每一格都是一条可验证的磁盘/运行态事实，**没有综合评分**：舞台把它们逐条摊给人看，
  * 人自己就知道缺哪一环。合成一个 `canRun: boolean` 会让「为什么不能跑」重新变成黑盒。
  */
 export interface GameStageReadiness {
-  readonly hasProjectManifest: boolean
+  readonly projectManifest: GameStageProjectManifestState
   readonly hasEntryScene: boolean
   /** 工程摘要读不出来（连启动命令都不知道）时为 null，此时没有这一行可渲染。 */
   readonly devCommand: Nullable<GameStageDevCommandCheck>
   readonly hasNodeModules: boolean
   /**
-   * 本会话是否已装配游戏运行端口。
+   * 宿主此刻能不能给这条会话装配出游戏运行端口。
    *
-   * 它**不是**磁盘事实：运行端口活在主进程内存里，应用重启后为 false，直到该会话跑过
-   * 一个 agent 回合或壳自己把端口建起来。舞台必须如实区分「工程缺东西」与「端口还没建」。
+   * 它**不是**磁盘事实，而是宿主侧的三个条件同时成立：game mod 已启用、会话声明了工程根、
+   * 浏览器运行时已注入。舞台必须如实区分「工程缺东西」与「宿主给不了运行端口」——
+   * 后者不是改工程能修的。
    */
   readonly hasRuntimeHost: boolean
 }
 
 export interface GameStageSnapshot {
   readonly runtime: GameRuntimeState
-  /** 会话绑定的工程根；没有活跃根时为 null（此时整个舞台无从谈起）。 */
+  /** 会话声明的工程根；这条会话还没绑目录时为 null（此时整个舞台无从谈起）。 */
   readonly projectRoot: Nullable<string>
-  /** 工程摘要；目录里还没有可读的 game.project.json 时为 null。 */
+  /** 工程摘要；`readiness.projectManifest !== 'ready'` 时为 null（缺席原因看那一格）。 */
   readonly overview: Nullable<GameStageProjectOverview>
   readonly readiness: GameStageReadiness
 }
 
-export interface GameStageRunRequest extends GameRuntimeSessionRequest {
+export interface GameStageRunRequest extends GameStageProjectRequest {
   /** 目标场景 id；省略即工程入口场景。 */
   sceneId?: string
   /** 已在跑时是否强制重启（换幕与「重启」按钮都走它）。 */
   restart?: boolean
 }
 
-export interface GameStageStopRequest extends GameRuntimeSessionRequest {
+export interface GameStageStopRequest extends GameStageProjectRequest {
   force?: boolean
 }
 
