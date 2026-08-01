@@ -7,7 +7,7 @@ import {
   type BrowserSiteContext,
   checkBrowserActionPolicy,
 } from '@velaros-ai/browser/core'
-import { isNotNull, isPresent, toNullable, toOptional } from '@velaros-ai/core'
+import { isEmpty, isNotNull, isPresent, toNullable, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import {
@@ -16,6 +16,7 @@ import {
   createGameProjectCapabilityFromText,
   type GameApprovedProcessHost,
   type GameCapability,
+  type GameDevServerStartupOutcome,
   type GameManagedDevProcess,
   type GameRuntimeObserver,
   type GameRuntimePageHost,
@@ -32,8 +33,10 @@ import {
   hasDesktopGameProjectManifest,
   loadDesktopGameProjectSource,
   prepareDesktopGameArtifactRoot,
+  probeDesktopGameDevCommand,
   readDesktopGameLogTail,
 } from '../../storage/game/GameProjectStore'
+import { processIdentityStore } from '../../system/storage/process/ProcessIdentity'
 import type { ToolBrowserRuntimeApi, ToolContext } from '../../tools/ToolTypes'
 
 type ToolGameApi = GameCapability['toolApi']
@@ -125,6 +128,80 @@ async function waitForDelay(ms: number, signal: AbortSignal): Promise<void> {
   })
 }
 
+/** 直接跑的脚本文件（`server.ts` / `dev.mjs`）——它不查 scripts 表，所以体检不该管。 */
+const ScriptFileExtensionPattern = /\.[cm]?[jt]sx?$/u
+/**
+ * package.json 脚本名的**正字母表**：字母数字加 `_ - : . @`（`build:web`、`@scope/x` 里的 `@`）。
+ *
+ * 判据取「正表」而不是「黑名单」，是这条函数前两版共同的病根：黑名单每漏一个字符就多一次误杀，
+ * 而每一次误杀都长得像一条新 bug（`[\w:@./-]+` 漏了 `run` 必需性，`\S+` 漏了 shell 元字符）。
+ * 表外出现任何字符 = 这已经不是一个光秃秃的脚本名（管道、逻辑与、重定向、变量展开、空格转义…），
+ * 一律回 null 放行——体检不是权限门。
+ */
+const PackageScriptNameAlphabet = /^[\w:@.-]+$/u
+
+/**
+ * `<包管理器> run <脚本>` 形态的 dev server 命令 → 脚本名。拿不准一律回 null。
+ *
+ * ## 判决（第七/八轮，同族实测五连误杀）
+ * 体检不是权限门：**它唯一的正当作用是替掉一次注定的失败等待**，所以任何「看着像但说不准」的
+ * 形状都必须放行。历史误杀：
+ *  - `bun run server.ts` / `bun run ./scripts/dev.ts` —— 直接跑文件是 bun 的正规用法；
+ *  - `pnpm dlx vite` / `npm exec vite` —— `run` 曾经可选，于是子命令被当成脚本名；
+ *  - `bun install && bun run dev` —— 锚在开头，捕到 `install`；
+ *  - **`bun run dev&&echo x`** —— 第七轮换成 `\S+` 后捕到 `dev&&echo`，硬拒；旧版反而在 `&` 处停住；
+ *  - **`bun run "dev"`** —— 捕到带引号的 `"dev"`，错误正文插值后读作「scripts 里没有 ""dev""」。
+ *
+ * 现在只认**显式** `run`，剥掉一层配对引号，再拿 {@link PackageScriptNameAlphabet} 正表核对，
+ * 最后排掉脚本文件形态。漏掉裸形态（`yarn dev`）是刻意的：那一档与子命令长得一模一样，
+ * 而它本来也有兜底——进程 50ms 就退，存活探针立刻判出真实错误，不会退化成 60 秒静默超时。
+ */
+function packageScriptNameOf(command: string): Nullable<string> {
+  const captured = /^\s*(?:bun|npm|pnpm|yarn)\s+run\s+(\S+)/u.exec(command)?.[1]
+  if (!captured) return null
+  const script = /^(["'])(.*)\1$/u.exec(captured)?.[2] ?? captured
+  if (!PackageScriptNameAlphabet.test(script)) return null
+  if (script.startsWith('.') || script.startsWith('-')) return null
+  if (ScriptFileExtensionPattern.test(script)) return null
+  return script
+}
+
+/**
+ * 开跑前把「这条命令注定跑不起来」判出来，替掉一次 60 秒静默超时。
+ *
+ * 判决（第六轮）：真机上空工程根建出来的工程只有清单文件，`bun run dev` 50ms 就退，宿主却盯着
+ * 日志等满 60 秒再回一句「游戏编译失败：等待就绪超时」——错的类型、零可执行信息、每次重试再烧
+ * 60 秒。这里在 spawn 之前给出**点名缺什么**的错误。
+ *
+ * 刻意只在**确定**的两档拦：包脚本命令 + 没有 package.json；包脚本命令 + 脚本表里没有这个脚本。
+ * 命令形态不认识、package.json 读不出脚本表，一律放行——体检不是权限门，不许把没见过的形状
+ * 当成违规。
+ */
+async function assertDevCommandRunnable(command: string, cwd: string): Promise<void> {
+  const script = packageScriptNameOf(command)
+  if (!script) return
+  const probe = await probeDesktopGameDevCommand(cwd)
+  const installHint = probe.hasNodeModules
+    ? ''
+    : '\n另外：工程根还没有 node_modules，第一次启动前需要先装依赖。'
+
+  if (!probe.hasPackageManifest) {
+    throw new AppError(
+      'VALIDATION',
+      `游戏 dev server 命令 \`${command}\` 注定失败：工程根 ${cwd} 里没有 package.json。
+game.project.json 只描述场景与资产；要真的跑起来，这个目录还得是一个可运行的 web 工程：package.json（含 "${script}" 脚本）、入口 HTML，以及一个引入 @velaros-ai/game/runtime 把清单投影成 Phaser 场景的入口模块。
+当前版本不会自动生成这套骨架、也不会替工程装依赖。请先把它建出来，或把 game.project.json 的 dev.server.command 改成本工程真正能跑的命令，再调 game_run。${installHint}`
+    )
+  }
+  if (isEmpty(probe.scriptNames) || probe.scriptNames.includes(script)) return
+  throw new AppError(
+    'VALIDATION',
+    `游戏 dev server 命令 \`${command}\` 注定失败：${cwd}/package.json 的 scripts 里没有 "${script}"。
+可用脚本：${probe.scriptNames.join(', ')}。
+把 game.project.json 的 dev.server.command 改成其中一个，或在 package.json 里补上这个脚本。${installHint}`
+  )
+}
+
 interface BuildDesktopGameToolContextArgs {
   readonly abortSignal: AbortSignal
   readonly approval: ToolContext['approval']
@@ -181,43 +258,66 @@ class DesktopGameManagedProcess implements GameManagedDevProcess {
       throw new AppError('VALIDATION', 'dev.server.readyText 超过 512 字符上限。')
     }
 
+    const pid = toNullable(this.commandResult.backgroundProcess?.pid)
     let startupLog = `${this.commandResult.stdout}\n${this.commandResult.stderr}`
+    const readLog = async (): Promise<void> => {
+      const logPath = this.commandResult.backgroundProcess?.logPath
+      if (!logPath) return
+      const diskLog = await readDesktopGameLogTail(logPath, MaxStartupLogChars)
+      if (diskLog) startupLog = diskLog
+    }
+
     while (Date.now() < deadline) {
       abortSignal.throwIfAborted()
-      const logPath = this.commandResult.backgroundProcess?.logPath
-      if (logPath) {
-        const diskLog = await readDesktopGameLogTail(logPath, MaxStartupLogChars)
-        if (diskLog) startupLog = diskLog
-      }
+      await readLog()
       const url = this.findReadyUrl(startupLog, readyText)
       if (url)
-        return {
-          url: url.toString(),
-          port: Number(url.port || (url.protocol === 'https:' ? 443 : 80)),
-          readyMs: Date.now() - startedAt,
-          compileErrors: [],
-          runtimeErrors: [],
-          startupLogTail: redactStartupLog(startupLog).slice(-16_000),
-        }
+        return this.buildReadyResult(
+          { kind: 'ready' },
+          startedAt,
+          startupLog,
+          url.toString(),
+          Number(url.port || (url.protocol === 'https:' ? 443 : 80))
+        )
+      // 进程已经不在了就不再等：`bun run dev` 在没有 package.json 的目录里 50ms 就退，而上一版
+      // 会盯着一份永不再增长的日志等满 60 秒。存活探针只用 `kill(pid, 0)`（不 exec），
+      // pid 复用只会让判定偏保守——误判成「还活着」最多退回等满超时，绝不会把活着的说成死了。
+      // 这个 pid 是后台 shell（`<shell> -lc '<command>'`）的：它要么 exec 成命令本身、要么等着
+      // 命令结束，两种形态下 pid 消失都等价于「dev server 没了」，不存在「壳退了但服务还活着」。
+      if (isNotNull(pid) && processIdentityStore.resolveStatus(pid, null) === 'exited') {
+        await readLog()
+        return this.buildReadyResult({ kind: 'exited', exitCode: null }, startedAt, startupLog)
+      }
       await waitForDelay(100, abortSignal)
     }
 
-    const message = `等待游戏 dev server 就绪超时（${options.timeoutMs}ms）。`
-    const now = Date.now()
+    return this.buildReadyResult(
+      { kind: 'timeout', waitedMs: options.timeoutMs },
+      startedAt,
+      startupLog
+    )
+  }
+
+  /**
+   * 终态如实上报。
+   *
+   * 上一版把超时伪装成一条 `source: 'compile'` 的错误记录塞进 `compileErrors`，于是模型读到
+   * 「游戏编译失败：等待游戏 dev server 就绪超时（60000ms）」——既不是编译失败，也没给出下一步。
+   * 现在 `compileErrors` 只留给真的编译错误，失败原因走 `outcome`，正文由包内统一措辞。
+   */
+  private buildReadyResult(
+    outcome: GameDevServerStartupOutcome,
+    startedAt: number,
+    startupLog: string,
+    url: string = `http://127.0.0.1:${this.requestedPort}`,
+    port: number = this.requestedPort
+  ) {
     return {
-      url: `http://127.0.0.1:${this.requestedPort}`,
-      port: this.requestedPort,
-      readyMs: now - startedAt,
-      compileErrors: [
-        {
-          signature: revisionFor(message),
-          message,
-          source: 'compile' as const,
-          count: 1,
-          firstAt: now,
-          lastAt: now,
-        },
-      ],
+      url,
+      port,
+      readyMs: Date.now() - startedAt,
+      outcome,
+      compileErrors: [],
       runtimeErrors: [],
       startupLogTail: redactStartupLog(startupLog).slice(-16_000),
     }
@@ -300,6 +400,9 @@ class DesktopGameProcessHost implements GameApprovedProcessHost {
     if (!system.canStartBackgroundCommands()) {
       throw new AppError('PERMISSION', '当前运行模式不允许启动长期后台命令。')
     }
+
+    // 体检在审批之前：不该为一条注定跑不起来的命令去打扰用户批准。
+    await assertDevCommandRunnable(request.command, request.cwd)
 
     const plan = analyzeCommandExecution(request.command)
     if (plan.isDangerous) {

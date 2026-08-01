@@ -117,12 +117,213 @@ runtime，也不得反向 import Desktop 的 `defineVelaTool`**；它应像 brow
 
 **与场景清单的关系**(见清单文档 §3.5):
 
+- **闭集在每一层都是 upsert（2026-08 第六轮判决，真机第一手）**。`target` 本身也 upsert：
+  `target: 'scene:main'` 时若该场景还不存在，本次调用把它建出来并登记进 `project.scenes`，
+  工程还没有入口场景时一并设为 `entryScene`；prefab 同理。`set_project` 声明一条还不存在的
+  scene / prefab / assets 路径，以及资产清单缺席，都按同一条判据自举，不再抛「找不到清单」。
+  - **病灶**：改动前闭集是分家的——实体级 `set_entity` upsert、`set_asset` upsert、
+    `set_project` 在空根上连工程带资产清单一起自举，**唯独文档级的 scene / prefab 不 upsert**，
+    而闭集里又没有任何一个动作能新建场景。净效果是提示词推荐的语义 API **无法把空目录
+    bootstrap 到可运行状态**（真机：21 次调用、工程里只有 `game.project.json` 与
+    `assets/assets.json`、一个场景文件都没有），模型只能退回手写 JSON。
+  - **为什么不加 `create_scene` 动作**：`set_` 本来就读作 upsert，闭集里已有三处这么做；
+    加动作等于要求模型记住「先建后编」的仪式，而它恰恰是在**不知道要建**的时候撞墙。
+
 - `set_entity` 是 **upsert + 补丁**:缺省字段不动,显式 `null` = 清除,数组整体替换。
 - `rename_entity` 必须**连带改所有引用**(其他实体的 `parent`、`camera.target`、场景 `extends` 链),
   这是"稳定 slug id"的配套义务。
 - 在继承场景删除基底实体时写 `{ id, remove: true }` tombstone，不复制或重写基底实体。
 - `set_component` / `remove_component` 作用于 scene 时必须给 `entityId`；作用于 prefab 时省略
-  `entityId`，直接改 prefab 组件。
+  `entityId`，直接改 prefab 组件。**scene 上的 `set_component` 对不存在的 `entityId` 是 upsert**
+  （第七轮摊平：它与 `set_entity(components:{...})` 落盘逐字节相同，是闭集里最后一格没摊平的
+  层级；顺带修好「在继承场景里改一个继承来的实体」——正解本来就是建一条本地覆盖）。
+  `remove_component` 反过来仍要求实体已存在。
+- **`GameManifestError.hint` 必须进 `message`**（第七轮，与 `startupLogTail` 同一条教训）：
+  二十来个抛出点精心写的提示过去**一条都没到过模型手里**——`hint` 是只写字段，全仓唯一读者是
+  包内单测，而工具错误通道送达的只有 `Error.message`。
+
+### 2.1.1 三条不变量（2026-08 第八轮定形轮判决；第九轮只做边界收口，未增第四条）
+
+第五轮 4 条 → 第六轮 5 条 → 第七轮 6 条，条数在涨，而且每一轮的修复都引入新回归。
+把三轮的残留拆开看，**病根是同一个**：守卫写成了「对这次请求的谓词」（这一批里出现过什么动作？
+这个 id 能不能从路径推出来？这条路径存不存在？），而要守的东西是「编辑前后状态之间的性质」。
+谓词永远只覆盖它当初想到的那几种形状，所以每换一种打错方式就漏一格。本轮把三条守卫全部
+改写成**状态不变量**，每条只在一个收口点执行。
+
+> **第九轮（边界收口）**：四条残留全部是「这三条不变量在**边界**上的行为」，不是「守卫又漏了
+> 一种形状」，所以一条不变量都没加、也没动三条的判据。改的是：I3 的采纳那一半够不着装载站点
+> （装载期抛错把一次 id 冲突放大成整个工具族不可用）、I3 在路径轴上的投影没人守（同一路径两个
+> 角色 → 同批重复写入被宿主整批拒）、以及两处**文字与实测不符**的口径（I3 的发现时机、
+> `operations: []` 的规范化到底做了什么）。逐条判据写在 I3 那一节与下方的两处引用块里。
+
+**I1 · 禁静默摘除（`GameManifestWorkspaceEditor.assertNoSilentUndeclare`）**
+
+> 装载时 `game.project.json` 声明过的每一条路径，编辑后要么仍被声明，要么那份文件在磁盘上
+> 是空壳（canonical 形态 == 自举基线）。
+
+`set_project` 用 merge patch、**数组整体替换**，所以重发整份数组是正常操作方式；一次打错同时
+发生两件事：一条声明消失（有内容的文档被孤立）＋ 一条新声明出现（自举一份空的诱饵）。
+前三轮的守卫全加在「创建」那一半，于是三格全漏：
+
+| 实测复现 | 第七轮 | 第八轮 |
+| --- | --- | --- |
+| `scenes:[…,'scenes/levl1.scene.json']`（basename 打错一字母，派生出另一个 id） | `ok:true`，3 个实体的场景被摘出声明，落一份空 `levl1`，零 warning | **失败**，点名 `scenes/level1.scene.json`，零文件落盘 |
+| `assets:'data/assets.json'`（目录写错一格） | `ok:true`，2 条资产整体消失 | **失败**，点名 `assets/assets.json` |
+| `set_project({prefabs:[…]})` 漏一条（`activateDeclaredPrefabs` 孪生站点） | 同上 | **失败**，点名那份 prefab |
+
+判据落在**转移**上，所以三格是同一条规则：它们都只是「`game.project.json` 里的一条路径」，
+与 id 能不能派生无关——**资产清单根本没有稳定 id，创建侧的守卫结构上够不着它**，这就是
+「谓词换转移」的直接证据。**有内容硬失败**（丢的是唯一副本，没有任何意图想在打错的同时丢内容）；
+**空壳放行**并在 `diffSummary` 出 `undeclared …` 行 + 一条 warning——那一档什么都没丢，拦下来
+只是仪式，但零 error 零 warning 地发生同样不许。
+
+**I2 · 目标惰性物化（`resolveTarget` + `GameEditTargetIntentByAction`）**
+
+> 目标清单在**第一条真要写进它的操作到达时**才被创建；`remove_*` / `rename_*` 到达时目标
+> 还不存在就失败。行为由**操作顺序本身**决定。
+
+第七轮把创建做成「批次里出现 `remove_*`/`rename_*` 即不创建」，论据是「这四个动作在一份刚建出
+的空清单上没有一条可能成立」。**该论据已被实测证伪**：
+
+```
+target='scene:main'（不存在）
+operations=[{set_entity hero …}, {rename_entity hero → player}]
+第七轮：INVALID_REFERENCE，零文件落盘（错误正文还向模型断言了那条假前提）
+对照组（同一批打在一份已存在的空场景上）：ok:true，两条操作都成立
+第八轮：ok:true —— set_entity 先到就把场景建出来，rename 随后自然找得到那条实体
+```
+
+判据只看「批次里出现过什么」，却忽略批内在先的 `set_*` 已经把清单填满了。惰性化之后
+**不需要任何前提论证**——没有可以被证伪的前提，也就不会因为想漏一种顺序而误判。
+
+意图表是 `Record<action, 'assert' | 'upsert'>`（不是 `Set`）：闭集加一个动作，编译器当场要求
+它表态，不会静默落进默认分支。
+
+第七轮真正想保住的那句话仍然保住了，只是换了实现：打错 target 又以 `remove_*` 开头时，模型
+拿到的仍是「找不到编辑目标 scene:levl-1。可用 scene：…」；而**混合批次**（`set_*` 先到、
+target 确实被建了出来）里后续操作落空时，报错正文附上一句
+**「scene:levl-1 是本次调用刚创建的（工程里原本没有这份清单）」**——那是我们手里本来就有的事实，
+说出来即可，不必靠预测整批去把创建拦掉。
+
+**I3 · 一个稳定 id 只许有一个载体（`assertBootstrapIdIsFree` / `findManifestCarryingId` /
+`carriersOfId`；边界两格 `loadDeclaredManifest` 与 `assertOneRolePerPath`）**
+
+> 编辑器创建一份新清单，当且仅当工程内没有任何文件已经携带这个 `(kind, id)`；已经有了就
+> **采纳它**（登记进 `project`），不另起一份。
+
+第七轮的门只查**已声明并装载**的场景，而文档明确保留「模型用 `ws_edit` 直接写 `.scene.json`」
+这条路（本文 §2.1「不要做的事」）。真机：手写 `levels/main.scene.json`（id=main、两个实体）→
+`game_scene_edit(target='scene:main')` → `ok:true`，落一份新的空 `scenes/main.scene.json`，
+手写那份连同实体被跳过，全程无提示，磁盘上从此两份 id=main。
+
+修法不是「收窄手写支持面」也不是「报错」，而是**把扫描面对齐到模型能写的地方**：
+新增 `GameManifestDocumentStore.listManifests()`——工程内所有 `*.scene.json` / `*.prefab.json`
+的有界扫描（跳过 `node_modules`/构建产物/点开头目录，不跟随符号链接，条目越界当场失败
+**绝不静默少扫**）。于是那条真机路径直接**走通**：采纳手写文件、登记进 `project.scenes`、
+补上 `entryScene`、把新实体加进去，`diffSummary` 出一行 `declared scene: scene:main → levels/main.scene.json`。
+
+代价与它的边界：扫描**只在要采纳或要创建时**发生，并在单次 `edit` 内记忆；编辑一份已声明的
+清单**一次盘都不走**（有单测锁）。第七轮那次全目录 `list('prefabs')` 是**每次编辑**都走的，
+所以这一版在常见路径上反而更省。
+
+**文档口径修实（原「双射」措辞作废）**：真正成立的只有 I3 这一条「(kind,id) → 至多一个载体」，
+而**不是**「id ↔ canonical 路径」——`project.scenes` 接受任意工程内相对路径，
+`levels/main.scene.json` 声明 `id: main` 是完全合法的状态。`scenes/<id>.scene.json` 只是
+**新建时的默认落点**，不是一条被强制的路径映射。
+
+**强制时机的准确口径（第九轮修实：原「下一次触碰该 id 会被当面报出」是一句空头承诺）**：
+I3 在**编辑器要采纳或要创建一份清单的那一刻**强制——那一刻，且只有那一刻，会扫工程目录。
+编辑一份**已经被声明**的清单短路在 `loadedManifestEntry`，一次盘都不走（`manifestScans === 0`
+有单测锁），所以 `ws_edit` 事后手写出的第二份**在那条路径上发现不了**：实测
+`project.scenes` 已声明 `scenes/main.scene.json` 而 `levels/main.scene.json` 也自称 `id: main`
+时，`game_scene_edit(target='scene:main', [set_entity x])` 回 `ok:true`、`manifestScans=0`、
+零 warning，手写那份连同内容被静默忽略。
+
+上一版三处文字（本节、工具 `notes`、失败语义表）都写着它会被当面报出。**裁决是改文字不改代码**：
+要让那句话成真，只能把「每次编辑都扫一遍工程」的代价加回来，而第八轮刚刚把它从常见路径上压掉、
+并立了性能锁。代价的另一半也说清楚——那份没被声明的文件**不会被工程加载**，所以它只是一份
+无人读的死文件，不是一份会悄悄生效的影子清单。它会在下一次**需要采纳或创建**该 id 时被报出
+（例如声明被摘掉后重新触碰、或换一个落点），那时才是 I3 真正的执行点。
+
+**装载边界（第九轮）：I3 的采纳那一半过去够不着装载站点**。`resolveTarget` 早就是「先找载体、
+找到就采纳」，而「声明了却缺文件」的装载站点直接走 `bootstrapDocument`，同一条不变量在两个入口
+给出相反结果。实测链条：手写 `levels/main.scene.json` → 被采纳并登记 → 模型照 `usage` 又手写一份
+`scenes/main.scene.json` → 清理时删掉被声明的 `levels/main.scene.json`。此后装载只会「创建第二个
+载体 → 撞 I3 → 抛错」，而装载是每一次编辑的**公共前置**，于是 `target='scene:main'`、
+`target='assets'` 空批次、乃至**报错正文自己开出的那条 `set_project` 药方**全部抛同一句，会话
+彻底不可用。判据是 code-standard §2.8 的分档：**装载路径上的失败要降级并记账，运行路径上的
+不变量破损才 fail-fast**。所以：
+
+- 载体在别处（唯一一份）→ **声明就地跟到载体**（`redeclared scene: … → …` 行，并落盘；
+  基线取在修复之前，否则摘要说做了而磁盘上没做）。
+- 接不上的两档（同 id 两份载体 / 文件名推不出 slug）→ **摘掉那条悬空声明**并在 `warnings` 里
+  写清怎么接回来；`entryScene` 指着它时一并撤下（留一个指向已摘场景的入口等于把刚修好的工程
+  重新判死，而 `set_project({entryScene: null})` **修不了它**——merge patch 的 `null` 是删键，
+  解析器随后又从 `scenes[0]` 把它推回来）。摘除只发生在「声明指向的文件本就不存在」这一档，
+  不动任何有内容的文件，与 I1 空壳那一格同判据。
+- 真的去触碰那个 id 时（`resolveTarget`）**一条都没放宽**：仍然报「有 N 份载体」，不挑一份继续跑。
+
+**路径侧投影（不是第四条不变量）**：I3 说「一个 (kind,id) 至多一个载体」，同一句话在路径轴上是
+「**一个载体至多一个角色**」——一条路径不能同时是 prefab 和资产清单。缺这一格时提交清单会对同一
+路径产出两条 change（`edit` 按 `[project, ...scenes, ...prefabs, assets]` 平铺算变更，而文本来自
+按路径收敛的 `serializeWorkspace`，两处键法不同），真实宿主把「同批重复路径」当硬错整批拒。
+收口方式是让判读与提交读**同一张带角色的表**（`topologyDocuments`），冲突在
+`assertOneRolePerPath` 当场点名两个角色并给出没被占用的默认落点。
+
+**为什么这一版不会再生第七条**：三条残留家族——(a) 创建侧守全了、移除侧没人守；(b) 用「对整批的
+预测」代替「实际发生的顺序」；(c) 把一条没被强制的假设当前提——分别由 I1 / I2 / I3 关掉，
+而且每条只有一个执行点：所有**声明变更**都必须经过 `game.project.json`（I1 在它归一化之后、
+任何自举站点之前判读），所有**id 清单创建**都必须经过 `bootstrapDocument`（I3 在那里，
+「谁携带这个 id」这个问题也收口成唯一的 `carriersOfId`），所有**目标解析**都必须经过
+`resolveTarget`（I2 在那里）。加一个动作、加一种清单，都绕不开这三处。
+
+**闭集层级语义总表（第八轮定稿；文字与 `gameSceneEditTool` 的 `usage` / `notes` 必须逐字对应）**
+
+「target 不存在」= 拓扑里没有、工程内也没有任何文件携带这个 id。
+**工程内已有载体时一律先采纳**（登记进 `project` 并规范化格式），这一列只讲「一个载体都没有」。
+
+| 动作                    | target 不存在时                       | 目标内的命名对象不存在时                                          |
+| ----------------------- | ------------------------------------- | ----------------------------------------------------------------- |
+| `set_entity`            | 创建 target                           | 创建实体                                                          |
+| `set_component`(scene)  | 创建 target                           | **创建实体**（第七轮摊平）                                        |
+| `set_component`(prefab) | 创建 target                           | 创建组件                                                          |
+| `set_scene_meta`        | 创建 target                           | —（meta 缺席即空对象）                                            |
+| `set_asset`             | `assets` 恒存在（缺席即自举）         | 创建资产                                                          |
+| `set_project`           | `project` 恒存在（缺席即自举）        | —                                                                 |
+| `remove_entity`         | **不创建 → 失败带「可用 scene：…」**   | 失败带「可用 entity id：…」；继承实体写 tombstone                  |
+| `remove_component`      | **不创建 → 失败带可用清单**            | scene 上实体不存在则失败；**组件本身缺席是幂等 no-op**（两级同此） |
+| `remove_asset`          | `assets` 恒存在                       | 失败带「可用 asset id：…」                                        |
+| `rename_entity`         | **不创建 → 失败带「可用 scene：…」**   | 失败带「可用 entity id：…」                                       |
+| `operations: []`        | 创建 target（「确保它存在」的探路手势）| —                                                                 |
+
+一致性判据：**采纳无条件；创建由「到达的那条操作」的意图决定——`set_*` 建、`remove_*` / `rename_*`
+不建；判定发生在操作到达那一刻，不是对整批的预判。** 因此
+`[set_entity hero, rename_entity hero→player]` 打在一份不存在的场景上是**成功**的（`set_*` 先到），
+而 `[remove_entity player]` 打在同一个 target 上是失败的。
+
+> **`operations: []` 的准确语义**（第八轮修实上一版的「不会重写已有内容」，第九轮再修实第八轮
+> 自己写的「只重排键序与缩进」——同样是假的）：它是「确保这份清单存在**并被工程登记**」。
+> 磁盘上已有草稿时会把它登记进 `game.project.json` 并规范化成 canonical 格式，
+> `changedFiles` 因此常常是两条（`game.project.json` + 那份草稿）。规范化到底做了什么，
+> 逐条实测如下：
+>
+> - **不丢**：已有键与值一条不少，未知字段（`extraTopLevel` / 实体上的 `mystery`）原样保留并各出
+>   一条 warning，`notes` 保留，**实体顺序不变**（铁律⑦）。
+> - **重排**：顶层与实体内的键序按 canonical 次序重写，缩进统一两空格。
+> - **补齐**：schema 缺省字段被**显式写进文件**——scene/prefab 补 `kind` 与 `extends: null`，
+>   每个实体补 `components: {}`。实测 `drafts/boss.prefab.json` 原本没有 `extends` 键，落盘后
+>   多出一行 `"extends": null`。
+>
+> 这一格必须写到「补齐」这一层：空批次正是模型用来「只确认目标存在」的探路手势，一句
+> 「只重排键序与缩进」会让它把随后 diff 里凭空多出来的几行读成别人改过文件。
+> 补齐本身不打算改掉——`isEmptySceneManifest` 判「空壳」用的正是**与自举基线逐字节相等**
+> （I1 那条判据的单源），少写一个缺省字段就等于把那个判据也一起改了。
+
+> 表内**唯一一处不齐**：`remove_component` 删一个本来就不存在的组件是幂等成功，而
+> `remove_entity` / `remove_asset` 删不存在的对象是失败。这不是本轮引入的，也不打算硬拉齐——
+> 「指向已经是目标状态的操作是确认收尾不是错误」是 hardening 的既有铁律，而实体 / 资产那两格
+> 的报错正文带可用清单，对拼写错更有用。**登记为待裁量点**，真要统一时两个方向都要连文字一起改。
+
 - 写盘走规范化输出(canonical formatter),且**不得重排实体顺序 / 不得删 `notes`**(铁律⑦)。
 - `operations` 数组形状抄工作区先例 `editOperationsSchema`
   (`../VelarOS-Platform/packages/workspace/src/tool-schemas.ts:779`)；但游戏编辑的同一批操作
@@ -132,7 +333,14 @@ runtime，也不得反向 import Desktop 的 `defineVelaTool`**；它应像 brow
 
 | 情形                                   | 判定                  | 回带什么                                                                                  |
 | -------------------------------------- | --------------------- | ----------------------------------------------------------------------------------------- |
-| `operations: []`                       | **成功 no-op**(铁律②) | `operationsApplied: 0`                                                                    |
+| `operations: []`                       | **成功**(铁律②)       | `operationsApplied: 0`；确保 target 存在**并被工程登记**（草稿会被规范化：不丢内容、重排键序、补齐缺省字段） |
+| target 缺席，且到达的是 `remove_*`/`rename_*` | 失败              | 「可用 scene / prefab：…」+「工程目录里也没有任何文件自称是它」+ 这条动作为什么不替你新建   |
+| 本次编辑把一份**有内容**的清单摘出 `project` 声明（I1） | 失败    | 点名那份文件 + 为什么它会被孤立 + 三条出路(别重发该项 / 加回去 / 先删文件再改声明)          |
+| 要自举的稳定 id 已经有载体（I3）       | 失败                  | 点名那份既有文件 + 两条出路(改 target / 先移文件再改声明)                                 |
+| **触碰**一个在工程里有两份载体的稳定 id（I3） | 失败           | 列出全部载体路径；编辑器不挑一份继续跑。**只在需要采纳或创建时才发现得了**——编辑一份已声明的清单不扫盘 |
+| 装载时发现某条声明指向的文件不在磁盘上、而该 id 的载体在别处 | **成功** | 声明就地跟到载体，`redeclared …` 行 + 落盘；装载期的失败不许打死无关 target |
+| 装载时那条声明既接不上载体也造不出来（同 id 两份载体 / 文件名推不出 slug） | **成功** | 摘掉悬空声明（`dropped dangling …` 行 + warning 写清怎么接回来），`entryScene` 指着它时一并撤下 |
+| 一条路径在拓扑里同时扮演两个角色（I3 的路径侧投影） | 失败      | 点名那条路径与两个角色 + 三类清单没被占用的默认落点                                       |
 | 未知 `asset:`/`prefab:`/`entity:` 引用 | 失败                  | 有效项清单 + 1-based 句柄(`buildValidItemsHint`),让模型引用序号纠正                       |
 | 目标文件不是合法 JSON                  | 失败                  | 行号 + 最近可解析上下文;并建议"先 `ws_read` 看一眼"                                       |
 | 判别字段非法(`visual.kind` 等)         | 失败                  | 合法取值清单                                                                              |
@@ -183,12 +391,48 @@ secret/token/password 环境赋值；原始后台日志仍由既有受限任务�
 `game_scene_edit` 修改 `game.project.json` 后，composition 会立即刷新同一会话的运行时工程快照；
 若旧实例仍在运行，下一次 `game_run` 强制重启并采用新命令、端口与入口场景，不允许复用旧配置。
 
+> **前置事实（2026-08 第六轮调查结论，别再当它不存在）**：`game_scene_edit` 建出来的是**清单**，
+> 不是可运行的 web 工程。`dev.server.command` 缺省 `bun run dev` 要求工程根本身是一个带
+> `package.json` 的前端工程，页面里还要有一个引入 `@velaros-ai/game/runtime`
+> （`createPhaserGameRuntime` 挂 `window.__velarosGame`）的入口模块——那道窄桥是
+> `game_run` 判定「可交互」的唯一依据。**当前仓内没有任何工程模板生成器，宿主也不代为提供运行时**，
+> 且 `@velaros-ai/game` 发布在 GH Packages（`access: restricted`）+ 依赖 `phaser`，
+> 所以「模型自己写一份 package.json 再装」这条路同样不通。
+> 结论：**空目录 → 建清单 → `game_run` 起画面，这条验收线目前在「工程骨架 + 运行时投递」这一步断掉**，
+> 补它是一次产品决策（模板长什么样、runtime 怎么投递），登记在
+> [game-engine-phase1-blueprint.md](./game-engine-phase1-blueprint.md) §8.3。
+> 本轮做的是**不让它以一次 60 秒静默超时的形态出现**（下方失败语义）。
+
 **失败语义**
 
+- **命令注定跑不起来 → 开跑前就失败（不烧 60 秒）**。命令形如 `<包管理器> run <脚本>` 而工程根
+  没有 `package.json`、或脚本表里没有这个脚本时，宿主在 spawn 之前拒绝并点名缺什么、给出可执行
+  的两条出路。只在这两档**确定**的情形拦；命令形态不认识、脚本表读不出来一律放行——体检不是
+  权限门。
+  > **第七/八轮修实（同族误杀八例）**：识别器只认**显式** `run`，剥掉一层配对引号，再拿
+  > **正字母表** `^[\w:@.-]+$` 核对捕获物，最后排掉脚本文件形态（`.ts/.js/.mjs/…`）。
+  > 历史误杀：`bun run server.ts`、`bun run ./scripts/dev.ts`、`bun run --watch dev`、
+  > `pnpm dlx vite`、`npm exec vite`、`bun install && bun run dev`（以上第七轮修），
+  > 以及 **`bun run dev&&echo x`**（第七轮换成 `\S+` 后捕到 `dev&&echo` 硬拒，旧版反而在 `&`
+  > 处停住）与 **`bun run "dev"`**（捕到带引号的 `"dev"`，错误正文读作「scripts 里没有 ""dev""」）。
+  > 判据取**正表**而不是黑名单，是这条函数前两版共同的病根：黑名单每漏一个字符就多一次误杀。
+  > 裸形态（`yarn dev` / `pnpm dev`）现在刻意不体检：它与子命令长得一模一样，而它本来就有兜底
+  > ——进程 50ms 就退，存活探针立刻判出真实错误，不会退化成 60 秒静默超时。
+- **进程已经退出 → 立即失败**，不再等满 `timeoutMs`。宿主用 `kill(pid, 0)` 存活探针（不 exec）；
+  pid 复用只会让判定偏保守（误判成「还活着」最多退回等满超时，绝不会把活着的说成死了）。
+- **终态是判别联合，不许互相假扮**（`GameDevServerStartupOutcome` = `ready | exited | timeout`）。
+  上一版没有这一格，宿主只能把超时伪装成一条 `source: 'compile'` 的记录塞进 `compileErrors`，
+  模型读到的是「游戏编译失败：等待游戏 dev server 就绪超时（60000ms）」——错的类型、零可执行信息。
+  `compileErrors` 现在只留给真的编译错误。
+- **失败正文必须带启动日志末尾**（末 12 行 / 1200 字符）。唯一能让模型下一步做对的信息在进程
+  自己的输出里（`error: Script not found "dev"`）；只把它放进 `diagnostics.startupLogTail` 等于
+  从没送到模型手里——工具错误通道送达的就是 `Error.message` 那一句。
 - 端口占用 → 失败并回带启动日志。V0 不擅自换端口，因为清单端口、进程输出与页面身份必须一致；
   要换端口由模型显式语义编辑工程清单后重跑。
 - 编译失败 → **失败**,但回带首个错误的 `file:line` + 完整 `compileErrors`(这是自修复循环的燃料)。
 - 超时 → 失败,回带 `startupLogTail`；controller 保证回收刚启动的进程。
+  `timeoutMs` 默认仍是 60 秒（模型可在 1s–180s 之间显式给）：**问题从来不是时长，而是「对着一个
+  已经死掉的进程等满时长」**，那一档现在提前判出。冷启一个真实 Vite 工程在 60 秒内是宽裕的。
 - 已在跑 + 同 scene + `restart` 未置 → **成功幂等**返回现状。
 - 已在跑 + 不同 scene → 切场景(优先热切;不支持热切则等价 restart 并回显 `restarted: true`)。
 

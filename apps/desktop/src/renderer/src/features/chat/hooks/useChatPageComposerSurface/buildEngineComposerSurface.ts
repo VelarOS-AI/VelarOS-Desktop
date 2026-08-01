@@ -29,7 +29,7 @@
  *  5. **「界面显示选中、引擎不读」是禁止状态**（第四轮 ④，见 {@link resolveInactiveControl}）。
  *     互斥关系由引擎**声明**（`inactiveWhen`），这里机械渲染成禁用 + 原因并整格不发；
  *     不许在这里写 `if (engineId === 'claude-code')`。
- *  6. **「还没问到」不许渲染成「问不到」**（第四轮 ⑥，见 {@link buildModelRunSummary}）。
+ *  6. **「还没问到」不许渲染成「问不到」**（第四轮 ⑥，见 {@link buildPendingModelRunSummary}）。
  *     两跳 IPC 的中间态是 `catalog.status === 'loading'`，与 `available: false` 是两个取值；
  *     状态分派走穷尽 switch，把「加载态被画成失败态」变成编译期不可能。
  *
@@ -280,10 +280,14 @@ export interface EngineComposerSurface {
   capabilities: ChatComposerCapabilities
   modelSelector: LooseOptional<ChatComposerModelSelectorControl>
   /**
-   * 摘要按钮文案（只在模型目录不可用或还没问到时给）：组件库此时回落的「选择模型 / 自动」是一句
-   * 做不到的承诺——点开是空菜单，用户一格都选不了。
+   * 摘要按钮两格的文案。**引擎会话恒给**（不是「目录问不到时才给」）。
+   *
+   * 两条理由：目录问不到时组件库回落的「选择模型 / 自动」是一句做不到的承诺（点开是空菜单）；
+   * 目录问到了的时候，两个轴的「跟随引擎设置」在组件库里会各画一遍（第六轮 ③ 的真机形态），
+   * 只有由这里一次算完才能表达「这两个轴现在说的是同一件事」。判据全文见
+   * {@link buildSelectedModelRunSummary}。
    */
-  modelRunSummary: LooseOptional<ChatComposerModelRunSummary>
+  modelRunSummary: ChatComposerModelRunSummary
   reasoning: LooseOptional<ChatComposerReasoningControl>
   /**
    * 目标模式开关的文案（引擎自报的原生档：claude 的 plan / codex 的 thread goal，两家本轮都只读）。
@@ -841,17 +845,15 @@ export function buildEngineGoalModeCopy(
 }
 
 /**
- * 摘要按钮文案：只在模型选择器缺席时接管（有目录时组件库自己拼「引擎名 / 型号」就是对的）。
+ * 摘要按钮文案：模型目录**还没到 / 问不到**那一档。
  *
  * 副标题按**能力状态**分派并以 `never` 收尾（第四轮 ⑥ 的机械闸门）：
  * 「还在问」「问不到」「门关着」是三句不同的话，上一版只有「不可用」一句，于是两跳之间的加载态
  * 被断言成失败态。加一种状态而这里没接线就是编译红。
  */
-function buildModelRunSummary(
-  input: EngineComposerSurfaceInput,
-  modelSelector: LooseOptional<ChatComposerModelSelectorControl>
-): LooseOptional<ChatComposerModelRunSummary> {
-  if (modelSelector) return undefined
+function buildPendingModelRunSummary(
+  input: EngineComposerSurfaceInput
+): ChatComposerModelRunSummary {
   const state = input.state
   // 引擎名要等声明；声明没到就退到 engineId（判据见 `EngineComposerSurfaceInput.engineId`）。
   const primaryLabel =
@@ -881,6 +883,62 @@ function buildModelRunSummary(
   }
 }
 
+/**
+ * 摘要按钮文案：目录已经到了那一档 —— **两格由这里一次算完**（第六轮 ③）。
+ *
+ * ## 病灶
+ * 第五轮 ⑥ 给模型轴补上「跟随引擎设置」之后，两个轴的初始态都是它，而 codex 两处声明的文案
+ * 逐字相同。组件库两格各自回落：模型格拼成 `Codex / 跟随 Codex 设置`、运行档格再画一遍
+ * 「跟随 Codex 设置」——真机截图里同一句话紧挨着出现两次。
+ *
+ * ## 判决
+ * **主标签只在模型轴被显式选过时才带型号**；没选就只有执行体名。于是「跟随……」这句话在整颗
+ * 按钮上只出现一次，落在它真正该待的那一格（运行档轴）。四种组合各自可读：
+ *
+ * | 模型轴 | 推理档轴 | 按钮 |
+ * | --- | --- | --- |
+ * | 跟随 | 跟随 | `Codex` + 「跟随 Codex 设置」 |
+ * | 显式 | 跟随 | `Codex / gpt-5.5` + 「跟随 Codex 设置」 |
+ * | 跟随 | 显式 | `Codex` + 「high」 |
+ * | 显式 | 显式 | `Codex / gpt-5.5` + 「high」 |
+ *
+ * ## 取舍（说清楚，别当它不存在）
+ * 「模型轴处于跟随态」在按钮上是靠**执行体名后面没有型号**表达的，不是一句话。这不是把一个轴
+ * 藏起来——两种状态在按钮上可分辨，菜单里两段（模型 / 推理力度）各自把选中项写得清清楚楚，
+ * 悬停 title 仍是两格拼起来的完整句。**否决**过的另外两条路：
+ *  - 给两个轴各写一句不同的「跟随」文案（`跟随 Codex 的模型设置` / `跟随 Codex 的推理档设置`）
+ *    ——更长、把刚修好的截断问题重新拉近，而且概念上仍然说了两遍「跟随 Codex」；
+ *  - 在副标题里把两个轴拼成一串（`跟随 Codex 设置 · high`）——顺序即语义，读者无从知道哪半句
+ *    对应哪个轴。
+ */
+function buildSelectedModelRunSummary(
+  input: EngineComposerRenderInput,
+  modelSelector: ChatComposerModelSelectorControl,
+  reasoning: LooseOptional<ChatComposerReasoningControl>
+): ChatComposerModelRunSummary {
+  const engineName = input.ready.capabilities.engineName
+  const models =
+    modelSelector.providers.find((provider) => provider.value === modelSelector.provider)
+      ?.models ?? []
+  const labelOf = (value: string): LooseOptional<string> =>
+    models.find((model) => model.value === value)?.label
+  const selected = input.selection.model.resolved
+  const modelLabel =
+    selected.kind === 'send' ? labelOf(selected.value) ?? selected.value : undefined
+  // 运行档那一格说的是「本轮跑哪个推理档」。推理档轴不存在（所选模型没有档位）时，它退回去说
+  // 模型轴的跟随态——因为那时主标签的「只有执行体名」是按钮上唯一还没被解释的事。两个轴都显式
+  // 且没有推理档轴时无话可说，整格缺席（组件库据此不渲染）。
+  const runLabel = reasoning
+    ? reasoning.options.find((option) => option.value === reasoning.value)?.label
+    : selected.kind === 'omit'
+      ? labelOf(AGENT_ENGINE_DEFAULT_CONTROL_VALUE)
+      : undefined
+  return {
+    primaryLabel: modelLabel ? `${engineName} / ${modelLabel}` : engineName,
+    secondaryLabel: toOptional(runLabel),
+  }
+}
+
 export function buildEngineComposerSurface(
   input: EngineComposerSurfaceInput
 ): EngineComposerSurface {
@@ -892,7 +950,7 @@ export function buildEngineComposerSurface(
     return {
       capabilities: EngineSessionChatComposerCapabilities,
       modelSelector: undefined,
-      modelRunSummary: buildModelRunSummary(input, undefined),
+      modelRunSummary: buildPendingModelRunSummary(input),
       reasoning: undefined,
       goalModeCopy: undefined,
       capabilityControls: [],
@@ -914,7 +972,9 @@ export function buildEngineComposerSurface(
       goalMode: isPresent(input.state.capabilities.goalMode),
     },
     goalModeCopy: buildEngineGoalModeCopy(input.state, input.locale),
-    modelRunSummary: buildModelRunSummary(input, declared.modelSelector),
+    modelRunSummary: declared.modelSelector
+      ? buildSelectedModelRunSummary(renderInput, declared.modelSelector, declared.reasoning)
+      : buildPendingModelRunSummary(input),
     ...declared,
   }
 }

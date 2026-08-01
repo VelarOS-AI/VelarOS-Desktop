@@ -14,7 +14,7 @@ import {
 } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
-import { isNull } from '@velaros-ai/core'
+import { isNull, isPlainObject } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import {
   type GameManifestDocument,
@@ -24,6 +24,17 @@ import {
 } from '@velaros-ai/game/composition'
 
 const MaxManifestBytes = 5 * 1024 * 1024
+/** 清单扫描的条目上界；越界当场失败，绝不静默少扫（少扫 = 多一份同 id 清单）。 */
+const MaxScannedEntries = 100_000
+const IgnoredScanDirectories = new Set([
+  'build',
+  'coverage',
+  'dist',
+  'node_modules',
+  'out',
+  'target',
+  'vendor',
+])
 
 function isInsideRoot(root: string, candidate: string): boolean {
   const pathFromRoot = relative(root, candidate)
@@ -90,16 +101,9 @@ class DesktopGameManifestDocumentStore implements GameManifestDocumentStore {
     }
   }
 
-  public async list(directory: 'prefabs'): Promise<readonly GameManifestDocument[]> {
-    let directoryPath: string
-    try {
-      directoryPath = await this.resolveExisting(directory)
-    } catch (error) {
-      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return []
-      throw error
-    }
+  public async listManifests(): Promise<readonly GameManifestDocument[]> {
     const paths: string[] = []
-    await this.collectManifestPaths(directoryPath, paths)
+    await this.collectManifestPaths(this.realRoot, paths, { visited: 0 })
     const documents = await Promise.all(paths.sort().map((path) => this.read(path)))
     return documents.filter((document): document is GameManifestDocument => document !== null)
   }
@@ -299,14 +303,40 @@ class DesktopGameManifestDocumentStore implements GameManifestDocumentStore {
     }
   }
 
-  private async collectManifestPaths(directoryPath: string, output: string[]): Promise<void> {
+  /**
+   * 工程内清单的有界遍历。
+   *
+   * 扫描面必须与「模型能把 `.scene.json` / `.prefab.json` 写到哪里」一致——它调 `ws_edit`
+   * 时并不受 `scenes/` `prefabs/` 约束（真机就写在了 `levels/`），只扫两个固定目录等于
+   * 让「一个 id 只有一个载体」这条不变量在半个工程里失效。
+   *
+   * 三条边界：`entry.isDirectory()` 对符号链接为假，所以不跟随链接；依赖/构建/点开头目录整段
+   * 跳过；条目总数越界当场失败——**宁可报「工程太大、判不了」也不静默少扫一半**（少扫的后果
+   * 正是凭空多出一份同 id 清单）。
+   */
+  private async collectManifestPaths(
+    directoryPath: string,
+    output: string[],
+    budget: { visited: number }
+  ): Promise<void> {
     for (const entry of await readdir(directoryPath, { withFileTypes: true })) {
+      budget.visited += 1
+      if (budget.visited > MaxScannedEntries) {
+        throw new AppError(
+          'VALIDATION',
+          `游戏工程根内的文件超过 ${MaxScannedEntries} 个，无法判定清单 id 是否唯一；请把游戏工程收进更小的目录再重试。`
+        )
+      }
       const absolutePath = join(directoryPath, entry.name)
       if (entry.isDirectory()) {
-        await this.collectManifestPaths(absolutePath, output)
+        if (entry.name.startsWith('.') || IgnoredScanDirectories.has(entry.name)) continue
+        await this.collectManifestPaths(absolutePath, output, budget)
         continue
       }
-      if (entry.isFile() && entry.name.endsWith('.prefab.json')) {
+      if (
+        entry.isFile() &&
+        (entry.name.endsWith('.prefab.json') || entry.name.endsWith('.scene.json'))
+      ) {
         output.push(toProjectPath(this.realRoot, absolutePath))
       }
     }
@@ -381,6 +411,49 @@ async function prepareDesktopGameArtifactRoot(
   }
 }
 
+/**
+ * dev server 命令的**开跑前**体检 —— 用一次读盘换掉一次 60 秒静默超时。
+ *
+ * 判据（第六轮，真机第一手）：`game.project.json` 的 `dev.server.command` 缺省是 `bun run dev`，
+ * 而语义编辑器建出来的工程只有清单文件——没有 `package.json` 就没有 `dev` 脚本，进程 50ms 就退，
+ * 宿主却还在盯着日志等满 60 秒，最后回一句「游戏编译失败：等待游戏 dev server 就绪超时」。
+ * 一个 60 秒的静默超时是最贵的失败形态，而这一档在开跑前就能确定地判出来。
+ *
+ * 只回事实，不下判决（判决在 GameTools 的 `assertDevCommandRunnable` 里，因为文案是给模型看的）。
+ * 读不到 / 读坏 package.json 一律当「没有可校验的脚本表」，绝不因为体检本身失败而拦住启动。
+ */
+interface DesktopGameDevCommandProbe {
+  readonly hasPackageManifest: boolean
+  readonly hasNodeModules: boolean
+  readonly scriptNames: readonly string[]
+}
+
+async function probeDesktopGameDevCommand(
+  projectRoot: string
+): Promise<DesktopGameDevCommandProbe> {
+  const manifestPath = join(projectRoot, 'package.json')
+  let manifestText: Nullable<string> = null
+  try {
+    manifestText = await readFile(manifestPath, 'utf8')
+  } catch {
+    // arch-guard:silent-catch-ok 读不到即「没有 package.json」，由调用方决定说什么。
+  }
+  const hasNodeModules = await lstat(join(projectRoot, 'node_modules'))
+    .then((metadata) => metadata.isDirectory())
+    .catch(() => false)
+  if (isNull(manifestText)) return { hasPackageManifest: false, hasNodeModules, scriptNames: [] }
+
+  let scripts: unknown
+  try {
+    scripts = (JSON.parse(manifestText) as { scripts?: unknown }).scripts
+  } catch {
+    // arch-guard:silent-catch-ok package.json 坏了不是本工具该断言的事；当作脚本表未知。
+    return { hasPackageManifest: true, hasNodeModules, scriptNames: [] }
+  }
+  const scriptNames = isPlainObject(scripts) ? Object.keys(scripts) : []
+  return { hasPackageManifest: true, hasNodeModules, scriptNames }
+}
+
 async function readDesktopGameLogTail(path: string, maxBytes: number): Promise<string> {
   try {
     const metadata = await stat(path)
@@ -418,6 +491,7 @@ export {
   hasDesktopGameProjectManifest,
   loadDesktopGameProjectSource,
   prepareDesktopGameArtifactRoot,
+  probeDesktopGameDevCommand,
   readDesktopGameLogTail,
 }
 export type { DesktopGameProjectSource }

@@ -670,6 +670,33 @@ V1 落地后再把 G7 升级为真实点选 → selection delta/chip → 后续�
   截图参数误传 URL 对象），修正为跨帧 key hold 与文件路径字符串后通过；没有用降级或放宽断言
   掩盖运行时失败。
 
+### 8.3 登记的缺口：工程骨架 + 运行时投递（2026-08 第六轮调查结论）
+
+**结论一句**：`game_scene_edit` 建出来的是**清单**，不是可运行的 web 工程；
+「空目录 → 建工程 → `game_run` 起画面」这条验收线目前断在这一步，**这是产品缺口，不是 bug**。
+
+调查到的三条事实（别再重新证明）：
+
+1. `dev.server.command` 缺省 `bun run dev`，`cwd` = 工程根 → 工程根必须自带 `package.json` 与
+   一个真实的前端 dev server。
+2. `game_run` 判定「可交互」的唯一依据是页面里的 `window.__velarosGame`，它由
+   `@velaros-ai/game/runtime` 的 `createPhaserGameRuntime` 挂上——**那段代码跑在被服务的页面里**，
+   宿主不注入它。所以工程还得有入口 HTML + 一个 import 该包并投影清单的入口模块。
+3. `@velaros-ai/game` 发布在 GH Packages 且 `publishConfig.access = restricted`，运行时依赖
+   `phaser@4.2.1`。所以「让模型自己写 package.json 再装」这条路同样不通（拿不到包）。
+
+仓内**没有任何工程模板生成器**（`packages/game` 与 `apps/desktop` 全域搜索无 scaffold / 模板 /
+`index.html` 生成物）。补它需要先拍两个产品决策，因此本轮不做：
+
+- **模板形态**：`game_scene_edit` 在自举工程时一并写出骨架（清单编辑器变成工程生成器），
+  还是独立的「新建游戏工程」入口（用户动作 / 单独工具）？
+- **运行时投递**：`@velaros-ai/game/runtime` 走公开 npm、随 Desktop 内置一份供工程本地引用，
+  还是宿主起一个自带运行时的静态服务（工程只出清单，连 `package.json` 都不要）？
+  第三条最省事，也最贴合「清单是数据」的定位，但它会让「工程能脱离 VelarOS 独立跑」这条性质消失。
+
+本轮只兑现「不让它以一次 60 秒静默超时的形态出现」：开跑前体检 + 进程退出即判 + 终态判别联合 +
+错误正文带启动日志末尾。细则见 [game-tools-v0.md](./game-tools-v0.md) §2.2。
+
 ---
 
 ## 附：本文引用的权威文档
