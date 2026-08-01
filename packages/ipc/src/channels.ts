@@ -241,6 +241,12 @@ export enum IpcChannel {
   Game_AttachRuntimePage = 'game:attach-runtime-page',
   Game_DetachRuntimePage = 'game:detach-runtime-page',
   Game_RuntimeStateChanged = 'game:runtime-state-changed',
+  Game_GetStageSnapshot = 'game:get-stage-snapshot',
+  Game_RunRuntime = 'game:run-runtime',
+  Game_StopRuntime = 'game:stop-runtime',
+  Game_CaptureScreenshot = 'game:capture-screenshot',
+  Game_ReadDebugSnapshot = 'game:read-debug-snapshot',
+  Game_SetOverlayVisible = 'game:set-overlay-visible',
 
   // System
   System_GetOverview = 'system:get-overview',

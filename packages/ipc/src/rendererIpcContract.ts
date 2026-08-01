@@ -251,6 +251,12 @@ import type {
   GameRuntimeSessionRequest,
   GameRuntimeState,
   GameRuntimeStateChangedEvent,
+  GameStageDebugSnapshot,
+  GameStageOverlayRequest,
+  GameStageRunRequest,
+  GameStageScreenshotResult,
+  GameStageSnapshot,
+  GameStageStopRequest,
 } from './desktopGameContracts'
 import type {
   SystemInstallModFromDirectoryRequest,
@@ -376,6 +382,16 @@ export interface RendererIpcMethodTable {
   ) => Promise<Result<GameRuntimeState>>
   detachGameRuntimePage: (request: GameRuntimeSessionRequest) => Promise<Result<GameRuntimeState>>
   onGameRuntimeStateChanged: (listener: (event: GameRuntimeStateChangedEvent) => void) => () => void
+  getGameStageSnapshot: (request: GameRuntimeSessionRequest) => Promise<Result<GameStageSnapshot>>
+  runGameRuntime: (request: GameStageRunRequest) => Promise<Result<GameStageSnapshot>>
+  stopGameRuntime: (request: GameStageStopRequest) => Promise<Result<GameStageSnapshot>>
+  captureGameScreenshot: (
+    request: GameRuntimeSessionRequest
+  ) => Promise<Result<GameStageScreenshotResult>>
+  readGameDebugSnapshot: (
+    request: GameRuntimeSessionRequest
+  ) => Promise<Result<GameStageDebugSnapshot>>
+  setGameOverlayVisible: (request: GameStageOverlayRequest) => Promise<Result<void>>
 
   // Chat
   sendChat: (request: DesktopChatSendRequest) => Promise<void>
@@ -1042,6 +1058,12 @@ export interface RendererIpcApi {
       | 'attachGameRuntimePage'
       | 'detachGameRuntimePage'
       | 'onGameRuntimeStateChanged'
+      | 'getGameStageSnapshot'
+      | 'runGameRuntime'
+      | 'stopGameRuntime'
+      | 'captureGameScreenshot'
+      | 'readGameDebugSnapshot'
+      | 'setGameOverlayVisible'
     >
   }
   browser: RendererIpcMethodPick<

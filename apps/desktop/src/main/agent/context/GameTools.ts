@@ -7,7 +7,14 @@ import {
   type BrowserSiteContext,
   checkBrowserActionPolicy,
 } from '@velaros-ai/browser/core'
-import { isEmpty, isNotNull, isPresent, toNullable, toOptional } from '@velaros-ai/core'
+import {
+  isEmpty,
+  isNotNull,
+  isPlainObject,
+  isPresent,
+  toNullable,
+  toOptional,
+} from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import {
@@ -18,6 +25,7 @@ import {
   type GameCapability,
   type GameDevServerStartupOutcome,
   type GameManagedDevProcess,
+  type GameProjectOverview,
   type GameRuntimeObserver,
   type GameRuntimePageHost,
   type GameTurnContextCoordinator,
@@ -27,14 +35,23 @@ import {
   buildBackgroundCommandConfirmationMessage,
 } from '@velaros-ai/workspace'
 
-import type { GameRuntimeStatus } from '@velaros/ipc'
+import type {
+  GameRuntimeState,
+  GameStageDebugSnapshot,
+  GameStageDevCommandCheck,
+  GameStageProjectOverview,
+  GameStageScreenshotResult,
+  GameStageSnapshot,
+} from '@velaros/ipc'
 
 import {
+  type DesktopGameDevCommandProbe,
   hasDesktopGameProjectManifest,
   loadDesktopGameProjectSource,
   prepareDesktopGameArtifactRoot,
   probeDesktopGameDevCommand,
   readDesktopGameLogTail,
+  readDesktopGameProjectOverview,
 } from '../../storage/game/GameProjectStore'
 import { processIdentityStore } from '../../system/storage/process/ProcessIdentity'
 import type { ToolBrowserRuntimeApi, ToolContext } from '../../tools/ToolTypes'
@@ -43,6 +60,32 @@ type ToolGameApi = GameCapability['toolApi']
 
 const MaxStartupLogChars = 64 * 1024
 const SensitiveUrlKeyPattern = /(?:auth|credential|key|password|secret|token)/iu
+/** 调试抽屉一次取多少条；抽屉是「看一眼」不是「导出全量」，越界部分由 total 如实标出。 */
+const StageDebugEntityLimit = 200
+const StageDebugErrorLimit = 50
+/** 开页面前等舞台交出容器的上界；见 {@link DesktopGamePageHost.awaitStageTarget}。 */
+const StageTargetWaitMs = 3_000
+
+/** 包内摘要 → IPC 契约。扁平化只是为了让渲染层不必知道 game 包的类型形状。 */
+function toStageProjectOverview(overview: GameProjectOverview): GameStageProjectOverview {
+  return {
+    name: overview.name,
+    canvasWidth: overview.canvas.width,
+    canvasHeight: overview.canvas.height,
+    pixelArt: overview.pixelArt,
+    entrySceneId: overview.entrySceneId,
+    scenes: overview.scenes.map((scene) => ({
+      id: scene.id,
+      path: scene.path,
+      title: scene.title,
+      entityCount: scene.entityCount,
+    })),
+    unreadableScenePaths: [...overview.unreadableScenePaths],
+    prefabCount: overview.prefabCount,
+    devCommand: overview.devCommand,
+    devPort: overview.devPort,
+  }
+}
 
 function revisionFor(text: string): string {
   return createHash('sha256').update(text).digest('hex')
@@ -121,6 +164,17 @@ function sanitizeLocalDevUrl(input: string): URL {
   return url
 }
 
+/**
+ * 页面求值回来的**结构化结果**判定：query / 舞台只读通道 / input 三处共用一份（守卫单源）。
+ *
+ * 刻意不做类型收窄：收窄成 `Record<string, unknown>` 会挡住随后那次从 `unknown` 到具体结果
+ * 类型的单 `as`，而双 cast 全仓禁绝。这里只回答「是不是结构化结果」，不回答「是哪一种」。
+ */
+function assertStructuredGamePageResult(value: unknown, field: string, operation: string): void {
+  if (isPlainObject(value) && field in value) return
+  throw new AppError('PLATFORM', `游戏运行时 ${operation} 没有返回结构化结果；请重启 game_run。`)
+}
+
 async function waitForDelay(ms: number, signal: AbortSignal): Promise<void> {
   await TimerScope.sleep(ms, {
     label: 'DesktopGameToolContext.waitForDelay',
@@ -167,58 +221,108 @@ function packageScriptNameOf(command: string): Nullable<string> {
 }
 
 /**
- * 开跑前把「这条命令注定跑不起来」判出来，替掉一次 60 秒静默超时。
+ * dev server 命令的体检判词 —— **开跑门与舞台清单共用的唯一判据**。
  *
  * 判决（第六轮）：真机上空工程根建出来的工程只有清单文件，`bun run dev` 50ms 就退，宿主却盯着
  * 日志等满 60 秒再回一句「游戏编译失败：等待就绪超时」——错的类型、零可执行信息、每次重试再烧
- * 60 秒。这里在 spawn 之前给出**点名缺什么**的错误。
+ * 60 秒。所以要在 spawn 之前**点名缺什么**。
  *
- * 刻意只在**确定**的两档拦：包脚本命令 + 没有 package.json；包脚本命令 + 脚本表里没有这个脚本。
- * 命令形态不认识、package.json 读不出脚本表，一律放行——体检不是权限门，不许把没见过的形状
- * 当成违规。
+ * 判决（本轮）：这份判据必须只有一份。上一版舞台自己又判了一次「没有 package.json 就不能跑」，
+ * 比这里更严——工程写 `python3 -m http.server` 时启动键被永久藏起来，而同一条命令走 `game_run`
+ * 照常 spawn。函数化之后，{@link assertDevCommandRunnable} 与舞台体检读的是同一个返回值，
+ * 想分叉都分叉不了。
+ *
+ * 刻意只在**确定**的两档拦（`package-manifest-missing` / `script-missing`）：命令形态不认识、
+ * 脚本表读不出来一律放行——体检不是权限门，不许把没见过的形状当成违规。
  */
-async function assertDevCommandRunnable(command: string, cwd: string): Promise<void> {
+function resolveGameDevCommandCheck(
+  command: string,
+  probe: DesktopGameDevCommandProbe
+): GameStageDevCommandCheck {
   const script = packageScriptNameOf(command)
-  if (!script) return
+  if (!script) return { kind: 'not-package-script' }
+  if (!probe.hasPackageManifest) return { kind: 'package-manifest-missing', script }
+  if (isEmpty(probe.scriptNames)) return { kind: 'scripts-unknown', script }
+  if (probe.scriptNames.includes(script)) return { kind: 'script-present', script }
+  return { kind: 'script-missing', script, available: probe.scriptNames }
+}
+
+/** 开跑门：把 {@link resolveGameDevCommandCheck} 的两档拦截判词翻成给模型看的可执行错误。 */
+async function assertDevCommandRunnable(command: string, cwd: string): Promise<void> {
   const probe = await probeDesktopGameDevCommand(cwd)
+  const check = resolveGameDevCommandCheck(command, probe)
+  if (check.kind !== 'package-manifest-missing' && check.kind !== 'script-missing') return
+
   const installHint = probe.hasNodeModules
     ? ''
     : '\n另外：工程根还没有 node_modules，第一次启动前需要先装依赖。'
-
-  if (!probe.hasPackageManifest) {
+  if (check.kind === 'package-manifest-missing') {
     throw new AppError(
       'VALIDATION',
       `游戏 dev server 命令 \`${command}\` 注定失败：工程根 ${cwd} 里没有 package.json。
-game.project.json 只描述场景与资产；要真的跑起来，这个目录还得是一个可运行的 web 工程：package.json（含 "${script}" 脚本）、入口 HTML，以及一个引入 @velaros-ai/game/runtime 把清单投影成 Phaser 场景的入口模块。
+game.project.json 只描述场景与资产；要真的跑起来，这个目录还得是一个可运行的 web 工程：package.json（含 "${check.script}" 脚本）、入口 HTML，以及一个引入 @velaros-ai/game/runtime 把清单投影成 Phaser 场景的入口模块。
 当前版本不会自动生成这套骨架、也不会替工程装依赖。请先把它建出来，或把 game.project.json 的 dev.server.command 改成本工程真正能跑的命令，再调 game_run。${installHint}`
     )
   }
-  if (isEmpty(probe.scriptNames) || probe.scriptNames.includes(script)) return
   throw new AppError(
     'VALIDATION',
-    `游戏 dev server 命令 \`${command}\` 注定失败：${cwd}/package.json 的 scripts 里没有 "${script}"。
-可用脚本：${probe.scriptNames.join(', ')}。
+    `游戏 dev server 命令 \`${command}\` 注定失败：${cwd}/package.json 的 scripts 里没有 "${check.script}"。
+可用脚本：${check.available.join(', ')}。
 把 game.project.json 的 dev.server.command 改成其中一个，或在 package.json 里补上这个脚本。${installHint}`
   )
 }
 
+/**
+ * 游戏能力真正消费的宿主端口面。
+ *
+ * `system` / `workspace` 刻意收窄成 `Pick`：游戏侧只用到这三格，而窄面让**壳**也能凑出
+ * 一份合法宿主（见 {@link DesktopGameStageHostFactory}）——传全量 `ToolContext['workspace']`
+ * 时，只有 agent 回合装配得起，于是「用户自己点启动」这件事在类型上就不可能。
+ */
 interface BuildDesktopGameToolContextArgs {
   readonly abortSignal: AbortSignal
   readonly approval: ToolContext['approval']
   readonly browserActionPolicy?: BrowserActionPolicyConfig
   readonly browserRuntime?: ToolBrowserRuntimeApi
   readonly sessionId: string
-  readonly system: ToolContext['system']
-  readonly workspace: ToolContext['workspace']
+  readonly system: Pick<ToolContext['system'], 'canStartBackgroundCommands'>
+  readonly workspace: Pick<ToolContext['workspace'], 'getRootPath' | 'runCommand'>
 }
 
-export interface DesktopGameStageSnapshot {
+/**
+ * 壳侧宿主端口工厂 —— **「人不必求 AI 就能自己开关」这句产品话的技术兑现点**。
+ *
+ * 能力对象此前只在 agent 回合里装配（`buildToolContext` → `buildGame`），于是舞台上任何
+ * 按钮都得等模型先跑一轮；应用重启后更是整个丢失。工厂让装配根把一份**长命**端口交给
+ * 本类：会话根、后台命令、浏览器运行时都是长命服务，唯一的差别是审批端口——壳没有回合，
+ * 弹不出确认卡，因此拿 fail-closed 的 deny 端口（危险 dev 命令一律拒，让人回聊天里走 AI 路径）。
+ *
+ * 返回 null = 装配根认为这条会话此刻没有游戏宿主（没有活跃工程根等）。
+ */
+type DesktopGameStageHostFactory = (input: {
   readonly sessionId: string
-  /** 三态：从未启动 / 正在跑 / 跑过又停了。判据见 ipc 契约的 GameRuntimeStatus。 */
-  readonly status: GameRuntimeStatus
-  readonly running: boolean
-  readonly url: Nullable<string>
-}
+  readonly abortSignal: AbortSignal
+}) => Nullable<BuildDesktopGameToolContextArgs>
+
+/**
+ * 会话作用域执行器 —— **游戏进程起停的必经之路**，装配根注入。
+ *
+ * 工作区命令的 cwd 解析走 `WorkspacePaths.getRootPath()` → `getExecutionRootPath()`，而后者
+ * 读的是 `AsyncLocalStorage`：只有 agent 回合把整轮包在 `runWithSessionContext` 里。游戏的
+ * dev server 却有三种发起方——agent 回合（在域内）、舞台上的启动/停止按钮、以及会话删除 /
+ * 窗口关闭 / mod 停用这类生命周期回调（都不在域内）。缺这一层的后果不是「慢一点」而是
+ * **spawn 之前就抛「当前没有激活的工作区」**，停止那一路更糟：终止命令抛错被吞掉，
+ * dev server 活过应用退出。
+ */
+type DesktopGameSessionScope = <T>(sessionId: string, action: () => T) => T
+
+/**
+ * 舞台运行态就是 IPC 契约本身，不另抄一份形状。
+ *
+ * 抄一份的那一版每加一格（`presented` / `overlayVisible`）就要在两处同步，而 TS 只会在
+ * 最后一个消费点报错——名字留着是为了主进程侧读起来是本域的词。
+ */
+type DesktopGameStageSnapshot = GameRuntimeState
 
 type DesktopGameStageListener = (snapshot: DesktopGameStageSnapshot) => void
 
@@ -228,7 +332,10 @@ type DesktopGameStageListener = (snapshot: DesktopGameStageSnapshot) => void
  * execution ports before each tool lookup.
  */
 class DesktopGameHostContext {
-  public constructor(private current: BuildDesktopGameToolContextArgs) {}
+  public constructor(
+    private current: BuildDesktopGameToolContextArgs,
+    private readonly sessionScope: DesktopGameSessionScope
+  ) {}
 
   public update(next: BuildDesktopGameToolContextArgs): void {
     this.current = next
@@ -236,6 +343,20 @@ class DesktopGameHostContext {
 
   public get(): BuildDesktopGameToolContextArgs {
     return this.current
+  }
+
+  /**
+   * 跑一条工作区命令，**始终带着本会话的作用域**。
+   *
+   * 起停都必须经这里而不是直接摸 `workspace.runCommand`：缓存下来的宿主端口可能是某个
+   * agent 回合装配的（它的 `runCommand` 假定调用发生在那一轮的 ALS 域里），而舞台按钮与
+   * 生命周期回调都在域外。见 {@link DesktopGameSessionScope}。
+   */
+  public runCommand(
+    ...args: Parameters<ToolContext['workspace']['runCommand']>
+  ): ReturnType<ToolContext['workspace']['runCommand']> {
+    const { sessionId, workspace } = this.current
+    return this.sessionScope(sessionId, () => workspace.runCommand(...args))
   }
 }
 
@@ -335,7 +456,7 @@ class DesktopGameManagedProcess implements GameManagedDevProcess {
       name: 'DesktopGameManagedProcess.stop',
     })
     const runTerminate = (terminateCommand: string, signal: AbortSignal) =>
-      this.host.get().workspace.runCommand(
+      this.host.runCommand(
         terminateCommand,
         {
           cwd: this.commandResult.cwd,
@@ -393,7 +514,7 @@ class DesktopGameProcessHost implements GameApprovedProcessHost {
   public async startApproved(
     request: Parameters<GameApprovedProcessHost['startApproved']>[0]
   ): Promise<GameManagedDevProcess> {
-    const { abortSignal, approval, system, workspace } = this.host.get()
+    const { abortSignal, approval, system } = this.host.get()
     if (request.permission !== 'process:exec') {
       throw new AppError('PERMISSION', '游戏运行请求缺少 process:exec 权限身份。')
     }
@@ -417,7 +538,7 @@ class DesktopGameProcessHost implements GameApprovedProcessHost {
       )
     }
 
-    const result = await workspace.runCommand(
+    const result = await this.host.runCommand(
       request.command,
       {
         cwd: request.cwd,
@@ -443,6 +564,8 @@ class DesktopGamePageHost implements GameRuntimePageHost {
   /** 本会话跑过至少一次；只增不减（用于把「从未启动」与「已停止」分开）。 */
   private hasEverRun = false
   private overlayVisible = true
+  /** 页面此刻投在哪块 webview 上；与舞台当前登记的目标一致才算「已接管」。 */
+  private presentedWebContentsId: Nullable<number> = null
   private activeBrowserRuntime: ToolBrowserRuntimeApi | null = null
   private selectionPoll: TimerScope | null = null
   private lastSelectionId: string | null = null
@@ -452,10 +575,24 @@ class DesktopGamePageHost implements GameRuntimePageHost {
     private readonly browserSessionId: string,
     private readonly projectRoot: string,
     private readonly artifactRoot: string,
+    /** 舞台此刻登记的投递目标（一块常驻 `<webview>` 的 webContentsId）；没挂舞台时为 null。 */
+    private readonly resolveStageTarget: () => Nullable<number>,
     private readonly onStateChanged: () => void,
     private readonly onSelectionChanged: (entityId: string | null) => void
   ) {}
 
+  /**
+   * 打开游戏页面。
+   *
+   * ## 顺序判决：**先有容器，再有内容**（这一版修掉的死锁）
+   * `BrowserRuntime` 的会话只由 `presentPage`（登记 renderer 的 webContents）建起来，
+   * 而 `openPage` 只会 `waitForSession` 等它出现、5 秒后超时。上一版反过来：舞台等
+   * `running` 为真才挂 `<webview>`，`running` 又要等 `openPage` 成功——互为前提，
+   * 「启动」永远打不开页面。现在 `<webview>` 是常驻容器，它开机就把自己登记成投递目标，
+   * 这里直接投进去。
+   *
+   * 拿不到目标时**当场说清楚**，不去等一次注定超时的等待：游戏页面在第一阶段只活在舞台里。
+   */
   public async open(input: { readonly url: string; readonly scene: string }): Promise<void> {
     await this.enforcePolicy({
       action: 'navigate.goto',
@@ -466,6 +603,16 @@ class DesktopGamePageHost implements GameRuntimePageHost {
     if (!browserRuntime) {
       throw new AppError('PERMISSION', '当前会话没有注入 BrowserRuntime；游戏页面默认拒绝启动。')
     }
+    if (!browserRuntime.presentPage) {
+      throw new AppError('UNAVAILABLE', '当前 BrowserRuntime 不支持内嵌游戏舞台。')
+    }
+    const target = await this.awaitStageTarget(abortSignal)
+    if (!isNotNull(target)) {
+      throw new AppError(
+        'UNAVAILABLE',
+        '游戏页面需要一块可见的游戏舞台来承载：请把这条会话切到游戏空间、等舞台出现后再启动。'
+      )
+    }
     const url = sanitizeLocalDevUrl(input.url)
     url.searchParams.set('velarosScene', input.scene)
     await prepareDesktopGameArtifactRoot(this.projectRoot, this.artifactRoot)
@@ -473,6 +620,11 @@ class DesktopGamePageHost implements GameRuntimePageHost {
       url: url.toString(),
       workspaceRoot: this.artifactRoot,
     }
+    await browserRuntime.presentPage(this.browserSessionId, context, target, undefined, abortSignal)
+    this.presentedWebContentsId = target
+    // `presentPage` 刻意不按 context 反向纠偏活页面（那会与用户/模型的导航形成振荡），
+    // 于是换幕与重启时页面仍停在上一幕的 URL。这里再按**刚刚构造**的 context 明确导航一次：
+    // 它不是滞后快照，不属于那条振荡路径。
     await browserRuntime.openPage(this.browserSessionId, context, abortSignal)
     await browserRuntime.showPage(this.browserSessionId, context, abortSignal)
     this.activeBrowserRuntime = browserRuntime
@@ -497,6 +649,22 @@ class DesktopGamePageHost implements GameRuntimePageHost {
     throw new AppError('PLATFORM', '游戏页面已打开，但 window.__velarosGame 未在 15 秒内就绪。')
   }
 
+  /**
+   * 等舞台把容器交过来，最多 {@link StageTargetWaitMs}。
+   *
+   * 工具调用可能早于 renderer 挂完 webview（`getWebContentsId()` 要等 `did-attach`），这是
+   * 跨进程的正常时序而不是故障——`BrowserSessionManager.waitForSession` 存在的理由一模一样。
+   * 有界等待把一次竞态换成一次短等；等不到才回那句「需要一块可见的舞台」。
+   */
+  private async awaitStageTarget(abortSignal: AbortSignal): Promise<Nullable<number>> {
+    const deadline = Date.now() + StageTargetWaitMs
+    for (;;) {
+      const target = this.resolveStageTarget()
+      if (isNotNull(target) || Date.now() >= deadline) return target
+      await waitForDelay(50, abortSignal)
+    }
+  }
+
   public async close(): Promise<void> {
     const browserRuntime = this.activeBrowserRuntime ?? this.host.get().browserRuntime
     this.context = null
@@ -504,6 +672,7 @@ class DesktopGamePageHost implements GameRuntimePageHost {
     this.selectionPoll = null
     this.lastSelectionId = null
     this.activeBrowserRuntime = null
+    this.presentedWebContentsId = null
     this.overlayVisible = true
     this.onStateChanged()
     if (browserRuntime) {
@@ -519,20 +688,35 @@ class DesktopGamePageHost implements GameRuntimePageHost {
       status: running ? 'running' : this.hasEverRun ? 'stopped' : 'idle',
       running,
       url: toNullable(this.context?.url),
+      presented:
+        running &&
+        isNotNull(this.presentedWebContentsId) &&
+        this.presentedWebContentsId === this.resolveStageTarget(),
+      overlayVisible: this.overlayVisible,
     }
   }
 
-  public async attach(webContentsId: number): Promise<void> {
+  /**
+   * 舞台把它那块常驻 `<webview>` 交过来。
+   *
+   * 页面还没开时只登记不投递（目标由 {@link open} 取用）；页面在跑时立刻重投——会话切走再
+   * 切回来会换一块新的 webview，这条路径就是把跑着的游戏搬回可见处的那一步。
+   */
+  public async present(webContentsId: number): Promise<void> {
+    if (!this.context) return
     const runtime = this.requireBrowserRuntime()
-    const context = this.requireContext()
     if (!runtime.presentPage) {
       throw new AppError('UNAVAILABLE', '当前 BrowserRuntime 不支持内嵌游戏舞台。')
     }
-    await runtime.presentPage(this.browserSessionId, context, webContentsId, undefined)
+    await runtime.presentPage(this.browserSessionId, this.context, webContentsId, undefined)
+    this.presentedWebContentsId = webContentsId
+    this.onStateChanged()
   }
 
   public async detach(): Promise<void> {
     if (!this.context) return
+    this.presentedWebContentsId = null
+    this.onStateChanged()
     await this.requireBrowserRuntime().hideSession(this.browserSessionId)
   }
 
@@ -545,6 +729,9 @@ class DesktopGamePageHost implements GameRuntimePageHost {
     if (overlay !== this.overlayVisible) {
       await this.evaluate(`window.__velarosGame?.setOverlayVisible(${JSON.stringify(overlay)})`)
       this.overlayVisible = overlay
+      // `game_screenshot overlay:false` 会真的改页面状态；不播这一下，抽屉里的开关就会
+      // 显示成与页面相反的样子，人要来回拨两次才对得上。
+      this.onStateChanged()
     }
     if ((request.waitFrames ?? 0) > 0) {
       await this.evaluate(
@@ -583,10 +770,34 @@ class DesktopGamePageHost implements GameRuntimePageHost {
     const result = await this.evaluate<unknown>(
       `window.__velarosGame?.query(${JSON.stringify(request)})`
     )
-    if (!result || typeof result !== 'object' || !('select' in result)) {
-      throw new AppError('PLATFORM', '游戏运行时 query 没有返回结构化状态；请重启 game_run。')
-    }
+    assertStructuredGamePageResult(result, 'select', 'query')
     return result as Awaited<ReturnType<GameRuntimePageHost['query']>>
+  }
+
+  /**
+   * 舞台调试抽屉的**只读**通道。
+   *
+   * 刻意不走 `capability.toolApi.runtime.query()`：那条路会经 observer 把结果喂进
+   * turn-context，于是人开着抽屉看帧率，模型的下一轮上下文里就会堆满 UI 轮询产物。
+   * 也不吃 agent 的取消信号（`abortSignal` 传 null）——抽屉不属于任何一个回合，
+   * 上一轮被取消不该让界面从此读不出数（`pollSelection` 早就是这么做的）。
+   */
+  public async readForStage(
+    request: Parameters<GameRuntimePageHost['query']>[0]
+  ): Promise<Awaited<ReturnType<GameRuntimePageHost['query']>>> {
+    const result = await this.evaluate<unknown>(
+      `window.__velarosGame?.query(${JSON.stringify(request)})`,
+      null
+    )
+    assertStructuredGamePageResult(result, 'select', 'query')
+    return result as Awaited<ReturnType<GameRuntimePageHost['query']>>
+  }
+
+  /** 舞台的 debug overlay 开关；与 `game_screenshot` 的 overlay 参数共用同一份页面状态。 */
+  public async setOverlayVisibleForStage(visible: boolean): Promise<void> {
+    await this.evaluate(`window.__velarosGame?.setOverlayVisible(${JSON.stringify(visible)})`, null)
+    this.overlayVisible = visible
+    this.onStateChanged()
   }
 
   public async input(
@@ -600,9 +811,7 @@ class DesktopGamePageHost implements GameRuntimePageHost {
     const result = await this.evaluate<unknown>(
       `window.__velarosGame?.input(${JSON.stringify(steps)}, ${JSON.stringify(options ?? {})})`
     )
-    if (!result || typeof result !== 'object' || !('appliedSteps' in result)) {
-      throw new AppError('PLATFORM', '游戏运行时 input 没有返回结构化结果；请重启 game_run。')
-    }
+    assertStructuredGamePageResult(result, 'appliedSteps', 'input')
     return result as Awaited<ReturnType<GameRuntimePageHost['input']>>
   }
 
@@ -756,9 +965,31 @@ export class DesktopGameToolContext {
   private nextCapabilityGeneration = 0
   private isActive: () => boolean = () => true
   private turnContext: GameTurnContextCoordinator | null = null
+  private stageHostFactory: Nullable<DesktopGameStageHostFactory> = null
+  /** 未配置时退化成直通：装配根总会配上，这里只是让单元装配不至于炸。 */
+  private sessionScope: DesktopGameSessionScope = (_sessionId, action) => action()
+  /** 每条会话当前那块常驻舞台 `<webview>`；页面开在它上面。 */
+  private readonly stagePresentations = new Map<string, number>()
+  /** 壳发起的操作各自的取消域：它们不属于任何一个 agent 回合，只在会话销毁时被切断。 */
+  private readonly stageAborts = new Map<string, AbortController>()
 
   public setActivationResolver(resolve: () => boolean): void {
     this.isActive = resolve
+  }
+
+  /**
+   * 装配根注入游戏能力要用的**长命宿主接线**。
+   *
+   * 两格一起给是因为它们是同一件事的两面：壳侧端口让「用户自己点启动」在类型上成立
+   * （见 {@link DesktopGameStageHostFactory}），会话作用域让这些命令真的解析得出工作区根
+   * （见 {@link DesktopGameSessionScope}）。少任何一格，舞台上的起停都会在 spawn 前就死。
+   */
+  public configureHost(input: {
+    readonly stageHostFactory: DesktopGameStageHostFactory
+    readonly sessionScope: DesktopGameSessionScope
+  }): void {
+    this.stageHostFactory = input.stageHostFactory
+    this.sessionScope = input.sessionScope
   }
 
   public setTurnContextCoordinator(coordinator: GameTurnContextCoordinator): void {
@@ -780,8 +1011,7 @@ export class DesktopGameToolContext {
     let resolved = this.resolveGameToolApi(args)
     return createLateBoundGameToolApi(() => {
       // run 内唯一需要复检的档位跃迁：自举 → 就绪。已就绪档不重复读盘。
-      if (this.hasBootstrapBeenSuperseded(args.sessionId))
-        resolved = this.resolveGameToolApi(args)
+      if (this.hasBootstrapBeenSuperseded(args.sessionId)) resolved = this.resolveGameToolApi(args)
       return resolved
     })
   }
@@ -846,7 +1076,7 @@ export class DesktopGameToolContext {
       this.capabilities.delete(args.sessionId)
     }
 
-    const host = new DesktopGameHostContext(args)
+    const host = new DesktopGameHostContext(args, this.sessionScope)
     let capability: GameCapability
     let pageHost: DesktopGamePageHost | undefined
     if (!runtimeEnabled || !isPresent(projectText)) {
@@ -865,6 +1095,7 @@ export class DesktopGameToolContext {
           `${args.sessionId}:game:${capabilityGeneration}`,
           projectRoot,
           join(projectRoot, '.velaros', 'game-runtime'),
+          () => toNullable(this.stagePresentations.get(args.sessionId)),
           () => this.emitStageSnapshot(args.sessionId),
           (entityId) => this.turnContext?.observeSelection(args.sessionId, entityId)
         )
@@ -918,20 +1149,30 @@ export class DesktopGameToolContext {
         status: 'idle',
         running: false,
         url: null,
+        presented: false,
+        overlayVisible: true,
       }
     )
   }
 
+  /**
+   * 舞台登记它那块常驻 `<webview>`。
+   *
+   * **这不是「附着到正在跑的页面」，而是「交出容器」**——所以页面没在跑时它照样成立，
+   * 也必须成立：`game_run` 要拿这块 webview 才建得起 BrowserRuntime 会话（见
+   * {@link DesktopGamePageHost.open}）。上一版在这里要求 pageHost 已存在，于是
+   * 「先有页面才登记容器、先有容器才开得出页面」互为前提，启动键点了永远没反应。
+   */
   public async attachStage(sessionId: string, webContentsId: number): Promise<void> {
     if (!this.isActive()) {
       throw new AppError('PERMISSION', '游戏 mod 未启用，不能挂载游戏舞台。')
     }
-    const pageHost = this.capabilities.get(sessionId)?.pageHost
-    if (!pageHost) throw new AppError('UNAVAILABLE', '游戏尚未运行；请先调用 game_run。')
-    await pageHost.attach(webContentsId)
+    this.stagePresentations.set(sessionId, webContentsId)
+    await this.capabilities.get(sessionId)?.pageHost?.present(webContentsId)
   }
 
   public async detachStage(sessionId: string): Promise<void> {
+    this.stagePresentations.delete(sessionId)
     await this.capabilities.get(sessionId)?.pageHost?.detach()
   }
 
@@ -940,9 +1181,187 @@ export class DesktopGameToolContext {
     return () => this.stageListeners.delete(listener)
   }
 
+  /**
+   * 舞台快照：运行态 + 工程摘要 + **逐条**开跑体检。
+   *
+   * 只回事实，不回文案（措辞归 renderer 的 i18n 表）。`readiness` 不合成 `canRun` 布尔：
+   * 舞台要把「缺哪一环」摊开给人看，合成一个总分就把「为什么不能跑」又变回黑盒了。
+   */
+  public async readStageSnapshot(sessionId: string): Promise<GameStageSnapshot> {
+    const runtime = this.getStageSnapshot(sessionId)
+    const hostArgs = this.buildStageHostArgs(sessionId)
+    const projectRoot = toNullable(hostArgs?.workspace.getRootPath()?.trim())
+    const hasRuntimeHost = this.isActive() && isNotNull(toNullable(hostArgs?.browserRuntime))
+    if (!projectRoot)
+      return {
+        runtime,
+        projectRoot: null,
+        overview: null,
+        readiness: {
+          hasProjectManifest: false,
+          hasEntryScene: false,
+          devCommand: null,
+          hasNodeModules: false,
+          hasRuntimeHost,
+        },
+      }
+
+    const overview = await readDesktopGameProjectOverview(projectRoot)
+    const probe = await probeDesktopGameDevCommand(projectRoot)
+    return {
+      runtime,
+      projectRoot,
+      overview: isNotNull(overview) ? toStageProjectOverview(overview) : null,
+      readiness: {
+        hasProjectManifest: isNotNull(overview),
+        // 这里必须是 isPresent 不是 isNotNull：摘要缺席时 `overview?.entrySceneId` 是 undefined，
+        // 而 isNotNull(undefined) 为真——那会让「连工程都没有」的会话报告「入口场景已声明」。
+        hasEntryScene: isPresent(overview?.entrySceneId),
+        // 与开跑门 `assertDevCommandRunnable` 同一个函数、同一份判词（见其注释）。
+        devCommand: isNotNull(overview)
+          ? resolveGameDevCommandCheck(overview.devCommand, probe)
+          : null,
+        hasNodeModules: probe.hasNodeModules,
+        hasRuntimeHost,
+      },
+    }
+  }
+
+  /** 舞台的「启动 / 重启 / 换幕」；三个按钮同一条真路径，差别只在 `restart` 与 `sceneId`。 */
+  public async runFromStage(
+    sessionId: string,
+    request: { readonly sceneId?: string; readonly restart?: boolean }
+  ): Promise<void> {
+    await this.resolveStageToolApi(sessionId).runtime.run({
+      scene: toOptional(request.sceneId),
+      restart: toOptional(request.restart),
+    })
+  }
+
+  public async stopFromStage(sessionId: string, force: boolean): Promise<void> {
+    await this.resolveStageToolApi(sessionId).runtime.stop(force)
+  }
+
+  /** 舞台截图落在与 `game_screenshot` 完全相同的产物目录，这样人拍的图 AI 直接能读。 */
+  public async screenshotFromStage(sessionId: string): Promise<GameStageScreenshotResult> {
+    const result = await this.resolveStageToolApi(sessionId).runtime.screenshot({ label: 'stage' })
+    return { path: result.path, width: result.width, height: result.height }
+  }
+
+  public async setStageOverlayVisible(sessionId: string, visible: boolean): Promise<void> {
+    await this.requireStagePageHost(sessionId).setOverlayVisibleForStage(visible)
+  }
+
+  /**
+   * 调试抽屉的一次性合读：结构 / 报错 / 性能三格一趟取回。
+   *
+   * 三格各自独立降级——某一格运行时答不上来就留 null / 空表，由界面整格不渲染；
+   * 绝不用 0 或占位数字冒充「未知」。
+   */
+  public async readStageDebugSnapshot(sessionId: string): Promise<GameStageDebugSnapshot> {
+    const pageHost = this.requireStagePageHost(sessionId)
+    const [scene, entities, errors, perf] = await Promise.all([
+      pageHost.readForStage({ select: 'scene' }).catch(() => null),
+      pageHost.readForStage({ select: 'entities', limit: StageDebugEntityLimit }).catch(() => null),
+      pageHost.readForStage({ select: 'errors', limit: StageDebugErrorLimit }).catch(() => null),
+      pageHost.readForStage({ select: 'perf' }).catch(() => null),
+    ])
+    return {
+      sceneId: scene?.select === 'scene' ? scene.scene : null,
+      sceneEntityCount: scene?.select === 'scene' ? scene.entityCount : null,
+      elapsedMs: scene?.select === 'scene' ? Math.round(scene.elapsedMs) : null,
+      entities:
+        entities?.select === 'entities'
+          ? entities.entities.map((entity) => ({
+              id: entity.id,
+              from: toNullable(entity.from),
+              tags: [...entity.tags],
+              componentNames: Object.keys(entity.components).sort(),
+            }))
+          : [],
+      entityTotal: entities?.select === 'entities' ? entities.total : 0,
+      errors:
+        errors?.select === 'errors'
+          ? errors.errors.map((error) => ({
+              signature: error.signature,
+              message: error.message,
+              source: error.source,
+              file: toNullable(error.file),
+              line: toNullable(error.line),
+              count: error.count,
+              lastAt: error.lastAt,
+            }))
+          : [],
+      errorTotal: errors?.select === 'errors' ? errors.total : 0,
+      perf:
+        perf?.select === 'perf'
+          ? {
+              fpsAverage: perf.fps.average,
+              fpsMinimum: perf.fps.minimum,
+              frameMsP50: perf.frameMs.p50,
+              frameMsP95: perf.frameMs.p95,
+              entityCount: perf.entityCount,
+            }
+          : null,
+    }
+  }
+
+  /**
+   * 舞台操作要用的能力端口。
+   *
+   * **活着的 agent 宿主端口不抢**：它带着可取消的信号和能弹确认卡的审批端口，两者都严格
+   * 强于壳能给的那一份；抢过来只会让正在跑的那一轮悄悄降级。只有「压根没装配过」或
+   * 「上一轮的信号已经被取消」时，才用壳自己的长命端口重新装配一份。
+   *
+   * 已知边界：一轮正常结束后它的信号还没被取消（要等下一条消息才 supersede），此时壳操作
+   * 会沿用那份信号——用户紧接着发消息会把在飞的启动一起打断。这是刻意的取舍：反过来抢，
+   * 代价是可能打断正在跑的那一轮，而那更糟。
+   *
+   * **自举档不复用**：模型刚在这一轮里把 `game.project.json` 建出来时，缓存里躺着的是没有
+   * 运行端口的自举档；沿用它会让人点「启动」得到一句「游戏工程不可用」。档位跃迁的复检与
+   * `buildGame` 的门面走同一条重建路径。
+   */
+  private resolveStageToolApi(sessionId: string): ToolGameApi {
+    const cached = this.capabilities.get(sessionId)
+    if (cached && !cached.bootstrap && !cached.host.get().abortSignal.aborted)
+      return cached.capability.toolApi
+    const args = this.buildStageHostArgs(sessionId)
+    if (!args) {
+      throw new AppError('UNAVAILABLE', '当前会话没有游戏工程根，舞台无法接管运行态。')
+    }
+    return this.resolveGameToolApi(args)
+  }
+
+  /** 只读通道要的页面端口：**绝不触发装配**（重建会把正在跑的页面拆掉）。 */
+  private requireStagePageHost(sessionId: string): DesktopGamePageHost {
+    const pageHost = this.capabilities.get(sessionId)?.pageHost
+    if (!pageHost) throw new AppError('UNAVAILABLE', '游戏尚未运行。')
+    return pageHost
+  }
+
+  private buildStageHostArgs(sessionId: string): Nullable<BuildDesktopGameToolContextArgs> {
+    return toNullable(
+      this.stageHostFactory?.({
+        sessionId,
+        abortSignal: this.stageAbortSignal(sessionId),
+      })
+    )
+  }
+
+  private stageAbortSignal(sessionId: string): AbortSignal {
+    const existing = this.stageAborts.get(sessionId)
+    if (existing && !existing.signal.aborted) return existing.signal
+    const controller = new AbortController()
+    this.stageAborts.set(sessionId, controller)
+    return controller.signal
+  }
+
   public async disposeSession(sessionId: string): Promise<void> {
     const cached = this.capabilities.get(sessionId)
     this.capabilities.delete(sessionId)
+    this.stagePresentations.delete(sessionId)
+    this.stageAborts.get(sessionId)?.abort()
+    this.stageAborts.delete(sessionId)
     this.turnContext?.clearSession(sessionId)
     if (cached) await cached.capability.toolApi.runtime.stop(true).catch(() => undefined)
     this.emitStageSnapshot(sessionId)

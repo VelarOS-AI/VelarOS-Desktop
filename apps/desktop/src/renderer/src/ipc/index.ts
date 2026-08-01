@@ -448,6 +448,12 @@ export const rendererIpc = {
       attachGameRuntimePage: (request) => invokeIpc(IpcChannel.Game_AttachRuntimePage, request),
       detachGameRuntimePage: (request) => invokeIpc(IpcChannel.Game_DetachRuntimePage, request),
       onGameRuntimeStateChanged: (listener) => onIpc(IpcChannel.Game_RuntimeStateChanged, listener),
+      getGameStageSnapshot: (request) => invokeIpc(IpcChannel.Game_GetStageSnapshot, request),
+      runGameRuntime: (request) => invokeIpc(IpcChannel.Game_RunRuntime, request),
+      stopGameRuntime: (request) => invokeIpc(IpcChannel.Game_StopRuntime, request),
+      captureGameScreenshot: (request) => invokeIpc(IpcChannel.Game_CaptureScreenshot, request),
+      readGameDebugSnapshot: (request) => invokeIpc(IpcChannel.Game_ReadDebugSnapshot, request),
+      setGameOverlayVisible: (request) => invokeIpc(IpcChannel.Game_SetOverlayVisible, request),
     },
     getSystemOverview: (sessionId) => invokeIpc(IpcChannel.System_GetOverview, { sessionId }),
     listProjectDirectory: (request) =>

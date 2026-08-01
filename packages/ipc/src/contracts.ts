@@ -263,6 +263,12 @@ import type {
   GameRuntimeSessionRequest,
   GameRuntimeState,
   GameRuntimeStateChangedEvent,
+  GameStageDebugSnapshot,
+  GameStageOverlayRequest,
+  GameStageRunRequest,
+  GameStageScreenshotResult,
+  GameStageSnapshot,
+  GameStageStopRequest,
 } from './desktopGameContracts'
 import type {
   ExternalAgentBridgeDeviceRequest,
@@ -546,6 +552,21 @@ export type IpcRequestContracts = {
     GameRuntimeSessionRequest,
     Result<GameRuntimeState>
   >
+  [IpcChannel.Game_GetStageSnapshot]: IpcRequestContract<
+    GameRuntimeSessionRequest,
+    Result<GameStageSnapshot>
+  >
+  [IpcChannel.Game_RunRuntime]: IpcRequestContract<GameStageRunRequest, Result<GameStageSnapshot>>
+  [IpcChannel.Game_StopRuntime]: IpcRequestContract<GameStageStopRequest, Result<GameStageSnapshot>>
+  [IpcChannel.Game_CaptureScreenshot]: IpcRequestContract<
+    GameRuntimeSessionRequest,
+    Result<GameStageScreenshotResult>
+  >
+  [IpcChannel.Game_ReadDebugSnapshot]: IpcRequestContract<
+    GameRuntimeSessionRequest,
+    Result<GameStageDebugSnapshot>
+  >
+  [IpcChannel.Game_SetOverlayVisible]: IpcRequestContract<GameStageOverlayRequest, Result<void>>
 
   [IpcChannel.Chat_Send]: IpcRequestContract<DesktopChatSendRequest, void>
   [IpcChannel.Chat_HookBridgeReady]: IpcRequestContract<void, void>

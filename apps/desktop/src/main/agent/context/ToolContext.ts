@@ -43,7 +43,13 @@ import type { MemoryStoreBackend } from '@velaros-ai/memory/backend'
 import type { KnowledgeDomain, KnowledgeSearchResult } from '@velaros-ai/memory/knowledge'
 import type { WorkspaceVerificationPlan } from '@velaros-ai/workspace'
 
-import { type PermissionConfirmationMode } from '@velaros/ipc'
+import {
+  type GameRuntimeState,
+  type GameStageDebugSnapshot,
+  type GameStageScreenshotResult,
+  type GameStageSnapshot,
+  type PermissionConfirmationMode,
+} from '@velaros/ipc'
 
 import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { resolveWorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
@@ -78,7 +84,7 @@ import type { AgentRoleResolution } from '../AgentRoleEngine'
 
 import { BrowserToolContext } from './BrowserTools'
 import { ComputerToolContext } from './ComputerTools'
-import { type DesktopGameStageSnapshot, DesktopGameToolContext } from './GameTools'
+import { DesktopGameToolContext } from './GameTools'
 import { SystemToolContext } from './SystemTools'
 import { resolveUnattendedConfirmationRejection } from './UnattendedToolPolicy'
 import { WorkspaceToolContext } from './WorkspaceTools'
@@ -285,8 +291,42 @@ class ToolContextBuilder {
     this.gameContextHelper.setTurnContextCoordinator(input.turnContext)
   }
 
-  public getGameStageSnapshot(sessionId: string): DesktopGameStageSnapshot {
+  /** 装配根注入游戏能力的长命宿主接线；没有它，舞台上的运行控制只能等 agent 先跑一轮。 */
+  public configureGameHost(
+    input: Parameters<DesktopGameToolContext['configureHost']>[0]
+  ): void {
+    this.gameContextHelper.configureHost(input)
+  }
+
+  public getGameStageSnapshot(sessionId: string): GameRuntimeState {
     return this.gameContextHelper.getStageSnapshot(sessionId)
+  }
+
+  public readGameStageSnapshot(sessionId: string): Promise<GameStageSnapshot> {
+    return this.gameContextHelper.readStageSnapshot(sessionId)
+  }
+
+  public runGameFromStage(
+    sessionId: string,
+    request: { readonly sceneId?: string; readonly restart?: boolean }
+  ): Promise<void> {
+    return this.gameContextHelper.runFromStage(sessionId, request)
+  }
+
+  public stopGameFromStage(sessionId: string, force: boolean): Promise<void> {
+    return this.gameContextHelper.stopFromStage(sessionId, force)
+  }
+
+  public captureGameStageScreenshot(sessionId: string): Promise<GameStageScreenshotResult> {
+    return this.gameContextHelper.screenshotFromStage(sessionId)
+  }
+
+  public readGameStageDebugSnapshot(sessionId: string): Promise<GameStageDebugSnapshot> {
+    return this.gameContextHelper.readStageDebugSnapshot(sessionId)
+  }
+
+  public setGameStageOverlayVisible(sessionId: string, visible: boolean): Promise<void> {
+    return this.gameContextHelper.setStageOverlayVisible(sessionId, visible)
   }
 
   public attachGameStage(sessionId: string, webContentsId: number): Promise<void> {
@@ -297,7 +337,7 @@ class ToolContextBuilder {
     return this.gameContextHelper.detachStage(sessionId)
   }
 
-  public subscribeGameStage(listener: (snapshot: DesktopGameStageSnapshot) => void): () => void {
+  public subscribeGameStage(listener: (snapshot: GameRuntimeState) => void): () => void {
     return this.gameContextHelper.subscribeStage(listener)
   }
 

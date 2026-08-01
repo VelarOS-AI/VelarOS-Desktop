@@ -21,6 +21,8 @@ import {
   type GameManifestDocumentChange,
   type GameManifestDocumentStore,
   GameProjectFileName,
+  type GameProjectOverview,
+  summarizeGameProject,
 } from '@velaros-ai/game/composition'
 
 const MaxManifestBytes = 5 * 1024 * 1024
@@ -213,10 +215,9 @@ class DesktopGameManifestDocumentStore implements GameManifestDocumentStore {
     } catch (error) {
       for (const entry of applied.reverse()) {
         // 回滚方向按 prepare 期记录的前态决定：创建档删掉，覆盖档还原原文。
-        const rollback =
-          isNull(entry.previousText)
-            ? rm(entry.absolutePath, { force: true })
-            : this.atomicRestore(entry.absolutePath, entry.previousText)
+        const rollback = isNull(entry.previousText)
+          ? rm(entry.absolutePath, { force: true })
+          : this.atomicRestore(entry.absolutePath, entry.previousText)
         await rollback.catch(() => undefined)
       }
       throw error
@@ -269,10 +270,7 @@ class DesktopGameManifestDocumentStore implements GameManifestDocumentStore {
       }
       const metadata = await lstat(current)
       if (!metadata.isDirectory() || metadata.isSymbolicLink()) {
-        throw new AppError(
-          'PERMISSION',
-          `游戏清单目录不得经过符号链接或非目录路径：${projectPath}`
-        )
+        throw new AppError('PERMISSION', `游戏清单目录不得经过符号链接或非目录路径：${projectPath}`)
       }
     }
     await this.assertPathAbsent(candidate, projectPath)
@@ -373,6 +371,33 @@ function loadDesktopGameProjectSource(
     projectFile,
     projectText,
     documents: new DesktopGameManifestDocumentStore(projectRoot),
+  }
+}
+
+/**
+ * 读一份**只读**工程摘要给舞台用。
+ *
+ * 领域解析全在 `@velaros-ai/game` 里（薄壳可拆铁律：壳只做端口适配，不复制 schema 知识），
+ * 这里只负责「把工程根上的文本捞出来」。任何一步读不通都回 null——舞台据此说
+ * 「这个目录还不是可读的游戏工程」，而不是渲染半份编出来的摘要。
+ */
+async function readDesktopGameProjectOverview(
+  projectRoot: string
+): Promise<Nullable<GameProjectOverview>> {
+  let source: Nullable<DesktopGameProjectSource>
+  try {
+    source = loadDesktopGameProjectSource(projectRoot)
+  } catch {
+    // arch-guard:silent-catch-ok 工程根不可解析等价于「没有可读工程」，由调用方 fail-closed。
+    return null
+  }
+  if (!source || source.status !== 'ready') return null
+  try {
+    const sceneDocuments = await source.documents.listManifests()
+    return summarizeGameProject({ projectText: source.projectText, sceneDocuments })
+  } catch {
+    // arch-guard:silent-catch-ok 清单扫描越界/读失败同样按「摘要不可得」处理。
+    return null
   }
 }
 
@@ -493,5 +518,6 @@ export {
   prepareDesktopGameArtifactRoot,
   probeDesktopGameDevCommand,
   readDesktopGameLogTail,
+  readDesktopGameProjectOverview,
 }
-export type { DesktopGameProjectSource }
+export type { DesktopGameDevCommandProbe, DesktopGameProjectSource }

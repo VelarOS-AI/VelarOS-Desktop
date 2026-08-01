@@ -555,6 +555,66 @@ registry，DSL→CardKit 的纯映射在同目录 `T1CardRenderer.tsx`。
 > `space:'game' + workspaceRoot` 创建/切换成员；G8 仍从工程清单读取端口。按真机纪律，本批只做语法/
 > lint 静态自检，不启动 app、不执行电池；首跑仍等用户发起。
 
+#### 6.2.1 舞台界面重构（2026-08-01，用户裁决后落地）
+
+V1 首版舞台是一条说明栏 +一块占满的纯黑矩形 + 一句「调用 game_run 启动预览」。用户真机验收判词：
+**「人什么都看不到，也什么都不能做」，与「人只留 debug 可视化」的定调正好反了**。本批重做，
+四条结论进本文（推翻处已标明）：
+
+1. **舞台不再是纯呈现层，它有自己的驱动面**。新增六条 IPC（`Game_GetStageSnapshot` /
+   `Game_RunRuntime` / `Game_StopRuntime` / `Game_CaptureScreenshot` / `Game_ReadDebugSnapshot` /
+   `Game_SetOverlayVisible`），全部落到**同一个** `DesktopGameToolContext` 能力对象——壳与
+   `game_*` 工具共用一份运行态（§6.2 第 4 条「不要壳和工具各起一份」在此兑现，没有第二条链路）。
+2. **壳侧宿主端口工厂**（`ToolContextBuilder.configureGameHost`，装配在
+   `apps/desktop/src/main/execution/Runtime.ts`）：能力对象此前只在 agent 回合里装配，于是
+   「用户自己点启动」在类型上就不可能，应用重启后更是整份丢失。工厂用长命服务
+   （`workspaceRootService` / `workspaceDomainService` / `browserRuntime`）凑出一份合法宿主，
+   审批端口取 fail-closed 的 `defaultDenyApprovalPort`——**壳没有回合，弹不出确认卡，危险 dev
+   命令一律拒**，人再回聊天里让 AI 带确认卡跑。为此
+   `BuildDesktopGameToolContextArgs.system/workspace` 收窄成 `Pick`（游戏侧只用三格）。
+   取舍：活着的 agent 宿主端口不抢（它可取消、能弹卡），只有它不在或信号已取消时才用壳端口重装。
+3. **诚实优先于可点**。舞台按 §8.3 的产品缺口逐条体检（工程清单 / 要开的那一幕 / dev 命令 /
+   node_modules / 运行端口），**全绿才出现「启动」键**；不全绿就摊开缺什么并说清
+   这一版为什么跑不起来。缺席不用占位数字表达——调试抽屉里运行时答不上来的格整格不渲染。
+4. **main 只送事实，renderer 只管措辞**。`GameStageReadiness` 全是布尔与判词 id，没有一句成品
+   文案；体检行 → i18n 键的映射在 `features/game/gameStageReadiness.ts` 一处，工具条与空态共用
+   同一判据（两处各判一次必然出现「清单说都通过、按钮却不出现」）。
+> 跨仓一处：`@velaros-ai/game` 新增 `summarizeGameProject`（core/overview.ts，经 composition 转出），
+> 工程摘要的领域解析留在包里，壳只负责把文本捞出来——薄壳可拆铁律不破。`bun run dev` / `5173`
+> 两个缺省值同时收进 `GameDefaultDevCommand` / `GameDefaultDevPort`，运行时与摘要共用一份，
+> 界面说的与真跑的不会分叉。
+
+##### 对抗终验的四条修正（同日，落地即成新判决）
+
+上一批的布局与信息层级判决全部保留；被推翻的只有「按了没用」和「说了不算」的实现：
+
+1. **`<webview>` 是常驻容器，不是运行态的产物**（P0 死锁）。上一版只在 `runtime.running` 为真时
+   挂 `<webview>`，而 `running` 只有等页面开出来才为真；页面又只能开在一块**已经登记给主进程的**
+   webview 上（`BrowserRuntime` 的会话由 `presentPage` → `attachWebContents` 建立，`openPage`
+   只 `waitForSession` 等它出现，5 秒后超时）。互为前提 = 启动键点了永远没画面。修法：容器先在场，
+   一挂载就经 `Game_AttachRuntimePage` 把自己登记成**投递目标**（与运行态无关，页面没跑也成立），
+   `DesktopGamePageHost.open()` 先 `presentPage` 投进去、再按刚构造的 context `openPage` 导航
+   （`presentPage` 刻意不纠偏活页面，缺这一步换幕/重启会停在上一幕）。空态改成盖在容器上的一层。
+   **拿不到目标就当场失败**并说清原因，不去等一次注定超时的等待——第一阶段游戏页面只活在舞台里，
+   会话不在前台时 `game_run`（含 `game_screenshot`/`query`/`input`）不可用，这与浏览器空间的
+   webview 语义一致，是形态本身的边界不是缺陷。
+2. **游戏进程命令必须带会话作用域**（P0）。工作区命令的 cwd 解析走 `AsyncLocalStorage`，而只有
+   agent 回合把整轮包进 `runWithSessionContext`。舞台按钮、会话删除、窗口关闭、mod 停用全在域外，
+   于是 spawn 之前就抛「当前没有激活的工作区」，停止那一路更会把终止命令的异常吞掉、让 dev server
+   活过应用退出。修法不放在 IPC 适配器（那只盖得住舞台一条入口），而是让 `DesktopGameHostContext`
+   自己拥有 `runCommand`：起停两处都经它，作用域由装配根注入（已在域内则不重进——`runWithSessionContext`
+   会重置 `agentSurfaceId`）。
+3. **体检不许比运行门更严**（P2）。dev 命令那一档的判词收成一个闭集 `GameStageDevCommandCheck`，
+   由 `resolveGameDevCommandCheck` 一处产出：开跑门 `assertDevCommandRunnable` 与舞台体检读同一个
+   返回值。上一版舞台自己判「必须有 package.json」，工程写 `python3 -m http.server` 时启动键被
+   永久藏起来，而同一条命令走 `game_run` 照常 spawn。入口场景那一行同理改判**这次要开的那一幕**
+   （用户在工具条选的优先，否则工程入口）——运行门拿的就是这一格。
+4. **三条 P3 一起清**：`presented` 进 `GameRuntimeState`，「正在接管游戏页面…」第一次成为可达状态
+   （会话切走再切回来时页面在跑、新 webview 尚未投入）；三条提示条摞成一列、各自单独关闭
+   （上一版同一个绝对定位叠成一团且一次点击全清）；调试抽屉的报错一节补上 `errorTotal` 越界说明，
+   与实体一节同一套诚实标准。叠加层开关不再留本地态，真值随 `GameRuntimeState.overlayVisible`
+   从页面回来（`game_screenshot overlay:false` 与每次 `open()` 复位都会播报）。
+
 ### 6.3 V2：Cloud（里程碑级）
 
 托管发布（游戏 = 一个可分享 URL）/ 云资产生成插件 / 模板与 remix 市场。三项都是**收费面**
