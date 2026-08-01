@@ -81,8 +81,10 @@ export interface GameStageProjectOverview {
   /** 工程声明了、但清单读不出来的场景路径（缺席 / 坏 JSON / 不合 schema）。 */
   readonly unreadableScenePaths: readonly string[]
   readonly prefabCount: number
-  readonly devCommand: string
-  readonly devPort: number
+  /** 工程**声明**的启动命令；null = 走宿主内置静态服务（缺省）。 */
+  readonly devCommand: Nullable<string>
+  /** 声明的端口；内置服务用内核分配的临时端口，开跑前没有这个数字，故为 null。 */
+  readonly devPort: Nullable<number>
 }
 
 /**
@@ -94,6 +96,14 @@ export interface GameStageProjectOverview {
  * 判词收成一个闭集，就再也分叉不了——放行档与拦截档由 main 一处判定，界面只负责措辞。
  */
 export type GameStageDevCommandCheck =
+  /**
+   * 工程没声明 `dev.server.command` → 走宿主内置静态服务（2026-08-01 起的**缺省**）。
+   *
+   * 这一档是本轮新增的第一格，也是最常见的那一格：工程只出清单、不带 `package.json`，
+   * 宿主自己起一份自带运行时的 loopback 静态服务。它永远放行——没有命令可跑，就没有
+   * 「命令跑不起来」这回事。
+   */
+  | { readonly kind: 'builtin-host' }
   /** 不是「包管理器 run 脚本」形态，没有脚本可查：放行。 */
   | { readonly kind: 'not-package-script' }
   /** package.json 在，但脚本表读不出来（坏 JSON / 没有 scripts）：放行，只提醒。 */
@@ -134,7 +144,14 @@ export interface GameStageReadiness {
   readonly hasEntryScene: boolean
   /** 工程摘要读不出来（连启动命令都不知道）时为 null，此时没有这一行可渲染。 */
   readonly devCommand: Nullable<GameStageDevCommandCheck>
-  readonly hasNodeModules: boolean
+  /**
+   * 工程根有没有 `node_modules`；**走内置静态服务时为 null**（整行不渲染）。
+   *
+   * 缺省换成内置服务之后，绝大多数工程根本不该有 `node_modules`——留一行永远黄的
+   * 「还没装依赖」是在说一件与这次启动无关的事，而「缺席就整格不渲染」是本舞台已经
+   * 定过的诚实标准（调试抽屉那几格同理）。只有工程自己声明了包管理器脚本时它才有意义。
+   */
+  readonly hasNodeModules: Nullable<boolean>
   /**
    * 宿主此刻能不能给这条会话装配出游戏运行端口。
    *

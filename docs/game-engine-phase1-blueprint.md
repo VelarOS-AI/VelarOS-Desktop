@@ -39,14 +39,14 @@ cd /Users/mac/WebstormProjects/VelarOS-Desktop && bun run check
 # Platform 仓全量门（build + typecheck + lint + test + check:gates，含四道 ui 门）
 cd /Users/mac/WebstormProjects/VelarOS-Platform && bun run check
 
-# 真机跑分练习场：只读 tools/agent-lab/README.md 与 suites.mjs 了解形态即可。
-# **电池不要自行起跑**——起 app、friction、journey-game 均由用户侧发起（门禁须当场获批）。
+# 真机跑分练习场：只读 docs/agent-lab.md 与 dev/agent-lab/Catalog.ts 了解形态即可。
+# **旅程不要自行起跑**——起 app、friction、game 套件均由用户侧发起（门禁须当场获批）。
 ```
 
 check 基线先摸清再动手：`bun run check` 现在应当是绿的。`friction` 门是三大空间连续旅程
-（`tools/agent-lab/suites.mjs:12-16` → `batteries/journey-project.mjs` /
-`journey-system.mjs` / `journey-browser.mjs`），`quick` = `['friction','chaos']`
-（`suites.mjs:70`）——这些电池的**运行**归用户侧掌握；你的职责是把 journey-game **写出来**（V0-7）。
+（`dev/agent-lab/Catalog.ts` 的 `DesktopSuites.friction` → `desktop-project-evolution` /
+`desktop-system-day` / `desktop-browser-research`）——这些旅程的**运行**归用户侧掌握；
+你的职责是把 `desktop-game-loop` **写出来**（V0-7）。
 
 ### 实现者能动性 mandate
 
@@ -77,8 +77,8 @@ GDScript、跑游戏、读运行时报错、自我修复），并且**绑死 God
 它是靠开着带显示的实例硬撑的。我们的差异化不在引擎功能面（那注定输），而在**闭环观测基建已经是
 现成资产**：游戏跑在 web 运行时里，对 agent 而言「就是另一个页面」——截图、console/报错采集、
 输入注入、DOM/状态查询、每回合上下文注入、agent-lab 真机跑分与 hooks 自驱，全部是 VelarOS 已经在
-生产里跑的肌肉（`../VelarOS-Platform/packages/browser` 的 CDP 引擎四层 + `tools/agent-lab/`
-旅程电池 + `apps/desktop/src/main/chat/turncontext/FanIn.ts` 的每回合上下文扇入），任何独立引擎
+生产里跑的肌肉（`../VelarOS-Platform/packages/browser` 的 CDP 引擎四层 + `@velaros-ai/agent-lab`
+连续旅程 + `apps/desktop/src/main/chat/turncontext/FanIn.ts` 的每回合上下文扇入），任何独立引擎
 创业公司都没有这套东西，而任何引擎大厂都不会把产品做成「人退到验收位」。
 
 ---
@@ -219,7 +219,7 @@ Desktop 里；这是有意识的取舍，不是遗漏。
 | **看**   | `game_screenshot`（画面）+ `game_query_state`（场景/实体运行态）+ `game.runtime-errors` turn-context 源（报错自动进下一轮上下文，模型不用主动问） | `game-runtime` + `FanIn`              |
 | **修**   | 模型读到报错与截图后再走「写」                                                                                                                    | 循环闭合                              |
 | **玩**   | `game_input`（注入按键/指针，验证玩法真的能玩）                                                                                                   | `game-runtime`                        |
-| **验收** | `journey-game` 旅程电池（见 §7）；结构化结果由调用方/电池判定，不增加 `game_assert`，不扩 query 的读取语义                                        | `tools/agent-lab/`                    |
+| **验收** | `desktop-game-loop` 连续旅程（见 §7）；结构化结果由调用方/判据判定，不增加 `game_assert`，不扩 query 的读取语义                                   | `dev/agent-lab/`                      |
 
 turn-context 三源（定案 7）走既有单一扇入点：main 侧 `ChatTurnContextFanIn`
 （`apps/desktop/src/main/chat/turncontext/FanIn.ts`：`register(source)`:34 / `peek`:40 纯内存 /
@@ -478,7 +478,7 @@ registry，DSL→CardKit 的纯映射在同目录 `T1CardRenderer.tsx`。
 | V0-4 | `game-tools`：`game_*` 六件套 + 参数 schema（宽容原语）+ 结构化有界结果；大结果复用 Kernel 通用 payload paging。详见 [game-tools-v0.md](./game-tools-v0.md)                                                                                                                                                                                                                                                                                                | Platform            | V0-2（与 V0-3 可并行，只依赖 core 契约） | 同上                                                                                        |
 | V0-5 | `game-composition` 门面：runtime + tools 装成可注入能力模块                                                                                                                                                                                                                                                                                                                                                                                                | Platform            | V0-3、V0-4                               | 同上                                                                                        |
 | V0-6 | Desktop 接线：装配根注册能力模块 + 工具类别/工具名映射（`DesktopToolCategories`、`ToolCollections.ts`），**壳与空间零改动**，工具先挂在 system/project 空间可用；落地前必须先发布 `@velaros-ai/game` 并把 Desktop 锁文件固定到该正式包                                                                                                                                                                                                                     | Desktop             | V0-5                                     | `bun run check`（Desktop）                                                                  |
-| V0-7 | `journey-game` 旅程电池：`tools/agent-lab/batteries/journey-game.mjs` + 挂进 `tools/agent-lab/suites.mjs`（常设独立套件，不进 `friction`）                                                                                                                                                                                                                                                                                                                 | Desktop（infra 簇） | V0-6                                     | 编写完成 + 静态自检（结构照抄 `journey-browser.mjs`）；**真机起跑由用户侧发起，不自行运行** |
+| V0-7 | `desktop-game-loop` 连续旅程：`dev/agent-lab/Catalog.ts` + 挂进 `DesktopSuites.game`（常设独立套件，不进 `friction`）                                                                                                                                                                                                                                                                                                                 | Desktop（infra 簇） | V0-6                                     | 编写完成 + `bun scripts/agent-lab/check.mjs` 契约门（结构照抄 `desktop-browser-research`）；**真机起跑由用户侧发起，不自行运行** |
 
 顺序：**V0-0 → V0-1 → V0-2 → （V0-3 ∥ V0-4）→ V0-5 → V0-6 → V0-7**。V0-2 是关键路径上的单点，先把 schema
 钉死再动运行时与工具，否则两边同时改契约。
@@ -692,14 +692,14 @@ check:gates`；`check:gates` 里与本项目相关的四道 ui 门是
 
 ### 7.1 形态铁律
 
-`tools/agent-lab/` 的测试形态是**同一会话持续推进一个任务的连续旅程**——像真实用户那样一轮接一轮
+agent-lab 的测试形态是**同一会话持续推进一个任务的连续旅程**——像真实用户那样一轮接一轮
 压同一个会话。**不写散装单测、不写逐案例开会话的探针**（声明式 scenarios 层已整体退役）。韧性、
 执行模式、派发等断言一律编排成旅程中的**轮次**。仓库不设单测层，质量门只有两层：`bun run check`
 链 + agent-lab 真机跑分。
 
-落地：`tools/agent-lab/batteries/journey-game.mjs`，挂进 `tools/agent-lab/suites.mjs`
-（现役 `friction` 的三条旅程 `journey-project.mjs`/`journey-system.mjs`/`journey-browser.mjs`
-是抄形对象）。每块电池跑完自动过 `inspect.mjs` 全量异常扫描 + 落 `scoreboard.mjs` 评分卡账本。
+落地：`dev/agent-lab/Catalog.ts` 里新增 `desktop-game-loop`，挂进 `DesktopSuites.game`
+（现役 `friction` 的三条旅程 `desktop-project-evolution`/`desktop-system-day`/`desktop-browser-research`
+是抄形对象）。每条旅程末 leg 由 `desktop-storage-integrity` 判据跑全量异常扫描，统计归约在包内。
 
 ### 7.2 黄金旅程
 
@@ -726,7 +726,7 @@ V1 落地后再把 G7 升级为真实点选 → selection delta/chip → 后续�
 
 ### 7.3 测完清理
 
-测试会话垃圾用 `bun tools/agent-lab/clean.mjs --apply` 清（**需先停 app**）。测完立刻清，别攒。
+测试会话垃圾用 `bun run agent-lab clean --apply` 清（**需先停 app**）。测完立刻清，别攒。
 
 ---
 
@@ -770,10 +770,14 @@ V1 落地后再把 G7 升级为真实点选 → selection delta/chip → 后续�
   截图参数误传 URL 对象），修正为跨帧 key hold 与文件路径字符串后通过；没有用降级或放宽断言
   掩盖运行时失败。
 
-### 8.3 登记的缺口：工程骨架 + 运行时投递（2026-08 第六轮调查结论）
+### 8.3 已结清的缺口：工程骨架 + 运行时投递（第六轮登记 → 2026-08-01 兑现）
+
+> **状态：已结清。** 下面这一节保留原样是因为它是**判决的来由**（三条事实、两个待拍板的产品
+> 决策），不是待办。产品负责人 2026-08-01 拍板：**宿主起一份自带运行时的静态服务，工程只出
+> 清单，连 `package.json` 都不要**。落地记录接在本节末尾的「§8.3.1 兑现」。
 
 **结论一句**：`game_scene_edit` 建出来的是**清单**，不是可运行的 web 工程；
-「空目录 → 建工程 → `game_run` 起画面」这条验收线目前断在这一步，**这是产品缺口，不是 bug**。
+「空目录 → 建工程 → `game_run` 起画面」这条验收线曾断在这一步，**这是产品缺口，不是 bug**。
 
 调查到的三条事实（别再重新证明）：
 
@@ -794,8 +798,63 @@ V1 落地后再把 G7 升级为真实点选 → selection delta/chip → 后续�
   还是宿主起一个自带运行时的静态服务（工程只出清单，连 `package.json` 都不要）？
   第三条最省事，也最贴合「清单是数据」的定位，但它会让「工程能脱离 VelarOS 独立跑」这条性质消失。
 
-本轮只兑现「不让它以一次 60 秒静默超时的形态出现」：开跑前体检 + 进程退出即判 + 终态判别联合 +
+第六轮只兑现「不让它以一次 60 秒静默超时的形态出现」：开跑前体检 + 进程退出即判 + 终态判别联合 +
 错误正文带启动日志末尾。细则见 [game-tools-v0.md](./game-tools-v0.md) §2.2。
+
+#### 8.3.1 兑现：宿主内置静态服务（2026-08-01，落地即成新判决）
+
+**缺省从「一条命令」改成「一条运行路径」。** `game.project.json` 没写 `dev.server.command` 时，
+宿主在**本进程内**起一份绑 loopback、用临时端口的静态服务，把「自带运行时的页面 + 已解析好的
+清单」送给 webview；工程根因此**不需要 `package.json`、不需要装依赖、不需要联网**。
+声明了 `dev.server.command` 的工程走它自己那条路，一个字都没动——**内置服务是缺省，不是唯一**
+（`python3 -m http.server` / `npx vite` / `./scripts/dev.sh` 这些形态仍是长期支持的一等公民）。
+
+三条产品理由（已定，不再讨论）：极简定调容不下「画个绿方块之前先装一分钟依赖」；
+「声明式清单须渲染器无关」意味着清单是纯数据，工程里不该有 `package.json` 这种宿主耦合物；
+零安装 = 零网络 = 空目录到出画面是秒级，这才配得上「同一条消息里建完就跑」。
+
+落地的六个面：
+
+1. **运行时怎么到页面上**：`packages/game/src/runtime/browser-entry.ts` 由
+   `bun build --target=browser` 单独打成 `dist/browser/page.js`（含 phaser，约 1.7 MB），
+   构建期再发一份成普通 ESM 模块 `dist/browser/page-source.js`（导出全文字符串，
+   `scripts/emitBrowserPageSource.mjs`）。Desktop 主进程 `import { GameBrowserPageScript }
+   from '@velaros-ai/game/browser/page-source'`，两条主进程工具链（electron-vite 与
+   `scripts/dev/devFast.mjs` 的 esbuild）都只是在解析一个平常的 import。
+   **phaser 内置不下载**：1.7 MB 与 codegraph / markitdown 那种按需下载差两个数量级，
+   而「零网络」正是本判决的产品前提，把运行时挪到网络上等于自己拆掉它。
+2. **清单怎么到页面上**：页面向 `/__velaros/boot.json?velarosScene=<id>` 取一份**已经在宿主侧
+   解析完**的负载（工程 + 该幕的解析结果 + 资产清单 + 玩法脚本 URL 表）。解析留在宿主是为了让
+   错误正文经工具通道直接回到模型手里，而不是变成页面里一句谁也读不到的话。
+   **热更不是本批验收线**，但形态没堵死：每次 boot 都重新读盘，页面重载即取到新清单；
+   将来加一条 SSE 播「清单变了」即可，负载形状与解析责任都不用动。
+3. **安全**：`listen(0, '127.0.0.1')`；路由是闭集（首页 / 运行时脚本 / boot 负载 / favicon 204），
+   文件只回送**上一次 boot 按清单声明过的**资产与玩法脚本，且请求路径必须与那张表的键逐字相等
+   （不做路径 join，路径穿越在结构上不可能）；`Host` 头必须是本机（挡 DNS rebinding）；
+   只认 GET/HEAD；只回闭集内的内容类型。根内确认与符号链接拒绝仍在 Desktop 侧
+   （`createDesktopGameFileReader`），两侧各收窄一次。
+4. **体检与运行门仍是同一个产地**：`resolveGameDevCommandCheck`（`GameTools.ts`）多一档
+   `builtin-host` 并且永远放行——没有命令可跑就没有「命令跑不起来」。开跑门
+   `assertDevCommandRunnable` 与舞台体检读的还是同一个返回值，界面侧一处都没有再判。
+   `node_modules` 那一行改成 `Nullable<boolean>`：走内置服务时整行不渲染（缺席不用占位表达）。
+5. **自举时不落任何额外文件**：这条判决的直接推论是**骨架就是清单本身**。`game_scene_edit`
+   继续只写 `game.project.json` / 场景 / prefab / 资产清单，四条不变量一条没动——尤其
+   I1「报告与磁盘逐字对应」之所以还成立，正是因为**没有新增任何未被报告的写入**。
+6. **生命周期**：服务是一份 `GameManagedDevProcess`，与「工程自带 dev server」共用
+   `GameDevServerController` 的起停（`game_stop` / 会话删除 / 窗口关闭 / mod 停用 / 能力重建）。
+   它**不可能活过应用退出**，而且是结构上不可能：进程内的 `Server` + `unref()`，
+   不需要任何终止命令，也就没有「终止命令抛错被吞掉」那个洞。
+
+**eject 接缝（本批只留设计与文档，不实现）**：承认的代价是「工程能脱离 VelarOS 独立跑」
+这条性质在第一阶段消失。保住它的口子是两个显式注入点——页面骨架 `renderIndexHtml` 与运行时
+字节 `GameBuiltinDevServerOptions.pageScript`。将来的 `game_eject` 把这两样连同一份
+`package.json` 落到工程里，再给工程写上 `dev.server.command`，**运行门那一侧一个字都不用改**
+（声明了命令就走命令）。它天然满足 I1：eject 是一次普通的多文件写入，逐条报告即可。
+
+**已知边界（写实，不藏）**：内置服务**不转译**。玩法脚本只直送浏览器可 import 的 ESM
+（`.js` / `.mjs`）；工程声明 `.ts` 脚本时走 `scriptIssues` 如实说清并给出两条出路
+（改写成 ESM，或声明自己的 `dev.server.command`）。宿主里放一个编译器就把「零安装」这条
+产品判据还回去了。
 
 ---
 
@@ -811,4 +870,4 @@ V1 落地后再把 G7 升级为真实点选 → selection delta/chip → 后续�
 | [spaces-composable-dispatch.md](./spaces-composable-dispatch.md) | 空间分派查表化会师记录与接入清单                                                                                      |
 | [game-scene-manifest-v0.md](./game-scene-manifest-v0.md)         | 场景清单 schema v0 逐字段定义                                                                                         |
 | [game-tools-v0.md](./game-tools-v0.md)                           | `game_*` 六件套逐工具契约                                                                                             |
-| `tools/agent-lab/README.md`                                      | 跑分练习场：套件、三层暴露面、形态铁律                                                                                |
+| [agent-lab.md](./agent-lab.md)                                   | 跑分练习场：套件、执行体、清扫、形态铁律                                                                              |

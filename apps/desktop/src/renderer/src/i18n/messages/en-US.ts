@@ -820,7 +820,7 @@ export const enUSMessages = {
     gameStageCheckWarn: 'Heads-up',
     gameStageBlockedTitle: 'This project cannot run yet',
     gameStageBlockedBody:
-      'Manifests only describe scenes and assets. To actually render, the project root also has to be a runnable web project: a package.json, an entry HTML file, and an entry module that imports the game runtime and projects the manifests. This version does not generate that skeleton for you — once the items above are satisfied, the start button lights up.',
+      'This project declares its own dev server command (dev.server in game.project.json), so it takes the bring-your-own-web-project path — the failing checks above are yours to satisfy. To skip all of it, remove dev.server from the manifest: with no command declared the built-in host runs the project directly, and the project needs nothing but its manifests — no package.json, no entry HTML, no dependency install.',
     gameStageDebugStructure: 'Structure',
     gameStageDebugErrors: 'Runtime errors',
     gameStageDebugPerf: 'Performance',

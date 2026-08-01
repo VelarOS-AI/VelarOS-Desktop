@@ -17,11 +17,16 @@ import {
 } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+// 内置运行时的**字节**：`@velaros-ai/game` 构建期把浏览器产物再发一份成普通 ESM 模块，
+// 于是 electron-vite 与 devFast 的 esbuild 都只是在解析一个平常的 import（判据见包内
+// `scripts/emitBrowserPageSource.mjs`）。这段代码跑在被服务的页面里，不在主进程里。
+import { GameBrowserPageScript } from '@velaros-ai/game/browser/page-source'
 import {
   createGameCapability,
   createGameManifestEditor,
   createGameProjectCapabilityFromText,
   type GameApprovedProcessHost,
+  GameBuiltinHostBootErrorKey,
   type GameCapability,
   type GameDevServerStartupOutcome,
   type GameManagedDevProcess,
@@ -45,6 +50,7 @@ import type {
 } from '@velaros/ipc'
 
 import {
+  createDesktopGameFileReader,
   type DesktopGameDevCommandProbe,
   hasDesktopGameProjectManifest,
   loadDesktopGameProjectSource,
@@ -227,18 +233,24 @@ function packageScriptNameOf(command: string): Nullable<string> {
  * 日志等满 60 秒再回一句「游戏编译失败：等待就绪超时」——错的类型、零可执行信息、每次重试再烧
  * 60 秒。所以要在 spawn 之前**点名缺什么**。
  *
- * 判决（本轮）：这份判据必须只有一份。上一版舞台自己又判了一次「没有 package.json 就不能跑」，
- * 比这里更严——工程写 `python3 -m http.server` 时启动键被永久藏起来，而同一条命令走 `game_run`
- * 照常 spawn。函数化之后，{@link assertDevCommandRunnable} 与舞台体检读的是同一个返回值，
- * 想分叉都分叉不了。
+ * 判决（第十二轮，界面重构那一批）：这份判据必须只有一份。上一版舞台自己又判了一次「没有
+ * package.json 就不能跑」，比这里更严——工程写 `python3 -m http.server` 时启动键被永久藏起来，
+ * 而同一条命令走 `game_run` 照常 spawn。函数化之后，{@link assertDevCommandRunnable} 与舞台
+ * 体检读的是同一个返回值，想分叉都分叉不了。
  *
- * 刻意只在**确定**的两档拦（`package-manifest-missing` / `script-missing`）：命令形态不认识、
- * 脚本表读不出来一律放行——体检不是权限门，不许把没见过的形状当成违规。
+ * 判决（本轮，运行时投递）：**缺省不再是一条命令**。`dev.server.command` 缺席 = 走宿主内置
+ * 静态服务（工程只出清单，不需要 package.json、不需要装依赖、不需要联网），于是判词多一档
+ * `builtin-host`，而且它是最常见的那一档。语义跟着改的是**这一个函数**——开跑门与舞台体检
+ * 都读它的返回值，界面侧一处都不用再判。
+ *
+ * 其余四档不动，仍只在**确定**的两档拦（`package-manifest-missing` / `script-missing`）：
+ * 命令形态不认识、脚本表读不出来一律放行——体检不是权限门。
  */
 function resolveGameDevCommandCheck(
-  command: string,
+  command: Nullable<string>,
   probe: DesktopGameDevCommandProbe
 ): GameStageDevCommandCheck {
+  if (!isPresent(command)) return { kind: 'builtin-host' }
   const script = packageScriptNameOf(command)
   if (!script) return { kind: 'not-package-script' }
   if (!probe.hasPackageManifest) return { kind: 'package-manifest-missing', script }
@@ -247,7 +259,12 @@ function resolveGameDevCommandCheck(
   return { kind: 'script-missing', script, available: probe.scriptNames }
 }
 
-/** 开跑门：把 {@link resolveGameDevCommandCheck} 的两档拦截判词翻成给模型看的可执行错误。 */
+/**
+ * 开跑门：把 {@link resolveGameDevCommandCheck} 的两档拦截判词翻成给模型看的可执行错误。
+ *
+ * 只在「工程自己声明了命令」那条路上被调用（内置服务那条路没有命令可体检），
+ * 所以入参仍是 `string`——判词那一格的闭集扩展不该把这里也变成 Nullable。
+ */
 async function assertDevCommandRunnable(command: string, cwd: string): Promise<void> {
   const probe = await probeDesktopGameDevCommand(cwd)
   const check = resolveGameDevCommandCheck(command, probe)
@@ -260,15 +277,15 @@ async function assertDevCommandRunnable(command: string, cwd: string): Promise<v
     throw new AppError(
       'VALIDATION',
       `游戏 dev server 命令 \`${command}\` 注定失败：工程根 ${cwd} 里没有 package.json。
-game.project.json 只描述场景与资产；要真的跑起来，这个目录还得是一个可运行的 web 工程：package.json（含 "${check.script}" 脚本）、入口 HTML，以及一个引入 @velaros-ai/game/runtime 把清单投影成 Phaser 场景的入口模块。
-当前版本不会自动生成这套骨架、也不会替工程装依赖。请先把它建出来，或把 game.project.json 的 dev.server.command 改成本工程真正能跑的命令，再调 game_run。${installHint}`
+这条命令是 game.project.json 的 dev.server.command 显式声明的，宿主照它执行。
+最省事的出路是把这条声明整个删掉：不声明命令时由宿主起一份自带运行时的内置静态服务，工程只需要清单，不需要 package.json、不需要装依赖。要留着自己的工程化，就先把 package.json（含 "${check.script}" 脚本）与入口补齐再调 game_run。${installHint}`
     )
   }
   throw new AppError(
     'VALIDATION',
     `游戏 dev server 命令 \`${command}\` 注定失败：${cwd}/package.json 的 scripts 里没有 "${check.script}"。
 可用脚本：${check.available.join(', ')}。
-把 game.project.json 的 dev.server.command 改成其中一个，或在 package.json 里补上这个脚本。${installHint}`
+把 game.project.json 的 dev.server.command 改成其中一个、在 package.json 里补上这个脚本，或者删掉这条声明改走宿主内置静态服务。${installHint}`
   )
 }
 
@@ -577,6 +594,19 @@ class DesktopGameProcessHost implements GameApprovedProcessHost {
   }
 }
 
+/**
+ * 「页面自己报了启动失败」的标记——**不可恢复**，就绪轮询见它即止。
+ *
+ * 存在的理由是判别式要认「这次失败可不可恢复」：`evaluate()` 用 `AppError` 报它的每一种失败，
+ * 拿 `instanceof AppError` 当终止条件会把「页面还在导航」这类**本该重试**的瞬时错误一并打死。
+ */
+class GameRuntimeBootFailure extends Error {
+  constructor(public readonly reason: string) {
+    super(reason)
+    this.name = 'GameRuntimeBootFailure'
+  }
+}
+
 class DesktopGamePageHost implements GameRuntimePageHost {
   private context: Nullable<BrowserSiteContext> = null
   /** 本会话跑过至少一次；只增不减（用于把「从未启动」与「已停止」分开）。 */
@@ -653,15 +683,32 @@ class DesktopGamePageHost implements GameRuntimePageHost {
     this.overlayVisible = true
     this.onStateChanged()
 
+    // 就绪轮询同时读**失败那一格**：`__velarosGameBootError` 是内置运行时页面在投影建立
+    // 之前炸掉时留下的原文（取工程失败 / 玩法脚本装不进来 / phaser 起不来）。只盯就绪窄桥的
+    // 那一版，对这几种情形一律等满 15 秒再回一句「未就绪」——错的类型、零可执行信息，
+    // 与第六轮那个 60 秒静默超时是同一个病。
     const deadline = Date.now() + 15_000
     while (Date.now() < deadline) {
       try {
-        const ready = await this.evaluate<boolean>('Boolean(window.__velarosGame)')
-        if (ready) {
+        const probe = await this.evaluate<{ ready: boolean; error: Nullable<string> }>(
+          `({ ready: Boolean(window.__velarosGame), error: typeof window.${GameBuiltinHostBootErrorKey} === 'string' ? window.${GameBuiltinHostBootErrorKey} : null })`
+        )
+        if (probe.ready) {
           this.startSelectionPolling()
           return
         }
-      } catch {
+        if (isNotNull(probe.error)) {
+          throw new GameRuntimeBootFailure(probe.error)
+        }
+      } catch (error) {
+        // **只有「页面自己报了启动失败」才终止**。此前这里写的是 `error instanceof AppError`——
+        // 而 `evaluate()` 用 AppError 报它的**每一种**失败（页面还在导航、会话还没建起来、
+        // `BrowserSessionManager.waitForSession` 超时…），于是一整类**本该重试**的瞬时错误
+        // 会当场打死 game_run，而紧挨着的注释还写着「会在下个间隔重试」。
+        // 判别式要认的是「这次失败可不可恢复」，不是「它是不是 AppError」。
+        if (error instanceof GameRuntimeBootFailure) {
+          throw new AppError('PLATFORM', `游戏页面启动失败：${error.reason}`)
+        }
         // arch-guard:silent-catch-ok 页面仍可能在编译或导航；就绪轮询会在下个间隔重试。
       }
       await waitForDelay(100, abortSignal)
@@ -1170,6 +1217,12 @@ export class DesktopGameToolContext {
           onInput: (result) => this.turnContext?.observeInput(args.sessionId, result),
         }
         capability = createGameProjectCapabilityFromText({
+          // 「工程只出清单」那条缺省路径的两样东西：运行时字节（构建期内联，见
+          // `dev/electron-vite/gameRuntimePageAsset.ts`）与受限文件读取端口。
+          builtinRuntime: {
+            pageScript: GameBrowserPageScript,
+            files: { readFile: createDesktopGameFileReader(projectRoot) },
+          },
           projectRoot,
           projectText,
           sourceName: projectFile,
@@ -1261,7 +1314,7 @@ export class DesktopGameToolContext {
           projectManifest: 'missing',
           hasEntryScene: false,
           devCommand: null,
-          hasNodeModules: false,
+          hasNodeModules: null,
           hasRuntimeHost,
         },
       }
@@ -1282,7 +1335,9 @@ export class DesktopGameToolContext {
         devCommand: isNotNull(overview)
           ? resolveGameDevCommandCheck(overview.devCommand, probe)
           : null,
-        hasNodeModules: probe.hasNodeModules,
+        // 内置服务那条路不吃 node_modules：这一行整格缺席（null），界面不渲染它。
+        // 留一行永远黄的「还没装依赖」是在说一件与这次启动无关的事。
+        hasNodeModules: isPresent(overview?.devCommand) ? probe.hasNodeModules : null,
         hasRuntimeHost,
       },
     }

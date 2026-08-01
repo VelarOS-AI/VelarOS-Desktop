@@ -145,8 +145,8 @@ overlay 里点选实体只上报 selection(见 game-tools-v0.md §4),改参数�
     assets.json                # 资产清单
     sprites/… audio/… maps/…
   src/
-    systems/player-movement.ts # 玩法逻辑(TS)
-    systems/enemy-ai.ts
+    systems/player-movement.js # 玩法逻辑(浏览器直送,见下)
+    systems/enemy-ai.js
     game.generated.ts          # codegen 产物:只有类型与 id 常量
 ```
 
@@ -156,6 +156,17 @@ overlay 里点选实体只上报 selection(见 game-tools-v0.md §4),改参数�
 
 一场景一文件、一 prefab 一文件:让「改一个场景」的 blast radius 等于一个文件,
 也让 `game_scene_edit` 的 target 与文件一一对应。
+
+> **玩法脚本写 `.js` / `.mjs`,不要写 `.ts`(2026-08-01 判决)。**
+> 缺省的宿主内置静态服务把工程当纯清单看待、**零安装零网络**地直送浏览器,因此**不转译 TS**——
+> 在宿主里放一个编译器就把「零安装」这条产品判据还回去了。
+> 写成 `.ts` 不会报错也不会崩:画面照常出来,但那条脚本进 `scriptIssues`,
+> **所有带该脚本的实体全无行为**——这是最难自己发现的一档失败,所以文档层面直接不给这个示例。
+>
+> 真要写 TS,就让工程自己声明 `dev.server.command`(Vite 一类),那条路照常支持;
+> 或等 `game_eject`(见 game-engine-phase1-blueprint §8.3.1)把工程弹成独立 web 工程。
+> §2.3 说的「与 TS 的唯一接缝」指的是**类型与 id 常量的 codegen 产物**(`game.generated.ts`),
+> 那是给你在编辑器里写脚本时用的,不是运行时投递的形态。
 
 ### 3.2 工程清单
 
@@ -207,9 +218,16 @@ overlay 里点选实体只上报 selection(见 game-tools-v0.md §4),改参数�
 - `runtime.profile` 写**产品语义档**而不是具体后端名：V0 的 `web-2d` 由 `game-runtime` 投影到
   Phaser 4.2.1。后端选择归 runtime/composition，core 清单不写 `phaser4`；这是 V0-2 为兑现
   「core 渲染器无关」作出的实现修正。
+- **`dev.server` 整块是可选的，而且缺席才是常态（2026-08-01 判决）**：不声明 `command` 时，
+  宿主起一份自带运行时的 loopback 静态服务把这个工程跑起来，工程根**不需要 `package.json`、
+  不需要装依赖、不需要联网**（上面示例里那三格是「工程自带 dev server」那条路的样子，
+  不是缺省）。判决与形态见
+  [game-engine-phase1-blueprint.md](./game-engine-phase1-blueprint.md) §8.3.1。
 - **安全铁律**:`dev.server.command` 由 `game_run` 执行时,必须走既有命令执行权限门
   (`process:exec` 权限 + 破坏性命令硬门化),**清单不得成为绕过审批的通道**。
   一个从模板/市场下载来的工程,其 `command` 与任何不可信输入同等对待。
+  内置服务那条路不 spawn 任何进程，因此不经过这道门，也不需要——它执行的是宿主自己的代码，
+  工程只贡献**数据**（清单）与**被声明过的**静态文件。
 
 ### 3.3 场景与实体块(三个真实感示例)
 
@@ -228,7 +246,7 @@ overlay 里点选实体只上报 selection(见 game-tools-v0.md §4),改参数�
       "components": {
         "transform": { "position": { "x": 64, "y": 320 } },
         "script": {
-          "module": "src/systems/player-movement.ts",
+          "module": "src/systems/player-movement.js",
           "params": { "moveSpeed": 180, "jumpVelocity": 420 }
         }
       },
@@ -298,7 +316,7 @@ overlay 里点选实体只上报 selection(见 game-tools-v0.md §4),改参数�
     },
     "camera": { "kind": "follow", "lerp": 0.12 },
     "script": {
-      "module": "src/systems/player-movement.ts",
+      "module": "src/systems/player-movement.js",
       "params": { "moveSpeed": 160, "jumpVelocity": 400 }
     },
     "tags": ["player", "damageable"],

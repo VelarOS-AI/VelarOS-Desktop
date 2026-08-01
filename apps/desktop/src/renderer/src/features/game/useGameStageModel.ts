@@ -77,7 +77,8 @@ function emptySnapshot(sessionId: string, projectRoot: Nullable<string>): GameSt
       projectManifest: 'missing',
       hasEntryScene: false,
       devCommand: null,
-      hasNodeModules: false,
+      // null = 「这条工程不靠 node_modules 跑，或还没读出来」；首帧不拿 false 冒充「没装依赖」。
+      hasNodeModules: null,
       hasRuntimeHost: false,
     },
   }

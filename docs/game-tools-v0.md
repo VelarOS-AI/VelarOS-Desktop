@@ -580,17 +580,24 @@ secret/token/password 环境赋值；原始后台日志仍由既有受限任务�
 `game_scene_edit` 修改 `game.project.json` 后，composition 会立即刷新同一会话的运行时工程快照；
 若旧实例仍在运行，下一次 `game_run` 强制重启并采用新命令、端口与入口场景，不允许复用旧配置。
 
-> **前置事实（2026-08 第六轮调查结论，别再当它不存在）**：`game_scene_edit` 建出来的是**清单**，
-> 不是可运行的 web 工程。`dev.server.command` 缺省 `bun run dev` 要求工程根本身是一个带
-> `package.json` 的前端工程，页面里还要有一个引入 `@velaros-ai/game/runtime`
-> （`createPhaserGameRuntime` 挂 `window.__velarosGame`）的入口模块——那道窄桥是
-> `game_run` 判定「可交互」的唯一依据。**当前仓内没有任何工程模板生成器，宿主也不代为提供运行时**，
-> 且 `@velaros-ai/game` 发布在 GH Packages（`access: restricted`）+ 依赖 `phaser`，
-> 所以「模型自己写一份 package.json 再装」这条路同样不通。
-> 结论：**空目录 → 建清单 → `game_run` 起画面，这条验收线目前在「工程骨架 + 运行时投递」这一步断掉**，
-> 补它是一次产品决策（模板长什么样、runtime 怎么投递），登记在
-> [game-engine-phase1-blueprint.md](./game-engine-phase1-blueprint.md) §8.3。
-> 本轮做的是**不让它以一次 60 秒静默超时的形态出现**（下方失败语义）。
+> **缺省是宿主内置静态服务（2026-08-01 判决，本节其余文字按它读）**：`dev.server.command`
+> **缺席不再回落成一条命令**，而是换一条运行路径——宿主在本进程内起一份绑 loopback、用临时
+> 端口的静态服务，把「自带运行时的页面 + 已解析好的清单」送给 webview。工程只出清单，
+> **不需要 `package.json`、不需要装依赖、不需要联网**；`game_run` 判定「可交互」的窄桥
+> `window.__velarosGame` 由内置页面自己挂上，不再要求工程提供入口 HTML 与运行时依赖。
+>
+> 这补的是第六轮登记的那条缺口（三条事实仍然成立，只是不再拦路）：清单不是可运行工程 /
+> 运行时那段代码跑在被服务的页面里而非宿主里 / `@velaros-ai/game` 发在 GH Packages
+> （`access: restricted`）+ 依赖 `phaser`，模型自己补不出来。形态、安全边界、生命周期与
+> eject 接缝写在 [game-engine-phase1-blueprint.md](./game-engine-phase1-blueprint.md) §8.3.1。
+>
+> **工程自己声明了 `dev.server.command` 的，走它自己那条路，本节下方全部失败语义原样适用。**
+> 内置服务是缺省，不是唯一——「用户自带 web 工程」是长期支持的一等形态。
+> 内置服务那条路没有子进程、没有启动日志、没有清单端口，因此不体检命令、不判端口一致、
+> 也不会超时；它唯一的失败面是页面侧，走 `window.__velarosGameBootError` 当场回真原因
+> （取工程失败 / 玩法脚本装不进来 / phaser 起不来），不退化成一次 15 秒静默等待。
+> 已知边界：内置服务**不转译**，玩法脚本只直送 `.js` / `.mjs`；声明 `.ts` 的走 boot 负载里的
+> `scriptIssues` 如实说清并给出两条出路。
 
 **失败语义**
 
@@ -909,19 +916,16 @@ defaultIn: ['system','project'], deniedIn: ['browser'] }`。project 提供真实
   范本在同目录 `registrations/*.tool-render.tsx`。未注册自动回落默认卡,零架构判决。
   卡片用 `ActionCard` + `CardKit` 零件盒拼(禁裸色值/禁 className 逃生口,Platform 有棘轮检查)。
 
-## 6. journey-game 电池的断言思路
+## 6. desktop-game-loop 旅程的判据思路
 
-**形态铁律**(`tools/agent-lab/suites.mjs` 头部注释,用户 2026-07-17 裁定):
-只收「同一会话持续推进一个任务」的连续旅程电池,**不写散装单测/逐案例开会话的探针**。
-韧性/模式/派发等断言一律作为旅程中的一轮编排进去。
+**形态铁律**(用户 2026-07-17 裁定):只收「同一会话持续推进一个任务」的连续旅程,
+**不写散装单测/逐案例开会话的探针**。韧性/模式/派发等断言一律作为旅程中的一轮编排进去。
 
-**接入**:脚本放 `tools/agent-lab/batteries/journey-game.mjs`,在 `tools/agent-lab/suites.mjs:11`
-的 `Suites` 里挂名。**常设独立套件,不并入 `friction` 门**(2026-07-30 追裁,同
-`docs/kernel-contract.md` §16.2 验收条):改游戏链路必过 journey-game;并入仅在 V1 落地且
-连续稳定(两周零假红)后重议,默认不并。
-现成骨架照抄 `tools/agent-lab/batteries/journey-browser.mjs`
-(`command({kind:'send_task'})` → `waitIdle` → `waitForTranscript` → `get_debug` 快照差分)。
-公共件:`tools/agent-lab/client.mjs`、`tools/agent-lab/analyze.mjs`。前置:app 正在运行。
+**接入**:旅程是 `dev/agent-lab/Catalog.ts` 里的版本化纯数据 `desktop-game-loop`,挂进 `DesktopSuites.game`。
+**常设独立套件,不并入 `friction` 门**(2026-07-30 追裁,同 `docs/kernel-contract.md` §16.2 验收条):
+改游戏链路必过 `bun run agent-lab run --suite game`;并入仅在 V1 落地且连续稳定(两周零假红)后重议,默认不并。
+现成骨架照抄同目录的 `desktop-browser-research`。判据写在 `dev/agent-lab/Verifier.ts`,
+夹具写在 `dev/agent-lab/Fixtures.ts`;send/settle/归档由 `@velaros-ai/agent-lab` 的 Driver 与 runner 承担。前置:app 正在运行。
 
 **可机械断言的信号(六类,全部有地面真值)**
 

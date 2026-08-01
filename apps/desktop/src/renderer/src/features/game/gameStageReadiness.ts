@@ -50,11 +50,17 @@ export function resolveGameStageChecks(
       state: isNotNull(activeSceneId) ? 'pass' : 'fail',
     },
     ...(isNotNull(readiness.devCommand) ? [toDevCommandRow(readiness.devCommand)] : []),
-    {
-      id: 'node-modules',
-      labelKey: 'workspace.gameStageCheckNodeModules',
-      state: readiness.hasNodeModules ? 'pass' : 'warn',
-    },
+    // 依赖那一行只在「工程自己声明了包管理器脚本」时才有意义；走宿主内置静态服务时
+    // main 送 null，整行不渲染（缺席不用占位表达，与调试抽屉同一套诚实标准）。
+    ...(isNotNull(readiness.hasNodeModules)
+      ? [
+          {
+            id: 'node-modules',
+            labelKey: 'workspace.gameStageCheckNodeModules' as const,
+            state: readiness.hasNodeModules ? ('pass' as const) : ('warn' as const),
+          },
+        ]
+      : []),
     {
       id: 'runtime-host',
       labelKey: 'workspace.gameStageCheckRuntimeHost',
@@ -83,10 +89,14 @@ function toProjectManifestRow(manifest: GameStageProjectManifestState): GameStag
   }
 }
 
-/** 五档判词逐一对应一行字；放行档一律不判红（体检不是权限门）。 */
+/** 六档判词逐一对应一行字；放行档一律不判红（体检不是权限门）。 */
 function toDevCommandRow(check: GameStageDevCommandCheck): GameStageCheckRow {
   const id = 'dev-command'
   switch (check.kind) {
+    case 'builtin-host':
+      // 最常见的一档：工程只出清单，宿主自己起一份自带运行时的 loopback 静态服务。
+      // 没有命令可跑，也就没有「命令跑不起来」这回事——永远放行。
+      return { id, labelKey: 'workspace.gameStageCheckDevBuiltinHost', state: 'pass' }
     case 'not-package-script':
       return { id, labelKey: 'workspace.gameStageCheckDevCommandFree', state: 'pass' }
     case 'script-present':

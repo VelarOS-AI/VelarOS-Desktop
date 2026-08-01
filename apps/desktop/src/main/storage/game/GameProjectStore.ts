@@ -347,6 +347,53 @@ class DesktopGameManifestDocumentStore implements GameManifestDocumentStore {
   }
 }
 
+/**
+ * 内置静态服务的文件端口 —— **它只读「清单声明过的那几条路径」，边界仍在本仓这一侧**。
+ *
+ * 「哪些路径被声明过」由 `@velaros-ai/game` 的内置服务按清单算（那是领域判断，进包）；
+ * 「这条路径能不能读」由这里判（限根 / 逐段拒符号链接 / 只读普通文件 / 体量上限）。两边都
+ * 收窄一次是刻意的纵深：包那侧算错一格也读不出工程外的东西，宿主这侧放宽一格也拿不到
+ * 没被声明的文件。
+ *
+ * 复用 {@link DesktopGameManifestDocumentStore.read} 的路径解析而不是另写一套：那套解析
+ * 已经在清单读写上服役并踩平过符号链接与越根，两套判据必然漂。
+ */
+function createDesktopGameFileReader(
+  projectRoot: string
+): (projectPath: string) => Promise<Nullable<Uint8Array>> {
+  const realRoot = realpathSync(projectRoot)
+  return async (projectPath: string): Promise<Nullable<Uint8Array>> => {
+    if (isAbsolute(projectPath)) {
+      throw new AppError('PERMISSION', `游戏资产路径必须相对工程根：${projectPath}`)
+    }
+    const candidate = resolve(realRoot, projectPath)
+    if (!isInsideRoot(realRoot, candidate)) {
+      throw new AppError('PERMISSION', `游戏资产路径越过工程根：${projectPath}`)
+    }
+    let current = realRoot
+    for (const segment of relative(realRoot, candidate).split(sep).filter(Boolean)) {
+      current = join(current, segment)
+      let metadata
+      try {
+        metadata = await lstat(current)
+      } catch (error) {
+        if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return null
+        throw error
+      }
+      if (metadata.isSymbolicLink()) {
+        throw new AppError('PERMISSION', `游戏资产路径不得经过符号链接：${projectPath}`)
+      }
+      if (current === candidate && !metadata.isFile()) {
+        throw new AppError('PERMISSION', `游戏资产只接受工程根内的普通文件：${projectPath}`)
+      }
+      if (current !== candidate && !metadata.isDirectory()) {
+        throw new AppError('PERMISSION', `游戏资产路径经过非目录段：${projectPath}`)
+      }
+    }
+    return new Uint8Array(await readFile(candidate))
+  }
+}
+
 function loadDesktopGameProjectSource(
   requestedProjectRoot: string
 ): DesktopGameProjectSource | null {
@@ -529,6 +576,7 @@ function hasDesktopGameProjectManifest(projectRoot: string): boolean {
 }
 
 export {
+  createDesktopGameFileReader,
   hasDesktopGameProjectManifest,
   loadDesktopGameProjectSource,
   prepareDesktopGameArtifactRoot,

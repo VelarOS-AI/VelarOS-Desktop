@@ -788,7 +788,7 @@ export const zhCNMessages = {
     gameStageCheckWarn: '提醒',
     gameStageBlockedTitle: '这个工程现在跑不起来',
     gameStageBlockedBody:
-      '清单只描述场景与资产。要真的出画面，工程根还得是一个能跑的 web 工程：package.json、入口 HTML，以及一个引入游戏运行时把清单投影成画面的入口模块。当前版本不会自动生成这套骨架——上面缺的几项补齐后，启动按钮就会亮起来。',
+      '这个工程自己声明了启动命令（game.project.json 的 dev.server），所以走的是「工程自带 web 服务」那条路——上面标红的几项就得由工程自己补齐。想省掉这一切，把 dev.server 从清单里删掉即可：不声明启动命令时由宿主内置服务直接跑，工程只需要清单，不需要 package.json、入口 HTML 或依赖安装。',
     gameStageDebugStructure: '结构',
     gameStageDebugErrors: '运行时报错',
     gameStageDebugPerf: '性能',

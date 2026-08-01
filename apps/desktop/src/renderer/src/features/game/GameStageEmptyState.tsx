@@ -103,7 +103,9 @@ export function GameStageEmptyState({
         />
         <SummaryCell
           label={t('workspace.gameStageSummaryDevCommand')}
-          value={overview.devCommand}
+          // 声明了命令就照实显示；没声明就说清「宿主内置服务」——这一格不许回落成一条
+          // 运行时根本不会执行的命令（那正是缺省改判后最容易长出来的谎）。
+          value={overview.devCommand ?? t('workspace.gameStageSummaryDevBuiltinHost')}
         />
       </dl>
 
