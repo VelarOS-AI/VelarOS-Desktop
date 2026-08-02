@@ -6,7 +6,7 @@ import { basename, dirname, extname, isAbsolute, join } from 'node:path'
 
 import { isString, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools'
+import { currentSystemPlatform as platformCompatibility } from '@velaros-ai/system'
 import { app, type NativeImage } from 'electron'
 import { execa } from 'execa'
 
@@ -80,7 +80,8 @@ class DefaultEditorStore {
     if (
       definition.id === SystemDefaultEditorSystemId ||
       definition.id === SystemDefaultEditorLightId
-    ) return {
+    )
+      return {
         id: definition.id,
         label: definition.label,
         available: true,
@@ -314,7 +315,8 @@ class DefaultEditorStore {
     applicationPath: Nullable<string>,
     commandPath: Nullable<string>
   ): Promise<Nullable<Uint8Array>> {
-    if (process.platform === 'darwin') return this.extractDarwinEditorIconBuffer(definition, applicationPath)
+    if (process.platform === 'darwin')
+      return this.extractDarwinEditorIconBuffer(definition, applicationPath)
 
     if (process.platform === 'win32') {
       const iconSourcePath = commandPath
@@ -504,7 +506,8 @@ class DefaultEditorStore {
     command: string,
     env: NodeJS.ProcessEnv
   ): Promise<Nullable<string>> {
-    if (isAbsolute(command) || platformCompatibility.isPathLikeCommand(command)) return (await this.isExecutable(command)) ? command : null
+    if (isAbsolute(command) || platformCompatibility.isPathLikeCommand(command))
+      return (await this.isExecutable(command)) ? command : null
 
     const lookupEnv = {
       ...process.env,

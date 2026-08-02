@@ -2,7 +2,7 @@ import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 
 export interface ChatWorkspaceStageFileActions {
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
-  onOpenWorkspacePath?: (path: string) => unknown
+  onOpenProjectPath?: (path: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
 }
 

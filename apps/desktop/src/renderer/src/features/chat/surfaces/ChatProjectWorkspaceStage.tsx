@@ -36,11 +36,11 @@ import { FileCodeIcon } from '@phosphor-icons/react'
 import { isEmpty, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools/platform-compatibility'
+import { currentSystemPlatform as platformCompatibility } from '@velaros-ai/system/platform-compatibility'
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 
-import type { SystemFileChangePreviewResult } from '@velaros/ipc'
+import type { DesktopProjectFileChangePreviewResult } from '@velaros/ipc'
 
 import { useLatest, useMemoizedFn } from '@hooks/generic'
 import { useWorkspaceFilesChangedRefresh } from '@hooks/workspace/useWorkspaceFilesChangedRefresh'
@@ -117,7 +117,7 @@ function resolveGitStatusKind(
 }
 
 function buildDiffTabFromEntry(entry: FileChangeSummaryListEntry): Nullable<CodeViewerDiffTab> {
-  const previews: SystemFileChangePreviewResult[] = entry.previews ?? []
+  const previews: DesktopProjectFileChangePreviewResult[] = entry.previews ?? []
   const firstPreview = previews[0]
   const lastPreview = previews[previews.length - 1]
   if (!firstPreview || !lastPreview) return null
@@ -264,7 +264,7 @@ export function ChatProjectWorkspaceStage({
 
       try {
         const file = Result.unwrap(
-          await rendererIpc.workspace.readProjectFile({
+          await rendererIpc.project.readProjectFile({
             sessionId,
             projectRoot,
             path,
@@ -292,7 +292,7 @@ export function ChatProjectWorkspaceStage({
     }
   )
 
-  const openWorkspacePath = useMemoizedFn(
+  const openProjectPath = useMemoizedFn(
     async (path: string, options: { quiet?: boolean } = {}): Promise<void> => {
       const relativePath = resolveWorkspaceRelativePath(path, workspaceRootPath)
       if (!relativePath || relativePath === '.') return
@@ -353,14 +353,14 @@ export function ChatProjectWorkspaceStage({
   useEffect(() => {
     onFileActionsChange({
       onOpenFileChange: openFileChangeEntry,
-      onOpenWorkspacePath: openWorkspacePath,
+      onOpenProjectPath: openProjectPath,
       onReviewFileChanges: reviewFileChangeEntries,
     })
 
     return () => {
       onFileActionsChange(EmptyChatWorkspaceStageFileActions)
     }
-  }, [onFileActionsChange, openFileChangeEntry, openWorkspacePath, reviewFileChangeEntries])
+  }, [onFileActionsChange, openFileChangeEntry, openProjectPath, reviewFileChangeEntries])
 
   useEffect(() => {
     if (!requestedFileChangeEntry) return
@@ -395,13 +395,13 @@ export function ChatProjectWorkspaceStage({
     }
     lastAutoOpenedPathRef.current = autoOpenKey
 
-    void openWorkspacePath(path, { quiet: requestedPath !== path }).then(() =>
+    void openProjectPath(path, { quiet: requestedPath !== path }).then(() =>
       consumeRequestedPath?.()
     )
   }, [
     activeWorkspacePath,
     onRequestedWorkspacePathConsumed,
-    openWorkspacePath,
+    openProjectPath,
     requestedWorkspacePath,
     workspaceRootPath,
   ])
@@ -425,7 +425,7 @@ export function ChatProjectWorkspaceStage({
     },
   })
 
-  // git 装饰走 workspace git 后端（System_GetWorkspaceGitSummaryAtPath）。
+  // git 装饰走 workspace git 后端（Project_GetGitSummaryAtPath）。
   useEffect(() => {
     if (!sessionId || !workspaceRootPath) return
 
@@ -433,7 +433,7 @@ export function ChatProjectWorkspaceStage({
     void (async () => {
       try {
         const summary = Result.unwrap(
-          await rendererIpc.workspace.getWorkspaceGitSummaryAtPath(sessionId, workspaceRootPath)
+          await rendererIpc.project.getProjectGitSummaryAtPath(sessionId, workspaceRootPath)
         )
         if (cancelled) return
 
@@ -544,7 +544,7 @@ export function ChatProjectWorkspaceStage({
               <CodeViewerPreviewPane
                 tab={activeContentTab}
                 onOpenExternally={() => {
-                  void rendererIpc.workspace.openPath(sessionId, activeContentTab.absolutePath)
+                  void rendererIpc.system.openPath(sessionId, activeContentTab.absolutePath)
                 }}
               />
             ) : (

@@ -25,17 +25,17 @@ AI 修改本仓库时默认走四步：
 
 ## 任务分类
 
-| 任务类型 | 优先阅读 | 文档同步位置 |
-| --- | --- | --- |
-| 主进程装配 | `docs/modules/bootstrap.md` | 同文件、`architecture-map.md` |
-| IPC / preload / shared 协议 | `docs/modules/ipc.md`、`docs/modules/shared-contracts.md` | 同文件、`service-rules.md` |
-| Agent loop / prompt / tool scheduling | `docs/modules/agent-runtime.md` | 同文件、`agent-role-execution.md` |
-| 工具新增或工具分类调整 | `docs/modules/tools.md` | 同文件、`architecture-map.md` |
-| execution 生命周期 | `docs/modules/domain-execution.md` | 同文件、`agent-role-execution.md` |
-| workspace 文件/命令/Git | `docs/modules/domain-workspace.md`、`docs/modules/storage.md` | 同文件 |
-| memory / knowledge | `docs/modules/domain-memory.md` | 同文件 |
-| system / browser / workbench | 对应 `docs/modules/*.md` | 对应模块文档 |
-| 渲染层体验 | `docs/modules/renderer.md`、`renderer-rules.md` | 同文件、专题文档 |
+| 任务类型                              | 优先阅读                                                    | 文档同步位置                      |
+| ------------------------------------- | ----------------------------------------------------------- | --------------------------------- |
+| 主进程装配                            | `docs/modules/bootstrap.md`                                 | 同文件、`architecture-map.md`     |
+| IPC / preload / shared 协议           | `docs/modules/ipc.md`、`docs/modules/shared-contracts.md`   | 同文件、`service-rules.md`        |
+| Agent loop / prompt / tool scheduling | `docs/modules/agent-runtime.md`                             | 同文件、`agent-role-execution.md` |
+| 工具新增或工具分类调整                | `docs/modules/tools.md`                                     | 同文件、`architecture-map.md`     |
+| execution 生命周期                    | `docs/modules/domain-execution.md`                          | 同文件、`agent-role-execution.md` |
+| Project 文件/命令/Git                 | `docs/modules/domain-project.md`、`docs/modules/storage.md` | 同文件                            |
+| memory / knowledge                    | `docs/modules/domain-memory.md`                             | 同文件                            |
+| system / browser / workbench          | 对应 `docs/modules/*.md`                                    | 对应模块文档                      |
+| 渲染层体验                            | `docs/modules/renderer.md`、`renderer-rules.md`             | 同文件、专题文档                  |
 
 ## 上下文丢失恢复
 

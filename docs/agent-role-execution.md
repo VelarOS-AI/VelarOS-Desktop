@@ -1,7 +1,6 @@
 # 角色面与子 Agent 类型表
 
-> 类型：现行文档。2026-07-24 随 B4（子 agent 类型表化 + 角色路由死枝删除，见
-> [agent-chain-upgrade.md](./agent-chain-upgrade.md) §5）整篇重写为现实。
+> 类型：现行文档。子 agent 类型已经表化，角色路由死枝已经删除。
 > 本文旧版描述的 Intent Router / TaskClassifier / orchestrated 协作模式 / `spawn_agent` /
 > 角色升级路由图 / 角色 `modelPreferences` 全部是已死系统（多数从未上线），叙述已删除；
 > 需要考古看 git 历史。
@@ -31,7 +30,7 @@
 
 ### 2. 子 Agent（QueryLoop）——恒锁定角色解析
 
-`dispatch_agent` → `SubAgentDispatcher`（查类型描述符表得 `roleId`）→ `QueryLoop.execute` →
+`agent:dispatch` → `SubAgentDispatcher`（查类型描述符表得 `roleId`）→ `QueryLoop.execute` →
 `roleEngine.resolve({ lockedRoleId })`。全仓**唯一** `roleEngine.resolve` 调用点在
 `packages/agent/src/agent/QueryLoop.ts`，且**恒携带 lockedRoleId**
 （派发器传描述符表的 `roleId`；无显式合约时 LoopRuntime 兜 `'operator'`）。
@@ -58,17 +57,17 @@ worker 分类学），**内置目录由宿主注入**——Desktop 的那张表�
 （经 `DesktopSubAgentTypeProvider.getDescriptor(id)` 查询；mod 贡献的类型由
 `CompositeSubAgentTypeProvider` 与内置目录并列）。每个内置类型一份描述符：
 
-| 字段 | 含义 | 消费点 |
-| --- | --- | --- |
-| `id` | 类型身份键（Desktop 内置 7 种：explore/edit/verify/general/browser/shell/review） | 全链 |
-| `workerType` | 团队模型矩阵 worker 轴 | `TeamModelRouter.resolve` 第一参数 |
-| `roleId` | 子 Agent 锁定角色 | QueryLoop 角色解析 / worker 事件投影 |
-| `routeCategory` | 模型路由分类 | 派发 `input.routeCategory` 缺省时的类型默认值 |
-| `workerPhase` | worker 线程状态相位 | worker 事件投影 |
-| `toolCategories` / `toolNames` | 类型默认工具面 / 固定小面白名单 | 工具裁剪与指令拼装 |
-| `resourceLeaseScope` | 写租约 scope（null = 只读派发） | `WriteLeaseCoordinator` |
-| `readonlyDefault` | 未显式指定 readonly 时的默认 | 只读模式解析 |
-| `promptAppend` | 类型专属提示词追加段 | 派发指令拼装 |
+| 字段                           | 含义                                                                              | 消费点                                        |
+| ------------------------------ | --------------------------------------------------------------------------------- | --------------------------------------------- |
+| `id`                           | 类型身份键（Desktop 内置 7 种：explore/edit/verify/general/browser/shell/review） | 全链                                          |
+| `workerType`                   | 团队模型矩阵 worker 轴                                                            | `TeamModelRouter.resolve` 第一参数            |
+| `roleId`                       | 子 Agent 锁定角色                                                                 | QueryLoop 角色解析 / worker 事件投影          |
+| `routeCategory`                | 模型路由分类                                                                      | 派发 `input.routeCategory` 缺省时的类型默认值 |
+| `workerPhase`                  | worker 线程状态相位                                                               | worker 事件投影                               |
+| `toolCategories` / `toolNames` | 类型默认工具面 / 固定小面白名单                                                   | 工具裁剪与指令拼装                            |
+| `resourceLeaseScope`           | 写租约 scope（null = 只读派发）                                                   | `WriteLeaseCoordinator`                       |
+| `readonlyDefault`              | 未显式指定 readonly 时的默认                                                      | 只读模式解析                                  |
+| `promptAppend`                 | 类型专属提示词追加段                                                              | 派发指令拼装                                  |
 
 被它取代的旧「三重分类学」（同一问题三套映射，加一种类型改三处）**已删除**：
 `SubAgentTypeToWorkerType` 映射表、`mapTeamWorkerRole` / `mapTeamWorkerRouteCategory` 两个
@@ -85,9 +84,7 @@ base `promptAppend` 之后（安全边界文案先行）。解析器：
 
 复杂执行仍走独立 execution 状态机（pending / awaiting_confirmation / running / awaiting_input /
 completed / failed），root task + plan 面是活的；delegated-task 委派执行图是死骨架、判删
-（B3，见 [agent-chain-upgrade.md](./agent-chain-upgrade.md) §1' 与 D6）。派发防滥用（并发闸 /
-熔断 / 发现黑板）与 resume / relay 见
-[agent-chain-upgrade.md](./agent-chain-upgrade.md) §1。
+派发防滥用（并发闸 / 熔断 / 发现黑板）与 resume / relay 由当前 Agent 执行合同直接约束。
 
 ## 后续裁决点（B5，本批不做）
 

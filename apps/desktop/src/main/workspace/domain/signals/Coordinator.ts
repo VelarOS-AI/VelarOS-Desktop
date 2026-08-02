@@ -28,14 +28,14 @@ class WorkspaceAgentSignalsCoordinator {
     trackNewFiles: TrackWorkspaceNewFiles,
     notifyFilesChanged: NotifyWorkspaceFilesChanged,
     private readonly collaborationCoordinator?: WorkspaceCollaborationCoordinator,
-    turnContextAppendHub?: TurnContextAppendHub,
+    turnContextAppendHub?: TurnContextAppendHub
   ) {
     this.store = new WorkspaceAgentSignalsStore(turnContextAppendHub)
     this.watcher = new WorkspaceFilesystemWatcher(
       workspaceRootService,
       this.store,
       trackNewFiles,
-      notifyFilesChanged,
+      notifyFilesChanged
     )
   }
 
@@ -79,19 +79,20 @@ class WorkspaceAgentSignalsCoordinator {
    */
   public consumeHintsForAgentTurn(
     codingSession: WorkspaceAgentCodingSessionSink,
-    activeWorkspaceRoot: Nullable<string>,
-    executionChatSessionId: string,
+    activeProjectRoot: Nullable<string>,
+    executionChatSessionId: string
   ): WorkspaceAgentTurnHints {
-    if (!activeWorkspaceRoot) return { workspaceCollaborationHint: null }
+    if (!activeProjectRoot) return { workspaceCollaborationHint: null }
 
-    const drained = this.store.drainTouches(executionChatSessionId, activeWorkspaceRoot)
+    const drained = this.store.drainTouches(executionChatSessionId, activeProjectRoot)
     codingSession.notifyExternalFilesystemTouches(drained)
 
     return {
-      workspaceCollaborationHint: this.collaborationCoordinator?.buildPromptHint({
-        rootPath: activeWorkspaceRoot,
-        requesterActorId: executionChatSessionId,
-      }) ?? null,
+      workspaceCollaborationHint:
+        this.collaborationCoordinator?.buildPromptHint({
+          rootPath: activeProjectRoot,
+          requesterActorId: executionChatSessionId,
+        }) ?? null,
     }
   }
 }

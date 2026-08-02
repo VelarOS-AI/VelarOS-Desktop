@@ -1,6 +1,6 @@
 ---
 name: 内存泄漏排查
-description: 当用户报告「内存占用高」「越用越卡」「OOM」或想分析 heapsnapshot / 找内存泄漏时使用：用 browser_performance 采集堆快照三部曲，配 memlab 定位泄漏链，并按常见泄漏模式修复。
+description: 当用户报告「内存占用高」「越用越卡」「OOM」或想分析 heapsnapshot / 找内存泄漏时使用：用 browser:performance 采集堆快照三部曲，配 memlab 定位泄漏链，并按常见泄漏模式修复。
 version: 1.0.0
 ---
 
@@ -19,11 +19,11 @@ version: 1.0.0
 
 用浏览器工具把页面操作到目标状态,在三个时点采快照:
 
-1. **基线**：进入页面稳定后 —— `browser_performance` `action=take_heapsnapshot` `path=artifacts/memory/baseline.heapsnapshot`
+1. **基线**：进入页面稳定后 —— `browser:performance` `action=take_heapsnapshot` `path=artifacts/memory/baseline.heapsnapshot`
 2. **目标**：执行可疑操作（开弹窗、切路由、加载列表……）。**同样的操作重复 10 次**放大泄漏信号,再采 `target.heapsnapshot`
 3. **终态**：把页面操作回原状（关弹窗、返回原路由）,采 `final.heapsnapshot`——已释放的内存不该留在这份里
 
-操作页面用 `browser_act`（点击/填写/导航），确认页面状态用 `browser_inspect_page`。
+操作页面用 `browser:act`（点击/填写/导航），确认页面状态用 `browser:inspect_page`。
 
 ### 2. memlab 找泄漏链（推荐）
 
@@ -53,7 +53,7 @@ memlab 输出 retainer trace(谁引用着泄漏对象)——拿着这条链去�
 
 ### 4. 快速旁证（不下快照的轻量确认)
 
-用 `browser_evaluate_script` 粗看内存走势(仅 Chromium,数值仅供趋势参考):
+用 `browser:evaluate_script` 粗看内存走势(仅 Chromium,数值仅供趋势参考):
 
 ```javascript
 () => performance.memory ? {

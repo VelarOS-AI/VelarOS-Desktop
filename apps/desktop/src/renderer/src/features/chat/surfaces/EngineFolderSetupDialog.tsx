@@ -52,7 +52,7 @@ export function EngineFolderSetupDialog({
   const chooseFolder = async (): Promise<void> => {
     setErrorMessage('')
     try {
-      const selected = Result.unwrap(await rendererIpc.workspace.pickDirectory())
+      const selected = Result.unwrap(await rendererIpc.system.pickDirectory())
       if (selected?.trim()) setWorkspaceRoot(selected.trim())
     } catch (error) {
       setErrorMessage(AppError.getMessage(error) || t('workspace.operationFailed'))

@@ -90,20 +90,18 @@ import type {
   ProviderModelCatalog,
   ValidateProviderRuntimeRequest,
 } from '@velaros-ai/model/contracts'
+import type { ProjectReadFileResult } from '@velaros-ai/project/contracts'
 import type {
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
   SystemBackgroundTaskTerminateRequest,
   SystemBackgroundTaskTerminateResult,
   SystemOpenPathResult,
-  SystemOverview,
-  SystemProjectRescanResult,
   SystemRevealPathResult,
   SystemShellEnvironmentRefreshResult,
   SystemToolInstallRequest,
   SystemToolInstallResult,
-} from '@velaros-ai/system-tools/contracts'
-import type { WorkspaceReadFileResult } from '@velaros-ai/workspace/contracts'
+} from '@velaros-ai/system/contracts'
 
 import type { AppConfigMap, ConfigKeyValue } from './appConfigContracts'
 import type {
@@ -154,9 +152,55 @@ import type {
   CloudSupportChatRequest,
   CloudSupportChatResponse,
   CloudWebsitePageTarget,
+  DesktopBrowserPageLaunchRequest,
+  DesktopBrowserPageNavigationRequest,
+  DesktopBrowserPagePresentationRequest,
+  DesktopBrowserPageRuntimeRequest,
+  DesktopBrowserRecipeSkeletonPreviewRequest,
+  DesktopBrowserScreenshotRequest,
+  DesktopBrowserSiteChangedEvent,
+  DesktopBrowserSiteRequest,
+  DesktopBrowserUserScriptsRequest,
+  DesktopBrowserViewportChangedEvent,
+  DesktopBrowserViewportRequest,
+  DesktopBrowserWorkspaceArtifactsRequest,
+  DesktopBrowserWorkspaceFileRequest,
   DesktopCustomAgentDescriptor,
   DesktopModMarketCatalog,
+  DesktopProjectFileChangePreviewResult,
+  DesktopProjectFileChangeRequest,
+  DesktopProjectFileRestoreResult,
+  DesktopProjectFileRollbackResult,
+  DesktopProjectFilesChangedEvent,
+  DesktopProjectGitCommitMessageRequest,
+  DesktopProjectGitCommitMessageResult,
+  DesktopProjectGitCommitRequest,
+  DesktopProjectGitCommitResult,
+  DesktopProjectGitCreateBranchRequest,
+  DesktopProjectGitCreateBranchResult,
+  DesktopProjectGitDiffRequest,
+  DesktopProjectGitDiffResult,
+  DesktopProjectGitFileActionRequest,
+  DesktopProjectGitFileActionResult,
+  DesktopProjectGitFileAtCommitRequest,
+  DesktopProjectGitFileAtCommitResult,
+  DesktopProjectGitInitializeRepositoryRequest,
+  DesktopProjectGitInitializeRepositoryResult,
+  DesktopProjectGitLineStatsSnapshot,
+  DesktopProjectGitLogRequest,
+  DesktopProjectGitLogResult,
+  DesktopProjectGitRemoteActionRequest,
+  DesktopProjectGitRemoteActionResult,
+  DesktopProjectGitSummariesResult,
+  DesktopProjectGitSummary,
+  DesktopProjectGitSummaryAtPathRequest,
+  DesktopProjectGitSwitchBranchRequest,
+  DesktopProjectGitSwitchBranchResult,
+  DesktopProjectRootMutationRequest,
+  DesktopProjectRootsChangedEvent,
+  DesktopSessionRequest,
   DesktopSkillSummary,
+  DesktopSpaceOverview,
   DesktopUpdateChannel,
   DesktopUpdatePolicy,
   FlaggedTaskChangedEvent,
@@ -186,22 +230,7 @@ import type {
   ScheduledTaskUpdateInput,
   ScreenRecordingPermissionStatus,
   SystemBackgroundTasksChangedEvent,
-  SystemBrowserPageNavigationRequest,
-  SystemBrowserPagePresentationRequest,
-  SystemBrowserPageRuntimeRequest,
-  SystemBrowserRecipeSkeletonPreviewRequest,
-  SystemBrowserScreenshotRequest,
-  SystemBrowserSiteChangedEvent,
-  SystemBrowserSiteRequest,
-  SystemBrowserUserScriptsRequest,
-  SystemBrowserViewportChangedEvent,
-  SystemBrowserViewportRequest,
-  SystemBrowserWorkspaceArtifactsRequest,
-  SystemBrowserWorkspaceFileRequest,
   SystemDefaultEditorOption,
-  SystemExternalBrowserPageLaunchRequest,
-  SystemFileChangePreviewResult,
-  SystemFileChangeRequest,
   SystemInstallModFromDirectoryRequest,
   SystemInstallModResult,
   SystemLocalAttachmentFileRequest,
@@ -214,44 +243,14 @@ import type {
   SystemNotificationPermissionStatus,
   SystemPathActionRequest,
   SystemRelaunchAppRequest,
-  SystemRestoreFileChangeResult,
-  SystemRollbackFileChangeResult,
   SystemRollbackModRequest,
   SystemSessionBackgroundTasksTerminateRequest,
   SystemSessionBackgroundTasksTerminateResult,
-  SystemSessionRequest,
   SystemSetModEnabledRequest,
   SystemSetModEnabledResult,
   SystemUninstallModRequest,
   SystemUninstallModResult,
   SystemWindowScreenshotResult,
-  SystemWorkspaceFilesChangedEvent,
-  SystemWorkspaceGitActionRequest,
-  SystemWorkspaceGitActionResult,
-  SystemWorkspaceGitCommitMessageRequest,
-  SystemWorkspaceGitCommitMessageResult,
-  SystemWorkspaceGitCommitRequest,
-  SystemWorkspaceGitCommitResult,
-  SystemWorkspaceGitCreateBranchRequest,
-  SystemWorkspaceGitCreateBranchResult,
-  SystemWorkspaceGitDiffRequest,
-  SystemWorkspaceGitDiffResult,
-  SystemWorkspaceGitFileActionRequest,
-  SystemWorkspaceGitFileActionResult,
-  SystemWorkspaceGitFileAtCommitRequest,
-  SystemWorkspaceGitFileAtCommitResult,
-  SystemWorkspaceGitInitializeRepositoryRequest,
-  SystemWorkspaceGitInitializeRepositoryResult,
-  SystemWorkspaceGitLineStatsSnapshot,
-  SystemWorkspaceGitLogRequest,
-  SystemWorkspaceGitLogResult,
-  SystemWorkspaceGitSummariesResult,
-  SystemWorkspaceGitSummary,
-  SystemWorkspaceGitSummaryAtPathRequest,
-  SystemWorkspaceGitSwitchBranchRequest,
-  SystemWorkspaceGitSwitchBranchResult,
-  SystemWorkspaceRootMutationRequest,
-  SystemWorkspaceRootsChangedEvent,
   VelarHookCommand,
   VelarHookCommandResult,
   VelarHookEventQuery,
@@ -271,12 +270,22 @@ import type {
   GameStageSnapshot,
   GameStageStopRequest,
 } from './desktopGameContracts'
+import type { DesktopProjectRescanResult } from './desktopProjectDiscoveryContracts'
 import type {
   ExternalAgentBridgeDeviceRequest,
   ExternalAgentBridgeEvent,
   ExternalAgentBridgeSessionRequest,
   ExternalAgentBridgeStatus,
 } from './externalAgentContracts'
+import type {
+  DesktopProjectCheckpointCaptureRequest,
+  DesktopProjectCheckpointCaptureResult,
+  DesktopProjectCheckpointDeleteRequest,
+  DesktopProjectCheckpointDiffRequest,
+  DesktopProjectCheckpointDiffResult,
+  DesktopProjectCheckpointRestoreRequest,
+  DesktopProjectCheckpointRestoreResult,
+} from './projectCheckpointContracts'
 import type {
   WorkspaceProjectCodeGraphSyncRequest,
   WorkspaceProjectCodeGraphSyncResult,
@@ -292,15 +301,6 @@ import type {
   WorkspaceProjectSearchEntriesRequest,
   WorkspaceProjectSearchEntriesResult,
 } from './projectWorkspace'
-import type {
-  SystemCaptureWorkspaceCheckpointRequest,
-  SystemCaptureWorkspaceCheckpointResult,
-  SystemDeleteWorkspaceCheckpointRequest,
-  SystemDiffWorkspaceCheckpointRequest,
-  SystemDiffWorkspaceCheckpointResult,
-  SystemRestoreWorkspaceCheckpointRequest,
-  SystemRestoreWorkspaceCheckpointResult,
-} from './workspaceCheckpointContracts'
 
 export interface IpcRequestContract<Req, Res> {
   request: Req
@@ -643,7 +643,7 @@ export type IpcRequestContracts = {
   >
   [IpcChannel.Chat_StopBrowserPreviewStream]: IpcRequestContract<void, Result<void>>
   [IpcChannel.Chat_SaveSessionState]: IpcRequestContract<ChatSaveSessionStateRequest, Result<void>>
-  [IpcChannel.Chat_DeleteSessionState]: IpcRequestContract<SystemSessionRequest, Result<void>>
+  [IpcChannel.Chat_DeleteSessionState]: IpcRequestContract<DesktopSessionRequest, Result<void>>
   [IpcChannel.Chat_SaveSessionStateSync]: IpcRequestContract<ChatSaveSessionStateRequest, void>
   [IpcChannel.Chat_LoadAllSessionStates]: IpcRequestContract<
     void,
@@ -891,32 +891,32 @@ export type IpcRequestContracts = {
     Result<{ ok: boolean; message: Nullable<string> }>
   >
 
-  [IpcChannel.Workspace_ProjectListDirectory]: IpcRequestContract<
+  [IpcChannel.Project_ListDirectory]: IpcRequestContract<
     WorkspaceProjectListDirectoryRequest,
     Result<WorkspaceProjectListDirectoryResult>
   >
-  [IpcChannel.Workspace_ProjectReadFile]: IpcRequestContract<
+  [IpcChannel.Project_ReadFile]: IpcRequestContract<
     WorkspaceProjectReadFileRequest,
     Result<WorkspaceProjectReadFileResult>
   >
-  [IpcChannel.Workspace_ProjectSyncCodeGraph]: IpcRequestContract<
+  [IpcChannel.Project_SyncCodeGraph]: IpcRequestContract<
     WorkspaceProjectCodeGraphSyncRequest,
     Result<WorkspaceProjectCodeGraphSyncResult>
   >
-  [IpcChannel.Workspace_ProjectSearchEntries]: IpcRequestContract<
+  [IpcChannel.Project_SearchEntries]: IpcRequestContract<
     WorkspaceProjectSearchEntriesRequest,
     Result<WorkspaceProjectSearchEntriesResult>
   >
-  [IpcChannel.Workspace_ProjectSearchContent]: IpcRequestContract<
+  [IpcChannel.Project_SearchContent]: IpcRequestContract<
     WorkspaceProjectSearchContentRequest,
     Result<WorkspaceProjectSearchContentResult>
   >
-  [IpcChannel.Workspace_ProjectRunCommand]: IpcRequestContract<
+  [IpcChannel.Project_RunCommand]: IpcRequestContract<
     WorkspaceProjectRunCommandRequest,
     Result<WorkspaceProjectRunCommandResult>
   >
 
-  [IpcChannel.System_GetOverview]: IpcRequestContract<SystemSessionRequest, Result<SystemOverview>>
+  [IpcChannel.Desktop_GetSpaceOverview]: IpcRequestContract<DesktopSessionRequest, Result<DesktopSpaceOverview>>
   [IpcChannel.System_ListMods]: IpcRequestContract<void, Result<SystemModOverview>>
   [IpcChannel.System_SetModEnabled]: IpcRequestContract<
     SystemSetModEnabledRequest,
@@ -962,59 +962,59 @@ export type IpcRequestContracts = {
     void,
     Result<SystemDefaultEditorOption[]>
   >
-  [IpcChannel.System_GetBrowserWorkspaceArtifacts]: IpcRequestContract<
-    SystemBrowserWorkspaceArtifactsRequest,
+  [IpcChannel.Browser_GetWorkspaceArtifacts]: IpcRequestContract<
+    DesktopBrowserWorkspaceArtifactsRequest,
     Result<BrowserWorkspaceArtifactsOverview>
   >
-  [IpcChannel.System_ManageBrowserUserScripts]: IpcRequestContract<
-    SystemBrowserUserScriptsRequest,
+  [IpcChannel.Browser_ManageUserScripts]: IpcRequestContract<
+    DesktopBrowserUserScriptsRequest,
     Result<BrowserUserScriptMutationResult>
   >
-  [IpcChannel.System_ReadBrowserWorkspaceFile]: IpcRequestContract<
-    SystemBrowserWorkspaceFileRequest,
-    Result<WorkspaceReadFileResult>
+  [IpcChannel.Browser_ReadWorkspaceFile]: IpcRequestContract<
+    DesktopBrowserWorkspaceFileRequest,
+    Result<ProjectReadFileResult>
   >
-  [IpcChannel.System_GetBrowserRecipeSkeletonPreview]: IpcRequestContract<
-    SystemBrowserRecipeSkeletonPreviewRequest,
+  [IpcChannel.Browser_GetRecipeSkeletonPreview]: IpcRequestContract<
+    DesktopBrowserRecipeSkeletonPreviewRequest,
     Result<BrowserRecipeSkeletonPreview>
   >
-  [IpcChannel.System_SaveBrowserRecipeStepFromSelection]: IpcRequestContract<
+  [IpcChannel.Browser_SaveRecipeStepFromSelection]: IpcRequestContract<
     BrowserSaveRecipeStepRequest,
     Result<BrowserSaveRecipeStepResult>
   >
-  [IpcChannel.System_AttachBrowserPage]: IpcRequestContract<
-    SystemBrowserPagePresentationRequest,
+  [IpcChannel.Browser_AttachPage]: IpcRequestContract<
+    DesktopBrowserPagePresentationRequest,
     Result<BrowserPageWindowState>
   >
-  [IpcChannel.System_LaunchExternalBrowserPage]: IpcRequestContract<
-    SystemExternalBrowserPageLaunchRequest,
+  [IpcChannel.Browser_LaunchExternalPage]: IpcRequestContract<
+    DesktopBrowserPageLaunchRequest,
     Result<BrowserPageWindowState>
   >
-  [IpcChannel.System_DetachBrowserPage]: IpcRequestContract<
-    SystemBrowserPageRuntimeRequest,
+  [IpcChannel.Browser_DetachPage]: IpcRequestContract<
+    DesktopBrowserPageRuntimeRequest,
     Result<BrowserPageWindowState>
   >
-  [IpcChannel.System_NavigateBrowserPage]: IpcRequestContract<
-    SystemBrowserPageNavigationRequest,
+  [IpcChannel.Browser_NavigatePage]: IpcRequestContract<
+    DesktopBrowserPageNavigationRequest,
     Result<BrowserPageNavigationResult>
   >
-  [IpcChannel.System_SetBrowserViewport]: IpcRequestContract<
-    SystemBrowserViewportRequest,
+  [IpcChannel.Browser_SetViewport]: IpcRequestContract<
+    DesktopBrowserViewportRequest,
     Result<BrowserViewportResult>
   >
-  [IpcChannel.System_EnterBrowserSite]: IpcRequestContract<
-    SystemBrowserSiteRequest,
-    Result<SystemOverview>
+  [IpcChannel.Browser_EnterSite]: IpcRequestContract<
+    DesktopBrowserSiteRequest,
+    Result<DesktopSpaceOverview>
   >
-  [IpcChannel.System_CaptureBrowserPageScreenshot]: IpcRequestContract<
-    SystemBrowserScreenshotRequest,
+  [IpcChannel.Browser_CapturePageScreenshot]: IpcRequestContract<
+    DesktopBrowserScreenshotRequest,
     Result<BrowserScreenshotArtifact>
   >
-  [IpcChannel.System_LeaveBrowserSite]: IpcRequestContract<
-    SystemSessionRequest,
-    Result<SystemOverview>
+  [IpcChannel.Browser_LeaveSite]: IpcRequestContract<
+    DesktopSessionRequest,
+    Result<DesktopSpaceOverview>
   >
-  [IpcChannel.System_GetDevelopmentWorkspaceRoot]: IpcRequestContract<
+  [IpcChannel.Development_GetWorkspaceRoot]: IpcRequestContract<
     void,
     Result<Nullable<string>>
   >
@@ -1066,32 +1066,32 @@ export type IpcRequestContracts = {
     SystemPathActionRequest,
     Result<SystemRevealPathResult>
   >
-  [IpcChannel.System_GetFileChangePreview]: IpcRequestContract<
-    SystemFileChangeRequest,
-    Result<SystemFileChangePreviewResult>
+  [IpcChannel.Project_GetFileChangePreview]: IpcRequestContract<
+    DesktopProjectFileChangeRequest,
+    Result<DesktopProjectFileChangePreviewResult>
   >
-  [IpcChannel.System_RollbackFileChange]: IpcRequestContract<
-    SystemFileChangeRequest,
-    Result<SystemRollbackFileChangeResult>
+  [IpcChannel.Project_RollbackFileChange]: IpcRequestContract<
+    DesktopProjectFileChangeRequest,
+    Result<DesktopProjectFileRollbackResult>
   >
-  [IpcChannel.System_RestoreFileChange]: IpcRequestContract<
-    SystemFileChangeRequest,
-    Result<SystemRestoreFileChangeResult>
+  [IpcChannel.Project_RestoreFileChange]: IpcRequestContract<
+    DesktopProjectFileChangeRequest,
+    Result<DesktopProjectFileRestoreResult>
   >
-  [IpcChannel.System_CaptureWorkspaceCheckpoint]: IpcRequestContract<
-    SystemCaptureWorkspaceCheckpointRequest,
-    Result<SystemCaptureWorkspaceCheckpointResult>
+  [IpcChannel.Project_CaptureCheckpoint]: IpcRequestContract<
+    DesktopProjectCheckpointCaptureRequest,
+    Result<DesktopProjectCheckpointCaptureResult>
   >
-  [IpcChannel.System_RestoreWorkspaceCheckpoint]: IpcRequestContract<
-    SystemRestoreWorkspaceCheckpointRequest,
-    Result<SystemRestoreWorkspaceCheckpointResult>
+  [IpcChannel.Project_RestoreCheckpoint]: IpcRequestContract<
+    DesktopProjectCheckpointRestoreRequest,
+    Result<DesktopProjectCheckpointRestoreResult>
   >
-  [IpcChannel.System_DiffWorkspaceCheckpoint]: IpcRequestContract<
-    SystemDiffWorkspaceCheckpointRequest,
-    Result<SystemDiffWorkspaceCheckpointResult>
+  [IpcChannel.Project_DiffCheckpoint]: IpcRequestContract<
+    DesktopProjectCheckpointDiffRequest,
+    Result<DesktopProjectCheckpointDiffResult>
   >
-  [IpcChannel.System_DeleteWorkspaceCheckpoint]: IpcRequestContract<
-    SystemDeleteWorkspaceCheckpointRequest,
+  [IpcChannel.Project_DeleteCheckpoint]: IpcRequestContract<
+    DesktopProjectCheckpointDeleteRequest,
     Result<void>
   >
   [IpcChannel.System_RefreshShellEnvironment]: IpcRequestContract<
@@ -1103,12 +1103,12 @@ export type IpcRequestContracts = {
     Result<SystemToolInstallResult>
   >
   [IpcChannel.System_PickDirectory]: IpcRequestContract<void, Result<Nullable<string>>>
-  [IpcChannel.System_CreateProjectDirectory]: IpcRequestContract<{ name: string }, Result<string>>
-  [IpcChannel.System_RescanProjectDiscovery]: IpcRequestContract<
-    SystemSessionRequest | undefined,
-    Result<SystemProjectRescanResult>
+  [IpcChannel.Project_CreateDirectory]: IpcRequestContract<{ name: string }, Result<string>>
+  [IpcChannel.Project_RescanDiscovery]: IpcRequestContract<
+    DesktopSessionRequest | undefined,
+    Result<DesktopProjectRescanResult>
   >
-  [IpcChannel.System_DeleteSession]: IpcRequestContract<SystemSessionRequest, Result<void>>
+  [IpcChannel.System_DeleteSession]: IpcRequestContract<DesktopSessionRequest, Result<void>>
   [IpcChannel.System_ListBackgroundTasks]: IpcRequestContract<
     SystemBackgroundTaskQueryOptions,
     Result<SystemBackgroundTaskRecord[]>
@@ -1125,77 +1125,77 @@ export type IpcRequestContracts = {
     SystemSessionBackgroundTasksTerminateRequest,
     Result<SystemSessionBackgroundTasksTerminateResult>
   >
-  [IpcChannel.System_AddWorkspaceRoot]: IpcRequestContract<
-    SystemWorkspaceRootMutationRequest,
-    Result<SystemOverview>
+  [IpcChannel.Project_AddRoot]: IpcRequestContract<
+    DesktopProjectRootMutationRequest,
+    Result<DesktopSpaceOverview>
   >
-  [IpcChannel.System_RemoveWorkspaceRoot]: IpcRequestContract<
-    SystemWorkspaceRootMutationRequest,
-    Result<SystemOverview>
+  [IpcChannel.Project_RemoveRoot]: IpcRequestContract<
+    DesktopProjectRootMutationRequest,
+    Result<DesktopSpaceOverview>
   >
-  [IpcChannel.System_SetActiveWorkspaceRoot]: IpcRequestContract<
-    SystemWorkspaceRootMutationRequest,
-    Result<SystemOverview>
+  [IpcChannel.Project_SetActiveRoot]: IpcRequestContract<
+    DesktopProjectRootMutationRequest,
+    Result<DesktopSpaceOverview>
   >
   [IpcChannel.System_SetSystemWorkspaceActive]: IpcRequestContract<
-    SystemSessionRequest,
-    Result<SystemOverview>
+    DesktopSessionRequest,
+    Result<DesktopSpaceOverview>
   >
-  [IpcChannel.System_GetWorkspaceGitSummary]: IpcRequestContract<
-    SystemSessionRequest,
-    Result<SystemWorkspaceGitSummary>
+  [IpcChannel.Project_GetGitSummary]: IpcRequestContract<
+    DesktopSessionRequest,
+    Result<DesktopProjectGitSummary>
   >
-  [IpcChannel.System_GetWorkspaceGitSummaryAtPath]: IpcRequestContract<
-    SystemWorkspaceGitSummaryAtPathRequest,
-    Result<SystemWorkspaceGitSummary>
+  [IpcChannel.Project_GetGitSummaryAtPath]: IpcRequestContract<
+    DesktopProjectGitSummaryAtPathRequest,
+    Result<DesktopProjectGitSummary>
   >
-  [IpcChannel.System_GetWorkspaceGitSummaries]: IpcRequestContract<
-    SystemSessionRequest,
-    Result<SystemWorkspaceGitSummariesResult>
+  [IpcChannel.Project_GetGitSummaries]: IpcRequestContract<
+    DesktopSessionRequest,
+    Result<DesktopProjectGitSummariesResult>
   >
-  [IpcChannel.System_GetWorkspaceGitLineStats]: IpcRequestContract<
-    SystemSessionRequest,
-    Result<SystemWorkspaceGitLineStatsSnapshot>
+  [IpcChannel.Project_GetGitLineStats]: IpcRequestContract<
+    DesktopSessionRequest,
+    Result<DesktopProjectGitLineStatsSnapshot>
   >
-  [IpcChannel.System_GetWorkspaceGitDiff]: IpcRequestContract<
-    SystemWorkspaceGitDiffRequest,
-    Result<SystemWorkspaceGitDiffResult>
+  [IpcChannel.Project_GetGitDiff]: IpcRequestContract<
+    DesktopProjectGitDiffRequest,
+    Result<DesktopProjectGitDiffResult>
   >
-  [IpcChannel.System_GetWorkspaceGitFileAtCommit]: IpcRequestContract<
-    SystemWorkspaceGitFileAtCommitRequest,
-    Result<SystemWorkspaceGitFileAtCommitResult>
+  [IpcChannel.Project_GetGitFileAtCommit]: IpcRequestContract<
+    DesktopProjectGitFileAtCommitRequest,
+    Result<DesktopProjectGitFileAtCommitResult>
   >
-  [IpcChannel.System_GetWorkspaceGitLog]: IpcRequestContract<
-    SystemWorkspaceGitLogRequest,
-    Result<SystemWorkspaceGitLogResult>
+  [IpcChannel.Project_GetGitLog]: IpcRequestContract<
+    DesktopProjectGitLogRequest,
+    Result<DesktopProjectGitLogResult>
   >
-  [IpcChannel.System_GenerateWorkspaceGitCommitMessage]: IpcRequestContract<
-    SystemWorkspaceGitCommitMessageRequest,
-    Result<SystemWorkspaceGitCommitMessageResult>
+  [IpcChannel.Project_GenerateGitCommitMessage]: IpcRequestContract<
+    DesktopProjectGitCommitMessageRequest,
+    Result<DesktopProjectGitCommitMessageResult>
   >
-  [IpcChannel.System_CommitWorkspaceGitChanges]: IpcRequestContract<
-    SystemWorkspaceGitCommitRequest,
-    Result<SystemWorkspaceGitCommitResult>
+  [IpcChannel.Project_CommitGitChanges]: IpcRequestContract<
+    DesktopProjectGitCommitRequest,
+    Result<DesktopProjectGitCommitResult>
   >
-  [IpcChannel.System_PerformWorkspaceGitFileAction]: IpcRequestContract<
-    SystemWorkspaceGitFileActionRequest,
-    Result<SystemWorkspaceGitFileActionResult>
+  [IpcChannel.Project_PerformGitFileAction]: IpcRequestContract<
+    DesktopProjectGitFileActionRequest,
+    Result<DesktopProjectGitFileActionResult>
   >
-  [IpcChannel.System_InitializeWorkspaceGitRepository]: IpcRequestContract<
-    SystemWorkspaceGitInitializeRepositoryRequest,
-    Result<SystemWorkspaceGitInitializeRepositoryResult>
+  [IpcChannel.Project_InitializeGitRepository]: IpcRequestContract<
+    DesktopProjectGitInitializeRepositoryRequest,
+    Result<DesktopProjectGitInitializeRepositoryResult>
   >
-  [IpcChannel.System_CreateWorkspaceGitBranch]: IpcRequestContract<
-    SystemWorkspaceGitCreateBranchRequest,
-    Result<SystemWorkspaceGitCreateBranchResult>
+  [IpcChannel.Project_CreateGitBranch]: IpcRequestContract<
+    DesktopProjectGitCreateBranchRequest,
+    Result<DesktopProjectGitCreateBranchResult>
   >
-  [IpcChannel.System_SwitchWorkspaceGitBranch]: IpcRequestContract<
-    SystemWorkspaceGitSwitchBranchRequest,
-    Result<SystemWorkspaceGitSwitchBranchResult>
+  [IpcChannel.Project_SwitchGitBranch]: IpcRequestContract<
+    DesktopProjectGitSwitchBranchRequest,
+    Result<DesktopProjectGitSwitchBranchResult>
   >
-  [IpcChannel.System_PerformWorkspaceGitAction]: IpcRequestContract<
-    SystemWorkspaceGitActionRequest,
-    Result<SystemWorkspaceGitActionResult>
+  [IpcChannel.Project_PerformGitRemoteAction]: IpcRequestContract<
+    DesktopProjectGitRemoteActionRequest,
+    Result<DesktopProjectGitRemoteActionResult>
   >
 }
 
@@ -1226,11 +1226,11 @@ export type IpcEventContracts = {
   [IpcChannel.Chat_FlaggedTaskChanged]: IpcEventContract<FlaggedTaskChangedEvent>
   [IpcChannel.ExternalAgent_BridgeEvent]: IpcEventContract<ExternalAgentBridgeEvent>
   [IpcChannel.Scheduler_TasksChanged]: IpcEventContract<ScheduledTasksChangedEvent>
-  [IpcChannel.Workspace_ProjectCommandOutput]: IpcEventContract<WorkspaceProjectCommandOutputEvent>
-  [IpcChannel.System_BrowserSiteChanged]: IpcEventContract<SystemBrowserSiteChangedEvent>
-  [IpcChannel.System_BrowserViewportChanged]: IpcEventContract<SystemBrowserViewportChangedEvent>
-  [IpcChannel.System_WorkspaceRootsChanged]: IpcEventContract<SystemWorkspaceRootsChangedEvent>
-  [IpcChannel.System_WorkspaceFilesChanged]: IpcEventContract<SystemWorkspaceFilesChangedEvent>
+  [IpcChannel.Project_CommandOutput]: IpcEventContract<WorkspaceProjectCommandOutputEvent>
+  [IpcChannel.Browser_SiteChanged]: IpcEventContract<DesktopBrowserSiteChangedEvent>
+  [IpcChannel.Browser_ViewportChanged]: IpcEventContract<DesktopBrowserViewportChangedEvent>
+  [IpcChannel.Project_RootsChanged]: IpcEventContract<DesktopProjectRootsChangedEvent>
+  [IpcChannel.Project_FilesChanged]: IpcEventContract<DesktopProjectFilesChangedEvent>
   [IpcChannel.System_BackgroundTasksChanged]: IpcEventContract<SystemBackgroundTasksChangedEvent>
   [IpcChannel.Config_ChangedExternally]: IpcEventContract<{ key: 'chat' | 'system' }>
   [IpcChannel.System_AppResourcePluginsChanged]: IpcEventContract<AppResourcePluginCatalog>

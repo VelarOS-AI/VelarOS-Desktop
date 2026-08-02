@@ -6,10 +6,10 @@ import { join } from 'node:path'
 import { Log, optionalWhenLazy, toNullable, toOptional, truncate } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type {
-  WorkspaceBackgroundProcessInfo,
-  WorkspaceCommandResult,
-  WorkspaceRunCommandOptions,
-} from '@velaros-ai/workspace'
+  ProjectBackgroundProcessInfo,
+  ProjectCommandResult,
+  ProjectRunCommandOptions,
+} from '@velaros-ai/project'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 import { systemBackgroundTaskStore } from '../../../system/storage/commands/BackgroundTasks'
@@ -28,7 +28,7 @@ import type { CommandVerification } from './Verification'
 
 const log = Log.tag('CommandRunner')
 
-interface BuildWorkspaceCommandResultOptions {
+interface BuildProjectCommandResultOptions {
   command: string
   cwd: string
   exitCode: Nullable<number>
@@ -41,7 +41,7 @@ interface BuildWorkspaceCommandResultOptions {
   aborted: boolean
   truncated: boolean
   success: boolean
-  backgroundProcess?: LooseOptional<WorkspaceBackgroundProcessInfo>
+  backgroundProcess?: LooseOptional<ProjectBackgroundProcessInfo>
 }
 
 /**
@@ -73,10 +73,10 @@ class CommandRunner {
    */
   public async runCommand(
     command: string,
-    options: WorkspaceRunCommandOptions = {},
+    options: ProjectRunCommandOptions = {},
     allowDangerous = false,
     abortSignal?: AbortSignal
-  ): Promise<WorkspaceCommandResult> {
+  ): Promise<ProjectCommandResult> {
     const normalizedCommand = this.commandHelper.validateCommand(command, allowDangerous)
     const cwdPath = this.workspacePaths.resolveWithinRoot(options.cwd ?? '.')
     this.workspacePaths.assertPathIsModelVisible(cwdPath)
@@ -257,7 +257,7 @@ class CommandRunner {
     maxOutputChars?: number,
     sandboxFallbackRoot?: string,
     sessionId: Nullable<string> = null
-  ): Promise<WorkspaceCommandResult> {
+  ): Promise<ProjectCommandResult> {
     const logBaseDir = await this.resolveCommandLogDir()
     const logPath = join(
       logBaseDir ?? tmpdir(),
@@ -346,7 +346,7 @@ class CommandRunner {
     truncated,
     success,
     backgroundProcess,
-  }: BuildWorkspaceCommandResultOptions): WorkspaceCommandResult {
+  }: BuildProjectCommandResultOptions): ProjectCommandResult {
     return {
       command,
       cwd,
@@ -371,7 +371,7 @@ class CommandRunner {
         aborted
       ),
       systemToolSuggestion: systemToolEnvironmentStore.createSuggestionFromCommandResult({
-        scope: 'workspace',
+        scope: 'project',
         command,
         stderr,
         exitCode,
@@ -396,7 +396,7 @@ class CommandRunner {
     logPath: string,
     taskId: string,
     sessionId: Nullable<string>
-  ): WorkspaceBackgroundProcessInfo {
+  ): ProjectBackgroundProcessInfo {
     return {
       taskId,
       sessionId,
@@ -412,7 +412,7 @@ class CommandRunner {
     }
   }
 
-  /** 把 spawn 失败统一转换成 WorkspaceCommandResult，便于命令日志和 UI 复用同一结构。 */
+  /** 把 spawn 失败统一转换成 ProjectCommandResult，便于命令日志和 UI 复用同一结构。 */
   private buildSpawnFailureResult(
     command: string,
     cwd: string,
@@ -423,7 +423,7 @@ class CommandRunner {
     truncated: boolean,
     background = false,
     logPath: Nullable<string> = null
-  ): WorkspaceCommandResult {
+  ): ProjectCommandResult {
     const failureStderr = stderr.trim() ? `${stderr.trim()}\n${error.message}` : error.message
 
     return this.buildCommandResult({
@@ -455,7 +455,7 @@ class CommandRunner {
     try {
       systemCommandJournalStore.recordCommandStart({
         id: runId,
-        scope: 'workspace',
+        scope: 'project',
         command,
         cwd,
         startedAt,
@@ -468,7 +468,7 @@ class CommandRunner {
   }
 
   /** 记录命令结束；和开始记录一样，失败只写 warn。 */
-  private safeCompleteCommandRun(runId: string, result: WorkspaceCommandResult): void {
+  private safeCompleteCommandRun(runId: string, result: ProjectCommandResult): void {
     try {
       systemCommandJournalStore.completeCommandRun(runId, {
         ...result,
@@ -484,7 +484,7 @@ class CommandRunner {
   /** 后台命令额外登记到后台任务表，后续可以展示、追踪或给出终止命令。 */
   private safeRecordBackgroundTask(
     runId: string,
-    result: WorkspaceCommandResult,
+    result: ProjectCommandResult,
     startedAt: number
   ): void {
     if (!result.backgroundProcess?.pid) return
@@ -492,7 +492,7 @@ class CommandRunner {
     try {
       systemBackgroundTaskStore.recordBackgroundTask({
         runId,
-        scope: 'workspace',
+        scope: 'project',
         startedAt,
         result: {
           ...result,

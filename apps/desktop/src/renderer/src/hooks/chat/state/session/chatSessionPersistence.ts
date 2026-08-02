@@ -34,7 +34,7 @@ import type { ChatProviderId } from '@velaros-ai/model/contracts'
 import type {
   ChatSessionStateSaveSnapshot,
   ChatSessionStateTimelineSnapshot,
-  WorkspaceCheckpointSnapshot,
+  ProjectCheckpointSnapshot,
 } from '@velaros/ipc'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
@@ -42,7 +42,7 @@ import { DefaultSystemConfig } from '@shared/constants/config'
 import { createDesktopChatTimelineSnapshot } from '@shared/conversation/DesktopChatPersistenceAdapter'
 import type {
   ProductConversationMessage as ChatMessage,
-  ProductConversationWorkspaceAutoApprovalNotice as WorkspaceAutoApprovalNotice,
+  ProductConversationProjectAutoApprovalNotice as ProjectAutoApprovalNotice,
 } from '@shared/conversation/ProductConversation'
 import {
   isRootBoundSpace,
@@ -266,7 +266,7 @@ function restoreConversationBackend(stored: StoredChatSession): {
 }
 
 type LegacyRuntimeSource = {
-  workspaceAutoApprovalNotice?: LooseOptional<WorkspaceAutoApprovalNotice>
+  workspaceAutoApprovalNotice?: LooseOptional<ProjectAutoApprovalNotice>
   stickyDockItems?: unknown
 }
 
@@ -279,11 +279,11 @@ function sanitizeStickyDockItems(raw: unknown): StickyDockItem[] {
       continue
     }
     const rec = item as Record<string, unknown>
-    if (rec.kind === 'workspace-auto-approval' && isString(rec.id) && rec.notice) {
-      const notice = rec.notice as WorkspaceAutoApprovalNotice
+    if (rec.kind === 'project-auto-approval' && isString(rec.id) && rec.notice) {
+      const notice = rec.notice as ProjectAutoApprovalNotice
       if (isString(notice.id) && isString(notice.path)) {
         next.push({
-          kind: 'workspace-auto-approval',
+          kind: 'project-auto-approval',
           id: rec.id,
           createdAt: isNumber(rec.createdAt) ? rec.createdAt : notice.approvedAt,
           notice,
@@ -321,13 +321,13 @@ function mergeStickyDockFromLegacySource(raw: LegacyRuntimeSource): StickyDockIt
   if (
     legacy &&
     isString(legacy.id) &&
-    !items.some((entry) => entry.kind === 'workspace-auto-approval')
+    !items.some((entry) => entry.kind === 'project-auto-approval')
   ) {
     items = [
       ...items,
       {
-        kind: 'workspace-auto-approval',
-        id: `workspace-auto-approval:${legacy.id}`,
+        kind: 'project-auto-approval',
+        id: `project-auto-approval:${legacy.id}`,
         createdAt: legacy.approvedAt,
         notice: legacy,
       },
@@ -810,24 +810,23 @@ function normalizeBrowserWorkspaceContextUrl(value: unknown): Nullable<string> {
   return toNullable(normalizeBrowserDisplayUrl(value))
 }
 
-
 /**
  * 归一化多根工作区快照。旧版单根 `workspaceRef`（`{kind:'git'|'unsupported'}`）无 root 路径，
  * 无法可靠还原，统一兜底为空快照（仅对话）。新版 `workspaceSnapshot.roots[{root,commitId}]` 校验后保留。
  */
-function normalizeStoredWorkspaceSnapshot(value: unknown): WorkspaceCheckpointSnapshot {
+function normalizeStoredWorkspaceSnapshot(value: unknown): ProjectCheckpointSnapshot {
   if (!isObject(value)) return { roots: [] }
   const rawRoots = (value as { roots?: unknown }).roots
   if (!isArray(rawRoots)) return { roots: [] }
   const roots = rawRoots
-    .map((entry): Nullable<WorkspaceCheckpointSnapshot['roots'][number]> => {
+    .map((entry): Nullable<ProjectCheckpointSnapshot['roots'][number]> => {
       if (!isObject(entry)) return null
       const root = (entry as { root?: unknown }).root
       const commitId = (entry as { commitId?: unknown }).commitId
       if (isNonBlankString(root) && isNonBlankString(commitId)) return { root, commitId }
       return null
     })
-    .filter((entry): entry is WorkspaceCheckpointSnapshot['roots'][number] => isPresent(entry))
+    .filter((entry): entry is ProjectCheckpointSnapshot['roots'][number] => isPresent(entry))
   return { roots }
 }
 
@@ -878,12 +877,12 @@ function normalizeStoredCheckpoints(value: unknown): ConversationCheckpointTimel
 
 // ─── 工作区自动批准：从旧版消息块提升到 runtime，避免重复渲染与进入模型上下文 ───
 
-function extractFirstWorkspaceAutoApprovalNotice(
+function extractFirstProjectAutoApprovalNotice(
   messages: ChatSession['messages']
-): Nullable<WorkspaceAutoApprovalNotice> {
+): Nullable<ProjectAutoApprovalNotice> {
   for (const message of messages) {
     for (const block of message.blocks) {
-      if (block.type === 'workspace-auto-approval') return block.notice
+      if (block.type === 'project-auto-approval') return block.notice
     }
   }
   return null
@@ -892,15 +891,15 @@ function extractFirstWorkspaceAutoApprovalNotice(
 /**
  * 历史会话可能把 auto-approval 存在 assistant blocks 中；统一到 runtime 顶栏队列，并剥离消息。
  */
-function liftWorkspaceAutoApprovalNoticeFromMessages(session: ChatSession): ChatSession {
-  const lifted = extractFirstWorkspaceAutoApprovalNotice(session.messages)
+function liftProjectAutoApprovalNoticeFromMessages(session: ChatSession): ChatSession {
+  const lifted = extractFirstProjectAutoApprovalNotice(session.messages)
   const nextMessages = session.messages.map((message) => ({
     ...message,
-    blocks: message.blocks.filter((block) => block.type !== 'workspace-auto-approval'),
+    blocks: message.blocks.filter((block) => block.type !== 'project-auto-approval'),
   }))
 
   const hasWorkspaceDock = session.runtime.stickyDockItems.some(
-    (item) => item.kind === 'workspace-auto-approval'
+    (item) => item.kind === 'project-auto-approval'
   )
 
   if (hasWorkspaceDock)
@@ -919,8 +918,8 @@ function liftWorkspaceAutoApprovalNoticeFromMessages(session: ChatSession): Chat
       stickyDockItems: [
         ...session.runtime.stickyDockItems,
         {
-          kind: 'workspace-auto-approval',
-          id: `workspace-auto-approval:${notice.id}`,
+          kind: 'project-auto-approval',
+          id: `project-auto-approval:${notice.id}`,
           createdAt: notice.approvedAt,
           notice,
         },
@@ -992,21 +991,21 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     permissionApprovalMode: _legacyPermissionApprovalMode,
     webSearchEnabled: _legacyWebSearchEnabled,
     autoMemoryEnabled: _legacyAutoMemoryEnabled,
-    workspaceSandboxEnabled: _legacyWorkspaceSandboxEnabled,
+    workspaceSandboxEnabled: _legacyProjectSandboxEnabled,
     runProfile: _legacyRunProfile,
     ...storedSessionFields
   } = storedWithLegacyFields
 
   const { scope: _resolvedLegacyScope, ...resolvedStoredSessionFields } =
     resolveStoredChatSessionFields({
-    kind: stored.kind,
-    goalMode: stored.goalMode,
-    scope: stored.space,
-    pureChatMode: stored.pureChatMode,
-    promptFeatures: stored.promptFeatures,
+      kind: stored.kind,
+      goalMode: stored.goalMode,
+      scope: stored.space,
+      pureChatMode: stored.pureChatMode,
+      promptFeatures: stored.promptFeatures,
     })
   const restoredConversationBackend = restoreConversationBackend(stored)
-  const restored = liftWorkspaceAutoApprovalNoticeFromMessages(
+  const restored = liftProjectAutoApprovalNoticeFromMessages(
     sanitizeSessionModelPayloads({
       ...storedSessionFields,
       ...resolvedStoredSessionFields,
@@ -1062,7 +1061,7 @@ export function serializeSessionForDisk(session: ChatSession): string {
     permissionApprovalMode: _legacyPermissionApprovalMode,
     webSearchEnabled: _legacyWebSearchEnabled,
     autoMemoryEnabled: _legacyAutoMemoryEnabled,
-    workspaceSandboxEnabled: _legacyWorkspaceSandboxEnabled,
+    workspaceSandboxEnabled: _legacyProjectSandboxEnabled,
     runProfile: _legacyRunProfile,
     // folder 级元数据唯一落盘真值是 folders.json 注册表，成员会话不再反范式落盘。
     isPinned: _folderLevelIsPinned,
@@ -1209,8 +1208,7 @@ export function moveSidebarFolderMember(
     return state
   // 执行体边界不可拖动合并：engine/solo 或不同 engine/root 的成员绝不跨 folder。
   if (
-    JSON.stringify(sourceFolder.executionBinding) !==
-    JSON.stringify(targetFolder.executionBinding)
+    JSON.stringify(sourceFolder.executionBinding) !== JSON.stringify(targetFolder.executionBinding)
   )
     return state
 

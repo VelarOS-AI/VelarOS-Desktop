@@ -21,13 +21,13 @@
 
 ## 1. 终局四仓
 
-| 仓 | 内容 | 发布节奏 | 为什么单独成仓 |
-| --- | --- | --- | --- |
-| **VelarOS-Platform** | 契约层 + Kernel 库 + Agent 平台主干 + 能力 mod 列 + UI 组件 | **单版本火车**（整体一起发） | 它们是**同一个判决面**——一次架构裁决常常同时改契约、主干与能力包，分仓只会把它变成跨仓版本编舞 |
-| **velaros-apps** | Desktop / Workbench / Extension | 各产品自己的发布节奏（**是否合仓、何时合仓待后裁**） | 产品发版频率与平台不同步（热修一个 UI 不该拖动平台火车） |
-| **velaros-cloud** | 云服务、账号/席位、entitlement 核验 | 服务端节奏（持续部署） | 服务端与客户端天然异步；且 §13 铁律要求商业逻辑**物理上**不在 kernel 侧 |
-| &nbsp;&nbsp;↳ **VelarOS-Platform-API** | cloud 仓位的**新代实现**（2026-07-29 用户命名裁决）：Platform API + ZITADEL 身份 + 离线激活(EdDSA) + 遥测/MAU + 生成式 TS SDK（GPT 线独立开发，代码在其云端工作区待推送） | 服务端节奏 | 与桌面端 VelarOS-Platform 仓**同名撞车经裁决分流**：火车保名，后端取 `-API` 后缀；旧 VelarOS-Cloud（席位服务在跑）保持不动，由新代按其节奏接替（接替时机与 CloudAccountService 退役属产品裁决） |
-| **website** | 官网、定价与对外材料 | 内容节奏 | 内容改动与代码发布完全无关 |
+| 仓                                     | 内容                                                                                                                                                                      | 发布节奏                                             | 为什么单独成仓                                                                                                                                                                                  |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **VelarOS-Platform**                   | 契约层 + Kernel 库 + Agent 平台主干 + 能力 mod 列 + UI 组件                                                                                                               | **单版本火车**（整体一起发）                         | 它们是**同一个判决面**——一次架构裁决常常同时改契约、主干与能力包，分仓只会把它变成跨仓版本编舞                                                                                                  |
+| **velaros-apps**                       | Desktop / Workbench / Extension                                                                                                                                           | 各产品自己的发布节奏（**是否合仓、何时合仓待后裁**） | 产品发版频率与平台不同步（热修一个 UI 不该拖动平台火车）                                                                                                                                        |
+| **velaros-cloud**                      | 云服务、账号/席位、entitlement 核验                                                                                                                                       | 服务端节奏（持续部署）                               | 服务端与客户端天然异步；且 §13 铁律要求商业逻辑**物理上**不在 kernel 侧                                                                                                                         |
+| &nbsp;&nbsp;↳ **VelarOS-Platform-API** | cloud 仓位的**新代实现**（2026-07-29 用户命名裁决）：Platform API + ZITADEL 身份 + 离线激活(EdDSA) + 遥测/MAU + 生成式 TS SDK（GPT 线独立开发，代码在其云端工作区待推送） | 服务端节奏                                           | 与桌面端 VelarOS-Platform 仓**同名撞车经裁决分流**：火车保名，后端取 `-API` 后缀；旧 VelarOS-Cloud（席位服务在跑）保持不动，由新代按其节奏接替（接替时机与 CloudAccountService 退役属产品裁决） |
+| **website**                            | 官网、定价与对外材料                                                                                                                                                      | 内容节奏                                             | 内容改动与代码发布完全无关                                                                                                                                                                      |
 
 **四仓之外没有第五个终局仓。** 新领域一律是 Platform 里的**包**，不是新仓
 （§15 原则五：领域用包表达，住同一 workspace）。
@@ -57,14 +57,14 @@ Agent 主干    @velaros-ai/agent（loop + 九轴注册机 + seams + 会话权�
               subpath：./protocol（+ /execution /lease /message /mods /observability /session）、
               ./chat-stream（领域语义从 core 迁入，§15.4 裁决三）
 
-能力 mod 列   @velaros-ai/workspace（capabilities/workspace；根导出 + /agent 适配）
+能力 mod 列   @velaros-ai/project（capabilities/workspace；根导出 + /agent 适配）
               @velaros-ai/browser（./core ./core/contracts ./runtime ./tools ./composition）
               @velaros-ai/computer（./runtime ./tools）
               @velaros-ai/model（./catalog ./contracts ./node ./provider-scripts/node）
               @velaros-ai/memory（./contracts ./backend ./files ./vector ./knowledge ./adapter-kernel）
-              @velaros-ai/system-tools、@velaros-ai/office-tools、@velaros-ai/cli（均在 capabilities/）
-              @velaros-ai/game（./core ./runtime ./tools ./composition，照 browser 现役形态；
-              四分区名与门面收口判决见 kernel-contract §16.1，2026-07-30 追裁为单包）
+              @velaros-ai/system、@velaros-ai/office、@velaros-ai/cli（均在 capabilities/）
+              @velaros-ai/game（./contracts ./core ./runtime ./tools；宿主装配走
+              ./composition/mod 与 ./composition/turn-context，渲染器只依赖 contracts）
               @velaros-ai/html-artifacts
 
 UI            @velaros-ai/ui（primitives / product / conversation / styles / i18n 全在一个包内分区）
@@ -72,18 +72,18 @@ UI            @velaros-ai/ui（primitives / product / conversation / styles / i1
 
 **旧名 → 现名对照**（历史文档里出现旧名时按此读）：
 
-| 旧包名 | 现引用 |
-| --- | --- |
-| `@velaros-ai/agent-runtime` | `@velaros-ai/agent` |
-| `@velaros-ai/agent-protocol` | `@velaros-ai/agent/protocol` |
+| 旧包名                                                              | 现引用                                                              |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `@velaros-ai/agent-runtime`                                         | `@velaros-ai/agent`                                                 |
+| `@velaros-ai/agent-protocol`                                        | `@velaros-ai/agent/protocol`                                        |
 | `@velaros-ai/browser-core` / `-runtime` / `-tools` / `-composition` | `@velaros-ai/browser/core` / `/runtime` / `/tools` / `/composition` |
-| `@velaros-ai/computer-runtime` / `-tools` | `@velaros-ai/computer/runtime` / `/tools` |
-| `@velaros-ai/model-runtime` | `@velaros-ai/model` |
-| `@velaros-ai/knowledge` | `@velaros-ai/memory/knowledge` |
-| `@velaros-ai/memory-adapter-kernel` | `@velaros-ai/memory/adapter-kernel` |
-| `@velaros-ai/conversation-ui` | `@velaros-ai/ui/conversation` |
-| `@velaros-ai/kernel-protocol` / `kernel-sdk` / `kernel-host` | `@velaros-ai/core/kernel/protocol` / `/kernel` / `/kernel/host` |
-| `@velaros-ai/kernel-service` | `@velaros-ai/kernel-serve` |
+| `@velaros-ai/computer-runtime` / `-tools`                           | `@velaros-ai/computer/runtime` / `/tools`                           |
+| `@velaros-ai/model-runtime`                                         | `@velaros-ai/model`                                                 |
+| `@velaros-ai/knowledge`                                             | `@velaros-ai/memory/knowledge`                                      |
+| `@velaros-ai/memory-adapter-kernel`                                 | `@velaros-ai/memory/adapter-kernel`                                 |
+| `@velaros-ai/conversation-ui`                                       | `@velaros-ai/ui/conversation`                                       |
+| `@velaros-ai/kernel-protocol` / `kernel-sdk` / `kernel-host`        | `@velaros-ai/core/kernel/protocol` / `/kernel` / `/kernel/host`     |
+| `@velaros-ai/kernel-service`                                        | `@velaros-ai/kernel-serve`                                          |
 
 **依赖方向**（arch-guard 锁死，反向 import 即红）：
 
@@ -105,22 +105,22 @@ Release-Archive；**任何文档里出现 `../VelarOS-Kernel`、`../VelarOS-Capa
 `../VelarOS-Memory`、`../VelarOS-Model`、`../VelarOS-UI`、`../VelarOS-Agent`、`../VelarOS-Core`
 的路径都是死路径**，真身一律在 `../VelarOS-Platform/packages/**`（§2 对照表）。
 
-| 过渡仓 | 现有内容 | 终局去向 | 状态 |
-| --- | --- | --- | --- |
-| VelarOS-Kernel | core、agent-protocol、agent-runtime、kernel-protocol、kernel-sdk、kernel-host、kernel-service | → **Platform**（core + kernel-sdk + host 内部机器**合并为内核基础层** `@velaros-ai/core`；agent-runtime → `@velaros-ai/agent`；kernel-service → `@velaros-ai/kernel-serve`） | **已归档 2026-07-29**（`_retired-repo-bundles/VelarOS-Kernel-20260729.bundle`） |
-| VelarOS-Agent | Agent 主干实验面 | → **Platform**（Agent 主干层；**接收从 core 逐出的领域语义** `@velaros-ai/agent/chat-stream`） | **已归档 2026-07-29** |
-| VelarOS-Core | 共享原语 | → **Platform**（**内核基础层本体**，不是"契约层的工具包"——见 kernel-contract §15.4） | **已归档 2026-07-29** |
-| VelarOS-Capabilities | workspace、browser 四包、computer/system/office、cli | → **Platform**（`packages/{workspace,system-tools,office-tools,cli}` + 合包后的 `@velaros-ai/browser` / `@velaros-ai/computer`） | **已归档 2026-07-29** |
-| VelarOS-Model | model-runtime | → **Platform**（`@velaros-ai/model`） | **已归档 2026-07-29** |
-| VelarOS-Memory | memory、knowledge、memory-adapter-kernel | → **Platform**（合成单包 `@velaros-ai/memory` + `./knowledge` `./adapter-kernel` subpath） | **已归档 2026-07-29** |
-| VelarOS-UI | ui、conversation-ui | → **Platform**（合成单包 `@velaros-ai/ui` + `./conversation` subpath） | **已归档 2026-07-29** |
-| VelarOS-Arch-Guard | arch-guard 检查集 | → **Platform**（构建期质量门与被守护的代码同仓，才谈得上棘轮） | 未并（仍独立仓 + npm 发布通道） |
-| VelarOS-HTML-Artifacts | HTML 制品渲染面 | → **Platform**（`@velaros-ai/html-artifacts` 已在 Platform；上游仓保留） | 部分并入 |
-| VelarOS-Desktop | Electron 宿主 | → **velaros-apps** | 未并 |
-| VelarOS-Workbench | IDE 产品 | → **velaros-apps** | 未并 |
-| VelarOS-Extension | 浏览器扩展（瘦客户端） | → **velaros-apps** | 未并 |
-| VelarOS-Cloud | 云服务（席位服务在跑） | → **velaros-cloud**（改名，内容不动；新代由 VelarOS-Platform-API 接替） | 未并 |
-| VelarOS-Website | 官网 | → **website**（改名，内容不动） | 未并 |
+| 过渡仓                 | 现有内容                                                                                      | 终局去向                                                                                                                                                                     | 状态                                                                            |
+| ---------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| VelarOS-Kernel         | core、agent-protocol、agent-runtime、kernel-protocol、kernel-sdk、kernel-host、kernel-service | → **Platform**（core + kernel-sdk + host 内部机器**合并为内核基础层** `@velaros-ai/core`；agent-runtime → `@velaros-ai/agent`；kernel-service → `@velaros-ai/kernel-serve`） | **已归档 2026-07-29**（`_retired-repo-bundles/VelarOS-Kernel-20260729.bundle`） |
+| VelarOS-Agent          | Agent 主干实验面                                                                              | → **Platform**（Agent 主干层；**接收从 core 逐出的领域语义** `@velaros-ai/agent/chat-stream`）                                                                               | **已归档 2026-07-29**                                                           |
+| VelarOS-Core           | 共享原语                                                                                      | → **Platform**（**内核基础层本体**，不是"契约层的工具包"——见 kernel-contract §15.4）                                                                                         | **已归档 2026-07-29**                                                           |
+| VelarOS-Capabilities   | 历史能力包                                                                                    | → **Platform**（`packages/{project,development,system,office,cli}` + `@velaros-ai/browser` / `@velaros-ai/computer`）                                                        | **已归档 2026-07-29**                                                           |
+| VelarOS-Model          | model-runtime                                                                                 | → **Platform**（`@velaros-ai/model`）                                                                                                                                        | **已归档 2026-07-29**                                                           |
+| VelarOS-Memory         | memory、knowledge、memory-adapter-kernel                                                      | → **Platform**（合成单包 `@velaros-ai/memory` + `./knowledge` `./adapter-kernel` subpath）                                                                                   | **已归档 2026-07-29**                                                           |
+| VelarOS-UI             | ui、conversation-ui                                                                           | → **Platform**（合成单包 `@velaros-ai/ui` + `./conversation` subpath）                                                                                                       | **已归档 2026-07-29**                                                           |
+| VelarOS-Arch-Guard     | arch-guard 检查集                                                                             | → **Platform**（构建期质量门与被守护的代码同仓，才谈得上棘轮）                                                                                                               | 未并（仍独立仓 + npm 发布通道）                                                 |
+| VelarOS-HTML-Artifacts | HTML 制品渲染面                                                                               | → **Platform**（`@velaros-ai/html-artifacts` 已在 Platform；上游仓保留）                                                                                                     | 部分并入                                                                        |
+| VelarOS-Desktop        | Electron 宿主                                                                                 | → **velaros-apps**                                                                                                                                                           | 未并                                                                            |
+| VelarOS-Workbench      | IDE 产品                                                                                      | → **velaros-apps**                                                                                                                                                           | 未并                                                                            |
+| VelarOS-Extension      | 浏览器扩展（瘦客户端）                                                                        | → **velaros-apps**                                                                                                                                                           | 未并                                                                            |
+| VelarOS-Cloud          | 云服务（席位服务在跑）                                                                        | → **velaros-cloud**（改名，内容不动；新代由 VelarOS-Platform-API 接替）                                                                                                      | 未并                                                                            |
+| VelarOS-Website        | 官网                                                                                          | → **website**（改名，内容不动）                                                                                                                                              | 未并                                                                            |
 
 ### 过渡期纪律
 

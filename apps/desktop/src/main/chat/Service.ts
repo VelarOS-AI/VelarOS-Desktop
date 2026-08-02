@@ -90,7 +90,7 @@ import {
   type ChatStartupSessionStateResponse,
   type ChatSummarizeForHandoffRequest,
   type ChatTranslateThinkingRequest,
-  type SystemSessionRequest,
+  type DesktopSessionRequest,
   type TurnContextPeekSnapshot,
   type VelarHookListSessionsCommand,
   type VelarHookListSessionsData,
@@ -224,10 +224,7 @@ interface ChatServiceOptions {
   /** 环境回合上下文 fan-in：pre-send peek + accept 后 cursor 提交。 */
   turnContextFanIn?: ChatTurnContextFanIn
   /** 回合开始记忆自动召回：send accept 后异步触发，投递走 turn-context 协议。 */
-  memoryTurnRecall?: Pick<
-    MemoryTurnRecallCoordinator,
-    'notifyUserMessage' | 'recallUserMessage'
-  >
+  memoryTurnRecall?: Pick<MemoryTurnRecallCoordinator, 'notifyUserMessage' | 'recallUserMessage'>
   engineExecutionCoordinator?: EngineExecutionCoordinator
   /** 主进程 Evidence 采集桥；替代 renderer 自动记忆。 */
   memoryEvidenceBridge?: Pick<
@@ -337,21 +334,16 @@ class ChatService {
       new EngineExecutionCoordinator(
         undefined,
         () => this.configService.systemConfig.advancedRuntime.agentEnginesEnabled,
-        (window, sourceSessionId) =>
-          new ChatStreamBridge({ window, sourceSessionId })
+        (window, sourceSessionId) => new ChatStreamBridge({ window, sourceSessionId })
       )
     // 上次关门后若应用在异步清场完成前退出，启动时仍要把孤儿 turn/审批收敛；默认关门也不留僵尸。
-    this.engineStartupCleanup = this.configService.systemConfig.advancedRuntime
-      .agentEnginesEnabled
+    this.engineStartupCleanup = this.configService.systemConfig.advancedRuntime.agentEnginesEnabled
       ? Promise.resolve()
       : this.disableEngineRuntime().catch((error) => {
           this.log.error('外部引擎启动清场失败', AppError.from(error))
         })
     this.configService.onSystemConfigChanged((previous, next) => {
-      if (
-        previous.advancedRuntime.agentEnginesEnabled &&
-        !next.advancedRuntime.agentEnginesEnabled
-      )
+      if (previous.advancedRuntime.agentEnginesEnabled && !next.advancedRuntime.agentEnginesEnabled)
         return this.disableEngineRuntime()
     })
     this.memoryEvidenceBridge = toNullable(options.memoryEvidenceBridge)
@@ -580,10 +572,7 @@ class ChatService {
   ): Promise<ExecutionHasPendingInteractionResult> {
     const engineBinding = await this.folderRegistryStore.resolveExecutionBinding(payload.sessionId)
     if (engineBinding) {
-      if (
-        window &&
-        this.configService.systemConfig.advancedRuntime.agentEnginesEnabled
-      )
+      if (window && this.configService.systemConfig.advancedRuntime.agentEnginesEnabled)
         await this.engineExecutionCoordinator.ensureReattached(
           window,
           payload.sessionId,
@@ -609,9 +598,7 @@ class ChatService {
    */
   public async handleRuntimeStatus(payload: { sessionId: string }): Promise<ChatHookRuntimeStatus> {
     const resolved = await this.hookInspection.resolveHookMemberSessionId(payload.sessionId)
-    const engineBinding = await this.folderRegistryStore.resolveExecutionBinding(
-      resolved.sessionId
-    )
+    const engineBinding = await this.folderRegistryStore.resolveExecutionBinding(resolved.sessionId)
     const status = engineBinding
       ? await this.engineExecutionCoordinator.runtimeStatus(resolved.sessionId)
       : await this.kernelSessionBridge.runtimeStatus(resolved.sessionId)
@@ -621,14 +608,13 @@ class ChatService {
     let pendingConfirmation: ChatHookRuntimeStatus['pendingConfirmation']
     if (status.hasPendingConfirmation) {
       const interaction = engineBinding
-        ? (await this.engineExecutionCoordinator.pendingInteraction(
-            resolved.sessionId,
-            'confirmation'
-          )).interaction
-        : await this.kernelSessionBridge.pendingInteraction(
-            resolved.sessionId,
-            'confirmation'
-          )
+        ? (
+            await this.engineExecutionCoordinator.pendingInteraction(
+              resolved.sessionId,
+              'confirmation'
+            )
+          ).interaction
+        : await this.kernelSessionBridge.pendingInteraction(resolved.sessionId, 'confirmation')
       if (interaction?.kind === 'confirmation') {
         pendingConfirmation = {
           message: interaction.message.slice(0, 600),
@@ -671,9 +657,7 @@ class ChatService {
     authorization?.assertCurrent()
     const resolved = await this.hookInspection.resolveHookMemberSessionId(payload.sessionId)
     authorization?.assertCurrent()
-    const engineBinding = await this.folderRegistryStore.resolveExecutionBinding(
-      resolved.sessionId
-    )
+    const engineBinding = await this.folderRegistryStore.resolveExecutionBinding(resolved.sessionId)
     // 启动宽限：hook 的 send 是即发即回的（发完 IPC 立刻 accepted），从命令返回到内核真的
     // running=true 之间要走完 renderer 建会话 → 配置解析 → 内核 admit，远不止一两百毫秒。
     // 这段窗口里 running=false **不代表跑完了**，直接判空闲就会在任务还没起跑时返回"已空闲"。
@@ -1042,10 +1026,7 @@ class ChatService {
   }
 
   private async disableEngineRuntime(): Promise<void> {
-    return convergeDisabledEngineRuntime(
-      this.folderRegistryStore,
-      this.engineExecutionCoordinator
-    )
+    return convergeDisabledEngineRuntime(this.folderRegistryStore, this.engineExecutionCoordinator)
   }
 
   // ─── Session State（完整磁盘存储） ─────────────────────────────────────────
@@ -1071,7 +1052,7 @@ class ChatService {
   }
 
   /** 删除单个成员 session 的聊天磁盘状态。 */
-  public handleDeleteSessionState(payload: SystemSessionRequest): Promise<void> {
+  public handleDeleteSessionState(payload: DesktopSessionRequest): Promise<void> {
     this.hookInspection.noteSessionDeleted(payload.sessionId)
     const write = this.sessionStateStore.deleteSession(payload.sessionId).then(() => {
       this.memoryEvidenceBridge?.markSessionSourceDeleted(payload.sessionId)
@@ -1315,7 +1296,7 @@ class ChatService {
 
   /** 外部引擎自管上下文与续跑；主进程按 folders.json 拒绝其误入 Solo 治理面。 */
   private async assertNotEngineSession(sessionId: string, feature: string): Promise<void> {
-    if (!await this.folderRegistryStore.resolveExecutionBinding(sessionId)) return
+    if (!(await this.folderRegistryStore.resolveExecutionBinding(sessionId))) return
     throw new AppError('UNAVAILABLE', `外部引擎会话不进入${feature}。`)
   }
 

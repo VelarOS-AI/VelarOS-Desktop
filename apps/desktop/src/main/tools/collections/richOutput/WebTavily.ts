@@ -9,10 +9,7 @@ import {
   trimmedStringOrEmpty,
 } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type {
-  ChatProviderId,
-  ProviderScriptRegistryPort,
-} from '@velaros-ai/model'
+import type { ChatProviderId, ProviderScriptRegistryPort } from '@velaros-ai/model'
 
 import { env } from '../../../EnvSchema'
 
@@ -98,10 +95,7 @@ async function fetchTavily<T>(
 
 /** 通过本地 provider script 调用 Tavily，登录、JWT 和签名链路由脚本实现。 */
 async function fetchTavilyProviderScript<T>(
-  providerScriptRegistry: Pick<
-    ProviderScriptRegistryPort,
-    'fetchTavily' | 'listProviderManifests'
-  >,
+  providerScriptRegistry: Pick<ProviderScriptRegistryPort, 'fetchTavily' | 'listProviderManifests'>,
   path: '/api/tavily/search' | '/api/tavily/extract',
   body: Record<string, any>,
   signal?: AbortSignal,
@@ -195,7 +189,7 @@ export async function tavilySearch(
   }
 }
 
-/** 抽取单个网页正文，供 web_read 读取更完整 source 内容。 */
+/** 抽取单个网页正文，供 web:read 读取更完整 source 内容。 */
 export async function tavilyExtract(
   providerScriptRegistry: ProviderScriptRegistryPort,
   url: string,

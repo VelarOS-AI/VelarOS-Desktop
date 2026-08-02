@@ -465,7 +465,7 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
   })
 
   step('⑦ 主进程判定链只有一处，IPC 边界不复述权限语义', () => {
-    const ipcSource = readSource('apps/desktop/src/main/system/Ipc.ts')
+    const ipcSource = readSource('apps/desktop/src/main/desktop/Ipc.ts')
     assert.ok(/invokeModCapability\(request, this\.modCapabilityBroker\)/u.test(ipcSource))
     const handlerBlock = ipcSource.slice(
       ipcSource.indexOf('System_InvokeModCapability'),

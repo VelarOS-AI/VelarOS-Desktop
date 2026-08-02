@@ -38,8 +38,8 @@ As of 2026-06-17, the system is no longer only a research note or shadow trace. 
 - `shadow` mode is trace-only.
 - `guarded` mode applies safe low-risk rewrites.
 - `active` mode runs action candidates through deterministic budget-greedy optimization and route validation before rewriting.
-- Old recoverable long tool payloads can be replaced by `attention-context-handle` with a `recall_context(refKind: "tool-payload")` recovery path.
-- Whenever provider-visible context handles exist and the tool surface is explicit, `ProviderRequestCompiler` enforces that `recall_context` is resident. Stream/query request construction also adds `recall_context` to the tool candidate set when context attention is enabled.
+- Old recoverable long tool payloads can be replaced by `attention-context-handle` with a `context:recall(refKind: "tool-payload")` recovery path.
+- Whenever provider-visible context handles exist and the tool surface is explicit, `ProviderRequestCompiler` enforces that `context:recall` is resident. Stream/query request construction also adds `context:recall` to the tool candidate set when context attention is enabled.
 - Old recoverable long code tool payloads can be replaced by `attention-code-pruned-context-handle`, where the provider sees a task-aware `prunedCode` preview plus full recovery metadata.
 - TS/JS code pruning now uses the TypeScript compiler API where possible, preserving whole declaration boundaries, imports, file-path headers, and same-file helper dependencies.
 - Non-TS/JS or parse-unfriendly snippets fall back to deterministic line-window pruning.
@@ -191,11 +191,11 @@ bun run scripts:run context:benchmark -- --manifest ./replays/manifest.json --js
 
 - `packages/agent-runtime/src/agent/SoloLoop.ts`
   - Passes `systemConfig.advancedRuntime.contextAttentionRouterMode` into stream turns.
-  - Stream request preparation adds `recall_context` to the explicit tool surface when context attention is enabled.
+  - Stream request preparation adds `context:recall` to the explicit tool surface when context attention is enabled.
 
 - `packages/agent-runtime/src/agent/QueryLoop.ts`
   - Passes the same mode into query/sub-agent turns.
-  - Query request preparation adds `recall_context` to the explicit tool surface when context attention is enabled.
+  - Query request preparation adds `context:recall` to the explicit tool surface when context attention is enabled.
 
 - `packages/core/src/types/chatRuntime.ts`
   - Adds runtime event field `attentionTrace?: StreamContextAttentionTraceEntry[]`.
@@ -675,7 +675,7 @@ Action:
   "excerpt": "...",
   "reason": "...",
   "recall": {
-    "tool": "recall_context",
+    "tool": "context:recall",
     "args": {
       "ref": "call_id",
       "refKind": "tool-payload",
@@ -718,10 +718,7 @@ Additional guarded actions:
       {
         "startLine": 10,
         "endLine": 40,
-        "reasons": [
-          "typescript-declaration-boundary",
-          "task-term-match"
-        ]
+        "reasons": ["typescript-declaration-boundary", "task-term-match"]
       }
     ],
     "reasons": [
@@ -735,7 +732,7 @@ Additional guarded actions:
     "parseDiagnostics": 0
   },
   "recall": {
-    "tool": "recall_context",
+    "tool": "context:recall",
     "args": {
       "ref": "call_id",
       "refKind": "tool-payload",
@@ -799,7 +796,7 @@ Mapping to VelarOS:
   - payload refs/retrieval handles as slower memory
   - context ledger as page table
   - debug panel as memory inspector
-  - `recall_context` as page-in operation
+  - `context:recall` as page-in operation
 
 Research implication:
 
@@ -1068,7 +1065,8 @@ interface MemoryBlockV2 {
   tokenCost: number
   charCost: number
   provenance: {
-    source: 'message' | 'tool-result' | 'file' | 'command' | 'retrieval' | 'memory' | 'workspace-state'
+    source:
+      'message' | 'tool-result' | 'file' | 'command' | 'retrieval' | 'memory' | 'workspace-state'
     messageIndex?: number
     toolCallId?: string
     toolName?: string
@@ -1151,7 +1149,7 @@ A paper-level router should combine at least these feature families:
 #### E. Recoverability Features
 
 - has payloadRef
-- can be retrieved by `recall_context`
+- can be retrieved by `context:recall`
 - can be re-run cheaply
 - source file still exists
 - workspace state changed since evidence was produced
@@ -1592,7 +1590,7 @@ Manual observation questions:
 - Did it preserve failure evidence and test output?
 - Did it preserve stateful tool results such as workspace root snapshots?
 - Did it keep explicitly mentioned files, symbols, tests, and command output?
-- Did `attention-context-handle` use a valid `recall_context(refKind: "tool-payload")` recovery path?
+- Did `attention-context-handle` use a valid `context:recall(refKind: "tool-payload")` recovery path?
 - Did the model actually recover a handle when the excerpt was insufficient?
 - Did any answer quality regression correlate with a downgraded block?
 
@@ -1780,13 +1778,13 @@ Current behavior:
   - `prunedPreview`
   - `previewTruncated`
   - `parseDiagnostics`
-  - `recall_context(refKind: "tool-payload")` recovery hint
+  - `context:recall(refKind: "tool-payload")` recovery hint
 
 Important current constraint:
 
 - It only rewrites old recoverable tool payloads already selected for `handle`.
 - It does not prune latest user code, hard-retained blocks, stateful tool results, or true tool failure evidence.
-- It always keeps a `recall_context(refKind: "tool-payload")` recovery path to the original full payload.
+- It always keeps a `context:recall(refKind: "tool-payload")` recovery path to the original full payload.
 
 Upgrade path:
 
@@ -1832,7 +1830,7 @@ Required inputs:
 Required invariants:
 
 - Never page out tools required to satisfy already-visible tool calls in history.
-- Never page out recovery tools such as `recall_context` when handles are present.
+- Never page out recovery tools such as `context:recall` when handles are present.
 - Keep workspace/browser/system mutual exclusion rules authoritative.
 
 #### Long-Term: Replay and Evaluation Harness
@@ -1933,13 +1931,7 @@ For each block:
 
 ```ts
 type ContextAction =
-  | 'hard-inline'
-  | 'inline'
-  | 'summary'
-  | 'handle'
-  | 'recall-ref'
-  | 'drop'
-  | 'page-out'
+  'hard-inline' | 'inline' | 'summary' | 'handle' | 'recall-ref' | 'drop' | 'page-out'
 ```
 
 Candidate generation:
@@ -2131,8 +2123,8 @@ Tool payload cases:
 14. `tool-failure-reason-inline`: true tool failure reason must stay exact.
 15. `tool-repeated-output-demoted`: repeated payload should be summarized, handled, or dropped.
 16. `tool-current-turn-output-protected`: current-turn payload should be protected more than old payload.
-17. `tool-handle-requires-recall-tool`: any provider-visible handle requires resident `recall_context`.
-18. `tool-missing-recall-tool-fatal`: handle without `recall_context` should trigger fatal fallback.
+17. `tool-handle-requires-recall-tool`: any provider-visible handle requires resident `context:recall`.
+18. `tool-missing-recall-tool-fatal`: handle without `context:recall` should trigger fatal fallback.
 19. `tool-command-critical-line-in-huge-output`: critical command line should remain visible or recoverable.
 20. `tool-json-payload-summary-safe`: structured JSON output should preserve keys needed by the task.
 
@@ -2151,7 +2143,7 @@ Pinned/user constraint cases:
 
 Workspace/evidence graph cases:
 
-31. `workspace-file-hash-superseded`: file evidence with old hash should be marked stale.
+31. `project-file-hash-superseded`: file evidence with old hash should be marked stale.
 32. `workspace-revision-superseded`: old workspace revision should not be current task evidence.
 33. `workspace-branch-status-stale`: branch/status output should expire after state changes.
 34. `workspace-dependency-install-failure`: dependency install failure should remain evidence.
@@ -2391,4 +2383,4 @@ Use these as starting points:
 
 Copy this prompt if needed:
 
-> We are studying VelarOS, an Electron/TypeScript desktop coding-agent runtime. It now has a working local attention-like context router, not model-internal transformer attention. Context blocks include system/kernel, recent turns, tool payloads, retrieval handles, active task blocks, pinned evidence, user constraints, workspace state, diagnostics, and future summary/recall products. Blocks carry provenance, lifecycle, safety, recoverability, stale/expired state, token estimates, zone metadata, optional refs, file paths, workspace revisions, and content hashes. Request construction is owned by `ProviderRequestCompiler`, which performs send-time invariants, request fingerprinting, ledger creation, context usage estimation, and send gating. The router is behind `off | shadow | guarded | active`: `shadow` is trace-only, `guarded` applies safe rewrites, and `active` runs deterministic budget-aware action-candidate optimization plus fail-closed route validation before rewriting. It hard-retains kernel/latest user/active task/pinned evidence, protects explicitly mentioned context, current task evidence, stateful tool results, and true failure evidence, and skips tool schema exposure. It uses hybrid lexical/path/symbol/BM25 relevance with optional embeddings and exposes a routing-score vector: `needScore`, `evidenceScore`, `demotionSafetyScore`, `exactnessRiskScore`, `stalenessScore`, `redundancyScore`, and `tokenPressureScore`. It converts eligible old recoverable long tool payloads into `attention-context-handle` recall refs and converts eligible old recoverable code tool payloads into `attention-code-pruned-context-handle`, where the model sees `prunedCode` plus recall metadata. TS/JS code pruning uses the TypeScript compiler API to preserve full selected declaration ranges, imports, file-path headers, and same-file helper dependencies; non-TS/JS falls back to deterministic line-window pruning. Code pruning emits multi-rubric scores and an edit guard requiring `recall_context` before workspace edits based on pruned code. EvidenceGraph currently detects stale file evidence from file hashes and workspace revisions; ReplayRecorder persists route-only JSONL without raw content; OutcomeRecorder aggregates recall/missing-context/verification/manual pin signals for future calibration. Debug downloads persist provider request snapshots, ledger details, attention trace metadata, route optimization metadata, route validation metadata, and code-pruning metadata, with recursive secret/credential redaction for downloadable raw provider snapshots. We want a paper-level next-generation algorithm for context management in agentic LLM systems: richer active-task/pinned-evidence extraction, real evidence graph edges, source-hashed summaries, cached embedding/reranker features, recoverability-aware constrained optimization, code-aware pruning beyond TS/JS, AI-assisted summarization/reranking, conservative retrospective learning, robust validator invariants, and benchmark/evaluation for coding-agent workflows. Compare against MemGPT, Selective Context, LLMLingua, StreamingLLM, Generative Agents, LongMem, RMM, SWE-Pruner-style code pruning, MemoryAgentBench, context engineering, and MCP. Propose the best architecture, scoring model, optimization objective, learning strategy, validator invariants, ablation plan, and evaluation benchmark specifically for VelarOS.
+> We are studying VelarOS, an Electron/TypeScript desktop coding-agent runtime. It now has a working local attention-like context router, not model-internal transformer attention. Context blocks include system/kernel, recent turns, tool payloads, retrieval handles, active task blocks, pinned evidence, user constraints, workspace state, diagnostics, and future summary/recall products. Blocks carry provenance, lifecycle, safety, recoverability, stale/expired state, token estimates, zone metadata, optional refs, file paths, workspace revisions, and content hashes. Request construction is owned by `ProviderRequestCompiler`, which performs send-time invariants, request fingerprinting, ledger creation, context usage estimation, and send gating. The router is behind `off | shadow | guarded | active`: `shadow` is trace-only, `guarded` applies safe rewrites, and `active` runs deterministic budget-aware action-candidate optimization plus fail-closed route validation before rewriting. It hard-retains kernel/latest user/active task/pinned evidence, protects explicitly mentioned context, current task evidence, stateful tool results, and true failure evidence, and skips tool schema exposure. It uses hybrid lexical/path/symbol/BM25 relevance with optional embeddings and exposes a routing-score vector: `needScore`, `evidenceScore`, `demotionSafetyScore`, `exactnessRiskScore`, `stalenessScore`, `redundancyScore`, and `tokenPressureScore`. It converts eligible old recoverable long tool payloads into `attention-context-handle` recall refs and converts eligible old recoverable code tool payloads into `attention-code-pruned-context-handle`, where the model sees `prunedCode` plus recall metadata. TS/JS code pruning uses the TypeScript compiler API to preserve full selected declaration ranges, imports, file-path headers, and same-file helper dependencies; non-TS/JS falls back to deterministic line-window pruning. Code pruning emits multi-rubric scores and an edit guard requiring `context:recall` before workspace edits based on pruned code. EvidenceGraph currently detects stale file evidence from file hashes and workspace revisions; ReplayRecorder persists route-only JSONL without raw content; OutcomeRecorder aggregates recall/missing-context/verification/manual pin signals for future calibration. Debug downloads persist provider request snapshots, ledger details, attention trace metadata, route optimization metadata, route validation metadata, and code-pruning metadata, with recursive secret/credential redaction for downloadable raw provider snapshots. We want a paper-level next-generation algorithm for context management in agentic LLM systems: richer active-task/pinned-evidence extraction, real evidence graph edges, source-hashed summaries, cached embedding/reranker features, recoverability-aware constrained optimization, code-aware pruning beyond TS/JS, AI-assisted summarization/reranking, conservative retrospective learning, robust validator invariants, and benchmark/evaluation for coding-agent workflows. Compare against MemGPT, Selective Context, LLMLingua, StreamingLLM, Generative Agents, LongMem, RMM, SWE-Pruner-style code pruning, MemoryAgentBench, context engineering, and MCP. Propose the best architecture, scoring model, optimization objective, learning strategy, validator invariants, ablation plan, and evaluation benchmark specifically for VelarOS.

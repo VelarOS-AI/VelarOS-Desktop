@@ -27,7 +27,7 @@ import { normalizeSnippet, truncateText } from './WebText'
 function createWebTools(providerScriptRegistry: ProviderScriptRegistryPort) {
   /** 搜索网页并返回带 source_id 的紧凑结果。 */
   const webSearch = defineVelaTool<WebSearchInput>({
-    name: 'web_search',
+    name: 'web:search',
     role: 'inspect',
     category: 'web',
     summary: '搜索网页并返回紧凑结果列表。',
@@ -35,7 +35,7 @@ function createWebTools(providerScriptRegistry: ProviderScriptRegistryPort) {
     forbidden: ['不要用它读取已知本地文件或替代用户给出的文档内容。'],
     usage: ['传 query；需要更多结果时传 max_results。'],
     examples: [{ query: 'VelarOS toolDescription structured descriptions' }],
-    notes: ['每条结果会返回 source_id，片段不足时用 web_read。'],
+    notes: ['每条结果会返回 source_id，片段不足时用 web:read。'],
     schema: z.object({
       query: z
         .string()
@@ -88,7 +88,7 @@ function createWebTools(providerScriptRegistry: ProviderScriptRegistryPort) {
         }
 
         const sanitized = sanitizeSearchResults(payload.results, limit)
-        // 每条结果写入 cache，并把 source_id 返回给模型，后续 web_read 用它继续读取。
+        // 每条结果写入 cache，并把 source_id 返回给模型，后续 web:read 用它继续读取。
         const related = sanitized.results.map((item) => ({
           ...item,
           source_id: upsertCachedSource(payload.query, item),
@@ -106,7 +106,7 @@ function createWebTools(providerScriptRegistry: ProviderScriptRegistryPort) {
           count: related.length,
           meta: sanitized.meta,
           read_hint:
-            'If you need fuller details from a source, call web_read with that result source_id.',
+            'If you need fuller details from a source, call web:read with that result source_id.',
           message: optionalWhenLazy(
             !(!isEmpty(related) || compactAnswer),
             () => 'No web results were returned by the search provider.'
@@ -127,19 +127,19 @@ function createWebTools(providerScriptRegistry: ProviderScriptRegistryPort) {
     },
   })
 
-  /** 读取 web_search 缓存 source 或直传 URL 的下一段正文。 */
+  /** 读取 web:search 缓存 source 或直传 URL 的下一段正文。 */
   const webRead = defineVelaTool<WebReadInput>({
-    name: 'web_read',
+    name: 'web:read',
     role: 'inspect',
     category: 'web',
-    summary: '读取 web_search 来源或直接抓取指定 URL 的网页正文。',
+    summary: '读取 web:search 来源或直接抓取指定 URL 的网页正文。',
     suitable: [
       '搜索片段不足，需要继续读取同一来源正文。',
       '已知具体网页地址，需要抓取其正文内容（传 url，无需先搜索）。',
     ],
     forbidden: ['不要同时传 source_id 和 url；两者恰好二选一。'],
     usage: [
-      '读 web_search 来源：传返回的 source_id。',
+      '读 web:search 来源：传返回的 source_id。',
       '直读已知网页：传 url（http/https），返回的 source_id 可用于 has_more 续读。',
     ],
     examples: [{ source_id: 'src_abc' }, { url: 'https://example.com/docs/guide' }],
@@ -153,7 +153,7 @@ function createWebTools(providerScriptRegistry: ProviderScriptRegistryPort) {
           .optional()
           .describe(
             parameterDescription({
-              description: 'web_search 返回的 source_id。',
+              description: 'web:search 返回的 source_id。',
               notes: ['和 url 传其一即可;都给时优先 source_id。'],
             })
           ),
@@ -170,13 +170,13 @@ function createWebTools(providerScriptRegistry: ProviderScriptRegistryPort) {
           ),
       })
       .refine((value) => Boolean(value.source_id) || Boolean(value.url), {
-        message: 'web_read 需要传 source_id 或 url(至少其一)。',
+        message: 'web:read 需要传 source_id 或 url(至少其一)。',
       }),
     permissions: ['network'],
     isConcurrencySafe: () => false,
     execute: async ({ source_id, url }, ctx) => {
       ctx.abortSignal.throwIfAborted()
-      // web_read 也清理缓存，避免只读场景保持过期 source。
+      // web:read 也清理缓存，避免只读场景保持过期 source。
       pruneSourceCache()
 
       let cached = optionalWhenLazy(isPresent(source_id), () => getCachedSource(source_id!))
@@ -197,7 +197,7 @@ function createWebTools(providerScriptRegistry: ProviderScriptRegistryPort) {
         return {
           error: true,
           message:
-            'Unknown source_id. Use web_search first, then pass one of the returned source_id values to web_read; or pass url to read a page directly.',
+            'Unknown source_id. Use web:search first, then pass one of the returned source_id values to web:read; or pass url to read a page directly.',
         }
 
       // 第一次读取时会尝试抓取完整正文，并生成 chunks。
@@ -243,8 +243,8 @@ function createWebTools(providerScriptRegistry: ProviderScriptRegistryPort) {
 
   /** web 搜索/读取工具出口。 */
   return {
-    web_search: webSearch,
-    web_read: webRead,
+    'web:search': webSearch,
+    'web:read': webRead,
   }
 }
 

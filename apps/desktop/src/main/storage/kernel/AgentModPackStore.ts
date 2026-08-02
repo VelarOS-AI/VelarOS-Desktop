@@ -1,11 +1,14 @@
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 
-import type { AgentModPackDescriptorLike, AgentModPackReader } from '@velaros-ai/agent'
+import type {
+  AgentModBindings,
+  AgentModPackDescriptorLike,
+  AgentModPackReader,
+} from '@velaros-ai/agent'
 import { AgentModPackProvidesId, VelarosModManifestFileName } from '@velaros-ai/agent/protocol'
 import { isArray, isPlainObject, isString, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { GameBundledModDefinition } from '@velaros-ai/game/composition'
 
 import { storagePathService } from '../core/PathService'
 
@@ -96,6 +99,18 @@ interface DesktopAgentModPackManifest {
   ui?: unknown
 }
 
+/** 所有随包官方能力共享的宿主无关 Mod 定义形状。 */
+interface DesktopBundledAgentModDefinition {
+  readonly id: string
+  readonly specifier: string
+  readonly defaultEnabled: boolean
+  readonly manifest: {
+    readonly version: string
+    readonly displayName: string
+  }
+  readonly bindings: AgentModBindings
+}
+
 function readManifestIdentity(raw: unknown, packDirectory: string): DesktopAgentModPackManifest {
   if (!isPlainObject(raw)) {
     throw new AppError('VALIDATION', `${packDirectory} 的 velaros.mod.json 不是对象`)
@@ -136,7 +151,7 @@ function readManifestIdentity(raw: unknown, packDirectory: string): DesktopAgent
  * 而不是让市场产物携带 JS 入口。
  */
 function createDesktopAgentModPackReader(
-  bundledPacks: readonly GameBundledModDefinition[] = []
+  bundledPacks: readonly DesktopBundledAgentModDefinition[] = []
 ): AgentModPackReader {
   const bundledBySpecifier = new Map(bundledPacks.map((pack) => [pack.specifier, pack]))
   return {
@@ -146,9 +161,9 @@ function createDesktopAgentModPackReader(
         return {
           module: {
             id: bundled.id,
-            version: '0.1.0',
+            version: bundled.manifest.version,
             apiVersion: 1,
-            provides: ['velaros.game', AgentModPackProvidesId],
+            provides: [bundled.id, AgentModPackProvidesId],
             requires: [],
             optionalRequires: [],
             permissions: [],
@@ -189,7 +204,7 @@ class DesktopAgentModPackStore {
   public constructor(
     private readonly packsDirectory: string = storagePathService.getModPacksDir(),
     private readonly registryPath: string = storagePathService.getModRegistryPath(),
-    private readonly bundledPacks: readonly GameBundledModDefinition[] = []
+    private readonly bundledPacks: readonly DesktopBundledAgentModDefinition[] = []
   ) {}
 
   /** 全量清单：managed 安装 ∪ legacy 平铺 ∪ external 登记，逐个现读 manifest 取身份。 */
@@ -207,8 +222,8 @@ class DesktopAgentModPackStore {
       records.set(pack.id, {
         id: pack.id,
         kind: 'system',
-        version: '0.1.0',
-        displayName: 'VelarOS AI Game Engine',
+        version: pack.manifest.version,
+        displayName: pack.manifest.displayName,
         enabled: pack.defaultEnabled ? !disabled.has(pack.id) : enabled.has(pack.id),
         provides: [AgentModPackProvidesId],
         specifier: pack.specifier,

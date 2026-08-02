@@ -1,10 +1,20 @@
 import { existsSync, readFileSync } from 'node:fs'
 
-import { isArray, isBoolean, isEmpty,isPlainObject, isPresent, isString, Log, optionalWhen, trimmedStringOrEmpty } from '@velaros-ai/core'
+import {
+  isArray,
+  isBoolean,
+  isEmpty,
+  isPlainObject,
+  isPresent,
+  isString,
+  Log,
+  optionalWhen,
+  trimmedStringOrEmpty,
+} from '@velaros-ai/core'
 import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'
-import type { PreparedTransaction } from '@velaros-ai/workspace'
+import type { PreparedTransaction } from '@velaros-ai/project'
 
-import type { SystemFileChangePreviewResult } from '@velaros/ipc'
+import type { DesktopProjectFileChangePreviewResult } from '@velaros/ipc'
 
 const log = Log.tag('WorkspaceTransactionPreviewCache')
 
@@ -22,8 +32,8 @@ interface TransactionPreviewEntry {
   rootPath: string
   /** 该事务关联的 sessionId；preview/rollback/restore 必须以它做归属性校验。 */
   sessionId: string
-  preview: SystemFileChangePreviewResult
-  previews: SystemFileChangePreviewResult[]
+  preview: DesktopProjectFileChangePreviewResult
+  previews: DesktopProjectFileChangePreviewResult[]
 }
 
 interface StoredTransactionPreviewEntry extends TransactionPreviewEntry {
@@ -36,7 +46,7 @@ interface StoredTransactionPreviewCache {
   entries: StoredTransactionPreviewEntry[]
 }
 
-function readStoredPreview(value: any): Nullable<SystemFileChangePreviewResult> {
+function readStoredPreview(value: any): Nullable<DesktopProjectFileChangePreviewResult> {
   if (!isPlainObject(value)) return null
 
   const changeId = value['changeId']
@@ -141,7 +151,7 @@ class WorkspaceTransactionPreviewCache {
           revertAvailable: true,
           beforeContent: patch.oldContent ?? '',
           afterContent: patch.newContent ?? '',
-        }) satisfies SystemFileChangePreviewResult
+        }) satisfies DesktopProjectFileChangePreviewResult
     )
     const firstPreview = previews[0]
     if (!firstPreview) return
@@ -189,7 +199,7 @@ class WorkspaceTransactionPreviewCache {
     const entry = this.cache.get(transactionId)
     if (!entry) return
     const normalizedPath = this.normalizePreviewPath(path, entry.rootPath)
-    const matches = (preview: SystemFileChangePreviewResult): boolean => {
+    const matches = (preview: DesktopProjectFileChangePreviewResult): boolean => {
       const previewPath = this.normalizePreviewPath(preview.path, entry.rootPath)
       return previewPath === normalizedPath
     }

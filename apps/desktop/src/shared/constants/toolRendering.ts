@@ -1,4 +1,5 @@
-import { WorkspaceKernelToolNames } from '@velaros-ai/workspace/contracts'
+import { ProjectToolNames } from '@velaros-ai/project/contracts'
+import { SystemToolNames } from '@velaros-ai/system/contracts'
 
 /**
  * Desktop 专用的展示分组。
@@ -6,21 +7,13 @@ import { WorkspaceKernelToolNames } from '@velaros-ai/workspace/contracts'
  * 工具执行元数据归各注入能力所有；这些集合只回答渲染问题，因此不进入 Kernel。
  */
 const FileChangeToolNames = [
-  WorkspaceKernelToolNames.edit,
-  WorkspaceKernelToolNames.rollback,
-  'edit',
-  'write',
-  'move_file',
-  'search_replace_in_files',
-  'rename_symbol',
+  ProjectToolNames.edit,
+  ProjectToolNames.rollback,
+  SystemToolNames.write,
+  SystemToolNames.edit,
 ] as const
 
-const CommandToolNames = [
-  'bash',
-  WorkspaceKernelToolNames.runCommand,
-  // 只用于渲染旧会话记录，不是当前注册能力。
-  'run_command',
-] as const
+const CommandToolNames = [ProjectToolNames.run, SystemToolNames.run] as const
 
 const FileChangeToolNameSet = new Set<string>(FileChangeToolNames)
 const CommandToolNameSet = new Set<string>(CommandToolNames)

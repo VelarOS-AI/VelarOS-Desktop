@@ -1,4 +1,5 @@
 import type {
+  AgentModSurfaceSnapshot,
   AgentRuntimeCapabilityPorts,
   AgentSurfaceProfile,
   AgentSurfaceProfileProvider,
@@ -45,7 +46,7 @@ function hasProjectWorkspace(space: WorkspaceSpaceKind): boolean {
 
 /**
  * 子 agent 派发的空间前提：绑项目根（派工需要共同的写作用域）**且**该空间确实注入 Velar 工具。
- * 后半条不是冗余——`dispatch_agent` 本身就是 Velar 工具，工具零注入的空间里根本派不出去。
+ * 后半条不是冗余——`agent:dispatch` 本身就是 Velar 工具，工具零注入的空间里根本派不出去。
  */
 function allowsSubAgentsInSpace(space: WorkspaceSpaceKind): boolean {
   return hasProjectWorkspace(space) && !isVelarToolFreeSpace(space)
@@ -69,18 +70,23 @@ const DesktopToolCategories: readonly ToolCategoryDefinition[] = [
   category('memory', 'Memory', '长期记忆检索与管理。', 'memory'),
   category('knowledge', 'Knowledge', '知识库检索与索引。', 'knowledge'),
   category('office', 'Office', '文档、表格、演示和 PDF 产物。', 'office'),
-  category('system-control', 'System', '桌面系统、文件和进程操作。', 'system'),
+  category('system', 'System', '系统能力集合。', 'system'),
+  category('system-files', 'System files', '有界系统文件操作。', 'system'),
+  category('system-execution', 'System execution', '受治理的系统命令执行。', 'system'),
+  category('system-processes', 'System processes', '进程、端口和后台任务。', 'system'),
+  category('system-desktop', 'System desktop', '跨平台桌面打开操作。', 'system'),
   category('computer-control', 'Computer', '屏幕观察与原生输入控制。', 'computer'),
   category('scheduling', 'Scheduling', '后台定时任务管理。', 'scheduler'),
-  category('workspace', 'Workspace', '工作区能力集合。', 'workspace'),
-  category('workspace-inspect', 'Workspace inspect', '项目文件和版本状态读取。', 'workspace'),
-  category('workspace-edit', 'Workspace edit', '项目文件修改和回滚。', 'workspace'),
-  category('workspace-execute', 'Workspace execute', '项目命令执行和验证。', 'workspace'),
-  category('code-intelligence', 'Code intelligence', '项目符号和依赖关系分析。', 'workspace'),
+  category('project', 'Project', '项目能力集合。', 'project'),
+  category('project-files', 'Project files', '有界读取、列举和正文搜索。', 'project'),
+  category('project-changes', 'Project changes', '原子项目编辑和回滚。', 'project'),
+  category('project-execution', 'Project execution', '受治理的项目命令执行。', 'project'),
+  category('development-code', 'Code intelligence', '结构化代码查询。', 'development'),
 ]
 
 function createDesktopAgentCapabilityPorts(
-  isGameModActive: () => boolean = () => false
+  isGameModActive: () => boolean = () => false,
+  getModSurface: () => Nullable<AgentModSurfaceSnapshot> = () => null
 ): AgentRuntimeCapabilityPorts {
   const extensions: AgentRuntimeCapabilityPorts['extensions'] = [
     {
@@ -92,20 +98,20 @@ function createDesktopAgentCapabilityPorts(
     },
     {
       descriptor: {
-        id: 'velaros.workspace',
+        id: 'velaros.project',
         toolNames: getToolNamesForCategories([
-          'workspace-inspect',
-          'workspace-edit',
-          'workspace-execute',
-          'code-intelligence',
+          'project-files',
+          'project-changes',
+          'project-execution',
+          'development-code',
         ]),
         categories: DesktopToolCategories.filter(({ id }) =>
           [
-            'workspace',
-            'workspace-inspect',
-            'workspace-edit',
-            'workspace-execute',
-            'code-intelligence',
+            'project',
+            'project-files',
+            'project-changes',
+            'project-execution',
+            'development-code',
           ].includes(id)
         ),
       },
@@ -117,39 +123,72 @@ function createDesktopAgentCapabilityPorts(
         categories: DesktopToolCategories.filter(({ id }) => id === 'browser'),
       },
     },
-    ...(
-      [
-        'game',
-        'memory',
-        'knowledge',
-        'office',
-        'system-control',
-        'computer-control',
-        'scheduling',
-      ] as const
-    ).map((categoryId) => ({
+    {
       descriptor: {
-        id: `velaros.${categoryId}`,
-        toolNames: [...ToolCategoryToolNames[categoryId]],
-        categories: DesktopToolCategories.filter(({ id }) => id === categoryId),
+        id: 'velaros.system',
+        toolNames: getToolNamesForCategories(['system']),
+        categories: DesktopToolCategories.filter(({ id }) =>
+          [
+            'system',
+            'system-files',
+            'system-execution',
+            'system-processes',
+            'system-desktop',
+          ].includes(id)
+        ),
       },
-    })),
+    },
+    ...(['game', 'memory', 'knowledge', 'office', 'computer-control', 'scheduling'] as const).map(
+      (categoryId) => ({
+        descriptor: {
+          id: `velaros.${categoryId}`,
+          toolNames: [...ToolCategoryToolNames[categoryId]],
+          categories: DesktopToolCategories.filter(({ id }) => id === categoryId),
+        },
+      })
+    ),
   ]
   return {
     get extensions() {
-      return isGameModActive()
-        ? extensions
-        : extensions.filter(({ descriptor }) => descriptor.id !== 'velaros.game')
+      const surface = getModSurface()
+      const modExtensions = (surface?.spaces ?? []).map((space) => ({
+        descriptor: {
+          id: space.boundCapabilityIds?.[0] ?? `velaros.space.${space.id}`,
+          toolNames: [...(space.residentToolNames ?? [])],
+          categories: (space.toolCategoryIds ?? []).flatMap((categoryId) => {
+            const definition = surface?.toolCategories[categoryId]
+            return definition ? [definition] : []
+          }),
+        },
+      }))
+      const merged = new Map(extensions.map((extension) => [extension.descriptor.id, extension]))
+      for (const extension of modExtensions) merged.set(extension.descriptor.id, extension)
+      if (!isGameModActive()) merged.delete('velaros.game')
+      return [...merged.values()]
     },
     scopePolicy: {
       resolveScopeId: (facts) => resolveWorkspaceSpaceKind(facts.scopeId),
       decideCategory: (categoryId, facts) => {
-        if (categoryId === 'game' && !isGameModActive()) return {
+        if (categoryId === 'game' && !isGameModActive())
+          return {
             allowed: false,
             reasonCode: 'mod-disabled',
             message: '游戏能力尚未启用。',
           }
         const activeSpace = resolveWorkspaceSpaceKind(facts.scopeId)
+        const surface = getModSurface()
+        const modCategoryIds = new Set(Object.keys(surface?.toolCategories ?? {}))
+        if (modCategoryIds.has(categoryId)) {
+          const recipe = surface?.spaces.find((space) => space.id === activeSpace)
+          const allowed = recipe?.toolCategoryIds?.includes(categoryId) === true
+          return allowed
+            ? { allowed: true }
+            : {
+                allowed: false,
+                reasonCode: 'scope-denied',
+                message: `能力类别 ${categoryId} 不属于当前 ${activeSpace} 空间配方。`,
+              }
+        }
         const decision = canUseToolCategoryInSpace(categoryId, {
           activeSpace,
           hasProjectWorkspace: hasProjectWorkspace(activeSpace),
@@ -163,10 +202,19 @@ function createDesktopAgentCapabilityPorts(
             }
       },
       expandCategoryIds: expandToolSpaceCategoryList,
-      getDefaultCategoryIds: (facts) =>
-        getDefaultToolCategoriesForSpace(resolveWorkspaceSpaceKind(facts.scopeId)).filter(
+      getDefaultCategoryIds: (facts) => {
+        const scope = resolveWorkspaceSpaceKind(facts.scopeId)
+        const surface = getModSurface()
+        const modCategoryIds = new Set(Object.keys(surface?.toolCategories ?? {}))
+        const staticDefaults = getDefaultToolCategoriesForSpace(scope).filter(
+          (categoryId) => !modCategoryIds.has(categoryId)
+        )
+        const recipeCategories =
+          surface?.spaces.find((space) => space.id === scope)?.toolCategoryIds ?? []
+        return [...new Set([...staticDefaults, ...recipeCategories])].filter(
           (categoryId) => categoryId !== 'game' || isGameModActive()
-        ),
+        )
+      },
       getResidency: (facts) => {
         const scope = resolveWorkspaceSpaceKind(facts.scopeId)
         // 工具零注入空间（engine）：常驻集也必须清空。ResidentControlToolNames 是无条件叠加的，
@@ -177,41 +225,51 @@ function createDesktopAgentCapabilityPorts(
             excludedToolNames: getToolNamesForCategories(AllDesktopToolCategoryIds),
           }
 
-        const defaultCategories = getDefaultToolCategoriesForSpace(scope).filter(
-          (categoryId) => categoryId !== 'game' || isGameModActive()
-        )
+        const surface = getModSurface()
+        const recipe = surface?.spaces.find((space) => space.id === scope)
+        const modCategoryIds = new Set(Object.keys(surface?.toolCategories ?? {}))
+        const defaultCategories = getDefaultToolCategoriesForSpace(scope)
+          .filter((categoryId) => !modCategoryIds.has(categoryId))
+          .filter((categoryId) => categoryId !== 'game' || isGameModActive())
+        const residentModTools = recipe?.residentToolNames ?? []
+        const allModTools = Object.keys(surface?.tools ?? {})
         return {
           residentToolNames: [
             ...new Set([
               ...ResidentControlToolNames,
               ...getToolNamesForCategories(defaultCategories),
+              ...residentModTools,
             ]),
           ],
-          excludedToolNames: getToolNamesForCategories(
-            AllDesktopToolCategoryIds.filter(
-              (categoryId) =>
-                (categoryId === 'game' && !isGameModActive()) ||
-                !canUseToolCategoryInSpace(categoryId, {
-                  activeSpace: scope,
-                  hasProjectWorkspace: hasProjectWorkspace(scope),
-                }).allowed
-            )
-          ),
+          excludedToolNames: [
+            ...getToolNamesForCategories(
+              AllDesktopToolCategoryIds.filter(
+                (categoryId) =>
+                  !modCategoryIds.has(categoryId) &&
+                  ((categoryId === 'game' && !isGameModActive()) ||
+                    !canUseToolCategoryInSpace(categoryId, {
+                      activeSpace: scope,
+                      hasProjectWorkspace: hasProjectWorkspace(scope),
+                    }).allowed)
+              )
+            ),
+            ...allModTools.filter((toolName) => !residentModTools.includes(toolName)),
+          ],
         }
       },
     },
     delegationPolicy: {
       blockedToolNames: [
-        'dispatch_agent',
-        'run_agent_workflow',
-        'create_goal',
-        'update_goal',
-        'update_plan',
-        'request_confirmation',
-        'show_user_action_cards',
-        'read_background_job_output',
-        'wait_background_jobs',
-        'cancel_background_job',
+        'agent:dispatch',
+        'agent:run_workflow',
+        'goal:create',
+        'goal:update',
+        'plan:update',
+        'interaction:confirm',
+        'interaction:show_action_cards',
+        'job:read_output',
+        'job:wait',
+        'job:cancel',
       ],
     },
   }
@@ -235,7 +293,7 @@ const BrowserControlProfile: AgentSurfaceProfile = {
     allowedCategories: ['general', 'browser', 'web'],
     includePromptFeatureCategories: false,
     restoreApprovedCategories: false,
-    hiddenToolNames: ['dispatch_agent', 'run_agent_workflow'],
+    hiddenToolNames: ['agent:dispatch', 'agent:run_workflow'],
   },
   allowSubAgents: false,
 }
@@ -249,14 +307,14 @@ const ScheduledTaskProfile: AgentSurfaceProfile = {
       'web',
       'browser',
       'office',
-      'system-control',
-      'workspace-inspect',
-      'workspace-edit',
-      'workspace-execute',
+      'system',
+      'project-files',
+      'project-changes',
+      'project-execution',
     ],
     includePromptFeatureCategories: true,
     restoreApprovedCategories: false,
-    hiddenToolNames: ['dispatch_agent', 'run_agent_workflow'],
+    hiddenToolNames: ['agent:dispatch', 'agent:run_workflow'],
   },
   allowSubAgents: false,
 }
@@ -352,7 +410,7 @@ const ReadonlyWorkspaceBoundary =
   '只读边界：不得创建、修改、删除或移动项目文件；命令仅用于观察，返回证据和建议。'
 
 /** 项目写租约作用域：拿到编辑能力的子 agent 一律领这把租约（写路径串行化的单一名字）。 */
-const WorkspaceMutateLeaseScope = 'workspace-mutate'
+const ProjectMutateLeaseScope = 'project-mutate'
 
 const DesktopSubAgentDescriptors: readonly SubAgentTypeDescriptor[] = [
   {
@@ -361,7 +419,7 @@ const DesktopSubAgentDescriptors: readonly SubAgentTypeDescriptor[] = [
     roleId: 'operator',
     routeCategory: 'scout',
     workerPhase: 'researching',
-    toolCategories: ['workspace-inspect', 'web', 'code-intelligence', 'general'],
+    toolCategories: ['project-files', 'web', 'development-code', 'general'],
     toolNames: [],
     resourceLeaseScope: null,
     readonlyDefault: true,
@@ -374,14 +432,14 @@ const DesktopSubAgentDescriptors: readonly SubAgentTypeDescriptor[] = [
     routeCategory: 'writer',
     workerPhase: 'executing',
     toolCategories: [
-      'workspace-inspect',
-      'workspace-edit',
-      'workspace-execute',
-      'code-intelligence',
+      'project-files',
+      'project-changes',
+      'project-execution',
+      'development-code',
       'general',
     ],
     toolNames: [],
-    resourceLeaseScope: WorkspaceMutateLeaseScope,
+    resourceLeaseScope: ProjectMutateLeaseScope,
     readonlyDefault: false,
     promptAppend: null,
   },
@@ -391,10 +449,10 @@ const DesktopSubAgentDescriptors: readonly SubAgentTypeDescriptor[] = [
     roleId: 'coder',
     routeCategory: 'verifier',
     workerPhase: 'verifying',
-    toolCategories: ['workspace-inspect', 'workspace-execute', 'general'],
+    toolCategories: ['project-files', 'project-execution', 'general'],
     toolNames: [],
     // `resourceLeaseScope: null` 是**判决不是遗漏**（2026-07-30 复核）：早期设计让 verify 与 edit
-    // 共享写租约以保证串行，那个前提是 verify 会写盘；现在它的类别里根本没有 workspace-edit，
+    // 共享写租约以保证串行，那个前提是 verify 会写盘；现在它的类别里根本没有 project-changes，
     // 加上 readonlyDefault 与提示词边界，它写不了盘。只读者持写锁只会白白阻塞真正的写者。
     resourceLeaseScope: null,
     readonlyDefault: true,
@@ -406,7 +464,7 @@ const DesktopSubAgentDescriptors: readonly SubAgentTypeDescriptor[] = [
     roleId: 'chat',
     routeCategory: 'synthesizer',
     workerPhase: 'executing',
-    toolCategories: ['general', 'web', 'workspace-inspect'],
+    toolCategories: ['general', 'web', 'project-files'],
     toolNames: [],
     resourceLeaseScope: null,
     readonlyDefault: false,
@@ -430,7 +488,7 @@ const DesktopSubAgentDescriptors: readonly SubAgentTypeDescriptor[] = [
     roleId: 'operator',
     routeCategory: 'writer',
     workerPhase: 'executing-tool',
-    toolCategories: ['workspace-inspect', 'workspace-execute', 'general'],
+    toolCategories: ['project-files', 'project-execution', 'general'],
     toolNames: [],
     resourceLeaseScope: null,
     readonlyDefault: false,
@@ -442,7 +500,7 @@ const DesktopSubAgentDescriptors: readonly SubAgentTypeDescriptor[] = [
     roleId: 'coder',
     routeCategory: 'verifier',
     workerPhase: 'verifying',
-    toolCategories: ['workspace-inspect', 'code-intelligence', 'general'],
+    toolCategories: ['project-files', 'development-code', 'general'],
     toolNames: [],
     resourceLeaseScope: null,
     readonlyDefault: true,
@@ -501,6 +559,6 @@ export {
   DesktopAgentSurfaceProfileProvider,
   DesktopSubAgentTypeProvider,
   isDesktopSubAgentTypeId,
+  ProjectMutateLeaseScope,
   ReadonlyWorkspaceBoundary,
-  WorkspaceMutateLeaseScope,
 }

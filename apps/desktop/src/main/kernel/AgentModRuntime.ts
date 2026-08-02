@@ -5,27 +5,16 @@ import type {
   AgentModPackReader,
   AgentModRegistrySnapshot,
   AgentModSeamDispatcher,
-  ExecutionModeDescriptor,
+  AgentModSurfaceSnapshot,
   PromptSegmentDefinition,
 } from '@velaros-ai/agent'
 import {
   AgentModLoader,
   assembleAgentMods,
   BuiltinAgentModId,
-  projectAgentModExecutionModes,
-  projectAgentModPromptSegments,
-  projectAgentModSpaces,
-  projectAgentModToolCategories,
-  projectAgentModTurnContextSources,
+  createAgentModSurfaceSnapshot,
 } from '@velaros-ai/agent'
-import type {
-  AgentModContributionAxisName,
-  AgentModDiagnostic,
-  AgentModSpaceContribution,
-  AgentModTurnContextSourceContribution,
-} from '@velaros-ai/agent/protocol'
-import type { ToolCategoryDefinition } from '@velaros-ai/core/types'
-import { GameModId } from '@velaros-ai/game/composition'
+import type { AgentModContributionAxisName, AgentModDiagnostic } from '@velaros-ai/agent/protocol'
 
 import type { ModSkillContributionRecord } from '../agent/skills/ModSkillProvider'
 import type { ModSubAgentTypeContributionRecord } from '../agent/sub-agents/ModSubAgentTypeProvider'
@@ -47,7 +36,7 @@ import type { ModToolContributionRecord } from '../tools/ModToolProvider'
  *  3. **优雅降级**：pack 清单读不动 / 零 pack 时只装 builtin，装配链照常起。
  */
 
-/** Desktop 自报支持全部九轴落点：内置 mod 因此恒为 `active` 而非 `partial`。 */
+/** Desktop 的九条贡献轴都汇入同一代 Agent Surface 快照。 */
 const DesktopAgentModSupportedAxes: readonly AgentModContributionAxisName[] = [
   'tools',
   'toolCategories',
@@ -59,24 +48,6 @@ const DesktopAgentModSupportedAxes: readonly AgentModContributionAxisName[] = [
   'executionModes',
   'hooks',
 ]
-
-/**
- * 尚未接到 live 消费面的轴。
- *
- * 内置 mod 的这些贡献 Desktop 早已直连消费（类别表 / 执行模式表随包常量），
- * 但**外部 pack** 的同轴贡献目前无处落地：空间与 turn-context 源仍是 Desktop 硬编码枚举。
- * 声明支持是为了让内置 mod 保持 active；pack 一旦贡献这些轴，装配层补
- * `desktop.mod.axis-unrouted` 诊断在设置页显式告知，绝不静默吞掉。
- *
- * `skills`（P5 首刀 → `AgentSkillRepository` 的 mod 供应方）与 `subAgentTypes`
- * （P5 第二波 → 子 agent 类型表的 mod 供应方）已接线，因此不在本表。
- */
-const DesktopAgentModUnroutedAxes: ReadonlySet<AgentModContributionAxisName> = new Set([
-  'toolCategories',
-  'executionModes',
-  'spaces',
-  'turnContextSources',
-])
 
 /** Agent 轴 pack 的 provides 令牌（与 `AgentCapability` 同值）。 */
 const DesktopAgentModPackProvidesId = 'velaros.agent'
@@ -110,15 +81,19 @@ function createDesktopAgentModHostProfile(
 /**
  * 投影落点：装配层把 Desktop 既有注册面包成回调交进来。
  *
- * 只列真接得住的四轴（工具注册表 / 提示词段注册表 / 技能库 / 子 agent 类型表）；其余轴见
- * {@link DesktopAgentModUnroutedAxes}，接住之前只报诊断不假装落地。
+ * 完整 Surface 负责类别、空间、执行模式和上下文源的原子更新；带运行态载荷的轴再交给各自仓库。
  *
  * 落点可以**回一批诊断**（如「声明了技能但没给绑定」）：轴的落地细节归各消费面裁，
  * 但用户必须在 mod 注册表页看得见结论——因此诊断沿原路回到 overview，不留在消费面自娱自乐。
  */
 interface DesktopAgentModSinks {
+  /** 一代完整 Surface；类别、空间、执行模式和上下文源必须一起更新。 */
+  surface?(snapshot: AgentModSurfaceSnapshot): void
   /** 回本次落地诊断（声明缺绑定 / 声明了未注册的工具类别被兜底归类）。 */
-  tools?(records: readonly ModToolContributionRecord[]): readonly AgentModDiagnostic[]
+  tools?(
+    records: readonly ModToolContributionRecord[],
+    surface: AgentModSurfaceSnapshot
+  ): readonly AgentModDiagnostic[]
   promptSegments?(segments: readonly PromptSegmentDefinition[]): void
   /** 回本次落地诊断（声明缺绑定 / role 档降级 / 与本地文件技能重名被盖住）。 */
   skills?(records: readonly ModSkillContributionRecord[]): readonly AgentModDiagnostic[]
@@ -141,8 +116,6 @@ interface DesktopAgentModPackSummary {
   activeAxes: readonly AgentModContributionAxisName[]
   /** 宿主无落点、被裁剪掉的轴（partial 的原因）。 */
   absentAxes: readonly AgentModContributionAxisName[]
-  /** 声明了、但 Desktop v1 还没接到 live 消费面的轴。 */
-  unroutedAxes: readonly AgentModContributionAxisName[]
   contributionCount: number
   /** 拒载原因（可读诊断正文）。 */
   reasons: readonly string[]
@@ -159,6 +132,7 @@ interface DesktopAgentModOverview {
 }
 
 interface DesktopAgentModProjection {
+  surface: AgentModSurfaceSnapshot
   /**
    * 工具轴投影**保留贡献者身份**（modId + 声明 + 绑定），不用上游 `projectAgentModTools()`——
    * 那支只回 `name → VelaTool`，`categoryId` / `residentInSpaces` 这些**只有 manifest 说得清**
@@ -166,8 +140,6 @@ interface DesktopAgentModProjection {
    * 类别授权对它们同时失效。理由与 skills / subAgentTypes 两轴一字不差。
    */
   tools: readonly ModToolContributionRecord[]
-  toolCategories: Readonly<Record<string, ToolCategoryDefinition>>
-  promptSegments: readonly PromptSegmentDefinition[]
   /**
    * 技能轴投影**保留贡献者身份**（modId + 声明 + 绑定），不用上游
    * `projectAgentModSkills()`——那支只回运行态载荷，modId 与声明一并丢失，
@@ -180,9 +152,6 @@ interface DesktopAgentModProjection {
    * 而声明才是身份权威、modId 才是来源标注与重名诊断的必需事实）。
    */
   subAgentTypes: readonly ModSubAgentTypeContributionRecord[]
-  executionModes: readonly ExecutionModeDescriptor[]
-  spaces: readonly AgentModSpaceContribution[]
-  turnContextSources: readonly AgentModTurnContextSourceContribution[]
 }
 
 /** 按 mod 归属把快照劈成「内置」与「pack」两半（内置贡献 Desktop 已直连，不重复落地）。 */
@@ -206,32 +175,11 @@ function partitionSnapshotByOwner(
 
 function projectAgentModSnapshot(snapshot: AgentModRegistrySnapshot): DesktopAgentModProjection {
   return {
+    surface: createAgentModSurfaceSnapshot(snapshot),
     tools: snapshot.tools,
-    toolCategories: projectAgentModToolCategories(snapshot),
-    promptSegments: projectAgentModPromptSegments(snapshot),
     skills: snapshot.skills,
     subAgentTypes: snapshot.subAgentTypes,
-    executionModes: projectAgentModExecutionModes(snapshot),
-    spaces: projectAgentModSpaces(snapshot),
-    turnContextSources: projectAgentModTurnContextSources(snapshot),
   }
-}
-
-/** 该 mod 声明了哪些「Desktop v1 还接不住」的轴。 */
-function listUnroutedAxes(
-  modId: string,
-  axes: readonly AgentModContributionAxisName[]
-): readonly AgentModContributionAxisName[] {
-  const routedByOfficialGameAdapter = new Set<AgentModContributionAxisName>([
-    'toolCategories',
-    'spaces',
-    'turnContextSources',
-  ])
-  return axes.filter(
-    (axis) =>
-      DesktopAgentModUnroutedAxes.has(axis) &&
-      !(modId === GameModId && routedByOfficialGameAdapter.has(axis))
-  )
 }
 
 /**
@@ -363,8 +311,6 @@ class DesktopAgentModRuntime {
       status: state.status,
       activeAxes: state.activeAxes,
       absentAxes: state.absentAxes,
-      unroutedAxes:
-        state.modId === BuiltinAgentModId ? [] : listUnroutedAxes(state.modId, state.activeAxes),
       contributionCount: state.contributionCount,
       reasons: [],
     }))
@@ -379,7 +325,6 @@ class DesktopAgentModRuntime {
         status: 'rejected',
         activeAxes: [],
         absentAxes: [],
-        unroutedAxes: [],
         contributionCount: 0,
         reasons: rejection.diagnostics.map((diagnostic) => diagnostic.message),
       })
@@ -408,16 +353,24 @@ class DesktopAgentModRuntime {
     )
   }
 
+  /** 当前 generation 的完整 Agent Surface；调用方不得拆轴读 Loader。 */
+  public getSurfaceSnapshot(): AgentModSurfaceSnapshot {
+    return createAgentModSurfaceSnapshot(this.loader.snapshot())
+  }
+
   private applyProjection(): void {
     const projection = this.projectPackContributions()
-    this.recordUnroutedAxes()
+    this.hostDiagnostics.length = 0
+    this.applyAxis('spaces', () => this.sinks.surface?.(projection.surface))
     // 逐轴隔离：一个轴的落地失败（如工具名撞上 Desktop 原生工具）只废掉该轴并留诊断，
     // 不牵连其余轴，也不把整次装载拖成失败。
     this.applyAxis('tools', () => {
       // 落点回的诊断并入 overview：轴接住了不等于每条贡献都落了地，差额必须可见。
-      this.hostDiagnostics.push(...(this.sinks.tools?.(projection.tools) ?? []))
+      this.hostDiagnostics.push(...(this.sinks.tools?.(projection.tools, projection.surface) ?? []))
     })
-    this.applyAxis('promptSegments', () => this.sinks.promptSegments?.(projection.promptSegments))
+    this.applyAxis('promptSegments', () =>
+      this.sinks.promptSegments?.(projection.surface.promptSegments)
+    )
     this.applyAxis('skills', () => {
       // 落点回的诊断并入 overview：轴接住了不等于每条贡献都落了地，差额必须可见。
       this.hostDiagnostics.push(...(this.sinks.skills?.(projection.skills) ?? []))
@@ -440,23 +393,6 @@ class DesktopAgentModRuntime {
       })
     }
   }
-
-  /** 外部 pack 贡献了 Desktop 还接不住的轴：留可读诊断，绝不静默吞掉。 */
-  private recordUnroutedAxes(): void {
-    this.hostDiagnostics.length = 0
-    for (const state of this.loader.getReport().activated) {
-      if (state.modId === BuiltinAgentModId) continue
-      for (const axis of listUnroutedAxes(state.modId, state.activeAxes)) {
-        this.hostDiagnostics.push({
-          code: 'desktop.mod.axis-unrouted',
-          message: `mod「${state.modId}」的 ${axis} 轴已装载，但 Desktop 目前没有把该轴接到消费面，本次不生效。`,
-          path: `contributes.${axis}`,
-          modId: state.modId,
-          origin: state.origin,
-        })
-      }
-    }
-  }
 }
 
 export {
@@ -464,7 +400,6 @@ export {
   DesktopAgentModPackProvidesId,
   DesktopAgentModRuntime,
   DesktopAgentModSupportedAxes,
-  DesktopAgentModUnroutedAxes,
 }
 export type {
   DesktopAgentModHostVersions,

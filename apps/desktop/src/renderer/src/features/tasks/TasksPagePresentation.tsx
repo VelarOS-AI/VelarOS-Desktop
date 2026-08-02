@@ -1,9 +1,17 @@
 import { lazy, type ReactElement, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  ArrowClockwiseIcon, PauseIcon, PencilSimpleIcon, PlayIcon, PlusIcon, StopIcon, TrashIcon, XIcon, } from '@phosphor-icons/react'
+  ArrowClockwiseIcon,
+  PauseIcon,
+  PencilSimpleIcon,
+  PlayIcon,
+  PlusIcon,
+  StopIcon,
+  TrashIcon,
+  XIcon,
+} from '@phosphor-icons/react'
 import { isEmpty, isPresent } from '@velaros-ai/core'
 import { type ReasoningLevel, type SerializedMessage } from '@velaros-ai/core/types'
-import type { SystemBackgroundTaskRecord } from '@velaros-ai/system-tools/contracts'
+import type { SystemBackgroundTaskRecord } from '@velaros-ai/system/contracts'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
@@ -11,7 +19,13 @@ import { Spin } from '@velaros-ai/ui/primitives/display/Spin'
 import { Title } from '@velaros-ai/ui/primitives/display/Title'
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
 
-import { type ScheduledTask, type ScheduledTaskCreateInput, type ScheduledTaskRun, ScheduledTaskSessionPrefix, type ScheduledTaskUpdateInput } from '@velaros/ipc'
+import {
+  type ScheduledTask,
+  type ScheduledTaskCreateInput,
+  type ScheduledTaskRun,
+  ScheduledTaskSessionPrefix,
+  type ScheduledTaskUpdateInput,
+} from '@velaros/ipc'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { getWorkspaceSpaceBinding } from '@components/business/workspace/workspaceSpaceDescriptors'
@@ -646,7 +660,7 @@ function ScheduledTaskRunReplayPanel({
           sessionId={sessionId}
           thread={thread}
           shouldScrollThreadBody
-          activeWorkspaceRoot={task.workspaceRoot}
+          activeProjectRoot={task.workspaceRoot}
           showGuidanceInput
           fillHeight
           onSendGuidance={onSendGuidance}

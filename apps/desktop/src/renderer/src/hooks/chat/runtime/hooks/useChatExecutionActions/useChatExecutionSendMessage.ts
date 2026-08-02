@@ -1,4 +1,14 @@
-import { first,isBlank, isEmpty, isNonBlankString, isNumber, isPresent, optionalWhen, optionalWhenLazy, toNullable } from '@velaros-ai/core'
+import {
+  first,
+  isBlank,
+  isEmpty,
+  isNonBlankString,
+  isNumber,
+  isPresent,
+  optionalWhen,
+  optionalWhenLazy,
+  toNullable,
+} from '@velaros-ai/core'
 import type { AppLocale, ChatSendContextView } from '@velaros-ai/core/types'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
@@ -6,8 +16,8 @@ import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes
 import { isUnboundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { useMemoizedFn } from '@hooks/ahooks'
 import {
-  captureWorkspaceCheckpoint,
-  deleteWorkspaceCheckpoints,
+  captureProjectCheckpoint,
+  deleteProjectCheckpoints,
 } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
 import type { PrepareSessionStreamStartOptions } from '@hooks/chat/runtime/hooks/useChatStreaming/types'
 import {
@@ -205,7 +215,8 @@ export function useChatExecutionSendMessage({
         (!!submission.serialized.imageAttachments &&
           !isEmpty(submission.serialized.imageAttachments))
       const hasSerializedText = !isEmpty(submission.serialized.textBlocks)
-      const shouldAppendUserMessage = !isBlank(normalizedText) || hasAttachments || hasSerializedText
+      const shouldAppendUserMessage =
+        !isBlank(normalizedText) || hasAttachments || hasSerializedText
 
       // 会话仍声称在跑（未过期的 stream claim）但底层流与缓冲都已不存在 → 孤儿声明，修复后放行发送。
       const orphanStreamClaim =
@@ -361,7 +372,7 @@ export function useChatExecutionSendMessage({
           activeWorkspaceContextRootPath: effectiveWorkspaceRoot,
           activeWorkspaceContextBrowserSiteUrl: currentSession.browserSiteUrl,
           activeWorkspaceContextSpace: sessionSpace,
-          workspaceRootApi: rendererIpc.workspace,
+          spaceSelectionApi: rendererIpc,
         })
       } catch (error) {
         handleExecutionFailureForSession(sessionId, error)
@@ -375,10 +386,10 @@ export function useChatExecutionSendMessage({
         userMessage.timestamp
       )
       const checkpointBoundaryCount = currentSession.messages.length
-      let checkpointCapture: Awaited<ReturnType<typeof captureWorkspaceCheckpoint>>
+      let checkpointCapture: Awaited<ReturnType<typeof captureProjectCheckpoint>>
       try {
         checkpointCapture = await runWorkspaceMutationQueued(() =>
-          captureWorkspaceCheckpoint({
+          captureProjectCheckpoint({
             sessionId,
             checkpointId,
             label: checkpointLabel,
@@ -391,7 +402,7 @@ export function useChatExecutionSendMessage({
       }
 
       if (wasChatStreamUserAborted(sessionId)) {
-        void deleteWorkspaceCheckpoints(sessionId, [
+        void deleteProjectCheckpoints(sessionId, [
           { checkpointId, snapshot: checkpointCapture.snapshot },
         ])
         return
@@ -403,29 +414,29 @@ export function useChatExecutionSendMessage({
       setPendingClientRequest(sessionId, requestPayload)
 
       updateChatSession(sessionId, (session) => {
-          const { timeline, evicted } = appendCheckpoint(session.checkpoints, {
-            id: checkpointId,
-            label: checkpointLabel,
-            createdAt: userMessage.timestamp,
-            messageCount: checkpointBoundaryCount,
-            cutoffTimestamp: userMessage.timestamp,
-            workspaceSnapshot: checkpointCapture.snapshot,
-            workspaceSupported: checkpointCapture.supported,
-          })
-          if (!isEmpty(evicted)) {
-            void deleteWorkspaceCheckpoints(
-              sessionId,
-              evicted.map((entry) => ({
-                checkpointId: entry.id,
-                snapshot: entry.workspaceSnapshot,
-              }))
-            )
-          }
-          // 标志位：首个捕获到 git 根时记录其一，表示此会话支持文件级检查点回退。
-          const sourceRoot =
-            effectiveWorkspaceRoot ||
-            session.workspaceSourceRoot ||
-            toNullable(first(checkpointCapture.snapshot.roots)?.root)
+        const { timeline, evicted } = appendCheckpoint(session.checkpoints, {
+          id: checkpointId,
+          label: checkpointLabel,
+          createdAt: userMessage.timestamp,
+          messageCount: checkpointBoundaryCount,
+          cutoffTimestamp: userMessage.timestamp,
+          workspaceSnapshot: checkpointCapture.snapshot,
+          workspaceSupported: checkpointCapture.supported,
+        })
+        if (!isEmpty(evicted)) {
+          void deleteProjectCheckpoints(
+            sessionId,
+            evicted.map((entry) => ({
+              checkpointId: entry.id,
+              snapshot: entry.workspaceSnapshot,
+            }))
+          )
+        }
+        // 标志位：首个捕获到 git 根时记录其一，表示此会话支持文件级检查点回退。
+        const sourceRoot =
+          effectiveWorkspaceRoot ||
+          session.workspaceSourceRoot ||
+          toNullable(first(checkpointCapture.snapshot.roots)?.root)
         return { ...session, checkpoints: timeline, workspaceSourceRoot: sourceRoot }
       })
 

@@ -1,13 +1,13 @@
 import { useMemo } from 'react'
 import { isEmpty, isPresent, toNullable } from '@velaros-ai/core'
-import { isProjectWorkspaceRootSource } from '@velaros-ai/workspace/contracts'
+import { isProjectRootSource } from '@velaros-ai/project/contracts'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
   getBrowserWorkspaceLabel,
   getWorkspaceRootDisplayName,
   normalizeBrowserWorkspaceUrls,
-  sortWorkspaceRoots,
+  sortProjectRoots,
   type WorkspaceSessionControlProps,
   type WorkspaceSessionFlyoutWorkspaceState,
 } from '@components/business/workspace/workspaceSessionControl.shared'
@@ -63,18 +63,16 @@ export function useWorkspaceSessionControlViewModel({
     enterBrowserSite,
     leaveBrowserSite,
   } = useSessionWorkspace(sessionId, refreshKey)
-  const allWorkspaceRoots = sortWorkspaceRoots(overview?.workspaceRoots ?? [])
-  const projectWorkspaceRoots = allWorkspaceRoots.filter((root) =>
-    isProjectWorkspaceRootSource(root.source)
-  )
-  const workspaceRoots = allWorkspaceRoots
+  const allProjectRoots = sortProjectRoots(overview?.projectRoots ?? [])
+  const projectProjectRoots = allProjectRoots.filter((root) => isProjectRootSource(root.source))
+  const projectRoots = allProjectRoots
   const browserSiteContext = toNullable(overview?.browserSiteContext)
   const browserSiteUrls = normalizeBrowserWorkspaceUrls([
     browserSiteContext?.url,
     ...persistedWorkspace.browserSiteUrls,
   ])
 
-  const activeRootEntry = toNullable(workspaceRoots.find((root) => root.active))
+  const activeRootEntry = toNullable(projectRoots.find((root) => root.active))
   const isSystemWorkspaceActive = isPresent(activeWorkspaceSpace)
     ? isUnboundSpace(activeWorkspaceSpace)
     : !browserSiteContext && !activeRootEntry
@@ -92,7 +90,7 @@ export function useWorkspaceSessionControlViewModel({
       browserSiteUrls,
       error,
       isMutating,
-      workspaceRoots,
+      projectRoots,
     }),
     [
       activeRootEntry,
@@ -102,7 +100,7 @@ export function useWorkspaceSessionControlViewModel({
       browserSiteUrls,
       error,
       isMutating,
-      workspaceRoots,
+      projectRoots,
     ]
   )
 
@@ -116,7 +114,7 @@ export function useWorkspaceSessionControlViewModel({
   const shouldRenderAddOnly =
     !readOnly &&
     mode === 'add-only' &&
-    isEmpty(projectWorkspaceRoots) &&
+    isEmpty(projectProjectRoots) &&
     !browserSiteContext &&
     browserSiteUrls.length === 0
 

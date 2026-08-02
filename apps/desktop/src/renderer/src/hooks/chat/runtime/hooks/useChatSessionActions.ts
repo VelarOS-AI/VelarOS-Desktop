@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { isBlank,isEmpty, isPresent, Log, toNullable } from '@velaros-ai/core'
+import { isBlank, isEmpty, isPresent, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 import type { AppLocale } from '@velaros-ai/core/types'
@@ -17,7 +17,7 @@ import {
   isSiteBoundSpace,
   isUnboundSpace,
 } from '@components/business/workspace/workspaceSpaceDescriptors'
-import { deleteWorkspaceCheckpoints } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
+import { deleteProjectCheckpoints } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
 import { normalizeManualSessionTitle } from '@hooks/chat/runtime/hooks/useChat/pure'
 import { deletePersistedChatSession } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import { isWorkspaceSessionRenameAllowed } from '@hooks/chat/runtime/models/chatSessionRenamePolicy'
@@ -146,10 +146,7 @@ interface UseChatSessionActionsOptions {
 
 export interface UseChatSessionActionsReturn {
   startNewChat: (options?: StartNewChatOptions) => string
-  startNewEngineFolder: (
-    engineId: AgentEngineId,
-    workspaceRoot: string
-  ) => Promise<string>
+  startNewEngineFolder: (engineId: AgentEngineId, workspaceRoot: string) => Promise<string>
   startNewFolder: (kind: ChatSessionKind) => string
   clearActiveSessionSelection: () => void
   ensureSessionKind: (kind: ChatSessionKind) => void
@@ -297,8 +294,7 @@ export function useChatSessionActions({
   const startNewEngineFolder = useCallback(
     async (engineId: AgentEngineId, workspaceRoot: string): Promise<string> => {
       const normalizedRoot = workspaceRoot.trim()
-      if (!normalizedRoot)
-        throw new AppError('VALIDATION', '外部引擎工作区目录不能为空。')
+      if (!normalizedRoot) throw new AppError('VALIDATION', '外部引擎工作区目录不能为空。')
       if (!chatStore.getState().diskSessionHydrated)
         throw new AppError('UNAVAILABLE', '会话目录仍在恢复中，请稍后再创建外部引擎工作区。')
 
@@ -331,14 +327,8 @@ export function useChatSessionActions({
       bumpConversationVersion()
 
       try {
-        Result.unwrap(
-          await rendererIpc.workspace.addWorkspaceRoot(session.id, normalizedRoot)
-        )
-        void syncWorkspaceRootForSelectedWorkspaceContext(
-          session.id,
-          normalizedRoot,
-          rendererIpc.workspace
-        )
+        Result.unwrap(await rendererIpc.project.addProjectRoot(session.id, normalizedRoot))
+        void syncWorkspaceRootForSelectedWorkspaceContext(session.id, normalizedRoot, rendererIpc)
       } catch (error) {
         log.warn('外部引擎工作区根挂载失败，保留绑定并显示探针引导', {
           error,
@@ -436,7 +426,7 @@ export function useChatSessionActions({
         bumpConversationVersion()
         flushSessionCache(memberId)
         // 声明空间 → 运行态同步按绑定语义分派（宪章 §2 查表化）。
-        void syncSelectedWorkspaceContextForSpace(target, rendererIpc.workspace)
+        void syncSelectedWorkspaceContextForSpace(target, rendererIpc)
         return
       }
 
@@ -512,7 +502,7 @@ export function useChatSessionActions({
       bumpConversationVersion()
       flushSessionCache(normalizedId)
       // 声明空间 → 运行态同步按绑定语义分派（宪章 §2 查表化）。
-      void syncSelectedWorkspaceContextForSpace(target, rendererIpc.workspace)
+      void syncSelectedWorkspaceContextForSpace(target, rendererIpc)
       return true
     },
     [bumpConversationVersion, flushSessionCache]
@@ -581,7 +571,7 @@ export function useChatSessionActions({
           void syncBrowserWorkspaceForSelectedWorkspaceContext(
             targetMember.id,
             targetMember.browserSiteUrl,
-            rendererIpc.workspace
+            rendererIpc
           )
         }
       }
@@ -633,7 +623,7 @@ export function useChatSessionActions({
         binding === 'site' ? toNullable(normalizeBrowserDisplayUrl(options?.browserSiteUrl)) : null
       if (binding === 'root' && !projectRef && !options?.deferProjectBinding) {
         projectRef = toNullable(
-          toNullable(Result.unwrap(await rendererIpc.workspace.pickDirectory()))?.trim()
+          toNullable(Result.unwrap(await rendererIpc.system.pickDirectory()))?.trim()
         )
         if (!projectRef) return false
       }
@@ -665,7 +655,7 @@ export function useChatSessionActions({
       if (binding === 'root') {
         if (projectRef) {
           try {
-            Result.unwrap(await rendererIpc.workspace.addWorkspaceRoot(memberId, projectRef))
+            Result.unwrap(await rendererIpc.project.addProjectRoot(memberId, projectRef))
           } catch (error) {
             const previousMember = stateBeforeSelection.sessions.find(
               (session) => session.id === memberId
@@ -697,20 +687,12 @@ export function useChatSessionActions({
             })
             return false
           }
-          void syncWorkspaceRootForSelectedWorkspaceContext(
-            memberId,
-            projectRef,
-            rendererIpc.workspace
-          )
+          void syncWorkspaceRootForSelectedWorkspaceContext(memberId, projectRef, rendererIpc)
         }
       } else if (binding === 'site') {
-        await syncBrowserWorkspaceForSelectedWorkspaceContext(
-          memberId,
-          browserSiteUrl,
-          rendererIpc.workspace
-        )
+        await syncBrowserWorkspaceForSelectedWorkspaceContext(memberId, browserSiteUrl, rendererIpc)
       } else if (binding === 'none') {
-        void syncSystemWorkspaceForSelectedWorkspaceContext(memberId, rendererIpc.workspace)
+        void syncSystemWorkspaceForSelectedWorkspaceContext(memberId, rendererIpc)
       }
       return true
     },
@@ -766,7 +748,9 @@ export function useChatSessionActions({
       const normalizedModel = model.trim()
       const normalizedDefaultModel = defaultModel.trim()
       const nextSelectedModel =
-        isBlank(normalizedModel) || normalizedModel === normalizedDefaultModel ? '' : normalizedModel
+        isBlank(normalizedModel) || normalizedModel === normalizedDefaultModel
+          ? ''
+          : normalizedModel
 
       setChatState((prev) => {
         const activeId =
@@ -998,9 +982,15 @@ export function useChatSessionActions({
       try {
         const evicted = collectSessionWorkspaceSnapshots(target)
         if (!isEmpty(evicted)) {
-          await deleteWorkspaceCheckpoints(target.id, evicted).catch(() => undefined /* arch-guard:silent-catch-ok 容错删除：工作区快照清理失败不阻断会话删除 */)
+          await deleteProjectCheckpoints(target.id, evicted).catch(
+            () =>
+              undefined /* arch-guard:silent-catch-ok 容错删除：工作区快照清理失败不阻断会话删除 */
+          )
         }
-        await deletePersistedChatSession(target.id).catch(() => undefined /* arch-guard:silent-catch-ok 容错删除：成员未落盘/删除失败不阻断整段对话删除 */)
+        await deletePersistedChatSession(target.id).catch(
+          () =>
+            undefined /* arch-guard:silent-catch-ok 容错删除：成员未落盘/删除失败不阻断整段对话删除 */
+        )
         clearPersistedSessionWorkspace(target.id)
 
         let nextChatState = currentState
@@ -1040,9 +1030,15 @@ export function useChatSessionActions({
         for (const member of folderMembers) {
           const evicted = collectSessionWorkspaceSnapshots(member)
           if (!isEmpty(evicted)) {
-            await deleteWorkspaceCheckpoints(member.id, evicted).catch(() => undefined /* arch-guard:silent-catch-ok 容错删除：工作区快照清理失败不阻断会话删除 */)
+            await deleteProjectCheckpoints(member.id, evicted).catch(
+              () =>
+                undefined /* arch-guard:silent-catch-ok 容错删除：工作区快照清理失败不阻断会话删除 */
+            )
           }
-          await deletePersistedChatSession(member.id).catch(() => undefined /* arch-guard:silent-catch-ok 容错删除：成员未落盘/删除失败不阻断整段对话删除 */)
+          await deletePersistedChatSession(member.id).catch(
+            () =>
+              undefined /* arch-guard:silent-catch-ok 容错删除：成员未落盘/删除失败不阻断整段对话删除 */
+          )
           clearPersistedSessionWorkspace(member.id)
         }
 

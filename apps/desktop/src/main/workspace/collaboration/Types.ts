@@ -9,20 +9,13 @@ type CollaborationActorKind =
   | 'external'
 
 type CollaborationActorStatus =
-  | 'active'
-  | 'planning'
-  | 'reading'
-  | 'mutating'
-  | 'verifying'
-  | 'waiting'
-  | 'completed'
-  | 'stale'
+  'active' | 'planning' | 'reading' | 'mutating' | 'verifying' | 'waiting' | 'completed' | 'stale'
 
 type CollaborationLeaseMode = 'shared-read' | 'intent' | 'exclusive'
 
 type CollaborationResourceKind =
   | 'path-write'
-  | 'workspace-mutate'
+  | 'project-mutate'
   | 'git-index'
   | 'git-head'
   | 'git-history'
@@ -44,8 +37,9 @@ interface CollaborationActorInput {
   status?: CollaborationActorStatus
 }
 
-interface CollaborationActorSnapshot
-  extends Required<Pick<CollaborationActorInput, 'actorId' | 'kind'>> {
+interface CollaborationActorSnapshot extends Required<
+  Pick<CollaborationActorInput, 'actorId' | 'kind'>
+> {
   rootPath: Nullable<string>
   sessionId: Nullable<string>
   executionId: Nullable<string>

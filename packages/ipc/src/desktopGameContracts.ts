@@ -40,7 +40,7 @@ export interface GameRuntimeSessionRequest {
 /**
  * 需要「这条会话绑的工程根」的舞台请求 —— **声明随请求走，不去查运行态**。
  *
- * `game_*` 工具那条路的工程根从来不是查出来的：它是**声明**的，随 `sendChat` 的
+ * `game:*` 工具那条路的工程根从来不是查出来的：它是**声明**的，随 `sendChat` 的
  * `workspaceRoot`（= `ChatSession.rootPath`）一路进主进程，由 `runWithRootOverride`
  * 铺进本轮的执行域，工具再从执行根读回来。舞台此前改查工作区服务的**运行态 active root**
  * ——那是同一份声明经 renderer 异步同步后的镜像，写入时机与舞台首帧读取互相竞态，
@@ -92,7 +92,7 @@ export interface GameStageProjectOverview {
  *
  * 上一版这里是三个散装布尔（`hasPackageManifest` / `devScriptName` / `hasDevScript`），
  * 于是舞台自己又判了一次「缺 package.json 就不能跑」，比真正的运行门更严：工程写
- * `python3 -m http.server` 时舞台把启动键永久藏起来，而同一条命令走 `game_run` 照常 spawn。
+ * `python3 -m http.server` 时舞台把启动键永久藏起来，而同一条命令走 `game:run` 照常 spawn。
  * 判词收成一个闭集，就再也分叉不了——放行档与拦截档由 main 一处判定，界面只负责措辞。
  */
 export type GameStageDevCommandCheck =
@@ -183,7 +183,7 @@ export interface GameStageStopRequest extends GameStageProjectRequest {
 }
 
 export interface GameStageScreenshotResult {
-  /** 相对游戏产物工作区的路径（与 game_screenshot 落点同一处）。 */
+  /** 相对游戏产物工作区的路径（与 game:screenshot 落点同一处）。 */
   readonly path: string
   readonly width: number
   readonly height: number

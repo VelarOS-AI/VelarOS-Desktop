@@ -47,7 +47,7 @@ workspace/Ipc.ts
 
 ```text
 system/Ipc.ts
-  -> SystemService / SystemBrowserService / WorkspaceGitService / GitBranchService
+  -> DesktopSpaceService / DesktopBrowserService / ProjectGitService / ProjectGitBranchService
   -> SystemDomainService / WorkspaceDomainService / ElectronBrowserRuntime
 ```
 

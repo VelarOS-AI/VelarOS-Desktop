@@ -28,7 +28,7 @@ const flagTask = defineVelaTool<{
   prompt: string
   files?: string[]
 }>({
-  name: 'flag_task',
+  name: 'task:flag',
   role: 'control',
   category: 'general',
   summary: '把当前任务边界外的发现登记进项目问题库，会话里落一张记录卡供用户决策。',
@@ -47,7 +47,9 @@ const flagTask = defineVelaTool<{
     'title 用祈使句短语（如「修复 pages.css 未定义的 CSS 变量」）；tldr 用一两句人话向用户解释发现了什么、为什么值得单独处理。',
     'files 声明修复会涉及的文件路径：问题面板批量修复时据此做并行调度（文件集不相交才并行），尽量给全。',
   ],
-  usage: ['传 title、tldr、prompt（必填）与 files（强烈建议）；登记后继续你当前的任务，不要等待用户决策。'],
+  usage: [
+    '传 title、tldr、prompt（必填）与 files（强烈建议）；登记后继续你当前的任务，不要等待用户决策。',
+  ],
   examples: [
     {
       title: '修复 pages.css 未定义的 --accent-blue 变量',
@@ -56,34 +58,26 @@ const flagTask = defineVelaTool<{
         '在 /path/to/repo 中，src/styles/pages.css 有 7 处使用 var(--accent-blue)（如 .subscription-heading p），但该变量在整个仓库都没有定义……（证据、修法选项、验证方式）',
     },
   ],
-  notes: [
-    '每会话同时未决的建议卡有上限；超限时会被拒绝并提示，届时不要重试，继续当前任务即可。',
-  ],
+  notes: ['每会话同时未决的建议卡有上限；超限时会被拒绝并提示，届时不要重试，继续当前任务即可。'],
   schema: z
     .object({
-      title: z
-        .string()
-        .describe(
-          parameterDescription({
-            description: '祈使句短标题，超长会被截断到 80 字符。',
-          })
-        ),
-      tldr: z
-        .string()
-        .describe(
-          parameterDescription({
-            description: '给用户看的一两句人话：发现了什么、为什么值得单独处理。',
-          })
-        ),
-      prompt: z
-        .string()
-        .describe(
-          parameterDescription({
-            description:
-              '自包含任务描述：文件绝对路径 + 证据（关键行号/内容）+ 要做什么 + 完成判据。',
-            notes: ['接手的 agent 没有本会话任何上下文，只有这段文字。'],
-          })
-        ),
+      title: z.string().describe(
+        parameterDescription({
+          description: '祈使句短标题，超长会被截断到 80 字符。',
+        })
+      ),
+      tldr: z.string().describe(
+        parameterDescription({
+          description: '给用户看的一两句人话：发现了什么、为什么值得单独处理。',
+        })
+      ),
+      prompt: z.string().describe(
+        parameterDescription({
+          description:
+            '自包含任务描述：文件绝对路径 + 证据（关键行号/内容）+ 要做什么 + 完成判据。',
+          notes: ['接手的 agent 没有本会话任何上下文，只有这段文字。'],
+        })
+      ),
       files: z
         .array(z.string())
         .optional()
@@ -104,11 +98,13 @@ const flagTask = defineVelaTool<{
     const tldr = input.tldr.trim().slice(0, 300)
     const prompt = input.prompt.trim()
     // 空输入是 no-op 不是错误（宽容铁律②）。
-    if (!title || !prompt) return {
+    if (!title || !prompt)
+      return {
         flagged: false,
         message: 'title 或 prompt 为空，未沉淀建议卡。补全后重试，或直接继续当前任务。',
       }
-    if (!flaggedTaskService) return { flagged: false, message: '建议任务服务未就绪，跳过沉淀，继续当前任务。' }
+    if (!flaggedTaskService)
+      return { flagged: false, message: '建议任务服务未就绪，跳过沉淀，继续当前任务。' }
     const files = (input.files ?? [])
       .map((file) => file.trim())
       .filter((file) => !!file)
@@ -119,7 +115,8 @@ const flagTask = defineVelaTool<{
       prompt,
       files,
     })
-    if (!outcome.accepted || !outcome.suggestion) return { flagged: false, message: outcome.reason ?? '建议卡未被接受。' }
+    if (!outcome.accepted || !outcome.suggestion)
+      return { flagged: false, message: outcome.reason ?? '建议卡未被接受。' }
     return {
       flagged: true,
       // notice 提取层据此字段名生成 flagged-task 通知，落成会话内只读记录卡。
@@ -131,5 +128,5 @@ const flagTask = defineVelaTool<{
 })
 
 export const flagTaskTools = {
-  flag_task: flagTask,
+  'task:flag': flagTask,
 }

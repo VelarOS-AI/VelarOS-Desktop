@@ -3,9 +3,9 @@ import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 
 import type {
-  SystemCaptureWorkspaceCheckpointResult,
-  SystemDiffWorkspaceCheckpointResult,
-  WorkspaceCheckpointSnapshot,
+  DesktopProjectCheckpointCaptureResult,
+  DesktopProjectCheckpointDiffResult,
+  ProjectCheckpointSnapshot,
 } from '@velaros/ipc'
 
 import { rendererIpc } from '@/ipc'
@@ -17,16 +17,16 @@ import { rendererIpc } from '@/ipc'
  * 还原 / 删除按多根快照逐仓库原地操作；不建 worktree、不切活动根。
  */
 
-const EmptySnapshot: WorkspaceCheckpointSnapshot = { roots: [] }
+const EmptySnapshot: ProjectCheckpointSnapshot = { roots: [] }
 
-export async function captureWorkspaceCheckpoint(input: {
+export async function captureProjectCheckpoint(input: {
   sessionId: string
   checkpointId: string
   label: string
   rootPath?: LooseOptional<string>
-}): Promise<SystemCaptureWorkspaceCheckpointResult> {
+}): Promise<DesktopProjectCheckpointCaptureResult> {
   try {
-    return Result.unwrap(await rendererIpc.workspace.captureWorkspaceCheckpoint(input))
+    return Result.unwrap(await rendererIpc.project.captureProjectCheckpoint(input))
   } catch (error) {
     Log.tag('chatCheckpointEffects').warn('capture workspace checkpoint failed', {
       sessionId: input.sessionId,
@@ -37,13 +37,13 @@ export async function captureWorkspaceCheckpoint(input: {
   }
 }
 
-export async function restoreWorkspaceCheckpoint(
+export async function restoreProjectCheckpoint(
   sessionId: string,
-  snapshot: WorkspaceCheckpointSnapshot
+  snapshot: ProjectCheckpointSnapshot
 ): Promise<boolean> {
   if (isEmpty(snapshot.roots)) return false
   const result = Result.unwrap(
-    await rendererIpc.workspace.restoreWorkspaceCheckpoint({ sessionId, snapshot })
+    await rendererIpc.project.restoreProjectCheckpoint({ sessionId, snapshot })
   )
   if ((result.failedRoots?.length ?? 0) > 0) {
     throw new AppError(
@@ -56,17 +56,17 @@ export async function restoreWorkspaceCheckpoint(
   return result.restored
 }
 
-export async function diffWorkspaceCheckpoint(input: {
+export async function diffProjectCheckpoint(input: {
   sessionId: string
-  before: WorkspaceCheckpointSnapshot
-  after: WorkspaceCheckpointSnapshot
-}): Promise<SystemDiffWorkspaceCheckpointResult> {
-  return Result.unwrap(await rendererIpc.workspace.diffWorkspaceCheckpoint(input))
+  before: ProjectCheckpointSnapshot
+  after: ProjectCheckpointSnapshot
+}): Promise<DesktopProjectCheckpointDiffResult> {
+  return Result.unwrap(await rendererIpc.project.diffProjectCheckpoint(input))
 }
 
-export async function deleteWorkspaceCheckpoints(
+export async function deleteProjectCheckpoints(
   sessionId: string,
-  entries: Array<{ checkpointId: string; snapshot: WorkspaceCheckpointSnapshot }>
+  entries: Array<{ checkpointId: string; snapshot: ProjectCheckpointSnapshot }>
 ): Promise<void> {
   for (const entry of entries) {
     if (isEmpty(entry.snapshot.roots)) {
@@ -74,7 +74,7 @@ export async function deleteWorkspaceCheckpoints(
     }
     try {
       Result.unwrap(
-        await rendererIpc.workspace.deleteWorkspaceCheckpoint({
+        await rendererIpc.project.deleteProjectCheckpoint({
           sessionId,
           checkpointId: entry.checkpointId,
           snapshot: entry.snapshot,

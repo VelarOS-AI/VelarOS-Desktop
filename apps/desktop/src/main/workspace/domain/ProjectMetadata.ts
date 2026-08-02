@@ -1,6 +1,6 @@
 import { isObject, isPresent, isString } from '@velaros-ai/core'
-import type { WorkspaceProjectInfo } from '@velaros-ai/workspace'
-import type { WorkspaceKernel } from '@velaros-ai/workspace'
+import type { ProjectInfo } from '@velaros-ai/project'
+import type { ProjectKernel } from '@velaros-ai/project'
 
 interface WorkspaceProjectMetadataLogger {
   debug(message: string, payload?: unknown): void
@@ -54,7 +54,7 @@ function parseWorkspacePackageJson(
 }
 
 async function readWorkspacePackageJson(
-  kernel: WorkspaceKernel,
+  kernel: ProjectKernel,
   rootPath: string,
   log: WorkspaceProjectMetadataLogger
 ): Promise<Nullable<Record<string, any>>> {
@@ -67,7 +67,7 @@ async function readWorkspacePackageJson(
   }
 }
 
-function createUnknownWorkspaceProjectInfo(): WorkspaceProjectInfo {
+function createUnknownProjectInfo(): ProjectInfo {
   return {
     name: null,
     version: null,
@@ -82,4 +82,4 @@ function createUnknownWorkspaceProjectInfo(): WorkspaceProjectInfo {
   }
 }
 
-export { createUnknownWorkspaceProjectInfo, readWorkspacePackageJson }
+export { createUnknownProjectInfo, readWorkspacePackageJson }

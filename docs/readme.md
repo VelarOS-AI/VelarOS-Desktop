@@ -70,7 +70,6 @@
 | --- | --- |
 | [agent-role-execution.md](./agent-role-execution.md) | 动角色、执行边界或子 agent 派发时 |
 | [agent-execution-hardening.md](./agent-execution-hardening.md) | **写新工具、动 agent 链路、或想合并"看起来重复"的代码之前**：八条宽容铁律 + 单源契约清单 + 否决判决存档 + 坑清单 |
-| [agent-chain-upgrade.md](./agent-chain-upgrade.md) | 想看 agent 链路对齐升级的能力对标、形态债与分批 B0-B6 时 |
 | [prompt-architecture.md](./prompt-architecture.md) | 要改系统提示词的组成、段优先级或 owner 时 |
 | [spaces-composable-dispatch.md](./spaces-composable-dispatch.md) | 加新空间、或发现空间判定有第二个脑子时（分派点查表化 + 判定单源） |
 | [run-profiles.md](./run-profiles.md) | 要调 Run Profile（聊天页 `+` 菜单总开关）的预算与运行策略时 |
@@ -96,7 +95,6 @@
 | [chat-session-persistence.md](./chat-session-persistence.md) | 动会话写入、恢复或生命周期时 |
 | [storage-schema.md](./storage-schema.md) | 要改盘上数据形状时——**正式存储基线与版本化迁移规则** |
 | [workspace-collaboration-coordinator.md](./workspace-collaboration-coordinator.md) | 处理工作区并发、presence 与写租约时 |
-| [dev-environment-context-plan.md](./dev-environment-context-plan.md) | 要做系统观测、项目发现与证据化推断时（实施规划） |
 
 ### 3.5 Workbench 与编辑器
 
@@ -173,7 +171,6 @@
 | 文档 | 什么时候该读它 |
 | --- | --- |
 | [modules/infrastructure-browser.md](./modules/infrastructure-browser.md) | 动浏览器运行时、engine 或工具时 |
-| [office-tools-hardening.md](./office-tools-hardening.md) | 动 Office 工具族前：首次验收抓到的三个致命 bug 与依赖清单 |
 | [web-agent-bridge.md](./web-agent-bridge.md) | 接入官网模型 / 外部 web agent 桥时（provider-owned 单一形态） |
 
 ### 5.3 模型与外部接入
@@ -190,7 +187,7 @@
 | --- | --- |
 | [game-engine-phase1-blueprint.md](./game-engine-phase1-blueprint.md) | **开工入口**：定位 / 13 条定案 / 包簇架构 / game 空间接入机械清单 / 聊天定制通道 / V0-V2 实施序 |
 | [game-scene-manifest-v0.md](./game-scene-manifest-v0.md) | 定场景清单格式时：LLM diff 友好 / 渲染器无关边界 / 补丁继承 / 宽容解析 |
-| [game-tools-v0.md](./game-tools-v0.md) | 定 `game_*` 工具族时：六件套 / 断言机制 / turn-context 三源 / 与 browser 族边界 |
+| [game-tools-v0.md](./game-tools-v0.md) | 定 `game:*` 工具族时：六件套 / 断言机制 / turn-context 三源 / 与 browser 族边界 |
 
 ### 5.5 产品体验
 
@@ -216,14 +213,9 @@
 - `docs/maintenance/` —— 一次性维护任务与日期化修复；
 - `docs/refactor/` —— 特定阶段的前后端重构目标与线程契约。
 
-**点状归档文档**（仍在 `docs/` 根，但不在现行阅读路径）见注册表，含：点时审计
-（absorption-conformance / agent-pipeline-review / design-debt-audit / tool-layer-audit）、
-旧基线（coding-agent-v1-baseline）、已实施方案（tool-layer-simplification-plan /
-chat-shell-refactor-plan / workspace-kernel-desktop-refactor）、被取代的设计
-（multi-workspace-crew-runtime / ai-memory-template-spec / desktop-runtime /
-solo-coding-workflow-orchestrator-v3 / context-attention-router-research-brief）、
-**原始设计稿**（agent-surface-profiles / tool-surface-profiles —— 机制部分落地但形态与正文差异过大，
-顶部横幅逐条列了「仍成立 vs 已取代」，接线以代码为准）。
+**点状归档文档**只保留仍有解释价值且不会误导现役合同的材料。旧 Workspace CLI、分阶段编辑、
+反射调用、工具批处理与旧控制面设计已物理删除；需要考古时使用 Git 历史，不再让它们出现在
+现役文档树。剩余归档项见注册表。
 
 **保留但不归档的历史型文档**（仍承担现行职责）：
 

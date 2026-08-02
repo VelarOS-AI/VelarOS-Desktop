@@ -8,6 +8,7 @@ import {
   StopIcon,
 } from '@phosphor-icons/react'
 import { isNotNull, isNull } from '@velaros-ai/core'
+import { type GameToolName, GameToolNames } from '@velaros-ai/game/contracts'
 import {
   ToolCallBlock,
   ToolRendererRegistry,
@@ -28,16 +29,6 @@ import { RenderErrorBoundary, renderErrorSelfHealPort } from '@components/shell'
 
 import { isGameModActive } from './gameModActivation'
 
-export const GameToolNames = [
-  'game_scene_edit',
-  'game_run',
-  'game_stop',
-  'game_screenshot',
-  'game_query_state',
-  'game_input',
-] as const
-
-type GameToolName = (typeof GameToolNames)[number]
 type ToolTone = 'neutral' | 'info' | 'success' | 'warning' | 'error'
 
 const EmptyToolRendererRegistry = new ToolRendererRegistry()
@@ -95,7 +86,7 @@ function gameToolPresentation(
   const errorResult = block.error?.trim() || '执行失败'
 
   switch (toolName) {
-    case 'game_scene_edit': {
+    case 'game:scene_edit': {
       const changedFiles = readCount(result, 'changedFiles')
       const operations = readNumber(result, 'operationsApplied') ?? readCount(args, 'operations')
       const dryRun = result.dryRun === true || args.dryRun === true
@@ -114,7 +105,7 @@ function gameToolPresentation(
         tone,
       }
     }
-    case 'game_run': {
+    case 'game:run': {
       const scene = readText(result, 'scene') ?? readText(args, 'scene') ?? '入口场景'
       const port = readNumber(result, 'port')
       const readyMs = readNumber(result, 'readyMs')
@@ -145,7 +136,7 @@ function gameToolPresentation(
         tone: blind && !failed && !running ? 'warning' : tone,
       }
     }
-    case 'game_stop':
+    case 'game:stop':
       return {
         title: '停止游戏',
         description: args.force === true ? '强制停止运行进程' : '优雅停止运行进程',
@@ -154,7 +145,7 @@ function gameToolPresentation(
         result: failed ? errorResult : running ? '正在停止…' : '游戏运行页已关闭',
         tone,
       }
-    case 'game_screenshot': {
+    case 'game:screenshot': {
       const width = readNumber(result, 'width')
       const height = readNumber(result, 'height')
       const path = readText(result, 'path')
@@ -167,7 +158,7 @@ function gameToolPresentation(
         tone,
       }
     }
-    case 'game_query_state': {
+    case 'game:query_state': {
       const selection = readText(result, 'select') ?? readText(args, 'select') ?? 'scene'
       const total = readNumber(result, 'total')
       const sceneRendered = selection === 'scene' ? readNumber(result, 'renderedEntities') : null
@@ -192,7 +183,7 @@ function gameToolPresentation(
         tone,
       }
     }
-    case 'game_input': {
+    case 'game:input': {
       const applied = readNumber(result, 'appliedSteps') ?? 0
       const dropped = readCount(result, 'droppedSteps')
       return {
@@ -260,7 +251,8 @@ function GameToolCardContent({
 }
 
 function GameToolCardRender(props: GameToolCardRenderProps): ReactElement {
-  if (!(GameToolNames as readonly string[]).includes(props.block.toolName)) return <DefaultGameToolCallBlock {...props} />
+  if (!(GameToolNames as readonly string[]).includes(props.block.toolName))
+    return <DefaultGameToolCallBlock {...props} />
 
   return (
     <RenderErrorBoundary

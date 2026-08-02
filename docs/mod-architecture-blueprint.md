@@ -28,7 +28,7 @@
 > **【v5 微内核终裁，覆盖 v3/v4 冲突口径】**：Kernel 是独立共享服务/微内核。Ring 0 仅包含
 > module host/lifecycle、protocol/RPC、generic session/run identity、capability registry、
 > permission broker、event stream、namespaced state、opaque `ScopeRef` / `ResourceRef`。
-> Agent/Model/Workspace/Computer/System/Office/Browser/Memory 全部是可注入模块，Desktop/Workbench
+> Agent/Model/Project/Development/Computer/System/Office/Browser/Memory 全部是可注入模块，Desktop/Workbench
 > 只是装配者。v3/v4 中“Agent loop、turn-context、会话/Folder 存储、上下文治理、浏览器/记忆主体
 > 属于 L0/Kernel”以及“mod-loader 包含所有产品贡献语义”的说法不再有效。模块 Host 只管理通用
 > descriptor、依赖、生命周期、隔离和权限；领域 manifest/extension API 由对应模块拥有。
@@ -46,7 +46,7 @@
 **第二轮元结论**:骨架稳定,全部 MINOR_FIXES。第二轮又抓到一个真该做的结构调整 + 一批代码取证的编辑级矛盾,定稿已全部并入:
 - **拆掉 M0 巨型单闸**(原 M0 打包 8 项跨包深水区又加硬闸「M0 未过不进 M1」,会把整条路线图串死):把与 mod 化正交的既有技术债(risk-gate 单闸 / ChatSession 双形状 / ToolContext 死锁病灶)剥离为**可并行的独立前置任务 P1-P3**,各自可交付、不阻塞 mod 主线;mod 主线真正的前置只剩空间分派单源化。
 - **砍掉 YAGNI 违规的占位**:depends/conflicts 不预置进冻结 schema(靠 manifestSchemaVersion 平滑加);engines 字段留但兼容拒载 enforcement 随 M5 激活;storagePartitionKey 映射层不塞进前置(承不住 v6 三分区非对称安全语义,且唯一消费者是不 ship 的影子实验);i18n 运行时合并链随 M5(M2 只定字段形状)。
-- **修正代码取证的矛盾**:`modId.` 点号前缀与冒号同样非法(改纯 `modId_` 下划线);permissions「走七门决策模型」是范畴错配(七门是可见性门、securityGate 恒 granted,能力 enforcement 是裁决 8 承认的未建层);`spaces` 轴含壳级图标/切换器组件引用(非纯内核级,icon 须 data 化为 icon-id);marketplace-signed 的「v1」标签误导(改「该信任级引入时/M5」);注入防护无既有缝可复用(系净新建,随 M5,不宣称复用);turn-context 有第二道门 gate2(source.spaces 硬编码,M0 工位比「只改白名单」大);孤儿数据缺 ownerModId 归属索引(需写入期打标);memoryScope 撞车给明确排序裁决(不在前置动它,推迟到记忆重构 landing 后并入 M2c)。
+- **修正代码取证的矛盾**：工具的领域身份使用 `namespace:tool` canonical ID；provider 若不接受冒号，只在传输边界可逆编码为 `namespace__tool`，不得改变注册、策略、日志与持久化身份。permissions「走七门决策模型」是范畴错配（七门是可见性门，行为 enforcement 由权限层负责）；`spaces` 轴含壳级图标/切换器组件引用（非纯内核级，icon 须 data 化为 icon-id）；注入防护无既有缝可复用（系净新建，随 M5）。
 
 > **【v4 历史记录】** 2026-07-23 三轮 kernel 重生评审曾把更深的域重划留入附录 B 待裁决；
 > 2026-07-25 v5 已完成结案，附录 B 现在只保留结论，不再是开放问题。
@@ -64,12 +64,12 @@
 ### 1.2 与 kernel-evolution-plan.md 的缝合
 既有《Kernel 演进计划》定义**纵向分层**(Kernel Service / capability module / product shell)。本方案是
 **横向组合轴**,是其 Capability Registry 与 Kernel SDK 在「组合与生态」维度的施工图。模块先通过
-Kernel SDK 声明 `provides/requires` 与生命周期；Agent 工具、Workspace space、壳级 UI 等领域贡献
+Kernel SDK 声明 `provides/requires` 与生命周期；Agent 工具、Project/Browser space、壳级 UI 等领域贡献
 再由所属模块自己的 registry 解释。两文落仓互引,不互相推翻。
 
 > **【v5 修订】** Ring 0 是通用模块微内核，Ring 1/2 是按发布生命周期区分的能力模块，Ring 3 是
 > 产品装配者。“kernel-isomorphic”仅指 `KernelModuleDescriptor`、生命周期、权限、事件、state/ref
-> 这些通用轴；tools、promptFeatures、spaces、turnContextSources 等属于 Agent/Workspace 模块，
+> 这些通用轴；tools、promptFeatures、spaces、turnContextSources 等属于 Agent 与各能力模块，
 > 不再被解释为 Ring 0 的领域贡献轴。
 
 ---
@@ -96,18 +96,18 @@ browser runtime、Workbench editor、memory/knowledge 都不在本清单。它�
 可以复用 Kernel SDK，但 Kernel 不反向 import 或解释其领域 schema。
 
 Kernel Host 内的 module loader 只负责上述通用 ABI；“安装市场资源”“解释 Agent tools/
-promptFeatures”“解释 Workspace spaces”“渲染壳级 UI”等 loader/registry 分别属于分发服务、
-Agent 模块、Workspace 模块和产品壳。旧 ModManifest 可以在兼容层被翻译为
+promptFeatures”“解释产品 spaces”“渲染壳级 UI”等 loader/registry 分别属于分发服务、
+Agent 模块、能力模块和产品壳。旧 ModManifest 必须迁移为
 `KernelModuleDescriptor + domain manifests`，但不能继续长成 giant 全域 manifest。
 
 ### 裁决 3 — 冻结分级
 - **Kernel 立即冻结**：module descriptor、生命周期、capability call envelope、permission decision、
   event envelope、namespaced state、`ScopeRef` / `ResourceRef` 与 protocol version。
 - **领域协议各自冻结**：turn-context、ForgivingSchema、工具结果单信封、存储 v6/folders.json
-  注册表分别由 Agent/Workspace 等 owner module 管理，不进入 Kernel protocol。
+  注册表分别由 Agent/Project 等 owner module 管理，不进入 Kernel protocol。
   - **【v2 修正 C9】** 去掉「git 考古证明其稳定」的措辞(仓库历史 5 天前被 squash 封存,不足为证)。冻结依据改为:单源性 + 窄公开缝 + 当前无平行实现。冻结不等于禁改,而是「改动须走 ADR」。
 - **窄缝冻结**：上下文治理只冻 Agent 模块的 ProviderRequestCompiler 出口 + residentTools schema；
-  权限领域词汇由 Agent/Workspace 模块维护，最终 decision 仍经 Kernel permission broker。
+  权限领域词汇由 Agent/Project 模块维护，最终 decision 仍经 Kernel permission broker。
   - **【v5 修正 C13】** residentTools 的 schema 与合并算法归 Agent 模块；space mod 贡献本空间
     常驻集数据，Kernel 不解释该清单。
 - **先收敛再冻结(重组主战场,各有里程碑归属)**:
@@ -125,15 +125,15 @@ Agent 模块、Workspace 模块和产品壳。旧 ModManifest 可以在兼容层
 
 ### 裁决 5 — 语义治理:AIOS mod 系统独有的第四道墙(v2 落地化)
 传统包管理只管结构冲突;AIOS 里 mod 的消费者是 agent,冲突是语义的。**【v2 修正 C11】** 三件套全部改为可操作形态:
-- **工具命名空间**:`<modId>:` 冒号前缀在 provider API 层非法(冒号发不到模型面)。**【v3 修正:点号同样非法】** 代码取证:BrowserToolResultEnhancer.ts:539 用 `/[^a-z0-9_-]+/gi` 净化工具名(冒号、点号一并被剥),Anthropic 工具名 schema 为 `^[a-zA-Z0-9_-]{1,64}$`。故只有下划线合法:改为**注册期全局唯一性校验 + 官方保留裸名、外部 mod 工具名须带 `modId_` 合法前缀(仅下划线,不用点号/冒号)**;命名冲突拒载。
-- **提示词预算配额**:静态字节配额管不住运行期整段驱逐,且漏了大头(常驻工具 surface)。改为**挂靠现有上下文治理预算**(residentTools/ProviderRequestCompiler 已有的预算机制):mod 常驻贡献计入同一预算池,超预算由既有治理降级为按需通道(tool_map/skill),而非新造一套静态配额双脑。
+- **工具命名空间**：注册、策略、日志、持久化和 Mod manifest 一律使用 `<namespace>:<tool>` canonical ID，并在注册期做全局唯一性校验。provider 协议若限制字符，只在适配器边界生成可逆的 `<namespace>__<tool>` transport alias；模型回传后立即还原 canonical ID。禁止把 alias 写入业务状态，也不保留旧裸名兼容映射；冲突直接拒载。
+- **提示词预算配额**:静态字节配额管不住运行期整段驱逐,且漏了大头(常驻工具 surface)。改为**挂靠现有上下文治理预算**(residentTools/ProviderRequestCompiler 已有的预算机制):mod 常驻贡献计入同一预算池,超预算由既有治理降级为按需通道(tooling:map/skill),而非新造一套静态配额双脑。
 - **语义相近工具仲裁**:`conflicts` 按 modId 枚举在生态下不可维护。补**能力标签去重/优先级**:同 capability-tag 的多工具,注册期按 mod 优先级(bundled>signed>local-dev,同级按整合包声明顺序)择一暴露,其余降级或提示。
 - **组合认证**:mod/整合包附 agent-lab 旅程电池;但认证成本模型见 3.6(不是每 mod×每内核版本全跑)。
 
 ### 裁决 6 — 官方功能自食狗粮(v2 按轴分层验收)
 **【v2 修正 C1/C4】** 第一轮实锤:「官方外部同构、唯一区别签名信任级」在壳层原样失效——壳级贡献(pages/settings 渲染器/surfaces)携带 React 组件引用,是编译进 renderer 的代码,不是数据;外部 mod 贡献 UI 需要 renderer 侧代码加载+沙箱(VS Code 为此造了 extension host + webview 整套)。裁决按轴分层:
 - **能力模块轴**(tools/toolCategories/promptFeatures/skills/connectors/providers/hookCommands/
-  schedulerTasks/turnContextSources):由 Agent/Workspace 等 owner module 校验和派发；验收铁标 =
+  schedulerTasks/turnContextSources):由 Agent 与相应能力 owner module 校验和派发；验收铁标 =
   **删除专有代码路径、纯 manifest 数据 + 白名单内钩子重建**。
 - **壳级 UI 轴**(pages/settings 自定义渲染器/surfaces/**tours【v4 归入】**):v1 **显式 bundled-only**;官方 mod 仍走「硬编码引用→注册表收集」;验收铁标=**硬编码引用路径删除、经注册表收集重建**。外部 mod 的 UI 扩展机制(代码加载/沙箱/React 版本契约)**另立项**,进待裁决,不进 v1。
   - **【v5 修订:壳级轴不经过 Kernel】** 壳级 payload(React 组件引用等)由产品壳的 extension
@@ -196,7 +196,7 @@ chat 会话栈、工具循环与上下文治理归 Agent 模块；renderer 是 A
 
 ### 3.2 领域 Mod Manifest（兼容龙骨，不是 Kernel Module ABI）
 
-下面形状继续服务 Agent/Workspace/产品扩展生态，但外层必须映射为窄
+下面形状继续服务 Agent/能力包/产品扩展生态，但外层必须映射为窄
 `KernelModuleDescriptor { id, version, apiVersion, provides, requires, permissions, isolation }`。
 Kernel 不解析 `tools`、`spaces`、`promptFeatures` 或 React payload。
 ```
@@ -216,7 +216,7 @@ ModManifest {
   battery?: <旅程电池入口>                     // 认证电池(在认证机隔离执行,见3.6)
   locale?: <mod 自带文案包>                    // i18n 字段形状 v1 定,运行时合并链随 M5(裁决 C10/3.8)
   contributes: {
-    // —— 能力模块轴(由 Agent/Workspace 等 owner module 校验+派发)——
+    // —— 能力模块轴（由 Agent 与相应 owner module 校验、派发）——
     tools?, toolCategories?, connectors?, providers?, promptFeatures?, skills?,
     hookCommands?, schedulerTasks?,
     turnContextSources?,                     // Agent/Context 模块轴；信封与 rendererVisible 语义进 Agent protocol
@@ -427,7 +427,7 @@ mod 壳级/descriptor 文案不能全走编译期闭集 MessageKey。manifest �
 每批验收:旧硬编码路径删除;check + 对应 friction 门;棘轮下降;涉及数据的批次(设置/空间)过 3.7 生命周期契约。
 
 ### M3 — 语义治理 + 认证基建
-1. 工具命名空间唯一性校验(裁决5,非冒号前缀);
+1. `namespace:tool` canonical ID 唯一性校验，以及 provider transport alias 的可逆性校验；
 2. 提示词预算挂靠上下文治理(裁决5,非静态双脑);
 3. 能力标签去重/优先级仲裁;
 4. agent-lab 外部电池挂载点 + **打包版运行支持**(C49 欠账);
@@ -734,8 +734,8 @@ lockfile 格式 + 官方默认整合包(= 当前完整产品形态,最好的自�
   ③ 真做它需要「导出 → 预览 → 切换」的用户可见、可撤销动作(一个产品功能),不是启动时静默跑一遍。
   **前置解锁**:树后端还没有 `MemoryAuthorityEnumeration.listAll()`(SQLite 全表走查,记忆包侧一个
   小实现),补上它同时解锁**树用户的派生索引重建**(今天 `canRebuildDerivedIndexes` 对树恒 false)。
-- **裁决六 · 权威层换了,记忆工具必须跟着换**:`save_memory` / `search_memories` / `get_memory` /
-  `archive_memory` 原先直连树领域服务。默认翻转后若不改,自动采集写文件、工具写树,两条道**各自
+- **裁决六 · 权威层换了,记忆工具必须跟着换**:`memory:save` / `memory:search` / `memory:get` /
+  `memory:archive` 原先直连树领域服务。默认翻转后若不改,自动采集写文件、工具写树,两条道**各自
   自洽却互不可见**——一个看起来在工作的分裂产品。四个动词因此收窄到窄端口(`captureBatch` /
   `recall` / `getItem` / `erase`),树档自己的治理面(树状态 / 完整性 / Dream / 证据可用性)仍直连 domain。
 - **未收窄的读者(已知欠账,不在本批)**:桌宠灵魂上下文、主动陪伴待办观测、聊天建议卡三处仍

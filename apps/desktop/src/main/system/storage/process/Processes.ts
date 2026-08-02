@@ -2,10 +2,14 @@ import { execFile } from 'node:child_process'
 import { userInfo } from 'node:os'
 import { promisify } from 'node:util'
 
-import { isEmpty,Log, toNullable } from '@velaros-ai/core'
+import { isEmpty, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import { systemPlatformCompatibility as platformCompatibility, type SystemProcessInfo, type SystemProcessQueryOptions } from '@velaros-ai/system-tools'
-import {parseProcessRows } from '@velaros-ai/system-tools'
+import {
+  currentSystemPlatform as platformCompatibility,
+  type SystemProcessInfo,
+  type SystemProcessQueryOptions,
+} from '@velaros-ai/system'
+import { parseProcessRows } from '@velaros-ai/system'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 
@@ -24,7 +28,9 @@ class ProcessStore {
   private readonly log = Log.tag('ProcessStore')
 
   /** 查询进程列表。 */
-  public async listProcesses(options: SystemProcessQueryOptions = {}): Promise<SystemProcessInfo[]> {
+  public async listProcesses(
+    options: SystemProcessQueryOptions = {}
+  ): Promise<SystemProcessInfo[]> {
     const commandSpec = platformCompatibility.getProcessListCommandSpec()
     if (!commandSpec) {
       throw new AppError('PLATFORM', '当前平台暂不支持列出系统进程。')
@@ -52,7 +58,8 @@ class ProcessStore {
 
         if (normalizedName && !row.name.toLowerCase().includes(normalizedName)) return false
 
-        if (normalizedCommand && !row.command.toLowerCase().includes(normalizedCommand)) return false
+        if (normalizedCommand && !row.command.toLowerCase().includes(normalizedCommand))
+          return false
 
         if (row.cpuPercent < minCpuPercent) return false
 
@@ -75,14 +82,15 @@ class ProcessStore {
 
     return rows.map((row) => ({
       ...row,
-      cwd: options.includeCwd ? (toNullable(cwdByPid.get(row.pid))) : null,
+      cwd: options.includeCwd ? toNullable(cwdByPid.get(row.pid)) : null,
     }))
   }
 
   /** 批量查询 cwd，并对 pid 去重。 */
   private async lookupCwds(pids: number[]): Promise<Map<number, Nullable<string>>> {
     const uniquePids = [...new Set(pids)].filter((pid) => Number.isInteger(pid) && pid > 0)
-    if (platformCompatibility.getPlatform() === 'win32') return new Map(uniquePids.map((pid) => [pid, null]))
+    if (platformCompatibility.getPlatform() === 'win32')
+      return new Map(uniquePids.map((pid) => [pid, null]))
 
     const entries = await Promise.all(
       uniquePids.map(async (pid) => [pid, await this.lookupCwd(pid)] as const)

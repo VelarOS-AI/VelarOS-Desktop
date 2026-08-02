@@ -1,19 +1,15 @@
 import { structureToolDescriptionsForCategory } from '../../ToolDescription'
 
 import { artifactTools } from './Artifacts.tool'
-import { getGitCommits } from './GitHistory.tool'
 
 /**
  * general 分类下的富输出工具。
  *
- * 注：get_git_commits 物理上属于这个集合，但核心 ToolMetadataCatalog 会将其有效归属到
- * workspace-inspect 分类。
+ * 这里只保留不能由 Project/System 命令稳定替代的结构化产物输出。
  */
 const rawRichOutputTools = {
   /** 导出可下载、可继续打开的工作区文件。 */
-  produce_artifact: artifactTools.produce_artifact,
-  /** 读取 Git 提交历史（有效分类为 workspace-inspect）。 */
-  get_git_commits: getGitCommits,
+  'artifact:produce': artifactTools['artifact:produce'],
 }
 
 export const richOutputTools = structureToolDescriptionsForCategory(rawRichOutputTools, 'general')

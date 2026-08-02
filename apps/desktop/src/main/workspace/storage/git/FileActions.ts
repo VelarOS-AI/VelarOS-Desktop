@@ -1,11 +1,11 @@
 import { toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type {
-  WorkspaceGitFileAction,
-  WorkspaceGitFileActionResult,
-  WorkspaceGitFileStatusEntry,
-  WorkspaceGitStatusResult,
-} from '@velaros-ai/workspace'
+  ProjectGitFileAction,
+  ProjectGitFileActionResult,
+  ProjectGitFileStatusEntry,
+  ProjectGitStatusResult,
+} from '@velaros-ai/project'
 
 import type { WorkspacePaths } from '../../Paths'
 
@@ -21,14 +21,14 @@ class GitFileActions {
   constructor(
     private readonly gitCommandRunner: GitCommandRunner,
     private readonly workspacePaths: WorkspacePaths,
-    private readonly loadStatus: () => Promise<WorkspaceGitStatusResult>
+    private readonly loadStatus: () => Promise<ProjectGitStatusResult>
   ) {}
 
   /** 执行文件级 Git 操作。 */
   public async performFileAction(
     path: string,
-    action: WorkspaceGitFileAction
-  ): Promise<WorkspaceGitFileActionResult> {
+    action: ProjectGitFileAction
+  ): Promise<ProjectGitFileActionResult> {
     const relativePath = this.normalizeGitFilePath(path)
     const status = await this.loadStatus()
     const entry = this.findStatusEntry(status, relativePath)
@@ -63,7 +63,7 @@ class GitFileActions {
    */
   private async discardFileChange(
     relativePath: string,
-    status: WorkspaceGitStatusResult
+    status: ProjectGitStatusResult
   ): Promise<void> {
     const entry = this.findStatusEntry(status, relativePath)
 
@@ -94,7 +94,7 @@ class GitFileActions {
 
   /** 重命名和复制条目需要同时提供旧路径与新路径，供文件级版本控制命令使用。 */
   private getEntryPathspecs(
-    entry: Nullable<WorkspaceGitFileStatusEntry>,
+    entry: Nullable<ProjectGitFileStatusEntry>,
     fallbackPath: string
   ): string[] {
     if (!entry?.originalPath) return [fallbackPath]
@@ -104,9 +104,9 @@ class GitFileActions {
 
   /** 在最新 status 里找到目标文件的状态记录。 */
   private findStatusEntry(
-    status: WorkspaceGitStatusResult,
+    status: ProjectGitStatusResult,
     relativePath: string
-  ): Nullable<WorkspaceGitFileStatusEntry> {
+  ): Nullable<ProjectGitFileStatusEntry> {
     return toNullable(status.entries.find((entry) => entry.path === relativePath))
   }
 

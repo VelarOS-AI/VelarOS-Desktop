@@ -2,13 +2,12 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
 import type { ChatMessage, ToolCallBlock } from '@velaros-ai/core/types'
-
 import {
   getVisibleMessageBlocks,
+  getLatestPlanToolCallId,
   partitionProcessedActivitySummarySegments,
   type MessageRenderSegment,
-} from '../../../../../../apps/desktop/src/renderer/src/components/chat/conversation/models/messageBubbleRenderModel'
-import { getLatestPlanToolCallId } from '../../../../../../apps/desktop/src/renderer/src/utils/tool/planToolBlock.utils'
+} from '@velaros-ai/ui/conversation'
 
 function toolBlock(toolCallId: string, toolName: string): ToolCallBlock {
   return {
@@ -40,8 +39,8 @@ function activitySegment(block: ToolCallBlock): MessageRenderSegment {
 
 void describe('plan transcript presentation', () => {
   void test('keeps an already landed plan visible while only hiding the active dock snapshot', () => {
-    const landedPlan = toolBlock('plan-landed', 'update_plan')
-    const activePlan = toolBlock('plan-active', 'update_plan')
+    const landedPlan = toolBlock('plan-landed', 'plan:update')
+    const activePlan = toolBlock('plan-active', 'plan:update')
     const historicalMessage: ChatMessage = {
       id: 'historical-plan-message',
       role: 'assistant',
@@ -73,7 +72,7 @@ void describe('plan transcript presentation', () => {
 
   void test('extracts the final plan below one processed group without splitting tool activity', () => {
     const firstActivity = toolBlock('read-1', 'read_file')
-    const finalPlan = toolBlock('plan-final', 'update_plan')
+    const finalPlan = toolBlock('plan-final', 'plan:update')
     const secondActivity = toolBlock('write-1', 'write_file')
     const summary: MessageRenderSegment = {
       kind: 'segment',

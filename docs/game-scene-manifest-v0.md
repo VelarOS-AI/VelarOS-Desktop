@@ -5,7 +5,7 @@
 > 除安全铁律(权限门/命令执行审批/不绕审批通道)外,本文任何设计都可推翻——推翻时把新判决写回本文。
 > **上游主文档**:[game-engine-phase1-blueprint.md](./game-engine-phase1-blueprint.md)——第三产品第一阶段交接主文档
 > (定位/定案清单/包簇架构/空间接入清单/实施序)。本文只管**场景清单格式**这一层。
-> 平级配套:[game-tools-v0.md](./game-tools-v0.md)(game_* 工具族规格;场景清单的唯一**语义**
+> 平级配套:[game-tools-v0.md](./game-tools-v0.md)(game:* 工具族规格;场景清单的唯一**语义**
 > 写路径在那边；工作区文本工具仍可修复损坏文件与玩法 TS)。
 
 ## 0. 前置:已拍板的定案(不得改动)
@@ -23,10 +23,11 @@
    ForgivingSchema 宽容铁律延续到场景 schema。
 5. **形态**:第一阶段不做独立宿主 app;做 Desktop 第四空间 `game`(binding='root'),
    中央舞台 = webview 跑游戏 dev server,右侧复用 Desktop 现成富聊天。
-6. **能力域进 Platform 仓包簇**(包先行壳后置):单发布包 `@velaros-ai/game` 的
-   `./core`(域模型+场景清单 schema+契约,零渲染依赖)/ `./runtime`(Phaser 4 投影+dev server 集成+
-   debug overlay)/ `./tools`(game_* 工具族)/ `./composition`(装配门面,对外唯一入口)。
-   本文的 schema 与解析器归 **core 分区**。
+6. **能力域进 Platform 仓能力包**(包先行壳后置):单发布包 `@velaros-ai/game` 按职责导出
+   `./contracts`(跨运行时身份与窄契约)/ `./core`(域模型+场景清单 schema,零渲染依赖)/
+   `./runtime`(Phaser 4 投影+dev server 集成+debug overlay)/ `./tools`(game:* 工具族)，
+   宿主装配使用显式的 `./composition/mod` 与 `./composition/turn-context`。本文的 schema 与解析器归
+   **core 分区**；渲染器只从 contracts 取共享身份，不从 composition 反向取宿主实现。
 7. **路线**:V0 = 包簇+工具+在 system/project 会话以 game 自有隔离 BrowserRuntime page session
    跑通闭环+journey-game 电池(Desktop 壳零改动);
    V1 = game 空间接入+webview 舞台+turn-context 三源+工具卡+overlay;V2 = Cloud 托管发布+云资产生成+模板/remix 市场。
@@ -39,17 +40,17 @@
 
 写本文时核实过的权威路径,实现时以这些文件为准:
 
-| 用途                                            | 路径                                                                                                                                                                                                                                              |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 宽容铁律与单源契约(必读)                        | `docs/agent-execution-hardening.md`                                                                                                                                                                                                               |
-| 截断/预算/失败分类铁律(必读)                    | `docs/tool-result-truncation-root-cure.md`                                                                                                                                                                                                        |
-| ForgivingSchema 七原语(**实际路径**)            | `../VelarOS-Platform/packages/core/src/utils/ForgivingSchema.ts`                                                                                                                                                                                  |
-| 数量钳制共享原语                                | `../VelarOS-Platform/packages/core/src/utils/ToolInputBounds.ts`                                                                                                                                                                                  |
-| 编辑 intent 数组先例(`operations`)              | `../VelarOS-Platform/packages/workspace/src/tool-schemas.ts`(`editOperationsSchema`,第 779 行)                                                                                                                                                    |
-| 稳定协议工具名单源先例                          | `../VelarOS-Platform/packages/workspace/src/workspace-tool-names.ts`                                                                                                                                                                              |
-| slug id + 宽容 frontmatter 解析先例             | `../VelarOS-Platform/packages/agent/src/skills/SkillFileStore.ts`(`slugify` 第 123 行、`parseFrontmatterList` 第 87 行)                                                                                                                           |
-| 分层能力包先例(browser:单发布包 + 分区 subpath) | `../VelarOS-Platform/packages/browser/package.json`(exports 六个:`./core` `./core/contracts` `./tools` `./tools/cli` `./composition` `./runtime`;源码分层在 `../VelarOS-Platform/packages/browser/src/` 的 core/runtime/tools/composition 四目录) |
-| 空间 descriptor 单源                            | `apps/desktop/src/shared/capabilities/DesktopCapabilityScopeDescriptors.ts`                                                                                                                                                                       |
+| 用途                                            | 路径                                                                                                                                                                                                                                |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 宽容铁律与单源契约(必读)                        | `docs/agent-execution-hardening.md`                                                                                                                                                                                                 |
+| 截断/预算/失败分类铁律(必读)                    | `docs/tool-result-truncation-root-cure.md`                                                                                                                                                                                          |
+| ForgivingSchema 七原语(**实际路径**)            | `../VelarOS-Platform/packages/core/src/utils/ForgivingSchema.ts`                                                                                                                                                                    |
+| 数量钳制共享原语                                | `../VelarOS-Platform/packages/core/src/utils/ToolInputBounds.ts`                                                                                                                                                                    |
+| 编辑 intent 数组先例(`operations`)              | `../VelarOS-Platform/packages/project/src/tool-schemas.ts`(`editOperationsSchema`,第 779 行)                                                                                                                                        |
+| 稳定协议工具名单源先例                          | `../VelarOS-Platform/packages/project/src/project-tool-names.ts`                                                                                                                                                                    |
+| slug id + 宽容 frontmatter 解析先例             | `../VelarOS-Platform/packages/agent/src/skills/SkillFileStore.ts`(`slugify` 第 123 行、`parseFrontmatterList` 第 87 行)                                                                                                             |
+| 分层能力包先例(browser:单发布包 + 分区 subpath) | `../VelarOS-Platform/packages/browser/package.json`(exports 五个:`./core` `./core/contracts` `./tools` `./composition` `./runtime`;源码分层在 `../VelarOS-Platform/packages/browser/src/` 的 core/runtime/tools/composition 四目录) |
+| 空间 descriptor 单源                            | `apps/desktop/src/shared/capabilities/DesktopCapabilityScopeDescriptors.ts`                                                                                                                                                         |
 
 > **路径口径(2026-07-30 QD 文档总清理后)**:上表是核实过的现存路径。sibling 目录只有
 > Platform / Workbench / Extension / Cloud / Website / Arch-Guard / HTML-Artifacts / Release-Archive,
@@ -125,7 +126,7 @@
    (`SceneId`/`EntityId`/`AssetId`/`ActionId`/`ScriptParams`),让 TS 侧编译期引用 id 不写裸字符串。
    **绝不生成逻辑代码**——生成物与手写代码互相覆盖是经典自伤。
 
-铁律:**清单只有一条写路径**(`game_scene_edit`)。运行时不得把场景改动写回清单;
+铁律:**清单只有一条写路径**(`game:scene_edit`)。运行时不得把场景改动写回清单;
 overlay 里点选实体只上报 selection(见 game-tools-v0.md §4),改参数也走工具。
 
 ## 3. v0 草案
@@ -155,7 +156,7 @@ overlay 里点选实体只上报 selection(见 game-tools-v0.md §4),改参数�
 代价是不能写注释——用 `notes` 字段承载人写注解,解析器必须保留它。
 
 一场景一文件、一 prefab 一文件:让「改一个场景」的 blast radius 等于一个文件,
-也让 `game_scene_edit` 的 target 与文件一一对应。
+也让 `game:scene_edit` 的 target 与文件一一对应。
 
 > **玩法脚本写 `.js` / `.mjs`,不要写 `.ts`(2026-08-01 判决)。**
 > 缺省的宿主内置静态服务把工程当纯清单看待、**零安装零网络**地直送浏览器,因此**不转译 TS**——
@@ -164,7 +165,7 @@ overlay 里点选实体只上报 selection(见 game-tools-v0.md §4),改参数�
 > **所有带该脚本的实体全无行为**——这是最难自己发现的一档失败,所以文档层面直接不给这个示例。
 >
 > 真要写 TS,就让工程自己声明 `dev.server.command`(Vite 一类),那条路照常支持;
-> 或等 `game_eject`(见 game-engine-phase1-blueprint §8.3.1)把工程弹成独立 web 工程。
+> 或等 `game:eject`(见 game-engine-phase1-blueprint §8.3.1)把工程弹成独立 web 工程。
 > §2.3 说的「与 TS 的唯一接缝」指的是**类型与 id 常量的 codegen 产物**(`game.generated.ts`),
 > 那是给你在编辑器里写脚本时用的,不是运行时投递的形态。
 
@@ -203,7 +204,7 @@ overlay 里点选实体只上报 selection(见 game-tools-v0.md §4),改参数�
   可以扫描 `prefabs/` 找到刚由工作区工具创建的候选文件，但只有加入 `project.prefabs` 后才进入
   resolver 与 runtime；这样新增 prefab 可分两步安全完成，也不会出现 Desktop 能跑、静态 Vite
   页面却漏载的双真值。
-  **2026-08 修实**：把一份草稿**指名为 `game_scene_edit` 的 target** 也算显式激活——编辑器当场
+  **2026-08 修实**：把一份草稿**指名为 `game:scene_edit` 的 target** 也算显式激活——编辑器当场
   把它登记进 `project.prefabs`（判据与全套 upsert 语义见
   [game-tools-v0.md](./game-tools-v0.md) §2.1）。「未被指名的草稿留在拓扑外、坏草稿不阻塞无关
   编辑」这一半不变。**第八轮补**（取代第七轮的批次意图判据）：
@@ -223,7 +224,7 @@ overlay 里点选实体只上报 selection(见 game-tools-v0.md §4),改参数�
   不需要装依赖、不需要联网**（上面示例里那三格是「工程自带 dev server」那条路的样子，
   不是缺省）。判决与形态见
   [game-engine-phase1-blueprint.md](./game-engine-phase1-blueprint.md) §8.3.1。
-- **安全铁律**:`dev.server.command` 由 `game_run` 执行时,必须走既有命令执行权限门
+- **安全铁律**:`dev.server.command` 由 `game:run` 执行时,必须走既有命令执行权限门
   (`process:exec` 权限 + 破坏性命令硬门化),**清单不得成为绕过审批的通道**。
   一个从模板/市场下载来的工程,其 `command` 与任何不可信输入同等对待。
   内置服务那条路不 spawn 任何进程，因此不经过这道门，也不需要——它执行的是宿主自己的代码，
@@ -378,7 +379,7 @@ overlay 里点选实体只上报 selection(见 game-tools-v0.md §4),改参数�
 2. **组件 map 浅合并**:子层出现的组件键覆盖/新增。
 3. **组件内字段一层深合并**:`transform.position.x` 可单独覆盖(`position` 是值对象,整体替换其内字段前先合并一层)。
 4. **数组整体替换**,不做元素级合并(`tags`、`collidesWith`、`animation.clips` 都是整体替换)。
-   理由:元素级合并没有无歧义的键。追加语义留给工具层(`game_scene_edit` 的 op),清单文件本身不引入 `+`/`-` 语法。
+   理由:元素级合并没有无歧义的键。追加语义留给工具层(`game:scene_edit` 的 op),清单文件本身不引入 `+`/`-` 语法。
 5. **三态语义**(必须写进解析器与文档,这是最容易出歧义的地方):
    - 键**不存在** = 继承基底;
    - 键 = 具体值 = 覆盖;
@@ -427,7 +428,7 @@ overlay 里点选实体只上报 selection(见 game-tools-v0.md §4),改参数�
 ## 4. 宽容解析策略(八条铁律 → 清单解析)
 
 来源:`docs/agent-execution-hardening.md` §1 的八条宽容铁律 + `ForgivingSchema.ts` 七原语。
-逐条映射,**解析器与 `game_scene_edit` 共用同一套**(不许两份,漂移史见该文档 §2):
+逐条映射,**解析器与 `game:scene_edit` 共用同一套**(不许两份,漂移史见该文档 §2):
 
 | 铁律                                                                 | 在清单解析里的落法                                                                                                                                                                                       |
 | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -438,7 +439,7 @@ overlay 里点选实体只上报 selection(见 game-tools-v0.md §4),改参数�
 | ⑤ 条件必填给安全默认(`withDefaultNote`)                              | 缺 `transform` → 原点;缺 `visual.anchor` → `center`;缺 `body.kind` → `static`;缺 `layer` → 工程首层。**默认值写进 schema 描述与本文档表格**,别只活在代码里                                               |
 | ⑥ 缺判别字段从专属字段推断(`inferActionFromFields`)                  | `visual` 有 `asset` 且资产 kind=spritesheet → `kind:'sprite'`;有 `mesh` → `'mesh'`;有 `text` → `'text'`。**唯一命中才推断,歧义不猜**(两个都在 → 报错列出候选)                                            |
 | ⑦ 自动过滤器/scaffold 不得静默否决显式意图                           | 规范化器不许重排实体顺序/重命名 id/删 `notes`;补丁合并不许用默认值覆盖显式写入值(区分「键不存在」与「显式 null」,§3.5 三态);模板脚手架生成的实体带 `origin` 标记,与模型手写实体区分,合并时手写优先       |
-| ⑧ 系统替模型做的调整要回显(`buildAppliedAdjustments`)                | 解析结果带 `appliedAdjustments[]`:钳了哪个值、补了哪个默认、推断了哪个 kind、收进 unknown 旁路的键。`game_scene_edit` 与运行时加载都把它回给模型                                                         |
+| ⑧ 系统替模型做的调整要回显(`buildAppliedAdjustments`)                | 解析结果带 `appliedAdjustments[]`:钳了哪个值、补了哪个默认、推断了哪个 kind、收进 unknown 旁路的键。`game:scene_edit` 与运行时加载都把它回给模型                                                         |
 
 > **V0-2 实现判决（2026-07-30）**：
 >
@@ -448,7 +449,7 @@ overlay 里点选实体只上报 selection(见 game-tools-v0.md §4),改参数�
 > 2. 实体数量不在清单读写路径做截断式“钳制”。截断实体等于删除模型显式写入，违反铁律⑦与
 >    “写盘永远全保真”。数量上界放在工具单次 operations 与模型视图分页；若未来必须设工程硬上限，
 >    应明确校验失败并给拆分建议，不能静默丢实体。
-> 3. 运行时未知字段用 `z.looseObject` 保留并发 warning；模型调用的 `game_*` 入参仍按
+> 3. 运行时未知字段用 `z.looseObject` 保留并发 warning；模型调用的 `game:*` 入参仍按
 >    `.strip()`。前者是工程资产的前向兼容，后者是工具调用面的抗噪，两者不是同一条数据边界。
 > 4. body/camera 的 `kind` 缺省也只在 prefab/scene 补丁合并完成后补成 `static` / `fixed`；
 >    解析子补丁时提前补判别字段会把继承来的 `dynamic` / `follow` 偷换掉。`visual.mesh` 是宽容
@@ -492,14 +493,14 @@ overlay 里点选实体只上报 selection(见 game-tools-v0.md §4),改参数�
 
 **① 无歧义归一（`appliedAdjustments`，不是 warning）**
 
-| 归一 | 落点 |
-| --- | --- |
-| `components.sprite` / `components.text` → `components.visual`（裸字符串提升为 `visual.asset` / `visual.text`） | `applyComponentAliases` |
-| `components.collider` → `components.body` | 同上 |
-| 组件写在**实体块**上（`entity.sprite`、`entity.transform`）→ 搬进 `entity.components` | `relocateEntityComponents` |
-| 工程清单里写错层的键（`pixelArt`、`canvasWidth`、`canvasHeight`、`port`、`actions`…）→ 唯一落点 | `relocateProjectKeys` |
-| 场景顶层的 `gravity` / `background` / `title` → `meta` | `relocateSceneMetaKeys` |
-| 自足 visual 只写了 `width/height/radius/color` → 补 `kind:'shape'` 与 `shape:'rect'\|'circle'` | `normalizeVisual` |
+| 归一                                                                                                           | 落点                       |
+| -------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| `components.sprite` / `components.text` → `components.visual`（裸字符串提升为 `visual.asset` / `visual.text`） | `applyComponentAliases`    |
+| `components.collider` → `components.body`                                                                      | 同上                       |
+| 组件写在**实体块**上（`entity.sprite`、`entity.transform`）→ 搬进 `entity.components`                          | `relocateEntityComponents` |
+| 工程清单里写错层的键（`pixelArt`、`canvasWidth`、`canvasHeight`、`port`、`actions`…）→ 唯一落点                | `relocateProjectKeys`      |
+| 场景顶层的 `gravity` / `background` / `title` → `meta`                                                         | `relocateSceneMetaKeys`    |
+| 自足 visual 只写了 `width/height/radius/color` → 补 `kind:'shape'` 与 `shape:'rect'\|'circle'`                 | `normalizeVisual`          |
 
 判据（**只收无歧义的**，三条同时成立）：①在闭集里只能指向一个目标；②名字有依据——要么是本
 schema 自己的词汇表（`visual.kind` 的成员名）、要么是**真机第一手**观察到的；③canonical 那一格
@@ -524,10 +525,10 @@ visual 改个颜色」，在那里推断出 `shape` 会把继承来的 sprite �
 
 分档只有一句判据：**这一层的已知键会不会逐个变成画面、行为或运行时配置**。
 
-| 档 | 位置 | 措辞骨架 |
-| --- | --- | --- |
-| 会静默失效 | v0 的**每一层**（组件表 / 组件内部 / 实体块 / `meta` / 资产条目 / 工程清单每一层 / 场景 · prefab · 资产清单的信封） | 「`<路径>` **不会生效**：`<位置>`只读 [可用键]，`<key>` 不在其中——投影层不会去看它，你写它想要的那个效果不会发生。内容已原样留在文件里；改名或搬到正确位置才会有画面/行为。」 |
-| 保留但不解释 | 已知键**只有** `id` / `notes` 的层（v0 里是**空集**） | 「`<路径>`：`<位置>`只装文件身份与人写注解，本运行时不解释这里多出来的键。已原样保留（前向兼容），它既不影响画面也不影响行为。」 |
+| 档           | 位置                                                                                                                | 措辞骨架                                                                                                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 会静默失效   | v0 的**每一层**（组件表 / 组件内部 / 实体块 / `meta` / 资产条目 / 工程清单每一层 / 场景 · prefab · 资产清单的信封） | 「`<路径>` **不会生效**：`<位置>`只读 [可用键]，`<key>` 不在其中——投影层不会去看它，你写它想要的那个效果不会发生。内容已原样留在文件里；改名或搬到正确位置才会有画面/行为。」 |
+| 保留但不解释 | 已知键**只有** `id` / `notes` 的层（v0 里是**空集**）                                                               | 「`<路径>`：`<位置>`只装文件身份与人写注解，本运行时不解释这里多出来的键。已原样保留（前向兼容），它既不影响画面也不影响行为。」                                              |
 
 > **第十三轮修正（P0-3）**：第十二轮把三种清单**信封**手写成第二档，理由写的是「那一层的
 > 已知键是文件身份与人写注解」。那句话对信封**不成立**——`KnownSceneKeys` /
@@ -545,7 +546,7 @@ visual 改个颜色」，在那里推断出 `shape` 会把继承来的 sprite �
 
 **③ 「跑起来了但什么都看不见」的机械信号**
 
-- **事实面（永远给）**：`game_query_state({select:'scene'})` 与 `game_run` 的 `firstFrame` 各带
+- **事实面（永远给）**：`game:query_state({select:'scene'})` 与 `game:run` 的 `firstFrame` 各带
   `renderedEntities` / `invisibleEntities`（两者之和 = `entityCount`）；overlay 第一行同步写
   `visible N`。唯一事实源是投影层的 `RuntimeEntityRecord.rendered`——`false` 只有一个来源：
   没有可投影 `visual` 时那个 16×16、alpha 0.001 的不可见占位块。
@@ -558,10 +559,10 @@ visual 改个颜色」，在那里推断出 `shape` 会把继承来的 sprite �
   **证据面 = 组件表 ∪ 实体信封（第十三轮 P1-2 修正）**：解析器只把名字在组件闭集或别名表里的键
   搬进 `components`，闭集**外**的（`renderer` / `graphic` / 直接写在实体上的 `color`、`width`）
   原地留在信封上。上一版只扫组件表，于是最典型的那一档在运行期一条诊断都没有——而回合上下文
-  偏偏叫模型去 `game_query_state({select:'errors'})` 看原因。两层闭集
+  偏偏叫模型去 `game:query_state({select:'errors'})` 看原因。两层闭集
   （`GameKnownComponentKeys` / `GameKnownEntityKeys`）都由解析器导出，投影层不许抄第二份。
-- 放在 `game_run` 而不只是查询工具上，是因为真机上模型跑完直接截图报告成功，**从没调过
-  `game_query_state`**；可见性只挂在查询工具上等于给了一条它不会走的路。观测是 best-effort：
+- 放在 `game:run` 而不只是查询工具上，是因为真机上模型跑完直接截图报告成功，**从没调过
+  `game:query_state`**；可见性只挂在查询工具上等于给了一条它不会走的路。观测是 best-effort：
   读不到就照原样交回启动结果，绝不让一次观测失败把「其实跑起来了」翻成失败。
 
 ### 4.2 第十三轮判决（2026-08-01，对抗终验第一手）：读不懂可以，变没不行
@@ -571,13 +572,13 @@ visual 改个颜色」，在那里推断出 `shape` 会把继承来的 sprite �
 **病灶（比第十二轮那个更重：静默丢内容并写回磁盘）**。归一器过去有**第三条出口**——
 `recordOrEmpty` / `normalizedStringArray` 把读不懂的值静默摊成 `{}` / `[]`，只留一条
 `action:'ignored'`。而清单编辑器写盘写的是**解析后的值**（`serializeWorkspace` →
-`formatGameManifest(entry.value)`），于是一次带真实 operation 的 `game_scene_edit` 把这份丢弃
+`formatGameManifest(entry.value)`），于是一次带真实 operation 的 `game:scene_edit` 把这份丢弃
 **写回了磁盘**：
 
-| 形状（都是常见 AI 写法） | 旧行为 | 后果 |
-| --- | --- | --- |
-| `components: [{type:'transform',…},…]`（ECS 风） | 静默 → `{}` | 实体不可见、`errors 0`，连空画面信号都不报（组件表是空的、没有闭集外键当证据）；`diffSummary` 只说 `added entity: …`、`warnings` 为空 |
-| `entities: { player: {…}, ground: {…} }`（按 id 分组） | 静默 → `[]` | 一次真实编辑把「只剩新实体」的版本写回盘，`diffSummary` **不提删除** |
+| 形状（都是常见 AI 写法）                               | 旧行为      | 后果                                                                                                                                  |
+| ------------------------------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `components: [{type:'transform',…},…]`（ECS 风）       | 静默 → `{}` | 实体不可见、`errors 0`，连空画面信号都不报（组件表是空的、没有闭集外键当证据）；`diffSummary` 只说 `added entity: …`、`warnings` 为空 |
+| `entities: { player: {…}, ground: {…} }`（按 id 分组） | 静默 → `[]` | 一次真实编辑把「只剩新实体」的版本写回盘，`diffSummary` **不提删除**                                                                  |
 
 这直接违反两条铁律：**写盘永远全保真**，以及**一次编辑的报告必须与它对磁盘做的事逐字对应**
 （原则甲）。I1（禁静默摘除）守的是「声明被移除」，**守不到「内容被解析器丢掉」**这一层。
@@ -586,16 +587,17 @@ visual 改个颜色」，在那里推断出 `shape` 会把继承来的 sprite �
 
 **① 归一并留痕**（无歧义时；一律进 `appliedAdjustments`）
 
-| 形状 | 归一 | 无歧义的机械依据 |
-| --- | --- | --- |
-| `components: [{type\|component: '<组件名>', …}]` | → 组件表；判别值**原样保留**，随后走同一套别名归一 | `type` / `component` 在整份 v0 schema 的任何一层都**不是字段名**（用 `AllKnownManifestKeys` 在模块初始化时真的过滤一遍，不是注释里的承诺）；判别值必须落在组件闭集或别名表里 |
-| `entities` / `assets` / `animation.clips` 写成按 `id`（clips 按 `name`）分组的对象 | → 数组，键写进条目的那一格 | 这三处的条目**本来就有一格**承载那个名字，键只能是它 |
-| 缺席 / 显式 `null` / 空数组 / 空对象 落在容器位置上 | → 空容器 | 这四种形状**不带内容**，转换不丢任何东西 |
-| 单个非空字符串落在数组位置上 | → 单元素数组 | 第十二轮就有的那条，未改 |
+| 形状                                                                               | 归一                                               | 无歧义的机械依据                                                                                                                                                             |
+| ---------------------------------------------------------------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `components: [{type\|component: '<组件名>', …}]`                                   | → 组件表；判别值**原样保留**，随后走同一套别名归一 | `type` / `component` 在整份 v0 schema 的任何一层都**不是字段名**（用 `AllKnownManifestKeys` 在模块初始化时真的过滤一遍，不是注释里的承诺）；判别值必须落在组件闭集或别名表里 |
+| `entities` / `assets` / `animation.clips` 写成按 `id`（clips 按 `name`）分组的对象 | → 数组，键写进条目的那一格                         | 这三处的条目**本来就有一格**承载那个名字，键只能是它                                                                                                                         |
+| 缺席 / 显式 `null` / 空数组 / 空对象 落在容器位置上                                | → 空容器                                           | 这四种形状**不带内容**，转换不丢任何东西                                                                                                                                     |
+| 单个非空字符串落在数组位置上                                                       | → 单元素数组                                       | 第十二轮就有的那条，未改                                                                                                                                                     |
 
 **② 大声失败**（歧义或读不懂时；抛 `INVALID_MANIFEST`，**零文件落盘**）
 
 刻意**拒收**并说明理由：
+
 - `kind` 当 ECS 判别键——它是 `visual` / `body` / `camera` / 资产条目自己的字段名，
   `{kind:'dynamic', width:32}` 指不出是哪个组件；`name` 同理（`project.name` /
   `clips[].name` 都在词汇表里且都不指组件）。
@@ -610,11 +612,11 @@ visual 改个颜色」，在那里推断出 `shape` 会把继承来的 sprite �
 
 **「整批拒绝」与 I4 怎么共存**（三个落点各自成立，所以正文里那句「一个字节都没动」是真话）：
 
-| 抛在哪 | 处置 | I4 |
-| --- | --- | --- |
-| 装载一份**已声明**的子清单（`parseOrReport`） | 降级成 warning，退出本次工作集；声明与文件都原样保留、**永不写盘** | 一份坏场景不打死 `target='project'` |
-| 采纳 / 目标解析 / 收尾重解 | 抛在 `writeBatch` **之前** → 整批拒绝、零文件落盘 | 拒的正是坏在那一点上的那个 target |
-| `game.project.json` 自己 | 整个工具族停摆，正文点名逐条问题 | 早已是文档化的边界：拓扑唯一来源坏了就没有「工程」可 target，拿空白工程覆盖它更糟 |
+| 抛在哪                                        | 处置                                                               | I4                                                                                |
+| --------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| 装载一份**已声明**的子清单（`parseOrReport`） | 降级成 warning，退出本次工作集；声明与文件都原样保留、**永不写盘** | 一份坏场景不打死 `target='project'`                                               |
+| 采纳 / 目标解析 / 收尾重解                    | 抛在 `writeBatch` **之前** → 整批拒绝、零文件落盘                  | 拒的正是坏在那一点上的那个 target                                                 |
+| `game.project.json` 自己                      | 整个工具族停摆，正文点名逐条问题                                   | 早已是文档化的边界：拓扑唯一来源坏了就没有「工程」可 target，拿空白工程覆盖它更糟 |
 
 **③ 颜色不许静默替换（P1-1）**
 
@@ -630,7 +632,7 @@ visual 改个颜色」，在那里推断出 `shape` 会把继承来的 sprite �
 8 位十六进制与 `rgba()` 的 alpha 不再被丢掉：它作为第二格传给 Phaser 的形状工厂。
 **认不出来时不静默回落**：往 `GameRuntimeDiagnostics` 写一条点名「你写的是什么 / 画面上会是
 什么 / 可以怎么写」的诊断（`describeUnreadableColor`），模型下一轮从
-`game_query_state({select:'errors'})` 读得到。`scene.meta.background` 与 text 的 `color` 同规矩。
+`game:query_state({select:'errors'})` 读得到。`scene.meta.background` 与 text 的 `color` 同规矩。
 
 推论(对齐 `docs/tool-result-truncation-root-cure.md`):
 
@@ -653,7 +655,7 @@ visual 改个颜色」，在那里推断出 `shape` 会把继承来的 sprite �
 - **改字段语义**:不许原地改。加新字段 + 读时归一化旧字段 + `appliedAdjustments` 回显,老字段进 deprecated 列。
 - **废字段三步走**:①标 deprecated,**继续读**并在读时归一化到新字段(回显调整);
   ②新写入不再产生该字段;③一个产品大版本后删读取路径,同时提供一次性迁移
-  (`game_scene_edit` 的迁移 op 或一支 codemod 脚本)。
+  (`game:scene_edit` 的迁移 op 或一支 codemod 脚本)。
 - **判据**:能用「读时归一化」表达的改动**就不算破坏性改动**,不许因此升版本。
 - **`schemaChannel` 是最后手段**:只在「不可归一化的整体重写」时动它,正常演进永远是 `v0`。
   不允许出现 v1/v2 双解析器并存(那是漂移工厂)。
@@ -667,9 +669,9 @@ visual 改个颜色」，在那里推断出 `shape` 会把继承来的 sprite �
 1. **载体格式**:v0 定 JSON。备选是 TOML/INI 式分节(Godot `.tscn` 路线,人读 diff 更干净、可写注释),
    代价是要自己写解析器 + LLM 先验略弱。若实现者实测 LLM 编辑 JSON 的括号噪音难忍,可换。
 2. **包物理形态**:已追裁(2026-07-30,`docs/kernel-contract.md` §16.1 裁决一)——**单包
-   `@velaros-ai/game` + 四分区 subpath**(照 browser 现役形态),不再是裁量点;分区名
-   `./core` / `./runtime` / `./tools` / `./composition` 是分区身份。目录已落
-   `packages/game`(browser/computer/memory/model 同款位置)。
+   `@velaros-ai/game` + 按职责的 subpath**，不再是裁量点；稳定职责入口是 `./contracts` /
+   `./core` / `./runtime` / `./tools`，宿主装配细分为 `./composition/mod` 与
+   `./composition/turn-context`。目录已落 `packages/game`(browser/computer/memory/model 同款位置)。
 3. **codegen 要不要做**:v0 建议只产类型。也可以完全不做(纯运行时装载 + 字符串 id),看 TS 侧手感。
 4. **数组追加语义**:v0 决定"数组整体替换 + 追加交给工具 op"。若实测模型频繁想追加 tag,
    可在工具层加 `add_tag`/`remove_tag` op(**不要**在文件格式里加 `+`/`-` 语法)。
@@ -677,7 +679,7 @@ visual 改个颜色」，在那里推断出 `shape` 会把继承来的 sprite �
    `{ id, remove: true }`，不会复制基底或另造 `removedEntities` 平行格式。
 6. **三态里的 `null` 语义**:v0 定「显式清除」。若实测模型爱乱写 `null`,可改成必须写
    `{"$clear": true}` 之类显式标记——但那引入 sigil,要权衡。
-7. **`dev.server.command` 是否入清单**:入清单让 `game_run` 声明式;也可以改成工具参数
+7. **`dev.server.command` 是否入清单**:入清单让 `game:run` 声明式;也可以改成工具参数
    (更难被下载来的工程投毒)。安全铁律不变:一律过权限门。
 8. **`backendHints` 逃生舱要不要开**:开了方便,但会被滥用成"实质绑定 Phaser"。
    可以 v0 先不开,等真撞到需求再开。

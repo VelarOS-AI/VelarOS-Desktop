@@ -1,4 +1,4 @@
-import { shouldSkipWorkspaceToolDirectory } from '@velaros-ai/workspace'
+import { shouldSkipProjectDirectory } from '@velaros-ai/project'
 
 /**
  * 归一化用于智能体信号记录的工作区相对路径。
@@ -14,5 +14,5 @@ export function normalizeWorkspaceRelativePath(raw: string): Nullable<string> {
 export function shouldIgnoreRelativeWorkspacePath(rel: string): boolean {
   const norm = rel.replace(/\\/g, '/')
   const segments = norm.split('/').filter(Boolean)
-  return segments.some((segment) => shouldSkipWorkspaceToolDirectory(segment))
+  return segments.some((segment) => shouldSkipProjectDirectory(segment))
 }

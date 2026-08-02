@@ -211,6 +211,29 @@ export const PersistedBrowserConfigSchema = z
   })
   .partial()
 
+const PersistedProjectDiscoveryConfigSchema = z
+  .object({
+    scanRoots: z.array(z.string().trim()).optional(),
+    maxDepth: z.number().int().min(0).max(12).optional(),
+    excludeNames: z.array(z.string().trim()).optional(),
+  })
+  .partial()
+
+const PersistedProjectGitConfigSchema = z
+  .object({
+    githubToken: z.string().optional(),
+    privateKeyPath: z.string().optional(),
+    sshKeyPath: z.string().optional(),
+  })
+  .partial()
+
+const PersistedProjectConfigSchema = z
+  .object({
+    discovery: PersistedProjectDiscoveryConfigSchema.optional(),
+    git: PersistedProjectGitConfigSchema.optional(),
+  })
+  .partial()
+
 /**
  * 外部 MCP 工具服务器声明（stdio 接入；改文件即生效，客户端设置 UI 不暴露）。
  *
@@ -304,22 +327,9 @@ export const PersistedSystemConfigSchema = z.looseObject({
     })
     .optional(),
   disabledToolNames: z.array(z.string()).optional(),
-  projectDiscovery: z
-    .object({
-      scanRoots: z.array(z.string().trim()).optional(),
-      maxDepth: z.number().int().min(0).max(12).optional(),
-      excludeNames: z.array(z.string().trim()).optional(),
-    })
-    .partial()
-    .optional(),
-  git: z
-    .object({
-      githubToken: z.string().optional(),
-      privateKeyPath: z.string().optional(),
-      sshKeyPath: z.string().optional(),
-    })
-    .partial()
-    .optional(),
+  // 迁移 003 的只读入口；当前配置写入 project 顶层域。
+  projectDiscovery: PersistedProjectDiscoveryConfigSchema.optional(),
+  git: PersistedProjectGitConfigSchema.optional(),
   prompt: z
     .object({
       segmentOverrides: z.array(PersistedPromptSegmentOverrideSchema).optional(),
@@ -367,6 +377,8 @@ export const PersistedModSettingsShardSchema = z
 export const PersistedConfigStoreSchema = z.looseObject({
   chat: PersistedChatConfigSchema.optional(),
   system: PersistedSystemConfigSchema.optional(),
+  project: PersistedProjectConfigSchema.optional(),
+  browser: PersistedBrowserConfigSchema.optional(),
   // 分片容器：per-mod 命名空间，避免单体 schema 成为跨 mod 共改热点。
   mods: z.record(z.string(), PersistedModSettingsShardSchema).optional().catch(undefined),
   /**

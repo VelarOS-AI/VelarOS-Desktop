@@ -3,8 +3,8 @@ import { isEmpty, isFalse, isUndefined, toNullable } from '@velaros-ai/core'
 import type { ToolCallBlock } from '@velaros-ai/core/types'
 import { buildFileDiffSummary, type FileDiffSummary } from '@velaros-ai/ui/conversation'
 
-import type { SystemFileChangePreviewResult } from '@velaros/ipc'
-import type { WorkspaceCheckpointFileDiff } from '@velaros/ipc'
+import type { DesktopProjectFileChangePreviewResult } from '@velaros/ipc'
+import type { ProjectCheckpointFileDiff } from '@velaros/ipc'
 
 import type { ChatMessage } from '@hooks/chat'
 
@@ -13,7 +13,7 @@ export interface MessageFileChangeDescriptor {
   path: string
   created: boolean
   toolCallId: string
-  preview?: SystemFileChangePreviewResult
+  preview?: DesktopProjectFileChangePreviewResult
 }
 
 function readChangeDescriptor(
@@ -45,7 +45,7 @@ function readFirstStringValue(...values: unknown[]): Nullable<string> {
 
 export function buildInlineWriteFileChangePreview(
   block: ToolCallBlock
-): Nullable<SystemFileChangePreviewResult> {
+): Nullable<DesktopProjectFileChangePreviewResult> {
   if (block.toolName !== 'write' || !isRecord(block.result) || block.result.changed === false)
     return null
 
@@ -172,7 +172,7 @@ export interface MessageFileChangeSummaryEntry {
   rootPath: Nullable<string>
   path: string
   changeIds: string[]
-  previews: SystemFileChangePreviewResult[]
+  previews: DesktopProjectFileChangePreviewResult[]
   diffSummaries: FileDiffSummary[]
   added: number
   removed: number
@@ -256,8 +256,8 @@ export async function visitFileChangeIdsInToggleOrder(
 }
 
 export function buildMessageFileChangeSummaryModel(
-  previews: SystemFileChangePreviewResult[],
-  workspaceDiffs: WorkspaceCheckpointFileDiff[] = []
+  previews: DesktopProjectFileChangePreviewResult[],
+  workspaceDiffs: ProjectCheckpointFileDiff[] = []
 ): MessageFileChangeSummaryModel {
   const entriesByPath = new Map<string, MessageFileChangeSummaryEntry>()
   const previewAccumulators = new Map<string, PreviewDiffAccumulator>()

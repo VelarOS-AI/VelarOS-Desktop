@@ -232,7 +232,7 @@ IDE 式 aiChanges 面板。终局效果 = desktop 对 @velaros-ai/workbench 的 
 **落地（2026-07-24 执行片 2）**：内嵌闭包 + `/light`/`/file-history` + `runtime/workbench`
 适配层整体删除；新查看器 = `features/codeViewer/**`（纯读四通道 + workspace git 装饰,零
 @velaros-ai/workbench import）；desktop `package.json` 依赖已清零；main 侧 Workbench_* 通道收窄为
-`Workspace_Project*` 通道：纯读目录/文件/搜索 + RunCommand（聊天控制台）+
+`Project_*` 通道：纯读目录/文件/搜索 + RunCommand（聊天控制台）+
 SyncCodeGraph（codegraph 同步），并统一执行 `sessionId + projectRoot` 授权。
 **修订（2026-07-24 用户裁决,撤销片 2 行为修正 5）**：office 内嵌预览（docx/xlsx/pptx）**保留
 在 desktop**——但不硬编进查看器内核,以**预览渲染器拓展面**承载：codeViewer 增
@@ -242,7 +242,7 @@ SyncCodeGraph（codegraph 同步），并统一执行 `sessionId + projectRoot` 
 未命中注册器走既有降级链（文本/二进制提示）,命中后渲染失败/超大降级系统默认应用打开
 （System_OpenPath）。拓展面未来可注册更多预览器（pdf/notebook 等）,其他宿主可不装或另装——
 与「宿主×空间按需注入」「拓展=装包不改宿主」铁律同构。agent office 工具族
-（@velaros-ai/office-tools）与此无关,一直零损保留。composer 做成 conversation-ui 的可移植原子——功能全面
+（@velaros-ai/office）与此无关,一直零损保留。composer 做成 conversation-ui 的可移植原子——功能全面
 （技能提示 / @ 提及 / 命令菜单 / 附件 / 语音 / 模式切换），全部扩展面为**具名注入点**（§12.9
 封闭集合：SkillHintProvider / MentionSource / CommandMenuItem / 动作按钮 slot 等，宿主注入
 实现），状态经 props/投影零 store 耦合——**随时复制到别的地方用**。随 conversation-ui 四原子
@@ -288,7 +288,7 @@ Ring 1 与 Ring 2 的区别是发布和部署生命周期，不是“能不能�
 - **瘦客户端**（Extension / Web / 移动）：不装栈，经远程协议连一个完整宿主。这是架构里**唯一
   必然的跨进程点**。
 
-产品可以选择不同的 Agent/Workspace/Browser 组合，但不能自行复制 module host、权限门或共享状态
+产品可以选择不同的 Agent/Project/Development/Browser 组合，但不能自行复制 module host、权限门或共享状态
 成为第二真相，也不得开第二条绕过 Agent 主干的能力注入路（§15 原则二）。
 
 ---
@@ -349,8 +349,8 @@ Agent 模块可以在自身 capability 下提供 `runTurn`、会话六动词、�
 **默认实现 = deny。** 与 pi 不矛盾：核不内置权限**策略**（学 pi），但内置不可拆的**决定检查点**
 （VelarOS 是消费级桌面，破坏性命令硬门化是用户已裁决 `e5189559`，在此端口上表达，不在内核枚举 UI）。
 
-**现行两处雷点点名处决**：`Execute.tool.ts:279` 的 `ctx.execution!` 非空断言，与 `@velaros-ai/workspace`
-（`../VelarOS-Platform/packages/workspace`）的 `approval-context.ts` `withApprovalContext` 的
+**现行两处雷点点名处决**：`Execute.tool.ts:279` 的 `ctx.execution!` 非空断言，与 `@velaros-ai/project`
+（`../VelarOS-Platform/packages/project`）的 `approval-context.ts` `withApprovalContext` 的
 AsyncLocalStorage null 陷阱。迁移期须审计所有
 `buildToolContext` 调用点（尤其 `WebConversationToolService` 的 null execution 路径），否则默认 deny
 上线即摩擦电池全红。
@@ -430,7 +430,7 @@ revision）与结果信封 `status:'denied'`（权限拒绝，派发后）是两
 ### per-host 目录投影
 
 `projectCatalog(hostId) → 窄化 schema + 改写描述 + 按宿主已有能力剔除工具族`。工具目录不再是全局唯一。
-先例：`dispatch_agent` 在官网目录被窄化（白名单 9 入参 + `additionalProperties:false`）——转正为
+先例：`agent:dispatch` 在官网目录被窄化（白名单 9 入参 + `additionalProperties:false`）——转正为
 可编程投影层，"没想到的嵌入方"靠投影接入，不改核。
 
 ---
@@ -444,7 +444,7 @@ revision）与结果信封 `status:'denied'`（权限拒绝，派发后）是两
 记忆库对 kernel 的**全部接口 = 三端口**：
 
 1. **turn-context 源注册**（`memory.recall` 是 turn-context 的一个源）；
-2. **工具注册**（`save_memory` 等经 ToolContext DI，web 桥上外部大脑已实际消费）；
+2. **工具注册**（`memory:save` 等经 ToolContext DI，web 桥上外部大脑已实际消费）；
 3. **会话事件订阅**（capture 端口）。
 
 **永久不变量**：kernel 对 `@velaros-ai/memory` **零 import**（arch-guard 棘轮锁死，今天已为真）。
@@ -479,7 +479,7 @@ memory-tree 第六轮模型 DDL **永不进协议包**。三端口之外一定�
 - **knowledge 降级**：LanceDB 向量层 = 产品内部可选派生索引（optional peer + 动态加载缺席降级 FTS），
   不是平级"域"。
 - **时机**：架构现在独立（立边界不立公开 API），市场现在不独立——**先修 memory-tree P0 砖化再产品化**。
-  web 桥官网模型 `save_memory` 已是外部大脑消费实证，先于裁决发生。
+  web 桥官网模型 `memory:save` 已是外部大脑消费实证，先于裁决发生。
 
 ---
 
@@ -506,7 +506,7 @@ memory-tree 第六轮模型 DDL **永不进协议包**。三端口之外一定�
 1. **不抄 YOLO 无权限**：pi 场景 = 单用户终端 + 外部容器隔离；VelarOS 是消费级桌面，破坏性命令硬门化
    是用户已裁决。取法 = permission broker 机制入核、策略与 UI 在模块/壳。
 2. **不抄零记忆**：只取"内核不知道记忆存在"这一课，三端口保留。
-3. **不拒子 agent / MCP**：pi 拒的理由是可观测性成本，VelarOS 已用 tool_map 换页 + 防滥用熔断解决同款
+3. **不拒子 agent / MCP**：pi 拒的理由是可观测性成本，VelarOS 已用 tooling:map 换页 + 防滥用熔断解决同款
    成本；SubAgentDispatcher 留 Agent 模块。
 4. **不靠单人独裁冻核**：pi 的"核几乎不动"靠 Mario 一人；VelarOS 并行团队必须靠**机械门**
    （arch-guard 棘轮 + 契约产物）替代人格权威。
@@ -597,7 +597,7 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
    > 让 `./knowledge` 不再有独立 exports 入口而只能从 memory 根导出里翻出来。发布单元合并本身
    > 不是。
 2. **组合式装配**：原子包各持单一职责，经依赖树**组合**成产品。Kernel 库只装 module host
-   与共同机制，不提供 Agent/Workspace 的“默认全家桶”；Desktop / Workbench 的 composition root
+   与共同机制，不提供 Agent/Project/Browser 的“默认全家桶”；Desktop / Workbench 的 composition root
    选择模块。依赖方向由 arch-guard 锁死：宿主 → 能力 mod → Agent 主干 → Kernel 库 → 契约层，
    Kernel 不反向 import 具体模块。**（2026-07-29 指称更新：依赖方向语义不变，只是补上 §15.2 的
    Agent 主干这一层——能力注入只有主干一条路，见 §15 原则二。）**
@@ -867,12 +867,12 @@ Kernel SDK/Protocol 与模块 capability protocol：
 
 ### 15.5 仓库终局四个
 
-| 仓 | 内容 | 节奏 |
-| --- | --- | --- |
-| **VelarOS-Platform** | 契约 + kernel + agent 主干 + 能力 mod + UI | **单版本火车**（一起发） |
-| **velaros-apps** | Desktop / Workbench / Extension | 各自产品节奏（**合并时机后裁**） |
-| **velaros-cloud** | 云服务与 entitlement 核验（§13） | 服务端节奏 |
-| **website** | 官网与对外材料 | 内容节奏 |
+| 仓                   | 内容                                       | 节奏                             |
+| -------------------- | ------------------------------------------ | -------------------------------- |
+| **VelarOS-Platform** | 契约 + kernel + agent 主干 + 能力 mod + UI | **单版本火车**（一起发）         |
+| **velaros-apps**     | Desktop / Workbench / Extension            | 各自产品节奏（**合并时机后裁**） |
+| **velaros-cloud**    | 云服务与 entitlement 核验（§13）           | 服务端节奏                       |
+| **website**          | 官网与对外材料                             | 内容节奏                         |
 
 - **现存多仓（Kernel / Capabilities / Model / Memory / UI / Agent / Core / Arch-Guard …）是过渡态**，
   **P1 起并入 Platform**；切换后旧仓按既有惯例归档进 `_retired-repo-bundles`。
@@ -880,22 +880,22 @@ Kernel SDK/Protocol 与模块 capability protocol：
 
 ### 15.6 被本节取代的表述（活引用须带标注）
 
-| 被取代表述 | 出处 | 取代日期 | 现判决 |
-| --- | --- | --- | --- |
-| 「Kernel 的正式产品形态是**独立共享 Kernel Service**」 | 本文顶部 07-25 终裁横幅、§1 判决一 | 2026-07-29 | 形态 = **库**；共享 = `velaros serve` 部署模式（§15.1 原则一 / §15.3） |
-| 「Ring 0 含 **protocol / RPC / SDK**（transport binding 是内核要求）」 | §2 Ring 0 第 2 项 | 2026-07-29 | Ring 0 只要 protocol/调用信封；**RPC 绑定属 serve 部署模式** |
-| 「Ring 3 = 通过 **SDK/Local RPC 连接 Kernel Service** 的 shell」 | §2 Ring 3 | 2026-07-29 | Ring 3 = **宿主层两角色**：完整宿主进程内装栈 / 瘦客户端连宿主（§15.2） |
-| 「**WS1 交付 kernel-service**（架构目标）」 | §14 WS1 | 2026-07-29 | `kernel-service` 降级为 **serve 模式配件**，保留不删（§15.3） |
-| 「Kernel Host 的 **mod-loader 拥有 pack 管理**」 | `mod-architecture-blueprint` v4 修订 1 / §3.4 | 2026-07-29 | pack 管理**收归 Agent 主干 Loader**；两级注册机语义不变（blueprint v6 修订） |
-| 「skills / 自定义 agent / 插件市场 / pack 是**并行的扩展系统**」 | 分散于 skills、插件市场、pack 各自文档 | 2026-07-29 | **全部收敛为 mod 轴**，一格式一安装器一注册表（§15.1 原则四） |
-| 「仓库**按领域分**（Kernel / Capabilities / Model / Memory / UI …各一仓）」 | `ecosystem-repo-topology` 全文 | 2026-07-29 | **四仓终局**，现存多仓是过渡态（§15.5） |
-| 「`HostBridge` / `importSibling` 是常设接线」 | `desktop-agent-mod-wiring` §5、各仓 sibling 链接 | 2026-07-29 | **均退役**（§15.2 层间铁律） |
-| 「`hasCapability('velaros.agent')` 决定走 kernel 还是 Solo」 | `desktop-agent-mod-wiring` §4 | 2026-07-29 | **双路合一**，Solo 即唯一，保险删除（§15.3） |
-| 「`@velaros-ai/core` 是**共享工具 package** / Core 与 Kernel 是两件东西」 | `ecosystem-repo-topology` 旧版、`package-extraction-map`、各包依赖描述 | 2026-07-29 | **core 就是 Kernel 库本体**；core + kernel-sdk 契约面 + host 内部机器 = **一个内核基础层一个身份**（§15.4） |
-| 「`chat-stream` 等领域语义住在 core」 | 现状实现 | 2026-07-29 | **领域语义逐出 core**，迁 Agent 平台主干（§15.4 裁决三） |
-| 「记忆库**本体 = 嵌入式记忆树引擎**」（memory-tree 即记忆后端本身） | §8「形态：双态一核」一条 | 2026-07-29 | memory-tree 降为**未来后端档**；默认后端 = `memory-files`，后端整体 mod 化（§15.7 裁决四） |
-| 「记忆检索以 **SQLite + LanceDB 为底座**」（向量层是记忆地基） | `kernel-evolution-plan` §当前基础、`coding-agent-v1-baseline` §3（已冻结基线） | 2026-07-29 | 向量层 = **可选派生索引**，住独立可选 mod `memory-vector`；不装则零嵌入依赖全功能（§15.7 裁决三） |
-| 「记忆域向量层是**产品内部件**（随记忆产品发行）」 | §8「knowledge 降级」一条在记忆域的外推 | 2026-07-29 | 记忆域向量层 = **独立可选 mod**；`@velaros-ai/memory/knowledge` 自身的向量层**不在本判决范围**，§8 原判不变（§15.7 裁决三） |
+| 被取代表述                                                                  | 出处                                                                           | 取代日期   | 现判决                                                                                                                      |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ---------- | --------------------------------------------------------------------------------------------------------------------------- |
+| 「Kernel 的正式产品形态是**独立共享 Kernel Service**」                      | 本文顶部 07-25 终裁横幅、§1 判决一                                             | 2026-07-29 | 形态 = **库**；共享 = `velaros serve` 部署模式（§15.1 原则一 / §15.3）                                                      |
+| 「Ring 0 含 **protocol / RPC / SDK**（transport binding 是内核要求）」      | §2 Ring 0 第 2 项                                                              | 2026-07-29 | Ring 0 只要 protocol/调用信封；**RPC 绑定属 serve 部署模式**                                                                |
+| 「Ring 3 = 通过 **SDK/Local RPC 连接 Kernel Service** 的 shell」            | §2 Ring 3                                                                      | 2026-07-29 | Ring 3 = **宿主层两角色**：完整宿主进程内装栈 / 瘦客户端连宿主（§15.2）                                                     |
+| 「**WS1 交付 kernel-service**（架构目标）」                                 | §14 WS1                                                                        | 2026-07-29 | `kernel-service` 降级为 **serve 模式配件**，保留不删（§15.3）                                                               |
+| 「Kernel Host 的 **mod-loader 拥有 pack 管理**」                            | `mod-architecture-blueprint` v4 修订 1 / §3.4                                  | 2026-07-29 | pack 管理**收归 Agent 主干 Loader**；两级注册机语义不变（blueprint v6 修订）                                                |
+| 「skills / 自定义 agent / 插件市场 / pack 是**并行的扩展系统**」            | 分散于 skills、插件市场、pack 各自文档                                         | 2026-07-29 | **全部收敛为 mod 轴**，一格式一安装器一注册表（§15.1 原则四）                                                               |
+| 「仓库**按领域分**（Kernel / Capabilities / Model / Memory / UI …各一仓）」 | `ecosystem-repo-topology` 全文                                                 | 2026-07-29 | **四仓终局**，现存多仓是过渡态（§15.5）                                                                                     |
+| 「`HostBridge` / `importSibling` 是常设接线」                               | `desktop-agent-mod-wiring` §5、各仓 sibling 链接                               | 2026-07-29 | **均退役**（§15.2 层间铁律）                                                                                                |
+| 「`hasCapability('velaros.agent')` 决定走 kernel 还是 Solo」                | `desktop-agent-mod-wiring` §4                                                  | 2026-07-29 | **双路合一**，Solo 即唯一，保险删除（§15.3）                                                                                |
+| 「`@velaros-ai/core` 是**共享工具 package** / Core 与 Kernel 是两件东西」   | `ecosystem-repo-topology` 旧版、`package-extraction-map`、各包依赖描述         | 2026-07-29 | **core 就是 Kernel 库本体**；core + kernel-sdk 契约面 + host 内部机器 = **一个内核基础层一个身份**（§15.4）                 |
+| 「`chat-stream` 等领域语义住在 core」                                       | 现状实现                                                                       | 2026-07-29 | **领域语义逐出 core**，迁 Agent 平台主干（§15.4 裁决三）                                                                    |
+| 「记忆库**本体 = 嵌入式记忆树引擎**」（memory-tree 即记忆后端本身）         | §8「形态：双态一核」一条                                                       | 2026-07-29 | memory-tree 降为**未来后端档**；默认后端 = `memory-files`，后端整体 mod 化（§15.7 裁决四）                                  |
+| 「记忆检索以 **SQLite + LanceDB 为底座**」（向量层是记忆地基）              | `kernel-evolution-plan` §当前基础、`coding-agent-v1-baseline` §3（已冻结基线） | 2026-07-29 | 向量层 = **可选派生索引**，住独立可选 mod `memory-vector`；不装则零嵌入依赖全功能（§15.7 裁决三）                           |
+| 「记忆域向量层是**产品内部件**（随记忆产品发行）」                          | §8「knowledge 降级」一条在记忆域的外推                                         | 2026-07-29 | 记忆域向量层 = **独立可选 mod**；`@velaros-ai/memory/knowledge` 自身的向量层**不在本判决范围**，§8 原判不变（§15.7 裁决三） |
 
 ### 15.7 记忆后端 mod 化（2026-07-29）
 
@@ -981,20 +981,21 @@ Kernel SDK/Protocol 与模块 capability protocol：
 
 ### 16.1 游戏能力域立包（2026-07-30）
 
-- **裁决一 —— 能力 mod 列新增 game 包簇，四包一门面**：游戏域**严格照 browser 先例**切四个分区，
+- **裁决一 —— 能力 mod 列新增 game 包簇，按运行面拆职责子路径**：游戏域按 browser 先例拆分区，
   逐个过 §12.1「一包一义」：
-  - `@velaros-ai/game-core`：域模型 + **场景/资产声明式清单 schema** + 契约，**零渲染依赖**。
-  - `@velaros-ai/game-runtime`：**Phaser 4 投影** + dev server 集成 + **debug overlay**。
-  - `@velaros-ai/game-tools`：`game_*` 工具族（v0 六件套 `game_scene_edit` / `game_run` /
-    `game_stop` / `game_screenshot` / `game_query_state` / `game_input`）。**V0 断言边界已追裁
-    （2026-07-30）**：保持 query 只读，不增加 `game_assert`；模型与验收电池直接基于同一份结构化
+  - `@velaros-ai/game/core`：域模型 + **场景/资产声明式清单 schema** + 契约，**零渲染依赖**。
+  - `@velaros-ai/game/runtime`：**Phaser 4 投影** + dev server 集成 + **debug overlay**。
+  - `@velaros-ai/game/tools`：`game:*` 工具族（v0 六件套 `game:scene_edit` / `game:run` /
+    `game:stop` / `game:screenshot` / `game:query_state` / `game:input`）。**V0 断言边界已追裁
+    （2026-07-30）**：保持 query 只读，不增加 `game:assert`；模型与验收电池直接基于同一份结构化
     query 结果判断。只有多个真实产品消费者共同需要断言 DSL 时再重议，测试便利本身不构成扩工具面理由。
-  - `@velaros-ai/game-composition`：装配门面，**对外唯一入口**（§12.3 门面收口：宿主只 import
-    composition，另三个是实现细节，不背 semver、外部消费者禁直依）。
+  - `@velaros-ai/game/contracts`：renderer-safe 的工具、空间、Mod 与上下文源身份。
+  - `@velaros-ai/game/composition`：宿主能力装配入口；Mod 定义和回合上下文分别走
+    `@velaros-ai/game/composition/mod` 与 `@velaros-ai/game/composition/turn-context`。
 
   **四个分区名与门面收口是判决；物理形态已裁定（2026-07-30 追裁）= 单发布包 + 分区
   subpath exports，照 browser 现役形态**：新建单包 `@velaros-ai/game`，导出 `./core` /
-  `./runtime` / `./tools` / `./composition`，源码分层
+  `./runtime` / `./tools` / `./contracts` / `./composition` 及 composition 职责子路径，源码分层
   `../VelarOS-Platform/packages/game/src/{core,runtime,tools,composition}`（先例
   `@velaros-ai/browser` v0.2.6 即此形态）；上列四名是**分区身份**，不是独立 npm 包名。
   **为什么**：Platform 单版本火车下四个独立包只有 `link:local` 联调与版本对齐成本、没有独立
@@ -1016,19 +1017,21 @@ Kernel SDK/Protocol 与模块 capability protocol：
   裁决一「契约层只留窄端口、零实现假设」同一把尺）。
 
   **形状铁律**：玩法逻辑 = **TS 代码**（吃 LLM 先验）；场景 / 资产 = **声明式清单**（基底 + 补丁
-  + 继承、扁平分块、**稳定人类可读 slug id**，**禁生成式数字引用**——Unity YAML 的 GUID 间接层
-  是反面教材）。§10「UX 铁律直接写进执行层工具定义契约」（可引用句柄 / 钳制不拒绝 / strip 不 strict /
-  缺参给默认 / 字段无歧义推断 action）**延续到场景 schema 与 `game_*` 入参**，不在游戏域另立宽容
-  标准。
+  - 继承、扁平分块、**稳定人类可读 slug id**，**禁生成式数字引用**——Unity YAML 的 GUID 间接层
+    是反面教材）。§10「UX 铁律直接写进执行层工具定义契约」（可引用句柄 / 钳制不拒绝 / strip 不 strict /
+    缺参给默认 / 字段无歧义推断 action）**延续到场景 schema 与 `game:*` 入参**，不在游戏域另立宽容
+    标准。
 
-  **V0-1 机械门澄清（2026-07-30）**：已裁定物理形态是单包四 subpath，因此四分区共享一份
-  `package.json`；V0-3 加 `phaser` 依赖后，不能再用“包 manifest 不含 Phaser”证明 core 纯净。
-  权威判据改为 `packages/game/src/core/**` 的**导入图零 Phaser/Babylon**，并机械锁四分区依赖方向
-  `core → runtime/tools → composition`（禁止反向）。Platform
+  **V0-1 机械门澄清（2026-07-30，2026-08-02 补充）**：已裁定物理形态是单包按职责导出，
+  因此各职责分区共享一份 `package.json`；V0-3 加 `phaser` 依赖后，不能再用“包 manifest 不含
+  Phaser”证明 core 纯净。权威判据改为 `packages/game/src/core/**` 的**导入图零
+  Phaser/Babylon**，并机械锁依赖方向 `contracts/core → runtime/tools → composition`（禁止反向）。
+  composition 的根入口不再汇总宿主实现；Mod 与 turn-context 使用显式子路径，渲染器共享身份只依赖
+  `contracts`。Platform
   `scripts/capabilities/check-arch-boundaries.mjs` 已实现该门。这个澄清不放宽裁决三，反而把不可执行的
   假门换成与单包物理现实一致的真门。
 
-- **裁决四 —— 走既有通道，不开新轴**：`game_*` 经 **Agent 主干唯一注入路**进宿主（§15 原则二
+- **裁决四 —— 走既有通道，不开新轴**：`game:*` 经 **Agent 主干唯一注入路**进宿主（§15 原则二
   「四通道一主干」），bundled-official 用裸名（`game_` 是域前缀约定，不是 mod 前缀）；
   turn-context 三源 `game.runtime-errors` / `game.selection` / `game.scene-state` 走既有
   turn-context 源轴（§2 八源协议的同一根轴，**不是新源类学**）；工具专属卡走既有正门
@@ -1063,8 +1066,8 @@ Kernel SDK/Protocol 与模块 capability protocol：
   尚未包化），今天拆独立宿主会当场撞上 Workbench 的同一缺口（聊天面只有极简 fallback）——
   不让第一版产品带着残聊天出生。
   **薄壳可拆铁律**（防孵化期长出耦合，机械判据三条，参照「Workbench 与项目工作区共用一套能力」
-  的模式）：① Desktop 只许 import `@velaros-ai/game/composition`（门面收口的宿主面；建议在
-  arch-guard 落检查，与 capabilityOwnershipBoundary 同族）；② Desktop 侧游戏代码只许三类——
+  的模式）：① Desktop 只许按职责 import `@velaros-ai/game/contracts` 或 `composition` 子路径，
+  renderer 只能 import `contracts`；该边界由 capabilityOwnershipBoundary 执法；② Desktop 侧游戏代码只许三类——
   端口适配（process / page / documents host）、注册行（工具类别 / 常驻 / 角色 / descriptor /
   卡片注册）、舞台 UI 组件——**任何游戏领域判断一律进包**；③ 拆出演练判据：新宿主提供同三类
   端口 + 复制舞台组件，Desktop 删 game 空间即净退场（参照 workbench 摘除先例），做不到即耦合
@@ -1081,11 +1084,11 @@ Kernel SDK/Protocol 与模块 capability protocol：
   - `toolScope: 'game'` —— **专属 game 类别，不沿用 `'project'`**：
     `apps/desktop/src/shared/capabilities/DesktopToolSpacePolicy.ts` 的类别归属按 scope→空间
     映射判定，沿用 project 会在 `activeSpace='game'` 时被判 space-mismatch 拒掉；专属类别同时
-    是 `game_*` 工具族的正确家。
+    是 `game:*` 工具族的正确家。
   - `memoryScope: 'project-root'` —— 复用既有值，`apps/desktop/src/main/memory/DesktopMemoryScope.ts`
     零改动。
   - `turnContextSourceIds` —— 三源 `game.runtime-errors` / `game.selection` / `game.scene-state`
-    + 既有 `task.lifecycle` / `memory.recall`。
+    - 既有 `task.lifecycle` / `memory.recall`。
 
 - **裁决四 —— 第一阶段作内置第四预制空间，mod 化留待注册轴开放**：game 空间与 system /
   project / browser 同档，是**第四份官方预制 descriptor**；**mod 化注册排在 §2 空间三阶段的
@@ -1132,8 +1135,8 @@ Kernel SDK/Protocol 与模块 capability protocol：
   痕迹。
 - **轴现实与演进**：今天 `spaces` / `turnContextSources` 两轴对 pack 尚 unrouted（§2 空间三阶段
   的③未开），故第一阶段 game 空间 descriptor 仍是内置预制、**可用性受 mod 启停门控**（预制声明
-  + 启停门，不是硬编码常驻）；阶段③注册轴开放时，game 空间与 turn-context 三源的注册**迁入
-  manifest**——**game 是空间轴 mod 化的第一个真消费者**，以产品倒逼基建。
+  - 启停门，不是硬编码常驻）；阶段③注册轴开放时，game 空间与 turn-context 三源的注册**迁入
+    manifest**——**game 是空间轴 mod 化的第一个真消费者**，以产品倒逼基建。
 - **定位**：game = 「万物皆 mod」的旗舰示范——第三产品整体以 mod 形态存在，证明产品级能力可以
   完整 mod 化。**与 §16.2 薄壳可拆铁律同构**：mod 停用就是可拆性的日常演练（一次微型「删空间
   净退场」），两者共用同一判据（领域零散落、只 import composition）。

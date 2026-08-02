@@ -8,7 +8,7 @@
 - Renderer IPC facade：`apps/desktop/src/renderer/src/ipc/**`
 - 协议包：`packages/ipc/src/channels.ts`、`packages/ipc/src/contracts.ts`、`packages/ipc/src/rendererIpcContract.ts`
 - 业务 DTO：优先来自 `@velaros-ai/core` 或对应能力 package，IPC 包只聚合通道 contract。
-- IPC npm 管理层：`@electron-toolkit/typed-ipc` 负责 main 注册和 main-to-renderer event 发送。preload 侧**不用** `@electron-toolkit/preload`：它的通用 `electronAPI` 会把裸 `ipcRenderer` 暴露给 renderer，等于绕过 channel 白名单（见 [absorption-conformance-audit.md §G](../absorption-conformance-audit.md)）。现行写法是手写窄桥 `apps/desktop/src/preload/IpcBridge.ts`，`architectureIpcChecks.mjs` 机械拦截其回潮。
+- IPC npm 管理层：`@electron-toolkit/typed-ipc` 负责 main 注册和 main-to-renderer event 发送。preload 侧**不用** `@electron-toolkit/preload`：它的通用 `electronAPI` 会把裸 `ipcRenderer` 暴露给 renderer，等于绕过 channel 白名单。现行写法是手写窄桥 `apps/desktop/src/preload/IpcBridge.ts`，`architectureIpcChecks.mjs` 机械拦截其回潮。
 
 ## 职责
 
@@ -41,7 +41,7 @@ renderer
 ## 扩展点
 
 - 新增 channel：先改 `packages/ipc/src/channels.ts` 和 `packages/ipc/src/contracts.ts`，再改 feature IPC、`rendererIpc` 分组对象表和 renderer 调用。
-- 新增 system IPC：落到 `apps/desktop/src/main/system/Ipc.ts`，service/domain 逻辑仍留在 system service/domain。
+- 跨空间桌面 IPC 落到 `apps/desktop/src/main/desktop/Ipc.ts`；单一空间的业务逻辑仍由对应 browser/project/system domain 持有。
 - 新增 raw/stream 通道：确认不能用普通 `handleResult` 后再加。
 
 ## 验证锚点

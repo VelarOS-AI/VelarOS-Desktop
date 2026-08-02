@@ -26,7 +26,7 @@ async function assertProposalDocumentAccessible(
     if (ctx.browser.isActive()) {
       await ctx.browser.readFile(documentPath, 1, 2, 500)
     } else {
-      await ctx.workspace.readFile(documentPath, 1, 2, 500)
+      await ctx.project.readFile(documentPath, 1, 2, 500)
     }
   } catch (error) {
     throw new AppError(
@@ -37,7 +37,7 @@ async function assertProposalDocumentAccessible(
 }
 
 const getProposal = defineVelaTool<Record<string, never>>({
-  name: 'get_proposal',
+  name: 'proposal:get',
   role: 'inspect',
   category: 'general',
   summary: '读取当前会话的方案模式状态、文档和最近反馈。',
@@ -64,21 +64,32 @@ const getProposal = defineVelaTool<Record<string, never>>({
 })
 
 const proposalReviewSchema = z.object({
-  title: z.string().trim().min(1).max(120).describe(
-    parameterDescription({ description: '方案标题。' })
-  ),
-  summary: z.string().trim().min(1).max(1000).describe(
-    parameterDescription({ description: '卡片上展示的方案摘要和关键取舍。' })
-  ),
-  document_path: z.string().trim().min(1).max(1200).describe(
-    parameterDescription({
-      description: '已创建的 Markdown 方案文档真实路径；使用产物工具返回的 path。',
-    })
-  ),
+  title: z
+    .string()
+    .trim()
+    .min(1)
+    .max(120)
+    .describe(parameterDescription({ description: '方案标题。' })),
+  summary: z
+    .string()
+    .trim()
+    .min(1)
+    .max(1000)
+    .describe(parameterDescription({ description: '卡片上展示的方案摘要和关键取舍。' })),
+  document_path: z
+    .string()
+    .trim()
+    .min(1)
+    .max(1200)
+    .describe(
+      parameterDescription({
+        description: '已创建的 Markdown 方案文档真实路径；使用产物工具返回的 path。',
+      })
+    ),
 })
 
 const proposalReview = defineVelaTool<z.input<typeof proposalReviewSchema>>({
-  name: 'proposal_review',
+  name: 'proposal:review',
   role: 'control',
   category: 'general',
   summary: '提交 Markdown 方案给用户批准或退回；批准后完成方案并关闭方案模式。',
@@ -88,7 +99,7 @@ const proposalReview = defineVelaTool<z.input<typeof proposalReviewSchema>>({
     '不要用普通确认卡代替此工具，否则方案模式无法完成闭环。',
   ],
   protocol: [
-    '先用 ask_user 收集会改变方案主方向的信息；不影响主方向的细枝末节自行做合理假设。',
+    '先用 interaction:ask_user 收集会改变方案主方向的信息；不影响主方向的细枝末节自行做合理假设。',
     '先创建 .md 文档，再传入产物工具返回的真实 path。',
     '用户退回时按 feedback 修订同一份方案并重新调用；用户批准后当前轮只收尾，不开始执行。',
   ],
@@ -217,6 +228,6 @@ const proposalReview = defineVelaTool<z.input<typeof proposalReviewSchema>>({
 })
 
 export const proposalTools = {
-  get_proposal: getProposal,
-  proposal_review: proposalReview,
+  'proposal:get': getProposal,
+  'proposal:review': proposalReview,
 }

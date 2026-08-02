@@ -20,11 +20,9 @@ import {
   FolderOpenIcon,
   PuzzlePieceIcon,
 } from '@phosphor-icons/react'
-import { isBlank, isEmpty, isPresent, last,Log } from '@velaros-ai/core'
+import { isBlank, isEmpty, isPresent, last, Log } from '@velaros-ai/core'
 import { normalizePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
-import {
-  ReasoningLevelValues,
-} from '@velaros-ai/core/constants/typedFieldAsserts'
+import { ReasoningLevelValues } from '@velaros-ai/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 import type { ChatPromptFeatureId } from '@velaros-ai/core/types'
@@ -49,7 +47,11 @@ import { ImagePreviewDialog } from '@velaros-ai/ui/primitives/overlays/ImagePrev
 import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitives/overlays/Popover'
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
 
-import type { ScheduledTask, ScheduledTaskCreateInput, ScheduledTaskUpdateInput } from '@velaros/ipc'
+import type {
+  ScheduledTask,
+  ScheduledTaskCreateInput,
+  ScheduledTaskUpdateInput,
+} from '@velaros/ipc'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { ChromeBrowserIcon } from '@components/brand'
@@ -60,7 +62,7 @@ import {
   isUnboundSpace,
 } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
-import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useInstalledSkills } from '@hooks/chat/useInstalledSkills'
 import { useImagePreviewDialogMessages } from '@hooks/ui/useImagePreviewDialogMessages'
@@ -122,9 +124,7 @@ export async function buildScheduledTaskAttachmentPayload(
 }
 
 export type ScheduledTaskComposerState =
-  | { mode: 'closed' }
-  | { mode: 'create' }
-  | { mode: 'edit'; task: ScheduledTask }
+  { mode: 'closed' } | { mode: 'create' } | { mode: 'edit'; task: ScheduledTask }
 
 interface ScheduledTaskComposerDialogProps {
   state: ScheduledTaskComposerState
@@ -399,9 +399,7 @@ export function ScheduledTaskComposerBody({
   const planModeActive = promptFeatures.includes('plan')
   const selectedPromptFeatures = useMemo(
     () =>
-      new Set<ConversationPromptFeatureId>(
-        projectPromptFeaturesForConversationUi(promptFeatures)
-      ),
+      new Set<ConversationPromptFeatureId>(projectPromptFeaturesForConversationUi(promptFeatures)),
     [promptFeatures]
   )
   const handleAttachmentLimitViolation = useCallback(
@@ -413,20 +411,15 @@ export function ScheduledTaskComposerBody({
     },
     [globalMessage, t]
   )
-  const {
-    fileInputRef,
-    canAcceptFiles,
-    handleFileSelect,
-    handleRemoveFile,
-    handleSelectFiles,
-  } = useChatInputFileAttachments({
-    files,
-    onFilesChange,
-    filesRef,
-    disabled,
-    closeComposerMenu: () => setComposerMenuOpenState(false),
-    onAttachmentLimitViolation: handleAttachmentLimitViolation,
-  })
+  const { fileInputRef, canAcceptFiles, handleFileSelect, handleRemoveFile, handleSelectFiles } =
+    useChatInputFileAttachments({
+      files,
+      onFilesChange,
+      filesRef,
+      disabled,
+      closeComposerMenu: () => setComposerMenuOpenState(false),
+      onAttachmentLimitViolation: handleAttachmentLimitViolation,
+    })
   const handleHiddenFileInputChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>): void => {
       handleFileSelect(event.target.files)
@@ -496,7 +489,7 @@ export function ScheduledTaskComposerBody({
     setPickingWorkspaceRoot(true)
     setWorkspaceRootError(null)
     try {
-      const selectedPath = Result.unwrap(await rendererIpc.workspace.pickDirectory())
+      const selectedPath = Result.unwrap(await rendererIpc.system.pickDirectory())
       const normalizedPath = selectedPath?.trim()
       if (!normalizedPath) return
       onWorkspaceRootChange(normalizedPath)
@@ -511,270 +504,272 @@ export function ScheduledTaskComposerBody({
 
   return (
     <DesktopConversationComposerPortProvider>
-    <div className={cx('scheduledTaskComposerShell')}>
-      <div className={cx('scheduledTaskComposerMain')}>
-        {!hideTitleInput && (
+      <div className={cx('scheduledTaskComposerShell')}>
+        <div className={cx('scheduledTaskComposerMain')}>
+          {!hideTitleInput && (
+            <div className={cx('formField')}>
+              <Input
+                id={`${idPrefix}-name`}
+                aria-label={t('tasksPage.fieldName')}
+                autoFocus={autoFocusName}
+                value={name}
+                placeholder={t('tasksPage.fieldNamePlaceholder')}
+                disabled={disabled}
+                className={cx('scheduledTaskTitleInput')}
+                onChange={(event) => onNameChange(event.target.value)}
+              />
+            </div>
+          )}
+
           <div className={cx('formField')}>
-            <Input
-              id={`${idPrefix}-name`}
-              aria-label={t('tasksPage.fieldName')}
-              autoFocus={autoFocusName}
-              value={name}
-              placeholder={t('tasksPage.fieldNamePlaceholder')}
+            <Textarea
+              id={`${idPrefix}-prompt`}
+              aria-label={t('tasksPage.fieldPrompt')}
+              value={prompt}
+              rows={10}
               disabled={disabled}
-              className={cx('scheduledTaskTitleInput')}
-              onChange={(event) => onNameChange(event.target.value)}
+              className={cx('scheduledTaskComposerPrompt')}
+              placeholder={t('tasksPage.fieldPromptPlaceholder')}
+              onChange={(event) => onPromptChange(event.target.value)}
+            />
+            <ComposerFilePreview
+              files={files}
+              disabled={disabled}
+              imageOpenPreviewLabel={t('chat.openImagePreview')}
+              removeFileLabel={t('chat.removeFile')}
+              onPreviewImageSubsetIndex={setPreviewOpenIndex}
+              onRemoveFileAtFilesIndex={handleRemoveFile}
             />
           </div>
-        )}
-
-        <div className={cx('formField')}>
-          <Textarea
-            id={`${idPrefix}-prompt`}
-            aria-label={t('tasksPage.fieldPrompt')}
-            value={prompt}
-            rows={10}
-            disabled={disabled}
-            className={cx('scheduledTaskComposerPrompt')}
-            placeholder={t('tasksPage.fieldPromptPlaceholder')}
-            onChange={(event) => onPromptChange(event.target.value)}
-          />
-          <ComposerFilePreview
-            files={files}
-            disabled={disabled}
-            imageOpenPreviewLabel={t('chat.openImagePreview')}
-            removeFileLabel={t('chat.removeFile')}
-            onPreviewImageSubsetIndex={setPreviewOpenIndex}
-            onRemoveFileAtFilesIndex={handleRemoveFile}
-          />
         </div>
-      </div>
 
-      <div className={cx('scheduledTaskComposerToolbar')}>
-        {!!onFilesChange && (
-          <Input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            variant="ghost"
-            size="sm"
-            onChange={handleHiddenFileInputChange}
-            className={cx('scheduledTaskFileInputHidden')}
-            disabled={!canAcceptFiles}
-          />
-        )}
-        <ComposerAddMenu
-          chrome={{
-            disabled,
-            // 宿主 MessageKey（字面量并集）窄于包件契约的 string key：装配边界 cast 对齐。
-            t: t as (key: string, params?: Record<string, string | number>) => string,
-            anchorMenuLabel: t('chat.composerAddMenu'),
-          }}
-          menu={{
-            menuOpen: composerMenuOpen,
-            onMenuOpenChange: setComposerMenuOpenState,
-            activeSubmenuId: composerSubmenuId,
-            onActiveSubmenuChangeFromCascading: handleComposerActiveSubmenuChange,
-            onCloseSubmenus: closeComposerSubmenus,
-          }}
-          attachments={{
-            showAddFilesItem: !!onFilesChange,
-            onSelectFilesClick: handleSelectFiles,
-          }}
-          features={{
-            showSkillsSubmenu: false,
-            showQuickPromptsSubmenu: false,
-            showRenderingSubmenu: false,
-            showPluginsSubmenu: false,
-            canTogglePlanFeature: true,
-            planModeActive,
-            updatePlanMode,
-            canToggleProposalFeature: false,
-            proposalModeActive: false,
-            updateProposalMode: noopScheduledTaskComposerMenuAction,
-            canToggleGoalMode: true,
-            goalModeActive: goalMode,
-            updateGoalMode: onGoalModeChange,
-            availableSkills: EmptyScheduledTaskSkillItems,
-            quickPrompts: EmptyScheduledTaskQuickPrompts,
-            renderingOptions: EmptyScheduledTaskPluginOptions,
-            pluginOptions: EmptyScheduledTaskPluginOptions,
-            selectedPromptFeatures,
-            updatePromptFeatureGroup: noopScheduledTaskComposerMenuAction,
-            selectedSkillIdSet: EmptyScheduledTaskSelectedSkillIds,
-            updateSelectedSkill: noopScheduledTaskComposerMenuAction,
-            handleSelectQuickPrompt: noopScheduledTaskComposerMenuAction,
-          }}
-        />
-
-        <Popover open={spaceMenuOpen} onOpenChange={setSpaceMenuOpen}>
-          <PopoverAnchor asChild>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={disabled}
-              className={cx('scheduledTaskToolbarButton')}
-              onClick={() => setSpaceMenuOpen((open) => !open)}
-            >
-              <WorkspaceSpaceIcon space={space} size={16} />
-              <span>{getSpaceLabel(space, t)}</span>
-              <CaretDownIcon size={12} />
-            </Button>
-          </PopoverAnchor>
-          <PopoverContent
-            align="start"
-            sideOffset={8}
-            widthStrategy="content"
-            className={cx('scheduledTaskToolbarPopover')}
-          >
-            <div className={cx('scheduledTaskToolbarMenu')}>
-              <span className={cx('scheduledTaskPopoverLabel')}>{t('tasksPage.fieldSpace')}</span>
-              {WorkspaceSpaceOptions.map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  className={cx(
-                    'scheduledTaskToolbarMenuItem',
-                    option === space && 'scheduledTaskToolbarMenuItemActive'
-                  )}
-                  onClick={() => {
-                    onSpaceChange(option)
-                    setSpaceMenuOpen(false)
-                  }}
-                >
-                  <WorkspaceSpaceIcon space={option} size={16} />
-                  <span>{getSpaceLabel(option, t)}</span>
-                </button>
-              ))}
-            </div>
-          </PopoverContent>
-        </Popover>
-
-        {isRootBoundSpace(space) && (
-          <>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={disabled || pickingWorkspaceRoot}
-              className={cx(
-                'scheduledTaskToolbarButton',
-                isBlank(workspaceRoot.trim()) && 'scheduledTaskToolbarPlaceholder'
-              )}
-              onClick={() => void handlePickWorkspaceRoot()}
-            >
-              <FolderOpenIcon size={16} />
-              <span>{getProjectTargetLabel(workspaceRoot, t)}</span>
-            </Button>
-            {isPresent(workspaceRootError) && (
-              <span className={cx('rruleHint', 'rruleHintWarning')}>{workspaceRootError}</span>
-            )}
-          </>
-        )}
-
-        {isSiteBoundSpace(space) && (
-          <label className={cx('scheduledTaskToolbarUrlField')} htmlFor={browserUrlInputId}>
-            <ChromeBrowserIcon size={16} />
+        <div className={cx('scheduledTaskComposerToolbar')}>
+          {!!onFilesChange && (
             <Input
-              id={browserUrlInputId}
-              value={browserUrl}
-              disabled={disabled}
-              className={cx('scheduledTaskToolbarUrlInput')}
-              placeholder={t('tasksPage.fieldBrowserUrlPlaceholder')}
-              onChange={(event) => onBrowserUrlChange(event.target.value)}
-            />
-          </label>
-        )}
-
-        <Popover open={scheduleMenuOpen} onOpenChange={setScheduleMenuOpen}>
-          <PopoverAnchor asChild>
-            <Button
+              ref={fileInputRef}
+              type="file"
+              multiple
               variant="ghost"
               size="sm"
-              disabled={disabled}
-              className={cx('scheduledTaskToolbarButton')}
-              onClick={() => setScheduleMenuOpen((open) => !open)}
-            >
-              <CalendarCheckIcon size={16} />
-              <span>{formatScheduleToolbarLabel(draft, t)}</span>
-              <CaretDownIcon size={12} />
-            </Button>
-          </PopoverAnchor>
-          <PopoverContent
-            align="start"
-            side="top"
-            sideOffset={8}
-            widthStrategy="content"
-            className={cx('scheduledTaskToolbarPopover', 'scheduledTaskSchedulePopover')}
-          >
-            <span className={cx('scheduledTaskPopoverLabel')}>{t('tasksPage.fieldSchedule')}</span>
-            <ScheduleDraftFields
-              draft={draft}
-              onChange={onDraftChange}
-              idPrefix={idPrefix}
-              disabled={disabled}
-              initialNlInput={initialNlInput}
+              onChange={handleHiddenFileInputChange}
+              className={cx('scheduledTaskFileInputHidden')}
+              disabled={!canAcceptFiles}
             />
-          </PopoverContent>
-        </Popover>
-
-        <div className={cx('scheduledTaskModelControl')}>
-          <ComposerModelRunSelector
-            t={t as (key: string, params?: Record<string, string | number>) => string}
-            modelSelector={modelControls.modelSelector}
-            thinkingDepth={modelControls.thinkingDepth}
+          )}
+          <ComposerAddMenu
+            chrome={{
+              disabled,
+              // 宿主 MessageKey（字面量并集）窄于包件契约的 string key：装配边界 cast 对齐。
+              t: t as (key: string, params?: Record<string, string | number>) => string,
+              anchorMenuLabel: t('chat.composerAddMenu'),
+            }}
+            menu={{
+              menuOpen: composerMenuOpen,
+              onMenuOpenChange: setComposerMenuOpenState,
+              activeSubmenuId: composerSubmenuId,
+              onActiveSubmenuChangeFromCascading: handleComposerActiveSubmenuChange,
+              onCloseSubmenus: closeComposerSubmenus,
+            }}
+            attachments={{
+              showAddFilesItem: !!onFilesChange,
+              onSelectFilesClick: handleSelectFiles,
+            }}
+            features={{
+              showSkillsSubmenu: false,
+              showQuickPromptsSubmenu: false,
+              showRenderingSubmenu: false,
+              showPluginsSubmenu: false,
+              canTogglePlanFeature: true,
+              planModeActive,
+              updatePlanMode,
+              canToggleProposalFeature: false,
+              proposalModeActive: false,
+              updateProposalMode: noopScheduledTaskComposerMenuAction,
+              canToggleGoalMode: true,
+              goalModeActive: goalMode,
+              updateGoalMode: onGoalModeChange,
+              availableSkills: EmptyScheduledTaskSkillItems,
+              quickPrompts: EmptyScheduledTaskQuickPrompts,
+              renderingOptions: EmptyScheduledTaskPluginOptions,
+              pluginOptions: EmptyScheduledTaskPluginOptions,
+              selectedPromptFeatures,
+              updatePromptFeatureGroup: noopScheduledTaskComposerMenuAction,
+              selectedSkillIdSet: EmptyScheduledTaskSelectedSkillIds,
+              updateSelectedSkill: noopScheduledTaskComposerMenuAction,
+              handleSelectQuickPrompt: noopScheduledTaskComposerMenuAction,
+            }}
           />
-        </div>
 
-        <Popover open={skillMenuOpen} onOpenChange={setSkillMenuOpen}>
-          <PopoverAnchor asChild>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              disabled={disabled}
-              className={cx('scheduledTaskToolbarIconButton')}
-              title={t('tasksPage.importPromptFromSkill')}
-              onClick={() => setSkillMenuOpen((open) => !open)}
+          <Popover open={spaceMenuOpen} onOpenChange={setSpaceMenuOpen}>
+            <PopoverAnchor asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={disabled}
+                className={cx('scheduledTaskToolbarButton')}
+                onClick={() => setSpaceMenuOpen((open) => !open)}
+              >
+                <WorkspaceSpaceIcon space={space} size={16} />
+                <span>{getSpaceLabel(space, t)}</span>
+                <CaretDownIcon size={12} />
+              </Button>
+            </PopoverAnchor>
+            <PopoverContent
+              align="start"
+              sideOffset={8}
+              widthStrategy="content"
+              className={cx('scheduledTaskToolbarPopover')}
             >
-              <PuzzlePieceIcon size={16} />
-            </Button>
-          </PopoverAnchor>
-          <PopoverContent
-            align="end"
-            sideOffset={8}
-            widthStrategy="content"
-            className={cx('scheduledTaskToolbarPopover', 'skillImportPopover')}
-          >
-            {isEmpty(installedSkills) ? (
-              <div className={cx('skillImportEmpty')}>{t('tasksPage.skillImportEmpty')}</div>
-            ) : (
-              <div className={cx('skillImportList')}>
-                {installedSkills.map((skill) => (
+              <div className={cx('scheduledTaskToolbarMenu')}>
+                <span className={cx('scheduledTaskPopoverLabel')}>{t('tasksPage.fieldSpace')}</span>
+                {WorkspaceSpaceOptions.map((option) => (
                   <button
-                    key={skill.id}
+                    key={option}
                     type="button"
-                    className={cx('skillImportItem')}
-                    onClick={() => void handleImportSkillPrompt(skill.id)}
-                  >
-                    <span className={cx('skillImportName')}>{skill.name}</span>
-                    {!isBlank(skill.description) && (
-                      <span className={cx('skillImportDescription')}>{skill.description}</span>
+                    className={cx(
+                      'scheduledTaskToolbarMenuItem',
+                      option === space && 'scheduledTaskToolbarMenuItemActive'
                     )}
+                    onClick={() => {
+                      onSpaceChange(option)
+                      setSpaceMenuOpen(false)
+                    }}
+                  >
+                    <WorkspaceSpaceIcon space={option} size={16} />
+                    <span>{getSpaceLabel(option, t)}</span>
                   </button>
                 ))}
               </div>
-            )}
-          </PopoverContent>
-        </Popover>
+            </PopoverContent>
+          </Popover>
 
-        {!!actions && <div className={cx('scheduledTaskComposerActions')}>{actions}</div>}
+          {isRootBoundSpace(space) && (
+            <>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={disabled || pickingWorkspaceRoot}
+                className={cx(
+                  'scheduledTaskToolbarButton',
+                  isBlank(workspaceRoot.trim()) && 'scheduledTaskToolbarPlaceholder'
+                )}
+                onClick={() => void handlePickWorkspaceRoot()}
+              >
+                <FolderOpenIcon size={16} />
+                <span>{getProjectTargetLabel(workspaceRoot, t)}</span>
+              </Button>
+              {isPresent(workspaceRootError) && (
+                <span className={cx('rruleHint', 'rruleHintWarning')}>{workspaceRootError}</span>
+              )}
+            </>
+          )}
+
+          {isSiteBoundSpace(space) && (
+            <label className={cx('scheduledTaskToolbarUrlField')} htmlFor={browserUrlInputId}>
+              <ChromeBrowserIcon size={16} />
+              <Input
+                id={browserUrlInputId}
+                value={browserUrl}
+                disabled={disabled}
+                className={cx('scheduledTaskToolbarUrlInput')}
+                placeholder={t('tasksPage.fieldBrowserUrlPlaceholder')}
+                onChange={(event) => onBrowserUrlChange(event.target.value)}
+              />
+            </label>
+          )}
+
+          <Popover open={scheduleMenuOpen} onOpenChange={setScheduleMenuOpen}>
+            <PopoverAnchor asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={disabled}
+                className={cx('scheduledTaskToolbarButton')}
+                onClick={() => setScheduleMenuOpen((open) => !open)}
+              >
+                <CalendarCheckIcon size={16} />
+                <span>{formatScheduleToolbarLabel(draft, t)}</span>
+                <CaretDownIcon size={12} />
+              </Button>
+            </PopoverAnchor>
+            <PopoverContent
+              align="start"
+              side="top"
+              sideOffset={8}
+              widthStrategy="content"
+              className={cx('scheduledTaskToolbarPopover', 'scheduledTaskSchedulePopover')}
+            >
+              <span className={cx('scheduledTaskPopoverLabel')}>
+                {t('tasksPage.fieldSchedule')}
+              </span>
+              <ScheduleDraftFields
+                draft={draft}
+                onChange={onDraftChange}
+                idPrefix={idPrefix}
+                disabled={disabled}
+                initialNlInput={initialNlInput}
+              />
+            </PopoverContent>
+          </Popover>
+
+          <div className={cx('scheduledTaskModelControl')}>
+            <ComposerModelRunSelector
+              t={t as (key: string, params?: Record<string, string | number>) => string}
+              modelSelector={modelControls.modelSelector}
+              thinkingDepth={modelControls.thinkingDepth}
+            />
+          </div>
+
+          <Popover open={skillMenuOpen} onOpenChange={setSkillMenuOpen}>
+            <PopoverAnchor asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                disabled={disabled}
+                className={cx('scheduledTaskToolbarIconButton')}
+                title={t('tasksPage.importPromptFromSkill')}
+                onClick={() => setSkillMenuOpen((open) => !open)}
+              >
+                <PuzzlePieceIcon size={16} />
+              </Button>
+            </PopoverAnchor>
+            <PopoverContent
+              align="end"
+              sideOffset={8}
+              widthStrategy="content"
+              className={cx('scheduledTaskToolbarPopover', 'skillImportPopover')}
+            >
+              {isEmpty(installedSkills) ? (
+                <div className={cx('skillImportEmpty')}>{t('tasksPage.skillImportEmpty')}</div>
+              ) : (
+                <div className={cx('skillImportList')}>
+                  {installedSkills.map((skill) => (
+                    <button
+                      key={skill.id}
+                      type="button"
+                      className={cx('skillImportItem')}
+                      onClick={() => void handleImportSkillPrompt(skill.id)}
+                    >
+                      <span className={cx('skillImportName')}>{skill.name}</span>
+                      {!isBlank(skill.description) && (
+                        <span className={cx('skillImportDescription')}>{skill.description}</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </PopoverContent>
+          </Popover>
+
+          {!!actions && <div className={cx('scheduledTaskComposerActions')}>{actions}</div>}
+        </div>
+        <ImagePreviewDialog
+          items={previewItems}
+          openIndex={previewOpenIndex}
+          onOpenIndexChange={setPreviewOpenIndex}
+          messages={imagePreviewMessages}
+        />
       </div>
-      <ImagePreviewDialog
-        items={previewItems}
-        openIndex={previewOpenIndex}
-        onOpenIndexChange={setPreviewOpenIndex}
-        messages={imagePreviewMessages}
-      />
-    </div>
     </DesktopConversationComposerPortProvider>
   )
 }
@@ -811,7 +806,7 @@ function useScheduledTaskModelControls({
   const { t } = useI18n()
   const { updateManagedModelTier } = useCloudAccount()
   const { config, isSaving } = useChatConfig()
-  const { modelProvider } = useSystemConfig()
+  const { modelProvider } = useAppConfig()
   const managedModel = useCloudManagedModelConfig()
   const providerModelOptions = useMemo(
     () =>
@@ -860,8 +855,7 @@ function useScheduledTaskModelControls({
       disabled: disabled || isSaving,
       onChange: (nextProvider, nextModel) => {
         const provider = nextProvider as ChatProviderId
-        const tier =
-          provider === 'velar' ? parseVelarManagedTierOptionValue(nextModel) : undefined
+        const tier = provider === 'velar' ? parseVelarManagedTierOptionValue(nextModel) : undefined
         if (tier && managedModel) {
           onModelSelectionChange(provider, managedModel.defaultModel)
           void updateManagedModelTier(tier).catch((error) => {
@@ -912,10 +906,7 @@ function inferTaskSpace(task: LooseOptional<ScheduledTask>): WorkspaceSpaceKind 
 }
 
 // 任务页的空间措辞变体按绑定语义查表（宪章 §2），不再按枚举硬分派。
-function getSpaceLabel(
-  space: WorkspaceSpaceKind,
-  t: (key: any) => string
-): string {
+function getSpaceLabel(space: WorkspaceSpaceKind, t: (key: any) => string): string {
   switch (getWorkspaceSpaceBinding(space)) {
     case 'site':
       return t('tasksPage.spaceBrowser')
@@ -931,10 +922,7 @@ function getProjectTargetLabel(workspaceRoot: string, t: (key: any) => string): 
   return getPathBasename(workspaceRoot) || t('tasksPage.fieldWorkspaceRootPlaceholder')
 }
 
-function formatScheduleToolbarLabel(
-  draft: ScheduleFormDraft,
-  t: (key: any) => string
-): string {
+function formatScheduleToolbarLabel(draft: ScheduleFormDraft, t: (key: any) => string): string {
   if (draft.kind === 'interval')
     return `${t('tasksPage.scheduleInterval')} ${draft.intervalMinutes}${t(
       'tasksPage.intervalUnitMinutes'

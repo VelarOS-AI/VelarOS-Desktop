@@ -261,10 +261,10 @@ const VelarosCodeStyleRuntimeRoots: readonly string[] = [
   'packages/cli/src/',
   'packages/core/src/',
   'packages/model-runtime/src/',
-  'packages/office-tools/src/',
-  'packages/system-tools/src/',
+  'packages/office/src/',
+  'packages/system/src/',
   'packages/ui/src/',
-  'packages/workspace/src/',
+  'packages/project/src/',
 ]
 
 /** 前端渲染层根。某些约束（如显式强转风格）只在 frontend 生效。 */

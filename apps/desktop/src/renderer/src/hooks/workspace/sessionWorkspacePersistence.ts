@@ -4,7 +4,7 @@
  * - `persistedWorkspace`：本地存储中的规范化快照与读写。
  * - `sessionSync`：将主进程概览投影回磁盘并派发工作区变更事件。
  */
-export type { SessionWorkspaceHydrationApi } from './sessionWorkspace/hydration'
+export type { DesktopSpaceHydrationApi } from './sessionWorkspace/hydration'
 export { ensureSessionWorkspaceHydrated } from './sessionWorkspace/hydration'
 export type { PersistedSessionWorkspace } from './sessionWorkspace/persistedWorkspace'
 export {

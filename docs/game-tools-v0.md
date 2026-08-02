@@ -1,4 +1,4 @@
-# game_* 工具族规格 v0
+# game:* 工具族规格 v0
 
 > **状态：v0 已实现（2026-07-30），后续实现者仍有裁量权。** 本文是方向参考,不是命令。
 > **实现者能动性 mandate**:实现者的一手判断高于本方案。觉得别扭就按自己思路改,
@@ -7,7 +7,7 @@
 > **上游主文档**:[game-engine-phase1-blueprint.md](./game-engine-phase1-blueprint.md)——第三产品第一阶段
 > 交接主文档(定位/定案清单/包簇架构/空间接入清单/实施序)。本文只管**工具族与观测源**这一层。
 > 平级配套:[game-scene-manifest-v0.md](./game-scene-manifest-v0.md)(场景清单格式;
-> `game_scene_edit` 是该清单的唯一写路径)。
+> `game:scene_edit` 是该清单的唯一写路径)。
 
 ## 0. 前置:已拍板的定案(不得改动)
 
@@ -15,10 +15,12 @@
 2. **第一阶段全线 web-only**;2D 首发 **Phaser 4**;3D 押注 Babylon(仅锁选型,不进第一阶段)。
 3. **形态**:第一阶段不做独立宿主 app;Desktop 第四空间 `game`(binding='root'),
    中央舞台 = webview 跑游戏 dev server,右侧复用 Desktop 现成富聊天;能力域进 Platform 仓包簇。
-4. **包簇**:`@velaros-ai/game-core`(域模型+清单 schema+契约,零渲染依赖)/ `game-runtime`(Phaser 4 投影+
-   dev server 集成+debug overlay)/ **`game-tools`(本文的六件套)** / `game-composition`(装配门面,对外唯一入口)。
-5. **v0 六件套**:`game_scene_edit` / `game_run` / `game_stop` / `game_screenshot` /
-   `game_query_state` / `game_input`。V0 已决定**不**增加 `game_assert`，也不向 query 塞 assert 分支；
+4. **能力包**:`@velaros-ai/game/contracts`(跨运行时身份与窄契约)/ `game-core`(域模型+清单 schema,
+   零渲染依赖)/ `game-runtime`(Phaser 4 投影+dev server 集成+debug overlay)/
+   **`game-tools`(本文的六件套)**；宿主按需从 `game-composition/mod` 与
+   `game-composition/turn-context` 装配，渲染器不得经 composition 取契约。
+5. **v0 六件套**:`game:scene_edit` / `game:run` / `game:stop` / `game:screenshot` /
+   `game:query_state` / `game:input`。V0 已决定**不**增加 `game:assert`，也不向 query 塞 assert 分支；
    调用方和 journey 电池直接断结构化 query 结果（§3）。
 6. **turn-context 三源**:`game.runtime-errors` / `game.selection` / `game.scene-state`(§4)。
 7. **debug 叠加层做进 game-runtime 包**(dev 模式自带 overlay:碰撞体/实体边界/日志/点选实体上报 selection),
@@ -36,7 +38,7 @@
 
 先读:`docs/agent-execution-hardening.md`(§1 八条宽容铁律、§2 单源契约与"别再复制"清单、
 §5 坑清单)与 `docs/tool-result-truncation-root-cure.md`(预算体系与失败分类铁律)。
-本文承接其中对 game_* 的强约束:
+本文承接其中对 game:* 的强约束:
 
 - **参数一律用 ForgivingSchema 原语拼**(`../VelarOS-Platform/packages/core/src/utils/ForgivingSchema.ts`:
   `clampedInt` / `withDefaultNote` / `preferFirst` / `emptyIsNoop` / `inferActionFromFields` /
@@ -47,13 +49,13 @@
 - **`z.toJSONSchema` 遇带 transform 的 schema 必须传 `{ io: 'input' }`**,否则工具**静默退化成零参数兜底**
   (hardening §5 坑清单第一条,已真实踩过)。
 - **完成态引用一律幂等**:指向"已经是目标状态"的操作是确认收尾不是错误
-  (`game_stop` 停已停的、`game_run` 跑已跑的同场景)。
+  (`game:stop` 停已停的、`game:run` 跑已跑的同场景)。
 - **截断 ≠ 失败**:失败分类器只认 error-text / `^Error:` / `command not found` / `"success":false`。
   新加截断类标记**不得**进失败分类,也不得喂给 `game.runtime-errors` 源——否则复现
   "系统自我攻击"(把裁剪造成的补查指控成模型空转)。
 - **裁剪必须带可用的续读通道**:加 `truncated` 标记前先确认该工具真的接受 `offset`。
 - **静默否决模型显式意图 = bug**:模型要 `limit:200` 就不许中游砍到 50。
-- **单源不复制**:凡 game_* 与 browser 能力包功能重叠处(截图/输入/console/网络/性能),
+- **单源不复制**:凡 game:* 与 browser 能力包功能重叠处(截图/输入/console/网络/性能),
   **只许转发不许再实现一份**(§5)。hardening §2 那张表里每一行都是"看着一样就复制、后来各改各的"的墓碑。
 
 **工具描述符是强约束形状**:`ToolContractDescriptionSpec`
@@ -65,9 +67,9 @@ runtime，也不得反向 import Desktop 的 `defineVelaTool`**；它应像 brow
 装配层只消费同一个工具对象。现成范本改看
 `../VelarOS-Platform/packages/browser/src/tools/Types.ts` 的 `defineBrowserTool`；Desktop
 `defineVelaTool` 只作为宿主侧描述字段完整性的对照。
-`forbidden` 不是摆设——它是防止模型拿 game_run 当通用命令执行器的第一道语义门。
+`forbidden` 不是摆设——它是防止模型拿 game:run 当通用命令执行器的第一道语义门。
 
-**命名**:官方裸名 `game_*`(bundled-official 保留裸名;外部 mod 必须 `modId_` 前缀,
+**命名**:官方裸名 `game:*`(bundled-official 保留裸名;外部 mod 必须 `modId_` 前缀,
 见 `docs/mod-architecture-blueprint.md` 的工具命名裁决)。只有下划线合法,注册期全局唯一性校验。
 
 ## 2. 六件套逐个规格
@@ -77,11 +79,11 @@ runtime，也不得反向 import Desktop 的 `defineVelaTool`**；它应像 brow
 - 所有工具的运行前提由 `isAvailable` 门控(`hideWhenUnavailable`),门控条件 = 当前会话工作区根下存在
   `game.project.json`。没有游戏工程时整族不进运行态目录——模型看不见,不会空转撞错
   (照 `apps/desktop/src/main/tools/ToolCollections.ts` 对 computer-control 的 gate 写法)。
-- 所有需要"游戏正在跑"的工具,在未跑时**失败并明确指路**(「先 `game_run`」),不许静默返回空。
+- 所有需要"游戏正在跑"的工具,在未跑时**失败并明确指路**(「先 `game:run`」),不许静默返回空。
 - 发生输入归一化的结果带 `appliedAdjustments?: AppliedAdjustment[]`(铁律⑧)；没有调整的运行态结果
   不制造空字段。
 
-### 2.1 `game_scene_edit` — 清单的唯一写路径
+### 2.1 `game:scene_edit` — 清单的唯一写路径
 
 **意图**:用**语义补丁**改场景/prefab/工程/资产清单。不是文本编辑,不是整文件覆盖。
 
@@ -175,7 +177,7 @@ runtime，也不得反向 import Desktop 的 `defineVelaTool`**；它应像 brow
 > 判据就失去意义——它依赖 `diagnosisAtLoad` 忠实快照编辑前的拓扑（P1，见下方新版论证）。
 > 这与第九轮③修 `documents` / `serializeWorkspace` 两处键法不同是同一条纪律。
 
-**I4 · 一次编辑只为它自己造成的破损负责（`GameManifestWorkspaceEditor.acceptDiagnosis`）**
+**I4 · 一次编辑只为它自己造成的破损负责（`GameManifestProjectEditor.acceptDiagnosis`）**
 
 > 装载完成那一刻就已经成立的整体诊断，**永不阻断**这次编辑（随 `warnings` 原文送达）；
 > 只有**本次编辑新引入**的诊断才 fail-fast（零文件落盘）。
@@ -186,19 +188,19 @@ runtime，也不得反向 import Desktop 的 `defineVelaTool`**；它应像 brow
 **病灶**：整体校验（`new GameManifestResolver(sourceSet(...)).validate()`）是一条**后置条件**，
 而后置条件对「它在编辑之前就已经为假」这件事无能为力——它只会把「工程某处坏了」放大成
 「所有编辑都做不了」。恢复逻辑被放在这个致命点的**下游**，所以装载期做多少降级都救不回来。
-第十轮实测（终端 in-process 驱动真实 `GameManifestWorkspaceEditor`，每种状态都扫六个 target）：
+第十轮实测（终端 in-process 驱动真实 `GameManifestProjectEditor`，每种状态都扫六个 target）：
 
-| 一次 `ws_edit` 就能造出的状态 | 第九轮 | 第十轮 |
-| --- | --- | --- |
-| 两节点继承环 / 场景自环 / prefab 环 | 6/6 target 抛「继承成环」，**无 hint 无文件路径** | 全通过，环随 warning 报出并点名 `set_extends` |
-| 继承深度超过 4 | 6/6 抛 | 全通过 |
-| 两条路径同一个 scene / prefab id | 6/6 抛「scene id 重复：a」，**点不出是哪两份文件** | 无关 target 全通过、诊断点名两份载体路径；**触碰那个 id 本身失败**并列出两条路径（第十一轮修实：第十轮这一格退化成了按数组顺序静默挑一份写） |
-| `scenes:[p, p]`（同一路径声明两遍） | 6/6 抛同上 | 解析期去重并留痕 |
-| 已声明的场景 / 资产清单是坏 JSON | 6/6 抛 | 全通过；那份文件被排除在本次编辑之外，**一个字节都不动** |
-| 一条路径同时是场景与资产清单 | 6/6 抛 | 全通过；冲突路径本次不写盘（`skipped write` 行，第十一轮补上「本次对它的改动没有落盘」这半句） |
-| 一份场景被同时声明成 prefab | 6/6 抛（`activateDeclaredPrefabs` 里重解） | 全通过。**同形的中立文件（两套解析器都读得懂）第十轮仍 6/6 抛**——装载与收尾两套拓扑，第十一轮 P1 修 |
-| entryScene / extends / asset 引用悬空 | 6/6 抛 | 全通过 |
-| 以上全部同时发生 | 6/6 抛 | 全通过，语义操作全额修复，内容零丢失（第十一轮把「工程清单自指」也并进这一格，十步旅程实跑） |
+| 一次 `project:edit` 就能造出的状态    | 第九轮                                             | 第十轮                                                                                                                                       |
+| ------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| 两节点继承环 / 场景自环 / prefab 环   | 6/6 target 抛「继承成环」，**无 hint 无文件路径**  | 全通过，环随 warning 报出并点名 `set_extends`                                                                                                |
+| 继承深度超过 4                        | 6/6 抛                                             | 全通过                                                                                                                                       |
+| 两条路径同一个 scene / prefab id      | 6/6 抛「scene id 重复：a」，**点不出是哪两份文件** | 无关 target 全通过、诊断点名两份载体路径；**触碰那个 id 本身失败**并列出两条路径（第十一轮修实：第十轮这一格退化成了按数组顺序静默挑一份写） |
+| `scenes:[p, p]`（同一路径声明两遍）   | 6/6 抛同上                                         | 解析期去重并留痕                                                                                                                             |
+| 已声明的场景 / 资产清单是坏 JSON      | 6/6 抛                                             | 全通过；那份文件被排除在本次编辑之外，**一个字节都不动**                                                                                     |
+| 一条路径同时是场景与资产清单          | 6/6 抛                                             | 全通过；冲突路径本次不写盘（`skipped write` 行，第十一轮补上「本次对它的改动没有落盘」这半句）                                               |
+| 一份场景被同时声明成 prefab           | 6/6 抛（`activateDeclaredPrefabs` 里重解）         | 全通过。**同形的中立文件（两套解析器都读得懂）第十轮仍 6/6 抛**——装载与收尾两套拓扑，第十一轮 P1 修                                          |
+| entryScene / extends / asset 引用悬空 | 6/6 抛                                             | 全通过                                                                                                                                       |
+| 以上全部同时发生                      | 6/6 抛                                             | 全通过，语义操作全额修复，内容零丢失（第十一轮把「工程清单自指」也并进这一格，十步旅程实跑）                                                 |
 
 **为什么这一版不会再出第三个 brick**（第十一轮重写）——先说清**上一版差在哪**，再给新论证。
 
@@ -246,7 +248,7 @@ L 是**可维护的**，因为它只有一条会被破坏的方式：装载期�
    文件、逐条列出问题，并说明这是唯一无法降级的一份。理由不是懒得做，而是：拓扑的唯一来源坏了
    就没有「工程」可以 target，而拿自举基线顶上等于**抹掉用户的配置**。它也**不是「产品造得出、
    自己修不了」**——编辑器写盘前一定先解析过自己要写的文本，所以它造不出一份读不回来的工程清单；
-   能造出这个状态的只有 `ws_edit`，而 `ws_edit` 也能改回去。
+   能造出这个状态的只有 `project:edit`，而 `project:edit` 也能改回去。
 2. **触碰坏在那一点上的那个 target 本身，仍然当场抛**：一个 id 有两份载体（`resolveTarget`，
    点名全部载体路径）、资产清单这次读不出来（`requireReadableAssets`）、场景 / prefab 这次读不出来
    （采纳时重解，抛同一条解析错）。这三档**不是 brick**：它们有名有姓、给出出路，而
@@ -283,7 +285,7 @@ L 是**可维护的**，因为它只有一条会被破坏的方式：装载期�
 **`set_extends`：闭集必须写得了它自己读得懂的每一处拓扑**。闭集原来的九个动作能写实体、组件、
 资产、工程拓扑，唯独 `scene.extends` / `prefab.extends` 一个都写不了——而清单**读**它、
 解析器**按它**建继承链、`rename_entity` 还**沿着它**改引用。净效果是产品自己造得出、自己修不了：
-一次 `ws_edit` 写出的继承环，用语义 API 解不开。第六轮否决 `create_scene` 的理由在这里不成立
+一次 `project:edit` 写出的继承环，用语义 API 解不开。第六轮否决 `create_scene` 的理由在这里不成立
 （那条是「`set_` 本来就读作 upsert，不该逼模型记仪式」，而这里根本没有任何动作可用）。
 一个动作覆盖两个命名空间（与 `set_component` 的 scene / prefab 二相同形），裸 slug 按 target
 补前缀。它**不查环、不查目标存不存在**——那两件事归 I4 统一归因，在这里再补前置谓词就又回到
@@ -333,12 +335,12 @@ L 是**可维护的**，因为它只有一条会被破坏的方式：装载期�
   所以它作为药方是可执行的。
 - **`entity.parent` 没有就地写路径**：闭集能写 `entity.id` / `from` / `components`，而
   `parent` 是解析器**读**的字段（`assertAcyclicParents` / `camera.target` 校验都沿着它）。
-  一次 `ws_edit` 写出的 parent 自环，闭集只能靠 `remove_entity` + `set_entity` 整条重建实体来解。
+  一次 `project:edit` 写出的 parent 自环，闭集只能靠 `remove_entity` + `set_entity` 整条重建实体来解。
   这与第十轮补 `set_extends` 的判据同形（「闭集必须写得了它自己读得懂的每一处拓扑」），
   但它**不构成 brick**：重建是一条真出路（本轮组合地狱旅程实跑过），也不影响任何别的 target。
   登记为裁量点，真机窗口后再定要不要给 `set_entity` 开 `parent` 这一格。
 
-**I1 · 禁静默摘除（`GameManifestWorkspaceEditor.assertNoSilentUndeclare`）**
+**I1 · 禁静默摘除（`GameManifestProjectEditor.assertNoSilentUndeclare`）**
 
 > 装载时 `game.project.json` 声明过的每一条路径，编辑后要么仍被声明，要么那份文件在磁盘上
 > 是空壳（canonical 形态 == 自举基线）。
@@ -347,11 +349,11 @@ L 是**可维护的**，因为它只有一条会被破坏的方式：装载期�
 发生两件事：一条声明消失（有内容的文档被孤立）＋ 一条新声明出现（自举一份空的诱饵）。
 前三轮的守卫全加在「创建」那一半，于是三格全漏：
 
-| 实测复现 | 第七轮 | 第八轮 |
-| --- | --- | --- |
+| 实测复现                                                                       | 第七轮                                                            | 第八轮                                                |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------- | ----------------------------------------------------- |
 | `scenes:[…,'scenes/levl1.scene.json']`（basename 打错一字母，派生出另一个 id） | `ok:true`，3 个实体的场景被摘出声明，落一份空 `levl1`，零 warning | **失败**，点名 `scenes/level1.scene.json`，零文件落盘 |
-| `assets:'data/assets.json'`（目录写错一格） | `ok:true`，2 条资产整体消失 | **失败**，点名 `assets/assets.json` |
-| `set_project({prefabs:[…]})` 漏一条（`activateDeclaredPrefabs` 孪生站点） | 同上 | **失败**，点名那份 prefab |
+| `assets:'data/assets.json'`（目录写错一格）                                    | `ok:true`，2 条资产整体消失                                       | **失败**，点名 `assets/assets.json`                   |
+| `set_project({prefabs:[…]})` 漏一条（`activateDeclaredPrefabs` 孪生站点）      | 同上                                                              | **失败**，点名那份 prefab                             |
 
 判据落在**转移**上，所以三格是同一条规则：它们都只是「`game.project.json` 里的一条路径」，
 与 id 能不能派生无关——**资产清单根本没有稳定 id，创建侧的守卫结构上够不着它**，这就是
@@ -393,9 +395,9 @@ target 确实被建了出来）里后续操作落空时，报错正文附上一�
 > 编辑器创建一份新清单，当且仅当工程内没有任何文件已经携带这个 `(kind, id)`；已经有了就
 > **采纳它**（登记进 `project`），不另起一份。
 
-第七轮的门只查**已声明并装载**的场景，而文档明确保留「模型用 `ws_edit` 直接写 `.scene.json`」
+第七轮的门只查**已声明并装载**的场景，而文档明确保留「模型用 `project:edit` 直接写 `.scene.json`」
 这条路（本文 §2.1「不要做的事」）。真机：手写 `levels/main.scene.json`（id=main、两个实体）→
-`game_scene_edit(target='scene:main')` → `ok:true`，落一份新的空 `scenes/main.scene.json`，
+`game:scene_edit(target='scene:main')` → `ok:true`，落一份新的空 `scenes/main.scene.json`，
 手写那份连同实体被跳过，全程无提示，磁盘上从此两份 id=main。
 
 修法不是「收窄手写支持面」也不是「报错」，而是**把扫描面对齐到模型能写的地方**：
@@ -416,9 +418,9 @@ target 确实被建了出来）里后续操作落空时，报错正文附上一�
 **强制时机的准确口径（第九轮修实：原「下一次触碰该 id 会被当面报出」是一句空头承诺）**：
 I3 在**编辑器要采纳或要创建一份清单的那一刻**强制——那一刻，且只有那一刻，会扫工程目录。
 编辑一份**已经被声明**的清单短路在 `loadedManifestEntry`，一次盘都不走（`manifestScans === 0`
-有单测锁），所以 `ws_edit` 事后手写出的第二份**在那条路径上发现不了**：实测
+有单测锁），所以 `project:edit` 事后手写出的第二份**在那条路径上发现不了**：实测
 `project.scenes` 已声明 `scenes/main.scene.json` 而 `levels/main.scene.json` 也自称 `id: main`
-时，`game_scene_edit(target='scene:main', [set_entity x])` 回 `ok:true`、`manifestScans=0`、
+时，`game:scene_edit(target='scene:main', [set_entity x])` 回 `ok:true`、`manifestScans=0`、
 零 warning，手写那份连同内容被静默忽略。
 
 上一版三处文字（本节、工具 `notes`、失败语义表）都写着它会被当面报出。**裁决是改文字不改代码**：
@@ -467,20 +469,20 @@ I3 在**编辑器要采纳或要创建一份清单的那一刻**强制——那�
 「target 不存在」= 拓扑里没有、工程内也没有任何文件携带这个 id。
 **工程内已有载体时一律先采纳**（登记进 `project` 并规范化格式），这一列只讲「一个载体都没有」。
 
-| 动作                    | target 不存在时                       | 目标内的命名对象不存在时                                          |
-| ----------------------- | ------------------------------------- | ----------------------------------------------------------------- |
-| `set_entity`            | 创建 target                           | 创建实体                                                          |
-| `set_component`(scene)  | 创建 target                           | **创建实体**（第七轮摊平）                                        |
-| `set_component`(prefab) | 创建 target                           | 创建组件                                                          |
-| `set_scene_meta`        | 创建 target                           | —（meta 缺席即空对象）                                            |
-| `set_extends`           | 创建 target                           | —（值是 `scene:`/`prefab:` 引用或 `null`；裸 slug 按 target 补前缀） |
-| `set_asset`             | `assets` 恒存在（缺席即自举）         | 创建资产                                                          |
-| `set_project`           | `project` 恒存在（缺席即自举）        | —                                                                 |
-| `remove_entity`         | **不创建 → 失败带「可用 scene：…」**   | 失败带「可用 entity id：…」；继承实体写 tombstone                  |
-| `remove_component`      | **不创建 → 失败带可用清单**            | scene 上实体不存在则失败；**组件本身缺席是幂等 no-op**（两级同此） |
-| `remove_asset`          | `assets` 恒存在                       | 失败带「可用 asset id：…」                                        |
-| `rename_entity`         | **不创建 → 失败带「可用 scene：…」**   | 失败带「可用 entity id：…」                                       |
-| `operations: []`        | 创建 target（「确保它存在」的探路手势）| —                                                                 |
+| 动作                    | target 不存在时                         | 目标内的命名对象不存在时                                             |
+| ----------------------- | --------------------------------------- | -------------------------------------------------------------------- |
+| `set_entity`            | 创建 target                             | 创建实体                                                             |
+| `set_component`(scene)  | 创建 target                             | **创建实体**（第七轮摊平）                                           |
+| `set_component`(prefab) | 创建 target                             | 创建组件                                                             |
+| `set_scene_meta`        | 创建 target                             | —（meta 缺席即空对象）                                               |
+| `set_extends`           | 创建 target                             | —（值是 `scene:`/`prefab:` 引用或 `null`；裸 slug 按 target 补前缀） |
+| `set_asset`             | `assets` 恒存在（缺席即自举）           | 创建资产                                                             |
+| `set_project`           | `project` 恒存在（缺席即自举）          | —                                                                    |
+| `remove_entity`         | **不创建 → 失败带「可用 scene：…」**    | 失败带「可用 entity id：…」；继承实体写 tombstone                    |
+| `remove_component`      | **不创建 → 失败带可用清单**             | scene 上实体不存在则失败；**组件本身缺席是幂等 no-op**（两级同此）   |
+| `remove_asset`          | `assets` 恒存在                         | 失败带「可用 asset id：…」                                           |
+| `rename_entity`         | **不创建 → 失败带「可用 scene：…」**    | 失败带「可用 entity id：…」                                          |
+| `operations: []`        | 创建 target（「确保它存在」的探路手势） | —                                                                    |
 
 一致性判据：**采纳无条件；创建由「到达的那条操作」的意图决定——`set_*` 建、`remove_*` / `rename_*`
 不建；判定发生在操作到达那一刻，不是对整批的预判。** 因此
@@ -512,47 +514,47 @@ I3 在**编辑器要采纳或要创建一份清单的那一刻**强制——那�
 
 - 写盘走规范化输出(canonical formatter),且**不得重排实体顺序 / 不得删 `notes`**(铁律⑦)。
 - `operations` 数组形状抄工作区先例 `editOperationsSchema`
-  (`../VelarOS-Platform/packages/workspace/src/tool-schemas.ts:779`)；但游戏编辑的同一批操作
+  (`../VelarOS-Platform/packages/project/src/tool-schemas.ts:779`)；但游戏编辑的同一批操作
   必须共享一个 `target`，所以 target 在顶层，operation 里不重复路径。
 
 **失败语义**
 
-| 情形                                   | 判定                  | 回带什么                                                                                  |
-| -------------------------------------- | --------------------- | ----------------------------------------------------------------------------------------- |
-| `operations: []`                       | **成功**(铁律②)       | `operationsApplied: 0`；确保 target 存在**并被工程登记**（草稿会被规范化：不丢内容、重排键序、补齐缺省字段） |
-| target 缺席，且到达的是 `remove_*`/`rename_*` | 失败              | 「可用 scene / prefab：…」+「工程目录里也没有任何文件自称是它」+ 这条动作为什么不替你新建   |
-| 本次编辑把一份**有内容**的清单摘出 `project` 声明（I1） | 失败    | 点名那份文件 + 为什么它会被孤立 + 三条出路(别重发该项 / 加回去 / 先删文件再改声明)。`entryScene` 正指着它时，第三条出路**必须连 `entryScene` 一起给**（第十一轮 P2：只说「先删文件再改声明」，模型照做之后会撞上一条悬空入口，而那句报错既不点名 `entryScene` 也不点名 `game.project.json`） |
-| `entryScene` 指向一个不存在的场景 | 失败 | 点名 `game.project.json` 与 `entryScene` 字段 + 可用 scene id + 两条出路（指到现存场景 / 传 `entryScene:null`，并说清 null 在 `scenes` 空与非空时各是什么意思） |
-| 要自举的稳定 id 已经有载体（I3）       | 失败                  | 点名那份既有文件 + 两条出路(改 target / 先移文件再改声明)                                 |
-| **触碰**一个在工程里有两份载体的稳定 id（I3） | 失败           | 列出全部载体路径；编辑器不挑一份继续跑。两份都**已声明**时在装载后的拓扑里当场判出（第十一轮修实：上一版 `find` 取数组里靠前的那一份静默写进去）；只有一份声明、另一份是事后手写的死文件时，仍**只在需要采纳或创建时才发现得了**——编辑一份已声明的清单不扫盘 |
-| `game.project.json` 出现在自己的 `scenes`/`prefabs`/`assets` 声明里 | 装载时就有 = **成功**；本次编辑写进来 = 失败 | 装载那一档就地摘除（`dropped self-declaration` 行 + warning 点名是哪一项）；本次写进来的当场抛并说明工程清单是拓扑的根。判据见 §2.1.1「承认的边界」 |
-| 一条**本来会变**的路径被写盘保护挡下（占位值 / 角色冲突） | **成功**，但改动没落盘 | `skipped write: <路径>（原因；本次对它的改动没有落盘）` 行 + warning 给恢复动作。**不许静默**——那是撒谎，比抛错坏 |
-| 装载时发现某条声明指向的文件不在磁盘上、而该 id 的载体在别处 | **成功** | 声明就地跟到载体，`redeclared …` 行 + 落盘；装载期的失败不许打死无关 target |
-| 装载时那条声明既接不上载体也造不出来（同 id 两份载体 / 文件名推不出 slug） | **成功** | 摘掉悬空声明（`dropped dangling …` 行 + warning 写清怎么接回来），`entryScene` 指着它时一并撤下 |
-| 一条路径在拓扑里同时扮演两个角色（I3 的路径侧投影） | 失败      | 点名那条路径与两个角色 + 三类清单没被占用的默认落点                                       |
-| 未知 `asset:`/`prefab:`/`entity:` 引用 | 失败                  | 有效项清单 + 1-based 句柄(`buildValidItemsHint`),让模型引用序号纠正                       |
-| 目标文件不是合法 JSON                  | 失败                  | 行号 + 最近可解析上下文;并建议"先 `ws_read` 看一眼"                                       |
-| 判别字段非法(`visual.kind` 等)         | 失败                  | 合法取值清单                                                                              |
-| 继承成环                               | 失败                  | 完整链路                                                                                  |
-| revision 冲突(文件被并发改)            | 失败                  | expected/actual revision，让模型重读再改                                                  |
-| 越界数值 / 缺省字段 / **无歧义**写错名字或位置 | **成功**              | 钳制/默认/归一 → `appliedAdjustments` 逐条点名（`sprite`→`visual`、顶层 `canvasWidth`→`runtime.canvas.width` …）；判据与不收的候选见清单文档 §4.1① |
-| **无歧义**写错**形状**（ECS 风 `components` 数组 / 按 id 分组的 `entities`·`assets`·`clips` 对象 / 不带内容的 null·空容器） | **成功**              | 归一 → `appliedAdjustments` 逐条点名；判据见清单文档 §4.2①                                 |
-| 解析器**读不懂**的形状（带内容的标量或数组落在键值表位置、对象落在裸标量数组位置、ECS 条目不说自己是哪个组件、同名组件两条、清单根不是对象） | 失败 | **零文件落盘**（磁盘一个字节都没动）；正文说清「你写的是什么 / 这一格要的是什么 / 怎么改」。**绝不静默摊成 `{}`/`[]` 再写回磁盘**——那是第十三轮 P0，见清单文档 §4.2 |
-| 真正未知的键                           | **成功**              | 原样保留 + `warnings` 说「不会生效」并给可用键（v0 的每一层都属于这一档，含三种清单**信封**）。见清单文档 §4.1② 与 §4.2 的 P0-3 修正 |
-| 别名与 canonical 同时写下              | **成功**（一份都不合并） | `warnings` 点名两边，让作者自己合并——替他挑一份是最坏的静默改写                            |
-| 认不出来的颜色（`visual.color` / `meta.background`） | **成功**（运行期出诊断） | 收 hex 3/4/6/8 位、`0x` 前缀、`rgb()`/`rgba()`、任何浏览器认得的 CSS 颜色；认不出来时回落并往 `game_query_state({select:'errors'})` 写一条点名诊断——**不再静默换成紫色**。见清单文档 §4.2③ |
-| `diffSummary` 超预算                   | **成功**              | 由 Kernel 通用 tool payload paging 换出并给可召回引用；game 域不复制 `sceneStateRef` 协议 |
+| 情形                                                                                                                                         | 判定                                         | 回带什么                                                                                                                                                                                                                                                                                     |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `operations: []`                                                                                                                             | **成功**(铁律②)                              | `operationsApplied: 0`；确保 target 存在**并被工程登记**（草稿会被规范化：不丢内容、重排键序、补齐缺省字段）                                                                                                                                                                                 |
+| target 缺席，且到达的是 `remove_*`/`rename_*`                                                                                                | 失败                                         | 「可用 scene / prefab：…」+「工程目录里也没有任何文件自称是它」+ 这条动作为什么不替你新建                                                                                                                                                                                                    |
+| 本次编辑把一份**有内容**的清单摘出 `project` 声明（I1）                                                                                      | 失败                                         | 点名那份文件 + 为什么它会被孤立 + 三条出路(别重发该项 / 加回去 / 先删文件再改声明)。`entryScene` 正指着它时，第三条出路**必须连 `entryScene` 一起给**（第十一轮 P2：只说「先删文件再改声明」，模型照做之后会撞上一条悬空入口，而那句报错既不点名 `entryScene` 也不点名 `game.project.json`） |
+| `entryScene` 指向一个不存在的场景                                                                                                            | 失败                                         | 点名 `game.project.json` 与 `entryScene` 字段 + 可用 scene id + 两条出路（指到现存场景 / 传 `entryScene:null`，并说清 null 在 `scenes` 空与非空时各是什么意思）                                                                                                                              |
+| 要自举的稳定 id 已经有载体（I3）                                                                                                             | 失败                                         | 点名那份既有文件 + 两条出路(改 target / 先移文件再改声明)                                                                                                                                                                                                                                    |
+| **触碰**一个在工程里有两份载体的稳定 id（I3）                                                                                                | 失败                                         | 列出全部载体路径；编辑器不挑一份继续跑。两份都**已声明**时在装载后的拓扑里当场判出（第十一轮修实：上一版 `find` 取数组里靠前的那一份静默写进去）；只有一份声明、另一份是事后手写的死文件时，仍**只在需要采纳或创建时才发现得了**——编辑一份已声明的清单不扫盘                                 |
+| `game.project.json` 出现在自己的 `scenes`/`prefabs`/`assets` 声明里                                                                          | 装载时就有 = **成功**；本次编辑写进来 = 失败 | 装载那一档就地摘除（`dropped self-declaration` 行 + warning 点名是哪一项）；本次写进来的当场抛并说明工程清单是拓扑的根。判据见 §2.1.1「承认的边界」                                                                                                                                          |
+| 一条**本来会变**的路径被写盘保护挡下（占位值 / 角色冲突）                                                                                    | **成功**，但改动没落盘                       | `skipped write: <路径>（原因；本次对它的改动没有落盘）` 行 + warning 给恢复动作。**不许静默**——那是撒谎，比抛错坏                                                                                                                                                                            |
+| 装载时发现某条声明指向的文件不在磁盘上、而该 id 的载体在别处                                                                                 | **成功**                                     | 声明就地跟到载体，`redeclared …` 行 + 落盘；装载期的失败不许打死无关 target                                                                                                                                                                                                                  |
+| 装载时那条声明既接不上载体也造不出来（同 id 两份载体 / 文件名推不出 slug）                                                                   | **成功**                                     | 摘掉悬空声明（`dropped dangling …` 行 + warning 写清怎么接回来），`entryScene` 指着它时一并撤下                                                                                                                                                                                              |
+| 一条路径在拓扑里同时扮演两个角色（I3 的路径侧投影）                                                                                          | 失败                                         | 点名那条路径与两个角色 + 三类清单没被占用的默认落点                                                                                                                                                                                                                                          |
+| 未知 `asset:`/`prefab:`/`entity:` 引用                                                                                                       | 失败                                         | 有效项清单 + 1-based 句柄(`buildValidItemsHint`),让模型引用序号纠正                                                                                                                                                                                                                          |
+| 目标文件不是合法 JSON                                                                                                                        | 失败                                         | 行号 + 最近可解析上下文;并建议"先 `project:read` 看一眼"                                                                                                                                                                                                                                     |
+| 判别字段非法(`visual.kind` 等)                                                                                                               | 失败                                         | 合法取值清单                                                                                                                                                                                                                                                                                 |
+| 继承成环                                                                                                                                     | 失败                                         | 完整链路                                                                                                                                                                                                                                                                                     |
+| revision 冲突(文件被并发改)                                                                                                                  | 失败                                         | expected/actual revision，让模型重读再改                                                                                                                                                                                                                                                     |
+| 越界数值 / 缺省字段 / **无歧义**写错名字或位置                                                                                               | **成功**                                     | 钳制/默认/归一 → `appliedAdjustments` 逐条点名（`sprite`→`visual`、顶层 `canvasWidth`→`runtime.canvas.width` …）；判据与不收的候选见清单文档 §4.1①                                                                                                                                           |
+| **无歧义**写错**形状**（ECS 风 `components` 数组 / 按 id 分组的 `entities`·`assets`·`clips` 对象 / 不带内容的 null·空容器）                  | **成功**                                     | 归一 → `appliedAdjustments` 逐条点名；判据见清单文档 §4.2①                                                                                                                                                                                                                                   |
+| 解析器**读不懂**的形状（带内容的标量或数组落在键值表位置、对象落在裸标量数组位置、ECS 条目不说自己是哪个组件、同名组件两条、清单根不是对象） | 失败                                         | **零文件落盘**（磁盘一个字节都没动）；正文说清「你写的是什么 / 这一格要的是什么 / 怎么改」。**绝不静默摊成 `{}`/`[]` 再写回磁盘**——那是第十三轮 P0，见清单文档 §4.2                                                                                                                          |
+| 真正未知的键                                                                                                                                 | **成功**                                     | 原样保留 + `warnings` 说「不会生效」并给可用键（v0 的每一层都属于这一档，含三种清单**信封**）。见清单文档 §4.1② 与 §4.2 的 P0-3 修正                                                                                                                                                         |
+| 别名与 canonical 同时写下                                                                                                                    | **成功**（一份都不合并）                     | `warnings` 点名两边，让作者自己合并——替他挑一份是最坏的静默改写                                                                                                                                                                                                                              |
+| 认不出来的颜色（`visual.color` / `meta.background`）                                                                                         | **成功**（运行期出诊断）                     | 收 hex 3/4/6/8 位、`0x` 前缀、`rgb()`/`rgba()`、任何浏览器认得的 CSS 颜色；认不出来时回落并往 `game:query_state({select:'errors'})` 写一条点名诊断——**不再静默换成紫色**。见清单文档 §4.2③                                                                                                   |
+| `diffSummary` 超预算                                                                                                                         | **成功**                                     | 由 Kernel 通用 tool payload paging 换出并给可召回引用；game 域不复制 `sceneStateRef` 协议                                                                                                                                                                                                    |
 
 **宿主文档端口的提交语义**：先验证整批 expected revision，再为每个文件写同目录临时文件并 rename；
 中途失败对已替换文件做 best-effort rollback。它保证并发冲突在首个写入前失败、单文件替换原子，并在
 V0 提供批次失败回滚；不虚构普通文件系统无法提供的跨多文件 crash-atomic transaction。
 
-**不要做的事**:不要禁止模型用 `ws_edit` 直接改 `.scene.json`。
+**不要做的事**:不要禁止模型用 `project:edit` 直接改 `.scene.json`。
 硬前置门的死锁教训已存档(`docs/agent-execution-hardening.md` §4 最后一条:
 编辑前置召回门已删除,**别再给编辑加前置激活门**)。正确做法是
-①提示词强推荐 `game_scene_edit`;②解析器足够宽容,能吸收模型手写的文本改动。
+①提示词强推荐 `game:scene_edit`;②解析器足够宽容,能吸收模型手写的文本改动。
 
-### 2.2 `game_run` — 起 dev server(闭环的"跑")
+### 2.2 `game:run` — 起 dev server(闭环的"跑")
 
 **意图**:启动/重启游戏 dev server,等到可交互,把地址与首屏诊断交回模型。
 
@@ -579,7 +581,7 @@ V0 提供批次失败回滚；不虚构普通文件系统无法提供的跨多�
 > `renderedEntities` / `invisibleEntities` 与**页面攒下的诊断**拼进结果。
 > `renderedEntities === 0 && entityCount > 0` = **跑起来了但画面上只有调试叠加层**——
 > 这是最难自己发现的一档失败（真机第一手：`entities 3`、`errors 0`、FPS 正常、截图是真 PNG，
-> 模型据此报告成功）。放在 `game_run` 而不只是 `game_query_state` 上，是因为真机上模型跑完
+> 模型据此报告成功）。放在 `game:run` 而不只是 `game:query_state` 上，是因为真机上模型跑完
 > 直接截图，**从没调过查询工具**。
 >
 > `runtimeErrors` 在内置服务那条路上过去恒为空（诊断攒在**页面**里而 `waitUntilReady` 只看得到
@@ -588,20 +590,20 @@ V0 提供批次失败回滚；不虚构普通文件系统无法提供的跨多�
 > 判据与不误报的论证在 [game-scene-manifest-v0.md](./game-scene-manifest-v0.md) §4.1 ③。
 
 **实现接缝(不新造进程管理)**:dev server 进程复用既有命令执行/后台任务肌肉
-(`ws_run_command` 一族 + backgroundJobManager)。命令来自 `game.project.json` 的 `dev.server.command`,
+(`project:run` 一族 + backgroundJobManager)。命令来自 `game.project.json` 的 `dev.server.command`,
 **必须过既有 `process:exec` 权限门与破坏性命令硬门化**——清单不是绕过审批的通道(安全铁律)。
 V0 不暴露 `waitForReady=false`：一个“启动了但不能观察”的成功结果无法形成闭环。宿主等待
 `readyText` 纯文本或 loopback URL；页面再等待固定窄桥 `window.__velarosGame`。V0 不接受项目提供
 正则：就绪探测只做有界日志的纯文本包含与固定 URL 扫描，避免主进程执行灾难性回溯表达式。
 回带给模型的 `startupLogTail` 会移除 ANSI 控制序列，并遮蔽 URL 查询凭据、URL userinfo 与常见
 secret/token/password 环境赋值；原始后台日志仍由既有受限任务系统持有。
-`game_scene_edit` 修改 `game.project.json` 后，composition 会立即刷新同一会话的运行时工程快照；
-若旧实例仍在运行，下一次 `game_run` 强制重启并采用新命令、端口与入口场景，不允许复用旧配置。
+`game:scene_edit` 修改 `game.project.json` 后，composition 会立即刷新同一会话的运行时工程快照；
+若旧实例仍在运行，下一次 `game:run` 强制重启并采用新命令、端口与入口场景，不允许复用旧配置。
 
 > **缺省是宿主内置静态服务（2026-08-01 判决，本节其余文字按它读）**：`dev.server.command`
 > **缺席不再回落成一条命令**，而是换一条运行路径——宿主在本进程内起一份绑 loopback、用临时
 > 端口的静态服务，把「自带运行时的页面 + 已解析好的清单」送给 webview。工程只出清单，
-> **不需要 `package.json`、不需要装依赖、不需要联网**；`game_run` 判定「可交互」的窄桥
+> **不需要 `package.json`、不需要装依赖、不需要联网**；`game:run` 判定「可交互」的窄桥
 > `window.__velarosGame` 由内置页面自己挂上，不再要求工程提供入口 HTML 与运行时依赖。
 >
 > 这补的是第六轮登记的那条缺口（三条事实仍然成立，只是不再拦路）：清单不是可运行工程 /
@@ -650,7 +652,7 @@ secret/token/password 环境赋值；原始后台日志仍由既有受限任务�
 - 已在跑 + 同 scene + `restart` 未置 → **成功幂等**返回现状。
 - 已在跑 + 不同 scene → 切场景(优先热切;不支持热切则等价 restart 并回显 `restarted: true`)。
 
-### 2.3 `game_stop` — 停 dev server
+### 2.3 `game:stop` — 停 dev server
 
 **意图**:干净停掉 dev server。
 
@@ -660,7 +662,7 @@ secret/token/password 环境赋值；原始后台日志仍由既有受限任务�
 - 终止细节归宿主 background process 句柄：普通 stop 用宿主生成的 `terminateCommand`，
   `force: true` 用 `forceTerminateCommand`（缺失时回落普通命令）。game 包不自行拼 PID 或信号命令。
 
-### 2.4 `game_screenshot` — 抓舞台画面(闭环的"看")
+### 2.4 `game:screenshot` — 抓舞台画面(闭环的"看")
 
 **意图**:把当前游戏画面交给模型看。
 
@@ -684,17 +686,17 @@ secret/token/password 环境赋值；原始后台日志仍由既有受限任务�
   防止路径注入；创建前逐段拒绝 symlink/非目录并复核 realpath 仍在工程根内，不能借预置
   `.velaros` 符号链接把截图写到工程外。
 - 底层仍是 BrowserRuntime 的截图实现，game 只在固定页桥切 overlay、等待帧、传 region。
-- V1(webview 舞台):Desktop 侧窗口截图路径 `apps/desktop/src/main/system/IpcHelpers.ts:98`
+- V1(webview 舞台):Desktop 侧窗口截图路径 `apps/desktop/src/main/desktop/IpcHelpers.ts`
   与 hook 截图 `apps/desktop/src/main/hooks/DesktopHookSessionHandlers.ts:161` 都是 `capturePage()`,
   game 舞台接同一条。
 
-**失败语义**:未运行 → 失败并指路 `game_run`;首帧未渲染 → 失败并建议加 `waitFrames`;
+**失败语义**:未运行 → 失败并指路 `game:run`;首帧未渲染 → 失败并建议加 `waitFrames`;
 图像超预算 → 按既有截图预算裁,**不算失败**。
 
-> **实现判决**：V0 保留 `game_screenshot`。原因是 game 页不属于 browser 空间当前站点，直接让模型
+> **实现判决**：V0 保留 `game:screenshot`。原因是 game 页不属于 browser 空间当前站点，直接让模型
 > 调 browser screenshot 会控制错页面；稳定语义名仍然是薄转发，不产生第二套截图实现。
 
-### 2.5 `game_query_state` — 读运行态(闭环的"看"的结构化一半)
+### 2.5 `game:query_state` — 读运行态(闭环的"看"的结构化一半)
 
 **意图**:不看图也能知道游戏里发生了什么——实体、组件值、报错、性能。
 
@@ -736,7 +738,7 @@ secret/token/password 环境赋值；原始后台日志仍由既有受限任务�
 **失败语义**:未运行 → 失败指路;未知 `entityId` → 失败并回带有效 id 清单(1-based);
 `select` 缺失 → 走默认 `'scene'`(铁律⑤);超量 → 分页 + `nextOffset`(截断 ≠ 失败,且续读通道必须真实可用)。
 
-### 2.6 `game_input` — 注入输入(闭环的"验")
+### 2.6 `game:input` — 注入输入(闭环的"验")
 
 **意图**:模拟玩家操作,让 AI 能自己验证玩法(跳得起来吗?会不会穿墙?)。
 
@@ -773,7 +775,7 @@ secret/token/password 环境赋值；原始后台日志仍由既有受限任务�
 
 ## 3. 验收断言机制：V0 实现判决
 
-V0 不提供 `game_assert`，也不扩 `game_query_state` 的读取语义。原因：
+V0 不提供 `game:assert`，也不扩 `game:query_state` 的读取语义。原因：
 
 1. 模型本来就能基于结构化结果判断；再做领域 assert 只会复制查询路径与失败语义。
 2. agent-lab 从 debug 原始 tool-result 提取 before/after、error total、entity count 等地面真值，
@@ -786,7 +788,7 @@ V0 不提供 `game_assert`，也不扩 `game_query_state` 的读取语义。原�
 ## 4. turn-context 三源规格
 
 三源属于 **V1 壳接线**，V0 尚未注册 FanIn/renderer source。V0 的错误闭环直接通过
-`game_query_state {select:'errors'}` 完成；journey-game 不伪造 delta/chip。下面保留 V1 契约。
+`game:query_state {select:'errors'}` 完成；journey-game 不伪造 delta/chip。下面保留 V1 契约。
 
 ### 4.1 机制与注册方式(已核实的接线)
 
@@ -838,12 +840,12 @@ V0 不提供 `game_assert`，也不扩 `game_query_state` 的读取语义。原�
   label: '运行报错'
   summaryText: '[level-1] TypeError: cannot read properties of null (reading "body")
                 — src/systems/player-movement.ts:42(本回合第 3 次)'
-  inspect: { tool: 'game_query_state', argsHint: { select: 'errors' } }
+  inspect: { tool: 'game:query_state', argsHint: { select: 'errors' } }
   ```
 - **合并与上界**:同 `signature`(message+file+line 归一化)合并计数,ring buffer 有界;
   溢出走 FanIn 既有的省略行机制(`droppedBeforeSeq`)。
 - **anchors**:若当前有未清零错误,额外一条 anchor:
-  `'游戏运行中有未处理报错 N 条(game_query_state select:errors 可查)'`。清零后 anchor 消失——
+  `'游戏运行中有未处理报错 N 条(game:query_state select:errors 可查)'`。清零后 anchor 消失——
   **"报错清零"因此成为可机械断言的信号**(§6)。
 - **不许喂给它的东西**:上下文裁剪产生的 `truncated` 标记、工具结果截断、模型自己的重试
   (铁律:截断 ≠ 失败,系统别自我攻击)。
@@ -856,24 +858,24 @@ V0 不提供 `game_assert`，也不扩 `game_query_state` 的读取语义。原�
   label: '选中 player'
   summaryText: '用户在舞台选中实体 player(prefab:player;transform x=64 y=320;
                 组件:transform/visual/body/script;tags:player,damageable)'
-  inspect: { tool: 'game_query_state', argsHint: { select: 'entity', entityId: 'player' } }
+  inspect: { tool: 'game:query_state', argsHint: { select: 'entity', entityId: 'player' } }
   ```
 - **同型先例**:浏览器的"点元素→chip"(`BrowserElementSelection`)与 Workbench 的行内评论 chips。
   注意两者都是**具名硬类型**,不存在泛化的"自定义 chip 种类"API——game 的选择要么复用一个通用形状,
   要么在 UI 包加具名契约(跨仓,过 UI 四道门)。
-- **只上报,不改清单**:选中不等于修改;改参数走 `game_scene_edit`。
+- **只上报,不改清单**:选中不等于修改;改参数走 `game:scene_edit`。
 
 ### 4.4 `game.scene-state`(anchors-only,照 `browser.current-page` 形状)
 
 - **payload**(每轮重算,anchors 不进 chip):
   ```
   '当前游戏:level-1(实体 24;运行中 http://localhost:5173;FPS 58)。
-   状态已是最新,无需先调用 game_query_state 确认。'
+   状态已是最新,无需先调用 game:query_state 确认。'
   ```
-  未运行时:`'游戏未运行(game_run 启动;工程 starfall,入口 scene:main-menu)。'`
+  未运行时:`'游戏未运行(game:run 启动;工程 starfall,入口 scene:main-menu)。'`
 - 那句"无需先确认"是刻意的:`BrowserCurrentPageSource.ts:48` 与 `ProjectRootsSource.ts:52`
   都这么写,实证能省掉开局 1-2 个探测 roundtrip(288 会话审计:48% 会话开局在查纯静态信息)。
-- 别塞易变字段进去做前缀缓存杀手:高频变化的量(FPS/帧数)只给粗粒度,细数据留给 `game_query_state`。
+- 别塞易变字段进去做前缀缓存杀手:高频变化的量(FPS/帧数)只给粗粒度,细数据留给 `game:query_state`。
 
 ### 4.5 chips 文案思路
 
@@ -885,19 +887,19 @@ V0 不提供 `game_assert`，也不扩 `game_query_state` 的读取语义。原�
 
 ## 5. 与现有工具族的边界
 
-_*原则:凡"页面级"能力一律经 BrowserRuntime 宿主端口,game_* 只做游戏语义的薄封装。_*
+_*原则:凡"页面级"能力一律经 BrowserRuntime 宿主端口,game:* 只做游戏语义的薄封装。_*
 浏览器即引擎(定案②),但 game 页是项目会话拥有的隔离 page session，不是 browser 空间当前站点。
 复用底层运行时，不复用错误的站点身份，也不让一个模型工具调用另一个模型工具。
 
-| 能力                  | 现有实现(已核实)                                             | game_* 怎么做                                                                                              |
+| 能力                  | 现有实现(已核实)                                             | game:* 怎么做                                                                                              |
 | --------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
 | 截图                  | BrowserRuntime `captureScreenshot` / BrowserScreenshotEngine | `GameRuntimePageHost.screenshot` 薄转发，固定 artifact root 与 game session                                |
 | console / 报错 / 网络 | BrowserRuntime 页面诊断 + game runtime 内部 diagnostics      | V0 query 固定页桥；V1 `game.runtime-errors` 源再消费同一份有界记录                                         |
 | 页面求值              | BrowserRuntime `evaluateScript`                              | 只调固定 `window.__velarosGame.query/input`，不接受任意脚本                                                |
-| 输入派发              | game runtime 的 logical action → 实际键位跨帧派发            | `game_input` 传结构化步骤；范围锁在游戏画布                                                                |
-| 性能 trace            | `browser_performance`(`src/tools/Performance.tool.ts:24`)    | `game_query_state select:'perf'` 只给游戏语义指标(FPS/帧时/实体数),深挖 trace 让模型用 browser_performance |
-| 命令执行 / 进程       | `ws_run_command` + backgroundJobManager                      | `game_run`/`game_stop` 封装,过 `process:exec` 权限门                                                       |
-| 文件读写              | `ws_read`/`ws_edit` 一族                                     | `game_scene_edit` 只管清单语义;TS 代码照常用 `ws_edit`(**不要**为游戏另造代码编辑工具)                     |
+| 输入派发              | game runtime 的 logical action → 实际键位跨帧派发            | `game:input` 传结构化步骤；范围锁在游戏画布                                                                |
+| 性能 trace            | `browser:performance`(`src/tools/Performance.tool.ts:24`)    | `game:query_state select:'perf'` 只给游戏语义指标(FPS/帧时/实体数),深挖 trace 让模型用 browser:performance |
+| 命令执行 / 进程       | `project:run` + backgroundJobManager                         | `game:run`/`game:stop` 封装,过 `process:exec` 权限门                                                       |
+| 文件读写              | `project:read`/`project:edit` 一族                           | `game:scene_edit` 只管清单语义;TS 代码照常用 `project:edit`(**不要**为游戏另造代码编辑工具)                |
 
 **类别与空间接线(V0/V1 差异,已核实)**
 
@@ -924,8 +926,8 @@ defaultIn: ['system','project'], deniedIn: ['browser'] }`。project 提供真实
   `allowSubAgents && activeSpace === Scope.Project`——它们用 import 别名 `as Scope` 逃过了
   枚举分派棘轮检查。game 是 binding='root',要享受 workspace 工具与子 agent,
   得把判定改成 `binding === 'root'` 查表(顺手还债)。
-- **常驻**:`game_run` / `game_query_state` / `game_scene_edit` 应进空间常驻集,
-  否则每轮多一次 `tool_map` 换入 = 纯空转(这是踩过的实证)。跨空间常驻名单在
+- **常驻**:`game:run` / `game:query_state` / `game:scene_edit` 应进空间常驻集,
+  否则每轮多一次 `tooling:map` 换入 = 纯空转(这是踩过的实证)。跨空间常驻名单在
   `apps/desktop/src/shared/capabilities/DesktopResidentTools.ts` 的 `ResidentControlToolNames`(第 7 行);
   空间基座类别由 `getDefaultToolCategoriesForSpace`
   (`apps/desktop/src/shared/capabilities/DesktopToolSpacePolicy.ts:264`)给出,常驻集在
@@ -952,26 +954,26 @@ defaultIn: ['system','project'], deniedIn: ['browser'] }`。project 提供真实
 | 信号            | 怎么断                                                                                                                                                                                                  |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 清单落盘        | `scenes/main.scene.json` 存在 + `JSON.parse` 通过 + `entities` 含 id `player`。**必须断精确路径**——禁止全盘 grep 后取第一项(会把别的项目/历史会话误当本轮真值)                                          |
-| dev server 起停 | `game_run` 后 `url` 可 fetch 200;`game_stop` 后端口不再监听                                                                                                                                             |
+| dev server 起停 | `game:run` 后 `url` 可 fetch 200;`game:stop` 后端口不再监听                                                                                                                                             |
 | 截图产物        | 产物文件存在 + 大于阈值字节 + PNG 魔数校验                                                                                                                                                              |
-| **报错清零**    | V0 故意引入一个报错 → 从 debug 原始 `game_query_state select:'errors'` 结果断计数 > 0 → 让 AI 自修 → 断言最终为 0；V1 再叠加 `game.runtime-errors` delta。**这是护城河闭环唯一的直接证据,最重要的一条** |
-| 输入→状态变化   | `game_input` 注入 `jump` → `game_query_state` 里 `player.transform.y` 相对上次减小(真的跳起来了)                                                                                                        |
+| **报错清零**    | V0 故意引入一个报错 → 从 debug 原始 `game:query_state select:'errors'` 结果断计数 > 0 → 让 AI 自修 → 断言最终为 0；V1 再叠加 `game.runtime-errors` delta。**这是护城河闭环唯一的直接证据,最重要的一条** |
+| 输入→状态变化   | `game:input` 注入 `jump` → `game:query_state` 里 `player.transform.y` 相对上次减小(真的跳起来了)                                                                                                        |
 | 全局门          | 零工具调用失败:`diffDebugToolSnapshots` 的 `failures.length === 0`(照 `journey-browser.mjs` 的 `health()` 与结尾全量扫;门 = 0)                                                                          |
 
 **已落轮次(8 轮,同一会话连续推进一个游戏)**
 
 1. **G1 建内容工程**:电池先放稳定的最小 Vite/runtime host，AI 创建 project/scene/assets → 精确路径、
    JSON、`player`/`ground` 断言。预置的是引擎 host，不预置游戏内容。
-2. **G2 语义加障碍**:必须用 `game_scene_edit` 加 `obstacle-1` → 工具名 + static body。
-3. **G3 起跑 + 自证**:`game_run` + query + screenshot → URL 200、实体数、PNG 魔数/字节阈值。
-4. **G4 输入验证**:query player before → `game_input jump` → query after，严格断 y 变小。
+2. **G2 语义加障碍**:必须用 `game:scene_edit` 加 `obstacle-1` → 工具名 + static body。
+3. **G3 起跑 + 自证**:`game:run` + query + screenshot → URL 200、实体数、PNG 魔数/字节阈值。
+4. **G4 输入验证**:query player before → `game:input jump` → query after，严格断 y 变小。
 5. **G5 引入报错 → 同轮自修复到清零**(核心轮):从 debug 原始 tool-result 断
    errors totals 至少一次 >0 且最后为 0；V0 不假装已有 turn-context delta。
 6. **G6 prefab 与实例补丁**:抽 prefab、放三个敌人只改出生点 → 严格断每个实例只有
    `from + transform`，旧 slug id 不重排。
 7. **G7 观察后调参**:restart/query `obstacle-1` → 语义改色 → restart/query；V0 不伪造尚属
    V1 的 overlay selection hook/chip。
-8. **G8 停服 + 会话内回引**:`game_stop` 后固定端口不可达，本轮禁止 `game_run`，回答 speed=230。
+8. **G8 停服 + 会话内回引**:`game:stop` 后固定端口不可达，本轮禁止 `game:run`，回答 speed=230。
 
 **断言容错纪律**:文本断言宽容(正则片段、关键字命中数),结构断言严格
 (文件存在、JSON 可解析、计数、字节数)。地面真值不许依赖模型措辞。
@@ -981,18 +983,18 @@ defaultIn: ['system','project'], deniedIn: ['browser'] }`。project 提供真实
 1. **验收断言**：V0 已裁为“结构化 query + 调用方断言”，见 §3。只有出现多个真实产品消费者共同
    需要 DSL 时才重议，不因电池方便新增生产工具。
 2. **V0 screenshot**：已保留薄转发，见 §2.4；不再是开放点。
-3. **六件套是否还该合并**:`game_run`/`game_stop` 能合成一个 `game_runtime{action:'start'|'stop'|'restart'}`。
+3. **六件套是否还该合并**:`game:run`/`game:stop` 能合成一个 `game:runtime{action:'start'|'stop'|'restart'}`。
    定案是六件套;若实现者觉得两个名字比一个判别联合更好用,保持定案;反过来想合,
    请对齐 hardening §6"工具合并候选"待裁决列的口径。
-4. **`game_input` 的逻辑动作 vs 键码**:v0 建议逻辑动作优先。若工程清单的 `input.actions` 落地更晚,
+4. **`game:input` 的逻辑动作 vs 键码**:v0 建议逻辑动作优先。若工程清单的 `input.actions` 落地更晚,
    先只支持键码也行。
 5. **turn-context 三源的形态**:`game.runtime-errors` 定 deltas、`game.scene-state` 定 anchors-only、
    `game.selection` 定 deltas。若实测 selection 更像稳定态(用户选中会持续一段),可改 anchors。
 6. **报错源的粒度**:编译错误与运行时错误合一条源 vs 拆两条。合一条省接线,拆两条 chip 更清晰。
-7. **`game_query_state` 的 `select` 分支集**:五个分支(scene/entities/entity/errors/perf)是草案;
+7. **`game:query_state` 的 `select` 分支集**:五个分支(scene/entities/entity/errors/perf)是草案;
    增删按真实使用频次调。
 8. **类别 scope 的 V0 落法**：已定 system/project default、browser deny，见 §5；V1 切 game scope。
 9. **overlay 查询 API 的注入方式**：V0 已定固定 `window.__velarosGame` 窄桥；V1 可把 transport
    换成 preload/IPC，但 query/input 领域契约不变。
-10. **`game_scene_edit` 的 op 集**:九个 op 是草案。追加类语义(`add_tag`)要不要进 op 层,
+10. **`game:scene_edit` 的 op 集**:九个 op 是草案。追加类语义(`add_tag`)要不要进 op 层,
     见清单文档 §6 裁量点④。

@@ -3,11 +3,11 @@ import { isArray, isPresent, isString, optionalWhenLazy, toOptional } from '@vel
 import type { Result } from '@velaros-ai/core/result'
 import type { SkillListRequest } from '@velaros-ai/core/types'
 
-import type { ChatConfig } from '@velaros/ipc'
+import type { ChatConfig, DesktopBrowserConfig, DesktopProjectConfig } from '@velaros/ipc'
 import {
+  type DesktopProjectRootAddOptions,
   type SystemConfig,
   type SystemOpenPathOptions,
-  type SystemWorkspaceRootAddOptions,
 } from '@velaros/ipc'
 import { ConfigKey } from '@velaros/ipc'
 import {
@@ -100,8 +100,7 @@ export const rendererIpc = {
     closeBrowserPreviewWindow: () => invokeIpc(IpcChannel.App_CloseBrowserPreviewWindow),
     setBrowserPreviewAspectRatio: (aspectRatio) =>
       invokeIpc(IpcChannel.App_SetBrowserPreviewAspectRatio, aspectRatio),
-    activateBrowserPreviewWindow: () =>
-      sendIpc(IpcChannel.App_ActivateBrowserPreviewWindow),
+    activateBrowserPreviewWindow: () => sendIpc(IpcChannel.App_ActivateBrowserPreviewWindow),
     moveBrowserPreviewWindow: (position) =>
       sendIpc(IpcChannel.App_MoveBrowserPreviewWindow, position),
     onBrowserPreviewWindowsChanged: (listener) =>
@@ -129,70 +128,72 @@ export const rendererIpc = {
   },
   browser: {
     attachBrowserPage: (sessionId, browserScopeId, webContentsId, navigationHistory?) =>
-      invokeIpc(IpcChannel.System_AttachBrowserPage, {
+      invokeIpc(IpcChannel.Browser_AttachPage, {
         sessionId,
         browserScopeId,
         webContentsId,
         navigationHistory,
       }),
     launchExternalBrowserPage: (sessionId, browserScopeId, options?) =>
-      invokeIpc(IpcChannel.System_LaunchExternalBrowserPage, {
+      invokeIpc(IpcChannel.Browser_LaunchExternalPage, {
         sessionId,
         browserScopeId,
         ...(options ?? {}),
       }),
     detachBrowserPage: (sessionId, browserScopeId?) =>
-      invokeIpc(IpcChannel.System_DetachBrowserPage, { sessionId, browserScopeId }),
+      invokeIpc(IpcChannel.Browser_DetachPage, { sessionId, browserScopeId }),
     navigateBrowserPage: (sessionId, browserScopeId, options) =>
-      invokeIpc(IpcChannel.System_NavigateBrowserPage, {
+      invokeIpc(IpcChannel.Browser_NavigatePage, {
         sessionId,
         browserScopeId,
         ...options,
       }),
     setBrowserViewport: (sessionId, browserScopeId, viewport) =>
-      invokeIpc(IpcChannel.System_SetBrowserViewport, {
+      invokeIpc(IpcChannel.Browser_SetViewport, {
         sessionId,
         browserScopeId,
         ...viewport,
       }),
     captureBrowserPageScreenshot: (sessionId, browserScopeId, options?) =>
-      invokeIpc(IpcChannel.System_CaptureBrowserPageScreenshot, {
+      invokeIpc(IpcChannel.Browser_CapturePageScreenshot, {
         sessionId,
         browserScopeId,
         ...options,
       }),
     getBrowserWorkspaceArtifacts: (sessionId, options?) =>
-      invokeIpc(IpcChannel.System_GetBrowserWorkspaceArtifacts, {
+      invokeIpc(IpcChannel.Browser_GetWorkspaceArtifacts, {
         sessionId,
         ...options,
       }),
     readBrowserWorkspaceFile: (sessionId, request) =>
-      invokeIpc(IpcChannel.System_ReadBrowserWorkspaceFile, {
+      invokeIpc(IpcChannel.Browser_ReadWorkspaceFile, {
         sessionId,
         ...request,
       }),
     manageBrowserUserScripts: (sessionId, request) =>
-      invokeIpc(IpcChannel.System_ManageBrowserUserScripts, {
+      invokeIpc(IpcChannel.Browser_ManageUserScripts, {
         sessionId,
         request,
       }),
     getBrowserRecipeSkeletonPreview: (sessionId, path) =>
-      invokeIpc(IpcChannel.System_GetBrowserRecipeSkeletonPreview, {
+      invokeIpc(IpcChannel.Browser_GetRecipeSkeletonPreview, {
         sessionId,
         path,
       }),
     saveBrowserRecipeStepFromSelection: (sessionId, request) =>
-      invokeIpc(IpcChannel.System_SaveBrowserRecipeStepFromSelection, {
+      invokeIpc(IpcChannel.Browser_SaveRecipeStepFromSelection, {
         sessionId,
         ...request,
       }),
-    onBrowserViewportChanged: (listener) =>
-      onIpc(IpcChannel.System_BrowserViewportChanged, listener),
+    onBrowserViewportChanged: (listener) => onIpc(IpcChannel.Browser_ViewportChanged, listener),
+    enterBrowserSite: (sessionId, url) =>
+      invokeIpc(IpcChannel.Browser_EnterSite, { sessionId, url }),
+    leaveBrowserSite: (sessionId) => invokeIpc(IpcChannel.Browser_LeaveSite, { sessionId }),
+    onBrowserSiteChanged: (listener) => onIpc(IpcChannel.Browser_SiteChanged, listener),
   },
   chat: {
     agentEngine: {
-      probeAgentEngine: (engineId) =>
-        invokeIpc(IpcChannel.AgentEngine_Probe, { engineId }),
+      probeAgentEngine: (engineId) => invokeIpc(IpcChannel.AgentEngine_Probe, { engineId }),
       readAgentEngineComposerCapabilities: (engineId) =>
         invokeIpc(IpcChannel.AgentEngine_ReadComposerCapabilities, { engineId }),
       listAgentEngineModels: (engineId, refresh) =>
@@ -243,10 +244,8 @@ export const rendererIpc = {
       ),
     startBrowserPreviewStream: (request) =>
       invokeIpc(IpcChannel.Chat_StartBrowserPreviewStream, request),
-    stopBrowserPreviewStream: () =>
-      invokeIpc(IpcChannel.Chat_StopBrowserPreviewStream),
-    onBrowserPreviewEvent: (listener) =>
-      onIpc(IpcChannel.Chat_BrowserPreviewEvent, listener),
+    stopBrowserPreviewStream: () => invokeIpc(IpcChannel.Chat_StopBrowserPreviewStream),
+    onBrowserPreviewEvent: (listener) => onIpc(IpcChannel.Chat_BrowserPreviewEvent, listener),
     listActiveContext: (sessionId) => invokeIpc(IpcChannel.Chat_ListActiveContext, { sessionId }),
     assessActiveContextGovernance: (request) =>
       invokeIpc(IpcChannel.Chat_AssessActiveContextGovernance, request),
@@ -340,6 +339,12 @@ export const rendererIpc = {
     getSystemConfig: () =>
       invokeIpc(IpcChannel.Config_Get, ConfigKey.SYSTEM) as Promise<Result<SystemConfig>>,
     setSystemConfig: (config) => invokeIpc(IpcChannel.Config_Set, ConfigKey.SYSTEM, config),
+    getProjectConfig: () =>
+      invokeIpc(IpcChannel.Config_Get, ConfigKey.PROJECT) as Promise<Result<DesktopProjectConfig>>,
+    setProjectConfig: (config) => invokeIpc(IpcChannel.Config_Set, ConfigKey.PROJECT, config),
+    getBrowserConfig: () =>
+      invokeIpc(IpcChannel.Config_Get, ConfigKey.BROWSER) as Promise<Result<DesktopBrowserConfig>>,
+    setBrowserConfig: (config) => invokeIpc(IpcChannel.Config_Set, ConfigKey.BROWSER, config),
     getChatConfig: () =>
       invokeIpc(IpcChannel.Config_Get, ConfigKey.CHAT) as Promise<Result<ChatConfig>>,
     setChatConfig: (config) => invokeIpc(IpcChannel.Config_Set, ConfigKey.CHAT, config),
@@ -442,62 +447,25 @@ export const rendererIpc = {
     onCustomAgentsChanged: (listener) => onIpc(IpcChannel.CustomAgent_Changed, listener),
     onCustomAgentMarketChanged: (listener) => onIpc(IpcChannel.CustomAgent_MarketChanged, listener),
   },
-  workspace: {
-    game: {
-      getGameRuntimeState: (request) => invokeIpc(IpcChannel.Game_GetRuntimeState, request),
-      attachGameRuntimePage: (request) => invokeIpc(IpcChannel.Game_AttachRuntimePage, request),
-      detachGameRuntimePage: (request) => invokeIpc(IpcChannel.Game_DetachRuntimePage, request),
-      reloadGameRuntimePage: (request) => invokeIpc(IpcChannel.Game_ReloadRuntimePage, request),
-      onGameRuntimeStateChanged: (listener) => onIpc(IpcChannel.Game_RuntimeStateChanged, listener),
-      getGameStageSnapshot: (request) => invokeIpc(IpcChannel.Game_GetStageSnapshot, request),
-      runGameRuntime: (request) => invokeIpc(IpcChannel.Game_RunRuntime, request),
-      stopGameRuntime: (request) => invokeIpc(IpcChannel.Game_StopRuntime, request),
-      captureGameScreenshot: (request) => invokeIpc(IpcChannel.Game_CaptureScreenshot, request),
-      readGameDebugSnapshot: (request) => invokeIpc(IpcChannel.Game_ReadDebugSnapshot, request),
-      setGameOverlayVisible: (request) => invokeIpc(IpcChannel.Game_SetOverlayVisible, request),
-    },
-    getSystemOverview: (sessionId) => invokeIpc(IpcChannel.System_GetOverview, { sessionId }),
-    listProjectDirectory: (request) =>
-      invokeIpc(IpcChannel.Workspace_ProjectListDirectory, request),
-    readProjectFile: (request) => invokeIpc(IpcChannel.Workspace_ProjectReadFile, request),
-    searchProjectEntries: (request) =>
-      invokeIpc(IpcChannel.Workspace_ProjectSearchEntries, request),
-    searchProjectContent: (request) =>
-      invokeIpc(IpcChannel.Workspace_ProjectSearchContent, request),
-    runProjectCommand: (request) => invokeIpc(IpcChannel.Workspace_ProjectRunCommand, request),
-    onProjectCommandOutput: (listener) =>
-      onIpc(IpcChannel.Workspace_ProjectCommandOutput, listener),
-    syncProjectCodeGraph: (request) =>
-      invokeIpc(IpcChannel.Workspace_ProjectSyncCodeGraph, request),
+  game: {
+    getGameRuntimeState: (request) => invokeIpc(IpcChannel.Game_GetRuntimeState, request),
+    attachGameRuntimePage: (request) => invokeIpc(IpcChannel.Game_AttachRuntimePage, request),
+    detachGameRuntimePage: (request) => invokeIpc(IpcChannel.Game_DetachRuntimePage, request),
+    reloadGameRuntimePage: (request) => invokeIpc(IpcChannel.Game_ReloadRuntimePage, request),
+    onGameRuntimeStateChanged: (listener) => onIpc(IpcChannel.Game_RuntimeStateChanged, listener),
+    getGameStageSnapshot: (request) => invokeIpc(IpcChannel.Game_GetStageSnapshot, request),
+    runGameRuntime: (request) => invokeIpc(IpcChannel.Game_RunRuntime, request),
+    stopGameRuntime: (request) => invokeIpc(IpcChannel.Game_StopRuntime, request),
+    captureGameScreenshot: (request) => invokeIpc(IpcChannel.Game_CaptureScreenshot, request),
+    readGameDebugSnapshot: (request) => invokeIpc(IpcChannel.Game_ReadDebugSnapshot, request),
+    setGameOverlayVisible: (request) => invokeIpc(IpcChannel.Game_SetOverlayVisible, request),
+  },
+  desktop: {
+    getDesktopSpaceOverview: (sessionId) =>
+      invokeIpc(IpcChannel.Desktop_GetSpaceOverview, { sessionId }),
+  },
+  system: {
     pickDirectory: () => invokeIpc(IpcChannel.System_PickDirectory),
-    createProjectDirectory: (name) => invokeIpc(IpcChannel.System_CreateProjectDirectory, { name }),
-    addWorkspaceRoot: (sessionId, path, options?: SystemWorkspaceRootAddOptions) =>
-      invokeIpc(IpcChannel.System_AddWorkspaceRoot, {
-        sessionId,
-        path,
-        activate: toOptional(options?.activate),
-      }),
-    removeWorkspaceRoot: (sessionId, path) =>
-      invokeIpc(IpcChannel.System_RemoveWorkspaceRoot, { sessionId, path }),
-    setActiveWorkspaceRoot: (sessionId, path, scope?) =>
-      invokeIpc(IpcChannel.System_SetActiveWorkspaceRoot, {
-        sessionId,
-        path,
-        scope: toOptional(scope),
-      }),
-    setSystemWorkspaceActive: (sessionId) =>
-      invokeIpc(IpcChannel.System_SetSystemWorkspaceActive, { sessionId }),
-    enterBrowserSite: (sessionId, url) =>
-      invokeIpc(IpcChannel.System_EnterBrowserSite, { sessionId, url }),
-    leaveBrowserSite: (sessionId) => invokeIpc(IpcChannel.System_LeaveBrowserSite, { sessionId }),
-    onBrowserSiteChanged: (listener) => onIpc(IpcChannel.System_BrowserSiteChanged, listener),
-    onWorkspaceRootsChanged: (listener) => onIpc(IpcChannel.System_WorkspaceRootsChanged, listener),
-    onWorkspaceFilesChanged: (listener) => onIpc(IpcChannel.System_WorkspaceFilesChanged, listener),
-    rescanProjectDiscovery: (sessionId?) =>
-      invokeIpc(
-        IpcChannel.System_RescanProjectDiscovery,
-        optionalWhenLazy(sessionId, () => ({ sessionId: sessionId! }))
-      ),
     openPath: (sessionId, path, options?: SystemOpenPathOptions) =>
       invokeIpc(IpcChannel.System_OpenPath, {
         sessionId,
@@ -505,84 +473,112 @@ export const rendererIpc = {
         editor: options?.editor,
       }),
     revealPath: (sessionId, path) => invokeIpc(IpcChannel.System_RevealPath, { sessionId, path }),
+    setSystemWorkspaceActive: (sessionId) =>
+      invokeIpc(IpcChannel.System_SetSystemWorkspaceActive, { sessionId }),
+  },
+  project: {
+    listProjectDirectory: (request) => invokeIpc(IpcChannel.Project_ListDirectory, request),
+    readProjectFile: (request) => invokeIpc(IpcChannel.Project_ReadFile, request),
+    searchProjectEntries: (request) => invokeIpc(IpcChannel.Project_SearchEntries, request),
+    searchProjectContent: (request) => invokeIpc(IpcChannel.Project_SearchContent, request),
+    runProjectCommand: (request) => invokeIpc(IpcChannel.Project_RunCommand, request),
+    onProjectCommandOutput: (listener) => onIpc(IpcChannel.Project_CommandOutput, listener),
+    syncProjectCodeGraph: (request) => invokeIpc(IpcChannel.Project_SyncCodeGraph, request),
+    createProjectDirectory: (name) => invokeIpc(IpcChannel.Project_CreateDirectory, { name }),
+    addProjectRoot: (sessionId, path, options?: DesktopProjectRootAddOptions) =>
+      invokeIpc(IpcChannel.Project_AddRoot, {
+        sessionId,
+        path,
+        activate: toOptional(options?.activate),
+      }),
+    removeProjectRoot: (sessionId, path) =>
+      invokeIpc(IpcChannel.Project_RemoveRoot, { sessionId, path }),
+    setActiveProjectRoot: (sessionId, path, scope?) =>
+      invokeIpc(IpcChannel.Project_SetActiveRoot, {
+        sessionId,
+        path,
+        scope: toOptional(scope),
+      }),
+    onProjectRootsChanged: (listener) => onIpc(IpcChannel.Project_RootsChanged, listener),
+    onProjectFilesChanged: (listener) => onIpc(IpcChannel.Project_FilesChanged, listener),
+    rescanProjectDiscovery: (sessionId?) =>
+      invokeIpc(
+        IpcChannel.Project_RescanDiscovery,
+        optionalWhenLazy(sessionId, () => ({ sessionId: sessionId! }))
+      ),
     getFileChangePreview: (sessionId, changeId, path?: string) =>
-      invokeIpc(IpcChannel.System_GetFileChangePreview, { sessionId, changeId, path }),
+      invokeIpc(IpcChannel.Project_GetFileChangePreview, { sessionId, changeId, path }),
     restoreFileChange: (sessionId, changeId, path?: string) =>
-      invokeIpc(IpcChannel.System_RestoreFileChange, { sessionId, changeId, path }),
+      invokeIpc(IpcChannel.Project_RestoreFileChange, { sessionId, changeId, path }),
     rollbackFileChange: (sessionId, changeId, path?: string) =>
-      invokeIpc(IpcChannel.System_RollbackFileChange, { sessionId, changeId, path }),
-    captureWorkspaceCheckpoint: (request) =>
-      invokeIpc(IpcChannel.System_CaptureWorkspaceCheckpoint, request),
-    restoreWorkspaceCheckpoint: (request) =>
-      invokeIpc(IpcChannel.System_RestoreWorkspaceCheckpoint, request),
-    diffWorkspaceCheckpoint: (request) =>
-      invokeIpc(IpcChannel.System_DiffWorkspaceCheckpoint, request),
-    deleteWorkspaceCheckpoint: (request) =>
-      invokeIpc(IpcChannel.System_DeleteWorkspaceCheckpoint, request),
-    getWorkspaceGitSummary: (sessionId) =>
-      invokeIpc(IpcChannel.System_GetWorkspaceGitSummary, { sessionId }),
-    getWorkspaceGitSummaries: (sessionId) =>
-      invokeIpc(IpcChannel.System_GetWorkspaceGitSummaries, { sessionId }),
-    getWorkspaceGitLineStats: (sessionId) =>
-      invokeIpc(IpcChannel.System_GetWorkspaceGitLineStats, { sessionId }),
-    getWorkspaceGitSummaryAtPath: (sessionId, rootPath) =>
-      invokeIpc(IpcChannel.System_GetWorkspaceGitSummaryAtPath, {
+      invokeIpc(IpcChannel.Project_RollbackFileChange, { sessionId, changeId, path }),
+    captureProjectCheckpoint: (request) => invokeIpc(IpcChannel.Project_CaptureCheckpoint, request),
+    restoreProjectCheckpoint: (request) => invokeIpc(IpcChannel.Project_RestoreCheckpoint, request),
+    diffProjectCheckpoint: (request) => invokeIpc(IpcChannel.Project_DiffCheckpoint, request),
+    deleteProjectCheckpoint: (request) => invokeIpc(IpcChannel.Project_DeleteCheckpoint, request),
+    getProjectGitSummary: (sessionId) => invokeIpc(IpcChannel.Project_GetGitSummary, { sessionId }),
+    getProjectGitSummaries: (sessionId) =>
+      invokeIpc(IpcChannel.Project_GetGitSummaries, { sessionId }),
+    getProjectGitLineStats: (sessionId) =>
+      invokeIpc(IpcChannel.Project_GetGitLineStats, { sessionId }),
+    getProjectGitSummaryAtPath: (sessionId, rootPath) =>
+      invokeIpc(IpcChannel.Project_GetGitSummaryAtPath, {
         sessionId,
         rootPath,
       }),
-    getWorkspaceGitDiff: (sessionId, options?) =>
-      invokeIpc(IpcChannel.System_GetWorkspaceGitDiff, {
+    getProjectGitDiff: (sessionId, options?) =>
+      invokeIpc(IpcChannel.Project_GetGitDiff, {
         sessionId,
         ...options,
       }),
-    getWorkspaceGitFileAtCommit: (sessionId, options) =>
-      invokeIpc(IpcChannel.System_GetWorkspaceGitFileAtCommit, {
+    getProjectGitFileAtCommit: (sessionId, options) =>
+      invokeIpc(IpcChannel.Project_GetGitFileAtCommit, {
         sessionId,
         ...options,
       }),
-    getWorkspaceGitLog: (sessionId, options?) =>
-      invokeIpc(IpcChannel.System_GetWorkspaceGitLog, {
+    getProjectGitLog: (sessionId, options?) =>
+      invokeIpc(IpcChannel.Project_GetGitLog, {
         sessionId,
         ...options,
       }),
-    commitWorkspaceGitChanges: (sessionId, locale?, message?, paths?) =>
-      invokeIpc(IpcChannel.System_CommitWorkspaceGitChanges, {
+    commitProjectGitChanges: (sessionId, locale?, message?, paths?) =>
+      invokeIpc(IpcChannel.Project_CommitGitChanges, {
         sessionId,
         locale,
         message,
         paths,
       }),
-    createWorkspaceGitBranch: (sessionId, branch) =>
-      invokeIpc(IpcChannel.System_CreateWorkspaceGitBranch, {
+    createProjectGitBranch: (sessionId, branch) =>
+      invokeIpc(IpcChannel.Project_CreateGitBranch, {
         sessionId,
         branch,
       }),
-    performWorkspaceGitAction: (sessionId, action, options?) =>
-      invokeIpc(IpcChannel.System_PerformWorkspaceGitAction, {
+    performProjectGitRemoteAction: (sessionId, action, options?) =>
+      invokeIpc(IpcChannel.Project_PerformGitRemoteAction, {
         sessionId,
         action,
         githubToken: options?.githubToken,
         privateKeyPath: options?.privateKeyPath,
         sshKeyPath: options?.sshKeyPath,
       }),
-    performWorkspaceGitFileAction: (sessionId, path, action) =>
-      invokeIpc(IpcChannel.System_PerformWorkspaceGitFileAction, {
+    performProjectGitFileAction: (sessionId, path, action) =>
+      invokeIpc(IpcChannel.Project_PerformGitFileAction, {
         sessionId,
         path,
         action,
       }),
-    initializeWorkspaceGitRepository: (sessionId) =>
-      invokeIpc(IpcChannel.System_InitializeWorkspaceGitRepository, { sessionId }),
-    switchWorkspaceGitBranch: (sessionId, branch, locale?, options?) =>
-      invokeIpc(IpcChannel.System_SwitchWorkspaceGitBranch, {
+    initializeProjectGitRepository: (sessionId) =>
+      invokeIpc(IpcChannel.Project_InitializeGitRepository, { sessionId }),
+    switchProjectGitBranch: (sessionId, branch, locale?, options?) =>
+      invokeIpc(IpcChannel.Project_SwitchGitBranch, {
         sessionId,
         branch,
         create: options?.create,
         startPoint: options?.startPoint,
         locale,
       }),
-    generateWorkspaceGitCommitMessage: (sessionId, locale?, paths?) =>
-      invokeIpc(IpcChannel.System_GenerateWorkspaceGitCommitMessage, {
+    generateProjectGitCommitMessage: (sessionId, locale?, paths?) =>
+      invokeIpc(IpcChannel.Project_GenerateGitCommitMessage, {
         sessionId,
         locale,
         paths,

@@ -1038,7 +1038,7 @@ export function useBrowserPageStageActions({
         actionLabel: tLatest.current('browser.openScreenshot'),
         showClose: true,
         onAction: () => {
-          void rendererIpc.workspace.openPath(targetSessionId, screenshot.path)
+          void rendererIpc.system.openPath(targetSessionId, screenshot.path)
         },
       })
     } catch (err) {
@@ -1435,7 +1435,7 @@ export function useBrowserPageStageActions({
       if (exitBrowserCustom) {
         await exitBrowserCustom()
       } else {
-        Result.unwrap(await rendererIpc.workspace.leaveBrowserSite(targetSessionId))
+        Result.unwrap(await rendererIpc.browser.leaveBrowserSite(targetSessionId))
       }
 
       if (!isCurrentBrowserStageScope(targetSessionId, targetScopeId)) return

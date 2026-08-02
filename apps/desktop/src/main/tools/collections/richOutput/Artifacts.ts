@@ -3,10 +3,6 @@ import { basename, extname, isAbsolute, join, normalize } from 'node:path'
 import { isBlank } from '@velaros-ai/core'
 import { z } from 'zod'
 
-
-
-
-
 export const artifactTypeSchema = z.enum([
   'html',
   'svg',
@@ -32,7 +28,7 @@ export const artifactExtensionByType: Record<string, string> = {
   other: '.txt',
 }
 
-/** produce_artifact 工具入参。 */
+/** artifact:produce 工具入参。 */
 export type ProduceArtifactInput = {
   /** artifact 类型；为空时从 filename/source_path 推断。 */
   type?: z.infer<typeof artifactTypeSchema>
@@ -51,7 +47,6 @@ export type ProduceArtifactInput = {
 /** 清理文件名中的路径和非法字符，限制长度。 */
 export function sanitizeFilename(input: string, fallback: string): string {
   const cleaned = basename(input)
-     
     // eslint-disable-next-line no-control-regex -- filename sanitizer intentionally strips ASCII control characters.
     .replaceAll(/[<>:"/\\|?*\x00-\x1f]/g, '-')
     .replaceAll(/\s+/g, ' ')
@@ -65,7 +60,8 @@ export function normalizeArtifactType(
   input?: string,
   filename?: string
 ): z.infer<typeof artifactTypeSchema> {
-  if (input && artifactTypeSchema.safeParse(input).success) return input as z.infer<typeof artifactTypeSchema>
+  if (input && artifactTypeSchema.safeParse(input).success)
+    return input as z.infer<typeof artifactTypeSchema>
 
   const ext = filename ? extname(filename).toLowerCase() : ''
   if (ext === '.html' || ext === '.htm') return 'html'

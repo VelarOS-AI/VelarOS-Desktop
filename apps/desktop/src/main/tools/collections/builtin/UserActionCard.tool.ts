@@ -1,12 +1,3 @@
-
-
-
-
-
-
-
-
-
 import { z } from 'zod'
 
 import { renderParameterDescription } from '../../ToolDescription'
@@ -19,9 +10,20 @@ const parameterDescriptionText = (text: string): string =>
 import { isArray, isEmpty, isPresent, toOptional, trimmedStringOrEmpty } from '@velaros-ai/core'
 
 import { ActionCardGuideModules, getActionCardGuide } from './ActionCardGuide'
-import { buildConfirmationMessage, buildUserActionCards, enablePromptFeatureActions, guidedUserActionCardsSchema, hasBlockingUserActionCard, normalizePresetUserActionCards, presetUserActionCardsSchema, readActionCardResults, readConfirmationRejectionMessage, userActionCardsSchema } from './UserActionCard'
+import {
+  buildConfirmationMessage,
+  buildUserActionCards,
+  enablePromptFeatureActions,
+  guidedUserActionCardsSchema,
+  hasBlockingUserActionCard,
+  normalizePresetUserActionCards,
+  presetUserActionCardsSchema,
+  readActionCardResults,
+  readConfirmationRejectionMessage,
+  userActionCardsSchema,
+} from './UserActionCard'
 
-// ─── action_card_read_me：按需加载 show_user_action_cards 的完整用法（省常驻 token） ───
+// ─── interaction:read_me：按需加载动作卡完整用法（省常驻 token） ───
 const actionCardReadMeSchema = z.object({
   modules: z
     .array(z.enum(ActionCardGuideModules))
@@ -37,10 +39,10 @@ const actionCardReadMeSchema = z.object({
 type ActionCardReadMeInput = z.infer<typeof actionCardReadMeSchema>
 
 const actionCardReadMe = defineVelaTool<ActionCardReadMeInput>({
-  name: 'action_card_read_me',
+  name: 'interaction:read_me',
   role: 'inspect',
   category: 'general',
-  summary: '读取 show_user_action_cards 的完整用法（字段/表单/形态）。',
+  summary: '读取 interaction:show_action_cards 的完整用法（字段/表单/形态）。',
   suitable: ['首次展示复杂卡或自定义表单前加载。'],
   forbidden: ['不要告诉用户这个准备步骤。'],
   usage: ['传需要的 modules。'],
@@ -53,16 +55,31 @@ const actionCardReadMe = defineVelaTool<ActionCardReadMeInput>({
 })
 
 const showUserActionCards = defineVelaTool<ShowUserActionCardsInput>({
-  name: 'show_user_action_cards',
+  name: 'interaction:show_action_cards',
   role: 'control',
   category: 'general',
   summary: '展示用户动作卡片：确认、开启插件、收集表单输入或展示可选操作。',
   suitable: ['请求确认、开启插件、收集输入或展示可选操作。'],
-  forbidden: ['无决策价值不调用；纯选项拍板用 ask_user。'],
-  protocol: ['首次展示较复杂的卡/自定义表单前，先调用 action_card_read_me 获取完整用法。'],
+  forbidden: ['无决策价值不调用；纯选项拍板用 interaction:ask_user。'],
+  protocol: ['首次展示较复杂的卡/自定义表单前，先调用 interaction:read_me 获取完整用法。'],
   usage: ['传 cards；每张卡设 blocking 和 actions；表单传 form 或 formPreset + submit_form。'],
-  examples: [{ cards: [{ title: '确认', description: '继续吗？', tone: 'warning', blocking: true, actions: [{ kind: 'acknowledge', label: '批准' }, { kind: 'reject', label: '拒绝' }] }] }],
-  notes: ['blocking 卡会等待用户；细节见 action_card_read_me。'],
+  examples: [
+    {
+      cards: [
+        {
+          title: '确认',
+          description: '继续吗？',
+          tone: 'warning',
+          blocking: true,
+          actions: [
+            { kind: 'acknowledge', label: '批准' },
+            { kind: 'reject', label: '拒绝' },
+          ],
+        },
+      ],
+    },
+  ],
+  notes: ['blocking 卡会等待用户；细节见 interaction:read_me。'],
   schema: userActionCardsSchema,
   surfaces: {
     preset: {
@@ -70,9 +87,21 @@ const showUserActionCards = defineVelaTool<ShowUserActionCardsInput>({
       summary: '预制形态：低成本模型按 kind 快速生成插件/表单/确认/信息卡。',
       suitable: ['低成本模型快速生成插件/表单/确认/信息卡。'],
       forbidden: ['自定义表单用 expert。'],
-      usage: ['按 kind 补 formPreset 或 promptFeatures。细节见 action_card_read_me。'],
-      examples: [{ cards: [{ kind: 'plugin', title: '开启插件', description: '需要 office 插件', blocking: true, promptFeatures: ['office'] }] }],
-      notes: ['细节见 action_card_read_me。'],
+      usage: ['按 kind 补 formPreset 或 promptFeatures。细节见 interaction:read_me。'],
+      examples: [
+        {
+          cards: [
+            {
+              kind: 'plugin',
+              title: '开启插件',
+              description: '需要 office 插件',
+              blocking: true,
+              promptFeatures: ['office'],
+            },
+          ],
+        },
+      ],
+      notes: ['细节见 interaction:read_me。'],
       schema: presetUserActionCardsSchema,
       normalize: normalizePresetUserActionCards,
     },
@@ -81,9 +110,21 @@ const showUserActionCards = defineVelaTool<ShowUserActionCardsInput>({
       summary: '结构化卡片组：常用按钮、插件开启或内置 formPreset 表单。',
       suitable: ['需要常用按钮/插件开启/内置 formPreset 表单。'],
       forbidden: ['自定义表单切到 expert。'],
-      usage: ['action.kind 用五类之一。细节见 action_card_read_me。'],
-      examples: [{ cards: [{ title: '补充需求', description: '补充背景', blocking: true, formPreset: 'general_requirements', actions: [{ kind: 'submit_form', label: '提交' }] }] }],
-      notes: ['细节见 action_card_read_me。'],
+      usage: ['action.kind 用五类之一。细节见 interaction:read_me。'],
+      examples: [
+        {
+          cards: [
+            {
+              title: '补充需求',
+              description: '补充背景',
+              blocking: true,
+              formPreset: 'general_requirements',
+              actions: [{ kind: 'submit_form', label: '提交' }],
+            },
+          ],
+        },
+      ],
+      notes: ['细节见 interaction:read_me。'],
       // 无 normalize：guided 面与 base 面同形（都是 `{ cards }`），缺省即透传（expert 面同理）。
       schema: guidedUserActionCardsSchema,
     },
@@ -92,9 +133,24 @@ const showUserActionCards = defineVelaTool<ShowUserActionCardsInput>({
       summary: '完整结构：自定义 form、精细 action 配置。',
       suitable: ['需要自定义表单或精细 action 配置。'],
       forbidden: ['纯无交互通知不要用。'],
-      usage: ['每张卡设 blocking 和 actions。细节见 action_card_read_me。'],
-      examples: [{ cards: [{ title: '确认', description: '继续吗？', tone: 'warning', blocking: true, actions: [{ kind: 'acknowledge', label: '批准' }, { kind: 'reject', label: '拒绝' }] }] }],
-      notes: ['细节见 action_card_read_me。'],
+      usage: ['每张卡设 blocking 和 actions。细节见 interaction:read_me。'],
+      examples: [
+        {
+          cards: [
+            {
+              title: '确认',
+              description: '继续吗？',
+              tone: 'warning',
+              blocking: true,
+              actions: [
+                { kind: 'acknowledge', label: '批准' },
+                { kind: 'reject', label: '拒绝' },
+              ],
+            },
+          ],
+        },
+      ],
+      notes: ['细节见 interaction:read_me。'],
       schema: userActionCardsSchema,
     },
   },
@@ -102,14 +158,15 @@ const showUserActionCards = defineVelaTool<ShowUserActionCardsInput>({
   isConcurrencySafe: (input) => !hasBlockingUserActionCard(input),
   execute: async (input, ctx) => {
     const buildResult = buildUserActionCards(input)
-    if (!buildResult.ok) return {
+    if (!buildResult.ok)
+      return {
         shown: false,
         blocking: false,
         error: buildResult.error,
         reason: buildResult.reason,
         details: buildResult.details,
         message:
-          '表单配置解析失败；请修正 formPreset 或 form 后重新调用 show_user_action_cards。',
+          '表单配置解析失败；请修正 formPreset 或 form 后重新调用 interaction:show_action_cards。',
       }
 
     const userActionCards = buildResult.cards
@@ -129,7 +186,8 @@ const showUserActionCards = defineVelaTool<ShowUserActionCardsInput>({
       // 它整条丢了（用户写的"先别动生产库"既不进模型也不进任何账）。解码单源在 UserActionCard。
       const rejectionReason = readConfirmationRejectionMessage(decision.message)
 
-      if (!decision.approved) return {
+      if (!decision.approved)
+        return {
           shown: true,
           blocking: true,
           approved: false,
@@ -171,11 +229,16 @@ const showUserActionCards = defineVelaTool<ShowUserActionCardsInput>({
     }
   },
 })
-// ─── ask_user：专门的"提问卡" ────────────────────────────────────────────────
-// 与通用灵活的 show_user_action_cards 分工：ask_user 只做"给用户几道带选项的问题让其拍板"，
+// ─── interaction:ask_user：专门的"提问卡" ────────────────────────────────────
+// 与通用灵活的 interaction:show_action_cards 分工：本工具只做"给用户几道带选项的问题让其拍板"，
 // 输入形状对齐"多问题+每题若干互斥/多选选项"，内部复用现成卡片渲染+阻塞+结果读取。
 const askUserQuestionSchema = z.object({
-  question: z.string().trim().min(1).max(300).describe(parameterDescriptionText('要问用户的问题。')),
+  question: z
+    .string()
+    .trim()
+    .min(1)
+    .max(300)
+    .describe(parameterDescriptionText('要问用户的问题。')),
   header: z
     .string()
     .trim()
@@ -269,7 +332,7 @@ function buildAskUserCards(input: AskUserInput): ShowUserActionCardsInput {
 }
 
 const askUser = defineVelaTool<AskUserInput>({
-  name: 'ask_user',
+  name: 'interaction:ask_user',
   role: 'control',
   category: 'general',
   summary: '在真正的决策分叉处，给用户几道带选项的问题让其拍板（提问卡）。',
@@ -277,10 +340,12 @@ const askUser = defineVelaTool<AskUserInput>({
     '出现 ≥2 个都成立的方案、关键需求不明、破坏性/不可逆取舍时，把选项摆出来让用户选，而不是正文里埋选项或瞎猜。',
   ],
   forbidden: [
-    '不要用它问能自行判断的琐碎细节（会打断用户）；不要当通知刷屏；插件开启/表单收集/纯确认用 show_user_action_cards。',
+    '不要用它问能自行判断的琐碎细节（会打断用户）；不要当通知刷屏；插件开启/表单收集/纯确认用 interaction:show_action_cards。',
   ],
   protocol: ['每题给 2~5 个互斥选项、每项一句 trade-off；用户选完按返回的 answers 推进。'],
-  usage: ['传 questions；每题 question + options(label + 可选 description)；需要多选传 multiSelect。'],
+  usage: [
+    '传 questions；每题 question + options(label + 可选 description)；需要多选传 multiSelect。',
+  ],
   examples: [
     {
       questions: [
@@ -301,7 +366,8 @@ const askUser = defineVelaTool<AskUserInput>({
   isConcurrencySafe: () => false,
   execute: async (input, ctx) => {
     const built = buildUserActionCards(buildAskUserCards(input))
-    if (!built.ok) return {
+    if (!built.ok)
+      return {
         asked: false,
         error: built.error,
         reason: built.reason,
@@ -357,9 +423,9 @@ const askUser = defineVelaTool<AskUserInput>({
 })
 
 const userActionCardTools = {
-  show_user_action_cards: showUserActionCards,
-  ask_user: askUser,
-  action_card_read_me: actionCardReadMe,
+  'interaction:show_action_cards': showUserActionCards,
+  'interaction:ask_user': askUser,
+  'interaction:read_me': actionCardReadMe,
 }
 
 export { userActionCardTools }

@@ -2,7 +2,7 @@ import { readFile, stat } from 'node:fs/promises'
 
 import { isEmpty, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { WorkspaceGitLineStats } from '@velaros-ai/workspace'
+import type { ProjectGitLineStats } from '@velaros-ai/project'
 
 import type { WorkspacePaths } from '../../Paths'
 
@@ -29,7 +29,7 @@ class GitLineStats {
   ) {}
 
   /** 统计整个工作区当前改动行数，包含未跟踪文件。 */
-  public async getLineStats(): Promise<WorkspaceGitLineStats> {
+  public async getLineStats(): Promise<ProjectGitLineStats> {
     await this.assertRepository()
     const trackedStats = await this.getTrackedLineStats()
     const untrackedStats = await this.getUntrackedLineStats()
@@ -38,7 +38,7 @@ class GitLineStats {
   }
 
   /** 只统计暂存区行数，提交结果会使用这个口径。 */
-  public async getStagedLineStats(): Promise<WorkspaceGitLineStats> {
+  public async getStagedLineStats(): Promise<ProjectGitLineStats> {
     await this.assertRepository()
     const output = await this.gitCommandRunner.runGit(['diff', '--cached', '--numstat', '--'])
     return this.gitParser.createLineStatsResult(output)
@@ -53,7 +53,7 @@ class GitLineStats {
    *
    * 正常仓库使用 `diff HEAD`；如果还没有 HEAD（初始仓库），就合并 staged 和 working diff。
    */
-  private async getTrackedLineStats(): Promise<WorkspaceGitLineStats> {
+  private async getTrackedLineStats(): Promise<ProjectGitLineStats> {
     if (!(await this.hasHeadCommit())) return this.getInitialRepositoryTrackedLineStats()
 
     const output = await this.gitCommandRunner.runGit(['diff', '--numstat', 'HEAD', '--'])
@@ -77,7 +77,7 @@ class GitLineStats {
   }
 
   /** 无 HEAD 的初始仓库：合并暂存区与工作区 diff，避免对无效 revision 反复报错。 */
-  private async getInitialRepositoryTrackedLineStats(): Promise<WorkspaceGitLineStats> {
+  private async getInitialRepositoryTrackedLineStats(): Promise<ProjectGitLineStats> {
     const [cachedOutput, workingOutput] = await Promise.all([
       this.gitCommandRunner.runGit(['diff', '--cached', '--numstat', '--']),
       this.gitCommandRunner.runGit(['diff', '--numstat', '--']),
@@ -86,7 +86,7 @@ class GitLineStats {
   }
 
   /** 统计未跟踪文件；git ls-files -z 用 NUL 分隔，能安全处理带空格路径。 */
-  private async getUntrackedLineStats(): Promise<WorkspaceGitLineStats> {
+  private async getUntrackedLineStats(): Promise<ProjectGitLineStats> {
     const output = await this.gitCommandRunner.runGit([
       'ls-files',
       '--others',
@@ -94,7 +94,7 @@ class GitLineStats {
       '-z',
     ])
     const paths = output.split('\0').filter(Boolean).slice(0, MAX_UNTRACKED_LINE_STAT_FILES)
-    const initialStats: WorkspaceGitLineStats = {
+    const initialStats: ProjectGitLineStats = {
       additions: 0,
       deletions: 0,
       changedFiles: 0,
@@ -108,8 +108,8 @@ class GitLineStats {
   }
 
   /** 计算单个未跟踪文件的新增行数，二进制或过大文件只记为 binaryFiles。 */
-  private async getUntrackedFileLineStats(path: string): Promise<WorkspaceGitLineStats> {
-    const emptyStats: WorkspaceGitLineStats = {
+  private async getUntrackedFileLineStats(path: string): Promise<ProjectGitLineStats> {
+    const emptyStats: ProjectGitLineStats = {
       additions: 0,
       deletions: 0,
       changedFiles: 0,
@@ -157,9 +157,9 @@ class GitLineStats {
 
   /** 合并两份行数统计。 */
   private mergeLineStats(
-    left: WorkspaceGitLineStats,
-    right: WorkspaceGitLineStats
-  ): WorkspaceGitLineStats {
+    left: ProjectGitLineStats,
+    right: ProjectGitLineStats
+  ): ProjectGitLineStats {
     return {
       additions: left.additions + right.additions,
       deletions: left.deletions + right.deletions,

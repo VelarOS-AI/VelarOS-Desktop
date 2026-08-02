@@ -2,8 +2,8 @@ import { customAgentFileStore } from '../custom-agents/CustomAgentFileStore'
 import {
   AllDesktopToolCategoryIds,
   DesktopSubAgentTypeProvider,
+  ProjectMutateLeaseScope,
   ReadonlyWorkspaceBoundary,
-  WorkspaceMutateLeaseScope,
 } from '../DesktopAgentRuntimePolicy'
 
 import { CompositeSubAgentTypeProvider } from './CompositeSubAgentTypeProvider'
@@ -22,7 +22,7 @@ export const modSubAgentTypeProvider = new ModSubAgentTypeProvider({
   builtinTypes: builtinSubAgentTypeProvider,
   toolCategoryIds: AllDesktopToolCategoryIds,
   readonlyBoundary: ReadonlyWorkspaceBoundary,
-  workspaceMutateLeaseScope: WorkspaceMutateLeaseScope,
+  projectMutateLeaseScope: ProjectMutateLeaseScope,
   listLocalCustomAgentIds: () =>
     customAgentFileStore.listDescriptors().map((descriptor) => descriptor.id),
 })

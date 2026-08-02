@@ -15,7 +15,7 @@ const BaseWorkspace = {
   isBrowserStartPageActive: false,
   isMutating: false,
   isSystemWorkspaceActive: true,
-  workspaceRoots: [],
+  projectRoots: [],
 }
 
 void describe('external agent engine workspace gate', () => {

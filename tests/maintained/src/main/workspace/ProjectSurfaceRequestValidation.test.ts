@@ -11,13 +11,13 @@ const ProjectRoot = '/tmp/project-surface-validation'
 const SessionId = 'project-session'
 
 const ProjectRequests = [
-  [IpcChannel.Workspace_ProjectListDirectory, { projectRoot: ProjectRoot }],
-  [IpcChannel.Workspace_ProjectReadFile, { projectRoot: ProjectRoot, path: 'README.md' }],
-  [IpcChannel.Workspace_ProjectSearchEntries, { projectRoot: ProjectRoot, query: 'request' }],
-  [IpcChannel.Workspace_ProjectSearchContent, { projectRoot: ProjectRoot, query: 'request' }],
-  [IpcChannel.Workspace_ProjectSyncCodeGraph, { projectRoot: ProjectRoot }],
+  [IpcChannel.Project_ListDirectory, { projectRoot: ProjectRoot }],
+  [IpcChannel.Project_ReadFile, { projectRoot: ProjectRoot, path: 'README.md' }],
+  [IpcChannel.Project_SearchEntries, { projectRoot: ProjectRoot, query: 'request' }],
+  [IpcChannel.Project_SearchContent, { projectRoot: ProjectRoot, query: 'request' }],
+  [IpcChannel.Project_SyncCodeGraph, { projectRoot: ProjectRoot }],
   [
-    IpcChannel.Workspace_ProjectRunCommand,
+    IpcChannel.Project_RunCommand,
     { projectRoot: ProjectRoot, command: 'git status --short' },
   ],
 ] as const

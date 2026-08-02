@@ -25,14 +25,14 @@
     "CliAuthStatus",
     "CliConnectorProbe"
   ],
+  "apps/desktop/src/main/agent/context/ProjectTools.ts": [
+    "BuildProjectToolContextArgs"
+  ],
   "apps/desktop/src/main/agent/context/SystemTools.ts": [
     "BuildSystemToolContextArgs"
   ],
   "apps/desktop/src/main/agent/context/UnattendedToolPolicy.ts": [
     "UnattendedConfirmationRejection"
-  ],
-  "apps/desktop/src/main/agent/context/WorkspaceTools.ts": [
-    "BuildWorkspaceToolContextArgs"
   ],
   "apps/desktop/src/main/agent/FlaggedTaskService.ts": [
     "FlaggedTaskWorkspaceRuntime"
@@ -184,7 +184,6 @@
     "DesktopAgentModProjection",
     "DesktopAgentModSinks",
     "DesktopAgentModSupportedAxes",
-    "DesktopAgentModUnroutedAxes",
     "createDesktopAgentModHostProfile"
   ],
   "apps/desktop/src/main/kernel/CapabilityModules.ts": [
@@ -341,10 +340,6 @@
     "DesktopPointerButton",
     "DesktopPointerPoint"
   ],
-  "apps/desktop/src/main/system/domain/Project.ts": [
-    "BuildProjectAnalysisSnapshotOptions",
-    "ProjectAnalysisSnapshot"
-  ],
   "apps/desktop/src/main/system/notifications/SystemNotificationService.ts": [
     "CreateSystemNotificationInput",
     "SystemNotificationConfigReader",
@@ -371,9 +366,6 @@
   ],
   "apps/desktop/src/main/system/storage/process/ProcessIdentity.ts": [
     "ProcessIdentityStore"
-  ],
-  "apps/desktop/src/main/system/storage/Projects.ts": [
-    "ProjectDiscoveryOptions"
   ],
   "apps/desktop/src/main/system/storage/SearchStore.ts": [
     "SystemSearch"
@@ -421,28 +413,10 @@
     "WebSearchScoreThreshold",
     "WebSearchTotalContentMaxChars"
   ],
-  "apps/desktop/src/main/tools/collections/workspace/LanguageNavigation.ts": [
-    "DefaultMaxDepth",
-    "builtinLanguageToolsPlugin",
-    "pathExtension",
-    "serviceMatchesExtensions"
-  ],
-  "apps/desktop/src/main/tools/collections/workspace/LanguageService.ts": [
-    "DefaultNavigationMaxDepth",
-    "LanguageQueryInput",
-    "MaxReadableSourceBytes",
-    "hasMatchingExtension",
-    "normalizeExtensionsWithDefault"
-  ],
-  "apps/desktop/src/main/tools/ModToolProvider.ts": [
-    "ModToolFallbackCategoryId"
-  ],
   "apps/desktop/src/main/tools/ToolContextTypes.ts": [
     "DesktopToolContextExtensions",
     "HostSandboxChildInput",
-    "ToolHostSandboxApi",
-    "ToolWorkspaceApi",
-    "ToolWorkspaceSandboxApi"
+    "ToolHostSandboxApi"
   ],
   "apps/desktop/src/main/tools/ToolDescription.ts": [
     "StructuredParameterDescriptionSpec",
@@ -486,16 +460,8 @@
     "ProjectCodeGraphNode",
     "ProjectKnowledgeIndexState"
   ],
-  "apps/desktop/src/main/workspace/project/TypeScriptProjectHost.ts": [
-    "TypeScriptProjectConfig",
-    "clearTypeScriptProjectCache",
-    "extensionWithDot"
-  ],
   "apps/desktop/src/main/workspace/RuntimeWorkspaceStore.ts": [
     "RuntimeWorkspaceStoreOptions"
-  ],
-  "apps/desktop/src/main/workspace/sandbox/Git.ts": [
-    "WorkspaceSandboxGitRunner"
   ],
   "apps/desktop/src/main/workspace/snapshot/GitShadowSnapshotEngine.ts": [
     "GitRunner",
@@ -528,19 +494,6 @@
     "BusinessComponentCatalogEntry",
     "BusinessComponentStatus"
   ],
-  "apps/desktop/src/renderer/src/components/business/git/WorkspaceGitBranchMenu.tsx": [
-    "WorkspaceGitBranchMenuProps",
-    "getBranchDisplayName"
-  ],
-  "apps/desktop/src/renderer/src/components/business/git/WorkspaceGitCommitControl.tsx": [
-    "WorkspaceGitCommitControlPreview",
-    "WorkspaceGitCommitControlPreviewProps",
-    "WorkspaceGitCommitControlProps",
-    "WorkspaceGitCommitControlVariant"
-  ],
-  "apps/desktop/src/renderer/src/components/business/git/WorkspaceGitCreateBranchDialog.tsx": [
-    "WorkspaceGitCreateBranchDialogProps"
-  ],
   "apps/desktop/src/renderer/src/components/business/model/ModelProviderConfigCard.tsx": [
     "ModelProviderConfigCardCopy",
     "ModelProviderConfigCardModelOption",
@@ -553,9 +506,6 @@
   ],
   "apps/desktop/src/renderer/src/components/business/session/GoalDockCard.tsx": [
     "GoalDockCardProps"
-  ],
-  "apps/desktop/src/renderer/src/components/business/session/WorkspaceAutoApprovalNoticeCard.tsx": [
-    "WorkspaceAutoApprovalNoticeCardProps"
   ],
   "apps/desktop/src/renderer/src/components/business/system/DefaultEditorSelectRow.tsx": [
     "DefaultEditorSelectRowProps"
@@ -879,25 +829,6 @@
   "apps/desktop/src/renderer/src/hooks/app/preferences/useRendererPreferencesState.ts": [
     "UseRendererPreferencesStateReturn"
   ],
-  "apps/desktop/src/renderer/src/hooks/app/provider/appContext.shared.ts": [
-    "SystemConfigAdvancedRuntimeContextValue",
-    "SystemConfigBrowserContextValue",
-    "SystemConfigExecutionContextValue",
-    "SystemConfigGitContextValue",
-    "SystemConfigMemoryContextValue",
-    "SystemConfigModelProviderContextValue",
-    "SystemConfigProactiveCompanionContextValue",
-    "SystemConfigProjectDiscoveryContextValue",
-    "SystemConfigTeamModelContextValue",
-    "SystemConfigThinkingContextValue",
-    "SystemConfigToolsContextValue"
-  ],
-  "apps/desktop/src/renderer/src/hooks/app/provider/useSystemConfigActions.ts": [
-    "UseSystemConfigActionsReturn"
-  ],
-  "apps/desktop/src/renderer/src/hooks/app/provider/useSystemConfigState.ts": [
-    "UseSystemConfigStateReturn"
-  ],
   "apps/desktop/src/renderer/src/hooks/app/useAppResourcePluginAvailability.ts": [
     "AppResourcePluginAvailabilitySnapshot",
     "getAvailableAppResourcePluginIds",
@@ -1068,8 +999,7 @@
     "ChatSessionHeadSnapshot",
     "ConversationBranch",
     "StickyDockPlanUpdateItem",
-    "StickyDockUserActionCardItem",
-    "StickyDockWorkspaceAutoApprovalItem"
+    "StickyDockUserActionCardItem"
   ],
   "apps/desktop/src/renderer/src/hooks/chat/state/session/chatFolderArchiveState.pure.ts": [
     "ArchivedFolderMember"
@@ -1097,9 +1027,6 @@
   ],
   "apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionWorkspacePayloads.ts": [
     "buildSessionWorkspacePayloadFingerprint"
-  ],
-  "apps/desktop/src/renderer/src/hooks/chat/state/session/chatWorkspaceCheckpointDiff.pure.ts": [
-    "WorkspaceCheckpointDiffTarget"
   ],
   "apps/desktop/src/renderer/src/hooks/chat/state/session/conversationCheckpoints.pure.ts": [
     "AppendCheckpointResult",
@@ -1235,20 +1162,11 @@
   "apps/desktop/src/renderer/src/hooks/useSidebarSessionState.ts": [
     "UseSidebarSessionStateReturn"
   ],
-  "apps/desktop/src/renderer/src/hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge.ts": [
-    "WorkspaceContextRootSelectionApi"
-  ],
   "apps/desktop/src/renderer/src/hooks/workspace/sessionWorkspace/persistedWorkspace.ts": [
     "SESSION_WORKSPACE_STORAGE_KEY"
   ],
   "apps/desktop/src/renderer/src/hooks/workspace/useSessionWorkspaceChangedRefresh.ts": [
     "SessionWorkspaceChangedRefreshOptions"
-  ],
-  "apps/desktop/src/renderer/src/hooks/workspace/useWorkspaceGitActions.ts": [
-    "WorkspaceGitActions"
-  ],
-  "apps/desktop/src/renderer/src/hooks/workspace/useWorkspaceGitSummaries.ts": [
-    "UseWorkspaceGitSummariesOptions"
   ],
   "apps/desktop/src/renderer/src/hooks/workspace/useWorkspaceSessionRootSwitcher.ts": [
     "UseWorkspaceSessionRootSwitcherOptions"

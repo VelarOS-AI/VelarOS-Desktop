@@ -1,4 +1,4 @@
-export type WorkspaceGitSummariesRefreshReason =
+export type ProjectGitSummariesRefreshReason =
   | 'mount'
   | 'refresh-key'
   | 'session-workspace-changed'
@@ -10,12 +10,12 @@ export type WorkspaceGitSummariesRefreshReason =
   | 'agent-run-finished'
   | 'manual'
 
-export interface WorkspaceGitSummariesRefreshRequest {
-  reason?: WorkspaceGitSummariesRefreshReason
+export interface ProjectGitSummariesRefreshRequest {
+  reason?: ProjectGitSummariesRefreshReason
   force?: boolean
 }
 
-export interface WorkspaceGitSummariesRefreshCompletion {
+export interface ProjectGitSummariesRefreshCompletion {
   rootPath: Nullable<string>
   completedAt: number
 }
@@ -32,15 +32,18 @@ export function normalizeGitSummariesRootPath(path: LooseOptional<string>): Null
 }
 
 export function shouldSkipGitSummariesRefresh(
-  lastCompleted: LooseOptional<WorkspaceGitSummariesRefreshCompletion>,
+  lastCompleted: LooseOptional<ProjectGitSummariesRefreshCompletion>,
   rootPath: Nullable<string>,
   force: boolean,
-  now = Date.now(),
+  now = Date.now()
 ): boolean {
   if (force || !lastCompleted) return false
 
   const elapsed = now - lastCompleted.completedAt
   if (elapsed >= WORKSPACE_GIT_MIN_REFRESH_INTERVAL_MS) return false
 
-  return normalizeGitSummariesRootPath(lastCompleted.rootPath) === normalizeGitSummariesRootPath(rootPath)
+  return (
+    normalizeGitSummariesRootPath(lastCompleted.rootPath) ===
+    normalizeGitSummariesRootPath(rootPath)
+  )
 }

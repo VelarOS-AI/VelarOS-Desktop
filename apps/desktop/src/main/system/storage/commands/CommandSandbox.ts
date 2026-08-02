@@ -3,7 +3,7 @@ import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 import { isFalse } from '@velaros-ai/core'
-import type { CommandSpec } from '@velaros-ai/system-tools'
+import type { CommandSpec } from '@velaros-ai/system'
 
 type CommandSandboxMode = 'off' | 'workspace-write'
 type CommandSandboxReason =
@@ -116,12 +116,7 @@ function quoteSeatbeltString(value: string): string {
 }
 
 function buildSeatbeltProfile(options: CommandSandboxBuildOptions): string {
-  const lines = [
-    '(version 1)',
-    '(allow default)',
-    '(deny file-write*)',
-    '(allow file-write*',
-  ]
+  const lines = ['(version 1)', '(allow default)', '(deny file-write*)', '(allow file-write*']
 
   for (const path of buildSeatbeltWriteAllowDirs(options)) {
     lines.push(`  (subpath ${quoteSeatbeltString(path)})`)

@@ -1,6 +1,6 @@
 import { isBlank, isEmpty } from '@velaros-ai/core'
-import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools/platform-compatibility'
-import { type WorkspaceRootEntry, WorkspaceRootSource } from '@velaros-ai/workspace/contracts'
+import { type ProjectRootEntry, ProjectRootSource } from '@velaros-ai/project/contracts'
+import { currentSystemPlatform as platformCompatibility } from '@velaros-ai/system/platform-compatibility'
 
 function normalizePathForMatch(path: string): string {
   return platformCompatibility.normalizePathTextForComparison(path)
@@ -122,24 +122,24 @@ function isPathInsideRoot(path: string, root: string): boolean {
   return normalizedPath === normalizedRoot || normalizedPath.startsWith(`${normalizedRoot}/`)
 }
 
-function compareRootLengthDescending(left: WorkspaceRootEntry, right: WorkspaceRootEntry): number {
+function compareRootLengthDescending(left: ProjectRootEntry, right: ProjectRootEntry): number {
   return normalizePathForMatch(right.path).length - normalizePathForMatch(left.path).length
 }
 
-function getSortedWorkspaceRoots(
-  workspaceRoots: readonly WorkspaceRootEntry[],
-  source?: WorkspaceRootEntry['source']
-): WorkspaceRootEntry[] {
-  return [...workspaceRoots]
+function getSortedProjectRoots(
+  projectRoots: readonly ProjectRootEntry[],
+  source?: ProjectRootEntry['source']
+): ProjectRootEntry[] {
+  return [...projectRoots]
     .filter((root) => root.path.trim() && (!source || root.source === source))
     .sort(compareRootLengthDescending)
 }
 
 export function findWorkspaceRootForPath(
   path: string,
-  workspaceRoots: readonly WorkspaceRootEntry[],
-  source?: WorkspaceRootEntry['source']
-): Nullable<WorkspaceRootEntry> {
+  projectRoots: readonly ProjectRootEntry[],
+  source?: ProjectRootEntry['source']
+): Nullable<ProjectRootEntry> {
   const normalizedPath = path.trim()
   if (
     !normalizedPath ||
@@ -149,7 +149,7 @@ export function findWorkspaceRootForPath(
     return null
 
   return (
-    getSortedWorkspaceRoots(workspaceRoots, source).find(
+    getSortedProjectRoots(projectRoots, source).find(
       (root) => root.exists && isPathInsideRoot(normalizedPath, root.path)
     ) ?? null
   )
@@ -164,18 +164,18 @@ function getRelativePath(path: string, root: string): string {
   return normalizedPath.slice(normalizedRoot.length).replace(/^\/+/, '')
 }
 
-function getWorkspaceRootName(root: WorkspaceRootEntry): string {
+function getWorkspaceRootName(root: ProjectRootEntry): string {
   return platformCompatibility.getPathTextBaseName(root.path)
 }
 
-function formatWorkspacePath(path: string, root: WorkspaceRootEntry): string {
+function formatWorkspacePath(path: string, root: ProjectRootEntry): string {
   const workspaceName = getWorkspaceRootName(root)
   const relativePath = getRelativePath(path, root.path)
 
   return relativePath === '.' ? workspaceName : `${workspaceName}/${relativePath}`
 }
 
-function getRootTextCandidates(root: WorkspaceRootEntry): string[] {
+function getRootTextCandidates(root: ProjectRootEntry): string[] {
   const normalizedRoot = platformCompatibility.trimTrailingPathTextSeparators(root.path)
   const slashNormalizedRoot = normalizePathForMatch(root.path)
   const escapedSpaceRoot = normalizedRoot.replaceAll(' ', '\\ ')
@@ -194,7 +194,7 @@ function isEmbeddedRootBoundary(text: string, start: number, end: number): boole
   return hasBeforeBoundary && hasAfterBoundary
 }
 
-function replaceEmbeddedRoot(text: string, root: WorkspaceRootEntry, rootText: string): string {
+function replaceEmbeddedRoot(text: string, root: ProjectRootEntry, rootText: string): string {
   let output = ''
   let searchStart = 0
 
@@ -223,9 +223,9 @@ function replaceEmbeddedRoot(text: string, root: WorkspaceRootEntry, rootText: s
 
 function formatEmbeddedWorkspacePathsForDisplay(
   text: string,
-  workspaceRoots: readonly WorkspaceRootEntry[]
+  projectRoots: readonly ProjectRootEntry[]
 ): string {
-  const formattedText = getSortedWorkspaceRoots(workspaceRoots).reduce(
+  const formattedText = getSortedProjectRoots(projectRoots).reduce(
     (currentText, root) =>
       getRootTextCandidates(root).reduce(
         (nextText, rootText) => replaceEmbeddedRoot(nextText, root, rootText),
@@ -247,7 +247,7 @@ function normalizeShellCommandForDisplay(command: string): string {
 
 export function formatWorkspacePathForDisplay(
   path: string,
-  workspaceRoots: readonly WorkspaceRootEntry[] = []
+  projectRoots: readonly ProjectRootEntry[] = []
 ): string {
   const normalizedPath = path.trim()
 
@@ -256,12 +256,12 @@ export function formatWorkspacePathForDisplay(
     looksLikeShellCommandText(normalizedPath) ||
     !platformCompatibility.isAbsolutePathText(normalizedPath)
   )
-    return formatEmbeddedWorkspacePathsForDisplay(normalizedPath, workspaceRoots)
+    return formatEmbeddedWorkspacePathsForDisplay(normalizedPath, projectRoots)
 
   const projectRoot = findWorkspaceRootForPath(
     normalizedPath,
-    workspaceRoots,
-    WorkspaceRootSource.Project
+    projectRoots,
+    ProjectRootSource.Project
   )
 
   if (projectRoot) return formatWorkspacePath(normalizedPath, projectRoot)

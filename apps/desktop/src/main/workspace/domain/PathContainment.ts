@@ -1,18 +1,18 @@
 import { realpathSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 
-import { getRelativePathInsideWorkspaceRoot as getRelativePathInsideRoot } from '@velaros-ai/workspace'
+import { getRelativePathInsideProjectRoot as getRelativePathInsideRoot } from '@velaros-ai/project'
 
 /**
  * 工作区包含判定的**归一对称**层。
  *
  * ## 修的是什么
- * `@velaros-ai/workspace` 的 `getRelativePathInsideWorkspaceRoot` 是纯词法的（`path.relative`
+ * `@velaros-ai/project` 的 `getRelativePathInsideProjectRoot` 是纯词法的（`path.relative`
  * 之后看有没有 `..`），刻意不碰文件系统。问题不在它，在**两侧归一方式不一致**：登记的执行根
  * 走 `path.resolve`（词法），而不少上游端口会先 `realpath` 再把绝对路径递回来
  * （`GameProjectStore` 就是这样——它必须 realpath 才能判工程清单有没有经过软链接逃逸）。
  * macOS 上 `/tmp -> private/tmp`，于是「已解链的路径」对上「没解链的根」，
- * 一条真真正正在根内的路径被判成区外：真机上 `game_run` 报
+ * 一条真真正正在根内的路径被判成区外：真机上 `game:run` 报
  * `路径超出工作区范围：/private/tmp/velar-verify-game`，而会话登记的根是 `/tmp/velar-verify-game`。
  * 影响面远不止 `/tmp`：iCloud/Dropbox 同步目录、`/Volumes` 下的外置卷、home 被软链接的用户同理。
  *

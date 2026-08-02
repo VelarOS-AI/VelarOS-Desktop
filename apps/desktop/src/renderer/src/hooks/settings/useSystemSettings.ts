@@ -1,13 +1,21 @@
 import { createElement, type ReactElement, useEffect, useId, useMemo, useState } from 'react'
-import type { BrowserAutomationMode, BrowserSearchEngineId } from '@velaros-ai/browser/core/contracts'
+import type {
+  BrowserAutomationMode,
+  BrowserSearchEngineId,
+} from '@velaros-ai/browser/core/contracts'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 import type { AppLocale } from '@velaros-ai/core/types'
-import type { SystemDefaultEditorId } from '@velaros-ai/system-tools/contracts'
+import type { SystemDefaultEditorId } from '@velaros-ai/system/contracts'
 import { type SelectOption } from '@velaros-ai/ui/primitives/forms/Select'
 
-import type { PermissionConfirmationMode, SystemAdvancedRuntimeConfig, SystemDefaultEditorOption, SystemNotificationPermissionStatus } from '@velaros/ipc'
+import type {
+  PermissionConfirmationMode,
+  SystemAdvancedRuntimeConfig,
+  SystemDefaultEditorOption,
+  SystemNotificationPermissionStatus,
+} from '@velaros/ipc'
 
 import {
   SystemDefaultEditorLightId,
@@ -18,7 +26,7 @@ import type {
   DefaultEditorSelectOption,
   ProjectDiscoveryRootItem,
 } from '@components/business/system'
-import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useAppConfig,useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
@@ -248,7 +256,7 @@ export function useDefaultEditorSettings(): UseDefaultEditorSettingsReturn {
   const { t } = useStableGlobalMessageTranslate()
   const {
     execution: { defaultEditor, setDefaultEditor },
-  } = useSystemConfig()
+  } = useAppConfig()
   const [detectedDefaultEditors, setDetectedDefaultEditors] = useState<SystemDefaultEditorOption[]>(
     []
   )
@@ -332,7 +340,7 @@ export function useGitSettings(): UseGitSettingsReturn {
   const { t } = useStableGlobalMessageTranslate()
   const {
     git: { config, setConfig },
-  } = useSystemConfig()
+  } = useAppConfig()
 
   return {
     title: t('settings.gitSettingsTitle'),
@@ -368,7 +376,7 @@ export function useSystemSettings(): UseSystemSettingsReturn {
     showTranslationKeys,
     setShowTranslationKeys,
   } = useRendererPreferences()
-  const systemConfig = useSystemConfig()
+  const systemConfig = useAppConfig()
   const { config: browserConfig, setConfig: setBrowserConfig } = systemConfig.browser
   const { config: advancedRuntime, setConfig: setAdvancedRuntimeConfig } =
     systemConfig.advancedRuntime
@@ -474,7 +482,7 @@ export function useSystemSettings(): UseSystemSettingsReturn {
     setIsPickingScanRoot(true)
 
     try {
-      const pickedPath = Result.unwrap(await rendererIpc.workspace.pickDirectory())
+      const pickedPath = Result.unwrap(await rendererIpc.system.pickDirectory())
       if (!pickedPath) return
 
       const discovery = projectDiscoveryLatest.current

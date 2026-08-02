@@ -33,12 +33,18 @@ interface GetDefaultToolCategoriesForSpaceOptions {
   includeShared?: boolean
 }
 
-const WorkspaceBundleMemberIds: ToolCategoryId[] = [
-  'workspace-inspect',
-  'workspace-edit',
-  'workspace-execute',
+const ProjectBundleMemberIds: ToolCategoryId[] = [
+  'project-files',
+  'project-changes',
+  'project-execution',
 ]
-const WorkspaceBundleMemberIdSet = new Set<ToolCategoryId>(WorkspaceBundleMemberIds)
+const ProjectBundleMemberIdSet = new Set<ToolCategoryId>(ProjectBundleMemberIds)
+const SystemBundleMemberIds: ToolCategoryId[] = [
+  'system-files',
+  'system-execution',
+  'system-processes',
+  'system-desktop',
+]
 
 const ToolSpaceConcreteCategoryOrder: ToolCategoryId[] = [
   'general',
@@ -48,11 +54,11 @@ const ToolSpaceConcreteCategoryOrder: ToolCategoryId[] = [
   'memory',
   'knowledge',
   'office',
-  'system-control',
+  ...SystemBundleMemberIds,
   'computer-control',
   'scheduling',
-  ...WorkspaceBundleMemberIds,
-  'code-intelligence',
+  ...ProjectBundleMemberIds,
+  'development-code',
 ]
 
 /**
@@ -97,59 +103,84 @@ const ToolSpaceCategoryRules: Record<ToolCategoryId, ToolSpaceCategoryRule> = {
     categoryId: 'office',
     scope: 'system',
     tier: 'space-extension',
-    parentCategoryId: 'system-control',
+    parentCategoryId: 'system',
   },
-  'system-control': {
-    categoryId: 'system-control',
+  system: {
+    categoryId: 'system',
+    scope: 'virtual',
+    tier: 'space-base',
+    expandsTo: SystemBundleMemberIds,
+  },
+  'system-files': {
+    categoryId: 'system-files',
     scope: 'system',
     tier: 'space-base',
+    parentCategoryId: 'system',
+  },
+  'system-execution': {
+    categoryId: 'system-execution',
+    scope: 'system',
+    tier: 'space-base',
+    parentCategoryId: 'system',
+  },
+  'system-processes': {
+    categoryId: 'system-processes',
+    scope: 'system',
+    tier: 'space-base',
+    parentCategoryId: 'system',
+  },
+  'system-desktop': {
+    categoryId: 'system-desktop',
+    scope: 'system',
+    tier: 'space-base',
+    parentCategoryId: 'system',
   },
   'computer-control': {
     categoryId: 'computer-control',
     scope: 'system',
     tier: 'space-extension',
-    parentCategoryId: 'system-control',
+    parentCategoryId: 'system',
   },
   scheduling: {
     categoryId: 'scheduling',
     scope: 'system',
     tier: 'space-extension',
-    parentCategoryId: 'system-control',
+    parentCategoryId: 'system',
   },
-  workspace: {
-    categoryId: 'workspace',
+  project: {
+    categoryId: 'project',
     scope: 'virtual',
     tier: 'space-base',
-    expandsTo: WorkspaceBundleMemberIds,
+    expandsTo: ProjectBundleMemberIds,
     requiresProjectRoot: true,
   },
-  'workspace-inspect': {
-    categoryId: 'workspace-inspect',
+  'project-files': {
+    categoryId: 'project-files',
     scope: 'project',
     tier: 'space-base',
     requiresProjectRoot: true,
-    parentCategoryId: 'workspace',
+    parentCategoryId: 'project',
   },
-  'workspace-edit': {
-    categoryId: 'workspace-edit',
+  'project-changes': {
+    categoryId: 'project-changes',
     scope: 'project',
     tier: 'space-base',
     requiresProjectRoot: true,
-    parentCategoryId: 'workspace',
+    parentCategoryId: 'project',
   },
-  'workspace-execute': {
-    categoryId: 'workspace-execute',
+  'project-execution': {
+    categoryId: 'project-execution',
     scope: 'project',
     tier: 'space-base',
     requiresProjectRoot: true,
-    parentCategoryId: 'workspace',
+    parentCategoryId: 'project',
   },
-  'code-intelligence': {
-    categoryId: 'code-intelligence',
+  'development-code': {
+    categoryId: 'development-code',
     scope: 'project',
     tier: 'space-extension',
     requiresProjectRoot: true,
-    parentCategoryId: 'workspace',
+    parentCategoryId: 'project',
   },
 }
 
@@ -223,8 +254,8 @@ function expandToolSpaceCategoryList(categories: readonly ToolCategoryId[]): Too
   return result
 }
 
-function isWorkspaceBundleMemberCategory(categoryId: ToolCategoryId): boolean {
-  return WorkspaceBundleMemberIdSet.has(categoryId)
+function isProjectBundleMemberCategory(categoryId: ToolCategoryId): boolean {
+  return ProjectBundleMemberIdSet.has(categoryId)
 }
 
 function collapseToolSpaceCategoryList(categories: readonly ToolCategoryId[]): ToolCategoryId[] {
@@ -232,9 +263,7 @@ function collapseToolSpaceCategoryList(categories: readonly ToolCategoryId[]): T
   const seen = new Set<ToolCategoryId>()
 
   for (const categoryId of categories) {
-    const collapsedCategoryId = isWorkspaceBundleMemberCategory(categoryId)
-      ? 'workspace'
-      : categoryId
+    const collapsedCategoryId = isProjectBundleMemberCategory(categoryId) ? 'project' : categoryId
     if (seen.has(collapsedCategoryId)) continue
     seen.add(collapsedCategoryId)
     result.push(collapsedCategoryId)
@@ -270,10 +299,10 @@ function canUseToolCategoryInSpace(
  * 这个答"看不看得见"（给 ToolRegistry 剥工具面用）。两者对同一条前提必须给同一个答案——
  * 曾经不是：`requiresProjectRoot` 这一条在"能不能用"侧读运行态 `hasProjectWorkspace`，在
  * "看不看得见"侧却读 descriptor 的 `binding` 声明。于是**绑根空间但根没真的绑上**时（headless
- * 建的无根 project 会话），ws_* 整族照常暴露：执行根回落到会话 scratch 目录、授权层按
+ * 建的无根 Project 会话），Project 工具整族照常暴露：执行根回落到会话 scratch 目录、授权层按
  * executionRoot 覆盖放行，模型以为在改项目文件，实际在改一个隐藏临时目录——**「假装干完了」
- * 比报错坏得多**。判据统一读运行态后，无根即整族隐身；重新绑根的逃生门（`workspace_*` 属
- * `general` 常驻档，不受本函数约束）仍在，所以失败方向是可自愈的。
+ * 比报错坏得多**。判据统一读运行态后，无根即整族隐身；重新绑定由产品和 hook 的项目选择入口
+ * 完成，不再为模型保留第二套 root 管理工具。
  */
 function isToolCategoryHiddenByWorkspaceIsolation(
   categoryId: ToolCategoryId,
@@ -350,12 +379,13 @@ export {
   getDefaultToolCategoriesForSpace,
   getToolCategoriesDisabledBySpaceSwitch,
   getToolSpaceCategoryRule,
+  isProjectBundleMemberCategory,
   isToolCategoryHiddenByWorkspaceIsolation,
   isVelarToolFreeSpace,
-  isWorkspaceBundleMemberCategory,
+  ProjectBundleMemberIds,
+  SystemBundleMemberIds,
   toolCategoryRequiresProjectRoot,
   ToolSpaceCategoryRules,
-  WorkspaceBundleMemberIds,
 }
 export type {
   GetDefaultToolCategoriesForSpaceOptions,

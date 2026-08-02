@@ -1,7 +1,7 @@
 import { isEmpty } from '@velaros-ai/core'
 import type { TurnContextAnchor, TurnContextDeltaSource } from '@velaros-ai/core/types'
 import { TurnContextProcessGeneration } from '@velaros-ai/core/utils/TurnContextLedger'
-import type { WorkspaceRootEntry } from '@velaros-ai/workspace'
+import type { ProjectRootEntry } from '@velaros-ai/project'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
@@ -9,7 +9,7 @@ interface ProjectRootsSourceDeps {
   /** 会话是否有活跃项目根(project 空间信号)。 */
   hasActiveProjectRoot: (sessionId: string) => boolean
   /** 同步读取会话的工作区根注册表(纯内存,不许 IO)。 */
-  listRoots: (sessionId: string) => WorkspaceRootEntry[]
+  listRoots: (sessionId: string) => ProjectRootEntry[]
 }
 
 const MaxInlineRootAnchors = 5

@@ -114,7 +114,7 @@ const ALLOWED_NON_INDEX_REEXPORT_SHIMS = new Set([
   // SubAgentDispatcher 域已迁入 @velaros-ai/agent/kernel/dispatch；本文件是绞杀者兼容 shim，
   // 消费者与 execution/Runtime.ts 接线不动，待指挥官合流时统一 rewire 后即可移除。
   'apps/desktop/src/main/agent/SubAgentDispatcher.ts',
-  // 工作区沙箱契约（WorkspaceSandbox/Writeback*）已迁入 @velaros-ai/workspace；本文件是宿主侧稳定
+  // 工作区沙箱契约（ProjectSandbox/Writeback*）已迁入 @velaros-ai/project；本文件是宿主侧稳定
   // re-export 缝（Service/Git/WritebackCoordinator 接线不动，结构化满足契约），合流后可整体 rewire。
   'apps/desktop/src/main/workspace/sandbox/Types.ts',
   'apps/desktop/src/renderer/src/features/chat/hooks/useChatPageSurface.ts',

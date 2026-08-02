@@ -71,7 +71,7 @@ Chat / Execution / Workspace / Computer Use / memory tool
 - 聊天会话源被删除后，已采集 Evidence 转为 `source_deleted` 并降低上层支持度；它仍保留为可追溯的低权重记忆。
 - `TurnRecallCoordinator` 在新一轮执行前召回相关 Claim，并写入当前轮次上下文。
 - 自动召回只进入模型 mid-run 上下文，不进入 renderer composer chip、聊天卡片或会话持久化数据。
-- `save_memory` 写 Evidence，`search_memories` 返回树路径召回，`get_memory` 读取 Claim 与证据，`archive_memory` 执行自然忘记。
+- `memory:save` 写 Evidence，`memory:search` 返回树路径召回，`memory:get` 读取 Claim 与证据，`memory:archive` 执行自然忘记。
 - 前端不再拥有旧 Memory CRUD IPC、记忆页、文件夹记忆、记忆会话或聊天记忆卡片；只保留设置页读取诊断和手动触发 Dream 的治理 IPC，后续可视化必须基于新内核重新设计。
 
 ## 设置
@@ -81,7 +81,7 @@ Chat / Execution / Workspace / Computer Use / memory tool
 - 总开关控制新的自动 Evidence 采集；来源开关分别控制对话、Workspace、Computer Use 和执行阶段。
 - “后台记忆生长”同时门控即时宿主整理与空闲调度；关闭后 Evidence 可继续积压，用户仍可通过“现在整理”手动提交 Dream。
 - “电池供电时整理”只影响空闲 Dream；手动整理不受电源策略限制。
-- “自动深层回忆”只控制普通自动召回无结果后的升级；用户或模型显式调用 `search_memories(deep=true)` 仍然有效。
+- “自动深层回忆”只控制普通自动召回无结果后的升级；用户或模型显式调用 `memory:search(deep=true)` 仍然有效。
 - 设置页诊断展示真实本地 Evidence、Claim、待整理数量和树版本，不展示树形、成熟度或倒计时。
 
 ## 存储

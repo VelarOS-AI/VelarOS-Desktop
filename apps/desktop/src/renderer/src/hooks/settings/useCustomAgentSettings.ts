@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { isPresent,toNullable, toOptional } from '@velaros-ai/core'
+import { isPresent, toNullable, toOptional } from '@velaros-ai/core'
 
 import type {
   DesktopCustomAgentDescriptor,
@@ -81,7 +81,7 @@ const NewAgentTemplate = [
   'name: My Agent',
   'description: 一句话说明这个 agent 擅长什么、什么情况下才该派它',
   'base: general',
-  '# tools: workspace-inspect, web',
+  '# tools: project-files, web',
   '# model: <可选，覆盖模型 id>',
   '# readonly: true',
   '---',
@@ -103,7 +103,8 @@ const CustomAgentErrorCopyKeys = {
 
 function translateAgentError(error: Nullable<string>, t: Translate): string {
   if (error?.startsWith('agent-base-invalid')) return t('settings.agentErrorBaseInvalid')
-  if (error?.startsWith('agent-id-conflicts-builtin')) return t('settings.agentErrorIdConflictsBuiltin')
+  if (error?.startsWith('agent-id-conflicts-builtin'))
+    return t('settings.agentErrorIdConflictsBuiltin')
   const key = error
     ? CustomAgentErrorCopyKeys[error as keyof typeof CustomAgentErrorCopyKeys]
     : undefined
@@ -182,12 +183,12 @@ export function useCustomAgentSettings(): UseCustomAgentSettingsReturn {
   const [descriptors, setDescriptors] = useState<DesktopCustomAgentDescriptor[]>([])
   const [marketCatalog, setMarketCatalog] = useState<Nullable<DesktopModMarketCatalog>>(null)
   const [marketError, setMarketError] = useState<Nullable<string>>(null)
-  const [previewState, setPreviewState] = useState<Nullable<{ title: string; content: string }>>(
-    null
-  )
-  const [editorState, setEditorState] = useState<
-    Nullable<{ id: Nullable<string>; content: string; error: Nullable<string>; saving: boolean }>
-  >(null)
+  const [previewState, setPreviewState] =
+    useState<Nullable<{ title: string; content: string }>>(null)
+  const [editorState, setEditorState] =
+    useState<
+      Nullable<{ id: Nullable<string>; content: string; error: Nullable<string>; saving: boolean }>
+    >(null)
 
   const refreshMarket = useCallback((): void => {
     void rendererIpc.customAgent.listCustomAgentMarket().then((result) => {

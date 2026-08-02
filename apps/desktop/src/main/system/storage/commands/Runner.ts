@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 import { Log, optionalWhenLazy, toNullable, toOptional, truncate } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { SystemCommandResult, SystemRunCommandOptions } from '@velaros-ai/system-tools'
+import type { SystemCommandResult, SystemRunCommandOptions } from '@velaros-ai/system'
 
 import { storagePathService } from '../../../storage/core/PathService'
 import { shellEnvService } from '../../../storage/core/ShellEnv'

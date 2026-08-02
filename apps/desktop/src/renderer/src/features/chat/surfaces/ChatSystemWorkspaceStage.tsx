@@ -154,7 +154,7 @@ export function ChatSystemWorkspaceStage({
   useEffect(() => {
     onFileActionsChange({
       ...EmptyChatWorkspaceStageFileActions,
-      onOpenWorkspacePath: handleOpenFile,
+      onOpenProjectPath: handleOpenFile,
     })
 
     return () => {
@@ -195,7 +195,10 @@ export function ChatSystemWorkspaceStage({
     : null
 
   return (
-    <div className={`${chatStyles.systemFileStage} ${styles.viewerShell}`} data-file-panel-open={false}>
+    <div
+      className={`${chatStyles.systemFileStage} ${styles.viewerShell}`}
+      data-file-panel-open={false}
+    >
       <section className={styles.viewerMainPane}>
         <CodeViewerTabBar
           contentTabs={fileContentTab ? [fileContentTab] : []}
@@ -212,7 +215,7 @@ export function ChatSystemWorkspaceStage({
               <CodeViewerPreviewPane
                 tab={fileContentTab}
                 onOpenExternally={() => {
-                  void rendererIpc.workspace.openPath(sessionId, fileContentTab.absolutePath)
+                  void rendererIpc.system.openPath(sessionId, fileContentTab.absolutePath)
                 }}
               />
             ) : openFile.binary ? (

@@ -14,7 +14,7 @@ const LegacyCoreCapabilityImportPattern =
 const CoreTypesImportBlockPattern =
   /import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+['"]@velaros-ai\/core\/types['"]/gu
 const ExtractedCapabilityTypePattern =
-  /\b(?:BrowserActionPolicyConfig|BrowserAutomationMode|WorkspaceGitRemoteActionOptions|WorkspaceRootEntry|WorkspaceCheckpointDiffFailure|WorkspaceCheckpointFileDiff|WorkspaceCheckpointRestoreFailure|WorkspaceCheckpointSnapshot|SystemCaptureWorkspaceCheckpoint(?:Request|Result)|SystemDeleteWorkspaceCheckpointRequest|SystemDiffWorkspaceCheckpoint(?:Request|Result)|SystemRestoreWorkspaceCheckpoint(?:Request|Result)|ChatBrowserPreview\w+)\b/u
+  /\b(?:BrowserActionPolicyConfig|BrowserAutomationMode|ProjectGitRemoteActionOptions|ProjectRootEntry|ProjectCheckpointDiffFailure|ProjectCheckpointFileDiff|ProjectCheckpointRestoreFailure|ProjectCheckpointSnapshot|SystemCaptureProjectCheckpoint(?:Request|Result)|DesktopProjectCheckpointDeleteRequest|SystemDiffProjectCheckpoint(?:Request|Result)|SystemRestoreProjectCheckpoint(?:Request|Result)|ChatBrowserPreview\w+)\b/u
 const AgentRuntimeImportBlockPattern =
   /import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+['"]@velaros-ai\/agent(?:\/[^'"]*)?['"]/gu
 const ExtractedBrowserRuntimeSemanticPattern =
@@ -28,13 +28,13 @@ const capabilityOwnershipBoundary = defineCheck({
   id: 'velaros/capability-ownership-boundary',
   title: 'Capability Package Ownership Boundary',
   description:
-    'Workspace、Browser 与 Game 由 VelarOS-Platform capability 包注入；Desktop 只持有产品 composition 与端口适配，不得内吞能力实现。',
+    'Project、Browser 与 Game 由 VelarOS-Platform capability 包注入；Desktop 只持有产品 composition 与端口适配，不得内吞能力实现。',
   verifies: [
     'Desktop 不再从 Core 导入 Workspace/Browser 具体常量、DTO helper 或产品装配策略。',
-    'Desktop 同时安装 Workspace 与 Browser 的独立 capability packages。',
+    'Desktop 同时安装 Project 与 Browser 的独立 capability packages。',
     '产品 scope、工具空间和展示策略由 Desktop composition 自持。',
     'Workspace Crew 的会话、台账与调试投影属于 Desktop，不回流通用 Agent Runtime。',
-    'Desktop 使用 Game capability 时只能从 @velaros-ai/game/composition 进入，不得导入 core/runtime/tools 或包根。',
+    'Desktop 使用 Game capability 时只能从 contracts 或 composition 职责子路径进入，不得导入 core/runtime/tools 或包根。',
   ],
   tags: ['velaros', 'capabilities', 'workspace', 'browser', 'boundary'],
   defaultSeverity: 'error',
@@ -77,7 +77,7 @@ const capabilityOwnershipBoundary = defineCheck({
         }
         if (DesktopGameInternalImportPattern.test(source)) {
           section.add(
-            `${relativePath}: Game 薄壳只能导入 @velaros-ai/game/composition；core/runtime/tools 属 Platform 包内部。`
+            `${relativePath}: Game 薄壳只能导入 @velaros-ai/game/contracts 或 composition 职责子路径；core/runtime/tools 属 Platform 包内部。`
           )
         }
       }
@@ -87,7 +87,7 @@ const capabilityOwnershipBoundary = defineCheck({
     if (!existsSync(packageJsonPath)) return
     const packageSource = context.cache.readSource(packageJsonPath)
     for (const packageName of [
-      '@velaros-ai/workspace',
+      '@velaros-ai/project',
       '@velaros-ai/browser',
       '@velaros-ai/game',
     ]) {

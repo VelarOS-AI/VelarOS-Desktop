@@ -1,6 +1,6 @@
 ---
 name: LCP 加载性能调优
-description: 当用户问「页面加载慢」「LCP/首屏渲染慢」「Core Web Vitals 优化」「主图出来得太慢」时使用：用 browser_performance 录制 trace、拆解 LCP 四段瓶颈并给出修复方案。
+description: 当用户问「页面加载慢」「LCP/首屏渲染慢」「Core Web Vitals 优化」「主图出来得太慢」时使用：用 browser:performance 录制 trace、拆解 LCP 四段瓶颈并给出修复方案。
 version: 1.0.0
 ---
 
@@ -27,12 +27,12 @@ LCP 衡量页面主内容多快可见：从导航开始到视口内最大图片/
 
 ### 1. 录制性能 trace
 
-`browser_performance` `action=start_trace`（默认 reload=true + 5 秒自动停止），录出完整加载过程。
+`browser:performance` `action=start_trace`（默认 reload=true + 5 秒自动停止），录出完整加载过程。
 返回的摘要含 LCP 数值与「Available insights」清单，记下 insightSetId。
 
 ### 2. 深挖 LCP insights
 
-对摘要里出现的以下 insight 逐个用 `browser_performance` `action=analyze_insight` 查看：
+对摘要里出现的以下 insight 逐个用 `browser:performance` `action=analyze_insight` 查看：
 
 - **LCPBreakdown** —— 四段各自耗时（最重要，先看这个）
 - **DocumentLatency** —— 服务器响应/TTFB 问题
@@ -41,7 +41,7 @@ LCP 衡量页面主内容多快可见：从导航开始到视口内最大图片/
 
 ### 3. 确认 LCP 元素
 
-用 `browser_evaluate_script` 跑「识别 LCP 元素」代码段（见下），拿到元素标签与资源 URL。
+用 `browser:evaluate_script` 跑「识别 LCP 元素」代码段（见下），拿到元素标签与资源 URL。
 `url` 为空说明 LCP 是文本节点（没有资源加载段，直接看 TTFB/render delay）。
 
 ```javascript
@@ -60,14 +60,14 @@ async () => await new Promise(resolve => {
 
 ### 4. 查网络瀑布
 
-`browser_list_network_events`（按 Image/Font 过滤），再用 `browser_get_network_request` 看 LCP 资源详情：
+`browser:list_network_events`（按 Image/Font 过滤），再用 `browser:get_network_request` 看 LCP 资源详情：
 
 - **开始时间**：LCP 资源比首个资源晚很多才开始 → 存在 load delay
 - **耗时**：下载时间长 → 文件太大或服务器慢
 
 ### 5. 审查 HTML 常见问题
 
-用 `browser_evaluate_script` 跑「常见问题审计」：
+用 `browser:evaluate_script` 跑「常见问题审计」：
 
 ```javascript
 () => {
@@ -106,7 +106,7 @@ async () => await new Promise(resolve => {
 ## 验证与弱环境压测
 
 - **验证**：修完重录 trace（`action=start_trace`），对比四段占比——瓶颈段应明显缩小。
-- **压测**：实验室数据 ≠ 真实体验。用 `browser_act` `action=configure_emulation` 传
+- **压测**：实验室数据 ≠ 真实体验。用 `browser:act` `action=configure_emulation` 传
   `networkThrottling: "fast-3g"` + `cpuThrottlingRate: 4` 模拟中端手机，再录 trace,
   能暴露只在弱网/低端设备上出现的问题。测完记得用 `networkThrottling: "none"`、`cpuThrottlingRate: 1` 恢复。
 

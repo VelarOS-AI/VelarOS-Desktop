@@ -30,7 +30,12 @@ const ModSettingsPatchRequestSchema = z.object({
 const RequiredStringSchema = z.string().min(1)
 const OptionalStringSchema = z.string().nullish()
 const OptionalNumberSchema = z.number().finite().nullish()
-const ConfigKeySchema = z.enum([ConfigKey.CHAT, ConfigKey.SYSTEM])
+const ConfigKeySchema = z.enum([
+  ConfigKey.CHAT,
+  ConfigKey.SYSTEM,
+  ConfigKey.PROJECT,
+  ConfigKey.BROWSER,
+])
 const ScheduledTaskSpaceSchema = z.enum(WorkspaceSpaceKindValues)
 const ReasoningLevelSchema = z.enum(ReasoningLevelValues)
 const PromptFeaturesSchema = z.array(RequiredStringSchema).optional()
@@ -280,22 +285,22 @@ const SystemPathActionRequestSchema = withSession({
   editor: z.string().optional(),
 })
 
-const SystemFileChangeRequestSchema = withSession({
+const DesktopProjectFileChangeRequestSchema = withSession({
   changeId: RequiredStringSchema,
   path: z.string().optional(),
 })
 
-const SystemCaptureWorkspaceCheckpointRequestSchema = withSession({
+const DesktopProjectCheckpointCaptureRequestSchema = withSession({
   checkpointId: RequiredStringSchema,
   label: z.string().optional(),
   rootPath: OptionalStringSchema,
 })
 
-const SystemRestoreWorkspaceCheckpointRequestSchema = withSession({
+const DesktopProjectCheckpointRestoreRequestSchema = withSession({
   snapshot: LooseRecordSchema,
 })
 
-const SystemDeleteWorkspaceCheckpointRequestSchema = withSession({
+const DesktopProjectCheckpointDeleteRequestSchema = withSession({
   checkpointId: RequiredStringSchema,
   snapshot: LooseRecordSchema,
 })
@@ -304,37 +309,37 @@ const SystemToolInstallRequestSchema = z.looseObject({
   suggestionId: RequiredStringSchema,
 })
 
-const SystemWorkspaceRootMutationRequestSchema = withSession({
+const DesktopProjectRootMutationRequestSchema = withSession({
   path: RequiredStringSchema,
   scope: z.literal('project').optional(),
   activate: z.boolean().optional(),
 })
 
-const SystemWorkspaceGitCommitRequestSchema = withSession({
+const DesktopProjectGitCommitRequestSchema = withSession({
   locale: z.string().optional(),
   message: z.string().optional(),
   paths: z.array(z.string()).optional(),
 }).optional()
 
-const SystemWorkspaceGitFileActionRequestSchema = withSession({
+const DesktopProjectGitFileActionRequestSchema = withSession({
   action: z.enum(['discard', 'stage', 'unstage']),
   path: RequiredStringSchema,
 })
 
-const SystemWorkspaceGitSwitchBranchRequestSchema = withSession({
+const DesktopProjectGitSwitchBranchRequestSchema = withSession({
   branch: RequiredStringSchema,
   create: z.boolean().optional(),
   startPoint: z.string().optional(),
   locale: z.string().optional(),
 })
 
-const SystemWorkspaceGitCreateBranchRequestSchema = withSession({
+const DesktopProjectGitCreateBranchRequestSchema = withSession({
   branch: RequiredStringSchema,
 })
 
-const SystemWorkspaceGitInitializeRepositoryRequestSchema = withSession({})
+const DesktopProjectGitInitializeRepositoryRequestSchema = withSession({})
 
-const SystemWorkspaceGitActionRequestSchema = withSession({
+const DesktopProjectGitRemoteActionRequestSchema = withSession({
   action: z.enum(['fetch', 'update', 'upload']),
   githubToken: z.string().optional(),
   privateKeyPath: z.string().optional(),
@@ -443,9 +448,7 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Chat_PersistSessionWorkspacePayloadsSync]: single(
     ChatPersistSessionPayloadsRequestSchema
   ),
-  [IpcChannel.Chat_StartBrowserPreviewStream]: single(
-    ChatBrowserPreviewStreamRequestSchema
-  ),
+  [IpcChannel.Chat_StartBrowserPreviewStream]: single(ChatBrowserPreviewStreamRequestSchema),
   [IpcChannel.Chat_StopBrowserPreviewStream]: EmptyArgsSchema,
   [IpcChannel.Chat_UpdateGoalLifecycle]: single(ChatUpdateGoalLifecycleRequestSchema),
   [IpcChannel.Chat_GetGoalLifecycle]: single(SessionRequestSchema),
@@ -490,18 +493,12 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Scheduler_UpdateTask]: single(ScheduledTaskUpdateRequestSchema),
   [IpcChannel.MemoryTree_RunDreamNow]: EmptyArgsSchema,
   [IpcChannel.MemoryStore_RebuildDerivedIndexes]: EmptyArgsSchema,
-  [IpcChannel.System_AddWorkspaceRoot]: single(SystemWorkspaceRootMutationRequestSchema),
-  [IpcChannel.System_CaptureWorkspaceCheckpoint]: single(
-    SystemCaptureWorkspaceCheckpointRequestSchema
-  ),
-  [IpcChannel.System_CommitWorkspaceGitChanges]: optionalSingle(
-    SystemWorkspaceGitCommitRequestSchema
-  ),
-  [IpcChannel.System_CreateWorkspaceGitBranch]: single(SystemWorkspaceGitCreateBranchRequestSchema),
+  [IpcChannel.Project_AddRoot]: single(DesktopProjectRootMutationRequestSchema),
+  [IpcChannel.Project_CaptureCheckpoint]: single(DesktopProjectCheckpointCaptureRequestSchema),
+  [IpcChannel.Project_CommitGitChanges]: optionalSingle(DesktopProjectGitCommitRequestSchema),
+  [IpcChannel.Project_CreateGitBranch]: single(DesktopProjectGitCreateBranchRequestSchema),
   [IpcChannel.System_DeleteSession]: optionalSingle(OptionalSessionRequestSchema),
-  [IpcChannel.System_DeleteWorkspaceCheckpoint]: single(
-    SystemDeleteWorkspaceCheckpointRequestSchema
-  ),
+  [IpcChannel.Project_DeleteCheckpoint]: single(DesktopProjectCheckpointDeleteRequestSchema),
   [IpcChannel.System_InstallTool]: single(SystemToolInstallRequestSchema),
   [IpcChannel.System_OpenMicrophoneSettings]: EmptyArgsSchema,
   [IpcChannel.System_GetMicrophonePermissionStatus]: EmptyArgsSchema,
@@ -512,39 +509,33 @@ const IpcRequestArgSchemas = {
   [IpcChannel.System_GetAccessibilityPermissionStatus]: EmptyArgsSchema,
   [IpcChannel.System_RequestAccessibilityPermission]: EmptyArgsSchema,
   [IpcChannel.System_OpenPath]: single(SystemPathActionRequestSchema),
-  [IpcChannel.System_PerformWorkspaceGitAction]: single(SystemWorkspaceGitActionRequestSchema),
-  [IpcChannel.System_PerformWorkspaceGitFileAction]: single(
-    SystemWorkspaceGitFileActionRequestSchema
-  ),
-  [IpcChannel.System_InitializeWorkspaceGitRepository]: single(
-    SystemWorkspaceGitInitializeRepositoryRequestSchema
+  [IpcChannel.Project_PerformGitRemoteAction]: single(DesktopProjectGitRemoteActionRequestSchema),
+  [IpcChannel.Project_PerformGitFileAction]: single(DesktopProjectGitFileActionRequestSchema),
+  [IpcChannel.Project_InitializeGitRepository]: single(
+    DesktopProjectGitInitializeRepositoryRequestSchema
   ),
   [IpcChannel.System_RefreshShellEnvironment]: EmptyArgsSchema,
   [IpcChannel.System_RelaunchApp]: optionalSingle(SystemRelaunchAppRequestSchema),
-  [IpcChannel.System_RemoveWorkspaceRoot]: single(SystemWorkspaceRootMutationRequestSchema),
-  [IpcChannel.System_RescanProjectDiscovery]: optionalSingle(OptionalSessionRequestSchema),
-  [IpcChannel.System_RestoreFileChange]: single(SystemFileChangeRequestSchema),
-  [IpcChannel.System_RestoreWorkspaceCheckpoint]: single(
-    SystemRestoreWorkspaceCheckpointRequestSchema
-  ),
+  [IpcChannel.Project_RemoveRoot]: single(DesktopProjectRootMutationRequestSchema),
+  [IpcChannel.Project_RescanDiscovery]: optionalSingle(OptionalSessionRequestSchema),
+  [IpcChannel.Project_RestoreFileChange]: single(DesktopProjectFileChangeRequestSchema),
+  [IpcChannel.Project_RestoreCheckpoint]: single(DesktopProjectCheckpointRestoreRequestSchema),
   [IpcChannel.System_RevealPath]: single(SystemPathActionRequestSchema),
-  [IpcChannel.System_RollbackFileChange]: single(SystemFileChangeRequestSchema),
-  [IpcChannel.System_SetActiveWorkspaceRoot]: single(SystemWorkspaceRootMutationRequestSchema),
+  [IpcChannel.Project_RollbackFileChange]: single(DesktopProjectFileChangeRequestSchema),
+  [IpcChannel.Project_SetActiveRoot]: single(DesktopProjectRootMutationRequestSchema),
   [IpcChannel.System_SetSystemWorkspaceActive]: optionalSingle(OptionalSessionRequestSchema),
-  [IpcChannel.System_SwitchWorkspaceGitBranch]: single(SystemWorkspaceGitSwitchBranchRequestSchema),
+  [IpcChannel.Project_SwitchGitBranch]: single(DesktopProjectGitSwitchBranchRequestSchema),
   [IpcChannel.System_TerminateBackgroundTask]: single(SystemBackgroundTaskTerminateRequestSchema),
   [IpcChannel.System_TerminateSessionBackgroundTasks]: optionalSingle(
     SystemSessionBackgroundTasksTerminateRequestSchema
   ),
   [IpcChannel.System_WriteLocalAttachmentFile]: single(SystemLocalAttachmentFileWriteRequestSchema),
-  [IpcChannel.Workspace_ProjectListDirectory]: single(WorkspaceProjectListDirectoryRequestSchema),
-  [IpcChannel.Workspace_ProjectReadFile]: single(WorkspaceProjectReadFileRequestSchema),
-  [IpcChannel.Workspace_ProjectSearchEntries]: single(WorkspaceProjectSearchEntriesRequestSchema),
-  [IpcChannel.Workspace_ProjectSearchContent]: single(WorkspaceProjectSearchContentRequestSchema),
-  [IpcChannel.Workspace_ProjectSyncCodeGraph]: single(
-    withSession({ projectRoot: RequiredStringSchema })
-  ),
-  [IpcChannel.Workspace_ProjectRunCommand]: single(WorkspaceProjectRunCommandRequestSchema),
+  [IpcChannel.Project_ListDirectory]: single(WorkspaceProjectListDirectoryRequestSchema),
+  [IpcChannel.Project_ReadFile]: single(WorkspaceProjectReadFileRequestSchema),
+  [IpcChannel.Project_SearchEntries]: single(WorkspaceProjectSearchEntriesRequestSchema),
+  [IpcChannel.Project_SearchContent]: single(WorkspaceProjectSearchContentRequestSchema),
+  [IpcChannel.Project_SyncCodeGraph]: single(withSession({ projectRoot: RequiredStringSchema })),
+  [IpcChannel.Project_RunCommand]: single(WorkspaceProjectRunCommandRequestSchema),
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>
 
 const IpcRequestArgSchemaRegistry = IpcRequestArgSchemas as Partial<

@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { isEmpty } from '@velaros-ai/core'
 
-import type { SystemWorkspaceFilesChangedEvent } from '@velaros/ipc'
+import type { DesktopProjectFilesChangedEvent } from '@velaros/ipc'
 
 import { setChatState } from '@hooks/chat/runtime/models/chatStore'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
@@ -21,7 +21,7 @@ function bumpWorkspaceVersion(session: ChatSession): ChatSession {
  */
 function applyWorkspaceFilesChangedToChatState(
   state: ChatState,
-  event: SystemWorkspaceFilesChangedEvent
+  event: DesktopProjectFilesChangedEvent
 ): ChatState {
   if (event.source === 'filesystem-watch') return state
   if (isEmpty(event.sessionIds)) return state
@@ -48,7 +48,7 @@ export function useChatWorkspaceFilesChangedSyncEffect({
 }: {
   enabled?: boolean
 }): void {
-  const handleChanged = useMemoizedFn((event: SystemWorkspaceFilesChangedEvent): void => {
+  const handleChanged = useMemoizedFn((event: DesktopProjectFilesChangedEvent): void => {
     if (!enabled) return
 
     setChatState((state) => applyWorkspaceFilesChangedToChatState(state, event))
@@ -57,6 +57,6 @@ export function useChatWorkspaceFilesChangedSyncEffect({
   useEffect(() => {
     if (!enabled) return undefined
 
-    return rendererIpc.workspace.onWorkspaceFilesChanged(handleChanged)
+    return rendererIpc.project.onProjectFilesChanged(handleChanged)
   }, [enabled, handleChanged])
 }

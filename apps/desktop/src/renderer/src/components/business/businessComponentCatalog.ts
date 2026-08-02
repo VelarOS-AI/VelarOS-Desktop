@@ -24,8 +24,8 @@ export const businessComponentCatalog: BusinessComponentCatalogEntry[] = [
     avoid: 'Do not call preload from parent pages to rebuild workspace state already handled here.',
   },
   {
-    id: 'workspace-git-commit-control',
-    name: 'Workspace Git Commit Control',
+    id: 'project-git-commit-control',
+    name: 'Project Git Commit Control',
     domain: 'Git',
     status: 'active',
     source: 'components/business/git',

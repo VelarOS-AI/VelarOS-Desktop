@@ -4,7 +4,7 @@ import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 import { useChatToolRenderCapabilities } from '@velaros-ai/ui/conversation'
 
-import { type SystemFileChangePreviewResult } from '@velaros/ipc'
+import { type DesktopProjectFileChangePreviewResult } from '@velaros/ipc'
 
 import type { ChatMessage, ChatMessageRunMarker } from '@hooks/chat'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
@@ -80,7 +80,7 @@ export function useMessageFileChangeSummaryViewModel({
     return key
   }, [descriptors])
   descriptorsRef.current = descriptors
-  const [previews, setPreviews] = useState<SystemFileChangePreviewResult[]>([])
+  const [previews, setPreviews] = useState<DesktopProjectFileChangePreviewResult[]>([])
   const [loading, setLoading] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
   const [expandedKeys, setExpandedKeys] = useState<ReadonlySet<string>>(() => new Set())
@@ -123,7 +123,7 @@ export function useMessageFileChangeSummaryViewModel({
     setLoadFailed(false)
 
     try {
-      const inlinePreviews: SystemFileChangePreviewResult[] = []
+      const inlinePreviews: DesktopProjectFileChangePreviewResult[] = []
       const fetchDescriptors = currentDescriptors.filter((descriptor) => {
         if (descriptor.preview) {
           inlinePreviews.push(descriptor.preview)
@@ -141,7 +141,7 @@ export function useMessageFileChangeSummaryViewModel({
         return
       }
 
-      const previewTasks: Array<Promise<Nullable<SystemFileChangePreviewResult>>> = []
+      const previewTasks: Array<Promise<Nullable<DesktopProjectFileChangePreviewResult>>> = []
       for (const descriptor of fetchDescriptors) {
         previewTasks.push(
           (async () => {
@@ -165,7 +165,7 @@ export function useMessageFileChangeSummaryViewModel({
         )
       }
       const results = await Promise.all(previewTasks)
-      const nextPreviews: SystemFileChangePreviewResult[] = [...inlinePreviews]
+      const nextPreviews: DesktopProjectFileChangePreviewResult[] = [...inlinePreviews]
       for (const preview of results) {
         if (preview) nextPreviews.push(preview)
       }
@@ -198,7 +198,8 @@ export function useMessageFileChangeSummaryViewModel({
       isTogglingChanges ||
       !restoreFileChange ||
       !rollbackFileChange
-    ) return
+    )
+      return
 
     setIsTogglingChanges(true)
 
@@ -236,12 +237,12 @@ export function useMessageFileChangeSummaryViewModel({
 
   const openEntry = useCallback(
     async (entry: MessageFileChangeOpenTarget): Promise<void> => {
-      const openWorkspacePath = capabilities.openWorkspacePath
+      const openProjectPath = capabilities.openProjectPath
 
-      if (!openWorkspacePath) return
+      if (!openProjectPath) return
 
       try {
-        Result.unwrap(await openWorkspacePath(sessionId, entry.path))
+        Result.unwrap(await openProjectPath(sessionId, entry.path))
       } catch (error) {
         messageLatest.current.open({
           title: tLatest.current('chat.fileChangeOpenErrorTitle'),
@@ -250,7 +251,7 @@ export function useMessageFileChangeSummaryViewModel({
         })
       }
     },
-    [capabilities.openWorkspacePath, messageLatest, sessionId, tLatest]
+    [capabilities.openProjectPath, messageLatest, sessionId, tLatest]
   )
 
   const toggleEntryChanges = useCallback(
@@ -266,7 +267,8 @@ export function useMessageFileChangeSummaryViewModel({
         isTogglingChanges ||
         !restoreFileChange ||
         !rollbackFileChange
-      ) return
+      )
+        return
 
       setTogglingEntryKey(entry.key)
 
@@ -321,7 +323,8 @@ export function useMessageFileChangeSummaryViewModel({
     allRolledBack,
     entries,
     expandedKeys,
-    hasDescriptors: descriptors.length > 0 || workspaceDiffs.length > 0 || !!workspaceCheckpointDiff?.error,
+    hasDescriptors:
+      descriptors.length > 0 || workspaceDiffs.length > 0 || !!workspaceCheckpointDiff?.error,
     isLoadingInitial: loading && previews.length === 0,
     isTogglingChanges,
     isUnavailable: isEmpty(model.entries) && (loadFailed || !!workspaceCheckpointDiff?.error),

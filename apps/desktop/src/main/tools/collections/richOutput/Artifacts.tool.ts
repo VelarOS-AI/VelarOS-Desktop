@@ -18,7 +18,7 @@ import {
 
 /** 把生成内容或已有文件导出到工作区交付目录。 */
 const produceArtifact = defineVelaTool<ProduceArtifactInput>({
-  name: 'produce_artifact',
+  name: 'artifact:produce',
   role: 'render',
   category: 'general',
   summary: '导出可下载、可继续打开的工作区文件。',
@@ -90,17 +90,17 @@ const produceArtifact = defineVelaTool<ProduceArtifactInput>({
       ),
   }),
   permissions: ['fs:read', 'fs:write'],
-  isAvailable: (ctx) => ctx.hasWorkspaceRoot() || (ctx.proposalMode && !ctx.browser.isActive()),
+  isAvailable: (ctx) => ctx.hasProjectRoot() || (ctx.proposalMode && !ctx.browser.isActive()),
   isConcurrencySafe: () => false,
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()
 
     // content 和 source_path 至少提供一个；两者都空时没有可产出的内容。
     if (!input.content && !input.source_path) {
-      throw new AppError('VALIDATION', 'produce_artifact requires either content or source_path.')
+      throw new AppError('VALIDATION', 'artifact:produce requires either content or source_path.')
     }
 
-    const rootPath = ctx.workspace.getRootPath()
+    const rootPath = ctx.project.getRootPath()
     // 类型用于决定输出目录和默认扩展名。
     const artifactType = normalizeArtifactType(input.type, input.filename ?? input.source_path)
     const outputPath = resolveArtifactPath(
@@ -139,6 +139,6 @@ const produceArtifact = defineVelaTool<ProduceArtifactInput>({
 
 /** rich-output artifact 工具出口。 */
 const artifactTools = {
-  produce_artifact: produceArtifact,
+  'artifact:produce': produceArtifact,
 }
 export { artifactTools }

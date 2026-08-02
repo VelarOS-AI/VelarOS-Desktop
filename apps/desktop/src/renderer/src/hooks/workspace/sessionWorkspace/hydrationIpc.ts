@@ -1,16 +1,13 @@
-import type { SystemOverview } from '@velaros-ai/system-tools/contracts'
+import type { DesktopSpaceOverview } from '@velaros/ipc'
 
 import { rendererIpc } from '@/ipc'
 
-import {
-  ensureSessionWorkspaceHydrated,
-  type SessionWorkspaceHydrationApi,
-} from './hydration'
+import { type DesktopSpaceHydrationApi,ensureSessionWorkspaceHydrated } from './hydration'
 
-const rendererSessionWorkspaceHydrationApi: SessionWorkspaceHydrationApi = rendererIpc.workspace
+const rendererSessionWorkspaceHydrationApi: DesktopSpaceHydrationApi = rendererIpc
 
 export function ensureSessionWorkspaceHydratedWithIpc(
   sessionId: string
-): Promise<SystemOverview> {
+): Promise<DesktopSpaceOverview> {
   return ensureSessionWorkspaceHydrated(sessionId, rendererSessionWorkspaceHydrationApi)
 }

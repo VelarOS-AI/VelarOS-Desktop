@@ -157,7 +157,7 @@ void describe('ExternalAgentBridgeService conversation transport', () => {
       revision: 'catalog-system-v1',
       tools: [
         {
-          name: 'system_read_status',
+          name: 'system:read',
           description: 'Read system status.',
           inputSchema: { type: 'object' },
           category: 'system-inspect',
@@ -287,7 +287,7 @@ void describe('ExternalAgentBridgeService conversation transport', () => {
           contractId: contract.id,
           catalogRevision: catalog.revision,
           toolCallId: 'tool-call-1',
-          toolName: 'system_read_status',
+          toolName: 'system:read',
           input: {},
         },
       })

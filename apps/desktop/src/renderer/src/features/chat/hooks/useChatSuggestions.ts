@@ -3,7 +3,7 @@ import { isEmpty, Log, toOptional } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
 import type { AppLocale, ChatSuggestionItem } from '@velaros-ai/core/types'
 
-import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { updateChatSession, useChatStore } from '@hooks/chat/runtime/models/chatStore'
 import type { ChatRuntimeState, ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import {
@@ -54,7 +54,7 @@ export function useChatSuggestions({
   isStreaming,
   enabled: capabilityEnabled,
 }: UseChatSuggestionsOptions): ChatSuggestionsState {
-  const chatSuggestionConfig = useSystemConfig().modelProvider.auxiliaryModels.chatSuggestions
+  const chatSuggestionConfig = useAppConfig().modelProvider.auxiliaryModels.chatSuggestions
   const diskSessionHydrated = useChatStore((state) => state.diskSessionHydrated)
   const enabled = capabilityEnabled && chatSuggestionConfig.enabled !== false
   const modelConfigKey = `${chatSuggestionConfig.provider}:${chatSuggestionConfig.model}`

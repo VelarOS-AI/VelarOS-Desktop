@@ -145,7 +145,7 @@
 - [x] `bun test src/test/main/agent/skills/AgentSkillRepository.test.ts src/test/main/agent/skills/BundledSkillProvider.test.ts`
 - [x] `bun test src/test/main/agent/skills/BundledSkillCatalog.test.ts src/test/main/agent/skills/BundledSkillProvider.test.ts src/test/main/agent/skills/AgentSkillRepository.test.ts src/test/main/agent/skills/SkillFileStore.test.ts src/test/main/agent/skills/SkillMarketClient.test.ts src/test/renderer/components/SkillSettingsPanelLayout.test.ts src/test/renderer/hooks/composerSlashSkillMenu.pure.test.ts`
 - [x] `bun run scripts:run typecheck:node`
-- [x] `rg "AirJelly|scheduled_task_create_form|create_scheduled_task|show_widget" src/main/agent/skills/bundled src/main/agent/skills/BundledSkillCatalog.ts` (no matches)
+- [x] `rg "AirJelly|scheduled_task_create_form|create_scheduled_task|ui:show_widget" src/main/agent/skills/bundled src/main/agent/skills/BundledSkillCatalog.ts` (no matches)
 - [x] `bun run scripts:run typecheck:web` (ran; blocked by unrelated `TasksPagePresentation.tsx` missing `getScheduledTaskModelSummary`)
 - [x] `git diff --check` (ran; blocked by unrelated blank line at EOF in `src/test/main/agent/CodingContextPolicy.test.ts`)
 - [x] `bun run scripts:run check:architecture:changed` (ran; blocked by existing dirty-tree architecture violations outside the new skill scope)

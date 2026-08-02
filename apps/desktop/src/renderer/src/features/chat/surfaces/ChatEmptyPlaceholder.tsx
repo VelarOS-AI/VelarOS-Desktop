@@ -9,7 +9,7 @@ import {
   WORKSPACE_SPACE_ORDER,
   WorkspaceSpaceIcon,
 } from '@components/business/workspace'
-import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { dispatchOnboardingWorkspaceDemoSelected } from '@utils/onboarding/onboardingInteractionEvents'
 import { ChatLaunchUsageSummary } from '@/features/chat/components/ChatLaunchUsageSummary'
 import { readOnboardingProfile } from '@/features/onboarding/model/onboardingProfileStore'
@@ -32,7 +32,7 @@ export function ChatEmptyPlaceholder({
   onLaunchWorkspace,
 }: ChatEmptyPlaceholderProps): ReactElement {
   const { t } = useI18n()
-  const { advancedRuntime } = useSystemConfig()
+  const { advancedRuntime } = useAppConfig()
   const [launchingSpace, setLaunchingSpace] = useState<Nullable<WorkspaceSpaceKindValue>>(null)
   const [launchFailed, setLaunchFailed] = useState(false)
   const recommendedWorkspaceSpace = useTourStore((state) =>

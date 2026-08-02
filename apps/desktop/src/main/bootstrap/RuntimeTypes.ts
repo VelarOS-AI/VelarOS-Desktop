@@ -10,7 +10,7 @@ import type { ExecutionService } from '@velaros-ai/agent'
 import type { SoloExecutionService } from '@velaros-ai/agent'
 import type { ElectronBrowserRuntime } from '@velaros-ai/browser/runtime'
 import type { ComputerSidecarManager } from '@velaros-ai/computer/runtime'
-import type { GameTurnContextCoordinator } from '@velaros-ai/game/composition'
+import type { GameTurnContextCoordinator } from '@velaros-ai/game/composition/turn-context'
 import type { MemoryDomain } from '@velaros-ai/memory'
 import type { MemoryService } from '@velaros-ai/memory/adapter-kernel'
 import type { MemoryStoreBackend } from '@velaros-ai/memory/backend'
@@ -20,10 +20,7 @@ import type { AgentModelResolver } from '@velaros-ai/model'
 import type { CloudAccountService } from '../account/CloudAccountService'
 import type { ToolContextBuilder } from '../agent/context/ToolContext'
 import type { CustomAgentFileStore } from '../agent/custom-agents/CustomAgentFileStore'
-import type {
-  EngineSessionLedger,
-  EngineSessionService,
-} from '../agent/engines'
+import type { EngineSessionLedger, EngineSessionService } from '../agent/engines'
 import type { FlaggedTaskService } from '../agent/FlaggedTaskService'
 import type { ModelRuntime } from '../agent/ModelRuntime'
 import type { ModSkillProvider } from '../agent/skills/ModSkillProvider'
@@ -31,6 +28,7 @@ import type { ModSubAgentTypeProvider } from '../agent/sub-agents/ModSubAgentTyp
 import type { SubAgentDispatcher } from '../agent/SubAgentDispatcher'
 import type { ChatService } from '../chat/Service'
 import type { ConfigService } from '../config/Service'
+import type { DesktopSpaceService } from '../desktop/DesktopSpaceService'
 import type { ExternalAgentBridgeService } from '../external-agent/ExternalAgentBridgeService'
 import type { VelarHookCommandGateway } from '../hooks/VelarHookCommandGateway'
 import type { VelarHookGuideRelay } from '../hooks/VelarHookGuideRelay'
@@ -50,18 +48,18 @@ import type { AppResourcePluginService } from '../resources/AppResourcePluginSer
 import type { ScheduledTaskService } from '../scheduler/ScheduledTaskService'
 import type { WhisperTranscriptionService } from '../storage/speech/WhisperTranscriptionService'
 import type { SystemDomainService } from '../system/domain/Service'
-import type { SystemService } from '../system/service/SystemService'
 import type { ToolService } from '../tools/Service'
 import type { DesktopUpdateService } from '../updates/DesktopUpdateService'
 import type {
+  ProjectKernelRegistry,
   WorkspaceAgentSignalsCoordinator,
   WorkspaceCollaborationCoordinator,
   WorkspaceDomainService,
-  WorkspaceKernelRegistry,
   WorkspaceRootService,
 } from '../workspace/domain'
+import type { ProjectDiscoveryService } from '../workspace/project/ProjectDiscovery'
 import type { ProjectSurfaceService } from '../workspace/project/Service'
-import type { WorkspaceSandboxService, WorkspaceWritebackCoordinator } from '../workspace/sandbox'
+import type { ProjectSandboxService, ProjectWritebackCoordinator } from '../workspace/sandbox'
 
 import type { DesktopMemoryStoreAssembly } from './composition/memory'
 
@@ -101,7 +99,7 @@ interface ServiceBundle {
   /** 动态引导气泡的应答中继（guide_op wait_result 的挂起点）。 */
   velarHookGuideRelay: VelarHookGuideRelay
   /** 系统能力门面：项目发现、路径打开、浏览器、Git 等。 */
-  systemService: SystemService
+  desktopSpaceService: DesktopSpaceService
   /** 聊天页的只读项目侧栏与命令台。 */
   projectSurfaceService: ProjectSurfaceService
   /** 项目知识库 ingestion/query/maintenance。 */
@@ -158,14 +156,15 @@ interface ServiceBundle {
 interface WorkspaceRuntime {
   workspaceRootService: WorkspaceRootService
   workspaceDomainService: WorkspaceDomainService
-  workspaceKernelRegistry: WorkspaceKernelRegistry
+  workspaceKernelRegistry: ProjectKernelRegistry
   workspaceAgentSignals: WorkspaceAgentSignalsCoordinator
   workspaceCollaborationCoordinator: WorkspaceCollaborationCoordinator
-  workspaceSandboxService: WorkspaceSandboxService
-  workspaceWritebackCoordinator: WorkspaceWritebackCoordinator
+  workspaceSandboxService: ProjectSandboxService
+  workspaceWritebackCoordinator: ProjectWritebackCoordinator
+  projectDiscoveryService: ProjectDiscoveryService
 }
 
-/** 系统 runtime：聚合 OS 进程、端口、日志、路径、项目发现等能力。 */
+/** 系统 runtime：聚合 OS 进程、端口、路径与宿主能力。 */
 interface SystemRuntime {
   systemDomainService: SystemDomainService
 }
@@ -180,7 +179,7 @@ interface MemoryRuntime {
  *
  * 装配期才知道权威层是谁（`storeBackends` 优先序单选），因此它不能进 {@link MemoryRuntime}
  * ——那是启动早期就造好的树领域服务。凡是要给模型建工具上下文的装配件收这个类型：记忆工具
- * （save_memory / search_memories / get_memory / archive_memory）必须落在与自动采集**同一个**
+ * （memory:save / memory:search / memory:get / memory:archive）必须落在与自动采集**同一个**
  * 权威层上，否则「模型记下的」和「自动记住的」会各写各的，谁也召回不到谁。
  */
 interface ResolvedMemoryRuntime extends MemoryRuntime {

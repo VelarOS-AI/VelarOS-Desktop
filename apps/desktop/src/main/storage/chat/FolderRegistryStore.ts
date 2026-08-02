@@ -65,9 +65,7 @@ class ChatFolderRegistryStore {
   }
 
   public async load(): Promise<Nullable<ChatFolderRegistrySnapshot>> {
-    const raw = await readFile(this.resolveRegistryPath(), 'utf-8').catch(
-      () => null
-    )
+    const raw = await readFile(this.resolveRegistryPath(), 'utf-8').catch(() => null)
     return raw ? this.parseSnapshot(raw) : null
   }
 
@@ -244,9 +242,7 @@ class ChatFolderRegistryStore {
     return resourceId ? { surface: 'project', resourceId } : null
   }
 
-  private normalizeExecutionBinding(
-    value: unknown
-  ): ChatFolderRegistryEntry['executionBinding'] {
+  private normalizeExecutionBinding(value: unknown): ChatFolderRegistryEntry['executionBinding'] {
     const record = asRecord(value)
     if (!record || record.kind !== 'engine') return undefined
     if (record.engineId !== 'claude-code' && record.engineId !== 'codex') return undefined
@@ -263,7 +259,7 @@ class ChatFolderRegistryStore {
     previous: Nullable<ChatFolderRegistrySnapshot>,
     next: ChatFolderRegistrySnapshot
   ): void {
-    this.assertNewExecutionBindingWorkspaceRoots(previous, next)
+    this.assertNewExecutionBindingProjectRoots(previous, next)
     if (!previous) return
     this.assertUniqueMemberOwnership(previous)
     const previousById = new Map(previous.folders.map((folder) => [folder.id, folder]))
@@ -298,7 +294,7 @@ class ChatFolderRegistryStore {
     }
   }
 
-  private assertNewExecutionBindingWorkspaceRoots(
+  private assertNewExecutionBindingProjectRoots(
     previous: Nullable<ChatFolderRegistrySnapshot>,
     next: ChatFolderRegistrySnapshot
   ): void {
@@ -311,19 +307,22 @@ class ChatFolderRegistryStore {
       try {
         const stats = statSync(workspaceRoot)
         if (!stats.isDirectory())
-          throw new AppError('VALIDATION', '外部引擎 workspaceRoot 必须是已存在的目录。', undefined, {
-            folderId: folder.id,
-            workspaceRoot,
-          })
+          throw new AppError(
+            'VALIDATION',
+            '外部引擎 workspaceRoot 必须是已存在的目录。',
+            undefined,
+            {
+              folderId: folder.id,
+              workspaceRoot,
+            }
+          )
         canonicalRoot = realpathSync(workspaceRoot)
       } catch (error) {
         if (error instanceof AppError) throw error
-        throw new AppError(
-          'VALIDATION',
-          '外部引擎 workspaceRoot 不存在或不可访问。',
-          error,
-          { folderId: folder.id, workspaceRoot }
-        )
+        throw new AppError('VALIDATION', '外部引擎 workspaceRoot 不存在或不可访问。', error, {
+          folderId: folder.id,
+          workspaceRoot,
+        })
       }
 
       const canonicalHome = realpathSync(homedir())
@@ -378,8 +377,7 @@ class ChatFolderRegistryStore {
       throw new AppError('EXECUTION_FAILED', '无法读取 folders.json，已拒绝执行体路由。', error)
     }
     const snapshot = this.parseSnapshot(raw, { strictExecutionBindings: true })
-    if (!snapshot)
-      throw new AppError('INVARIANT', 'folders.json 无效，已拒绝执行体路由。')
+    if (!snapshot) throw new AppError('INVARIANT', 'folders.json 无效，已拒绝执行体路由。')
     return snapshot
   }
 
@@ -393,8 +391,7 @@ class ChatFolderRegistryStore {
       throw new AppError('EXECUTION_FAILED', '无法读取 folders.json，已拒绝执行体写入。', error)
     }
     const snapshot = this.parseSnapshot(raw, { strictExecutionBindings: true })
-    if (!snapshot)
-      throw new AppError('INVARIANT', 'folders.json 无效，已拒绝执行体写入。')
+    if (!snapshot) throw new AppError('INVARIANT', 'folders.json 无效，已拒绝执行体写入。')
     return snapshot
   }
 }

@@ -9,13 +9,13 @@ export const WebSearchTotalContentMaxChars = 4500
 export const WebSearchAnswerMaxChars = 1200
 export const WebSearchDefaultMaxResults = 5
 
-/** web_search 工具入参。 */
+/** web:search 工具入参。 */
 export type WebSearchInput = {
   query: string
   max_results?: number
 }
 
-/** web_read 工具入参:source_id(读 web_search 来源)与 url(直读网页)二选一。 */
+/** web:read 工具入参:source_id(读 web:search 来源)与 url(直读网页)二选一。 */
 export type WebReadInput = {
   source_id?: string
   url?: string

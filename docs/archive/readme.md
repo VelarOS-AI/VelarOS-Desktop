@@ -13,35 +13,26 @@
 
 ## 目录级历史材料
 
-| 路径 | 类型 | 说明 |
-| --- | --- | --- |
+| 路径                      | 类型     | 说明                                           |
+| ------------------------- | -------- | ---------------------------------------------- |
 | `docs/superpowers/plans/` | 实施计划 | 记录特定日期的落地步骤；完成后不代表当前 owner |
-| `docs/superpowers/specs/` | 设计规格 | 记录设计时的候选方案和裁决 |
-| `docs/maintenance/` | 维护记录 | 一次性维护任务、日期化修复和实施计划 |
-| `docs/refactor/` | 重构计划 | 特定阶段的前后端重构目标与线程契约 |
+| `docs/superpowers/specs/` | 设计规格 | 记录设计时的候选方案和裁决                     |
+| `docs/maintenance/`       | 维护记录 | 一次性维护任务、日期化修复和实施计划           |
+| `docs/refactor/`          | 重构计划 | 特定阶段的前后端重构目标与线程契约             |
 
 ## 点状归档
 
-| 文档 | 归档原因 | 当前入口 |
-| --- | --- | --- |
-| [../coding-agent-v1-baseline.md](../coding-agent-v1-baseline.md) | V1 历史基线 | [../product.md](../product.md)、[../modules/agent-runtime.md](../modules/agent-runtime.md) |
-| [../solo-coding-workflow-orchestrator-v3.md](../solo-coding-workflow-orchestrator-v3.md) | 旧阶段化编排规格 | [../agent-role-execution.md](../agent-role-execution.md) |
-| [../chat-shell-refactor-plan.md](../chat-shell-refactor-plan.md) | 已完成阶段的 UI 重构计划 | [../modules/renderer.md](../modules/renderer.md) |
-| [../context-attention-router-research-brief.md](../context-attention-router-research-brief.md) | 研究简报，不是产品契约 | [../context-management-architecture.md](../context-management-architecture.md) |
-| [../desktop-runtime.md](../desktop-runtime.md) | 早期“桌面验证产品”边界已过时 | [../product.md](../product.md)、[../architecture-map.md](../architecture-map.md) |
-| [../workspace-kernel-desktop-refactor.md](../workspace-kernel-desktop-refactor.md) | 重构过程记录 | [../modules/domain-workspace.md](../modules/domain-workspace.md) |
-| [../tool-layer-simplification-plan.md](../tool-layer-simplification-plan.md) | 已实施的工具层方案 | [../modules/tools.md](../modules/tools.md) |
-| [../absorption-conformance-audit.md](../absorption-conformance-audit.md) | 点时审计 | [../architecture-map.md](../architecture-map.md) |
-| [../agent-pipeline-review.md](../agent-pipeline-review.md) | 点时评审 | [../modules/agent-runtime.md](../modules/agent-runtime.md) |
-| [../design-debt-audit.md](../design-debt-audit.md) | 点时设计债审计 | [../design-principles.md](../design-principles.md) |
-| [../tool-layer-audit.md](../tool-layer-audit.md) | 点时工具审计 | [../modules/tools.md](../modules/tools.md) |
-| [../multi-workspace-crew-runtime.md](../multi-workspace-crew-runtime.md) | broker / priority-mailbox / correlation-future 分布式协议层已于 2026-07 编排收敛中移除；正文保留作历史决策记录（QD，2026-07-30 补登记） | [../workspace-collaboration-coordinator.md](../workspace-collaboration-coordinator.md)、[../agent-role-execution.md](../agent-role-execution.md) |
-| [../ai-memory-template-spec.md](../ai-memory-template-spec.md) | 自述"待删除的历史字段规范"：`session/task/project/user` kind 已被 `fact/preference/feedback/reference/procedure` + 正交 scope 取代，正文保留只为解释旧代码、并留下"不得复活"的判决（QD，2026-07-30 补登记） | [../memory-product.md](../memory-product.md) |
-| [../agent-surface-profiles.md](../agent-surface-profiles.md) | 原始设计稿：八字段 profile 实际收成三字段、五个预置 surface 只活下来三个（`chat`/`browser-control`/`scheduled-task`）、`developerContext` 迁移已完成、Dev Console 整条能力已移除、Phase 4-6 未执行。设计意图与工具边界判据仍成立，逐条修实成本高于价值（QD 三段，2026-07-30）。顶部横幅列了「仍成立 vs 已取代」逐条对照 | `../VelarOS-Platform/packages/agent/src/agent/runner/AgentSurfaceProfile.ts` + `apps/desktop/src/main/agent/DesktopAgentRuntimePolicy.ts`（代码即权威）、[../agent-role-execution.md](../agent-role-execution.md) |
-| [../tool-surface-profiles.md](../tool-surface-profiles.md) | 原始设计稿：`ToolSurfaceProfileId` 已改 opaque `string`、模型侧 `switch_run_profile` 从未落地、`+` 菜单档位已换、第二阶段（Workspace/Browser/Office 分层）未落地且 `velaros_workspace_prepare_edit` 已被 `ws_edit` 取代。三条正交轴与 fallback 规则仍成立（QD 三段，2026-07-30）。顶部横幅列了「仍成立 vs 已取代」逐条对照 | [../run-profiles.md](../run-profiles.md)（用户可见档位）、[../modules/tools.md](../modules/tools.md)、`../VelarOS-Platform/packages/agent/src/tools/ExecutionPolicy.ts`（代码即权威） |
-| Platform 仓 `memory-tree-review-prompt.md` | 评审提示词 | [../memory-product.md](../memory-product.md) |
-| Platform 仓 `memory-tree-third-round-review.md` | 已处理的第三轮评审 | [../memory-product.md](../memory-product.md) |
-| Platform 仓 `memory-tree-fifth-round-review.md` | 已处理的第五轮评审 | [../memory-product.md](../memory-product.md) |
+| 文档                                                                                           | 归档原因                                                                                                                                                                                                                                                                                                                | 当前入口                                                                                                                                                                                                          |
+| ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [../coding-agent-v1-baseline.md](../coding-agent-v1-baseline.md)                               | V1 历史基线                                                                                                                                                                                                                                                                                                             | [../product.md](../product.md)、[../modules/agent-runtime.md](../modules/agent-runtime.md)                                                                                                                        |
+| [../context-attention-router-research-brief.md](../context-attention-router-research-brief.md) | 研究简报，不是产品契约                                                                                                                                                                                                                                                                                                  | [../context-management-architecture.md](../context-management-architecture.md)                                                                                                                                    |
+| [../desktop-runtime.md](../desktop-runtime.md)                                                 | 早期“桌面验证产品”边界已过时                                                                                                                                                                                                                                                                                            | [../product.md](../product.md)、[../architecture-map.md](../architecture-map.md)                                                                                                                                  |
+| [../agent-pipeline-review.md](../agent-pipeline-review.md)                                     | 点时评审                                                                                                                                                                                                                                                                                                                | [../modules/agent-runtime.md](../modules/agent-runtime.md)                                                                                                                                                        |
+| [../ai-memory-template-spec.md](../ai-memory-template-spec.md)                                 | 自述"待删除的历史字段规范"：`session/task/project/user` kind 已被 `fact/preference/feedback/reference/procedure` + 正交 scope 取代，正文保留只为解释旧代码、并留下"不得复活"的判决（QD，2026-07-30 补登记）                                                                                                             | [../memory-product.md](../memory-product.md)                                                                                                                                                                      |
+| [../agent-surface-profiles.md](../agent-surface-profiles.md)                                   | 原始设计稿：八字段 profile 实际收成三字段、五个预置 surface 只活下来三个（`chat`/`browser-control`/`scheduled-task`）、`developerContext` 迁移已完成、Dev Console 整条能力已移除、Phase 4-6 未执行。设计意图与工具边界判据仍成立，逐条修实成本高于价值（QD 三段，2026-07-30）。顶部横幅列了「仍成立 vs 已取代」逐条对照 | `../VelarOS-Platform/packages/agent/src/agent/runner/AgentSurfaceProfile.ts` + `apps/desktop/src/main/agent/DesktopAgentRuntimePolicy.ts`（代码即权威）、[../agent-role-execution.md](../agent-role-execution.md) |
+| Platform 仓 `memory-tree-review-prompt.md`                                                     | 评审提示词                                                                                                                                                                                                                                                                                                              | [../memory-product.md](../memory-product.md)                                                                                                                                                                      |
+| Platform 仓 `memory-tree-third-round-review.md`                                                | 已处理的第三轮评审                                                                                                                                                                                                                                                                                                      | [../memory-product.md](../memory-product.md)                                                                                                                                                                      |
+| Platform 仓 `memory-tree-fifth-round-review.md`                                                | 已处理的第五轮评审                                                                                                                                                                                                                                                                                                      | [../memory-product.md](../memory-product.md)                                                                                                                                                                      |
 
 ## 保留但不归档的历史型文档
 
@@ -66,8 +57,8 @@
 
 ## 已物理删除
 
-| 文档 | 删除日期 | 理由 | 承接入口 |
-| --- | --- | --- | --- |
+| 文档                              | 删除日期                    | 理由                                                                                                                                                                                                                     | 承接入口                                                                                                                                                                       |
+| --------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `docs/harness/current-handoff.md` | 2026-07-30（QD 文档总清理） | 一次性架构快照，正文描述的「按领域拆七仓 + 私有 registry 版本化消费」形态已被 2026-07-29 四仓判决整体反转，零决策史价值（结论本身已作废，不是"当时这么定的"）；`docs/harness/readme.md` 的目录清单从未收录它，全仓零引用 | [../architecture-map.md](../architecture-map.md)、[../ecosystem-repo-topology.md](../ecosystem-repo-topology.md)、[../package-extraction-map.md](../package-extraction-map.md) |
 
 ## 阅读历史档的一条纪律

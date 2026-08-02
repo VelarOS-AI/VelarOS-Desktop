@@ -17,9 +17,9 @@ import type {
 } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
 
+import { withResolvedDesktopSession } from '../desktop/IpcHelpers'
 import { IpcEndpoint } from '../ipc/Base'
 import { typedIpc } from '../ipc/TypedIpc'
-import { withResolvedSystemSession } from '../system/IpcHelpers'
 
 import type { ProjectSurfaceService } from './project/Service'
 
@@ -35,63 +35,59 @@ class ProjectSurfaceIpc extends IpcEndpoint {
 
   protected registerHandlers(): void {
     this.handleResult(
-      IpcChannel.Workspace_ProjectListDirectory,
+      IpcChannel.Project_ListDirectory,
       (
         event,
         request: WorkspaceProjectListDirectoryRequest
       ): Promise<WorkspaceProjectListDirectoryResult> =>
-        this.projectSurfaceService.listDirectory(withResolvedSystemSession(event, request))
+        this.projectSurfaceService.listDirectory(withResolvedDesktopSession(event, request))
     )
 
     this.handleResult(
-      IpcChannel.Workspace_ProjectReadFile,
+      IpcChannel.Project_ReadFile,
       (event, request: WorkspaceProjectReadFileRequest): Promise<WorkspaceProjectReadFileResult> =>
-        this.projectSurfaceService.readFile(withResolvedSystemSession(event, request))
+        this.projectSurfaceService.readFile(withResolvedDesktopSession(event, request))
     )
 
     this.handleResult(
-      IpcChannel.Workspace_ProjectSearchEntries,
+      IpcChannel.Project_SearchEntries,
       (
         event,
         request: WorkspaceProjectSearchEntriesRequest
       ): Promise<WorkspaceProjectSearchEntriesResult> =>
-        this.projectSurfaceService.searchEntries(withResolvedSystemSession(event, request))
+        this.projectSurfaceService.searchEntries(withResolvedDesktopSession(event, request))
     )
 
     this.handleResult(
-      IpcChannel.Workspace_ProjectSearchContent,
+      IpcChannel.Project_SearchContent,
       (
         event,
         request: WorkspaceProjectSearchContentRequest
       ): Promise<WorkspaceProjectSearchContentResult> =>
-        this.projectSurfaceService.searchContent(withResolvedSystemSession(event, request))
+        this.projectSurfaceService.searchContent(withResolvedDesktopSession(event, request))
     )
 
     this.handleResult(
-      IpcChannel.Workspace_ProjectSyncCodeGraph,
+      IpcChannel.Project_SyncCodeGraph,
       (
         event,
         request: WorkspaceProjectCodeGraphSyncRequest
       ): Promise<WorkspaceProjectCodeGraphSyncResult> =>
-        this.projectSurfaceService.syncCodeGraph(withResolvedSystemSession(event, request))
+        this.projectSurfaceService.syncCodeGraph(withResolvedDesktopSession(event, request))
     )
 
     this.handleResult(
-      IpcChannel.Workspace_ProjectRunCommand,
+      IpcChannel.Project_RunCommand,
       (
         event: IpcMainInvokeEvent,
         request: WorkspaceProjectRunCommandRequest
       ): Promise<WorkspaceProjectRunCommandResult> => {
-        const normalized = withResolvedSystemSession(event, request)
+        const normalized = withResolvedDesktopSession(event, request)
         return this.projectSurfaceService.runCommand(
           normalized,
           (outputEvent: WorkspaceProjectCommandOutputEvent) => {
             if (!event.sender.isDestroyed()) {
-              typedIpc.renderer.send(
-                event.sender,
-                IpcChannel.Workspace_ProjectCommandOutput,
-                outputEvent
-              )
+              typedIpc.renderer.send(event.sender, IpcChannel.Project_CommandOutput, outputEvent)
             }
           }
         )

@@ -1,10 +1,10 @@
 import { isObject, toNullable } from '@velaros-ai/core'
 import {
+  currentSystemPlatform as platformCompatibility,
   type SystemEnvironmentCommandAvailability,
-  systemPlatformCompatibility as platformCompatibility,
   type SystemToolInstallSuggestion,
   type SystemToolPromptHint,
-} from '@velaros-ai/system-tools'
+} from '@velaros-ai/system'
 import ElectronStoreImport from 'electron-store'
 
 import { storagePathService } from '../../../storage/core/PathService'
@@ -41,7 +41,7 @@ interface PersistedSystemToolEnvironment {
 
 /** 从命令执行失败结果里判断缺失工具所需的输入。 */
 interface MissingToolDetectionInput {
-  scope: 'workspace' | 'system'
+  scope: 'project' | 'system'
   command: string
   stderr: string
   exitCode: Nullable<number>
@@ -294,7 +294,7 @@ class ToolEnvironment extends Singleton {
       accessPropertiesByDotNotation: false,
       clearInvalidConfig: false,
       cwd: storagePathService.getConfigDir(),
-      name: 'system-tools',
+      name: 'system-tool-environment',
     })
   }
 
@@ -374,7 +374,7 @@ class ToolEnvironment extends Singleton {
   public createSuggestionForCommand(input: {
     command: string
     reason: string
-    scope: 'workspace' | 'system'
+    scope: 'project' | 'system'
   }): Nullable<SystemToolInstallSuggestion> {
     const commandName = input.command.trim()
     const definition = this.findDefinitionByCommand(commandName)
@@ -531,7 +531,7 @@ class ToolEnvironment extends Singleton {
   private createSuggestion(
     definition: SystemToolDefinition,
     commandName: string,
-    scope: 'workspace' | 'system',
+    scope: 'project' | 'system',
     triggerCommand: string
   ): SystemToolInstallSuggestion {
     const installCommand = this.getInstallCommand(definition)

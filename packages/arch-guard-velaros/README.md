@@ -134,7 +134,7 @@ All checks are plain `defineCheck` units — the 37 generic ones in the public p
 
 After the app entry imports `@velaros-ai/core/extensions` (or `@shared/extensions`), **`Log` / `isPresent` / `isNull` / `isNotNull` / `isTrue` / `isFalse` / … / `isFiniteNumber` / `trimmedStringOrEmpty` / `numberOrNull`**（与 **`TypeGuards` 导出的**同一组函数）、**`toNullable`**, **`toOptional`**, **`optionalWhen`**, and **`mapDefined`**（nullish vs. conditional optional vs. `undefined`-only mapping; see `packages/core/src/utils/mapDefined.ts` and `optionalWhen.ts` for canonical implementations and when to import instead of relying on the global） are available as **bare globals** in application code. The **`TypeGuards` namespace object** is not on `globalThis`; import it from `@velaros-ai/core` when you need the namespace as a value. Do **not** prefix injected globals with **`globalThis.`** — **`velaros/code-style/forbid-global-this-velaros-globals`** enforces this (see table). **Host** bindings like **`globalThis.fetch`** / **`globalThis.window`** are unaffected.
 
-`velaros/prompts/workspace-tool-name-references` protects workspace kernel tool descriptions from hard-coded tool ids and retired aliases such as `list_files`. Model-facing tool text should inject names from `WorkspaceKernelToolNames`, so the prompt surface follows the registry's single source of truth.
+`velaros/prompts/workspace-tool-name-references` protects workspace kernel tool descriptions from hard-coded tool ids and retired aliases such as `list_files`. Model-facing tool text should inject names from `ProjectKernelToolNames`, so the prompt surface follows the registry's single source of truth.
 
 ### Disabling a single code-style check
 

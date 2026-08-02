@@ -1,10 +1,13 @@
 import { type ReactElement, useCallback, useMemo, useState } from 'react'
 import { isEmpty } from '@velaros-ai/core'
+import type { ProjectRootEntry } from '@velaros-ai/project/contracts'
 import { StyleUtils } from '@velaros-ai/ui'
-import type { ConversationTurnContextView, FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
+import type {
+  ConversationTurnContextView,
+  FileChangeSummaryListEntry,
+} from '@velaros-ai/ui/conversation'
 import { ChatTranscript } from '@velaros-ai/ui/conversation'
 import type { ChatMessage } from '@velaros-ai/ui/conversation/contracts'
-import type { WorkspaceRootEntry } from '@velaros-ai/workspace/contracts'
 
 import type { ChatWorkerThread } from '@hooks/chat'
 import type { MessageKey } from '@/i18n'
@@ -25,8 +28,8 @@ export interface WorkerThreadThreadBodyProps {
   sessionId: string
   thread: ChatWorkerThread
   shouldScrollThreadBody: boolean
-  activeWorkspaceRoot?: LooseOptional<string>
-  workspaceRoots?: WorkspaceRootEntry[]
+  activeProjectRoot?: LooseOptional<string>
+  projectRoots?: ProjectRootEntry[]
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
@@ -40,8 +43,8 @@ export function WorkerThreadThreadBody({
   sessionId,
   thread,
   shouldScrollThreadBody,
-  activeWorkspaceRoot,
-  workspaceRoots,
+  activeProjectRoot,
+  projectRoots,
   onOpenBrowserLink,
   onOpenFileChange,
   onReviewFileChanges,
@@ -80,8 +83,8 @@ export function WorkerThreadThreadBody({
           messages={threadMessages}
           sessionId={`${sessionId}:${thread.threadId}`}
           showToolDetails
-          activeWorkspaceRoot={activeWorkspaceRoot}
-          workspaceRoots={workspaceRoots}
+          activeProjectRoot={activeProjectRoot}
+          projectRoots={projectRoots}
           billingModel={null}
           getRuntimeCostContexts={() => EmptyRuntimeCostContexts}
           onOpenBrowserLink={onOpenBrowserLink}

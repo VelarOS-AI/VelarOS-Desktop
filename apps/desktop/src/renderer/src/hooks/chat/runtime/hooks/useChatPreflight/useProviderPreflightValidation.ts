@@ -11,7 +11,7 @@ import {
   getDesktopModelProviderPreset,
   resolveDesktopProviderModel,
 } from '@shared/model/DesktopModelCatalog'
-import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import {
@@ -32,7 +32,7 @@ export function useProviderPreflightValidation(): {
   validateProviderPreflight: () => Promise<ProviderPreflightResult>
 } {
   const { t } = useI18n()
-  const { modelProvider } = useSystemConfig()
+  const { modelProvider } = useAppConfig()
   const { providerRuntimeConfigs } = modelProvider
   const { config } = useChatConfig()
   const { currentSession } = useChat()

@@ -1,4 +1,4 @@
-import { isBlank,TypeGuards } from '@velaros-ai/core'
+import { isBlank, TypeGuards } from '@velaros-ai/core'
 import type {
   ActiveContextGovernanceReport,
   AppLocale,
@@ -668,7 +668,7 @@ function buildStructuredDebugDiagnostics(input: {
     })
     .map(stripRawResponseToolCallInput)
   const syncDispatchCalls = responseToolCalls
-    .filter((call) => call.toolName === 'dispatch_agent' && call.input?.mode === 'sync')
+    .filter((call) => call.toolName === 'agent:dispatch' && call.input?.mode === 'sync')
     .map(stripRawResponseToolCallInput)
   const traceDiagnostics = buildTraceToolCallDiagnostics(input.trace)
 

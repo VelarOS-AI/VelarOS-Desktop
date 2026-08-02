@@ -6,15 +6,15 @@ import type {
 
 const ResourceToolNamesByPlugin = {
   codegraph: ['code_graph'],
-  markitdown: ['convert_document_to_markdown'],
+  markitdown: ['office:convert_document_to_markdown'],
   cloakbrowser: [],
   computeruse: [
-    'computer_screenshot',
-    'computer_screen_size',
-    'computer_move',
-    'computer_click',
-    'computer_type',
-    'computer_key',
+    'computer:screenshot',
+    'computer:screen_size',
+    'computer:move',
+    'computer:click',
+    'computer:type',
+    'computer:key',
   ],
   whisper: [],
   'airjelly-injector': [],

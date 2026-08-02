@@ -30,7 +30,7 @@ import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitives/overlays/Popover'
 
-import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import type { BrowserPageStageController } from '@hooks/chat/browser/useBrowserPageStage'
 import { useTimerScope } from '@hooks/generic'
 import {
@@ -83,7 +83,7 @@ function BrowserHeaderControlsInner({
   const { t } = useI18n()
   const {
     browser: { config: browserConfig },
-  } = useSystemConfig()
+  } = useAppConfig()
   const timers = useTimerScope('BrowserHeaderControls')
   const {
     browserContext,

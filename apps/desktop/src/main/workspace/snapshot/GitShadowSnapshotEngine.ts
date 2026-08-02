@@ -5,7 +5,7 @@ import { isEmpty, isObject, Log, truncate } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { execa } from 'execa'
 
-import type { WorkspaceCheckpointFileDiff } from '@velaros/ipc'
+import type { ProjectCheckpointFileDiff } from '@velaros/ipc'
 
 import { ensureStorageDirectory } from '../../storage/core/FileSystem'
 import { storagePathService } from '../../storage/core/PathService'
@@ -84,7 +84,7 @@ const defaultGitRunner: GitRunner = async (root, args, extraEnv) => {
   }
 }
 
-function parseDiffStatus(code: string): WorkspaceCheckpointFileDiff['status'] {
+function parseDiffStatus(code: string): ProjectCheckpointFileDiff['status'] {
   if (code.startsWith('A')) return 'added'
   if (code.startsWith('D')) return 'deleted'
   return 'modified'
@@ -184,7 +184,7 @@ class GitShadowSnapshotEngine {
     })
   }
 
-  public async diff(input: GitSnapshotDiffInput): Promise<WorkspaceCheckpointFileDiff[]> {
+  public async diff(input: GitSnapshotDiffInput): Promise<ProjectCheckpointFileDiff[]> {
     const baseArgs = [
       '-c',
       'core.quotepath=false',
@@ -201,7 +201,7 @@ class GitShadowSnapshotEngine {
       ...baseArgs.slice(4),
       '.',
     ])
-    const statusByPath = new Map<string, WorkspaceCheckpointFileDiff['status']>()
+    const statusByPath = new Map<string, ProjectCheckpointFileDiff['status']>()
     for (const line of statusText.split('\n')) {
       const trimmed = line.trim()
       if (isEmpty(trimmed)) continue
@@ -235,7 +235,7 @@ class GitShadowSnapshotEngine {
         ]
       })
 
-    const changes: WorkspaceCheckpointFileDiff[] = []
+    const changes: ProjectCheckpointFileDiff[] = []
     for (const row of rows) {
       const patch = row.binary ? '' : await this.runGit(input.root, [...baseArgs, row.path])
       changes.push({

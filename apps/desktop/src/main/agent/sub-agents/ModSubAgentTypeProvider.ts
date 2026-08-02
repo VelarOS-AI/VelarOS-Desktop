@@ -83,7 +83,7 @@ class ModSubAgentTypeProvider implements SubAgentTypeProvider {
       /** 只读档强制追加的边界文案（宿主铁律，mod 顶不掉）。 */
       readonlyBoundary: string
       /** 写租约作用域：有编辑能力的类型强制领租约，与内置 `edit` 同一条串行化不变量。 */
-      workspaceMutateLeaseScope: string
+      projectMutateLeaseScope: string
       /** 本地文件自定义 agent id 集合：重名裁决的另一半（用户手写的赢）。 */
       listLocalCustomAgentIds: () => readonly string[]
     }
@@ -256,8 +256,8 @@ class ModSubAgentTypeProvider implements SubAgentTypeProvider {
         toolCategories,
         toolNames: [],
         // 有编辑能力就得领写租约：与内置 edit 同一条串行化不变量，不由 mod 自选。
-        resourceLeaseScope: toolCategories.includes('workspace-edit')
-          ? this.deps.workspaceMutateLeaseScope
+        resourceLeaseScope: toolCategories.includes('project-changes')
+          ? this.deps.projectMutateLeaseScope
           : null,
         readonlyDefault,
         promptAppend,

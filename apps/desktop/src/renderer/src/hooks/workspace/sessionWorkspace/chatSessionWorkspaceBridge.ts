@@ -4,8 +4,9 @@
  */
 import { isEmpty, isPresent, Log } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
-import type { SystemOverview } from '@velaros-ai/system-tools/contracts'
-import { isProjectWorkspaceRootSource } from '@velaros-ai/workspace/contracts'
+import { isProjectRootSource } from '@velaros-ai/project/contracts'
+
+import type { DesktopSpaceOverview } from '@velaros/ipc'
 
 import type { SpaceBinding } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import type { WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'
@@ -21,50 +22,60 @@ interface ChatOutboundWorkspaceDeps {
   activeWorkspaceContextRootPath?: LooseOptional<string>
   activeWorkspaceContextBrowserSiteUrl?: LooseOptional<string>
   activeWorkspaceContextSpace?: LooseOptional<WorkspaceSpaceKindValue>
-  workspaceRootApi?: WorkspaceContextRootSelectionApi
+  spaceSelectionApi?: DesktopSpaceSelectionApi
 }
 
-export interface WorkspaceContextRootSelectionApi {
-  getSystemOverview?: (sessionId: string) => Promise<ReturnType<typeof Result.ok<SystemOverview>>>
-  setActiveWorkspaceRoot: (
-    sessionId: string,
-    path: string
-  ) => Promise<ReturnType<typeof Result.ok<SystemOverview>>>
-  setSystemWorkspaceActive?: (
-    sessionId: string
-  ) => Promise<ReturnType<typeof Result.ok<SystemOverview>>>
-  enterBrowserSite?: (
-    sessionId: string,
-    url: string
-  ) => Promise<ReturnType<typeof Result.ok<SystemOverview>>>
+interface DesktopSpaceSelectionApi {
+  desktop: {
+    getDesktopSpaceOverview: (
+      sessionId: string
+    ) => Promise<ReturnType<typeof Result.ok<DesktopSpaceOverview>>>
+  }
+  project: {
+    setActiveProjectRoot: (
+      sessionId: string,
+      path: string
+    ) => Promise<ReturnType<typeof Result.ok<DesktopSpaceOverview>>>
+  }
+  system: {
+    setSystemWorkspaceActive: (
+      sessionId: string
+    ) => Promise<ReturnType<typeof Result.ok<DesktopSpaceOverview>>>
+  }
+  browser: {
+    enterBrowserSite: (
+      sessionId: string,
+      url: string
+    ) => Promise<ReturnType<typeof Result.ok<DesktopSpaceOverview>>>
+  }
 }
 
 type ActiveChatSessionWorkspaceSyncInput = ChatOutboundWorkspaceDeps & {
   activeWorkspaceContextRootPath?: LooseOptional<string>
   activeWorkspaceContextBrowserSiteUrl?: LooseOptional<string>
   activeWorkspaceContextSpace?: LooseOptional<WorkspaceSpaceKindValue>
-  workspaceRootApi?: WorkspaceContextRootSelectionApi
+  spaceSelectionApi?: DesktopSpaceSelectionApi
 }
 
 const projectDiscoveryPreheatKeys = new Map<string, string>()
 
-function buildProjectDiscoveryPreheatKey(overview: SystemOverview): Nullable<string> {
-  const projectRoots = overview.workspaceRoots
-    .filter((root) => isProjectWorkspaceRootSource(root.source) && root.exists)
+function buildProjectDiscoveryPreheatKey(overview: DesktopSpaceOverview): Nullable<string> {
+  const projectRoots = overview.projectRoots
+    .filter((root) => isProjectRootSource(root.source) && root.exists)
     .map((root) => root.path)
     .sort((left, right) => left.localeCompare(right, 'en'))
 
   if (isEmpty(projectRoots)) return null
 
   return JSON.stringify({
-    activeRoot: overview.activeWorkspaceRoot,
+    activeRoot: overview.activeProjectRoot,
     projectRoots,
   })
 }
 
 async function preheatProjectDiscoveryForOutboundMessage(
   sessionId: string,
-  overview: SystemOverview
+  overview: DesktopSpaceOverview
 ): Promise<void> {
   const preheatKey = buildProjectDiscoveryPreheatKey(overview)
   if (!preheatKey || projectDiscoveryPreheatKeys.get(sessionId) === preheatKey) return
@@ -102,29 +113,29 @@ export async function prepareWorkspaceForOutboundMessage(
   // 空间可组装（宪章 §2）：同步策略按声明空间的绑定语义分派，不再按枚举硬分派。
   const binding = resolveContextSpaceBinding(deps.activeWorkspaceContextSpace)
   if (binding === 'none') {
-    if (deps.workspaceRootApi) {
-      await syncSystemWorkspaceForSelectedWorkspaceContext(sessionId, deps.workspaceRootApi)
+    if (deps.spaceSelectionApi) {
+      await syncSystemWorkspaceForSelectedWorkspaceContext(sessionId, deps.spaceSelectionApi)
     }
     return
   }
 
   if (binding === 'site') {
-    if (deps.workspaceRootApi) {
+    if (deps.spaceSelectionApi) {
       await syncBrowserWorkspaceForSelectedWorkspaceContext(
         sessionId,
         deps.activeWorkspaceContextBrowserSiteUrl,
-        deps.workspaceRootApi
+        deps.spaceSelectionApi
       )
     }
     return
   }
 
   const activeContextRootPath = deps.activeWorkspaceContextRootPath?.trim()
-  if (activeContextRootPath && deps.workspaceRootApi) {
+  if (activeContextRootPath && deps.spaceSelectionApi) {
     const overview = await syncWorkspaceRootForSelectedWorkspaceContext(
       sessionId,
       activeContextRootPath,
-      deps.workspaceRootApi
+      deps.spaceSelectionApi
     )
     if (overview) {
       await preheatProjectDiscoveryForOutboundMessage(sessionId, overview)
@@ -146,26 +157,26 @@ export async function syncWorkspaceForActiveChatSession(
     const activeContextRootPath = input.activeWorkspaceContextRootPath?.trim()
     const binding = resolveContextSpaceBinding(input.activeWorkspaceContextSpace)
     if (binding === 'none') {
-      if (input.workspaceRootApi) {
-        await syncSystemWorkspaceForSelectedWorkspaceContext(sessionId, input.workspaceRootApi)
+      if (input.spaceSelectionApi) {
+        await syncSystemWorkspaceForSelectedWorkspaceContext(sessionId, input.spaceSelectionApi)
       }
       return
     }
     if (binding === 'site') {
-      if (input.workspaceRootApi) {
+      if (input.spaceSelectionApi) {
         await syncBrowserWorkspaceForSelectedWorkspaceContext(
           sessionId,
           input.activeWorkspaceContextBrowserSiteUrl,
-          input.workspaceRootApi
+          input.spaceSelectionApi
         )
       }
       return
     }
-    if (activeContextRootPath && input.workspaceRootApi) {
+    if (activeContextRootPath && input.spaceSelectionApi) {
       await syncWorkspaceRootForSelectedWorkspaceContext(
         sessionId,
         activeContextRootPath,
-        input.workspaceRootApi
+        input.spaceSelectionApi
       )
     }
   } catch (error) {
@@ -179,34 +190,34 @@ export async function syncWorkspaceForActiveChatSession(
 export async function syncBrowserWorkspaceForSelectedWorkspaceContext(
   sessionId: string,
   browserSiteUrl: LooseOptional<string>,
-  api: WorkspaceContextRootSelectionApi
-): Promise<Nullable<SystemOverview>> {
+  api: DesktopSpaceSelectionApi
+): Promise<Nullable<DesktopSpaceOverview>> {
   const normalizedBrowserSiteUrl = browserSiteUrl?.trim()
-  if (!normalizedBrowserSiteUrl || !api.enterBrowserSite) return null
+  if (!normalizedBrowserSiteUrl) return null
 
-  if (api.getSystemOverview) {
-    try {
-      const liveOverview = Result.unwrap(await api.getSystemOverview(sessionId))
-      if (liveOverview.browserSiteContext) {
-        // browserSiteUrl 是会话成员创建时的身份 URL，不是页面导航后的实时 URL。
-        // 发送消息或 workspaceVersion 变化时必须保留主进程已有 context，
-        // 否则每次 enterBrowserSite 都会把受控页面拉回初始地址。
-        persistSessionWorkspaceOverview(sessionId, liveOverview)
-        return liveOverview
-      }
-    } catch (error) {
-      // 读不到实时 context 时保守不改导航；冷启动恢复会由水合链重试。
-      log.debug('读取 browser workspace 实时 context 失败，跳过初始 URL 回写', {
-        sessionId,
-        browserSiteUrl: normalizedBrowserSiteUrl,
-        error: String(error),
-      })
-      return null
+  try {
+    const liveOverview = Result.unwrap(await api.desktop.getDesktopSpaceOverview(sessionId))
+    if (liveOverview.browserSiteContext) {
+      // browserSiteUrl 是会话成员创建时的身份 URL，不是页面导航后的实时 URL。
+      // 发送消息或 workspaceVersion 变化时必须保留主进程已有 context，
+      // 否则每次 enterBrowserSite 都会把受控页面拉回初始地址。
+      persistSessionWorkspaceOverview(sessionId, liveOverview)
+      return liveOverview
     }
+  } catch (error) {
+    // 读不到实时 context 时保守不改导航；冷启动恢复会由水合链重试。
+    log.debug('读取 browser workspace 实时 context 失败，跳过初始 URL 回写', {
+      sessionId,
+      browserSiteUrl: normalizedBrowserSiteUrl,
+      error: String(error),
+    })
+    return null
   }
 
   try {
-    const overview = Result.unwrap(await api.enterBrowserSite(sessionId, normalizedBrowserSiteUrl))
+    const overview = Result.unwrap(
+      await api.browser.enterBrowserSite(sessionId, normalizedBrowserSiteUrl)
+    )
     persistSessionWorkspaceOverview(sessionId, overview)
     return overview
   } catch (error) {
@@ -221,12 +232,10 @@ export async function syncBrowserWorkspaceForSelectedWorkspaceContext(
 
 export async function syncSystemWorkspaceForSelectedWorkspaceContext(
   sessionId: string,
-  api: WorkspaceContextRootSelectionApi
-): Promise<Nullable<SystemOverview>> {
-  if (!api.setSystemWorkspaceActive) return null
-
+  api: DesktopSpaceSelectionApi
+): Promise<Nullable<DesktopSpaceOverview>> {
   try {
-    const overview = Result.unwrap(await api.setSystemWorkspaceActive(sessionId))
+    const overview = Result.unwrap(await api.system.setSystemWorkspaceActive(sessionId))
     persistSessionWorkspaceOverview(sessionId, overview)
     return overview
   } catch (error) {
@@ -241,13 +250,15 @@ export async function syncSystemWorkspaceForSelectedWorkspaceContext(
 export async function syncWorkspaceRootForSelectedWorkspaceContext(
   sessionId: string,
   rootPath: LooseOptional<string>,
-  api: WorkspaceContextRootSelectionApi
-): Promise<Nullable<SystemOverview>> {
+  api: DesktopSpaceSelectionApi
+): Promise<Nullable<DesktopSpaceOverview>> {
   const normalizedRootPath = rootPath?.trim()
   if (!normalizedRootPath) return null
 
   try {
-    const overview = Result.unwrap(await api.setActiveWorkspaceRoot(sessionId, normalizedRootPath))
+    const overview = Result.unwrap(
+      await api.project.setActiveProjectRoot(sessionId, normalizedRootPath)
+    )
     persistSessionWorkspaceOverview(sessionId, overview)
     return overview
   } catch (error) {
@@ -272,7 +283,7 @@ export async function syncSelectedWorkspaceContextForSpace(
     browserSiteUrl?: LooseOptional<string>
     rootPath?: LooseOptional<string>
   },
-  api: WorkspaceContextRootSelectionApi
+  api: DesktopSpaceSelectionApi
 ): Promise<void> {
   switch (getWorkspaceSpaceBinding(target.space)) {
     case 'none':

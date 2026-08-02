@@ -1,6 +1,6 @@
 import type { SkillSummary } from '@velaros-ai/core/types'
 
-import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useAppConfig,useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import type { ChatFolderSurfaceScope } from '@hooks/chat/runtime/models/chatTypes'
@@ -51,7 +51,7 @@ export interface UseAgentSurfaceRuntimeContextResult {
   system: {
     skillsEntries: SkillSummary[]
     providerRuntimeConfigs: ReturnType<
-      typeof useSystemConfig
+      typeof useAppConfig
     >['modelProvider']['providerRuntimeConfigs']
   }
   rendererPrefs: Pick<ReturnType<typeof useRendererPreferences>, 'debugFeaturesEnabled'>
@@ -66,7 +66,7 @@ export function useAgentSurfaceRuntimeContext({
   surfaceScope = null,
 }: UseAgentSurfaceRuntimeContextParams): UseAgentSurfaceRuntimeContextResult {
   const i18n = useI18n()
-  const { modelProvider } = useSystemConfig()
+  const { modelProvider } = useAppConfig()
   const installedSkills = useInstalledSkills()
   const { debugFeaturesEnabled } = useRendererPreferences()
   const chatRuntime = useChat({ surfaceScope })

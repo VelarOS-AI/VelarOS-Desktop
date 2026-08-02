@@ -1,19 +1,43 @@
 import type { BrowserElementSelection } from '@velaros-ai/browser/core/contracts'
-import type { AgentDeveloperContext, AgentSurfaceId, ChatAttachmentMeta, ChatContextEvidenceRecord, ChatFolderRegistryEntry, ChatPromptFeatureId, ChatSessionContextView, ChatSessionContextViewStore, ChatSuggestionItem, RunProfileSelectionId, SerializedMessage, StreamAssistantRawPayload, StreamContextGovernanceState, StreamContextUsageEstimateSource, StreamContextUsageLedgerEntry, StreamContextUsagePressureKind, StreamContextUsageZoneDiagnostic, StreamExecutionGraphPayload, StreamTurnContextPayload, StreamUsageTelemetryPayload, StreamWorkerThreadPayload, ToolSurfaceProfileId, UserActionCard } from '@velaros-ai/core/types'
+import type {
+  AgentDeveloperContext,
+  AgentSurfaceId,
+  ChatAttachmentMeta,
+  ChatContextEvidenceRecord,
+  ChatFolderRegistryEntry,
+  ChatPromptFeatureId,
+  ChatSessionContextView,
+  ChatSessionContextViewStore,
+  ChatSuggestionItem,
+  RunProfileSelectionId,
+  SerializedMessage,
+  StreamAssistantRawPayload,
+  StreamContextGovernanceState,
+  StreamContextUsageEstimateSource,
+  StreamContextUsageLedgerEntry,
+  StreamContextUsagePressureKind,
+  StreamContextUsageZoneDiagnostic,
+  StreamExecutionGraphPayload,
+  StreamTurnContextPayload,
+  StreamUsageTelemetryPayload,
+  StreamWorkerThreadPayload,
+  ToolSurfaceProfileId,
+  UserActionCard,
+} from '@velaros-ai/core/types'
 import type { ReasoningLevel, TeamExecutionPhase, ThinkingDepth } from '@velaros-ai/core/types'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
 import type {
   AgentEngineTurnOverrides,
-  WorkspaceCheckpointDiffFailure,
-  WorkspaceCheckpointFileDiff,
-  WorkspaceCheckpointSnapshot,
+  ProjectCheckpointDiffFailure,
+  ProjectCheckpointFileDiff,
+  ProjectCheckpointSnapshot,
 } from '@velaros/ipc'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type {
   ProductConversationMessage,
-  ProductConversationWorkspaceAutoApprovalNotice,
+  ProductConversationProjectAutoApprovalNotice,
 } from '@shared/conversation/ProductConversation'
 import type { DebugIpcTapEvent, DebugNetworkEntry } from '@hooks/debug/debugTraceTypes'
 
@@ -31,9 +55,7 @@ export type ChatRunStatus =
 export type ChatMessageRunMarkerStatus = Exclude<ChatRunStatus, 'idle' | 'running'>
 export type ChatMessageRunMarkerTurnKind = 'turn' | 'totalTurns'
 export type ChatSessionKind = 'chat'
-export type ChatFolderExecutionBinding = NonNullable<
-  ChatFolderRegistryEntry['executionBinding']
->
+export type ChatFolderExecutionBinding = NonNullable<ChatFolderRegistryEntry['executionBinding']>
 export interface ChatFolderSurfaceScope {
   /** 产品表面 id；Desktop 不再枚举 Workbench。 */
   surface: string
@@ -44,10 +66,10 @@ export interface ChatFolderSurfaceScope {
 export type ChatRuntimeContextUsageEstimateSource =
   StreamContextUsageEstimateSource | 'context-view-compaction'
 
-export interface ChatMessageWorkspaceCheckpointDiff {
+export interface ChatMessageProjectCheckpointDiff {
   capturedAt: number
-  changes: WorkspaceCheckpointFileDiff[]
-  failedRoots: WorkspaceCheckpointDiffFailure[]
+  changes: ProjectCheckpointFileDiff[]
+  failedRoots: ProjectCheckpointDiffFailure[]
   error: Nullable<string>
 }
 
@@ -58,7 +80,7 @@ export interface ChatMessageRunMarker {
   turnCount: Nullable<number>
   turnKind: Nullable<ChatMessageRunMarkerTurnKind>
   goalMode?: boolean
-  workspaceCheckpointDiff?: ChatMessageWorkspaceCheckpointDiff
+  workspaceCheckpointDiff?: ChatMessageProjectCheckpointDiff
   timestamp: number
 }
 
@@ -123,11 +145,11 @@ export interface ChatSessionNextStepSuggestionCache {
   generatedAt: number
 }
 
-export interface StickyDockWorkspaceAutoApprovalItem {
-  kind: 'workspace-auto-approval'
+interface StickyDockProjectAutoApprovalItem {
+  kind: 'project-auto-approval'
   id: string
   createdAt: number
-  notice: ProductConversationWorkspaceAutoApprovalNotice
+  notice: ProductConversationProjectAutoApprovalNotice
 }
 
 export interface StickyDockPlanUpdateItem {
@@ -145,7 +167,7 @@ export interface StickyDockUserActionCardItem {
 }
 
 export type StickyDockItem =
-  StickyDockWorkspaceAutoApprovalItem | StickyDockPlanUpdateItem | StickyDockUserActionCardItem
+  StickyDockProjectAutoApprovalItem | StickyDockPlanUpdateItem | StickyDockUserActionCardItem
 
 export interface ChatRuntimeState {
   status: ChatRunStatus
@@ -284,7 +306,7 @@ export interface ConversationCheckpoint {
   /** 捕获边界时间戳，用于按时间过滤 trace / turnContexts。 */
   cutoffTimestamp: number
   /** 多根工作区文件快照（每个 git 根一个影子提交；空 = 仅对话）。 */
-  workspaceSnapshot: WorkspaceCheckpointSnapshot
+  workspaceSnapshot: ProjectCheckpointSnapshot
   /** 工作区是否支持文件级还原（false 表示仅对话回退）。 */
   workspaceSupported: boolean
 }
@@ -312,7 +334,7 @@ export interface ChatSessionHeadSnapshot {
   trace: ChatTraceEvent[]
   turnContexts: ChatTurnContextSnapshot[]
   /** 旧头部多根工作区快照，用于加载旧数据后清理底层 git ref。 */
-  workspaceSnapshot: WorkspaceCheckpointSnapshot
+  workspaceSnapshot: ProjectCheckpointSnapshot
   /** 头部工作区快照的检查点 id（回到头部后据此清理底层 git ref）。 */
   workspaceCheckpointId: Nullable<string>
 }
@@ -329,7 +351,7 @@ export interface ConversationBranchState {
   checkpoints: ConversationCheckpointTimeline
   headSnapshot: Nullable<ChatSessionHeadSnapshot>
   /** 旧分支 tip 的多根工作区快照，用于加载旧数据后清理底层 git ref。 */
-  workspaceSnapshot: WorkspaceCheckpointSnapshot
+  workspaceSnapshot: ProjectCheckpointSnapshot
   /** 分支 tip 工作区快照的检查点 id（删除分支时据此清理底层 git ref）。 */
   workspaceCheckpointId: Nullable<string>
 }

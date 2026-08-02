@@ -1,12 +1,26 @@
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState, } from 'react'
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { useLocation } from 'react-router-dom'
 
 import type { CloudAccountPageTarget } from '@velaros/ipc'
-import { type CloudModelBillingQuery, type CloudModelBillingSummary, type CloudSupportChatRequest, type CloudSupportChatResponse, type CloudWebsitePageTarget } from '@velaros/ipc'
+import {
+  type CloudModelBillingQuery,
+  type CloudModelBillingSummary,
+  type CloudSupportChatRequest,
+  type CloudSupportChatResponse,
+  type CloudWebsitePageTarget,
+} from '@velaros/ipc'
 
-import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useTimerScope } from '@hooks/generic'
 import { rendererIpc, rendererIpcAvailable } from '@/ipc'
 
@@ -107,7 +121,7 @@ export function CloudAccountProvider({
   readonly children: ReactNode
 }): React.JSX.Element {
   const location = useLocation()
-  const { advancedRuntime } = useSystemConfig()
+  const { advancedRuntime } = useAppConfig()
   const heartbeatTimers = useTimerScope('CloudAccountProvider.sessionHeartbeat')
   const [state, setState] = useState<CloudAccountState>({ status: 'loading' })
   const previewEnabled =

@@ -5,7 +5,8 @@
  * 让 UI 与其它 hook 订阅同一事实；不包含与主进程对齐的 IPC 逻辑。
  */
 import type { BrowserNavigationHistoryRestore } from '@velaros-ai/browser/core/contracts'
-import type { SystemOverview } from '@velaros-ai/system-tools/contracts'
+
+import type { DesktopSpaceOverview } from '@velaros/ipc'
 
 import type { PersistedSessionWorkspace } from './persistedWorkspace'
 import {
@@ -18,12 +19,12 @@ export const SESSION_WORKSPACE_CHANGED_EVENT = 'velaros:session-workspace-change
 
 export interface SessionWorkspaceChangedEventDetail {
   sessionId: string
-  overview: SystemOverview
+  overview: DesktopSpaceOverview
 }
 
 export function persistSessionWorkspaceOverview(
   sessionId: string,
-  overview: SystemOverview,
+  overview: DesktopSpaceOverview,
   navigationHistory?: LooseOptional<BrowserNavigationHistoryRestore>
 ): PersistedSessionWorkspace {
   const previous = loadPersistedSessionWorkspace(sessionId)
@@ -47,7 +48,7 @@ export function subscribeSessionWorkspaceChanged(
   return () => window.removeEventListener(SESSION_WORKSPACE_CHANGED_EVENT, handler)
 }
 
-function notifySessionWorkspaceChanged(sessionId: string, overview: SystemOverview): void {
+function notifySessionWorkspaceChanged(sessionId: string, overview: DesktopSpaceOverview): void {
   window.dispatchEvent(
     new CustomEvent<SessionWorkspaceChangedEventDetail>(SESSION_WORKSPACE_CHANGED_EVENT, {
       detail: {

@@ -1,6 +1,6 @@
 import { type MutableRefObject, useEffect } from 'react'
 
-import type { SystemWorkspaceFilesChangedEvent } from '@velaros/ipc'
+import type { DesktopProjectFilesChangedEvent } from '@velaros/ipc'
 
 import { useMemoizedFn } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
@@ -10,7 +10,7 @@ interface UseWorkspaceFilesChangedRefreshOptions {
   rootPath?: LooseOptional<string>
   enabled?: boolean
   refreshInFlightRef?: MutableRefObject<boolean>
-  onChanged: (event: SystemWorkspaceFilesChangedEvent) => void | Promise<void>
+  onChanged: (event: DesktopProjectFilesChangedEvent) => void | Promise<void>
 }
 
 function normalizeRootPath(path: LooseOptional<string>): Nullable<string> {
@@ -25,7 +25,7 @@ export function useWorkspaceFilesChangedRefresh({
   refreshInFlightRef,
   onChanged,
 }: UseWorkspaceFilesChangedRefreshOptions): void {
-  const handleChanged = useMemoizedFn((event: SystemWorkspaceFilesChangedEvent): void => {
+  const handleChanged = useMemoizedFn((event: DesktopProjectFilesChangedEvent): void => {
     if (!enabled || refreshInFlightRef?.current) return
 
     const scopedSessionId = sessionId?.trim() || null
@@ -37,8 +37,5 @@ export function useWorkspaceFilesChangedRefresh({
     void onChanged(event)
   })
 
-  useEffect(
-    () => rendererIpc.workspace.onWorkspaceFilesChanged(handleChanged),
-    [handleChanged]
-  )
+  useEffect(() => rendererIpc.project.onProjectFilesChanged(handleChanged), [handleChanged])
 }

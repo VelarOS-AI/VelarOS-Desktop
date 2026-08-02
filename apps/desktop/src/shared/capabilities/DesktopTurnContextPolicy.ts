@@ -1,7 +1,7 @@
 import type { TurnContextSourceId } from '@velaros-ai/core/types'
 
 import {
-  buildWorkspaceSpaceRecord,
+  buildProjectSpaceRecord,
   getSpaceDescriptor,
   spaceRegistry,
 } from './DesktopCapabilityScopeDescriptors'
@@ -11,13 +11,13 @@ import type { WorkspaceSpaceKind } from './DesktopCapabilityScopes'
 export const TurnContextAnchorHeartbeatUserTurns = 10
 export const TurnContextAttachDeltaCap = 12
 export const TurnContextSourcesBySpace: Record<WorkspaceSpaceKind, readonly TurnContextSourceId[]> =
-  buildWorkspaceSpaceRecord((descriptor) => descriptor.turnContextSourceIds)
+  buildProjectSpaceRecord((descriptor) => descriptor.turnContextSourceIds)
 
 export const TurnContextProbeToolNames: readonly string[] = [
   'list_files',
-  'browser_get_page_state',
-  'browser_list_page_targets',
-  'tool_map',
+  'browser:get_page_state',
+  'browser:list_page_targets',
+  'tooling:map',
 ]
 
 export function isTurnContextSourceAllowedInSpace(

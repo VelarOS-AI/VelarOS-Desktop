@@ -10,13 +10,13 @@ export function createLiveChatToolRenderCapabilities(
     showNotice,
     readLocalAttachmentFile: (request) => rendererIpc.chat.readLocalAttachmentFile(request),
     getFileChangePreview: (sessionId, changeId, path) =>
-      rendererIpc.workspace.getFileChangePreview(sessionId, changeId, path),
-    openWorkspacePath: (sessionId, path) => rendererIpc.workspace.openPath(sessionId, path),
-    revealWorkspacePath: (sessionId, path) => rendererIpc.workspace.revealPath(sessionId, path),
+      rendererIpc.project.getFileChangePreview(sessionId, changeId, path),
+    openProjectPath: (sessionId, path) => rendererIpc.system.openPath(sessionId, path),
+    revealProjectPath: (sessionId, path) => rendererIpc.system.revealPath(sessionId, path),
     restoreFileChange: (sessionId, changeId, path) =>
-      rendererIpc.workspace.restoreFileChange(sessionId, changeId, path),
+      rendererIpc.project.restoreFileChange(sessionId, changeId, path),
     rollbackFileChange: (sessionId, changeId, path) =>
-      rendererIpc.workspace.rollbackFileChange(sessionId, changeId, path),
+      rendererIpc.project.rollbackFileChange(sessionId, changeId, path),
     terminateBackgroundTask: (sessionId, taskId, force) =>
       rendererIpc.chat.terminateBackgroundTask(sessionId, taskId, { force }),
   }

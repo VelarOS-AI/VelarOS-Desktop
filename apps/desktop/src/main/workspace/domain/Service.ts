@@ -3,37 +3,78 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 import {
-  isEmpty, isFalse, isNonBlankString, isPlainObject, isPositiveNumber, isPresent, Log, optionalWhen, toNullable, unique, } from '@velaros-ai/core'
+  isEmpty,
+  isFalse,
+  isNonBlankString,
+  isPlainObject,
+  isPositiveNumber,
+  isPresent,
+  Log,
+  optionalWhen,
+  toNullable,
+  unique,
+} from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type {
-  WorkspaceCommandResult, WorkspaceFileEntry, WorkspaceFindFilesOptions, WorkspaceGitBranch, WorkspaceGitCommitResult, WorkspaceGitDiffOptions, WorkspaceGitDiffResult, WorkspaceGitFileAction, WorkspaceGitFileActionResult, WorkspaceGitFileStatusEntry, WorkspaceGitLineStats, WorkspaceGitLogEntry, WorkspaceGitLogOptions, WorkspaceGitRemoteActionResult, WorkspaceGitRestoreResult, WorkspaceGitStatusResult, WorkspaceListOptions, WorkspaceProjectInfo, WorkspaceReadFileResult, WorkspaceRunCommandOptions, WorkspaceRunVerificationOptions, WorkspaceSearchMatch, WorkspaceSearchOptions, WorkspaceSuggestVerificationOptions, WorkspaceVerificationPlan, WorkspaceVerificationRunResult, WorkspaceWriteFileOptions, } from '@velaros-ai/workspace'
+  ProjectCommandResult,
+  ProjectFileEntry,
+  ProjectFindFilesOptions,
+  ProjectGitBranch,
+  ProjectGitCommitResult,
+  ProjectGitDiffOptions,
+  ProjectGitDiffResult,
+  ProjectGitFileAction,
+  ProjectGitFileActionResult,
+  ProjectGitFileStatusEntry,
+  ProjectGitLineStats,
+  ProjectGitLogEntry,
+  ProjectGitLogOptions,
+  ProjectGitRemoteActionResult,
+  ProjectGitRestoreResult,
+  ProjectGitStatusResult,
+  ProjectInfo,
+  ProjectListOptions,
+  ProjectReadFileResult,
+  ProjectRunCommandOptions,
+  ProjectRunVerificationOptions,
+  ProjectSearchMatch,
+  ProjectSearchOptions,
+  ProjectSuggestVerificationOptions,
+  ProjectVerificationPlan,
+  ProjectVerificationRunResult,
+  ProjectWriteFileOptions,
+} from '@velaros-ai/project'
 import type {
   EditIntent,
   FileListEntry,
+  ProjectKernel,
   ReadResult,
   SearchHit,
-  WorkspaceKernel,
-} from '@velaros-ai/workspace'
+} from '@velaros-ai/project'
 
-import type { SystemFileChangePreviewResult } from '@velaros/ipc'
+import type { DesktopProjectFileChangePreviewResult } from '@velaros/ipc'
 import type {
-  SystemCaptureWorkspaceCheckpointResult,
-  SystemDiffWorkspaceCheckpointResult,
-  SystemRestoreWorkspaceCheckpointResult,
-  WorkspaceCheckpointSnapshot,
+  DesktopProjectCheckpointCaptureResult,
+  DesktopProjectCheckpointDiffResult,
+  DesktopProjectCheckpointRestoreResult,
+  ProjectCheckpointSnapshot,
 } from '@velaros/ipc'
-import { type SystemRestoreFileChangeResult, type SystemRollbackFileChangeResult,type WorkspaceGitRemoteActionOptions } from '@velaros/ipc'
+import {
+  type DesktopProjectFileRestoreResult,
+  type DesktopProjectFileRollbackResult,
+  type ProjectGitRemoteActionOptions,
+} from '@velaros/ipc'
 
 import type { WorkspaceCollaborationCoordinator } from '../collaboration'
 import type { WorkspaceSnapshotService } from '../snapshot/WorkspaceSnapshotService'
 import type { CommandRunner } from '../storage/commands/Runner'
 import type { GitStore } from '../storage/git/Store'
 
-import type { WorkspaceKernelRegistry } from './KernelRegistry'
+import type { ProjectKernelRegistry } from './KernelRegistry'
 import type { WorkspaceTransactionPreviewCache } from './PreviewCache'
-import { createUnknownWorkspaceProjectInfo, readWorkspacePackageJson } from './ProjectMetadata'
+import { createUnknownProjectInfo, readWorkspacePackageJson } from './ProjectMetadata'
 import type { WorkspaceRootService } from './Roots'
-import type { WorkspaceVerificationService } from './Verification'
+import type { ProjectVerificationService } from './Verification'
 
 const DEFAULT_LIST_LIMIT = 200
 const DEFAULT_LIST_MAX_DEPTH = 3
@@ -52,22 +93,19 @@ type NotifyWorkspaceFilesChanged = (event: WorkspaceFilesChangedEventPayload) =>
 type PreviewEntryForFileChangeEvent = {
   rootPath: string
   sessionId: string
-  preview: SystemFileChangePreviewResult
-  previews?: SystemFileChangePreviewResult[]
+  preview: DesktopProjectFileChangePreviewResult
+  previews?: DesktopProjectFileChangePreviewResult[]
 }
 
 // ---------------------------------------------------------------------------
 // 适配器：工作区内核类型到桌面类型。
 // ---------------------------------------------------------------------------
 
-function kernelEntryToFileEntry(entry: FileListEntry): WorkspaceFileEntry {
+function kernelEntryToFileEntry(entry: FileListEntry): ProjectFileEntry {
   return { path: entry.path, type: entry.type }
 }
 
-function kernelReadToFileResult(
-  result: ReadResult,
-  requestedPath: string
-): WorkspaceReadFileResult {
+function kernelReadToFileResult(result: ReadResult, requestedPath: string): ProjectReadFileResult {
   const fileContent = result.content ?? ''
   const startLine = result.range?.startLine ?? 1
   const totalLines = result.totalLines ?? fileContent.split('\n').length
@@ -89,7 +127,7 @@ function kernelReadToFileResult(
   }
 }
 
-function kernelHitToSearchMatch(hit: SearchHit, _contextLines: number): WorkspaceSearchMatch {
+function kernelHitToSearchMatch(hit: SearchHit, _contextLines: number): ProjectSearchMatch {
   const line = hit.range?.startLine ?? 0
   const column = isPositiveNumber(hit.range?.startColumn) ? hit.range.startColumn : 0
   return {
@@ -111,12 +149,9 @@ function simpleGlobMatch(path: string, glob: string): boolean {
 }
 
 /** Read package.json and return basic project info. */
-async function detectProjectInfo(
-  kernel: WorkspaceKernel,
-  rootPath: string
-): Promise<WorkspaceProjectInfo> {
+async function detectProjectInfo(kernel: ProjectKernel, rootPath: string): Promise<ProjectInfo> {
   const pkg = await readWorkspacePackageJson(kernel, rootPath, log)
-  if (!pkg) return createUnknownWorkspaceProjectInfo()
+  if (!pkg) return createUnknownProjectInfo()
 
   const scripts = Object.keys(pkg.scripts ?? {})
   return {
@@ -143,7 +178,7 @@ function detectJavaScriptLanguage(rootPath: string, pkg: Record<string, any>): s
 }
 
 /** 探测项目使用的包管理器；按 lock 文件存在性判定。 */
-function detectPackageManager(rootPath: string): WorkspaceProjectInfo['packageManager'] {
+function detectPackageManager(rootPath: string): ProjectInfo['packageManager'] {
   if (existsSync(join(rootPath, 'bun.lock'))) return 'bun'
   if (existsSync(join(rootPath, 'pnpm-lock.yaml'))) return 'pnpm'
   if (existsSync(join(rootPath, 'yarn.lock'))) return 'yarn'
@@ -180,7 +215,7 @@ function readObjectRecord(value: any): Record<string, any> {
 /**
  * WorkspaceDomainService
  *
- * The single façade for all workspace capabilities. After the @velaros-ai/workspace
+ * The single façade for all workspace capabilities. After the @velaros-ai/project
  * integration, file mutations (write / delete / move / edit) are delegated to
  * the workspace kernel (prepareEdit → applyEdit). Every other capability —
  * Git, code symbols, impact analysis, project info, commands — continues to
@@ -191,8 +226,8 @@ class WorkspaceDomainService {
   constructor(
     private readonly commandRunner: CommandRunner,
     private readonly gitStore: GitStore,
-    private readonly workspaceVerificationService: WorkspaceVerificationService,
-    private readonly kernelRegistry: WorkspaceKernelRegistry,
+    private readonly workspaceVerificationService: ProjectVerificationService,
+    private readonly kernelRegistry: ProjectKernelRegistry,
     private readonly workspaceRootService: WorkspaceRootService,
     private readonly txPreviewCache: WorkspaceTransactionPreviewCache,
     private readonly snapshotService: WorkspaceSnapshotService,
@@ -203,11 +238,11 @@ class WorkspaceDomainService {
   // ── Kernel access ──────────────────────────────────────────────────────
 
   /** Returns the workspace kernel for the current execution root, creating it lazily. */
-  public async getKernel(): Promise<WorkspaceKernel> {
+  public async getKernel(): Promise<ProjectKernel> {
     return this.kernelRegistry.getOrCreate(this.getRootPath())
   }
 
-  public async getKernelForRoot(rootPath: string): Promise<WorkspaceKernel> {
+  public async getKernelForRoot(rootPath: string): Promise<ProjectKernel> {
     return this.kernelRegistry.getOrCreate(rootPath)
   }
 
@@ -222,7 +257,7 @@ class WorkspaceDomainService {
 
   // ── File listing / searching — all via workspace kernel ─────────────────
 
-  public async listFiles(options: WorkspaceListOptions = {}): Promise<WorkspaceFileEntry[]> {
+  public async listFiles(options: ProjectListOptions = {}): Promise<ProjectFileEntry[]> {
     const kernel = await this.getKernel()
     const limit = options.limit ?? DEFAULT_LIST_LIMIT
     const entries = await kernel.listFiles({
@@ -237,7 +272,7 @@ class WorkspaceDomainService {
     return entries.slice(0, limit).map(kernelEntryToFileEntry)
   }
 
-  public async findFiles(options: WorkspaceFindFilesOptions): Promise<WorkspaceFileEntry[]> {
+  public async findFiles(options: ProjectFindFilesOptions): Promise<ProjectFileEntry[]> {
     const kernel = await this.getKernel()
     const limit = options.limit ?? DEFAULT_LIST_LIMIT
     const derivedInclude = options.glob
@@ -252,7 +287,7 @@ class WorkspaceDomainService {
       maxDepth: options.maxDepth ?? 12,
       maxFiles: limit * 8,
     })
-    const results: WorkspaceFileEntry[] = []
+    const results: ProjectFileEntry[] = []
     for (const entry of all) {
       if (results.length >= limit) break
       if (
@@ -282,7 +317,7 @@ class WorkspaceDomainService {
     endLine?: number,
     maxChars?: number,
     _sessionId?: LooseOptional<string>
-  ): Promise<WorkspaceReadFileResult> {
+  ): Promise<ProjectReadFileResult> {
     const kernel = await this.getKernel()
     const result = await kernel.read({
       path: filePath,
@@ -298,11 +333,11 @@ class WorkspaceDomainService {
     endLine?: number,
     maxChars?: number,
     _sessionId?: LooseOptional<string>
-  ): Promise<WorkspaceReadFileResult[]> {
+  ): Promise<ProjectReadFileResult[]> {
     return Promise.all(paths.map((p) => this.readFile(p, startLine, endLine, maxChars)))
   }
 
-  public async searchInFiles(options: WorkspaceSearchOptions): Promise<WorkspaceSearchMatch[]> {
+  public async searchInFiles(options: ProjectSearchOptions): Promise<ProjectSearchMatch[]> {
     const kernel = await this.getKernel()
     const result = await kernel.search({
       query: options.query,
@@ -320,51 +355,51 @@ class WorkspaceDomainService {
   // ── 项目信息与校验 ────────────────────────────────────────────────────
 
   /** 读取当前工作区的项目类型、包管理器和常用脚本信息。 */
-  public async getProjectInfo(): Promise<WorkspaceProjectInfo> {
+  public async getProjectInfo(): Promise<ProjectInfo> {
     return detectProjectInfo(await this.getKernel(), this.getRootPath())
   }
 
-  public async getProjectInfoForRoot(rootPath: string): Promise<WorkspaceProjectInfo> {
+  public async getProjectInfoForRoot(rootPath: string): Promise<ProjectInfo> {
     return detectProjectInfo(await this.getKernelForRoot(rootPath), rootPath)
   }
 
   public async suggestVerification(
-    options?: WorkspaceSuggestVerificationOptions
-  ): Promise<WorkspaceVerificationPlan> {
+    options?: ProjectSuggestVerificationOptions
+  ): Promise<ProjectVerificationPlan> {
     return this.workspaceVerificationService.suggestPlan(options)
   }
 
   public async runVerificationPlan(
-    options?: WorkspaceRunVerificationOptions,
+    options?: ProjectRunVerificationOptions,
     abortSignal?: AbortSignal
-  ): Promise<WorkspaceVerificationRunResult> {
+  ): Promise<ProjectVerificationRunResult> {
     return this.workspaceVerificationService.runVerificationPlan(options, abortSignal)
   }
 
   // ── Git 状态与分支操作 ────────────────────────────────────────────────
 
   /** 读取当前工作区的 Git 状态摘要。 */
-  public async getGitStatus(): Promise<WorkspaceGitStatusResult> {
+  public async getGitStatus(): Promise<ProjectGitStatusResult> {
     return this.gitStore.getStatus()
   }
 
   /** 列出当前工作区中发生变更的 Git 文件。 */
-  public async listChangedFiles(): Promise<WorkspaceGitFileStatusEntry[]> {
+  public async listChangedFiles(): Promise<ProjectGitFileStatusEntry[]> {
     return this.gitStore.listChangedFiles()
   }
 
   /** 列出当前仓库的本地和远端分支。 */
-  public async listGitBranches(): Promise<WorkspaceGitBranch[]> {
+  public async listGitBranches(): Promise<ProjectGitBranch[]> {
     return this.gitStore.listBranches()
   }
 
   /** 按选项读取当前仓库的 Git 提交历史。 */
-  public async listGitCommits(options?: WorkspaceGitLogOptions): Promise<WorkspaceGitLogEntry[]> {
+  public async listGitCommits(options?: ProjectGitLogOptions): Promise<ProjectGitLogEntry[]> {
     return this.gitStore.listCommits(options)
   }
 
   /** 统计当前工作区 Git 变更的增删行数。 */
-  public async getGitLineStats(): Promise<WorkspaceGitLineStats> {
+  public async getGitLineStats(): Promise<ProjectGitLineStats> {
     return this.gitStore.getLineStats()
   }
 
@@ -379,7 +414,7 @@ class WorkspaceDomainService {
   }
 
   /** 读取当前工作区指定范围的 Git diff。 */
-  public async getGitDiff(options?: WorkspaceGitDiffOptions): Promise<WorkspaceGitDiffResult> {
+  public async getGitDiff(options?: ProjectGitDiffOptions): Promise<ProjectGitDiffResult> {
     return this.gitStore.getDiff(options)
   }
 
@@ -391,8 +426,8 @@ class WorkspaceDomainService {
   /** 对单个 Git 文件执行暂存、取消暂存或还原等操作。 */
   public async performGitFileAction(
     path: string,
-    action: WorkspaceGitFileAction
-  ): Promise<WorkspaceGitFileActionResult> {
+    action: ProjectGitFileAction
+  ): Promise<ProjectGitFileActionResult> {
     return this.gitStore.performFileAction(path, action)
   }
 
@@ -400,7 +435,7 @@ class WorkspaceDomainService {
   public async commitAllGitChanges(
     message?: string,
     paths?: readonly string[]
-  ): Promise<WorkspaceGitCommitResult> {
+  ): Promise<ProjectGitCommitResult> {
     return this.gitStore.commitAllChanges(message, paths)
   }
 
@@ -419,29 +454,29 @@ class WorkspaceDomainService {
 
   /** 获取远程跟踪引用，但不合并到当前分支。 */
   public async fetchGitRemotes(
-    options: WorkspaceGitRemoteActionOptions = {}
-  ): Promise<WorkspaceGitRemoteActionResult> {
+    options: ProjectGitRemoteActionOptions = {}
+  ): Promise<ProjectGitRemoteActionResult> {
     return this.gitStore.fetchRemotes(options)
   }
 
   /** 从远端更新当前 Git 分支。 */
   public async updateCurrentGitBranch(
-    options: WorkspaceGitRemoteActionOptions = {}
-  ): Promise<WorkspaceGitRemoteActionResult> {
+    options: ProjectGitRemoteActionOptions = {}
+  ): Promise<ProjectGitRemoteActionResult> {
     return this.gitStore.updateCurrentBranch(options)
   }
 
   /** 将当前 Git 分支推送到远端。 */
   public async uploadCurrentGitBranch(
-    options: WorkspaceGitRemoteActionOptions = {}
-  ): Promise<WorkspaceGitRemoteActionResult> {
+    options: ProjectGitRemoteActionOptions = {}
+  ): Promise<ProjectGitRemoteActionResult> {
     return this.gitStore.uploadCurrentBranch(options)
   }
 
   /** 把指定提交内容恢复到当前工作区。 */
   public async restoreGitCommitToWorkingTree(
     commitSha: string
-  ): Promise<Nullable<WorkspaceGitRestoreResult>> {
+  ): Promise<Nullable<ProjectGitRestoreResult>> {
     return this.gitStore.restoreCommitToWorkingTree(commitSha)
   }
 
@@ -449,10 +484,10 @@ class WorkspaceDomainService {
 
   public async runCommand(
     command: string,
-    options?: WorkspaceRunCommandOptions,
+    options?: ProjectRunCommandOptions,
     allowDangerous?: boolean,
     abortSignal?: AbortSignal
-  ): Promise<WorkspaceCommandResult> {
+  ): Promise<ProjectCommandResult> {
     return this.commandRunner.runCommand(command, options, allowDangerous, abortSignal)
   }
 
@@ -466,7 +501,7 @@ class WorkspaceDomainService {
   public async writeFile(
     filePath: string,
     content: string,
-    options?: WorkspaceWriteFileOptions,
+    options?: ProjectWriteFileOptions,
     _sessionId?: LooseOptional<string>
   ): Promise<{ path: string; bytes: number; created: boolean; changed: boolean }> {
     const kernel = await this.getKernel()
@@ -485,7 +520,7 @@ class WorkspaceDomainService {
     await kernel.applyEdit({ transactionId: tx.transactionId })
     // 不再在这里兜底调用 txPreviewCache.recordPrepared：
     //   - kernel 在 AfterPrepareEdit hook 里已经注册了同样的逻辑（见
-    //     WorkspaceKernelRegistry.registerTransactionCacheHooks）；
+    //     ProjectKernelRegistry.registerTransactionCacheHooks）；
     //   - 重复调用会让“key 已存在”的判断失效，从而把当前 tx 重新插回 Map 末尾，
     //     可能误淘汰其他真正较旧的事务条目。
     const patch = tx.patches[0]
@@ -507,7 +542,7 @@ class WorkspaceDomainService {
   public async getFileChangePreview(
     changeId: string,
     path?: string
-  ): Promise<SystemFileChangePreviewResult> {
+  ): Promise<DesktopProjectFileChangePreviewResult> {
     const entry = this.getOwnedPreviewEntry(changeId, '变更预览不存在或已失效。')
     return this.selectPreviewForPath(entry, path)
   }
@@ -516,7 +551,7 @@ class WorkspaceDomainService {
   public async rollbackFileChange(
     changeId: string,
     path?: string
-  ): Promise<SystemRollbackFileChangeResult> {
+  ): Promise<DesktopProjectFileRollbackResult> {
     const entry = this.getOwnedPreviewEntry(changeId, '找不到回退快照。')
     const selectedPreview = path ? this.selectPreviewForPath(entry, path) : null
     const mutationEntry = selectedPreview
@@ -555,7 +590,7 @@ class WorkspaceDomainService {
   public async restoreFileChange(
     changeId: string,
     path?: string
-  ): Promise<SystemRestoreFileChangeResult> {
+  ): Promise<DesktopProjectFileRestoreResult> {
     const entry = this.getOwnedPreviewEntry(changeId, '找不到恢复快照。')
     const selectedPreview = path ? this.selectPreviewForPath(entry, path) : null
     const mutationEntry = selectedPreview
@@ -612,7 +647,7 @@ class WorkspaceDomainService {
   }
 
   private assertPreviewRevertAvailable(
-    entry: { preview: SystemFileChangePreviewResult },
+    entry: { preview: DesktopProjectFileChangePreviewResult },
     message: string
   ): void {
     if (isFalse(entry.preview.revertAvailable)) {
@@ -621,7 +656,7 @@ class WorkspaceDomainService {
   }
 
   private async replayFileChangePreview(
-    kernel: WorkspaceKernel,
+    kernel: ProjectKernel,
     entry: PreviewEntryForFileChangeEvent,
     mode: 'rollback' | 'restore'
   ): Promise<void> {
@@ -650,7 +685,7 @@ class WorkspaceDomainService {
   }
 
   private toReplayEditIntent(
-    preview: SystemFileChangePreviewResult,
+    preview: DesktopProjectFileChangePreviewResult,
     mode: 'rollback' | 'restore'
   ): EditIntent {
     const deleted = !!preview.deleted
@@ -680,11 +715,11 @@ class WorkspaceDomainService {
   private selectPreviewForPath(
     entry: {
       rootPath?: string
-      preview: SystemFileChangePreviewResult
-      previews?: SystemFileChangePreviewResult[]
+      preview: DesktopProjectFileChangePreviewResult
+      previews?: DesktopProjectFileChangePreviewResult[]
     },
     path?: string
-  ): SystemFileChangePreviewResult {
+  ): DesktopProjectFileChangePreviewResult {
     const requestedPath = path?.trim()
     if (!requestedPath) return entry.preview
 
@@ -797,12 +832,12 @@ class WorkspaceDomainService {
    * 非 git 根（或捕获失败）时返回 `unsupported`，检查点退化为仅对话回退（不报错）。
    * 底层只写私有 ref、用隔离 index，绝不触碰用户分支/HEAD/index/stash。
    */
-  public async captureWorkspaceCheckpoint(input: {
+  public async captureProjectCheckpoint(input: {
     sessionId: string
     checkpointId: string
     label?: LooseOptional<string>
     rootPath?: LooseOptional<string>
-  }): Promise<SystemCaptureWorkspaceCheckpointResult> {
+  }): Promise<DesktopProjectCheckpointCaptureResult> {
     const snapshot = await this.snapshotService.capture({
       roots: this.listSessionCheckpointRoots(input.sessionId, input.rootPath),
       sessionId: input.sessionId,
@@ -817,24 +852,24 @@ class WorkspaceDomainService {
   }
 
   /** 把工作区文件原地还原到某多根快照对应的状态。 */
-  public async restoreWorkspaceCheckpoint(
-    snapshot: WorkspaceCheckpointSnapshot
-  ): Promise<SystemRestoreWorkspaceCheckpointResult> {
+  public async restoreProjectCheckpoint(
+    snapshot: ProjectCheckpointSnapshot
+  ): Promise<DesktopProjectCheckpointRestoreResult> {
     return this.snapshotService.restore({ snapshot })
   }
 
-  public async diffWorkspaceCheckpoint(input: {
-    before: WorkspaceCheckpointSnapshot
-    after: WorkspaceCheckpointSnapshot
-  }): Promise<SystemDiffWorkspaceCheckpointResult> {
+  public async diffProjectCheckpoint(input: {
+    before: ProjectCheckpointSnapshot
+    after: ProjectCheckpointSnapshot
+  }): Promise<DesktopProjectCheckpointDiffResult> {
     return this.snapshotService.diff(input)
   }
 
   /** 删除某检查点对应的底层快照对象（会话删除或超出保留上限时调用，幂等）。 */
-  public async deleteWorkspaceCheckpoint(input: {
+  public async deleteProjectCheckpoint(input: {
     sessionId: string
     checkpointId: string
-    snapshot: WorkspaceCheckpointSnapshot
+    snapshot: ProjectCheckpointSnapshot
   }): Promise<void> {
     await this.snapshotService.deleteCheckpoint({
       sessionId: input.sessionId,

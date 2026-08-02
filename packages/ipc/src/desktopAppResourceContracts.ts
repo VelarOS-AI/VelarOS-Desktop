@@ -20,7 +20,7 @@ export type BundledAppResourcePluginId =
   | 'airjelly-injector'
 
 export type AppResourcePluginCategory =
-  | 'code-intelligence'
+  | 'development-code'
   | 'document'
   | 'browser'
   | 'desktop-control'

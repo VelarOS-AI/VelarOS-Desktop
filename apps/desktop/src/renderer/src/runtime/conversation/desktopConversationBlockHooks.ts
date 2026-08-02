@@ -1,11 +1,11 @@
 import type { ConversationBlockHooks } from '@velaros-ai/ui/conversation'
 
-import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatMessageActionViewModel } from '@hooks/chat/messages/useChatMessageActionViewModel'
 
 /** 思考块自动翻译开关（AppConfigProvider 配置）注入 hook；包内 ThinkingBlock 经端口读取。 */
 function useAutoTranslateThinkingEnabled(): boolean {
-  return useSystemConfig().modelProvider.thinking.autoTranslateThinking
+  return useAppConfig().modelProvider.thinking.autoTranslateThinking
 }
 
 /**

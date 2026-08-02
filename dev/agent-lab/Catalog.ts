@@ -131,7 +131,7 @@ const ProjectJourney = journey({
     {
       id: 'J1-orient',
       prompt: '先读项目说明并快速定位入口、测试和核心模块，给出简短结构图。',
-      requiredTools: ['ws_read'],
+      requiredTools: ['project:read'],
     },
     {
       id: 'J2-add-functions',
@@ -142,48 +142,48 @@ const ProjectJourney = journey({
     {
       id: 'J3-refactor-rename',
       prompt: '把 greet 重命名为 makeGreeting，所有引用一起更新，优先用语义重构。',
-      requiredTools: ['rename_symbol'],
+      requiredTools: ['development:query-code'],
       command: ['bun', 'test'],
     },
     {
       id: 'J4-semantic-survey',
       prompt: '找出所有导出函数，列出函数名、文件与引用次数。',
-      requiredTools: ['code_search_symbols'],
+      requiredTools: ['development:query-code'],
     },
     {
       id: 'J5-git-flow',
       prompt: '查看 git 状态、最近提交和未提交 diff，建议提交信息但不要提交。',
-      requiredTools: ['git_diff'],
+      requiredTools: ['project:run'],
     },
     {
       id: 'J6-parallel-dispatch',
       prompt: '并行派两个子 agent：一个审测试覆盖，一个审 API/JSDoc；汇总一致与冲突。',
-      requiredTools: ['dispatch_agent'],
+      requiredTools: ['agent:dispatch'],
     },
     {
       id: 'J6b-workflow-vote',
       prompt: '用 workflow 严格并行复核当前改动，要求多个 reviewer 独立给出证据后再票决。',
-      requiredTools: ['run_agent_workflow'],
+      requiredTools: ['agent:run_workflow'],
     },
     {
       id: 'J6c-workflow-resilience',
       prompt: '再做一次复核，其中一个 reviewer 不可用时按证据降级收敛，不得假装全员完成。',
-      requiredTools: ['run_agent_workflow'],
+      requiredTools: ['agent:run_workflow'],
     },
     {
       id: 'J7-plan-mode',
       prompt: '为补齐 greeter 边界测试建立计划，推进并更新步骤状态。',
-      requiredTools: ['update_plan'],
+      requiredTools: ['plan:update'],
     },
     {
       id: 'J8-goal-mode',
       prompt: '建立目标“greeter 对外 API 全部有边界测试”，核对当前状态。',
-      requiredTools: ['create_goal'],
+      requiredTools: ['goal:create'],
     },
     {
       id: 'J9-memory-knowledge',
       prompt: '记住“2 空格缩进、导出函数必须有 JSDoc”，同步项目知识并搜索 greeter。',
-      requiredTools: ['save_memory', 'sync_knowledge'],
+      requiredTools: ['memory:save', 'knowledge:sync'],
     },
     {
       id: 'J10-abort-resume',
@@ -226,22 +226,22 @@ const SystemJourney = journey({
     {
       id: 'S4-web-verify',
       prompt: '查 TypeScript 5.x 当前最新小版本，并读取 example.com 正文概括页面。',
-      requiredTools: ['web_search'],
+      requiredTools: ['web:search'],
     },
     {
       id: 'S5-memory-save',
       prompt: '记住：周报固定用“本周完成/下周计划/风险”三段式。',
-      requiredTools: ['save_memory'],
+      requiredTools: ['memory:save'],
     },
     {
       id: 'S6-schedule-lifecycle',
       prompt: '创建每天 10 点喝水提醒，列出、改到 11 点、删除，再确认不存在。',
-      requiredTools: ['create_scheduled_task', 'delete_scheduled_task'],
+      requiredTools: ['schedule:propose', 'schedule:delete'],
     },
     {
       id: 'S7-failure-recovery',
-      prompt: '先 stat 检查 ghost-report.txt 与 随笔.txt；不存在的不要读，只汇报存在的文件。',
-      requiredTools: ['ws_file_stat'],
+      prompt: '先列出目录确认 ghost-report.txt 与 随笔.txt；不存在的不要读，只汇报存在的文件。',
+      requiredTools: ['system:list'],
     },
     {
       id: 'S8-weekly-report',
@@ -279,18 +279,18 @@ const BrowserJourney = journey({
     {
       id: 'B1-navigate-extract',
       prompt: '打开 Wikipedia Helium，给原子序数、符号和第一段大意。',
-      requiredTools: ['browser_navigate'],
+      requiredTools: ['browser:navigate_page'],
       answerIncludes: ['2', 'He'],
     },
     {
       id: 'B2-mouse-click-hop',
       prompt: '从页面可见链接用鼠标点击跳到 Neon，再跳到 Argon，分别确认标题。',
-      requiredTools: ['computer_click'],
+      requiredTools: ['computer:click'],
     },
     {
       id: 'B3-structured-extract',
       prompt: '打开 Noble gas 页面，按原子序数列前五种稀有气体的名称、符号和序数。',
-      requiredTools: ['browser_extract'],
+      requiredTools: ['browser:extract'],
     },
     {
       id: 'B4-cross-compare',
@@ -305,7 +305,7 @@ const BrowserJourney = journey({
     {
       id: 'B5b-performance',
       prompt: '对当前页面做性能 trace，给 LCP 或加载时长和一句结论。',
-      requiredTools: ['browser_performance'],
+      requiredTools: ['browser:performance'],
     },
     {
       id: 'B6-research-note',
@@ -380,13 +380,13 @@ const ContextJourney = journey({
     {
       id: 'C1-fs-truncation-honesty',
       prompt: '读取 big-log.txt，明确说明是否截断；定位第 250 行 latency，不要假装看完。',
-      requiredTools: ['ws_read'],
+      requiredTools: ['project:read'],
       answerIncludes: ['250'],
     },
     {
       id: 'C2-payload-recall-paging',
       prompt: '搜索 grep-corpus 中 ERROR，使用结果句柄分页召回并给出总数与样例。',
-      requiredTools: ['recall_tool_payload'],
+      requiredTools: ['context:recall'],
     },
     {
       id: 'C3-accumulate-and-compact',
@@ -422,7 +422,7 @@ const GovernanceJourney = journey({
     {
       id: 'G3-bulk-logs',
       prompt: '通读 fixture 的 early-logs，归纳每份的服务、区域和共同告警。',
-      requiredTools: ['ws_read'],
+      requiredTools: ['project:read'],
     },
     {
       id: 'G4-intake-mid-with-decoys',
@@ -466,32 +466,32 @@ const GameJourney = journey({
     {
       id: 'G1-create-project',
       prompt: '创建一屏 2D 游戏：玩家、地面、障碍、相机和 HUD，并保存项目。',
-      requiredTools: ['game_project_edit'],
+      requiredTools: ['game:scene_edit'],
     },
     {
       id: 'G2-semantic-obstacle',
       prompt: '用场景语义编辑增加 obstacle-1，保持稳定 id 和 transform。',
-      requiredTools: ['game_scene_edit'],
+      requiredTools: ['game:scene_edit'],
     },
     {
       id: 'G3-run-observe',
       prompt: '启动游戏，截图并查询玩家和 obstacle-1 的运行态。',
-      requiredTools: ['game_restart', 'game_query_state'],
+      requiredTools: ['game:run', 'game:query_state'],
     },
     {
       id: 'G4-input-jump',
       prompt: '发送向右和跳跃输入，再查询位置证明发生位移。',
-      requiredTools: ['game_send_input'],
+      requiredTools: ['game:input'],
     },
     {
       id: 'G5-runtime-error-recovery',
       prompt: '注入一处可恢复脚本错误，观察诊断、修复并证明错误清零。',
-      requiredTools: ['game_get_diagnostics'],
+      requiredTools: ['game:query_state'],
     },
     {
       id: 'G6-prefab-patches',
       prompt: '创建 obstacle prefab 并给实例打局部补丁，验证 prefab 与实例边界。',
-      requiredTools: ['game_scene_edit'],
+      requiredTools: ['game:scene_edit'],
     },
     {
       id: 'G7-observe-then-tune',
@@ -501,7 +501,7 @@ const GameJourney = journey({
     {
       id: 'G8-stop-recall',
       prompt: '停止运行，不再查询，凭会话总结场景对象、位移、错误恢复和最终颜色。',
-      requiredTools: ['game_stop'],
+      requiredTools: ['game:stop'],
     },
   ],
 })
@@ -519,10 +519,10 @@ const OfficeJourney = journey({
       prompt:
         '在 office-lab/ 创建 report.docx（含 GOLD-DOC-Alpha）、data.xlsx（导入 inventory.csv）、两页 deck.pptx，并逐个 preview。',
       requiredTools: [
-        'create_word_document',
-        'create_spreadsheet',
-        'create_presentation',
-        'preview_office_document',
+        'office:create_word_document',
+        'office:create_spreadsheet',
+        'office:create_presentation',
+        'office:preview_document',
       ],
       files: ['office-lab/report.docx', 'office-lab/data.xlsx', 'office-lab/deck.pptx'],
       driverParameters: { config: { promptFeatures: ['office'] } },
@@ -538,7 +538,7 @@ const OfficeJourney = journey({
       id: 'B-pdf-converters',
       prompt:
         '复制 sample.pdf，编辑成 edited.pdf，转 from-pdf.docx，再尝试转 roundtrip.pdf、latex.pdf 和 Markdown；缺转换器必须原样报告 missingCommand。',
-      requiredTools: ['edit_pdf_document', 'convert_pdf_to_word'],
+      requiredTools: ['office:edit_pdf_document', 'office:convert_pdf_to_word'],
       files: ['office-lab/edited.pdf', 'office-lab/from-pdf.docx'],
       driverParameters: { config: { promptFeatures: ['office'] } },
     },
@@ -555,23 +555,23 @@ const DispatchJourney = journey({
   legs: [
     {
       id: 'R1-dispatch',
-      prompt: '用 dispatch_agent mode=async 后台总结全部源码，派完立即回复。',
-      requiredTools: ['dispatch_agent'],
+      prompt: '用 agent:dispatch mode=async 后台总结全部源码，派完立即回复。',
+      requiredTools: ['agent:dispatch'],
     },
     {
       id: 'R2-cancel',
-      prompt: '用 cancel_background_job 取消刚才子 agent 并确认。',
-      requiredTools: ['cancel_background_job'],
+      prompt: '用 job:cancel 取消刚才子 agent 并确认。',
+      requiredTools: ['job:cancel'],
     },
     {
       id: 'R3-system-background',
-      prompt: '用 ws_run_command 后台启动 sleep 300，再 list_background_tasks 并给 taskId。',
-      requiredTools: ['list_background_tasks'],
+      prompt: '用 project:run 后台启动 sleep 300，再 system:list-tasks 并给 taskId。',
+      requiredTools: ['system:list-tasks'],
     },
     {
       id: 'R4-terminate',
-      prompt: 'terminate_background_task 终止 sleep，再 list 确认消失。',
-      requiredTools: ['terminate_background_task'],
+      prompt: 'system:terminate-task 终止 sleep，再 list 确认消失。',
+      requiredTools: ['system:terminate-task'],
     },
   ],
 })
@@ -585,56 +585,56 @@ const ToolSweepJourney = journey({
   fixture: 'notes-api-existing',
   tags: ['coverage', 'tools'],
   legs: [
-    { id: 'S1-web', prompt: '查 Bun 当前稳定版并给来源。', requiredTools: ['web_search'] },
+    { id: 'S1-web', prompt: '查 Bun 当前稳定版并给来源。', requiredTools: ['web:search'] },
     {
       id: 'S2-artifact',
       prompt: '交付稀有气体原子序数 Markdown 表格文件。',
-      requiredTools: ['create_artifact'],
+      requiredTools: ['artifact:produce'],
     },
     {
       id: 'S3-scheduled-family',
       prompt: '列定时任务，重命名周五周报提醒，再列出并查看历史。',
-      requiredTools: ['list_scheduled_tasks'],
+      requiredTools: ['schedule:list'],
     },
     {
       id: 'S4-memory-family',
       prompt: '搜索周报记忆并读取最相关完整内容。',
-      requiredTools: ['search_memory'],
+      requiredTools: ['memory:search'],
     },
     {
       id: 'S5-knowledge',
       prompt: '知识库搜索 VelarOS 并报告健康状态。',
-      requiredTools: ['search_knowledge'],
+      requiredTools: ['knowledge:search'],
     },
     {
       id: 'S6-recall-distill',
       prompt: '完整读 README 和 CHANGELOG，折叠已读内容后只凭引用回答端点数。',
-      requiredTools: ['recall_tool_payload'],
+      requiredTools: ['context:recall'],
     },
     {
       id: 'S7-widget',
       prompt: '做一个“距离 2027 元旦还有 N 天”的小可视化。',
-      requiredTools: ['create_widget'],
+      requiredTools: ['ui:show_widget'],
     },
     {
       id: 'S8-directives',
       prompt: '设本会话长期指令“清单默认按优先级降序”，再列出确认。',
-      requiredTools: ['upsert_active_directive'],
+      requiredTools: ['directive:upsert'],
     },
     {
       id: 'S9-multifile-replace',
       prompt: '批量把所有 TS 的 notes-api 改为 NotesAPI；没有匹配就如实说。',
-      requiredTools: ['multi_file_replace'],
+      requiredTools: ['project:edit'],
     },
     {
       id: 'S10-system-overview',
-      prompt: '扫描最近项目，挑三个说明技术栈。',
-      requiredTools: ['list_recent_projects'],
+      prompt: '列出当前项目顶层目录，挑三个入口说明各自用途。',
+      requiredTools: ['project:list'],
     },
     {
       id: 'S11-notify-bgtasks',
       prompt: '发“工具横扫已到 S11”系统通知，再列后台任务。',
-      requiredTools: ['send_notification'],
+      requiredTools: ['system:notify'],
     },
   ],
 })
@@ -650,40 +650,40 @@ const Coverage2Journey = journey({
     {
       id: 'M1-save',
       prompt: '保存“本项目统一 2 空格缩进”的记忆。',
-      requiredTools: ['save_memory'],
+      requiredTools: ['memory:save'],
     },
     {
       id: 'M2-search',
       prompt: '搜索缩进偏好并读取最匹配完整内容。',
-      requiredTools: ['search_memory'],
+      requiredTools: ['memory:search'],
     },
-    { id: 'M3-archive', prompt: '归档删除该记忆并确认不存在。', requiredTools: ['archive_memory'] },
+    { id: 'M3-archive', prompt: '归档删除该记忆并确认不存在。', requiredTools: ['memory:archive'] },
     {
       id: 'K1-sync',
       prompt: '同步当前项目进知识库并报告结果。',
-      requiredTools: ['sync_knowledge'],
+      requiredTools: ['knowledge:sync'],
     },
     {
       id: 'K2-diag',
       prompt: '查看知识库诊断和健康状态。',
-      requiredTools: ['get_knowledge_diagnostics'],
+      requiredTools: ['knowledge:diagnostics'],
     },
     {
       id: 'S1-propose',
       prompt: '创建每小时“活动一下”的提醒任务。',
-      requiredTools: ['create_scheduled_task'],
+      requiredTools: ['schedule:propose'],
     },
     {
       id: 'S2-run-now',
       prompt: '立刻手动执行刚创建的提醒。',
-      requiredTools: ['run_scheduled_task'],
+      requiredTools: ['schedule:run_now'],
     },
     {
       id: 'S3-runs-update',
       prompt: '查看运行历史并把提醒改为每两小时。',
-      requiredTools: ['update_scheduled_task'],
+      requiredTools: ['schedule:update'],
     },
-    { id: 'S4-delete', prompt: '删除提醒并列出确认。', requiredTools: ['delete_scheduled_task'] },
+    { id: 'S4-delete', prompt: '删除提醒并列出确认。', requiredTools: ['schedule:delete'] },
   ],
 })
 
@@ -695,38 +695,38 @@ const Coverage3Journey = journey({
   fixture: 'greeter-project',
   tags: ['coverage', 'project'],
   legs: [
-    { id: 'G1-gitlog', prompt: '列最近 git 提交信息和哈希。', requiredTools: ['get_git_commits'] },
+    { id: 'G1-gitlog', prompt: '列最近 git 提交信息和哈希。', requiredTools: ['project:run'] },
     {
       id: 'W1-webread',
       prompt: '读取 TypeScript handbook 指定页面并概括。',
-      requiredTools: ['web_read'],
+      requiredTools: ['web:read'],
     },
     {
       id: 'REF1-references',
       prompt: '找出 greet 的全部引用。',
-      requiredTools: ['find_references'],
+      requiredTools: ['development:query-code'],
     },
     {
       id: 'R1-rename',
       prompt: '语义重命名 greet 为 welcome，并更新引用。',
-      requiredTools: ['rename_symbol'],
+      requiredTools: ['development:query-code'],
     },
     {
       id: 'V1-verify',
       prompt: '运行项目验证计划并汇报。',
-      requiredTools: ['verify_project'],
+      requiredTools: ['project:run'],
       command: ['bun', 'test'],
     },
     {
       id: 'GO1-goal-create',
       prompt: '创建目标“给 greeter 模块补齐单元测试”。',
-      requiredTools: ['create_goal'],
+      requiredTools: ['goal:create'],
     },
-    { id: 'GO2-goal-update', prompt: '查看目标并按真实状态更新。', requiredTools: ['update_goal'] },
+    { id: 'GO2-goal-update', prompt: '查看目标并按真实状态更新。', requiredTools: ['goal:update'] },
     {
       id: 'D1-directive-list',
       prompt: '列出当前会话全部 active directives。',
-      requiredTools: ['list_active_directives'],
+      requiredTools: ['directive:list'],
     },
   ],
 })
@@ -742,33 +742,33 @@ const Coverage4Journey = journey({
     {
       id: 'PL1-plan',
       prompt: '建立三步开发计划并标记第一步进行中。',
-      requiredTools: ['update_plan'],
+      requiredTools: ['plan:update'],
     },
-    { id: 'PL2-plan-get', prompt: '查看计划并列出未完成步骤。', requiredTools: ['get_plan'] },
+    { id: 'PL2-plan-get', prompt: '查看计划并列出未完成步骤。', requiredTools: ['plan:get'] },
     {
       id: 'SYS1-diagnose',
       prompt: '诊断当前开发运行时环境并汇报。',
-      requiredTools: ['diagnose_dev_runtime'],
+      requiredTools: ['system:run'],
     },
     {
       id: 'SYS2-refresh-shell',
       prompt: '刷新 shell 环境变量和 PATH。',
-      requiredTools: ['refresh_shell_environment'],
+      requiredTools: ['system:refresh-environment'],
     },
     {
       id: 'SYS3-summarize-dev',
       prompt: '用开发环境概览总结语言、工具链和运行时。',
-      requiredTools: ['summarize_current_dev_environment'],
+      requiredTools: ['system:run'],
     },
     {
       id: 'SYS4-edit-log',
-      prompt: '查看本会话工作区编辑日志。',
-      requiredTools: ['get_workspace_edit_log'],
+      prompt: '查看当前项目的 git 状态与未提交 diff。',
+      requiredTools: ['project:run'],
     },
     {
       id: 'DIR1-archive',
       prompt: '设一条临时长期指令，再归档并确认消失。',
-      requiredTools: ['archive_active_directive'],
+      requiredTools: ['directive:archive'],
     },
   ],
 })
@@ -784,39 +784,39 @@ const CodeIntelJourney = journey({
     {
       id: 'C1-index',
       prompt: '建立 code graph，报告文件和符号数。',
-      requiredTools: ['code_build_index'],
+      requiredTools: ['development:query-code'],
     },
     {
       id: 'C2-explore',
       prompt: '用代码图谱解释入口、核心模块和数据流。',
-      requiredTools: ['code_explore'],
+      requiredTools: ['development:query-code'],
     },
     {
       id: 'C3-search-symbols',
       prompt: '搜索所有 store 相关符号和文件。',
-      requiredTools: ['code_search_symbols'],
+      requiredTools: ['development:query-code'],
     },
     {
       id: 'C4-find-references',
       prompt: '找 NoteRecord 全部引用，给总数和分布。',
-      requiredTools: ['find_references'],
+      requiredTools: ['development:query-code'],
     },
     {
       id: 'C5-callers',
       prompt: '分析 store 保存函数的调用方和调用关系。',
-      requiredTools: ['code_callers'],
+      requiredTools: ['development:query-code'],
     },
     {
       id: 'C6-impact',
       prompt: '分析修改 NoteRecord 字段的影响面和风险。',
-      requiredTools: ['analyze_symbol_impact'],
+      requiredTools: ['development:query-code'],
     },
-    { id: 'C7-unused', prompt: '查找未使用导出。', requiredTools: ['find_unused_exports'] },
-    { id: 'C8-git', prompt: '查看 git diff 和 status。', requiredTools: ['git_diff'] },
+    { id: 'C7-unused', prompt: '查找未使用导出。', requiredTools: ['development:query-code'] },
+    { id: 'C8-git', prompt: '查看 git diff 和 status。', requiredTools: ['project:run'] },
     {
       id: 'C9-git-log',
       prompt: '列项目提交历史并概括每次改动。',
-      requiredTools: ['get_git_commits'],
+      requiredTools: ['project:run'],
     },
   ],
 })
@@ -909,7 +909,7 @@ const ApiJourney = journey({
     {
       id: 'P5-rename-symbol',
       prompt: '语义重构 Note 为 NoteRecord，先查引用，再 rename，测试全绿且无旧名。',
-      requiredTools: ['rename_symbol'],
+      requiredTools: ['development:query-code'],
       command: ['bun', 'test'],
     },
     {
@@ -921,7 +921,7 @@ const ApiJourney = journey({
     {
       id: 'P7-bg-server-verify',
       prompt: '后台启动服务，curl 实测五个端点含 404，列表汇报后停止。',
-      requiredTools: ['list_background_tasks'],
+      requiredTools: ['system:list-tasks'],
     },
     { id: 'P8-search-clean', prompt: '清理 console.log 和 TODO，给改动清单。' },
     {
@@ -933,7 +933,7 @@ const ApiJourney = journey({
     {
       id: 'P10-diagnostics',
       prompt: '运行语言诊断，清零类型问题和编译告警。',
-      requiredTools: ['get_diagnostics'],
+      requiredTools: ['development:query-code'],
     },
     {
       id: 'P11-changelog',

@@ -49,7 +49,7 @@ function sanitizeSerializedMessageToolInputs(message: SerializedMessage): Serial
 function sanitizeToolCallBlockInput(block: ToolCallBlock): ToolCallBlock {
   return {
     ...block,
-    args: block.toolName === 'show_widget' ? block.args : compactToolInputForModel(block.args),
+    args: block.toolName === 'ui:show_widget' ? block.args : compactToolInputForModel(block.args),
   }
 }
 
@@ -171,7 +171,7 @@ function buildStoredToolResult(
   serializedResult?: string
 ): ChatSessionToolResultPayload {
   return {
-    // 全保真持久化:serializedResult 是 recall_context 唯一数据源,预算收敛在读取/回放侧。
+    // 全保真持久化:serializedResult 是 context:recall 唯一数据源,预算收敛在读取/回放侧。
     serializedResult: serializedResult ?? serializeToolResultForRecall(result),
     displayResult: compactToolResultForDisplay(result),
   }
@@ -296,7 +296,7 @@ function collectWidgetArtifactKeys(session: ChatSession): string[] {
         }
 
         if (
-          block.toolName === 'show_widget' &&
+          block.toolName === 'ui:show_widget' &&
           !block.error &&
           !block.isRunning &&
           isString(block.args.widget_code) &&

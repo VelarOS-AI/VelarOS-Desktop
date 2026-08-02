@@ -83,7 +83,7 @@ void describe('Desktop product conversation projection', () => {
         installCommand: 'brew install ripgrep',
         installAvailable: true,
         detectedAt: 12,
-        triggeredBy: { scope: 'workspace', command: 'rg --files' },
+        triggeredBy: { scope: 'project', command: 'rg --files' },
       }),
       {
         type: 'system-tool-install-suggestion',
@@ -97,13 +97,13 @@ void describe('Desktop product conversation projection', () => {
           installCommand: 'brew install ripgrep',
           installAvailable: true,
           detectedAt: 12,
-          triggeredBy: { scope: 'workspace', command: 'rg --files' },
+          triggeredBy: { scope: 'project', command: 'rg --files' },
         },
       }
     )
 
     assert.deepEqual(
-      projectProductConversationNotice('workspace-auto-approval', {
+      projectProductConversationNotice('project-auto-approval', {
         id: 'approval-1',
         path: '/workspace/project',
         reason: 'The user opened this project.',
@@ -112,7 +112,7 @@ void describe('Desktop product conversation projection', () => {
         approvedAt: 13,
       }),
       {
-        type: 'workspace-auto-approval',
+        type: 'project-auto-approval',
         notice: {
           id: 'approval-1',
           path: '/workspace/project',

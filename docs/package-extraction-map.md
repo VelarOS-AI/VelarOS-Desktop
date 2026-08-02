@@ -19,7 +19,7 @@
 | Kernel 库 | `@velaros-ai/core`（含 `./kernel` abi/contracts/host/protocol/runtime）、`@velaros-ai/kernel-serve`、`@velaros-ai/kernel-client` | `Platform/packages/{core,kernel-serve,kernel-client}` |
 | Agent 主干 | `@velaros-ai/agent`（`./protocol` `./chat-stream`） | `Platform/packages/agent` |
 | 能力 mod | `@velaros-ai/browser`、`@velaros-ai/computer`、`@velaros-ai/model`、`@velaros-ai/memory`、`@velaros-ai/game`、`@velaros-ai/html-artifacts` | `Platform/packages/<name>` |
-| 能力 mod | `@velaros-ai/workspace`、`@velaros-ai/system-tools`、`@velaros-ai/office-tools`、`@velaros-ai/cli` | `Platform/packages/<name>` |
+| 能力 mod | `@velaros-ai/project`、`@velaros-ai/system`、`@velaros-ai/office`、`@velaros-ai/cli` | `Platform/packages/<name>` |
 | UI | `@velaros-ai/ui`（`./primitives` `./product` `./conversation` `./styles` `./i18n`） | `Platform/packages/ui` |
 
 ## 2. 仍留在 Desktop 的内容
@@ -39,7 +39,7 @@ Desktop 中维护**。
 - **认识领域词汇的不进 core**（kernel-contract §15.4 裁决三）：类型或行为里出现"聊天/回合/
   工具结果/压缩/工作区/记忆"就不属于内核基础层；只认识"模块/能力/权限/事件/状态/引用/错误"的才留。
 - Agent loop / 上下文治理 / 会话权威 / 九轴注册机 → `@velaros-ai/agent`。
-- 文件与项目事务、Workspace module 与可选 Agent 工具适配 → `@velaros-ai/workspace`；
+- 文件与项目事务、Project Mod 与可选 Agent 工具适配 → `@velaros-ai/project`；
   Agent 适配从 `/agent` 子路径导入。
 - Browser / Computer / System / Office / CLI / Game → 对应能力包的 `/tools`、`/runtime` 分区。
 - Provider 与模型请求 → `@velaros-ai/model`。

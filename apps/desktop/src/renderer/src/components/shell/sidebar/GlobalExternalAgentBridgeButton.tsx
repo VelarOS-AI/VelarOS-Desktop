@@ -154,7 +154,7 @@ export function GlobalExternalAgentBridgeButton(): Nullable<ReactElement> {
                 size="sm"
                 variant="outline"
                 onClick={() => {
-                  void rendererIpc.workspace.revealPath(
+                  void rendererIpc.system.revealPath(
                     GlobalBridgeStatusSessionId,
                     status.extensionRoot!
                   )

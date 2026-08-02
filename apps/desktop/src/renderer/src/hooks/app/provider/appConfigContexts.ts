@@ -1,12 +1,12 @@
 import { createContext, useContext } from 'react'
 
 import type {
+  AppConfigContextValue,
   RendererPreferencesContextValue,
-  SystemConfigContextValue,
 } from '@hooks/app/provider/appContext.shared'
 
 const RendererPreferencesContext = createContext<Nullable<RendererPreferencesContextValue>>(null)
-const SystemConfigContext = createContext<Nullable<SystemConfigContextValue>>(null)
+const AppConfigContext = createContext<Nullable<AppConfigContextValue>>(null)
 
 function useRendererPreferences(): RendererPreferencesContextValue {
   const context = useContext(RendererPreferencesContext)
@@ -18,19 +18,14 @@ function useRendererPreferences(): RendererPreferencesContextValue {
   return context
 }
 
-function useSystemConfig(): SystemConfigContextValue {
-  const context = useContext(SystemConfigContext)
+function useAppConfig(): AppConfigContextValue {
+  const context = useContext(AppConfigContext)
 
   if (!context) {
-    throw new RendererError('useSystemConfig must be used within AppConfigProvider')
+    throw new RendererError('useAppConfig must be used within AppConfigProvider')
   }
 
   return context
 }
 
-export {
-  RendererPreferencesContext,
-  SystemConfigContext,
-  useRendererPreferences,
-  useSystemConfig,
-}
+export { AppConfigContext, RendererPreferencesContext, useAppConfig,useRendererPreferences }

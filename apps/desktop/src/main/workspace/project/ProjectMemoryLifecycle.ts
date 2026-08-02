@@ -4,7 +4,15 @@ import { realpath, stat } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 
 import {
-  AppError, isEmpty, isNonBlankString, isObject, isString, Log, toNullable, toOptional, } from '@velaros-ai/core'
+  AppError,
+  isEmpty,
+  isNonBlankString,
+  isObject,
+  isString,
+  Log,
+  toNullable,
+  toOptional,
+} from '@velaros-ai/core'
 import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
 import type { CodeIndexDiagnostics } from '@velaros/ipc'
@@ -83,7 +91,7 @@ type CodeGraphWarmupOutcome = 'built' | 'unavailable' | 'failed'
  * 项目记忆写入由记忆审批、手动保存或回答生成链路负责，避免打开项目时隐式写入长期记忆。
  */
 class ProjectMemoryLifecycle {
-  private readonly inFlightWorkspaceRoots = new Map<string, ProjectMemoryIndexProgress>()
+  private readonly inFlightProjectRoots = new Map<string, ProjectMemoryIndexProgress>()
   private readonly lastFailuresByWorkspaceRoot = new Map<string, ProjectMemoryIndexProgress>()
   private readonly statusListeners = new Set<ProjectMemoryLifecycleStatusListener>()
   private readonly codeIndexSnapshots = new Map<string, ProjectCodeIndexSnapshot>()
@@ -114,7 +122,7 @@ class ProjectMemoryLifecycle {
     options: ProjectMemoryIndexOptions = {}
   ): void {
     const workspaceRoot = result.projectRoot
-    const current = this.inFlightWorkspaceRoots.get(workspaceRoot)
+    const current = this.inFlightProjectRoots.get(workspaceRoot)
     if (current && current.phase !== 'scanning-project') return
 
     this.setProgress(workspaceRoot, {
@@ -126,7 +134,7 @@ class ProjectMemoryLifecycle {
     void this.ensureProjectIndexed(result, options)
       .catch((error) => {
         const message = AppError.getMessage(error)
-        const current = this.inFlightWorkspaceRoots.get(workspaceRoot)
+        const current = this.inFlightProjectRoots.get(workspaceRoot)
         this.lastFailuresByWorkspaceRoot.set(workspaceRoot, {
           phase: 'failed',
           startedAt: current?.startedAt ?? Date.now(),
@@ -142,7 +150,7 @@ class ProjectMemoryLifecycle {
         })
       })
       .finally(() => {
-        this.inFlightWorkspaceRoots.delete(workspaceRoot)
+        this.inFlightProjectRoots.delete(workspaceRoot)
         this.emitStatusChanged(workspaceRoot)
         if (this.pendingCodeGraphSyncRoots.delete(workspaceRoot)) {
           this.scheduleProjectCodeGraphSync(workspaceRoot)
@@ -187,7 +195,7 @@ class ProjectMemoryLifecycle {
   public async failProjectIndex(projectRoot: string, error: unknown): Promise<void> {
     const identity = await this.resolveProjectIdentity(projectRoot)
     const workspaceRoot = identity.workspaceRoot
-    const current = this.inFlightWorkspaceRoots.get(workspaceRoot)
+    const current = this.inFlightProjectRoots.get(workspaceRoot)
     const message = AppError.getMessage(error)
     this.lastFailuresByWorkspaceRoot.set(workspaceRoot, {
       phase: 'failed',
@@ -198,7 +206,7 @@ class ProjectMemoryLifecycle {
       skippedFiles: current?.skippedFiles ?? 0,
       error: message,
     })
-    this.inFlightWorkspaceRoots.delete(workspaceRoot)
+    this.inFlightProjectRoots.delete(workspaceRoot)
     log.warn('project code index scan failed', {
       workspaceRoot,
       error: message,
@@ -211,7 +219,7 @@ class ProjectMemoryLifecycle {
     const workspaceRoot = identity.workspaceRoot
     if (!this.shouldSyncCodeGraph(workspaceRoot)) return
 
-    if (this.inFlightWorkspaceRoots.has(workspaceRoot)) {
+    if (this.inFlightProjectRoots.has(workspaceRoot)) {
       this.pendingCodeGraphSyncRoots.add(workspaceRoot)
       return
     }
@@ -243,7 +251,7 @@ class ProjectMemoryLifecycle {
 
   public async getProjectAiIndexStatus(projectRoot: string): Promise<ProjectKnowledgeIndexStatus> {
     const identity = await this.resolveProjectIdentity(projectRoot)
-    const progress = this.inFlightWorkspaceRoots.get(identity.workspaceRoot)
+    const progress = this.inFlightProjectRoots.get(identity.workspaceRoot)
     const failure = this.lastFailuresByWorkspaceRoot.get(identity.workspaceRoot)
     if (!progress && !failure && !this.codeIndexSnapshots.has(identity.workspaceRoot)) {
       await this.restoreExistingCodeGraphIndex(identity)
@@ -612,9 +620,9 @@ class ProjectMemoryLifecycle {
       'phase' | 'scannedFiles' | 'indexedFiles' | 'skippedFiles'
     >
   ): void {
-    const previous = this.inFlightWorkspaceRoots.get(workspaceRoot)
+    const previous = this.inFlightProjectRoots.get(workspaceRoot)
     const now = Date.now()
-    this.inFlightWorkspaceRoots.set(workspaceRoot, {
+    this.inFlightProjectRoots.set(workspaceRoot, {
       phase: patch.phase,
       startedAt: previous?.startedAt ?? now,
       updatedAt: now,

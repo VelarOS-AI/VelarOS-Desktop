@@ -1,4 +1,4 @@
-/** show_widget 入参。 */
+/** ui:show_widget 入参。 */
 export type ShowWidgetInput = {
   /** 内部标题，通常用 snake_case。 */
   title: string

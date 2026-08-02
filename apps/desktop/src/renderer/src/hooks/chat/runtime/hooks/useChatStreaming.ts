@@ -6,13 +6,13 @@ import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import { rendererIpc } from '@/ipc'
 
 import type { UseChatStreamingOptions, UseChatStreamingReturn } from './useChatStreaming/types'
+import { useChatProjectCheckpointDiffCapture } from './useChatStreaming/useChatProjectCheckpointDiffCapture'
 import { useChatStreamingEventApplicators } from './useChatStreaming/useChatStreamingEventApplicators'
 import { useChatStreamingLifecycle } from './useChatStreaming/useChatStreamingLifecycle'
 import { useChatStreamingListen } from './useChatStreaming/useChatStreamingListen'
 import { useChatStreamingSessionRegistry } from './useChatStreaming/useChatStreamingSessionRegistry'
 import { useChatStreamingTypingFlush } from './useChatStreaming/useChatStreamingTypingFlush'
 import { useChatStreamPacer } from './useChatStreaming/useChatStreamPacer'
-import { useChatWorkspaceCheckpointDiffCapture } from './useChatStreaming/useChatWorkspaceCheckpointDiffCapture'
 
 export type { UseChatStreamingOptions, UseChatStreamingReturn } from './useChatStreaming/types'
 
@@ -22,7 +22,7 @@ function requestCodeGraphSyncForCompletedRun(completedSession: ChatSession): voi
   const projectRoot = completedSession.rootPath?.trim()
   if (!projectRoot) return
 
-  void rendererIpc.workspace
+  void rendererIpc.project
     .syncProjectCodeGraph({
       sessionId: completedSession.id,
       projectRoot,
@@ -70,7 +70,7 @@ export function useChatStreaming({
 }: UseChatStreamingOptions): UseChatStreamingReturn {
   const registry = useChatStreamingSessionRegistry()
 
-  const workspaceCheckpointDiff = useChatWorkspaceCheckpointDiffCapture({
+  const workspaceCheckpointDiff = useChatProjectCheckpointDiffCapture({
     runWorkspaceMutationQueued,
   })
 

@@ -1,6 +1,6 @@
 import type { BrowserSiteContext } from '@velaros-ai/browser/core/contracts'
-import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools/platform-compatibility'
-import type { WorkspaceRootEntry } from '@velaros-ai/workspace/contracts'
+import type { ProjectRootEntry } from '@velaros-ai/project/contracts'
+import { currentSystemPlatform as platformCompatibility } from '@velaros-ai/system/platform-compatibility'
 
 import { formatBrowserAddressLabel } from '@utils/browser/browserAddress.utils'
 import type { MessageKey } from '@/i18n'
@@ -22,7 +22,7 @@ export interface WorkspaceSessionControlProps {
 }
 
 export interface WorkspaceSessionFlyoutWorkspaceState {
-  activeRootEntry: Nullable<WorkspaceRootEntry>
+  activeRootEntry: Nullable<ProjectRootEntry>
   activeRootLabel: string
   activeBrowserSiteContext: Nullable<BrowserSiteContext>
   isBrowserStartPageActive?: boolean
@@ -30,14 +30,14 @@ export interface WorkspaceSessionFlyoutWorkspaceState {
   browserSiteUrls: string[]
   error?: LooseOptional<string>
   isMutating: boolean
-  workspaceRoots: WorkspaceRootEntry[]
+  projectRoots: ProjectRootEntry[]
 }
 
 export function getWorkspaceLabel(path: string): string {
   return platformCompatibility.getPathTextBaseName(path) || path
 }
 
-export function getWorkspaceRootDisplayName(root: WorkspaceRootEntry): string {
+export function getWorkspaceRootDisplayName(root: ProjectRootEntry): string {
   return getWorkspaceLabel(root.path)
 }
 
@@ -61,13 +61,13 @@ export function resolveWorkspaceSourceTagLabel(
 }
 
 export function getWorkspaceSourceLabel(
-  root: WorkspaceRootEntry,
+  root: ProjectRootEntry,
   t: (key: MessageKey) => string
 ): string {
   return t('workspace.projectRoot')
 }
 
-export function sortWorkspaceRoots(roots: WorkspaceRootEntry[]): WorkspaceRootEntry[] {
+export function sortProjectRoots(roots: ProjectRootEntry[]): ProjectRootEntry[] {
   return [...roots].sort((left, right) => {
     if (left.active !== right.active) return left.active ? -1 : 1
 

@@ -5,7 +5,7 @@ import type { ToolOverview } from '@velaros-ai/core/types'
 import type { AppResourcePluginCatalog } from '@velaros/ipc'
 
 import type { ToolCatalogCategory } from '@components/business/tool'
-import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useResult } from '@hooks/app/useResult'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
@@ -23,7 +23,7 @@ export interface UseToolSettingsReturn {
 
 export function useToolSettings(): UseToolSettingsReturn {
   const { locale, t } = useI18n()
-  const { tools } = useSystemConfig()
+  const { tools } = useAppConfig()
   const { isEnabled: isToolEnabled, setEnabled: setToolEnabled } = tools
   const [overview, setOverview] = useState<Nullable<ToolOverview>>(null)
   const [hiddenToolNames, setHiddenToolNames] = useState<ReadonlySet<string>>(

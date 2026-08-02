@@ -24,7 +24,7 @@
 ## IPC
 
 - IPC channel 只在 `packages/ipc/src/channels.ts` 定义，并通过 `@velaros/ipc` 引用。
-- Feature IPC 就地放在 `apps/desktop/src/main/*/Ipc.ts`；system 当前也收口在 `apps/desktop/src/main/system/Ipc.ts`。
+- 单一空间 IPC 就地放在 `apps/desktop/src/main/*/Ipc.ts`；跨空间桌面编排统一收口在 `apps/desktop/src/main/desktop/Ipc.ts`。
 - 通用基类是 `apps/desktop/src/main/ipc/Base.ts`，底层注册使用 `@electron-toolkit/typed-ipc`。
 - preload 侧走手写窄桥 `apps/desktop/src/preload/IpcBridge.ts`，不用 `@electron-toolkit/preload`（其通用 `electronAPI` 暴露裸 `ipcRenderer`，绕过 channel 白名单；`architectureIpcChecks.mjs` 拦回潮）。
 - 新增 IPC handler 不写进 service；service 只暴露可单测方法。
@@ -69,30 +69,30 @@ Workbench 产品代码已迁至 sibling 仓 `../VelarOS-Workbench`；Desktop 只
 [ecosystem-repo-topology.md](./ecosystem-repo-topology.md) §1 / §4）。「位置」列一律相对
 `../VelarOS-Platform/`，除最后两行标注为本仓包：
 
-| 包                               | 位置（Platform 单仓，本仓零源码） | 职责                                                                                        |
-| -------------------------------- | ------------ | ------------------------------------------------------------------------------------------- |
-| `@velaros-ai/agent`         | `packages/agent`       | agent loop、history、prompt、执行三件套、dispatch、team、tool-library、tool executor policy |
-| `@velaros-ai/core/kernel/protocol`       | `packages/core/src/kernel/protocol`       | transport 无关内核契约：执行信封、契约租约、会话 entry 类型学、schema 快照、握手            |
-| `@velaros-ai/model`         | `packages/model`        | `/contracts` 类型、`/catalog` 纯目录查询与 Node 侧 model runtime                            |
-| `@velaros-ai/workspace`             | `packages/workspace` | workspace 独立包；`/contracts` 浏览器契约 + 根能力 + `/agent` 可选适配                      |
-| `@velaros-ai/system-tools`          | `packages/system-tools` | system-control tools；`/contracts` 与 `/platform-compatibility` 可供 browser 使用            |
-| `@velaros-ai/office-tools`          | `packages/office-tools` | office/document tools                                                                       |
-| `@velaros-ai/computer/tools`        | `packages/computer/src/tools` | 桌面控制（computer-use）工具（插件式，运行态门控）                                          |
-| `@velaros-ai/computer/runtime`      | `packages/computer/src/runtime` | 桌面控制运行时                                                                              |
-| `@velaros-ai/cli`                   | `packages/cli` | CLI 入口                                                                                    |
-| `@velaros-ai/core`                  | `packages/core`       | 内核基础层：契约原语 / 错误 / 运行时工具 / ForgivingSchema + `./kernel` 分区                |
-| `@velaros-ai/memory`                | `packages/memory`       | `/contracts` 跨进程类型 + memory tree、storage、tools                                       |
-| `@velaros-ai/memory/knowledge`             | `packages/memory/src/knowledge`       | `/contracts` 跨进程类型 + knowledge 索引、检索与同步                                        |
-| `@velaros-ai/memory/adapter-kernel` | `packages/memory/src/adapter-kernel`       | 记忆库对 kernel 的接线（三端口：turn-recall / evidence / dream）                            |
-| `@velaros-ai/browser/runtime`       | `packages/browser/src/runtime` | Electron 内嵌 WebView browser session、脚本构建、artifact 管理                              |
-| `@velaros-ai/browser/core`          | `packages/browser/src/core` | `/contracts` 浏览器契约与纯 helper + Node 侧 CDP runtime、脚本 builder 族                    |
-| `@velaros-ai/browser/tools`         | `packages/browser/src/tools` | browser LLM tools                                                                           |
-| `@velaros-ai/browser/composition`   | `packages/browser/src/composition` | renderer 无关的浏览器组合协议                                                               |
-| `@velaros-ai/game`                  | `packages/game`（`./core` `./runtime` `./tools` `./composition` 分区） | 游戏能力域（场景清单 schema / Phaser 4 投影 + debug overlay / `game_*` 工具族 / 装配门面）  |
-| `@velaros-ai/ui`                    | `packages/ui`           | 统一可组合组件库（双色种子 + 形态封闭零件）                                                 |
-| `@velaros-ai/ui/conversation`       | `packages/ui/src/conversation`           | 会话渲染门面（tool-render / stream / status / render-slots / i18n）                         |
+| 包                                  | 位置（Platform 单仓，本仓零源码）                                               | 职责                                                                                        |
+| ----------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `@velaros-ai/agent`                 | `packages/agent`                                                                | agent loop、history、prompt、执行三件套、dispatch、team、tool-library、tool executor policy |
+| `@velaros-ai/core/kernel/protocol`  | `packages/core/src/kernel/protocol`                                             | transport 无关内核契约：执行信封、契约租约、会话 entry 类型学、schema 快照、握手            |
+| `@velaros-ai/model`                 | `packages/model`                                                                | `/contracts` 类型、`/catalog` 纯目录查询与 Node 侧 model runtime                            |
+| `@velaros-ai/project`               | `packages/project`                                                              | workspace 独立包；`/contracts` 浏览器契约 + 根能力 + `/agent` 可选适配                      |
+| `@velaros-ai/system`                | `packages/system`                                                               | system tools；`/contracts` 与 `/platform-compatibility` 可供 browser 使用                   |
+| `@velaros-ai/office`                | `packages/office`                                                               | office/document tools                                                                       |
+| `@velaros-ai/computer/tools`        | `packages/computer/src/tools`                                                   | 桌面控制（computer-use）工具（插件式，运行态门控）                                          |
+| `@velaros-ai/computer/runtime`      | `packages/computer/src/runtime`                                                 | 桌面控制运行时                                                                              |
+| `@velaros-ai/cli`                   | `packages/cli`                                                                  | CLI 入口                                                                                    |
+| `@velaros-ai/core`                  | `packages/core`                                                                 | 内核基础层：契约原语 / 错误 / 运行时工具 / ForgivingSchema + `./kernel` 分区                |
+| `@velaros-ai/memory`                | `packages/memory`                                                               | `/contracts` 跨进程类型 + memory tree、storage、tools                                       |
+| `@velaros-ai/memory/knowledge`      | `packages/memory/src/knowledge`                                                 | `/contracts` 跨进程类型 + knowledge 索引、检索与同步                                        |
+| `@velaros-ai/memory/adapter-kernel` | `packages/memory/src/adapter-kernel`                                            | 记忆库对 kernel 的接线（三端口：turn-recall / evidence / dream）                            |
+| `@velaros-ai/browser/runtime`       | `packages/browser/src/runtime`                                                  | Electron 内嵌 WebView browser session、脚本构建、artifact 管理                              |
+| `@velaros-ai/browser/core`          | `packages/browser/src/core`                                                     | `/contracts` 浏览器契约与纯 helper + Node 侧 CDP runtime、脚本 builder 族                   |
+| `@velaros-ai/browser/tools`         | `packages/browser/src/tools`                                                    | browser LLM tools                                                                           |
+| `@velaros-ai/browser/composition`   | `packages/browser/src/composition`                                              | renderer 无关的浏览器组合协议                                                               |
+| `@velaros-ai/game`                  | `packages/game`（`./core` `./runtime` `./tools` `./composition` 分区）          | 游戏能力域（场景清单 schema / Phaser 4 投影 + debug overlay / `game:*` 工具族 / 装配门面）  |
+| `@velaros-ai/ui`                    | `packages/ui`                                                                   | 统一可组合组件库（双色种子 + 形态封闭零件）                                                 |
+| `@velaros-ai/ui/conversation`       | `packages/ui/src/conversation`                                                  | 会话渲染门面（tool-render / stream / status / render-slots / i18n）                         |
 | `@velaros-ai/workbench`             | **不在 Platform**：sibling 独立仓 `../VelarOS-Workbench`（终局归 velaros-apps） | 独立 IDE 产品（编辑器 / git / 运行控制台 / AI 补全 / 行内评论 / 语言服务）                  |
-| `@velaros/ipc`                   | **本仓** `packages/ipc`（desktop 簇）      | IPC channel 定义与 transport 适配                                                           |
+| `@velaros/ipc`                      | **本仓** `packages/ipc`（desktop 簇）                                           | IPC channel 定义与 transport 适配                                                           |
 
 **Platform 单仓现状**（2026-07-29 七仓并入后）：Kernel / Agent / Core / Capabilities / Model /
 Memory / UI 七个过渡仓**已全部并入 VelarOS-Platform 并 bundle 归档**，磁盘上不再存在；并仓时同步做了
@@ -118,9 +118,9 @@ Model 的 renderer/browser 面由 `@velaros-ai/model/contracts` 与
 任何 `node:*` 传递依赖，以及 renderer 对根入口或其他子路径的导入。
 
 Capabilities 包采用显式的跨环境入口。renderer、`apps/desktop/src/shared` 与 renderer IPC
-必须从 `@velaros-ai/workspace/contracts`、`@velaros-ai/browser/core/contracts`、
-`@velaros-ai/system-tools/contracts` 读取类型和纯 helper；系统路径兼容逻辑使用
-`@velaros-ai/system-tools/platform-compatibility`。这些区域不得导入三个包的 Node-capable
+必须从 `@velaros-ai/project/contracts`、`@velaros-ai/browser/core/contracts`、
+`@velaros-ai/system/contracts` 读取类型和纯 helper；系统路径兼容逻辑使用
+`@velaros-ai/system/platform-compatibility`。这些区域不得导入三个包的 Node-capable
 根入口，架构门禁会直接拒绝回退。Electron main 按需使用根入口完成宿主装配。
 
 Memory 与 Knowledge 同样把跨进程 DTO 放在
@@ -129,10 +129,10 @@ IPC 不得依赖会加载存储、向量库或 Node 内建模块的根入口。
 
 ## Tools
 
-`apps/desktop/src/main/tools/ToolCollections.ts` 是工具分类的唯一聚合点。generic 工具实体已入包 `@velaros-ai/agent` 的 `src/tool-library/**`（workspace 族实体在 `@velaros-ai/workspace` 的 `src/agent-runtime/**`）；main collection 壳从包里引入实体并按类别重组，只有宿主专属工具（richOutput 的 artifact/web 族、widget、CLI connectors、pet butler、code-intelligence 等）真正定义在 collection 里。新增工具时：
+`apps/desktop/src/main/tools/ToolCollections.ts` 维护 Desktop 已知类别与产品专属工具。Project、Development、System、Browser、Game 等能力包通过 Mod Loader 的同一份 surface snapshot 贡献工具和类别；Desktop 不复制它们的实现或白名单。generic 工具实体位于 `@velaros-ai/agent` 的 `src/tool-library/**`，只有 richOutput、widget、通知、桌宠等宿主专属能力定义在 main collection。新增工具时：
 
-1. 在对应 package（首选 `tool-library` 或能力包）或 main collection 壳实现工具。
-2. 加入 `ToolCollectionsByCategory`。
+1. 在拥有该职责的能力包实现工具，并从对应 Mod manifest 贡献；仅产品专属能力进入 main collection。
+2. 新类别加入 `ToolCollectionsByCategory`，工具名由 Mod surface 自动投影。
 3. 更新角色可见性、renderer rendering 和 check 链。
 
 工具执行策略在 `@velaros-ai/agent` 的 `src/tools/**`；不要把 policy 再塞回 main。

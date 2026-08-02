@@ -6,7 +6,7 @@ import type {
   AuxiliaryModelFeatureToggleItem,
   AuxiliaryModelSettingsCardProps,
 } from '@components/business/model'
-import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useI18n } from '@/i18n'
 
 /**
@@ -22,7 +22,7 @@ const ToggleableAuxiliaryModelTasks: readonly AuxiliaryModelTaskId[] = [
 
 export function useAuxiliaryModelSettings(): AuxiliaryModelSettingsCardProps {
   const { t } = useI18n()
-  const { auxiliaryModels, thinking, setAuxiliaryModelConfig } = useSystemConfig().modelProvider
+  const { auxiliaryModels, thinking, setAuxiliaryModelConfig } = useAppConfig().modelProvider
 
   return useMemo(
     (): AuxiliaryModelSettingsCardProps => ({

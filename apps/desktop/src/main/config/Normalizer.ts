@@ -1,6 +1,20 @@
-import { isArray, isBlank, isBoolean, isFalse, isFiniteNumber, isNotUndefined, isPlainObject, isPresent, isString, isTrue, toNullable } from '@velaros-ai/core'
 import {
-  assertThinkingDepth, resolveRunProfileSelectionId, } from '@velaros-ai/core/constants/typedFieldAsserts'
+  isArray,
+  isBlank,
+  isBoolean,
+  isFalse,
+  isFiniteNumber,
+  isNotUndefined,
+  isPlainObject,
+  isPresent,
+  isString,
+  isTrue,
+  toNullable,
+} from '@velaros-ai/core'
+import {
+  assertThinkingDepth,
+  resolveRunProfileSelectionId,
+} from '@velaros-ai/core/constants/typedFieldAsserts'
 import {
   type AgentProviderAdapterConfig,
   type AgentProviderRuntimeConfig,
@@ -11,12 +25,25 @@ import {
   resolveOllamaChatModel,
 } from '@velaros-ai/model'
 
-import type { ModSettingsValuesByMod, SystemConfig, TeamModelMatrix, TeamModelProviderTarget, TeamWorkerModelConfig } from '@velaros/ipc'
+import type {
+  DesktopBrowserConfig,
+  DesktopProjectConfig,
+  ModSettingsValuesByMod,
+  SystemConfig,
+  TeamModelMatrix,
+  TeamModelProviderTarget,
+  TeamWorkerModelConfig,
+} from '@velaros/ipc'
 import type { ChatConfig } from '@velaros/ipc'
 import { type ConfigKey } from '@velaros/ipc'
 
 import { isAppResourcePluginId } from '@shared/constants/appResourcePlugins'
-import { DefaultChatConfig, DefaultSystemConfig } from '@shared/constants/config'
+import {
+  DefaultBrowserConfig,
+  DefaultChatConfig,
+  DefaultProjectConfig,
+  DefaultSystemConfig,
+} from '@shared/constants/config'
 import {
   isSystemDefaultEditorId,
   SystemDefaultEditorSystemId,
@@ -32,9 +59,9 @@ import { type PersistedConfigStoreInput, PersistedConfigStoreSchema } from './Sc
 
 type PersistedChatConfigInput = PersistedConfigStoreInput['chat']
 type PersistedSystemConfigInput = PersistedConfigStoreInput['system']
-type PersistedProjectDiscoveryConfigInput =
-  NonNullable<PersistedSystemConfigInput>['projectDiscovery']
-type PersistedGitConfigInput = NonNullable<PersistedSystemConfigInput>['git']
+type PersistedProjectConfigInput = PersistedConfigStoreInput['project']
+type PersistedProjectDiscoveryConfigInput = NonNullable<PersistedProjectConfigInput>['discovery']
+type PersistedGitConfigInput = NonNullable<PersistedProjectConfigInput>['git']
 type PersistedPromptConfigInput = NonNullable<PersistedSystemConfigInput>['prompt']
 type PersistedOpenRouterRoutingConfigInput = NonNullable<PersistedSystemConfigInput>['openRouter']
 type PersistedKnowledgeEmbeddingConfigInput =
@@ -43,7 +70,7 @@ type PersistedContextSummarizerConfigInput =
   NonNullable<PersistedSystemConfigInput>['contextSummarizer']
 type PersistedAuxiliaryModelConfigsInput =
   NonNullable<PersistedSystemConfigInput>['auxiliaryModels']
-type PersistedBrowserConfigInput = NonNullable<PersistedSystemConfigInput>['browser']
+type PersistedBrowserConfigInput = PersistedConfigStoreInput['browser']
 type PersistedAppResourcePluginConfigInput =
   NonNullable<PersistedSystemConfigInput>['appResourcePlugins']
 type PersistedRealtimeAudioConfigInput = NonNullable<PersistedSystemConfigInput>['realtimeAudio']
@@ -88,6 +115,8 @@ function normalizeModSettingsShards(
 export interface ConfigStoreShape {
   [ConfigKey.CHAT]: ChatConfig
   [ConfigKey.SYSTEM]: SystemConfig
+  [ConfigKey.PROJECT]: DesktopProjectConfig
+  [ConfigKey.BROWSER]: DesktopBrowserConfig
   /**
    * mod 设置值分片：`mods.<modId>.<key>`。
    *
@@ -114,6 +143,8 @@ class ConfigNormalizer {
     return {
       chat: this.defaultChatConfig,
       system: this.defaultSystemConfig,
+      project: DefaultProjectConfig,
+      browser: DefaultBrowserConfig,
       mods: {},
       configSchemaVersion: LatestConfigSchemaVersion,
     }
@@ -124,10 +155,14 @@ class ConfigNormalizer {
     const persistedDynamicProviderIds = this.collectPersistedDynamicProviderIds(input.system)
     const chat = this.normalizeChatConfig(input.chat)
     const system = this.normalizeSystemConfig(input.system, chat, persistedDynamicProviderIds)
+    const project = this.normalizeProjectConfig(input.project)
+    const browser = this.normalizeBrowserConfig(input.browser)
 
     return {
       chat,
       system,
+      project,
+      browser,
       // 原样透传：归一化对 mod 分片的内容零意见，只保证容器存在（见 ConfigStoreShape.mods）。
       mods: normalizeModSettingsShards(input.mods),
       configSchemaVersion:
@@ -265,8 +300,6 @@ class ConfigNormalizer {
         : DefaultSystemConfig.sessionLedgerRead,
       teamModelMatrix: this.normalizeTeamModelMatrix(input?.teamModelMatrix),
       disabledToolNames: this.normalizeStringList(input?.disabledToolNames),
-      projectDiscovery: this.normalizeProjectDiscoveryConfig(input?.projectDiscovery),
-      git: this.normalizeGitConfig(input?.git),
       prompt: this.normalizePromptConfig(input?.prompt),
       providerRuntimeConfigs: this.normalizeProviderRuntimeConfigs(
         input?.providerRuntimeConfigs ?? [],
@@ -277,7 +310,6 @@ class ConfigNormalizer {
       knowledgeEmbedding: this.normalizeKnowledgeEmbeddingConfig(input?.knowledgeEmbedding),
       contextSummarizer: this.normalizeContextSummarizerConfig(input?.contextSummarizer),
       auxiliaryModels: this.normalizeAuxiliaryModelConfigs(input?.auxiliaryModels),
-      browser: this.normalizeBrowserConfig(input?.browser),
       appResourcePlugins: this.normalizeAppResourcePluginConfig(input?.appResourcePlugins),
       realtimeAudio: this.normalizeRealtimeAudioConfig(input?.realtimeAudio),
       memory: this.normalizeMemoryConfig(input?.memory, input?.advancedRuntime?.autoMemoryEnabled),
@@ -285,6 +317,13 @@ class ConfigNormalizer {
       advancedRuntime: this.normalizeAdvancedRuntimeConfig(input?.advancedRuntime),
       contextGovernance: this.normalizeContextGovernanceConfig(input?.contextGovernance),
       mcpServers: this.normalizeMcpServerConfigs(input?.mcpServers),
+    }
+  }
+
+  private normalizeProjectConfig(input: PersistedProjectConfigInput): DesktopProjectConfig {
+    return {
+      discovery: this.normalizeProjectDiscoveryConfig(input?.discovery),
+      git: this.normalizeGitConfig(input?.git),
     }
   }
 
@@ -321,7 +360,15 @@ class ConfigNormalizer {
 
   private normalizeMcpAutoApprove(input: unknown): boolean | string[] {
     if (isBoolean(input)) return input
-    if (isArray(input)) return [...new Set(input.filter(isString).map((name) => name.trim()).filter((name) => !isBlank(name)))]
+    if (isArray(input))
+      return [
+        ...new Set(
+          input
+            .filter(isString)
+            .map((name) => name.trim())
+            .filter((name) => !isBlank(name))
+        ),
+      ]
     return false
   }
 
@@ -463,9 +510,9 @@ class ConfigNormalizer {
 
   /** 默认 provider runtime 配置，同时应用 API Key 环境变量兜底。 */
   private get defaultProviderRuntimeConfigs(): AgentProviderRuntimeConfig[] {
-    return this.providerCollection.normalizeRuntimeConfigs([]).map((config) =>
-      this.applyApiKeyFallback(this.applyProviderEnvFallback(config))
-    )
+    return this.providerCollection
+      .normalizeRuntimeConfigs([])
+      .map((config) => this.applyApiKeyFallback(this.applyProviderEnvFallback(config)))
   }
 
   /**
@@ -616,7 +663,7 @@ class ConfigNormalizer {
   /** 归一化项目发现配置。 */
   private normalizeProjectDiscoveryConfig(
     input: PersistedProjectDiscoveryConfigInput
-  ): SystemConfig['projectDiscovery'] {
+  ): DesktopProjectConfig['discovery'] {
     return {
       scanRoots: this.normalizeStringList(input?.scanRoots),
       maxDepth: this.normalizeProjectDiscoveryMaxDepth(input?.maxDepth),
@@ -625,14 +672,14 @@ class ConfigNormalizer {
   }
 
   /** 归一化 Git 全局配置。 */
-  private normalizeGitConfig(input: PersistedGitConfigInput): SystemConfig['git'] {
+  private normalizeGitConfig(input: PersistedGitConfigInput): DesktopProjectConfig['git'] {
     const privateKeyPath =
       input?.privateKeyPath?.trim() ||
       input?.sshKeyPath?.trim() ||
-      DefaultSystemConfig.git.privateKeyPath
+      DefaultProjectConfig.git.privateKeyPath
 
     return {
-      githubToken: input?.githubToken?.trim() || DefaultSystemConfig.git.githubToken,
+      githubToken: input?.githubToken?.trim() || DefaultProjectConfig.git.githubToken,
       privateKeyPath,
       sshKeyPath: input?.sshKeyPath?.trim() || privateKeyPath,
     }
@@ -728,7 +775,7 @@ class ConfigNormalizer {
   }
 
   /** 归一化浏览器配置。 */
-  private normalizeBrowserConfig(input: PersistedBrowserConfigInput): SystemConfig['browser'] {
+  private normalizeBrowserConfig(input: PersistedBrowserConfigInput): DesktopBrowserConfig {
     const searchEngine = input?.searchEngine
     const automationMode = input?.automationMode
 
@@ -736,11 +783,11 @@ class ConfigNormalizer {
       searchEngine:
         searchEngine === 'google' || searchEngine === 'bing'
           ? searchEngine
-          : DefaultSystemConfig.browser.searchEngine,
+          : DefaultBrowserConfig.searchEngine,
       automationMode:
         automationMode === 'webview' || automationMode === 'external'
           ? automationMode
-          : DefaultSystemConfig.browser.automationMode,
+          : DefaultBrowserConfig.automationMode,
     }
   }
 
@@ -906,7 +953,7 @@ class ConfigNormalizer {
 
   /** 限制项目发现深度。 */
   private normalizeProjectDiscoveryMaxDepth(maxDepth?: number): number {
-    if (!isFiniteNumber(maxDepth)) return DefaultSystemConfig.projectDiscovery.maxDepth
+    if (!isFiniteNumber(maxDepth)) return DefaultProjectConfig.discovery.maxDepth
 
     return Math.max(0, Math.min(Math.round(maxDepth), 12))
   }

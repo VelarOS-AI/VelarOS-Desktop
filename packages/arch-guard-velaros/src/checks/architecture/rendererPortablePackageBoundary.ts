@@ -20,8 +20,8 @@ const PortablePackageEntries: ReadonlyMap<string, string> = new Map([
   ['@velaros-ai/memory/knowledge', '@velaros-ai/memory/knowledge/contracts'],
   ['@velaros-ai/memory', '@velaros-ai/memory/contracts'],
   ['@velaros-ai/model', '@velaros-ai/model/contracts'],
-  ['@velaros-ai/system-tools', '@velaros-ai/system-tools/contracts'],
-  ['@velaros-ai/workspace', '@velaros-ai/workspace/contracts'],
+  ['@velaros-ai/system', '@velaros-ai/system/contracts'],
+  ['@velaros-ai/project', '@velaros-ai/project/contracts'],
 ])
 
 /**

@@ -1,7 +1,7 @@
 import { type ReactElement, useState } from 'react'
 import { StopIcon } from '@phosphor-icons/react'
-import { isEmpty,optionalWhenLazy } from '@velaros-ai/core'
-import type { SystemBackgroundTaskRecord } from '@velaros-ai/system-tools/contracts'
+import { isEmpty, optionalWhenLazy } from '@velaros-ai/core'
+import type { SystemBackgroundTaskRecord } from '@velaros-ai/system/contracts'
 import { StyleUtils } from '@velaros-ai/ui'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 
@@ -49,8 +49,7 @@ export function BackgroundTaskList({ tasks, onTerminate }: BackgroundTaskListPro
               </span>
               <span className={cx('taskMetaItem')}>PID: {task.pid}</span>
               <span className={cx('taskMetaItem')}>
-                {t('tasksPage.bgDuration')}:{' '}
-                {formatBackgroundTaskDuration(task.startedAt, now, t)}
+                {t('tasksPage.bgDuration')}: {formatBackgroundTaskDuration(task.startedAt, now, t)}
               </span>
               <span className={cx('taskMetaItem')}>
                 {t('tasksPage.bgStarted')}: {formatTimestamp(task.startedAt)}

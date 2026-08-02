@@ -66,7 +66,7 @@ Each profile is composed from stages:
 
 Budget lanes are explicit:
 
-- `system-tools`
+- `system`
 - `active-context`
 - `recent-turns`
 - `pinned-evidence`
@@ -90,7 +90,7 @@ The landed slices provide the view contract and the first runtime signals:
 - `ChatSessionContextView.evidenceLedger` carries retained evidence metadata alongside the compacted model view.
 - The compaction view injects a bounded `[置顶执行证据]` block so critical current-run snippets stay inline after old turns are summarized.
 - `ContextRetrievalPlanner` emits bounded dynamic retrieval handles and injects `[动态检索句柄]`.
-- `recall_context` exposes the single model-facing Context Retrieval entry point for history search, evidence, saved tool payloads, terminal logs, and compacted context handles.
+- `context:recall` exposes the single model-facing Context Retrieval entry point for history search, evidence, saved tool payloads, terminal logs, and compacted context handles.
 - `ContextRetrievalIndexFileStore` persists a per-session retrieval shard and validates it with source file mtimes before ranking.
 - Repeated handle, evidence, payload, or equivalent query retrieval is warned within the current execution scope.
 - Retrieved tool payloads automatically expand internal `run_command` log references when the output was truncated.
@@ -158,8 +158,8 @@ Dynamic retrieval uses handles instead of eager history replay:
 - `message:<index>` retrieves a saved historical message.
 - `tool:<toolCallId>` retrieves a saved tool payload from the session workspace payload store.
 - The compacted model view only includes a bounded handle index, not the full historical payload.
-- `recall_context({ query, kind })` searches visible historical messages and safe internal terminal log references.
-- `recall_context({ ref, refKind, reason })` reads evidence records, saved tool payloads, payload refs, or compacted context handles through one schema.
+- `context:recall({ query, kind })` searches visible historical messages and safe internal terminal log references.
+- `context:recall({ ref, refKind, reason })` reads evidence records, saved tool payloads, payload refs, or compacted context handles through one schema.
 - Conversation, evidence, and terminal-log search rank from a persisted per-session retrieval shard. The shard is invalidated when the session state or workspace payload file mtime changes, then rebuilt from source data.
 - The retrieval index store exposes diagnostics for shard freshness, source mtimes, entry counts, log/artifact reference counts, and stale reasons.
 - Search results include baseline ranking signals: term coverage, exact phrase, path overlap, symbol overlap, error fingerprints, plan links, and recency.

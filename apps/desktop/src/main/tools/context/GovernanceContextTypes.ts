@@ -19,7 +19,7 @@ export interface DelegationInspectionInput {
   /** 子 Agent 需要的工具类别。 */
   requestedToolCategories: ToolCategoryId[]
   /** 当前 session 是否有工作区 root。 */
-  hasWorkspaceRoot: boolean
+  hasProjectRoot: boolean
 }
 
 /** 委派治理检查结果。 */

@@ -1,8 +1,16 @@
 import { AppError } from '@velaros-ai/core/error'
-import type { SystemIntegrationDescriptor, SystemOpenApplicationOptions, SystemOpenApplicationResult, SystemOpenPathResult, SystemRevealPathResult } from '@velaros-ai/system-tools'
+import type {
+  SystemOpenApplicationOptions,
+  SystemOpenApplicationResult,
+  SystemOpenPathResult,
+  SystemRevealPathResult,
+} from '@velaros-ai/system'
 
-import type { SystemOpenPathOptions } from '@velaros/ipc'
-import type { SystemDefaultEditorOption } from '@velaros/ipc'
+import type {
+  DesktopIntegrationDescriptor,
+  SystemDefaultEditorOption,
+  SystemOpenPathOptions,
+} from '@velaros/ipc'
 
 import type { ConfigStore } from '../../config/Store'
 import type { DefaultEditorStore } from '../storage/integrations/DefaultEditor'
@@ -34,7 +42,7 @@ class DesktopOperator {
   }
 
   /** 返回已注册 integration 的描述，用于系统 overview 展示能力。 */
-  public listIntegrationDescriptors(): SystemIntegrationDescriptor[] {
+  public listIntegrationDescriptors(): DesktopIntegrationDescriptor[] {
     return this.integrations.listDescriptors()
   }
 

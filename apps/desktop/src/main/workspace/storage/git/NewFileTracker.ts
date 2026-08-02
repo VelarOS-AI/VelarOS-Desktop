@@ -1,11 +1,11 @@
 import { realpath, stat } from 'node:fs/promises'
 import { isAbsolute, resolve } from 'node:path'
 
-import { isEmpty, isObject,isPresent, Log } from '@velaros-ai/core'
+import { isEmpty, isObject, isPresent, Log } from '@velaros-ai/core'
 import {
-  getRelativePathInsideWorkspaceRoot as getRelativePathInsideRoot,
-  toPortableWorkspaceRelativePath as toPortableRelativePath,
-} from '@velaros-ai/workspace'
+  getRelativePathInsideProjectRoot as getRelativePathInsideRoot,
+  toPortableProjectRelativePath as toPortableRelativePath,
+} from '@velaros-ai/project'
 import { execa } from 'execa'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
@@ -29,7 +29,10 @@ class GitNewFileTracker {
   private readonly log = Log.tag('GitNewFileTracker')
 
   /** 检查候选路径并把仓库内可追踪的新文件加入暂存区。 */
-  public async trackNewFiles(rootPath: string, paths: readonly string[]): Promise<GitNewFileTrackResult> {
+  public async trackNewFiles(
+    rootPath: string,
+    paths: readonly string[]
+  ): Promise<GitNewFileTrackResult> {
     const normalizedRoot = resolve(rootPath)
     const requestedPaths = this.normalizeCandidatePaths(normalizedRoot, paths)
     const result: GitNewFileTrackResult = {

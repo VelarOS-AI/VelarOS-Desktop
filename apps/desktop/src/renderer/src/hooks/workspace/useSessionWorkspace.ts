@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import type { SystemOverview } from '@velaros-ai/system-tools/contracts'
+
+import type { DesktopSpaceOverview } from '@velaros/ipc'
 
 import {
   useEventListener,
@@ -22,7 +23,7 @@ import {
 } from './sessionWorkspacePersistence'
 
 interface UseSessionWorkspaceResult {
-  overview: Nullable<SystemOverview>
+  overview: Nullable<DesktopSpaceOverview>
   persistedWorkspace: PersistedSessionWorkspace
   isLoading: boolean
   isMutating: boolean
@@ -39,7 +40,7 @@ interface UseSessionWorkspaceResult {
 
 interface SessionWorkspaceViewState {
   sessionId: string
-  overview: Nullable<SystemOverview>
+  overview: Nullable<DesktopSpaceOverview>
   persistedWorkspace: PersistedSessionWorkspace
 }
 
@@ -123,7 +124,7 @@ export function useSessionWorkspace(
 
     await mutateWorkspaceOverview(async (): Promise<void> => {
       const owningSessionId = sessionId
-      const pickedPath = Result.unwrap(await rendererIpc.workspace.pickDirectory())
+      const pickedPath = Result.unwrap(await rendererIpc.system.pickDirectory())
       if (!pickedPath) return
 
       const normalizedPath = pickedPath.trim()
@@ -132,7 +133,7 @@ export function useSessionWorkspace(
       if (sessionIdRef.current !== owningSessionId) return
 
       const nextOverview = Result.unwrap(
-        await rendererIpc.workspace.addWorkspaceRoot(owningSessionId, normalizedPath)
+        await rendererIpc.project.addProjectRoot(owningSessionId, normalizedPath)
       )
 
       if (sessionIdRef.current !== owningSessionId) return
@@ -154,7 +155,7 @@ export function useSessionWorkspace(
     setError(null)
 
     try {
-      const pickedPath = Result.unwrap(await rendererIpc.workspace.pickDirectory())
+      const pickedPath = Result.unwrap(await rendererIpc.system.pickDirectory())
       if (sessionIdRef.current !== owningSessionId) return null
 
       const normalizedPath = pickedPath?.trim()
@@ -173,7 +174,7 @@ export function useSessionWorkspace(
         const owningSessionId = sessionId
 
         const nextOverview = Result.unwrap(
-          await rendererIpc.workspace.addWorkspaceRoot(owningSessionId, path, options)
+          await rendererIpc.project.addProjectRoot(owningSessionId, path, options)
         )
 
         if (sessionIdRef.current !== owningSessionId) return
@@ -194,7 +195,7 @@ export function useSessionWorkspace(
         const owningSessionId = sessionId
 
         const nextOverview = Result.unwrap(
-          await rendererIpc.workspace.setActiveWorkspaceRoot(owningSessionId, path)
+          await rendererIpc.project.setActiveProjectRoot(owningSessionId, path)
         )
 
         if (sessionIdRef.current !== owningSessionId) return
@@ -215,7 +216,7 @@ export function useSessionWorkspace(
         const owningSessionId = sessionId
 
         const nextOverview = Result.unwrap(
-          await rendererIpc.workspace.enterBrowserSite(owningSessionId, url)
+          await rendererIpc.browser.enterBrowserSite(owningSessionId, url)
         )
 
         if (sessionIdRef.current !== owningSessionId) return
@@ -235,7 +236,7 @@ export function useSessionWorkspace(
       const owningSessionId = sessionId
 
       const nextOverview = Result.unwrap(
-        await rendererIpc.workspace.setSystemWorkspaceActive(owningSessionId)
+        await rendererIpc.system.setSystemWorkspaceActive(owningSessionId)
       )
 
       if (sessionIdRef.current !== owningSessionId) return
@@ -254,7 +255,7 @@ export function useSessionWorkspace(
         const owningSessionId = sessionId
 
         const nextOverview = Result.unwrap(
-          await rendererIpc.workspace.leaveBrowserSite(owningSessionId)
+          await rendererIpc.browser.leaveBrowserSite(owningSessionId)
         )
 
         if (sessionIdRef.current !== owningSessionId) return
@@ -289,7 +290,7 @@ export function useSessionWorkspace(
 
   useEffect(
     () =>
-      rendererIpc.workspace.onBrowserSiteChanged((event) => {
+      rendererIpc.browser.onBrowserSiteChanged((event) => {
         if (event.sessionId !== sessionId) return
 
         setViewState({
@@ -308,7 +309,7 @@ export function useSessionWorkspace(
 
   useEffect(
     () =>
-      rendererIpc.workspace.onWorkspaceRootsChanged((event) => {
+      rendererIpc.project.onProjectRootsChanged((event) => {
         if (event.sessionId !== sessionId) return
 
         setViewState({

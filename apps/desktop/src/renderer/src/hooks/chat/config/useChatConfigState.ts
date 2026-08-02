@@ -175,7 +175,7 @@ export function useChatConfigState({
   // 这份 state 是 chat 配置的**唯一写路径**，而每次写入都是"拿手上那份整块回写"：不重读的话
   // 补丁只活在磁盘上，随后任意一次 chat 写入（composer 改思考力度、甚至上面那条 refresh 归一化
   // 触发的 silent 回写）都会用补丁前的快照把它静默覆盖回去，命令层看不到任何报错。
-  // system 那份的同款订阅在 `useSystemConfigState`——主进程两个 key 都在广播，接收端不能只接一半。
+  // system 那份的同款订阅在 `useAppConfigState`——主进程两个 key 都在广播，接收端不能只接一半。
   useEffect(() => {
     if (!rendererIpcAvailable) return
 

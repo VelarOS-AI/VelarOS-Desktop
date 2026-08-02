@@ -32,6 +32,6 @@ export async function rollbackRemovedMessageFileChanges(
   const rollbackChangeIds = extractRollbackChangeIds(messages)
 
   for (const changeId of rollbackChangeIds) {
-    Result.unwrap(await rendererIpc.workspace.rollbackFileChange(sessionId, changeId))
+    Result.unwrap(await rendererIpc.project.rollbackFileChange(sessionId, changeId))
   }
 }

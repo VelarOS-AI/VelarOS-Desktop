@@ -1,18 +1,16 @@
 import { useCallback, useRef, useState } from 'react'
 import { isPresent } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { WorkspaceGitBranch } from '@velaros-ai/workspace/contracts'
+import type { ProjectGitBranch } from '@velaros-ai/project/contracts'
 
-import type { SystemWorkspaceGitActionRequest } from '@velaros/ipc'
-import { type SystemWorkspaceGitSummary } from '@velaros/ipc'
+import type { DesktopProjectGitRemoteActionRequest } from '@velaros/ipc'
+import { type DesktopProjectGitSummary } from '@velaros/ipc'
 
 import { useLatest, useTimerScope } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
-import { useWorkspaceGitActions } from '@hooks/workspace/useWorkspaceGitActions'
+import { useProjectGitActions } from '@hooks/workspace/useProjectGitActions'
 
-type GitPendingAction = Nullable<
-  'commit' | 'switch' | 'create' | 'fetch' | 'update' | 'upload'
->
+type GitPendingAction = Nullable<'commit' | 'switch' | 'create' | 'fetch' | 'update' | 'upload'>
 
 const DefaultNewBranchPrefix = 'velar/'
 
@@ -45,17 +43,17 @@ interface GitCommitPanelActions {
   setCreateDialogOpen: (open: boolean) => void
   setNewBranchName: (name: string) => void
   handleSwitchRoot: (rootPath: string) => Promise<void>
-  handleCommit: (summary: SystemWorkspaceGitSummary) => Promise<void>
-  handleGitRemoteAction: (action: SystemWorkspaceGitActionRequest['action']) => Promise<void>
+  handleCommit: (summary: DesktopProjectGitSummary) => Promise<void>
+  handleGitRemoteAction: (action: DesktopProjectGitRemoteActionRequest['action']) => Promise<void>
   handleSwitchBranch: (
     targetBranch: string,
-    status: SystemWorkspaceGitSummary['status'],
+    status: DesktopProjectGitSummary['status'],
     options?: { create?: boolean; startPoint?: string }
   ) => Promise<void>
   handleConfirmCreateBranch: (
     checkout: boolean,
-    branches: WorkspaceGitBranch[],
-    status: SystemWorkspaceGitSummary['status']
+    branches: ProjectGitBranch[],
+    status: DesktopProjectGitSummary['status']
   ) => Promise<void>
   refresh: () => Promise<void>
   onRepositoryChanged?: () => Promise<void> | void
@@ -66,12 +64,12 @@ export function useGitCommitPanel(
   refresh: () => Promise<void>,
   onRepositoryChanged?: () => Promise<void> | void,
   options: Pick<
-    SystemWorkspaceGitActionRequest,
+    DesktopProjectGitRemoteActionRequest,
     'githubToken' | 'privateKeyPath' | 'sshKeyPath'
   > = {}
 ): GitCommitPanelState & GitCommitPanelActions {
   const { locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
-  const gitActions = useWorkspaceGitActions(sessionId)
+  const gitActions = useProjectGitActions(sessionId)
   const onRepositoryChangedLatest = useLatest(onRepositoryChanged)
   const timers = useTimerScope('useGitCommitPanel')
 
@@ -144,7 +142,7 @@ export function useGitCommitPanel(
   )
 
   const handleCommit = useCallback(
-    async (summary: SystemWorkspaceGitSummary): Promise<void> => {
+    async (summary: DesktopProjectGitSummary): Promise<void> => {
       if (!summary.status || summary.status.isClean || isBusy) return
       setGitActionMenuOpen(false)
       setPendingAction('commit')
@@ -177,7 +175,7 @@ export function useGitCommitPanel(
   )
 
   const handleGitRemoteAction = useCallback(
-    async (action: SystemWorkspaceGitActionRequest['action']): Promise<void> => {
+    async (action: DesktopProjectGitRemoteActionRequest['action']): Promise<void> => {
       if (isBusy) return
       setGitActionMenuOpen(false)
       setPendingAction(action)
@@ -222,7 +220,7 @@ export function useGitCommitPanel(
   const handleSwitchBranch = useCallback(
     async (
       targetBranch: string,
-      status: SystemWorkspaceGitSummary['status'],
+      status: DesktopProjectGitSummary['status'],
       options: { create?: boolean; startPoint?: string } = {}
     ): Promise<void> => {
       if (isBusy || (!options.create && targetBranch === status?.branch)) return
@@ -278,8 +276,8 @@ export function useGitCommitPanel(
   const handleConfirmCreateBranch = useCallback(
     async (
       checkout: boolean,
-      branches: WorkspaceGitBranch[],
-      status: SystemWorkspaceGitSummary['status']
+      branches: ProjectGitBranch[],
+      status: DesktopProjectGitSummary['status']
     ): Promise<void> => {
       const trimmedName = newBranchName.trim()
       if (!trimmedName || trimmedName.endsWith('/') || trimmedName.startsWith('-')) return

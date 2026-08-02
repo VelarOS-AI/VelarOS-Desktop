@@ -23,10 +23,7 @@ import type {
   UserActionCardResult,
 } from '@velaros-ai/core/types'
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
-import type {
-  ChatConversationPaneProps,
-  ConversationView,
-} from '@velaros-ai/ui/conversation'
+import type { ChatConversationPaneProps, ConversationView } from '@velaros-ai/ui/conversation'
 import { ChatToolRenderCapabilitiesProvider } from '@velaros-ai/ui/conversation'
 import { ChatThinkingVisibilityProvider } from '@velaros-ai/ui/conversation'
 import { ChatComposer, type ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
@@ -105,7 +102,7 @@ export interface ChatSessionPaneSurfaceProps {
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   selectedWorkerThreadId?: LooseOptional<string>
   onOpenWorkerThread?: ChatConversationPaneProps['onOpenWorkerThread']
-  onOpenWorkspacePath?: (path: string) => unknown
+  onOpenProjectPath?: (path: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   onFollowLockedChange: (locked: boolean) => void
 }
@@ -133,7 +130,7 @@ export function ChatSessionPaneSurface({
   onOpenFileChange,
   selectedWorkerThreadId = null,
   onOpenWorkerThread,
-  onOpenWorkspacePath,
+  onOpenProjectPath,
   onReviewFileChanges,
   onFollowLockedChange,
 }: ChatSessionPaneSurfaceProps): ReactElement {
@@ -161,71 +158,72 @@ export function ChatSessionPaneSurface({
       )),
     },
   }
-  const composer = (
-    <ChatComposer control={composerControlWithChrome} density={composerDensity} />
-  )
+  const composer = <ChatComposer control={composerControlWithChrome} density={composerDensity} />
   const showThinkingProcess = composerControl.input.thinkingVisibility?.value ?? true
 
   return (
     <DesktopConversationComposerPortProvider>
       <ChatThinkingVisibilityProvider visible={showThinkingProcess}>
         <ChatToolRenderCapabilitiesProvider value={toolRenderCapabilities}>
-        <ChatConversationSurface
-          composer={composer}
-          browserScreenshotDisplayMode={browserScreenshotDisplayMode}
-          conversation={conversation}
-          conversationRefreshKey={conversationRefreshKey}
-          followLocked={followLocked}
-          isLanding={isLanding}
-          landingSideLayout={landingSideLayout}
-          workspaceControl={landingWorkspaceControl}
-          landingSuggestions={capabilities.composer.suggestions.landing}
-          preflightUserActionCard={capabilities.composer.planModePreflightCard}
-          showLandingWorkspaceControl={showLandingWorkspaceControl}
-          scrollRef={scrollRef}
-          sessionId={sessionId}
-          streamSlot={streamSlot}
-          workspaceVersion={workspaceVersion}
-          workspaceSpace={workspaceSpace}
-          variant={variant}
-          onOpenBrowserLink={onOpenBrowserLink}
-          onOpenFileChange={onOpenFileChange}
-          selectedWorkerThreadId={selectedWorkerThreadId}
-          onOpenWorkerThread={onOpenWorkerThread}
-          onOpenWorkspacePath={onOpenWorkspacePath}
-          onReviewFileChanges={onReviewFileChanges}
-          onResolveConfirmation={optionalWhen(!conversationReadOnly, (...args) => {
-            void capabilities.execution.resolveConfirmation(...args)
-          })}
-          onSubmitInput={optionalWhen(
-            !conversationReadOnly,
-            capabilities.composer.submitAwaitingInput
-          )}
-          onContinueGoal={optionalWhen(!conversationReadOnly, capabilities.composer.continueGoal)}
-          onRewindToMessage={optionalWhen(!conversationReadOnly, async (messageId, options) => {
-            const rewoundMessage = await capabilities.execution.rewindToMessage(messageId, options)
-            await capabilities.composer.restoreMessageToInput(rewoundMessage)
-          })}
-          onTranslateThinkingBlock={optionalWhen(
-            !conversationReadOnly,
-            capabilities.execution.translateThinkingBlock
-          )}
-          onDismissStickyDockItem={optionalWhen(
-            !conversationReadOnly,
-            capabilities.execution.dismissStickyDockItem
-          )}
-          onFollowLockedChange={onFollowLockedChange}
-          onResolvePreflightUserActionCard={optionalWhen(
-            !conversationReadOnly,
-            capabilities.composer.resolvePlanModePreflightCard
-          )}
-          onSelectLandingSuggestion={optionalWhen(
-            !conversationReadOnly,
-            capabilities.composer.suggestions.applyLandingSuggestion
-          )}
-        />
-      </ChatToolRenderCapabilitiesProvider>
-    </ChatThinkingVisibilityProvider>
+          <ChatConversationSurface
+            composer={composer}
+            browserScreenshotDisplayMode={browserScreenshotDisplayMode}
+            conversation={conversation}
+            conversationRefreshKey={conversationRefreshKey}
+            followLocked={followLocked}
+            isLanding={isLanding}
+            landingSideLayout={landingSideLayout}
+            workspaceControl={landingWorkspaceControl}
+            landingSuggestions={capabilities.composer.suggestions.landing}
+            preflightUserActionCard={capabilities.composer.planModePreflightCard}
+            showLandingWorkspaceControl={showLandingWorkspaceControl}
+            scrollRef={scrollRef}
+            sessionId={sessionId}
+            streamSlot={streamSlot}
+            workspaceVersion={workspaceVersion}
+            workspaceSpace={workspaceSpace}
+            variant={variant}
+            onOpenBrowserLink={onOpenBrowserLink}
+            onOpenFileChange={onOpenFileChange}
+            selectedWorkerThreadId={selectedWorkerThreadId}
+            onOpenWorkerThread={onOpenWorkerThread}
+            onOpenProjectPath={onOpenProjectPath}
+            onReviewFileChanges={onReviewFileChanges}
+            onResolveConfirmation={optionalWhen(!conversationReadOnly, (...args) => {
+              void capabilities.execution.resolveConfirmation(...args)
+            })}
+            onSubmitInput={optionalWhen(
+              !conversationReadOnly,
+              capabilities.composer.submitAwaitingInput
+            )}
+            onContinueGoal={optionalWhen(!conversationReadOnly, capabilities.composer.continueGoal)}
+            onRewindToMessage={optionalWhen(!conversationReadOnly, async (messageId, options) => {
+              const rewoundMessage = await capabilities.execution.rewindToMessage(
+                messageId,
+                options
+              )
+              await capabilities.composer.restoreMessageToInput(rewoundMessage)
+            })}
+            onTranslateThinkingBlock={optionalWhen(
+              !conversationReadOnly,
+              capabilities.execution.translateThinkingBlock
+            )}
+            onDismissStickyDockItem={optionalWhen(
+              !conversationReadOnly,
+              capabilities.execution.dismissStickyDockItem
+            )}
+            onFollowLockedChange={onFollowLockedChange}
+            onResolvePreflightUserActionCard={optionalWhen(
+              !conversationReadOnly,
+              capabilities.composer.resolvePlanModePreflightCard
+            )}
+            onSelectLandingSuggestion={optionalWhen(
+              !conversationReadOnly,
+              capabilities.composer.suggestions.applyLandingSuggestion
+            )}
+          />
+        </ChatToolRenderCapabilitiesProvider>
+      </ChatThinkingVisibilityProvider>
     </DesktopConversationComposerPortProvider>
   )
 }

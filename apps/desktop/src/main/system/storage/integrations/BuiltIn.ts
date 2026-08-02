@@ -5,16 +5,15 @@ import { access } from 'node:fs/promises'
 import { optionalWhenLazy } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import {
-  type SystemIntegrationDescriptor,
+  currentSystemPlatform as platformCompatibility,
   type SystemOpenApplicationOptions,
   type SystemOpenApplicationResult,
   type SystemOpenPathResult,
-  systemPlatformCompatibility as platformCompatibility,
   type SystemRevealPathResult,
-} from '@velaros-ai/system-tools'
+} from '@velaros-ai/system'
 import { shell } from 'electron'
 
-import type { SystemOpenPathOptions } from '@velaros/ipc'
+import type { DesktopIntegrationDescriptor, SystemOpenPathOptions } from '@velaros/ipc'
 
 import {
   getSystemDefaultEditorDefinition,
@@ -34,7 +33,7 @@ import type { SystemIntegration } from './Registry'
  * 具体命令由 platformCompatibility 生成，路径解析由 SystemPaths 处理。
  */
 class BuiltInIntegration implements SystemIntegration {
-  readonly descriptor: SystemIntegrationDescriptor = {
+  readonly descriptor: DesktopIntegrationDescriptor = {
     id: 'builtin-system',
     label: '内建系统集成',
     description: '基于系统 shell 和 Electron Shell 的路径打开、定位与应用启动能力。',

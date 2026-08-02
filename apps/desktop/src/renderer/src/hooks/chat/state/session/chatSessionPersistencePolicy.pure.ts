@@ -1,4 +1,4 @@
-import { isBlank,isEmpty, isNonBlankString, toNullable } from '@velaros-ai/core'
+import { isBlank, isEmpty, isNonBlankString, toNullable } from '@velaros-ai/core'
 
 import type { ChatMessagePaging, ChatSession } from '../../runtime/models/chatTypes'
 
@@ -33,9 +33,7 @@ export function sessionHasPersistableConversation(session: ChatSession): boolean
 
 export const shouldPersistChatSessionToDisk = sessionHasPersistableConversation
 
-export function getPersistableChatSessionsForDisk(
-  sessions: readonly ChatSession[]
-): ChatSession[] {
+export function getPersistableChatSessionsForDisk(sessions: readonly ChatSession[]): ChatSession[] {
   // folder 级完整持久化：只要 folder 内有任一可持久化成员，就连同其它成员（含空的系统成员）一起存，
   // 保证重启后对话结构完整、不丢成员。
   const persistableFolderIds = new Set(
@@ -90,9 +88,7 @@ function buildRuntimeInteractionFingerprint(session: ChatSession): Record<string
   }
 }
 
-function buildWorkspaceContextFingerprint(
-  context: ChatSession
-): Record<string, unknown> {
+function buildProjectContextFingerprint(context: ChatSession): Record<string, unknown> {
   return {
     id: context.id,
     folderId: context.folderId,
@@ -124,7 +120,7 @@ export function buildImmediateChatSessionPersistenceFingerprint(session: ChatSes
     active: buildTimelineStructureFingerprint(session.messages, session.messagePaging),
     checkpoints: buildCheckpointStructureFingerprint(session.checkpoints),
     runtimeInteraction: buildRuntimeInteractionFingerprint(session),
-    workspaceContext: buildWorkspaceContextFingerprint(session),
+    workspaceContext: buildProjectContextFingerprint(session),
     projectRef: session.rootPath,
     workspaceSourceRoot: session.workspaceSourceRoot,
     // 转交建议在会话空闲时也会变化（治理器布防转交卡），不入指纹则要等下一次 run 边沿才落盘

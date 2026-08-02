@@ -1,8 +1,8 @@
 import type {
-  WorkspaceVerificationKind,
-  WorkspaceVerificationStatus,
-  WorkspaceVerificationSummary,
-} from '@velaros-ai/workspace'
+  ProjectVerificationKind,
+  ProjectVerificationStatus,
+  ProjectVerificationSummary,
+} from '@velaros-ai/project'
 
 // 验证输出里只摘取前几条疑似问题，避免把完整日志塞回模型上下文。
 const MAX_VERIFICATION_ISSUES = 8
@@ -22,7 +22,7 @@ class CommandVerification {
     success: boolean,
     truncated = false,
     aborted = false
-  ): WorkspaceVerificationSummary {
+  ): ProjectVerificationSummary {
     return {
       kind: this.detectKind(command),
       status: this.detectStatus(timedOut, success, truncated, aborted),
@@ -33,7 +33,7 @@ class CommandVerification {
   }
 
   /** 从命令文本里判断验证类型。 */
-  private detectKind(command: string): WorkspaceVerificationKind {
+  private detectKind(command: string): ProjectVerificationKind {
     const normalized = command.toLowerCase()
     if (
       normalized.includes(' typecheck') ||
@@ -78,7 +78,7 @@ class CommandVerification {
     success: boolean,
     truncated: boolean,
     aborted: boolean
-  ): WorkspaceVerificationStatus {
+  ): ProjectVerificationStatus {
     if (aborted) return 'aborted'
     if (timedOut) return 'timed-out'
 

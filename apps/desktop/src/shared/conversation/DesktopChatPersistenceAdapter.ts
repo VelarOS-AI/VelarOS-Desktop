@@ -23,7 +23,7 @@ const ProductConversationBlockTypes = new Set([
   'system-tool-install-suggestion',
   'scheduled-task-proposal',
   'flagged-task',
-  'workspace-auto-approval',
+  'project-auto-approval',
 ])
 
 function isProductConversationContentBlock(

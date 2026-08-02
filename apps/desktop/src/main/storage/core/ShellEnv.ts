@@ -1,9 +1,9 @@
 import { spawn } from 'node:child_process'
 
-import { isBlank,isEmpty, Log } from '@velaros-ai/core'
+import { isBlank, isEmpty, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
-import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools'
+import { currentSystemPlatform as platformCompatibility } from '@velaros-ai/system'
 
 import { Singleton } from './Singleton'
 
@@ -107,23 +107,27 @@ class ShellEnvService extends Singleton {
        * 曾遇到版本管理器和终端插件在网络拉取与大量读写时长时间不返回。
        * 超时后杀掉子进程，并以上层可识别的超时错误拒绝，供调用方回退到当前进程环境。
        */
-      const timeout = timers.after(SHELL_ENV_CAPTURE_TIMEOUT_MS, () => {
-        if (settled) return
-        settled = true
-        try {
-          child.kill('SIGKILL')
-        } catch (error) {
-          log.debug('超时后结束 shell 环境捕获进程失败', { error })
-          // 子进程可能已退出；这里不需要再处理
-        }
-        timers.dispose()
-        reject(
-          new AppError(
-            'SHELL_ENV_TIMEOUT',
-            `登录 shell 抓取环境变量超时（${shell}, ${SHELL_ENV_CAPTURE_TIMEOUT_MS}ms）`
+      const timeout = timers.after(
+        SHELL_ENV_CAPTURE_TIMEOUT_MS,
+        () => {
+          if (settled) return
+          settled = true
+          try {
+            child.kill('SIGKILL')
+          } catch (error) {
+            log.debug('超时后结束 shell 环境捕获进程失败', { error })
+            // 子进程可能已退出；这里不需要再处理
+          }
+          timers.dispose()
+          reject(
+            new AppError(
+              'SHELL_ENV_TIMEOUT',
+              `登录 shell 抓取环境变量超时（${shell}, ${SHELL_ENV_CAPTURE_TIMEOUT_MS}ms）`
+            )
           )
-        )
-      }, { unref: true })
+        },
+        { unref: true }
+      )
 
       child.stdout.on('data', (chunk: Buffer | string) => {
         stdoutChunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))

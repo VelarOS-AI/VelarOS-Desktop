@@ -1,27 +1,20 @@
 import { isEmpty, isFalse, isPresent, optionalWhenLazy } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { Logger } from '@velaros-ai/core/logger'
-import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools'
 import type {
   ApplyResult,
   PreparedPatch,
   PreparedTransaction,
+  ProjectKernel,
   RollbackResult,
-  WorkspaceKernel,
-} from '@velaros-ai/workspace'
-import type { CommandProvider, FileFilterProvider, LoggerProvider } from '@velaros-ai/workspace'
-import {
-  corePlugin,
-  createSecretRedactionProvider,
-  createVelarosWorkspaceBridge,
-  typescriptPlugin,
-  validationPlugin,
-} from '@velaros-ai/workspace'
-import { treeSitterPlugin } from '@velaros-ai/workspace/plugins/tree-sitter'
-import type { VelarosWorkspaceBridge } from '@velaros-ai/workspace/velaros'
-import { installApprovalProvider } from '@velaros-ai/workspace/velaros'
+} from '@velaros-ai/project'
+import type { CommandProvider, FileFilterProvider, LoggerProvider } from '@velaros-ai/project'
+import { createSecretRedactionProvider, typescriptPlugin } from '@velaros-ai/project'
+import type { ProjectSpace } from '@velaros-ai/project/composition'
+import { createProjectSpace, installProjectApprovalProvider } from '@velaros-ai/project/composition'
+import { currentSystemPlatform as platformCompatibility } from '@velaros-ai/system'
 
-import type { SystemWorkspaceFilesChangedEvent } from '@velaros/ipc'
+import type { DesktopProjectFilesChangedEvent } from '@velaros/ipc'
 
 import type { CodeIntelligenceService } from '../../codeIntelligence/Service'
 import type { WorkspacePaths } from '../Paths'
@@ -31,7 +24,7 @@ import type { WorkspaceTransactionPreviewCache } from './PreviewCache'
 
 /** 内核修订计算策略：元数据模式轻量快速，内容模式读取全文做内容哈希。 */
 export type WorkspaceRevisionStrategy = 'metadata' | 'content'
-type NotifyWorkspaceFilesChanged = (event: SystemWorkspaceFilesChangedEvent) => void
+type NotifyWorkspaceFilesChanged = (event: DesktopProjectFilesChangedEvent) => void
 
 /**
  * 工作区内核注册表。
@@ -39,9 +32,9 @@ type NotifyWorkspaceFilesChanged = (event: SystemWorkspaceFilesChangedEvent) => 
  * 每个项目根目录对应一个工作区实例，按需创建并在进程生命周期内缓存。
  * 各供应方在创建时接线；审批和策略通过执行上下文按次注入。
  */
-class WorkspaceKernelRegistry {
-  private readonly bridges = new Map<string, VelarosWorkspaceBridge>()
-  private readonly pending = new Map<string, Promise<VelarosWorkspaceBridge>>()
+class ProjectKernelRegistry {
+  private readonly spaces = new Map<string, ProjectSpace>()
+  private readonly pending = new Map<string, Promise<ProjectSpace>>()
   private readonly newFilesByTransactionId = new Map<string, string[]>()
 
   constructor(
@@ -62,18 +55,18 @@ class WorkspaceKernelRegistry {
    * 返回根路径对应的内核，必要时创建。
    * 同一根路径的并发调用会去重。
    */
-  public async getOrCreate(rootPath: string): Promise<WorkspaceKernel> {
-    const existing = this.bridges.get(rootPath)
-    if (existing) return existing.workspace
+  public async getOrCreate(rootPath: string): Promise<ProjectKernel> {
+    const existing = this.spaces.get(rootPath)
+    if (existing) return existing.kernel
 
     let init = this.pending.get(rootPath)
     if (!init) {
       // 必须用 finally 清理 pending：rejected promise 走 then 回调不触发，
       // 否则下次 retry 会拿到同一份失败的 promise，永远走不出错误状态。
-      init = this.createBridge(rootPath)
-        .then((bridge) => {
-          this.bridges.set(rootPath, bridge)
-          return bridge
+      init = this.createSpace(rootPath)
+        .then((space) => {
+          this.spaces.set(rootPath, space)
+          return space
         })
         .finally(() => {
           this.pending.delete(rootPath)
@@ -81,46 +74,46 @@ class WorkspaceKernelRegistry {
       this.pending.set(rootPath, init)
     }
 
-    return (await init).workspace
+    return (await init).kernel
   }
 
   /**
    * 同步获取；如果内核尚未初始化则抛错。
    * 首次访问请始终调用异步获取方法。
    */
-  public get(rootPath: string): WorkspaceKernel {
-    const bridge = this.bridges.get(rootPath)
-    if (!bridge) {
+  public get(rootPath: string): ProjectKernel {
+    const space = this.spaces.get(rootPath)
+    if (!space) {
       throw new AppError(
         'NOT_FOUND',
-        `WorkspaceKernelRegistry: kernel for "${rootPath}" not yet initialised. ` +
+        `ProjectKernelRegistry: kernel for "${rootPath}" not yet initialised. ` +
           `Call getOrCreate first.`,
         undefined,
         { rootPath }
       )
     }
-    return bridge.workspace
+    return space.kernel
   }
 
   /** 该根路径已经创建过内核时返回真。 */
   public has(rootPath: string): boolean {
-    return this.bridges.has(rootPath)
+    return this.spaces.has(rootPath)
   }
 
-  /** 返回根路径对应的完整桥接对象，包含工作区、智能体工具和外部服务。 */
-  public getBridge(rootPath: string): VelarosWorkspaceBridge | undefined {
-    return this.bridges.get(rootPath)
+  /** 返回根路径对应的 Project 能力组合。 */
+  public getSpace(rootPath: string): ProjectSpace | undefined {
+    return this.spaces.get(rootPath)
   }
 
   // ---------------------------------------------------------------------------
   // 私有：内核创建
   // ---------------------------------------------------------------------------
 
-  private async createBridge(rootPath: string): Promise<VelarosWorkspaceBridge> {
+  private async createSpace(rootPath: string): Promise<ProjectSpace> {
     const log = this.logger.child('kernel', { root: rootPath })
     log.info('Initialising workspace kernel', { rootPath })
 
-    const bridge = await createVelarosWorkspaceBridge({
+    const space = await createProjectSpace({
       root: rootPath,
       corePolicy: {
         // 桌面智能体经常整文件重写，例如创建文件并覆盖。
@@ -143,26 +136,13 @@ class WorkspaceKernelRegistry {
         // 审批与策略按每次执行通过 providers 对象注入（见 WorkspaceExecutionContext），
         // 以便携带当轮 agent 的 abortSignal 与执行 API。
       },
-      plugins: [
-        corePlugin(),
-        typescriptPlugin({ syntaxValidator: true }),
-        validationPlugin({
-          // 校验仅跑 tsc：对 TS/JS 改动信息量最大；ESLint/Prettier 单次事务成本过高，
-          // 需要时可由智能体显式通过 ws_run_command 运行。
-          // tsc 仅作用于 TypeScript/TSX 等扩展，避免在无关变更（Markdown/JSON 等）上浪费。
-          tsc: ['ts', 'tsx', 'mts', 'cts'],
-        }),
-        // 占位适配器：原生绑定提供前不执行实际操作。
-        treeSitterPlugin(),
-        // 真实语言服务供应方可用时再注册对应插件。
-        // lspPlugin({ provider: myLspProvider })
-      ],
+      plugins: [typescriptPlugin({ syntaxValidator: true })],
     })
 
     log.info('Workspace kernel ready', { rootPath })
-    installApprovalProvider(bridge.workspace)
-    this.registerTransactionCacheHooks(bridge.workspace, rootPath, log)
-    return bridge
+    installProjectApprovalProvider(space.kernel)
+    this.registerTransactionCacheHooks(space.kernel, rootPath, log)
+    return space
   }
 
   /**
@@ -170,7 +150,7 @@ class WorkspaceKernelRegistry {
    * 这样工具直链也能让界面还原差异，不再依赖领域服务的写文件路径。
    */
   private registerTransactionCacheHooks(
-    kernel: WorkspaceKernel,
+    kernel: ProjectKernel,
     rootPath: string,
     log: Logger
   ): void {
@@ -229,7 +209,7 @@ class WorkspaceKernelRegistry {
 
     const sessionId = this.resolveCurrentSessionId()?.trim()
     this.notifyWorkspaceFilesChanged({
-      kind: 'velaros.systemWorkspaceFilesChanged',
+      kind: 'velaros.projectFilesChanged',
       rootPath,
       paths: result.changedFiles,
       sessionIds: sessionId ? [sessionId] : [],
@@ -326,4 +306,4 @@ class WorkspaceKernelRegistry {
   }
 }
 
-export { WorkspaceKernelRegistry }
+export { ProjectKernelRegistry }

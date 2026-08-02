@@ -8,45 +8,48 @@ import { KeyedSerialQueue } from '../../storage/core/SerialQueue'
 import { withTempScratchDir } from '../../storage/core/TempScratch'
 import { GitShadowSnapshotEngine } from '../snapshot/GitShadowSnapshotEngine'
 
-import { WorkspaceSandboxGit } from './Git'
-import { type WorkspaceSandboxService } from './Service'
+import { ProjectSandboxGit } from './Git'
+import { type ProjectSandboxService } from './Service'
 import type {
-  WorkspaceSandbox,
-  WorkspaceWritebackConflict,
-  WorkspaceWritebackInput,
-  WorkspaceWritebackResult,
+  ProjectSandbox,
+  ProjectWritebackConflict,
+  ProjectWritebackInput,
+  ProjectWritebackResult,
 } from './Types'
 
-class WorkspaceWritebackCoordinator {
+class ProjectWritebackCoordinator {
   private readonly queues = new KeyedSerialQueue()
 
   constructor(
-    private readonly sandboxService: WorkspaceSandboxService,
+    private readonly sandboxService: ProjectSandboxService,
     private readonly gitEngine: GitShadowSnapshotEngine = new GitShadowSnapshotEngine(),
-    private readonly git: WorkspaceSandboxGit = new WorkspaceSandboxGit()
+    private readonly git: ProjectSandboxGit = new ProjectSandboxGit()
   ) {}
 
-  public async writeBack(input: WorkspaceWritebackInput): Promise<WorkspaceWritebackResult> {
+  public async writeBack(input: ProjectWritebackInput): Promise<ProjectWritebackResult> {
     return this.queues.run(resolve(input.sandbox.sourceRoot), () => this.writeBackNow(input))
   }
 
-  private async writeBackNow(input: WorkspaceWritebackInput): Promise<WorkspaceWritebackResult> {
+  private async writeBackNow(input: ProjectWritebackInput): Promise<ProjectWritebackResult> {
     const sandbox = input.sandbox
     const changes = await this.sandboxService.collectChanges(sandbox)
-    if (!changes.hasChanges) return {
+    if (!changes.hasChanges)
+      return {
         status: 'noop',
         changedPaths: [],
         conflicts: [],
       }
 
     const conflicts = await this.detectConflicts(sandbox, changes.changedPaths)
-    if (!isEmpty(conflicts)) return {
+    if (!isEmpty(conflicts))
+      return {
         status: 'conflict',
         changedPaths: changes.changedPaths,
         conflicts,
       }
 
-    if (!input.verify) return {
+    if (!input.verify)
+      return {
         status: 'verification_failed',
         changedPaths: changes.changedPaths,
         conflicts: [],
@@ -61,7 +64,8 @@ class WorkspaceWritebackCoordinator {
       sandbox,
       changedPaths: changes.changedPaths,
     })
-    if (!verification.passed) return {
+    if (!verification.passed)
+      return {
         status: 'verification_failed',
         changedPaths: changes.changedPaths,
         conflicts: [],
@@ -105,10 +109,10 @@ class WorkspaceWritebackCoordinator {
   }
 
   private async detectConflicts(
-    sandbox: WorkspaceSandbox,
+    sandbox: ProjectSandbox,
     changedPaths: string[]
-  ): Promise<WorkspaceWritebackConflict[]> {
-    const conflicts: WorkspaceWritebackConflict[] = []
+  ): Promise<ProjectWritebackConflict[]> {
+    const conflicts: ProjectWritebackConflict[] = []
 
     for (const path of changedPaths) {
       const baseHash = toNullable(sandbox.baseFingerprint.pathHashes[path])
@@ -140,7 +144,6 @@ class WorkspaceWritebackCoordinator {
       await this.git.run(root, ['apply', '--binary', '--whitespace=nowarn', patchPath])
     })
   }
-
 }
 
-export { WorkspaceWritebackCoordinator }
+export { ProjectWritebackCoordinator }

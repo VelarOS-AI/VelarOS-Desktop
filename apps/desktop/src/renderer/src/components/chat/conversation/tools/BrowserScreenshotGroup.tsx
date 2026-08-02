@@ -1,7 +1,19 @@
 import { memo, type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
 import { CaretRightIcon } from '@phosphor-icons/react'
 import { readStringScalar } from '@utils'
-import { isArray, isBoolean, isEmpty, isFalse, isFiniteNumber, isNumber, isPresent,isRecord, isTrue, Log, optionalWhenLazy } from '@velaros-ai/core'
+import {
+  isArray,
+  isBoolean,
+  isEmpty,
+  isFalse,
+  isFiniteNumber,
+  isNumber,
+  isPresent,
+  isRecord,
+  isTrue,
+  Log,
+  optionalWhenLazy,
+} from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
 import type { ToolCallBlock as ToolCallBlockType } from '@velaros-ai/core/types'
 import { StyleUtils } from '@velaros-ai/ui'
@@ -150,7 +162,8 @@ function getScreenshotDisplayImage(
 ): BrowserScreenshotDisplayImage {
   const modelPath = readString(screenshot.modelImage?.path)
   const modelMediaType = screenshot.modelImage?.mediaType
-  if (displayMode === 'model-debug' && modelPath) return {
+  if (displayMode === 'model-debug' && modelPath)
+    return {
       id: `${screenshot.id}:model:${modelPath}`,
       path: modelPath,
       relativePath: readString(screenshot.modelImage?.relativePath) ?? screenshot.relativePath,
@@ -184,10 +197,8 @@ function readBrowserScreenshotArtifact(
   if (isFalse(artifact.ok)) return null
 
   const diff = isRecord(artifact.diff) ? artifact.diff : null
-  if (
-    options.skipUnchanged &&
-    (isFalse(diff?.changed) || readString(diff?.reason) === 'unchanged')
-  ) return null
+  if (options.skipUnchanged && (isFalse(diff?.changed) || readString(diff?.reason) === 'unchanged'))
+    return null
 
   const path = readString(artifact.path)
   if (!path) return null
@@ -211,12 +222,13 @@ function readBrowserScreenshotArtifact(
 function readBrowserScreenshot(block: ToolCallBlockType): Nullable<BrowserScreenshot> {
   if (!isRecord(block.result)) return null
 
-  if (isRecord(block.result.automaticScreenshot)) return readBrowserScreenshotArtifact(block, block.result.automaticScreenshot, {
+  if (isRecord(block.result.automaticScreenshot))
+    return readBrowserScreenshotArtifact(block, block.result.automaticScreenshot, {
       source: 'automatic',
       skipUnchanged: true,
     })
 
-  if (block.toolName !== 'browser_capture_screenshot') return null
+  if (block.toolName !== 'browser:capture_screenshot') return null
 
   return readBrowserScreenshotArtifact(block, block.result, {
     source: 'manual',
@@ -252,8 +264,10 @@ function BrowserScreenshotCard({
   onOpen,
 }: BrowserScreenshotCardProps): ReactElement {
   const { t } = useI18n()
-  const aspectRatio =
-    optionalWhenLazy((displayImage.width > 0 && displayImage.height > 0), () => `${displayImage.width} / ${displayImage.height}`)
+  const aspectRatio = optionalWhenLazy(
+    displayImage.width > 0 && displayImage.height > 0,
+    () => `${displayImage.width} / ${displayImage.height}`
+  )
   const metaLine = getScreenshotMetaLine(screenshot)
 
   return (
@@ -305,24 +319,21 @@ export const BrowserScreenshotGroup = memo(function BrowserScreenshotGroup({
     [displayMode, screenshots]
   )
   const displayItemsRef = useRef(displayItems)
-  const screenshotSignature = useMemo(
-    () => {
-      let signature = ''
+  const screenshotSignature = useMemo(() => {
+    let signature = ''
 
-      for (const { displayImage } of displayItems) {
-        const itemSignature = [
-          displayImage.id,
-          displayImage.mediaType,
-          displayImage.bytes,
-          displayImage.relativePath,
-        ].join(':')
-        signature = signature ? `${signature}|${itemSignature}` : itemSignature
-      }
+    for (const { displayImage } of displayItems) {
+      const itemSignature = [
+        displayImage.id,
+        displayImage.mediaType,
+        displayImage.bytes,
+        displayImage.relativePath,
+      ].join(':')
+      signature = signature ? `${signature}|${itemSignature}` : itemSignature
+    }
 
-      return signature
-    },
-    [displayItems]
-  )
+    return signature
+  }, [displayItems])
   displayItemsRef.current = displayItems
 
   useEffect(() => {
@@ -435,7 +446,7 @@ export const BrowserScreenshotGroup = memo(function BrowserScreenshotGroup({
         }}
       >
         <span className={styles.toolActivityLabel}>{label}</span>
-        {(displayMode === 'model-debug') && (
+        {displayMode === 'model-debug' && (
           <span className={styles.browserScreenshotDevBadge}>DEV</span>
         )}
         <CaretRightIcon

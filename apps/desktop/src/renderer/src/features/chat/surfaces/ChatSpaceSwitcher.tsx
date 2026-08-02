@@ -23,10 +23,7 @@ import {
   listGatedWorkspaceSpacesByToolScope,
 } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
-import {
-  useRendererPreferences,
-  useSystemConfig,
-} from '@hooks/app/provider/AppConfigProvider'
+import { useAppConfig,useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useWorkspaceSessionControlViewModel } from '@hooks/workspace/useWorkspaceSessionControlViewModel'
 import { OnboardingCloseWorkspaceDockMenusEventName } from '@utils/onboarding/onboardingInteractionEvents'
 import { GameWorkspaceSpace, isGameModActive } from '@/features/game/gameModActivation'
@@ -89,7 +86,7 @@ export function ChatSpaceSwitcher({
   const [menuOpen, setMenuOpen] = useState(false)
   const [openDockMenuSpace, setOpenDockMenuSpace] = useState<Nullable<WorkspaceSpaceKind>>(null)
   const { debugFeaturesEnabled } = useRendererPreferences()
-  const { advancedRuntime } = useSystemConfig()
+  const { advancedRuntime } = useAppConfig()
   const shellIntentPorts = useShellIntentPorts()
   const modShellOverview = useShellModOverview()
   const gameModActive = isGameModActive(modShellOverview)

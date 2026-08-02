@@ -1,7 +1,7 @@
 /**
  * 工作区状态 — 持久化层（renderer localStorage）
  *
- * 只负责：规范化后的 {@link PersistedSessionWorkspace} 读写、与 {@link SystemOverview} 的投影（toPersisted）。
+ * 只负责：规范化后的 {@link PersistedSessionWorkspace} 读写、与 {@link DesktopSpaceOverview} 的投影（toPersisted）。
  * 不涉及主进程 IPC、也不派发 UI 事件；调用方在需要时自行组合 sessionSync / hydration。
  */
 import { readStringScalar } from '@utils'
@@ -21,8 +21,9 @@ import {
   optionalWhen,
   toNullable,
 } from '@velaros-ai/core'
-import type { SystemOverview } from '@velaros-ai/system-tools/contracts'
-import { isProjectWorkspaceRootSource } from '@velaros-ai/workspace/contracts'
+import { isProjectRootSource } from '@velaros-ai/project/contracts'
+
+import type { DesktopSpaceOverview } from '@velaros/ipc'
 
 import { getBrowserSiteKey, normalizeBrowserDisplayUrl } from '@utils/browser/browserAddress.utils'
 import { createLocalStorageJsonStore } from '@utils/storage'
@@ -62,7 +63,7 @@ const persistedWorkspaceMapStore = createLocalStorageJsonStore<
   writeErrorMessage: '工作区快照写入失败',
 })
 
-function normalizeWorkspaceRoots(roots: string[]): string[] {
+function normalizeProjectRoots(roots: string[]): string[] {
   return roots
     .map((root) => root.trim())
     .filter((root, index, allRoots) => !isBlank(root) && allRoots.indexOf(root) === index)
@@ -220,7 +221,7 @@ function loadPersistedWorkspaceMap(): Record<string, PersistedSessionWorkspace> 
       return [
         sessionId,
         {
-          roots: normalizeWorkspaceRoots(isArray(workspace?.roots) ? workspace.roots : []),
+          roots: normalizeProjectRoots(isArray(workspace?.roots) ? workspace.roots : []),
           activeRoot: workspace?.activeRoot?.trim() || null,
           browserSiteUrl,
           browserSiteUrls,
@@ -272,18 +273,18 @@ export function clearPersistedSessionWorkspace(sessionId: string): void {
 }
 
 export function toPersistedSessionWorkspace(
-  overview: SystemOverview,
+  overview: DesktopSpaceOverview,
   previousWorkspace: PersistedSessionWorkspace = EmptyPersistedSessionWorkspace,
   navigationHistory?: LooseOptional<BrowserNavigationHistoryRestore>
 ): PersistedSessionWorkspace {
-  const roots = normalizeWorkspaceRoots(
-    overview.workspaceRoots
-      .filter((root) => isProjectWorkspaceRootSource(root.source))
+  const roots = normalizeProjectRoots(
+    overview.projectRoots
+      .filter((root) => isProjectRootSource(root.source))
       .map((root) => root.path)
   )
   const activeRoot =
-    overview.activeWorkspaceRoot && roots.includes(overview.activeWorkspaceRoot)
-      ? overview.activeWorkspaceRoot
+    overview.activeProjectRoot && roots.includes(overview.activeProjectRoot)
+      ? overview.activeProjectRoot
       : null
 
   const browserNavigationHistoryEntries = navigationHistory
@@ -320,7 +321,7 @@ export function persistSessionWorkspace(
     workspace.browserNavigationHistory
   )
   const normalizedWorkspace = {
-    roots: normalizeWorkspaceRoots(workspace.roots),
+    roots: normalizeProjectRoots(workspace.roots),
     activeRoot: workspace.activeRoot?.trim() || null,
     browserSiteUrl: normalizeBrowserDisplayUrl(workspace.browserSiteUrl) || null,
     browserSiteUrls: normalizeBrowserSiteUrls(workspace.browserSiteUrls),

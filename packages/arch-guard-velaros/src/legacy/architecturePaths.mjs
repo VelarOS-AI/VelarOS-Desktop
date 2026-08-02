@@ -41,12 +41,12 @@ const AGENT_RUNTIME_PROMPT_FEATURES_FILE = resolve(
 const AGENT_RUNTIME_DECOUPLED_PACKAGE_NAMES = new Set([
   '@velaros-ai/browser',
   '@velaros-ai/memory',
-  '@velaros-ai/system-tools',
+  '@velaros-ai/system',
 ])
 const AGENT_RUNTIME_DECOUPLED_PACKAGE_SOURCE_DIRS = [
   'browser/dist/tools',
   'memory/dist',
-  'system-tools/dist',
+  'system/dist',
 ].map((packageDistPath) =>
   resolve(ROOT_DIR, 'node_modules', '@velaros-ai', packageDistPath)
 )

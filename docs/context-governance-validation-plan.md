@@ -24,20 +24,20 @@
 
 ## 2. 机制底账（审计时点）
 
-| 机制族 | 核心实现 | 接线 | LLM 参与 | 关键旋钮（手拍值） | 可用作测量的遥测 |
-|---|---|---|---|---|---|
-| 触发水位 | `useChatContextCompaction.ts`（renderer 监视→IPC） | ✅ | — | 触发=80%，高水位=50% | `contextCompaction.{status,timestamps,error}` |
-| 历史压缩 | `ContextViewCompactionService.ts` + kernel `history/compaction.ts` | ✅ | **语义摘要默认走主模型**，锚点验证拒收回落规则摘要 | 目标=50%，minKeep=2→1→0，passes≤6，摘要≤3200字 | `estimatedBefore/After`、`removedMessages`、`semanticSummaryDiagnostic`（applied/rejected/not_smaller/failed/not_configured）、`debugTrace[]` |
-| 微压缩 | kernel `history/microCompaction.ts`（会话切片内工具结果折叠） | ✅ | —（distill 边界由主模型自声明） | 每切片保 6 条、摘录 400 字 | `compactedCount`、`changedMessages` |
-| 聚合预算 | kernel `history/sanitize.js` | ✅ | — | 总预算 280K 字符、保护近 20 条、浏览器快照每工具留 1 | `HistorySanitize` 日志（truncatedCount/bytesSaved） |
-| 三层截断 | `toolResultSerialization.ts`（model/recall/display 三档） | ✅ | — | model 32K/2K/400 · recall 400K/16K/5000 · display 60K（另见 §4 坑 8） | `__truncated`、分页 `jsonPath+nextOffset` |
-| 蒸馏折叠 | kernel `ContextDistillation.ts` + `distill_context` 工具 | ✅ | **主模型自声明消化边界** | 投影阈值 24K 字符 | 检索索引诊断（召回命中/展开） |
-| 检索句柄 | kernel `ContextRetrievalPlanner.ts` + `recall_context` | ✅ | — | 按会话 JSONL 分片、mtime 失效重建 | 查询 trace（归一 query/top-score/match-reasons） |
-| 注意力路由 | kernel `ContextAttentionRouter.ts`；壳侧 `ContextAttentionReplayWiring.ts` | ✅ | —（机械打分） | replay 保留 24 文件×2MB | **replay JSONL 全量决策**（现存 570 条：skip 8700/inline 5383/retain 360/summarize 35/handle 21 动作分布） |
-| outcome 回学 | `Runtime.ts` outcome observer → execution-spans | ⚠️ **断链** | — | — | 应写 `execution-spans/<sessionId>.jsonl`，目录实测为空 |
-| 转交 | `handoffSuggestion.pure.ts` + `useChatHandoffSuggestion.ts` | ✅ | **辅助模型写简报**（`summarizeSessionForHandoff`，失败回落确定性模板） | 压后压力≥35% + runway 萎缩(×0.75) + 代数≥2；seed TTL 5min | `handoffSuggestion.{runwaySamples,lastCompactionAfterPercent,compactionGenerations}` |
-| 回合上下文 | `turncontext/FanIn.ts` 六源（文档称八源，见坑 6） | ✅ | 记忆召回=嵌入检索+回合开始辅助模型严格筛选（异步注入） | delta 上限 12、锚点心跳 10 轮 | **零遥测**（见坑 6） |
-| 证据账本 | kernel `ContextEvidenceLedger.ts`（置顶证据入压缩视图） | ✅ | — | 内联≤14K/24 条/摘录 900 字 | reconcile 日志 + debugTrace |
+| 机制族       | 核心实现                                                                   | 接线        | LLM 参与                                                               | 关键旋钮（手拍值）                                                    | 可用作测量的遥测                                                                                                                              |
+| ------------ | -------------------------------------------------------------------------- | ----------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 触发水位     | `useChatContextCompaction.ts`（renderer 监视→IPC）                         | ✅          | —                                                                      | 触发=80%，高水位=50%                                                  | `contextCompaction.{status,timestamps,error}`                                                                                                 |
+| 历史压缩     | `ContextViewCompactionService.ts` + kernel `history/compaction.ts`         | ✅          | **语义摘要默认走主模型**，锚点验证拒收回落规则摘要                     | 目标=50%，minKeep=2→1→0，passes≤6，摘要≤3200字                        | `estimatedBefore/After`、`removedMessages`、`semanticSummaryDiagnostic`（applied/rejected/not_smaller/failed/not_configured）、`debugTrace[]` |
+| 微压缩       | kernel `history/microCompaction.ts`（会话切片内工具结果折叠）              | ✅          | —（distill 边界由主模型自声明）                                        | 每切片保 6 条、摘录 400 字                                            | `compactedCount`、`changedMessages`                                                                                                           |
+| 聚合预算     | kernel `history/sanitize.js`                                               | ✅          | —                                                                      | 总预算 280K 字符、保护近 20 条、浏览器快照每工具留 1                  | `HistorySanitize` 日志（truncatedCount/bytesSaved）                                                                                           |
+| 三层截断     | `toolResultSerialization.ts`（model/recall/display 三档）                  | ✅          | —                                                                      | model 32K/2K/400 · recall 400K/16K/5000 · display 60K（另见 §4 坑 8） | `__truncated`、分页 `jsonPath+nextOffset`                                                                                                     |
+| 蒸馏折叠     | kernel `ContextDistillation.ts` + `context:distill` 工具                   | ✅          | **主模型自声明消化边界**                                               | 投影阈值 24K 字符                                                     | 检索索引诊断（召回命中/展开）                                                                                                                 |
+| 检索句柄     | kernel `ContextRetrievalPlanner.ts` + `context:recall`                     | ✅          | —                                                                      | 按会话 JSONL 分片、mtime 失效重建                                     | 查询 trace（归一 query/top-score/match-reasons）                                                                                              |
+| 注意力路由   | kernel `ContextAttentionRouter.ts`；壳侧 `ContextAttentionReplayWiring.ts` | ✅          | —（机械打分）                                                          | replay 保留 24 文件×2MB                                               | **replay JSONL 全量决策**（现存 570 条：skip 8700/inline 5383/retain 360/summarize 35/handle 21 动作分布）                                    |
+| outcome 回学 | `Runtime.ts` outcome observer → execution-spans                            | ⚠️ **断链** | —                                                                      | —                                                                     | 应写 `execution-spans/<sessionId>.jsonl`，目录实测为空                                                                                        |
+| 转交         | `handoffSuggestion.pure.ts` + `useChatHandoffSuggestion.ts`                | ✅          | **辅助模型写简报**（`summarizeSessionForHandoff`，失败回落确定性模板） | 压后压力≥35% + runway 萎缩(×0.75) + 代数≥2；seed TTL 5min             | `handoffSuggestion.{runwaySamples,lastCompactionAfterPercent,compactionGenerations}`                                                          |
+| 回合上下文   | `turncontext/FanIn.ts` 六源（文档称八源，见坑 6）                          | ✅          | 记忆召回=嵌入检索+回合开始辅助模型严格筛选（异步注入）                 | delta 上限 12、锚点心跳 10 轮                                         | **零遥测**（见坑 6）                                                                                                                          |
+| 证据账本     | kernel `ContextEvidenceLedger.ts`（置顶证据入压缩视图）                    | ✅          | —                                                                      | 内联≤14K/24 条/摘录 900 字                                            | reconcile 日志 + debugTrace                                                                                                                   |
 
 LLM 参与总图：**压缩摘要=主模型（默认）→ 候选优化点；转交简报=辅助模型；蒸馏边界=主模型自声明；
 记忆召回=嵌入（工具路径已去 LLM 化）+ 辅助模型回合筛选。** 路由与截断纯机械。
@@ -45,6 +45,7 @@ LLM 参与总图：**压缩摘要=主模型（默认）→ 候选优化点；转
 ## 3. 现有测量能力 vs 缺口
 
 已有（练习场重做后住在 `@velaros-ai/agent-lab` + 本仓 `dev/agent-lab/`，见 [agent-lab.md](./agent-lab.md)）：
+
 - `desktop-context-boundary` 连续旅程：截断诚实 / 召回分页 / 堆料压缩 / 压缩后单针 / 转交布防。
 - 包内 detector 库的异常探测器（compaction-stuck/failed、context-estimate-sanity、tool-retry-loop…），由 `desktop-storage-integrity` 判据在末 leg 消费。
 - 包内 statistics 归约（按 Journey 聚类的配对 bootstrap + attrition/失败分类），取代旧 scoreboard 的本机 diff。
@@ -52,6 +53,7 @@ LLM 参与总图：**压缩摘要=主模型（默认）→ 候选优化点；转
 - get_debug --full 上下文投影 + 全量归档。
 
 缺口（这就是「不知道有没有效」的根源）：
+
 1. **无信息保持率度量**：C4 只有 1 根针；没有多深度多针的保持率曲线。
 2. **压缩指标不进 scoreboard**：before/after/semantic 状态测了但不汇总，无趋势。
 3. **无策略开关面**：语义摘要关不掉（想跑「纯规则 vs 规则+LLM」对照没有旋钮）；路由
@@ -74,14 +76,14 @@ LLM 参与总图：**压缩摘要=主模型（默认）→ 候选优化点；转
 
 ## 5. 度量设计（论文的实验章从这里长出来）
 
-| 指标 | 定义 | 采集 |
-|---|---|---|
-| M1 任务成功率 | journey ground-truth 通过率 | 现有电池 |
-| M2 信息保持率 | 埋 K≥10 根针（不同深度+干扰项），第 N 代压缩后探测精确命中率 → 保持率曲线 | 新电池（扩展 C4） |
-| M3 token 成本 | 每完成单元消耗 tokens（含摘要器调用开销单列） | scoreboard + 摘要器计量 |
-| M4 失真率 | 锚点拒收率 + 编造探针（压缩后让模型引述事实，对 ground truth 判分；统计红线机制复用） | semanticSummaryDiagnostic + 新探针 |
-| M5 延迟 | 压缩墙钟 + 每轮治理开销 | timestamps 已有 |
-| M6 压缩效力 | before→after 削减率、复触发频率（每 N 轮压缩代数） | 已测未汇总 |
+| 指标          | 定义                                                                                  | 采集                               |
+| ------------- | ------------------------------------------------------------------------------------- | ---------------------------------- |
+| M1 任务成功率 | journey ground-truth 通过率                                                           | 现有电池                           |
+| M2 信息保持率 | 埋 K≥10 根针（不同深度+干扰项），第 N 代压缩后探测精确命中率 → 保持率曲线             | 新电池（扩展 C4）                  |
+| M3 token 成本 | 每完成单元消耗 tokens（含摘要器调用开销单列）                                         | scoreboard + 摘要器计量            |
+| M4 失真率     | 锚点拒收率 + 编造探针（压缩后让模型引述事实，对 ground truth 判分；统计红线机制复用） | semanticSummaryDiagnostic + 新探针 |
+| M5 延迟       | 压缩墙钟 + 每轮治理开销                                                               | timestamps 已有                    |
+| M6 压缩效力   | before→after 削减率、复触发频率（每 N 轮压缩代数）                                    | 已测未汇总                         |
 
 ## 6. 路线图
 

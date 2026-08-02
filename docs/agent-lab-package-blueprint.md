@@ -16,19 +16,19 @@
 
 ## 0. 一页判决摘要
 
-| 问题 | 判决 |
-| --- | --- |
-| 包名 | **`@velaros-ai/agent-lab`**（否决 `bench` / `eval` / `harness`，理由见 §1.1） |
-| 它是什么 | 「对 agent **连续旅程**的可复现测量与判决」的 host 中立内核：协议 / 探测器 / 判词与报告 / 统计 / 归档读写 |
-| 它不是什么 | 不是驱动器、不是电池内容、不是产品运行时依赖、不是服务、不是单测框架 |
-| host 无关怎么守 | **驱动器是端口不是实现**：包定义 `LabDriver`，Desktop 实现 `HooksDriver`。四个纯分区零 IO，全包禁网络（机械门） |
-| 核心抽象 | `Journey / Leg / Trial / Job / Detector`——**Journey 是一个 Trial 的内部结构，不是 N 个 Trial**，这是形态铁律的类型表达 |
-| 现有资产 | **重做，不搬家**（产品负责人 2026-08-01 裁决）：能力在包里重新实现，旧件当参考与对照基准；验收后**删掉 `tools/agent-lab/` 整个目录**（含 16 块电池）。52 份历史归档**原地不动**，是对照与趋势的原料 |
-| 多执行体 | `LabDriver.waitSettled` 下沉——**空闲判定是引擎的私有实现，不是 lab 的共享逻辑** |
-| 统计第一版 | 只做三件：**丢弃账（attrition）/ 失败形态分布 / 基线三态**。pass^k、聚类 bootstrap、功效分析全部推迟 |
-| 论文数据 | 四臂已在，数据源仍是 residency 迁移账本（**不新建第二套**）；补 `peakTokens` + 逐 epoch 序列 + cache 四分账 |
-| 生态认证 | 这一版只留三条接缝（Journey 可序列化 / Driver 公开 / 归档形状公开）+ 一条现在就守的纪律（`journeyVersion` bump 门）；注册表与机器人**明确推迟** |
-| 第一版底线 | **重做但不扩范围**（不加新指标、不做对比矩阵、不做论文图表）。验收 = 新实现吃全量语料与**尚未删除的旧实现**逐份比对，**每一处不一致都要进清单并给判决**——没有「大致一致」这个结论。四条验收线全过才删旧目录 |
+| 问题            | 判决                                                                                                                                                                                                        |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 包名            | **`@velaros-ai/agent-lab`**（否决 `bench` / `eval` / `harness`，理由见 §1.1）                                                                                                                               |
+| 它是什么        | 「对 agent **连续旅程**的可复现测量与判决」的 host 中立内核：协议 / 探测器 / 判词与报告 / 统计 / 归档读写                                                                                                   |
+| 它不是什么      | 不是驱动器、不是电池内容、不是产品运行时依赖、不是服务、不是单测框架                                                                                                                                        |
+| host 无关怎么守 | **驱动器是端口不是实现**：包定义 `LabDriver`，Desktop 实现 `HooksDriver`。四个纯分区零 IO，全包禁网络（机械门）                                                                                             |
+| 核心抽象        | `Journey / Leg / Trial / Job / Detector`——**Journey 是一个 Trial 的内部结构，不是 N 个 Trial**，这是形态铁律的类型表达                                                                                      |
+| 现有资产        | **重做，不搬家**（产品负责人 2026-08-01 裁决）：能力在包里重新实现，旧件当参考与对照基准；验收后**删掉 `tools/agent-lab/` 整个目录**（含 16 块电池）。52 份历史归档**原地不动**，是对照与趋势的原料         |
+| 多执行体        | `LabDriver.waitSettled` 下沉——**空闲判定是引擎的私有实现，不是 lab 的共享逻辑**                                                                                                                             |
+| 统计第一版      | 只做三件：**丢弃账（attrition）/ 失败形态分布 / 基线三态**。pass^k、聚类 bootstrap、功效分析全部推迟                                                                                                        |
+| 论文数据        | 四臂已在，数据源仍是 residency 迁移账本（**不新建第二套**）；补 `peakTokens` + 逐 epoch 序列 + cache 四分账                                                                                                 |
+| 生态认证        | 这一版只留三条接缝（Journey 可序列化 / Driver 公开 / 归档形状公开）+ 一条现在就守的纪律（`journeyVersion` bump 门）；注册表与机器人**明确推迟**                                                             |
+| 第一版底线      | **重做但不扩范围**（不加新指标、不做对比矩阵、不做论文图表）。验收 = 新实现吃全量语料与**尚未删除的旧实现**逐份比对，**每一处不一致都要进清单并给判决**——没有「大致一致」这个结论。四条验收线全过才删旧目录 |
 
 ---
 
@@ -38,11 +38,11 @@
 
 三个候选被否决，理由都是 §12 法一的「禁止同名异义」与本仓踩过的**子串误伤**坑：
 
-| 候选 | 否决理由 |
-| --- | --- |
-| `@velaros-ai/bench` | `bench` 是 `workbench` 的子串。本仓有 `workbench-*` 命名数十处、独立仓 VelarOS-Workbench、`workbench-editor` 空间——一次 `grep bench` 或一次批量改名就会误伤。本仓已经因为 `run_command` ⊂ `ws_run_command` 踩过同型的坑 |
-| `@velaros-ai/eval` | 与 `@velaros-ai/workspace/testing` 的 `WorkspaceEval*`（工作区步骤回放器）同名异义；`eval` 本身在 JS 语境里是另一件事 |
-| `@velaros-ai/harness` | 与 `docs/harness/`（AI 接手任务的四步协议）同名异义——同一个词在仓内两个不相干含义，正是法一禁的 |
+| 候选                  | 否决理由                                                                                                                                                                                                             |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@velaros-ai/bench`   | `bench` 是 `workbench` 的子串。本仓有 `workbench-*` 命名数十处、独立仓 VelarOS-Workbench、`workbench-editor` 空间——一次 `grep bench` 或一次批量改名就会误伤。本仓已经因为 `run_command` ⊂ `project:run` 踩过同型的坑 |
+| `@velaros-ai/eval`    | 与 `@velaros-ai/project/testing` 的 `WorkspaceEval*`（工作区步骤回放器）同名异义；`eval` 本身在 JS 语境里是另一件事                                                                                                  |
+| `@velaros-ai/harness` | 与 `docs/harness/`（AI 接手任务的四步协议）同名异义——同一个词在仓内两个不相干含义，正是法一禁的                                                                                                                      |
 
 选 `agent-lab` 的三条理由：① 用户和 CLAUDE.md 已经在用这个词（"跑分/agent-lab"），零重新学习成本；
 ② 概念精确——被测体永远是「一个 agent 在一个宿主里推进任务」，不是模型也不是纯函数；
@@ -69,7 +69,7 @@
 
 1. **不是驱动器**。包里不认识 velar-hooks、Electron、HTTP、SSE、`abort_session`。任何"怎么把命令发给
    被测体"的知识都在 Desktop。
-2. **不是电池内容**。包里不认识 `system` / `project` / `browser` 这些**具体**空间、不认识 `ws_edit`
+2. **不是电池内容**。包里不认识 `system` / `project` / `browser` 这些**具体**空间、不认识 `project:edit`
    这些具体工具名、不认识 velar 的提示词。`SpaceId` 在包里是 `string`（Desktop 侧才是闭集）。
 3. **不是产品运行时依赖**。`apps/desktop/src/**` **禁止** import 它——只有 `tools/agent-lab/**` 与
    CI 脚本能 import。这条做成 arch-guard 检查（§1.5）。理由：测量工具进了产品依赖树，就会有人开始
@@ -81,12 +81,12 @@
 
 ### 1.4 与既有包的关系
 
-| 包 | 关系 | 判决 |
-| --- | --- | --- |
-| `@velaros-ai/agent` | **零依赖，双向禁 import** | 测量者依赖被测者 = 测量口径随被测者演化而漂移，而且把 lab 拽进产品依赖树。**lab 只认磁盘/线上的 JSON 形状，不认 agent 的内存类型**——归档是跨版本、跨进程、跨执行体的，内存类型不是 |
-| `@velaros-ai/core` | 允许依赖（`AppError` / `Nullable` / `ForgivingSchema` 等基础原语） | 它是内核基础层，不认识领域词汇，依赖它不引入耦合 |
-| `kernel-serve` / `kernel-client` | 无关系 | 见 §1.3 第 4 条 |
-| `@velaros-ai/workspace/testing` | **无关系，且要划清** | 那是工作区内部的步骤回放器（`runWorkspaceEval`），与本包同名不同义。立包时在两边注释里互相点名，防止后人合并 |
+| 包                               | 关系                                                               | 判决                                                                                                                                                                               |
+| -------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@velaros-ai/agent`              | **零依赖，双向禁 import**                                          | 测量者依赖被测者 = 测量口径随被测者演化而漂移，而且把 lab 拽进产品依赖树。**lab 只认磁盘/线上的 JSON 形状，不认 agent 的内存类型**——归档是跨版本、跨进程、跨执行体的，内存类型不是 |
+| `@velaros-ai/core`               | 允许依赖（`AppError` / `Nullable` / `ForgivingSchema` 等基础原语） | 它是内核基础层，不认识领域词汇，依赖它不引入耦合                                                                                                                                   |
+| `kernel-serve` / `kernel-client` | 无关系                                                             | 见 §1.3 第 4 条                                                                                                                                                                    |
+| `@velaros-ai/project/testing`    | **无关系，且要划清**                                               | 那是工作区内部的步骤回放器（`runWorkspaceEval`），与本包同名不同义。立包时在两边注释里互相点名，防止后人合并                                                                       |
 
 **为什么 `@velaros-ai/agent` 那条禁令是双向的**：反向（agent import lab）更危险——那会让产品代码里
 长出"为了跑分而存在的分支"，而跑分的第一原则是**被测体不知道自己在被测**。
@@ -110,11 +110,11 @@
 
 三道门（都做进 Platform 自持的 `check:agent-lab-arch`，本仓 arch-guard 加一条反向门）：
 
-| 门 | 判据 |
-| --- | --- |
-| **纯区零 IO** | `/protocol` `/detect` `/report` 三区禁 import 任何 `node:*`（含 `node:fs`）。理由：这三区是「同一份产物 → 同一份结论」铁律的实施域，一旦能读盘就能读到时钟、环境变量、别的文件 |
-| **全包禁网络与子进程** | 全包禁 `fetch` / `node:http(s)` / `node:net` / `node:child_process` / `execFile*` / `spawn*`。`/archive` 是唯一允许 `node:fs` + `node:path` 的分区 |
-| **产品不许消费** | Desktop 侧：`apps/desktop/src/**` 禁 import `@velaros-ai/agent-lab*`（§1.3 第 3 条的机械表达） |
+| 门                     | 判据                                                                                                                                                                           |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **纯区零 IO**          | `/protocol` `/detect` `/report` 三区禁 import 任何 `node:*`（含 `node:fs`）。理由：这三区是「同一份产物 → 同一份结论」铁律的实施域，一旦能读盘就能读到时钟、环境变量、别的文件 |
+| **全包禁网络与子进程** | 全包禁 `fetch` / `node:http(s)` / `node:net` / `node:child_process` / `execFile*` / `spawn*`。`/archive` 是唯一允许 `node:fs` + `node:path` 的分区                             |
+| **产品不许消费**       | Desktop 侧：`apps/desktop/src/**` 禁 import `@velaros-ai/agent-lab*`（§1.3 第 3 条的机械表达）                                                                                 |
 
 **这三道门是本包的身份证明**。没有它们，半年后 lab 里会长出一个"顺手 fetch 一下 hook"的函数，
 然后 host 无关就只剩文档里的一句话。
@@ -161,9 +161,9 @@ interface Journey {
   readonly id: string
   /** 改动**可能影响结果**就必须 bump（机械门，见 §7.3）。不 bump 会让历史账静默对不上。 */
   readonly version: number
-  readonly space: SpaceId              // 包里就是 string；闭集是 Desktop 的事
+  readonly space: SpaceId // 包里就是 string；闭集是 Desktop 的事
   readonly budget: Budget
-  readonly setup: JourneySetup | null  // 声明式前置条件（工作区形态 / 清洁要求 / oracle 锚）
+  readonly setup: JourneySetup | null // 声明式前置条件（工作区形态 / 清洁要求 / oracle 锚）
   readonly legs: readonly Leg[]
 }
 
@@ -171,8 +171,8 @@ interface Journey {
 interface Leg {
   readonly id: string
   readonly prompt: string | ((ctx: LegContext) => string)
-  readonly weight: number              // 不等权：关键里程碑权重高
-  readonly blocking: boolean           // 挂了以后续 leg 还有没有意义（决定提前收尾）
+  readonly weight: number // 不等权：关键里程碑权重高
+  readonly blocking: boolean // 挂了以后续 leg 还有没有意义（决定提前收尾）
   readonly budget: Partial<Budget> | null
   /** oracle 路径的调用数，用作「步骤效率」的分母；null = 该 leg 不测效率 */
   readonly expectMinToolCalls: number | null
@@ -182,7 +182,12 @@ interface Leg {
 type LegOutcome =
   | { readonly kind: 'pass'; readonly credit: 1 }
   | { readonly kind: 'partial'; readonly credit: number; readonly reason: string }
-  | { readonly kind: 'fail'; readonly credit: 0; readonly failureClass: FailureClass; readonly evidence: string }
+  | {
+      readonly kind: 'fail'
+      readonly credit: 0
+      readonly failureClass: FailureClass
+      readonly evidence: string
+    }
   /** 环境坏了，不是 agent 失败：**不进分子也不进分母**，进 drops 账。 */
   | { readonly kind: 'void'; readonly cause: AttritionCause; readonly detail: string }
 
@@ -191,7 +196,7 @@ interface Trial {
   readonly journeyId: string
   readonly journeyVersion: number
   readonly executor: ExecutorId
-  readonly arm: string | null          // 治理实验臂；非实验跑分恒 null
+  readonly arm: string | null // 治理实验臂；非实验跑分恒 null
   readonly replicate: { readonly index: number; readonly ofK: number; readonly groupId: string }
 }
 
@@ -275,19 +280,19 @@ interface JourneySetup {
 
 ### 2.6 插件点清单（哪些是、哪些明确不是）
 
-| 是插件点 | 形态 | 谁来实现 |
-| --- | --- | --- |
-| `LabDriver` | 接口 | Desktop（hooks）/ 将来 engine / 将来外部 |
-| `Detector` | 纯函数 + catalog 条目 | 包内置为主；外部可注册 |
-| `Journey` | 数据 + 一个入口函数 | Desktop 电池；将来 mod 作者 |
-| `VerdictRule` | 纯函数（观测 → 判词） | 包内置为主 |
-| `Metric` / `Reducer` | 纯函数（Trial 集 → 数） | 包内置 |
+| 是插件点             | 形态                    | 谁来实现                                 |
+| -------------------- | ----------------------- | ---------------------------------------- |
+| `LabDriver`          | 接口                    | Desktop（hooks）/ 将来 engine / 将来外部 |
+| `Detector`           | 纯函数 + catalog 条目   | 包内置为主；外部可注册                   |
+| `Journey`            | 数据 + 一个入口函数     | Desktop 电池；将来 mod 作者              |
+| `VerdictRule`        | 纯函数（观测 → 判词）   | 包内置为主                               |
+| `Metric` / `Reducer` | 纯函数（Trial 集 → 数） | 包内置                                   |
 
-| **明确不是**插件点 | 为什么 |
-| --- | --- |
-| 归档形状 | 单一权威源。可扩展（只加字段）但不可替换 |
-| 预算语义 | 各家自定义预算 = 对比矩阵作废 |
-| 相位门 | 探测器可以新增，"什么相位能判什么"是系统性质不是策略 |
+| **明确不是**插件点         | 为什么                                                                                             |
+| -------------------------- | -------------------------------------------------------------------------------------------------- |
+| 归档形状                   | 单一权威源。可扩展（只加字段）但不可替换                                                           |
+| 预算语义                   | 各家自定义预算 = 对比矩阵作废                                                                      |
+| 相位门                     | 探测器可以新增，"什么相位能判什么"是系统性质不是策略                                               |
 | 自包含 HTML 的转义与扫描器 | 现有判决：转义与扫描器**必须同居一份**，否则"每段可见文本都走过同一个转义出口"不再是本地可核的事实 |
 
 ---
@@ -307,24 +312,24 @@ interface JourneySetup {
 
 ### 3.1 逐件表
 
-| 件 | 行数 | 判决 | 理由与注意 |
-| --- | --- | --- | --- |
-| `detectors.mjs` | 491 | **能力进包 `/detect`，重新实现** | 它是本系统最有价值的资产，也是唯一有正确性证明（selfcheck 等价性回放）的部分。重做时**判据默认照抄语义**——每一处故意改动都要进 §8 验收线第 3 条的清单，因为它会让 52 份历史归档在那一维上断档 |
-| `analyze.mjs` | 86 | **能力进包 `/detect`，重新实现** | 与 detectors 同类（纯函数信号抽取）。**§3.3 那个 bug 重做时直接做对**（登记为故意改判据） |
-| `reportModel.mjs` | 704 | **进包 `/report`** | 视图模型 + 17 条判词表 + 数据缺口目录，全纯 |
-| `report.mjs` | 809 | **渲染面进包 `/report`；CLI 留 Desktop** | 转义 + SVG + HTML + 自包含断言必须整体搬（同居判决）；`--all` / `--out` 这类 CLI 参数解析留 Desktop 薄壳 |
-| `manifest.mjs` | 304 | **劈两半** | `runReportView` / 形状兼容 / manifest 类型 → 进包 `/archive`；`gitIdentity`（`execFileSync git`）与 `probeRunEnvironment`（hook 探测）→ **留 Desktop**。这正是 §1.6 禁令的具体落点 |
-| `watchdog.mjs` | 244 | **劈两半** | 阈值判定与「本次等待窗口内的增量」差分（纯）→ 进包 `/detect`；采样节奏、`abort_session` 动作、进程内账本 → 留 Desktop（driver 侧）。**增量差分那条判据必须整体搬走**——它是本批最容易写错、也最容易在真机上灾难化的一条 |
-| `selfcheck.mjs` | 682 | **进包**，语料路径参数化 | 包里带**合成 fixture**（可提交、CI 可跑）；真实语料（246 会话 / 52 归档）仍在 Desktop 本机，用 `--corpus <dir>` 指。**这条是 P0 的验收工具，不是搬完再说的事** |
-| `inspect.mjs` | 232 | **劈两半** | 三个输入面的读取（磁盘会话目录 / `get_debug` / 注册表）是 host 相关 → 留 Desktop，成为 driver 的 `collect()`；汇总与判定已下沉 detectors → 进包 |
-| `scoreboard.mjs` | 184 | **进包 `/archive`**，路径参数化 | 第一版**保留现行行形状**（长表改造是 P4）。历史 `history.jsonl` 老行没有身份字段，与新行只能比数字趋势——这条现状不动 |
-| `client.mjs` | 301 | **留 Desktop**，改造成 `HooksDriver` | 它是驱动面本体：endpoint 发现、Bearer、健康感知重试、`bridge_ping` 自愈、`waitIdle`。全是 host 知识 |
-| `run.mjs` | 245 | **留 Desktop** | 调度 + spawn 电池 + 收尾体检 + 评分卡接线。将来 Job 调度可上移（P4），第一版不动 |
-| `suites.mjs` | 92 | **留 Desktop** | 套件注册表是 host 内容 |
-| `clean.mjs` | 130 | **留 Desktop** | 认识 Electron userData 与本仓会话目录布局 |
-| 16 块电池 | ~1.9 万行 | **按 §2 的 `Journey` 重建（本批最大工作量）** | 它们认识空间名、工具名、velar 提示词——那部分知识要保留；但会话 id / 空间轴 / 工程路径**写死在各自文件里**，没有「按 (空间, 执行体) 建会话」的共享接缝，而那正是 P2 对比矩阵的前置。重做时把这条接缝做出来 |
-| 52 份历史归档 | — | **原地不动，不迁移、不重写、不补字段** | 历史档不修实。改它等于伪造历史 |
-| `runs/` 下的会话目录语料 | — | 留本机，不进包、不提交 | 语料含真实会话内容 |
+| 件                       | 行数      | 判决                                          | 理由与注意                                                                                                                                                                                                             |
+| ------------------------ | --------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `detectors.mjs`          | 491       | **能力进包 `/detect`，重新实现**              | 它是本系统最有价值的资产，也是唯一有正确性证明（selfcheck 等价性回放）的部分。重做时**判据默认照抄语义**——每一处故意改动都要进 §8 验收线第 3 条的清单，因为它会让 52 份历史归档在那一维上断档                          |
+| `analyze.mjs`            | 86        | **能力进包 `/detect`，重新实现**              | 与 detectors 同类（纯函数信号抽取）。**§3.3 那个 bug 重做时直接做对**（登记为故意改判据）                                                                                                                              |
+| `reportModel.mjs`        | 704       | **进包 `/report`**                            | 视图模型 + 17 条判词表 + 数据缺口目录，全纯                                                                                                                                                                            |
+| `report.mjs`             | 809       | **渲染面进包 `/report`；CLI 留 Desktop**      | 转义 + SVG + HTML + 自包含断言必须整体搬（同居判决）；`--all` / `--out` 这类 CLI 参数解析留 Desktop 薄壳                                                                                                               |
+| `manifest.mjs`           | 304       | **劈两半**                                    | `runReportView` / 形状兼容 / manifest 类型 → 进包 `/archive`；`gitIdentity`（`execFileSync git`）与 `probeRunEnvironment`（hook 探测）→ **留 Desktop**。这正是 §1.6 禁令的具体落点                                     |
+| `watchdog.mjs`           | 244       | **劈两半**                                    | 阈值判定与「本次等待窗口内的增量」差分（纯）→ 进包 `/detect`；采样节奏、`abort_session` 动作、进程内账本 → 留 Desktop（driver 侧）。**增量差分那条判据必须整体搬走**——它是本批最容易写错、也最容易在真机上灾难化的一条 |
+| `selfcheck.mjs`          | 682       | **进包**，语料路径参数化                      | 包里带**合成 fixture**（可提交、CI 可跑）；真实语料（246 会话 / 52 归档）仍在 Desktop 本机，用 `--corpus <dir>` 指。**这条是 P0 的验收工具，不是搬完再说的事**                                                         |
+| `inspect.mjs`            | 232       | **劈两半**                                    | 三个输入面的读取（磁盘会话目录 / `get_debug` / 注册表）是 host 相关 → 留 Desktop，成为 driver 的 `collect()`；汇总与判定已下沉 detectors → 进包                                                                        |
+| `scoreboard.mjs`         | 184       | **进包 `/archive`**，路径参数化               | 第一版**保留现行行形状**（长表改造是 P4）。历史 `history.jsonl` 老行没有身份字段，与新行只能比数字趋势——这条现状不动                                                                                                   |
+| `client.mjs`             | 301       | **留 Desktop**，改造成 `HooksDriver`          | 它是驱动面本体：endpoint 发现、Bearer、健康感知重试、`bridge_ping` 自愈、`waitIdle`。全是 host 知识                                                                                                                    |
+| `run.mjs`                | 245       | **留 Desktop**                                | 调度 + spawn 电池 + 收尾体检 + 评分卡接线。将来 Job 调度可上移（P4），第一版不动                                                                                                                                       |
+| `suites.mjs`             | 92        | **留 Desktop**                                | 套件注册表是 host 内容                                                                                                                                                                                                 |
+| `clean.mjs`              | 130       | **留 Desktop**                                | 认识 Electron userData 与本仓会话目录布局                                                                                                                                                                              |
+| 16 块电池                | ~1.9 万行 | **按 §2 的 `Journey` 重建（本批最大工作量）** | 它们认识空间名、工具名、velar 提示词——那部分知识要保留；但会话 id / 空间轴 / 工程路径**写死在各自文件里**，没有「按 (空间, 执行体) 建会话」的共享接缝，而那正是 P2 对比矩阵的前置。重做时把这条接缝做出来              |
+| 52 份历史归档            | —         | **原地不动，不迁移、不重写、不补字段**        | 历史档不修实。改它等于伪造历史                                                                                                                                                                                         |
+| `runs/` 下的会话目录语料 | —         | 留本机，不进包、不提交                        | 语料含真实会话内容                                                                                                                                                                                                     |
 
 ### 3.2 历史归档兼容：v3 只加不改
 
@@ -340,11 +345,11 @@ v0 纯数组）。判决三条：
 
 ```ts
 interface RunArchive {
-  readonly manifest: RunManifest              // v2 原样 + 三格新增（§5.2 / §6.2）
-  readonly rounds: readonly RoundRecord[]     // 名字不改：历史兼容优先于命名洁癖
-  readonly drops: DropsManifest | null        // 新增
-  readonly usage: UsageAccount | null         // 新增：input/output/cacheRead/cacheWrite/reasoning
-  readonly context: ContextAccount | null     // 新增：peakTokens + 逐 epoch 序列
+  readonly manifest: RunManifest // v2 原样 + 三格新增（§5.2 / §6.2）
+  readonly rounds: readonly RoundRecord[] // 名字不改：历史兼容优先于命名洁癖
+  readonly drops: DropsManifest | null // 新增
+  readonly usage: UsageAccount | null // 新增：input/output/cacheRead/cacheWrite/reasoning
+  readonly context: ContextAccount | null // 新增：peakTokens + 逐 epoch 序列
   // …电池自有字段（governance / findings / inspections …）原样保留
 }
 ```
@@ -371,9 +376,9 @@ interface RunArchive {
 
 ```ts
 interface LabDriver {
-  readonly id: ExecutorId                     // 'velar' | 'codex' | 'claude-code' | string
+  readonly id: ExecutorId // 'velar' | 'codex' | 'claude-code' | string
   capabilities(): Promise<DriverCapabilities>
-  identity(): Promise<ExecutorIdentity>       // cliVersion / provider / model / contextWindow
+  identity(): Promise<ExecutorIdentity> // cliVersion / provider / model / contextWindow
   /** **按 (空间, 执行体) 建会话**——这就是现在缺的共享接缝：会话 id 与空间轴不再写死在电池脚本里 */
   openSession(spec: SessionSpec): Promise<SessionHandle>
   send(handle: SessionHandle, text: string): Promise<void>
@@ -412,12 +417,12 @@ type SettleOutcome =
 
 开工顺序上，engine driver 的**第一件事是核实**，不是实现：
 
-| 投影 | 要核实的 |
-| --- | --- |
-| `get_runtime_status` | engine 会话的 `running` / `hasPendingConfirmation` / `hasPendingInput` 是否真实反映协调器状态 |
-| `get_transcript` | assistant 标识栅栏是否成立（现有 `waitIdle` 的完成证据靠它） |
-| `get_debug` | 内核轮投影对 engine 会话有没有内容（工具调用与参数是同参重试判据的命脉） |
-| `resolve_confirmation` | 引擎原生审批能不能经这条路放行（§17 裁决五：不可恢复时 fail-closed，禁伪装可批） |
+| 投影                   | 要核实的                                                                                      |
+| ---------------------- | --------------------------------------------------------------------------------------------- |
+| `get_runtime_status`   | engine 会话的 `running` / `hasPendingConfirmation` / `hasPendingInput` 是否真实反映协调器状态 |
+| `get_transcript`       | assistant 标识栅栏是否成立（现有 `waitIdle` 的完成证据靠它）                                  |
+| `get_debug`            | 内核轮投影对 engine 会话有没有内容（工具调用与参数是同参重试判据的命脉）                      |
+| `resolve_confirmation` | 引擎原生审批能不能经这条路放行（§17 裁决五：不可恢复时 fail-closed，禁伪装可批）              |
 
 核实结果**写成 `DriverCapabilities` 的声明**，拿不到的面显式标 `'none'`，探测器据此把该面记进
 `Observation.unobserved`：
@@ -475,17 +480,21 @@ interface DriverCapabilities {
 
 ```ts
 type AttritionCause =
-  | 'provider-error'      // 5xx / 限流 → 不算 agent 失败
-  | 'feature-gated'       // 内测门拒（FEATURE_GATED）
-  | 'driver-unavailable'  // app 没跑 / hook 桥断 / 重启窗口
-  | 'harness-error'       // lab 自身炸了
+  | 'provider-error' // 5xx / 限流 → 不算 agent 失败
+  | 'feature-gated' // 内测门拒（FEATURE_GATED）
+  | 'driver-unavailable' // app 没跑 / hook 桥断 / 重启窗口
+  | 'harness-error' // lab 自身炸了
   | 'watchdog-abort'
   | 'budget-exhausted'
   | 'operator-abort'
 
 interface DropsManifest {
   readonly counts: Readonly<Record<AttritionCause, number>>
-  readonly entries: readonly { readonly legId: string; readonly cause: AttritionCause; readonly detail: string }[]
+  readonly entries: readonly {
+    readonly legId: string
+    readonly cause: AttritionCause
+    readonly detail: string
+  }[]
   /** 分母口径的显式声明：哪些 cause 进分母、哪些不进。**不许隐式。** */
   readonly denominatorPolicy: Readonly<Record<AttritionCause, 'counted' | 'excluded'>>
 }
@@ -501,13 +510,13 @@ LLM judge 归类，与人工一致率 κ≈0.77–0.84；**我们的 19 个探�
 
 失败类闭集（v1 提案，12 类五组，**闭集不是开放枚举**）：
 
-| 组 | 类 | 对应的既有探测器 / 真实 bug |
-| --- | --- | --- |
-| 打转 | `loop.tool-retry` / `loop.toolmap-read` / `loop.turn-density` | 三个 loop 探测器 |
-| 卡死 | `stall.streaming-block` / `stall.running-tool` / `stall.orphan-tool` | 三个 stall 探测器 + 会话锁死史 |
-| 契约 | `contract.placeholder-leak` / `contract.protocol-leak` / `contract.empty-answer` | 三个泄漏/空答探测器 |
-| 上下文 | `context.estimate-insane` / `context.truncation` / `context.recall-miss` | 估算异常 + 截断 + 召回未命中 |
-| 未分类 | `unclassified` | **它本身是红旗**：报告必须单列并计数，未分类比例上升 = 闭集该扩了 |
+| 组     | 类                                                                               | 对应的既有探测器 / 真实 bug                                       |
+| ------ | -------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| 打转   | `loop.tool-retry` / `loop.toolmap-read` / `loop.turn-density`                    | 三个 loop 探测器                                                  |
+| 卡死   | `stall.streaming-block` / `stall.running-tool` / `stall.orphan-tool`             | 三个 stall 探测器 + 会话锁死史                                    |
+| 契约   | `contract.placeholder-leak` / `contract.protocol-leak` / `contract.empty-answer` | 三个泄漏/空答探测器                                               |
+| 上下文 | `context.estimate-insane` / `context.truncation` / `context.recall-miss`         | 估算异常 + 截断 + 召回未命中                                      |
+| 未分类 | `unclassified`                                                                   | **它本身是红旗**：报告必须单列并计数，未分类比例上升 = 闭集该扩了 |
 
 `unclassified` 这一格是刻意的——本仓已经有「闭集第六例」类型的欠账，开放枚举会让新失败静默消失。
 
@@ -518,7 +527,7 @@ LLM judge 归类，与人工一致率 κ≈0.77–0.84；**我们的 19 个探�
 ```ts
 type BaselineVerdict =
   | { readonly kind: 'green' }
-  | { readonly kind: 'regression'; readonly added: readonly FindingKey[] }         // 基线外新增 → 红
+  | { readonly kind: 'regression'; readonly added: readonly FindingKey[] } // 基线外新增 → 红
   | { readonly kind: 'stale-baseline'; readonly disappeared: readonly FindingKey[] } // 基线内消失 → **也红**
 ```
 
@@ -529,13 +538,13 @@ type BaselineVerdict =
 
 ### 5.3 后面留什么
 
-| 期 | 做什么 | 前置 |
-| --- | --- | --- |
-| P2 | **配对差 + 聚类标准误**（cluster = Trial）。比较两个执行体时对**同一条旅程做差**，不拿两边总体通过率相减 | 对比矩阵要用它；不做聚类会把 CI 算窄、把噪声当回归。**cluster 必须是 Trial 不是 leg** |
-| P2 | **自适应重复采样**：只对判定落在临界区的旅程重跑，不全量 K 倍 | 全量 K=5 是 4 小时 |
-| P3 | **pass^k（k=3）只用于致命形态**：会话 brick / watchdog 掐断 / 零调用失败。这几类的"偶发"与"稳定"是两回事 | — |
-| P3 | **中位难度筛选**：只保留历史通过率落在 [0.30, 0.70] 的旅程进"区分度门"，恒过的降级 smoke、恒挂的进 backlog | `history.jsonl` 已有历史通过率，数据现成。可望砍掉近半跑分时长而保住排序 |
-| 不做 | 功效分析定 n | 旅程数由"产品有几个空间、几条真实路径"决定，不是可自由采样的题库。这条公式只用来**自我限制**（n 不够时报告里必须写"本矩阵不足以判定 X 与 Y 的差异"），不用来规划 |
+| 期   | 做什么                                                                                                     | 前置                                                                                                                                                             |
+| ---- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P2   | **配对差 + 聚类标准误**（cluster = Trial）。比较两个执行体时对**同一条旅程做差**，不拿两边总体通过率相减   | 对比矩阵要用它；不做聚类会把 CI 算窄、把噪声当回归。**cluster 必须是 Trial 不是 leg**                                                                            |
+| P2   | **自适应重复采样**：只对判定落在临界区的旅程重跑，不全量 K 倍                                              | 全量 K=5 是 4 小时                                                                                                                                               |
+| P3   | **pass^k（k=3）只用于致命形态**：会话 brick / watchdog 掐断 / 零调用失败。这几类的"偶发"与"稳定"是两回事   | —                                                                                                                                                                |
+| P3   | **中位难度筛选**：只保留历史通过率落在 [0.30, 0.70] 的旅程进"区分度门"，恒过的降级 smoke、恒挂的进 backlog | `history.jsonl` 已有历史通过率，数据现成。可望砍掉近半跑分时长而保住排序                                                                                         |
+| 不做 | 功效分析定 n                                                                                               | 旅程数由"产品有几个空间、几条真实路径"决定，不是可自由采样的题库。这条公式只用来**自我限制**（n 不够时报告里必须写"本矩阵不足以判定 X 与 Y 的差异"），不用来规划 |
 
 ---
 
@@ -560,7 +569,7 @@ type BaselineVerdict =
 interface ContextAccount {
   /** ACON 口径：全过程**各步中遇到的最大**投影长度。比 total tokens 更能反映窗口压力。现在没有。 */
   readonly peakTokens: number | null
-  readonly windowLimit: number | null        // 治理窗口 min(模型窗口, cap 200K)
+  readonly windowLimit: number | null // 治理窗口 min(模型窗口, cap 200K)
   /** **逐 epoch 序列**，不是均值。现在只落了 avgEpochSavingPercent，画不出衰减曲线。 */
   readonly epochs: readonly EpochRecord[]
 }
@@ -577,20 +586,22 @@ interface EpochRecord {
 }
 
 interface UsageAccount {
-  readonly input: number; readonly output: number
-  readonly cacheRead: number; readonly cacheWrite: number   // ← 必须分开
+  readonly input: number
+  readonly output: number
+  readonly cacheRead: number
+  readonly cacheWrite: number // ← 必须分开
   readonly reasoning: number
 }
 ```
 
 ### 6.3 四张图（这就是 v2 §六⑤ 欠账的规格）
 
-| 图 | 口径 |
-| --- | --- |
-| **成本-完成 Pareto** | x = 峰值 token（或每正确单位成本），y = 旅程完成度；每条臂一条线。**报告首屏**。这样"某臂更省"就从一句话变成"在 X 预算以下 A 占优，超过 X 才被 B 反超" |
-| **压缩账（本文的核心图）** | x = 第 i 次 epoch，双 y：柱=名义收益 / 柱=**净收益** / 线=epoch 间隔 |
-| **约束存活** | x = 累计 epoch 数，y1 = 针保持率（已有 `needleRetentionPercent` / `needleByDepth`），y2 = fault 率 |
-| **失败形态臂间差** | 两条失败向量逐类作差（配对差，§5.3） |
+| 图                         | 口径                                                                                                                                                   |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **成本-完成 Pareto**       | x = 峰值 token（或每正确单位成本），y = 旅程完成度；每条臂一条线。**报告首屏**。这样"某臂更省"就从一句话变成"在 X 预算以下 A 占优，超过 X 才被 B 反超" |
+| **压缩账（本文的核心图）** | x = 第 i 次 epoch，双 y：柱=名义收益 / 柱=**净收益** / 线=epoch 间隔                                                                                   |
+| **约束存活**               | x = 累计 epoch 数，y1 = 针保持率（已有 `needleRetentionPercent` / `needleByDepth`），y2 = fault 率                                                     |
+| **失败形态臂间差**         | 两条失败向量逐类作差（配对差，§5.3）                                                                                                                   |
 
 ### 6.4 一条待验证的原创口径（明确标为假说）
 
@@ -681,7 +692,7 @@ CTRF 与 OTel GenAI 导出器。
 
 1. 立 `@velaros-ai/agent-lab` 包（四分区 + package.json + 三道 host 门 + 中文 README，走 Platform intake）。
 2. 按 §2 的抽象**重新实现**：`Journey / Leg / Trial / Job / Budget / LabDriver / SettleOutcome /
-   Finding / DetectorCapabilities`。**不是把 .mjs 翻译成 .ts**——旧实现是脚本堆，形态本来就是要换掉的。
+Finding / DetectorCapabilities`。**不是把 .mjs 翻译成 .ts**——旧实现是脚本堆，形态本来就是要换掉的。
 3. 探测器、判词、报告渲染、归档读写、看门狗差分，全部**重写**为包内 TS。
    旧代码是**参考与对照基准**，不是搬迁源。
 4. `HooksDriver` 作为第一个 `LabDriver` 实现：HTTP 驱动本身与 host 无关，
@@ -745,28 +756,28 @@ engine driver 的**能力核实**（§4.3）→ `DriverCapabilities` 声明 → 
 > **这一节和采纳清单一样重要。** 下面每条都是调研里看到、且看起来很有道理的做法——写下否决理由，
 > 是为了防止下一个人（包括未来的我）把它们又搬回来。
 
-| # | 否决什么 | 为什么 |
-| --- | --- | --- |
-| 1 | **每任务一个 Docker 容器 / 每次重建初态**（Harbor / Cybench / MLE-bench / SkillsBench 的地基） | 被测体不同。他们测"模型+脚手架在干净沙箱里的能力"；我们测"一个长时间运行的宿主"。我们最贵的那类 bug（会话锁死、陈旧 chunk、压缩后漂移、并发丢答案）**只在长跑实例上出现**，重建初态恰好把它们抹掉。替代物 = OSWorld 的**分层声明式初态**（config / post-config），我们的对等物是 `JourneySetup.hygiene` + `clean.mjs` 升格成前置条件 |
-| 2 | **LLM-as-judge 进回归门** | 破「同一份磁盘产物 → 同一份结论」铁律，门会变成掷骰子。业界给 judge 的准入线是 κ≥0.8 且需人类双标注校准集（数百例），我们没有这个预算。**judge 只允许进报告的失败分型，且必须像 τ²-bench 那样自标 experimental、不进默认判据集** |
-| 3 | **pass@k**（"多试一次算过"） | 有状态真机、真实副作用落磁盘。重跑不是"再抽一个候选答案"，是"再改一次用户的磁盘"。运维上真正关心的是单次成功率 |
-| 4 | **全量 pass^k / K 倍重复采样** | friction 一轮 45 分钟，K=5 = 4 小时。只对**致命形态**与**临界区旅程**做自适应重复（§5.3） |
-| 5 | **劫持模型请求做统一计费**（Inspect `sandbox_agent_bridge` 那套） | BYOK + 跨执行体对比。劫持会把 codex 变成"用 codex 壳跑你的模型"，对比当场失去意义 |
-| 6 | **现在对齐 OTel GenAI 语义约定** | 截至 2026-07 该约定连一个 Stable 属性都没有、名字还会变；且我们最有价值的信息（工具副作用落盘、空间轴、确认卡、epoch 事件）在它里面**没有归属**，硬套只会丢信息。做**只出不进的导出器**（P5），不做内核对齐 |
-| 7 | **Gym / OpenEnv / CUBE 的 `step()/reset()` 接口** | 被测体是有持久化用户数据的单实例桌面应用，不可 `reset()`。强行套只会造一层假抽象。且 OpenEnv 官方自标 experimental、CUBE 是立场论文 |
-| 8 | **ACF / AIUC-1 / "NIST Agent Test Suite" 认证标准** | 来源是疑似 SEO 站点、无一级来源交叉验证；且关注点是对外合规与身份，不是"mod 在 VelarOS 里能不能工作"。替代物 = SkillsBench 式对照实验（`无 mod / 有 mod` 两条件 + 归一化增益），那才是"这个 mod 值不值得装"的量化答案 |
-| 9 | **字符串判据**（exact_match / must_include / url_match） | 我们的判据对象是"一段连续旅程里工具副作用是否真的落到磁盘"，不是"最后一句话说了什么"。业界已知事故：τ-bench 空回复过关高估 38%、"列举所有答案"再赚 40%、WebArena 的 judge 接受空回复——全是"字符串判据 + 长程任务"的固有病 |
-| 10 | **Parquet + DuckDB 结果层** | 给一条 TS/`.mjs` 工具链引重依赖。结构上该抄的是"结果层与转录层分离、结果层可查询"，JS 侧等价物 = 扁平 NDJSON 长表（P4） |
-| 11 | **pass-rate 阈值门**（promptfoo 式"通过率低于 95% 就红"） | 对噪声敏感、对进步不宽容的反面教材。用基线三态（§5.2 ③） |
-| 12 | **把 16 块电池改写成声明式 / 拆成散装单测** | 形态铁律（用户 2026-07-17 裁定，scenarios 层已退役）+ 第一版不许让跑分停摆。声明式只对**新**电池强制（P4） |
-| 13 | **迁移 52 份历史归档到新形状** | 历史档不修实——那是当时的事实。`runReportView` 继续兼容三形状，v3 只加不改 |
-| 14 | **新建第二套上下文治理账本** | 单源判决。数据源永远是 residency 迁移账本，lab 只做投影与渲染 |
-| 15 | **把 lab 做成 `kernel-serve` 的常驻端点** | 它不是运行时能力，不常驻、不监听端口。将来要暴露端点是 `serve-host` 侧 adapter 的事 |
-| 16 | **功效分析定 n / 凑几百条旅程** | 旅程数由"产品有几个空间、几条真实路径"决定，不是可自由采样的题库。公式只当**否决器**用（n 不够时报告必须声明"不足以判定"），不当规划器 |
-| 17 | **包名 `bench` / `eval` / `harness`** | 子串误伤 / 同名异义，见 §1.1 |
-| 18 | **搬迁批里"顺手改进"探测器判据** | selfcheck 是**等价性**回放，改判据 = 毁掉唯一的正确性证明。改判据必须单独立批、单独验收 |
-| 19 | **把"没数据"渲染成 0 / 判成"没问题"** | 本系统最容易犯、代价最大的错。既有判决（`data-value="null"` ⇔ 显示 `—`，缺面必须有"没有这项数据"块）扩到全部新指标，engine driver 的 `unobserved` 声明是同一条原则 |
-| 20 | **把 `unclassified` 失败悄悄归进最近的一类** | 未分类比例是"闭集该扩了"的信号。归并掉等于把信号删了 |
+| #   | 否决什么                                                                                       | 为什么                                                                                                                                                                                                                                                                                                                               |
+| --- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | **每任务一个 Docker 容器 / 每次重建初态**（Harbor / Cybench / MLE-bench / SkillsBench 的地基） | 被测体不同。他们测"模型+脚手架在干净沙箱里的能力"；我们测"一个长时间运行的宿主"。我们最贵的那类 bug（会话锁死、陈旧 chunk、压缩后漂移、并发丢答案）**只在长跑实例上出现**，重建初态恰好把它们抹掉。替代物 = OSWorld 的**分层声明式初态**（config / post-config），我们的对等物是 `JourneySetup.hygiene` + `clean.mjs` 升格成前置条件 |
+| 2   | **LLM-as-judge 进回归门**                                                                      | 破「同一份磁盘产物 → 同一份结论」铁律，门会变成掷骰子。业界给 judge 的准入线是 κ≥0.8 且需人类双标注校准集（数百例），我们没有这个预算。**judge 只允许进报告的失败分型，且必须像 τ²-bench 那样自标 experimental、不进默认判据集**                                                                                                     |
+| 3   | **pass@k**（"多试一次算过"）                                                                   | 有状态真机、真实副作用落磁盘。重跑不是"再抽一个候选答案"，是"再改一次用户的磁盘"。运维上真正关心的是单次成功率                                                                                                                                                                                                                       |
+| 4   | **全量 pass^k / K 倍重复采样**                                                                 | friction 一轮 45 分钟，K=5 = 4 小时。只对**致命形态**与**临界区旅程**做自适应重复（§5.3）                                                                                                                                                                                                                                            |
+| 5   | **劫持模型请求做统一计费**（Inspect `sandbox_agent_bridge` 那套）                              | BYOK + 跨执行体对比。劫持会把 codex 变成"用 codex 壳跑你的模型"，对比当场失去意义                                                                                                                                                                                                                                                    |
+| 6   | **现在对齐 OTel GenAI 语义约定**                                                               | 截至 2026-07 该约定连一个 Stable 属性都没有、名字还会变；且我们最有价值的信息（工具副作用落盘、空间轴、确认卡、epoch 事件）在它里面**没有归属**，硬套只会丢信息。做**只出不进的导出器**（P5），不做内核对齐                                                                                                                          |
+| 7   | **Gym / OpenEnv / CUBE 的 `step()/reset()` 接口**                                              | 被测体是有持久化用户数据的单实例桌面应用，不可 `reset()`。强行套只会造一层假抽象。且 OpenEnv 官方自标 experimental、CUBE 是立场论文                                                                                                                                                                                                  |
+| 8   | **ACF / AIUC-1 / "NIST Agent Test Suite" 认证标准**                                            | 来源是疑似 SEO 站点、无一级来源交叉验证；且关注点是对外合规与身份，不是"mod 在 VelarOS 里能不能工作"。替代物 = SkillsBench 式对照实验（`无 mod / 有 mod` 两条件 + 归一化增益），那才是"这个 mod 值不值得装"的量化答案                                                                                                                |
+| 9   | **字符串判据**（exact_match / must_include / url_match）                                       | 我们的判据对象是"一段连续旅程里工具副作用是否真的落到磁盘"，不是"最后一句话说了什么"。业界已知事故：τ-bench 空回复过关高估 38%、"列举所有答案"再赚 40%、WebArena 的 judge 接受空回复——全是"字符串判据 + 长程任务"的固有病                                                                                                            |
+| 10  | **Parquet + DuckDB 结果层**                                                                    | 给一条 TS/`.mjs` 工具链引重依赖。结构上该抄的是"结果层与转录层分离、结果层可查询"，JS 侧等价物 = 扁平 NDJSON 长表（P4）                                                                                                                                                                                                              |
+| 11  | **pass-rate 阈值门**（promptfoo 式"通过率低于 95% 就红"）                                      | 对噪声敏感、对进步不宽容的反面教材。用基线三态（§5.2 ③）                                                                                                                                                                                                                                                                             |
+| 12  | **把 16 块电池改写成声明式 / 拆成散装单测**                                                    | 形态铁律（用户 2026-07-17 裁定，scenarios 层已退役）+ 第一版不许让跑分停摆。声明式只对**新**电池强制（P4）                                                                                                                                                                                                                           |
+| 13  | **迁移 52 份历史归档到新形状**                                                                 | 历史档不修实——那是当时的事实。`runReportView` 继续兼容三形状，v3 只加不改                                                                                                                                                                                                                                                            |
+| 14  | **新建第二套上下文治理账本**                                                                   | 单源判决。数据源永远是 residency 迁移账本，lab 只做投影与渲染                                                                                                                                                                                                                                                                        |
+| 15  | **把 lab 做成 `kernel-serve` 的常驻端点**                                                      | 它不是运行时能力，不常驻、不监听端口。将来要暴露端点是 `serve-host` 侧 adapter 的事                                                                                                                                                                                                                                                  |
+| 16  | **功效分析定 n / 凑几百条旅程**                                                                | 旅程数由"产品有几个空间、几条真实路径"决定，不是可自由采样的题库。公式只当**否决器**用（n 不够时报告必须声明"不足以判定"），不当规划器                                                                                                                                                                                               |
+| 17  | **包名 `bench` / `eval` / `harness`**                                                          | 子串误伤 / 同名异义，见 §1.1                                                                                                                                                                                                                                                                                                         |
+| 18  | **搬迁批里"顺手改进"探测器判据**                                                               | selfcheck 是**等价性**回放，改判据 = 毁掉唯一的正确性证明。改判据必须单独立批、单独验收                                                                                                                                                                                                                                              |
+| 19  | **把"没数据"渲染成 0 / 判成"没问题"**                                                          | 本系统最容易犯、代价最大的错。既有判决（`data-value="null"` ⇔ 显示 `—`，缺面必须有"没有这项数据"块）扩到全部新指标，engine driver 的 `unobserved` 声明是同一条原则                                                                                                                                                                   |
+| 20  | **把 `unclassified` 失败悄悄归进最近的一类**                                                   | 未分类比例是"闭集该扩了"的信号。归并掉等于把信号删了                                                                                                                                                                                                                                                                                 |
 
 ---
 
@@ -779,6 +790,7 @@ engine driver 的**能力核实**（§4.3）→ `DriverCapabilities` 声明 → 
 
    **推翻本文初稿的 P0「纯搬家」判决。**新形态见 §8：在包里按本文 §2 的抽象**重新实现**，
    完成并验收后**删除 `tools/agent-lab/` 整个目录**。既有实现在删除之前保留，只作**对照基准**用。
+
 3. **`netYield` 假说**（§6.4）——先出数据再谈改产品，不在数据之前动 handoff 阈值。维持原判断。
 
 ---

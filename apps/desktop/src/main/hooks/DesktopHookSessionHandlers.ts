@@ -35,10 +35,7 @@ import {
   settleHookWindowFrame,
 } from './DesktopHookWindowRouting'
 import { velarHookBridgePing } from './VelarHookBridgeReady'
-import type {
-  VelarHookCommandAdapters,
-  VelarHookSendTargetInput,
-} from './VelarHookCommandGateway'
+import type { VelarHookCommandAdapters, VelarHookSendTargetInput } from './VelarHookCommandGateway'
 import type { VelarHookRuntime } from './VelarHookRuntime'
 
 /** `compact_session` 回传多少条历史 epoch 摘要（B3 只需要近况，全量在迁移事件 JSONL 里）。 */
@@ -443,8 +440,7 @@ function createDesktopHookSessionAdapters(
         target: {
           sessionId,
           browserScopeId: toOptional(browserScopeId),
-          title:
-            normalizeHookText(command.title) ?? `Browser ${browserScopeId ?? sessionId}`,
+          title: normalizeHookText(command.title) ?? `Browser ${browserScopeId ?? sessionId}`,
           locale: command.locale === 'en-US' ? 'en-US' : 'zh-CN',
         },
         ownerWindow,
@@ -454,7 +450,11 @@ function createDesktopHookSessionAdapters(
       // 「窗口在、永远不出帧」（默认 webview 模式）。那句终态文案只渲染在预览窗内部，而预览窗
       // **不可能被 hook 截图**（目标窗口判定显式排除 browser-preview），所以 headless 除了这里
       // 没有第二个地方能知道自己等的是不是一个不可能出现的帧。
-      return { opened: true, ...windowState, frameSource: chatService.describeBrowserPreviewFrameSource() }
+      return {
+        opened: true,
+        ...windowState,
+        frameSource: chatService.describeBrowserPreviewFrameSource(),
+      }
     },
     getStatus: async (command) => ({
       snapshot: velarHookRuntime.listEvents({
@@ -567,7 +567,7 @@ function createDesktopHookSessionAdapters(
         schedule: command.schedule,
         // 缺席就**交给服务层按绑定参数反推**，不在这里回落 system：以前这里一律回落，于是
         // `schedule-create --workspace-root <dir>`（不带 --space）建出来的是一条带项目根的
-        // system 任务——工具档按 system 发，模型手上没有一个 ws_* 工具。
+        // System 任务——工具档按 System 发，模型手上不会出现 Project Mod 工具。
         space: parseOptionalWorkspaceSpaceKind(command.space, 'hook.create_scheduled_task.space'),
         workspaceRoot: toOptional(normalizeHookText(command.workspaceRoot)),
         browserUrl: toNullable(normalizeHookText(command.browserUrl)),
@@ -585,7 +585,7 @@ function createDesktopHookSessionAdapters(
       //
       // v1 这里要把事件发给 renderer 再由 React 跑压缩循环——治理住在渲染层的那条路已下线，
       // 现在账本与治理器都在 main，绕窗口一圈只会引入一个"窗口没就绪就压不了"的假失败。
-      // 语义与模型调 distill_context 一致：请求开一次 epoch，反空转/尾保护/达标即停一条不减。
+      // 语义与模型调 context:distill 一致：请求开一次 epoch，反空转/尾保护/达标即停一条不减。
       const sessionId = command.sessionId.trim()
       authorization.assertCurrent()
       const report = await Promise.resolve(contextGovernanceSessions.requestEpoch(sessionId))

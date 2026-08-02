@@ -1,10 +1,10 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { isObject, isString,Log } from '@velaros-ai/core'
+import { isObject, isString, Log } from '@velaros-ai/core'
 import type { TurnContextAppendHub } from '@velaros-ai/core/utils/TurnContextLedger'
 
-import type { SystemWorkspaceFilesChangedEvent } from '@velaros/ipc'
+import type { DesktopProjectFilesChangedEvent } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
 
 import type { WorkspaceRuntime } from '../bootstrap/RuntimeTypes'
@@ -14,6 +14,8 @@ import { typedIpc } from '../ipc/TypedIpc'
 import { storagePathService } from '../storage/core/PathService'
 
 import { readWorkspacePackageJson } from './domain/ProjectMetadata'
+import { ProjectDiscoveryService } from './project/ProjectDiscovery'
+import { ProjectDiscoveryStore } from './project/ProjectDiscoveryStore'
 import { WorkspaceSnapshotService } from './snapshot/WorkspaceSnapshotService'
 import { CommandHelper } from './storage/commands/Helpers'
 import { CommandRunner } from './storage/commands/Runner'
@@ -23,40 +25,36 @@ import { GitParser } from './storage/git/Parser'
 import { GitStore } from './storage/git/Store'
 import { WorkspaceCollaborationCoordinator } from './collaboration'
 import {
+  ProjectKernelRegistry,
+  ProjectVerificationService,
   WorkspaceAgentSignalsCoordinator,
   WorkspaceDomainService,
-  WorkspaceKernelRegistry,
   WorkspaceRootService,
   WorkspaceTransactionPreviewCache,
-  WorkspaceVerificationService,
 } from './domain'
 import { WorkspacePaths } from './Paths'
-import {
-  WorkspaceSandboxService,
-  WorkspaceWritebackCoordinator,
-} from './sandbox'
+import { ProjectSandboxService, ProjectWritebackCoordinator } from './sandbox'
 
 const log = Log.tag('createWorkspaceRuntime')
 
 interface CreateWorkspaceRuntimeOptions {
-  onWorkspaceFilesChanged?: (event: SystemWorkspaceFilesChangedEvent) => void
+  onProjectFilesChanged?: (event: DesktopProjectFilesChangedEvent) => void
   /** 环境回合上下文可见写入广播总线（每宿主一个实例，由 composition 注入）。 */
   turnContextAppendHub?: TurnContextAppendHub
 }
 
-type WorkspaceFilesChangedEventPayload = Omit<SystemWorkspaceFilesChangedEvent, 'kind'>
+type WorkspaceFilesChangedEventPayload = Omit<DesktopProjectFilesChangedEvent, 'kind'>
 
 function normalizePackageScripts(value: unknown): Record<string, string> {
   if (!isObject(value)) return {}
 
   return Object.fromEntries(
-    Object.entries(value)
-      .filter((entry): entry is [string, string] => isString(entry[1]))
+    Object.entries(value).filter((entry): entry is [string, string] => isString(entry[1]))
   )
 }
 
-function emitWorkspaceFilesChanged(event: SystemWorkspaceFilesChangedEvent): void {
-  typedIpc.renderer.broadcast(IpcChannel.System_WorkspaceFilesChanged, event)
+function emitWorkspaceFilesChanged(event: DesktopProjectFilesChangedEvent): void {
+  typedIpc.renderer.broadcast(IpcChannel.Project_FilesChanged, event)
 }
 
 /**
@@ -72,11 +70,11 @@ function emitWorkspaceFilesChanged(event: SystemWorkspaceFilesChangedEvent): voi
  * 工作区领域服务是暴露内核、版本控制和命令能力的轻量门面。
  */
 function createWorkspaceRuntime(
-  configStore?: ConfigStore,
+  configStore: ConfigStore,
   options: CreateWorkspaceRuntimeOptions = {}
 ): WorkspaceRuntime {
   const workspaceRootService = new WorkspaceRootService({
-    getBrowserSearchEngine: () => configStore?.store.system.browser.searchEngine ?? 'google',
+    getBrowserSearchEngine: () => configStore.store.browser.searchEngine,
   })
   const workspaceCollaborationCoordinator = new WorkspaceCollaborationCoordinator()
   const workspacePaths = new WorkspacePaths(workspaceRootService)
@@ -89,7 +87,7 @@ function createWorkspaceRuntime(
     commandHelper,
     workspacePaths,
     commandVerification,
-    workspaceCollaborationCoordinator,
+    workspaceCollaborationCoordinator
   )
   const gitStore = new GitStore(gitParser, workspacePaths)
 
@@ -101,16 +99,16 @@ function createWorkspaceRuntime(
   )
 
   const notifyWorkspaceFilesChanged = (event: WorkspaceFilesChangedEventPayload): void => {
-    const changeEvent: SystemWorkspaceFilesChangedEvent = {
-      kind: 'velaros.systemWorkspaceFilesChanged',
+    const changeEvent: DesktopProjectFilesChangedEvent = {
+      kind: 'velaros.projectFilesChanged',
       ...event,
       source: event.source ?? 'filesystem-watch',
     }
-    options.onWorkspaceFilesChanged?.(changeEvent)
+    options.onProjectFilesChanged?.(changeEvent)
     emitWorkspaceFilesChanged(changeEvent)
   }
 
-  const workspaceKernelRegistry = new WorkspaceKernelRegistry(
+  const workspaceKernelRegistry = new ProjectKernelRegistry(
     workspacePaths,
     commandRunner,
     log,
@@ -125,13 +123,13 @@ function createWorkspaceRuntime(
     () => workspaceRootService.getCurrentAgentSurfaceId() === 'workbench-ai'
   )
 
-  const workspaceVerificationService = new WorkspaceVerificationService(
+  const workspaceVerificationService = new ProjectVerificationService(
     commandRunner,
     async () => {
       // 通过内核懒检测项目脚本，内核会按需创建。
       try {
         const kernel = await workspaceKernelRegistry.getOrCreate(
-          workspaceRootService.getExecutionRootPath(),
+          workspaceRootService.getExecutionRootPath()
         )
         const pkg = await readWorkspacePackageJson(
           kernel,
@@ -140,26 +138,25 @@ function createWorkspaceRuntime(
         )
         return normalizePackageScripts(pkg?.scripts)
       } catch (error) {
-        log.debug('workspace package script detection failed', { error: String(error) })
+        log.debug('project package script detection failed', { error: String(error) })
         return {}
       }
     },
     async () => {
       // 按 lock 文件探测包管理器；未探测到时回落 null → 验证命令用 `npm run`。
       const rootPath = workspaceRootService.getExecutionRootPath()
-      if (existsSync(join(rootPath, 'bun.lock')) || existsSync(join(rootPath, 'bun.lockb'))) return 'bun'
+      if (existsSync(join(rootPath, 'bun.lock')) || existsSync(join(rootPath, 'bun.lockb')))
+        return 'bun'
       if (existsSync(join(rootPath, 'pnpm-lock.yaml'))) return 'pnpm'
       if (existsSync(join(rootPath, 'yarn.lock'))) return 'yarn'
       if (existsSync(join(rootPath, 'package-lock.json'))) return 'npm'
       return null
-    },
+    }
   )
 
   const workspaceSnapshotService = new WorkspaceSnapshotService()
-  const workspaceSandboxService = new WorkspaceSandboxService()
-  const workspaceWritebackCoordinator = new WorkspaceWritebackCoordinator(
-    workspaceSandboxService
-  )
+  const workspaceSandboxService = new ProjectSandboxService()
+  const workspaceWritebackCoordinator = new ProjectWritebackCoordinator(workspaceSandboxService)
   const workspaceDomainService = new WorkspaceDomainService(
     commandRunner,
     gitStore,
@@ -178,9 +175,15 @@ function createWorkspaceRuntime(
     async () => undefined,
     notifyWorkspaceFilesChanged,
     workspaceCollaborationCoordinator,
-    options.turnContextAppendHub,
+    options.turnContextAppendHub
   )
   workspaceAgentSignals.start()
+  const projectDiscoveryService = new ProjectDiscoveryService(
+    workspaceRootService,
+    workspaceDomainService,
+    new ProjectDiscoveryStore(),
+    configStore
+  )
 
   return {
     workspaceRootService,
@@ -190,6 +193,7 @@ function createWorkspaceRuntime(
     workspaceCollaborationCoordinator,
     workspaceSandboxService,
     workspaceWritebackCoordinator,
+    projectDiscoveryService,
   }
 }
 

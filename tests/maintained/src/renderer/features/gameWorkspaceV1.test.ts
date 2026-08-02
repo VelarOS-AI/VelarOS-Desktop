@@ -2,14 +2,12 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
 import { ToolRenderRegistry } from '@velaros-ai/ui/conversation'
+import { GameToolNames } from '@velaros-ai/game/contracts'
 
 import { WorkspaceSpaceKind } from '../../../../../apps/desktop/src/shared/capabilities/DesktopCapabilityScopes'
 import { resolveChatSpaceSwitcherItems } from '../../../../../apps/desktop/src/renderer/src/features/chat/surfaces/chatSpaceSwitcherModel'
 import { isGameModActive } from '../../../../../apps/desktop/src/renderer/src/features/game/gameModActivation'
-import {
-  GameToolNames,
-  syncGameToolCardRegistrations,
-} from '../../../../../apps/desktop/src/renderer/src/features/game/gameToolCardChannel'
+import { syncGameToolCardRegistrations } from '../../../../../apps/desktop/src/renderer/src/features/game/gameToolCardChannel'
 
 const BaseWorkspace = {
   activeBrowserSiteContext: null,
@@ -18,7 +16,7 @@ const BaseWorkspace = {
   isBrowserStartPageActive: false,
   isMutating: false,
   isSystemWorkspaceActive: true,
-  workspaceRoots: [],
+  projectRoots: [],
 }
 
 void describe('game workspace V1 renderer gates', () => {

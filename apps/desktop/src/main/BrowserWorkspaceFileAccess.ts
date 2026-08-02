@@ -14,12 +14,12 @@ import { getRelativePathInsideRoot } from '@velaros-ai/browser/core'
 import { isNotNull, isNull, isObject } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type {
-  WorkspaceFileEntry,
-  WorkspaceListOptions,
-  WorkspaceReadFileResult,
-  WorkspaceWriteFileOptions,
-  WorkspaceWriteFileResult,
-} from '@velaros-ai/workspace'
+  ProjectFileEntry,
+  ProjectListOptions,
+  ProjectReadFileResult,
+  ProjectWriteFileOptions,
+  ProjectWriteFileResult,
+} from '@velaros-ai/project'
 
 const DefaultListLimit = 200
 const DefaultListMaxDepth = 4
@@ -68,7 +68,7 @@ class BrowserWorkspaceFileAccess {
     this.workspaceRoot = resolve(workspaceRoot)
   }
 
-  public async listFiles(options: WorkspaceListOptions = {}): Promise<WorkspaceFileEntry[]> {
+  public async listFiles(options: ProjectListOptions = {}): Promise<ProjectFileEntry[]> {
     const target = await this.resolveExistingPath(options.path ?? '.')
     const targetStats = await stat(target.path).catch((error: any) => {
       if (isMissingFileError(error)) return null
@@ -89,7 +89,7 @@ class BrowserWorkspaceFileAccess {
       MaxListDepth,
       recursive ? DefaultListMaxDepth : 1
     )
-    const entries: WorkspaceFileEntry[] = []
+    const entries: ProjectFileEntry[] = []
 
     const visit = async (directory: string, depth: number): Promise<void> => {
       if (entries.length >= limit) return
@@ -131,7 +131,7 @@ class BrowserWorkspaceFileAccess {
     startLine?: number,
     endLine?: number,
     maxChars?: number
-  ): Promise<WorkspaceReadFileResult> {
+  ): Promise<ProjectReadFileResult> {
     const target = await this.resolveExistingPath(path)
     const fileStats = await stat(target.path).catch((error: any) => {
       throw new AppError('NOT_FOUND', '找不到浏览器工作区文件。', error, { path })
@@ -181,7 +181,7 @@ class BrowserWorkspaceFileAccess {
     startLine?: number,
     endLine?: number,
     maxChars?: number
-  ): Promise<WorkspaceReadFileResult> {
+  ): Promise<ProjectReadFileResult> {
     if (!isAbsolute(path)) return this.readFile(path, startLine, endLine, maxChars)
 
     const root = await this.ensureRoot()
@@ -208,8 +208,8 @@ class BrowserWorkspaceFileAccess {
   public async writeBinaryFile(
     path: string,
     content: Buffer,
-    options?: WorkspaceWriteFileOptions
-  ): Promise<WorkspaceWriteFileResult> {
+    options?: ProjectWriteFileOptions
+  ): Promise<ProjectWriteFileResult> {
     const target = await this.resolveWritablePath(path)
     const existing = await lstat(target.path).catch((error: any) => {
       if (isMissingFileError(error)) return null
@@ -233,8 +233,8 @@ class BrowserWorkspaceFileAccess {
   public async writeFile(
     path: string,
     content: string,
-    options?: WorkspaceWriteFileOptions
-  ): Promise<WorkspaceWriteFileResult> {
+    options?: ProjectWriteFileOptions
+  ): Promise<ProjectWriteFileResult> {
     const target = await this.resolveWritablePath(path)
     const existing = await readFile(target.path, 'utf8').catch((error: any) => {
       if (isMissingFileError(error)) return null

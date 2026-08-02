@@ -1,7 +1,7 @@
 import { electronApp, is } from '@electron-toolkit/utils'
 import { isNonBlankString, isObject, Log } from '@velaros-ai/core'
 import type { ProviderScriptRegistry } from '@velaros-ai/model/node'
-import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools'
+import { currentSystemPlatform as platformCompatibility } from '@velaros-ai/system'
 import { app, session, shell } from 'electron'
 
 import { IpcChannel } from '@velaros/ipc'

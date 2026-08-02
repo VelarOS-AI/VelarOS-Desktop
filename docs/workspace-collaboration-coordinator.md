@@ -7,7 +7,7 @@
 - Track active actors: main/sub agents, Workbench mutations, workspace commands, Git UI actions, and future system/external writers.
 - Guard mutable resources with leases:
   - `path-write` for known file or directory writes.
-  - `workspace-mutate` for broad or unknown workspace mutations.
+  - `project-mutate` for broad or unknown workspace mutations.
   - `git-index` for stage, unstage, commit, and discard-style index operations.
   - `git-head` for branch movement, pull, checkout, switch, and reset-like HEAD movement.
   - `git-history` for history-rewriting or remote-overwriting operations.
@@ -17,7 +17,7 @@
 ## Current Integration Points
 
 - `WorkspaceAgentSignalsCoordinator` adds `workspaceCollaborationHint` to each agent turn.
-- `SubAgentDispatcher` registers edit/verify workers and holds a central `workspace-mutate` lease through isolated sandbox writeback.
+- `SubAgentDispatcher` registers edit/verify workers and holds a central `project-mutate` lease through isolated sandbox writeback.
 - `WorkspaceGitService` gates Git UI mutations before entering Git status, branch, commit, or remote logic.
 - `CommandRunner` classifies workspace shell commands before spawning and gates Git branch/history/index mutations.
 - `WorkbenchFileOperationService` gates save/create/rename/move/delete operations with `path-write` leases.

@@ -30,10 +30,7 @@ import type {
 import type { ChatStreamBridge } from './StreamBridge'
 
 export type EngineExecutionBinding = NonNullable<ChatFolderRegistryEntry['executionBinding']>
-export type EngineStreamBridge = Pick<
-  ChatStreamBridge,
-  'handleEvent' | 'handleExecutionState'
->
+export type EngineStreamBridge = Pick<ChatStreamBridge, 'handleEvent' | 'handleExecutionState'>
 type EngineStreamBridgeFactory = (
   window: BrowserWindow,
   sourceSessionId: string
@@ -69,7 +66,7 @@ export async function convergeDisabledEngineRuntime(
  * 确认卡文案的兜底语言。
  *
  * 只在「这条会话从没跑过一轮就来问挂起审批」时用到（headless 探针、重启后的孤儿轮）。与
- * `SystemService` 的同类缺省一致，不另立第二个缺省。
+ * `DesktopSpaceService` 的同类缺省一致，不另立第二个缺省。
  */
 const DefaultEngineLocale: AppLocale = 'zh-CN'
 
@@ -131,8 +128,7 @@ export class EngineExecutionCoordinator {
       locale: AppLocale
     }
   ): Promise<void> {
-    if (!this.isEnabled())
-      throw new AppError('UNAVAILABLE', '外部 Agent 引擎当前未启用。')
+    if (!this.isEnabled()) throw new AppError('UNAVAILABLE', '外部 Agent 引擎当前未启用。')
     if (this.activeRuns.has(input.sessionId))
       throw new AppError('CONFLICT', '该引擎会话已有一轮在执行。')
 
@@ -192,9 +188,7 @@ export class EngineExecutionCoordinator {
     }
   }
 
-  public async resolveConfirmation(
-    payload: ExecutionResolveConfirmationRequest
-  ): Promise<void> {
+  public async resolveConfirmation(payload: ExecutionResolveConfirmationRequest): Promise<void> {
     const pending = await this.service.listPendingApprovals(payload.sessionId)
     if (pending.length !== 1)
       throw new AppError(
@@ -244,8 +238,7 @@ export class EngineExecutionCoordinator {
     backgroundJobs: number
   }> {
     const active = this.activeRuns.get(sessionId)
-    const hasPendingConfirmation =
-      (await this.service.listPendingApprovals(sessionId)).length > 0
+    const hasPendingConfirmation = (await this.service.listPendingApprovals(sessionId)).length > 0
     const running = !!active || this.service.isRunning(sessionId)
     const cancelRequested = !!active?.abortController.signal.aborted
     return {
@@ -279,13 +272,9 @@ export class EngineExecutionCoordinator {
       run.abortController.abort()
     }
     // 一条方言的 cancel 失败不能阻断其他会话收尾；abort signal 仍会推动各自生成器退出。
-    await Promise.allSettled(
-      [...sessionIds].map((sessionId) => this.service.cancel(sessionId))
-    )
+    await Promise.allSettled([...sessionIds].map((sessionId) => this.service.cancel(sessionId)))
     await Promise.allSettled(runs.map(([, run]) => run.promise))
-    await Promise.allSettled(
-      [...sessionIds].map((sessionId) => this.service.release(sessionId))
-    )
+    await Promise.allSettled([...sessionIds].map((sessionId) => this.service.release(sessionId)))
     // 展示语言随会话一起收场：门再打开时会由下一次发送重新写入。
     for (const sessionId of sessionIds) this.localesBySession.delete(sessionId)
   }
@@ -402,11 +391,7 @@ export class EngineExecutionCoordinator {
     }
   }
 
-  private bridgeItem(
-    bridge: EngineStreamBridge,
-    sessionId: string,
-    item: EngineStreamItem
-  ): void {
+  private bridgeItem(bridge: EngineStreamBridge, sessionId: string, item: EngineStreamItem): void {
     if (!('type' in item)) {
       bridge.handleExecutionState(
         ChatRuntimeEvents.awaitingConfirmation(
@@ -455,12 +440,12 @@ export class EngineExecutionCoordinator {
     return this.localesBySession.get(sessionId) ?? DefaultEngineLocale
   }
 
-  private requireStreamBridge(
-    window: BrowserWindow,
-    sourceSessionId: string
-  ): EngineStreamBridge {
+  private requireStreamBridge(window: BrowserWindow, sourceSessionId: string): EngineStreamBridge {
     if (!this.createStreamBridge)
-      throw new AppError('INVARIANT', 'EngineExecutionCoordinator 缺少 chat stream bridge factory。')
+      throw new AppError(
+        'INVARIANT',
+        'EngineExecutionCoordinator 缺少 chat stream bridge factory。'
+      )
     return this.createStreamBridge(window, sourceSessionId)
   }
 }

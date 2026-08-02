@@ -13,7 +13,7 @@ import type {
   ModShellSlotPropsById,
 } from '@velaros/ipc'
 
-import { GoalDockCard, WorkspaceAutoApprovalNoticeCard } from '@components/business/session'
+import { GoalDockCard, ProjectAutoApprovalNoticeCard } from '@components/business/session'
 import { MessageFileChangeSummary } from '@components/chat/conversation/files/MessageFileChangeSummary'
 import { AskUserCarousel } from '@components/chat/conversation/tools/AskUserCarousel'
 import { BrowserScreenshotGroup } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
@@ -192,9 +192,9 @@ export const desktopConversationRenderSlots: ConversationRenderSlots = {
           />
         )
       }
-      case 'workspace-auto-approval':
+      case 'project-auto-approval':
         return (
-          <WorkspaceAutoApprovalNoticeCard notice={content.notice} onDismiss={content.onDismiss} />
+          <ProjectAutoApprovalNoticeCard notice={content.notice} onDismiss={content.onDismiss} />
         )
       case 'preflight-action':
         return (

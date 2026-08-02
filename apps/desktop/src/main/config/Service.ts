@@ -2,7 +2,13 @@ import { isBlank, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ChatProviderId, ModelProviderCollection } from '@velaros-ai/model'
 
-import type { ModSettingsValuesByMod, ModSettingValue, SystemConfig } from '@velaros/ipc'
+import type {
+  DesktopBrowserConfig,
+  DesktopProjectConfig,
+  ModSettingsValuesByMod,
+  ModSettingValue,
+  SystemConfig,
+} from '@velaros/ipc'
 import type { ChatConfig } from '@velaros/ipc'
 import { type AppConfigMap, ConfigKey, type ConfigKeyValue } from '@velaros/ipc'
 
@@ -42,6 +48,18 @@ class ConfigService {
         this.systemConfig = value as SystemConfig
       },
     },
+    [ConfigKey.PROJECT]: {
+      get: () => this.projectConfig,
+      set: (value) => {
+        this.projectConfig = value as DesktopProjectConfig
+      },
+    },
+    [ConfigKey.BROWSER]: {
+      get: () => this.browserConfig,
+      set: (value) => {
+        this.browserConfig = value as DesktopBrowserConfig
+      },
+    },
   }
 
   constructor(
@@ -50,8 +68,8 @@ class ConfigService {
     options: ConfigServiceOptions = {}
   ) {
     this.isProviderScriptAvailable =
-      options.isProviderScriptAvailable
-      ?? ((provider) => this.modelProviders.listPresets().some((preset) => preset.id === provider))
+      options.isProviderScriptAvailable ??
+      ((provider) => this.modelProviders.listPresets().some((preset) => preset.id === provider))
     this.synchronizeProviderScriptAvailability()
   }
 
@@ -82,6 +100,22 @@ class ConfigService {
         this.log.error('system config listener failed', { error })
       })
     }
+  }
+
+  get projectConfig(): DesktopProjectConfig {
+    return this.configStore.store.project
+  }
+
+  set projectConfig(config: DesktopProjectConfig) {
+    this.writeStore({ ...this.configStore.store, project: config })
+  }
+
+  get browserConfig(): DesktopBrowserConfig {
+    return this.configStore.store.browser
+  }
+
+  set browserConfig(config: DesktopBrowserConfig) {
+    this.writeStore({ ...this.configStore.store, browser: config })
   }
 
   public onSystemConfigChanged(
@@ -137,10 +171,7 @@ class ConfigService {
    */
   public selectChatProviderDefault(provider: ChatProviderId, model?: string): void {
     const manifest = this.modelProviders.requireOperationalManifest(provider)
-    if (
-      manifest.adapterKind === 'provider-script' &&
-      !this.isProviderScriptAvailable(provider)
-    ) {
+    if (manifest.adapterKind === 'provider-script' && !this.isProviderScriptAvailable(provider)) {
       throw new AppError('UNAVAILABLE', `${manifest.label} provider script 尚未就绪。`)
     }
 
@@ -263,31 +294,33 @@ class ConfigService {
     )
     let providerRuntimeConfigsChanged =
       currentByProvider.size !== store.system.providerRuntimeConfigs.length
-    const providerRuntimeConfigs = this.modelProviders.normalizeRuntimeConfigs([]).map((fallback) => {
-      const current = currentByProvider.get(fallback.provider)
-      const runtimeConfig = current
-        ? { ...fallback, ...current, providerScript: fallback.providerScript }
-        : fallback
-      if (!current || current.providerScript !== fallback.providerScript) {
+    const providerRuntimeConfigs = this.modelProviders
+      .normalizeRuntimeConfigs([])
+      .map((fallback) => {
+        const current = currentByProvider.get(fallback.provider)
+        const runtimeConfig = current
+          ? { ...fallback, ...current, providerScript: fallback.providerScript }
+          : fallback
+        if (!current || current.providerScript !== fallback.providerScript) {
+          providerRuntimeConfigsChanged = true
+        }
+        const manifest = this.modelProviders.requireOperationalManifest(runtimeConfig.provider)
+        if (manifest.adapterKind !== 'provider-script') return runtimeConfig
+
+        let available = false
+        try {
+          available = this.isProviderScriptAvailable(runtimeConfig.provider)
+        } catch (error) {
+          this.log.warn('provider script availability check failed', {
+            provider: runtimeConfig.provider,
+            error: AppError.getMessage(error),
+          })
+        }
+        if (runtimeConfig.enabled === available) return runtimeConfig
+
         providerRuntimeConfigsChanged = true
-      }
-      const manifest = this.modelProviders.requireOperationalManifest(runtimeConfig.provider)
-      if (manifest.adapterKind !== 'provider-script') return runtimeConfig
-
-      let available = false
-      try {
-        available = this.isProviderScriptAvailable(runtimeConfig.provider)
-      } catch (error) {
-        this.log.warn('provider script availability check failed', {
-          provider: runtimeConfig.provider,
-          error: AppError.getMessage(error),
-        })
-      }
-      if (runtimeConfig.enabled === available) return runtimeConfig
-
-      providerRuntimeConfigsChanged = true
-      return { ...runtimeConfig, enabled: available }
-    })
+        return { ...runtimeConfig, enabled: available }
+      })
 
     // 不因插件 provider 未就绪就重置用户选择：provider-script（AirJelly 等插件注入）
     // 的可用性依赖插件异步加载/解锁，而本自愈在启动时同步先行——此刻 provider 还没

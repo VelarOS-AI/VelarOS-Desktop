@@ -8,11 +8,11 @@ import { resolveBrowserSearchOrNavigationInput } from '@velaros-ai/browser/core'
 import { isEmpty, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { AgentSurfaceId } from '@velaros-ai/core/types'
-import { type WorkspaceRootEntry, WorkspaceRootSource } from '@velaros-ai/workspace'
+import { type ProjectRootEntry, ProjectRootSource } from '@velaros-ai/project'
 import {
-  getRelativePathInsideWorkspaceRoot as getRelativePathInsideRoot,
-  isPathInsideWorkspaceRoot as isPathInsideRoot,
-} from '@velaros-ai/workspace'
+  getRelativePathInsideProjectRoot as getRelativePathInsideRoot,
+  isPathInsideProjectRoot as isPathInsideRoot,
+} from '@velaros-ai/project'
 
 import { storagePathService } from '../../storage/core/PathService'
 
@@ -71,11 +71,11 @@ interface WorkspaceRootAddOptions {
   activate?: boolean
 }
 
-interface WorkspaceRootsChangedEvent {
+interface ProjectRootsChangedEvent {
   sessionIds: string[]
 }
 
-type WorkspaceRootsListener = (event: WorkspaceRootsChangedEvent) => void
+type ProjectRootsListener = (event: ProjectRootsChangedEvent) => void
 
 type WorkspaceRootKind = 'project' | 'system' | 'browser' | 'sandbox' | 'detached'
 type WorkspaceRootResolutionSource =
@@ -118,7 +118,7 @@ class WorkspaceRootService {
   /** 所有会话的工作区状态。 */
   private readonly sessionStates = new Map<string, WorkspaceSessionState>()
   /** 根目录集合变化时通知（例如启动/刷新 FS watcher）。 */
-  private readonly workspaceRootsListeners = new Set<WorkspaceRootsListener>()
+  private readonly projectRootsListeners = new Set<ProjectRootsListener>()
   /** 父会话 -> 子会话，用于删除父会话时递归清理派生会话。 */
   private readonly childSessionIds = new Map<string, Set<string>>()
   /** 子会话 -> 父会话，用于重新 fork 时解除旧父子关系。 */
@@ -140,14 +140,14 @@ class WorkspaceRootService {
   }
 
   /** 监听 workspace roots/active root 变更（添加、移除、切换活动根）。 */
-  public addWorkspaceRootsListener(listener: WorkspaceRootsListener): () => void {
-    this.workspaceRootsListeners.add(listener)
-    return () => this.workspaceRootsListeners.delete(listener)
+  public addProjectRootsListener(listener: ProjectRootsListener): () => void {
+    this.projectRootsListeners.add(listener)
+    return () => this.projectRootsListeners.delete(listener)
   }
 
-  private notifyWorkspaceRootsChanged(sessionIds: readonly string[]): void {
+  private notifyProjectRootsChanged(sessionIds: readonly string[]): void {
     const event = { sessionIds: [...new Set(sessionIds)] }
-    for (const listener of this.workspaceRootsListeners) {
+    for (const listener of this.projectRootsListeners) {
       try {
         listener(event)
       } catch (error) {
@@ -220,7 +220,7 @@ class WorkspaceRootService {
       targetState.activeRoot = activeRootOverride
     }
 
-    this.notifyWorkspaceRootsChanged([targetSessionId])
+    this.notifyProjectRootsChanged([targetSessionId])
   }
 
   /** 临时把某个路径当作执行根运行回调，不改写 session 的持久 active root。 */
@@ -394,7 +394,7 @@ class WorkspaceRootService {
   }
 
   /** 解析授权根：返回覆盖该路径的最具体已授权根。 */
-  public resolveWorkspaceAuthorizationRootPath(sessionId: string, path?: string): string {
+  public resolveProjectAuthorizationRootPath(sessionId: string, path?: string): string {
     const state = this.getCurrentState(sessionId)
     const resolvedPath = this.resolveWorkspaceRootPath(sessionId, path)
     const candidates = [
@@ -468,7 +468,7 @@ class WorkspaceRootService {
   }
 
   /** 判断是否允许修改某个路径。 */
-  public hasWorkspaceMutationAuthorization(sessionId: string, path: string): boolean {
+  public hasProjectMutationAuthorization(sessionId: string, path: string): boolean {
     const state = this.ensureSessionState(sessionId)
     const resolvedPath = resolve(path)
     return (
@@ -481,7 +481,7 @@ class WorkspaceRootService {
   }
 
   /** 授权后续修改某个工作区根。 */
-  public grantWorkspaceMutationAuthorization(sessionId: string, path: string): void {
+  public grantProjectMutationAuthorization(sessionId: string, path: string): void {
     const state = this.ensureSessionState(sessionId)
     state.mutationAuthorizedRoots = this.mergeRoots(state.mutationAuthorizedRoots, resolve(path))
   }
@@ -493,7 +493,7 @@ class WorkspaceRootService {
   }
 
   /** 列出公开项目 roots，并标注 active/removable/existence。隐藏 shared space 不在此公开。 */
-  public listRoots(sessionId?: string): WorkspaceRootEntry[] {
+  public listRoots(sessionId?: string): ProjectRootEntry[] {
     const state = this.getCurrentState(sessionId)
     const explicitRoots = state.roots.map((path) => resolve(path))
     const activeRoot = state.activeRoot ? resolve(state.activeRoot) : null
@@ -503,7 +503,7 @@ class WorkspaceRootService {
       active: path === activeRoot,
       exists: existsSync(path),
       removable: true,
-      source: WorkspaceRootSource.Project,
+      source: ProjectRootSource.Project,
     }))
   }
 
@@ -512,7 +512,7 @@ class WorkspaceRootService {
     sessionId: string,
     path: string,
     options: WorkspaceRootAddOptions = {}
-  ): WorkspaceRootEntry[] {
+  ): ProjectRootEntry[] {
     const state = this.ensureSessionState(sessionId)
     const resolvedPath = resolve(path)
     const shouldActivate = options.activate ?? true
@@ -524,12 +524,12 @@ class WorkspaceRootService {
     }
     this.syncScopedStateAfterRootMutation(sessionId, state)
     const roots = this.listRoots(sessionId)
-    this.notifyWorkspaceRootsChanged([sessionId])
+    this.notifyProjectRootsChanged([sessionId])
     return roots
   }
 
   /** 移除公开项目 root；如果它正处于 active，则回退到下一个项目 root。 */
-  public removeRoot(sessionId: string, path: string): WorkspaceRootEntry[] {
+  public removeRoot(sessionId: string, path: string): ProjectRootEntry[] {
     const state = this.ensureSessionState(sessionId)
     const resolvedPath = resolve(path)
     state.roots = state.roots.filter((rootPath) => rootPath !== resolvedPath)
@@ -542,12 +542,12 @@ class WorkspaceRootService {
 
     this.syncScopedStateAfterRootMutation(sessionId, state)
     const roots = this.listRoots(sessionId)
-    this.notifyWorkspaceRootsChanged([sessionId])
+    this.notifyProjectRootsChanged([sessionId])
     return roots
   }
 
   /** 选择 active root；未在 roots 中的路径会被校验后加入 roots。 */
-  public setActiveRoot(sessionId: string, path: string): WorkspaceRootEntry[] {
+  public setActiveRoot(sessionId: string, path: string): ProjectRootEntry[] {
     const state = this.ensureSessionState(sessionId)
     const resolvedPath = resolve(path)
     this.assertRootPathIsSelectable(state, resolvedPath)
@@ -556,18 +556,18 @@ class WorkspaceRootService {
     state.browserSiteContext = null
     this.syncScopedStateAfterRootMutation(sessionId, state)
     const roots = this.listRoots(sessionId)
-    this.notifyWorkspaceRootsChanged([sessionId])
+    this.notifyProjectRootsChanged([sessionId])
     return roots
   }
 
   /** 切回系统工作区：系统工作区是隐藏 shared space，不进入公开 roots 列表。 */
-  public setSystemWorkspaceActive(sessionId: string): WorkspaceRootEntry[] {
+  public setSystemWorkspaceActive(sessionId: string): ProjectRootEntry[] {
     const state = this.ensureSessionState(sessionId)
     state.activeRoot = null
     state.browserSiteContext = null
     this.syncScopedStateAfterRootMutation(sessionId, state)
     const roots = this.listRoots(sessionId)
-    this.notifyWorkspaceRootsChanged([sessionId])
+    this.notifyProjectRootsChanged([sessionId])
     return roots
   }
 
@@ -596,7 +596,7 @@ class WorkspaceRootService {
     } finally {
       this.detachFromParent(sessionId)
       this.sessionStates.delete(sessionId)
-      this.notifyWorkspaceRootsChanged([sessionId])
+      this.notifyProjectRootsChanged([sessionId])
     }
 
     if (firstFailure?.status === 'rejected') {

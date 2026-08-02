@@ -37,11 +37,12 @@ import type {
 } from '@velaros-ai/core/types'
 import type { ToolAvailabilityScope } from '@velaros-ai/core/types'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
-import type { GameTurnContextCoordinator } from '@velaros-ai/game/composition'
+import type { GameTurnContextCoordinator } from '@velaros-ai/game/composition/turn-context'
 import type { MemoryDomain, MemoryScopeId } from '@velaros-ai/memory'
 import type { MemoryStoreBackend } from '@velaros-ai/memory/backend'
 import type { KnowledgeDomain, KnowledgeSearchResult } from '@velaros-ai/memory/knowledge'
-import type { WorkspaceVerificationPlan } from '@velaros-ai/workspace'
+import type { OfficeHostApi } from '@velaros-ai/office/contracts'
+import type { ProjectVerificationPlan } from '@velaros-ai/project'
 
 import {
   type GameRuntimeState,
@@ -60,6 +61,7 @@ import { ChatContextPayloadStoreAdapter } from '../../storage/chat/ContextPayloa
 import type { ChatPayloadStore } from '../../storage/chat/PayloadStore'
 import type { SystemDomainService } from '../../system/domain/Service'
 import type { SystemNotificationService } from '../../system/notifications/SystemNotificationService'
+import { desktopDevelopmentToolApi } from '../../tools/collections/development/CodeIntelligence'
 import type { ToolRegistry } from '../../tools/ToolRegistry'
 import type {
   AgentConfig,
@@ -76,8 +78,8 @@ import type {
   ToolSchedulingApi,
 } from '../../tools/ToolTypes'
 import type {
+  ProjectKernelRegistry,
   WorkspaceDomainService,
-  WorkspaceKernelRegistry,
   WorkspaceRootService,
 } from '../../workspace/domain'
 import type { AgentRoleResolution } from '../AgentRoleEngine'
@@ -85,9 +87,9 @@ import type { AgentRoleResolution } from '../AgentRoleEngine'
 import { BrowserToolContext } from './BrowserTools'
 import { ComputerToolContext } from './ComputerTools'
 import { DesktopGameToolContext } from './GameTools'
+import { ProjectToolContextBuilder } from './ProjectTools'
 import { SystemToolContext } from './SystemTools'
 import { resolveUnattendedConfirmationRejection } from './UnattendedToolPolicy'
-import { WorkspaceToolContext } from './WorkspaceTools'
 
 interface CodingContextSignals {
   /** 当前工作区根路径。 */
@@ -105,7 +107,7 @@ interface CodingContextSignals {
   /** 代码知识检索结果。 */
   codeKnowledgeHits: KnowledgeSearchResult[]
   /** 建议验证计划。 */
-  verificationPlan: Nullable<WorkspaceVerificationPlan>
+  verificationPlan: Nullable<ProjectVerificationPlan>
 }
 
 interface BuildToolContextArgs {
@@ -160,7 +162,7 @@ interface BuildToolContextArgs {
   /** 工作区领域服务。 */
   workspaceDomainService: WorkspaceDomainService
   /** 工作区内核实例注册表。 */
-  workspaceKernelRegistry: WorkspaceKernelRegistry
+  workspaceKernelRegistry: ProjectKernelRegistry
   /** 当前任务级 workspace sandbox scope；仅宿主内部使用。 */
   workspaceSandbox?: ToolContext['workspaceSandbox']
   /** 当前任务级 host execution sandbox scope；仅宿主内部使用。 */
@@ -248,8 +250,8 @@ class ToolContextBuilder {
     private readonly contextRetrievalService: ChatContextRetrievalService,
     /** 技能仓库；未注入时技能按需读取能力为空，保持测试/轻量运行时兼容。 */
     private readonly skillRepository?: AgentSkillRepository,
-    /** 工作区工具上下文构建辅助。 */
-    private readonly workspaceContextHelper = new WorkspaceToolContext(),
+    /** Project 工具上下文构建器。 */
+    private readonly projectContextBuilder = new ProjectToolContextBuilder(),
     /** 浏览器工具上下文构建辅助。 */
     private readonly browserContextHelper = new BrowserToolContext(),
     /** 桌面控制工具上下文构建辅助。 */
@@ -292,9 +294,7 @@ class ToolContextBuilder {
   }
 
   /** 装配根注入游戏能力的长命宿主接线；没有它，舞台上的运行控制只能等 agent 先跑一轮。 */
-  public configureGameHost(
-    input: Parameters<DesktopGameToolContext['configureHost']>[0]
-  ): void {
+  public configureGameHost(input: Parameters<DesktopGameToolContext['configureHost']>[0]): void {
     this.gameContextHelper.configureHost(input)
   }
 
@@ -581,7 +581,7 @@ class ToolContextBuilder {
     const getBrowserContext = () =>
       args.workspaceRootService.getBrowserSiteContext(browserSessionId)
     /** 运行态可用性：声明为 root 绑定空间且已有活跃项目根（语义与旧合取逐字节一致）。 */
-    const hasWorkspaceRoot = (): boolean =>
+    const hasProjectRoot = (): boolean =>
       getActiveSpaceBinding() === 'root' &&
       args.workspaceRootService.hasActiveProjectRoot(sessionId)
     // 当前空间派生的记忆作用域：project:<root> / site:<origin> / system（惰性读，反映当前浏览/根状态）。
@@ -608,7 +608,7 @@ class ToolContextBuilder {
     // 不再靠 `ctx.execution!` 撞 null 事故式失败。
     const interaction: InteractionPort = execution ?? defaultUnsupportedInteractionPort
     // 工作区/浏览器 API 分别由专门辅助类负责，避免本类继续膨胀。
-    const workspace = this.workspaceContextHelper.buildWorkspace({
+    const project = this.projectContextBuilder.buildProject({
       abortSignal: args.abortController.signal,
       approval,
       sessionId,
@@ -640,6 +640,23 @@ class ToolContextBuilder {
       hostSandbox: args.hostSandbox,
       allowBackgroundCommands: !args.config.unattended,
     })
+    const office: OfficeHostApi = {
+      hasProjectRoot,
+      project,
+      system: {
+        inspectEnvironment: (commands) =>
+          args.systemDomainService.inspectEnvironment(sessionId, commands),
+        createSystemToolInstallSuggestion: (input) =>
+          args.systemDomainService.createSystemToolInstallSuggestion(input),
+        runCommand: (command, options, allowDangerous) =>
+          args.systemDomainService.runCommand(
+            command,
+            { ...options, sessionId },
+            allowDangerous,
+            args.abortController.signal
+          ),
+      },
+    }
     const game = this.gameContextHelper.buildGame({
       abortSignal: args.abortController.signal,
       approval,
@@ -647,7 +664,7 @@ class ToolContextBuilder {
       browserRuntime: args.browserRuntime,
       sessionId,
       system,
-      workspace,
+      project,
     })
     const computer = this.computerContextHelper.buildComputer({
       abortSignal: args.abortController.signal,
@@ -676,7 +693,7 @@ class ToolContextBuilder {
     } satisfies ToolContext['knowledge']
     const memory = {
       // 工具只入队 Evidence，不在调用内同步触发 Dream：整理交给后台调度器（受「后台记忆生长」
-      // 开关门控）和下一次会话采集的批量续跑，避免 save_memory 绕过开关并阻塞工具调用。
+      // 开关门控）和下一次会话采集的批量续跑，避免 memory:save 绕过开关并阻塞工具调用。
       // 走 captureBatch 而不是 capture，正是为了带上 `consolidate: false`——窄端口只在批量
       // 动词上暴露这个选项，单条 capture 会落回后端默认（树档默认即时整理）。
       captureEvidence: async (input) => {
@@ -805,6 +822,8 @@ class ToolContextBuilder {
       },
     } satisfies NonNullable<ToolContext['conversation']>
     let currentVisibleToolNames: string[] = []
+    let currentVisibleCanonicalByProvider: Record<string, string> = {}
+    let currentVisibleProviderByCanonical: Record<string, string> = {}
     let currentVisibleToolSurfaceProfiles: Record<string, ToolSurfaceProfileId | 'base'> = {}
     let currentVisibleToolRegistrationSignatures: Record<string, string> = {}
     // 单人循环每轮会刷新这两组快照，供工具执行策略做工具表面 schema 选择。
@@ -816,6 +835,20 @@ class ToolContextBuilder {
         Object.entries(currentVisibleToolRegistrationSignatures).filter(([toolName]) =>
           visible.has(toolName)
         )
+      )
+    }
+    const resolveCurrentVisibleCanonicalToolName = (providerToolName: string) =>
+      toNullable(currentVisibleCanonicalByProvider[providerToolName])
+    const getCurrentVisibleProviderToolName = (canonicalToolName: string) =>
+      toNullable(currentVisibleProviderByCanonical[canonicalToolName])
+    const getCurrentVisibleToolTransportNames = () => ({ ...currentVisibleProviderByCanonical })
+    const setCurrentVisibleToolTransportNames = (canonicalToProvider: Record<string, string>) => {
+      currentVisibleProviderByCanonical = { ...canonicalToProvider }
+      currentVisibleCanonicalByProvider = Object.fromEntries(
+        Object.entries(canonicalToProvider).map(([canonicalName, providerName]) => [
+          providerName,
+          canonicalName,
+        ])
       )
     }
     const getCurrentVisibleToolRegistrationSignature = (toolName: string) =>
@@ -914,7 +947,7 @@ class ToolContextBuilder {
           servedMarkdown += [
             '\n\n## 本技能的捆绑资源（按需读取，不要臆测内容）',
             ...resourcePaths.map(
-              (rel) => `- tool_read({ ids: ["skill:${skill.id}/${rel}"], detail: "full" })`
+              (rel) => `- tooling:read({ ids: ["skill:${skill.id}/${rel}"], detail: "full" })`
             ),
           ].join('\n')
         }
@@ -946,14 +979,16 @@ class ToolContextBuilder {
       grantedPermissions,
       planningMode,
       proposalMode,
-      hasWorkspaceRoot,
+      hasProjectRoot,
       isBrowserModeActive,
       isToolSystemEnabled: (toolName) => !disabledToolNames.has(toolName),
       codingSession: args.codingSession,
       memory,
       knowledge,
       skills,
-      workspace,
+      project,
+      development: desktopDevelopmentToolApi,
+      office,
       workspaceSandbox: args.workspaceSandbox,
       hostSandbox: args.hostSandbox,
       browser,
@@ -977,6 +1012,10 @@ class ToolContextBuilder {
       getEnabledToolCategories: () => args.codingSession.getEnabledToolCategories(),
       getCurrentVisibleToolNames,
       setCurrentVisibleToolNames,
+      resolveCurrentVisibleCanonicalToolName,
+      getCurrentVisibleProviderToolName,
+      getCurrentVisibleToolTransportNames,
+      setCurrentVisibleToolTransportNames,
       getCurrentVisibleToolRegistrationSignature,
       setCurrentVisibleToolRegistrationSignatures,
       getCurrentVisibleToolSurfaceProfile,

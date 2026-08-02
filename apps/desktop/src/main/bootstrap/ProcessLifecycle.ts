@@ -1,5 +1,5 @@
 import { Log } from '@velaros-ai/core'
-import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools'
+import { currentSystemPlatform as platformCompatibility } from '@velaros-ai/system'
 import { app } from 'electron'
 
 interface MainProcessLifecycleOptions {

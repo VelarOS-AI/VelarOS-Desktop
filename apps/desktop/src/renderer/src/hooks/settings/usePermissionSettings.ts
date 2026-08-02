@@ -3,14 +3,20 @@ import { Log } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
 
 import type { MicrophonePermissionStatus } from '@velaros/ipc'
-import { type ScreenRecordingPermissionStatus, type SystemNotificationPermissionStatus } from '@velaros/ipc'
+import {
+  type ScreenRecordingPermissionStatus,
+  type SystemNotificationPermissionStatus,
+} from '@velaros/ipc'
 
-import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useMemoizedFn } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { rendererIpc } from '@/ipc'
 
-import { readNotificationPermission, requestSystemNotificationPermission } from './notificationPermission'
+import {
+  readNotificationPermission,
+  requestSystemNotificationPermission,
+} from './notificationPermission'
 
 const log = Log.tag('permission-settings')
 
@@ -38,15 +44,15 @@ export function usePermissionSettings(): UsePermissionSettingsReturn {
   const { t } = useStableGlobalMessageTranslate()
   const {
     advancedRuntime: { setConfig: setAdvancedRuntimeConfig },
-  } = useSystemConfig()
+  } = useAppConfig()
 
   const [screenRecordingStatus, setScreenRecordingStatus] =
     useState<ScreenRecordingPermissionStatus>('unknown')
-  const [microphoneStatus, setMicrophoneStatus] =
-    useState<MicrophonePermissionStatus>('unknown')
+  const [microphoneStatus, setMicrophoneStatus] = useState<MicrophonePermissionStatus>('unknown')
   const [accessibilityGranted, setAccessibilityGranted] = useState(false)
-  const [notificationStatus, setNotificationStatus] =
-    useState<SystemNotificationPermissionStatus>(readNotificationPermission)
+  const [notificationStatus, setNotificationStatus] = useState<SystemNotificationPermissionStatus>(
+    readNotificationPermission
+  )
 
   const refreshSystemPermissions = useMemoizedFn(async (): Promise<void> => {
     setNotificationStatus(readNotificationPermission())
@@ -86,9 +92,7 @@ export function usePermissionSettings(): UsePermissionSettingsReturn {
 
   const handleRequestMicrophone = useMemoizedFn(async (): Promise<void> => {
     try {
-      setMicrophoneStatus(
-        Result.unwrap(await rendererIpc.settings.requestMicrophonePermission())
-      )
+      setMicrophoneStatus(Result.unwrap(await rendererIpc.settings.requestMicrophonePermission()))
     } catch (error) {
       log.warn('发起麦克风授权失败', { error: String(error) })
     }

@@ -410,7 +410,7 @@ export interface VelarHookListSessionsData extends Record<string, unknown> {
 /**
  * 手动开一次治理 epoch（上下文治理 v2）。
  *
- * 语义与模型调 `distill_context` 完全一致——**请求开一次 epoch**：绕过水位触发线，但反空转、
+ * 语义与模型调 `context:distill` 完全一致——**请求开一次 epoch**：绕过水位触发线，但反空转、
  * 尾保护、达标即停等器械纪律一条不减。手动不等于强拆，压不下去的出路是转交而非压尾。
  *
  * 就地在 main 进程做完（账本与治理器都住在那里），不再绕 renderer 跑压缩循环。返回 epoch

@@ -500,7 +500,7 @@ class VelarHookCommandGateway {
    * `create_scheduled_task` 的目标空间校验。
    *
    * 这条命令此前**一次都不过门**：`--space game` 回 ok:true，到点触发时该空间的定时任务工具档
-   * 是空表，整轮只有 `web_search`/`web_read` 两个共享工具，**与 mod 开没开无关**；`--space engine`
+   * 是空表，整轮只有 `web:search`/`web:read` 两个共享工具，**与 mod 开没开无关**；`--space engine`
    * 更彻底——`ScheduledTask` 契约里没有 engineId 这一栏，跑的是 SoloExecution。也就是说这不是
    * 「门没挂上」，是这些空间对无人值守**结构性不支持**，所以判决是拒绝创建而不是补一道运行期门
    * （运行期门判的是"此刻"，而定时任务在未来才触发，用创建时刻的状态判它既误拦也漏放）。
@@ -525,7 +525,7 @@ class VelarHookCommandGateway {
         code: 'SPACE_UNSUPPORTED',
         message:
           `space "${descriptor.id}" does not support unattended scheduled tasks: ` +
-          'a scheduled run gets none of that space\'s tools (external engines have no execution ' +
+          "a scheduled run gets none of that space's tools (external engines have no execution " +
           'binding in the scheduled-task contract; game tools need a live, user-approved runtime). ' +
           `Supported spaces: ${spaceRegistry
             .list()

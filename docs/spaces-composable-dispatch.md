@@ -15,7 +15,7 @@
   从 core 注册表**派生**（不再平行手写文案表）：
   - `labelKey/hintKey/startTitleKey` = core `descriptor.text` 三件套（`MessageKey` 信任边界单点 cast）；
   - `WORKSPACE_SPACE_ORDER` = `spaceRegistry.list()` 顺序；
-  - 能力位：`supportsWorkspaceFiles = binding==='root'`、`supportsGoalMode = binding!=='none'`
+  - 能力位：`supportsProjectFiles = binding==='root'`、`supportsGoalMode = binding!=='none'`
     （吸收会话工厂原「system 空间强制关 goalMode」的枚举分派）。
   - **判定出口（renderer 全域统一走它，不再散写枚举判等）**：
     `isSiteBoundSpace / isRootBoundSpace / isUnboundSpace / getWorkspaceSpaceBinding /
@@ -42,7 +42,7 @@
 - 新增内部 `isBrowserSiteBound()`（可用性）＝ 身份 ∧ `workspaceRootService.isBrowserModeActive()`，
   传给 `ctx.browser.isActive`（BrowserTools/结果增强器/Proposals/Artifacts 消费）与
   `resolveMemoryScope` 的 `browserModeActive` 入参 —— 这些面行为与旧合取**逐字节一致**。
-- `hasWorkspaceRoot()` 保持「root 绑定空间 ∧ 有活跃项目根」的可用性语义（身份半边改查 binding，
+- `hasProjectRoot()` 保持「root 绑定空间 ∧ 有活跃项目根」的可用性语义（身份半边改查 binding，
   真值表与旧合取逐字节一致）。
 
 ### 行为修正清单（只在「browser 空间未绑站点」场景有差异）
@@ -51,7 +51,7 @@
 | --- | --- | --- | --- |
 | 暴露层（registry/capability/ExecutionPolicy/tool-space-resolver/TurnPayload/main ToolRegistry） | 已声明优先（前批修过），合取信号只作缺省回退 | 不变（探针 B 全矩阵断言暴露一致） | 声明即身份权威 |
 | QueryLoop 子 agent 角色解析 `browserModeActive` | 起始页误传 false（按 system 味解析） | 传 true（browser 身份） | 对齐 WebConversationToolService 既有先例（`spaceBinding==='site'`） |
-| Categories tool_map 依赖规则「browser 模式下 workspace 工具 blocked」状态位 | 起始页显示 satisfied（与实际分类隔离矛盾 = 双脑） | 显示 blocked（与隔离一致） | 消除自相矛盾的地图指引 |
+| Categories tooling:map 依赖规则「browser 模式下 workspace 工具 blocked」状态位 | 起始页显示 satisfied（与实际分类隔离矛盾 = 双脑） | 显示 blocked（与隔离一致） | 消除自相矛盾的地图指引 |
 | PromptState browser 上下文注入门 | 合取门 | 身份门；未绑站点时 `getContext()` 为 null，输出不变 | 注释本就写明「浏览器上下文只属于 Browser 身份」 |
 | 记忆作用域 | `space` 恒传声明值，`browserModeActive` 仅缺省回退 | 探针 B 全矩阵 scope 相等 | 无行为变化 |
 

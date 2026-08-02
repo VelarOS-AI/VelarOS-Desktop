@@ -1,21 +1,21 @@
 import { isEmpty, isPresent } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type {
-  WorkspaceGitBranch,
-  WorkspaceGitCommitResult,
-  WorkspaceGitDiffOptions,
-  WorkspaceGitDiffResult,
-  WorkspaceGitFileAction,
-  WorkspaceGitFileActionResult,
-  WorkspaceGitFileStatusEntry,
-  WorkspaceGitLineStats,
-  WorkspaceGitLogEntry,
-  WorkspaceGitLogOptions,
-  WorkspaceGitRemoteActionOptions,
-  WorkspaceGitRemoteActionResult,
-  WorkspaceGitRestoreResult,
-  WorkspaceGitStatusResult,
-} from '@velaros-ai/workspace'
+  ProjectGitBranch,
+  ProjectGitCommitResult,
+  ProjectGitDiffOptions,
+  ProjectGitDiffResult,
+  ProjectGitFileAction,
+  ProjectGitFileActionResult,
+  ProjectGitFileStatusEntry,
+  ProjectGitLineStats,
+  ProjectGitLogEntry,
+  ProjectGitLogOptions,
+  ProjectGitRemoteActionOptions,
+  ProjectGitRemoteActionResult,
+  ProjectGitRestoreResult,
+  ProjectGitStatusResult,
+} from '@velaros-ai/project'
 
 import type { WorkspacePaths } from '../../Paths'
 
@@ -53,7 +53,7 @@ class GitStore {
   }
 
   /** 读取 `git status --short --branch` 并解析成 UI/工具稳定使用的结构。 */
-  public async getStatus(): Promise<WorkspaceGitStatusResult> {
+  public async getStatus(): Promise<ProjectGitStatusResult> {
     const output = await this.gitCommandRunner.runGit(['status', '--short', '--branch'])
     return this.gitParser.createStatusResult(output)
   }
@@ -77,13 +77,13 @@ class GitStore {
   }
 
   /** 快捷返回当前所有变更文件。 */
-  public async listChangedFiles(): Promise<WorkspaceGitFileStatusEntry[]> {
+  public async listChangedFiles(): Promise<ProjectGitFileStatusEntry[]> {
     const status = await this.getStatus()
     return status.entries
   }
 
   /** 列出本地与远程分支，同时带上当前分支、upstream 和最近提交时间。 */
-  public async listBranches(): Promise<WorkspaceGitBranch[]> {
+  public async listBranches(): Promise<ProjectGitBranch[]> {
     const output = await this.gitCommandRunner.runGit([
       'for-each-ref',
       '--sort=-committerdate',
@@ -99,7 +99,7 @@ class GitStore {
    *
    * 未指定分支时查询 --all；指定分支前会先校验 revision，避免把类似参数注入到 git 命令里。
    */
-  public async listCommits(options: WorkspaceGitLogOptions = {}): Promise<WorkspaceGitLogEntry[]> {
+  public async listCommits(options: ProjectGitLogOptions = {}): Promise<ProjectGitLogEntry[]> {
     const limit = this.normalizeLogLimit(options.limit)
     const args = [
       'log',
@@ -140,7 +140,7 @@ class GitStore {
   }
 
   /** 汇总当前工作区的增删行统计，包括未跟踪文本文件。 */
-  public async getLineStats(): Promise<WorkspaceGitLineStats> {
+  public async getLineStats(): Promise<ProjectGitLineStats> {
     return this.gitLineStatsService.getLineStats()
   }
 
@@ -149,7 +149,7 @@ class GitStore {
    *
    * commitSha 存在时转到 show patch；否则默认比较工作区，staged=true 时比较暂存区。
    */
-  public async getDiff(options: WorkspaceGitDiffOptions = {}): Promise<WorkspaceGitDiffResult> {
+  public async getDiff(options: ProjectGitDiffOptions = {}): Promise<ProjectGitDiffResult> {
     if (options.commitSha) return this.getCommitDiff(options)
 
     const args = ['diff']
@@ -167,7 +167,7 @@ class GitStore {
   }
 
   /** 获取某个提交的 patch；path 存在时只查看工作区内对应文件。 */
-  private async getCommitDiff(options: WorkspaceGitDiffOptions): Promise<WorkspaceGitDiffResult> {
+  private async getCommitDiff(options: ProjectGitDiffOptions): Promise<ProjectGitDiffResult> {
     const commitSha = options.commitSha?.trim() ?? ''
     this.assertValidRevision(commitSha)
 
@@ -192,8 +192,8 @@ class GitStore {
   /** 对单个文件执行 stage、unstage 或 discard，并返回操作后的最新 status。 */
   public async performFileAction(
     path: string,
-    action: WorkspaceGitFileAction
-  ): Promise<WorkspaceGitFileActionResult> {
+    action: ProjectGitFileAction
+  ): Promise<ProjectGitFileActionResult> {
     return this.gitFileActionService.performFileAction(path, action)
   }
 
@@ -206,7 +206,7 @@ class GitStore {
   public async commitAllChanges(
     message?: string,
     paths?: readonly string[]
-  ): Promise<WorkspaceGitCommitResult> {
+  ): Promise<ProjectGitCommitResult> {
     const beforeStatus = await this.getStatus()
     if (beforeStatus.isClean) {
       throw new AppError('VALIDATION', '当前工作区没有可提交的改动。')
@@ -264,7 +264,7 @@ class GitStore {
   }
 
   /** 提交结果里展示的是暂存区行数统计。 */
-  private async getStagedLineStats(): Promise<WorkspaceGitLineStats> {
+  private async getStagedLineStats(): Promise<ProjectGitLineStats> {
     return this.gitLineStatsService.getStagedLineStats()
   }
 
@@ -334,8 +334,8 @@ class GitStore {
 
   /** 获取并清理远程跟踪引用，不合并或改写当前工作树。 */
   public async fetchRemotes(
-    options: WorkspaceGitRemoteActionOptions = {}
-  ): Promise<WorkspaceGitRemoteActionResult> {
+    options: ProjectGitRemoteActionOptions = {}
+  ): Promise<ProjectGitRemoteActionResult> {
     const status = await this.getStatus()
     const branch = this.assertCurrentBranch(status)
     const output = await this.gitCommandRunner.runGit(['fetch', '--prune'], options)
@@ -350,8 +350,8 @@ class GitStore {
 
   /** 对当前分支执行 ff-only pull，并用 autostash 避免本地改动直接阻塞。 */
   public async updateCurrentBranch(
-    options: WorkspaceGitRemoteActionOptions = {}
-  ): Promise<WorkspaceGitRemoteActionResult> {
+    options: ProjectGitRemoteActionOptions = {}
+  ): Promise<ProjectGitRemoteActionResult> {
     const status = await this.getStatus()
     const branch = this.assertCurrentBranch(status)
     if (!status.upstream) {
@@ -369,8 +369,8 @@ class GitStore {
 
   /** 推送当前分支；没有 upstream 时自动设置到 origin/当前分支名。 */
   public async uploadCurrentBranch(
-    options: WorkspaceGitRemoteActionOptions = {}
-  ): Promise<WorkspaceGitRemoteActionResult> {
+    options: ProjectGitRemoteActionOptions = {}
+  ): Promise<ProjectGitRemoteActionResult> {
     const status = await this.getStatus()
     const branch = this.assertCurrentBranch(status)
     const args = status.upstream ? ['push'] : ['push', '--set-upstream', 'origin', branch]
@@ -391,7 +391,7 @@ class GitStore {
    */
   public async restoreCommitToWorkingTree(
     commitSha: string
-  ): Promise<Nullable<WorkspaceGitRestoreResult>> {
+  ): Promise<Nullable<ProjectGitRestoreResult>> {
     const headCommitSha = await this.getHeadCommitSha()
     if (headCommitSha !== commitSha) return null
 
@@ -410,7 +410,7 @@ class GitStore {
   }
 
   /** 需要远程操作时，必须能识别当前本地分支。 */
-  private assertCurrentBranch(status: WorkspaceGitStatusResult): string {
+  private assertCurrentBranch(status: ProjectGitStatusResult): string {
     if (!status.branch) {
       throw new AppError('VALIDATION', '当前 Git 工作区没有可识别的本地分支。')
     }

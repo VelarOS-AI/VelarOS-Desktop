@@ -40,7 +40,7 @@ export interface ProductConversationSystemToolInstallSuggestion {
   installAvailable: boolean
   detectedAt: number
   triggeredBy: {
-    scope: 'workspace' | 'system'
+    scope: 'project' | 'system'
     command: string
   }
   alternatives?: ProductConversationSystemToolAlternative[]
@@ -75,7 +75,7 @@ export interface ProductConversationFlaggedTaskSuggestion {
   createdAt: number
 }
 
-export interface ProductConversationWorkspaceAutoApprovalNotice {
+export interface ProductConversationProjectAutoApprovalNotice {
   id: string
   path: string
   reason: string
@@ -99,16 +99,16 @@ export interface ProductConversationFlaggedTaskBlock {
   suggestion: ProductConversationFlaggedTaskSuggestion
 }
 
-export interface ProductConversationWorkspaceAutoApprovalBlock {
-  type: 'workspace-auto-approval'
-  notice: ProductConversationWorkspaceAutoApprovalNotice
+export interface ProductConversationProjectAutoApprovalBlock {
+  type: 'project-auto-approval'
+  notice: ProductConversationProjectAutoApprovalNotice
 }
 
 export type ProductConversationBlock =
   | ProductConversationSystemToolInstallBlock
   | ProductConversationScheduledTaskProposalBlock
   | ProductConversationFlaggedTaskBlock
-  | ProductConversationWorkspaceAutoApprovalBlock
+  | ProductConversationProjectAutoApprovalBlock
 
 /**
  * Desktop 会话账本保留 Kernel 通用块，并追加 Desktop 产品块。

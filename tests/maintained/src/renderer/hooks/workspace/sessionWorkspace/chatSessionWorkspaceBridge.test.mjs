@@ -21,8 +21,8 @@ Object.defineProperty(globalThis, 'window', {
 function createOverview(url) {
   return {
     providers: [],
-    workspaceRoots: [],
-    activeWorkspaceRoot: null,
+    projectRoots: [],
+    activeProjectRoot: null,
     browserSiteContext: url
       ? {
           url,
@@ -42,11 +42,14 @@ void describe('syncBrowserWorkspaceForSelectedWorkspaceContext', () => {
       'session-1',
       'https://example.com/initial',
       {
-        getSystemOverview: async () => Result.ok(liveOverview),
-        setActiveWorkspaceRoot: async () => Result.ok(liveOverview),
-        enterBrowserSite: async (_sessionId, url) => {
-          enteredUrl = url
-          return Result.ok(createOverview(url))
+        desktop: { getDesktopSpaceOverview: async () => Result.ok(liveOverview) },
+        project: { setActiveProjectRoot: async () => Result.ok(liveOverview) },
+        system: { setSystemWorkspaceActive: async () => Result.ok(liveOverview) },
+        browser: {
+          enterBrowserSite: async (_sessionId, url) => {
+            enteredUrl = url
+            return Result.ok(createOverview(url))
+          },
         },
       }
     )
@@ -63,11 +66,14 @@ void describe('syncBrowserWorkspaceForSelectedWorkspaceContext', () => {
       'session-2',
       'https://example.com/initial',
       {
-        getSystemOverview: async () => Result.ok(emptyOverview),
-        setActiveWorkspaceRoot: async () => Result.ok(emptyOverview),
-        enterBrowserSite: async (_sessionId, url) => {
-          enteredUrl = url
-          return Result.ok(createOverview(url))
+        desktop: { getDesktopSpaceOverview: async () => Result.ok(emptyOverview) },
+        project: { setActiveProjectRoot: async () => Result.ok(emptyOverview) },
+        system: { setSystemWorkspaceActive: async () => Result.ok(emptyOverview) },
+        browser: {
+          enterBrowserSite: async (_sessionId, url) => {
+            enteredUrl = url
+            return Result.ok(createOverview(url))
+          },
         },
       }
     )
@@ -84,11 +90,16 @@ void describe('syncBrowserWorkspaceForSelectedWorkspaceContext', () => {
       'session-3',
       'https://example.com/initial',
       {
-        getSystemOverview: async () => Result.fail(new Error('overview unavailable')),
-        setActiveWorkspaceRoot: async () => Result.ok(fallbackOverview),
-        enterBrowserSite: async () => {
-          enterCount += 1
-          return Result.ok(fallbackOverview)
+        desktop: {
+          getDesktopSpaceOverview: async () => Result.fail(new Error('overview unavailable')),
+        },
+        project: { setActiveProjectRoot: async () => Result.ok(fallbackOverview) },
+        system: { setSystemWorkspaceActive: async () => Result.ok(fallbackOverview) },
+        browser: {
+          enterBrowserSite: async () => {
+            enterCount += 1
+            return Result.ok(fallbackOverview)
+          },
         },
       }
     )

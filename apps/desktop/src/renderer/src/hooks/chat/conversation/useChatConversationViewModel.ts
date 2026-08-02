@@ -2,8 +2,8 @@ import { type RefObject, useCallback, useMemo } from 'react'
 import { isBlank, isEmpty, last, optionalWhen } from '@velaros-ai/core'
 import type { AppLocale } from '@velaros-ai/core/types'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
+import type { ProjectRootEntry } from '@velaros-ai/project/contracts'
 import type { ConversationView } from '@velaros-ai/ui/conversation'
-import type { WorkspaceRootEntry } from '@velaros-ai/workspace/contracts'
 
 import { getWorkspaceSpaceDescriptor } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { useScrollToBottom } from '@hooks/ui/useScrollToBottom'
@@ -35,14 +35,14 @@ import {
   saveChatConversationScrollPosition,
 } from './chatConversationScrollPositionStore'
 
-const EmptyWorkspaceRoots: WorkspaceRootEntry[] = []
+const EmptyProjectRoots: ProjectRootEntry[] = []
 
 interface QueuedComposerDraftSummary {
   id: string
 }
 
 interface UseChatConversationViewModelOptions {
-  activeWorkspaceRoot: Nullable<string>
+  activeProjectRoot: Nullable<string>
   billingModel: {
     provider: ChatProviderId
     model: string
@@ -57,7 +57,7 @@ interface UseChatConversationViewModelOptions {
   runningLabel: string
   runtime: ChatRuntimeState
   trace: ChatTraceEvent[]
-  workspaceRoots: WorkspaceRootEntry[]
+  projectRoots: ProjectRootEntry[]
   hasOlderMessages?: boolean
   isLoadingOlderMessages?: boolean
   onLoadOlderMessages?: () => void
@@ -99,7 +99,7 @@ function findLastUserMessage(messages: readonly ChatMessage[]): Nullable<ChatMes
  * 具体的跟随/钉底判定权威在 `useScrollToBottom`：**scroll 事件是唯一权威**，本层只提供判据 key。
  */
 export function useChatConversationViewModel({
-  activeWorkspaceRoot,
+  activeProjectRoot,
   billingModel,
   currentSession,
   isStreaming,
@@ -111,14 +111,14 @@ export function useChatConversationViewModel({
   runningLabel,
   runtime,
   trace,
-  workspaceRoots,
+  projectRoots,
   hasOlderMessages,
   isLoadingOlderMessages,
   onLoadOlderMessages,
 }: UseChatConversationViewModelOptions): UseChatConversationViewModelReturn {
   const { catalog: pricingCatalog } = useModelPricing()
   // 空数组归一到模块级常量：空工作区在每次渲染都造新数组会让下游按引用比较的 memo 全部失效。
-  const stableWorkspaceRoots = isEmpty(workspaceRoots) ? EmptyWorkspaceRoots : workspaceRoots
+  const stableProjectRoots = isEmpty(projectRoots) ? EmptyProjectRoots : projectRoots
   const lastMessage = last(messages)
   const lastBlock = last(lastMessage?.blocks ?? [])
   const lastQueuedMessage = last(queuedMessages)
@@ -179,12 +179,12 @@ export function useChatConversationViewModel({
         locale,
         (path) =>
           formatWorkspacePathForDisplay(
-            resolveWorkspacePath(path, activeWorkspaceRoot),
-            stableWorkspaceRoots
+            resolveWorkspacePath(path, activeProjectRoot),
+            stableProjectRoots
           ),
         runtime.connectionRetryAttempt
       ),
-    [activeWorkspaceRoot, locale, runtime.connectionRetryAttempt, stableWorkspaceRoots, trace]
+    [activeProjectRoot, locale, runtime.connectionRetryAttempt, stableProjectRoots, trace]
   )
   const streamingAssistantMessage = optionalWhen(
     isStreaming && last(messages)?.role === 'assistant',
@@ -200,8 +200,7 @@ export function useChatConversationViewModel({
   const conversationIdentityState = {
     sessionId: currentSession.id,
     activeMemberSessionId: currentSession.id,
-    supportsWorkspaceFiles: getWorkspaceSpaceDescriptor(currentSession.space)
-      .supportsWorkspaceFiles,
+    supportsProjectFiles: getWorkspaceSpaceDescriptor(currentSession.space).supportsProjectFiles,
     sessionLineage: buildSessionLineageContext(currentSession),
   }
   const conversationMessageState = {
@@ -222,9 +221,9 @@ export function useChatConversationViewModel({
     runningLabel,
   }
   const conversationWorkspaceState = {
-    activeWorkspaceRoot,
+    activeProjectRoot,
     workspaceSourceRoot: currentSession.workspaceSourceRoot,
-    workspaceRoots: stableWorkspaceRoots,
+    projectRoots: stableProjectRoots,
     billingModel,
     pricingCatalog,
   }

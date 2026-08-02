@@ -5,7 +5,7 @@
 > 会话或临时文件。
 >
 > 分工互引：场景清单 schema 细节见 [game-scene-manifest-v0.md](./game-scene-manifest-v0.md)；
-> `game_*` 工具族逐工具契约见 [game-tools-v0.md](./game-tools-v0.md)。本文管**定位、定案、架构、
+> `game:*` 工具族逐工具契约见 [game-tools-v0.md](./game-tools-v0.md)。本文管**定位、定案、架构、
 > 接入清单、实施序与验收**，那两份管**格式与工具契约**。
 >
 > 边界程序：`docs/kernel-contract.md` 开头明文「本文未覆盖的新判决须先并入本文再落地」。
@@ -102,14 +102,14 @@ GDScript、跑游戏、读运行时报错、自我修复），并且**绑死 God
 5. **形态**：第一阶段**不做独立宿主 app**；做 Desktop 第四空间 `game`（`binding='root'`），中央
    舞台 = webview 跑游戏 dev server，右侧复用 Desktop 现成富聊天（富聊天渲染面**包化**债务因此
    推迟）。能力域进 Platform 仓包簇（**包先行、壳后置**——将来拆独立宿主或换后端只动壳）。
-6. **包簇**（严格参照 browser 四包先例）：`@velaros-ai/game-core`（域模型 + 场景清单 schema +
-   契约，零渲染依赖）/ `@velaros-ai/game-runtime`（Phaser 4 投影 + dev server 集成 + debug
-   overlay）/ `@velaros-ai/game-tools`（`game_*` 工具族）/ `@velaros-ai/game-composition`
-   （装配门面，对外唯一入口）。
-7. **工具族**：`game_*` v0 六件套 = `game_scene_edit` / `game_run` / `game_stop` /
-   `game_screenshot` / `game_query_state` / `game_input`。验收断言机制（并进 `game_query_state`
+6. **包簇**（按运行面拆职责子路径）：`@velaros-ai/game/core`（域模型 + 场景清单 schema +
+   契约，零渲染依赖）/ `@velaros-ai/game/runtime`（Phaser 4 投影 + dev server 集成 + debug
+   overlay）/ `@velaros-ai/game/tools`（`game:*` 工具族）/ `@velaros-ai/game/contracts`
+   （renderer-safe 身份）/ `@velaros-ai/game/composition`（宿主能力装配）及其 `mod`、`turn-context` 子路径。
+7. **工具族**：`game:*` v0 六件套 = `game:scene_edit` / `game:run` / `game:stop` /
+   `game:screenshot` / `game:query_state` / `game:input`。验收断言机制（并进 `game:query_state`
    还是由调用方判定）原留实现者裁量；V0 已选定为**只保留结构化 query，由调用方/电池断言**，
-   不增加 `game_assert`，也不把 assert 语义塞进 query。turn-context 三源：
+   不增加 `game:assert`，也不把 assert 语义塞进 query。turn-context 三源：
    `game.runtime-errors` / `game.selection` / `game.scene-state`（V1）。
 8. **debug 叠加层**做进 `game-runtime` 包：dev 模式自带 overlay（碰撞体 / 实体边界 / 日志 /
    点选实体上报 selection）。壳只是 webview。
@@ -132,8 +132,8 @@ GDScript、跑游戏、读运行时报错、自我修复），并且**绑死 God
 > **两处落地前核实的口径修正**（定案文字原样保留，这里只标注与代码现实的差）：
 > ① 定案 9 的 V1「四处真代码」是拍板时的侦察口径，本文 §4.2 核实为**五处**——多出中央舞台挂载
 > （`ChatWorkspaceStageChrome.tsx` 按项目根三元分派，不按空间分派）。
-> ② 定案 6 的「browser 四包先例」在代码里是**单发布包 + 分区 subpath**；四个分区名与门面收口
-> 照定案落，物理形态已追裁为**单包 `@velaros-ai/game` + 四分区 subpath**（见 §3.1 与
+> ② 定案 6 的「browser 四包先例」在代码里是**单发布包 + 按职责的 subpath**；物理形态已追裁为
+> **单包 `@velaros-ai/game` + 责任入口**（见 §3.1 与
 > kernel-contract §16.1 裁决一，2026-07-30）。
 > ③ 定案 9 原写“在 browser 空间跑 V0”。代码现实证明这会同时要求 browser 的 site binding 和
 > project 的 root binding，一个会话无法诚实满足两种身份。V0 因此改为：工具类别在 system/project
@@ -149,25 +149,27 @@ GDScript、跑游戏、读运行时报错、自我修复），并且**绑死 God
 
 ## 3. 架构
 
-### 3.1 包簇：四层职责与依赖方向
+### 3.1 能力包：职责入口与依赖方向
 
 ```text
-game-core  ──────────────┬──> game-runtime ──┐
-（域模型/schema/契约）    │                    ├──> game-composition ──> 宿主（Desktop 壳）
-                         └──> game-tools ─────┘        （装配门面，对外唯一入口）
+game-contracts ──────────┬──> renderer（只读身份/窄契约）
+                         └──> game-core ───────┬──> game-runtime ──┐
+                              （域模型/schema） │                    ├──> composition/mod ──> 宿主
+                                               └──> game-tools ─────┤
+                                                    turn-context ───┘
 ```
 
 | 层                 | 职责                                                                                                                              | 允许依赖                                      | 硬禁                                                                                                                                            |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `game-core`        | 场景清单 schema（v0，渲染器无关）、实体/组件域模型、项目布局约定、运行时↔工具的契约类型、ForgivingSchema 宽容原语拼装             | `@velaros-ai/core`、`zod`                     | 任何渲染器（Phaser/Babylon）、任何 DOM、任何 Electron                                                                                           |
 | `game-runtime`     | 声明层→Phaser 4 的**投影**、dev server 集成（Vite HMR）、debug overlay（碰撞体/边界/日志/点选上报）、运行态查询与输入注入的执行侧 | `game-core`、`phaser`                         | 反向依赖 tools/composition；把域判断写进投影层                                                                                                  |
-| `game-tools`       | `game_*` 六件套工具实体、参数 schema（宽容原语）、有界结构化结果                                                                  | `game-core`、`@velaros-ai/core/tool-contract` | 直接 `import` Agent runtime 或 runtime 实现（只经 core 里的契约/端口拿运行时）；大结果复用 Kernel 通用 payload paging，不另造 game 私有句柄协议 |
-| `game-composition` | 装配门面：把 runtime + tools 组成一份可注入的能力模块，暴露唯一对外入口                                                           | 全部三层                                      | 出现任何领域逻辑（它只是接线）                                                                                                                  |
+| `game-tools`       | `game:*` 六件套工具实体、参数 schema（宽容原语）、有界结构化结果                                                                  | `game-core`、`@velaros-ai/core/tool-contract` | 直接 `import` Agent runtime 或 runtime 实现（只经 core 里的契约/端口拿运行时）；大结果复用 Kernel 通用 payload paging，不另造 game 私有句柄协议 |
+| `game-composition` | 宿主装配：分别从 `mod` 与 `turn-context` 显式入口组装能力，不向渲染器汇总宿主实现                                                     | contracts/core/runtime/tools                   | 出现任何领域逻辑；通过根入口把宿主实现带进渲染器                                                                                                |
 
 **依赖方向单向、禁反向**。「零渲染依赖」按 2026-07-30 的 V0-1 代码现实修正为：
-`packages/game/src/core/**` 的**导入图**不许出现 `phaser` / `@babylonjs/*`，且 core/tools/runtime/
-composition 四分区只能按上表单向引用。原因是已裁定的单发布包物理上只有一份 `package.json`，
-V0-3 加入 Phaser 后它必然被四分区共享；用 package 依赖表检查 core 会产生一道不可能满足的假门。
+`packages/game/src/core/**` 的**导入图**不许出现 `phaser` / `@babylonjs/*`，且 contracts/core/tools/
+runtime/composition 只能按上表单向引用。原因是已裁定的单发布包物理上只有一份 `package.json`，
+V0-3 加入 Phaser 后它必然被同一发布包的各职责分区共享；用 package 依赖表检查 core 会产生一道不可能满足的假门。
 真实门已落在 Platform `scripts/capabilities/check-arch-boundaries.mjs`。
 
 `game-core` 的 schema 必须**渲染器无关**（定案 4）：v0 只投影 Phaser，但 schema 里不许出现
@@ -177,20 +179,20 @@ V0-3 加入 Phaser 后它必然被四分区共享；用 package 依赖表检查 
 > **事实校正 + 已裁定的裁量点**：定案 6 说「严格参照 browser 四包先例」并给了四个包名。核实后的
 > browser 现实是——**一个 npm 包带分区 subpath**，不是四个 npm 包：
 > `../VelarOS-Platform/packages/browser/package.json` 的 `name` = `@velaros-ai/browser`
-> （核实时 version 0.2.6），`exports` 是 `./core` / `./core/contracts` / `./tools` / `./tools/cli` /
+> （核实时 version 0.2.6），`exports` 是 `./core` / `./core/contracts` / `./tools` /
 > `./composition` / `./runtime`，源码分层在 `../VelarOS-Platform/packages/browser/src/` 的
 > `core` / `runtime` / `tools` / `composition` 四个目录。
 > 「参照 browser 先例」两种落法里，[kernel-contract.md](./kernel-contract.md) §16.1 裁决一已
-> 追裁（2026-07-30）：**取单包 `@velaros-ai/game` + 四分区 subpath（`./core` / `./runtime` /
-> `./tools` / `./composition`），与代码先例逐字一致**；分区名照定案写成 `game-core` /
-> `game-runtime` / `game-tools` / `game-composition`（即 subpath 身份，非独立 npm 包名）。
+> 追裁并随实现收敛：**取单包 `@velaros-ai/game` + 按运行面拆 subpath**；renderer-safe 身份
+> 独立放在 `./contracts`，宿主装配、Mod 定义、回合上下文不再从一个聚合入口回导。
 > 拆独立包的条件（某分区出现真实独立外部消费者）写在同节。
 
 ### 3.2 形态：Desktop 第四空间 + webview 舞台 + 现成富聊天
 
 **终局 = 独立 game 应用（类 Workbench），第一阶段 = Desktop game 空间孵化**（2026-07-30 用户
 裁决，kernel-contract §16.2 裁决一）；拆出条件 = 富会话渲染面包化完成。孵化期守**薄壳可拆铁律**
-（同节三条机械判据）：Desktop 只 import `@velaros-ai/game/composition`；Desktop 侧游戏代码只许
+（同节三条机械判据）：Desktop 按职责 import `@velaros-ai/game/contracts` 或 `composition` 子路径，
+renderer 只 import `contracts`；Desktop 侧游戏代码只许
 端口适配/注册行/舞台 UI 三类，领域判断一律进包；拆出演练 = 新宿主给同三类端口+复制舞台组件，
 Desktop 删 game 空间即净退场。壳形态复刻 browser 空间的既有结构：**中央舞台 + 右侧聊天**。
 
@@ -214,12 +216,12 @@ Desktop 里；这是有意识的取舍，不是遗漏。
 
 | 环节     | 机制                                                                                                                                              | 归口                                  |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| **写**   | `game_scene_edit`（声明层）+ 既有 `ws_edit` 一族（TS 玩法代码）                                                                                   | `game-tools` + Desktop 现役工作区工具 |
-| **跑**   | `game_run` / `game_stop`（起停 dev server 与游戏实例）                                                                                            | `game-runtime`                        |
-| **看**   | `game_screenshot`（画面）+ `game_query_state`（场景/实体运行态）+ `game.runtime-errors` turn-context 源（报错自动进下一轮上下文，模型不用主动问） | `game-runtime` + `FanIn`              |
+| **写**   | `game:scene_edit`（声明层）+ 既有 `project:edit` 一族（TS 玩法代码）                                                                              | `game-tools` + Desktop 现役工作区工具 |
+| **跑**   | `game:run` / `game:stop`（起停 dev server 与游戏实例）                                                                                            | `game-runtime`                        |
+| **看**   | `game:screenshot`（画面）+ `game:query_state`（场景/实体运行态）+ `game.runtime-errors` turn-context 源（报错自动进下一轮上下文，模型不用主动问） | `game-runtime` + `FanIn`              |
 | **修**   | 模型读到报错与截图后再走「写」                                                                                                                    | 循环闭合                              |
-| **玩**   | `game_input`（注入按键/指针，验证玩法真的能玩）                                                                                                   | `game-runtime`                        |
-| **验收** | `desktop-game-loop` 连续旅程（见 §7）；结构化结果由调用方/判据判定，不增加 `game_assert`，不扩 query 的读取语义                                   | `dev/agent-lab/`                      |
+| **玩**   | `game:input`（注入按键/指针，验证玩法真的能玩）                                                                                                   | `game-runtime`                        |
+| **验收** | `desktop-game-loop` 连续旅程（见 §7）；结构化结果由调用方/判据判定，不增加 `game:assert`，不扩 query 的读取语义                                   | `dev/agent-lab/`                      |
 
 turn-context 三源（定案 7）走既有单一扇入点：main 侧 `ChatTurnContextFanIn`
 （`apps/desktop/src/main/chat/turncontext/FanIn.ts`：`register(source)`:34 / `peek`:40 纯内存 /
@@ -251,7 +253,7 @@ turn-context 三源（定案 7）走既有单一扇入点：main 侧 `ChatTurnCo
 代码层。不许出现第三种事实源（例如又一份 JSON 配置去覆盖 TS 常量）。
 
 schema 逐字段定义与宽容规则见 [game-scene-manifest-v0.md](./game-scene-manifest-v0.md)；
-`game_*` 六件套的参数/结果契约见 [game-tools-v0.md](./game-tools-v0.md)。宽容原语用
+`game:*` 六件套的参数/结果契约见 [game-tools-v0.md](./game-tools-v0.md)。宽容原语用
 `../VelarOS-Platform/packages/core/src/utils/ForgivingSchema.ts` 的 kit 七原语；铁律
 （可引用句柄 / 钳制不拒绝 / strip 不 strict / 缺参给默认 / 字段无歧义推断 action）见
 [agent-execution-hardening.md](./agent-execution-hardening.md)。
@@ -296,7 +298,7 @@ schema 逐字段定义与宽容规则见 [game-scene-manifest-v0.md](./game-scen
 | 记忆作用域                         | `apps/desktop/src/main/memory/DesktopMemoryScope.ts`                                                                                      | 按 `descriptor.memoryScope` 语义名分派                                                                                                                        |
 | turn-context 过滤                  | `apps/desktop/src/main/chat/turncontext/FanIn.ts` + `DesktopTurnContextPolicy.ts`                                                         | peek 按空间过滤 source，白名单从 descriptor 派生                                                                                                              |
 | 定时任务工具白名单                 | `apps/desktop/src/main/scheduler/ScheduledTaskToolPolicy.ts`                                                                              | 按 `descriptor.toolScope` 归集                                                                                                                                |
-| 新建工作区（选目录 + 挂根 + 切页） | `apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts` 的 `addWorkspaceToFolder`（约 :543）                    | 已按 binding 分派：`binding==='root'` 自动走 `pickDirectory()` + `addWorkspaceRoot()`，game 免费得到项目式建区流程                                            |
+| 新建工作区（选目录 + 挂根 + 切页） | `apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts` 的 `addWorkspaceToFolder`（约 :543）                    | 已按 binding 分派：`binding==='root'` 自动走 `pickDirectory()` + `addProjectRoot()`，game 免费得到项目式建区流程                                              |
 | 空间切换动作                       | `apps/desktop/src/renderer/src/features/chat/surfaces/ChatSpaceSwitcher.tsx` 的 `switchSpace`（:161 起，case 在 :166/:171/:176）          | 已按 `getWorkspaceSpaceBinding` 的 `'none'/'root'/'site'` switch 分派                                                                                         |
 | 会话上下文归一化 / 落盘 spaceId    | `apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionFactories.ts`、`apps/desktop/src/main/chat/ledger/ChatLedgerMirror.ts` | 声明式 spaceId 已落地                                                                                                                                         |
 | 项目根同步                         | `apps/desktop/src/renderer/src/hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge.ts`                                            | binding 查表                                                                                                                                                  |
@@ -324,8 +326,8 @@ schema 逐字段定义与宽容规则见 [game-scene-manifest-v0.md](./game-scen
 - `ToolSpaceCategoryScope`（:6）是 `'shared'|'system'|'project'|'browser'|'virtual'` → 加 `'game'`；
 - `categoryScopeToWorkspaceSpace`（:154-168）的 switch 加 `case 'game': return Scope.Game`；
 - `ToolSpaceCategoryRules`（:62 起，14 条：general/web/browser/memory/knowledge/office/
-  system-control/computer-control/scheduling/workspace/workspace-inspect/workspace-edit/
-  workspace-execute/code-intelligence，各带 `scope`+`tier`+`defaultIn`/`deniedIn`/
+  system/computer-control/scheduling/workspace/project-files/project-changes/
+  project-execution/development-code，各带 `scope`+`tier`+`defaultIn`/`deniedIn`/
   `requiresProjectRoot`/`expandsTo`）加游戏类别规则；
 - `ToolSpaceConcreteCategoryOrder`（:43）也要登记新类别——不在这个序里的类别不会被任何默认/
   禁用计算看见，而 `getToolSpaceCategoryRule`（:150）对未登记类别返回 undefined，
@@ -395,7 +397,7 @@ capability package」），所以**新类别不需要动 Platform 契约**，只
 `../VelarOS-Platform/packages/ui/src/conversation/tool-render/ToolRenderRegistry.ts`：
 `ToolRendererRegistry` 类（:44）暴露 `register(toolName, component)`（:53）/
 `registerRegistration`（:61）/ `registerAll`（:69），单例导出 `ToolRenderRegistry`（:104）。
-**每个工具注册自己的展示组件，未注册回落默认卡**——这就是它的设计意图，注册 `game_*` 专属卡零架构
+**每个工具注册自己的展示组件，未注册回落默认卡**——这就是它的设计意图，注册 `game:*` 专属卡零架构
 判决。抄形对象：`tool-render/registrations/` 下七份内置注册
 （`command` / `file-change` / `goal` / `plan` / `rich-output` / `system-tool-install` / `widget`）。
 
@@ -469,16 +471,16 @@ registry，DSL→CardKit 的纯映射在同目录 `T1CardRenderer.tsx`。
 避免把包簇工作和壳工作耦在一起。页面并不复用 browser 空间的当前站点；game composition 为项目会话
 派生独立 BrowserRuntime session。这样项目文件身份与页面控制各有唯一所有者，同时复用现成页面肌肉。
 
-| #    | 工作项                                                                                                                                                                                                                                                                                                                                                                                                                                                     | 仓                  | 依赖                                     | 过门                                                                                        |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------- |
-| V0-0 | **Phaser 4 最小 spike（半天～一天）**：在 scratch 目录建最小 Vite 工程，从零写一个能跑的 Phaser 4 场景（精灵+输入+碰撞），自己跑 vite 验证——不依赖 VelarOS app，可独立完成；实测对 v4 的 API 幻觉率。不达标走两级降级出口：a) 收窄 `game-runtime` 封装面（模型只写清单+窄玩法 API，不直调 Phaser 命名空间）；b) 退 Phaser 3.87（语料充足；声明层渲染器无关，切版本不动 core 与工具契约）。结论回写 §8.2。「内部 agent 闭环复验」归用户侧发起，不自行起 app | —                   | —                                        | 跑通截图 + 结论落 §8.2                                                                      |
-| V0-1 | 建包骨架：单包 `@velaros-ai/game`（`../VelarOS-Platform/packages/game`）+ 四分区 subpath exports（已裁定，见 §3.1）；`tsconfig` / build 脚本抄 `../VelarOS-Platform/packages/browser`                                                                                                                                                                                                                                                                      | Platform            | V0-0                                     | `bun run check`（Platform）                                                                 |
-| V0-2 | 场景清单 schema v0：渲染器无关、扁平分块、稳定 slug id、基底+补丁+继承；ForgivingSchema 宽容层 + 校验器（错误消息要能直接教模型改对）。详见 [game-scene-manifest-v0.md](./game-scene-manifest-v0.md)                                                                                                                                                                                                                                                       | Platform            | V0-1                                     | 同上                                                                                        |
-| V0-3 | `game-runtime`：声明层→Phaser 4 投影、Vite dev server 集成、debug overlay（碰撞体/边界/日志/点选上报）                                                                                                                                                                                                                                                                                                                                                     | Platform            | V0-2                                     | 同上                                                                                        |
-| V0-4 | `game-tools`：`game_*` 六件套 + 参数 schema（宽容原语）+ 结构化有界结果；大结果复用 Kernel 通用 payload paging。详见 [game-tools-v0.md](./game-tools-v0.md)                                                                                                                                                                                                                                                                                                | Platform            | V0-2（与 V0-3 可并行，只依赖 core 契约） | 同上                                                                                        |
-| V0-5 | `game-composition` 门面：runtime + tools 装成可注入能力模块                                                                                                                                                                                                                                                                                                                                                                                                | Platform            | V0-3、V0-4                               | 同上                                                                                        |
-| V0-6 | Desktop 接线：装配根注册能力模块 + 工具类别/工具名映射（`DesktopToolCategories`、`ToolCollections.ts`），**壳与空间零改动**，工具先挂在 system/project 空间可用；落地前必须先发布 `@velaros-ai/game` 并把 Desktop 锁文件固定到该正式包                                                                                                                                                                                                                     | Desktop             | V0-5                                     | `bun run check`（Desktop）                                                                  |
-| V0-7 | `desktop-game-loop` 连续旅程：`dev/agent-lab/Catalog.ts` + 挂进 `DesktopSuites.game`（常设独立套件，不进 `friction`）                                                                                                                                                                                                                                                                                                                 | Desktop（infra 簇） | V0-6                                     | 编写完成 + `bun scripts/agent-lab/check.mjs` 契约门（结构照抄 `desktop-browser-research`）；**真机起跑由用户侧发起，不自行运行** |
+| #    | 工作项                                                                                                                                                                                                                                                                                                                                                                                                                                                     | 仓                  | 依赖                                     | 过门                                                                                                                             |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| V0-0 | **Phaser 4 最小 spike（半天～一天）**：在 scratch 目录建最小 Vite 工程，从零写一个能跑的 Phaser 4 场景（精灵+输入+碰撞），自己跑 vite 验证——不依赖 VelarOS app，可独立完成；实测对 v4 的 API 幻觉率。不达标走两级降级出口：a) 收窄 `game-runtime` 封装面（模型只写清单+窄玩法 API，不直调 Phaser 命名空间）；b) 退 Phaser 3.87（语料充足；声明层渲染器无关，切版本不动 core 与工具契约）。结论回写 §8.2。「内部 agent 闭环复验」归用户侧发起，不自行起 app | —                   | —                                        | 跑通截图 + 结论落 §8.2                                                                                                           |
+| V0-1 | 建包骨架：单包 `@velaros-ai/game`（`../VelarOS-Platform/packages/game`）+ 按职责的 subpath exports（已裁定，见 §3.1）；跨运行时身份进 contracts，宿主装配使用显式子路径                                                                                                                                                                                                                                                                              | Platform            | V0-0                                     | `bun run check`（Platform）                                                                                                      |
+| V0-2 | 场景清单 schema v0：渲染器无关、扁平分块、稳定 slug id、基底+补丁+继承；ForgivingSchema 宽容层 + 校验器（错误消息要能直接教模型改对）。详见 [game-scene-manifest-v0.md](./game-scene-manifest-v0.md)                                                                                                                                                                                                                                                       | Platform            | V0-1                                     | 同上                                                                                                                             |
+| V0-3 | `game-runtime`：声明层→Phaser 4 投影、Vite dev server 集成、debug overlay（碰撞体/边界/日志/点选上报）                                                                                                                                                                                                                                                                                                                                                     | Platform            | V0-2                                     | 同上                                                                                                                             |
+| V0-4 | `game-tools`：`game:*` 六件套 + 参数 schema（宽容原语）+ 结构化有界结果；大结果复用 Kernel 通用 payload paging。详见 [game-tools-v0.md](./game-tools-v0.md)                                                                                                                                                                                                                                                                                                | Platform            | V0-2（与 V0-3 可并行，只依赖 core 契约） | 同上                                                                                                                             |
+| V0-5 | `game-composition` 门面：runtime + tools 装成可注入能力模块                                                                                                                                                                                                                                                                                                                                                                                                | Platform            | V0-3、V0-4                               | 同上                                                                                                                             |
+| V0-6 | Desktop 接线：装配根注册能力模块 + 工具类别/工具名映射（`DesktopToolCategories`、`ToolCollections.ts`），**壳与空间零改动**，工具先挂在 system/project 空间可用；落地前必须先发布 `@velaros-ai/game` 并把 Desktop 锁文件固定到该正式包                                                                                                                                                                                                                     | Desktop             | V0-5                                     | `bun run check`（Desktop）                                                                                                       |
+| V0-7 | `desktop-game-loop` 连续旅程：`dev/agent-lab/Catalog.ts` + 挂进 `DesktopSuites.game`（常设独立套件，不进 `friction`）                                                                                                                                                                                                                                                                                                                                      | Desktop（infra 簇） | V0-6                                     | 编写完成 + `bun scripts/agent-lab/check.mjs` 契约门（结构照抄 `desktop-browser-research`）；**真机起跑由用户侧发起，不自行运行** |
 
 顺序：**V0-0 → V0-1 → V0-2 → （V0-3 ∥ V0-4）→ V0-5 → V0-6 → V0-7**。V0-2 是关键路径上的单点，先把 schema
 钉死再动运行时与工具，否则两边同时改契约。
@@ -486,7 +488,7 @@ registry，DSL→CardKit 的纯映射在同目录 `T1CardRenderer.tsx`。
 联调方式：Platform 是单版本火车，V0 期用 `bun run link:local` 走源码联调，别为每次改动发版。
 
 > **落地进度（2026-07-30）**：V0-0 已完成裸 Vite + Phaser 4.2.1 真运行、输入、碰撞和截图；
-> V0-1 已落 `@velaros-ai/game` 单包四 subpath、发布元数据、拓扑/owner/lint 接线；
+> V0-1 已落 `@velaros-ai/game` 单包责任 subpath、发布元数据、拓扑/owner/lint 接线；
 > V0-2 已落 project/scene/prefab/assets schema、宽容解析与调整回显、规范化格式、继承/补丁解析、
 > 引用校验和分区架构门。解析默认值只在继承解析完成后应用，绝不让缺省值覆盖基底；清单实体数不做
 > 静默截断（见场景格式文档 §4 的实现判决）。`project.prefabs` 是 prefab 进入 editor/resolver/runtime
@@ -499,7 +501,7 @@ registry，DSL→CardKit 的纯映射在同目录 `T1CardRenderer.tsx`。
 > camera 声明块自身；dev server 若自动漂到清单之外的端口会停止进程并明确失败，不接受页面身份
 > 漂移；隔离 projection spike 已实测截图、查询、移动与跳跃。V0-4 已落
 > revision 语义编辑器和六工具，重命名会同步继承场景引用，删除继承实体写 tombstone；输入批次丢弃
-> 任意形状的单个坏步骤而不中断。V0 不增加 `game_assert`，通用 payload paging 已经负责大结果换出，故不复制
+> 任意形状的单个坏步骤而不中断。V0 不增加 `game:assert`，通用 payload paging 已经负责大结果换出，故不复制
 > `sceneStateRef` 协议。V0-5 composition 默认 deny，只有宿主注入 project/document/process/page
 > 四类端口才点亮对应能力。
 >
@@ -531,9 +533,9 @@ registry，DSL→CardKit 的纯映射在同目录 `T1CardRenderer.tsx`。
 3. **空间接入**：按 §4 落声明式三件 + 真代码五处 + 跨仓图标（先回落）；切换器第四段与舞台挂载
    均挂 mod 激活门。
 4. **webview 舞台**：新舞台组件 + `ChatWorkspaceStageChrome`/`ChatPage` 挂载点；dev server 生命周期
-   与 `game_run`/`game_stop` 对齐（同一个运行态，不要壳和工具各起一份）。
+   与 `game:run`/`game:stop` 对齐（同一个运行态，不要壳和工具各起一份）。
 5. **turn-context 三源**：`FanIn.register` 三处 + descriptor `turnContextSourceIds` 声明。
-6. **工具专属卡**：`game_*` 六件套按 §5.1 注册 ToolRenderRegistry 卡，CardKit 组合，`--game-*` 令牌。
+6. **工具专属卡**：`game:*` 六件套按 §5.1 注册 ToolRenderRegistry 卡，CardKit 组合，`--game-*` 令牌。
 7. **overlay↔聊天联动**：点选实体 → `game.selection` chip（按 §5.3 复用
    `ChatInputCommentMentions` 形状）。
 8. **电池升级**：`journey-game` 从 V0 的 project 会话 + 隔离 page session 迁到 game 空间；
@@ -546,8 +548,8 @@ registry，DSL→CardKit 的纯映射在同目录 `T1CardRenderer.tsx`。
 > tool category、角色/空间策略、第四段切换器、共享 webview 舞台、三类 turn-context、六张 CardKit
 > 工具卡与 selection mention 均以这一个激活态为门；停用会撤工具卡注册、清理运行页/进程与会话缓存。
 >
-> 舞台复用 `game_run` 创建的同一个 `${sessionId}:game` BrowserRuntime page session，挂载只改变
-> presentation target，`game_stop`/会话删除/主窗口关闭/mod 停用都回收同一资源。能力缓存的 V0 欠账
+> 舞台复用 `game:run` 创建的同一个 `${sessionId}:game` BrowserRuntime page session，挂载只改变
+> presentation target，`game:stop`/会话删除/主窗口关闭/mod 停用都回收同一资源。能力缓存的 V0 欠账
 > 已随此收口：session delete 清单点名清理，窗口关闭与 mod 停用全量清理；host 端口仍在每次工具
 > 上下文构造时刷新，停止进程现取 workspace。
 >
@@ -557,14 +559,14 @@ registry，DSL→CardKit 的纯映射在同目录 `T1CardRenderer.tsx`。
 
 #### 6.2.1 舞台界面重构（2026-08-01，用户裁决后落地）
 
-V1 首版舞台是一条说明栏 +一块占满的纯黑矩形 + 一句「调用 game_run 启动预览」。用户真机验收判词：
+V1 首版舞台是一条说明栏 +一块占满的纯黑矩形 + 一句「调用 game:run 启动预览」。用户真机验收判词：
 **「人什么都看不到，也什么都不能做」，与「人只留 debug 可视化」的定调正好反了**。本批重做，
 四条结论进本文（推翻处已标明）：
 
 1. **舞台不再是纯呈现层，它有自己的驱动面**。新增六条 IPC（`Game_GetStageSnapshot` /
    `Game_RunRuntime` / `Game_StopRuntime` / `Game_CaptureScreenshot` / `Game_ReadDebugSnapshot` /
    `Game_SetOverlayVisible`），全部落到**同一个** `DesktopGameToolContext` 能力对象——壳与
-   `game_*` 工具共用一份运行态（§6.2 第 4 条「不要壳和工具各起一份」在此兑现，没有第二条链路）。
+   `game:*` 工具共用一份运行态（§6.2 第 4 条「不要壳和工具各起一份」在此兑现，没有第二条链路）。
 2. **壳侧宿主端口工厂**（`ToolContextBuilder.configureGameHost`，装配在
    `apps/desktop/src/main/execution/Runtime.ts`）：能力对象此前只在 agent 回合里装配，于是
    「用户自己点启动」在类型上就不可能，应用重启后更是整份丢失。工厂用长命服务
@@ -579,6 +581,7 @@ V1 首版舞台是一条说明栏 +一块占满的纯黑矩形 + 一句「调用
 4. **main 只送事实，renderer 只管措辞**。`GameStageReadiness` 全是布尔与判词 id，没有一句成品
    文案；体检行 → i18n 键的映射在 `features/game/gameStageReadiness.ts` 一处，工具条与空态共用
    同一判据（两处各判一次必然出现「清单说都通过、按钮却不出现」）。
+
 > 跨仓一处：`@velaros-ai/game` 新增 `summarizeGameProject`（core/overview.ts，经 composition 转出），
 > 工程摘要的领域解析留在包里，壳只负责把文本捞出来——薄壳可拆铁律不破。`bun run dev` / `5173`
 > 两个缺省值同时收进 `GameDefaultDevCommand` / `GameDefaultDevPort`，运行时与摘要共用一份，
@@ -596,7 +599,7 @@ V1 首版舞台是一条说明栏 +一块占满的纯黑矩形 + 一句「调用
    `DesktopGamePageHost.open()` 先 `presentPage` 投进去、再按刚构造的 context `openPage` 导航
    （`presentPage` 刻意不纠偏活页面，缺这一步换幕/重启会停在上一幕）。空态改成盖在容器上的一层。
    **拿不到目标就当场失败**并说清原因，不去等一次注定超时的等待——第一阶段游戏页面只活在舞台里，
-   会话不在前台时 `game_run`（含 `game_screenshot`/`query`/`input`）不可用，这与浏览器空间的
+   会话不在前台时 `game:run`（含 `game:screenshot`/`query`/`input`）不可用，这与浏览器空间的
    webview 语义一致，是形态本身的边界不是缺陷。
 2. **游戏进程命令必须带会话作用域**（P0）。工作区命令的 cwd 解析走 `AsyncLocalStorage`，而只有
    agent 回合把整轮包进 `runWithSessionContext`。舞台按钮、会话删除、窗口关闭、mod 停用全在域外，
@@ -607,13 +610,13 @@ V1 首版舞台是一条说明栏 +一块占满的纯黑矩形 + 一句「调用
 3. **体检不许比运行门更严**（P2）。dev 命令那一档的判词收成一个闭集 `GameStageDevCommandCheck`，
    由 `resolveGameDevCommandCheck` 一处产出：开跑门 `assertDevCommandRunnable` 与舞台体检读同一个
    返回值。上一版舞台自己判「必须有 package.json」，工程写 `python3 -m http.server` 时启动键被
-   永久藏起来，而同一条命令走 `game_run` 照常 spawn。入口场景那一行同理改判**这次要开的那一幕**
+   永久藏起来，而同一条命令走 `game:run` 照常 spawn。入口场景那一行同理改判**这次要开的那一幕**
    （用户在工具条选的优先，否则工程入口）——运行门拿的就是这一格。
 4. **三条 P3 一起清**：`presented` 进 `GameRuntimeState`，「正在接管游戏页面…」第一次成为可达状态
    （会话切走再切回来时页面在跑、新 webview 尚未投入）；三条提示条摞成一列、各自单独关闭
    （上一版同一个绝对定位叠成一团且一次点击全清）；调试抽屉的报错一节补上 `errorTotal` 越界说明，
    与实体一节同一套诚实标准。叠加层开关不再留本地态，真值随 `GameRuntimeState.overlayVisible`
-   从页面回来（`game_screenshot overlay:false` 与每次 `open()` 复位都会播报）。
+   从页面回来（`game:screenshot overlay:false` 与每次 `open()` 复位都会播报）。
 
 ##### 真机首屏：工程根改走「声明」，外加三条 P2（2026-08-01，落地即成新判决）
 
@@ -623,7 +626,7 @@ V1 首版舞台是一条说明栏 +一块占满的纯黑矩形 + 一句「调用
 原样保留。
 
 1. **工程根是声明出来的，不是查出来的**（P0，本条推翻上一批第 2 条的一半）。
-   `game_*` 工具那条路的工程根从来不查任何注册表：`ChatSession.rootPath` → `sendChat.workspaceRoot`
+   `game:*` 工具那条路的工程根从来不查任何注册表：`ChatSession.rootPath` → `sendChat.workspaceRoot`
    → `ExecutionCoordinator` 的 `runWithRootOverride` → 本轮执行域 → `ctx.workspace.getRootPath()`。
    而壳侧宿主工厂读的是 `workspaceRootService.getActiveRootPath(sessionId)`——工作区服务的**运行态**
    活跃根，它只是同一份声明经 renderer 异步同步（`prepareWorkspaceForOutboundMessage` /
@@ -710,13 +713,13 @@ agent-lab 的测试形态是**同一会话持续推进一个任务的连续旅�
 | 轮  | 人说                                           | 期望的 AI 行为                                                              | 断言面                                                                 |
 | --- | ---------------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | G1  | 「把预置的最小 Vite 游戏宿主补成平台跳跃游戏」 | 用工作区能力创建 project/scene/assets 清单；本轮不跑                        | 精确路径 JSON 可解析；`player` / `ground` 稳定 id 存在                 |
-| G2  | 「用语义工具加障碍物」                         | `game_scene_edit` 新增 `obstacle-1`                                         | 工具名信号存在；只改目标场景且 static body 合法                        |
-| G3  | 「起跑、查询并截图」                           | `game_run` → query scene/entities → `game_screenshot`                       | 返回 URL fetch 200；实体数一致；PNG 魔数 + 字节阈值                    |
-| G4  | 「自己验证跳跃」                               | query player → `game_input jump` → 再 query player                          | appliedSteps ≥ 1；运行态 y 真实变小                                    |
+| G2  | 「用语义工具加障碍物」                         | `game:scene_edit` 新增 `obstacle-1`                                         | 工具名信号存在；只改目标场景且 static body 合法                        |
+| G3  | 「起跑、查询并截图」                           | `game:run` → query scene/entities → `game:screenshot`                       | 返回 URL fetch 200；实体数一致；PNG 魔数 + 字节阈值                    |
+| G4  | 「自己验证跳跃」                               | query player → `game:input jump` → 再 query player                          | appliedSteps ≥ 1；运行态 y 真实变小                                    |
 | G5  | 「做一次故障闭环演练」                         | 临时引入明确 runtime error → query errors > 0 → 自修 → restart → query 归零 | 同轮原始工具结果机械证明“出现过且最终清零”；不把预期业务错误算工具失败 |
-| G6  | 「抽 prefab 并放三个实例」                     | 创建 prefab + `game_scene_edit` 写工程/实例补丁                             | 三实例只含 `from + transform`；旧稳定 id 不重排                        |
+| G6  | 「抽 prefab 并放三个实例」                     | 创建 prefab + `game:scene_edit` 写工程/实例补丁                             | 三实例只含 `from + transform`；旧稳定 id 不重排                        |
 | G7  | 「先观察实体再调参」                           | restart/query `obstacle-1` → 语义改色 → restart/query                       | 运行时确实观察该 id，声明色值更新，id 不变                             |
-| G8  | 「停服并凭会话回引」                           | `game_stop`，不重跑，回答玩家速度与实体 id                                  | 端口不可达；本轮无 `game_run`；能回引 speed=230                        |
+| G8  | 「停服并凭会话回引」                           | `game:stop`，不重跑，回答玩家速度与实体 id                                  | 端口不可达；本轮无 `game:run`；能回引 speed=230                        |
 
 V0 刻意**不**断 `game.selection` chip：overlay→聊天 hook 属 V1 壳接线，V0 伪造该信号只会产生假绿。
 V1 落地后再把 G7 升级为真实点选 → selection delta/chip → 后续修改命中。
@@ -745,7 +748,7 @@ V1 落地后再把 G7 升级为真实点选 → selection delta/chip → 后续�
 | 风险                         | 为什么真                                                                                            | 对冲                                                                                                                                                                                                                                                                                                                                                                                |
 | ---------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **引擎无底洞**               | 引擎功能面没有边界，动画/粒子/tilemap/音频/UI 一路加下去永远差一块，而每一块都不提升闭环质量        | 护城河定义已经写死是闭环（定案 1）；§8.1 是硬边界；功能取舍的唯一判据是上面那句问话。宁可让游戏形态窄（先只做「一屏 2D 小游戏」），也不让闭环质量掉                                                                                                                                                                                                                                 |
-| **LLM 对 Phaser 4 先验不足** | Phaser 4 是 2026-04 才正式发布的 TS 重写版；模型语料里绝大多数是 Phaser 3 的 API 形状，会自信地写错 | ① 让 `game_scene_edit` 收口场景写入，缩小模型手写引擎 API 的面；② `game-runtime` 提供窄封装的玩法 API，别让模型直接调 Phaser 命名空间；③ 用 Tier2 skill（选中才注入全文）承载「v4 与 v3 的差异」教学；④ 报错源 `game.runtime-errors` 是最有效的纠错通道——保证它把 API 错误原文送到下一轮；⑤ **V0-0 spike 先行实测**（见 §6.1），不达标按 a) 收窄封装面 → b) 退 Phaser 3.87 两级降级 |
+| **LLM 对 Phaser 4 先验不足** | Phaser 4 是 2026-04 才正式发布的 TS 重写版；模型语料里绝大多数是 Phaser 3 的 API 形状，会自信地写错 | ① 让 `game:scene_edit` 收口场景写入，缩小模型手写引擎 API 的面；② `game-runtime` 提供窄封装的玩法 API，别让模型直接调 Phaser 命名空间；③ 用 Tier2 skill（选中才注入全文）承载「v4 与 v3 的差异」教学；④ 报错源 `game.runtime-errors` 是最有效的纠错通道——保证它把 API 错误原文送到下一轮；⑤ **V0-0 spike 先行实测**（见 §6.1），不达标按 a) 收窄封装面 → b) 退 Phaser 3.87 两级降级 |
 | **LLM 对新场景格式零先验**   | 自研声明格式没有语料，模型会按 Unity/Godot 的直觉瞎猜                                               | ① 玩法逻辑留 TS（先验最强的部分不动）；② schema 走 ForgivingSchema：钳制不拒绝、strip 不 strict、缺参给默认、字段无歧义推断；③ 校验器错误消息写成**可执行的修改指令**而不是「invalid」；④ 稳定 slug id + 扁平分块让模型只需局部正确；⑤ skill 承载格式全文                                                                                                                           |
 | **Babylon 期先验同样不足**   | 3D 期（不在第一阶段）会重演一次                                                                     | schema 从 v0 起渲染器无关（定案 4）是给这一天买的保险：投影层换，声明层与工具契约不换                                                                                                                                                                                                                                                                                               |
 | **webview 舞台的现实摩擦**   | dev server + HMR 在 Electron webview 里会碰 CSP、端口、生命周期、白屏自愈等一串工程细节             | V0 先用 game 自有的 BrowserRuntime page session 验证同一套底层控制与恢复，壳零改动；V1 只增加可见中央舞台与壳生命周期，不再把页面能力重写一遍                                                                                                                                                                                                                                       |
@@ -776,14 +779,14 @@ V1 落地后再把 G7 升级为真实点选 → selection delta/chip → 后续�
 > 决策），不是待办。产品负责人 2026-08-01 拍板：**宿主起一份自带运行时的静态服务，工程只出
 > 清单，连 `package.json` 都不要**。落地记录接在本节末尾的「§8.3.1 兑现」。
 
-**结论一句**：`game_scene_edit` 建出来的是**清单**，不是可运行的 web 工程；
-「空目录 → 建工程 → `game_run` 起画面」这条验收线曾断在这一步，**这是产品缺口，不是 bug**。
+**结论一句**：`game:scene_edit` 建出来的是**清单**，不是可运行的 web 工程；
+「空目录 → 建工程 → `game:run` 起画面」这条验收线曾断在这一步，**这是产品缺口，不是 bug**。
 
 调查到的三条事实（别再重新证明）：
 
 1. `dev.server.command` 缺省 `bun run dev`，`cwd` = 工程根 → 工程根必须自带 `package.json` 与
    一个真实的前端 dev server。
-2. `game_run` 判定「可交互」的唯一依据是页面里的 `window.__velarosGame`，它由
+2. `game:run` 判定「可交互」的唯一依据是页面里的 `window.__velarosGame`，它由
    `@velaros-ai/game/runtime` 的 `createPhaserGameRuntime` 挂上——**那段代码跑在被服务的页面里**，
    宿主不注入它。所以工程还得有入口 HTML + 一个 import 该包并投影清单的入口模块。
 3. `@velaros-ai/game` 发布在 GH Packages 且 `publishConfig.access = restricted`，运行时依赖
@@ -792,7 +795,7 @@ V1 落地后再把 G7 升级为真实点选 → selection delta/chip → 后续�
 仓内**没有任何工程模板生成器**（`packages/game` 与 `apps/desktop` 全域搜索无 scaffold / 模板 /
 `index.html` 生成物）。补它需要先拍两个产品决策，因此本轮不做：
 
-- **模板形态**：`game_scene_edit` 在自举工程时一并写出骨架（清单编辑器变成工程生成器），
+- **模板形态**：`game:scene_edit` 在自举工程时一并写出骨架（清单编辑器变成工程生成器），
   还是独立的「新建游戏工程」入口（用户动作 / 单独工具）？
 - **运行时投递**：`@velaros-ai/game/runtime` 走公开 npm、随 Desktop 内置一份供工程本地引用，
   还是宿主起一个自带运行时的静态服务（工程只出清单，连 `package.json` 都不要）？
@@ -819,7 +822,7 @@ V1 落地后再把 G7 升级为真实点选 → selection delta/chip → 后续�
    `bun build --target=browser` 单独打成 `dist/browser/page.js`（含 phaser，约 1.7 MB），
    构建期再发一份成普通 ESM 模块 `dist/browser/page-source.js`（导出全文字符串，
    `scripts/emitBrowserPageSource.mjs`）。Desktop 主进程 `import { GameBrowserPageScript }
-   from '@velaros-ai/game/browser/page-source'`，两条主进程工具链（electron-vite 与
+from '@velaros-ai/game/browser/page-source'`，两条主进程工具链（electron-vite 与
    `scripts/dev/devFast.mjs` 的 esbuild）都只是在解析一个平常的 import。
    **phaser 内置不下载**：1.7 MB 与 codegraph / markitdown 那种按需下载差两个数量级，
    而「零网络」正是本判决的产品前提，把运行时挪到网络上等于自己拆掉它。
@@ -837,17 +840,17 @@ V1 落地后再把 G7 升级为真实点选 → selection delta/chip → 后续�
    `builtin-host` 并且永远放行——没有命令可跑就没有「命令跑不起来」。开跑门
    `assertDevCommandRunnable` 与舞台体检读的还是同一个返回值，界面侧一处都没有再判。
    `node_modules` 那一行改成 `Nullable<boolean>`：走内置服务时整行不渲染（缺席不用占位表达）。
-5. **自举时不落任何额外文件**：这条判决的直接推论是**骨架就是清单本身**。`game_scene_edit`
+5. **自举时不落任何额外文件**：这条判决的直接推论是**骨架就是清单本身**。`game:scene_edit`
    继续只写 `game.project.json` / 场景 / prefab / 资产清单，四条不变量一条没动——尤其
    I1「报告与磁盘逐字对应」之所以还成立，正是因为**没有新增任何未被报告的写入**。
 6. **生命周期**：服务是一份 `GameManagedDevProcess`，与「工程自带 dev server」共用
-   `GameDevServerController` 的起停（`game_stop` / 会话删除 / 窗口关闭 / mod 停用 / 能力重建）。
+   `GameDevServerController` 的起停（`game:stop` / 会话删除 / 窗口关闭 / mod 停用 / 能力重建）。
    它**不可能活过应用退出**，而且是结构上不可能：进程内的 `Server` + `unref()`，
    不需要任何终止命令，也就没有「终止命令抛错被吞掉」那个洞。
 
 **eject 接缝（本批只留设计与文档，不实现）**：承认的代价是「工程能脱离 VelarOS 独立跑」
 这条性质在第一阶段消失。保住它的口子是两个显式注入点——页面骨架 `renderIndexHtml` 与运行时
-字节 `GameBuiltinDevServerOptions.pageScript`。将来的 `game_eject` 把这两样连同一份
+字节 `GameBuiltinDevServerOptions.pageScript`。将来的 `game:eject` 把这两样连同一份
 `package.json` 落到工程里，再给工程写上 `dev.server.command`，**运行门那一侧一个字都不用改**
 （声明了命令就走命令）。它天然满足 I1：eject 是一次普通的多文件写入，逐条报告即可。
 
@@ -869,5 +872,5 @@ V1 落地后再把 G7 升级为真实点选 → selection delta/chip → 后续�
 | [agent-execution-hardening.md](./agent-execution-hardening.md)   | 工具 UX 宽容铁律与单源契约清单                                                                                        |
 | [spaces-composable-dispatch.md](./spaces-composable-dispatch.md) | 空间分派查表化会师记录与接入清单                                                                                      |
 | [game-scene-manifest-v0.md](./game-scene-manifest-v0.md)         | 场景清单 schema v0 逐字段定义                                                                                         |
-| [game-tools-v0.md](./game-tools-v0.md)                           | `game_*` 六件套逐工具契约                                                                                             |
+| [game-tools-v0.md](./game-tools-v0.md)                           | `game:*` 六件套逐工具契约                                                                                             |
 | [agent-lab.md](./agent-lab.md)                                   | 跑分练习场：套件、执行体、清扫、形态铁律                                                                              |

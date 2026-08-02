@@ -8,7 +8,7 @@ import type { ShowWidgetInput } from './Widget'
 
 /** 在对话中渲染一个 sandboxed widget。 */
 const showWidget = defineVelaTool<ShowWidgetInput>({
-  name: 'show_widget',
+  name: 'ui:show_widget',
   role: 'control',
   category: 'general',
   summary: '在对话中渲染 sandboxed widget。',
@@ -97,7 +97,7 @@ const showWidget = defineVelaTool<ShowWidgetInput>({
       ),
   }),
   // 'network' 权限对应 sandboxed iframe 加载 CDN 的能力，execute 本身并不发起网络请求。
-  // 这里把权限挂在工具声明上是为了让 ToolRegistry 在缺少 network 授权时不暴露 show_widget。
+  // 这里把权限挂在工具声明上是为了让 ToolRegistry 在缺少 network 授权时不暴露 ui:show_widget。
   permissions: ['network'],
   isConcurrencySafe: () => false,
   execute: async ({ title, display_title, width, height }, ctx) => {
@@ -120,6 +120,6 @@ const showWidget = defineVelaTool<ShowWidgetInput>({
 
 /** general 类别下的 widget 工具集合。 */
 const widgetTools = {
-  show_widget: showWidget,
+  'ui:show_widget': showWidget,
 }
 export { widgetTools }

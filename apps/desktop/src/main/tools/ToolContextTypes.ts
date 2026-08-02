@@ -5,18 +5,12 @@
 // 委派治理（宿主产品域）、host 命令沙盒（host-coupled）、以及覆盖 system 追加 Electron 通知能力——
 // 并为存量消费者从 tools 面稳定 re-export 核心面契约。
 
-import type {
-  CodingSessionSnapshot,
-  KernelToolContext,
-  ToolCodingSessionApi,
-} from '@velaros-ai/agent'
+import type { KernelToolContext, ToolCodingSessionApi } from '@velaros-ai/agent'
+import type { DevelopmentToolApi } from '@velaros-ai/development'
 import type { GameCapability } from '@velaros-ai/game/composition'
-import type { WorkspaceReadFileResult } from '@velaros-ai/workspace'
-import type {
-  WorkspaceToolCodingSessionApi,
-  WorkspaceToolContext,
-  WorkspaceToolWorkspaceApi,
-} from '@velaros-ai/workspace/agent'
+import type { OfficeHostApi } from '@velaros-ai/office/contracts'
+import type { ProjectReadFileResult, ProjectSandboxPort } from '@velaros-ai/project'
+import type { ProjectToolApi } from '@velaros-ai/project/agent'
 
 import type { HostExecutionSandbox } from '../execution/sandbox'
 
@@ -50,14 +44,14 @@ export type {
   WaitToolBackgroundJobsInput,
 } from '@velaros-ai/agent'
 export type {
-  WorkspaceSandboxMode as ToolWorkspaceSandboxMode,
-  WorkspaceAuthorizationDecision,
-  WorkspaceMutationAuthorizationInput,
-  WorkspaceMutationAuthorizationScope,
-  WorkspaceSandboxChildInput,
-} from '@velaros-ai/workspace'
+  ProjectAuthorizationDecision,
+  ProjectMutationAuthorizationInput,
+  ProjectMutationAuthorizationScope,
+  ProjectSandboxChildInput,
+  ProjectSandboxMode as ToolProjectSandboxMode,
+} from '@velaros-ai/project'
 
-export type ToolWorkspaceSandboxApi = NonNullable<WorkspaceToolContext['workspaceSandbox']>
+type ToolProjectSandboxApi = ProjectSandboxPort
 
 // ── 扩展面域 API re-export ───────────────────────────────────────────────────
 export type { ToolComputerApi } from './context/ComputerContextTypes'
@@ -83,28 +77,22 @@ export type {
   ToolPermission,
 } from '@velaros-ai/core/types'
 
-export interface DesktopToolWorkspaceApi extends WorkspaceToolWorkspaceApi {
+export interface DesktopToolProjectApi extends ProjectToolApi {
   readFile: (
     path: string,
     startLine?: number,
     endLine?: number,
     maxChars?: number
-  ) => Promise<WorkspaceReadFileResult>
+  ) => Promise<ProjectReadFileResult>
   readFiles: (
     paths: string[],
     startLine?: number,
     endLine?: number,
     maxChars?: number
-  ) => Promise<WorkspaceReadFileResult[]>
+  ) => Promise<ProjectReadFileResult[]>
 }
 
-export type ToolWorkspaceApi = DesktopToolWorkspaceApi
-
-export type DesktopToolCodingSessionApi = Omit<ToolCodingSessionApi, 'getSnapshot'> &
-  Omit<WorkspaceToolCodingSessionApi, 'getSnapshot'> & {
-    getSnapshot: () => CodingSessionSnapshot &
-      ReturnType<WorkspaceToolCodingSessionApi['getSnapshot']>
-  }
+export type DesktopToolCodingSessionApi = ToolCodingSessionApi
 
 // ── Desktop 宿主专属：host 命令沙盒（host-coupled 类型，留守 desktop）─────────────
 export interface HostSandboxChildInput {
@@ -131,12 +119,12 @@ export interface ToolHostSandboxApi {
  * 各自包的工具本就绑自己的上下文切片，不受本分层影响。
  */
 export interface DesktopToolContextExtensions {
-  /** Workspace 能力由 Desktop 组装根注入，不属于 Kernel 核心上下文。 */
-  workspace: DesktopToolWorkspaceApi
-  /** Workspace 沙箱同样由能力宿主注入，Kernel 不拥有其生命周期。 */
-  workspaceSandbox?: ToolWorkspaceSandboxApi
+  /** Project 能力由 Desktop 组装根注入，不属于 Kernel 核心上下文。 */
+  project: DesktopToolProjectApi
+  /** Project 沙箱同样由能力宿主注入，Kernel 不拥有其生命周期。 */
+  workspaceSandbox?: ToolProjectSandboxApi
   /** 当前产品作用域是否已绑定项目根。 */
-  hasWorkspaceRoot: () => boolean
+  hasProjectRoot: () => boolean
   /** 当前产品作用域是否有可用的 Browser site runtime。 */
   isBrowserModeActive: () => boolean
   /** 记忆 API。 */
@@ -147,6 +135,10 @@ export interface DesktopToolContextExtensions {
   browser: ToolBrowserApi
   /** 当前项目会话的游戏清单、运行时与语义编辑能力。 */
   game: GameCapability['toolApi']
+  /** 代码理解职责包的 Desktop 运行时实现。 */
+  development: DevelopmentToolApi
+  /** Office 只通过这组窄宿主端口组合 Project 与 System 能力。 */
+  office: OfficeHostApi
   /** 定时任务管理 API；后台/测试上下文未注入 scheduler 时为空。 */
   scheduling?: ToolSchedulingApi
   /** 桌面控制（Computer Use）API。 */

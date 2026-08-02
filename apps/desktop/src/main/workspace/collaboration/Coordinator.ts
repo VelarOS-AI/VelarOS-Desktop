@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { relative, resolve } from 'node:path'
 
-import { isEmpty,Log } from '@velaros-ai/core'
+import { isEmpty, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 import { storageRealpathSync } from '../../storage/core/FileSystem'
@@ -27,13 +27,13 @@ const LeaseResourceOrder: Record<CollaborationResourceKind, number> = {
   'git-head': 10,
   'git-history': 20,
   worktree: 30,
-  'workspace-mutate': 40,
+  'project-mutate': 40,
   'git-index': 50,
   'path-write': 60,
   'external-path': 70,
 }
 const BroadMutationKinds = new Set<CollaborationResourceKind>([
-  'workspace-mutate',
+  'project-mutate',
   'worktree',
   'git-head',
   'git-history',
@@ -151,8 +151,9 @@ class WorkspaceCollaborationCoordinator {
       kind: input.kind ?? existing.kind,
       rootPath: input.rootPath ? normalizeRootPath(input.rootPath) : existing.rootPath,
       sessionId: hasOwnProperty(input, 'sessionId') ? compact(input.sessionId) : existing.sessionId,
-      executionId:
-        hasOwnProperty(input, 'executionId') ? compact(input.executionId) : existing.executionId,
+      executionId: hasOwnProperty(input, 'executionId')
+        ? compact(input.executionId)
+        : existing.executionId,
       threadId: hasOwnProperty(input, 'threadId') ? compact(input.threadId) : existing.threadId,
       model: hasOwnProperty(input, 'model') ? compact(input.model) : existing.model,
       role: hasOwnProperty(input, 'role') ? compact(input.role) : existing.role,
@@ -338,7 +339,9 @@ class WorkspaceCollaborationCoordinator {
     return [...this.leases.values()].filter((lease) => this.leasesConflict(request, lease))
   }
 
-  private findBlockingActors(request: CollaborationActiveActorRequest): CollaborationActorSnapshot[] {
+  private findBlockingActors(
+    request: CollaborationActiveActorRequest
+  ): CollaborationActorSnapshot[] {
     const rootPath = normalizeRootPath(request.rootPath)
     const requesterActorId = compact(request.requesterActorId)
     const sessionId = compact(request.sessionId)
@@ -366,7 +369,8 @@ class WorkspaceCollaborationCoordinator {
     if (GitHeadKinds.has(requestKind) || GitHeadKinds.has(existingKind)) return true
     if (BroadMutationKinds.has(requestKind) || BroadMutationKinds.has(existingKind)) return true
 
-    if (requestKind === 'git-index' || existingKind === 'git-index') return requestKind !== 'external-path' && existingKind !== 'external-path'
+    if (requestKind === 'git-index' || existingKind === 'git-index')
+      return requestKind !== 'external-path' && existingKind !== 'external-path'
 
     return pathSetsOverlap(request.paths ?? [], existing.paths)
   }
@@ -428,7 +432,9 @@ class WorkspaceCollaborationCoordinator {
     }
   }
 
-  private createLeaseBatchHandle(leases: CollaborationLeaseHandle[]): CollaborationAcquireBatchResult {
+  private createLeaseBatchHandle(
+    leases: CollaborationLeaseHandle[]
+  ): CollaborationAcquireBatchResult {
     let released = false
     return {
       ok: true,

@@ -8,7 +8,7 @@
  *    与体检结论；分两次取必然出现一帧自相矛盾的中间态（画面在跑、体检说没有工程）。
  * 2. **调试数据只在抽屉打开且游戏在跑时轮询**。它走的是页面 evaluate，白烧在关着的抽屉上没有
  *    任何收益；而且主进程那条只读通道刻意不进 turn-context，UI 轮询不该污染模型的上下文。
- * 3. **`running` 一变就重新取整份快照**。运行态事件由主进程广播（`game_run`、AI 停服、mod 停用
+ * 3. **`running` 一变就重新取整份快照**。运行态事件由主进程广播（`game:run`、AI 停服、mod 停用
  *    都会发），舞台因此不需要自己轮询状态。
  * 4. **webview 是常驻容器，不是运行态的产物**。它一挂载就把自己登记给主进程当投递目标——
  *    游戏页面正是靠这块 webview 才建得起 BrowserRuntime 会话。上一版等 `running` 才挂它，
@@ -151,7 +151,7 @@ export function useGameStageModel(
   const sessionIdRef = useLatest(sessionId)
 
   const refreshSnapshot = useCallback(async (): Promise<void> => {
-    const result = await rendererIpc.workspace.game.getGameStageSnapshot({ sessionId, projectRoot })
+    const result = await rendererIpc.game.getGameStageSnapshot({ sessionId, projectRoot })
     if (sessionIdRef.current !== sessionId) return
     if (!result.ok) {
       // 读失败时**不**翻 loaded：占位快照里的体检结论一条都不可信，把它当结论说出去
@@ -167,7 +167,7 @@ export function useGameStageModel(
     setSnapshot(emptySnapshot(sessionId, projectRoot))
     setSnapshotLoaded(false)
     void refreshSnapshot()
-    const unsubscribe = rendererIpc.workspace.game.onGameRuntimeStateChanged((event) => {
+    const unsubscribe = rendererIpc.game.onGameRuntimeStateChanged((event) => {
       if (event.state.sessionId !== sessionId) return
       // 运行态是主进程权威；先就地写入让徽标立刻跟上，再补一次整份快照拿摘要与体检。
       setSnapshot((current) => ({ ...current, runtime: event.state }))
@@ -175,7 +175,7 @@ export function useGameStageModel(
     })
     return () => {
       unsubscribe()
-      void rendererIpc.workspace.game.detachGameRuntimePage({ sessionId })
+      void rendererIpc.game.detachGameRuntimePage({ sessionId })
     }
   }, [projectRoot, refreshSnapshot, sessionId])
 
@@ -203,7 +203,7 @@ export function useGameStageModel(
   const startWith = useCallback(
     (action: GameStageAction, restart: boolean, sceneId: Nullable<string>): void => {
       void runAction(action, async () => {
-        const result = await rendererIpc.workspace.game.runGameRuntime({
+        const result = await rendererIpc.game.runGameRuntime({
           sessionId,
           projectRoot,
           ...(isNotNull(sceneId) ? { sceneId } : {}),
@@ -232,7 +232,7 @@ export function useGameStageModel(
 
   const stop = useCallback((): void => {
     void runAction('stop', async () => {
-      const result = await rendererIpc.workspace.game.stopGameRuntime({ sessionId, projectRoot })
+      const result = await rendererIpc.game.stopGameRuntime({ sessionId, projectRoot })
       if (result.ok) {
         setSnapshot(result.data)
         // 容器归位。停服只关掉 dev server 与页面会话，webview 里那一局还在跑自己的帧循环——
@@ -256,7 +256,7 @@ export function useGameStageModel(
 
   const captureScreenshot = useCallback((): void => {
     void runAction('screenshot', async () => {
-      const result = await rendererIpc.workspace.game.captureGameScreenshot({
+      const result = await rendererIpc.game.captureGameScreenshot({
         sessionId,
         projectRoot,
       })
@@ -277,7 +277,7 @@ export function useGameStageModel(
    */
   const reloadPage = useCallback((): void => {
     void runAction('reload', async () => {
-      const result = await rendererIpc.workspace.game.reloadGameRuntimePage({
+      const result = await rendererIpc.game.reloadGameRuntimePage({
         sessionId,
         projectRoot,
       })
@@ -290,17 +290,15 @@ export function useGameStageModel(
   }, [projectRoot, runAction, sessionId])
 
   /**
-   * 叠加层开关不留本地态：页面每次 `open()` 都把它复位成 true，`game_screenshot overlay:false`
+   * 叠加层开关不留本地态：页面每次 `open()` 都把它复位成 true，`game:screenshot overlay:false`
    * 也会改它。本地各存一份的那一版，重启/换幕后开关显示的与页面实际相反，人要来回拨两次。
    * 这里只发意图，真值由主进程广播回来。
    */
   const setOverlayVisible = useCallback(
     (visible: boolean): void => {
-      void rendererIpc.workspace.game
-        .setGameOverlayVisible({ sessionId, visible })
-        .then((result) => {
-          if (!result.ok) setActionError(result.error.message)
-        })
+      void rendererIpc.game.setGameOverlayVisible({ sessionId, visible }).then((result) => {
+        if (!result.ok) setActionError(result.error.message)
+      })
     },
     [sessionId]
   )
@@ -308,23 +306,21 @@ export function useGameStageModel(
   /**
    * 把当前这块 webview 登记成页面投递目标。
    *
-   * 与运行态**无关**：页面没开时主进程只记下目标（`game_run` 要靠它建会话），页面在跑时
+   * 与运行态**无关**：页面没开时主进程只记下目标（`game:run` 要靠它建会话），页面在跑时
    * 立刻把画面投回来（会话切走再切回来会换一块新的 webview，靠的就是这条路径）。
    */
   const registerWebview = useCallback((): void => {
     const webContentsId = readWebContentsId(webviewRef.current)
     if (!isNotNull(webContentsId)) return
-    void rendererIpc.workspace.game
-      .attachGameRuntimePage({ sessionId, webContentsId })
-      .then((result) => {
-        if (sessionIdRef.current !== sessionId) return
-        if (result.ok) {
-          setSnapshot((current) => ({ ...current, runtime: result.data }))
-          setAttachError(null)
-        } else {
-          setAttachError(result.error.message)
-        }
-      })
+    void rendererIpc.game.attachGameRuntimePage({ sessionId, webContentsId }).then((result) => {
+      if (sessionIdRef.current !== sessionId) return
+      if (result.ok) {
+        setSnapshot((current) => ({ ...current, runtime: result.data }))
+        setAttachError(null)
+      } else {
+        setAttachError(result.error.message)
+      }
+    })
   }, [sessionId, sessionIdRef])
 
   const attachWebview = useCallback(
@@ -350,7 +346,7 @@ export function useGameStageModel(
     }
     let alive = true
     const read = (): void => {
-      void rendererIpc.workspace.game.readGameDebugSnapshot({ sessionId }).then((result) => {
+      void rendererIpc.game.readGameDebugSnapshot({ sessionId }).then((result) => {
         if (!alive) return
         // 读不到就把上一份清掉：让抽屉整格消失，而不是把陈旧读数当现状继续显示。
         setDebugSnapshot(result.ok ? result.data : null)

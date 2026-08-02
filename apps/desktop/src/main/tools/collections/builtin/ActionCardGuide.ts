@@ -1,18 +1,18 @@
 import { isEmpty } from '@velaros-ai/core'
 export const ActionCardGuideModules = ['basics', 'form', 'surfaces'] as const
 
-/** show_user_action_cards 可按需加载的说明模块。 */
+/** interaction:show_action_cards 可按需加载的说明模块。 */
 export type ActionCardGuideModule = (typeof ActionCardGuideModules)[number]
 
 /** 所有形态都适用的核心规则。 */
-const CoreGuide = `# show_user_action_cards 使用指南
+const CoreGuide = `# interaction:show_action_cards 使用指南
 
-用 show_user_action_cards 在对话里展示一组"用户动作卡片"：请求确认、开启插件、收集表单输入、或摆出可选操作。
+用 interaction:show_action_cards 在对话里展示一组"用户动作卡片"：请求确认、开启插件、收集表单输入、或摆出可选操作。
 
 核心规则：
 - 只在有真实用户决策价值时调用；不要当通知刷屏。
 - 每张卡显式设置 blocking 和 actions。存在 blocking 卡时会等待用户完成/拒绝/超时后再返回。
-- 需要用户在几个选项里拍板、且是真正的岔路口时，优先用 ask_user（专门的提问卡），而不是堆 show_user_action_cards。
+- 需要用户在几个选项里拍板、且是真正的岔路口时，优先用 interaction:ask_user，而不是堆 interaction:show_action_cards。
 - 卡片按钮文案由你决定；确认类默认用"批准/拒绝"。正向动作渲染成绿色、reject 渲染成红色。
 - 卡片左侧图标由 tone/icon 或主 action 语义自动推导，一般无需手动指定 icon。
 `

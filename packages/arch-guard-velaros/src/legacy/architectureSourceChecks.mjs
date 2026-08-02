@@ -64,11 +64,14 @@ const RENDERER_IPC_GROUP_NAMES = new Set([
   'browser',
   'chat',
   'customAgent',
+  'desktop',
+  'game',
   'hooks',
+  'project',
   'scheduler',
   'settings',
   'skill',
-  'workspace',
+  'system',
 ])
 const FILE_PERSISTENCE_HELPER_FILE = resolve(ROOT_DIR, 'packages/core/src/utils/FilePersistence.ts')
 const FILE_PERSISTENCE_SPECIALIZED_ALLOWED_FILES = new Set([
@@ -109,7 +112,7 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
   'apps/desktop/src/main/resources/AppResourcePluginInstaller.ts',
   'apps/desktop/src/main/resources/LanguageGrammarInstaller.ts',
   'apps/desktop/src/main/resources/languageGrammarProtocol.ts',
-  'apps/desktop/src/main/system/service/SystemService.ts',
+  'apps/desktop/src/main/desktop/DesktopSpaceService.ts',
   'apps/desktop/src/main/tools/collections/richOutput/Artifacts.ts',
   'apps/desktop/src/main/tools/collections/richOutput/Artifacts.tool.ts',
   'apps/desktop/src/main/workspace/Runtime.ts',

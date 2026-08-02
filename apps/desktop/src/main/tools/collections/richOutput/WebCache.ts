@@ -14,7 +14,7 @@ interface WebSourceCacheResult {
   score: number
 }
 
-/** web_search 返回 source_id 后，在内存中保存的可继续读取 source。 */
+/** web:search 返回 source_id 后，在内存中保存的可继续读取 source。 */
 export interface CachedSource {
   sourceId: string
   query: string
@@ -84,7 +84,7 @@ function findCachedSourceByUrl(normalizedUrl: string): Nullable<CachedSource> {
 }
 
 /**
- * 为直传 URL 注册(或复用)一个 source,供 web_read 直读网页正文。
+ * 为直传 URL 注册(或复用)一个 source,供 web:read 直读网页正文。
  * 与 upsertCachedSource 不同:命中已有条目时原样返回——不覆盖 title/snippet、
  * 不重置读取进度(直读同一 URL 应延续 has_more 续读语义,而非清进度重来)。
  */
@@ -128,7 +128,7 @@ export function upsertCachedSource(query: string, result: WebSourceCacheResult):
     return existing.sourceId
   }
 
-  // 新 source 使用短 UUID，便于模型在后续 web_read 中引用。
+  // 新 source 使用短 UUID，便于模型在后续 web:read 中引用。
   const sourceId = `src_${randomUUID().slice(0, 8)}`
   saveCachedSource({
     sourceId,
@@ -144,4 +144,3 @@ export function upsertCachedSource(query: string, result: WebSourceCacheResult):
   })
   return sourceId
 }
-

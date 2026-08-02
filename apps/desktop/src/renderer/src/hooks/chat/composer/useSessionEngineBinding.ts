@@ -18,7 +18,7 @@
  */
 import { toNullable } from '@velaros-ai/core'
 
-import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatStore } from '@hooks/chat/runtime/models/chatStore'
 import type { ChatFolderExecutionBinding } from '@hooks/chat/runtime/models/chatTypes'
 
@@ -39,6 +39,6 @@ export function useSessionEngineBinding(sessionId: string): Nullable<ChatFolderE
  * 和「绑定」在同一处被看见——两者的差别正是上一版栽的地方。
  */
 export function useAgentEnginesEnabled(): boolean {
-  const { advancedRuntime } = useSystemConfig()
+  const { advancedRuntime } = useAppConfig()
   return advancedRuntime.config.agentEnginesEnabled
 }

@@ -2,7 +2,7 @@ import type { ProviderScriptRegistryPort } from '@velaros-ai/model'
 
 import { createWebTools } from './collections/richOutput/Collection'
 import type { ToolProvider, ToolRegistration } from './Provider'
-import { AllToolCollections, resolveToolCategoryId } from './ToolCollections'
+import { AllToolCollections } from './ToolCollections'
 
 /**
  * 内置工具 provider。
@@ -20,7 +20,7 @@ class BuiltinProvider implements ToolProvider {
 
   public constructor(private readonly providerScriptRegistry: ProviderScriptRegistryPort) {}
 
-  /** 生成所有内置工具注册记录，并在这里套用类别覆盖规则。 */
+  /** 生成所有内置工具注册记录；集合声明就是类别权威。 */
   public listTools(): ToolRegistration[] {
     const registrations: ToolRegistration[] = []
 
@@ -32,7 +32,7 @@ class BuiltinProvider implements ToolProvider {
         registrations.push({
           name,
           tool,
-          categoryId: resolveToolCategoryId(name, categoryId),
+          categoryId,
         })
       }
     }

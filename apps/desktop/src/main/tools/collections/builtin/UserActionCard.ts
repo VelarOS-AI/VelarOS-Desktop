@@ -160,7 +160,7 @@ export const cardActionSchema = z.discriminatedUnion('kind', [
     completedLabel: z.string().trim().min(1).max(40).optional(),
     icon: actionIconSchema.describe(
       parameterDescription({
-        description: '按钮图标；省略时按动作语义自动选。取值见 action_card_read_me。',
+        description: '按钮图标；省略时按动作语义自动选。取值见 interaction:read_me。',
       })
     ),
     promptFeatures: z
@@ -695,7 +695,7 @@ interface CardActionHeadlessPolicy {
  * 写死「批准→acknowledge / 拒绝→reject」两条，于是真实卡型一个都没覆盖到：
  * - preset 确认卡（{@link normalizePresetUserActionCards}）只产出 `acknowledge`，拒绝补不出；
  * - 插件卡的批准位是 `enable_prompt_features`，批准补不出 → 一个能力都没开却回 `approved:true`；
- * - `ask_user` 卡只有 `submit_form`，两个方向都补不出。
+ * - `interaction:ask_user` 卡只有 `submit_form`，两个方向都补不出。
  *
  * 而「补不出来」在旧实现里**不报错也不改结论**，是最坏的一格。
  *
@@ -816,9 +816,7 @@ interface ConfirmationDecisionMessage {
  * 账**，而 headless 回执还报 `rejectionMessageSent:true`。所以裸串不进 `JSON.parse`（它本来就
  * 不是 JSON），直接当理由读；`{` 开头却解不动才算真坏，记一条日志并把原文留给下游。
  */
-function decodeConfirmationDecisionMessage(
-  message: Nullable<string>
-): ConfirmationDecisionMessage {
+function decodeConfirmationDecisionMessage(message: Nullable<string>): ConfirmationDecisionMessage {
   const trimmed = message?.trim()
   if (!trimmed) return { cardResults: [], rejectionMessage: null }
   if (!trimmed.startsWith('{')) return { cardResults: [], rejectionMessage: trimmed }
@@ -833,7 +831,9 @@ function decodeConfirmationDecisionMessage(
       rejectionMessage: toNullable(optionalWhen(isString, parsed.rejectionMessage)),
     }
   } catch (error) {
-    Log.tag('show_user_action_cards').warn('解析用户动作卡片结果失败', { error: String(error) })
+    Log.tag('interaction:show_action_cards').warn('解析用户动作卡片结果失败', {
+      error: String(error),
+    })
     return { cardResults: [], rejectionMessage: trimmed }
   }
 }

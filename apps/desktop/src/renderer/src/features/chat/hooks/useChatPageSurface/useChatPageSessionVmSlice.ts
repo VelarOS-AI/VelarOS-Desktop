@@ -112,7 +112,7 @@ export function useChatPageSessionVmSlice({
   }, [clearBrowserElementSelections, isBrowserLayoutActive])
 
   const conversation = useChatConversationViewModel({
-    activeWorkspaceRoot: toNullable(workspaceOverview?.activeWorkspaceRoot),
+    activeProjectRoot: toNullable(workspaceOverview?.activeProjectRoot),
     billingModel: {
       provider: chat.chatRuntime.currentSession.selectedProvider ?? chat.chatConfig.config.provider,
       model: chat.chatRuntime.currentSession.selectedModel || chat.chatConfig.config.model,
@@ -127,7 +127,7 @@ export function useChatPageSessionVmSlice({
     runningLabel: chat.i18n.t('chat.running'),
     runtime: chat.chatRuntime.runtime,
     trace: chat.chatRuntime.trace,
-    workspaceRoots: workspaceOverview?.workspaceRoots ?? [],
+    projectRoots: workspaceOverview?.projectRoots ?? [],
     hasOlderMessages: chat.chatRuntime.hasOlderMessages,
     isLoadingOlderMessages: chat.chatRuntime.isLoadingOlderMessages,
     onLoadOlderMessages: chat.chatRuntime.loadOlderMessages,

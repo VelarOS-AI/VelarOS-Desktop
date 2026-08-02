@@ -30,7 +30,7 @@ import { collectIpcContractMembers, collectStringEnumMembers } from './architect
 
 const MAIN_ONLY_IPC_CHANNELS = new Set([
   'System_CaptureWindow',
-  'System_GetDevelopmentWorkspaceRoot',
+  'Development_GetWorkspaceRoot',
   'System_RelaunchApp',
 ])
 
@@ -282,10 +282,13 @@ function checkRendererIpcBindings(report) {
     'browser',
     'chat',
     'customAgent',
+    'desktop',
+    'game',
     'hooks',
+    'project',
     'settings',
     'skill',
-    'workspace',
+    'system',
   ]) {
     if (
       !rendererIpcSource.includes(`export const rendererIpc = {`) ||

@@ -40,19 +40,19 @@ import { compactStructuredToolDescription } from '../tools/ToolDescription'
 import type { ToolRegistry } from '../tools/ToolRegistry'
 import type { SubAgentDispatchInput, ToolContext } from '../tools/ToolTypes'
 import type {
+  ProjectKernelRegistry,
   WorkspaceDomainService,
-  WorkspaceKernelRegistry,
   WorkspaceRootService,
 } from '../workspace/domain'
 
 const WebAgentHostId = 'web-agent'
 
-/** 网页会话不复用本地 Agent loop 或后台 job；独立子会话只经 dispatch_agent 进入。 */
+/** 网页会话不复用本地 Agent loop 或后台 job；独立子会话只经 agent:dispatch 进入。 */
 const WebConversationHiddenToolNames = new Set([
-  'run_agent_workflow',
-  'read_background_job_output',
-  'wait_background_jobs',
-  'cancel_background_job',
+  'agent:run_workflow',
+  'job:read_output',
+  'job:wait',
+  'job:cancel',
   // 官网自带搜索/研究能力；网页会话不再额外调用本地 web 工具。
   ...ToolCategoryToolNames.web,
 ])
@@ -87,7 +87,7 @@ interface WebConversationToolServiceOptions {
   systemDomainService: SystemDomainService
   workspaceRootService: WorkspaceRootService
   workspaceDomainService: WorkspaceDomainService
-  workspaceKernelRegistry: WorkspaceKernelRegistry
+  workspaceKernelRegistry: ProjectKernelRegistry
   browserRuntime: ElectronBrowserRuntime
   dispatchSubAgent?: (input: SubAgentDispatchInput, parentCtx: ToolContext) => Promise<string>
 }
@@ -124,9 +124,9 @@ function compactDescription(description: string): string {
   return compacted.length > 280 ? `${compacted.slice(0, 277)}...` : compacted
 }
 
-/** 网页 host 的可编程投影：dispatch_agent 窄化到官网入参白名单，其余工具压缩描述。 */
+/** 网页 host 的可编程投影：agent:dispatch 窄化到官网入参白名单，其余工具压缩描述。 */
 function projectWebDescriptor(descriptor: ToolDescriptor): ToolDescriptor {
-  if (descriptor.name === 'dispatch_agent')
+  if (descriptor.name === 'agent:dispatch')
     return {
       name: descriptor.name,
       description:

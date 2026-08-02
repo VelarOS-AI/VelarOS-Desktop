@@ -8,8 +8,8 @@
 import type { BrowserSiteContext } from '@velaros-ai/browser/core/contracts'
 import { toNullable } from '@velaros-ai/core'
 import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros-ai/core/types'
+import { type ProjectRootEntry, ProjectRootSource } from '@velaros-ai/project/contracts'
 import type { ChatInputSkillDetailHandler } from '@velaros-ai/ui/conversation/composer'
-import { type WorkspaceRootEntry, WorkspaceRootSource } from '@velaros-ai/workspace/contracts'
 
 import { isUnboundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { type useChat } from '@hooks/chat'
@@ -38,7 +38,7 @@ export interface UseChatPageSurfaceResult {
   workspace: {
     activeProjectRootPath: Nullable<string>
     isSystemWorkspaceActive: boolean
-    projectRoots: WorkspaceRootEntry[]
+    projectRoots: ProjectRootEntry[]
     setActiveProjectRootPath: ReturnType<typeof useChatPageWorkspaceSlice>['setActiveRoot']
     selectOrCreateProjectWorkspaceContext: ReturnType<
       typeof useChat
@@ -124,8 +124,8 @@ export function useChatPageSurface({
       // 系统工作区的唯一真值是 active context 的 space，而非后端 overview 的「无 root」推断。
       isSystemWorkspaceActive: isUnboundSpace(chatContext.chatRuntime.currentSession.space),
       projectRoots:
-        workspaceBrowser.workspaceOverview?.workspaceRoots.filter(
-          (root) => root.source === WorkspaceRootSource.Project
+        workspaceBrowser.workspaceOverview?.projectRoots.filter(
+          (root) => root.source === ProjectRootSource.Project
         ) ?? [],
       setActiveProjectRootPath: workspaceBrowser.setActiveRoot,
       selectOrCreateProjectWorkspaceContext:

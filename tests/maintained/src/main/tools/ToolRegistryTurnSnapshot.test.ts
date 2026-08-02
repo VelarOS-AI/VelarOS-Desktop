@@ -7,7 +7,7 @@ import type { ToolProvider } from '../../../../../apps/desktop/src/main/tools/Pr
 import { ToolRegistry } from '../../../../../apps/desktop/src/main/tools/ToolRegistry'
 import type { VelaTool } from '../../../../../apps/desktop/src/main/tools/ToolTypes'
 
-function createTool(version: string, name = 'fixture_tool'): VelaTool {
+function createTool(version: string, name = 'fixture:tool'): VelaTool {
   return {
     name,
     description: `fixture ${version}`,
@@ -22,44 +22,44 @@ void describe('ToolRegistry turn capability snapshot', () => {
     const registry = new ToolRegistry()
     const oldTool = createTool('old')
     const newTool = createTool('new')
-    registry.register('fixture_tool', oldTool, 'general')
-    const oldSignature = registry.getRegistrationSignature('fixture_tool')
+    registry.register('fixture:tool', oldTool, 'general')
+    const oldSignature = registry.getRegistrationSignature('fixture:tool')
     const snapshot = registry.captureTurnCapabilitySnapshot()
     const snapshotRevision = snapshot.getCapabilityRevision()
 
-    registry.register('fixture_tool', newTool, 'general', undefined, { override: true })
-    registry.register('next_turn_only', createTool('next', 'next_turn_only'), 'general')
+    registry.register('fixture:tool', newTool, 'general', undefined, { override: true })
+    registry.register('fixture:next_turn_only', createTool('next', 'fixture:next_turn_only'), 'general')
 
-    assert.equal(snapshot.get('fixture_tool'), oldTool)
-    assert.equal(snapshot.getRegistrationSignature('fixture_tool'), oldSignature)
+    assert.equal(snapshot.get('fixture:tool'), oldTool)
+    assert.equal(snapshot.getRegistrationSignature('fixture:tool'), oldSignature)
     assert.equal(
-      snapshot.getCurrentRegistrationSignature('fixture_tool'),
-      registry.getRegistrationSignature('fixture_tool')
+      snapshot.getCurrentRegistrationSignature('fixture:tool'),
+      registry.getRegistrationSignature('fixture:tool')
     )
     assert.notEqual(
-      snapshot.getCurrentRegistrationSignature('fixture_tool'),
-      snapshot.getRegistrationSignature('fixture_tool')
+      snapshot.getCurrentRegistrationSignature('fixture:tool'),
+      snapshot.getRegistrationSignature('fixture:tool')
     )
-    assert.equal(snapshot.get('next_turn_only'), undefined)
-    assert.equal(snapshot.names.includes('next_turn_only'), false)
+    assert.equal(snapshot.get('fixture:next_turn_only'), undefined)
+    assert.equal(snapshot.names.includes('fixture:next_turn_only'), false)
     assert.equal(snapshot.getCapabilityRevision(), snapshotRevision)
     assert.notEqual(registry.getCapabilityRevision(), snapshotRevision)
     assert.throws(
-      () => snapshot.register('forbidden', createTool('forbidden', 'forbidden'), 'general'),
+      () => snapshot.register('fixture:forbidden', createTool('forbidden', 'fixture:forbidden'), 'general'),
       /snapshot is read-only/
     )
   })
 
   void test('keeps an unregistered provider tool in the current snapshot but reports a stale live claim', () => {
     const registry = new ToolRegistry()
-    const providerTool = createTool('provider', 'provider_tool')
+    const providerTool = createTool('provider', 'provider:tool')
     const provider: ToolProvider = {
       id: 'fixture-provider',
       kind: 'plugin',
       label: 'Fixture provider',
       listTools: () => [
         {
-          name: 'provider_tool',
+          name: 'provider:tool',
           tool: providerTool,
           categoryId: 'general',
         },
@@ -67,12 +67,12 @@ void describe('ToolRegistry turn capability snapshot', () => {
     }
     registry.registerProvider(provider)
     const snapshot = registry.captureTurnCapabilitySnapshot()
-    const advertisedSignature = snapshot.getRegistrationSignature('provider_tool')
+    const advertisedSignature = snapshot.getRegistrationSignature('provider:tool')
 
     registry.unregisterProvider(provider.id)
 
-    assert.equal(snapshot.get('provider_tool'), providerTool)
-    assert.equal(snapshot.getRegistrationSignature('provider_tool'), advertisedSignature)
-    assert.equal(snapshot.getCurrentRegistrationSignature('provider_tool'), null)
+    assert.equal(snapshot.get('provider:tool'), providerTool)
+    assert.equal(snapshot.getRegistrationSignature('provider:tool'), advertisedSignature)
+    assert.equal(snapshot.getCurrentRegistrationSignature('provider:tool'), null)
   })
 })

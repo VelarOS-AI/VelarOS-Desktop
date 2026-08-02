@@ -4,9 +4,17 @@ import { extname, join, relative, resolve } from 'node:path'
 
 import { isEmpty, isPresent } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import { createSystemSearchIgnorePolicy, shouldSkipSystemSearchEntry, shouldSkipSystemSearchProtectedDirectory, type SystemGlobalSearchOptions, type SystemGlobalSearchPathMatchMode, type SystemGlobalSearchResult,type SystemSearchIgnorePolicy } from '@velaros-ai/system-tools'
-import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools'
-import type { WorkspaceFileEntry, WorkspaceSearchMatch } from '@velaros-ai/workspace'
+import type { ProjectFileEntry, ProjectSearchMatch } from '@velaros-ai/project'
+import {
+  createSystemSearchIgnorePolicy,
+  shouldSkipSystemSearchEntry,
+  shouldSkipSystemSearchProtectedDirectory,
+  type SystemGlobalSearchOptions,
+  type SystemGlobalSearchPathMatchMode,
+  type SystemGlobalSearchResult,
+  type SystemSearchIgnorePolicy,
+} from '@velaros-ai/system'
+import { currentSystemPlatform as platformCompatibility } from '@velaros-ai/system'
 
 const MAX_SEARCH_FILE_BYTES = 1024 * 1024
 const DEFAULT_LIMIT = 60
@@ -14,11 +22,11 @@ const DEFAULT_PATH_MAX_DEPTH = 6
 const DEFAULT_CONTENT_MAX_DEPTH = 5
 const DEFAULT_MAX_RESULTS_PER_FILE = 3
 const DEFAULT_PATH_MATCH_MODE: SystemGlobalSearchPathMatchMode = 'fuzzy'
-const DEFAULT_PATH_ENTRY_TYPES: Array<WorkspaceFileEntry['type']> = ['file', 'directory']
+const DEFAULT_PATH_ENTRY_TYPES: Array<ProjectFileEntry['type']> = ['file', 'directory']
 
 /** 路径搜索候选，保留评分用于最终排序。 */
 interface PathSearchCandidate {
-  entry: WorkspaceFileEntry
+  entry: ProjectFileEntry
   score: number
 }
 
@@ -150,7 +158,7 @@ class SystemSearch {
     const ignorePolicy = await createSystemSearchIgnorePolicy(rootPath, {
       unrestricted: options.unrestricted,
     })
-    const matches: WorkspaceSearchMatch[] = []
+    const matches: ProjectSearchMatch[] = []
 
     const truncated = await this.collectContentMatches({
       currentPath: rootPath,
@@ -190,7 +198,7 @@ class SystemSearch {
     rootPath: string
     query: string
     pathMatchMode: SystemGlobalSearchPathMatchMode
-    entryTypes: ReadonlySet<WorkspaceFileEntry['type']>
+    entryTypes: ReadonlySet<ProjectFileEntry['type']>
     extensions: ReadonlySet<string>
     includeHidden: boolean
     unrestricted: boolean
@@ -264,12 +272,12 @@ class SystemSearch {
   /** 判断一个路径是否匹配，并插入最多 limit 个候选。 */
   private pushPathCandidateIfMatch(
     entryPath: string,
-    entryType: WorkspaceFileEntry['type'],
+    entryType: ProjectFileEntry['type'],
     args: {
       rootPath: string
       query: string
       pathMatchMode: SystemGlobalSearchPathMatchMode
-      entryTypes: ReadonlySet<WorkspaceFileEntry['type']>
+      entryTypes: ReadonlySet<ProjectFileEntry['type']>
       extensions: ReadonlySet<string>
       candidates: PathSearchCandidate[]
       limit: number
@@ -327,7 +335,7 @@ class SystemSearch {
     limit: number
     maxResultsPerFile: number
     depth: number
-    results: WorkspaceSearchMatch[]
+    results: ProjectSearchMatch[]
   }): Promise<boolean> {
     args.abortSignal?.throwIfAborted()
     if (args.results.length >= args.limit) return true
@@ -412,7 +420,7 @@ class SystemSearch {
     matcher: Nullable<RegExp>
     maxResultsPerFile: number
     limit: number
-    results: WorkspaceSearchMatch[]
+    results: ProjectSearchMatch[]
     abortSignal?: AbortSignal
   }): Promise<void> {
     args.abortSignal?.throwIfAborted()
@@ -468,8 +476,8 @@ class SystemSearch {
 
   /** 归一化路径搜索的条目类型。 */
   private normalizeEntryTypes(
-    entryTypes?: Array<WorkspaceFileEntry['type']>
-  ): ReadonlySet<WorkspaceFileEntry['type']> {
+    entryTypes?: Array<ProjectFileEntry['type']>
+  ): ReadonlySet<ProjectFileEntry['type']> {
     const values = !!entryTypes && !isEmpty(entryTypes) ? entryTypes : DEFAULT_PATH_ENTRY_TYPES
     return new Set(values)
   }

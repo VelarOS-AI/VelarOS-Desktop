@@ -8,7 +8,7 @@ import {
   readString,
   readStringArray,
 } from '@velaros-ai/core/utils/unknownJsonRecord'
-import { toPortableWorkspaceRelativePath as toPortableRelativePath } from '@velaros-ai/workspace'
+import { toPortableProjectRelativePath as toPortableRelativePath } from '@velaros-ai/project'
 
 import type {
   CodeFileRecord,
@@ -42,7 +42,8 @@ function normalizeNodeKind(value: unknown): CodeNodeKind {
 export function normalizePortablePath(projectRoot: string, filePath: string): string {
   const trimmed = filePath.trim().replace(/\\/g, '/')
   if (!trimmed) return trimmed
-  if (trimmed.startsWith(projectRoot)) return toPortableRelativePath(trimmed.slice(projectRoot.length).replace(/^\//, ''))
+  if (trimmed.startsWith(projectRoot))
+    return toPortableRelativePath(trimmed.slice(projectRoot.length).replace(/^\//, ''))
   return toPortableRelativePath(trimmed.replace(/^\.\//, ''))
 }
 
@@ -115,7 +116,10 @@ export function parseCodeGraphSymbols(projectRoot: string, nodes: CodeNode[]): C
   }))
 }
 
-export function parseCodeGraphStatus(projectRoot: string, raw: unknown): {
+export function parseCodeGraphStatus(
+  projectRoot: string,
+  raw: unknown
+): {
   stats: CodeIndexStats
   initialized: boolean
   backend: Nullable<string>
@@ -289,7 +293,11 @@ export function inferFrameworkLabels(paths: string[]): string[] {
   const labels = new Set<string>()
   for (const path of paths) {
     const normalized = path.replace(/\\/g, '/').toLowerCase()
-    if (normalized.includes('next.config') || normalized.includes('/app/') || normalized.includes('/pages/')) {
+    if (
+      normalized.includes('next.config') ||
+      normalized.includes('/app/') ||
+      normalized.includes('/pages/')
+    ) {
       labels.add('next')
     }
     if (normalized.includes('nuxt.config') || normalized.includes('/server/api/')) {

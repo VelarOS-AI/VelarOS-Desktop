@@ -2,6 +2,7 @@ import type { PersistedConfigStoreInput } from '../Schema'
 
 import { ModNamespaceConfigMigration } from './ConfigMigration001ModNamespace'
 import { MemoryStoreAuthorityConfigMigration } from './ConfigMigration002MemoryStoreAuthority'
+import { SpaceConfigOwnershipMigration } from './ConfigMigration003SpaceConfigOwnership'
 import type { ConfigMigration, ConfigMigrationEnvironment } from './MigrationTypes'
 
 /**
@@ -13,6 +14,7 @@ import type { ConfigMigration, ConfigMigrationEnvironment } from './MigrationTyp
 export const ConfigMigrations: readonly ConfigMigration[] = [
   ModNamespaceConfigMigration,
   MemoryStoreAuthorityConfigMigration,
+  SpaceConfigOwnershipMigration,
 ]
 
 /** 登记表里最高的版本号，即「跑完全部迁移」后 `configSchemaVersion` 应有的值。 */
@@ -41,7 +43,8 @@ export function runConfigMigrations(
   store: PersistedConfigStoreInput,
   environment: ConfigMigrationEnvironment
 ): ConfigMigrationRunResult {
-  const currentVersion = typeof store.configSchemaVersion === 'number' ? store.configSchemaVersion : 0
+  const currentVersion =
+    typeof store.configSchemaVersion === 'number' ? store.configSchemaVersion : 0
   const pending = ConfigMigrations.filter((migration) => migration.version > currentVersion)
   if (pending.length === 0) {
     // 游标落后于登记表但没有待跑项是不可能的；游标缺省时仍要补写，免得每次启动重算。

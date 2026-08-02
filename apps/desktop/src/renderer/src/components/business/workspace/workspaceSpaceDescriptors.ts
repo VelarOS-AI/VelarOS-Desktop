@@ -1,7 +1,7 @@
 import { isString, toNullable } from '@velaros-ai/core'
 
 import {
-  buildWorkspaceSpaceRecord,
+  buildProjectSpaceRecord,
   type SpaceAvailability,
   type SpaceBinding,
   type SpaceDescriptor,
@@ -35,7 +35,7 @@ export interface WorkspaceSpaceDescriptor {
    * 是否具备工作区文件级能力（文件变更汇总 / 回退选文件）——绑定项目根（binding=root）
    * 的空间为真。host 无关的会话壳按此能力位分派，不再散写项目枚举判等。
    */
-  supportsWorkspaceFiles: boolean
+  supportsProjectFiles: boolean
   /**
    * 是否支持目标模式（goal mode）——无绑定实体的空间（binding=none，日常任务）强制关闭，
    * 会话创建时按此能力位归一化。
@@ -59,14 +59,14 @@ function projectViewDescriptor(descriptor: SpaceDescriptor): WorkspaceSpaceDescr
     binding: descriptor.binding,
     availability: descriptor.availability,
     toolScope: descriptor.toolScope,
-    supportsWorkspaceFiles: descriptor.binding === 'root',
+    supportsProjectFiles: descriptor.binding === 'root',
     supportsGoalMode: descriptor.binding !== 'none' && descriptor.toolScope !== 'engine',
   }
 }
 
 export const WORKSPACE_SPACE_DESCRIPTORS: Readonly<
   Record<WorkspaceSpaceKind, WorkspaceSpaceDescriptor>
-> = buildWorkspaceSpaceRecord(projectViewDescriptor)
+> = buildProjectSpaceRecord(projectViewDescriptor)
 
 /**
  * 工作区分类在切换器与添加菜单里的固定展示顺序（跟随 core 注册表顺序）。
@@ -97,8 +97,7 @@ export function listGatedWorkspaceSpacesByToolScope(
   return spaceRegistry
     .list()
     .filter(
-      (descriptor) =>
-        descriptor.availability === 'gated' && descriptor.toolScope === toolScope
+      (descriptor) => descriptor.availability === 'gated' && descriptor.toolScope === toolScope
     )
     .map((descriptor) => descriptor.id)
 }

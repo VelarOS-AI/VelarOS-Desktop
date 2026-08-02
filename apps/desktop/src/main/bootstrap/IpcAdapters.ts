@@ -5,6 +5,7 @@ import { FlaggedTaskIpc } from '../agent/FlaggedTaskIpc'
 import { SkillIpc } from '../agent/skills/Ipc'
 import { ChatIpc } from '../chat/Ipc'
 import { ConfigIpc } from '../config/Ipc'
+import { DesktopIpc } from '../desktop/Ipc'
 import { ExternalAgentBridgeIpc } from '../external-agent/Ipc'
 import { GameIpc } from '../game/Ipc'
 import { VelarHooksIpc } from '../hooks/Ipc'
@@ -15,7 +16,6 @@ import { ModelIpc } from '../model/Ipc'
 import { RealtimeAudioIpc } from '../realtimeAudio/Ipc'
 import { SchedulerIpc } from '../scheduler/Ipc'
 import { ScheduleRuleGenerator } from '../scheduler/ScheduleRuleGenerator'
-import { SystemIpc } from '../system/Ipc'
 import { ToolIpc } from '../tools/Ipc'
 import { DesktopUpdateIpc } from '../updates/Ipc'
 import { ProjectSurfaceIpc } from '../workspace/Ipc'
@@ -96,8 +96,8 @@ const IpcDefinitions = [
   {
     id: 'system',
     create: (services): IpcAdapter =>
-      new SystemIpc(
-        services.systemService,
+      new DesktopIpc(
+        services.desktopSpaceService,
         services.appResourcePluginService,
         services.appResourcePluginInstaller,
         services.configService,

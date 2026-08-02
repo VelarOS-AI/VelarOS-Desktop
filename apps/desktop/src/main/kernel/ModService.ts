@@ -41,8 +41,6 @@ interface DesktopModPackView {
   activeAxes: readonly string[]
   /** 宿主无落点被裁剪的轴（partial 的原因）。 */
   absentAxes: readonly string[]
-  /** 已装载但 Desktop 还没接到消费面的轴。 */
-  unroutedAxes: readonly string[]
   contributionCount: number
   /** 拒载 / 跳过原因（可读诊断正文）。 */
   reasons: readonly string[]
@@ -89,7 +87,6 @@ function toBundledView(summary: DesktopAgentModPackSummary): DesktopModPackView 
     status: summary.status === 'rejected' ? 'rejected' : summary.status,
     activeAxes: summary.activeAxes,
     absentAxes: summary.absentAxes,
-    unroutedAxes: summary.unroutedAxes,
     contributionCount: summary.contributionCount,
     reasons: summary.reasons,
     // 随包内置轴 mod 的贡献 Desktop 早已直连消费，不经声明式设置 / 壳 UI DSL。
@@ -123,7 +120,6 @@ async function toPackView(
       status: 'inactive',
       activeAxes: [],
       absentAxes: [],
-      unroutedAxes: [],
       contributionCount: 0,
       reasons: [],
       // 停用 / 未装载：设置区与壳 UI 贡献都不渲染，但 `mods.<modId>.*` 的落盘值原样留着。
@@ -152,7 +148,6 @@ async function toPackView(
     status,
     activeAxes: summary.activeAxes,
     absentAxes: summary.absentAxes,
-    unroutedAxes: summary.unroutedAxes,
     contributionCount: summary.contributionCount,
     reasons: [
       ...new Set([
@@ -265,7 +260,6 @@ class DesktopModService {
       status: 'rejected' as const,
       activeAxes: [],
       absentAxes: [],
-      unroutedAxes: [],
       contributionCount: 0,
       reasons: [reason],
       settings: null,

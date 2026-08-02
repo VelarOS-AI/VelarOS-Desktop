@@ -1,14 +1,19 @@
 import { useEffect } from 'react'
 import type { Result } from '@velaros-ai/core/result'
-import type { SystemOverview } from '@velaros-ai/system-tools/contracts'
+
+import type { DesktopSpaceOverview } from '@velaros/ipc'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
-interface WorkspaceRootSyncApi {
-  getSystemOverview?: (sessionId: string) => Promise<Result<SystemOverview>>
-  setActiveWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
-  setSystemWorkspaceActive?: (sessionId: string) => Promise<Result<SystemOverview>>
-  enterBrowserSite?: (sessionId: string, url: string) => Promise<Result<SystemOverview>>
+interface DesktopSpaceSyncApi {
+  desktop: { getDesktopSpaceOverview: (sessionId: string) => Promise<Result<DesktopSpaceOverview>> }
+  project: {
+    setActiveProjectRoot: (sessionId: string, path: string) => Promise<Result<DesktopSpaceOverview>>
+  }
+  system: { setSystemWorkspaceActive: (sessionId: string) => Promise<Result<DesktopSpaceOverview>> }
+  browser: {
+    enterBrowserSite: (sessionId: string, url: string) => Promise<Result<DesktopSpaceOverview>>
+  }
 }
 
 export function useChatWorkspaceSessionSyncEffect(params: {
@@ -18,7 +23,7 @@ export function useChatWorkspaceSessionSyncEffect(params: {
   activeWorkspaceContextRootPath?: LooseOptional<string>
   activeWorkspaceContextBrowserSiteUrl?: LooseOptional<string>
   activeWorkspaceContextSpace?: LooseOptional<WorkspaceSpaceKind>
-  workspaceRootApi?: WorkspaceRootSyncApi
+  spaceSelectionApi?: DesktopSpaceSyncApi
   ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
 }): void {
   const {
@@ -28,7 +33,7 @@ export function useChatWorkspaceSessionSyncEffect(params: {
     activeWorkspaceContextRootPath,
     activeWorkspaceContextBrowserSiteUrl,
     activeWorkspaceContextSpace,
-    workspaceRootApi,
+    spaceSelectionApi,
     ensureSessionWorkspacePayloadsHydrated,
   } = params
 
@@ -45,7 +50,7 @@ export function useChatWorkspaceSessionSyncEffect(params: {
         activeWorkspaceContextRootPath,
         activeWorkspaceContextBrowserSiteUrl,
         activeWorkspaceContextSpace,
-        workspaceRootApi,
+        spaceSelectionApi,
       })
     })
 
@@ -59,7 +64,7 @@ export function useChatWorkspaceSessionSyncEffect(params: {
     enabled,
     ensureSessionWorkspacePayloadsHydrated,
     sessionId,
-    workspaceRootApi,
+    spaceSelectionApi,
     workspaceVersion,
   ])
 }

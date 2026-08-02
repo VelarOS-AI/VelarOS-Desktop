@@ -60,34 +60,22 @@ Desktop 是 VelarOS Kernel 的第一款验证产品和 reference product，也�
 
 当前工具分类：
 
-- `system-control`
+- `system`
 
-代表工具：
+模型工具面由 `@velaros-ai/system` 的 Mod 贡献，固定为文件、命令和进程三组原语：
 
-- `get_system_overview`
-- `inspect_system_environment`
-- `get_system_metrics`
-- `discover_projects`
-- `list_recent_projects`
-- `infer_active_project`
-- `get_project_context`
-- `read_recent_logs`
-- `list_processes`
-- `list_open_ports`
-- `global_search`
-- `open_path`
-- `reveal_path`
-- `open_application`
-- `run_command`
-- `refresh_shell_environment`
-- `list_background_tasks`
+- `system:read` / `system:write` / `system:edit` / `system:list` / `system:search`
+- `system:run` / `system:open` / `system:refresh-environment`
+- `system:processes` / `system:list-tasks` / `system:terminate-task`
+
+项目发现、指标拼装和环境摘要是 Desktop 内部产品服务，不再各自包装成模型工具。
 
 ### 3. 浏览器能力域
 
 文件：
 
-- `packages/browser-runtime/src/ElectronBrowserRuntime.ts`
-- `packages/browser-tools/src/Collection.ts`
+- `@velaros-ai/browser/runtime`
+- `@velaros-ai/browser/composition`
 
 职责：
 
@@ -106,11 +94,11 @@ Desktop 是 VelarOS Kernel 的第一款验证产品和 reference product，也�
 - `enter_browser_site`
 - `leave_browser_site`
 - `get_browser_site_context`
-- `browser_inspect_page`
-- `browser_capture_screenshot`
-- `browser_list_files`
-- `browser_read_file`
-- `browser_write_file`
+- `browser:inspect_page`
+- `browser:capture_screenshot`
+- `browser:files`
+- `browser:files`
+- `browser:files`
 
 边界：
 
@@ -118,33 +106,34 @@ Desktop 是 VelarOS Kernel 的第一款验证产品和 reference product，也�
 - 尚不是完整浏览器自动化 runtime
 - 不应让 browser 工具越权读取普通 workspace
 
-### 4. 工作区能力域
+### 4. Project 能力域
 
 文件：
 
 - `apps/desktop/src/main/workspace/domain`
 - `apps/desktop/src/main/workspace/storage`
-- `apps/desktop/src/main/tools/collections/workspace/Collection.ts`
+- `../VelarOS-Platform/packages/project`
+- `../VelarOS-Platform/packages/development`
 
 职责：
 
 - 文件检索和读取
-- 符号、引用、import 分析
-- Git 状态和 diff
-- 文件写入、patch、移动、删除
-- 项目验证建议和验证执行
+- 原子文件编辑与回滚
+- 受治理的项目命令执行
+- 代码符号、引用、依赖和诊断查询（Development 职责）
 
 当前工具分类：
 
-- `workspace-inspect`
-- `workspace-edit`
-- `workspace-execute`
+- `project-files`
+- `project-changes`
+- `project-execution`
 
 边界：
 
-- workspace 能力必须受当前 session workspace root 约束
+- Project 能力必须受当前 session project root 约束
 - 修改类能力默认需要更严格的权限和执行上下文
-- system-control 不应替代 workspace 工具完成代码修改
+- System 不应替代 Project 工具完成项目修改
+- Git 状态与普通 CLI 操作由产品服务或命令完成，不复制成模型工具
 
 ## 与内核路线的关系
 
@@ -153,61 +142,20 @@ Desktop 是 VelarOS Kernel 的第一款验证产品和 reference product，也�
 对应关系：
 
 - `SystemDomainService` -> system capability provider
-- `WorkspaceDomainService` -> workspace capability provider
+- `WorkspaceDomainService` -> Project 宿主端口
 - `ElectronBrowserRuntime` -> browser capability provider
-- `ToolRegistry` -> capability registry 的前身
+- `ToolRegistry` -> Mod surface 的 Desktop 执行注册表
 - `ToolPermission` -> policy engine 的输入之一
 - `WorkspaceRootService` -> scope resolver 的一部分
 
-## 下一步收口方向
+## 当前组合边界
 
-### 第一阶段：能力 manifest 化
+Project、Development、System、Browser 与 Game 通过各自 Mod manifest 贡献工具；Agent Mod Loader
+为每个回合生成原子 surface snapshot，Desktop 不维护平行的能力清单。空间作用域、工具类别、
+权限决策、审批回执与审计仍由各自 owner 提供窄合同，再汇入共同执行管线。
 
-把当前工具和 provider 映射到统一 capability manifest：
-
-- id
-- provider kind
-- label
-- permissions
-- scope
-- risk
-- lifecycle
-- diagnostics
-
-### 第二阶段：权限和作用域统一
-
-把 workspace、browser、system 能力都接入 policy engine：
-
-- workspace path scope
-- browser origin scope
-- system command risk
-- one-shot / session / persistent grant
-- approval receipt
-- audit log
-
-### 第三阶段：外部产品 API
-
-让上层产品通过 Kernel API 使用这些能力：
-
-- list capabilities
-- enable / disable provider
-- run execution with selected capabilities
-- stream execution events
-- inspect capability diagnostics
-
-当前桌面应用也应该逐步改为通过同一套 Kernel API 使用这些能力，避免成为一条特殊内部通道。
-
-### 第四阶段：扩展应用连接器
-
-在 capability 体系稳定后，再扩展：
-
-- 文档应用 provider
-- 表格应用 provider
-- 浏览器自动化 provider
-- 设计软件 provider
-- 企业应用 provider
-
-这些扩展不应该改变 kernel core，只应新增 provider。
+未来新增文档、设计软件或企业应用能力时，应增加独立职责包和 Mod 贡献，不扩张 Project、System
+或 Kernel core，也不在 Desktop 复制一套工具实现。
 
 ## 明确非目标
 
@@ -226,4 +174,4 @@ Desktop 是 VelarOS Kernel 的第一款验证产品和 reference product，也�
 桌面能力仍然重要，当前桌面应用也是 VelarOS 必须做好的首款真实产品。但它不是 VelarOS 的
 最终边界，不能反向把整个品牌定义成桌面 Agent、AI 工作台或若干工作空间的集合。
 
-它们是内核 capability layer 的一部分：负责把本机工作区、系统、浏览器和应用能力以受控、可审计、可扩展的方式暴露给 agent execution。
+它们是 capability layer 的一部分：负责把本机项目、系统、浏览器和应用能力以受控、可审计、可扩展的方式暴露给 agent execution。

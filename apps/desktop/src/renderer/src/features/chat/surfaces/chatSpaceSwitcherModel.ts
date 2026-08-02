@@ -95,7 +95,7 @@ interface ResolveChatSpaceSwitcherItemsInput {
     | 'isBrowserStartPageActive'
     | 'isMutating'
     | 'isSystemWorkspaceActive'
-    | 'workspaceRoots'
+    | 'projectRoots'
   >
   t: (key: MessageKey) => string
   enabledGatedSpaces?: readonly WorkspaceSpaceKind[]
@@ -215,7 +215,7 @@ export function resolveChatSpaceSwitcherItems({
     !!activeBrowserWorkspaceContext || !!activeBrowserUrl || isBrowserStartPageActive
   const currentProjectRef = normalizeProjectRef(currentSession?.projectRef)
   const boundProjectRoot = currentProjectRef
-    ? toNullable(workspace.workspaceRoots.find((root) => root.path === currentProjectRef))
+    ? toNullable(workspace.projectRoots.find((root) => root.path === currentProjectRef))
     : null
   // Folder+Session 模型：active 由活跃成员决定；项目段在存在任意项目成员时即可见可切。
   const activeProjectRoot = !isBrowserWorkspaceActive ? workspace.activeRootEntry : null
@@ -229,7 +229,7 @@ export function resolveChatSpaceSwitcherItems({
     activeProjectRoot?.path ??
     boundProjectRoot?.path ??
     toNullable(firstProjectContext?.rootPath) ??
-    toNullable(workspace.workspaceRoots.find((root) => root.source === 'project'))?.path
+    toNullable(workspace.projectRoots.find((root) => root.source === 'project'))?.path
   const hasProjectTarget = !!projectRootPath
   const browserUrl =
     activeBrowserWorkspaceContext?.browserSiteUrl ??

@@ -1,5 +1,7 @@
 import {
+  type AgentModSurfaceSnapshot,
   compareStableStrings,
+  createToolTransportNamePlan,
   type RegisteredTool,
   type ToolCapabilityPage,
   ToolCapabilityRegistry,
@@ -7,6 +9,7 @@ import {
 } from '@velaros-ai/agent'
 import { isEmpty, isNumber, isPresent, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
+import { assertCanonicalToolId } from '@velaros-ai/core/tool-contract'
 import type { ToolSurfaceProfileId } from '@velaros-ai/core/types'
 import type {
   ToolAvailabilityScope,
@@ -90,6 +93,8 @@ class ToolRegistry {
   private readonly capabilities = new ToolCapabilityRegistry(DesktopPromptFeaturePolicy)
   /** Surface 选择和模型 schema 派生缓存下沉到独立 catalog。 */
   private readonly surfaceCatalog = new ToolSurfaceCatalog(this.log)
+  /** Mod Loader 产出的空间配方；类别隔离与工具注册使用同一 generation。 */
+  private modSurface: Nullable<AgentModSurfaceSnapshot> = null
 
   /** 被覆盖记录的递增 id，保证设置页 React key 不撞。 */
   private overrideSequence = 0
@@ -175,6 +180,11 @@ class ToolRegistry {
     }
     this.updateProviderToolCount(provider.id)
     return this
+  }
+
+  public setAgentModSurface(surface: AgentModSurfaceSnapshot): void {
+    this.assertMutableRegistry()
+    this.modSurface = surface
   }
 
   /** 卸载 provider 及其名下工具。 */
@@ -272,6 +282,7 @@ class ToolRegistry {
     }
     snapshot.overrideSequence = this.overrideSequence
     snapshot.registrationSequence = this.registrationSequence
+    snapshot.modSurface = this.modSurface
     snapshot.turnSnapshotSource = this
     return snapshot
   }
@@ -313,18 +324,18 @@ class ToolRegistry {
     const result: ToolSet = {}
     const visibleSurfaceProfiles: Record<string, ToolSurfaceProfileId | 'base'> = {}
     const visibleRegistrationSignatures: Record<string, string> = {}
-    const orderedToolNames: string[] = []
+    const orderedProviderToolNames: string[] = []
     const entries = this.orderEntriesForAllowList(
       this.helper.listAvailableEntries(this.registry, ctx, allowList, 'enabled'),
       allowList
     )
-    // 并列工作区隔离：归属其他工作区的工具（系统类 system-control、项目类 ws_*/git_*、浏览器类）
-    // 不暴露为可调用工具。逃生门（workspace_*/dispatch_agent/tool_map，均为 general）与共享能力
+    // 并列空间隔离：归属其他空间的工具（System、Project/Development、Browser）
+    // 不暴露为可调用工具。逃生门与共享能力
     // （web/memory/knowledge）不受影响。历史占位工具单独追加，不走此过滤以保历史完整。
     // 空间判定声明优先：浏览器工作区未绑定站点时（起始页）运行态推断会误判成 System，
     // 把 browser 工具整族剥掉且无法自举（绑站点本身需要 browser 工具）。
     const browserModeActive = !!ctx.isBrowserModeActive?.()
-    const hasProjectWorkspace = ctx.hasWorkspaceRoot?.() ?? true
+    const hasProjectWorkspace = ctx.hasProjectRoot?.() ?? true
     const activeSpace = resolveWorkspaceSpaceKind(
       ctx.codingSession?.getActiveCapabilityScope?.(),
       browserModeActive
@@ -333,17 +344,30 @@ class ToolRegistry {
           ? WorkspaceSpaceKind.Project
           : WorkspaceSpaceKind.System
     )
-    for (const [name, entry] of entries) {
-      if (
-        isToolCategoryHiddenByWorkspaceIsolation(entry.categoryId, {
-          activeSpace,
-          hasProjectWorkspace,
-        })
-      )
-        continue
+    const modCategoryIds = new Set(Object.keys(this.modSurface?.toolCategories ?? {}))
+    const activeRecipe = this.modSurface?.spaces.find((space) => space.id === activeSpace)
+    const activeModCategoryIds = new Set(activeRecipe?.toolCategoryIds ?? [])
+    const visibleEntries = entries.filter(([, entry]) => {
+      if (modCategoryIds.has(entry.categoryId)) {
+        if (!activeModCategoryIds.has(entry.categoryId)) return false
+        if (activeRecipe?.identityStrategy === 'path' && !hasProjectWorkspace) return false
+        return true
+      }
+      return !isToolCategoryHiddenByWorkspaceIsolation(entry.categoryId, {
+        activeSpace,
+        hasProjectWorkspace,
+      })
+    })
+    const transportPlan = createToolTransportNamePlan([
+      ...visibleEntries.map(([name]) => name),
+      ...(options.historyToolNames ?? []),
+    ])
+    for (const [name, entry] of visibleEntries) {
+      const providerName = transportPlan.canonicalToProvider[name]
+      if (!providerName) throw new AppError('INTERNAL', `Missing provider tool name for ${name}`)
       const selectedSurface = this.surfaceCatalog.selectForContext(name, entry.tool, ctx)
       visibleSurfaceProfiles[name] = selectedSurface.profileId
-      result[name] = tool({
+      result[providerName] = tool({
         description: this.structureDescription(
           entry.categoryId,
           this.compactModelDescription(selectedSurface.description)
@@ -353,26 +377,35 @@ class ToolRegistry {
       if (entry.registrationSignature) {
         visibleRegistrationSignatures[name] = entry.registrationSignature
       }
-      orderedToolNames.push(name)
+      orderedProviderToolNames.push(providerName)
     }
-    const executableToolNames = [...orderedToolNames]
+    const executableToolNames = visibleEntries.map(([name]) => name)
     this.appendHistoryOnlyToolPlaceholders(
       result,
-      orderedToolNames,
+      orderedProviderToolNames,
       visibleSurfaceProfiles,
       ctx,
       allowList,
-      options
+      options,
+      transportPlan.canonicalToProvider
     )
     ctx.setCurrentVisibleToolNames?.(executableToolNames)
+    ctx.setCurrentVisibleToolTransportNames?.({ ...transportPlan.canonicalToProvider })
     ctx.setCurrentVisibleToolSurfaceProfiles(visibleSurfaceProfiles)
     ctx.setCurrentVisibleToolRegistrationSignatures?.(visibleRegistrationSignatures)
     this.applyToolPrefixCacheBreakpoint(
       result,
-      orderedToolNames,
+      orderedProviderToolNames,
       ctx,
       allowList,
       options.toolSchemaChars
+        ? Object.fromEntries(
+            Object.entries(options.toolSchemaChars).map(([canonicalName, chars]) => [
+              transportPlan.canonicalToProvider[canonicalName] ?? canonicalName,
+              chars,
+            ])
+          )
+        : undefined
     )
 
     return result
@@ -384,7 +417,8 @@ class ToolRegistry {
     visibleSurfaceProfiles: Record<string, ToolSurfaceProfileId | 'base'>,
     ctx: ToolContext,
     allowList: string[] | undefined,
-    options: ToAiToolsOptions
+    options: ToAiToolsOptions,
+    canonicalToProvider: Readonly<Record<string, string>>
   ): void {
     const historyToolNames = new Set(
       (options.historyToolNames ?? []).map((toolName) => toolName.trim()).filter(Boolean)
@@ -394,28 +428,29 @@ class ToolRegistry {
     const requestOrder =
       allowList ?? [...historyToolNames].sort((left, right) => left.localeCompare(right))
     for (const toolName of requestOrder) {
-      if (!historyToolNames.has(toolName) || tools[toolName]) continue
+      const providerName = canonicalToProvider[toolName] ?? toolName
+      if (!historyToolNames.has(toolName) || tools[providerName]) continue
 
       const entry = this.registry.get(toolName)
       if (entry) {
         const selectedSurface = this.surfaceCatalog.selectForContext(toolName, entry.tool, ctx)
         visibleSurfaceProfiles[toolName] = selectedSurface.profileId
-        tools[toolName] = tool({
+        tools[providerName] = tool({
           description: this.structureDescription(
             entry.categoryId,
             `${HistoryCompatibleToolDescriptionPrefix}\n\n${this.compactModelDescription(selectedSurface.description)}`
           ),
           inputSchema: this.surfaceCatalog.createInputSchema(toolName, selectedSurface),
         })
-        orderedToolNames.push(toolName)
+        orderedToolNames.push(providerName)
         continue
       }
 
-      tools[toolName] = tool({
+      tools[providerName] = tool({
         description: HistoryOnlyToolPlaceholderDescription,
         inputSchema: z.object({}),
       })
-      orderedToolNames.push(toolName)
+      orderedToolNames.push(providerName)
     }
   }
 
@@ -591,7 +626,7 @@ class ToolRegistry {
    *
    * `ContextOS` 可以隐藏工具说明和驻留状态，但不能隐藏调用契约本身：权限、插件、
    * `workspace root` 和能力开关仍由执行策略拦截；`schema` 只用于让模型正确构造
-   * `tool_reflect` 或 `page-in` 后的真实调用参数。
+   * page-in 后的真实调用参数。
    */
   public describeToolInputSchema(
     ctx: ToolContext,
@@ -645,6 +680,7 @@ class ToolRegistry {
     categoryId: ToolCategoryId,
     provider?: Pick<ToolProviderDescriptor, 'id' | 'kind'>
   ): void {
+    assertCanonicalToolId(name)
     if (isPresent(toolDefinition.name) && toolDefinition.name !== name) {
       throw new AppError(
         'VALIDATION',

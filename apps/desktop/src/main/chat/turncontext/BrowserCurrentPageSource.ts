@@ -45,7 +45,7 @@ function buildAnchors(deps: BrowserCurrentPageSourceDeps, sessionId: string): Tu
       text:
         `当前页面：${snapshot.title ?? '未知标题'} | ${snapshot.url ?? '未知地址'}` +
         `（${describeLoadState(snapshot)}${describeViewport(snapshot)}${snapshot.visible ? '' : '；页面窗口当前隐藏'}）。` +
-        '状态已是最新，无需先调用 browser_get_page_state 确认。',
+        '状态已是最新，无需先调用 browser:get_page_state 确认。',
     },
   ]
 
@@ -54,14 +54,14 @@ function buildAnchors(deps: BrowserCurrentPageSourceDeps, sessionId: string): Tu
     anchors.push({
       sourceId: 'browser.current-page',
       key: 'pending-events',
-      text: `待处理阻塞事件：${pending}（先 browser_list_pending_events，再 browser_handle_* 处理）`,
+      text: `待处理阻塞事件：${pending}（先 browser:list_pending_events，再 browser:handle_* 处理）`,
     })
 
   if (snapshot.recentErrorCount > 0)
     anchors.push({
       sourceId: 'browser.current-page',
       key: 'recent-errors',
-      text: `近 5 分钟页面 error 级诊断：${snapshot.recentErrorCount} 条（browser_get_page_diagnostics 可查）`,
+      text: `近 5 分钟页面 error 级诊断：${snapshot.recentErrorCount} 条（browser:get_page_diagnostics 可查）`,
     })
 
   return anchors

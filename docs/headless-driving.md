@@ -4,16 +4,16 @@
 
 ## 能力地图
 
-| 类别 | 命令 | 说明 |
-|---|---|---|
-| 发现 | `list` | 全部对话+工作区成员(id/space/活跃/archivedAt/executionBinding);不知道 id 先跑这个 |
-| 驱动 | `send` / `guide` / `input` | 发任务/中途指导/应答"等待输入"追问 |
-| 观察 | `status` / `runtime` / `transcript` / `debug` | debug 是全量上下文钥匙(系统提示词逐段/控制面账本/telemetry) |
-| 等待 | `wait` / `stream` / `follow` | 长轮询到空闲/SSE 实时流/监督循环(可 --auto-approve) |
-| 干预 | `abort` / `approve` / `reject` | 中止/批准/拒绝待确认工具 |
-| 界面 | `focus` / `screenshot` | 窗口前置/截图存 PNG(自证界面反馈) |
-| 治理 | `compact` / `arm-handoff` / `resolve-handoff` | 驱动压缩/转交建议卡链路 |
-| 运维 | `plugin list\|install\|enable\|disable` / `mod list\|enable\|disable` | headless 插件市场链路 / 产品 mod 注册表(与设置页同一条激活路径) |
+| 类别   | 命令                                                                             | 说明                                                                                                                                                         |
+| ------ | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 发现   | `list`                                                                           | 全部对话+工作区成员(id/space/活跃/archivedAt/executionBinding);不知道 id 先跑这个                                                                            |
+| 驱动   | `send` / `guide` / `input`                                                       | 发任务/中途指导/应答"等待输入"追问                                                                                                                           |
+| 观察   | `status` / `runtime` / `transcript` / `debug`                                    | debug 是全量上下文钥匙(系统提示词逐段/控制面账本/telemetry)                                                                                                  |
+| 等待   | `wait` / `stream` / `follow`                                                     | 长轮询到空闲/SSE 实时流/监督循环(可 --auto-approve)                                                                                                          |
+| 干预   | `abort` / `approve` / `reject`                                                   | 中止/批准/拒绝待确认工具                                                                                                                                     |
+| 界面   | `focus` / `screenshot`                                                           | 窗口前置/截图存 PNG(自证界面反馈)                                                                                                                            |
+| 治理   | `compact` / `arm-handoff` / `resolve-handoff`                                    | 驱动压缩/转交建议卡链路                                                                                                                                      |
+| 运维   | `plugin list\|install\|enable\|disable` / `mod list\|enable\|disable`            | headless 插件市场链路 / 产品 mod 注册表(与设置页同一条激活路径)                                                                                              |
 | 控制面 | `navigate` / `config get\|patch` / `bubble show\|wait\|hide` / `schedule-create` | AI 操控应用（页面导航/配置读写/引导气泡/定时任务直建）；**official/administrator 账号门控**，架构见 [ai-guide-control-plane.md](./ai-guide-control-plane.md) |
 
 会话 id 解析:`--session` 既可传对话(folder)id 也可传工作区成员 id,统一解析到最近活跃成员;返回里的 `resolvedSessionId` 告诉你实际命中谁。**`events` 也解析**(2026-07-31 修:此前只有 SSE 分支解析,传 folder id 给 `events` 会静默返回空列表)。
@@ -24,24 +24,24 @@
 
 `--session` 指向的会话不存在时,`send` 会按这几个 flag 新建成员;已存在的会话按它自己的空间跑,这些 flag 会被忽略。
 
-| 空间 | 怎么建 |
-|---|---|
-| system | `send --session <新id> <消息>`（什么都不给就是它） |
-| project | `send --session <新id> --workspace-root <目录> <消息>` |
-| browser | `send --session <新id> --browser-site <URL> <消息>` |
-| game | `send --session <新id> --space game --workspace-root <目录> <消息>` |
-| engine | `send --session <新id> --space engine --engine codex\|claude-code --workspace-root <目录> <消息>` |
+| 空间    | 怎么建                                                                                            |
+| ------- | ------------------------------------------------------------------------------------------------- |
+| system  | `send --session <新id> <消息>`（什么都不给就是它）                                                |
+| project | `send --session <新id> --workspace-root <目录> <消息>`                                            |
+| browser | `send --session <新id> --browser-site <URL> <消息>`                                               |
+| game    | `send --session <新id> --space game --workspace-root <目录> <消息>`                               |
+| engine  | `send --session <新id> --space engine --engine codex\|claude-code --workspace-root <目录> <消息>` |
 
 - **空间合法值不在 CLI 里写死**:传错时网关的错误信息会把宿主注册表的全表列出来。gated 空间（game/engine）在 CLI 侧同样合法——「默认不出现在产品入口」与「是不是合法空间值」是两件事。
 - **不给 `--space` 时空间是推断出来的**:给了 `--workspace-root` 即 project、给了 `--browser-site` 即 browser、都没给即 system(两个都给时**站点优先**)。这条规则单源在空间注册表(`inferWorkspaceSpaceFromBindings`),网关的门、send 回执的 `space`、渲染层真正建出来的会话读的是同一份——此前网关那份只认显式 `--space`、其余一律回落 system,于是最常用的隐式 project 路径回执报 `space:'system'`,而下面「判返回体」的表正教你拿它当结论。
-- **显式 `--space` 时绑定参数必须配齐**:`binding='root'` 的空间(project / game / engine)必须带 `--workspace-root`,`binding='site'` 的空间(browser)必须带 `--browser-site`,否则判 `INVALID_WORKSPACE_ROOT` / `INVALID_BROWSER_SITE`。缺根不是"稍后再绑"——执行根会静默回落到会话 scratch 目录并当场建目录,工作区工具照常应答、每一次编辑都落在调用方没要求的地方(**「假装干完了」比报错坏得多**)。同一条判决在工具面也生效:绑根空间没真的绑上根时,`ws_*` / `git_*` / 代码智能整族**不出现在工具清单里**,只留 `workspace_roots`/`add_root` 这类常驻逃生门供自愈。
+- **显式 `--space` 时绑定参数必须配齐**:`binding='root'` 的空间(project / game / engine)必须带 `--workspace-root`,`binding='site'` 的空间(browser)必须带 `--browser-site`,否则判 `INVALID_WORKSPACE_ROOT` / `INVALID_BROWSER_SITE`。缺根不是"稍后再绑"——Project 的 `project:*` 与 Development 的 `development:query-code` 整族不会进入工具清单，调用方必须先通过产品或 hook 绑定项目根，不能让模型写入隐蔽的会话临时目录。
 - **合法 ≠ 此刻能干活**:受门控的空间还有一道**运行期**门(game=随包 mod 未激活 / engine=`agentEnginesEnabled` 开关关着)。门关着时 `send` 直接回 `ok:false` + `SPACE_UNAVAILABLE`,错误信息带**可执行补救**,`data.spaceAvailability` 是同一结论的机读版(`reasonCode` / `remedy.command` / `remedy.settingsCommand`)。这道门读的是空间 descriptor 的 `runtimeGate` 声明,不是网关里抄的空间闭集——新增受门控空间只要在注册表里声明归谁管就自动被罩住。
   - 修的是这个:出厂 game mod `defaultEnabled:false`、engine 开关默认关,而上一轮网关只校验参数形状——于是 `send --space game` 在全新机器上回 ok:true、`wait` 正常跑完、transcript 是一段"看起来像在干活"的自然语言,但 allowedTools 里一个 game 工具都没有;engine 更狠,folder 落了盘却被 renderer 整个滤出侧边栏,每试一次多一个不可见的孤儿。
   - **`remedy.settingsPath` / `settingsCommand` 可能是 `null`**——那表示这道门**没有出厂可达的界面入口**,`remedy.command` 就是唯一路径。game mod 就是这一格:开它的界面在 `设置 → Mods`,而那个 tab 声明 `debugOnly`、它的可见性开关只在 DEV 构建里渲染,打包版根本走不到;所以补救只给 `mod enable velaros.game`(与设置页同一条激活链路,且不受 tab 可见性影响)。指一条死路比不指路更坏,故宁可缺席。
 - **engine 空间还要给 `--engine`**:engine 空间的 Velar 工具注入是**空集**,执行体只能来自 folder 的 `executionBinding`。缺引擎 id 建出来的会话是零工具 + 无引擎的空壳,发什么都不动——所以网关直接判非法而不是让它静默变砖。engine 成员也不能用 `--folder` 塞进已存在对话(绑定是 folder 级且不可变)。
 - 引擎会话的 `guide` / `input` 会被判 UNAVAILABLE（外部 agent 有自己的审批与会话账本）；`list` 的 `executionBinding` 就是用来提前看出这件事的。
-- **定时任务只支持 system / project / browser**:`schedule-create --space game|engine` 判 `SPACE_UNSUPPORTED`。这不是"门没挂上",是**结构性不支持**——`ScheduledTask` 契约里没有 engineId 这一栏(触发时跑的是 SoloExecution),而 game 工具需要一个用户在场授权的活运行时;两者的定时任务工具档都是空表,该次运行只有 `web_search`/`web_read`,**与 mod 开没开无关**。判据落在服务层(hook / renderer IPC / 提案卡三条入口共用),所以换个入口也绕不过去。
-  - `schedule-create` 不给 `--space` 时同样走上面那条推断规则(此前一律回落 system,于是 `--workspace-root` 建出来的是一条带项目根却拿不到 `ws_*` 的 system 任务)。
+- **定时任务只支持 system / project / browser**:`schedule-create --space game|engine` 判 `SPACE_UNSUPPORTED`。这不是"门没挂上",是**结构性不支持**——`ScheduledTask` 契约里没有 engineId 这一栏(触发时跑的是 SoloExecution),而 game 工具需要一个用户在场授权的活运行时;两者的定时任务工具档都是空表,该次运行只有 `web:search`/`web:read`,**与 mod 开没开无关**。判据落在服务层(hook / renderer IPC / 提案卡三条入口共用),所以换个入口也绕不过去。
+  - `schedule-create` 不给 `--space` 时同样走上面那条推断规则，带 `--workspace-root` 的任务会得到 Project Mod 工具面。
 
 ## 产品行为契约(依赖这些行为的测试/脚本注意)
 
@@ -66,16 +66,16 @@
 
 ## 判返回体（哪些字段是结论、哪些只是"发出去了"）
 
-| 命令 | 看这个才是结论 | 只看它会误判成什么 |
-|---|---|---|
-| `wait` | `settleReason` | `running:false` 同时 covers 三件事,`observedRunning` 只能切掉一刀。`settleReason` 才是结论:`completed`(这次等待里跑完的) / `already-idle`(**等待开始前就已跑完**,事件账里有历史执行活动) / `never-ran`(从未跑过——发错会话/发送被丢/桥断了,该去重启桥或重发) / `pending-user` / `timeout` / `session-not-found` / `unknown`(事件账未装配,不装作能分)。`--timeout-ms` 是**总预算**,启动宽限也被它钳住(此前 `timedOut = busy && …` 恒假,对已跑完的会话会无视 timeout 阻塞满宽限);只想复核空闲、明确没有发送在途时用 `--startup-grace-ms 0` 立刻取结论 |
-| `abort` | `aborted` | `requested:true` 恒真;`aborted:false` = 当时根本没有活跃执行 |
-| `send` | `spaceAvailability.available` + `space` | `accepted:true` 只说明"发出去了";`space` 是**生效**空间(已存在会话按自己的空间跑 > 显式 `--space` > 按绑定参数推断),不是你传了什么 |
-| `navigate --page settings --tab X` | `ok` + `settingsTab` | `navigated:true` 只说明路由发出去了。未知 tab 现在判 `INVALID_TAB`;打包版里 `tools`/`mods` 这两个 debugOnly tab 判失败(它们**没有**入口可达)。**覆盖不到的两格**:`plugins` 受云端资格、`extensions` 零贡献时不渲染——那两种不可达仍会回 `navigated:true`,只有渲染层知道,要自证就补一张不带 `--session` 的 `screenshot` |
-| `approve` / `reject` | `cardResultSource`(explicit/derived/none) + `cardResultCount` + `pendingCardCount` + `uncoveredCards` + `rejectionMessageSent` + `ok` | 只看 `resolved:true` 看不出卡结果到底带没带、拒绝理由有没有真的交出去。**`cardResultSource:'none'` 不等于"这次确认没有卡"**——它只说"最终一条卡结果都没有";要分辨得看 `pendingCardCount`(**等着被点的阻塞卡**数,0=无卡确认如权限闸;非阻塞通知卡不计也不代点)与 `uncoveredCards`(卡在,但没有同向可代点动作 / 那条动作要用户填值——后者补 `--card-values`)。派生路径上恒有 `pendingCardCount = cardResultCount + uncoveredCards.length` |
-| `preview` | `frameSource.available` | `opened:true` 只说明窗口开出来了 |
-| `focus` | `list` 里该 folder 的 `archivedAt` | 归档 folder 与 UI 同策略**静默不切**,命令仍回 `focused:true` |
-| `arm-handoff` / `resolve-handoff` | 事后 `debug` 读 `context.handoffSuggestion` | 两条命令恒回 `dispatched:true`;真正的布防/解析在 renderer 完成,失败(会话不存在/没有已布防的卡)只落渲染进程日志。**这是已知欠账**,补真回执要给 `Chat_HookArmHandoff` 加一次往返确认 |
+| 命令                               | 看这个才是结论                                                                                                                        | 只看它会误判成什么                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `wait`                             | `settleReason`                                                                                                                        | `running:false` 同时 covers 三件事,`observedRunning` 只能切掉一刀。`settleReason` 才是结论:`completed`(这次等待里跑完的) / `already-idle`(**等待开始前就已跑完**,事件账里有历史执行活动) / `never-ran`(从未跑过——发错会话/发送被丢/桥断了,该去重启桥或重发) / `pending-user` / `timeout` / `session-not-found` / `unknown`(事件账未装配,不装作能分)。`--timeout-ms` 是**总预算**,启动宽限也被它钳住(此前 `timedOut = busy && …` 恒假,对已跑完的会话会无视 timeout 阻塞满宽限);只想复核空闲、明确没有发送在途时用 `--startup-grace-ms 0` 立刻取结论 |
+| `abort`                            | `aborted`                                                                                                                             | `requested:true` 恒真;`aborted:false` = 当时根本没有活跃执行                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `send`                             | `spaceAvailability.available` + `space`                                                                                               | `accepted:true` 只说明"发出去了";`space` 是**生效**空间(已存在会话按自己的空间跑 > 显式 `--space` > 按绑定参数推断),不是你传了什么                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `navigate --page settings --tab X` | `ok` + `settingsTab`                                                                                                                  | `navigated:true` 只说明路由发出去了。未知 tab 现在判 `INVALID_TAB`;打包版里 `tools`/`mods` 这两个 debugOnly tab 判失败(它们**没有**入口可达)。**覆盖不到的两格**:`plugins` 受云端资格、`extensions` 零贡献时不渲染——那两种不可达仍会回 `navigated:true`,只有渲染层知道,要自证就补一张不带 `--session` 的 `screenshot`                                                                                                                                                                                                                              |
+| `approve` / `reject`               | `cardResultSource`(explicit/derived/none) + `cardResultCount` + `pendingCardCount` + `uncoveredCards` + `rejectionMessageSent` + `ok` | 只看 `resolved:true` 看不出卡结果到底带没带、拒绝理由有没有真的交出去。**`cardResultSource:'none'` 不等于"这次确认没有卡"**——它只说"最终一条卡结果都没有";要分辨得看 `pendingCardCount`(**等着被点的阻塞卡**数,0=无卡确认如权限闸;非阻塞通知卡不计也不代点)与 `uncoveredCards`(卡在,但没有同向可代点动作 / 那条动作要用户填值——后者补 `--card-values`)。派生路径上恒有 `pendingCardCount = cardResultCount + uncoveredCards.length`                                                                                                                |
+| `preview`                          | `frameSource.available`                                                                                                               | `opened:true` 只说明窗口开出来了                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `focus`                            | `list` 里该 folder 的 `archivedAt`                                                                                                    | 归档 folder 与 UI 同策略**静默不切**,命令仍回 `focused:true`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `arm-handoff` / `resolve-handoff`  | 事后 `debug` 读 `context.handoffSuggestion`                                                                                           | 两条命令恒回 `dispatched:true`;真正的布防/解析在 renderer 完成,失败(会话不存在/没有已布防的卡)只落渲染进程日志。**这是已知欠账**,补真回执要给 `Chat_HookArmHandoff` 加一次往返确认                                                                                                                                                                                                                                                                                                                                                                 |
 
 ## 坑
 

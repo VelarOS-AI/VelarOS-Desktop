@@ -128,7 +128,7 @@ void describe('ConfigService provider-script availability', () => {
 })
 
 void describe('ConfigNormalizer web workspace sub-agent model', () => {
-  void test('defaults website dispatch_agent to Auto', () => {
+  void test('defaults website agent dispatch to Auto', () => {
     const normalizer = new ConfigNormalizer(createTestModelProviderCollection())
     const normalized = normalizer.normalizeStore({})
 

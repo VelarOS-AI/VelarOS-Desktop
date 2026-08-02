@@ -4,7 +4,7 @@ import type {
   BrowserWorkspaceArtifactsOverview,
 } from '@velaros-ai/browser/core/contracts'
 import { AppError } from '@velaros-ai/core/error'
-import type { WorkspaceReadFileResult } from '@velaros-ai/workspace/contracts'
+import type { ProjectReadFileResult } from '@velaros-ai/project/contracts'
 
 import {
   type BrowserWorkspaceArtifactGroups,
@@ -22,7 +22,7 @@ interface UseBrowserWorkspaceArtifactsPanelResult {
   isLoading: boolean
   error: Nullable<string>
   refresh: () => Promise<void>
-  loadFilePreview: (path: string) => Promise<Nullable<WorkspaceReadFileResult>>
+  loadFilePreview: (path: string) => Promise<Nullable<ProjectReadFileResult>>
   loadRecipePreview: (path: string) => Promise<Nullable<BrowserRecipeSkeletonPreview>>
   artifactsByKind: BrowserWorkspaceArtifactGroups
 }
@@ -78,7 +78,7 @@ export function useBrowserWorkspaceArtifactsPanel(
   )
 
   const loadFilePreview = useCallback(
-    async (path: string): Promise<Nullable<WorkspaceReadFileResult>> => {
+    async (path: string): Promise<Nullable<ProjectReadFileResult>> => {
       try {
         const result = await rendererIpc.browser.readBrowserWorkspaceFile(options.sessionId, {
           path,

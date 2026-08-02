@@ -1,9 +1,28 @@
 import type { Result } from '@velaros-ai/core/result'
 import type { AppLocale, ThinkingDepth } from '@velaros-ai/core/types'
-import type { AgentProviderRuntimeConfig, OpenRouterRoutingConfig } from '@velaros-ai/model/contracts'
-import type { SystemDefaultEditorId } from '@velaros-ai/system-tools/contracts'
+import type {
+  AgentProviderRuntimeConfig,
+  OpenRouterRoutingConfig,
+} from '@velaros-ai/model/contracts'
+import type { SystemDefaultEditorId } from '@velaros-ai/system/contracts'
 
-import type { AuxiliaryModelConfig, AuxiliaryModelConfigs, AuxiliaryModelTaskId, ContextSummarizerConfig, KnowledgeEmbeddingConfig, SystemAdvancedRuntimeConfig, SystemBrowserConfig, SystemGitConfig, SystemMemoryCaptureConfig, SystemMemoryConfig, SystemProactiveCompanionConfig, SystemProjectDiscoveryConfig, TeamModelMatrix, TeamWorkerModelConfig, TeamWorkerType } from '@velaros/ipc'
+import type {
+  AuxiliaryModelConfig,
+  AuxiliaryModelConfigs,
+  AuxiliaryModelTaskId,
+  ContextSummarizerConfig,
+  DesktopBrowserConfig,
+  DesktopProjectDiscoveryConfig,
+  DesktopProjectGitConfig,
+  KnowledgeEmbeddingConfig,
+  SystemAdvancedRuntimeConfig,
+  SystemMemoryCaptureConfig,
+  SystemMemoryConfig,
+  SystemProactiveCompanionConfig,
+  TeamModelMatrix,
+  TeamWorkerModelConfig,
+  TeamWorkerType,
+} from '@velaros/ipc'
 
 export interface RendererPreferencesContextValue {
   locale: AppLocale
@@ -16,14 +35,14 @@ export interface RendererPreferencesContextValue {
   setPrimaryColor: (color: string) => Promise<void>
 }
 
-export interface SystemConfigExecutionContextValue {
+interface AppConfigExecutionContextValue {
   defaultRunStrategy: ThinkingDepth
   defaultEditor: SystemDefaultEditorId
   setDefaultRunStrategy: (strategy: ThinkingDepth) => Promise<Result<void>>
   setDefaultEditor: (editor: SystemDefaultEditorId) => Promise<Result<void>>
 }
 
-export interface SystemConfigTeamModelContextValue {
+interface AppConfigTeamModelContextValue {
   teamModelMatrix: TeamModelMatrix
   setTeamModelMatrix: (teamModelMatrix: TeamModelMatrix) => Promise<Result<void>>
   setTeamWorkerModelConfig: (
@@ -33,23 +52,23 @@ export interface SystemConfigTeamModelContextValue {
   ) => Promise<Result<void>>
 }
 
-export interface SystemConfigProjectDiscoveryContextValue {
-  config: SystemProjectDiscoveryConfig
-  setConfig: (patch: Partial<SystemProjectDiscoveryConfig>) => Promise<Result<void>>
+interface AppConfigProjectDiscoveryContextValue {
+  config: DesktopProjectDiscoveryConfig
+  setConfig: (patch: Partial<DesktopProjectDiscoveryConfig>) => Promise<Result<void>>
 }
 
-export interface SystemConfigGitContextValue {
-  config: SystemGitConfig
-  setConfig: (patch: Partial<SystemGitConfig>) => Promise<Result<void>>
+interface AppConfigGitContextValue {
+  config: DesktopProjectGitConfig
+  setConfig: (patch: Partial<DesktopProjectGitConfig>) => Promise<Result<void>>
 }
 
-export interface SystemConfigThinkingContextValue {
+interface AppConfigThinkingContextValue {
   autoTranslateThinking: boolean
   setAutoTranslateThinking: (enabled: boolean) => Promise<Result<void>>
 }
 
-export interface SystemConfigModelProviderContextValue {
-  thinking: SystemConfigThinkingContextValue
+interface AppConfigModelProviderContextValue {
+  thinking: AppConfigThinkingContextValue
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   openRouter: OpenRouterRoutingConfig
   knowledgeEmbedding: KnowledgeEmbeddingConfig
@@ -68,13 +87,13 @@ export interface SystemConfigModelProviderContextValue {
   ) => Promise<Result<void>>
 }
 
-export interface SystemConfigToolsContextValue {
+interface AppConfigToolsContextValue {
   disabledToolNames: string[]
   isEnabled: (toolName: string) => boolean
   setEnabled: (toolName: string, enabled: boolean) => Promise<Result<void>>
 }
 
-export interface SystemConfigAdvancedRuntimeContextValue {
+interface AppConfigAdvancedRuntimeContextValue {
   config: SystemAdvancedRuntimeConfig
   setConfig: (patch: Partial<SystemAdvancedRuntimeConfig>) => Promise<Result<void>>
 }
@@ -83,30 +102,30 @@ export type SystemMemoryConfigPatch = Omit<Partial<SystemMemoryConfig>, 'capture
   capture?: Partial<SystemMemoryCaptureConfig>
 }
 
-export interface SystemConfigMemoryContextValue {
+interface AppConfigMemoryContextValue {
   config: SystemMemoryConfig
   setConfig: (patch: SystemMemoryConfigPatch) => Promise<Result<void>>
 }
 
-export interface SystemConfigProactiveCompanionContextValue {
+interface AppConfigProactiveCompanionContextValue {
   config: SystemProactiveCompanionConfig
   setConfig: (patch: Partial<SystemProactiveCompanionConfig>) => Promise<Result<void>>
 }
 
-export interface SystemConfigBrowserContextValue {
-  config: SystemBrowserConfig
-  setConfig: (patch: Partial<SystemBrowserConfig>) => Promise<Result<void>>
+interface AppConfigBrowserContextValue {
+  config: DesktopBrowserConfig
+  setConfig: (patch: Partial<DesktopBrowserConfig>) => Promise<Result<void>>
 }
 
-export interface SystemConfigContextValue {
-  execution: SystemConfigExecutionContextValue
-  teamModel: SystemConfigTeamModelContextValue
-  projectDiscovery: SystemConfigProjectDiscoveryContextValue
-  git: SystemConfigGitContextValue
-  modelProvider: SystemConfigModelProviderContextValue
-  tools: SystemConfigToolsContextValue
-  browser: SystemConfigBrowserContextValue
-  memory: SystemConfigMemoryContextValue
-  proactiveCompanion: SystemConfigProactiveCompanionContextValue
-  advancedRuntime: SystemConfigAdvancedRuntimeContextValue
+export interface AppConfigContextValue {
+  execution: AppConfigExecutionContextValue
+  teamModel: AppConfigTeamModelContextValue
+  projectDiscovery: AppConfigProjectDiscoveryContextValue
+  git: AppConfigGitContextValue
+  modelProvider: AppConfigModelProviderContextValue
+  tools: AppConfigToolsContextValue
+  browser: AppConfigBrowserContextValue
+  memory: AppConfigMemoryContextValue
+  proactiveCompanion: AppConfigProactiveCompanionContextValue
+  advancedRuntime: AppConfigAdvancedRuntimeContextValue
 }

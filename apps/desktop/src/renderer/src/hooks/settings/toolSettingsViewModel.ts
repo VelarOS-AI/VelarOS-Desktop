@@ -8,8 +8,8 @@ import {
   getToolPermissionDisplayName,
 } from '@velaros-ai/ui/conversation'
 
-import { DesktopWorkspaceToolCategoryPresentation } from '@shared/capabilities/DesktopToolCategoryOverrides'
-import { WorkspaceBundleMemberIds } from '@shared/capabilities/DesktopToolSpacePolicy'
+import { DesktopProjectToolCategoryPresentation } from '@shared/capabilities/DesktopToolCategoryOverrides'
+import { ProjectBundleMemberIds } from '@shared/capabilities/DesktopToolSpacePolicy'
 import type { ToolCatalogCategory } from '@components/business/tool'
 import type { MessageKey, TranslateParams } from '@/i18n'
 import {
@@ -31,7 +31,7 @@ interface BuildToolCatalogCategoriesArgs {
   hiddenToolNames?: ReadonlySet<string>
 }
 
-const WorkspaceBundleMemberIdSet = new Set<string>(WorkspaceBundleMemberIds)
+const ProjectBundleMemberIdSet = new Set<string>(ProjectBundleMemberIds)
 
 function formatPermissionMeta(
   permissions: ToolOverviewItem['permissions'],
@@ -74,8 +74,8 @@ function formatCategoryCount(
   return t('tools.categoryEnabledCount', { enabled: enabledCount, total: totalCount })
 }
 
-function isWorkspaceBundleMember(id: string): boolean {
-  return WorkspaceBundleMemberIdSet.has(id)
+function isProjectBundleMember(id: string): boolean {
+  return ProjectBundleMemberIdSet.has(id)
 }
 
 function buildToolCatalogItem(
@@ -139,7 +139,7 @@ function buildCatalogCategory(
   }
 }
 
-function buildWorkspaceCatalogCategory(
+function buildProjectCatalogCategory(
   entries: ToolOverviewCategory[],
   args: Pick<
     BuildToolCatalogCategoriesArgs,
@@ -152,7 +152,7 @@ function buildWorkspaceCatalogCategory(
   >
 ): Nullable<ToolCatalogCategory> {
   const entriesById = new Map(entries.map((entry) => [entry.category.id, entry]))
-  const groups = WorkspaceBundleMemberIds.map((id) => entriesById.get(id))
+  const groups = ProjectBundleMemberIds.map((id) => entriesById.get(id))
     .filter((entry): entry is ToolOverviewCategory => !!entry)
     .map((entry) => {
       const category = buildCatalogCategory(entry, args)
@@ -171,7 +171,7 @@ function buildWorkspaceCatalogCategory(
 
   const tools = groups.flatMap((group) => group.tools)
   const enabledCount = tools.filter((tool) => tool.enabled && !tool.overridden).length
-  const category = DesktopWorkspaceToolCategoryPresentation
+  const category = DesktopProjectToolCategoryPresentation
 
   return {
     id: category.id,
@@ -201,15 +201,15 @@ export function buildToolCatalogCategories({
     disabledToolMessageByName,
     hiddenToolNames,
   }
-  const workspaceCategory = buildWorkspaceCatalogCategory(
-    overview.categories.filter((entry) => isWorkspaceBundleMember(entry.category.id)),
+  const workspaceCategory = buildProjectCatalogCategory(
+    overview.categories.filter((entry) => isProjectBundleMember(entry.category.id)),
     args
   )
   const result: ToolCatalogCategory[] = []
   let workspaceInserted = false
 
   overview.categories.forEach((entry) => {
-    if (entry.category.id === 'workspace' || isWorkspaceBundleMember(entry.category.id)) {
+    if (entry.category.id === 'project' || isProjectBundleMember(entry.category.id)) {
       if (!workspaceInserted && workspaceCategory) {
         result.push(workspaceCategory)
         workspaceInserted = true

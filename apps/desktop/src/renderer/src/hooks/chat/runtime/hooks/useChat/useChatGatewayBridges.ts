@@ -162,7 +162,7 @@ export function useChatGatewayBridges({
     flushSessionCache(target.id)
     // 与 UI 选中路径同款:工作区上下文跟随选中同步到 main,防「声明 vs 运行态」双脑分裂
     //（按空间绑定语义分派,宪章 §2 查表化）。
-    void syncSelectedWorkspaceContextForSpace(target, rendererIpc.workspace)
+    void syncSelectedWorkspaceContextForSpace(target, rendererIpc)
   })
 
   const handleHookSendTask = useMemoizedFn(async (event: ChatHookSendTaskEvent): Promise<void> => {
@@ -188,9 +188,7 @@ export function useChatGatewayBridges({
       const selectedBinding = getWorkspaceSpaceBinding(selectedSpace)
       const memberSpaceOptions = {
         space: selectedSpace,
-        ...(selectedBinding === 'root' && hookProjectRoot
-          ? { projectRef: hookProjectRoot }
-          : {}),
+        ...(selectedBinding === 'root' && hookProjectRoot ? { projectRef: hookProjectRoot } : {}),
         ...(selectedBinding === 'site' && hookBrowserSite
           ? { browserSiteUrl: hookBrowserSite }
           : {}),
@@ -340,7 +338,7 @@ export function useChatGatewayBridges({
         activeWorkspaceContextRootPath: event.workspaceRoot?.trim() || sessionForSend.rootPath,
         activeWorkspaceContextBrowserSiteUrl: sessionForSend.browserSiteUrl,
         activeWorkspaceContextSpace: sessionForSend.space,
-        workspaceRootApi: rendererIpc.workspace,
+        spaceSelectionApi: rendererIpc,
       })
       // 环境回合上下文冻结:hook 发送与 composer 同协议(此前 hook 路径从不冻结,
       // anchors 永远到不了 hook 会话——包括片8的项目根 anchors)。peek 必须在

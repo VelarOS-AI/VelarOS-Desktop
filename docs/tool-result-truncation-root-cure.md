@@ -11,7 +11,7 @@
    `../VelarOS-Platform/packages/core`）的
    `ModelToolResultLimits`（曾 50 条/8000 字符,写死、不看压力）在历史写入时裁剪,
    而渲染层持久化的 `serializedResult` 就是这份裁剪产物——**≤12K 的结果,第 51 条起
-   在所有存储中不存在**,`recall_context` 只能回放毒化副本。`nextOffset` 标记无任何
+   在所有存储中不存在**,`context:recall` 只能回放毒化副本。`nextOffset` 标记无任何
    工具接受,是死接口。
 2. **当轮免裁装错层**：豁免在编译层（`ProviderRequestCompiler.dedupeToolResultMessages`,
    「当轮可用、次轮回收」）,而 12K 阈值句柄化在更上游的工具执行时刻
@@ -42,7 +42,7 @@
 ## 续读契约（现在是真的）
 
 - 数组超 400 条时模型视图带 `{__truncatedItems,jsonPath,nextOffset}` 标记;
-  `recall_context` 新增 `offset` 参数:`ref + jsonPath + offset=nextOffset` 按 maxChars
+  `context:recall` 新增 `offset` 参数:`ref + jsonPath + offset=nextOffset` 按 maxChars
   预算装填条目并返回新的 `nextOffset` 直到读完。分页读不吃 repeated 告警
   （offset 已纳入检索去重键）。
 - `PayloadReader.paginateJsonPathSelection` 保证单条目超预算也有推进（字符截断兜底）。
@@ -61,6 +61,6 @@
 
 ## 验证
 
-- `bun run check` 全绿（schema 零参数退化检查含 recall_context 新 offset 参数）。
+- `bun run check` 全绿（schema 零参数退化检查含 context:recall 新 offset 参数）。
 - 真机基准：让模型整理 ~137 项的 Downloads 目录,应 1–2 轮拿到完整列表并给出方案
   （修复前 9 轮）;`bun run agent-lab run --suite friction` 回归门必过。

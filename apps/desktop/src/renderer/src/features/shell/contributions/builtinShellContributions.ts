@@ -59,7 +59,7 @@ export const WorkspaceStageActionContributionIds = {
  * 注册项是**当前这一帧的声明**，不是一份长期存活的对象——这与 mod 的静态声明不冲突，
  * 因为注册表只关心形状。
  */
-export function buildWorkspaceStageActionContributions({
+export function buildProjectStageActionContributions({
   t,
   isWorkspaceStageExpanded,
   isWorkspaceStageOpen,

@@ -15,10 +15,7 @@ import {
 import { AppError } from '@velaros-ai/core/error'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
 
-import {
-  EngineLocalizedAppError,
-  resolveEngineErrorText,
-} from '../engineLocalizedText'
+import { EngineLocalizedAppError, resolveEngineErrorText } from '../engineLocalizedText'
 import type {
   EngineApprovalKind,
   EngineApprovalVerdict,
@@ -148,13 +145,13 @@ function workspaceWriteSandboxPolicy(workspaceRoot: string): Record<string, unkn
 
 function approvalKind(method: string): EngineApprovalKind {
   if (method.includes('fileChange') || method === 'applyPatchApproval') return 'apply-patch'
-  if (method.includes('commandExecution') || method === 'execCommandApproval')
-    return 'command-exec'
+  if (method.includes('commandExecution') || method === 'execCommandApproval') return 'command-exec'
   return 'unknown'
 }
 
 function stableApprovalId(method: string, params: Record<string, unknown>): string {
-  if (method === 'applyPatchApproval' || method === 'execCommandApproval') return `codex:${String(params.conversationId)}:${String(params.callId)}:${String(params.approvalId ?? method)}`
+  if (method === 'applyPatchApproval' || method === 'execCommandApproval')
+    return `codex:${String(params.conversationId)}:${String(params.callId)}:${String(params.approvalId ?? method)}`
   return `codex:${String(params.threadId)}:${String(params.turnId)}:${String(params.itemId)}:${String(params.approvalId ?? method)}`
 }
 
@@ -171,11 +168,7 @@ function approvalTitle(method: string, params: Record<string, unknown>): EngineL
       'en-US': 'Codex wants to modify files in the workspace',
     }
   const command = params.command
-  const commandText = isString(command)
-    ? command
-    : isArray(command)
-      ? command.join(' ')
-      : null
+  const commandText = isString(command) ? command : isArray(command) ? command.join(' ') : null
   if (!commandText)
     return { 'zh-CN': 'Codex 请求执行命令', 'en-US': 'Codex wants to run a command' }
   return {
@@ -340,7 +333,7 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
       const client = await this.ensureClient()
       const approvalPolicy = request.sandboxProfile === 'unattended' ? 'never' : 'on-request'
       // 可写根走 `sandboxPolicy.writableRoots`（协议里真有这一格）。此前三处还各传了一个
-      // `runtimeWorkspaceRoots`，而 `codex app-server generate-json-schema` 生成的
+      // `runtimeProjectRoots`，而 `codex app-server generate-json-schema` 生成的
       // thread/start、thread/resume、turn/start 三份 params 里**都没有这个字段**——它要么被静默
       // 忽略、要么将来严格校验时被拒，写它的人以为多绑了一个可写根，其实一个都没绑。已删除。
       const thread = request.engineSessionId
@@ -542,7 +535,10 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
         })
       return
     }
-    if (method === 'item/commandExecution/outputDelta' || method === 'item/fileChange/outputDelta') {
+    if (
+      method === 'item/commandExecution/outputDelta' ||
+      method === 'item/fileChange/outputDelta'
+    ) {
       const delta = readString(params, 'delta')
       const itemId = readString(params, 'itemId')
       if (delta && itemId)

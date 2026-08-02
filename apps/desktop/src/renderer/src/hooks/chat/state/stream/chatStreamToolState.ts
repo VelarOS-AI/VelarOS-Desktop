@@ -1,5 +1,17 @@
 import { isEmpty, isNumber, isPresent, Log, optionalWhen } from '@velaros-ai/core'
-import type { CapabilityAutoApprovalNotice, ChatContextEvidenceRecord, ChatStreamNoticeEvent, StreamAssistantGeneratedFilePayload, StreamAssistantSourcePayload, StreamToolMetadataPayload, StreamToolProgressPayload, StreamToolResultEffects, ToolCallBlock, ToolCategoryId, UserActionCard } from '@velaros-ai/core/types'
+import type {
+  CapabilityAutoApprovalNotice,
+  ChatContextEvidenceRecord,
+  ChatStreamNoticeEvent,
+  StreamAssistantGeneratedFilePayload,
+  StreamAssistantSourcePayload,
+  StreamToolMetadataPayload,
+  StreamToolProgressPayload,
+  StreamToolResultEffects,
+  ToolCallBlock,
+  ToolCategoryId,
+  UserActionCard,
+} from '@velaros-ai/core/types'
 import { serializeToolResultForRecall } from '@velaros-ai/core/utils/toolResultSerialization'
 
 import type {
@@ -396,7 +408,7 @@ export function applyToolResultToSession(
             const completedBlock: ToolCallBlock = {
               ...block,
               result: payload.result,
-              // 全保真持久化:serializedResult 是 recall_context 的数据源,写入即裁=永久销毁;
+              // 全保真持久化:serializedResult 是 context:recall 的数据源,写入即裁=永久销毁;
               // 模型视图预算在 history 写入/回放 sanitize 收敛。
               serializedResult: serializeToolResultForRecall(payload.result),
               error: payload.error,
@@ -434,7 +446,7 @@ export function applyToolResultToSession(
 
 /**
  * 处理独立 notice 事件（capability-auto-approval / user-action-card /
- * workspace-auto-approval / system-tool-install），将对应 block 或
+ * project-auto-approval / system-tool-install），将对应 block 或
  * runtime 更新写入 session。
  */
 export function applyNoticeToSession(
@@ -444,7 +456,7 @@ export function applyNoticeToSession(
   const productBlock = projectProductConversationNotice(event.kind, event.payload)
   if (productBlock) {
     switch (productBlock.type) {
-      case 'workspace-auto-approval': {
+      case 'project-auto-approval': {
         const { notice } = productBlock
         if (session.runtime.stickyDockItems.some((item) => item.kind === productBlock.type))
           return session
@@ -456,8 +468,8 @@ export function applyNoticeToSession(
             stickyDockItems: [
               ...session.runtime.stickyDockItems,
               {
-                kind: 'workspace-auto-approval',
-                id: `workspace-auto-approval:${notice.id}`,
+                kind: 'project-auto-approval',
+                id: `project-auto-approval:${notice.id}`,
                 createdAt: notice.approvedAt,
                 notice,
               },

@@ -114,10 +114,10 @@ const SIBLING_PACKAGE_REPOS = new Map([
   ['@velaros-ai/core', 'VelarOS-Platform'],
   ['@velaros-ai/memory', 'VelarOS-Platform'],
   ['@velaros-ai/model', 'VelarOS-Platform'],
-  ['@velaros-ai/office-tools', 'VelarOS-Platform'],
-  ['@velaros-ai/system-tools', 'VelarOS-Platform'],
+  ['@velaros-ai/office', 'VelarOS-Platform'],
+  ['@velaros-ai/system', 'VelarOS-Platform'],
   ['@velaros-ai/ui', 'VelarOS-Platform'],
-  ['@velaros-ai/workspace', 'VelarOS-Platform'],
+  ['@velaros-ai/project', 'VelarOS-Platform'],
 ])
 const SIBLING_PACKAGE_NAMES = new Set(SIBLING_PACKAGE_REPOS.keys())
 const PrivatePackageSpecifierPattern = /^\^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
@@ -131,12 +131,12 @@ const PublicTaggedGitHubSpecifierPattern = /^github:[\w.-]+\/[\w.-]+#v\d+\.\d+\.
 const isAcceptableArchGuardSpecifier = (specifier) =>
   PrivatePackageSpecifierPattern.test(specifier) ||
   PublicTaggedGitHubSpecifierPattern.test(specifier)
-const WORKSPACE_PACKAGE = '@velaros-ai/workspace'
-const WORKSPACE_AGENT_EXPORT = '@velaros-ai/workspace/agent'
-const OBSOLETE_WORKSPACE_AGENT_TOOLS_PACKAGE = '@velaros-ai/workspace-agent-tools'
-const WORKSPACE_TOOL_COLLECTION_DIR = resolve(MAIN_SOURCE_DIR, 'tools/collections/workspace')
+const WORKSPACE_PACKAGE = '@velaros-ai/project'
+const WORKSPACE_AGENT_EXPORT = '@velaros-ai/project/agent'
+const OBSOLETE_WORKSPACE_AGENT_TOOLS_PACKAGE = '@velaros-ai/project-agent-tools'
+const WORKSPACE_TOOL_COLLECTION_DIR = resolve(MAIN_SOURCE_DIR, 'tools/collections/development')
 const AGENT_RUNTIME_CONCRETE_WORKSPACE_EXPORTS = new Set([
-  'WorkspaceToolContext',
+  'ProjectToolContextBuilder',
   'codingAnalysisTools',
   'codingExecuteTools',
   'codingGitTools',
@@ -849,7 +849,7 @@ function checkPublishedPackageArtifacts(packageContext, report) {
 
       if (
         (relativePath.startsWith('packages/browser-tools/dist/') ||
-          relativePath.startsWith('packages/system-tools/dist/')) &&
+          relativePath.startsWith('packages/system/dist/')) &&
         (specifier === '@velaros-ai/agent' ||
           specifier.startsWith('@velaros-ai/agent/'))
       ) {

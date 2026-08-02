@@ -2,11 +2,11 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { StyleUtils } from '@velaros-ai/ui'
 import type { CSSProperties, ReactElement } from 'react'
 
-import type { SystemWorkspaceGitSummary } from '@velaros/ipc'
+import type { DesktopProjectGitSummary } from '@velaros/ipc'
 
-import styles from '@/styles/components/business/git/WorkspaceGitControl.module.css'
+import styles from '@/styles/components/business/git/ProjectGitControl.module.css'
 
-type GitLineStats = Pick<SystemWorkspaceGitSummary['lineStats'], 'additions' | 'deletions'>
+type GitLineStats = Pick<DesktopProjectGitSummary['lineStats'], 'additions' | 'deletions'>
 
 interface GitChangeStatsProps {
   lineStats: GitLineStats
@@ -113,8 +113,16 @@ export function GitChangeStats({ lineStats }: GitChangeStatsProps): ReactElement
 
     if (additionsChanged || deletionsChanged) {
       setRollStates((current) => ({
-        additions: updateGitStatRollState(current.additions, previous.additions, lineStats.additions),
-        deletions: updateGitStatRollState(current.deletions, previous.deletions, lineStats.deletions),
+        additions: updateGitStatRollState(
+          current.additions,
+          previous.additions,
+          lineStats.additions
+        ),
+        deletions: updateGitStatRollState(
+          current.deletions,
+          previous.deletions,
+          lineStats.deletions
+        ),
       }))
     }
 

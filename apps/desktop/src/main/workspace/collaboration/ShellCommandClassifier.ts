@@ -1,4 +1,4 @@
-import { isShellCommandLikelyMutating } from '@velaros-ai/workspace'
+import { isShellCommandLikelyMutating } from '@velaros-ai/project'
 
 import type {
   CollaborationOperationInput,
@@ -30,9 +30,8 @@ function splitShellSegments(command: string): string[] {
 
 function tokenize(segment: string): string[] {
   return (
-    segment
-      .match(/"[^"]*"|'[^']*'|[^\s]+/g)
-      ?.map((token) => token.replace(/^['"]|['"]$/g, '')) ?? []
+    segment.match(/"[^"]*"|'[^']*'|[^\s]+/g)?.map((token) => token.replace(/^['"]|['"]$/g, '')) ??
+    []
   )
 }
 
@@ -59,14 +58,15 @@ function gitResourceKind(
   subcommand: string
 ): Nullable<CollaborationResourceKind> {
   if (ReadonlyGitSubcommands.has(subcommand)) return null
-  if (subcommand === 'push' && hasAnyToken(tokens, ['--force', '--force-with-lease', '-f'])) return 'git-history'
+  if (subcommand === 'push' && hasAnyToken(tokens, ['--force', '--force-with-lease', '-f']))
+    return 'git-history'
   if (subcommand === 'reset' && hasAnyToken(tokens, ['--hard'])) return 'git-history'
   if (GitHistorySubcommands.has(subcommand)) return 'git-history'
   if (GitHeadSubcommands.has(subcommand)) return 'git-head'
   if (GitIndexSubcommands.has(subcommand) || subcommand === 'stash') return 'git-index'
-  if (subcommand === 'clean') return 'workspace-mutate'
+  if (subcommand === 'clean') return 'project-mutate'
 
-  return 'workspace-mutate'
+  return 'project-mutate'
 }
 
 function classifyGitSegment(
@@ -96,9 +96,10 @@ function classifyFilesystemSegment(
 ): Nullable<CollaborationOperationInput> {
   if (!tokens[0]) return null
 
-  if (isShellCommandLikelyMutating(segment)) return {
+  if (isShellCommandLikelyMutating(segment))
+    return {
       rootPath: input.rootPath,
-      resourceKind: 'workspace-mutate',
+      resourceKind: 'project-mutate',
       operation: segment,
     }
 

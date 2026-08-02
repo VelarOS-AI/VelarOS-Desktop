@@ -1,6 +1,12 @@
 import { isObject, toNullable, toOptional } from '@velaros-ai/core'
 import { normalizePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
-import type { ChatMessage, ChatPromptFeatureId, TextBlock, ThinkingBlock, ThinkingDepth } from '@velaros-ai/core/types'
+import type {
+  ChatMessage,
+  ChatPromptFeatureId,
+  TextBlock,
+  ThinkingBlock,
+  ThinkingDepth,
+} from '@velaros-ai/core/types'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
 import {
@@ -342,7 +348,7 @@ export function createSession(
   legacyRunProfile?: unknown,
   legacyAutoMemory?: unknown,
   goalMode?: boolean,
-  legacyWorkspaceSandbox?: unknown,
+  legacyProjectSandbox?: unknown,
   pureChatMode?: boolean,
   space?: WorkspaceSpaceKindValue,
   projectRef?: Nullable<string>
@@ -358,7 +364,7 @@ export function createSession(
   _legacyRunProfile?: unknown,
   _legacyAutoMemory?: unknown,
   legacyGoalMode?: boolean,
-  _legacyWorkspaceSandbox?: unknown,
+  _legacyProjectSandbox?: unknown,
   legacyPureChatMode?: boolean,
   legacySpace?: WorkspaceSpaceKindValue,
   legacyProjectRef?: Nullable<string>

@@ -78,7 +78,7 @@ const petNavigate = defineVelaTool<{
   settings_tab?: string
   settings_focus?: string
 }>({
-  name: 'pet_navigate',
+  name: 'pet:navigate',
   role: 'execute',
   category: 'general',
   summary: '把 VelarOS 主窗口带到指定页面（聊天/任务/归档/设置等）并聚焦。',
@@ -125,7 +125,7 @@ const petAppConfig = defineVelaTool<{
   key: 'chat' | 'system'
   patch?: Record<string, unknown>
 }>({
-  name: 'pet_app_config',
+  name: 'pet:app_config',
   role: 'execute',
   category: 'general',
   summary: '读取或修改 VelarOS 配置（chat=模型与对话配置，system=系统配置）。',
@@ -175,7 +175,7 @@ const petDispatchTask = defineVelaTool<{
   goal_mode?: boolean
   pure_chat_mode?: boolean
 }>({
-  name: 'pet_dispatch_task',
+  name: 'pet:dispatch_task',
   role: 'execute',
   category: 'general',
   summary: '把重活派成一个正式会话去跑（写代码、查资料、长任务），主窗口会打开并开始执行。',
@@ -291,7 +291,7 @@ const petCreateScheduledTask = defineVelaTool<{
   reasoning_level?: string
   goal_mode?: boolean
 }>({
-  name: 'pet_create_scheduled_task',
+  name: 'pet:create_scheduled_task',
   role: 'execute',
   category: 'general',
   summary: '按用户明确要求创建定时任务；支持间隔、每日定点和 RRULE。',
@@ -359,7 +359,7 @@ const petCreateScheduledTask = defineVelaTool<{
 })
 
 const petManual = defineVelaTool<{ query?: string }>({
-  name: 'pet_manual',
+  name: 'pet:manual',
   role: 'inspect',
   category: 'general',
   summary: '查 VelarOS 产品手册：功能是什么、怎么用以及入口在哪。',
@@ -404,9 +404,9 @@ const petManual = defineVelaTool<{ query?: string }>({
 
 /** 桌宠管家工具集；ToolCollections 并入 general 类别。 */
 export const petButlerTools = {
-  pet_manual: petManual,
-  pet_navigate: petNavigate,
-  pet_app_config: petAppConfig,
-  pet_dispatch_task: petDispatchTask,
-  pet_create_scheduled_task: petCreateScheduledTask,
+  'pet:manual': petManual,
+  'pet:navigate': petNavigate,
+  'pet:app_config': petAppConfig,
+  'pet:dispatch_task': petDispatchTask,
+  'pet:create_scheduled_task': petCreateScheduledTask,
 }

@@ -86,19 +86,17 @@ import type {
   ProviderModelCatalog,
   ValidateProviderRuntimeRequest,
 } from '@velaros-ai/model/contracts'
+import type { ProjectReadFileResult } from '@velaros-ai/project/contracts'
 import type {
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
   SystemBackgroundTaskTerminateResult,
   SystemOpenPathResult,
-  SystemOverview,
-  SystemProjectRescanResult,
   SystemRevealPathResult,
   SystemShellEnvironmentRefreshResult,
   SystemToolInstallRequest,
   SystemToolInstallResult,
-} from '@velaros-ai/system-tools/contracts'
-import type { WorkspaceReadFileResult } from '@velaros-ai/workspace/contracts'
+} from '@velaros-ai/system/contracts'
 
 import type { AppConfigMap, ConfigKeyValue } from './appConfigContracts'
 import type {
@@ -168,9 +166,41 @@ import type {
   CloudSupportChatRequest,
   CloudSupportChatResponse,
   CloudWebsitePageTarget,
+  DesktopBrowserConfig,
+  DesktopBrowserPageLaunchRequest,
+  DesktopBrowserSiteChangedEvent,
+  DesktopBrowserViewportChangedEvent,
+  DesktopBrowserWorkspaceFileRequest,
   DesktopCustomAgentDescriptor,
   DesktopModMarketCatalog,
+  DesktopProjectConfig,
+  DesktopProjectFileChangePreviewResult,
+  DesktopProjectFileRestoreResult,
+  DesktopProjectFileRollbackResult,
+  DesktopProjectFilesChangedEvent,
+  DesktopProjectGitCommitMessageResult,
+  DesktopProjectGitCommitResult,
+  DesktopProjectGitCreateBranchResult,
+  DesktopProjectGitDiffRequest,
+  DesktopProjectGitDiffResult,
+  DesktopProjectGitFileActionRequest,
+  DesktopProjectGitFileActionResult,
+  DesktopProjectGitFileAtCommitRequest,
+  DesktopProjectGitFileAtCommitResult,
+  DesktopProjectGitInitializeRepositoryResult,
+  DesktopProjectGitLineStatsSnapshot,
+  DesktopProjectGitLogRequest,
+  DesktopProjectGitLogResult,
+  DesktopProjectGitRemoteActionRequest,
+  DesktopProjectGitRemoteActionResult,
+  DesktopProjectGitSummariesResult,
+  DesktopProjectGitSummary,
+  DesktopProjectGitSwitchBranchResult,
+  DesktopProjectRootAddOptions,
+  DesktopProjectRootsChangedEvent,
+  DesktopProjectRootScope,
   DesktopSkillSummary,
+  DesktopSpaceOverview,
   FlaggedTaskChangedEvent,
   FlaggedTaskDetail,
   FlaggedTaskRecord,
@@ -198,13 +228,8 @@ import type {
   ScheduledTaskUpdateInput,
   ScreenRecordingPermissionStatus,
   SystemBackgroundTasksChangedEvent,
-  SystemBrowserSiteChangedEvent,
-  SystemBrowserViewportChangedEvent,
-  SystemBrowserWorkspaceFileRequest,
   SystemConfig,
   SystemDefaultEditorOption,
-  SystemExternalBrowserPageLaunchRequest,
-  SystemFileChangePreviewResult,
   SystemLocalAttachmentFileRequest,
   SystemLocalAttachmentFileResult,
   SystemLocalAttachmentFileWriteRequest,
@@ -214,32 +239,8 @@ import type {
   SystemNotificationPermissionStatus,
   SystemOpenPathOptions,
   SystemRelaunchAppRequest,
-  SystemRestoreFileChangeResult,
-  SystemRollbackFileChangeResult,
   SystemSessionBackgroundTasksTerminateResult,
   SystemWindowScreenshotResult,
-  SystemWorkspaceFilesChangedEvent,
-  SystemWorkspaceGitActionRequest,
-  SystemWorkspaceGitActionResult,
-  SystemWorkspaceGitCommitMessageResult,
-  SystemWorkspaceGitCommitResult,
-  SystemWorkspaceGitCreateBranchResult,
-  SystemWorkspaceGitDiffRequest,
-  SystemWorkspaceGitDiffResult,
-  SystemWorkspaceGitFileActionRequest,
-  SystemWorkspaceGitFileActionResult,
-  SystemWorkspaceGitFileAtCommitRequest,
-  SystemWorkspaceGitFileAtCommitResult,
-  SystemWorkspaceGitInitializeRepositoryResult,
-  SystemWorkspaceGitLineStatsSnapshot,
-  SystemWorkspaceGitLogRequest,
-  SystemWorkspaceGitLogResult,
-  SystemWorkspaceGitSummariesResult,
-  SystemWorkspaceGitSummary,
-  SystemWorkspaceGitSwitchBranchResult,
-  SystemWorkspaceRootAddOptions,
-  SystemWorkspaceRootsChangedEvent,
-  SystemWorkspaceRootScope,
   VelarHookCommand,
   VelarHookCommandResult,
   VelarHookEventQuery,
@@ -259,6 +260,7 @@ import type {
   GameStageSnapshot,
   GameStageStopRequest,
 } from './desktopGameContracts'
+import type { DesktopProjectRescanResult } from './desktopProjectDiscoveryContracts'
 import type {
   SystemInstallModFromDirectoryRequest,
   SystemInstallModResult,
@@ -276,6 +278,15 @@ import type {
   ExternalAgentBridgeStatus,
 } from './externalAgentContracts'
 import type {
+  DesktopProjectCheckpointCaptureRequest,
+  DesktopProjectCheckpointCaptureResult,
+  DesktopProjectCheckpointDeleteRequest,
+  DesktopProjectCheckpointDiffRequest,
+  DesktopProjectCheckpointDiffResult,
+  DesktopProjectCheckpointRestoreRequest,
+  DesktopProjectCheckpointRestoreResult,
+} from './projectCheckpointContracts'
+import type {
   WorkspaceProjectCodeGraphSyncRequest,
   WorkspaceProjectCodeGraphSyncResult,
   WorkspaceProjectCommandOutputEvent,
@@ -290,15 +301,6 @@ import type {
   WorkspaceProjectSearchEntriesRequest,
   WorkspaceProjectSearchEntriesResult,
 } from './projectWorkspace'
-import type {
-  SystemCaptureWorkspaceCheckpointRequest,
-  SystemCaptureWorkspaceCheckpointResult,
-  SystemDeleteWorkspaceCheckpointRequest,
-  SystemDiffWorkspaceCheckpointRequest,
-  SystemDiffWorkspaceCheckpointResult,
-  SystemRestoreWorkspaceCheckpointRequest,
-  SystemRestoreWorkspaceCheckpointResult,
-} from './workspaceCheckpointContracts'
 
 export interface RendererIpcMethodTable {
   probeAgentEngine: (engineId: AgentEngineId) => Promise<Result<AgentEngineProbeReport>>
@@ -511,8 +513,8 @@ export interface RendererIpcMethodTable {
     request: WorkspaceProjectRunCommandRequest
   ) => Promise<Result<WorkspaceProjectRunCommandResult>>
   onProjectCommandOutput: (cb: (event: WorkspaceProjectCommandOutputEvent) => void) => () => void
-  onWorkspaceFilesChanged: (cb: (event: SystemWorkspaceFilesChangedEvent) => void) => () => void
-  onWorkspaceRootsChanged: (cb: (event: SystemWorkspaceRootsChangedEvent) => void) => () => void
+  onProjectFilesChanged: (cb: (event: DesktopProjectFilesChangedEvent) => void) => () => void
+  onProjectRootsChanged: (cb: (event: DesktopProjectRootsChangedEvent) => void) => () => void
   onStreamDelta: (cb: (envelope: ChatStreamDeltaEnvelope) => void) => () => void
   onStreamEvent: (cb: (envelope: ChatStreamEventEnvelope) => void) => () => void
   onHookSendTask: (cb: (event: DesktopChatHookSendTaskEvent) => void) => () => void
@@ -529,8 +531,8 @@ export interface RendererIpcMethodTable {
   onHookArmHandoff: (cb: (event: ChatHookArmHandoffEvent) => void) => () => void
   onHookResolveHandoff: (cb: (event: ChatHookResolveHandoffEvent) => void) => () => void
   getChatStreamSnapshots: (request?: ChatStreamSnapshotRequest) => Promise<ChatStreamSnapshot[]>
-  onBrowserSiteChanged: (cb: (event: SystemBrowserSiteChangedEvent) => void) => () => void
-  onBrowserViewportChanged: (cb: (event: SystemBrowserViewportChangedEvent) => void) => () => void
+  onBrowserSiteChanged: (cb: (event: DesktopBrowserSiteChangedEvent) => void) => () => void
+  onBrowserViewportChanged: (cb: (event: DesktopBrowserViewportChangedEvent) => void) => () => void
 
   // Config
   getConfig: <K extends ConfigKeyValue>(key: K) => Promise<Result<AppConfigMap[K]>>
@@ -539,6 +541,10 @@ export interface RendererIpcMethodTable {
   setChatConfig: (config: ChatConfig) => Promise<Result<void>>
   getSystemConfig: () => Promise<Result<SystemConfig>>
   setSystemConfig: (config: SystemConfig) => Promise<Result<void>>
+  getProjectConfig: () => Promise<Result<DesktopProjectConfig>>
+  setProjectConfig: (config: DesktopProjectConfig) => Promise<Result<void>>
+  getBrowserConfig: () => Promise<Result<DesktopBrowserConfig>>
+  setBrowserConfig: (config: DesktopBrowserConfig) => Promise<Result<void>>
   /** mod 设置值全量分片（`mods.<modId>.*`）；值原样保真，类型归一在渲染取值那一刻。 */
   getModSettings: () => Promise<Result<ModSettingsValuesByMod>>
   /** 只合并进一个 mod 的分片，回写后的全量视图当返回值，免二次拉取。 */
@@ -595,7 +601,7 @@ export interface RendererIpcMethodTable {
   ) => Promise<Result<{ ok: boolean; message: Nullable<string> }>>
 
   // System
-  getSystemOverview: (sessionId: string) => Promise<Result<SystemOverview>>
+  getDesktopSpaceOverview: (sessionId: string) => Promise<Result<DesktopSpaceOverview>>
   listAppResourcePlugins: () => Promise<Result<AppResourcePluginCatalog>>
   listMods: () => Promise<Result<SystemModOverview>>
   setModEnabled: (request: SystemSetModEnabledRequest) => Promise<Result<SystemSetModEnabledResult>>
@@ -671,8 +677,8 @@ export interface RendererIpcMethodTable {
   ) => Promise<Result<BrowserUserScriptMutationResult>>
   readBrowserWorkspaceFile: (
     sessionId: string,
-    request: Omit<SystemBrowserWorkspaceFileRequest, 'sessionId'>
-  ) => Promise<Result<WorkspaceReadFileResult>>
+    request: Omit<DesktopBrowserWorkspaceFileRequest, 'sessionId'>
+  ) => Promise<Result<ProjectReadFileResult>>
   getBrowserRecipeSkeletonPreview: (
     sessionId: string,
     path: string
@@ -690,7 +696,7 @@ export interface RendererIpcMethodTable {
   launchExternalBrowserPage: (
     sessionId: string,
     browserScopeId: LooseOptional<string>,
-    options?: Omit<SystemExternalBrowserPageLaunchRequest, 'sessionId' | 'browserScopeId'>
+    options?: Omit<DesktopBrowserPageLaunchRequest, 'sessionId' | 'browserScopeId'>
   ) => Promise<Result<BrowserPageWindowState>>
   detachBrowserPage: (
     sessionId: string,
@@ -706,13 +712,13 @@ export interface RendererIpcMethodTable {
     browserScopeId: LooseOptional<string>,
     viewport: BrowserViewportOptions
   ) => Promise<Result<BrowserViewportResult>>
-  enterBrowserSite: (sessionId: string, url: string) => Promise<Result<SystemOverview>>
+  enterBrowserSite: (sessionId: string, url: string) => Promise<Result<DesktopSpaceOverview>>
   captureBrowserPageScreenshot: (
     sessionId: string,
     browserScopeId: LooseOptional<string>,
     options?: BrowserCaptureScreenshotOptions
   ) => Promise<Result<BrowserScreenshotArtifact>>
-  leaveBrowserSite: (sessionId: string) => Promise<Result<SystemOverview>>
+  leaveBrowserSite: (sessionId: string) => Promise<Result<DesktopSpaceOverview>>
   getDevelopmentWorkspaceRoot: () => Promise<Result<Nullable<string>>>
   captureWindow: () => Promise<Result<SystemWindowScreenshotResult>>
   relaunchApp: (request?: SystemRelaunchAppRequest) => Promise<Result<void>>
@@ -762,103 +768,103 @@ export interface RendererIpcMethodTable {
     sessionId: string,
     changeId: string,
     path?: string
-  ) => Promise<Result<SystemFileChangePreviewResult>>
+  ) => Promise<Result<DesktopProjectFileChangePreviewResult>>
   rollbackFileChange: (
     sessionId: string,
     changeId: string,
     path?: string
-  ) => Promise<Result<SystemRollbackFileChangeResult>>
+  ) => Promise<Result<DesktopProjectFileRollbackResult>>
   restoreFileChange: (
     sessionId: string,
     changeId: string,
     path?: string
-  ) => Promise<Result<SystemRestoreFileChangeResult>>
-  captureWorkspaceCheckpoint: (
-    request: SystemCaptureWorkspaceCheckpointRequest
-  ) => Promise<Result<SystemCaptureWorkspaceCheckpointResult>>
-  restoreWorkspaceCheckpoint: (
-    request: SystemRestoreWorkspaceCheckpointRequest
-  ) => Promise<Result<SystemRestoreWorkspaceCheckpointResult>>
-  diffWorkspaceCheckpoint: (
-    request: SystemDiffWorkspaceCheckpointRequest
-  ) => Promise<Result<SystemDiffWorkspaceCheckpointResult>>
-  deleteWorkspaceCheckpoint: (
-    request: SystemDeleteWorkspaceCheckpointRequest
+  ) => Promise<Result<DesktopProjectFileRestoreResult>>
+  captureProjectCheckpoint: (
+    request: DesktopProjectCheckpointCaptureRequest
+  ) => Promise<Result<DesktopProjectCheckpointCaptureResult>>
+  restoreProjectCheckpoint: (
+    request: DesktopProjectCheckpointRestoreRequest
+  ) => Promise<Result<DesktopProjectCheckpointRestoreResult>>
+  diffProjectCheckpoint: (
+    request: DesktopProjectCheckpointDiffRequest
+  ) => Promise<Result<DesktopProjectCheckpointDiffResult>>
+  deleteProjectCheckpoint: (
+    request: DesktopProjectCheckpointDeleteRequest
   ) => Promise<Result<void>>
   refreshShellEnvironment: () => Promise<Result<SystemShellEnvironmentRefreshResult>>
   installSystemTool: (request: SystemToolInstallRequest) => Promise<Result<SystemToolInstallResult>>
   pickDirectory: () => Promise<Result<Nullable<string>>>
   createProjectDirectory: (name: string) => Promise<Result<string>>
-  rescanProjectDiscovery: (sessionId?: string) => Promise<Result<SystemProjectRescanResult>>
-  addWorkspaceRoot: (
+  rescanProjectDiscovery: (sessionId?: string) => Promise<Result<DesktopProjectRescanResult>>
+  addProjectRoot: (
     sessionId: string,
     path: string,
-    options?: SystemWorkspaceRootAddOptions
-  ) => Promise<Result<SystemOverview>>
-  removeWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
-  setActiveWorkspaceRoot: (
+    options?: DesktopProjectRootAddOptions
+  ) => Promise<Result<DesktopSpaceOverview>>
+  removeProjectRoot: (sessionId: string, path: string) => Promise<Result<DesktopSpaceOverview>>
+  setActiveProjectRoot: (
     sessionId: string,
     path: string,
-    scope?: SystemWorkspaceRootScope
-  ) => Promise<Result<SystemOverview>>
-  setSystemWorkspaceActive: (sessionId: string) => Promise<Result<SystemOverview>>
-  getWorkspaceGitSummary: (sessionId: string) => Promise<Result<SystemWorkspaceGitSummary>>
-  getWorkspaceGitSummaryAtPath: (
+    scope?: DesktopProjectRootScope
+  ) => Promise<Result<DesktopSpaceOverview>>
+  setSystemWorkspaceActive: (sessionId: string) => Promise<Result<DesktopSpaceOverview>>
+  getProjectGitSummary: (sessionId: string) => Promise<Result<DesktopProjectGitSummary>>
+  getProjectGitSummaryAtPath: (
     sessionId: string,
     rootPath: string
-  ) => Promise<Result<SystemWorkspaceGitSummary>>
-  getWorkspaceGitSummaries: (
+  ) => Promise<Result<DesktopProjectGitSummary>>
+  getProjectGitSummaries: (
     sessionId: string
-  ) => Promise<Result<SystemWorkspaceGitSummariesResult>>
-  getWorkspaceGitLineStats: (
+  ) => Promise<Result<DesktopProjectGitSummariesResult>>
+  getProjectGitLineStats: (
     sessionId: string
-  ) => Promise<Result<SystemWorkspaceGitLineStatsSnapshot>>
-  getWorkspaceGitDiff: (
+  ) => Promise<Result<DesktopProjectGitLineStatsSnapshot>>
+  getProjectGitDiff: (
     sessionId: string,
-    options?: Omit<SystemWorkspaceGitDiffRequest, 'sessionId'>
-  ) => Promise<Result<SystemWorkspaceGitDiffResult>>
-  getWorkspaceGitFileAtCommit: (
+    options?: Omit<DesktopProjectGitDiffRequest, 'sessionId'>
+  ) => Promise<Result<DesktopProjectGitDiffResult>>
+  getProjectGitFileAtCommit: (
     sessionId: string,
-    options: Omit<SystemWorkspaceGitFileAtCommitRequest, 'sessionId'>
-  ) => Promise<Result<SystemWorkspaceGitFileAtCommitResult>>
-  getWorkspaceGitLog: (
+    options: Omit<DesktopProjectGitFileAtCommitRequest, 'sessionId'>
+  ) => Promise<Result<DesktopProjectGitFileAtCommitResult>>
+  getProjectGitLog: (
     sessionId: string,
-    options?: Omit<SystemWorkspaceGitLogRequest, 'sessionId'>
-  ) => Promise<Result<SystemWorkspaceGitLogResult>>
-  generateWorkspaceGitCommitMessage: (
+    options?: Omit<DesktopProjectGitLogRequest, 'sessionId'>
+  ) => Promise<Result<DesktopProjectGitLogResult>>
+  generateProjectGitCommitMessage: (
     sessionId: string,
     locale?: AppLocale,
     paths?: string[]
-  ) => Promise<Result<SystemWorkspaceGitCommitMessageResult>>
-  commitWorkspaceGitChanges: (
+  ) => Promise<Result<DesktopProjectGitCommitMessageResult>>
+  commitProjectGitChanges: (
     sessionId: string,
     locale?: AppLocale,
     message?: string,
     paths?: string[]
-  ) => Promise<Result<SystemWorkspaceGitCommitResult>>
-  performWorkspaceGitFileAction: (
+  ) => Promise<Result<DesktopProjectGitCommitResult>>
+  performProjectGitFileAction: (
     sessionId: string,
     path: string,
-    action: SystemWorkspaceGitFileActionRequest['action']
-  ) => Promise<Result<SystemWorkspaceGitFileActionResult>>
-  initializeWorkspaceGitRepository: (
+    action: DesktopProjectGitFileActionRequest['action']
+  ) => Promise<Result<DesktopProjectGitFileActionResult>>
+  initializeProjectGitRepository: (
     sessionId: string
-  ) => Promise<Result<SystemWorkspaceGitInitializeRepositoryResult>>
-  switchWorkspaceGitBranch: (
+  ) => Promise<Result<DesktopProjectGitInitializeRepositoryResult>>
+  switchProjectGitBranch: (
     sessionId: string,
     branch: string,
     locale?: AppLocale,
     options?: { create?: boolean; startPoint?: string }
-  ) => Promise<Result<SystemWorkspaceGitSwitchBranchResult>>
-  createWorkspaceGitBranch: (
+  ) => Promise<Result<DesktopProjectGitSwitchBranchResult>>
+  createProjectGitBranch: (
     sessionId: string,
     branch: string
-  ) => Promise<Result<SystemWorkspaceGitCreateBranchResult>>
-  performWorkspaceGitAction: (
+  ) => Promise<Result<DesktopProjectGitCreateBranchResult>>
+  performProjectGitRemoteAction: (
     sessionId: string,
-    action: SystemWorkspaceGitActionRequest['action'],
-    options?: Pick<SystemWorkspaceGitActionRequest, 'githubToken' | 'privateKeyPath' | 'sshKeyPath'>
-  ) => Promise<Result<SystemWorkspaceGitActionResult>>
+    action: DesktopProjectGitRemoteActionRequest['action'],
+    options?: Pick<DesktopProjectGitRemoteActionRequest, 'githubToken' | 'privateKeyPath' | 'sshKeyPath'>
+  ) => Promise<Result<DesktopProjectGitRemoteActionResult>>
 }
 
 type RendererIpcMethodPick<K extends keyof RendererIpcMethodTable> = Pick<RendererIpcMethodTable, K>
@@ -1010,8 +1016,11 @@ export interface RendererIpcApi {
     | 'generateScheduleRule'
     | 'onScheduledTasksChanged'
   >
-  workspace: RendererIpcMethodPick<
-    | 'getSystemOverview'
+  desktop: RendererIpcMethodPick<'getDesktopSpaceOverview'>
+  system: RendererIpcMethodPick<
+    'pickDirectory' | 'openPath' | 'revealPath' | 'setSystemWorkspaceActive'
+  >
+  project: RendererIpcMethodPick<
     | 'listProjectDirectory'
     | 'readProjectFile'
     | 'searchProjectEntries'
@@ -1019,56 +1028,48 @@ export interface RendererIpcApi {
     | 'runProjectCommand'
     | 'onProjectCommandOutput'
     | 'syncProjectCodeGraph'
-    | 'pickDirectory'
     | 'createProjectDirectory'
-    | 'addWorkspaceRoot'
-    | 'removeWorkspaceRoot'
-    | 'setActiveWorkspaceRoot'
-    | 'setSystemWorkspaceActive'
-    | 'enterBrowserSite'
-    | 'leaveBrowserSite'
-    | 'onBrowserSiteChanged'
-    | 'onWorkspaceFilesChanged'
-    | 'onWorkspaceRootsChanged'
+    | 'addProjectRoot'
+    | 'removeProjectRoot'
+    | 'setActiveProjectRoot'
+    | 'onProjectFilesChanged'
+    | 'onProjectRootsChanged'
     | 'rescanProjectDiscovery'
-    | 'openPath'
-    | 'revealPath'
     | 'getFileChangePreview'
     | 'restoreFileChange'
     | 'rollbackFileChange'
-    | 'captureWorkspaceCheckpoint'
-    | 'restoreWorkspaceCheckpoint'
-    | 'diffWorkspaceCheckpoint'
-    | 'deleteWorkspaceCheckpoint'
-    | 'getWorkspaceGitSummary'
-    | 'getWorkspaceGitSummaries'
-    | 'getWorkspaceGitLineStats'
-    | 'getWorkspaceGitSummaryAtPath'
-    | 'getWorkspaceGitDiff'
-    | 'getWorkspaceGitFileAtCommit'
-    | 'getWorkspaceGitLog'
-    | 'commitWorkspaceGitChanges'
-    | 'createWorkspaceGitBranch'
-    | 'initializeWorkspaceGitRepository'
-    | 'performWorkspaceGitAction'
-    | 'performWorkspaceGitFileAction'
-    | 'switchWorkspaceGitBranch'
-    | 'generateWorkspaceGitCommitMessage'
-  > & {
-    game: RendererIpcMethodPick<
-      | 'getGameRuntimeState'
-      | 'attachGameRuntimePage'
-      | 'detachGameRuntimePage'
-      | 'reloadGameRuntimePage'
-      | 'onGameRuntimeStateChanged'
-      | 'getGameStageSnapshot'
-      | 'runGameRuntime'
-      | 'stopGameRuntime'
-      | 'captureGameScreenshot'
-      | 'readGameDebugSnapshot'
-      | 'setGameOverlayVisible'
-    >
-  }
+    | 'captureProjectCheckpoint'
+    | 'restoreProjectCheckpoint'
+    | 'diffProjectCheckpoint'
+    | 'deleteProjectCheckpoint'
+    | 'getProjectGitSummary'
+    | 'getProjectGitSummaries'
+    | 'getProjectGitLineStats'
+    | 'getProjectGitSummaryAtPath'
+    | 'getProjectGitDiff'
+    | 'getProjectGitFileAtCommit'
+    | 'getProjectGitLog'
+    | 'commitProjectGitChanges'
+    | 'createProjectGitBranch'
+    | 'initializeProjectGitRepository'
+    | 'performProjectGitRemoteAction'
+    | 'performProjectGitFileAction'
+    | 'switchProjectGitBranch'
+    | 'generateProjectGitCommitMessage'
+  >
+  game: RendererIpcMethodPick<
+    | 'getGameRuntimeState'
+    | 'attachGameRuntimePage'
+    | 'detachGameRuntimePage'
+    | 'reloadGameRuntimePage'
+    | 'onGameRuntimeStateChanged'
+    | 'getGameStageSnapshot'
+    | 'runGameRuntime'
+    | 'stopGameRuntime'
+    | 'captureGameScreenshot'
+    | 'readGameDebugSnapshot'
+    | 'setGameOverlayVisible'
+  >
   browser: RendererIpcMethodPick<
     | 'attachBrowserPage'
     | 'launchExternalBrowserPage'
@@ -1082,10 +1083,17 @@ export interface RendererIpcApi {
     | 'getBrowserRecipeSkeletonPreview'
     | 'saveBrowserRecipeStepFromSelection'
     | 'onBrowserViewportChanged'
+    | 'enterBrowserSite'
+    | 'leaveBrowserSite'
+    | 'onBrowserSiteChanged'
   >
   settings: RendererIpcMethodPick<
     | 'getSystemConfig'
     | 'setSystemConfig'
+    | 'getProjectConfig'
+    | 'setProjectConfig'
+    | 'getBrowserConfig'
+    | 'setBrowserConfig'
     | 'getChatConfig'
     | 'setChatConfig'
     | 'getModSettings'

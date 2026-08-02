@@ -8,7 +8,7 @@ const DesktopAgentPermissions: readonly ToolPermission[] = [
   'process:exec:unsafe',
   'system:open',
   'system:app',
-  'workspace:root',
+  'project:root',
   'screen:capture',
   'window:track',
   'input:control',

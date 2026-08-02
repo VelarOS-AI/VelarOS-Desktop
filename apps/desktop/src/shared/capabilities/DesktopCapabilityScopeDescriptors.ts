@@ -1,4 +1,5 @@
 import { AppError } from '@velaros-ai/core/error'
+import { GameModId } from '@velaros-ai/game/contracts'
 
 import type { SystemAdvancedRuntimeConfig } from '@velaros/ipc'
 
@@ -28,16 +29,6 @@ type AdvancedRuntimeFlagId = {
     ? K
     : never
 }[keyof SystemAdvancedRuntimeConfig]
-
-/**
- * 随包 game mod 的 id（Desktop 侧唯一声明）。
- *
- * 权威源是 `@velaros-ai/game/composition` 的 `GameModId`，但那个入口拖 host 装配件，
- * 不能进 renderer 也会被 shared 层的消费者一起打包——所以 Desktop 侧留这一处字面量，
- * 并在 `bootstrap/Composition.ts` 用类型注解与包自报的 id 做**编译期**对表（改错一边
- * 当场红，而不是真机上表现成「门守着一个不存在的 mod、于是永远关着」）。
- */
-export const GameSpaceAgentModId = 'velaros.game' as const
 
 /**
  * 空间的**运行期**启用门。
@@ -156,7 +147,7 @@ const descriptors: readonly SpaceDescriptor[] = [
     availability: 'gated',
     // 随包出厂 `defaultEnabled: false`：mod 没激活时 game 工具类别整档缺席，
     // 会话仍建得出来（空间值合法），但一个 game 工具都注入不进去。
-    runtimeGate: { kind: 'agent-mod', modId: GameSpaceAgentModId },
+    runtimeGate: { kind: 'agent-mod', modId: GameModId },
   },
   {
     id: Scope.Engine,
@@ -269,7 +260,7 @@ export function inferWorkspaceSpaceFromBindings(input: {
   return getDefaultSpaceForBinding('none')
 }
 
-export function buildWorkspaceSpaceRecord<T>(
+export function buildProjectSpaceRecord<T>(
   project: (descriptor: SpaceDescriptor) => T
 ): Record<WorkspaceSpaceKind, T> {
   return Object.fromEntries(

@@ -1,13 +1,25 @@
 import { join, normalize, sep } from 'node:path'
 
 import {
-  type CloakBrowserRuntimeProvider, cloakBrowserRuntimeResolver, type CloakBrowserRuntimeSpec, } from '@velaros-ai/browser/core'
+  type CloakBrowserRuntimeProvider,
+  cloakBrowserRuntimeResolver,
+  type CloakBrowserRuntimeSpec,
+} from '@velaros-ai/browser/core'
 import { type ComputerHelperLaunchSpec, computerHelperResolver } from '@velaros-ai/computer/runtime'
 import { isBlank, isPresent, optionalWhen } from '@velaros-ai/core'
-import { markItDownBinaryResolver, type MarkItDownLaunchSpec } from '@velaros-ai/office-tools'
+import { markItDownBinaryResolver, type MarkItDownLaunchSpec } from '@velaros-ai/office/runtime'
 
 import type { AppResourcePluginCapability } from '@velaros/ipc'
-import { type AppResourcePluginCatalog, type AppResourcePluginCategory, type AppResourcePluginId, type AppResourcePluginInstallSource, type AppResourcePluginInstallState, type AppResourcePluginRecord, type AppResourcePluginRuntime, type BundledAppResourcePluginId } from '@velaros/ipc'
+import {
+  type AppResourcePluginCatalog,
+  type AppResourcePluginCategory,
+  type AppResourcePluginId,
+  type AppResourcePluginInstallSource,
+  type AppResourcePluginInstallState,
+  type AppResourcePluginRecord,
+  type AppResourcePluginRuntime,
+  type BundledAppResourcePluginId,
+} from '@velaros/ipc'
 
 import {
   codeGraphBinaryResolver,
@@ -84,11 +96,11 @@ interface AppResourcePluginDescriptor {
 const PluginDescriptors: Record<string, AppResourcePluginDescriptor> = {
   codegraph: {
     id: 'codegraph',
-    category: 'code-intelligence',
+    category: 'development-code',
     upstreamUrl: 'https://github.com/colbymchenry/codegraph',
     publisher: 'CodeGraph',
     audience: 'public',
-    enhancedCapabilities: ['workbench-code-graph', 'code-intelligence-tool'],
+    enhancedCapabilities: ['workbench-code-graph', 'development-code-tool'],
     fallbackCapability: 'language-service-fallback',
     fallbackReason: 'built-in-language-services',
     missingReason: 'codegraph-resource-missing',

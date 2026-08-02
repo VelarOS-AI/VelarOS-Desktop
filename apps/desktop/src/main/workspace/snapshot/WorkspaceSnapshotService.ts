@@ -1,11 +1,11 @@
 import { compact, isPresent, Log, toNullable } from '@velaros-ai/core'
 
 import type {
-  SystemDiffWorkspaceCheckpointResult,
-  SystemRestoreWorkspaceCheckpointResult,
-  WorkspaceCheckpointDiffFailure,
-  WorkspaceCheckpointRestoreFailure,
-  WorkspaceCheckpointSnapshot,
+  DesktopProjectCheckpointDiffResult,
+  DesktopProjectCheckpointRestoreResult,
+  ProjectCheckpointDiffFailure,
+  ProjectCheckpointRestoreFailure,
+  ProjectCheckpointSnapshot,
 } from '@velaros/ipc'
 
 import { GitShadowSnapshotEngine } from './GitShadowSnapshotEngine'
@@ -19,25 +19,25 @@ interface CaptureCheckpointInput {
 }
 
 interface RestoreCheckpointInput {
-  snapshot: WorkspaceCheckpointSnapshot
+  snapshot: ProjectCheckpointSnapshot
 }
 
 interface DiffCheckpointInput {
-  before: WorkspaceCheckpointSnapshot
-  after: WorkspaceCheckpointSnapshot
+  before: ProjectCheckpointSnapshot
+  after: ProjectCheckpointSnapshot
 }
 
 interface DeleteCheckpointInput {
   sessionId: string
   checkpointId: string
-  snapshot: WorkspaceCheckpointSnapshot
+  snapshot: ProjectCheckpointSnapshot
 }
 
 /**
  * 工作区快照服务：线性回退的「文件层」协调器（原地多根）。
  *
  * 职责：对会话当时的**每个 `git` 根**各做一次影子快照（私有 `ref`），把多根结果聚合成一个
- * {@link WorkspaceCheckpointSnapshot} 返回；还原 / 删除时按快照里记录的根逐个原地操作。
+ * {@link ProjectCheckpointSnapshot} 返回；还原 / 删除时按快照里记录的根逐个原地操作。
  * 非 `git` 根自动跳过（退化为仅对话）。本服务无状态，检查点元数据由会话持久化层拥有。
  *
  * 安全：底层 `git` 引擎只写私有 `ref`、用隔离 `index`，绝不触碰用户分支/`HEAD`/`index`/`stash`（见引擎注释）。
@@ -65,7 +65,7 @@ class WorkspaceSnapshotService {
    *
    * 非 git 根跳过；单根捕获失败不阻断其余根（记录原因）。返回的 `roots` 为空表示无任何可快照根。
    */
-  public async capture(input: CaptureCheckpointInput): Promise<WorkspaceCheckpointSnapshot> {
+  public async capture(input: CaptureCheckpointInput): Promise<ProjectCheckpointSnapshot> {
     const roots = compact(
       await Promise.all(
         input.roots.map(async (root) => {
@@ -97,9 +97,9 @@ class WorkspaceSnapshotService {
   /** 按多根快照原地还原各仓库工作树；单根失败不阻断其余根，返回成功还原的根数。 */
   public async restore(
     input: RestoreCheckpointInput
-  ): Promise<SystemRestoreWorkspaceCheckpointResult> {
+  ): Promise<DesktopProjectCheckpointRestoreResult> {
     let restoredRoots = 0
-    const failedRoots: WorkspaceCheckpointRestoreFailure[] = []
+    const failedRoots: ProjectCheckpointRestoreFailure[] = []
     for (const entry of input.snapshot.roots) {
       try {
         await this.gitEngine.restore({ root: entry.root, commitId: entry.commitId })
@@ -125,7 +125,7 @@ class WorkspaceSnapshotService {
     }
   }
 
-  public async diff(input: DiffCheckpointInput): Promise<SystemDiffWorkspaceCheckpointResult> {
+  public async diff(input: DiffCheckpointInput): Promise<DesktopProjectCheckpointDiffResult> {
     const afterByRoot = new Map(input.after.roots.map((entry) => [entry.root, entry]))
     const results = await Promise.all(
       input.before.roots.map(async (beforeEntry) => {
@@ -141,7 +141,7 @@ class WorkspaceSnapshotService {
             failure: null,
           }
         } catch (error) {
-          const failure: WorkspaceCheckpointDiffFailure = {
+          const failure: ProjectCheckpointDiffFailure = {
             root: beforeEntry.root,
             fromCommitId: beforeEntry.commitId,
             toCommitId: afterEntry.commitId,

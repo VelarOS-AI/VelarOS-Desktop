@@ -13,11 +13,10 @@ import {
 
 import { structureToolDescriptionsForCategory } from '../../ToolDescription'
 
-import { cliConnectorTools } from './CliConnectors'
 import { flagTaskTools } from './FlagTask.tool'
 import { proposalTools } from './Proposals.tool'
 import { scheduledTaskProposalTools } from './ScheduledTask.tool'
-import { systemUtilityTools } from './SystemUtility.tool'
+import { systemNotificationTools } from './SystemNotification.tool'
 import { userActionCardTools } from './UserActionCard.tool'
 
 /**
@@ -40,9 +39,8 @@ const rawBuiltinTools = {
   ...goalTools,
   ...plansTools,
   ...proposalTools,
-  ...systemUtilityTools,
+  ...systemNotificationTools,
   ...confirmationTools,
-  ...cliConnectorTools,
 }
 
 export const builtinTools = structureToolDescriptionsForCategory(rawBuiltinTools, 'general')

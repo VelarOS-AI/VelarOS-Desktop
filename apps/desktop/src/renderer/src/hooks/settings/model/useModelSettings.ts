@@ -14,7 +14,7 @@ import type {
   AuxiliaryModelSettingsCardProps,
   ModelProviderConfigCardControl,
 } from '@components/business/model'
-import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useAppConfig,useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useAuxiliaryModelSettings } from '@hooks/settings/model/useAuxiliaryModelSettings'
 import {
@@ -71,7 +71,7 @@ export function useModelSettings(): UseModelSettingsReturn {
   const cloudFeatures = useCloudFeatureAccess()
   const managedModel = useCloudManagedModelConfig()
   const { updateManagedModelTier } = useCloudAccount()
-  const { modelProvider } = useSystemConfig()
+  const { modelProvider } = useAppConfig()
   const { providerRuntimeConfigs, setProviderRuntimeConfig } = modelProvider
   const { config: cfg, error: chatConfigError, saveState, updateConfig } = useChatConfig()
   const providerSettings = useProviderModelSettings({

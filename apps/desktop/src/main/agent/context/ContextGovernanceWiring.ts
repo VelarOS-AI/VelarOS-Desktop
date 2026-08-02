@@ -98,9 +98,9 @@ function readFileSizeBytes(filePath: string): number {
  * （同 target 的旧快照被新快照取代——相似而过时的内容比无关内容更毒）。快照工具两条都吃。
  */
 const BrowserSnapshotToolNames = new Set([
-  'browser_inspect_page',
-  'browser_observe_actions',
-  'browser_query_elements',
+  'browser:inspect_page',
+  'browser:observe_actions',
+  'browser:query_elements',
 ])
 
 /**
@@ -109,7 +109,7 @@ const BrowserSnapshotToolNames = new Set([
  * 与快照工具的差别是刻意的：连读同一个文件两次通常意味着中间改过它，把旧的那次判为"过时快照"
  * 会把 edit 前后的对照证据吞掉。可重取给 I0 一个便宜的逐出候选，这就够了。
  */
-const FileReadToolNames = new Set(['read', 'ws_read'])
+const FileReadToolNames = new Set(['project:read', 'system:read'])
 
 /**
  * Desktop 领域语义分类器：agent 包不认工具名单（B0 裁决），领域语义由宿主注入。

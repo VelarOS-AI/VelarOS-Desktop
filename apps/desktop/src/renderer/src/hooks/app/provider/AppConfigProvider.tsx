@@ -2,23 +2,30 @@ import React, { useCallback, useEffect } from 'react'
 
 import { useRendererPreferencesState } from '@hooks/app/preferences/useRendererPreferencesState'
 import type {
+  AppConfigContextValue,
   RendererPreferencesContextValue,
-  SystemConfigContextValue,
 } from '@hooks/app/provider/appContext.shared'
-import { useSystemConfigActions } from '@hooks/app/provider/useSystemConfigActions'
-import { useSystemConfigState } from '@hooks/app/provider/useSystemConfigState'
+import { useAppConfigActions } from '@hooks/app/provider/useAppConfigActions'
+import { useAppConfigState } from '@hooks/app/provider/useAppConfigState'
 import { usePrimaryColorTheme } from '@hooks/style/usePrimaryColorTheme'
 
 import {
+  AppConfigContext,
   RendererPreferencesContext,
-  SystemConfigContext,
+  useAppConfig,
   useRendererPreferences,
-  useSystemConfig,
 } from './appConfigContexts'
 
 function AppConfigProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const { rendererPreferences, updateRendererPreferences } = useRendererPreferencesState()
-  const { runtimeConfig, persistConfig } = useSystemConfigState()
+  const {
+    runtimeConfig,
+    projectConfig,
+    browserConfig,
+    persistConfig,
+    persistProjectConfig,
+    persistBrowserConfig,
+  } = useAppConfigState()
   const debugFeaturesAvailable = import.meta.env.DEV
   usePrimaryColorTheme(rendererPreferences.primaryColor)
 
@@ -66,9 +73,11 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
     },
     [updateRendererPreferences]
   )
-  const systemConfigActions = useSystemConfigActions({
+  const appConfigActions = useAppConfigActions({
     runtimeConfig,
     persistConfig,
+    persistProjectConfig,
+    persistBrowserConfig,
   })
 
   const rendererPreferencesValue: RendererPreferencesContextValue = {
@@ -82,72 +91,70 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
     setShowTranslationKeys,
     setPrimaryColor,
   }
-  const systemConfigValue: SystemConfigContextValue = {
+  const appConfigValue: AppConfigContextValue = {
     execution: {
       defaultRunStrategy: runtimeConfig.thinkingDepth,
       defaultEditor: runtimeConfig.defaultEditor,
-      setDefaultRunStrategy: systemConfigActions.setDefaultRunStrategy,
-      setDefaultEditor: systemConfigActions.setDefaultEditor,
+      setDefaultRunStrategy: appConfigActions.setDefaultRunStrategy,
+      setDefaultEditor: appConfigActions.setDefaultEditor,
     },
     teamModel: {
       teamModelMatrix: runtimeConfig.teamModelMatrix,
-      setTeamModelMatrix: systemConfigActions.setTeamModelMatrix,
-      setTeamWorkerModelConfig: systemConfigActions.setTeamWorkerModelConfig,
+      setTeamModelMatrix: appConfigActions.setTeamModelMatrix,
+      setTeamWorkerModelConfig: appConfigActions.setTeamWorkerModelConfig,
     },
     projectDiscovery: {
-      config: runtimeConfig.projectDiscovery,
-      setConfig: systemConfigActions.setProjectDiscoveryConfig,
+      config: projectConfig.discovery,
+      setConfig: appConfigActions.setProjectDiscoveryConfig,
     },
     git: {
-      config: runtimeConfig.git,
-      setConfig: systemConfigActions.setGitConfig,
+      config: projectConfig.git,
+      setConfig: appConfigActions.setGitConfig,
     },
     modelProvider: {
       thinking: {
         autoTranslateThinking: runtimeConfig.autoTranslateThinking,
-        setAutoTranslateThinking: systemConfigActions.setAutoTranslateThinking,
+        setAutoTranslateThinking: appConfigActions.setAutoTranslateThinking,
       },
       providerRuntimeConfigs: runtimeConfig.providerRuntimeConfigs,
       openRouter: runtimeConfig.openRouter,
       knowledgeEmbedding: runtimeConfig.knowledgeEmbedding,
       contextSummarizer: runtimeConfig.contextSummarizer,
       auxiliaryModels: runtimeConfig.auxiliaryModels,
-      setOpenRouterConfig: systemConfigActions.setOpenRouterConfig,
-      setKnowledgeEmbeddingConfig: systemConfigActions.setKnowledgeEmbeddingConfig,
-      setContextSummarizerConfig: systemConfigActions.setContextSummarizerConfig,
-      setAuxiliaryModelConfig: systemConfigActions.setAuxiliaryModelConfig,
-      setProviderRuntimeConfig: systemConfigActions.setProviderRuntimeConfig,
+      setOpenRouterConfig: appConfigActions.setOpenRouterConfig,
+      setKnowledgeEmbeddingConfig: appConfigActions.setKnowledgeEmbeddingConfig,
+      setContextSummarizerConfig: appConfigActions.setContextSummarizerConfig,
+      setAuxiliaryModelConfig: appConfigActions.setAuxiliaryModelConfig,
+      setProviderRuntimeConfig: appConfigActions.setProviderRuntimeConfig,
     },
     tools: {
       disabledToolNames: runtimeConfig.disabledToolNames,
-      isEnabled: systemConfigActions.isToolEnabled,
-      setEnabled: systemConfigActions.setToolEnabled,
+      isEnabled: appConfigActions.isToolEnabled,
+      setEnabled: appConfigActions.setToolEnabled,
     },
     browser: {
-      config: runtimeConfig.browser,
-      setConfig: systemConfigActions.setBrowserConfig,
+      config: browserConfig,
+      setConfig: appConfigActions.setBrowserConfig,
     },
     memory: {
       config: runtimeConfig.memory,
-      setConfig: systemConfigActions.setMemoryConfig,
+      setConfig: appConfigActions.setMemoryConfig,
     },
     proactiveCompanion: {
       config: runtimeConfig.proactiveCompanion,
-      setConfig: systemConfigActions.setProactiveCompanionConfig,
+      setConfig: appConfigActions.setProactiveCompanionConfig,
     },
     advancedRuntime: {
       config: runtimeConfig.advancedRuntime,
-      setConfig: systemConfigActions.setAdvancedRuntimeConfig,
+      setConfig: appConfigActions.setAdvancedRuntimeConfig,
     },
   }
 
   return (
     <RendererPreferencesContext.Provider value={rendererPreferencesValue}>
-      <SystemConfigContext.Provider value={systemConfigValue}>
-        {children}
-      </SystemConfigContext.Provider>
+      <AppConfigContext.Provider value={appConfigValue}>{children}</AppConfigContext.Provider>
     </RendererPreferencesContext.Provider>
   )
 }
 
-export { AppConfigProvider, useRendererPreferences, useSystemConfig }
+export { AppConfigProvider, useAppConfig,useRendererPreferences }

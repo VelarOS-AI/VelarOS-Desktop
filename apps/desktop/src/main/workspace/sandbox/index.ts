@@ -1,15 +1,15 @@
-export { splitGitZeroOutput,WorkspaceSandboxGit } from './Git'
-export { WorkspaceSandboxService } from './Service'
+export { ProjectSandboxGit,splitGitZeroOutput } from './Git'
+export { ProjectSandboxService } from './Service'
 export type {
-  WorkspaceSandbox,
-  WorkspaceSandboxBaseFingerprint,
-  WorkspaceSandboxChanges,
-  WorkspaceSandboxCreateInput,
-  WorkspaceWritebackConflict,
-  WorkspaceWritebackInput,
-  WorkspaceWritebackResult,
-  WorkspaceWritebackStatus,
-  WorkspaceWritebackVerificationContext,
-  WorkspaceWritebackVerificationResult,
+  ProjectSandbox,
+  ProjectSandboxBaseFingerprint,
+  ProjectSandboxChanges,
+  ProjectSandboxCreateInput,
+  ProjectWritebackConflict,
+  ProjectWritebackInput,
+  ProjectWritebackResult,
+  ProjectWritebackStatus,
+  ProjectWritebackVerificationContext,
+  ProjectWritebackVerificationResult,
 } from './Types'
-export { WorkspaceWritebackCoordinator } from './WritebackCoordinator'
+export { ProjectWritebackCoordinator } from './WritebackCoordinator'

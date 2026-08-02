@@ -1,12 +1,12 @@
 import { isEmpty, toNullable } from '@velaros-ai/core'
 import type {
-  WorkspaceGitBranch,
-  WorkspaceGitDiffResult,
-  WorkspaceGitFileStatusEntry,
-  WorkspaceGitLineStats,
-  WorkspaceGitLogEntry,
-  WorkspaceGitStatusResult,
-} from '@velaros-ai/workspace'
+  ProjectGitBranch,
+  ProjectGitDiffResult,
+  ProjectGitFileStatusEntry,
+  ProjectGitLineStats,
+  ProjectGitLogEntry,
+  ProjectGitStatusResult,
+} from '@velaros-ai/project'
 
 // diff 默认只返回前 20k 字符，防止大型变更把响应撑得过长。
 const DEFAULT_GIT_DIFF_MAX_CHARS = 20_000
@@ -19,7 +19,7 @@ const DEFAULT_GIT_DIFF_MAX_CHARS = 20_000
  */
 class GitParser {
   /** 解析 `git status --short --branch` 输出。 */
-  public createStatusResult(rawStatus: string): WorkspaceGitStatusResult {
+  public createStatusResult(rawStatus: string): ProjectGitStatusResult {
     const lines = rawStatus
       .split(/\r?\n/)
       .map((line) => line.trimEnd())
@@ -67,8 +67,8 @@ class GitParser {
     staged: boolean,
     path?: string,
     maxChars?: number,
-    scope?: WorkspaceGitDiffResult['scope']
-  ): WorkspaceGitDiffResult {
+    scope?: ProjectGitDiffResult['scope']
+  ): ProjectGitDiffResult {
     const normalizedMaxChars = this.normalizeMaxChars(maxChars)
     const truncated = rawDiff.length > normalizedMaxChars
 
@@ -81,8 +81,8 @@ class GitParser {
   }
 
   /** 解析 `git diff --numstat` 输出，二进制文件用 -/- 表示。 */
-  public createLineStatsResult(rawNumstat: string): WorkspaceGitLineStats {
-    const initial: WorkspaceGitLineStats = {
+  public createLineStatsResult(rawNumstat: string): ProjectGitLineStats {
+    const initial: ProjectGitLineStats = {
       additions: 0,
       deletions: 0,
       changedFiles: 0,
@@ -107,7 +107,7 @@ class GitParser {
   }
 
   /** 解析本地与远程引用：短名称、完整 ref、HEAD、upstream、提交时间、符号引用。 */
-  public createBranchListResult(rawBranches: string): WorkspaceGitBranch[] {
+  public createBranchListResult(rawBranches: string): ProjectGitBranch[] {
     return rawBranches
       .split(/\r?\n/)
       .map((line) => line.trimEnd())
@@ -115,7 +115,7 @@ class GitParser {
       .map((line) => {
         const [name = '', refname = '', head = '', upstream = '', timestamp = '', symref = ''] =
           line.split('\t')
-        const kind: NonNullable<WorkspaceGitBranch['kind']> = refname.startsWith('refs/remotes/')
+        const kind: NonNullable<ProjectGitBranch['kind']> = refname.startsWith('refs/remotes/')
           ? 'remote'
           : 'local'
 
@@ -137,7 +137,7 @@ class GitParser {
    *
    * git log 使用单元分隔符和记录分隔符输出，能减少 subject/refs 中普通字符造成的解析歧义。
    */
-  public createLogResult(rawLog: string): WorkspaceGitLogEntry[] {
+  public createLogResult(rawLog: string): ProjectGitLogEntry[] {
     return rawLog
       .split('\x1e')
       .map((record) => record.trim())
@@ -170,7 +170,7 @@ class GitParser {
   }
 
   /** 根据当前变更生成一个简短默认提交信息。 */
-  public createCommitMessage(status: WorkspaceGitStatusResult): string {
+  public createCommitMessage(status: ProjectGitStatusResult): string {
     const entries = status.entries
     if (isEmpty(entries)) return 'Update workspace changes'
 
@@ -226,7 +226,7 @@ class GitParser {
   }
 
   /** 解析 short status 的两列状态和路径。 */
-  private parseStatusEntry(line: string): WorkspaceGitFileStatusEntry {
+  private parseStatusEntry(line: string): ProjectGitFileStatusEntry {
     const status = line.slice(0, 2)
     const rawPath = line.slice(3).trim()
     const isRenameLike =
@@ -277,7 +277,7 @@ class GitParser {
   }
 
   /** 多文件提交时，根据所有文件状态选择聚合动词。 */
-  private getAggregateCommitVerb(entries: WorkspaceGitFileStatusEntry[]): string {
+  private getAggregateCommitVerb(entries: ProjectGitFileStatusEntry[]): string {
     const statuses = entries.map((entry) => entry.indexStatus)
     if (statuses.every((status) => status === 'A' || status === '?')) return 'Add'
 
@@ -289,7 +289,7 @@ class GitParser {
   }
 
   /** 多文件提交标题里的范围描述：同一顶层目录则写目录，否则写文件数量。 */
-  private createCommitScopeLabel(entries: WorkspaceGitFileStatusEntry[]): string {
+  private createCommitScopeLabel(entries: ProjectGitFileStatusEntry[]): string {
     const paths = entries.map((entry) => this.getCommitTargetPath(entry.path)).filter(Boolean)
     const [firstPath] = paths
     const firstSegment = toNullable(firstPath?.split('/')[0])

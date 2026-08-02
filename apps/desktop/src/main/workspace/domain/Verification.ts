@@ -1,10 +1,10 @@
 import type {
-  WorkspaceRunVerificationOptions,
-  WorkspaceVerificationPlan,
-  WorkspaceVerificationRunResult,
-  WorkspaceVerificationStatus,
-  WorkspaceVerificationSuggestion,
-} from '@velaros-ai/workspace'
+  ProjectRunVerificationOptions,
+  ProjectVerificationPlan,
+  ProjectVerificationRunResult,
+  ProjectVerificationStatus,
+  ProjectVerificationSuggestion,
+} from '@velaros-ai/project'
 
 import type { CommandRunner } from '../storage/commands/Runner'
 
@@ -15,7 +15,7 @@ import type { CommandRunner } from '../storage/commands/Runner'
  * 项目脚本通过工作区内核读取配置文件得到。
  * 这里不再依赖项目存储，而是内联使用轻量启发式检测。
  */
-class WorkspaceVerificationService {
+class ProjectVerificationService {
   constructor(
     private readonly commandRunner: CommandRunner,
     private readonly getProjectScripts: () => Promise<Record<string, string>>,
@@ -45,13 +45,13 @@ class WorkspaceVerificationService {
    * 剩余命令会被跳过，`stoppedEarly` 设为 true。
    */
   public async runVerificationPlan(
-    options: WorkspaceRunVerificationOptions = {},
+    options: ProjectRunVerificationOptions = {},
     abortSignal?: AbortSignal
-  ): Promise<WorkspaceVerificationRunResult> {
+  ): Promise<ProjectVerificationRunResult> {
     const plan = await this.buildPlan(options)
     const maxCommands = this.normalizeMaxCommands(options.maxCommands, plan.goal)
     const steps = []
-    let overallStatus: WorkspaceVerificationStatus = 'unknown'
+    let overallStatus: ProjectVerificationStatus = 'unknown'
     let stoppedEarly = false
 
     for (const suggestion of plan.suggestions.slice(0, maxCommands)) {
@@ -78,20 +78,20 @@ class WorkspaceVerificationService {
 
   /** 返回建议的验证计划，但不执行任何命令。 */
   public async suggestPlan(
-    options: WorkspaceRunVerificationOptions = {}
-  ): Promise<WorkspaceVerificationPlan> {
+    options: ProjectRunVerificationOptions = {}
+  ): Promise<ProjectVerificationPlan> {
     return this.buildPlan(options)
   }
 
   private async buildPlan(
-    options: WorkspaceRunVerificationOptions
-  ): Promise<WorkspaceVerificationPlan> {
+    options: ProjectRunVerificationOptions
+  ): Promise<ProjectVerificationPlan> {
     const goal = options.goal ?? 'standard'
     const scripts = await this.getProjectScripts()
     const packageManager = await this.getPackageManager()
     const run = (scriptName: string) => this.runCommandFor(scriptName, packageManager)
 
-    const suggestions: WorkspaceVerificationSuggestion[] = []
+    const suggestions: ProjectVerificationSuggestion[] = []
 
     // 优先使用目标脚本，否则退回标准脚本名。
     const typecheck = scripts['typecheck'] ? run('typecheck') : scripts['tsc'] ? run('tsc') : null
@@ -126,9 +126,9 @@ class WorkspaceVerificationService {
   }
 
   private mergeStatus(
-    current: WorkspaceVerificationStatus,
-    next: WorkspaceVerificationStatus
-  ): WorkspaceVerificationStatus {
+    current: ProjectVerificationStatus,
+    next: ProjectVerificationStatus
+  ): ProjectVerificationStatus {
     if (current === 'aborted' || next === 'aborted') return 'aborted'
     if (current === 'timed-out' || next === 'timed-out') return 'timed-out'
     if (current === 'failed' || next === 'failed') return 'failed'
@@ -138,4 +138,4 @@ class WorkspaceVerificationService {
   }
 }
 
-export { WorkspaceVerificationService }
+export { ProjectVerificationService }

@@ -1,6 +1,6 @@
 # Run Profiles
 
-> 状态：Run Profile 是聊天页 `+` 菜单里的总开关。子 Agent 并行派发（`dispatch_agent`）在所有 profile 下默认可用。
+> 状态：Run Profile 是聊天页 `+` 菜单里的总开关。子 Agent 并行派发（`agent:dispatch`）在所有 profile 下默认可用。
 
 > **档位曾有第四档 `tiny`，已删除（本文不再描述它）。** `tiny` 试图用「低于 128k 上下文就换一套
 > 极简工具集」把预算档、工具表面档、启动工具白名单三件事挤进一个名字，实测很差：它同时改预算、
@@ -51,7 +51,7 @@
 
 选择 Profile 是唯一的外层运行策略入口。插件、技能、风险确认等仍是独立能力/安全开关；运行策略、工具参数复杂度和编排默认值由 Profile 内置派生，不再作为并列会话开关。
 
-**Team 模式变更：** 旧版静态 DAG Team 已从主路径移除。复杂任务由主 Agent 通过 `dispatch_agent` 工具按需并行派发子 Agent；详见 [team-agent.md](./modules/team-agent.md)。
+**Team 模式变更：** 旧版静态 DAG Team 已从主路径移除。复杂任务由主 Agent 通过 `agent:dispatch` 工具按需并行派发子 Agent；详见 [team-agent.md](./modules/team-agent.md)。
 
 ## Runtime 流程
 
@@ -73,7 +73,7 @@ SoloStreamLoop turn start
   -> stream model with filtered tools
 ```
 
-运行档位不授予权限、不自动启用插件、不绕过工具可用性。它只决定本轮 AI SDK tools 的可见工作集：以预估 schema 字符数为主预算，`maxToolCount` 只是软护栏；用户或模型通过 `tool_replace` 显式 page-in 的插件页会静默启用对应能力，显式 page-in 的热工具和常用控制工具会获得更高驻留优先级，但不能无限绕过固定内存空间。
+运行档位不授予权限、不自动启用插件、不绕过工具可用性。它只决定本轮 AI SDK tools 的可见工作集：以预估 schema 字符数为主预算，`maxToolCount` 只是软护栏；用户或模型通过 `tooling:replace` 显式 page-in 的插件页会静默启用对应能力，显式 page-in 的热工具和常用控制工具会获得更高驻留优先级，但不能无限绕过固定内存空间。
 
 Capability planner 在同一轮内会复用已解析的 enabled category 集合；保护工具、workspace 核心工具和预算覆盖工具从这份集合单 pass 收集，避免在工具裁剪前为同一批 enabled tools 反复构造 `flatMap/map/some` 中间数组。
 
@@ -87,7 +87,7 @@ Capability planner 在同一轮内会复用已解析的 enabled category 集合�
 
 工具空间启动调度只在最新用户意图带有明确能力需求时主动运行；对 `继续` / `continue` / 纯寒暄等低信号轮次，`prepareSoloRunPlanForTurn` 会跳过目录侦察提醒，只保留确定性的 run-plan 计算。
 
-Workspace 与 Browser 是互斥运行域：进入 browser site 后，browser 分类会自动挂载，本地 workspace/system/office/code-intelligence 分类会从当前会话工作集卸载；切回项目 root 或退出 browser 后，系统按当前项目 root 状态恢复项目工具分类。
+Project 与 Browser 是互斥运行域：进入 browser site 后，browser 分类会自动挂载，本地 project/system/office/development-code 分类会从当前会话工作集卸载；切回项目 root 或退出 browser 后，系统按当前项目 root 状态恢复项目工具分类。
 
 ## 与工具参数复杂度的关系
 
@@ -106,20 +106,10 @@ Workspace 与 Browser 是互斥运行域：进入 browser site 后，browser 分
 
 `auto` 会在运行时按模型上下文窗口解析成具体档位，并应用该档位的内部默认值。
 
-## 实验能力（已退役，留档）
+## 多 Agent
 
-> **本节整体被取代**：`ExperimentalRunFeatureDefinitions` 这套「实验能力开关」在代码里**已不存在**
-> （`team` / `orchestrator` 两项：实验编排器 2026-07 整体移除，多 Agent 编排现走 `dispatch_agent`
-> 与 `run_agent_workflow`，见 [workflow-orchestration.md](./workflow-orchestration.md)）。
-> 现存的「实验」轴只剩 `expanded` 档位本身受云端 `experimentalFeatures` entitlement 门控。
-> 下文保留作决策史。
-
-实验能力会显著增加上下文、步骤数或调度复杂度，因此需要明确进入“实验模式”：
-
-- `team`：多 Agent Team 执行。
-- `orchestrator`：Solo 编排执行。
-
-前端会把实验能力 chip 标成红色；普通能力 chip 统一使用蓝色。非 `expanded` 模式下，前端会禁用这些开关，执行入口也会把对应请求降回稳定路径。
+多 Agent 编排由 `agent:dispatch` 与 `agent:run_workflow` 提供，不再存在独立的 Team/Orchestrator
+实验开关。`expanded` 只是预算档位，不能授予额外权限或绕过工具可用性。
 
 ## 代码结构
 

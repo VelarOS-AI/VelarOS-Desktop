@@ -524,9 +524,9 @@ async function runShadowCodePathHarness(baseDir) {
   })
 
   const m0 = userMsg('m0', 'first user turn')
-  const m1 = toolMsg('m1', 'assistant with tool', 'ws_read')
+  const m1 = toolMsg('m1', 'assistant with tool', 'project:read')
   const m2 = userMsg('m2', 'second user turn')
-  const m3 = toolMsg('m3', 'assistant again', 'ws_edit')
+  const m3 = toolMsg('m3', 'assistant again', 'project:edit')
 
   // 增量保存序列：每次全量快照，镜像按 id 去重只追加新消息（旁路追加、单调去重）。
   await mirror.mirrorSnapshot(sessionId, snapshotOf([m0]))
@@ -1048,12 +1048,18 @@ async function restartMidRunEvolution(baseDir) {
   const m = new ChatLedgerMirror(deterministicMirrorDeps(dir))
 
   // 快照1：流式中，assistant 带 pending 工具调用 → 该 assistant 非终态，不镜像；user m0 镜像。
-  await m.mirrorSnapshot(sessionId, snapOf([uTurn('m0', 'ask'), aToolTurn('m1', 'working', 'ws_read', true)], true))
+  await m.mirrorSnapshot(
+    sessionId,
+    snapOf([uTurn('m0', 'ask'), aToolTurn('m1', 'working', 'project:read', true)], true)
+  )
   await m.flush()
   const afterMidRun = await readLedgerEntries(dir, sessionId)
 
   // 快照2：流结束，工具有结果 → m1 终态，镜像 assistant + tool-result 两条 entry。
-  await m.mirrorSnapshot(sessionId, snapOf([uTurn('m0', 'ask'), aToolTurn('m1', 'working', 'ws_read', false)], false))
+  await m.mirrorSnapshot(
+    sessionId,
+    snapOf([uTurn('m0', 'ask'), aToolTurn('m1', 'working', 'project:read', false)], false)
+  )
   await m.flush()
   await m.close()
   const afterDone = await readLedgerEntries(dir, sessionId)

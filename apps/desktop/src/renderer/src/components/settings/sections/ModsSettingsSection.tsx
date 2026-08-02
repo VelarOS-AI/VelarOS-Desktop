@@ -44,9 +44,6 @@ function describePack(pack: SystemModPackDescriptor, t: Translate): string {
   if (!isEmpty(pack.absentAxes)) {
     parts.push(t('settings.modsAxesAbsent', { axes: pack.absentAxes.join(', ') }))
   }
-  if (!isEmpty(pack.unroutedAxes)) {
-    parts.push(t('settings.modsAxesUnrouted', { axes: pack.unroutedAxes.join(', ') }))
-  }
   if (pack.contributionCount > 0) {
     parts.push(t('settings.modsContributionCount', { count: pack.contributionCount }))
   }

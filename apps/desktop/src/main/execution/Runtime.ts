@@ -20,6 +20,7 @@
 //  压缩机器整台拆除——loop 层不再改写历史。
 import {
   type AgentModSeamDispatcher,
+  type AgentModSurfaceSnapshot,
   AgentRunner,
   AgentSkillRepository,
   type ChatContextRetrievalService,
@@ -52,14 +53,14 @@ import { defaultDenyApprovalPort } from '@velaros-ai/core/tool-contract'
 import type { ExecutionRecord } from '@velaros-ai/core/types'
 import type { TurnContextAppendHub } from '@velaros-ai/core/utils/TurnContextLedger'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
-import { GameTurnContextCoordinator } from '@velaros-ai/game/composition'
+import { GameTurnContextCoordinator } from '@velaros-ai/game/composition/turn-context'
 import type { ModelRuntimeComposition } from '@velaros-ai/model/node'
 import { BrowserWindow, dialog } from 'electron'
 
 import {
-  type SystemBrowserSiteChangedEvent,
-  type SystemBrowserViewportChangedEvent,
-  type SystemWorkspaceRootsChangedEvent,
+  type DesktopBrowserSiteChangedEvent,
+  type DesktopBrowserViewportChangedEvent,
+  type DesktopProjectRootsChangedEvent,
 } from '@velaros/ipc'
 import { isScheduledTaskSessionId } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
@@ -89,6 +90,7 @@ import type {
 import { BrowserUserScriptService } from '../browser/BrowserUserScriptService'
 import { BrowserAutoSnapshotService } from '../BrowserSnapshot'
 import type { ConfigService } from '../config/Service'
+import type { DesktopSpaceSessions } from '../desktop/DesktopSpaceSessions'
 import { readAgentExecutionLimitOverrides } from '../EnvSchema'
 import { typedIpc } from '../ipc/TypedIpc'
 import { createExecutionChatConfigResolver } from '../model/ExecutionChatConfig'
@@ -112,7 +114,7 @@ import type { ToolRegistry } from '../tools/ToolRegistry'
 import type { ToolContext } from '../tools/ToolTypes'
 import {
   normalizeWorkspaceRelativePath,
-  WorkspaceKernelExternalTouchCooldownMs,
+  ProjectKernelExternalTouchCooldownMs,
 } from '../workspace/domain/signals'
 
 import { buildExecutionNotificationRequest } from './NotificationPresentation'
@@ -147,18 +149,18 @@ class DesktopModelRuntime extends ModelRuntime {
 }
 
 /** 把浏览器站点变化广播给所有 renderer 窗口，保持侧边栏/状态栏同步。 */
-function emitBrowserSiteChanged(event: SystemBrowserSiteChangedEvent): void {
-  typedIpc.renderer.broadcast(IpcChannel.System_BrowserSiteChanged, event)
+function emitBrowserSiteChanged(event: DesktopBrowserSiteChangedEvent): void {
+  typedIpc.renderer.broadcast(IpcChannel.Browser_SiteChanged, event)
 }
 
 /** 把模型设置的页面 viewport 投影到固定尺寸的 renderer 浏览器外框。 */
-function emitBrowserViewportChanged(event: SystemBrowserViewportChangedEvent): void {
-  typedIpc.renderer.broadcast(IpcChannel.System_BrowserViewportChanged, event)
+function emitBrowserViewportChanged(event: DesktopBrowserViewportChangedEvent): void {
+  typedIpc.renderer.broadcast(IpcChannel.Browser_ViewportChanged, event)
 }
 
 /** 把模型工具或主进程触发的 workspace root 变化广播给 renderer。 */
-function emitWorkspaceRootsChanged(event: SystemWorkspaceRootsChangedEvent): void {
-  typedIpc.renderer.broadcast(IpcChannel.System_WorkspaceRootsChanged, event)
+function emitProjectRootsChanged(event: DesktopProjectRootsChangedEvent): void {
+  typedIpc.renderer.broadcast(IpcChannel.Project_RootsChanged, event)
 }
 
 /**
@@ -182,6 +184,7 @@ function emitWorkspaceRootsChanged(event: SystemWorkspaceRootsChangedEvent): voi
 function createExecutionRuntime(
   workspaceRuntime: WorkspaceRuntime,
   systemRuntime: SystemRuntime,
+  desktopSpaceSessions: DesktopSpaceSessions,
   memoryRuntime: ResolvedMemoryRuntime,
   knowledgeRuntime: KnowledgeRuntime,
   configService: ConfigService,
@@ -200,7 +203,8 @@ function createExecutionRuntime(
    * 缺省不注入时全链 no-op，上下文组装与会话生命周期逐字节不变。
    */
   agentModSeams?: AgentModSeamDispatcher,
-  isGameModActive: () => boolean = () => false
+  isGameModActive: () => boolean = () => false,
+  getAgentModSurface: () => Nullable<AgentModSurfaceSnapshot> = () => null
 ): ExecutionRuntime {
   const executionLimits = resolveAgentExecutionLimits(readAgentExecutionLimitOverrides())
   // 提示词段注册表显式持有（等价于 ContextBuilder 的默认注册表），供 mod 装载后追加声明段。
@@ -224,10 +228,9 @@ function createExecutionRuntime(
     isActive: isGameModActive,
     turnContext: gameTurnContext,
   })
-  const removeGameSessionDeleteListener =
-    systemRuntime.systemDomainService.addSessionDeleteListener((sessionId) =>
-      contextHelper.disposeGameSession(sessionId)
-    )
+  const removeGameSessionDeleteListener = desktopSpaceSessions.addDeleteListener((sessionId) =>
+    contextHelper.disposeGameSession(sessionId)
+  )
   // 通知服务单一注入点：随参数进来就地 attach，装配方不再额外调用 setter（收掉双注入）。
   if (systemNotificationService) {
     contextHelper.attachSystemNotificationService(systemNotificationService)
@@ -277,7 +280,7 @@ function createExecutionRuntime(
   // ① 壳侧宿主端口：让「用户在舞台上按启动」不必先等模型跑一轮，应用重启后也能直接开。
   //    这里给的全是长命服务，只有审批端口不同——壳没有回合，弹不出确认卡，因此 fail-closed 走
   //    deny：危险 dev 命令一律拒，人再回聊天里让 AI 带确认卡跑。游戏运行态仍由同一个能力对象
-  //    持有，壳与 game_* 工具不各起一份（蓝图 §6.2）。
+  //    持有，壳与 game:* 工具不各起一份（蓝图 §6.2）。
   //    **工程根由调用方声明、不在这里查**：上一版读 `getActiveRootPath(sessionId)`（工作区服务
   //    的运行态），而 game 会话的根是声明的（ChatSession.rootPath → sendChat.workspaceRoot →
   //    runWithRootOverride）。查镜像就会与舞台首帧读取竞态，净效果是「AI 读得到工程、舞台说
@@ -297,7 +300,7 @@ function createExecutionRuntime(
       sessionId,
       // 舞台上的启动永远是人当场发起的，不存在无人值守档。
       system: { canStartBackgroundCommands: () => true },
-      workspace: {
+      project: {
         getRootPath: () => projectRoot,
         runCommand: (command, options, allowDangerous, commandSignal) =>
           workspaceRuntime.workspaceDomainService.runCommand(
@@ -322,14 +325,14 @@ function createExecutionRuntime(
     workspaceRuntime.workspaceRootService,
     browserRuntime
   )
-  workspaceRuntime.workspaceRootService.addWorkspaceRootsListener((event) => {
+  workspaceRuntime.workspaceRootService.addProjectRootsListener((event) => {
     const liveSessionIds = new Set(workspaceRuntime.workspaceRootService.listSessionIds())
     for (const sessionId of event.sessionIds) {
       if (!liveSessionIds.has(sessionId)) continue
 
-      emitWorkspaceRootsChanged({
+      emitProjectRootsChanged({
         sessionId,
-        overview: systemRuntime.systemDomainService.getOverview(sessionId),
+        overview: desktopSpaceSessions.getOverview(sessionId),
       })
     }
   })
@@ -338,7 +341,7 @@ function createExecutionRuntime(
       workspaceRuntime.workspaceRootService.enterBrowserSiteContext(sessionId, url)
       emitBrowserSiteChanged({
         sessionId,
-        overview: systemRuntime.systemDomainService.getOverview(sessionId),
+        overview: desktopSpaceSessions.getOverview(sessionId),
         navigationHistory,
       })
     },
@@ -354,7 +357,7 @@ function createExecutionRuntime(
       workspaceRuntime.workspaceRootService.clearBrowserSiteContext(sessionId)
       emitBrowserSiteChanged({
         sessionId,
-        overview: systemRuntime.systemDomainService.getOverview(sessionId),
+        overview: desktopSpaceSessions.getOverview(sessionId),
       })
     },
     resolveUnmanagedPermissionRequest: (input) =>
@@ -443,7 +446,10 @@ function createExecutionRuntime(
       })
     },
   })
-  const desktopAgentCapabilityPorts = createDesktopAgentCapabilityPorts(isGameModActive)
+  const desktopAgentCapabilityPorts = createDesktopAgentCapabilityPorts(
+    isGameModActive,
+    getAgentModSurface
+  )
   const subAgentDispatcher = new SubAgentDispatcher(
     modelRouter,
     writeLeaseCoordinator,
@@ -546,7 +552,7 @@ function createExecutionRuntime(
       codingSessionPolicy: {
         promptFeaturePolicy: DesktopPromptFeaturePolicy,
         toolCategoryToolNames: ToolCategoryToolNames,
-        externalTouchCooldownMs: WorkspaceKernelExternalTouchCooldownMs,
+        externalTouchCooldownMs: ProjectKernelExternalTouchCooldownMs,
         normalizeResourceId: normalizeWorkspaceRelativePath,
       },
       surfaceProfileProvider: new DesktopAgentSurfaceProfileProvider(isGameModActive),

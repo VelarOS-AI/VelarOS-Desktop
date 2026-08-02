@@ -46,7 +46,11 @@ import {
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 import type { AppLocale, ToolCallBlock } from '@velaros-ai/core/types'
-import type { SystemBackgroundTaskRecord } from '@velaros-ai/system-tools/contracts'
+import type {
+  ProjectBackgroundProcessInfo,
+  ProjectCommandResult,
+} from '@velaros-ai/project/contracts'
+import type { SystemBackgroundTaskRecord } from '@velaros-ai/system/contracts'
 import { getToolDisplayName } from '@velaros-ai/ui/conversation'
 import { truncateLocalizedCommandOutput } from '@velaros-ai/ui/conversation'
 import {
@@ -57,7 +61,6 @@ import { CommandToolRenderDetails } from '@velaros-ai/ui/conversation/tool-rende
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import { ToolDisclosureCard } from '@velaros-ai/ui/product/layout/ToolDisclosureCard'
-import type { WorkspaceBackgroundProcessInfo, WorkspaceCommandResult } from '@velaros-ai/workspace/contracts'
 
 import type {
   WorkspaceProjectCommandOutputEvent,
@@ -86,8 +89,8 @@ interface ChatCommandConsoleEntry {
   id: string
   source: ChatCommandConsoleEntrySource
   block: ToolCallBlock
-  result: Nullable<WorkspaceCommandResult>
-  backgroundProcess: Nullable<WorkspaceBackgroundProcessInfo>
+  result: Nullable<ProjectCommandResult>
+  backgroundProcess: Nullable<ProjectBackgroundProcessInfo>
   runningBackgroundTask: Nullable<SystemBackgroundTaskRecord>
   command: string
   cwd: Nullable<string>
@@ -105,7 +108,7 @@ interface ChatCommandConsoleSurfaceProps {
   onOpenChange: (open: boolean) => void
 }
 
-function isWorkspaceCommandResult(value: unknown): value is WorkspaceCommandResult {
+function isProjectCommandResult(value: unknown): value is ProjectCommandResult {
   if (!isRecord(value)) return false
 
   return (
@@ -125,14 +128,12 @@ function isWorkspaceCommandResult(value: unknown): value is WorkspaceCommandResu
 
 function getVerificationStatus(
   result: WorkspaceProjectRunCommandResult
-): WorkspaceCommandResult['verification']['status'] {
+): ProjectCommandResult['verification']['status'] {
   if (result.timedOut) return 'timed-out'
   return result.success ? 'passed' : 'failed'
 }
 
-function toWorkspaceCommandResult(
-  result: WorkspaceProjectRunCommandResult
-): WorkspaceCommandResult {
+function toProjectCommandResult(result: WorkspaceProjectRunCommandResult): ProjectCommandResult {
   return {
     command: result.command,
     cwd: result.cwd,
@@ -159,7 +160,7 @@ function createManualCommandBlock(input: {
   cwd: string
   startedAt: number
   isRunning: boolean
-  result?: LooseOptional<WorkspaceCommandResult>
+  result?: LooseOptional<ProjectCommandResult>
   error?: LooseOptional<string>
   finishedAt?: LooseOptional<number>
 }): ToolCallBlock {
@@ -226,7 +227,7 @@ function collectCommandConsoleEntries(
       if (block.type !== 'tool-call' || !isCommandToolName(block.toolName)) continue
 
       const args = normalizeArgs(block.args)
-      const result = isWorkspaceCommandResult(block.result) ? block.result : null
+      const result = isProjectCommandResult(block.result) ? block.result : null
       const backgroundProcess = toNullable(result?.backgroundProcess)
       const runningBackgroundTask = backgroundProcess?.taskId
         ? toNullable(runningTasksById.get(backgroundProcess.taskId))
@@ -452,7 +453,7 @@ export function ChatCommandConsoleSurface({
   // 依赖表必须保持为空：订阅要早于任何一次发起，重挂会漏掉重挂窗口内的输出分片。
   useEffect(
     () =>
-      rendererIpc.workspace.onProjectCommandOutput((event: WorkspaceProjectCommandOutputEvent) => {
+      rendererIpc.project.onProjectCommandOutput((event: WorkspaceProjectCommandOutputEvent) => {
         if (event.closed || !event.chunk) return
 
         setHumanCommandEntries((current) => {
@@ -532,7 +533,7 @@ export function ChatCommandConsoleSurface({
 
       try {
         const projectCommandResult = Result.unwrap(
-          await rendererIpc.workspace.runProjectCommand({
+          await rendererIpc.project.runProjectCommand({
             sessionId,
             projectRoot,
             command,
@@ -541,7 +542,7 @@ export function ChatCommandConsoleSurface({
             maxOutputChars: ManualCommandOutputChars,
           })
         )
-        const result = toWorkspaceCommandResult(projectCommandResult)
+        const result = toProjectCommandResult(projectCommandResult)
 
         setHumanCommandEntries((current) =>
           current.map((entry) =>

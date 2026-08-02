@@ -43,7 +43,7 @@
   积累为 pending，只在 **epoch 边界**（预算压力或模型声明的阶段边界）一次性应用——每
   epoch 恰好一次缓存重建，摊销成本。依据：TokenPilot 保守批处理拿到 61-87% 成本削减 [C3]；
   Cognition Cat 证明阶段边界触发优于溢出触发（35K 稳态跑 500+ 轮）[P3]。
-- **P5 摘要必带无损指针**。任何 SUMMARIZED/EVICTED 记录都能被 recall_context 按 ID 取回
+- **P5 摘要必带无损指针**。任何 SUMMARIZED/EVICTED 记录都能被 context:recall 按 ID 取回
   原文（直到冷归档 GC）；召回即 **fault 事件**（缺页中断），fault 率是策略好坏的核心信号。
   依据：LCM 无损 DAG 优于有损摘要 [R2]；这也天然修复 v1 断掉的 outcome 回学。
 - **P6 治理约束不入压缩流**。权限判决、用户纠正、安全规则类记录 PINNED，最低只降到
@@ -61,31 +61,36 @@
 // VelarOS-Platform 仓 packages/agent（@velaros-ai/agent），src/agent/context/residency/
 // （设计初稿写的 VelarOS-Kernel/agent-runtime 已随四仓判决并入 Platform，B0 落地时修正）
 interface ContextRecord {
-  id: string                    // 单调有序，稳定
-  kind: 'user' | 'assistant' | 'tool-call' | 'tool-result'
-      | 'env-delta'             // turn-context 注入
-      | 'summary'               // I1/I2 产物，携 memberIds（无损指针）
-      | 'governance'            // 权限判决/用户纠正/安全规则 → 默认 PINNED
+  id: string // 单调有序，稳定
+  kind:
+    | 'user'
+    | 'assistant'
+    | 'tool-call'
+    | 'tool-result'
+    | 'env-delta' // turn-context 注入
+    | 'summary' // I1/I2 产物，携 memberIds（无损指针）
+    | 'governance' // 权限判决/用户纠正/安全规则 → 默认 PINNED
   residency: 'INLINE' | 'EXCERPT' | 'SUMMARIZED' | 'EVICTED' | 'EXPIRED'
-  pinned: boolean               // P6：最低降到 EXCERPT
-  bytes: { full: number; excerpt: number }   // token 估算的输入
-  anchors: string[]             // 规则抽取的关键场：路径/命令/数字/标识符
-  refetchable: boolean          // 文件读/页面快照类：可重取 → I0 优先逐出
-  memberIds?: string[]          // summary 专用
-  faultCount: number            // 被召回次数（学习信号）
+  pinned: boolean // P6：最低降到 EXCERPT
+  bytes: { full: number; excerpt: number } // token 估算的输入
+  anchors: string[] // 规则抽取的关键场：路径/命令/数字/标识符
+  refetchable: boolean // 文件读/页面快照类：可重取 → I0 优先逐出
+  memberIds?: string[] // summary 专用
+  faultCount: number // 被召回次数（学习信号）
 }
 ```
 
 - **全保真层沿用现有 PayloadStore**（v1 资产，不动）：EXPIRED 之前任何记录原文可取。
 - **投影**：`project(ledger, residencyVector, budget) → ModelMessage[]`，纯函数、确定性。
   布局：`[稳定前缀: system+工具清单+治理规则] → [账本投影: 账本序] → [活动尾: 近期轮
-  全文 + context-dashboard + turn-context 块]`。dashboard 在尾部（动态内容不入前缀）。
+全文 + context-dashboard + turn-context 块]`。dashboard 在尾部（动态内容不入前缀）。
 
 ## 4. 治理器（Governor）
 
 跑在 **kernel 执行层的轮边界**（main 进程内，renderer 只读展示）。两个钩子：
 
 **A. 准入（append 时，缓存安全）**：新记录进账本即定初始驻留——
+
 - 工具结果 > `admission.inlineMaxChars`（默认 24K 字符，沿用现值）→ 直接 EXCERPT
   （头尾摘录 + 句柄，即今天的蒸馏信封，语义不变）。
 - 同工具同目标的旧快照类记录（browser inspect/observe/query 族）→ 旧的标 pending-EVICT
@@ -94,10 +99,11 @@ interface ContextRecord {
 
 **B. epoch 边界（唯一的缓存重建点）**：触发 =
 `projected > epochTriggerPercent × G`（G = min(模型窗口, cap 200K)，默认 70%）
-**或** 模型调用 `distill_context` 声明阶段完成（保留该工具，语义升格为"请求开 epoch"[P3][R5]）。
+**或** 模型调用 `context:distill` 声明阶段完成（保留该工具，语义升格为"请求开 epoch"[P3][R5]）。
 反空转：预计节省 < `minEpochSavingPercent`（默认 10%，[P1] 同款）则跳过并记录。
 
 epoch 内按序执行，直到 `projected ≤ epochTargetPercent × G`（默认 40%）：
+
 1. **I0 逐出**：pending-EVICT + refetchable 且陈旧 + 尾保护区（`tailProtectTurns`，默认 2 轮
    对话）外的低 anchor 密度记录 → EVICTED（一行墓碑 + ID）。
 2. **I1 规则骨架**：被降级段落生成 skeleton summary 记录（目标/决策/文件/命令/未决/验证
@@ -108,7 +114,7 @@ epoch 内按序执行，直到 `projected ≤ epochTargetPercent × G`（默认 
    I1 骨架预计不足以达标时才花这一跳）。
 4. 重建投影（本 epoch 唯一一次缓存失效），epoch 报告落 scoreboard。
 
-**C. fault 处理**：recall_context 命中非 INLINE 记录 → 记 fault（记录年龄/降级器械/当时策略），
+**C. fault 处理**：context:recall 命中非 INLINE 记录 → 记 fault（记录年龄/降级器械/当时策略），
 需要重新驻留时**在尾部追加新副本**而非改写历史（提升也缓存安全）。faultCount 进准入与
 epoch 排序的分数（简单、可解释的 outcome 回学，替代 v1 断链的 spans）。
 
@@ -118,28 +124,28 @@ handoff 卡（比 v1 的 runway 采样干净；35% 阈值留作扫参对象）�
 ## 5. 模型在环的三个位置（不多不少）
 
 1. **context-dashboard**（每轮活动尾一小块，稳定格式）：epoch 号、预算占用、各驻留态记录
-   数、最大持仓 top3、pending 数。给模型本体感知 [A1]，也是它调 distill_context 的依据。
-2. **distill_context**：模型声明阶段边界=请求 epoch（agent 自控压缩有效性有实证 [R5][P3]）。
+   数、最大持仓 top3、pending 数。给模型本体感知 [A1]，也是它调 context:distill 的依据。
+2. **context:distill**：模型声明阶段边界=请求 epoch（agent 自控压缩有效性有实证 [R5][P3]）。
 3. **I2 蒸馏器**：目标条件化摘要（默认辅助模型）。
-LLM **不**参与：逐轮准入、逐出排序、骨架抽取——这些必须机械、免费、确定（[A2]：高频
-决策上 LLM 反而更差且贵）。
+   LLM **不**参与：逐轮准入、逐出排序、骨架抽取——这些必须机械、免费、确定（[A2]：高频
+   决策上 LLM 反而更差且贵）。
 
 ## 6. 生死簿（v1 → v2，单一实现裁决的落实）
 
-| v1 部件 | 判决 |
-|---|---|
-| ContextViewCompactionService 12 段管线 + 视图重写 | **死**，Governor + 投影替代 |
-| renderer 触发（useChatContextCompaction 水位 effect） | **死**，治理回 kernel 轮边界；renderer 只读 |
-| microCompaction / sanitize 聚合预算 / 三层截断特例 | **死**，全部成为准入规则与 I0/I1 策略行（单配置） |
-| 注意力路由逐轮全量打分 + 独立 replay | **死**，打分逻辑并入 epoch 排序；replay 由迁移事件日志继承（更全） |
-| 证据账本独立子系统 | **死**，pinned 属性 + anchors 元数据吸收 |
-| 主模型当默认摘要器 | **死**，I2 默认辅助模型，档位显式配置 |
-| v1 runway 采样转交数学 | **死**，epoch 节省率信号替代（卡 UI/hook 面 arm/resolve 不动） |
-| recall_context / PayloadStore 全保真 / 分页 | **活**，升格为 fault 处理器与冷存 |
-| distill_context | **活**，语义升格为 epoch 请求 |
-| 六字段骨架摘要格式 / 锚点验证 | **活**，进 I1/I2 |
-| turn-context 协议全套 | **活**，不属治理层，原样（其记录进账本为 env-delta） |
-| handoff 卡/种子/简报链路 | **活**，仅换触发信号源 |
+| v1 部件                                               | 判决                                                               |
+| ----------------------------------------------------- | ------------------------------------------------------------------ |
+| ContextViewCompactionService 12 段管线 + 视图重写     | **死**，Governor + 投影替代                                        |
+| renderer 触发（useChatContextCompaction 水位 effect） | **死**，治理回 kernel 轮边界；renderer 只读                        |
+| microCompaction / sanitize 聚合预算 / 三层截断特例    | **死**，全部成为准入规则与 I0/I1 策略行（单配置）                  |
+| 注意力路由逐轮全量打分 + 独立 replay                  | **死**，打分逻辑并入 epoch 排序；replay 由迁移事件日志继承（更全） |
+| 证据账本独立子系统                                    | **死**，pinned 属性 + anchors 元数据吸收                           |
+| 主模型当默认摘要器                                    | **死**，I2 默认辅助模型，档位显式配置                              |
+| v1 runway 采样转交数学                                | **死**，epoch 节省率信号替代（卡 UI/hook 面 arm/resolve 不动）     |
+| context:recall / PayloadStore 全保真 / 分页           | **活**，升格为 fault 处理器与冷存                                  |
+| context:distill                                       | **活**，语义升格为 epoch 请求                                      |
+| 六字段骨架摘要格式 / 锚点验证                         | **活**，进 I1/I2                                                   |
+| turn-context 协议全套                                 | **活**，不属治理层，原样（其记录进账本为 env-delta）               |
+| handoff 卡/种子/简报链路                              | **活**，仅换触发信号源                                             |
 
 ## 7. 配置面（实验臂=预设，同一引擎）
 
@@ -170,6 +176,7 @@ LLM **不**参与：逐轮准入、逐出排序、骨架抽取——这些必须
   "dashboard": true
 }
 ```
+
 预设：`A0-truncation`（skeleton off, distill off——朴素基线）/ `A1-mechanical`（+骨架）/
 `A2-distill-always`（distill=aux：**机械器械没达标就花这一跳**）/ `A3-adaptive`（论文主臂：
 再过上面三道判据）。另 `epochBatching:false` 隐藏开关做逐轮 vs 批处理的缓存对照（RQ2 专用）。
@@ -181,7 +188,7 @@ LLM **不**参与：逐轮准入、逐出排序、骨架抽取——这些必须
 - **V2-B1 Governor（Platform 侧）**：GovernanceEpoch 状态机 + I0/I1 + dashboard 尾块 +
   编译器切换（ProviderRequestCompiler → 摄入+投影单口）+ P7-1/2/3 修复 + Platform 侧死亡
   名单清扫；check 链全绿。**已交付**（`329c56f`，净 -5776 行；治理未触发时出口===入口有
-  断言锁；补充裁决：distill 默认 'off' 至 B2、distill_context 信号从账本结构读、动态层尾块
+  断言锁；补充裁决：distill 默认 'off' 至 B2、context:distill 信号从账本结构读、动态层尾块
   role:user、模型请求的 epoch 对免费器械不受达标即停约束；compaction/microCompaction/
   EvidenceLedger 有存活消费者转 B1b；已知窗口期=送核门失去回收阶梯二次挽救，B1b 优先接
   handoffSignal 收口）。
@@ -241,6 +248,7 @@ P7-2 十余处无参 `localeCompare` 决定 prompt 字节序（段排序/工具�
 Desktop `ToolRegistry.toAiTools` 工具序需 B1b 核验。
 
 **六项裁决**（对应 B0 报告未决问题）：
+
 1. `excerptMaxChars` 切换期保持 == `inlineMaxChars`（行为对齐优先），列为 B3/B4 扫参对象。
 2. v1 的 48K 超长 user 消息安全阀在 B1 并入准入层（kind 感知规则，语义对齐 v1）。
 3. I1 骨架**复制**v1 六字段格式实现进 residency（禁 import 死刑模块）。
@@ -257,6 +265,7 @@ Desktop `ToolRegistry.toAiTools` 工具序需 B1b 核验。
 **注册表换心**：`ContextAttentionSessionRegistry` → `ContextGovernanceSessionRegistry`，同一注入位
 （`bootstrap/composition/config.ts`），三处消费同一实例：`TurnRunner`（编译期治理）、
 `ChatContextRetrievalService`（召回 fault 记账）、`compact_session` hook（手动 epoch）。
+
 - 配置走 `systemConfig.contextGovernance` **薄透传**：Desktop 侧 Schema/Normalizer 不做钳制、
   不写默认值，全部回落 agent 包的 `resolveContextGovernanceConfig`（两处阈值必然漂移，
   漂移的那一刻四条实验臂失去可比性）。`SystemContextGovernanceConfig` 在 `@velaros/ipc` 里是
@@ -265,7 +274,7 @@ Desktop `ToolRegistry.toAiTools` 工具序需 B1b 核验。
   路由一并退役）。这条流严格覆盖 v1 replay——记的是每一次驻留态变化（带因果与 token 差）+ 每一次
   fault，也是 B4 离线重放的输入。
 - classifier（`ContextGovernanceWiring.ts`）：浏览器快照三工具族（inspect/observe/query）
-  = 可重取 + 去重；文件读族（read/ws_read）= 可重取**不去重**（连读同一文件多半意味着中间改过它，
+  = 可重取 + 去重；文件读族（read/project:read）= 可重取**不去重**（连读同一文件多半意味着中间改过它，
   判为"过时快照"会吞掉 edit 前后的对照证据）。其余不表态，回落 agent 包的结构信号。
 
 **转交布防换源**（事件→renderer→卡，无新 IPC 面）：
@@ -332,7 +341,7 @@ before-after/skipReason/migrationCount/byInstrument）。账本与治理器都�
 **缺页降级阶梯换器械**（本批唯一行为改判，非纯删除）：v1 六级梯里的 `semantic-compact` /
 `compact-soft` / `compact-hard` 是压缩机器的三个档位，机器拆了就没有实现；`drop-history`（只留
 最近一条 user 消息）按 §11 裁决 5 删除——尾保护是投影级硬不变量，极端压力的出路是转交不是压尾。
-三档收敛为**一级 `govern-epoch`** = `registry.requestEpoch(sessionId)`（语义与 `distill_context` /
+三档收敛为**一级 `govern-epoch`** = `registry.requestEpoch(sessionId)`（语义与 `context:distill` /
 `compact_session` 完全一致：绕水位触发线，反空转/尾保护/达标即停一条不减）。新梯：
 solo = `govern-epoch` → `narrow-tools` → `surrender`；query = `govern-epoch` → `surrender`。
 两个 loop 的第三个构造参数因此从 `AgentHistoryHelper` 换成 `ContextGovernanceSessionRegistry`
@@ -371,6 +380,7 @@ JSON 解析。I2 蒸馏器要用同形状的东西，实现时从提交历史取
 段落是在规划期就被判定非折不可的，回落只是换个更差但免费的摘要去代表它。
 
 **adaptive 判据的两处实现裁决**：
+
 1. **锚点密度上限默认 6，不是 2**。I0 的低密度档（`LowAnchorDensityPerKiloChar = 2`）在 I2 规划
    之前就把密度 < 2 的叙事逐出并折进骨架了——能活到 I2 面前的段落密度必然 ≥ 2。两条阈值取同一个
    数等于把 I2 永久关死。I2 吃的是 (2, 6] 这条"中等锚点的散文"带。

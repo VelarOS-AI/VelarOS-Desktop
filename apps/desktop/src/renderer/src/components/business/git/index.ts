@@ -1,1 +1,1 @@
-export * from './WorkspaceGitCommitControl'
+export * from './ProjectGitCommitControl'

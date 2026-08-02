@@ -21,10 +21,10 @@ import type {
   ProductConversationBlock,
   ProductConversationFlaggedTaskSuggestion,
   ProductConversationLocalizedText,
+  ProductConversationProjectAutoApprovalNotice,
   ProductConversationScheduledTaskProposal,
   ProductConversationSystemToolAlternative,
   ProductConversationSystemToolInstallSuggestion,
-  ProductConversationWorkspaceAutoApprovalNotice,
 } from '@shared/conversation/ProductConversation'
 
 const PromptFeatureIds = new Set<string>([
@@ -126,7 +126,7 @@ function readSystemToolInstallSuggestion(
     !isNullableString(value.installCommand) ||
     !isBoolean(value.installAvailable) ||
     !isNumber(value.detectedAt) ||
-    (value.triggeredBy.scope !== 'workspace' && value.triggeredBy.scope !== 'system')
+    (value.triggeredBy.scope !== 'project' && value.triggeredBy.scope !== 'system')
   )
     return null
 
@@ -226,9 +226,9 @@ function readFlaggedTaskSuggestion(
   }
 }
 
-function readWorkspaceAutoApprovalNotice(
+function readProjectAutoApprovalNotice(
   value: unknown
-): Nullable<ProductConversationWorkspaceAutoApprovalNotice> {
+): Nullable<ProductConversationProjectAutoApprovalNotice> {
   if (
     !isRecord(value) ||
     !isString(value.id) ||
@@ -271,9 +271,9 @@ export function projectProductConversationNotice(
       const suggestion = readFlaggedTaskSuggestion(payload)
       return suggestion ? { type: 'flagged-task', suggestion } : null
     }
-    case 'workspace-auto-approval': {
-      const notice = readWorkspaceAutoApprovalNotice(payload)
-      return notice ? { type: 'workspace-auto-approval', notice } : null
+    case 'project-auto-approval': {
+      const notice = readProjectAutoApprovalNotice(payload)
+      return notice ? { type: 'project-auto-approval', notice } : null
     }
     default:
       return null

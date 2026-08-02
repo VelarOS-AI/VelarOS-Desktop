@@ -1,10 +1,19 @@
 import { toNullable } from '@velaros-ai/core'
-import type { SystemCapabilityId, SystemIntegrationDescriptor, SystemOpenApplicationOptions, SystemOpenApplicationResult, SystemOpenPathResult, SystemRevealPathResult } from '@velaros-ai/system-tools'
+import type {
+  SystemOpenApplicationOptions,
+  SystemOpenApplicationResult,
+  SystemOpenPathResult,
+  SystemRevealPathResult,
+} from '@velaros-ai/system'
 
-import type { SystemOpenPathOptions } from '@velaros/ipc'
+import type {
+  DesktopIntegrationCapabilityId,
+  DesktopIntegrationDescriptor,
+  SystemOpenPathOptions,
+} from '@velaros/ipc'
 
 interface SystemIntegration {
-  readonly descriptor: SystemIntegrationDescriptor
+  readonly descriptor: DesktopIntegrationDescriptor
   openPath?: (path: string, options?: SystemOpenPathOptions) => Promise<SystemOpenPathResult>
   revealPath?: (path: string) => Promise<SystemRevealPathResult>
   openApplication?: (
@@ -29,16 +38,18 @@ class IntegrationRegistry {
   }
 
   /** 返回所有 integration 描述。 */
-  public listDescriptors(): SystemIntegrationDescriptor[] {
+  public listDescriptors(): DesktopIntegrationDescriptor[] {
     return [...this.integrations.values()].map((integration) => integration.descriptor)
   }
 
   /** 根据能力查找第一个支持该 capability 的 integration。 */
-  public getIntegrationFor(capability: SystemCapabilityId): Nullable<SystemIntegration> {
-    return (
-      toNullable([...this.integrations.values()].find((integration) =>
+  public getIntegrationFor(
+    capability: DesktopIntegrationCapabilityId
+  ): Nullable<SystemIntegration> {
+    return toNullable(
+      [...this.integrations.values()].find((integration) =>
         integration.descriptor.capabilities.includes(capability)
-      ))
+      )
     )
   }
 }

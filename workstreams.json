@@ -28,7 +28,7 @@
       "globs": []
     },
     "browser": {
-      "description": "本仓零源码：@velaros-ai/browser（./core ./runtime ./tools ./composition 分区）与 @velaros-ai/workspace 住 ../VelarOS-Platform/packages/browser 与 packages/workspace。旧 VelarOS-Capabilities 仓已于 2026-07-29 并入 Platform 并归档。网页 agent 扩展仍在独立仓 VelarOS-Extension。",
+      "description": "本仓零源码：@velaros-ai/browser（./core ./runtime ./tools ./composition 分区）与 @velaros-ai/project 住 ../VelarOS-Platform/packages/browser 与 packages/project。旧 VelarOS-Capabilities 仓已于 2026-07-29 并入 Platform 并归档。网页 agent 扩展仍在独立仓 VelarOS-Extension。",
       "futureRepo": "VelarOS-Platform（单版本火车）",
       "owner": "",
       "globs": []

@@ -18,7 +18,10 @@ import {
   MagnifyingGlassMinusIcon,
   MagnifyingGlassPlusIcon,
 } from '@phosphor-icons/react'
-import type { BrowserPageZoomOptions, BrowserViewportOptions } from '@velaros-ai/browser/core/contracts'
+import type {
+  BrowserPageZoomOptions,
+  BrowserViewportOptions,
+} from '@velaros-ai/browser/core/contracts'
 import { isNull, Log, toNullable } from '@velaros-ai/core'
 import type { TimerLease } from '@velaros-ai/core/utils/TimerScope'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
@@ -27,7 +30,7 @@ import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 
-import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import type {
   BrowserViewMode,
   BrowserWebviewElement,
@@ -112,7 +115,7 @@ export function BrowserWorkspaceStage({
   const { t } = useI18n()
   const {
     browser: { config: browserConfig },
-  } = useSystemConfig()
+  } = useAppConfig()
   const timers = useTimerScope('BrowserWorkspaceStage')
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 })
   const [draftViewport, setDraftViewport] = useState<Nullable<BrowserViewportOptions>>(null)

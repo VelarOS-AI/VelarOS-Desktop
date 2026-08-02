@@ -7,7 +7,7 @@ import type {
   OpenRouterRoutingConfig,
   ThinkingDepth,
 } from '@velaros-ai/model/contracts'
-import type { SystemDefaultEditorId } from '@velaros-ai/system-tools/contracts'
+import type { SystemDefaultEditorId } from '@velaros-ai/system/contracts'
 
 import type { AppResourcePluginId } from './desktopAppResourceContracts'
 
@@ -64,7 +64,7 @@ export interface AuxiliaryModelConfig {
 }
 export type AuxiliaryModelConfigs = Record<AuxiliaryModelTaskId, AuxiliaryModelConfig>
 
-export interface SystemProjectDiscoveryConfig {
+export interface DesktopProjectDiscoveryConfig {
   scanRoots: string[]
   maxDepth: number
   excludeNames: string[]
@@ -78,15 +78,19 @@ export interface PromptSegmentOverride {
 export interface SystemPromptConfig {
   segmentOverrides: PromptSegmentOverride[]
 }
-export interface SystemGitConfig {
+export interface DesktopProjectGitConfig {
   githubToken: string
   privateKeyPath: string
   /** @deprecated Use privateKeyPath. */
   sshKeyPath: string
 }
+export interface DesktopProjectConfig {
+  discovery: DesktopProjectDiscoveryConfig
+  git: DesktopProjectGitConfig
+}
 export type BrowserSearchEngineId = 'google' | 'bing'
 export type BrowserAutomationMode = 'webview' | 'external'
-export interface SystemBrowserConfig {
+export interface DesktopBrowserConfig {
   searchEngine: BrowserSearchEngineId
   automationMode: BrowserAutomationMode
 }
@@ -332,15 +336,12 @@ export interface SystemConfig {
   sessionLedgerRead: SessionLedgerReadMode
   teamModelMatrix: TeamModelMatrix
   disabledToolNames: string[]
-  projectDiscovery: SystemProjectDiscoveryConfig
-  git: SystemGitConfig
   prompt: SystemPromptConfig
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   openRouter: OpenRouterRoutingConfig
   knowledgeEmbedding: KnowledgeEmbeddingConfig
   contextSummarizer: ContextSummarizerConfig
   auxiliaryModels: AuxiliaryModelConfigs
-  browser: SystemBrowserConfig
   appResourcePlugins: SystemAppResourcePluginConfig
   realtimeAudio: SystemRealtimeAudioConfig
   memory: SystemMemoryConfig

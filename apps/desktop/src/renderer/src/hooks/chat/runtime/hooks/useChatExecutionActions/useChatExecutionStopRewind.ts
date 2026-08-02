@@ -1,11 +1,11 @@
-import { isEmpty,isPresent, toNullable } from '@velaros-ai/core'
+import { isEmpty, isPresent, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { AppLocale } from '@velaros-ai/core/types'
 
 import { useMemoizedFn } from '@hooks/ahooks'
 import {
-  deleteWorkspaceCheckpoints,
-  restoreWorkspaceCheckpoint,
+  deleteProjectCheckpoints,
+  restoreProjectCheckpoint,
 } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
 import { rollbackRemovedMessageFileChanges } from '@hooks/chat/runtime/effects/chatExecutionRewindEffects'
 import { isChatSessionBusy } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
@@ -71,19 +71,19 @@ export function useChatExecutionStopRewind({
         throw new AppError('NOT_FOUND', readMessage(locale, 'chat.rewindMessageNotFound'))
       }
       const rewoundMessage = toNullable(checkpoint.removedMessages[0])
-      const hasWorkspaceCheckpoint =
+      const hasProjectCheckpoint =
         isPresent(checkpoint.workspaceCheckpoint) &&
         !isEmpty(checkpoint.workspaceCheckpoint.workspaceSnapshot.roots)
       const fileEffects = resolveHistoryMessageRewindFileEffects(
         currentSession,
         {
-          hasWorkspaceCheckpoint,
+          hasProjectCheckpoint,
         },
         options
       )
 
       if (fileEffects.restoreCheckpoint && checkpoint.workspaceCheckpoint) {
-        await restoreWorkspaceCheckpoint(
+        await restoreProjectCheckpoint(
           currentSession.id,
           checkpoint.workspaceCheckpoint.workspaceSnapshot
         )
@@ -114,7 +114,7 @@ export function useChatExecutionStopRewind({
         return rewoundSession
       })
       if (!isEmpty(checkpoint.evictedCheckpoints)) {
-        void deleteWorkspaceCheckpoints(
+        void deleteProjectCheckpoints(
           currentSession.id,
           checkpoint.evictedCheckpoints.map((entry) => ({
             checkpointId: entry.id,

@@ -81,7 +81,7 @@ permission confirmation mode and ToolExecutor remain authoritative.
 
 Provider-owned conversations deliberately have no visible Desktop workspace. Their headless
 ToolContext is explicitly bound from the website menu to System, one known Project root or one
-known Browser site. Project bindings may expose `dispatch_agent` under the same policy as a normal
+known Browser site. Project bindings may expose `agent:dispatch` under the same policy as a normal
 project session; System and Browser bindings are narrowed by their own tool-space policy. No target
 is inferred from whichever Desktop page happens to be open.
 

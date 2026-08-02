@@ -2,9 +2,13 @@ import { execFile } from 'node:child_process'
 import { cpus, freemem, loadavg, totalmem } from 'node:os'
 import { promisify } from 'node:util'
 
-import { isPresent,Log, toNullable } from '@velaros-ai/core'
-import { type SystemMetricLevel, type SystemMetricsSnapshot,systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools'
-import { parseCpuUsagePercent, parseDiskStats, parseSwapStats } from '@velaros-ai/system-tools'
+import { isPresent, Log, toNullable } from '@velaros-ai/core'
+import {
+  currentSystemPlatform as platformCompatibility,
+  type SystemMetricLevel,
+  type SystemMetricsSnapshot,
+} from '@velaros-ai/system'
+import { parseCpuUsagePercent, parseDiskStats, parseSwapStats } from '@velaros-ai/system'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 
@@ -53,11 +57,11 @@ class ProcessMetrics {
       memoryUsedBytes,
       memoryTotalBytes,
       memoryUsagePercent,
-      swapUsedBytes: (toNullable(swapStats?.usedBytes)),
-      swapTotalBytes: (toNullable(swapStats?.totalBytes)),
+      swapUsedBytes: toNullable(swapStats?.usedBytes),
+      swapTotalBytes: toNullable(swapStats?.totalBytes),
       swapUsagePercent,
-      diskUsedBytes: (toNullable(diskStats?.usedBytes)),
-      diskTotalBytes: (toNullable(diskStats?.totalBytes)),
+      diskUsedBytes: toNullable(diskStats?.usedBytes),
+      diskTotalBytes: toNullable(diskStats?.totalBytes),
       diskUsagePercent:
         diskStats && diskStats.totalBytes > 0
           ? (diskStats.usedBytes / diskStats.totalBytes) * 100

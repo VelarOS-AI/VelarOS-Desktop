@@ -10,7 +10,7 @@
  * 上一版这里自己判了一条「工程根必须有 package.json」，而主进程的开跑门
  * （`assertDevCommandRunnable`）对不认识的命令形态一律放行。于是工程写
  * `python3 -m http.server 5173` 时，舞台把启动键永久藏起来、改摆一句「这个工程现在跑不起来」，
- * 而同一条命令走 `game_run` 照常 spawn——两处判据分叉。现在 dev 命令那一档的判词整个由主进程
+ * 而同一条命令走 `game:run` 照常 spawn——两处判据分叉。现在 dev 命令那一档的判词整个由主进程
  * 的同一个函数产出（{@link GameStageDevCommandCheck}），这里只把它翻成一行字。
  */
 import { isNotNull } from '@velaros-ai/core'
@@ -36,7 +36,7 @@ export interface GameStageCheckRow {
 /**
  * @param activeSceneId 这次启动真正会开的那一幕（用户选的，或工程入口）。体检拿它而不是
  * `readiness.hasEntryScene`，是因为**运行门也拿它**：工程没声明 entryScene 但人在工具条里
- * 选了一幕时，`game_run` 是跑得起来的，此时把启动键藏掉就是又一次「比运行门更严」。
+ * 选了一幕时，`game:run` 是跑得起来的，此时把启动键藏掉就是又一次「比运行门更严」。
  */
 export function resolveGameStageChecks(
   readiness: GameStageReadiness,

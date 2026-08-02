@@ -37,7 +37,7 @@ Desktop 只保留聊天页里的轻量项目侧边栏及其必要 backend：
 - `apps/desktop/src/renderer/src/features/chat/surfaces/ChatCommandConsoleSurface.tsx`：聊天页一次性命令控制台；
 - `apps/desktop/src/main/workspace/project/**`：目录读取、只读文件读取、搜索、一次性命令运行与
   既有 CodeGraph 同步；
-- `Workspace_Project*` IPC：所有请求都携带 `sessionId + projectRoot`，main 侧用已知用户根校验
+- `Project_*` IPC：所有请求都携带 `sessionId + projectRoot`，main 侧用已知用户根校验
   会话与项目绑定。
 
 这组能力属于 Desktop 的 chat/project surface，不是 Workbench 的裁剪版。它不提供保存、重命名、

@@ -101,7 +101,7 @@ interface SaveSessionPayloadOptions {
  * 每次 `save` 都用「本次 snapshot 的键集」为准清目录。因此**任何只在内存里存在、没进 snapshot 的
  * blob 都会在下一次 save 被删掉**——这正是 {@link mergeContentAddressedToolResults} 存在的原因：
  * renderer 增量保存只带可见 transcript 引用的那些键，内核折叠信封指向的**原文 blob** 不在其中，
- * 不做 merge 就会被 GC 掉，`recall_context` 立刻变死链。两条保命线（hash 仍被引用 / 正文里仍出现
+ * 不做 merge 就会被 GC 掉，`context:recall` 立刻变死链。两条保命线（hash 仍被引用 / 正文里仍出现
  * `ctx-payload:` 串）都是为这个场景加的，删任一条都会复活「召回 found=false」。
  *
  * ## 异步 / 同步双路
@@ -706,7 +706,7 @@ class ChatPayloadStore {
    * existing 键为 ctx-payload 且（hash 仍出现在 next snapshot 中，或仍被 next snapshot
    * 任一 payload 正文引用）。后一条为内核大结果原文 blob 而设——超阈值结果的模型视图是
    * `__contextRef` 折叠信封,信封只携带 ctx-payload 引用而 hash 是原文的,按 hash 过滤会把
-   * 原文 GC 掉,让信封上的 recall_context 指引变成死链（召回 found=false）。
+   * 原文 GC 掉,让信封上的 context:recall 指引变成死链（召回 found=false）。
    */
   private mergeContentAddressedToolResults(
     existing: ChatSessionPayloadSnapshot,

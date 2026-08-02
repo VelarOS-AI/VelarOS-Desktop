@@ -91,14 +91,14 @@ const ConversationToolCategoryIds = new Set<ConversationToolCategoryId>([
   'memory',
   'knowledge',
   'office',
-  'system-control',
+  'system',
   'computer-control',
   'scheduling',
-  'workspace',
-  'workspace-inspect',
-  'workspace-edit',
-  'workspace-execute',
-  'code-intelligence',
+  'project',
+  'project-files',
+  'project-changes',
+  'project-execution',
+  'development-code',
 ])
 
 const ConversationTeamExecutionPhases = new Set<ConversationTeamExecutionPhase>([
@@ -128,7 +128,7 @@ const ConversationToolPermissions = new Set<ConversationToolPermission>([
   'process:exec:unsafe',
   'system:open',
   'system:app',
-  'workspace:root',
+  'project:root',
   'screen:capture',
   'window:track',
   'input:control',
@@ -485,7 +485,7 @@ export function projectProductConversationBlockForUi(
     case 'thinking':
     case 'html-artifact':
     case 'assistant-source':
-    case 'workspace-auto-approval':
+    case 'project-auto-approval':
     case 'system-tool-install-suggestion':
     case 'scheduled-task-proposal':
       return block
@@ -593,7 +593,7 @@ export function restoreConversationBlockForProduct(
     case 'assistant-source':
     case 'capability-auto-approval':
     case 'user-action-card':
-    case 'workspace-auto-approval':
+    case 'project-auto-approval':
     case 'system-tool-install-suggestion':
     case 'scheduled-task-proposal':
     case 'flagged-task':

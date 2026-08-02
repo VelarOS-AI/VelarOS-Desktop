@@ -33,12 +33,12 @@ import {
   type GameProjectOverview,
   type GameRuntimeObserver,
   type GameRuntimePageHost,
-  type GameTurnContextCoordinator,
 } from '@velaros-ai/game/composition'
+import type { GameTurnContextCoordinator } from '@velaros-ai/game/composition/turn-context'
 import {
   analyzeCommandExecution,
   buildBackgroundCommandConfirmationMessage,
-} from '@velaros-ai/workspace'
+} from '@velaros-ai/project'
 
 import type {
   GameRuntimeState,
@@ -178,7 +178,7 @@ function sanitizeLocalDevUrl(input: string): URL {
  */
 function assertStructuredGamePageResult(value: unknown, field: string, operation: string): void {
   if (isPlainObject(value) && field in value) return
-  throw new AppError('PLATFORM', `游戏运行时 ${operation} 没有返回结构化结果；请重启 game_run。`)
+  throw new AppError('PLATFORM', `游戏运行时 ${operation} 没有返回结构化结果；请重启 game:run。`)
 }
 
 async function waitForDelay(ms: number, signal: AbortSignal): Promise<void> {
@@ -235,7 +235,7 @@ function packageScriptNameOf(command: string): Nullable<string> {
  *
  * 判决（第十二轮，界面重构那一批）：这份判据必须只有一份。上一版舞台自己又判了一次「没有
  * package.json 就不能跑」，比这里更严——工程写 `python3 -m http.server` 时启动键被永久藏起来，
- * 而同一条命令走 `game_run` 照常 spawn。函数化之后，{@link assertDevCommandRunnable} 与舞台
+ * 而同一条命令走 `game:run` 照常 spawn。函数化之后，{@link assertDevCommandRunnable} 与舞台
  * 体检读的是同一个返回值，想分叉都分叉不了。
  *
  * 判决（本轮，运行时投递）：**缺省不再是一条命令**。`dev.server.command` 缺席 = 走宿主内置
@@ -278,7 +278,7 @@ async function assertDevCommandRunnable(command: string, cwd: string): Promise<v
       'VALIDATION',
       `游戏 dev server 命令 \`${command}\` 注定失败：工程根 ${cwd} 里没有 package.json。
 这条命令是 game.project.json 的 dev.server.command 显式声明的，宿主照它执行。
-最省事的出路是把这条声明整个删掉：不声明命令时由宿主起一份自带运行时的内置静态服务，工程只需要清单，不需要 package.json、不需要装依赖。要留着自己的工程化，就先把 package.json（含 "${check.script}" 脚本）与入口补齐再调 game_run。${installHint}`
+最省事的出路是把这条声明整个删掉：不声明命令时由宿主起一份自带运行时的内置静态服务，工程只需要清单，不需要 package.json、不需要装依赖。要留着自己的工程化，就先把 package.json（含 "${check.script}" 脚本）与入口补齐再调 game:run。${installHint}`
     )
   }
   throw new AppError(
@@ -303,7 +303,7 @@ interface BuildDesktopGameToolContextArgs {
   readonly browserRuntime?: ToolBrowserRuntimeApi
   readonly sessionId: string
   readonly system: Pick<ToolContext['system'], 'canStartBackgroundCommands'>
-  readonly workspace: Pick<ToolContext['workspace'], 'getRootPath' | 'runCommand'>
+  readonly project: Pick<ToolContext['project'], 'getRootPath' | 'runCommand'>
 }
 
 /**
@@ -388,16 +388,16 @@ class DesktopGameHostContext {
    * 生命周期回调都在域外。见 {@link DesktopGameSessionScope}。
    */
   public runCommand(
-    ...args: Parameters<ToolContext['workspace']['runCommand']>
-  ): ReturnType<ToolContext['workspace']['runCommand']> {
-    const { sessionId, workspace } = this.current
-    return this.sessionScope(sessionId, this.projectRoot, () => workspace.runCommand(...args))
+    ...args: Parameters<ToolContext['project']['runCommand']>
+  ): ReturnType<ToolContext['project']['runCommand']> {
+    const { sessionId, project } = this.current
+    return this.sessionScope(sessionId, this.projectRoot, () => project.runCommand(...args))
   }
 }
 
 class DesktopGameManagedProcess implements GameManagedDevProcess {
   public constructor(
-    private readonly commandResult: Awaited<ReturnType<ToolContext['workspace']['runCommand']>>,
+    private readonly commandResult: Awaited<ReturnType<ToolContext['project']['runCommand']>>,
     private readonly host: DesktopGameHostContext,
     private readonly requestedPort: number
   ) {}
@@ -704,7 +704,7 @@ class DesktopGamePageHost implements GameRuntimePageHost {
         // **只有「页面自己报了启动失败」才终止**。此前这里写的是 `error instanceof AppError`——
         // 而 `evaluate()` 用 AppError 报它的**每一种**失败（页面还在导航、会话还没建起来、
         // `BrowserSessionManager.waitForSession` 超时…），于是一整类**本该重试**的瞬时错误
-        // 会当场打死 game_run，而紧挨着的注释还写着「会在下个间隔重试」。
+        // 会当场打死 game:run，而紧挨着的注释还写着「会在下个间隔重试」。
         // 判别式要认的是「这次失败可不可恢复」，不是「它是不是 AppError」。
         if (error instanceof GameRuntimeBootFailure) {
           throw new AppError('PLATFORM', `游戏页面启动失败：${error.reason}`)
@@ -833,7 +833,7 @@ class DesktopGamePageHost implements GameRuntimePageHost {
     if (overlay !== this.overlayVisible) {
       await this.evaluate(`window.__velarosGame?.setOverlayVisible(${JSON.stringify(overlay)})`)
       this.overlayVisible = overlay
-      // `game_screenshot overlay:false` 会真的改页面状态；不播这一下，抽屉里的开关就会
+      // `game:screenshot overlay:false` 会真的改页面状态；不播这一下，抽屉里的开关就会
       // 显示成与页面相反的样子，人要来回拨两次才对得上。
       this.onStateChanged()
     }
@@ -897,7 +897,7 @@ class DesktopGamePageHost implements GameRuntimePageHost {
     return result as Awaited<ReturnType<GameRuntimePageHost['query']>>
   }
 
-  /** 舞台的 debug overlay 开关；与 `game_screenshot` 的 overlay 参数共用同一份页面状态。 */
+  /** 舞台的 debug overlay 开关；与 `game:screenshot` 的 overlay 参数共用同一份页面状态。 */
   public async setOverlayVisibleForStage(visible: boolean): Promise<void> {
     await this.evaluate(`window.__velarosGame?.setOverlayVisible(${JSON.stringify(visible)})`, null)
     this.overlayVisible = visible
@@ -973,7 +973,7 @@ class DesktopGamePageHost implements GameRuntimePageHost {
 
   private requireContext(): BrowserSiteContext {
     if (this.context) return this.context
-    throw new AppError('VALIDATION', '游戏页面尚未打开；请先调用 game_run。')
+    throw new AppError('VALIDATION', '游戏页面尚未打开；请先调用 game:run。')
   }
 
   private requireBrowserRuntime(): ToolBrowserRuntimeApi {
@@ -1011,7 +1011,7 @@ interface CachedGameCapability {
    *
    * 必须参与复用判定：自举档的能力对象没有运行端口也没有 `updateProjectFromText`，
    * 工程真的落盘后光靠指纹比较会走到「运行时未启用 → 认指纹、返回旧能力」那条分支，
-   * 于是 game_run 永远不可用。档位变化即整条重建。
+   * 于是 game:run 永远不可用。档位变化即整条重建。
    */
   readonly bootstrap: boolean
   readonly pageHost?: DesktopGamePageHost
@@ -1027,9 +1027,9 @@ const GameBootstrapProjectFingerprint = 'bootstrap'
  * agent runner **一个 run 只装配一次 ToolContext**（`AgentRunner` 的 `buildToolContext`），
  * 而 `ToolGameApi` 是被 `Object.freeze` 的。于是「装配那一刻的档位」会被冻进整个 run：
  * 空 game 根上第一次装配拿到的是自举档（`isProjectAvailable() === false`、runtime 是不可用端口），
- * 模型接着用 `game_scene_edit` 把 `game.project.json` 建出来——**同一个 run 里** `game_run` 拿到的
+ * 模型接着用 `game:scene_edit` 把 `game.project.json` 建出来——**同一个 run 里** `game:run` 拿到的
  * 仍然是那份不可用 runtime，于是「建完工程还是跑不起来」，只能等用户再发一条消息。
- * 指挥官验收清单第 1 项（建工程 → 写场景 → game_run → 舞台出画面）在单次 run 内因此必然走不通。
+ * 指挥官验收清单第 1 项（建工程 → 写场景 → game:run → 舞台出画面）在单次 run 内因此必然走不通。
  *
  * 门面把「解析档位」推迟到**每次访问**：`ctx.game` 的身份稳定（可以被解构、被冻结地传下去），
  * 而背后的能力对象可以在 run 内从自举档翻成就绪档。
@@ -1132,7 +1132,7 @@ export class DesktopGameToolContext {
       void this.disposeSession(args.sessionId)
       return this.unavailable.toolApi
     }
-    const requestedProjectRoot = args.workspace.getRootPath()?.trim()
+    const requestedProjectRoot = args.project.getRootPath()?.trim()
     if (!requestedProjectRoot) return this.unavailable.toolApi
 
     let source: ReturnType<typeof loadDesktopGameProjectSource>
@@ -1185,8 +1185,8 @@ export class DesktopGameToolContext {
     let pageHost: DesktopGamePageHost | undefined
     if (!runtimeEnabled || !isPresent(projectText)) {
       // 自举档（工程清单还不存在）与「无浏览器运行时」共用这条装配：语义编辑器可用、运行端口
-      // 缺省 fail-closed。`isProjectAvailable` 按档如实回答——自举档回 false，于是 game_run 一族
-      // 在发现层带「缺工程」原因出现（不再隐身），而唯一的出路 game_scene_edit 照常可调。
+      // 缺省 fail-closed。`isProjectAvailable` 按档如实回答——自举档回 false，于是 game:run 一族
+      // 在发现层带「缺工程」原因出现（不再隐身），而唯一的出路 game:scene_edit 照常可调。
       capability = createGameCapability({
         isProjectAvailable: () => !bootstrap,
         editor: createGameManifestEditor(documents),
@@ -1269,7 +1269,7 @@ export class DesktopGameToolContext {
    * 舞台登记它那块常驻 `<webview>`。
    *
    * **这不是「附着到正在跑的页面」，而是「交出容器」**——所以页面没在跑时它照样成立，
-   * 也必须成立：`game_run` 要拿这块 webview 才建得起 BrowserRuntime 会话（见
+   * 也必须成立：`game:run` 要拿这块 webview 才建得起 BrowserRuntime 会话（见
    * {@link DesktopGamePageHost.open}）。上一版在这里要求 pageHost 已存在，于是
    * 「先有页面才登记容器、先有容器才开得出页面」互为前提，启动键点了永远没反应。
    */
@@ -1373,7 +1373,7 @@ export class DesktopGameToolContext {
     await this.requireStagePageHost(sessionId).reloadForStage()
   }
 
-  /** 舞台截图落在与 `game_screenshot` 完全相同的产物目录，这样人拍的图 AI 直接能读。 */
+  /** 舞台截图落在与 `game:screenshot` 完全相同的产物目录，这样人拍的图 AI 直接能读。 */
   public async screenshotFromStage(
     sessionId: string,
     projectRoot: Nullable<string>

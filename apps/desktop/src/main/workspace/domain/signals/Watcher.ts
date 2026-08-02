@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { type FSWatcher, watch } from 'node:fs'
 import { relative, resolve } from 'node:path'
 
-import { isEmpty,Log } from '@velaros-ai/core'
+import { isEmpty, Log } from '@velaros-ai/core'
 import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
 import type { WorkspaceRootService } from '../Roots'
@@ -24,7 +24,7 @@ type NotifyWorkspaceFilesChanged = (event: WorkspaceFilesystemChangeBatch) => vo
 
 /**
  * 递归监听活跃执行根目录。
- * 将文件系统事件防抖后写入 agent signals，并同步给渲染端 workspace-file-change 事件。
+ * 将文件系统事件防抖后写入 agent signals，并同步给渲染端 project-file-change 事件。
  */
 class WorkspaceFilesystemWatcher {
   private readonly activeExecutionRetainsBySession = new Map<string, number>()
@@ -46,13 +46,13 @@ class WorkspaceFilesystemWatcher {
     private readonly workspaceRootService: WorkspaceRootService,
     private readonly signalsStore: WorkspaceAgentSignalsStore,
     private readonly trackNewFiles: TrackWorkspaceNewFiles,
-    private readonly notifyFilesChanged: NotifyWorkspaceFilesChanged,
+    private readonly notifyFilesChanged: NotifyWorkspaceFilesChanged
   ) {}
 
   public start(): void {
     if (this.unsubscribeRoots) return
 
-    this.unsubscribeRoots = this.workspaceRootService.addWorkspaceRootsListener(() => {
+    this.unsubscribeRoots = this.workspaceRootService.addProjectRootsListener(() => {
       this.refreshWatchTargetsSafely()
     })
     this.refreshWatchTargetsSafely()
@@ -65,7 +65,7 @@ class WorkspaceFilesystemWatcher {
     this.syncRetainedRootForSession(normalizedSessionId)
     this.activeExecutionRetainsBySession.set(
       normalizedSessionId,
-      (this.activeExecutionRetainsBySession.get(normalizedSessionId) ?? 0) + 1,
+      (this.activeExecutionRetainsBySession.get(normalizedSessionId) ?? 0) + 1
     )
     this.refreshWatchTargetsSafely()
 
@@ -74,8 +74,7 @@ class WorkspaceFilesystemWatcher {
       if (released) return
 
       released = true
-      const nextCount =
-        (this.activeExecutionRetainsBySession.get(normalizedSessionId) ?? 1) - 1
+      const nextCount = (this.activeExecutionRetainsBySession.get(normalizedSessionId) ?? 1) - 1
       if (nextCount <= 0) {
         this.activeExecutionRetainsBySession.delete(normalizedSessionId)
       } else {
@@ -127,10 +126,8 @@ class WorkspaceFilesystemWatcher {
       if (!existsSync(root)) continue
 
       try {
-        const watcher = watch(
-          root,
-          { persistent: true, recursive: true },
-          (_event, filename) => this.handleWatchEvent(root, filename),
+        const watcher = watch(root, { persistent: true, recursive: true }, (_event, filename) =>
+          this.handleWatchEvent(root, filename)
         )
         watcher.on('error', (error) => {
           log.warn('fs.watch error', { root, error: String(error) })

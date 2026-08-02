@@ -1,7 +1,7 @@
 # HTML 实时预览：协议解析开关的权威来源
 
 2026-07-16 首次真机验证 HTML artifact 流式传输时发现整条链路失效并根治。改动流式解析
-开关、`produce_artifact` 可用性或 stream-start 链路前必读。
+开关、`artifact:produce` 可用性或 stream-start 链路前必读。
 
 ## 仓库边界与维护流（2026-07-19）
 
@@ -29,7 +29,7 @@ Desktop 必须消费公开仓库的**固定提交或正式版本**，不得重�
    修复:统一改为 `hasHtmlArtifactPromptFeature(effectivePromptFeatures)`(core 单源 helper)。
 
 2. **ReAct 续流丢开关**(隐蔽竞态):即便首个 assistant turn 带对了 flag,模型一旦先调工具
-   (如 `tool_map` 读 skill)再输出 artifact,工具调用后的**续流会新建 pending stream 状态**,
+   (如 `tooling:map` 读 skill)再输出 artifact,工具调用后的**续流会新建 pending stream 状态**,
    丢失 stream-start 传入的一次性布尔 → enabled 回落 false → 降级文本。真机复现:
    **直接输出 artifact 稳定成功、读 skill 后输出却降级**。
    修复:`getPendingStreamState`(useChatStreamingSessionRegistry)从**会话 promptFeatures**
@@ -74,7 +74,7 @@ Desktop 必须消费公开仓库的**固定提交或正式版本**，不得重�
   根治双管齐下:①live `measureContentSize` 补齐竖向补偿(root 之上空间 `rootRect.top` + body
   底部 padding/margin/border,与静态脚本对齐),消除分歧源头;②`contentFloor` 地板——真溢出
   时刻的 scrollHeight 是内容高**真值**(此刻不被视口托底),记入地板,收缩分支 `max(base,
-  contentFloor)` 不得低于它;DOM 变更(MutationObserver)/重渲染时地板归零,内容真变矮时先缩、
+contentFloor)` 不得低于它;DOM 变更(MutationObserver)/重渲染时地板归零,内容真变矮时先缩、
   过头由溢出分支纠正并重建地板,一轮收敛。**铁律:凡"增长与收缩使用不同测量来源"的自适应
   回路,必须有跨来源的单调地板,否则分歧=振荡**。
   验证:headless Chrome(`--headless=new --virtual-time-budget --dump-dom`)跑 harness,宿主
@@ -131,7 +131,7 @@ Desktop 必须消费公开仓库的**固定提交或正式版本**，不得重�
 
 ## 模型外包裹宽容剥壳（widget 与 artifact 同一管线,2026-07-17）
 
-真机踩坑:新手引导演示步里模型给 `show_widget` 的 widget_code 用 `<![CDATA[ ... ]]>` 整体
+真机踩坑:新手引导演示步里模型给 `ui:show_widget` 的 widget_code 用 `<![CDATA[ ... ]]>` 整体
 包裹。HTML 解析器把 `<![CDATA[` 当 **bogus comment** 处理——一路吞到下一个 `>`,恰好是
 `<style>` 开标签的 `>`,于是 `<style>` 被吃进注释,整段 CSS 以正文文本渲染(用户看到满屏
 CSS 文字)。CDATA 只在 XML 里透明,HTML 里从来不是。
@@ -144,7 +144,7 @@ CSS 文字)。CDATA 只在 XML 里透明,HTML 里从来不是。
   `WidgetToolRender`(含历史快照回读——旧坏数据自愈)、`createWidgetArtifactVersion`、
   `HtmlArtifactBlock`、`buildHtmlArtifactDocument`(静态文档兜底)、
   `inferHtmlArtifactContentKind`(CDATA 包裹的 `<svg>` 也能正确判 svg)。
-- **引导**:show_widget 参数 note、skill:widget-visual-output、skill:html-artifact-output 均
+- **引导**:ui:show_widget 参数 note、skill:widget-visual-output、skill:html-artifact-output 均
   明示「直接传原始片段,不要 CDATA/代码围栏/额外转义」。真机验证:提示词更新后同任务模型
   首发即输出裸 `<style>` 开头片段。
 - 验证金标:同一份坏 payload 喂真实 shell 管线(buildHtmlArtifactShellDocument+render 桥),
@@ -233,6 +233,6 @@ phase 区分「渲染真损坏」与「渲染后良性运行时错误」——�
 
 ## 顺带修复
 
-`produce_artifact` 工具此前 `isAvailable` 用 Project-only 的 `hasWorkspaceRoot()`,在 system
-空间 `runtime.unavailable`(模型被迫退路 `show_widget`)。已改执行根判据(同 office 工具族修复,
-见 [../office-tools-hardening.md](../office-tools-hardening.md)),三空间可用。
+`artifact:produce` 工具此前 `isAvailable` 用 Project-only 的 `hasProjectRoot()`,在 system
+空间 `runtime.unavailable`(模型被迫退路 `ui:show_widget`)。已改为按当前空间解析执行根，
+不再把 Project root 当作所有空间的通用可用性判据。

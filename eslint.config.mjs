@@ -220,14 +220,6 @@ export default [
     },
   },
   {
-    files: ['extensions/velaros-web-agent/**/*.js'],
-    languageOptions: {
-      globals: {
-        chrome: 'readonly',
-      },
-    },
-  },
-  {
     files: ['**/*.{ts,tsx}'],
     languageOptions: {
       ecmaVersion: 'latest',

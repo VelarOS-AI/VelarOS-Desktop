@@ -31,7 +31,7 @@ function stripHtmlToText(html: string): string {
   )
 }
 
-/** 把长正文切成带重叠的连续片段，供 web_read 逐块读取。 */
+/** 把长正文切成带重叠的连续片段，供 web:read 逐块读取。 */
 function splitIntoChunks(text: string, chunkChars = WebReadChunkChars): string[] {
   const normalized = normalizeSnippet(text)
   if (!normalized) return []
@@ -131,7 +131,7 @@ export async function loadFullSourceContent(
         extractError: error,
         fetchError,
       })
-      // 抓取失败时至少保留搜索 snippet，保证 web_read 仍能返回有用内容。
+      // 抓取失败时至少保留搜索 snippet，保证 web:read 仍能返回有用内容。
       fullText = cached.snippet
     }
   }

@@ -1,7 +1,7 @@
 import { normalizePromptFeatures as normalizeOpaquePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
 import type { ChatPromptFeatureId, ToolCategoryId } from '@velaros-ai/core/types'
 
-import { WorkspaceSpaceKind as Scope,type WorkspaceSpaceKind } from './DesktopCapabilityScopes'
+import { WorkspaceSpaceKind as Scope, type WorkspaceSpaceKind } from './DesktopCapabilityScopes'
 
 interface DesktopPromptFeatureDefinition {
   id: ChatPromptFeatureId
@@ -98,14 +98,14 @@ const DesktopPromptFeatureById = new Map(
 )
 
 const OfficeToolFeatureByName: Readonly<Record<string, ChatPromptFeatureId>> = {
-  create_word_document: 'office-document',
-  create_spreadsheet: 'office-spreadsheet',
-  create_presentation: 'office-presentation',
-  convert_word_to_pdf: 'office-pdf-convert',
-  convert_pdf_to_word: 'office-pdf-convert',
-  edit_pdf_document: 'office-pdf-edit',
-  create_latex_pdf: 'office-latex-pdf',
-  convert_document_to_markdown: 'office',
+  'office:create_word_document': 'office-document',
+  'office:create_spreadsheet': 'office-spreadsheet',
+  'office:create_presentation': 'office-presentation',
+  'office:convert_word_to_pdf': 'office-pdf-convert',
+  'office:convert_pdf_to_word': 'office-pdf-convert',
+  'office:edit_pdf_document': 'office-pdf-edit',
+  'office:create_latex_pdf': 'office-latex-pdf',
+  'office:convert_document_to_markdown': 'office',
 }
 
 export const DesktopPluginPromptFeatures = DesktopPromptFeatureDefinitions.filter(

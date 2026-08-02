@@ -12,7 +12,7 @@
 VelarOS Desktop 使用**声明式 Workflow IR + 原生 TypeScript 解释器**，不执行模型生成的
 JavaScript、TypeScript 或其他通用代码。
 
-模型通过 `run_agent_workflow` 提交有界数据结构。解释器只识别预定义 operation：
+模型通过 `agent:run_workflow` 提交有界数据结构。解释器只识别预定义 operation：
 
 - `parallel`：并行栅栏，全部 item 完成后产出结果集。
 - `pipeline`：每个 item 独立穿过多个 Agent stage，不在 stage 间建立跨 item 栅栏。
@@ -53,7 +53,7 @@ worker/background-job 事件治理。
 - `DefaultMaxSubAgentsPerExecution = 32` 是主 Agent 与 Workflow 共享的硬帽。
 - 同 prompt 三次硬停、同目标多轮软提醒、20 分钟软收尾、80 turn 和 execution 墙钟兜底
   已在现有链路生效。
-- `dispatch_agent` 已被子 Agent 工具面封禁；递归 `query()` 也被子上下文替换为拒绝实现。
+- `agent:dispatch` 已被子 Agent 工具面封禁；递归 `query()` 也被子上下文替换为拒绝实现。
 - `CustomAgentFileStore` 提供文件式自定义 Agent，可作为 Workflow 节点的 `subagent_type`。
 - `SubAgentResultBuilder` 已有稳定的文本 + `<subagent-result>` envelope。
 - sync 和 async 子 Agent 都能投影 worker 事件；background-job manager 提供输出、等待和取消。
@@ -68,7 +68,7 @@ worker/background-job 事件治理。
 ## 4. 架构
 
 ```text
-run_agent_workflow tool
+agent:run_workflow tool
   -> AgentWorkflowCoordinator             apps/desktop/src/main/agent
       -> AgentWorkflowRuntime              packages/agent/src/workflow
           -> dispatch port
@@ -126,11 +126,11 @@ run_agent_workflow tool
 - `packages/agent/src/sub-agent/StructuredOutput.ts`：有界 schema 编译、解析和修复提示。
 - `packages/agent/src/workflow/AgentWorkflowRuntime.ts`：无宿主权限的纯 IR 解释器。
 - `packages/agent/src/agent/runner/AgentWorkflowCoordinator.ts`：解释器到 Dispatcher 的唯一 bridge。
-- `run_agent_workflow` 工具及 ForgivingSchema 参数面。
+- `agent:run_workflow` 工具及 ForgivingSchema 参数面。
 
 约束变化：
 
-- `run_agent_workflow` 与 `dispatch_agent` 一起加入子 Agent 禁用名表，嵌套禁令只收紧不放宽。
+- `agent:run_workflow` 与 `agent:dispatch` 一起加入子 Agent 禁用名表，嵌套禁令只收紧不放宽。
 - execution 级 32 Agent 上限不变；Workflow 节点全部经过 Dispatcher、计入同一计数。
 - 新增的是 Workflow 内层收紧帽：最多 8 Agent、并发 4、repeat 6 轮；没有新成本确认门。
 - 首版只在 Project 面开放，System、Browser、scheduled 和子 Agent 面隐藏。
@@ -204,7 +204,7 @@ await Promise.all(items.map(async item => {
 
 ## 7. 安全、空间与预算
 
-- `run_agent_workflow` 的 role 为 `control`，加入 `SubAgentBlockedToolNames`。
+- `agent:run_workflow` 的 role 为 `control`，加入 `SubAgentBlockedToolNames`。
 - 只有已经安装 `dispatchSubAgent` 且当前 space 为 Project 的主 Agent 可用；System/Browser 不扩权。
 - Workflow 不拥有 fs、网络、process、require/import、Electron、命令执行或工具注册能力。
 - 子 Agent 真正能做什么仍由其类型、tool scope、父 context 和现有权限策略决定。
@@ -328,7 +328,7 @@ Workflow 真机回归继续放在同一条 Project 连续旅程，不增加 `tes
   `failure_policy=collect` 且 `quorum=2`。允许至多 1 个被明确识别为外部模型/provider 瞬态的
   reviewer 失败，但其余至少 2 份 schema 合法票必须让 reducer 真实 `decided`；任意本地失败、
   未知失败或未达 quorum 仍然门红。
-- 地面真值直接解析 `run_agent_workflow` 原始 tool result，核对 run 状态、agent 数、parallel
+- 地面真值直接解析 `agent:run_workflow` 原始 tool result，核对 run 状态、agent 数、parallel
   输出数、完成/失败数、结构化输出数、票值、quorum、group 数和最终 decision，不依赖主 Agent
   的自然语言汇报。
 - `--segment workflow-stability` 在一个新建 Project 会话里连续运行上述两轮；每次 report 都把
@@ -358,7 +358,7 @@ Workflow 真机回归继续放在同一条 Project 连续旅程，不增加 `tes
 
 ## 10. 完成判据
 
-- `run_agent_workflow` 在 Project 真机可用，子 Agent 不可见。
+- `agent:run_workflow` 在 Project 真机可用，子 Agent 不可见。
 - fan-out 多 Agent → schema 合法对象 → 代码侧多数票，在真实 app 中跑通。
 - parallel、pipeline、repeat、filter、dedupe、majority vote 语义全部实现。
 - 32 execution 帽和一级嵌套禁令未被绕过。

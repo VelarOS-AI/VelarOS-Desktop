@@ -14,19 +14,20 @@
 Desktop 工具委托）。
 
 三个刻意**不做**的方向（否决记录）：
+
 - **不接模型适配器层**：它们不是补全端点，塞进 ModelRuntime = 双 agent loop 打架（工具/上下文/审批三双份）。
 - **不走 MCP 当主路**（`codex mcp-server` 可让用户手配尝鲜，写文档即可）：同步工具调用挂整轮、无探针自愈、无续跑、无原生审批。
 - **不派子 agent 当主形态**：派工是引擎落地后的廉价副产品（exec 一次性方言 + task.lifecycle），不是主干。
 
 ## 二、命名与归属
 
-| 项 | 判决 |
-| --- | --- |
-| 层名 | **`agent-engines`**；`ExternalAgent*` 前缀已被浏览器扩展桥占用（externalAgentContracts.ts），禁止复用 |
-| 引擎 id | `'claude-code'` \| `'codex'`（`'pi'` 预留，只留枚举口不预写代码） |
-| 空间 | 第五预制空间 **`engine`**（外部引擎空间），主场 surface；多宿主见 §八 |
+| 项       | 判决                                                                                                                                                       |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 层名     | **`agent-engines`**；`ExternalAgent*` 前缀已被浏览器扩展桥占用（externalAgentContracts.ts），禁止复用                                                      |
+| 引擎 id  | `'claude-code'` \| `'codex'`（`'pi'` 预留，只留枚举口不预写代码）                                                                                          |
+| 空间     | 第五预制空间 **`engine`**（外部引擎空间），主场 surface；多宿主见 §八                                                                                      |
 | 代码归属 | v1 = Desktop wing `apps/desktop/src/main/agent/engines/`；**抽取判据 = 独立消费者成真**（game 独立宿主 / kernel-serve headless）时按抽取地图升 Platform 包 |
-| 复用 | 探针/安装引导/ShellEnv 整层复用 `apps/desktop/src/main/agent/connectors/cli/`（`CliConnectorDefinition` 的 probe/setup 原样吃进 descriptor） |
+| 复用     | 探针/安装引导/ShellEnv 整层复用 `apps/desktop/src/main/agent/connectors/cli/`（`CliConnectorDefinition` 的 probe/setup 原样吃进 descriptor）               |
 
 ## 三、分层与文件地图
 
@@ -59,32 +60,39 @@ apps/desktop/src/main/storage/agent/
 ## 四、核心契约形状（types.ts 为准，本节是方向参考）
 
 ```ts
-type EngineId = 'claude-code' | 'codex' | 'pi'   // pi 只占枚举，不实现
+type EngineId = 'claude-code' | 'codex' | 'pi' // pi 只占枚举，不实现
 
 interface EngineDescriptor {
   id: EngineId
   name: string
-  connector: Omit<CliConnectorDefinition, 'toolName'>  // 复用 executable/probe/setup；去掉
-                                                 // toolName——引擎不暴露成 agent 工具（地基批修正）
-  dialect: 'claude-agent-sdk' | 'codex-app-server' | 'jsonl-exec'  // 富档×2 + 朴素档(pi 预留)
-  invocation: {                                  // 全部是数据；旗标漂移改声明不改代码
-    dialectArgs: readonly string[]               // 起富档传输通道的参数（codex=['app-server']；
-                                                 // Agent SDK 自己 spawn CLI 故为 []）（地基批新增）
-    turnArgs: readonly string[]                  // headless 单轮参数模板
-    resumeArgs: readonly string[]                // 续跑参数模板（占位符 {sessionId}）
+  connector: Omit<CliConnectorDefinition, 'toolName'> // 复用 executable/probe/setup；去掉
+  // toolName——引擎不暴露成 agent 工具（地基批修正）
+  dialect: 'claude-agent-sdk' | 'codex-app-server' | 'jsonl-exec' // 富档×2 + 朴素档(pi 预留)
+  invocation: {
+    // 全部是数据；旗标漂移改声明不改代码
+    dialectArgs: readonly string[] // 起富档传输通道的参数（codex=['app-server']；
+    // Agent SDK 自己 spawn CLI 故为 []）（地基批新增）
+    turnArgs: readonly string[] // headless 单轮参数模板
+    resumeArgs: readonly string[] // 续跑参数模板（占位符 {sessionId}）
   }
   sandboxProfiles: {
-    default: readonly string[]                   // 工作区内自动、区外拦截
-    unattended: readonly string[]                // 跑分/无人值守档
-  }                                              // 危险旗标（skip-permissions/bypass-sandbox）不进任何档
-  capabilities: {                                // 能力位图：UI 与跑分按此诚实降级
-    streaming: boolean; toolEvents: boolean; approvalCallback: boolean
-    resume: boolean; mcpConsumer: boolean; costReport: boolean
+    default: readonly string[] // 工作区内自动、区外拦截
+    unattended: readonly string[] // 跑分/无人值守档
+  } // 危险旗标（skip-permissions/bypass-sandbox）不进任何档
+  capabilities: {
+    // 能力位图：UI 与跑分按此诚实降级
+    streaming: boolean
+    toolEvents: boolean
+    approvalCallback: boolean
+    resume: boolean
+    mcpConsumer: boolean
+    costReport: boolean
   }
-  sessionHome: string                            // 引擎自家账本目录（不搬家，只登记）
+  sessionHome: string // 引擎自家账本目录（不搬家，只登记）
 }
 
-interface EngineDialectAdapter {                  // 一方言一文件，只做翻译，禁长业务
+interface EngineDialectAdapter {
+  // 一方言一文件，只做翻译，禁长业务
   startTurn(req: EngineTurnRequest): AsyncIterable<EngineStreamItem>
   reattach(req: EngineReattachRequest): AsyncIterable<EngineStreamItem>
   approve(approvalId: string, verdict: EngineApprovalVerdict): Promise<void>
@@ -94,27 +102,32 @@ interface EngineDialectAdapter {                  // 一方言一文件，只做
 // 归一化目标 = **AgentEvent 子集**（@velaros-ai/core/types），不自造第二套事件词汇——
 // 由此 ChatStreamBridge / chatStreamProtocol / 快照回放 / 渲染卡片全复用，零第二渲染路。
 
-interface EngineTurnWalRecord {                   // turn 开始前先写（WAL 纪律）
-  velarSessionId: string; engineId: EngineId
-  engineSessionId: Nullable<string>              // 首轮为 null，引擎回报后补写
-  turnSeq: number; lastEventSeq: number; deliveredTextChars: number
-  pendingApprovals: EnginePendingApproval[]      // 重启后据此重建确认卡
-  startedAt: number; state: 'running' | 'completed' | 'aborted' | 'failed' | 'orphaned'
+interface EngineTurnWalRecord {
+  // turn 开始前先写（WAL 纪律）
+  velarSessionId: string
+  engineId: EngineId
+  engineSessionId: Nullable<string> // 首轮为 null，引擎回报后补写
+  turnSeq: number
+  lastEventSeq: number
+  deliveredTextChars: number
+  pendingApprovals: EnginePendingApproval[] // 重启后据此重建确认卡
+  startedAt: number
+  state: 'running' | 'completed' | 'aborted' | 'failed' | 'orphaned'
 }
 ```
 
 ## 五、引擎事实清单（实现日必以 `--help` 与官方文档核实——两家旗标漂移快，此表只锁形态）
 
-| 面 | Claude Code | Codex |
-| --- | --- | --- |
-| 嵌入正道 | **`@anthropic-ai/claude-agent-sdk`**（底下 spawn 本地 CLI，复用用户登录态；类型化流 + `canUseTool` 审批回调 + 进程内 MCP） | **`codex app-server`**（stdio JSON-RPC，`thread/start|resume` / `turn/start` / 事件流 / 审批请求）；薄客户端自写，`@openai/codex-sdk` 仅为 exec 包装不适合作常驻协议 |
-| headless 兜底 | `claude -p --output-format stream-json --include-partial-messages` | `codex exec --json` |
-| 续跑 | `--resume <sessionId>` | `codex exec resume <sessionId>` / `--last` |
-| 权限/沙箱 | `--permission-mode acceptEdits` + `--add-dir <root>`；危险旗标 `--dangerously-skip-permissions` **禁默认** | `--sandbox workspace-write` + approval policy；危险旗标 `--dangerously-bypass-approvals-and-sandbox` **禁默认** |
-| 登录 | 浏览器 OAuth（交互式 `claude`）或 `ANTHROPIC_API_KEY`；`claude auth status` 已稳定，可直接当 `authArgs=['auth','status']` | `codex login`（ChatGPT OAuth）；`codex login status` 可直接当 authArgs |
-| 审批值域 | `canUseTool` 回调；default=`acceptEdits`、unattended=`dontAsk`（未批即拒） | `--ask-for-approval` 当前值域 = `untrusted | on-request | never`；default=`on-request`、unattended=`never` |
-| 自家账本 | `~/.claude/projects/` | `~/.codex/sessions/` |
-| 凭据 | 全在 CLI 侧（钥匙串/家目录），Velar 零经手零注入——与 BYOK 商业口径一致 | 同左 |
+| 面            | Claude Code                                                                                                                | Codex                                                                                                           |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| 嵌入正道      | **`@anthropic-ai/claude-agent-sdk`**（底下 spawn 本地 CLI，复用用户登录态；类型化流 + `canUseTool` 审批回调 + 进程内 MCP） | **`codex app-server`**（stdio JSON-RPC，`thread/start                                                           | resume`/`turn/start` / 事件流 / 审批请求）；薄客户端自写，`@openai/codex-sdk` 仅为 exec 包装不适合作常驻协议 |
+| headless 兜底 | `claude -p --output-format stream-json --include-partial-messages`                                                         | `codex exec --json`                                                                                             |
+| 续跑          | `--resume <sessionId>`                                                                                                     | `codex exec resume <sessionId>` / `--last`                                                                      |
+| 权限/沙箱     | `--permission-mode acceptEdits` + `--add-dir <root>`；危险旗标 `--dangerously-skip-permissions` **禁默认**                 | `--sandbox workspace-write` + approval policy；危险旗标 `--dangerously-bypass-approvals-and-sandbox` **禁默认** |
+| 登录          | 浏览器 OAuth（交互式 `claude`）或 `ANTHROPIC_API_KEY`；`claude auth status` 已稳定，可直接当 `authArgs=['auth','status']`  | `codex login`（ChatGPT OAuth）；`codex login status` 可直接当 authArgs                                          |
+| 审批值域      | `canUseTool` 回调；default=`acceptEdits`、unattended=`dontAsk`（未批即拒）                                                 | `--ask-for-approval` 当前值域 = `untrusted                                                                      | on-request                                                                                                   | never`；default=`on-request`、unattended=`never` |
+| 自家账本      | `~/.claude/projects/`                                                                                                      | `~/.codex/sessions/`                                                                                            |
+| 凭据          | 全在 CLI 侧（钥匙串/家目录），Velar 零经手零注入——与 BYOK 商业口径一致                                                     | 同左                                                                                                            |
 
 Codex 薄客户端初始化时保留 `capabilities.experimentalApi: true`：这是本实现使用 app-server V2
 thread/turn 流与实验性审批字段的前置，不是绕过权限的危险开关。官方 `send-message-v2` 调试流同样
@@ -145,7 +158,7 @@ thread/turn 流与实验性审批字段的前置，不是绕过权限的危险�
   各自适配器里。
 - **协议核实结果**（codex-cli 0.146.0 的 `codex app-server generate-json-schema` +
   `@anthropic-ai/claude-agent-sdk` 的 `sdk.d.ts`）：`thread/start` / `thread/resume` /
-  `turn/start` 三处 params **都没有** `runtimeWorkspaceRoots` 字段——此前三处各传了一个，
+  `turn/start` 三处 params **都没有** `runtimeProjectRoots` 字段——此前三处各传了一个，
   写它的人以为多绑了可写根，实际一个都没绑（已删除，可写根走 `sandboxPolicy.writableRoots`）。
 - **仍未核实、因此刻意不声明**：codex `config` 自由对象能不能塞 `model_reasoning_effort`。
   没实测就不进声明面（反向的 code-standard §2.10：没接就不许声称）。
@@ -180,13 +193,13 @@ thread/turn 流与实验性审批字段的前置，不是绕过权限的危险�
 
 判据一句：**这条机制的权威在 Velar 执行链里，引擎不读它，就不许出现在引擎会话的界面上**。
 
-| Velar 机制 | 处理 | 理由 |
-| --- | --- | --- |
-| 方案模式（`proposal` 提示词特性的自动注入） | 引擎会话**不注入** | 引擎只搬 `engineOverrides`，`promptFeatures` 一律不读；而注入它会把 `goalMode` 强制打成 false，于是唯一被引擎原生支持的目标模式被一个引擎不读的模式静默顶掉，输入区开关却仍显示开启（P0，真机形态：用户以为「先出方案不动手」，文件已被改） |
-| 目标模式发送前询问卡 | 按引擎声明判；声明没到先不问 | 输入区里没有这个开关时弹「要不要开目标模式」= 问一个不存在的档 |
-| 上下文用量仪表 | 整格不注入 | 百分比拿 Velar 选中模型的窗口算 Velar 侧转录，引擎自管上下文与压缩。**别指望「没数据自然隐身」**：icon 档传 `includeEmpty: true`，usage 永不为空，零消息会话上也会常驻一个恒 0% 的仪表 |
-| 运行档 / 思考深度 / 纯聊天 / 技能 / 手工测试 / 附件 | 能力位关掉 | 引擎一个都不读 |
-| 输入区首帧 | 按 `executionBinding`（同步可得）先关掉 Velar 专属控件 | 等能力声明（两跳 IPC）才关 = 每次打开/切换引擎会话都先闪一帧完整的 Velar 输入区 |
+| Velar 机制                                          | 处理                                                   | 理由                                                                                                                                                                                                                                        |
+| --------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 方案模式（`proposal` 提示词特性的自动注入）         | 引擎会话**不注入**                                     | 引擎只搬 `engineOverrides`，`promptFeatures` 一律不读；而注入它会把 `goalMode` 强制打成 false，于是唯一被引擎原生支持的目标模式被一个引擎不读的模式静默顶掉，输入区开关却仍显示开启（P0，真机形态：用户以为「先出方案不动手」，文件已被改） |
+| 目标模式发送前询问卡                                | 按引擎声明判；声明没到先不问                           | 输入区里没有这个开关时弹「要不要开目标模式」= 问一个不存在的档                                                                                                                                                                              |
+| 上下文用量仪表                                      | 整格不注入                                             | 百分比拿 Velar 选中模型的窗口算 Velar 侧转录，引擎自管上下文与压缩。**别指望「没数据自然隐身」**：icon 档传 `includeEmpty: true`，usage 永不为空，零消息会话上也会常驻一个恒 0% 的仪表                                                      |
+| 运行档 / 思考深度 / 纯聊天 / 技能 / 手工测试 / 附件 | 能力位关掉                                             | 引擎一个都不读                                                                                                                                                                                                                              |
+| 输入区首帧                                          | 按 `executionBinding`（同步可得）先关掉 Velar 专属控件 | 等能力声明（两跳 IPC）才关 = 每次打开/切换引擎会话都先闪一帧完整的 Velar 输入区                                                                                                                                                             |
 
 ### 五之五、第三轮终验的六条（文案与语义单源，别再退回去）
 
@@ -389,6 +402,7 @@ IPC 一路带到 renderer 然后丢掉。六条判决因此固化：
    那一档由 `engine-default` 派生），于是落到 `reference.value`。推理档格有**同构**的
    `?? active.reasoningEfforts[0].value`（滑杆高亮最低档、本轮不发 `effort`）。
    **判决：不在渲染层补 if，而是让这种声明写不出来。** 划一条线——
+
    > **取值域由引擎运行时上报的轴**（`model-catalog` / `reasoning-tier`）只许 `engine-default`
    > 初始态；`explicit` 只留给**取值域随声明静态给出**的闭集轴（`choice`：审批档 = 安全轴，
    > fail-closed 需要显式初始态，且它的初始值与取值域同批写、同批审，落不到域外）。
@@ -489,6 +503,7 @@ descriptor 定调（单源 `apps/desktop/src/shared/capabilities/DesktopCapabili
 机械表达）/ `memoryScope:'project-root'`（复用）/ turnContextSourceIds 最小集（实现者定）。
 
 **地基批落地补充（三处形状定案）**：
+
 - **类别空集的机械表达 = 判定入口一票否决**，不是给每条规则补 `deniedIn`。
   `DesktopToolSpacePolicy` 的 `VelarToolFreeSpaceToolScopes`（当前 = `{'engine'}`）在
   `canUseToolCategoryInSpace` / `isCategoryDefaultForSpace` / `isToolCategoryHiddenByWorkspaceIsolation`
@@ -545,12 +560,12 @@ folder。renderer 的拖动/合并原语对 engine↔solo、不同 engine 或不
 
 ## 十、分批分工
 
-| 批 | 谁 | 内容 |
-| --- | --- | --- |
-| 地基（**已完成**） | Opus | engines/ wing 骨架与契约（types/descriptors/Ledger 实现/Service 与 dialect 编译期骨架）+ 空间 spine 的 main 侧机械件（①②③⑥⑦，**不做 renderer UI**）；触碰文件 typecheck+lint 绿；未提交 |
-| 大块（**已完成**） | GPT | 两方言实装、EngineExecutionCoordinator、handleSend 分流、审批桥 + `Chat_Provide*` 路由、WAL reattach + 节流检查点、空间 UI（④⑤ + folder 创建 + 探针引导卡）、启用门、i18n、**装配根注册 EngineSessionLedger / EngineSessionService** |
-| 审查 | F5 | GPT 完工后代码审查（对照本文与 §17 不变量） |
-| 后续 | 另批 | workbench 宿主绑定、MCP 能力外挂（Velar 手借外脑）、派工工具、agent-lab 对比套件、pi 方言 |
+| 批                 | 谁   | 内容                                                                                                                                                                                                                                 |
+| ------------------ | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 地基（**已完成**） | Opus | engines/ wing 骨架与契约（types/descriptors/Ledger 实现/Service 与 dialect 编译期骨架）+ 空间 spine 的 main 侧机械件（①②③⑥⑦，**不做 renderer UI**）；触碰文件 typecheck+lint 绿；未提交                                              |
+| 大块（**已完成**） | GPT  | 两方言实装、EngineExecutionCoordinator、handleSend 分流、审批桥 + `Chat_Provide*` 路由、WAL reattach + 节流检查点、空间 UI（④⑤ + folder 创建 + 探针引导卡）、启用门、i18n、**装配根注册 EngineSessionLedger / EngineSessionService** |
+| 审查               | F5   | GPT 完工后代码审查（对照本文与 §17 不变量）                                                                                                                                                                                          |
+| 后续               | 另批 | workbench 宿主绑定、MCP 能力外挂（Velar 手借外脑）、派工工具、agent-lab 对比套件、pi 方言                                                                                                                                            |
 
 **并行实例纪律**：仓内有 codex WIP（`git status` 大量未提交改动）；提交前必查
 `git diff --cached --name-only`；`workstreams.json` 簇所有权门首次提交 engines 路径时可能需登记归簇。
@@ -562,4 +577,4 @@ folder。renderer 的拖动/合并原语对 engine↔solo、不同 engine 或不
 - **双写冲突**：引擎改工作区文件与 Velar/并行实例同根竞写。当前代码只保证 **per-session**
   串行，不保证同一 `workspaceRoot` 上不同 engine 会话互斥；v1 仅靠「engine 会话不注入 Velar
   编辑工具」缩小冲突面，不能声称已有 per-root 锁。跨会话写租约留待派工副产品批对齐
-  `WorkspaceMutateLeaseScope`，在此之前同根并发仍是显式登记风险。
+  `ProjectMutateLeaseScope`，在此之前同根并发仍是显式登记风险。

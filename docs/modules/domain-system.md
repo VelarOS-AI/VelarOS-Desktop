@@ -2,41 +2,52 @@
 
 ## 模块范围
 
-> 包位置提醒：`@velaros-ai/system-tools` 住 **VelarOS-Platform 单仓**
-> （`../VelarOS-Platform/packages/system-tools`）；下文 `packages/**` 路径指该仓内结构，
-> 本仓 `packages/` 下不含其源码。
+- Platform 聚合包：`../VelarOS-Platform/packages/system/**`
+- Desktop 系统宿主：`apps/desktop/src/main/system/**`
+- Desktop 系统上下文适配：`apps/desktop/src/main/agent/context/SystemTools.ts`
 
-- Main system runtime/domain/service/storage：`apps/desktop/src/main/system/**`
-- System tools package：`packages/system-tools/src/**`
-- Project scoring helper：`apps/desktop/src/main/system/domain/ProjectScoring.ts`
+`@velaros-ai/system` 通过 `files`、`execution`、`processes`、`desktop`、`contracts` 与
+`composition` 子路径组织单一职责。它拥有系统级任意路径、Shell/进程、桌面应用和环境刷新，
+不与 Project 的根目录约束、项目事务或项目验证混合。
+
+## 模型工具合同
+
+System 空间只暴露以下 canonical 工具：
+
+- 文件：`system:read`、`system:write`、`system:edit`、`system:list`、`system:search`
+- 执行：`system:run`
+- 进程：`system:processes`、`system:list-tasks`、`system:terminate-task`
+- 桌面：`system:open`、`system:refresh-environment`
+
+通知是 Desktop 宿主独有能力 `system:notify`，不进入通用 System 包。Git、项目发现、端口探测等
+可由稳定命令或已有产品服务完成的操作不再复制为模型工具。
 
 ## 职责
 
-- 提供系统概览、项目发现、环境分析、进程/端口/日志/命令资源 façade。
-- 提供 Git branch、workspace Git、commit message、browser service 编排。
-- 提供 system-control 工具集合。
-- 维护 system IPC 请求归一化和分片 adapter。
+- 提供系统路径内的文件操作与受治理 Shell 执行。
+- 管理后台任务、进程枚举和显式终止。
+- 打开文件/目录/URL，并刷新宿主环境快照。
+- 向 renderer、worker 与 Kernel RPC 提供可移植系统合同。
+- 通过 System Mod 声明工具类别和 System 空间，不由 Desktop 维护第二份工具名单。
 
 ## 不负责
 
-- 不承载 workspace 文件写入核心逻辑。
-- 不决定 agent 角色。
-- 不直接实现 renderer UI。
+- 不处理 Project 根内的原子编辑、回滚与项目命令；这些属于 `@velaros-ai/project`。
+- 不实现浏览器会话或 Office 文档语义。
+- 不决定 Agent 角色、模型路由或主提示词。
 
-## 入口文件
+## 主流程
 
-- `apps/desktop/src/main/system/Runtime.ts`
-- `apps/desktop/src/main/system/domain/Service.ts`
-- `apps/desktop/src/main/system/domain/Project.ts`
-- `apps/desktop/src/main/system/domain/DevEnvironment.ts`
-- `apps/desktop/src/main/system/domain/RuntimeResources.ts`
-- `apps/desktop/src/main/system/service/SystemService.ts`
-- `apps/desktop/src/main/system/service/SystemBrowserService.ts`
-- `apps/desktop/src/main/system/service/WorkspaceGit.ts`
-- `apps/desktop/src/main/system/Ipc.ts`
-- `packages/system-tools/src/Collection.ts`
+```text
+System Mod manifest
+  -> Agent Mod Loader surface snapshot
+  -> Desktop ToolRegistry
+  -> SystemToolContext
+  -> LocalSystemKernel / Desktop system services
+  -> filesystem / shell / process / desktop integration
+```
 
 ## 验证锚点
 
-- `bun run scripts:run check:architecture`
-- `bun run typecheck`
+- Platform：`bun run --cwd packages/system test`
+- Desktop：`bun run typecheck`、`bun run scripts:run check:architecture`

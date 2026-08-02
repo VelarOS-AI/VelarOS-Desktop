@@ -9,7 +9,7 @@ import {
   ProjectDiscoveryRootsPanel,
   SystemPromptAppendField,
 } from '@components/business/system'
-import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { usePetWindowSettings } from '@hooks/settings/usePetWindowSettings'
 import {
   useDefaultEditorSettings,
@@ -30,7 +30,7 @@ export function SystemSettingsSection(): ReactElement {
   const featureAccess = useCloudFeatureAccess()
   // 桌面宠物常驻开关（状态逻辑在 hooks/settings，组件保持纯渲染）。
   const petSettings = usePetWindowSettings()
-  const proactiveCompanion = useSystemConfig().proactiveCompanion
+  const proactiveCompanion = useAppConfig().proactiveCompanion
 
   return (
     <SettingsSection title={settings.title}>
@@ -200,10 +200,7 @@ export function SystemSettingsSection(): ReactElement {
                 disabled={!proactiveCompanion.config.enabled}
                 onChange={(event) =>
                   void proactiveCompanion.setConfig({
-                    dailyInterruptionLimit: Math.min(
-                      24,
-                      Math.max(0, +event.target.value)
-                    ),
+                    dailyInterruptionLimit: Math.min(24, Math.max(0, +event.target.value)),
                   })
                 }
               />
@@ -224,10 +221,7 @@ export function SystemSettingsSection(): ReactElement {
                   disabled={!proactiveCompanion.config.enabled}
                   onChange={(event) =>
                     void proactiveCompanion.setConfig({
-                      globalCooldownMinutes: Math.min(
-                        1440,
-                        Math.max(1, +event.target.value)
-                      ),
+                      globalCooldownMinutes: Math.min(1440, Math.max(1, +event.target.value)),
                     })
                   }
                 />
@@ -243,10 +237,7 @@ export function SystemSettingsSection(): ReactElement {
                   disabled={!proactiveCompanion.config.enabled}
                   onChange={(event) =>
                     void proactiveCompanion.setConfig({
-                      topicCooldownMinutes: Math.min(
-                        10080,
-                        Math.max(1, +event.target.value)
-                      ),
+                      topicCooldownMinutes: Math.min(10080, Math.max(1, +event.target.value)),
                     })
                   }
                 />

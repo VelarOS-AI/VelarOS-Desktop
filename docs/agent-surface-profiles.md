@@ -23,17 +23,17 @@
 >
 > ## 已被取代的部分（逐条，附现行落点）
 >
-> | 正文内容 | 现状 | 现行落点 |
-> | --- | --- | --- |
-> | 「request 逐步从 `developerContext` 迁到 `agentSurfaceId`」的迁移叙事 | **迁移已完成**，无剩余分支 | `AgentDeveloperContext = never`（`../VelarOS-Platform/packages/core/src/types/agent.ts`，注释：「迁移期字段已清空；新场景只使用 AgentSurfaceId」） |
-> | `AgentSurfaceId` 五枚举（`chat`/`memory-manager`/`workbench-ai`/`dev-workbench`/`browser-control`） | 类型已是 opaque `string`；Desktop 实际只注册 **三个** profile：`chat` / `browser-control` / `scheduled-task`（正文从未提过后者） | `DesktopSurfaceProfiles`（`apps/desktop/src/main/agent/DesktopAgentRuntimePolicy.ts`） |
-> | 八字段 `AgentSurfaceProfile`（`sessionNamespace` / `defaultPromptProfile` / `contextPolicy` / `memoryPolicy` / `modelPolicy` / `uiPolicy` / `unsupportedBehavior`） | 实际是**三字段** `{ id, toolPolicy, allowSubAgents }`；上下文 / 记忆 / 模型 / UI 策略没有进 profile，仍归各自 owner | `../VelarOS-Platform/packages/agent/src/agent/runner/AgentSurfaceProfile.ts` |
-> | `AgentSurfaceRegistry` 作为运行时内建注册表 | **判决反转**：runtime 明确不发注册表、不发内建 profile、不发兜底 surface，改由产品实现 `AgentSurfaceProfileProvider`。本仓同名导出只是转发垫片 | 同上（`AgentSurfaceProfileProvider`）+ `apps/desktop/src/main/agent/AgentSurfaceProfile.ts`（垫片） |
-> | 「预置 Profile」章的 **Memory Manager** 一节 | 从未落地，全仓零 `memory-manager` 命中 | 记忆链路见 [memory-product.md](./memory-product.md) |
-> | 「预置 Profile」章的 **Workbench AI** 一节 | 无 profile 条目；`workbench-ai` 只作为一个 surface id 字符串出现在工作区根判定里 | [workbench-product-architecture.md](./workbench-product-architecture.md)（Workbench 已住独立仓） |
-> | 「预置 Profile」章的 **Dev Console** 一节 + 所有 `dev-workbench` / `developerContext='dev-workbench'` / `dev-workbench-run` collector | **整条产品能力已移除**（平级页、后端账本、worktree、dev 会话 kind、`features/devWorkbench` 全删；`/workbench` IDE 与聊天页内嵌编辑器保留） | 无承接（能力不存在） |
-> | 迁移计划 Phase 2 / 4（Memory 管理台收口与接入）、Phase 5（Workbench AI 接入）、Phase 6（清理旧分支） | 未执行且不再排期；Phase 1 后端地基与 `agentSurfaceId` 迁移已落 | —— |
-> | 「后端单元测试 / Renderer 测试」清单里的 `*.test.ts` | 本仓**不设单测层**（`tests/` 已整体退役） | CLAUDE.md「质量门策略」：规则做成 check 链检查或 agent-lab 场景 |
+> | 正文内容                                                                                                                                                            | 现状                                                                                                                                           | 现行落点                                                                                                                                           |
+> | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+> | 「request 逐步从 `developerContext` 迁到 `agentSurfaceId`」的迁移叙事                                                                                               | **迁移已完成**，无剩余分支                                                                                                                     | `AgentDeveloperContext = never`（`../VelarOS-Platform/packages/core/src/types/agent.ts`，注释：「迁移期字段已清空；新场景只使用 AgentSurfaceId」） |
+> | `AgentSurfaceId` 五枚举（`chat`/`memory-manager`/`workbench-ai`/`dev-workbench`/`browser-control`）                                                                 | 类型已是 opaque `string`；Desktop 实际只注册 **三个** profile：`chat` / `browser-control` / `scheduled-task`（正文从未提过后者）               | `DesktopSurfaceProfiles`（`apps/desktop/src/main/agent/DesktopAgentRuntimePolicy.ts`）                                                             |
+> | 八字段 `AgentSurfaceProfile`（`sessionNamespace` / `defaultPromptProfile` / `contextPolicy` / `memoryPolicy` / `modelPolicy` / `uiPolicy` / `unsupportedBehavior`） | 实际是**三字段** `{ id, toolPolicy, allowSubAgents }`；上下文 / 记忆 / 模型 / UI 策略没有进 profile，仍归各自 owner                            | `../VelarOS-Platform/packages/agent/src/agent/runner/AgentSurfaceProfile.ts`                                                                       |
+> | `AgentSurfaceRegistry` 作为运行时内建注册表                                                                                                                         | **判决反转**：runtime 明确不发注册表、不发内建 profile、不发兜底 surface，改由产品实现 `AgentSurfaceProfileProvider`。本仓同名导出只是转发垫片 | 同上（`AgentSurfaceProfileProvider`）+ `apps/desktop/src/main/agent/AgentSurfaceProfile.ts`（垫片）                                                |
+> | 「预置 Profile」章的 **Memory Manager** 一节                                                                                                                        | 从未落地，全仓零 `memory-manager` 命中                                                                                                         | 记忆链路见 [memory-product.md](./memory-product.md)                                                                                                |
+> | 「预置 Profile」章的 **Workbench AI** 一节                                                                                                                          | 无 profile 条目；`workbench-ai` 只作为一个 surface id 字符串出现在工作区根判定里                                                               | [workbench-product-architecture.md](./workbench-product-architecture.md)（Workbench 已住独立仓）                                                   |
+> | 「预置 Profile」章的 **Dev Console** 一节 + 所有 `dev-workbench` / `developerContext='dev-workbench'` / `dev-workbench-run` collector                               | **整条产品能力已移除**（平级页、后端账本、worktree、dev 会话 kind、`features/devWorkbench` 全删；`/workbench` IDE 与聊天页内嵌编辑器保留）     | 无承接（能力不存在）                                                                                                                               |
+> | 迁移计划 Phase 2 / 4（Memory 管理台收口与接入）、Phase 5（Workbench AI 接入）、Phase 6（清理旧分支）                                                                | 未执行且不再排期；Phase 1 后端地基与 `agentSurfaceId` 迁移已落                                                                                 | ——                                                                                                                                                 |
+> | 「后端单元测试 / Renderer 测试」清单里的 `*.test.ts`                                                                                                                | 本仓**不设单测层**（`tests/` 已整体退役）                                                                                                      | CLAUDE.md「质量门策略」：规则做成 check 链检查或 agent-lab 场景                                                                                    |
 
 ## 背景
 
@@ -81,11 +81,7 @@ VelarOS 现在已经不再只有一个聊天页。产品里正在出现多个 AI
 
 ```ts
 type AgentSurfaceId =
-  | 'chat'
-  | 'memory-manager'
-  | 'workbench-ai'
-  | 'dev-workbench'
-  | 'browser-control'
+  'chat' | 'memory-manager' | 'workbench-ai' | 'dev-workbench' | 'browser-control'
 ```
 
 ### Agent Surface Profile
@@ -223,13 +219,13 @@ interface AgentSurfaceContextPolicy {
 
 建议 collector：
 
-| Collector | 使用场景 | 内容 |
-| --- | --- | --- |
-| `chat-history` | chat | 当前聊天 transcript、Context OS view、动态检索 handle |
-| `memory-page-state` | memory-manager | 当前筛选 scope、候选记忆、选中记忆、记忆统计 |
-| `workbench-project` | workbench-ai | 当前项目 root、打开文件、焦点文件、光标、诊断、Git diff、终端摘要 |
-| `browser-page-state` | browser-control | 当前 URL、DOM/screenshot/console/network 相关摘要 |
-| `dev-workbench-run` | dev-workbench | 当前内部 AI run、supervisor lane、任务状态、审计事件 |
+| Collector            | 使用场景        | 内容                                                              |
+| -------------------- | --------------- | ----------------------------------------------------------------- |
+| `chat-history`       | chat            | 当前聊天 transcript、Context OS view、动态检索 handle             |
+| `memory-page-state`  | memory-manager  | 当前筛选 scope、候选记忆、选中记忆、记忆统计                      |
+| `workbench-project`  | workbench-ai    | 当前项目 root、打开文件、焦点文件、光标、诊断、Git diff、终端摘要 |
+| `browser-page-state` | browser-control | 当前 URL、DOM/screenshot/console/network 相关摘要                 |
+| `dev-workbench-run`  | dev-workbench   | 当前内部 AI run、supervisor lane、任务状态、审计事件              |
 
 `CodingContextCoordinator.collectSignals()` 只能在 profile 明确允许时执行。Memory 管理台不应该因为当前 session 有 active workspace 就自动跑 coding context。
 
@@ -272,8 +268,8 @@ interface AgentSurfaceMemoryPolicy {
 
 当前产品规则：
 
-- 模型可以暴露 `archive_memory`，把它当“删除”用。
-- `archive_memory` 是软删除：归档后默认不可见，不参与召回、搜索、画像和自动上下文。
+- 模型可以暴露 `memory:archive`，把它当“删除”用。
+- `memory:archive` 是软删除：归档后默认不可见，不参与召回、搜索、画像和自动上下文。
 - 真删除只能由用户在 Memory 管理页面执行。
 - 模型不暴露 `delete_memory`。
 - 模型侧浏览/召回工具不允许 `includeArchived`，否则归档不可见语义会被破坏。
@@ -503,10 +499,10 @@ surfaceScope: {
 
 工具：
 
-- `search_memories`
-- `get_memory`
-- `save_memory`
-- `archive_memory`
+- `memory:search`
+- `memory:get`
+- `memory:save`
+- `memory:archive`
 
 明确不暴露：
 
@@ -514,7 +510,7 @@ surfaceScope: {
 - workspace 工具
 - browser 工具
 - knowledge 重建工具
-- system-control 工具
+- system 工具
 - general 的工具类别开关工具
 
 ### Workbench AI
@@ -526,9 +522,9 @@ surfaceScope: {
   id: 'workbench-ai',
   toolPolicy: {
     initialCategories: [
-      'workspace-inspect',
-      'workspace-edit',
-      'workspace-execute',
+      'project-files',
+      'project-changes',
+      'project-execution',
       'memory',
     ],
     requestableCategories: ['git', 'knowledge'],
@@ -619,7 +615,7 @@ Workbench AI 的上下文来自 Workbench 当前状态，而不是聊天页 work
 ### Tool Contract
 
 ```ts
-archive_memory({
+memory:archive({
   id: string,
   reason?: string
 })
@@ -727,7 +723,7 @@ surfaceUnsupportedBehavior
 
 ### Phase 2：Memory 管理台能力收口
 
-- 增加 `archive_memory`。
+- 增加 `memory:archive`。
 - 移除模型工具里的 archived 可见入口。
 - Memory 管理台 profile 只暴露 memory 工具。
 - Memory 管理台不跑 coding context，不跑聊天页 Context OS。
@@ -797,7 +793,7 @@ surfaceUnsupportedBehavior
   - `fast` 下不自动召回/写入记忆。
 
 - `MemoryTools.test.ts`
-  - `archive_memory` 调用 soft archive。
+  - `memory:archive` 调用 soft archive。
   - archived 记忆不从模型工具返回。
   - 不存在 `delete_memory` 模型工具。
 
@@ -811,7 +807,7 @@ surfaceUnsupportedBehavior
 ### 集成验证
 
 - 普通聊天页仍可正常发送、工具调用、召回记忆。
-- Memory 管理台询问“删除这条记忆”时调用 `archive_memory`。
+- Memory 管理台询问“删除这条记忆”时调用 `memory:archive`。
 - Memory 管理台询问“改一个文件”时说明当前场景不支持。
 - Workbench AI 能读取当前文件并给出修改建议。
 - Workbench AI 的文件变更卡片能打开对应文件。
@@ -830,14 +826,14 @@ surfaceUnsupportedBehavior
 
 ## 风险与缓解
 
-| 风险 | 缓解 |
-| --- | --- |
-| profile 引入后 chat 行为回归 | 先让 `chat` profile snapshot 等价当前行为，再逐步收口专用 profile |
-| 工具分类授权跨场景泄漏 | approval key 加 surface id |
+| 风险                                               | 缓解                                                              |
+| -------------------------------------------------- | ----------------------------------------------------------------- |
+| profile 引入后 chat 行为回归                       | 先让 `chat` profile snapshot 等价当前行为，再逐步收口专用 profile |
+| 工具分类授权跨场景泄漏                             | approval key 加 surface id                                        |
 | Memory 管理台仍能通过 general 工具 enable 其它能力 | profile 禁止 `allowToolCategoryEnablement`，且不暴露 general 分类 |
-| Workbench AI 上下文过大 | collector 输出摘要和引用，不直接塞全量文件树 |
-| 前端抽象过度 | 只抽 runtime/composer/conversation 原语，页面布局仍放在各 feature |
-| 旧 `developerContext` 长期残留 | 迁移计划设 Phase 6 清理点，并用 lint/rg 检查阻止新增分支 |
+| Workbench AI 上下文过大                            | collector 输出摘要和引用，不直接塞全量文件树                      |
+| 前端抽象过度                                       | 只抽 runtime/composer/conversation 原语，页面布局仍放在各 feature |
+| 旧 `developerContext` 长期残留                     | 迁移计划设 Phase 6 清理点，并用 lint/rg 检查阻止新增分支          |
 
 ## 实现优先级
 

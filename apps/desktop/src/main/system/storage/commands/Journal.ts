@@ -1,5 +1,11 @@
-import { isArray, isBoolean, isEmpty, isPresent, isString,Log, toNullable } from '@velaros-ai/core'
-import type { SystemCommandResult, SystemCommandRunQueryOptions, SystemCommandRunRecord, SystemCommandRunStatus, SystemCommandScope } from '@velaros-ai/system-tools'
+import { isArray, isBoolean, isEmpty, isPresent, isString, Log, toNullable } from '@velaros-ai/core'
+import type {
+  SystemCommandResult,
+  SystemCommandRunQueryOptions,
+  SystemCommandRunRecord,
+  SystemCommandRunStatus,
+  SystemCommandScope,
+} from '@velaros-ai/system'
 import type BetterSqlite3 from 'better-sqlite3'
 
 import { databaseManager } from '../../../storage/core/Database'
@@ -121,7 +127,7 @@ class CommandJournal extends Singleton {
         result.signal,
         result.timedOut ? 1 : 0,
         result.success ? 1 : 0,
-        (toNullable(result.backgroundProcess?.pid)),
+        toNullable(result.backgroundProcess?.pid),
         toNullable(result.backgroundProcess?.logPath ?? result.logPath),
         this.truncatePreview(result.stdout),
         this.truncatePreview(result.stderr),
@@ -221,9 +227,7 @@ class CommandJournal extends Singleton {
   private parseIssues(value: string): string[] {
     try {
       const parsed = JSON.parse(value)
-      return isArray(parsed)
-        ? parsed.filter((item): item is string => isString(item))
-        : []
+      return isArray(parsed) ? parsed.filter((item): item is string => isString(item)) : []
     } catch (error) {
       log.debug('解析命令验证问题列表失败，按空列表处理', {
         error: String(error),

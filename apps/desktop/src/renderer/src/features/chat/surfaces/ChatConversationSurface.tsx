@@ -15,12 +15,13 @@ import {
   type RefObject,
   useEffect,
 } from 'react'
-import type { ChatSuggestionItem, UserActionCard, UserActionCardResult } from '@velaros-ai/core/types'
-import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import type {
-  ChatConversationPaneProps,
-  ConversationView,
-} from '@velaros-ai/ui/conversation'
+  ChatSuggestionItem,
+  UserActionCard,
+  UserActionCardResult,
+} from '@velaros-ai/core/types'
+import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
+import type { ChatConversationPaneProps, ConversationView } from '@velaros-ai/ui/conversation'
 import { ChatConversationSkeleton } from '@velaros-ai/ui/conversation'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
@@ -60,7 +61,7 @@ interface ChatConversationSurfaceProps {
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   selectedWorkerThreadId?: LooseOptional<string>
   onOpenWorkerThread?: ChatConversationPaneProps['onOpenWorkerThread']
-  onOpenWorkspacePath?: (path: string) => unknown
+  onOpenProjectPath?: (path: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   onResolveConfirmation?: ChatConversationPaneProps['onResolveConfirmation']
   onSubmitInput?: (answer: string) => void | Promise<void>
@@ -99,7 +100,7 @@ export function ChatConversationSurface({
   onOpenFileChange,
   selectedWorkerThreadId = null,
   onOpenWorkerThread,
-  onOpenWorkspacePath,
+  onOpenProjectPath,
   onReviewFileChanges,
   onResolveConfirmation,
   onSubmitInput,
@@ -163,7 +164,7 @@ export function ChatConversationSurface({
       onOpenFileChange={onOpenFileChange}
       selectedWorkerThreadId={selectedWorkerThreadId}
       onOpenWorkerThread={onOpenWorkerThread}
-      onOpenWorkspacePath={onOpenWorkspacePath}
+      onOpenProjectPath={onOpenProjectPath}
       onReviewFileChanges={onReviewFileChanges}
       onResolveConfirmation={onResolveConfirmation}
       onSubmitInput={onSubmitInput}

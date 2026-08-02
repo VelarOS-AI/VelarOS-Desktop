@@ -1,15 +1,13 @@
 import type { AgentModAxisRecord } from '@velaros-ai/agent'
+import type { AgentModSurfaceSnapshot } from '@velaros-ai/agent'
 import type { AgentModDiagnostic } from '@velaros-ai/agent/protocol'
 import type { ToolCategoryId } from '@velaros-ai/core/types'
 
 import type { ToolProvider, ToolRegistration } from './Provider'
-import { isKnownToolCategoryId, resolveToolCategoryId } from './ToolCollections'
+import { isKnownToolCategoryId } from './ToolCollections'
 
 /** 工具轴的一条贡献记录：声明（manifest 权威，带类别）+ 运行态载荷 + 贡献者身份。 */
 type ModToolContributionRecord = AgentModAxisRecord<'tools'>
-
-/** mod 贡献工具的兜底类别：manifest 未声明类别、或声明了未注册类别时按通用工具归类。 */
-const ModToolFallbackCategoryId: ToolCategoryId = 'general'
 
 /**
  * Agent mod 贡献工具的 provider。
@@ -31,11 +29,16 @@ class ModToolProvider implements ToolProvider {
   public readonly override = true
 
   private records: readonly ModToolContributionRecord[] = []
+  private categoryIds = new Set<ToolCategoryId>()
 
-  /** 落地一批 mod 工具贡献；回本次落地诊断（缺绑定 / 声明了未注册类别）。 */
-  public setTools(records: readonly ModToolContributionRecord[]): readonly AgentModDiagnostic[] {
+  /** 原子落地同一 generation 的类别与工具；无类别归属的工具 fail-closed。 */
+  public setSurface(
+    records: readonly ModToolContributionRecord[],
+    surface: AgentModSurfaceSnapshot
+  ): readonly AgentModDiagnostic[] {
     const diagnostics: AgentModDiagnostic[] = []
     const landed: ModToolContributionRecord[] = []
+    this.categoryIds = new Set(Object.keys(surface.toolCategories))
 
     for (const record of records) {
       if (!record.payload) {
@@ -48,13 +51,23 @@ class ModToolProvider implements ToolProvider {
         continue
       }
       const declaredCategoryId = record.declaration.categoryId
-      if (declaredCategoryId && !isKnownToolCategoryId(declaredCategoryId)) {
+      if (!declaredCategoryId) {
         diagnostics.push({
-          code: 'desktop.mod.tool-category-unknown',
-          message: `mod「${record.modId}」的工具「${record.key}」声明了未注册的类别「${declaredCategoryId}」，本次按 ${ModToolFallbackCategoryId} 归类。`,
+          code: 'desktop.mod.tool-category-missing',
+          message: `mod「${record.modId}」的工具「${record.key}」没有声明职责类别，拒绝注册。`,
           path: `contributes.tools.${record.key}.categoryId`,
           modId: record.modId,
         })
+        continue
+      }
+      if (!this.isRegisteredCategory(declaredCategoryId)) {
+        diagnostics.push({
+          code: 'desktop.mod.tool-category-unknown',
+          message: `mod「${record.modId}」的工具「${record.key}」引用了未注册的类别「${declaredCategoryId}」，拒绝注册。`,
+          path: `contributes.tools.${record.key}.categoryId`,
+          modId: record.modId,
+        })
+        continue
       }
       landed.push(record)
     }
@@ -71,20 +84,21 @@ class ModToolProvider implements ToolProvider {
     return this.records.flatMap((record): ToolRegistration[] => {
       if (!record.payload) return []
       const declaredCategoryId = record.declaration.categoryId
-      const fallbackCategoryId =
-        declaredCategoryId && isKnownToolCategoryId(declaredCategoryId)
-          ? declaredCategoryId
-          : ModToolFallbackCategoryId
+      if (!declaredCategoryId || !this.isRegisteredCategory(declaredCategoryId)) return []
       return [
         {
           name: record.key,
           tool: record.payload,
-          categoryId: resolveToolCategoryId(record.key, fallbackCategoryId),
+          categoryId: declaredCategoryId,
         },
       ]
     })
   }
+
+  private isRegisteredCategory(categoryId: string): categoryId is ToolCategoryId {
+    return isKnownToolCategoryId(categoryId) || this.categoryIds.has(categoryId)
+  }
 }
 
-export { ModToolFallbackCategoryId, ModToolProvider }
+export { ModToolProvider }
 export type { ModToolContributionRecord }

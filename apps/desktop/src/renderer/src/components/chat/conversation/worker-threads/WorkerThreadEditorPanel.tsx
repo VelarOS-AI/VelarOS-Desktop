@@ -1,8 +1,8 @@
 import { type ReactElement, useEffect, useState } from 'react'
 import { isArray, isEmpty, isNumber, isObject, Log, toNullable } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
+import type { ProjectRootEntry } from '@velaros-ai/project/contracts'
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
-import type { WorkspaceRootEntry } from '@velaros-ai/workspace/contracts'
 
 import type { ChatWorkerThread } from '@hooks/chat'
 import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
@@ -23,8 +23,8 @@ type WorkerThreadDetailStatus = 'loading' | 'loaded' | 'failed'
 export interface WorkerThreadEditorPanelProps {
   thread: ChatWorkerThread
   sessionId: string
-  activeWorkspaceRoot?: LooseOptional<string>
-  workspaceRoots?: WorkspaceRootEntry[]
+  activeProjectRoot?: LooseOptional<string>
+  projectRoots?: ProjectRootEntry[]
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
@@ -65,8 +65,8 @@ function normalizeLoadedWorkerThread(value: unknown): Nullable<ChatWorkerThread>
 export function WorkerThreadEditorPanel({
   thread,
   sessionId,
-  activeWorkspaceRoot,
-  workspaceRoots,
+  activeProjectRoot,
+  projectRoots,
   onOpenBrowserLink,
   onOpenFileChange,
   onReviewFileChanges,
@@ -142,8 +142,8 @@ export function WorkerThreadEditorPanel({
         sessionId={sessionId}
         thread={threadForDetail}
         shouldScrollThreadBody
-        activeWorkspaceRoot={activeWorkspaceRoot}
-        workspaceRoots={workspaceRoots}
+        activeProjectRoot={activeProjectRoot}
+        projectRoots={projectRoots}
         onOpenBrowserLink={onOpenBrowserLink}
         onOpenFileChange={onOpenFileChange}
         onReviewFileChanges={onReviewFileChanges}

@@ -19,19 +19,24 @@
 //  - 后段：进程内 Kernel（能力模块注册 → mod 服务 → IPC 面）。
 //  - **进程内装栈**（kernel-contract §15：完整宿主不经 kernel-client、不拉 daemon）。
 import { createAgentKernelModule } from '@velaros-ai/agent'
+import { createBrowserBundledModDefinition } from '@velaros-ai/browser/composition/mod'
 import { Log } from '@velaros-ai/core'
 import {
   renderTurnContextBlock,
   TurnContextMidRunNoteLead,
 } from '@velaros-ai/core/utils/TurnContextFormat'
-import { createGameBundledModDefinition, type GameModId } from '@velaros-ai/game/composition'
+import { createDevelopmentBundledModDefinition } from '@velaros-ai/development/composition'
+import { createGameBundledModDefinition } from '@velaros-ai/game/composition/mod'
+import { GameModId } from '@velaros-ai/game/contracts'
 import { MemoryVectorBackendId } from '@velaros-ai/memory/vector'
 import type { ModelRuntimeComposition } from '@velaros-ai/model/node'
+import { createProjectBundledModDefinition } from '@velaros-ai/project/composition'
+import { createSystemBundledModDefinition } from '@velaros-ai/system/composition'
 import { app } from 'electron'
 
-import { GameSpaceAgentModId } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
-
 import { codeIntelligenceService } from '../codeIntelligence/Runtime'
+import { DesktopSpaceService } from '../desktop/DesktopSpaceService'
+import { DesktopSpaceSessions } from '../desktop/DesktopSpaceSessions'
 import type { VelarOSDeploymentConfiguration } from '../EnvSchema'
 import { readVelarOSDeploymentConfiguration } from '../EnvSchema'
 import { createExecutionRuntime } from '../execution/Runtime'
@@ -63,9 +68,9 @@ import {
 import { RealtimeAudioCredentialStore } from '../storage/speech/RealtimeAudioCredentialStore'
 import { WhisperTranscriptionService } from '../storage/speech/WhisperTranscriptionService'
 import { createSystemRuntime, type SystemRuntimeDesktopActions } from '../system/Runtime'
-import { SystemService } from '../system/service/SystemService'
 import { ModToolProvider } from '../tools/ModToolProvider'
 import { ToolService } from '../tools/Service'
+import { setAgentModToolCatalog } from '../tools/ToolCollections'
 import { ProjectMemoryLifecycle } from '../workspace/project/ProjectMemoryLifecycle'
 import { ProjectSurfaceService } from '../workspace/project/Service'
 import { createWorkspaceRuntime } from '../workspace/Runtime'
@@ -90,18 +95,6 @@ import type {
   SystemRuntime,
   WorkspaceRuntime,
 } from './RuntimeTypes'
-
-/**
- * 随包游戏 mod 的标识，同时钉住两个源头。
- *
- * 类型注解取自游戏能力包自报的常量，取值取自空间注册表声明的常量——两者一旦分叉当场编译红。
- * 分叉的真机症状极难认：空间的运行期门守着一个不存在的标识、于是永远判「关着」，而工具档那边
- * 照常激活，看上去像是门自己在抽风。
- *
- * 为什么不让注册表直接引用能力包常量：那个入口会拖进宿主装配件，而空间注册表住共享层、
- * 要随渲染进程一起打包（渲染侧同样只能拿字面量）。
- */
-const GameBundledModId: typeof GameModId = GameSpaceAgentModId
 
 /**
  * 主进程依赖组装器。
@@ -166,7 +159,7 @@ class MainComposition {
     // Phase 4：领域 runtime 工厂按领域拆分，便于阅读每个子系统的存储和领域服务组合。
     const projectMemoryLifecycle = new ProjectMemoryLifecycle(codeIntelligenceService)
     const workspaceRuntime = createWorkspaceRuntime(configStore, {
-      onWorkspaceFilesChanged: (event) => {
+      onProjectFilesChanged: (event) => {
         if (event.source === 'file-change-transaction') {
           projectMemoryLifecycle.scheduleProjectCodeGraphSync(event.rootPath)
         }
@@ -174,6 +167,10 @@ class MainComposition {
       turnContextAppendHub,
     })
     const systemRuntime = createSystemRuntime(workspaceRuntime, configStore, this.desktopActions)
+    const desktopSpaceSessions = new DesktopSpaceSessions(
+      workspaceRuntime.workspaceRootService,
+      () => systemRuntime.systemDomainService.listIntegrationDescriptors()
+    )
     const memoryRuntime = createMemoryRuntime()
     const knowledgeRuntime = createKnowledgeRuntime(
       configStore,
@@ -214,7 +211,7 @@ class MainComposition {
       workspaceRuntime,
       derivedIndexBackends: memoryVectorIndex ? [memoryVectorIndex] : [],
     })
-    // 记忆工具（save_memory / search_memories / …）与自动采集必须落在同一个权威层上：
+    // 记忆工具（memory:save / memory:search / …）与自动采集必须落在同一个权威层上：
     // 建工具上下文的两处装配件（执行 runtime / 网页会话桥）从此收这个带后端的 runtime，
     // 而不是只带 SQLite 树领域服务的裸 memoryRuntime。
     const resolvedMemoryRuntime: ResolvedMemoryRuntime = {
@@ -228,7 +225,13 @@ class MainComposition {
     // ContextBuilder / ExecutionService；真正的 pack 装载（IO）留到 MainServices.warmup
     // 调 `modService.assembleAgentAxis()` 触发（pack 清单 owner 是本地 pack store）。
     const kernelRuntime = new DesktopKernelRuntime()
-    const bundledAgentModPacks = [createGameBundledModDefinition()]
+    const bundledAgentModPacks = [
+      createSystemBundledModDefinition(),
+      createProjectBundledModDefinition(),
+      createDevelopmentBundledModDefinition(),
+      createBrowserBundledModDefinition(),
+      createGameBundledModDefinition(),
+    ]
     const agentModRuntime = new DesktopAgentModRuntime({
       versions: {
         velarosVersion: kernelRuntime.version,
@@ -247,6 +250,7 @@ class MainComposition {
     const executionRuntime = createExecutionRuntime(
       workspaceRuntime,
       systemRuntime,
+      desktopSpaceSessions,
       resolvedMemoryRuntime,
       knowledgeRuntime,
       configService,
@@ -261,16 +265,21 @@ class MainComposition {
       // 通知服务唯一注入点：runtime 工厂内部自行 attach 到 contextHelper。
       systemNotificationService,
       agentModRuntime.seams,
-      () => agentModRuntime.isModActive(GameBundledModId)
+      () => agentModRuntime.isModActive(GameModId),
+      () => agentModRuntime.getSurfaceSnapshot()
     )
     // mod 投影落点：工具注册表与提示词段注册表。内置轴 mod 的贡献 Desktop 已直连消费，
     // 这里只落 pack 贡献（投影与直连逐项等价，载荷对象同一性由 Loader 保证）。
     const modToolProvider = new ModToolProvider()
     const registeredModSegmentIds = new Set<string>()
     agentModRuntime.bindSinks({
-      tools: (records) => {
+      surface: (surface) => {
+        setAgentModToolCatalog(surface)
+        toolRegistry.setAgentModSurface(surface)
+      },
+      tools: (records, surface) => {
         // 先落地（会筛掉缺绑定的条目并算出类别归属），再整体重注册 provider。
-        const diagnostics = modToolProvider.setTools(records)
+        const diagnostics = modToolProvider.setSurface(records, surface)
         toolRegistry.registerProvider(modToolProvider)
         return diagnostics
       },
@@ -325,25 +334,21 @@ class MainComposition {
     })
 
     // Phase 10：聊天门面（环境回合上下文聚合 + 执行协调器 + ChatService）。
-    const {
-      chatService,
-      turnContextFanIn,
-      engineSessionLedger,
-      engineSessionService,
-    } = assembleChat({
-      executionRuntime,
-      configService,
-      workspaceRuntime,
-      velarHookRuntime,
-      memoryAdapter,
-      memoryRuntime,
-      chatPayloadStore,
-      chatStateStore,
-      activeContextStore,
-      contextRetrievalService,
-      sessionSearchService,
-      turnContextAppendHub,
-    })
+    const { chatService, turnContextFanIn, engineSessionLedger, engineSessionService } =
+      assembleChat({
+        executionRuntime,
+        configService,
+        workspaceRuntime,
+        velarHookRuntime,
+        memoryAdapter,
+        memoryRuntime,
+        chatPayloadStore,
+        chatStateStore,
+        activeContextStore,
+        contextRetrievalService,
+        sessionSearchService,
+        turnContextAppendHub,
+      })
 
     // velaros.agent 能力：进程内 module host 的 Agent 模块，实现仍是本进程
     // SoloExecutionService（唯一执行路）。聊天不经这里——它直连 Solo；本模块服务的是
@@ -398,7 +403,9 @@ class MainComposition {
     )
     const modService = new DesktopModService(agentModPackStore, agentModRuntime, {
       onDisabled: (modId) =>
-        modId === GameBundledModId ? executionRuntime.contextHelper.disposeAllGameSessions() : undefined,
+        modId === GameModId
+          ? executionRuntime.contextHelper.disposeAllGameSessions()
+          : undefined,
     })
 
     // Phase 11：Velar Hooks 引导中继 / 命令网关 / 本机 loopback HTTP 服务。
@@ -460,10 +467,12 @@ class MainComposition {
       velarHookCommandGateway,
       velarHookHttpServer,
       velarHookGuideRelay,
-      systemService: new SystemService(
+      desktopSpaceService: new DesktopSpaceService(
         systemRuntime.systemDomainService,
         workspaceRuntime.workspaceRootService,
         workspaceRuntime.workspaceDomainService,
+        workspaceRuntime.projectDiscoveryService,
+        desktopSpaceSessions,
         executionRuntime.browserRuntime,
         configService,
         executionRuntime.agentModelResolver,

@@ -1,7 +1,7 @@
 import { homedir } from 'node:os'
 import { isAbsolute, resolve } from 'node:path'
 
-import type { SystemGlobalSearchOptions, SystemGlobalSearchResult } from '@velaros-ai/system-tools'
+import type { SystemGlobalSearchOptions, SystemGlobalSearchResult } from '@velaros-ai/system'
 
 import type { WorkspaceRootService } from '../../workspace/domain'
 import type { SystemSearchStore } from '../storage/SearchStore'

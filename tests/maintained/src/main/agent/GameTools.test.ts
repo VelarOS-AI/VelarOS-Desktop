@@ -16,6 +16,16 @@ async function createGameProject(): Promise<string> {
   await mkdir(join(root, 'scenes'), { recursive: true })
   await mkdir(join(root, 'assets'), { recursive: true })
   await writeFile(
+    join(root, 'package.json'),
+    JSON.stringify({
+      private: true,
+      scripts: {
+        dev: 'fixture-dev-server',
+        'dev:refreshed': 'fixture-refreshed-dev-server',
+      },
+    }),
+  )
+  await writeFile(
     join(root, 'game.project.json'),
     JSON.stringify({
       name: 'host-test',
@@ -66,12 +76,12 @@ function buildArgs(
     system: {
       canStartBackgroundCommands: () => false,
     } as GameBuildArgs['system'],
-    workspace: {
+    project: {
       getRootPath: () => root,
       runCommand: async () => {
         throw new Error('unexpected command')
       },
-    } as unknown as ToolContext['workspace'],
+    } as unknown as ToolContext['project'],
     ...overrides,
   }
 }
@@ -237,7 +247,7 @@ void test('refreshes runtime availability and rejects credential-bearing dev URL
           },
         }
       },
-    } as unknown as ToolContext['workspace']
+    } as unknown as ToolContext['project']
     const browserRuntime = {} as NonNullable<GameBuildArgs['browserRuntime']>
     const context = new DesktopGameToolContext()
     const runnable = context.buildGame(
@@ -246,7 +256,7 @@ void test('refreshes runtime availability and rejects credential-bearing dev URL
         system: {
           canStartBackgroundCommands: () => true,
         } as GameBuildArgs['system'],
-        workspace,
+        project: workspace,
       }),
     )
 
@@ -269,7 +279,7 @@ void test('refreshes runtime availability and rejects credential-bearing dev URL
 
     const editorOnly = context.buildGame(
       buildArgs(root, {
-        workspace,
+        project: workspace,
       }),
     )
     assert.equal(editorOnly.runtime.isAvailable(), false)
@@ -278,7 +288,7 @@ void test('refreshes runtime availability and rejects credential-bearing dev URL
   }
 })
 
-void test('stops a managed game process through the latest workspace port', async () => {
+void test('stops a managed game process through the latest project port', async () => {
   const root = await createGameProject()
   const projectPath = join(root, 'game.project.json')
   const project = JSON.parse(await readFile(projectPath, 'utf8')) as {
@@ -330,14 +340,15 @@ void test('stops a managed game process through the latest workspace port', asyn
         },
       }
     },
-  }) as unknown as ToolContext['workspace']
+  }) as unknown as ToolContext['project']
   const browserRuntime = {
+    presentPage: async () => ({}),
     openPage: async () => undefined,
     showPage: async () => ({}),
     closeSession: async () => undefined,
     evaluateScript: async () => ({
       ok: true,
-      result: true,
+      result: { ready: true, error: null },
     }),
   } as unknown as NonNullable<GameBuildArgs['browserRuntime']>
   const initialCalls: string[] = []
@@ -345,12 +356,13 @@ void test('stops a managed game process through the latest workspace port', asyn
 
   try {
     const context = new DesktopGameToolContext()
+    await context.attachStage('game-host-test', 1001)
     const running = context.buildGame(buildArgs(root, {
       browserRuntime,
       system: {
         canStartBackgroundCommands: () => true,
       } as GameBuildArgs['system'],
-      workspace: workspaceFor(initialCalls),
+      project: workspaceFor(initialCalls),
     }))
     await running.runtime.run({})
 
@@ -359,7 +371,7 @@ void test('stops a managed game process through the latest workspace port', asyn
       system: {
         canStartBackgroundCommands: () => true,
       } as GameBuildArgs['system'],
-      workspace: workspaceFor(refreshedCalls),
+      project: workspaceFor(refreshedCalls),
     }))
     await refreshed.runtime.stop()
 
@@ -430,8 +442,9 @@ void test('revokes a running game runtime when BrowserRuntime disappears', async
           },
         }
       },
-    } as unknown as ToolContext['workspace']
+    } as unknown as ToolContext['project']
     const browserRuntime = {
+      presentPage: async () => ({}),
       openPage: async (
         _sessionId: string,
         context: { url: string },
@@ -444,16 +457,17 @@ void test('revokes a running game runtime when BrowserRuntime disappears', async
       },
       evaluateScript: async () => ({
         ok: true,
-        result: true,
+        result: { ready: true, error: null },
       }),
     } as unknown as NonNullable<GameBuildArgs['browserRuntime']>
     const context = new DesktopGameToolContext()
+    await context.attachStage('game-host-test', 1001)
     const running = context.buildGame(buildArgs(root, {
       browserRuntime,
       system: {
         canStartBackgroundCommands: () => true,
       } as GameBuildArgs['system'],
-      workspace,
+      project: workspace,
     }))
 
     await running.runtime.run({})
@@ -473,7 +487,7 @@ void test('revokes a running game runtime when BrowserRuntime disappears', async
       system: {
         canStartBackgroundCommands: () => true,
       } as GameBuildArgs['system'],
-      workspace,
+      project: workspace,
     }))
     const rerun = await refreshed.runtime.run({})
     assert.equal(rerun.restarted, true)
@@ -483,7 +497,7 @@ void test('revokes a running game runtime when BrowserRuntime disappears', async
       'bun run dev:refreshed',
     ])
 
-    const revoked = context.buildGame(buildArgs(root, { workspace }))
+    const revoked = context.buildGame(buildArgs(root, { project: workspace }))
     assert.equal(revoked.runtime.isAvailable(), false)
     await stopped
     assert.equal(closeCalls, 1)
@@ -514,7 +528,7 @@ void test('isolates rebuilt runtime pages by capability generation', async () =>
     root: string,
     pid: number,
     stopGate?: Promise<void>
-  ): ToolContext['workspace'] =>
+  ): ToolContext['project'] =>
     ({
       getRootPath: () => root,
       runCommand: async (command: string, options: { background?: boolean }) => {
@@ -555,8 +569,9 @@ void test('isolates rebuilt runtime pages by capability generation', async () =>
           },
         }
       },
-    }) as unknown as ToolContext['workspace']
+    }) as unknown as ToolContext['project']
   const browserRuntime = {
+    presentPage: async () => ({}),
     openPage: async (sessionId: string) => {
       openedSessionIds.push(sessionId)
     },
@@ -566,7 +581,7 @@ void test('isolates rebuilt runtime pages by capability generation', async () =>
     },
     evaluateScript: async () => ({
       ok: true,
-      result: true,
+      result: { ready: true, error: null },
     }),
   } as unknown as NonNullable<GameBuildArgs['browserRuntime']>
   const system = {
@@ -576,11 +591,12 @@ void test('isolates rebuilt runtime pages by capability generation', async () =>
   try {
     await Promise.all([enableReadyText(firstRoot), enableReadyText(secondRoot)])
     const context = new DesktopGameToolContext()
+    await context.attachStage('game-host-test', 1001)
     const first = context.buildGame(
       buildArgs(firstRoot, {
         browserRuntime,
         system,
-        workspace: workspaceFor(firstRoot, 41001, firstStopGate),
+        project: workspaceFor(firstRoot, 41001, firstStopGate),
       })
     )
     await first.runtime.run({})
@@ -589,7 +605,7 @@ void test('isolates rebuilt runtime pages by capability generation', async () =>
       buildArgs(secondRoot, {
         browserRuntime,
         system,
-        workspace: workspaceFor(secondRoot, 41002),
+        project: workspaceFor(secondRoot, 41002),
       })
     )
     await second.runtime.run({})

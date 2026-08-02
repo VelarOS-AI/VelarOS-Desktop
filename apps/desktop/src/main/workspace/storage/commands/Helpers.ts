@@ -7,9 +7,9 @@ import { join } from 'node:path'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
-import { shouldReapForegroundProcessGroupAfterExit } from '@velaros-ai/system-tools'
-import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools'
-import { analyzeCommandExecution } from '@velaros-ai/workspace'
+import { analyzeCommandExecution } from '@velaros-ai/project'
+import { shouldReapForegroundProcessGroupAfterExit } from '@velaros-ai/system'
+import { currentSystemPlatform as platformCompatibility } from '@velaros-ai/system'
 
 const DEFAULT_COMMAND_TIMEOUT_MS = 60_000
 const DEFAULT_COMMAND_OUTPUT_CHARS = 20_000
@@ -156,7 +156,9 @@ class CommandHelper {
 
     if (keep && !outputLog.failed) return outputLog.path
 
-    await rm(outputLog.path, { force: true }).catch(() => undefined /* arch-guard:silent-catch-ok 尽力清理输出日志文件，删除失败非致命 */)
+    await rm(outputLog.path, { force: true }).catch(
+      () => undefined /* arch-guard:silent-catch-ok 尽力清理输出日志文件，删除失败非致命 */
+    )
     return null
   }
 
@@ -175,7 +177,10 @@ class CommandHelper {
    *
    * 在支持进程组的平台先杀进程组；如果进程组不存在，再回退到 shell 进程本身。
    */
-  public terminateForegroundProcess(pid: number | undefined, signal: NodeJS.Signals = 'SIGTERM'): void {
+  public terminateForegroundProcess(
+    pid: number | undefined,
+    signal: NodeJS.Signals = 'SIGTERM'
+  ): void {
     if (!pid) return
 
     const treeKillSpec = platformCompatibility.getProcessTreeKillCommandSpec(pid, signal)
@@ -216,23 +221,24 @@ class CommandHelper {
     }
   }
 
-  public reapForegroundProcessGroupAfterExit(
-    pid: number | undefined,
-    command: string
-  ): void {
+  public reapForegroundProcessGroupAfterExit(pid: number | undefined, command: string): void {
     if (!pid) return
     if (!this.shouldDetachForegroundProcess()) return
     if (!shouldReapForegroundProcessGroupAfterExit(command)) return
 
     this.terminateForegroundProcess(pid, 'SIGTERM')
     const timers = new TimerScope({ name: 'CommandHelper.reapForegroundProcessGroupAfterExit' })
-    timers.after(this.getForceKillDelayMs(), () => {
-      this.terminateForegroundProcess(pid, 'SIGKILL')
-      timers.dispose()
-    }, {
-      label: 'force-kill',
-      unref: true,
-    })
+    timers.after(
+      this.getForceKillDelayMs(),
+      () => {
+        this.terminateForegroundProcess(pid, 'SIGKILL')
+        timers.dispose()
+      },
+      {
+        label: 'force-kill',
+        unref: true,
+      }
+    )
   }
 
   /** 生成后台启动包装命令。 */
@@ -280,7 +286,6 @@ class CommandHelper {
   public buildFallbackTerminateCommand(command: string): Nullable<string> {
     return platformCompatibility.getFallbackTerminateCommand(command)
   }
-
 }
 
 export { CommandHelper, CommandHelper as WorkspaceCommandHelper }

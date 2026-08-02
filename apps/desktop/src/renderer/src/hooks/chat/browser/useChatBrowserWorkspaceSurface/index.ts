@@ -9,7 +9,7 @@
 
 import { useMemo } from 'react'
 
-import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { deriveChatBrowserSiteUrls } from '@hooks/chat/browser/chatBrowserWorkspaceDerived'
 import { useBrowserPageStage } from '@hooks/chat/browser/useBrowserPageStage'
 import type {
@@ -35,7 +35,7 @@ export function useChatBrowserWorkspaceSurface({
 }: UseChatBrowserWorkspaceSurfaceOptions): ChatBrowserWorkspaceSurfaceModel {
   const {
     browser: { config: browserConfig },
-  } = useSystemConfig()
+  } = useAppConfig()
   // member=session：会话即工作区，浏览器表面的 scope key 就是 sessionId（不再有第二级分区）。
   const browserSurfaceScopeId = sessionId
   const browserSiteUrls = useMemo(

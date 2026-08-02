@@ -4,11 +4,11 @@ import { basename, resolve } from 'node:path'
 
 import { AppError } from '@velaros-ai/core/error'
 import { LoggerFactory } from '@velaros-ai/core/logger'
-import { shouldSkipWorkspaceToolDirectory } from '@velaros-ai/workspace'
+import { shouldSkipProjectDirectory } from '@velaros-ai/project'
 import {
-  getRelativePathInsideWorkspaceRoot as getRelativePathInsideRoot,
-  toPortableWorkspaceRelativePath as toPortableRelativePath,
-} from '@velaros-ai/workspace'
+  getRelativePathInsideProjectRoot as getRelativePathInsideRoot,
+  toPortableProjectRelativePath as toPortableRelativePath,
+} from '@velaros-ai/project'
 
 interface ResolvedPath {
   requestedPath: string
@@ -128,7 +128,7 @@ class PathResolver {
       throw new AppError('VALIDATION', '当前项目侧栏不展示隐藏项。')
     }
 
-    if (shouldSkipWorkspaceToolDirectory(trimmedName)) {
+    if (shouldSkipProjectDirectory(trimmedName)) {
       throw new AppError('VALIDATION', '当前名称属于内部或重型目录，不能在项目侧栏中展示。')
     }
 

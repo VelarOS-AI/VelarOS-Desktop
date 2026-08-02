@@ -16,18 +16,18 @@ version: 1.0.0
 
 ### 1. 浏览器原生问题清单
 
-Chrome 会自动检查常见 a11y 问题（缺 label、非法 ARIA、低对比度）。先用 `browser_list_console_events` / `browser_get_page_diagnostics` 扫一遍加载期与运行期的 issue,零成本拿到第一批线索。
+Chrome 会自动检查常见 a11y 问题（缺 label、非法 ARIA、低对比度）。先用 `browser:list_console_events` / `browser:get_page_diagnostics` 扫一遍加载期与运行期的 issue,零成本拿到第一批线索。
 
 ### 2. 语义与结构
 
-1. `browser_inspect_page` 拿页面结构,`browser_query_elements`（按 role/文本）定位地标与标题。
-2. **标题层级**：h1→h2→h3 应逐级递进,不跳级。用 `browser_evaluate_script` 快速导出大纲：
+1. `browser:inspect_page` 拿页面结构,`browser:query_elements`（按 role/文本）定位地标与标题。
+2. **标题层级**：h1→h2→h3 应逐级递进,不跳级。用 `browser:evaluate_script` 快速导出大纲：
 
 ```javascript
 () => [...document.querySelectorAll('h1,h2,h3,h4,h5,h6')].map(h => `${h.tagName} ${h.textContent.trim().slice(0, 60)}`)
 ```
 
-3. **阅读顺序**：DOM 顺序驱动读屏顺序。`browser_capture_screenshot` 对照视觉排布,发现 float/absolute 造成的视觉≠逻辑顺序问题。
+3. **阅读顺序**：DOM 顺序驱动读屏顺序。`browser:capture_screenshot` 对照视觉排布,发现 float/absolute 造成的视觉≠逻辑顺序问题。
 
 ### 3. 标签、表单与替代文本
 
@@ -46,8 +46,8 @@ Chrome 会自动检查常见 a11y 问题（缺 label、非法 ARIA、低对比�
 
 ### 4. 焦点与键盘导航
 
-1. `browser_act` `action=press_key` `key=Tab`（或 Shift+Tab）逐步移动焦点。
-2. 每步用 `browser_evaluate_script` 读当前焦点,验证落点符合预期、无「键盘陷阱」：
+1. `browser:act` `action=press_key` `key=Tab`（或 Shift+Tab）逐步移动焦点。
+2. 每步用 `browser:evaluate_script` 读当前焦点,验证落点符合预期、无「键盘陷阱」：
 
 ```javascript
 () => { const el = document.activeElement; return { tag: el?.tagName, id: el?.id, text: el?.textContent?.trim().slice(0, 50), role: el?.getAttribute('role') } }
@@ -78,7 +78,7 @@ el => {
 }
 ```
 
-注意：简化算法不含透明度/渐变/背景图;复杂背景（文字压图）时改用 `browser_capture_region` 截图目测可读性,或建议注入 axe-core 做产线级审计。
+注意：简化算法不含透明度/渐变/背景图;复杂背景（文字压图）时改用 `browser:capture_region` 截图目测可读性,或建议注入 axe-core 做产线级审计。
 
 ### 7. 文档级全局检查
 
@@ -91,7 +91,7 @@ el => {
 })
 ```
 
-顺带可用 `browser_act` `action=configure_emulation` `reducedMotion=reduce` 验证页面是否真的尊重减少动效偏好。
+顺带可用 `browser:act` `action=configure_emulation` `reducedMotion=reduce` 验证页面是否真的尊重减少动效偏好。
 
 ## 产出
 

@@ -1,18 +1,10 @@
 import { AppError } from '@velaros-ai/core/error'
+import { GameModId } from '@velaros-ai/game/contracts'
 
 import type { SystemModOverview } from '@velaros/ipc'
 
-import {
-  GameSpaceAgentModId,
-  spaceRegistry,
-} from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
+import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-
-/**
- * 转出口，不是第二份声明：Desktop 侧的 mod id 单源在空间注册表（那里同时被 main 的运行期
- * 空间门读，并在 `bootstrap/Composition.ts` 与 game 包自报的 id 做编译期对表）。
- */
-export const GameModId = GameSpaceAgentModId
 
 const gameSpaceDescriptor = spaceRegistry
   .list()

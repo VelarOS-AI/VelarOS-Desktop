@@ -22,7 +22,7 @@ import { typedIpc } from '../ipc/TypedIpc'
  * 游戏舞台的 IPC 面。
  *
  * 分两族：**展示**（附着/脱离 webview、状态广播）与**驱动**（起停、重载、换幕、截图、调试读数）。
- * 驱动族是「人不必求 AI 就能自己开关」的落点——它们与 `game_*` 工具走同一个能力对象，
+ * 驱动族是「人不必求 AI 就能自己开关」的落点——它们与 `game:*` 工具走同一个能力对象，
  * 不另起一份运行态（蓝图 §6.2「同一个运行态，不要壳和工具各起一份」）。
  *
  * 起停后统一回**整份舞台快照**而不是运行态一格：换幕/重启会连带改变工程摘要读数与体检结论，
@@ -86,7 +86,11 @@ class GameIpc extends BaseIpcAdapter {
     this.handleResult(
       IpcChannel.Game_StopRuntime,
       async (_event, request: GameStageStopRequest): Promise<GameStageSnapshot> => {
-        await this.context.stopGameFromStage(request.sessionId, request.projectRoot, !!request.force)
+        await this.context.stopGameFromStage(
+          request.sessionId,
+          request.projectRoot,
+          !!request.force
+        )
         return this.context.readGameStageSnapshot(request.sessionId, request.projectRoot)
       }
     )

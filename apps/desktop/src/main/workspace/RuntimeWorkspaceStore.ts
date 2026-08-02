@@ -3,9 +3,9 @@ import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, mkdirSync, realpathSync, statSync, symlinkSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 
-import { isBlank, isNonBlankString,Log } from '@velaros-ai/core'
+import { isBlank, isNonBlankString, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools'
+import { currentSystemPlatform as platformCompatibility } from '@velaros-ai/system'
 
 import { shellEnvService } from '../storage/core/ShellEnv'
 
@@ -23,9 +23,7 @@ interface SessionWorkspaceInput {
 
 /** 把任意分支键收敛成可放进 git 引用与目录名的安全片段。 */
 function sanitizeBranchKey(branchKey: LooseOptional<string>): string {
-  const normalized = (branchKey ?? 'main')
-    .replace(/[^a-zA-Z0-9._-]+/g, '-')
-    .replace(/^-+|-+$/g, '')
+  const normalized = (branchKey ?? 'main').replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '')
   return isBlank(normalized) ? 'main' : normalized
 }
 
@@ -186,7 +184,10 @@ class RuntimeWorkspaceStore {
         '--format',
         '%(refname:short)',
       ])
-      merged = mergedBranches.split('\n').map((b) => b.trim()).includes(sessionBranchName)
+      merged = mergedBranches
+        .split('\n')
+        .map((b) => b.trim())
+        .includes(sessionBranchName)
     } catch (error) {
       this.log.debug('检查会话工作树合并状态失败', {
         sourceRoot: normalizedRoot,
@@ -203,7 +204,11 @@ class RuntimeWorkspaceStore {
    * 删除 session worktree 及对应本地分支。
    * force=true 时跳过未合并检查，直接强制删除。
    */
-  public async deleteSessionWorktree(sourceRoot: string, sessionId: string, force: boolean): Promise<void> {
+  public async deleteSessionWorktree(
+    sourceRoot: string,
+    sessionId: string,
+    force: boolean
+  ): Promise<void> {
     const normalizedRoot = realpathSync(resolve(sourceRoot))
     const sessionBranchName = this.buildSessionBranchName({ sourceRoot, sessionId })
     const targetRoot = this.getTargetRoot(normalizedRoot, sessionBranchName)
@@ -233,9 +238,7 @@ class RuntimeWorkspaceStore {
 
   /** 根据源目录和 session 分支名计算 worktree 目录（同 session 共用）。 */
   private getTargetRoot(sourceRoot: string, sessionBranchName: string): string {
-    const safeBranch = sessionBranchName
-      .replace(/[^a-zA-Z0-9._-]+/g, '-')
-      .replace(/^-+|-+$/g, '')
+    const safeBranch = sessionBranchName.replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '')
 
     const container = this.resolveContainerDir(sourceRoot)
     return join(container, safeBranch)
@@ -305,9 +308,9 @@ class RuntimeWorkspaceStore {
         // 链接失败且目标路径不存在，说明依赖不可复用，需要明确抛错。
         throw new AppError(
           'SYSTEM',
-          `Failed to link source dependencies into ${this.options.displayName} worktree: ${
-            AppError.getMessage(error)
-          }`,
+          `Failed to link source dependencies into ${this.options.displayName} worktree: ${AppError.getMessage(
+            error
+          )}`,
           error
         )
       }

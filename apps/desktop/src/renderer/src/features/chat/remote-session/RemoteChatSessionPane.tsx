@@ -14,14 +14,12 @@ import {
 } from '@/runtime/conversation/projectProductConversationForUi'
 
 function remoteSessionMessages(session: ExternalAgentRemoteSession): ChatMessage[] {
-  const textMessages = session.messages.map(
-    (message): ChatMessage => ({
-      id: `remote-message:${message.id}`,
-      role: message.role,
-      blocks: [{ type: 'text', text: message.text }],
-      timestamp: message.timestamp,
-    })
-  )
+  const textMessages = session.messages.map((message): ChatMessage => ({
+    id: `remote-message:${message.id}`,
+    role: message.role,
+    blocks: [{ type: 'text', text: message.text }],
+    timestamp: message.timestamp,
+  }))
   const toolMessages = session.tools.map((tool): ChatMessage => {
     const block: ToolCallBlock = {
       type: 'tool-call',
@@ -63,8 +61,8 @@ export function RemoteChatSessionPane({
     return {
       sessionId: session.id,
       activeMemberSessionId: session.id,
-      supportsWorkspaceFiles: getWorkspaceSpaceDescriptor(session.workspaceSpace)
-        .supportsWorkspaceFiles,
+      supportsProjectFiles: getWorkspaceSpaceDescriptor(session.workspaceSpace)
+        .supportsProjectFiles,
       messages: projectProductConversationMessagesForUi(remoteSessionMessages(session)),
       messageRunMarkers: [],
       runtime: projectConversationRuntimeForUi(runtime),

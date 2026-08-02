@@ -83,7 +83,9 @@ function getFirstSummaryCandidate(values: Array<Nullable<string> | undefined>): 
   return null
 }
 
-function getLatestActiveWorkerThreadBlock(thread: ChatWorkerThread): Nullable<ChatMessage['blocks'][number]> {
+function getLatestActiveWorkerThreadBlock(
+  thread: ChatWorkerThread
+): Nullable<ChatMessage['blocks'][number]> {
   for (let messageIndex = thread.messages.length - 1; messageIndex >= 0; messageIndex -= 1) {
     const message = thread.messages[messageIndex]
     if (!message || message.role !== 'assistant') continue
@@ -110,7 +112,7 @@ function getActiveWorkerThreadSummaryText(
     case 'thinking':
       return t('chat.workerThreadThinking')
     case 'tool-call':
-      if (block.toolName === 'tool_read') return t('chat.workerThreadReadingSkill')
+      if (block.toolName === 'tooling:read') return t('chat.workerThreadReadingSkill')
       return t('chat.workerThreadCallingTool', { name: block.toolName })
     case 'text':
       return firstSummarySentence(block.text)
@@ -144,18 +146,23 @@ export function getWorkerThreadSummaryText(
     return failureText ? firstSummarySentence(failureText) : t('chat.workerThreadWaitingForOutput')
   }
 
-  if (isWorkerThreadActive(thread)) return (
-    getActiveWorkerThreadSummaryText(thread, t) ??
-    getFirstSummaryCandidate([
-      thread.dag?.latestSummary,
-      thread.phase,
-      thread.summary,
-      thread.output,
-    ]) ??
-    t('chat.workerThreadWaitingForOutput')
-  )
+  if (isWorkerThreadActive(thread))
+    return (
+      getActiveWorkerThreadSummaryText(thread, t) ??
+      getFirstSummaryCandidate([
+        thread.dag?.latestSummary,
+        thread.phase,
+        thread.summary,
+        thread.output,
+      ]) ??
+      t('chat.workerThreadWaitingForOutput')
+    )
 
-  const finalText = getFirstSummaryCandidate([thread.summary, thread.dag?.latestSummary, thread.output])
+  const finalText = getFirstSummaryCandidate([
+    thread.summary,
+    thread.dag?.latestSummary,
+    thread.output,
+  ])
   return finalText ? firstSummarySentence(finalText) : t('chat.workerThreadWaitingForOutput')
 }
 
@@ -164,7 +171,7 @@ function formatWorkerThreadList(
   items: readonly string[],
   emptyLabel: string
 ): string {
-  if (isEmpty((items as string[]))) return `${label}: ${emptyLabel}`
+  if (isEmpty(items as string[])) return `${label}: ${emptyLabel}`
 
   return [label, ...items.map((item) => `- ${item}`)].join('\n')
 }
@@ -198,10 +205,7 @@ function createWorkerThreadInputMessage(
   }
 }
 
-function hasWorkerThreadInputMessage(
-  threadId: string,
-  messages: readonly ChatMessage[]
-): boolean {
+function hasWorkerThreadInputMessage(threadId: string, messages: readonly ChatMessage[]): boolean {
   return messages.some((message) => message.id === `${threadId}:coordinator`)
 }
 
@@ -250,10 +254,7 @@ export function createWorkerThreadTranscriptMessages(
   const inputMessage = createWorkerThreadInputMessage(thread, t)
   if (!inputMessage) return thread.messages
 
-  return [
-    inputMessage,
-    ...thread.messages,
-  ]
+  return [inputMessage, ...thread.messages]
 }
 
 export function resolveWorkerThreadLayoutKind(_count: number): WorkerThreadLayoutKind {

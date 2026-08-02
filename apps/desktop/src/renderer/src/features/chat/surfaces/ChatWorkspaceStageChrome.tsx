@@ -6,7 +6,7 @@
 //     侧面板走同一张注册表、同一份排序、同一个错误边界；选中/关闭由投影统一挂上，**不写在页签对象里**。
 //  2. **尺寸与拖拽**（`clampWorkspaceStage*Width` / `syncWorkspaceStageLayout` / `usePointerResize`）：
 //     聊天列宽与文件面板宽两根轴，各自 clamp，随容器 ResizeObserver 重算。
-//  3. **贡献点装配**（`buildWorkspaceStageActionContributions` + `materializeModShellActionContributions`）：
+//  3. **贡献点装配**（`buildProjectStageActionContributions` + `materializeModShellActionContributions`）：
 //     右上按钮区经 portal 投进 App 的宿主 div，官方按钮与 mod 按钮同源同序。
 //
 // ## 关键不变量（改这些会破什么）
@@ -35,6 +35,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { isEmpty, isFunction, optionalWhen, toNullable } from '@velaros-ai/core'
+import type { ProjectRootEntry } from '@velaros-ai/project/contracts'
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import {
   findWorkerThreadReplacementForDispatchPlaceholder,
@@ -42,7 +43,6 @@ import {
   listWorkerThreadsFromTranscriptPlacement,
 } from '@velaros-ai/ui/conversation'
 import { usePointerResize } from '@velaros-ai/ui/hooks/usePointerResize'
-import type { WorkspaceRootEntry } from '@velaros-ai/workspace/contracts'
 
 import { type WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
@@ -67,7 +67,7 @@ import { EmptyChatWorkspaceStageFileActions } from '@/features/chat/surfaces/cha
 import { EngineReadinessCard } from '@/features/chat/surfaces/EngineReadinessCard'
 import { isGameModActive, isGameWorkspaceSpace } from '@/features/game/gameModActivation'
 import {
-  buildWorkspaceStageActionContributions,
+  buildProjectStageActionContributions,
   defineShellSidePanelContribution,
   materializeModShellActionContributions,
   materializeModShellSidePanelContributions,
@@ -135,7 +135,7 @@ interface WorkspaceStageResizeContext {
 }
 
 interface ChatWorkspaceStageSidePanelContributionsInput {
-  activeWorkspaceRoot?: LooseOptional<string>
+  activeProjectRoot?: LooseOptional<string>
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
@@ -144,7 +144,7 @@ interface ChatWorkspaceStageSidePanelContributionsInput {
   stageFileActions: ChatWorkspaceStageFileActions
   t: ReturnType<typeof useI18n>['t']
   visibleWorkerThreads: ChatWorkerThread[]
-  workspaceRoots?: WorkspaceRootEntry[]
+  projectRoots?: ProjectRootEntry[]
 }
 
 const WorkerThreadPanelIdPrefix = 'worker-thread:'
@@ -176,7 +176,7 @@ function readWorkerThreadIdFromPanelId(panelId: Nullable<string>): Nullable<stri
  * 内容页签（file / diff / preview）**明确不迁**：那是查看器的内核形状，不是贡献点。
  */
 function buildChatWorkspaceStageSidePanelContributions({
-  activeWorkspaceRoot,
+  activeProjectRoot,
   onOpenBrowserLink,
   onOpenFileChange,
   onReviewFileChanges,
@@ -185,7 +185,7 @@ function buildChatWorkspaceStageSidePanelContributions({
   stageFileActions,
   t,
   visibleWorkerThreads,
-  workspaceRoots,
+  projectRoots,
 }: ChatWorkspaceStageSidePanelContributionsInput): readonly ShellSidePanelContribution[] {
   // 注册表对重复 id 是拒载（不可复现的界面比缺一个页签更糟），而 worker 线程来自转录投影——
   // 万一同一线程被锚定两次，这里先按 threadId 去重，别让一条脏数据把整个会话页炸掉。
@@ -220,8 +220,8 @@ function buildChatWorkspaceStageSidePanelContributions({
             <LazyWorkerThreadEditorPanel
               thread={thread}
               sessionId={sessionId}
-              activeWorkspaceRoot={activeWorkspaceRoot}
-              workspaceRoots={workspaceRoots}
+              activeProjectRoot={activeProjectRoot}
+              projectRoots={projectRoots}
               onOpenBrowserLink={onOpenBrowserLink}
               onOpenFileChange={onOpenFileChange ?? stageFileActions.onOpenFileChange}
               onReviewFileChanges={onReviewFileChanges ?? stageFileActions.onReviewFileChanges}
@@ -303,7 +303,7 @@ interface ChatWorkspaceStageChromeProps {
   selectedWorkerThreadId?: LooseOptional<string>
   workerThreadOpenRequestKey?: number
   workerThreads?: ChatWorkerThread[]
-  workspaceRoots?: WorkspaceRootEntry[]
+  projectRoots?: ProjectRootEntry[]
   workspaceRootPath?: LooseOptional<string>
   onDebugOpenChange?: (open: boolean) => void
   onOpenBrowserLink?: (url: string) => void | Promise<void>
@@ -334,7 +334,7 @@ export function ChatWorkspaceStageChrome({
   sessionId,
   workerThreadOpenRequestKey = 0,
   workerThreads = EmptyWorkerThreads,
-  workspaceRoots,
+  projectRoots,
   workspaceRootPath = null,
 }: ChatWorkspaceStageChromeProps): ReactElement {
   const { debugFeaturesEnabled } = useRendererPreferences()
@@ -421,7 +421,7 @@ export function ChatWorkspaceStageChrome({
   const builtinSidePanelContributions = useMemo(
     () =>
       buildChatWorkspaceStageSidePanelContributions({
-        activeWorkspaceRoot: workspaceRootPath,
+        activeProjectRoot: workspaceRootPath,
         onOpenBrowserLink,
         onOpenFileChange,
         onReviewFileChanges,
@@ -430,7 +430,7 @@ export function ChatWorkspaceStageChrome({
         stageFileActions,
         t,
         visibleWorkerThreads: workspaceStageWorkerThreads,
-        workspaceRoots,
+        projectRoots,
       }),
     [
       onOpenBrowserLink,
@@ -442,14 +442,15 @@ export function ChatWorkspaceStageChrome({
       t,
       workspaceStageWorkerThreads,
       workspaceRootPath,
-      workspaceRoots,
+      projectRoots,
     ]
   )
   const modShellOverview = useShellModOverview()
   // 游戏空间**不再由本组件承载舞台**：它走 ChatGameStageSurface（画面在左、聊天在右，与浏览器
   // 空间同一形态）。这里只保留「有没有项目区」的判定——游戏空间照样有项目根，但它的主区归
   // 游戏舞台，不该再开一份项目文件舞台。
-  const isGameSpace = isGameModActive(modShellOverview) && isGameWorkspaceSpace(activeWorkspaceSpace)
+  const isGameSpace =
+    isGameModActive(modShellOverview) && isGameWorkspaceSpace(activeWorkspaceSpace)
   // 门关着时引擎跑不起来，舞台归回项目区；绑定与门是两个事实，各读一次（见两个 hook 的判决）。
   const engineBinding = useSessionEngineBinding(sessionId)
   const hasEngineSession = useAgentEnginesEnabled() && !!engineBinding
@@ -468,10 +469,7 @@ export function ChatWorkspaceStageChrome({
    */
   const sidePanelConditionContext: ShellContributionConditionContext = {
     space: activeWorkspaceSpace,
-    stageVisible:
-      hasProjectStage ||
-      hasSystemFileStage ||
-      builtinSidePanelContributions.length > 0,
+    stageVisible: hasProjectStage || hasSystemFileStage || builtinSidePanelContributions.length > 0,
     stageOpen: isWorkspaceStageOpen,
     hasProjectStage,
     debugFeatures: debugFeaturesEnabled,
@@ -991,7 +989,7 @@ export function ChatWorkspaceStageChrome({
   }
   const workspaceStageActionContributions = resolveVisibleShellContributions(
     [
-      ...buildWorkspaceStageActionContributions({
+      ...buildProjectStageActionContributions({
         t,
         isWorkspaceStageExpanded,
         isWorkspaceStageOpen,

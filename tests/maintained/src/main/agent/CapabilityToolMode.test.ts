@@ -27,9 +27,9 @@ void describe('Desktop capability tool mode adapter', () => {
     const session = createSession('browser', [
       'general',
       'memory',
-      'workspace-inspect',
-      'workspace-edit',
-      'system-control',
+      'project-files',
+      'project-changes',
+      'system',
     ])
 
     const result = synchronizeActiveCapabilityToolMode(session, {
@@ -41,14 +41,14 @@ void describe('Desktop capability tool mode adapter', () => {
     assert.deepEqual(session.enabled, new Set(['general', 'memory', 'browser']))
     assert.deepEqual(result.enabledCategories, ['browser'])
     assert.deepEqual(result.disabledCategories, [
-      'workspace-inspect',
-      'workspace-edit',
-      'system-control',
+      'project-files',
+      'project-changes',
+      'system',
     ])
   })
 
   void test('does not enable project categories until a project root is injected', () => {
-    const session = createSession('project', ['general', 'system-control'])
+    const session = createSession('project', ['general', 'system'])
 
     synchronizeActiveCapabilityToolMode(session, {
       hasProjectWorkspace: false,

@@ -15,7 +15,7 @@
 >    `@velaros-ai/model`；`browser-core` / `-runtime` / `-tools` / `-composition` → `@velaros-ai/browser`
 >    的 `./core` `./runtime` `./tools` `./composition` 分区；`computer-*` → `@velaros-ai/computer`；
 >    `knowledge` / `memory-adapter-kernel` → `@velaros-ai/memory` 的 subpath；`kernel-protocol` →
->    `@velaros-ai/core/kernel/protocol`；`workspace` / `system-tools` / `office-tools` / `cli` 包名不变但落
+>    `@velaros-ai/core/kernel/protocol`；Project、Development、System、Office 与 CLI 已统一落在
 >    `packages/<name>`。全表见
 >    [ecosystem-repo-topology.md](./ecosystem-repo-topology.md) §2。
 > 3. **`../VelarOS-Kernel`、`../VelarOS-Browser` 一类 sibling 路径已不在磁盘上，是死路径。** 真身一律在
@@ -30,13 +30,13 @@
 > `apps/desktop/src/**`；`packages/*` 已换算到 `../VelarOS-Platform/packages/**`。对照表见
 > [ecosystem-repo-topology.md §2](./ecosystem-repo-topology.md)。行号是 2026-07-23 快照期行号，未重新核算。
 
-| 类别 | 总量（单位） | 最重灾 top3（真债权重） | 宪章条款 | 清扫波次 |
-|---|---|---|---|---|
-| 一 · 类型判定堆与 `as` 滥用 | **1551**（as 断言：40 `as unknown as` + 1511 bare `as`） | `chat/ExecutionCoordinator.ts`（11 bare + 4 双cast，in-zone 最集中）· `execution/Solo.ts`（10 + 4）· `model/ProviderScriptRegistry.ts`（15 + 3） | §12.5 边界收敛类型 | **#13** 内联判定堆归位 + `as` 白名单守卫 |
-| 二 · 缺席值乱象 + 转换器分裂 | **203**（25 内联 `?? undefined` + 134 值位 `\| undefined` 声明 + 44 重名转换器） | `model/AgentModelResolver.ts`（2× `toNullable ?? undefined` 往返）· `workspace/core/workspace.ts`（14 值位 `\| undefined`）· `ipc/contracts.ts`（9 契约级 `Req \| undefined`） | §12.6 缺席值单一 / §12.7 转换器单源 | **#14** 缺席值统一 + 转换器单源（+ **#16** Nullable 类型面） |
-| 三 · 文件按语法形态堆积 | **42**（35 形态名文件 + 8 确认杂物箱 + 47 巨型文件的多主题子集） | `core/types/system.ts`（3009L/408 导出，按 scope 收纳约 20 域）· `tools/collections/workspace/KernelToolShared.ts`（1293L 8 主题杂物箱）· `tools/collections/builtin/Categories.ts`（2123L 主导出埋 @310） | §12.7 文件按域组织 | **#14** 文件组织清扫 |
-| 四 · 大对象与状态 | **1038**（arch-guard 全仓聚合：0E / 864W / 174I） | `useChat/chatContext.tsx`（`UseChatReturn` 51 成员扁平总线，棘轮盲区）· `core/utils/BrowserLoginDetection.ts`（40，跨文件重复 39）· `scheduler/ScheduledTaskRepository.ts`（32，调度簇最密） | §12.8 对象与状态纪律 | **#15** 状态单源与大对象分片（renderer 重灾区） |
-| 五 · 防御性代码与死代码 | **1585**（312 吞异常点 + 979 死导出候选 + 134 陈旧构建产物 + 160 其他） | `../VelarOS-Platform/packages/core/src`（134 陈旧构建产物全在此）· `src/renderer/src/hooks`（266 死导出 + 最热吞异常文件 `useBrowserPageStageActions.ts`）· `src/main/tools/collections`（149 死导出） | §12.5 / §12.6（防御 cast/nullish 面）+ 构建产物 | **#12**（构建产物）+ **未排面**（312 吞异常 / 979 死导出无专任覆盖） |
+| 类别                         | 总量（单位）                                                                     | 最重灾 top3（真债权重）                                                                                                                                                                                    | 宪章条款                                        | 清扫波次                                                             |
+| ---------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------- |
+| 一 · 类型判定堆与 `as` 滥用  | **1551**（as 断言：40 `as unknown as` + 1511 bare `as`）                         | `chat/ExecutionCoordinator.ts`（11 bare + 4 双cast，in-zone 最集中）· `execution/Solo.ts`（10 + 4）· `model/ProviderScriptRegistry.ts`（15 + 3）                                                           | §12.5 边界收敛类型                              | **#13** 内联判定堆归位 + `as` 白名单守卫                             |
+| 二 · 缺席值乱象 + 转换器分裂 | **203**（25 内联 `?? undefined` + 134 值位 `\| undefined` 声明 + 44 重名转换器） | `model/AgentModelResolver.ts`（2× `toNullable ?? undefined` 往返）· `workspace/core/workspace.ts`（14 值位 `\| undefined`）· `ipc/contracts.ts`（9 契约级 `Req \| undefined`）                             | §12.6 缺席值单一 / §12.7 转换器单源             | **#14** 缺席值统一 + 转换器单源（+ **#16** Nullable 类型面）         |
+| 三 · 文件按语法形态堆积      | **42**（35 形态名文件 + 8 确认杂物箱 + 47 巨型文件的多主题子集）                 | `core/types/system.ts`（3009L/408 导出，按 scope 收纳约 20 域）· `tools/collections/workspace/KernelToolShared.ts`（1293L 8 主题杂物箱）· `tools/collections/builtin/Categories.ts`（2123L 主导出埋 @310） | §12.7 文件按域组织                              | **#14** 文件组织清扫                                                 |
+| 四 · 大对象与状态            | **1038**（arch-guard 全仓聚合：0E / 864W / 174I）                                | `useChat/chatContext.tsx`（`UseChatReturn` 51 成员扁平总线，棘轮盲区）· `core/utils/BrowserLoginDetection.ts`（40，跨文件重复 39）· `scheduler/ScheduledTaskRepository.ts`（32，调度簇最密）               | §12.8 对象与状态纪律                            | **#15** 状态单源与大对象分片（renderer 重灾区）                      |
+| 五 · 防御性代码与死代码      | **1585**（312 吞异常点 + 979 死导出候选 + 134 陈旧构建产物 + 160 其他）          | `../VelarOS-Platform/packages/core/src`（134 陈旧构建产物全在此）· `src/renderer/src/hooks`（266 死导出 + 最热吞异常文件 `useBrowserPageStageActions.ts`）· `src/main/tools/collections`（149 死导出）     | §12.5 / §12.6（防御 cast/nullish 面）+ 构建产物 | **#12**（构建产物）+ **未排面**（312 吞异常 / 979 死导出无专任覆盖） |
 
 **五路粗和 = 4419**（单位异构，不是去重后的独立债务面，详见 §7 末尾数字口径）。
 
@@ -107,7 +107,7 @@
 1. `src/renderer/src` — 145 值位 `| undefined` + 5 处 `?? undefined`（最大 renderer 面）。
 2. `../VelarOS-Platform/packages/agent/src` — 60 `| undefined` + churn 枢纽（9 文件同调两向转换器：ContextSemanticSummarizer / SoloLoop / StreamTurn / Executor / SubAgentSessionStore…）。
 3. `../VelarOS-Platform/packages/model/src` — 最脏单点 `AgentModelResolver.ts`（一个文件 2 处显式往返）+ `toPositiveInteger` 同包两义。
-4. `../VelarOS-Platform/packages/workspace/src/core/workspace.ts` — 14 处值携带 `| undefined`。
+4. `../VelarOS-Platform/packages/project/src/core/workspace.ts` — 14 处值携带 `| undefined`。
 5. `normalizeText` 跨包扩散 — 8 处定义（5 function + 3 inline arrow）散在 memory / agent-runtime / browser-runtime / workbench / src/main 五处，契约互斥（`Nullable<string>` vs `string` vs `+maxChars`）。
 
 ### 最坏示例（file:line）
@@ -149,8 +149,8 @@ arch-guard 四检查（`forbid-nullish-coalescing-defaults` / `forbid-nullish-ch
 1. `../VelarOS-Platform/packages/core/src/types/system.ts` — 3009L / 408 导出，横跨约 20 个不相干配置域（chat provider / agent role / openrouter / model request / knowledge / browser / notification / speech / screen-recording / git…），以 scope 名 `system` 收纳而非域。**本仓头号 §12.7 违规**，连同镜像 `system.d.ts`（2601L）+ barrel `index.ts`（1487L/155 导出）。
 2. `src/main/tools/collections/workspace/KernelToolShared.ts` — 1293L `Shared` 杂物箱，8 子主题（描述格式化 / 参数描述串 / preflight 建议 / 危险路径 / capabilities 常量 / 排除预设 / 文件树 / symbol schema）交错，type/const/function 全程无序。
 3. `src/main/tools/collections/builtin/Categories.ts` — 2123L，主导出 `buildToolDiscoveryCards` 埋在 @310，违反「imports→类型→常量→主导出→私有辅助」固定次序。
-4. `../VelarOS-Platform/packages/system-tools/src/Helpers.ts` — 353L，混 project-context / dev-environment / global-search / system-overview 四子工具共享位。
-5. `../VelarOS-Platform/packages/workspace/src/types/common.ts` — 65L 混装 JsonValue / RiskLevel / Range·OffsetRange·Diagnostic / DiffResult / WorkspaceStatus / TrustSource·TrustLabel 六不相干域。
+4. `../VelarOS-Platform/packages/system/src/Helpers.ts` — 353L，混 project-context / dev-environment / global-search / system-overview 四子工具共享位。
+5. `../VelarOS-Platform/packages/project/src/types/common.ts` — 65L 混装 JsonValue / RiskLevel / Range·OffsetRange·Diagnostic / DiffResult / WorkspaceStatus / TrustSource·TrustLabel 六不相干域。
 
 ### 最坏示例（file:line）
 
@@ -168,7 +168,7 @@ arch-guard 四检查（`forbid-nullish-coalescing-defaults` / `forbid-nullish-ch
 ### 分波建议（3 波）
 
 - **W1（高收益低风险，独立）**：拆 `core/types/system.ts` 按域切成 `provider.ts`/`agent-role.ts`/`browser.ts`/`notification.ts`/`speech.ts`/`git.ts`（连带 `system.d.ts` 镜像 + `index.ts` barrel 重整）——renderer/main 全簇共改热点，先拆收益最大。
-- **W2（工具簇，中风险）**：`KernelToolShared.ts` 按 8 子主题拆；`system-tools/Helpers.ts` 按子工具归域；`workspace/types/common.ts` 六主题各归其位。
+- **W2（工具簇，中风险）**：已由 `@velaros-ai/project`、`@velaros-ai/development`、`@velaros-ai/system` 的职责边界与 Mod Loader 装配取代，不再保留旧工具簇拆分任务。
 - **W3（低优先，纯次序）**：barrel 型 `types.ts`（workspace-crew/stream/tools/memory）内部次序整改 + `logger/helpers.ts` 通用工具外迁 + `prompts/segments/shared.ts` 拆类型与工厂。同名角色约定（Ipc/Service/Runtime/Collection）不动。
 
 ---
@@ -276,42 +276,42 @@ arch-guard 四检查（`forbid-nullish-coalescing-defaults` / `forbid-nullish-ch
 
 > **卫生批 · 2026-07-24（#13/#14/#17 自由区切片，棘轮只降）**：自由区消除 9 处 `as unknown as`（`ExecutionCoordinator` 4→走 `asRecord` 边界守卫 / `ProviderScriptRegistry` 3→走新增 `isProviderScriptDefinitionShape` 结构守卫 / `ForgivingSchema` 2→zod 类型自洽直接删，非 kit 本质需要）；清 2 处 `toNullable(x) ?? undefined` 往返（`AgentModelResolver`，消费方收 `LooseOptional` 且下游 null/undefined 无别，统一到 null 缺席）；`normalizeText` 定义 8→6（hooks 版并入核心单源 `readStringScalar`、memory 版更名 `normalizeEvidenceText` 消同名异义；`browser-runtime`/`BrowserLoginDetection` 两处系页面 `evaluate` 字符串片段，跨 Node 边界不可收敛，保留）；`toPositiveInteger` model-runtime 双义收敛单源（`ProviderScriptRegistry` 导出，返回 `Nullable<number>`，`ContextWindow` 侧改引用）；34 处自由区静默吞错（6 空 `catch{}` + 28 空 `.catch(()=>{})`）补 `silent-catch-ok` 注解——全为 best-effort 清理 / 串行写队列链 / 通知失败路径，逐个判定无行为变化。（agent-runtime / tools / renderer 聊天子树 / conversation-ui / componentLibrary 为并行领地，未触碰。）
 
-| 指标 | 基线（2026-07-23） | 宪章 | 棘轮/门 | 波次 |
-|---|---:|---|---|---|
-| `as unknown as`（代码，剥字符串/注释） | 31 | §12.5 | ✅ 已立门 **error**（`velaros/code-style/forbid-double-cast-bridge`，AST 覆盖 `unknown`/`any` 两种跳板，新增即红；07-24 自由区批消 9→31，live baseline 随抽取工作流并行下探） | #13-W1 |
-| bare `as` 断言 | 1511 | §12.5 | ⚠ 无门 | #13-W3 |
-| 决策堆 `.role` 判定点 | 102 | §12.5 | 部分（`forbidRawRuntimeTypeGuards` 不覆盖 discriminant 链） | #13-W2 |
-| 决策堆 `.status` 判定点 | 305 | §12.5 | 同上 | #13-W2 |
-| 决策堆 `.type` 判定点 | 299 | §12.5 | 同上 | #13-W2 |
-| 决策堆 `.kind` 判定点 | 411 | §12.5 | 同上 | #13-W2 |
-| local 箭头转发盲区 | 29 | §12.5 | ✅ 已立门 **warn**（`forbidTrivialFunctionWrapper` 提牙 info→warn，覆盖面扩到 local const 箭头；现有守卫下 baseline 4 条，边界薄封装仍保守跳过） | #13-W4 |
-| 内联 `?? undefined` 真违规 | 23 | §12.6 | ✅ 已立门 **error**（`velaros/code-style/forbid-undefined-coalescing`，AST，新增即红；07-24 清 AgentModelResolver 2 处 `toNullable ?? undefined` 往返→23。churn 的 warn nudge 并存不冲突） | #14-W3 |
-| 值位 `\| undefined` 声明 | 134 | §12.6 | ✅ 已立门 **warn**（`velaros/code-style/forbid-explicit-undefined-union`，非可选 prop/param 声明位口径；baseline 155 条计数棘轮） | #14-W4 |
-| 重名转换器（≥2 定义） | 43 | §12.7 | 无（07-24 `toPositiveInteger` model-runtime 双义收敛单源→43） | #14-W2 |
-| `normalizeText` 定义数 | 6 | §12.7 | 无（07-24 hooks→`readStringScalar` 单源、memory→`normalizeEvidenceText` 更名，8→6；余 6 = agent-runtime×2 在飞 + workbench×1 批5 + 页面 eval 片段×2 不可收敛 + 兜底） | #14-W2 |
-| `toNullable` 调用总数 | 975 | §12.6 | 信号（约定分裂） | #14 |
-| `toOptional` 调用总数 | 174 | §12.6 | 信号 | #14 |
-| 形态名文件 | 35 | §12.7 | 无 | #14 |
-| 确认杂物箱文件 | 8 | §12.7 | 无 | #14 |
-| 巨型文件 >1000L（排生成/i18n） | 47 | §12.7 | 无 | #14 |
-| **arch-guard 违规总数** | **1038**（0E/864W/174I） | §12.8 | 棘轮仅拦 error（warn/info 可涨，已 1037→1038） | #15 |
-| ├ require-chinese-comments (info) | 148 | §12.8 | info | #15 |
-| ├ forbid-redundant-strict-literal-comparison | 136 | §12.8 | warn | #15-W1 |
-| ├ forbid-raw-runtime-type-guards | 125 | §12.5/8 | warn | #15-W1 |
-| ├ forbid-nullish-churn | 122 | §12.6 | warn | #15-W1 |
-| ├ prefer-loose-optional | 118 | §12.8 | warn | #15-W2 |
-| ├ require-error-logging | 102 | — | warn（不走 `.catch()`） | #15-W2 |
-| ├ prefer-emptiness-helpers | 83 | §12.8 | warn | #15-W2 |
-| ├ duplication/cross-file | 41 | §12.8 | warn | #15-W4 |
-| ├ 其余 6 规则（table-branching/raw-timers/is-present/canonical-coercion/single-property-spread…） | 88 | §12.8 | warn/info | #15 |
-| └ **object-assembly（大对象检测器）** | **0** | §12.8 | ⚠ fire 0 = 结构债对棘轮隐形 | #15-W3 人工 |
-| 吞异常点（catch + promise） | 278 | — | ✅ 已立门 **warn**（`velaros/code-style/forbid-swallowed-errors`：空 `catch {}` + 空 `.catch(() => {})`，补上 `require-error-logging` 不走 `.catch()` 的洞；复用 silent-catch-ok 豁免；07-24 自由区 34 处补注解 312→278） | 未排 |
-| 死导出候选 | 979（112 真死 + 867 过度） | — | 无 | 未排 |
-| 整文件死 | 6（5 确认） | — | 无 | 未排 |
-| 陈旧构建产物（tracked） | 134 | — | 无（应 gitignore） | #12 |
-| @deprecated 产品标记 | 15 | — | 无 | 随迁移消 |
-| architecture-boundary-checks ×7 | 全绿（0） | §12 迁移门 | 棘轮 | 保持 |
-| legacy-checks ×5（source/ipc/registries/pkg） | 全绿（0） | — | 棘轮 | 保持 |
+| 指标                                                                                              |         基线（2026-07-23） | 宪章       | 棘轮/门                                                                                                                                                                                                                   | 波次        |
+| ------------------------------------------------------------------------------------------------- | -------------------------: | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| `as unknown as`（代码，剥字符串/注释）                                                            |                         31 | §12.5      | ✅ 已立门 **error**（`velaros/code-style/forbid-double-cast-bridge`，AST 覆盖 `unknown`/`any` 两种跳板，新增即红；07-24 自由区批消 9→31，live baseline 随抽取工作流并行下探）                                             | #13-W1      |
+| bare `as` 断言                                                                                    |                       1511 | §12.5      | ⚠ 无门                                                                                                                                                                                                                    | #13-W3      |
+| 决策堆 `.role` 判定点                                                                             |                        102 | §12.5      | 部分（`forbidRawRuntimeTypeGuards` 不覆盖 discriminant 链）                                                                                                                                                               | #13-W2      |
+| 决策堆 `.status` 判定点                                                                           |                        305 | §12.5      | 同上                                                                                                                                                                                                                      | #13-W2      |
+| 决策堆 `.type` 判定点                                                                             |                        299 | §12.5      | 同上                                                                                                                                                                                                                      | #13-W2      |
+| 决策堆 `.kind` 判定点                                                                             |                        411 | §12.5      | 同上                                                                                                                                                                                                                      | #13-W2      |
+| local 箭头转发盲区                                                                                |                         29 | §12.5      | ✅ 已立门 **warn**（`forbidTrivialFunctionWrapper` 提牙 info→warn，覆盖面扩到 local const 箭头；现有守卫下 baseline 4 条，边界薄封装仍保守跳过）                                                                          | #13-W4      |
+| 内联 `?? undefined` 真违规                                                                        |                         23 | §12.6      | ✅ 已立门 **error**（`velaros/code-style/forbid-undefined-coalescing`，AST，新增即红；07-24 清 AgentModelResolver 2 处 `toNullable ?? undefined` 往返→23。churn 的 warn nudge 并存不冲突）                                | #14-W3      |
+| 值位 `\| undefined` 声明                                                                          |                        134 | §12.6      | ✅ 已立门 **warn**（`velaros/code-style/forbid-explicit-undefined-union`，非可选 prop/param 声明位口径；baseline 155 条计数棘轮）                                                                                         | #14-W4      |
+| 重名转换器（≥2 定义）                                                                             |                         43 | §12.7      | 无（07-24 `toPositiveInteger` model-runtime 双义收敛单源→43）                                                                                                                                                             | #14-W2      |
+| `normalizeText` 定义数                                                                            |                          6 | §12.7      | 无（07-24 hooks→`readStringScalar` 单源、memory→`normalizeEvidenceText` 更名，8→6；余 6 = agent-runtime×2 在飞 + workbench×1 批5 + 页面 eval 片段×2 不可收敛 + 兜底）                                                     | #14-W2      |
+| `toNullable` 调用总数                                                                             |                        975 | §12.6      | 信号（约定分裂）                                                                                                                                                                                                          | #14         |
+| `toOptional` 调用总数                                                                             |                        174 | §12.6      | 信号                                                                                                                                                                                                                      | #14         |
+| 形态名文件                                                                                        |                         35 | §12.7      | 无                                                                                                                                                                                                                        | #14         |
+| 确认杂物箱文件                                                                                    |                          8 | §12.7      | 无                                                                                                                                                                                                                        | #14         |
+| 巨型文件 >1000L（排生成/i18n）                                                                    |                         47 | §12.7      | 无                                                                                                                                                                                                                        | #14         |
+| **arch-guard 违规总数**                                                                           |   **1038**（0E/864W/174I） | §12.8      | 棘轮仅拦 error（warn/info 可涨，已 1037→1038）                                                                                                                                                                            | #15         |
+| ├ require-chinese-comments (info)                                                                 |                        148 | §12.8      | info                                                                                                                                                                                                                      | #15         |
+| ├ forbid-redundant-strict-literal-comparison                                                      |                        136 | §12.8      | warn                                                                                                                                                                                                                      | #15-W1      |
+| ├ forbid-raw-runtime-type-guards                                                                  |                        125 | §12.5/8    | warn                                                                                                                                                                                                                      | #15-W1      |
+| ├ forbid-nullish-churn                                                                            |                        122 | §12.6      | warn                                                                                                                                                                                                                      | #15-W1      |
+| ├ prefer-loose-optional                                                                           |                        118 | §12.8      | warn                                                                                                                                                                                                                      | #15-W2      |
+| ├ require-error-logging                                                                           |                        102 | —          | warn（不走 `.catch()`）                                                                                                                                                                                                   | #15-W2      |
+| ├ prefer-emptiness-helpers                                                                        |                         83 | §12.8      | warn                                                                                                                                                                                                                      | #15-W2      |
+| ├ duplication/cross-file                                                                          |                         41 | §12.8      | warn                                                                                                                                                                                                                      | #15-W4      |
+| ├ 其余 6 规则（table-branching/raw-timers/is-present/canonical-coercion/single-property-spread…） |                         88 | §12.8      | warn/info                                                                                                                                                                                                                 | #15         |
+| └ **object-assembly（大对象检测器）**                                                             |                      **0** | §12.8      | ⚠ fire 0 = 结构债对棘轮隐形                                                                                                                                                                                               | #15-W3 人工 |
+| 吞异常点（catch + promise）                                                                       |                        278 | —          | ✅ 已立门 **warn**（`velaros/code-style/forbid-swallowed-errors`：空 `catch {}` + 空 `.catch(() => {})`，补上 `require-error-logging` 不走 `.catch()` 的洞；复用 silent-catch-ok 豁免；07-24 自由区 34 处补注解 312→278） | 未排        |
+| 死导出候选                                                                                        | 979（112 真死 + 867 过度） | —          | 无                                                                                                                                                                                                                        | 未排        |
+| 整文件死                                                                                          |                6（5 确认） | —          | 无                                                                                                                                                                                                                        | 未排        |
+| 陈旧构建产物（tracked）                                                                           |                        134 | —          | 无（应 gitignore）                                                                                                                                                                                                        | #12         |
+| @deprecated 产品标记                                                                              |                         15 | —          | 无                                                                                                                                                                                                                        | 随迁移消    |
+| architecture-boundary-checks ×7                                                                   |                  全绿（0） | §12 迁移门 | 棘轮                                                                                                                                                                                                                      | 保持        |
+| legacy-checks ×5（source/ipc/registries/pkg）                                                     |                  全绿（0） | —          | 棘轮                                                                                                                                                                                                                      | 保持        |
 
 **复现命令（只读）**：`node scripts/package-scripts/run.mjs check:architecture`（全量）/ `:list`（列检查）/ `:verify`（一行总结）。仓库根 = `/Users/mac/WebstormProjects/VelarOS-Desktop`。全量输出快照存 `scratchpad/arch-full.txt`（1292 行）。
 

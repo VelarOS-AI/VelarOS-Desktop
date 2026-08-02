@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url'
 import { parseModShellContributions } from '../../apps/desktop/src/main/kernel/ModShellContributions.ts'
 import {
   buildChatSpaceDockContributions,
-  buildWorkspaceStageActionContributions,
+  buildProjectStageActionContributions,
   WorkspaceStageActionContributionIds,
 } from '../../apps/desktop/src/renderer/src/features/shell/contributions/builtinShellContributions.ts'
 import {
@@ -376,7 +376,7 @@ console.log('shellContributionWiring: 壳 UI 三轴贡献构造级探针')
       '舞台 chrome 不该再直接拼 IconButton——按钮由注册表渲染面产出'
     )
     assert.ok(
-      chromeSource.includes('buildWorkspaceStageActionContributions'),
+      chromeSource.includes('buildProjectStageActionContributions'),
       '舞台按钮必须经统一注册出口'
     )
     assert.ok(chromeSource.includes('<ShellActionBar'), 'portal 宿主必须渲染注册表')
@@ -426,7 +426,7 @@ console.log('shellContributionWiring: 壳 UI 三轴贡献构造级探针')
   })
 
   step('④ 舞台四按钮注册项齐全，且可见性走闭集条件而非内联合取', () => {
-    const contributions = buildWorkspaceStageActionContributions({
+    const contributions = buildProjectStageActionContributions({
       t: (key) => key,
       isWorkspaceStageExpanded: false,
       isWorkspaceStageOpen: true,
@@ -464,7 +464,7 @@ console.log('shellContributionWiring: 壳 UI 三轴贡献构造级探针')
   })
 
   step('④ 无调试档 / 无宿主开关时不注册调试按钮（不出点了没反应的按钮）', () => {
-    const withoutHandler = buildWorkspaceStageActionContributions({
+    const withoutHandler = buildProjectStageActionContributions({
       t: (key) => key,
       isWorkspaceStageExpanded: false,
       isWorkspaceStageOpen: true,

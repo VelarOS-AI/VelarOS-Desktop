@@ -14,7 +14,7 @@
 bun test --preload ./tests/maintained/setup.ts tests/maintained/src
 
 # 某个 package 的构建与长期测试
-bun run --cwd packages/workspace test
+bun run --cwd packages/project test
 
 # 发布与打包脚本回归测试
 node --test tests/maintained/scripts/**/*.test.mjs tests/maintained/testLocationPolicy.test.mjs

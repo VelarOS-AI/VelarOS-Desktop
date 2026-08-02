@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { join, resolve } from 'node:path'
 
-import { isEmpty,toNullable } from '@velaros-ai/core'
+import { isEmpty, toNullable } from '@velaros-ai/core'
 
 import { storageRealpathSync } from '../../storage/core/FileSystem'
 import { storagePathService } from '../../storage/core/PathService'
@@ -9,29 +9,28 @@ import { withTempScratchDir } from '../../storage/core/TempScratch'
 import { RuntimeWorkspaceStore } from '../RuntimeWorkspaceStore'
 import { GitShadowSnapshotEngine } from '../snapshot/GitShadowSnapshotEngine'
 
-import { splitGitZeroOutput, WorkspaceSandboxGit } from './Git'
+import { ProjectSandboxGit,splitGitZeroOutput } from './Git'
 import type {
-  WorkspaceSandbox,
-  WorkspaceSandboxBaseFingerprint,
-  WorkspaceSandboxChanges,
-  WorkspaceSandboxCreateInput,
+  ProjectSandbox,
+  ProjectSandboxBaseFingerprint,
+  ProjectSandboxChanges,
+  ProjectSandboxCreateInput,
 } from './Types'
 
-class WorkspaceSandboxService {
+class ProjectSandboxService {
   private readonly store = new RuntimeWorkspaceStore({
     displayName: 'workspace sandbox',
     branchPrefix: 'velaros-sandbox',
     worktreeDirSuffix: '.velaros-sandbox-worktrees',
-    resolveContainerDir: (sourceRoot) =>
-      storagePathService.getSandboxWorktreesBaseDir(sourceRoot),
+    resolveContainerDir: (sourceRoot) => storagePathService.getSandboxWorktreesBaseDir(sourceRoot),
   })
 
   constructor(
     private readonly gitEngine: GitShadowSnapshotEngine = new GitShadowSnapshotEngine(),
-    private readonly git: WorkspaceSandboxGit = new WorkspaceSandboxGit()
+    private readonly git: ProjectSandboxGit = new ProjectSandboxGit()
   ) {}
 
-  public async createSandbox(input: WorkspaceSandboxCreateInput): Promise<WorkspaceSandbox> {
+  public async createSandbox(input: ProjectSandboxCreateInput): Promise<ProjectSandbox> {
     const sourceRoot = storageRealpathSync(resolve(input.sourceRoot))
     const id = `sandbox-${randomUUID()}`
     const createdAt = Date.now()
@@ -71,7 +70,7 @@ class WorkspaceSandboxService {
     }
   }
 
-  public async collectChanges(sandbox: WorkspaceSandbox): Promise<WorkspaceSandboxChanges> {
+  public async collectChanges(sandbox: ProjectSandbox): Promise<ProjectSandboxChanges> {
     return withTempScratchDir('velaros-sandbox-index-', async (dir) => {
       const env = { GIT_INDEX_FILE: join(dir, 'index') }
       await this.git.run(sandbox.root, ['read-tree', 'HEAD'], env)
@@ -84,11 +83,7 @@ class WorkspaceSandboxService {
         )
       ).sort()
       const diff = !isEmpty(changedPaths)
-        ? await this.git.run(
-          sandbox.root,
-          ['diff', '--cached', '--binary', 'HEAD', '--'],
-          env
-        )
+        ? await this.git.run(sandbox.root, ['diff', '--cached', '--binary', 'HEAD', '--'], env)
         : ''
 
       return {
@@ -103,13 +98,8 @@ class WorkspaceSandboxService {
     })
   }
 
-  public async cleanupSandbox(sandbox: WorkspaceSandbox): Promise<void> {
-    await this.store.removeWorktree(
-      sandbox.sourceRoot,
-      sandbox.sessionId,
-      sandbox.branchKey,
-      true
-    )
+  public async cleanupSandbox(sandbox: ProjectSandbox): Promise<void> {
+    await this.store.removeWorktree(sandbox.sourceRoot, sandbox.sessionId, sandbox.branchKey, true)
     await this.gitEngine.deleteCheckpoint({
       root: sandbox.sourceRoot,
       sessionId: sandbox.sessionId,
@@ -121,8 +111,9 @@ class WorkspaceSandboxService {
     sourceRoot: string
     baseCommit: string
     capturedAt: number
-  }): Promise<WorkspaceSandboxBaseFingerprint> {
-    const sourceHead = (await this.git.tryRun(input.sourceRoot, ['rev-parse', 'HEAD']))?.trim() || null
+  }): Promise<ProjectSandboxBaseFingerprint> {
+    const sourceHead =
+      (await this.git.tryRun(input.sourceRoot, ['rev-parse', 'HEAD']))?.trim() || null
     const pathHashes = await this.listCommitPathHashes(input.sourceRoot, input.baseCommit)
 
     return {
@@ -141,7 +132,10 @@ class WorkspaceSandboxService {
     return branch && branch !== 'HEAD' ? branch : null
   }
 
-  private async listCommitPathHashes(root: string, commitId: string): Promise<Record<string, string>> {
+  private async listCommitPathHashes(
+    root: string,
+    commitId: string
+  ): Promise<Record<string, string>> {
     const output = await this.git.run(root, ['ls-tree', '-r', '-z', commitId])
     const pathHashes: Record<string, string> = {}
 
@@ -160,4 +154,4 @@ class WorkspaceSandboxService {
   }
 }
 
-export { WorkspaceSandboxService }
+export { ProjectSandboxService }

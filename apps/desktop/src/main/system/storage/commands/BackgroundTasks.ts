@@ -2,10 +2,21 @@ import { open } from 'node:fs/promises'
 
 import { isArray, isEmpty, isNumber, isObject, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { SystemBackgroundTaskQueryOptions, SystemBackgroundTaskRecord, SystemBackgroundTaskStatus, SystemBackgroundTaskTerminateRequest, SystemBackgroundTaskTerminateResult, SystemCommandResult, SystemCommandScope } from '@velaros-ai/system-tools'
+import type {
+  SystemBackgroundTaskQueryOptions,
+  SystemBackgroundTaskRecord,
+  SystemBackgroundTaskStatus,
+  SystemBackgroundTaskTerminateRequest,
+  SystemBackgroundTaskTerminateResult,
+  SystemCommandResult,
+  SystemCommandScope,
+} from '@velaros-ai/system'
 import type BetterSqlite3 from 'better-sqlite3'
 
-import type { SystemSessionBackgroundTasksTerminateRequest, SystemSessionBackgroundTasksTerminateResult } from '@velaros/ipc'
+import type {
+  SystemSessionBackgroundTasksTerminateRequest,
+  SystemSessionBackgroundTasksTerminateResult,
+} from '@velaros/ipc'
 import type { SystemBackgroundTasksChangedEvent } from '@velaros/ipc'
 
 import { databaseManager } from '../../../storage/core/Database'
@@ -219,9 +230,8 @@ class BackgroundTasks {
       throw new AppError('VALIDATION', '后台任务 id 不能为空。')
     }
 
-    const row = this.db
-      .prepare('SELECT * FROM background_tasks WHERE id = ?')
-      .get(taskId) as BackgroundTaskRow | undefined
+    const row = this.db.prepare('SELECT * FROM background_tasks WHERE id = ?').get(taskId) as
+      BackgroundTaskRow | undefined
 
     if (!row) {
       throw new AppError('NOT_FOUND', `未找到后台任务：${taskId}`)
@@ -393,8 +403,8 @@ class BackgroundTasks {
     try {
       const parsed = JSON.parse(value)
       return isArray(parsed)
-        ? parsed.filter((item: any): item is number =>
-            isNumber(item) && Number.isInteger(item) && item > 0
+        ? parsed.filter(
+            (item: any): item is number => isNumber(item) && Number.isInteger(item) && item > 0
           )
         : []
     } catch (error) {
@@ -414,7 +424,9 @@ class BackgroundTasks {
     return [...new Set(sessionIds.map((sessionId) => sessionId.trim()).filter(Boolean))]
   }
 
-  private publishChange(input: Omit<SystemBackgroundTasksChangedEvent, 'kind' | 'changedAt'>): void {
+  private publishChange(
+    input: Omit<SystemBackgroundTasksChangedEvent, 'kind' | 'changedAt'>
+  ): void {
     if (this.changeListeners.size === 0) return
 
     const event: SystemBackgroundTasksChangedEvent = {

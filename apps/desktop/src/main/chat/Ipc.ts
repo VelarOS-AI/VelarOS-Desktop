@@ -51,7 +51,7 @@ import {
   type ChatSummarizeForHandoffRequest,
   type ChatTranslateThinkingRequest,
   type ChatTurnContextPeekRequest,
-  type SystemSessionRequest,
+  type DesktopSessionRequest,
 } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
 
@@ -212,11 +212,7 @@ class ChatIpc extends IpcEndpoint {
           payload,
           (previewEvent) => {
             if (event.sender.isDestroyed()) return
-            typedIpc.renderer.send(
-              event.sender,
-              IpcChannel.Chat_BrowserPreviewEvent,
-              previewEvent
-            )
+            typedIpc.renderer.send(event.sender, IpcChannel.Chat_BrowserPreviewEvent, previewEvent)
           }
         )
         if (event.sender.isDestroyed()) {
@@ -232,9 +228,8 @@ class ChatIpc extends IpcEndpoint {
       }
     )
 
-    this.handleResult(
-      IpcChannel.Chat_StopBrowserPreviewStream,
-      (event): Promise<void> => this.stopBrowserPreviewStream(event.sender.id)
+    this.handleResult(IpcChannel.Chat_StopBrowserPreviewStream, (event): Promise<void> =>
+      this.stopBrowserPreviewStream(event.sender.id)
     )
 
     this.handleResult(
@@ -245,7 +240,7 @@ class ChatIpc extends IpcEndpoint {
 
     this.handleResult(
       IpcChannel.Chat_DeleteSessionState,
-      (_event, payload: SystemSessionRequest): Promise<void> =>
+      (_event, payload: DesktopSessionRequest): Promise<void> =>
         this.chatService.handleDeleteSessionState(payload)
     )
 

@@ -77,7 +77,7 @@ node_modules：Electron 运行时按需 require/import
 - 不再在 dev 启动时解析大型第三方包。
 - tokenizer、AI SDK、Office 相关包等不再拖慢启动前构建。
 
-这个改动顺手暴露并修复了一个隐性依赖问题：`@velaros-ai/workspace` 实际运行需要 `diff`，现在已补到依赖声明。
+这个改动顺手暴露并修复了一个隐性依赖问题：`@velaros-ai/project` 实际运行需要 `diff`，现在已补到依赖声明。
 
 ### 3. dev 默认关闭 main/preload sourcemap
 
@@ -159,16 +159,16 @@ bun run scripts:run dev:auto
 
 ## 常用命令
 
-| 命令                             | 使用场景                                              |
-| -------------------------------- | ----------------------------------------------------- |
-| `bun run dev`                    | 默认推荐。适合聊天页自改代码，不会自动杀当前 Electron |
-| `bun run scripts:run dev:auto`               | 普通本地开发，main/preload 改动后自动重启             |
-| `bun run scripts:run dev:sourcemap`          | 调试 main/preload sourcemap                           |
+| 命令                                          | 使用场景                                              |
+| --------------------------------------------- | ----------------------------------------------------- |
+| `bun run dev`                                 | 默认推荐。适合聊天页自改代码，不会自动杀当前 Electron |
+| `bun run scripts:run dev:auto`                | 普通本地开发，main/preload 改动后自动重启             |
+| `bun run scripts:run dev:sourcemap`           | 调试 main/preload sourcemap                           |
 | `bun run scripts:run dev:bind-data-component` | 低频调试 DOM 与组件来源，开启 `data-component`        |
-| `bun run scripts:run dev:vite-main`          | 回退旧 Electron Vite main/preload 构建链路            |
-| `bun run scripts:run dev:main-build`         | 只构建 main/preload，用于测速                         |
-| `bun run scripts:run dev:smoke`              | 跑 Electron dev smoke                                 |
-| `bun run scripts:run dev:startup-profile`    | 采样 renderer 首屏、开屏动画退场和关键资源加载时序    |
+| `bun run scripts:run dev:vite-main`           | 回退旧 Electron Vite main/preload 构建链路            |
+| `bun run scripts:run dev:main-build`          | 只构建 main/preload，用于测速                         |
+| `bun run scripts:run dev:smoke`               | 跑 Electron dev smoke                                 |
+| `bun run scripts:run dev:startup-profile`     | 采样 renderer 首屏、开屏动画退场和关键资源加载时序    |
 
 ## 风险控制
 

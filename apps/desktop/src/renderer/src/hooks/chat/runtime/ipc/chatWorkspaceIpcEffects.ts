@@ -7,5 +7,5 @@ export async function loadChatSessionPayloadSnapshot(sessionId: string) {
 }
 
 export async function rescanChatSessionProjectDiscovery(sessionId: string): Promise<void> {
-  Result.unwrap(await rendererIpc.workspace.rescanProjectDiscovery(sessionId))
+  Result.unwrap(await rendererIpc.project.rescanProjectDiscovery(sessionId))
 }

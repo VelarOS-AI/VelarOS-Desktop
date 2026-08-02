@@ -1,10 +1,15 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 
-import { isEmpty,isPresent, toNullable } from '@velaros-ai/core'
+import { isEmpty, isPresent, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import { type SystemOpenPortInfo, type SystemOpenPortQueryOptions, systemPlatformCompatibility as platformCompatibility, type SystemProcessInfo } from '@velaros-ai/system-tools'
-import { parseOpenPortEntries, type RawPortEntry } from '@velaros-ai/system-tools'
+import {
+  currentSystemPlatform as platformCompatibility,
+  type SystemOpenPortInfo,
+  type SystemOpenPortQueryOptions,
+  type SystemProcessInfo,
+} from '@velaros-ai/system'
+import { parseOpenPortEntries, type RawPortEntry } from '@velaros-ai/system'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 
@@ -25,14 +30,16 @@ class PortStore {
   constructor(private readonly processes: ProcessStore) {}
 
   /** 列出系统监听端口。 */
-  public async listOpenPorts(options: SystemOpenPortQueryOptions = {}): Promise<SystemOpenPortInfo[]> {
+  public async listOpenPorts(
+    options: SystemOpenPortQueryOptions = {}
+  ): Promise<SystemOpenPortInfo[]> {
     const shellEnv = await shellEnvService.getShellEnv()
     const { stdout } = await this.runOpenPortInspection(shellEnv)
     const rawEntries = parseOpenPortEntries(stdout, platformCompatibility.getPlatform())
     const processInfoByPid = await this.loadProcessInfo(rawEntries, !!options.includeCwd)
     const portSet = this.normalizePortSet(options)
-    const rangeStart = (toNullable(options.rangeStart))
-    const rangeEnd = (toNullable(options.rangeEnd))
+    const rangeStart = toNullable(options.rangeStart)
+    const rangeEnd = toNullable(options.rangeEnd)
     const normalizedProcessName = toNullable(options.processName?.trim().toLowerCase())
     const limit = this.normalizeLimit(options.limit)
 
@@ -52,7 +59,8 @@ class PortStore {
         if (
           normalizedProcessName &&
           !(entry.processName ?? '').toLowerCase().includes(normalizedProcessName)
-        ) return false
+        )
+          return false
 
         return true
       })
@@ -88,7 +96,8 @@ class PortStore {
         code?: number | string
       }
 
-      if (String(maybeError.code) === '1' && !maybeError.stderr?.trim()) return { stdout: maybeError.stdout ?? '' }
+      if (String(maybeError.code) === '1' && !maybeError.stderr?.trim())
+        return { stdout: maybeError.stdout ?? '' }
 
       throw new AppError('PLATFORM', '读取监听端口失败', error)
     }
@@ -118,17 +127,17 @@ class PortStore {
     entry: RawPortEntry,
     processInfoByPid: Map<number, SystemProcessInfo>
   ): SystemOpenPortInfo {
-    const processInfo = entry.pid ? (toNullable(processInfoByPid.get(entry.pid))) : null
+    const processInfo = entry.pid ? toNullable(processInfoByPid.get(entry.pid)) : null
 
     return {
       port: entry.port,
       protocol: 'tcp',
       pid: entry.pid,
       processName: processInfo?.name ?? entry.processName,
-      command: (toNullable(processInfo?.command)),
+      command: toNullable(processInfo?.command),
       address: entry.address,
       state: entry.state,
-      cwd: (toNullable(processInfo?.cwd)),
+      cwd: toNullable(processInfo?.cwd),
     }
   }
 

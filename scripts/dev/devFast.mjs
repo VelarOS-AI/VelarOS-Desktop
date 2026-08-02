@@ -43,7 +43,7 @@ const require = createRequire(import.meta.url)
 // `electron.vite.config.ts` 的 `main.build.externalizeDeps.exclude` 表达的是同一件事
 // （哪些 @velaros 包不外部化 = 打进主进程），删掉上面两条之后两份集合逐字相等。它跑在另一条
 // 工具链上（TS 配置，`bun run build` / `--vite-main` 兜底路径），本批没有把两者并成一份单源。
-const MainBundledWorkspacePackages = [
+const MainBundledPlatformPackages = [
   '@velaros-ai/agent',
   '@velaros-ai/browser',
   '@velaros-ai/computer',
@@ -51,17 +51,16 @@ const MainBundledWorkspacePackages = [
   '@velaros-ai/game',
   '@velaros-ai/memory',
   '@velaros-ai/model',
-  '@velaros-ai/office-tools',
-  '@velaros-ai/system-tools',
-  '@velaros-ai/workspace',
+  '@velaros-ai/office',
+  '@velaros-ai/system',
+  '@velaros-ai/project',
 ]
 
 // 值不能由包名推出来的那几格：合包后一包一 dist 根，子路径（browser/core、memory/knowledge、
 // agent/protocol …）由 esbuild alias 的前缀匹配自动落到同名 dist 子目录，只有 dist 布局与导出
-// 子路径不同名的两格需要显式条目（esbuild 取最长匹配）；另外两格走源码而不是 dist。
-const WorkspaceAliasOverrides = {
+// 子路径不同名的一格需要显式条目（esbuild 取最长匹配）；另外两格走源码而不是 dist。
+const PlatformAliasOverrides = {
   '@velaros-ai/agent/chat-stream': './node_modules/@velaros-ai/agent/dist/chat/stream',
-  '@velaros-ai/workspace/agent': './node_modules/@velaros-ai/workspace/dist/agent-runtime',
   '@velaros/ipc': './packages/ipc/src',
   '@shared': './apps/desktop/src/shared',
 }
@@ -284,7 +283,7 @@ function createAliasMap(root) {
     ...Object.keys(manifest.dependencies ?? {}),
     ...Object.keys(manifest.devDependencies ?? {}),
   ])
-  const stale = MainBundledWorkspacePackages.filter((name) => !declared.has(name))
+  const stale = MainBundledPlatformPackages.filter((name) => !declared.has(name))
   if (stale.length > 0) {
     throw new Error(
       `devFast 主进程内联包名单与 package.json 脱节：${stale.join('、')} 已不是本仓依赖。` +
@@ -295,8 +294,8 @@ function createAliasMap(root) {
 
   return Object.fromEntries(
     [
-      ...Object.entries(WorkspaceAliasOverrides),
-      ...MainBundledWorkspacePackages.map((name) => [name, `./node_modules/${name}/dist`]),
+      ...Object.entries(PlatformAliasOverrides),
+      ...MainBundledPlatformPackages.map((name) => [name, `./node_modules/${name}/dist`]),
     ].map(([key, value]) => [key, resolve(root, value)])
   )
 }

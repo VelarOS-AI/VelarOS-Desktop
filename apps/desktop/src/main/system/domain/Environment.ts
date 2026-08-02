@@ -4,11 +4,18 @@ import { isAbsolute, join } from 'node:path'
 
 import { isEmpty, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import { type SystemEnvironmentCommandAvailability, type SystemEnvironmentInspection, systemPlatformCompatibility as platformCompatibility, type SystemShellEnvironmentRefreshResult, type SystemToolInstallRequest, type SystemToolInstallResult, type SystemToolInstallSuggestion, type SystemToolPromptHint } from '@velaros-ai/system-tools'
-import { isProjectWorkspaceRootSource } from '@velaros-ai/workspace'
+import {
+  currentSystemPlatform as platformCompatibility,
+  type SystemEnvironmentCommandAvailability,
+  type SystemEnvironmentInspection,
+  type SystemShellEnvironmentRefreshResult,
+  type SystemToolInstallRequest,
+  type SystemToolInstallResult,
+  type SystemToolInstallSuggestion,
+  type SystemToolPromptHint,
+} from '@velaros-ai/system'
 
 import type { ShellEnvService } from '../../storage/core/ShellEnv'
-import type { WorkspaceRootService } from '../../workspace/domain'
 import type { SystemCommands } from '../storage/commands/Runner'
 import { systemToolEnvironmentStore } from '../storage/commands/ToolEnv'
 
@@ -19,7 +26,6 @@ import { systemToolEnvironmentStore } from '../storage/commands/ToolEnv'
  */
 class EnvironmentAnalyzer {
   constructor(
-    private readonly workspaceRootService: WorkspaceRootService,
     private readonly shellEnvService: ShellEnvService,
     private readonly systemCommands: SystemCommands
   ) {}
@@ -53,7 +59,7 @@ class EnvironmentAnalyzer {
   public createSystemToolInstallSuggestion(input: {
     command: string
     reason: string
-    scope: 'workspace' | 'system'
+    scope: 'project' | 'system'
   }): Nullable<SystemToolInstallSuggestion> {
     return systemToolEnvironmentStore.createSuggestionForCommand(input)
   }
@@ -131,17 +137,13 @@ class EnvironmentAnalyzer {
    * 返回 OS、shell PATH、系统/项目工作区以及指定命令/默认命令的可用性。
    */
   public async inspectEnvironment(
-    sessionId: string,
+    _sessionId: string,
     commands?: string[]
   ): Promise<SystemEnvironmentInspection> {
     const shellEnv = await this.shellEnvService.getShellEnv()
     const shellPath = this.shellEnvService.getShellPath(shellEnv)
     const pathEntries = this.resolvePathEntries(shellEnv)
     const commandTargets = this.resolveInspectableCommands(commands)
-    const roots = this.workspaceRootService.listRoots(sessionId)
-    const configuredRoots = roots.filter((root) => isProjectWorkspaceRootSource(root.source))
-    const activeRoot = this.workspaceRootService.getActiveRootPath(sessionId)
-    const systemWorkspaceRoot = this.workspaceRootService.getSystemWorkspaceRootPath(sessionId)
     const commandAvailability = commandTargets.map((commandName) =>
       this.inspectCommand(commandName, pathEntries, shellEnv.PATHEXT)
     )
@@ -176,15 +178,6 @@ class EnvironmentAnalyzer {
         path: shellPath,
         variableCount: Object.keys(shellEnv).length,
         pathEntries,
-      },
-      workspace: {
-        systemWorkspaceRoot,
-        activeRoot,
-        configuredRoots,
-        activeConfiguredRoot:
-          activeRoot && configuredRoots.some((root) => root.path === activeRoot)
-            ? activeRoot
-            : null,
       },
       commands: commandAvailability,
     }

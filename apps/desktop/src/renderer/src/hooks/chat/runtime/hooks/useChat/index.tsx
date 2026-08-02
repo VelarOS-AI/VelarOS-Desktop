@@ -9,7 +9,7 @@ import React, { useCallback, useContext, useEffect, useMemo } from 'react'
 import { isEmpty, isPresent, toNullable } from '@velaros-ai/core'
 import { useStoreWithEqualityFn } from 'zustand/traditional'
 
-import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useChatExecutionActions } from '@hooks/chat/runtime/hooks/useChatExecutionActions'
 import { useChatMessagePaging } from '@hooks/chat/runtime/hooks/useChatMessagePaging'
@@ -95,7 +95,7 @@ function useCurrentChatSession(surfaceScope?: LooseOptional<ChatFolderSurfaceSco
 
 function ChatProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const { locale } = useI18n()
-  const { execution, modelProvider } = useSystemConfig()
+  const { execution, modelProvider } = useAppConfig()
   const defaultRunStrategy = execution.defaultRunStrategy
   const { config: chatConfig, isReady: isChatConfigReady } = useChatConfig()
 
@@ -262,7 +262,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     activeWorkspaceContextRootPath: currentSession.rootPath,
     activeWorkspaceContextBrowserSiteUrl: currentSession.browserSiteUrl,
     activeWorkspaceContextSpace: currentSession.space,
-    workspaceRootApi: rendererIpc.workspace,
+    spaceSelectionApi: rendererIpc,
     ensureSessionWorkspacePayloadsHydrated,
   })
   useChatWorkspaceFilesChangedSyncEffect({
@@ -423,7 +423,7 @@ function useChatSessionList(
   options: ChatSurfaceSelectionOptions = {}
 ): ChatSessionListContextValue & ChatContextSessionActionSlice {
   const actions = useRequiredChatActions()
-  const { advancedRuntime } = useSystemConfig()
+  const { advancedRuntime } = useAppConfig()
   const listSlice = useStoreWithEqualityFn(
     chatStore,
     (state) =>

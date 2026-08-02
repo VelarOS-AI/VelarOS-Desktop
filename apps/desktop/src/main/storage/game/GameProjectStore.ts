@@ -304,7 +304,7 @@ class DesktopGameManifestDocumentStore implements GameManifestDocumentStore {
   /**
    * 工程内清单的有界遍历。
    *
-   * 扫描面必须与「模型能把 `.scene.json` / `.prefab.json` 写到哪里」一致——它调 `ws_edit`
+   * 扫描面必须与「模型能把 `.scene.json` / `.prefab.json` 写到哪里」一致——它调 `project:edit`
    * 时并不受 `scenes/` `prefabs/` 约束（真机就写在了 `levels/`），只扫两个固定目录等于
    * 让「一个 id 只有一个载体」这条不变量在半个工程里失效。
    *

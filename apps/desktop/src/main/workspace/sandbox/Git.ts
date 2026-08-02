@@ -1,16 +1,10 @@
-import { isObject, Log,truncate } from '@velaros-ai/core'
+import { isObject, Log, truncate } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { execa } from 'execa'
 
 import { shellEnvService } from '../../storage/core/ShellEnv'
 
-type WorkspaceSandboxGitRunner = (
-  root: string,
-  args: string[],
-  extraEnv?: Record<string, string>
-) => Promise<string>
-
-class WorkspaceSandboxGit {
+class ProjectSandboxGit {
   public async run(
     root: string,
     args: string[],
@@ -44,15 +38,17 @@ class WorkspaceSandboxGit {
     try {
       return await this.run(root, args, extraEnv)
     } catch (error) {
-      Log.tag('WorkspaceSandboxGit').warn('sandbox git command failed', { root, args, error })
+      Log.tag('ProjectSandboxGit').warn('sandbox git command failed', { root, args, error })
       return null
     }
   }
 }
 
 function splitGitZeroOutput(output: string): string[] {
-  return output.split('\0').map((entry) => entry.trim()).filter(Boolean)
+  return output
+    .split('\0')
+    .map((entry) => entry.trim())
+    .filter(Boolean)
 }
 
-export { splitGitZeroOutput, WorkspaceSandboxGit }
-export type { WorkspaceSandboxGitRunner }
+export { ProjectSandboxGit,splitGitZeroOutput }

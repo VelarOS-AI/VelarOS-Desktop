@@ -1,5 +1,13 @@
 import { isObject, isPresent, isString, optionalWhen, toNullable } from '@velaros-ai/core'
-import type { CapabilityAutoApprovalNotice, StreamWorkerThreadChatEvent, StreamWorkerThreadPayload, TextBlock, ThinkingBlock, ToolCallBlock, UserActionCard } from '@velaros-ai/core/types'
+import type {
+  CapabilityAutoApprovalNotice,
+  StreamWorkerThreadChatEvent,
+  StreamWorkerThreadPayload,
+  TextBlock,
+  ThinkingBlock,
+  ToolCallBlock,
+  UserActionCard,
+} from '@velaros-ai/core/types'
 import { serializeToolResultForRecall } from '@velaros-ai/core/utils/toolResultSerialization'
 
 import type { ProductConversationContentBlock } from '@shared/conversation/ProductConversation'
@@ -369,14 +377,14 @@ function appendNotice(
     const productId =
       productBlock.type === 'scheduled-task-proposal'
         ? productBlock.proposal.id
-        : productBlock.type === 'workspace-auto-approval'
+        : productBlock.type === 'project-auto-approval'
           ? productBlock.notice.id
           : productBlock.suggestion.id
     return hasNoticeBlock(messages, (block) => {
       switch (productBlock.type) {
         case 'scheduled-task-proposal':
           return block.type === productBlock.type && block.proposal.id === productId
-        case 'workspace-auto-approval':
+        case 'project-auto-approval':
           return block.type === productBlock.type && block.notice.id === productId
         case 'system-tool-install-suggestion':
         case 'flagged-task':

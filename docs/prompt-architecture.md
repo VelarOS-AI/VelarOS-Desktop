@@ -26,13 +26,13 @@ VelarOS 的 system prompt 由 `packages/agent/src/prompts/**` 和 `packages/agen
 - `bootstrap`：只用于识别当前环境、当前工作区职责、用户目标与下一步方向。保留品牌/身份、当前工作区合同、可申请插件、界面语言，以及当前空间最小只读工具；不采集或装配技能索引、完整工具协议、编码信号、项目规则、跨项目代理、记忆治理等执行上下文。
 - `operational`：工具返回后的同一次执行续轮、已有对话续聊、已选 Skill/能力、目标模式、定时任务和无人值守任务直接使用完整上下文。
 
-`packages/agent/src/agent/ContextPhase.ts` 是阶段判定源头；`PromptState` 负责按阶段采集事实，`SoloRunPlanPreparer` 负责按阶段裁剪实际发送给 provider 的工具 schema。轻量首轮不是能力缺失：需要执行时应先使用一个最相关的只读检查、计划、澄清、插件申请或 `tool_map`，下一次 provider 请求自动恢复完整上下文。
+`packages/agent/src/agent/ContextPhase.ts` 是阶段判定源头；`PromptState` 负责按阶段采集事实，`SoloRunPlanPreparer` 负责按阶段裁剪实际发送给 provider 的工具 schema。轻量首轮不是能力缺失：需要执行时应先使用一个最相关的只读检查、计划、澄清、插件申请或 `tooling:map`，下一次 provider 请求自动恢复完整上下文。
 
 每个 turn 的 `contextPhaseTelemetry` 会进入调试面板、结构化下载包和 hooks debug 投影，统一展示阶段、判定原因、system prompt 字符数、实际工具数、工具 schema 字符数和估算 token。调试时必须同时检查首轮体积和工具续轮是否切回 `operational`。
 
 ## 工具索引提示
 
-工具名、参数、可见性和可申请能力不写进稳定 prompt。当前 `runtime.tool-capability-map` 是运行态工具执行链路提示：模型通过 `tool_map` 查询分类、完整工具名索引、工具页状态和 activation 信息，再通过 `tool_replace` 换入需要的能力或工具。换入后，目标工具会在下一轮 AI SDK tools 中以完整 schema 真实暴露。主模型路径不暴露隐藏读页和反射代理入口；工具增删改时优先维护工具注册表、类别、描述和 feature 映射，而不是复制到角色 prompt 或 skill。
+工具名、参数、可见性和可申请能力不写进稳定 prompt。当前 `runtime.tool-capability-map` 是运行态工具执行链路提示：模型通过 `tooling:map` 查询分类、完整工具名索引、工具页状态和 activation 信息，再通过 `tooling:replace` 换入需要的能力或工具。换入后，目标工具会在下一轮 AI SDK tools 中以完整 schema 真实暴露。`tooling:read` 只读取 Skill；反射代理已经删除。工具增删改时优先维护所属 Mod 的 manifest、类别和描述，而不是复制到角色 prompt 或 skill。
 
 插件存在性与 Skill 操作手册分开装配：`runtime.available-workspace-plugins` 只列出当前工作区可申请的插件能力及启用状态；未启用能力可以由模型发起用户申请。`runtime.available-skill-pages` 只列当前工作区可读的工作方法，插件型 Skill 必须等对应 Prompt Feature 启用后才进入索引。
 
@@ -48,9 +48,9 @@ Prompt Feature 的规范源头是 `apps/desktop/src/shared/capabilities/DesktopP
 - renderer 与 main 共用 `@shared/capabilities/DesktopPromptFeatures` 这一份清单，不能再维护第二份数组。
 - 单工具的 prompt feature gate 也由 `DesktopPromptFeatures.ts`（`getDesktopRequiredPromptFeatureForTool`）维护；不要在 prompt 片段、renderer 菜单或 Agent 主干里硬编码工具名白名单。
 
-计划能力也走同一条 feature 线，但当前可见计划优先写入 goal 的 `steps` 字段，而不是新增一套会话状态。输入框里识别到“计划/步骤/规划”等意图时，发送前由前端预检卡片提示用户进入可审查计划流程；模型先产出简洁 steps 并等待用户确认，确认后再开始读写、执行命令或调用高影响工具。旧 `update_plan` / `get_plan` 工具保留为历史兼容和调试路径，不再作为默认 resident 入口。
+计划能力也走同一条 feature 线。`plan:update` / `plan:get` 维护当前执行的可见计划；goal 的 `steps` 维护目标生命周期，两者职责不同且都使用 canonical id。输入框识别到“计划/步骤/规划”等意图时，发送前由前端预检卡片提示用户进入可审查计划流程；模型先产出简洁 steps 并等待用户确认，确认后再开始读写、执行命令或调用高影响工具。
 
-目标模式不是 prompt feature，也不复用旧 plan 协议。目标模式打开后，`get_goal` / `create_goal` / `update_goal` 是常驻 general control tools；目标状态存入 session active-context artifact，并统一承载 `objective / steps / constraints`。Solo 收尾门在目标缺失或仍 active 时继续执行，只有 `update_goal({status:"complete"})` 或模型确认存在真实阻碍后自主调用 `update_goal({status:"blocked"})` 成功时才允许完成；受阻不再要求多轮审计。
+目标模式不是 prompt feature，也不复用旧 plan 协议。目标模式打开后，`goal:get` / `goal:create` / `goal:update` 是常驻 general control tools；目标状态存入 session active-context artifact，并统一承载 `objective / steps / constraints`。Solo 收尾门在目标缺失或仍 active 时继续执行，只有 `goal:update({status:"complete"})` 或模型确认存在真实阻碍后自主调用 `goal:update({status:"blocked"})` 成功时才允许完成；受阻不再要求多轮审计。
 
 ## 执行流程段
 

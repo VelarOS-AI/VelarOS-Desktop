@@ -18,38 +18,17 @@ class SystemToolContext {
   /** 构建暴露给工具层的系统 API，并自动绑定当前会话。 */
   public buildSystem(args: BuildSystemToolContextArgs): ToolContext['system'] {
     const { abortSignal, sessionId, systemDomainService } = args
-    const getOverview = (): ReturnType<SystemDomainService['getOverview']> =>
-      systemDomainService.getOverview(sessionId)
 
     return {
-      getOverview,
-      inspectEnvironment: (commands?: string[]) =>
-        systemDomainService.inspectEnvironment(sessionId, commands),
       globalSearch: (options, searchAbortSignal) =>
         systemDomainService.globalSearch(sessionId, options, searchAbortSignal ?? abortSignal),
-      getSystemMetrics: () => systemDomainService.getSystemMetrics(),
-      discoverProjects: (options) => systemDomainService.discoverProjects(sessionId, options),
-      listRecentProjects: (options) => systemDomainService.listRecentProjects(sessionId, options),
-      inferActiveProject: (options) => systemDomainService.inferActiveProject(sessionId, options),
-      getProjectContext: (options) => systemDomainService.getProjectContext(sessionId, options),
-      readRecentLogs: (options) => systemDomainService.readRecentLogs(sessionId, options),
-      associateProcessesWithProjects: (options) =>
-        systemDomainService.associateProcessesWithProjects(sessionId, options),
-      summarizeCurrentDevEnvironment: (options) =>
-        systemDomainService.summarizeCurrentDevEnvironment(sessionId, options),
-      diagnoseDevRuntime: (options) => systemDomainService.diagnoseDevRuntime(sessionId, options),
       listProcesses: (options) => systemDomainService.listProcesses(options),
       listOpenPorts: (options) => systemDomainService.listOpenPorts(options),
-      listCommandRuns: (options) => systemDomainService.listCommandRuns({ ...options, sessionId }),
       listBackgroundTasks: (options) =>
         systemDomainService.listBackgroundTasks({ ...options, sessionId }),
       terminateBackgroundTask: (request) =>
         systemDomainService.terminateBackgroundTask({ ...request, sessionId }),
       refreshShellEnvironment: () => systemDomainService.refreshShellEnvironment(),
-      getSystemToolPromptHints: () => systemDomainService.getSystemToolPromptHints(),
-      createSystemToolInstallSuggestion: (input) =>
-        systemDomainService.createSystemToolInstallSuggestion(input),
-      installSystemTool: (request) => systemDomainService.installSystemTool(request),
       sendNotification: (request) =>
         args.systemNotificationService?.send(request) ?? {
           sent: false,

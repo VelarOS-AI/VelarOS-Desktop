@@ -357,10 +357,10 @@ class ChatExecutionCoordinator {
         event.categoryId &&
         [
           'computer-control',
-          'workspace-inspect',
-          'workspace-edit',
-          'workspace-execute',
-          'code-intelligence',
+          'project-files',
+          'project-changes',
+          'project-execution',
+          'development-code',
         ].includes(event.categoryId)
       ) {
         calls.set(event.toolCallId, {
@@ -393,7 +393,7 @@ class ChatExecutionCoordinator {
     this.memoryEvidenceBridge.captureWorkspaceToolObservation({
       ...base,
       categoryId: call.categoryId as
-        'workspace-inspect' | 'workspace-edit' | 'workspace-execute' | 'code-intelligence',
+        'project-files' | 'project-changes' | 'project-execution' | 'development-code',
       taskTitle: base.taskTitle,
     })
   }
@@ -516,7 +516,7 @@ class ChatExecutionCoordinator {
         reason: 'no-frame-port',
         message: '当前宿主未装配浏览器取帧端口，画中画观察窗不可用。',
       }
-    if (this.configService.systemConfig.browser.automationMode !== 'external')
+    if (this.configService.browserConfig.automationMode !== 'external')
       return {
         available: false,
         reason: 'not-external-mode',

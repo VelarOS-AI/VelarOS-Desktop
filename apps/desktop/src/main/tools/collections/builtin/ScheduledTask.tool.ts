@@ -7,7 +7,12 @@ import type { ReasoningLevel } from '@velaros-ai/core/types'
 import type { ChatProviderId } from '@velaros-ai/model'
 import { z } from 'zod'
 
-import type { ScheduledTask, ScheduledTaskProposal, ScheduledTaskRun, ScheduledTaskSchedule } from '@velaros/ipc'
+import type {
+  ScheduledTask,
+  ScheduledTaskProposal,
+  ScheduledTaskRun,
+  ScheduledTaskSchedule,
+} from '@velaros/ipc'
 
 import { WorkspaceSpaceKindValues } from '@shared/capabilities/DesktopCapabilityScopes'
 
@@ -106,7 +111,7 @@ const proposeScheduledTask = defineVelaTool<{
   model?: string
   reasoningLevel?: ReasoningLevel
 }>({
-  name: 'propose_scheduled_task',
+  name: 'schedule:propose',
   role: 'control',
   category: 'general',
   summary: '在对话中提议创建一条定时任务（弹出可编辑确认卡，用户确认后才创建）。',
@@ -213,9 +218,9 @@ const proposeScheduledTask = defineVelaTool<{
           description: '浏览器工作区入口 URL。每次运行会用后台无头浏览器打开该 URL。',
         })
       ),
-    provider: ChatProviderIdSchema
-      .optional()
-      .describe(parameterDescription({ description: '预选模型 provider。' })),
+    provider: ChatProviderIdSchema.optional().describe(
+      parameterDescription({ description: '预选模型 provider。' })
+    ),
     model: z
       .string()
       .min(1)
@@ -258,7 +263,7 @@ const proposeScheduledTask = defineVelaTool<{
 
 /** 列出已存在的定时任务及其下次/上次触发状态。 */
 const listScheduledTasks = defineVelaTool<Record<string, never>>({
-  name: 'list_scheduled_tasks',
+  name: 'schedule:list',
   role: 'inspect',
   category: 'scheduling',
   summary: '列出所有已创建的定时任务（含启用态、下次/上次触发时间与调度摘要）。',
@@ -290,7 +295,7 @@ const listScheduledTasks = defineVelaTool<Record<string, never>>({
 
 /** 查看某条定时任务近期的运行历史。 */
 const getScheduledTaskRuns = defineVelaTool<{ taskId: string; limit?: number }>({
-  name: 'get_scheduled_task_runs',
+  name: 'schedule:list_runs',
   role: 'inspect',
   category: 'scheduling',
   summary: '查看某条定时任务近期的运行历史（成功/失败/跳过与说明）。',
@@ -303,7 +308,9 @@ const getScheduledTaskRuns = defineVelaTool<{ taskId: string; limit?: number }>(
     taskId: z
       .string()
       .min(1)
-      .describe(parameterDescription({ description: '定时任务 id（来自 list_scheduled_tasks）。' })),
+      .describe(
+        parameterDescription({ description: '定时任务 id（来自 list_scheduled_tasks）。' })
+      ),
     limit: z
       .number()
       .int()
@@ -345,7 +352,7 @@ const updateScheduledTask = defineVelaTool<{
   model?: string
   reasoningLevel?: ReasoningLevel
 }>({
-  name: 'update_scheduled_task',
+  name: 'schedule:update',
   role: 'control',
   category: 'scheduling',
   summary: '更新定时任务：改名称/提示词、启用或停用、或改调度（RRULE）。只改传入的字段。',
@@ -426,9 +433,9 @@ const updateScheduledTask = defineVelaTool<{
       .min(1)
       .optional()
       .describe(parameterDescription({ description: '新的浏览器工作区入口 URL。' })),
-    provider: ChatProviderIdSchema
-      .optional()
-      .describe(parameterDescription({ description: '新的模型 provider。' })),
+    provider: ChatProviderIdSchema.optional().describe(
+      parameterDescription({ description: '新的模型 provider。' })
+    ),
     model: z
       .string()
       .min(1)
@@ -498,7 +505,7 @@ const updateScheduledTask = defineVelaTool<{
 
 /** 删除一条定时任务（需用户确认）。 */
 const deleteScheduledTask = defineVelaTool<{ taskId: string }>({
-  name: 'delete_scheduled_task',
+  name: 'schedule:delete',
   role: 'control',
   category: 'scheduling',
   summary: '删除一条定时任务及其运行历史（弹确认，用户同意后才删）。',
@@ -562,7 +569,7 @@ const deleteScheduledTask = defineVelaTool<{ taskId: string }>({
 
 /** 立即手动触发一次定时任务。 */
 const runScheduledTaskNow = defineVelaTool<{ taskId: string }>({
-  name: 'run_scheduled_task_now',
+  name: 'schedule:run_now',
   role: 'execute',
   category: 'scheduling',
   summary: '立即手动触发一次定时任务（不改变既有调度节奏）。',
@@ -605,16 +612,16 @@ const runScheduledTaskNow = defineVelaTool<{ taskId: string }>({
 
 /** 创建入口：只有确认卡提案，归入 general 常驻能力。 */
 const scheduledTaskProposalTools = {
-  propose_scheduled_task: proposeScheduledTask,
+  'schedule:propose': proposeScheduledTask,
 }
 
 /** 管理入口：列出/查看/更新/删除/立即运行；归入按需加载的 scheduling 分类。 */
 const scheduledTaskManagementTools = {
-  list_scheduled_tasks: listScheduledTasks,
-  get_scheduled_task_runs: getScheduledTaskRuns,
-  update_scheduled_task: updateScheduledTask,
-  delete_scheduled_task: deleteScheduledTask,
-  run_scheduled_task_now: runScheduledTaskNow,
+  'schedule:list': listScheduledTasks,
+  'schedule:list_runs': getScheduledTaskRuns,
+  'schedule:update': updateScheduledTask,
+  'schedule:delete': deleteScheduledTask,
+  'schedule:run_now': runScheduledTaskNow,
 }
 
 export { scheduledTaskManagementTools, scheduledTaskProposalTools }

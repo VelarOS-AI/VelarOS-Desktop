@@ -4,7 +4,7 @@
 >
 > 包位置提醒：`@velaros-ai/*` 全部住 **VelarOS-Platform 单仓**（单版本火车，整体一起发）——
 > 一律在 `../VelarOS-Platform/packages/<pkg>` 平铺（`core` / `agent` / `model` / `memory` / `browser` /
-> `computer` / `ui` / `game` / `workspace` / `system-tools` / `office-tools` / `cli` …，
+> `computer` / `ui` / `game` / `project` / `development` / `system` / `office` / `cli` …，
 > 原 `capabilities/` 分组已于 2026-07-30 取消）。
 > 本仓只保留 `packages/ipc` 与架构门。详见 [ecosystem-repo-topology.md](./ecosystem-repo-topology.md)。
 
@@ -29,7 +29,7 @@
 - IPC channel 只在 `packages/ipc/src/channels.ts` 定义。
 - IPC request / response / event contract 只在 `packages/ipc/src/contracts.ts` 绑定。
 - IPC 业务 DTO 优先放在 `@velaros-ai/core` 或对应能力 package，`@velaros/ipc` 只负责跨进程 contract 聚合。
-- Feature IPC handler 放在 `apps/desktop/src/main/*/Ipc.ts`；system 当前使用 `apps/desktop/src/main/system/Ipc.ts`。
+- 单一空间 IPC handler 放在 `apps/desktop/src/main/*/Ipc.ts`；跨空间桌面编排使用 `apps/desktop/src/main/desktop/Ipc.ts`。
 - Service 不新增 `ipcMain.handle`。
 - IPC adapter 继承 `IpcEndpoint`（`apps/desktop/src/main/ipc/Base.ts`），底层统一走 `@electron-toolkit/typed-ipc`。
 - preload 侧 Electron IPC 原语统一走手写窄桥 `createRendererIpcBridge`（`apps/desktop/src/preload/IpcBridge.ts`），不用 `@electron-toolkit/preload` 的通用 `electronAPI`。
@@ -58,7 +58,7 @@
 | 通用 agent loop/history/tool policy/team helper | `packages/agent/src/**`                                                                   |
 | 模型 provider/gateway/resolver                  | `../VelarOS-Platform/packages/model/src/**`                                                  |
 | memory/knowledge domain/storage/tools           | `../VelarOS-Platform/packages/memory/src/**`（knowledge = `src/knowledge/**`）              |
-| workspace/system/office/cli 工具                 | `../VelarOS-Platform/packages/<pkg>/src/**`                                     |
+| project/development/system/browser/office 能力 | `../VelarOS-Platform/packages/<pkg>/src/**` |
 | computer 工具与运行时                            | `../VelarOS-Platform/packages/computer/src/{runtime,tools}/**`                               |
 | browser 工具与运行时                            | `../VelarOS-Platform/packages/browser/src/{core,runtime,tools,composition}/**`               |
 | 文件、命令、数据库等 main 基础设施              | `apps/desktop/src/main/storage/**` 或 feature storage                                                          |

@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { isEmpty, toNullable } from '@velaros-ai/core'
 import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros-ai/core/types'
-import type { WorkspaceRootEntry } from '@velaros-ai/workspace/contracts'
+import type { ProjectRootEntry } from '@velaros-ai/project/contracts'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { type useChat } from '@hooks/chat'
@@ -15,11 +15,11 @@ import {
   type UseAgentSurfaceRuntimeContextResult,
 } from './useAgentSurfaceRuntimeContext'
 
-const EmptyWorkspaceRoots: WorkspaceRootEntry[] = []
+const EmptyProjectRoots: ProjectRootEntry[] = []
 
 interface AgentSurfaceConversationWorkspace {
-  activeWorkspaceRoot?: LooseOptional<string>
-  workspaceRoots?: WorkspaceRootEntry[]
+  activeProjectRoot?: LooseOptional<string>
+  projectRoots?: ProjectRootEntry[]
 }
 
 export interface UseAgentSurfaceSessionParams {
@@ -93,7 +93,7 @@ export function useAgentSurfaceSessionFromRuntimeContext({
   )
 
   const conversation = useChatConversationViewModel({
-    activeWorkspaceRoot: toNullable(conversationWorkspace?.activeWorkspaceRoot),
+    activeProjectRoot: toNullable(conversationWorkspace?.activeProjectRoot),
     billingModel: {
       provider: chat.chatRuntime.currentSession.selectedProvider ?? chat.chatConfig.config.provider,
       model: chat.chatRuntime.currentSession.selectedModel || chat.chatConfig.config.model,
@@ -108,7 +108,7 @@ export function useAgentSurfaceSessionFromRuntimeContext({
     runningLabel: chat.i18n.t('chat.running'),
     runtime: chat.chatRuntime.runtime,
     trace: chat.chatRuntime.trace,
-    workspaceRoots: conversationWorkspace?.workspaceRoots ?? EmptyWorkspaceRoots,
+    projectRoots: conversationWorkspace?.projectRoots ?? EmptyProjectRoots,
     hasOlderMessages: chat.chatRuntime.hasOlderMessages,
     isLoadingOlderMessages: chat.chatRuntime.isLoadingOlderMessages,
     onLoadOlderMessages: chat.chatRuntime.loadOlderMessages,

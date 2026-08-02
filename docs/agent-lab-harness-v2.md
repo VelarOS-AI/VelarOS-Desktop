@@ -21,18 +21,18 @@
 
 已有的东西比想象的多，v2 是**补接线**而不是重写：
 
-| 件 | 现状 |
-| --- | --- |
-| `run.mjs` / `suites.mjs` | 套件与电池调度 |
-| `client.mjs` | 经 velar-hooks 驱动真机的客户端；`waitIdle` 是全部电池等待的唯一咽喉 |
-| `analyze.mjs` | **纯函数**信号抽取（`toolsUsed` / `finalText` …）——「同一份磁盘产物→同一份结论」 |
-| `detectors.mjs`（v2 新增） | 探测器内核：**19 个探测器**的纯函数本体 + 形状归一化 + 相位门 + 阈值 |
-| `inspect.mjs` | 三个输入面（磁盘/内核/注册表）的读取与汇总；探测器判据已下沉到 `detectors.mjs` |
-| `watchdog.mjs`（v2 新增） | 运行期采样与掐断动作、掐断账本 |
-| `manifest.mjs`（v2 新增） | run manifest 与归档读写唯一口 |
-| `selfcheck.mjs`（v2 新增） | 等价性回放自检（离线，不需要 app） |
-| `scoreboard.mjs` | 追加 `scoreboard/history.jsonl`，逐轮记 `passedRounds/totalRounds`、`toolCalls`、`toolFailures`、`problemsByDetector`、`totalTokens`、`costUsd`、**`ctxPercent`**；v2 起加记 `harness`/`engine`/`space`/`exitReason` |
-| `runs/<name>-<ts>/` | `progress.json` + `report.json` |
+| 件                         | 现状                                                                                                                                                                                                                 |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run.mjs` / `suites.mjs`   | 套件与电池调度                                                                                                                                                                                                       |
+| `client.mjs`               | 经 velar-hooks 驱动真机的客户端；`waitIdle` 是全部电池等待的唯一咽喉                                                                                                                                                 |
+| `analyze.mjs`              | **纯函数**信号抽取（`toolsUsed` / `finalText` …）——「同一份磁盘产物→同一份结论」                                                                                                                                     |
+| `detectors.mjs`（v2 新增） | 探测器内核：**19 个探测器**的纯函数本体 + 形状归一化 + 相位门 + 阈值                                                                                                                                                 |
+| `inspect.mjs`              | 三个输入面（磁盘/内核/注册表）的读取与汇总；探测器判据已下沉到 `detectors.mjs`                                                                                                                                       |
+| `watchdog.mjs`（v2 新增）  | 运行期采样与掐断动作、掐断账本                                                                                                                                                                                       |
+| `manifest.mjs`（v2 新增）  | run manifest 与归档读写唯一口                                                                                                                                                                                        |
+| `selfcheck.mjs`（v2 新增） | 等价性回放自检（离线，不需要 app）                                                                                                                                                                                   |
+| `scoreboard.mjs`           | 追加 `scoreboard/history.jsonl`，逐轮记 `passedRounds/totalRounds`、`toolCalls`、`toolFailures`、`problemsByDetector`、`totalTokens`、`costUsd`、**`ctxPercent`**；v2 起加记 `harness`/`engine`/`space`/`exitReason` |
+| `runs/<name>-<ts>/`        | `progress.json` + `report.json`                                                                                                                                                                                      |
 
 **盘点勘误（实施时核对磁盘发现，两处与初稿不符，判决不变）**：
 
@@ -46,7 +46,7 @@
 **三处真缺口**（v2 要补的就是这三处，其余不动）：
 
 1. ~~**探测器只在跑完后才看**~~ **（已补，2026-08-01）**。`toolmap-read-loop` 早就能识别「反复搜同一个
-   工具无进展」，但它是事后分析——真机 e2e 里模型在 game 空间连搜 8 次 `tool_map` 绕了 59 秒，
+   工具无进展」，但它是事后分析——真机 e2e 里模型在 game 空间连搜 8 次 `tooling:map` 绕了 59 秒，
    没有任何东西掐断它。**探测能力有，掐断权没有。**
 2. ~~**`report.json` 没有 run 级元数据**~~ **（已补，2026-08-01）**：哪条电池、哪个引擎/模型、
    哪个空间、代码 SHA、配置快照。没有这层，横向对比与回归都无从下手。
@@ -62,14 +62,14 @@
 
 跑的过程里每 N 秒喂一次（复用 `velar-hooks stream` 的事件与 `runtime` 快照），命中即按等级处置：
 
-| 探测器等级 | 处置 |
-| --- | --- |
-| `fail` 类（`stuck-running-tool` / `placeholder-leak` / `tool-failure` …） | 立即 `abort` 本轮，记 `abortedBy: <detector>` |
-| **打转类**（`tool-retry-loop` / `toolmap-read-loop` / `turn-tool-density`）超阈值 | 立即 `abort`，这是本条的主要动机 |
-| `warn` / `info` | 只记账，不打断 |
+| 探测器等级                                                                        | 处置                                          |
+| --------------------------------------------------------------------------------- | --------------------------------------------- |
+| `fail` 类（`stuck-running-tool` / `placeholder-leak` / `tool-failure` …）         | 立即 `abort` 本轮，记 `abortedBy: <detector>` |
+| **打转类**（`tool-retry-loop` / `toolmap-read-loop` / `turn-tool-density`）超阈值 | 立即 `abort`，这是本条的主要动机              |
+| `warn` / `info`                                                                   | 只记账，不打断                                |
 
 **为什么这条排第一**：一次打转浪费的是墙钟、额度和机器温度三样，而它恰恰是最容易机械识别的
-失败形态（同一工具同参数重复、tool_map 反复读同一页）。让实验台自己掐断，等于把
+失败形态（同一工具同参数重复、tooling:map 反复读同一页）。让实验台自己掐断，等于把
 「人盯着」这条不可扩展的环节去掉——**没有它，提难度提广度只会等比例地放大浪费**。
 
 留一个 `--no-abort` 开关：诊断「为什么会打转」时需要看完整打转过程。
@@ -168,7 +168,7 @@ config:    治理臂 / runProfile / 权限档 的快照
 
 1. **掐断按「本次等待窗口内的增量」判，不按会话累积**。`get_debug` 的轮投影是整会话累积的，
    而电池是「同一会话连续 13 轮」的旅程——直接拿累积计数比阈值，一条每轮都合法调一次
-   `ws_list_files` 的旅程会在第 6 轮被自己掐死。每次 `waitIdle` 建一个新看门狗，首次采样只立基线。
+   `project:list` 的旅程会在第 6 轮被自己掐死。每次 `waitIdle` 建一个新看门狗，首次采样只立基线。
    这是本批**最容易写错、也最容易在真机上灾难化**的一条。
 2. **`tool-failure` 不夺取掐断权**（偏离 §二 表格的 fail 类清单）。韧性电池**故意**造工具失败与
    权限拒绝（chaos 的工具中中止、`rejectConfirmations` 的权限门轮），一见失败就掐等于把这些
@@ -207,10 +207,11 @@ config:    治理臂 / runProfile / 权限档 的快照
 差异、抓到的东西与欠账**。
 
 **落在两个文件而不是一个**（初稿只说「`report.mjs`（新）」）：`reportModel.mjs` = 归档→视图模型
-+ 判词表 + 数据缺口目录（全纯、零 HTML）；`report.mjs` = 转义 + SVG + HTML + 自包含断言 + CLI。
-一份写下来是 1478 行、两个主题，过了 code-standard §3.5 的 ~800 行信号。切在这条缝上还有一个
-硬理由：**转义与自包含扫描器必须同居一份**——拆开了「每段可见文本都走过同一个转义出口」就不再是
-本地可核的事实，而那正是零豁免扫描敢成立的前提。
+
+- 判词表 + 数据缺口目录（全纯、零 HTML）；`report.mjs` = 转义 + SVG + HTML + 自包含断言 + CLI。
+  一份写下来是 1478 行、两个主题，过了 code-standard §3.5 的 ~800 行信号。切在这条缝上还有一个
+  硬理由：**转义与自包含扫描器必须同居一份**——拆开了「每段可见文本都走过同一个转义出口」就不再是
+  本地可核的事实，而那正是零豁免扫描敢成立的前提。
 
 **五条与 §二.3 初稿不同的实现判断**（实施者能动性，理由都在代码注释里）：
 

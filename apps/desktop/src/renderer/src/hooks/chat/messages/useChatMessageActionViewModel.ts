@@ -2,12 +2,9 @@ import { useCallback, useMemo } from 'react'
 import { isFalse, Log, optionalWhen } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import {
-  type ConversationActionItem,
-  extractChatActionItems,
-} from '@velaros-ai/ui/conversation'
+import type { ProjectRootEntry } from '@velaros-ai/project/contracts'
+import { type ConversationActionItem, extractChatActionItems } from '@velaros-ai/ui/conversation'
 import type { ChatMessage } from '@velaros-ai/ui/conversation/contracts'
-import type { WorkspaceRootEntry } from '@velaros-ai/workspace/contracts'
 
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import {
@@ -26,11 +23,11 @@ export interface ChatMessageActionRowViewModel {
 }
 
 interface UseChatMessageActionViewModelOptions {
-  activeWorkspaceRoot: Nullable<string>
+  activeProjectRoot: Nullable<string>
   message: ChatMessage
-  onOpenWorkspacePath?: (path: string) => unknown
+  onOpenProjectPath?: (path: string) => unknown
   sessionId: string
-  workspaceRoots: WorkspaceRootEntry[]
+  projectRoots: ProjectRootEntry[]
 }
 
 export interface UseChatMessageActionViewModelReturn {
@@ -42,11 +39,11 @@ export interface UseChatMessageActionViewModelReturn {
 }
 
 export function useChatMessageActionViewModel({
-  activeWorkspaceRoot,
+  activeProjectRoot,
   message,
-  onOpenWorkspacePath,
+  onOpenProjectPath,
   sessionId,
-  workspaceRoots,
+  projectRoots,
 }: UseChatMessageActionViewModelOptions): UseChatMessageActionViewModelReturn {
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const actionItems = useMemo(() => extractChatActionItems(message), [message.blocks])
@@ -55,10 +52,10 @@ export function useChatMessageActionViewModel({
     const addCandidate = (path: LooseOptional<string>): void => {
       if (!path?.trim()) return
 
-      candidates.add(resolveWorkspacePath(path, activeWorkspaceRoot))
+      candidates.add(resolveWorkspacePath(path, activeProjectRoot))
     }
 
-    addCandidate(activeWorkspaceRoot)
+    addCandidate(activeProjectRoot)
 
     for (const item of actionItems) {
       addCandidate(item.openPath)
@@ -66,14 +63,14 @@ export function useChatMessageActionViewModel({
     }
 
     return [...candidates]
-  }, [actionItems, activeWorkspaceRoot])
+  }, [actionItems, activeProjectRoot])
   const resolveMessagePath = useCallback(
-    (path: string) => resolveWorkspacePath(path, activeWorkspaceRoot, actionPathCandidates),
-    [actionPathCandidates, activeWorkspaceRoot]
+    (path: string) => resolveWorkspacePath(path, activeProjectRoot, actionPathCandidates),
+    [actionPathCandidates, activeProjectRoot]
   )
   const formatPathForDisplay = useCallback(
-    (path: string) => formatWorkspacePathForDisplay(resolveMessagePath(path), workspaceRoots),
-    [resolveMessagePath, workspaceRoots]
+    (path: string) => formatWorkspacePathForDisplay(resolveMessagePath(path), projectRoots),
+    [resolveMessagePath, projectRoots]
   )
   const notifyOpenError = useCallback(
     (error: unknown): void => {
@@ -88,55 +85,55 @@ export function useChatMessageActionViewModel({
   const openWorkspaceStageOrMessagePath = useCallback(
     async (path: string): Promise<void> => {
       const resolvedPath = resolveMessagePath(path)
-      if (onOpenWorkspacePath) {
-        const workspacePathHandled = await onOpenWorkspacePath(resolvedPath)
+      if (onOpenProjectPath) {
+        const workspacePathHandled = await onOpenProjectPath(resolvedPath)
         if (!isFalse(workspacePathHandled)) return
       }
 
       try {
-        Result.unwrap(await rendererIpc.workspace.openPath(sessionId, resolvedPath))
+        Result.unwrap(await rendererIpc.system.openPath(sessionId, resolvedPath))
       } catch (error) {
         log.debug('打开消息文件动作失败', { error, path: resolvedPath })
         notifyOpenError(error)
       }
     },
-    [notifyOpenError, onOpenWorkspacePath, resolveMessagePath, sessionId]
+    [notifyOpenError, onOpenProjectPath, resolveMessagePath, sessionId]
   )
   // Light 独立文件窗随内嵌 workbench 摘除退场（Light 归 workbench 独立产品）：
   // 契约名保留给 conversation-ui 投影,行为改为「工作区舞台优先,否则按默认打开路径」。
   const openPathInLight = useCallback(
     async (path: string): Promise<void> => {
       const resolvedPath = resolveMessagePath(path)
-      if (onOpenWorkspacePath) {
-        const workspacePathHandled = await onOpenWorkspacePath(resolvedPath)
+      if (onOpenProjectPath) {
+        const workspacePathHandled = await onOpenProjectPath(resolvedPath)
         if (!isFalse(workspacePathHandled)) return
       }
 
       try {
-        Result.unwrap(await rendererIpc.workspace.openPath(sessionId, resolvedPath))
+        Result.unwrap(await rendererIpc.system.openPath(sessionId, resolvedPath))
       } catch (error) {
         log.debug('打开消息文件失败', { error, path: resolvedPath })
         notifyOpenError(error)
       }
     },
-    [notifyOpenError, onOpenWorkspacePath, resolveMessagePath, sessionId]
+    [notifyOpenError, onOpenProjectPath, resolveMessagePath, sessionId]
   )
   const revealMessagePath = useCallback(
     async (path: string): Promise<void> => {
       const resolvedPath = resolveMessagePath(path)
-      if (onOpenWorkspacePath) {
-        const workspacePathHandled = await onOpenWorkspacePath(resolvedPath)
+      if (onOpenProjectPath) {
+        const workspacePathHandled = await onOpenProjectPath(resolvedPath)
         if (!isFalse(workspacePathHandled)) return
       }
 
       try {
-        Result.unwrap(await rendererIpc.workspace.revealPath(sessionId, resolvedPath))
+        Result.unwrap(await rendererIpc.system.revealPath(sessionId, resolvedPath))
       } catch (error) {
         log.debug('定位消息文件失败', { error, path: resolvedPath })
         notifyOpenError(error)
       }
     },
-    [notifyOpenError, onOpenWorkspacePath, resolveMessagePath, sessionId]
+    [notifyOpenError, onOpenProjectPath, resolveMessagePath, sessionId]
   )
   const handleOpenAction = useCallback(
     (item: ConversationActionItem): void => {

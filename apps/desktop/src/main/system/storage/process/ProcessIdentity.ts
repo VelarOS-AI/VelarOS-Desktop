@@ -1,7 +1,11 @@
 import { execFileSync } from 'node:child_process'
 
-import { isObject,Log, toNullable } from '@velaros-ai/core'
-import { type SystemBackgroundTaskStatus,SystemPlatformCompatibility as PlatformCompatibility, systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools'
+import { isObject, Log, toNullable } from '@velaros-ai/core'
+import {
+  currentSystemPlatform as platformCompatibility,
+  type SystemBackgroundTaskStatus,
+  SystemPlatformCompatibility as PlatformCompatibility,
+} from '@velaros-ai/system'
 
 const MAX_PROCESS_START_TIME_BUFFER = 32 * 1024
 const log = Log.tag('ProcessIdentityStore')

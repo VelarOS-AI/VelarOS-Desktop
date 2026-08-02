@@ -1,4 +1,10 @@
-import type { ChatConfig, RendererPreferences, SystemConfig } from '@velaros/ipc'
+import type {
+  ChatConfig,
+  DesktopBrowserConfig,
+  DesktopProjectConfig,
+  RendererPreferences,
+  SystemConfig,
+} from '@velaros/ipc'
 
 import {
   createDesktopDefaultProviderRuntimeConfigs,
@@ -39,15 +45,12 @@ export const DefaultSystemConfig: SystemConfig = {
   sessionLedgerRead: 'verify',
   teamModelMatrix: createDefaultTeamModelMatrix(),
   disabledToolNames: [],
-  projectDiscovery: { scanRoots: [], maxDepth: 5, excludeNames: [] },
-  git: { githubToken: '', privateKeyPath: '', sshKeyPath: '' },
   prompt: { segmentOverrides: [] },
   providerRuntimeConfigs: createDesktopDefaultProviderRuntimeConfigs(),
   openRouter: { useFreeModelsForDebug: false },
   knowledgeEmbedding: { provider: 'auto', model: '' },
   contextSummarizer: { provider: 'chat-config', model: '' },
   auxiliaryModels: createDefaultAuxiliaryModelConfigs(),
-  browser: { searchEngine: 'google', automationMode: 'webview' },
   appResourcePlugins: { disabled: [] },
   realtimeAudio: {
     enabled: true,
@@ -105,6 +108,16 @@ export const DefaultSystemConfig: SystemConfig = {
   // 刻意不在壳里复制一份阈值：默认值单源在治理器那一侧（见 SystemContextGovernanceConfig 注释）。
   contextGovernance: {},
   mcpServers: [],
+}
+
+export const DefaultProjectConfig: DesktopProjectConfig = {
+  discovery: { scanRoots: [], maxDepth: 5, excludeNames: [] },
+  git: { githubToken: '', privateKeyPath: '', sshKeyPath: '' },
+}
+
+export const DefaultBrowserConfig: DesktopBrowserConfig = {
+  searchEngine: 'google',
+  automationMode: 'webview',
 }
 
 export const DefaultRendererPreferences: RendererPreferences = {

@@ -13,7 +13,7 @@
  * 那套寻址指向的东西在运行时根本不存在，取帧必然落空。
  */
 
-/** 浏览器运行时会话的寻址二元组；`SystemBrowserPageRuntimeRequest` 是同一形状。 */
+/** 浏览器运行时会话的寻址二元组；`DesktopBrowserPageRuntimeRequest` 是同一形状。 */
 export interface BrowserRuntimeSessionAddress {
   sessionId: string
   browserScopeId?: LooseOptional<string>

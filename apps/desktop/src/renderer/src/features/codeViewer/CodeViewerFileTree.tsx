@@ -93,7 +93,7 @@ export function CodeViewerFileTree({
     async (path: Nullable<string>): Promise<Nullable<WorkspaceProjectDirectoryEntry[]>> => {
       try {
         const result = Result.unwrap(
-          await rendererIpc.workspace.listProjectDirectory({
+          await rendererIpc.project.listProjectDirectory({
             sessionId,
             projectRoot: workspaceRootPath,
             path: toOptional(path),
@@ -158,13 +158,13 @@ export function CodeViewerFileTree({
       void (async () => {
         try {
           const [entriesResult, contentResult] = await Promise.all([
-            rendererIpc.workspace.searchProjectEntries({
+            rendererIpc.project.searchProjectEntries({
               sessionId,
               projectRoot: workspaceRootPath,
               query,
               limit: SearchEntriesLimit,
             }),
-            rendererIpc.workspace.searchProjectContent({
+            rendererIpc.project.searchProjectContent({
               sessionId,
               projectRoot: workspaceRootPath,
               query,

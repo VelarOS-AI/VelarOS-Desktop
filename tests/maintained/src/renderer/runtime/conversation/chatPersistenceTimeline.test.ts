@@ -17,7 +17,7 @@ const productMessage: ProductConversationMessage = {
   blocks: [
     { type: 'text', text: 'Workspace access is ready.' },
     {
-      type: 'workspace-auto-approval',
+      type: 'project-auto-approval',
       notice: {
         id: 'approval-1',
         path: '/workspace/project',
@@ -44,7 +44,7 @@ void describe('product-neutral chat persistence timeline', () => {
     assert.equal(envelopes.length, 1)
     const [restored] = restoreDesktopConversationMessages(envelopes)
     assert.deepEqual(restored, productMessage)
-    assert.equal(restored?.blocks[1]?.type, 'workspace-auto-approval')
+    assert.equal(restored?.blocks[1]?.type, 'project-auto-approval')
   })
 
   void test('keeps product blocks in storage while exposing only common blocks to Kernel retrieval', () => {
@@ -56,7 +56,7 @@ void describe('product-neutral chat persistence timeline', () => {
     assert.deepEqual(retrievalMessage.blocks, [
       { type: 'text', text: 'Workspace access is ready.' },
     ])
-    assert.equal(productMessage.blocks[1]?.type, 'workspace-auto-approval')
+    assert.equal(productMessage.blocks[1]?.type, 'project-auto-approval')
   })
 
   void test('fails explicitly instead of silently dropping an unknown product block', () => {

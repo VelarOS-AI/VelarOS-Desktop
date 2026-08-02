@@ -68,7 +68,7 @@ class MainServices {
   /** 登录失效后补充回收不属于 agent ExecutionService 的受管后台进程。 */
   private async stopAccountBoundInteractiveResources(): Promise<void> {
     const results = await Promise.allSettled([
-      this.services.systemService.terminateAllBackgroundTasks(),
+      this.services.desktopSpaceService.terminateAllBackgroundTasks(),
     ])
     for (const result of results) {
       if (result.status === 'rejected') {

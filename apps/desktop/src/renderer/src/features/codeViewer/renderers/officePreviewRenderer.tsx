@@ -8,7 +8,7 @@ import { defineCodeViewerPreviewRenderer } from '../codeViewerPreviewRegistry'
 
 import { matchesOfficeMediaType, OFFICE_PREVIEW_EXTENSIONS } from './officePreviewShared'
 
-/** 与读取通道上限对齐(SystemService MaxLocalAttachmentRestoreBytes = 100MB);超过走降级外开。 */
+/** 与读取通道上限对齐(DesktopSpaceService MaxLocalAttachmentRestoreBytes = 100MB);超过走降级外开。 */
 const OFFICE_PREVIEW_MAX_BYTES = 100 * 1024 * 1024
 
 export const officePreviewRenderer = defineCodeViewerPreviewRenderer({

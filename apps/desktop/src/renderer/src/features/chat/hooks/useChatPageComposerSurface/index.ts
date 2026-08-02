@@ -163,7 +163,7 @@ export function useChatPageComposerSurface(
     const filePath = readStringScalar((file as File & { path?: unknown }).path)?.trim()
     if (!filePath) return
 
-    void rendererIpc.workspace.openPath(params.currentSession.id, filePath)
+    void rendererIpc.system.openPath(params.currentSession.id, filePath)
   }
 
   const control = buildChatPageComposerControl({

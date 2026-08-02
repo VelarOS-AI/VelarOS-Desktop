@@ -8,13 +8,13 @@ import type {
 
 import type { MemoryStoreOverview } from '@velaros/ipc'
 
-import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import type { SystemMemoryConfigPatch } from '@hooks/app/provider/appContext.shared'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { rendererIpc } from '@/ipc'
 
 export function useMemorySettings() {
-  const { config, setConfig } = useSystemConfig().memory
+  const { config, setConfig } = useAppConfig().memory
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const [diagnostics, setDiagnostics] = useState<Nullable<MemoryTreeDiagnosticsSnapshot>>(null)
   const [storeOverview, setStoreOverview] = useState<Nullable<MemoryStoreOverview>>(null)

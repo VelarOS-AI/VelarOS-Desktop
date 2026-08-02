@@ -1,2 +1,2 @@
 export * from './GoalDockCard'
-export * from './WorkspaceAutoApprovalNoticeCard'
+export * from './ProjectAutoApprovalNoticeCard'

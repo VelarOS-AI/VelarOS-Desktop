@@ -3,7 +3,7 @@
  * 以及「页面 ↔ 会话 kind」单向同步与安全重定向。
  */
 import { lazy, type ReactElement, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { isFunction, optionalWhen,optionalWhenLazy, toNullable } from '@velaros-ai/core'
+import { isFunction, optionalWhen, optionalWhenLazy, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 import { AppShell } from '@velaros-ai/ui/product/layout/AppShell'
@@ -18,10 +18,7 @@ import {
   isRootBoundSpace,
 } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { Sidebar, TopBar } from '@components/shell'
-import {
-  RenderErrorBoundary,
-  renderErrorSelfHealPort,
-} from '@components/shell/RenderErrorBoundary'
+import { RenderErrorBoundary, renderErrorSelfHealPort } from '@components/shell/RenderErrorBoundary'
 import { getPageIdFromPath, getPagePath } from '@utils/app/layout.utils'
 import {
   isSettingsFocusTarget,
@@ -53,10 +50,7 @@ import { ProjectWorkspaceSetupPlaceholder } from './features/chat/surfaces/Proje
 import { DynamicGuideHost, TourHost } from './features/onboarding'
 import { useLayout } from './hooks/app/navigation/useLayout'
 import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValues'
-import {
-  useRendererPreferences,
-  useSystemConfig,
-} from './hooks/app/provider/AppConfigProvider'
+import { useAppConfig,useRendererPreferences } from './hooks/app/provider/AppConfigProvider'
 import { ChatProvider, useChatAppShell } from './hooks/chat/runtime/hooks/useChat'
 import {
   dispatchOnboardingProjectBound,
@@ -108,7 +102,7 @@ function MainApp(): ReactElement {
   const { sidebarCollapsed, toggleSidebar } = useLayout()
   const [chatDebugPanelOpen, setChatDebugPanelOpenState] = useState(false)
   const { debugFeaturesEnabled } = useRendererPreferences()
-  const { advancedRuntime } = useSystemConfig()
+  const { advancedRuntime } = useAppConfig()
   const agentEnginesEnabled = advancedRuntime.config.agentEnginesEnabled
   const [engineSetupOpen, setEngineSetupOpen] = useState(false)
   const [browserLayoutActive, setBrowserLayoutActive] = useState(false)
@@ -241,13 +235,13 @@ function MainApp(): ReactElement {
   )
   const openPendingProjectWorkspaceFolder = useCallback(async (): Promise<void> => {
     const projectRef = toNullable(
-      toNullable(Result.unwrap(await rendererIpc.workspace.pickDirectory()))?.trim()
+      toNullable(Result.unwrap(await rendererIpc.system.pickDirectory()))?.trim()
     )
     if (projectRef) await bindActiveProjectWorkspaceFolder(projectRef, 'existing')
   }, [bindActiveProjectWorkspaceFolder])
   const createPendingProjectWorkspaceFolder = useCallback(
     async (name: string): Promise<void> => {
-      const projectRef = Result.unwrap(await rendererIpc.workspace.createProjectDirectory(name))
+      const projectRef = Result.unwrap(await rendererIpc.project.createProjectDirectory(name))
       await bindActiveProjectWorkspaceFolder(projectRef, 'new')
     },
     [bindActiveProjectWorkspaceFolder]

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { isObject, isPresent, Log, truncate } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { WorkspaceGitRemoteActionOptions } from '@velaros-ai/workspace'
+import type { ProjectGitRemoteActionOptions } from '@velaros-ai/project'
 import { execa } from 'execa'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
@@ -24,7 +24,7 @@ function quoteShellArg(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`
 }
 
-export function resolveGitSshCommand(options: WorkspaceGitRemoteActionOptions = {}): string {
+export function resolveGitSshCommand(options: ProjectGitRemoteActionOptions = {}): string {
   const privateKeyPath = options.privateKeyPath?.trim()
     ? options.privateKeyPath
     : options.sshKeyPath
@@ -36,7 +36,7 @@ export function resolveGitSshCommand(options: WorkspaceGitRemoteActionOptions = 
 
 export function applyGitHubTokenAuthEnv(
   env: NodeJS.ProcessEnv,
-  options: WorkspaceGitRemoteActionOptions = {}
+  options: ProjectGitRemoteActionOptions = {}
 ): NodeJS.ProcessEnv {
   const githubToken = options.githubToken?.trim() ?? ''
   if (!githubToken) return env
@@ -68,7 +68,7 @@ class GitCommandRunner {
   /** 在工作区根目录运行 git，并把常见错误翻译成更适合上层展示的 AppError。 */
   public async runGit(
     args: string[],
-    options: WorkspaceGitRemoteActionOptions = {}
+    options: ProjectGitRemoteActionOptions = {}
   ): Promise<string> {
     const cwd = this.workspacePaths.getRootPath()
     const shellEnv = await shellEnvService.getShellEnv()
@@ -118,7 +118,7 @@ class GitCommandRunner {
 
   private applyGitRemoteAuth(
     env: NodeJS.ProcessEnv,
-    options: WorkspaceGitRemoteActionOptions
+    options: ProjectGitRemoteActionOptions
   ): NodeJS.ProcessEnv {
     const envWithToken = applyGitHubTokenAuthEnv(env, options)
     const generatedSshAuthCommand = resolveGitSshCommand(options)

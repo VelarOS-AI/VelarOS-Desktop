@@ -1,4 +1,4 @@
-import { isObject,isString } from '@velaros-ai/core'
+import { isObject, isString } from '@velaros-ai/core'
 import type {
   ChatSessionWidgetArtifactRef,
   ChatSessionWidgetArtifactVersion,
@@ -42,7 +42,7 @@ export function buildWidgetArtifactKey(
 }
 
 /**
- * 从一次 `show_widget` 工具结果里提炼可独立存档的制品版本。
+ * 从一次 `ui:show_widget` 工具结果里提炼可独立存档的制品版本。
  * **只认已成功收尾的调用**（无 error、非运行中）：运行中的 widget_code 是半截 HTML，
  * 存进制品库会得到一个永远打不开的版本。
  */
@@ -53,7 +53,7 @@ function createWidgetArtifactVersion(input: {
   createdAt: number
 }): Nullable<ChatSessionWidgetArtifactVersion> {
   const { block } = input
-  if (block.toolName !== 'show_widget' || block.error || block.isRunning) return null
+  if (block.toolName !== 'ui:show_widget' || block.error || block.isRunning) return null
 
   const htmlSource = normalizeHtmlArtifactSource(readString(block.args.widget_code))
   if (!htmlSource.trim()) return null

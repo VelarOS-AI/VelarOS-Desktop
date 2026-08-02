@@ -15,7 +15,6 @@ import {
 import { i18nChecks, localeKeyParity } from './checks/generic/i18n'
 import { importsChecks } from './checks/generic/imports'
 import { dependencyVersionConsistency, packagesChecks } from './checks/generic/packages'
-import { velarosPromptChecks } from './checks/prompts'
 import { legacyVelarosChecks } from './legacy-bridge'
 import { VelarosPaths } from './paths'
 import {
@@ -110,7 +109,6 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
     ...(includeProjectArchitecture ? architectureChecks : []),
     ...(includeLegacyChecks ? legacyVelarosChecks : []),
     ...(includeVelarosCodeStyle ? velarosCodeStyleChecks : []),
-    ...velarosPromptChecks,
     // 这些 policy checks 与 VelarOS 旧 legacy 检查行为等价，已正式迁移过来取代之：
     //  - 旧 velaros/docs-harness   → docs/* 三件套
     //  - 旧 velaros/renderer-i18n-parity → i18n/locale-key-parity
@@ -190,7 +188,7 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
       'packages/dependency-version-consistency': {
         packagesDir: VelarosPaths.packagesDir,
         ignoreScopes: ['@velaros/'],
-        // `@velaros-ai/workspace` 是可独立发布给外部消费者的包，typescript 故意用更宽的 ^5.0.0
+        // `@velaros-ai/project` 是可独立发布给外部消费者的包，typescript 故意用更宽的 ^5.0.0
         // 作为下限，避免下游不得不升级到精确次版本；不算 monorepo "漂移"。
         ignoreDependencies: ['typescript'],
       },
