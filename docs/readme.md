@@ -146,6 +146,7 @@
 | [agent-lab.md](./agent-lab.md) | 要运行连续旅程、跨执行体矩阵、加 Desktop 任务/夹具/判据/Driver 或做上下文治理实验时 |
 | [agent-lab-harness-v2.md](./agent-lab-harness-v2.md) | 追溯已经退役的 `tools/agent-lab` v2 动机、踩坑与历史判决时；不再是运行手册 |
 | [agent-lab-package-blueprint.md](./agent-lab-package-blueprint.md) | 追溯 Platform 独立包立项前的同行评审材料和否决理由时；最终契约以 Platform 包文档为准 |
+| [composable-spaces-remediation.md](./composable-spaces-remediation.md) | **一次性返工清单**：接手 composable spaces 重构（Platform `fbfba54` / Desktop `4eaa3e359`）的收口时。甲档三条是阻塞级（主进程启动即崩 / 老会话必砖 / 权限静默变宽）。清完并真机验收后并进常驻文档再删掉本文 |
 
 ### 4.4 排障与运维
 
