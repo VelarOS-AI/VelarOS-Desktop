@@ -89,8 +89,10 @@ interface AppConfigModelProviderContextValue {
 
 interface AppConfigToolsContextValue {
   disabledToolNames: string[]
+  permissionReviewRequired: boolean
   isEnabled: (toolName: string) => boolean
   setEnabled: (toolName: string, enabled: boolean) => Promise<Result<void>>
+  confirmPermissionReview: (knownToolNames: readonly string[]) => Promise<Result<void>>
 }
 
 interface AppConfigAdvancedRuntimeContextValue {

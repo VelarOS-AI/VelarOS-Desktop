@@ -1,3 +1,5 @@
+import { DevelopmentToolNames } from '@velaros-ai/development/contracts'
+
 import type {
   AppResourcePluginCatalog,
   AppResourcePluginId,
@@ -5,7 +7,7 @@ import type {
 } from '@velaros/ipc'
 
 const ResourceToolNamesByPlugin = {
-  codegraph: ['code_graph'],
+  codegraph: [DevelopmentToolNames.queryCode],
   markitdown: ['office:convert_document_to_markdown'],
   cloakbrowser: [],
   computeruse: [

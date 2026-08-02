@@ -42,7 +42,6 @@ import type { MemoryDomain, MemoryScopeId } from '@velaros-ai/memory'
 import type { MemoryStoreBackend } from '@velaros-ai/memory/backend'
 import type { KnowledgeDomain, KnowledgeSearchResult } from '@velaros-ai/memory/knowledge'
 import type { OfficeHostApi } from '@velaros-ai/office/contracts'
-import type { ProjectVerificationPlan } from '@velaros-ai/project'
 
 import {
   type GameRuntimeState,
@@ -106,8 +105,6 @@ interface CodingContextSignals {
   knowledgeHits: KnowledgeSearchResult[]
   /** 代码知识检索结果。 */
   codeKnowledgeHits: KnowledgeSearchResult[]
-  /** 建议验证计划。 */
-  verificationPlan: Nullable<ProjectVerificationPlan>
 }
 
 interface BuildToolContextArgs {

@@ -11,13 +11,14 @@
 
 ## 职责
 
-- 生成 post-edit、failed-verification、finishing/remind 等运行时提醒。
+- 调度宿主显式注入的 post-edit、failed-verification、finishing 等运行时提醒。
 - 统一提醒渲染文案。
 - 将提醒 producer 与 loop 消费时机解耦。
 
 ## 不负责
 
 - 不决定工具执行策略。
+- 不自动运行验证命令；验证只能由模型显式调用当前空间已有的执行工具。
 - 不直接读取 main workspace/storage。
 - 不注册 IPC。
 
@@ -32,4 +33,3 @@
 
 - post-tool reminder 注入时机容易导致额外模型轮次；改动时同时看 `SoloLoop` 和 `QueryLoop`。
 - reminder 文案不要硬编码具体工具名，优先通过工具分类和能力描述表达。
-

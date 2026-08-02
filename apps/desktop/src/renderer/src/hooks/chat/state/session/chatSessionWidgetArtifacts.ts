@@ -1,4 +1,5 @@
-import { isObject, isString } from '@velaros-ai/core'
+import { isPlainObject, readRawStringScalar as readString } from '@utils'
+import { isString } from '@velaros-ai/core'
 import type {
   ChatSessionWidgetArtifactRef,
   ChatSessionWidgetArtifactVersion,
@@ -10,21 +11,15 @@ import { buildHtmlPreviewDocument } from '@velaros-ai/ui/conversation/html-previ
 const WidgetArtifactVersionId = 'v1'
 const WidgetArtifactTitleFallback = 'Widget'
 
-function readString(value: unknown): string {
-  return isString(value) ? value : ''
-}
-
 function readWidgetTitle(args: Record<string, unknown>): string {
   const title = args.title
   if (isString(title)) return title.trim()
-  if (isObject(title)) {
-    const record = title as Record<string, unknown>
-    return (
-      readString(record['zh-CN']).trim() ||
-      readString(record['en-US']).trim() ||
-      readString(record.default).trim()
+  if (isPlainObject(title)) return (
+      readString(title['zh-CN'])?.trim() ||
+      readString(title['en-US'])?.trim() ||
+      readString(title.default)?.trim() ||
+      ''
     )
-  }
   return ''
 }
 
@@ -55,7 +50,7 @@ function createWidgetArtifactVersion(input: {
   const { block } = input
   if (block.toolName !== 'ui:show_widget' || block.error || block.isRunning) return null
 
-  const htmlSource = normalizeHtmlArtifactSource(readString(block.args.widget_code))
+  const htmlSource = normalizeHtmlArtifactSource(readString(block.args.widget_code) ?? '')
   if (!htmlSource.trim()) return null
 
   const ref = block.widgetArtifact ?? buildWidgetArtifactRef(block.toolCallId)

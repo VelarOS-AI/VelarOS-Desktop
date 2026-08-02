@@ -4,6 +4,7 @@ import type { ToolOverview } from '@velaros-ai/core/types'
 import type { ConfigService } from '../config/Service'
 
 import { McpServerManager } from './mcp/McpServerManager'
+import { resolveEffectiveDisabledToolNames } from './DesktopToolPermissionPolicy'
 import type { ToolBootstrap } from './ToolBootstrap'
 import { ToolCategoryToolNames } from './ToolCollections'
 import type { ToolRegistry } from './ToolRegistry'
@@ -40,7 +41,10 @@ class ToolService {
   /** 供 ToolIpc 调用的纯业务方法 */
   public getOverview(): ToolOverview {
     const systemConfig = this.configService.systemConfig
-    const disabledToolNames = systemConfig.disabledToolNames
+    const disabledToolNames = resolveEffectiveDisabledToolNames(
+      systemConfig,
+      this.toolRegistry.names
+    )
     const knownCategories = new Set(Object.keys(ToolCategoryToolNames))
     const categories = this.toolRegistry.getOverviewWithDisabledTools(disabledToolNames)
     const enabledCategories = categories

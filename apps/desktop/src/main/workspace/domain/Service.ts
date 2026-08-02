@@ -36,12 +36,8 @@ import type {
   ProjectListOptions,
   ProjectReadFileResult,
   ProjectRunCommandOptions,
-  ProjectRunVerificationOptions,
   ProjectSearchMatch,
   ProjectSearchOptions,
-  ProjectSuggestVerificationOptions,
-  ProjectVerificationPlan,
-  ProjectVerificationRunResult,
   ProjectWriteFileOptions,
 } from '@velaros-ai/project'
 import type {
@@ -74,7 +70,6 @@ import type { ProjectKernelRegistry } from './KernelRegistry'
 import type { WorkspaceTransactionPreviewCache } from './PreviewCache'
 import { createUnknownProjectInfo, readWorkspacePackageJson } from './ProjectMetadata'
 import type { WorkspaceRootService } from './Roots'
-import type { ProjectVerificationService } from './Verification'
 
 const DEFAULT_LIST_LIMIT = 200
 const DEFAULT_LIST_MAX_DEPTH = 3
@@ -226,7 +221,6 @@ class WorkspaceDomainService {
   constructor(
     private readonly commandRunner: CommandRunner,
     private readonly gitStore: GitStore,
-    private readonly workspaceVerificationService: ProjectVerificationService,
     private readonly kernelRegistry: ProjectKernelRegistry,
     private readonly workspaceRootService: WorkspaceRootService,
     private readonly txPreviewCache: WorkspaceTransactionPreviewCache,
@@ -361,19 +355,6 @@ class WorkspaceDomainService {
 
   public async getProjectInfoForRoot(rootPath: string): Promise<ProjectInfo> {
     return detectProjectInfo(await this.getKernelForRoot(rootPath), rootPath)
-  }
-
-  public async suggestVerification(
-    options?: ProjectSuggestVerificationOptions
-  ): Promise<ProjectVerificationPlan> {
-    return this.workspaceVerificationService.suggestPlan(options)
-  }
-
-  public async runVerificationPlan(
-    options?: ProjectRunVerificationOptions,
-    abortSignal?: AbortSignal
-  ): Promise<ProjectVerificationRunResult> {
-    return this.workspaceVerificationService.runVerificationPlan(options, abortSignal)
   }
 
   // ── Git 状态与分支操作 ────────────────────────────────────────────────

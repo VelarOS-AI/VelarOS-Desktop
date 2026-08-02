@@ -3,6 +3,7 @@ import type { PersistedConfigStoreInput } from '../Schema'
 import { ModNamespaceConfigMigration } from './ConfigMigration001ModNamespace'
 import { MemoryStoreAuthorityConfigMigration } from './ConfigMigration002MemoryStoreAuthority'
 import { SpaceConfigOwnershipMigration } from './ConfigMigration003SpaceConfigOwnership'
+import { ToolPermissionReviewMigration } from './ConfigMigration004ToolPermissionReview'
 import type { ConfigMigration, ConfigMigrationEnvironment } from './MigrationTypes'
 
 /**
@@ -15,6 +16,7 @@ export const ConfigMigrations: readonly ConfigMigration[] = [
   ModNamespaceConfigMigration,
   MemoryStoreAuthorityConfigMigration,
   SpaceConfigOwnershipMigration,
+  ToolPermissionReviewMigration,
 ]
 
 /** 登记表里最高的版本号，即「跑完全部迁移」后 `configSchemaVersion` 应有的值。 */

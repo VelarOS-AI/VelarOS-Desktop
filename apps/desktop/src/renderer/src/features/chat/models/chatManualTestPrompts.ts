@@ -32,7 +32,7 @@ export const ChatManualSmokeTestConfig: ChatManualSmokeTestConfigEntry[] = [
     scope: 'execution-confirmation',
     title: '确认卡片',
     description: '验证普通用户确认流程是否能正常展示。',
-    useWhen: '修改 request_confirmation、execution awaiting-confirmation 状态或确认卡片渲染。',
+    useWhen: '修改 interaction:confirm、execution awaiting-confirmation 状态或确认卡片渲染。',
     expectedResult: '聊天中出现确认卡片，用户批准或拒绝后运行状态继续推进。',
     prompt: '请请求一次用户确认，确认内容为：人工测试确认卡是否显示。',
   },

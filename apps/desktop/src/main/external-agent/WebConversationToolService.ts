@@ -35,6 +35,7 @@ import {
   KernelExecutionFacade,
 } from '../execution/domain/KernelExecutionFacade'
 import type { SystemDomainService } from '../system/domain/Service'
+import { resolveEffectiveDisabledToolNames } from '../tools/DesktopToolPermissionPolicy'
 import { ToolCategoryToolNames } from '../tools/ToolCollections'
 import { compactStructuredToolDescription } from '../tools/ToolDescription'
 import type { ToolRegistry } from '../tools/ToolRegistry'
@@ -212,8 +213,12 @@ export class WebConversationToolService {
     const normalizedSessionId = sessionId.trim()
     if (!normalizedSessionId) throw new AppError('VALIDATION', '网页会话缺少 sessionId。')
     const systemConfig = this.options.configService.systemConfig
+    const disabledToolNames = resolveEffectiveDisabledToolNames(
+      systemConfig,
+      this.options.toolRegistry.names
+    )
     const configFingerprint = JSON.stringify({
-      disabledToolNames: [...systemConfig.disabledToolNames].sort(),
+      disabledToolNames: [...disabledToolNames].sort(),
       permissionConfirmationMode: systemConfig.advancedRuntime.permissionConfirmationMode,
       workspaceSpace,
     })
@@ -258,7 +263,7 @@ export class WebConversationToolService {
         getEnabledToolCategories: () => resolution.enabledToolCategories,
         getResolution: () => resolution,
       },
-      disabledToolNames: systemConfig.disabledToolNames,
+      disabledToolNames,
       memoryDomainService: this.options.memoryDomainService,
       memoryStoreBackend: this.options.memoryStoreBackend,
       knowledgeDomainService: this.options.knowledgeDomainService,

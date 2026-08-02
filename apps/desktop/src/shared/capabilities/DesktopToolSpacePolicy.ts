@@ -184,6 +184,9 @@ const ToolSpaceCategoryRules: Record<ToolCategoryId, ToolSpaceCategoryRule> = {
   },
 }
 
+/** Desktop 壳认识的完整工具类别目录；设置、Agent 文件和运行策略共用这一份身份集合。 */
+const AllDesktopToolCategoryIds = Object.keys(ToolSpaceCategoryRules) as ToolCategoryId[]
+
 /**
  * 类别档为**空集**的空间工具档。
  *
@@ -372,6 +375,7 @@ function toolCategoryRequiresProjectRoot(categoryId: ToolCategoryId): boolean {
 }
 
 export {
+  AllDesktopToolCategoryIds,
   canUseToolCategoryInSpace,
   collapseToolSpaceCategoryList,
   expandToolSpaceCategoryList,

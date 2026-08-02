@@ -180,7 +180,7 @@
   4. **`projectExecutionWorkflow` 含"推荐验证入口"**：每轮注入 system prompt，模型把它理解为"随时可以跑"，而不是"收尾才跑"。
   5. **验证命令描述为"可能的验证顺序"**：措辞暗示随时验证，而不是"完成后运行一次即可收尾"的明确终止条件。
 - **解决**：
-  - `QueryLoop` 翻转 reminder 注入逻辑：现在统一走 `tickLoopReminders({ mode: 'sub-agent', phase, toolContext, autoVerificationMode })`，`phase: 'after-tool'` 只注入验证失败的紧急提醒，`phase: 'finishing'`（收尾轮）才注入完整 postEdit / verification-remind 提醒。`autoVerificationMode` 必须透传，否则 'remind' 模式下专属的 verification-remind 提醒会静默命不中。
+  - `QueryLoop` 翻转 reminder 注入逻辑：现在统一走 `tickLoopReminders({ mode: 'sub-agent', phase, toolContext })`；具体 producer 由宿主注入，Desktop 默认不注入验证提醒，更不会自动代跑验证命令。
   - `PromptStateBuilder` 停止自动拉取 devEnvironment；需要环境事实时由模型按空间调用 `system:*` 或 `project:*` 原语，不再维护环境摘要类专用工具。
   - `augmentReminderWithDevEnvironment` 改为 no-op，删除所有相关死代码（cache、`getCachedDevEnvironmentSummary`、`buildDevEnvironmentReminderBlock`）。
   - `CodingMemoryContext` 的 `validationCommands` 从"可能的验证顺序"改为"任务验收标准：完成实现后运行一次以下命令，通过即可收尾"，在语义上明确这是终止条件而不是中途建议。
@@ -192,20 +192,19 @@
   - reminder 只在收尾轮（`!hasToolUse`）注入，验证失败的紧急提醒除外。
 - **防回归**：
   - `QueryLoop` 的 reminder 路径有 `QueryLoop.test.ts`（如有）覆盖；手动冒烟时观察 coding 任务是否在每次 edit 后还触发额外验证轮。
-  - `AutoVerification.test.ts` 覆盖 remind/block/urgent 分支。
-  - `RuntimeReminderScheduler.test.ts` 覆盖 reminder 路由矩阵；任何动 runtime reminder 调度的改动必须先跑这个文件。
+  - reminder 调度当前没有独立测试文件；改动 `AutoVerification.ts` 或 scheduler 时应补相应包级测试，不能引用不存在的测试名充当门。
   - 新增 reminder 类机制时必须确认只在收尾轮注入；新增向 system prompt 注入的上下文时问自己"这是每轮需要的，还是模型主动要时才需要"。
   - 新增写入类工具时在 description 末尾加信任声明。
 
-### 用户取消后 verification 命令还在烧
+### 验证命令必须与执行共用取消信号
 
 - **现象**：用户在模型停下来的瞬间点了取消，但 turn 收尾的 auto-verification 还会继续跑 `typecheck`/`test` 等命令，CPU/磁盘吃满到那条命令自然结束。
-- **根因**：`runAutomaticVerification` 与 `WorkspaceVerificationService.runVerificationPlan` 历史上没有把 `abortSignal` 串到命令进程执行核心。
+- **历史根因**：旧 `WorkspaceVerificationService` 自动代跑命令，并且没有把 `abortSignal` 串到命令进程执行核心。
 - **当前行为**：
-  - 入口短路：`runAutomaticVerification` 检查 `args.toolContext.abortSignal?.aborted`，已取消则不发起 plan。
-  - 命令间提前退出：`WorkspaceVerificationService.runVerificationPlan(options, abortSignal)` 在每条命令之间 re-check，剩余命令跳过、`stoppedEarly = true`。
-  - 正在跑的 foreground process 会收到 abort：`CommandProcessRunner.runForeground` 先发 `SIGTERM`，进程仍未退出时再发 `SIGKILL`。
-- **防回归**：新增任何"会跑用户命令"的 helper 时一定要顺手把 abort signal 接好；只接到 helper 入口、不接到底层 spawn 是半截活。
+  - 自动 verification plan 与对应 Workspace 服务已经删除；`runAutomaticVerification` 只保留宿主提醒消费，不运行命令。
+  - 验证由模型显式调用 `project:run` 或 `system:run`，二者沿 `ToolContext.abortSignal` 到 foreground process。
+  - 正在跑的 foreground process 会收到 abort：先请求终止，进程仍未退出时再强制结束。
+- **防回归**：不得恢复自动验证旁路；新增任何"会跑用户命令"的 helper 时必须把 abort signal 传到底层进程执行，而不是只在入口检查。
 
 ### `ToolRegistry` override → 卸载 → restore 字节估算固化
 

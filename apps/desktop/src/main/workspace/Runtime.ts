@@ -1,7 +1,4 @@
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
-
-import { isObject, isString, Log } from '@velaros-ai/core'
+import { Log } from '@velaros-ai/core'
 import type { TurnContextAppendHub } from '@velaros-ai/core/utils/TurnContextLedger'
 
 import type { DesktopProjectFilesChangedEvent } from '@velaros/ipc'
@@ -13,7 +10,6 @@ import type { ConfigStore } from '../config/Store'
 import { typedIpc } from '../ipc/TypedIpc'
 import { storagePathService } from '../storage/core/PathService'
 
-import { readWorkspacePackageJson } from './domain/ProjectMetadata'
 import { ProjectDiscoveryService } from './project/ProjectDiscovery'
 import { ProjectDiscoveryStore } from './project/ProjectDiscoveryStore'
 import { WorkspaceSnapshotService } from './snapshot/WorkspaceSnapshotService'
@@ -26,7 +22,6 @@ import { GitStore } from './storage/git/Store'
 import { WorkspaceCollaborationCoordinator } from './collaboration'
 import {
   ProjectKernelRegistry,
-  ProjectVerificationService,
   WorkspaceAgentSignalsCoordinator,
   WorkspaceDomainService,
   WorkspaceRootService,
@@ -44,14 +39,6 @@ interface CreateWorkspaceRuntimeOptions {
 }
 
 type WorkspaceFilesChangedEventPayload = Omit<DesktopProjectFilesChangedEvent, 'kind'>
-
-function normalizePackageScripts(value: unknown): Record<string, string> {
-  if (!isObject(value)) return {}
-
-  return Object.fromEntries(
-    Object.entries(value).filter((entry): entry is [string, string] => isString(entry[1]))
-  )
-}
 
 function emitWorkspaceFilesChanged(event: DesktopProjectFilesChangedEvent): void {
   typedIpc.renderer.broadcast(IpcChannel.Project_FilesChanged, event)
@@ -91,9 +78,6 @@ function createWorkspaceRuntime(
   )
   const gitStore = new GitStore(gitParser, workspacePaths)
 
-  // kernelRegistry 必须在 verificationService 之前声明：verificationService 的
-  // lazy script detector 闭包里会引用 workspaceKernelRegistry，原本依赖 TDZ
-  // 兼容性才能不报错；提前声明让阅读顺序与执行顺序一致，也便于未来加 strict 选项。
   const workspaceTransactionPreviewCache = new WorkspaceTransactionPreviewCache(
     storagePathService.getFileChangeSnapshotPath()
   )
@@ -123,44 +107,12 @@ function createWorkspaceRuntime(
     () => workspaceRootService.getCurrentAgentSurfaceId() === 'workbench-ai'
   )
 
-  const workspaceVerificationService = new ProjectVerificationService(
-    commandRunner,
-    async () => {
-      // 通过内核懒检测项目脚本，内核会按需创建。
-      try {
-        const kernel = await workspaceKernelRegistry.getOrCreate(
-          workspaceRootService.getExecutionRootPath()
-        )
-        const pkg = await readWorkspacePackageJson(
-          kernel,
-          workspaceRootService.getExecutionRootPath(),
-          log
-        )
-        return normalizePackageScripts(pkg?.scripts)
-      } catch (error) {
-        log.debug('project package script detection failed', { error: String(error) })
-        return {}
-      }
-    },
-    async () => {
-      // 按 lock 文件探测包管理器；未探测到时回落 null → 验证命令用 `npm run`。
-      const rootPath = workspaceRootService.getExecutionRootPath()
-      if (existsSync(join(rootPath, 'bun.lock')) || existsSync(join(rootPath, 'bun.lockb')))
-        return 'bun'
-      if (existsSync(join(rootPath, 'pnpm-lock.yaml'))) return 'pnpm'
-      if (existsSync(join(rootPath, 'yarn.lock'))) return 'yarn'
-      if (existsSync(join(rootPath, 'package-lock.json'))) return 'npm'
-      return null
-    }
-  )
-
   const workspaceSnapshotService = new WorkspaceSnapshotService()
   const workspaceSandboxService = new ProjectSandboxService()
   const workspaceWritebackCoordinator = new ProjectWritebackCoordinator(workspaceSandboxService)
   const workspaceDomainService = new WorkspaceDomainService(
     commandRunner,
     gitStore,
-    workspaceVerificationService,
     workspaceKernelRegistry,
     workspaceRootService,
     workspaceTransactionPreviewCache,

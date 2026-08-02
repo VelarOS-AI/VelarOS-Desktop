@@ -24,6 +24,7 @@ import {
 } from '@shared/capabilities/DesktopPromptFeatures'
 import { ResidentControlToolNames } from '@shared/capabilities/DesktopResidentTools'
 import {
+  AllDesktopToolCategoryIds,
   canUseToolCategoryInSpace,
   expandToolSpaceCategoryList,
   getDefaultToolCategoriesForSpace,
@@ -31,8 +32,6 @@ import {
 } from '@shared/capabilities/DesktopToolSpacePolicy'
 
 import { getToolNamesForCategories, ToolCategoryToolNames } from '../tools/ToolCollections'
-
-const AllDesktopToolCategoryIds = Object.keys(ToolCategoryToolNames) as ToolCategoryId[]
 
 /**
  * 「这个空间有项目工作区吗」——查 descriptor 的 `binding` 语义，不按空间枚举判等。

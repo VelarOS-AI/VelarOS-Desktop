@@ -1258,8 +1258,7 @@
     "formatVirtualPasteReference"
   ],
   "apps/desktop/src/renderer/src/utils/chat/messageFileChangeSummary.utils.ts": [
-    "MessageFileChangeDescriptor",
-    "buildInlineWriteFileChangePreview"
+    "MessageFileChangeDescriptor"
   ],
   "apps/desktop/src/renderer/src/utils/chat/planModePromptIntent.utils.ts": [
     "detectGoalModePromptHint"

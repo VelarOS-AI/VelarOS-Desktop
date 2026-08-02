@@ -339,7 +339,7 @@ export interface VelarHookListSessionsCommand {
 
 /**
  * 直通创建定时任务(等价 UI 在提案卡上点确认):自驱测试/无人值守闭环需要任务夹具,
- * 而 propose_scheduled_task 的提案卡是 notice(非阻塞确认),headless 无法点击。无需 sessionId。
+ * 而 schedule:propose 的提案卡是 notice(非阻塞确认),headless 无法点击。无需 sessionId。
  */
 export interface VelarHookCreateScheduledTaskCommand {
   kind: 'create_scheduled_task'

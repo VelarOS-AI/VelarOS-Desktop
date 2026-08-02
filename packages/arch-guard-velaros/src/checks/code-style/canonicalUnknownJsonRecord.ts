@@ -14,11 +14,17 @@ const CoreUnknownJsonRecordSpecifier = '@velaros-ai/core/utils/unknownJsonRecord
 const UnknownJsonRecordImportSpecifiers = new Set([CoreUnknownJsonRecordSpecifier, '@utils'])
 
 /** 禁止在业务源码里手写与 canonical 模块同名的局部克隆。 */
-const ForbiddenDuplicateHelperNames = new Set(['asRecord', 'readRecord'])
+const ForbiddenDuplicateHelperNames = new Set([
+  'asRecord',
+  'readBoolean',
+  'readNumber',
+  'readRecord',
+  'readString',
+])
 
 /**
  * 强制使用 `packages/core/src/utils/unknownJsonRecord.ts`（及渲染层 `@utils` re-export）解析 `unknown`/JSON，
- * 禁止散落 `function asRecord`/`readRecord` 副本；渲染目录禁止绕过 `@utils` barrel 直引 core。
+ * 禁止散落 record/字段读取副本；渲染目录禁止绕过 `@utils` barrel 直引 core。
  */
 const canonicalUnknownJsonRecord = defineCheck({
   id: 'velaros/code-style/canonical-unknown-json-record',
@@ -26,7 +32,7 @@ const canonicalUnknownJsonRecord = defineCheck({
   description:
     'JSON payload 收窄与字段读取必须使用 packages/core/utils/unknownJsonRecord；渲染层经由 `apps/desktop/src/renderer/src/utils/index.ts` re-export，业务从 `@utils` import。',
   verifies: [
-    '除权威文件外，禁止声明名为 asRecord/readRecord 的函数、方法与同名 const 箭头克隆。',
+    '除权威文件外，禁止声明 canonical record/字段读取器的同名函数、方法与 const 箭头克隆。',
     'apps/desktop/src/renderer/src/ 下除 utils/index.ts 外，禁止从 @velaros-ai/core/utils/unknownJsonRecord import（须从 `@utils` 取用 barrel re-export）。',
   ],
   tags: ['code-style', 'json', 'architecture'],
@@ -74,7 +80,7 @@ function reportForbiddenDuplicateDeclarations(
     ruleId: 'duplicate-unknown-json-helper',
     file: relativePath,
     line,
-    message: `${relativePath}:${line}: local "${name}" duplicates @velaros-ai/core/utils/unknownJsonRecord — import isRecord/readRecord/asRecord from the canonical module instead (${snippetOf(sourceFile, node)}).`,
+    message: `${relativePath}:${line}: local "${name}" duplicates @velaros-ai/core/utils/unknownJsonRecord — import the canonical helper instead (${snippetOf(sourceFile, node)}).`,
     fingerprintInput: `${relativePath}::${line}::${name}`,
     suggestion: `Delete this helper and use \`${name}\` from \`@velaros-ai/core/utils/unknownJsonRecord\`, or — in renderer code — import from \`@utils\` (see apps/desktop/src/renderer/src/utils/index.ts).`,
   })

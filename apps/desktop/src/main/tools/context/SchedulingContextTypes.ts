@@ -4,7 +4,7 @@ import type { ScheduledTask, ScheduledTaskRun, ScheduledTaskUpdateInput } from '
  * 工具管理已存在定时任务的最小 API。
  *
  * 只覆盖「管理」语义：列出、查看运行历史、更新/启停、删除、立即运行。
- * **创建**不在这里——新任务统一走通用能力里的 propose_scheduled_task 确认卡，
+ * **创建**不在这里——新任务统一走通用能力里的 schedule:propose 确认卡，
  * 由用户在卡片里确认后创建，避免模型直接落库。
  */
 export interface ToolSchedulingApi {

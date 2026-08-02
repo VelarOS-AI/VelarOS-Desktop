@@ -1,12 +1,14 @@
 import { memo, type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
 import { CaretRightIcon } from '@phosphor-icons/react'
-import { readStringScalar } from '@utils'
+import {
+  readBooleanScalar as readBoolean,
+  readNumberScalar as readNumber,
+  readStringScalar as readString,
+} from '@utils'
 import {
   isArray,
-  isBoolean,
   isEmpty,
   isFalse,
-  isFiniteNumber,
   isNumber,
   isPresent,
   isRecord,
@@ -55,18 +57,6 @@ interface BrowserScreenshotDisplayImage {
   width: number
   height: number
   bytes: number
-}
-
-function readString(value: unknown): Nullable<string> {
-  return readStringScalar(value)
-}
-
-function readNumber(value: unknown): Nullable<number> {
-  return isFiniteNumber(value) ? value : null
-}
-
-function readBoolean(value: unknown): Nullable<boolean> {
-  return isBoolean(value) ? value : null
 }
 
 function toLocalImageUrl(path: string): string {

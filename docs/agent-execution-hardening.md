@@ -118,6 +118,6 @@
 
 ## 6. 待裁决与欠账
 
-- **待产品裁决**:工具合并候选(get_browser_workspace_manifest→browser:files、capture_region→export_page、request_confirmation 与 action cards 语义)、改名候选(task/job 混用、get_project_context vs project:read)、web_* 参数风格整链统一。
+- **待产品裁决**:工具合并候选(get_browser_workspace_manifest→browser:files、capture_region→export_page、`interaction:confirm` 与 action cards 语义)、改名候选(task/job 混用、get_project_context vs project:read)、web_* 参数风格整链统一。
 - **欠账**:并行实例安静后补跑一次干净的摩擦电池(战役四收尾时电池被并行 HMR 干扰,有效案例全部零失败但未取得单跑 10/10)。
 - **候选(证据在,可拾起)**:语言导航新语言接入直接用 LanguageService 脚手架;ForgivingSchema 存量工具回迁(低优先,实证摩擦大头已修)。

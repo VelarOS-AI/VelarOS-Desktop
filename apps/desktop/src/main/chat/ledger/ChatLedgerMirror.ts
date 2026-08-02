@@ -29,6 +29,7 @@ import {
   isPresent,
   isRecord,
   isString,
+  isTrue,
   Log,
   numberOrNull,
 } from '@velaros-ai/core'
@@ -123,7 +124,7 @@ export class ChatLedgerMirror {
     if (!isNonBlankString(sessionId) || !snapshot) return Promise.resolve()
     // 会话声明式 spaceId（宪章 §2 阶段①）：从快照成员元数据取固定空间身份，新账本首触时写头 entry。
     const declaredSpaceId = resolveDeclaredSpaceId(snapshot)
-    const sessionStreaming = readBoolean(
+    const sessionStreaming = isTrue(
       isRecord(snapshot.session) ? snapshot.session.isStreaming : null
     )
     const source = chatSaveSnapshotToProjectionSource(sessionId, snapshot)
@@ -464,11 +465,11 @@ function isMessageTerminal(
 
 /** 工具调用块是否未终结（无结局且会话流式中 = 仍在等/在跑）。 */
 function isToolCallPending(block: Record<string, unknown>, sessionStreaming: boolean): boolean {
-  if (readBoolean(block.isRunning)) return true
+  if (isTrue(block.isRunning)) return true
   const hasOutcome =
     isPresent(block.result) ||
     isNonBlankString(block.serializedResult) ||
-    readBoolean(block.resultStoredInWorkspace) ||
+    isTrue(block.resultStoredInWorkspace) ||
     isNonBlankString(block.error) ||
     isPresent(block.finishedAt)
   if (hasOutcome) return false
@@ -502,12 +503,6 @@ function toProjectableMessages(messages: readonly unknown[]): ProjectableChatMes
     })
   }
   return out
-}
-
-/** 布尔归一：只认严格布尔 true（快照/块字段是 unknown，防御性从严）。 */
-function readBoolean(value: unknown): boolean {
-  // @arch-guard:suspend code-style/forbid-redundant-strict-literal-comparison 理由：value 是 unknown，需判定是否恰为布尔 true，!!value 会把 "false"/1 等非布尔真值误判为 true
-  return value === true
 }
 
 /** 吞掉 promise 的 settle（用于排空写队列 / 关闭 handle，不关心具体结果）。 */

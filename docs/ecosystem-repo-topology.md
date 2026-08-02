@@ -57,12 +57,14 @@ Agent 主干    @velaros-ai/agent（loop + 九轴注册机 + seams + 会话权�
               subpath：./protocol（+ /execution /lease /message /mods /observability /session）、
               ./chat-stream（领域语义从 core 迁入，§15.4 裁决三）
 
-能力 mod 列   @velaros-ai/project（capabilities/workspace；根导出 + /agent 适配）
+能力 mod 列   @velaros-ai/project（./files ./changes ./execution ./agent ./composition）
+              @velaros-ai/development（./runtime ./composition；由 Project 空间组合，不复制文件/命令工具）
+              @velaros-ai/system（./files ./execution ./processes ./desktop ./composition）
               @velaros-ai/browser（./core ./core/contracts ./runtime ./tools ./composition）
               @velaros-ai/computer（./runtime ./tools）
               @velaros-ai/model（./catalog ./contracts ./node ./provider-scripts/node）
               @velaros-ai/memory（./contracts ./backend ./files ./vector ./knowledge ./adapter-kernel）
-              @velaros-ai/system、@velaros-ai/office、@velaros-ai/cli（均在 capabilities/）
+              @velaros-ai/office、@velaros-ai/cli
               @velaros-ai/game（./contracts ./core ./runtime ./tools；宿主装配走
               ./composition/mod 与 ./composition/turn-context，渲染器只依赖 contracts）
               @velaros-ai/html-artifacts
@@ -76,6 +78,7 @@ UI            @velaros-ai/ui（primitives / product / conversation / styles / i1
 | ------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | `@velaros-ai/agent-runtime`                                         | `@velaros-ai/agent`                                                 |
 | `@velaros-ai/agent-protocol`                                        | `@velaros-ai/agent/protocol`                                        |
+| `@velaros-ai/workspace` / `@velaros-ai/workspace-*`                 | `@velaros-ai/project` 对应 `./files`、`./changes`、`./execution` 子路径；代码理解改由 `@velaros-ai/development` 承担 |
 | `@velaros-ai/browser-core` / `-runtime` / `-tools` / `-composition` | `@velaros-ai/browser/core` / `/runtime` / `/tools` / `/composition` |
 | `@velaros-ai/computer-runtime` / `-tools`                           | `@velaros-ai/computer/runtime` / `/tools`                           |
 | `@velaros-ai/model-runtime`                                         | `@velaros-ai/model`                                                 |
@@ -84,6 +87,10 @@ UI            @velaros-ai/ui（primitives / product / conversation / styles / i1
 | `@velaros-ai/conversation-ui`                                       | `@velaros-ai/ui/conversation`                                       |
 | `@velaros-ai/kernel-protocol` / `kernel-sdk` / `kernel-host`        | `@velaros-ai/core/kernel/protocol` / `/kernel` / `/kernel/host`     |
 | `@velaros-ai/kernel-service`                                        | `@velaros-ai/kernel-serve`                                          |
+
+Workspace 工具协议执行 clean break：旧 `ws_*` / `velaros_workspace_*` 不设别名、不做双注册；Project、
+System、Development 与 Browser 各自用 `namespace:tool` identity，由 Mod Loader 按空间组合。旧会话只在
+provider 请求边界保留不可执行的历史 schema 占位，不能把旧 identity 写回权限或注册表。
 
 **依赖方向**（arch-guard 锁死，反向 import 即红）：
 

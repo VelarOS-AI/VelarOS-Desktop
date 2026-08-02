@@ -61,7 +61,7 @@
   - 因此 **`reject` 带了理由照样自动补卡结果**。这里一度加过「给了理由就不补」的保险,结果把上面三层全废了:不补卡结果 → 信封根本不建 → 理由以裸字符串下发 → 读卡的工具对它 `JSON.parse` 失败得到空数组 → `proposal_review` 的 `feedback` 落到硬编码兜底,用户写的修订方向既不进模型也不进方案制品(而回执照报 `rejectionMessageSent:true`)。所以 `reject --session S "理由"` 这个简写就是对的形式,不必再补 `--card`。理由走哪条通路看回执,**三条都到得了模型**:
     - `cardResultCount>0` = 走信封(逐卡 `message` 缺席时由信封级理由兜底);
     - `cardResultCount=0` 且 `pendingCardCount>0`(挂起确认**带卡**但一条都补不出) = 裸字符串,由读卡工具经 `readConfirmationRejectionMessage` 解出来交给模型。**这条通路此前是死的**:`readActionCardResults` 只认信封,拿到裸串 `JSON.parse` 抛错 → catch 里 warn 一句 → 返回空数组,理由既不进模型也不进任何账,而回执照报 `rejectionMessageSent:true`;
-    - `cardResultCount=0` 且 `pendingCardCount=0`(权限闸 / 危险命令闸 / `request_confirmation` 这类**终止型**确认) = 随 `EXECUTION_DENIED` 的错误消息下发,工具面映成 `tool_denied` 时 `reason` 就是那句话。**这条通路此前也是死的**:终止分支算出理由后整条不用,改抛一句硬编码的「用户拒绝了本次确认请求。」。
+    - `cardResultCount=0` 且 `pendingCardCount=0`(权限闸 / 危险命令闸 / `interaction:confirm` 这类**终止型**确认) = 随 `EXECUTION_DENIED` 的错误消息下发,工具面映成 `tool_denied` 时 `reason` 就是那句话。**这条通路此前也是死的**:终止分支算出理由后整条不用,改抛一句硬编码的「用户拒绝了本次确认请求。」。
 - **画中画取帧**:`preview` 返回体带 `frameSource`。取帧只在 `browser.automationMode === 'external'` 下成立,默认 webview 模式下窗口会开出来但**永远不出帧**——那句终态文案只渲染在预览窗内部,而预览窗按设计不可被 hook 截图,所以 `frameSource` 是 headless 唯一能拿到这个结论的地方。
 
 ## 判返回体（哪些字段是结论、哪些只是"发出去了"）

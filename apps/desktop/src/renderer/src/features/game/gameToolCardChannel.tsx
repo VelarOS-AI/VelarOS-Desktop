@@ -7,6 +7,7 @@ import {
   PlayIcon,
   StopIcon,
 } from '@phosphor-icons/react'
+import { isRecord, readNumber, readString as readText } from '@utils'
 import { isNotNull, isNull } from '@velaros-ai/core'
 import { type GameToolName, GameToolNames } from '@velaros-ai/game/contracts'
 import {
@@ -36,20 +37,6 @@ const GameCardStyle = {
   '--action-card-accent': 'var(--game-card-accent)',
   '--action-card-accent-soft': 'var(--game-card-accent-soft)',
 } as CSSProperties
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function readText(record: Record<string, unknown>, key: string): string | null {
-  const value = record[key]
-  return typeof value === 'string' && value.trim() ? value.trim() : null
-}
-
-function readNumber(record: Record<string, unknown>, key: string): number | null {
-  const value = record[key]
-  return typeof value === 'number' && Number.isFinite(value) ? value : null
-}
 
 function readCount(record: Record<string, unknown>, key: string): number {
   const value = record[key]

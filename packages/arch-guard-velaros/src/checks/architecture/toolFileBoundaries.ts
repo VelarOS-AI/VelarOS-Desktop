@@ -14,7 +14,6 @@ const toolFileBoundaries = defineCheck({
   verifies: [
     '声明 VelaTool 或 AgentToolSpec 的源码文件是否都以 .tool.ts 结尾。',
     '.tool.ts 是否只用于工具定义文件。',
-    'AgentToolSpec .tool.ts 描述文本是否避免硬编码 workspace 工具名。',
     '复杂多操作入口是否使用 discriminatedUnion 聚合单独 schema，并为每个操作与字段补充说明。',
   ],
   tags: ['velaros', 'tools', 'architecture'],
@@ -161,9 +160,6 @@ function analyzeToolFile(sourceFile: ts.SourceFile, source: string): ToolFileAna
   boundaryViolations.push(...findComplexDiscriminatedUnionSchemaViolations(sourceFile))
   boundaryViolations.push(...findStaticDiscriminatedTypeDescriptionViolations(sourceFile))
   boundaryViolations.push(...findOpaqueMultiOperationSchemaViolations(sourceFile))
-  if (hasAgentToolSpecArray(sourceFile)) {
-    boundaryViolations.push(...findWorkspaceToolNameDescriptionViolations(sourceFile))
-  }
 
   return {
     hasToolDefinition,
@@ -397,35 +393,6 @@ function collectSchemaDeclarations(sourceFile: ts.SourceFile): Map<string, ts.Va
   return declarations
 }
 
-function findWorkspaceToolNameDescriptionViolations(sourceFile: ts.SourceFile): Array<{ line: number; message: string }> {
-  const violations: Array<{ line: number; message: string }> = []
-  const staticToolNamePattern =
-    /\bvelaros_workspace_[a-z_]+\b|\bws_(?:status|read|file_stat|search|list_files|symbols|resolve_target|build_evidence|diff|prepare_edit|amend_edit|edit|commit_edit|apply_edit|validate|rollback|run_batch|run_command)\b|\b(?:list_files|file_stat|resolve_target|build_evidence|prepare_edit|amend_edit|commit_edit|apply_edit|run_batch)\b/
-
-  const checkDescriptionNode = (node: ts.Node) => {
-    if (ts.isStringLiteralLike(node) && staticToolNamePattern.test(node.text)) {
-      violations.push({
-        line: getLineNumber(sourceFile, node.getStart(sourceFile)),
-        message:
-          '工具描述中不要写 workspace 工具名；描述只说明当前工具输入和行为，工具名由 name 字段承载。',
-      })
-      return
-    }
-    ts.forEachChild(node, checkDescriptionNode)
-  }
-
-  const visit = (node: ts.Node) => {
-    if (ts.isCallExpression(node) && isDescriptionBuilderCall(node)) {
-      for (const argument of node.arguments) checkDescriptionNode(argument)
-      return
-    }
-    ts.forEachChild(node, visit)
-  }
-  visit(sourceFile)
-
-  return violations
-}
-
 function findOpaqueMultiOperationSchemaViolations(sourceFile: ts.SourceFile): Array<{ line: number; message: string }> {
   const violations: Array<{ line: number; message: string }> = []
   for (const [name, declaration] of collectSchemaDeclarations(sourceFile)) {
@@ -452,13 +419,6 @@ function isOpaqueRecordArraySchema(expression: ts.Expression): boolean {
     const unknownCall = ts.isCallExpression(argument) ? getZodCall(argument, 'unknown') : undefined
     return !!unknownCall
   })
-}
-
-function isDescriptionBuilderCall(call: ts.CallExpression): boolean {
-  return (
-    ts.isIdentifier(call.expression) &&
-    (call.expression.text === 'parameterDescription' || call.expression.text === 'toolDescription')
-  )
 }
 
 function findStaticDiscriminatedTypeDescriptionViolations(sourceFile: ts.SourceFile): Array<{ line: number; message: string }> {

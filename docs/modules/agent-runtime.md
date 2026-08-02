@@ -63,17 +63,16 @@ ExecutionService / SubAgentDispatcher
 
 ### Reminder 调度统一入口
 
-- 唯一入口：`tickLoopReminders({ mode, phase, toolContext, autoVerificationMode })`，在 `packages/agent/src/coding/AutoVerification.ts`。
+- 唯一入口：`tickLoopReminders({ mode, phase, toolContext })`，在 `packages/agent/src/coding/AutoVerification.ts`。
 - 路由矩阵（行为层面与历史散落写法一致）：
 
   | mode      | phase        | 注入                                                |
   |-----------|--------------|----------------------------------------------------|
-  | solo      | after-tool   | 无（solo 由 `runAutomaticVerification` gate 处理）  |
-  | solo      | finishing    | finishing reminder（postEdit / verification-remind） |
-  | sub-agent | after-tool   | urgent post-tool reminder（仅验证失败通知）          |
-  | sub-agent | finishing    | finishing reminder（postEdit / verification-remind） |
+  | solo      | after-tool   | 无；收尾 gate 只消费宿主注入的失败提醒，不代跑验证   |
+  | solo      | finishing    | 宿主注入的 finishing reminder                         |
+  | sub-agent | after-tool   | 宿主注入的 urgent post-tool reminder                   |
+  | sub-agent | finishing    | 宿主注入的 finishing reminder                         |
 
-- **`autoVerificationMode` 必填**：传 `args.systemConfig.autoVerificationMode`。缺省会让 'remind' 模式下专属的 `verification-remind-mode` producer 永远命不中，提醒静默退化为通用 postEdit。
 - 新增 reminder 类别：在 `reminders/types.ts` 加 trigger、由宿主经 `agent/runner/host-ports.ts` 的 `reminderProducers` 注册 producer，再到 `tickLoopReminders` 把 phase 映射到 trigger，loop 体不需要碰。
 
 ### 终止与兜底（删除了可调 maxSteps，保留隐藏步数熔断 + 墙钟）
@@ -103,7 +102,7 @@ ExecutionService / SubAgentDispatcher
 - `StreamTurn` / `QueryTurn` 在 `connectionRetryHelper.runWithConnectionRetry` 返回后必须 **再检查一次** `abortSignal.aborted`。
 - 中止时直接返回 `{ hasToolUse: false }`（QueryTurn 还要补 `text: ''`），**不写 `appendAssistantMessage` / `appendToolResultsToHistory` / `emitAssistantRaw`**。这条规则用来防止历史拖出半截 assistant content。
 - `streamText.onError` 必须 warn-log（`AppError.from(error).message`），不能再静默 swallow，否则 provider 端错误吞噬后排查无锚点。
-- **Loop 收尾路径必须 re-check abort**：`SoloLoop` 在 verification gate 之后、`return { status: 'completed' }` 之前要再判一次 `abortController.signal.aborted`，`QueryLoop` 在 `return result.text` 之前要再判一次 `parentCtx.abortSignal.aborted`。Loop 头部的 abort 检查只覆盖"下一轮还没开始"的窗口；turn 内部走完最后一个工具调用之后的所有异步操作（`tickLoopReminders`、`runAutomaticVerification`、reminder push）都可能让 abort 在"当前轮即将完成"时触发。少了这道检查，UI 会把取消显示成 'completed'，session 状态也会写错。
+- **Loop 收尾路径必须 re-check abort**：`SoloLoop` 在 finishing gate 之后、`return { status: 'completed' }` 之前要再判一次 `abortController.signal.aborted`，`QueryLoop` 在 `return result.text` 之前要再判一次 `parentCtx.abortSignal.aborted`。Loop 头部的 abort 检查只覆盖"下一轮还没开始"的窗口；turn 内部走完最后一个工具调用之后的 reminder 消费仍可能让 abort 在"当前轮即将完成"时触发。少了这道检查，UI 会把取消显示成 'completed'，session 状态也会写错。
 
 ### 工具执行不变量
 
@@ -129,19 +128,19 @@ ExecutionService / SubAgentDispatcher
 - 刷新失败仅 warn，保留上一份 signals 继续工作，不会中断 loop。
 - QueryLoop 子 Agent 通常短命，暂不做 incremental refresh。
 
-### Auto-verification gate 与 abort 协作
+### 验证提醒与命令执行边界
 
-实现位置：`packages/agent/src/coding/AutoVerification.ts`、`apps/desktop/src/main/workspace/domain/Verification.ts`。
+实现位置：`packages/agent/src/coding/AutoVerification.ts`。
 
-- `runAutomaticVerification` 在入口先检查 `args.toolContext.abortSignal?.aborted`：用户在 turn 收尾后立刻取消时，gate 不再发起 verification plan，也不写 followupMessage。
-- `WorkspaceVerificationService.runVerificationPlan(options, abortSignal)` 会在每条命令之间 re-check abort：取消后剩余命令被跳过、`stoppedEarly = true`。
-- 同一个 signal 会继续传到底层 command runner；`CommandProcessRunner.runForeground` 在 abort 后先对 foreground process 发 `SIGTERM`，进程仍未退出时再用 `SIGKILL` 兜底。
-- 这条链路把 abort 从 `ToolContext.abortSignal` → `AutoVerification` → `WorkspaceTools` → `WorkspaceDomainService` → `WorkspaceVerificationService` → `CommandProcessRunner.runForeground` 串起来。新增任何"会跑用户命令"的 gate 都要照样接 signal。
+- `runAutomaticVerification` 是历史名称，当前只消费宿主注入的收尾提醒，绝不准备或执行验证计划。
+- Desktop 默认不注入验证 reminder producer；模型需要验证时，显式调用 Project 空间的 `project:run` 或 System 空间的 `system:run`。
+- 显式命令与当前执行共享 `ToolContext.abortSignal`；底层 foreground runner 在中止后先终止进程，必要时再强制结束。
+- 不得重新建立 `WorkspaceVerificationService`、`ws_validate` 或自动代跑验证的旁路。
 
 ### Sub-agent 与父 session 共享 codingSession（不变量）
 
 - `LoopRuntime.createSubAgentContext` 以浅拷贝方式让 sub-agent 复用父 ToolContext，**`codingSession` / reminder scheduler 是同一个实例**。
-- 这意味着：父 loop 已经消费过的 reminder（如 `verification-remind-mode`）在同一 `editVersion` 内不会再被 sub-agent 触发；`verificationReminderIssuedForCurrentEdits` 也是父子共享。
+- 这意味着：父 loop 已经消费过的 reminder 在同一 `editVersion` 内不会再被 sub-agent 触发；reminder scheduler 的 issued scope 也是父子共享。
 - 这是当前的契约（一次编辑只提醒一次），不是 bug。如果后续要让 sub-agent 看到独立的 reminder 状态，需要在 `createSubAgentContext` 给它单独 fork tracker / scheduler，并明确文档边界。
 
 ### Sub-agent dispatch
@@ -174,5 +173,5 @@ ExecutionService / SubAgentDispatcher
 - prompt、role、tool visibility 相互影响，新增工具要同步角色白名单和分类映射。
 - 改 reminder 控制流时不要回退到 loop 体里 `if (hasToolUse) buildXxx() else buildYyy()` 的散落写法；统一走 `tickLoopReminders` 是契约。
 - 如果验证结果和实际运行表现不一致，注意确认 `@velaros-ai/*` 解析到的是本仓 `node_modules` 里的 Platform 产物（根 `tsconfig.json` 只把 `@velaros-ai/core` 钉成单实例），必要时重建 Platform dist，并同时跑 `bun run typecheck` 与 `bun run scripts:run check:architecture`。
-- 给 `runVerificationPlan` / 任何"会跑用户命令"的 helper 加 abort 时，必须把 `AbortSignal` 传到底层 command runner；只在 helper 入口或命令间检查会重新引入“取消后当前命令继续烧”的问题。
+- 给任何"会跑用户命令"的 helper 加 abort 时，必须把 `AbortSignal` 传到底层 command runner；只在 helper 入口检查会重新引入“取消后当前命令继续烧”的问题。
 - 修改 `ToolRegistry` 注册/卸载链路时必须配套清 `schemaSerializedCharsCache`；override 后再 restore 旧工具的路径不会走 `register()`，跳过 cache delete 会让 schema 字节估算固化在被 override 工具的体积上。

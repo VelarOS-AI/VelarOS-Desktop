@@ -6,6 +6,8 @@ import type {
   AgentSkillRepository,
 } from '@velaros-ai/agent'
 import type { AgentRoleId, ToolCategoryId } from '@velaros-ai/core/types'
+import { ProjectToolNames } from '@velaros-ai/project'
+import { SystemToolNames } from '@velaros-ai/system'
 
 interface DesktopRoleTemplate {
   id: AgentRoleId
@@ -25,7 +27,7 @@ const DesktopRoleTemplates: readonly DesktopRoleTemplate[] = [
     label: '聊天',
     description: '默认入口协调者，负责理解目标、自然对话，并把任务清晰推进到下一步。',
     categories: ['general', 'browser', 'memory', 'knowledge'],
-    include: ['grep'],
+    include: [SystemToolNames.search],
     workflowType: 'chat',
     responsibilities: [
       '理解用户目标并直接处理轻量对话。',
@@ -59,7 +61,7 @@ const DesktopRoleTemplates: readonly DesktopRoleTemplate[] = [
     label: '架构师',
     description: '负责复杂任务拆解、方案设计和结果整合。',
     categories: ['general', 'memory', 'knowledge', 'project-files', 'development-code'],
-    include: ['grep', 'bash'],
+    include: [ProjectToolNames.search, ProjectToolNames.run],
     workflowType: 'architecture-task',
     responsibilities: [
       '拆解复杂任务、规划顺序并整合结果。',
@@ -92,7 +94,7 @@ const DesktopRoleTemplates: readonly DesktopRoleTemplate[] = [
       'project-execution',
       'development-code',
     ],
-    include: ['grep', 'bash'],
+    include: [ProjectToolNames.search, ProjectToolNames.run],
     workflowType: 'coding-task',
     responsibilities: ['完成代码理解、修改和工程验证。', '交付可检查的实现和验证证据。'],
     expectedOutputKind: 'implementation',

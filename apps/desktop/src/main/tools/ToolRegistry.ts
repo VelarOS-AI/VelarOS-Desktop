@@ -1,8 +1,8 @@
 import {
   type AgentModSurfaceSnapshot,
   compareStableStrings,
-  createToolTransportNamePlan,
   type RegisteredTool,
+  rewriteCanonicalToolReferences,
   type ToolCapabilityPage,
   ToolCapabilityRegistry,
   ToolRegistryHelper,
@@ -34,6 +34,7 @@ import type { ToolProvider, ToolRegistration } from './Provider'
 import { describeProvider } from './Provider'
 import { compactStructuredToolDescription, isStructuredToolDescription } from './ToolDescription'
 import { ToolSurfaceCatalog } from './ToolSurfaceCatalog'
+import { createTurnToolTransportNamePlan } from './ToolTransportHistory'
 import type { ToolCategoryId, ToolContext, ToolPermission, VelaTool } from './ToolTypes'
 
 type AnyVelaTool = VelaTool<any>
@@ -358,19 +359,23 @@ class ToolRegistry {
         hasProjectWorkspace,
       })
     })
-    const transportPlan = createToolTransportNamePlan([
-      ...visibleEntries.map(([name]) => name),
-      ...(options.historyToolNames ?? []),
-    ])
+    const transportPlan = createTurnToolTransportNamePlan(
+      visibleEntries.map(([name]) => name),
+      options.historyToolNames
+    )
     for (const [name, entry] of visibleEntries) {
       const providerName = transportPlan.canonicalToProvider[name]
       if (!providerName) throw new AppError('INTERNAL', `Missing provider tool name for ${name}`)
       const selectedSurface = this.surfaceCatalog.selectForContext(name, entry.tool, ctx)
       visibleSurfaceProfiles[name] = selectedSurface.profileId
+      const description = this.structureDescription(
+        entry.categoryId,
+        this.compactModelDescription(selectedSurface.description)
+      )
       result[providerName] = tool({
-        description: this.structureDescription(
-          entry.categoryId,
-          this.compactModelDescription(selectedSurface.description)
+        description: rewriteCanonicalToolReferences(
+          description,
+          transportPlan.canonicalToProvider
         ),
         inputSchema: this.surfaceCatalog.createInputSchema(name, selectedSurface),
       })
@@ -435,11 +440,12 @@ class ToolRegistry {
       if (entry) {
         const selectedSurface = this.surfaceCatalog.selectForContext(toolName, entry.tool, ctx)
         visibleSurfaceProfiles[toolName] = selectedSurface.profileId
+        const description = this.structureDescription(
+          entry.categoryId,
+          `${HistoryCompatibleToolDescriptionPrefix}\n\n${this.compactModelDescription(selectedSurface.description)}`
+        )
         tools[providerName] = tool({
-          description: this.structureDescription(
-            entry.categoryId,
-            `${HistoryCompatibleToolDescriptionPrefix}\n\n${this.compactModelDescription(selectedSurface.description)}`
-          ),
+          description: rewriteCanonicalToolReferences(description, canonicalToProvider),
           inputSchema: this.surfaceCatalog.createInputSchema(toolName, selectedSurface),
         })
         orderedToolNames.push(providerName)

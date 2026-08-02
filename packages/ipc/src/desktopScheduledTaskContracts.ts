@@ -249,7 +249,7 @@ export interface ScheduledTaskRunTranscript {
 /**
  * 模型在对话中提议创建的定时任务草案。
  *
- * 由 `propose_scheduled_task` 工具产出，作为可编辑确认卡渲染到对话；
+ * 由 `schedule:propose` 工具产出，作为可编辑确认卡渲染到对话；
  * 用户在卡片里复核/修改后确认，才会真正创建任务。模型只负责预填。
  */
 export interface ScheduledTaskProposal {

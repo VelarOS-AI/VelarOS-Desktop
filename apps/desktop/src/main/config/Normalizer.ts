@@ -300,6 +300,9 @@ class ConfigNormalizer {
         : DefaultSystemConfig.sessionLedgerRead,
       teamModelMatrix: this.normalizeTeamModelMatrix(input?.teamModelMatrix),
       disabledToolNames: this.normalizeStringList(input?.disabledToolNames),
+      toolPermissionReviewRequired: isBoolean(input?.toolPermissionReviewRequired)
+        ? input.toolPermissionReviewRequired
+        : DefaultSystemConfig.toolPermissionReviewRequired,
       prompt: this.normalizePromptConfig(input?.prompt),
       providerRuntimeConfigs: this.normalizeProviderRuntimeConfigs(
         input?.providerRuntimeConfigs ?? [],

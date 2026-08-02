@@ -3604,6 +3604,11 @@ export const enUSMessages = {
     categoryEnabledCount: '{enabled}/{total} enabled',
     permissionLabel: 'Raw capabilities',
     overriddenByProvider: 'Overridden by {provider}',
+    permissionReviewTitle: 'Review tool permissions',
+    permissionReviewDescription:
+      'Tool identities have changed and old disabled entries cannot be mapped safely. All tools are currently disabled; start reconfiguration, then enable only the tools you need.',
+    permissionReviewAction: 'Start reconfiguration',
+    permissionReviewToolDisabled: 'Waiting for tool permission review',
     categoryLabels: {
       general: 'General',
       browser: 'Browser automation',

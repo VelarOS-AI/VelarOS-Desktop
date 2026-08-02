@@ -336,6 +336,8 @@ export interface SystemConfig {
   sessionLedgerRead: SessionLedgerReadMode
   teamModelMatrix: TeamModelMatrix
   disabledToolNames: string[]
+  /** 工具 identity clean break 后，旧禁用记录尚未由用户重新确认。 */
+  toolPermissionReviewRequired: boolean
   prompt: SystemPromptConfig
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   openRouter: OpenRouterRoutingConfig

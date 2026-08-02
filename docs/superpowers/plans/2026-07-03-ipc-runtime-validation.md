@@ -26,7 +26,7 @@ test('high risk IPC channels reject subframe renderer origins even when same ori
   assert.throws(
     () =>
       assertTrustedIpcSender(
-        IpcChannel.Project_RunCommand,
+        IpcChannel.Workspace_ProjectRunCommand,
         {
           senderFrame: {
             url: 'http://localhost:5173/widget.html',
@@ -44,7 +44,7 @@ test('high risk IPC channels accept the trusted main renderer frame', () => {
   const mainFrame = { url: 'http://localhost:5173/index.html' }
   assert.doesNotThrow(() =>
     assertTrustedIpcSender(
-      IpcChannel.Project_RunCommand,
+      IpcChannel.Workspace_ProjectRunCommand,
       {
         senderFrame: { ...mainFrame, top: mainFrame },
         sender: { getURL: () => mainFrame.url },
@@ -83,7 +83,7 @@ Expected: all sender security tests pass.
 ```ts
 test('validates object payloads for high risk file and command IPC channels', () => {
   assert.deepEqual(
-    validateIpcRequestArgs(IpcChannel.Project_RunCommand, [
+    validateIpcRequestArgs(IpcChannel.Workspace_ProjectRunCommand, [
       { sessionId: 's1', projectRoot: '/repo', command: 'git status --short' },
     ]),
     [{ sessionId: 's1', projectRoot: '/repo', command: 'git status --short' }]
@@ -91,7 +91,7 @@ test('validates object payloads for high risk file and command IPC channels', ()
 
   assert.throws(
     () =>
-      validateIpcRequestArgs(IpcChannel.Project_RunCommand, [
+      validateIpcRequestArgs(IpcChannel.Workspace_ProjectRunCommand, [
         { sessionId: 's1', projectRoot: '/repo' },
       ]),
     /Invalid IPC request payload/
@@ -155,7 +155,7 @@ Expected: all request validation tests pass.
 ```ts
 test('handleResult validates high risk payload before invoking handler', async () => {
   const result = await invokeRegisteredHandler(
-    IpcChannel.Project_RunCommand,
+    IpcChannel.Workspace_ProjectRunCommand,
     trustedEvent(),
     {
       sessionId: 's1',
@@ -215,7 +215,7 @@ Run: `bun run scripts:run typecheck:node`
 Expected: pass.
 
 Observed: fails on existing `picomatch` type errors in `packages/arch-guard/src/utils/glob.ts`
-and `packages/project/src/utils/glob.ts`; no IPC files are reported.
+and `packages/workspace/src/utils/glob.ts`; no IPC files are reported.
 
 - [x] **Step 3: Run changed architecture check**
 

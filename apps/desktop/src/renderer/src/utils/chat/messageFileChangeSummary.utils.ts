@@ -37,41 +37,6 @@ function readChangeDescriptor(
   }
 }
 
-function readFirstStringValue(...values: unknown[]): Nullable<string> {
-  return (
-    values.find((value): value is string => typeof value === 'string' && !!value.trim()) ?? null
-  )
-}
-
-export function buildInlineWriteFileChangePreview(
-  block: ToolCallBlock
-): Nullable<DesktopProjectFileChangePreviewResult> {
-  if (block.toolName !== 'write' || !isRecord(block.result) || block.result.changed === false)
-    return null
-
-  const path = readFirstStringValue(block.result.path, block.args.path)
-  const content = block.args.content
-  if (!path || typeof content !== 'string') return null
-
-  const created = block.result.created === true
-  const beforeContent = created
-    ? ''
-    : typeof block.result.beforeContent === 'string'
-      ? block.result.beforeContent
-      : null
-  if (beforeContent === null) return null
-
-  return {
-    changeId: `inline:${block.toolCallId}:${path}`,
-    path,
-    created,
-    rolledBack: false,
-    revertAvailable: false,
-    beforeContent,
-    afterContent: content,
-  }
-}
-
 function readFileChangeDescriptors(block: ToolCallBlock): MessageFileChangeDescriptor[] {
   if (!isRecord(block.result)) return []
 
@@ -127,18 +92,6 @@ function readFileChangeDescriptors(block: ToolCallBlock): MessageFileChangeDescr
     }
     if (!isEmpty(descriptors)) return descriptors
   }
-
-  const inlineWritePreview = buildInlineWriteFileChangePreview(block)
-  if (inlineWritePreview)
-    return [
-      {
-        changeId: inlineWritePreview.changeId,
-        path: inlineWritePreview.path,
-        created: inlineWritePreview.created,
-        toolCallId: block.toolCallId,
-        preview: inlineWritePreview,
-      },
-    ]
 
   const primaryDescriptor = readChangeDescriptor(result, block.toolCallId)
   if (primaryDescriptor) descriptors.push(primaryDescriptor)

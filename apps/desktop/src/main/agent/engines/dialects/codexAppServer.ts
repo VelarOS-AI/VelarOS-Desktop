@@ -13,7 +13,10 @@ import {
   toOptional,
 } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
+import {
+  asRecord,
+  readRawString as readString,
+} from '@velaros-ai/core/utils/unknownJsonRecord'
 
 import { EngineLocalizedAppError, resolveEngineErrorText } from '../engineLocalizedText'
 import type {
@@ -47,10 +50,6 @@ interface PendingRpcApproval {
 interface TerminalWaiter {
   resolve(state: 'completed' | 'aborted' | 'failed'): void
   reject(error: unknown): void
-}
-
-function readString(record: Record<string, unknown>, key: string): Nullable<string> {
-  return isString(record[key]) ? record[key] : null
 }
 
 function asArray(value: unknown): unknown[] {

@@ -48,7 +48,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
     // scripts/check-schemas.mjs,①sys/②IR/④协议快照已随 kernel 簇归 VelarOS-Kernel(K2)；
     // 组件目录及其 API/文档门已随 UI 簇归 VelarOS-UI。
     'check',
-    'node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:agent-lab && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:agent-mods && node scripts/package-scripts/run.mjs check:kernel-assembly && node scripts/package-scripts/run.mjs check:mod-installer && node scripts/package-scripts/run.mjs check:settings-registry && node scripts/package-scripts/run.mjs check:shell-contributions && node scripts/package-scripts/run.mjs check:shell-renderers && node scripts/package-scripts/run.mjs check:shell-slots-broker && node scripts/package-scripts/run.mjs check:hook-deps && node scripts/package-scripts/run.mjs check:dead-exports && bun run lint && bun run typecheck',
+    'node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:agent-lab && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:agent-mods && node scripts/package-scripts/run.mjs check:kernel-assembly && node scripts/package-scripts/run.mjs check:mod-installer && node scripts/package-scripts/run.mjs check:settings-registry && node scripts/package-scripts/run.mjs check:tool-identities && node scripts/package-scripts/run.mjs check:shell-contributions && node scripts/package-scripts/run.mjs check:shell-renderers && node scripts/package-scripts/run.mjs check:shell-slots-broker && node scripts/package-scripts/run.mjs check:hook-deps && node scripts/package-scripts/run.mjs check:dead-exports && bun run lint && bun run typecheck',
   ],
   [
     // workspace preflight 与组件目录门分别由 VelarOS-Kernel / VelarOS-UI 自持。
@@ -109,6 +109,8 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['check:mod-installer', 'bun scripts/checks/modInstaller.mjs'],
   // 构造级探针：设置页 mod 化四契约(注册表收集/声明物化/per-mod 分片存储/宽容解析)，零 Electron。
   ['check:settings-registry', 'bun scripts/checks/settingsRegistryWiring.mjs'],
+  // 构造级探针：工具 identity clean break（历史占位 / 权限复核 / 自定义 Agent / main bundle）。
+  ['check:tool-identities', 'bun scripts/checks/toolIdentityWiring.mjs'],
   // 构造级探针：壳 UI 三轴贡献(注册表收集/条件求值/意图路由/builtin 狗粮等价/mod 物化)，零 React。
   ['check:shell-contributions', 'bun scripts/checks/shellContributionWiring.mjs'],
   // 构造级探针：壳 UI 渲染档(T1 词表映射/未知子件降级/绑定求值/T2 越界拒载/T3 信任级门与装载/工具卡回落)，零 React。

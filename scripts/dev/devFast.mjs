@@ -48,6 +48,7 @@ const MainBundledPlatformPackages = [
   '@velaros-ai/browser',
   '@velaros-ai/computer',
   '@velaros-ai/core',
+  '@velaros-ai/development',
   '@velaros-ai/game',
   '@velaros-ai/memory',
   '@velaros-ai/model',

@@ -59,6 +59,7 @@ export default defineConfig(({ mode }) => {
             '@velaros-ai/browser',
             '@velaros-ai/computer',
             '@velaros-ai/core',
+            '@velaros-ai/development',
             '@velaros-ai/game',
             '@velaros/ipc',
             '@velaros-ai/memory',

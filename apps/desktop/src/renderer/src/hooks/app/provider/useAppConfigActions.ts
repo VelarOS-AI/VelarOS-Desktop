@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { isArray, isBoolean, isNumber, isPresent, isUndefined } from '@velaros-ai/core'
 import { resolveRunProfileSelectionId } from '@velaros-ai/core/constants/typedFieldAsserts'
 import type { Result } from '@velaros-ai/core/result'
+import { isCanonicalToolId } from '@velaros-ai/core/tool-contract'
 import type { ThinkingDepth } from '@velaros-ai/core/types'
 import type {
   AgentProviderRuntimeConfig,
@@ -75,6 +76,7 @@ interface UseAppConfigActionsReturn {
   setAdvancedRuntimeConfig: (patch: Partial<SystemAdvancedRuntimeConfig>) => Promise<Result<void>>
   isToolEnabled: (toolName: string) => boolean
   setToolEnabled: (toolName: string, enabled: boolean) => Promise<Result<void>>
+  confirmToolPermissionReview: (knownToolNames: readonly string[]) => Promise<Result<void>>
 }
 
 export function useAppConfigActions({
@@ -357,8 +359,10 @@ export function useAppConfigActions({
   )
 
   const isToolEnabled = useCallback(
-    (toolName: string): boolean => !runtimeConfig.disabledToolNames.includes(toolName),
-    [runtimeConfig.disabledToolNames]
+    (toolName: string): boolean =>
+      !runtimeConfig.toolPermissionReviewRequired &&
+      !runtimeConfig.disabledToolNames.includes(toolName),
+    [runtimeConfig.disabledToolNames, runtimeConfig.toolPermissionReviewRequired]
   )
 
   const setToolEnabled = useCallback(
@@ -375,6 +379,20 @@ export function useAppConfigActions({
           disabledToolNames,
         }
       }),
+    [persistConfig]
+  )
+
+  const confirmToolPermissionReview = useCallback(
+    async (knownToolNames: readonly string[]): Promise<Result<void>> =>
+      persistConfig((current) => ({
+        ...current,
+        disabledToolNames: [
+          ...new Set(
+            [...current.disabledToolNames, ...knownToolNames].filter(isCanonicalToolId)
+          ),
+        ],
+        toolPermissionReviewRequired: false,
+      })),
     [persistConfig]
   )
 
@@ -397,6 +415,7 @@ export function useAppConfigActions({
     setAdvancedRuntimeConfig,
     isToolEnabled,
     setToolEnabled,
+    confirmToolPermissionReview,
   }
 }
 

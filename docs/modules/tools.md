@@ -4,7 +4,8 @@
 
 所有模型工具在 VelarOS 内部使用 `namespace:tool` canonical id。Manifest、注册表、权限策略、
 持久历史、工具结果与 UI 展示只保存 canonical id；provider 不支持冒号时，请求编译器临时映射为
-`namespace__tool`，响应进入执行链前立即还原。不存在裸名、旧名兼容表或双重注册。
+`namespace__tool`，并同步改写 system / assistant 模型可见文本中的完整 canonical 引用；响应进入
+执行链前立即还原。用户原文不改写。不存在裸名、旧名兼容表或双重注册。
 
 合法性规则由 `@velaros-ai/core/tool-contract` 单源提供，Mod manifest 在绑定注册前校验，
 Desktop `ToolRegistry` 在宿主边界再次断言。名称冲突 fail-closed，不静默覆盖；显式 provider
@@ -55,7 +56,9 @@ Bundled/installed Mod definitions
 `project:edit`、`project:rollback`、`project:run` 与 System 写/执行工具都不得误标为并发安全。
 
 工具调用与结果必须严格配对。历史里保存 canonical id，因此切换 provider 不会污染权限策略或
-造成持久化名字漂移。
+造成持久化名字漂移。clean break 前的非 canonical 历史名只在当次请求生成不可执行 schema 占位，
+不进入 transport compiler。旧权限项触发一次显式复核；复核完成前当前工具面 fail-closed，不能因
+“旧名查不到”而静默放宽权限。
 
 ## 工具空间与预算
 

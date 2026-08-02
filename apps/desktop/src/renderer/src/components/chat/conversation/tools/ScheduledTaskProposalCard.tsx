@@ -1,7 +1,7 @@
 /**
  * ScheduledTaskProposalCard — 对话内「创建定时任务」可编辑确认卡。
  *
- * 模型通过 propose_scheduled_task 工具预填一个 {@link ScheduledTaskProposal}，这里复用
+ * 模型通过 schedule:propose 工具预填一个 {@link ScheduledTaskProposal}，这里复用
  * 任务页的 ScheduledTaskComposerBody。ScheduledTaskComposerBody renders ComposerModelRunSelector，
  * 所以聊天页创建入口和任务页弹窗共享同一套模型/思考深度/工作区控件。
  */

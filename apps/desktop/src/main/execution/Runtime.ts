@@ -105,6 +105,7 @@ import type { ChatPayloadStore } from '../storage/chat/PayloadStore'
 import type { ChatStateStore } from '../storage/chat/StateStore'
 import { storagePathService } from '../storage/core/PathService'
 import type { SystemNotificationService } from '../system/notifications/SystemNotificationService'
+import { resolveEffectiveDisabledToolNames } from '../tools/DesktopToolPermissionPolicy'
 import {
   getToolCategoryId,
   getToolNamesForCategories,
@@ -413,7 +414,7 @@ function createExecutionRuntime(
       return {
         thinkingDepth: systemConfig.thinkingDepth,
         reasoningLanguage: systemConfig.reasoningLanguage,
-        disabledToolNames: systemConfig.disabledToolNames,
+        disabledToolNames: resolveEffectiveDisabledToolNames(systemConfig, toolRegistry.names),
         prompt: systemConfig.prompt,
         advancedRuntime: {
           maxConcurrentSubAgents: systemConfig.advancedRuntime.maxConcurrentSubAgents,

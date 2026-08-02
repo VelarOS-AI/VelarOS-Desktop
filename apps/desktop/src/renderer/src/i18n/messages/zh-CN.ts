@@ -3431,6 +3431,11 @@ export const zhCNMessages = {
     categoryEnabledCount: '已启用 {enabled}/{total}',
     permissionLabel: '底层能力',
     overriddenByProvider: '已被 {provider} 覆盖',
+    permissionReviewTitle: '重新确认工具权限',
+    permissionReviewDescription:
+      '工具名称已经升级，旧的禁用记录无法可靠映射。为避免权限静默变宽，当前工具已全部停用；开始重新配置后，再逐项启用需要的工具。',
+    permissionReviewAction: '开始重新配置',
+    permissionReviewToolDisabled: '等待重新确认工具权限',
     categoryLabels: {
       general: '通用能力',
       browser: '浏览器自动化',

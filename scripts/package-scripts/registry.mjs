@@ -275,6 +275,12 @@ const ROOT_SCRIPT_METADATA = {
     summary:
       '构造级探针：校验设置页分区注册表（builtin 与 mod 同一机制）、mod ui.settings 声明物化、per-mod 配置分片与宽容解析。',
   },
+  'check:tool-identities': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary:
+      '构造级探针：校验历史工具占位、权限迁移 fail-closed、自定义 Agent 旧分类和 main bundle 的工具 identity clean break。',
+  },
   'check:shell-contributions': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,

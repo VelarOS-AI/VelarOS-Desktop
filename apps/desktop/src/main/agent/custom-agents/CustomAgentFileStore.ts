@@ -11,17 +11,18 @@ import {
 import { basename, join } from 'node:path'
 
 import { parseFrontmatter } from '@velaros-ai/agent'
-import { isEmpty } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { logRuntime } from '@velaros-ai/core/logger'
-import type { ThinkingDepth, ToolCategoryId } from '@velaros-ai/core/types'
+import type { ThinkingDepth } from '@velaros-ai/core/types'
 import type {
   CustomSubAgentDefinition,
   CustomSubAgentDescriptor,
 } from '@velaros-ai/core/types/subAgentTask'
 
 import { storagePathService } from '../../storage/core/PathService'
-import { AllDesktopToolCategoryIds, isDesktopSubAgentTypeId } from '../DesktopAgentRuntimePolicy'
+import { isDesktopSubAgentTypeId } from '../DesktopAgentRuntimePolicy'
+
+import { parseCustomAgentToolCategories } from './CustomAgentToolCategories'
 
 interface CustomAgentFileStoreDependencies {
   agentsDir?: () => string
@@ -35,17 +36,6 @@ function slugify(name: string): string {
     .replace(/[^a-z0-9一-龥]+/gi, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 48)
-}
-
-function parseToolCategories(raw: LooseOptional<string>): Nullable<ToolCategoryId[]> {
-  const trimmed = raw?.trim()
-  if (!trimmed) return null
-  const known = new Set<string>(AllDesktopToolCategoryIds)
-  const categories = trimmed
-    .split(/[,，]/)
-    .map((item) => item.trim())
-    .filter((item): item is ToolCategoryId => known.has(item))
-  return isEmpty(categories) ? null : [...new Set(categories)]
 }
 
 function parseReadonly(raw: LooseOptional<string>): Nullable<boolean> {
@@ -256,7 +246,7 @@ class CustomAgentFileStore {
         name: data.name?.trim() || id,
         description,
         base: rawBase && isDesktopSubAgentTypeId(rawBase) ? rawBase : 'general',
-        toolCategories: parseToolCategories(data.tools),
+        toolCategories: parseCustomAgentToolCategories(data.tools),
         model: data.model?.trim() || null,
         effort: parseEffort(data.effort),
         readonly: parseReadonly(data.readonly),

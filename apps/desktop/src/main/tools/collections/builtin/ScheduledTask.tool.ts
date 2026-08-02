@@ -271,7 +271,7 @@ const listScheduledTasks = defineVelaTool<Record<string, never>>({
     '用户问「我有哪些定时任务/自动化在跑」或想复核已有安排。',
     '在更新/删除/立即运行之前，先拿到目标任务的 id。',
   ],
-  forbidden: ['不要用它创建任务；创建走 propose_scheduled_task 确认卡。'],
+  forbidden: ['不要用它创建任务；创建走 schedule:propose 确认卡。'],
   usage: ['无参数，直接调用。'],
   examples: [{}],
   notes: ['返回的 id 是后续 update/delete/run 类工具的入参。'],
@@ -300,7 +300,7 @@ const getScheduledTaskRuns = defineVelaTool<{ taskId: string; limit?: number }>(
   category: 'scheduling',
   summary: '查看某条定时任务近期的运行历史（成功/失败/跳过与说明）。',
   suitable: ['用户想知道某个定时任务最近有没有跑、是否失败及原因。'],
-  forbidden: ['不确定 taskId 时先 list_scheduled_tasks 拿准。'],
+  forbidden: ['不确定 taskId 时先 schedule:list 拿准。'],
   usage: ['传 taskId；可选 limit（默认取近若干条，最多不超过服务上限）。'],
   examples: [{ taskId: 'task-id-from-list' }],
   notes: ['运行记录按新→旧返回。'],
@@ -309,7 +309,7 @@ const getScheduledTaskRuns = defineVelaTool<{ taskId: string; limit?: number }>(
       .string()
       .min(1)
       .describe(
-        parameterDescription({ description: '定时任务 id（来自 list_scheduled_tasks）。' })
+        parameterDescription({ description: '定时任务 id（来自 schedule:list）。' })
       ),
     limit: z
       .number()
@@ -361,8 +361,8 @@ const updateScheduledTask = defineVelaTool<{
     '用户要求改任务名称、改触发时它要做的事（prompt），或改触发规律（rrule）。',
   ],
   forbidden: [
-    '不要用它创建任务；创建走 propose_scheduled_task 确认卡。',
-    '不确定 taskId 时先用 list_scheduled_tasks 拿准，别猜。',
+    '不要用它创建任务；创建走 schedule:propose 确认卡。',
+    '不确定 taskId 时先用 schedule:list 拿准，别猜。',
   ],
   protocol: [
     '只传需要改动的字段；未传字段保持不变。',
@@ -462,7 +462,7 @@ const updateScheduledTask = defineVelaTool<{
       return {
         available: true,
         updated: false,
-        message: `找不到 id 为 ${taskId} 的定时任务。请先用 list_scheduled_tasks 核对。`,
+        message: `找不到 id 为 ${taskId} 的定时任务。请先用 schedule:list 核对。`,
       }
     }
 
@@ -510,7 +510,7 @@ const deleteScheduledTask = defineVelaTool<{ taskId: string }>({
   category: 'scheduling',
   summary: '删除一条定时任务及其运行历史（弹确认，用户同意后才删）。',
   suitable: ['用户明确要求删除/取消某个不再需要的定时任务。'],
-  forbidden: ['不确定 taskId 时先 list_scheduled_tasks；删除不可撤销，别误删。'],
+  forbidden: ['不确定 taskId 时先 schedule:list；删除不可撤销，别误删。'],
   usage: ['传 taskId。'],
   examples: [{ taskId: 'task-id-from-list' }],
   notes: ['删除会弹确认卡，用户同意后才真正删除，并清除该任务运行历史。'],
@@ -574,7 +574,7 @@ const runScheduledTaskNow = defineVelaTool<{ taskId: string }>({
   category: 'scheduling',
   summary: '立即手动触发一次定时任务（不改变既有调度节奏）。',
   suitable: ['用户想现在就跑一次某个定时任务，验证效果或提前执行。'],
-  forbidden: ['不确定 taskId 时先 list_scheduled_tasks。'],
+  forbidden: ['不确定 taskId 时先 schedule:list。'],
   usage: ['传 taskId。'],
   examples: [{ taskId: 'task-id-from-list' }],
   notes: ['立即运行不改变既有调度节奏，仍按原计划推进下次触发。'],

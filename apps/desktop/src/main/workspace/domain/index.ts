@@ -21,4 +21,3 @@ export {
   WorkspaceFilesystemWatcher,
   WorkspaceFilesystemWatcherDebounceMs,
 } from './signals'
-export { ProjectVerificationService } from './Verification'

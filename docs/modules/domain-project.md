@@ -21,7 +21,9 @@ Project 空间只暴露六个 canonical 工具：
 - `project:edit`、`project:rollback`
 - `project:run`
 
-`project:edit` 在包内完成事务准备、应用与失败丢弃，模型不再参与分阶段协议。
+`project:edit` 在包内完成事务准备、整份 staged transaction 校验、应用与失败丢弃；校验失败不写盘，
+高风险事务缺少宿主审批端口时 fail-closed。结果直接返回 diff、changedLines 与 risk，模型不再参与
+prepare/commit/validate 或独立 diff 等分阶段协议。
 `development:query-code` 负责符号、关系、依赖、诊断和影响面查询；普通文本搜索仍归
 `project:search`。Git 与简单 CLI 操作不复制为模型工具。
 
