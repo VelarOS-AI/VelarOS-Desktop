@@ -58,6 +58,8 @@ export interface SpaceDescriptor {
   binding: SpaceBinding
   toolScope: SpaceToolScope
   memoryScope: SpaceMemoryScopeKind
+  /** Agent 每轮只需知道的当前空间契约；null 表示该执行体不由 Desktop Agent 提示词驱动。 */
+  agentWorkspaceContract: Nullable<string>
   turnContextSourceIds: readonly string[]
   availability: SpaceAvailability
   /**
@@ -81,6 +83,8 @@ const descriptors: readonly SpaceDescriptor[] = [
     binding: 'none',
     toolScope: 'system',
     memoryScope: 'system',
+    agentWorkspaceContract:
+      '当前是系统工作区：处理本机文件、进程、桌面、Office 与计划任务。以当前系统状态为准，并用可验证结果收口。',
     turnContextSourceIds: ['task.lifecycle', 'memory.recall'],
     availability: 'default',
     runtimeGate: null,
@@ -96,6 +100,8 @@ const descriptors: readonly SpaceDescriptor[] = [
     binding: 'root',
     toolScope: 'project',
     memoryScope: 'project-root',
+    agentWorkspaceContract:
+      '当前是项目工作区：在已绑定项目根内阅读、修改、运行和验证。先理解相关代码与约束，再完成最小充分改动。',
     turnContextSourceIds: [
       'workspace.filesystem-touches',
       'workspace.project-roots',
@@ -116,6 +122,8 @@ const descriptors: readonly SpaceDescriptor[] = [
     binding: 'site',
     toolScope: 'browser',
     memoryScope: 'site-origin',
+    agentWorkspaceContract:
+      '当前是浏览器工作区：基于当前页面完成观察和操作。动作前读取实时页面状态，页面变化后重新确认关键结果。',
     turnContextSourceIds: [
       'browser.manual-activity',
       'browser.current-page',
@@ -137,6 +145,7 @@ const descriptors: readonly SpaceDescriptor[] = [
     binding: 'root',
     toolScope: 'game',
     memoryScope: 'project-root',
+    agentWorkspaceContract: null,
     turnContextSourceIds: [
       'game.runtime-errors',
       'game.selection',
@@ -164,6 +173,7 @@ const descriptors: readonly SpaceDescriptor[] = [
     // （机械表达在 DesktopToolSpacePolicy 的 VelarToolFreeSpaceToolScopes）。
     toolScope: 'engine',
     memoryScope: 'project-root',
+    agentWorkspaceContract: null,
     // 最小集 = 跨空间共有的两源。项目根/文件触碰两源刻意不给：引擎自己在同一个根上跑工具，
     // 它比 Velar 的 watcher 更早知道自己改了什么，再拼一份 chips 只会自相矛盾。
     turnContextSourceIds: ['task.lifecycle', 'memory.recall'],

@@ -130,8 +130,8 @@ export interface VelarHookSendTaskCommand extends VelarHookBaseCommand {
   /** 新建成员的显式产品空间；game 与 project 共用项目根绑定语义。 */
   space?: DesktopCapabilityScope
   /**
-   * 目标 folder（对话）id。给了且该 folder 存在时，把本次 sessionId 作为**新成员**追加进该
-   * folder（一 folder 多工作区成员）；省略则按现状新建独立 folder + 单成员。
+   * 目标 folder（对话）id。存在时把本次 sessionId 作为**新成员**追加；不存在时以该 id
+   * 创建 folder。省略才生成独立随机 folder。调用方因此可以稳定维护一段多工作区对话。
    */
   folderId?: string
   /** 浏览器工作区成员的目标站点 URL；给了则把新成员建成 browser 工作区。 */

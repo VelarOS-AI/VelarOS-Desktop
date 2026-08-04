@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+
 import { parseRealTaskCase, type RealTaskCase } from '@velaros-ai/agent-lab/workload'
 
 export interface DesktopTaskFixtureFile {
@@ -21,6 +23,8 @@ export interface DesktopTaskDefinition {
   readonly fixture: DesktopTaskFixture
   readonly acceptance: RealTaskCase['acceptance']
   readonly labels: readonly string[]
+  /** Ordinary tasks share the durable workspace; only tasks that require isolation opt out. */
+  readonly workspaceIsolation?: 'shared' | 'isolated'
 }
 
 const CuratedAt = Date.parse('2026-08-03T12:00:00.000Z')
@@ -52,15 +56,16 @@ const MethodReferences = Object.freeze({
       url: 'https://openreview.net/forum?id=CSIo4D7xBG',
     },
   ],
-} satisfies Record<
-  DesktopTaskDefinition['surface'],
-  ReadonlyArray<{ title: string; url: string }>
->)
+} satisfies Record<DesktopTaskDefinition['surface'], ReadonlyArray<{ title: string; url: string }>>)
 
 function fixtureAdapter(surface: DesktopTaskDefinition['surface']): string {
   if (surface === 'browser') return 'desktop-browser-corpus'
   if (surface === 'project') return 'desktop-project-corpus'
   return 'desktop-system-corpus'
+}
+
+function fixtureDigest(fixture: DesktopTaskFixture): string {
+  return createHash('sha256').update(JSON.stringify(fixture)).digest('hex')
 }
 
 export function createDesktopTaskCase(definition: DesktopTaskDefinition): RealTaskCase {
@@ -84,10 +89,11 @@ export function createDesktopTaskCase(definition: DesktopTaskDefinition): RealTa
       adapter: fixtureAdapter(definition.surface),
       parameters: {
         taskId: definition.id,
+        isolation: definition.workspaceIsolation ?? 'shared',
         ...(definition.fixture.parameters ?? {}),
       },
       reference: 'corpus-v1',
-      digest: null,
+      digest: fixtureDigest(definition.fixture),
     },
     acceptance: definition.acceptance,
     privacy: {

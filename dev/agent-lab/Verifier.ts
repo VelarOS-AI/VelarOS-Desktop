@@ -29,13 +29,25 @@ function record(value: unknown): RecordValue | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as RecordValue) : null
 }
 
-function lastAssistantText(context: VerificationContext): string | null {
-  const last = [...context.observation.transcript]
+interface AssistantTranscriptBlock {
+  readonly role: string
+  readonly kind: string
+  readonly messageId: string
+  readonly text?: string | null
+}
+
+export function lastAssistantVisibleText(
+  transcript: readonly AssistantTranscriptBlock[]
+): string | null {
+  const last = [...transcript]
     .reverse()
-    .find((block) => block.role === 'assistant')
+    .find((block) => block.role === 'assistant' && block.kind === 'text')
   if (!last) return null
-  return context.observation.transcript
-    .filter((block) => block.role === 'assistant' && block.messageId === last.messageId)
+  return transcript
+    .filter(
+      (block) =>
+        block.role === 'assistant' && block.messageId === last.messageId && block.kind === 'text'
+    )
     .map((block) => block.text ?? '')
     .join('\n')
     .trim()
@@ -95,7 +107,7 @@ export const desktopRealTaskAcceptanceVerifier: Verifier = async (context) => {
   const assertions = await evaluateAcceptance(contracts(context.criterion.parameters), {
     sessionId,
     workspaceRoot: context.workspaceRoot,
-    finalAnswer: lastAssistantText(context),
+    finalAnswer: lastAssistantVisibleText(context.observation.transcript),
     terminalStatus: execution?.status ?? 'unknown',
     userFeedback: null,
     spans: observedSpans(context),

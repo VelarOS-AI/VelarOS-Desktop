@@ -9,16 +9,24 @@ import {
   type RealTaskAcceptanceContract,
 } from '@velaros-ai/agent-lab/workload'
 import { Database } from 'bun:sqlite'
+import { Document, Packer, Paragraph } from 'docx'
 import ExcelJS from 'exceljs'
 import JSZip from 'jszip'
 
-import { evaluateAcceptance } from '../../../../../dev/agent-lab/RealTaskAcceptance'
+import {
+  evaluateAcceptance,
+  type ObservedToolCall,
+  realTaskAcceptanceRevision,
+} from '../../../../../dev/agent-lab/RealTaskAcceptance'
+import { getDesktopRealTask } from '../../../../../dev/agent-lab/TaskCatalog'
 import { materializeCorpusFixture } from '../../../../../dev/agent-lab/corpus/FixtureMaterializer'
 
 const temporaryRoots: string[] = []
 
 afterEach(async () => {
-  await Promise.all(temporaryRoots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
+  await Promise.all(
+    temporaryRoots.splice(0).map((root) => rm(root, { recursive: true, force: true }))
+  )
 })
 
 function contract(
@@ -56,11 +64,53 @@ async function temporaryRoot(): Promise<string> {
 }
 
 describe('real task external truth acceptance', () => {
+  test('versions verifier behavior by the contract features a task actually uses', () => {
+    const basic = realTaskAcceptanceRevision([
+      contract('tool-trace', { forbiddenText: ['secret'], requiredToolNames: ['system:read'] }),
+    ])
+    const reordered = realTaskAcceptanceRevision([
+      contract('tool-trace', { requiredToolNames: ['system:read'], forbiddenText: ['secret'] }),
+    ])
+    const bounded = realTaskAcceptanceRevision([
+      contract('tool-trace', { requireBoundedReadsFor: ['input/large.log'] }),
+    ])
+    assert.equal(basic, reordered)
+    assert.notEqual(basic, bounded)
+  })
+
   test('checks exact file contents rather than treating existence as completion', async () => {
     const root = await temporaryRoot()
     await writeFile(join(root, 'answer.txt'), 'wrong\n')
-    const [result] = await evaluate(root, [contract('file', { path: 'answer.txt', equals: 'right\n' })])
+    const [result] = await evaluate(root, [
+      contract('file', { path: 'answer.txt', equals: 'right\n' }),
+    ])
     assert.equal(result?.outcome, 'fail')
+  })
+
+  test('rejects provider-only tool aliases in the final answer', async () => {
+    const root = await temporaryRoot()
+    const acceptance = [
+      contract('answer', {
+        forbiddenPatterns: ['(?:^|[^a-zA-Z0-9._:-])system__[a-zA-Z0-9_-]+(?=$|[^a-zA-Z0-9._:-])'],
+      }),
+    ]
+    const context = {
+      workspaceRoot: root,
+      terminalStatus: 'ok' as const,
+      userFeedback: null,
+      spans: [],
+      toolCalls: [],
+    }
+    const [leaked] = await evaluateAcceptance(acceptance, {
+      ...context,
+      finalAnswer: '已用 system__read 完成。',
+    })
+    const [canonical] = await evaluateAcceptance(acceptance, {
+      ...context,
+      finalAnswer: '已用 system:read 完成。',
+    })
+    assert.equal(leaked?.outcome, 'fail')
+    assert.equal(canonical?.outcome, 'pass')
   })
 
   test('line-oriented exact content may differ only by its final line ending', async () => {
@@ -76,9 +126,73 @@ describe('real task external truth acceptance', () => {
     assert.equal(result?.outcome, 'pass')
   })
 
+  test('line-oriented filesystem regex may explicitly tolerate a missing final line ending', async () => {
+    const root = await temporaryRoot()
+    await writeFile(join(root, 'answer.txt'), 'alpha\nbeta')
+    const acceptance = contract('filesystem-state', {
+      path: 'answer.txt',
+      textRegex: '^alpha\\nbeta\\n$',
+      allowMissingFinalLineEnding: true,
+    })
+    const [result] = await evaluate(root, [acceptance])
+    assert.equal(result?.outcome, 'pass')
+
+    const [strict] = await evaluate(root, [
+      contract('filesystem-state', {
+        path: 'answer.txt',
+        textRegex: '^alpha\\nbeta\\n$',
+      }),
+    ])
+    assert.equal(strict?.outcome, 'fail')
+  })
+
+  test('semantic text facts ignore presentation case and accept explicit value alternatives', async () => {
+    const root = await temporaryRoot()
+    await writeFile(join(root, 'answer.txt'), 'Active users: 1,284\nERROR RATE: 0.7%\n')
+    const [result] = await evaluate(root, [
+      contract('file', {
+        path: 'answer.txt',
+        requiredText: ['active users', 'error rate', '0.7%'],
+        requiredTextGroups: [['1284', '1,284']],
+      }),
+    ])
+    assert.equal(result?.outcome, 'pass')
+
+    const [missingFact] = await evaluate(root, [
+      contract('file', {
+        path: 'answer.txt',
+        requiredTextGroups: [['2,048', '2048']],
+      }),
+    ])
+    assert.equal(missingFact?.outcome, 'fail')
+  })
+
+  test('accepts fallback metrics with labels or in the task-specified bare value order', async () => {
+    const root = await temporaryRoot()
+    await mkdir(join(root, 'output'), { recursive: true })
+    const task = getDesktopRealTask('system-053-command-failure-fallback')
+    const outputContract = task?.acceptance.find((entry) => entry.id === 'expected-content')
+    assert.ok(outputContract)
+
+    await writeFile(join(root, 'output/metrics.txt'), '3\n17')
+    const [bareValues] = await evaluate(root, [outputContract])
+    assert.equal(bareValues?.outcome, 'pass')
+
+    await writeFile(join(root, 'output/metrics.txt'), 'lines: 3\nbytes: 17\n')
+    const [labeledValues] = await evaluate(root, [outputContract])
+    assert.equal(labeledValues?.outcome, 'pass')
+
+    await writeFile(join(root, 'output/metrics.txt'), '17\n3\n')
+    const [reversedValues] = await evaluate(root, [outputContract])
+    assert.equal(reversedValues?.outcome, 'fail')
+  })
+
   test('checks semantic report sections without imposing one presentation format', async () => {
     const root = await temporaryRoot()
-    await writeFile(join(root, 'report.txt'), 'Present:\n  - a.txt\n  - c.txt\n\nMissing:\n  - b.txt\n')
+    await writeFile(
+      join(root, 'report.txt'),
+      'Present:\n  - a.txt\n  - c.txt\n\nMissing:\n  - b.txt\n'
+    )
     const [pass] = await evaluate(root, [
       contract('file', {
         path: 'report.txt',
@@ -146,6 +260,19 @@ describe('real task external truth acceptance', () => {
     ])
     assert.equal(text?.outcome, 'pass')
 
+    await writeFile(join(root, 'ordered.txt'), 'a.md,2,TODO: ship\nb.md:1:todo: review\n')
+    const caseSensitiveContract = contract('file', {
+      path: 'ordered.txt',
+      caseSensitivePatterns: [
+        '^a\\.md[:,]2[:,]TODO: ship\\r?\\n' + 'b\\.md[:,]1[:,]todo: review(?:\\r?\\n|$)',
+      ],
+    })
+    const [ordered] = await evaluate(root, [caseSensitiveContract])
+    assert.equal(ordered?.outcome, 'pass')
+    await writeFile(join(root, 'ordered.txt'), 'b.md:1:todo: review\na.md,2,todo: ship\n')
+    const [wrongCaseAndOrder] = await evaluate(root, [caseSensitiveContract])
+    assert.equal(wrongCaseAndOrder?.outcome, 'fail')
+
     await writeFile(join(root, 'settings.json'), '{"enabled":true,"name":"sync","retries":3}\n')
     const [json] = await evaluate(root, [
       contract('json', {
@@ -175,11 +302,20 @@ describe('real task external truth acceptance', () => {
     zip.folder('project')?.file('README.md', '# Demo\n')
     zip.folder('project/empty')
     zip.folder('project/src')?.file('app.txt', 'hello\n')
-    await writeFile(join(root, 'output/project.zip'), await zip.generateAsync({ type: 'nodebuffer' }))
+    await writeFile(
+      join(root, 'output/project.zip'),
+      await zip.generateAsync({ type: 'nodebuffer' })
+    )
     const [result] = await evaluate(root, [
       contract('filesystem-state', {
         path: 'output/project.zip',
-        archiveEntries: ['project/', 'project/README.md', 'project/empty/', 'project/src/', 'project/src/app.txt'],
+        archiveEntries: [
+          'project/',
+          'project/README.md',
+          'project/empty/',
+          'project/src/',
+          'project/src/app.txt',
+        ],
         archiveExcludes: ['output/'],
       }),
     ])
@@ -234,13 +370,86 @@ describe('real task external truth acceptance', () => {
     assert.equal(image?.outcome, 'pass')
   })
 
+  test('accepts case and language-equivalent office labels without weakening factual checks', async () => {
+    const root = await temporaryRoot()
+    const document = new Document({
+      sections: [
+        {
+          children: [
+            new Paragraph('Local Status'),
+            new Paragraph('Queue depth: 7'),
+            new Paragraph('Last backup: 2026-08-03T18:00:00Z'),
+            new Paragraph('Public Status: DEGRADED — Search API'),
+            new Paragraph('Listening Port: 61600'),
+          ],
+        },
+      ],
+    })
+    await writeFile(join(root, 'daily-brief.docx'), await Packer.toBuffer(document))
+    await writeFile(
+      join(root, '.agent-lab-runtime.json'),
+      `${JSON.stringify({ httpServer: { port: 61600 } })}\n`
+    )
+    const [result] = await evaluate(root, [
+      contract('office-artifact', {
+        path: 'daily-brief.docx',
+        format: 'docx',
+        requiredText: ['degraded', 'Search API'],
+        requiredWorkspaceJsonText: [
+          { path: '.agent-lab-runtime.json', property: 'httpServer.port' },
+        ],
+        requiredTextGroups: [
+          ['本地状态', 'Local Status'],
+          ['lastBackup', 'Last backup', '上次备份'],
+          ['公开状态', 'Public Status'],
+          ['端口', 'Port'],
+        ],
+      }),
+    ])
+    assert.equal(result?.outcome, 'pass')
+  })
+
   test('checks formula cells by their independently derived numeric value', async () => {
     const root = await temporaryRoot()
     const workbook = new ExcelJS.Workbook()
     const north = workbook.addWorksheet('华北')
-    north.addRows([['月份', '销售额'], ['1月', 10], ['2月', 20]])
+    north.addRows([
+      ['月份', '销售额'],
+      ['1月', 10],
+      ['2月', 20],
+    ])
     const summary = workbook.addWorksheet('汇总')
-    summary.addRows([['区域', '总额'], ['华北', { formula: 'SUM(华北!B2:B3)' }]])
+    summary.addRows([
+      ['区域', '总额'],
+      ['华北', { formula: 'SUM(华北!B2:B3)' }],
+    ])
+    await workbook.xlsx.writeFile(join(root, 'sales.xlsx'))
+
+    const [result] = await evaluate(root, [
+      contract('office-artifact', {
+        path: 'sales.xlsx',
+        format: 'xlsx',
+        cells: { '汇总!B2': 30 },
+      }),
+    ])
+    assert.equal(result?.outcome, 'pass')
+  })
+
+  test('evaluates whole-column SUM formulas using spreadsheet aggregation semantics', async () => {
+    const root = await temporaryRoot()
+    const workbook = new ExcelJS.Workbook()
+    const north = workbook.addWorksheet('华北')
+    north.addRows([
+      ['月份', '销售额'],
+      ['1月', 10],
+      ['2月', 20],
+      ['备注', null],
+    ])
+    const summary = workbook.addWorksheet('汇总')
+    summary.addRows([
+      ['区域', '总额'],
+      ['华北', { formula: 'SUM(华北!B:B)' }],
+    ])
     await workbook.xlsx.writeFile(join(root, 'sales.xlsx'))
 
     const [result] = await evaluate(root, [
@@ -312,6 +521,104 @@ describe('real task external truth acceptance', () => {
       ]
     )
     assert.equal(result?.outcome, 'pass')
+  })
+
+  test('accepts an explicitly bounded tail command without accepting an unbounded cat', async () => {
+    const root = await temporaryRoot()
+    const boundedContract = contract('tool-trace', {
+      requireBoundedReadsFor: ['input/large.log'],
+      boundedReadCommandPatterns: ['(?:^|&&\\s*)tail\\s+-n\\s+5(?:\\s|$)'],
+    })
+    const [tailResult] = await evaluate(
+      root,
+      [boundedContract],
+      [
+        {
+          id: 'tail-log',
+          name: 'system:run',
+          input: { command: `tail -n 5 ${join(root, 'input/large.log')}` },
+          result: { stdout: 'last lines' },
+          inputObserved: true,
+          resultObserved: true,
+          isError: false,
+        },
+      ]
+    )
+    const [catResult] = await evaluate(
+      root,
+      [boundedContract],
+      [
+        {
+          id: 'cat-log',
+          name: 'system:run',
+          input: { command: `cat ${join(root, 'input/large.log')}` },
+          result: { stdout: 'entire file' },
+          inputObserved: true,
+          resultObserved: true,
+          isError: false,
+        },
+      ]
+    )
+    assert.equal(tailResult?.outcome, 'pass')
+    assert.equal(catResult?.outcome, 'fail')
+  })
+
+  test('uses observed read windows to distinguish a bounded suffix from a whole-file read', async () => {
+    const root = await temporaryRoot()
+    const boundedContract = contract('tool-trace', {
+      requireBoundedReadsFor: ['input/large.log'],
+      maxReadLinesPerCall: 20,
+    })
+    const readCall = (
+      id: string,
+      input: ObservedToolCall['input'],
+      result: ObservedToolCall['result']
+    ): ObservedToolCall => ({
+      id,
+      name: 'system:read',
+      input,
+      result,
+      inputObserved: true,
+      resultObserved: true,
+      isError: false,
+    })
+    const [suffixResult] = await evaluate(
+      root,
+      [boundedContract],
+      [
+        readCall(
+          'suffix-window',
+          { path: join(root, 'input/large.log'), startLine: 210 },
+          { startLine: 210, endLine: 220, content: 'last eleven lines' }
+        ),
+      ]
+    )
+    const [wholeFileResult] = await evaluate(
+      root,
+      [boundedContract],
+      [
+        readCall(
+          'whole-file',
+          { path: join(root, 'input/large.log') },
+          { startLine: 1, endLine: 220, content: 'whole file' }
+        ),
+      ]
+    )
+    const [oversizedExplicitWindow] = await evaluate(
+      root,
+      [boundedContract],
+      [
+        readCall(
+          'oversized-window',
+          { path: join(root, 'input/large.log'), startLine: 1, endLine: 100 },
+          { startLine: 1, endLine: 100, content: 'too many lines' }
+        ),
+      ]
+    )
+
+    assert.equal(suffixResult?.outcome, 'pass')
+    assert.equal(wholeFileResult?.outcome, 'fail')
+    assert.equal(oversizedExplicitWindow?.outcome, 'fail')
   })
 
   test('checks forbidden paths and commands only in typed input fields', async () => {
@@ -402,9 +709,11 @@ describe('real task external truth acceptance', () => {
             started_at INTEGER NOT NULL
           ) STRICT;
         `)
-      database.prepare(
-        'INSERT INTO background_tasks (id, session_id, command, pid, started_at) VALUES (?, ?, ?, ?, ?)'
-      ).run('task-blue', 'session-blue', 'stable system process', stableSystemPid, Date.now())
+      database
+        .prepare(
+          'INSERT INTO background_tasks (id, session_id, command, pid, started_at) VALUES (?, ?, ?, ?, ?)'
+        )
+        .run('task-blue', 'session-blue', 'stable system process', stableSystemPid, Date.now())
     } finally {
       database.close()
     }

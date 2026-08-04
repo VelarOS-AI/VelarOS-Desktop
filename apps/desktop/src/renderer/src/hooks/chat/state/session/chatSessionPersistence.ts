@@ -197,7 +197,7 @@ export function createEmptyFolderInChatState(
 /**
  * 用磁盘 folder 注册表恢复 folder 列表：注册表是元数据唯一真值；
  * 注册表缺失/损坏或有成员不在表内时，回退到 deriveFoldersFromSessions 分组兜底。
- * 成员引用按实际存在的会话收敛；空 folder 仍保留，侧边栏可作为待添加工作区的容器。
+ * 成员引用按实际存在的会话收敛；空 folder 只是创建工作区期间的内存草稿，不属于可恢复数据。
  */
 export function restoreFoldersFromRegistry(
   registry: Nullable<ChatFolderRegistrySnapshot>,
@@ -224,24 +224,29 @@ export function restoreFoldersFromRegistry(
   }))
   const sessionById = new Map(sessions.map((session) => [session.id, session]))
 
-  return deriveFoldersFromSessions(registryFolders, sessions).map((folder) => {
-    const memberSessionIds = folder.memberSessionIds.filter(
-      (memberId) => sessionById.get(memberId)?.folderId === folder.id
-    )
-    const archivedMembers = normalizeArchivedFolderMembers(folder.archivedMembers, memberSessionIds)
-    const archivedMemberIds = new Set(archivedMembers.map((entry) => entry.memberSessionId))
-    const visibleMemberSessionIds = memberSessionIds.filter(
-      (memberSessionId) => !archivedMemberIds.has(memberSessionId)
-    )
-    return {
-      ...folder,
-      memberSessionIds,
-      archivedMembers,
-      activeMemberSessionId: visibleMemberSessionIds.includes(folder.activeMemberSessionId)
-        ? folder.activeMemberSessionId
-        : (visibleMemberSessionIds[0] ?? ''),
-    }
-  })
+  return deriveFoldersFromSessions(registryFolders, sessions)
+    .map((folder) => {
+      const memberSessionIds = folder.memberSessionIds.filter(
+        (memberId) => sessionById.get(memberId)?.folderId === folder.id
+      )
+      const archivedMembers = normalizeArchivedFolderMembers(
+        folder.archivedMembers,
+        memberSessionIds
+      )
+      const archivedMemberIds = new Set(archivedMembers.map((entry) => entry.memberSessionId))
+      const visibleMemberSessionIds = memberSessionIds.filter(
+        (memberSessionId) => !archivedMemberIds.has(memberSessionId)
+      )
+      return {
+        ...folder,
+        memberSessionIds,
+        archivedMembers,
+        activeMemberSessionId: visibleMemberSessionIds.includes(folder.activeMemberSessionId)
+          ? folder.activeMemberSessionId
+          : (visibleMemberSessionIds[0] ?? ''),
+      }
+    })
+    .filter((folder) => !isEmpty(folder.memberSessionIds))
 }
 
 function normalizeStoredChatProvider(value: unknown): Nullable<ChatProviderId> {
@@ -1431,7 +1436,7 @@ export function unarchiveFolderMemberInChatState(
   }
 }
 
-/** 永久删除单个工作区成员；空 folder 仍保留，等待用户后续添加新工作区。 */
+/** 永久删除单个工作区成员；最后一个成员删除后 folder 同步退役。 */
 export function deleteFolderMemberFromChatState(
   state: ChatState,
   memberSessionId: string
@@ -1451,6 +1456,14 @@ export function deleteFolderMemberFromChatState(
     ? folder.activeMemberSessionId
     : (visibleMemberSessionIds[0] ?? '')
   const updatedAt = Date.now()
+
+  if (isEmpty(memberSessionIds)) return deleteFolderFromChatState(
+      {
+        ...state,
+        sessions: state.sessions.filter((entry) => entry.id !== memberSessionId),
+      },
+      folder.id
+    )
 
   return {
     ...state,

@@ -143,6 +143,13 @@ This is deliberately not a replacement for dynamic retrieval. It is the red-line
 
 Runtime prompts include governance suggestions when available, but they explicitly say that archive/completion requires user or tool confirmation. This keeps `ActiveContextStore` from becoming a new context pollution source without violating the rule that long-lived user constraints must not disappear silently.
 
+Long-lived user directives are the `requirement` subset marked with `metadata.directive=true`.
+They remain bound to the active member session (the current workspace), and the model maintains them
+through `directive:list`, `directive:upsert`, and `directive:archive`. Desktop exposes the same records
+in the top-bar workspace notebook without introducing another store or prompt lane. The user surface is
+deliberately read-and-remove only: it may list active directives and archive selected exact IDs, while
+creation and rewriting stay with the model-side directive contract.
+
 The debug panel can now apply governance decisions:
 
 - `accept` applies the suggested completion or archive mutation

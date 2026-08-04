@@ -45,6 +45,7 @@ export class AirJellyInjectorRuntime {
   readonly #onChanged: () => void
   #officialAccess = false
   #activeFingerprint: Nullable<string> = null
+  #activeScriptPath: Nullable<string> = null
   #transition: Promise<void> = Promise.resolve()
 
   public constructor(options: AirJellyInjectorRuntimeOptions) {
@@ -77,7 +78,12 @@ export class AirJellyInjectorRuntime {
     }
 
     const fingerprint = `${spec.version}:${spec.encryption.ciphertextSha256}:${spec.encryption.keyId}`
-    if (this.#activeFingerprint === fingerprint) return
+    const activeScript = this.#registry.getProviderScript(AirJellyProviderId)
+    if (
+      this.#activeFingerprint === fingerprint &&
+      this.#activeScriptPath !== null &&
+      activeScript?.scriptPath === this.#activeScriptPath
+    ) return
 
     this.#deactivate()
     const unlock = await this.#cloud.unlockOfficialPlugin(
@@ -95,6 +101,7 @@ export class AirJellyInjectorRuntime {
         this.#registry.unregisterProvider(providerId)
         throw new AppError('SECURITY', 'AirJelly Injector 注册了意外的 provider。')
       }
+      this.#activeScriptPath = this.#registry.getProviderScript(providerId)?.scriptPath ?? null
       this.#activeFingerprint = fingerprint
       this.#publishRegistryChange()
     } finally {
@@ -142,10 +149,15 @@ export class AirJellyInjectorRuntime {
   }
 
   #deactivate(): void {
-    if (!this.#activeFingerprint && !this.#registry.supportsProvider(AirJellyProviderId)) return
-    this.#registry.unregisterProvider(AirJellyProviderId)
+    if (!this.#activeFingerprint || !this.#activeScriptPath) return
+
+    const activeScript = this.#registry.getProviderScript(AirJellyProviderId)
+    const removed = activeScript?.scriptPath === this.#activeScriptPath
+      ? this.#registry.unregisterProvider(AirJellyProviderId)
+      : false
     this.#activeFingerprint = null
-    this.#publishRegistryChange()
+    this.#activeScriptPath = null
+    if (removed) this.#publishRegistryChange()
   }
 
   #publishRegistryChange(): void {

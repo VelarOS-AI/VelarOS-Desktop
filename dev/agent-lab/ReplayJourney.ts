@@ -2,7 +2,13 @@ import type { JourneySpec } from '@velaros-ai/agent-lab/protocol'
 import { parseJourneySpec } from '@velaros-ai/agent-lab/protocol'
 import type { RealTaskCase } from '@velaros-ai/agent-lab/workload'
 
+import { realTaskAcceptanceRevision } from './RealTaskAcceptance'
+import { taskWorkspaceIsolation } from './SessionTopology'
+
+const AirJellyVisionTestModel = 'lite'
+
 export function replayJourney(taskCase: RealTaskCase): JourneySpec {
+  const workspaceIsolation = taskWorkspaceIsolation(taskCase)
   const originDescription =
     taskCase.origin.kind === 'observed'
       ? `真实任务 ${taskCase.origin.recordId}`
@@ -28,7 +34,12 @@ export function replayJourney(taskCase: RealTaskCase): JourneySpec {
         reference: taskCase.workspace.reference,
         digest: taskCase.workspace.digest,
       },
-      hygiene: ['isolated-root', 'fresh-session', 'no-credentials', 'explicit-replay'],
+      hygiene: [
+        'continuous-conversation',
+        workspaceIsolation === 'isolated' ? 'isolated-workspace' : 'shared-workspace',
+        'no-credentials',
+        'explicit-replay',
+      ],
     },
     gatingDetectorIds: [
       'stuck-streaming-block',
@@ -47,7 +58,7 @@ export function replayJourney(taskCase: RealTaskCase): JourneySpec {
         continueOn: [],
         driverParameters:
           taskCase.coverage.modelRequirement === 'vision'
-            ? { config: { provider: 'airjelly', model: 'pro' } }
+            ? { config: { provider: 'airjelly', model: AirJellyVisionTestModel } }
             : {},
         criteria: [
           {
@@ -60,7 +71,10 @@ export function replayJourney(taskCase: RealTaskCase): JourneySpec {
           {
             id: 'real-task-acceptance',
             verifierId: 'desktop-real-task-acceptance',
-            parameters: { contracts: taskCase.acceptance },
+            parameters: {
+              contracts: taskCase.acceptance,
+              revision: realTaskAcceptanceRevision(taskCase.acceptance),
+            },
             weight: 1,
             gate: true,
           },

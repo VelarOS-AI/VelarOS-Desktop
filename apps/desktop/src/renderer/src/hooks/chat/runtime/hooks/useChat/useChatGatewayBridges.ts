@@ -237,7 +237,12 @@ export function useChatGatewayBridges({
         // 就是零工具 + 无引擎的空壳——网关已把 engineId/workspaceRoot 判成必填，这里负责把它
         // 真的落成绑定。
         const executionBinding = buildHookExecutionBinding(event, hookProjectRoot)
-        const folder = createFolder({ kind: 'chat', surfaceScope: null, executionBinding })
+        const folder = createFolder({
+          id: event.folderId?.trim() || undefined,
+          kind: 'chat',
+          surfaceScope: null,
+          executionBinding,
+        })
         const session = createSession({
           id: event.sessionId,
           folderId: folder.id,
@@ -267,6 +272,23 @@ export function useChatGatewayBridges({
         else await saveFolderRegistryToDisk(getChatState())
         targetSession = session
       }
+    }
+    // 浏览器工作区的站点上下文随 hook 本轮显式目标前进。成员会话本身保持不变，避免每次
+    // 本地夹具换端口都新建一个“Workspace”；后续用户从 UI 继续发送时也沿用最近站点。
+    const nextBrowserSiteUrl = event.browserSiteUrl?.trim()
+    if (
+      nextBrowserSiteUrl &&
+      getWorkspaceSpaceBinding(targetSession.space) === 'site' &&
+      targetSession.browserSiteUrl !== nextBrowserSiteUrl
+    ) {
+      const reboundSession: ChatSession = {
+        ...targetSession,
+        browserSiteUrl: nextBrowserSiteUrl,
+        updatedAt: Date.now(),
+      }
+      updateChatSession(targetSession.id, () => reboundSession)
+      saveSessionToDisk(reboundSession)
+      targetSession = reboundSession
     }
     // 新模型：一个成员会话即一个 chat 单元，sessionId === workspaceContextId === 成员 id。
     const memberId = targetSession.id

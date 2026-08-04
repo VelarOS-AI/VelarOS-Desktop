@@ -247,6 +247,11 @@ export const rendererIpc = {
     stopBrowserPreviewStream: () => invokeIpc(IpcChannel.Chat_StopBrowserPreviewStream),
     onBrowserPreviewEvent: (listener) => onIpc(IpcChannel.Chat_BrowserPreviewEvent, listener),
     listActiveContext: (sessionId) => invokeIpc(IpcChannel.Chat_ListActiveContext, { sessionId }),
+    listActiveDirectives: (sessionId) =>
+      invokeIpc(IpcChannel.Chat_ListActiveDirectives, { sessionId }),
+    archiveActiveDirective: (request) => invokeIpc(IpcChannel.Chat_ArchiveActiveDirective, request),
+    onActiveDirectivesChanged: (listener) =>
+      onIpc(IpcChannel.Chat_ActiveDirectivesChanged, listener),
     assessActiveContextGovernance: (request) =>
       invokeIpc(IpcChannel.Chat_AssessActiveContextGovernance, request),
     applyActiveContextGovernance: (request) =>

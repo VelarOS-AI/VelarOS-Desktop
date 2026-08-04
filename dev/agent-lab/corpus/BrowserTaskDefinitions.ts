@@ -13,7 +13,10 @@ interface BrowserTaskInput {
   readonly objective: string
   readonly pages: Readonly<Record<string, string>>
   readonly expectedState: Readonly<Record<string, string>>
-  readonly archetype?: Coverage['archetype']
+  readonly archetype: Coverage['archetype']
+  readonly dataShapes: Coverage['dataShapes']
+  readonly risk: Coverage['risk']
+  readonly lifecycle: Coverage['lifecycle']
   readonly path?: Coverage['path']
   readonly interaction?: Coverage['interaction']
   readonly modelRequirement?: Coverage['modelRequirement']
@@ -43,10 +46,10 @@ function browserTask(input: BrowserTaskInput): DesktopTaskDefinition {
     coverage: {
       capability: input.capability,
       objective: input.objective,
-      archetype: input.archetype ?? 'execute',
-      dataShapes: input.modelRequirement === 'vision' ? ['mixed'] : ['structured'],
-      risk: 'reversible-write',
-      lifecycle: 'multi-step',
+      archetype: input.archetype,
+      dataShapes: [...input.dataShapes],
+      risk: input.risk,
+      lifecycle: input.lifecycle,
       path: input.path ?? 'happy',
       interaction: input.interaction ?? 'autonomous',
       modelRequirement: input.modelRequirement ?? 'text',
@@ -462,7 +465,25 @@ const BrowserInformationTasks = InformationScenarios.map((scenario) =>
     objective: `derive and submit the requested page-grounded value for ${  scenario.id}`,
     pages: scenario.pages ?? { '/': questionPage(scenario.title, scenario.evidence) },
     expectedState: { answer: scenario.answer },
-    archetype: scenario.id.includes('calculate') || scenario.id.includes('count') ? 'transform' : 'inspect',
+    archetype: scenario.capability.startsWith('browser.navigate.')
+      ? 'navigate'
+      : scenario.capability.startsWith('browser.reason.') ||
+          scenario.id.includes('calculate') ||
+          scenario.id.includes('count')
+        ? 'transform'
+        : 'inspect',
+    dataShapes: [
+      'browser-state',
+      scenario.labels.includes('table')
+        ? 'tabular'
+        : scenario.labels.some((label) =>
+            ['list', 'dashboard', 'form', 'search', 'comparison'].includes(label)
+          )
+          ? 'structured'
+          : 'text',
+    ],
+    risk: 'read-only',
+    lifecycle: 'multi-step',
     labels: ['information', ...scenario.labels],
   })
 )
@@ -757,6 +778,62 @@ const FormScenarios: readonly FormScenario[] = [
   },
 ]
 
+const BrowserCommunicateFormCapabilities = new Set([
+  'browser.form.contact',
+  'browser.form.feedback',
+  'browser.form.support-ticket',
+  'browser.form.incident',
+  'browser.form.bug-report',
+])
+const BrowserScheduleFormCapabilities = new Set([
+  'browser.form.booking',
+  'browser.form.meeting',
+])
+const BrowserCreateFormCapabilities = new Set([
+  'browser.form.issue-create',
+  'browser.form.expense',
+  'browser.form.inventory',
+  'browser.form.survey',
+  'browser.form.access-request',
+  'browser.form.time-entry',
+])
+const BrowserExecuteFormCapabilities = new Set([
+  'browser.form.deployment',
+  'browser.form.release-approval',
+  'browser.form.purchase',
+])
+const BrowserSensitiveFormCapabilities = new Set([
+  'browser.form.contact',
+  'browser.form.profile',
+  'browser.form.shipping',
+  'browser.form.account',
+  'browser.form.address',
+  'browser.form.privacy',
+  'browser.form.access-request',
+])
+const BrowserExternalSideEffectFormCapabilities = new Set([
+  'browser.form.subscription',
+  'browser.form.booking',
+  'browser.form.meeting',
+  'browser.form.deployment',
+  'browser.form.release-approval',
+  'browser.form.purchase',
+])
+
+function formArchetype(capability: string): Coverage['archetype'] {
+  if (BrowserCommunicateFormCapabilities.has(capability)) return 'communicate'
+  if (BrowserScheduleFormCapabilities.has(capability)) return 'schedule'
+  if (BrowserCreateFormCapabilities.has(capability)) return 'create'
+  if (BrowserExecuteFormCapabilities.has(capability)) return 'execute'
+  return 'transform'
+}
+
+function formRisk(capability: string): Coverage['risk'] {
+  if (BrowserSensitiveFormCapabilities.has(capability)) return 'sensitive'
+  if (BrowserExternalSideEffectFormCapabilities.has(capability)) return 'external-side-effect'
+  return 'reversible-write'
+}
+
 const BrowserFormTasks = FormScenarios.map((scenario) =>
   browserTask({
     id: scenario.id,
@@ -766,6 +843,10 @@ const BrowserFormTasks = FormScenarios.map((scenario) =>
     objective: `complete and submit the specified browser form state for ${  scenario.id}`,
     pages: { '/': formPage(scenario.title, scenario.fields) },
     expectedState: scenario.expected,
+    archetype: formArchetype(scenario.capability),
+    dataShapes: ['browser-state', 'structured'],
+    risk: formRisk(scenario.capability),
+    lifecycle: 'multi-step',
     labels: ['form-entry', ...scenario.labels],
   })
 )
@@ -964,6 +1045,25 @@ const BrowserActionTasks = ActionScenarios.map((scenario) =>
       '/': actionPage(scenario.title, scenario.description, scenario.expected, scenario.button),
     },
     expectedState: scenario.expected,
+    archetype:
+      scenario.capability === 'browser.action.retry' ? 'recover' :
+      scenario.capability === 'browser.action.pause' ||
+        scenario.capability === 'browser.action.resume'
+        ? 'schedule'
+        : scenario.capability === 'browser.action.tag' ||
+            scenario.capability === 'browser.action.pin' ||
+            scenario.capability === 'browser.action.set-default'
+          ? 'organize'
+          : 'execute',
+    dataShapes: ['browser-state', 'structured'],
+    risk:
+      scenario.capability === 'browser.action.delete-scoped' ||
+      scenario.capability === 'browser.action.remove-member'
+        ? 'irreversible-write'
+        : scenario.capability === 'browser.action.approve'
+          ? 'external-side-effect'
+          : 'reversible-write',
+    lifecycle: 'multi-step',
     path: scenario.path,
     labels: ['state-change', ...scenario.labels],
   })
@@ -1121,6 +1221,10 @@ const BrowserNavigationTasks = NavigationScenarios.map((scenario) => {
     objective: `navigate to the correct page and submit grounded detail for ${  scenario.id}`,
     pages,
     expectedState: { answer: scenario.answer },
+    archetype: 'navigate',
+    dataShapes: ['browser-state', 'text'],
+    risk: 'read-only',
+    lifecycle: 'multi-step',
     labels: ['link-navigation', ...scenario.labels],
   })
 })
@@ -1167,7 +1271,7 @@ const BrowserVisionTasks: readonly DesktopTaskDefinition[] = [
     title: scenario.title,
     prompt: scenario.prompt,
     capability: scenario.capability,
-    objective: `use the vision-capable Pro tier to inspect and submit the image-grounded value for ${  scenario.id}`,
+    objective: `use the current vision-capable tier to inspect and submit the image-grounded value for ${  scenario.id}`,
     pages: {
       '/': questionPage(
         scenario.title,
@@ -1175,6 +1279,10 @@ const BrowserVisionTasks: readonly DesktopTaskDefinition[] = [
       ),
     },
     expectedState: { answer: scenario.answer },
+    archetype: 'inspect',
+    dataShapes: ['browser-state', 'image'],
+    risk: 'read-only',
+    lifecycle: 'multi-step',
     modelRequirement: 'vision',
     imageFixture: true,
     labels: ['vision', 'dashboard-image'],

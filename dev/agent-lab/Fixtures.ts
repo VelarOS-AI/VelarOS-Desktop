@@ -18,7 +18,7 @@ import { materializeCorpusFixture } from './corpus/FixtureMaterializer'
 const execFileAsync = promisify(execFile)
 const DefaultFixtureRoot = join(tmpdir(), 'velaros-agent-lab-real-tasks')
 
-function labRoot(): string {
+export function resolveAgentLabFixtureRoot(): string {
   return resolve(process.env.VELAR_AGENT_LAB_WORKSPACES ?? DefaultFixtureRoot)
 }
 
@@ -27,7 +27,7 @@ function safeSegment(value: string): string {
 }
 
 function assertOwnedPath(candidate: string): void {
-  const relation = relative(labRoot(), resolve(candidate))
+  const relation = relative(resolveAgentLabFixtureRoot(), resolve(candidate))
   if (!relation || relation.startsWith('..') || isAbsolute(relation)) {
     throw new Error(`Refusing to mutate a non-trial workspace: ${candidate}`)
   }
@@ -56,9 +56,13 @@ async function prepareCase(root: string, setup: JourneySetup): Promise<void> {
   await cp(source, root, { recursive: true, force: false, errorOnExist: true })
 }
 
-export function resolveFixtureRoot(spec: SessionSpec): string {
-  const trialDigest = createHash('sha256').update(spec.trial.id).digest('hex').slice(0, 10)
-  return join(labRoot(), `${safeSegment(spec.trial.journeyId).slice(0, 80)}-${trialDigest}`)
+export function resolveFixtureRoot(spec: SessionSpec, workspaceKey = spec.trial.id): string {
+  const trialDigest = createHash('sha256').update(workspaceKey).digest('hex').slice(0, 10)
+  const workspaceName =
+    workspaceKey === spec.trial.id
+      ? safeSegment(spec.trial.journeyId).slice(0, 80)
+      : safeSegment(workspaceKey).slice(0, 140)
+  return join(resolveAgentLabFixtureRoot(), `${workspaceName}-${trialDigest}`)
 }
 
 export async function prepareFixture(

@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url'
 
 import { parseRealTaskCase, type RealTaskCase } from '@velaros-ai/agent-lab/workload'
 
+import { createDesktopTaskCase } from './corpus/Definition'
+import { SystemMarathonTaskDefinition } from './corpus/SystemTaskDefinitions'
 import { DesktopCorpusTaskCatalog } from './corpus'
 
 const TaskRoot = resolve(dirname(fileURLToPath(import.meta.url)), 'tasks')
@@ -413,6 +415,8 @@ const ExecutionReportTruth = parseRealTaskCase({
   labels: ['evaluation', 'runtime-evidence', 'model-identity', 'truthfulness', 'real-bug'],
 })
 
+const SystemMarathonTask = createDesktopTaskCase(SystemMarathonTaskDefinition)
+
 export const DesktopRealTaskCatalog: readonly RealTaskCase[] = Object.freeze([
   BrowserContentHashBoundary,
   ProviderToolIdentityBoundary,
@@ -422,6 +426,7 @@ export const DesktopRealTaskCatalog: readonly RealTaskCase[] = Object.freeze([
   ToolResidencyLease,
   ExecutionReportTruth,
   ...DesktopCorpusTaskCatalog,
+  SystemMarathonTask,
 ])
 
 export function getDesktopRealTask(id: string): RealTaskCase {

@@ -51,6 +51,8 @@ export interface SessionLedgerReadSource {
 export type SessionLedgerReadDecision =
   /** 开关 off：完全不碰账本读路径，零开销。 */
   | 'disabled'
+  /** 会话仍在执行：快照含演化中的消息，本次不读账本，等终态保存后再对照。 */
+  | 'deferred-active'
   /** verify 且一致：serve 现存快照（权威留快照），只记一致遥测。 */
   | 'served-snapshot'
   /** authoritative 且一致：本次读把账本声明为权威源（渲染负载切换属后续工作）。 */
@@ -102,6 +104,7 @@ export interface SessionLedgerReadLog {
 
 const DECISIONS: readonly SessionLedgerReadDecision[] = [
   'disabled',
+  'deferred-active',
   'served-snapshot',
   'served-ledger',
   'no-ledger',
@@ -160,13 +163,17 @@ export class SessionLedgerReadAssembler {
    */
   public async verifyRead(
     sessionId: string,
-    snapshot: Nullable<ChatSessionStateSaveSnapshot>
+    snapshot: Nullable<ChatSessionStateSaveSnapshot>,
+    options: { readonly executionBusy?: boolean } = {}
   ): Promise<SessionLedgerReadOutcome> {
     const mode = this.resolveMode()
     if (mode === 'off')
       return this.record(base(sessionId, mode, 'disabled', 'none', false, false, [], false, null))
     if (!isNonBlankString(sessionId) || !snapshot)
       return this.record(base(sessionId, mode, 'no-ledger', 'none', false, false, [], false, null))
+    if (options.executionBusy === true) return this.record(
+        base(sessionId, mode, 'deferred-active', 'none', false, false, [], false, null)
+      )
 
     try {
       // P1-6：读对照前排空该会话在途镜像 op，避免读到半写账本出假 drift（缺省 host 无此端口时直接读）。

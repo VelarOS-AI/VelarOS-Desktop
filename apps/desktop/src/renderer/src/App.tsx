@@ -132,7 +132,6 @@ function MainApp(): ReactElement {
     chatShellSession.hasConversation &&
     isRootBoundSpace(chatShellSession.currentSessionSpace) &&
     !chatShellSession.currentSessionRootPath
-  const isChatBrowserLayoutActive = isBrowserLayoutCapablePage && isCurrentBrowserWorkspace
   const {
     tab: requestedTabParam,
     focus: requestedFocusParam,
@@ -419,7 +418,7 @@ function MainApp(): ReactElement {
     () => (
       <>
         {chatWorkspaceStageTopActions}
-        {!isChatBrowserLayoutActive && chatTopBarActions}
+        {chatTopBarActions}
       </>
     )
   )

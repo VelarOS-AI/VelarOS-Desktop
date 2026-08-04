@@ -163,10 +163,15 @@ class ChatFolderRegistryStore {
     const folders = record.folders
       .map((entry) => this.normalizeEntry(entry, options))
       .filter((entry): entry is ChatFolderRegistryEntry => !!entry)
+      .filter((entry) => entry.memberSessionIds.length > 0)
+
+    const activeFolderId = isString(record.activeFolderId) ? record.activeFolderId : ''
 
     return {
       version: FolderRegistrySchemaVersion,
-      activeFolderId: isString(record.activeFolderId) ? record.activeFolderId : '',
+      activeFolderId: folders.some((folder) => folder.id === activeFolderId)
+        ? activeFolderId
+        : '',
       folders,
       updatedAt: isNumber(record.updatedAt) ? record.updatedAt : Date.now(),
     }

@@ -105,6 +105,20 @@ interface ActiveContextGovernanceDecisionRecord {
 class ActiveContextStore {
   private readonly log = Log.tag('ActiveContextStore')
   private readonly sessionMutations = new KeyedSerialQueue()
+  private readonly changeListeners = new Set<
+    (sessionId: string, changedArtifacts: ActiveContextArtifact[]) => void
+  >()
+
+  public subscribe(
+    listener: (sessionId: string, changedArtifacts: ActiveContextArtifact[]) => void
+  ): () => void {
+    this.changeListeners.add(listener)
+    return () => this.changeListeners.delete(listener)
+  }
+
+  private notifyChanged(sessionId: string, changedArtifacts: ActiveContextArtifact[]): void {
+    for (const listener of this.changeListeners) listener(sessionId, changedArtifacts)
+  }
 
   /** 读取指定会话当前可用的活动上下文条目，并按查询条件过滤。 */
   public async listActive(
@@ -161,6 +175,7 @@ class ActiveContextStore {
     }
 
     await this.saveArtifacts(normalizedSessionId, artifacts)
+    this.notifyChanged(normalizedSessionId, existing ? [existing, artifact] : [artifact])
     return artifact
   }
 
@@ -195,6 +210,7 @@ class ActiveContextStore {
 
     if (!isEmpty(archived)) {
       await this.saveArtifacts(normalizedSessionId, nextArtifacts)
+      this.notifyChanged(normalizedSessionId, archived)
     }
 
     return archived
@@ -292,6 +308,7 @@ class ActiveContextStore {
     const nextArtifact = this.applyGovernanceDecisionToArtifact(artifact, decisionRecord, now)
     artifacts[index] = nextArtifact
     await this.saveArtifacts(normalizedSessionId, artifacts)
+    this.notifyChanged(normalizedSessionId, [artifact, nextArtifact])
 
     return {
       artifact: nextArtifact,

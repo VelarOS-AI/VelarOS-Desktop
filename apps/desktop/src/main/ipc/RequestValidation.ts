@@ -450,6 +450,10 @@ const IpcRequestArgSchemas = {
   ),
   [IpcChannel.Chat_StartBrowserPreviewStream]: single(ChatBrowserPreviewStreamRequestSchema),
   [IpcChannel.Chat_StopBrowserPreviewStream]: EmptyArgsSchema,
+  [IpcChannel.Chat_ListActiveDirectives]: single(SessionRequestSchema),
+  [IpcChannel.Chat_ArchiveActiveDirective]: single(
+    withSession({ ids: z.array(RequiredStringSchema).min(1).max(8) })
+  ),
   [IpcChannel.Chat_UpdateGoalLifecycle]: single(ChatUpdateGoalLifecycleRequestSchema),
   [IpcChannel.Chat_GetGoalLifecycle]: single(SessionRequestSchema),
   [IpcChannel.ExternalAgent_GetStatus]: single(SessionRequestSchema),

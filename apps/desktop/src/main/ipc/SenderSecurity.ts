@@ -47,6 +47,7 @@ const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new Set([
   IpcChannel.Chat_GenerateSuggestions,
   IpcChannel.Chat_StartBrowserPreviewStream,
   IpcChannel.Chat_StopBrowserPreviewStream,
+  IpcChannel.Chat_ArchiveActiveDirective,
   IpcChannel.Chat_SaveSessionState,
   IpcChannel.Chat_DeleteSessionState,
   IpcChannel.Chat_SaveSessionStateSync,

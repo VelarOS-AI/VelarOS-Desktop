@@ -1,9 +1,11 @@
 import { type ReactElement } from 'react'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import { isVelarToolFreeSpace } from '@shared/capabilities/DesktopToolSpacePolicy'
 
 import { ChatSpaceSwitcher } from './ChatSpaceSwitcher'
 import type { ChatSpaceSwitcherSessionContext } from './chatSpaceSwitcherModel'
+import { WorkspaceDirectiveNotebook } from './WorkspaceDirectiveNotebook'
 
 import styles from '@/styles/features/chat/ChatTopBarControls.module.css'
 
@@ -43,9 +45,14 @@ export function ChatTopBarControls({
   onSelectWorkspaceContext,
   onAddWorkspace,
 }: ChatTopBarControlsProps): Nullable<ReactElement> {
-  // `actions` 区的按钮由各舞台外壳经 portal 投进宿主 div（见 chatTopBarControlsHost），
-  // 本组件只负责 `dock` 区的空间切换器；两个区共用一份 props 面是历史形状。
-  if (!enabled || region === 'actions' || !showWorkspaceSwitcher) return null
+  if (!enabled) return null
+
+  if (region === 'actions') {
+    if (!showWorkspaceSwitcher || isVelarToolFreeSpace(currentSession.space)) return null
+    return <WorkspaceDirectiveNotebook sessionId={currentSession.id} />
+  }
+
+  if (!showWorkspaceSwitcher) return null
 
   return (
     <div className={styles.spaceDockControls}>

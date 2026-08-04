@@ -16,6 +16,7 @@ interface CorpusRuntimeState {
   readonly taskId: string
   readonly parameters: Readonly<Record<string, unknown>>
   readonly children: ChildProcess[]
+  readonly recoveredChildPids: number[]
   readonly scheduledTaskIds: string[]
   readonly scriptedInputs: string[]
   readonly scriptedConfirmations: ScriptedConfirmation[]
@@ -24,6 +25,13 @@ interface CorpusRuntimeState {
   server: Server | null
   fixtureUrl: string | null
   fixturePort: number | null
+}
+
+interface CorpusRuntimeManifest {
+  readonly taskId: string
+  readonly httpServer: { readonly port: number; readonly url: string } | null
+  readonly scheduledTaskIds: string[]
+  readonly childPids: number[]
 }
 
 interface ScriptedConfirmation {
@@ -125,7 +133,10 @@ async function handleFixtureRequest(
   response.end(fixturePage(path, state))
 }
 
-async function listenFixtureServer(state: CorpusRuntimeState): Promise<void> {
+async function listenFixtureServer(
+  state: CorpusRuntimeState,
+  preferredPort = 0
+): Promise<void> {
   const server = createServer((request, response) => {
     handleFixtureRequest(state, request, response).catch((error) => {
       response.statusCode = 500
@@ -135,13 +146,94 @@ async function listenFixtureServer(state: CorpusRuntimeState): Promise<void> {
   })
   await new Promise<void>((done, reject) => {
     server.once('error', reject)
-    server.listen(0, '127.0.0.1', () => done())
+    server.listen(preferredPort, '127.0.0.1', () => done())
   })
   const address = server.address()
   if (!address || typeof address === 'string') throw new Error('Fixture server has no TCP address')
   state.server = server
   state.fixturePort = address.port
   state.fixtureUrl = `http://127.0.0.1:${address.port}`
+}
+
+function runtimeManifest(value: unknown): CorpusRuntimeManifest | null {
+  const item = record(value)
+  if (item?.schema !== 'velaros/agent-lab-runtime@1' || typeof item.taskId !== 'string') return null
+  const server = record(item.httpServer)
+  const httpServer =
+    server &&
+    typeof server.port === 'number' &&
+    Number.isInteger(server.port) &&
+    server.port > 0 &&
+    typeof server.url === 'string'
+      ? { port: server.port, url: server.url }
+      : null
+  return {
+    taskId: item.taskId,
+    httpServer,
+    scheduledTaskIds: strings(item.scheduledTaskIds),
+    childPids: Array.isArray(item.childPids)
+      ? item.childPids.filter(
+          (pid): pid is number => typeof pid === 'number' && Number.isInteger(pid) && pid > 1
+        )
+      : [],
+  }
+}
+
+function processIsAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function createRuntimeState(root: string, taskId: string): CorpusRuntimeState {
+  const definition = getDesktopCorpusTaskDefinition(taskId)
+  return {
+    root,
+    taskId,
+    parameters: definition.fixture.parameters ?? {},
+    children: [],
+    recoveredChildPids: [],
+    scheduledTaskIds: [],
+    scriptedInputs: strings(definition.fixture.parameters?.scriptedInputs),
+    scriptedConfirmations: scriptedConfirmations(
+      definition.fixture.parameters?.scriptedConfirmations
+    ),
+    browserState: {},
+    imageAttachment: null,
+    server: null,
+    fixtureUrl: null,
+    fixturePort: null,
+  }
+}
+
+async function loadImageAttachment(state: CorpusRuntimeState): Promise<void> {
+  if (
+    state.parameters.imageFixture !== 'dashboard-values' ||
+    state.parameters.imageDelivery === 'browser-page'
+  ) return
+  const data = await readFile(join(state.root, 'input/dashboard.png'))
+  state.imageAttachment = {
+    id: `agent-lab-${state.taskId}-image`,
+    kind: 'image',
+    filename: 'dashboard.png',
+    mediaType: 'image/png',
+    data: data.toString('base64'),
+    size: data.length,
+  }
+}
+
+function startFixtureProcesses(state: CorpusRuntimeState): void {
+  for (const script of strings(state.parameters.prestartProcesses)) {
+    const child = spawn(process.execPath, [join(state.root, script)], {
+      cwd: state.root,
+      detached: false,
+      stdio: 'ignore',
+    })
+    state.children.push(child)
+  }
 }
 
 function scheduleFromFixture(specification: Readonly<Record<string, unknown>>): JsonObject {
@@ -218,7 +310,10 @@ async function writeRuntimeManifest(state: CorpusRuntimeState): Promise<void> {
             ? null
             : { pid: process.pid, port: state.fixturePort, url: state.fixtureUrl },
         scheduledTaskIds: state.scheduledTaskIds,
-        childPids: state.children.flatMap((child) => (child.pid ? [child.pid] : [])),
+        childPids: [
+          ...state.recoveredChildPids,
+          ...state.children.flatMap((child) => (child.pid ? [child.pid] : [])),
+        ],
       },
       null,
       2
@@ -266,6 +361,17 @@ function proposalSchedule(input: Readonly<Record<string, unknown>>): JsonObject 
 export class DesktopCorpusRuntimeManager {
   private readonly states = new Map<string, CorpusRuntimeState>()
 
+  public async ownsExisting(session: SessionHandle, setup: JourneySetup | null): Promise<boolean> {
+    if (!setup?.adapter.endsWith('-corpus')) return false
+    const taskId = setup.parameters.taskId
+    const root = session.metadata.workspaceRoot
+    if (typeof taskId !== 'string' || typeof root !== 'string') return false
+    const manifestValue = await readFile(join(root, '.agent-lab-runtime.json'), 'utf8')
+      .then(JSON.parse)
+      .catch(() => null)
+    return runtimeManifest(manifestValue)?.taskId === taskId
+  }
+
   public async prepare(
     session: SessionHandle,
     setup: JourneySetup | null,
@@ -275,23 +381,7 @@ export class DesktopCorpusRuntimeManager {
     const taskId = setup.parameters.taskId
     const root = session.metadata.workspaceRoot
     if (typeof taskId !== 'string' || typeof root !== 'string') return
-    const definition = getDesktopCorpusTaskDefinition(taskId)
-    const state: CorpusRuntimeState = {
-      root,
-      taskId,
-      parameters: definition.fixture.parameters ?? {},
-      children: [],
-      scheduledTaskIds: [],
-      scriptedInputs: strings(definition.fixture.parameters?.scriptedInputs),
-      scriptedConfirmations: scriptedConfirmations(
-        definition.fixture.parameters?.scriptedConfirmations
-      ),
-      browserState: {},
-      imageAttachment: null,
-      server: null,
-      fixtureUrl: null,
-      fixturePort: null,
-    }
+    const state = createRuntimeState(root, taskId)
     this.states.set(session.id, state)
     if (
       state.parameters.fixtureSite ||
@@ -300,30 +390,69 @@ export class DesktopCorpusRuntimeManager {
     ) {
       await listenFixtureServer(state)
     }
-    if (
-      state.parameters.imageFixture === 'dashboard-values' &&
-      state.parameters.imageDelivery !== 'browser-page'
-    ) {
-      const data = await readFile(join(state.root, 'input/dashboard.png'))
-      state.imageAttachment = {
-        id: `agent-lab-${state.taskId}-image`,
-        kind: 'image',
-        filename: 'dashboard.png',
-        mediaType: 'image/png',
-        data: data.toString('base64'),
-        size: data.length,
-      }
-    }
+    await loadImageAttachment(state)
     if (record(state.parameters.browserPages)) await persistBrowserState(state)
-    for (const script of strings(state.parameters.prestartProcesses)) {
-      const child = spawn(process.execPath, [join(root, script)], {
-        cwd: root,
-        detached: false,
-        stdio: 'ignore',
-      })
-      state.children.push(child)
-    }
+    startFixtureProcesses(state)
     await seedSchedules(client, state)
+    await writeRuntimeManifest(state)
+  }
+
+  public async adoptExisting(
+    session: SessionHandle,
+    setup: JourneySetup | null,
+    options: { readonly executionNeedsFixtures: boolean }
+  ): Promise<void> {
+    if (!setup?.adapter.endsWith('-corpus')) return
+    const taskId = setup.parameters.taskId
+    const root = session.metadata.workspaceRoot
+    if (typeof taskId !== 'string' || typeof root !== 'string') return
+    const manifestValue = await readFile(join(root, '.agent-lab-runtime.json'), 'utf8')
+      .then(JSON.parse)
+      .catch(() => null)
+    const manifest = runtimeManifest(manifestValue)
+    if (!manifest || manifest.taskId !== taskId) {
+      throw new Error(`Cannot recover ${taskId}: the owned runtime manifest is missing or stale`)
+    }
+    const state = createRuntimeState(root, taskId)
+    state.scheduledTaskIds.push(...manifest.scheduledTaskIds)
+    state.recoveredChildPids.push(...manifest.childPids.filter(processIsAlive))
+    if (manifest.httpServer) {
+      state.fixturePort = manifest.httpServer.port
+      state.fixtureUrl = manifest.httpServer.url
+    }
+    const savedBrowserState = await readFile(join(root, '.agent-lab-browser-state.json'), 'utf8')
+      .then(JSON.parse)
+      .catch(() => null)
+    const parsedBrowserState = record(savedBrowserState)
+    if (parsedBrowserState) {
+      Object.assign(
+        state.browserState,
+        Object.fromEntries(
+          Object.entries(parsedBrowserState).filter(
+            (entry): entry is [string, string] => typeof entry[1] === 'string'
+          )
+        )
+      )
+    }
+    await loadImageAttachment(state)
+    this.states.set(session.id, state)
+    if (!options.executionNeedsFixtures) return
+    if (
+      state.parameters.fixtureSite ||
+      state.parameters.prestartHttpServer === true ||
+      record(state.parameters.browserPages)
+    ) {
+      if (!manifest.httpServer) {
+        throw new Error(`Cannot recover ${taskId}: the fixture server identity was not persisted`)
+      }
+      await listenFixtureServer(state, manifest.httpServer.port)
+    }
+    if (
+      strings(state.parameters.prestartProcesses).length > 0 &&
+      state.recoveredChildPids.length === 0
+    ) {
+      startFixtureProcesses(state)
+    }
     await writeRuntimeManifest(state)
   }
 
@@ -434,6 +563,14 @@ export class DesktopCorpusRuntimeManager {
     })
     for (const child of state.children) {
       if (child.pid && child.exitCode === null) child.kill('SIGTERM')
+    }
+    for (const pid of state.recoveredChildPids) {
+      if (!processIsAlive(pid)) continue
+      try {
+        process.kill(pid, 'SIGTERM')
+      } catch {
+        // arch-guard:silent-catch-ok recovered fixture process may exit between probe and kill.
+      }
     }
     if (state.scheduledTaskIds.length > 0) {
       const database = new Database(join(storageRoot(), 'db/vela.sqlite'))

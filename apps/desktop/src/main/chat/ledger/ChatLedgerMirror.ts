@@ -489,9 +489,11 @@ function isMessageTerminal(
   message: ProjectableChatMessage,
   opts: { isLast: boolean; sessionActive: boolean }
 ): boolean {
-  // Solo 多轮工具循环会在同一个 assistant message 上持续追加块；provider 暂停、工具执行或等待用户交互
-  // 都可能令 isStreaming 短暂为 false。run 生命周期未终结前，assistant 一律不可冻结进 append-only 账本。
-  if (message.role === 'assistant' && opts.sessionActive) return false
+  // Solo 多轮工具循环会在当前尾部 assistant message 上持续追加块；provider 暂停、工具执行或等待用户
+  // 交互都可能令 isStreaming 短暂为 false。因此运行中的**尾条** assistant 不可冻结。此前轮次的
+  // assistant 已被后续 user/assistant 消息封口，必须继续算终态；否则一次陈旧的 running 快照会令终态
+  // 前缀在窗口第一条历史 assistant 处截断，读对照把历史窗口头错误地拿去和账本尾比较。
+  if (message.role === 'assistant' && opts.sessionActive && opts.isLast) return false
   const blocks = isArray(message.blocks) ? message.blocks : []
   for (const block of blocks) {
     if (!isRecord(block) || block.type !== 'tool-call') continue

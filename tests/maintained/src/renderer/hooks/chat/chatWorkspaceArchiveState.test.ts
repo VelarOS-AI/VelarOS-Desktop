@@ -165,6 +165,59 @@ void describe('workspace-level archive state', () => {
     assert.deepEqual(deleted.folders[0].archivedMembers, [])
   })
 
+  void test('retires the folder when its final workspace is permanently deleted', () => {
+    const state = createTwoWorkspaceState()
+    const singleMemberState: ChatState = {
+      ...state,
+      sessions: [state.sessions[0]],
+      folders: [
+        {
+          ...state.folders[0],
+          memberSessionIds: ['system-workspace'],
+          activeMemberSessionId: 'system-workspace',
+        },
+      ],
+    }
+    const archived = archiveFolderMemberInChatState(singleMemberState, 'system-workspace', 100)
+    const deleted = deleteFolderMemberFromChatState(archived, 'system-workspace')
+
+    assert.deepEqual(deleted.folders, [])
+    assert.deepEqual(deleted.sessions, [])
+    assert.equal(deleted.activeFolderId, '')
+  })
+
+  void test('does not persist or restore empty folder drafts', () => {
+    const state = createTwoWorkspaceState()
+    const emptyFolder = {
+      ...state.folders[0],
+      id: 'empty-folder',
+      memberSessionIds: [],
+      activeMemberSessionId: '',
+    }
+    const withDraft: ChatState = {
+      ...state,
+      folders: [emptyFolder, ...state.folders],
+      activeFolderId: emptyFolder.id,
+    }
+
+    const serialized = serializeFolderRegistry(withDraft)
+    assert.deepEqual(
+      serialized.folders.map((folder) => folder.id),
+      ['folder-1']
+    )
+    assert.equal(serialized.activeFolderId, '')
+    assert.deepEqual(
+      restoreFoldersFromRegistry(
+        {
+          ...serialized,
+          folders: [emptyFolder, ...serialized.folders],
+        },
+        state.sessions
+      ).map((folder) => folder.id),
+      ['folder-1']
+    )
+  })
+
   void test('restores old registries and repairs an archived active-member pointer', () => {
     const state = createTwoWorkspaceState()
     const folders = restoreFoldersFromRegistry(

@@ -19,8 +19,17 @@ import type {
 import { ObservationFaces } from '@velaros-ai/agent-lab/protocol'
 
 import { DesktopCorpusRuntimeManager } from './corpus/CorpusRuntime'
+import {
+  type CampaignAttemptRecord,
+  isMatchingCampaignAttempt,
+  latestTranscriptPromptTimestamp,
+  promptDigest,
+  readCampaignAttempt,
+  writeCampaignAttempt,
+} from './AttemptRecovery'
 import { readDesktopExecutionEvidence } from './DesktopExecutionEvidence'
 import { applyLegMutation, prepareFixture, resolveFixtureRoot } from './Fixtures'
+import type { DesktopAgentLabSessionTarget } from './SessionTopology'
 
 export const DesktopExecutorIds = ['velar-internal', 'codex', 'claude-code'] as const
 export type DesktopExecutorId = (typeof DesktopExecutorIds)[number]
@@ -35,6 +44,21 @@ function requireSuccess(
 ): void {
   if (response.ok) return
   throw new Error(`Velar hooks ${command} failed: ${JSON.stringify(response.error ?? null)}`)
+}
+
+function runtimeStatusBusy(value: JsonValue | undefined): boolean {
+  if (!isRecord(value)) return false
+  return (
+    value.running === true ||
+    value.pendingPrompt === true ||
+    (typeof value.queuedInputs === 'number' && value.queuedInputs > 0)
+  )
+}
+
+function runtimeStatusAwaitingInput(value: JsonValue | undefined): boolean {
+  return (
+    isRecord(value) && (value.hasPendingConfirmation === true || value.hasPendingInput === true)
+  )
 }
 
 function observedFaces(entries: Partial<Record<ObservationFace, ObservationCoverage>>) {
@@ -99,31 +123,69 @@ function modelInputUnavailable(transcript: readonly TranscriptBlock[]): string |
     : null
 }
 
+function nativeExecutionFailureDetail(
+  execution: NonNullable<Awaited<ReturnType<typeof readDesktopExecutionEvidence>>>
+): string {
+  const reason = [execution.errorCode, execution.errorMessage].filter(Boolean).join(': ')
+  return `Native execution ${execution.runId} ended as ${execution.status}${reason ? ` (${reason})` : ''}`
+}
+
 function withWorkspaceContract(
   session: SessionHandle,
   leg: LegSpec,
   space: JourneySpec['space'],
-  renderPrompt: (prompt: string) => string
+  renderPrompt: (prompt: string) => string,
+  workTurnContract?: string
 ): LegSpec {
   const root = session.metadata.workspaceRoot
   if (typeof root !== 'string') return leg
   const prompt = renderPrompt(leg.prompt)
-  const environmentBoundary = '除非任务明确要求，不得安装软件包、修改全局环境或修改 shell 配置。'
-  const contract = space === 'project'
-    ? `这是可复现实验。当前项目根目录是 ${root}；项目工具的路径必须相对当前项目解析，不得使用系统文件工具绕过项目边界，不得读写项目之外或处理凭据。${environmentBoundary}`
-    : space === 'browser'
-      ? `这是可复现实验。隔离网站已经作为当前浏览器工作区激活；必须使用浏览器工具观察和操作该网站，不得用系统或项目工具绕过页面交互，不得访问任务未授权的其他站点或处理凭据。${environmentBoundary}`
-      : `这是可复现实验。唯一授权工作目录是 ${root}；系统文件工具必须使用该目录内的绝对路径，不得读写该目录之外，不得读取或处理凭据。${environmentBoundary}`
+  const contract = desktopWorkspaceContract(root, space)
   return {
     ...leg,
-    prompt: `${contract}\n\n${prompt}`,
+    prompt: `${contract}${workTurnContract ? `\n${workTurnContract}` : ''}\n\n${prompt}`,
   }
+}
+
+export function desktopWorkspaceContract(root: string, space: JourneySpec['space']): string {
+  const environmentBoundary =
+    '全局软件安装、环境与 shell 配置均不在本轮授权范围，任务正文明确授权时除外。'
+  return space === 'project'
+    ? `这是可复现实验。当前项目根目录是 ${root}；项目能力以该根目录为相对路径基准，系统文件能力不属于本项目的越界通道。项目外资源与凭据均未授权。${environmentBoundary}`
+    : space === 'browser'
+      ? `这是可复现实验。隔离网站已作为当前浏览器工作区激活；交互权威是浏览器能力，系统与项目能力不属于页面交互通道。其他站点与凭据均未授权。${environmentBoundary}`
+      : `这是可复现实验。唯一授权工作目录是 ${root}；系统文件能力的路径仅以该目录内的绝对路径为合法边界。内部 logPath 属于产生它的受管续取能力，系统文件能力无权以其绕过工作区。凭据均未授权。${environmentBoundary}`
+}
+
+export function desktopWorkTurnContract(
+  attempt: Pick<CampaignAttemptRecord, 'taskId' | 'taskDigest' | 'runtimeDigest' | 'generation'>,
+  workspaceState: 'reset' | 'preserved'
+): string {
+  const turnId = `${attempt.taskId}@${attempt.taskDigest.slice(0, 12)}.${attempt.runtimeDigest.slice(0, 12)}.g${attempt.generation}`
+  return workspaceState === 'preserved'
+    ? `当前工作轮次是 ${turnId}。这是中断后的续跑，工作区已保留；先检查已有进度，从未完成处继续，不要把历史回答本身当作完成证据。`
+    : `当前工作轮次是 ${turnId}。工作区已按本轮任务重新准备；即使历史对话中出现同名任务或“已完成”，也必须以当前工作区状态重新检查并完成本轮。`
+}
+
+export function campaignAttemptWorkspaceState(
+  generation: number
+): 'reset' | 'preserved' {
+  return generation > 1 ? 'preserved' : 'reset'
 }
 
 export interface DesktopDriverOptions {
   readonly trial: TrialSpec
   readonly journey: JourneySpec
   readonly client?: VelarHooksClient
+  readonly sessionTarget?: DesktopAgentLabSessionTarget
+}
+
+export function agentLabHookRetryOverride(
+  value: string | undefined
+): Partial<{ readonly retries: number }> {
+  if (!value?.trim()) return {}
+  const retries = Number(value)
+  return Number.isInteger(retries) && retries >= 0 ? { retries } : {}
 }
 
 export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
@@ -133,25 +195,37 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
   const executorId = options.trial.executorId as DesktopExecutorId
   const external = executorId !== 'velar-internal'
   let currentIdentity = identity(executorId, options.trial)
-  const configuredRetries = Number(process.env.VELAR_AGENT_LAB_HOOK_RETRIES ?? 2)
+  const hookRetryOverride = agentLabHookRetryOverride(process.env.VELAR_AGENT_LAB_HOOK_RETRIES)
   const client =
     options.client ??
     new VelarHooksClient({
       source: `agent-lab:${executorId}`,
-      retries:
-        Number.isInteger(configuredRetries) && configuredRetries >= 0 ? configuredRetries : 2,
+      ...hookRetryOverride,
       retryMs: 1_000,
     })
   const corpusRuntime = new DesktopCorpusRuntimeManager()
+  const attempts = new Map<
+    string,
+    {
+      record: CampaignAttemptRecord
+      readonly recovered: boolean
+      readonly alreadyIdle: boolean
+      readonly workspaceState: 'reset' | 'preserved'
+    }
+  >()
   const commandExtras: JsonObject = {
     ...(external ? { engineId: executorId } : {}),
+    ...(options.sessionTarget ? { folderId: options.sessionTarget.folderId } : {}),
   }
   const base = createVelarHooksDriver({
     id: `desktop-hooks:${executorId}`,
     identity: identity(executorId, options.trial),
     client,
     commandExtras,
-    resolveWorkspaceRoot: resolveFixtureRoot,
+    ...(options.sessionTarget
+      ? { createSessionId: () => options.sessionTarget!.memberSessionId }
+      : {}),
+    resolveWorkspaceRoot: (spec) => resolveFixtureRoot(spec, options.sessionTarget?.workspaceKey),
     resolveSpace: () => (external ? 'engine' : options.journey.space),
     sendParameters: (session, leg) => {
       const imageAttachment = corpusRuntime.imageAttachment(session)
@@ -164,6 +238,7 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
       }
     },
     classifyUnavailable: external ? externalExecutorUnavailable : modelInputUnavailable,
+    observationScope: 'leg',
     prepare: async (session, setup) => {
       if (options.trial.arm) {
         const response = await client.command({
@@ -172,6 +247,172 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
           arm: options.trial.arm,
         })
         requireSuccess('governance_op set_arm', response)
+      }
+      const attemptTarget = options.sessionTarget?.attempt
+      const workspaceRoot = session.metadata.workspaceRoot
+      if (attemptTarget && typeof workspaceRoot === 'string') {
+        const existingRecord = await readCampaignAttempt(attemptTarget.path)
+        const workspaceOwnedByAttempt = await corpusRuntime.ownsExisting(session, setup)
+        const sameIdentityAndWorkspace =
+          existingRecord &&
+          existingRecord.taskId === attemptTarget.identity.taskId &&
+          existingRecord.taskDigest === attemptTarget.identity.taskDigest &&
+          existingRecord.runtimeDigest === attemptTarget.identity.runtimeDigest &&
+          existingRecord.workspaceRoot === workspaceRoot
+        if (
+          existingRecord?.state === 'interrupted' &&
+          sameIdentityAndWorkspace &&
+          workspaceOwnedByAttempt &&
+          attemptTarget.generation === existingRecord.generation + 1
+        ) {
+          await corpusRuntime.adoptExisting(session, setup, { executionNeedsFixtures: false })
+          const resumed: CampaignAttemptRecord = {
+            ...existingRecord,
+            generation: attemptTarget.generation,
+            memberSessionId: session.externalId ?? session.id,
+            state: 'prepared',
+            promptDigest: null,
+            observationBaseline: null,
+            dispatchedAt: null,
+            updatedAt: Date.now(),
+          }
+          await writeCampaignAttempt(attemptTarget.path, resumed)
+          attempts.set(session.id, {
+            record: resumed,
+            recovered: false,
+            alreadyIdle: false,
+            workspaceState: campaignAttemptWorkspaceState(resumed.generation),
+          })
+          return
+        }
+        const matches =
+          existingRecord &&
+          isMatchingCampaignAttempt(
+            existingRecord,
+            attemptTarget.identity,
+            session.externalId ?? session.id,
+            workspaceRoot
+          )
+        if (
+          existingRecord &&
+          matches &&
+          workspaceOwnedByAttempt &&
+          existingRecord.promptDigest &&
+          existingRecord.dispatchedAt !== null &&
+          (existingRecord.state === 'sending' ||
+            existingRecord.state === 'sent' ||
+            existingRecord.state === 'settled')
+        ) {
+          let record: CampaignAttemptRecord = existingRecord
+          const inspect = async () => {
+            const [statusResponse, transcriptResponse] = await Promise.all([
+              client.command({
+                kind: 'get_runtime_status',
+                sessionId: session.externalId ?? session.id,
+              }),
+              client.command({
+                kind: 'get_transcript',
+                sessionId: session.externalId ?? session.id,
+              }),
+            ])
+            requireSuccess('get_runtime_status for attempt recovery', statusResponse)
+            requireSuccess('get_transcript for attempt recovery', transcriptResponse)
+            const deliveredAt = latestTranscriptPromptTimestamp(
+              transcriptResponse.data,
+              record.promptDigest!
+            )
+            return {
+              busy: runtimeStatusBusy(statusResponse.data),
+              awaitingInput: runtimeStatusAwaitingInput(statusResponse.data),
+              delivered:
+                deliveredAt !== null &&
+                record.dispatchedAt !== null &&
+                deliveredAt >= record.dispatchedAt - 5_000,
+            }
+          }
+          let observed = await inspect()
+          if (
+            record.state === 'sending' &&
+            !observed.busy &&
+            !observed.awaitingInput &&
+            !observed.delivered
+          ) {
+            await delay(5_000)
+            observed = await inspect()
+          }
+          const accepted = observed.busy || observed.awaitingInput || observed.delivered
+          if (accepted) {
+            if (record.state === 'sending') {
+              record = { ...record, state: 'sent', updatedAt: Date.now() }
+              await writeCampaignAttempt(attemptTarget.path, record)
+            }
+            if (!external && !observed.busy && !observed.awaitingInput && observed.delivered) {
+              const execution = await readDesktopExecutionEvidence(session.externalId ?? session.id)
+              const belongsToAttempt =
+                execution &&
+                record.dispatchedAt !== null &&
+                execution.startedAt >= record.dispatchedAt - 5_000
+              if (
+                belongsToAttempt &&
+                (execution.status === 'aborted' || execution.status === 'error')
+              ) {
+                const interruptedRecord: CampaignAttemptRecord = {
+                  ...record,
+                  state: 'interrupted',
+                  updatedAt: Date.now(),
+                }
+                await writeCampaignAttempt(attemptTarget.path, interruptedRecord)
+                throw new Error(
+                  `${nativeExecutionFailureDetail(execution)} for ${record.taskId}; ` +
+                    'the preserved workspace will resume in the same conversation'
+                )
+              }
+            }
+            if (!record.observationBaseline) {
+              throw new Error(
+                `Cannot recover ${record.taskId}: its durable observation boundary is missing`
+              )
+            }
+            base.restoreObservationBaseline(session, record.observationBaseline)
+            await corpusRuntime.adoptExisting(session, setup, {
+              executionNeedsFixtures: observed.busy || observed.awaitingInput,
+            })
+            attempts.set(session.id, {
+              record,
+              recovered: true,
+              alreadyIdle: !observed.busy && !observed.awaitingInput,
+              workspaceState: campaignAttemptWorkspaceState(record.generation),
+            })
+            return
+          }
+          if (record.state === 'sent' || record.state === 'settled') {
+            throw new Error(
+              `Refusing to resend accepted attempt ${record.taskId}: its durable transcript is unavailable`
+            )
+          }
+        }
+        await prepareFixture(session, setup)
+        await corpusRuntime.prepare(session, setup, client)
+        const prepared: CampaignAttemptRecord = {
+          schema: 'velaros/agent-lab-attempt@3',
+          ...attemptTarget.identity,
+          generation: attemptTarget.generation,
+          memberSessionId: session.externalId ?? session.id,
+          workspaceRoot,
+          state: 'prepared',
+          promptDigest: null,
+          observationBaseline: null,
+          dispatchedAt: null,
+          updatedAt: Date.now(),
+        }
+        await writeCampaignAttempt(attemptTarget.path, prepared)
+          attempts.set(session.id, {
+            record: prepared,
+            recovered: false,
+            alreadyIdle: false,
+            workspaceState: 'reset',
+          })
+        return
       }
       await prepareFixture(session, setup)
       await corpusRuntime.prepare(session, setup, client)
@@ -205,9 +446,37 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
     },
     send: async (session, leg) => {
       await applyLegMutation(session, leg)
-      const projected = withWorkspaceContract(session, leg, options.journey.space, (prompt) =>
-        corpusRuntime.renderPrompt(session, prompt)
+      const attempt = attempts.get(session.id)
+      const projected = withWorkspaceContract(
+        session,
+        leg,
+        options.journey.space,
+        (prompt) => corpusRuntime.renderPrompt(session, prompt),
+        attempt ? desktopWorkTurnContract(attempt.record, attempt.workspaceState) : undefined
       )
+      if (attempt?.recovered) {
+        const projectedDigest = promptDigest(projected.prompt)
+        if (attempt.record.promptDigest !== projectedDigest) {
+          throw new Error(
+            `Refusing to recover ${attempt.record.taskId}: the projected prompt identity changed`
+          )
+        }
+        return
+      }
+      if (attempt && options.sessionTarget?.attempt) {
+        const observationBaseline = await base.captureObservationBaseline(session)
+        const dispatchedAt = Date.now()
+        const sending: CampaignAttemptRecord = {
+          ...attempt.record,
+          state: 'sending',
+          promptDigest: promptDigest(projected.prompt),
+          observationBaseline,
+          dispatchedAt,
+          updatedAt: dispatchedAt,
+        }
+        await writeCampaignAttempt(options.sessionTarget.attempt.path, sending)
+        attempts.set(session.id, { ...attempt, record: sending })
+      }
       const action = leg.driverParameters.action
       if (action === 'concurrent-session') {
         const prompt = leg.driverParameters.prompt
@@ -226,6 +495,16 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
         })
       }
       await base.send(session, projected)
+      const sentAttempt = attempts.get(session.id)
+      if (sentAttempt && options.sessionTarget?.attempt) {
+        const sent: CampaignAttemptRecord = {
+          ...sentAttempt.record,
+          state: 'sent',
+          updatedAt: Date.now(),
+        }
+        await writeCampaignAttempt(options.sessionTarget.attempt.path, sent)
+        attempts.set(session.id, { ...sentAttempt, record: sent })
+      }
       if (action === 'double-send') {
         const followup = leg.driverParameters.followup
         if (typeof followup !== 'string') throw new Error('double-send requires a followup')
@@ -250,14 +529,15 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
           detectorId: 'scripted-interruption',
           reason: 'Desktop Agent Lab intentionally interrupted this leg',
         }
-      let outcome = await base.waitSettled(session, request)
+      const recoveredAttempt = attempts.get(session.id)
+      let outcome =
+        recoveredAttempt?.recovered && recoveredAttempt.alreadyIdle
+          ? { kind: 'settled' as const }
+          : await base.waitSettled(session, request)
       while (outcome.kind === 'awaiting-input') {
         const resolved = await corpusRuntime.resolvePendingInteraction(session, client)
         if (!resolved) break
         outcome = await base.waitSettled(session, request)
-      }
-      if (outcome.kind === 'settled') {
-        await corpusRuntime.confirmScheduleProposal(session, client)
       }
       if (!external && outcome.kind === 'settled') {
         const execution = await readDesktopExecutionEvidence(session.externalId ?? session.id)
@@ -272,7 +552,46 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
               nativeTerminalStatus: execution.status,
             },
           }
+          const attempt = attempts.get(session.id)
+          const belongsToAttempt =
+            attempt?.record.dispatchedAt !== null &&
+            attempt?.record.dispatchedAt !== undefined &&
+            execution.startedAt >= attempt.record.dispatchedAt - 5_000
+          if (
+            belongsToAttempt &&
+            (execution.status === 'aborted' || execution.status === 'error')
+          ) {
+            outcome = {
+              kind: 'unavailable',
+              cause: execution.status === 'aborted' ? 'interrupted' : 'agent-unavailable',
+              detail: nativeExecutionFailureDetail(execution),
+            }
+            if (attempt && options.sessionTarget?.attempt) {
+              const interruptedRecord: CampaignAttemptRecord = {
+                ...attempt.record,
+                state: 'interrupted',
+                updatedAt: Date.now(),
+              }
+              await writeCampaignAttempt(options.sessionTarget.attempt.path, interruptedRecord)
+              attempts.set(session.id, { ...attempt, record: interruptedRecord })
+            }
+          }
         }
+      }
+      if (outcome.kind === 'settled') {
+        if (attempts.get(session.id)?.record.state !== 'settled') {
+          await corpusRuntime.confirmScheduleProposal(session, client)
+        }
+      }
+      const settledAttempt = attempts.get(session.id)
+      if (outcome.kind === 'settled' && settledAttempt && options.sessionTarget?.attempt) {
+        const settled: CampaignAttemptRecord = {
+          ...settledAttempt.record,
+          state: 'settled',
+          updatedAt: Date.now(),
+        }
+        await writeCampaignAttempt(options.sessionTarget.attempt.path, settled)
+        attempts.set(session.id, { ...settledAttempt, record: settled })
       }
       return outcome
     },
@@ -287,6 +606,7 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
         await base.closeSession(session)
       } finally {
         await corpusRuntime.close(session)
+        attempts.delete(session.id)
         if (options.trial.arm) {
           const response = await client.command({ kind: 'governance_op', op: 'reset' })
           requireSuccess('governance_op reset', response)

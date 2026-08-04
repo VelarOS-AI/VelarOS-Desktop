@@ -46,10 +46,14 @@ export function saveSessionToDiskSync(session: ChatSession): void {
 
 /** folder 注册表整表快照：虚拟文件夹元数据的唯一落盘真值。 */
 export function serializeFolderRegistry(state: ChatState): ChatFolderRegistrySnapshot {
+  const folders = state.folders.filter((folder) => !isEmpty(folder.memberSessionIds))
+  const activeFolderId = folders.some((folder) => folder.id === state.activeFolderId)
+    ? state.activeFolderId
+    : ''
   return {
     version: 1,
-    activeFolderId: state.activeFolderId,
-    folders: state.folders.map((folder) => ({
+    activeFolderId,
+    folders: folders.map((folder) => ({
       id: folder.id,
       kind: folder.kind,
       title: folder.title,

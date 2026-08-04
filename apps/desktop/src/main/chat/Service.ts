@@ -4,9 +4,12 @@ import {
   type KernelBackgroundJobManager,
 } from '@velaros-ai/agent'
 import { chatStreamProtocol, type ExecutionService } from '@velaros-ai/agent'
+import { findCurrentGoalArtifact, goalLifecycleToUpsertInput } from '@velaros-ai/agent'
 import {
-  findCurrentGoalArtifact,
-  goalLifecycleToUpsertInput,
+  type ActiveDirectiveContext,
+  archiveActiveDirectives,
+  isActiveDirectiveArtifact,
+  listActiveDirectives,
 } from '@velaros-ai/agent'
 import type {
   ActiveContextArtifact,
@@ -16,6 +19,7 @@ import type {
   ChatActiveContextRequest,
   ChatApplyActiveContextGovernanceRequest,
   ChatArchiveActiveContextRequest,
+  ChatArchiveActiveDirectiveRequest,
   ChatAssessActiveContextGovernanceRequest,
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexDiagnosticsRequest,
@@ -87,6 +91,7 @@ import {
   type ChatSaveSessionStateRequest,
   type ChatSendRequest,
   type ChatSessionStateDiskEntry,
+  type ChatSessionStateSaveSnapshot,
   type ChatStartupSessionStateResponse,
   type ChatSummarizeForHandoffRequest,
   type ChatTranslateThinkingRequest,
@@ -139,6 +144,10 @@ type ChatHookRuntimeStatus = Awaited<
   found: boolean
   /** 解析后的成员会话 id。 */
   sessionId: string
+  /** 单调执行事件计数；短执行可能完整发生在两次外部轮询之间。 */
+  executionEventCount: number
+  /** 最近一次执行事件时间；从未执行时为 null。 */
+  lastExecutionEventAt: Nullable<number>
   /** 待确认时附上的确认详情（headless 批准卡结果需要真实 cardId）。 */
   pendingConfirmation?: {
     message: string
@@ -210,6 +219,14 @@ function resolveWaitSettleReason(input: {
   if (input.observedRunning) return 'completed'
   if (isNull(input.everRan)) return 'unknown'
   return input.everRan ? 'already-idle' : 'never-ran'
+}
+
+function isRuntimeStatusBusy(status: {
+  readonly running?: boolean
+  readonly pendingPrompt?: boolean
+  readonly queuedInputs?: number
+}): boolean {
+  return status.running === true || status.pendingPrompt === true || (status.queuedInputs ?? 0) > 0
 }
 
 interface ChatServiceOptions {
@@ -630,11 +647,15 @@ class ChatService {
         }
       }
     }
+    const activity = this.velarHookRuntime?.sessionExecutionActivity(resolved.sessionId)
     // found 让调用方区分「会话存在且空闲」与「id 不存在」；sessionId 回传解析后的成员 id。
+    // executionEventCount 是轮询完成栅栏：一轮可能在两次 running 快照之间完整开始并结束。
     return {
       ...status,
       found: resolved.found,
       sessionId: resolved.sessionId,
+      executionEventCount: activity?.executionEventCount ?? 0,
+      lastExecutionEventAt: toNullable(activity?.lastExecutionEventAt),
       pendingConfirmation: toOptional(pendingConfirmation),
     }
   }
@@ -696,8 +717,7 @@ class ChatService {
         ? await this.engineExecutionCoordinator.runtimeStatus(resolved.sessionId)
         : await this.kernelSessionBridge.runtimeStatus(resolved.sessionId)
       authorization?.assertCurrent()
-      const busy =
-        status.running === true || status.pendingPrompt === true || (status.queuedInputs ?? 0) > 0
+      const busy = isRuntimeStatusBusy(status)
       const activity = toNullable(hookEvents?.sessionExecutionActivity(resolved.sessionId))
       // 事件账推进也算"见过它跑"：比轮询间隔还短的一轮会在两次采样之间整个跑完，只看 busy
       // 会把它误判成"压根没起跑"。
@@ -1112,12 +1132,24 @@ class ChatService {
       return
     }
     const snapshot = chatSessionRecordToProjectionSnapshot(session)
-    void assembler
-      .verifyRead(entry.sessionId, snapshot)
-      .catch(
-        () =>
-          undefined /* arch-guard:silent-catch-ok verifyRead 自诺恒不抛且内部已记日志与遥测，此处仅兜住意外 rejection 防未处理告警 */
-      )
+    void this.verifySessionLedgerRead(assembler, entry.sessionId, snapshot).catch(
+      () =>
+        undefined /* arch-guard:silent-catch-ok verifyRead 自诺恒不抛且内部已记日志与遥测，此处仅兜住意外 rejection 防未处理告警 */
+    )
+  }
+
+  private async verifySessionLedgerRead(
+    assembler: Pick<SessionLedgerReadAssembler, 'verifyRead'>,
+    sessionId: string,
+    snapshot: ChatSessionStateSaveSnapshot
+  ): Promise<void> {
+    const engineBinding = await this.folderRegistryStore.resolveExecutionBinding(sessionId)
+    const status = engineBinding
+      ? await this.engineExecutionCoordinator.runtimeStatus(sessionId)
+      : await this.kernelSessionBridge.runtimeStatus(sessionId)
+    await assembler.verifyRead(sessionId, snapshot, {
+      executionBusy: isRuntimeStatusBusy(status),
+    })
   }
 
   /** 异步整表保存 folder 注册表。 */
@@ -1240,6 +1272,39 @@ class ChatService {
   ): Promise<ActiveContextArtifact[]> {
     await this.assertNotEngineSession(payload.sessionId, '活动上下文治理')
     return this.activeContextStore.listActive(payload.sessionId, { status: 'active' })
+  }
+
+  private activeDirectiveContext(sessionId: string): ActiveDirectiveContext {
+    return {
+      listActiveContextArtifacts: (options = {}) =>
+        this.activeContextStore.listActive(sessionId, options),
+      upsertActiveContextArtifact: (input) => this.activeContextStore.upsert(sessionId, input),
+      archiveActiveContextArtifacts: (filter) => this.activeContextStore.archive(sessionId, filter),
+    }
+  }
+
+  public subscribeActiveDirectivesChanged(listener: (sessionId: string) => void): () => void {
+    return this.activeContextStore.subscribe((sessionId, changedArtifacts) => {
+      if (changedArtifacts.some(isActiveDirectiveArtifact)) listener(sessionId)
+    })
+  }
+
+  public async handleListActiveDirectives(
+    payload: ChatActiveContextRequest
+  ): Promise<ActiveContextArtifact[]> {
+    await this.assertNotEngineSession(payload.sessionId, '工作区记账本')
+    return listActiveDirectives(this.activeDirectiveContext(payload.sessionId))
+  }
+
+  public async handleArchiveActiveDirective(
+    payload: ChatArchiveActiveDirectiveRequest
+  ): Promise<ActiveContextArtifact[]> {
+    await this.assertNotEngineSession(payload.sessionId, '工作区记账本')
+    const result = await archiveActiveDirectives(
+      this.activeDirectiveContext(payload.sessionId),
+      payload
+    )
+    return result.directives
   }
 
   /** 评估 artifact 治理建议（归档重复、完成 plan 等）。 */

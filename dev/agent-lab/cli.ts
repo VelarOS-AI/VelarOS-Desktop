@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 // 用途：审计真实 Desktop 任务、记录用户结论、固化可复现案例，并显式复跑单个案例。
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { createHash, randomUUID } from 'node:crypto'
+import { lstat, mkdir, readdir, readFile, readlink, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -18,21 +19,46 @@ import { createMatrixJob, runJob, runJourney } from '@velaros-ai/agent-lab/runne
 import {
   auditRealTask,
   classifyRunArchiveOutcome,
+  type FailureResolutionState,
   promoteRealTaskCase,
   type RealTaskAcceptanceContract,
   RealTaskAcceptanceContractSchema,
   type RealTaskCase,
   type RealTaskRecord,
+  type RootCauseClass,
   type RunArchiveOutcome,
   summarizeRealTaskCoverage,
+  transitionCampaignFailure,
 } from '@velaros-ai/agent-lab/workload'
 
+import { readCampaignAttempt } from './AttemptRecovery'
+import {
+  acquireCampaignStateLease,
+  acquireMistakeNotebookLease,
+  assertCampaignIdentity,
+  type CampaignEntry,
+  type CampaignLedger,
+  createCampaignLedger,
+  type MistakeNotebook,
+  normalizeMistakeNotebook,
+  planCampaign,
+  rebaseCampaignLedger,
+  reconcileMistakeNotebook,
+  recordCampaignResult,
+  taskDigest,
+} from './Campaign'
 import { DesktopJourneyCatalog } from './Catalog'
+import { getSystemCertificationTasks } from './CertificationTasks'
 import { applyCleanup, describePlan, desktopAppRunning, planCleanup } from './Cleanup'
 import { type DesktopExecutorId, DesktopExecutorIds } from './Driver'
 import { captureRealTaskRecord, defaultRealTaskOutput } from './RealTaskCapture'
 import { replayJourney } from './ReplayJourney'
 import { createAgentLabRuntime } from './Runtime'
+import {
+  createAgentLabConversationId,
+  type DesktopAgentLabSessionTarget,
+  sessionTargetForTask,
+} from './SessionTopology'
 import { DesktopRealTaskCatalog, getDesktopRealTask } from './TaskCatalog'
 
 const DesktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -40,24 +66,6 @@ const DesktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 interface Arguments {
   readonly command: string
   readonly flags: Readonly<Record<string, string | true>>
-}
-
-interface BatchEntry {
-  readonly taskId: string
-  readonly outcome: RunArchiveOutcome['outcome']
-  readonly attempts: number
-  readonly output: string | null
-  readonly detail: string
-  readonly updatedAt: number
-}
-
-interface BatchLedger {
-  readonly schema: 'velaros/agent-lab-batch@1'
-  readonly surface: RealTaskCase['surface']
-  readonly executorId: DesktopExecutorId
-  readonly createdAt: number
-  readonly updatedAt: number
-  readonly entries: Readonly<Record<string, BatchEntry>>
 }
 
 function parseArguments(argv: readonly string[]): Arguments {
@@ -96,7 +104,8 @@ function integerFlag(arguments_: Arguments, name: string, fallback: number): num
   const value = optionalFlag(arguments_, name)
   if (!value) return fallback
   const parsed = Number(value)
-  if (!Number.isInteger(parsed) || parsed < 0) throw new Error(`--${name} must be a non-negative integer`)
+  if (!Number.isInteger(parsed) || parsed < 0)
+    throw new Error(`--${name} must be a non-negative integer`)
   return parsed
 }
 
@@ -289,8 +298,12 @@ function jobFor(
   )
 }
 
-async function execute(job: JobSpec, journey: JourneySpec): Promise<readonly RunArchive[]> {
-  const runtime = await createAgentLabRuntime([journey])
+async function execute(
+  job: JobSpec,
+  journey: JourneySpec,
+  sessionTarget?: DesktopAgentLabSessionTarget
+): Promise<readonly RunArchive[]> {
+  const runtime = await createAgentLabRuntime([journey], { sessionTarget })
   await mkdir(job.archiveDirectory, { recursive: true })
   await writeFile(
     resolve(job.archiveDirectory, 'job.json'),
@@ -344,73 +357,237 @@ async function probe(arguments_: Arguments): Promise<void> {
 async function replay(arguments_: Arguments): Promise<void> {
   const taskCase = await readRealTaskCase(requiredFlag(arguments_, 'case'))
   const journey = replayJourney(taskCase)
+  const executorId = executor(arguments_)
   const output = resolve(
     optionalFlag(arguments_, 'output') ??
       join(DesktopRoot, 'artifacts/agent-lab/replays', `${taskCase.id}-${Date.now()}`)
   )
-  const job = jobFor(journey, executor(arguments_), 'real-task-replay', output)
+  const job = jobFor(journey, executorId, 'real-task-replay', output)
+  const conversationId = createAgentLabConversationId(executorId)
   if (booleanFlag(arguments_, 'plan')) {
-    process.stdout.write(`${JSON.stringify({ job, journey }, null, 2)}\n`)
+    process.stdout.write(`${JSON.stringify({ job, journey, conversationId }, null, 2)}\n`)
     return
   }
-  const archives = await execute(job, journey)
+  const archives = await execute(job, journey, sessionTargetForTask(conversationId, taskCase))
   process.stdout.write(`${JSON.stringify({ runs: archives.length, output }, null, 2)}\n`)
 }
 
 async function runCuratedTask(arguments_: Arguments): Promise<void> {
   const taskCase = getDesktopRealTask(requiredFlag(arguments_, 'task'))
   const journey = replayJourney(taskCase)
+  const executorId = executor(arguments_)
   const output = resolve(
     optionalFlag(arguments_, 'output') ??
       join(DesktopRoot, 'artifacts/agent-lab/runs', `${taskCase.id}-${Date.now()}`)
   )
-  const job = jobFor(journey, executor(arguments_), 'curated-real-task', output)
+  const job = jobFor(journey, executorId, 'curated-real-task', output)
+  const conversationId = createAgentLabConversationId(executorId)
   if (booleanFlag(arguments_, 'plan')) {
-    process.stdout.write(`${JSON.stringify({ job, journey, origin: taskCase.origin }, null, 2)}\n`)
+    process.stdout.write(
+      `${JSON.stringify({ job, journey, origin: taskCase.origin, conversationId }, null, 2)}\n`
+    )
     return
   }
-  const archives = await execute(job, journey)
+  const archives = await execute(job, journey, sessionTargetForTask(conversationId, taskCase))
   process.stdout.write(
     `${JSON.stringify({ runs: archives.length, task: taskCase.id, output }, null, 2)}\n`
   )
 }
 
-async function writeBatchLedger(path: string, ledger: BatchLedger): Promise<void> {
+async function writeJson(path: string, value: unknown): Promise<void> {
   await mkdir(dirname(path), { recursive: true })
-  await writeFile(path, `${JSON.stringify(ledger, null, 2)}\n`, 'utf8')
+  const temporaryPath = `${path}.${process.pid}.${randomUUID()}.tmp`
+  try {
+    await writeFile(temporaryPath, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
+    await rename(temporaryPath, path)
+  } finally {
+    await rm(temporaryPath, { force: true }).catch(() => undefined)
+  }
 }
 
-async function readBatchLedger(
-  path: string,
+interface RuntimeDigestInput {
+  readonly root: string
+  readonly paths: readonly string[]
+}
+
+const DesktopRuntimeDigestPaths = Object.freeze([
+  'package.json',
+  'bun.lock',
+  'apps/desktop/src',
+  'packages/ipc/package.json',
+  'packages/ipc/src',
+  'scripts/provider-scripts',
+  '.velaros/provider-scripts',
+  'dev/agent-lab/DesktopExecutionEvidence.ts',
+  'dev/agent-lab/AttemptRecovery.ts',
+  'dev/agent-lab/Driver.ts',
+  'dev/agent-lab/Fixtures.ts',
+  'dev/agent-lab/RealTaskAcceptance.ts',
+  'dev/agent-lab/ReplayJourney.ts',
+  'dev/agent-lab/Runtime.ts',
+  'dev/agent-lab/SessionTopology.ts',
+  'dev/agent-lab/Verifier.ts',
+  'dev/agent-lab/corpus/CorpusRuntime.ts',
+  'dev/agent-lab/corpus/FixtureMaterializer.ts',
+  'dev/agent-lab/tasks',
+])
+
+async function recoverableCampaignSessionTarget(
+  directory: string,
+  folderId: string,
+  taskCase: RealTaskCase,
+  runtimeDigest: string
+): Promise<DesktopAgentLabSessionTarget> {
+  const path = join(directory, 'attempts', `${safeSegment(taskCase.id)}.json`)
+  const identity = {
+    taskId: taskCase.id,
+    taskDigest: taskDigest(taskCase),
+    runtimeDigest,
+  }
+  const existing = await readCampaignAttempt(path)
+  const sameIdentity =
+    existing &&
+    existing.taskId === identity.taskId &&
+    existing.taskDigest === identity.taskDigest &&
+    existing.runtimeDigest === identity.runtimeDigest
+  const generation = sameIdentity
+    ? existing.state === 'interrupted'
+      ? existing.generation + 1
+      : existing.generation
+    : 1
+  return sessionTargetForTask(folderId, taskCase, { path, identity, generation })
+}
+
+async function platformRuntimeDigestPaths(root: string): Promise<readonly string[]> {
+  const packageNames = await readdir(join(root, 'packages'), { withFileTypes: true })
+  return [
+    'package.json',
+    'bun.lock',
+    ...packageNames
+      .filter((entry) => entry.isDirectory())
+      .flatMap((entry) => [
+        join('packages', entry.name, 'package.json'),
+        join('packages', entry.name, 'src'),
+      ]),
+  ]
+}
+
+async function appendRuntimePath(
+  hash: ReturnType<typeof createHash>,
+  root: string,
+  relativePath: string
+): Promise<void> {
+  const absolutePath = join(root, relativePath)
+  const stat = await lstat(absolutePath).catch(() => null)
+  if (!stat) {
+    hash.update(`missing\u0000${relativePath}\u0000`)
+    return
+  }
+  if (stat.isDirectory()) {
+    const entries = (await readdir(absolutePath)).sort()
+    hash.update(`directory\u0000${relativePath}\u0000`)
+    for (const entry of entries) {
+      if (entry === 'dist' || entry === 'node_modules') continue
+      await appendRuntimePath(hash, root, join(relativePath, entry))
+    }
+    return
+  }
+  if (stat.isSymbolicLink()) {
+    hash.update(`symlink\u0000${relativePath}\u0000${await readlink(absolutePath)}\u0000`)
+    return
+  }
+  if (!stat.isFile()) return
+  hash.update(`file\u0000${relativePath}\u0000`)
+  hash.update(await readFile(absolutePath))
+  hash.update('\u0000')
+}
+
+async function runtimeInputDigest(input: RuntimeDigestInput): Promise<string> {
+  const hash = createHash('sha256')
+  for (const path of [...input.paths].sort()) await appendRuntimePath(hash, input.root, path)
+  return hash.digest('hex')
+}
+
+async function currentRuntimeDigest(extra = ''): Promise<string> {
+  const platformRoot = resolve(DesktopRoot, '../VelarOS-Platform')
+  const platformPaths = await platformRuntimeDigestPaths(platformRoot)
+  const [desktop, platform] = await Promise.all([
+    runtimeInputDigest({ root: DesktopRoot, paths: DesktopRuntimeDigestPaths }),
+    runtimeInputDigest({
+      root: platformRoot,
+      paths: platformPaths,
+    }),
+  ])
+  return createHash('sha256').update(JSON.stringify({ desktop, platform, extra })).digest('hex')
+}
+
+function defaultNotebookPath(
   surface: RealTaskCase['surface'],
   executorId: DesktopExecutorId
-): Promise<BatchLedger> {
-  const value = await jsonFile(path).catch(() => null)
-  if (!value) {
-    const now = Date.now()
-    return {
-      schema: 'velaros/agent-lab-batch@1',
-      surface,
-      executorId,
-      createdAt: now,
-      updatedAt: now,
-      entries: {},
-    }
+): string {
+  return join(DesktopRoot, 'artifacts/agent-lab/mistakes', `${surface}-${executorId}.json`)
+}
+
+async function readStandaloneMistakeNotebook(path: string): Promise<MistakeNotebook> {
+  const value = (await jsonFile(path)) as {
+    surface?: RealTaskCase['surface']
+    executorId?: DesktopExecutorId
   }
   if (
-    typeof value !== 'object' ||
-    (value as { schema?: unknown }).schema !== 'velaros/agent-lab-batch@1' ||
-    (value as { surface?: unknown }).surface !== surface ||
-    (value as { executorId?: unknown }).executorId !== executorId
+    (value.surface !== 'system' && value.surface !== 'project' && value.surface !== 'browser') ||
+    !value.executorId ||
+    !DesktopExecutorIds.includes(value.executorId)
   ) {
-    throw new Error(`Batch ledger identity does not match ${surface}/${executorId}: ${path}`)
+    throw new Error(`Invalid mistake notebook: ${path}`)
   }
-  return value as BatchLedger
+  return normalizeMistakeNotebook(value, {
+    surface: value.surface,
+    executorId: value.executorId,
+    now: Date.now(),
+  })
+}
+
+async function readCampaignState(input: {
+  ledgerPath: string
+  notebookPath: string
+  surface: RealTaskCase['surface']
+  executorId: DesktopExecutorId
+  runtimeDigest: string
+  cases?: readonly RealTaskCase[]
+}): Promise<{ ledger: CampaignLedger; notebook: MistakeNotebook }> {
+  const now = Date.now()
+  const savedLedger = (await jsonFile(input.ledgerPath).catch(() => null)) as CampaignLedger | null
+  const savedNotebook = await jsonFile(input.notebookPath).catch(() => null)
+  const state = {
+    ledger:
+      savedLedger ??
+      createCampaignLedger({
+        surface: input.surface,
+        executorId: input.executorId,
+        runtimeDigest: input.runtimeDigest,
+        now,
+      }),
+    notebook: normalizeMistakeNotebook(savedNotebook, {
+      surface: input.surface,
+      executorId: input.executorId,
+      now,
+    }),
+  }
+  assertCampaignIdentity({ ...state, ...input })
+  if (!input.cases) return state
+  const notebook = reconcileMistakeNotebook({
+    notebook: state.notebook,
+    ledger: state.ledger,
+    cases: input.cases,
+    now,
+  })
+  if (notebook !== state.notebook) await writeJson(input.notebookPath, notebook)
+  return { ledger: state.ledger, notebook }
 }
 
 function coverageSummary(
   cases: readonly RealTaskCase[],
-  entries: Readonly<Record<string, BatchEntry>>
+  entries: Readonly<Record<string, CampaignEntry>>
 ) {
   return summarizeRealTaskCoverage(
     cases,
@@ -427,12 +604,16 @@ async function coverage(arguments_: Arguments): Promise<void> {
   if (surface && surface !== 'system' && surface !== 'project' && surface !== 'browser') {
     throw new Error('--surface must be system, project, or browser')
   }
+  const coverageBank = DesktopRealTaskCatalog.filter(
+    (taskCase) => !taskCase.labels.includes('marathon')
+  )
   const cases = surface
-    ? DesktopRealTaskCatalog.filter((taskCase) => taskCase.surface === surface)
-    : DesktopRealTaskCatalog
-  const batchPath = optionalFlag(arguments_, 'batch')
-  const entries = batchPath
-    ? ((await jsonFile(resolve(batchPath))) as { entries?: Record<string, BatchEntry> }).entries ?? {}
+    ? coverageBank.filter((taskCase) => taskCase.surface === surface)
+    : coverageBank
+  const campaignPath = optionalFlag(arguments_, 'campaign')
+  const entries = campaignPath
+    ? (((await jsonFile(resolve(campaignPath))) as { entries?: Record<string, CampaignEntry> })
+        .entries ?? {})
     : {}
   const dimensions = {
     archetypes: [...new Set(cases.map((taskCase) => taskCase.coverage.archetype))].sort(),
@@ -441,89 +622,433 @@ async function coverage(arguments_: Arguments): Promise<void> {
     lifecycles: [...new Set(cases.map((taskCase) => taskCase.coverage.lifecycle))].sort(),
     paths: [...new Set(cases.map((taskCase) => taskCase.coverage.path))].sort(),
     interactions: [...new Set(cases.map((taskCase) => taskCase.coverage.interaction))].sort(),
-    modelRequirements: [...new Set(cases.map((taskCase) => taskCase.coverage.modelRequirement))].sort(),
+    modelRequirements: [
+      ...new Set(cases.map((taskCase) => taskCase.coverage.modelRequirement)),
+    ].sort(),
   }
   process.stdout.write(
     `${JSON.stringify({ cases: cases.length, dimensions, summary: coverageSummary(cases, entries) }, null, 2)}\n`
   )
 }
 
-async function batch(arguments_: Arguments): Promise<void> {
+async function campaign(arguments_: Arguments): Promise<void> {
   const surface = requiredFlag(arguments_, 'surface')
   if (surface !== 'system' && surface !== 'project' && surface !== 'browser') {
     throw new Error('--surface must be system, project, or browser')
   }
   const executorId = executor(arguments_)
+  const runtimeDigest = await currentRuntimeDigest(
+    optionalFlag(arguments_, 'environment-digest') ?? ''
+  )
   const directory = resolve(
     optionalFlag(arguments_, 'resume') ??
       optionalFlag(arguments_, 'output') ??
-      join(DesktopRoot, 'artifacts/agent-lab/batches', `${surface}-${Date.now()}`)
+      join(DesktopRoot, 'artifacts/agent-lab/campaigns', `${surface}-${executorId}`)
   )
-  const ledgerPath = join(directory, 'batch.json')
-  let ledger = await readBatchLedger(ledgerPath, surface, executorId)
-  const cases = DesktopRealTaskCatalog.filter((taskCase) => taskCase.surface === surface)
-  const only = optionalFlag(arguments_, 'only') ?? 'not-pass'
-  if (only !== 'pending' && only !== 'failed' && only !== 'not-pass' && only !== 'all') {
-    throw new Error('--only must be pending, failed, not-pass, or all')
-  }
-  const start = integerFlag(arguments_, 'start', 0)
-  const limit = integerFlag(arguments_, 'limit', cases.length)
-  const selected = cases
-    .filter((taskCase) => {
-      const outcome = ledger.entries[taskCase.id]?.outcome
-      if (only === 'all') return true
-      if (only === 'pending') return !outcome
-      if (only === 'failed') return outcome === 'fail'
-      return outcome !== 'pass'
+  const ledgerPath = join(directory, 'campaign.json')
+  const notebookPath = resolve(
+    optionalFlag(arguments_, 'notebook') ?? defaultNotebookPath(surface, executorId)
+  )
+  const run = async (): Promise<void> => {
+    const cases = DesktopRealTaskCatalog.filter(
+      (taskCase) => taskCase.surface === surface && !taskCase.labels.includes('marathon')
+    )
+    let { ledger, notebook } = await readCampaignState({
+      ledgerPath,
+      notebookPath,
+      surface,
+      executorId,
+      runtimeDigest,
+      cases,
     })
-    .slice(start, start + limit)
-  if (booleanFlag(arguments_, 'plan')) {
-    process.stdout.write(
-      `${JSON.stringify({ surface, executorId, directory, selected: selected.map((taskCase) => taskCase.id) }, null, 2)}\n`
+    const requestedIds = new Set(
+      (optionalFlag(arguments_, 'ids') ?? '')
+        .split(',')
+        .map((value) => value.trim())
+        .filter(Boolean)
     )
-    return
-  }
-  await mkdir(directory, { recursive: true })
-  for (const [index, taskCase] of selected.entries()) {
-    const taskOutput = join(directory, 'runs', `${String(index + start + 1).padStart(3, '0')}-${taskCase.id}`)
-    let outcome: RunArchiveOutcome['outcome'] = 'void'
-    let detail = 'run did not produce an archive'
-    try {
-      const journey = replayJourney(taskCase)
-      const archives = await execute(
-        jobFor(journey, executorId, `${surface}-real-task-batch`, taskOutput),
-        journey
+    const planningCases =
+      requestedIds.size === 0 ? cases : cases.filter((taskCase) => requestedIds.has(taskCase.id))
+    const unknownIds = [...requestedIds].filter(
+      (id) => !planningCases.some((taskCase) => taskCase.id === id)
+    )
+    if (unknownIds.length > 0) {
+      throw new Error(`Unknown ${surface} campaign task ids: ${unknownIds.join(', ')}`)
+    }
+    const limit = integerFlag(arguments_, 'limit', 12)
+    const failureBudget = integerFlag(arguments_, 'failure-budget', 1)
+    const plan = planCampaign({ cases: planningCases, ledger, notebook, limit })
+    const conversationId = createAgentLabConversationId(executorId)
+    if (booleanFlag(arguments_, 'plan')) {
+      process.stdout.write(
+        `${JSON.stringify(
+          {
+            surface,
+            executorId,
+            runtimeDigest,
+            directory,
+            notebookPath,
+            conversationId,
+            selected: plan.selected.map((taskCase) => ({
+              id: taskCase.id,
+              score: plan.scores[taskCase.id],
+            })),
+            reusedTaskIds: plan.reusedTaskIds,
+            duplicateTaskIds: plan.duplicateTaskIds,
+            blockedFailureKeys: plan.blockedFailureKeys,
+          },
+          null,
+          2
+        )}\n`
       )
-      const result = archives[0]
-      if (result) ({ outcome, detail } = classifyRunArchiveOutcome(result))
-    } catch (error) {
-      detail = error instanceof Error ? error.message : String(error)
+      return
     }
-    const previous = ledger.entries[taskCase.id]
-    ledger = {
-      ...ledger,
-      updatedAt: Date.now(),
-      entries: {
-        ...ledger.entries,
-        [taskCase.id]: {
-          taskId: taskCase.id,
-          outcome,
-          attempts: (previous?.attempts ?? 0) + 1,
-          output: taskOutput,
-          detail,
-          updatedAt: Date.now(),
-        },
-      },
+    if (plan.blockedFailureKeys.length > 0) {
+      process.stdout.write(
+        `${JSON.stringify({ status: 'blocked-by-mistakes', notebookPath, failureKeys: plan.blockedFailureKeys }, null, 2)}\n`
+      )
+      process.exitCode = 2
+      return
     }
-    await writeBatchLedger(ledgerPath, ledger)
-    const summary = coverageSummary(cases, ledger.entries)[0]
+    let failuresSeen = 0
+    let executed = 0
+    for (const [index, taskCase] of plan.selected.entries()) {
+      const taskOutput = join(
+        directory,
+        'runs',
+        `${String(index + 1).padStart(3, '0')}-${taskCase.id}`
+      )
+      let outcome: RunArchiveOutcome['outcome'] = 'void'
+      let detail = 'run did not produce an archive'
+      let provider: string | null = null
+      let model: string | null = null
+      try {
+        const journey = replayJourney(taskCase)
+        const archives = await execute(
+          jobFor(journey, executorId, `${surface}-adaptive-campaign`, taskOutput),
+          journey,
+          await recoverableCampaignSessionTarget(directory, conversationId, taskCase, runtimeDigest)
+        )
+        const result = archives[0]
+        if (result) {
+          ;({ outcome, detail } = classifyRunArchiveOutcome(result))
+          provider = result.manifest.executor.provider
+          model = result.manifest.executor.model
+        }
+      } catch (error) {
+        detail = error instanceof Error ? error.message : String(error)
+      }
+      const recorded = recordCampaignResult({
+        ledger,
+        notebook,
+        task: taskCase,
+        outcome,
+        detail,
+        output: taskOutput,
+        provider,
+        model,
+        now: Date.now(),
+      })
+      ledger = recorded.ledger
+      notebook = recorded.notebook
+      executed += 1
+      await Promise.all([writeJson(ledgerPath, ledger), writeJson(notebookPath, notebook)])
+      const summary = coverageSummary(cases, ledger.entries)[0]
+      process.stdout.write(
+        `[${index + 1}/${plan.selected.length}] ${taskCase.id}: ${outcome}; model=${provider ?? 'unknown'}/${model ?? 'unknown'}; verifiedCoverage=${((summary?.verifiedCoverage ?? 0) * 100).toFixed(1)}%${recorded.failureKey ? `; failure=${recorded.failureKey}` : ''}\n`
+      )
+      if (outcome !== 'pass') {
+        failuresSeen += 1
+        if (failuresSeen >= failureBudget) break
+      }
+    }
+    const summary = coverageSummary(cases, ledger.entries)
+    await writeFile(
+      join(directory, 'coverage.json'),
+      `${JSON.stringify(summary, null, 2)}\n`,
+      'utf8'
+    )
     process.stdout.write(
-      `[${index + 1}/${selected.length}] ${taskCase.id}: ${outcome}; verifiedCoverage=${((summary?.verifiedCoverage ?? 0) * 100).toFixed(1)}%\n`
+      `${JSON.stringify(
+        {
+          directory,
+          notebookPath,
+          planned: plan.selected.length,
+          executed,
+          reused: plan.reusedTaskIds.length,
+          failuresSeen,
+          openMistakes: notebook.failures
+            .filter((failure) => failure.state !== 'closed')
+            .map((failure) => failure.key),
+          summary,
+        },
+        null,
+        2
+      )}\n`
     )
   }
-  const summary = coverageSummary(cases, ledger.entries)
-  await writeFile(join(directory, 'coverage.json'), `${JSON.stringify(summary, null, 2)}\n`, 'utf8')
-  process.stdout.write(`${JSON.stringify({ directory, selected: selected.length, summary }, null, 2)}\n`)
+
+  if (booleanFlag(arguments_, 'plan')) return run()
+  const lease = await acquireCampaignStateLease(directory, notebookPath)
+  try {
+    await run()
+  } finally {
+    await lease.release()
+  }
+}
+
+async function mistake(arguments_: Arguments): Promise<void> {
+  const notebookPath = resolve(requiredFlag(arguments_, 'notebook'))
+  const lease = await acquireMistakeNotebookLease(notebookPath)
+  try {
+    const key = requiredFlag(arguments_, 'key')
+    const state = requiredFlag(arguments_, 'state') as FailureResolutionState
+    if (!['diagnosed', 'fixed'].includes(state)) {
+      throw new Error(
+        '--state must be diagnosed or fixed; proving and closed require passing proof tasks'
+      )
+    }
+    const notebook = await readStandaloneMistakeNotebook(notebookPath)
+    const failure = notebook.failures.find((entry) => entry.key === key)
+    if (!failure) throw new Error(`Unknown mistake key: ${key}`)
+    const classification = optionalFlag(arguments_, 'class') as RootCauseClass | undefined
+    if (
+      classification &&
+      ![
+        'environment',
+        'evaluation-design',
+        'prompt',
+        'tool-design',
+        'tool-contract',
+        'parameter-validation',
+        'runtime',
+        'workspace-adapter',
+        'model',
+        'unknown',
+      ].includes(classification)
+    ) {
+      throw new Error('Unknown --class')
+    }
+    const updated = transitionCampaignFailure({
+      failure,
+      state,
+      classification,
+      rootCause: optionalFlag(arguments_, 'root-cause'),
+      fixReference: optionalFlag(arguments_, 'fix-reference'),
+      proofTaskIds: (optionalFlag(arguments_, 'proof') ?? '')
+        .split(',')
+        .map((value) => value.trim())
+        .filter(Boolean),
+    })
+    const next: MistakeNotebook = {
+      ...notebook,
+      updatedAt: Date.now(),
+      failures: notebook.failures.map((entry) => (entry.key === key ? updated : entry)),
+    }
+    await writeJson(notebookPath, next)
+    process.stdout.write(`${JSON.stringify(updated, null, 2)}\n`)
+  } finally {
+    await lease.release()
+  }
+}
+
+async function rebaseCampaign(arguments_: Arguments): Promise<void> {
+  const campaignPath = resolve(requiredFlag(arguments_, 'campaign'))
+  const campaignIdentity = (await jsonFile(campaignPath)) as CampaignLedger
+  if (campaignIdentity.schema !== 'velaros/agent-lab-campaign@2') {
+    throw new Error(`Only campaign@2 ledgers can be rebased: ${campaignPath}`)
+  }
+  const notebookPath = resolve(
+    optionalFlag(arguments_, 'notebook') ??
+      defaultNotebookPath(campaignIdentity.surface, campaignIdentity.executorId)
+  )
+  const lease = await acquireCampaignStateLease(dirname(campaignPath), notebookPath)
+  try {
+    const reason = requiredFlag(arguments_, 'reason')
+    const ledger = (await jsonFile(campaignPath)) as CampaignLedger
+    if (ledger.schema !== 'velaros/agent-lab-campaign@2') {
+      throw new Error(`Only campaign@2 ledgers can be rebased: ${campaignPath}`)
+    }
+    const runtimeDigest = await currentRuntimeDigest(
+      optionalFlag(arguments_, 'environment-digest') ?? ''
+    )
+    const cases = DesktopRealTaskCatalog.filter(
+      (taskCase) => taskCase.surface === ledger.surface && !taskCase.labels.includes('marathon')
+    )
+    const notebook = normalizeMistakeNotebook(await jsonFile(notebookPath).catch(() => null), {
+      surface: ledger.surface,
+      executorId: ledger.executorId,
+      now: Date.now(),
+    })
+    const dropTaskIds = new Set(
+      (optionalFlag(arguments_, 'drop') ?? '')
+        .split(',')
+        .map((value) => value.trim())
+        .filter(Boolean)
+    )
+    const next = rebaseCampaignLedger({
+      ledger,
+      cases,
+      runtimeDigest,
+      reason,
+      dropTaskIds,
+      now: Date.now(),
+    })
+    assertCampaignIdentity({
+      ledger: next,
+      notebook,
+      surface: ledger.surface,
+      executorId: ledger.executorId,
+      runtimeDigest,
+    })
+    const nextNotebook = reconcileMistakeNotebook({
+      notebook,
+      ledger: next,
+      cases,
+      now: Date.now(),
+    })
+    await Promise.all([writeJson(campaignPath, next), writeJson(notebookPath, nextNotebook)])
+    process.stdout.write(
+      `${JSON.stringify(
+        {
+          campaignPath,
+          notebookPath,
+          fromRuntimeDigest: ledger.runtimeDigest,
+          toRuntimeDigest: runtimeDigest,
+          retainedTaskIds: Object.keys(next.entries).sort(),
+          droppedTaskIds: next.rebases?.at(-1)?.droppedTaskIds ?? [],
+          reason,
+        },
+        null,
+        2
+      )}\n`
+    )
+  } finally {
+    await lease.release()
+  }
+}
+
+async function certify(arguments_: Arguments): Promise<void> {
+  const level = requiredFlag(arguments_, 'level')
+  if (level !== 'acceptance' && level !== 'marathon') {
+    throw new Error('--level must be acceptance or marathon')
+  }
+  const executorId = executor(arguments_)
+  const runtimeDigest = await currentRuntimeDigest(
+    optionalFlag(arguments_, 'environment-digest') ?? ''
+  )
+  const directory = resolve(
+    optionalFlag(arguments_, 'output') ??
+      join(DesktopRoot, 'artifacts/agent-lab/certifications', `${level}-${Date.now()}`)
+  )
+  const notebookPath = resolve(
+    optionalFlag(arguments_, 'notebook') ?? defaultNotebookPath('system', executorId)
+  )
+  const lease = await acquireCampaignStateLease(directory, notebookPath)
+  try {
+    const { ledger: initialLedger, notebook: initialNotebook } = await readCampaignState({
+      ledgerPath: join(directory, 'campaign.json'),
+      notebookPath,
+      surface: 'system',
+      executorId,
+      runtimeDigest,
+    })
+    const unresolved = initialNotebook.failures.filter((failure) => failure.state !== 'closed')
+    const tasks = getSystemCertificationTasks(level)
+    if (booleanFlag(arguments_, 'plan')) {
+      process.stdout.write(
+        `${JSON.stringify(
+          {
+            level,
+            executorId,
+            directory,
+            notebookPath,
+            blockedFailureKeys: unresolved.map((failure) => failure.key),
+            tasks: tasks.map((task) => ({
+              id: task.id,
+              modelRequirement: task.coverage.modelRequirement,
+            })),
+          },
+          null,
+          2
+        )}\n`
+      )
+      return
+    }
+    if (unresolved.length > 0) {
+      throw new Error(
+        `Certification requires a cleared mistake notebook: ${unresolved.map((failure) => failure.key).join(', ')}`
+      )
+    }
+    let ledger = initialLedger
+    let notebook = initialNotebook
+    let passed = 0
+    const conversationId = createAgentLabConversationId(executorId)
+    for (const [index, taskCase] of tasks.entries()) {
+      const taskOutput = join(
+        directory,
+        'runs',
+        `${String(index + 1).padStart(2, '0')}-${taskCase.id}`
+      )
+      let outcome: RunArchiveOutcome['outcome'] = 'void'
+      let detail = 'run did not produce an archive'
+      let provider: string | null = null
+      let model: string | null = null
+      try {
+        const journey = replayJourney(taskCase)
+        const archives = await execute(
+          jobFor(journey, executorId, `system-${level}-certification`, taskOutput),
+          journey,
+          await recoverableCampaignSessionTarget(directory, conversationId, taskCase, runtimeDigest)
+        )
+        const result = archives[0]
+        if (result) {
+          ;({ outcome, detail } = classifyRunArchiveOutcome(result))
+          provider = result.manifest.executor.provider
+          model = result.manifest.executor.model
+        }
+      } catch (error) {
+        detail = error instanceof Error ? error.message : String(error)
+      }
+      const recorded = recordCampaignResult({
+        ledger,
+        notebook,
+        task: taskCase,
+        outcome,
+        detail,
+        output: taskOutput,
+        provider,
+        model,
+        now: Date.now(),
+      })
+      ledger = recorded.ledger
+      notebook = recorded.notebook
+      await Promise.all([
+        writeJson(join(directory, 'campaign.json'), ledger),
+        writeJson(notebookPath, notebook),
+      ])
+      process.stdout.write(
+        `[${index + 1}/${tasks.length}] ${taskCase.id}: ${outcome}; model=${provider ?? 'unknown'}/${model ?? 'unknown'}\n`
+      )
+      if (outcome !== 'pass') break
+      passed += 1
+    }
+    const result = {
+      schema: 'velaros/agent-lab-certification@1',
+      level,
+      required: tasks.length,
+      passed,
+      outcome: passed === tasks.length ? 'pass' : 'fail',
+      runtimeDigest,
+      directory,
+      notebookPath,
+    }
+    await writeJson(join(directory, 'certification.json'), result)
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
+    if (result.outcome !== 'pass') process.exitCode = 1
+  } finally {
+    await lease.release()
+  }
 }
 
 async function clean(arguments_: Arguments): Promise<void> {
@@ -558,8 +1083,11 @@ Commands:
   promote  --record FILE --acceptance FILE --case-id ID --source-path DIR --reference REF --capability ID --objective TEXT [--prompt-file FILE]
   run      --task ID [--executor velar-internal|codex|claude-code] [--plan] [--output DIR]
   replay   --case FILE [--executor velar-internal|codex|claude-code] [--plan] [--output DIR]
-  batch    --surface system|project|browser [--executor ...] [--resume DIR] [--only pending|failed|not-pass|all] [--start N] [--limit N] [--plan]
-  coverage [--surface system|project|browser] [--batch DIR/batch.json]
+  campaign --surface system|project|browser [--executor ...] [--resume DIR] [--ids task-a,task-b] [--limit N] [--failure-budget N] [--notebook FILE] [--plan]
+  rebase-campaign --campaign FILE --reason TEXT [--drop task-a,task-b] [--notebook FILE]
+  mistake  --notebook FILE --key KEY --state diagnosed|fixed [--class CLASS] [--root-cause TEXT] [--fix-reference REF] [--proof task-a,task-b]
+  certify  --level acceptance|marathon [--executor ...] [--notebook FILE] [--plan] [--output DIR]
+  coverage [--surface system|project|browser] [--campaign DIR/campaign.json]
   probe    [--executor ...] [--plan] [--output DIR]  仅诊断驱动链，不是产品回归门
   list
   clean    [--ids a,b] [--apply]
@@ -580,7 +1108,10 @@ async function main(): Promise<void> {
   if (arguments_.command === 'promote') return promote(arguments_)
   if (arguments_.command === 'run') return runCuratedTask(arguments_)
   if (arguments_.command === 'replay') return replay(arguments_)
-  if (arguments_.command === 'batch') return batch(arguments_)
+  if (arguments_.command === 'campaign') return campaign(arguments_)
+  if (arguments_.command === 'rebase-campaign') return rebaseCampaign(arguments_)
+  if (arguments_.command === 'mistake') return mistake(arguments_)
+  if (arguments_.command === 'certify') return certify(arguments_)
   if (arguments_.command === 'coverage') return coverage(arguments_)
   if (arguments_.command === 'probe') return probe(arguments_)
   if (arguments_.command === 'clean') return clean(arguments_)

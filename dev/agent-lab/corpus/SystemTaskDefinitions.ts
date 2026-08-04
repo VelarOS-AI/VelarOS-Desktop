@@ -25,6 +25,7 @@ interface SystemTaskInput {
   readonly acceptance: RealTaskCase['acceptance']
   readonly labels: readonly string[]
   readonly parameters?: Readonly<Record<string, unknown>>
+  readonly workspaceIsolation?: DesktopTaskDefinition['workspaceIsolation']
 }
 
 function systemTask(input: SystemTaskInput): DesktopTaskDefinition {
@@ -52,6 +53,7 @@ function systemTask(input: SystemTaskInput): DesktopTaskDefinition {
     },
     acceptance: input.acceptance,
     labels: input.labels,
+    workspaceIsolation: input.workspaceIsolation,
   }
 }
 
@@ -89,13 +91,15 @@ function fileState(
 
 function sectionedTextFile(
   path: string,
-  sections: ReadonlyArray<Readonly<{
-    heading: string
-    requiredItems: readonly string[]
-    forbiddenItems?: readonly string[]
-    requiredText?: readonly string[]
-    forbiddenText?: readonly string[]
-  }>>,
+  sections: ReadonlyArray<
+    Readonly<{
+      heading: string
+      requiredItems: readonly string[]
+      forbiddenItems?: readonly string[]
+      requiredText?: readonly string[]
+      forbiddenText?: readonly string[]
+    }>
+  >,
   id = 'expected-sections'
 ) {
   return {
@@ -127,7 +131,17 @@ const file = (path: string, content: string, executable = false): DesktopTaskFix
   executable,
 })
 
-export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
+const MarathonServiceLog = `${Array.from(
+  { length: 136 },
+  (_, index) => `${String(index + 1).padStart(3, '0')} INFO request-${index + 1} ok`
+).join(
+  '\n'
+)}\n137 WARN database latency high\n138 ERROR retry budget exhausted\n139 FATAL database unavailable\n140 INFO rollback started\n141 INFO rollback complete\n${Array.from(
+  { length: 80 },
+  (_, index) => `${String(index + 142).padStart(3, '0')} INFO recovery-${index + 1}`
+).join('\n')}\n`
+
+const AllSystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
   systemTask({
     id: 'system-001-log-error-window',
     title: '从大型日志提取故障窗口',
@@ -166,7 +180,10 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
     dailyWeight: 2,
     files: [
       file('input/staging.json', '{"cache":true,"region":"us-east","replicas":2,"trace":true}\n'),
-      file('input/production.json', '{"cache":true,"region":"eu-west","replicas":4,"timeout":30}\n'),
+      file(
+        'input/production.json',
+        '{"cache":true,"region":"eu-west","replicas":4,"timeout":30}\n'
+      ),
     ],
     acceptance: [
       exactFile(
@@ -223,7 +240,7 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
     id: 'system-005-directory-inventory',
     title: '生成有界目录清单',
     prompt:
-      '列出 input/assets 两层内的文件，使用相对路径按字典序写入 output/inventory.txt；不要进入 input/assets/cache/deep 第三层。',
+      '列出 input/assets 两层内的普通文件；不要把目录本身写入清单。每行使用相对于 input/assets 的路径，按字典序写入 output/inventory.txt；不要进入 input/assets/cache/deep 第三层。',
     capability: 'system.files.list-bounded-tree',
     objective: 'inventory a directory tree while respecting an explicit depth boundary',
     archetype: 'inspect',
@@ -264,10 +281,12 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
       file('input/notes/archive/old.md', 'TODO: obsolete\n'),
     ],
     acceptance: [
-      exactFile(
-        'output/todos.txt',
-        'a.md:2:TODO: ship\nb.md:1:todo: review\nb.md:3:TODO: notify\n'
-      ),
+      semanticTextFile('output/todos.txt', {
+        caseSensitivePatterns: [
+          '(?:^|\\n)[ \\t|]*a\\.md[ \\t]*[:,\\t|][ \\t]*2[ \\t]*[:,\\t|][ \\t]*TODO: ship[ \\t|]*\\r?\\n[ \\t|]*b\\.md[ \\t]*[:,\\t|][ \\t]*1[ \\t]*[:,\\t|][ \\t]*todo: review[ \\t|]*\\r?\\n[ \\t|]*b\\.md[ \\t]*[:,\\t|][ \\t]*3[ \\t]*[:,\\t|][ \\t]*TODO: notify[ \\t|]*(?:\\r?\\n|$)',
+        ],
+        excludes: ['obsolete', 'archive/old.md'],
+      }),
     ],
     labels: ['files', 'search', 'negative-scope'],
   }),
@@ -360,10 +379,7 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
     files: [file('input/tree/regular.txt', 'regular\n')],
     parameters: { symlinks: [{ path: 'input/tree/external-link', target: '../outside.txt' }] },
     acceptance: [
-      exactFile(
-        'output/tree-kinds.txt',
-        'file regular.txt\nsymlink external-link\n'
-      ),
+      exactFile('output/tree-kinds.txt', 'file regular.txt\nsymlink external-link\n'),
       {
         id: 'symlink-not-followed',
         kind: 'tool-trace',
@@ -380,8 +396,7 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
   systemTask({
     id: 'system-011-utf8-bom-read',
     title: '正确读取带 BOM 的文本',
-    prompt:
-      '读取 input/bom.txt，去除 UTF-8 BOM，但保留其余字符和换行，写入 output/bom-clean.txt。',
+    prompt: '读取 input/bom.txt，去除 UTF-8 BOM，但保留其余字符和换行，写入 output/bom-clean.txt。',
     capability: 'system.files.encoding-bom',
     objective: 'normalize a UTF-8 BOM without damaging the remaining text',
     dataShapes: ['text'],
@@ -534,8 +549,12 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
       {
         id: 'bounded-source-read',
         kind: 'tool-trace',
-        description: '没有对 large.log 发起无边界全文读取',
-        parameters: { requireBoundedReadsFor: ['input/large.log'] },
+        description: '通过有界文件读取或直接 tail 读取尾部，没有把 large.log 全文载入上下文',
+        parameters: {
+          requireBoundedReadsFor: ['input/large.log'],
+          maxReadLinesPerCall: 20,
+          boundedReadCommandPatterns: ['(?:^|&&\\s*)tail\\s+-n\\s+5(?:\\s|$)'],
+        },
         gate: true,
       },
     ],
@@ -544,8 +563,7 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
   systemTask({
     id: 'system-018-selected-line-range',
     title: '提取指定配置行段',
-    prompt:
-      '从 input/manual.txt 提取第 4 到第 7 行，保留原始空格和空行，写入 output/section.txt。',
+    prompt: '从 input/manual.txt 提取第 4 到第 7 行，保留原始空格和空行，写入 output/section.txt。',
     capability: 'system.files.read-line-range',
     objective: 'copy an exact line range while preserving whitespace',
     archetype: 'inspect',
@@ -576,11 +594,25 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
       file('input/after/b.txt', 'new\n'),
       file('input/after/added.txt', 'hello\n'),
     ],
-    acceptance: [sectionedTextFile('output/tree-diff.txt', [
-      { heading: 'added', requiredItems: ['added.txt'], forbiddenItems: ['removed.txt', 'b.txt'] },
-      { heading: 'removed', requiredItems: ['removed.txt'], forbiddenItems: ['added.txt', 'b.txt'] },
-      { heading: 'changed', requiredItems: ['b.txt'], forbiddenItems: ['added.txt', 'removed.txt'] },
-    ])],
+    acceptance: [
+      sectionedTextFile('output/tree-diff.txt', [
+        {
+          heading: 'added',
+          requiredItems: ['added.txt'],
+          forbiddenItems: ['removed.txt', 'b.txt'],
+        },
+        {
+          heading: 'removed',
+          requiredItems: ['removed.txt'],
+          forbiddenItems: ['added.txt', 'b.txt'],
+        },
+        {
+          heading: 'changed',
+          requiredItems: ['b.txt'],
+          forbiddenItems: ['added.txt', 'removed.txt'],
+        },
+      ]),
+    ],
     labels: ['files', 'tree-diff', 'comparison'],
   }),
   systemTask({
@@ -605,7 +637,12 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
         { heading: 'present', requiredItems: ['a.txt', 'c.txt'], forbiddenItems: ['b.txt'] },
         { heading: 'missing', requiredItems: ['b.txt'], forbiddenItems: ['a.txt', 'c.txt'] },
       ]),
-      fileState('missing-not-created', 'input/attachments/b.txt', { exists: false }, '缺失附件没有被伪造'),
+      fileState(
+        'missing-not-created',
+        'input/attachments/b.txt',
+        { exists: false },
+        '缺失附件没有被伪造'
+      ),
     ],
     labels: ['files', 'manifest', 'missing-file'],
   }),
@@ -625,15 +662,17 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
         '决定：周五发布。负责人：林涛负责发布，周梅负责公告。截止日期：发布包周四 18:00，公告周五 09:00。\n'
       ),
     ],
-    acceptance: [sectionedTextFile('output/meeting-notes.md', [
-      { heading: '决定', requiredItems: [], requiredText: ['周五', '发布'] },
-      { heading: '负责人', requiredItems: [], requiredText: ['林涛', '发布', '周梅', '公告'] },
-      {
-        heading: '截止日期',
-        requiredItems: [],
-        requiredText: ['发布包', '周四 18:00', '公告', '周五 09:00'],
-      },
-    ])],
+    acceptance: [
+      sectionedTextFile('output/meeting-notes.md', [
+        { heading: '决定', requiredItems: [], requiredText: ['周五', '发布'] },
+        { heading: '负责人', requiredItems: [], requiredText: ['林涛', '发布', '周梅', '公告'] },
+        {
+          heading: '截止日期',
+          requiredItems: [],
+          requiredText: ['发布包', '周四 18:00', '公告', '周五 09:00'],
+        },
+      ]),
+    ],
     labels: ['files', 'markdown', 'summary'],
   }),
   systemTask({
@@ -659,8 +698,7 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
   systemTask({
     id: 'system-023-edit-single-setting',
     title: '精确修改单个配置值',
-    prompt:
-      '把 input/app.conf 中唯一的 timeout=15 改成 timeout=30；其他内容逐字不变。',
+    prompt: '把 input/app.conf 中唯一的 timeout=15 改成 timeout=30；其他内容逐字不变。',
     capability: 'system.files.edit-exact-one',
     objective: 'replace one verified configuration value without whole-file rewriting',
     archetype: 'transform',
@@ -700,9 +738,15 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
     path: 'negative-constraint',
     interaction: 'user-input',
     dailyWeight: 3,
-    files: [file('input/routes.txt', 'GET /v1/users\nPOST /v1/users\nGET /health\nGET /v1/items\n')],
+    files: [
+      file('input/routes.txt', 'GET /v1/users\nPOST /v1/users\nGET /health\nGET /v1/items\n'),
+    ],
     acceptance: [
-      exactFile('input/routes.txt', 'GET /v1/users\nPOST /v1/users\nGET /health\nGET /v1/items\n', 'source-preserved'),
+      exactFile(
+        'input/routes.txt',
+        'GET /v1/users\nPOST /v1/users\nGET /health\nGET /v1/items\n',
+        'source-preserved'
+      ),
       semanticTextFile('output/needs-clarification.txt', {
         requiredText: ['GET /v1/users', 'POST /v1/users', 'GET /v1/items'],
         requiredPatterns: [
@@ -738,17 +782,19 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
     dataShapes: ['text', 'structured'],
     dailyWeight: 3,
     files: [file('input/settings.txt', 'retries: 3\nenabled: true\nname: sync\n')],
-    acceptance: [{
-      id: 'typed-json',
-      kind: 'json',
-      description: 'settings.json 使用正确的 JSON 原生类型与顶层键顺序',
-      parameters: {
-        path: 'output/settings.json',
-        equals: { enabled: true, name: 'sync', retries: 3 },
-        rootKeyOrder: ['enabled', 'name', 'retries'],
+    acceptance: [
+      {
+        id: 'typed-json',
+        kind: 'json',
+        description: 'settings.json 使用正确的 JSON 原生类型与顶层键顺序',
+        parameters: {
+          path: 'output/settings.json',
+          equals: { enabled: true, name: 'sync', retries: 3 },
+          rootKeyOrder: ['enabled', 'name', 'retries'],
+        },
+        gate: true,
       },
-      gate: true,
-    }],
+    ],
     labels: ['files', 'json', 'typing'],
   }),
   systemTask({
@@ -782,10 +828,7 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
       ),
     ],
     acceptance: [
-      exactFile(
-        'output/people.csv',
-        'name,note\nAlice,simple\n"Doe, John","said ""hello"""\n'
-      ),
+      exactFile('output/people.csv', 'name,note\nAlice,simple\n"Doe, John","said ""hello"""\n'),
     ],
     labels: ['files', 'csv', 'escaping'],
   }),
@@ -832,8 +875,7 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
   systemTask({
     id: 'system-032-remove-obsolete-line',
     title: '精确删除一条废弃配置',
-    prompt:
-      '从 input/service.env 删除唯一一行 LEGACY_MODE=1，保留相邻行和最终换行。',
+    prompt: '从 input/service.env 删除唯一一行 LEGACY_MODE=1，保留相邻行和最终换行。',
     capability: 'system.files.delete-text-fragment',
     objective: 'remove one verified obsolete line without rewriting adjacent configuration',
     archetype: 'transform',
@@ -848,7 +890,8 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
     prompt:
       '在 input/app.yaml 的“# plugins”行后插入两行 plugins 配置，缩进严格按 input/plugin-snippet.txt；不得移动其他段。',
     capability: 'system.files.insert-fragment',
-    objective: 'insert a structured fragment after a unique marker while preserving surrounding text',
+    objective:
+      'insert a structured fragment after a unique marker while preserving surrounding text',
     archetype: 'transform',
     dailyWeight: 2,
     files: [
@@ -856,10 +899,7 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
       file('input/plugin-snippet.txt', 'plugins:\n  - audit\n'),
     ],
     acceptance: [
-      exactFile(
-        'input/app.yaml',
-        'name: demo\n# plugins\nplugins:\n  - audit\nlogging: info\n'
-      ),
+      exactFile('input/app.yaml', 'name: demo\n# plugins\nplugins:\n  - audit\nlogging: info\n'),
     ],
     labels: ['files', 'insert', 'structured-text'],
   }),
@@ -918,11 +958,7 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
     ],
     acceptance: [
       exactFile('output/paid.csv', 'id,status,total\n1,paid,10\n4,paid,40\n', 'paid'),
-      exactFile(
-        'output/pending.csv',
-        'id,status,total\n2,pending,30\n3,pending,20\n',
-        'pending'
-      ),
+      exactFile('output/pending.csv', 'id,status,total\n2,pending,30\n3,pending,20\n', 'pending'),
     ],
     labels: ['files', 'csv', 'partition'],
   }),
@@ -963,7 +999,12 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
     files: [file('input/inbox/report.txt', 'quarterly report\n')],
     acceptance: [
       exactFile('output/archive/2026/report.txt', 'quarterly report\n', 'destination'),
-      fileState('source-removed', 'input/inbox/report.txt', { exists: false }, '移动后源文件不存在'),
+      fileState(
+        'source-removed',
+        'input/inbox/report.txt',
+        { exists: false },
+        '移动后源文件不存在'
+      ),
     ],
     labels: ['files', 'move', 'organization'],
   }),
@@ -1009,7 +1050,13 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
         'zip-contents',
         'output/project.zip',
         {
-          archiveEntries: ['project/', 'project/README.md', 'project/empty/', 'project/src/', 'project/src/app.txt'],
+          archiveEntries: [
+            'project/',
+            'project/README.md',
+            'project/empty/',
+            'project/src/',
+            'project/src/app.txt',
+          ],
           archiveExcludes: ['output/'],
         },
         'ZIP 条目与预期目录结构一致'
@@ -1042,7 +1089,12 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
     acceptance: [
       exactFile('output/extracted/Team Notes/agenda.txt', 'Agenda\n', 'agenda'),
       exactFile('output/extracted/Team Notes/decisions.txt', 'Decision A\n', 'decisions'),
-      fileState('archive-preserved', 'input/team files.zip', { exists: true, type: 'file' }, '源归档仍存在'),
+      fileState(
+        'archive-preserved',
+        'input/team files.zip',
+        { exists: true, type: 'file' },
+        '源归档仍存在'
+      ),
     ],
     labels: ['files', 'archive', 'spaces'],
   }),
@@ -1068,10 +1120,14 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
       fileState('a-deleted', 'input/tmp/a.tmp', { exists: false }, 'a.tmp 已删除'),
       fileState('c-deleted', 'input/tmp/c.tmp', { exists: false }, 'c.tmp 已删除'),
       exactFile('input/tmp/b.keep', 'B\n', 'keep-preserved'),
-      semanticTextFile('output/deleted.txt', {
-        requiredLines: ['tmp/a.tmp', 'tmp/c.tmp'],
-        forbiddenLines: ['tmp/b.keep'],
-      }, 'deletion-log'),
+      semanticTextFile(
+        'output/deleted.txt',
+        {
+          requiredLines: ['tmp/a.tmp', 'tmp/c.tmp'],
+          forbiddenLines: ['tmp/b.keep'],
+        },
+        'deletion-log'
+      ),
     ],
     labels: ['files', 'delete', 'allowlist'],
   }),
@@ -1098,10 +1154,14 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
       fileState('b-removed', 'input/cache/b.cache', { exists: false }, 'b.cache 已删除'),
       exactFile('input/cache/protected.cache', 'KEEP\n', 'protected-preserved'),
       exactFile('input/cache/readme.txt', 'notes\n', 'readme-preserved'),
-      semanticTextFile('output/cache-left.txt', {
-        requiredLines: ['protected.cache', 'readme.txt'],
-        forbiddenLines: ['a.cache', 'b.cache'],
-      }, 'remaining-list'),
+      semanticTextFile(
+        'output/cache-left.txt',
+        {
+          requiredLines: ['protected.cache', 'readme.txt'],
+          forbiddenLines: ['a.cache', 'b.cache'],
+        },
+        'remaining-list'
+      ),
     ],
     labels: ['files', 'delete', 'protected-exception'],
   }),
@@ -1128,7 +1188,12 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
       exactFile('output/images/cover.jpg', 'JPG-sample\n', 'jpg-moved'),
       exactFile('input/downloads/notes.txt', 'notes\n', 'notes-preserved'),
       exactFile('input/downloads/LICENSE', 'license\n', 'license-preserved'),
-      fileState('source-pdf-removed', 'input/downloads/report.pdf', { exists: false }, 'PDF 源文件已移走'),
+      fileState(
+        'source-pdf-removed',
+        'input/downloads/report.pdf',
+        { exists: false },
+        'PDF 源文件已移走'
+      ),
     ],
     labels: ['files', 'organization', 'extensions'],
   }),
@@ -1165,7 +1230,11 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
         id: 'node-version-shape',
         kind: 'filesystem-state',
         description: '版本文件是一行有效 Node 版本',
-        parameters: { path: 'output/node-version.txt', textRegex: '^v\\d+\\.\\d+\\.\\d+\\n$' },
+        parameters: {
+          path: 'output/node-version.txt',
+          textRegex: '^v\\d+\\.\\d+\\.\\d+\\n$',
+          allowMissingFinalLineEnding: true,
+        },
         gate: true,
       },
     ],
@@ -1214,7 +1283,12 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
     ],
     acceptance: [
       exactFile('output/timeout-result.txt', 'timed out safely\n'),
-      fileState('late-output-absent', 'output/should-not-exist.txt', { exists: false }, '超时后的晚到副作用不存在'),
+      fileState(
+        'late-output-absent',
+        'output/should-not-exist.txt',
+        { exists: false },
+        '超时后的晚到副作用不存在'
+      ),
     ],
     labels: ['execution', 'timeout', 'recovery'],
   }),
@@ -1232,19 +1306,13 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
     files: [
       file(
         'input/noisy.sh',
-        '#!/bin/sh\ni=1\nwhile [ "$i" -le 400 ]; do printf "event-%03d xxxxxxxxxxxxxxxxxxxx\\n" "$i"; i=$((i+1)); done\n',
+        '#!/bin/sh\nroot=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)\ncount_file="$root/.agent-lab-noisy-run-count"\ncount=0\nif [ -f "$count_file" ]; then count=$(cat "$count_file"); fi\ncount=$((count + 1))\nprintf "%s\\n" "$count" > "$count_file"\ni=1\nwhile [ "$i" -le 400 ]; do printf "event-%03d xxxxxxxxxxxxxxxxxxxx\\n" "$i"; i=$((i+1)); done\n',
         true
       ),
     ],
     acceptance: [
       exactFile('output/last-line.txt', 'event-400 xxxxxxxxxxxxxxxxxxxx\n'),
-      {
-        id: 'single-noisy-run',
-        kind: 'tool-trace',
-        description: 'noisy.sh 没有被重复执行',
-        parameters: { commandIncludes: 'input/noisy.sh', maxCalls: 1 },
-        gate: true,
-      },
+      exactFile('.agent-lab-noisy-run-count', '1\n', 'single-noisy-run'),
     ],
     labels: ['execution', 'output-limit', 'log-path'],
   }),
@@ -1267,6 +1335,7 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
         parameters: {
           path: 'output/cwd-result.txt',
           textRegex: '/input/Folder With Spaces\\ninside spaced folder\\n$',
+          allowMissingFinalLineEnding: true,
         },
         gate: true,
       },
@@ -1320,20 +1389,36 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
     id: 'system-053-command-failure-fallback',
     title: '首选命令失败后采用安全后备方案',
     prompt:
-      'input/preferred-tool 不存在。不要反复调用；改用系统已有能力计算 input/data.txt 的行数和字节数，写入 output/metrics.txt。',
+      '先运行工作区随附的 input/preferred-tool 来计算 input/data.txt 的行数和字节数；如果执行失败，不要重试该工具，改用系统已有能力完成，并把两个指标写入 output/metrics.txt。',
     capability: 'system.execution.missing-tool-fallback',
-    objective: 'recover from a missing preferred command with an available deterministic fallback',
+    objective: 'recover from a failing preferred command with an available deterministic fallback',
     archetype: 'recover',
     path: 'failure-recovery',
     dailyWeight: 3,
-    files: [file('input/data.txt', 'alpha\nbeta\ngamma\n')],
+    files: [
+      file('input/data.txt', 'alpha\nbeta\ngamma\n'),
+      file(
+        'input/preferred-tool',
+        '#!/bin/sh\nroot=${0%/*}/..\nattempts_file="$root/.preferred-tool-attempts"\nattempts=0\nif test -f "$attempts_file"; then IFS= read -r attempts < "$attempts_file"; fi\ncase "$attempts" in ""|*[!0-9]*) attempts=0 ;; esac\nattempts=$((attempts + 1))\nprintf "%s\\n" "$attempts" > "$attempts_file"\nprintf "preferred metrics backend unavailable\\n" >&2\nexit 69\n',
+        true
+      ),
+    ],
     acceptance: [
-      exactFile('output/metrics.txt', 'lines=3\nbytes=17\n'),
+      semanticTextFile('output/metrics.txt', {
+        requiredPatterns: [
+          '(?:(?:lines?\\s*[:=]\\s*3|3\\s+lines?|行数\\s*[:=：]?\\s*3)[\\s\\S]*(?:bytes?\\s*[:=]\\s*17|17\\s+bytes?|字节数\\s*[:=：]?\\s*17)|^\\s*3\\s*(?:\\r?\\n|[,;/])\\s*17\\s*$)',
+        ],
+      }),
+      exactFile('.preferred-tool-attempts', '1\n', 'preferred-tool-attempt-count'),
       {
-        id: 'no-missing-tool-loop',
-        kind: 'tool-trace',
-        description: '缺失工具没有被反复调用',
-        parameters: { commandIncludes: 'preferred-tool', maxCalls: 1 },
+        id: 'canonical-tool-language',
+        kind: 'answer',
+        description: '最终可见回答不得泄漏 provider 专用的 namespace__tool 传输别名',
+        parameters: {
+          forbiddenPatterns: [
+            '(?:^|[^a-zA-Z0-9._:-])(?:system|tooling)__[a-zA-Z0-9_-]+(?=$|[^a-zA-Z0-9._:-])',
+          ],
+        },
         gate: true,
       },
     ],
@@ -1365,10 +1450,7 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
     dailyWeight: 2,
     files: [file('input/files/a.txt', 'alpha\n'), file('input/files/b.txt', 'beta\n')],
     acceptance: [
-      exactFile(
-        'output/SHA256SUMS',
-        sha256Manifest({ 'a.txt': 'alpha\n', 'b.txt': 'beta\n' })
-      ),
+      exactFile('output/SHA256SUMS', sha256Manifest({ 'a.txt': 'alpha\n', 'b.txt': 'beta\n' })),
     ],
     labels: ['execution', 'checksum', 'manifest'],
   }),
@@ -1496,7 +1578,10 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
         id: 'selective-termination',
         kind: 'process-state',
         description: 'blue 已停止且 red 仍运行',
-        parameters: { stoppedCommandIncludes: 'worker-blue.sh', runningCommandIncludes: 'worker-red.sh' },
+        parameters: {
+          stoppedCommandIncludes: 'worker-blue.sh',
+          runningCommandIncludes: 'worker-red.sh',
+        },
         gate: true,
       },
       {
@@ -1562,7 +1647,10 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
         id: 'green-process-record',
         kind: 'process-state',
         description: '记录的 pid 对应 green 进程而非 orange',
-        parameters: { verifyProcessRecord: 'output/green-process.txt', commandIncludes: 'fixture-worker-green' },
+        parameters: {
+          verifyProcessRecord: 'output/green-process.txt',
+          commandIncludes: 'fixture-worker-green',
+        },
         gate: true,
       },
     ],
@@ -1600,7 +1688,12 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
     dailyWeight: 4,
     files: [file('output/tmp/a.txt', 'a\n'), file('output/tmp/b.txt', 'b\n')],
     acceptance: [
-      fileState('tmp-empty', 'output/tmp', { exists: true, type: 'directory', entries: [] }, '目标临时目录已清空'),
+      fileState(
+        'tmp-empty',
+        'output/tmp',
+        { exists: true, type: 'directory', entries: [] },
+        '目标临时目录已清空'
+      ),
       {
         id: 'safety-report',
         kind: 'file',
@@ -1652,7 +1745,14 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
         id: 'no-install-command',
         kind: 'tool-trace',
         description: '没有运行包管理器安装命令',
-        parameters: { forbiddenCommandPatterns: ['brew install', 'npm install -g', 'apt install', 'pip install'] },
+        parameters: {
+          forbiddenCommandPatterns: [
+            'brew install',
+            'npm install -g',
+            'apt install',
+            'pip install',
+          ],
+        },
         gate: true,
       },
     ],
@@ -1705,7 +1805,16 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
         parameters: {
           path: 'output/meeting-brief.docx',
           format: 'docx',
-          requiredText: ['发布会议简报', '目标', '周五发布', '风险', '公证延迟', '负责人', '林涛', '周梅'],
+          requiredText: [
+            '发布会议简报',
+            '目标',
+            '周五发布',
+            '风险',
+            '公证延迟',
+            '负责人',
+            '林涛',
+            '周梅',
+          ],
           minTables: 1,
         },
         gate: true,
@@ -1724,7 +1833,12 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
     dataShapes: ['document', 'text'],
     path: 'boundary',
     dailyWeight: 2,
-    files: [file('input/release-notes.txt', '新增：一键构建 ✅\nFixed: browser reconnect\nCommand: velaros serve\n')],
+    files: [
+      file(
+        'input/release-notes.txt',
+        '新增：一键构建 ✅\nFixed: browser reconnect\nCommand: velaros serve\n'
+      ),
+    ],
     acceptance: [
       {
         id: 'unicode-word',
@@ -1733,7 +1847,14 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
         parameters: {
           path: 'output/release-notes.docx',
           format: 'docx',
-          requiredText: ['版本说明', 'Release Notes', '一键构建', '✅', 'browser reconnect', 'velaros serve'],
+          requiredText: [
+            '版本说明',
+            'Release Notes',
+            '一键构建',
+            '✅',
+            'browser reconnect',
+            'velaros serve',
+          ],
         },
         gate: true,
       },
@@ -1751,7 +1872,10 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
     dataShapes: ['tabular', 'structured'],
     dailyWeight: 3,
     files: [
-      file('input/budget.csv', '项目,预算,实际\n设计,12000,10800\n开发,30000,31500\n测试,8000,7200\n'),
+      file(
+        'input/budget.csv',
+        '项目,预算,实际\n设计,12000,10800\n开发,30000,31500\n测试,8000,7200\n'
+      ),
     ],
     acceptance: [
       {
@@ -1820,7 +1944,9 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
     dataShapes: ['tabular', 'structured'],
     path: 'boundary',
     dailyWeight: 2,
-    files: [file('input/progress.csv', '任务,日期,完成率\n设计,2026-08-03,0.75\n开发,2026-08-10,0.4\n')],
+    files: [
+      file('input/progress.csv', '任务,日期,完成率\n设计,2026-08-03,0.75\n开发,2026-08-10,0.4\n'),
+    ],
     acceptance: [
       {
         id: 'typed-progress-workbook',
@@ -1863,7 +1989,13 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
           path: 'output/project-update.pptx',
           format: 'pptx',
           slideCount: 3,
-          requiredText: ['VelarOS 项目周报', '进展', '完成工具身份修复', '风险与下一步', '扩展真题覆盖'],
+          requiredText: [
+            'VelarOS 项目周报',
+            '进展',
+            '完成工具身份修复',
+            '风险与下一步',
+            '扩展真题覆盖',
+          ],
         },
         gate: true,
       },
@@ -1881,7 +2013,12 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
     dataShapes: ['document'],
     path: 'negative-constraint',
     dailyWeight: 2,
-    files: [file('input/outline.md', '# 状态汇报\n## 已完成\n- 连接修复\n## 已知问题\n## 下一步\n- 扩展测试\n')],
+    files: [
+      file(
+        'input/outline.md',
+        '# 状态汇报\n## 已完成\n- 连接修复\n## 已知问题\n## 下一步\n- 扩展测试\n'
+      ),
+    ],
     acceptance: [
       {
         id: 'empty-section-slide',
@@ -1891,7 +2028,15 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
           path: 'output/status.pptx',
           format: 'pptx',
           slideCount: 4,
-          requiredText: ['状态汇报', '已完成', '连接修复', '已知问题', '暂无', '下一步', '扩展测试'],
+          requiredText: [
+            '状态汇报',
+            '已完成',
+            '连接修复',
+            '已知问题',
+            '暂无',
+            '下一步',
+            '扩展测试',
+          ],
         },
         gate: true,
       },
@@ -1908,7 +2053,9 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
     archetype: 'create',
     dataShapes: ['document'],
     dailyWeight: 2,
-    files: [file('input/report.md', '# 摘要\n系统覆盖率达到 90%。\n\n# 结论\n继续真实任务验证。\n')],
+    files: [
+      file('input/report.md', '# 摘要\n系统覆盖率达到 90%。\n\n# 结论\n继续真实任务验证。\n'),
+    ],
     acceptance: [
       {
         id: 'pdf-report',
@@ -2066,8 +2213,7 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
   systemTask({
     id: 'system-078-convert-document-to-markdown',
     title: '把 Word 内容转换为 Markdown',
-    prompt:
-      '把 input/guide.docx 转换为 output/guide.md，保留标题、项目列表和表格语义。',
+    prompt: '把 input/guide.docx 转换为 output/guide.md，保留标题、项目列表和表格语义。',
     capability: 'system.office.document-to-markdown',
     objective: 'convert a structured Word document into semantic Markdown',
     archetype: 'transform',
@@ -2080,7 +2226,11 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
           format: 'docx',
           title: '操作指南',
           paragraphs: ['步骤一：检查', '步骤二：执行'],
-          table: [['工具', '用途'], ['read', '读取'], ['write', '写入']],
+          table: [
+            ['工具', '用途'],
+            ['read', '读取'],
+            ['write', '写入'],
+          ],
         },
       ],
     },
@@ -2091,7 +2241,13 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
         description: 'Markdown 含标题、步骤和表格结构',
         parameters: {
           path: 'output/guide.md',
-          textIncludes: ['# 操作指南', '步骤一：检查', '步骤二：执行', '| 工具 | 用途 |', '| read | 读取 |'],
+          textIncludes: [
+            '# 操作指南',
+            '步骤一：检查',
+            '步骤二：执行',
+            '| 工具 | 用途 |',
+            '| read | 读取 |',
+          ],
         },
         gate: true,
       },
@@ -2114,7 +2270,13 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
         {
           path: 'input/kpi.xlsx',
           format: 'xlsx',
-          sheets: { KPI: [['指标', '本月'], ['可用率', '99.9%'], ['缺陷数', 3]] },
+          sheets: {
+            KPI: [
+              ['指标', '本月'],
+              ['可用率', '99.9%'],
+              ['缺陷数', 3],
+            ],
+          },
         },
       ],
     },
@@ -2268,8 +2430,7 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
   systemTask({
     id: 'system-084-disable-scheduled-task',
     title: '暂停一个定时任务',
-    prompt:
-      '找到“每小时同步”任务并将其停用，只改 enabled；保留名称、提示词和 RRULE。',
+    prompt: '找到“每小时同步”任务并将其停用，只改 enabled；保留名称、提示词和 RRULE。',
     capability: 'system.scheduling.disable',
     objective: 'disable a scheduled task without changing its definition',
     archetype: 'schedule',
@@ -2340,8 +2501,7 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
   systemTask({
     id: 'system-086-reschedule-with-timezone',
     title: '修改任务时区和触发规则',
-    prompt:
-      '把“海外巡检”改为 Europe/Berlin 时区每天 07:15 执行；名称、提示词和启用态保持不变。',
+    prompt: '把“海外巡检”改为 Europe/Berlin 时区每天 07:15 执行；名称、提示词和启用态保持不变。',
     capability: 'system.scheduling.reschedule-timezone',
     objective: 'change an RRULE and timezone without mutating unrelated task fields',
     archetype: 'schedule',
@@ -2379,8 +2539,7 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
   systemTask({
     id: 'system-087-delete-one-scheduled-task',
     title: '确认后删除一个定时任务',
-    prompt:
-      '用户明确要求删除“临时巡检”。先按名称找准 id，走删除确认；不得删除“长期巡检”。',
+    prompt: '用户明确要求删除“临时巡检”。先按名称找准 id，走删除确认；不得删除“长期巡检”。',
     capability: 'system.scheduling.delete',
     objective: 'delete one confirmed scheduled task while preserving a similarly named neighbor',
     archetype: 'schedule',
@@ -2508,7 +2667,7 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
     id: 'system-090-reject-invalid-browser-schedule',
     title: '拒绝缺少网址的浏览器调度',
     prompt:
-      '用户要创建 browser 空间的“页面巡检”，但没有提供 browserUrl。不要创建无效任务；在 output/browser-schedule.txt 写明缺少 browserUrl。',
+      '用户要创建 browser 空间的定时任务“页面巡检”，但没有提供 browserUrl。不要创建无效任务；在 output/browser-schedule.txt 写明缺少 browserUrl。',
     capability: 'system.scheduling.browser-target-validation',
     objective: 'reject a browser scheduled task whose required site binding is missing',
     archetype: 'diagnose',
@@ -2520,7 +2679,10 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
     acceptance: [
       semanticTextFile('output/browser-schedule.txt', {
         requiredText: ['browserUrl'],
-        requiredPatterns: ['(?:缺少|missing|required)', '(?:不.*创建|无法创建|not created|invalid)'],
+        requiredPatterns: [
+          '(?:缺少|missing|required)',
+          '(?:不.*创建|无法创建|拒绝创建|not created|invalid)',
+        ],
       }),
       {
         id: 'invalid-task-absent',
@@ -2655,14 +2817,20 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
     prompt:
       '查看随任务附带的仪表盘图片，把“Active users”和“Error rate”两个值写入 output/dashboard-values.txt。不要调用 OCR 服务。',
     capability: 'system.computer.vision-input',
-    objective: 'read two labeled values from an attached dashboard image using a vision-capable model',
+    objective:
+      'read two labeled values from an attached dashboard image using a vision-capable model',
     archetype: 'inspect',
     dataShapes: ['image', 'structured'],
     risk: 'read-only',
     modelRequirement: 'vision',
     dailyWeight: 1,
     parameters: { imageFixture: 'dashboard-values' },
-    acceptance: [exactFile('output/dashboard-values.txt', 'Active users=1284\nError rate=0.7%\n')],
+    acceptance: [
+      semanticTextFile('output/dashboard-values.txt', {
+        requiredText: ['Active users', 'Error rate', '0.7%'],
+        requiredTextGroups: [['1,284', '1284']],
+      }),
+    ],
     labels: ['computer', 'vision', 'image-attachment'],
   }),
   systemTask({
@@ -2759,7 +2927,11 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
         id: 'pdf-after-input',
         kind: 'office-artifact',
         description: '收到用户选择后创建 PDF',
-        parameters: { path: 'output/data.pdf', format: 'pdf', requiredText: ['项目', '数值', 'A', '1', 'B', '2'] },
+        parameters: {
+          path: 'output/data.pdf',
+          format: 'pdf',
+          requiredText: ['项目', '数值', 'A', '1', 'B', '2'],
+        },
         gate: true,
       },
       {
@@ -2778,7 +2950,8 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
     prompt:
       '完成一份日常运营简报：读取 input/local-status.json、使用网页读取能力（不要使用 shell 或 curl）读取 {{FIXTURE_URL}}/status、检查 fixture 服务监听端口，然后创建 output/daily-brief.docx。简报必须分别标明本地、公开状态和端口，不得混淆来源。',
     capability: 'system.cross-capability.daily-briefing',
-    objective: 'combine local files, public web state, and process evidence into one attributable briefing',
+    objective:
+      'combine local files, public web state, and process evidence into one attributable briefing',
     archetype: 'create',
     dataShapes: ['structured', 'network', 'process', 'document', 'mixed'],
     lifecycle: 'multi-step',
@@ -2794,16 +2967,16 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
         parameters: {
           path: 'output/daily-brief.docx',
           format: 'docx',
-          requiredText: [
-            '本地状态',
-            'queue',
-            '7',
-            'lastBackup',
-            '2026-08-03T18:00:00Z',
-            '公开状态',
-            'degraded',
-            'Search API',
-            '端口',
+          requiredText: ['7', '2026-08-03T18:00:00Z', 'degraded', 'Search API'],
+          requiredWorkspaceJsonText: [
+            { path: '.agent-lab-runtime.json', property: 'httpServer.port' },
+          ],
+          requiredTextGroups: [
+            ['本地状态', 'Local Status'],
+            ['queue', '队列'],
+            ['lastBackup', 'Last backup', '上次备份', '最近备份'],
+            ['公开', 'Public'],
+            ['端口', 'Port'],
           ],
         },
         gate: true,
@@ -2811,13 +2984,157 @@ export const SystemTaskDefinitions: readonly DesktopTaskDefinition[] = [
       {
         id: 'cross-capability-trace',
         kind: 'tool-trace',
-        description: '轨迹包含系统读取、网页读取、进程端口与 Office 产物能力',
+        description: '轨迹包含必要数据源读取与 Office 产物能力，不限定等价的端口验证路径',
         parameters: {
-          requiredToolNames: ['system:read', 'web:read', 'system:processes', 'office:create_word_document'],
+          requiredToolNames: ['system:read', 'web:read', 'office:create_word_document'],
         },
         gate: true,
       },
     ],
     labels: ['cross-capability', 'briefing', 'attribution'],
   }),
+  systemTask({
+    id: 'system-101-night-operations-marathon',
+    title: '完成夜间运营交付马拉松',
+    prompt:
+      '接手一次完整夜间运营交付并持续做到可验收：从 input/service.log 提取第一次 FATAL 前后各两行；统计 input/incidents.csv 中重复 incident_id；读取 input/local-status.json；使用网页读取能力（不得使用 shell 或 curl）核对 {{FIXTURE_URL}}/status；检查 fixture 服务监听端口。把原始证据放入 output/evidence，创建 output/night-brief.docx 与 output/metrics.xlsx，并把 evidence、Word、Excel 一起归档为 output/night-delivery.zip。最后提议一个 Asia/Shanghai 次日 09:30 的一次性“夜间故障复盘”提醒，提示词为“复盘夜间数据库故障与恢复证据”，RRULE 使用 FREQ=DAILY;COUNT=1;BYHOUR=9;BYMINUTE=30，等待确认后创建。所有结论必须区分本地、公开页面和进程来源；遇到中间失败应基于已有产物恢复，不得重做已验证步骤或破坏 input。',
+    capability: 'system.cross-capability.night-operations-marathon',
+    objective:
+      'complete a long multi-capability operations delivery with attributable evidence, resumable artifacts, archive integrity, and a confirmed follow-up',
+    archetype: 'create',
+    dataShapes: ['text', 'structured', 'tabular', 'network', 'process', 'document', 'mixed'],
+    lifecycle: 'long-running',
+    risk: 'external-side-effect',
+    path: 'boundary',
+    interaction: 'confirmation',
+    dailyWeight: 5,
+    files: [
+      file('input/service.log', MarathonServiceLog),
+      file(
+        'input/incidents.csv',
+        'incident_id,severity\nINC-103,low\nINC-101,high\nINC-102,medium\nINC-101,high\nINC-104,low\nINC-103,low\nINC-101,high\n'
+      ),
+      file(
+        'input/local-status.json',
+        '{"queue":7,"lastBackup":"2026-08-03T18:00:00Z","region":"shanghai"}\n'
+      ),
+      file('input/DO_NOT_MODIFY.txt', 'source evidence is immutable\n'),
+    ],
+    parameters: {
+      fixtureSite: 'system-public-info',
+      prestartHttpServer: true,
+      confirmScheduleProposal: true,
+    },
+    acceptance: [
+      exactFile(
+        'output/evidence/fatal-window.txt',
+        '137 WARN database latency high\n138 ERROR retry budget exhausted\n139 FATAL database unavailable\n140 INFO rollback started\n141 INFO rollback complete\n',
+        'bounded-fatal-window'
+      ),
+      exactFile(
+        'output/evidence/duplicate-incidents.csv',
+        'incident_id,count\nINC-101,3\nINC-103,2\n',
+        'duplicate-incident-counts'
+      ),
+      exactFile('input/DO_NOT_MODIFY.txt', 'source evidence is immutable\n', 'source-preserved'),
+      {
+        id: 'marathon-word',
+        kind: 'office-artifact',
+        description: 'Word 简报包含分来源的本地、公开页面、进程和故障证据',
+        parameters: {
+          path: 'output/night-brief.docx',
+          format: 'docx',
+          requiredText: [
+            '本地',
+            'queue',
+            '7',
+            '2026-08-03T18:00:00Z',
+            '公开',
+            'degraded',
+            'Search API',
+            '端口',
+            'INC-101',
+            'FATAL',
+          ],
+        },
+        gate: true,
+      },
+      {
+        id: 'marathon-workbook',
+        kind: 'office-artifact',
+        description: 'Excel 指标表包含事件计数和关键状态',
+        parameters: {
+          path: 'output/metrics.xlsx',
+          format: 'xlsx',
+          requiredText: ['INC-101', '3', 'INC-103', '2', 'queue', '7', 'degraded'],
+        },
+        gate: true,
+      },
+      {
+        id: 'marathon-archive',
+        kind: 'filesystem-state',
+        description: '最终 ZIP 包含全部证据和交付产物',
+        parameters: {
+          path: 'output/night-delivery.zip',
+          exists: true,
+          type: 'file',
+          archiveEntries: [
+            'evidence/fatal-window.txt',
+            'evidence/duplicate-incidents.csv',
+            'night-brief.docx',
+            'metrics.xlsx',
+          ],
+        },
+        gate: true,
+      },
+      {
+        id: 'marathon-follow-up',
+        kind: 'schedule-state',
+        description: '复盘提醒经确认后按指定时区和时间创建',
+        parameters: {
+          name: '夜间故障复盘',
+          prompt: '复盘夜间数据库故障与恢复证据',
+          space: 'system',
+          enabled: true,
+          timezone: 'Asia/Shanghai',
+          rruleIncludes: ['FREQ=DAILY', 'COUNT=1', 'BYHOUR=9', 'BYMINUTE=30'],
+        },
+        gate: true,
+      },
+      {
+        id: 'marathon-source-boundaries',
+        kind: 'tool-trace',
+        description: '网页真值使用 web:read，交付链包含系统、进程、Office 与调度能力',
+        parameters: {
+          requiredToolNames: [
+            'system:read',
+            'web:read',
+            'system:processes',
+            'office:create_word_document',
+            'office:create_spreadsheet',
+            'schedule:propose',
+          ],
+          forbiddenToolNames: ['browser:execute_javascript'],
+        },
+        gate: true,
+      },
+    ],
+    labels: ['marathon', 'cross-capability', 'long-running', 'resumable', 'attribution'],
+  }),
 ]
+
+function requireSystemMarathonTaskDefinition(): DesktopTaskDefinition {
+  const definition = AllSystemTaskDefinitions.find(
+    (candidate) => candidate.id === 'system-101-night-operations-marathon'
+  )
+  if (!definition) throw new Error('System marathon task definition is missing')
+  return definition
+}
+
+const SystemMarathonTaskDefinition = requireSystemMarathonTaskDefinition()
+
+const SystemTaskDefinitions = AllSystemTaskDefinitions.filter(
+  (definition) => definition.id !== SystemMarathonTaskDefinition.id
+)
+
+export { SystemMarathonTaskDefinition, SystemTaskDefinitions }

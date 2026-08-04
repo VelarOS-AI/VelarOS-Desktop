@@ -13,8 +13,10 @@ import type {
   BackendLogNotificationEvent,
   ChatAbortRequest,
   ChatActiveContextRequest,
+  ChatActiveDirectivesChangedEvent,
   ChatApplyActiveContextGovernanceRequest,
   ChatArchiveActiveContextRequest,
+  ChatArchiveActiveDirectiveRequest,
   ChatAssessActiveContextGovernanceRequest,
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexDiagnosticsRequest,
@@ -681,6 +683,14 @@ export type IpcRequestContracts = {
     ChatActiveContextRequest,
     Result<ActiveContextArtifact[]>
   >
+  [IpcChannel.Chat_ListActiveDirectives]: IpcRequestContract<
+    ChatActiveContextRequest,
+    Result<ActiveContextArtifact[]>
+  >
+  [IpcChannel.Chat_ArchiveActiveDirective]: IpcRequestContract<
+    ChatArchiveActiveDirectiveRequest,
+    Result<ActiveContextArtifact[]>
+  >
   [IpcChannel.Chat_AssessActiveContextGovernance]: IpcRequestContract<
     ChatAssessActiveContextGovernanceRequest,
     Result<ActiveContextGovernanceReport>
@@ -1223,6 +1233,7 @@ export type IpcEventContracts = {
   [IpcChannel.Pet_ChatReply]: IpcEventContract<PetChatReplyEvent>
   [IpcChannel.Chat_BrowserPreviewEvent]: IpcEventContract<BrowserPagePreviewStreamEvent>
   [IpcChannel.Chat_TurnContextChanged]: IpcEventContract<ChatTurnContextChangedEvent>
+  [IpcChannel.Chat_ActiveDirectivesChanged]: IpcEventContract<ChatActiveDirectivesChangedEvent>
   [IpcChannel.Chat_FlaggedTaskChanged]: IpcEventContract<FlaggedTaskChangedEvent>
   [IpcChannel.ExternalAgent_BridgeEvent]: IpcEventContract<ExternalAgentBridgeEvent>
   [IpcChannel.Scheduler_TasksChanged]: IpcEventContract<ScheduledTasksChangedEvent>

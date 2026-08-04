@@ -20,6 +20,7 @@ import type {
   ChatActiveContextRequest,
   ChatApplyActiveContextGovernanceRequest,
   ChatArchiveActiveContextRequest,
+  ChatArchiveActiveDirectiveRequest,
   ChatAssessActiveContextGovernanceRequest,
   ChatContextRetrievalIndexDiagnosticsRequest,
   ChatGetGoalLifecycleRequest,
@@ -78,6 +79,10 @@ class ChatIpc extends IpcEndpoint {
 
   /** 注册 chat + execution 相关全部 IPC handler。 */
   protected registerHandlers(): void {
+    this.chatService.subscribeActiveDirectivesChanged((sessionId) => {
+      typedIpc.renderer.broadcast(IpcChannel.Chat_ActiveDirectivesChanged, { sessionId })
+    })
+
     this.handleRaw(IpcChannel.Chat_Send, async (event, payload: ChatSendRequest) => {
       cloudSessionAccess.assertAuthenticated()
       const win = BrowserWindow.fromWebContents(event.sender)
@@ -294,6 +299,18 @@ class ChatIpc extends IpcEndpoint {
       IpcChannel.Chat_ListActiveContext,
       (_event, payload: ChatActiveContextRequest) =>
         this.chatService.handleListActiveContext(payload)
+    )
+
+    this.handleResult(
+      IpcChannel.Chat_ListActiveDirectives,
+      (_event, payload: ChatActiveContextRequest) =>
+        this.chatService.handleListActiveDirectives(payload)
+    )
+
+    this.handleResult(
+      IpcChannel.Chat_ArchiveActiveDirective,
+      (_event, payload: ChatArchiveActiveDirectiveRequest) =>
+        this.chatService.handleArchiveActiveDirective(payload)
     )
 
     this.handleResult(

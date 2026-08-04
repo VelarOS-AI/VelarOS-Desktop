@@ -4,8 +4,10 @@ import type {
   ActiveContextGovernanceReport,
   AppLocale,
   BackendLogNotificationEvent,
+  ChatActiveDirectivesChangedEvent,
   ChatApplyActiveContextGovernanceRequest,
   ChatArchiveActiveContextRequest,
+  ChatArchiveActiveDirectiveRequest,
   ChatAssessActiveContextGovernanceRequest,
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexDiagnosticsRequest,
@@ -453,6 +455,13 @@ export interface RendererIpcMethodTable {
     listener: (event: BrowserPagePreviewStreamEvent) => void
   ) => () => void
   listActiveContext: (sessionId: string) => Promise<Result<ActiveContextArtifact[]>>
+  listActiveDirectives: (sessionId: string) => Promise<Result<ActiveContextArtifact[]>>
+  archiveActiveDirective: (
+    request: ChatArchiveActiveDirectiveRequest
+  ) => Promise<Result<ActiveContextArtifact[]>>
+  onActiveDirectivesChanged: (
+    listener: (event: ChatActiveDirectivesChangedEvent) => void
+  ) => () => void
   assessActiveContextGovernance: (
     request: ChatAssessActiveContextGovernanceRequest
   ) => Promise<Result<ActiveContextGovernanceReport>>
@@ -956,6 +965,9 @@ export interface RendererIpcApi {
     | 'stopBrowserPreviewStream'
     | 'onBrowserPreviewEvent'
     | 'listActiveContext'
+    | 'listActiveDirectives'
+    | 'archiveActiveDirective'
+    | 'onActiveDirectivesChanged'
     | 'assessActiveContextGovernance'
     | 'applyActiveContextGovernance'
     | 'archiveActiveContext'

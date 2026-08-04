@@ -23,7 +23,15 @@ describe('Desktop execution evidence', () => {
       [
         { category: 'run', runId: 'old', status: 'ok', startedAt: 1, endedAt: 2 },
         { category: 'model', runId: 'old', provider: 'old-provider', model: 'old-model', endedAt: 2 },
-        { category: 'model', runId: 'latest', provider: 'airjelly', model: 'deepseek/deepseek-v4-pro', endedAt: 8 },
+        {
+          category: 'model',
+          runId: 'latest',
+          provider: 'airjelly',
+          model: 'deepseek/deepseek-v4-pro',
+          errorCode: 'QUOTA_EXCEEDED',
+          errorMessage: '模型服务额度已用尽，请补充额度或切换服务商后重试。',
+          endedAt: 8,
+        },
         { category: 'run', runId: 'latest', status: 'error', startedAt: 5, endedAt: 9 },
       ].map((value) => JSON.stringify(value)).join('\n'),
       'utf8'
@@ -34,8 +42,36 @@ describe('Desktop execution evidence', () => {
       status: 'error',
       provider: 'airjelly',
       model: 'deepseek/deepseek-v4-pro',
+      errorCode: 'QUOTA_EXCEEDED',
+      errorMessage: '模型服务额度已用尽，请补充额度或切换服务商后重试。',
       startedAt: 5,
       endedAt: 9,
+    })
+  })
+
+  test('keeps historical spans without structured errors readable', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'velaros-agent-lab-evidence-'))
+    temporaryRoots.push(root)
+    const spanRoot = join(root, 'execution-spans')
+    await mkdir(spanRoot, { recursive: true })
+    await writeFile(
+      join(spanRoot, 'session-old.jsonl'),
+      [
+        { category: 'model', runId: 'run-old', provider: 'airjelly', model: 'auto', endedAt: 2 },
+        { category: 'run', runId: 'run-old', status: 'ok', startedAt: 1, endedAt: 3 },
+      ].map((value) => JSON.stringify(value)).join('\n'),
+      'utf8'
+    )
+
+    assert.deepEqual(await readDesktopExecutionEvidence('session-old', root), {
+      runId: 'run-old',
+      status: 'ok',
+      provider: 'airjelly',
+      model: 'auto',
+      errorCode: null,
+      errorMessage: null,
+      startedAt: 1,
+      endedAt: 3,
     })
   })
 })

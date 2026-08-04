@@ -98,7 +98,7 @@ class CommandVerification {
     const issueLines = lines.filter((line) => this.looksLikeIssue(line))
     if (truncated) {
       issueLines.unshift(
-        'truncated output: command output was cut off and cannot be treated as complete evidence'
+        'truncated output: the whole output is incomplete, but the returned tail and its ending are authoritative'
       )
     }
 

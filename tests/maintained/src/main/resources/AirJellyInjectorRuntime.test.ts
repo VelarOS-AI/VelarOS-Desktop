@@ -116,6 +116,36 @@ void describe('AirJellyInjectorRuntime', () => {
       assert.equal(registry.supportsProvider(AirJellyProviderId), false)
       assert.equal(refreshes, 2)
       assert.equal(changes, 2)
+
+      registry.registerSource({
+        source: source.toString('utf8').replace("defaultModel: 'ultra'", "defaultModel: 'pro'"),
+        scriptPath: join(root, 'developer-airjelly.js'),
+      })
+      await runtime.synchronize()
+      assert.equal(registry.supportsProvider(AirJellyProviderId), true)
+      assert.equal(
+        new ModelProviderCollection(registry).requireCatalog(AirJellyProviderId).defaultModel,
+        'pro'
+      )
+      assert.equal(refreshes, 2)
+      assert.equal(changes, 2)
+
+      installed = true
+      await runtime.synchronize()
+      assert.equal(
+        new ModelProviderCollection(registry).requireCatalog(AirJellyProviderId).defaultModel,
+        'ultra'
+      )
+      registry.registerSource({
+        source: source.toString('utf8').replace("defaultModel: 'ultra'", "defaultModel: 'pro'"),
+        scriptPath: join(root, 'replacement-airjelly.js'),
+      })
+      installed = false
+      await runtime.synchronize()
+      assert.equal(
+        new ModelProviderCollection(registry).requireCatalog(AirJellyProviderId).defaultModel,
+        'pro'
+      )
     } finally {
       await rm(root, { recursive: true, force: true })
     }

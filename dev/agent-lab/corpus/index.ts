@@ -3,7 +3,10 @@ import type { RealTaskCase } from '@velaros-ai/agent-lab/workload'
 import { BrowserTaskDefinitions } from './BrowserTaskDefinitions'
 import { createDesktopTaskCase, indexTaskDefinitions } from './Definition'
 import { ProjectTaskDefinitions } from './ProjectTaskDefinitions'
-import { SystemTaskDefinitions } from './SystemTaskDefinitions'
+import {
+  SystemMarathonTaskDefinition,
+  SystemTaskDefinitions,
+} from './SystemTaskDefinitions'
 
 export const DesktopCorpusTaskDefinitions = Object.freeze([
   ...SystemTaskDefinitions,
@@ -11,7 +14,10 @@ export const DesktopCorpusTaskDefinitions = Object.freeze([
   ...BrowserTaskDefinitions,
 ])
 
-const DefinitionsById = indexTaskDefinitions(DesktopCorpusTaskDefinitions)
+const DefinitionsById = indexTaskDefinitions([
+  ...DesktopCorpusTaskDefinitions,
+  SystemMarathonTaskDefinition,
+])
 
 export const DesktopCorpusTaskCatalog: readonly RealTaskCase[] = Object.freeze(
   DesktopCorpusTaskDefinitions.map(createDesktopTaskCase)

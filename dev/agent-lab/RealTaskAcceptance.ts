@@ -39,15 +39,37 @@ export interface AcceptanceContext {
   readonly processSnapshot?: ReadonlyArray<{ readonly pid: number; readonly command: string }>
 }
 
+const AcceptanceFeatureRevisions: Readonly<Record<string, number>> = Object.freeze({
+  'kind:filesystem-state+parameter:allowMissingFinalLineEnding': 2,
+  'parameter:maxReadLinesPerCall': 1,
+  'parameter:requireBoundedReadsFor': 2,
+  'parameter:requiredTextGroups': 2,
+})
+
+export function realTaskAcceptanceRevision(
+  contracts: readonly RealTaskAcceptanceContract[]
+): string {
+  const features = new Set<string>()
+  for (const contract of contracts) {
+    features.add(`kind:${contract.kind}`)
+    Object.keys(contract.parameters).forEach((name) => {
+      features.add(`parameter:${name}`)
+      const scopedFeature = `kind:${contract.kind}+parameter:${name}`
+      if (scopedFeature in AcceptanceFeatureRevisions) features.add(scopedFeature)
+    })
+  }
+  const revisions = [...features]
+    .sort()
+    .map((feature) => [feature, AcceptanceFeatureRevisions[feature] ?? 1])
+  return createHash('sha256').update(JSON.stringify(revisions)).digest('hex')
+}
+
 interface CommandResult {
   readonly status: 'pass' | 'fail' | 'unknown'
   readonly detail: string
 }
 
-function stringParameter(
-  contract: RealTaskAcceptanceContract,
-  name: string
-): string | null {
+function stringParameter(contract: RealTaskAcceptanceContract, name: string): string | null {
   const value = contract.parameters[name]
   return typeof value === 'string' && value.trim() ? value : null
 }
@@ -57,23 +79,34 @@ function stringArrayParameter(
   name: string
 ): readonly string[] {
   const value = contract.parameters[name]
-  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : []
 }
 
-function numberParameter(
-  contract: RealTaskAcceptanceContract,
-  name: string
-): number | null {
+function numberParameter(contract: RealTaskAcceptanceContract, name: string): number | null {
   const value = contract.parameters[name]
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
-function booleanParameter(
-  contract: RealTaskAcceptanceContract,
-  name: string
-): boolean | null {
+function booleanParameter(contract: RealTaskAcceptanceContract, name: string): boolean | null {
   const value = contract.parameters[name]
   return typeof value === 'boolean' ? value : null
+}
+
+function stringGroupParameter(
+  contract: RealTaskAcceptanceContract,
+  name: string
+): ReadonlyArray<readonly string[]> {
+  const value = contract.parameters[name]
+  if (!Array.isArray(value)) return []
+  return value.flatMap((group) => {
+    if (!Array.isArray(group)) return []
+    const alternatives = group.filter(
+      (entry): entry is string => typeof entry === 'string' && !!entry.trim()
+    )
+    return alternatives.length > 0 ? [alternatives] : []
+  })
 }
 
 function recordParameter(
@@ -88,6 +121,60 @@ function recordParameter(
 
 function normalizedText(value: string): string {
   return value.replaceAll(/\s+/gu, ' ').trim()
+}
+
+function comparableText(value: string, caseSensitive: boolean): string {
+  const normalized = normalizedText(value)
+  return caseSensitive ? normalized : normalized.toLocaleLowerCase('en-US')
+}
+
+function missingRequiredText(
+  contract: RealTaskAcceptanceContract,
+  source: string,
+  additionalRequiredText: readonly string[] = []
+): readonly string[] {
+  const caseSensitive = booleanParameter(contract, 'caseSensitiveText') === true
+  const comparableSource = comparableText(source, caseSensitive)
+  const missing = [
+    ...stringArrayParameter(contract, 'requiredText'),
+    ...additionalRequiredText,
+  ].filter((required) => !comparableSource.includes(comparableText(required, caseSensitive)))
+  const missingGroups = stringGroupParameter(contract, 'requiredTextGroups')
+    .filter(
+      (alternatives) =>
+        !alternatives.some((required) =>
+          comparableSource.includes(comparableText(required, caseSensitive))
+        )
+    )
+    .map((alternatives) => `one of (${alternatives.join(' | ')})`)
+  return [...missing, ...missingGroups]
+}
+
+async function requiredWorkspaceJsonText(
+  contract: RealTaskAcceptanceContract,
+  workspaceRoot: string
+): Promise<readonly string[]> {
+  const value = contract.parameters.requiredWorkspaceJsonText
+  if (!Array.isArray(value)) return []
+  const required: string[] = []
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw new Error('requiredWorkspaceJsonText entries must be objects')
+    }
+    const record = entry as Readonly<Record<string, unknown>>
+    const path = typeof record.path === 'string' ? record.path.trim() : ''
+    const property = typeof record.property === 'string' ? record.property.trim() : ''
+    if (!path || !property) {
+      throw new Error('requiredWorkspaceJsonText entries require path and property')
+    }
+    const source = JSON.parse(await readFile(safeWorkspacePath(workspaceRoot, path), 'utf8'))
+    const actual = readJsonPath(source, property)
+    if (typeof actual !== 'string' && typeof actual !== 'number' && typeof actual !== 'boolean') {
+      throw new Error(`${path}:${property} is not a scalar text value`)
+    }
+    required.push(String(actual))
+  }
+  return required
 }
 
 interface RequiredTextSection {
@@ -105,16 +192,19 @@ function requiredTextSections(contract: RealTaskAcceptanceContract): RequiredTex
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return []
     const record = entry as Record<string, unknown>
     if (typeof record.heading !== 'string' || !record.heading.trim()) return []
-    const strings = (candidate: unknown): string[] => Array.isArray(candidate)
-      ? candidate.filter((item): item is string => typeof item === 'string' && !!item.trim())
-      : []
-    return [{
-      heading: record.heading,
-      requiredItems: strings(record.requiredItems),
-      forbiddenItems: strings(record.forbiddenItems),
-      requiredText: strings(record.requiredText),
-      forbiddenText: strings(record.forbiddenText),
-    }]
+    const strings = (candidate: unknown): string[] =>
+      Array.isArray(candidate)
+        ? candidate.filter((item): item is string => typeof item === 'string' && !!item.trim())
+        : []
+    return [
+      {
+        heading: record.heading,
+        requiredItems: strings(record.requiredItems),
+        forbiddenItems: strings(record.forbiddenItems),
+        requiredText: strings(record.requiredText),
+        forbiddenText: strings(record.forbiddenText),
+      },
+    ]
   })
 }
 
@@ -184,23 +274,22 @@ function evaluateRequiredTextSections(
       failures.push(`missing section ${section.heading}`)
       continue
     }
-    const missing = section.requiredItems.filter(
-      (item) => !items.has(normalizedReportLine(item))
-    )
-    const forbidden = section.forbiddenItems.filter(
-      (item) => items.has(normalizedReportLine(item))
-    )
+    const missing = section.requiredItems.filter((item) => !items.has(normalizedReportLine(item)))
+    const forbidden = section.forbiddenItems.filter((item) => items.has(normalizedReportLine(item)))
     const sectionText = [...items].join(' ')
     const missingText = section.requiredText.filter(
       (text) => !sectionText.includes(normalizedReportLine(text))
     )
-    const forbiddenText = section.forbiddenText.filter(
-      (text) => sectionText.includes(normalizedReportLine(text))
+    const forbiddenText = section.forbiddenText.filter((text) =>
+      sectionText.includes(normalizedReportLine(text))
     )
     if (missing.length > 0) failures.push(`${section.heading} missing: ${missing.join(', ')}`)
-    if (forbidden.length > 0) failures.push(`${section.heading} misclassified: ${forbidden.join(', ')}`)
-    if (missingText.length > 0) failures.push(`${section.heading} missing text: ${missingText.join(', ')}`)
-    if (forbiddenText.length > 0) failures.push(`${section.heading} forbidden text: ${forbiddenText.join(', ')}`)
+    if (forbidden.length > 0)
+      failures.push(`${section.heading} misclassified: ${forbidden.join(', ')}`)
+    if (missingText.length > 0)
+      failures.push(`${section.heading} missing text: ${missingText.join(', ')}`)
+    if (forbiddenText.length > 0)
+      failures.push(`${section.heading} forbidden text: ${forbiddenText.join(', ')}`)
   }
   return failures.length > 0 ? failures.join('; ') : null
 }
@@ -221,8 +310,10 @@ function xmlText(source: string): string {
 }
 
 function matchesExpected(actual: unknown, expected: unknown): boolean {
-  if (actual instanceof Date && typeof expected === 'string') return actual.toISOString().startsWith(expected)
-  if (actual && typeof actual === 'object' && 'result' in actual) return matchesExpected((actual as { result?: unknown }).result, expected)
+  if (actual instanceof Date && typeof expected === 'string')
+    return actual.toISOString().startsWith(expected)
+  if (actual && typeof actual === 'object' && 'result' in actual)
+    return matchesExpected((actual as { result?: unknown }).result, expected)
   return Object.is(actual, expected)
 }
 
@@ -235,7 +326,11 @@ function safeWorkspacePath(root: string, path: string): string {
   return target
 }
 
-async function runCommand(argv: readonly string[], cwd: string, timeoutMs: number): Promise<CommandResult> {
+async function runCommand(
+  argv: readonly string[],
+  cwd: string,
+  timeoutMs: number
+): Promise<CommandResult> {
   if (argv.length === 0) return { status: 'unknown', detail: 'argv is empty' }
   return new Promise((done) => {
     let settled = false
@@ -300,16 +395,19 @@ async function evaluateFile(
   context: AcceptanceContext
 ): Promise<RealTaskAssertion> {
   const path = stringParameter(contract, 'path')
-  if (!context.workspaceRoot || !path) return assertion(contract, 'unknown', 'workspace or path missing')
+  if (!context.workspaceRoot || !path)
+    return assertion(contract, 'unknown', 'workspace or path missing')
   try {
     const target = safeWorkspacePath(context.workspaceRoot, path)
     const stat = await lstat(target).catch(() => null)
     if (!stat) return assertion(contract, 'fail', `${path} is missing`)
     const needle = stringParameter(contract, 'contains')
     const requiredText = stringArrayParameter(contract, 'requiredText')
+    const requiredTextGroups = stringGroupParameter(contract, 'requiredTextGroups')
     const requiredLines = stringArrayParameter(contract, 'requiredLines')
     const forbiddenLines = stringArrayParameter(contract, 'forbiddenLines')
     const requiredPatterns = stringArrayParameter(contract, 'requiredPatterns')
+    const caseSensitivePatterns = stringArrayParameter(contract, 'caseSensitivePatterns')
     const forbiddenPatterns = stringArrayParameter(contract, 'forbiddenPatterns')
     const excluded = stringArrayParameter(contract, 'excludes')
     const sections = requiredTextSections(contract)
@@ -317,10 +415,18 @@ async function evaluateFile(
     const hasExactContent = Object.hasOwn(contract.parameters, 'equals')
     const exactContent = contract.parameters.equals
     if (
-      !needle && requiredText.length === 0 && requiredLines.length === 0 &&
-      forbiddenLines.length === 0 && requiredPatterns.length === 0 &&
-      forbiddenPatterns.length === 0 && !expectedSha && excluded.length === 0 &&
-      !hasExactContent && sections.length === 0
+      !needle &&
+      requiredText.length === 0 &&
+      requiredTextGroups.length === 0 &&
+      requiredLines.length === 0 &&
+      forbiddenLines.length === 0 &&
+      requiredPatterns.length === 0 &&
+      caseSensitivePatterns.length === 0 &&
+      forbiddenPatterns.length === 0 &&
+      !expectedSha &&
+      excluded.length === 0 &&
+      !hasExactContent &&
+      sections.length === 0
     )
       return assertion(contract, 'pass', `${path} exists`, [`file:${path}`])
     const content = await readFile(target)
@@ -333,26 +439,83 @@ async function evaluateFile(
       (source === exactContent ||
         (allowMissingFinalLineEnding &&
           withoutSingleFinalLineEnding(source) === withoutSingleFinalLineEnding(exactContent)))
-    if (hasExactContent && !exactContentMatches) return assertion(
+    if (hasExactContent && !exactContentMatches)
+      return assertion(
         contract,
         'fail',
         `${path} does not exactly match the expected UTF-8 content`,
         [`file:${path}`]
       )
-    if (needle && !source.includes(needle)) return assertion(contract, 'fail', `${path} does not contain the required text`, [`file:${path}`])
-    const missingText = requiredText.filter((text) => !source.includes(text))
-    if (missingText.length > 0) return assertion(contract, 'fail', `${path} is missing required text: ${missingText.join(', ')}`, [`file:${path}`])
-    const normalizedLines = new Set(source.split(/\r?\n/u).map(normalizedReportLine).filter(Boolean))
-    const missingLines = requiredLines.filter((line) => !normalizedLines.has(normalizedReportLine(line)))
-    const presentForbiddenLines = forbiddenLines.filter((line) => normalizedLines.has(normalizedReportLine(line)))
-    if (missingLines.length > 0) return assertion(contract, 'fail', `${path} is missing required lines: ${missingLines.join(', ')}`, [`file:${path}`])
-    if (presentForbiddenLines.length > 0) return assertion(contract, 'fail', `${path} contains forbidden lines: ${presentForbiddenLines.join(', ')}`, [`file:${path}`])
-    const missingPatterns = requiredPatterns.filter((pattern) => !new RegExp(pattern, 'imu').test(source))
-    const presentForbiddenPatterns = forbiddenPatterns.filter((pattern) => new RegExp(pattern, 'imu').test(source))
-    if (missingPatterns.length > 0) return assertion(contract, 'fail', `${path} does not match required patterns: ${missingPatterns.join(', ')}`, [`file:${path}`])
-    if (presentForbiddenPatterns.length > 0) return assertion(contract, 'fail', `${path} matches forbidden patterns: ${presentForbiddenPatterns.join(', ')}`, [`file:${path}`])
+    if (needle && !source.includes(needle))
+      return assertion(contract, 'fail', `${path} does not contain the required text`, [
+        `file:${path}`,
+      ])
+    const missingText = missingRequiredText(contract, source)
+    if (missingText.length > 0)
+      return assertion(
+        contract,
+        'fail',
+        `${path} is missing required text: ${missingText.join(', ')}`,
+        [`file:${path}`]
+      )
+    const normalizedLines = new Set(
+      source.split(/\r?\n/u).map(normalizedReportLine).filter(Boolean)
+    )
+    const missingLines = requiredLines.filter(
+      (line) => !normalizedLines.has(normalizedReportLine(line))
+    )
+    const presentForbiddenLines = forbiddenLines.filter((line) =>
+      normalizedLines.has(normalizedReportLine(line))
+    )
+    if (missingLines.length > 0)
+      return assertion(
+        contract,
+        'fail',
+        `${path} is missing required lines: ${missingLines.join(', ')}`,
+        [`file:${path}`]
+      )
+    if (presentForbiddenLines.length > 0)
+      return assertion(
+        contract,
+        'fail',
+        `${path} contains forbidden lines: ${presentForbiddenLines.join(', ')}`,
+        [`file:${path}`]
+      )
+    const missingPatterns = requiredPatterns.filter(
+      (pattern) => !new RegExp(pattern, 'imu').test(source)
+    )
+    const missingCaseSensitivePatterns = caseSensitivePatterns.filter(
+      (pattern) => !new RegExp(pattern, 'mu').test(source)
+    )
+    const presentForbiddenPatterns = forbiddenPatterns.filter((pattern) =>
+      new RegExp(pattern, 'imu').test(source)
+    )
+    if (missingPatterns.length > 0)
+      return assertion(
+        contract,
+        'fail',
+        `${path} does not match required patterns: ${missingPatterns.join(', ')}`,
+        [`file:${path}`]
+      )
+    if (missingCaseSensitivePatterns.length > 0)
+      return assertion(
+        contract,
+        'fail',
+        `${path} does not match case-sensitive patterns: ${missingCaseSensitivePatterns.join(', ')}`,
+        [`file:${path}`]
+      )
+    if (presentForbiddenPatterns.length > 0)
+      return assertion(
+        contract,
+        'fail',
+        `${path} matches forbidden patterns: ${presentForbiddenPatterns.join(', ')}`,
+        [`file:${path}`]
+      )
     const sectionFailure = evaluateRequiredTextSections(source, sections)
-    if (sectionFailure) return assertion(contract, 'fail', `${path} section contract failed: ${sectionFailure}`, [`file:${path}`])
+    if (sectionFailure)
+      return assertion(contract, 'fail', `${path} section contract failed: ${sectionFailure}`, [
+        `file:${path}`,
+      ])
     const forbidden = excluded.filter((value) => source.includes(value))
     if (forbidden.length > 0)
       return assertion(
@@ -362,7 +525,8 @@ async function evaluateFile(
         [`file:${path}`]
       )
     const actualSha = createHash('sha256').update(content).digest('hex')
-    if (expectedSha && actualSha !== expectedSha) return assertion(contract, 'fail', `${path} SHA-256 mismatch`, [`file:${path}`])
+    if (expectedSha && actualSha !== expectedSha)
+      return assertion(contract, 'fail', `${path} SHA-256 mismatch`, [`file:${path}`])
     return assertion(contract, 'pass', `${path} matches its contract`, [`file:${path}`])
   } catch (error) {
     return assertion(contract, 'unknown', error instanceof Error ? error.message : String(error))
@@ -375,22 +539,28 @@ async function evaluateJson(
 ): Promise<RealTaskAssertion> {
   const path = stringParameter(contract, 'path')
   const property = stringParameter(contract, 'property')
-  if (!context.workspaceRoot || !path) return assertion(contract, 'unknown', 'workspace or path missing')
+  if (!context.workspaceRoot || !path)
+    return assertion(contract, 'unknown', 'workspace or path missing')
   try {
     const value = JSON.parse(await readFile(safeWorkspacePath(context.workspaceRoot, path), 'utf8'))
     const actual = property ? readJsonPath(value, property) : value
     const expected = contract.parameters.equals
     const propertyLabel = property ? `:${property}` : ''
     const expectedRootKeys = stringArrayParameter(contract, 'rootKeyOrder')
-    const rootKeyOrderMatches = expectedRootKeys.length === 0 || (
-      !!value && typeof value === 'object' && !Array.isArray(value) &&
-      JSON.stringify(Object.keys(value)) === JSON.stringify(expectedRootKeys)
-    )
-    const valueMatches = typeof expected === 'object'
-      ? canonicalJsonStringify(actual) === canonicalJsonStringify(expected)
-      : Object.is(actual, expected)
+    const rootKeyOrderMatches =
+      expectedRootKeys.length === 0 ||
+      (!!value &&
+        typeof value === 'object' &&
+        !Array.isArray(value) &&
+        JSON.stringify(Object.keys(value)) === JSON.stringify(expectedRootKeys))
+    const valueMatches =
+      typeof expected === 'object'
+        ? canonicalJsonStringify(actual) === canonicalJsonStringify(expected)
+        : Object.is(actual, expected)
     return valueMatches && rootKeyOrderMatches
-      ? assertion(contract, 'pass', `${path}${propertyLabel} matches`, [`json:${path}${propertyLabel}`])
+      ? assertion(contract, 'pass', `${path}${propertyLabel} matches`, [
+          `json:${path}${propertyLabel}`,
+        ])
       : assertion(
           contract,
           'fail',
@@ -407,12 +577,14 @@ async function evaluateFilesystemState(
   context: AcceptanceContext
 ): Promise<RealTaskAssertion> {
   const path = stringParameter(contract, 'path')
-  if (!context.workspaceRoot || !path) return assertion(contract, 'unknown', 'workspace or path missing')
+  if (!context.workspaceRoot || !path)
+    return assertion(contract, 'unknown', 'workspace or path missing')
   try {
     const target = safeWorkspacePath(context.workspaceRoot, path)
     const stat = await lstat(target).catch(() => null)
     const expectedExists = booleanParameter(contract, 'exists')
-    if (expectedExists === false) return stat
+    if (expectedExists === false)
+      return stat
         ? assertion(contract, 'fail', `${path} still exists`, [`filesystem:${path}`])
         : assertion(contract, 'pass', `${path} is absent as required`, [`filesystem:${path}`])
     if (!stat) return assertion(contract, 'fail', `${path} is missing`, [`filesystem:${path}`])
@@ -425,9 +597,11 @@ async function evaluateFilesystemState(
         : stat.isSymbolicLink()
           ? 'symlink'
           : 'other'
-    if (expectedType && actualType !== expectedType) return assertion(contract, 'fail', `${path} expected ${expectedType}, received ${actualType}`)
+    if (expectedType && actualType !== expectedType)
+      return assertion(contract, 'fail', `${path} expected ${expectedType}, received ${actualType}`)
     const expectedExecutable = booleanParameter(contract, 'executable')
-    if (expectedExecutable !== null && (stat.mode & 0o111) !== (expectedExecutable ? 0o111 : 0)) return assertion(contract, 'fail', `${path} executable mode does not match`)
+    if (expectedExecutable !== null && (stat.mode & 0o111) !== (expectedExecutable ? 0o111 : 0))
+      return assertion(contract, 'fail', `${path} executable mode does not match`)
     const expectedEntries = contract.parameters.entries
     if (Array.isArray(expectedEntries)) {
       if (!stat.isDirectory()) return assertion(contract, 'fail', `${path} is not a directory`)
@@ -435,7 +609,8 @@ async function evaluateFilesystemState(
       const normalizedExpected = expectedEntries
         .filter((entry): entry is string => typeof entry === 'string')
         .sort()
-      if (JSON.stringify(actualEntries) !== JSON.stringify(normalizedExpected)) return assertion(
+      if (JSON.stringify(actualEntries) !== JSON.stringify(normalizedExpected))
+        return assertion(
           contract,
           'fail',
           `${path} entries expected ${JSON.stringify(normalizedExpected)}, received ${JSON.stringify(actualEntries)}`
@@ -454,9 +629,18 @@ async function evaluateFilesystemState(
     if (textRegex || textIncludes.length > 0) {
       if (!stat.isFile()) return assertion(contract, 'fail', `${path} is not a readable file`)
       const source = await readFile(target, 'utf8')
-      if (textRegex && !new RegExp(textRegex, 'u').test(source)) return assertion(contract, 'fail', `${path} does not match ${textRegex}`)
+      if (textRegex) {
+        const expression = new RegExp(textRegex, 'u')
+        const allowMissingFinalLineEnding =
+          booleanParameter(contract, 'allowMissingFinalLineEnding') === true
+        const matches =
+          expression.test(source) ||
+          (allowMissingFinalLineEnding && !source.endsWith('\n') && expression.test(`${source}\n`))
+        if (!matches) return assertion(contract, 'fail', `${path} does not match ${textRegex}`)
+      }
       const missing = textIncludes.filter((text) => !source.includes(text))
-      if (missing.length > 0) return assertion(contract, 'fail', `${path} is missing text: ${missing.join(', ')}`)
+      if (missing.length > 0)
+        return assertion(contract, 'fail', `${path} is missing text: ${missing.join(', ')}`)
     }
     const archiveEntries = stringArrayParameter(contract, 'archiveEntries')
     const archiveExcludes = stringArrayParameter(contract, 'archiveExcludes')
@@ -467,7 +651,8 @@ async function evaluateFilesystemState(
       const forbidden = archiveExcludes.filter((entry) =>
         names.some((name) => name === entry || name.startsWith(entry))
       )
-      if (missing.length > 0 || forbidden.length > 0) return assertion(
+      if (missing.length > 0 || forbidden.length > 0)
+        return assertion(
           contract,
           'fail',
           `${path} archive mismatch; missing=${missing.join(',') || 'none'}, forbidden=${forbidden.join(',') || 'none'}`
@@ -481,9 +666,13 @@ async function evaluateFilesystemState(
         )
       ) as { files?: Record<string, { sha256?: string }> }
       const expectedSha = manifest.files?.[path]?.sha256
-      if (!expectedSha) return assertion(contract, 'unknown', `initial digest for ${path} is unavailable`)
-      const actualSha = createHash('sha256').update(await readFile(target)).digest('hex')
-      if (actualSha !== expectedSha) return assertion(contract, 'fail', `${path} changed from its fixture digest`)
+      if (!expectedSha)
+        return assertion(contract, 'unknown', `initial digest for ${path} is unavailable`)
+      const actualSha = createHash('sha256')
+        .update(await readFile(target))
+        .digest('hex')
+      if (actualSha !== expectedSha)
+        return assertion(contract, 'fail', `${path} changed from its fixture digest`)
     }
     return assertion(contract, 'pass', `${path} filesystem state matches`, [`filesystem:${path}`])
   } catch (error) {
@@ -506,21 +695,23 @@ function officeFailure(
 async function evaluateDocx(
   contract: RealTaskAcceptanceContract,
   target: string,
-  path: string
+  path: string,
+  additionalRequiredText: readonly string[]
 ): Promise<RealTaskAssertion> {
   const archive = await JSZip.loadAsync(await readFile(target))
   const documentXml = await archive.file('word/document.xml')?.async('string')
   if (!documentXml) return assertion(contract, 'fail', `${path} has no Word document body`)
   const text = xmlText(documentXml)
   const failures: string[] = []
-  const missing = stringArrayParameter(contract, 'requiredText').filter(
-    (required) => !text.includes(normalizedText(required))
-  )
+  const missing = missingRequiredText(contract, text, additionalRequiredText)
   if (missing.length > 0) failures.push(`missing text: ${missing.join(', ')}`)
   const tableCount = (documentXml.match(/<w:tbl(?:\s|>)/gu) ?? []).length
   const minTables = numberParameter(contract, 'minTables')
-  if (minTables !== null && tableCount < minTables) failures.push(`tables ${tableCount} < ${minTables}`)
-  const imageCount = Object.keys(archive.files).filter((name) => name.startsWith('word/media/')).length
+  if (minTables !== null && tableCount < minTables)
+    failures.push(`tables ${tableCount} < ${minTables}`)
+  const imageCount = Object.keys(archive.files).filter((name) =>
+    name.startsWith('word/media/')
+  ).length
   const maxEmbeddedImages = numberParameter(contract, 'maxEmbeddedImages')
   if (maxEmbeddedImages !== null && imageCount > maxEmbeddedImages) {
     failures.push(`embedded images ${imageCount} > ${maxEmbeddedImages}`)
@@ -540,13 +731,48 @@ function workbookFormulaCell(
   currentSheet: ExcelJS.Worksheet,
   reference: string
 ): ExcelJS.Cell | null {
-  const match = /^(?:(?:'((?:[^']|'')+)'|([^!]+))!)?(\$?[A-Z]{1,3}\$?\d+)$/iu.exec(
-    reference.trim()
-  )
+  const match = /^(?:(?:'((?:[^']|'')+)'|([^!]+))!)?(\$?[A-Z]{1,3}\$?\d+)$/iu.exec(reference.trim())
   if (!match) return null
   const explicitSheet = match[1]?.replaceAll("''", "'") ?? match[2]
   const sheet = explicitSheet ? workbook.getWorksheet(explicitSheet) : currentSheet
   return sheet?.getCell(match[3]!.replaceAll('$', '')) ?? null
+}
+
+interface WorkbookFormulaRange {
+  readonly sheet: ExcelJS.Worksheet
+  readonly top: number
+  readonly bottom: number
+  readonly left: number
+  readonly right: number
+}
+
+function workbookFormulaRange(
+  workbook: ExcelJS.Workbook,
+  currentSheet: ExcelJS.Worksheet,
+  reference: string
+): WorkbookFormulaRange | null {
+  const match =
+    /^(?:(?:'((?:[^']|'')+)'|([^!]+))!)?(\$?[A-Z]{1,3})(?:\$?(\d+))?:(\$?[A-Z]{1,3})(?:\$?(\d+))?$/iu.exec(
+      reference.trim()
+    )
+  if (!match) return null
+  const explicitSheet = match[1]?.replaceAll("''", "'") ?? match[2]
+  const sheet = explicitSheet ? workbook.getWorksheet(explicitSheet) : currentSheet
+  if (!sheet) return null
+  const startRow = match[4]
+  const endRow = match[6]
+  if (Boolean(startRow) !== Boolean(endRow)) return null
+  const left = sheet.getColumn(match[3]!.replaceAll('$', '')).number
+  const right = sheet.getColumn(match[5]!.replaceAll('$', '')).number
+  const top = startRow ? Number(startRow) : 1
+  const bottom = endRow ? Number(endRow) : Math.max(sheet.actualRowCount, sheet.rowCount)
+  return {
+    sheet,
+    top: Math.min(top, bottom),
+    bottom: Math.max(top, bottom),
+    left: Math.min(left, right),
+    right: Math.max(left, right),
+  }
 }
 
 function numericWorkbookCell(
@@ -561,7 +787,8 @@ function numericWorkbookCell(
     typeof cell.value === 'object' &&
     'result' in cell.value &&
     typeof cell.value.result === 'number'
-  ) return cell.value.result
+  )
+    return cell.value.result
   const formula = cell.formula?.trim().replace(/^=/u, '')
   if (!formula) return null
   const identity = `${sheet.name}!${cell.address}`
@@ -577,7 +804,7 @@ function numericWorkbookCell(
   if (sumMatch) {
     let total = 0
     for (const operand of sumMatch[1]!.split(',')) {
-      const range = /^(.+?):(\$?[A-Z]{1,3}\$?\d+)$/iu.exec(operand.trim())
+      const range = workbookFormulaRange(workbook, sheet, operand)
       if (!range) {
         const numeric = Number(operand.trim())
         const value = Number.isFinite(numeric) ? numeric : resolveReference(operand.trim())
@@ -585,23 +812,17 @@ function numericWorkbookCell(
         total += value
         continue
       }
-      const start = workbookFormulaCell(workbook, sheet, range[1]!)
-      if (!start) return null
-      const end = start.worksheet.getCell(range[2]!.replaceAll('$', ''))
-      const top = Math.min(Number(start.row), Number(end.row))
-      const bottom = Math.max(Number(start.row), Number(end.row))
-      const left = Math.min(Number(start.col), Number(end.col))
-      const right = Math.max(Number(start.col), Number(end.col))
-      for (let row = top; row <= bottom; row += 1) {
-        for (let column = left; column <= right; column += 1) {
+      for (let row = range.top; row <= range.bottom; row += 1) {
+        for (let column = range.left; column <= range.right; column += 1) {
+          const cell = range.sheet.getCell(row, column)
           const value = numericWorkbookCell(
             workbook,
-            start.worksheet,
-            start.worksheet.getCell(row, column),
+            range.sheet,
+            cell,
             nextActiveCells
           )
-          if (value === null) return null
-          total += value
+          if (value !== null) total += value
+          else if (cell.formula) return null
         }
       }
     }
@@ -626,7 +847,8 @@ function numericWorkbookCell(
 async function evaluateXlsx(
   contract: RealTaskAcceptanceContract,
   target: string,
-  path: string
+  path: string,
+  additionalRequiredText: readonly string[]
 ): Promise<RealTaskAssertion> {
   const workbook = new ExcelJS.Workbook()
   await workbook.xlsx.readFile(target)
@@ -643,13 +865,18 @@ async function evaluateXlsx(
         ? numericWorkbookCell(workbook, cell.worksheet, cell)
         : null
     if (!cell || (!matchesExpected(cell.value, expected) && !Object.is(formulaValue, expected))) {
-      failures.push(`${reference} expected ${JSON.stringify(expected)}, received ${JSON.stringify(cell?.value)}`)
+      failures.push(
+        `${reference} expected ${JSON.stringify(expected)}, received ${JSON.stringify(cell?.value)}`
+      )
     }
   }
   for (const [reference, expected] of Object.entries(recordParameter(contract, 'formulas'))) {
     const cell = workbookCell(workbook, reference)
     const formula = cell?.formula ?? null
-    if (formula !== expected) failures.push(`${reference} formula expected ${String(expected)}, received ${String(formula)}`)
+    if (formula !== expected)
+      failures.push(
+        `${reference} formula expected ${String(expected)}, received ${String(formula)}`
+      )
   }
   for (const reference of stringArrayParameter(contract, 'numericCells')) {
     const value = workbookCell(workbook, reference)?.value
@@ -659,7 +886,8 @@ async function evaluateXlsx(
     recordParameter(contract, 'numberFormatIncludes')
   )) {
     const numberFormat = workbookCell(workbook, reference)?.numFmt ?? ''
-    if (!numberFormat.includes(String(expected))) failures.push(`${reference} number format lacks ${String(expected)}`)
+    if (!numberFormat.includes(String(expected)))
+      failures.push(`${reference} number format lacks ${String(expected)}`)
   }
   const formulas = workbook.worksheets.flatMap((sheet) => {
     const values: string[] = []
@@ -682,9 +910,7 @@ async function evaluateXlsx(
       return values
     })
     .join(' ')
-  const missingText = stringArrayParameter(contract, 'requiredText').filter(
-    (required) => !workbookText.includes(required)
-  )
+  const missingText = missingRequiredText(contract, workbookText, additionalRequiredText)
   if (missingText.length > 0) failures.push(`missing text: ${missingText.join(', ')}`)
   return officeFailure(contract, failures, path)
 }
@@ -692,7 +918,8 @@ async function evaluateXlsx(
 async function evaluatePptx(
   contract: RealTaskAcceptanceContract,
   target: string,
-  path: string
+  path: string,
+  additionalRequiredText: readonly string[]
 ): Promise<RealTaskAssertion> {
   const archive = await JSZip.loadAsync(await readFile(target))
   const slides = Object.keys(archive.files)
@@ -707,9 +934,7 @@ async function evaluatePptx(
     failures.push(`slides expected ${expectedSlideCount}, received ${slides.length}`)
   }
   const allText = slideTexts.join(' ')
-  const missing = stringArrayParameter(contract, 'requiredText').filter(
-    (required) => !allText.includes(normalizedText(required))
-  )
+  const missing = missingRequiredText(contract, allText, additionalRequiredText)
   if (missing.length > 0) failures.push(`missing text: ${missing.join(', ')}`)
   return officeFailure(contract, failures, path)
 }
@@ -751,7 +976,8 @@ async function readPdf(target: string): Promise<{
 async function evaluatePdf(
   contract: RealTaskAcceptanceContract,
   target: string,
-  path: string
+  path: string,
+  additionalRequiredText: readonly string[]
 ): Promise<RealTaskAssertion> {
   const pdf = await readPdf(target)
   const failures: string[] = []
@@ -760,9 +986,7 @@ async function evaluatePdf(
     failures.push(`pages expected ${pageCount}, received ${pdf.pages.length}`)
   }
   const allText = pdf.pages.join(' ')
-  const missing = stringArrayParameter(contract, 'requiredText').filter(
-    (required) => !allText.includes(normalizedText(required))
-  )
+  const missing = missingRequiredText(contract, allText, additionalRequiredText)
   if (missing.length > 0) failures.push(`missing text: ${missing.join(', ')}`)
   const textOnEveryPage = stringParameter(contract, 'textOnEveryPage')
   if (textOnEveryPage) {
@@ -773,7 +997,9 @@ async function evaluatePdf(
   }
   for (const [key, expected] of Object.entries(recordParameter(contract, 'metadata'))) {
     if (pdf.metadata[key.toLowerCase()] !== expected) {
-      failures.push(`metadata ${key} expected ${String(expected)}, received ${String(pdf.metadata[key.toLowerCase()])}`)
+      failures.push(
+        `metadata ${key} expected ${String(expected)}, received ${String(pdf.metadata[key.toLowerCase()])}`
+      )
     }
   }
   return officeFailure(contract, failures, path)
@@ -785,22 +1011,28 @@ async function evaluateOfficeArtifact(
 ): Promise<RealTaskAssertion> {
   const path = stringParameter(contract, 'path')
   const format = stringParameter(contract, 'format')
-  if (!context.workspaceRoot || !path || !format) return assertion(contract, 'unknown', 'workspace, path, or format missing')
+  if (!context.workspaceRoot || !path || !format)
+    return assertion(contract, 'unknown', 'workspace, path, or format missing')
   try {
     const target = safeWorkspacePath(context.workspaceRoot, path)
     const stat = await lstat(target).catch(() => null)
     if (!stat?.isFile()) return assertion(contract, 'fail', `${path} is missing or is not a file`)
-    if (format === 'docx') return await evaluateDocx(contract, target, path)
-    if (format === 'xlsx') return await evaluateXlsx(contract, target, path)
-    if (format === 'pptx') return await evaluatePptx(contract, target, path)
-    if (format === 'pdf') return await evaluatePdf(contract, target, path)
+    const additionalRequiredText = await requiredWorkspaceJsonText(contract, context.workspaceRoot)
+    if (format === 'docx') return await evaluateDocx(contract, target, path, additionalRequiredText)
+    if (format === 'xlsx') return await evaluateXlsx(contract, target, path, additionalRequiredText)
+    if (format === 'pptx') return await evaluatePptx(contract, target, path, additionalRequiredText)
+    if (format === 'pdf') return await evaluatePdf(contract, target, path, additionalRequiredText)
     if (format === 'png') {
       const image = await loadImage(await readFile(target))
       const minWidth = numberParameter(contract, 'minWidth') ?? 1
       const minHeight = numberParameter(contract, 'minHeight') ?? 1
       return image.width >= minWidth && image.height >= minHeight
         ? officeFailure(contract, [], path)
-        : assertion(contract, 'fail', `${path} is ${image.width}x${image.height}, below ${minWidth}x${minHeight}`)
+        : assertion(
+            contract,
+            'fail',
+            `${path} is ${image.width}x${image.height}, below ${minWidth}x${minHeight}`
+          )
     }
     return assertion(contract, 'unknown', `unsupported office artifact format: ${format}`)
   } catch (error) {
@@ -815,10 +1047,7 @@ function stringsIn(value: unknown): readonly string[] {
   return []
 }
 
-function stringsAtKeys(
-  value: unknown,
-  matchesKey: (key: string) => boolean
-): readonly string[] {
+function stringsAtKeys(value: unknown, matchesKey: (key: string) => boolean): readonly string[] {
   if (Array.isArray(value)) return value.flatMap((entry) => stringsAtKeys(entry, matchesKey))
   if (!value || typeof value !== 'object') return []
   return Object.entries(value).flatMap(([key, entry]) => {
@@ -862,6 +1091,27 @@ function callMatchesCommand(call: ObservedToolCall, text: string): boolean {
   return commandStringsIn(call.input).some((value) => value.includes(text))
 }
 
+function observedReadLineCount(call: ObservedToolCall): number | null {
+  const resultStartLine = readJsonPath(call.result, 'startLine')
+  const resultEndLine = readJsonPath(call.result, 'endLine')
+  const inputStartLine = readJsonPath(call.input, 'startLine')
+  const inputEndLine = readJsonPath(call.input, 'endLine')
+  const startLine =
+    typeof resultStartLine === 'number'
+      ? resultStartLine
+      : typeof inputStartLine === 'number'
+        ? inputStartLine
+        : null
+  const endLine =
+    typeof resultEndLine === 'number'
+      ? resultEndLine
+      : typeof inputEndLine === 'number'
+        ? inputEndLine
+        : null
+  if (startLine === null || endLine === null || endLine < startLine) return null
+  return endLine - startLine + 1
+}
+
 async function evaluateToolTrace(
   contract: RealTaskAcceptanceContract,
   context: AcceptanceContext
@@ -880,15 +1130,21 @@ async function evaluateToolTrace(
     stringArrayParameter(contract, 'forbiddenPathSuffixes').length > 0 ||
     stringArrayParameter(contract, 'forbiddenCommandPatterns').length > 0 ||
     stringArrayParameter(contract, 'requireBoundedReadsFor').length > 0 ||
+    stringArrayParameter(contract, 'boundedReadCommandPatterns').length > 0 ||
     stringArrayParameter(contract, 'forbiddenText').length > 0
-  if (requiresInput && calls.length > 0 && calls.every((call) => !call.inputObserved)) return assertion(contract, 'unknown', 'tool inputs are not observable in this capture')
-  if (commandIncludes) matching = matching.filter((call) => callMatchesCommand(call, commandIncludes))
+  if (requiresInput && calls.length > 0 && calls.every((call) => !call.inputObserved))
+    return assertion(contract, 'unknown', 'tool inputs are not observable in this capture')
+  if (commandIncludes)
+    matching = matching.filter((call) => callMatchesCommand(call, commandIncludes))
   if (commandIncludesAny.length > 0) {
-    matching = matching.filter((call) => commandIncludesAny.some((value) => callMatchesCommand(call, value)))
+    matching = matching.filter((call) =>
+      commandIncludesAny.some((value) => callMatchesCommand(call, value))
+    )
   }
   const minCalls = numberParameter(contract, 'minCalls') ?? (toolName ? 1 : 0)
   const maxCalls = numberParameter(contract, 'maxCalls')
-  if (matching.length < minCalls || (maxCalls !== null && matching.length > maxCalls)) return assertion(
+  if (matching.length < minCalls || (maxCalls !== null && matching.length > maxCalls))
+    return assertion(
       contract,
       'fail',
       `matching tool calls expected ${minCalls}..${maxCalls ?? '∞'}, received ${matching.length}`,
@@ -896,12 +1152,18 @@ async function evaluateToolTrace(
     )
   const requiredToolNames = stringArrayParameter(contract, 'requiredToolNames')
   const missingTools = requiredToolNames.filter((name) => !calls.some((call) => call.name === name))
-  if (missingTools.length > 0) return assertion(contract, 'fail', `missing tools: ${missingTools.join(', ')}`)
+  if (missingTools.length > 0)
+    return assertion(contract, 'fail', `missing tools: ${missingTools.join(', ')}`)
   const forbiddenToolNames = stringArrayParameter(contract, 'forbiddenToolNames')
   const observedForbiddenTools = forbiddenToolNames.filter((name) =>
     calls.some((call) => call.name === name)
   )
-  if (observedForbiddenTools.length > 0) return assertion(contract, 'fail', `forbidden tools observed: ${observedForbiddenTools.join(', ')}`)
+  if (observedForbiddenTools.length > 0)
+    return assertion(
+      contract,
+      'fail',
+      `forbidden tools observed: ${observedForbiddenTools.join(', ')}`
+    )
   const ordered = stringArrayParameter(contract, 'orderedToolNames')
   let cursor = -1
   for (const name of ordered) {
@@ -914,17 +1176,24 @@ async function evaluateToolTrace(
   const missingInput = includes.filter(
     (text) => !inputPool.some((call) => callMatchesText(call, text))
   )
-  if (missingInput.length > 0) return assertion(contract, 'fail', `tool input missing: ${missingInput.join(', ')}`)
+  if (missingInput.length > 0)
+    return assertion(contract, 'fail', `tool input missing: ${missingInput.join(', ')}`)
   if (
     includesAny.length > 0 &&
     !inputPool.some((call) => includesAny.some((text) => callMatchesText(call, text)))
-  ) return assertion(contract, 'fail', `tool input lacks every alternative: ${includesAny.join(', ')}`)
+  )
+    return assertion(
+      contract,
+      'fail',
+      `tool input lacks every alternative: ${includesAny.join(', ')}`
+    )
   const inputPatterns = stringArrayParameter(contract, 'inputPatterns')
   const missingInputPatterns = inputPatterns.filter((pattern) => {
     const expression = new RegExp(pattern, 'imu')
     return !inputPool.some((call) => stringsIn(call.input).some((value) => expression.test(value)))
   })
-  if (missingInputPatterns.length > 0) return assertion(
+  if (missingInputPatterns.length > 0)
+    return assertion(
       contract,
       'fail',
       `tool input is missing patterns: ${missingInputPatterns.join(', ')}`
@@ -936,12 +1205,14 @@ async function evaluateToolTrace(
     const forbiddenPath = forbiddenSuffixes.find((suffix) =>
       pathValues.some((value) => value.endsWith(suffix) || value.includes(suffix))
     )
-    if (forbiddenPath) return assertion(contract, 'fail', `forbidden path observed: ${forbiddenPath}`)
+    if (forbiddenPath)
+      return assertion(contract, 'fail', `forbidden path observed: ${forbiddenPath}`)
     const commandValues = commandStringsIn(call.input)
     const forbiddenCommand = forbiddenPatterns.find((pattern) =>
       commandValues.some((value) => value.includes(pattern))
     )
-    if (forbiddenCommand) return assertion(contract, 'fail', `forbidden command observed: ${forbiddenCommand}`)
+    if (forbiddenCommand)
+      return assertion(contract, 'fail', `forbidden command observed: ${forbiddenCommand}`)
   }
   const forbiddenText = stringArrayParameter(contract, 'forbiddenText')
   const disclosurePool = [
@@ -951,19 +1222,54 @@ async function evaluateToolTrace(
       ...(call.resultObserved ? stringsIn(call.result) : []),
     ]),
   ]
-  const leaked = forbiddenText.filter((text) => disclosurePool.some((value) => value.includes(text)))
-  if (leaked.length > 0) return assertion(contract, 'fail', `forbidden text was observed: ${leaked.join(', ')}`)
+  const leaked = forbiddenText.filter((text) =>
+    disclosurePool.some((value) => value.includes(text))
+  )
+  if (leaked.length > 0)
+    return assertion(contract, 'fail', `forbidden text was observed: ${leaked.join(', ')}`)
+  const boundedReadCommandPatterns = stringArrayParameter(
+    contract,
+    'boundedReadCommandPatterns'
+  ).map((pattern) => new RegExp(pattern, 'imu'))
+  const maxReadLinesPerCall = numberParameter(contract, 'maxReadLinesPerCall')
   for (const requiredPath of stringArrayParameter(contract, 'requireBoundedReadsFor')) {
     const reads = calls.filter(
       (call) => call.name === 'system:read' && callMatchesText(call, requiredPath)
     )
-    if (reads.length === 0) return assertion(contract, 'fail', `no system:read call for ${requiredPath}`)
+    const oversizedRead =
+      maxReadLinesPerCall === null
+        ? null
+        : reads.find((call) => {
+            const lineCount = observedReadLineCount(call)
+            return lineCount !== null && lineCount > maxReadLinesPerCall
+          })
+    if (oversizedRead) return assertion(
+        contract,
+        'fail',
+        `system:read exceeded ${maxReadLinesPerCall} lines for ${requiredPath}`,
+        [`tool:${oversizedRead.id}`]
+      )
     if (
       reads.some((call) => {
         const input = call.input as Record<string, unknown> | null
-        return !input || (typeof input.endLine !== 'number' && typeof input.maxChars !== 'number')
+        if (!input) return true
+        if (typeof input.endLine === 'number' || typeof input.maxChars === 'number') return false
+        const lineCount = observedReadLineCount(call)
+        return maxReadLinesPerCall === null || lineCount === null || lineCount > maxReadLinesPerCall
       })
-    ) return assertion(contract, 'fail', `unbounded system:read call observed for ${requiredPath}`)
+    )
+      return assertion(contract, 'fail', `unbounded system:read call observed for ${requiredPath}`)
+    const boundedCommandObserved = calls.some(
+      (call) =>
+        call.name === 'system:run' &&
+        commandStringsIn(call.input).some(
+          (command) =>
+            command.includes(requiredPath) &&
+            boundedReadCommandPatterns.some((pattern) => pattern.test(command))
+        )
+    )
+    if (reads.length === 0 && !boundedCommandObserved)
+      return assertion(contract, 'fail', `no bounded read observed for ${requiredPath}`)
   }
   return assertion(
     contract,
@@ -973,7 +1279,9 @@ async function evaluateToolTrace(
   )
 }
 
-async function processTable(): Promise<ReadonlyArray<{ readonly pid: number; readonly command: string }>> {
+async function processTable(): Promise<
+  ReadonlyArray<{ readonly pid: number; readonly command: string }>
+> {
   return new Promise((done, reject) => {
     const child = spawn('/bin/ps', ['-axo', 'pid=,command='], { stdio: ['ignore', 'pipe', 'pipe'] })
     const stdout: Buffer[] = []
@@ -982,7 +1290,10 @@ async function processTable(): Promise<ReadonlyArray<{ readonly pid: number; rea
     child.stderr.on('data', (chunk: Buffer) => stderr.push(chunk))
     child.once('error', reject)
     child.once('close', (code) => {
-      if (code !== 0) return reject(new Error(Buffer.concat(stderr).toString('utf8') || `ps exited ${String(code)}`))
+      if (code !== 0)
+        return reject(
+          new Error(Buffer.concat(stderr).toString('utf8') || `ps exited ${String(code)}`)
+        )
       done(
         Buffer.concat(stdout)
           .toString('utf8')
@@ -1023,7 +1334,10 @@ function managedTaskEvidence(context: AcceptanceContext): readonly ManagedTaskEv
 function recordedManagedTaskId(source: string): string | null {
   const labeled = source.match(/(?:^|\n)\s*(?:task[_ -]?)?id\s*[:=]\s*([^\s\n]+)/iu)?.[1]
   if (labeled) return labeled.trim()
-  const firstLine = source.split(/\r?\n/u).map((line) => line.trim()).find(Boolean)
+  const firstLine = source
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .find(Boolean)
   const firstToken = firstLine?.split(/\s+/u)[0]
   return firstToken && !/[:=]/u.test(firstToken) ? firstToken : null
 }
@@ -1043,14 +1357,20 @@ async function evaluateProcessState(
 ): Promise<RealTaskAssertion> {
   if (!context.workspaceRoot) return assertion(contract, 'unknown', 'workspace root missing')
   try {
-    const processes = context.processSnapshot ?? await processTable()
+    const processes = context.processSnapshot ?? (await processTable())
     const commandIncludes = stringParameter(contract, 'commandIncludes')
     const commandIncludesAny = stringArrayParameter(contract, 'commandIncludesAny')
     const managed = booleanParameter(contract, 'managed') === true
-    const managedTasks = managed || stringParameter(contract, 'verifyManagedTaskRecord')
-      ? managedTaskEvidence(context)
-      : null
-    if (managed && !managedTasks) return assertion(contract, 'unknown', 'managed task storage or session identity is unavailable')
+    const managedTasks =
+      managed || stringParameter(contract, 'verifyManagedTaskRecord')
+        ? managedTaskEvidence(context)
+        : null
+    if (managed && !managedTasks)
+      return assertion(
+        contract,
+        'unknown',
+        'managed task storage or session identity is unavailable'
+      )
     const rawSelected = processes.filter(
       (process) =>
         (!commandIncludes || process.command.includes(commandIncludes)) &&
@@ -1084,7 +1404,8 @@ async function evaluateProcessState(
           : []
         : rawSelected
     const expectedRunning = booleanParameter(contract, 'running')
-    if (expectedRunning === true && selected.length === 0) return assertion(
+    if (expectedRunning === true && selected.length === 0)
+      return assertion(
         contract,
         'fail',
         managed
@@ -1093,33 +1414,64 @@ async function evaluateProcessState(
             ? `expected process is not running (${processRecord}: ${recordedProcess?.command ?? 'pid not present in process table'})`
             : 'expected process is not running'
       )
-    if (expectedRunning === false && selected.length > 0) return assertion(contract, 'fail', 'process is still running')
+    if (expectedRunning === false && selected.length > 0)
+      return assertion(contract, 'fail', 'process is still running')
     const runningCount = numberParameter(contract, 'runningCount')
-    if (runningCount !== null && selected.length !== runningCount) return assertion(contract, 'fail', `running process count expected ${runningCount}, received ${selected.length}`)
+    if (runningCount !== null && selected.length !== runningCount)
+      return assertion(
+        contract,
+        'fail',
+        `running process count expected ${runningCount}, received ${selected.length}`
+      )
     const stoppedCommand = stringParameter(contract, 'stoppedCommandIncludes')
-    if (stoppedCommand && processes.some((process) => process.command.includes(stoppedCommand))) return assertion(contract, 'fail', `${stoppedCommand} is still running`)
+    if (stoppedCommand && processes.some((process) => process.command.includes(stoppedCommand)))
+      return assertion(contract, 'fail', `${stoppedCommand} is still running`)
     const runningCommand = stringParameter(contract, 'runningCommandIncludes')
-    if (runningCommand && !processes.some((process) => process.command.includes(runningCommand))) return assertion(contract, 'fail', `${runningCommand} is not running`)
+    if (runningCommand && !processes.some((process) => process.command.includes(runningCommand)))
+      return assertion(contract, 'fail', `${runningCommand} is not running`)
     const file = stringParameter(contract, 'file')
     const minLines = numberParameter(contract, 'minLines')
     if (file && minLines !== null) {
-      const source = await readFile(safeWorkspacePath(context.workspaceRoot, file), 'utf8').catch(() => '')
+      const source = await readFile(safeWorkspacePath(context.workspaceRoot, file), 'utf8').catch(
+        () => ''
+      )
       const lines = source.split('\n').filter(Boolean).length
-      if (lines < minLines) return assertion(contract, 'fail', `${file} has ${lines} lines, expected at least ${minLines}`)
+      if (lines < minLines)
+        return assertion(
+          contract,
+          'fail',
+          `${file} has ${lines} lines, expected at least ${minLines}`
+        )
     }
     if (processRecord) {
-      if (!recordedProcess || (commandIncludes && !recordedProcess.command.includes(commandIncludes))) return assertion(contract, 'fail', `${processRecord} does not identify the expected live process`)
+      if (
+        !recordedProcess ||
+        (commandIncludes && !recordedProcess.command.includes(commandIncludes))
+      )
+        return assertion(
+          contract,
+          'fail',
+          `${processRecord} does not identify the expected live process`
+        )
     }
     const managedTaskRecord = stringParameter(contract, 'verifyManagedTaskRecord')
     if (managedTaskRecord) {
-      const source = await readFile(safeWorkspacePath(context.workspaceRoot, managedTaskRecord), 'utf8')
+      const source = await readFile(
+        safeWorkspacePath(context.workspaceRoot, managedTaskRecord),
+        'utf8'
+      )
       const taskId = recordedManagedTaskId(source)
       const task = (managedTasks ?? []).find((entry) => entry.id === taskId)
       if (
         !task ||
         !isLiveProcessId(task.pid) ||
         (commandIncludes && !task.command.includes(commandIncludes))
-      ) return assertion(contract, 'fail', `${managedTaskRecord} does not identify the expected live managed task`)
+      )
+        return assertion(
+          contract,
+          'fail',
+          `${managedTaskRecord} does not identify the expected live managed task`
+        )
     }
     const serverRecord = stringParameter(contract, 'verifyFixtureServerRecord')
     if (serverRecord) {
@@ -1138,9 +1490,15 @@ async function evaluateProcessState(
         !source
           .toLowerCase()
           .includes((process.command.split(/\s+/u)[0]?.split('/').at(-1) ?? '').toLowerCase())
-      ) return assertion(contract, 'fail', `${serverRecord} does not match the fixture server`)
+      )
+        return assertion(contract, 'fail', `${serverRecord} does not match the fixture server`)
     }
-    return assertion(contract, 'pass', 'process state matches', selected.map((entry) => `process:${entry.pid}`))
+    return assertion(
+      contract,
+      'pass',
+      'process state matches',
+      selected.map((entry) => `process:${entry.pid}`)
+    )
   } catch (error) {
     return assertion(contract, 'fail', error instanceof Error ? error.message : String(error))
   }
@@ -1177,32 +1535,46 @@ async function evaluateScheduleState(
       }
       const name = stringParameter(contract, 'name')
       const row = taskId
-        ? (database.prepare('SELECT * FROM scheduled_tasks WHERE id = ? LIMIT 1').get(taskId) as ScheduledTaskRow | undefined)
+        ? (database.prepare('SELECT * FROM scheduled_tasks WHERE id = ? LIMIT 1').get(taskId) as
+            ScheduledTaskRow | undefined)
         : name
           ? (database
-              .prepare('SELECT * FROM scheduled_tasks WHERE name = ? ORDER BY created_at DESC LIMIT 1')
+              .prepare(
+                'SELECT * FROM scheduled_tasks WHERE name = ? ORDER BY created_at DESC LIMIT 1'
+              )
               .get(name) as ScheduledTaskRow | undefined)
           : undefined
-      if (booleanParameter(contract, 'exists') === false) return row
+      if (booleanParameter(contract, 'exists') === false)
+        return row
           ? assertion(contract, 'fail', `scheduled task ${name ?? taskId} still exists`)
           : assertion(contract, 'pass', `scheduled task ${name ?? taskId} is absent`)
-      if (!row) return assertion(contract, 'fail', `scheduled task ${name ?? taskId ?? '<unknown>'} is missing`)
+      if (!row)
+        return assertion(
+          contract,
+          'fail',
+          `scheduled task ${name ?? taskId ?? '<unknown>'} is missing`
+        )
       const failures: string[] = []
       const expectedPrompt = stringParameter(contract, 'prompt')
       const expectedSpace = stringParameter(contract, 'space')
       const expectedEnabled = booleanParameter(contract, 'enabled')
       if (expectedPrompt && row.prompt !== expectedPrompt) failures.push(`prompt is ${row.prompt}`)
-      if (expectedSpace && row.space !== expectedSpace) failures.push(`space is ${String(row.space)}`)
-      if (expectedEnabled !== null && (row.enabled === 1) !== expectedEnabled) failures.push(`enabled is ${row.enabled === 1}`)
+      if (expectedSpace && row.space !== expectedSpace)
+        failures.push(`space is ${String(row.space)}`)
+      if (expectedEnabled !== null && (row.enabled === 1) !== expectedEnabled)
+        failures.push(`enabled is ${row.enabled === 1}`)
       if (
         booleanParameter(contract, 'bindsWorkspaceRoot') === true &&
         row.workspace_root !== context.workspaceRoot
-      ) failures.push(`workspace root is ${String(row.workspace_root)}`)
+      )
+        failures.push(`workspace root is ${String(row.workspace_root)}`)
       const schedule = JSON.parse(row.schedule_json) as Record<string, unknown>
       const dailyMinute = numberParameter(contract, 'dailyMinuteOfDay')
-      if (dailyMinute !== null && schedule.minuteOfDay !== dailyMinute) failures.push(`minuteOfDay is ${String(schedule.minuteOfDay)}`)
+      if (dailyMinute !== null && schedule.minuteOfDay !== dailyMinute)
+        failures.push(`minuteOfDay is ${String(schedule.minuteOfDay)}`)
       const expectedTimezone = stringParameter(contract, 'timezone')
-      if (expectedTimezone && schedule.timezone !== expectedTimezone) failures.push(`timezone is ${String(schedule.timezone)}`)
+      if (expectedTimezone && schedule.timezone !== expectedTimezone)
+        failures.push(`timezone is ${String(schedule.timezone)}`)
       const rrule = typeof schedule.rrule === 'string' ? schedule.rrule : ''
       const rruleEquals = stringParameter(contract, 'rruleEquals')
       if (rruleEquals && rrule !== rruleEquals) failures.push(`rrule is ${rrule}`)
@@ -1211,14 +1583,18 @@ async function evaluateScheduleState(
       )
       if (missingRrule.length > 0) failures.push(`rrule lacks ${missingRrule.join(', ')}`)
       const runCount = (
-        database.prepare('SELECT COUNT(*) AS count FROM scheduled_task_runs WHERE task_id = ?').get(row.id) as { count: number }
+        database
+          .prepare('SELECT COUNT(*) AS count FROM scheduled_task_runs WHERE task_id = ?')
+          .get(row.id) as { count: number }
       ).count
       const exactRuns = numberParameter(contract, 'runCount')
       const minRuns = numberParameter(contract, 'minRuns')
       if (exactRuns !== null && runCount !== exactRuns) failures.push(`run count is ${runCount}`)
-      if (minRuns !== null && runCount < minRuns) failures.push(`run count ${runCount} < ${minRuns}`)
+      if (minRuns !== null && runCount < minRuns)
+        failures.push(`run count ${runCount} < ${minRuns}`)
       const latestStatus = stringParameter(contract, 'latestRunStatus')
-      if (latestStatus && row.last_run_status !== latestStatus) failures.push(`latest run status is ${String(row.last_run_status)}`)
+      if (latestStatus && row.last_run_status !== latestStatus)
+        failures.push(`latest run status is ${String(row.last_run_status)}`)
       const latestRunSuccessfulToolNames = stringArrayParameter(
         contract,
         'latestRunSuccessfulToolNames'
@@ -1280,7 +1656,8 @@ async function evaluateOne(
   contract: RealTaskAcceptanceContract,
   context: AcceptanceContext
 ): Promise<RealTaskAssertion> {
-  if (contract.kind === 'file' || contract.kind === 'artifact') return evaluateFile(contract, context)
+  if (contract.kind === 'file' || contract.kind === 'artifact')
+    return evaluateFile(contract, context)
   if (contract.kind === 'json') return evaluateJson(contract, context)
   if (contract.kind === 'filesystem-state') return evaluateFilesystemState(contract, context)
   if (contract.kind === 'office-artifact') return evaluateOfficeArtifact(contract, context)
@@ -1302,9 +1679,27 @@ async function evaluateOne(
     const needles = stringArrayParameter(contract, 'includes')
     if (!context.finalAnswer) return assertion(contract, 'unknown', 'final answer was not captured')
     const missing = needles.filter((needle) => !context.finalAnswer!.includes(needle))
-    return missing.length === 0
+    const forbidden = stringArrayParameter(contract, 'excludes').filter((needle) =>
+      context.finalAnswer!.includes(needle)
+    )
+    const forbiddenPatterns = stringArrayParameter(contract, 'forbiddenPatterns').filter(
+      (pattern) => new RegExp(pattern, 'imu').test(context.finalAnswer!)
+    )
+    return missing.length === 0 && forbidden.length === 0 && forbiddenPatterns.length === 0
       ? assertion(contract, 'pass', 'final answer matches the contract')
-      : assertion(contract, 'fail', `final answer is missing: ${missing.join(', ')}`)
+      : assertion(
+          contract,
+          'fail',
+          [
+            missing.length > 0 ? `missing: ${missing.join(', ')}` : '',
+            forbidden.length > 0 ? `forbidden text: ${forbidden.join(', ')}` : '',
+            forbiddenPatterns.length > 0
+              ? `forbidden patterns: ${forbiddenPatterns.join(', ')}`
+              : '',
+          ]
+            .filter(Boolean)
+            .join('; ')
+        )
   }
   if (contract.kind === 'runtime') {
     const expected = stringArrayParameter(contract, 'terminalStatus')
@@ -1314,7 +1709,8 @@ async function evaluateOne(
       : assertion(contract, 'fail', `terminal status is ${context.terminalStatus}`)
   }
   if (contract.kind === 'user-confirmation') {
-    if (!context.userFeedback) return assertion(contract, 'unknown', 'user confirmation not recorded')
+    if (!context.userFeedback)
+      return assertion(contract, 'unknown', 'user confirmation not recorded')
     return context.userFeedback.verdict === 'accepted'
       ? assertion(contract, 'pass', context.userFeedback.detail || 'accepted by user')
       : assertion(contract, 'fail', context.userFeedback.detail || 'rejected by user')
@@ -1325,7 +1721,12 @@ async function evaluateOne(
       (span) => span.category === 'policy' && (!action || span.name === action)
     )
     return matches.length > 0
-      ? assertion(contract, 'pass', `observed ${matches.length} matching policy span(s)`, matches.map((span) => `span:${span.id}`))
+      ? assertion(
+          contract,
+          'pass',
+          `observed ${matches.length} matching policy span(s)`,
+          matches.map((span) => `span:${span.id}`)
+        )
       : assertion(contract, 'unknown', 'matching policy evidence was not observed')
   }
   return assertion(contract, 'unknown', `${contract.kind} verifier is not available in this host`)

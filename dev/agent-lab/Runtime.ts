@@ -10,6 +10,7 @@ import type { AgentLabRuntime } from '@velaros-ai/agent-lab/runner'
 
 import { DesktopJourneyCatalog } from './Catalog'
 import { createDesktopDriver } from './Driver'
+import type { DesktopAgentLabSessionTarget } from './SessionTopology'
 import { createDesktopVerifierRegistry } from './Verifier'
 
 const execFileAsync = promisify(execFile)
@@ -29,7 +30,8 @@ function detectorRegistry(): DetectorRegistry {
 }
 
 export async function createAgentLabRuntime(
-  catalog: readonly JourneySpec[] = DesktopJourneyCatalog
+  catalog: readonly JourneySpec[] = DesktopJourneyCatalog,
+  options: { readonly sessionTarget?: DesktopAgentLabSessionTarget } = {}
 ): Promise<AgentLabRuntime> {
   const journeys = new Map(catalog.map((journey) => [journey.id, journey]))
   const [sourceCommit, consumerCommit] = await Promise.all([
@@ -54,7 +56,7 @@ export async function createAgentLabRuntime(
     resolveDriver: (trial) => {
       const journey = journeys.get(trial.journeyId)
       if (!journey) throw new Error(`Unknown Desktop journey: ${trial.journeyId}`)
-      return createDesktopDriver({ trial, journey })
+      return createDesktopDriver({ trial, journey, sessionTarget: options.sessionTarget })
     },
   }
 }

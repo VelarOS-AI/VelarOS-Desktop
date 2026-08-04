@@ -14,6 +14,8 @@ module.exports = ({ helpers }) => {
   const DEFAULT_LOGIN_PORT = 19877
   const DEFAULT_CONFIG_CACHE_TTL_MS = 5 * 60 * 1000
   const DEFAULT_REQUEST_TIMEOUT_MS = 30000
+  const OPENROUTER_MODELS_URL = 'https://openrouter.ai/api/v1/models'
+  const OPENROUTER_MODEL_CACHE_TTL_MS = 60 * 60 * 1000
   const MAX_OUTPUT_TOKENS_HARD_LIMIT = 32000
   const AUTO_MODEL_ID = 'auto'
   const DEFAULT_CHAT_MODEL_ID = 'ultra'
@@ -38,6 +40,11 @@ module.exports = ({ helpers }) => {
   const CLAUDE_ADAPTIVE_THINKING_MATCHERS = [
     /claude-(?:opus|sonnet)-(?:latest|4[.-](?:6|7)(?:\D|$))/i,
     /claude-4[.-](?:6|7)(?:\D|$).*(?:opus|sonnet)/i,
+  ]
+  const CLAUDE_IMAGE_INPUT_MATCHERS = [
+    /claude-3(?:[.-]\d+)?-(?:opus|sonnet|haiku)/i,
+    /claude-(?:opus|sonnet|haiku)-(?:latest|4(?:[.-]\d+)?)/i,
+    /claude-4(?:[.-]\d+)?-(?:opus|sonnet|haiku)/i,
   ]
   const REASONING_MATCHERS = {
     anthropic: CLAUDE_REASONING_MATCHERS,
@@ -79,10 +86,38 @@ module.exports = ({ helpers }) => {
 
   function normalizeModelInputModalities(value) {
     if (!Array.isArray(value)) return undefined
-    const modalities = [...new Set(value.filter((entry) =>
-      entry === 'text' || entry === 'image' || entry === 'audio'
-    ))]
+    const modalities = [
+      ...new Set(
+        value.filter((entry) => entry === 'text' || entry === 'image' || entry === 'audio')
+      ),
+    ]
     return modalities.length ? modalities : undefined
+  }
+
+  function resolveModelInputModalities(provider, model, declaredModalities) {
+    const declared = normalizeModelInputModalities(declaredModalities)
+    if (declared) return declared
+
+    const normalizedProvider = String(provider || '')
+      .trim()
+      .toLowerCase()
+    const normalizedModel = String(model || '').trim()
+    const isClaudeTransport =
+      normalizedProvider === 'anthropic' ||
+      normalizedProvider === 'bedrock' ||
+      (normalizedProvider === 'openrouter' && normalizedModel.startsWith('anthropic/'))
+    const acceptsImages =
+      isClaudeTransport &&
+      CLAUDE_IMAGE_INPUT_MATCHERS.some((matcher) => matcher.test(normalizedModel))
+    return acceptsImages ? ['text', 'image'] : ['text']
+  }
+
+  function readOpenRouterModelInputModalities(raw, model) {
+    if (!isPlainObject(raw) || !Array.isArray(raw.data)) return undefined
+    const entry = raw.data.find((item) => isPlainObject(item) && item.id === model)
+    if (!entry) return undefined
+    const architecture = isPlainObject(entry.architecture) ? entry.architecture : null
+    return normalizeModelInputModalities(architecture && architecture.input_modalities)
   }
 
   function readModelTierEntries(raw) {
@@ -142,6 +177,8 @@ module.exports = ({ helpers }) => {
       this.embeddingInfoPromise = null
       this.embeddingInfoGatewayUrl = ''
       this.embeddingInfoCacheExpiresAt = 0
+      this.openRouterModelsPromise = null
+      this.openRouterModelsCacheExpiresAt = 0
       this.persistSession = true
       this.interactiveLoginAllowed = true
       this.rejectedSessionFingerprints = new Set()
@@ -289,17 +326,50 @@ module.exports = ({ helpers }) => {
         throw new Error('AirJelly agent-model response is missing provider/model')
       }
 
+      const provider = String(config.provider)
+      const model = String(config.model)
+      const declaredModalities = config.inputModalities || config.input_modalities
+      const normalizedDeclaredModalities = normalizeModelInputModalities(declaredModalities)
+      const catalogModalities =
+        !normalizedDeclaredModalities && provider === 'openrouter'
+          ? await this.getOpenRouterModelInputModalities(model)
+          : undefined
       return {
-        provider: String(config.provider),
-        model: String(config.model),
+        provider,
+        model,
         contextWindow: toPositiveInteger(config.contextWindow),
-        inputModalities: normalizeModelInputModalities(
-          config.inputModalities || config.input_modalities
+        inputModalities: resolveModelInputModalities(
+          provider,
+          model,
+          normalizedDeclaredModalities ?? catalogModalities
         ),
         maxOutputTokens: toPositiveInteger(config.maxOutputTokens || config.max_output_tokens),
         reasoning: typeof config.reasoning === 'boolean' ? config.reasoning : undefined,
         region: typeof config.region === 'string' ? config.region : undefined,
       }
+    }
+
+    async getOpenRouterModelInputModalities(model) {
+      if (
+        !this.openRouterModelsPromise ||
+        !this.isRuntimeConfigCacheFresh(this.openRouterModelsCacheExpiresAt)
+      ) {
+        this.openRouterModelsCacheExpiresAt = Date.now() + OPENROUTER_MODEL_CACHE_TTL_MS
+        this.openRouterModelsPromise = this.withRequestTimeout('OpenRouter model catalog', (signal) =>
+          helpers.fetch(OPENROUTER_MODELS_URL, { signal })
+        )
+          .then(async (response) => {
+            if (!response.ok)
+              throw new Error(`OpenRouter model catalog load failed (${response.status})`)
+            return response.json()
+          })
+          .catch(() => {
+            this.openRouterModelsPromise = null
+            this.openRouterModelsCacheExpiresAt = 0
+            return null
+          })
+      }
+      return readOpenRouterModelInputModalities(await this.openRouterModelsPromise, model)
     }
 
     async fetchModelTiers(gatewayUrl) {

@@ -117,6 +117,12 @@ export enum IpcChannel {
   Chat_LoadWorkerThreadDetail = 'chat:load-worker-thread-detail',
   /** 列出不会随历史压缩丢失的活跃上下文。 */
   Chat_ListActiveContext = 'chat:list-active-context',
+  /** 列出当前工作区中由模型维护的受保护长期指令。 */
+  Chat_ListActiveDirectives = 'chat:list-active-directives',
+  /** 用户从当前工作区保护区移除指定长期指令。 */
+  Chat_ArchiveActiveDirective = 'chat:archive-active-directive',
+  /** 当前工作区受保护长期指令已变更。 */
+  Chat_ActiveDirectivesChanged = 'chat:active-directives-changed',
   /** 生成 ActiveContextStore 治理建议。 */
   Chat_AssessActiveContextGovernance = 'chat:assess-active-context-governance',
   /** 对 ActiveContextStore 治理建议做接受、拒绝或忽略决策。 */

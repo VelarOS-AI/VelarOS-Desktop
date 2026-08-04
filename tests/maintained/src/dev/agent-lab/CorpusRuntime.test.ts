@@ -7,8 +7,34 @@ import { test } from 'node:test'
 import type { VelarHooksClient } from '@velaros-ai/agent-lab/drivers'
 import type { JourneySetup, SessionHandle } from '@velaros-ai/agent-lab/protocol'
 
-import { DesktopCorpusRuntimeManager } from '../../../../../dev/agent-lab/corpus/CorpusRuntime'
+import {
+  DesktopCorpusRuntimeManager,
+  scheduleProposalInputs,
+} from '../../../../../dev/agent-lab/corpus/CorpusRuntime'
 import { materializeCorpusFixture } from '../../../../../dev/agent-lab/corpus/FixtureMaterializer'
+
+test('schedule proposal projection accepts only canonical tool calls', () => {
+  const proposal = {
+    name: '每日收尾提醒',
+    prompt: '整理当天未完成事项',
+    rrule: 'FREQ=DAILY;BYHOUR=18;BYMINUTE=30',
+    timezone: 'Asia/Shanghai',
+    space: 'system',
+  }
+  const captured = scheduleProposalInputs({
+    turns: [
+      {
+        assistantResponse: [
+          { type: 'tool-call', toolName: 'schedule:propose', input: proposal },
+          { type: 'tool-result', toolName: 'schedule:propose', output: { proposed: true } },
+          { type: 'tool-call', name: 'schedule:propose', input: { name: 'legacy' } },
+        ],
+      },
+    ],
+  })
+
+  assert.deepEqual(captured, [proposal])
+})
 
 test('browser corpus owns its deterministic site URL and persists submitted server state', async () => {
   const root = await mkdtemp(join(tmpdir(), 'velaros-browser-runtime-'))
@@ -93,6 +119,41 @@ test('scripted ask-user choice resolves the real confirmation card with submitte
         },
       ],
     })
+  } finally {
+    await runtime.close(session)
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('shared workspace recovery is owned only by the fixture currently materialized there', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'velaros-shared-runtime-'))
+  const runtime = new DesktopCorpusRuntimeManager()
+  const session: SessionHandle = {
+    id: 'shared-runtime-test',
+    externalId: 'shared-runtime-test',
+    executorId: 'velar-internal',
+    metadata: { workspaceRoot: root, space: 'system' },
+  }
+  const setup = (taskId: string): JourneySetup => ({
+    adapter: 'desktop-system-corpus',
+    parameters: { taskId },
+    hygiene: ['shared-workspace'],
+  })
+  try {
+    await materializeCorpusFixture(root, 'system-068-create-budget-spreadsheet')
+    await runtime.prepare(
+      session,
+      setup('system-068-create-budget-spreadsheet'),
+      {} as VelarHooksClient
+    )
+    assert.equal(
+      await runtime.ownsExisting(session, setup('system-068-create-budget-spreadsheet')),
+      true
+    )
+    assert.equal(
+      await runtime.ownsExisting(session, setup('system-070-create-dated-spreadsheet')),
+      false
+    )
   } finally {
     await runtime.close(session)
     await rm(root, { recursive: true, force: true })

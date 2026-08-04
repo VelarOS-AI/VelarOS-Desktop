@@ -14,6 +14,8 @@ export interface DesktopExecutionEvidence {
   readonly status: 'ok' | 'error' | 'aborted' | 'unknown'
   readonly provider: string | null
   readonly model: string | null
+  readonly errorCode: string | null
+  readonly errorMessage: string | null
   readonly startedAt: number
   readonly endedAt: number
 }
@@ -92,6 +94,8 @@ export async function readDesktopExecutionEvidence(
     status: status(run.status),
     provider: string(model?.provider),
     model: string(model?.model),
+    errorCode: string(model?.errorCode),
+    errorMessage: string(model?.errorMessage),
     startedAt: number(run.startedAt),
     endedAt: number(run.endedAt),
   }

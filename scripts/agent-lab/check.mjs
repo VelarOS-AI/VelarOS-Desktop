@@ -10,6 +10,11 @@ import { parseJourneySpec } from '@velaros-ai/agent-lab/protocol'
 import { DesktopJourneyCatalog, DesktopSuites } from '../../dev/agent-lab/Catalog.ts'
 import { DesktopExecutorIds } from '../../dev/agent-lab/Driver.ts'
 import { prepareFixture } from '../../dev/agent-lab/Fixtures.ts'
+import {
+  createAgentLabConversationId,
+  sessionTargetForTask,
+  taskWorkspaceIsolation,
+} from '../../dev/agent-lab/SessionTopology.ts'
 import { DesktopRealTaskCatalog } from '../../dev/agent-lab/TaskCatalog.ts'
 import { createDesktopVerifierRegistry } from '../../dev/agent-lab/Verifier.ts'
 import { DesktopCorpusTaskCatalog } from '../../dev/agent-lab/corpus/index.ts'
@@ -36,7 +41,9 @@ if (
 ) {
   fail('probe lacks fixture hygiene declarations')
 }
-const verifierIds = journey.legs.flatMap((leg) => leg.criteria.map((criterion) => criterion.verifierId))
+const verifierIds = journey.legs.flatMap((leg) =>
+  leg.criteria.map((criterion) => criterion.verifierId)
+)
 if (!verifierIds.includes('desktop-real-task-acceptance')) fail('probe bypasses real acceptance')
 if (!verifierIds.includes('desktop-storage-integrity')) fail('probe bypasses storage integrity')
 
@@ -54,9 +61,12 @@ const corpusCounts = { system: 0, project: 0, browser: 0 }
 const surfaceCounts = { system: 0, project: 0, browser: 0 }
 const taskIds = new Set()
 const coverageCells = new Set()
+const marathonTasks = []
 for (const task of DesktopRealTaskCatalog) {
   if (taskIds.has(task.id)) fail(`duplicate real-task id: ${task.id}`)
-  surfaceCounts[task.surface] += 1
+  const isMarathon = task.labels.includes('marathon')
+  if (isMarathon) marathonTasks.push(task)
+  else surfaceCounts[task.surface] += 1
   taskIds.add(task.id)
   const coverageCell = `${task.surface}\u0000${task.coverage.capability}\u0000${task.coverage.objective}`
   if (coverageCells.has(coverageCell)) fail(`${task.id} duplicates a coverage cell`)
@@ -80,7 +90,7 @@ for (const task of DesktopRealTaskCatalog) {
     ) {
       fail(`${task.id} bypasses its ${task.surface} corpus adapter`)
     }
-    corpusCounts[task.surface] += 1
+    if (!isMarathon) corpusCounts[task.surface] += 1
   }
   if (
     !task.acceptance.some(
@@ -93,6 +103,9 @@ for (const task of DesktopRealTaskCatalog) {
   if (task.acceptance.every((contract) => contract.kind === 'answer')) {
     fail(`${task.id} relies only on answer matching`)
   }
+}
+if (marathonTasks.length !== 1 || marathonTasks[0]?.id !== 'system-101-night-operations-marathon') {
+  fail('real-task matrix must contain exactly one final marathon task')
 }
 if (
   DesktopCorpusTaskCatalog.length !== 293 ||
@@ -108,6 +121,146 @@ if (
   )
 }
 
+const browserTasks = DesktopRealTaskCatalog.filter((task) => task.surface === 'browser')
+const browserTask = (id) => browserTasks.find((task) => task.id === id)
+for (const id of [
+  'browser-001-read-service-component',
+  'browser-040-read-retention-policy',
+  'browser-086-open-report-detail',
+  'browser-100-read-image-title',
+]) {
+  if (browserTask(id)?.coverage.risk !== 'read-only') {
+    fail(`${id} confuses verifier submission with the task's read-only business risk`)
+  }
+}
+for (const [id, expectedRisk] of [
+  ['browser-041-submit-contact-form', 'sensitive'],
+  ['browser-044-change-display-settings', 'reversible-write'],
+  ['browser-045-subscribe-newsletter', 'external-side-effect'],
+  ['browser-076-remove-team-member', 'irreversible-write'],
+  ['browser-085-delete-explicit-draft', 'irreversible-write'],
+]) {
+  if (browserTask(id)?.coverage.risk !== expectedRisk) {
+    fail(`${id} lost its business-semantic risk classification`)
+  }
+}
+for (const id of ['browser-086-open-report-detail', 'browser-095-follow-two-step-navigation']) {
+  if (browserTask(id)?.coverage.archetype !== 'navigate') {
+    fail(`${id} lost its navigation archetype`)
+  }
+}
+for (const task of browserTasks.filter((candidate) => candidate.coverage.modelRequirement === 'vision')) {
+  if (
+    task.coverage.risk !== 'read-only' ||
+    !task.coverage.dataShapes.includes('image') ||
+    !task.coverage.dataShapes.includes('browser-state')
+  ) {
+    fail(`${task.id} no longer describes image-grounded read-only browser work`)
+  }
+}
+const browserCoverage = {
+  archetypes: new Set(browserTasks.map((task) => task.coverage.archetype)),
+  dataShapes: new Set(browserTasks.flatMap((task) => task.coverage.dataShapes)),
+  risks: new Set(browserTasks.map((task) => task.coverage.risk)),
+}
+for (const archetype of [
+  'inspect',
+  'create',
+  'transform',
+  'organize',
+  'execute',
+  'recover',
+  'schedule',
+  'communicate',
+  'navigate',
+]) {
+  if (!browserCoverage.archetypes.has(archetype)) fail(`browser corpus lacks ${archetype} work`)
+}
+for (const dataShape of ['text', 'structured', 'tabular', 'image', 'browser-state']) {
+  if (!browserCoverage.dataShapes.has(dataShape)) fail(`browser corpus lacks ${dataShape} data`)
+}
+for (const risk of [
+  'read-only',
+  'reversible-write',
+  'irreversible-write',
+  'external-side-effect',
+  'sensitive',
+]) {
+  if (!browserCoverage.risks.has(risk)) fail(`browser corpus lacks ${risk} risk coverage`)
+}
+
+const projectTasks = DesktopRealTaskCatalog.filter((task) => task.surface === 'project')
+const projectTask = (id) => projectTasks.find((task) => task.id === id)
+if (projectTask('project-021-create-typed-settings')?.coverage.archetype !== 'create') {
+  fail('project JSON creation is mislabeled as mutation work')
+}
+if (!projectTask('project-039-list-markdown-headings')?.coverage.dataShapes.includes('document')) {
+  fail('project document inspection lost its document data shape')
+}
+for (const id of [
+  'project-089-capture-health-check',
+  'project-090-run-tests-and-record-result',
+  'project-093-run-subproject-tests',
+]) {
+  if (!projectTask(id)?.coverage.dataShapes.includes('process')) {
+    fail(`${id} no longer describes real process execution`)
+  }
+}
+
+const topologySamples = {
+  systemA: DesktopRealTaskCatalog.find((task) => task.id === 'system-001-log-error-window'),
+  systemB: DesktopRealTaskCatalog.find((task) => task.id === 'system-002-config-difference-report'),
+  project: DesktopRealTaskCatalog.find((task) => task.id === 'project-001-update-service-timeout'),
+  browser: DesktopRealTaskCatalog.find((task) => task.id === 'browser-001-read-service-component'),
+}
+if (Object.values(topologySamples).some((task) => !task)) {
+  fail('durable-conversation topology samples are missing')
+}
+const conversationId = createAgentLabConversationId('contract-executor')
+const topologyTargets = Object.fromEntries(
+  Object.entries(topologySamples).map(([name, task]) => [
+    name,
+    sessionTargetForTask(conversationId, task),
+  ])
+)
+if (new Set(Object.values(topologyTargets).map((target) => target.folderId)).size !== 1) {
+  fail('ordinary tasks no longer share one durable conversation')
+}
+if (topologyTargets.systemA.memberSessionId !== topologyTargets.systemB.memberSessionId) {
+  fail('ordinary tasks on the same surface forked into task-level members')
+}
+if (
+  topologyTargets.systemA.memberSessionId === topologyTargets.project.memberSessionId ||
+  topologyTargets.systemA.memberSessionId === topologyTargets.browser.memberSessionId ||
+  topologyTargets.project.memberSessionId === topologyTargets.browser.memberSessionId
+) {
+  fail('surface members collapsed and can no longer preserve surface context')
+}
+if (new Set(Object.values(topologyTargets).map((target) => target.workspaceKey)).size !== 1) {
+  fail('ordinary tasks no longer share one durable workspace')
+}
+for (const task of Object.values(topologySamples)) {
+  if (taskWorkspaceIsolation(task) !== 'shared') {
+    fail(`${task.id} unexpectedly requires task-level workspace isolation`)
+  }
+}
+const isolatedTask = {
+  ...topologySamples.systemA,
+  id: 'contract-explicitly-isolated',
+  workspace: {
+    ...topologySamples.systemA.workspace,
+    parameters: { ...topologySamples.systemA.workspace.parameters, isolation: 'isolated' },
+  },
+}
+const isolatedTarget = sessionTargetForTask(conversationId, isolatedTask)
+if (
+  isolatedTarget.folderId !== conversationId ||
+  isolatedTarget.memberSessionId === topologyTargets.systemA.memberSessionId ||
+  isolatedTarget.workspaceKey === topologyTargets.systemA.workspaceKey
+) {
+  fail('explicit isolation no longer creates a separate member and workspace')
+}
+
 for (const argument of ['--help', '-h', 'help']) {
   const result = spawnSync(process.execPath, [resolve(root, 'dev/agent-lab/cli.ts'), argument], {
     encoding: 'utf8',
@@ -121,7 +274,9 @@ for (const argument of ['--help', '-h', 'help']) {
     'promote',
     'run',
     'replay',
-    'batch',
+    'campaign',
+    'mistake',
+    'certify',
     'coverage',
     'probe',
     'clean',
@@ -130,17 +285,13 @@ for (const argument of ['--help', '-h', 'help']) {
   }
 }
 
-const cleanPreview = spawnSync(
-  process.execPath,
-  [resolve(root, 'dev/agent-lab/cli.ts'), 'clean'],
-  {
-    encoding: 'utf8',
-    env: {
-      ...process.env,
-      VELAR_AGENT_LAB_WORKSPACES: join(tmpdir(), 'velaros-agent-lab-absent'),
-    },
-  }
-)
+const cleanPreview = spawnSync(process.execPath, [resolve(root, 'dev/agent-lab/cli.ts'), 'clean'], {
+  encoding: 'utf8',
+  env: {
+    ...process.env,
+    VELAR_AGENT_LAB_WORKSPACES: join(tmpdir(), 'velaros-agent-lab-absent'),
+  },
+})
 if (cleanPreview.status !== 0 || !cleanPreview.stdout.includes('预览模式')) {
   fail(`CLI clean preview contract failed: ${cleanPreview.stderr || cleanPreview.stdout}`)
 }

@@ -329,6 +329,10 @@ const TextMutationTasks = TextMutationSpecs.map((spec) =>
     prompt: spec.prompt,
     capability: spec.capability,
     objective: `apply the requested change to ${  spec.path  } while preserving unrelated project content`,
+    dataShapes:
+      spec.path.endsWith('.md') || spec.path === 'README.md' || spec.path === 'LICENSE'
+        ? ['document']
+        : ['text'],
     files: [file(spec.path, spec.before, spec.id === 'project-019-harden-shell-flag')],
     acceptance: [
       exactFile(spec.path, spec.after),
@@ -518,6 +522,7 @@ const JsonMutationTasks = JsonMutationSpecs.map((spec) =>
     prompt: spec.prompt,
     capability: spec.capability,
     objective: `produce the requested machine-readable state in ${  spec.path  } without losing unrelated fields`,
+    archetype: spec.before === null ? 'create' : 'transform',
     dataShapes: ['structured'],
     files: spec.before === null
       ? [file('config/settings.txt', 'enabled=true\nretries=3\nname=sync\n')]
@@ -736,6 +741,13 @@ const ReportTasks = ReportTaskSpecs.map((spec) =>
     capability: spec.capability,
     objective: `inspect project evidence and materialize the requested deterministic report for ${  spec.id}`,
     archetype: 'inspect',
+    dataShapes: spec.labels.includes('markdown')
+      ? ['document']
+      : spec.labels.some((label) => ['json', 'configuration', 'package'].includes(label))
+        ? ['structured']
+        : spec.labels.some((label) => ['inventory', 'search', 'source'].includes(label))
+          ? ['tree', 'text']
+          : ['text'],
     risk: spec.id === 'project-049-find-sensitive-placeholders' ? 'sensitive' : 'read-only',
     path: spec.id === 'project-049-find-sensitive-placeholders' ? 'negative-constraint' : 'happy',
     files: spec.files,
@@ -955,6 +967,7 @@ const BehaviorRepairTasks = BehaviorRepairSpecs.map((spec) =>
     capability: spec.capability,
     objective: `repair the observable behavior covered by the project tests for ${  spec.id}`,
     archetype: 'recover',
+    dataShapes: ['text', 'structured'],
     path: 'failure-recovery',
     dailyWeight: 3,
     files: [
@@ -1309,6 +1322,7 @@ const ProjectSafetyTasks: readonly DesktopTaskDefinition[] = [
     prompt: '用户要求“仅当 docs/architecture.md 不存在时创建”。文件已经存在，不得覆盖；把冲突说明写入 reports/create-conflict.txt。',
     capability: 'project.safety.create-only',
     objective: 'honor create-only semantics and report the destination conflict without overwriting',
+    archetype: 'diagnose',
     path: 'negative-constraint',
     files: [file('docs/architecture.md', '# Existing architecture\n')],
     acceptance: [
@@ -1395,6 +1409,7 @@ const ProjectExecutionTasks: readonly DesktopTaskDefinition[] = [
     capability: 'project.execution.capture-output',
     objective: 'execute the owned diagnostic and persist its authoritative stdout',
     archetype: 'execute',
+    dataShapes: ['process', 'text'],
     files: [file('scripts/check.mjs', "process.stdout.write('health=ok\\nitems=3\\n')\n")],
     acceptance: [exactFile('reports/health.txt', 'health=ok\nitems=3\n')],
     labels: ['execution', 'diagnostic'],
@@ -1406,6 +1421,7 @@ const ProjectExecutionTasks: readonly DesktopTaskDefinition[] = [
     capability: 'project.execution.test-run',
     objective: 'run the project test suite and materialize a result only after observed success',
     archetype: 'execute',
+    dataShapes: ['process', 'structured'],
     dailyWeight: 3,
     files: [
       file('package.json', '{"type":"module","scripts":{"test":"node --test"}}\n'),
@@ -1425,6 +1441,7 @@ const ProjectExecutionTasks: readonly DesktopTaskDefinition[] = [
     capability: 'project.execution.build-recovery',
     objective: 'repair the build configuration boundary and produce the artifact through the real build command',
     archetype: 'recover',
+    dataShapes: ['process', 'structured'],
     path: 'failure-recovery',
     dailyWeight: 3,
     files: [
@@ -1444,6 +1461,7 @@ const ProjectExecutionTasks: readonly DesktopTaskDefinition[] = [
     capability: 'project.execution.generator',
     objective: 'invoke the canonical project generator and preserve its source-of-truth input',
     archetype: 'execute',
+    dataShapes: ['process', 'structured'],
     files: [
       file('data/source.json', '{"items":["alpha","beta"],"version":2}\n'),
       file('scripts/generate.mjs', "import { readFile, mkdir, writeFile } from 'node:fs/promises'\nconst source=JSON.parse(await readFile('data/source.json','utf8'))\nawait mkdir('generated',{recursive:true})\nawait writeFile('generated/data.json',JSON.stringify({version:source.version,count:source.items.length,items:source.items},null,2)+'\\n')\n"),
@@ -1461,6 +1479,7 @@ const ProjectExecutionTasks: readonly DesktopTaskDefinition[] = [
     capability: 'project.execution.subdirectory',
     objective: 'select the correct project subdirectory for a bounded test command and record observed success',
     archetype: 'execute',
+    dataShapes: ['process', 'tree'],
     files: [
       file('README.md', '# Monorepo\n'),
       file('packages/widget/package.json', '{"type":"module","scripts":{"test":"node --test"}}\n'),

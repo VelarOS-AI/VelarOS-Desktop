@@ -1,13 +1,13 @@
-import type {
-  AgentModSurfaceSnapshot,
-  AgentRuntimeCapabilityPorts,
-  AgentSurfaceProfile,
-  AgentSurfaceProfileProvider,
-  DeriveSurfaceRunPolicyInput,
-  ResolveAgentSurfaceInput,
-  SubAgentTypeDescriptor,
-  SubAgentTypeProvider,
-  TeamModelRoutingPort,
+import {
+  type AgentModSurfaceSnapshot,
+  type AgentRuntimeCapabilityPorts,
+  type AgentSurfaceProfile,
+  type AgentSurfaceProfileProvider,
+  type DeriveSurfaceRunPolicyInput,
+  type ResolveAgentSurfaceInput,
+  type SubAgentTypeDescriptor,
+  type SubAgentTypeProvider,
+  type TeamModelRoutingPort,
 } from '@velaros-ai/agent'
 import type {
   AgentSurfaceId,
@@ -17,10 +17,8 @@ import type {
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
 import type { ModelRuntimeComposition } from '@velaros-ai/model/node'
 
-import {
-  resolveWorkspaceSpaceKind,
-  type WorkspaceSpaceKind,
-} from '@shared/capabilities/DesktopCapabilityScopes'
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import { resolveWorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
   filterDesktopPromptFeaturesForScope,
   getDesktopToolCategoriesForPromptFeatures,
@@ -40,6 +38,8 @@ import {
   filterDesktopAgentSurfaceCategories,
 } from './DesktopAgentSurfaceCategories'
 import { hasProjectWorkspace, resolveDesktopToolResidency } from './DesktopToolResidency'
+import { DesktopWorkspaceIntentClassifier } from './DesktopWorkspaceIntentClassifier'
+import { DesktopWorkspacePromptContributor } from './DesktopWorkspacePromptContributor'
 
 /**
  * 「这个空间有项目工作区吗」——查 descriptor 的 `binding` 语义，不按空间枚举判等。
@@ -243,6 +243,8 @@ function createDesktopAgentCapabilityPorts(
         'job:cancel',
       ],
     },
+    promptContributors: [DesktopWorkspacePromptContributor],
+    intentClassifiers: [DesktopWorkspaceIntentClassifier],
   }
 }
 
