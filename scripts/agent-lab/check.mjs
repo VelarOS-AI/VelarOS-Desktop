@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// 用途：机械验证 Desktop Agent Lab 目录、套件、执行体、判据和连续旅程契约没有退化成散装脚本。
+// 用途：零模型调用验证真实任务评测接线、显式复跑探针与清扫入口没有漂移。
 import { spawnSync } from 'node:child_process'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -10,61 +10,103 @@ import { parseJourneySpec } from '@velaros-ai/agent-lab/protocol'
 import { DesktopJourneyCatalog, DesktopSuites } from '../../dev/agent-lab/Catalog.ts'
 import { DesktopExecutorIds } from '../../dev/agent-lab/Driver.ts'
 import { prepareFixture } from '../../dev/agent-lab/Fixtures.ts'
+import { DesktopRealTaskCatalog } from '../../dev/agent-lab/TaskCatalog.ts'
 import { createDesktopVerifierRegistry } from '../../dev/agent-lab/Verifier.ts'
+import { DesktopCorpusTaskCatalog } from '../../dev/agent-lab/corpus/index.ts'
 
 const root = resolve(import.meta.dirname, '../..')
 const fail = (message) => {
   throw new Error(`agent-lab contract: ${message}`)
 }
 
-if (DesktopJourneyCatalog.length !== 17)
-  fail(`expected 17 product journeys, found ${DesktopJourneyCatalog.length}`)
-if (DesktopExecutorIds.join(',') !== 'velar-internal,codex,claude-code')
+if (DesktopJourneyCatalog.length !== 1) fail('only the infrastructure probe may remain in catalog')
+if (Object.keys(DesktopSuites).join(',') !== 'probe') fail('synthetic product suites were restored')
+if (DesktopExecutorIds.join(',') !== 'velar-internal,codex,claude-code') {
   fail('executor registry drifted')
-
-const identities = new Set()
-let legs = 0
-for (const raw of DesktopJourneyCatalog) {
-  const journey = parseJourneySpec(raw)
-  const identity = `${journey.id}@${journey.version}`
-  if (identities.has(identity)) fail(`duplicate journey identity ${identity}`)
-  identities.add(identity)
-  if (journey.setup?.adapter !== 'desktop-fixture') fail(`${identity} bypasses the fixture adapter`)
-  if (
-    !journey.setup.hygiene.includes('isolated-root') ||
-    !journey.setup.hygiene.includes('no-credentials')
-  ) {
-    fail(`${identity} lacks fixture hygiene declarations`)
-  }
-  if (journey.legs.some((leg) => leg.criteria.every((criterion) => !criterion.gate))) {
-    fail(`${identity} has a leg without a gating ground-truth criterion`)
-  }
-  legs += journey.legs.length
 }
 
-for (const [suiteId, journeyIds] of Object.entries(DesktopSuites)) {
-  if (journeyIds.length === 0) fail(`suite ${suiteId} is empty`)
-  for (const journeyId of journeyIds) {
-    if (!DesktopJourneyCatalog.some((journey) => journey.id === journeyId)) {
-      fail(`suite ${suiteId} references unknown journey ${journeyId}`)
-    }
-  }
+const journey = parseJourneySpec(DesktopJourneyCatalog[0])
+if (journey.id !== 'desktop-driver-probe' || journey.legs.length !== 1) {
+  fail('driver probe identity or scope drifted')
 }
-if (!DesktopSuites.full.every((id) => id !== 'desktop-governance-incident-review')) {
-  fail('full suite must keep the thesis governance matrix explicit')
+if (journey.setup?.adapter !== 'desktop-fixture') fail('probe bypasses isolated fixture adapter')
+if (
+  !journey.setup.hygiene.includes('isolated-root') ||
+  !journey.setup.hygiene.includes('no-credentials')
+) {
+  fail('probe lacks fixture hygiene declarations')
 }
-if (!createDesktopVerifierRegistry().get('desktop-ground-truth'))
-  fail('ground-truth verifier is not registered')
-if (!createDesktopVerifierRegistry().get('desktop-storage-integrity'))
-  fail('storage integrity verifier is not registered')
+const verifierIds = journey.legs.flatMap((leg) => leg.criteria.map((criterion) => criterion.verifierId))
+if (!verifierIds.includes('desktop-real-task-acceptance')) fail('probe bypasses real acceptance')
+if (!verifierIds.includes('desktop-storage-integrity')) fail('probe bypasses storage integrity')
+
+const registry = createDesktopVerifierRegistry()
+if (!registry.get('desktop-real-task-acceptance')) fail('real-task verifier is not registered')
+if (!registry.get('desktop-storage-integrity')) fail('storage integrity verifier is not registered')
 
 const packageManifest = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'))
 if (packageManifest.dependencies?.['@velaros-ai/agent-lab'] !== '^0.1.0') {
   fail('Desktop must consume the published Platform package boundary')
 }
-const catalogSource = await readFile(resolve(root, 'dev/agent-lab/Catalog.ts'), 'utf8')
-if (/\/Users\/|sessionId\s*:/.test(catalogSource))
-  fail('catalog contains a hard-coded host path or session id')
+
+if (DesktopRealTaskCatalog.length < 3) fail('curated real-task coverage regressed')
+const corpusCounts = { system: 0, project: 0, browser: 0 }
+const surfaceCounts = { system: 0, project: 0, browser: 0 }
+const taskIds = new Set()
+const coverageCells = new Set()
+for (const task of DesktopRealTaskCatalog) {
+  if (taskIds.has(task.id)) fail(`duplicate real-task id: ${task.id}`)
+  surfaceCounts[task.surface] += 1
+  taskIds.add(task.id)
+  const coverageCell = `${task.surface}\u0000${task.coverage.capability}\u0000${task.coverage.objective}`
+  if (coverageCells.has(coverageCell)) fail(`${task.id} duplicates a coverage cell`)
+  coverageCells.add(coverageCell)
+  if (task.origin.kind !== 'curated' || task.origin.references.length === 0) {
+    fail(`${task.id} lacks reviewed public-method provenance`)
+  }
+  if (task.workspace.adapter === 'desktop-directory-snapshot') {
+    const sourcePath = task.workspace.parameters.sourcePath
+    if (
+      typeof sourcePath !== 'string' ||
+      !sourcePath.startsWith(resolve(root, 'dev/agent-lab/tasks'))
+    ) {
+      fail(`${task.id} workspace escapes the owned task fixture root`)
+    }
+  } else {
+    const expectedAdapter = `desktop-${task.surface}-corpus`
+    if (
+      task.workspace.adapter !== expectedAdapter ||
+      task.workspace.parameters.taskId !== task.id
+    ) {
+      fail(`${task.id} bypasses its ${task.surface} corpus adapter`)
+    }
+    corpusCounts[task.surface] += 1
+  }
+  if (
+    !task.acceptance.some(
+      (contract) =>
+        contract.gate && contract.kind !== 'answer' && contract.kind !== 'user-confirmation'
+    )
+  ) {
+    fail(`${task.id} lacks an execution-based acceptance gate`)
+  }
+  if (task.acceptance.every((contract) => contract.kind === 'answer')) {
+    fail(`${task.id} relies only on answer matching`)
+  }
+}
+if (
+  DesktopCorpusTaskCatalog.length !== 293 ||
+  corpusCounts.system !== 100 ||
+  corpusCounts.project !== 93 ||
+  corpusCounts.browser !== 100 ||
+  surfaceCounts.system !== 100 ||
+  surfaceCounts.project !== 100 ||
+  surfaceCounts.browser !== 100
+) {
+  fail(
+    `real-task matrix must be 100 per surface; catalog=${DesktopCorpusTaskCatalog.length}, corpus=${JSON.stringify(corpusCounts)}, surfaces=${JSON.stringify(surfaceCounts)}`
+  )
+}
 
 for (const argument of ['--help', '-h', 'help']) {
   const result = spawnSync(process.execPath, [resolve(root, 'dev/agent-lab/cli.ts'), argument], {
@@ -73,49 +115,56 @@ for (const argument of ['--help', '-h', 'help']) {
   if (result.status !== 0 || !result.stdout.includes('VelarOS Desktop Agent Lab')) {
     fail(`CLI ${argument} contract failed: ${result.stderr || result.stdout}`)
   }
-  // 跑分会在 app 里留下会话垃圾，清扫入口必须一直在（旧 clean.mjs 随目录删除后曾整整缺席）。
-  if (!result.stdout.includes('clean')) fail(`CLI ${argument} no longer documents clean`)
+  for (const command of [
+    'audit',
+    'feedback',
+    'promote',
+    'run',
+    'replay',
+    'batch',
+    'coverage',
+    'probe',
+    'clean',
+  ]) {
+    if (!result.stdout.includes(command)) fail(`CLI ${argument} no longer documents ${command}`)
+  }
 }
 
 const cleanPreview = spawnSync(
   process.execPath,
   [resolve(root, 'dev/agent-lab/cli.ts'), 'clean'],
-  { encoding: 'utf8', env: { ...process.env, VELAR_AGENT_LAB_WORKSPACES: join(tmpdir(), 'velaros-agent-lab-absent') } }
+  {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      VELAR_AGENT_LAB_WORKSPACES: join(tmpdir(), 'velaros-agent-lab-absent'),
+    },
+  }
 )
 if (cleanPreview.status !== 0 || !cleanPreview.stdout.includes('预览模式')) {
   fail(`CLI clean preview contract failed: ${cleanPreview.stderr || cleanPreview.stdout}`)
 }
-if (/--apply/.test(cleanPreview.stdout) === false) fail('clean preview must name the apply escape')
 
-const fixtureProbeRoot = await mkdtemp(join(tmpdir(), 'velaros-agent-lab-contract-'))
-process.env.VELAR_AGENT_LAB_WORKSPACES = fixtureProbeRoot
+const fixtureRoot = await mkdtemp(join(tmpdir(), 'velaros-agent-lab-contract-'))
+process.env.VELAR_AGENT_LAB_WORKSPACES = fixtureRoot
 try {
-  const fixtures = new Map(
-    DesktopJourneyCatalog.map((journey) => [
-      String(journey.setup?.parameters.fixture),
-      journey.setup,
-    ])
-  )
-  for (const [fixture, setup] of fixtures) {
-    if (!setup) fail(`fixture ${fixture} has no setup`)
-    await prepareFixture(
-      {
-        id: `contract-${fixture}`,
-        executorId: 'velar-internal',
-        externalId: `contract-${fixture}`,
-        metadata: {
-          workspaceRoot: join(fixtureProbeRoot, fixture),
-          trialId: `contract-${fixture}`,
-        },
+  await prepareFixture(
+    {
+      id: 'contract-driver-probe',
+      executorId: 'velar-internal',
+      externalId: 'contract-driver-probe',
+      metadata: {
+        workspaceRoot: join(fixtureRoot, 'driver-probe'),
+        trialId: 'contract-driver-probe',
       },
-      setup
-    )
-  }
+    },
+    journey.setup
+  )
 } finally {
-  await rm(fixtureProbeRoot, { recursive: true, force: true })
+  await rm(fixtureRoot, { recursive: true, force: true })
   delete process.env.VELAR_AGENT_LAB_WORKSPACES
 }
 
 process.stdout.write(
-  `agent-lab contract: ${DesktopJourneyCatalog.length} journeys, ${legs} legs, ${Object.keys(DesktopSuites).length} suites, ${DesktopExecutorIds.length} executors verified\n`
+  `agent-lab contract: real workload audit + ${DesktopRealTaskCatalog.length} curated real tasks + 1 explicit infrastructure probe + ${DesktopExecutorIds.length} executors verified\n`
 )

@@ -36,31 +36,32 @@
 觉得额度可能吃紧时,按这个序做:**先收尾 → 再报告 → 最后才问要不要继续**。
 不要先问再收尾——问的时候可能已经没有额度收尾了。
 
-## Benchmark 练习场(关键词:跑分 / 回归门 / 电池 / agent-lab / 摩擦扫描)
+## 真实任务评测(关键词:评测 / 真实任务 / agent-lab / 问题复现)
 
-用户说"跑个分""过一下回归门""跑摩擦电池"之类,指的是 agent benchmark 练习场。先读 [docs/agent-lab.md](docs/agent-lab.md),核心:
+Agent 能力默认在已经发生的真实任务里评测,不跑固定产品电池。先读 [docs/agent-lab.md](docs/agent-lab.md),核心:
 
 ```bash
-bun run agent-lab list                   # 列套件与旅程目录
-bun run agent-lab run --suite friction   # 摩擦回归门(默认门,三大空间连续旅程,基线=零调用失败)
-bun run agent-lab run --suite quick      # PR 级
+bun run agent-lab audit --session <id>   # 零模型调用审计真实会话
+bun run agent-lab promote ...            # 人工补齐验收后固化单案例
+bun run agent-lab replay --case <file>   # 显式单次复跑,不会自动重复
+bun run agent-lab probe --plan           # 仅诊断 driver 基建,不是产品回归门
 bun run agent-lab clean --apply          # 清理测试会话垃圾(需先停 app)
 ```
 
-能力住在 Platform 独立包 `@velaros-ai/agent-lab`(协议/runner/判据/归档/统计/认证),
-本仓只留薄接入 `dev/agent-lab/`(旅程目录、执行体 Driver、夹具、判据)与契约门 `bun scripts/agent-lab/check.mjs`(已进 `bun run check`)。
+能力住在 Platform 独立包 `@velaros-ai/agent-lab`(真实任务记录/审计/案例协议 + runner/归档),
+本仓只留薄接入 `dev/agent-lab/`(真实会话采集、验收、单案例复跑、Driver)与零模型契约门 `bun scripts/agent-lab/check.mjs`(已进 `bun run check`)。
 `tools/agent-lab/` 已于 2026-08-01 整体删除,别再找它。
 
-前置:app 正在运行(`bun run dev`)。改动 agent 链路(工具/提示词/上下文/派发)后必过 `friction` 门。
-执行体有三个(`--executors velar-internal,codex,claude-code`),共用任务/预算/判据,各自保留原生执行;
-执行体不可用(如未登录)记 attrition、分数为 null,**不记 0 分**。跑分默认输出 `artifacts/`(已 gitignore)。
-形态铁律:测试只写「同一会话持续推进一个任务」的连续旅程,不写散装单测/逐案例开会话的探针。
+`audit` / `feedback` / `promote` 不需要 app 运行且不调用模型;`replay` / `probe` 才要求 app 正在运行。
+执行体有三个(`velar-internal,codex,claude-code`),但默认只跑用户点名的一个。改动 agent 链路后先审计
+已有不同真实任务;发现工具/系统问题先修 owning seam,再用一个新任务验证。禁止把 `quick/friction/full`
+固定套件捡回来,禁止为了分数自动重复同一任务。
 
 ## 质量门策略
 
 质量保障两层,没有第三层:
 1. **构建期检查**(`bun run check`):组件库图鉴/架构守卫(arch-guard **70 条注册检查**,含 `docs/*` 三门:死链/文件名小写/模块索引)/脚本规范/迁移/lint/typecheck。重要规则一律内置成检查,不写易腐的单测。(schema 完整性检查已归 **VelarOS-Platform 各域自持**,本仓 `check:schemas` 已退役。)**注意口径**:CI 的 PR 门只跑 `lint` + `check:architecture:verify` + `typecheck`,全链在 nightly。
-2. **agent-lab 真机跑分**(见上)。
+2. **真实任务审计 + 按需单案例复跑**(见上;复跑不是常驻门)。
 
 仓库**不设单测层**(tests/ 已整体退役:产品演化快,临时测试很快过时);不要新建测试目录,需要锁的规则做成 check 链检查或 agent-lab 场景。
 
@@ -80,7 +81,7 @@ bun run agent-lab clean --apply          # 清理测试会话垃圾(需先停 ap
 
 代码分两半:Electron 宿主壳 `apps/desktop/src/**`(旧 `src/` 批 0b 平移而来,路径示例一律用 `apps/desktop/src/...`)与 host 无关的能力包——**全部住 `../VelarOS-Platform/packages/**` 单仓**(本仓 `packages/` 下只剩 `ipc` 与 `arch-guard-velaros`)。九大装配件 + tool-library 的 18 个通用工具实体已吸收进 `@velaros-ai/agent`(loop / 执行三件套 / dispatch / tool-library)。
 
-> **包名对照(2026-07-29 并仓时合包改名,旧名已全部不存在)**:`agent-runtime`→`agent`、`agent-protocol`→`agent/protocol`、`browser-{core,runtime,tools,composition}`→`browser/{core,runtime,tools,composition}`、`computer-{runtime,tools}`→`computer/{runtime,tools}`、`model-runtime`→`model`、`knowledge`→`memory/knowledge`、`memory-adapter-kernel`→`memory/adapter-kernel`、`conversation-ui`→`ui/conversation`、`kernel-{protocol,sdk,host}`→`core/kernel{/protocol,,/host}`、`kernel-service`→`kernel-serve`。全表见 [docs/ecosystem-repo-topology.md](docs/ecosystem-repo-topology.md) §2。
+> **平台包组织**：每个领域只发布一个主包，内部职责走子路径：`agent/protocol`、`browser/{core,runtime,tools,composition}`、`computer/{runtime,tools}`、`memory/{knowledge,adapter-kernel}`、`ui/conversation`、`kernel/{contracts,runtime,client,serve}`。全表见 [docs/ecosystem-repo-topology.md](docs/ecosystem-repo-topology.md)。
 
 改前先对齐现实:
 

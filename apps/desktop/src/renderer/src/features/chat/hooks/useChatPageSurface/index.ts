@@ -5,9 +5,9 @@
  * 对外按浏览器、组合器、会话区、会话、执行和调试分组，让页面只做布局拼装。
  */
 
+import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros-ai/agent/protocol'
 import type { BrowserSiteContext } from '@velaros-ai/browser/core/contracts'
 import { toNullable } from '@velaros-ai/core'
-import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros-ai/core/types'
 import { type ProjectRootEntry, ProjectRootSource } from '@velaros-ai/project/contracts'
 import type { ChatInputSkillDetailHandler } from '@velaros-ai/ui/conversation/composer'
 

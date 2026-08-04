@@ -1,5 +1,5 @@
+import { type AppLocale } from '@velaros-ai/agent/protocol'
 import { isPresent, optionalWhen, optionalWhenLazy } from '@velaros-ai/core'
-import { type AppLocale } from '@velaros-ai/core/types'
 import { getToolDisplayName } from '@velaros-ai/ui/conversation'
 import type { ReactNode } from 'react'
 

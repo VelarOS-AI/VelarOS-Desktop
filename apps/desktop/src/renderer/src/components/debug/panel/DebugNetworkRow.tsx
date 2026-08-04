@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
+import type { AppLocale } from '@velaros-ai/agent/protocol'
 import { isPresent } from '@velaros-ai/core'
-import type { AppLocale } from '@velaros-ai/core/types'
 import type { ReactElement, ReactNode } from 'react'
 
 import type { DebugNetworkEntry } from '@hooks/debug/useDebugNetworkTrace'

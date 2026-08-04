@@ -54,7 +54,7 @@ Use a staged architecture leap. The direction is substantial, but each phase pre
 
 ### 1. Tool Contract Becomes The Authoring Source
 
-The existing `@velaros-ai/core/tool-contract` package becomes the preferred authoring shape for built-in tools. A contract describes:
+The existing `@velaros-ai/agent/tool-contract` package becomes the preferred authoring shape for built-in tools. A contract describes:
 
 - `name`
 - `category`

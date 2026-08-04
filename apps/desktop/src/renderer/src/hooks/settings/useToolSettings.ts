@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
+import type { ToolOverview } from '@velaros-ai/agent/protocol'
 import { Result } from '@velaros-ai/core/result'
-import type { ToolOverview } from '@velaros-ai/core/types'
 
 import type { AppResourcePluginCatalog } from '@velaros/ipc'
 
@@ -19,12 +19,6 @@ import { buildToolCatalogCategories } from './toolSettingsViewModel'
 export interface UseToolSettingsReturn {
   categories: ToolCatalogCategory[]
   stateMessage?: string
-  permissionReview?: {
-    title: string
-    description: string
-    actionLabel: string
-    onConfirm: () => void
-  }
 }
 
 export function useToolSettings(): UseToolSettingsReturn {
@@ -75,32 +69,16 @@ export function useToolSettings(): UseToolSettingsReturn {
   }, [])
 
   const categories = overview?.categories ?? []
-  const permissionReview = tools.permissionReviewRequired
-    ? {
-        title: t('tools.permissionReviewTitle'),
-        description: t('tools.permissionReviewDescription'),
-        actionLabel: t('tools.permissionReviewAction'),
-        onConfirm: () => {
-          const knownToolNames = categories.flatMap((category) =>
-            category.tools.map((tool) => tool.name)
-          )
-          void run(() => tools.confirmPermissionReview(knownToolNames), () => {})
-        },
-      }
-    : undefined
-
   if (error)
     return {
       categories: [],
       stateMessage: error.message,
-      permissionReview,
     }
 
   if (!overview || !categories.length)
     return {
       categories: [],
       stateMessage: t('tools.noOverview'),
-      permissionReview,
     }
 
   return {
@@ -110,15 +88,7 @@ export function useToolSettings(): UseToolSettingsReturn {
       t,
       isToolEnabled,
       setToolEnabled,
-      disabledToolMessageByName: tools.permissionReviewRequired
-        ? new Map(
-            categories.flatMap((category) =>
-              category.tools.map((tool) => [tool.name, t('tools.permissionReviewToolDisabled')])
-            )
-          )
-        : undefined,
       hiddenToolNames,
     }),
-    permissionReview,
   }
 }

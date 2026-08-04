@@ -1,5 +1,5 @@
+import { ReasoningLevelValues } from '@velaros-ai/agent/protocol'
 import { isBlank, isEmpty, isFiniteNumber, isObject, isPresent, isString, optionalWhen } from '@velaros-ai/core'
-import { ReasoningLevelValues } from '@velaros-ai/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 

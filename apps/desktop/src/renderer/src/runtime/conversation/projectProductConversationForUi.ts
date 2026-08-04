@@ -1,4 +1,3 @@
-import { isBlank, isString, toNullable } from '@velaros-ai/core'
 import type {
   ChatStreamEvent,
   StreamToolResultEffects,
@@ -6,7 +5,8 @@ import type {
   TurnContextDelta,
   UserActionCard,
   UserActionCardAction,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
+import { isBlank, isString, toNullable } from '@velaros-ai/core'
 import type { ChatProviderId as ModelChatProviderId } from '@velaros-ai/model/contracts'
 import type {
   ConversationMessageRunMarker,
@@ -124,6 +124,16 @@ const ConversationTeamExecutionPhases = new Set<ConversationTeamExecutionPhase>(
   'waiting-confirmation',
   'completed',
 ])
+
+const ConversationMessageKinds = new Set<
+  NonNullable<ConversationChatMessage['conversationKind']>
+>(['turn-input', 'run-guidance', 'interaction-reply', 'assistant-output'])
+
+function projectConversationMessageKind(
+  value: ProductConversationMessage['conversationKind']
+): ConversationChatMessage['conversationKind'] {
+  return value && ConversationMessageKinds.has(value) ? value : undefined
+}
 
 const ConversationToolPermissions = new Set<ConversationToolPermission>([
   'fs:read',
@@ -528,6 +538,7 @@ export function projectProductConversationMessageForUi(
   return {
     id: message.id,
     role: message.role,
+    conversationKind: projectConversationMessageKind(message.conversationKind),
     runId: message.runId,
     turnId: message.turnId,
     blocks: message.blocks.map(projectProductConversationBlockForUi),
@@ -613,6 +624,7 @@ export function restoreConversationMessageForProduct(
   return {
     id: message.id,
     role: message.role,
+    conversationKind: message.conversationKind,
     runId: message.runId,
     turnId: message.turnId,
     blocks: message.blocks.map(restoreConversationBlockForProduct),

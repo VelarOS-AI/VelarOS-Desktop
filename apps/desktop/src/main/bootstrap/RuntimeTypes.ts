@@ -1,4 +1,5 @@
 import type {
+  ExecutionSpanScopeFactory,
   KernelBackgroundJobManager,
   PrimaryAgentProfile,
   PromptRegistry,
@@ -196,6 +197,8 @@ interface KnowledgeRuntime {
 interface ExecutionRuntime {
   executionService: ExecutionService
   soloExecutionService: SoloExecutionService
+  /** Shared execution observation sink used by built-in and external executors. */
+  executionSpanScopeFactory: ExecutionSpanScopeFactory
   /** 提示词段注册表（ContextBuilder 的那一份）；mod 装载后往里追加声明段。 */
   promptRegistry: PromptRegistry
   subAgentDispatcher: SubAgentDispatcher

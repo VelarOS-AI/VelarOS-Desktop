@@ -20,6 +20,7 @@ export function createPreflightDecisionPendingMessage({
   return {
     id,
     role: 'user',
+    conversationKind: 'turn-input',
     blocks: [makeTextBlock(text)],
     guidanceStatus: 'awaiting-decision',
     timestamp: createdAt,

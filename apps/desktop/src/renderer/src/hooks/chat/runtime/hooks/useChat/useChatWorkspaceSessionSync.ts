@@ -4,6 +4,7 @@ import type { Result } from '@velaros-ai/core/result'
 import type { DesktopSpaceOverview } from '@velaros/ipc'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import { syncWorkspaceForActiveChatSession } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 
 interface DesktopSpaceSyncApi {
   desktop: { getDesktopSpaceOverview: (sessionId: string) => Promise<Result<DesktopSpaceOverview>> }
@@ -40,23 +41,13 @@ export function useChatWorkspaceSessionSyncEffect(params: {
   useEffect(() => {
     if (!enabled) return
 
-    let cancelled = false
-
-    void import('@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge').then((module) => {
-      if (cancelled) return
-
-      void module.syncWorkspaceForActiveChatSession(sessionId, {
-        ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
-        activeWorkspaceContextRootPath,
-        activeWorkspaceContextBrowserSiteUrl,
-        activeWorkspaceContextSpace,
-        spaceSelectionApi,
-      })
+    void syncWorkspaceForActiveChatSession(sessionId, {
+      ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
+      activeWorkspaceContextRootPath,
+      activeWorkspaceContextBrowserSiteUrl,
+      activeWorkspaceContextSpace,
+      spaceSelectionApi,
     })
-
-    return () => {
-      cancelled = true
-    }
   }, [
     activeWorkspaceContextRootPath,
     activeWorkspaceContextBrowserSiteUrl,

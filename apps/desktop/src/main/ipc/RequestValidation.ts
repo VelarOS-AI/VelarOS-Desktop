@@ -1,5 +1,5 @@
+import { ReasoningLevelValues } from '@velaros-ai/agent/protocol'
 import { isEmpty } from '@velaros-ai/core'
-import { ReasoningLevelValues } from '@velaros-ai/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros-ai/core/error'
 import { z } from 'zod'
 

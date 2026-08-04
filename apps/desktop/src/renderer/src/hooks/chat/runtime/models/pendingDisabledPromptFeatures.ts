@@ -1,4 +1,4 @@
-import type { ChatPromptFeatureId } from '@velaros-ai/core/types'
+import type { ChatPromptFeatureId } from '@velaros-ai/agent/protocol'
 
 /**
  * 宿主自动关停 prompt feature 的会话级待办账本(模块单例)。

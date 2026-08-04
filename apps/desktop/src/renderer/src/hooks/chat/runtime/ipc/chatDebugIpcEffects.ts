@@ -4,7 +4,7 @@ import type {
   ActiveContextGovernanceReport,
   ActiveContextGovernanceSuggestion,
   ChatContextRetrievalIndexDiagnostics,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
 
 import { rendererIpc } from '@/ipc'
 

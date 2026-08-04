@@ -30,7 +30,7 @@ interface PrepareAfterReadyOptions {
 /**
  * Electron 主进程运行环境配置。
  *
- * 负责 app 路径、日志、平台元数据、model-runtime 宿主注入和 renderer 权限策略；
+ * 负责 app 路径、日志、平台元数据、Model 宿主注入和 renderer 权限策略；
  * 不创建窗口、不装配业务服务、不处理退出信号。
  */
 class MainProcessEnvironment {

@@ -7,13 +7,20 @@ import { existsSync } from 'node:fs'
 
 import { readLedgerFile, type SessionLedgerLocator } from '@velaros-ai/agent'
 
-import type { SessionLedgerReadSource } from '../../chat/ledger'
+import type { MirrorSidecarStore, SessionLedgerReadSource } from '../../chat/ledger'
 
 /** 用数据根 locator 建账本只读读取源（读路径装配器的注入端口实现）。 */
-export function createSessionLedgerReadSource(locator: SessionLedgerLocator): SessionLedgerReadSource {
+export function createSessionLedgerReadSource(
+  locator: SessionLedgerLocator,
+  sidecarStore: MirrorSidecarStore
+): SessionLedgerReadSource {
   return {
     async read(sessionId) {
       const path = locator.resolveLedgerPath(sessionId)
+      // 只有当前版本 sidecar 才证明影子账本由现行终态/回卷语义完整提交。旧版或缺失 sidecar
+      // 对读路径等价于无账本，稍后由镜像保存链 clean rebuild，不能把已知不可信影子数据报成产品 drift。
+      if (!(await sidecarStore.load(sessionId)))
+        return { present: false, entries: [], truncatedTail: false }
       // 缺席 → 直接快照路径（非 drift）；存在才读回 entry 与快照对照。
       if (!existsSync(path)) return { present: false, entries: [], truncatedTail: false }
       const read = await readLedgerFile(path)

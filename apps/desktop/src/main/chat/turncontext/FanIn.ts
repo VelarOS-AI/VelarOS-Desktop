@@ -1,15 +1,15 @@
 import { createHash } from 'node:crypto'
 
-import { isFalse, isPresent, toNullable } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { formatTurnContextOmittedNote } from '@velaros-ai/agent'
 import type {
   TurnContextAnchor,
   TurnContextCursorVector,
   TurnContextDelta,
   TurnContextDeltaSource,
   TurnContextSourceId,
-} from '@velaros-ai/core/types'
-import { formatTurnContextOmittedNote } from '@velaros-ai/core/utils/TurnContextFormat'
+} from '@velaros-ai/agent/protocol'
+import { isFalse, isPresent, toNullable } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 
 import type { TurnContextPeekSnapshot } from '@velaros/ipc'
 

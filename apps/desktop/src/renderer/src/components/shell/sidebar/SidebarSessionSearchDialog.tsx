@@ -1,7 +1,7 @@
 import { type ReactElement, type ReactNode, useCallback, useRef } from 'react'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react'
+import { extractSessionSearchTerms } from '@velaros-ai/agent/chat'
 import { isBlank,isEmpty } from '@velaros-ai/core'
-import { extractSessionSearchTerms } from '@velaros-ai/core/utils/sessionSearchText'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'

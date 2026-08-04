@@ -6,7 +6,7 @@
 
 - `apps/desktop/src/main/bootstrap/**` 只做对象图装配和生命周期（`Composition.ts` 顶层编排器 + `composition/<domain>.ts` 每域一装配文件）。
 - `apps/desktop/src/main/{chat,config,knowledge,memory,model,system,tools,workspace}/**` 放 Electron main 侧应用 façade、IPC、runtime glue 和宿主上下文。
-- `dev/agent-lab/**` 是 Agent benchmark 练习场在本仓的薄接入（能力在 Platform 的 `@velaros-ai/agent-lab` 包里）；`apps/desktop/src/main/hooks/**` 与 `scripts/tools/velar-hooks.mjs` 提供受控的 headless 驱动入口。它们是验证与控制面，不属于产品 Workbench 编辑器实现。
+- `dev/agent-lab/**` 是真实任务审计与显式单案例复跑在本仓的薄接入（能力在 Platform 的 `@velaros-ai/agent-lab` 包里）；`apps/desktop/src/main/hooks/**` 与 `scripts/tools/velar-hooks.mjs` 提供受控的 headless 驱动入口。它们是验证与控制面，不属于产品 Workbench 编辑器实现。
 - 通用能力优先进入 Platform 的 `packages/*` 包簇（跟单版本火车发布，npm 发布只在里程碑、服务对象是外部 mod 开发者）；抽取即清扫（跨界过 [kernel-contract.md](./kernel-contract.md) §12 九条法），包外残留 = 污染区随壳整体摘除。
 - `apps/desktop/src/main/agent/**` 保留宿主装配、角色、skills、ToolContext bridge；通用 loop、history、tool executor、prompt、team helper、dispatch、执行三件套放 `@velaros-ai/agent`（`../VelarOS-Platform/packages/agent`）。
 - 工具集合按真实能力来源聚合：generic 工具实体在 `@velaros-ai/agent` 的 `src/tool-library/**`，main collection 只留装配壳与宿主专属工具。
@@ -59,7 +59,7 @@ apps/desktop/src/main/hooks/
 scripts/tools/velar-hooks.mjs
 ```
 
-Agent Lab 负责可重复的连续旅程与回归门（协议、runner、判据、归档、统计在 `@velaros-ai/agent-lab`，本仓只声明旅程目录、执行体 Driver、夹具与判据，入口 `bun run agent-lab`）；Hooks 负责在明确会话、权限和 Cloud 登录边界内驱动真实产品链路。
+Agent Lab 负责真实任务记录、确定性审计、问题固化与显式复跑（协议、审计、runner、归档在 `@velaros-ai/agent-lab`，本仓只做真实存储采集、执行体 Driver、隔离快照与验收，入口 `bun run agent-lab`）；Hooks 负责在明确会话、权限和 Cloud 登录边界内驱动真实产品链路。
 Workbench 产品代码已迁至 sibling 仓 `../VelarOS-Workbench`；Desktop 只在
 `apps/desktop/src/main/workspace/project/**` 与聊天页 `features/codeViewer/**` 保留轻量项目面。
 
@@ -72,7 +72,8 @@ Workbench 产品代码已迁至 sibling 仓 `../VelarOS-Workbench`；Desktop 只
 | 包                                  | 位置（Platform 单仓，本仓零源码）                                               | 职责                                                                                        |
 | ----------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `@velaros-ai/agent`                 | `packages/agent`                                                                | agent loop、history、prompt、执行三件套、dispatch、team、tool-library、tool executor policy |
-| `@velaros-ai/core/kernel/protocol`  | `packages/core/src/kernel/protocol`                                             | transport 无关内核契约：执行信封、契约租约、会话 entry 类型学、schema 快照、握手            |
+| `@velaros-ai/kernel`                | `packages/kernel`                                                               | `/contracts`、`/runtime`、`/client`、`/serve` 四个职责切片                                  |
+| `@velaros-ai/kernel/contracts/protocol`  | `packages/kernel/src/contracts/protocol`                                        | transport 无关内核契约：执行信封、契约租约、会话 entry 类型学、schema 快照、握手            |
 | `@velaros-ai/model`                 | `packages/model`                                                                | `/contracts` 类型、`/catalog` 纯目录查询与 Node 侧 model runtime                            |
 | `@velaros-ai/project`               | `packages/project`                                                              | workspace 独立包；`/contracts` 浏览器契约 + 根能力 + `/agent` 可选适配                      |
 | `@velaros-ai/system`                | `packages/system`                                                               | system tools；`/contracts` 与 `/platform-compatibility` 可供 browser 使用                   |
@@ -80,7 +81,7 @@ Workbench 产品代码已迁至 sibling 仓 `../VelarOS-Workbench`；Desktop 只
 | `@velaros-ai/computer/tools`        | `packages/computer/src/tools`                                                   | 桌面控制（computer-use）工具（插件式，运行态门控）                                          |
 | `@velaros-ai/computer/runtime`      | `packages/computer/src/runtime`                                                 | 桌面控制运行时                                                                              |
 | `@velaros-ai/cli`                   | `packages/cli`                                                                  | CLI 入口                                                                                    |
-| `@velaros-ai/core`                  | `packages/core`                                                                 | 内核基础层：契约原语 / 错误 / 运行时工具 / ForgivingSchema + `./kernel` 分区                |
+| `@velaros-ai/core`                  | `packages/core`                                                                 | 无领域语义的断言、错误、日志、类型守卫与通用 primitives                                    |
 | `@velaros-ai/memory`                | `packages/memory`                                                               | `/contracts` 跨进程类型 + memory tree、storage、tools                                       |
 | `@velaros-ai/memory/knowledge`      | `packages/memory/src/knowledge`                                                 | `/contracts` 跨进程类型 + knowledge 索引、检索与同步                                        |
 | `@velaros-ai/memory/adapter-kernel` | `packages/memory/src/adapter-kernel`                                            | 记忆库对 kernel 的接线（三端口：turn-recall / evidence / dream）                            |
@@ -99,7 +100,7 @@ Memory / UI 七个过渡仓**已全部并入 VelarOS-Platform 并 bundle 归档*
 **合包 + subpath 分区**改名（`agent-runtime` → `@velaros-ai/agent`、`browser-*` 四包 →
 `@velaros-ai/browser` 的四个分区、`conversation-ui` → `@velaros-ai/ui/conversation`、`knowledge` /
 `memory-adapter-kernel` → `@velaros-ai/memory` 的 subpath、`kernel-protocol` →
-`@velaros-ai/core/kernel/protocol`；全表见 [ecosystem-repo-topology.md](./ecosystem-repo-topology.md) §2）。
+`@velaros-ai/kernel/contracts/protocol`；全表见 [ecosystem-repo-topology.md](./ecosystem-repo-topology.md) §2）。
 **这些包不再各自发版，走 Platform 单版本火车**：一次架构判决常同时改契约、主干与能力包，逐包 semver
 只会把它变成跨仓版本编舞。本仓（Desktop，未并入，终局归 velaros-apps）默认从 VelarOS-AI 组织的私有
 GitHub Packages 按火车版本安装；`bun run link:local` 只用于显式的跨仓源码联调（链到

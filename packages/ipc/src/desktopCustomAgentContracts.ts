@@ -1,4 +1,4 @@
-import type { CustomSubAgentDescriptor } from '@velaros-ai/core/types'
+import type { CustomSubAgentDescriptor } from '@velaros-ai/agent/protocol'
 
 /**
  * Desktop 自定义子智能体描述符：核心描述符 + **来源标注**。

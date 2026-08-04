@@ -1,7 +1,7 @@
 import type { AgentModAxisRecord, AgentSkillDefinition, AgentSkillProvider } from '@velaros-ai/agent'
 import type { AgentModDiagnostic } from '@velaros-ai/agent/protocol'
+import type { AgentRoleId } from '@velaros-ai/agent/protocol'
 import { isEmpty, isFalse } from '@velaros-ai/core'
-import type { AgentRoleId } from '@velaros-ai/core/types'
 
 /** 技能轴的一条贡献记录：声明（manifest 权威）+ 运行态绑定（正文载荷）+ 贡献者身份。 */
 type ModSkillContributionRecord = AgentModAxisRecord<'skills'>

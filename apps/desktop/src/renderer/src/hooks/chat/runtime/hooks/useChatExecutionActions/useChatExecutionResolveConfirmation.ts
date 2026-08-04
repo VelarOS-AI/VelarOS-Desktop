@@ -1,5 +1,5 @@
+import type { AppLocale, UserActionCardResult } from '@velaros-ai/agent/protocol'
 import { toNullable } from '@velaros-ai/core'
-import type { AppLocale, UserActionCardResult } from '@velaros-ai/core/types'
 
 import { useMemoizedFn } from '@hooks/ahooks'
 import type { PrepareSessionStreamStartOptions } from '@hooks/chat/runtime/hooks/useChatStreaming/types'

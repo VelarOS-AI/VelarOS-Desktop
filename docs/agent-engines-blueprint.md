@@ -26,7 +26,7 @@ Desktop 工具委托）。
 | 层名     | **`agent-engines`**；`ExternalAgent*` 前缀已被浏览器扩展桥占用（externalAgentContracts.ts），禁止复用                                                      |
 | 引擎 id  | `'claude-code'` \| `'codex'`（`'pi'` 预留，只留枚举口不预写代码）                                                                                          |
 | 空间     | 第五预制空间 **`engine`**（外部引擎空间），主场 surface；多宿主见 §八                                                                                      |
-| 代码归属 | v1 = Desktop wing `apps/desktop/src/main/agent/engines/`；**抽取判据 = 独立消费者成真**（game 独立宿主 / kernel-serve headless）时按抽取地图升 Platform 包 |
+| 代码归属 | v1 = Desktop wing `apps/desktop/src/main/agent/engines/`；**抽取判据 = 独立消费者成真**（game 独立宿主 / `kernel/serve` headless）时按抽取地图升 Platform 包 |
 | 复用     | 探针/安装引导/ShellEnv 整层复用 `apps/desktop/src/main/agent/connectors/cli/`（`CliConnectorDefinition` 的 probe/setup 原样吃进 descriptor）               |
 
 ## 三、分层与文件地图
@@ -99,7 +99,7 @@ interface EngineDialectAdapter {
   cancel(): Promise<void>
 }
 // EngineStreamItem = { seq: number } ∪ AgentEvent 子集 ∪ { kind:'approval-request', ... }
-// 归一化目标 = **AgentEvent 子集**（@velaros-ai/core/types），不自造第二套事件词汇——
+// 归一化目标 = **AgentEvent 子集**（@velaros-ai/agent/protocol），不自造第二套事件词汇——
 // 由此 ChatStreamBridge / chatStreamProtocol / 快照回放 / 渲染卡片全复用，零第二渲染路。
 
 interface EngineTurnWalRecord {

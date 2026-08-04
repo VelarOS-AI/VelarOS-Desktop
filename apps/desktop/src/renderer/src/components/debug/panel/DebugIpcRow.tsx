@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import type { AppLocale } from '@velaros-ai/core/types'
+import type { AppLocale } from '@velaros-ai/agent/protocol'
 import type { ReactElement, ReactNode } from 'react'
 
 import { isToolRelatedIpcChannel } from '@hooks/debug/debugIpcChannels.utils'

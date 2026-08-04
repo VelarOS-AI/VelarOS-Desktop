@@ -1,4 +1,4 @@
-/** Desktop-owned product contracts extracted from Kernel Core 0.3. */
+/** Desktop 代码智能产品契约。 */
 
 /** 与供应方无关的代码智能领域类型（`VelarOS` 自有）。 */
 

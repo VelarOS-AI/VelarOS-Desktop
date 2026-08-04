@@ -81,6 +81,7 @@ import {
   type BrowserWebviewElement,
   EmptyBrowserPageState,
 } from '@hooks/chat/browser/browserPageStage.shared'
+import { injectBrowserWebviewScript } from '@hooks/chat/browser/browserWebviewScriptInjection'
 import { useLatest, useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { rendererIpc } from '@/ipc'
@@ -89,6 +90,7 @@ const log = Log.tag('browser-page-stage-actions')
 
 const BrowserViewportAttachRetryLimit = 25
 const BrowserViewportAttachRetryDelayMs = 80
+const BrowserPageZoomInputBridgeInjectionKey = 'page-zoom-input-bridge'
 
 function isBrowserPageNotReadyError(error: unknown): boolean {
   return AppError.from(error).message.includes('内嵌浏览器页面还没有准备好')
@@ -1305,8 +1307,11 @@ export function useBrowserPageStageActions({
     if (!webview?.executeJavaScript) return
 
     try {
-      await Promise.resolve(
-        webview.executeJavaScript(buildBrowserPageZoomInputBridgeScript(), true)
+      await injectBrowserWebviewScript(
+        webview,
+        BrowserPageZoomInputBridgeInjectionKey,
+        buildBrowserPageZoomInputBridgeScript(),
+        true
       )
     } catch (error) {
       log.debug('注入浏览器缩放输入桥接失败', { error })
@@ -1402,11 +1407,6 @@ export function useBrowserPageStageActions({
     webview.addEventListener('wheel', handleHostWheel, { capture: true, passive: false })
     webview.addEventListener('keydown', handleHostKeyDown, true)
     webview.addEventListener('dom-ready', handleInject)
-    webview.addEventListener('did-attach', handleInject)
-    webview.addEventListener('did-finish-load', handleInject)
-    webview.addEventListener('did-stop-loading', handleInject)
-    webview.addEventListener('did-navigate', handleInject)
-    webview.addEventListener('did-navigate-in-page', handleInject)
     void injectPageZoomInputBridge()
 
     return () => {
@@ -1415,11 +1415,6 @@ export function useBrowserPageStageActions({
       webview.removeEventListener('wheel', handleHostWheel, true)
       webview.removeEventListener('keydown', handleHostKeyDown, true)
       webview.removeEventListener('dom-ready', handleInject)
-      webview.removeEventListener('did-attach', handleInject)
-      webview.removeEventListener('did-finish-load', handleInject)
-      webview.removeEventListener('did-stop-loading', handleInject)
-      webview.removeEventListener('did-navigate', handleInject)
-      webview.removeEventListener('did-navigate-in-page', handleInject)
     }
   }, [browserContext, injectPageZoomInputBridge, requestPageZoomFromInput, webviewRef])
 

@@ -117,6 +117,7 @@ function applyOptimisticUserMessageToSession(
 function applyGuidanceAcceptedToSession(session: ChatSession, message: ChatMessage): ChatSession {
   const acceptedMessage: ChatMessage = {
     ...message,
+    conversationKind: 'run-guidance',
     guidanceStatus: 'sent',
   }
   const existingIndex = session.messages.findIndex((entry) => entry.id === message.id)
@@ -130,7 +131,9 @@ function applyGuidanceAcceptedToSession(session: ChatSession, message: ChatMessa
       ...session,
       updatedAt: Date.now(),
       messages: session.messages.map((entry, index) =>
-        index === existingIndex ? { ...entry, guidanceStatus: 'sent' } : entry
+        index === existingIndex
+          ? { ...entry, conversationKind: 'run-guidance', guidanceStatus: 'sent' }
+          : entry
       ),
     }
   }

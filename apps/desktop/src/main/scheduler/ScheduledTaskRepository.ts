@@ -1,7 +1,7 @@
+import type { ChatPromptFeatureId, ReasoningLevel } from '@velaros-ai/agent/protocol'
+import { normalizePromptFeatures } from '@velaros-ai/agent/protocol'
+import { parseOptionalReasoningLevel } from '@velaros-ai/agent/protocol'
 import { isArray, isBlank, isFiniteNumber, isObject, isString, optionalWhen } from '@velaros-ai/core'
-import { normalizePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
-import { parseOptionalReasoningLevel } from '@velaros-ai/core/constants/typedFieldAsserts'
-import type { ChatPromptFeatureId, ReasoningLevel } from '@velaros-ai/core/types'
 import type { ChatProviderId } from '@velaros-ai/model'
 import type BetterSqlite3 from 'better-sqlite3'
 

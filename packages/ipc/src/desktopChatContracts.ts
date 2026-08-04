@@ -7,7 +7,7 @@ import type {
   ChatTranslateThinkingRequest as KernelChatTranslateThinkingRequest,
   ChatTurnContextPeekRequest as KernelChatTurnContextPeekRequest,
   TurnContextPeekSnapshot as KernelTurnContextPeekSnapshot,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
 import type { AgentEngineId, AgentEngineTurnOverrides } from './desktopAgentEngineContracts'

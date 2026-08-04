@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 
 import type { ContextGovernanceSessionRegistry, GovernanceEpochReport } from '@velaros-ai/agent'
+import type { UserActionCardResult } from '@velaros-ai/agent/protocol'
 import { isEmpty, optionalWhen, toNullable, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { UserActionCardResult } from '@velaros-ai/core/types'
 import type { BrowserWindow } from 'electron'
 
 import { IpcChannel, type VelarHookResolveConfirmationCommand } from '@velaros/ipc'

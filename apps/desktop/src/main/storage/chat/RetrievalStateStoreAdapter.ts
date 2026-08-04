@@ -1,6 +1,6 @@
 import type { RetrievalStateStorePort } from '@velaros-ai/agent'
+import type { ChatMessage, ContentBlock } from '@velaros-ai/agent/protocol'
 import { isRecord, isString } from '@velaros-ai/core'
-import type { ChatMessage, ContentBlock } from '@velaros-ai/core/types'
 
 import type { ChatPersistedMessageEnvelope } from '@velaros/ipc'
 

@@ -1,25 +1,25 @@
 import {
   type AgentModSurfaceSnapshot,
   compareStableStrings,
+  createToolTransportProjection,
   type RegisteredTool,
   rewriteCanonicalToolReferences,
   type ToolCapabilityPage,
   ToolCapabilityRegistry,
   ToolRegistryHelper,
 } from '@velaros-ai/agent'
-import { isEmpty, isNumber, isPresent, Log, toNullable } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { assertCanonicalToolId } from '@velaros-ai/core/tool-contract'
-import type { ToolSurfaceProfileId } from '@velaros-ai/core/types'
+import type { ToolSurfaceProfileId } from '@velaros-ai/agent/protocol'
 import type {
   ToolAvailabilityScope,
   ToolCategoryOverview,
   ToolDescriptor,
   ToolProviderDescriptor,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
+import { assertCanonicalToolId } from '@velaros-ai/agent/tool-contract'
+import { isEmpty, isNumber, isPresent, Log, toNullable } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type { ToolSet } from 'ai'
 import { tool } from 'ai'
-import { z } from 'zod'
 
 import {
   resolveWorkspaceSpaceKind,
@@ -34,7 +34,6 @@ import type { ToolProvider, ToolRegistration } from './Provider'
 import { describeProvider } from './Provider'
 import { compactStructuredToolDescription, isStructuredToolDescription } from './ToolDescription'
 import { ToolSurfaceCatalog } from './ToolSurfaceCatalog'
-import { createTurnToolTransportNamePlan } from './ToolTransportHistory'
 import type { ToolCategoryId, ToolContext, ToolPermission, VelaTool } from './ToolTypes'
 
 type AnyVelaTool = VelaTool<any>
@@ -45,7 +44,6 @@ interface ToolRegistrationOptions {
 
 interface ToAiToolsOptions {
   toolSchemaChars?: Readonly<Record<string, number>>
-  historyToolNames?: readonly string[]
 }
 
 /**
@@ -56,10 +54,6 @@ interface ToAiToolsOptions {
  * 既避免浪费缓存写入额度，也跨模型留足余量。
  */
 const PromptCacheMinToolSchemaChars = 8000
-const HistoryOnlyToolPlaceholderDescription =
-  'Historical tool schema placeholder for earlier tool calls in this conversation. Do not call this tool in the current turn; use the currently available tools instead.'
-const HistoryCompatibleToolDescriptionPrefix =
-  'History-compatible schema for an earlier tool call. This tool is not currently resident; if it is still unavailable in the current context, execution will return availability guidance.'
 
 /**
  * 工具注册表。
@@ -332,7 +326,7 @@ class ToolRegistry {
     )
     // 并列空间隔离：归属其他空间的工具（System、Project/Development、Browser）
     // 不暴露为可调用工具。逃生门与共享能力
-    // （web/memory/knowledge）不受影响。历史占位工具单独追加，不走此过滤以保历史完整。
+    // （web/memory/knowledge）不受影响。
     // 空间判定声明优先：浏览器工作区未绑定站点时（起始页）运行态推断会误判成 System，
     // 把 browser 工具整族剥掉且无法自举（绑站点本身需要 browser 工具）。
     const browserModeActive = !!ctx.isBrowserModeActive?.()
@@ -359,13 +353,17 @@ class ToolRegistry {
         hasProjectWorkspace,
       })
     })
-    const transportPlan = createTurnToolTransportNamePlan(
-      visibleEntries.map(([name]) => name),
-      options.historyToolNames
+    // 传输身份由本次 turn 快照的完整注册目录编译，再从中投影视图。这样工具因预算/按需
+    // 驻留而进出时 provider 名不会漂移；未驻留调用也能还原为 canonical id 后 fail closed，
+    // 而不是把 `namespace__tool` 误报成一个系统完全不认识的工具。
+    const executableToolNames = visibleEntries.map(([name]) => name)
+    const transportProjection = createToolTransportProjection(
+      [...this.registry.keys()],
+      executableToolNames
     )
+    const transportPlan = transportProjection.plan
     for (const [name, entry] of visibleEntries) {
-      const providerName = transportPlan.canonicalToProvider[name]
-      if (!providerName) throw new AppError('INTERNAL', `Missing provider tool name for ${name}`)
+      const providerName = transportProjection.visibleCanonicalToProvider[name]!
       const selectedSurface = this.surfaceCatalog.selectForContext(name, entry.tool, ctx)
       visibleSurfaceProfiles[name] = selectedSurface.profileId
       const description = this.structureDescription(
@@ -384,18 +382,10 @@ class ToolRegistry {
       }
       orderedProviderToolNames.push(providerName)
     }
-    const executableToolNames = visibleEntries.map(([name]) => name)
-    this.appendHistoryOnlyToolPlaceholders(
-      result,
-      orderedProviderToolNames,
-      visibleSurfaceProfiles,
-      ctx,
-      allowList,
-      options,
-      transportPlan.canonicalToProvider
-    )
     ctx.setCurrentVisibleToolNames?.(executableToolNames)
-    ctx.setCurrentVisibleToolTransportNames?.({ ...transportPlan.canonicalToProvider })
+    ctx.setCurrentVisibleToolTransportNames?.(
+      transportProjection.visibleCanonicalToProvider
+    )
     ctx.setCurrentVisibleToolSurfaceProfiles(visibleSurfaceProfiles)
     ctx.setCurrentVisibleToolRegistrationSignatures?.(visibleRegistrationSignatures)
     this.applyToolPrefixCacheBreakpoint(
@@ -414,50 +404,6 @@ class ToolRegistry {
     )
 
     return result
-  }
-
-  private appendHistoryOnlyToolPlaceholders(
-    tools: ToolSet,
-    orderedToolNames: string[],
-    visibleSurfaceProfiles: Record<string, ToolSurfaceProfileId | 'base'>,
-    ctx: ToolContext,
-    allowList: string[] | undefined,
-    options: ToAiToolsOptions,
-    canonicalToProvider: Readonly<Record<string, string>>
-  ): void {
-    const historyToolNames = new Set(
-      (options.historyToolNames ?? []).map((toolName) => toolName.trim()).filter(Boolean)
-    )
-    if (historyToolNames.size === 0) return
-
-    const requestOrder =
-      allowList ?? [...historyToolNames].sort((left, right) => left.localeCompare(right))
-    for (const toolName of requestOrder) {
-      const providerName = canonicalToProvider[toolName] ?? toolName
-      if (!historyToolNames.has(toolName) || tools[providerName]) continue
-
-      const entry = this.registry.get(toolName)
-      if (entry) {
-        const selectedSurface = this.surfaceCatalog.selectForContext(toolName, entry.tool, ctx)
-        visibleSurfaceProfiles[toolName] = selectedSurface.profileId
-        const description = this.structureDescription(
-          entry.categoryId,
-          `${HistoryCompatibleToolDescriptionPrefix}\n\n${this.compactModelDescription(selectedSurface.description)}`
-        )
-        tools[providerName] = tool({
-          description: rewriteCanonicalToolReferences(description, canonicalToProvider),
-          inputSchema: this.surfaceCatalog.createInputSchema(toolName, selectedSurface),
-        })
-        orderedToolNames.push(providerName)
-        continue
-      }
-
-      tools[providerName] = tool({
-        description: HistoryOnlyToolPlaceholderDescription,
-        inputSchema: z.object({}),
-      })
-      orderedToolNames.push(providerName)
-    }
   }
 
   /**
@@ -760,6 +706,15 @@ class ToolRegistry {
   /** 不带上下文的全量概览，默认认为没有工具被系统禁用。 */
   public getOverview(): ToolCategoryOverview[] {
     return this.getOverviewWithDisabledTools([])
+  }
+
+  /**
+   * 只解析完整注册目录生成的 provider 传输身份；调用方仍必须用 requestAdvertised=false 拒绝
+   * 本轮没有发布的工具。该方法不启用类别、不创建租约，也不修改注册表。
+   */
+  public resolveKnownCanonicalToolName(providerToolName: string): Nullable<string> {
+    const plan = createToolTransportProjection([...this.registry.keys()], []).plan
+    return toNullable(plan.providerToCanonical[providerToolName])
   }
 
   /** 带 disabledToolNames 的全量概览，用于设置页展示系统禁用状态。 */

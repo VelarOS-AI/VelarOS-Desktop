@@ -1,7 +1,8 @@
 import { extname } from 'node:path'
 
+import type { UserActionCard } from '@velaros-ai/agent/protocol'
+import { createManualApprovalOptions } from '@velaros-ai/agent/tool-contract'
 import { AppError } from '@velaros-ai/core/error'
-import type { UserActionCard } from '@velaros-ai/core/types'
 import { z } from 'zod'
 
 import { renderParameterDescription as parameterDescription } from '../../ToolDescription'
@@ -176,11 +177,9 @@ const proposalReview = defineVelaTool<z.input<typeof proposalReviewSchema>>({
     const decision = await ctx.approval.awaitConfirmationDecision(
       `${input.title}\n${input.summary}\n方案文档：${input.document_path}`,
       ctx.abortSignal,
-      {
-        requireManualApproval: true,
-        rememberRiskScope: false,
+      createManualApprovalOptions({
         userActionCards: [card],
-      }
+      })
     )
     const result = readActionCardResults(decision.message).find((entry) => entry.cardId === cardId)
     const approved = decision.approved && result?.actionKind === 'acknowledge'

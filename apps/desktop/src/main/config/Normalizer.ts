@@ -1,4 +1,9 @@
 import {
+  assertThinkingDepth,
+  resolveRunProfileSelectionId,
+} from '@velaros-ai/agent/protocol'
+import { isCanonicalToolId } from '@velaros-ai/agent/tool-contract'
+import {
   isArray,
   isBlank,
   isBoolean,
@@ -11,10 +16,6 @@ import {
   isTrue,
   toNullable,
 } from '@velaros-ai/core'
-import {
-  assertThinkingDepth,
-  resolveRunProfileSelectionId,
-} from '@velaros-ai/core/constants/typedFieldAsserts'
 import {
   type AgentProviderAdapterConfig,
   type AgentProviderRuntimeConfig,
@@ -299,10 +300,9 @@ class ConfigNormalizer {
         ? input.sessionLedgerRead
         : DefaultSystemConfig.sessionLedgerRead,
       teamModelMatrix: this.normalizeTeamModelMatrix(input?.teamModelMatrix),
-      disabledToolNames: this.normalizeStringList(input?.disabledToolNames),
-      toolPermissionReviewRequired: isBoolean(input?.toolPermissionReviewRequired)
-        ? input.toolPermissionReviewRequired
-        : DefaultSystemConfig.toolPermissionReviewRequired,
+      disabledToolNames: this.normalizeStringList(input?.disabledToolNames).filter(
+        isCanonicalToolId
+      ),
       prompt: this.normalizePromptConfig(input?.prompt),
       providerRuntimeConfigs: this.normalizeProviderRuntimeConfigs(
         input?.providerRuntimeConfigs ?? [],

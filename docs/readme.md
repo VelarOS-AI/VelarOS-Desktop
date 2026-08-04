@@ -3,19 +3,12 @@
 > 本目录是 VelarOS、VelarOS Kernel 与首款产品 VelarOS Desktop 的长期知识库。
 > **本页是唯一可信入口**：每行给一句「什么时候该读它」。不在索引里的文档 = 没人找得到。
 >
-> **两条阅读纪律**：
-> ① **活文档必须与代码同步修实**；**历史档不修实**——`docs/archive/readme.md` 登记的文档、
-> 以及 `docs/superpowers/`、`docs/maintenance/`、`docs/refactor/` 四个目录里的路径与包名
-> 是**当时的事实**，改掉等于伪造历史。
-> ② **历史计划不能冒充当前实现**：文档说"要做"不等于"做了"，判决冲突以 §契约与判决 为准。
-
-> **2026-07-30 全仓实况**（读任何路径前先记住这三条）：
-> 1. **平台侧七仓已并入 VelarOS-Platform 单仓**（Kernel / Agent / Core / Capabilities / Model /
->    Memory / UI，2026-07-29 bundle 归档）。`../VelarOS-Kernel` 一类 sibling 路径**已不在磁盘上**。
->    仍是独立仓的只有 Workbench / Extension / Cloud / Website / Arch-Guard / HTML-Artifacts。
-> 2. **并仓时合包改名**：`agent-runtime`→`agent`、`browser-*`→`browser/*`、`model-runtime`→`model`、
->    `knowledge`→`memory/knowledge`、`conversation-ui`→`ui/conversation`……全表见
->    [ecosystem-repo-topology.md §2](./ecosystem-repo-topology.md)。
+> **阅读纪律**：活文档必须与代码同步；已完成的迁移过程不留在活文档里。
+> 架构事实以机械门和当前代码为准。
+>
+> **当前仓库事实**：
+> 1. `@velaros-ai/*` 只由 `../VelarOS-Platform/packages/**` 提供，同域子职责用 subpath 组织。
+> 2. Core 只保留纯共享 primitives；Kernel 以单包提供 contracts/runtime/client/serve。
 > 3. **只有纯类型别名是 ambient 全局**（`Nullable` / `LooseOptional` / `Nullish` / `PlainObject`）；
 >    运行时原语（`AppError` / `Log` / `guard` / `toNullable` / `isPresent`…）一律**具名 import**
 >    自 `@velaros-ai/core`。`shared/extensions.ts` 与 `core/extensions` **已不存在**。
@@ -39,10 +32,10 @@
 
 | 文档 | 什么时候该读它 |
 | --- | --- |
-| [kernel-contract.md](./kernel-contract.md) | **内核宪章**。判决冲突的最终裁决面：四环分层 / §12 九条法（一包一义·组合式装配·门面收口）/ §11 处决清单 / **§15 进程拓扑判决**（库优先·唯一主干·单一 mod 轴·四仓终局·core 升格）/ §15.7 记忆后端 mod 化 / §15.8 壳 UI 轴 / §16 游戏能力域与 game 空间 / **§17 外部 agent 引擎**（executor 绑定·engine 空间·单 driver 铁律） |
+| [kernel-contract.md](./kernel-contract.md) | **内核宪章**。判决冲突的最终裁决面：四环分层 / §12 九条法（一包一义·组合式装配·门面收口）/ §11 处决清单 / **§15 进程拓扑判决**（库优先·Core/Kernel 分离·唯一主干·单一 mod 轴）/ §15.7 记忆后端 mod 化 / §15.8 壳 UI 轴 / §16 游戏能力域与 game 空间 / **§17 外部 agent 引擎**（executor 绑定·engine 空间·单 driver 铁律） |
 | [mod-architecture-blueprint.md](./mod-architecture-blueprint.md) | 要加扩展点、加 mod 轴、动插件市场或设置页时。蓝图 v6：单 mod 轴 / 分节 manifest（`module`·`agent`·`ui` 各 owner 只读各节）/ §3.5 设置页 mod 化 / §八 进程拓扑修订 / §九 记忆后端三档 / §十 壳 UI 贡献轴族与三档渲染信任梯 |
 | [agent-engines-blueprint.md](./agent-engines-blueprint.md) | 要接入/修改外部 agent 引擎（Claude Code / Codex，pi 留口）时：分层与文件地图 / 契约形状 / 引擎事实清单 / 执行链路与审批桥 / engine 空间 spine / 分批分工。判决在 kernel-contract §17，本文是实施蓝图 |
-| [ecosystem-repo-topology.md](./ecosystem-repo-topology.md) | **写任何跨包路径之前**：四仓终局、Platform 内部包身份、**旧名→新名对照表**、迁移去向表、发布纪律 |
+| [ecosystem-repo-topology.md](./ecosystem-repo-topology.md) | **写任何跨包路径之前**：Platform 内部包身份、subpath 边界与发布纪律 |
 | [package-extraction-map.md](./package-extraction-map.md) | 新写的代码不知道该落哪个包时（归属判据 + intake 门） |
 | [kernel-evolution-plan.md](./kernel-evolution-plan.md) | 想看纵向长期路线（阶段目标的内容定义）时。**它是方向，不是现状**——与 kernel-contract 冲突按契约 |
 | [design-principles.md](./design-principles.md) | 想新增一套机制 / 协调器 / 会话参数之前，先证明现有机制表达不了同一意图 |
@@ -143,7 +136,7 @@
 | [packaging.md](./packaging.md) | 打包、签名、资源与分发出问题时 |
 | [release-candidates.md](./release-candidates.md) | 走私有 Release 候选链路（主程序 + 资源插件两条产物线）时 |
 | [headless-driving.md](./headless-driving.md) | 要用 `velar-hooks` 从命令行驱动**正在运行的** app（发任务/批准/截图/压缩/转交）时 |
-| [agent-lab.md](./agent-lab.md) | 要运行连续旅程、跨执行体矩阵、加 Desktop 任务/夹具/判据/Driver 或做上下文治理实验时 |
+| [agent-lab.md](./agent-lab.md) | 要审计真实 Agent 任务、记录用户结论、固化问题或显式复跑单案例时 |
 | [agent-lab-harness-v2.md](./agent-lab-harness-v2.md) | 追溯已经退役的 `tools/agent-lab` v2 动机、踩坑与历史判决时；不再是运行手册 |
 | [agent-lab-package-blueprint.md](./agent-lab-package-blueprint.md) | 追溯 Platform 独立包立项前的同行评审材料和否决理由时；最终契约以 Platform 包文档为准 |
 
@@ -242,7 +235,7 @@
 [agent-execution-hardening.md](./agent-execution-hardening.md)（**先读铁律**）→
 [modules/agent-runtime.md](./modules/agent-runtime.md) → [modules/tools.md](./modules/tools.md) →
 [modules/model-runtime.md](./modules/model-runtime.md) → [agent-role-execution.md](./agent-role-execution.md)
-→ 改完按风险运行 `bun run agent-lab run --suite friction --replicates 3`
+→ 改完先审计已有真实任务；需要模型验证时只跑一个不同的新真实任务，问题固化后才显式复跑单案例
 
 ### 改 Renderer 或 Workbench
 [frontend-development.md](./frontend-development.md) → [renderer-rules.md](./renderer-rules.md) →

@@ -1,4 +1,4 @@
-import type { SkillSummary } from '@velaros-ai/core/types'
+import type { SkillSummary } from '@velaros-ai/agent/protocol'
 
 import { useAppConfig,useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'

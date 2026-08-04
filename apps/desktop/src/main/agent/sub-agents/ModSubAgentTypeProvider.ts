@@ -4,9 +4,9 @@ import type {
   SubAgentTypeProvider,
 } from '@velaros-ai/agent'
 import type { AgentModDiagnostic } from '@velaros-ai/agent/protocol'
+import type { SubAgentTypeId, ToolCategoryId } from '@velaros-ai/agent/protocol'
 import { isEmpty } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { SubAgentTypeId, ToolCategoryId } from '@velaros-ai/core/types'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
 
 /** 子 agent 类型轴的一条贡献记录：声明（manifest 权威）+ 运行态绑定（提示词正文）+ 贡献者身份。 */

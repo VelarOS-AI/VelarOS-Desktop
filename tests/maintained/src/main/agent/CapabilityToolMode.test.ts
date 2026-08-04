@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
 import { synchronizeActiveCapabilityToolMode } from '../../../../../apps/desktop/src/main/agent/CapabilityToolMode'
-import type { ToolCategoryId } from '@velaros-ai/core/types'
+import type { ToolCategoryId } from '@velaros-ai/agent/protocol'
 
 function createSession(scope: string, initialCategories: ToolCategoryId[]) {
   const enabled = new Set(initialCategories)

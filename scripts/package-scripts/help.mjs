@@ -5,26 +5,14 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { getFullRootScriptEntries } from './full-root-scripts.mjs'
+import {
+  ROOT_PACKAGE_DIRECT_SCRIPT_NAMES,
+  getFullRootScriptEntries,
+} from './full-root-scripts.mjs'
 import { getPackageRole, getScriptMetadata } from './registry.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const ROOT_DIR = resolve(SCRIPT_DIR, '..', '..')
-const ROOT_PACKAGE_DIRECT_SCRIPT_NAMES = new Set([
-  'scripts:help',
-  'scripts:run',
-  'postinstall',
-  'prepare',
-  'dev',
-  'build',
-  'release',
-  'check',
-  'lint',
-  'typecheck',
-  'test',
-  'format',
-])
-
 function parseArgs(argv) {
   const options = {
     audience: null,

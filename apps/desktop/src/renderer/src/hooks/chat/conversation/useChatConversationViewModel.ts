@@ -1,6 +1,6 @@
 import { type RefObject, useCallback, useMemo } from 'react'
+import { type AppLocale,isConversationTurnInputMessage } from '@velaros-ai/agent/protocol'
 import { isBlank, isEmpty, last, optionalWhen } from '@velaros-ai/core'
-import type { AppLocale } from '@velaros-ai/core/types'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 import type { ProjectRootEntry } from '@velaros-ai/project/contracts'
 import type { ConversationView } from '@velaros-ai/ui/conversation'
@@ -79,7 +79,7 @@ function hasActiveStreamingThinkingBlock(message?: LooseOptional<ChatMessage>): 
 function findLastUserMessage(messages: readonly ChatMessage[]): Nullable<ChatMessage> {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index]
-    if (message?.role === 'user') return message
+    if (message && isConversationTurnInputMessage(message)) return message
   }
 
   return null

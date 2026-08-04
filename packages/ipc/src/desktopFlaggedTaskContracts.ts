@@ -1,4 +1,4 @@
-/** Desktop-owned product contracts extracted from Kernel Core 0.3. */
+/** Desktop 建议任务产品契约。 */
 
 import type { DesktopCapabilityScope as WorkspaceSpaceKind } from './desktopCapabilityContracts'
 import type { ScheduledTaskTranscriptBlock } from './desktopScheduledTaskContracts'

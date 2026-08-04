@@ -1,15 +1,24 @@
 // 域：外部引擎执行协调器。它是 ChatExecutionCoordinator 的同级兄弟，不进入 Solo 执行路。
 //
 // 同样继承三条不变量：一条 chatStreamProtocol 流、一次发送一次 run、中止/失败也走完终态帧。
-import { toNullable } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { randomUUID } from 'node:crypto'
+
+import type {
+  ExecutionSpanScopeFactory,
+  ExecutionSpanStatus,
+  RunSpanScope,
+  ToolSpanHandle,
+  TurnSpanScope,
+} from '@velaros-ai/agent'
 import type {
   AppLocale,
   ChatFolderRegistryEntry,
   ExecutionHasPendingInteractionResult,
   ExecutionResolveConfirmationRequest,
-} from '@velaros-ai/core/types'
-import { ChatRuntimeEvents } from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
+import { ChatRuntimeEvents } from '@velaros-ai/agent/protocol'
+import { toNullable } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type { BrowserWindow } from 'electron'
 
@@ -35,6 +44,82 @@ type EngineStreamBridgeFactory = (
   window: BrowserWindow,
   sourceSessionId: string
 ) => EngineStreamBridge
+
+function externalToolCategory(toolName: string): Nullable<string> {
+  if (toolName === 'apply_patch') return 'project-changes'
+  if (toolName === 'command_execution') return 'project-execution'
+  return null
+}
+
+/** Bridges an external engine stream into the same append-only execution ledger as Solo. */
+class EngineRunSpanObservation {
+  private readonly runScope: Nullable<RunSpanScope>
+  private readonly turnScope: Nullable<TurnSpanScope>
+  private readonly toolSpans = new Map<string, ToolSpanHandle>()
+  private ended = false
+
+  constructor(
+    factory: LooseOptional<ExecutionSpanScopeFactory>,
+    input: {
+      sessionId: string
+      rootInputId?: Nullable<string>
+      engineId: string
+      model: Nullable<string>
+      reattach: boolean
+    }
+  ) {
+    this.runScope =
+      factory?.beginRun({
+        runId: randomUUID(),
+        sessionId: input.sessionId,
+        rootInputId: input.rootInputId ?? null,
+        agentName: input.engineId,
+        dispatchSource: input.reattach ? 'external-engine-reattach' : 'external-engine',
+      }) ?? null
+    this.turnScope =
+      this.runScope?.beginTurn({ turn: 1, roleId: input.engineId, model: input.model }) ?? null
+  }
+
+  public observe(item: EngineStreamItem): void {
+    if (!('type' in item) || !this.turnScope) return
+    if (item.type === 'tool-start') {
+      // Duplicate starts are an engine/protocol defect; close the prior span so the ledger exposes it.
+      this.toolSpans.get(item.toolCallId)?.end({
+        status: 'error',
+        errorCode: 'ENGINE_DUPLICATE_TOOL_START',
+      })
+      const handle = this.turnScope.beginToolSpan({
+        toolCallId: item.toolCallId,
+        toolName: item.toolName,
+        toolCategoryId: externalToolCategory(item.toolName),
+        toolEffectKind: null,
+      })
+      if (handle) this.toolSpans.set(item.toolCallId, handle)
+      return
+    }
+    if (item.type !== 'tool-done') return
+    const handle = this.toolSpans.get(item.toolCallId)
+    this.toolSpans.delete(item.toolCallId)
+    handle?.end({
+      status: item.error ? 'error' : 'ok',
+      errorCode: item.error ? 'ENGINE_TOOL_FAILED' : null,
+    })
+  }
+
+  public end(status: ExecutionSpanStatus): void {
+    if (this.ended) return
+    this.ended = true
+    for (const handle of this.toolSpans.values()) {
+      handle.end({
+        status: status === 'ok' ? 'error' : status,
+        errorCode: status === 'ok' ? 'ENGINE_TOOL_RESULT_MISSING' : 'ENGINE_RUN_INTERRUPTED',
+      })
+    }
+    this.toolSpans.clear()
+    this.turnScope?.end({ status })
+    this.runScope?.end({ status })
+  }
+}
 
 interface ActiveEngineRun {
   bridge: EngineStreamBridge
@@ -113,7 +198,8 @@ export class EngineExecutionCoordinator {
   constructor(
     private readonly service: EngineSessionService = getEngineSessionService(),
     private readonly isEnabled: () => boolean = () => false,
-    private readonly createStreamBridge?: EngineStreamBridgeFactory
+    private readonly createStreamBridge?: EngineStreamBridgeFactory,
+    private readonly spanScopeFactory?: ExecutionSpanScopeFactory
   ) {}
 
   public async run(
@@ -126,6 +212,8 @@ export class EngineExecutionCoordinator {
       overrides: EngineTurnOverrides
       /** 本次发送的界面语言；确认卡按它把引擎声明的多语文案落成一句话。 */
       locale: AppLocale
+      /** 触发本轮的真实用户消息 id；用于把任务和执行账本稳定关联。 */
+      rootInputId?: Nullable<string>
     }
   ): Promise<void> {
     if (!this.isEnabled()) throw new AppError('UNAVAILABLE', '外部 Agent 引擎当前未启用。')
@@ -286,9 +374,18 @@ export class EngineExecutionCoordinator {
       binding: EngineExecutionBinding
       prompt: string
       overrides: EngineTurnOverrides
+      rootInputId?: Nullable<string>
     },
     abortController: AbortController
   ): Promise<void> {
+    const observation = new EngineRunSpanObservation(this.spanScopeFactory, {
+      sessionId: input.sessionId,
+      rootInputId: input.rootInputId ?? null,
+      engineId: input.binding.engineId,
+      model: input.overrides.model ?? null,
+      reattach: false,
+    })
+    let spanStatus: ExecutionSpanStatus = 'ok'
     bridge.handleExecutionState(ChatRuntimeEvents.turnStart(1))
     try {
       for await (const item of this.service.run({
@@ -303,6 +400,7 @@ export class EngineExecutionCoordinator {
         overrides: input.overrides,
         signal: abortController.signal,
       })) {
+        observation.observe(item)
         this.bridgeItem(bridge, input.sessionId, item)
       }
       bridge.handleExecutionState(ChatRuntimeEvents.turnEnd(1))
@@ -317,6 +415,10 @@ export class EngineExecutionCoordinator {
       )
     } catch (error) {
       const appError = AppError.from(error)
+      spanStatus =
+        abortController.signal.aborted || appError.code === 'EXECUTION_ABORTED'
+          ? 'aborted'
+          : 'error'
       bridge.handleExecutionState(ChatRuntimeEvents.turnEnd(1))
       bridge.handleExecutionState(
         abortController.signal.aborted || appError.code === 'EXECUTION_ABORTED'
@@ -333,6 +435,7 @@ export class EngineExecutionCoordinator {
             )
       )
     } finally {
+      observation.end(spanStatus)
       this.activeRuns.delete(input.sessionId)
     }
   }
@@ -343,6 +446,14 @@ export class EngineExecutionCoordinator {
     binding: EngineExecutionBinding,
     abortController: AbortController
   ): Promise<void> {
+    const observation = new EngineRunSpanObservation(this.spanScopeFactory, {
+      sessionId,
+      rootInputId: null,
+      engineId: binding.engineId,
+      model: null,
+      reattach: true,
+    })
+    let spanStatus: ExecutionSpanStatus = 'aborted'
     bridge.handleExecutionState(ChatRuntimeEvents.turnStart(1))
     try {
       for await (const item of this.service.reattach({
@@ -350,9 +461,11 @@ export class EngineExecutionCoordinator {
         workspaceRoot: binding.workspaceRoot,
         signal: abortController.signal,
       })) {
+        observation.observe(item)
         this.bridgeItem(bridge, sessionId, item)
       }
       const latest = await this.service.getLatestTurn(sessionId)
+      spanStatus = latest?.state === 'completed' ? 'ok' : latest?.state === 'failed' ? 'error' : 'aborted'
       bridge.handleExecutionState(ChatRuntimeEvents.turnEnd(1))
       if (latest?.state === 'completed') bridge.handleExecutionState(ChatRuntimeEvents.done())
       else if (latest?.state === 'failed')
@@ -372,6 +485,7 @@ export class EngineExecutionCoordinator {
         )
     } catch (error) {
       const appError = AppError.from(error)
+      spanStatus = abortController.signal.aborted ? 'aborted' : 'error'
       bridge.handleExecutionState(ChatRuntimeEvents.turnEnd(1))
       bridge.handleExecutionState(
         abortController.signal.aborted
@@ -387,6 +501,7 @@ export class EngineExecutionCoordinator {
             )
       )
     } finally {
+      observation.end(spanStatus)
       this.activeRuns.delete(sessionId)
     }
   }

@@ -7,10 +7,10 @@
  */
 import { memo, type ReactElement, useMemo, useState } from 'react'
 import { CalendarCheckIcon, CheckCircleIcon } from '@phosphor-icons/react'
+import type { ChatPromptFeatureId, ReasoningLevel } from '@velaros-ai/agent/protocol'
+import { normalizePromptFeatures } from '@velaros-ai/agent/protocol'
 import { isBlank, isPresent,toNullable } from '@velaros-ai/core'
-import { normalizePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
 import { AppError } from '@velaros-ai/core/error'
-import type { ChatPromptFeatureId, ReasoningLevel } from '@velaros-ai/core/types'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 import { InteractionSuggestionCard, StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'

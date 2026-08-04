@@ -77,6 +77,14 @@ module.exports = ({ helpers }) => {
     return String(value || '').trim() || DEFAULT_EMBEDDING_MODEL_ID
   }
 
+  function normalizeModelInputModalities(value) {
+    if (!Array.isArray(value)) return undefined
+    const modalities = [...new Set(value.filter((entry) =>
+      entry === 'text' || entry === 'image' || entry === 'audio'
+    ))]
+    return modalities.length ? modalities : undefined
+  }
+
   function readModelTierEntries(raw) {
     if (Array.isArray(raw)) return raw
     if (!isPlainObject(raw)) return []
@@ -285,6 +293,9 @@ module.exports = ({ helpers }) => {
         provider: String(config.provider),
         model: String(config.model),
         contextWindow: toPositiveInteger(config.contextWindow),
+        inputModalities: normalizeModelInputModalities(
+          config.inputModalities || config.input_modalities
+        ),
         maxOutputTokens: toPositiveInteger(config.maxOutputTokens || config.max_output_tokens),
         reasoning: typeof config.reasoning === 'boolean' ? config.reasoning : undefined,
         region: typeof config.region === 'string' ? config.region : undefined,
@@ -1200,6 +1211,7 @@ module.exports = ({ helpers }) => {
         model,
         providerModel: contextModel,
         contextWindow: resolveRuntimeContextWindow(config, contextModel),
+        inputModalities: config.inputModalities,
         config,
       }
     },

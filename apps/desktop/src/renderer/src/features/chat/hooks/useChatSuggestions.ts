@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
+import type { AppLocale, ChatSuggestionItem } from '@velaros-ai/agent/protocol'
 import { isEmpty, Log, toOptional } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
-import type { AppLocale, ChatSuggestionItem } from '@velaros-ai/core/types'
 
 import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { updateChatSession, useChatStore } from '@hooks/chat/runtime/models/chatStore'

@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { isAbsolute, parse, resolve } from 'node:path'
 
+import type { ChatFolderRegistryEntry, ChatFolderRegistrySnapshot } from '@velaros-ai/agent/protocol'
 import {
   isArray,
   isNonBlankString,
@@ -15,7 +16,6 @@ import {
   trimmedStringOrEmpty,
 } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { ChatFolderRegistryEntry, ChatFolderRegistrySnapshot } from '@velaros-ai/core/types'
 import {
   writeJsonFileAtomically,
   writeJsonFileAtomicallySync,

@@ -6,6 +6,7 @@ import { resolve } from 'node:path'
 import { test } from 'node:test'
 
 const TEST_FILE_PATTERN = /(?:^|\/)(?:test\/|[^/]+\.(?:test|spec)\.[^/]+$)/u
+const TEST_FIXTURE_ROOTS = ['dev/agent-lab/tasks/']
 const repoRoot = new URL('../..', import.meta.url)
 
 test('tracked tests live only under tests/maintained', () => {
@@ -21,7 +22,10 @@ test('tracked tests live only under tests/maintained', () => {
     .filter((file) => file && existsSync(resolve(repoRoot.pathname, file)))
 
   const scatteredTests = trackedFiles.filter(
-    (file) => TEST_FILE_PATTERN.test(file) && !file.startsWith('tests/maintained/')
+    (file) =>
+      TEST_FILE_PATTERN.test(file) &&
+      !file.startsWith('tests/maintained/') &&
+      !TEST_FIXTURE_ROOTS.some((root) => file.startsWith(root))
   )
 
   assert.deepEqual(scatteredTests, [])

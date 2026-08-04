@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { CliConnectorCatalog, CliConnectorRecord } from '@velaros-ai/cli'
 import { toNullable } from '@velaros-ai/core'
-import type { CliConnectorCatalog, CliConnectorRecord } from '@velaros-ai/core/types'
 
 import { useResult } from '@hooks/app/useResult'
 import type { MessageKey } from '@/i18n'

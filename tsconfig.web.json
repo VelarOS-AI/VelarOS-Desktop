@@ -35,6 +35,8 @@
       // 品牌类型(unique symbol)identity 分裂炸 typecheck,paths 全局钉单源。
       "@velaros-ai/core": ["./node_modules/@velaros-ai/core/dist/index.d.ts"],
       "@velaros-ai/core/*": ["./node_modules/@velaros-ai/core/dist/*"],
+      "@velaros-ai/kernel": ["./node_modules/@velaros-ai/kernel/dist/index.d.ts"],
+      "@velaros-ai/kernel/*": ["./node_modules/@velaros-ai/kernel/dist/*"],
       "@velaros/ipc": ["./packages/ipc/src/index.ts"],
       "@velaros/ipc/*": ["./packages/ipc/src/*"]
     }

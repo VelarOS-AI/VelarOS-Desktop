@@ -78,6 +78,7 @@ const GapDetail = {
   metadataDropped:
     'runId / turnId / 原始 timestamp 未进 entry 模型（createdAt 为账本追加时刻，非原始消息时刻）',
   argsNonRecord: 'tool-call args 非 record，空对象兜底',
+  invalidToolIdentity: 'tool-call 缺少非空 toolCallId/toolName，不得投影成 wire 工具消息',
   block: (type: string) => `${type} 块非 wire part，登记为 custom entry（落盘不进上下文）`,
   blockUnknown: (type: unknown) => `未知块类型 ${String(type)}，登记为 custom entry`,
   emptyMissingBlocks: '消息无 wire part 也无可登记块，整条跳过',
@@ -213,8 +214,17 @@ function projectBlock(
       return
     }
     case 'tool-call': {
-      const toolCallId = String(block.toolCallId ?? '')
-      const toolName = String(block.toolName ?? '')
+      if (!isNonBlankString(block.toolCallId) || !isNonBlankString(block.toolName)) {
+        collector.bump('tool-call:invalid-identity', GapDetail.invalidToolIdentity)
+        trailing.push({
+          type: 'custom',
+          customType: 'legacy-block:invalid-tool-call',
+          data: block,
+        })
+        return
+      }
+      const toolCallId = block.toolCallId.trim()
+      const toolName = block.toolName.trim()
       parts.push({
         type: 'tool-call',
         toolCallId,

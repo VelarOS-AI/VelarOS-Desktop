@@ -15,7 +15,7 @@
 >    `@velaros-ai/model`；`browser-core` / `-runtime` / `-tools` / `-composition` → `@velaros-ai/browser`
 >    的 `./core` `./runtime` `./tools` `./composition` 分区；`computer-*` → `@velaros-ai/computer`；
 >    `knowledge` / `memory-adapter-kernel` → `@velaros-ai/memory` 的 subpath；`kernel-protocol` →
->    `@velaros-ai/core/kernel/protocol`；Project、Development、System、Office 与 CLI 已统一落在
+>    `@velaros-ai/kernel/contracts/protocol`；Project、Development、System、Office 与 CLI 已统一落在
 >    `packages/<name>`。全表见
 >    [ecosystem-repo-topology.md](./ecosystem-repo-topology.md) §2。
 > 3. **`../VelarOS-Kernel`、`../VelarOS-Browser` 一类 sibling 路径已不在磁盘上，是死路径。** 真身一律在
@@ -329,7 +329,7 @@ arch-guard 四检查（`forbid-nullish-coalescing-defaults` / `forbid-nullish-ch
 - **新代码的免疫由机械门承担，不靠人格权威**（宪章 §10「机械门替代人格权威」原则）：
   - 净新违规由 **arch-guard 棘轮**拦截（数值基线只降不升）——已生效面：architecture-boundary ×7、legacy ×5、`require-error-logging` + `.arch-guard/baseline.json`、`forbidRawRuntimeTypeGuards`(error)、四条缺席值 error 级检查。
   - ~~契约/schema 完整性由 `check:schemas` 保形快照拦截~~ —— **该门已于 2026-07-24 随拆仓整链退役**（`scripts/package-scripts/full-root-scripts.mjs`），schema 保形快照改由 Platform 单仓各包自持；本仓这一层免疫**当前缺席**。
-  - 行为契约由 **agent-lab 六套件 + friction 门**锁死。
+  - 当时行为契约由 **agent-lab 六套件 + friction 门**锁定；该做法已于 2026-08-02 被真实任务审计与按需单案例复跑取代。
 - **免疫的已知缺口（本图的行动前提）**：以下裸面**当前无棘轮**，新代码可绕过八条法悄悄增长，必须在对应卫生波**先立门再清存量**——
   1. `as unknown as` / bare `as`：§12.5 零容忍却零执法（波 #13-W1 先补 error 级 check）。
   2. `?? undefined` / `| undefined`：四检查在册但无 fingerprint 基线（波 #14 前置补基线）。

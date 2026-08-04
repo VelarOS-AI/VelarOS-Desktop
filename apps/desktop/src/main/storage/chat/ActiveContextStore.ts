@@ -2,19 +2,6 @@ import { existsSync, rmdirSync, rmSync } from 'node:fs'
 import { readFile, rm, rmdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import {
-  isArray,
-  isEmpty,
-  isFiniteNumber,
-  isNonBlankString,
-  isPlainObject,
-  isPositiveNumber,
-  isString,
-  Log,
-  toNullable,
-  trimmedStringOrEmpty,
-} from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
 import type {
   ActiveContextApplyGovernanceDecisionInput,
   ActiveContextArchiveFilter,
@@ -31,7 +18,20 @@ import type {
   ActiveContextGovernanceSuggestion,
   ActiveContextListOptions,
   ActiveContextUpsertInput,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
+import {
+  isArray,
+  isEmpty,
+  isFiniteNumber,
+  isNonBlankString,
+  isPlainObject,
+  isPositiveNumber,
+  isString,
+  Log,
+  toNullable,
+  trimmedStringOrEmpty,
+} from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import {
   writeJsonFileAtomically,
   writeJsonFileAtomicallySync,

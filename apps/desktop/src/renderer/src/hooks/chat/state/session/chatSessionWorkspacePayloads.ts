@@ -1,4 +1,8 @@
-import { isBlank, isEmpty, isPresent, isString } from '@velaros-ai/core'
+import {
+  compactToolInputForModel,
+  compactToolResultForDisplay,
+  serializeToolResultForRecall,
+} from '@velaros-ai/agent/chat'
 import type {
   ChatSessionPayloadSnapshot,
   ChatSessionToolResultPayload,
@@ -6,12 +10,8 @@ import type {
   SerializedMessage,
   TextBlock,
   ToolCallBlock,
-} from '@velaros-ai/core/types'
-import {
-  compactToolInputForModel,
-  compactToolResultForDisplay,
-  serializeToolResultForRecall,
-} from '@velaros-ai/core/utils/toolResultSerialization'
+} from '@velaros-ai/agent/protocol'
+import { isBlank, isEmpty, isPresent, isString } from '@velaros-ai/core'
 
 import type { ProductConversationContentBlock } from '@shared/conversation/ProductConversation'
 

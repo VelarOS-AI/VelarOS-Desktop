@@ -6,7 +6,7 @@
 //  ① module host 起得来：注册 velaros.agent / velaros.model / velaros.browser 后 start() 到 ready；
 //  ② 能力注册表可查：hasCapability 对已注册能力为真、对未注册能力为假（旧「远端握手绑定」语义退役）；
 //  ③ agent 能力进程内可调：execute 一次桩调用，入参原样到达注入的 runtime，事件经 publish 回流；
-//  ④ model / browser 能力的 operation 面与旧 HostBridge handler 逐字一致（名字 + 入参 + 回参）；
+//  ④ model / browser 直接消费各领域包公开 module，严格 wire 校验与生命周期不在 Desktop 复制；
 //  ⑤ dispose 幂等且把能力摘干净；
 //  ⑥ kernel 后台任务的 turn-context 源经 Desktop FanIn 在三空间都投递（gate1 白名单与
 //     gate2 `source.scopes` 同底；曾因空间化重构降级成 `scopes: []` 而恒 false）。
@@ -15,8 +15,12 @@
 //  ⑧ 文件权威层的作用域根对应关系（§九 9.5 双轨）：三空间的 scopeId 各有一条根、项目面落仓内
 //     `.velaros/memory`、共享池标 system 而非 global、函数式重求值（换项目不重建后端）。
 import assert from 'node:assert/strict'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { AgentCapability, createAgentKernelModule, KernelBackgroundJobManager } from '@velaros-ai/agent'
+import { BrowserRuntimeCapability, createBrowserKernelModule } from '@velaros-ai/browser/runtime'
 import {
   listRegisteredMemoryStoreBackends,
   resolveMemoryDerivedIndexBackends,
@@ -24,15 +28,10 @@ import {
 } from '@velaros-ai/memory/adapter-kernel'
 import { createLayeredMemoryStoreBackend } from '@velaros-ai/memory/backend'
 import { scopeTypeForScopeId, SYSTEM_MEMORY_SCOPE } from '@velaros-ai/memory'
+import { createModelKernelModule, ModelCapability } from '@velaros-ai/model'
+import { Kernel } from '@velaros-ai/kernel/runtime'
 
 import { ChatTurnContextFanIn } from '../../apps/desktop/src/main/chat/turncontext/FanIn.ts'
-import {
-  createDesktopBrowserKernelModule,
-  createDesktopModelKernelModule,
-  DesktopBrowserCapability,
-  DesktopModelCapability,
-} from '../../apps/desktop/src/main/kernel/CapabilityModules.ts'
-import { DesktopKernelRuntime } from '../../apps/desktop/src/main/kernel/Runtime.ts'
 import { resolveDesktopMemoryScope } from '../../apps/desktop/src/main/memory/DesktopMemoryScope.ts'
 import { createDesktopMemoryFilesScopeRoots } from '../../apps/desktop/src/main/memory/FilesScopeRoots.ts'
 import {
@@ -52,6 +51,28 @@ function step(name, fn) {
 
 console.log('kernelAssembly: Desktop 进程内 Kernel 组装探针')
 
+const desktopMainRoot = fileURLToPath(
+  new URL('../../apps/desktop/src/main/', import.meta.url)
+)
+const legacyRuntimePath = join(desktopMainRoot, 'kernel', 'Runtime.ts')
+
+function collectTypeScriptSources(directory) {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name)
+    if (entry.isDirectory()) return collectTypeScriptSources(path)
+    return entry.isFile() && path.endsWith('.ts') ? [path] : []
+  })
+}
+
+step('⓪ Desktop 不得重建产品私有 Kernel runtime 或直接构造 module host', () => {
+  assert.equal(existsSync(legacyRuntimePath), false)
+  for (const path of collectTypeScriptSources(desktopMainRoot)) {
+    const source = readFileSync(path, 'utf8')
+    assert.doesNotMatch(source, /new\s+KernelModuleHost\s*\(/u)
+    assert.doesNotMatch(source, /class\s+\w*KernelRuntime\b/u)
+  }
+})
+
 const executed = []
 const published = []
 const agentRuntime = {
@@ -65,33 +86,28 @@ const agentRuntime = {
 
 const browserCalls = []
 const browserRuntime = {
-  openPage: (sessionId, context) => browserCalls.push(['open_page', sessionId, context]),
-  navigatePage: (sessionId, context, options) => {
-    browserCalls.push(['navigate_page', sessionId, context, options])
-    return { title: 'probe' }
-  },
-  getPageState: (sessionId) => {
-    browserCalls.push(['get_page_state', sessionId])
-    return { url: 'https://probe.invalid/' }
-  },
   closeSession: (sessionId) => browserCalls.push(['close_session', sessionId]),
   closeAllSessions: () => browserCalls.push(['close_all_sessions']),
 }
 
-const runtime = new DesktopKernelRuntime()
+const runtime = new Kernel({ lifecycleFailureMode: 'degrade' })
 runtime.registerModule(createAgentKernelModule({ runtime: agentRuntime }))
-runtime.registerModule(createDesktopModelKernelModule({
-  supportsProvider: (provider) => provider === 'velar',
+runtime.registerModule(createModelKernelModule({
+  registry: {
+    supportsProvider: (provider) => provider === 'velar',
+    createLanguageModelFactory: () => { throw new Error('probe only') },
+    createEmbeddingRequest: () => { throw new Error('probe only') },
+  },
 }))
-runtime.registerModule(createDesktopBrowserKernelModule(browserRuntime))
+runtime.registerModule(createBrowserKernelModule({ runtime: browserRuntime }))
 await runtime.start()
 
 step('① 三个能力模块全部 activate 到 ready', () => {
   const statuses = runtime.listModules().map((module) => `${module.manifest.id}:${module.status}`)
   assert.deepEqual(statuses.sort(), [
     'velaros.agent.runtime:ready',
-    'velaros.desktop.browser:ready',
-    'velaros.desktop.model:ready',
+    'velaros.browser.electron:ready',
+    'velaros.model.registry:ready',
   ])
 })
 
@@ -117,8 +133,8 @@ step('③ execute 期间 publish 的事件走 module 事件面，不再经 socke
   assert.deepEqual(published, [{ probe: 1 }])
 })
 
-const model = runtime.getCapability(DesktopModelCapability)
-step('④ model 能力：supports_provider 名与入参形状与旧 HostBridge handler 一致', () => {
+const model = runtime.getCapability(ModelCapability)
+step('④ model 能力：使用 Model owner 的 supports_provider 契约', () => {
   assert.ok(model.getOperationMetadata('supports_provider'))
   assert.equal(model.getOperationMetadata('unknown_op'), undefined)
 })
@@ -131,37 +147,47 @@ const modelSupports = await model.invoke(
 step('④ model 能力：调用回原始布尔', () => {
   assert.equal(modelSupports, true)
 })
-
-const browser = runtime.getCapability(DesktopBrowserCapability)
-await browser.invoke('open_page', undefined, { sessionId: 's1', url: 'https://probe.invalid/' }, controller.signal)
-const navigated = await browser.invoke(
-  'navigate_page',
-  undefined,
-  { sessionId: 's1', url: 'https://probe.invalid/next', options: { waitUntil: 'load' } },
-  controller.signal
+await assert.rejects(
+  async () => model.invoke(
+    'supports_provider',
+    undefined,
+    { provider: 'velar', extra: true },
+    controller.signal
+  ),
+  /expected exactly one "provider" key/
 )
+
+const browser = runtime.getCapability(BrowserRuntimeCapability)
+await browser.invoke('close_session', undefined, { sessionId: 's1' }, controller.signal)
 await browser.invoke('close_all_sessions', undefined, {}, controller.signal)
 
-step('④ browser 能力：五个 operation 名与回参形状与旧 HostBridge handler 一致', () => {
-  assert.deepEqual(navigated, { sessionId: 's1', result: { title: 'probe' } })
+step('④ browser 能力：只暴露 Browser owner 已冻结的生命周期 operation', () => {
   assert.deepEqual(
     browserCalls.map((call) => call[0]),
-    ['open_page', 'navigate_page', 'close_all_sessions']
+    ['close_session', 'close_all_sessions']
   )
-  // 平铺 url 折成站点上下文（旧 handler 的兼容读法保留）。
-  assert.equal(browserCalls[0][2].url, 'https://probe.invalid/')
+  assert.equal(browser.getOperationMetadata('open_page'), undefined)
 })
 
 step('④ browser 能力：权限元数据仍声明 browser:control', () => {
-  assert.deepEqual(browser.getOperationMetadata('open_page').permissions, ['browser:control'])
+  assert.deepEqual(browser.getOperationMetadata('close_session').permissions, ['browser:control'])
 })
+await assert.rejects(
+  async () => browser.invoke(
+    'close_session',
+    undefined,
+    { sessionId: 's1', extra: true },
+    controller.signal
+  ),
+  /Browser capability input is invalid/
+)
 
 await runtime.dispose()
 await runtime.dispose()
 
 step('⑤ dispose 幂等且能力摘干净', () => {
   assert.equal(runtime.hasCapability('velaros.agent'), false)
-  assert.equal(runtime.getCapability(DesktopModelCapability), undefined)
+  assert.equal(runtime.getCapability(ModelCapability), undefined)
 })
 
 // ⑥ kernel 后台任务 → Desktop turn-context FanIn 的投递接缝。

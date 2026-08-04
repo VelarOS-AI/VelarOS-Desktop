@@ -613,7 +613,7 @@ console.log(
       'ToolCallBlock 回落必须显式传空注册表（否则会命中自己，无限递归）'
     )
     assert.ok(
-      /if \(!template\) return \(\s*<ToolCallBlock/u.test(channelSource),
+      /if\s*\(!template\)\s*return\s*\([\s\S]*?<LazyToolCallBlock/u.test(channelSource),
       '模板缺席（mod 停用）必须当场回落，而不是渲染空白'
     )
     assert.ok(

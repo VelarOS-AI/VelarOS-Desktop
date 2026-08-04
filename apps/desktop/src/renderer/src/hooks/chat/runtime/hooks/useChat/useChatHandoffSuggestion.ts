@@ -13,14 +13,15 @@
  * 触发时机严格遵循「不在执行中，只在收尾/空闲时」：看门跳过一切 busy 会话。
  */
 import { useEffect } from 'react'
-import { isBlank, isNonBlankString, Log, toNullable, toOptional } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { Result } from '@velaros-ai/core/result'
 import type {
   AppLocale,
   StreamContextGovernanceState,
   UserActionCard,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
+import { isConversationTurnInputMessage } from '@velaros-ai/agent/protocol'
+import { isBlank, isNonBlankString, Log, toNullable, toOptional } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { Result } from '@velaros-ai/core/result'
 
 import { isRootBoundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
@@ -141,7 +142,7 @@ export function forceArmHandoffSuggestionForSession(sessionId: string, locale: A
 function buildDeterministicHandoffBrief(session: ChatSession, locale: AppLocale): string {
   const lastUser = [...session.messages]
     .reverse()
-    .find((message) => message.role === 'user')
+    .find(isConversationTurnInputMessage)
   const lastUserText =
     lastUser?.blocks
       .map((block) => (block.type === 'text' ? block.text.trim() : ''))

@@ -38,7 +38,7 @@ import {
   type PageRouteRenderContext,
   type PageSessionKind,
   renderPageRoute,
-} from '@/config/pages.config'
+} from '@/pages/registry/pageRegistry'
 
 import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
 import { scheduleChatConversationPanePreload } from './features/chat/hooks/useChatConversationPaneLazyLoad'

@@ -1,4 +1,4 @@
-import type { CapabilityToken } from '@velaros-ai/core/kernel/abi'
+import type { CapabilityToken } from '@velaros-ai/kernel/contracts/abi'
 import {
   memoryStoreCapabilityId,
   type MemoryStoreCapabilityRegistry,
@@ -9,7 +9,7 @@ import type { MemoryStoreBackend } from '@velaros-ai/memory/backend'
 /**
  * 记忆后端的**宿主侧注册表**（§九 9.3 token 族的 Desktop 落点）。
  *
- * 为什么不直接用进程内 `DesktopKernelRuntime`：能力服务是在 `host.start()` 的 activate 里注册的，
+ * 为什么不直接用进程内 `Kernel`：能力服务是在 `host.start()` 的 activate 里注册的，
  * 而 `start()` 发生在 warmup——比 Composition 装配记忆适配器晚。把解析挂到那张表上，得到的只会是
  * 「永远解析不到任何后端」，然后悄悄回落默认档：一个**看起来接线了、实际是死的**通道，比不接更坏。
  *

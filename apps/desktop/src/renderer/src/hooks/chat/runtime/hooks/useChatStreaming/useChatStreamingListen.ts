@@ -3,7 +3,7 @@ import type {
   ChatPromptFeatureId,
   ChatStreamDeltaEnvelope,
   ChatStreamEventEnvelope,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
 
 import { useMemoizedFn } from '@hooks/ahooks'
 import { useStreamListener } from '@hooks/chat/runtime/hooks/useStreamListener'

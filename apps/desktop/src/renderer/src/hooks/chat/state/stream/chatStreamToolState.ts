@@ -1,4 +1,4 @@
-import { isEmpty, isNumber, isPresent, Log, optionalWhen } from '@velaros-ai/core'
+import { serializeToolResultForRecall } from '@velaros-ai/agent/chat'
 import type {
   CapabilityAutoApprovalNotice,
   ChatContextEvidenceRecord,
@@ -11,8 +11,9 @@ import type {
   ToolCallBlock,
   ToolCategoryId,
   UserActionCard,
-} from '@velaros-ai/core/types'
-import { serializeToolResultForRecall } from '@velaros-ai/core/utils/toolResultSerialization'
+} from '@velaros-ai/agent/protocol'
+import { isConversationTurnInputMessage } from '@velaros-ai/agent/protocol'
+import { isEmpty, isNumber, isPresent, Log, optionalWhen } from '@velaros-ai/core'
 
 import type {
   ProductConversationContentBlock,
@@ -175,7 +176,7 @@ function hasAssistantSource(session: ChatSession, source: StreamAssistantSourceP
 // ─── 工具块辅助 ───────────────────────────────────────────────────────────────
 
 function hasToolCallBlockInCurrentTurn(session: ChatSession, toolCallId: string): boolean {
-  const lastUserIndex = session.messages.findLastIndex((message) => message.role === 'user')
+  const lastUserIndex = session.messages.findLastIndex(isConversationTurnInputMessage)
   const currentTurnMessages =
     lastUserIndex >= 0 ? session.messages.slice(lastUserIndex + 1) : session.messages
 

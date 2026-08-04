@@ -5,11 +5,10 @@ import type {
   AgentCapabilityExecutionContext,
   SoloExecutionService,
 } from '@velaros-ai/agent'
+import { AgentCapabilityExecutionEventType } from '@velaros-ai/agent/protocol/agent-capability'
 
 import {
-  AgentExecutionEventType,
   DesktopAgentCapabilityRuntime,
-  OrderedKernelEventPublisher,
 } from '../../../../../apps/desktop/src/main/kernel/AgentCapabilityRuntime'
 
 function deferred(): {
@@ -86,7 +85,7 @@ void test('waits for ordered Kernel event delivery before Agent execution settle
   assert.deepEqual(await resultPromise, { status: 'completed' })
   assert.deepEqual(delivered, [
     {
-      type: AgentExecutionEventType,
+      type: AgentCapabilityExecutionEventType,
       payload: {
         protocolVersion: 1,
         executionId: 'session-1',
@@ -97,7 +96,7 @@ void test('waits for ordered Kernel event delivery before Agent execution settle
       },
     },
     {
-      type: AgentExecutionEventType,
+      type: AgentCapabilityExecutionEventType,
       payload: {
         protocolVersion: 1,
         executionId: 'session-1',
@@ -181,7 +180,7 @@ void test('normalizes the product-neutral v1 Agent envelope and correlates event
 
   assert.deepEqual(delivered, [
     {
-      type: AgentExecutionEventType,
+      type: AgentCapabilityExecutionEventType,
       payload: {
         protocolVersion: 1,
         executionId: 'execution-1',
@@ -223,33 +222,8 @@ void test('rejects the unpublished flat Desktop Agent execute shape', async () =
         publish: async () => undefined,
       }
     ),
-    /Desktop Agent execution input is invalid/
+    /Agent capability execution input is invalid/
   )
-})
-
-void test('drains later events after a delivery failure and ignores producers after close', async () => {
-  const delivered: number[] = []
-  const failures: unknown[] = []
-  const publisher = new OrderedKernelEventPublisher(
-    async (_type, payload) => {
-      const value = payload as number
-      if (value === 1) throw new Error('subscriber failed')
-      delivered.push(value)
-    },
-    (error) => {
-      failures.push(error)
-    }
-  )
-
-  publisher.enqueue('event', 1)
-  publisher.enqueue('event', 2)
-  await publisher.closeAndDrain()
-  publisher.enqueue('event', 3)
-  await publisher.closeAndDrain()
-
-  assert.equal(failures.length, 1)
-  assert.match(String(failures[0]), /subscriber failed/)
-  assert.deepEqual(delivered, [2])
 })
 
 void test('drains accepted events before propagating Agent execution failure', async () => {

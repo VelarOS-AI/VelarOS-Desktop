@@ -1,19 +1,16 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { getUnavailablePromptFeaturesForWorkspace } from '@velaros-ai/core/constants/promptFeatures'
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
-import { partitionComposerCapabilityOptions } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/composer/buildChatInputComposerAddMenuProps'
 import {
-  applyPromptFeatureGroupSelection,
-  buildAvailablePluginOptions,
-} from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/composer/useComposerPromptFeatures.pure'
+  DesktopPluginPromptFeatures,
+  getUnavailableDesktopPromptFeaturesForScope,
+} from '../../../../../../apps/desktop/src/renderer/src/runtime/conversation/desktopPromptFeaturePolicy'
 
 function getAvailablePluginIds(workspaceSpace: WorkspaceSpaceKind): string[] {
-  return buildAvailablePluginOptions(
-    new Set(getUnavailablePromptFeaturesForWorkspace(workspaceSpace))
-  ).map((option) => option.id)
+  const unavailable = new Set(getUnavailableDesktopPromptFeaturesForScope(workspaceSpace))
+  return DesktopPluginPromptFeatures.filter((feature) => !unavailable.has(feature))
 }
 
 void describe('composer prompt feature workspace scope', () => {
@@ -36,48 +33,4 @@ void describe('composer prompt feature workspace scope', () => {
     }
   })
 
-  void test('allows Widget and HTML Live Preview to stay enabled together', () => {
-    const options = buildAvailablePluginOptions()
-    const widget = options.find((option) => option.id === 'widget')
-    const htmlArtifact = options.find((option) => option.id === 'html-artifact')
-    assert.ok(widget)
-    assert.ok(htmlArtifact)
-    assert.notEqual(htmlArtifact.icon, widget.icon)
-
-    assert.deepEqual(
-      applyPromptFeatureGroupSelection({
-        promptFeatures: ['html-artifact'],
-        option: widget,
-        enabled: true,
-      }),
-      ['html-artifact', 'widget']
-    )
-    assert.deepEqual(
-      applyPromptFeatureGroupSelection({
-        promptFeatures: ['widget'],
-        option: htmlArtifact,
-        enabled: true,
-      }),
-      ['html-artifact', 'widget']
-    )
-  })
-
-  void test('puts visual presentation choices under Rendering instead of Plugins', () => {
-    const partitioned = partitionComposerCapabilityOptions(buildAvailablePluginOptions())
-
-    assert.deepEqual(
-      partitioned.renderingOptions.map((option) => option.id),
-      ['html-artifact', 'widget']
-    )
-    assert.equal(
-      partitioned.pluginOptions.some(
-        (option) => option.id === 'widget' || option.id === 'html-artifact'
-      ),
-      false
-    )
-    assert.equal(
-      partitioned.pluginOptions.some((option) => option.id === 'office'),
-      true
-    )
-  })
 })

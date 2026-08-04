@@ -1,5 +1,5 @@
+import type { SerializedMessage } from '@velaros-ai/agent/protocol'
 import { isFiniteNumber, isPresent, isString, toNullable } from '@velaros-ai/core'
-import type { SerializedMessage } from '@velaros-ai/core/types'
 
 import { useMemoizedFn } from '@hooks/ahooks'
 import { isAwaitingInteractionRunStatus } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'

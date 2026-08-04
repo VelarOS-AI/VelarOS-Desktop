@@ -10,11 +10,13 @@ import type { VelaTool } from '../../../../../apps/desktop/src/main/tools/ToolTy
 function createTool(version: string, name = 'fixture:tool'): VelaTool {
   return {
     name,
+    category: 'general',
+    role: 'execute',
     description: `fixture ${version}`,
     schema: z.object({}),
     permissions: [],
     execute: async () => version,
-  } as VelaTool
+  }
 }
 
 void describe('ToolRegistry turn capability snapshot', () => {
@@ -74,5 +76,20 @@ void describe('ToolRegistry turn capability snapshot', () => {
     assert.equal(snapshot.get('provider:tool'), providerTool)
     assert.equal(snapshot.getRegistrationSignature('provider:tool'), advertisedSignature)
     assert.equal(snapshot.getCurrentRegistrationSignature('provider:tool'), null)
+  })
+
+  void test('resolves the transport identity of a registered non-resident tool without exposing it', () => {
+    const registry = new ToolRegistry()
+    registry.register(
+      'office:create_word_document',
+      createTool('office', 'office:create_word_document'),
+      'office'
+    )
+
+    assert.equal(
+      registry.resolveKnownCanonicalToolName('office__create_word_document'),
+      'office:create_word_document'
+    )
+    assert.equal(registry.resolveKnownCanonicalToolName('office__unknown'), null)
   })
 })

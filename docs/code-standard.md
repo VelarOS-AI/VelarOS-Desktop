@@ -42,13 +42,10 @@
 两仓共用同一套 eslint 本地风格插件（`velaros-style/explicit-public-methods`、
 `velaros-style/no-braced-return-guard`），本文条款默认两仓同效；**只在一仓成立的条款逐条标注**。
 
-> **仓拓扑现况（写路径前必读）**：`@velaros-ai/*` 的唯一权威源是 **`../VelarOS-Platform`**
-> （`scripts/dev/link-local-packages.mjs` 里写死 `canonicalRepoName = 'VelarOS-Platform'`）。
-> 旧的 `../VelarOS-Kernel` / `-Capabilities` / `-Memory` / `-Model` / `-UI` / `-Agent` / `-Core`
-> **已不在磁盘上**（2026-07-29 并入 Platform 并 bundle 归档）。并仓同时**合包改名**——包名对照表
-> 见 [ecosystem-repo-topology.md §2](./ecosystem-repo-topology.md)。**docs/ 与 `workstreams.json`
-> 的死路径已于 QD 文档总清理（2026-07-30）清零**；`scripts/package-scripts/registry.mjs` 的注释与
-> `probe:memory` 描述仍留旧仓名（脚本簇欠账，见附录 B.3）。
+> **仓拓扑（写路径前必读）**：`@velaros-ai/*` 的唯一权威源是
+> **`../VelarOS-Platform/packages/*`**。平台包按 Agent、Kernel、Model、Memory、Browser、
+> Computer、Project、System、Office、UI 等领域归拢，子职责用 package subpath 暴露，
+> 不再拆成顶层平铺包。`link:local` 只从 Platform 与明确独立的 Arch Guard 仓解析。
 > 代码侧禁引 sibling 源码（`门：check:sibling-sources`）。
 
 ### 0.3 优先级（冲突怎么办）
@@ -635,10 +632,10 @@ asRecord/readRecord 克隆，单源 unknownJsonRecord.ts）` → 附录 A A-8（
 
 ### 6.1 本仓不设单测层（Platform 不同）
 
-> **规则（Desktop）**：`tests/` 已整体退役；**不要新建测试目录**。需要锁的规则做成 **check 链
-> 检查**或 **agent-lab 旅程**。
+> **规则（Desktop）**：`tests/` 已整体退役；**不要新建测试目录**。结构契约做成 **check 链
+> 检查**；产品行为从真实任务中审计，确认有价值的问题才固化成 agent-lab 单案例。
 > **判据**：产品演化快，临时测试很快过时，过时测试的维护成本会转嫁给每一次重构；而 check 链
-> 检查与真机电池锁的是**契约与行为**，抗结构变更。
+> 检查与真实任务的独立验收锁的是**契约与行为**，抗结构变更且不持续空烧模型额度。
 > **规则（Platform）**：Platform 保留 `tests/**/maintained` 与各包 `probe:*`，域门经
 > `check:gates` 串起。**Desktop 的"不设单测层"判决不外溢到 Platform。**
 > `现行`
@@ -703,11 +700,12 @@ asRecord/readRecord 克隆，单源 unknownJsonRecord.ts）` → 附录 A A-8（
 > 棘轮都在"实际违规少于基线"时**也报红**，逼你跑 `--update` 收紧（照 eslint
 > `--prune-suppressions` 的判据）。
 
-### 6.5 行为门 = agent-lab friction
+### 6.5 行为验证 = 真实任务审计 + 按需复跑
 
-> **规则**：动过 agent 链路（工具/提示词/上下文/派发）必过
-> `bun run agent-lab run --suite friction`，基线 = 零调用失败。测试形态只写"同一会话持续推进一个
-> 任务"的连续旅程，不写散装单测。
+> **规则**：动过 agent 链路（工具/提示词/上下文/派发）先用
+> `bun run agent-lab audit --session <id>` 审计已有真实任务；发现问题先修工具或系统 owner，再用一个
+> 不同的新真实任务验证。只有补齐确定性验收和隔离快照后，才可 `replay` 单案例一次。
+> `quick/friction/full` 固定产品电池已退役，不得恢复为常驻门或自动重复任务。
 > `现行`（CLAUDE.md / [agent-lab.md](./agent-lab.md)）
 
 ---
@@ -911,5 +909,4 @@ arch-guard 侧现共 **70 条**注册检查（`bun run check:architecture:list` 
 | 单测层                            | Desktop"不设单测层" vs Platform 有 `tests/**/maintained` + `probe:*`                                                                                                                                                                                                           | **按仓分档**（§6.1）：Desktop 判决**不外溢** Platform。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | 门覆盖按仓分档                    | 本文附录 A 的门大多以 Desktop 落点书写，易被读成「两仓同覆盖」                                                                                                                                                                                                                 | **按仓分档**：语言级 `code-style/*` 37 条**两仓共依公开包**（判据单源，力度可各自钉）；`velaros/*` 架构族**只在 Desktop**；Platform 的域门（`check:*-arch` / `-schemas` / `probe:*`）**只在 Platform**，本仓无对应物。任何「我们有门吗」先查 Platform `docs/gate-coverage-matrix.md` 与本文附录 A 两张表，别按单仓印象推断。                                                                                                                                                                                                                                                                                                                                                                                     |
 | `check:schemas`                   | 部分文档仍列在本仓 check 链                                                                                                                                                                                                                                                    | **已退役**（2026-07-24 拆仓硬切）：schema 完整性门归 Platform 各域自持（`check:*-schemas`）。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| sibling 仓路径                    | CLAUDE.md（`../VelarOS-Kernel/.../ForgivingSchema.ts`）、`workstreams.json`、`scripts/package-scripts/registry.mjs`、service-rules.md / renderer-rules.md / agent-execution-hardening.md 的"包位置提醒"均指向 `../VelarOS-Kernel`、`-Capabilities`、`-Memory`、`-Model`、`-UI` | **全部是死路径**：磁盘上只有 `../VelarOS-Platform`（唯一权威单仓）。ForgivingSchema 真身 = `../VelarOS-Platform/packages/core/src/utils/ForgivingSchema.ts`。**已处置（QD 文档总清理，2026-07-30）**：CLAUDE.md、`workstreams.json` 与 `docs/**` 活文档全部修实为 Platform 路径 + 合包新名；`docs/archive/**` 与已归档目录（superpowers / maintenance / refactor）**刻意不动**——路径是历史事实。**剩余欠账**：`scripts/package-scripts/registry.mjs` 第 28 行注释与 `probe:memory` 描述仍写旧仓名（脚本簇领地，无门覆盖，因为 docs/ 与注释都在 arch-guard 路径检查面外）。                                                                                                                                       |
 | arch-guard 规则数                 | `packages/arch-guard-velaros/README.md` 写"70 条注册检查"                                                                                                                                                                                                                     | **实况（2026-08-02 实测 `velarosPlugin({}).checks`）：注册总数 70 条**，其中 code-style 家族 **44 条 = 公开包 `code-style/*` 37 条 + 本仓 `velaros/code-style/*` 7 条**、`docs/*` 3 条（link-integrity / path-lowercase / module-docs-index）、其余为架构与领域边界检查。`prefer-prototype-extensions` 已改名 `prefer-emptiness-helpers`，`forbid-double-as-any` 是 legacy opt-in **未注册**（现由公开包导出但不入默认数组）。以 `src/index.ts` 注册数组为准。**注意口径**：这 70 是"注册检查数"，不等于 grep 命中数，也不等于会报违规的检查数（一次全量跑只有约 28 个检查产出违规）。                                                                                                                  |

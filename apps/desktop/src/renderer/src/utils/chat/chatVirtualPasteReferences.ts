@@ -1,5 +1,5 @@
+import type { AppLocale } from '@velaros-ai/agent/protocol'
 import { isBlank, isEmpty } from '@velaros-ai/core'
-import type { AppLocale } from '@velaros-ai/core/types'
 
 export const ChatComposerVirtualPasteMinChars = 8_000
 

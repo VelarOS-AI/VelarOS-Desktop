@@ -1,6 +1,6 @@
-/** Desktop-owned product contracts extracted from Kernel Core 0.3. */
+/** Desktop 云服务产品契约。 */
 
-import type { UserActionCard } from '@velaros-ai/core/types'
+import type { UserActionCard } from '@velaros-ai/agent/protocol'
 
 export type CloudWebsitePageTarget = 'register' | 'pricing'
 export type CloudAccountPageTarget = 'manageSubscription' | 'topUpApiBalance' | 'manageDevices'

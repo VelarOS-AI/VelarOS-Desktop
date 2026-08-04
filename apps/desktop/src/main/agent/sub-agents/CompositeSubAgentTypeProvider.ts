@@ -1,5 +1,5 @@
 import type { SubAgentTypeDescriptor, SubAgentTypeProvider } from '@velaros-ai/agent'
-import type { SubAgentTypeId } from '@velaros-ai/core/types'
+import type { SubAgentTypeId } from '@velaros-ai/agent/protocol'
 
 /**
  * 子 agent 类型表的组合器：一张表两个来源（内置类型 + 激活 mod 的 `subAgentTypes` 轴贡献）。

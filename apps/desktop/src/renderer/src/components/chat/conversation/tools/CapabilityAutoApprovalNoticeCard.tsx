@@ -1,6 +1,6 @@
 import { memo, type ReactElement } from 'react'
 import { CheckIcon, GearIcon } from '@phosphor-icons/react'
-import { type ContentBlock } from '@velaros-ai/core/types'
+import { type ContentBlock } from '@velaros-ai/agent/protocol'
 import { ActionCardIconButton, InteractionSuggestionCard } from '@velaros-ai/ui'
 import { useNavigate } from 'react-router-dom'
 

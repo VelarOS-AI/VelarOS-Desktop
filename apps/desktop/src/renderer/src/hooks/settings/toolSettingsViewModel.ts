@@ -1,5 +1,5 @@
+import type { AppLocale, ToolOverview } from '@velaros-ai/agent/protocol'
 import { isEmpty, optionalWhen, optionalWhenLazy } from '@velaros-ai/core'
-import type { AppLocale, ToolOverview } from '@velaros-ai/core/types'
 import {
   getToolCategoryDescription,
   getToolCategoryLabel,

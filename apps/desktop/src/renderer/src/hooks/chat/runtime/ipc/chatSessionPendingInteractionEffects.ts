@@ -1,9 +1,9 @@
-import { Log,toNullable } from '@velaros-ai/core'
-import { Result } from '@velaros-ai/core/result'
 import type {
   ExecutionPendingInteractionKind,
   ExecutionPendingInteractionSnapshot,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
+import { Log,toNullable } from '@velaros-ai/core'
+import { Result } from '@velaros-ai/core/result'
 
 import {
   applyRestoredPendingInteraction,

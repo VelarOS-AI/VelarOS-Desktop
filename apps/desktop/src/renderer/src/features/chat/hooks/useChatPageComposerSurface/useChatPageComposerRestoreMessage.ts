@@ -1,3 +1,4 @@
+import { isConversationTurnInputMessage } from '@velaros-ai/agent/protocol'
 import { isEmpty, Log } from '@velaros-ai/core'
 
 import { readLocalAttachmentFile } from '@hooks/chat/runtime/ipc/chatAttachmentIpcEffects'
@@ -33,7 +34,7 @@ export function useChatPageComposerRestoreMessage({
     const generation = start()
 
     try {
-      if (!message || message.role !== 'user') return
+      if (!message || !isConversationTurnInputMessage(message)) return
 
       const text = getChatMessageComposerDraftText(message)
       const restorableAttachments = getChatMessageComposerRestorableAttachments(message)

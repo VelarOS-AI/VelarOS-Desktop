@@ -1,4 +1,4 @@
-/** Desktop-owned product contracts extracted from Kernel Core 0.3. */
+/** Desktop 应用资源产品契约。 */
 
 /**
  * 资源插件 id —— **开放注册表**（蓝图 §8.4：固定 7 id 闭集 → 开放化）。

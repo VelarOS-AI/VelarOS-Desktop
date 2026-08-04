@@ -1,11 +1,11 @@
-import { type ReactElement, useEffect } from 'react'
+import { type ReactElement, Suspense, useEffect } from 'react'
 import { Log } from '@velaros-ai/core'
+import type { ToolCallBlock as ConversationToolCallBlock } from '@velaros-ai/ui/conversation/contracts'
 import {
-  ToolCallBlock,
+  LazyToolCallBlock,
   ToolRendererRegistry,
   ToolRenderRegistry,
-} from '@velaros-ai/ui/conversation'
-import type { ToolCallBlock as ConversationToolCallBlock } from '@velaros-ai/ui/conversation/contracts'
+} from '@velaros-ai/ui/conversation/tool-render'
 
 import type { SystemModOverview } from '@velaros/ipc'
 
@@ -140,14 +140,17 @@ export function ModToolCardRender({
   const ports = useShellIntentPorts()
   const template = readModToolCardTemplate(block.toolName)
 
-  if (!template) return (
-      <ToolCallBlock
-        block={block}
-        compact={compact}
-        sessionId={sessionId}
-        formatPathForDisplay={formatPathForDisplay}
-        registry={EmptyToolRendererRegistry}
-      />
+  if (!template)
+    return (
+      <Suspense fallback={null}>
+        <LazyToolCallBlock
+          block={block}
+          compact={compact}
+          sessionId={sessionId}
+          formatPathForDisplay={formatPathForDisplay}
+          registry={EmptyToolRendererRegistry}
+        />
+      </Suspense>
     )
 
   const contributionId = `mod.${template.source.modId}.toolCard.${block.toolName}`
@@ -157,13 +160,15 @@ export function ModToolCardRender({
       selfHeal={renderErrorSelfHealPort}
       resetKeys={[block]}
       fallback={() => (
-        <ToolCallBlock
-          block={block}
-          compact={compact}
-          sessionId={sessionId}
-          formatPathForDisplay={formatPathForDisplay}
-          registry={EmptyToolRendererRegistry}
-        />
+        <Suspense fallback={null}>
+          <LazyToolCallBlock
+            block={block}
+            compact={compact}
+            sessionId={sessionId}
+            formatPathForDisplay={formatPathForDisplay}
+            registry={EmptyToolRendererRegistry}
+          />
+        </Suspense>
       )}
     >
       <ShellRendererTierContent

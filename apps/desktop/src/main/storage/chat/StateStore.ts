@@ -3,22 +3,14 @@ import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import type { ChatContextEvidenceRecord, ChatSessionContextView } from '@velaros-ai/agent/protocol'
 import {
   branchTimelineKey,
   DEFAULT_ACTIVE_BRANCH_ID,
-  isArray,
-  isBlank,
-  isEmpty,
-  isNumber,
-  isObject,
-  isPresent,
-  isString,
-  Log,
-  numberOrNull,
-  toNullable,
-} from '@velaros-ai/core'
-import { CHAT_STORAGE_SCHEMA_VERSION } from '@velaros-ai/core/constants/chatStorage'
-import type { ChatContextEvidenceRecord, ChatSessionContextView } from '@velaros-ai/core/types'
+  isConversationTurnInputMessage,
+} from '@velaros-ai/agent/protocol'
+import { CHAT_STORAGE_SCHEMA_VERSION } from '@velaros-ai/agent/protocol'
+import { isArray, isBlank, isEmpty, isNumber, isObject, isPresent, isString, Log, numberOrNull, toNullable } from '@velaros-ai/core'
 import {
   writeJsonFileAtomically,
   writeJsonFileAtomicallySync,
@@ -397,7 +389,7 @@ class ChatStateStore {
     const messages = await this.loadMessageRange(manifest, timeline, naiveStart, targetEnd)
     let alignedOffset = 0
     for (let i = 0; i < messages.length; i += 1) {
-      if (messages[i]?.role === 'user') {
+      if (messages[i] && isConversationTurnInputMessage(messages[i])) {
         alignedOffset = i
         break
       }

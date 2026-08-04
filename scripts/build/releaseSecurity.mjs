@@ -138,7 +138,9 @@ async function assertNoExternalizedVelarosPackages(root) {
   for (const path of await collectFiles(root)) {
     if (!/\.[cm]?js$/iu.test(path)) continue
     const source = await readFile(path, 'utf8')
-    for (const match of source.matchAll(/\brequire\(\s*(['"])(@velaros\/[^'"]+)\1\s*\)/gu)) {
+    for (const match of source.matchAll(
+      /\brequire\(\s*(['"])(@velaros(?:-ai)?\/[^'"]+)\1\s*\)/gu
+    )) {
       references.push(`${relative(root, path)} -> ${match[2]}`)
     }
   }

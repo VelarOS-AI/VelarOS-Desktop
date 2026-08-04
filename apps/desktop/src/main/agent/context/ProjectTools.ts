@@ -1,4 +1,4 @@
-import type { ApprovalPort } from '@velaros-ai/core/tool-contract'
+import type { ApprovalPort } from '@velaros-ai/agent/tool-contract'
 import { withProjectApproval } from '@velaros-ai/project/composition'
 
 import type { DesktopToolProjectApi } from '../../tools/ToolTypes'

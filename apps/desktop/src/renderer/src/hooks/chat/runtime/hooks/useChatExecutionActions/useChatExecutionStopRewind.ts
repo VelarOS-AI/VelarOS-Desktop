@@ -1,6 +1,6 @@
+import type { AppLocale } from '@velaros-ai/agent/protocol'
 import { isEmpty, isPresent, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { AppLocale } from '@velaros-ai/core/types'
 
 import { useMemoizedFn } from '@hooks/ahooks'
 import {

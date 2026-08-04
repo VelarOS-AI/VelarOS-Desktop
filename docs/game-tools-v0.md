@@ -63,7 +63,7 @@
 `role / summary / suitable / forbidden / usage / examples / notes` 全部非空
 (`protocol` 可选)。V0-1 的代码现实判决是：`game-tools` 作为 Platform 能力分区**不得依赖 Agent
 runtime，也不得反向 import Desktop 的 `defineVelaTool`**；它应像 browser tools 一样基于
-`@velaros-ai/core/tool-contract` 的 `defineToolRuntimeSpec` 定义包内 `defineGameTool`，Desktop
+`@velaros-ai/agent/tool-contract` 的 `defineToolRuntimeSpec` 定义包内 `defineGameTool`，Desktop
 装配层只消费同一个工具对象。现成范本改看
 `../VelarOS-Platform/packages/browser/src/tools/Types.ts` 的 `defineBrowserTool`；Desktop
 `defineVelaTool` 只作为宿主侧描述字段完整性的对照。
@@ -938,16 +938,16 @@ defaultIn: ['system','project'], deniedIn: ['browser'] }`。project 提供真实
   范本在同目录 `registrations/*.tool-render.tsx`。未注册自动回落默认卡,零架构判决。
   卡片用 `ActionCard` + `CardKit` 零件盒拼(禁裸色值/禁 className 逃生口,Platform 有棘轮检查)。
 
-## 6. desktop-game-loop 旅程的判据思路
+## 6. 历史 desktop-game-loop 判据（已退役）
+
+> 2026-08-02 起不再运行固定 game 套件。游戏能力从真实游戏任务的 span、运行态、截图/状态验收中
+> 审计；只有发现高价值问题才固化为单案例。以下内容仅保留历史判据来源。
 
 **形态铁律**(用户 2026-07-17 裁定):只收「同一会话持续推进一个任务」的连续旅程,
 **不写散装单测/逐案例开会话的探针**。韧性/模式/派发等断言一律作为旅程中的一轮编排进去。
 
-**接入**:旅程是 `dev/agent-lab/Catalog.ts` 里的版本化纯数据 `desktop-game-loop`,挂进 `DesktopSuites.game`。
-**常设独立套件,不并入 `friction` 门**(2026-07-30 追裁,同 `docs/kernel-contract.md` §16.2 验收条):
-改游戏链路必过 `bun run agent-lab run --suite game`;并入仅在 V1 落地且连续稳定(两周零假红)后重议,默认不并。
-现成骨架照抄同目录的 `desktop-browser-research`。判据写在 `dev/agent-lab/Verifier.ts`,
-夹具写在 `dev/agent-lab/Fixtures.ts`;send/settle/归档由 `@velaros-ai/agent-lab` 的 Driver 与 runner 承担。前置:app 正在运行。
+**现行接入**:真实任务由 `bun run agent-lab audit` 读取；复现案例经 `promote` 写入
+`dev/agent-lab/cases/`，验收写成通用契约，显式 `replay` 一次。`Catalog.ts` 只保留 driver 探针。
 
 **可机械断言的信号(六类,全部有地面真值)**
 

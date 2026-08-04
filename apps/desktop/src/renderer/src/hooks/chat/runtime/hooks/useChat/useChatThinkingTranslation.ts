@@ -2,8 +2,8 @@
  * 思考过程翻译控制器（从 useChat Provider 拆出）：
  * 点击语义解析（显示原文/缓存/发起翻译）→ IPC 翻译 → 写回块级翻译字段并持久化。
  */
+import type { AppLocale, ThinkingBlock, ThinkingDepth } from '@velaros-ai/agent/protocol'
 import { isBlank } from '@velaros-ai/core'
-import type { AppLocale, ThinkingBlock, ThinkingDepth } from '@velaros-ai/core/types'
 import { resolveThinkingTranslationClick } from '@velaros-ai/ui/conversation'
 
 import { getChatState, updateChatSession } from '@hooks/chat/runtime/models/chatStore'

@@ -200,6 +200,7 @@ function createWorkerThreadInputMessage(
   return {
     id: `${thread.threadId}:coordinator`,
     role: 'user',
+    conversationKind: 'turn-input',
     blocks: [{ type: 'text', text: inputText }],
     timestamp: thread.startedAt,
   }

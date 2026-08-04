@@ -63,4 +63,4 @@
 
 - `bun run check` 全绿（schema 零参数退化检查含 context:recall 新 offset 参数）。
 - 真机基准：让模型整理 ~137 项的 Downloads 目录,应 1–2 轮拿到完整列表并给出方案
-  （修复前 9 轮）;`bun run agent-lab run --suite friction` 回归门必过。
+  （修复前 9 轮）。该历史任务不再作为常驻回归门；后续从不同真实大目录任务观察同类指标。

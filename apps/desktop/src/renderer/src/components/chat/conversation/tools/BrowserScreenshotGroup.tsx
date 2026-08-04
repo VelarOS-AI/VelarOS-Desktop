@@ -5,6 +5,7 @@ import {
   readNumberScalar as readNumber,
   readStringScalar as readString,
 } from '@utils'
+import type { ToolCallBlock as ToolCallBlockType } from '@velaros-ai/agent/protocol'
 import {
   isArray,
   isEmpty,
@@ -17,7 +18,6 @@ import {
   optionalWhenLazy,
 } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
-import type { ToolCallBlock as ToolCallBlockType } from '@velaros-ai/core/types'
 import { StyleUtils } from '@velaros-ai/ui'
 import { useChatToolRenderCapabilities } from '@velaros-ai/ui/conversation'
 import { ImagePreviewDialog } from '@velaros-ai/ui/primitives/overlays/ImagePreviewDialog'

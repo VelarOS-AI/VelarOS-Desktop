@@ -1,9 +1,30 @@
 import {
+  type AgentRuntimeCapabilityPorts,
   type AgentSkillRepository,
   type ChatContextRetrievalService,
   type ExecutionEventBus,
   isExecutionModeSelected,
 } from '@velaros-ai/agent'
+import type {
+  ActiveContextGovernanceOptions,
+  ActiveContextListOptions,
+  ActiveContextUpsertInput,
+  AgentModelInputModality,
+  AgentWorkflowDefinition,
+  AgentWorkflowRunResult,
+  ChatContextEvidenceRecord,
+  ToolApprovalRiskLevel,
+  ToolCategoryId,
+  ToolConfirmationDecisionOptions,
+  ToolSurfaceProfileId,
+} from '@velaros-ai/agent/protocol'
+import type { ToolAvailabilityScope } from '@velaros-ai/agent/protocol'
+import {
+  type ApprovalPort,
+  defaultDenyApprovalPort,
+  defaultUnsupportedInteractionPort,
+  type InteractionPort,
+} from '@velaros-ai/agent/tool-contract'
 import type { BrowserActionPolicyConfig } from '@velaros-ai/browser/core'
 import type { ComputerSidecarManager } from '@velaros-ai/computer/runtime'
 import {
@@ -17,25 +38,6 @@ import {
   toOptional,
 } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import {
-  type ApprovalPort,
-  defaultDenyApprovalPort,
-  defaultUnsupportedInteractionPort,
-  type InteractionPort,
-} from '@velaros-ai/core/tool-contract'
-import type {
-  ActiveContextGovernanceOptions,
-  ActiveContextListOptions,
-  ActiveContextUpsertInput,
-  AgentWorkflowDefinition,
-  AgentWorkflowRunResult,
-  ChatContextEvidenceRecord,
-  ToolApprovalRiskLevel,
-  ToolCategoryId,
-  ToolConfirmationDecisionOptions,
-  ToolSurfaceProfileId,
-} from '@velaros-ai/core/types'
-import type { ToolAvailabilityScope } from '@velaros-ai/core/types'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
 import type { GameTurnContextCoordinator } from '@velaros-ai/game/composition/turn-context'
 import type { MemoryDomain, MemoryScopeId } from '@velaros-ai/memory'
@@ -152,6 +154,8 @@ interface BuildToolContextArgs {
   knowledgeDomainService: KnowledgeDomain
   /** 系统设置里禁用的工具名。 */
   disabledToolNames: string[]
+  /** 宿主组装的能力策略与扩展端口；必须贯穿规划、发现、校验和工具执行。 */
+  capabilityPorts?: AgentRuntimeCapabilityPorts
   /** 系统领域服务。 */
   systemDomainService: SystemDomainService
   /** 工作区根上下文服务。 */
@@ -357,8 +361,10 @@ class ToolContextBuilder {
     return this.gameContextHelper.disposeSession(sessionId)
   }
 
-  public disposeAllGameSessions(): Promise<void> {
-    return this.gameContextHelper.disposeAll()
+  public disposeAllGameSessions(options?: {
+    readonly notifyStageListeners?: boolean
+  }): Promise<void> {
+    return this.gameContextHelper.disposeAll(options)
   }
 
   private resolveApprovalRisk(options?: ToolConfirmationDecisionOptions): ToolApprovalRiskLevel {
@@ -823,6 +829,7 @@ class ToolContextBuilder {
     let currentVisibleProviderByCanonical: Record<string, string> = {}
     let currentVisibleToolSurfaceProfiles: Record<string, ToolSurfaceProfileId | 'base'> = {}
     let currentVisibleToolRegistrationSignatures: Record<string, string> = {}
+    let supportedModelInputModalities: readonly AgentModelInputModality[] = ['text']
     // 单人循环每轮会刷新这两组快照，供工具执行策略做工具表面 schema 选择。
     const getCurrentVisibleToolNames = () => [...currentVisibleToolNames]
     const setCurrentVisibleToolNames = (toolNames: string[]) => {
@@ -836,6 +843,8 @@ class ToolContextBuilder {
     }
     const resolveCurrentVisibleCanonicalToolName = (providerToolName: string) =>
       toNullable(currentVisibleCanonicalByProvider[providerToolName])
+    const resolveKnownCanonicalToolName = (providerToolName: string) =>
+      this.toolRegistry.resolveKnownCanonicalToolName(providerToolName)
     const getCurrentVisibleProviderToolName = (canonicalToolName: string) =>
       toNullable(currentVisibleProviderByCanonical[canonicalToolName])
     const getCurrentVisibleToolTransportNames = () => ({ ...currentVisibleProviderByCanonical })
@@ -859,6 +868,13 @@ class ToolContextBuilder {
       profiles: Record<string, ToolSurfaceProfileId | 'base'>
     ) => {
       currentVisibleToolSurfaceProfiles = { ...profiles }
+    }
+    const getSupportedModelInputModalities = () => [...supportedModelInputModalities]
+    const setSupportedModelInputModalities = (
+      modalities: readonly AgentModelInputModality[]
+    ) => {
+      const normalized = [...new Set(modalities)]
+      supportedModelInputModalities = isEmpty(normalized) ? ['text'] : normalized
     }
     const listCatalogToolCategories = () =>
       this.toolRegistry.getOverviewWithDisabledTools(args.disabledToolNames)
@@ -962,6 +978,7 @@ class ToolContextBuilder {
     ): ToolContext => ({
       abortSignal: args.abortController.signal,
       log: Log.tag('Agent'),
+      capabilityPorts: args.capabilityPorts,
       windowId: args.config.windowId ?? 0,
       sessionId,
       get memoryScope() {
@@ -1010,6 +1027,7 @@ class ToolContextBuilder {
       getCurrentVisibleToolNames,
       setCurrentVisibleToolNames,
       resolveCurrentVisibleCanonicalToolName,
+      resolveKnownCanonicalToolName,
       getCurrentVisibleProviderToolName,
       getCurrentVisibleToolTransportNames,
       setCurrentVisibleToolTransportNames,
@@ -1017,6 +1035,8 @@ class ToolContextBuilder {
       setCurrentVisibleToolRegistrationSignatures,
       getCurrentVisibleToolSurfaceProfile,
       setCurrentVisibleToolSurfaceProfiles,
+      getSupportedModelInputModalities,
+      setSupportedModelInputModalities,
       query: args.query,
       dispatchSubAgent: args.dispatchSubAgent,
       runAgentWorkflow: args.runAgentWorkflow,

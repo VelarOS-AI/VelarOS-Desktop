@@ -1,4 +1,4 @@
-import type { SkillMarketEntry } from '@velaros-ai/core/types'
+import type { SkillMarketEntry } from '@velaros-ai/agent/protocol'
 
 /**
  * 市场产物的领域面（用户视图按功能领域组织，收敛的是机制不是心智，蓝图 §8.4 / §3.5）。

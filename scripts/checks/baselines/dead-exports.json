@@ -186,10 +186,6 @@
     "DesktopAgentModSupportedAxes",
     "createDesktopAgentModHostProfile"
   ],
-  "apps/desktop/src/main/kernel/CapabilityModules.ts": [
-    "DesktopBrowserCapabilityRuntime",
-    "DesktopModelCapabilityRegistry"
-  ],
   "apps/desktop/src/main/kernel/ModCapabilityBroker.ts": [
     "ModCapabilityAuditEntry",
     "ModCapabilityOriginFacts"
@@ -220,9 +216,6 @@
   ],
   "apps/desktop/src/main/kernel/ModUiSettings.ts": [
     "ModUiSettingsParseResult"
-  ],
-  "apps/desktop/src/main/kernel/Runtime.ts": [
-    "DesktopKernelVersion"
   ],
   "apps/desktop/src/main/memory/FilesScopeRoots.ts": [
     "MemoryFilesScopeDirectories"

@@ -1,4 +1,4 @@
-import type { SkillSummary } from '@velaros-ai/core/types'
+import type { SkillSummary } from '@velaros-ai/agent/protocol'
 
 /**
  * Desktop 技能摘要：核心摘要 + **来源标注**。

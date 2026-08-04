@@ -9,11 +9,14 @@ import type {
   SubAgentTypeProvider,
   TeamModelRoutingPort,
 } from '@velaros-ai/agent'
-import type { AgentSurfaceId, ToolCategoryDefinition, ToolCategoryId } from '@velaros-ai/core/types'
+import type {
+  AgentSurfaceId,
+  ToolCategoryDefinition,
+  ToolCategoryId,
+} from '@velaros-ai/agent/protocol'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
 import type { ModelRuntimeComposition } from '@velaros-ai/model/node'
 
-import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import {
   resolveWorkspaceSpaceKind,
   type WorkspaceSpaceKind,
@@ -22,7 +25,6 @@ import {
   filterDesktopPromptFeaturesForScope,
   getDesktopToolCategoriesForPromptFeatures,
 } from '@shared/capabilities/DesktopPromptFeatures'
-import { ResidentControlToolNames } from '@shared/capabilities/DesktopResidentTools'
 import {
   AllDesktopToolCategoryIds,
   canUseToolCategoryInSpace,
@@ -33,16 +35,18 @@ import {
 
 import { getToolNamesForCategories, ToolCategoryToolNames } from '../tools/ToolCollections'
 
+import {
+  expandDesktopAgentSurfaceAllowedCategories,
+  filterDesktopAgentSurfaceCategories,
+} from './DesktopAgentSurfaceCategories'
+import { hasProjectWorkspace, resolveDesktopToolResidency } from './DesktopToolResidency'
+
 /**
  * 「这个空间有项目工作区吗」——查 descriptor 的 `binding` 语义，不按空间枚举判等。
  *
  * 空间可组装（宪章 §2）：新增绑根空间自动继承项目类别的可用性判定，本文件零改动。
  * 改回 `space === Project` 会让每个新空间都要来这里补一笔，正是棘轮要清掉的形状。
  */
-function hasProjectWorkspace(space: WorkspaceSpaceKind): boolean {
-  return getSpaceDescriptor(space).binding === 'root'
-}
-
 /**
  * 子 agent 派发的空间前提：绑项目根（派工需要共同的写作用域）**且**该空间确实注入 Velar 工具。
  * 后半条不是冗余——`agent:dispatch` 本身就是 Velar 工具，工具零注入的空间里根本派不出去。
@@ -216,45 +220,13 @@ function createDesktopAgentCapabilityPorts(
       },
       getResidency: (facts) => {
         const scope = resolveWorkspaceSpaceKind(facts.scopeId)
-        // 工具零注入空间（engine）：常驻集也必须清空。ResidentControlToolNames 是无条件叠加的，
-        // 不在这里短路就会在「Velar 工具零注入」上留一个控制工具口子。
-        if (isVelarToolFreeSpace(scope))
-          return {
-            residentToolNames: [],
-            excludedToolNames: getToolNamesForCategories(AllDesktopToolCategoryIds),
-          }
-
         const surface = getModSurface()
-        const recipe = surface?.spaces.find((space) => space.id === scope)
-        const modCategoryIds = new Set(Object.keys(surface?.toolCategories ?? {}))
-        const defaultCategories = getDefaultToolCategoriesForSpace(scope)
-          .filter((categoryId) => !modCategoryIds.has(categoryId))
-          .filter((categoryId) => categoryId !== 'game' || isGameModActive())
-        const residentModTools = recipe?.residentToolNames ?? []
-        const allModTools = Object.keys(surface?.tools ?? {})
-        return {
-          residentToolNames: [
-            ...new Set([
-              ...ResidentControlToolNames,
-              ...getToolNamesForCategories(defaultCategories),
-              ...residentModTools,
-            ]),
-          ],
-          excludedToolNames: [
-            ...getToolNamesForCategories(
-              AllDesktopToolCategoryIds.filter(
-                (categoryId) =>
-                  !modCategoryIds.has(categoryId) &&
-                  ((categoryId === 'game' && !isGameModActive()) ||
-                    !canUseToolCategoryInSpace(categoryId, {
-                      activeSpace: scope,
-                      hasProjectWorkspace: hasProjectWorkspace(scope),
-                    }).allowed)
-              )
-            ),
-            ...allModTools.filter((toolName) => !residentModTools.includes(toolName)),
-          ],
-        }
+        return resolveDesktopToolResidency({
+          scope,
+          isGameModActive: isGameModActive(),
+          modSurface: surface,
+          getToolNamesForCategories: (categoryIds) => getToolNamesForCategories([...categoryIds]),
+        })
       },
     },
     delegationPolicy: {
@@ -334,15 +306,12 @@ function filterCategoriesForScope(
   allowedCategories: LooseOptional<readonly ToolCategoryId[]>,
   isGameModActive: () => boolean
 ): ToolCategoryId[] {
-  return expandToolSpaceCategoryList(categories).filter(
-    (categoryId) =>
-      (categoryId !== 'game' || isGameModActive()) &&
-      (!allowedCategories || allowedCategories.includes(categoryId)) &&
-      canUseToolCategoryInSpace(categoryId, {
-        activeSpace: scope,
-        hasProjectWorkspace: hasProjectWorkspace(scope),
-      }).allowed
-  )
+  return filterDesktopAgentSurfaceCategories({
+    categories,
+    scope,
+    allowedCategories,
+    isGameModActive: isGameModActive(),
+  })
 }
 
 /** Desktop 的产品 Surface 策略；不含 Workbench 语义。 */
@@ -393,7 +362,7 @@ class DesktopAgentSurfaceProfileProvider implements AgentSurfaceProfileProvider 
       ),
       initialPromptFeatures: promptFeatures,
       restoredApprovedCategories,
-      allowedToolCategories: allowedCategories ? [...allowedCategories] : undefined,
+      allowedToolCategories: expandDesktopAgentSurfaceAllowedCategories(allowedCategories),
       allowSubAgents: input.profile.allowSubAgents && allowsSubAgentsInSpace(activeSpace),
     }
   }

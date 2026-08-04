@@ -1,4 +1,4 @@
-import { isObject, isPresent, isString, optionalWhen, toNullable } from '@velaros-ai/core'
+import { serializeToolResultForRecall } from '@velaros-ai/agent/chat'
 import type {
   CapabilityAutoApprovalNotice,
   StreamWorkerThreadChatEvent,
@@ -7,8 +7,8 @@ import type {
   ThinkingBlock,
   ToolCallBlock,
   UserActionCard,
-} from '@velaros-ai/core/types'
-import { serializeToolResultForRecall } from '@velaros-ai/core/utils/toolResultSerialization'
+} from '@velaros-ai/agent/protocol'
+import { isObject, isPresent, isString, optionalWhen, toNullable } from '@velaros-ai/core'
 
 import type { ProductConversationContentBlock } from '@shared/conversation/ProductConversation'
 import type {

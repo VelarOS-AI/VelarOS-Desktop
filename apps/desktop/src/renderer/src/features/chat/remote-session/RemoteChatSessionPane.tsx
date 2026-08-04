@@ -1,6 +1,6 @@
 import { type ReactElement, useMemo, useRef, useState } from 'react'
+import type { ChatMessage, ToolCallBlock } from '@velaros-ai/agent/protocol'
 import { toOptional } from '@velaros-ai/core'
-import type { ChatMessage, ToolCallBlock } from '@velaros-ai/core/types'
 import type { ConversationView } from '@velaros-ai/ui/conversation'
 
 import type { ExternalAgentRemoteSession } from '@velaros/ipc'

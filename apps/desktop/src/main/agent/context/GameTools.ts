@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 
+import { createManualApprovalOptions } from '@velaros-ai/agent/tool-contract'
 import {
   type BrowserActionPolicyConfig,
   type BrowserActionPolicyRequest,
@@ -565,11 +566,10 @@ class DesktopGameProcessHost implements GameApprovedProcessHost {
       await approval.awaitConfirmation(
         buildBackgroundCommandConfirmationMessage(request.command, plan, request.cwd, true),
         abortSignal,
-        {
+        createManualApprovalOptions({
           approvalRisk: 'high',
           riskScope: 'game-dev-server:dangerous-command',
-          requireManualApproval: true,
-        }
+        })
       )
     }
 
@@ -992,10 +992,10 @@ class DesktopGamePageHost implements GameRuntimePageHost {
     await approval.awaitConfirmation(
       decision.reason ?? `浏览器动作需要确认：${decision.action}`,
       abortSignal,
-      {
+      createManualApprovalOptions({
         approvalRisk: 'high',
         riskScope: `game-browser-action:${decision.matchedAction ?? decision.action}`,
-      }
+      })
     )
   }
 }
@@ -1507,7 +1507,17 @@ export class DesktopGameToolContext {
     return controller.signal
   }
 
-  public async disposeSession(sessionId: string): Promise<void> {
+  /**
+   * 释放一条游戏会话拥有的全部宿主状态。
+   *
+   * 会话删除 / mod 停用发生在 renderer 仍存活时，需要发布一份最终 idle 快照；窗口关闭、
+   * 应用退出则已经没有合法接收者，继续广播不仅没有产品价值，还会与 WebFrameMain 拆卸竞态。
+   * 因此通知语义由生命周期调用方显式决定，资源释放本身始终完整执行。
+   */
+  public async disposeSession(
+    sessionId: string,
+    options: { readonly notifyStageListeners?: boolean } = {}
+  ): Promise<void> {
     const cached = this.capabilities.get(sessionId)
     this.capabilities.delete(sessionId)
     this.stagePresentations.delete(sessionId)
@@ -1515,12 +1525,21 @@ export class DesktopGameToolContext {
     this.stageAborts.delete(sessionId)
     this.turnContext?.clearSession(sessionId)
     if (cached) await cached.capability.toolApi.runtime.stop(true).catch(() => undefined)
-    this.emitStageSnapshot(sessionId)
+    if (options.notifyStageListeners !== false) this.emitStageSnapshot(sessionId)
   }
 
-  public async disposeAll(): Promise<void> {
+  public async disposeAll(
+    options: { readonly notifyStageListeners?: boolean } = {}
+  ): Promise<void> {
+    // 舞台可能先于 Agent 能力挂载，壳侧操作也可能只创建 abort 域；只遍历 capabilities 会
+    // 把这些半装配会话留在进程里。批量释放必须覆盖本 owner 持有的全部会话索引。
+    const sessionIds = new Set([
+      ...this.capabilities.keys(),
+      ...this.stagePresentations.keys(),
+      ...this.stageAborts.keys(),
+    ])
     await Promise.all(
-      [...this.capabilities.keys()].map((sessionId) => this.disposeSession(sessionId))
+      [...sessionIds].map((sessionId) => this.disposeSession(sessionId, options))
     )
   }
 

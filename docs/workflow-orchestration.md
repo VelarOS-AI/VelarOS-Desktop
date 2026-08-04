@@ -224,7 +224,7 @@ await Promise.all(items.map(async item => {
 
 - 有界 schema、QueryLoop 校验/修复、result envelope。
 - `bun run check`
-- `bun run agent-lab run --suite friction`
+- 审计已有 workflow 真实任务；缺证据时跑一个新的单任务并加确定性验收。
 
 ### Phase 2：对抗验证 MVP
 
@@ -232,14 +232,14 @@ await Promise.all(items.map(async item => {
 - 在现有 project 连续旅程增加一轮：同一会话 fan-out 多个独立 reviewer，强制 schema 输出，
   由 runtime 计票收敛。
 - `bun run check`
-- `bun run agent-lab run --suite friction`
+- 审计真实 fan-out 任务的结果与执行健康，不自动重复。
 
 ### Phase 3：完整控制流
 
 - 无栅栏 pipeline、bounded repeat、filter、dedupe。
 - 同一 project 旅程继续覆盖，不建立散装单案例或新 tests 目录。
 - `bun run check`
-- `bun run agent-lab run --suite friction`
+- 只有发现高价值问题时固化为一个可复现案例。
 
 ### Phase 4：可观测性与恢复（后续增强）
 

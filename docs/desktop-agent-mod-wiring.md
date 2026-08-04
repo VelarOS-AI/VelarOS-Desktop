@@ -5,7 +5,7 @@
 > 外部 mod 开发者面见 `../VelarOS-Platform/docs/mod-dev/`。本文只记 **Desktop 这一侧怎么接**。
 
 > **2026-07-29 进程拓扑判决已于 P3b 落地**（判决与「为什么」见
-> [kernel-contract.md §15](./kernel-contract.md#15-进程拓扑判决2026-07-29)，mod 侧影响见
+> [kernel-contract.md §15](./kernel-contract.md#15-进程拓扑判决)，mod 侧影响见
 > [mod-architecture-blueprint.md §八](./mod-architecture-blueprint.md#八v6-修订2026-07-29-进程拓扑判决)）。
 > 本文已按新拓扑重写，四处旧接线**均已退役，代码里不复存在**：
 >
@@ -22,15 +22,15 @@
 
 ```
 Composition.createServiceBundle
-  ├ new DesktopKernelRuntime()                     // 进程内 KernelModuleHost 门面；版本轴 .version
+  ├ new Kernel({ lifecycleFailureMode: 'degrade' }) // Platform 唯一进程内 Kernel；版本轴 .version
   ├ new DesktopAgentModRuntime({versions, reader}) // Loader 立即就位（seams/registry 可注入）
   ├ new DesktopAgentModPackStore()                 // 本地 pack 清单/启停/安装的单 owner
   ├ createExecutionRuntime(…, agentModRuntime.seams)
   │    ├ promptRegistry = createBuiltInPromptRegistry()   // 显式持有（等价原默认注册表）
   │    ├ new ContextBuilder(promptRegistry, undefined, seams)   // turn-context:assemble
   │    └ new ExecutionService(…, { seams })                     // session:start / session:end
-  ├ kernelRuntime.registerModule(createDesktopModelKernelModule(modelAdapterRegistry))
-  ├ kernelRuntime.registerModule(createDesktopBrowserKernelModule(browserRuntime))
+  ├ kernelRuntime.registerModule(createModelKernelModule({ registry: modelAdapterRegistry }))
+  ├ kernelRuntime.registerModule(createBrowserKernelModule({ runtime: browserRuntime }))
   ├ agentModRuntime.bindSinks({ tools, promptSegments })   // 投影落点
   ├ kernelRuntime.registerModule(createAgentKernelModule({ runtime: DesktopAgentCapabilityRuntime }))
   └ new DesktopModService(agentModPackStore, agentModRuntime)  // 设置页门面
@@ -42,9 +42,10 @@ MainServices.warmup
 
 三条要点：
 
-- **进程内装栈，无桥无子进程**：能力经 `@velaros-ai/core/kernel` 的 module host 注册，消费方
-  直取服务注册表（`getCapability(token)`）。曾经的 `velaros.model` / `velaros.browser`
-  socket handler 本体原样搬进 `kernel/CapabilityModules.ts`，operation 名与入参形状逐字不变。
+- **进程内装栈，无桥无子进程**：能力经 `@velaros-ai/kernel` 的 module host 注册，消费方
+  直取服务注册表（`getCapability(token)`）。`velaros.model` / `velaros.browser` 的 token、wire
+  校验和 module manifest 分别由 `@velaros-ai/model`、`@velaros-ai/browser/runtime` 唯一拥有；
+  Desktop 只注入同一份 registry/runtime 实例。
 - **`velaros.agent` 能力仍在**：注入的实现就是本进程 `SoloExecutionService`。它服务的是「以 agent
   身份执行一次」的 mod 消费者；**聊天不走它**——聊天直连 Solo（§4）。
 - **为什么 Loader 构造与装载分离**：拦截 seam 派发器必须在 `ContextBuilder` / `ExecutionService`
@@ -56,8 +57,8 @@ MainServices.warmup
 | 字段                 | 取值                                           | 来源                                |
 | -------------------- | ---------------------------------------------- | ----------------------------------- |
 | `hostId` / `shellId` | `desktop`                                      | 常量                                |
-| `velarosVersion`     | `DesktopKernelVersion`（Kernel module API 轴） | `kernel/Runtime.ts`                 |
-| `agentApiVersion`    | `DesktopAgentCapabilityApiVersion`             | `kernel/Runtime.ts`                 |
+| `velarosVersion`     | `Kernel.version`（Kernel module API 轴）        | `@velaros-ai/kernel/runtime`        |
+| `agentApiVersion`    | `AgentCapabilityApiVersion`                    | `@velaros-ai/agent/protocol/agent-capability` |
 | `shellVersion`       | `app.getVersion()`                             | Electron                            |
 | `supportedAxes`      | 九轴全声明                                     | 见下                                |
 | `allowedTrustLevels` | 只 `bundled-official`（fail-closed）           | 市场签名/local-dev 随各自里程碑开闸 |
@@ -99,7 +100,7 @@ builtin 投影同一性、mod 门面四态 + 进程内启停免重启、skills �
 - pack 清单读不动 → `assembleDegraded(reason)`：只装 builtin，`degradedReason` 一路透到设置页；
   **不 brick 启动**。
 - 零 pack → 同上（无诊断噪音）。
-- 能力模块 activate 失败 → `DesktopKernelRuntime.start()` 吞掉并留日志，`hasCapability` 随之为假；
+- 能力模块 activate 失败 → Platform `Kernel` 按 Desktop 显式选择的 `degrade` 策略留日志并继续，`hasCapability` 随之为假；
   只影响需要该能力的 mod，装配链照常走。
 - **聊天执行没有降级分支**：`SoloExecutionService` 是唯一执行路（kernel-contract §15.3
   「双执行路径合一」）。旧的 `hasCapability('velaros.agent')` 分叉——先出进程再回旋到本进程 Solo——

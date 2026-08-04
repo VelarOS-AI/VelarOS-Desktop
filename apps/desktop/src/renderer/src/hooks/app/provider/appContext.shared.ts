@@ -1,5 +1,5 @@
+import type { AppLocale, ThinkingDepth } from '@velaros-ai/agent/protocol'
 import type { Result } from '@velaros-ai/core/result'
-import type { AppLocale, ThinkingDepth } from '@velaros-ai/core/types'
 import type {
   AgentProviderRuntimeConfig,
   OpenRouterRoutingConfig,
@@ -89,10 +89,8 @@ interface AppConfigModelProviderContextValue {
 
 interface AppConfigToolsContextValue {
   disabledToolNames: string[]
-  permissionReviewRequired: boolean
   isEnabled: (toolName: string) => boolean
   setEnabled: (toolName: string, enabled: boolean) => Promise<Result<void>>
-  confirmPermissionReview: (knownToolNames: readonly string[]) => Promise<Result<void>>
 }
 
 interface AppConfigAdvancedRuntimeContextValue {

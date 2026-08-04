@@ -16,7 +16,7 @@
   },
   "clusters": {
     "kernel": {
-      "description": "本仓零源码：内核基础层与 Agent 主干（@velaros-ai/core、@velaros-ai/agent 及其 protocol / chat-stream 分区、kernel-serve、kernel-client）住 VelarOS-Platform 单仓（../VelarOS-Platform/packages/{core,agent,kernel-serve,kernel-client}）。旧的 VelarOS-Kernel / VelarOS-Core / VelarOS-Agent 仓已于 2026-07-29 并入 Platform 并 bundle 归档，路径已不在磁盘上。Desktop 只经发布包消费；改动在 Platform 完成并过其自持门禁。",
+      "description": "本仓零源码：共享 primitives、Kernel 与 Agent 主干分别由 VelarOS-Platform 的 packages/core、packages/kernel、packages/agent 拥有。Kernel 内部职责通过 contracts/runtime/client/serve 子路径分区。Desktop 只经发布包消费；改动在 Platform 完成并过其自持门禁。",
       "futureRepo": "VelarOS-Platform（单版本火车）",
       "owner": "",
       "globs": []
@@ -58,7 +58,7 @@
       ]
     },
     "infra": {
-      "description": "基建簇（工作流跨切）：脚本链 / agent-lab 跑分练习场 / arch-guard 执法机械门 / CI 与 git hooks / 退役的 tests 存档。依赖与 CI 变更定为基建簇独占的例外事件（当代码评审）。",
+      "description": "基建簇（工作流跨切）：脚本链 / agent-lab 真实任务审计与显式复跑 / arch-guard 执法机械门 / CI 与 git hooks / 退役的 tests 存档。依赖与 CI 变更定为基建簇独占的例外事件（当代码评审）。",
       "futureRepo": "随各仓分发（机制非可发行产品）",
       "owner": "",
       "globs": [

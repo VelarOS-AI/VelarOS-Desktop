@@ -1,8 +1,7 @@
 # Memory 产品接入
 
-Memory 与 Knowledge 不在 Desktop 内实现，住 **VelarOS-Platform 单仓**
-（`../VelarOS-Platform/packages/memory`；2026-07-29 前的独立仓 `VelarOS-AI/VelarOS-Memory`
-已并入 Platform 并 bundle 归档）。并仓时**三包合成一包 + subpath 分区**：
+Memory 与 Knowledge 不在 Desktop 内实现，位于
+`../VelarOS-Platform/packages/memory`。对外以单包 subpath 分区：
 
 - `@velaros-ai/memory`：长期记忆树、治理、查询与迁移运行时（`packages/memory/src`）。
 - `@velaros-ai/memory/knowledge`：工作区知识摄取、文本/向量检索与知识工具（`src/knowledge`）。

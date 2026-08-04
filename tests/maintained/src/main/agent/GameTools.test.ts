@@ -125,6 +125,23 @@ void test('exposes semantic editing but denies runtime when BrowserRuntime is ab
   }
 })
 
+void test('game session disposal separates live UI notification from renderer teardown', async () => {
+  const liveContext = new DesktopGameToolContext()
+  const liveSnapshots: string[] = []
+  liveContext.subscribeStage((snapshot) => liveSnapshots.push(snapshot.sessionId))
+  // 舞台会先挂载、能力后装配；这种半装配会话也必须属于 disposeAll 的清理集合。
+  await liveContext.attachStage('attached-before-capability', 1001)
+  await liveContext.disposeAll()
+  assert.deepEqual(liveSnapshots, ['attached-before-capability'])
+
+  const teardownContext = new DesktopGameToolContext()
+  const teardownSnapshots: string[] = []
+  teardownContext.subscribeStage((snapshot) => teardownSnapshots.push(snapshot.sessionId))
+  await teardownContext.attachStage('renderer-is-closing', 1002)
+  await teardownContext.disposeAll({ notifyStageListeners: false })
+  assert.deepEqual(teardownSnapshots, [])
+})
+
 void test('rejects a project manifest symlink that could escape the project root', async () => {
   const root = await mkdtemp(join(tmpdir(), 'velaros-game-symlink-'))
   const outside = join(root, '..', `outside-game-${Date.now()}.json`)

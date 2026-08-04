@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
+import type { ChatFolderRegistrySnapshot, ThinkingDepth } from '@velaros-ai/agent/protocol'
 import { isPresent, Log } from '@velaros-ai/core'
-import type { ChatFolderRegistrySnapshot, ThinkingDepth } from '@velaros-ai/core/types'
 
 import {
   setChatDiskSessionHydrated,

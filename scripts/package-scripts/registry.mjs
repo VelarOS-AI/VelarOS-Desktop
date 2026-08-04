@@ -21,16 +21,11 @@ const AUDIENCE_LABELS = {
   rare: 'rare',
 }
 
-// 注：内核 / Agent / 能力 / 模型 / 记忆 / UI 各域的包（@velaros-ai/{core,agent,browser,computer,
-// model,memory,ui,project,development,system,office,cli,kernel-serve,kernel-client}）已随拆仓
-// 单源硬切迁出；2026-07-29 并仓后统一住各 `@velaros-ai/*` 包内（旧的 VelarOS-Kernel /
-// -Agent / -Core / -Capabilities / -Model / -Memory / -UI 七仓已 bundle 归档，路径不在磁盘上）。
-// Desktop 默认只消费私有 registry 的正式版本；`link:local` 仅是显式源码联调入口。本仓 packages/
-// 目录下已不存在这些包的 package.json，collectPackageJsonFiles()
-// 不会再枚举到它们，故此处不再登记对应角色说明——登记了也是死条目。
+// `@velaros-ai/*` 平台包由 VelarOS-Platform 统一维护，Desktop 默认消费正式版本；
+// `link:local` 是显式源码联调入口。本注册表只描述 Desktop 本仓包。
 const PACKAGE_ROLE_HINTS = {
   'velaros-desktop': 'Electron 桌面应用根包。日常开发、构建和通用检查优先走这里的根命令。',
-  '@velaros/arch-guard-velaros': 'VelarOS 项目专属 arch-guard 插件和旧入口兼容桥。',
+  '@velaros/arch-guard-velaros': 'VelarOS 项目专属 arch-guard 插件。',
   '@velaros/ipc': '桌面 IPC channel、类型契约和 renderer IPC surface。',
 }
 
@@ -94,6 +89,12 @@ const ROOT_SCRIPT_METADATA = {
     category: CATEGORY_LABELS.build,
     audience: AUDIENCE_LABELS.release,
     summary: '先跑完整根门禁，再构建 Electron 应用。',
+  },
+  'build:incremental': {
+    category: CATEGORY_LABELS.build,
+    audience: AUDIENCE_LABELS.daily,
+    summary:
+      '一键检查本地 Platform、Desktop packages 和 Electron 应用；输入与现有产物都未变化时跳过对应构建。',
   },
   release: {
     category: CATEGORY_LABELS.packaging,
@@ -186,6 +187,11 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.ai,
     summary: '列出、规划或运行 Desktop 连续旅程与跨执行体评测矩阵。',
   },
+  test: {
+    category: CATEGORY_LABELS.test,
+    audience: AUDIENCE_LABELS.daily,
+    summary: '逐文件运行全部 maintained 回归，并按测试契约自动选择 Node 或 Bun。',
+  },
   'analyze:tools': {
     category: CATEGORY_LABELS.maintenance,
     audience: AUDIENCE_LABELS.packageMaintainer,
@@ -205,8 +211,7 @@ const ROOT_SCRIPT_METADATA = {
   check: {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.release,
-    summary:
-      '运行 Desktop 独立仓库门禁：架构、脚本、migration、包边界、lint 和 typecheck。',
+    summary: '运行 Desktop 独立仓库门禁：架构、脚本、migration、包边界、lint 和 typecheck。',
   },
   'release:1.0': {
     category: CATEGORY_LABELS.quality,
@@ -218,6 +223,11 @@ const ROOT_SCRIPT_METADATA = {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
     summary: '验证 scripts 下所有 JS/MJS 脚本都有用途说明，且不接入原型扩展或全局对象。',
+  },
+  'check:script-contract': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '验证 package.json 的日常入口与完整根命令表一致，防止脚本契约复制后漂移。',
   },
   'arch-guard:velaros-plugin-build': {
     category: CATEGORY_LABELS.architecture,
@@ -302,13 +312,18 @@ const ROOT_SCRIPT_METADATA = {
   'check:sibling-sources': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
-    summary:
-      '验证 Desktop 运行、开发和默认检查只消费已发布包，不读取相邻仓库源码。',
+    summary: '验证 Desktop 运行、开发和默认检查只消费已发布包，不读取相邻仓库源码。',
   },
   'check:agent-lab': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
     summary: '机械验证 Agent Lab 的 Journey 目录、套件、执行体、夹具与真值判据契约。',
+  },
+  'check:renderer-agent': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary:
+      '真实打包 Agent 浏览器入口，阻止 renderer 引入根运行时、run-context 或 Node 内建模块。',
   },
   'check:renderer-model': {
     category: CATEGORY_LABELS.quality,

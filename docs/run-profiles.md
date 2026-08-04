@@ -19,6 +19,7 @@
 所以需要一个统一的运行档位层，在每轮模型调用前决定：
 
 - 当前模型适合哪个预算档位。
+- 本轮累计输入工作集最多长期携带多少 token（独立于模型物理窗口）。
 - 本轮最多暴露多少工具。
 - 系统提示词最多保留多少字符。
 - 默认运行策略、工具参数复杂度、Solo/Team 和编排模式。
@@ -26,15 +27,15 @@
 
 ## Profile 等级
 
-`RunProfileId` 只有 **`compact` / `balanced` / `expanded` 三档**（`@velaros-ai/core/types` 的
+`RunProfileId` 只有 **`compact` / `balanced` / `expanded` 三档**（`@velaros-ai/agent/protocol` 的
 `runProfile.ts`）。下表数值取自 `packages/agent/src/agent/RuntimeProfiles.ts` 的
 `RunProfileDefinitions`，那里是唯一事实来源。
 
-| Profile    | 用户文案 | 适用对象                   | 默认行为                | 工具/提示词预算                                       |
-| ---------- | -------- | -------------------------- | ----------------------- | ----------------------------------------------------- |
-| `compact`  | 轻量     | 低于 192k 上下文模型       | fast + guided tools     | 220k schema chars，64 个工具软护栏，80k prompt chars   |
-| `balanced` | 均衡     | 192k-1M 上下文模型的稳定档 | balanced + direct tools | 360k schema chars，160 个工具软护栏，220k prompt chars |
-| `expanded` | 实验模式 | 1M+ 上下文模型或显式选择   | deep + expert tools     | 三项预算全为 `null`：run-profile 层不限制              |
+| Profile    | 用户文案 | 适用对象                   | 默认行为                | 工作集 / 工具 / 提示词预算                                         |
+| ---------- | -------- | -------------------------- | ----------------------- | ------------------------------------------------------------------ |
+| `compact`  | 轻量     | 低于 192k 上下文模型       | fast + guided tools     | 48k tokens；48k schema chars；32 个工具；80k prompt chars          |
+| `balanced` | 均衡     | 192k-1M 上下文模型的稳定档 | balanced + direct tools | 96k tokens；96k schema chars；64 个工具；220k prompt chars         |
+| `expanded` | 实验模式 | 1M+ 上下文模型或显式选择   | deep + expert tools     | 192k tokens；192k schema chars；128 个工具；prompt chars 不另设限 |
 
 > 三档的 `automaticToolCategories` 目前**都是空数组**——run profile 自身不自动启用任何工具类别
 > （包括 `expanded`）。常驻工具集由各空间的 resident tool 清单决定，不由档位决定。
@@ -45,7 +46,11 @@
 - `contextWindow >= 1000000`：`expanded`（`ExpandedContextWindowThreshold`）
 - 其他：`balanced`
 
-运行时优先使用 provider 返回的 `contextWindow`；缺省时按模型名回查 catalog；模型未知时使用 128k 兜底（`UnknownContextWindowFallback`，落 `compact`），因此不会因为缺少窗口元数据直接进入大档位。`balanced` 是 200k/400k 等常见强模型的稳定档，目标是保留绝大多数上下文与工具能力，同时仍保留硬预算，避免大模型场景下无界膨胀。`expanded` 允许在 1M+ 上下文模型自动进入，也可以由用户或模型显式选择；它代表完全放开的实验形态，允许更高不确定性。
+运行时优先使用 provider 返回的 `contextWindow`；缺省时按模型名回查 catalog；模型未知时使用 128k 兜底（`UnknownContextWindowFallback`，落 `compact`），因此不会因为缺少窗口元数据直接进入大档位。`balanced` 是 200k/400k 等常见强模型的稳定档，目标是保留绝大多数上下文与工具能力，同时仍保留硬预算，避免大模型场景下无界膨胀。`expanded` 允许在 1M+ 上下文模型自动进入，也可以由用户或模型显式选择；它扩大工作集，但不再把大物理窗口等同于无界成本。
+
+物理 `contextWindow` 只表示 provider 最多能接收多少；ContextOS 实际采用的工作集窗口是
+`min(physicalContextWindow, budget.maxInputWorkingSetTokens)`。因此显式选择 `compact` 时，即使模型声明
+1M 窗口，也会在 48k 档位触发压缩和降级，不会把所有历史工具结果累计带进每一次后续请求。
 
 用户或模型显式选择具体 profile 时，优先于自动判断；重新选择 `auto` 会恢复自动判断。
 
@@ -63,6 +68,7 @@ SoloStreamLoop turn start
   -> resolveRoleRuntime() 得到实际 provider/model/contextWindow
   -> model resolver refreshes run profile policy before provider request options
   -> prepareSoloRunPlanForTurn consumes the resolved policy
+  -> cap ContextOS working-set window independently from physical model window
   -> prune expired exact-tool leases and reuse stable planning snapshots when possible
   -> compute adaptive tool schema budget scale from recent planning telemetry
   -> apply profile defaults / auto-enabled non-plugin categories
@@ -81,7 +87,7 @@ Capability planner 在同一轮内会复用已解析的 enabled category 集合�
 
 具体工具 page-in 现在是带 TTL 的 lease，而不是永久预算覆盖。`enableToolNames()` 会把工具加入 exact-tool lease，成功调用会续期；每轮规划入口会清理连续多轮未使用的 exact-tool lease。分类级启用、审批、profile 自动分类和 workspace/browser 域切换仍按原有类别状态管理，不受 exact-tool lease TTL 影响。
 
-会话还会把最近几轮 turn planning telemetry 反馈给 ContextOS 的工具 schema 预算。连续多轮出现 schema 预算裁剪时，下一轮会降低 `toolSchemaBudgetScale`，只影响本轮可驻留工具的 schema 字符预算；模型物理上下文窗口、权限、分类启用和最终 `AgentRunPlan` 的其它决策仍每轮重新计算。压力消失后 scale 回到 `1`，避免长期惩罚偶发的大工具调用。
+会话还会把最近几轮 turn planning telemetry 反馈给 ContextOS 的工具 schema 预算。连续多轮出现 schema 预算裁剪时，下一轮会降低 `toolSchemaBudgetScale`，只影响本轮可驻留工具的 schema 字符预算；模型物理上下文窗口、profile 工作集上限、权限、分类启用和最终 `AgentRunPlan` 的其它决策仍每轮重新计算。压力消失后 scale 回到 `1`，避免长期惩罚偶发的大工具调用。
 
 主 Agent 本轮工具 schema 字符数在 `prepareSoloRunPlanForTurn` 阶段按工具名测一次，随后复用于 `LoopHistory` 的上下文 reserve、tool schema telemetry、`StreamTurn` 的 provider request compiler 和 Anthropic 工具前缀 cache breakpoint 判断。`building-prompt` 也复用同一阶段整理出的 prepared tool categories，只按最终 `allowedTools` 再过滤，不重新扫描 `listToolCategories('enabled'/'all')`；requestable/loadable 目录只保留分类和 hidden count，不压缩未驻留工具 description。子 Agent 路径由 `QueryLoop` 在每轮 query turn 前测一次，并把同一份 map 传给 `LoopHistory` 和 `QueryTurn`。这样避免同一 turn 在 planning、building-prompt、provider compile 三段重复调用 schema/目录估算接口；降级收窄工具集时仍按当前 allowed tools 从同一 map 求和。
 
@@ -102,7 +108,7 @@ Project 与 Browser 是互斥运行域：进入 browser site 后，browser 分�
 
 - `compact`：低于 192k 上下文的轻量档，保留常用能力并适度压缩。
 - `balanced`：192k-1M 上下文的稳定档，保留绝大多数内容但仍有硬预算。
-- `expanded`：1M+ 或显式实验档，完全放开预算并使用高级工具参数复杂度。
+- `expanded`：1M+ 或显式实验档，扩大到 192k 工作集并使用高级工具参数复杂度。
 
 `auto` 会在运行时按模型上下文窗口解析成具体档位，并应用该档位的内部默认值。
 
@@ -115,10 +121,10 @@ Project 与 Browser 是互斥运行域：进入 browser site 后，browser 分�
 
 核心定义集中在 `packages/agent/src/agent/RuntimeProfiles.ts` 的 `RunProfileDefinitions`
 （`@velaros-ai/agent` 住 **VelarOS-Platform 单仓**：`../VelarOS-Platform/packages/agent`；类型在
-`@velaros-ai/core/types` 的 `RunProfileDefinition`。旧的 `packages/core/src/constants/runProfiles.ts` 已不存在），
+`@velaros-ai/agent/protocol` 的 `RunProfileDefinition`。旧的 `packages/core/src/constants/runProfiles.ts` 已不存在），
 每个 profile 只分三层：
 
-- `budget`：工具 schema 字符数、工具数量软护栏和系统提示词长度上限。
+- `budget`：累计输入工作集、工具 schema 字符数、工具数量和系统提示词长度上限。
 - `defaults`：运行策略（thinkingDepth）、工具表面 profile、模型请求策略默认值。
 - `automaticToolCategories`：运行时自动启用的非插件工具类别。
 
@@ -140,8 +146,9 @@ Project 与 Browser 是互斥运行域：进入 browser site 后，browser 分�
 每轮 `turn-context` 增加 `runProfileTelemetry`：
 
 - `profile` / `reason`
-- `contextWindow`
-- `maxToolCount` / `maxToolSchemaChars` / `maxSystemPromptChars`
+- `contextWindow`（本轮有界工作集窗口）/ `physicalContextWindow`
+- `maxInputWorkingSetTokens` / `maxToolCount` / `maxSystemPromptChars`
+- 工具 schema 的实际字符数与节省量在独立 `toolSchemaTelemetry` 中记录
 - `baseAllowedToolCount` / `exposedToolCount`
 - `droppedToolCount` / `droppedTools`
 - `systemPromptChars`

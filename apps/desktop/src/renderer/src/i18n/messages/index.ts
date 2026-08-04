@@ -1,4 +1,4 @@
-import type { AppLocale } from '@velaros-ai/core/types'
+import type { AppLocale } from '@velaros-ai/agent/protocol'
 
 import { enUSMessages } from './en-US'
 import { zhCNMessages } from './zh-CN'

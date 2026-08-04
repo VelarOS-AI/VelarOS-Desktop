@@ -180,44 +180,52 @@ class CommandHelper {
   public terminateForegroundProcess(
     pid: number | undefined,
     signal: NodeJS.Signals = 'SIGTERM'
-  ): void {
-    if (!pid) return
+  ): boolean {
+    if (!pid) return false
 
     const treeKillSpec = platformCompatibility.getProcessTreeKillCommandSpec(pid, signal)
     if (treeKillSpec) {
       try {
         execFileSync(treeKillSpec.file, treeKillSpec.args, { stdio: 'ignore' })
-        return
+        return true
       } catch (error) {
-        log.debug('终止 Windows 前台进程树失败，回退到进程 pid', {
-          pid,
-          signal,
-          error,
-        })
+        if (!platformCompatibility.isProcessMissingError(error)) {
+          log.debug('终止 Windows 前台进程树失败，回退到进程 pid', {
+            pid,
+            signal,
+            error,
+          })
+        }
       }
     }
 
     const killPid = platformCompatibility.getProcessKillPid(pid)
     try {
       process.kill(killPid, signal)
-      return
+      return true
     } catch (error) {
-      log.debug('终止前台进程组失败，回退到进程 pid', {
-        pid,
-        killPid,
-        signal,
-        error,
-      })
+      if (!platformCompatibility.isProcessMissingError(error)) {
+        log.debug('终止前台进程组失败，回退到进程 pid', {
+          pid,
+          killPid,
+          signal,
+          error,
+        })
+      }
       // Fall back to the shell process if the process group is already gone.
     }
 
-    if (killPid === pid) return
+    if (killPid === pid) return false
 
     try {
       process.kill(pid, signal)
+      return true
     } catch (error) {
-      log.debug('按 pid 终止前台进程失败', { pid, signal, error })
+      if (!platformCompatibility.isProcessMissingError(error)) {
+        log.debug('按 pid 终止前台进程失败', { pid, signal, error })
+      }
       // Process may have exited between timeout scheduling and delivery.
+      return false
     }
   }
 
@@ -226,12 +234,18 @@ class CommandHelper {
     if (!this.shouldDetachForegroundProcess()) return
     if (!shouldReapForegroundProcessGroupAfterExit(command)) return
 
-    this.terminateForegroundProcess(pid, 'SIGTERM')
+    // The shell is already closed here. Only its detached process group can
+    // still own descendants; falling back to the now-dead pid risks signalling
+    // an unrelated process if the pid gets reused.
+    const groupPid = platformCompatibility.getProcessKillPid(pid)
+    if (groupPid === pid) return
+    if (!this.trySignalExitedProcessGroup(groupPid, pid, 'SIGTERM')) return
+
     const timers = new TimerScope({ name: 'CommandHelper.reapForegroundProcessGroupAfterExit' })
     timers.after(
       this.getForceKillDelayMs(),
       () => {
-        this.terminateForegroundProcess(pid, 'SIGKILL')
+        this.trySignalExitedProcessGroup(groupPid, pid, 'SIGKILL')
         timers.dispose()
       },
       {
@@ -239,6 +253,27 @@ class CommandHelper {
         unref: true,
       }
     )
+  }
+
+  private trySignalExitedProcessGroup(
+    groupPid: number,
+    sourcePid: number,
+    signal: NodeJS.Signals
+  ): boolean {
+    try {
+      process.kill(groupPid, signal)
+      return true
+    } catch (error) {
+      if (!platformCompatibility.isProcessMissingError(error)) {
+        log.debug('回收已退出命令的残留进程组失败', {
+          sourcePid,
+          groupPid,
+          signal,
+          error,
+        })
+      }
+      return false
+    }
   }
 
   /** 生成后台启动包装命令。 */

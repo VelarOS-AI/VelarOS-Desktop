@@ -51,16 +51,16 @@ AI 应用提供可复用的执行、能力、记忆、权限、上下文、状�
 
 ```bash
 velaros help
-velaros workspace help
-velaros system tools list
-velaros browser tools list
-velaros office tools list
-velaros memory tools list
 velaros agent manifest --json
 velaros agent status --workspace-root . --json
+velaros serve --project-root /path/to/project
+velaros serve status --json
+velaros serve control
 ```
 
-各工具包也保留自己的包级 CLI，例如 `velaros-system`、`velaros-browser`、`velaros-office` 和 `velaros-memory`。Agent 观测能力通过 `velaros agent ...` 使用；旧的 Agent / dev-workbench 脚本入口不再保留。
+`agent` 只读取 `.velaros/agent-runs` 任务制品；`serve` 启动或管理可选的独立无界面 Host。
+Project、System、Browser、Office 与 Memory 的模型工具不复制成 CLI 命名空间。Desktop 仅在开发
+流程中依赖 CLI，不把它打入正式应用运行时；旧的 Agent / dev-workbench 脚本入口不再保留。
 
 ## WebStorm Tailwind 进程风暴
 

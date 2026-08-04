@@ -1,13 +1,13 @@
 import { type ChatStreamLogEntry, chatStreamProtocol } from '@velaros-ai/agent/chat-stream'
-import { isFalse, isPresent } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
 import type {
   AppLocale,
   ChatPromptFeatureId,
   ChatStreamEvent,
   SerializedMessage,
   StreamStatePayload,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
+import { isFalse, isPresent } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 
 import { formatChatErrorMessage } from '../../state/session/chatSessionState'
 import {

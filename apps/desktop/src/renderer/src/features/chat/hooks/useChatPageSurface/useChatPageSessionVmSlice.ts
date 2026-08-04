@@ -8,12 +8,12 @@
  */
 
 import { useEffect, useMemo } from 'react'
-import { isEmpty, optionalWhenLazy, toNullable } from '@velaros-ai/core'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
   ChatPromptFeatureId,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
+import { isEmpty, optionalWhenLazy, toNullable } from '@velaros-ai/core'
 import type { ChatInputSkillDetailHandler } from '@velaros-ai/ui/conversation/composer'
 
 import { useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'

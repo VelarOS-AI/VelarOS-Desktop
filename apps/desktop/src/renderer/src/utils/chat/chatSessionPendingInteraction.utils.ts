@@ -1,4 +1,4 @@
-import type { ExecutionPendingInteractionSnapshot } from '@velaros-ai/core/types'
+import type { ExecutionPendingInteractionSnapshot } from '@velaros-ai/agent/protocol'
 
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 

@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 
+import type { AppLocale } from '@velaros-ai/agent/protocol'
 import { isEmpty, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { AppLocale } from '@velaros-ai/core/types'
 import type { AgentModelResolver } from '@velaros-ai/model'
 import {
   isProjectRootSource,

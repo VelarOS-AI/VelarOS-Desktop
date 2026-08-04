@@ -156,7 +156,7 @@ kernel wire 面当初立快照锁就是这个理由，agent 面同理。
    | `agent/SoloLoop.ts` | `model` | turn-start `beginModelSpan`，回合收敛挂 usage（D5：`tokensIn` 来自 `turnResult`，挂**确定 turn**，无 null turn） |
    | `tools/Executor.ts`（执行三件套） | `tool` | `runOne` 开工经注入的 `toolSpanOpener` 开 span，唯一终结点 `finalizeResult` 收敛（status/errorCode 从结果派生，收敛后置空 handle 防双闭） |
 
-   缺省 no-op：端口缺席时 SoloLoop/ToolExecutor 不产任何 span，现有行为逐字节不变（web 桥 `KernelExecutionFacade` /
+   缺省 no-op：端口缺席时 SoloLoop/ToolExecutor 不产任何 span，现有行为逐字节不变（web 桥 `ToolContractExecutionFacade` /
    子 Agent `QueryLoop` 不装工厂 = 零观测零付费）。
 
 3. **C2 修法（D5）**：span 模型下 usage 挂在 SoloLoop 每轮**确定的 turn 的 model span** 上（`beginModelSpan` 在

@@ -20,13 +20,13 @@ import {
   FolderOpenIcon,
   PuzzlePieceIcon,
 } from '@phosphor-icons/react'
+import type { ChatPromptFeatureId } from '@velaros-ai/agent/protocol'
+import type { ReasoningLevel } from '@velaros-ai/agent/protocol'
+import { normalizePromptFeatures } from '@velaros-ai/agent/protocol'
+import { ReasoningLevelValues } from '@velaros-ai/agent/protocol'
 import { isBlank, isEmpty, isPresent, last, Log } from '@velaros-ai/core'
-import { normalizePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
-import { ReasoningLevelValues } from '@velaros-ai/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import type { ChatPromptFeatureId } from '@velaros-ai/core/types'
-import type { ReasoningLevel } from '@velaros-ai/core/types'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 import { StyleUtils } from '@velaros-ai/ui'
 import type { ChatComposerModelSelectorControl } from '@velaros-ai/ui/conversation/composer'

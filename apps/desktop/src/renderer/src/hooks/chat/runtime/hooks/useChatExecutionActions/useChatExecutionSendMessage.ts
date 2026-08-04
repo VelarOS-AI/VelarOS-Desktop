@@ -1,15 +1,14 @@
+import type { AppLocale, ChatSendContextView } from '@velaros-ai/agent/protocol'
 import {
   first,
   isBlank,
   isEmpty,
-  isNonBlankString,
   isNumber,
   isPresent,
   optionalWhen,
   optionalWhenLazy,
   toNullable,
 } from '@velaros-ai/core'
-import type { AppLocale, ChatSendContextView } from '@velaros-ai/core/types'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
@@ -66,6 +65,8 @@ import {
   genRunId,
   getActiveSession,
   makeTextBlock,
+  resolveLatestMessageRunScope,
+  resolveNewUserMessageConversationKind,
   serializeMessages,
 } from '../../../state/session/chatSessionState'
 import {
@@ -84,6 +85,7 @@ function createUserMessage(
   return {
     id,
     role: 'user',
+    conversationKind: resolveNewUserMessageConversationKind(!!submission.isGuidance),
     runId: scope.runId,
     turnId: scope.turnId,
     blocks: isBlank(normalizedText) ? [] : [makeTextBlock(normalizedText)],
@@ -102,17 +104,6 @@ function createRunScope(runId = genRunId()): Pick<ChatMessage, 'runId' | 'turnId
   return {
     runId,
     turnId: runId,
-  }
-}
-
-function resolveLatestRunScope(session: ChatSession): Pick<ChatMessage, 'runId' | 'turnId'> {
-  const latest = [...session.messages]
-    .reverse()
-    .find((message) => isNonBlankString(message.runId) && isNonBlankString(message.turnId))
-
-  return {
-    runId: latest?.runId,
-    turnId: latest?.turnId,
   }
 }
 
@@ -260,7 +251,7 @@ export function useChatExecutionSendMessage({
             submission,
             normalizedText,
             'sent',
-            resolveLatestRunScope(sessionForStreamingChecks)
+            resolveLatestMessageRunScope(sessionForStreamingChecks.messages)
           )
           const [serializedGuidance] = serializeMessages([message])
           if (!serializedGuidance) return
@@ -296,7 +287,8 @@ export function useChatExecutionSendMessage({
         const userMessage: ChatMessage = {
           id: genId(),
           role: 'user',
-          ...resolveLatestRunScope(sessionForStreamingChecks),
+          conversationKind: 'interaction-reply',
+          ...resolveLatestMessageRunScope(sessionForStreamingChecks.messages),
           blocks: [makeTextBlock(normalizedText)],
           timestamp: Date.now(),
         }

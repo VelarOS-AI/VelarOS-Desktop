@@ -1,9 +1,9 @@
 import { resolveRunProfilePolicyForRuntime } from '@velaros-ai/agent'
-import type { RunProfileRuntimePolicy } from '@velaros-ai/core/types'
 import {
   resolveChatSendRequestOptions,
   type ResolvedChatSendRequestOptions as KernelResolvedChatSendRequestOptions,
-} from '@velaros-ai/core/utils/resolveChatSendRequest'
+} from '@velaros-ai/agent'
+import type { RunProfileRuntimePolicy } from '@velaros-ai/agent/protocol'
 
 import type { ChatConfig, ChatSendRequest, SystemConfig } from '@velaros/ipc'
 

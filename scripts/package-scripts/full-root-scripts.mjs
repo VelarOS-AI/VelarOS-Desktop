@@ -10,7 +10,9 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['dev:startup-profile', 'node scripts/dev/devStartupProfile.mjs'],
   ['dev:sourcemap', 'node scripts/dev/devFast.mjs --sourcemap'],
   ['dev:vite-main', 'node scripts/dev/devFast.mjs --vite-main'],
+  ['link:local', 'node scripts/dev/link-local-packages.mjs'],
   ['build', 'bun run check && electron-vite build'],
+  ['build:incremental', 'node scripts/build/buildIncremental.mjs'],
   ['build:icon', 'node scripts/build/generateAppIcon.mjs'],
   ['build:packages', 'node scripts/build/buildPackageTopology.mjs'],
   [
@@ -31,6 +33,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ],
   ['package:bundle', 'node scripts/build/packageDistributionBundle.mjs'],
   ['release:mac', 'bun run scripts:run package:mac && bun run scripts:run package:bundle'],
+  ['release', 'node scripts/package-scripts/run.mjs release:one-click'],
   ['release:candidates', 'node scripts/publishing/publishReleaseCandidates.mjs'],
   ['release:one-click', 'node scripts/publishing/dispatchReleaseCandidates.mjs'],
   ['plugins:build', 'node scripts/build/buildResourcePlugins.mjs'],
@@ -40,18 +43,17 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['scripts:help', 'node scripts/package-scripts/help.mjs'],
   ['scripts:run', 'node scripts/package-scripts/run.mjs'],
   ['agent-lab', 'bun dev/agent-lab/cli.ts'],
+  ['test', 'node scripts/checks/runMaintained.mjs'],
   ['analyze:tools', 'bun --conditions=source scripts/tools/analyzeToolUsage.mjs'],
   ['session-ledger-lab', 'bun --conditions=source tools/session-ledger-lab/run.mjs'],
   ['hooks', 'node scripts/tools/velar-hooks.mjs'],
   [
-    // check:schemas 已整链退役(2026-07-24 B2):防线①③随 browser 簇归 VelarOS-Capabilities 仓
-    // scripts/check-schemas.mjs,①sys/②IR/④协议快照已随 kernel 簇归 VelarOS-Kernel(K2)；
-    // 组件目录及其 API/文档门已随 UI 簇归 VelarOS-UI。
+    // 平台 schema、协议快照与 UI 契约门由 VelarOS-Platform 各 owner 包自持。
     'check',
-    'node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:agent-lab && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:agent-mods && node scripts/package-scripts/run.mjs check:kernel-assembly && node scripts/package-scripts/run.mjs check:mod-installer && node scripts/package-scripts/run.mjs check:settings-registry && node scripts/package-scripts/run.mjs check:tool-identities && node scripts/package-scripts/run.mjs check:shell-contributions && node scripts/package-scripts/run.mjs check:shell-renderers && node scripts/package-scripts/run.mjs check:shell-slots-broker && node scripts/package-scripts/run.mjs check:hook-deps && node scripts/package-scripts/run.mjs check:dead-exports && bun run lint && bun run typecheck',
+    'node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:script-contract && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:agent-lab && node scripts/package-scripts/run.mjs check:renderer-agent && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:agent-mods && node scripts/package-scripts/run.mjs check:kernel-assembly && node scripts/package-scripts/run.mjs check:mod-installer && node scripts/package-scripts/run.mjs check:settings-registry && node scripts/package-scripts/run.mjs check:tool-identities && node scripts/package-scripts/run.mjs check:shell-contributions && node scripts/package-scripts/run.mjs check:shell-renderers && node scripts/package-scripts/run.mjs check:shell-slots-broker && node scripts/package-scripts/run.mjs check:hook-deps && node scripts/package-scripts/run.mjs check:dead-exports && bun run lint && bun run typecheck',
   ],
   [
-    // workspace preflight 与组件目录门分别由 VelarOS-Kernel / VelarOS-UI 自持。
+    // Project preflight 与 UI 组件目录门由 VelarOS-Platform 各 owner 包自持。
     'release:1.0',
     'bun run typecheck && node scripts/package-scripts/run.mjs check:architecture:changed --no-baseline && git diff --check',
   ],
@@ -94,12 +96,11 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
     'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard baseline update',
   ],
   ['check:scripts', 'node scripts/checks/scriptPurposeComments.mjs'],
+  ['check:script-contract', 'node scripts/checks/rootPackageScriptContract.mjs'],
   ['check:migrations', 'node scripts/checks/migrations.mjs'],
-  [
-    'check:sibling-sources',
-    'node scripts/checks/noSiblingSourceDependencies.mjs',
-  ],
+  ['check:sibling-sources', 'node scripts/checks/noSiblingSourceDependencies.mjs'],
   ['check:agent-lab', 'bun scripts/agent-lab/check.mjs'],
+  ['check:renderer-agent', 'node scripts/checks/rendererAgentBoundary.mjs'],
   ['check:renderer-model', 'node scripts/checks/rendererModelBoundary.mjs'],
   // 构造级探针：Desktop AgentModRuntime 两级注册机接线 + mod 门面四态(零 Electron/IO 全注入)，bun 直驱 TS。
   ['check:agent-mods', 'bun scripts/checks/agentModWiring.mjs'],
@@ -109,7 +110,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['check:mod-installer', 'bun scripts/checks/modInstaller.mjs'],
   // 构造级探针：设置页 mod 化四契约(注册表收集/声明物化/per-mod 分片存储/宽容解析)，零 Electron。
   ['check:settings-registry', 'bun scripts/checks/settingsRegistryWiring.mjs'],
-  // 构造级探针：工具 identity clean break（历史占位 / 权限复核 / 自定义 Agent / main bundle）。
+  // 构造级探针：canonical 工具 identity / 自定义 Agent 配置 / main bundle。
   ['check:tool-identities', 'bun scripts/checks/toolIdentityWiring.mjs'],
   // 构造级探针：壳 UI 三轴贡献(注册表收集/条件求值/意图路由/builtin 狗粮等价/mod 物化)，零 React。
   ['check:shell-contributions', 'bun scripts/checks/shellContributionWiring.mjs'],
@@ -124,10 +125,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['check:dead-exports', 'bun scripts/checks/deadExports.mjs'],
   ['check:dead-exports:update', 'bun scripts/checks/deadExports.mjs --update'],
   // Memory 产品探针由其所属仓自持；跨仓验证必须显式提供仓库路径，不进入 Desktop 默认门禁。
-  [
-    'check:integration:memory',
-    'node scripts/integration/runMemoryRepositoryCheck.mjs',
-  ],
+  ['check:integration:memory', 'node scripts/integration/runMemoryRepositoryCheck.mjs'],
   // --quiet：只收 error。唯一的 warn 级规则 react-hooks/exhaustive-deps 走 check:hook-deps 棘轮，
   // 该探针同时守着「不许再出现别的未登记 warn 规则」，避免 --quiet 把新规则静默吞掉。
   ['lint', 'eslint . --quiet'],
@@ -146,6 +144,27 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['format', 'prettier --write .'],
 ])
 
+// package.json 只暴露日常入口；低频命令统一经 scripts:run 调用。
+// 这份集合与上方命令表共同构成根脚本的唯一契约来源。
+const ROOT_PACKAGE_DIRECT_SCRIPT_NAMES = new Set([
+  'scripts:help',
+  'scripts:run',
+  'agent-lab',
+  'test',
+  'postinstall',
+  'prepare',
+  'dev',
+  'link:local',
+  'build',
+  'build:incremental',
+  'release',
+  'check',
+  'check:agent-lab',
+  'lint',
+  'typecheck',
+  'format',
+])
+
 function getFullRootScriptEntries() {
   return [...FULL_ROOT_SCRIPT_COMMANDS.entries()]
 }
@@ -154,4 +173,9 @@ function getFullRootScriptCommand(scriptName) {
   return FULL_ROOT_SCRIPT_COMMANDS.get(scriptName) ?? null
 }
 
-export { FULL_ROOT_SCRIPT_COMMANDS, getFullRootScriptCommand, getFullRootScriptEntries }
+export {
+  FULL_ROOT_SCRIPT_COMMANDS,
+  ROOT_PACKAGE_DIRECT_SCRIPT_NAMES,
+  getFullRootScriptCommand,
+  getFullRootScriptEntries,
+}

@@ -19,20 +19,14 @@ import {
   type SessionEntryDraft,
 } from '@velaros-ai/agent'
 import type { SessionEntry } from '@velaros-ai/agent/protocol'
-import {
-  branchTimelineKey,
-  DEFAULT_ACTIVE_BRANCH_ID,
-  isArray,
-  isNonBlankString,
-  Log,
-  toNullable,
-} from '@velaros-ai/core'
+import { branchTimelineKey, DEFAULT_ACTIVE_BRANCH_ID } from '@velaros-ai/agent/protocol'
+import { isArray, isNonBlankString, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 import type { SessionLedgerReadMode } from '@velaros/ipc'
 import { type ChatSessionStateSaveSnapshot,isChatPersistedMessageEnvelope } from '@velaros/ipc'
 
-import { chatSaveSnapshotToProjectionSource } from './ChatLedgerMirror'
+import { terminalChatSnapshotProjectionSource } from './ChatLedgerMirror'
 import { projectChatSessionToLedgerDrafts } from './chatSessionLedgerProjection'
 
 /** 一次账本只读读取结果：文件是否存在 + 全量 entry（追加序）+ 是否检出半截尾行。 */
@@ -306,7 +300,7 @@ function compareLedgerAgainstSnapshot(
   const ledgerDrafts = ledgerEntries.filter(isSnapshotComparableEntry).map(stripEngineFields)
 
   // 现存快照直投 draft（同一投影权威）。projectChatSessionToLedgerDrafts 不产压缩 draft。
-  const source = chatSaveSnapshotToProjectionSource(sessionId, snapshot)
+  const source = terminalChatSnapshotProjectionSource(sessionId, snapshot)
   const snapshotDrafts = projectChatSessionToLedgerDrafts(source).drafts
 
   const need = snapshotDrafts.length

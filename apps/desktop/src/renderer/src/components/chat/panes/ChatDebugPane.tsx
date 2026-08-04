@@ -5,7 +5,7 @@ import type {
   ChatContextRetrievalIndexDiagnostics,
   ChatSessionContextView,
   StreamExecutionGraphPayload,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
 import type { ReactElement } from 'react'
 
 import { ChatDebugPanel } from '@components/debug'

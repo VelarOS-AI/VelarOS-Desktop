@@ -45,7 +45,6 @@ export const DefaultSystemConfig: SystemConfig = {
   sessionLedgerRead: 'verify',
   teamModelMatrix: createDefaultTeamModelMatrix(),
   disabledToolNames: [],
-  toolPermissionReviewRequired: false,
   prompt: { segmentOverrides: [] },
   providerRuntimeConfigs: createDesktopDefaultProviderRuntimeConfigs(),
   openRouter: { useFreeModelsForDebug: false },

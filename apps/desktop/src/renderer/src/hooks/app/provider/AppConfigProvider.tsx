@@ -129,10 +129,8 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
     },
     tools: {
       disabledToolNames: runtimeConfig.disabledToolNames,
-      permissionReviewRequired: runtimeConfig.toolPermissionReviewRequired,
       isEnabled: appConfigActions.isToolEnabled,
       setEnabled: appConfigActions.setToolEnabled,
-      confirmPermissionReview: appConfigActions.confirmToolPermissionReview,
     },
     browser: {
       config: browserConfig,

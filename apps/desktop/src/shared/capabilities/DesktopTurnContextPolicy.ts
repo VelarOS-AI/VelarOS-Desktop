@@ -1,4 +1,4 @@
-import type { TurnContextSourceId } from '@velaros-ai/core/types'
+import type { TurnContextSourceId } from '@velaros-ai/agent/protocol'
 
 import {
   buildProjectSpaceRecord,

@@ -1,14 +1,14 @@
 import { useCallback } from 'react'
-import type { BrowserElementSelection, BrowserElementSelectionStep } from '@velaros-ai/browser/core/contracts'
-import { isBlank, isEmpty, optionalWhenLazy, toNullable, toOptional, truncate } from '@velaros-ai/core'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
   AppLocale,
   ChatPromptFeatureId,
   RunProfileSelectionId,
-} from '@velaros-ai/core/types'
-import type { ReasoningLevel } from '@velaros-ai/core/types/team'
+} from '@velaros-ai/agent/protocol'
+import type { ReasoningLevel } from '@velaros-ai/agent/protocol'
+import type { BrowserElementSelection, BrowserElementSelectionStep } from '@velaros-ai/browser/core/contracts'
+import { isBlank, isEmpty, optionalWhenLazy, toNullable, toOptional, truncate } from '@velaros-ai/core'
 
 import type { AgentEngineTurnOverrides } from '@velaros/ipc'
 

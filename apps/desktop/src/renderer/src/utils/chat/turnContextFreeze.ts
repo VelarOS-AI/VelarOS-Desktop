@@ -1,10 +1,11 @@
-import { isEmpty, isPresent } from '@velaros-ai/core'
+import { renderTurnContextBlock } from '@velaros-ai/agent/chat'
 import type {
   ChatMessageTurnContext,
   ContextDeltaReceipt,
   TurnContextSourceId,
-} from '@velaros-ai/core/types'
-import { renderTurnContextBlock } from '@velaros-ai/core/utils/TurnContextFormat'
+} from '@velaros-ai/agent/protocol'
+import { isConversationTurnInputMessage } from '@velaros-ai/agent/protocol'
+import { isEmpty, isPresent } from '@velaros-ai/core'
 
 import type { TurnContextPeekSnapshot } from '@velaros/ipc'
 
@@ -120,7 +121,8 @@ export function applyTurnContextFreezeToMessage(
 function findLastReceipt(history: readonly ChatMessage[]): Nullable<ContextDeltaReceipt> {
   for (let index = history.length - 1; index >= 0; index -= 1) {
     const message = history[index]
-    if (message?.role === 'user' && message.turnContext?.receipt) return message.turnContext.receipt
+    if (message && isConversationTurnInputMessage(message) && message.turnContext?.receipt)
+      return message.turnContext.receipt
   }
   return null
 }
@@ -148,7 +150,7 @@ function countUserTurnsSinceCarrier(
   for (let index = history.length - 1; index >= 0; index -= 1) {
     const message = history[index]
     if (message?.id === carrierMessageId) return count
-    if (message?.role === 'user') count += 1
+    if (message && isConversationTurnInputMessage(message)) count += 1
   }
   return TurnContextAnchorHeartbeatUserTurns
 }

@@ -4,46 +4,20 @@
 > VelarOS Kernel 是这条路线的共同系统根基。
 > 产品定位见 [product.md](./product.md)，工程组织规则见 [engineering.md](./engineering.md)。
 >
-> **2026-07-23 重生架构修订**：三轮 kernel 架构评审后，本文"长期优先级"中的 headless runtime、
-> 多产品共享同一内核实例已**提为主线**；内核边界的裁决权移交 [kernel-contract.md](./kernel-contract.md)
-> （四环分层 / module ABI / 冻结与处决清单），仓库拆分节奏与并行工作流见
+> 内核边界以 [kernel-contract.md](./kernel-contract.md) 为准，仓库与包拓扑见
 > [ecosystem-repo-topology.md](./ecosystem-repo-topology.md)，贡献点模型见
-> [mod-architecture-blueprint.md](./mod-architecture-blueprint.md)。本文继续管**纵向阶段目标**
-> （Durable Execution / Capability Registry / Policy Engine / Kernel API / Memory / Planner /
-> Observability 的内容定义），阶段排序以拓扑文档的工作流为准。
+> [mod-architecture-blueprint.md](./mod-architecture-blueprint.md)。本文只定义 Durable Execution、
+> Capability Registry、Policy Engine、Kernel API、Memory、Planner 和 Observability 的纵向目标。
 >
-> **2026-07-29 进程拓扑判决（最新，覆盖 07-25 的进程口径）**：Kernel 是**库优先、进程可选**——
-> `new Kernel()` 进程内装载是默认，共享靠 **`velaros serve` 部署模式**而非 daemon 形态。
-> 下文（含 07-25 横幅与各 Phase）凡出现「独立共享 Kernel Service / Local RPC 是默认绑定」，
-> 除非明确指 serve 部署模式，一律读作**进程内 Kernel 库**；Phase 内容定义与阶段目标本身**不变**。
-> 另三条同批判决：**Agent 平台是唯一主干**（无绕过主干的注入路）、**扩展机制收敛为单一 mod 轴**、
-> **仓库终局四个**（现存多仓是过渡态）；`@velaros-ai/core` 升格为 **Kernel 库本体**，领域语义逐出 core。
->
-> **同批记忆后端判决**：下文「当前基础」章节的「记忆检索以 SQLite + LanceDB 为底座」已被
-> [§15.7](./kernel-contract.md#157-记忆后端-mod-化2026-07-29) 取代——向量层降位为**可选派生索引 mod**
-> `memory-vector`，默认后端 = `memory-files`（bundled 恒装、权威层），`memory-tree` 是**未来档**。
-> 凡本文出现「LanceDB / 向量层是记忆地基」「记忆库本体 = 记忆树引擎」字样，一律按 §15.7 重读。
->
-> **2026-07-30 实况**：平台侧七仓已并入 **VelarOS-Platform 单仓**并归档；文中 `packages/<name>` 一律
-> 指 `../VelarOS-Platform/packages/**`，旧包名对照见
-> [ecosystem-repo-topology.md §2](./ecosystem-repo-topology.md)。
-> 裁决全文与被取代表述清单见 [kernel-contract.md §15](./kernel-contract.md#15-进程拓扑判决2026-07-29)。
-
-> **2026-07-25 微内核终裁（覆盖旧路线口径；其进程形态口径已被 §15 取代）**：Kernel 是独立共享服务，Ring 0 只包含 module
-> host/lifecycle、protocol/RPC、generic session/run identity、capability registry、permission
-> broker、event stream、namespaced state 与 opaque `ScopeRef` / `ResourceRef`。Agent、Model、
-> Workspace、Computer、System、Office、Browser、Memory 全是可注入模块；Desktop / Workbench
-> 只是产品装配者。下文历史 Phase 中把 Agent execution、Memory 或 Planner 写成“内核能力”的地方，
-> 统一解释为**运行在 Kernel Service 上的官方能力模块**，不再解释为 Ring 0。
->
-> 当前实施是分阶段兼容迁移：先建立 protocol v2、Kernel SDK/Host，再逐域翻转硬依赖、建立产品
-> composition root，最后删除旧直连。除非旧 import 与全局 registry 已被机械门清零，不能声称
-> 对应模块拆分完成。
+> 当前基线：Kernel 库优先，`velaros serve` 为可选部署组合；Agent 是唯一执行主干；
+> 扩展统一走 mod 轴；Core 只保留纯 primitives；Kernel 单包提供
+> contracts/runtime/client/serve。平台源码位于 `../VelarOS-Platform/packages/**`。
+> 记忆默认后端是 `memory-files`，向量索引是可选派生 mod。
 
 ## 演进目标
 
 VelarOS 的最终目标不是停在一款桌面应用，也不是只交付一个开发框架，而是成为属于个人的 AI
-操作系统与完整 AI 应用生态。VelarOS Kernel 是生态中可被不同 AI 产品共享的模块微内核服务，
+操作系统与完整 AI 应用生态。VelarOS Kernel 是生态中可被不同 AI 产品共享的模块内核库，
 负责提供共同的模块生命周期、能力目录、权限、事件、状态命名空间和 API 根基。Agent 执行、模型、
 工作区、记忆等由独立模块提供。
 

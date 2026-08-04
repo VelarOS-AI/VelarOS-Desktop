@@ -1,7 +1,7 @@
-/** Desktop-owned product contracts extracted from Kernel Core 0.3. */
+/** Desktop Hook 产品契约。 */
 
-import type { ChatPromptFeatureId } from '@velaros-ai/core/types'
-import type { RunProfileSelectionId } from '@velaros-ai/core/types'
+import type { ChatPromptFeatureId } from '@velaros-ai/agent/protocol'
+import type { RunProfileSelectionId } from '@velaros-ai/agent/protocol'
 import type { ChatProviderId, ReasoningLevel } from '@velaros-ai/model/contracts'
 
 import type { AgentEngineId } from './desktopAgentEngineContracts'

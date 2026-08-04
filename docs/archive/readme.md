@@ -65,7 +65,5 @@
 
 ## 阅读历史档的一条纪律
 
-**历史档里的路径与包名不修实。** `docs/archive/**` 与四个目录级历史材料（superpowers/plans、
-superpowers/specs、maintenance、refactor）里出现的 `../VelarOS-Kernel/...`、`@velaros-ai/agent-runtime`
-一类写法是**当时的事实**，改掉等于伪造历史。读它们时按
-[ecosystem-repo-topology.md §2 旧名对照表](../ecosystem-repo-topology.md) 换算即可。
+历史材料不参与当前架构、包入口或兼容性判断。发现与现行代码冲突的内容直接删除；当前边界只以
+[ecosystem-repo-topology.md](../ecosystem-repo-topology.md) 和各 owner 文档为准。

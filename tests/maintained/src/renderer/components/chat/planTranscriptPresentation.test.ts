@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import type { ChatMessage, ToolCallBlock } from '@velaros-ai/core/types'
+import type { ChatMessage, ToolCallBlock } from '@velaros-ai/agent/protocol'
 import {
   getVisibleMessageBlocks,
   getLatestPlanToolCallId,

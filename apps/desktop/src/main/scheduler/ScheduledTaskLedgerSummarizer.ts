@@ -1,5 +1,5 @@
+import { resolveThinkingDepth } from '@velaros-ai/agent/protocol'
 import { isBlank, Log, toOptional } from '@velaros-ai/core'
-import { resolveThinkingDepth } from '@velaros-ai/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import {

@@ -1,5 +1,6 @@
 import { useCallback, useRef } from 'react'
 
+import { loadChatSessionPayloadSnapshot } from '@hooks/chat/runtime/ipc/chatWorkspaceIpcEffects'
 import { getChatState, setChatState } from '@hooks/chat/runtime/models/chatStore'
 
 import {
@@ -21,8 +22,6 @@ export function useEnsureSessionWorkspacePayloadsHydrated(): (sessionId: string)
     if (!session || !sessionNeedsWorkspacePayloadHydration(session)) return
 
     const hydrationPromise = (async () => {
-      const { loadChatSessionPayloadSnapshot } =
-        await import('@hooks/chat/runtime/ipc/chatWorkspaceIpcEffects')
       const snapshot = await loadChatSessionPayloadSnapshot(sessionId)
 
       setChatState((prev) => ({

@@ -1,5 +1,5 @@
+import type { AppLocale } from '@velaros-ai/agent/protocol'
 import { isEmpty, isObject,isString } from '@velaros-ai/core'
-import type { AppLocale } from '@velaros-ai/core/types'
 
 import { type MessageKey,messages } from '../messages'
 

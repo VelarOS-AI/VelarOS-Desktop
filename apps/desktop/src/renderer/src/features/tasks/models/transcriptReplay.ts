@@ -5,8 +5,8 @@
  * （ChatTranscript / MessageBubble / AssistantMessageSegments / MessageToolActivity）消费的
  * {@link ChatMessage} 形态，从而复用聊天回放而不重建渲染器。全部纯函数，便于单测。
  */
+import type { ChatMessage, ContentBlock } from '@velaros-ai/agent/protocol'
 import { isBlank, isEmpty, isPresent, isString, optionalWhen } from '@velaros-ai/core'
-import type { ChatMessage, ContentBlock } from '@velaros-ai/core/types'
 
 import { type ScheduledTaskRunTranscript } from '@velaros/ipc'
 
@@ -34,6 +34,7 @@ export function transcriptToReplayMessages(
   const userMessage: ChatMessage = {
     id: `${runId}:coordinator`,
     role: 'user',
+    conversationKind: 'turn-input',
     blocks: [{ type: 'text', text: transcript.prompt }],
     timestamp: transcript.startedAt,
   }

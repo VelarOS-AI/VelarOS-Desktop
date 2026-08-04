@@ -1,11 +1,12 @@
 import { readStringScalar } from '@utils'
-import { isBlank, isEmpty,isPresent, optionalWhen, truncate } from '@velaros-ai/core'
 import type {
   AppLocale,
   ChatAttachmentMeta,
   SerializedImageAttachment,
   SerializedMessage,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
+import { isConversationTurnInputMessage } from '@velaros-ai/agent/protocol'
+import { isBlank, isEmpty,isPresent, optionalWhen, truncate } from '@velaros-ai/core'
 
 import type {
   ChatComposerSubmission,
@@ -19,7 +20,7 @@ import {
 } from './chatVirtualPasteReferences'
 
 export function getChatMessageComposerDraftText(message: ChatMessage | undefined): string {
-  if (!message || message.role !== 'user') return ''
+  if (!message || !isConversationTurnInputMessage(message)) return ''
 
   const textBlocks: string[] = []
 
@@ -38,7 +39,7 @@ export function getChatMessageComposerDraftText(message: ChatMessage | undefined
 export function getChatMessageComposerRestorableAttachments(
   message: ChatMessage | undefined
 ): ChatAttachmentMeta[] {
-  if (!message || message.role !== 'user') return []
+  if (!message || !isConversationTurnInputMessage(message)) return []
 
   return (message.attachments ?? []).filter((attachment) => !!attachment.path?.trim())
 }

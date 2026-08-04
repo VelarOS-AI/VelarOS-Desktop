@@ -1,15 +1,17 @@
-import { isBlank, isEmpty, isNumber, isPresent, isString, last, toNullable,truncate } from '@velaros-ai/core'
-import { type AppError } from '@velaros-ai/core/error'
-import type {
-  AppLocale,
-  SerializedMessage,
-  TextBlock,
-  ToolCallBlock,
-} from '@velaros-ai/core/types'
 import {
   compactToolInputForModel,
   serializeToolResultForRecall,
-} from '@velaros-ai/core/utils/toolResultSerialization'
+} from '@velaros-ai/agent/chat'
+import type {
+  AppLocale,
+  ChatMessageConversationKind,
+  SerializedMessage,
+  TextBlock,
+  ToolCallBlock,
+} from '@velaros-ai/agent/protocol'
+import { isConversationTurnInputMessage } from '@velaros-ai/agent/protocol'
+import { isBlank, isEmpty, isNonBlankString, isNumber, isPresent, isString, last, toNullable,truncate } from '@velaros-ai/core'
+import { type AppError } from '@velaros-ai/core/error'
 
 import { translateMessage } from '@/i18n'
 
@@ -58,6 +60,26 @@ function withRuntimeMessageMetadata(
   if (isPresent(message.turnId)) next.turnId = message.turnId
   if (isPresent(message.timestamp)) next.timestamp = message.timestamp
   return next
+}
+
+/** 当前运行的消息归属；运行中追加引导必须沿用它，不能伪造一轮新对话。 */
+export function resolveLatestMessageRunScope(
+  messages: readonly ChatMessage[]
+): Pick<ChatMessage, 'runId' | 'turnId'> {
+  const latest = [...messages]
+    .reverse()
+    .find((message) => isNonBlankString(message.runId) && isNonBlankString(message.turnId))
+
+  return {
+    runId: latest?.runId,
+    turnId: latest?.turnId,
+  }
+}
+
+export function resolveNewUserMessageConversationKind(
+  isGuidance: boolean
+): ChatMessageConversationKind {
+  return isGuidance ? 'run-guidance' : 'turn-input'
 }
 
 function collapseRepeatedSequence<T>(values: T[], isEqual: (left: T, right: T) => boolean): T[] {
@@ -205,7 +227,8 @@ export function appendAssistantFeedbackMessage(
 }
 
 export function deriveSessionTitle(messages: ChatMessage[]): string {
-  const blocks = messages.flatMap((message) =>
+  const turnInputMessages = messages.filter(isConversationTurnInputMessage)
+  const blocks = turnInputMessages.flatMap((message) =>
     message.blocks
       .filter((block): block is TextBlock => block.type === 'text')
       .map((block) => block.text.trim())
@@ -213,7 +236,7 @@ export function deriveSessionTitle(messages: ChatMessage[]): string {
   const firstText = blocks.find((text) => !isBlank(text))
 
   if (!firstText) {
-    const firstAttachmentName = messages
+    const firstAttachmentName = turnInputMessages
       .flatMap((message) => message.attachments ?? [])
       .map((attachment) => attachment.name.trim())
       .find((name) => !isBlank(name))

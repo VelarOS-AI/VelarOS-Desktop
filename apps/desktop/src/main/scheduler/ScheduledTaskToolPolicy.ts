@@ -1,7 +1,7 @@
+import type { ChatPromptFeatureId } from '@velaros-ai/agent/protocol'
+import { normalizePromptFeatures } from '@velaros-ai/agent/protocol'
 import type { BrowserActionPolicyConfig } from '@velaros-ai/browser/core'
 import { isEmpty } from '@velaros-ai/core'
-import { normalizePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
-import type { ChatPromptFeatureId } from '@velaros-ai/core/types'
 
 import { type ScheduledTask } from '@velaros/ipc'
 
@@ -32,6 +32,7 @@ const ScheduledTaskProjectToolNames = [
   'project:read',
   'project:list',
   'project:search',
+  'project:write',
   'project:edit',
   'project:rollback',
   'project:run',

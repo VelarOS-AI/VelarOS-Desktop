@@ -10,12 +10,18 @@
 常用运行方式：
 
 ```bash
-# 主进程 TypeScript 测试（预加载 VelarOS globals）
-bun test --preload ./tests/maintained/setup.ts tests/maintained/src
+# 全部长期回归：逐文件隔离，并按测试契约自动选择 Node 或 Bun
+bun run test
 
 # 某个 package 的构建与长期测试
 bun run --cwd packages/project test
 
-# 发布与打包脚本回归测试
-node --test tests/maintained/scripts/**/*.test.mjs tests/maintained/testLocationPolicy.test.mjs
+# 单个 TypeScript / Bun 测试
+bun test tests/maintained/src/path/to/example.test.ts --preload ./tests/maintained/setup.ts
+
+# 单个纯 Node 脚本测试
+node --test tests/maintained/scripts/path/to/example.test.mjs
 ```
+
+不要按扩展名批量选择运行器：少数 `.mjs` 使用 `bun:test` 或直接导入 TypeScript，必须由 Bun
+执行；renderer 边界和大多数脚本测试则必须由 Node 执行。根级 `test` 命令是这条契约的唯一批量入口。

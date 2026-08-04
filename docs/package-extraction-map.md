@@ -16,7 +16,7 @@
 
 | 层 | 包 | 位置 |
 | --- | --- | --- |
-| Kernel 库 | `@velaros-ai/core`（含 `./kernel` abi/contracts/host/protocol/runtime）、`@velaros-ai/kernel-serve`、`@velaros-ai/kernel-client` | `Platform/packages/{core,kernel-serve,kernel-client}` |
+| Kernel 库 | `@velaros-ai/kernel`（`./contracts`、`./runtime`、`./client`、`./serve`） | `Platform/packages/kernel` |
 | Agent 主干 | `@velaros-ai/agent`（`./protocol` `./chat-stream`） | `Platform/packages/agent` |
 | 能力 mod | `@velaros-ai/browser`、`@velaros-ai/computer`、`@velaros-ai/model`、`@velaros-ai/memory`、`@velaros-ai/game`、`@velaros-ai/html-artifacts` | `Platform/packages/<name>` |
 | 能力 mod | `@velaros-ai/project`、`@velaros-ai/system`、`@velaros-ai/office`、`@velaros-ai/cli` | `Platform/packages/<name>` |

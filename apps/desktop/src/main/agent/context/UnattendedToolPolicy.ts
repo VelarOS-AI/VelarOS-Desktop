@@ -1,4 +1,4 @@
-import type { ToolConfirmationDecisionOptions } from '@velaros-ai/core/types'
+import type { ToolConfirmationDecisionOptions } from '@velaros-ai/agent/protocol'
 
 export interface UnattendedConfirmationRejection {
   reason: string

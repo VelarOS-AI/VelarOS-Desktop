@@ -1,6 +1,6 @@
-import { isBlank, isString } from '@velaros-ai/core'
 import type {
-  ExecutionEventRecord, ExecutionRecord } from '@velaros-ai/core/types'
+  ExecutionEventRecord, ExecutionRecord } from '@velaros-ai/agent/protocol'
+import { isBlank, isString } from '@velaros-ai/core'
 
 import { type SystemNotificationRequest } from '@velaros/ipc'
 

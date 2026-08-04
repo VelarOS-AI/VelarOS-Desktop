@@ -1,7 +1,7 @@
 /**
  * ToolIpc — Tool 相关 IPC 注册适配器
  */
-import type { ToolOverview } from '@velaros-ai/core/types'
+import type { ToolOverview } from '@velaros-ai/agent/protocol'
 
 import { IpcChannel } from '@velaros/ipc'
 

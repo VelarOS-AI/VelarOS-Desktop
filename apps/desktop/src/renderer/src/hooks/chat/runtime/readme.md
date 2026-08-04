@@ -49,7 +49,7 @@ define shared DTOs, preload channels or main-process behavior.
   禁止再自行组合两个原始信号（`useChat()` 已直接返回 `interactionState`）。
 - `chatStreamingEventModel.ts` owns prompt feature extraction and snapshot recovery
   decisions (delegates terminal predicates to `ChatStreamProtocol`).
-- `ChatStreamPacer`（已迁至 `@velaros-ai/conversation-ui/stream`，由 `useChatStreamPacer`
+- `ChatStreamPacer`（位于 `@velaros-ai/ui/conversation`，由 `useChatStreamPacer`
   消费）owns the single-clock streaming pace: one rAF chain per session drains
   pending text (by char budget) and structural events (by event budget) in sequence
   order, finishing each block before the next; backlog scales the per-tick budget and

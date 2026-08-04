@@ -1,6 +1,7 @@
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 
+import type { AppLocale } from '@velaros-ai/agent/protocol'
 import type {
   BrowserSaveRecipeStepRequest,
   BrowserSaveRecipeStepResult,
@@ -19,7 +20,6 @@ import type {
 import type { ElectronBrowserRuntime } from '@velaros-ai/browser/runtime'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { AppLocale } from '@velaros-ai/core/types'
 import type { AgentModelResolver } from '@velaros-ai/model'
 import type { ProjectGitRemoteAction, ProjectReadFileResult } from '@velaros-ai/project'
 import type {

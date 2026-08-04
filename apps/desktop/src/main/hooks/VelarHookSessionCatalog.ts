@@ -1,5 +1,5 @@
+import type { ChatFolderRegistryEntry, ChatFolderRegistrySnapshot } from '@velaros-ai/agent/protocol'
 import { isArray, isNumber, Log, toNullable } from '@velaros-ai/core'
-import type { ChatFolderRegistryEntry, ChatFolderRegistrySnapshot } from '@velaros-ai/core/types'
 import { asRecord, readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 
 import {

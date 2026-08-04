@@ -16,12 +16,12 @@
  * 别把 `ChatSessionPaneCapabilities` 摊平成扁平总线（那正是 `UseChatReturn` 51 成员的老路，§4.1）。
  */
 import { type ReactElement, type ReactNode, type RefObject, useMemo } from 'react'
-import { isPresent, optionalWhen, optionalWhenLazy } from '@velaros-ai/core'
 import type {
   ChatSuggestionItem,
   UserActionCard,
   UserActionCardResult,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
+import { isPresent, optionalWhen, optionalWhenLazy } from '@velaros-ai/core'
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import type { ChatConversationPaneProps, ConversationView } from '@velaros-ai/ui/conversation'
 import { ChatToolRenderCapabilitiesProvider } from '@velaros-ai/ui/conversation'

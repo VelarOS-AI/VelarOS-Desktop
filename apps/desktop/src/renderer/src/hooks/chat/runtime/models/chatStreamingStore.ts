@@ -24,7 +24,7 @@ import type {
   ChatStreamEventEnvelope,
   SerializedMessage,
   StreamDonePayload,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
 import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type { StreamingMarkdownBlockBuffer } from '@velaros-ai/ui/conversation/markdown/streamingMarkdownFlush.utils'
 

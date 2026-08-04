@@ -1,4 +1,5 @@
 import { createElement, type ReactElement, useEffect, useId, useMemo, useState } from 'react'
+import type { AppLocale } from '@velaros-ai/agent/protocol'
 import type {
   BrowserAutomationMode,
   BrowserSearchEngineId,
@@ -6,7 +7,6 @@ import type {
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import type { AppLocale } from '@velaros-ai/core/types'
 import type { SystemDefaultEditorId } from '@velaros-ai/system/contracts'
 import { type SelectOption } from '@velaros-ai/ui/primitives/forms/Select'
 

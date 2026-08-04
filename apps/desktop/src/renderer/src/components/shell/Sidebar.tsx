@@ -21,6 +21,8 @@ import {
   isSidebarSessionFolderGroupVisibleInGlobalPane,
   resolveSidebarSessionPane,
 } from '@utils/app/sidebarSessionPane.utils'
+import { clearRemoteSessionSelection } from '@/features/chat/remote-session/remoteSessionSelectionStore'
+import { useI18n } from '@/i18n'
 import {
   DefaultPageId,
   getPageDefinition,
@@ -31,9 +33,7 @@ import {
   type PageGateContext,
   type PageId,
   type PageSessionKind,
-} from '@/config/pages.config'
-import { clearRemoteSessionSelection } from '@/features/chat/remote-session/remoteSessionSelectionStore'
-import { useI18n } from '@/i18n'
+} from '@/pages/registry/pageRegistry'
 
 import { SidebarAccountMenu } from './sidebar/SidebarAccountMenu'
 import { SidebarBrandTitle, SidebarHeader } from './sidebar/SidebarHeader'

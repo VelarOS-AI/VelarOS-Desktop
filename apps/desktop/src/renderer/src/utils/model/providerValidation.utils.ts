@@ -7,6 +7,7 @@ import type {
 
 import { getDesktopModelProviderPreset } from '@shared/model/DesktopModelCatalog'
 import { createLocalStorageJsonStore } from '@utils/storage'
+import { rendererIpc } from '@/ipc'
 
 export type CachedProviderValidation = {
   status: 'valid' | 'invalid'
@@ -53,7 +54,6 @@ export async function validateProviderRuntimeConfig(
   if (!runtimeConfig.enabled || (isBlank(runtimeConfig.apiKey) && !preset.apiKeyOptional))
     return { ok: false, message: null }
 
-  const { rendererIpc } = await import('@/ipc')
   const result = await rendererIpc.settings.validateProviderRuntime({
     provider: runtimeConfig.provider,
     apiKey: runtimeConfig.apiKey,

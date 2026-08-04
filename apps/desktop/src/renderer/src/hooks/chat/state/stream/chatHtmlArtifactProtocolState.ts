@@ -1,9 +1,9 @@
-import { last } from '@velaros-ai/core'
 import type {
   HtmlArtifactBlock,
   HtmlArtifactProtocolDiagnostic,
   HtmlArtifactRenderPatch,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
+import { last } from '@velaros-ai/core'
 import type {
   HtmlArtifactDescriptor,
   HtmlArtifactProtocolEvent,

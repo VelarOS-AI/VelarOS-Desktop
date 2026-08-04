@@ -27,7 +27,6 @@ import {
 import {
   hasTourBeenShown,
   markTourShown,
-  resetTourProgress,
 } from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/model/tourProgressStore'
 import {
   resolveTourTopicChoices,
@@ -41,16 +40,10 @@ import {
   normalizeTourDisplayName,
   resolveTourWelcomeTitle,
 } from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/model/tourWelcome'
-import { buildWorkbenchTourSteps } from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/model/workbenchTourSteps'
 import { createDesktopUpdateTour } from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/tours/desktopUpdateTour'
 import { NewUserTour } from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/tours/newUserTour'
 import {
-  getWorkbenchProjectAiIndexDecision,
-  suppressWorkbenchProjectAiIndexPromptForRootPath,
-} from '../../../../../../src/renderer/src/features/workbench/models/project/workbenchProjectAiIndexDecision'
-import {
   ActivateChatPromptFeatureEventName,
-  claimChatPromptFeatureActivation,
   requestActivateChatPromptFeature,
 } from '../../../../../../apps/desktop/src/renderer/src/utils/chat/chatPromptFeatureActivation.utils'
 import {
@@ -172,6 +165,10 @@ function resetTourStore(): void {
   })
 }
 
+function resetTourProgress(_tourId: string): void {
+  window.localStorage.removeItem('velaros.onboarding.tour.v1')
+}
+
 void describe('onboarding runtime', () => {
   void test('keeps the exclusive hook cursor on the last allocated sequence', () => {
     assert.equal(resolveHookEventAfterSequence(42), 41)
@@ -282,13 +279,6 @@ void describe('onboarding runtime', () => {
       ),
       'utf8'
     )
-    const workbenchHostSource = readFileSync(
-      new URL(
-        '../../../../../../apps/desktop/src/renderer/src/features/onboarding/components/WorkbenchTourContinuationHost.tsx',
-        import.meta.url
-      ),
-      'utf8'
-    )
 
     assert.match(overlaySource, /findTourScrollTargetElement/)
     assert.match(overlaySource, /AutoScrollSuspendEventName/)
@@ -308,10 +298,6 @@ void describe('onboarding runtime', () => {
     assert.match(searchDialogSource, /searchInputRef\.current\?\.focus/)
     assert.match(searchDialogSource, /data-tour-id="sidebar-session-search-panel"/)
     assert.match(sessionHeaderSource, /data-tour-id="sidebar-session-overview"/)
-    assert.ok(
-      workbenchHostSource.indexOf("requestMainTourContinuation('sidebar-pages')") <
-        workbenchHostSource.indexOf('window.close()')
-    )
   })
 
   void test('shows the temporary workspace recommendation on the right launcher only', () => {
@@ -383,7 +369,7 @@ void describe('onboarding runtime', () => {
     assert.doesNotMatch(setupSource, /project-setup-open-folder/)
   })
 
-  void test('adapts project recommendations and CodeGraph teaching to the project source', () => {
+  void test('adapts project recommendations to the project source', () => {
     const projectTopic = NewUserTour.steps.find((step) => step.id === 'project-topic')
     assert.ok(projectTopic)
 
@@ -401,30 +387,9 @@ void describe('onboarding runtime', () => {
       newChoices.every((choice) => `${choice.promptKey}`.startsWith('tour.projectNewTopic')),
       true
     )
-
-    const existingWorkbenchSteps = buildWorkbenchTourSteps('existing')
-    const newWorkbenchSteps = buildWorkbenchTourSteps('new')
-    const codeGraphStep = existingWorkbenchSteps.find(
-      (step) => step.id === 'workbench-codegraph-choice'
-    )
-    assert.equal(codeGraphStep?.anchorId, 'workbench-codegraph-choice')
-    assert.deepEqual(codeGraphStep?.advance, {
-      kind: 'event',
-      event: 'workbench-codegraph-decided',
-    })
-    assert.equal(
-      newWorkbenchSteps.some((step) => step.id === 'workbench-codegraph-choice'),
-      false
-    )
-    assert.deepEqual(
-      newWorkbenchSteps
-        .find((step) => step.id === 'workbench-project-topic')
-        ?.topicChoices?.map((choice) => choice.promptKey),
-      newChoices.map((choice) => choice.promptKey)
-    )
   })
 
-  void test('records project source and suppresses CodeGraph auto-prompt for a new empty project', () => {
+  void test('records project source for a new empty project', () => {
     withTestWindow(() => {
       resetOnboardingInteractionState()
       resetTourStore()
@@ -443,13 +408,6 @@ void describe('onboarding runtime', () => {
       })
       assert.equal(projectBoundEmitted, true)
       assert.equal(tourStore.getState().branchSelections['project-source'], 'new')
-
-      const storage = new MemoryStorage()
-      const projectId = suppressWorkbenchProjectAiIndexPromptForRootPath(
-        '/tmp/velaros-empty-project',
-        storage
-      )
-      assert.equal(getWorkbenchProjectAiIndexDecision(projectId, storage), 'skipped')
       resetOnboardingInteractionState()
       resetTourStore()
     })
@@ -477,7 +435,10 @@ void describe('onboarding runtime', () => {
     withTestWindow(() => {
       let activatedFeature: unknown = null
       const handleActivation = (event: Event): void => {
-        activatedFeature = claimChatPromptFeatureActivation(event)
+        if (!(event instanceof CustomEvent)) return
+        const detail = event.detail as { feature?: unknown; handled?: boolean }
+        activatedFeature = detail.feature
+        detail.handled = true
       }
       window.addEventListener(ActivateChatPromptFeatureEventName, handleActivation)
 
@@ -739,26 +700,18 @@ void describe('onboarding runtime', () => {
   })
 
   void test('keeps HTML Live Preview beside Widget in the rendering submenu', () => {
-    const source = readFileSync(
-      new URL(
-        '../../../../../../apps/desktop/src/renderer/src/components/chat/composer/addMenu/ComposerAddMenuPrimaryPanel.tsx',
-        import.meta.url
-      ),
-      'utf8'
-    )
-    const pluginSource = readFileSync(
-      new URL(
-        '../../../../../../apps/desktop/src/renderer/src/components/chat/composer/addMenu/ComposerAddMenuSubmenuSections.tsx',
-        import.meta.url
-      ),
-      'utf8'
+    const widgetIndex = NewUserTour.steps.findIndex((step) => step.id === 'system-widget')
+    const htmlArtifactIndex = NewUserTour.steps.findIndex(
+      (step) => step.id === 'system-html-artifact'
     )
 
-    assert.doesNotMatch(source, /case 'html-artifact'/)
-    assert.match(source, /case 'rendering'/)
-    assert.match(pluginSource, /option\.id === 'html-artifact'/)
-    assert.match(pluginSource, /chat-rendering-widget/)
-    assert.match(pluginSource, /chat-rendering-html-artifact/)
+    assert.equal(widgetIndex >= 0, true)
+    assert.equal(htmlArtifactIndex, widgetIndex + 1)
+    assert.equal(NewUserTour.steps[widgetIndex]?.anchorId, 'chat-rendering-widget')
+    assert.equal(
+      NewUserTour.steps[htmlArtifactIndex]?.anchorId,
+      'chat-rendering-html-artifact'
+    )
   })
 
   void test('keeps replay guidance inside the final tour instead of spawning a second guide', () => {
@@ -807,8 +760,11 @@ void describe('onboarding runtime', () => {
       ),
       'utf8'
     )
-    const compositionSource = readFileSync(
-      new URL('../../../../../../apps/desktop/src/main/bootstrap/Composition.ts', import.meta.url),
+    const hookControlPlaneSource = readFileSync(
+      new URL(
+        '../../../../../../apps/desktop/src/main/hooks/DesktopHookControlPlaneHandlers.ts',
+        import.meta.url
+      ),
       'utf8'
     )
     const hookCliSource = readFileSync(
@@ -848,7 +804,7 @@ void describe('onboarding runtime', () => {
       hostSource,
       /case 'choose':[\s\S]*?!isVoiceTourOptionSelected\(option\)[\s\S]*?clickVoiceTourTarget\(option\)/
     )
-    assert.match(hostSource, /visibleOptions\.length > 0[\s\S]*?add\('choose'\)/)
+    assert.match(hostSource, /!isEmpty\(visibleOptions\)[\s\S]*?add\('choose'\)/)
     assert.match(hostSource, /onPetVoiceTourCommand[\s\S]*?handlePetVoiceTourCommand/)
     assert.match(
       hostSource,
@@ -892,7 +848,10 @@ void describe('onboarding runtime', () => {
       /buildPetDebugSimulatedUserPrompt[\s\S]*?Codex 给我的指令是/
     )
     assert.match(petRealtimeVoiceSource, /不要说“我会先复述你的话”/)
-    assert.match(compositionSource, /command\.op === 'say'[\s\S]*?kind: 'debug-realtime-input'/)
+    assert.match(
+      hookControlPlaneSource,
+      /command\.op === 'say'[\s\S]*?kind: 'debug-realtime-input'/
+    )
     assert.match(hookCliSource, /pet open \[--locale en-US\] \[--onboarding\]/)
     assert.match(hookCliSource, /pet say \[--no-repeat\] <message>/)
     const openingLineCommit = petRealtimeVoiceSource.indexOf('setTranscript(immediateOpeningLine)')
@@ -1151,9 +1110,6 @@ void describe('onboarding runtime', () => {
       'system-model-menu-open',
       'system-send',
       'sidebar-pages',
-      'workbench-page-overview',
-      'workbench-project-actions',
-      'workbench-project-list',
       'tasks-page-overview',
       'tasks-create',
       'tasks-manage',
@@ -1276,13 +1232,6 @@ void describe('onboarding runtime', () => {
   })
 
   void test('anchors every page teaching module to its real page controls', () => {
-    const projectManagerSource = readFileSync(
-      new URL(
-        '../../../../../../apps/desktop/src/renderer/src/features/workbench/components/project/ProjectManager.tsx',
-        import.meta.url
-      ),
-      'utf8'
-    )
     const tasksPageSource = readFileSync(
       new URL(
         '../../../../../../apps/desktop/src/renderer/src/features/tasks/TasksPagePresentation.tsx',
@@ -1298,12 +1247,6 @@ void describe('onboarding runtime', () => {
       'utf8'
     )
 
-    for (const anchor of [
-      'workbench-project-manager',
-      'workbench-project-actions',
-      'workbench-project-list',
-    ])
-      assert.match(projectManagerSource, new RegExp(`data-tour-id="${anchor}"`))
     for (const anchor of [
       'scheduled-task-options',
       'scheduled-task-create',

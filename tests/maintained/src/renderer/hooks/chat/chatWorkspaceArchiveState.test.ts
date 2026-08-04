@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { WorkspaceSpaceKind } from '../../../../../../packages/core/src/constants/workspaceSpaces'
+import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { ChatState } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/runtime/models/chatTypes'
 import { toSidebarFolderGroups } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
 import { serializeFolderRegistry } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionDiskIO'

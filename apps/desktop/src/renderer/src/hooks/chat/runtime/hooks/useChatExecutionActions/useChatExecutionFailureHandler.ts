@@ -1,5 +1,5 @@
+import type { AppLocale } from '@velaros-ai/agent/protocol'
 import { AppError } from '@velaros-ai/core/error'
-import type { AppLocale } from '@velaros-ai/core/types'
 
 import { useMemoizedFn } from '@hooks/ahooks'
 import { updateChatSession } from '@hooks/chat/runtime/models/chatStore'

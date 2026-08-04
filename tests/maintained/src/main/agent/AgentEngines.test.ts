@@ -9,7 +9,7 @@ import type {
   ChatFolderRegistrySnapshot,
   ChatStreamEvent,
   StreamStatePayload,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
 import type { BrowserWindow } from 'electron'
 
 import {

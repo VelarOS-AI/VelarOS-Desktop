@@ -1,9 +1,9 @@
 import { appendFile, mkdir } from 'node:fs/promises'
 import { dirname, extname } from 'node:path'
 
+import type { BackendLogNotificationEvent } from '@velaros-ai/agent/protocol'
 import { isBigInt, isFunction, isNotNull, isObject, isSymbol } from '@velaros-ai/core'
 import type { LogLevel, LogRecord, LogTransport } from '@velaros-ai/core/logger'
-import type { BackendLogNotificationEvent } from '@velaros-ai/core/types'
 import { optionalWhen } from '@velaros-ai/core/utils/optionalWhen'
 import { BrowserWindow } from 'electron'
 

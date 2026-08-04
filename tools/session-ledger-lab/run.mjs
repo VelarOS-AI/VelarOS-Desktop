@@ -24,6 +24,7 @@ import {
   chatSessionRecordToProjectionSnapshot,
   SessionLedgerReadAssembler,
 } from '../../apps/desktop/src/main/chat/ledger/SessionLedgerReadAssembler.ts'
+import { createSessionLedgerReadSource } from '../../apps/desktop/src/main/storage/chat/sessionLedgerReadSource.ts'
 import { createMirrorSidecarStore } from '../../apps/desktop/src/main/storage/chat/sessionLedgerSidecarStore.ts'
 
 import { convertSessionToLedgerDrafts } from './legacy-converter.mjs'
@@ -780,6 +781,26 @@ async function runReadPathHarness(baseDir) {
     )
   }
 
+  // 10) 活跃 assistant 是演化草稿：读对照必须和镜像一样只比较终态前缀；运行结束后仍严格检出缺项。
+  {
+    const dir = join(baseDir, 'active-terminal-prefix')
+    mkdirp(dir)
+    const captured = []
+    await seedLedgerViaMirror(dir, 's', [userTurn('m0', 'ask')])
+    const asm = makeAssembler(dir, 'verify', captured)
+    const messages = [
+      uTurn('m0', 'ask'),
+      aToolTurn('m1', 'working', 'system:read', false),
+    ]
+    const active = await asm.verifyRead('s', snapOf(messages, false, 'running'))
+    const completed = await asm.verifyRead('s', snapOf(messages, false, 'completed'))
+    add(
+      'active-read-compares-terminal-prefix-only',
+      active.drift === 'none' && completed.drift === 'entry-count' && captured.length === 1,
+      `active=${active.drift} completed=${completed.drift} logs=${captured.length}`
+    )
+  }
+
   return { name: 'read-path-assembler-harness', checks, pass: checks.every((c) => c.pass) }
 }
 
@@ -1001,10 +1022,18 @@ function aToolTurn(id, text, tool, pending) {
   return { id, role: 'assistant', timestamp: 1, blocks: [{ type: 'text', text }, call] }
 }
 
-function snapOf(messages, isStreaming) {
+function aTextTurn(id, text) {
+  return { id, role: 'assistant', timestamp: 1, blocks: [{ type: 'text', text }] }
+}
+
+function snapOf(messages, isStreaming, runtimeStatus = isStreaming ? 'running' : 'completed') {
   return {
     version: 1,
-    session: { activeBranchId: 'active', isStreaming: !!isStreaming },
+    session: {
+      activeBranchId: 'active',
+      isStreaming: !!isStreaming,
+      runtime: { status: runtimeStatus },
+    },
     timelines: [{ key: 'branch:active', messages }],
   }
 }
@@ -1230,6 +1259,103 @@ async function restartTruncatePrimitive(baseDir) {
   }
 }
 
+/** B8：provider 暂停/工具执行期 isStreaming 可为 false，但 runtime.running 下 assistant 仍会演化，不得冻结。 */
+async function restartRuntimeStatusTerminalGate(baseDir) {
+  const dir = join(baseDir, 'b8-runtime-terminal-gate')
+  mkdirp(dir)
+  const sessionId = 's-runtime-terminal-gate'
+  const mirror = new ChatLedgerMirror(deterministicMirrorDeps(dir))
+
+  await mirror.mirrorSnapshot(
+    sessionId,
+    snapOf([uTurn('m0', 'ask'), aToolTurn('m1', 'first phase', 'project:read', false)], false, 'running')
+  )
+  await mirror.flush()
+  const duringRun = await readLedgerEntries(dir, sessionId)
+
+  await mirror.mirrorSnapshot(
+    sessionId,
+    snapOf([uTurn('m0', 'ask'), aToolTurn('m1', 'final phase', 'project:read', false)], false, 'completed')
+  )
+  await mirror.flush()
+  await mirror.close()
+  const afterRun = await readLedgerEntries(dir, sessionId)
+  const finalTextPresent = JSON.stringify(afterRun).includes('final phase')
+  const staleTextPresent = JSON.stringify(afterRun).includes('first phase')
+  const pass = duringRun.length === 1 && afterRun.length === 3 && finalTextPresent && !staleTextPresent
+  return {
+    name: 'runtime-status-terminal-gate-keeps-assistant-mutable',
+    pass,
+    detail: `duringRun=${duringRun.length}(want user-only 1) afterRun=${afterRun.length}(want 3) final=${finalTextPresent} stale=${staleTextPresent}`,
+  }
+}
+
+/** B9：若已镜像消息仍发生变异，影子账本回卷重投，不能只告警后永久 drift。 */
+async function restartFingerprintMutationRewinds(baseDir) {
+  const dir = join(baseDir, 'b9-mutation-rewind')
+  mkdirp(dir)
+  const sessionId = 's-mutation-rewind'
+  const mirror = new ChatLedgerMirror(deterministicMirrorDeps(dir))
+  await mirror.mirrorSnapshot(
+    sessionId,
+    snapOf([uTurn('m0', 'ask'), aTextTurn('m1', 'stale answer')], false)
+  )
+  await mirror.flush()
+  await mirror.mirrorSnapshot(
+    sessionId,
+    snapOf([uTurn('m0', 'ask'), aTextTurn('m1', 'corrected answer')], false)
+  )
+  await mirror.flush()
+  const mutationCount = mirror.telemetrySnapshot().fingerprintMutations
+  await mirror.close()
+
+  const reopened = new ChatLedgerMirror(deterministicMirrorDeps(dir))
+  await reopened.mirrorSnapshot(
+    sessionId,
+    snapOf([uTurn('m0', 'ask'), aTextTurn('m1', 'corrected answer')], false)
+  )
+  await reopened.flush()
+  await reopened.close()
+  const entries = await readLedgerEntries(dir, sessionId)
+  const serialized = JSON.stringify(entries)
+  const pass =
+    entries.length === 2 &&
+    mutationCount === 1 &&
+    serialized.includes('corrected answer') &&
+    !serialized.includes('stale answer')
+  return {
+    name: 'fingerprint-mutation-rewinds-and-remirrors',
+    pass,
+    detail: `entries=${entries.length}(want 2) mutations=${mutationCount}(want 1) corrected=${serialized.includes('corrected answer')} stale=${serialized.includes('stale answer')}`,
+  }
+}
+
+/** B10：读路径只承认当前 sidecar 协议；旧终态语义的影子账本按 no-ledger 处理，不制造启动 drift。 */
+async function restartReadSourceRejectsLegacySidecar(baseDir) {
+  const dir = join(baseDir, 'b10-read-source-validity')
+  mkdirp(dir)
+  const sessionId = 's-read-source-validity'
+  const deps = deterministicMirrorDeps(dir)
+  const mirror = new ChatLedgerMirror(deps)
+  await mirror.mirrorSnapshot(sessionId, snapOf([uTurn('m0', 'current')], false))
+  await mirror.flush()
+  await mirror.close()
+
+  const source = createSessionLedgerReadSource(deps.locator, deps.sidecarStore)
+  const current = await source.read(sessionId)
+  const sidecarPath = deriveSidecarPath(ledgerPathOf(dir, sessionId))
+  const sidecar = JSON.parse(readFileSync(sidecarPath, 'utf8'))
+  writeFileSync(sidecarPath, JSON.stringify({ ...sidecar, version: 1 }))
+  const legacy = await source.read(sessionId)
+
+  const pass = current.present === true && current.entries.length === 1 && legacy.present === false
+  return {
+    name: 'read-source-rejects-legacy-sidecar',
+    pass,
+    detail: `currentPresent=${current.present} currentEntries=${current.entries.length} legacyPresent=${legacy.present}`,
+  }
+}
+
 async function runRestart() {
   mkdirp(SCRATCH_ROOT)
   const root = join(SCRATCH_ROOT, 'restart')
@@ -1243,6 +1369,9 @@ async function runRestart() {
     await restartSidecarLessMigration(root),
     await restartFtruncateByteAccurate(root),
     await restartTruncatePrimitive(root),
+    await restartRuntimeStatusTerminalGate(root),
+    await restartFingerprintMutationRewinds(root),
+    await restartReadSourceRejectsLegacySidecar(root),
   ]
   const overall = batteries.every((b) => b.pass)
 

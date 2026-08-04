@@ -13,6 +13,18 @@
 import type { ChatMessageHelper } from '@velaros-ai/agent'
 import { chatStreamProtocol, ExecutionEventBus } from '@velaros-ai/agent'
 import { type SoloExecutionService } from '@velaros-ai/agent'
+import {
+  renderTurnContextBlock,
+  TurnContextMidRunNoteLead,
+} from '@velaros-ai/agent'
+import type {
+  AgentEvent,
+  ChatSendContextView,
+  SerializedMessage,
+  StreamStatePayload,
+} from '@velaros-ai/agent/protocol'
+import { reasoningLevelToThinkingDepth } from '@velaros-ai/agent/protocol'
+import { ChatRuntimeEvents } from '@velaros-ai/agent/protocol'
 import type { BrowserPagePreviewStreamEvent } from '@velaros-ai/browser/core'
 import {
   isArray,
@@ -27,19 +39,7 @@ import {
   toNullable,
   trimmedStringOrEmpty,
 } from '@velaros-ai/core'
-import { reasoningLevelToThinkingDepth } from '@velaros-ai/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros-ai/core/error'
-import type {
-  AgentEvent,
-  ChatSendContextView,
-  SerializedMessage,
-  StreamStatePayload,
-} from '@velaros-ai/core/types'
-import { ChatRuntimeEvents } from '@velaros-ai/core/types'
-import {
-  renderTurnContextBlock,
-  TurnContextMidRunNoteLead,
-} from '@velaros-ai/core/utils/TurnContextFormat'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
 import type { MemoryEvidenceBridge } from '@velaros-ai/memory/adapter-kernel'
 import type { ModelMessage } from 'ai'
@@ -257,6 +257,9 @@ class ChatExecutionCoordinator {
             },
             locale: request.locale,
             sessionId: request.sessionId,
+            rootInputId:
+              [...request.messages].reverse().find((message) => message.role === 'user')
+                ?.messageId ?? null,
             windowId: window.id,
             promptFeatures: resolved.promptFeatures,
             executionIsolationEnabled: resolved.workspaceSandboxEnabled,

@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react'
+import type { SkillSummary } from '@velaros-ai/agent/protocol'
 import { isEmpty, Log } from '@velaros-ai/core'
-import type { SkillSummary } from '@velaros-ai/core/types'
 import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model/contracts'
 import type { ChatComposerModelSelectorControl } from '@velaros-ai/ui/conversation/composer'
 import type { ChatInputExecutionControl } from '@velaros-ai/ui/conversation/composer'

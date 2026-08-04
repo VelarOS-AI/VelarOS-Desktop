@@ -1,4 +1,4 @@
-import type { ActiveContextArtifact, SerializedMessage } from '@velaros-ai/core/types'
+import type { ActiveContextArtifact, SerializedMessage } from '@velaros-ai/agent/protocol'
 import type { ConversationActionPort } from '@velaros-ai/ui/conversation'
 
 import { rendererIpc } from '@/ipc'

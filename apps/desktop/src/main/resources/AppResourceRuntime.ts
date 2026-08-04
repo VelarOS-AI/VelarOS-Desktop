@@ -1,8 +1,8 @@
 import type { AppResourcePluginId } from '@velaros/ipc'
 
-import { AppResourcePluginIdList } from '@shared/constants/appResourcePlugins'
+import { BundledAppResourcePluginIdList } from '@shared/constants/appResourcePlugins'
 
-/** Desktop process registry for product-managed optional resource packages. */
+/** Desktop 进程内的可选产品资源包注册表。 */
 class AppResourceRuntimeRegistry {
   private readonly registeredExtraRoots: string[] = []
   private userDisabled: ReadonlySet<AppResourcePluginId> = new Set()
@@ -28,7 +28,7 @@ class AppResourceRuntimeRegistry {
   }
 
   public disabledPlugins(): AppResourcePluginId[] {
-    return AppResourcePluginIdList.filter((id) => this.userDisabled.has(id))
+    return BundledAppResourcePluginIdList.filter((id) => this.userDisabled.has(id))
   }
 }
 

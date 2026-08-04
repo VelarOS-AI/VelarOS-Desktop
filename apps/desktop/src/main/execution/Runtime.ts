@@ -7,9 +7,8 @@
 //     （不报错，只是钩子永不触发；这条已立为 Platform 侧判据）。
 //  2. **`promptRegistry` 显式持有**：等价于 ContextBuilder 的默认注册表，但显式化是为了让 mod
 //     装载后能往里追加声明段；改回默认注册表 = mod 的 promptSegments 轴无落点。
-//  3. **模型运行时经 `DesktopModelRuntime` 剥壳**：Model 包返回的角色运行时不带 Kernel 运行档
-//     语义，这里把宿主的 `modelSelection`/`modelRuntimeContext` 收窄回上游期望的形状；
-//     直接把宿主对象递进去会让未知扩展字段污染 loop 合约。
+//  3. **模型运行时直接注入 Model capability**：Agent 的 `ModelRuntime` 是唯一剥壳边界，负责
+//     把自身的 `modelSelection`/`modelRuntimeContext` 外层配置收窄后交给 Model domain。
 //
 // ## 组织
 //  工具上下文与注册表 → 回合/运行上下文助手 → 两个 loop → AgentRunner →
@@ -18,6 +17,7 @@
 //  上下文治理只有一个注入位：`contextGovernanceSessions`（宿主级单实例）同时喂 `TurnRunner`
 //  （编译期治理）与两个 loop（缺页降级时强开 epoch）。v1 的 `AgentHistoryHelper` 注入已随
 //  压缩机器整台拆除——loop 层不再改写历史。
+import type { TurnContextAppendHub } from '@velaros-ai/agent'
 import {
   type AgentModSeamDispatcher,
   type AgentModSurfaceSnapshot,
@@ -46,13 +46,11 @@ import {
   TurnRunner,
   WriteLeaseCoordinator,
 } from '@velaros-ai/agent'
+import type { ExecutionRecord } from '@velaros-ai/agent/protocol'
+import { defaultDenyApprovalPort } from '@velaros-ai/agent/tool-contract'
 import { ElectronBrowserRuntime } from '@velaros-ai/browser/runtime'
 import { ComputerSidecarManager } from '@velaros-ai/computer/runtime'
 import { toNullable } from '@velaros-ai/core'
-import { defaultDenyApprovalPort } from '@velaros-ai/core/tool-contract'
-import type { ExecutionRecord } from '@velaros-ai/core/types'
-import type { TurnContextAppendHub } from '@velaros-ai/core/utils/TurnContextLedger'
-import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
 import { GameTurnContextCoordinator } from '@velaros-ai/game/composition/turn-context'
 import type { ModelRuntimeComposition } from '@velaros-ai/model/node'
 import { BrowserWindow, dialog } from 'electron'
@@ -105,7 +103,6 @@ import type { ChatPayloadStore } from '../storage/chat/PayloadStore'
 import type { ChatStateStore } from '../storage/chat/StateStore'
 import { storagePathService } from '../storage/core/PathService'
 import type { SystemNotificationService } from '../system/notifications/SystemNotificationService'
-import { resolveEffectiveDisabledToolNames } from '../tools/DesktopToolPermissionPolicy'
 import {
   getToolCategoryId,
   getToolNamesForCategories,
@@ -121,33 +118,6 @@ import {
 import { buildExecutionNotificationRequest } from './NotificationPresentation'
 
 const KernelBackgroundJobStalledAfterMs = 120_000
-
-/**
- * Model 包返回的角色运行时不携带 Kernel 运行档语义。
- *
- * Agent Runtime 的通用端口允许宿主附加未知字段；Desktop 在这里把具体 Model
- * 实现收窄成实际返回类型，避免未知扩展字段污染 SoloLoop 合约。
- */
-class DesktopModelRuntime extends ModelRuntime {
-  constructor(
-    private readonly desktopModelCapability: ModelRuntimeComposition['agentModelRuntime']
-  ) {
-    super(desktopModelCapability)
-  }
-
-  public override createAgentProvider(selection: unknown) {
-    return this.desktopModelCapability.createAgentProvider(
-      asRecord(selection)?.modelSelection ?? selection
-    )
-  }
-
-  public override resolveRoleRuntime(selection: unknown, runtimeContext?: unknown) {
-    return this.desktopModelCapability.resolveRoleRuntime(
-      asRecord(selection)?.modelSelection ?? selection,
-      asRecord(runtimeContext)?.modelRuntimeContext ?? runtimeContext
-    )
-  }
-}
 
 /** 把浏览器站点变化广播给所有 renderer 窗口，保持侧边栏/状态栏同步。 */
 function emitBrowserSiteChanged(event: DesktopBrowserSiteChangedEvent): void {
@@ -238,7 +208,7 @@ function createExecutionRuntime(
   }
   // Model is an injected capability owned by the product composition root.
   // Agent Runtime no longer imports or discovers a concrete provider registry.
-  const runtimeHelper = new DesktopModelRuntime(modelRuntime.agentModelRuntime)
+  const runtimeHelper = new ModelRuntime(modelRuntime.agentModelRuntime)
   const turnHelper = new TurnRunner(toolRegistry, contextGovernanceSessions)
   // 上下文治理 v2 · I2 蒸馏器的**唯一**注入点（B2）。
   //
@@ -414,7 +384,7 @@ function createExecutionRuntime(
       return {
         thinkingDepth: systemConfig.thinkingDepth,
         reasoningLanguage: systemConfig.reasoningLanguage,
-        disabledToolNames: resolveEffectiveDisabledToolNames(systemConfig, toolRegistry.names),
+        disabledToolNames: systemConfig.disabledToolNames,
         prompt: systemConfig.prompt,
         advancedRuntime: {
           maxConcurrentSubAgents: systemConfig.advancedRuntime.maxConcurrentSubAgents,
@@ -589,6 +559,7 @@ function createExecutionRuntime(
   return {
     executionService,
     soloExecutionService,
+    executionSpanScopeFactory,
     promptRegistry,
     subAgentDispatcher,
     writeLeaseCoordinator,
@@ -604,7 +575,7 @@ function createExecutionRuntime(
     gameTurnContext,
     dispose: () => {
       removeGameSessionDeleteListener()
-      void contextHelper.disposeAllGameSessions()
+      void contextHelper.disposeAllGameSessions({ notifyStageListeners: false })
       workspaceRuntime.workspaceAgentSignals.dispose()
       browserAutoSnapshotService.dispose()
       computerRuntime.dispose()

@@ -11,9 +11,9 @@ import type {
   BrowserViewportResult,
   BrowserWorkspaceArtifactsOverview,
 } from '@velaros-ai/browser/core'
+import type { CliConnectorCatalog } from '@velaros-ai/cli'
 import { isBlank, isString, isTrue, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { CliConnectorCatalog } from '@velaros-ai/core/types'
 import type { ProjectReadFileResult } from '@velaros-ai/project'
 import type {
   SystemBackgroundTaskQueryOptions,

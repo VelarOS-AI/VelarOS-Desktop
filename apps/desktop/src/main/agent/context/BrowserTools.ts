@@ -1,4 +1,6 @@
 import { type ExecutionEventBus } from '@velaros-ai/agent'
+import { ChatRuntimeEvents } from '@velaros-ai/agent/protocol'
+import { createManualApprovalOptions } from '@velaros-ai/agent/tool-contract'
 import {
   type BrowserActionPolicyConfig,
   type BrowserActionPolicyRequest,
@@ -6,7 +8,6 @@ import {
 } from '@velaros-ai/browser/core'
 import { isPresent, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import { ChatRuntimeEvents } from '@velaros-ai/core/types'
 
 import { BrowserUserScriptService } from '../../browser/BrowserUserScriptService'
 import { createBrowserWorkspaceFileAccess } from '../../BrowserWorkspaceFileAccess'
@@ -593,11 +594,9 @@ class BrowserToolContext {
             await args.execution.awaitConfirmation(
               `${approvalReason}。脚本可读取或修改匹配页面；请确认后继续。`,
               args.abortSignal,
-              {
-                requireManualApproval: true,
+              createManualApprovalOptions({
                 approvalRisk: 'high',
-                rememberRiskScope: false,
-              }
+              })
             )
           }
           return new BrowserUserScriptService(
@@ -691,10 +690,10 @@ class BrowserToolContext {
         await execution.awaitConfirmation(
           decision.reason ?? `浏览器动作需要用户确认：${decision.action}`,
           args.abortSignal,
-          {
+          createManualApprovalOptions({
             approvalRisk: 'high',
             riskScope: `browser-action:${decision.matchedAction ?? decision.action}`,
-          }
+          })
         )
       }
     }

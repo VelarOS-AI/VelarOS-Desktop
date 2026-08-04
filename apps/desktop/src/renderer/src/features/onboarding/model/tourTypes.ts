@@ -1,4 +1,4 @@
-import type { ChatPromptFeatureId } from '@velaros-ai/core/types'
+import type { ChatPromptFeatureId } from '@velaros-ai/agent/protocol'
 
 import type { AppResourcePluginRecord } from '@velaros/ipc'
 

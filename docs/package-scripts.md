@@ -9,6 +9,7 @@
 ```bash
 velaros help
 velaros agent manifest --json
+velaros serve --help
 bun run scripts:help
 bun run scripts:help -- --package @velaros-ai/memory
 bun run scripts:help -- --category quality
@@ -19,7 +20,7 @@ bun run scripts:help -- --check
 bun run scripts:run check:architecture:fix
 ```
 
-正式机器/人工 CLI 优先使用 `velaros`。`scripts:help` 默认只展示 root `package.json` 里的常用命令和 package 生命周期脚本；`--full` 展示完整 root 命令表。`--json` 给外部 AI / CI 使用，`--check` 用来确认当前展示范围里的命令都有登记说明。
+正式 Agent/Host 运维 CLI 使用 `velaros`。`scripts:help` 默认只展示 root `package.json` 里的常用命令和 package 生命周期脚本；`--full` 展示完整 root 命令表。`--json` 给外部 AI / CI 使用，`--check` 用来确认当前展示范围里的命令都有登记说明。
 
 ## 日常优先入口
 
@@ -32,7 +33,7 @@ bun run scripts:run check:architecture:fix
 | 一键发布三平台   | `bun run release`                 | 本机签名、公证并分通道上传 macOS，GitHub 独立构建 Windows/Linux；Desktop 与插件互不影响。 |
 | 使用统一 CLI     | `velaros help`                    | `@velaros-ai/cli` 提供的正式命令行门面。                                                     |
 | 查看脚本说明     | `bun run scripts:help`            | 默认只看常用命令；加 `-- --full` 查看完整命令表。                                         |
-| 运行 Agent 评测  | `bun run agent-lab list`           | 列出连续旅程；`plan` 离线生成矩阵，`run` 驱动真实 app。                                  |
+| 审计 Agent 任务  | `bun run agent-lab audit --session <id>` | 零模型调用审计真实任务；复现问题用显式 `promote` / `replay`。                       |
 
 ## 完整命令表
 
@@ -46,16 +47,20 @@ bun run scripts:run check:architecture:fix
 | 只查当前差异架构     | `bun run scripts:run check:architecture:changed` | 类似 eslint 的 changed-files 模式，只覆盖 git diff 和未跟踪文件。                                            |
 | 启动自动重启开发环境 | `bun run scripts:run dev:auto`                   | 低频 dev 变体，不挤在 root scripts 里。                                                                      |
 | 查看完整 root 命令   | `bun run scripts:help -- --full`                 | 展示 `full-root-scripts.mjs` 的完整命令表。                                                                  |
-| 验证 Agent Lab 契约  | `bun run scripts:run check:agent-lab`            | 严格解析 Journey，重建全部夹具并核对 suite、执行体与 verifier 登记。                                        |
+| 验证 Agent Lab 契约  | `bun run scripts:run check:agent-lab`            | 零模型调用校验真实任务协议、CLI、验收器、驱动探针和隔离夹具。                                              |
 
 ## VelarOS CLI 入口
 
-Agent 和包级工具优先走正式 CLI 门面。旧的 Agent / dev-workbench 脚本入口已经移除，不再作为兼容 runner 暴露：
+Agent 制品观测和独立 Host 运维走正式 CLI 门面。旧的 Agent / dev-workbench 脚本入口已经移除，模型工具不复制为 CLI runner：
 
 | 需求                    | 命令                                             | 说明                                     |
 | ----------------------- | ------------------------------------------------ | ---------------------------------------- |
 | 查看 Agent CLI manifest | `velaros agent manifest --json`                  | 查看内置 Agent CLI 门面的稳定命令清单。  |
 | 查看 Agent 任务状态     | `velaros agent status --workspace-root . --json` | 读取 workspace 中最近一次任务 artifact。 |
+| 刷新本地 CLI 链接       | `bun run link:local`                             | 链接 Platform 包并同步刷新 `velaros` bin。 |
+| 启动独立 Host           | `velaros serve --project-root .`                 | 启动无界面 Kernel Host，不启动 Desktop。  |
+| 查看 Host 状态          | `velaros serve status --json`                    | 读取独立 Host 的进程状态。                |
+| 打开 Host 控制页        | `velaros serve control`                          | 输出带短期控制令牌的本机控制页地址。      |
 
 ## Packages 通用脚本
 

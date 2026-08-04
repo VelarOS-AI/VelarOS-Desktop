@@ -6,7 +6,7 @@ import {
   SpinnerGapIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react'
-import type { AppLocale } from '@velaros-ai/core/types'
+import type { AppLocale } from '@velaros-ai/agent/protocol'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 
 import type {

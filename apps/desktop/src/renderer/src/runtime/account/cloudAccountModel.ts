@@ -1,4 +1,4 @@
-import type { ModelPricingCatalog } from '@velaros-ai/core/types'
+import type { ModelPricingCatalog } from '@velaros-ai/model/contracts'
 
 import type { CloudAccountPageTarget, CloudModelBillingQuery, CloudModelBillingSummary, CloudSupportChatRequest, CloudSupportChatResponse, CloudWebsitePageTarget } from '@velaros/ipc'
 

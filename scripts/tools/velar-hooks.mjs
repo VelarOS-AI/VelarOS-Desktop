@@ -6,6 +6,8 @@ import { readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, extname, join, resolve } from 'node:path'
 
+import { parseHookFlags } from './velar-hooks-args.mjs'
+
 const DefaultEndpointFile = join(tmpdir(), 'velaros-hooks-endpoint.json')
 const HooksLoginRequiredMessage = 'VelarOS Hooks 暂不可用，请先打开客户端并登录。'
 
@@ -89,27 +91,6 @@ Environment:
   VELAR_HOOKS_URL            Override hook server URL.
   VELAR_HOOKS_TOKEN          Override hook token.
 `)
-}
-
-function parseFlags(args) {
-  const flags = {}
-  const rest = []
-  for (let index = 0; index < args.length; index += 1) {
-    const item = args[index]
-    if (!item.startsWith('--')) {
-      rest.push(item)
-      continue
-    }
-    const key = item.slice(2)
-    const next = args[index + 1]
-    if (!next || next.startsWith('--')) {
-      flags[key] = true
-      continue
-    }
-    flags[key] = next
-    index += 1
-  }
-  return { flags, rest }
 }
 
 async function resolveEndpoint() {
@@ -390,7 +371,7 @@ async function main() {
     return
   }
 
-  const { flags, rest } = parseFlags(args)
+  const { flags, rest } = parseHookFlags(args)
 
   if (command === 'events') {
     const query = new URLSearchParams()

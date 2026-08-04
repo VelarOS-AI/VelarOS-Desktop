@@ -39,6 +39,7 @@ void test('AirJelly runtime metadata follows the concrete gateway model capacity
           provider: 'bedrock',
           model: 'global.anthropic.claude-sonnet-4-6',
           region: 'us-east-1',
+          inputModalities: ['text', 'image'],
         })
       }
       throw new Error(`Unexpected AirJelly test request: ${url}`)
@@ -65,6 +66,7 @@ void test('AirJelly runtime metadata follows the concrete gateway model capacity
     assert.equal(metadata?.model, 'ultra')
     assert.equal(metadata?.contextWindow, 200_000)
     assert.equal(metadata?.providerModel, 'anthropic/global.anthropic.claude-sonnet-4-6')
+    assert.deepEqual(metadata?.inputModalities, ['text', 'image'])
     assert.equal(
       resolveProviderScriptContextWindow({
         providerId: AirJellyProviderId,

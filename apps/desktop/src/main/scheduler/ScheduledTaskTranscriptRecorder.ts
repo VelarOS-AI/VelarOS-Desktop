@@ -9,8 +9,8 @@
  *
  * 纯内存、无 IO、无 React，便于单测。failsafe：未知/无关事件忽略；序列化失败兜底为占位串。
  */
+import type { AgentEvent } from '@velaros-ai/agent/protocol'
 import { isEmpty, isString } from '@velaros-ai/core'
-import type { AgentEvent } from '@velaros-ai/core/types'
 
 import { type ScheduledTaskTranscriptBlock } from '@velaros/ipc'
 

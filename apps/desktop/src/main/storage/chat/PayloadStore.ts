@@ -3,12 +3,8 @@ import { existsSync, readdirSync, readFileSync, rmdirSync, rmSync } from 'node:f
 import { mkdir, readdir, readFile, rm, rmdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import type {
-  ChatSessionPayloadSnapshot,
-  ChatSessionToolResultPayload,
-  ChatSessionWidgetArtifactVersion,
-  SerializedMessage,
-} from '@velaros-ai/core'
+import { compactToolResultForDisplay } from '@velaros-ai/agent'
+import type { ChatSessionPayloadSnapshot, ChatSessionToolResultPayload, ChatSessionWidgetArtifactVersion, SerializedMessage } from '@velaros-ai/agent/protocol'
 import {
   isArray,
   isBlank,
@@ -25,7 +21,6 @@ import {
   writeJsonFileAtomically,
   writeJsonFileAtomicallySync,
 } from '@velaros-ai/core/utils/FilePersistence'
-import { compactToolResultForDisplay } from '@velaros-ai/core/utils/toolResultSerialization'
 
 import { storagePathService } from '../core/PathService'
 import { KeyedSerialQueue } from '../core/SerialQueue'

@@ -1,4 +1,4 @@
-import type { ChatSuggestionItem, ChatSuggestionPhase } from '@velaros-ai/core/types'
+import type { ChatSuggestionItem, ChatSuggestionPhase } from '@velaros-ai/agent/protocol'
 import { type MemoryRecallItem, SYSTEM_MEMORY_SCOPE } from '@velaros-ai/memory'
 import { z } from 'zod'
 

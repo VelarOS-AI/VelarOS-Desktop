@@ -1,5 +1,5 @@
 import { SkillFileStore } from '@velaros-ai/agent'
-import type { AgentRoleId } from '@velaros-ai/core/types'
+import type { AgentRoleId } from '@velaros-ai/agent/protocol'
 
 import { storagePathService } from '../../storage/core/PathService'
 

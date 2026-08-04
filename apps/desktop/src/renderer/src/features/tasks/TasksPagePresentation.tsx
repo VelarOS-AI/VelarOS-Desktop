@@ -1,4 +1,4 @@
-import { lazy, type ReactElement, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { type ReactElement, useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ArrowClockwiseIcon,
   PauseIcon,
@@ -9,8 +9,8 @@ import {
   TrashIcon,
   XIcon,
 } from '@phosphor-icons/react'
+import { type ReasoningLevel, type SerializedMessage } from '@velaros-ai/agent/protocol'
 import { isEmpty, isPresent } from '@velaros-ai/core'
-import { type ReasoningLevel, type SerializedMessage } from '@velaros-ai/core/types'
 import type { SystemBackgroundTaskRecord } from '@velaros-ai/system/contracts'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
@@ -38,7 +38,10 @@ import { type MessageKey, useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
 import { BackgroundTaskList } from './components/BackgroundTaskList'
-import type { ScheduledTaskComposerState } from './components/ScheduledTaskComposerDialog'
+import {
+  ScheduledTaskComposerDialog,
+  type ScheduledTaskComposerState,
+} from './components/ScheduledTaskComposerDialog'
 import {
   getScheduledTaskScheduleSummary,
   getScheduledTaskSpace,
@@ -52,12 +55,6 @@ import { transcriptToReplayWorkerThread } from './models/transcriptReplay'
 import styles from '@/styles/features/tasks/TasksPage.module.css'
 
 const cx = StyleUtils.bindCx(styles)
-const LazyScheduledTaskComposerDialog = lazy(async () =>
-  import('./components/ScheduledTaskComposerDialog').then((module) => ({
-    default: module.ScheduledTaskComposerDialog,
-  }))
-)
-
 type FormState = ScheduledTaskComposerState
 
 export function TasksPagePresentation({ scheduled, background }: TasksPageModel): ReactElement {
@@ -361,19 +358,17 @@ export function TasksPagePresentation({ scheduled, background }: TasksPageModel)
       </div>
 
       {formState.mode !== 'closed' && (
-        <Suspense fallback={null}>
-          <LazyScheduledTaskComposerDialog
-            state={formState}
-            submitting={submitting}
-            onCreate={(input) => {
-              void handleCreate(input)
-            }}
-            onUpdate={(input) => {
-              void handleUpdate(input)
-            }}
-            onClose={closeForm}
-          />
-        </Suspense>
+        <ScheduledTaskComposerDialog
+          state={formState}
+          submitting={submitting}
+          onCreate={(input) => {
+            void handleCreate(input)
+          }}
+          onUpdate={(input) => {
+            void handleUpdate(input)
+          }}
+          onClose={closeForm}
+        />
       )}
 
       <SettingsPanelDialog

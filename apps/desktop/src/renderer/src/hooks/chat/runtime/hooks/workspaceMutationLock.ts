@@ -1,6 +1,6 @@
 import { useRef } from 'react'
+import type { AppLocale } from '@velaros-ai/agent/protocol'
 import { AppError } from '@velaros-ai/core/error'
-import type { AppLocale } from '@velaros-ai/core/types'
 
 import { useMemoizedFn } from '@hooks/ahooks'
 import { readMessage } from '@/i18n'

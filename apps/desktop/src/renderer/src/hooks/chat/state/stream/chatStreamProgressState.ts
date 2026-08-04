@@ -1,4 +1,3 @@
-import { isPresent, toNullable } from '@velaros-ai/core'
 import type {
   StreamAbortedPayload,
   StreamContextUsageEstimatePayload,
@@ -9,7 +8,8 @@ import type {
   StreamTurnEndPayload,
   StreamTurnStartPayload,
   StreamUsageTelemetryPayload,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
+import { isPresent, toNullable } from '@velaros-ai/core'
 
 import type { ChatSession, ChatTraceEvent } from '@hooks/chat'
 
@@ -91,7 +91,6 @@ export function applyContextUsageEstimateState(
     estimatedTokens,
     estimatedChars,
     contextWindow,
-    modelContextWindow,
     usableContextWindow,
     reservedOutputTokens,
     tokenPercent,
@@ -113,7 +112,6 @@ export function applyContextUsageEstimateState(
         estimatedTokens,
         estimatedChars,
         contextWindow,
-        modelContextWindow,
         usableContextWindow,
         reservedOutputTokens,
         tokenPercent,

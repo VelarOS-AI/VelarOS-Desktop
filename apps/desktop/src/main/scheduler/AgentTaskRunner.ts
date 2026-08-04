@@ -13,11 +13,11 @@
  */
 import type { SoloExecutionService } from '@velaros-ai/agent'
 import { ExecutionEventBus } from '@velaros-ai/agent'
+import type { StreamWorkerThreadPayload } from '@velaros-ai/agent/protocol'
+import { reasoningLevelToThinkingDepth } from '@velaros-ai/agent/protocol'
+import { ChatRuntimeEvents } from '@velaros-ai/agent/protocol'
 import { isEmpty, isString, Log, toOptional } from '@velaros-ai/core'
-import { reasoningLevelToThinkingDepth } from '@velaros-ai/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros-ai/core/error'
-import type { StreamWorkerThreadPayload } from '@velaros-ai/core/types'
-import { ChatRuntimeEvents } from '@velaros-ai/core/types'
 import type { ModelMessage } from 'ai'
 
 import type { ScheduledTaskRunStatus } from '@velaros/ipc'
@@ -48,6 +48,7 @@ import {
   classifyScheduledTaskLedgerStatus,
 } from './ScheduledTaskLedger'
 import { type ScheduledTaskLedgerSummarizer } from './ScheduledTaskLedgerSummarizer'
+import { resolveScheduledTaskRunOutcome } from './ScheduledTaskRunOutcome'
 import { resolveScheduledTaskToolPolicy } from './ScheduledTaskToolPolicy'
 import { ScheduledTaskTranscriptRecorder } from './ScheduledTaskTranscriptRecorder'
 
@@ -201,6 +202,32 @@ export class AgentScheduledTaskRunner {
           ChatRuntimeEvents.aborted(detail, undefined, 'EXECUTION_ABORTED')
         )
         return { status: 'skipped', detail }
+      }
+
+      const outcome = resolveScheduledTaskRunOutcome(recorder.getBlocks())
+      if (outcome.status !== 'success') {
+        const detail = outcome.detail ?? '定时任务未确认完成。'
+        this.persistTranscript(task, runId, startedAt, outcome.status, detail, recorder)
+        await this.updateLedgerAfterRun(
+          task,
+          runId,
+          startedAt,
+          outcome.status,
+          detail,
+          recorder,
+          previousLedger
+        )
+        this.emitWorkerLifecycle(
+          task,
+          runId,
+          sourceSessionId,
+          'failed',
+          'failed',
+          Date.now(),
+          detail
+        )
+        this.options.stream?.emitRuntime(sourceSessionId, ChatRuntimeEvents.error(detail))
+        return outcome
       }
 
       this.persistTranscript(task, runId, startedAt, 'success', null, recorder)

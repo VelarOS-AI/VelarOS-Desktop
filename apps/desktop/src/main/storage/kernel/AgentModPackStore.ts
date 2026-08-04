@@ -6,7 +6,11 @@ import type {
   AgentModPackDescriptorLike,
   AgentModPackReader,
 } from '@velaros-ai/agent'
-import { AgentModPackProvidesId, VelarosModManifestFileName } from '@velaros-ai/agent/protocol'
+import {
+  AgentModPackProvidesId,
+  parseVelarosModEnvelope,
+  VelarosModManifestFileName,
+} from '@velaros-ai/agent/protocol'
 import { isArray, isPlainObject, isString, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
@@ -112,34 +116,31 @@ interface DesktopBundledAgentModDefinition {
 }
 
 function readManifestIdentity(raw: unknown, packDirectory: string): DesktopAgentModPackManifest {
-  if (!isPlainObject(raw)) {
-    throw new AppError('VALIDATION', `${packDirectory} 的 velaros.mod.json 不是对象`)
-  }
-  // 分节信封(velaros.mod.json):身份住 module 节;宿主只读 module 节,agent 节归领域 Loader。
-  const manifest = raw.module
-  if (!isPlainObject(manifest)) {
-    throw new AppError('VALIDATION', `${packDirectory} 的 velaros.mod.json 缺少 module 节`)
-  }
-  const id = manifest.id
-  if (!isString(id) || id.trim().length === 0) {
-    throw new AppError('VALIDATION', `${packDirectory} 的 module 节缺少 id`)
+  const parsed = parseVelarosModEnvelope(raw, { origin: packDirectory })
+  if (!parsed.ok) {
+    throw new AppError(
+      'VALIDATION',
+      parsed.diagnostics
+        .map((diagnostic) => `${diagnostic.path ?? '<root>'}: ${diagnostic.message}`)
+        .join('; ')
+    )
   }
   // trust 与 displayName 住 agent 节（九轴 manifest 的字段）；宿主只取这两个字面值——前者决定
   // 要不要过签名门，后者是设置页「来自 <mod>」的来源标注。**不能从 module 节取 displayName**：
   // 那一节的 schema 是 strictObject（上游信封校验），多一个字段整包就拒载。
-  const agentSection = raw.agent
+  const { agent: agentSection, module, ui } = parsed.envelope
   const agent: Record<string, unknown> = isPlainObject(agentSection) ? agentSection : {}
   const trust = agent.trust
   const displayName = agent.displayName
   return {
-    id: id.trim(),
-    ...(isString(manifest.version) ? { version: manifest.version } : {}),
+    id: module.id,
+    version: module.version,
     ...(isString(displayName) && displayName.trim().length > 0
       ? { displayName: displayName.trim() }
       : {}),
     ...(isString(trust) ? { trust } : {}),
     // `ui` 是信封的兄弟节，不在 module 节内——从 raw 顶层取，原样透传。
-    ui: raw.ui,
+    ui,
   }
 }
 

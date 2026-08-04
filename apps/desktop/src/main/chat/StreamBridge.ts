@@ -1,12 +1,12 @@
 import { chatStreamProtocol } from '@velaros-ai/agent'
-import { Log, toOptional } from '@velaros-ai/core'
-import type { SerializedError } from '@velaros-ai/core/error'
 import type {
   AgentEvent,
   ChatStreamEvent,
   StreamDebugPayload,
   StreamStatePayload,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
+import { Log, toOptional } from '@velaros-ai/core'
+import type { SerializedError } from '@velaros-ai/core/error'
 import type { BrowserWindow } from 'electron'
 
 import { IpcChannel, type IpcEventChannel, type IpcEventPayload } from '@velaros/ipc'

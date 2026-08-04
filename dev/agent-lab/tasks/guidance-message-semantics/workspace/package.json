@@ -1,0 +1,8 @@
+{
+  "name": "guidance-message-semantics-task",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test"
+  }
+}

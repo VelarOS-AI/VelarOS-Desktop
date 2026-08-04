@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+import { parseHookFlags } from '../../../../scripts/tools/velar-hooks-args.mjs'
+
+test('boolean send flags do not consume the task message', () => {
+  assert.deepEqual(
+    parseHookFlags([
+      '--session',
+      'browser-session',
+      '--model',
+      'pro',
+      '--no-goal-mode',
+      'inspect the current page',
+    ]),
+    {
+      flags: {
+        session: 'browser-session',
+        model: 'pro',
+        'no-goal-mode': true,
+      },
+      rest: ['inspect the current page'],
+    }
+  )
+})
+
+test('boolean pet flags do not consume the spoken message', () => {
+  assert.deepEqual(parseHookFlags(['say', '--no-repeat', 'hello from Codex']), {
+    flags: { 'no-repeat': true },
+    rest: ['say', 'hello from Codex'],
+  })
+})
+
+test('explicit boolean values and inline values remain supported', () => {
+  assert.deepEqual(
+    parseHookFlags(['--goal-mode=false', '--full', 'true', '--timeout-ms=5000', 'task']),
+    {
+      flags: {
+        'goal-mode': 'false',
+        full: 'true',
+        'timeout-ms': '5000',
+      },
+      rest: ['task'],
+    }
+  )
+})
+
+test('double dash makes every following token positional', () => {
+  assert.deepEqual(parseHookFlags(['--session', 's1', '--', '--literal', 'message']), {
+    flags: { session: 's1' },
+    rest: ['--literal', 'message'],
+  })
+})

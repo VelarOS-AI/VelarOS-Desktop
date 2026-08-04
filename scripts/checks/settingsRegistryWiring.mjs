@@ -14,7 +14,6 @@
 //  ⑥ 一次性迁移器：游标推进、幂等、既有 mods 载荷原样保全；
 //  ⑦ 权威层默认翻转的存量语义（§九 9.6/9.7）：新装落文件后端、存量按**磁盘数据事实**钉回
 //     记忆树、非出厂值一字不动、幂等、只碰 storeBackends 一格。
-//  ⑧ 工具 identity clean break：旧禁用项触发显式权限复核，当前 canonical 项不误触发。
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -585,41 +584,19 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
     const before = {
       system: {
         memory: { enabled: false, derivedIndexBackends: ['vector'], capture: { chat: false } },
-        disabledToolNames: ['keep_me'],
+        disabledToolNames: ['system:run'],
       },
     }
     const { store } = runConfigMigrations(before, legacyInstall)
     assert.equal(store.system.memory.enabled, false)
     assert.deepEqual(store.system.memory.derivedIndexBackends, ['vector'])
     assert.deepEqual(store.system.memory.capture, { chat: false })
-    assert.deepEqual(store.system.disabledToolNames, ['keep_me'])
+    assert.deepEqual(store.system.disabledToolNames, ['system:run'])
   })
 
   step('⑦ 权威层单选：钉的是单元素数组（多元素只是回落序，读起来像两个后端在用）', () => {
     const { store } = runConfigMigrations({ system: {} }, legacyInstall)
     assert.equal(readBackends(store).length, 1)
-  })
-}
-
-// ─── ⑧：工具权限 clean break 的 fail-closed 迁移（004）─────────────────────────
-{
-  const environment = { hasLegacyMemoryTreeData: () => false }
-
-  step('⑧ 旧式禁用工具名触发权限复核，并完整保留原始记录', () => {
-    const { store } = runConfigMigrations(
-      { system: { disabledToolNames: ['ws_read', 'system:run'] } },
-      environment
-    )
-    assert.equal(store.system.toolPermissionReviewRequired, true)
-    assert.deepEqual(store.system.disabledToolNames, ['ws_read', 'system:run'])
-  })
-
-  step('⑧ 只有 canonical 禁用项时不制造复核提示', () => {
-    const { store } = runConfigMigrations(
-      { system: { disabledToolNames: ['system:run'] } },
-      environment
-    )
-    assert.equal(store.system.toolPermissionReviewRequired, undefined)
   })
 }
 

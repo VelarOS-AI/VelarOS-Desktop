@@ -1,4 +1,4 @@
-import type { ChatPromptFeatureId } from '@velaros-ai/core/types'
+import type { ChatPromptFeatureId } from '@velaros-ai/agent/protocol'
 
 export const ActivateChatPromptFeatureEventName = 'velaros:activate-chat-prompt-feature'
 

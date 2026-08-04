@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 
+import { ReasoningLevelValues } from '@velaros-ai/agent/protocol'
 import { isBlank, isFiniteNumber, isPresent, isString, Log } from '@velaros-ai/core'
-import { ReasoningLevelValues } from '@velaros-ai/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros-ai/core/error'
 
 import type { RealtimeAudioClientSecret } from '@velaros/ipc'

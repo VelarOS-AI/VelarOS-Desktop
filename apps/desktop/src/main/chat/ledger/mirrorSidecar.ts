@@ -16,9 +16,12 @@ export interface MirrorSidecarMessage {
   fingerprint: string
 }
 
-/** 每会话 sidecar 持久态（v1）。 */
+/**
+ * 每会话 sidecar 持久态（v2）。v2 表示镜像采用 run 生命周期终态门并支持指纹变异后回卷重投；
+ * 旧版影子账本可能冻结过阶段性 assistant 内容，直接判无效并由当前快照重建，不保兼容读取。
+ */
 export interface MirrorSidecarSnapshot {
-  version: 1
+  version: 2
   sessionId: string
   /** sidecar 已确认的账本**总** entry 条数（消息 draft + session-info + compaction）；crash-residue 对账用。 */
   ledgerEntryCount: number
@@ -46,7 +49,7 @@ export function parseSidecarSnapshot(sessionId: string, raw: string): Nullable<M
   } catch {
     return null // arch-guard:silent-catch-ok 半截/非法 JSON=视作无 sidecar（镜像走迁移/新建，非致命观察者）
   }
-  if (!isRecord(json) || json.version !== 1) return null
+  if (!isRecord(json) || json.version !== 2) return null
   const ledgerEntryCount = numberOrNull(json.ledgerEntryCount)
   if (isNull(ledgerEntryCount) || ledgerEntryCount < 0) return null
   const rawMessages = isArray(json.messages) ? json.messages : []
@@ -62,7 +65,7 @@ export function parseSidecarSnapshot(sessionId: string, raw: string): Nullable<M
       fingerprint: item.fingerprint,
     })
   }
-  return { version: 1, sessionId, ledgerEntryCount, messages }
+  return { version: 2, sessionId, ledgerEntryCount, messages }
 }
 
 /**
@@ -110,6 +113,25 @@ export class MutableMirrorSidecar {
     return toNullable(this.byMessageId.get(messageId)?.fingerprint)
   }
 
+  /** 从指定消息起返回镜像记录快照（含其后所有记录），供账本回卷先计算安全截断点。 */
+  public recordsFrom(messageId: string): MirrorSidecarMessage[] {
+    const index = this.messages.findIndex((message) => message.messageId === messageId)
+    if (index < 0) return []
+    return this.messages.slice(index).map((message) => ({
+      ...message,
+      entryIds: [...message.entryIds],
+    }))
+  }
+
+  /** 指纹变异后移除指定消息及其后所有身份记录；调用方须先完成对应账本文件截断。 */
+  public truncateFrom(messageId: string): void {
+    const index = this.messages.findIndex((message) => message.messageId === messageId)
+    if (index < 0) return
+    const removed = this.messages.splice(index)
+    for (const message of removed) this.byMessageId.delete(message.messageId)
+    this.dirty = true
+  }
+
   /** 登记一条新镜像消息（append 后调用）。 */
   public recordMessage(messageId: string, entryIds: string[], fingerprint: string): void {
     const record: MirrorSidecarMessage = { messageId, entryIds: [...entryIds], fingerprint }
@@ -131,7 +153,7 @@ export class MutableMirrorSidecar {
   public toSnapshot(ledgerEntryCount: number): MirrorSidecarSnapshot {
     this.dirty = false
     return {
-      version: 1,
+      version: 2,
       sessionId: this.sessionId,
       ledgerEntryCount,
       messages: this.messages.map((message) => ({ ...message, entryIds: [...message.entryIds] })),

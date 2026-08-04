@@ -5,9 +5,9 @@ import {
   readPromptAuditFile,
   readSpanLedgerFile,
 } from '@velaros-ai/agent'
+import type { ChatFolderRegistrySnapshot } from '@velaros-ai/agent/protocol'
 import { isEmpty, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { ChatFolderRegistrySnapshot } from '@velaros-ai/core/types'
 
 import {
   type ChatSessionStateDiskEntry,

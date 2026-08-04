@@ -1,5 +1,5 @@
+import type { TurnContextAppendHub } from '@velaros-ai/agent'
 import { Log } from '@velaros-ai/core'
-import type { TurnContextAppendHub } from '@velaros-ai/core/utils/TurnContextLedger'
 
 import type { DesktopProjectFilesChangedEvent } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'

@@ -1,10 +1,10 @@
-import { isEmpty,toNullable } from '@velaros-ai/core'
 import {
   type AppLocale,
   type ExecutionEventRecord,
   type ExecutionPlanView,
   type StreamExecutionGraphPayload,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
+import { isEmpty,toNullable } from '@velaros-ai/core'
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import type { ReactNode } from 'react'

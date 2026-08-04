@@ -1,6 +1,5 @@
-
-import React, { createContext, useCallback, useContext, useMemo } from 'react'
-import type { AppLocale } from '@velaros-ai/core/types'
+import React, { useCallback, useMemo } from 'react'
+import type { AppLocale } from '@velaros-ai/agent/protocol'
 import {
   ConversationActionPortProvider,
   ConversationBlockHooksProvider,
@@ -19,18 +18,7 @@ import { desktopConversationBlockHooks } from '@/runtime/conversation/desktopCon
 import { desktopConversationRenderSlots } from '@/runtime/conversation/desktopConversationRenderSlots'
 
 import { type I18nContextValue, setTranslationKeyDebugMode, translateMessage } from './i18n.shared'
-
-const i18nContextHotData = import.meta.hot?.data as LooseOptional<{
-  i18nContext?: React.Context<Nullable<I18nContextValue>>
-}>
-
-/** 热更新时复用同一 Context，避免 Provider 与 useI18n 指向不同实例。 */
-const I18nContext =
-  i18nContextHotData?.i18nContext ?? createContext<Nullable<I18nContextValue>>(null)
-
-if (import.meta.hot) {
-  import.meta.hot.data.i18nContext = I18nContext
-}
+import { I18nContext } from './I18nContext'
 
 function createUiLocalizationMessages(
   locale: AppLocale,
@@ -139,14 +127,4 @@ function StaticI18nProvider({
   )
 }
 
-function useI18n(): I18nContextValue {
-  const context = useContext(I18nContext)
-
-  if (!context) {
-    throw new RendererError('useI18n must be used within I18nProvider')
-  }
-
-  return context
-}
-
-export { I18nProvider, StaticI18nProvider, useI18n }
+export { I18nProvider, StaticI18nProvider }

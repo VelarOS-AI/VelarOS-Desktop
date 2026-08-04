@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const projectsRoot = path.dirname(root)
-// @velaros-ai/* 住 Platform 火车;@velaros/*(arch-guard 等)是个人开源独立仓,同样吃本地副本不吃 github。
+// @velaros-ai/* 只由 Platform 提供；@velaros/arch-guard 由独立 Arch Guard 仓提供。
 const scopes = ['@velaros-ai/', '@velaros/']
 const inLinkScopes = (name) => scopes.some((scope) => name?.startsWith(scope))
 const readJson = async (file) => JSON.parse(await readFile(file, 'utf8'))
@@ -54,44 +54,24 @@ for (const manifest of manifests) {
   }
 }
 
-// VelarOS-Platform 是 @velaros-ai/* 的唯一权威单仓,同名包一律优先 Platform
-// （如 html-artifacts 在火车与个人开源仓各有一份,火车赢）。
-// 其余 VelarOS-* sibling（Arch-Guard 等）是正牌独立仓,不是过渡回落——旧领域七仓已于
-// 2026-07-29 归档删除。
-const canonicalRepoName = 'VelarOS-Platform'
-
 const available = new Map()
 const registerAvailablePackage = (manifest, directory, repoName) => {
   if (!inLinkScopes(manifest.name)) return
 
-  const candidate = {
-    directory,
-    repoName,
-    canonical: repoName === canonicalRepoName,
-    version: manifest.version ?? '0.0.0',
+  if (available.has(manifest.name)) {
+    throw new Error(`Package ${manifest.name} is declared by more than one authoritative source`)
   }
-  const current = available.get(manifest.name)
-  if (!current) {
-    available.set(manifest.name, candidate)
-    return
-  }
-  // Platform 一票压过旧仓；旧仓之间才比版本号。
-  if (current.canonical !== candidate.canonical) {
-    if (candidate.canonical) available.set(manifest.name, candidate)
-    return
-  }
-  if (current.version.localeCompare(candidate.version, undefined, { numeric: true }) < 0) {
-    available.set(manifest.name, candidate)
-  }
+  available.set(manifest.name, { directory, manifest, repoName })
 }
 
-for (const repo of await readdir(projectsRoot, { withFileTypes: true })) {
-  if (!repo.isDirectory() || !repo.name.startsWith('VelarOS-')) continue
-  const siblingRoot = path.join(projectsRoot, repo.name)
+const sourceRepositories = ['VelarOS-Platform', 'VelarOS-Arch-Guard']
+for (const repoName of sourceRepositories) {
+  const siblingRoot = path.join(projectsRoot, repoName)
+  if (!(await exists(siblingRoot))) continue
   const rootManifestPath = path.join(siblingRoot, 'package.json')
   if (await exists(rootManifestPath)) {
     const manifest = await readJson(rootManifestPath)
-    registerAvailablePackage(manifest, siblingRoot, repo.name)
+    registerAvailablePackage(manifest, siblingRoot, repoName)
   }
 
   const siblingPackages = path.join(siblingRoot, 'packages')
@@ -101,7 +81,7 @@ for (const repo of await readdir(projectsRoot, { withFileTypes: true })) {
     const packageDir = path.join(siblingPackages, entry.name)
     const manifestPath = path.join(packageDir, 'package.json')
     if (!(await exists(manifestPath))) continue
-    registerAvailablePackage(await readJson(manifestPath), packageDir, repo.name)
+    registerAvailablePackage(await readJson(manifestPath), packageDir, repoName)
   }
 }
 
@@ -126,9 +106,43 @@ const linkIntoProject = async (base, name, directory) => {
   await symlink(directory, target, 'dir')
 }
 
+const linkedBinOwners = new Map()
+const linkPackageBinsIntoProject = async (base, manifest, directory) => {
+  const entries =
+    typeof manifest.bin === 'string'
+      ? [[manifest.name.split('/').at(-1), manifest.bin]]
+      : Object.entries(manifest.bin ?? {})
+
+  for (const [command, relativeTarget] of entries) {
+    if (!command || typeof relativeTarget !== 'string') continue
+
+    const currentOwner = linkedBinOwners.get(command)
+    if (currentOwner && currentOwner !== manifest.name) {
+      throw new Error(
+        `Local packages ${currentOwner} and ${manifest.name} both declare the ${command} bin`
+      )
+    }
+    linkedBinOwners.set(command, manifest.name)
+
+    const target = path.join(base, 'node_modules', '.bin', command)
+    const source = path.join(directory, relativeTarget)
+    await mkdir(path.dirname(target), { recursive: true })
+    if (await entryExists(target)) {
+      const stat = await lstat(target)
+      if (stat.isSymbolicLink()) {
+        const current = path.resolve(path.dirname(target), await readlink(target))
+        if (current === source) continue
+      }
+      await rm(target, { recursive: true, force: true })
+    }
+    await symlink(path.relative(path.dirname(target), source), target, 'file')
+  }
+}
+
 for (const item of packageManifests) {
   run(['link'], item.directory)
   await linkIntoProject(root, item.manifest.name, item.directory)
+  await linkPackageBinsIntoProject(root, item.manifest, item.directory)
 }
 
 for (const name of externalNames) {
@@ -136,6 +150,7 @@ for (const name of externalNames) {
   if (!candidate) throw new Error(`No sibling checkout provides ${name}`)
   run(['link'], candidate.directory)
   await linkIntoProject(root, name, candidate.directory)
+  await linkPackageBinsIntoProject(root, candidate.manifest, candidate.directory)
 }
 
 for (const item of packageManifests) {

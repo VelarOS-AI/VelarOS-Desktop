@@ -59,7 +59,7 @@
 
 ```ts
 // VelarOS-Platform 仓 packages/agent（@velaros-ai/agent），src/agent/context/residency/
-// （设计初稿写的 VelarOS-Kernel/agent-runtime 已随四仓判决并入 Platform，B0 落地时修正）
+// 实现位于 VelarOS-Platform 的 Agent 领域包。
 interface ContextRecord {
   id: string // 单调有序，稳定
   kind:
@@ -181,7 +181,10 @@ handoff 卡（比 v1 的 runway 采样干净；35% 阈值留作扫参对象）�
 `A2-distill-always`（distill=aux：**机械器械没达标就花这一跳**）/ `A3-adaptive`（论文主臂：
 再过上面三道判据）。另 `epochBatching:false` 隐藏开关做逐轮 vs 批处理的缓存对照（RQ2 专用）。
 
-## 8. 实施序（用户裁决：实施阶段只走 check 链，电池/friction 门待明确开闸）
+## 8. 实施序（历史实验矩阵；现行产品验证改走真实任务审计）
+
+> 2026-08-02 起固定电池/friction 门退役。下列 arm 只在明确开展治理实验时按实验方案运行，
+> 不进入日常产品回归；现行入口见 [agent-lab.md](./agent-lab.md)。
 
 - **V2-B0 账本与投影**：Record/账本/投影纯函数 + 准入规则 + PayloadStore 对接；确定性
   序列化整改（P7）。**已交付**（Platform 仓 `6eb75d9`，纪要与裁决见 §11）。

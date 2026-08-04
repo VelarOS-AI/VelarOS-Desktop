@@ -1,5 +1,5 @@
+import type { ChatSuggestionItem } from '@velaros-ai/agent/protocol'
 import { isEmpty } from '@velaros-ai/core'
-import type { ChatSuggestionItem } from '@velaros-ai/core/types'
 import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
 import type { ReactElement } from 'react'
 

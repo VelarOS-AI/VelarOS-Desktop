@@ -1,5 +1,5 @@
+import type { AppLocale } from '@velaros-ai/agent/protocol'
 import { isString } from '@velaros-ai/core'
-import type { AppLocale } from '@velaros-ai/core/types'
 import { HTML_PREVIEW_PROMPT_EVENT } from '@velaros-ai/ui/conversation/html-preview/htmlPreviewConstants'
 
 import {

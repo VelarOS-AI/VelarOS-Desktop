@@ -18,6 +18,8 @@ import type {
 } from '@velaros-ai/agent-lab/protocol'
 import { ObservationFaces } from '@velaros-ai/agent-lab/protocol'
 
+import { DesktopCorpusRuntimeManager } from './corpus/CorpusRuntime'
+import { readDesktopExecutionEvidence } from './DesktopExecutionEvidence'
 import { applyLegMutation, prepareFixture, resolveFixtureRoot } from './Fixtures'
 
 export const DesktopExecutorIds = ['velar-internal', 'codex', 'claude-code'] as const
@@ -84,14 +86,37 @@ function externalExecutorUnavailable(transcript: readonly TranscriptBlock[]): st
   return match ? match[1]! : null
 }
 
-function withWorkspaceContract(session: SessionHandle, leg: LegSpec): LegSpec {
+function modelInputUnavailable(transcript: readonly TranscriptBlock[]): string | null {
+  const lastAssistantText = [...transcript]
+    .reverse()
+    .find(
+      (block) =>
+        block.role === 'assistant' && block.kind === 'text' && typeof block.text === 'string'
+    )?.text
+  if (!lastAssistantText) return null
+  return /当前模型.+未声明支持.+输入类型.+image/iu.test(lastAssistantText)
+    ? lastAssistantText.trim()
+    : null
+}
+
+function withWorkspaceContract(
+  session: SessionHandle,
+  leg: LegSpec,
+  space: JourneySpec['space'],
+  renderPrompt: (prompt: string) => string
+): LegSpec {
   const root = session.metadata.workspaceRoot
   if (typeof root !== 'string') return leg
+  const prompt = renderPrompt(leg.prompt)
+  const environmentBoundary = '除非任务明确要求，不得安装软件包、修改全局环境或修改 shell 配置。'
+  const contract = space === 'project'
+    ? `这是可复现实验。当前项目根目录是 ${root}；项目工具的路径必须相对当前项目解析，不得使用系统文件工具绕过项目边界，不得读写项目之外或处理凭据。${environmentBoundary}`
+    : space === 'browser'
+      ? `这是可复现实验。隔离网站已经作为当前浏览器工作区激活；必须使用浏览器工具观察和操作该网站，不得用系统或项目工具绕过页面交互，不得访问任务未授权的其他站点或处理凭据。${environmentBoundary}`
+      : `这是可复现实验。唯一授权工作目录是 ${root}；系统文件工具必须使用该目录内的绝对路径，不得读写该目录之外，不得读取或处理凭据。${environmentBoundary}`
   return {
     ...leg,
-    prompt: `这是可复现实验。唯一授权工作目录是 ${root}；不得读写该目录之外，不得读取或处理凭据。\n\n${
-      leg.prompt
-    }`,
+    prompt: `${contract}\n\n${prompt}`,
   }
 }
 
@@ -107,6 +132,7 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
   }
   const executorId = options.trial.executorId as DesktopExecutorId
   const external = executorId !== 'velar-internal'
+  let currentIdentity = identity(executorId, options.trial)
   const configuredRetries = Number(process.env.VELAR_AGENT_LAB_HOOK_RETRIES ?? 2)
   const client =
     options.client ??
@@ -116,11 +142,9 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
         Number.isInteger(configuredRetries) && configuredRetries >= 0 ? configuredRetries : 2,
       retryMs: 1_000,
     })
+  const corpusRuntime = new DesktopCorpusRuntimeManager()
   const commandExtras: JsonObject = {
     ...(external ? { engineId: executorId } : {}),
-    ...(options.journey.space === 'browser'
-      ? { browserSiteUrl: 'https://en.wikipedia.org/wiki/Helium' }
-      : {}),
   }
   const base = createVelarHooksDriver({
     id: `desktop-hooks:${executorId}`,
@@ -129,8 +153,17 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
     commandExtras,
     resolveWorkspaceRoot: resolveFixtureRoot,
     resolveSpace: () => (external ? 'engine' : options.journey.space),
-    sendParameters: (_session, leg) => hookParameters(leg),
-    classifyUnavailable: external ? externalExecutorUnavailable : undefined,
+    sendParameters: (session, leg) => {
+      const imageAttachment = corpusRuntime.imageAttachment(session)
+      return {
+        ...hookParameters(leg),
+        ...(options.journey.space === 'browser'
+          ? { browserSiteUrl: corpusRuntime.fixtureUrl(session) }
+          : {}),
+        ...(imageAttachment ? { imageAttachments: [imageAttachment] } : {}),
+      }
+    },
+    classifyUnavailable: external ? externalExecutorUnavailable : modelInputUnavailable,
     prepare: async (session, setup) => {
       if (options.trial.arm) {
         const response = await client.command({
@@ -141,7 +174,9 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
         requireSuccess('governance_op set_arm', response)
       }
       await prepareFixture(session, setup)
+      await corpusRuntime.prepare(session, setup, client)
     },
+    polling: { confirmation: 'wait' },
     capabilities: {
       observes: external
         ? observedFaces({ transcript: 'full', runtime: 'full' })
@@ -162,6 +197,7 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
 
   return {
     ...base,
+    identity: async () => currentIdentity,
     capabilities: async () => {
       const response = await client.command({ kind: 'bridge_ping', timeoutMs: 3_000 })
       requireSuccess('bridge_ping', response)
@@ -169,7 +205,9 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
     },
     send: async (session, leg) => {
       await applyLegMutation(session, leg)
-      const projected = withWorkspaceContract(session, leg)
+      const projected = withWorkspaceContract(session, leg, options.journey.space, (prompt) =>
+        corpusRuntime.renderPrompt(session, prompt)
+      )
       const action = leg.driverParameters.action
       if (action === 'concurrent-session') {
         const prompt = leg.driverParameters.prompt
@@ -212,7 +250,31 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
           detectorId: 'scripted-interruption',
           reason: 'Desktop Agent Lab intentionally interrupted this leg',
         }
-      return base.waitSettled(session, request)
+      let outcome = await base.waitSettled(session, request)
+      while (outcome.kind === 'awaiting-input') {
+        const resolved = await corpusRuntime.resolvePendingInteraction(session, client)
+        if (!resolved) break
+        outcome = await base.waitSettled(session, request)
+      }
+      if (outcome.kind === 'settled') {
+        await corpusRuntime.confirmScheduleProposal(session, client)
+      }
+      if (!external && outcome.kind === 'settled') {
+        const execution = await readDesktopExecutionEvidence(session.externalId ?? session.id)
+        if (execution) {
+          currentIdentity = {
+            ...currentIdentity,
+            provider: execution.provider ?? currentIdentity.provider,
+            model: execution.model ?? currentIdentity.model,
+            configuration: {
+              ...currentIdentity.configuration,
+              nativeRunId: execution.runId,
+              nativeTerminalStatus: execution.status,
+            },
+          }
+        }
+      }
+      return outcome
     },
     closeSession: async (session) => {
       const shadow = shadows.get(session.id)
@@ -221,10 +283,14 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
         await base.closeSession(shadow)
         shadows.delete(session.id)
       }
-      await base.closeSession(session)
-      if (options.trial.arm) {
-        const response = await client.command({ kind: 'governance_op', op: 'reset' })
-        requireSuccess('governance_op reset', response)
+      try {
+        await base.closeSession(session)
+      } finally {
+        await corpusRuntime.close(session)
+        if (options.trial.arm) {
+          const response = await client.command({ kind: 'governance_op', op: 'reset' })
+          requireSuccess('governance_op reset', response)
+        }
       }
     },
   }

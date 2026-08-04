@@ -1,5 +1,5 @@
-import { normalizePromptFeatures as normalizeOpaquePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
-import type { ChatPromptFeatureId, ToolCategoryId } from '@velaros-ai/core/types'
+import type { ChatPromptFeatureId, ToolCategoryId } from '@velaros-ai/agent/protocol'
+import { normalizePromptFeatures as normalizeOpaquePromptFeatures } from '@velaros-ai/agent/protocol'
 
 import { WorkspaceSpaceKind as Scope, type WorkspaceSpaceKind } from './DesktopCapabilityScopes'
 

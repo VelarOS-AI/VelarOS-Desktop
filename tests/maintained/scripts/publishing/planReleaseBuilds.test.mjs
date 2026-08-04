@@ -41,7 +41,7 @@ test('rejects a Desktop channel mismatch before any native rebuild', async () =>
   const probe = {
     assertPrivateRepository: async () => {},
     hasCompleteCandidate: async (_tag, pattern) =>
-      pattern.test('candidate-desktop-v0.1.9-canary.json'),
+      pattern.source.includes('(?:stable|beta|canary)'),
   }
 
   await assert.rejects(
@@ -106,6 +106,7 @@ test('checks remote plugin versions independently and skips only unchanged ids',
     'cloakbrowser',
     'computeruse',
     'airjelly-injector',
+    'web-agent-bridge',
   ])
 })
 

@@ -8,11 +8,11 @@ import {
   readSourcePayload,
   splitInlineReasoningTagDelta,
 } from '@velaros-ai/agent'
+import type { AppLocale, ExecutionRecord } from '@velaros-ai/agent/protocol'
+import { resolveThinkingDepth } from '@velaros-ai/agent/protocol'
+import { ChatRuntimeEvents } from '@velaros-ai/agent/protocol'
 import { Log } from '@velaros-ai/core'
-import { resolveThinkingDepth } from '@velaros-ai/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros-ai/core/error'
-import type { AppLocale, ExecutionRecord } from '@velaros-ai/core/types'
-import { ChatRuntimeEvents } from '@velaros-ai/core/types'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import {
   type AgentModelResolver,

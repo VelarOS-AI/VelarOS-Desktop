@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { isBlank, isEmpty, toNullable } from '@velaros-ai/core'
-import type { ChatSessionSearchResultGroup } from '@velaros-ai/core/types'
 import {
   normalizeSessionSearchText,
-} from '@velaros-ai/core/utils/sessionSearchText'
+} from '@velaros-ai/agent/chat'
+import type { ChatSessionSearchResultGroup } from '@velaros-ai/agent/protocol'
+import { isBlank, isEmpty, toNullable } from '@velaros-ai/core'
 
 import type { ChatSessionListItem } from '@hooks/chat'
 import { searchChatSessions } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'

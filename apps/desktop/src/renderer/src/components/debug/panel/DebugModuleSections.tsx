@@ -5,7 +5,7 @@ import type {
   ActiveContextGovernanceSuggestion,
   ChatContextRetrievalIndexDiagnostics,
   ChatSessionContextView,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 import { ScrollArea } from '@velaros-ai/ui/primitives/layout/ScrollArea'
 import type { ReactElement } from 'react'

@@ -1,12 +1,12 @@
-import type { BrowserElementSelection } from '@velaros-ai/browser/core/contracts'
-import { isBlank, isEmpty, toNullable } from '@velaros-ai/core'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
   ChatPromptFeatureId,
   RunProfileSelectionId,
-} from '@velaros-ai/core/types'
-import type { ReasoningLevel } from '@velaros-ai/core/types/team'
+} from '@velaros-ai/agent/protocol'
+import type { ReasoningLevel } from '@velaros-ai/agent/protocol'
+import type { BrowserElementSelection } from '@velaros-ai/browser/core/contracts'
+import { isBlank, isEmpty, toNullable } from '@velaros-ai/core'
 
 import type { AgentEngineTurnOverrides } from '@velaros/ipc'
 

@@ -5,7 +5,7 @@ import type {
   AgentRoleToolBindings,
   AgentSkillRepository,
 } from '@velaros-ai/agent'
-import type { AgentRoleId, ToolCategoryId } from '@velaros-ai/core/types'
+import type { AgentRoleId, ToolCategoryId } from '@velaros-ai/agent/protocol'
 import { ProjectToolNames } from '@velaros-ai/project'
 import { SystemToolNames } from '@velaros-ai/system'
 

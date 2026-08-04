@@ -24,11 +24,14 @@
       // 炸 typecheck,paths 全局钉单源。
       "@velaros-ai/core": ["./node_modules/@velaros-ai/core/dist/index.d.ts"],
       "@velaros-ai/core/*": ["./node_modules/@velaros-ai/core/dist/*"],
+      "@velaros-ai/kernel": ["./node_modules/@velaros-ai/kernel/dist/index.d.ts"],
+      "@velaros-ai/kernel/*": ["./node_modules/@velaros-ai/kernel/dist/*"],
       "@shared/*": ["./apps/desktop/src/shared/*"]
     }
   },
   "include": [
     "types/velaros-globals.d.ts",
+    "types/bun-sqlite.d.ts",
     "apps/desktop/src/main/**/*.ts",
     "apps/desktop/src/preload/**/*.ts",
     "apps/desktop/src/preload/**/*.d.ts",
@@ -43,6 +46,8 @@
     // 退役测试层里的 renderer 测试用相对路径引 renderer 源码,会把带 @utils/@hooks/@/ 别名
     // 的文件拽进本(node)项目——别名不在本配置,renderer 任何重构都可能炸 node typecheck
     // (2026-07-16 messageBubbleRenderModel 事故)。renderer 源码只归 tsconfig.web.json 检查。
-    "tests/maintained/src/renderer/**"
+    "tests/maintained/src/renderer/**",
+    // Agent Lab 真题的初始工作区必须保留可编译/可测试的真实缺陷，不能混入产品自身类型门禁。
+    "dev/agent-lab/tasks/**/workspace/**"
   ]
 }

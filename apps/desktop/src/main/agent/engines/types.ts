@@ -19,7 +19,7 @@
  * `EngineDescriptor`（引擎是什么）→ `EngineDialectAdapter`（引擎事件怎么变成 AgentEvent）→
  * `EngineTurnWalRecord`（崩溃后凭什么把一轮接回来）。
  */
-import type { AgentEvent, AppLocale, ApprovalDecision } from '@velaros-ai/core/types'
+import type { AgentEvent, AppLocale, ApprovalDecision } from '@velaros-ai/agent/protocol'
 
 import type { CliConnectorDefinition } from '../connectors/cli'
 

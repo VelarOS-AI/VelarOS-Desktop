@@ -1,3 +1,10 @@
+import type {
+  ChatPromptFeatureId,
+  UserActionCard,
+  UserActionCardResult,
+  UserActionForm,
+  UserActionFormValue,
+} from '@velaros-ai/agent/protocol'
 import {
   isArray,
   isBlank,
@@ -12,13 +19,6 @@ import {
   toNullable,
   toOptional,
 } from '@velaros-ai/core'
-import type {
-  ChatPromptFeatureId,
-  UserActionCard,
-  UserActionCardResult,
-  UserActionForm,
-  UserActionFormValue,
-} from '@velaros-ai/core/types'
 import { z } from 'zod'
 
 import {

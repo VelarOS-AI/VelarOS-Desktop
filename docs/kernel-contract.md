@@ -1,7 +1,6 @@
 # VelarOS 内核宪章（Kernel Contract）
 
-> 状态：内核边界的**唯一裁决依据**。本文记录三轮 kernel 架构对抗评审（共 22 个评审 agent，归档
-> wf_48b8797c-93a / wf_96497c04-ba4 / wf_f124f0c9-f5b）定稿的"重生架构"：判决、分层、契约、
+> 状态：内核边界的**唯一裁决依据**。本文定义当前有效的分层、契约、
 > 冻结清单与处决清单。后续任何并行开发实例（人类或 AI）在"某能力属于内核还是产品""某接口是否
 > 可动"发生分歧时，以本文为准；本文未覆盖的新判决须先并入本文再落地。
 >
@@ -11,32 +10,14 @@
 > `mod-architecture-blueprint.md` 管**贡献点模型**（声明式 manifest 与 mod-loader）。
 > 四者冲突时，边界判决以本文为准，路线节奏以演进计划为准。
 
-> **2026-07-30 外部 agent 引擎判决**：Claude Code / Codex 作为会话执行体接入；主进程绑定权威、
-> 单 driver/互斥/流、审批 WAL 与 fail-closed 恢复等安全档见
-> **[§17 外部 agent 引擎判决](#17-外部-agent-引擎判决2026-07-30)**。
-
-> **2026-07-29 进程拓扑判决（最新，覆盖 07-25 终裁的进程口径）**：Kernel 的正式形态是
-> **库优先、进程可选**——`new Kernel()` 进程内装载是默认，`velaros serve` 是同一栈的部署模式，
-> 不是另一个内核。「Kernel = 独立共享服务 / daemon」作为**架构形态**的表述**自本判决起被取代**；
-> 07-25 终裁的其余内容（Ring 0 最小集、Agent 与上下文治理出核、能力全模块化、宿主只是装配者）
-> **原样成立**。全部裁决、五原则、五层与被取代表述清单见 **[§15 进程拓扑判决](#15-进程拓扑判决2026-07-29)**。
-> 这是最早三轮 kernel 评审「kernel = 纯库，不是 Local RPC 服务」判决的**回归与现代化**：只翻
-> 进程拓扑，不翻契约成果——module ABI / 九轴 / seams 全部保留。§13 商业模式判决不受影响。
-
-> **2026-07-25 微内核终裁（覆盖更旧口径；其进程形态一条已被 §15 取代）**：此前“Agent loop /
-> ToolRegistry / SessionStore 属于 Ring 0”“`agent-runtime` 改名就是 Kernel”以及执行协议包含
-> `bindWorkspace` 的表述，自本裁决起全部失效。Ring 0 只保留 module host/lifecycle、
-> protocol/RPC、通用 session/run identity、capability registry、permission broker、event stream、
-> namespaced state 与不透明 `ScopeRef` / `ResourceRef`。Agent、Model、Workspace、Computer、System、
-> Office、Browser、Memory 全是可注入模块；Desktop、Workbench 与其他应用只是产品装配者。
-> ~~Kernel 的正式产品形态是独立共享 Kernel Service，以 transport-neutral protocol + Local RPC + SDK
-> 对外~~ —— **此句被 2026-07-29 §15 取代**：形态是库，transport-neutral protocol / RPC / SDK 降级为
-> `velaros serve` 部署模式的配件（保留不删）。本文下文一切 “Kernel Service” 字样，除非明确指
-> serve 模式，一律读作**进程内 Kernel 库**。
+> **当前进程拓扑**：Kernel 是**库优先、进程可选**的唯一内核。`new Kernel()` 进程内装载是
+> 默认，`velaros serve` 是同一栈的可选部署组合。Core 只保留纯共享 primitives，Agent、
+> Model、Project、Computer、System、Office、Browser、Memory 等能力归各自 owner。
 >
-> 当前代码处于分阶段兼容迁移：新 protocol/SDK/Host 与首批注入端口先落地，旧包和旧直连随后按
-> 能力域逐项退出。本文描述的是目标边界；除非对应 import 棘轮、独立构建、运行测试和产品装配验证
-> 都已通过，不得宣称旧耦合已经清零或物理拆仓已经完成。
+> **外部 agent 引擎**：Claude Code / Codex 作为会话执行体接入；主进程绑定权威、单 driver、
+> 互斥、流、审批 WAL 与 fail-closed 恢复见 **[§17](#17-外部-agent-引擎判决2026-07-30)**。
+>
+> 架构事实以 import 门、独立构建、运行测试和产品装配验证为准。
 
 ---
 
@@ -97,10 +78,10 @@ session/run identity、权限调用、事件与 namespaced state；它不校验 
 
 ### 判决四：破坏性重建只授权炸结构，不授权炸行为基线
 
-"破坏性重建 / 终极重构 / 多人并行维护"的授权覆盖**结构**，不覆盖**行为**。agent-lab 六套件电池、
-friction 门、实测校准常数、孤儿自愈等故障抗体是几十小时真机实验换来的**实验数据**，不是架构意见。
-安全边界一句话：**任何一步搬迁，friction 门在搬前搬后都必须绿；常数只能被新实验推翻，不能被新架构
-删除。** 重生走绞杀者路线（strangler），不走大爆炸。
+"破坏性重建 / 终极重构 / 多人并行维护"的授权覆盖**结构**，不覆盖**行为**。历史 agent-lab 电池的
+归档、实测校准常数、孤儿自愈等故障抗体是几十小时真机实验换来的**实验数据**，不是架构意见。
+2026-08-02 起固定六套件/friction 门退役，历史数据保留但不再重复烧额度；搬迁前后用不同真实任务的
+确定性验收与执行健康审计证明行为。常数只能被新实验推翻，不能被新架构删除。
 
 **2026-07-25 用户修订（行为资产解冻）**：真机行为未必是好的——行为资产从「冻结」降级为
 **「可审可改」**。改动纪律：①改行为必须给判决（当前行为哪里不合理 → 新形态为何更对），落在
@@ -472,10 +453,9 @@ memory-tree 第六轮模型 DDL **永不进协议包**。三端口之外一定�
   （crypto-shred，`ContentKeyService` 必须进第一版实现，**密钥体系不可后补、禁"先明文后加密"伪分期**）。
 - **BYO-Model 端口**：Dream / Sanitize / SemanticExtraction / embedding 全走 ModelProvider 端口，
   产品零模型依赖；缺席时 recall 降级 FTS + 树路径、dream 停摆。
-- **适配器归属翻转**：三端口接线归**记忆域自己**（数据库驱动随数据库发行），内含 EvidenceBridge /
-  TurnRecallCoordinator / DreamScheduler / 工具族注册。**物理形态已随四仓判决改写**：原独立包
-  `@velaros-ai/memory-adapter-kernel` 现为 `@velaros-ai/memory/adapter-kernel` 分区
-  （`../VelarOS-Platform/packages/memory/src/adapter-kernel`）；归属判决不变，只是不再各自发版。
+- **适配器归属**：三端口接线归**记忆域自己**（数据库驱动随数据库发行），集中在
+  `@velaros-ai/memory/adapter-kernel` 分区，内含 EvidenceBridge、TurnRecallCoordinator、
+  DreamScheduler 与工具族注册；它与 Memory 主干同包发布，不形成第二个平铺包。
 - **knowledge 降级**：LanceDB 向量层 = 产品内部可选派生索引（optional peer + 动态加载缺席降级 FTS），
   不是平级"域"。
 - **时机**：架构现在独立（立边界不立公开 API），市场现在不独立——**先修 memory-tree P0 砖化再产品化**。
@@ -525,8 +505,8 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
 
 破坏性重建授权不覆盖以下资产。搬目录 / 换结构可以，删断言 = 自废验收能力。
 
-- **验收仪器**：agent-lab 六套件电池 + friction 门（Desktop 侧）+ Platform 的 `baselines/` 快照与
-  `check:*-schemas` 保形门。电池断言的是**行为契约**不是结构。
+- **验收仪器**：Desktop 真实任务记录/确定性验收/执行健康审计 + 按需单案例复跑，以及 Platform 的
+  `baselines/` 快照与 `check:*-schemas` 保形门。固定产品电池不再是验收权威。
 - **实测校准常数**（几十小时真机实验数据，**只准被新实验推翻，不准被新架构删除**，迁移时原样带走、
   禁"顺手重估"）：
   - 治理窗口 `min(模型窗口, 200K)`
@@ -644,12 +624,10 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
    令牌，组件只引语义令牌**禁裸色值**（守卫棘轮）；双种子用户可配置，官方预置若干组合（preset）；
    样式统一 = 换两个色，全产品跟着走。
 
-### 存量清理（分阶段兼容迁移）
+### 职责清理
 
-- **kernel 四义撞名**：`WorkbenchKernelPort` / `WorkbenchEmbeddedKernel` / workspace 的 `Kernel.tool` /
-  `agent-runtime/src/kernel/`。终裁：它们都不是真正的微内核；`agent-runtime` 改为 Agent capability，
-  真 Kernel 由 `kernel-protocol` + `kernel-sdk` + `kernel-host` + service 组成。旧目录名在迁移时
-  正名，但不靠“改包名”伪装职责已经拆开。
+- **Kernel 唯一归属**：ABI、wire protocol、module host、权限、事件、状态与服务运行时统一属于
+  `@velaros-ai/kernel`；内部按 `contracts/runtime/client/serve` 子路径分区。
 - **memory 三义撞名**：memory-tree（记忆库产品）/ `ContextMemory*`（上下文治理器官，属 Ring 1）/
   `agent-runtime/src/agent/memory/` 编码记忆辅助器（**判删**）。
 
@@ -676,70 +654,19 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
 
 ---
 
-## 14. 迁移总纲（详见 `ecosystem-repo-topology.md`）
+## 14. 架构验证纪律
 
-> **2026-07-29 指称更新**：本节的 WS1–WS4 能力边界与绞杀者纪律**一条未改**；变的只是终点仓形——
-> 拓扑终局从"按领域多仓"改判为**四仓**（Platform / apps / cloud / website，§15.5），现存多仓
-> 是**过渡态**。WS1 里的 `kernel-service` 作为**架构目标**已被 §15 取代，降级为 `velaros serve`
-> 部署模式的配件（保留不删）。
-
-**拆封后终局（2026-07-24 用户裁决）**：全部拆封完成后进入**各包区域自治**——每包独立并行地
-重构/优化/整理（自治 backlog 归包，workstreams.json owner 认领制）；**Desktop 终态 = 冻结蓝本（2026-07-24 修正）**：
-不删除、停止维护，冻结为**参考蓝本**——后续新产品各自以它为组装范本，用组件库
-（@velaros-ai/ui 双色种子+形态封闭零件）+ conversation-ui（会话渲染件）+ kernel-protocol
-（数据面）**组装新界面**；蓝本零投入（不修 bug 不加功能），页面壳不迁移不清扫、随蓝本封存。
-**聊天页 = Desktop 核心资产（用户裁决，2026-07-24）**："整个 desktop 最核心的就是聊天页中的
-全部内容"——收割验收线：**聊天页整页可由包件重组**（会话面板 + 消息管线 + 全部卡片 + composer +
-侧边栏会话区 + worker 线程面板，全部经 conversation-ui/@velaros-ai/ui 组装复原，蓝本页面只剩装配
-调用）。这是 conversation-ui 管线（四原子+composer+侧边栏行）的终点定义。
-**可移植大件清单（用户点名，2026-07-24）**：通用聊天框（composer，第五原子）与**通用侧边栏**
-——侧边栏按能力/外貌两层切：列表骨架机器（文件夹分组/拖拽/键盘导航/搜索）归 @velaros-ai/ui
-通用能力，行渲染经具名 item-renderer 注入（会话行归 conversation-ui/宿主）；随收割批执行。
-
-**抽取即清扫（2026-07-23 用户裁决，主执行策略）**：仓库中一切有价值的代码**重构成新包入库**，
-跨界即过 §12 九条法审查——脏代码进不了包；每个包自治内部清扫、保证职责单一与架构质量、单独
-维护。**包外残留 = 污染区**：不投入任何清扫，随壳整体摘除。`src/` 终态只剩**胶水**（Electron
-装配、transport 绑定、窗口管理、临时页面壳）。卫生波（原 #13/#14/#15/#17）不再全仓扫除，
-折叠为各包的 **intake 标准**在抽取批次内执行。抽取地图见
-`docs/package-extraction-map.md`（价值清单 → 包清单 → 每包 intake 范围与顺序）。
-
-绞杀者路线，不走大爆炸。现行迁移按以下能力边界推进，交叉点只允许是发布产物、
-Kernel SDK/Protocol 与模块 capability protocol：
-
-- **WS1 微内核基础**：`kernel-protocol` v2、`kernel-sdk`、`kernel-host` 与 service；先完成 module
-  descriptor、依赖解析、生命周期、permission broker、event/state/ref 契约。`bindWorkspace` 从
-  Kernel wire 删除。
-- **WS2 Agent 能力化**（最危险）：AgentRunner、ToolRegistry/Executor、Agent session、上下文治理
-  迁入 Agent capability；Workspace/Computer/Model 直依改成显式注入。renderer 降级为 Agent
-  capability 客户端，`ChatSendRequest` 增量意图化。影子双跑 diff 一致才切写，chaos 电池每步必过。
-- **WS3 memory-tree 落地**（已完成；2026-07-29 起随四仓判决住 `../VelarOS-Platform/packages/memory`）：
-  `@velaros-ai/memory` 完成 S0–S8，`./knowledge` 分区承载工作区知识，`./adapter-kernel` 是唯一三端口
-  接线；Desktop 不再拥有产品源码、DDL 单源、CLI 或探针。
-- **WS4 能力模块化**：Workspace、Computer、System、Office、Browser、Memory 分别注册 module；
-  Desktop / Workbench 各自建立 composition profile。压缩、ContextAttentionRouter、turn-context
-  等归 Agent/Context 模块，`CompactionEntry` 进入 Agent protocol，不进 Kernel protocol。
-
-**防踩踏三层机械门**（不靠默契）：①`workstreams.json` 簇所有权对 `git diff --cached --name-only`
-跑机械拦截（把 codex WIP 暂存坑变成机械红）；②每簇一个 `workbenchProductBoundary` 式 import 方向棘轮
-（数值基线只降不升）；③跨簇消费只走 dist 产物 + 协议包版本，禁 src 深路径 import。
-**合流铁律**：任何簇进 main 主线合并点必过一次全量 friction——两实例各自绿不等于合起来绿。
+- 每个平台包由所属领域自治，入包前必须符合 §12 的包边界。
+- 跨包消费只走公开 exports，禁止 sibling 源码与 `src` 深路径 import。
+- Core、Kernel contracts、runtime、client 和 serve 分别通过独立消费者测试，防止声明文件或子路径泄漏实现。
+- Desktop、Workbench 与 Extension 都必须通过自身的类型、lint、契约探针和产品装配验证。
+- 任何合流点都要重跑受影响的完整链路，单包通过不代表组合通过。
 
 ---
 
-## 15. 进程拓扑判决（2026-07-29）
+## 15. 进程拓扑判决
 
-> **效力**：本节是**进程拓扑与扩展轴的最新裁决**，覆盖 2026-07-25 微内核终裁中"Kernel 的正式产品
-> 形态是独立共享 Kernel Service（daemon）"这一条**进程口径**。终裁其余内容——Ring 0 最小集、Agent 与
-> 上下文治理出核、能力全模块化、Desktop/Workbench 只是装配者——**原样成立**。
->
-> **历史定位**：这是最早三轮 kernel 评审「**kernel = 纯库，不是 Local RPC 服务**」判决的**回归与
-> 现代化**。翻的只有进程拓扑一根轴；契约成果**全部保留**——codex 重建的 module ABI、九轴注册机、
-> seams 是资产不是债务，本判决继承它们，不重来。
->
-> **不受影响**：§13 商业模式判决（kernel 内零商业逻辑 / entitlement 只是声明轴 / 校验在 Cloud）
-> 原样成立；§10 守护清单（行为资产、实测校准常数、故障抗体、验收仪器）原样成立。
->
-> **边界**：本节只写**裁决与边界**，不写实施细节（那是 P1–P6 的事）。
+> 本节定义进程拓扑与扩展轴的当前边界。§13 商业模式判决与 §10 守护清单同样有效。
 
 ### 15.1 五原则
 
@@ -828,74 +755,49 @@ Kernel SDK/Protocol 与模块 capability protocol：
 
 - **裁决**：多产品共享同一份运行时**不再靠 daemon 形态**，靠 **`velaros serve` 部署模式**：
   **同一栈无头组装 + RPC 前脸**。serve 是完整宿主的一种，不是另一层架构。
-- **daemon 遗产降级保留（不删）**：kernel daemon 的 **RPC / launcher / updater** 降级为 **serve 模式的
-  配件**——它们是有效实现，只是不再是**架构形态**。**为什么**：这些是已验证的部署工程资产，
-  删掉等于把 serve 模式的成本重付一遍（§10「结构可炸，行为资产不许丢」同款判据）。
-- **`kernel-client` 收窄服务面**：只服务**瘦客户端**与 **serve 模式**；完整宿主进程内装载**不经
+- **serve 切片**：daemon、RPC、launcher 与 updater 都属于 `@velaros-ai/kernel/serve` 的可选部署组合。
+- **client 子路径收窄服务面**：只服务**瘦客户端**与 **serve 模式**；完整宿主进程内装载**不经
   client**。**为什么**：让完整宿主走 client 就等于给自己强加远程语义的税（原则一）。
 - **双执行路径合一**：**Solo 即唯一执行路径**，`hasCapability` 分叉保险**删除**。
   **为什么**：两条执行路 = 两套行为基线，而"保险"分支恰恰是最少被真机走到、最容易腐坏的一条；
   单路不变量电池（§4）在合一后才是恒真式。
 
-### 15.4 core 升格为真内核（2026-07-29 用户裁决）
+### 15.4 Core 与 Kernel 职责分离
 
-- **裁决一 —— 一个身份**：`@velaros-ai/core` **不再是"共享工具 package"，它就是 Kernel 库本体**。
-  P2 库化时，**kernel-sdk 的契约面** + **daemon host 的内部机器**（module host / capability registry /
-  权限 broker / 事件流 / 状态命名空间）+ **core**（共享契约 / 错误 / 运行时工具）合并为**一个内核
-  基础层、一个身份**——**不是** "core + kernel-sdk + kernel internals" 三件并存。
-  **为什么**：三件并存就有三个"内核在哪"的答案，消费者按习惯各挑一件进，依赖方向立刻失去唯一
-  解释，arch-guard 也就无从执法。
-- **裁决二 —— 共享件归位**：散落各包的**真正跨域共享内容**（契约原语、错误类型、运行时工具）
-  **迁入内核基础层**。
-  **为什么**：跨域共享件散在各能力包里，等于每个包都成了别人的隐性依赖根；只有单一基础层才有
-  单一 semver 面与单一 breaking 面。
-- **裁决三 —— 反向纪律：领域语义逐出 core**：`chat-stream` 这类**聊天 / Agent 域**内容不属于内核
-  基础层，**迁去 Agent 平台主干**。
-  **为什么**：与既有语义词汇墙同一法理——内核一旦认识"聊天流""压缩""工具结果"，§2 的入核判据
-  （pi 判据：存在至少一个合法产品不需要它）当场失效，Ring 0 冻结区就名存实亡。
-- **裁决四 —— 代码卫生验收线**：**恒等转发类无聊函数一律清理，调用点内联**（点名先例：
-  `createChatStreamScopeKey(id) => id` 这类三连转发）。
-  **为什么**：§12.5 已定"无域语义的一行转发函数禁止——有含义才配有名字"；合并进内核基础层是
-  一次性清算窗口，此时不清算等于把噪音**焊进内核身份**，日后再动就是改核。
-- **形态归属**：内核基础层 = §15.2 的**第 ② 层（Kernel 库）**。**第 ① 层契约层（纯类型零运行时）
-  仍独立不合并**——契约是**类型**（瘦客户端与外部 mod 开发者的消费面），基础层是**实现**；
-  合并二者会把运行时拖进纯类型消费者。
-- **去留判据（逐文件裁定是 P2 的事，本文只给判据）**：**认识领域词汇的出核**——一件东西若其
-  类型或行为里出现"聊天/回合/工具结果/压缩/工作区/记忆"这类**域名词**，它就不属于内核基础层；
-  只认识"模块/能力/权限/事件/状态/引用/错误"的才留。
-  **为什么**：这是 §2 两条入核判据（pi 判据 + churn 判据）在文件粒度上的同一把尺，不是新标准。
+- **Core 是共享 primitives**：`@velaros-ai/core` 只提供无领域语义的断言、错误、日志、类型守卫与
+  通用工具；不得出现 Kernel、Agent、Model、产品或具体能力语义。
+- **Kernel 是独立领域包**：`@velaros-ai/kernel` 是唯一 Kernel 身份，`contracts`、`runtime`、
+  `client`、`serve` 是同一包内的职责切片，不拆成平铺包。
+- **领域契约回到 owner**：Agent 消息、会话、工具、上下文与执行契约归 `@velaros-ai/agent`；
+  模型计价归 `@velaros-ai/model`；CLI 连接契约归 `@velaros-ai/cli`。
+- **依赖单向**：Kernel 可以依赖 Core，Core 不得依赖 Kernel。Kernel 的 contracts 不认识实现，
+  runtime 不认识 client/serve，client 不触达 runtime/serve，updater 不触达其它切片。
+- **clean break**：删除旧包、旧入口、兼容别名与迁移白名单；不合法持久化数据由所属边界拒绝或清除。
 
-### 15.5 仓库终局四个
+### 15.5 仓库职责
 
 | 仓                   | 内容                                       | 节奏                             |
 | -------------------- | ------------------------------------------ | -------------------------------- |
-| **VelarOS-Platform** | 契约 + kernel + agent 主干 + 能力 mod + UI | **单版本火车**（一起发）         |
-| **velaros-apps**     | Desktop / Workbench / Extension            | 各自产品节奏（**合并时机后裁**） |
-| **velaros-cloud**    | 云服务与 entitlement 核验（§13）           | 服务端节奏                       |
-| **website**          | 官网与对外材料                             | 内容节奏                         |
+| **VelarOS-Platform** | `@velaros-ai/*` 契约、Kernel、Agent、能力与 UI | 平台包单版本火车                 |
+| **VelarOS-Desktop**  | 桌面 Shell 与 reference product                  | Desktop 产品节奏                 |
+| **VelarOS-Workbench** | 可独立发布的 Workbench 产品               | Workbench 产品节奏               |
+| **VelarOS-Extension** | 浏览器扩展宿主                               | Extension 产品节奏               |
+| **VelarOS-Cloud / Website** | 云服务、entitlement 与对外材料              | 服务与内容节奏                    |
 
-- **现存多仓（Kernel / Capabilities / Model / Memory / UI / Agent / Core / Arch-Guard …）是过渡态**，
-  **P1 起并入 Platform**；切换后旧仓按既有惯例归档进 `_retired-repo-bundles`。
-- 拓扑细则、迁移中间态与归档惯例见 **[ecosystem-repo-topology.md](./ecosystem-repo-topology.md)**。
+- 平台子职责以 package subpath 表达，不在 `@velaros-ai/*` 下平铺同域包。
+- 拓扑与发布细则见 **[ecosystem-repo-topology.md](./ecosystem-repo-topology.md)**。
 
-### 15.6 被本节取代的表述（活引用须带标注）
+### 15.6 当前边界索引
 
-| 被取代表述                                                                  | 出处                                                                           | 取代日期   | 现判决                                                                                                                      |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ---------- | --------------------------------------------------------------------------------------------------------------------------- |
-| 「Kernel 的正式产品形态是**独立共享 Kernel Service**」                      | 本文顶部 07-25 终裁横幅、§1 判决一                                             | 2026-07-29 | 形态 = **库**；共享 = `velaros serve` 部署模式（§15.1 原则一 / §15.3）                                                      |
-| 「Ring 0 含 **protocol / RPC / SDK**（transport binding 是内核要求）」      | §2 Ring 0 第 2 项                                                              | 2026-07-29 | Ring 0 只要 protocol/调用信封；**RPC 绑定属 serve 部署模式**                                                                |
-| 「Ring 3 = 通过 **SDK/Local RPC 连接 Kernel Service** 的 shell」            | §2 Ring 3                                                                      | 2026-07-29 | Ring 3 = **宿主层两角色**：完整宿主进程内装栈 / 瘦客户端连宿主（§15.2）                                                     |
-| 「**WS1 交付 kernel-service**（架构目标）」                                 | §14 WS1                                                                        | 2026-07-29 | `kernel-service` 降级为 **serve 模式配件**，保留不删（§15.3）                                                               |
-| 「Kernel Host 的 **mod-loader 拥有 pack 管理**」                            | `mod-architecture-blueprint` v4 修订 1 / §3.4                                  | 2026-07-29 | pack 管理**收归 Agent 主干 Loader**；两级注册机语义不变（blueprint v6 修订）                                                |
-| 「skills / 自定义 agent / 插件市场 / pack 是**并行的扩展系统**」            | 分散于 skills、插件市场、pack 各自文档                                         | 2026-07-29 | **全部收敛为 mod 轴**，一格式一安装器一注册表（§15.1 原则四）                                                               |
-| 「仓库**按领域分**（Kernel / Capabilities / Model / Memory / UI …各一仓）」 | `ecosystem-repo-topology` 全文                                                 | 2026-07-29 | **四仓终局**，现存多仓是过渡态（§15.5）                                                                                     |
-| 「`HostBridge` / `importSibling` 是常设接线」                               | `desktop-agent-mod-wiring` §5、各仓 sibling 链接                               | 2026-07-29 | **均退役**（§15.2 层间铁律）                                                                                                |
-| 「`hasCapability('velaros.agent')` 决定走 kernel 还是 Solo」                | `desktop-agent-mod-wiring` §4                                                  | 2026-07-29 | **双路合一**，Solo 即唯一，保险删除（§15.3）                                                                                |
-| 「`@velaros-ai/core` 是**共享工具 package** / Core 与 Kernel 是两件东西」   | `ecosystem-repo-topology` 旧版、`package-extraction-map`、各包依赖描述         | 2026-07-29 | **core 就是 Kernel 库本体**；core + kernel-sdk 契约面 + host 内部机器 = **一个内核基础层一个身份**（§15.4）                 |
-| 「`chat-stream` 等领域语义住在 core」                                       | 现状实现                                                                       | 2026-07-29 | **领域语义逐出 core**，迁 Agent 平台主干（§15.4 裁决三）                                                                    |
-| 「记忆库**本体 = 嵌入式记忆树引擎**」（memory-tree 即记忆后端本身）         | §8「形态：双态一核」一条                                                       | 2026-07-29 | memory-tree 降为**未来后端档**；默认后端 = `memory-files`，后端整体 mod 化（§15.7 裁决四）                                  |
-| 「记忆检索以 **SQLite + LanceDB 为底座**」（向量层是记忆地基）              | `kernel-evolution-plan` §当前基础、`coding-agent-v1-baseline` §3（已冻结基线） | 2026-07-29 | 向量层 = **可选派生索引**，住独立可选 mod `memory-vector`；不装则零嵌入依赖全功能（§15.7 裁决三）                           |
-| 「记忆域向量层是**产品内部件**（随记忆产品发行）」                          | §8「knowledge 降级」一条在记忆域的外推                                         | 2026-07-29 | 记忆域向量层 = **独立可选 mod**；`@velaros-ai/memory/knowledge` 自身的向量层**不在本判决范围**，§8 原判不变（§15.7 裁决三） |
+- Kernel 为进程内库；`velaros serve` 是可选部署组合，不是第二套 Kernel。
+- 完整宿主直接组合 `@velaros-ai/kernel/runtime` 的公共 `Kernel`；Desktop / Workbench 不得复制
+  产品私有 runtime 门面。进程内 `Kernel` 与 serve `KernelService` 共用同一个
+  `KernelCapabilityInvoker`，能力版本解析、未知操作拒绝、逐权限判定与 provider 调用只有一条成功路径。
+- `KernelVersion`、`KernelModuleApiVersion` 与 Agent 的 `AgentCapabilityApiVersion` 分属各自 owner
+  的版本轴，宿主和能力模块只引用常量，不复制数字或字符串版本。
+- RPC 绑定属于 serve 切片，不进入 Core 或 Kernel runtime。
+- skills、自定义 Agent 和能力扩展统一经 mod 安装与注册链路。
+- 记忆默认后端为 `memory-files`；向量索引是可选派生能力。
 
 ### 15.7 记忆后端 mod 化（2026-07-29）
 

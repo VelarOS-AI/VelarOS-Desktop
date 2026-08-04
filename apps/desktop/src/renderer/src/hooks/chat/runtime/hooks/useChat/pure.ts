@@ -1,5 +1,5 @@
+import type { SessionLineageContext } from '@velaros-ai/agent/protocol'
 import { isBlank, isEmpty, isNumber } from '@velaros-ai/core'
-import type { SessionLineageContext } from '@velaros-ai/core/types'
 
 import type { ChatSession, QueuedChatSubmission } from '@hooks/chat/runtime/models/chatTypes'
 

@@ -19,20 +19,8 @@ import {
   SessionStore,
   truncateLedgerToEntryCount,
 } from '@velaros-ai/agent'
-import {
-  branchTimelineKey,
-  DEFAULT_ACTIVE_BRANCH_ID,
-  isArray,
-  isEmpty,
-  isNonBlankString,
-  isNull,
-  isPresent,
-  isRecord,
-  isString,
-  isTrue,
-  Log,
-  numberOrNull,
-} from '@velaros-ai/core'
+import { branchTimelineKey, DEFAULT_ACTIVE_BRANCH_ID } from '@velaros-ai/agent/protocol'
+import { isArray, isEmpty, isNonBlankString, isPresent, isRecord, isString, isTrue, Log, numberOrNull } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 import type { ChatSessionStateSaveSnapshot } from '@velaros/ipc'
@@ -48,6 +36,7 @@ import { type MirrorSidecarStore, MutableMirrorSidecar } from './mirrorSidecar'
 
 /** 默认最多同时持有的会话账本 handle 数（P2-7）：超出按 LRU 驱逐空闲会话，关句柄 + 持久化 sidecar；再触达惰性重开。 */
 const DEFAULT_MAX_OPEN_SESSIONS = 64
+const ACTIVE_RUN_STATUSES = new Set(['running', 'awaiting-confirmation', 'awaiting-input'])
 
 /** 一个打开的会话镜像：账本 handle + 其 sidecar 身份账（惰性开档时对账重建）。 */
 interface OpenSession {
@@ -124,13 +113,11 @@ export class ChatLedgerMirror {
     if (!isNonBlankString(sessionId) || !snapshot) return Promise.resolve()
     // 会话声明式 spaceId（宪章 §2 阶段①）：从快照成员元数据取固定空间身份，新账本首触时写头 entry。
     const declaredSpaceId = resolveDeclaredSpaceId(snapshot)
-    const sessionStreaming = isTrue(
-      isRecord(snapshot.session) ? snapshot.session.isStreaming : null
-    )
+    const sessionActive = isChatSnapshotActive(snapshot)
     const source = chatSaveSnapshotToProjectionSource(sessionId, snapshot)
     return this.enqueue(sessionId, async (open) => {
       await this.ensureSessionInfoEntry(open, declaredSpaceId)
-      await this.appendNewTerminalMessages(open, source.messages, sessionStreaming)
+      await this.appendNewTerminalMessages(open, source.messages, sessionActive)
       await this.persistSidecar(open)
     })
   }
@@ -248,16 +235,12 @@ export class ChatLedgerMirror {
   private async appendNewTerminalMessages(
     open: OpenSession,
     messages: readonly ProjectableChatMessage[],
-    sessionStreaming: boolean
+    sessionActive: boolean
   ): Promise<void> {
-    const { ledger, sidecar } = open
+    const { sidecar } = open
 
     // 锚点 = 窗口内最后一条已镜像消息的下标。
-    let anchorIndex = -1
-    for (let i = 0; i < messages.length; i += 1) {
-      const id = messages[i].id
-      if (isNonBlankString(id) && sidecar.has(id)) anchorIndex = i
-    }
+    let anchorIndex = findLastMirroredMessageIndex(messages, sidecar)
 
     if (anchorIndex === -1 && !sidecar.isEmpty) {
       // 已镜像过但窗口无一命中 = 窗口与已镜像集不相交（分页翻到很上面）→ 全窗口记盲区、绝不乱序追加。
@@ -280,8 +263,21 @@ export class ChatLedgerMirror {
       if (isNonBlankString(id) && !sidecar.has(id)) this.telemetry.blindSpotSkips += 1
     }
 
-    // 终态门下的锚点变异检测（P0-2 安全网，轻量）：只核对锚点消息（最可能被后到工具结果/尾段改动的位置）。
-    if (anchorIndex >= 0) this.detectAnchorMutation(messages[anchorIndex], sidecar)
+    // 任何已镜像消息发生变异都说明曾过早冻结。影子账本尚未切权威，可安全回卷到首个变异消息前，
+    // 删除其后 sidecar 身份并用当前快照重投；只告警不修复会让该会话以后每次启动永久 drift。
+    const mutationIndex = findFirstMirroredMutationIndex(messages, sidecar)
+    if (mutationIndex >= 0) {
+      const mutatedMessageId = messages[mutationIndex].id
+      if (isNonBlankString(mutatedMessageId)) {
+        this.telemetry.fingerprintMutations += 1
+        this.log.warn('mirror detected terminal message mutation; rewinding shadow ledger', {
+          sessionId: sidecar.sessionId,
+          messageId: mutatedMessageId,
+        })
+        await this.rewindFromMessage(open, mutatedMessageId)
+        anchorIndex = findLastMirroredMessageIndex(messages, sidecar)
+      }
+    }
 
     // 追加锚点之后的新终态消息；遇首个非终态即停（保契约连续性，半成品留待下次快照）。
     for (let i = anchorIndex + 1; i < messages.length; i += 1) {
@@ -293,38 +289,46 @@ export class ChatLedgerMirror {
         continue
       }
       if (sidecar.has(messageId)) continue // 防御：锚点之后理应全未见
-      if (!isMessageTerminal(message, { isLast: i === messages.length - 1, sessionStreaming }))
+      if (!isMessageTerminal(message, { isLast: i === messages.length - 1, sessionActive }))
         break
 
       const projection = projectChatMessageToDrafts(message)
       const entryIds: string[] = []
       for (const draft of projection.drafts) {
-        const entry = await ledger.append(draft)
+        const entry = await open.ledger.append(draft)
         entryIds.push(entry.id)
       }
       sidecar.recordMessage(messageId, entryIds, canonicalJsonStringify(projection.drafts))
     }
   }
 
-  /** 锚点消息若指纹变异（已镜像内容后被改），只 Log + 计数（append-only 账本不追更正，数据完整性靠读对照回落）。 */
-  private detectAnchorMutation(
-    message: ProjectableChatMessage,
-    sidecar: MutableMirrorSidecar
-  ): void {
-    const messageId = isNonBlankString(message.id) ? message.id : null
-    if (!messageId) return
-    const previous = sidecar.fingerprintOf(messageId)
-    if (isNull(previous)) return
-    const current = canonicalJsonStringify(projectChatMessageToDrafts(message).drafts)
-    if (current === previous) return
-    this.telemetry.fingerprintMutations += 1
-    this.log.warn(
-      'mirror detected fingerprint mutation on already-mirrored message (terminal gate breach)',
-      {
-        sessionId: sidecar.sessionId,
+  /**
+   * 把影子账本回卷到指定源消息之前。先关闭 append handle，再做字节截断并重开，最后才更新 sidecar；
+   * 截断失败时 sidecar 保持原样，重开旧账本供后续操作继续，避免内存/磁盘身份账各走一半。
+   */
+  private async rewindFromMessage(open: OpenSession, messageId: string): Promise<void> {
+    const records = open.sidecar.recordsFrom(messageId)
+    if (isEmpty(records)) return
+    const removedEntryIds = new Set(records.flatMap((record) => record.entryIds))
+    const ledgerEntries = open.ledger.getEntries()
+    const firstRemovedEntryIndex = ledgerEntries.findIndex((entry) => removedEntryIds.has(entry.id))
+    const truncateAt = firstRemovedEntryIndex >= 0 ? firstRemovedEntryIndex : ledgerEntries.length
+
+    if (removedEntryIds.size > 0 && firstRemovedEntryIndex < 0) {
+      throw new AppError('INVARIANT', 'mirror sidecar entry ids are missing from the open ledger', undefined, {
+        sessionId: open.sidecar.sessionId,
         messageId,
-      }
-    )
+      })
+    }
+
+    const path = this.locator.resolveLedgerPath(open.sidecar.sessionId)
+    await open.ledger.close()
+    try {
+      await truncateLedgerToEntryCount(path, truncateAt)
+    } finally {
+      open.ledger = await this.store.openOrCreate(open.sidecar.sessionId)
+    }
+    open.sidecar.truncateFrom(messageId)
   }
 
   /** 以真实账本条数为准持久化 sidecar（脏才写）；恒不抛（失败在 op 的 catch 里被 Log）。 */
@@ -446,6 +450,36 @@ export function chatSaveSnapshotToProjectionSource(
 }
 
 /**
+ * Snapshot-level activity is shared by the mirror terminal gate and the read
+ * verifier. Comparing an append-only terminal ledger against an evolving
+ * assistant draft would otherwise report expected in-flight state as drift.
+ */
+function isChatSnapshotActive(snapshot: ChatSessionStateSaveSnapshot): boolean {
+  const session = isRecord(snapshot.session) ? snapshot.session : {}
+  const runtime = isRecord(session.runtime) ? session.runtime : {}
+  return isTrue(session.isStreaming)
+    || (isString(runtime.status) && ACTIVE_RUN_STATUSES.has(runtime.status))
+}
+
+/** Project only the contiguous terminal prefix that the mirror is allowed to append. */
+export function terminalChatSnapshotProjectionSource(
+  sessionId: string,
+  snapshot: ChatSessionStateSaveSnapshot
+): ChatLedgerProjectionSource {
+  const source = chatSaveSnapshotToProjectionSource(sessionId, snapshot)
+  const sessionActive = isChatSnapshotActive(snapshot)
+  let terminalCount = 0
+  for (let index = 0; index < source.messages.length; index += 1) {
+    if (!isMessageTerminal(source.messages[index], {
+      isLast: index === source.messages.length - 1,
+      sessionActive,
+    })) break
+    terminalCount += 1
+  }
+  return { ...source, messages: source.messages.slice(0, terminalCount) }
+}
+
+/**
  * 终态判定（P0-2 终态门）：消息是否**不会再演化**，因而可安全镜像。非终态：
  *   - 有工具调用块仍**未终结**（isRunning / 会话流式中且无 result/error/finishedAt——后到工具结果的场景）；
  *   - 流式尾条 assistant 消息（文本正在生成）。
@@ -453,18 +487,21 @@ export function chatSaveSnapshotToProjectionSource(
  */
 function isMessageTerminal(
   message: ProjectableChatMessage,
-  opts: { isLast: boolean; sessionStreaming: boolean }
+  opts: { isLast: boolean; sessionActive: boolean }
 ): boolean {
+  // Solo 多轮工具循环会在同一个 assistant message 上持续追加块；provider 暂停、工具执行或等待用户交互
+  // 都可能令 isStreaming 短暂为 false。run 生命周期未终结前，assistant 一律不可冻结进 append-only 账本。
+  if (message.role === 'assistant' && opts.sessionActive) return false
   const blocks = isArray(message.blocks) ? message.blocks : []
   for (const block of blocks) {
     if (!isRecord(block) || block.type !== 'tool-call') continue
-    if (isToolCallPending(block, opts.sessionStreaming)) return false
+    if (isToolCallPending(block, opts.sessionActive)) return false
   }
-  return !(opts.isLast && opts.sessionStreaming && message.role === 'assistant')
+  return !(opts.isLast && opts.sessionActive && message.role === 'assistant')
 }
 
 /** 工具调用块是否未终结（无结局且会话流式中 = 仍在等/在跑）。 */
-function isToolCallPending(block: Record<string, unknown>, sessionStreaming: boolean): boolean {
+function isToolCallPending(block: Record<string, unknown>, sessionActive: boolean): boolean {
   if (isTrue(block.isRunning)) return true
   const hasOutcome =
     isPresent(block.result) ||
@@ -473,7 +510,34 @@ function isToolCallPending(block: Record<string, unknown>, sessionStreaming: boo
     isNonBlankString(block.error) ||
     isPresent(block.finishedAt)
   if (hasOutcome) return false
-  return sessionStreaming
+  return sessionActive
+}
+
+function findLastMirroredMessageIndex(
+  messages: readonly ProjectableChatMessage[],
+  sidecar: MutableMirrorSidecar
+): number {
+  let index = -1
+  for (let i = 0; i < messages.length; i += 1) {
+    const messageId = messages[i].id
+    if (isNonBlankString(messageId) && sidecar.has(messageId)) index = i
+  }
+  return index
+}
+
+function findFirstMirroredMutationIndex(
+  messages: readonly ProjectableChatMessage[],
+  sidecar: MutableMirrorSidecar
+): number {
+  for (let i = 0; i < messages.length; i += 1) {
+    const message = messages[i]
+    const messageId = message.id
+    if (!isNonBlankString(messageId) || !sidecar.has(messageId)) continue
+    const previous = sidecar.fingerprintOf(messageId)
+    const current = canonicalJsonStringify(projectChatMessageToDrafts(message).drafts)
+    if (previous !== current) return i
+  }
+  return -1
 }
 
 /**

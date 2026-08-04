@@ -1,4 +1,4 @@
-import type { ToolPermission } from '@velaros-ai/core/types'
+import type { ToolPermission } from '@velaros-ai/agent/protocol'
 
 const DesktopAgentPermissions: readonly ToolPermission[] = [
   'network',

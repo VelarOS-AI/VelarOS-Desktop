@@ -3,15 +3,15 @@
  * 这里集中组装组合器提交路径的各个子钩子，避免页面表面层直接感知细节。
  */
 import { useEffect, useMemo, useState } from 'react'
-import { isEmpty, isPresent,optionalWhen, toNullable } from '@velaros-ai/core'
-import { normalizePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
   ChatPromptFeatureId,
   UserActionCard,
   UserActionCardResult,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
+import { normalizePromptFeatures } from '@velaros-ai/agent/protocol'
+import { isEmpty, isPresent,optionalWhen, toNullable } from '@velaros-ai/core'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
 import { usePromptFeaturesEnabledBridge } from '@hooks/chat/bridges/usePromptFeaturesEnabledBridge'

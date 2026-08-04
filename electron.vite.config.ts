@@ -11,6 +11,11 @@ import {
   createDevScopedName,
 } from './dev/electron-vite/rendererDevSupport'
 import { createRendererResolveAliases } from './dev/electron-vite/rendererResolveAliases'
+import {
+  isLinkedPackageDistPath,
+  listLinkedVelarosPackageRoots,
+} from './scripts/build/linkedWorkspacePackages.mjs'
+import mainBundledPlatformPackages from './scripts/build/mainBundledPlatformPackages.json'
 
 function isEnabledEnv(value: string | undefined): boolean {
   return value === '1' || value?.toLowerCase() === 'true'
@@ -46,6 +51,8 @@ export default defineConfig(({ mode }) => {
   const enableSourceMaps = mode !== 'production' && (mode !== 'development' || enableDevSourceMaps)
   const enableDevBindDataComponent =
     mode === 'development' && isEnabledEnv(process.env.VELAROS_DEV_BIND_DATA_COMPONENT)
+  const linkedWorkspacePackages =
+    mode === 'development' ? listLinkedVelarosPackageRoots(resolve('.')) : []
 
   return {
     main: {
@@ -54,20 +61,7 @@ export default defineConfig(({ mode }) => {
         // Exclude internal ESM workspaces from externalization so Vite bundles
         // them as CJS-compatible code for Electron's main-process require.
         externalizeDeps: {
-          exclude: [
-            '@velaros-ai/agent',
-            '@velaros-ai/browser',
-            '@velaros-ai/computer',
-            '@velaros-ai/core',
-            '@velaros-ai/development',
-            '@velaros-ai/game',
-            '@velaros/ipc',
-            '@velaros-ai/memory',
-            '@velaros-ai/model',
-            '@velaros-ai/office',
-            '@velaros-ai/system',
-            '@velaros-ai/project',
-          ],
+          exclude: [...mainBundledPlatformPackages, '@velaros/ipc'],
         },
         sourcemap: enableSourceMaps,
         // 生产主进程同样压缩；这不是不可逆“加密”，但能减少体积并提高直接阅读成本。
@@ -148,13 +142,20 @@ export default defineConfig(({ mode }) => {
           allow: [resolve('.')],
         },
         port: 5200,
+        // 本地链接包的 build 会先清空 dist。逐文件 HMR 会在这段事务窗口读取半成品并制造
+        // “module not found”噪音；devFast 观察稳定 package root，等 exports 完整后统一刷新一次。
+        watch:
+          linkedWorkspacePackages.length > 0
+            ? {
+                ignored: (path) => isLinkedPackageDistPath(path, linkedWorkspacePackages),
+              }
+            : undefined,
         // PERF GUARD: Chat 是默认右侧路由；提前转换这些冷启动瀑布入口，避免页面首屏后
         // 再等 conversation / composer 的整条模块图。不要只留下 ChatPage 单文件，Vite dev
         // 不会替动态入口完整预热其子图。此配置仅影响 dev server，不改变生产分包。
         warmup: {
           clientFiles: [
             './src/pages/ChatPage.tsx',
-            './src/components/chat/conversation/markdown/MessageMarkdownBlocks.tsx',
             './src/components/chat/composer/**/*.{ts,tsx}',
             './src/hooks/chat/composer/**/*.{ts,tsx}',
           ],

@@ -86,13 +86,13 @@ function checkPromptFeatureManifests(report) {
   )
 
   if (
-    agentRuntimePromptFeaturesSource.includes('@velaros-ai/core/constants/promptFeatures') ||
+    agentRuntimePromptFeaturesSource.includes('@velaros-ai/agent/protocol') ||
     /const\s+(OfficePromptFeatures|PluginPromptFeatures|ToolPromptFeatureRequirements)\b/.test(
       agentRuntimePromptFeaturesSource
     )
   ) {
     promptSection.add(
-      'agent-runtime tools/prompt-feature-policy.ts must expose only injectable prompt feature policy contracts; canonical prompt feature manifests live in @velaros-ai/core/constants/promptFeatures and are injected by the app layer.'
+      'agent-runtime tools/prompt-feature-policy.ts must expose only injectable prompt feature policy contracts; canonical prompt feature manifests live in @velaros-ai/agent/protocol and are injected by the app layer.'
     )
   }
 

@@ -15,7 +15,6 @@
  * | `handleResult` | `Chat_SearchSessions` | `Promise` 结果包装 `ok`/`error` |
  * | `handleSync` | `Chat_SaveSessionStateSync` | `beforeunload` 同步落盘 |
  */
-import { toNullable } from '@velaros-ai/core'
 import type {
   ChatAbortRequest,
   ChatActiveContextRequest,
@@ -39,7 +38,8 @@ import type {
   ExecutionProvideInputRequest,
   ExecutionRelaySubAgentGuidanceRequest,
   ExecutionResolveConfirmationRequest,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
+import { toNullable } from '@velaros-ai/core'
 import { BrowserWindow } from 'electron'
 
 import type { ChatBrowserPreviewStreamRequest } from '@velaros/ipc'

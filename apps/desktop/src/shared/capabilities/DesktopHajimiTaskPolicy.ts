@@ -1,14 +1,14 @@
-import { isString } from '@velaros-ai/core'
-import {
-  isReasoningLevel,
-  isRunProfileSelectionId,
-  RunProfileSelectionIdValues,
-} from '@velaros-ai/core/constants/typedFieldAsserts'
 import type {
   ChatPromptFeatureId,
   ReasoningLevel,
   RunProfileSelectionId,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
+import {
+  isReasoningLevel,
+  isRunProfileSelectionId,
+  RunProfileSelectionIdValues,
+} from '@velaros-ai/agent/protocol'
+import { isString } from '@velaros-ai/core'
 
 import { DesktopPluginPromptFeatures, getDesktopPromptFeatureLabel } from './DesktopPromptFeatures'
 

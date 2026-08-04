@@ -25,9 +25,6 @@ export interface ChatContextUsageIndicatorViewModel {
     tokenPercentLabel: string
     usedTokenLabel: string
     totalTokenLabel: string
-    /** 窗口被治理钳制(模型窗口>治理窗口)时才有值,tooltip 追加压缩水位说明行。 */
-    governedPercentLabel: Nullable<string>
-    governedWindowLabel: Nullable<string>
   }
 }
 
@@ -67,16 +64,12 @@ export function useChatContextUsageIndicatorViewModel(
     tokenPercentLabel,
     usedTokenLabel,
     totalTokenLabel,
-    governedPercentLabel,
-    governedWindowLabel,
   } = usage
     ? buildChatContextUsageDisplayMetrics(usage, locale, currentSession.runtime.lastContextUsageEstimate)
     : {
         tokenPercentLabel: '',
         usedTokenLabel: '',
         totalTokenLabel: '',
-        governedPercentLabel: null,
-        governedWindowLabel: null,
       }
   const ringProgress = usage ? formatChatContextUsageRingProgress(displayPercent) : '0%'
   const ariaLabel = `${t('topBar.contextUsage')}: ${t('topBar.contextTokenEstimate')}: ${tokenPercentLabel}, ${usedTokenLabel} / ${totalTokenLabel} tokens`
@@ -99,8 +92,6 @@ export function useChatContextUsageIndicatorViewModel(
       tokenPercentLabel,
       usedTokenLabel,
       totalTokenLabel,
-      governedPercentLabel,
-      governedWindowLabel,
     },
   }
 }

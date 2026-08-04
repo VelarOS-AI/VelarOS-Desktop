@@ -13,7 +13,8 @@ const VelarosForbiddenImports: Readonly<Record<string, string>> = {
 const VelarosNoTailwindMarker = '@velaros-no-tailwind'
 
 const VelarosBarrelImports: Readonly<Record<string, string>> = {
-  '@/i18n/core/I18nProvider': '@/i18n',
+  '@/i18n/core/I18nContext': '@/i18n',
+  '@/i18n/core/I18nProvider': '@/i18n/provider',
   '@/i18n/core/i18n.shared': '@/i18n',
   '@/i18n/messages': '@/i18n',
 }
@@ -84,7 +85,7 @@ function buildSharedCoreDirectImportMap(): Readonly<Record<string, string>> {
       modulePath === 'logger'
         ? '@velaros-ai/core/logger'
         : modulePath === 'types'
-          ? '@velaros-ai/core/types'
+          ? '@velaros-ai/agent/protocol'
           : `@velaros-ai/core/${modulePath}`
 
     entries[sharedSpecifier] = coreSpecifier

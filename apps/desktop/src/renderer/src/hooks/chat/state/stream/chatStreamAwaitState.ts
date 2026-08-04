@@ -1,8 +1,8 @@
-import { isEmpty } from '@velaros-ai/core'
 import type {
   StreamAwaitingConfirmationPayload,
   StreamAwaitingInputPayload,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
+import { isEmpty } from '@velaros-ai/core'
 
 import type { ChatSession } from '@hooks/chat'
 

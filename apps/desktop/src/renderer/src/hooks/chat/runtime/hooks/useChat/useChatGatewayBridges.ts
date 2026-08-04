@@ -6,7 +6,6 @@
  * 状态读写全部走 chatStore；仅流式生命周期函数由 Provider 注入（与流式编排共生）。
  */
 import { useEffect } from 'react'
-import { AppError, isBlank, isPresent, Log, toNullable } from '@velaros-ai/core'
 import type {
   AppLocale,
   ChatHookArmHandoffEvent,
@@ -16,7 +15,8 @@ import type {
   ChatHookResolveHandoffEvent,
   ContextDeltaReceipt,
   SerializedMessage,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
+import { AppError, isBlank, isPresent, Log, toNullable } from '@velaros-ai/core'
 
 import type { ChatHookSendTaskEvent } from '@velaros/ipc'
 
@@ -65,6 +65,7 @@ import {
   createSession,
   genRunId,
   makeTextBlock,
+  resolveLatestMessageRunScope,
   selectFolderMemberSession,
   serializeMessages,
   sortSessions,
@@ -277,6 +278,7 @@ export function useChatGatewayBridges({
     const userMessage: ChatMessage = {
       id: event.messageId,
       role: 'user',
+      conversationKind: 'turn-input',
       runId,
       turnId: runId,
       blocks: [makeTextBlock(messageText)],
@@ -428,9 +430,10 @@ export function useChatGatewayBridges({
     const guidanceMessage: ChatMessage = {
       id: event.messageId,
       role: 'user',
-      runId: genRunId(),
-      turnId: undefined,
+      conversationKind: 'run-guidance',
+      ...resolveLatestMessageRunScope(targetSession.messages),
       blocks: [makeTextBlock(messageText)],
+      guidanceStatus: 'sent',
       timestamp: event.timestamp || Date.now(),
     }
     updateChatSession(targetSession.id, (session) => ({

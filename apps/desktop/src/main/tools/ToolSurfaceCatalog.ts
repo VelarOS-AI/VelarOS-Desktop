@@ -1,13 +1,13 @@
 import { createHash } from 'node:crypto'
 
-import { isArray, isEmpty, isFalse, isNumber, isPlainObject, isString, Log } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import type { Logger } from '@velaros-ai/core/logger'
+import type { ToolSurfaceProfileId } from '@velaros-ai/agent/protocol'
 import {
   canonicalizeProviderInputSchema,
   schemaToInputSchema,
-} from '@velaros-ai/core/tool-contract'
-import type { ToolSurfaceProfileId } from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/tool-contract'
+import { isArray, isEmpty, isFalse, isNumber, isPlainObject, isString, Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import type { Logger } from '@velaros-ai/core/logger'
 import { jsonSchema } from 'ai'
 import type { z } from 'zod'
 

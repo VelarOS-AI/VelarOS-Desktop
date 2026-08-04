@@ -17,18 +17,22 @@
 //  - 前段：存储/配置/系统服务等无依赖单件；
 //  - 中段：执行栈（工具注册表 → 执行运行时 → agent 能力 runtime）；
 //  - 后段：进程内 Kernel（能力模块注册 → mod 服务 → IPC 面）。
-//  - **进程内装栈**（kernel-contract §15：完整宿主不经 kernel-client、不拉 daemon）。
+//  - **进程内装栈**（kernel-contract §15：完整宿主不经 client 子路径、不拉 daemon）。
 import { createAgentKernelModule } from '@velaros-ai/agent'
-import { createBrowserBundledModDefinition } from '@velaros-ai/browser/composition/mod'
-import { Log } from '@velaros-ai/core'
 import {
   renderTurnContextBlock,
   TurnContextMidRunNoteLead,
-} from '@velaros-ai/core/utils/TurnContextFormat'
+} from '@velaros-ai/agent'
+import { AgentCapabilityApiVersion } from '@velaros-ai/agent/protocol/agent-capability'
+import { createBrowserBundledModDefinition } from '@velaros-ai/browser/composition/mod'
+import { createBrowserKernelModule } from '@velaros-ai/browser/runtime'
+import { Log } from '@velaros-ai/core'
 import { createDevelopmentBundledModDefinition } from '@velaros-ai/development/composition'
 import { createGameBundledModDefinition } from '@velaros-ai/game/composition/mod'
 import { GameModId } from '@velaros-ai/game/contracts'
+import { Kernel } from '@velaros-ai/kernel/runtime'
 import { MemoryVectorBackendId } from '@velaros-ai/memory/vector'
+import { createModelKernelModule } from '@velaros-ai/model'
 import type { ModelRuntimeComposition } from '@velaros-ai/model/node'
 import { createProjectBundledModDefinition } from '@velaros-ai/project/composition'
 import { createSystemBundledModDefinition } from '@velaros-ai/system/composition'
@@ -46,13 +50,8 @@ import {
   DesktopAgentCapabilityRuntime,
 } from '../kernel/AgentCapabilityRuntime'
 import { DesktopAgentModRuntime } from '../kernel/AgentModRuntime'
-import {
-  createDesktopBrowserKernelModule,
-  createDesktopModelKernelModule,
-} from '../kernel/CapabilityModules'
 import type { ModCapabilityBrokerPorts } from '../kernel/ModCapabilityBroker'
 import { DesktopModService } from '../kernel/ModService'
-import { DesktopAgentCapabilityApiVersion, DesktopKernelRuntime } from '../kernel/Runtime'
 import { createKnowledgeRuntime } from '../knowledge/Runtime'
 import { KnowledgeService } from '../knowledge/Service'
 import { createMemoryRuntime } from '../memory/Runtime'
@@ -224,7 +223,17 @@ class MainComposition {
     // Loader 构造在执行 runtime **之前**：拦截 seam 派发器必须先就位才能注入
     // ContextBuilder / ExecutionService；真正的 pack 装载（IO）留到 MainServices.warmup
     // 调 `modService.assembleAgentAxis()` 触发（pack 清单 owner 是本地 pack store）。
-    const kernelRuntime = new DesktopKernelRuntime()
+    const kernelRuntime = new Kernel({
+      lifecycleFailureMode: 'degrade',
+      onLifecycleFailure: ({ phase, error }) => {
+        Log.tag('DesktopKernel').warn(`kernel.${phase}_failed`, {
+          error: error.message,
+          hint: phase === 'start'
+            ? 'Desktop continues without in-process Kernel capabilities; mods requiring them stay inactive.'
+            : 'Desktop shutdown continues after Kernel capability cleanup failure.',
+        })
+      },
+    })
     const bundledAgentModPacks = [
       createSystemBundledModDefinition(),
       createProjectBundledModDefinition(),
@@ -235,7 +244,7 @@ class MainComposition {
     const agentModRuntime = new DesktopAgentModRuntime({
       versions: {
         velarosVersion: kernelRuntime.version,
-        agentApiVersion: DesktopAgentCapabilityApiVersion,
+        agentApiVersion: AgentCapabilityApiVersion,
         shellVersion: app.getVersion(),
       },
       reader: createDesktopAgentModPackReader(bundledAgentModPacks),
@@ -298,12 +307,13 @@ class MainComposition {
       // 子 agent 类型轴：同一条整批重放语义（停用即该 mod 的类型不再可派发）。
       subAgentTypes: (records) => modSubAgentTypeProvider.setContributions(records),
     })
-    // 能力模块进程内注册（kernel-contract §15.2）：model / browser 的实现本体不变，
-    // 只是从 HostBridge socket handler 换成进程内 module host 的 callable capability。
+    // 能力模块由各领域包唯一拥有；Desktop 只注入本产品现成的 registry/runtime 实例。
     kernelRuntime.registerModule(
-      createDesktopModelKernelModule(this.modelRuntime.modelAdapterRegistry)
+      createModelKernelModule({ registry: this.modelRuntime.modelAdapterRegistry })
     )
-    kernelRuntime.registerModule(createDesktopBrowserKernelModule(executionRuntime.browserRuntime))
+    kernelRuntime.registerModule(
+      createBrowserKernelModule({ runtime: executionRuntime.browserRuntime })
+    )
 
     // Phase 7：外部网页模型 loopback 桥（web 会话工具目录/执行 + 扩展安装桥）。
     const { externalAgentBridgeService } = assembleExternalAgent({

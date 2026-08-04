@@ -1,4 +1,4 @@
-import type { ToolCategoryId } from '@velaros-ai/core/types'
+import type { ToolCategoryId } from '@velaros-ai/agent/protocol'
 
 import { getSpaceDescriptor, type SpaceToolScope } from './DesktopCapabilityScopeDescriptors'
 import { WorkspaceSpaceKind as Scope, type WorkspaceSpaceKind } from './DesktopCapabilityScopes'

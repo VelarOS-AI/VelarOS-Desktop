@@ -327,7 +327,6 @@ export const PersistedSystemConfigSchema = z.looseObject({
     })
     .optional(),
   disabledToolNames: z.array(z.string()).optional(),
-  toolPermissionReviewRequired: z.boolean().optional(),
   // 迁移 003 的只读入口；当前配置写入 project 顶层域。
   projectDiscovery: PersistedProjectDiscoveryConfigSchema.optional(),
   git: PersistedProjectGitConfigSchema.optional(),

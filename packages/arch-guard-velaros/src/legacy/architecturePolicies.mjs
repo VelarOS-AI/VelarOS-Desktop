@@ -77,7 +77,7 @@ function buildSharedCoreDirectImportMap() {
       modulePath === 'logger'
         ? '@velaros-ai/core/logger'
         : modulePath === 'types'
-          ? '@velaros-ai/core/types'
+          ? '@velaros-ai/agent/protocol'
           : `@velaros-ai/core/${modulePath}`
 
     entries.set(sharedSpecifier, coreSpecifier)

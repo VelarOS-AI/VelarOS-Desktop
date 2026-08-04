@@ -1,7 +1,7 @@
 import { type KeyboardEvent, type ReactElement, useEffect, useRef, useState } from 'react'
 import { ArrowUpIcon, RobotIcon, SpinnerGapIcon } from '@phosphor-icons/react'
+import type { UserActionCard as UserActionCardType, UserActionFormValue } from '@velaros-ai/agent/protocol'
 import { isArray, isBoolean, isEmpty, isString, Log } from '@velaros-ai/core'
-import type { UserActionCard as UserActionCardType, UserActionFormValue } from '@velaros-ai/core/types'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Textarea } from '@velaros-ai/ui/primitives/forms/Textarea'
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'

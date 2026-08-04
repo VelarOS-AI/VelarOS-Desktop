@@ -5,8 +5,8 @@
  * 必然漂移，而漂移的表现最刺眼：`stream` 的终态判定读的就是这里提到顶层的 `runtimeKind`，
  * 两份形状不一致就意味着「一种会话的流会自动收尾、另一种永远等到超时」。
  */
+import type { AgentEvent, StreamExecutionGraphPayload, StreamStatePayload } from '@velaros-ai/agent/protocol'
 import { isPlainObject, isPresent, isString } from '@velaros-ai/core'
-import type { AgentEvent, StreamExecutionGraphPayload, StreamStatePayload } from '@velaros-ai/core/types'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
 
 /** hook 事件里字符串字段的统一上限：事件账是给人和脚本读的摘要，不是第二份转录。 */

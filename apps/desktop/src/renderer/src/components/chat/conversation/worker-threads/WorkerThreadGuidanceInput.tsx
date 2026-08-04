@@ -1,9 +1,9 @@
 import { type KeyboardEvent, type ReactElement, useCallback, useRef, useState } from 'react'
 import { PaperPlaneRightIcon, SpinnerGapIcon } from '@phosphor-icons/react'
+import type { ChatMessage } from '@velaros-ai/agent/protocol'
 import { isBlank,Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import type { ChatMessage } from '@velaros-ai/core/types'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Textarea } from '@velaros-ai/ui/primitives/forms/Textarea'
 
@@ -35,6 +35,7 @@ function createGuidanceUserMessage(threadId: string, text: string): ChatMessage 
   return {
     id: `${threadId}:guidance:${timestamp}`,
     role: 'user',
+    conversationKind: 'run-guidance',
     blocks: [{ type: 'text', text }],
     timestamp,
     guidanceStatus: 'sent',

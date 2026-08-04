@@ -7,7 +7,7 @@
 `namespace__tool`，并同步改写 system / assistant 模型可见文本中的完整 canonical 引用；响应进入
 执行链前立即还原。用户原文不改写。不存在裸名、旧名兼容表或双重注册。
 
-合法性规则由 `@velaros-ai/core/tool-contract` 单源提供，Mod manifest 在绑定注册前校验，
+合法性规则由 `@velaros-ai/agent/tool-contract` 单源提供，Mod manifest 在绑定注册前校验，
 Desktop `ToolRegistry` 在宿主边界再次断言。名称冲突 fail-closed，不静默覆盖；显式 provider
 override 只服务插件生命周期，并保持可逆栈。
 

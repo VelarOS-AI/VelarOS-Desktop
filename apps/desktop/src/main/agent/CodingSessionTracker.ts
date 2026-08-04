@@ -6,7 +6,7 @@ import type {
   ThinkingDepth,
   ToolCategoryId,
   ToolSurfaceProfileId,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
@@ -30,7 +30,7 @@ interface DesktopCodingSessionTrackerOptions {
   activeWorkspaceSpace?: WorkspaceSpaceKind
 }
 
-/** 桌面端编码会话追踪器：在 agent-runtime 基类之上注入桌面策略与工具分类映射。 */
+/** 桌面端编码会话追踪器：在 Agent 基类之上注入桌面策略与工具分类映射。 */
 class CodingSessionTracker extends RuntimeCodingSessionTracker {
   constructor(
     initialCategories?: ToolCategoryId[],

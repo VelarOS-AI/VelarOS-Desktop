@@ -3,6 +3,7 @@
 
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { existsSync, realpathSync, watch as watchFileSystem } from 'node:fs'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { basename, dirname, extname, join, resolve, sep } from 'node:path'
@@ -17,6 +18,12 @@ import {
   resolveWebAgentBridgeHotReloadSource,
   webAgentBridgeHotReloadEnabled,
 } from './webAgentBridgeHotReload.mjs'
+import {
+  isPathInside,
+  linkedPackageDistFingerprint,
+  linkedPackageExportsReady,
+  listLinkedVelarosPackageRoots,
+} from '../build/linkedWorkspacePackages.mjs'
 
 const require = createRequire(import.meta.url)
 
@@ -33,35 +40,17 @@ const require = createRequire(import.meta.url)
 // `package.json` 的依赖集，只能是它的一个子集。
 //
 // ## 但它必须跟着单源长：脱节要机械红，不许静默
-// 这张表此前是手抄的，于是 2026-07-29 并仓改名之后它留着一条 `@velaros-ai/kernel-sdk`——那个包
-// 早就不存在了，别名指向一个空路径，**一年没人喊过红**；`@velaros-ai/kernel-client` 同理（本仓
-// 代码明写「不经 kernel-client」，它只是 node_modules 里的安装残留）。两条都在本批删除，并把
-// 「名单 ⊆ package.json 声明的依赖」咬成 {@link createAliasMap} 里的 fail-fast：再有一次改名，
+// 这张表曾因手抄而在包改名后留下失效条目。现在通过
+// 「名单 ⊆ package.json 声明的依赖」的 fail-fast 保证它跟随真实依赖：再有一次改名，
 // `bun run dev` 当场抛，而不是安静地少打一个包。
 //
-// ## 同形的第二份名单（改这里通常也要改那里）
-// `electron.vite.config.ts` 的 `main.build.externalizeDeps.exclude` 表达的是同一件事
-// （哪些 @velaros 包不外部化 = 打进主进程），删掉上面两条之后两份集合逐字相等。它跑在另一条
-// 工具链上（TS 配置，`bun run build` / `--vite-main` 兜底路径），本批没有把两者并成一份单源。
-const MainBundledPlatformPackages = [
-  '@velaros-ai/agent',
-  '@velaros-ai/browser',
-  '@velaros-ai/computer',
-  '@velaros-ai/core',
-  '@velaros-ai/development',
-  '@velaros-ai/game',
-  '@velaros-ai/memory',
-  '@velaros-ai/model',
-  '@velaros-ai/office',
-  '@velaros-ai/system',
-  '@velaros-ai/project',
-]
+// 生产 electron-vite 与快速开发 esbuild 共读一份名单，避免跨构建器漂移。
+const MainBundledPlatformPackages = require('../build/mainBundledPlatformPackages.json')
 
-// 值不能由包名推出来的那几格：合包后一包一 dist 根，子路径（browser/core、memory/knowledge、
-// agent/protocol …）由 esbuild alias 的前缀匹配自动落到同名 dist 子目录，只有 dist 布局与导出
-// 子路径不同名的一格需要显式条目（esbuild 取最长匹配）；另外两格走源码而不是 dist。
-const PlatformAliasOverrides = {
-  '@velaros-ai/agent/chat-stream': './node_modules/@velaros-ai/agent/dist/chat/stream',
+// Desktop 自有源码边界；Platform 包及子路径不在这里手抄，由 package.json#exports
+// 生成。即使公共子路径与 dist 物理目录不同形，开发链也会跟随包 owner 的权威导出表，
+// 不再积累单项别名。
+const DesktopSourceAliases = {
   '@velaros/ipc': './packages/ipc/src',
   '@shared': './apps/desktop/src/shared',
 }
@@ -70,6 +59,11 @@ const FastDevFallbackArgs = ['node_modules/.bin/electron-vite', 'dev']
 const ElectronStopTimeoutMs = 5_000
 const ElectronKillTimeoutMs = 1_000
 const DevFastElectronPidFile = join(process.cwd(), 'node_modules/.cache/velaros-dev/electron.pid')
+const DesktopIncrementalBuildLock = '.velaros-workspace/desktop-build-incremental.lock'
+const PlatformPackageBuildLock = '.velaros-workspace/package-build.lock'
+const LinkedPackageBuildPollMs = 250
+const LinkedPackageBuildStableMs = 1_500
+const LinkedPackageBuildReadyTimeoutMs = 30_000
 
 function parseArgs(argv) {
   const options = {
@@ -270,11 +264,43 @@ function isEnabledEnv(value) {
   return value === '1' || value?.toLowerCase() === 'true'
 }
 
+function resolveImportExportTarget(target) {
+  if (typeof target === 'string') return target
+  if (Array.isArray(target)) {
+    for (const candidate of target) {
+      const resolved = resolveImportExportTarget(candidate)
+      if (resolved) return resolved
+    }
+    return undefined
+  }
+  if (!target || typeof target !== 'object') return undefined
+
+  for (const condition of ['import', 'node', 'default']) {
+    const resolved = resolveImportExportTarget(target[condition])
+    if (resolved) return resolved
+  }
+  return undefined
+}
+
+function createPackageExportAliases(root, packageName) {
+  const packageRoot = resolve(root, 'node_modules', packageName)
+  const packageManifest = require(resolve(packageRoot, 'package.json'))
+  const packageExports = packageManifest.exports
+  if (!packageExports || typeof packageExports !== 'object') return []
+
+  return Object.entries(packageExports).flatMap(([subpath, target]) => {
+    if (subpath === '.' || !subpath.startsWith('./') || subpath.includes('*')) return []
+    const importTarget = resolveImportExportTarget(target)
+    if (!importTarget?.startsWith('./')) return []
+    return [[`${packageName}/${subpath.slice(2)}`, resolve(packageRoot, importTarget)]]
+  })
+}
+
 /**
- * 内联包名单 + 不规则条目 → esbuild 别名表。
+ * 内联包名单 + 各包权威 exports → esbuild 别名表。
  *
  * 顺带把「名单跟着 package.json 长」咬成机械闸：名单里出现一个已经不是本仓依赖的包就当场抛。
- * 判据是这条表此前留了一年的 `kernel-sdk` 幽灵条目（判据全文见名单上方注释）——别名指向空路径
+ * 判据是这条表曾留下过已删除包的幽灵条目（判据全文见名单上方注释）——别名指向空路径
  * 时 esbuild 不会报错，它只是安静地不匹配，于是「少打一个包」和「一切正常」长得一模一样。
  * 反方向（package.json 有、名单没有）**刻意不判**：那是 renderer 专属包与工具链包的正常状态。
  */
@@ -295,31 +321,89 @@ function createAliasMap(root) {
 
   return Object.fromEntries(
     [
-      ...Object.entries(PlatformAliasOverrides),
+      ...MainBundledPlatformPackages.flatMap((name) => createPackageExportAliases(root, name)),
+      ...Object.entries(DesktopSourceAliases),
       ...MainBundledPlatformPackages.map((name) => [name, `./node_modules/${name}/dist`]),
     ].map(([key, value]) => [key, resolve(root, value)])
   )
 }
 
-function createElectronWatchRoots(root) {
-  const aliasMap = createAliasMap(root)
-  return [
+function createElectronChangeRoots(root) {
+  const changeRoots = new Set([
     resolve(root, 'apps/desktop/src/main'),
     resolve(root, 'apps/desktop/src/preload'),
     resolve(root, 'apps/desktop/src/shared'),
-    ...Object.values(aliasMap),
-  ]
+    ...Object.values(DesktopSourceAliases).map((path) => resolve(root, path)),
+  ])
+
+  for (const name of MainBundledPlatformPackages) {
+    const packageRoot = resolve(root, 'node_modules', name)
+    addPathIdentity(changeRoots, resolve(packageRoot, 'dist'))
+    addPathIdentity(changeRoots, resolvePackageRealRoot(packageRoot, 'dist'))
+  }
+
+  return [...changeRoots]
+}
+
+function createElectronWatchRoots(root) {
+  const watchRoots = new Set([
+    resolve(root, 'apps/desktop/src/main'),
+    resolve(root, 'apps/desktop/src/preload'),
+    resolve(root, 'apps/desktop/src/shared'),
+    ...Object.values(DesktopSourceAliases).map((path) => resolve(root, path)),
+  ])
+
+  for (const name of MainBundledPlatformPackages) {
+    const packageRoot = resolve(root, 'node_modules', name)
+    // package build 会先清空 dist 再重建；直接 watch dist 会在删除后丢失 watch 根。
+    // 本地链接又会让事件路径落到 sibling checkout 的 realpath，而非 node_modules
+    // 的逻辑路径。因此同时观察稳定包根的两种身份，再由 change filter 只接收 dist 事件。
+    addPathIdentity(watchRoots, packageRoot)
+    addPathIdentity(watchRoots, resolvePackageRealRoot(packageRoot))
+  }
+
+  return [...watchRoots]
+}
+
+function resolvePackageRealRoot(packageRoot, suffix = '') {
+  try {
+    return resolve(realpathSync(packageRoot), suffix)
+  } catch {
+    return resolve(packageRoot, suffix)
+  }
+}
+
+function addPathIdentity(paths, path) {
+  paths.add(resolve(path))
+  try {
+    paths.add(realpathSync(path))
+  } catch {
+    // dist 在 clean/build 窗口内可以暂时不存在；稳定 package realpath 由调用方补齐。
+  }
 }
 
 function createElectronChangeFilter(root) {
-  const watchRoots = createElectronWatchRoots(root).map((watchRoot) => resolve(watchRoot))
+  const changeRoots = createElectronChangeRoots(root).map((changeRoot) => resolve(changeRoot))
 
   return (filePath) => {
     const resolvedFilePath = resolve(root, filePath)
-    return watchRoots.some(
-      (watchRoot) => resolvedFilePath === watchRoot || resolvedFilePath.startsWith(watchRoot + sep)
+    return changeRoots.some(
+      (changeRoot) =>
+        resolvedFilePath === changeRoot || resolvedFilePath.startsWith(changeRoot + sep)
     )
   }
+}
+
+function createElectronBuildLockPaths(root) {
+  const lockPaths = new Set([resolve(root, DesktopIncrementalBuildLock)])
+
+  for (const name of MainBundledPlatformPackages) {
+    const packageRoot = resolve(root, 'node_modules', name)
+    const realPackageRoot = resolvePackageRealRoot(packageRoot)
+    lockPaths.add(resolve(realPackageRoot, '../..', PlatformPackageBuildLock))
+  }
+
+  return [...lockPaths]
 }
 
 function createAssetPlugin(outDir) {
@@ -654,9 +738,11 @@ async function startRendererAndElectron(options) {
     watchElectronEntrypoints(options, server, electronRuntime)
     setupManualElectronRestart(server, electronRuntime)
   }
+  const disposeLinkedWorkspaceWatch = watchLinkedWorkspacePackages(options, server, electronRuntime)
 
   const close = async () => {
     isClosing = true
+    disposeLinkedWorkspaceWatch()
     await stopElectron(child)
     await server.close()
   }
@@ -667,6 +753,136 @@ async function startRendererAndElectron(options) {
   process.once('SIGTERM', () => {
     void close().finally(() => process.exit(0))
   })
+}
+
+function watchLinkedWorkspacePackages(options, server, electronRuntime) {
+  const entries = listLinkedVelarosPackageRoots(options.root)
+  if (entries.length === 0) return () => undefined
+
+  const buildLockPaths = createElectronBuildLockPaths(options.root)
+  const mainPackages = new Set(MainBundledPlatformPackages)
+  const changedPackages = new Set()
+  const watchers = []
+  let timer
+  let readinessStartedAt = 0
+  let stableFingerprint = null
+  let stabilityStartedAt = 0
+  let refreshChain = Promise.resolve()
+  let disposed = false
+
+  const flush = () => {
+    clearTimeout(timer)
+    if (disposed || changedPackages.size === 0) return
+    if (buildLockPaths.some((lockPath) => existsSync(lockPath))) {
+      stableFingerprint = null
+      stabilityStartedAt = 0
+      timer = setTimeout(flush, LinkedPackageBuildPollMs)
+      return
+    }
+
+    const changedEntries = entries.filter((entry) => changedPackages.has(entry.name))
+    if (!changedEntries.every(linkedPackageExportsReady)) {
+      readinessStartedAt ||= Date.now()
+      stableFingerprint = null
+      stabilityStartedAt = 0
+      if (Date.now() - readinessStartedAt < LinkedPackageBuildReadyTimeoutMs) {
+        timer = setTimeout(flush, LinkedPackageBuildPollMs)
+        return
+      }
+      server.config.logger.error(
+        `linked package build did not restore complete exports: ${changedEntries
+          .filter((entry) => !linkedPackageExportsReady(entry))
+          .map((entry) => entry.name)
+          .join(', ')}`
+      )
+      changedPackages.clear()
+      readinessStartedAt = 0
+      stableFingerprint = null
+      stabilityStartedAt = 0
+      return
+    }
+
+    const packageFingerprints = changedEntries.map((entry) => ({
+      name: entry.name,
+      value: linkedPackageDistFingerprint(entry),
+    }))
+    if (packageFingerprints.some(({ value }) => !value)) {
+      timer = setTimeout(flush, LinkedPackageBuildPollMs)
+      return
+    }
+    const fingerprint = packageFingerprints.map(({ name, value }) => `${name}:${value}`).join('|')
+
+    const now = Date.now()
+    if (fingerprint !== stableFingerprint) {
+      stableFingerprint = fingerprint
+      stabilityStartedAt = now
+      timer = setTimeout(flush, LinkedPackageBuildPollMs)
+      return
+    }
+    if (now - stabilityStartedAt < LinkedPackageBuildStableMs) {
+      timer = setTimeout(flush, LinkedPackageBuildPollMs)
+      return
+    }
+
+    const batch = [...changedPackages]
+    changedPackages.clear()
+    readinessStartedAt = 0
+    stableFingerprint = null
+    stabilityStartedAt = 0
+    refreshChain = refreshChain
+      .catch(() => undefined)
+      .then(async () => {
+        if (batch.some((name) => mainPackages.has(name))) {
+          await rebuildElectronEntrypointsAfterChange(options, server, electronRuntime)
+        }
+        server.moduleGraph.invalidateAll()
+        server.ws.send({ type: 'full-reload', path: '*' })
+        server.config.logger.info(
+          `linked packages refreshed after complete build: ${batch.join(', ')}`
+        )
+      })
+      .catch((error) => {
+        server.config.logger.error(
+          `error refreshing linked packages:\n${error.stack ?? error.message}`
+        )
+      })
+  }
+
+  const schedule = (entry, filename) => {
+    const changedPath = filename ? resolve(entry.realRoot, filename.toString()) : entry.realRoot
+    if (filename && !isPathInside(changedPath, resolve(entry.realRoot, 'dist'))) return
+
+    changedPackages.add(entry.name)
+    readinessStartedAt = 0
+    stableFingerprint = null
+    stabilityStartedAt = 0
+    clearTimeout(timer)
+    timer = setTimeout(flush, LinkedPackageBuildPollMs)
+  }
+
+  for (const entry of entries) {
+    try {
+      const watcher = watchFileSystem(entry.realRoot, { recursive: true }, (_eventType, filename) =>
+        schedule(entry, filename)
+      )
+      watcher.on('error', (error) => {
+        server.config.logger.error(
+          `linked package watcher failed for ${entry.name}: ${error.message}`
+        )
+      })
+      watchers.push(watcher)
+    } catch (error) {
+      server.config.logger.error(
+        `unable to watch linked package ${entry.name}: ${error.stack ?? error.message}`
+      )
+    }
+  }
+
+  return () => {
+    disposed = true
+    clearTimeout(timer)
+    for (const watcher of watchers) watcher.close()
+  }
 }
 
 function watchWebAgentBridgeExtension(options, server) {
@@ -704,20 +920,29 @@ function watchWebAgentBridgeExtension(options, server) {
 function watchElectronEntrypoints(options, server, electronRuntime) {
   const shouldRebuild = createElectronChangeFilter(options.root)
   const watchRoots = createElectronWatchRoots(options.root)
+  const buildLockPaths = createElectronBuildLockPaths(options.root)
   server.watcher.add(watchRoots)
 
   let timer
   let rebuildChain = Promise.resolve()
 
+  const flushRebuild = () => {
+    clearTimeout(timer)
+    if (buildLockPaths.some((lockPath) => existsSync(lockPath))) {
+      timer = setTimeout(flushRebuild, 250)
+      return
+    }
+
+    rebuildChain = rebuildChain.then(() =>
+      rebuildElectronEntrypointsAfterChange(options, server, electronRuntime)
+    )
+  }
+
   const scheduleRebuild = (filePath) => {
     if (!shouldRebuild(filePath)) return
 
     clearTimeout(timer)
-    timer = setTimeout(() => {
-      rebuildChain = rebuildChain.then(() =>
-        rebuildElectronEntrypointsAfterChange(options, server, electronRuntime)
-      )
-    }, 80)
+    timer = setTimeout(flushRebuild, 250)
   }
 
   server.watcher.on('add', scheduleRebuild)

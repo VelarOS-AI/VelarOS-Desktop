@@ -1,4 +1,4 @@
-import type { ChatSessionContextView, StreamExecutionGraphPayload } from '@velaros-ai/core/types'
+import type { ChatSessionContextView, StreamExecutionGraphPayload } from '@velaros-ai/agent/protocol'
 import type { ReactElement } from 'react'
 
 import { ChatDebugPane } from '@components/chat/panes/ChatDebugPane'

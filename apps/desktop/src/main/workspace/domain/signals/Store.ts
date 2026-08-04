@@ -1,12 +1,12 @@
 import { resolve } from 'node:path'
 
-import { isEmpty } from '@velaros-ai/core'
-import type { TurnContextSourcePeekInput } from '@velaros-ai/core/types'
 import {
   type TurnContextAppendHub,
   type TurnContextLedgerPeekResult,
   TurnContextSessionLedgers,
-} from '@velaros-ai/core/utils/TurnContextLedger'
+} from '@velaros-ai/agent'
+import type { TurnContextSourcePeekInput } from '@velaros-ai/agent/protocol'
+import { isEmpty } from '@velaros-ai/core'
 
 import { normalizeWorkspaceRelativePath } from './Paths'
 

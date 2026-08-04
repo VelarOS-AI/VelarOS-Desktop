@@ -30,4 +30,4 @@
 1. 先定位模块文档：`docs/modules/readme.md`。
 2. 确认代码归属后再改文件，避免把通用逻辑塞回 main façade。
 3. 改变模块入口、职责、主流程、协议或验证入口时，同步模块文档。
-4. 至少跑相关 typecheck / `check:architecture`；动了 agent 链路必过 `bun run agent-lab run --suite friction` 门（本仓无单测层）。
+4. 至少跑相关 typecheck / `check:architecture`；动了 agent 链路先审计已有真实任务，确需模型验证时只跑一个不同的新任务，不再跑固定 `friction` 电池（本仓无单测层）。

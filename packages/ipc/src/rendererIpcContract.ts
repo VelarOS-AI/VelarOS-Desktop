@@ -1,25 +1,4 @@
 import type {
-  BrowserSaveRecipeStepRequest,
-  BrowserSaveRecipeStepResult,
-} from '@velaros-ai/browser/core/contracts'
-import type {
-  BrowserCaptureScreenshotOptions,
-  BrowserNavigationHistoryRestore,
-  BrowserPageNavigationOptions,
-  BrowserPageNavigationResult,
-  BrowserPagePreviewStreamEvent,
-  BrowserPageWindowState,
-  BrowserRecipeSkeletonPreview,
-  BrowserScreenshotArtifact,
-  BrowserUserScriptManageRequest,
-  BrowserUserScriptMutationResult,
-  BrowserViewportOptions,
-  BrowserViewportResult,
-  BrowserWorkspaceArtifactKind,
-  BrowserWorkspaceArtifactsOverview,
-} from '@velaros-ai/browser/core/contracts'
-import type { Result } from '@velaros-ai/core/result'
-import type {
   ActiveContextArtifact,
   ActiveContextGovernanceApplyResult,
   ActiveContextGovernanceReport,
@@ -55,7 +34,6 @@ import type {
   ChatTurnContextChangedEvent,
   ChatUpdateGoalLifecycleRequest,
   ChatUpdateGoalLifecycleResponse,
-  CliConnectorCatalog,
   ExecutionAbortSubAgentWorkerRequest,
   ExecutionAbortSubAgentWorkerResult,
   ExecutionHasPendingInteractionRequest,
@@ -65,11 +43,32 @@ import type {
   ExecutionRelaySubAgentGuidanceRequest,
   ExecutionRelaySubAgentGuidanceResult,
   ExecutionResolveConfirmationRequest,
-  ModelPricingCatalog,
   SkillListRequest,
   SkillSetEnabledRequest,
   ToolOverview,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
+import type {
+  BrowserSaveRecipeStepRequest,
+  BrowserSaveRecipeStepResult,
+} from '@velaros-ai/browser/core/contracts'
+import type {
+  BrowserCaptureScreenshotOptions,
+  BrowserNavigationHistoryRestore,
+  BrowserPageNavigationOptions,
+  BrowserPageNavigationResult,
+  BrowserPagePreviewStreamEvent,
+  BrowserPageWindowState,
+  BrowserRecipeSkeletonPreview,
+  BrowserScreenshotArtifact,
+  BrowserUserScriptManageRequest,
+  BrowserUserScriptMutationResult,
+  BrowserViewportOptions,
+  BrowserViewportResult,
+  BrowserWorkspaceArtifactKind,
+  BrowserWorkspaceArtifactsOverview,
+} from '@velaros-ai/browser/core/contracts'
+import type { CliConnectorCatalog } from '@velaros-ai/cli'
+import type { Result } from '@velaros-ai/core/result'
 import type {
   MemoryDreamRunResult as MemoryTreeDreamRunSummary,
   MemoryTreeDiagnostics as MemoryTreeDiagnosticsSnapshot,
@@ -81,6 +80,7 @@ import type {
   KnowledgeWorkspaceSyncOptions,
   KnowledgeWorkspaceSyncResult,
 } from '@velaros-ai/memory/knowledge/contracts'
+import type { ModelPricingCatalog } from '@velaros-ai/model/contracts'
 import type {
   ListProviderModelsRequest,
   ProviderModelCatalog,

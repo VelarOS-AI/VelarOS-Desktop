@@ -1,4 +1,4 @@
-import type { ChatSuggestionItem } from '@velaros-ai/core/types'
+import type { ChatSuggestionItem } from '@velaros-ai/agent/protocol'
 import { StyleUtils } from '@velaros-ai/ui'
 import { ScrollArea } from '@velaros-ai/ui/primitives/layout/ScrollArea'
 import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'

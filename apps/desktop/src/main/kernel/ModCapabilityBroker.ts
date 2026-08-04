@@ -1,7 +1,7 @@
 import type {
   KernelCallableCapabilityService,
   KernelPermissionDecision,
-} from '@velaros-ai/core/kernel/abi'
+} from '@velaros-ai/kernel/contracts/abi'
 
 import type { ModCapabilityInvocationRequest, ModCapabilityInvocationResult } from '@velaros/ipc'
 

@@ -13,7 +13,7 @@ import type {
   ChatContextRetrievalIndexDiagnostics,
   ChatSessionContextView,
   StreamExecutionGraphPayload,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
 
 import type { ChatDebugPaneState } from '@components/chat/panes/ChatDebugPane'
 import type {

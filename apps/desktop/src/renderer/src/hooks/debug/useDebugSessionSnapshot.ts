@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
+import type { StreamExecutionGraphPayload } from '@velaros-ai/agent/protocol'
 import { last,toNullable } from '@velaros-ai/core'
-import type { StreamExecutionGraphPayload } from '@velaros-ai/core/types'
 
 import type {
   ChatRuntimeState,

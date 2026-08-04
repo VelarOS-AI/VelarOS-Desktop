@@ -1,5 +1,5 @@
+import type { AppLocale, ChatContextPipelineStageRun } from '@velaros-ai/agent/protocol'
 import { isFiniteNumber } from '@velaros-ai/core'
-import type { AppLocale, ChatContextPipelineStageRun } from '@velaros-ai/core/types'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import type { ReactElement } from 'react'
 

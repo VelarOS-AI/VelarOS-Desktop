@@ -5,7 +5,7 @@
  * Context 只分发 Provider 内装配的动作集合（发送/确认/会话管理等需要 React 侧编排的函数）。
  */
 import { createContext } from 'react'
-import type { StreamExecutionGraphPayload, UserActionCardResult } from '@velaros-ai/core/types'
+import type { StreamExecutionGraphPayload, UserActionCardResult } from '@velaros-ai/agent/protocol'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 import type React from 'react'
 

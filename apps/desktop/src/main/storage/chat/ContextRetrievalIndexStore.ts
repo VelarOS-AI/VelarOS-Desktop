@@ -10,14 +10,14 @@ import {
   type ChatContextRetrievalIndexToolPayloadEntry,
   ChatContextRetrievalIndexVersion,
 } from '@velaros-ai/agent'
-import { isArray, isEmpty,isNumber, isPresent, isString, Log, numberOrNull, toNullable, toOptional } from '@velaros-ai/core'
 import type {
   ChatContextEvidenceRecord,
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexSourceFingerprint,
   ChatMessage,
   SerializedMessage,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
+import { isArray, isEmpty,isNumber, isPresent, isString, Log, numberOrNull, toNullable, toOptional } from '@velaros-ai/core'
 import { writeJsonFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
 

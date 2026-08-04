@@ -2,8 +2,8 @@ import os from 'node:os'
 
 import { isString, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { ModelPricingCatalog } from '@velaros-ai/core/types'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import type { ModelPricingCatalog } from '@velaros-ai/model/contracts'
 
 import type { CloudAccountBenefitsSnapshot } from '@velaros/ipc'
 import { type CloudAccountPageTarget, type CloudAccountRuntimeResponse, type CloudAccountSnapshot, type CloudFeedbackSubmission, type CloudGoogleDesktopSession, type CloudGoogleDesktopStart, type CloudManagedModelConfig, type CloudManagedModelTier, type CloudModelBillingQuery, type CloudModelBillingSummary, type CloudOfficialPluginUnlock, type CloudPasswordSession, type CloudRedeemCodeResult, type CloudSoftwareFeatureAccessSnapshot, type CloudSupportChatRequest, type CloudSupportChatResponse, type CloudWebsitePageTarget, type RealtimeAudioClientSecret, type RealtimeAudioClientSecretRequest, type RealtimeAudioWebRtcCallRequest, type RealtimeAudioWebRtcCallResponse } from '@velaros/ipc'

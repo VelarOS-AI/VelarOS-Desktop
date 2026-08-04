@@ -1,4 +1,4 @@
-import type { TurnContextDelta, TurnContextSourceId } from '@velaros-ai/core/types'
+import type { TurnContextDelta, TurnContextSourceId } from '@velaros-ai/agent/protocol'
 
 export interface TurnContextChipGroup {
   id: string

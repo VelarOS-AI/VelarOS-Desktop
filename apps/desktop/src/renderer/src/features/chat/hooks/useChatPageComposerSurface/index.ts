@@ -8,9 +8,9 @@
 
 import { useMemo } from 'react'
 import { readStringScalar } from '@utils'
+import type { ChatPromptFeatureId, UserActionCardResult } from '@velaros-ai/agent/protocol'
 import type { BrowserElementSelection } from '@velaros-ai/browser/core/contracts'
 import { isPresent, toNullable, toOptional } from '@velaros-ai/core'
-import type { ChatPromptFeatureId, UserActionCardResult } from '@velaros-ai/core/types'
 import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
 
 import { useAppResourcePluginAvailabilitySnapshot } from '@hooks/app/useAppResourcePluginAvailability'

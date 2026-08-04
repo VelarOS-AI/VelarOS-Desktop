@@ -7,6 +7,7 @@ import { SystemToolNames } from '@velaros-ai/system/contracts'
  * 工具执行元数据归各注入能力所有；这些集合只回答渲染问题，因此不进入 Kernel。
  */
 const FileChangeToolNames = [
+  ProjectToolNames.write,
   ProjectToolNames.edit,
   ProjectToolNames.rollback,
   SystemToolNames.write,

@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactElement, useEffect } from 'react'
+import { type CSSProperties, type ReactElement, Suspense, useEffect } from 'react'
 import {
   CameraIcon,
   CursorClickIcon,
@@ -10,12 +10,12 @@ import {
 import { isRecord, readNumber, readString as readText } from '@utils'
 import { isNotNull, isNull } from '@velaros-ai/core'
 import { type GameToolName, GameToolNames } from '@velaros-ai/game/contracts'
+import type { ToolCallBlock as ConversationToolCallBlock } from '@velaros-ai/ui/conversation/contracts'
 import {
-  ToolCallBlock,
+  LazyToolCallBlock,
   ToolRendererRegistry,
   ToolRenderRegistry,
-} from '@velaros-ai/ui/conversation'
-import type { ToolCallBlock as ConversationToolCallBlock } from '@velaros-ai/ui/conversation/contracts'
+} from '@velaros-ai/ui/conversation/tool-render'
 import { ActionCard, ActionCardText } from '@velaros-ai/ui/product/layout/ActionCard'
 import {
   CardDisclosure,
@@ -199,13 +199,15 @@ function DefaultGameToolCallBlock({
   formatPathForDisplay,
 }: GameToolCardRenderProps): ReactElement {
   return (
-    <ToolCallBlock
-      block={block}
-      compact={compact}
-      sessionId={sessionId}
-      formatPathForDisplay={formatPathForDisplay}
-      registry={EmptyToolRendererRegistry}
-    />
+    <Suspense fallback={null}>
+      <LazyToolCallBlock
+        block={block}
+        compact={compact}
+        sessionId={sessionId}
+        formatPathForDisplay={formatPathForDisplay}
+        registry={EmptyToolRendererRegistry}
+      />
+    </Suspense>
   )
 }
 

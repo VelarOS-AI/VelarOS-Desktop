@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
+import type { AppLocale } from '@velaros-ai/agent/protocol'
 import { Result } from '@velaros-ai/core/result'
-import type { AppLocale } from '@velaros-ai/core/types'
 
 import {
   type DesktopProjectGitCommitResult,

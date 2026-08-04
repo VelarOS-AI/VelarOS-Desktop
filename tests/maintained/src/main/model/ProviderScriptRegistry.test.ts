@@ -64,6 +64,7 @@ void describe('ProviderScriptRegistry manifest injection', () => {
             label: 'Automatic',
             contextWindow: 128_000,
             available: undefined,
+            inputModalities: undefined,
             minPlan: undefined,
           },
         ],

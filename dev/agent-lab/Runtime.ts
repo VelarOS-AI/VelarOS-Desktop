@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
 import { createBuiltinDetectors, DetectorRegistry } from '@velaros-ai/agent-lab/detect'
+import type { JourneySpec } from '@velaros-ai/agent-lab/protocol'
 import type { AgentLabRuntime } from '@velaros-ai/agent-lab/runner'
 
 import { DesktopJourneyCatalog } from './Catalog'
@@ -27,8 +28,10 @@ function detectorRegistry(): DetectorRegistry {
   return registry
 }
 
-export async function createAgentLabRuntime(): Promise<AgentLabRuntime> {
-  const journeys = new Map(DesktopJourneyCatalog.map((journey) => [journey.id, journey]))
+export async function createAgentLabRuntime(
+  catalog: readonly JourneySpec[] = DesktopJourneyCatalog
+): Promise<AgentLabRuntime> {
+  const journeys = new Map(catalog.map((journey) => [journey.id, journey]))
   const [sourceCommit, consumerCommit] = await Promise.all([
     commit(PlatformRoot),
     commit(DesktopRoot),

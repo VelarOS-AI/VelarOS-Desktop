@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
 
-import { isBlank, isPresent, isString, Log, toNullable } from '@velaros-ai/core'
-import { normalizePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
+import type { ChatPromptFeatureId, ReasoningLevel } from '@velaros-ai/agent/protocol'
+import { normalizePromptFeatures } from '@velaros-ai/agent/protocol'
 import {
-  assertChatPromptFeatureIds, assertReasoningLevel, } from '@velaros-ai/core/constants/typedFieldAsserts'
+  assertChatPromptFeatureIds, assertReasoningLevel, } from '@velaros-ai/agent/protocol'
+import { isBlank, isPresent, isString, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { ChatPromptFeatureId, ReasoningLevel } from '@velaros-ai/core/types'
 import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type { ChatProviderId } from '@velaros-ai/model'
 

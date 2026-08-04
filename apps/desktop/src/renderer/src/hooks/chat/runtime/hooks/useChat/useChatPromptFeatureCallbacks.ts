@@ -1,6 +1,6 @@
+import { normalizePromptFeatures } from '@velaros-ai/agent/protocol'
+import { type ChatPromptFeatureId } from '@velaros-ai/agent/protocol'
 import { isEmpty } from '@velaros-ai/core'
-import { normalizePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
-import { type ChatPromptFeatureId } from '@velaros-ai/core/types'
 
 import { updateChatSession } from '@hooks/chat/runtime/models/chatStore'
 import { recordPendingDisabledPromptFeatures } from '@hooks/chat/runtime/models/pendingDisabledPromptFeatures'

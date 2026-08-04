@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
+import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros-ai/agent/protocol'
 import { isEmpty, toNullable } from '@velaros-ai/core'
-import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros-ai/core/types'
 import type { ProjectRootEntry } from '@velaros-ai/project/contracts'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'

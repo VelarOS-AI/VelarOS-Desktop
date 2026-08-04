@@ -477,17 +477,16 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
     )
   })
 
-  step('⑦ 权限判定确实走 Ring 0：宿主不注入策略 = DenyAll 地板', () => {
-    const runtimeSource = readSource('apps/desktop/src/main/kernel/Runtime.ts')
-    assert.ok(
-      /this\.host\.requestCapabilityPermission\(token, request\)/u.test(runtimeSource),
-      '权限判定必须透传给 KernelModuleHost（它从服务句柄反推提供方身份，调用方伪造不了）'
+  step('⑦ Desktop 只连 Ring 0 公开出口，不复制或覆盖权限策略', () => {
+    const compositionSource = readSource('apps/desktop/src/main/bootstrap/Composition.ts')
+    const kernelConstruction = compositionSource.slice(
+      compositionSource.indexOf('new Kernel({'),
+      compositionSource.indexOf('new Kernel({') + 700
     )
     assert.ok(
-      !/permissionBroker:/u.test(runtimeSource),
+      !/permissionBroker:/u.test(kernelConstruction),
       'Desktop 不注入 permission broker：地板行为就是 DenyAllKernelPermissionBroker'
     )
-    const compositionSource = readSource('apps/desktop/src/main/bootstrap/Composition.ts')
     assert.ok(
       /requestPermission: \(capabilityId, request\) =>\s*kernelRuntime\.requestCapabilityPermission\(/u.test(
         compositionSource

@@ -1,3 +1,4 @@
+import type { ReasoningLevel } from '@velaros-ai/agent/protocol'
 import {
   isArray,
   isBoolean,
@@ -10,7 +11,6 @@ import {
   isString,
   isTrue,
 } from '@velaros-ai/core'
-import type { ReasoningLevel } from '@velaros-ai/core/types'
 
 /**
  * 网页 agent 桥（浏览器扩展）里一条会话能绑的工作区空间。

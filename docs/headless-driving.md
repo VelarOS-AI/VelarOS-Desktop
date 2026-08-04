@@ -1,6 +1,6 @@
 # Headless 驱动手册(velar-hooks)
 
-> `scripts/tools/velar-hooks.mjs` 是从命令行驱动**正在运行的** VelarOS app 的遥控器:发任务、观察、批准、截图、压缩、转交。agent-lab 练习场的底层就是它;单独使用适合调试单个链路。完整命令清单直接跑 `node scripts/tools/velar-hooks.mjs` 看自带 usage,本文只记 usage 里看不出来的东西。
+> `scripts/tools/velar-hooks.mjs` 是从命令行驱动**正在运行的** VelarOS app 的遥控器:发任务、观察、批准、截图、压缩、转交。agent-lab 的显式单案例复跑与 driver 探针以它为底层;单独使用适合调试单个链路。完整命令清单直接跑 `node scripts/tools/velar-hooks.mjs` 看自带 usage,本文只记 usage 里看不出来的东西。
 
 ## 能力地图
 
@@ -88,5 +88,5 @@
 
 ## 相关
 
-- 连续旅程与套件：[Agent Lab 产品接线](./agent-lab.md)
+- 真实任务审计与单案例复跑：[Agent Lab 产品接线](./agent-lab.md)
 - Agent 链路沉淀(铁律/单源/坑):[agent-execution-hardening.md](./agent-execution-hardening.md)

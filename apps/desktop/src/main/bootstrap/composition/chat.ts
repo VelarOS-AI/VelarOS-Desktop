@@ -1,5 +1,5 @@
+import type { TurnContextAppendHub } from '@velaros-ai/agent'
 import { type ChatContextRetrievalService, ChatMessageHelper } from '@velaros-ai/agent'
-import type { TurnContextAppendHub } from '@velaros-ai/core/utils/TurnContextLedger'
 
 import { IpcChannel } from '@velaros/ipc'
 
@@ -113,16 +113,17 @@ export function assembleChat(deps: {
     resolveLedgerPath: (sessionId: string) => storagePathService.getChatLedgerPath(sessionId),
   }
   // sidecar 身份账（P0-1/P0-2）：fs 隔在 storage 层，路径由同一 locator 推导（`.jsonl` 并列 `.mirror.json`）。
+  const chatLedgerSidecarStore = createMirrorSidecarStore(chatLedgerLocator)
   const chatLedgerMirror = new ChatLedgerMirror({
     locator: chatLedgerLocator,
-    sidecarStore: createMirrorSidecarStore(chatLedgerLocator),
+    sidecarStore: chatLedgerSidecarStore,
   })
 
   // WS2 阶段 C 会话账本读路径装配器（读时保险）：与镜像共用同一 locator（经 storage 层只读读取源），
   // 读加载路径对照现存快照。开关 system.sessionLedgerRead（默认 verify）每次读实时解析，可热改；
   // drift 自动回落快照 + 记账。
   const sessionLedgerReadAssembler = new SessionLedgerReadAssembler({
-    source: createSessionLedgerReadSource(chatLedgerLocator),
+    source: createSessionLedgerReadSource(chatLedgerLocator, chatLedgerSidecarStore),
     resolveMode: () => configService.getSessionLedgerReadMode(),
     // P1-6：读对照前排空该会话在途镜像写队列，避免读到半写账本出假 drift。
     quiesce: (sessionId) => chatLedgerMirror.quiesce(sessionId),
@@ -158,7 +159,8 @@ export function assembleChat(deps: {
         new ChatStreamBridge({ window, sourceSessionId }),
         sourceSessionId,
         velarHookRuntime
-      )
+      ),
+    executionRuntime.executionSpanScopeFactory
   )
   const chatService = new ChatService(
     executionRuntime.executionService,

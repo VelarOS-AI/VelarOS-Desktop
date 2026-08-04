@@ -1,5 +1,5 @@
 import { ContextGovernanceSessionRegistry } from '@velaros-ai/agent'
-import { TurnContextAppendHub } from '@velaros-ai/core/utils/TurnContextLedger'
+import { TurnContextAppendHub } from '@velaros-ai/agent'
 import type {
   ModelProviderCollection,
   ProviderScriptRegistryPort,

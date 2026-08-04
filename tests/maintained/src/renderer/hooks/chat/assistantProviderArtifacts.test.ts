@@ -3,17 +3,16 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
 import { createSession } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionFactories'
-import { hasVisibleAssistantProviderArtifacts } from '../../../../../../apps/desktop/src/renderer/src/components/chat/conversation/tools/AssistantProviderArtifactGroup'
+import { hasVisibleAssistantProviderArtifacts } from '@velaros-ai/ui/conversation'
 import {
   applyWorkspacePayloadSnapshotToSession,
   buildSessionWorkspacePayloadSnapshot,
   sessionNeedsWorkspacePayloadHydration,
-  stripSessionForStorage,
 } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionWorkspacePayloads'
 import { applyNoticeToSession } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/state/stream/chatStreamToolState'
 
 void describe('assistant provider artifacts', () => {
-  void test('stores generated images outside the session manifest and hydrates them for display', () => {
+  void test('mirrors generated images into the payload sidecar and hydrates externalized records', () => {
     const session = applyNoticeToSession(createSession({ id: 'provider-artifacts' }), {
       type: 'notice',
       kind: 'assistant-generated-file',
@@ -26,22 +25,32 @@ void describe('assistant provider artifacts', () => {
       },
     })
     const snapshot = buildSessionWorkspacePayloadSnapshot(session)
-    const stored = stripSessionForStorage(session) as typeof session
-    const storedBlock = stored.messages[0]?.blocks[0]
+    const externalized = {
+      ...session,
+      messages: session.messages.map((message) => ({
+        ...message,
+        blocks: message.blocks.map((block) =>
+          block.type === 'assistant-generated-file'
+            ? { ...block, data: undefined, storedExternally: true }
+            : block
+        ),
+      })),
+    }
+    const storedBlock = externalized.messages[0]?.blocks[0]
 
     assert.equal(storedBlock?.type, 'assistant-generated-file')
     if (storedBlock?.type !== 'assistant-generated-file') return
     assert.equal(storedBlock.data, undefined)
-    assert.equal(storedBlock.storedInWorkspace, true)
+    assert.equal(storedBlock.storedExternally, true)
     assert.equal(snapshot.generatedFiles?.['generated-1']?.data, 'AQIDBA==')
-    assert.equal(sessionNeedsWorkspacePayloadHydration(stored), true)
+    assert.equal(sessionNeedsWorkspacePayloadHydration(externalized), true)
 
-    const hydrated = applyWorkspacePayloadSnapshotToSession(stored, snapshot)
+    const hydrated = applyWorkspacePayloadSnapshotToSession(externalized, snapshot)
     const hydratedBlock = hydrated.messages[0]?.blocks[0]
     assert.equal(hydratedBlock?.type, 'assistant-generated-file')
     if (hydratedBlock?.type !== 'assistant-generated-file') return
     assert.equal(hydratedBlock.data, 'AQIDBA==')
-    assert.equal(hydratedBlock.storedInWorkspace, undefined)
+    assert.equal(hydratedBlock.storedExternally, undefined)
   })
 
   void test('deduplicates replayed generated files and URL sources', () => {

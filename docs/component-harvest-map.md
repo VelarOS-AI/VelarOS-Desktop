@@ -17,13 +17,11 @@
 > 复用能力层 + 域外貌卡）· `ui-primitives`（→ `@velaros-ai/ui` foundation/overlays/forms 基元面）· `stay-coupled`（解耦后有归宿的工单，
 > 见 §四）· `stay-provisional`（无归宿，随 apps/desktop 壳退场，零 intake，见 §五）。
 >
-> **包位置提醒**（2026-07-30 按 Platform 单仓实况）：UI 域已于 2026-07-29 随七仓并入 **VelarOS-Platform 单仓**，
-> 且合包改名——旧的两个包 `@velaros-ai/ui` + `@velaros-ai/conversation-ui` **合成单包 `@velaros-ai/ui`**，
-> 会话渲染门面降为 subpath `@velaros-ai/ui/conversation`，源码住 `../VelarOS-Platform/packages/ui`
-> 与 `../VelarOS-Platform/packages/ui/src/conversation`（`../VelarOS-UI` 已不在磁盘上，是死路径）。
+> **包位置提醒**：UI 域只对外提供 `@velaros-ai/ui`，会话渲染门面为
+> `@velaros-ai/ui/conversation`，源码位于 `../VelarOS-Platform/packages/ui`
+> 与 `../VelarOS-Platform/packages/ui/src/conversation`。
 > 下文各批次记录中的 `packages/ui/**`、`packages/ui/src/conversation/**` 路径均指 Platform 仓内结构，本仓
-> `packages/` 下已不含其源码。**注意**：本文把 `conversation-ui` 同时当作**归宿枚举值**（分类标签）用，
-> 那一层含义不受改名影响，只有指包名/包路径的地方读作 `@velaros-ai/ui/conversation`。
+> `packages/` 下不含其源码。本文中的 `conversation-ui` 仅是**归宿枚举值**（分类标签）。
 >
 > **Workbench 考古提醒**：本文记录的 `features/workbench/**` 与 `@velaros-ai/workbench` 条目是迁移时的
 > 收割依据；Workbench 已硬切至 sibling 仓 `../VelarOS-Workbench`，这些路径不再是 Desktop 当前入口。

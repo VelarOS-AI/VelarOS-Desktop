@@ -1,0 +1,98 @@
+// 用途：从 Desktop 执行旁账本读取一次原生会话的真实终态与具体模型，供 Driver 和 Verifier 共用。
+import { readFile } from 'node:fs/promises'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const DesktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+
+interface LedgerRecord {
+  readonly [key: string]: unknown
+}
+
+export interface DesktopExecutionEvidence {
+  readonly runId: string
+  readonly status: 'ok' | 'error' | 'aborted' | 'unknown'
+  readonly provider: string | null
+  readonly model: string | null
+  readonly startedAt: number
+  readonly endedAt: number
+}
+
+function record(value: unknown): LedgerRecord | null {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as LedgerRecord)
+    : null
+}
+
+function string(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() ? value : null
+}
+
+function number(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0
+}
+
+function status(value: unknown): DesktopExecutionEvidence['status'] {
+  return value === 'ok' || value === 'error' || value === 'aborted' ? value : 'unknown'
+}
+
+function storageSessionDirectoryName(sessionId: string): string {
+  return (
+    sessionId
+      .trim()
+      .replace(/[^a-zA-Z0-9._-]+/gu, '-')
+      .replace(/^[.-]+|[.-]+$/gu, '') || 'session'
+  )
+}
+
+function chatStorageRoot(override?: string): string {
+  return resolve(
+    override ??
+      process.env.VELAR_AGENT_LAB_CHAT_STORAGE ??
+      join(DesktopRoot, '.data/storage/chat')
+  )
+}
+
+export async function readDesktopExecutionEvidence(
+  sessionId: string,
+  storageRoot?: string
+): Promise<DesktopExecutionEvidence | null> {
+  const path = join(
+    chatStorageRoot(storageRoot),
+    'execution-spans',
+    `${storageSessionDirectoryName(sessionId)}.jsonl`
+  )
+  const source = await readFile(path, 'utf8').catch(() => '')
+  if (!source) return null
+
+  const values = source
+    .split('\n')
+    .filter((line) => line.trim())
+    .flatMap((line) => {
+      try {
+        const value = record(JSON.parse(line))
+        return value ? [value] : []
+      } catch {
+        return []
+      }
+    })
+  const run = values
+    .filter((value) => value.category === 'run' && string(value.runId))
+    .sort((left, right) => number(right.endedAt) - number(left.endedAt))[0]
+  const runId = string(run?.runId)
+  if (!run || !runId) return null
+
+  const model = values
+    .filter((value) => value.runId === runId && value.category === 'model')
+    .sort((left, right) => number(right.endedAt) - number(left.endedAt))
+    .find((value) => string(value.model))
+
+  return {
+    runId,
+    status: status(run.status),
+    provider: string(model?.provider),
+    model: string(model?.model),
+    startedAt: number(run.startedAt),
+    endedAt: number(run.endedAt),
+  }
+}

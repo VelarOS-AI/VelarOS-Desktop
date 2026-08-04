@@ -1,10 +1,10 @@
-import { isEmpty } from '@velaros-ai/core'
 import type {
   ActiveContextGovernanceDecision,
   ActiveContextGovernanceReport,
   ActiveContextGovernanceSuggestion,
   AppLocale,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
+import { isEmpty } from '@velaros-ai/core'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 import type { ReactElement } from 'react'

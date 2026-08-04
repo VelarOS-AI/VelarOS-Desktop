@@ -1,6 +1,6 @@
-/** Desktop-owned persisted configuration and settings IPC contracts. */
+/** Desktop 持久化配置与设置 IPC 契约。 */
 
-import type { AppLocale, RunProfileSelectionId } from '@velaros-ai/core/types'
+import type { AppLocale, RunProfileSelectionId } from '@velaros-ai/agent/protocol'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
@@ -336,8 +336,6 @@ export interface SystemConfig {
   sessionLedgerRead: SessionLedgerReadMode
   teamModelMatrix: TeamModelMatrix
   disabledToolNames: string[]
-  /** 工具 identity clean break 后，旧禁用记录尚未由用户重新确认。 */
-  toolPermissionReviewRequired: boolean
   prompt: SystemPromptConfig
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   openRouter: OpenRouterRoutingConfig

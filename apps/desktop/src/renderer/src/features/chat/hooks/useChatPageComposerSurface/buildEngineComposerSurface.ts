@@ -41,8 +41,8 @@
  * 三个既有格子够用：模型选择器（引擎自报目录）、推理档（协议注释原话「档位与显示文案都由
  * 适配器提供」）、声明式能力控件。新造组件只会多一套要维护的形态。
  */
+import type { AppLocale } from '@velaros-ai/agent/protocol'
 import { isEmpty, isPresent, isString, Log, optionalWhenLazy, toOptional } from '@velaros-ai/core'
-import type { AppLocale } from '@velaros-ai/core/types'
 import type {
   ChatComposerCapabilityControl,
   ChatComposerModelRunSummary,

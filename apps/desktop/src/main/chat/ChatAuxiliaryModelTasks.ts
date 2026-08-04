@@ -1,11 +1,11 @@
-import { isBlank, truncate } from '@velaros-ai/core'
-import { resolveThinkingDepth } from '@velaros-ai/core/constants/typedFieldAsserts'
-import { AppError } from '@velaros-ai/core/error'
 import type {
   ChatSummarizeForHandoffResponse,
   ChatTranslateThinkingResponse,
   ThinkingDepth,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
+import { resolveThinkingDepth } from '@velaros-ai/agent/protocol'
+import { isBlank, truncate } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type { MemoryRecallItem, MemoryRecallOptions } from '@velaros-ai/memory'
 import {

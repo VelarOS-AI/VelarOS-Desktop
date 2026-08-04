@@ -1,12 +1,12 @@
 import { ChatStreamSessionLog } from '@velaros-ai/agent'
-import { isEmpty } from '@velaros-ai/core'
 import type {
   ChatStreamDeltaEnvelope,
   ChatStreamEvent,
   ChatStreamEventEnvelope,
   ChatStreamSnapshot,
   ChatStreamSnapshotCursor,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
+import { isEmpty } from '@velaros-ai/core'
 import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
 /** 流进入 terminal 状态后，内存 snapshot 保留时长（供重连拉取），之后 delete session。 */

@@ -22,6 +22,8 @@ export {
   buildAssistantFailureMessage,
   deriveSessionTitle,
   formatChatErrorMessage,
+  resolveLatestMessageRunScope,
+  resolveNewUserMessageConversationKind,
   rewindSessionBeforeMessage,
   serializeMessages,
 } from './chatSessionMessageState'

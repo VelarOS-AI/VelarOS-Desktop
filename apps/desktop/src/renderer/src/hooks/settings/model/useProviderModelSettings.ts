@@ -25,6 +25,7 @@ import {
 } from '@utils/model/providerSuggestedModelOptions.utils'
 import { createLocalStorageJsonStore } from '@utils/storage'
 import type { MessageKey } from '@/i18n'
+import { rendererIpc } from '@/ipc'
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 
@@ -461,16 +462,14 @@ export function useProviderModelSettings({
         error: null,
       })
 
-      void import('@/ipc')
-        .then(({ rendererIpc }) =>
-          rendererIpc.settings.listProviderModels({
-            provider: selectedProvider,
-            apiKey: apiKeyValue,
-            baseURL: baseURLValue,
-            defaultModel,
-            adapter: runtimeConfig.adapter,
-          })
-        )
+      void rendererIpc.settings
+        .listProviderModels({
+          provider: selectedProvider,
+          apiKey: apiKeyValue,
+          baseURL: baseURLValue,
+          defaultModel,
+          adapter: runtimeConfig.adapter,
+        })
         .then((result) => {
           if (!result.ok) {
             applyModelCatalogState({

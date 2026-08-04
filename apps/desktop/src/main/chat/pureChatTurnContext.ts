@@ -1,5 +1,5 @@
+import type { StreamTurnContextPayload } from '@velaros-ai/agent/protocol'
 import { isString, toNullable } from '@velaros-ai/core'
-import type { StreamTurnContextPayload } from '@velaros-ai/core/types'
 import type { ChatProviderId } from '@velaros-ai/model'
 import type { ModelMessage } from 'ai'
 

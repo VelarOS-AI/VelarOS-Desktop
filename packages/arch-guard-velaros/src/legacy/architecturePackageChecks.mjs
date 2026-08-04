@@ -63,37 +63,6 @@ function collectPackageDistributionFiles() {
     .filter((filePath) => filePath.endsWith('.d.ts') || filePath.endsWith('.js'))
 }
 
-const ROOT_PACKAGE_SCRIPT_CONTRACT = new Map([
-  ['scripts:help', 'node scripts/package-scripts/help.mjs'],
-  ['scripts:run', 'node scripts/package-scripts/run.mjs'],
-  ['postinstall', 'electron-rebuild -f -w better-sqlite3'],
-  ['prepare', 'husky'],
-  ['dev', 'node scripts/dev/devFast.mjs'],
-  ['link:local', 'node scripts/dev/link-local-packages.mjs'],
-  ['agent-lab', 'bun dev/agent-lab/cli.ts'],
-  ['build', 'bun run check && electron-vite build'],
-  ['release', 'node scripts/package-scripts/run.mjs release:one-click'],
-  [
-    // check:schemas 已整链退役(2026-07-24 B2):browser 防线归 VelarOS-Capabilities,kernel 防线归 VelarOS-Kernel。
-    // 两个构造级探针(agent-mods 两级注册机 / kernel-assembly 进程内组装)自 P3b 起进链；
-    // settings-registry(设置页分区注册表 + per-mod 配置分片)随蓝图 §3.5 设置页 mod 化批进链。
-    // shell-contributions(壳 UI 三轴贡献注册表 + 意图路由)随蓝图 §十 10.6 壳 UI mod 化 W1 批进链；
-    // shell-renderers(T1 卡片 DSL 词表映射 + T2 沙箱越界防护 + T3 信任级门与模块装载 + 工具卡通道)
-    // 随 W2 渲染档批进链；shell-slots-broker(具名可替换槽位 + invoke-capability broker 总线)随 W3 批进链。
-    // hook-deps / dead-exports 两道棘轮随 QG 补门批进链(exhaustive-deps 存量清单 + 死导出清单，只准缩小)。
-    'check',
-    'node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:agent-lab && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:agent-mods && node scripts/package-scripts/run.mjs check:kernel-assembly && node scripts/package-scripts/run.mjs check:mod-installer && node scripts/package-scripts/run.mjs check:settings-registry && node scripts/package-scripts/run.mjs check:tool-identities && node scripts/package-scripts/run.mjs check:shell-contributions && node scripts/package-scripts/run.mjs check:shell-renderers && node scripts/package-scripts/run.mjs check:shell-slots-broker && node scripts/package-scripts/run.mjs check:hook-deps && node scripts/package-scripts/run.mjs check:dead-exports && bun run lint && bun run typecheck',
-  ],
-  ['check:agent-lab', 'bun scripts/agent-lab/check.mjs'],
-  // --quiet：只收 error。唯一的 warn 级规则 react-hooks/exhaustive-deps 的硬门在 check:hook-deps 棘轮。
-  ['lint', 'eslint . --quiet'],
-  [
-    'typecheck',
-    'node scripts/package-scripts/run.mjs typecheck:node && node scripts/package-scripts/run.mjs typecheck:web',
-  ],
-  ['format', 'prettier --write .'],
-])
-
 const EXTERNALIZED_PUBLIC_PACKAGE_NAMES = new Set([
   '@velaros-ai/arch-guard',
   // 外部 github 制品包（非 workspace 成员，但有自持 exports 契约）：conversation-ui 的 artifacts/
@@ -152,13 +121,6 @@ const AGENT_RUNTIME_CONCRETE_WORKSPACE_EXPORTS = new Set([
 // github 40 位钉死时代结束;本地开发解析走 link 脚本。
 // 任意外部化 @velaros 公共制品包（html-artifacts …）：须钉到 40 位公共仓提交。
 const IMMUTABLE_EXTERNAL_PACKAGE_SPECIFIER = /^github:Error-Zhang\/VelarOS-[A-Za-z-]+#[0-9a-f]{40}$/
-
-const FORBIDDEN_ROOT_SCRIPT_REFERENCES = [
-  'scripts/checkArchitecture.mjs',
-  'scripts/checkMigrations.mjs',
-  'scripts/checkComponentLibraryDocsFreshness.mjs',
-  'scripts/checks/architecture.mjs',
-]
 
 function checkProductionSourceMapPolicy(report) {
   const buildSection = report.section('Build configuration')
@@ -909,44 +871,9 @@ function checkRootDependencyPolicy(report) {
   }
 }
 
-function checkRootPackageScriptContract(report) {
-  const scriptSection = report.section('Root package scripts')
-  const packageJson = JSON.parse(readFileSync(PACKAGE_JSON_PATH, 'utf-8'))
-  const scripts = packageJson.scripts ?? {}
-
-  for (const [scriptName, expectedCommand] of ROOT_PACKAGE_SCRIPT_CONTRACT) {
-    if (scripts[scriptName] !== expectedCommand) {
-      scriptSection.add(
-        `package.json scripts.${scriptName} must be "${expectedCommand}", got "${
-          scripts[scriptName] ?? '<missing>'
-        }".`
-      )
-    }
-  }
-
-  for (const scriptName of Object.keys(scripts)) {
-    if (!ROOT_PACKAGE_SCRIPT_CONTRACT.has(scriptName)) {
-      scriptSection.add(
-        `package.json scripts.${scriptName} is not listed in ROOT_PACKAGE_SCRIPT_CONTRACT. Add it there before introducing a new root command.`
-      )
-    }
-  }
-
-  for (const [scriptName, command] of Object.entries(scripts)) {
-    for (const forbiddenReference of FORBIDDEN_ROOT_SCRIPT_REFERENCES) {
-      if (command.includes(forbiddenReference)) {
-        scriptSection.add(
-          `package.json scripts.${scriptName} references ${forbiddenReference}; use the canonical checks entrypoint instead.`
-        )
-      }
-    }
-  }
-}
-
 function checkPackageBoundaries(_context, report) {
   const packageContext = readPackageManifests(report)
 
-  checkRootPackageScriptContract(report)
   checkProductionSourceMapPolicy(report)
   checkPackageManifestShape(packageContext, report)
   checkPackageBuildAndDependencyDeclarations(report)

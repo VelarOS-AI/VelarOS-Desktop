@@ -1,6 +1,6 @@
+import { TurnContextProcessGeneration } from '@velaros-ai/agent'
+import type { TurnContextAnchor, TurnContextDeltaSource } from '@velaros-ai/agent/protocol'
 import { isEmpty } from '@velaros-ai/core'
-import type { TurnContextAnchor, TurnContextDeltaSource } from '@velaros-ai/core/types'
-import { TurnContextProcessGeneration } from '@velaros-ai/core/utils/TurnContextLedger'
 import type { ProjectRootEntry } from '@velaros-ai/project'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'

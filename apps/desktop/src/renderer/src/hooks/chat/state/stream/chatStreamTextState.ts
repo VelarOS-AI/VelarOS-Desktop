@@ -1,5 +1,5 @@
+import type { StreamReasoningPayload, TextBlock, ThinkingBlock } from '@velaros-ai/agent/protocol'
 import { last } from '@velaros-ai/core'
-import type { StreamReasoningPayload, TextBlock, ThinkingBlock } from '@velaros-ai/core/types'
 
 import type { ProductConversationContentBlock } from '@shared/conversation/ProductConversation'
 import type { ChatSession } from '@hooks/chat'

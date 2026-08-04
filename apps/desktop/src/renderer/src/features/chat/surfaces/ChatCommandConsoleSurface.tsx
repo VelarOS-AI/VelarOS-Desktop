@@ -34,6 +34,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 import { isRecord } from '@utils'
+import type { AppLocale, ToolCallBlock } from '@velaros-ai/agent/protocol'
 import {
   isBoolean,
   isEmpty,
@@ -45,7 +46,6 @@ import {
 } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import type { AppLocale, ToolCallBlock } from '@velaros-ai/core/types'
 import type {
   ProjectBackgroundProcessInfo,
   ProjectCommandResult,

@@ -75,7 +75,7 @@ export type {
   ToolDescriptor,
   ToolExecutionApi,
   ToolPermission,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
 
 export interface DesktopToolProjectApi extends ProjectToolApi {
   readFile: (

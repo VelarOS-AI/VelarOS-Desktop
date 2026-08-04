@@ -3,11 +3,11 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { dirname, isAbsolute, resolve } from 'node:path'
 
+import type { AgentSurfaceId } from '@velaros-ai/agent/protocol'
 import type { BrowserSearchEngineId, BrowserSiteContext } from '@velaros-ai/browser/core'
 import { resolveBrowserSearchOrNavigationInput } from '@velaros-ai/browser/core'
 import { isEmpty, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { AgentSurfaceId } from '@velaros-ai/core/types'
 import { type ProjectRootEntry, ProjectRootSource } from '@velaros-ai/project'
 import {
   getRelativePathInsideProjectRoot as getRelativePathInsideRoot,

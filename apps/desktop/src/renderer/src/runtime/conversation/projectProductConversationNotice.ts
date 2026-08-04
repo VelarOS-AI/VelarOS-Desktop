@@ -1,3 +1,4 @@
+import type { ChatPromptFeatureId, ReasoningLevel } from '@velaros-ai/agent/protocol'
 import {
   isArray,
   isBoolean,
@@ -10,7 +11,6 @@ import {
   isString,
   isUndefined,
 } from '@velaros-ai/core'
-import type { ChatPromptFeatureId, ReasoningLevel } from '@velaros-ai/core/types'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
 import {

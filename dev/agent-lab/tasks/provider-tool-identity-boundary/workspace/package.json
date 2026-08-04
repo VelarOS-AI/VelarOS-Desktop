@@ -1,0 +1,8 @@
+{
+  "name": "provider-tool-identity-boundary-task",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test"
+  }
+}

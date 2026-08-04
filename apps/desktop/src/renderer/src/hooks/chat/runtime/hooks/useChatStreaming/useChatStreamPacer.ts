@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react'
-import type { ChatStreamEvent } from '@velaros-ai/core/types'
+import type { ChatStreamEvent } from '@velaros-ai/agent/protocol'
 import { ChatStreamPacer } from '@velaros-ai/ui/conversation'
 import type { ChatStreamEvent as ConversationChatStreamEvent } from '@velaros-ai/ui/conversation/contracts'
 

@@ -11,13 +11,13 @@ import {
 import { basename, join } from 'node:path'
 
 import { parseFrontmatter } from '@velaros-ai/agent'
-import { AppError } from '@velaros-ai/core/error'
-import { logRuntime } from '@velaros-ai/core/logger'
-import type { ThinkingDepth } from '@velaros-ai/core/types'
+import type { ThinkingDepth } from '@velaros-ai/agent/protocol'
 import type {
   CustomSubAgentDefinition,
   CustomSubAgentDescriptor,
-} from '@velaros-ai/core/types/subAgentTask'
+} from '@velaros-ai/agent/protocol'
+import { AppError } from '@velaros-ai/core/error'
+import { logRuntime } from '@velaros-ai/core/logger'
 
 import { storagePathService } from '../../storage/core/PathService'
 import { isDesktopSubAgentTypeId } from '../DesktopAgentRuntimePolicy'

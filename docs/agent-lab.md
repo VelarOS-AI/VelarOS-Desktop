@@ -1,81 +1,107 @@
-# Desktop Agent Lab 接入与运行
+# Agent Lab：真实任务评测
 
-评测产品本体是 VelarOS-Platform 的 `@velaros-ai/agent-lab`。Desktop 只拥有真实产品任务、隔离夹具、
-Velar Hooks Driver 配置和产品真值判据；不要在本仓重新造 runner、归档、报告、统计或认证实现。
+Agent Lab 不再把预写的产品旅程当默认回归门。产品能力评测来自用户、计划任务和 hook 已经在
+VelarOS Desktop 中执行的真实任务；评测本身不调用模型，只读取会话、执行 span、产物、确定性验收和
+用户反馈。只有值得长期复现的问题，才由人补齐验收契约并固化为单任务案例。
+
+Platform 的 `@velaros-ai/agent-lab` 拥有版本化记录、确定性审计、案例协议、本地报告和 runner；
+Desktop 的 `dev/agent-lab/` 负责读取真实存储、执行产品验收、隔离快照和 hooks 驱动。
 
 ## 日常入口
 
 ```bash
-bun run agent-lab list
-bun run agent-lab run --suite smoke --executors velar-internal --replicates 1
-bun run agent-lab plan --suite quick --executors velar-internal,codex,claude-code --replicates 3
-bun run agent-lab run --suite quick --executors velar-internal --replicates 3
+# 零模型调用：审计一次已经完成的真实任务；缺省不写入 prompt/answer
+bun run agent-lab audit --session <session-id> [--run <run-id>]
+
+# 用任务自己的真实验收条件判定结果
+bun run agent-lab audit --session <session-id> --acceptance acceptance.json
+
+# 用户确认是独立证据；写完后再 audit 同一 run
+bun run agent-lab feedback --session <session-id> --run <run-id> \
+  --verdict accepted --detail "结果符合预期"
+
+# 把有价值的问题固化成单案例；reference 必须明确，不能猜当前工作区状态
+bun run agent-lab promote --record <record.json> --acceptance acceptance.json \
+  --case-id <case-id> --source-path <repo-or-snapshot> --reference <commit-or-snapshot-id>
+
+# 只有显式命令才会再次调用模型；默认一次、串行，不自动重复
+bun run agent-lab replay --case dev/agent-lab/cases/<case-id>.json --executor velar-internal
+
+# 只诊断 hooks/driver/存储链，不能当产品能力分数
+bun run agent-lab probe --plan
+bun run agent-lab probe --executor velar-internal
+
 bun run scripts:run check:agent-lab
+bun run agent-lab clean            # 只读预览
+bun run agent-lab clean --apply    # app 停止后清理测试会话
 ```
 
-跑分默认把归档写进仓库根 `artifacts/agent-lab/<jobId>/`（整个 `artifacts/` 已 gitignore），用 `--output` 改到别处。
+## 一条记录怎样判
 
-## 跑完清扫
+`record.json` 是事实，`assessment.json` 是可重算结论，`report.html` 是不包含 prompt、回答和绝对
+路径的本地摘要。三个维度不能混成总分：
 
-每个 trial 会在 app 里留下一个真实会话和一个侧边栏 folder；`closeSession` 只释放 Driver 的内存态，
-不删产品数据。跑完用清扫器收走，否则用户侧边栏会被无标题的实验会话淹没：
+- `outcome`：只由命令、文件、JSON、浏览器状态、运行态或用户确认等独立验收决定；没有验收就是
+  `unknown`，不能因为 Agent 说“完成了”而通过。
+- `health`：由真实 span 判断工具错误、顺序重试、并行冗余、错误终态、未验收副作用和观测缺口；
+  结果正确但过程异常是 `verified-pass-with-issues`。
+- `promotionRecommended`：任务失败、执行崩坏、顺序重试或用户拒绝时建议固化；它只是建议，不会
+  自动把隐私内容或真实目录写进仓库。
 
-```bash
-bun run agent-lab clean            # 预览将删什么，只读
-bun run agent-lab clean --apply    # 真删；必须先停 app
-bun run agent-lab clean --apply --ids sess-a,sess-b   # 点名删不带 lab- 前缀的一次性垃圾
+验收文件是数组，或 `{ "acceptance": [...] }`。常用契约：
+
+```json
+{
+  "acceptance": [
+    {
+      "id": "checks",
+      "kind": "command",
+      "description": "仓库已有检查通过",
+      "parameters": { "argv": ["bun", "run", "typecheck"], "timeoutMs": 120000 },
+      "gate": true
+    },
+    {
+      "id": "result-file",
+      "kind": "file",
+      "description": "目标文件包含稳定标记",
+      "parameters": { "path": "result.md", "contains": "EXPECTED" },
+      "gate": true
+    }
+  ]
+}
 ```
 
-清扫只认 Driver 铸造的 `lab-` 前缀会话（用户会话是 `session-<时间戳>-<序号>`，撞不上），
-连带删掉夹具根下的工作区；改注册表前自动备份 `folders.json`。注册表的权威副本在运行中的主进程内存里，
-所以 `--apply` 在检测到本仓 Electron 存活时直接拒绝——匹配串钉死本仓路径，不会被其它项目的 dev 服务器误伤。
+命令以 argv 直启，`shell=false`；文件路径不得逃出任务工作区。`browser-state` 等当前宿主没有可靠
+读取面的契约返回 `unknown`，禁止降级成关键词猜测。
 
-`plan` 只生成并打印严格 Job 协议，不连接 app。`run` 驱动已登录且打开的真实 Electron app，所有工具副作用
-落在每个 trial 独有的隔离根；默认根是系统临时目录下的 `velaros-agent-lab-v3`，可用
-`VELAR_AGENT_LAB_WORKSPACES` 改到专用磁盘。不要把它指向仓库根、主目录或真实项目。
+## 捕获与隐私
 
-每个 Journey 的全部 leg 只创建一个原生会话。系统/项目/浏览器的空间、工具副作用、上下文、权限和失败会在
-这条会话中连续累积；传统独立案例只能表达成单 leg Journey，不能在 Driver 里按 leg 重开会话。
+生产执行统一追加到 `.data/storage/chat/execution-spans/<session>.jsonl`。内置 Agent 与 Codex /
+Claude Code 外部引擎都写 `run → turn → tool`，内置模型另有真实 provider/model/token/cost span；
+`rootInputId` 关联触发本轮的用户消息。外部引擎未上报模型用量时明确记观测缺口，不估算。
 
-## 三类执行体
+审计默认 `local-only`，保留工作区定位供本机验收，但不把 prompt/answer 放进记录。只有排障确实需要时
+才显式加 `--include-content`；固化案例必须人工审阅 prompt、验收与快照引用。报告从不嵌入 prompt、
+回答、绝对路径或产物正文。
 
-| id               | 原生执行链                             | 终态权威                   |
-| ---------------- | -------------------------------------- | -------------------------- |
-| `velar-internal` | Kernel session + 当前 Desktop 模型配置 | Kernel runtime status      |
-| `codex`          | folder `executionBinding=codex`        | EngineExecutionCoordinator |
-| `claude-code`    | folder `executionBinding=claude-code`  | EngineExecutionCoordinator |
+## 为什么废除旧电池
 
-外部引擎不会产生内部 agent event。Driver 只读统一的 `get_runtime_status`，该接口在主进程按 folder binding
-路由到正确协调器；不得用内部 agent event、固定 sleep 或 transcript 是否暂时为空判外部引擎完成。
+旧 `quick` / `friction` / `full` 等套件把固定提示词、脆弱网页和“调用过某工具”当产品能力代理，
+持续消耗模型额度，却很少覆盖真实任务分布。现行方法吸收公开评测中更可靠的部分：
 
-跨执行体共享 Journey、fixture、预算和 verifier，保留各自原生工具与提示行为。外部引擎拿不到结构化 turn、
-token 或 residency 时声明 coverage `none`，结果是未知，不补 0。比较的主要输出是失败分类、attrition 和观测
-缺口；单次运行不能宣称显著差异，CLI 正式默认每格 3 个 replicate。
+- [WebArena-Verified](https://github.com/ServiceNow/webarena-verified) 的确定性验证与减少脆弱判据；
+- [Terminal-Bench 2](https://github.com/harbor-framework/terminal-bench-2) 的真实环境任务与可复现验收；
+- [OSWorld V2](https://github.com/xlang-ai/OSWorld-V2) 的真实计算机交互覆盖；
+- [tau-bench](https://github.com/sierra-research/tau2-bench) 的状态化多轮任务；
+- [BrowseComp](https://openai.com/index/browsecomp/) 的高难度检索思路。
 
-## 加一条任务
+这些来源只提供设计原则，不直接复制题目。VelarOS 的题来自自身真实任务，避免公开题污染、域偏差和
+重复烧额度。公开基准需要时作为一次性外部对照，不进入默认门。
 
-1. 在 `dev/agent-lab/Catalog.ts` 新增版本化纯数据 Journey；同一任务语义变化必须提升 version。
-2. 在 `dev/agent-lab/Fixtures.ts` 加可重复 setup。只允许写 trial 隔离根，禁止凭据和用户真实数据。
-3. 每个 leg 至少有一个 gate criterion；优先检查磁盘产物、真实命令和最后一条回答，不信 agent 自报完成。
-4. 把 Journey id 加入一个或多个 suite；论文治理矩阵保持显式 suite，不混进默认 full。
-5. 运行 `bun run scripts:run check:agent-lab`。机械门会严格解析所有 Journey，重建全部 fixture，并校验
-   suite、执行体和 verifier 登记。
+## 维护边界
 
-## 加判据或执行体
-
-- 产品判据在 `dev/agent-lab/Verifier.ts` 注册。证据无法观测返回 `void`；共享环境漂移是 attrition；确定的
-  agent 结果不符合才返回 `fail + FailureClass`。所有命令使用 argv + `shell:false`，验证进程有硬超时。
-- 产品存储完整性判据在每条 Journey 最终 leg 检查旧 detector 中的
-  `awaiting-dangling`、`manifest-unreadable`、`dangling-registry-member`、`orphan-session-dir` 和
-  `session-dir-missing`。开发数据根不是默认 `.data/storage/chat` 时，用 `VELAR_AGENT_LAB_CHAT_STORAGE` 指定。
-- 新执行体在 `dev/agent-lab/Driver.ts` 接入；必须保留原生 session/approval/abort/settle 行为，并真实声明
-  capability。供应商私有字段留在 Driver，不能进入 Platform 通用协议或 Catalog。
-
-## 上下文治理实验
-
-`governance` suite 默认跑 A0–A3 四臂。治理配置是产品级注册表，只能串行切换，所以多个 arm 强制
-`concurrency=1`；每臂在新会话开始前设置，trial 收尾后 reset。数据直接投影现有 residency ledger，不新建
-第二份压缩账。报告时按 Journey/replicate 聚类，展示压缩收益随轮次衰减、完成度、召回和 attrition。
-
-通用协议、公开 API、CLI、统计和认证方法见 Platform：
-`packages/agent-lab/README.md` 与 `docs/agent-lab/{architecture,methodology,integration}.md`。
+- `bun run check:agent-lab` 只验证 schema、CLI、verifier、隔离夹具和单个驱动探针定义，零模型调用。
+- `Catalog.ts` 只允许保留 `desktop-driver-probe`；不要重新建立按产品功能枚举的固定电池。
+- 新问题先审计现有任务；能从现有证据定位就不重跑。确需复现时，一次只跑一个案例、一个执行体；
+  对比执行体必须由人明确要求。
+- 工具或系统错误优先修复 owning seam，再用一个不同的新真实任务验证；不要原样重复失败任务。

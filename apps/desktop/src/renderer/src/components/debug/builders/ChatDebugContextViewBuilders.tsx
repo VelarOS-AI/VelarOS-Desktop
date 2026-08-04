@@ -1,10 +1,10 @@
-import { isEmpty, toNullable,truncate } from '@velaros-ai/core'
 import type {
   ActiveContextGovernanceReport,
   AppLocale,
   ChatContextRetrievalIndexDiagnostics,
   ChatSessionContextView,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
+import { isEmpty, toNullable,truncate } from '@velaros-ai/core'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'

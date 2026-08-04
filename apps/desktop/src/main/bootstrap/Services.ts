@@ -1,5 +1,5 @@
+import { configureAppRuntimeFacts } from '@velaros-ai/agent'
 import { Log, toNullable } from '@velaros-ai/core'
-import { configureAppRuntimeFacts } from '@velaros-ai/core/constants/appRuntimeFacts'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import { app } from 'electron'
@@ -140,7 +140,9 @@ class MainServices {
 
   /** 窗口关闭时清理浏览器会话，会话级 browser/page 资源不能跨窗口残留。 */
   public disposeBrowserSessions(): void {
-    void this.services.executionRuntime.contextHelper.disposeAllGameSessions()
+    void this.services.executionRuntime.contextHelper.disposeAllGameSessions({
+      notifyStageListeners: false,
+    })
     this.services.executionRuntime.browserRuntime.closeAllSessions()
   }
 

@@ -29,16 +29,15 @@
 - `workspace/`：workspace root/domain/storage 与聊天页轻量项目表面。
 - `system/`：系统 domain、system service、system IPC、system storage。`system/storage/commands/ProcessRunner.ts` 是 workspace/system 命令共享的 spawn、输出缓冲、完整日志、超时和后台 pid 解析核心；后台任务由 `system/storage/commands/BackgroundTasks.ts` 持久化，并通过 `system/storage/process/ProcessIdentity.ts` 按 pid + 启动时间校验真实进程。
 - `memory/`、`knowledge/`：main façade 和 runtime provider 注入；领域实现通过已发布的
-  `@velaros-ai/memory`、`@velaros-ai/knowledge` 与 `@velaros-ai/memory-adapter-kernel`
-  包接入，Desktop 不读取 Memory 仓源码。renderer 与 IPC 只读取两个包的 `/contracts`
-  子入口。
+  `@velaros-ai/memory` 主包接入；知识与 Kernel 适配分别使用 `/knowledge`、`/adapter-kernel`
+  子入口。Desktop 不读取 Platform 包源码，renderer 与 IPC 只读取 `/contracts` 契约入口。
 - `model/`：模型配置 IPC/service；跨进程类型来自
-  `@velaros-ai/model-runtime/contracts`，纯目录查询来自
-  `@velaros-ai/model-runtime/catalog`；主进程专属 composition、adapter registry 与
-  provider-script 宿主来自 `@velaros-ai/model-runtime/node`。renderer 禁止导入包根入口和
+  `@velaros-ai/model/contracts`，纯目录查询来自
+  `@velaros-ai/model/catalog`；主进程专属 composition、adapter registry 与
+  provider-script 宿主来自 `@velaros-ai/model/node`。renderer 禁止导入包根入口和
   Node 专属子路径。
 - renderer、`src/shared` 与 renderer IPC 只从
-  `@velaros-ai/project/contracts`、`@velaros-ai/browser-core/contracts` 和
+  `@velaros-ai/project/contracts`、`@velaros-ai/browser/core/contracts` 和
   `@velaros-ai/system/contracts` 读取跨进程契约；平台路径规则使用
   `@velaros-ai/system/platform-compatibility`。能力包根入口保留给主进程及 Node 宿主。
 - `tools/`：工具注册、分类、本地 builtin/widget/rich-output 工具。

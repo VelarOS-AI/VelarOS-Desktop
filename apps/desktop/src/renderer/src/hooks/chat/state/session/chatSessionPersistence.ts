@@ -11,6 +11,12 @@
  *  不再使用 `localStorage` / `sessionStorage` / `warmup` 缓存。
  */
 
+import { resolveStoredChatSessionFields } from '@velaros-ai/agent/chat'
+import {
+  type ChatFolderRegistrySnapshot,
+  isConversationTurnInputMessage,
+  type UserActionCard,
+} from '@velaros-ai/agent/protocol'
 import {
   isArray,
   isBlank,
@@ -27,8 +33,6 @@ import {
   optionalWhen,
   toNullable,
 } from '@velaros-ai/core'
-import type { ChatFolderRegistrySnapshot, UserActionCard } from '@velaros-ai/core/types'
-import { resolveStoredChatSessionFields } from '@velaros-ai/core/utils/resolveStoredChatSession'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
 import type {
@@ -466,7 +470,6 @@ function normalizeRuntimeContextUsageEstimate(
     estimatedTokens,
     estimatedChars,
     contextWindow,
-    modelContextWindow: optionalWhen(isFiniteNumber, record.modelContextWindow),
     usableContextWindow,
     reservedOutputTokens,
     tokenPercent,
@@ -964,7 +967,7 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     const naiveStart = Math.max(0, totalCount - getMessageInitialWindow())
     let alignedStart = naiveStart
     for (let i = naiveStart; i < totalCount; i++) {
-      if (allMessages[i].role === 'user') {
+      if (isConversationTurnInputMessage(allMessages[i])) {
         alignedStart = i
         break
       }

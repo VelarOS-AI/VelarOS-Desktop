@@ -1,5 +1,5 @@
+import type { CustomSubAgentDescriptor } from '@velaros-ai/agent/protocol'
 import { AppError } from '@velaros-ai/core/error'
-import type { CustomSubAgentDescriptor } from '@velaros-ai/core/types'
 import { dialog, shell } from 'electron'
 
 import type { DesktopCustomAgentDescriptor } from '@velaros/ipc'

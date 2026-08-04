@@ -8,7 +8,7 @@ import {
 } from 'react'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { ModelPricingCatalog } from '@velaros-ai/core/types'
+import type { ModelPricingCatalog } from '@velaros-ai/model/contracts'
 
 import { readCloudAccountBridge } from '@/runtime/account/CloudAccountContext'
 

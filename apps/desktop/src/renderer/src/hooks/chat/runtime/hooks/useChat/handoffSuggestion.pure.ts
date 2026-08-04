@@ -9,8 +9,11 @@
  *
  * 卡片 id / 解析事件 / 简报稿三件仍在这里：它们属于卡 UI 与续跑链路，与判据换源无关。
  */
+import {
+  resolveChatMessageConversationKind,
+  type StreamContextGovernanceState,
+} from '@velaros-ai/agent/protocol'
 import { isBlank, isNumber } from '@velaros-ai/core'
-import type { StreamContextGovernanceState } from '@velaros-ai/core/types'
 
 import type {
   ChatMessage,
@@ -59,7 +62,15 @@ export function buildHandoffTranscript(
     if (message.role !== 'user' && message.role !== 'assistant') continue
     const text = extractMessagePlainText(message)
     if (isBlank(text)) continue
-    const speaker = message.role === 'user' ? 'User' : 'Assistant'
+    const kind = resolveChatMessageConversationKind(message)
+    const speaker =
+      kind === 'run-guidance'
+        ? 'Guidance'
+        : kind === 'interaction-reply'
+          ? 'User reply'
+          : message.role === 'user'
+            ? 'User'
+            : 'Assistant'
     lines.push(`${speaker}: ${text}`)
   }
 

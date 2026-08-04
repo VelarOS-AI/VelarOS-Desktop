@@ -25,17 +25,10 @@
 > 停用不清值；用户视图仍按功能领域组织。落 **[§3.5 的 2026-07-29 实施细则修订](#35-设置页--mod-注册表v2-缓和用户心智)**。
 > 二者**不改九轴、不改分节 manifest、不改 3.7 契约**。
 
-> **【v5 微内核终裁，覆盖 v3/v4 冲突口径】**：Kernel 是独立共享服务/微内核。Ring 0 仅包含
-> module host/lifecycle、protocol/RPC、generic session/run identity、capability registry、
-> permission broker、event stream、namespaced state、opaque `ScopeRef` / `ResourceRef`。
-> Agent/Model/Project/Development/Computer/System/Office/Browser/Memory 全部是可注入模块，Desktop/Workbench
-> 只是装配者。v3/v4 中“Agent loop、turn-context、会话/Folder 存储、上下文治理、浏览器/记忆主体
-> 属于 L0/Kernel”以及“mod-loader 包含所有产品贡献语义”的说法不再有效。模块 Host 只管理通用
-> descriptor、依赖、生命周期、隔离和权限；领域 manifest/extension API 由对应模块拥有。
->
-> 当前 landing 是兼容迁移，不是完成宣言：新 module ABI 与首批注入端口先和旧注册面并存，随后
-> 逐能力切换并删除旧直连。只有旧 import、全局 registry、硬编码装配与产品协议都被机械门清零，
-> 才能宣布该域迁移完成。
+> **当前边界**：Kernel 以库形态提供通用 module host/lifecycle、protocol、capability registry、
+> permission broker、event stream、namespaced state 与不透明引用。Agent、Model、Project、
+> Development、Computer、System、Office、Browser、Memory 是可注入模块，Desktop/Workbench
+> 只做产品装配。模块 Host 不拥有领域 manifest 或 extension API。
 
 ---
 
@@ -344,7 +337,7 @@ Kernel 生命周期：`register → activate → ready → suspend → dispose`�
   - `modManifestIntegrity`:bundled mod manifest 过 schema + 贡献引用存在性 + engines 字段存在;
   - `noEnumDispatchRegression`:**【v2 C29/C44 定义机械口径】** 计数 = 对 `WorkspaceSpaceKind.System|Project|Browser` 成员的直接文本引用数(AST 精确匹配,排除 .d.ts/注释/测试),基线锁定、棘轮只减不增;迁移期允许显式 `// space-dispatch-migrated` 标记豁免已收敛点,避免误伤日常开发变噪音;
   - schema 快照基线扩展:mod 工具 schema 进 Platform `baselines/` 哈希基线(本仓 `check:schemas` 已退役,基线归 Platform 各域自持)。
-  - **【v5 补】** 拆仓后，Kernel module/capability envelope 进 `@velaros-ai/core/kernel/protocol` 快照；
+  - **【v5 补】** 拆仓后，Kernel module/capability envelope 进 `@velaros-ai/kernel/contracts/protocol` 快照；
     turnContextSources、custom entry/message 等进入其 owner module 的协议快照，不能混成一个基线。
 - **真机认证(成本现实化,C5/C30/C49)**:friction 电池 ~45min + BYOK token + LLM 非确定性,**不可能**做到「每 mod × 每内核版本全量跑」。认证模型改为:
   - bundled 官方 mod:随主 friction 门跑(既有流程);
@@ -599,18 +592,14 @@ lockfile 格式 + 官方默认整合包(= 当前完整产品形态,最好的自�
 - **收敛铁律(沿用 3.5)**:收敛的是**机制**(格式 / 安装器 / 注册表 / 生命周期),**不是用户心智**
   ——技能页、市场页、设置分类按领域分视图**照旧**,普通用户不该被强加「mod」心智。
 
-### 8.5 关联裁决 —— core 升格为真内核(2026-07-29 用户裁决)
+### 8.5 关联裁决 —— Core 与 Kernel 分离
 
-上游 [kernel-contract.md](./kernel-contract.md) §15.4 裁决:`@velaros-ai/core` 就是 Kernel 库本体
-(core + kernel-sdk 契约面 + host 内部机器合并为**一个内核基础层一个身份**),且**领域语义逐出 core**
-(chat-stream 等迁 Agent 主干)。
+上游 [kernel-contract.md](./kernel-contract.md) §15.4 裁决：`@velaros-ai/core` 只保留无领域语义的
+共享 primitives；Kernel ABI、协议与运行时统一属于 `@velaros-ai/kernel`；Agent 消息、工具契约、
+上下文与执行语义属于 `@velaros-ai/agent`。
 
-**对本蓝图的影响 = 零轴变更**:九轴、manifest 形状、注册机分级、seams 与数据生命周期契约**均不受影响**。
-唯一需要顺带对齐的是**裁决 3「领域协议各自冻结」名单里那些今天物理住在 core 的件**
-(ForgivingSchema、工具结果单信封等):它们的**冻结归属不变**(仍归各 owner module),但**物理落点**
-按 §15.4 的去留判据裁定——**认识领域词汇的出 core**,逐文件裁定是 P2 库化批的工位,不在本蓝图裁。
-**为什么写这一条**:防止实施者把"core 升格"误读为"ForgivingSchema 进内核冻结区"——它是**模型输入
-边界**的宽容原语,归属由判据决定,不由所在包决定。
+**对本蓝图的影响 = 零轴变更**：九轴、manifest 形状、注册机分级、seams 与数据生命周期契约
+均不受影响。具体类型和行为回到其 owner module，不借 Core 形成隐性公共 API。
 
 ### 8.6 被 v6 取代的表述
 

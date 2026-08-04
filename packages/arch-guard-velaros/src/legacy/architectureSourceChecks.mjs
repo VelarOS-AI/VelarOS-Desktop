@@ -86,7 +86,8 @@ const FILE_PERSISTENCE_SPECIALIZED_ALLOWED_FILES = new Set([
 // 这些前缀与 _shared.ts 中 `PortableLibraryPrefixes` 保持一致。
 const PORTABLE_LIBRARY_PACKAGE_DIRS = [resolve(ROOT_DIR, 'packages/arch-guard-velaros')]
 const RENDERER_BARREL_ONLY_IMPORTS = new Map([
-  ['@/i18n/core/I18nProvider', '@/i18n'],
+  ['@/i18n/core/I18nContext', '@/i18n'],
+  ['@/i18n/core/I18nProvider', '@/i18n/provider'],
   ['@/i18n/core/i18n.shared', '@/i18n'],
   ['@/i18n/messages', '@/i18n'],
 ])

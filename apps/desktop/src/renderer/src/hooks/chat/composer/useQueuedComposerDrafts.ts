@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { BrowserElementSelection } from '@velaros-ai/browser/core/contracts'
-import { isEmpty, isNonBlankString, toNullable } from '@velaros-ai/core'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
   ChatPromptFeatureId,
   RunProfileSelectionId,
-} from '@velaros-ai/core/types'
-import type { ReasoningLevel } from '@velaros-ai/core/types/team'
+} from '@velaros-ai/agent/protocol'
+import type { ReasoningLevel } from '@velaros-ai/agent/protocol'
+import type { BrowserElementSelection } from '@velaros-ai/browser/core/contracts'
+import { isEmpty, isNonBlankString, toNullable } from '@velaros-ai/core'
 import type { ChatInputQueuedDraft } from '@velaros-ai/ui/conversation/composer'
 
 import { useLatest } from '@hooks/generic'

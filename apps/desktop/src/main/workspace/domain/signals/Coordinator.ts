@@ -1,5 +1,5 @@
-import type { TurnContextDeltaSource } from '@velaros-ai/core/types'
-import type { TurnContextAppendHub } from '@velaros-ai/core/utils/TurnContextLedger'
+import type { TurnContextAppendHub } from '@velaros-ai/agent'
+import type { TurnContextDeltaSource } from '@velaros-ai/agent/protocol'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 

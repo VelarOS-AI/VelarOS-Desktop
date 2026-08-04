@@ -6,7 +6,7 @@ import {
   partitionProcessedActivitySummarySegments,
   shouldUseProcessedActivitySummaryBoundary,
   type MessageRenderSegment,
-} from '../../../../../../apps/desktop/src/renderer/src/components/chat/conversation/models/messageBubbleRenderModel'
+} from '@velaros-ai/ui/conversation'
 
 function textSegment(key: string, text: string): MessageRenderSegment {
   return {

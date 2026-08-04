@@ -4,25 +4,10 @@ import {
   type KernelBackgroundJobManager,
 } from '@velaros-ai/agent'
 import { chatStreamProtocol, type ExecutionService } from '@velaros-ai/agent'
-import type { BrowserPagePreviewStreamEvent } from '@velaros-ai/browser/core'
 import {
-  first,
-  isArray,
-  isBlank,
-  isEmpty,
-  isNonBlankString,
-  isNotNull,
-  isNull,
-  isObject,
-  isPresent,
-  isRecord,
-  isString,
-  Log,
-  toNullable,
-  toOptional,
-} from '@velaros-ai/core'
-import type { SerializedError } from '@velaros-ai/core/error'
-import { AppError } from '@velaros-ai/core/error'
+  findCurrentGoalArtifact,
+  goalLifecycleToUpsertInput,
+} from '@velaros-ai/agent'
 import type {
   ActiveContextArtifact,
   ActiveContextGovernanceApplyResult,
@@ -58,13 +43,28 @@ import type {
   ExecutionRelaySubAgentGuidanceRequest,
   ExecutionRelaySubAgentGuidanceResult,
   ExecutionResolveConfirmationRequest,
-} from '@velaros-ai/core/types'
-import type { ChatStreamSnapshotRequest } from '@velaros-ai/core/types'
-import { ChatRuntimeEvents } from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
+import type { ChatStreamSnapshotRequest } from '@velaros-ai/agent/protocol'
+import { ChatRuntimeEvents } from '@velaros-ai/agent/protocol'
+import type { BrowserPagePreviewStreamEvent } from '@velaros-ai/browser/core'
 import {
-  findCurrentGoalArtifact,
-  goalLifecycleToUpsertInput,
-} from '@velaros-ai/core/utils/goalLifecycle'
+  first,
+  isArray,
+  isBlank,
+  isEmpty,
+  isNonBlankString,
+  isNotNull,
+  isNull,
+  isObject,
+  isPresent,
+  isRecord,
+  isString,
+  Log,
+  toNullable,
+  toOptional,
+} from '@velaros-ai/core'
+import type { SerializedError } from '@velaros-ai/core/error'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   MemoryEvidenceBridge,
   MemoryHostSessionSnapshot,
@@ -391,6 +391,9 @@ class ChatService {
         // 界面语言是**展示**参数（原生确认卡按它把引擎声明的多语文案落成一句话），与上面那句
         // 「不顺手映射 Velar 执行参数」不冲突：它不进引擎请求，只决定卡上显示哪一种语言。
         locale: payload.locale ?? 'zh-CN',
+        rootInputId:
+          [...payload.messages].reverse().find((message) => message.role === 'user')?.messageId ??
+          null,
       })
       return
     }

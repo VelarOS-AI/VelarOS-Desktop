@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 
+import type { ReasoningLevel } from '@velaros-ai/agent/protocol'
+import { ReasoningLevelValues } from '@velaros-ai/agent/protocol'
+import { createManualApprovalOptions } from '@velaros-ai/agent/tool-contract'
 import { isEmpty, isPresent } from '@velaros-ai/core'
-import { ReasoningLevelValues } from '@velaros-ai/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros-ai/core/error'
-import type { ReasoningLevel } from '@velaros-ai/core/types'
 import type { ChatProviderId } from '@velaros-ai/model'
 import { z } from 'zod'
 
@@ -126,6 +127,8 @@ const proposeScheduledTask = defineVelaTool<{
   protocol: [
     '优先用 scheduleText 传自然语言时间（如「每个工作日早 9 点」），卡片会自动生成 RRULE 并展示人类可读描述。',
     '若你已确切知道 RRULE，可直接传 rrule（不含 RRULE: 前缀）。rrule 与 scheduleText 同时给出时以 rrule 优先。',
+    '直接传 rrule 且任务包含具体墙钟时间时，必须在规则中显式写 BYHOUR 和 BYMINUTE；本工具没有单独的时间或 DTSTART 参数，不会替缺失字段补时分。',
+    '用户明确给出引号内或其他字面触发提示词时，prompt 必须逐字使用，不要增加“提醒用户”等前缀或改写内容。',
     'prompt 写清任务触发时希望 agent 完成什么；name 给一个简短可识别的名称。',
   ],
   usage: [
@@ -141,6 +144,12 @@ const proposeScheduledTask = defineVelaTool<{
       name: '每小时备份提醒',
       prompt: '提醒我提交并推送当前进度',
       rrule: 'FREQ=HOURLY;INTERVAL=1',
+    },
+    {
+      name: '工作日晨报',
+      prompt: '汇总今日计划',
+      rrule: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=9;BYMINUTE=0',
+      timezone: 'Asia/Shanghai',
     },
   ],
   notes: ['用户可在卡片里修改任何字段；只有点击确认才会创建任务。'],
@@ -177,7 +186,10 @@ const proposeScheduledTask = defineVelaTool<{
       .describe(
         parameterDescription({
           description: 'RFC 5545 RRULE body（不含 RRULE: 前缀）。',
-          usage: ['确切知道规则时直接给出；与 scheduleText 同时给出时优先用 rrule。'],
+          usage: [
+            '确切知道规则时直接给出；与 scheduleText 同时给出时优先用 rrule。',
+            '有具体执行时间时同时写入 BYHOUR 和 BYMINUTE，例如工作日 09:00 使用 FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=9;BYMINUTE=0。',
+          ],
         })
       ),
     timezone: z
@@ -277,6 +289,12 @@ const listScheduledTasks = defineVelaTool<Record<string, never>>({
   notes: ['返回的 id 是后续 update/delete/run 类工具的入参。'],
   schema: z.object({}),
   permissions: [],
+  capabilities: {
+    effectKind: 'read',
+    readScopes: ['scheduled-tasks'],
+    concurrency: 'safe',
+    reason: 'list scheduled task definitions and status',
+  },
   isConcurrencySafe: () => true,
   execute: async (_input, ctx) => {
     ctx.abortSignal.throwIfAborted()
@@ -320,6 +338,12 @@ const getScheduledTaskRuns = defineVelaTool<{ taskId: string; limit?: number }>(
       .describe(parameterDescription({ description: '返回的最近运行条数上限。' })),
   }),
   permissions: [],
+  capabilities: {
+    effectKind: 'read',
+    readScopes: ['scheduled-task-runs'],
+    concurrency: 'safe',
+    reason: 'read scheduled task run history',
+  },
   isConcurrencySafe: () => true,
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()
@@ -447,6 +471,12 @@ const updateScheduledTask = defineVelaTool<{
       .describe(parameterDescription({ description: '新的思考深度。' })),
   }),
   permissions: [],
+  capabilities: {
+    effectKind: 'write',
+    writeScopes: ['scheduled-tasks'],
+    concurrency: 'unsafe',
+    reason: 'update scheduled task definition or enabled state',
+  },
   isConcurrencySafe: () => false,
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()
@@ -521,6 +551,12 @@ const deleteScheduledTask = defineVelaTool<{ taskId: string }>({
       .describe(parameterDescription({ description: '要删除的定时任务 id。' })),
   }),
   permissions: [],
+  capabilities: {
+    effectKind: 'destructive',
+    writeScopes: ['scheduled-tasks', 'scheduled-task-runs'],
+    concurrency: 'unsafe',
+    reason: 'permanently delete scheduled task and run history',
+  },
   isConcurrencySafe: () => false,
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()
@@ -543,10 +579,10 @@ const deleteScheduledTask = defineVelaTool<{ taskId: string }>({
     const decision = await ctx.approval.awaitConfirmationDecision(
       `确认删除定时任务「${existing.name}」？删除后其运行历史一并清除，不可撤销。`,
       ctx.abortSignal,
-      {
+      createManualApprovalOptions({
         approvalRisk: 'high',
         riskScope: `scheduled-task-delete:${taskId}`,
-      }
+      })
     )
     if (!decision.approved)
       return {
@@ -585,6 +621,13 @@ const runScheduledTaskNow = defineVelaTool<{ taskId: string }>({
       .describe(parameterDescription({ description: '要立即运行的定时任务 id。' })),
   }),
   permissions: [],
+  capabilities: {
+    effectKind: 'execute',
+    readScopes: ['scheduled-tasks'],
+    writeScopes: ['scheduled-task-runs'],
+    concurrency: 'unsafe',
+    reason: 'trigger scheduled task execution immediately',
+  },
   isConcurrencySafe: () => false,
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { AppResourcePluginIdList } from '../../../../../apps/desktop/src/shared/constants/appResourcePlugins'
+import { BundledAppResourcePluginIdList } from '../../../../../apps/desktop/src/shared/constants/appResourcePlugins'
 import { AppResourcePluginService } from '../../../../../apps/desktop/src/main/resources/AppResourcePluginService'
 
 const missingResolver = { resolve: () => null }
@@ -33,7 +33,7 @@ void describe('AppResourcePluginService marketplace catalog', () => {
     assert.equal(catalog.generatedAt, 123)
     assert.deepEqual(
       catalog.plugins.map((plugin) => plugin.id),
-      AppResourcePluginIdList.filter(
+      BundledAppResourcePluginIdList.filter(
         (id) => id !== 'airjelly-injector' && id !== 'web-agent-bridge'
       )
     )

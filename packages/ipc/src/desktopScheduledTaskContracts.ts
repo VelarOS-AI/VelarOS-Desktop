@@ -1,4 +1,4 @@
-/** Desktop-owned product contracts extracted from Kernel Core 0.3. */
+/** Desktop 定时任务产品契约。 */
 
 /**
  * 定时任务（Scheduled Task）类型。
@@ -7,7 +7,7 @@
  * 调度以 `rrule`（RFC 5545 RRULE）为主，表达力最强、支持自然语言生成；`interval`/`daily`
  * 作为常用预设保留，UI 可映射到 rrule 也可独立计算。
  */
-import type { ChatPromptFeatureId } from '@velaros-ai/core/types'
+import type { ChatPromptFeatureId } from '@velaros-ai/agent/protocol'
 import type { ChatProviderId, ReasoningLevel } from '@velaros-ai/model/contracts'
 
 import type { DesktopCapabilityScope as WorkspaceSpaceKind } from './desktopCapabilityContracts'

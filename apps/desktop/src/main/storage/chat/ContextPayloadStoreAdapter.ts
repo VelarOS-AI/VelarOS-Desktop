@@ -5,12 +5,12 @@ import {
   createContextPayloadRef,
   createContextUserTextRef,
 } from '@velaros-ai/agent'
-import { AppError } from '@velaros-ai/core/error'
 import type {
   ChatSessionPayloadSnapshot,
   ChatSessionToolResultPayload,
   SerializedMessage,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/agent/protocol'
+import { AppError } from '@velaros-ai/core/error'
 
 import type { ChatPayloadStore } from './PayloadStore'
 
@@ -33,7 +33,7 @@ interface ResolvedStoredContextPayload {
 }
 
 /**
- * 将 `agent-runtime` 的 {@link ContextPayloadStore} 接口适配到桌面端 {@link ChatPayloadStore}。
+ * 将 Agent 的 {@link ContextPayloadStore} 接口适配到桌面端 {@link ChatPayloadStore}。
  *
  * ## 为何存在
  * `Context OS` 内容寻址 `payload`（按 `hash` 去重）在 `runtime` 侧是通用抽象；
@@ -41,7 +41,7 @@ interface ResolvedStoredContextPayload {
  * 本适配器做 **`hash` ↔ `ctx-payload:sessionId:hash`** 的双向映射。
  *
  * ## 调用链
- * `agent-runtime context pipeline` → `ContextPayloadStore` → 本适配器 → `ChatPayloadStore`
+ * `Agent context pipeline` → `ContextPayloadStore` → 本适配器 → `ChatPayloadStore`
  *
  * ## 批量方法的形状不是可选项
  * `ChatPayloadStore` 的粒度是**整包 snapshot**（一次 load 读全会话的消息 + 工具结果 + artifact，

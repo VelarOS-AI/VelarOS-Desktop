@@ -1,11 +1,15 @@
 import { type PrimaryAgentProfile } from '@velaros-ai/agent'
 import {
+  type ToolContractExecutionBinding,
+  ToolContractExecutionFacade,
+} from '@velaros-ai/agent/node'
+import {
   type HostProjection,
   type LeaseDenialReason,
   type LeaseDeniedResponse,
   ToolCatalogDiscoveryToolName,
+  type ToolCatalogEntry,
   ToolCatalogSnapshotSchema,
-  type ToolDescriptor,
 } from '@velaros-ai/agent/protocol'
 import type { ElectronBrowserRuntime } from '@velaros-ai/browser/runtime'
 import { isArray, isPlainObject, isString, isTrue, toOptional } from '@velaros-ai/core'
@@ -30,12 +34,7 @@ import { CodingSessionTracker } from '../agent/CodingSessionTracker'
 import type { ToolContextBuilder } from '../agent/context/ToolContext'
 import { createDesktopAgentModelSelection } from '../agent/DesktopAgentConfig'
 import type { ConfigService } from '../config/Service'
-import {
-  type KernelExecutionBinding,
-  KernelExecutionFacade,
-} from '../execution/domain/KernelExecutionFacade'
 import type { SystemDomainService } from '../system/domain/Service'
-import { resolveEffectiveDisabledToolNames } from '../tools/DesktopToolPermissionPolicy'
 import { ToolCategoryToolNames } from '../tools/ToolCollections'
 import { compactStructuredToolDescription } from '../tools/ToolDescription'
 import type { ToolRegistry } from '../tools/ToolRegistry'
@@ -74,7 +73,7 @@ interface WebConversationToolRuntime {
   configFingerprint: string
   workspaceSpace: WebConversationBinding['workspaceSpace']
   abortController: AbortController
-  binding: KernelExecutionBinding
+  binding: ToolContractExecutionBinding<ToolContext>
 }
 
 interface WebConversationToolServiceOptions {
@@ -126,7 +125,7 @@ function compactDescription(description: string): string {
 }
 
 /** 网页 host 的可编程投影：agent:dispatch 窄化到官网入参白名单，其余工具压缩描述。 */
-function projectWebDescriptor(descriptor: ToolDescriptor): ToolDescriptor {
+function projectWebDescriptor(descriptor: ToolCatalogEntry): ToolCatalogEntry {
   if (descriptor.name === 'agent:dispatch')
     return {
       name: descriptor.name,
@@ -158,17 +157,17 @@ function leaseDenialMessage(reason: LeaseDenialReason, toolName: string): string
 /**
  * 官网会话的本地工具门面。
  *
- * 它是 kernel 执行层门面（{@link KernelExecutionFacade}）的消费者：自己只负责构建网页
+ * 它是 Agent 工具契约门面（{@link ToolContractExecutionFacade}）的消费者：自己只负责构建网页
  * host 的每会话 ToolContext（宿主装配）与把 kernel-protocol 形状映射回已部署插件的 wire
  * 形状，执行本体一律走门面，不再手搓 ToolExecutor 或自算目录修订。
  */
 export class WebConversationToolService {
   private readonly runtimes = new Map<string, WebConversationToolRuntime>()
   private readonly permissionPolicy = new AgentPermissionPolicy()
-  private readonly facade: KernelExecutionFacade
+  private readonly facade: ToolContractExecutionFacade<ToolContext>
 
   constructor(private readonly options: WebConversationToolServiceOptions) {
-    this.facade = new KernelExecutionFacade(options.toolRegistry)
+    this.facade = new ToolContractExecutionFacade(options.toolRegistry)
   }
 
   public resolveCatalog(
@@ -213,10 +212,7 @@ export class WebConversationToolService {
     const normalizedSessionId = sessionId.trim()
     if (!normalizedSessionId) throw new AppError('VALIDATION', '网页会话缺少 sessionId。')
     const systemConfig = this.options.configService.systemConfig
-    const disabledToolNames = resolveEffectiveDisabledToolNames(
-      systemConfig,
-      this.options.toolRegistry.names
-    )
+    const disabledToolNames = systemConfig.disabledToolNames
     const configFingerprint = JSON.stringify({
       disabledToolNames: [...disabledToolNames].sort(),
       permissionConfirmationMode: systemConfig.advancedRuntime.permissionConfirmationMode,
@@ -294,7 +290,7 @@ export class WebConversationToolService {
       includeCategories: null,
       excludeToolNames: [...WebConversationHiddenToolNames],
     }
-    const binding: KernelExecutionBinding = {
+    const binding: ToolContractExecutionBinding<ToolContext> = {
       toolContext: context,
       allowedToolNames: resolution.allowedTools,
       hostProjection,
@@ -314,7 +310,7 @@ export class WebConversationToolService {
 
   // 对外快照仍用 `revision` 字段名（映射门面的 catalogRevision），不破坏已部署插件。
   private toWireCatalog(
-    tools: ToolDescriptor[],
+    tools: ToolCatalogEntry[],
     catalogRevision: string
   ): WebWireToolCatalogSnapshot {
     return { protocolVersion: WebConversationProtocolVersion, revision: catalogRevision, tools }

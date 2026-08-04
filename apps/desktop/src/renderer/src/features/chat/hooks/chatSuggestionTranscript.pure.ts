@@ -1,3 +1,5 @@
+import { resolveChatMessageConversationKind } from '@velaros-ai/agent/protocol'
+
 import type { ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
 
 const DefaultSuggestionTranscriptMaxChars = 48_000
@@ -19,7 +21,16 @@ export function buildChatSuggestionTranscript(
       if (message.role !== 'user' && message.role !== 'assistant') return []
       const text = readVisibleMessageText(message)
       if (!text) return []
-      return [`${message.role === 'user' ? 'User' : 'Assistant'}: ${text}`]
+      const kind = resolveChatMessageConversationKind(message)
+      const speaker =
+        kind === 'run-guidance'
+          ? 'Guidance'
+          : kind === 'interaction-reply'
+            ? 'User reply'
+            : message.role === 'user'
+              ? 'User'
+              : 'Assistant'
+      return [`${speaker}: ${text}`]
     })
     .join('\n\n')
 

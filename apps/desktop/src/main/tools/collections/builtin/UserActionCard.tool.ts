@@ -1,3 +1,4 @@
+import { createManualApprovalOptions } from '@velaros-ai/agent/tool-contract'
 import { z } from 'zod'
 
 import { renderParameterDescription } from '../../ToolDescription'
@@ -176,10 +177,9 @@ const showUserActionCards = defineVelaTool<ShowUserActionCardsInput>({
       const decision = await ctx.approval.awaitConfirmationDecision(
         buildConfirmationMessage(userActionCards),
         ctx.abortSignal,
-        {
-          requireManualApproval: true,
+        createManualApprovalOptions({
           userActionCards,
-        }
+        })
       )
       const userActionCardResults = readActionCardResults(decision.message)
       // 拒绝理由与卡结果是**两块**内容：一条卡结果都没有时理由以裸字符串下发，只读卡结果就把
@@ -378,7 +378,7 @@ const askUser = defineVelaTool<AskUserInput>({
     const decision = await ctx.approval.awaitConfirmationDecision(
       buildConfirmationMessage(userActionCards),
       ctx.abortSignal,
-      { requireManualApproval: true, userActionCards }
+      createManualApprovalOptions({ userActionCards })
     )
     // 现在是一张 wizard 卡：所有 q{i}/q{i}_other 都在这张卡的 values 里。
     const cardResult = readActionCardResults(decision.message).find(

@@ -4,16 +4,14 @@
 
 ## 先看结论
 
-重生批次后，代码分成两半：Electron 宿主壳 `apps/desktop/src/**`（批 0b 由旧 `src/` 平移而来）和可独立安装、host 无关的 `packages/**` 簇。九大装配件 + tool-library 的 18 个通用工具实体（2026-07-30 实测）已吸收进 `@velaros-ai/agent`（agent loop、执行三件套、派发、tool-library），主进程 `apps/desktop/src/main/**` 降为宿主装配壳。
+代码分成两半：Electron 宿主壳 `apps/desktop/src/**` 和可独立安装、host 无关的平台包。
+Agent loop、执行、派发与 tool-library 归 `@velaros-ai/agent`，主进程 `apps/desktop/src/main/**`
+只承担宿主装配。
 
-> **包位置提醒**（2026-07-29 平台侧七仓并入 Platform 后的实况）：所有 `@velaros-ai/*` 住 **VelarOS-Platform
-> 单仓** `../VelarOS-Platform/packages/**`，按单版本火车整体发版；`../VelarOS-Kernel`、`../VelarOS-Capabilities`、
-> `../VelarOS-Model`、`../VelarOS-Memory`、`../VelarOS-UI` 一类 sibling 路径**已不在磁盘上**，是死路径。
-> 并仓时同步发生**合包 + subpath 分区**改名（`agent-runtime` → `@velaros-ai/agent`；`browser-*` 四包 →
-> `@velaros-ai/browser` 的 `./core` `./runtime` `./tools` `./composition`；`conversation-ui` →
-> `@velaros-ai/ui/conversation`；`kernel-protocol` → `@velaros-ai/core/kernel/protocol`；全表见
-> [ecosystem-repo-topology.md](./ecosystem-repo-topology.md) §2）。Workbench 仍是独立 sibling 仓
-> `../VelarOS-Workbench`（未并）。本仓只保留 Desktop 宿主与 `packages/ipc`、`packages/arch-guard-velaros`。
+> **包位置**：所有 `@velaros-ai/*` 位于 `../VelarOS-Platform/packages/**`，按单版本火车发布。
+> Kernel 是单一包，contracts/runtime/client/serve 是子路径；其他领域遵循相同归拢原则。
+> Workbench 位于 `../VelarOS-Workbench`；本仓只保留 Desktop 宿主与 `packages/ipc`、
+> `packages/arch-guard-velaros`。
 >
 > **本文路径约定**：裸写的 `packages/<pkg>/...` 除上述两个本仓包外，一律指
 > `../VelarOS-Platform/packages/<pkg>/...`。
@@ -38,11 +36,11 @@ shared + packages/core 被 main / preload / renderer / packages 共享
 | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
 | `apps/desktop/src/main/bootstrap/`                                                                        | `Composition.ts` + `composition/<domain>.ts`                            | 主进程对象图、runtime/service/store/provider 装配（拆成每域一装配文件）                           | 业务规则、工具 schema                                |
 | `apps/desktop/src/main/chat/`                                                                             | `Service.ts`、`ExecutionCoordinator.ts`、`RunPlan.ts`                   | 聊天 IPC 后的请求级编排                                                                           | 模型 loop 细节                                       |
-| `apps/desktop/src/main/execution/`                                                                        | `Runtime.ts`、`domain/KernelExecutionFacade.ts`                         | 宿主侧 execution 装配与 sandbox；执行三件套本体已入包                                             | prompt、工具实现、loop 算法                          |
+| `apps/desktop/src/main/execution/`                                                                        | `Runtime.ts`、`sandbox/**`                                               | 宿主侧 execution 装配与 sandbox；执行三件套和工具契约门面本体已入包                               | prompt、工具实现、loop 算法                          |
 | `apps/desktop/src/main/agent/`                                                                            | `AgentRunner.ts`、`context/ToolContext.ts`                              | 宿主上下文装配、角色、skills、main 能力桥接                                                       | 通用 loop 算法和模型 adapter                         |
 | `apps/desktop/src/main/security/`                                                                         | `RendererIpcAdmission.ts`、`RendererPermissionRequestGateway.ts`        | renderer IPC 权限准入、defaultSession permission request 单一派发入口                             | agent tool 权限策略、browser pending permission 交互 |
-| `packages/agent`（Platform） / `@velaros-ai/agent`                                                        | `src/index.ts`                                                          | agent loop、turn、history、execution 三件套、dispatch、team、tool-library、tool execution policy  | Electron / main service                              |
-| `packages/core/src/kernel/protocol`（Platform） / `@velaros-ai/core/kernel/protocol`                      | `index.ts`                                                              | transport 无关内核契约：执行信封、租约、会话 entry、schema 快照、握手                             | 实现、Electron、记忆表形状                           |
+| `packages/agent`（Platform） / `@velaros-ai/agent`                                                        | `src/index.ts`、`src/node/index.ts`                                     | agent loop、turn、history、execution 三件套、dispatch、team、tool-library、tool policy 与 Node Host 工具契约门面 | Electron / 产品 service                  |
+| `packages/kernel/src/contracts/protocol`（Platform） / `@velaros-ai/kernel/contracts/protocol`                | `index.ts`                                                              | transport 无关内核契约：执行信封、租约、会话 entry、schema 快照、握手                             | 实现、Electron、记忆表形状                           |
 | `packages/model`（Platform） / `@velaros-ai/model`                                                        | `src/index.ts`                                                          | 模型解析、provider adapter、请求路由与 embedding factory                                          | prompt / tool schema                                 |
 | `packages/project`（Platform） / `@velaros-ai/project`                                                    | `src/index.ts`、`src/agent/index.ts`（`/agent` 子入口）                 | Project 文件、变更、执行与 Agent 工具适配的聚合包；六个工具统一使用 `project:*` canonical 名称    | Electron / Desktop 状态、代码理解                    |
 | `packages/development`（Platform） / `@velaros-ai/development`                                            | `src/runtime/index.ts`、`src/composition/index.ts`                      | 代码理解与 `development:query-code`；通过 Mod Loader 拼入 Project 空间                            | Project 文件事务、Desktop 状态                       |
@@ -87,7 +85,7 @@ renderer
   -> AgentRunner.streamSoloWorker() / AgentRunner.query() via agent:dispatch
 ```
 
-会话入内核经 `packages/agent/src/kernel/bridge/ChatKernelSessionBridge.ts`；执行三件套（`ExecutionService` / `SoloExecutionService` / `ManagedExecutionRunner` / `ExecutionEventBus`）已从旧 `apps/desktop/src/main/execution/domain` 吸收进 `packages/agent/src/kernel/execution/**`，主进程 `apps/desktop/src/main/execution/` 只剩宿主装配（`Runtime.ts` + `domain/KernelExecutionFacade.ts` + `sandbox`）。
+会话入内核经 `packages/agent/src/kernel/bridge/ChatKernelSessionBridge.ts`；执行三件套（`ExecutionService` / `SoloExecutionService` / `ManagedExecutionRunner` / `ExecutionEventBus`）已从旧 `apps/desktop/src/main/execution/domain` 吸收进 `packages/agent/src/kernel/execution/**`。工具目录租约与单调用执行门面位于 `@velaros-ai/agent/node`；主进程 `apps/desktop/src/main/execution/` 只剩宿主装配（`Runtime.ts` + `sandbox/**`）。
 
 > **取代标注（[kernel-contract.md](./kernel-contract.md) §15，2026-07-29 进程拓扑判决）**：上图是**唯一**执行路径——
 > 双执行路合一，`hasCapability('velaros.agent')` 决定「走 kernel 还是 Solo」的分叉保险**已删除**（§15.3）；
@@ -167,7 +165,7 @@ generic 工具实体位于 `packages/agent/src/tool-library/**`（实体在 `bui
 | knowledge                           | `packages/memory/src/knowledge/**`                                                                                                                                                   |
 | office                              | `packages/office/src/**`                                                                                                                                                             |
 
-工具执行策略、orchestrator gate、result effects 在 `packages/agent/src/tools/**`。执行层门面 `apps/desktop/src/main/execution/domain/KernelExecutionFacade.ts`（内核宪章 §3 执行层）复用 `ToolRegistry` / `ToolExecutionPolicy` / `ToolExecutor`，收口「只借手脚」host（web 桥 / 外部 agent，见 `apps/desktop/src/main/external-agent/**`）的单条工具执行路径，形状走 `@velaros-ai/core/kernel/protocol`。
+工具执行策略、orchestrator gate、result effects 在 `packages/agent/src/tools/**`。Node Host 门面 `@velaros-ai/agent/node` 的 `ToolContractExecutionFacade` 复用 `ToolRegistry` / `ToolExecutionPolicy` / `ToolExecutor`，收口「只借手脚」host（web 桥 / 外部 agent，见 `apps/desktop/src/main/external-agent/**`）的单条工具执行路径，形状走 `@velaros-ai/agent/protocol`；Desktop 只提供 ToolContext、可见目录投影与 session scope。
 
 - Tool capability policy directory: `packages/agent/src/tools/capability-registry.ts`
 
