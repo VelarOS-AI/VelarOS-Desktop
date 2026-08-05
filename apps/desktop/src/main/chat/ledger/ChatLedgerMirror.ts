@@ -141,6 +141,26 @@ export class ChatLedgerMirror {
     for (const closingPromise of [...this.closing.values()]) await settle(closingPromise)
   }
 
+  /**
+   * 排空并关闭**单个**会话的账本 handle（删除会话前必须先叫它）。
+   *
+   * 影子账本是 append-only 长句柄：删文件时句柄还开着的话，后续一次 append 会把已删文件
+   * 在盘上复活（unlink 后 fd 仍可写，Windows 上更直接删不掉），于是「删除会话」把全量转录
+   * 又写回来了。关闭后再镜像会惰性重开——语义与 LRU 驱逐一致，本方法不额外发明状态。
+   */
+  public async closeSession(sessionId: string): Promise<void> {
+    const state = this.states.get(sessionId)
+    if (state) {
+      this.states.delete(sessionId)
+      const closePromise = this.closeOpenSession(state).finally(() => {
+        if (this.closing.get(sessionId) === closePromise) this.closing.delete(sessionId)
+      })
+      this.closing.set(sessionId, closePromise)
+    }
+    const pending = this.closing.get(sessionId)
+    if (pending) await settle(pending)
+  }
+
   /** 排空并关闭全部账本 handle + 持久化 sidecar（进程退出）；关闭后再镜像会惰性重开。挂进 shutdown 链。 */
   public async close(): Promise<void> {
     for (const closingPromise of [...this.closing.values()]) await settle(closingPromise)

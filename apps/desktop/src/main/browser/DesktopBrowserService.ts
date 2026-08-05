@@ -4,6 +4,7 @@ import {
   type BrowserElementSelection,
   type BrowserPageNavigationResult,
   type BrowserPageWindowState,
+  type BrowserRecipeDryRunSummary,
   type BrowserRecipeSkeleton,
   type BrowserRecipeSkeletonPreview,
   type BrowserRecipeSkeletonStep,
@@ -22,6 +23,7 @@ import {
 } from '@velaros-ai/browser/core'
 import { getRelativePathInsideRoot, toPortableRelativePath } from '@velaros-ai/browser/core'
 import type { ElectronBrowserRuntime } from '@velaros-ai/browser/runtime'
+import { runBrowserRecipeDryRun } from '@velaros-ai/browser/tools'
 import { isPresent, stringifyPretty, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { logRuntime } from '@velaros-ai/core/logger'
@@ -39,7 +41,8 @@ import type {
 import type { DesktopBrowserPageNavigationRequest } from '@velaros/ipc'
 import { resolveBrowserRuntimeSessionId } from '@velaros/ipc'
 
-import { createBrowserWorkspaceFileAccess } from '../BrowserWorkspaceFileAccess'
+import { BrowserToolContext } from '../agent/context/BrowserTools'
+import { createBrowserSiteWorkspaceFileAccess } from '../BrowserWorkspaceFileAccess'
 import type { DesktopSpaceSessions } from '../desktop/DesktopSpaceSessions'
 import { type WorkspaceRootService } from '../workspace/domain'
 
@@ -75,6 +78,8 @@ function clampBrowserWorkspacePreviewMaxChars(maxChars: LooseOptional<number>): 
 class DesktopBrowserService {
   private readonly log = logRuntime.tag('DesktopBrowserService')
   private readonly userScripts: BrowserUserScriptService
+  /** 用户直调浏览器能力（干跑 recipe）时复用的工具面装配器；与 Agent 走同一份适配。 */
+  private readonly browserToolContext = new BrowserToolContext()
 
   constructor(
     private readonly desktopSpaceSessions: DesktopSpaceSessions,
@@ -196,7 +201,7 @@ class DesktopBrowserService {
     const browserContext = this.getBrowserContext(sessionId)
     const safeLimit = Math.min(Math.max(Math.trunc(limit || 80), 1), 300)
     const manager = new BrowserWorkspaceArtifactManager(
-      createBrowserWorkspaceFileAccess(browserContext.workspaceRoot)
+      createBrowserSiteWorkspaceFileAccess(browserContext)
     )
     const manifest = await manager.getManifest(browserContext)
     const entries = await manager.listArtifacts({
@@ -247,7 +252,7 @@ class DesktopBrowserService {
       throw new AppError('VALIDATION', '浏览器工作区文件路径不能为空。')
     }
 
-    return createBrowserWorkspaceFileAccess(browserContext.workspaceRoot).readWorkspacePath(
+    return createBrowserSiteWorkspaceFileAccess(browserContext).readWorkspacePath(
       normalizedPath,
       1,
       undefined,
@@ -266,11 +271,42 @@ class DesktopBrowserService {
   ): Promise<BrowserRecipeSkeletonPreview> {
     const browserContext = this.getBrowserContext(sessionId)
     const recipePath = normalizeBrowserRecipePath(path)
-    const access = createBrowserWorkspaceFileAccess(browserContext.workspaceRoot)
+    const access = createBrowserSiteWorkspaceFileAccess(browserContext)
     const file = await access.readFile(recipePath, 1, undefined, 500000)
     const preview = buildRecipeSkeletonPreview(recipePath, file.content)
     assertSameBrowserOrigin(preview.url, browserContext.url)
     return preview
+  }
+
+  /**
+   * 干跑一份 recipe skeleton（制品面板「干跑」按钮的落点）。
+   *
+   * 走 `@velaros-ai/browser` 的 recipe 执行器本体，与模型调 `browser:recipe
+   * action=run_skeleton dryRun=true` 是同一段代码：按钮不再往输入框塞一句点名工具的中文。
+   * 没有审批通道（这是一次用户主动点击，不是模型动作），因此浏览器动作策略若判 `confirm`
+   * 会直接拒绝——预检只做 inspect/query，正常策略下不触发。
+   */
+  public async dryRunRecipe(
+    sessionId: string,
+    path: string
+  ): Promise<BrowserRecipeDryRunSummary> {
+    const browserContext = this.getBrowserContext(sessionId)
+    const recipePath = normalizeBrowserRecipePath(path)
+    const abortController = new AbortController()
+    const browser = this.browserToolContext.buildBrowser({
+      abortSignal: abortController.signal,
+      browserRuntime: this.browserRuntime,
+      browserSessionId: sessionId,
+      projectSessionId: sessionId,
+      getBrowserContext: () => browserContext,
+      isBrowserModeActive: () => true,
+      workspaceRootService: this.workspaceRootService,
+    })
+
+    return runBrowserRecipeDryRun(
+      { path: recipePath },
+      { abortSignal: abortController.signal, browser }
+    )
   }
 
   /** 将元素选择器结果追加为 recipe step，写入 recipes/picker-steps.json（或指定路径）。 */
@@ -279,7 +315,7 @@ class DesktopBrowserService {
   ): Promise<BrowserSaveRecipeStepResult> {
     const browserContext = this.getBrowserContext(request.sessionId)
     const recipePath = normalizeBrowserRecipePath(request.recipePath ?? 'recipes/picker-steps.json')
-    const access = createBrowserWorkspaceFileAccess(browserContext.workspaceRoot)
+    const access = createBrowserSiteWorkspaceFileAccess(browserContext)
     const manager = new BrowserWorkspaceArtifactManager(access)
 
     const stepKind = request.stepKind ?? inferRecipeStepKindFromSelection(request.selection)

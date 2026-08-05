@@ -3,8 +3,26 @@ import type { AgentModDiagnostic } from '@velaros-ai/agent/protocol'
 import type { AgentRoleId } from '@velaros-ai/agent/protocol'
 import { isEmpty, isFalse } from '@velaros-ai/core'
 
+import type { DesktopAgentModLandingContext } from '../../kernel/AgentModRuntime'
+
 /** 技能轴的一条贡献记录：声明（manifest 权威）+ 运行态绑定（正文载荷）+ 贡献者身份。 */
 type ModSkillContributionRecord = AgentModAxisRecord<'skills'>
+
+/**
+ * 贡献级停用位在 mod 设置分片里的键（宿主保留命名空间，`$` 前缀）。
+ *
+ * **为什么贡献级停用是一等概念**：mod 级 `enabled` 回答「装没装 / 加不加载」，贡献级 disabled
+ * 回答「这一条要不要用」——两者是包含关系不是竞争关系，一个多技能 mod 里「停用这条技能」与
+ * 「停用整个 mod」本就是两件事。此前市场装来的技能在技能页连开关都不画，用户想临时关掉一条
+ * 就得先学会「原来技能是 mod」，再去被文档自己称作高级视图的 mod 注册表里找那个 id——
+ * 裁决说好的「不强加 mod 心智」恰恰在最日常的动作上失守了。
+ *
+ * 落在 mod 设置分片而不是另起一份存储：分片本就是「这个 mod 的用户态」，停用位是其中一格；
+ * `$` 前缀把宿主保留键与 mod 作者声明的字段隔开（`ModUiSettings` 解析器拒绝 `$` 开头的 key）。
+ */
+function contributionEnabledKey(skillId: string): string {
+  return `$contribution.skills.${skillId}.enabled`
+}
 
 /**
  * mod 技能默认优先级：低于内置 catalog（100）、略高于本地文件技能（60）。
@@ -64,6 +82,15 @@ class ModSkillProvider implements AgentSkillProvider {
   private landingDiagnostics: readonly AgentModDiagnostic[] = []
   private generation = 0
   private readonly listeners = new Set<() => void>()
+  /**
+   * 最近一次投影交下来的宿主端口（设置分片读写）。
+   *
+   * 缓存的是**端口**不是值：读取仍然每次现取，因此技能页拨完开关不需要等下一次装载。
+   * 没有投影发生过时为 null——那时也没有 mod 技能，开关无从谈起。
+   */
+  private landingContext: Nullable<DesktopAgentModLandingContext> = null
+  /** 技能自己声明/绑定的 enabled（与用户拨的贡献级开关分开记，两者取与）。 */
+  private readonly contributionEnabledBySkillId = new Map<string, boolean>()
 
   public constructor(
     private readonly deps: {
@@ -81,11 +108,14 @@ class ModSkillProvider implements AgentSkillProvider {
    * 返回本次落地诊断，交给 mod 运行时并入 overview，在 mod 注册表页可见。
    */
   public setContributions(
-    records: readonly ModSkillContributionRecord[]
+    records: readonly ModSkillContributionRecord[],
+    context?: DesktopAgentModLandingContext
   ): readonly AgentModDiagnostic[] {
+    if (context) this.landingContext = context
     const diagnostics: AgentModDiagnostic[] = []
     const skills: AgentSkillDefinition[] = []
     this.modIdBySkillId.clear()
+    this.contributionEnabledBySkillId.clear()
 
     for (const record of records) {
       if (!record.payload) {
@@ -109,9 +139,10 @@ class ModSkillProvider implements AgentSkillProvider {
       }
       skills.push(skill)
       this.modIdBySkillId.set(record.key, record.modId)
+      this.contributionEnabledBySkillId.set(record.key, !isFalse(skill.enabled))
     }
 
-    this.skills = skills
+    this.skills = skills.map((skill) => this.applyContributionSwitch(skill))
     this.landingDiagnostics = diagnostics
     this.generation += 1
     for (const listener of this.listeners) listener()
@@ -120,6 +151,46 @@ class ModSkillProvider implements AgentSkillProvider {
 
   public listSkills(): readonly AgentSkillDefinition[] {
     return this.skills
+  }
+
+  /**
+   * 贡献级停用 / 启用（技能页那一个开关）。
+   *
+   * 与 mod 级 `enabled` 是**包含关系**：mod 停用 → 这条技能连同整个 mod 的贡献一起消失；
+   * mod 开着而本开关关掉 → 只有这一条不进技能库，同 mod 的其它技能照常供货。
+   * 停用位落 mod 设置分片的宿主保留键，因此重启后仍然成立；mod 被卸载后那一格按
+   * orphaned-but-preserved 留着（装回来时用户上次的选择还在）。
+   *
+   * 返回是否命中一条 mod 技能——没命中说明该 id 不是 mod 贡献（调用方去查本地文件技能）。
+   */
+  public setEnabled(skillId: string, enabled: boolean): boolean {
+    const id = skillId.trim()
+    const modId = this.modIdBySkillId.get(id)
+    if (!modId) return false
+    this.landingContext?.modSettings.patch(modId, { [contributionEnabledKey(id)]: enabled })
+    // `contributionEnabledBySkillId` 记的是声明/绑定自己的 enabled，用户开关不改它：
+    // 声明就停用的技能，把开关打开也不该被强行点亮——本开关只能「再关一道」。
+    this.skills = this.skills.map((skill) =>
+      skill.id === id ? this.applyContributionSwitch(skill) : skill
+    )
+    this.generation += 1
+    for (const listener of this.listeners) listener()
+    return true
+  }
+
+  /** 贡献级开关是否开着（缺省开：没拨过的技能一律可用）。 */
+  private isContributionEnabled(modId: string, skillId: string): boolean {
+    const value = this.landingContext?.modSettings.read(modId)[contributionEnabledKey(skillId)]
+    return value !== false
+  }
+
+  /** 把「声明/绑定给的 enabled」与「用户拨的贡献级开关」合成技能的最终可用位。 */
+  private applyContributionSwitch(skill: AgentSkillDefinition): AgentSkillDefinition {
+    const modId = this.modIdBySkillId.get(skill.id) ?? ''
+    const enabled =
+      (this.contributionEnabledBySkillId.get(skill.id) ?? true) &&
+      this.isContributionEnabled(modId, skill.id)
+    return enabled === skill.enabled ? skill : { ...skill, enabled }
   }
 
   /** 技能库据此判断是否需要重载：随每次投影落地单调递增。 */

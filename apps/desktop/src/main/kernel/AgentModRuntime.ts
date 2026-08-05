@@ -15,6 +15,7 @@ import {
   createAgentModSurfaceSnapshot,
 } from '@velaros-ai/agent'
 import type { AgentModContributionAxisName, AgentModDiagnostic } from '@velaros-ai/agent/protocol'
+import { AgentModContributionAxisNames } from '@velaros-ai/agent/protocol'
 
 import type { ModSkillContributionRecord } from '../agent/skills/ModSkillProvider'
 import type { ModSubAgentTypeContributionRecord } from '../agent/sub-agents/ModSubAgentTypeProvider'
@@ -36,18 +37,53 @@ import type { ModToolContributionRecord } from '../tools/ModToolProvider'
  *  3. **优雅降级**：pack 清单读不动 / 零 pack 时只装 builtin，装配链照常起。
  */
 
-/** Desktop 的九条贡献轴都汇入同一代 Agent Surface 快照。 */
-const DesktopAgentModSupportedAxes: readonly AgentModContributionAxisName[] = [
-  'tools',
-  'toolCategories',
-  'promptSegments',
-  'skills',
-  'spaces',
-  'subAgentTypes',
-  'turnContextSources',
-  'executionModes',
-  'hooks',
-]
+/**
+ * 贡献轴 → Desktop 落点（**支持名单的唯一来源**）。
+ *
+ * 值是 {@link DesktopAgentModSinks} 的字段名，或 `'loader-seams'`（hooks 轴直接进 Loader 的
+ * seam 派发器，不经 sink）。写错落点名即编译红——「宿主自称支持某轴」与「真有人接」因此
+ * 不可能再分家。
+ *
+ * ## 为什么不再九轴全声明
+ *
+ * `supportedAxes` 不是礼貌用语，它驱动两条硬判定：Loader 用它算 `activeAxes`/`absentAxes`
+ * （不支持的轴，贡献根本不进注册表），并且 `requiredAxes` 命中不支持的轴时**直接拒载**。
+ * 声明九轴而只接七轴，等于把 `requiredAxes` 这道 fail-closed 门反过来用成了「保证残废激活」：
+ * 一个 mod 把 `executionModes` 写进 requiredAxes 求保护，装完在注册表页看到绿色的「全部轴生效」，
+ * 然后花一天 debug 自己的执行模式为什么不出现。
+ *
+ * 代价是随包内置轴 mod 会因 `executionModes` 掉进 `partial`——那是**如实**：它的执行模式确实
+ * 不经 mod 轴落地（Desktop 直接引用 `@velaros-ai/agent` 的执行模式表），mod 轴这一份没有读者。
+ * 宁可注册表页多一行「未接线轴」，也不要一个说谎的绿灯。
+ */
+const DesktopAgentModAxisSinkNames = {
+  tools: 'tools',
+  toolCategories: 'surface',
+  promptSegments: 'promptSegments',
+  skills: 'skills',
+  spaces: 'surface',
+  subAgentTypes: 'subAgentTypes',
+  hooks: 'loader-seams',
+} as const satisfies Partial<
+  Record<AgentModContributionAxisName, keyof DesktopAgentModSinks | 'loader-seams'>
+>
+
+/** 真有落点的轴（由 {@link DesktopAgentModAxisSinkNames} 的键派生，顺序随协议闭集）。 */
+const DesktopAgentModSupportedAxes: readonly AgentModContributionAxisName[] =
+  AgentModContributionAxisNames.filter((axis) => axis in DesktopAgentModAxisSinkNames)
+
+/**
+ * 宿主还没接线的轴（闭集减去有落点的那批，同样派生、不手写第二份）。
+ *
+ * 这批轴的贡献会被 Loader 判为 `absentAxes` 裁掉，Desktop 再按 mod 记一条
+ * `desktop.mod.axis-unrouted` 诊断——文档承诺的那套「未接线轴」提示由此产出。
+ */
+const DesktopAgentModUnroutedAxes: readonly AgentModContributionAxisName[] =
+  AgentModContributionAxisNames.filter((axis) => !(axis in DesktopAgentModAxisSinkNames))
+
+const DesktopAgentModUnroutedAxisSet: ReadonlySet<AgentModContributionAxisName> = new Set(
+  DesktopAgentModUnroutedAxes
+)
 
 /** Agent 轴 pack 的 provides 令牌（与 `AgentCapability` 同值）。 */
 const DesktopAgentModPackProvidesId = 'velaros.agent'
@@ -86,6 +122,34 @@ function createDesktopAgentModHostProfile(
  * 落点可以**回一批诊断**（如「声明了技能但没给绑定」）：轴的落地细节归各消费面裁，
  * 但用户必须在 mod 注册表页看得见结论——因此诊断沿原路回到 overview，不留在消费面自娱自乐。
  */
+/**
+ * mod 设置分片（`mods.<modId>.*`）的读写端口——`ui.settings` 贡献轴的**下半身**。
+ *
+ * 上半身（声明 → 设置页控件 → 落盘）早就通了，缺的是这一跳：值写下去之后没有任何运行态读者，
+ * 于是「用户能配置但无人消费」——一个面向第三方作者开放的死旋钮。本端口把分片按 mod 交到
+ * 落点手上：读是**每次现取的只读快照**（不缓存，因此不需要额外的 change 事件；用户在设置页
+ * 一改，下一次读到的就是新值），写只开给宿主自己的贡献级开关（见 `$` 保留键约定）。
+ *
+ * 为什么不做成「激活期一次性注入」：mod 的设置随时可能被用户拨动，快照一旦缓存就会与设置页
+ * 分叉，那是把一个只写问题换成一个陈旧读问题。
+ */
+interface DesktopAgentModSettingsPort {
+  /** 某 mod 的设置分片只读快照（现取现用，缺省为空对象）。 */
+  read(modId: string): Readonly<Record<string, unknown>>
+  /**
+   * 分片写（只合并传入的键）。
+   *
+   * **宿主保留键以 `$` 开头**（如 `$contribution.skills.<id>.enabled`）：mod 作者声明的字段
+   * 不允许用这个前缀（`ModUiSettings` 解析器当场拒绝并留诊断），因此两边不会撞键。
+   */
+  patch(modId: string, values: Readonly<Record<string, boolean | string | number>>): void
+}
+
+/** 落点拿得到的宿主端口集合（今天只有设置分片；新增端口一律走这里，别再各自去抓单例）。 */
+interface DesktopAgentModLandingContext {
+  modSettings: DesktopAgentModSettingsPort
+}
+
 interface DesktopAgentModSinks {
   /** 一代完整 Surface；类别、空间、执行模式和上下文源必须一起更新。 */
   surface?(snapshot: AgentModSurfaceSnapshot): void
@@ -96,7 +160,10 @@ interface DesktopAgentModSinks {
   ): readonly AgentModDiagnostic[]
   promptSegments?(segments: readonly PromptSegmentDefinition[]): void
   /** 回本次落地诊断（声明缺绑定 / role 档降级 / 与本地文件技能重名被盖住）。 */
-  skills?(records: readonly ModSkillContributionRecord[]): readonly AgentModDiagnostic[]
+  skills?(
+    records: readonly ModSkillContributionRecord[],
+    context: DesktopAgentModLandingContext
+  ): readonly AgentModDiagnostic[]
   /** 回本次落地诊断（内置类型重名 / 缺 description / 越权字段被剥 / 与本地文件 agent 重名被盖住）。 */
   subAgentTypes?(
     records: readonly ModSubAgentTypeContributionRecord[]
@@ -116,6 +183,13 @@ interface DesktopAgentModPackSummary {
   activeAxes: readonly AgentModContributionAxisName[]
   /** 宿主无落点、被裁剪掉的轴（partial 的原因）。 */
   absentAxes: readonly AgentModContributionAxisName[]
+  /**
+   * 缺席轴里「宿主尚未接线」的那一档（{@link DesktopAgentModUnroutedAxes} ∩ absentAxes）。
+   *
+   * 与 absentAxes 分开报是为了给 mod 作者一句有行动价值的话：不是你写错了轴名，是 Desktop
+   * 还没接这根线，贡献今天不会生效。设置页据此显示「未接线轴」。
+   */
+  unroutedAxes: readonly AgentModContributionAxisName[]
   contributionCount: number
   /** 拒载原因（可读诊断正文）。 */
   reasons: readonly string[]
@@ -194,6 +268,7 @@ class DesktopAgentModRuntime {
   private readonly host: AgentModHostProfile
   private readonly reader: AgentModPackReader
   private readonly hostDiagnostics: AgentModDiagnostic[] = []
+  private readonly landingContext: DesktopAgentModLandingContext
   private sinks: DesktopAgentModSinks = {}
   private assembled = false
   private degradedReason: Nullable<string> = null
@@ -202,14 +277,29 @@ class DesktopAgentModRuntime {
     versions: DesktopAgentModHostVersions
     /** pack 目录读取端口（IO 全注入；缺省实现住 storage 层）。 */
     reader: AgentModPackReader
+    /**
+     * mod 设置分片读写端口（缺省 = 空分片 + 写入丢弃）。
+     *
+     * 缺省实现刻意是**无声空实现**而不是抛错：探针与测试用不到设置也应当能装载，而真实
+     * 装配一定注入 ConfigService 那一份。
+     */
+    modSettings?: DesktopAgentModSettingsPort
     onDiagnostic?: (diagnostic: AgentModDiagnostic) => void
   }) {
     this.host = createDesktopAgentModHostProfile(options.versions)
     this.reader = options.reader
+    this.landingContext = {
+      modSettings: options.modSettings ?? { read: () => ({}), patch: () => undefined },
+    }
     this.loader = new AgentModLoader({
       host: this.host,
       ...(options.onDiagnostic ? { onDiagnostic: options.onDiagnostic } : {}),
     })
+  }
+
+  /** mod 设置分片的只读快照（`ui.settings` 落盘值的运行态读出口）。 */
+  public readModSettings(modId: string): Readonly<Record<string, unknown>> {
+    return this.landingContext.modSettings.read(modId)
   }
 
   /**
@@ -311,6 +401,7 @@ class DesktopAgentModRuntime {
       status: state.status,
       activeAxes: state.activeAxes,
       absentAxes: state.absentAxes,
+      unroutedAxes: state.absentAxes.filter((axis) => DesktopAgentModUnroutedAxisSet.has(axis)),
       contributionCount: state.contributionCount,
       reasons: [],
     }))
@@ -325,6 +416,7 @@ class DesktopAgentModRuntime {
         status: 'rejected',
         activeAxes: [],
         absentAxes: [],
+        unroutedAxes: [],
         contributionCount: 0,
         reasons: rejection.diagnostics.map((diagnostic) => diagnostic.message),
       })
@@ -361,6 +453,7 @@ class DesktopAgentModRuntime {
   private applyProjection(): void {
     const projection = this.projectPackContributions()
     this.hostDiagnostics.length = 0
+    this.recordUnroutedAxisDiagnostics()
     this.applyAxis('spaces', () => this.sinks.surface?.(projection.surface))
     // 逐轴隔离：一个轴的落地失败（如工具名撞上 Desktop 原生工具）只废掉该轴并留诊断，
     // 不牵连其余轴，也不把整次装载拖成失败。
@@ -373,11 +466,35 @@ class DesktopAgentModRuntime {
     )
     this.applyAxis('skills', () => {
       // 落点回的诊断并入 overview：轴接住了不等于每条贡献都落了地，差额必须可见。
-      this.hostDiagnostics.push(...(this.sinks.skills?.(projection.skills) ?? []))
+      this.hostDiagnostics.push(
+        ...(this.sinks.skills?.(projection.skills, this.landingContext) ?? [])
+      )
     })
     this.applyAxis('subAgentTypes', () => {
       this.hostDiagnostics.push(...(this.sinks.subAgentTypes?.(projection.subAgentTypes) ?? []))
     })
+  }
+
+  /**
+   * 按 mod 记「未接线轴」诊断。
+   *
+   * 只挑 {@link DesktopAgentModUnroutedAxes} 那一档：`absentAxes` 里其余成因（将来可能有的
+   * 按信任级/按壳裁剪）不该借用这句话。诊断随每次投影重算，因此停用一个 mod 后它的那几条
+   * 当场消失，不会在注册表页留残影。
+   */
+  private recordUnroutedAxisDiagnostics(): void {
+    for (const state of this.loader.getReport().activated) {
+      for (const axis of state.absentAxes) {
+        if (!DesktopAgentModUnroutedAxisSet.has(axis)) continue
+        this.hostDiagnostics.push({
+          code: 'desktop.mod.axis-unrouted',
+          message: `mod「${state.modId}」贡献了 ${axis} 轴，但 Desktop 还没有把这条轴接进任何运行时消费者：本轴的贡献已被裁剪，今天不会生效。`,
+          path: `contributes.${axis}`,
+          modId: state.modId,
+          origin: state.origin,
+        })
+      }
+    }
   }
 
   private applyAxis(axis: AgentModContributionAxisName, apply: () => void): void {
@@ -403,8 +520,10 @@ export {
 }
 export type {
   DesktopAgentModHostVersions,
+  DesktopAgentModLandingContext,
   DesktopAgentModOverview,
   DesktopAgentModPackSummary,
   DesktopAgentModProjection,
+  DesktopAgentModSettingsPort,
   DesktopAgentModSinks,
 }

@@ -16,14 +16,18 @@ interface DesktopPromptFeatureDefinition {
 const SystemOnly = [Scope.System] as const
 
 /**
- * Desktop 产品提示能力目录。
+ * Desktop 产品提示能力目录（**只含能力**）。
  *
  * Kernel 只接收不透明 feature id；具体标签、类别映射和空间限制由 Desktop
  * 与能力包在组装层共同定义。
+ *
+ * 2026-08-06 拆轴：`plan` 从本目录移出——它是执行模式不是能力，轴在
+ * `ExecutionModeId`（`@velaros-ai/agent/protocol`）。因此本目录的归一
+ * （{@link normalizeDesktopPromptFeatures}「剥除未登记 id」）会顺手把存量会话里
+ * 粘着的 `plan` 从能力轴剥掉——模式那一半已由 `resolveStoredChatSessionFields` 折进模式轴，
+ * 两条路径合起来即完成存量迁移。
  */
 const DesktopPromptFeatureDefinitions: readonly DesktopPromptFeatureDefinition[] = [
-  { id: 'plan', label: 'Plan', categoryIds: [] },
-  { id: 'proposal', label: 'Proposal', categoryIds: [] },
   {
     id: 'office',
     label: 'Office',
@@ -90,7 +94,10 @@ const DesktopPromptFeatureDefinitions: readonly DesktopPromptFeatureDefinition[]
     allowedScopes: SystemOnly,
   },
   { id: 'html-artifact', label: 'HTML Live Preview', categoryIds: [], plugin: true },
-  { id: 'widget', label: 'Widget', categoryIds: ['general'], plugin: true },
+  { id: 'widget', label: 'Widget', categoryIds: ['interaction'], plugin: true },
+  // 「AI 操控编辑器」仍在开发中（输入区开关硬关着），但 id 已经在会话投影两处白名单里流转；
+  // 归一改成「按目录剥除未登记 id」后，不登记它等于把开发中的开关静默剥掉。
+  { id: 'workbench-editor', label: 'Workbench Editor Control', categoryIds: [] },
 ]
 
 const DesktopPromptFeatureById = new Map(
@@ -112,10 +119,20 @@ export const DesktopPluginPromptFeatures = DesktopPromptFeatureDefinitions.filte
   (definition) => definition.plugin
 ).map((definition) => definition.id)
 
+/**
+ * Desktop 侧 prompt-feature 归一：去重 + **剥除不在本目录里的 id**。
+ *
+ * 目录是封闭集（mod 不贡献 feature 轴），因此「不在目录里」只可能来自两种来源：存量会话
+ * 粘着的已退役 id（如 2026-08-05 处决的 `proposal`），或模型可影响的工具结果乱写。两者都
+ * 必须在归一处一刀剥掉——留着会让输入区显示一个点不亮的芯片，或让会话粘性把死 id 一路
+ * 传给内核。剥除是幂等的，用户手动重新开启的合法 feature 不受影响。
+ */
 export function normalizeDesktopPromptFeatures(
   features: readonly ChatPromptFeatureId[] = []
 ): ChatPromptFeatureId[] {
-  return normalizeOpaquePromptFeatures(features)
+  return normalizeOpaquePromptFeatures(features).filter((feature) =>
+    DesktopPromptFeatureById.has(feature)
+  )
 }
 
 export function getDesktopPromptFeatureLabel(feature: ChatPromptFeatureId): string {

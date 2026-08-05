@@ -3,7 +3,7 @@
  *
  * ## 定位
  * 宠物窗输入框发来的消息不再建正式会话：管家自己在主进程里跑一轮
- * SoloExecutionService（scheduled-task 同款 headless 配方），带 pet_* 工具族
+ * SoloExecutionService（unattended surface 同款 headless 配方），带 pet_* 工具族
  * 经 hooks 控制面驱动 app，最终文本经 Pet_ChatReply 推回宠物窗气泡。
  *
  * ## 临时对话窗口（内存管理铁律）
@@ -196,7 +196,7 @@ export class PetButlerService {
     ]
   }
 
-  /** scheduled-task 同款 headless 配置：复用主聊天模型 + 管家专属工具白名单。 */
+  /** unattended surface 同款 headless 配置：复用主聊天模型 + 管家专属工具白名单。 */
   private buildAgentConfig(): AgentRunnerConfig {
     const chatConfig = this.configService.chatConfig
     return {
@@ -208,7 +208,7 @@ export class PetButlerService {
       unattended: true,
       executionIsolationEnabled: false,
       tools: Object.keys(petButlerTools),
-      agentSurfaceId: 'scheduled-task',
+      agentSurfaceId: 'unattended',
     }
   }
 

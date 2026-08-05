@@ -8,9 +8,9 @@ import {
   getToolDetailSummary,
 } from '@velaros-ai/ui/conversation'
 
+// 工具名翻译层已删（2026-08-05：界面直出原始工具名），摘要标题就是 toolName 本身。
 const TestTranslator: ConversationTranslator = {
-  lookupMessage: (_locale, key) =>
-    key === 'tools.toolNames.tooling:read' ? '读取技能' : null,
+  lookupMessage: () => null,
   translate: (_locale, key) => (key === 'common.shortListSeparator' ? '、' : key),
 }
 
@@ -28,7 +28,7 @@ void describe('tool call summaries', () => {
     )
     assert.equal(
       getToolActivitySummary(block, 'zh-CN', undefined, TestTranslator),
-      '读取技能 · html-artifact-output'
+      'tooling:read · html-artifact-output'
     )
     assert.deepEqual(getToolDetailItems(block, undefined, 'zh-CN', TestTranslator), [
       'html-artifact-output',

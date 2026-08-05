@@ -4,6 +4,7 @@ import { ModelSettingsSection } from '../model/ModelSettingsSection'
 import { AppResourcePluginMarketplacePanel } from '../sections/AppResourcePluginMarketplacePanel'
 import { CliConnectorMarketplacePanel } from '../sections/CliConnectorMarketplacePanel'
 import { CustomAgentSettingsPanel } from '../sections/CustomAgentSettingsPanel'
+import { InstalledExtensionsOverviewSection } from '../sections/InstalledExtensionsOverviewSection'
 import { MemorySettingsSection } from '../sections/MemorySettingsSection'
 import { ModsSettingsSection } from '../sections/ModsSettingsSection'
 import { PermissionsSettingsSection } from '../sections/PermissionsSettingsSection'
@@ -51,9 +52,18 @@ export const BuiltinSettingsContributions: readonly SettingsContribution[] = [
     domain: 'memory',
     render: () => <MemorySettingsSection />,
   }),
+  // 「扩展」页 = 总览 + 四类来源各自的详情分区，order 决定页内顺序。
+  // 插件 / CLI / 技能三个旧 tab 因此变成零贡献（路由重定向到这里，见 SettingsTabRouteRedirects）。
+  defineSettingsContribution({
+    id: 'builtin.extensions.overview',
+    domain: 'extensions',
+    order: 10,
+    render: () => <InstalledExtensionsOverviewSection />,
+  }),
   defineSettingsContribution({
     id: 'builtin.skills',
-    domain: 'skills',
+    domain: 'extensions',
+    order: 130,
     render: () => <SkillSettingsPanel />,
   }),
   defineSettingsContribution({
@@ -63,12 +73,14 @@ export const BuiltinSettingsContributions: readonly SettingsContribution[] = [
   }),
   defineSettingsContribution({
     id: 'builtin.plugins',
-    domain: 'plugins',
+    domain: 'extensions',
+    order: 110,
     render: () => <AppResourcePluginMarketplacePanel />,
   }),
   defineSettingsContribution({
     id: 'builtin.connectors',
-    domain: 'connectors',
+    domain: 'extensions',
+    order: 120,
     render: () => <CliConnectorMarketplacePanel />,
   }),
   defineSettingsContribution({

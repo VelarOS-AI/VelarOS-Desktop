@@ -84,26 +84,11 @@ const ClaudeApprovalProfileControl: EngineComposerControlDeclaration = {
   // 可以 follow，缺席就等于「由方言的沙箱档决定」——那正是上一版「界面上没有开关、默认自动批准
   // 落盘」的形态。fail-closed 要求初始态是显式的。
   initial: { kind: 'explicit', value: 'default' },
-  /**
-   * 目标模式开着时这一格**失效**（第四轮 ④）。
-   *
-   * 原因不是实现懒：SDK 的 `permissionMode` 是**一格枚举**，`plan` 与 `dontAsk` 不可能同时成立。
-   * 硬要「组合起来生效」只能在 plan 档里再手动拒掉 `canUseTool`——而 plan 档本来就只读，
-   * 那样做只会把 plan 档合法的 Read/Grep 一起拒掉，得到一个连文件都读不了的方案模式，比现状更坏。
-   * 所以如实声明互斥：界面禁用 + 说明原因，覆盖项整格不发。
-   *
-   * codex 那边**刻意不声明**这一格：它的目标模式只把本轮 `sandboxPolicy` 降到 `readOnly`，
-   * `approvalPolicy` 照常传，审批档仍然生效——同一个标签两家行为不同，就必须分别表态。
-   */
-  inactiveWhen: {
-    when: 'goal-mode',
-    reason: {
-      'zh-CN':
-        '方案模式开着时这一格不生效：Claude Code 的 permissionMode 只有一格，plan 档已经是只读，审批档本轮不发。要用审批档请先关掉方案模式。',
-      'en-US':
-        'Inactive while plan mode is on: Claude Code has a single permissionMode slot, and plan mode is already read-only, so no approval mode is sent this turn. Turn plan mode off to use it.',
-    },
-  },
+  // 这一格曾声明 `inactiveWhen: 'goal-mode'`：目标模式打开时 claude 走 SDK 的 plan 档，
+  // `permissionMode` 只有一格，审批档必然到不了 SDK，所以如实声明互斥、界面禁用。互斥的**前提**
+  // 已随目标模式拆轴消失（claude 侧没有目标模式的等价机制，`composer.goalMode: null`，plan 档
+  // 也没有任何进入路径了）——审批档因此恒定生效。`inactiveWhen` 声明通道本身已随之整体删除
+  // （2026-08-06，零生产者的全链管道；下一个有真互斥的控件要用时再加回来）。
   // 审批档是 Velar 自己的沙箱轴，与所选模型无关：问不到模型目录也照常渲染。
   modelScoped: false,
 }
@@ -138,9 +123,8 @@ const CodexApprovalProfileControl: EngineComposerControlDeclaration = {
     },
   ],
   initial: { kind: 'explicit', value: 'default' },
-  // codex 的目标模式只降沙箱（`sandboxPolicy: readOnly`），`approvalPolicy` 照常传 →
-  // 这一格在目标模式下**仍然生效**，因此不声明失效条件。与 claude 侧的 `inactiveWhen` 成对读。
-  inactiveWhen: null,
+  // codex 的目标模式只映射原生 `thread/goal/set`，沙箱与 `approvalPolicy` 都照常传 →
+  // 这一格永远生效。
   modelScoped: false,
 }
 
@@ -347,22 +331,20 @@ export const CLAUDE_CODE_ENGINE: EngineDescriptor = {
   },
   composer: {
     controls: [ClaudeModelControl, ClaudeReasoningControl, ClaudeApprovalProfileControl],
-    // Claude Code 的原生方案档 = `permissionMode: 'plan'`（只读规划 + ExitPlanMode 协议），
-    // 与 Velar 的目标模式语义最接近的一格；正文（目标）落到 SDK 的 planModeInstructions。
-    //
-    // 文案必须说清两件真事：① 本轮只读；② 这个开关是**粘的**（每轮 `resolvePermissionMode`
-    // 重算，开着就一直是 plan 档）。Velar 自己的方案模式有「批准后下轮自动退出」，引擎侧没有——
-    // 用户批准了方案再说「就按这个改」，claude 会再给一份方案。不写清楚就是又一句反着的承诺。
-    goalMode: {
-      mechanism: 'permission-mode-plan',
-      label: { 'zh-CN': '方案模式（只读）', 'en-US': 'Plan mode (read-only)' },
-      hint: {
-        'zh-CN':
-          'Claude Code 原生 plan 档：本轮只读，只出方案不落盘。开着就一直是只读——要它动手请关掉这个开关再发一次。',
-        'en-US':
-          "Claude Code's native plan mode: this turn is read-only and produces a plan without touching files. It stays read-only while enabled — turn it off and send again to let it apply changes.",
-      },
-    },
+    /**
+     * 目标模式在 Claude Code 上**没有等价机制**，因此整格不提供（2026-08-06 判决）。
+     *
+     * 曾经这一格映射 `permissionMode: 'plan'`，label 也如实写着「方案模式（只读）」——问题不在
+     * 文案，在**概念**：用户在 composer 里看到的是同一个「目标模式」开关，本机引擎打开它 = AI
+     * 咬住目标一路改文件直到达成，claude 打开它 = AI 一个文件都不许改。同一个开关换个引擎行为
+     * 反过来。而「先出方案不落盘」正是 Velar 已判死降的方案模式概念，把它绑在目标模式的名字上
+     * 等于让一个正在废除的概念借另一个概念的壳活着。
+     *
+     * 中立布尔的前提是各家机制语义等价；这里不等价，所以 claude 侧如实声明 `null`（整格隐藏，
+     * 不给一个按了行为相反的开关），codex 侧只留原生 `thread/goal/set`（不降沙箱）。
+     * SDK 侧对应删除：`resolvePermissionMode` 的 plan 分支与 `planModeInstructions`。
+     */
+    goalMode: null,
   },
   sessionHome: '.claude/projects',
 }
@@ -507,8 +489,6 @@ export const CODEX_ENGINE: EngineDescriptor = {
               'Sends no personality this turn; Codex reads its own config (personality in ~/.codex/config.toml).',
           },
         },
-        // 目标模式下 personality 照常传（codex 只降沙箱），因此不声明失效条件。
-        inactiveWhen: null,
         // 逐模型：`model/list` 给 `supportsPersonality`。问不到目录就不知道会跑哪个模型，
         // 此时整格不渲染（fail-closed）——渲染一个引擎可能静默忽略的档正是本批要消灭的形态。
         modelScoped: true,
@@ -516,18 +496,18 @@ export const CODEX_ENGINE: EngineDescriptor = {
     ],
     // Codex 的原生目标面 = `thread/goal/set`（线程级 objective + 预算/状态）。
     //
-    // 文案必须带上「只读」：`thread/goal/set` 本身不阻止写盘，所以「不落地」这层由方言把本轮
-    // `sandboxPolicy` 降到 `readOnly` 来兑现（见 dialects/codexAppServer.ts 的 readOnlySandboxPolicy）。
-    // 声明里只说「让它自己推进到 complete」就是反着的承诺：用户读到「持续推进」，实际拿到的是
-    // 一个连一个字节都写不了的轮次。
+    // 文案曾经带着「只读」，因为方言那时会把本轮 `sandboxPolicy` 降到 `readOnly`。拆轴后沙箱
+    // 降级整条删除（见 dialects/codexAppServer.ts 的判词）：目标模式只表达「把这条消息当线程目标
+    // 交给引擎推进」，写盘边界由审批档/沙箱档自己那根轴决定，与本机引擎的目标模式语义一致。
+    // 也因此这一格必须**不**承诺「不落盘」——`thread/goal/set` 本来就不阻止写盘。
     goalMode: {
       mechanism: 'thread-goal',
-      label: { 'zh-CN': '目标模式（只读）', 'en-US': 'Goal mode (read-only)' },
+      label: { 'zh-CN': '目标模式', 'en-US': 'Goal mode' },
       hint: {
         'zh-CN':
-          '把这条消息当线程目标交给 Codex 原生 goal 面推进（thread/goal/set），同时把本轮沙箱降到只读——先出方案不落盘。要它动手请关掉这个开关再发一次。',
+          '把这条消息当线程目标交给 Codex 原生 goal 面推进（thread/goal/set），它会咬住这个目标继续动手直到达成。写盘边界照常由工具审批档决定，与本开关无关；关掉开关会清除线程目标。',
         'en-US':
-          "Hands this message to Codex's native goal surface (thread/goal/set) as the thread objective and drops this turn's sandbox to read-only — it plans without writing. Turn it off and send again to let it apply changes.",
+          "Hands this message to Codex's native goal surface (thread/goal/set) as the thread objective, so it keeps working toward that goal. Write access is still governed by the tool-approval control, not by this switch; turning it off clears the thread goal.",
       },
     },
   },

@@ -18,7 +18,6 @@ import {
   WorkspaceSpaceKindValues,
 } from '@shared/capabilities/DesktopCapabilityScopes'
 
-import { AgentPermissionPolicy } from '../agent/AgentPermissionPolicy'
 import type { WorkspaceRuntime } from '../bootstrap/RuntimeTypes'
 
 interface DesktopAgentExecutionSource {
@@ -64,13 +63,19 @@ const DesktopAgentConfigSchema = z
     skillArguments: z.string().optional(),
     toolSurfaceProfile: z.string().optional(),
     runProfile: z.string().optional(),
-    permissionConfirmationMode: z.string().optional(),
+    // 安全轴刻意**不在 payload 里**：`permissionConfirmationMode` 曾经是调用方自带字段
+    // （且只校验到「是个字符串」，拼错就静默落 standard-open）。那等于把「要不要弹确认卡」
+    // 的决定权交给被管制方——mod / 外部执行体在自己的 config 里写 never-ask 就能顶掉
+    // 用户在设置页调紧的策略。现在一律从宿主 ConfigService 单源解析；schema 是 strict，
+    // 旧调用方继续传（含已删除的 `grantedPermissions`）会得到 VALIDATION 报错而不是被静默采信。
+    //
+    // `unattended` 保留：它只会**收紧**（无人值守拒绝一切非低风险审批、禁后台命令），
+    // 调用方自认无人值守是诚实声明，没有放宽的口子。
     unattended: z.boolean().optional(),
     agentSurfaceId: z.string().optional(),
     developerContext: z.unknown().optional(),
     sessionLineage: z.unknown().optional(),
     surfaceProfile: z.unknown().optional(),
-    grantedPermissions: z.array(z.string()).optional(),
   })
   .strict()
 
@@ -90,6 +95,13 @@ const DesktopAgentConfigObjectSchema = z.custom<Record<string, unknown>>(
 )
 
 export interface DesktopAgentCapabilityHooks {
+  /**
+   * 权限确认策略的**唯一权威源**：宿主用户设置（`advancedRuntime.permissionConfirmationMode`）。
+   *
+   * 与 {@link ChatExecutionCoordinator} 读的是同一处。缺省不接线时回落 `standard-open`
+   * ——最保守的那一档，不是调用方说了算的那一档。
+   */
+  resolvePermissionConfirmationMode?(): AgentExecutionConfig['permissionConfirmationMode']
   buildConsumeTurnContextNote?(
     sessionId: string,
     space: WorkspaceSpaceKind,
@@ -166,7 +178,6 @@ function createDesktopAgentExecutionScope(
 
 class DesktopAgentCapabilityRuntime implements AgentCapabilityRuntime {
   private readonly log = Log.tag('DesktopAgentCapabilityRuntime')
-  private readonly permissionPolicy = new AgentPermissionPolicy()
 
   public constructor(
     private readonly execution: SoloExecutionService,
@@ -215,8 +226,6 @@ class DesktopAgentCapabilityRuntime implements AgentCapabilityRuntime {
     )
     const {
       surfaceProfile,
-      grantedPermissions: requestedPermissions,
-      permissionConfirmationMode: requestedConfirmation,
       unattended: requestedUnattended,
       agentSurfaceId: requestedSurfaceId,
       ...restConfig
@@ -226,12 +235,9 @@ class DesktopAgentCapabilityRuntime implements AgentCapabilityRuntime {
       ...(surfaceProfile === undefined ? {} : { surfaceProfile: surfaceProfile as never }),
       scope: space,
       agentSurfaceId: (requestedSurfaceId as AgentExecutionConfig['agentSurfaceId']) ?? 'chat',
-      grantedPermissions:
-        (requestedPermissions as AgentExecutionConfig['grantedPermissions'])
-        ?? this.permissionPolicy.resolveGrantedPermissions(),
+      // 安全轴一律宿主解析：调用方（mod / 外部执行体 / 未来第三方 pack）无从参与。
       permissionConfirmationMode:
-        (requestedConfirmation as AgentExecutionConfig['permissionConfirmationMode'])
-        ?? 'standard-open',
+        this.hooks?.resolvePermissionConfirmationMode?.() ?? 'standard-open',
       unattended: requestedUnattended ?? false,
       ...(consumeTurnContextNote === undefined
         ? {}

@@ -4,6 +4,7 @@
  * 依赖聊天组合器组件和草稿队列提交钩子。
  */
 import type {
+  AppLocale,
   ChatPromptFeatureId,
   ChatSuggestionItem,
   TurnContextDelta,
@@ -11,12 +12,17 @@ import type {
 import { isPresent, optionalWhen, toOptional } from '@velaros-ai/core'
 import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
 import type {
-  ChatInputCommentMentions,
   ChatInputManualTestPromptOption,
+  ChatInputMentionables,
   ChatInputSkillDetailHandler,
 } from '@velaros-ai/ui/conversation/composer'
 
+import {
+  isComposerMentionSourceId,
+  readComposerMentionSource,
+} from '@features/chat/composer/composerMentionSourceRegistry'
 import type { ChatRuntimeState } from '@hooks/chat/runtime/models/chatTypes'
+import { translateMessage } from '@/i18n'
 import {
   projectPromptFeaturesForConversationUi,
   projectTurnContextDeltasForConversationUi,
@@ -37,6 +43,7 @@ export interface ChatComposerCapabilities {
   skills: boolean
   manualTests: boolean
   goalMode: boolean
+  planMode: boolean
   /**
    * 以下三格是 **Velar 执行链专属**的控件：运行档（上下文治理）、思考深度（Velar 的
    * `reasoningLevel`）、纯聊天模式。外部 agent 引擎自管上下文与推理，一个都不读——
@@ -74,6 +81,7 @@ export const FullChatComposerCapabilities: ChatComposerCapabilities = {
   skills: true,
   manualTests: true,
   goalMode: true,
+  planMode: true,
   runProfile: true,
   thinkingDepth: true,
   pureChat: true,
@@ -125,6 +133,8 @@ export type ChatComposerExecutorProjection =
 
 export interface BuildChatPageComposerControlArgs {
   capabilities?: ChatComposerCapabilities
+  /** 界面语言：`@` 可引用项的表头/移除文案按来源声明的 key 就地翻译。 */
+  locale: AppLocale
   lockedPromptFeatures?: ChatPromptFeatureId[]
   manualTestPrompts?: ChatInputManualTestPromptOption[]
   followUpSuggestions?: ChatSuggestionItem[]
@@ -192,6 +202,7 @@ function resolveChatPageComposerRunActive({
 
 export function buildChatPageComposerControl({
   capabilities = FullChatComposerCapabilities,
+  locale,
   lockedPromptFeatures,
   manualTestPrompts,
   followUpSuggestions,
@@ -212,17 +223,26 @@ export function buildChatPageComposerControl({
   const engineComposer = executor.kind === 'engine' ? executor.surface : undefined
   const engineGateClosedNotice =
     executor.kind === 'engine' ? toOptional(executor.gateClosedNotice) : undefined
-  const gameSelectionDeltas =
-    turnContextDeltas?.filter((delta) => delta.sourceId === 'game.selection') ?? []
-  const gameSelectionMentions: ChatInputCommentMentions | undefined =
-    gameSelectionDeltas.length > 0
+  // `@` 可引用项：壳只认注册表里的**来源声明**，不认识任何具体 sourceId（game 是可拆 mod）。
+  const mentionDeltas =
+    turnContextDeltas?.filter((delta) => isComposerMentionSourceId(delta.sourceId)) ?? []
+  const mentionSource = readComposerMentionSource(mentionDeltas[0]?.sourceId ?? '')
+  const mentionables: ChatInputMentionables | undefined =
+    mentionDeltas.length > 0
       ? {
-          available: gameSelectionDeltas.map((delta) => ({
+          available: mentionDeltas.map((delta) => ({
             id: delta.id,
             label: delta.label,
             body: delta.summaryText,
           })),
-          selectedIds: gameSelectionDeltas.map((delta) => delta.id),
+          selectedIds: mentionDeltas.map((delta) => delta.id),
+          // 表头/移除文案由来源声明；缺席时 ChatInput 回落通用文案。
+          header: mentionSource
+            ? translateMessage(locale, mentionSource.headerKey)
+            : undefined,
+          deleteLabel: mentionSource
+            ? translateMessage(locale, mentionSource.removeLabelKey)
+            : undefined,
           onToggleSelected: (id, selected) => {
             if (!selected) wiring.composerDraft.dismissTurnContextDelta(id)
           },
@@ -287,6 +307,11 @@ export function buildChatPageComposerControl({
         // 组件库回落包内文案的那一格此时开关本身也关着（能力位 fail-closed）。
         goalModeCopy: toOptional(engineComposer?.goalModeCopy),
         onGoalModeChange: optionalWhen(capabilities.goalMode, wiring.composerDraft.setGoalMode),
+        // 计划模式与目标模式同轴：2026-08-06 拆轴前它经 `promptFeatures` 数组进出，
+        // 于是输入区得同时读「能力数组」和「执行控件」才知道当前模式，两条链的启用条件也不同
+        // （`canTogglePlanFeature` 曾挂在 `onPromptFeaturesChange` 上）。
+        planMode: draft.planMode,
+        onPlanModeChange: optionalWhen(capabilities.planMode, wiring.composerDraft.setPlanMode),
       },
       runProfile: optionalWhen(capabilities.runProfile, {
         value: draft.runProfile,
@@ -324,12 +349,13 @@ export function buildChatPageComposerControl({
           : undefined,
         resourceAvailabilityResolved: promptFeatureAvailability?.resourceAvailabilityResolved,
         localWhisperAvailable: promptFeatureAvailability?.localWhisperAvailable,
+        // 走 mention 面的来源不重复出现在 chips 面。
         turnContextDeltas: turnContextDeltas
           ? projectTurnContextDeltasForConversationUi(
-              turnContextDeltas.filter((delta) => delta.sourceId !== 'game.selection')
+              turnContextDeltas.filter((delta) => !isComposerMentionSourceId(delta.sourceId))
             )
           : undefined,
-        commentMentions: gameSelectionMentions,
+        mentionables,
         onDismissTurnContextDelta: wiring.composerDraft.dismissTurnContextDelta,
         lockedPromptFeatures: projectPromptFeaturesForConversationUi(lockedPromptFeatures ?? []),
         promptFeatures: projectPromptFeaturesForConversationUi(draft.promptFeatures),

@@ -57,7 +57,6 @@ import type {
   ExecutionResolveConfirmationRequest,
   SkillListRequest,
   SkillSetEnabledRequest,
-  ToolOverview,
 } from '@velaros-ai/agent/protocol'
 import type {
   BrowserSaveRecipeStepRequest,
@@ -67,6 +66,7 @@ import type {
   BrowserPageNavigationResult,
   BrowserPagePreviewStreamEvent,
   BrowserPageWindowState,
+  BrowserRecipeDryRunSummary,
   BrowserRecipeSkeletonPreview,
   BrowserScreenshotArtifact,
   BrowserUserScriptMutationResult,
@@ -203,6 +203,7 @@ import type {
   DesktopSessionRequest,
   DesktopSkillSummary,
   DesktopSpaceOverview,
+  DesktopToolOverview,
   DesktopUpdateChannel,
   DesktopUpdatePolicy,
   FlaggedTaskChangedEvent,
@@ -211,6 +212,7 @@ import type {
   GeneratedScheduleRule,
   GenerateScheduleRuleInput,
   MemoryDerivedIndexRebuildSummary,
+  MemorySessionExclusionSummary,
   MemoryStoreOverview,
   MicrophonePermissionStatus,
   ModCapabilityInvocationRequest,
@@ -245,6 +247,8 @@ import type {
   SystemNotificationPermissionStatus,
   SystemPathActionRequest,
   SystemRelaunchAppRequest,
+  SystemRevokeModPermissionRequest,
+  SystemRevokeModPermissionResult,
   SystemRollbackModRequest,
   SystemSessionBackgroundTasksTerminateRequest,
   SystemSessionBackgroundTasksTerminateResult,
@@ -878,19 +882,22 @@ export type IpcRequestContracts = {
     Result<KnowledgeWorkspaceSyncResult>
   >
 
-  [IpcChannel.MemoryTree_GetDiagnostics]: IpcRequestContract<
+  [IpcChannel.Memory_GetStoreOverview]: IpcRequestContract<void, Result<MemoryStoreOverview>>
+  [IpcChannel.Memory_GetTreeDiagnostics]: IpcRequestContract<
     void,
     Result<MemoryTreeDiagnosticsSnapshot>
   >
-  [IpcChannel.MemoryTree_RunDreamNow]: IpcRequestContract<void, Result<MemoryTreeDreamRunSummary>>
-
-  [IpcChannel.MemoryStore_GetOverview]: IpcRequestContract<void, Result<MemoryStoreOverview>>
-  [IpcChannel.MemoryStore_RebuildDerivedIndexes]: IpcRequestContract<
+  [IpcChannel.Memory_ConsolidateNow]: IpcRequestContract<void, Result<MemoryTreeDreamRunSummary>>
+  [IpcChannel.Memory_RebuildDerivedIndexes]: IpcRequestContract<
     void,
     Result<readonly MemoryDerivedIndexRebuildSummary[]>
   >
+  [IpcChannel.Memory_ExcludeSession]: IpcRequestContract<
+    [sessionId: string],
+    Result<MemorySessionExclusionSummary>
+  >
 
-  [IpcChannel.Tool_GetOverview]: IpcRequestContract<void, Result<ToolOverview>>
+  [IpcChannel.Tool_GetOverview]: IpcRequestContract<void, Result<DesktopToolOverview>>
 
   [IpcChannel.Model_ListProviderModels]: IpcRequestContract<
     ListProviderModelsRequest,
@@ -944,6 +951,10 @@ export type IpcRequestContracts = {
     SystemRollbackModRequest,
     Result<SystemInstallModResult>
   >
+  [IpcChannel.System_RevokeModPermission]: IpcRequestContract<
+    SystemRevokeModPermissionRequest,
+    Result<SystemRevokeModPermissionResult>
+  >
   [IpcChannel.System_InvokeModCapability]: IpcRequestContract<
     ModCapabilityInvocationRequest,
     Result<ModCapabilityInvocationResult>
@@ -987,6 +998,10 @@ export type IpcRequestContracts = {
   [IpcChannel.Browser_GetRecipeSkeletonPreview]: IpcRequestContract<
     DesktopBrowserRecipeSkeletonPreviewRequest,
     Result<BrowserRecipeSkeletonPreview>
+  >
+  [IpcChannel.Browser_DryRunRecipe]: IpcRequestContract<
+    DesktopBrowserRecipeSkeletonPreviewRequest,
+    Result<BrowserRecipeDryRunSummary>
   >
   [IpcChannel.Browser_SaveRecipeStepFromSelection]: IpcRequestContract<
     BrowserSaveRecipeStepRequest,

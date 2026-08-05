@@ -3,9 +3,13 @@ import type { ConversationBlockHooks } from '@velaros-ai/ui/conversation'
 import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatMessageActionViewModel } from '@hooks/chat/messages/useChatMessageActionViewModel'
 
-/** 思考块自动翻译开关（AppConfigProvider 配置）注入 hook；包内 ThinkingBlock 经端口读取。 */
+/**
+ * 思考块自动翻译开关注入 hook；包内 ThinkingBlock 经端口读取。
+ *
+ * 权威 = 辅助任务表那一格 `enabled`（与设置页那颗开关、与主进程解析辅助模型时读的是同一处）。
+ */
 function useAutoTranslateThinkingEnabled(): boolean {
-  return useAppConfig().modelProvider.thinking.autoTranslateThinking
+  return useAppConfig().modelProvider.auxiliaryModels.thinkingTranslation.enabled
 }
 
 /**

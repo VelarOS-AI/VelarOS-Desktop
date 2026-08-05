@@ -14,8 +14,11 @@ import { AppError } from '@velaros-ai/core/error'
 
 import type { ChatPayloadStore } from './PayloadStore'
 
-/** 适配器只需 load/save，不依赖 PayloadStore 的 sync 路径。 */
-type ChatPayloadStoreLike = Pick<ChatPayloadStore, 'loadSessionPayloads' | 'saveSessionPayloads'>
+/** 适配器只需只读 load 与队列内的 mutate，不依赖 PayloadStore 的 sync 路径。 */
+type ChatPayloadStoreLike = Pick<
+  ChatPayloadStore,
+  'loadSessionPayloads' | 'mutateSessionPayloads'
+>
 
 /**
  * 用户长文 blob 借用 toolResults 表落盘时的合成 toolName。
@@ -125,55 +128,52 @@ class ChatContextPayloadStoreAdapter implements ContextPayloadStore {
     })
 
     for (const [sessionId, indices] of indicesBySessionId) {
-      const snapshot = await this.payloadStore.loadSessionPayloads(sessionId)
-      let toolResults = snapshot.toolResults
-      let hasChanges = false
+      // 读改写整体进串行队列：队列外读快照 → 合并 → 写回，会用**旧键集**跑 GC，把这期间
+      // 别的路径刚落盘的 blob 当孤儿删掉（审计 U8）。
+      await this.payloadStore.mutateSessionPayloads(sessionId, (snapshot) => {
+        let toolResults = snapshot.toolResults
+        let hasChanges = false
 
-      for (const index of indices) {
-        const record = records[index]
-        if (!record) continue
+        for (const index of indices) {
+          const record = records[index]
+          if (!record) continue
 
-        const workingSnapshot: ChatSessionPayloadSnapshot = {
-          ...snapshot,
-          sessionId,
-          toolResults,
+          const workingSnapshot: ChatSessionPayloadSnapshot = {
+            ...snapshot,
+            sessionId,
+            toolResults,
+          }
+          const existing = this.findStoredPayloadByHash(workingSnapshot, record.hash)
+
+          if (existing) {
+            results[index] = this.toContextPayloadRecord(workingSnapshot.sessionId, existing)
+            continue
+          }
+
+          const payloadRef =
+            record.payloadRef || createContextPayloadRef(record.sessionId, record.hash)
+
+          if (!hasChanges) {
+            toolResults = { ...snapshot.toolResults }
+            hasChanges = true
+          }
+
+          toolResults[payloadRef] = {
+            serializedResult: record.serializedResult,
+            displayResult: record.serializedResult,
+            toolCallId: record.toolCallId,
+            toolName: record.toolName,
+            payloadRef,
+            hash: record.hash,
+          }
+          results[index] = {
+            ...record,
+            payloadRef,
+          }
         }
-        const existing = this.findStoredPayloadByHash(workingSnapshot, record.hash)
 
-        if (existing) {
-          results[index] = this.toContextPayloadRecord(workingSnapshot.sessionId, existing)
-          continue
-        }
-
-        const payloadRef =
-          record.payloadRef || createContextPayloadRef(record.sessionId, record.hash)
-
-        if (!hasChanges) {
-          toolResults = { ...snapshot.toolResults }
-          hasChanges = true
-        }
-
-        toolResults[payloadRef] = {
-          serializedResult: record.serializedResult,
-          displayResult: record.serializedResult,
-          toolCallId: record.toolCallId,
-          toolName: record.toolName,
-          payloadRef,
-          hash: record.hash,
-        }
-        results[index] = {
-          ...record,
-          payloadRef,
-        }
-      }
-
-      if (hasChanges) {
-        await this.payloadStore.saveSessionPayloads({
-          ...snapshot,
-          sessionId,
-          toolResults,
-        })
-      }
+        return hasChanges ? { ...snapshot, sessionId, toolResults } : null
+      })
     }
 
     return results.map((record) => {
@@ -266,57 +266,52 @@ class ChatContextPayloadStoreAdapter implements ContextPayloadStore {
     })
 
     for (const [sessionId, indices] of indicesBySessionId) {
-      const snapshot = await this.payloadStore.loadSessionPayloads(sessionId)
-      let userMessages = snapshot.userMessages
-      let toolResults = snapshot.toolResults
-      let hasChanges = false
+      // 同 putMany：读改写必须整体在队列内（审计 U8）。
+      await this.payloadStore.mutateSessionPayloads(sessionId, (snapshot) => {
+        let userMessages = snapshot.userMessages
+        let toolResults = snapshot.toolResults
+        let hasChanges = false
 
-      for (const index of indices) {
-        const record = records[index]
-        if (!record) continue
+        for (const index of indices) {
+          const record = records[index]
+          if (!record) continue
 
-        const workingSnapshot: ChatSessionPayloadSnapshot = {
-          ...snapshot,
-          sessionId,
-          userMessages,
-          toolResults,
-        }
-        const existing = this.findUserTextInSnapshot(workingSnapshot, sessionId, record.hash)
-        if (existing) {
-          results[index] = existing
-          continue
+          const workingSnapshot: ChatSessionPayloadSnapshot = {
+            ...snapshot,
+            sessionId,
+            userMessages,
+            toolResults,
+          }
+          const existing = this.findUserTextInSnapshot(workingSnapshot, sessionId, record.hash)
+          if (existing) {
+            results[index] = existing
+            continue
+          }
+
+          if (!hasChanges) {
+            userMessages = { ...snapshot.userMessages }
+            toolResults = { ...snapshot.toolResults }
+            hasChanges = true
+          }
+
+          userMessages[record.payloadRef] = {
+            role: 'user',
+            textBlocks: [record.text],
+            toolCalls: [],
+          }
+          toolResults[record.payloadRef] = {
+            serializedResult: record.text,
+            displayResult: record.text,
+            toolCallId: record.messageKey,
+            toolName: ContextUserTextToolName,
+            payloadRef: record.payloadRef,
+            hash: record.hash,
+          }
+          results[index] = record
         }
 
-        if (!hasChanges) {
-          userMessages = { ...snapshot.userMessages }
-          toolResults = { ...snapshot.toolResults }
-          hasChanges = true
-        }
-
-        userMessages[record.payloadRef] = {
-          role: 'user',
-          textBlocks: [record.text],
-          toolCalls: [],
-        }
-        toolResults[record.payloadRef] = {
-          serializedResult: record.text,
-          displayResult: record.text,
-          toolCallId: record.messageKey,
-          toolName: ContextUserTextToolName,
-          payloadRef: record.payloadRef,
-          hash: record.hash,
-        }
-        results[index] = record
-      }
-
-      if (hasChanges) {
-        await this.payloadStore.saveSessionPayloads({
-          ...snapshot,
-          sessionId,
-          userMessages,
-          toolResults,
-        })
-      }
+        return hasChanges ? { ...snapshot, sessionId, userMessages, toolResults } : null
+      })
     }
 
     return results.map((record) => {

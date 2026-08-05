@@ -97,7 +97,6 @@ import {
   type ChatTranslateThinkingRequest,
   type DesktopSessionRequest,
   type TurnContextPeekSnapshot,
-  type VelarHookListSessionsCommand,
   type VelarHookListSessionsData,
 } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
@@ -251,7 +250,7 @@ interface ChatServiceOptions {
   /** 推荐只读记忆源：renderer 不得直接读取 Claim。 */
   memorySuggestionSource?: ChatSuggestionMemorySource
   /** 阶段 B 会话账本影子镜像（纯观察者）：保存快照旁路投影成账本 entry，失败只 Log。 */
-  chatLedgerMirror?: Pick<ChatLedgerMirror, 'mirrorSnapshot' | 'flush' | 'close'>
+  chatLedgerMirror?: Pick<ChatLedgerMirror, 'mirrorSnapshot' | 'flush' | 'close' | 'closeSession'>
   /** 阶段 C 会话账本读路径装配器（读时保险）：加载时读账本对比现存快照，drift 自动回落 + 记账。 */
   sessionLedgerReadAssembler?: Pick<SessionLedgerReadAssembler, 'verifyRead' | 'telemetrySnapshot'>
 }
@@ -293,6 +292,8 @@ class ChatService {
   >
   private readonly engineExecutionCoordinator: EngineExecutionCoordinator
   private readonly engineStartupCleanup: Promise<void>
+  /** 启动期孤儿旁分区清理（best-effort，失败只记账）；退出前的 flush 会一并等它。 */
+  private readonly sidePartitionStartupPurge: Promise<void>
   private readonly memoryEvidenceBridge: Nullable<
     Pick<
       MemoryEvidenceBridge,
@@ -300,7 +301,7 @@ class ChatService {
     >
   >
   private readonly chatLedgerMirror: Nullable<
-    Pick<ChatLedgerMirror, 'mirrorSnapshot' | 'flush' | 'close'>
+    Pick<ChatLedgerMirror, 'mirrorSnapshot' | 'flush' | 'close' | 'closeSession'>
   >
   private readonly sessionLedgerReadAssembler: Nullable<
     Pick<SessionLedgerReadAssembler, 'verifyRead' | 'telemetrySnapshot'>
@@ -366,6 +367,14 @@ class ChatService {
     this.memoryEvidenceBridge = toNullable(options.memoryEvidenceBridge)
     this.chatLedgerMirror = toNullable(options.chatLedgerMirror)
     this.sessionLedgerReadAssembler = toNullable(options.sessionLedgerReadAssembler)
+    // 孤儿旁分区收敛：影子双跑阶段只接了写没接删，存量盘上必有已删会话的全量转录与 prompt
+    // 全文。跑在构造期（IPC 尚未注册、镜像还没惰性开档），不与任何在途写者抢同一批文件。
+    this.sidePartitionStartupPurge = this.sessionStateStore
+      .purgeOrphanSidePartitions()
+      .then(() => undefined)
+      .catch((error: unknown) => {
+        this.log.error('孤儿旁分区清理失败', AppError.from(error))
+      })
     this.kernelSessionBridge =
       options.kernelSessionBridge ??
       new ChatKernelSessionBridge<BrowserWindow>({
@@ -772,18 +781,14 @@ class ChatService {
     return this.hookInspection.resolveHookSessionSpace(rawSessionId)
   }
 
-  /** 解析 hook 目标会话的 surface 与项目根（委托 hook 检视域）。 */
-  public resolveHookSessionSurface(
-    rawSessionId: string
-  ): Promise<{ surface: HookSessionSurface; projectRoot: Nullable<string> }> {
+  /** 解析 hook 目标会话的 surface（委托 hook 检视域）。 */
+  public resolveHookSessionSurface(rawSessionId: string): Promise<{ surface: HookSessionSurface }> {
     return this.hookInspection.resolveHookSessionSurface(rawSessionId)
   }
 
-  /** 列出 folder 及成员，并按普通聊天/Workbench 项目过滤，供 hook 发现真实成员会话 id。 */
-  public handleListHookSessions(
-    query: Pick<VelarHookListSessionsCommand, 'surface' | 'projectRoot'> = {}
-  ): Promise<VelarHookListSessionsData> {
-    return this.hookInspection.handleListHookSessions(query)
+  /** 列出 folder 及成员，供 hook 发现真实成员会话 id。 */
+  public handleListHookSessions(): Promise<VelarHookListSessionsData> {
+    return this.hookInspection.handleListHookSessions()
   }
 
   /**
@@ -1023,6 +1028,8 @@ class ChatService {
    * 正常关窗路径已走 sendSync；此方法等待 ChatService 已启动的异步写入。
    */
   public async flushPendingWrites(): Promise<void> {
+    // 启动期清理若还在飞，先等它落定：否则退出时 rm 与进程收尾抢同一批文件，留下半清状态。
+    await this.sidePartitionStartupPurge
     let firstError: unknown = null
     while (this.pendingWrites.size > 0) {
       const results = await Promise.allSettled([...this.pendingWrites])
@@ -1077,9 +1084,13 @@ class ChatService {
   /** 删除单个成员 session 的聊天磁盘状态。 */
   public handleDeleteSessionState(payload: DesktopSessionRequest): Promise<void> {
     this.hookInspection.noteSessionDeleted(payload.sessionId)
-    const write = this.sessionStateStore.deleteSession(payload.sessionId).then(() => {
+    const write = (async () => {
+      // 顺序铁律：先关影子账本的 append 句柄，再删盘。反过来的话这一刀删掉的文件会被
+      // 仍然开着的 fd 在下一次 append 时复活——「删除会话」删了个寂寞。
+      await this.chatLedgerMirror?.closeSession(payload.sessionId)
+      await this.sessionStateStore.deleteSession(payload.sessionId)
       this.memoryEvidenceBridge?.markSessionSourceDeleted(payload.sessionId)
-    })
+    })()
     return this.trackPendingWrite(write)
   }
 
@@ -1116,8 +1127,7 @@ class ChatService {
 
   /**
    * 阶段 C 读时保险：对一次「现存快照读」做账本读对照（fire-and-forget，**绝不阻塞、绝不改动 serve 的
-   * 负载**）。verify 档只把 drift 记进遥测恒 serve 快照；authoritative 一致时把账本声明为权威源（渲染负载
-   * 切换属后续工作，本阶段 renderer 一行不动）；任何 drift / 异常由装配器内部自动回落快照 + Log.error。
+   * 负载**）。权威恒是快照：一致时只把 drift 记进遥测；任何 drift / 异常由装配器内部自动回落快照 + Log.error。
    */
   private scheduleLedgerReadVerification(entry: ChatSessionStateDiskEntry): void {
     const assembler = this.sessionLedgerReadAssembler

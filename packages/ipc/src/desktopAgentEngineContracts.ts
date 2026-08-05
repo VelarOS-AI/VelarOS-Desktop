@@ -137,21 +137,6 @@ export type AgentEngineComposerRuntimeDomainInitialValue = Extract<
   { kind: 'engine-default' }
 >
 
-/** 失效条件闭集；与 main 的 `EngineComposerControlInactiveCondition` 同批修改。 */
-export type AgentEngineComposerControlInactiveCondition = 'goal-mode'
-
-/**
- * 这一格在什么条件下**失效**（引擎本轮压根不读它）。
- *
- * 判决（第四轮 ④）：claude 的 `permissionMode` 一格同时承载目标模式与审批档，goalMode 为真时
- * 审批档必然到不了 SDK；codex 的目标模式只降沙箱、审批档照常生效。同一标签两家行为不同，因此
- * 互斥关系由**引擎声明**，渲染层机械渲染成禁用 + 原因，不许在渲染层写 `if (engineId === …)`。
- */
-export interface AgentEngineComposerControlInactiveDeclaration {
-  when: AgentEngineComposerControlInactiveCondition
-  reason: AgentEngineLocalizedText
-}
-
 interface AgentEngineComposerControlBase {
   id: AgentEngineComposerControlId
   label: AgentEngineLocalizedText
@@ -193,8 +178,6 @@ export interface AgentEngineComposerChoiceControl extends AgentEngineComposerCon
   options: readonly AgentEngineComposerControlOption[]
   /** 初始态（必填，见 {@link AgentEngineComposerControlInitialValue}）。 */
   initial: AgentEngineComposerControlInitialValue
-  /** 什么时候失效（必填，`null` = 一直有效；新增闭集控件必须当场表态）。 */
-  inactiveWhen: Nullable<AgentEngineComposerControlInactiveDeclaration>
   /**
    * 这一格是否逐模型（与 main 的 `EngineComposerChoiceControl.modelScoped` 同批修改）。
    *
@@ -210,15 +193,16 @@ export type AgentEngineComposerControlDeclaration =
   | AgentEngineComposerChoiceControl
 
 /** 目标模式的原生机制标签；与 main 的 `EngineGoalModeMechanism` 同批修改。 */
-export type AgentEngineGoalModeMechanism = 'permission-mode-plan' | 'thread-goal'
+export type AgentEngineGoalModeMechanism = 'thread-goal'
 
 export interface AgentEngineGoalModeDeclaration {
   mechanism: AgentEngineGoalModeMechanism
   /**
-   * 开关在输入区显示的名字与说明，**描述引擎真跑的那件事**（两家本轮都是只读）。
+   * 开关在输入区显示的名字与说明，**描述引擎真跑的那件事**。
    *
-   * 渲染层必须渲染这两格：上一版声明到了 renderer 就被丢掉，输入区显示 Velar 的「目标模式：
-   * 模型会持续推进，直到目标完成」——与引擎实际收到的「本轮只读」语义正好相反。
+   * 渲染层必须渲染这两格：上一版声明到了 renderer 就被丢掉，输入区显示 Velar 自己那句「目标
+   * 模式：模型会持续推进，直到目标完成」，与引擎实际跑的不是一回事。别把「只读」写进这两格——
+   * 只读属于沙箱轴，与目标模式已拆开。
    */
   label: AgentEngineLocalizedText
   hint: AgentEngineLocalizedText

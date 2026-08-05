@@ -1,5 +1,7 @@
 import {
   getSpaceDescriptor,
+  type SpaceDescriptor,
+  spaceRegistry,
   type SpaceRuntimeGate,
 } from './DesktopCapabilityScopeDescriptors'
 import type { WorkspaceSpaceKind } from './DesktopCapabilityScopes'
@@ -113,4 +115,59 @@ export function resolveSpaceRuntimeAvailability(
       ? probes.isAgentModActive(gate.modId)
       : probes.isAdvancedRuntimeFlagEnabled(gate.flag)
   return open ? openVerdict : { space, available: false, ...describeClosedGate(gate) }
+}
+
+/**
+ * 门关着时的**窄裁决**：挡着没有、被哪道门挡、去界面哪一页开。
+ *
+ * 列表项/卡片这类消费者只需要这三格：它们要画一枚徽标 + 一句指路，扛整份
+ * {@link SpaceRuntimeAvailability}（含 headless 命令与人读长句）会让值比较的等价判定跟着变宽，
+ * 而那正是低频切片赖以隔离高频重渲染的东西。
+ */
+export interface ClosedSpaceRuntimeGate {
+  space: WorkspaceSpaceKind
+  reasonCode: SpaceRuntimeGateReasonCode
+  /** 界面补救路径；出厂不可达时为 null（那时只有 headless 命令一条路，界面不指死路）。 */
+  settingsPath: Nullable<string>
+}
+
+/** 门开着（或本就无门）时返回 null；关着时给窄裁决。判据仍是 {@link resolveSpaceRuntimeAvailability}。 */
+export function resolveClosedSpaceRuntimeGate(
+  space: WorkspaceSpaceKind,
+  probes: SpaceRuntimeGateProbes
+): Nullable<ClosedSpaceRuntimeGate> {
+  const availability = resolveSpaceRuntimeAvailability(space, probes)
+  if (availability.available || !availability.reasonCode) return null
+
+  return {
+    space,
+    reasonCode: availability.reasonCode,
+    settingsPath: availability.remedy?.settingsPath ?? null,
+  }
+}
+
+/**
+ * 此刻能被用户**新建**的空间——产品入口（启动页、「添加工作区」菜单）的唯一取数口。
+ *
+ * 判据是两条声明的合取，不是一条：`availability` 答「默认出不出现在入口」（静态档），
+ * `runtimeGate` 答「此刻它到底跑不跑得起来」（动态态）。四种组合都要有定论：
+ *  - `default` 且无门 → 恒列（system / project / browser）；
+ *  - `default` 但门关着 → 不列：一个建出来就跑不了的入口比没有入口更坏；
+ *  - `gated` 且门开着 → 列（「启用才可见」）；
+ *  - `gated` 且**没写门** → 不列：声明说它不默认出现，却没有任何开关能打开它，那是注册错误，
+ *    此处按声明取信而不是替它猜一个门。
+ *
+ * **入口 ≠ 数据面**：本函数只答「能不能新建」。已存在会话的可见性一律走 {@link spaceRegistry.list}
+ * 全集——启用门是可用性门，关门只该拒绝「跑」，不该让存量 folder 从界面上蒸发。
+ */
+export function listEnterableSpaces(
+  probes: SpaceRuntimeGateProbes
+): readonly SpaceDescriptor[] {
+  return spaceRegistry
+    .list()
+    .filter(
+      (descriptor) =>
+        (descriptor.availability === 'default' || !!descriptor.runtimeGate) &&
+        resolveSpaceRuntimeAvailability(descriptor.id, probes).available
+    )
 }

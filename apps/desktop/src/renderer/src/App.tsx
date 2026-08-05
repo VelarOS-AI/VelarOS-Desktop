@@ -50,8 +50,9 @@ import { ProjectWorkspaceSetupPlaceholder } from './features/chat/surfaces/Proje
 import { DynamicGuideHost, TourHost } from './features/onboarding'
 import { useLayout } from './hooks/app/navigation/useLayout'
 import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValues'
-import { useAppConfig,useRendererPreferences } from './hooks/app/provider/AppConfigProvider'
+import { useRendererPreferences } from './hooks/app/provider/AppConfigProvider'
 import { ChatProvider, useChatAppShell } from './hooks/chat/runtime/hooks/useChat'
+import { useEnterableWorkspaceSpaces } from './hooks/workspace/useSpaceRuntimeGates'
 import {
   dispatchOnboardingProjectBound,
   type OnboardingProjectSource,
@@ -102,8 +103,12 @@ function MainApp(): ReactElement {
   const { sidebarCollapsed, toggleSidebar } = useLayout()
   const [chatDebugPanelOpen, setChatDebugPanelOpenState] = useState(false)
   const { debugFeaturesEnabled } = useRendererPreferences()
-  const { advancedRuntime } = useAppConfig()
-  const agentEnginesEnabled = advancedRuntime.config.agentEnginesEnabled
+  // 「此刻能新建哪些空间」的唯一来源：注册表暴露档 + descriptor.runtimeGate 探针。
+  // 外壳因此不再内联读任何一个运行开关，也不认识 engine / game 这些具体空间。
+  const enterableSpaces = useEnterableWorkspaceSpaces()
+  const canCreateEngineWorkspace = enterableSpaces.some((space) =>
+    hasWorkspaceSpaceToolScope(space, 'engine')
+  )
   const [engineSetupOpen, setEngineSetupOpen] = useState(false)
   const [browserLayoutActive, setBrowserLayoutActive] = useState(false)
   const [browserStartPageActive, setBrowserStartPageActive] = useState(false)
@@ -185,6 +190,10 @@ function MainApp(): ReactElement {
   }, [])
   const launchWorkspace = useCallback(
     async (space: WorkspaceSpaceKind): Promise<void> => {
+      // 门是可用性门：能不能**新建**按注册表现问一次。启动页给的选项已经过同一道筛，
+      // 这里复查一遍是为了拦住引导/深链这类不经过列表的入口，而不是替它们猜一个回落空间。
+      if (!enterableSpaces.includes(space))
+        throw new AppError('UNAVAILABLE', '该工作区当前未启用，请先在设置里开启后再创建。')
       if (hasWorkspaceSpaceToolScope(space, 'engine')) {
         setEngineSetupOpen(true)
         return
@@ -198,7 +207,7 @@ function MainApp(): ReactElement {
       }
 
       if (binding === 'root') {
-        const folderId = chatShellActions.startNewFolder('chat')
+        const folderId = chatShellActions.startNewFolder()
         const added = await chatShellActions.addWorkspaceToFolder(folderId, space, {
           deferProjectBinding: true,
           forceNew: true,
@@ -207,7 +216,7 @@ function MainApp(): ReactElement {
         return
       }
 
-      const folderId = chatShellActions.startNewFolder('chat')
+      const folderId = chatShellActions.startNewFolder()
       const added = await chatShellActions.addWorkspaceToFolder(folderId, space)
       if (added && binding === 'site') setBrowserStartPageActive(true)
     },
@@ -215,6 +224,7 @@ function MainApp(): ReactElement {
       chatShellActions.addWorkspaceToFolder,
       chatShellActions.startNewChat,
       chatShellActions.startNewFolder,
+      enterableSpaces,
     ]
   )
   const bindActiveProjectWorkspaceFolder = useCallback(
@@ -291,17 +301,13 @@ function MainApp(): ReactElement {
   }, [])
 
   useEffect(() => {
-    // 关门净退场的 renderer 一半：主进程已强制 abort/WAL 收敛；界面退回普通新会话。
-    if (agentEnginesEnabled) return
+    // 关门只收「新建入口」，**不动已打开的会话**：启用门是可用性门，fail 方向是数据可见、
+    // 能力拒绝（design-principles §7）。此处曾把用户从引擎会话上强行拽走（startNewChat），
+    // 配合列表过滤后净效果是「我的对话没了」——磁盘上完好、界面上既看不到也删不掉。
+    // 现在留在原地：转录照读，输入区由 composer 的门关提示禁用并指向开关。
+    if (canCreateEngineWorkspace) return
     setEngineSetupOpen(false)
-    if (!chatShellSession.currentFolderExecutionBinding) return
-    chatShellActions.startNewChat()
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- actions 容器会换引用；这里只依赖稳定的单方法。
-  }, [
-    agentEnginesEnabled,
-    chatShellActions.startNewChat,
-    chatShellSession.currentFolderExecutionBinding,
-  ])
+  }, [canCreateEngineWorkspace])
 
   useEffect(() => {
     if (previousPageTransitionSignalRef.current === pageTransitionSignal) return
@@ -327,7 +333,7 @@ function MainApp(): ReactElement {
       }
 
       if (pageDefinition.sessionKind === 'chat') {
-        chatShellActions.ensureSessionKind('chat')
+        chatShellActions.ensureSessionKind()
         return
       }
 
@@ -509,7 +515,7 @@ function MainApp(): ReactElement {
         <DynamicGuideHost />
       </RenderErrorBoundary>
       <EngineFolderSetupDialog
-        open={agentEnginesEnabled && engineSetupOpen}
+        open={canCreateEngineWorkspace && engineSetupOpen}
         onOpenChange={setEngineSetupOpen}
         onConfirm={createEngineFolder}
       />

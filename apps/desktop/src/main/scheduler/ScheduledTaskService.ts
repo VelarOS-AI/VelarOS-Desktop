@@ -20,6 +20,7 @@ import {
 
 import type { CloudSessionAccess } from '../account/CloudSessionAccess'
 import { cloudSessionAccess } from '../account/CloudSessionAccess'
+import { isUnattendedRunSupportedSpace } from '../agent/unattended/UnattendedTaskToolPolicy'
 import type { ScheduledTaskLedgerStore } from '../storage/scheduler/ScheduledTaskLedgerStore'
 import type { ScheduledTaskTranscriptStore } from '../storage/scheduler/ScheduledTaskTranscriptStore'
 
@@ -31,7 +32,6 @@ import {
   normalizeRRuleBody,
 } from './ScheduleComputation'
 import type { ScheduledTaskStore } from './ScheduledTaskRepository'
-import { isScheduledTaskSupportedSpace } from './ScheduledTaskToolPolicy'
 
 const log = Log.tag('ScheduledTaskService')
 
@@ -165,12 +165,20 @@ export class ScheduledTaskService {
     if (isBlank(prompt)) throw new AppError('VALIDATION', '定时任务提示词不能为空。')
     this.validateSchedule(input.schedule)
 
+    // 幂等键直接当任务 id：已存在就原样返回，不新建也不覆盖用户后来的编辑。
+    // 用 id 而不是额外一列的理由是它天然唯一、无需 schema 迁移，且 upsert 的冲突键正是它。
+    const idempotencyKey = input.idempotencyKey?.trim() || null
+    if (idempotencyKey) {
+      const existing = this.repository.getTask(idempotencyKey)
+      if (existing) return this.withRuntimeState(existing)
+    }
+
     const now = this.now()
     const enabled = input.enabled ?? true
     const execution = this.normalizeExecutionMetadata(input)
     this.assertSpaceSupportsScheduling(execution.space)
     const task: ScheduledTask = {
-      id: this.idFactory(),
+      id: idempotencyKey ?? this.idFactory(),
       name,
       prompt,
       schedule: input.schedule,
@@ -477,13 +485,13 @@ export class ScheduledTaskService {
   }
 
   /**
-   * 结构性不支持无人值守的空间一律拒绝建任务（判据见 `isScheduledTaskSupportedSpace`）。
+   * 结构性不支持无人值守的空间一律拒绝建任务（判据见 `isUnattendedRunSupportedSpace`）。
    *
    * 拦在**服务层**而不是命令层：hook 的 `schedule-create`、renderer IPC、提案卡三条入口都汇到
    * 这里，拦在任何一条上游都会漏掉另外两条。
    */
   private assertSpaceSupportsScheduling(space: WorkspaceSpaceKind): void {
-    if (isScheduledTaskSupportedSpace(space)) return
+    if (isUnattendedRunSupportedSpace(space)) return
     throw new AppError(
       'VALIDATION',
       `空间 "${space}" 不支持定时任务：无人值守运行拿不到该空间的任何工具（外部引擎执行体接不上 / game 运行时需用户在场授权）。请改用 system / project / browser 空间。`,

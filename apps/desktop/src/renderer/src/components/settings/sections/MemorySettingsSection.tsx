@@ -4,8 +4,11 @@ import { Inline } from '@velaros-ai/ui/primitives/layout/Inline'
 import { SettingsCard, SettingsRow, SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
 import type { ReactElement } from 'react'
 
+import { useKnowledgeSettings } from '@hooks/settings/useKnowledgeSettings'
 import { useMemorySettings } from '@hooks/settings/useMemorySettings'
 import { useI18n } from '@/i18n'
+
+import { describeMemoryBackendCapabilities } from './memoryBackendCapabilities.pure'
 
 /**
  * 权威层后端 id。这两个是**产品语义**（记忆内容住在文件里 vs 住在记忆树里），
@@ -15,9 +18,10 @@ const FilesBackendId = 'files'
 const TreeBackendId = 'tree'
 
 export function MemorySettingsSection(): ReactElement {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const memory = useMemorySettings()
-  const diagnostics = memory.diagnostics
+  const knowledge = useKnowledgeSettings()
+  const treeDiagnostics = memory.treeDiagnostics
   const store = memory.storeOverview
   const disabled = !memory.config.enabled
 
@@ -106,6 +110,11 @@ export function MemorySettingsSection(): ReactElement {
               />
             </SettingsRow>
           ))}
+          {/* 采集是全局开关，撤回粒度在会话上——这里把那个入口指出来，否则用户只能整个关掉采集。 */}
+          <SettingsRow
+            title={t('sidebar.excludeFromMemory')}
+            description={t('settings.memoryCaptureExcludeSessionHint')}
+          />
         </SettingsCard>
       </SettingsSection>
 
@@ -114,15 +123,18 @@ export function MemorySettingsSection(): ReactElement {
         description={t('settings.memoryDiagnosticsDescription')}
       >
         <SettingsCard>
+          {/*
+            状态读数来自**当前后端自己的 inspect()**，与真实写入/召回同一个源。
+            这里曾经读的是记忆树诊断，而权威层出厂已是文件记忆——于是新装机的用户聊了一周，
+            打开设置看到「Evidence 0 条 · 树版本 v0」，紧挨着下面写「记忆 37 条」。
+          */}
           <SettingsRow
             title={t('settings.memoryRuntimeStatusLabel')}
             description={
-              diagnostics
+              store
                 ? t('settings.memoryRuntimeStatusSummary', {
-                    evidence: diagnostics.evidenceCount,
-                    claims: diagnostics.claimCount,
-                    pending: diagnostics.pendingEvidenceCount,
-                    version: diagnostics.treeVersion,
+                    items: store.itemCount,
+                    pending: store.pendingCount,
                   })
                 : t('settings.memoryRuntimeStatusLoading')
             }
@@ -131,26 +143,78 @@ export function MemorySettingsSection(): ReactElement {
               <Button size="sm" variant="outline" disabled={memory.loading} onClick={memory.refresh}>
                 {t('settings.memoryRefreshAction')}
               </Button>
-              <Button size="sm" disabled={memory.running} onClick={memory.runNow}>
-                {memory.running
-                  ? t('settings.memoryRunInProgress')
-                  : t('settings.memoryRunNowAction')}
-              </Button>
+              {/* 「现在整理」只在后端真有整理管线时出现：否则每按一次都在整理 0 条。 */}
+              {memory.canConsolidate && (
+                <Button size="sm" disabled={memory.running} onClick={memory.runNow}>
+                  {memory.running
+                    ? t('settings.memoryRunInProgress')
+                    : t('settings.memoryRunNowAction')}
+                </Button>
+              )}
             </Inline>
           </SettingsRow>
+          {/* 概念/经历/关系/树节点是记忆树的 schema：只有树档在跑时这一行才有意义。 */}
+          {!!treeDiagnostics && (
+            <SettingsRow
+              title={t('settings.memoryTreeStateLabel')}
+              description={t('settings.memoryTreeStateHint')}
+            >
+              <span>
+                {t('settings.memoryTreeStateValue', {
+                  concepts: treeDiagnostics.conceptCount,
+                  episodes: treeDiagnostics.episodeCount,
+                  relations: treeDiagnostics.relationCount,
+                  nodes: treeDiagnostics.treeNodeCount,
+                })}
+              </span>
+            </SettingsRow>
+          )}
+        </SettingsCard>
+      </SettingsSection>
+
+      {/*
+        知识库诊断卡（工作区文档 / 代码索引）。
+        它此前完全没有界面入口：三条 IPC 通道零调用者，用户只能在配置文件里看到
+        `knowledgeEmbedding` 却找不到任何知识库的痕迹。这一卡只读不写——同步由项目打开
+        生命周期和 knowledge:* 工具驱动，设置页不再另开一套手动入口。
+      */}
+      <SettingsSection
+        title={t('settings.knowledgeTitle')}
+        description={t('settings.knowledgeDescription')}
+      >
+        <SettingsCard>
           <SettingsRow
-            title={t('settings.memoryTreeStateLabel')}
-            description={t('settings.memoryTreeStateHint')}
+            title={t('settings.knowledgeIndexLabel')}
+            description={
+              knowledge.diagnostics
+                ? t('settings.knowledgeIndexSummary', {
+                    documents: knowledge.diagnostics.totalDocuments,
+                    pending: knowledge.diagnostics.pendingDocuments,
+                    failed: knowledge.diagnostics.failedDocuments,
+                  })
+                : t('settings.knowledgeIndexLoading')
+            }
+          >
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={knowledge.loading}
+              onClick={knowledge.refresh}
+            >
+              {t('settings.memoryRefreshAction')}
+            </Button>
+          </SettingsRow>
+          <SettingsRow
+            title={t('settings.knowledgeLastSyncLabel')}
+            description={t('settings.knowledgeLastSyncHint')}
           >
             <span>
-              {diagnostics
-                ? t('settings.memoryTreeStateValue', {
-                    concepts: diagnostics.conceptCount,
-                    episodes: diagnostics.episodeCount,
-                    relations: diagnostics.relationCount,
-                    nodes: diagnostics.treeNodeCount,
-                  })
-                : '—'}
+              {knowledge.lastSyncedAt === null
+                ? t('settings.knowledgeLastSyncNever')
+                : t('settings.knowledgeLastSyncValue', {
+                    time: new Date(knowledge.lastSyncedAt).toLocaleString(locale),
+                    workspaces: knowledge.syncedWorkspaceCount,
+                  })}
             </span>
           </SettingsRow>
         </SettingsCard>
@@ -161,14 +225,18 @@ export function MemorySettingsSection(): ReactElement {
         description={t('settings.memoryBackendDescription')}
       >
         <SettingsCard>
+          {/*
+            **不把动词表原样打给用户**。窄端口动词（capture / recall / inspect / archive…）
+            是给后端作者看的词；用户读到「erase」会合理认为记忆可以删，而没有任何路径能物理
+            删除一条记忆。这里投影成「这个记忆能为你做什么」。
+          */}
           <SettingsRow
             title={t('settings.memoryBackendActiveLabel')}
             description={
               store
-                ? t('settings.memoryBackendActiveSummary', {
-                    items: store.itemCount,
-                    pending: store.pendingCount,
-                  })
+                ? describeMemoryBackendCapabilities(store.active.verbs)
+                    .map((capability) => t(`settings.memoryCapability_${capability}`))
+                    .join(' · ')
                 : undefined
             }
           >
@@ -177,7 +245,6 @@ export function MemorySettingsSection(): ReactElement {
                 ? t('settings.memoryBackendActiveValue', {
                     name: store.active.displayName,
                     id: store.active.id,
-                    verbs: store.active.verbs.join(' · '),
                   })
                 : '—'}
             </span>

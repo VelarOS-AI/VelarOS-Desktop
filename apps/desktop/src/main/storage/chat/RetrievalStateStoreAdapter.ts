@@ -54,6 +54,5 @@ export function createRetrievalStateStoreAdapter(
       const message = await stateStore.loadSessionMessage(sessionId, index)
       return message ? projectPersistedMessageForKernelRetrieval(message) : null
     },
-    loadSessionContextSnapshot: (sessionId) => stateStore.loadSessionContextSnapshot(sessionId),
   }
 }

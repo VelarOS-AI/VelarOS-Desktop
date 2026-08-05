@@ -34,6 +34,7 @@ interface SubmitComposerDraftInput {
   thinkingDepth: ReasoningLevel
   promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
+  planMode: boolean
   /** 外部引擎会话的本轮覆盖项；Velar 执行链会话恒缺席。 */
   engineOverrides?: AgentEngineTurnOverrides
   selectedSkillIds: readonly string[]
@@ -49,9 +50,11 @@ interface UseChatComposerSubmissionOptions {
     input: string
     promptFeatures: ChatPromptFeatureId[]
     goalMode: boolean
+    planMode: boolean
   }) => Promise<{
     promptFeatures: ChatPromptFeatureId[]
     goalMode: boolean
+    planMode: boolean
   }>
   sendMessage: (submission: ChatComposerSubmission) => Promise<void>
   validateBeforeSend: () => Promise<boolean>
@@ -170,6 +173,7 @@ export function useChatComposerSubmission({
       thinkingDepth,
       promptFeatures,
       goalMode,
+      planMode,
       engineOverrides,
       selectedSkillIds,
       virtualPasteReferences,
@@ -220,6 +224,7 @@ export function useChatComposerSubmission({
         thinkingDepth,
         promptFeatures,
         goalMode,
+        planMode,
         engineOverrides: toOptional(engineOverrides),
         selectedSkillIds: [...selectedSkillIds],
         agentSurfaceId: toNullable(agentSurfaceId),
@@ -240,13 +245,15 @@ export function useChatComposerSubmission({
         input,
         promptFeatures,
         goalMode,
-      })) ?? { promptFeatures, goalMode }
+        planMode,
+      })) ?? { promptFeatures, goalMode, planMode }
 
       clearPreflightNoticeLatest.current()
       await sendMessageLatest.current({
         ...submission,
         promptFeatures: resolvedOptions.promptFeatures,
         goalMode: resolvedOptions.goalMode,
+        planMode: resolvedOptions.planMode,
       })
       return true
     },

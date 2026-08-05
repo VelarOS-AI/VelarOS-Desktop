@@ -7,7 +7,8 @@
  * 给出（连续 N 次 epoch 节省率不足且 post-epoch 占用仍高），随流事件的 `governance.handoffArmed`
  * 逐轮到达。本模块因此**只剩布防节奏**（去重 / snooze 冷却），不再自己算信号。
  *
- * 卡片 id / 解析事件 / 简报稿三件仍在这里：它们属于卡 UI 与续跑链路，与判据换源无关。
+ * 卡片 id / 布防节奏 / 简报稿三件仍在这里：它们属于卡 UI 与续跑链路，与判据换源无关。
+ * 解析回传已搬到 `handoffSuggestionResolvePort`（模块级端口，替掉旧的 window CustomEvent）。
  */
 import {
   resolveChatMessageConversationKind,
@@ -20,17 +21,13 @@ import type {
   ChatSessionHandoffSuggestionState,
 } from '@hooks/chat/runtime/models/chatTypes'
 
-/** 转交建议卡片 id 前缀：渲染层据此识别渲染层自有卡并走 onActionComplete 解析。 */
+/**
+ * 转交建议卡片 id 前缀——**只用来构造可读 id，不再当身份判据**。
+ *
+ * 身份走坞项自己的 `kind: 'handoff-suggestion'`（声明式闭集）。旧实现靠 `startsWith` 嗅探前缀，
+ * 那等于让"叫什么"决定"是什么"：模型只要产出一张同前缀 id 的卡就能冒充转交卡触发建新会话。
+ */
 export const HandoffSuggestionCardIdPrefix = 'handoff-suggestion:'
-
-/** 转交卡片解析事件名（renderer 内部解耦，仿 PromptFeaturesEnabledEventName）。 */
-export const HandoffSuggestionResolveEventName = 'velaros:handoff-suggestion-resolve'
-
-export interface HandoffSuggestionResolveEventDetail {
-  sessionId: string
-  cardId: string
-  approved: boolean
-}
 
 /** 拒绝后再过这么多个治理 epoch 且治理器仍说该转交，才重新布防卡片。 */
 export const HandoffReArmEpochDelta = 1

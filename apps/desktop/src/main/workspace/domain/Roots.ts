@@ -854,7 +854,16 @@ class WorkspaceRootService {
     )
   }
 
-  /** 根据 URL 生成浏览器站点专属工作区。 */
+  /**
+   * 根据 URL 生成浏览器站点专属工作区。
+   *
+   * **按站点分格，不按会话**：登录态早已是全局单 partition、站点记忆早已按 origin 分格，
+   * 只有站点工作区还按 sessionId 分家——同一个「站点」于是有三种粒度，谁也说不清空间
+   * manifest 里 `identityStrategy: 'origin'` 到底承诺了什么。新会话读得到旧会话攒下的
+   * recipe / 快照 / 用户脚本，这是用户对「站点资产」的默认预期。
+   *
+   * 旧的会话内路径进 `legacyWorkspaceRoots` 只读回退（存在才挂，避免凭空造空目录）。
+   */
   private createBrowserSiteContext(sessionId: string, url: string): BrowserSiteContext {
     const normalizedUrl = resolveBrowserSearchOrNavigationInput(url, {
       searchEngine: this.options.getBrowserSearchEngine?.(),
@@ -863,9 +872,14 @@ class WorkspaceRootService {
       throw new AppError('VALIDATION', '浏览器网站 URL 不能为空。')
     }
 
+    const legacyWorkspaceRoot = storagePathService.getSessionBrowserSiteWorkspacePath(
+      sessionId,
+      normalizedUrl
+    )
     return {
       url: normalizedUrl,
-      workspaceRoot: storagePathService.getSessionBrowserSiteWorkspaceDir(sessionId, normalizedUrl),
+      workspaceRoot: storagePathService.getBrowserSiteWorkspaceDir(normalizedUrl),
+      ...(existsSync(legacyWorkspaceRoot) ? { legacyWorkspaceRoots: [legacyWorkspaceRoot] } : {}),
     }
   }
 

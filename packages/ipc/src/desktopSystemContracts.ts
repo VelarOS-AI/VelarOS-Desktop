@@ -113,6 +113,14 @@ export interface SystemModPackDescriptor {
   activeAxes: readonly string[]
   /** 宿主无落点被裁剪的轴（partial 的原因）。 */
   absentAxes: readonly string[]
+  /**
+   * 缺席轴里「宿主还没接线」的那一档（`desktop.mod.axis-unrouted`）。
+   *
+   * 与 {@link SystemModPackDescriptor.absentAxes} 分列是因为对 mod 作者的行动含义不同：
+   * 缺席可能是宿主形态决定的（这个壳就是没有这条轴），未接线是「Desktop 还没接、将来会接」。
+   * 设置页用 `settings.modsAxesUnrouted` 显示这一档，不与「缺席轴」混成一句话。
+   */
+  unroutedAxes: readonly string[]
   contributionCount: number
   /** 拒载 / 跳过原因（可读诊断正文）。 */
   reasons: readonly string[]
@@ -132,6 +140,14 @@ export interface SystemModPackDescriptor {
    * `partial` 的 mod 才带声明，停用 / 拒载恒为 null——三轴注册项随激活态增删。
    */
   shellContributions: Nullable<ModShellContributionDeclaration>
+  /**
+   * 该 mod 已获用户授权的 Ring 0 权限位（`kernel` 侧 manifest.permissions 的子集）。
+   *
+   * 与 `settings` / `shellContributions` 的「装了才出现」**不同**：授权是安全事实，停用 / 拒载
+   * 也照列——用户必须能看见「这个我停掉的 mod 手上还攥着 fs:write」并当场撤销。空数组 =
+   * 一位都没授权（Ring 0 默认 deny），不是"未知"。
+   */
+  grantedPermissions: readonly string[]
 }
 
 export interface SystemModOverview {
@@ -184,4 +200,23 @@ export interface SystemUninstallModResult {
 
 export interface SystemRollbackModRequest {
   id: string
+}
+
+/**
+ * 撤销一个 mod 的一位 Ring 0 权限。
+ *
+ * 粒度与授权一致（per-mod × per-权限位）：撤销一位不影响同 mod 的其它位，也不影响别的 mod。
+ * 撤销后该 mod 下次用到这一位会重新弹授权询问——这是「有出路」的另一半，
+ * 用户点错了同意不该是不可逆的。
+ */
+export interface SystemRevokeModPermissionRequest {
+  modId: string
+  permission: string
+}
+
+export interface SystemRevokeModPermissionResult {
+  /** 该二元组此前确实存在授权（false = 本来就没授权，幂等 no-op）。 */
+  revoked: boolean
+  /** 撤销后该 mod 剩余的已授权位。 */
+  remaining: readonly string[]
 }

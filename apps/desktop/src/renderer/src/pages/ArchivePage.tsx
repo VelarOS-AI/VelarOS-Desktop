@@ -38,35 +38,39 @@ import {
 
 import styles from './ArchivePage.module.css'
 
-type ArchiveSource = 'chat' | 'legacy-project'
+/**
+ * 归档区的两个 section 对应**两条正交的轴**，不再合并渲染。
+ *
+ * - `folder`：整条对话被归档（`folder.archivedAt`）。可做的事只有「整条恢复 / 整条删除」，
+ *   成员行是只读预览——单独恢复一个成员不该、也不再会改写整条对话的归档语义。
+ * - `member`：对话本身还活着，只是其中某几个工作区被单独归档（`folder.archivedMembers`）。
+ *   可做的事只有「按成员恢复 / 按成员删除」。
+ *
+ * 合并成一个 section 的旧版让人分不清自己看的是哪一类，而两类能做的操作根本不同。
+ */
+type ArchiveAxis = 'folder' | 'member'
 
 interface ArchivedFolderView {
   group: SidebarFolderGroup
-  source: ArchiveSource
+  axis: ArchiveAxis
   members: ArchivedFolderMemberView[]
   projectName: Nullable<string>
   title: string
   archivedAt: number
-  fullyArchived: boolean
 }
 
 interface ArchivedFolderMemberView {
   member: ChatSessionListItem
   archivedAt: number
-  independentlyArchived: boolean
 }
 
 type PendingDelete =
   | { kind: 'folder'; folder: ArchivedFolderView }
-  | { kind: 'workspace'; member: ArchivedFolderMemberView }
+  | { kind: 'workspace'; member: ChatSessionListItem }
 
 function basename(path: string): string {
   const normalized = path.replaceAll('\\', '/').replace(/\/$/, '')
   return normalized.split('/').at(-1) ?? normalized
-}
-
-function resolveSource(group: SidebarFolderGroup): ArchiveSource {
-  return group.surfaceScope ? 'legacy-project' : 'chat'
 }
 
 function resolveAllMembers(group: SidebarFolderGroup): ChatSessionListItem[] {
@@ -82,11 +86,9 @@ function resolveProjectName(
   group: SidebarFolderGroup,
   members: readonly ChatSessionListItem[]
 ): Nullable<string> {
-  const projectRoot =
-    group.surfaceScope?.resourceId ??
-    members.find(
-      (member) => isRootBoundSpace(member.workspaceSpace) && !!member.workspaceRoot
-    )?.workspaceRoot
+  const projectRoot = members.find(
+    (member) => isRootBoundSpace(member.workspaceSpace) && !!member.workspaceRoot
+  )?.workspaceRoot
   return projectRoot ? basename(projectRoot) : null
 }
 
@@ -116,61 +118,83 @@ export default function ArchivePage(): ReactElement {
   const [expandedFolderIds, setExpandedFolderIds] = useState<Set<string>>(() => new Set())
   const [pendingDelete, setPendingDelete] = useState<Nullable<PendingDelete>>(null)
 
+  const buildFolderView = useMemo(
+    () =>
+      (group: SidebarFolderGroup, axis: ArchiveAxis): ArchivedFolderView => {
+        // folder 轴列全部成员（整条对话都归档了，成员只是预览）；member 轴只列被单独归档的那几个。
+        const visibleMembers =
+          axis === 'folder' ? resolveAllMembers(group) : group.archivedMembers.map((e) => e.member)
+        const memberArchivedAtById = new Map(
+          group.archivedMembers.map((entry) => [entry.member.memberSessionId, entry.archivedAt])
+        )
+        const members = visibleMembers.map((member): ArchivedFolderMemberView => ({
+          member,
+          archivedAt:
+            memberArchivedAtById.get(member.memberSessionId) ??
+            group.archivedAt ??
+            group.updatedAt,
+        }))
+        return {
+          group,
+          axis,
+          members,
+          projectName: resolveProjectName(group, visibleMembers),
+          title: group.folderTitle.trim() || group.title.trim() || t('sidebar.newChat'),
+          archivedAt:
+            axis === 'folder'
+              ? (group.archivedAt ?? group.updatedAt)
+              : Math.max(...members.map((entry) => entry.archivedAt)),
+        }
+      },
+    [t]
+  )
+
   const archivedFolders = useMemo<ArchivedFolderView[]>(
     () =>
-      [...archivedFolderGroups, ...archivedWorkspaceGroups]
-        .map((group): ArchivedFolderView => {
-          const fullyArchived = isPresent(group.archivedAt)
-          const individuallyArchivedById = new Map(
-            group.archivedMembers.map((entry) => [entry.member.memberSessionId, entry] as const)
-          )
-          const visibleMembers = fullyArchived
-            ? resolveAllMembers(group)
-            : group.archivedMembers.map((entry) => entry.member)
-          const members = visibleMembers.map((member): ArchivedFolderMemberView => {
-            const independentlyArchived = individuallyArchivedById.get(member.memberSessionId)
-            return {
-              member,
-              archivedAt: independentlyArchived?.archivedAt ?? group.archivedAt ?? group.updatedAt,
-              independentlyArchived: !!independentlyArchived,
-            }
-          })
-          const archivedAt = fullyArchived
-            ? (group.archivedAt ?? group.updatedAt)
-            : Math.max(...members.map((entry) => entry.archivedAt))
-          return {
-            group,
-            source: resolveSource(group),
-            members,
-            projectName: resolveProjectName(group, visibleMembers),
-            title: group.folderTitle.trim() || group.title.trim() || t('sidebar.newChat'),
-            archivedAt,
-            fullyArchived,
-          }
-        })
+      archivedFolderGroups
+        .map((group) => buildFolderView(group, 'folder'))
         .sort((left, right) => right.archivedAt - left.archivedAt),
-    [archivedFolderGroups, archivedWorkspaceGroups, t]
+    [archivedFolderGroups, buildFolderView]
+  )
+  const archivedWorkspaces = useMemo<ArchivedFolderView[]>(
+    () =>
+      archivedWorkspaceGroups
+        .map((group) => buildFolderView(group, 'member'))
+        .sort((left, right) => right.archivedAt - left.archivedAt),
+    [archivedWorkspaceGroups, buildFolderView]
   )
 
   const normalizedQuery = query.trim().toLocaleLowerCase(locale)
-  const matchedFolders = useMemo(() => {
-    if (!normalizedQuery) return archivedFolders
-    return archivedFolders.filter((folder) =>
-      [
-        folder.title,
-        folder.group.folderTitle,
-        folder.projectName ?? '',
-        ...folder.members.flatMap(({ member }) => [
-          member.workspaceTitle,
-          member.workspaceRoot ?? '',
-          member.browserSiteUrl ?? '',
-        ]),
-      ]
-        .join('\n')
-        .toLocaleLowerCase(locale)
-        .includes(normalizedQuery)
-    )
-  }, [archivedFolders, locale, normalizedQuery])
+  const matchFolders = useMemo(
+    () =>
+      (views: readonly ArchivedFolderView[]): ArchivedFolderView[] => {
+        if (!normalizedQuery) return [...views]
+        return views.filter((folder) =>
+          [
+            folder.title,
+            folder.group.folderTitle,
+            folder.projectName ?? '',
+            ...folder.members.flatMap(({ member }) => [
+              member.workspaceTitle,
+              member.workspaceRoot ?? '',
+              member.browserSiteUrl ?? '',
+            ]),
+          ]
+            .join('\n')
+            .toLocaleLowerCase(locale)
+            .includes(normalizedQuery)
+        )
+      },
+    [locale, normalizedQuery]
+  )
+  const matchedFolders = useMemo(
+    () => matchFolders(archivedFolders),
+    [archivedFolders, matchFolders]
+  )
+  const matchedWorkspaces = useMemo(
+    () => matchFolders(archivedWorkspaces),
+    [archivedWorkspaces, matchFolders]
+  )
 
   const formatArchivedAt = (value: Nullable<number>): string => {
     if (!isPresent(value)) return ''
@@ -195,9 +219,6 @@ export default function ArchivePage(): ReactElement {
     }
   }
 
-  const sourceLabel = (source: ArchiveSource): string =>
-    t(source === 'legacy-project' ? 'archive.sourceLegacyProject' : 'archive.sourceChat')
-
   const showActionError = (
     error: unknown,
     titleKey: 'archive.deleteErrorTitle' | 'archive.restoreErrorTitle',
@@ -212,22 +233,6 @@ export default function ArchivePage(): ReactElement {
     })
   }
 
-  const notifyLegacyProjectRestore = (
-    source: ArchiveSource,
-    projectName: Nullable<string>,
-    fallbackTitle: string
-  ): void => {
-    if (source !== 'legacy-project') return
-    messageLatest.current.open({
-      title: tLatest.current('archive.restoredLegacyProjectTitle'),
-      description: tLatest.current('archive.restoredLegacyProjectDescription', {
-        name: projectName ?? fallbackTitle,
-      }),
-      tone: 'success',
-      showClose: true,
-    })
-  }
-
   const restoreFolder = async (folder: ArchivedFolderView): Promise<void> => {
     try {
       const restoreAsOnboardingDemo =
@@ -238,7 +243,6 @@ export default function ArchivePage(): ReactElement {
         selectSession(folder.group.folderId, folder.members[0]?.member.memberSessionId)
         dispatchOnboardingSidebarDemoFolderRestored(folder.group.folderId)
       }
-      notifyLegacyProjectRestore(folder.source, folder.projectName, folder.title)
     } catch (error) {
       showActionError(error, 'archive.restoreErrorTitle', 'archive.restoreErrorFallback')
     }
@@ -250,7 +254,6 @@ export default function ArchivePage(): ReactElement {
   ): Promise<void> => {
     try {
       await unarchiveWorkspace(member.memberSessionId)
-      notifyLegacyProjectRestore(folder.source, folder.projectName, member.workspaceTitle)
     } catch (error) {
       showActionError(error, 'archive.restoreErrorTitle', 'archive.restoreErrorFallback')
     }
@@ -262,7 +265,7 @@ export default function ArchivePage(): ReactElement {
       if (pendingDelete.kind === 'folder') {
         await deleteSession(pendingDelete.folder.group.folderId)
       } else {
-        await deleteWorkspace(pendingDelete.member.member.memberSessionId)
+        await deleteWorkspace(pendingDelete.member.memberSessionId)
       }
       setPendingDelete(null)
     } catch (error) {
@@ -306,7 +309,6 @@ export default function ArchivePage(): ReactElement {
             <span className={styles.sessionMeta}>
               <strong>{folder.title}</strong>
               <span className={styles.metaLine}>
-                <span className={styles.chip}>{sourceLabel(folder.source)}</span>
                 {folder.projectName && (
                   <span className={styles.hostText}>{folder.projectName}</span>
                 )}
@@ -316,7 +318,8 @@ export default function ArchivePage(): ReactElement {
               </span>
             </span>
           </button>
-          {folder.fullyArchived && (
+          {/* folder 轴的操作只在 folder 轴出现；member 轴的卡片头部没有整条恢复/删除。 */}
+          {folder.axis === 'folder' && (
             <div className={styles.sessionActions}>
               <Button
                 variant="secondary"
@@ -362,36 +365,43 @@ export default function ArchivePage(): ReactElement {
                       : ''}
                   </span>
                 </span>
-                <div className={styles.workspacePreviewActions}>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    className={styles.workspaceRestoreButton}
-                    disabled={isPresent(deletingSessionId)}
-                    onClick={() => void restoreWorkspaceFromFolder(folder, entry.member)}
-                  >
-                    {deletingSessionId === entry.member.memberSessionId && (
-                      <SpinnerGapIcon size={14} className={styles.spinIcon} />
-                    )}
-                    {t(
-                      deletingSessionId === entry.member.memberSessionId
-                        ? 'archive.restoring'
-                        : 'archive.restore'
-                    )}
-                  </Button>
-                  {entry.independentlyArchived && (
+                {/*
+                  folder 轴里成员行是**只读预览**：这条对话整体归档，成员没有各自的归档记录，
+                  「恢复」这一格无从落笔。旧版在这里放过一个恢复按钮，点下去会把整条对话的归档态
+                  降解成 N 条成员归档且不可逆——正是本轮修掉的那件事。要它回来就点整条恢复。
+                */}
+                {folder.axis === 'member' && (
+                  <div className={styles.workspacePreviewActions}>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className={styles.workspaceRestoreButton}
+                      disabled={isPresent(deletingSessionId)}
+                      onClick={() => void restoreWorkspaceFromFolder(folder, entry.member)}
+                    >
+                      {deletingSessionId === entry.member.memberSessionId && (
+                        <SpinnerGapIcon size={14} className={styles.spinIcon} />
+                      )}
+                      {t(
+                        deletingSessionId === entry.member.memberSessionId
+                          ? 'archive.restoring'
+                          : 'archive.restore'
+                      )}
+                    </Button>
                     <IconButton
                       label={t('archive.deletePermanently')}
                       size="icon-sm"
                       variant="destructiveGhost"
                       className={styles.deleteButton}
                       disabled={isPresent(deletingSessionId)}
-                      onClick={() => setPendingDelete({ kind: 'workspace', member: entry })}
+                      onClick={() =>
+                        setPendingDelete({ kind: 'workspace', member: entry.member })
+                      }
                     >
                       <TrashIcon size={15} />
                     </IconButton>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -400,13 +410,13 @@ export default function ArchivePage(): ReactElement {
     )
   }
 
-  const hasArchives = !isEmpty(archivedFolders)
-  const hasMatches = !isEmpty(matchedFolders)
+  const hasArchives = !isEmpty(archivedFolders) || !isEmpty(archivedWorkspaces)
+  const hasMatches = !isEmpty(matchedFolders) || !isEmpty(matchedWorkspaces)
   const hasQuery = !!query.trim()
   const pendingDeleteTitle = pendingDelete
     ? pendingDelete.kind === 'folder'
       ? pendingDelete.folder.title
-      : pendingDelete.member.member.workspaceTitle
+      : pendingDelete.member.workspaceTitle
     : ''
 
   return (
@@ -454,6 +464,20 @@ export default function ArchivePage(): ReactElement {
                   <span>{t('archive.folderCount', { count: matchedFolders.length })}</span>
                 </div>
                 <div className={styles.sessionCard}>{matchedFolders.map(renderFolderDrawer)}</div>
+              </section>
+            )}
+            {!isEmpty(matchedWorkspaces) && (
+              <section className={styles.section}>
+                <div className={styles.sectionHeader}>
+                  <div className={styles.sectionTitle}>
+                    <ArchiveIcon size={16} />
+                    <h2>{t('archive.sectionWorkspaces')}</h2>
+                  </div>
+                  <span>{t('archive.folderCount', { count: matchedWorkspaces.length })}</span>
+                </div>
+                <div className={styles.sessionCard}>
+                  {matchedWorkspaces.map(renderFolderDrawer)}
+                </div>
               </section>
             )}
           </div>

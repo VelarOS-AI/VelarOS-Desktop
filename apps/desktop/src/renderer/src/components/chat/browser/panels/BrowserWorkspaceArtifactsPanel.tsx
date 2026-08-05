@@ -12,6 +12,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 import type {
+  BrowserRecipeDryRunSummary,
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactListItem,
 } from '@velaros-ai/browser/core/contracts'
@@ -34,11 +35,38 @@ import styles from '@/styles/components/chat/browser/panels/BrowserWorkspaceArti
 
 const cx = StyleUtils.bindCx(styles)
 
+/** 把干跑结论摊成预览区的几行纯文本；步骤只列前若干条，够判断命中即可。 */
+function formatDryRunSummary(
+  summary: BrowserRecipeDryRunSummary,
+  t: ReturnType<typeof useI18n>['t']
+): string {
+  const header = [
+    summary.title || summary.path,
+    summary.url,
+    t('browser.workspaceArtifactsDryRunCounts', {
+      ready: summary.readyStepCount,
+      total: summary.executableStepCount,
+      skipped: summary.skippedStepCount,
+    }),
+  ]
+  const missing = isEmpty(summary.missingInputs)
+    ? []
+    : [
+        t('browser.workspaceArtifactsDryRunMissingInputs', {
+          names: summary.missingInputs.map((input) => input.name).join(', '),
+        }),
+      ]
+  const steps = summary.steps
+    .slice(0, 20)
+    .map((step) => `${step.status} · ${step.kind} · ${step.message}`)
+
+  return [...header, ...missing, ...steps].filter((line) => !!line).join('\n')
+}
+
 interface BrowserWorkspaceArtifactsPanelProps {
   sessionId: string
   isOpen: boolean
   onClose: () => void
-  onDryRunRecipe?: (relativePath: string) => void
   onRequestedPathConsumed?: () => void
   requestedPath?: LooseOptional<string>
 }
@@ -47,7 +75,6 @@ export function BrowserWorkspaceArtifactsPanel({
   sessionId,
   isOpen,
   onClose,
-  onDryRunRecipe,
   onRequestedPathConsumed,
   requestedPath = null,
 }: BrowserWorkspaceArtifactsPanelProps): Nullable<ReactElement> {
@@ -56,6 +83,29 @@ export function BrowserWorkspaceArtifactsPanel({
   const [activeKind, setActiveKind] = useState<BrowserWorkspaceArtifactKind>('page')
   const [previewTitle, setPreviewTitle] = useState('')
   const [previewText, setPreviewText] = useState('')
+  const [dryRunningPath, setDryRunningPath] = useState<Nullable<string>>(null)
+
+  /**
+   * 干跑 recipe：直接调执行器，结果落在同一块预览区。
+   *
+   * 从前这个按钮往聊天输入框里塞一句「请对 X 执行 browser:run_recipe_skeleton，dryRun=true」——
+   * 那个工具名在收门面之后已经不存在，模型只能靠猜。现在按钮与执行器之间是编译期关系。
+   */
+  const handleDryRun = useMemoizedFn(async (artifact: BrowserWorkspaceArtifactListItem) => {
+    setDryRunningPath(artifact.relativePath)
+    setPreviewTitle(artifact.name)
+    setPreviewText(t('browser.workspaceArtifactsDryRunRunning'))
+    try {
+      const summary = await panel.dryRunRecipe(artifact.relativePath)
+      setPreviewText(
+        summary
+          ? formatDryRunSummary(summary, t)
+          : t('browser.workspaceArtifactsDryRunFailed')
+      )
+    } finally {
+      setDryRunningPath(null)
+    }
+  })
 
   const handlePreview = useMemoizedFn(async (artifact: BrowserWorkspaceArtifactListItem) => {
     const kindLabel = t(BrowserWorkspaceArtifactKindLabelKeys[artifact.kind])
@@ -196,14 +246,17 @@ export function BrowserWorkspaceArtifactsPanel({
                     ? t('browser.workspaceArtifactsPreview')
                     : t('browser.workspaceArtifactsDetails')}
                 </Button>
-                {!!(artifact.kind === 'recipe' && onDryRunRecipe) && (
+                {artifact.kind === 'recipe' && (
                   <Button
                     size="sm"
                     variant="ghost"
-                    onClick={() => onDryRunRecipe(artifact.relativePath)}
+                    disabled={!!dryRunningPath}
+                    onClick={() => void handleDryRun(artifact)}
                   >
                     <PlayIcon size={14} />
-                    {t('browser.workspaceArtifactsDryRun')}
+                    {dryRunningPath === artifact.relativePath
+                      ? t('browser.workspaceArtifactsDryRunRunning')
+                      : t('browser.workspaceArtifactsDryRun')}
                   </Button>
                 )}
               </div>

@@ -3,7 +3,6 @@ import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import type { ChatContextEvidenceRecord, ChatSessionContextView } from '@velaros-ai/agent/protocol'
 import {
   branchTimelineKey,
   DEFAULT_ACTIVE_BRANCH_ID,
@@ -29,6 +28,7 @@ import {
 
 import { StoragePaths } from '@shared/constants/storage'
 
+import { deriveSidecarPath } from '../../chat/ledger'
 import { storagePathService } from '../core/PathService'
 import { KeyedSerialQueue } from '../core/SerialQueue'
 
@@ -49,6 +49,42 @@ const MessageChunkSize = 64
 const MessageChunkDirectoryName = 'messages'
 /** 单个 message chunk 文件 schema 版本。 */
 const MessageChunkSchemaVersion = 1
+
+/**
+ * 旁分区文件名后缀全集（按长后缀优先排列——`.prompts.jsonl` 必须先于 `.jsonl` 匹配，
+ * 否则 prompt 审计文件会被剥成 `<id>.prompts` 这个不存在的会话，孤儿判定当场失准）。
+ */
+const SidePartitionFileSuffixes = ['.prompts.jsonl', '.mirror.json', '.jsonl'] as const
+
+/**
+ * 一个会话在 chat 根下的两个平行旁分区文件：影子会话账本 + 其身份 sidecar、
+ * 执行观测账本 + D3 prompt 审计。三处 sessionId → 路径的推导都走 PathService 单源。
+ */
+function resolveSessionSidePartitionPaths(sessionId: string): string[] {
+  const ledgerPath = storagePathService.getChatLedgerPath(sessionId)
+  return [
+    ledgerPath,
+    deriveSidecarPath(ledgerPath),
+    storagePathService.getExecutionSpanLedgerPath(sessionId),
+    storagePathService.getPromptAuditLedgerPath(sessionId),
+  ]
+}
+
+/** 两个旁分区的目录（孤儿扫描按目录逐个枚举）。 */
+function resolveSessionSidePartitionDirectories(): string[] {
+  return [
+    storagePathService.getChatLedgerPartitionPath(),
+    storagePathService.getExecutionSpanPartitionPath(),
+  ]
+}
+
+/** 旁分区文件名 → 会话目录名段；后缀不认识就回 null（别人的文件不碰）。 */
+function toSidePartitionSessionSegment(fileName: string): Nullable<string> {
+  const suffix = SidePartitionFileSuffixes.find((candidate) => fileName.endsWith(candidate))
+  if (!suffix) return null
+  const segment = fileName.slice(0, -suffix.length)
+  return isBlank(segment) ? null : segment
+}
 
 /**
  * manifest 中对一个 chunk 文件的索引条目。
@@ -117,15 +153,6 @@ interface StoredWorkerThreadDetailFile {
   workerThread: Record<string, unknown>
 }
 
-/**
- * {@link loadSessionContextSnapshot} 返回值。
- * 供 {@link ContextRetrievalIndexBuilder} 合并 evidenceLedger。
- */
-interface StoredSessionContextSnapshot {
-  contextView: Nullable<ChatSessionContextView>
-  evidenceLedger: ChatContextEvidenceRecord[]
-}
-
 /** save 路径上的中间计划：manifest + 各 timeline 完整 messages。 */
 interface SessionSavePlan {
   manifest: SessionManifest
@@ -156,10 +183,6 @@ interface ParsedSessionSaveInput {
   session: Record<string, any>
   timelines: TimelineSaveInput[]
   workerThreads: Array<Record<string, unknown>>
-}
-
-interface EvidenceLedgerCandidate {
-  id?: any
 }
 
 /**
@@ -362,9 +385,72 @@ class ChatStateStore {
     }
   }
 
-  /** 删除整个成员会话容器目录（archive/workspace/browser 一并移除）。 */
+  /**
+   * 删除一个会话在盘上的**全部**分区。
+   *
+   * 成员容器（archive/workspace/browser/engine）只是其中一半：同一个 chat 根下还并排躺着两个
+   * 按 sessionId 平铺的**平行分区**——影子会话账本 `ledger/<id>.jsonl` 与其身份 sidecar
+   * `<id>.mirror.json`（持**全量**转录，不是尾窗），以及执行观测账本
+   * `execution-spans/<id>.jsonl` 与 D3 prompt 审计 `<id>.prompts.jsonl`（每一轮送给模型的
+   * 完整上下文全文）。只删成员容器的话，用户删掉一条敏感对话后界面干净、磁盘上原文与 prompt
+   * 全文照旧——「删除会话」名不副实，且这两个分区没有任何 GC，永久增长。
+   *
+   * 删除是不可逆安全边界：宁可多删两条我方自己写的旁账本，也不留半闭环。
+   */
   public async deleteSession(sessionId: string): Promise<void> {
     await rm(storagePathService.getMemberSessionPath(sessionId), { recursive: true, force: true })
+    await Promise.all(
+      resolveSessionSidePartitionPaths(sessionId).map((path) => rm(path, { force: true }))
+    )
+  }
+
+  /**
+   * 启动时收敛孤儿旁分区：`sessions/` 里已不存在的 sessionId，其影子账本与执行观测账本一并清掉。
+   *
+   * 存量数据里必然有这种孤儿——影子双跑阶段只接了写没接删；删除中途崩溃也会留残骸。
+   * 判据是**成员目录在不在**，而不是「有没有 manifest」：刚建、还没保存过快照的会话没有
+   * manifest，拿它当判据会把活会话的账本当孤儿删了。sessions/ 读不动时整体跳过（fail-safe：
+   * 读不到成员清单就没有「不存在」这个结论，绝不据此删任何东西）。
+   *
+   * @returns 实际删除的旁分区文件数（0 = 干净或跳过）。
+   */
+  public async purgeOrphanSidePartitions(): Promise<number> {
+    const sessionsBaseDir = this.getSessionsBaseDir()
+    if (!existsSync(sessionsBaseDir)) return 0
+    let liveSegments: Set<string>
+    try {
+      liveSegments = new Set(
+        (await readdir(sessionsBaseDir, { withFileTypes: true }))
+          .filter((entry) => entry.isDirectory())
+          .map((entry) => entry.name)
+      )
+    } catch (error) {
+      Log.tag('ChatStateStore').warn('skip orphan side-partition purge: sessions dir unreadable', {
+        error,
+      })
+      return 0
+    }
+
+    let removed = 0
+    for (const directory of resolveSessionSidePartitionDirectories()) {
+      const names = await readdir(directory).catch(() => [] as string[])
+      for (const name of names) {
+        const segment = toSidePartitionSessionSegment(name)
+        if (!segment || liveSegments.has(segment)) continue
+        await rm(join(directory, name), { force: true }).then(
+          () => {
+            removed += 1
+          },
+          (error: unknown) => {
+            Log.tag('ChatStateStore').warn('orphan side-partition removal failed', { error, name })
+          }
+        )
+      }
+    }
+    if (removed > 0) {
+      Log.tag('ChatStateStore').info('purged orphan session side partitions', { removed })
+    }
+    return removed
   }
 
   /**
@@ -449,35 +535,6 @@ class ChatStateStore {
     return toNullable(message)
   }
 
-  /**
-   * 从 manifest.session 提取 Context OS 视图与 runtime evidenceLedger。
-   * 供检索索引 build 与 evidence read 合并账本。
-   */
-  public async loadSessionContextSnapshot(
-    sessionId: string
-  ): Promise<StoredSessionContextSnapshot> {
-    const manifest = await this.loadManifest(sessionId)
-    const snapshotSource = manifest?.session
-    const runtime =
-      snapshotSource?.runtime && isObject(snapshotSource.runtime)
-        ? (snapshotSource.runtime as Record<string, unknown>)
-        : null
-    const evidenceLedger = isArray(runtime?.evidenceLedger)
-      ? runtime.evidenceLedger.filter(
-          (item: unknown): item is ChatContextEvidenceRecord =>
-            !!item && isObject(item) && isString((item as EvidenceLedgerCandidate).id)
-        )
-      : []
-    const contextView =
-      snapshotSource?.contextView && isObject(snapshotSource.contextView)
-        ? (snapshotSource.contextView as ChatSessionContextView)
-        : null
-
-    return {
-      contextView,
-      evidenceLedger,
-    }
-  }
 
   /** 解析当前 save 输入；失败返回 null 并打日志。 */
   private parseSessionSaveInput(

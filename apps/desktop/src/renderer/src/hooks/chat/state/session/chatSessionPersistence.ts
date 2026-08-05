@@ -11,9 +11,13 @@
  *  不再使用 `localStorage` / `sessionStorage` / `warmup` 缓存。
  */
 
-import { resolveStoredChatSessionFields } from '@velaros-ai/agent/chat'
+import {
+  normalizeExecutionModes,
+  resolveStoredChatSessionFields,
+} from '@velaros-ai/agent/chat'
 import {
   type ChatFolderRegistrySnapshot,
+  type ExecutionModeId,
   isConversationTurnInputMessage,
   type UserActionCard,
 } from '@velaros-ai/agent/protocol'
@@ -42,6 +46,7 @@ import type {
 } from '@velaros/ipc'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import { normalizeDesktopPromptFeatures } from '@shared/capabilities/DesktopPromptFeatures'
 import { DefaultSystemConfig } from '@shared/constants/config'
 import { createDesktopChatTimelineSnapshot } from '@shared/conversation/DesktopChatPersistenceAdapter'
 import type {
@@ -54,16 +59,10 @@ import {
 } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { normalizeBrowserDisplayUrl } from '@utils/browser/browserAddress.utils'
 
-import {
-  getChatFolderSurfaceActiveKey,
-  normalizeChatFolderSurfaceScope,
-} from '../../runtime/models/chatFolderSurfaceScope.pure'
 import type {
   ChatFolder,
-  ChatFolderSurfaceScope,
   ChatMessagePaging,
   ChatSession,
-  ChatSessionKind,
   ChatState,
   ChatWorkerThread,
   ConversationCheckpoint,
@@ -120,7 +119,7 @@ export function createInitialState(
   _defaultRunStrategy = DefaultSystemConfig.thinkingDepth
 ): ChatState {
   // 空起步：无会话时右侧由占位页承载（带「新建会话」按钮），不再自动补建一段对话。
-  return { folders: [], sessions: [], activeFolderId: '', surfaceActiveFolderIds: {} }
+  return { folders: [], sessions: [], activeFolderId: '' }
 }
 
 /** 从成员会话（按 folderId 分组）派生/补全 folder 列表；磁盘恢复时把扁平成员重新归组。 */
@@ -156,14 +155,12 @@ export function deriveFoldersFromSessions(
     }
     byId.set(folderId, {
       id: folderId,
-      kind: session.kind,
       title: session.title,
       titleManuallyEdited: false,
       isPinned: session.isPinned,
       sidebarOrder: session.sidebarOrder,
       archivedAt: null,
       archivedMembers: [],
-      surfaceScope: null,
       executionBinding: null,
       createdAt: session.createdAt,
       updatedAt: session.updatedAt,
@@ -180,10 +177,9 @@ export interface CreateEmptyFolderInChatStateResult {
 }
 
 export function createEmptyFolderInChatState(
-  state: ChatState,
-  kind: ChatSessionKind
+  state: ChatState
 ): CreateEmptyFolderInChatStateResult {
-  const folder = createFolder({ kind })
+  const folder = createFolder({})
   return {
     folder,
     state: {
@@ -198,6 +194,9 @@ export function createEmptyFolderInChatState(
  * 用磁盘 folder 注册表恢复 folder 列表：注册表是元数据唯一真值；
  * 注册表缺失/损坏或有成员不在表内时，回退到 deriveFoldersFromSessions 分组兜底。
  * 成员引用按实际存在的会话收敛；空 folder 只是创建工作区期间的内存草稿，不属于可恢复数据。
+ *
+ * 注：存量 folders.json 里的 `kind` 死轴（历史上区分 chat/dev，dev 已随开发工作台整体移除）
+ * 在这里被**读时丢弃**（不迁移文件）：归一化只写回本对象列出的字段。
  */
 export function restoreFoldersFromRegistry(
   registry: Nullable<ChatFolderRegistrySnapshot>,
@@ -205,7 +204,6 @@ export function restoreFoldersFromRegistry(
 ): ChatFolder[] {
   const registryFolders: ChatFolder[] = (registry?.folders ?? []).map((entry) => ({
     id: entry.id,
-    kind: entry.kind,
     title: entry.title,
     titleManuallyEdited: entry.titleManuallyEdited,
     isPinned: entry.isPinned,
@@ -215,7 +213,6 @@ export function restoreFoldersFromRegistry(
       entry.archivedMembers ?? [],
       entry.memberSessionIds
     ),
-    surfaceScope: normalizeChatFolderSurfaceScope(entry.surfaceScope),
     executionBinding: toNullable(entry.executionBinding),
     createdAt: entry.createdAt,
     updatedAt: entry.updatedAt,
@@ -277,6 +274,11 @@ function restoreConversationBackend(stored: StoredChatSession): {
 type LegacyRuntimeSource = {
   workspaceAutoApprovalNotice?: LooseOptional<ProjectAutoApprovalNotice>
   stickyDockItems?: unknown
+  /**
+   * 2026-08-06 evidence 流协议链下线前的运行态账本。存量存档里可能有这个键（值恒为 `[]`
+   * ——采集面从未产出过任何一条），读时整个丢弃，不进运行态也不再写回。
+   */
+  evidenceLedger?: unknown
 }
 
 function sanitizeStickyDockItems(raw: unknown): StickyDockItem[] {
@@ -300,20 +302,15 @@ function sanitizeStickyDockItems(raw: unknown): StickyDockItem[] {
       }
       continue
     }
-    if (rec.kind === 'plan-update' && isString(rec.id) && isString(rec.summary)) {
-      next.push({
-        kind: 'plan-update',
-        id: rec.id,
-        createdAt: isNumber(rec.createdAt) ? rec.createdAt : Date.now(),
-        summary: rec.summary,
-      })
-      continue
-    }
-    if (rec.kind === 'user-action-card' && isString(rec.id) && rec.card) {
+    if (
+      (rec.kind === 'user-action-card' || rec.kind === 'handoff-suggestion') &&
+      isString(rec.id) &&
+      rec.card
+    ) {
       const card = rec.card as UserActionCard
       if (isString(card.id) && isString(card.title)) {
         next.push({
-          kind: 'user-action-card',
+          kind: rec.kind,
           id: rec.id,
           createdAt: isNumber(rec.createdAt) ? rec.createdAt : (card.createdAt ?? Date.now()),
           card,
@@ -493,6 +490,7 @@ type RestoredPendingInteractionFields = Pick<
   ChatSession['runtime'],
   | 'awaitingConfirmationExecutionId'
   | 'awaitingConfirmationMessage'
+  | 'awaitingConfirmationDetail'
   | 'awaitingConfirmationUserActionCards'
   | 'awaitingInputExecutionId'
   | 'awaitingInputQuestion'
@@ -508,6 +506,7 @@ function resolveRestoredPendingInteraction(
   const cleared: RestoredPendingInteractionFields = {
     awaitingConfirmationExecutionId: null,
     awaitingConfirmationMessage: null,
+    awaitingConfirmationDetail: null,
     awaitingConfirmationUserActionCards: [],
     awaitingInputExecutionId: null,
     awaitingInputQuestion: null,
@@ -521,6 +520,7 @@ function resolveRestoredPendingInteraction(
       restoreStatus: 'awaiting-confirmation',
       awaitingConfirmationExecutionId: rawRuntime.awaitingConfirmationExecutionId,
       awaitingConfirmationMessage: toNullable(rawRuntime.awaitingConfirmationMessage),
+      awaitingConfirmationDetail: toNullable(rawRuntime.awaitingConfirmationDetail),
       awaitingConfirmationUserActionCards: isArray(rawRuntime.awaitingConfirmationUserActionCards)
         ? rawRuntime.awaitingConfirmationUserActionCards
         : [],
@@ -578,8 +578,11 @@ function normalizeRestoredRuntime(
   const rawRuntime = (session.runtime ?? createRuntimeState()) as LegacyRuntimeSource &
     Partial<ChatSession['runtime']>
   const defaultRuntime = createRuntimeState()
-  const { workspaceAutoApprovalNotice: _legacy, ...runtimeSpread } =
-    rawRuntime as LegacyRuntimeSource & Record<string, unknown>
+  const {
+    workspaceAutoApprovalNotice: _legacy,
+    evidenceLedger: _legacyEvidenceLedger,
+    ...runtimeSpread
+  } = rawRuntime as LegacyRuntimeSource & Record<string, unknown>
   const stickyDockItems = mergeStickyDockFromLegacySource(rawRuntime)
   const restoredPendingInteraction = resolveRestoredPendingInteraction(rawRuntime)
   const isRunningEphemeral = rawRuntime.status === 'running' || session.isStreaming
@@ -589,7 +592,6 @@ function normalizeRestoredRuntime(
     ...(runtimeSpread as Partial<ChatSession['runtime']>),
     stickyDockItems,
     usageTelemetry: isArray(rawRuntime.usageTelemetry) ? rawRuntime.usageTelemetry : [],
-    evidenceLedger: isArray(rawRuntime.evidenceLedger) ? rawRuntime.evidenceLedger : [],
     handoffSuggestion: normalizeRestoredHandoffSuggestion(
       rawRuntime.handoffSuggestion,
       defaultRuntime.handoffSuggestion
@@ -613,6 +615,7 @@ function normalizeRestoredRuntime(
     connectionRetryMessage: null,
     awaitingConfirmationExecutionId: restoredPendingInteraction.awaitingConfirmationExecutionId,
     awaitingConfirmationMessage: restoredPendingInteraction.awaitingConfirmationMessage,
+    awaitingConfirmationDetail: restoredPendingInteraction.awaitingConfirmationDetail,
     awaitingConfirmationUserActionCards:
       restoredPendingInteraction.awaitingConfirmationUserActionCards,
     awaitingInputExecutionId: restoredPendingInteraction.awaitingInputExecutionId,
@@ -985,6 +988,7 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
   const storedTitle = (stored.title ?? '').trim()
   const derivedTitle = deriveSessionTitle(messages)
   const storedWithLegacyFields = stored as StoredChatSession & {
+    kind?: unknown
     thinkingDepth?: unknown
     toolSurfaceProfile?: unknown
     permissionApprovalMode?: unknown
@@ -993,7 +997,12 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     workspaceSandboxEnabled?: unknown
     runProfile?: unknown
   }
+  // 注：存量磁盘会话里的 `kind` 死轴（历史上区分 chat/dev，dev 已随开发工作台整体移除）
+  // 在这里被**读时丢弃**（不迁移文件）：显式拆出丢弃，不能只靠停用断言器——
+  // 剩余字段是 `...storedSessionFields` 原样透传，断言器不再产出 kind 不代表磁盘上的
+  // 原始值不会经这条 rest-spread 直接漏回运行态。
   const {
+    kind: _legacyKind,
     thinkingDepth: _legacyThinkingDepth,
     toolSurfaceProfile: _legacyToolSurfaceProfile,
     permissionApprovalMode: _legacyPermissionApprovalMode,
@@ -1004,14 +1013,29 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     ...storedSessionFields
   } = storedWithLegacyFields
 
-  const { scope: _resolvedLegacyScope, ...resolvedStoredSessionFields } =
+  const { scope: _resolvedLegacyScope, ...resolvedStoredSessionFieldsRaw } =
     resolveStoredChatSessionFields({
-      kind: stored.kind,
       goalMode: stored.goalMode,
+      executionModes: stored.executionModes,
       scope: stored.space,
       pureChatMode: stored.pureChatMode,
       promptFeatures: stored.promptFeatures,
     })
+  // 内核那层的归一是**不透明**的（只去重去空白，不认识具体 feature）。已退役的 feature id
+  // （2026-08-05 处决的 `proposal`）会原样从磁盘活回会话粘性，被 hook send 的「省略字段回落
+  // session 默认」一路送回内核。读入口按 Desktop 目录再剥一次，存量会话自愈。
+  // 模式轴读入：内核已把 `executionModes` / 旧 `promptFeatures:['plan']` / 旧 `goalMode`
+  // 折算成规范数组，这里投影回 renderer 的两个布尔（存量会话迁移在此闭环，不写回磁盘）。
+  const { executionModes: restoredExecutionModes, ...resolvedStoredSessionFieldsWithoutModes } =
+    resolvedStoredSessionFieldsRaw
+  const resolvedStoredSessionFields = {
+    ...resolvedStoredSessionFieldsWithoutModes,
+    goalMode: restoredExecutionModes.includes('goal'),
+    planMode: restoredExecutionModes.includes('plan'),
+    promptFeatures: normalizeDesktopPromptFeatures(
+      resolvedStoredSessionFieldsWithoutModes.promptFeatures
+    ),
+  }
   const restoredConversationBackend = restoreConversationBackend(stored)
   const restored = liftProjectAutoApprovalNoticeFromMessages(
     sanitizeSessionModelPayloads({
@@ -1064,6 +1088,10 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
 export function serializeSessionForDisk(session: ChatSession): string {
   const {
     executionGraph: _executionGraph,
+    // 执行模式轴按**规范形态**落盘（`executionModes: ExecutionModeId[]`），不落 renderer 的
+    // 两个布尔：磁盘是跨版本契约面，那里只该有一种形状。`goalMode` 仍随 `stored` 一起写出，
+    // 刻意保留——降级回旧版本时它是唯一读得懂的模式信息，且读入侧对两者取并集（幂等）。
+    planMode: _planMode,
     thinkingDepth: _thinkingDepth,
     toolSurfaceProfile: _toolSurfaceProfile,
     permissionApprovalMode: _legacyPermissionApprovalMode,
@@ -1084,7 +1112,18 @@ export function serializeSessionForDisk(session: ChatSession): string {
     workspaceSandboxEnabled?: unknown
     runProfile?: unknown
   }
-  return JSON.stringify(stored)
+  return JSON.stringify({
+    ...stored,
+    executionModes: toStoredExecutionModes(session),
+  })
+}
+
+/** renderer 的两个模式布尔 → 内核规范形态（归一后顺序稳定，落盘字节不抖）。 */
+function toStoredExecutionModes(session: ChatSession): ExecutionModeId[] {
+  return normalizeExecutionModes([
+    ...(session.goalMode ? ['goal'] : []),
+    ...(session.planMode ? ['plan'] : []),
+  ])
 }
 
 function branchTimelineKey(branchId: string): string {
@@ -1212,8 +1251,6 @@ export function moveSidebarFolderMember(
     : null
   const targetFolder = state.folders.find((folder) => folder.id === targetFolderId)
   if (!movingSession || !sourceFolder || !targetFolder) return state
-  if (sourceFolder.kind !== targetFolder.kind || movingSession.kind !== targetFolder.kind)
-    return state
   // 执行体边界不可拖动合并：engine/solo 或不同 engine/root 的成员绝不跨 folder。
   if (
     JSON.stringify(sourceFolder.executionBinding) !== JSON.stringify(targetFolder.executionBinding)
@@ -1301,11 +1338,26 @@ export function deleteFolderFromChatState(state: ChatState, folderId: string): C
     folders: remainingFolders,
     sessions: remainingSessions,
     activeFolderId,
-    surfaceActiveFolderIds: removeFolderFromSurfaceActiveFolderIds(state, folderId),
   }
 }
 
-/** 归档只改变 folder 可见性；成员会话、消息和工作区快照全部保留。 */
+/**
+ * # 归档的两条轴（`folder.archivedAt` / `folder.archivedMembers`）**正交**
+ *
+ * 「整条对话归档」与「对话内某个工作区归档」是两件独立的事，各自只读写自己那一格，
+ * 任何一侧都**不许改写另一侧**。
+ *
+ * 上一版不是这样：恢复单个成员时若 folder 处于归档态，会清空 `archivedAt` 并把**其余每个成员**
+ * 补写成一条独立成员归档——归档一条含 3 个工作区的对话、只恢复其中 1 个，另外 2 个就散成独立
+ * 归档条目，此后再没有任何操作能把它们当作一个整体恢复（folder 级恢复按钮只在整条已归档时渲染）。
+ * 那是一次**不可逆的语义降解**，且界面上没有任何提示说这次点击改写了整条对话的归档态。
+ *
+ * 正交之后两轴可以共存：一条已归档的对话里仍可以有单独归档的成员，folder 恢复后它们照旧
+ * 保持归档。存量盘上的两种形状（含上一版降解出来的那种）都是合法取值，读回来按语义解释即可，
+ * 不做文件迁移。
+ */
+
+/** 归档只改变 folder 可见性；成员会话、消息、工作区快照与成员归档轴全部保留。 */
 export function archiveFolderInChatState(
   state: ChatState,
   folderId: string,
@@ -1314,19 +1366,18 @@ export function archiveFolderInChatState(
   const target = state.folders.find((folder) => folder.id === folderId)
   if (!target || isPresent(target.archivedAt)) return state
 
+  // `isPinned` 不清：置顶是用户对这条对话的排序意图，归档只是把它移出列表。清掉等于让
+  // 「归档→恢复」变成有损往返（恢复回来置顶没了），而置顶在归档区本就不参与任何排序。
   return {
     ...state,
     folders: state.folders.map((folder) =>
-      folder.id === folderId
-        ? { ...folder, archivedAt, isPinned: false, updatedAt: archivedAt }
-        : folder
+      folder.id === folderId ? { ...folder, archivedAt, updatedAt: archivedAt } : folder
     ),
     activeFolderId: state.activeFolderId === folderId ? '' : state.activeFolderId,
-    surfaceActiveFolderIds: removeFolderFromSurfaceActiveFolderIds(state, folderId),
   }
 }
 
-/** 取消归档后恢复到原列表，但不抢占用户当前正在查看的会话。 */
+/** 取消归档后恢复到原列表，但不抢占用户当前正在查看的会话。成员归档轴原样保留。 */
 export function unarchiveFolderInChatState(state: ChatState, folderId: string): ChatState {
   const target = state.folders.find((folder) => folder.id === folderId)
   if (!target || !isPresent(target.archivedAt)) return state
@@ -1340,7 +1391,12 @@ export function unarchiveFolderInChatState(state: ChatState, folderId: string): 
   }
 }
 
-/** 单独归档一个工作区成员；folder 与其他可见成员保持不变。 */
+/**
+ * 单独归档一个工作区成员；folder 的归档态与其他成员保持不变。
+ *
+ * 不看 `folder.archivedAt`：两轴正交，归档 folder 里再单独归档一个成员是合法组合
+ * （folder 恢复后该成员仍归档）。此处曾在 folder 已归档时直接 return，与恢复方向不对称。
+ */
 export function archiveFolderMemberInChatState(
   state: ChatState,
   memberSessionId: string,
@@ -1352,7 +1408,6 @@ export function archiveFolderMemberInChatState(
     !session ||
     !folder ||
     !folder.memberSessionIds.includes(memberSessionId) ||
-    isPresent(folder.archivedAt) ||
     isFolderMemberArchived(folder, memberSessionId)
   )
     return state
@@ -1383,8 +1438,11 @@ export function archiveFolderMemberInChatState(
 }
 
 /**
- * 恢复单个工作区。若整个 folder 已归档，则只恢复目标成员，其他成员转为单独归档；
- * 普通成员归档恢复时，除非当前没有可见成员，否则不改变活跃工作区。
+ * 恢复单个工作区成员——**只**把它从 `archivedMembers` 里摘掉。
+ *
+ * folder 的归档态一格都不碰：整条对话要回来就点 folder 级恢复，那是另一条轴上的另一次点击。
+ * 没有对应成员归档记录时原样返回（不再借 `folder.archivedAt` 编一条出来）。
+ * 除非当前没有可见成员，否则不改变活跃工作区。
  */
 export function unarchiveFolderMemberInChatState(
   state: ChatState,
@@ -1393,26 +1451,12 @@ export function unarchiveFolderMemberInChatState(
   const session = state.sessions.find((entry) => entry.id === memberSessionId)
   const folder = session ? state.folders.find((entry) => entry.id === session.folderId) : null
   if (!session || !folder || !folder.memberSessionIds.includes(memberSessionId)) return state
-
-  const archivedMember = findArchivedFolderMember(folder, memberSessionId)
-  const folderArchivedAt = folder.archivedAt
-  if (!archivedMember && !isPresent(folderArchivedAt)) return state
+  if (!findArchivedFolderMember(folder, memberSessionId)) return state
 
   const restoredAt = Date.now()
-  const archivedMemberById = new Map(
-    folder.archivedMembers.map((entry) => [entry.memberSessionId, entry] as const)
+  const archivedMembers = folder.archivedMembers.filter(
+    (entry) => entry.memberSessionId !== memberSessionId
   )
-  const archivedMembers = isPresent(folderArchivedAt)
-    ? folder.memberSessionIds.flatMap((id) => {
-        if (id === memberSessionId) return []
-        return [
-          archivedMemberById.get(id) ?? {
-            memberSessionId: id,
-            archivedAt: folderArchivedAt,
-          },
-        ]
-      })
-    : folder.archivedMembers.filter((entry) => entry.memberSessionId !== memberSessionId)
   const visibleMemberSessionIds = folder.memberSessionIds.filter(
     (id) => !archivedMembers.some((entry) => entry.memberSessionId === id)
   )
@@ -1426,7 +1470,6 @@ export function unarchiveFolderMemberInChatState(
       entry.id === folder.id
         ? {
             ...entry,
-            archivedAt: null,
             archivedMembers,
             activeMemberSessionId,
             updatedAt: restoredAt,
@@ -1491,7 +1534,7 @@ export function selectFolderMemberSession(state: ChatState, sessionId: string): 
     return state
   return {
     ...state,
-    ...getActiveFolderPatchForFolder(state, folder),
+    activeFolderId: folder.id,
     folders: state.folders.map((folder) =>
       folder.id === session.folderId
         ? {
@@ -1504,12 +1547,8 @@ export function selectFolderMemberSession(state: ChatState, sessionId: string): 
   }
 }
 
-/** 找到 folder 内应恢复的聊天成员。 */
-export function resolveFolderMemberSessionIdForKind(
-  state: ChatState,
-  folderId: string,
-  kind: ChatSessionKind
-): string {
+/** 找到 folder 内应恢复的活跃成员会话。 */
+export function resolveFolderMemberSessionIdForKind(state: ChatState, folderId: string): string {
   const folder = state.folders.find((entry) => entry.id === folderId)
   if (!folder || isPresent(folder.archivedAt)) return ''
 
@@ -1518,7 +1557,6 @@ export function resolveFolderMemberSessionIdForKind(
     (session) =>
       session.id === preferredMemberId &&
       session.folderId === folder.id &&
-      session.kind === kind &&
       !isFolderMemberArchived(folder, session.id)
   )
   if (preferredSession) return preferredSession.id
@@ -1526,11 +1564,7 @@ export function resolveFolderMemberSessionIdForKind(
   return (
     folder.memberSessionIds.find((memberId) => {
       const session = state.sessions.find((entry) => entry.id === memberId)
-      return (
-        session?.folderId === folder.id &&
-        session.kind === kind &&
-        !isFolderMemberArchived(folder, memberId)
-      )
+      return session?.folderId === folder.id && !isFolderMemberArchived(folder, memberId)
     }) ?? ''
   )
 }
@@ -1541,14 +1575,11 @@ export interface GlobalSessionKindSelection {
 }
 
 /**
- * 找到切换到全局 session kind 时应激活的 folder + 成员。
- *
- * folder 的 kind 只描述它所属的侧栏分组；chat folder 的活跃成员仍可能是内嵌的
- * memory 成员。因此不能只恢复 folder.activeMemberSessionId，必须再次解析目标 kind。
+ * 找到切换到聊天会话时应激活的 folder + 成员：优先当前活跃 folder，否则取第一个
+ * 未归档、能解出活跃成员的 folder。
  */
 export function resolveGlobalSessionKindSelection(
-  state: ChatState,
-  kind: ChatSessionKind
+  state: ChatState
 ): Nullable<GlobalSessionKindSelection> {
   const activeFolder = toNullable(getActiveFolder(state))
   const candidateFolders = activeFolder
@@ -1556,9 +1587,9 @@ export function resolveGlobalSessionKindSelection(
     : state.folders
 
   for (const folder of candidateFolders) {
-    if (!isGlobalSessionKindFolder(folder, kind)) continue
+    if (isPresent(folder.archivedAt)) continue
 
-    const memberSessionId = resolveFolderMemberSessionIdForKind(state, folder.id, kind)
+    const memberSessionId = resolveFolderMemberSessionIdForKind(state, folder.id)
     if (memberSessionId) return { folderId: folder.id, memberSessionId }
   }
 
@@ -1629,7 +1660,6 @@ export function createFolderMemberSession(
   const baseTitle = toNullable(options.title?.trim())
   const session = createSession({
     folderId,
-    kind: folder.kind,
     space: options.space,
     projectRef: options.projectRef,
     browserSiteUrl: options.browserSiteUrl,
@@ -1638,7 +1668,7 @@ export function createFolderMemberSession(
   return {
     ...state,
     sessions: [...state.sessions, session],
-    ...getActiveFolderPatchForFolder(state, folder),
+    activeFolderId: folder.id,
     folders: state.folders.map((entry) =>
       entry.id === folderId
         ? {
@@ -1791,83 +1821,20 @@ export function getActiveFolder(state: ChatState): ChatFolder {
   ) ?? state.folders.find((folder) => !isPresent(folder.archivedAt)))!
 }
 
-export { getChatFolderSurfaceActiveKey }
+/**
+ * 严格版活跃 folder：只认 `activeFolderId` 指向的那一个，**不做**「随便挑一个没归档的」兜底。
+ * `getActiveFolder` 的兜底是为了让主聊天页永远有东西渲染；判断「到底有没有选中对话」必须用这个，
+ * 否则空选中态会被兜底伪装成有选中。
+ */
+export function getActiveFolderOrNull(state: ChatState): Nullable<ChatFolder> {
+  if (!state.activeFolderId) return null
 
-function getFolderSurfaceActiveKey(folder: Pick<ChatFolder, 'surfaceScope'>): Nullable<string> {
-  return folder.surfaceScope ? getChatFolderSurfaceActiveKey(folder.surfaceScope) : null
+  return toNullable(state.folders.find((entry) => entry.id === state.activeFolderId))
 }
 
-function removeFolderFromSurfaceActiveFolderIds(
-  state: ChatState,
-  folderId: string
-): Record<string, string> {
-  const current = state.surfaceActiveFolderIds ?? {}
-  let changed = false
-  const next: Record<string, string> = {}
-  for (const [key, value] of Object.entries(current)) {
-    if (value === folderId) {
-      changed = true
-      continue
-    }
-    next[key] = value
-  }
-  return changed ? next : current
-}
-
-function getActiveFolderPatchForFolder(
-  state: ChatState,
-  folder: Pick<ChatFolder, 'id' | 'surfaceScope'>
-): Pick<ChatState, 'activeFolderId' | 'surfaceActiveFolderIds'> {
-  const surfaceKey = getFolderSurfaceActiveKey(folder)
-  if (!surfaceKey)
-    return {
-      activeFolderId: folder.id,
-      surfaceActiveFolderIds: state.surfaceActiveFolderIds ?? {},
-    }
-
-  return {
-    activeFolderId: state.activeFolderId,
-    surfaceActiveFolderIds: {
-      ...(state.surfaceActiveFolderIds ?? {}),
-      [surfaceKey]: folder.id,
-    },
-  }
-}
-
-export function getActiveFolderIdForSurface(
-  state: ChatState,
-  surfaceScope?: LooseOptional<ChatFolderSurfaceScope>
-): string {
-  const scope = toNullable(surfaceScope)
-  if (!scope) return state.activeFolderId
-
-  const folderId = state.surfaceActiveFolderIds?.[getChatFolderSurfaceActiveKey(scope)] ?? ''
-  const folder = state.folders.find((entry) => entry.id === folderId)
-  if (
-    folder?.surfaceScope?.surface === scope.surface &&
-    folder.surfaceScope.resourceId === scope.resourceId &&
-    !isPresent(folder.archivedAt)
-  )
-    return folder.id
-
-  return ''
-}
-
-export function getActiveFolderForSurface(
-  state: ChatState,
-  surfaceScope?: LooseOptional<ChatFolderSurfaceScope>
-): Nullable<ChatFolder> {
-  const activeFolderId = getActiveFolderIdForSurface(state, surfaceScope)
-  if (!activeFolderId) return null
-
-  return toNullable(state.folders.find((folder) => folder.id === activeFolderId))
-}
-
-export function getActiveSessionForSurface(
-  state: ChatState,
-  surfaceScope?: LooseOptional<ChatFolderSurfaceScope>
-): Nullable<ChatSession> {
-  const folder = getActiveFolderForSurface(state, surfaceScope)
+/** 严格版活跃成员会话；没有选中 folder 或其成员全部归档时为 null（调用方回落占位会话）。 */
+export function getActiveSessionOrNull(state: ChatState): Nullable<ChatSession> {
+  const folder = getActiveFolderOrNull(state)
   if (!folder) return null
   const visibleMemberIds = new Set(getVisibleFolderMemberSessionIds(folder))
   return toNullable(
@@ -1894,28 +1861,6 @@ export function getActiveSession(state: ChatState): ChatSession {
       const owner = state.folders.find((entry) => entry.id === session.folderId)
       return !!owner && !isPresent(owner.archivedAt) && !isFolderMemberArchived(owner, session.id)
     }))!
-}
-
-export function isGlobalSessionKindFolder(
-  folder: Pick<ChatFolder, 'archivedAt' | 'kind' | 'surfaceScope'>,
-  kind: ChatSessionKind
-): boolean {
-  return folder.kind === kind && !folder.surfaceScope && !isPresent(folder.archivedAt)
-}
-
-/** 返回某 kind 的最近全局 folder 的活跃成员会话（kind 现在是 folder 级属性）。 */
-export function getMostRecentSessionByKind(state: ChatState, kind: ChatSessionKind) {
-  const folder = state.folders.find((entry) => isGlobalSessionKindFolder(entry, kind))
-  if (!folder) return null
-  const visibleMemberIds = new Set(getVisibleFolderMemberSessionIds(folder))
-  return toNullable(
-    state.sessions.find(
-      (session) => session.id === folder.activeMemberSessionId && visibleMemberIds.has(session.id)
-    ) ??
-      state.sessions.find(
-        (session) => session.folderId === folder.id && visibleMemberIds.has(session.id)
-      )
-  )
 }
 
 export function updateActiveSession(

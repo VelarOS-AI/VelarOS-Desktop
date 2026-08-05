@@ -71,8 +71,9 @@ import {
   sortSessions,
 } from '../../../state/session/chatSessionState'
 
-import { HandoffSuggestionResolveEventName } from './handoffSuggestion.pure'
+import { handoffSuggestionResolvePort } from './handoffSuggestionResolvePort'
 import { activateHookTargetFolder, resolveHookCreationFolder } from './hookChatTargeting.pure'
+import { resolveHookExecutionModes } from './hookExecutionModeAxis.pure'
 import { forceArmHandoffSuggestionForSession } from './useChatHandoffSuggestion'
 
 const log = Log.tag('use-chat-gateway-bridges')
@@ -204,7 +205,6 @@ export function useChatGatewayBridges({
         const session = createSession({
           id: event.sessionId,
           folderId: existingFolder.id,
-          kind: 'chat',
           ...memberSpaceOptions,
         })
         setChatState((prev) =>
@@ -239,14 +239,11 @@ export function useChatGatewayBridges({
         const executionBinding = buildHookExecutionBinding(event, hookProjectRoot)
         const folder = createFolder({
           id: event.folderId?.trim() || undefined,
-          kind: 'chat',
-          surfaceScope: null,
           executionBinding,
         })
         const session = createSession({
           id: event.sessionId,
           folderId: folder.id,
-          kind: 'chat',
           ...memberSpaceOptions,
         })
         const seededFolder: ChatFolder = {
@@ -340,6 +337,17 @@ export function useChatGatewayBridges({
     const effectivePromptFeatures = effectivePureChatMode
       ? []
       : (config.promptFeatures ?? sessionForSend.promptFeatures)
+    // 执行模式轴同款回落：hook 三格模式形态全省略时用会话粘性值。**与能力轴分开算**是拆轴
+    // 的要点——拆轴前只想改能力的 hook（只传 promptFeatures）会连模式一起覆盖掉。
+    // 折算规则（整轴声明 vs 逐模式覆盖、旧形态 promptFeatures 并入）见 pure 模块的判决注释。
+    const effectiveExecutionModes = effectivePureChatMode
+      ? []
+      : resolveHookExecutionModes({
+          executionModes: config.executionModes,
+          promptFeatures: config.promptFeatures,
+          goalMode: config.goalMode,
+          session: sessionForSend,
+        })
 
     prepareSessionStreamStart(memberId, {
       // 流式 <artifact> 协议解析随本次生效 feature 开关(曾写死 false 致协议全局失效)。
@@ -349,7 +357,12 @@ export function useChatGatewayBridges({
     setPendingClientRequest(streamScopeId, requestPayload)
     updateChatSession(memberId, (session) =>
       applyOptimisticUserMessageToSession(
-        { ...session, promptFeatures: effectivePromptFeatures },
+        {
+          ...session,
+          promptFeatures: effectivePromptFeatures,
+          goalMode: isSystemSpace ? false : effectiveExecutionModes.includes('goal'),
+          planMode: effectiveExecutionModes.includes('plan'),
+        },
         userMessage
       )
     )
@@ -419,7 +432,10 @@ export function useChatGatewayBridges({
         locale,
         space: sessionForSend.space,
         pureChatMode: effectivePureChatMode,
-        goalMode: isSystemSpace ? false : (config.goalMode ?? sessionForSend.goalMode),
+        goalMode: isSystemSpace ? false : effectiveExecutionModes.includes('goal'),
+        executionModes: isSystemSpace
+          ? effectiveExecutionModes.filter((mode) => mode !== 'goal')
+          : effectiveExecutionModes,
         provider: config.provider || sessionForSend.selectedProvider || undefined,
         model: config.model?.trim() || sessionForSend.selectedModel || undefined,
         runProfile: config.runProfile,
@@ -495,7 +511,7 @@ export function useChatGatewayBridges({
     if (!armed) log.warn('hook arm handoff: target session not found', { sessionId })
   })
 
-  /** hook resolve_handoff：等价点击当前布防卡的「开新会话续跑/暂不」——复用卡片同一解析事件。 */
+  /** hook resolve_handoff：等价点击当前布防卡的「开新会话续跑/暂不」——复用卡片同一解析端口。 */
   const handleHookResolveHandoff = useMemoizedFn((event: ChatHookResolveHandoffEvent): void => {
     const sessionId = event.sessionId.trim()
     if (!sessionId) return
@@ -505,11 +521,7 @@ export function useChatGatewayBridges({
       log.warn('hook resolve handoff: no armed handoff card', { sessionId })
       return
     }
-    window.dispatchEvent(
-      new CustomEvent(HandoffSuggestionResolveEventName, {
-        detail: { sessionId, cardId, approved: event.approved },
-      })
-    )
+    handoffSuggestionResolvePort.resolve({ sessionId, cardId, approved: event.approved })
   })
 
   useEffect(() => {

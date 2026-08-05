@@ -14,17 +14,11 @@ import { isArray, isObject, isString } from '@velaros-ai/core'
 // 前台/后台/快照恢复三条路径上必须给同一个答案；判定散开过一次，后台会话的终止事件与
 // 前台走了两套口径，答案永不落盘（见 useChatStreamingListen 头注）。
 //
-// **白名单是安全边界**：`readEnabledPromptFeatures` / `readDisabledPromptFeatures` 只认
-// 白名单内的 feature id——工具结果是模型可影响的输入，未过滤等于让模型自行开启任意提示特性。
-import {
-  DesktopPluginPromptFeatures,
-  DesktopRuntimeClosablePromptFeatures,
-} from '@/runtime/conversation/desktopPromptFeaturePolicy'
+// **白名单是安全边界**：`readEnabledPromptFeatures` 只认白名单内的 feature id——
+// 工具结果是模型可影响的输入，未过滤等于让模型自行开启任意提示特性。
+import { DesktopPluginPromptFeatures } from '@/runtime/conversation/desktopPromptFeaturePolicy'
 
 const PluginPromptFeatureIds = new Set<ChatPromptFeatureId>(DesktopPluginPromptFeatures)
-const RuntimeDisablePromptFeatureIds = new Set<ChatPromptFeatureId>(
-  DesktopRuntimeClosablePromptFeatures
-)
 
 export function readEnabledPromptFeatures(result: unknown): ChatPromptFeatureId[] {
   if (!result || !isObject(result)) return []
@@ -35,18 +29,6 @@ export function readEnabledPromptFeatures(result: unknown): ChatPromptFeatureId[
   return [...new Set(features)].filter(
     (feature): feature is ChatPromptFeatureId =>
       isString(feature) && PluginPromptFeatureIds.has(feature as ChatPromptFeatureId)
-  )
-}
-
-export function readDisabledPromptFeatures(result: unknown): ChatPromptFeatureId[] {
-  if (!result || !isObject(result)) return []
-
-  const features = (result as Record<string, unknown>).disabledPromptFeatures
-  if (!isArray(features)) return []
-
-  return [...new Set(features)].filter(
-    (feature): feature is ChatPromptFeatureId =>
-      isString(feature) && RuntimeDisablePromptFeatureIds.has(feature as ChatPromptFeatureId)
   )
 }
 

@@ -10,8 +10,9 @@ import {
 } from 'node:fs/promises'
 import { dirname, isAbsolute, resolve } from 'node:path'
 
+import type { BrowserSiteContext } from '@velaros-ai/browser/core'
 import { getRelativePathInsideRoot } from '@velaros-ai/browser/core'
-import { isNotNull, isNull, isObject } from '@velaros-ai/core'
+import { isEmpty, isNotNull, isNull, isObject } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type {
   ProjectFileEntry,
@@ -63,24 +64,32 @@ function normalizeRelativePath(path: LooseOptional<string>): string {
  */
 class BrowserWorkspaceFileAccess {
   private readonly workspaceRoot: string
+  /**
+   * 只读的历史根，按新→旧排列。
+   *
+   * 站点资产从「按会话」换成「按站点」时不能把用户攒下的东西弄丢，也不该在启动路径上跑
+   * 一次性搬迁（遍历全部会话目录、搬到一半失败比不搬更糟）。取而代之：**写只写主根，
+   * 读不到才依次回退**。回退是幂等的，用户每碰一次旧资产就自然继续可用。
+   */
+  private readonly legacyWorkspaceRoots: readonly string[]
 
-  constructor(workspaceRoot: string) {
+  constructor(workspaceRoot: string, legacyWorkspaceRoots: readonly string[] = []) {
     this.workspaceRoot = resolve(workspaceRoot)
+    this.legacyWorkspaceRoots = legacyWorkspaceRoots.map((root) => resolve(root))
   }
 
+  /** 主根 + 历史根，读路径按此顺序探测。 */
+  private get readRoots(): readonly string[] {
+    return [this.workspaceRoot, ...this.legacyWorkspaceRoots]
+  }
+
+  /**
+   * 列目录：主根与历史根**取并集**，同名相对路径以主根为准。
+   *
+   * 只列主根会让「换粒度」在界面上等价于「资产没了」——制品面板是用户确认自己东西还在的
+   * 唯一入口。上限按合并后的总数算，不给历史根额外配额。
+   */
   public async listFiles(options: ProjectListOptions = {}): Promise<ProjectFileEntry[]> {
-    const target = await this.resolveExistingPath(options.path ?? '.')
-    const targetStats = await stat(target.path).catch((error: any) => {
-      if (isMissingFileError(error)) return null
-      throw error
-    })
-
-    if (!targetStats) return []
-
-    if (targetStats.isFile()) return [{ path: target.path, type: 'file' }]
-
-    if (!targetStats.isDirectory()) return []
-
     const recursive = !!options.recursive
     const limit = clampInteger(options.limit, 1, MaxListLimit, DefaultListLimit)
     const maxDepth = clampInteger(
@@ -90,6 +99,58 @@ class BrowserWorkspaceFileAccess {
       recursive ? DefaultListMaxDepth : 1
     )
     const entries: ProjectFileEntry[] = []
+    const seenRelativePaths = new Set<string>()
+
+    for (const workspaceRoot of this.readRoots) {
+      if (entries.length >= limit) break
+      await this.collectRootEntries({
+        workspaceRoot,
+        path: options.path ?? '.',
+        recursive,
+        limit,
+        maxDepth,
+        entries,
+        seenRelativePaths,
+      })
+    }
+
+    return entries
+  }
+
+  private async collectRootEntries(input: {
+    workspaceRoot: string
+    path: string
+    recursive: boolean
+    limit: number
+    maxDepth: number
+    entries: ProjectFileEntry[]
+    seenRelativePaths: Set<string>
+  }): Promise<void> {
+    const { entries, limit, maxDepth, recursive, seenRelativePaths } = input
+    const target = await this.resolveExistingPathInRoot(input.workspaceRoot, input.path).catch(
+      () => null
+    )
+    if (!target) return
+
+    const targetStats = await stat(target.path).catch((error: any) => {
+      if (isMissingFileError(error)) return null
+      throw error
+    })
+    if (!targetStats) return
+
+    const pushEntry = (entryPath: string, type: ProjectFileEntry['type']): boolean => {
+      const relativePath = getRelativePathInsideRoot(target.root, entryPath)
+      if (!relativePath || seenRelativePaths.has(relativePath)) return false
+      seenRelativePaths.add(relativePath)
+      entries.push({ path: entryPath, type })
+      return true
+    }
+
+    if (targetStats.isFile()) {
+      pushEntry(target.path, 'file')
+      return
+    }
+    if (!targetStats.isDirectory()) return
 
     const visit = async (directory: string, depth: number): Promise<void> => {
       if (entries.length >= limit) return
@@ -112,18 +173,17 @@ class BrowserWorkspaceFileAccess {
         }
 
         if (dirent.isDirectory()) {
-          entries.push({ path: entryPath, type: 'directory' })
+          pushEntry(entryPath, 'directory')
           if (recursive && depth < maxDepth) {
             await visit(entryPath, depth + 1)
           }
         } else if (dirent.isFile()) {
-          entries.push({ path: entryPath, type: 'file' })
+          pushEntry(entryPath, 'file')
         }
       }
     }
 
     await visit(target.path, 1)
-    return entries
   }
 
   public async readFile(
@@ -184,12 +244,17 @@ class BrowserWorkspaceFileAccess {
   ): Promise<ProjectReadFileResult> {
     if (!isAbsolute(path)) return this.readFile(path, startLine, endLine, maxChars)
 
-    const root = await this.ensureRoot()
-    if (!getRelativePathInsideRoot(this.workspaceRoot, resolve(path))) {
+    // 历史根也算「当前网站工作区」：制品面板列出来的旧资产带的是旧绝对路径，
+    // 只认主根会让用户点开自己昨天存的快照时被判越权。
+    const owningRoot = this.readRoots.find((root) =>
+      getRelativePathInsideRoot(root, resolve(path))
+    )
+    if (!owningRoot) {
       throw new AppError('PERMISSION', '只能预览当前网站浏览器工作区内的文件。', undefined, {
         path,
       })
     }
+    const root = await this.ensureRoot(owningRoot)
     const existing = await realpath(path).catch((error: any) => {
       if (isMissingFileError(error)) {
         throw new AppError('NOT_FOUND', '找不到浏览器工作区文件。', error, { path })
@@ -271,8 +336,37 @@ class BrowserWorkspaceFileAccess {
     return { path: target.path, deleted: true }
   }
 
+  /**
+   * 在主根与历史根里依次找一份**已存在**的文件；都没有时按主根解析（错误信息指向新位置）。
+   *
+   * 只有读路径走这里。写路径永远只认主根：回退读是为了不丢旧资产，不是为了让写入分叉。
+   */
+  private async resolveExistingPathAcrossRoots(
+    path: string
+  ): Promise<BrowserWorkspaceResolvedPath> {
+    for (const root of this.legacyWorkspaceRoots) {
+      const candidate = await this.resolveExistingPathInRoot(root, path).catch(() => null)
+      if (!candidate) continue
+      const stats = await lstat(candidate.path).catch(() => null)
+      if (stats) return candidate
+    }
+
+    return this.resolveExistingPathInRoot(this.workspaceRoot, path)
+  }
+
   private async resolveExistingPath(path: string): Promise<BrowserWorkspaceResolvedPath> {
-    const root = await this.ensureRoot()
+    const primary = await this.resolveExistingPathInRoot(this.workspaceRoot, path)
+    const primaryStats = await lstat(primary.path).catch(() => null)
+    if (primaryStats || isEmpty(this.legacyWorkspaceRoots)) return primary
+
+    return this.resolveExistingPathAcrossRoots(path)
+  }
+
+  private async resolveExistingPathInRoot(
+    workspaceRoot: string,
+    path: string
+  ): Promise<BrowserWorkspaceResolvedPath> {
+    const root = await this.ensureRoot(workspaceRoot)
     const resolvedPath = this.resolveInsideRoot(root, path)
     const existingStats = await lstat(resolvedPath).catch((error: any) => {
       if (isMissingFileError(error)) return null
@@ -315,9 +409,9 @@ class BrowserWorkspaceFileAccess {
     return { path: resolvedPath, root }
   }
 
-  private async ensureRoot(): Promise<string> {
-    await mkdir(this.workspaceRoot, { recursive: true })
-    return realpath(this.workspaceRoot)
+  private async ensureRoot(workspaceRoot: string = this.workspaceRoot): Promise<string> {
+    await mkdir(workspaceRoot, { recursive: true })
+    return realpath(workspaceRoot)
   }
 
   private resolveInsideRoot(root: string, path: string): string {
@@ -333,8 +427,22 @@ class BrowserWorkspaceFileAccess {
   }
 }
 
-function createBrowserWorkspaceFileAccess(workspaceRoot: string): BrowserWorkspaceFileAccess {
-  return new BrowserWorkspaceFileAccess(workspaceRoot)
+function createBrowserWorkspaceFileAccess(
+  workspaceRoot: string,
+  legacyWorkspaceRoots: readonly string[] = []
+): BrowserWorkspaceFileAccess {
+  return new BrowserWorkspaceFileAccess(workspaceRoot, legacyWorkspaceRoots)
 }
 
-export { BrowserWorkspaceFileAccess, createBrowserWorkspaceFileAccess }
+/** 直接按站点上下文建文件访问器；历史根的挂接口径只有这一处，免得每个调用点各记一遍。 */
+function createBrowserSiteWorkspaceFileAccess(
+  context: Pick<BrowserSiteContext, 'workspaceRoot' | 'legacyWorkspaceRoots'>
+): BrowserWorkspaceFileAccess {
+  return new BrowserWorkspaceFileAccess(context.workspaceRoot, context.legacyWorkspaceRoots ?? [])
+}
+
+export {
+  BrowserWorkspaceFileAccess,
+  createBrowserSiteWorkspaceFileAccess,
+  createBrowserWorkspaceFileAccess,
+}

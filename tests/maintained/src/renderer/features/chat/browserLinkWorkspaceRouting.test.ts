@@ -76,7 +76,6 @@ void describe('browser link workspace routing', () => {
       folders: [folder],
       sessions: [session],
       activeFolderId: folder.id,
-      surfaceActiveFolderIds: {},
     }
     const first = selectOrCreateFolderMemberSession(initialState, folder.id, {
       space: WorkspaceSpaceKind.Browser,

@@ -39,7 +39,9 @@ interface ComposerDraftState {
   /** 纯渲染偏好：不进入发送 payload，也不改变 thinkingDepth。 */
   showThinkingProcess: boolean
   promptFeatures: ChatPromptFeatureId[]
+  /** 执行模式轴（与 promptFeatures 正交）：目标 / 计划各一格。 */
   goalMode: boolean
+  planMode: boolean
   /** 仅对外部引擎会话有意义；Velar 执行链完全不读它。 */
   engineOverrides: ComposerEngineOverridesState
   selection: Nullable<ChatInputSelectionRange>
@@ -54,6 +56,7 @@ interface ComposerQueuedDraftLike {
   thinkingDepth: ReasoningLevel
   promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
+  planMode: boolean
   selectedSkillIds: string[]
   virtualPasteReferences?: ChatVirtualPasteReference[]
   value: string
@@ -84,6 +87,7 @@ export interface UseChatComposerDraftStateReturn {
   setShowThinkingProcess: (visible: boolean) => void
   setPromptFeatures: (promptFeatures: ChatPromptFeatureId[]) => void
   setGoalMode: (enabled: boolean) => void
+  setPlanMode: (enabled: boolean) => void
   setEngineOverride: (id: keyof ComposerEngineOverridesState, value: Nullable<string>) => void
   setSelection: (selection: ChatInputSelectionRange) => void
   setSelectedSkillIds: (selectedSkillIds: string[]) => void
@@ -141,6 +145,7 @@ function createEmptyComposerDraftState(
     showThinkingProcess: true,
     promptFeatures: [],
     goalMode: isTrue(input.goalMode),
+    planMode: false,
     engineOverrides: createEmptyComposerEngineOverrides(),
     selection: null,
     selectedSkillIds: [],
@@ -173,6 +178,8 @@ function normalizeComposerDraftState(draft: ComposerDraftState): ComposerDraftSt
     // 老草稿缓存里没有这一格、或只有旧版本的部分键（模块级缓存跨 HMR 存活），因此按空壳
     // **逐键**补齐——否则读它的地方会拿到 undefined 并在展开时把整格删掉。
     engineOverrides: { ...createEmptyComposerEngineOverrides(), ...draft.engineOverrides },
+    // 同上：`planMode` 是 2026-08-06 新增的格，跨 HMR 存活的老草稿缓存里没有它。
+    planMode: isTrue(draft.planMode),
     virtualPasteReferences: draft.virtualPasteReferences ?? [],
     selection: normalizeComposerDraftSelection(draft.selection, input.length),
   }
@@ -338,6 +345,7 @@ export function useChatComposerDraftState({
           thinkingDepth: item.thinkingDepth,
           promptFeatures: uniqueValues([...previous.promptFeatures, ...item.promptFeatures]),
           goalMode: previous.goalMode || item.goalMode,
+          planMode: previous.planMode || item.planMode,
           selection: {
             start: input.length,
             end: input.length,
@@ -387,6 +395,12 @@ export function useChatComposerDraftState({
   const setGoalMode = useCallback(
     (goalMode: boolean): void => {
       setDraft({ goalMode })
+    },
+    [setDraft]
+  )
+  const setPlanMode = useCallback(
+    (planMode: boolean): void => {
+      setDraft({ planMode })
     },
     [setDraft]
   )
@@ -449,6 +463,7 @@ export function useChatComposerDraftState({
     setShowThinkingProcess,
     setPromptFeatures,
     setGoalMode,
+    setPlanMode,
     setEngineOverride,
     setSelection,
     setSelectedSkillIds,

@@ -221,14 +221,14 @@ class ChatFolderRegistryStore {
 
     return {
       id,
-      kind: 'chat',
       title: isString(record.title) ? record.title : '',
       titleManuallyEdited: !!record.titleManuallyEdited,
       isPinned: !!record.isPinned,
       sidebarOrder: numberOrNull(record.sidebarOrder),
       archivedAt: numberOrNull(record.archivedAt),
+      // 注：存量 folders.json 里的 `surfaceScope`/`kind` 死轴在这里被**读时丢弃**（不迁移文件）：
+      // 归一化只写回本对象列出的字段，旧字段读进来即消失，下一次落盘自然不再出现。
       archivedMembers,
-      surfaceScope: this.normalizeSurfaceScope(record.surfaceScope),
       executionBinding,
       createdAt: isNumber(record.createdAt) ? record.createdAt : Date.now(),
       updatedAt: isNumber(record.updatedAt) ? record.updatedAt : Date.now(),
@@ -237,14 +237,6 @@ class ChatFolderRegistryStore {
         ? record.activeMemberSessionId
         : (memberSessionIds[0] ?? ''),
     }
-  }
-
-  private normalizeSurfaceScope(value: unknown): ChatFolderRegistryEntry['surfaceScope'] {
-    const record = asRecord(value)
-    if (!record) return null
-    const resourceId =
-      trimmedStringOrEmpty(record.resourceId) || trimmedStringOrEmpty(record.projectRoot)
-    return resourceId ? { surface: 'project', resourceId } : null
   }
 
   private normalizeExecutionBinding(value: unknown): ChatFolderRegistryEntry['executionBinding'] {

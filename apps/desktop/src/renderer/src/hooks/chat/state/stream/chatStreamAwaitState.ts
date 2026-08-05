@@ -85,6 +85,9 @@ export function applyAwaitingConfirmationState(
               payload.executionId ?? session.runtime.awaitingConfirmationExecutionId,
             awaitingConfirmationMessage:
               payload.confirmationMessage ?? session.runtime.awaitingConfirmationMessage,
+            // 结构化信封与散文同一批到达；缺席时保留上一次（同一次确认可能被重放）。
+            awaitingConfirmationDetail:
+              payload.confirmationDetail ?? session.runtime.awaitingConfirmationDetail,
             awaitingConfirmationUserActionCards:
               payload.userActionCards ?? session.runtime.awaitingConfirmationUserActionCards,
           }

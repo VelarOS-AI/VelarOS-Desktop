@@ -69,6 +69,26 @@ function refreshSharedModOverview(force: boolean): void {
   })
 }
 
+/**
+ * main 侧 mod 激活真值在 renderer 的**唯一投影**（按 mod id 问，不认识任何具体 mod）。
+ *
+ * `partial` 与 `active` 同判开：部分激活的包该出的贡献已经出了，按「没激活」处理会让界面与
+ * main 侧的工具档给出相反结论。快照未到达（`null`）时判关：门开着才放行，不确定当关着。
+ */
+export function isAgentModActiveInOverview(
+  overview: LooseOptional<SystemModOverview>,
+  modId: string
+): boolean {
+  return (
+    overview?.packs.some(
+      (pack) =>
+        pack.id === modId &&
+        pack.enabled &&
+        (pack.status === 'active' || pack.status === 'partial')
+    ) ?? false
+  )
+}
+
 export function useShellModOverview(): Nullable<SystemModOverview> {
   const overview = useSyncExternalStore(
     useCallback((onStoreChange: () => void) => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 import type {
@@ -13,20 +13,33 @@ import type { SystemMemoryConfigPatch } from '@hooks/app/provider/appContext.sha
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { rendererIpc } from '@/ipc'
 
+/** 记忆树档的 id。树档专属读数只在它真的是当前权威层时才有意义。 */
+const TreeBackendId = 'tree'
+
 export function useMemorySettings() {
   const { config, setConfig } = useAppConfig().memory
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
-  const [diagnostics, setDiagnostics] = useState<Nullable<MemoryTreeDiagnosticsSnapshot>>(null)
+  const [treeDiagnostics, setTreeDiagnostics] =
+    useState<Nullable<MemoryTreeDiagnosticsSnapshot>>(null)
   const [storeOverview, setStoreOverview] = useState<Nullable<MemoryStoreOverview>>(null)
   const [lastRun, setLastRun] = useState<Nullable<MemoryTreeDreamRunSummary>>(null)
   const [loading, setLoading] = useState(true)
   const [running, setRunning] = useState(false)
   const [rebuilding, setRebuilding] = useState(false)
 
+  /**
+   * **读数只有一个权威源**：条数 / 待整理 / 版本一律来自当前后端自己的 `inspect()`。
+   *
+   * 这里曾经是两条路——界面显示的是记忆树诊断，真实写入/召回走的是窄端口后端。出厂权威层
+   * 换成文件记忆之后，两条路就分叉了：用户聊了一周，设置页显示「Evidence 0 条 · 树版本 v0」，
+   * 紧挨着写「记忆 37 条」。第一反应必然是「记忆坏了」。
+   */
   const refresh = useCallback(async (): Promise<void> => {
     setLoading(true)
+    let overview: Nullable<MemoryStoreOverview> = null
     try {
-      setDiagnostics(Result.unwrap(await rendererIpc.settings.getMemoryTreeDiagnostics()))
+      overview = Result.unwrap(await rendererIpc.settings.getMemoryStoreOverview())
+      setStoreOverview(overview)
     } catch (error) {
       messageLatest.current.error({
         title: tLatest.current('settings.memoryDiagnosticsFailed'),
@@ -35,13 +48,18 @@ export function useMemorySettings() {
     } finally {
       setLoading(false)
     }
-    // 后端读数与树诊断分开报错：后端面读不到不该把「记忆状态读不到」也一起说出来，
-    // 那是两个不同的失败（一个是装配面，一个是树档本身）。
+
+    // 树档专属读数（概念/经历/关系/树节点）只在树档在跑时才去问——对文件后端而言那是一个
+    // 恒为 0 的空库读数，读了只会在界面上多出一行假话。
+    if (overview?.active.id !== TreeBackendId) {
+      setTreeDiagnostics(null)
+      return
+    }
     try {
-      setStoreOverview(Result.unwrap(await rendererIpc.settings.getMemoryStoreOverview()))
+      setTreeDiagnostics(Result.unwrap(await rendererIpc.settings.getMemoryTreeDiagnostics()))
     } catch (error) {
       messageLatest.current.error({
-        title: tLatest.current('settings.memoryBackendOverviewFailed'),
+        title: tLatest.current('settings.memoryTreeDiagnosticsFailed'),
         description: AppError.getMessage(error),
       })
     }
@@ -64,11 +82,19 @@ export function useMemorySettings() {
     [messageLatest, setConfig, tLatest]
   )
 
+  /**
+   * 「现在整理」只在后端声明了 `dream` 时存在。
+   *
+   * 文件后端写入即最终态，没有整理管线；把按钮一直摆在那里，用户每按一次都在整理 0 条，
+   * 而这看起来完全像一个坏掉的功能。
+   */
+  const canConsolidate = !!storeOverview?.active.verbs.includes('dream')
+
   const runNow = useCallback(async (): Promise<void> => {
     if (running) return
     setRunning(true)
     try {
-      const run = Result.unwrap(await rendererIpc.settings.runMemoryDreamNow())
+      const run = Result.unwrap(await rendererIpc.settings.consolidateMemoryNow())
       setLastRun(run)
       messageLatest.current.success({
         title: tLatest.current('settings.memoryRunCompleted'),
@@ -117,17 +143,35 @@ export function useMemorySettings() {
     }
   }, [messageLatest, rebuilding, refresh, tLatest])
 
-  return {
-    config,
-    diagnostics,
-    storeOverview,
-    lastRun,
-    loading,
-    running,
-    rebuilding,
-    refresh,
-    runNow,
-    rebuildDerivedIndexes,
-    updateConfig,
-  }
+  return useMemo(
+    () => ({
+      config,
+      storeOverview,
+      /** 树档专属读数；非树档时为 null（不是 0，是「这个概念不存在」）。 */
+      treeDiagnostics,
+      canConsolidate,
+      lastRun,
+      loading,
+      running,
+      rebuilding,
+      refresh,
+      runNow,
+      rebuildDerivedIndexes,
+      updateConfig,
+    }),
+    [
+      canConsolidate,
+      config,
+      lastRun,
+      loading,
+      rebuildDerivedIndexes,
+      rebuilding,
+      refresh,
+      runNow,
+      running,
+      storeOverview,
+      treeDiagnostics,
+      updateConfig,
+    ]
+  )
 }

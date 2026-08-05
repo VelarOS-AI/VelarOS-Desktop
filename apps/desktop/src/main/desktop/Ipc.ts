@@ -5,6 +5,7 @@ import type {
 import type {
   BrowserPageNavigationResult,
   BrowserPageWindowState,
+  BrowserRecipeDryRunSummary,
   BrowserRecipeSkeletonPreview,
   BrowserScreenshotArtifact,
   BrowserUserScriptMutationResult,
@@ -233,6 +234,17 @@ class DesktopIpc extends IpcEndpoint {
       const result = await this.modService.rollback(request.id)
       return { packId: result.pack.id, reloadRequired: result.reloadRequired }
     })
+    // Ring 0 授权的**撤销**面。授予不在这条路上——授予只发生在主进程 broker 的原生模态里，
+    // IPC 上开一个「授予」口就是绕过 Ring 0 的第二条授权面（裁决 9 的「临时放行」）。
+    this.handleResult(IpcChannel.System_RevokeModPermission, (_event, request) => {
+      if (!isString(request?.modId) || isBlank(request.modId)) {
+        throw new AppError('VALIDATION', 'Mod id is required')
+      }
+      if (!isString(request.permission) || isBlank(request.permission)) {
+        throw new AppError('VALIDATION', 'Permission is required')
+      }
+      return this.modService.revokeModPermission(request.modId, request.permission)
+    })
     // 壳 UI 贡献的 `invoke-capability` 出口（蓝图 10.4）：判定链整条在
     // `invokeModCapability` 里，本处只做 IPC 边界的形状校验——把判定拆到两处，
     // 「默认 deny」就会有两个版本。
@@ -430,6 +442,17 @@ class DesktopIpc extends IpcEndpoint {
           normalized.sessionId,
           normalized.path
         )
+      }
+    )
+
+    this.handleResult(
+      IpcChannel.Browser_DryRunRecipe,
+      (
+        event,
+        request: DesktopBrowserRecipeSkeletonPreviewRequest
+      ): Promise<BrowserRecipeDryRunSummary> => {
+        const normalized = withResolvedDesktopSession(event, request)
+        return this.desktopSpaceService.dryRunBrowserRecipe(normalized.sessionId, normalized.path)
       }
     )
 

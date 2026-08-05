@@ -143,7 +143,14 @@ function createWebTools(providerScriptRegistry: ProviderScriptRegistryPort) {
       '直读已知网页：传 url（http/https），返回的 source_id 可用于 has_more 续读。',
     ],
     examples: [{ source_id: 'src_abc' }, { url: 'https://example.com/docs/guide' }],
-    notes: ['has_more=true 时可用同一 source_id 继续读取。', '内网/本机地址会被安全检查拒绝。'],
+    notes: [
+      'has_more=true 时可用同一 source_id 继续读取。',
+      // 回环地址（127.0.0.1 / localhost / ::1）是**刻意放行**的（FetchSafety 的判决），
+      // 「打开我刚起的本地服务看看」是常规任务。这里从前写着「内网/本机地址会被安全检查拒绝」——
+      // 与实现相反的一句劝退，把项目空间唯一的取网口也堵死了。其余私网段仍被拒绝。
+      '本机回环地址（localhost / 127.0.0.1）可直接读取；其余内网地址会被安全检查拒绝。',
+      '只回正文文本：需要截图、点击或验证渲染效果时改用 browser 工具（项目空间可按需换入）。',
+    ],
     schema: z
       .object({
         source_id: z

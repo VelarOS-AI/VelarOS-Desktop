@@ -8,9 +8,17 @@ import { officeTools } from '@velaros-ai/office/tools'
 
 import { expandToolSpaceCategoryList } from '@shared/capabilities/DesktopToolSpacePolicy'
 
-import { builtinTools } from './collections/builtin/Collection'
+import {
+  agentControlTools,
+  contextControlTools,
+  interactionTools,
+  planningTools,
+} from './collections/builtin/Collection'
 import { petButlerTools } from './collections/builtin/PetButler.tool'
-import { scheduledTaskManagementTools } from './collections/builtin/ScheduledTask.tool'
+import {
+  scheduledTaskManagementTools,
+  scheduledTaskProposalTools,
+} from './collections/builtin/ScheduledTask.tool'
 import { richOutputTools } from './collections/richOutput/Collection'
 import { widgetTools } from './collections/Widget.tool'
 import { isComputerUseRuntimeReady } from './computerUseReadiness'
@@ -49,16 +57,32 @@ function gateComputerControlCollection(collection: ToolCollection): ToolCollecti
  * 放到这里对应类别，而不是在其他模块手写重复映射。
  */
 const ToolCollectionsByCategory = {
-  general: {
-    ...builtinTools,
+  /** 工具面换入、子 Agent 派发、后台作业收束。 */
+  'agent-control': agentControlTools,
+  /** 上下文召回/蒸馏与长期约束。 */
+  context: contextControlTools,
+  /** 目标、计划与方案评审。 */
+  planning: planningTools,
+  /** 用户交互与结构化产出。 */
+  interaction: {
+    ...interactionTools,
     ...widgetTools,
     ...richOutputTools,
-    // 桌宠管家专属（isAvailable 按 pet: 会话前缀门控，普通会话不可见）。
-    ...petButlerTools,
   },
+  /** 桌宠管家专属（isAvailable 按 pet: 会话前缀门控，普通会话不可见）。 */
+  pet: petButlerTools,
   // Web 工具携带产品注入的 ProviderScriptRegistry，由 BuiltinProvider 在装配时创建。
   web: {},
+  // 浏览器七页工具全部由 bundled-official 的 browser mod 注册；这里只登记类别身份，
+  // 停用 mod 就整体消失（`isKnownToolCategoryId` 要认得这些 id 才让 mod 声明落地）。
   browser: {},
+  'browser-core': {},
+  'browser-session': {},
+  'browser-observe': {},
+  'browser-network': {},
+  'browser-events': {},
+  'browser-files': {},
+  'browser-advanced': {},
   // Runtime tools arrive through the bundled-official game mod. Keep the category
   // catalog empty here so disabling the mod removes the executable registrations.
   game: {},
@@ -71,7 +95,11 @@ const ToolCollectionsByCategory = {
   'system-processes': {},
   'system-desktop': {},
   'computer-control': gateComputerControlCollection(computerTools),
-  scheduling: structureToolDescriptionsForCategory(scheduledTaskManagementTools, 'scheduling'),
+  // 提案入口与管理入口同属定时任务这一个使用场景：模型换入 scheduling 就能提议、列出、改、删。
+  scheduling: structureToolDescriptionsForCategory(
+    { ...scheduledTaskProposalTools, ...scheduledTaskManagementTools },
+    'scheduling'
+  ),
   /** 虚拟 bundle：由 Space recipe 展开为 Project 的三个职责包。 */
   project: {},
   'project-files': {},

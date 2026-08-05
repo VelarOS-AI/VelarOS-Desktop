@@ -14,8 +14,9 @@ interface ResolveGoalModeInput {
  * 询问卡的文案覆盖（外部引擎会话用引擎自报的那一份）。
  *
  * 判据：包内文案描述的是 **Velar** 的目标模式（「不会按时间或步骤上限提前停下，可能运行很久
- * 并消耗大量 token 和费用」）。引擎会话里这句话是反的——两家的原生档本轮都只读，用户按下
- * 「确认」得到的是一轮只读规划。声明有 label/hint 时就用它们，没有就不覆盖。
+ * 并消耗大量 token 和费用」）。引擎的原生目标面各有各的行为（codex 走线程级 objective，
+ * 预算与终止条件都归引擎自己管），照抄 Velar 那句就是又一句反着的承诺。
+ * 声明有 label/hint 时就用它们，没有就不覆盖。
  */
 interface GoalModePreflightCopy {
   label: string

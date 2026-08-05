@@ -34,6 +34,7 @@ type ProviderCardRef = Parameters<
 export {
   DefaultSettingsTab,
   getSettingsTabForFocusTarget,
+  resolveSettingsTabRoute,
   type SettingsFocusTarget,
   SettingsFocusTargetDefinitions,
   type SettingsTab,
@@ -78,17 +79,20 @@ export function buildSettingsTabContributionIndex(
 }
 
 /**
- * 可见 tab = 调试档 × 云端资格 × **是否有分区**。
+ * 可见 tab = 调试档 × **是否有分区**。
  *
- * 第三条是 mod 化带来的新门：扩展区没有任何 mod 贡献时整个 tab 不出现——「装了才出现」
- * 在导航层的落法。
+ * 第二条是 mod 化带来的门：一个领域没有任何分区就整格不出现。已重定向的旧 tab
+ * （插件 / CLI / 技能）正是靠它从 tab 条上消失——它们的分区都搬进「扩展」聚合页了。
+ *
+ * 云端资格不再在这里判：插件市场的 `pluginMarketplace` 门此前挂在 tab 可见性上，分区搬进
+ * 聚合页之后由 `AppResourcePluginMarketplacePanel` 自己渲染 `CloudPlanFeatureGate`——
+ * 门在分区里，聚合页不因某一格没资格就整页消失。
  */
 export function getVisibleSettingsTabDefinitions(
   context: SettingsTabVisibilityContext
 ): readonly SettingsTabDefinition[] {
   return SettingsTabRouteDefinitions.filter((definition) => {
     if (definition.debugOnly && !context.debugFeaturesEnabled) return false
-    if (definition.value === 'plugins' && !context.featureAccess.pluginMarketplace) return false
     return (context.contributionIndex.get(definition.value)?.length ?? 0) > 0
   }).map((definition) => ({
     ...definition,

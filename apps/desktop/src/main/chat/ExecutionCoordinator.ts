@@ -50,7 +50,6 @@ import { type ChatBrowserPreviewStreamRequest, resolveBrowserRuntimeSessionId } 
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
-import type { AgentPermissionPolicy } from '../agent/AgentPermissionPolicy'
 import type { ConfigService } from '../config/Service'
 import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'
 import { embeddingChatProviderContext } from '../memory/EmbeddingChatProviderContext'
@@ -115,7 +114,6 @@ class ChatExecutionCoordinator {
     private readonly soloExecutionService: SoloExecutionService,
     private readonly pureChatExecutionService: PureChatExecutionService,
     private readonly messageHelper: ChatMessageHelper,
-    private readonly permissionPolicy: AgentPermissionPolicy,
     private readonly configService: ConfigService,
     private readonly resolveExecutionChatConfig: ExecutionChatConfigResolver,
     private readonly workspaceRootService?: Pick<
@@ -263,6 +261,7 @@ class ChatExecutionCoordinator {
             windowId: window.id,
             promptFeatures: resolved.promptFeatures,
             executionIsolationEnabled: resolved.workspaceSandboxEnabled,
+            executionModes: resolved.executionModes,
             goalMode: resolved.goalMode,
             scope: resolved.space,
             reasoningLevel: resolved.reasoningLevel,
@@ -286,7 +285,6 @@ class ChatExecutionCoordinator {
             agentSurfaceId: surfaceProfile.id,
             surfaceProfile,
             developerContext: toNullable(request.developerContext),
-            grantedPermissions: this.permissionPolicy.resolveGrantedPermissions(),
           },
           events,
         }

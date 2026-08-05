@@ -40,16 +40,15 @@ async function assertProposalDocumentAccessible(
 const getProposal = defineVelaTool<Record<string, never>>({
   name: 'proposal:get',
   role: 'inspect',
-  category: 'general',
-  summary: '读取当前会话的方案模式状态、文档和最近反馈。',
-  suitable: ['方案模式中确认是否已有草稿、是否正在评审或已经完成。'],
+  category: 'planning',
+  summary: '读取当前会话的方案状态、文档和用户最近一次退回意见。',
+  suitable: ['提交方案评审前确认是否已有草稿、是否正在评审或已经批准。', '被退回后读取用户意见再修订。'],
   forbidden: ['不要用它修改方案。'],
   usage: ['无需参数。'],
   examples: [{}],
   notes: ['方案批准后状态为 complete。'],
   schema: z.object({}),
   permissions: [],
-  isAvailable: (ctx) => ctx.proposalMode,
   isConcurrencySafe: () => true,
   execute: async (_input, ctx) => {
     const artifacts = await ctx.activeContext.listActiveContextArtifacts({
@@ -92,17 +91,17 @@ const proposalReviewSchema = z.object({
 const proposalReview = defineVelaTool<z.input<typeof proposalReviewSchema>>({
   name: 'proposal:review',
   role: 'control',
-  category: 'general',
-  summary: '提交 Markdown 方案给用户批准或退回；批准后完成方案并关闭方案模式。',
+  category: 'planning',
+  summary: '提交 Markdown 方案给用户批准或退回，并记录评审结论。',
   suitable: ['完成信息收集、必要评审和方案文档后，提交最终方案给用户确认。'],
   forbidden: [
     '文档尚未创建或仍有会改变主方向的关键信息缺失时不要调用。',
-    '不要用普通确认卡代替此工具，否则方案模式无法完成闭环。',
+    '不要用普通确认卡代替此工具，否则方案状态与退回意见无处落账。',
   ],
   protocol: [
     '先用 interaction:ask_user 收集会改变方案主方向的信息；不影响主方向的细枝末节自行做合理假设。',
     '先创建 .md 文档，再传入产物工具返回的真实 path。',
-    '用户退回时按 feedback 修订同一份方案并重新调用；用户批准后当前轮只收尾，不开始执行。',
+    '用户退回时按 feedback 修订同一份方案并重新调用；用户批准后才开始实施。',
   ],
   usage: ['title/summary 面向用户；document_path 必须可读取且以 .md 结尾。'],
   examples: [
@@ -112,10 +111,10 @@ const proposalReview = defineVelaTool<z.input<typeof proposalReviewSchema>>({
       document_path: '/workspace/.velaros/artifacts/markdown/auth-proposal.md',
     },
   ],
-  notes: ['批准会返回 disabledPromptFeatures=["proposal"]，Renderer 据此自动关闭模式。'],
+  notes: ['「先方案后实施」是纪律不是运行时门：批准前不动手由 proposal 技能约束，本工具只负责呈递与记账。'],
   schema: proposalReviewSchema,
   permissions: ['fs:read'],
-  isAvailable: (ctx) => ctx.proposalMode && !!ctx.execution,
+  isAvailable: (ctx) => !!ctx.execution,
   isConcurrencySafe: () => false,
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()
@@ -154,7 +153,7 @@ const proposalReview = defineVelaTool<z.input<typeof proposalReviewSchema>>({
           kind: 'acknowledge',
           label: '批准方案',
           completedLabel: '方案已批准',
-          completedDescription: '方案已完成，方案模式已关闭。',
+          completedDescription: '方案已批准，可以开始实施。',
           icon: 'confirm',
           disableAfterClick: true,
         },
@@ -199,8 +198,7 @@ const proposalReview = defineVelaTool<z.input<typeof proposalReviewSchema>>({
         approved: true,
         proposalStatus: 'complete',
         proposal: toProposalSnapshot(completed),
-        disabledPromptFeatures: ['proposal'],
-        message: '用户已批准方案。方案模式已完成；本轮不要开始实施。',
+        message: '用户已批准方案，可以按方案开始实施。',
       }
     }
 
@@ -221,7 +219,7 @@ const proposalReview = defineVelaTool<z.input<typeof proposalReviewSchema>>({
       proposalStatus: 'drafting',
       feedback,
       proposal: toProposalSnapshot(rejected),
-      message: '用户已退回方案。保持方案模式，按反馈修订后重新提交。',
+      message: '用户已退回方案。不要开始实施，按反馈修订后重新提交评审。',
     }
   },
 })

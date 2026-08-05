@@ -10,7 +10,7 @@ const sendSystemNotification = defineVelaTool<{
 }>({
   name: 'system:notify',
   role: 'control',
-  category: 'system',
+  category: 'interaction',
   summary: '在用户不在 VelarOS 前台时发送一条 OS 系统通知。',
   suitable: [
     '后台执行、定时任务或提醒类任务已经完成或失败，需要用户在其他应用中看到短提醒。',

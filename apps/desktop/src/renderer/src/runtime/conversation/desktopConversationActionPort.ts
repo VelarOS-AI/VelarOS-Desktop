@@ -1,6 +1,7 @@
 import type { ActiveContextArtifact, SerializedMessage } from '@velaros-ai/agent/protocol'
 import type { ConversationActionPort } from '@velaros-ai/ui/conversation'
 
+import { handoffSuggestionResolvePort } from '@hooks/chat/runtime/hooks/useChat/handoffSuggestionResolvePort'
 import { rendererIpc } from '@/ipc'
 
 /** 目标继续引导：把引导文案包成一条 user SerializedMessage 投递给执行。 */
@@ -58,5 +59,10 @@ export const desktopConversationActionPort: ConversationActionPort = {
       sessionId,
       message: buildGoalContinueGuidanceMessage(guidance),
     })
+  },
+  // 转交建议卡的结算：定向交给 useChatHandoffSuggestion（单注册者端口），
+  // 不再经 window CustomEvent 广播——那条通道谁都能派发，且身份只靠卡 id 前缀。
+  resolveHandoffSuggestion: (request) => {
+    handoffSuggestionResolvePort.resolve(request)
   },
 }

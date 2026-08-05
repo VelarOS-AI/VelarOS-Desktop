@@ -36,6 +36,7 @@ import {
 } from '@velaros-ai/ui/primitives/overlays/Dialog'
 
 import { type WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import { resolveSpaceRuntimeGateHint } from '@components/business/workspace/spaceRuntimeGatePresentation'
 import {
   getWorkspaceSpaceDescriptor,
   WORKSPACE_SPACE_ORDER,
@@ -810,6 +811,15 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
                 {folderTitle}
               </MarqueeText>
             </span>
+            {/* 运行门关着的对话照常列出（可读可删），只在标题旁挂一枚徽标说明它跑不起来。 */}
+            {group.runtimeGate && (
+              <span
+                className={styles.sessionFolderGateBadge}
+                title={resolveSpaceRuntimeGateHint(group.runtimeGate, t)}
+              >
+                {t('workspace.runtimeGateDisabledBadge')}
+              </span>
+            )}
           </Button>
 
           <div

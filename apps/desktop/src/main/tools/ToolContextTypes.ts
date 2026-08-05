@@ -39,7 +39,6 @@ export type {
   ToolRoleApi,
   ToolRoleSkillReadResult,
   ToolRuntimeApi,
-  ToolRuntimeEvidenceApi,
   ToolSkillsApi,
   WaitToolBackgroundJobsInput,
 } from '@velaros-ai/agent'

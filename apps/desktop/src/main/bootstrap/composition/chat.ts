@@ -5,7 +5,6 @@ import { IpcChannel } from '@velaros/ipc'
 
 import { resolveTurnContextSourceScopes } from '@shared/capabilities/DesktopTurnContextPolicy'
 
-import { AgentPermissionPolicy } from '../../agent/AgentPermissionPolicy'
 import {
   getEngineSessionLedger,
   getEngineSessionService,
@@ -70,7 +69,16 @@ export function assembleChat(deps: {
     turnContextAppendHub,
   } = deps
 
-  const turnContextFanIn = new ChatTurnContextFanIn()
+  // 可见 delta 写入 → 按会话防抖广播；模型专用 source 不触发 renderer 通知。
+  const turnContextChangedBroadcaster = new TurnContextChangedBroadcaster((sessionId) =>
+    typedIpc.renderer.broadcast(IpcChannel.Chat_TurnContextChanged, { sessionId })
+  )
+  turnContextAppendHub.subscribe((sessionId) => turnContextChangedBroadcaster.notify(sessionId))
+  // cursor 前进（pre-send accept / mid-run 消费）同样要通知：只挂在 append 上的话，renderer 手上
+  // 那份含已冻结 delta 的快照永不作废，下一条消息会把同一批 delta 再冻一遍（审计 U13）。
+  const turnContextFanIn = new ChatTurnContextFanIn((sessionId) =>
+    turnContextChangedBroadcaster.notify(sessionId)
+  )
   for (const source of workspaceRuntime.workspaceAgentSignals.createTurnContextSources()) {
     turnContextFanIn.register(source)
   }
@@ -101,12 +109,6 @@ export function assembleChat(deps: {
   )) {
     turnContextFanIn.register(source)
   }
-  // 可见 delta 写入 → 按会话防抖广播；模型专用 source 不触发 renderer 通知。
-  const turnContextChangedBroadcaster = new TurnContextChangedBroadcaster((sessionId) =>
-    typedIpc.renderer.broadcast(IpcChannel.Chat_TurnContextChanged, { sessionId })
-  )
-  turnContextAppendHub.subscribe((sessionId) => turnContextChangedBroadcaster.notify(sessionId))
-
   // WS2 阶段 B 会话账本影子镜像：单写者 locator 指向数据根隔离分区 storage/chat/ledger/。
   // 一个实例同时作为 ChatService 的保存快照观察者与 ContextViewCompaction 的压缩产物入账本端口。
   const chatLedgerLocator = {
@@ -136,7 +138,6 @@ export function assembleChat(deps: {
       resolveExecutionChatConfig: executionRuntime.resolveExecutionChatConfig,
     }),
     new ChatMessageHelper(),
-    new AgentPermissionPolicy(),
     configService,
     executionRuntime.resolveExecutionChatConfig,
     workspaceRuntime.workspaceRootService,

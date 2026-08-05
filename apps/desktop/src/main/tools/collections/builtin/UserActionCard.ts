@@ -147,7 +147,6 @@ const userActionFormSchema = z.object({
   presentation: z.enum(['wizard']).optional(),
 })
 export const presetCardKindSchema = z.enum(['info', 'plugin', 'form', 'confirm']).default('info')
-export const DefaultNonBlockingCardTimeoutMs = 20_000
 export const cardActionSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('enable_prompt_features'),
@@ -648,7 +647,11 @@ export function buildUserActionCards(input: ShowUserActionCardsInput): BuildUser
       blocking: card.blocking,
       actions: card.actions,
       form: formResult.form,
-      timeoutMs: card.timeoutMs ?? optionalWhen(!card.blocking, DefaultNonBlockingCardTimeoutMs),
+      // **不给非阻塞卡兜底 timeoutMs**：`timeoutMs` 现在只表达"真超时"（到点结算 + 回
+      // `actionKind:'timeout'` + 按钮永久失效），必须由调用方显式声明。非阻塞卡的防堆积是纯展示的
+      // 自动折叠，由渲染层自己按 20s 收起并留展开入口，既不结算也不落盘——离开工位 21 秒回来
+      // 那张"批准开启插件"不该已经永久灰掉。
+      timeoutMs: card.timeoutMs,
       createdAt,
     })
   }

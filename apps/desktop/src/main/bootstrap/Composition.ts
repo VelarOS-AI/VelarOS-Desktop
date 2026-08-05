@@ -52,6 +52,7 @@ import {
 import { DesktopAgentModRuntime } from '../kernel/AgentModRuntime'
 import type { ModCapabilityBrokerPorts } from '../kernel/ModCapabilityBroker'
 import { DesktopModService } from '../kernel/ModService'
+import { wireKnowledgeProjectSync } from '../knowledge/ProjectSyncWiring'
 import { createKnowledgeRuntime } from '../knowledge/Runtime'
 import { KnowledgeService } from '../knowledge/Service'
 import { createMemoryRuntime } from '../memory/Runtime'
@@ -82,6 +83,7 @@ import { assembleExternalAgent } from './composition/externalAgent'
 import { assembleFlaggedTask } from './composition/flaggedTask'
 import { assembleHooks } from './composition/hooks'
 import { assembleMemoryAdapter } from './composition/memory'
+import { assembleModPermissions } from './composition/modPermissions'
 import { assemblePet } from './composition/pet'
 import { assembleScheduler } from './composition/scheduler'
 import { assembleModMarkets, assembleSkillCatalog } from './composition/skills'
@@ -111,7 +113,7 @@ import type {
  * createExecutionRuntime(…, activeContextStore, chatPayloadStore, contextRetrievalService)
  *   → ExecutionService + SoloExecutionService + AgentRunner
  *
- * ChatExecutionCoordinator(solo, ChatMessageHelper, AgentPermissionPolicy, config)
+ * ChatExecutionCoordinator(solo, ChatMessageHelper, config)
  * ChatService(execution, coordinator, stores…, contextRetrieval, sessionSearch)
  * ```
  *
@@ -177,6 +179,11 @@ class MainComposition {
       this.modelRuntime.modelAdapterRegistry,
       this.modelRuntime.providerCollection
     )
+    const knowledgeService = new KnowledgeService(knowledgeRuntime.knowledgeDomainService)
+    // 项目打开即建一次索引：知识检索在没人先同步过的工作区里恒为空，而在这条线接上之前，
+    // 「谁来建索引」根本没有答案（设置页没入口、生命周期没挂钩）。走既有的工作区根事件位，
+    // 不新造项目生命周期；节流与 best-effort 在 wiring 内部。
+    wireKnowledgeProjectSync(workspaceRuntime.workspaceRootService, knowledgeService)
 
     // Phase 5：聊天持久化与检索层（先于执行 runtime 构造，供其直接消费）。
     const {
@@ -223,7 +230,15 @@ class MainComposition {
     // Loader 构造在执行 runtime **之前**：拦截 seam 派发器必须先就位才能注入
     // ContextBuilder / ExecutionService；真正的 pack 装载（IO）留到 MainServices.warmup
     // 调 `modService.assembleAgentAxis()` 触发（pack 清单 owner 是本地 pack store）。
+    //
+    // Ring 0 权限 broker 在这里注入（裁决 9 的另一半）。缺省的 `DenyAllKernelPermissionBroker`
+    // 对**任何**声明了权限位的能力操作恒 deny，而产品里此前不存在把它变成 granted 的任何路径
+    // ——那不是 fail-closed，是没有出路的砖。注入的 broker 保留默认 deny 铁律，只是补上出路：
+    // 查 per-mod 已授权集 → 未授权则弹原生授权模态 → 批准记忆化 → 设置页可撤销。
+    // **这不是「临时放行」**：每一位仍需用户显式 grant，可审计、可撤销、不跨 mod 泛化。
+    const { modPermissionGrantStore, modPermissionBroker } = assembleModPermissions()
     const kernelRuntime = new Kernel({
+      permissionBroker: modPermissionBroker,
       lifecycleFailureMode: 'degrade',
       onLifecycleFailure: ({ phase, error }) => {
         Log.tag('DesktopKernel').warn(`kernel.${phase}_failed`, {
@@ -241,19 +256,29 @@ class MainComposition {
       createBrowserBundledModDefinition(),
       createGameBundledModDefinition(),
     ]
+    const agentModPackStore = new DesktopAgentModPackStore(
+      undefined,
+      undefined,
+      bundledAgentModPacks
+    )
     const agentModRuntime = new DesktopAgentModRuntime({
       versions: {
         velarosVersion: kernelRuntime.version,
         agentApiVersion: AgentCapabilityApiVersion,
         shellVersion: app.getVersion(),
       },
-      reader: createDesktopAgentModPackReader(bundledAgentModPacks),
+      // 信任级由安装器盖章（验签通过才是 marketplace-signed），Loader 读到的 manifest 里
+      // 那一栏因此是宿主的判定而不是 pack 作者的自述——T3 原生档的门这才关得住。
+      reader: createDesktopAgentModPackReader(bundledAgentModPacks, (packDirectory) =>
+        agentModPackStore.resolveDiskTrust(packDirectory)
+      ),
+      // `ui.settings` 的下半身：声明 → 控件 → 落盘这条链早就通了，缺的是运行态读回来这一跳。
+      // 落点经此端口按 mod 现取分片，值因此真的能改变行为，而不是一个面向第三方作者开放的死旋钮。
+      modSettings: {
+        read: (modId) => configService.readModSettings(modId),
+        patch: (modId, values) => void configService.patchModSettings(modId, values),
+      },
     })
-    const agentModPackStore = new DesktopAgentModPackStore(
-      undefined,
-      undefined,
-      bundledAgentModPacks
-    )
 
     // TODO[主链路-04]: 构建 Agent 执行 runtime；里面会 new AgentRunner、ExecutionService、SoloExecutionService，是模型一轮执行的核心对象池。
     const executionRuntime = createExecutionRuntime(
@@ -267,7 +292,6 @@ class MainComposition {
       activeContextStore,
       chatPayloadStore,
       contextRetrievalService,
-      chatStateStore,
       contextGovernanceSessions,
       turnContextAppendHub,
       this.modelRuntime,
@@ -303,7 +327,8 @@ class MainComposition {
         for (const id of nextIds) registeredModSegmentIds.add(id)
       },
       // 技能轴：整批重放（停用即该 mod 的技能从库中消失，免重启），回诊断进 mod 注册表页。
-      skills: (records) => modSkillProvider.setContributions(records),
+      // 技能轴另收一份宿主端口（设置分片读写）：贡献级停用位就落在那里。
+      skills: (records, context) => modSkillProvider.setContributions(records, context),
       // 子 agent 类型轴：同一条整批重放语义（停用即该 mod 的类型不再可派发）。
       subAgentTypes: (records) => modSubAgentTypeProvider.setContributions(records),
     })
@@ -369,6 +394,9 @@ class MainComposition {
           executionRuntime.soloExecutionService,
           createDesktopAgentExecutionScope(workspaceRuntime),
           {
+            // 权限确认策略单源：与聊天主路读同一处用户设置，能力入口不另开一份真相。
+            resolvePermissionConfirmationMode: () =>
+              configService.systemConfig.advancedRuntime.permissionConfirmationMode,
             buildConsumeTurnContextNote: (sessionId, space) => () => {
               const snapshot = turnContextFanIn.peek(sessionId, space, {
                 includeModelOnly: true,
@@ -411,11 +439,12 @@ class MainComposition {
         ),
       })
     )
-    const modService = new DesktopModService(agentModPackStore, agentModRuntime, {
+    const modService = new DesktopModService(agentModPackStore, agentModRuntime, modPermissionGrantStore, {
       onDisabled: (modId) =>
         modId === GameModId
           ? executionRuntime.contextHelper.disposeAllGameSessions()
           : undefined,
+      onUninstalled: (modId) => modPermissionGrantStore.revokeAll(modId).then(() => undefined),
     })
 
     // Phase 11：Velar Hooks 引导中继 / 命令网关 / 本机 loopback HTTP 服务。
@@ -465,6 +494,7 @@ class MainComposition {
       agentModRuntime,
       modService,
       modCapabilityBroker,
+      modPermissionGrantStore,
       cloudAccountService: account.cloudAccountService,
       desktopUpdateService: account.desktopUpdateService,
       configService,
@@ -493,7 +523,7 @@ class MainComposition {
         projectMemoryLifecycle,
         workspaceRuntime.workspaceRootService
       ),
-      knowledgeService: new KnowledgeService(knowledgeRuntime.knowledgeDomainService),
+      knowledgeService,
       memoryService: memoryAdapter.service,
       memoryStore,
       modelService: new ModelService({

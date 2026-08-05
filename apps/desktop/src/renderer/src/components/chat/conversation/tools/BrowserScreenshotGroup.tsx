@@ -179,23 +179,20 @@ function getScreenshotDisplayImage(
 
 function readBrowserScreenshotArtifact(
   block: ToolCallBlockType,
-  artifact: unknown,
-  options: { source: string; skipUnchanged: boolean }
+  artifact: unknown
 ): Nullable<BrowserScreenshot> {
   if (!isRecord(artifact)) return null
 
   if (isFalse(artifact.ok)) return null
 
   const diff = isRecord(artifact.diff) ? artifact.diff : null
-  if (options.skipUnchanged && (isFalse(diff?.changed) || readString(diff?.reason) === 'unchanged'))
-    return null
 
   const path = readString(artifact.path)
   if (!path) return null
 
   const capturedAt = readNumber(artifact.capturedAt) ?? 0
   return {
-    id: `${options.source}:${block.toolCallId}:${path}:${capturedAt}`,
+    id: `manual:${block.toolCallId}:${path}:${capturedAt}`,
     path,
     relativePath: readString(artifact.relativePath) ?? path,
     width: readNumber(artifact.width) ?? 0,
@@ -210,20 +207,10 @@ function readBrowserScreenshotArtifact(
 }
 
 function readBrowserScreenshot(block: ToolCallBlockType): Nullable<BrowserScreenshot> {
+  if (block.toolName !== 'browser:capture_screenshot') return null
   if (!isRecord(block.result)) return null
 
-  if (isRecord(block.result.automaticScreenshot))
-    return readBrowserScreenshotArtifact(block, block.result.automaticScreenshot, {
-      source: 'automatic',
-      skipUnchanged: true,
-    })
-
-  if (block.toolName !== 'browser:capture_screenshot') return null
-
-  return readBrowserScreenshotArtifact(block, block.result, {
-    source: 'manual',
-    skipUnchanged: false,
-  })
+  return readBrowserScreenshotArtifact(block, block.result)
 }
 
 function collectBrowserScreenshots(blocks: ContentBlock[]): BrowserScreenshot[] {

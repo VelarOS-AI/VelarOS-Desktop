@@ -60,23 +60,43 @@ MainServices.warmup
 | `velarosVersion`     | `Kernel.version`（Kernel module API 轴）        | `@velaros-ai/kernel/runtime`        |
 | `agentApiVersion`    | `AgentCapabilityApiVersion`                    | `@velaros-ai/agent/protocol/agent-capability` |
 | `shellVersion`       | `app.getVersion()`                             | Electron                            |
-| `supportedAxes`      | 九轴全声明                                     | 见下                                |
-| `allowedTrustLevels` | 只 `bundled-official`（fail-closed）           | 市场签名/local-dev 随各自里程碑开闸 |
+| `supportedAxes`      | **由落点表派生**（七轴）                        | 见下                                |
+| `allowedTrustLevels` | `bundled-official` / `marketplace-signed` / `local-dev` | 签名门的实处在安装器（ModSignature） |
 
-**九轴全声明 vs 真接得住的轴**：声明全九轴是为了让随包内置 mod 保持 `active`（它贡献
-tools / promptSegments / executionModes，少声明一轴它就变 `partial`，设置页会误报）。但 Desktop v1
-真正接到 live 消费面的只有：
+**支持名单由落点派生，不手写**：`DesktopAgentModAxisSinkNames`（`kernel/AgentModRuntime.ts`）
+把每条轴映到它的落点（`DesktopAgentModSinks` 的字段名，或 `loader-seams`），`supportedAxes` 与
+`DesktopAgentModUnroutedAxes` 都从这张表派生。写错落点名即编译红——「宿主自称支持某轴」与
+「真有人接」不可能再分家。今天真接到 live 消费面的七轴：
 
 - `tools` → `ToolRegistry`（经 `tools/ModToolProvider.ts`，provider id `agent-mods`）；
+- `toolCategories` / `spaces` → 完整 Surface（`setAgentModToolCatalog` + `ToolRegistry.setAgentModSurface`：
+  类别目录、空间工具配方与常驻集）；
 - `promptSegments` → `PromptRegistry`（ContextBuilder 那一份）；
 - `skills` → `AgentSkillRepository`（经 `agent/skills/ModSkillProvider.ts`，见 §八）；
 - `subAgentTypes` → 子 agent 类型表（经 `agent/sub-agents/`，见 §九）；
-- `hooks` → seam 派发器（已接线的调用点：`turn-context:assemble` / `session:*`；
-  `tool-call:*` 的派发器尚未由 agent-runtime 的 loop 透传，属上游欠账）。
+- `hooks` → seam 派发器（已接线的 kind 由 Platform 侧 `WiredSeamKindsByDispatcher` 逐条登记：
+  `tool-call:before` / `tool-result:after` / `turn-context:assemble` / `session:start|end`；
+  注册到其余 kind 会当场收到 `mod.seam-not-wired` 诊断）。
 
-其余四轴（toolCategories / executionModes / spaces / turnContextSources）
-外部 pack 贡献了也落不了地，因此**不静默吞**：装配层按 mod 记 `desktop.mod.axis-unrouted`
-诊断并在设置页显示「未接线轴」。
+**为什么不再九轴全声明**：`supportedAxes` 不是礼貌用语，它驱动两条硬判定——Loader 用它算
+`activeAxes`/`absentAxes`（不支持的轴，贡献根本不进注册表），且 `requiredAxes` 命中不支持的轴
+**直接拒载**。声明九轴而只接七轴，等于把这道 fail-closed 门反过来用成「保证残废激活」：
+mod 作者把 `executionModes` 写进 requiredAxes 求保护，装完在注册表页看到绿色的「全部轴生效」，
+然后花一天 debug 自己的执行模式为什么不出现。
+
+剩下两轴（`executionModes` / `turnContextSources`）**没有 Desktop 落点**：执行模式由
+`@velaros-ai/agent` 直连消费、每回合上下文源白名单权威在壳内的空间描述表，两者都不经 mod 轴。
+它们因此进 `DesktopAgentModUnroutedAxes`：贡献被 Loader 裁掉，装配层按 mod 记
+`desktop.mod.axis-unrouted` 诊断，设置页显示「未接线轴」（`settings.modsAxesUnrouted`，与
+「缺席轴」分列——对 mod 作者，「这个壳没有这条轴」和「Desktop 还没接这条线」的行动含义不同）。
+
+代价是随包内置轴 mod 因 `executionModes` 落进 `partial`。那是**如实**：它的执行模式确实不经
+mod 轴落地，mod 轴这一份没有读者。宁可注册表页多一行「未接线轴」，也不要一个说谎的绿灯。
+
+**mod 设置分片的读出口**：`DesktopAgentModSettingsPort`（装配层包的是 `ConfigService.readModSettings`
+/ `patchModSettings`）随投影交给落点，构成 `ui.settings` 轴的下半身——值写下去之后终于有运行态
+读者。读是现取现用的只读快照（因此不需要额外 change 事件）；`$` 开头是宿主保留键
+（`ModUiSettings` 解析器拒绝 mod 声明 `$` 前缀字段），贡献级停用位就落在那里（见 §八）。
 
 **落点可以回诊断**：`DesktopAgentModSinks.skills` / `.subAgentTypes` 的返回值是一批 `AgentModDiagnostic`，由
 `applyAxis` 并进 overview。理由是「轴接住了」不等于「每条贡献都落了地」——缺绑定、档位降级、
@@ -87,10 +107,11 @@ tools / promptSegments / executionModes，少声明一轴它就变 `partial`，�
 随包 mod `velaros.agent.builtin` 恒加载，但它的三轴贡献 Desktop 早已直连消费
 （`tools/collections/builtin/Collection.ts` 等），因此 **sink 只喂 pack 贡献**，内置载荷绝不
 二次注册。等价性由构造级探针把守（工具名集合相等 + 载荷逐项 `===` 同一对象 + 段 id/顺序一致 +
-执行模式 id 一致）——探针已转常驻门 [`scripts/checks/agentModWiring.mjs`](../scripts/checks/agentModWiring.mjs)
+执行模式走直连不经 mod 轴）——探针已转常驻门 [`scripts/checks/agentModWiring.mjs`](../scripts/checks/agentModWiring.mjs)
 （`bun run scripts:run check:agent-mods`，挂进 `bun run check` 链），零 Electron / IO 全注入，
 覆盖本文接线契约（合法/非法 manifest、requiredAxes 拒载、未接线轴诊断、清单不可读降级、
-builtin 投影同一性、mod 门面四态 + 进程内启停免重启、skills 轴接线、subAgentTypes 轴接线共十组）；
+builtin 投影同一性、mod 门面四态 + 进程内启停免重启、skills 轴接线、subAgentTypes 轴接线、
+未接线 seam 诊断 + 贡献级停用闭环共十一组）；
 不再是一次性构造探针。
 进程内 Kernel 组装本身另有一门 [`scripts/checks/kernelAssembly.mjs`](../scripts/checks/kernelAssembly.mjs)
 （`check:kernel-assembly`）：module host 起→三能力注册→调用→dispose，零 socket 零子进程。
@@ -217,12 +238,27 @@ Desktop 补一条 `desktop.mod.skill-binding-missing` 诊断——上游是静�
 含 modId + declaration + payload），归一化在技能域（`ModSkillProvider`）做。
 上游若补一支带归属的投影（例如 `projectAgentModSkillRecords`），这里可以换回去。
 
-### 8.5 技能页的来源标注
+### 8.5 技能页的来源标注与**贡献级停用**
 
 `Skill_List` 的载荷从 `SkillSummary` 提到 `DesktopSkillSummary`（`packages/ipc/src/desktopSkillContracts.ts`，
 多一个可选 `sourceModId`）。设置页据此渲染来源徽章：本地文件技能标「本地文件」，mod 技能标
-「来自 mod「x」」并且**只读**（启停 / 删除 / 定位文件归 mod 生命周期那一个开关，技能页不给第二套入口，
-否则会长出「技能页停用了但 mod 还装着」的第二份真相）。
+「来自 mod「x」」。
+
+**两来源一个开关**：mod 贡献的技能在技能页**可停用**（`toggleable: true`），删除 / 定位文件仍归
+mod 生命周期——那两件事动的是安装物，技能页不该有第二套安装器。
+
+这不是第二份真相，是两个层级：mod 级 `enabled` 回答「装没装 / 加不加载」，贡献级 disabled 回答
+「这一条要不要用」，两者是**包含关系**不是竞争关系。一个多技能 mod 里「停用这条技能」与「停用
+整个 mod」本来就是两件事；而此前写死 `toggleable: false` 的后果是：从技能市场装来一条技能想临时
+关掉，用户得先学会「原来技能是 mod」，再去被文档自己称作高级视图的 mod 注册表里翻那个 id——
+「不给普通用户强加 mod 心智」的裁决恰恰在最日常的动作上失守。
+
+落法：`Skill_SetEnabled` 先问 `ModSkillProvider.setEnabled(id, enabled)`（它认得这个 id 才算命中），
+没命中再落文件仓库。停用位写进**该 mod 的设置分片**的宿主保留键
+`$contribution.skills.<skillId>.enabled`（读写经 §二 那个 `DesktopAgentModSettingsPort`），因此重启后
+仍然成立、mod 卸载后按 orphaned-but-preserved 留着。被关掉的技能仍留在技能页列表里（`enabled:false`），
+否则用户关掉之后就再也找不回那个开关；技能库那边它当场消失（`AgentSkillRepository` 过滤
+`enabled:false`），模型不再看得到。
 
 ### 8.6 本刀不动的部分
 

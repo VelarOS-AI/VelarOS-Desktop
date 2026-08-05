@@ -123,15 +123,13 @@ function toEngineModelOption(record: Record<string, unknown>): Nullable<EngineMo
 }
 
 /**
- * 目标模式下的 turn 级沙箱：只读。
+ * 这里曾有一个 `readOnlySandboxPolicy()`，目标模式打开时把本轮沙箱降到只读（2026-08-06 删）。
  *
- * Codex 的原生 goal 面（`thread/goal/set`）本身不阻止写盘，所以「先出方案不动手」这层由沙箱
- * 表达——把本轮策略降到 `readOnly`。判据：目标模式的产品承诺是「不落地」，靠模型自觉是空承诺。
+ * 拆轴判决：「目标模式」= 把这条消息当目标交给引擎推进，**不含**沙箱降级；「先出方案不落盘」
+ * 是另一根轴（Velar 侧已判死降的方案模式）。两件事挤一个开关的后果是同一个标签在本机引擎
+ * （照常动手直到目标达成）与外部引擎（一个字节都写不了）上是两个相反的产品承诺。
+ * 现在 codex 的目标模式只映射原生 `thread/goal/set`，沙箱恒定按工作区写档。
  */
-function readOnlySandboxPolicy(): Record<string, unknown> {
-  return { type: 'readOnly', networkAccess: false }
-}
-
 function workspaceWriteSandboxPolicy(workspaceRoot: string): Record<string, unknown> {
   return {
     type: 'workspaceWrite',
@@ -380,9 +378,7 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
           effort: toOptional(request.overrides.reasoningEffort),
           model: toOptional(request.overrides.model),
           personality: toOptional(request.overrides.personality),
-          sandboxPolicy: request.overrides.goalMode
-            ? readOnlySandboxPolicy()
-            : workspaceWriteSandboxPolicy(request.workspaceRoot),
+          sandboxPolicy: workspaceWriteSandboxPolicy(request.workspaceRoot),
         })
       )
       this.activeTurnId = turn ? readString(turn, 'id') : null

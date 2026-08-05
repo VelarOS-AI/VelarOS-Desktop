@@ -173,8 +173,6 @@ void test('normalizes the product-neutral v1 Agent envelope and correlates event
   })
   assert.equal(observedRun?.config.scope, 'project')
   assert.equal(observedRun?.config.agentSurfaceId, 'chat')
-  assert.ok(observedRun?.config.grantedPermissions?.includes('fs:read'))
-  assert.ok(observedRun?.config.grantedPermissions?.includes('fs:write'))
   assert.equal(observedRun?.config.permissionConfirmationMode, 'standard-open')
   assert.equal(observedRun?.config.unattended, false)
 
@@ -195,6 +193,52 @@ void test('normalizes the product-neutral v1 Agent envelope and correlates event
       },
     },
   ])
+})
+
+void test('权限确认策略与授权集只认宿主，调用方递上来的一律 VALIDATION 拒绝（S3）', async () => {
+  let observedRun: Parameters<SoloExecutionService['run']>[0] | undefined
+  const execution = {
+    run: async (input: Parameters<SoloExecutionService['run']>[0]) => {
+      observedRun = input
+      return { status: 'completed' }
+    },
+  } as unknown as SoloExecutionService
+  // 宿主设置：用户把策略调紧到「每次都问」。
+  const runtime = new DesktopAgentCapabilityRuntime(execution, undefined, {
+    resolvePermissionConfirmationMode: () => 'ask-every-time',
+  })
+  const context: AgentCapabilityExecutionContext = {
+    signal: new AbortController().signal,
+    publish: async () => undefined,
+  }
+  const envelope = (config: Record<string, unknown>) => ({
+    protocolVersion: 1,
+    execution: {
+      id: 'execution-permission',
+      source: { productId: 'velaros.mod', sessionId: 'mod-session-1' },
+    },
+    messages: [],
+    config: {
+      modelSelection: { provider: 'openai', model: 'test' },
+      ...config,
+    },
+  })
+
+  await runtime.execute(undefined, envelope({}), context)
+  assert.equal(observedRun?.config.permissionConfirmationMode, 'ask-every-time')
+
+  // 调用方想自带安全轴 —— strict schema 直接判非法，而不是静默采信。
+  // `grantedPermissions` 那条授权轴已整条删除，未知字段仍被同一道 strict 门挡住（防回潮）。
+  await assert.rejects(
+    runtime.execute(undefined, envelope({ permissionConfirmationMode: 'never-ask' }), context),
+    /Desktop Agent execution input is invalid/
+  )
+  await assert.rejects(
+    runtime.execute(undefined, envelope({ grantedPermissions: ['process:exec:unsafe'] }), context),
+    /Desktop Agent execution input is invalid/
+  )
+  // 被拒的两次没有落到执行层，宿主解析出来的那次仍然是最后一次观测。
+  assert.equal(observedRun?.config.permissionConfirmationMode, 'ask-every-time')
 })
 
 void test('rejects the unpublished flat Desktop Agent execute shape', async () => {

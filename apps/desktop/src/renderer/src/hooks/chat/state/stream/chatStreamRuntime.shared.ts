@@ -27,6 +27,7 @@ function clearPendingRuntimeState(): Pick<
   ChatRuntimeState,
   | 'awaitingConfirmationExecutionId'
   | 'awaitingConfirmationMessage'
+  | 'awaitingConfirmationDetail'
   | 'awaitingConfirmationUserActionCards'
   | 'awaitingInputExecutionId'
   | 'awaitingInputQuestion'
@@ -37,6 +38,7 @@ function clearPendingRuntimeState(): Pick<
   return {
     awaitingConfirmationExecutionId: null,
     awaitingConfirmationMessage: null,
+    awaitingConfirmationDetail: null,
     awaitingConfirmationUserActionCards: [],
     awaitingInputExecutionId: null,
     awaitingInputQuestion: null,

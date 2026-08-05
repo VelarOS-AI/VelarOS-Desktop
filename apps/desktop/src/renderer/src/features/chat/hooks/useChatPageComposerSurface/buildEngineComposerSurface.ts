@@ -30,10 +30,7 @@
  *     `engine-default` 初始态，因此 omit 一定有一档能显示；两个渲染器里那两条
  *     「omit 时退到一个真值」的兜底（`?? reference.value` / `?? reasoningEfforts[0].value`）
  *     已删除，别再加回来——它们正是「界面勾着一个值、本轮整格不发」。
- *  5. **「界面显示选中、引擎不读」是禁止状态**（第四轮 ④，见 {@link resolveInactiveControl}）。
- *     互斥关系由引擎**声明**（`inactiveWhen`），这里机械渲染成禁用 + 原因并整格不发；
- *     不许在这里写 `if (engineId === 'claude-code')`。
- *  6. **「还没问到」不许渲染成「问不到」**（第四轮 ⑥，见 {@link buildPendingModelRunSummary}）。
+ *  5. **「还没问到」不许渲染成「问不到」**（第四轮 ⑥，见 {@link buildPendingModelRunSummary}）。
  *     两跳 IPC 的中间态是 `catalog.status === 'loading'`，与 `available: false` 是两个取值；
  *     状态分派走穷尽 switch，把「加载态被画成失败态」变成编译期不可能。
  *
@@ -55,7 +52,6 @@ import {
   AGENT_ENGINE_DEFAULT_CONTROL_VALUE,
   type AgentEngineComposerControlDeclaration,
   type AgentEngineComposerControlId,
-  type AgentEngineComposerControlInactiveDeclaration,
   type AgentEngineComposerControlInitialValue,
   type AgentEngineComposerRuntimeDomainInitialValue,
   type AgentEngineId,
@@ -101,9 +97,13 @@ const EngineSessionChatComposerCapabilities: ChatComposerCapabilities = {
   promptFeatures: false,
   skills: false,
   manualTests: false,
-  // 目标模式由声明的 goalMode 决定（两家都有原生对应物：plan 档 / thread goal）。
+  // 目标模式由声明的 goalMode 决定（有原生对应物才给这一格：codex 的 thread goal；
+  // claude 声明 null，因为它没有等价机制——plan 档是只读规划，不是目标模式）。
   // 声明还没到时按 fail-closed 关着——宁可晚一帧出现，也不先给一个可能按了没反应的开关。
   goalMode: false,
+  // 计划模式是 Velar 执行链的姿态（本轮保护计划工具 + 提示词计划段），外部引擎不读；
+  // 与其余 Velar 专属控件同档 fail-closed。
+  planMode: false,
   runProfile: false,
   thinkingDepth: false,
   pureChat: false,
@@ -114,8 +114,8 @@ const EngineSessionChatComposerCapabilities: ChatComposerCapabilities = {
 /**
  * 会话的引擎归属（输入区各处共用的一份事实）。
  *
- * `active` 同步可得且**先于**能力声明到达，两格因此刻意分开：可见性判断（Velar 控件关掉、
- * Velar 的方案模式不注入）只需要 `active`，不该等一次 IPC。
+ * `active` 同步可得且**先于**能力声明到达，两格因此刻意分开：可见性判断（Velar 控件关掉）
+ * 只需要 `active`，不该等一次 IPC。
  */
 export interface ChatComposerEngineSession {
   active: boolean
@@ -190,18 +190,6 @@ type EngineComposerResolvedValue = { kind: 'omit' } | { kind: 'send'; value: str
 
 const OmitControlValue: EngineComposerResolvedValue = { kind: 'omit' }
 
-/** 一格被声明为失效的控件在界面上要说什么、显示哪一档。 */
-interface EngineComposerInactiveControl {
-  /** 引擎给的失效原因（renderer 只渲染，不自己编一份）。 */
-  reason: AgentEngineLocalizedText
-  /**
-   * 失效条件解除后会生效的那一档。
-   *
-   * 禁用着仍显示它，而不是让 select 空白——空白看着像控件坏了，而这一格其实只是本轮不生效。
-   */
-  displayValue: Nullable<string>
-}
-
 /**
  * 模型轴本轮的答案。
  *
@@ -243,11 +231,9 @@ interface EngineComposerSelection {
    * 逐格钳制后的覆盖项（不含 `goalMode`：那是逐条消息的档，由发送侧合上）。
    *
    * 钳制规则：取值不在所选模型/声明的取值域内 → 回落到该处声明的初始态；控件在所选模型上
-   * 不支持、或被声明为本轮失效 → 整格缺席（不发一个引擎读不到的字段）。
+   * 不支持 → 整格缺席（不发一个引擎读不到的字段）。
    */
   overrides: AgentEngineTurnOverrides
-  /** 本轮被声明为失效的控件位（界面禁用 + 说明原因；覆盖项里整格缺席）。 */
-  inactiveControls: Partial<Record<AgentEngineComposerControlId, EngineComposerInactiveControl>>
 }
 
 interface EngineComposerSurfaceInput {
@@ -262,13 +248,6 @@ interface EngineComposerSurfaceInput {
   engineId: AgentEngineId
   state: EngineComposerCapabilitiesState
   draftOverrides: ComposerEngineOverridesState
-  /**
-   * 本轮目标模式开着没有。
-   *
-   * 进入解析器是因为它决定**别的格子还生不生效**（`inactiveWhen: 'goal-mode'`）：
-   * 渲染与发送必须按同一个 goalMode 算，否则又是「界面禁着、请求照发」。
-   */
-  goalMode: boolean
   /** 界面语言：声明里的多语文案按它取一格（main 不往 renderer 塞成品单语文案）。 */
   locale: AppLocale
   disabled: boolean
@@ -418,45 +397,19 @@ function resolveControlValue(
 }
 
 /**
- * 这一格本轮是否被声明为失效。
- *
- * 判决（第四轮 ④）：claude 的审批档在目标模式下到不了 SDK（`permissionMode` 只有一格），
- * codex 的照常生效。**互斥关系是引擎自己的事实，因此由引擎声明**，这里只做机械匹配——
- * 一旦在这里写 `if (engineId === 'claude-code')`，下一个引擎的同类互斥就会被静默漏掉。
- */
-function resolveInactiveControl(
-  inactiveWhen: Nullable<AgentEngineComposerControlInactiveDeclaration>,
-  goalMode: boolean
-): Nullable<AgentEngineComposerControlInactiveDeclaration> {
-  if (!inactiveWhen) return null
-  switch (inactiveWhen.when) {
-    case 'goal-mode':
-      return goalMode ? inactiveWhen : null
-    default: {
-      // 编译期穷尽：失效条件闭集加一种而这里没接线即编译红（不退化成「声明了却一直有效」）。
-      const unknownCondition: never = inactiveWhen.when
-      log.warn('未知的控件失效条件，本轮按一直有效处理', { when: unknownCondition })
-      return null
-    }
-  }
-}
-
-/**
  * 草稿选择 + 引擎目录 → 本轮生效选择。**纯函数，渲染与发送的唯一权威源。**
  *
  * 为什么不在「换模型」那一下把失效取值从草稿里清掉：清掉就丢了用户偏好（切回旧模型时得重挑），
  * 而钳制既保住粘滞又保证显示等于生效。真正致命的是**只写 model 那一格**——旧模型的 ultra 会
  * 继续发给不认它的新模型，同时滑杆因为 `findIndex` 落空回落到第一档显示「低」。
  *
- * 有两个调用点（渲染装配、发送装配），它们**必须传同一组入参**：已到达的声明 + 草稿覆盖项原样 +
- * 同一个 goalMode。同一个纯函数 + 同一组入参 = 同一个答案，所以不构成第二份真相；但任何一侧提前
- * 加工入参（挑字段、先做一次回落、用 draft.goalMode 顶替本次发送的 goalMode）就会立刻退化成
- * 上一版那种「界面一套、请求一套」。
+ * 有两个调用点（渲染装配、发送装配），它们**必须传同一组入参**：已到达的声明 + 草稿覆盖项原样。
+ * 同一个纯函数 + 同一组入参 = 同一个答案，所以不构成第二份真相；但任何一侧提前加工入参（挑字段、
+ * 先做一次回落）就会立刻退化成上一版那种「界面一套、请求一套」。
  */
 export function resolveEngineComposerSelection(
   ready: EngineComposerCapabilitiesReadyState,
-  draftOverrides: ComposerEngineOverridesState,
-  goalMode: boolean
+  draftOverrides: ComposerEngineOverridesState
 ): EngineComposerSelection {
   const models = readCatalogModels(ready)
   // 模型轴先算：推理档的取值域与语气的可用性都挂在「参考模型」上，循环里再算就会拿到半份事实。
@@ -467,7 +420,6 @@ export function resolveEngineComposerSelection(
   )
   const activeModel = model.reference
   const overrides: AgentEngineTurnOverrides = {}
-  const inactiveControls: EngineComposerSelection['inactiveControls'] = {}
 
   for (const control of ready.capabilities.controls) {
     const accessor = EngineComposerOverrideAccessors[control.id]
@@ -495,16 +447,6 @@ export function resolveEngineComposerSelection(
         if (!isChoiceControlSupported(activeModel, control)) break
         const domain = control.options.map((option) => option.value)
         const resolved = resolveControlValue(draftValue, domain, control.initial)
-        const inactive = resolveInactiveControl(control.inactiveWhen, goalMode)
-        if (inactive) {
-          // 失效 = 引擎本轮不读它 → 覆盖项整格缺席，界面禁用并说明原因。
-          // 显示值仍给出「条件解除后会生效的那一档」，避免一个空白的 select 看着像坏了。
-          inactiveControls[control.id] = {
-            reason: inactive.reason,
-            displayValue: resolved.kind === 'send' ? resolved.value : null,
-          }
-          break
-        }
         if (resolved.kind === 'send') accessor.write(overrides, resolved.value)
         break
       }
@@ -518,7 +460,7 @@ export function resolveEngineComposerSelection(
     }
   }
 
-  return { model, overrides, inactiveControls }
+  return { model, overrides }
 }
 
 /** 审批档取值域就是沙箱轴两档；任何别的字符串一律不带（安全轴不接受来路不明的值）。 */
@@ -692,23 +634,16 @@ function buildChoiceControl(
   if (isEmpty(control.options)) return undefined
   const accessor = EngineComposerOverrideAccessors[control.id]
   const engineDefault = engineDefaultOption(input, control.initial)
-  const inactive = input.selection.inactiveControls[control.id]
   // 显示的就是本轮真发的那一份（已钳制）——不回读草稿。覆盖项缺席 ⇔ 显示「跟随引擎设置」，
-  // 与推理档滑杆同一条全函数映射。失效时显示「条件解除后会生效的那一档」。
-  const value = inactive
-    ? inactive.displayValue ?? engineDefault?.value
-    : accessor.read(input.selection.overrides) ?? engineDefault?.value
+  // 与推理档滑杆同一条全函数映射。
+  const value = accessor.read(input.selection.overrides) ?? engineDefault?.value
   return {
     id: `engine:${control.id}`,
     kind: 'choice',
     placement: 'model-menu',
     label: resolveEngineText(input.locale, control.label),
-    // 失效时正文换成引擎给的原因（组件库把当前选中项的 description 提到 title 上，所以失效态
-    // 同时把逐项正文摘掉，让用户看到的是「为什么这一格现在没用」而不是某一档的说明）。
-    description: inactive
-      ? resolveEngineText(input.locale, inactive.reason)
-      : resolveEngineText(input.locale, control.hint),
-    disabled: input.disabled || isPresent(inactive),
+    description: resolveEngineText(input.locale, control.hint),
+    disabled: input.disabled,
     value: value ?? '',
     choices: [
       ...(engineDefault
@@ -716,17 +651,16 @@ function buildChoiceControl(
             {
               id: engineDefault.value,
               label: engineDefault.label,
-              description: inactive ? undefined : engineDefault.description,
+              description: engineDefault.description,
             },
           ]
         : []),
       ...control.options.map((option) => ({
         id: option.value,
         label: resolveEngineText(input.locale, option.label),
-        description:
-          inactive || !option.description
-            ? undefined
-            : resolveEngineText(input.locale, option.description),
+        description: option.description
+          ? resolveEngineText(input.locale, option.description)
+          : undefined,
       })),
     ],
     onChange: (next) => {
@@ -1016,11 +950,7 @@ export function buildEngineComposerSurface(
   const renderInput: EngineComposerRenderInput = {
     ...input,
     ready: input.state,
-    selection: resolveEngineComposerSelection(
-      input.state,
-      input.draftOverrides,
-      input.goalMode
-    ),
+    selection: resolveEngineComposerSelection(input.state, input.draftOverrides),
   }
   const declared = buildDeclaredControls(renderInput)
   return {

@@ -1,5 +1,9 @@
 /**
- * 定时任务无头执行 transcript 累加器。
+ * **无人值守运行**的 transcript 累加器（定时任务 / 问题库修复共用；曾叫
+ * `scheduler/ScheduledTaskTranscriptRecorder`，2026-08-06 正名并搬家到 `agent/unattended/`）。
+ *
+ * 区块形状仍复用 `ScheduledTaskTranscriptBlock` 契约——那是 renderer 侧回放面的既有形状，
+ * 与本类的归属无关。
  *
  * 旁路监听一次执行的 {@link AgentEvent} 流，累积成扁平的 transcript 区块：
  *  - text-delta      → 追加到当前 text 区块（连续 delta 合并为一段）。
@@ -26,7 +30,7 @@ function serializeToolResult(result: unknown): Nullable<string> {
   }
 }
 
-export class ScheduledTaskTranscriptRecorder {
+export class UnattendedRunTranscriptRecorder {
   private readonly blocks: ScheduledTaskTranscriptBlock[] = []
   /** 当前累积中的文本区块索引；遇到非文本事件后置空，形成新段。 */
   private activeTextIndex: Nullable<number> = null

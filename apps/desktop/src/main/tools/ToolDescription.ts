@@ -5,7 +5,6 @@ import type {
   ToolDescriptionDetail,
 } from '@velaros-ai/agent/tool-contract'
 import {
-  compactStructuredParameterDescription,
   compactStructuredToolDescription,
   isStructuredParameterDescription,
   isStructuredToolDescription,
@@ -24,7 +23,6 @@ export type {
 }
 
 export {
-  compactStructuredParameterDescription,
   compactStructuredToolDescription,
   isStructuredParameterDescription,
   isStructuredToolDescription,

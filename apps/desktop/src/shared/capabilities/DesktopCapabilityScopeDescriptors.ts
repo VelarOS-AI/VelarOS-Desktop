@@ -12,9 +12,15 @@ export type SpaceMemoryScopeKind = 'system' | 'project-root' | 'site-origin'
 /**
  * 空间在产品入口（启动页选择器、侧栏「添加工作区」菜单）的暴露档。
  *
- * `gated` = 随包能力但**默认不出现**，由启用门决定何时可见（判决口径「默认不出现 /
- * 启用才可见 / 停用净退场」）。可见性刻意与枚举合法性分离：gated 空间仍是合法的
- * 持久化与 IPC 取值，门关上不会把已存在的会话变成非法数据。
+ * `gated` = 随包能力但**默认不出现**，由启用门决定何时可见。判决口径原为「默认不出现 /
+ * 启用才可见 / 停用净退场」，其中第三句已按 2026-08-05 裁决拆成两句：
+ *
+ *  - **停用 = 新建入口消失 + 运行被拒**；
+ *  - **已存在的会话保持可见可读可删**（卡片打 disabled 徽标并指向开关）。
+ *
+ * 合成一句会让一个可用性开关变成数据可见性开关：磁盘上的会话完好，界面上既看不到也删不掉，
+ * 用户只能靠重新打开开关才知道数据还在。可见性因此刻意与枚举合法性分离——gated 空间仍是
+ * 合法的持久化与 IPC 取值，门关上不会把已存在的会话变成非法数据。
  */
 export type SpaceAvailability = 'default' | 'gated'
 
@@ -177,11 +183,12 @@ const descriptors: readonly SpaceDescriptor[] = [
     // 最小集 = 跨空间共有的两源。项目根/文件触碰两源刻意不给：引擎自己在同一个根上跑工具，
     // 它比 Velar 的 watcher 更早知道自己改了什么，再拼一份 chips 只会自相矛盾。
     turnContextSourceIds: ['task.lifecycle', 'memory.recall'],
-    // 启用门落地前恒 gated：判决口径「默认不出现」。
+    // 判决口径「默认不出现」：开关没开时它不进任何「用户可新建」入口。
     availability: 'gated',
-    // 出厂 `agentEnginesEnabled: false`。开关关着时这条会话建得出来也落得了盘，但
-    // renderer 会把带 executionBinding 的 folder 整个滤出侧边栏、main 侧执行体直接抛
-    // UNAVAILABLE——净效果是「命令成功 + 界面上看不见 + 永不起跑」，每试一次多一个孤儿。
+    // 出厂 `agentEnginesEnabled: false`。开关关着时**新建入口整档缺席**（headless 网关按本门
+    // 拦截并给出补救命令），存量会话则照常可见可读——只是 main 侧执行体抛 UNAVAILABLE、
+    // 输入区当场禁用并指向开关。曾经 renderer 还会把带 executionBinding 的 folder 整个滤出
+    // 侧边栏与归档页，那条已删（见 docs/chat-session-persistence.md「门关着不等于数据消失」）。
     runtimeGate: { kind: 'advanced-runtime-flag', flag: 'agentEnginesEnabled' },
   },
 ]

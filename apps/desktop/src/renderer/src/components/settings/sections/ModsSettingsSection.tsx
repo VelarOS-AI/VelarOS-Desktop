@@ -41,8 +41,15 @@ function describePack(pack: SystemModPackDescriptor, t: Translate): string {
   if (!isEmpty(pack.activeAxes)) {
     parts.push(t('settings.modsAxesActive', { axes: pack.activeAxes.join(', ') }))
   }
-  if (!isEmpty(pack.absentAxes)) {
-    parts.push(t('settings.modsAxesAbsent', { axes: pack.absentAxes.join(', ') }))
+  // 「未接线轴」是缺席轴的一个子集，两句话不能同时说同一条轴——先把未接线的挑出来，
+  // 剩下的才是「这个宿主形态就是没有这条轴」。对 mod 作者，这两句的行动含义完全不同。
+  const unroutedAxes = new Set(pack.unroutedAxes)
+  const absentAxes = pack.absentAxes.filter((axis) => !unroutedAxes.has(axis))
+  if (!isEmpty(absentAxes)) {
+    parts.push(t('settings.modsAxesAbsent', { axes: absentAxes.join(', ') }))
+  }
+  if (!isEmpty(pack.unroutedAxes)) {
+    parts.push(t('settings.modsAxesUnrouted', { axes: pack.unroutedAxes.join(', ') }))
   }
   if (pack.contributionCount > 0) {
     parts.push(t('settings.modsContributionCount', { count: pack.contributionCount }))
@@ -50,6 +57,43 @@ function describePack(pack: SystemModPackDescriptor, t: Translate): string {
   if (!pack.agentAxis) parts.push(t('settings.modsNonAgentPack'))
   parts.push(...pack.reasons)
   return parts.join(' · ')
+}
+
+/**
+ * 一个 mod 的已授权 Ring 0 权限行（每位一行 + 撤销按钮）。
+ *
+ * 「有出路」的另一半：Ring 0 默认 deny，授权只在主进程的原生模态里发生，用户点过同意之后
+ * **必须**有地方看见自己授了什么、并且能收回来——否则一次误点就是永久的。
+ *
+ * 一位都没授权时整块不渲染：空列表对用户是噪音（默认状态本来就是「什么都没授权」）。
+ */
+function ModPermissionRows({
+  pack,
+  busy,
+  onRevoke,
+  t,
+}: {
+  pack: SystemModPackDescriptor
+  busy: boolean
+  onRevoke: (modId: string, permission: string) => void
+  t: Translate
+}): ReactElement | null {
+  if (isEmpty(pack.grantedPermissions)) return null
+  return (
+    <>
+      {pack.grantedPermissions.map((permission) => (
+        <SettingsRow
+          key={`${pack.id}:${permission}`}
+          title={t('settings.modsPermissionGranted', { permission })}
+          description={t('settings.modsPermissionGrantedHint', { id: pack.id })}
+        >
+          <Button variant="link" disabled={busy} onClick={() => onRevoke(pack.id, permission)}>
+            {t('settings.modsPermissionRevoke')}
+          </Button>
+        </SettingsRow>
+      ))}
+    </>
+  )
 }
 
 interface ModsSettingsSectionProps {
@@ -72,8 +116,16 @@ export function ModsSettingsSection({
   onOpenSettingsDomain,
 }: ModsSettingsSectionProps = {}): ReactElement {
   const { t } = useI18n()
-  const { overview, busy, message, installFromDirectory, setEnabled, uninstall, rollback } =
-    useModSettings()
+  const {
+    overview,
+    busy,
+    message,
+    installFromDirectory,
+    setEnabled,
+    uninstall,
+    rollback,
+    revokePermission,
+  } = useModSettings()
   const packs = overview?.packs ?? []
   const bundled = overview?.bundled ?? []
   const isEmptyRegistry = overview !== null && isEmpty(packs) && isEmpty(bundled)
@@ -149,6 +201,16 @@ export function ModsSettingsSection({
               onCheckedChange={(enabled) => setEnabled(pack.id, enabled)}
             />
           </SettingsRow>
+        ))}
+        {/* 授权行跟在各自的 pack 之后；停用/拒载的 mod 也照列（授权是安全事实，不随激活态消失）。 */}
+        {packs.map((pack) => (
+          <ModPermissionRows
+            key={`${pack.id}:permissions`}
+            pack={pack}
+            busy={busy}
+            onRevoke={revokePermission}
+            t={t}
+          />
         ))}
         {isEmptyRegistry && <SettingsRow title={t('settings.modsEmpty')} />}
         {!!message && <SettingsRow title={message} />}

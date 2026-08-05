@@ -1,3 +1,13 @@
+/**
+ * 纯净聊天模式的**调试面板每轮快照**。
+ *
+ * **命名消歧（本文件原名 `pureChatTurnContext.ts`，与环境回合上下文撞名）**：这里的
+ * "turn context" 指的是 `StreamTurnContextPayload`——调试面板每轮拿到的那份提示词/消息/工具
+ * 可见性快照（只读观测面）。它**不是**环境回合上下文协议（`TurnContextLedger` /
+ * `TurnContextAppendHub` / delta+anchors 双投递点那一套，负责把环境变化真的注入模型输入）。
+ * 两者只是共用了 "turn context" 这四个字：前者是给人看的每轮存档，后者是给模型看的每轮增量。
+ * 文件与工厂函数按前者的语义命名，避免再有人顺着名字去这里找环境注入。
+ */
 import type { StreamTurnContextPayload } from '@velaros-ai/agent/protocol'
 import { isString, toNullable } from '@velaros-ai/core'
 import type { ChatProviderId } from '@velaros-ai/model'
@@ -24,7 +34,7 @@ function resolvePureChatTurn(messages: ModelMessage[]): number {
   return Math.max(1, completedAssistantTurns + 1)
 }
 
-function buildPureChatTurnContextPayload(input: {
+function buildPureChatDebugTurnSnapshot(input: {
   systemPrompt: string
   messages: ModelMessage[]
   provider: ChatProviderId
@@ -77,4 +87,4 @@ function buildPureChatTurnContextPayload(input: {
   }
 }
 
-export { buildPureChatTurnContextPayload, resolvePureChatTurn, serializePureChatDebugMessages }
+export { buildPureChatDebugTurnSnapshot, resolvePureChatTurn, serializePureChatDebugMessages }

@@ -29,7 +29,6 @@ import type {
 
 const PromptFeatureIds = new Set<string>([
   'plan',
-  'proposal',
   'office',
   'office-document',
   'office-spreadsheet',

@@ -30,7 +30,7 @@ const flagTask = defineVelaTool<{
 }>({
   name: 'task:flag',
   role: 'control',
-  category: 'general',
+  category: 'interaction',
   summary: '把当前任务边界外的发现登记进项目问题库，会话里落一张记录卡供用户决策。',
   suitable: [
     '干活路过时撞见与当前任务无关、但有明确证据的真问题（死代码、失效配置、文档过期、缺失校验）。',

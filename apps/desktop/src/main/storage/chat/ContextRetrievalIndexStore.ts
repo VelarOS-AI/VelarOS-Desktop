@@ -5,10 +5,12 @@ import { join } from 'node:path'
 import {
   type ChatContextRetrievalIndexMessageEntry,
   type ChatContextRetrievalIndexReferencedPath,
+  type ChatContextRetrievalIndexSaveOptions,
   type ChatContextRetrievalIndexSnapshot,
   type ChatContextRetrievalIndexStore,
   type ChatContextRetrievalIndexToolPayloadEntry,
   ChatContextRetrievalIndexVersion,
+  contextRetrievalFingerprintsEqual,
 } from '@velaros-ai/agent'
 import type {
   ChatContextEvidenceRecord,
@@ -134,32 +136,6 @@ function normalizeFingerprint(value: unknown): Nullable<ChatContextRetrievalInde
 }
 
 /**
- * 比较索引内 fingerprint 与当前磁盘 fingerprint 是否一致。
- * 双方任一侧全 null 视为不可比（返回 false，强制 rebuild）。
- */
-function fingerprintsEqual(
-  left: ChatContextRetrievalIndexSourceFingerprint,
-  right: ChatContextRetrievalIndexSourceFingerprint
-): boolean {
-  if (
-    !isPresent(left.stateMtimeMs) &&
-    !isPresent(left.payloadMtimeMs) &&
-    !isPresent(left.payloadFingerprint)
-  ) return false
-  if (
-    !isPresent(right.stateMtimeMs) &&
-    !isPresent(right.payloadMtimeMs) &&
-    !isPresent(right.payloadFingerprint)
-  ) return false
-
-  return (
-    left.stateMtimeMs === right.stateMtimeMs &&
-    left.payloadMtimeMs === right.payloadMtimeMs &&
-    left.payloadFingerprint === right.payloadFingerprint
-  )
-}
-
-/**
  * 检索索引的**文件系统实现**。
  *
  * ## 文件位置
@@ -204,7 +180,7 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
         staleReason: 'invalid-index',
       })
 
-    const fresh = fingerprintsEqual(snapshot.sourceFingerprint, currentFingerprint)
+    const fresh = contextRetrievalFingerprintsEqual(snapshot.sourceFingerprint, currentFingerprint)
     return this.buildDiagnostics({
       sessionId: normalizedSessionId,
       indexPath,
@@ -228,13 +204,23 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
     const snapshot = this.normalizeSnapshot(raw)
     if (!snapshot || snapshot.sessionId !== normalizedSessionId) return null
 
-    return fingerprintsEqual(snapshot.sourceFingerprint, currentFingerprint)
+    return contextRetrievalFingerprintsEqual(snapshot.sourceFingerprint, currentFingerprint)
       ? snapshot
       : null
   }
 
-  /** 保存检索索引快照，并在写入前刷新版本号、会话号和源指纹。 */
-  public async save(sessionId: string, snapshot: ChatContextRetrievalIndexSnapshot): Promise<void> {
+  /**
+   * 保存检索索引快照，并在写入前刷新版本号、会话号和源指纹。
+   *
+   * **指纹优先用调用方在 build 之前采集的那份**：save 时刻现算等于把"构建之后"的指纹盖在
+   * "构建之前"的内容上——构建期间落盘的 blob 从此被永久判定为"已在索引里"，那条工具结果
+   * 再也搜不到（索引失效方向反了）。调用方没给才回落现算，代价至多是多重建一次。
+   */
+  public async save(
+    sessionId: string,
+    snapshot: ChatContextRetrievalIndexSnapshot,
+    options: ChatContextRetrievalIndexSaveOptions = {}
+  ): Promise<void> {
     const normalizedSessionId = sessionId.trim()
     if (!normalizedSessionId) return
 
@@ -244,7 +230,8 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
       version: ChatContextRetrievalIndexVersion,
       sessionId: normalizedSessionId,
       builtAt: Date.now(),
-      sourceFingerprint: await this.readSourceFingerprint(normalizedSessionId),
+      sourceFingerprint:
+        options.sourceFingerprint ?? (await this.readSourceFingerprint(normalizedSessionId)),
     }
 
     await writeJsonFileAtomically(indexPath, durableSnapshot)
@@ -333,7 +320,11 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
     }
   }
 
-  private async readSourceFingerprint(
+  /**
+   * 当前源指纹（不读索引文件）。服务层拿它做两件事：build 前采样、内存索引缓存的命中判据。
+   * 同一目录的并发读会合流到同一个 promise（一次召回里会被问好几次）。
+   */
+  public async readSourceFingerprint(
     sessionId: string
   ): Promise<ChatContextRetrievalIndexSourceFingerprint> {
     const sessionDir = storagePathService.getSessionArchivePath(sessionId)

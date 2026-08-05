@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type {
+  BrowserRecipeDryRunSummary,
   BrowserRecipeSkeletonPreview,
   BrowserWorkspaceArtifactsOverview,
 } from '@velaros-ai/browser/core/contracts'
@@ -24,6 +25,8 @@ interface UseBrowserWorkspaceArtifactsPanelResult {
   refresh: () => Promise<void>
   loadFilePreview: (path: string) => Promise<Nullable<ProjectReadFileResult>>
   loadRecipePreview: (path: string) => Promise<Nullable<BrowserRecipeSkeletonPreview>>
+  /** 干跑一份 recipe（IPC 直调执行器，不经模型）；失败时返回 null 并把原因写进 error。 */
+  dryRunRecipe: (path: string) => Promise<Nullable<BrowserRecipeDryRunSummary>>
   artifactsByKind: BrowserWorkspaceArtifactGroups
 }
 
@@ -99,6 +102,25 @@ export function useBrowserWorkspaceArtifactsPanel(
     [options.sessionId]
   )
 
+  const dryRunRecipe = useCallback(
+    async (path: string): Promise<Nullable<BrowserRecipeDryRunSummary>> => {
+      try {
+        const result = await rendererIpc.browser.dryRunBrowserRecipe(options.sessionId, path)
+        if (!result.ok) {
+          setError(result.error.message)
+          return null
+        }
+
+        setError(null)
+        return result.data
+      } catch (dryRunError) {
+        setError(AppError.getMessage(dryRunError))
+        return null
+      }
+    },
+    [options.sessionId]
+  )
+
   return {
     overview,
     isLoading,
@@ -106,6 +128,7 @@ export function useBrowserWorkspaceArtifactsPanel(
     refresh,
     loadFilePreview,
     loadRecipePreview,
+    dryRunRecipe,
     artifactsByKind,
   }
 }

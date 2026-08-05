@@ -15,6 +15,7 @@ import {
   IpcChannel,
   isDebugOnlySettingsTabRoute,
   isSettingsTabRouteId,
+  resolveSettingsTabRoute,
   type SystemContextGovernanceConfig,
 } from '@velaros/ipc'
 
@@ -101,12 +102,19 @@ function createDesktopHookControlPlaneAdapters(
     desktopActions,
     resolveHookTargetWindow,
   } = deps
+  /** 配置失效通知：主进程绕开 renderer 改了配置后广播，渲染层收到即重读（避免陈旧快照覆盖）。 */
+  const broadcastConfigChangedExternally = (key: 'chat' | 'system'): void => {
+    typedIpc.renderer.broadcast(IpcChannel.Config_ChangedExternally, { key })
+  }
   /**
-   * 治理配置的唯一写入口：落盘 + 推给运行中的注册表，两步不可拆。
+   * 治理配置的唯一写入口：落盘 + 推给运行中的注册表 + 通知 renderer 重读，三步不可拆。
    *
-   * 拆开就有两种失败态：只写盘 = 本次进程内永不生效（静默跑错臂）；只推注册表 = 重启后静默
-   * 回默认（一次崩溃就把矩阵的后半段污染成另一条臂）。返回**注册表反馈的生效配置**而不是入参，
-   * 因为宽容解析会钳制越界值——调用方要断言的是"治理器现在按什么跑"，不是"我发过什么"。
+   * 拆开就有三种失败态：只写盘 = 本次进程内永不生效（静默跑错臂）；只推注册表 = 重启后静默
+   * 回默认（一次崩溃就把矩阵的后半段污染成另一条臂）；不通知 renderer = 它挂载时读的那份
+   * 陈旧快照会在下一次任意设置写入时把整块回写回去，磁盘换回旧臂而进程内仍跑新臂，重启后静默
+   * 换臂——正是矩阵数据被污染成"前半段 A3、后半段 A0"的形态，命令层零报错（审计 U14）。
+   * 返回**注册表反馈的生效配置**而不是入参，因为宽容解析会钳制越界值——调用方要断言的是
+   * "治理器现在按什么跑"，不是"我发过什么"。
    */
   const applyContextGovernance = (
     input: SystemContextGovernanceConfig,
@@ -114,6 +122,7 @@ function createDesktopHookControlPlaneAdapters(
   ): Record<string, unknown> => {
     configService.systemConfig = { ...configService.systemConfig, contextGovernance: input }
     const effective = contextGovernanceSessions.configure(input)
+    broadcastConfigChangedExternally('system')
     // 注册表按设计只对新会话应用新配置；点名的会话丢掉全部治理状态即可就地生效。
     const invalidated = normalizeHookText(invalidateSessionId)
     if (invalidated) contextGovernanceSessions.invalidateSession(invalidated)
@@ -122,10 +131,6 @@ function createDesktopHookControlPlaneAdapters(
       arm: resolveContextGovernanceArmName(effective),
       invalidatedSessionId: invalidated ?? null,
     }
-  }
-  /** 配置失效通知：主进程绕开 renderer 改了配置后广播，渲染层收到即重读（避免陈旧快照覆盖）。 */
-  const broadcastConfigChangedExternally = (key: 'chat' | 'system'): void => {
-    typedIpc.renderer.broadcast(IpcChannel.Config_ChangedExternally, { key })
   }
   /** 控制面 op 内测门（official/administrator）；未达标直接判失败，不泄漏能力面。 */
   const assertControlPlaneAccess = (): void => {
@@ -194,8 +199,8 @@ function createDesktopHookControlPlaneAdapters(
       // **必然**不可达，判据是构建形态而不是任何运行态。
       //
       // 开发构建下的真值住在 renderer 的 localStorage，主进程看不见，于是刻意放行（宁可漏拦
-      // 也不猜）。云端资格（plugins）与"零贡献即不渲染"（extensions）同理不在覆盖面内——
-      // 覆盖边界写进 headless-driving.md，不假装这道门是全的。
+      // 也不猜）。"零贡献即不渲染"同理不在覆盖面内——覆盖边界写进 headless-driving.md，
+      // 不假装这道门是全的。
       if (
         app.isPackaged &&
         isSettingsTabRouteId(settingsTab) &&
@@ -209,10 +214,15 @@ function createDesktopHookControlPlaneAdapters(
         )
       }
 
+      // 已并入「扩展」聚合页的旧 tab（插件 / CLI / 技能）在这里就折到落点：路由与回报同一个值，
+      // 否则命令回的是 `plugins`、界面停在 `extensions`，自证截图与返回体对不上。
+      const resolvedSettingsTab = isSettingsTabRouteId(settingsTab)
+        ? resolveSettingsTabRoute(settingsTab)
+        : settingsTab
       const route =
         command.page === 'settings'
           ? buildMainSettingsWindowRoute({
-              tab: toOptional(settingsTab),
+              tab: toOptional(resolvedSettingsTab),
               focus: toOptional(normalizeHookText(command.settingsFocus)),
               request: Date.now(),
             })
@@ -227,7 +237,12 @@ function createDesktopHookControlPlaneAdapters(
       const navigatedWindow = resolveHookTargetWindow()
       if (navigatedWindow) await settleHookWindowFrame(navigatedWindow)
       authorization.assertCurrent()
-      return { navigated: true, page: command.page, route, settingsTab: toNullable(settingsTab) }
+      return {
+        navigated: true,
+        page: command.page,
+        route,
+        settingsTab: toNullable(resolvedSettingsTab),
+      }
     },
     configOp: async (command, authorization) => {
       // AI 操控基础动作：读/改配置。patch 是 read-merge-write（嵌套块深合并，见

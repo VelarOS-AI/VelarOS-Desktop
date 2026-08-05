@@ -21,8 +21,13 @@ const BrowserUserScriptGlobalDirectoryName = '_user-scripts'
 const browserUserScriptMutations = new KeyedSerialQueue()
 
 /**
- * 用户脚本属于整个浏览器会话，不属于某个站点目录。
+ * 用户脚本住在**站点工作区的容器目录**里，不属于某个站点子目录。
  * 否则在 A 站导入、匹配 B 站的脚本永远不会在 B 站被发现。
+ *
+ * 站点工作区按站点分格（`<root>/browser-sites/<site>`）之后，这一格自然升格成
+ * `<root>/browser-sites/_user-scripts`——跨会话共享，与登录态全局 partition 同轴：
+ * 用户昨天导入的脚本，今天新开会话仍然在。历史位置（`<session>/browser/_user-scripts`）
+ * 由调用方作为只读回退根一起挂上。
  */
 function resolveBrowserUserScriptStorageRoot(siteWorkspaceRoot: string): string {
   return join(dirname(siteWorkspaceRoot), BrowserUserScriptGlobalDirectoryName)
@@ -64,7 +69,7 @@ class BrowserUserScriptService {
     if (!storageContext) throw new AppError('VALIDATION', '当前还没有激活浏览器网站工作区。')
     const snapshotUrl = this.browserRuntime.getTurnContextSnapshot?.(sessionId)?.url
     let context = snapshotUrl ? { ...storageContext, url: snapshotUrl } : storageContext
-    const manager = this.createManager(storageContext.workspaceRoot)
+    const manager = this.createManager(storageContext)
     const storageRoot = resolveBrowserUserScriptStorageRoot(storageContext.workspaceRoot)
 
     const execute = async (): Promise<BrowserUserScriptMutationResult> => {
@@ -129,7 +134,7 @@ class BrowserUserScriptService {
   public async injectMatchingScripts(sessionId: string, url: string): Promise<void> {
     const context = this.workspaceRootService.getBrowserSiteContext(sessionId)
     if (!context) return
-    const manager = this.createManager(context.workspaceRoot)
+    const manager = this.createManager(context)
     let scripts: Awaited<ReturnType<BrowserUserScriptManager['listRunnable']>>
     try {
       scripts = await browserUserScriptMutations.run(
@@ -189,9 +194,12 @@ class BrowserUserScriptService {
     }
   }
 
-  private createManager(workspaceRoot: string): BrowserUserScriptManager {
+  private createManager(context: BrowserSiteContext): BrowserUserScriptManager {
     return new BrowserUserScriptManager(
-      createBrowserWorkspaceFileAccess(resolveBrowserUserScriptStorageRoot(workspaceRoot))
+      createBrowserWorkspaceFileAccess(
+        resolveBrowserUserScriptStorageRoot(context.workspaceRoot),
+        (context.legacyWorkspaceRoots ?? []).map(resolveBrowserUserScriptStorageRoot)
+      )
     )
   }
 }

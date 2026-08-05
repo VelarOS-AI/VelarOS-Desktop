@@ -12,6 +12,7 @@ import {
 import {
   parseOptionalWorkspaceSpaceKind,
 } from '@shared/capabilities/DesktopCapabilityScopes'
+import { BrowserBundleMemberIds } from '@shared/capabilities/DesktopToolSpacePolicy'
 
 const ActionPattern =
   /(?:读取|查看|检查|确认|验证|搜索|查找|列出|统计|分析|运行|执行|启动|停止|创建|生成|转换|写入|写明|保存|修改|更新|重命名|移动|复制|删除|导出|下载|上传|打开|点击|输入|滚动|导航|访问|提取|抓取|监控|等待|read|inspect|check|verify|search|find|list|count|analy[sz]e|run|execute|start|stop|create|generate|convert|write|save|edit|update|rename|move|copy|delete|remove|export|download|upload|open|click|type|scroll|navigate|visit|extract|monitor|wait)/i
@@ -183,7 +184,8 @@ function categoriesForScope(
     return categories
   }
 
-  if (toolScope === 'browser') return ['browser']
+  // 浏览器七页职责分类都是该空间的 space-base：意图命中就整套给，虚拟 bundle id 不外泄。
+  if (toolScope === 'browser') return [...BrowserBundleMemberIds]
 
   addCategory(categories, 'project-files', hasPositiveClause(text, FilePattern, ActionPattern) || !mutation)
   addCategory(categories, 'project-changes', mutation)

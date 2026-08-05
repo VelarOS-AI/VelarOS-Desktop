@@ -102,7 +102,6 @@ export interface ChatBrowserStageSurfaceProps {
   sessionId: string
   stageToolbarSlot?: ReactNode
   stageCollapsibleActions?: ReactNode
-  onDryRunRecipe?: (relativePath: string) => void
   onDebugOpenChange?: (open: boolean) => void
   onCurrentBrowserUrlChange?: (url: Nullable<string>) => void
   onOpenBrowserHome?: () => void
@@ -127,7 +126,6 @@ export function ChatBrowserStageSurface({
   sessionId,
   stageToolbarSlot,
   stageCollapsibleActions,
-  onDryRunRecipe,
   onDebugOpenChange,
   onCurrentBrowserUrlChange,
   onOpenBrowserHome,
@@ -338,7 +336,6 @@ export function ChatBrowserStageSurface({
               sessionId={sessionId}
               isOpen
               onClose={() => setActiveBrowserPanel(null)}
-              onDryRunRecipe={onDryRunRecipe}
               requestedPath={requestedBrowserWorkspacePath}
               onRequestedPathConsumed={onRequestedBrowserWorkspacePathConsumed}
             />

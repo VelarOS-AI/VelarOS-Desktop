@@ -20,6 +20,18 @@ import { parseModUiSettings } from './ModUiSettings'
 
 type DesktopModPack = DesktopAgentModPackRecord
 
+/**
+ * mod 门面看到的授权账本切面。
+ *
+ * **刻意没有 `grant`**：授予只能发生在 Ring 0 broker 里（用户当场看着原生模态点同意）。
+ * 门面上开一个 grant 口，就等于给渲染层/IPC 一条绕过 broker 的授权面——那正是裁决 9
+ * 说的「临时放行的替代实现」。
+ */
+interface ModServicePermissionGrantPort {
+  listGrantsForMod(modId: string): readonly string[]
+  revoke(modId: string, permission: string): Promise<boolean>
+}
+
 /** 一个 pack 在设置页的四态：加载 / 部分加载 / 拒载 / 未装载（含被停用）。 */
 type DesktopModStatus = 'active' | 'partial' | 'rejected' | 'inactive'
 
@@ -41,6 +53,8 @@ interface DesktopModPackView {
   activeAxes: readonly string[]
   /** 宿主无落点被裁剪的轴（partial 的原因）。 */
   absentAxes: readonly string[]
+  /** 缺席轴里「Desktop 尚未接线」的那一档；设置页显示为「未接线轴」。 */
+  unroutedAxes: readonly string[]
   contributionCount: number
   /** 拒载 / 跳过原因（可读诊断正文）。 */
   reasons: readonly string[]
@@ -60,6 +74,13 @@ interface DesktopModPackView {
    * partial）才带声明；停用 / 拒载即为 null，三轴注册项与工具卡随之从界面消失。
    */
   shellContributions: Nullable<ModShellContributionDeclaration>
+  /**
+   * 已获用户授权的 Ring 0 权限位。
+   *
+   * 与 `settings` / `shellContributions` 的「装了才出现」**刻意不同**：停用 / 拒载的 mod 也照列。
+   * 授权是安全事实，用户必须能看见「这个我停掉的 mod 手上还攥着 fs:write」并当场撤销。
+   */
+  grantedPermissions: readonly string[]
 }
 
 interface DesktopModOverview {
@@ -87,11 +108,13 @@ function toBundledView(summary: DesktopAgentModPackSummary): DesktopModPackView 
     status: summary.status === 'rejected' ? 'rejected' : summary.status,
     activeAxes: summary.activeAxes,
     absentAxes: summary.absentAxes,
+    unroutedAxes: summary.unroutedAxes,
     contributionCount: summary.contributionCount,
     reasons: summary.reasons,
     // 随包内置轴 mod 的贡献 Desktop 早已直连消费，不经声明式设置 / 壳 UI DSL。
     settings: null,
     shellContributions: null,
+    grantedPermissions: [],
   }
 }
 
@@ -100,7 +123,8 @@ async function toPackView(
   summary: LooseOptional<DesktopAgentModPackSummary>,
   readAsset: ModShellAssetReader,
   /** 领域 Loader 与落点回的、点名了本 mod 的诊断（缺绑定 / 档位降级 / 重名被盖住…）。 */
-  modDiagnostics: readonly string[]
+  modDiagnostics: readonly string[],
+  grantedPermissions: readonly string[]
 ): Promise<DesktopModPackView> {
   const agentAxis = pack.provides.includes(DesktopAgentModPackProvidesId)
   const base = {
@@ -113,6 +137,7 @@ async function toPackView(
     specifier: pack.specifier,
     agentAxis,
     trust: summary?.trust ?? '',
+    grantedPermissions,
   }
   if (!summary)
     return {
@@ -120,6 +145,7 @@ async function toPackView(
       status: 'inactive',
       activeAxes: [],
       absentAxes: [],
+      unroutedAxes: [],
       contributionCount: 0,
       reasons: [],
       // 停用 / 未装载：设置区与壳 UI 贡献都不渲染，但 `mods.<modId>.*` 的落盘值原样留着。
@@ -148,6 +174,7 @@ async function toPackView(
     status,
     activeAxes: summary.activeAxes,
     absentAxes: summary.absentAxes,
+    unroutedAxes: summary.unroutedAxes,
     contributionCount: summary.contributionCount,
     reasons: [
       ...new Set([
@@ -177,8 +204,15 @@ class DesktopModService {
   public constructor(
     private readonly packStore: DesktopAgentModPackStore,
     private readonly agentModRuntime: DesktopAgentModRuntime,
+    /** Ring 0 授权账本的只读 + 撤销面（授予只发生在主进程 broker 里，这里没有授予口）。 */
+    private readonly permissionGrants: ModServicePermissionGrantPort,
     private readonly lifecycle: {
       onDisabled?: (modId: string) => void | Promise<void>
+      /**
+       * 卸载完成后的收尾（与 `onDisabled` **不同**：停用是可逆的，授权集该留着；
+       * 卸载是「这个 mod 走了」，装回来是一个全新的信任决定，授权必须清）。
+       */
+      onUninstalled?: (modId: string) => void | Promise<void>
     } = {}
   ) {}
 
@@ -225,7 +259,8 @@ class DesktopModService {
           pack,
           summaries.get(pack.id),
           (path) => this.packStore.readPackAsset(path),
-          diagnosticsByMod.get(pack.id) ?? []
+          diagnosticsByMod.get(pack.id) ?? [],
+          this.permissionGrants.listGrantsForMod(pack.id)
         )
       )
     )
@@ -260,10 +295,13 @@ class DesktopModService {
       status: 'rejected' as const,
       activeAxes: [],
       absentAxes: [],
+      unroutedAxes: [],
       contributionCount: 0,
       reasons: [reason],
       settings: null,
       shellContributions: null,
+      // 隔离项从没激活过，也就从没有过授权面；空表不是"未知"，是"确实一位都没有"。
+      grantedPermissions: [],
     }))
   }
 
@@ -333,7 +371,11 @@ class DesktopModService {
     await this.packStore.setEnabled(id, false)
     this.agentModRuntime.deactivate(id)
     await this.lifecycle.onDisabled?.(id)
-    return this.packStore.uninstall(id, options)
+    const result = await this.packStore.uninstall(id, options)
+    // 授权集随卸载一起清：留着等于「装回来即自动拥有上次的全部权限」，
+    // 那是一次用户从没做过的授权决定（`clearData` 管的是 mod 自己的数据，不是宿主的安全判定）。
+    await this.lifecycle.onUninstalled?.(id)
+    return result
   }
 
   /**
@@ -352,6 +394,20 @@ class DesktopModService {
       active: summary.status === 'active' || summary.status === 'partial',
       trust: summary.trust,
     }
+  }
+
+  /**
+   * 撤销一位已授权的 Ring 0 权限。
+   *
+   * 幂等：本来就没授权时回 `revoked:false`，不报错——撤销一个不存在的授权与撤销成功，
+   * 对用户来说终态相同（这一位现在是 denied）。
+   */
+  public async revokeModPermission(
+    modId: string,
+    permission: string
+  ): Promise<{ revoked: boolean; remaining: readonly string[] }> {
+    const revoked = await this.permissionGrants.revoke(modId, permission)
+    return { revoked, remaining: this.permissionGrants.listGrantsForMod(modId) }
   }
 
   /** 启动后的一次性装载：本地 pack 清单 → Agent 领域 Loader。 */

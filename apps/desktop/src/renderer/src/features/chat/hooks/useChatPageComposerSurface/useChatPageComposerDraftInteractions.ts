@@ -24,6 +24,7 @@ interface ComposerDraftSlice {
   thinkingDepth: ReasoningLevel
   promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
+  planMode: boolean
   selectedSkillIds: readonly string[]
   virtualPasteReferences: readonly ChatVirtualPasteReference[]
 }
@@ -44,6 +45,7 @@ interface QueuedComposerDraftsLike {
     thinkingDepth: ReasoningLevel
     promptFeatures: ChatPromptFeatureId[]
     goalMode: boolean
+    planMode: boolean
     selectedSkillIds: readonly string[]
     virtualPasteReferences: readonly ChatVirtualPasteReference[]
     agentSurfaceId: Nullable<AgentSurfaceId>
@@ -68,6 +70,7 @@ interface SubmitComposerDraftFn {
     thinkingDepth: ReasoningLevel
     promptFeatures: ChatPromptFeatureId[]
     goalMode: boolean
+    planMode: boolean
     engineOverrides?: AgentEngineTurnOverrides
     selectedSkillIds: readonly string[]
     virtualPasteReferences: readonly ChatVirtualPasteReference[]
@@ -148,6 +151,7 @@ export function useChatPageComposerDraftInteractions({
           thinkingDepth: draft.thinkingDepth,
           promptFeatures: resolvePromptFeatures(draft.promptFeatures),
           goalMode: draft.goalMode,
+          planMode: draft.planMode,
           selectedSkillIds: draft.selectedSkillIds,
           agentSurfaceId:
             queuedDraftContextBridge.pendingAgentSurfaceId ?? toNullable(agentSurfaceId),
@@ -174,6 +178,7 @@ export function useChatPageComposerDraftInteractions({
           thinkingDepth: draft.thinkingDepth,
           promptFeatures: resolvePromptFeatures(draft.promptFeatures),
           goalMode: draft.goalMode,
+          planMode: draft.planMode,
           // 引擎覆盖项：模型 / 推理档 / 闭集档是**会话级设置**（不随单条消息走），目标模式是
           // 本条消息的档。目标模式还会过一次 preflight，最终生效值在 sendMessage 侧统一覆盖，
           // 因此这里带的是草稿值（见 useChatExecutionSendMessage 的 engineOverrides 装配）。
@@ -221,6 +226,7 @@ export function useChatPageComposerDraftInteractions({
       thinkingDepth: item.thinkingDepth,
       promptFeatures: resolvePromptFeatures(item.promptFeatures),
       goalMode: item.goalMode,
+      planMode: item.planMode,
       engineOverrides: resolveEngineTurnOverrides(item.goalMode),
       selectedSkillIds: item.selectedSkillIds,
       agentSurfaceId: item.agentSurfaceId,
@@ -238,6 +244,7 @@ export function useChatPageComposerDraftInteractions({
       thinkingDepth: item.thinkingDepth,
       promptFeatures: resolvePromptFeatures(item.promptFeatures),
       goalMode: item.goalMode,
+      planMode: item.planMode,
       selectedSkillIds: item.selectedSkillIds,
       agentSurfaceId: item.agentSurfaceId,
       developerContext: item.developerContext,

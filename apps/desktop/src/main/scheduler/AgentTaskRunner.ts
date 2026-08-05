@@ -12,7 +12,12 @@
  * 此处只保证「构造配置 + 调用 SoloExecutionService + 全量兜底」在类型与防御层面正确。
  */
 import type { SoloExecutionService } from '@velaros-ai/agent'
-import { ExecutionEventBus } from '@velaros-ai/agent'
+import {
+  ExecutionEventBus,
+  isExecutionModeActive,
+  resolveExecutionModes,
+  stripExecutionModePromptFeatures,
+} from '@velaros-ai/agent'
 import type { StreamWorkerThreadPayload } from '@velaros-ai/agent/protocol'
 import { reasoningLevelToThinkingDepth } from '@velaros-ai/agent/protocol'
 import { ChatRuntimeEvents } from '@velaros-ai/agent/protocol'
@@ -33,6 +38,8 @@ import {
   createDesktopAgentModelSelection,
   hasDesktopAgentModelSelection,
 } from '../agent/DesktopAgentConfig'
+import { UnattendedRunTranscriptRecorder } from '../agent/unattended/UnattendedRunTranscriptRecorder'
+import { resolveUnattendedRunToolPolicy } from '../agent/unattended/UnattendedTaskToolPolicy'
 import type { ConfigService } from '../config/Service'
 import type { ExecutionChatConfigResolver } from '../model/ExecutionChatConfig'
 import type { ScheduledTaskLedgerStore } from '../storage/scheduler/ScheduledTaskLedgerStore'
@@ -49,8 +56,6 @@ import {
 } from './ScheduledTaskLedger'
 import { type ScheduledTaskLedgerSummarizer } from './ScheduledTaskLedgerSummarizer'
 import { resolveScheduledTaskRunOutcome } from './ScheduledTaskRunOutcome'
-import { resolveScheduledTaskToolPolicy } from './ScheduledTaskToolPolicy'
-import { ScheduledTaskTranscriptRecorder } from './ScheduledTaskTranscriptRecorder'
 
 const log = Log.tag('AgentScheduledTaskRunner')
 
@@ -88,7 +93,7 @@ export class AgentScheduledTaskRunner {
   ): Promise<{ status: ScheduledTaskRunStatus; detail?: string }> {
     const startedAt = Date.now()
     const sourceSessionId = `${ScheduledTaskSessionPrefix}${task.id}`
-    const recorder = new ScheduledTaskTranscriptRecorder()
+    const recorder = new UnattendedRunTranscriptRecorder()
     const previousLedger = this.loadTaskLedger(task.id)
     try {
       if (signal.aborted) {
@@ -312,7 +317,7 @@ export class AgentScheduledTaskRunner {
     startedAt: number,
     status: ScheduledTaskRunTranscript['status'],
     detail: Nullable<string>,
-    recorder: ScheduledTaskTranscriptRecorder
+    recorder: UnattendedRunTranscriptRecorder
   ): void {
     this.persistTranscriptSnapshot(task, runId, startedAt, Date.now(), status, detail, recorder)
   }
@@ -324,7 +329,7 @@ export class AgentScheduledTaskRunner {
     finishedAt: Nullable<number>,
     status: ScheduledTaskRunTranscript['status'],
     detail: Nullable<string>,
-    recorder: ScheduledTaskTranscriptRecorder
+    recorder: UnattendedRunTranscriptRecorder
   ): void {
     if (!this.transcriptStore) return
     this.transcriptStore.save(
@@ -339,7 +344,7 @@ export class AgentScheduledTaskRunner {
     finishedAt: Nullable<number>,
     status: ScheduledTaskRunTranscript['status'],
     detail: Nullable<string>,
-    recorder: ScheduledTaskTranscriptRecorder
+    recorder: UnattendedRunTranscriptRecorder
   ): ScheduledTaskRunTranscript {
     const blocks: ScheduledTaskTranscriptBlock[] = recorder.getBlocks()
     return {
@@ -404,7 +409,7 @@ export class AgentScheduledTaskRunner {
    * 从 chatConfig + 系统配置组装一份最小可用的 {@link AgentRunnerConfig}。
    *
    * 只复制 {@link ChatExecutionCoordinator} 中无头执行真正需要的子集：模型凭据、
-   * 工作区上下文、scheduled-task surface 与精确工具白名单。
+   * 工作区上下文、unattended surface 与精确工具白名单（`UnattendedTaskToolPolicy`）。
    * sessionId / abortController / execution 由 SoloExecutionService 内部补齐。
    */
   private buildAgentConfig(task: ScheduledTask): AgentRunnerConfig {
@@ -418,7 +423,14 @@ export class AgentScheduledTaskRunner {
     )
     const reasoningLevel = toOptional(task.reasoningLevel)
     const goalMode = Boolean(task.goalMode)
-    const toolPolicy = resolveScheduledTaskToolPolicy({
+    // 定时任务的持久形态仍是「promptFeatures + goalMode」两格（任务表没有模式列）。
+    // 在这里折成规范模式轴，下游只读 `executionModes`——存量任务里粘着的 `plan` 因此照常生效，
+    // 不需要给任务表加一列或跑数据迁移。
+    const executionModes = resolveExecutionModes({
+      promptFeatures: task.promptFeatures,
+      goalMode,
+    })
+    const toolPolicy = resolveUnattendedRunToolPolicy({
       space: this.resolveTaskSpace(task),
       promptFeatures: task.promptFeatures,
       goalMode,
@@ -442,11 +454,12 @@ export class AgentScheduledTaskRunner {
       // 无 UI 应答确认卡：低风险可自动批准，高风险/人工确认由 ToolContext 直接拒绝。
       unattended: true,
       executionIsolationEnabled: false,
-      promptFeatures: toolPolicy.promptFeatures,
+      promptFeatures: stripExecutionModePromptFeatures(toolPolicy.promptFeatures),
+      executionModes,
       goalMode,
       tools: toolPolicy.tools,
       browserActionPolicy: toolPolicy.browserActionPolicy,
-      agentSurfaceId: 'scheduled-task',
+      agentSurfaceId: 'unattended',
     }
   }
 
@@ -465,8 +478,9 @@ export class AgentScheduledTaskRunner {
     if (task.workspaceRoot) {
       lines.push(`关联工作区目录：${task.workspaceRoot}`)
     }
-    if (task.promptFeatures?.includes('plan')) lines.push('计划模式：已开启')
-    if (task.goalMode === true) lines.push('目标模式：已开启')
+    const executionModes = resolveExecutionModes(task)
+    if (isExecutionModeActive('plan', executionModes)) lines.push('计划模式：已开启')
+    if (isExecutionModeActive('goal', executionModes)) lines.push('目标模式：已开启')
     if (task.attachments?.length) {
       lines.push('', '附件：')
       task.attachments.forEach((attachment, index) => {
@@ -533,7 +547,7 @@ export class AgentScheduledTaskRunner {
     startedAt: number,
     runStatus: ScheduledTaskRunStatus,
     detail: Nullable<string>,
-    recorder: ScheduledTaskTranscriptRecorder,
+    recorder: UnattendedRunTranscriptRecorder,
     previousLedger: Nullable<string>
   ): Promise<void> {
     const store = this.options.ledgerStore

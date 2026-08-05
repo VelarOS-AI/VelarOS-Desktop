@@ -1,8 +1,7 @@
 /**
  * ToolIpc — Tool 相关 IPC 注册适配器
  */
-import type { ToolOverview } from '@velaros-ai/agent/protocol'
-
+import type { DesktopToolOverview } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
 
 import { IpcEndpoint } from '../ipc/Base'
@@ -18,7 +17,7 @@ class ToolIpc extends IpcEndpoint {
   protected registerHandlers(): void {
     this.handleResult(
       IpcChannel.Tool_GetOverview,
-      (): ToolOverview =>
+      (): DesktopToolOverview =>
         // ToolService 会汇总工具目录、权限策略和可见性信息。
         this.toolService.getOverview()
     )

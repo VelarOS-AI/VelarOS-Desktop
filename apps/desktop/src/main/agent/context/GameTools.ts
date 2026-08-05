@@ -983,20 +983,10 @@ class DesktopGamePageHost implements GameRuntimePageHost {
   }
 
   private async enforcePolicy(request: BrowserActionPolicyRequest): Promise<void> {
-    const { abortSignal, approval, browserActionPolicy } = this.host.get()
+    const { browserActionPolicy } = this.host.get()
     const decision = checkBrowserActionPolicy(browserActionPolicy, request)
     if (decision.kind === 'allow') return
-    if (decision.kind === 'deny') {
-      throw new AppError('PERMISSION', decision.reason ?? '浏览器动作被策略拒绝。')
-    }
-    await approval.awaitConfirmation(
-      decision.reason ?? `浏览器动作需要确认：${decision.action}`,
-      abortSignal,
-      createManualApprovalOptions({
-        approvalRisk: 'high',
-        riskScope: `game-browser-action:${decision.matchedAction ?? decision.action}`,
-      })
-    )
+    throw new AppError('PERMISSION', decision.reason ?? '浏览器动作被策略拒绝。')
   }
 }
 

@@ -24,9 +24,7 @@ import { isWorkspaceSessionRenameAllowed } from '@hooks/chat/runtime/models/chat
 import { chatStore, getChatState, setChatState } from '@hooks/chat/runtime/models/chatStore'
 import type {
   ChatFolderExecutionBinding,
-  ChatFolderSurfaceScope,
   ChatSession,
-  ChatSessionKind,
   ChatState,
 } from '@hooks/chat/runtime/models/chatTypes'
 import { saveFolderRegistryToDiskSync } from '@hooks/chat/state/session/chatSessionDiskIO'
@@ -58,7 +56,6 @@ import {
   findArchivedFolderMember,
   getActiveFolder,
   getActiveSession,
-  getChatFolderSurfaceActiveKey,
   moveSidebarFolderMember,
   reorderSidebarFolders,
   resolveGlobalSessionKindSelection,
@@ -77,61 +74,11 @@ type ChatSessionGoalMode = ChatSession['goalMode']
 type ChatSessionPureChatMode = ChatSession['pureChatMode']
 const log = Log.tag('chat-session-actions')
 
-function areChatFolderSurfaceScopesEqual(
-  left: LooseOptional<ChatFolderSurfaceScope>,
-  right: LooseOptional<ChatFolderSurfaceScope>
-): boolean {
-  const normalizedLeft = toNullable(left)
-  const normalizedRight = toNullable(right)
-  if (!normalizedLeft || !normalizedRight) return false
-
-  return (
-    normalizedLeft.surface === normalizedRight.surface &&
-    normalizedLeft.resourceId === normalizedRight.resourceId
-  )
-}
-
-function chatSessionHasNoConversation(session: ChatSession): boolean {
-  return isEmpty(session.messages) && (session.messagePaging?.totalCount ?? 0) <= 0
-}
-
-function findUnstartedScopedFolder(
-  state: ChatState,
-  kind: ChatSessionKind,
-  surfaceScope: LooseOptional<ChatFolderSurfaceScope>
-): Nullable<string> {
-  const normalizedSurfaceScope = toNullable(surfaceScope)
-  if (!normalizedSurfaceScope) return null
-
-  const folder = toNullable(
-    state.folders.find((entry) => {
-      if (entry.kind !== kind) return false
-      if (!areChatFolderSurfaceScopesEqual(entry.surfaceScope, normalizedSurfaceScope)) return false
-      const members = state.sessions.filter((session) => session.folderId === entry.id)
-      return !isEmpty(members) && members.every(chatSessionHasNoConversation)
-    })
-  )
-
-  return toNullable(folder?.id)
-}
-
 function activateFolderInChatState(state: ChatState, folderId: string): ChatState {
   const folder = state.folders.find((entry) => entry.id === folderId)
   if (!folder || isPresent(folder.archivedAt)) return state
 
-  if (!folder.surfaceScope)
-    return state.activeFolderId === folderId ? state : { ...state, activeFolderId: folderId }
-
-  const surfaceKey = getChatFolderSurfaceActiveKey(folder.surfaceScope)
-  if (state.surfaceActiveFolderIds?.[surfaceKey] === folderId) return state
-
-  return {
-    ...state,
-    surfaceActiveFolderIds: {
-      ...(state.surfaceActiveFolderIds ?? {}),
-      [surfaceKey]: folderId,
-    },
-  }
+  return state.activeFolderId === folderId ? state : { ...state, activeFolderId: folderId }
 }
 
 interface UseChatSessionActionsOptions {
@@ -147,9 +94,9 @@ interface UseChatSessionActionsOptions {
 export interface UseChatSessionActionsReturn {
   startNewChat: (options?: StartNewChatOptions) => string
   startNewEngineFolder: (engineId: AgentEngineId, workspaceRoot: string) => Promise<string>
-  startNewFolder: (kind: ChatSessionKind) => string
+  startNewFolder: () => string
   clearActiveSessionSelection: () => void
-  ensureSessionKind: (kind: ChatSessionKind) => void
+  ensureSessionKind: () => void
   selectSession: (sessionId: string, memberSessionId?: LooseOptional<string>) => void
   selectActiveSessionWorkspaceContext: (contextId: string) => boolean
   selectOrCreateActiveSessionProjectWorkspaceContext: (projectRef: string) => boolean
@@ -237,31 +184,14 @@ export function useChatSessionActions({
   )
 
   const startNewSession = useCallback(
-    (
-      kind: ChatSessionKind,
-      options: {
-        projectRef?: LooseOptional<string>
-        surfaceScope?: LooseOptional<ChatFolderSurfaceScope>
-      } = {}
-    ): string => {
+    (options: { projectRef?: LooseOptional<string> } = {}): string => {
       let folderId = ''
       let changed = false
       setChatState((prev) => {
-        const existingFolderId = findUnstartedScopedFolder(prev, kind, options.surfaceScope)
-        if (existingFolderId) {
-          folderId = existingFolderId
-          const next = activateFolderInChatState(prev, existingFolderId)
-          if (next === prev) return prev
-          changed = true
-          return next
-        }
-
         // 显式「新建」= 新建一个 folder（目录）+ 一个默认 system 成员会话。
         // 成员（工作区）保留自己的身份名（系统工作区）；对话名由 folder 层按消息派生（空→新会话）。
         const { folder, session } = createFreshFolder({
-          kind,
           projectRef: options.projectRef,
-          surfaceScope: toNullable(options.surfaceScope),
           title: resolveWorkspaceBaseTitle(
             options.projectRef ? WorkspaceSpaceKind.Project : WorkspaceSpaceKind.System,
             options.projectRef
@@ -275,7 +205,6 @@ export function useChatSessionActions({
             folders: [folder, ...prev.folders],
             sessions: sortSessions([session, ...prev.sessions]),
             activeFolderId: prev.activeFolderId,
-            surfaceActiveFolderIds: prev.surfaceActiveFolderIds,
           },
           folder.id
         )
@@ -287,7 +216,7 @@ export function useChatSessionActions({
   )
 
   const startNewChat = useCallback(
-    (options?: StartNewChatOptions): string => startNewSession('chat', options),
+    (options?: StartNewChatOptions): string => startNewSession(options),
     [startNewSession]
   )
 
@@ -305,7 +234,6 @@ export function useChatSessionActions({
       }
       const engineName = engineId === 'codex' ? 'Codex' : 'Claude Code'
       const { folder, session } = createFreshFolder({
-        kind: 'chat',
         space: WorkspaceSpaceKind.Engine,
         projectRef: normalizedRoot,
         title: `${engineName} · ${getWorkspaceLabel(normalizedRoot)}`,
@@ -343,10 +271,10 @@ export function useChatSessionActions({
   )
 
   const startNewFolder = useCallback(
-    (kind: ChatSessionKind): string => {
+    (): string => {
       let folderId = ''
       setChatState((prev) => {
-        const result = createEmptyFolderInChatState(prev, kind)
+        const result = createEmptyFolderInChatState(prev)
         folderId = result.folder.id
         return result.state
       })
@@ -364,9 +292,9 @@ export function useChatSessionActions({
   }, [bumpConversationVersion])
 
   const ensureSessionKind = useCallback(
-    (kind: ChatSessionKind): void => {
+    (): void => {
       const currentState = getChatState()
-      const selection = resolveGlobalSessionKindSelection(currentState, kind)
+      const selection = resolveGlobalSessionKindSelection(currentState)
       if (selection) {
         const activeSession = toNullable(getActiveSession(currentState))
         if (
@@ -375,8 +303,8 @@ export function useChatSessionActions({
         )
           return
 
-        // 切换 folder 类型时：后台 execution 继续运行（不 abort），切回时选中该
-        // folder 的目标 kind 成员，并 flush 其积压事件，不能沿用 memory 活跃成员。
+        // 切换回聊天会话时：后台 execution 继续运行（不 abort），切回时选中目标
+        // folder 的活跃成员，并 flush 其积压事件，不能沿用之前的活跃成员。
         setChatState((prev) => selectFolderMemberSession(prev, selection.memberSessionId))
         bumpConversationVersion()
         flushSessionCache(selection.memberSessionId)
@@ -385,12 +313,11 @@ export function useChatSessionActions({
 
       // 成员（工作区）保留自己的身份名（系统工作区）；对话名由 folder 层按消息派生（空→新会话）。
       const { folder, session } = createFreshFolder({
-        kind,
         title: resolveWorkspaceBaseTitle(WorkspaceSpaceKind.System),
       })
       let selectedMemberSessionId = session.id
       setChatState((prev) => {
-        const inStateSelection = resolveGlobalSessionKindSelection(prev, kind)
+        const inStateSelection = resolveGlobalSessionKindSelection(prev)
         if (inStateSelection) {
           selectedMemberSessionId = inStateSelection.memberSessionId
           return selectFolderMemberSession(prev, inStateSelection.memberSessionId)
@@ -870,9 +797,7 @@ export function useChatSessionActions({
       }
 
       setDeletingSessionId(sessionId)
-      const shouldRefreshConversation =
-        currentState.activeFolderId === sessionId ||
-        Object.values(currentState.surfaceActiveFolderIds ?? {}).includes(sessionId)
+      const shouldRefreshConversation = currentState.activeFolderId === sessionId
       let nextChatState = currentState
       setChatState((prev) => {
         nextChatState = archiveFolderInChatState(prev, sessionId)
@@ -911,10 +836,11 @@ export function useChatSessionActions({
       const targetFolder = target
         ? currentState.folders.find((folder) => folder.id === target.folderId)
         : null
+      // 两轴正交：不看 folder 的归档态，只看这个成员自己归没归档（与状态层同一套前置条件；
+      // 两层各写一套前置就会出现「状态函数说行、动作层说不行」）。
       if (
         !target ||
         !targetFolder ||
-        isPresent(targetFolder.archivedAt) ||
         !targetFolder.memberSessionIds.includes(memberSessionId) ||
         findArchivedFolderMember(targetFolder, memberSessionId)
       )
@@ -928,8 +854,7 @@ export function useChatSessionActions({
 
       const isActiveMember =
         targetFolder.activeMemberSessionId === memberSessionId &&
-        (currentState.activeFolderId === targetFolder.id ||
-          Object.values(currentState.surfaceActiveFolderIds ?? {}).includes(targetFolder.id))
+        currentState.activeFolderId === targetFolder.id
       let nextChatState = currentState
       setDeletingSessionId(memberSessionId)
       setChatState((prev) => {

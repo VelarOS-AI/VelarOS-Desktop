@@ -69,7 +69,6 @@ import type {
 
 const ConversationPromptFeatureIds = new Set<ConversationPromptFeatureId>([
   'plan',
-  'proposal',
   'office',
   'office-document',
   'office-spreadsheet',
@@ -84,9 +83,20 @@ const ConversationPromptFeatureIds = new Set<ConversationPromptFeatureId>([
 ])
 
 const ConversationToolCategoryIds = new Set<ConversationToolCategoryId>([
-  'general',
+  'agent-control',
+  'context',
+  'planning',
+  'interaction',
+  'pet',
   'web',
   'browser',
+  'browser-core',
+  'browser-session',
+  'browser-observe',
+  'browser-network',
+  'browser-events',
+  'browser-files',
+  'browser-advanced',
   'game',
   'memory',
   'knowledge',
@@ -486,6 +496,8 @@ export function projectProductConversationBlockForUi(
       return {
         type: block.type,
         card: projectUserActionCardForConversationUi(block.card),
+        // 结算记录必须随卡一起过界：它是「已作答」的唯一判据，丢了就等于卡片整片复活。
+        resolution: block.resolution,
       }
     case 'flagged-task':
       return {
@@ -738,7 +750,7 @@ export function projectConversationRuntimeForUi(
     awaitingConfirmationMessage: runtime.awaitingConfirmationMessage,
     awaitingInputQuestion: runtime.awaitingInputQuestion,
     stickyDockItems: runtime.stickyDockItems.map((item) =>
-      item.kind === 'user-action-card'
+      item.kind === 'user-action-card' || item.kind === 'handoff-suggestion'
         ? { ...item, card: projectUserActionCardForConversationUi(item.card) }
         : item
     ),
@@ -746,6 +758,8 @@ export function projectConversationRuntimeForUi(
       projectUserActionCardForConversationUi
     ),
     awaitingConfirmationExecutionId: runtime.awaitingConfirmationExecutionId,
+    // 结构化信封是闭集判别联合，包侧契约与 agent 协议同形，直接透传（未知 kind 由卡片回落散文）。
+    awaitingConfirmationDetail: runtime.awaitingConfirmationDetail,
     lastRunFinishedAt: runtime.lastRunFinishedAt,
     usageTelemetry: runtime.usageTelemetry.map(projectUsageTelemetryForConversationUi),
   }

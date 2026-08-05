@@ -10,7 +10,7 @@ import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
 import type { ToolBrowserRuntimeApi } from './tools/ToolTypes'
 import type { WorkspaceRootService } from './workspace/domain'
-import { createBrowserWorkspaceFileAccess } from './BrowserWorkspaceFileAccess'
+import { createBrowserSiteWorkspaceFileAccess } from './BrowserWorkspaceFileAccess'
 
 /** 自动快照服务配置。 */
 interface BrowserAutoSnapshotOptions {
@@ -195,9 +195,9 @@ class BrowserAutoSnapshotService {
     sessionId: string,
     context: BrowserSiteContext
   ): BrowserWorkspaceArtifactManager {
-    const browserContext = this.workspaceRootService.getBrowserSiteContext(sessionId)
-    const workspaceRoot = browserContext?.workspaceRoot ?? context.workspaceRoot
-    const access = createBrowserWorkspaceFileAccess(workspaceRoot)
+    const access = createBrowserSiteWorkspaceFileAccess(
+      this.workspaceRootService.getBrowserSiteContext(sessionId) ?? context
+    )
     return new BrowserWorkspaceArtifactManager(access)
   }
 

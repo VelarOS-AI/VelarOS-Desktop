@@ -117,10 +117,28 @@ async function resolveBackgroundModelRuntime({
 }
 
 /**
+ * 任务开关的**唯一判定点**。
+ *
+ * `enabled` 轴此前只有 chatSuggestions 一处真读，其余任务的开关可写不可读。开关既然在契约里
+ * 是结构性的（只有可切换任务带它），判定就收在这条所有辅助任务都必经的模型解析链上——
+ * 关掉的任务在这里当场拒绝，而不是各消费点各写一次 if（那正是漂移的起点）。
+ */
+function isAuxiliaryModelTaskEnabled(
+  systemConfig: ResolveAuxiliaryModelRuntimeInput['systemConfig'],
+  taskId: AuxiliaryModelTaskId
+): boolean {
+  const selection = systemConfig.auxiliaryModels?.[taskId]
+  return !(selection && 'enabled' in selection) || selection.enabled
+}
+
+/**
  * 解析后台辅助任务的模型。
  *
  * 默认复用主聊天模型；当设置页给某个任务指定 provider/model 时，用该配置尝试解析。
  * 指定配置不可用时回退主聊天模型，避免后台小任务阻断主工作流。
+ *
+ * 唯一不回退的情形是任务被显式关掉：那不是"模型不可用"，是用户不要这条链路，
+ * 悄悄用主模型跑一遍等于开关没接。
  */
 function resolveAuxiliaryModelRuntime({
   taskId,
@@ -130,6 +148,9 @@ function resolveAuxiliaryModelRuntime({
   providerCollection,
   thinkingDepth,
 }: ResolveAuxiliaryModelRuntimeInput): Promise<ResolvedAuxiliaryModelRuntime> {
+  if (!isAuxiliaryModelTaskEnabled(systemConfig, taskId))
+    return Promise.reject(new AppError('VALIDATION', `辅助任务「${taskId}」已在设置中关闭。`))
+
   return resolveBackgroundModelRuntime({
     selection: systemConfig.auxiliaryModels?.[taskId],
     chatConfig,
@@ -142,6 +163,10 @@ function resolveAuxiliaryModelRuntime({
   })
 }
 
-export { resolveAuxiliaryModelRuntime, resolveBackgroundModelRuntime }
+export {
+  isAuxiliaryModelTaskEnabled,
+  resolveAuxiliaryModelRuntime,
+  resolveBackgroundModelRuntime,
+}
 // 只导出真被别处消费的那一个：另外三个是本文件内部的形状（B2 遗留的空导出，dead-exports 门红）。
 export type { ResolveAuxiliaryModelRuntimeInput }

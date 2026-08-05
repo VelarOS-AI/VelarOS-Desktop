@@ -22,8 +22,8 @@ const BasicsGuide = `## 卡片字段（basics）
 - title（必填）、description（可选）：卡片标题与副文案。
 - tone：info | warning | success | danger —— 影响配色与默认图标。
 - icon（可选）：info/warning/success/danger/plugin/plan/target/tool/workspace/memory —— 省略时按 tone 或主 action 推导。
-- blocking：true 时阻塞等待用户；false 为非阻塞通知，默认 20s 后自动消失。
-- timeoutMs：倒计时（毫秒）。设置后卡底部出现进度条；以卡片创建时刻为锚，重新进入不重头计时；作答/禁用后进度条隐藏。
+- blocking：true 时阻塞等待用户；false 为非阻塞通知，约 20s 后自动折叠成一行（随时可展开继续操作，按钮不会失效）。
+- timeoutMs：**真超时**倒计时（毫秒），只在你显式声明时生效。到点视为用户未处理：卡片结算、按钮永久失效、回你一条 actionKind='timeout'。省略即没有超时——非阻塞卡只会折叠，不会失效。设置后卡底部出现进度条；以卡片创建时刻为锚，重新进入不重头计时。
 - actions：动作按钮数组，支持 5 类 kind：
   - acknowledge：确认/知道了（正向，绿色）。
   - reject：拒绝/取消（红色）；可带 input 收集拒绝理由。

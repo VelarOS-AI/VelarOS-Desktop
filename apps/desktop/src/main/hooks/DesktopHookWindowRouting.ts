@@ -49,10 +49,8 @@ function normalizeHookText(value: unknown): Nullable<string> {
 }
 
 interface DesktopHookWindowRouterDependencies {
-  /** 解析 hook 目标会话的 surface 与项目根（ChatService 提供）。 */
-  resolveHookSessionSurface: (
-    sessionId: string
-  ) => Promise<{ surface: HookSessionSurface; projectRoot: Nullable<string> }>
+  /** 解析 hook 目标会话的 surface（ChatService 提供）。 */
+  resolveHookSessionSurface: (sessionId: string) => Promise<{ surface: HookSessionSurface }>
   /** hook 目标窗口窄查询（WindowIdentity 标签判定，由装配注入避免反向依赖 bootstrap）。 */
   resolveHookTargetWindow: () => Nullable<BrowserWindow>
 }
@@ -72,10 +70,9 @@ class DesktopHookWindowRouter {
   ): Promise<{
     window: BrowserWindow
     surface: HookSessionSurface
-    projectRoot: Nullable<string>
   }> {
     const { resolveHookTargetWindow } = this.deps
-    const { surface, projectRoot } = await this.deps.resolveHookSessionSurface(sessionId)
+    const { surface } = await this.deps.resolveHookSessionSurface(sessionId)
     options.assertCurrent?.()
     const window = resolveHookTargetWindow()
     options.assertCurrent?.()
@@ -103,7 +100,7 @@ class DesktopHookWindowRouter {
     // 不存在的目标由 renderer 静默忽略——send 新建路径会自己激活)。缺这一步时 focus/send
     // 对已存在会话只聚焦窗口、界面永远停在原成员(真机踩坑)。
     typedIpc.renderer.send(window.webContents, IpcChannel.Chat_HookFocusSession, { sessionId })
-    return { window, surface, projectRoot }
+    return { window, surface }
   }
 }
 

@@ -47,6 +47,11 @@ function projectEpochReportForHook(report: GovernanceEpochReport): Record<string
     epoch: report.epoch,
     applied: report.applied,
     trigger: report.trigger,
+    // 记账口径随报告出门：同一本账本用不同密度/不同代跑出来的 before/after 不可比，
+    // 离线重放与扫参必须能从报告本身读出用的是哪把尺子（审计 V9 / U34）。
+    source: report.source,
+    charsPerToken: report.charsPerToken,
+    ledgerGeneration: report.ledgerGeneration,
     skipReason: report.skipReason,
     savingPercent: report.savingPercent,
     beforePercent: report.beforePercent,
@@ -273,7 +278,7 @@ function createDesktopHookSessionAdapters(
       authorization.assertCurrent()
       // 窗口先行推广到 send（不只 start）：每次 hook 发消息都把主窗口带到前台并聚焦，
       // 用户能看到每一步操作，而不只是首次。
-      const { window, surface, projectRoot } = await resolveAndFocusHookWindow(sessionId, {
+      const { window, surface } = await resolveAndFocusHookWindow(sessionId, {
         waitBridgeReady: true,
         assertCurrent: () => authorization.assertCurrent(),
       })
@@ -285,8 +290,7 @@ function createDesktopHookSessionAdapters(
 
       typedIpc.renderer.send(window.webContents, IpcChannel.Chat_HookSendTask, {
         sessionId,
-        workspaceRoot:
-          toOptional(normalizeHookText(command.workspaceRoot)) ?? toOptional(projectRoot),
+        workspaceRoot: toOptional(normalizeHookText(command.workspaceRoot)),
         space: toOptional(command.space),
         folderId: toOptional(normalizeHookText(command.folderId)),
         browserSiteUrl: toOptional(normalizeHookText(command.browserSiteUrl)),
@@ -371,11 +375,11 @@ function createDesktopHookSessionAdapters(
     focusSession: async (command, authorization) => {
       // 纯界面导航：把会话所在窗口带到前台并聚焦，不发消息、不改运行态。
       // 等 hook 桥就绪再发选中事件,否则冷启动窗口会静默丢事件(focus 报成功但界面没切)。
-      const { surface, projectRoot } = await resolveAndFocusHookWindow(command.sessionId.trim(), {
+      const { surface } = await resolveAndFocusHookWindow(command.sessionId.trim(), {
         waitBridgeReady: true,
         assertCurrent: () => authorization.assertCurrent(),
       })
-      return { focused: true, surface, projectRoot: toOptional(projectRoot) }
+      return { focused: true, surface }
     },
     captureWindow: async (command, authorization) => {
       // 截主窗口画面存 PNG，返回路径——外部驱动据此自证界面反馈。
@@ -553,11 +557,7 @@ function createDesktopHookSessionAdapters(
       )
       return { ...status }
     },
-    listSessions: async (command) =>
-      chatService.handleListHookSessions({
-        surface: command.surface,
-        projectRoot: command.projectRoot,
-      }),
+    listSessions: async () => chatService.handleListHookSessions(),
     createScheduledTask: async (command) => {
       // 直通 ScheduledTaskService(与提案卡点确认走的 renderer IPC 同一服务):
       // 自驱测试/无人值守需要任务夹具,提案卡是 notice 无法 headless 点击。

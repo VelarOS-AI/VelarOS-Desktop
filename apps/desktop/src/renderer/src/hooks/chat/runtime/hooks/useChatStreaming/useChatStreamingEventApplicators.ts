@@ -21,7 +21,7 @@ import type { ChatStreamingTypingFlushApi } from './useChatStreamingTypingFlush'
 interface UseChatStreamingEventApplicatorsParams
   extends Pick<
     UseChatStreamingOptions,
-    'locale' | 'onPromptFeaturesEnabled' | 'onPromptFeaturesDisabled'
+    'locale' | 'onPromptFeaturesEnabled'
   > {
   registry: ChatStreamingSessionRegistry
   typing: ChatStreamingTypingFlushApi
@@ -49,7 +49,6 @@ export interface ChatStreamingEventApplicatorsApi {
 export function useChatStreamingEventApplicators({
   locale,
   onPromptFeaturesEnabled,
-  onPromptFeaturesDisabled,
   registry,
   typing,
 }: UseChatStreamingEventApplicatorsParams): ChatStreamingEventApplicatorsApi {
@@ -67,16 +66,12 @@ export function useChatStreamingEventApplicators({
         onPromptFeaturesEnabled: onPromptFeaturesEnabled
           ? (features, streamScopeId) => onPromptFeaturesEnabled(features, streamScopeId)
           : undefined,
-        onPromptFeaturesDisabled: onPromptFeaturesDisabled
-          ? (features, streamScopeId) => onPromptFeaturesDisabled(features, streamScopeId)
-          : undefined,
         setPendingClientRequest: registry.setPendingClientRequest,
         updateSession: updateChatStreamScopeSession,
       }),
     [
       locale,
       onPromptFeaturesEnabled,
-      onPromptFeaturesDisabled,
       registry.clearPendingStreamState,
       registry.getPendingClientRequest,
       registry.getPendingStreamState,

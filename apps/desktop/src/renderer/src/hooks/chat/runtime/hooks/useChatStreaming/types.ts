@@ -15,10 +15,6 @@ export interface UseChatStreamingOptions {
     features: ChatPromptFeatureId[],
     sessionId: string,
   ) => void
-  onPromptFeaturesDisabled?: (
-    features: ChatPromptFeatureId[],
-    sessionId: string,
-  ) => void
 }
 
 // 命名约定：`streamScopeId` = 流式寻址用的 scope key；member=session 下它**恒等于**
@@ -48,7 +44,7 @@ export interface UseChatStreamingReturn {
 
 export interface ChatStreamingSessionRegistry {
   getActiveSessionId: () => string
-  isSessionActiveInAnySurface: (sessionId: string) => boolean
+  isSessionActive: (sessionId: string) => boolean
   getPendingStreamState: (streamScopeId: string) => PendingStreamSessionState
   isSessionStreaming: (streamScopeId: string) => boolean
   isSessionAwaitingInteraction: (streamScopeId: string) => boolean

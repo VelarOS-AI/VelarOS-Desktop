@@ -20,6 +20,7 @@ import {
   FolderOpenIcon,
   PuzzlePieceIcon,
 } from '@phosphor-icons/react'
+import { isExecutionModeActive, resolveExecutionModes } from '@velaros-ai/agent/chat'
 import type { ChatPromptFeatureId } from '@velaros-ai/agent/protocol'
 import type { ReasoningLevel } from '@velaros-ai/agent/protocol'
 import { normalizePromptFeatures } from '@velaros-ai/agent/protocol'
@@ -396,7 +397,12 @@ export function ScheduledTaskComposerBody({
     onModelSelectionChange,
     onReasoningLevelChange,
   })
-  const planModeActive = promptFeatures.includes('plan')
+  // 执行模式读取点：一律经 resolveExecutionModes 折算（新轴 ∪ 旧形态），不许自己 includes('plan')。
+  // 定时任务的持久形态没有模式列（见下方 updatePlanMode 的判决注释），折算源就是这两格编辑态。
+  const planModeActive = isExecutionModeActive(
+    'plan',
+    resolveExecutionModes({ promptFeatures, goalMode })
+  )
   const selectedPromptFeatures = useMemo(
     () =>
       new Set<ConversationPromptFeatureId>(projectPromptFeaturesForConversationUi(promptFeatures)),
@@ -468,6 +474,10 @@ export function ScheduledTaskComposerBody({
     }
   }, [imageSourceFiles.length, previewOpenIndex])
 
+  // 定时任务的模式**持久形态**仍是「promptFeatures 里的 plan + goalMode 布尔」——任务表没有
+  // 模式列，2026-08-06 拆轴刻意没给它加列/跑迁移，改由读取侧 `resolveExecutionModes` 折算
+  // （见 AgentTaskRunner / UnattendedTaskToolPolicy）。所以这里写的是任务自己的存储形态，
+  // 不是会话的能力轴：别顺手把它改成 normalizeDesktopPromptFeatures（那会把 plan 剥掉）。
   const updatePlanMode = (enabled: boolean): void => {
     onPromptFeaturesChange(
       enabled
@@ -582,9 +592,6 @@ export function ScheduledTaskComposerBody({
               canTogglePlanFeature: true,
               planModeActive,
               updatePlanMode,
-              canToggleProposalFeature: false,
-              proposalModeActive: false,
-              updateProposalMode: noopScheduledTaskComposerMenuAction,
               canToggleGoalMode: true,
               goalModeActive: goalMode,
               updateGoalMode: onGoalModeChange,

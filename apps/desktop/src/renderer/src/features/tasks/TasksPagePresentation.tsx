@@ -9,6 +9,7 @@ import {
   TrashIcon,
   XIcon,
 } from '@phosphor-icons/react'
+import { isExecutionModeActive, resolveExecutionModes } from '@velaros-ai/agent/chat'
 import { type ReasoningLevel, type SerializedMessage } from '@velaros-ai/agent/protocol'
 import { isEmpty, isPresent } from '@velaros-ai/core'
 import type { SystemBackgroundTaskRecord } from '@velaros-ai/system/contracts'
@@ -568,13 +569,16 @@ function ScheduledTaskDetailPanel({
           <TaskDetailRow
             label={t('tasksPage.taskPlan')}
             value={getScheduledTaskModeStateSummary(
-              task.promptFeatures?.includes('plan') === true,
+              isExecutionModeActive('plan', resolveExecutionModes(task)),
               t
             )}
           />
           <TaskDetailRow
             label={t('tasksPage.taskGoal')}
-            value={getScheduledTaskModeStateSummary(task.goalMode === true, t)}
+            value={getScheduledTaskModeStateSummary(
+              isExecutionModeActive('goal', resolveExecutionModes(task)),
+              t
+            )}
           />
           <TaskDetailRow
             label={t('tasksPage.taskModel')}

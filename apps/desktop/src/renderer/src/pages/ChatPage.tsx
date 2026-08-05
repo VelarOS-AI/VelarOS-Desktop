@@ -30,6 +30,7 @@ import {
   type ChatWorkspaceStageFileActions,
   EmptyChatWorkspaceStageFileActions,
 } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
+import { useGameComposerMentionSourceRegistration } from '@/features/game/gameComposerMentionSource'
 import { isGameModActive, isGameWorkspaceSpace } from '@/features/game/gameModActivation'
 import { useGameToolCardRegistrations } from '@/features/game/gameToolCardChannel'
 import { useModToolCardRegistrations } from '@/features/shell/contributions/modToolCardChannel'
@@ -146,6 +147,8 @@ function LocalChatPage({
   // ——恰恰是最需要它们的两个空间。两个 hook 都是按快照同步的幂等 effect，上提零行为差异。
   useModToolCardRegistrations(modShellOverview)
   useGameToolCardRegistrations(modShellOverview)
+  // game 空间的选中实体走 composer `@` 面：声明在 game feature 里，壳只认注册表。
+  useGameComposerMentionSourceRegistration(modShellOverview)
   const browserLinkOpenInFlightRef = useRef<Nullable<string>>(null)
   const currentBrowserPageUrlRef = useRef<Nullable<string>>(
     toNullable(browserContext?.url ?? session.browserSiteUrl)
@@ -188,11 +191,6 @@ function LocalChatPage({
   const lastBrowserElementSelection = toNullable(
     last(composer.control.input.features?.browserElementSelections ?? [])
   )
-  const handleDryRunRecipe = useMemoizedFn((relativePath: string): void => {
-    composer.control.input.input.onValueChange(
-      `请对 ${relativePath} 执行 browser:run_recipe_skeleton，dryRun=true 预检。`
-    )
-  })
   const chatPaneVariant = isBrowserLayoutActive || isGameLayoutActive ? 'side' : 'default'
   const [requestedWorkspacePath, setRequestedWorkspacePath] = useState<Nullable<string>>(null)
   const [requestedWorkspaceRootPath, setRequestedWorkspaceRootPath] =
@@ -440,7 +438,6 @@ function LocalChatPage({
             sessionId={session.id}
             onBrowserElementPicked={composer.addBrowserElementSelection}
             onCurrentBrowserUrlChange={handleCurrentBrowserUrlChange}
-            onDryRunRecipe={handleDryRunRecipe}
             onDebugOpenChange={debug.onOpenChange}
             onOpenBrowserHome={onOpenBrowserStartPage}
             requestedBrowserWorkspacePath={requestedBrowserWorkspacePath}

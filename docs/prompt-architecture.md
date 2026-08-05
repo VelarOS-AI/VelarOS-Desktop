@@ -15,10 +15,23 @@ VelarOS 的 system prompt 由 Platform Agent 负责通用装配，Desktop 只贡
 - `apps/desktop/src/main/agent/DesktopWorkspacePromptContributor.ts`：按当前 Desktop 工作区贡献一段职责契约。
 - `packages/agent/src/agent/run-context/RunContext.ts`：统一汇总内置段、能力贡献段与用户附加段。
 
-## 段类型
+## 行为知识三层（2026-08-06 结构化）
 
-- `stable`：身份、已命中的 Skill 指针和长期契约，适合 prompt cache。主 Agent 只在 operational 阶段注入已选 Skill。
-- `dynamic`：当前时间、权限、工具能力、记忆/知识召回、workspace/browser 状态等运行态事实。
+段不再自报 `stable` / `dynamic`，只声明自己属于哪一层（`PromptSegmentDefinition.tier`）；稳定性由层机械派生，装配顺序是 `(tier, priority, id)` 的纯函数。
+
+| 层 | 段 | 落点 | 判据 |
+| --- | --- | --- | --- |
+| **Tier0 `core`** | `core.identity` / `core.brand-voice` / `core.internal-implementation-boundary` | 稳定前缀 `<instructions>` | 身份、安全、不可变纪律。**逐字不变**，极小 |
+| **Tier1 `runtime`** | `runtime.*`（空间契约、工具执行链、能力协议、执行计划、当前时间）、`user.systemPromptAppend`、mod 追加段 | 活动尾 `<current_context>` | 按会话状态装配的运行态指导 |
+| **Tier2 `skill`** | `skill.active` / `skill.<roleId>` | 活动尾末尾 | 工艺知识唯一的家；descriptor 常驻、选中才注入全文 |
+
+三条结构性约束（不是约定，是代码形状）：
+
+- **Tier0 只能由 `createCorePromptSegment` 构造**，该工厂不接受 `when` 谓词、拿不到 `PromptRenderContext`，渲染结果构造期即固定。要按运行态开关的内容在类型上就进不了 Tier0。身份是 builder 作用域常量，`ContextBuilder.withIdentity` 靠**重新注册 Tier0 身份段**实现，渲染期不再读 `identity` 字段。
+- **mod 贡献段一律 Tier1**：manifest 里的 `stability` 只是声明意图，投影时强制降到 `runtime`。让第三方文本进稳定前缀既能挤在安全类段之前，又会因为它逐轮变化把所有人的前缀缓存打掉。
+- **Tier2 段 `retention: 'protected'`**：技能索引承载用户显式选中的意图，被 run-profile 预算裁掉等于把用户亲手选的技能静默丢弃。
+
+历史病灶：能力协议段（`runtime.html-artifact-protocol` / `runtime.visual-widget-tools` / `runtime.visual-rendering-routing`）与技能段曾声明 `stable`，但谓词读的是逐轮重算的 facts（本轮是否开启该能力、最新一条 user 消息是否命中视觉意图正则、bootstrap/operational 阶段）——段一开一关，稳定前缀就分叉一次，连带其后整段历史掉出 provider 前缀缓存。三段已下沉 Tier1；`shouldInjectVisualWidgetPrompt` 这个**全树没有生产者**的 fact 同批补接（`widget` 能力开启即注入，与 html-artifact 对称）。
 
 ## 两阶段上下文
 
@@ -37,21 +50,36 @@ VelarOS 的 system prompt 由 Platform Agent 负责通用装配，Desktop 只贡
 
 插件存在性与 Skill 操作手册分开装配：能力是否可用由真实 tool schema 与 `tooling:map` 返回，操作方法只在对应 Skill 被选中后注入。提示词不维护第二份工具或插件清单。
 
+## 能力轴 vs 执行模式轴（2026-08-06 拆轴）
+
+**`promptFeatures` 只回答「哪些能力本轮开着」，`executionModes` 只回答「这一轮按什么执行姿态跑」。** 拆轴前两者共用一根 `string[]`：plan 是数组里的一个 id、goal 是旁边一个布尔——同一个概念两种形态，还与插件能力混在一起。后果不是审美问题：`hook send` 省略字段的回落语义对能力（缺席 = 不开）与模式（缺席 = 回落会话粘性）本就不同，挤在一根轴上只能二选一；能力面的归一（按宿主目录剥除未登记 id）会顺手把模式 id 一并判成「未登记」。
+
+| 轴 | 权威类型 | 落点 |
+| --- | --- | --- |
+| 能力 | `ChatPromptFeatureId[]` | `ChatSendRequest.promptFeatures` / `StoredChatSession.promptFeatures` / `ChatSession.promptFeatures` |
+| 执行模式 | `ExecutionModeId[]`（封闭集 `goal` \| `plan`） | `ChatSendRequest.executionModes` / `StoredChatSession.executionModes`；renderer 侧投影成 `ChatSession.goalMode` + `ChatSession.planMode` 两个布尔 |
+
+- **解析单源** = `packages/agent/src/execution-modes/ExecutionModeRegistry.ts` 的 `resolveExecutionModes`：新轴 ∪ 旧形态（`promptFeatures` 里的模式 id、`goalMode` 布尔）的**并集**，幂等。每个读取点都必须经过它，不许自己 `promptFeatures.includes('plan')`。取并集而不是覆盖，是因为拆轴期两种形态会在同一条链路上共存，覆盖会让其中一半静默消失。
+- **剥除口** = `stripExecutionModePromptFeatures`：`resolveChatSendRequestOptions` / `resolveStoredChatSessionFields` / `PromptStateBuilder` 三处先折算、后剥除（顺序不可颠倒）。
+- **存量迁移是读时迁移，不写回磁盘**：旧会话读进来即得模式轴，下一次保存自然带上 `executionModes`；`goalMode` 刻意仍随行落盘，降级回旧版本时它是唯一读得懂的模式信息。
+- **renderer 为什么留两个布尔而不是数组**：`goalMode` 在渲染层有 100+ 个读取点，换成数组的收益全在类型整洁、风险全在回归。拆轴要解决的是「模式混在能力轴里」，不是这个；两个布尔 ↔ 规范数组的投影只有两处（`useChatExecutionSendMessage` 出线、`serializeSessionForDisk` 落盘）。
+- **未改造的宿主路径零改动继续成立**：定时任务表仍是「promptFeatures + goalMode」两格，`AgentTaskRunner` 在组装 run config 时折算，不需要加列或跑数据迁移。
+
 ## Prompt Feature Manifest
 
 Prompt Feature 的规范源头是 `apps/desktop/src/shared/capabilities/DesktopPromptFeatures.ts`。它定义 feature 顺序、菜单文案 key、Office 子 feature、feature 到工具分类的映射，以及由工具分类反推默认 feature 的逻辑。
 
 运行时边界：
 
-- `packages/core/src/constants/promptFeatures.ts` 只把 feature id 当**不透明 id** 归一化（去重 + 丢空白），不认识任何具体 feature 语义。
+- `packages/agent/src/protocol/constants/promptFeatures.ts` 只把 feature id 当**不透明 id** 归一化（去重 + 丢空白），不认识任何具体 feature 语义。
 - `packages/agent` 只保留可注入的 `RuntimePromptFeaturePolicy` 合同，不直接拥有 Desktop 的 feature manifest。
 - `apps/desktop/src/main/agent/PromptFeaturePolicy.ts` 把 Desktop manifest 适配成该合同注入 Agent 主干。
-- renderer 与 main 共用 `@shared/capabilities/DesktopPromptFeatures` 这一份清单，不能再维护第二份数组。
+- renderer 与 main 共用 `@shared/capabilities/DesktopPromptFeatures` 这一份清单，不能再维护第二份数组。组件库侧另有一份 `packages/ui/src/conversation/internal/promptFeatures.ts`（宿主无关的菜单目录），两份的**内容必须同步**：包不能反向依赖 Desktop 的 shared。
 - 单工具的 prompt feature gate 也由 `DesktopPromptFeatures.ts`（`getDesktopRequiredPromptFeatureForTool`）维护；不要在 prompt 片段、renderer 菜单或 Agent 主干里硬编码工具名白名单。
 
-计划能力也走同一条 feature 线。`plan:update` / `plan:get` 维护当前执行的可见计划；goal 的 `steps` 维护目标生命周期，两者职责不同且都使用 canonical id。输入框识别到“计划/步骤/规划”等意图时，发送前由前端预检卡片提示用户进入可审查计划流程；模型先产出简洁 steps 并等待用户确认，确认后再开始读写、执行命令或调用高影响工具。
+计划**能力**（`plan:update` / `plan:get` 维护当前执行的可见计划）与计划**模式**是两件事：前者是工具，后者是执行姿态。goal 的 `steps` 维护目标生命周期，与计划工具职责不同且都使用 canonical id。输入框识别到"计划/步骤/规划"等意图时，`usePlanModePreflight` 只翻转模式轴的 `planMode` 布尔，不再往能力数组里追加 id。
 
-目标模式不是 prompt feature，也不复用旧 plan 协议。目标状态与合法迁移由 goal 工具契约和 Solo 收尾门共同控制；提示词只说明当前已绑定持久目标，不复制状态机规则。
+目标模式与计划模式同轴、同一组输入区控件（`ChatInputExecutionControl`）。目标状态与合法迁移由 goal 工具契约和 Solo 收尾门共同控制；提示词只说明当前已绑定持久目标，不复制状态机规则。
 
 ## 执行流程段
 

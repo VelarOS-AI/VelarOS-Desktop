@@ -98,7 +98,7 @@ interface ContextRecord {
 - 规则抽 anchors 立刻做，存记录元数据（后续骨架/验证共用）。
 
 **B. epoch 边界（唯一的缓存重建点）**：触发 =
-`projected > epochTriggerPercent × G`（G = min(模型窗口, cap 200K)，默认 70%）
+`projected > epochTriggerPercent × G`（默认 70%；G 的推导见 §17——**不再是** min(模型窗口, cap)）
 **或** 模型调用 `context:distill` 声明阶段完成（保留该工具，语义升格为"请求开 epoch"[P3][R5]）。
 反空转：预计节省 < `minEpochSavingPercent`（默认 10%，[P1] 同款）则跳过并记录。
 
@@ -138,7 +138,7 @@ handoff 卡（比 v1 的 runway 采样干净；35% 阈值留作扫参对象）�
 | renderer 触发（useChatContextCompaction 水位 effect） | **死**，治理回 kernel 轮边界；renderer 只读                        |
 | microCompaction / sanitize 聚合预算 / 三层截断特例    | **死**，全部成为准入规则与 I0/I1 策略行（单配置）                  |
 | 注意力路由逐轮全量打分 + 独立 replay                  | **死**，打分逻辑并入 epoch 排序；replay 由迁移事件日志继承（更全） |
-| 证据账本独立子系统                                    | **死**，pinned 属性 + anchors 元数据吸收                           |
+| 证据账本独立子系统                                    | **死 · 已处决**（2026-08-06 死代码清理批 ④，流协议链 ⑥，见 §18）   |
 | 主模型当默认摘要器                                    | **死**，I2 默认辅助模型，档位显式配置                              |
 | v1 runway 采样转交数学                                | **死**，epoch 节省率信号替代（卡 UI/hook 面 arm/resolve 不动）     |
 | context:recall / PayloadStore 全保真 / 分页           | **活**，升格为 fault 处理器与冷存                                  |
@@ -179,7 +179,12 @@ handoff 卡（比 v1 的 runway 采样干净；35% 阈值留作扫参对象）�
 
 预设：`A0-truncation`（skeleton off, distill off——朴素基线）/ `A1-mechanical`（+骨架）/
 `A2-distill-always`（distill=aux：**机械器械没达标就花这一跳**）/ `A3-adaptive`（论文主臂：
-再过上面三道判据）。另 `epochBatching:false` 隐藏开关做逐轮 vs 批处理的缓存对照（RQ2 专用）。
+再过上面三道判据）。
+
+> **`epochBatching` 旋钮已删除（2026-08-06，死代码清理批）。** 它曾在三层配置面（agent
+> `governanceConfig` + Desktop `Schema.ts` + `@velaros/ipc` 契约）里声明为 RQ2 缓存对照的隐藏
+> 开关，但全仓从来没有读取方——配成 `false` 不改变任何行为，等于配置面撒谎。RQ2 真要开跑时
+> 连同**读取它的降级路径**一起加回来，而不是先留一个空壳旋钮。
 
 ## 8. 实施序（历史实验矩阵；现行产品验证改走真实任务审计）
 
@@ -366,7 +371,8 @@ JSON 解析。I2 蒸馏器要用同形状的东西，实现时从提交历史取
 **遗留（本批不动，转后批）**：`ContextEvidenceLedger` 现在是**只写不读**——`tools/Executor.ts`
 仍在采集证据进 `toolContext.evidenceLedger`，但唯一读者（v1 压缩后的 pinned 证据回灌）已随本批
 消失（召回索引读的是另一条 `sessionContextSnapshot.evidenceLedger` 端口）。§6 生死簿判它死，
-处决它要连 Executor 采集面一起拆，属独立一批。
+处决它要连 Executor 采集面一起拆，属独立一批。**已了结**：采集面见 §18 ④，那条召回读端口连同
+整条流协议链见 §18 ⑥，两者均已处决。
 
 ## 14. B2 落地纪要（2026-07-30，I2 蒸馏 + adaptive 档）
 
@@ -482,3 +488,277 @@ epoch 不经任何 hook**，`compact_session` 只能透出手动请求的那一�
 （`journey-governance[A3-adaptive]`）。跨臂的针保持率差异是**实验结果不是回归**，合成一行会让
 "vs 上次"拿 A0 的成绩去报 A3 的退化。`diffRuns` 的治理判据同样只在同臂之间比。
 `governance` 套件不进 `full`（测量仪 + 一次矩阵四遍，混进全量跑分就是把跑分变成论文实验）。
+
+## 16. v3 审计修复批（2026-08-05）
+
+> 版本语义：**v3 = v2 引擎不推翻，收口审计抓出的「量的缝」与「身份的缝」**。
+> 背景：9 路子系统深读 + 14 项对抗复核（12 CONFIRMED / 2 REFUTED），四批串并行修复
+> （S1 身份与生存 / S2 量账与投影 / S3 检索与数据丢失 / S4 壳接线与 turn-context）+
+> 全量 diff 对抗评审（must-fix 8 项已收尾）。回归测试新增 4 文件 ~1400 行，
+> 每项修复带红→绿证明（临时反向补丁验证测试真能红）。
+
+### 16.1 身份判决（S1）
+
+- **摄入面 ≠ 发送面**：prompt-cache 断点与 reasoning-language 块是回合本地传输装饰，
+  一律贴在账本投影之后、活动尾之前（`applySendTransportDecorations` 显式开关）；账本永远
+  摄入未装饰历史。任何新的「只改最新一条消息」的编译期改写都必须走这条通道，否则前缀指纹
+  每个用户轮分叉、整本重建（v3 之前治理的跨回合状态从没活过一个完整多轮对话，即此病）。
+  **否决记录**：曾考虑指纹只取 `{role,content}` 语义投影——被否；记录不可变，账本会永久持有
+  装饰过的首见副本，等于用「账本不重建」换「发出去的请求错了」。
+- **治理账本键与会话 id 分离**：`sessionId` 是 PayloadStore 分区；`governanceSessionId`
+  是账本身份（子 agent 取派发的 contextEpochScope，跑完 invalidateSession）。键单源
+  `resolveGovernanceSessionKey`，「注册键=查询键」机械成立。
+- **容量淘汰不依赖时钟**：registry 改 Map 插入序 LRU（resolve 命中挪尾），新建条目结构上
+  不可能被本次淘汰选中。
+- **epoch 报告自带量纲**：charsPerToken / ledgerGeneration / source
+  （watermark｜model-tool｜host-request｜overflow-recovery）。手动/缺页 epoch 量纲缺席时
+  回落「最近一次编译实测值」，不回落 cap 与 4 字符/token。转交布防只统计当代报告；
+  转交阈值进配置 `handoff.{lowSavingStreak,occupancyPercent}`（三层镜像同步）。
+- 账本重建后模型 epoch 请求的消费游标按 **toolCallId**（跨代稳定）对齐，重摄入带回的旧
+  `context:distill` 不再被二次消费，同 sync 新到的请求不被误吞（评审 R3 修正）。
+
+### 16.2 量账与投影判决（S2 + 评审 R1/R2/R5/R7）
+
+- **尾保护 = 两条正交判据的交集**：最近 `tailProtectTurns` 轮 ∩ 最近 `tailProtectMaxRecords`
+  条（默认 16，三层镜像）。轮量「聊哪件事」，条数量「手边看多少」，压力恒来自后者；
+  单用户轮长自主运行不再 100% 空转。§11 裁决 5 仍成立：极端压力出路是 handoff 不是压尾。
+- **尾保护语义改判（评审 R1）**：尾保护=「治理器不得再降这条记录」，仅剩两个作用——
+  候选排除（collectCandidates/applyPendingDistills 按 id 排除）与活动尾归组；**渲染一律按
+  声明驻留态**，窗内窗外一致（准入判 EXCERPT 的从第一轮起就渲染信封）。根治
+  「EXCERPT↔全文逐轮翻转毁缓存」；§4 的「尾保护窗内恒全文」按此重读（全文=按准入形态）。
+- **记账口径 = 渲染即量**：residentChars 直接量 renderRecord 产物（estimateTombstoneChars
+  估算常量退役）；「度量与真实投影恒等」从宣称变机械成立。tool-call 冷驻留逐字保留 input
+  是配对约束下的正确渲染但**不是压缩**，账面如实记大；「大参数换墓碑内容」是未开的独立判决。
+- **per-part 事实**：一条 tool 消息 N 份并行结果仍一条记录，但身份/摘录/召回 ref/记账落到
+  part（`toolParts`）；多 part 消息不参与语义去重（dedupeKey=null）。
+  **评审 R5 的两条回落建议均被否决**（记录级信封写进 N 个 part 会复刻 V5/V12 的错配回归；
+  对不超额度的 part 强建信封只会让消息变大）——正解是单源判据 `hasExcerptRenderMaterial`：
+  准入声明与投影渲染共用同一判据，「声明 EXCERPT ⟹ 渲染必是信封」成为结构性不变量，
+  无素材的越阈值消息如实声明 INLINE 原样发出（账本不再自相矛盾）。
+- 治理会话键字面量 `'unknown-session'` 单源于 `residency/sessionKey.ts`，
+  `check:agent-arch` 防线⑦机械拦截散落（model 包 PromptCacheModelOptions 的同名字面量
+  属另一层，反向 import 会破层，刻意不并）。
+- **任务陈述结构性 pinned**：账本每代第一条 user 记录 pinned，排在注入分类器之前——这是
+  provider 结构约束（首条非 user 会 400 砖化）非领域语义。pinned 语义如实表述：**不进降级
+  候选=完全免疫**，账本层 EXCERPT 地板是第二道保险（评审 R7 文案改实）。
+- 锚点带类别（path/command/identifier/number），骨架按类入栏、按类别优先序截断；
+  骨架成员**先试算后迁移**（骨架产出为 null 不再让成员凭空消失，评审 R2）；轮序状态跨批
+  携带（turnBoundarySeen），增量与整批摄入产出逐字相同账本。
+
+### 16.3 检索与数据判决（S3 + 评审 R4/R8）
+
+- **召回句柄权威解析顺序**：全保真层（tool:/ctx-payload:/ctx-user-payload:）→ 消息层
+  （message:）→ **账本记录层**兜底——全保真被 GC ≠ 内容没了，账本记录内容不可变即权威副本。
+  新增 ref 形态必须同批补解析路由，否则「正文在盘上、模型永远取不回」。
+- offset 量纲：jsonPath 数组=条目下标，其余=正文字符下标；越界给空窗口+告警，
+  **禁止静默回第一页**（回第一页=模型原地打转直到熔断）。
+- 索引指纹 **build 前采集**，失效方向只许「宁可多重建一次」；整包 snapshot 读改写整体进
+  串行队列（`mutateSessionPayloads`），队外 load 等于用旧键集跑 GC。
+- GC 白名单不对称有理：工具结果 blob 按引用判活；治理内部 blob（ctx-user-payload:）无条件
+  保留——renderer 增量 snapshot 结构上不携带该键。显式清空（空 snapshot）例外直通（评审 R4）。
+- 索引内存缓存补 invalidateSession 失效通道（评审 R8）。
+
+### 16.4 壳接线判决（S4）
+
+- 分类器端口三态：表态/弃权/**否决去重**（哨兵），判序 explicit > veto > injected >
+  structural。文件分页续读、edit 前后对照读不再被当过时快照吞掉。
+- **工具描述对模型作出的上下文承诺必须有准入表态兑现**（context:distill 便签 pinned/
+  不可重取/否决去重），不许只写在提示词里。
+- 迁移/fault 事件强制带 ledgerGeneration；观测流不占主线程同步 IO（缓冲合批）；
+  环境账本代次按实例发放；「恰好一次」双门（main cursor + renderer receipt）互相独立。
+- 治理配置写入三步不可拆：落盘 + 推运行中注册表 + 广播 Config_ChangedExternally。
+- 冻进历史的文本只许陈述当下，不许断言未来（措辞判据）。
+- 会话删除显式 invalidateSession；清空/回卷走指纹分叉→换代，已闭环。
+
+### 16.5 挂账（转看板，不在本批）
+
+~~量纲统一（治理窗口与送核门同一把尺，看板 #4）~~（**已收，见 §17**）/ excerptMaxChars==inlineMaxChars
+策略钝角（B4 扫参）/ ~~stats() 密度、编译器抄治理窗口公式（随 #4）~~（**已收，见 §17**）/
+missing-anchors 分级阈值（随 B4）/ mid-run 先 commit 后发请求（U41，随 turn-context 优化批）/
+~~死代码清理组（#6）~~（**已收，见 §18**）。
+相关新原则（拦截三分法、工具复杂度预算）登记于 [design-principles.md](./design-principles.md) §7/§8。
+
+## 17. 量纲统一批（2026-08-05，治理窗口 ↔ 送核门对账）
+
+> 版本语义：**v3 的收口，不动引擎**。收的是 §16.5 挂账 #4——治理器与送核门是两把没有对账的
+> 尺子。所有 v3 硬不变量（GovernanceEpoch 纯函数 / 投影确定性 / 摄入面≠发送面 / 未触发即等价 /
+> 报告自带量纲 / 尾保护按声明驻留态）原样成立。
+
+**病灶不是"估得不准"，是"醒得太晚"。** 治理器量的是账本投影正文（分子），分母取 `min(模型窗口, cap)`；
+送核门量的是 `estimateContextUsage` 实测 token（含系统提示词 + 工具 schema + 活动尾，分子）对
+`usableContextWindow = floor(W×(1−safety%)) − 输出预留`（分母）的百分比，红线 80%。**分子少一大块、
+分母大一整块，两头朝同一个方向偏**，所以治理器算出来的占用结构性地低于门——门先红、epoch 才想起
+来该跑，而 B1 起送核门已经没有回收阶梯兜底了。
+
+**新推导（单源 `residency/governanceWindow.ts`）**：
+
+```
+usable   = resolveContextUsageWindow(...)          // 与送核门逐字同一个函数
+sendGate = floor(usable × 80 / 100)                // 门的红线（token）
+headroom = sendGate − fixedOverheadTokens          // 红线之下留给账本正文的额度
+G        = min(cap, max(1, floor(headroom × 0.9)))
+```
+
+`fixedOverheadTokens` = 系统提示词 + 工具清单/schema + 稳定前缀 + 活动尾，由编译期那**一次**
+量纲实测按同一把密度尺折算（工具 schema 直接用宿主给的 token 数）。**G 的语义因此从"模型窗口"
+变成"账本正文在门红之前还剩多少额度"**，而 `epochTriggerPercent/epochTargetPercent` 仍旧是"占 G
+的百分比"——配置语义与默认值一克没动，变的只是分母怎么来。
+
+**对账数学（测试机械钉死）**：任意配置组合下 `固定开销 + 触发线 < 门红线`。证明是构造性的：
+触发百分比 ≤ 100 ⟹ 触发线 ≤ G ≤ `floor(headroom × 0.9) < headroom`。唯一例外是 `headroom ≤ 0`
+（固定开销自己就撑破了门）——那时任何账本内容都发不出去，G 落到地板 1、治理器每轮必开，
+出路是转交而不是继续压（§4 不变）。电池扫 500+ 组配置，并含端到端一条：真编译一条不断增长的
+历史，断言"第一次 applied 的 epoch 发生时请求仍然发得出去"（把旧公式贴回去这条当场红）。
+
+**0.9 那一刀买的是什么**：① 治理**之后**才产出的活动尾块（context-dashboard、retained-context）
+在算开销的那一刻还不存在；② 两把尺子的残差（账本按"正文字符 ÷ 实测密度"折算，门按序列化 JSON
+实测）。它同时是"严格小于"的来源——触发线可以被配到 100%，没有折扣时它会与门红线重合，
+等号成立即"同时醒"，等于没醒。**刻意不进配置面**：它是对账关系的一部分，不是策略旋钮；
+调它等于调"治理器比门早醒多少"，那属于改判不属于扫参。
+
+**cap 的角色收窄成纯上限**：1M 窗口下余量远大于 cap，G 仍锁 200K（既有产品裁决继续成立）；
+200K 窗口下咬合的是门余量（约 11 万而不是 20 万）。**这是本批唯一的行为改变，且是有意的**——
+代价是 epoch 来得更早、压得更狠（目标水位 40% 现在是 40% 的门余量），`handoff.occupancyPercent`
+（35）这类"占 G 百分比"的既有校准值因此都变敏感了一档，B4 扫参时要按新分母重标。
+
+**顺带收的两笔挂账**：① 编译器里抄的那份 `min(模型窗口, cap)`（`resolveBudgetTokens`）已删——
+投影按抄本裁、epoch 按原本判，差一格就是幽灵；现在两处都问治理会话要同一份推导。
+② `ResidencyLedger` 的记账量纲：`stats()` 与准入/迁移事件的 `tokensDelta` 不再写死 4 字符/token，
+而是由会话把编译期实测密度透进账本（跨代携带——密度是尺子不是账本内容），`stats()` 顺带把
+`charsPerToken` 报出来。**未动**：`distill.ts` 的 adaptive 判据 ③ 仍按 4 折算收益与成本——
+两侧同乘一个常数，判据是密度不变量，改它只会动报告里的绝对数不动决策。
+
+**一次实测两处消费**：编译期仍然只对历史跑**一次** `estimateContextUsage`（原本只用来出密度），
+现在同一次结果同时喂出密度与固定开销。`budgetStage` 的那次估算**刻意保留**——门量的必须是真要
+发出去的那份字节（投影后 + 装饰后 + 别名改写后），拿治理时刻的近似值去当送核判据是拿正确性换
+一次分词；它复用的是窗口口径（`usableContextWindow` 由同一个函数出），并在两者不一致时告警，
+把"又跑成两把尺子"从静默变成可见。
+
+## 18. 死代码清理批（2026-08-06，v1 残骸行刑 + zone 预算修真 + evidence 流协议链下线）
+
+> 版本语义：**只删不改引擎**。v3 硬不变量（GovernanceEpoch 纯函数 / 投影确定性 / 摄入面≠发送面 /
+> 未触发即等价 / 报告自带量纲 / 尾保护按声明驻留态）与 §17 的量纲推导一克没动。唯一的行为改动
+> 是 zone 预算借用语义（见下 ④），且它在送核门之外。
+
+**① 传统摘要机整册删除**（Platform `agent/history/`）。`summary.ts` / `sections.ts` /
+`highlights.ts` 三个文件约 940 行，两仓零消费者——只有 `history/index.ts` 在往外再导出一套没人
+接的符号。`skeleton.ts` 头部那条"禁 import `history/sections`"的纪律从此不必靠自律维持：文件
+不在了。`contextOSMessage.ts` 保留（`PromptState` / `internalMessages` / `ContextRetrieval.tool`
+仍在用它的标记词），但其中 `CompactionSummaryInstruction` / `PinnedEvidenceInstruction` /
+`DynamicHandlesInstruction` / `ContextOSBlockMarkers` / `readCompactionSummaryBody` /
+`buildContextOSGeneratedAssistantMessage` 已无运行时生产者，只剩标记词表价值，已在文件头写明。
+
+**② `contextZones.ts` 四分区删除**。它与 `ContextWorkingSetZones` 的十分区是双轨——同一件事
+（把可用窗口切成分区并给借用语义）写了两遍，四分区那份零消费者。量纲统一批刚动过
+`contextUsage` / `budgetStage`，重核后确认没有新引用进来。`ContextZoneId` /
+`DefaultContextZoneSpecs` / `allocateContextZones` / `resolveContextZoneAllocation` /
+`resolveZoneEffectiveLimit` / `resolveToolSchemaCharBudget` 随文件一起消失；`contextBudget.ts`
+（`resolveContextWindowBudget`）留着，十分区那份在用。
+
+**③ `epochBatching` 死旋钮删声明**。三层镜像（agent `governanceConfig` + Desktop `Schema.ts` +
+`@velaros/ipc` 契约）都声明了它，全仓没有任何读取方——配 `false` 不改变任何行为。**留着一个
+不改变行为的旋钮就是配置面撒谎**，尤其对照 `Schema.ts` 里那条自己写下的判据（"少一层不是暂不
+支持，是用户写了但永远不生效"）。RQ2 真要开跑时连读取它的降级路径一起加回来。§7 已就地记明。
+
+**④ `ContextEvidenceLedger` 行刑（含采集面）**。§13 挂的账在此了结。处决范围：类本体 +
+`agent/index.ts` 导出 + `tools/Executor.ts` 的采集调用与 `ToolResult.evidence` 字段 +
+`KernelToolContext.evidenceLedger` / `runtimeEvidence` / `ToolRuntimeEvidenceApi` +
+`ExecutionPolicy.runtimeEvidence` + `AgentHistoryToolContext.evidenceLedger` + runner 侧那条只为
+填上述字段而存在的喂料端口（`RunnerChatStateStore` / `RunnerSessionContextSnapshot` /
+`RunnerBuildToolContextArgs.sessionContext`，连带每次 run 一次的多余落盘读）+ Desktop 的
+`ToolContext` 装配点与 `Runtime.ts` 注入位。能力扩展面的 `CapabilityEvidenceExtractor` /
+`evidenceExtractors` / `resolveCapabilityEvidenceExtractors` 一并删除——它是采集面的注册轴，全仓
+零注册且唯一调用方就是被删的类，留着等于给 mod 一个接得上但永不被读的接缝（与 ③ 同一条判据）。
+
+**两条同名不同物，删对了哪一条**：本批处决的是 `toolContext.evidenceLedger`（宿主装配给工具、
+无人读）与 `toolContext.runtimeEvidence`（Executor 只写、`list()` 无人调）。当时判"活着不动"的
+`sessionContextSnapshot.evidenceLedger`（召回索引 `ContextRetrievalIndexBuilder` 走
+`RetrievalStateStorePort` 读它）已在同日的 evidence 流协议链下线中一并处决，见下条。
+
+**⑥ evidence 流协议链下线（2026-08-06，本条即上一版"残留挂账"的了结）**。挂账原文是：
+`StreamToolResultPayload.evidence` 这条线仍在——协议可选字段 → `ChatStreamProtocol` →
+renderer `session.runtime.evidenceLedger` 累积 → 落盘 → 召回索引读端口
+（`sessionContextSnapshot.evidenceLedger`）；它没有生产者，且**在此之前也从未真正产出过**
+（`evidenceExtractors` 两仓零注册，`extractToolEvidence` 恒返回空数组，renderer 那本账一直是空的）。
+产品裁决已下：**不接新生产者，整链下线**。处决范围逐段带零生产者证据：
+
+| 段 | 处决物 | 零生产者证据 |
+| --- | --- | --- |
+| 协议 | `StreamToolResultPayload.evidence`、`AgentEvent`/`ChatRuntimeEvent` 两处 `tool-done.evidence`、`@velaros-ai/ui` 的 `ChatStreamEvent` `tool-result.evidence` 与 `ChatContextEvidenceRecord` 镜像 | 唯一发射点 `Executor.finalize → emitToolDone` 从不填该字段（采集面已随 ④ 删除） |
+| 传输 | `ExecutionEventBus.emitToolDone` / `toChatEvent` 与 `ChatStreamProtocol` 的三处透传 | 上游恒 `undefined`，三处只是把 `undefined` 搬三次 |
+| renderer | `ChatRuntimeState.evidenceLedger`、`ChatTraceEvent.evidence`、`applyToolResultToSession` 的入参与累积器（`appendAndCapEvidenceLedger` / `selectEvidencePriority` / `EvidenceLedgerRetentionLimit`）、`createRuntimeContextFields` 与 run-start 结转位、debug 面 `memoryEvidenceCount` 与 `runtime.evidenceLedger` 投影 | 入参恒空 ⇒ 累积器分支从未被走，账本恒 `[]` |
+| 落盘 | 存量存档里的 `session.runtime.evidenceLedger` 键**读时整个丢弃**（`normalizeRestoredRuntime` 解构剥离，不进运行态也不写回） | 存量值恒为 `[]`，丢弃无信息损失 |
+| 召回读端口 | `RetrievalStateStorePort.loadSessionContextSnapshot` + `RetrievalSessionContextSnapshot` + `ContextRetrievalIndexBuilder` 的合并/去重、Desktop `ChatStateStore.loadSessionContextSnapshot` 与适配器接线 | 该端口的**全部**返回内容就是 evidence，摘掉 evidence 后端口本身无剩余职责 |
+
+**刻意不动**：`ChatContextRetrievalIndexSnapshot.evidence` 字段与 `context:recall({ refKind:
+'evidence' })` 保留，构建器改为恒发 `[]`。行为与下线前**逐字相同**（索引里那份列表在实现史上
+从未非空过，该 refKind 一直恒 `found: false`）；删掉它属于模型面工具形状的独立裁决，不由本次
+下线顺手决定。`ChatSessionContextView.evidenceLedger`（v1 压缩视图字段）同理保留——它属于
+§6 已判死的 v1 压缩管线，随那条线一起收，不在本链内。
+
+**⑤ zone 预算借用失效（考古 U30）修真**。`ContextWorkingSetBudgetGovernor.resolveZoneEffectiveLimit`
+把"可借额度"算成 `Σ_others (limit_other − max(reserved_other, used_other))`。十个 zone 的
+`limitRatio` 之和是 **1.62**、`reservedRatio` 之和只有 **0.43**，于是空账本下任意 zone 的可借额
+度就已经超过整个窗口，`min(usable, …)` 把每个 zone 都钳成"能借到全窗口"。**后果不是预算偏松，
+是根本没有 zone 预算**：`overBudgetTokens` 结构性恒为 0 → `zoneDiagnostics` 永远空 →
+`resolveZoneCharBudget('tool-schemas')` 返回整个可用窗口 ×4，工具换页器等于没有预算。
+
+改判取审计给的第一个选项——**借真实全局余量**：
+
+```
+committedByOthers = Σ_{other≠Z} max(reserved_other, used_other)
+effectiveLimit_Z  = min(usable, max(limit_Z, usable − committedByOthers))
+```
+
+性质：① 恒 ≤ 可用窗口；② 随别人的**实际占用**单调收紧，账本填满时才真的产生 over-budget，回收
+阶梯重新拿到信号；③ 空账本下退化为 `usable − Σ_others reserved`（tool-schemas 约 0.61×usable，
+旧值 1.00×usable），仍宽松但有界。**没有选"降级成纯诊断"**，因为 `resolveZoneCharBudget` 有两个
+活消费者（`RuntimeRunPlanner.toolSchemaCharBudget` → `CapabilityRunPlanner.maxToolSchemaCharsOverride`；
+`SoloContextDegradeActionExecutor` 的 narrow-tools 档），改成"只报不约束"要另发明一个工具 schema
+预算源，那是比修借用语义更大的改动。**送核门不看 zone 预算**（`okToSend` 仍是实测 token 对
+`usableContextWindow` 的百分比 < 80），所以本项不改变任何一次请求的可发性；受影响的只有溢出恢复
+阶梯收得更紧，以及 `AgentRunPlan.context.pressure`（目前零读者）从恒 `none` 变成可能报压力。
+
+**⑥ 两处改名债**。Desktop `main/chat/pureChatTurnContext.ts` 与环境回合上下文协议撞名，改为
+`pureChatDebugTurnSnapshot.ts`（`buildPureChatTurnContextPayload` → `buildPureChatDebugTurnSnapshot`）
+并在文件头写明"这是调试面板每轮快照，不是环境注入"。`activeContext`（Active Context artifacts）
+与上下文治理同名两物，真改名牵动协议类型 + 存储 + IPC + 工具名，本批**只做注释消歧**：
+Platform `ToolActiveContextApi` 与 Desktop `ActiveContextStore` 两处头注释各写清边界。
+
+## 19. 提示词层三层化（2026-08-06，稳定前缀逐轮分叉根治）
+
+> 版本语义：**不动治理引擎**，收的是 §16.1「摄入面 ≠ 发送面」判决在**提示词构建侧**的对偶漏洞。
+> 那条判决管住了「编译期只改最新一条消息」的传输装饰；这一批管住的是**稳定前缀自己会变**。
+
+**病灶**：`PromptSegmentDefinition.stability` 是**段自报**的。于是三段能力协议
+（`runtime.html-artifact-protocol` / `runtime.visual-widget-tools` / `runtime.visual-rendering-routing`）
+与技能段（`skill.active` / `skill.<roleId>`）声明了 `stable`，但它们的 `when` 谓词读的是**逐轮重算**
+的 facts：本轮是否开启该能力、最新一条 user 消息是否命中视觉意图正则、bootstrap/operational 阶段。
+段一开一关，`<instructions>` 前缀就分叉一次——`buildSystemPromptDelivery` 的缓存断点连同其后的
+**整段历史**一起失效。与 §16.1 是同一个病的两面：那边是账本每个用户轮整本重建，这边是 provider
+前缀缓存每隔一轮清空一次，两边都静默、都以 token 计。
+
+**判决**：段不再自报稳定性，只声明**行为知识层**（`tier: 'core' | 'runtime' | 'skill'`），
+`stability` 由层机械派生，排序键升级为 `(tier, priority, id)`。三条结构性约束：
+
+1. **Tier0 只能由 `createCorePromptSegment` 构造**——该工厂不接受 `when`、拿不到 `PromptRenderContext`，
+   渲染结果构造期即固定。「按运行态开关的内容」在类型层就进不了稳定前缀。
+   身份是 builder 作用域常量，`withIdentity` 改为**重新注册 Tier0 身份段**，渲染期不再读
+   `PromptRenderContext.identity`（顺带修复：旧实现克隆时把 `seams` 丢了，子 Agent 的
+   `turn-context:assemble` 接缝静默失效）。
+2. **Tier0 全集只有三段**：身份 / 品牌语气 / 内部实现边界。第三段同批从 Tier1 升上来并删掉
+   `when: !facts.internalImplementationAccess`——那个 fact **全树没有生产者**
+   （`AgentDeveloperContext` 是已退役的 `never` 位），谓词恒为真，却让人以为存在关掉它的路径。
+3. **mod 贡献段一律 Tier1**：manifest 的 `stability` 降为声明意图，投影时强制 `runtime`。
+   同 ContextBuilder「mod 只能追加不能重排官方段」判决——第三方文本进前缀既能排在安全类段之前，
+   又会因为它随上下文变一次而打掉所有人的缓存。
+
+**顺带修实**：`shouldInjectVisualWidgetPrompt` 这个 fact 全树没有生产者，两段 Widget 提示词
+自诞生起从未进过任何一次提示词；补接为「`widget` 能力开启即注入」，与 html-artifact 对称。
+Tier2 技能段补 `retention: 'protected'`：下沉活动尾后落进了预算裁剪的可裁区间，而它承载的是
+用户**显式选中**的意图，被裁等于静默丢弃用户的选择。
+
+**回归证明**：`packages/agent/test/promptTierStructure.test.ts`（9 条）——稳定段集合恒等于登记的
+Tier0 全集、三组 facts 下稳定前缀**逐字相同**、Tier0 段无谓词、装配顺序对注册顺序不敏感、
+技能段扛得住 `maxChars: 1` 的极端预算、mod 声明 `stable` 仍落 Tier1。每条都做过红→绿验证
+（把 html-artifact 段临时改回 `core`，3 条立刻红）。

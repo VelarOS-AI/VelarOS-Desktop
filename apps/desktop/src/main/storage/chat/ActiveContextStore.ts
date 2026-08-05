@@ -67,6 +67,17 @@ interface ActiveContextGovernanceDecisionRecord {
 /**
  * **活动上下文**持久化：跨 `Context View` 压缩仍须保留的运行时 `artifact`。
  *
+ * ## 命名消歧：此 `activeContext` 是 artifacts 面，**不是上下文治理**
+ * 仓里有两个都叫 "active/context" 的东西，同名两物：
+ * - **本面（artifacts）**：用户/模型显式登记的长效制品（plan/decision/requirement），语义是
+ *   "这几条一直在场"，动词只有 upsert/archive/建议，权威在本 Store，工具面是 `ToolActiveContextApi`。
+ * - **上下文治理（context governance）**：驻留账本 / epoch / 准入 / 投影（Platform
+ *   `agent/context/residency/**`），语义是"历史正文这一轮怎么投影出去"，管预算与折叠。
+ *
+ * 本 Store 不参与任何预算或折叠决策；治理也不认识 artifact。下面"治理流程"一节里的
+ * `governance` 指的是 **artifacts 自己的整理建议**（该归档/该完成/该复核），与治理器无关。
+ * 真正改名会牵动协议类型 + 存储 + IPC + 工具名，暂不动；**看到 `activeContext` 先确认是哪一面**。
+ *
  * ## 与聊天记录的关系
  * - 可见 `transcript` 在 {@link ChatStateStore}
  * - `plan`/`decision`/`requirement` 等「仍需注入后续轮次」的 `structured` 状态在本 `Store`

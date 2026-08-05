@@ -100,7 +100,6 @@ import {
 import { defaultRendererPermissionRequestGateway } from '../security/RendererPermissionRequestGateway'
 import type { ActiveContextStore } from '../storage/chat/ActiveContextStore'
 import type { ChatPayloadStore } from '../storage/chat/PayloadStore'
-import type { ChatStateStore } from '../storage/chat/StateStore'
 import { storagePathService } from '../storage/core/PathService'
 import type { SystemNotificationService } from '../system/notifications/SystemNotificationService'
 import {
@@ -163,7 +162,6 @@ function createExecutionRuntime(
   activeContextStore: ActiveContextStore,
   chatPayloadStore: ChatPayloadStore,
   contextRetrievalService: ChatContextRetrievalService,
-  chatStateStore: ChatStateStore,
   contextGovernanceSessions: ContextGovernanceSessionRegistry,
   turnContextAppendHub: TurnContextAppendHub,
   modelRuntime: ModelRuntimeComposition,
@@ -180,7 +178,7 @@ function createExecutionRuntime(
   const executionLimits = resolveAgentExecutionLimits(readAgentExecutionLimitOverrides())
   // 提示词段注册表显式持有（等价于 ContextBuilder 的默认注册表），供 mod 装载后追加声明段。
   const promptRegistry = createBuiltInPromptRegistry()
-  const contextBuilder = new ContextBuilder(promptRegistry, undefined, toNullable(agentModSeams))
+  const contextBuilder = new ContextBuilder(promptRegistry, toNullable(agentModSeams))
   // 技能库一个、来源两个。装配序即重名裁决：技能库「后注册者覆盖先注册者」，
   // 因此本地文件技能排在 mod 技能**之后**——同 id 时用户手写的那份赢，mod 只留一条诊断。
   const skillRepository = new AgentSkillRepository([
@@ -199,8 +197,17 @@ function createExecutionRuntime(
     isActive: isGameModActive,
     turnContext: gameTurnContext,
   })
-  const removeGameSessionDeleteListener = desktopSpaceSessions.addDeleteListener((sessionId) =>
-    contextHelper.disposeGameSession(sessionId)
+  const removeGameSessionDeleteListener = desktopSpaceSessions.addDeleteListener(
+    async (sessionId) => {
+      // 会话没了，它的治理账本也没有存在意义：整本账本持有全部 ModelMessage 引用，不显式失效
+      // 就要等 128 个会话的 LRU 才被挤掉；同一 id 万一被复用，转交卡还会拿上一段对话的信号
+      // 误布防（审计 U16）。失效是幂等的，删除路径上多调一次没有代价。
+      contextGovernanceSessions.invalidateSession(sessionId)
+      // 检索索引与治理账本同处境：缓存判据只有源指纹，同一 id 被复用（或目录被恢复到旧 mtime）
+      // 时进程内会继续供上一段对话的索引，且 LRU 槽位让它活很久（审计 R8）。两个一起清。
+      contextRetrievalService.invalidateSession(sessionId)
+      await contextHelper.disposeGameSession(sessionId)
+    }
   )
   // 通知服务单一注入点：随参数进来就地 attach，装配方不再额外调用 setter（收掉双注入）。
   if (systemNotificationService) {
@@ -383,7 +390,6 @@ function createExecutionRuntime(
       const systemConfig = configService.systemConfig
       return {
         thinkingDepth: systemConfig.thinkingDepth,
-        reasoningLanguage: systemConfig.reasoningLanguage,
         disabledToolNames: systemConfig.disabledToolNames,
         prompt: systemConfig.prompt,
         advancedRuntime: {
@@ -518,7 +524,6 @@ function createExecutionRuntime(
       executionLimitOverrides: executionLimits,
       configService: agentRuntimeConfigService,
       toolRegistry,
-      chatStateStore,
       // 桌面编码会话策略束（原 Desktop CodingSessionTracker 子类硬编码值，改为宿主注入基类追踪器）。
       codingSessionPolicy: {
         promptFeaturePolicy: DesktopPromptFeaturePolicy,

@@ -51,14 +51,16 @@ Bundled/installed Mod definitions
   -> canonical tool result and history
 ```
 
-`ToolExecutor` 是唯一执行路径，负责 schema 校验、权限、可用性、确认、超时、审计与结果归一。
+`ToolExecutor` 是唯一执行路径，负责 schema 校验、可用性、确认、超时、审计与结果归一。
+**准入门里没有「权限位」这一档**：工具契约上的 `permissions: [...]` 是**能力声明**（设置页「底层能力」
+标签的数据源，未来 mod permission broker 的输入），执行侧不拿它做授权判定——唯一的机械消费点是
+`isKernelWriteLikeTool()` 把它当 loop-guard 的「写型」启发式分类。真正的授权门只有一处：
+kernel 侧 `manifest.permissions` + Ring 0 permission broker（`DesktopModPermissionBroker`，默认 deny）。
 单轮调用先并发执行 `isConcurrencySafe === true` 的只读工具，再串行执行有副作用工具；
 `project:edit`、`project:rollback`、`project:run` 与 System 写/执行工具都不得误标为并发安全。
 
-工具调用与结果必须严格配对。历史里保存 canonical id，因此切换 provider 不会污染权限策略或
-造成持久化名字漂移。clean break 前的非 canonical 历史名只在当次请求生成不可执行 schema 占位，
-不进入 transport compiler。旧权限项触发一次显式复核；复核完成前当前工具面 fail-closed，不能因
-“旧名查不到”而静默放宽权限。
+工具调用与结果必须严格配对。历史里保存 canonical id，因此切换 provider 不会造成持久化名字漂移。
+clean break 前的非 canonical 历史名只在当次请求生成不可执行 schema 占位，不进入 transport compiler。
 
 ## 工具空间与预算
 

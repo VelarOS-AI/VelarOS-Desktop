@@ -38,14 +38,20 @@ function buildAnchors(deps: BrowserCurrentPageSourceDeps, sessionId: string): Tu
   const snapshot = deps.getSnapshot(sessionId)
   if (!snapshot) return []
 
+  // 措辞只陈述"这条消息发出时"的事实，不作跨时刻断言。
+  //
+  // 这段文本会被 renderer 冻进 user 消息的 textBlocks 随会话永久落盘，且不带时间戳、事后没有任何
+  // 撤销或降级通道；run 内 agent 自己导航到别的页面时 mid-run 也刻意不重发 anchors。原文写的是
+  // "状态已是最新，无需先调用 browser:get_page_state 确认"——一句被宿主署名、语气斩钉截铁的
+  // 断言，一旦过期就变成假话，还强到足以让模型跳过核实，照着旧页结构对新页发指令（审计 U40）。
   const anchors: TurnContextAnchor[] = [
     {
       sourceId: 'browser.current-page',
       key: 'page',
       text:
-        `当前页面：${snapshot.title ?? '未知标题'} | ${snapshot.url ?? '未知地址'}` +
+        `本条消息发出时的页面：${snapshot.title ?? '未知标题'} | ${snapshot.url ?? '未知地址'}` +
         `（${describeLoadState(snapshot)}${describeViewport(snapshot)}${snapshot.visible ? '' : '；页面窗口当前隐藏'}）。` +
-        '状态已是最新，无需先调用 browser:get_page_state 确认。',
+        '此后若发生过导航或页面操作，以 browser:get_page_state 为准。',
     },
   ]
 

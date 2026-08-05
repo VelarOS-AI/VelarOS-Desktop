@@ -43,7 +43,6 @@ function createTwoWorkspaceState(): ChatState {
     folders: [folder],
     sessions: [system, project],
     activeFolderId: folder.id,
-    surfaceActiveFolderIds: {},
   }
 }
 
@@ -108,24 +107,82 @@ void describe('workspace-level archive state', () => {
     )
   })
 
-  void test('restores one workspace from an archived folder and keeps its siblings archived', () => {
+  // 两轴正交的核心回归：成员级恢复**永不**改写 folder 级归档态。上一版在这里把
+  // `archivedAt` 清空并把其余成员逐个补写成独立归档——一次不可逆的语义降解，此后再没有
+  // 任何操作能把这条对话作为整体恢复。
+  void test('restoring a member never touches the folder archive axis', () => {
     const folderArchived = archiveFolderInChatState(createTwoWorkspaceState(), 'folder-1', 110)
     const restored = unarchiveFolderMemberInChatState(folderArchived, 'system-workspace')
 
-    assert.equal(restored.folders[0].archivedAt, null)
-    assert.equal(restored.folders[0].activeMemberSessionId, 'system-workspace')
-    assert.deepEqual(restored.folders[0].archivedMembers, [
-      { memberSessionId: 'project-workspace', archivedAt: 110 },
+    assert.equal(restored, folderArchived)
+    assert.equal(restored.folders[0].archivedAt, 110)
+    assert.deepEqual(restored.folders[0].archivedMembers, [])
+  })
+
+  void test('folder restore stays whole after a member-level round trip inside it', () => {
+    const folderArchived = archiveFolderInChatState(createTwoWorkspaceState(), 'folder-1', 110)
+    // 归档 folder 内单独归档一个成员是合法组合（正交），且不影响 folder 级恢复的完整性。
+    const memberArchived = archiveFolderMemberInChatState(
+      folderArchived,
+      'system-workspace',
+      120
+    )
+    assert.equal(memberArchived.folders[0].archivedAt, 110)
+    assert.deepEqual(memberArchived.folders[0].archivedMembers, [
+      { memberSessionId: 'system-workspace', archivedAt: 120 },
     ])
-    const group = toSidebarFolderGroups(restored.sessions, restored.folders)[0]
+
+    const memberRestored = unarchiveFolderMemberInChatState(memberArchived, 'system-workspace')
+    assert.equal(memberRestored.folders[0].archivedAt, 110)
+    assert.deepEqual(memberRestored.folders[0].archivedMembers, [])
+
+    const folderRestored = unarchiveFolderInChatState(memberRestored, 'folder-1')
+    assert.equal(folderRestored.folders[0].archivedAt, null)
     assert.deepEqual(
-      group.members.map((member) => member.memberSessionId),
-      ['system-workspace']
+      toSidebarFolderGroups(folderRestored.sessions, folderRestored.folders)[0].members.map(
+        (member) => member.memberSessionId
+      ),
+      ['system-workspace', 'project-workspace']
     )
-    assert.deepEqual(
-      group.archivedMembers.map((entry) => entry.member.memberSessionId),
-      ['project-workspace']
+  })
+
+  void test('folder archive keeps the pin so the round trip is lossless', () => {
+    const state = createTwoWorkspaceState()
+    const pinned: ChatState = {
+      ...state,
+      folders: [{ ...state.folders[0], isPinned: true }],
+    }
+    const archived = archiveFolderInChatState(pinned, 'folder-1', 110)
+    assert.equal(archived.folders[0].isPinned, true)
+    assert.equal(unarchiveFolderInChatState(archived, 'folder-1').folders[0].isPinned, true)
+  })
+
+  // 上一版降解产物（folder 未归档 + 其余成员散成独立归档）仍是新模型下的合法形状：
+  // 读回来不炸、不迁移文件，就落在「对话内的工作区」那一档，逐个恢复即可。
+  void test('reads the legacy degraded shape as plain member-level archives', () => {
+    const state = createTwoWorkspaceState()
+    const folders = restoreFoldersFromRegistry(
+      {
+        version: 1,
+        activeFolderId: 'folder-1',
+        updatedAt: 130,
+        folders: [
+          {
+            ...state.folders[0],
+            archivedAt: null,
+            archivedMembers: [{ memberSessionId: 'project-workspace', archivedAt: 110 }],
+          },
+        ],
+      },
+      state.sessions
     )
+
+    assert.equal(folders[0].archivedAt, null)
+    const restored = unarchiveFolderMemberInChatState(
+      { ...state, folders },
+      'project-workspace'
+    )
+    assert.deepEqual(restored.folders[0].archivedMembers, [])
   })
 
   void test('turns an all-archived folder into an empty visible folder and reactivates on restore', () => {

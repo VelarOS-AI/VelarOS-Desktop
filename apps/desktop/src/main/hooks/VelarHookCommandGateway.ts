@@ -18,7 +18,7 @@ import { isVelarToolFreeSpace } from '@shared/capabilities/DesktopToolSpacePolic
 import type { CloudSessionAccess, CloudSessionLease } from '../account/CloudSessionAccess'
 import { cloudSessionAccess } from '../account/CloudSessionAccess'
 import { ENGINE_DESCRIPTORS } from '../agent/engines'
-import { isScheduledTaskSupportedSpace } from '../scheduler/ScheduledTaskToolPolicy'
+import { isUnattendedRunSupportedSpace } from '../agent/unattended/UnattendedTaskToolPolicy'
 
 import type { VelarHookRuntime } from './VelarHookRuntime'
 
@@ -426,18 +426,8 @@ class VelarHookCommandGateway {
           'VelarOS Desktop does not host Workbench sessions. Launch the independent VelarOS Workbench application.',
       }
 
-    // list_sessions 是会话发现命令，无需 sessionId，但过滤值仍需在边界校验。
-    if (command.kind === 'list_sessions') {
-      if (
-        isPresent(command.surface) &&
-        command.surface !== 'chat' &&
-        command.surface !== 'workbench'
-      )
-        return { code: 'INVALID_SURFACE', message: 'surface must be chat or workbench.' }
-      if (isPresent(command.projectRoot) && !this.isNonBlank(command.projectRoot))
-        return { code: 'INVALID_PROJECT_ROOT', message: 'projectRoot must not be blank.' }
-      return null
-    }
+    // list_sessions 是会话发现命令，无需 sessionId，也没有过滤参数（Desktop 只有一个会话面）。
+    if (command.kind === 'list_sessions') return null
 
     if (command.kind === 'create_scheduled_task') {
       if (!this.isNonBlank(command.name))
@@ -520,7 +510,7 @@ class VelarHookCommandGateway {
           .map((entry) => entry.id)
           .join(', ')}.`,
       }
-    if (!isScheduledTaskSupportedSpace(descriptor.id))
+    if (!isUnattendedRunSupportedSpace(descriptor.id))
       return {
         code: 'SPACE_UNSUPPORTED',
         message:
@@ -529,7 +519,7 @@ class VelarHookCommandGateway {
           'binding in the scheduled-task contract; game tools need a live, user-approved runtime). ' +
           `Supported spaces: ${spaceRegistry
             .list()
-            .filter((entry) => isScheduledTaskSupportedSpace(entry.id))
+            .filter((entry) => isUnattendedRunSupportedSpace(entry.id))
             .map((entry) => entry.id)
             .join(', ')}.`,
       }

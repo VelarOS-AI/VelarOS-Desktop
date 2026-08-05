@@ -4,13 +4,15 @@ import { createManualApprovalOptions } from '@velaros-ai/agent/tool-contract'
 import {
   type BrowserActionPolicyConfig,
   type BrowserActionPolicyRequest,
+  BrowserLoginGateLedger,
   checkBrowserActionPolicy,
 } from '@velaros-ai/browser/core'
+import { type BrowserLoginGatePort, withBrowserLoginGate } from '@velaros-ai/browser/tools'
 import { isPresent, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 import { BrowserUserScriptService } from '../../browser/BrowserUserScriptService'
-import { createBrowserWorkspaceFileAccess } from '../../BrowserWorkspaceFileAccess'
+import { createBrowserSiteWorkspaceFileAccess } from '../../BrowserWorkspaceFileAccess'
 import type {
   ToolBrowserApi,
   ToolBrowserRuntimeApi,
@@ -82,7 +84,58 @@ function browserUserScriptRequestNeedsManualApproval(
  *  - 离开站点会先关闭会话再清理工作区上下文，顺序不能反，否则会出现会话已关但上下文仍引用的问题。
  */
 class BrowserToolContext {
+  /**
+   * 登录墙门控账本：**会话级**，不是每轮一份。
+   *
+   * `buildBrowser` 每轮都会重建工具面，账本跟着新建就会退化成「每轮都问一次」——
+   * 用户刚登录完，下一轮又被同一张卡拦住。账本挂在本实例（装配层单例）上按会话分格，
+   * 与「登录态全局 partition」这条判决同向：登录是站点级事实，不是回合级事实。
+   */
+  private readonly loginGateLedgers = new Map<string, BrowserLoginGateLedger>()
+
   public buildBrowser(args: BuildBrowserToolContextArgs): ToolBrowserApi {
+    return withBrowserLoginGate(this.buildBrowserApi(args), this.createLoginGatePort(args), {
+      ledger: this.resolveLoginGateLedger(args.browserSessionId),
+    })
+  }
+
+  private resolveLoginGateLedger(browserSessionId: string): BrowserLoginGateLedger {
+    const existing = this.loginGateLedgers.get(browserSessionId)
+    if (existing) return existing
+
+    const ledger = new BrowserLoginGateLedger()
+    this.loginGateLedgers.set(browserSessionId, ledger)
+    return ledger
+  }
+
+  /**
+   * 登录墙的宿主审批实现。
+   *
+   * 走 {@link createManualApprovalOptions}：登录必须由用户**亲自**完成，`never-ask` 之类的
+   * 权限模式自动放行等于对模型撒谎（页面还停在登录墙上，却告诉它可以继续）。
+   * 没有审批通道时按拒绝处理并把原因带回制品，而不是静默放行——静默放行正是本层要补的洞。
+   */
+  private createLoginGatePort(args: BuildBrowserToolContextArgs): BrowserLoginGatePort {
+    return {
+      requestLoginCompletion: async ({ message, riskScope }) => {
+        const execution = args.execution
+        if (!execution)
+          return {
+            approved: false,
+            message: '当前会话没有审批通道，无法请用户完成登录；已按未登录处理。',
+          }
+
+        const decision = await execution.awaitConfirmationDecision(
+          message,
+          args.abortSignal,
+          createManualApprovalOptions({ approvalRisk: 'high', riskScope })
+        )
+        return { approved: decision.approved, message: decision.message }
+      },
+    }
+  }
+
+  private buildBrowserApi(args: BuildBrowserToolContextArgs): ToolBrowserApi {
     return {
       isActive: args.isBrowserModeActive,
       getContext: args.getBrowserContext,
@@ -118,10 +171,6 @@ class BrowserToolContext {
       showPage: () =>
         this.runPolicyCheckedBrowserRuntimeAction(args, { action: 'show' }, (browserContext) =>
           args.browserRuntime!.showPage(args.browserSessionId, browserContext, args.abortSignal)
-        ),
-      hidePage: () =>
-        this.runPolicyCheckedBrowserRuntimeAction(args, { action: 'hide' }, async () =>
-          args.browserRuntime!.hideSession(args.browserSessionId)
         ),
       inspectPage: (options) =>
         this.runPolicyCheckedBrowserRuntimeAction(args, { action: 'inspect' }, (browserContext) =>
@@ -616,7 +665,7 @@ class BrowserToolContext {
     }
 
     // 浏览器站点私有工区：读写限制在站点 workspaceRoot 内，不走项目内核。
-    return createBrowserWorkspaceFileAccess(browserContext.workspaceRoot)
+    return createBrowserSiteWorkspaceFileAccess(browserContext)
   }
 
   /**
@@ -678,24 +727,6 @@ class BrowserToolContext {
           browserAction: decision.action,
           matchedPolicyAction: decision.matchedAction,
         })
-      case 'confirm': {
-        const execution = args.execution
-        if (!execution) {
-          throw new AppError('PERMISSION', decision.reason ?? '浏览器动作需要用户确认。', undefined, {
-            browserAction: decision.action,
-            matchedPolicyAction: decision.matchedAction,
-          })
-        }
-
-        await execution.awaitConfirmation(
-          decision.reason ?? `浏览器动作需要用户确认：${decision.action}`,
-          args.abortSignal,
-          createManualApprovalOptions({
-            approvalRisk: 'high',
-            riskScope: `browser-action:${decision.matchedAction ?? decision.action}`,
-          })
-        )
-      }
     }
   }
 }

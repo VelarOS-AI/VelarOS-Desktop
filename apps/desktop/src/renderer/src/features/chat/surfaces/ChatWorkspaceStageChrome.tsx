@@ -51,11 +51,9 @@ import {
 } from '@components/chat/conversation/worker-threads/workerThreadPresentation.pure'
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import type { ChatMessage, ChatWorkerThread } from '@hooks/chat'
-import {
-  useAgentEnginesEnabled,
-  useSessionEngineBinding,
-} from '@hooks/chat/composer/useSessionEngineBinding'
+import { useSessionEngineBinding } from '@hooks/chat/composer/useSessionEngineBinding'
 import { useEventListener } from '@hooks/generic'
+import { useSpaceRuntimeAvailability } from '@hooks/workspace/useSpaceRuntimeGates'
 import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
 import {
   readShellOpenPanelRequest,
@@ -451,9 +449,11 @@ export function ChatWorkspaceStageChrome({
   // 游戏舞台，不该再开一份项目文件舞台。
   const isGameSpace =
     isGameModActive(modShellOverview) && isGameWorkspaceSpace(activeWorkspaceSpace)
-  // 门关着时引擎跑不起来，舞台归回项目区；绑定与门是两个事实，各读一次（见两个 hook 的判决）。
+  // 门关着时引擎跑不起来，舞台归回项目区；绑定与门是两个事实，各读一次（见 useSessionEngineBinding
+  // 的判决）。门的判定走空间注册表的 runtimeGate，不在这里内联读配置键。
   const engineBinding = useSessionEngineBinding(sessionId)
-  const hasEngineSession = useAgentEnginesEnabled() && !!engineBinding
+  const isActiveSpaceRunnable = useSpaceRuntimeAvailability(activeWorkspaceSpace).available
+  const hasEngineSession = !!engineBinding && isActiveSpaceRunnable
   const hasProjectStage = !!workspaceRootPath && !isGameSpace && !hasEngineSession
   const workspaceStageKey = `${sessionId}:${activeWorkspaceSpace}:${workspaceRootPath ?? 'system'}`
   // 工具卡（ToolRenderRegistry）的注册**不在这里**：它与布局无关，挂在这层外壳上会让浏览器与

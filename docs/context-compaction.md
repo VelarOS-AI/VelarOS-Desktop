@@ -51,7 +51,7 @@ session-level view 压缩的 IPC 入口仍是 `Chat_CompactContext`，但只有�
 - 完整 Context OS 视图、source graph、pipeline、证据账本、动态检索句柄、检索索引状态、视图版本差异和 `debugTrace` 在 debug 面板中查看
 - 生成的 `ChatSessionContextView` 会记录 pipeline profile、stage 状态和 budget lanes
 - 生成的 `ChatSessionContextView` 会记录 `debugTrace`，解释估算、摘要、证据固定、handle 暴露和持久化决策
-- 压缩视图会携带 `evidenceLedger`，并把关键当前 run 证据以内联 `[置顶执行证据]` 注入模型上下文
+- ~~压缩视图会携带 `evidenceLedger`，并把关键当前 run 证据以内联 `[置顶执行证据]` 注入模型上下文~~（证据账本已整体下线，见下 §8）
 - 压缩视图会携带 `retrievalHandles`，并以内联 `[动态检索句柄]` 提供按需取回入口
 - 历史、证据、终端日志检索会优先使用 per-session `ContextRetrievalIndex` shard；当 state/payload mtime 变化时自动重建
 - `ActiveContextStore` 会生成治理建议，提示已完成计划、旧 duplicate、过期上下文的处理方式，但不会自动归档或删除
@@ -315,15 +315,26 @@ flowchart TD
 
 这样至少能保证下一轮还有可工作的上下文锚点。
 
-## 8. EvidenceLedger 红线
+## 8. EvidenceLedger 红线（已下线，2026-08-06）
 
-session-level 压缩不是只产出摘要。压缩入口会接收 renderer runtime 中的 `evidenceLedger`，筛出仍处于 `pinned` / `active` 或高重要级别的证据，并做三件事：
+> **本节描述的机制已整体处决**，保留为设计意图的记录，不再是代码事实。判决与逐段零生产者证据见
+> [context-governance-v2-design.md](./context-governance-v2-design.md) §18 ④/⑥。
+>
+> 处决理由不是"设计不对"，而是**它从来没运行过**：采集面 `evidenceExtractors` 两仓零注册，
+> `extractToolEvidence` 恒返回空数组，于是 renderer runtime 的 `evidenceLedger` 自始至终是 `[]`，
+> 下面三件事一件也没真的发生过。整条 `StreamToolResultPayload.evidence` → renderer 账本 → 落盘 →
+> 召回读端口的链路已随协议字段一并删除。
+>
+> 治理 v2 若要重新引入"当前 run 关键事实不因压缩退化成路径引用"这条红线，走 pinned/anchors 轴
+> 重新接生产者，不要复活本节的形状。
+
+原设计：session-level 压缩不是只产出摘要。压缩入口会接收 renderer runtime 中的 `evidenceLedger`，筛出仍处于 `pinned` / `active` 或高重要级别的证据，并做三件事：
 
 1. 写入 `ChatSessionContextView.evidenceLedger`，供后续 pipeline 和调试视图追踪
 2. 在压缩后的模型消息里追加 `[置顶执行证据]`
 3. 对 stale 文件读取只保留“需要重读”的标记，不保留旧 excerpt
 
-当前证据来源包括：
+原定证据来源包括：
 
 - `velaros_workspace_read` 的文件内容、revision、hash、截断状态
 - workspace 写改工具的 changed path 与 new revision

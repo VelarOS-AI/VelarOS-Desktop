@@ -87,6 +87,9 @@ class MainServices {
       userDataRoot: storagePathService.getElectronUserDataDir(),
       velarHookEndpointFilePath: resolveVelarHookEndpointFilePath(),
     })
+    // Ring 0 授权账本先灌内存：判定路径是同步查表，灌入前一律未授权（fail-closed），
+    // 因此必须早于 kernel start 与 mod 装载，否则启动早期的能力调用会多问用户一次。
+    await this.services.modPermissionGrantStore.load()
     // 进程内 Kernel：能力模块 activate + ready（失败只降级，不 brick 启动）。
     await this.services.kernelRuntime.start()
     // 两级注册机第二级：本地 pack 清单 → Agent 领域 Loader。

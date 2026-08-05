@@ -84,12 +84,13 @@ workbench 任务链路改判为 **主窗口 chat project 会话通路**（B 退�
 
 - `start_workbench_session { projectRoot, message }` 不再打开 standalone Workbench 窗口，
   而是等价 `send_task + workspaceRoot=projectRoot`：在主窗口创建/复用 project 空间的
-  chat 会话并投递任务，返回 `{ accepted, sessionId, projectRoot, surface: 'chat', windowFocused }`。
+  chat 会话并投递任务，返回 `{ accepted, sessionId, surface: 'chat', windowFocused }`。
 - **可见链路铁律保全**：主窗前置聚焦 + bridge-ready 握手 + `Chat_HookFocusSession`
   会话选中（窗口路由器统一发出），任务永不后台隐形。
-- surface 解析（`ChatService.resolveHookSessionSurface`）恒返回 `chat`；遗留
-  workbench scoped folder 只保留 projectRoot 供 send 的 workspaceRoot 回落，
-  `list_sessions` 的 `surface: 'workbench'` 过滤仅作遗留数据发现（只读兼容，归档同款）。
+- surface 解析（`ChatService.resolveHookSessionSurface`）恒返回 `chat`。folder 上的
+  `surfaceScope` 分区轴已整条删除（全仓无写入方），随它一起去的还有 `list_sessions` 的
+  `surface` / `projectRoot` 查询参数与 `surface: 'workbench'` 取值——它们永远匹配不到
+  任何会话。`list_sessions` 现在无过滤参数，folder 的工作区根从成员 manifest 上读。
 - 跨 app 唤起独立 Workbench 是终局形态，挂账至 `../VelarOS-Workbench` 与 Kernel
   具备共同会话权威后实施。
 

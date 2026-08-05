@@ -1,3 +1,4 @@
+import { normalizeExecutionModes } from '@velaros-ai/agent/chat'
 import type { AppLocale, ChatSendContextView } from '@velaros-ai/agent/protocol'
 import {
   first,
@@ -340,11 +341,14 @@ export function useChatExecutionSendMessage({
       const nextMessages = [...currentSession.messages, userMessage]
       const requestPayload = serializeMessages(nextMessages)
 
-      // 会话执行模式粘性：省略时回落会话上次生效值；同时把本次生效值写回会话,
+      // 会话能力/模式粘性：省略时回落会话上次生效值；同时把本次生效值写回会话,
       // 作为后续 hook send 省略 config 时的回落默认（「省略字段回落 session 默认」契约）。
       const effectivePromptFeatures = pureChatMode
         ? []
         : (submission.promptFeatures ?? currentSession.promptFeatures)
+      const effectivePlanMode = pureChatMode
+        ? false
+        : (submission.planMode ?? currentSession.planMode)
 
       prepareSessionStreamStart(sessionId, {
         // 流式 <artifact> 协议解析随本次生效 feature 开关(曾写死 false 致协议全局失效)。
@@ -353,7 +357,7 @@ export function useChatExecutionSendMessage({
       markSessionStreaming(sessionId, true)
       updateChatSession(sessionId, (session) =>
         applyOptimisticUserMessageToSession(
-          { ...session, promptFeatures: effectivePromptFeatures },
+          { ...session, promptFeatures: effectivePromptFeatures, planMode: effectivePlanMode },
           userMessage
         )
       )
@@ -448,6 +452,12 @@ export function useChatExecutionSendMessage({
         locale,
         provider: toOptionalProvider(currentSession.selectedProvider),
         goalMode: effectiveGoalMode,
+        // 执行模式轴出线形态：renderer 的两个布尔在这里投影成内核规范数组。
+        // 只有这一个投影点——`goalMode` 仍随行是给尚未改读新轴的旧路径兜底（内核取并集，幂等）。
+        executionModes: normalizeExecutionModes([
+          ...(effectiveGoalMode ? ['goal'] : []),
+          ...(effectivePlanMode ? ['plan'] : []),
+        ]),
         space: sessionSpace,
         pureChatMode,
         model: currentSession.selectedModel || undefined,

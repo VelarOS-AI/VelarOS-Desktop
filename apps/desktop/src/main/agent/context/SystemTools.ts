@@ -4,6 +4,8 @@ import type { SystemDomainService } from '../../system/domain/Service'
 import type { SystemNotificationService } from '../../system/notifications/SystemNotificationService'
 import type { ToolContext } from '../../tools/ToolTypes'
 
+import { assertUnattendedShellCommandAllowed } from './UnattendedToolPolicy'
+
 interface BuildSystemToolContextArgs {
   abortSignal: AbortSignal
   sessionId: string
@@ -11,6 +13,13 @@ interface BuildSystemToolContextArgs {
   systemNotificationService?: Pick<SystemNotificationService, 'send'>
   hostSandbox?: ToolContext['hostSandbox']
   allowBackgroundCommands: boolean
+  /**
+   * 本次执行是否无人值守（后台定时任务）。
+   *
+   * 只有宿主知道这件事，所以 shell 白名单门装在这一层而不是工具里：工具拿到的
+   * `system.runCommand` 已经是**按调用来源收窄过的**那一个，绕不开。
+   */
+  unattended: boolean
 }
 
 /** 将系统领域服务适配为工具上下文可调用的系统能力。 */
@@ -39,7 +48,10 @@ class SystemToolContext {
       revealPath: (path: string) => systemDomainService.revealPath(path),
       openApplication: (application, options) =>
         systemDomainService.openApplication(application, options),
-      runCommand: (command: string, options, allowDangerous, commandAbortSignal) => {
+      // async 不是装饰：门在函数体最前面抛，同步抛会让声明返回 Promise 的 API 从调用栈上
+      // 炸出去，`.catch()` 风格的调用方接不住。async 把它归一成 rejection，与签名一致。
+      runCommand: async (command: string, options, allowDangerous, commandAbortSignal) => {
+        assertUnattendedShellCommandAllowed(args.unattended, command)
         const cwd = options?.cwd ?? args.hostSandbox?.current.root
         const commandOptions = { ...options, sessionId }
         if (isNotUndefined(cwd)) {

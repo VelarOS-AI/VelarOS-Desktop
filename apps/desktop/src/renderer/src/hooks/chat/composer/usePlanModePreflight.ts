@@ -1,22 +1,11 @@
-import type {
-  AppLocale,
-  ChatPromptFeatureId,
-  UserActionCard,
-  UserActionCardResult,
-} from '@velaros-ai/agent/protocol'
+import type { AppLocale, UserActionCard, UserActionCardResult } from '@velaros-ai/agent/protocol'
 
 import { useMemoizedFn } from '@hooks/generic'
-import {
-  detectPlanModePromptHint,
-  detectProposalModePromptHint,
-} from '@utils/chat/planModePromptIntent.utils'
+import { detectPlanModePromptHint } from '@utils/chat/planModePromptIntent.utils'
 
-const PlanModeFeatureId: ChatPromptFeatureId = 'plan'
-const ProposalModeFeatureId: ChatPromptFeatureId = 'proposal'
-
-interface ResolvePromptFeaturesInput {
+interface ResolvePlanModeInput {
   input: string
-  promptFeatures: ChatPromptFeatureId[]
+  planMode: boolean
 }
 
 interface UsePlanModePreflightOptions {
@@ -30,55 +19,44 @@ interface UsePlanModePreflightResult {
   planModePreflightCard: Nullable<UserActionCard>
   isPlanModePreflightPending: boolean
   resolvePlanModePreflightCard: (result: UserActionCardResult) => void
-  resolvePromptFeaturesBeforeSend: (
-    input: ResolvePromptFeaturesInput
-  ) => Promise<ChatPromptFeatureId[]>
+  resolvePlanModeBeforeSend: (input: ResolvePlanModeInput) => Promise<boolean>
 }
 
-function resolvePlanModePromptFeatures({
+/**
+ * 计划意图 → 计划模式。
+ *
+ * 2026-08-06 拆轴：读写的是**执行模式轴**的 `planMode` 布尔，不再往 `promptFeatures` 数组里
+ * 追加一个 id——顺手消掉「意图检测把一个执行模式塞进能力数组」这条歧义路径。
+ */
+function resolvePlanModeForPrompt({
   enabled,
   input,
-  promptFeatures,
-}: ResolvePromptFeaturesInput & { enabled: boolean }): ChatPromptFeatureId[] {
-  if (enabled && detectProposalModePromptHint(input)) return [
-      ...new Set([
-        ...promptFeatures.filter((feature) => feature !== PlanModeFeatureId),
-        ProposalModeFeatureId,
-      ]),
-    ]
+  planMode,
+}: ResolvePlanModeInput & { enabled: boolean }): boolean {
+  if (!enabled || planMode) return planMode
 
-  if (
-    !enabled ||
-    promptFeatures.includes(ProposalModeFeatureId) ||
-    promptFeatures.includes(PlanModeFeatureId) ||
-    !detectPlanModePromptHint(input)
-  )
-    return promptFeatures
-
-  return [...new Set([...promptFeatures, PlanModeFeatureId])]
+  return detectPlanModePromptHint(input)
 }
 
 /**
  * 计划意图发送前解析器。
  *
  * 名称暂时保留以避免扩大 composer 接线改动；它不再阻塞发送，也不会展示 5 秒确认卡。
- * 手动 plan toggle 仍由传入的 promptFeatures 保留，目标模式 preflight 是独立链路。
+ * 手动 plan toggle 仍由传入的 planMode 保留，目标模式 preflight 是独立链路。
  */
 export function usePlanModePreflight(
   options: UsePlanModePreflightOptions
 ): UsePlanModePreflightResult {
   const enabled = options.enabled ?? true
-  const resolvePromptFeaturesBeforeSend = useMemoizedFn(
-    async (input: ResolvePromptFeaturesInput): Promise<ChatPromptFeatureId[]> =>
-      resolvePlanModePromptFeatures({ ...input, enabled })
+  const resolvePlanModeBeforeSend = useMemoizedFn(
+    async (input: ResolvePlanModeInput): Promise<boolean> =>
+      resolvePlanModeForPrompt({ ...input, enabled })
   )
 
   return {
     planModePreflightCard: null,
     isPlanModePreflightPending: false,
     resolvePlanModePreflightCard: () => undefined,
-    resolvePromptFeaturesBeforeSend,
+    resolvePlanModeBeforeSend,
   }
 }
-
-export { resolvePlanModePromptFeatures }

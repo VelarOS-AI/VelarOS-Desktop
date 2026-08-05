@@ -1,6 +1,7 @@
 import { isEmpty, isPresent } from '@velaros-ai/core'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import type { ClosedSpaceRuntimeGate } from '@shared/capabilities/DesktopSpaceRuntimeGates'
 
 import {
   findArchivedFolderMember,
@@ -8,13 +9,7 @@ import {
 } from '../../../state/session/chatFolderArchiveState.pure'
 import { deriveSessionTitle } from '../../../state/session/chatSessionMessageState'
 import { resolveChatSessionInteractionState } from '../../models/chatRuntimeLifecycle'
-import type {
-  ChatFolder,
-  ChatFolderSurfaceScope,
-  ChatSession,
-  ChatSessionKind,
-  ChatWorkspaceContext,
-} from '../../models/chatTypes'
+import type { ChatFolder, ChatSession, ChatWorkspaceContext } from '../../models/chatTypes'
 
 import type { ChatSessionListItem } from './chatContext'
 
@@ -47,7 +42,7 @@ export function toChatSessionListItems(session: ChatSession): ChatSessionListIte
       workspaceRoot: session.rootPath,
       browserSiteUrl: session.browserSiteUrl,
       isMemberPinned: session.isMemberPinned,
-      kind: session.kind,
+      kind: 'chat',
       title: session.title,
       createdAt: session.createdAt,
       updatedAt: resolveWorkspaceContextUpdatedAt(session),
@@ -97,8 +92,8 @@ export interface SidebarFolderGroup {
   folderId: string
   folderTitle: string
   title: string
-  kind: ChatSessionKind
-  surfaceScope: Nullable<ChatFolderSurfaceScope>
+  /** 侧边栏分组判别子；单一值 —— 仅剩聊天会话（开发工作台已随该轴一并移除）。 */
+  kind: 'chat'
   isPinned: boolean
   archivedAt: Nullable<number>
   createdAt: number
@@ -110,9 +105,22 @@ export interface SidebarFolderGroup {
     member: ChatSessionListItem
     archivedAt: number
   }>
+  /**
+   * 该 folder 此刻被哪道空间运行门挡着；无门/门开着为 null。
+   *
+   * **它不是过滤条件**，是展示位：卡片据此打 disabled 徽标并指路。判定由装配层传入
+   * （纯函数不认识 mod 装载器与配置），成员空间里第一条关着的门即结论——一个 folder 里
+   * 只要有一个成员跑不起来，这条对话就已经不是「照常能用」了。
+   */
+  runtimeGate: Nullable<ClosedSpaceRuntimeGate>
   /** 活跃成员的 itemId（折叠态显示它、展开态高亮它）。 */
   activeMemberItemId: string
 }
+
+/** 装配层注入的门查询器；纯函数默认无门（测试与纯投影场景不必装配探针）。 */
+export type SidebarFolderRuntimeGateResolver = (
+  space: WorkspaceSpaceKind
+) => Nullable<ClosedSpaceRuntimeGate>
 
 function orderFolderMemberSessions(
   folder: ChatFolder,
@@ -134,7 +142,8 @@ function orderFolderMemberSessions(
  */
 export function toSidebarFolderGroups(
   sessions: readonly ChatSession[],
-  folders: readonly ChatFolder[]
+  folders: readonly ChatFolder[],
+  resolveSpaceRuntimeGate: SidebarFolderRuntimeGateResolver = () => null
 ): SidebarFolderGroup[] {
   const sessionById = new Map(sessions.map((session) => [session.id, session]))
   const orderedFolders = [...folders].sort((left, right) => {
@@ -180,19 +189,24 @@ export function toSidebarFolderGroups(
       memberSessions.find((session) => session.id === folder.activeMemberSessionId) ??
       memberSessions[0]
     const conversationTitle = deriveSessionTitle(activeMemberSession?.messages ?? [])
+    // 归档成员一并参与门判定：一条全员归档的引擎对话在归档页仍要挂徽标说明它为什么跑不了。
+    const runtimeGate =
+      allMemberSessions
+        .map((session) => resolveSpaceRuntimeGate(session.space as WorkspaceSpaceKind))
+        .find(isPresent) ?? null
     return [
       {
         folderId: folder.id,
         folderTitle: folder.title,
         title: conversationTitle,
-        kind: folder.kind,
-        surfaceScope: folder.surfaceScope,
+        kind: 'chat',
         isPinned: folder.isPinned,
         archivedAt: folder.archivedAt,
         createdAt: folder.createdAt,
         updatedAt: folder.updatedAt,
         members,
         archivedMembers,
+        runtimeGate,
         activeMemberItemId: resolveChatSessionListItemId(folder.id, folder.activeMemberSessionId),
       },
     ]
@@ -213,12 +227,12 @@ export function areSidebarFolderGroupsEqual(
       group.folderTitle === next.folderTitle &&
       group.title === next.title &&
       group.kind === next.kind &&
-      group.surfaceScope?.surface === next.surfaceScope?.surface &&
-      group.surfaceScope?.resourceId === next.surfaceScope?.resourceId &&
       group.isPinned === next.isPinned &&
       group.archivedAt === next.archivedAt &&
       group.createdAt === next.createdAt &&
       group.updatedAt === next.updatedAt &&
+      group.runtimeGate?.space === next.runtimeGate?.space &&
+      group.runtimeGate?.reasonCode === next.runtimeGate?.reasonCode &&
       group.activeMemberItemId === next.activeMemberItemId &&
       areChatSessionListItemsEqual(group.members, next.members) &&
       group.archivedMembers.length === next.archivedMembers.length &&

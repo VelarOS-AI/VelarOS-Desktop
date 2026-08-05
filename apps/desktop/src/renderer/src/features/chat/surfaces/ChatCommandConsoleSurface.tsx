@@ -51,7 +51,6 @@ import type {
   ProjectCommandResult,
 } from '@velaros-ai/project/contracts'
 import type { SystemBackgroundTaskRecord } from '@velaros-ai/system/contracts'
-import { getToolDisplayName } from '@velaros-ai/ui/conversation'
 import { truncateLocalizedCommandOutput } from '@velaros-ai/ui/conversation'
 import {
   getStatusTone,
@@ -292,7 +291,7 @@ const ChatCommandConsoleRow = memo(function ChatCommandConsoleRow({
   const conversationStatusBlock = projectToolCallBlockForConversationUi(statusBlock)
   const tone = getStatusTone(conversationStatusBlock, entry.result)
   const displayCommand = entry.command
-  const titleText = displayCommand || getToolDisplayName(entry.block.toolName, locale)
+  const titleText = displayCommand || entry.block.toolName
   const stdoutSource = entry.stdout ?? entry.result?.stdout ?? ''
   const stderrSource = entry.stderr ?? entry.result?.stderr ?? ''
   const stdout = stdoutSource ? truncateLocalizedCommandOutput(stdoutSource, locale) : ''

@@ -71,8 +71,10 @@ export const WORKSPACE_SPACE_DESCRIPTORS: Readonly<
 /**
  * 工作区分类在切换器与添加菜单里的固定展示顺序（跟随 core 注册表顺序）。
  *
- * 只列 `availability: 'default'` 的空间：受启用门控的空间默认不出现在任何
- * 「用户可新建」入口。查表用 {@link WORKSPACE_SPACE_DESCRIPTORS}（全集），本表只管展示。
+ * 只列 `availability: 'default'` 的空间——它答的是「随包常设的那几档」，**不是**「此刻能新建什么」。
+ * 后者要连运行门一起算，出口是 `useEnterableWorkspaceSpaces()`（装配了 descriptor.runtimeGate 的探针）；
+ * 需要列出门控空间的入口一律用它，别在这张表上再拼一段特判。查表用
+ * {@link WORKSPACE_SPACE_DESCRIPTORS}（全集），本表只管展示顺序。
  */
 export const WORKSPACE_SPACE_ORDER: readonly WorkspaceSpaceKind[] = spaceRegistry
   .listDefaultAvailable()
@@ -88,18 +90,6 @@ export function hasWorkspaceSpaceToolScope(
   toolScope: SpaceToolScope
 ): boolean {
   return getWorkspaceSpaceDescriptor(kind).toolScope === toolScope
-}
-
-/** 列出指定工具作用域内受启用门控制的空间，用于按能力开门而非硬编码枚举。 */
-export function listGatedWorkspaceSpacesByToolScope(
-  toolScope: SpaceToolScope
-): readonly WorkspaceSpaceKind[] {
-  return spaceRegistry
-    .list()
-    .filter(
-      (descriptor) => descriptor.availability === 'gated' && descriptor.toolScope === toolScope
-    )
-    .map((descriptor) => descriptor.id)
 }
 
 /** 空间绑定语义（root|site|none）——身份判定统一从这里查表。 */

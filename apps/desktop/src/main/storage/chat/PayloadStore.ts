@@ -37,6 +37,12 @@ const ToolPayloadDirectoryName = 'tools'
 const WidgetArtifactPayloadDirectoryName = 'artifacts/widgets'
 /** 单个 blob JSON 文件的 schema 版本。 */
 const PayloadBlobVersion = 1
+/**
+ * 超大 user 正文 blob 的键前缀（`@velaros-ai/agent` 的 `createContextUserTextRef` 产出）。
+ * 与工具结果的 `ctx-payload:` 同表落盘，但生命周期规则不同——见
+ * {@link ChatPayloadStore.mergeContentAddressedToolResults}。
+ */
+const ContextUserTextPayloadRefPrefix = 'ctx-user-payload:'
 
 /** user/assistant serialized message 磁盘格式。 */
 interface StoredMessagePayloadBlob {
@@ -206,6 +212,33 @@ class ChatPayloadStore {
       this.getWidgetArtifactPayloadDir(normalized.sessionId, { ensureSessionDir: true }),
       normalized.widgetArtifacts ?? {}
     )
+  }
+
+  /**
+   * **队列内**的读改写：在同一个串行槽位里读最新快照、交给 `mutate` 合并、再整包落盘。
+   *
+   * 为什么必须有这个原语：`save` 在队列内，`load` 却不在。调用方按"读快照 → 合并 → 写回"
+   * 三步走时，读到的是别人落盘**之前**的快照，而写回时 GC 以「本次快照的键集」为准清目录——
+   * 于是并发落盘的工具 blob 被当成孤儿删掉（`context:recall` 从此 found=false，转录里工具卡
+   * 还在、正文没了）。把三步收进队列，读到的必然是最新盘面，GC 的键集也就必然是全集。
+   *
+   * `mutate` 返回 null = 无改动，直接跳过写盘（省一次全量重写 + GC）。
+   */
+  public async mutateSessionPayloads(
+    sessionId: string,
+    mutate: (
+      snapshot: ChatSessionPayloadSnapshot
+    ) => Promise<Nullable<ChatSessionPayloadSnapshot>> | Nullable<ChatSessionPayloadSnapshot>
+  ): Promise<void> {
+    const normalizedSessionId = sessionId.trim()
+    return this.sessionWrites.run(normalizedSessionId, async () => {
+      const current = await this.loadSessionPayloads(normalizedSessionId)
+      const next = await mutate(current)
+      if (!next) return
+
+      // 已在队列内，直接走 *Now：再进一次 run 会自死锁（同 key 等自己）。
+      await this.saveSessionPayloadsNow(next)
+    })
   }
 
   /**
@@ -697,16 +730,30 @@ class ChatPayloadStore {
   }
 
   /**
-   * renderer 增量 save 时保留 content-addressed tool blob：
+   * renderer 增量 save 时保留 content-addressed blob：
    * existing 键为 ctx-payload 且（hash 仍出现在 next snapshot 中，或仍被 next snapshot
    * 任一 payload 正文引用）。后一条为内核大结果原文 blob 而设——超阈值结果的模型视图是
    * `__contextRef` 折叠信封,信封只携带 ctx-payload 引用而 hash 是原文的,按 hash 过滤会把
    * 原文 GC 掉,让信封上的 context:recall 指引变成死链（召回 found=false）。
+   *
+   * **`ctx-user-payload:`（超大 user 正文）在增量保存里保留**，两表都保：这类 blob 的键
+   * renderer 结构上永远不会送上来（它只带可见 transcript 引用的 messageId/toolCallId），
+   * hash 也对不上任何工具结果——两条保命线都不命中，于是每次增量保存都把它删掉，
+   * 下一次请求编译再重新 hash、重新落盘、再被删（写放大 + 引用即死链，审计 U32）。
+   * 保留的增长上界是"本会话里不同的超长 user 正文条数"，删错的代价却是用户原文永久丢失。
+   *
+   * **但"保留"只对增量保存成立，对显式清空不成立**（审计 R4）：renderer 送上来一份空快照
+   * （用户清空会话 / 删光内容）时无条件把 user blob 塞回去，merge 结果恒非空，
+   * {@link saveSessionPayloadsNow} 的 `isEmptySnapshot → rm(root)` 分支就再也走不到——
+   * payload 根目录不再被清理，用户长文 blob 也随会话生命周期永久驻留磁盘。所以顶部先判空：
+   * 空快照原样返回，清空就该清空。
    */
   private mergeContentAddressedToolResults(
     existing: ChatSessionPayloadSnapshot,
     next: ChatSessionPayloadSnapshot
   ): ChatSessionPayloadSnapshot {
+    if (this.isEmptySnapshot(next)) return next
+
     const nextHashes = new Set(
       Object.values(next.toolResults).map(
         (payload) => payload.hash ?? this.hashSerializedToolResult(payload.serializedResult)
@@ -716,29 +763,34 @@ class ChatPayloadStore {
     const preserved = Object.fromEntries(
       Object.entries(existing.toolResults).filter(
         ([key, payload]) =>
-          this.isContentAddressedToolPayload(key, payload) &&
-          (nextHashes.has(
-            payload.hash ?? this.hashSerializedToolResult(payload.serializedResult)
-          ) ||
-            referencedKeys.has(key))
+          this.isUserTextContentAddressedPayload(key, payload) ||
+          (this.isContentAddressedToolPayload(key, payload) &&
+            (nextHashes.has(
+              payload.hash ?? this.hashSerializedToolResult(payload.serializedResult)
+            ) ||
+              referencedKeys.has(key)))
+      )
+    )
+    const preservedUserMessages = Object.fromEntries(
+      Object.entries(existing.userMessages).filter(([key]) =>
+        key.startsWith(ContextUserTextPayloadRefPrefix)
       )
     )
 
-    return isEmpty(Object.keys(preserved))
-      ? next
-      : {
-          ...next,
-          toolResults: {
-            ...preserved,
-            ...next.toolResults,
-          },
-        }
+    if (isEmpty(Object.keys(preserved)) && isEmpty(Object.keys(preservedUserMessages))) return next
+
+    return {
+      ...next,
+      userMessages: { ...preservedUserMessages, ...next.userMessages },
+      toolResults: { ...preserved, ...next.toolResults },
+    }
   }
 
-  /** 扫描 snapshot 各 payload 正文里仍被引用的 ctx-payload 键（折叠信封的 ref/payloadRef）。 */
+  /** 扫描 snapshot 各 payload 正文里仍被引用的内容寻址键（折叠信封的 ref/payloadRef）。 */
   private collectReferencedContextPayloadKeys(snapshot: ChatSessionPayloadSnapshot): Set<string> {
     const referenced = new Set<string>()
-    const pattern = /ctx-payload:[A-Za-z0-9%._-]+:[A-Za-z0-9]+/g
+    // 两种前缀都要匹配:'ctx-user-payload:' 里 'ctx-' 后面接的是 'user-',窄正则扫不到它。
+    const pattern = /ctx-(?:user-)?payload:[A-Za-z0-9%._-]+:[A-Za-z0-9]+/g
 
     for (const payload of Object.values(snapshot.toolResults)) {
       const haystacks = [payload.serializedResult]
@@ -764,6 +816,17 @@ class ChatPayloadStore {
     payload: ChatSessionToolResultPayload
   ): boolean {
     return key.startsWith('ctx-payload:') || isTrue(payload.payloadRef?.startsWith('ctx-payload:'))
+  }
+
+  /** 判断 blob 是否为超大 user 正文的内容寻址条目（`ctx-user-payload:` 键或 payloadRef）。 */
+  private isUserTextContentAddressedPayload(
+    key: string,
+    payload: ChatSessionToolResultPayload
+  ): boolean {
+    return (
+      key.startsWith(ContextUserTextPayloadRefPrefix) ||
+      isTrue(payload.payloadRef?.startsWith(ContextUserTextPayloadRefPrefix))
+    )
   }
 
   /** serializedResult 内容的 SHA256，与 ContextPayloadStore hash 对齐。 */

@@ -11,7 +11,7 @@ import type {
   UserActionCardResult,
 } from '@velaros-ai/agent/protocol'
 import { normalizePromptFeatures } from '@velaros-ai/agent/protocol'
-import { isEmpty, isPresent,optionalWhen, toNullable } from '@velaros-ai/core'
+import { isPresent, optionalWhen, toNullable } from '@velaros-ai/core'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
 import { usePromptFeaturesEnabledBridge } from '@hooks/chat/bridges/usePromptFeaturesEnabledBridge'
@@ -31,7 +31,6 @@ import {
   resolveChatInteractionState,
 } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import type { ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
-import { consumePendingDisabledPromptFeatures } from '@hooks/chat/runtime/models/pendingDisabledPromptFeatures'
 import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 import { filterDesktopPromptFeaturesForScope } from '@/runtime/conversation/desktopPromptFeaturePolicy'
 
@@ -179,20 +178,15 @@ export function useChatPageComposerDraftQueueSubmission(
   // 与渲染装配（buildEngineComposerSurface）**调用同一个纯函数、传同一组入参**：
   // 显示的档必须等于真跑的档，见 resolveEngineComposerSelection 的判决。
   //
-  // 刻意**不** memo 成一份「会话级选择」：`goalMode` 现在参与解析（它决定别的格子还生不生效，
-  // 见 `inactiveWhen`），而三个发送入口传的 goalMode 各不相同——直发用 draft.goalMode、排队草稿
-  // 用它自己那条的、目标续跑恒 true。缓存一份按 draft.goalMode 算的选择再拿给它们用，
-  // 就是「界面禁着、请求照发」的新一例。
+  // `goalMode` 只喂给 `buildEngineTurnOverrides` 自己那格（发送 payload 的逐条消息档），
+  // 不再参与 `resolveEngineComposerSelection` 的解析——三个发送入口的 goalMode 各不相同
+  // （直发用 draft.goalMode、排队草稿用它自己那条的、目标续跑恒 true），因此仍按参数传入而不缓存。
   const resolveEngineTurnOverrides = useMemoizedFn((goalMode: boolean) =>
     buildEngineTurnOverrides({
       active: engineSession.active,
       selection:
         engineSession.capabilities.status === 'ready'
-          ? resolveEngineComposerSelection(
-              engineSession.capabilities,
-              draft.engineOverrides,
-              goalMode
-            )
+          ? resolveEngineComposerSelection(engineSession.capabilities, draft.engineOverrides)
           : null,
       goalMode,
     })
@@ -238,11 +232,9 @@ export function useChatPageComposerDraftQueueSubmission(
   // 渲染正常的页面照样抛良性运行时错误,导致对话被无意义的「异步修复收尾请求」污染。
   // 现改为:渲染真损坏时只在 artifact 卡片上显示不打扰的重试提示（HtmlArtifactBlock）,由用户决定。
 
-  // 外部引擎会话**不许注入 Velar 的方案模式**（P0）。
-  // 引擎侧只搬 engineOverrides，promptFeatures 一律不读（chat/Service.ts），所以注入 'proposal'
-  // 对引擎是零操作；可它会把 resolvedGoalMode 强制打成 false，于是**唯一被引擎原生支持的**目标
-  // 模式（claude 的 permissionMode:'plan' / codex 的 thread/goal）被一个引擎完全不读的模式静默
-  // 顶掉，而输入区开关仍显示开启——用户以为「先出方案不动手」，文件已经被改。
+  // 外部引擎会话**不做 Velar 的计划模式发送前询问**：引擎侧只搬 engineOverrides，
+  // promptFeatures 一律不读（chat/Service.ts），弹一张「要不要开计划模式」只会给用户一个
+  // 引擎根本不执行的开关。
   const planModePreflight = usePlanModePreflight({
     enabled: !engineSession.active,
     locale,
@@ -292,32 +284,32 @@ export function useChatPageComposerDraftQueueSubmission(
       input,
       promptFeatures,
       goalMode,
+      planMode,
     }: {
       input: string
       promptFeatures: ChatPromptFeatureId[]
       goalMode: boolean
+      planMode: boolean
     }): Promise<{
       promptFeatures: ChatPromptFeatureId[]
       goalMode: boolean
+      planMode: boolean
     }> => {
-      const resolvedPromptFeatures = await planModePreflight.resolvePromptFeaturesBeforeSend({
+      // 两个 preflight 现在各自只碰自己那一格模式，能力轴原样透传（拆轴前 plan preflight
+      // 会往 promptFeatures 里追加 id，等于一个意图检测顺手改了能力集合）。
+      const resolvedPlanMode = await planModePreflight.resolvePlanModeBeforeSend({
         input,
-        promptFeatures,
+        planMode,
       })
-      // 「方案模式压掉目标模式」只在 Velar 执行链成立（两者是同一条 promptFeatures 轴上的互斥
-      // 档）。引擎会话里 proposal 是引擎不读的死数据，拿它去关目标模式就是用一个不生效的模式
-      // 顶掉一个原生支持的模式——这里显式一票否决，不依赖上面 preflight 关着这一层。
-      const proposalMode = !engineSession.active && resolvedPromptFeatures.includes('proposal')
-      const resolvedGoalMode = proposalMode
-        ? false
-        : await goalModePreflight.resolveGoalModeBeforeSend({
-            input,
-            goalMode,
-          })
+      const resolvedGoalMode = await goalModePreflight.resolveGoalModeBeforeSend({
+        input,
+        goalMode,
+      })
 
       return {
-        promptFeatures: resolvedPromptFeatures,
+        promptFeatures,
         goalMode: resolvedGoalMode,
+        planMode: resolvedPlanMode,
       }
     }
   )
@@ -342,6 +334,7 @@ export function useChatPageComposerDraftQueueSubmission(
         thinkingDepth: draft.thinkingDepth,
         promptFeatures: resolveScopedPromptFeatures(draft.promptFeatures),
         goalMode: true,
+        planMode: draft.planMode,
         // 目标续跑也是引擎会话的一轮：漏带覆盖项就等于这一轮悄悄回落到引擎缺省模型与推理档。
         engineOverrides: resolveEngineTurnOverrides(true),
         selectedSkillIds: draft.selectedSkillIds,
@@ -360,34 +353,10 @@ export function useChatPageComposerDraftQueueSubmission(
       )
     }
   )
-  const handlePromptFeaturesDisabled = useMemoizedFn(
-    async (promptFeatures: ChatPromptFeatureId[]): Promise<void> => {
-      const disabled = new Set(promptFeatures)
-      composerDraft.setPromptFeatures(
-        composerDraftLatest.current.draft.promptFeatures.filter((feature) => !disabled.has(feature))
-      )
-      // 活跃会话即时清完顺手核销待办账本,避免用户手动重开后被切换时的消费再次剥除。
-      consumePendingDisabledPromptFeatures(currentSession.id)
-    }
-  )
-
   usePromptFeaturesEnabledBridge({
     onPromptFeaturesEnabled: handlePromptFeaturesEnabled,
-    onPromptFeaturesDisabled: handlePromptFeaturesDisabled,
     sessionId: currentSession.id,
   })
-
-  // 非活跃会话的宿主关停(如后台批准方案)不经过上面的事件桥——切进该会话时消费待办
-  // 账本,把 feature 从草稿剥除(一次性:随后用户手动重开不受影响)。保证「方案批准后,
-  // 下次对话自动退出方案模式」对后台完成的会话同样成立。
-  useEffect(() => {
-    const pending = consumePendingDisabledPromptFeatures(composerDraftScopeKey)
-    if (isEmpty(pending)) return
-    const disabled = new Set(pending)
-    composerDraftLatest.current.setPromptFeatures(
-      composerDraftLatest.current.draft.promptFeatures.filter((feature) => !disabled.has(feature))
-    )
-  }, [composerDraftScopeKey, composerDraftLatest])
 
   const submitQueuedComposerDraft = useMemoizedFn(
     (item: QueuedComposerDraft): Promise<boolean> =>
@@ -400,6 +369,7 @@ export function useChatPageComposerDraftQueueSubmission(
         thinkingDepth: item.thinkingDepth,
         promptFeatures: resolveScopedPromptFeatures(item.promptFeatures),
         goalMode: item.goalMode,
+        planMode: item.planMode,
         // 模型 / 推理档 / 闭集档是会话级设置，取**当前**生效选择（队列条目不复制它们）；
         // 目标模式随条目走。
         engineOverrides: resolveEngineTurnOverrides(item.goalMode),
@@ -428,6 +398,7 @@ export function useChatPageComposerDraftQueueSubmission(
         thinkingDepth: draft.thinkingDepth,
         promptFeatures: resolveScopedPromptFeatures(draft.promptFeatures),
         goalMode: draft.goalMode,
+        planMode: draft.planMode,
         engineOverrides: resolveEngineTurnOverrides(draft.goalMode),
         selectedSkillIds: draft.selectedSkillIds,
         virtualPasteReferences: [],

@@ -18,7 +18,6 @@ import {
   type AppResourcePluginInstallState,
   type AppResourcePluginRecord,
   type AppResourcePluginRuntime,
-  type BundledAppResourcePluginId,
 } from '@velaros/ipc'
 
 import {
@@ -92,8 +91,9 @@ interface AppResourcePluginDescriptor {
   missingReason: string
 }
 
-// 开放注册表的随包已知子集：变量类型 Record<string,…> 供开放 id 索引，satisfies 保穷举。
-const PluginDescriptors: Record<string, AppResourcePluginDescriptor> = {
+// 闭集目录：键类型即 id 闭集，少一条编译红、多一条也编译红——`PluginDescriptors[id]` 因此
+// 永远拿得到 descriptor，describePlugin 不必再对 undefined 设防。
+const PluginDescriptors: Record<AppResourcePluginId, AppResourcePluginDescriptor> = {
   codegraph: {
     id: 'codegraph',
     category: 'development-code',
@@ -164,7 +164,7 @@ const PluginDescriptors: Record<string, AppResourcePluginDescriptor> = {
     enhancedCapabilities: ['external-web-agent-bridge', 'chatgpt-extension-adapter'],
     missingReason: 'web-agent-bridge-resource-missing',
   },
-} satisfies Record<BundledAppResourcePluginId, AppResourcePluginDescriptor>
+}
 
 /**
  * 应用托管资源插件目录服务。

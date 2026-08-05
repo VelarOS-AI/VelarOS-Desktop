@@ -29,7 +29,6 @@ import {
 import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { getDefaultToolCategoriesForSpace } from '@shared/capabilities/DesktopToolSpacePolicy'
 
-import { AgentPermissionPolicy } from '../agent/AgentPermissionPolicy'
 import { CodingSessionTracker } from '../agent/CodingSessionTracker'
 import type { ToolContextBuilder } from '../agent/context/ToolContext'
 import { createDesktopAgentModelSelection } from '../agent/DesktopAgentConfig'
@@ -163,7 +162,6 @@ function leaseDenialMessage(reason: LeaseDenialReason, toolName: string): string
  */
 export class WebConversationToolService {
   private readonly runtimes = new Map<string, WebConversationToolRuntime>()
-  private readonly permissionPolicy = new AgentPermissionPolicy()
   private readonly facade: ToolContractExecutionFacade<ToolContext>
 
   constructor(private readonly options: WebConversationToolServiceOptions) {
@@ -243,7 +241,6 @@ export class WebConversationToolService {
     const context = this.options.contextHelper.buildToolContext({
       abortController,
       config: {
-        grantedPermissions: this.permissionPolicy.resolveGrantedPermissions(),
         sessionId: normalizedSessionId,
         locale: 'zh-CN',
         selectedSkillIds: [],

@@ -48,6 +48,20 @@ export interface MemoryStoreOverview {
   itemCount: number
   /** 还没被整理 / 索引的待处理量；无此概念的后端为 0。 */
   pendingCount: number
+  /** 权威层自有的单调版本号；无版本概念的后端为 0。 */
+  version: number
+}
+
+/**
+ * 一次会话级排除的结果（govern 动词）。
+ *
+ * `supported: false` 是**正常返回**而不是异常：默认文件后端没有证据可用性状态机，界面据此
+ * 把入口藏掉。把「这个后端没这个能力」抛成错误，会让一个设计内的缺席看起来像一次失败。
+ */
+export interface MemorySessionExclusionSummary {
+  supported: boolean
+  /** 实际被撤出召回的记忆条数；不支持时为 0。 */
+  excludedCount: number
 }
 
 /** 一次派生索引重建的结果（对应包侧 `MemoryDerivedIndexRebuildResult`）。 */

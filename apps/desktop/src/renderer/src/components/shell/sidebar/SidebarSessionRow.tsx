@@ -1,6 +1,7 @@
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 import {
   ArchiveIcon,
+  BrainIcon,
   PencilSimpleIcon,
   PushPinSimpleIcon,
   PushPinSimpleSlashIcon,
@@ -15,6 +16,10 @@ import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 
 import { WorkspaceSpaceStatusIcon } from '@components/business/workspace'
 import { useLatest, useTimerScope } from '@hooks/generic'
+import {
+  useExcludeSessionFromMemory,
+  useMemorySessionExclusionSupport,
+} from '@hooks/settings/useMemorySessionExclusion'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 
 import {
@@ -61,6 +66,9 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   const { t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const titleAnimationTimers = useTimerScope('SidebarSessionRow.titleAnimation')
   const { session, state, actions } = control
+  const canExcludeFromMemory = useMemorySessionExclusionSupport()
+  const excludeSessionFromMemory = useExcludeSessionFromMemory()
+  const [excludingFromMemory, setExcludingFromMemory] = useState(false)
   const [terminatingBackgroundTasks, setTerminatingBackgroundTasks] = useState(false)
   const [marqueeActive, setMarqueeActive] = useState(false)
   const [runIndicatorFeatureActivatedAt] = useState(() =>
@@ -243,6 +251,45 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
     }
   }
 
+  /**
+   * 「不要记住这段对话」——`govern` 动词的**唯一用户入口**。
+   *
+   * 自动采集是全局开关，撤回粒度必须落在会话上：没有这个入口，用户说「刚才那段别记」时
+   * 只能整个关掉记忆，或者让 agent 逐条猜 id 去归档。
+   *
+   * 结果按真实条数分档说话：撤出 0 条不说「已撤出」（这段对话本来就没产生记忆），
+   * 后端不支持也如实说——静默成功会让用户以为记忆少了一段，其实一条没动。
+   */
+  const handleExcludeFromMemory = async (): Promise<void> => {
+    if (excludingFromMemory) return
+
+    setExcludingFromMemory(true)
+    try {
+      const summary = await excludeSessionFromMemory(session.memberSessionId)
+      messageLatest.current.open({
+        title: !summary.supported
+          ? tLatest.current('sidebar.excludeFromMemoryUnsupported')
+          : summary.excludedCount === 0
+            ? tLatest.current('sidebar.excludeFromMemoryEmpty')
+            : tLatest.current('sidebar.excludeFromMemorySuccess', {
+                count: summary.excludedCount,
+              }),
+        tone: summary.supported && summary.excludedCount > 0 ? 'success' : 'info',
+      })
+    } catch (error) {
+      const appError = AppError.from(error)
+      messageLatest.current.open({
+        title: tLatest.current('sidebar.excludeFromMemoryErrorTitle'),
+        description:
+          appError.message.trim() || tLatest.current('sidebar.excludeFromMemoryErrorFallback'),
+        tone: 'error',
+        showClose: true,
+      })
+    } finally {
+      setExcludingFromMemory(false)
+    }
+  }
+
   const handleArchiveWorkspace = async (): Promise<void> => {
     try {
       await actionsLatest.current.onArchiveWorkspace(session.memberSessionId)
@@ -421,6 +468,29 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
                 }}
               >
                 <PencilSimpleIcon className={styles.sessionActionIcon} />
+              </IconButton>
+            )}
+            {/* 后端没有 govern 就整个不出现：一个按下去必然报「不支持」的入口比没有更坏。 */}
+            {canExcludeFromMemory && (
+              <IconButton
+                label={
+                  excludingFromMemory
+                    ? t('sidebar.excludeFromMemoryPending')
+                    : t('sidebar.excludeFromMemory')
+                }
+                size="icon-sm"
+                className={styles.sessionAction}
+                disabled={isDeletingThisSession || excludingFromMemory}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  void handleExcludeFromMemory()
+                }}
+              >
+                {excludingFromMemory ? (
+                  <SpinnerGapIcon size={14} className={styles.spinIcon} />
+                ) : (
+                  <BrainIcon className={styles.sessionActionIcon} />
+                )}
               </IconButton>
             )}
             <IconButton

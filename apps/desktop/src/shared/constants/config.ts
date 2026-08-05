@@ -1,3 +1,8 @@
+import {
+  DefaultBrowserAutomationMode,
+  DefaultBrowserSearchEngine,
+} from '@velaros-ai/browser/core/contracts'
+
 import type {
   ChatConfig,
   DesktopBrowserConfig,
@@ -12,11 +17,15 @@ import {
   resolveDesktopProviderModel,
 } from '../model/DesktopModelCatalog'
 
-import { createDefaultTeamModelMatrix } from './team'
-
+/**
+ * 辅助任务表出厂值。
+ *
+ * `enabled` 只在可切换任务上存在（契约 `ToggleableAuxiliaryModelTaskIds`）。思考翻译出厂关闭
+ * ——它是"每条思考多花一次模型调用"的事后翻译，默认开会静默烧额度。
+ */
 function createDefaultAuxiliaryModelConfigs(): SystemConfig['auxiliaryModels'] {
   return {
-    thinkingTranslation: { provider: 'chat-config', model: '' },
+    thinkingTranslation: { provider: 'chat-config', model: '', enabled: false },
     gitCommitMessage: { provider: 'chat-config', model: '' },
     subAgentGuidanceRelay: { provider: 'chat-config', model: '' },
     sessionHandoffBrief: { provider: 'chat-config', model: '' },
@@ -39,11 +48,8 @@ export const DefaultChatConfig: ChatConfig = {
 
 export const DefaultSystemConfig: SystemConfig = {
   thinkingDepth: 'balanced',
-  reasoningLanguage: 'auto',
-  autoTranslateThinking: false,
   defaultEditor: 'velaros-light',
   sessionLedgerRead: 'verify',
-  teamModelMatrix: createDefaultTeamModelMatrix(),
   disabledToolNames: [],
   prompt: { segmentOverrides: [] },
   providerRuntimeConfigs: createDesktopDefaultProviderRuntimeConfigs(),
@@ -115,9 +121,10 @@ export const DefaultProjectConfig: DesktopProjectConfig = {
   git: { githubToken: '', privateKeyPath: '', sshKeyPath: '' },
 }
 
+/** 出厂值单源在浏览器包（`BrowserConfigDefaults`）；这里只做形状装配，不再写第二份字面量。 */
 export const DefaultBrowserConfig: DesktopBrowserConfig = {
-  searchEngine: 'google',
-  automationMode: 'webview',
+  searchEngine: DefaultBrowserSearchEngine,
+  automationMode: DefaultBrowserAutomationMode,
 }
 
 export const DefaultRendererPreferences: RendererPreferences = {

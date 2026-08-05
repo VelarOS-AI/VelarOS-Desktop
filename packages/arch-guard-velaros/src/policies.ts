@@ -27,7 +27,6 @@ const VelarosAppSharedImportAllowlist: ReadonlySet<string> = new Set([
   '@shared/constants/defaultEditor',
   '@shared/constants/defaultEditorIcons',
   '@shared/constants/storage',
-  '@shared/constants/team',
   '@shared/constants/toolRendering',
   '@shared/constants/windows',
   '@shared/constants/workspaceAgentSignals',

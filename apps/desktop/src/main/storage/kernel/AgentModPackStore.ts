@@ -39,6 +39,49 @@ import {
  * 签名是安全门：marketplace-signed 产物验签失败即拒装 / 隔离，给可读诊断，绝不静默降级。
  */
 
+// ─── 信任级宿主盖章（安全边界） ───────────────────────────────────────────────────
+
+/**
+ * 宿主盖章后的**磁盘**信任级：只有两档。
+ *
+ * `bundled-official` 的语义是「随包出厂」——一个只有宿主知道的事实，manifest 在定义上无权断言它。
+ * 而它恰恰是最高档：T3 原生模块（Blob URL 动态 import 任意 ES 模块进渲染进程）与 code-handler
+ * 命令都认这一档。放任自报的后果是信任梯子只焊了中间一级：marketplace-signed（弱一档）要验
+ * Ed25519，bundled-official（强一档）什么都不验——任何人给一个目录塞一行
+ * `"trust":"bundled-official"`，用户点一次「从目录安装」就拿到渲染进程任意代码执行，
+ * 且设置页连「未签名来源」的徽章都不会亮（自报即被当成已背书）。
+ *
+ * 因此：**从磁盘/市场读进来的 pack 一律只有「验签通过 = marketplace-signed」和「其余 = local-dev」两档**。
+ */
+type DesktopDiskModTrust = 'marketplace-signed' | 'local-dev'
+
+/** 宿主盖章：签名是唯一背书，没有签名就是 local-dev。见 {@link DesktopDiskModTrust}。 */
+function stampDiskModTrust(signatureVerified: boolean): DesktopDiskModTrust {
+  return signatureVerified ? 'marketplace-signed' : 'local-dev'
+}
+
+/**
+ * 自报信任级高于宿主盖章的那一档 —— 记诊断用。
+ *
+ * 只降级不拒载（形态宽容）：pack 本身可能完全正常，只是信任级写错/写高了；
+ * 但这件事必须留痕，不能静默改掉一个安全相关的字段。
+ */
+function isModTrustSelfClaimAboveStamp(claimed: unknown, stamped: string): boolean {
+  return isString(claimed) && claimed !== stamped && claimed !== 'local-dev'
+}
+
+/**
+ * 把宿主盖的章写回**整份信封**的 agent 节。
+ *
+ * 必须落到这里而不是只落到 store 的记录上：领域 Loader 的信任级取自它自己经
+ * {@link AgentModPackReader.readManifest} 读到的 manifest（`AgentModLoader` 读 `manifest.trust`），
+ * 而 T3 门与 code-handler 门用的正是 Loader 那一份。只改 store 记录 = 只改了徽章，门照旧开着。
+ */
+function stampDiskManifestTrust(raw: unknown, trust: DesktopDiskModTrust): unknown {
+  if (!isPlainObject(raw) || !isPlainObject(raw.agent)) return raw
+  return { ...raw, agent: { ...raw.agent, trust } }
+}
+
 // ─── safe path segment（id/version 来自 manifest，落盘前必须挡住路径穿越） ─────────
 const SafePathSegmentPattern = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/u
 function assertSafeSegment(value: string, what: string): string {
@@ -58,7 +101,11 @@ interface DesktopAgentModPackRecord extends AgentModPackDescriptorLike {
   readonly provides: readonly string[]
   /** pack 目录绝对路径（Loader 据此读 manifest）。 */
   readonly specifier: string
-  /** manifest 声明的信任级（`bundled-official`/`marketplace-signed`/`local-dev`）；缺省 `local-dev`。 */
+  /**
+   * **宿主盖章**的信任级，不是 manifest 自报值：随包 pack 恒 `bundled-official`，
+   * 磁盘/市场 pack 只有 `marketplace-signed`（验签通过）与 `local-dev` 两档。
+   * 见 {@link DesktopDiskModTrust}。
+   */
   readonly trust: string
   /** managed 安装可回滚到的前一版本；无则 undefined。 */
   readonly previousVersion?: string
@@ -152,8 +199,15 @@ function readManifestIdentity(raw: unknown, packDirectory: string): DesktopAgent
  * 而不是让市场产物携带 JS 入口。
  */
 function createDesktopAgentModPackReader(
-  bundledPacks: readonly DesktopBundledAgentModDefinition[] = []
+  bundledPacks: readonly DesktopBundledAgentModDefinition[] = [],
+  /**
+   * 磁盘 pack 的信任级解析端口（安装器所有）。缺省 = 一律 local-dev：
+   * 没接上验签能力的宿主不该有能力发放 marketplace-signed，fail-closed 而不是 fail-open。
+   */
+  resolveDiskTrust: (packDirectory: string) => Promise<DesktopDiskModTrust> = async () =>
+    'local-dev'
 ): AgentModPackReader {
+  const log = Log.tag('DesktopAgentModPackReader')
   const bundledBySpecifier = new Map(bundledPacks.map((pack) => [pack.specifier, pack]))
   return {
     readManifest: async ({ packDirectory, manifestFileName }) => {
@@ -173,8 +227,14 @@ function createDesktopAgentModPackReader(
           agent: bundled.manifest,
           ui: null,
         }
-      const raw = await readFile(join(packDirectory, manifestFileName), 'utf8')
-      return JSON.parse(raw)
+      const raw: unknown = JSON.parse(await readFile(join(packDirectory, manifestFileName), 'utf8'))
+      // 宿主盖章就在这一跳：Loader 之后只认它读到的这份 manifest，自报的 trust 到此为止。
+      const trust = await resolveDiskTrust(packDirectory)
+      const claimed = isPlainObject(raw) && isPlainObject(raw.agent) ? raw.agent.trust : undefined
+      if (isModTrustSelfClaimAboveStamp(claimed, trust)) {
+        log.warn('mods.pack_trust_demoted', { packDirectory, claimed, stamped: trust })
+      }
+      return stampDiskManifestTrust(raw, trust)
     },
     loadBindings: ({ packDirectory, manifest }) => {
       const bundled = bundledBySpecifier.get(packDirectory)
@@ -260,6 +320,31 @@ class DesktopAgentModPackStore {
     return this.quarantine
   }
 
+  /**
+   * 一个磁盘 pack 目录的**宿主盖章信任级**（{@link DesktopDiskModTrust}）：验签通过才是
+   * marketplace-signed，其余（含自封 `bundled-official`）一律 local-dev。
+   *
+   * 安装器是信任级的唯一 owner，所以这个判定住在这里、由 reader 注入消费——两条路径
+   * （store 记录的徽章 / Loader 的门）盖同一个章，不会分叉。
+   *
+   * 恒不抛：manifest 读不动 / 验不过一律回最低档（fail-closed）。
+   */
+  public async resolveDiskTrust(packDirectory: string): Promise<DesktopDiskModTrust> {
+    try {
+      const identity = readManifestIdentity(await this.readManifest(packDirectory), packDirectory)
+      if (identity.trust !== 'marketplace-signed') return 'local-dev'
+      const verdict = await this.verifyPackSignature(packDirectory, identity)
+      return stampDiskModTrust(verdict.ok)
+    } catch (error) {
+      // arch-guard:silent-catch-ok 读不动的目录不属本清单，降到最低档即可，诊断由 readPackRecord 出
+      this.log.debug('mods.pack_trust_unresolvable', {
+        packDirectory,
+        error: error instanceof Error ? error.message : String(error),
+      })
+      return 'local-dev'
+    }
+  }
+
   public async setEnabled(id: string, enabled: boolean): Promise<boolean> {
     const registry = await this.readRegistry()
     const explicitlyEnabled = new Set(registry.enabled ?? [])
@@ -295,7 +380,8 @@ class DesktopAgentModPackStore {
     }
     const raw = await this.readManifest(packDirectory)
     const identity = readManifestIdentity(raw, packDirectory)
-    await this.assertSignatureIfClaimed(packDirectory, identity)
+    const keyId = await this.assertSignatureIfClaimed(packDirectory, identity)
+    const trust = this.stampRecordTrust(identity, packDirectory, !!keyId)
     const registry = await this.readRegistry()
     const installedRoots = await this.listLegacyFlatDirectories(
       new Set(Object.keys(registry.installed ?? {}))
@@ -315,7 +401,7 @@ class DesktopAgentModPackStore {
       enabled: !disabled.has(identity.id),
       provides: [AgentModPackProvidesId],
       specifier: packDirectory,
-      trust: identity.trust ?? 'local-dev',
+      trust,
       ui: identity.ui,
     }
   }
@@ -337,6 +423,7 @@ class DesktopAgentModPackStore {
     const version = assertSafeSegment(identity.version ?? '0.0.0', 'mod 版本')
     // 签名门：marketplace-signed 未过验签一律拒装（不静默降级为 local-dev）。
     const keyId = await this.assertSignatureIfClaimed(source, identity)
+    const trust = this.stampRecordTrust(identity, source, !!keyId)
 
     const targetDir = this.managedVersionDir(id, version)
     await rm(targetDir, { recursive: true, force: true })
@@ -353,7 +440,7 @@ class DesktopAgentModPackStore {
     installed[id] = {
       activeVersion: version,
       ...(prior && prior.activeVersion !== version ? { previousVersion: prior.activeVersion } : {}),
-      trust: identity.trust ?? 'local-dev',
+      trust,
       ...(keyId ? { keyId } : {}),
       installedAt: new Date().toISOString(),
     }
@@ -368,7 +455,7 @@ class DesktopAgentModPackStore {
       enabled: !disabled.has(id),
       provides: [AgentModPackProvidesId],
       specifier: targetDir,
-      trust: identity.trust ?? 'local-dev',
+      trust,
       ...(installed[id].previousVersion ? { previousVersion: installed[id].previousVersion } : {}),
       ui: identity.ui,
     }
@@ -461,6 +548,7 @@ class DesktopAgentModPackStore {
     try {
       const identity = readManifestIdentity(await this.readManifest(packDirectory), packDirectory)
       // marketplace-signed 复验：安装后被篡改的产物在此隔离（不静默丢弃，记账供设置页读回）。
+      let signatureVerified = false
       if (identity.trust === 'marketplace-signed') {
         const verified = await this.verifyPackSignature(packDirectory, identity)
         if (!verified.ok) {
@@ -472,6 +560,7 @@ class DesktopAgentModPackStore {
           })
           return undefined
         }
+        signatureVerified = true
       }
       return {
         id: identity.id,
@@ -481,7 +570,7 @@ class DesktopAgentModPackStore {
         enabled: !disabled.has(identity.id),
         provides: [AgentModPackProvidesId],
         specifier: packDirectory,
-        trust: identity.trust ?? 'local-dev',
+        trust: this.stampRecordTrust(identity, packDirectory, signatureVerified),
         ...(previousVersion ? { previousVersion } : {}),
         ui: identity.ui,
       }
@@ -493,6 +582,24 @@ class DesktopAgentModPackStore {
       })
       return undefined
     }
+  }
+
+  /** 给一条磁盘 pack 记录盖章，并把「自封了更高档」这件事记成 warn（降级不拒载）。 */
+  private stampRecordTrust(
+    identity: DesktopAgentModPackManifest,
+    packDirectory: string,
+    signatureVerified: boolean
+  ): DesktopDiskModTrust {
+    const trust = stampDiskModTrust(signatureVerified)
+    if (isModTrustSelfClaimAboveStamp(identity.trust, trust)) {
+      this.log.warn('mods.pack_trust_demoted', {
+        packDirectory,
+        modId: identity.id,
+        claimed: identity.trust,
+        stamped: trust,
+      })
+    }
+    return trust
   }
 
   private async readManifest(packDirectory: string): Promise<unknown> {

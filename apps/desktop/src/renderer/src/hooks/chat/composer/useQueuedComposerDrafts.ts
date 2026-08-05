@@ -20,6 +20,7 @@ export interface QueuedComposerDraft extends ChatInputQueuedDraft {
   thinkingDepth: ReasoningLevel
   promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
+  planMode: boolean
   selectedSkillIds: string[]
   virtualPasteReferences: ChatVirtualPasteReference[]
   agentSurfaceId: Nullable<AgentSurfaceId>
@@ -35,6 +36,7 @@ interface EnqueueQueuedComposerDraftInput {
   thinkingDepth: ReasoningLevel
   promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
+  planMode: boolean
   selectedSkillIds: readonly string[]
   virtualPasteReferences: readonly ChatVirtualPasteReference[]
   agentSurfaceId: Nullable<AgentSurfaceId>

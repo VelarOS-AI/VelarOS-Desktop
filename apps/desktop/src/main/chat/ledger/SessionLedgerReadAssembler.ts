@@ -1,13 +1,14 @@
 // 域：WS2 阶段 C 会话账本**读路径装配器**（主进程读时保险）。会话加载路径新增 ledger-first 对照：
-//     **读账本 → 重建投影 → 与现存快照逐字节对比 → 一致则按开关决定权威**；任何 drift / 异常 **自动
+//     **读账本 → 重建投影 → 与现存快照逐字节对比**；任何 drift / 异常 **自动
 //     无感回落现存快照**（旧权威）+ Log.error + drift 计数落遥测。数据完整性唯一不可妥协，回落是自动的。
 //
 // 铁律（宪章 §14 WS2「影子双跑 diff 一致才切写」的读侧对照物 + 任务门）：
 //   - **只读账本，绝不建档**：用 `readLedgerFile`（纯读，缺文件返回空）判读，**不经 SessionStore.openOrCreate**
 //     以免读路径副作用式创建账本；缺席账本 → 直接快照路径（**不算 drift**）。
 //   - **恒不抛**：任何异常内部 catch 成 `error-fallback` 决策，绝不影响生产读路径（观察者纪律）。
-//   - **默认 verify**：读账本对比但恒 serve 快照只记账；authoritative 一致才把账本声明为权威。渲染层负载
-//     切换属后续工作（本阶段 renderer 一行不动），此档只驱动装配器决策与遥测。
+//   - **权威恒是快照**：开关只有 off/verify 两档（`authoritative` 档已删，2026-08-06——一致时只把
+//     decision 标成 `served-ledger` 而不改变实际 serve 的负载，是个改了也没行为的空头档）；verify
+//     读账本对比但恒 serve 快照，只记一致遥测。
 //   - **对比对 engine 分配字段免疫**：账本 entry 带真实 UUID / 追加时刻，直投 draft 无这些；比较时把账本
 //     非压缩 entry **剥去 id/parentId/createdAt 还原成 draft** 再与快照直投 draft 逐字节比，压缩 entry 是
 //     账本对快照的**超集增补**（快照无压缩来源），不参与对比、不算 drift。
@@ -53,10 +54,8 @@ export type SessionLedgerReadDecision =
   | 'disabled'
   /** 会话仍在执行：快照含演化中的消息，本次不读账本，等终态保存后再对照。 */
   | 'deferred-active'
-  /** verify 且一致：serve 现存快照（权威留快照），只记一致遥测。 */
+  /** 一致：serve 现存快照（权威恒是快照），只记一致遥测。 */
   | 'served-snapshot'
-  /** authoritative 且一致：本次读把账本声明为权威源（渲染负载切换属后续工作）。 */
-  | 'served-ledger'
   /** 缺席账本（老会话镜像未覆盖）：直接快照路径，**不算 drift**。 */
   | 'no-ledger'
   /** 检出 drift：自动回落现存快照 + Log.error + drift 计数。 */
@@ -67,7 +66,7 @@ export type SessionLedgerReadDecision =
 /** drift 分类（none = 一致 / 缺席 / off；其余为真 drift 桶）。 */
 export type SessionLedgerReadDrift = 'none' | 'entry-count' | 'content' | 'error'
 
-/** 一次读对照结果：决策 + drift 分类 + 账本权威 entry（authoritative 消费者用，本阶段仅遥测/harness 断言）。 */
+/** 一次读对照结果：决策 + drift 分类 + 账本 entry（本阶段仅遥测/harness 断言）。 */
 export interface SessionLedgerReadOutcome {
   sessionId: string
   mode: SessionLedgerReadMode
@@ -75,9 +74,7 @@ export interface SessionLedgerReadOutcome {
   drift: SessionLedgerReadDrift
   /** 账本文件是否存在（缺席 → 快照路径，非 drift）。 */
   ledgerPresent: boolean
-  /** 本次读账本是否为权威源（= authoritative 档且逐字节一致）。 */
-  authoritative: boolean
-  /** 账本全量 entry（含压缩，追加序）；authoritative 权威源，供后续 kernel 读消费者接管，本阶段仅记账。 */
+  /** 账本全量 entry（含压缩，追加序）；供后续 kernel 读消费者接管，本阶段仅记账。 */
   ledgerEntries: SessionEntry[]
   /** 读取时检出半截尾行（尾行截断 ≠ content drift，P1-6）：如实记录供遥测区分，不影响 decision/drift。 */
   ledgerTruncatedTail: boolean
@@ -106,7 +103,6 @@ const DECISIONS: readonly SessionLedgerReadDecision[] = [
   'disabled',
   'deferred-active',
   'served-snapshot',
-  'served-ledger',
   'no-ledger',
   'drift-fallback',
   'error-fallback',
@@ -168,11 +164,11 @@ export class SessionLedgerReadAssembler {
   ): Promise<SessionLedgerReadOutcome> {
     const mode = this.resolveMode()
     if (mode === 'off')
-      return this.record(base(sessionId, mode, 'disabled', 'none', false, false, [], false, null))
+      return this.record(base(sessionId, mode, 'disabled', 'none', false, [], false, null))
     if (!isNonBlankString(sessionId) || !snapshot)
-      return this.record(base(sessionId, mode, 'no-ledger', 'none', false, false, [], false, null))
+      return this.record(base(sessionId, mode, 'no-ledger', 'none', false, [], false, null))
     if (options.executionBusy === true) return this.record(
-        base(sessionId, mode, 'deferred-active', 'none', false, false, [], false, null)
+        base(sessionId, mode, 'deferred-active', 'none', false, [], false, null)
       )
 
     try {
@@ -182,7 +178,7 @@ export class SessionLedgerReadAssembler {
       if (!ledger.present) {
         // 缺席账本（镜像只覆盖新写入）→ 直接快照路径，不算 drift。
         return this.record(
-          base(sessionId, mode, 'no-ledger', 'none', false, false, [], false, null)
+          base(sessionId, mode, 'no-ledger', 'none', false, [], false, null)
         )
       }
 
@@ -192,15 +188,12 @@ export class SessionLedgerReadAssembler {
       if (comparison.drift !== 'none')
         return this.recordDrift(sessionId, mode, entries, truncatedTail, comparison)
 
-      // 逐字节一致：verify 记账仍 serve 快照；authoritative 才把账本声明为权威源。尾行截断如实记录但不算 drift。
-      const decision: SessionLedgerReadDecision =
-        mode === 'authoritative' ? 'served-ledger' : 'served-snapshot'
-      const authoritative = mode === 'authoritative'
+      // 逐字节一致：权威恒是快照，此次读只记一致遥测。尾行截断如实记录但不算 drift。
       if (truncatedTail) {
         this.log.error('session ledger read saw truncated tail (not content drift)', { sessionId })
       }
       return this.record(
-        base(sessionId, mode, decision, 'none', true, authoritative, entries, truncatedTail, null)
+        base(sessionId, mode, 'served-snapshot', 'none', true, entries, truncatedTail, null)
       )
     } catch (error) {
       const detail = AppError.from(error).message
@@ -209,7 +202,7 @@ export class SessionLedgerReadAssembler {
         detail,
       })
       return this.record(
-        base(sessionId, mode, 'error-fallback', 'error', true, false, [], false, detail)
+        base(sessionId, mode, 'error-fallback', 'error', true, [], false, detail)
       )
     }
   }
@@ -248,7 +241,6 @@ export class SessionLedgerReadAssembler {
         'drift-fallback',
         comparison.drift,
         true,
-        false,
         ledgerEntries,
         truncatedTail,
         comparison.detail
@@ -351,7 +343,6 @@ function base(
   decision: SessionLedgerReadDecision,
   drift: SessionLedgerReadDrift,
   ledgerPresent: boolean,
-  authoritative: boolean,
   ledgerEntries: SessionEntry[],
   ledgerTruncatedTail: boolean,
   detail: Nullable<string>
@@ -362,7 +353,6 @@ function base(
     decision,
     drift,
     ledgerPresent,
-    authoritative,
     ledgerEntries,
     ledgerTruncatedTail,
     detail,

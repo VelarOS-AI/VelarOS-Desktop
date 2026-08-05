@@ -239,25 +239,6 @@ type EngineComposerRuntimeDomainInitialValue = Extract<
   { kind: 'engine-default' }
 >
 
-/**
- * 这一格**在什么条件下失效**（引擎本轮压根不读它）。
- *
- * 判决（第四轮 ④）：claude 的 `permissionMode` 一格同时承载目标模式与审批档，两者不可能同时
- * 成立——`resolvePermissionMode` 在 `goalMode` 为真时直接回 `'plan'`，审批档的 `dontAsk` 永远
- * 到不了 SDK，而界面仍显示该档为选中项。codex 那边目标模式只把沙箱降到 `readOnly`，
- * `approvalPolicy` 照常传，所以同一个标签在两家的行为**相反**。
- *
- * 不许留下「界面显示选中、实际零效果」这个状态，也不许在 renderer 里写 `if (engineId === …)`：
- * 互斥关系是**引擎自己的事实**，因此由引擎声明，renderer 机械渲染成禁用 + 说明。
- */
-export type EngineComposerControlInactiveCondition = 'goal-mode'
-
-interface EngineComposerControlInactiveDeclaration {
-  when: EngineComposerControlInactiveCondition
-  /** 为什么此刻失效（引擎自己的话，renderer 只渲染，不自己编一份）。 */
-  reason: EngineLocalizedText
-}
-
 interface EngineComposerControlBase {
   id: EngineComposerControlId
   /** 控件标题（引擎自己的产品词汇，与 Velar 的运行档/思考深度不是一回事）。 */
@@ -322,13 +303,6 @@ export interface EngineComposerChoiceControl extends EngineComposerControlBase {
   /** 初始态（必填，见 {@link EngineComposerControlInitialValue} 的判决）。 */
   initial: EngineComposerControlInitialValue
   /**
-   * 这一格什么时候失效（必填，`null` = 一直有效）。
-   *
-   * 必填而不给默认值，与 {@link modelScoped} 同一个理由：新增闭集控件必须当场表态。
-   * 缺省成「一直有效」会让下一个「界面显示选中、引擎不读」的格子再一次静默通过。
-   */
-  inactiveWhen: Nullable<EngineComposerControlInactiveDeclaration>
-  /**
    * 这一格**是否逐模型**（必填，不给默认值：新增闭集控件必须当场表态）。
    *
    * 为真时它的可用性取决于所选模型（如 codex 的 personality：`model/list` 逐模型给
@@ -348,12 +322,15 @@ export type EngineComposerControlDeclaration =
 /**
  * 目标模式在该引擎的**原生**落法。
  *
- * 两家机制完全不同，所以这里存机制标签而不是布尔：
- *  - `permission-mode-plan`：Claude Code 原生 `permissionMode: 'plan'`（只读规划档）；
+ * 存机制标签而不是布尔：每家的原生落法不同，方言按标签分派。
  *  - `thread-goal`：Codex 原生 `thread/goal/set`（带 objective 的线程级目标）。
  * `null` = 该引擎没有原生对应物，目标模式在它的会话里整格隐藏（不给一个按了没反应的开关）。
+ *
+ * 曾有一档 `permission-mode-plan`（Claude Code 的 `permissionMode:'plan'`，2026-08-06 删）：
+ * 那是**只读规划**，不是目标模式——同一个开关在本机引擎上照常动手、在它上面一个字节都写不了。
+ * 拆轴后 claude 侧声明 `composer.goalMode: null`，这一档随之没有任何生产者。
  */
-export type EngineGoalModeMechanism = 'permission-mode-plan' | 'thread-goal'
+export type EngineGoalModeMechanism = 'thread-goal'
 
 export interface EngineGoalModeDeclaration {
   mechanism: EngineGoalModeMechanism
@@ -361,9 +338,9 @@ export interface EngineGoalModeDeclaration {
    * 开关在输入区显示的名字与说明。**这两格必须描述引擎真跑的那件事**。
    *
    * 判决（第三轮终验最重的一条）：这两格声明了却在 renderer 一处都没渲染，输入区照旧显示 Velar
-   * 的「目标模式：模型会持续推进，直到目标完成」——而两个引擎本轮拿到的都是「只读」
-   * （claude `permissionMode:'plan'` / codex 本轮 `sandboxPolicy: readOnly`）。语义正好相反的
-   * 两句话，用户只看得到错的那句。文案单源现在在这里，renderer 只负责取当前 locale 那一格。
+   * 自己那句「目标模式：模型会持续推进，直到目标完成」，而引擎本轮跑的是另一件事。文案单源在
+   * 这里，renderer 只负责取当前 locale 那一格。**别再把「只读」写进这两格**：只读是沙箱轴的事，
+   * 与目标模式已拆开（2026-08-06）。
    */
   label: EngineLocalizedText
   hint: EngineLocalizedText
@@ -595,12 +572,12 @@ export interface EngineTurnOverrides {
    */
   approvalProfile?: EngineSandboxProfileId
   /**
-   * 目标/方案模式开着。
+   * 目标模式开着。
    *
    * 中立布尔而不是机制名：机制怎么落由方言按自己的 `composer.goalMode.mechanism` 决定。
    */
   goalMode?: boolean
-  /** 目标模式的目标正文（`thread-goal` 机制用它当 objective；plan 档用它当自定义工作流正文）。 */
+  /** 目标模式的目标正文（`thread-goal` 机制用它当 objective）。 */
   goalObjective?: string
 }
 

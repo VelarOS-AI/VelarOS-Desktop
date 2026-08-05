@@ -6,8 +6,6 @@ import {
   filterDesktopPromptFeaturesForScope,
 } from '@shared/capabilities/DesktopPromptFeatures'
 
-export const DesktopRuntimeClosablePromptFeatures: readonly ChatPromptFeatureId[] = ['proposal']
-
 export function hasDesktopHtmlArtifactPromptFeature(
   features: readonly ChatPromptFeatureId[] = []
 ): boolean {

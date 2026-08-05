@@ -42,7 +42,7 @@ type ActionCardReadMeInput = z.infer<typeof actionCardReadMeSchema>
 const actionCardReadMe = defineVelaTool<ActionCardReadMeInput>({
   name: 'interaction:read_me',
   role: 'inspect',
-  category: 'general',
+  category: 'interaction',
   summary: '读取 interaction:show_action_cards 的完整用法（字段/表单/形态）。',
   suitable: ['首次展示复杂卡或自定义表单前加载。'],
   forbidden: ['不要告诉用户这个准备步骤。'],
@@ -58,7 +58,7 @@ const actionCardReadMe = defineVelaTool<ActionCardReadMeInput>({
 const showUserActionCards = defineVelaTool<ShowUserActionCardsInput>({
   name: 'interaction:show_action_cards',
   role: 'control',
-  category: 'general',
+  category: 'interaction',
   summary: '展示用户动作卡片：确认、开启插件、收集表单输入或展示可选操作。',
   suitable: ['请求确认、开启插件、收集输入或展示可选操作。'],
   forbidden: ['无决策价值不调用；纯选项拍板用 interaction:ask_user。'],
@@ -334,7 +334,7 @@ function buildAskUserCards(input: AskUserInput): ShowUserActionCardsInput {
 const askUser = defineVelaTool<AskUserInput>({
   name: 'interaction:ask_user',
   role: 'control',
-  category: 'general',
+  category: 'interaction',
   summary: '在真正的决策分叉处，给用户几道带选项的问题让其拍板（提问卡）。',
   suitable: [
     '出现 ≥2 个都成立的方案、关键需求不明、破坏性/不可逆取舍时，把选项摆出来让用户选，而不是正文里埋选项或瞎猜。',

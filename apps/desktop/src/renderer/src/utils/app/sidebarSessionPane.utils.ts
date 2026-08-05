@@ -1,6 +1,4 @@
-import { toNullable } from '@velaros-ai/core'
-
-import type { ChatSession } from '@hooks/chat'
+import type { ChatSessionListItem } from '@hooks/chat'
 import {
   isPageVisible,
   type PageDefinition,
@@ -8,7 +6,7 @@ import {
   type PageSessionKind,
 } from '@/config/pages.config'
 
-type SidebarPaneSession = Pick<ChatSession, 'kind'>
+type SidebarPaneSession = Pick<ChatSessionListItem, 'kind'>
 
 export interface SidebarSessionPaneState<TSession extends SidebarPaneSession> {
   visible: boolean
@@ -18,10 +16,6 @@ export interface SidebarSessionPaneState<TSession extends SidebarPaneSession> {
 
 export interface SidebarSessionFolderGroupVisibilityCandidate {
   kind: string
-  surfaceScope?: LooseOptional<{
-    surface?: LooseOptional<string>
-    projectRoot?: LooseOptional<string>
-  }>
   folderTitle?: LooseOptional<string>
   members: readonly SidebarSessionFolderGroupVisibilityMemberCandidate[]
 }
@@ -46,7 +40,7 @@ function getPathBasename(path: string): string {
 function isInvalidUnscopedProjectFolderGroup(
   group: SidebarSessionFolderGroupVisibilityCandidate
 ): boolean {
-  if (group.kind !== 'chat' || toNullable(group.surfaceScope)) return false
+  if (group.kind !== 'chat') return false
   if (group.members.length !== 1) return false
 
   const member = group.members[0]
@@ -61,8 +55,6 @@ function isInvalidUnscopedProjectFolderGroup(
 export function isSidebarSessionFolderGroupVisibleInGlobalPane(
   group: SidebarSessionFolderGroupVisibilityCandidate
 ): boolean {
-  if (toNullable(group.surfaceScope)) return false
-
   return !isInvalidUnscopedProjectFolderGroup(group)
 }
 

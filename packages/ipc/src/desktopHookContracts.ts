@@ -1,6 +1,6 @@
 /** Desktop Hook 产品契约。 */
 
-import type { ChatPromptFeatureId } from '@velaros-ai/agent/protocol'
+import type { ChatPromptFeatureId, ExecutionModeId } from '@velaros-ai/agent/protocol'
 import type { RunProfileSelectionId } from '@velaros-ai/agent/protocol'
 import type { ChatProviderId, ReasoningLevel } from '@velaros-ai/model/contracts'
 
@@ -102,9 +102,16 @@ export interface VelarHookSendTaskConfig {
   provider?: ChatProviderId
   /** 指定模型（不指定用上下文已选模型）。 */
   model?: string
-  /** 提示词特性开关；省略时回落会话上次生效值（方案批准等宿主关停后回落值同步清空，不会复活已退出的模式）。 */
+  /** 能力开关（**只含能力**）；省略时回落会话上次生效值。 */
   promptFeatures?: ChatPromptFeatureId[]
-  /** 目标导向模式。 */
+  /**
+   * 执行模式轴（目标 / 计划）；省略时回落会话上次生效值。
+   *
+   * 与 `promptFeatures` 分开是 2026-08-06 拆轴的产物：两者的「省略即回落」语义相同，但
+   * 挤在一根轴上时，任何一处只想改能力的调用都会连模式一起覆盖（proposal 模式漏传 footgun）。
+   */
+  executionModes?: ExecutionModeId[]
+  /** @deprecated 已并入 `executionModes`；旧脚本入口保留。 */
   goalMode?: boolean
   /** 选中技能 id（等价 composer / 选择）；配合 $ARGUMENTS：消息文本即调用参数。 */
   selectedSkillIds?: string[]
@@ -331,10 +338,6 @@ export interface VelarHookListSessionsCommand {
   source?: string
   sessionId?: string
   metadata?: Record<string, unknown>
-  /** 只列普通聊天或 Workbench 私有会话；省略则列全部。 */
-  surface?: 'chat' | 'workbench'
-  /** Workbench 项目根精确过滤；通常与 surface=workbench 一起使用。 */
-  projectRoot?: string
 }
 
 /**
@@ -376,8 +379,6 @@ export interface VelarHookSessionMemberSummary {
 
 export interface VelarHookSessionFolderSummary {
   folderId: string
-  surface: 'chat' | 'workbench'
-  projectRoot: Nullable<string>
   title: Nullable<string>
   activeMemberSessionId: string
   updatedAt: number

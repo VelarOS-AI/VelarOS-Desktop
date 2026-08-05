@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
-import type { ToolOverview } from '@velaros-ai/agent/protocol'
 import { Result } from '@velaros-ai/core/result'
 
-import type { AppResourcePluginCatalog } from '@velaros/ipc'
+import type { AppResourcePluginCatalog, DesktopToolOverview } from '@velaros/ipc'
 
 import type { ToolCatalogCategory } from '@components/business/tool'
 import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
@@ -25,7 +24,7 @@ export function useToolSettings(): UseToolSettingsReturn {
   const { locale, t } = useI18n()
   const { tools } = useAppConfig()
   const { isEnabled: isToolEnabled, setEnabled: setToolEnabled } = tools
-  const [overview, setOverview] = useState<Nullable<ToolOverview>>(null)
+  const [overview, setOverview] = useState<Nullable<DesktopToolOverview>>(null)
   const [hiddenToolNames, setHiddenToolNames] = useState<ReadonlySet<string>>(
     () => new Set(AllAppResourceToolNames)
   )

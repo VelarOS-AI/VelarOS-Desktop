@@ -443,8 +443,15 @@ export function useSystemSettings(): UseSystemSettingsReturn {
     }
   )
 
+  // 三档必须齐：`ask-every-time` 运行时真支持（ToolContext 那条 case），旧版「谨慎权限模式」
+  // 的配置迁移还会把用户直接放进这一档。选项少一格的表现是设置页那一格空白（Select 的 value
+  // 不在 options 里）、点开只有两个选项、选任何一个都永久离开当前档且回不去。
   const permissionConfirmationModeOptions: PermissionConfirmationModeOption[] = [
     { value: 'standard-open', label: t('settings.permissionConfirmationModeStandardOpenLabel') },
+    {
+      value: 'ask-every-time',
+      label: t('settings.permissionConfirmationModeAskEveryTimeLabel'),
+    },
     {
       value: 'never-ask',
       label: t('settings.permissionConfirmationModeNeverAskLabel'),

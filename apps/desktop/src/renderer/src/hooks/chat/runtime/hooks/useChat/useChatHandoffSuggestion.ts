@@ -5,7 +5,7 @@
  *  1. 布防看门 effect：只在会话空闲（run 结束）时读 main 进程治理器推来的转交信号
  *     （流事件 `governance.handoffArmed`），满足则布防一张渲染层自有的 UserActionCard 到
  *     stickyDockItems（不进消息流、不触发模型）。判据不在这里算——渲染层只决定布防节奏。
- *  2. 解析事件监听：卡片经 HandoffSuggestionResolveEventName 回传批准/拒绝——
+ *  2. 解析端口：卡片经 `handoffSuggestionResolvePort`（typed kind + onResolve 正路）回传批准/拒绝——
  *     - 批准：辅助模型生成续跑简报 → 最佳努力写记忆 → 在同空间新建 folder+成员会话 →
  *       写转交种子（autorun）→ 旧会话标记 handed-off；
  *     - 拒绝：置 snoozed，冷却后（再累积若干代压缩且仍降级）才重弹。
@@ -34,17 +34,19 @@ import {
 } from '@hooks/chat/runtime/models/chatStore'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import { getActiveSession } from '@hooks/chat/state/session/chatSessionState'
-import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
+import { useLatest, useMemoizedFn } from '@hooks/generic'
 import { translateMessage } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
 import {
   buildHandoffTranscript,
   HandoffSuggestionCardIdPrefix,
-  type HandoffSuggestionResolveEventDetail,
-  HandoffSuggestionResolveEventName,
   shouldArmHandoffSuggestion,
 } from './handoffSuggestion.pure'
+import {
+  handoffSuggestionResolvePort,
+  type HandoffSuggestionResolveRequest,
+} from './handoffSuggestionResolvePort'
 import { writeSessionHandoffSeed } from './sessionHandoffStore'
 
 const log = Log.tag('use-chat-handoff-suggestion')
@@ -127,12 +129,10 @@ export function forceArmHandoffSuggestionForSession(sessionId: string, locale: A
         armedCardId: cardId,
         updatedAt: Date.now(),
       },
-      // 去掉可能残留的旧转交卡，避免堆叠。
+      // 去掉可能残留的旧转交卡，避免堆叠。身份读 kind，不嗅 id 前缀。
       stickyDockItems: [
-        ...current.runtime.stickyDockItems.filter(
-          (item) => !item.id.startsWith(HandoffSuggestionCardIdPrefix)
-        ),
-        { kind: 'user-action-card', id: cardId, createdAt: card.createdAt, card },
+        ...current.runtime.stickyDockItems.filter((item) => item.kind !== 'handoff-suggestion'),
+        { kind: 'handoff-suggestion', id: cardId, createdAt: card.createdAt, card },
       ],
     },
   }))
@@ -213,7 +213,7 @@ export function useChatHandoffSuggestion({
             },
             stickyDockItems: [
               ...current.runtime.stickyDockItems,
-              { kind: 'user-action-card', id: cardId, createdAt: card.createdAt, card },
+              { kind: 'handoff-suggestion', id: cardId, createdAt: card.createdAt, card },
             ],
           },
         }
@@ -284,7 +284,7 @@ export function useChatHandoffSuggestion({
 
     const brief = await generateHandoffBrief(source)
     const actions = sessionActionsRef.current
-    const folderId = actions.startNewFolder(source.kind)
+    const folderId = actions.startNewFolder()
     const projectRef =
       isRootBoundSpace(source.space) ? toNullable(source.rootPath?.trim()) : null
     const created = await actions.addWorkspaceToFolder(folderId, source.space, {
@@ -317,24 +317,23 @@ export function useChatHandoffSuggestion({
           updatedAt: Date.now(),
         },
         stickyDockItems: current.runtime.stickyDockItems.filter(
-          (item) => !item.id.startsWith(HandoffSuggestionCardIdPrefix)
+          (item) => item.kind !== 'handoff-suggestion'
         ),
       },
     }))
   })
 
-  const handleResolveEvent = useMemoizedFn((event: Event): void => {
-    const detail = (event as CustomEvent<HandoffSuggestionResolveEventDetail>).detail
-    if (!detail || !isNonBlankString(detail.sessionId) || !isNonBlankString(detail.cardId)) return
+  const handleResolve = useMemoizedFn((request: HandoffSuggestionResolveRequest): void => {
+    if (!isNonBlankString(request.sessionId) || !isNonBlankString(request.cardId)) return
 
-    if (!detail.approved) {
-      snoozeHandoffSuggestion(detail.sessionId, detail.cardId)
+    if (!request.approved) {
+      snoozeHandoffSuggestion(request.sessionId, request.cardId)
       return
     }
 
-    removeHandoffStickyItem(detail.sessionId, detail.cardId)
-    void approveHandoff(detail.sessionId)
+    removeHandoffStickyItem(request.sessionId, request.cardId)
+    void approveHandoff(request.sessionId)
   })
 
-  useEventListener(HandoffSuggestionResolveEventName, handleResolveEvent)
+  useEffect(() => handoffSuggestionResolvePort.register(handleResolve), [handleResolve])
 }

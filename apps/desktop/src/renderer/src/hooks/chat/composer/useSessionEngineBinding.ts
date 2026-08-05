@@ -13,12 +13,15 @@
  * 不上的控件，用户打完字才撞墙。
  *
  * 所以两格并列，调用方按自己要回答的问题各取所需：
- *  - Velar 专属控件要不要让位、舞台归不归引擎 → 看**绑定**；
- *  - 引擎能力要不要问、输入区能不能发 → 还要看**门**。
+ *  - Velar 专属控件要不要让位、舞台归不归引擎 → 看**绑定**（本文件）；
+ *  - 引擎能力要不要问、输入区能不能发 → 还要看**门**，出口是
+ *    `useSpaceRuntimeAvailability(session.space)`（声明源 = descriptor.runtimeGate）。
+ *
+ * 门此前在这里另开过一个 `useAgentEnginesEnabled`，自称「唯一读法」而实际只覆盖两个调用点、
+ * 另外四处照旧内联同一个配置键——已删除。门只有一套判定，就是空间注册表那一套。
  */
 import { toNullable } from '@velaros-ai/core'
 
-import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatStore } from '@hooks/chat/runtime/models/chatStore'
 import type { ChatFolderExecutionBinding } from '@hooks/chat/runtime/models/chatTypes'
 
@@ -29,16 +32,4 @@ export function useSessionEngineBinding(sessionId: string): Nullable<ChatFolderE
         ?.executionBinding
     )
   )
-}
-
-/**
- * 引擎启用门（设置→系统→外部智能体引擎）的**唯一读法**。
- *
- * 门关着时主进程让所有引擎通道抛「未启用」、协调器直接拒发，所以问能力声明这一跳也不必发出去。
- * 聊天各面此前各自内联 `advancedRuntime.config.agentEnginesEnabled`，收进这里是为了让「门」
- * 和「绑定」在同一处被看见——两者的差别正是上一版栽的地方。
- */
-export function useAgentEnginesEnabled(): boolean {
-  const { advancedRuntime } = useAppConfig()
-  return advancedRuntime.config.agentEnginesEnabled
 }

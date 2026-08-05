@@ -20,13 +20,12 @@ import {
   isRootBoundSpace,
   isSiteBoundSpace,
   isUnboundSpace,
-  listGatedWorkspaceSpacesByToolScope,
 } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
-import { useAppConfig,useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
+import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
+import { useEnabledGatedWorkspaceSpaces } from '@hooks/workspace/useSpaceRuntimeGates'
 import { useWorkspaceSessionControlViewModel } from '@hooks/workspace/useWorkspaceSessionControlViewModel'
 import { OnboardingCloseWorkspaceDockMenusEventName } from '@utils/onboarding/onboardingInteractionEvents'
-import { GameWorkspaceSpace, isGameModActive } from '@/features/game/gameModActivation'
 import {
   buildChatSpaceDockContributions,
   getShellContributionSpaceIconId,
@@ -86,16 +85,11 @@ export function ChatSpaceSwitcher({
   const [menuOpen, setMenuOpen] = useState(false)
   const [openDockMenuSpace, setOpenDockMenuSpace] = useState<Nullable<WorkspaceSpaceKind>>(null)
   const { debugFeaturesEnabled } = useRendererPreferences()
-  const { advancedRuntime } = useAppConfig()
   const shellIntentPorts = useShellIntentPorts()
   const modShellOverview = useShellModOverview()
-  const gameModActive = isGameModActive(modShellOverview)
-  const enabledGatedSpaces = [
-    ...(gameModActive ? [GameWorkspaceSpace] : []),
-    ...(advancedRuntime.config.agentEnginesEnabled
-      ? listGatedWorkspaceSpacesByToolScope('engine')
-      : []),
-  ]
+  // 门控空间的可见性一律走注册表 + 运行门探针：切换器不再认识 game / engine，也不再各自
+  // 内联读一次「外部引擎」开关。新增 gated 空间只要在注册表写清 runtimeGate，这里自动罩住。
+  const enabledGatedSpaces = useEnabledGatedWorkspaceSpaces()
 
   useEffect(() => {
     const closeWorkspaceMenus = (): void => {
@@ -230,13 +224,11 @@ export function ChatSpaceSwitcher({
         onCloseBrowserStartPage?.()
         onAddWorkspace?.(WorkspaceSpaceKind.Project)
         return
+      // 门控空间的「添加」一律用动作自带的 space（动作是按注册表生成的），不回查任何常量。
       case 'add-game':
-        onCloseBrowserStartPage?.()
-        onAddWorkspace?.(GameWorkspaceSpace)
-        return
       case 'add-engine':
         onCloseBrowserStartPage?.()
-        onAddWorkspace?.(WorkspaceSpaceKind.Engine)
+        onAddWorkspace?.(action.space)
         return
     }
   }

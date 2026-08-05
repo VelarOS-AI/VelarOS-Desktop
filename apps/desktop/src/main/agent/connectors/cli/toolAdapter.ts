@@ -82,7 +82,7 @@ export function createCliConnectorTool(
   return defineVelaTool<CliToolInput>({
     name: definition.toolName,
     role: 'execute',
-    category: 'general',
+    category: 'system-execution',
     summary: definition.description ?? `通过 argv 调用 ${definition.name}。`,
     suitable: [`需要用 ${definition.name}（${definition.executable}）完成对应第三方能力。`],
     forbidden: ['不要把可执行文件名放进 args；不要用 shell 拼接，参数以数组逐项传入。'],

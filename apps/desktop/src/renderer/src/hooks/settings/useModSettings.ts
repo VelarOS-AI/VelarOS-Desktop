@@ -19,6 +19,13 @@ export interface ModSettingsViewModel {
   uninstall: (id: string, clearData: boolean) => void
   /** 回滚到前一版本（版本化寻址保留的版本目录切回活跃）。 */
   rollback: (id: string) => void
+  /**
+   * 撤销该 mod 的一位 Ring 0 权限。
+   *
+   * 只有撤销、没有授予：授予只在主进程 broker 的原生授权模态里发生（用户当场看着文案点同意）。
+   * 渲染层多一个「授予」按钮就等于多一条绕过 Ring 0 的授权面。
+   */
+  revokePermission: (modId: string, permission: string) => void
 }
 
 /**
@@ -127,6 +134,21 @@ export function useModSettings(): ModSettingsViewModel {
       .finally(() => setBusy(false))
   })
 
+  const revokePermission = useMemoizedFn((modId: string, permission: string): void => {
+    setBusy(true)
+    void rendererIpc.settings
+      .revokeModPermission({ modId, permission })
+      .then(async (result) => {
+        if (!result.ok) {
+          setMessage(result.error.message)
+          return
+        }
+        setMessage(t('settings.modsPermissionRevoked', { permission, id: modId }))
+        await load()
+      })
+      .finally(() => setBusy(false))
+  })
+
   return {
     overview,
     busy,
@@ -136,5 +158,6 @@ export function useModSettings(): ModSettingsViewModel {
     setEnabled,
     uninstall,
     rollback,
+    revokePermission,
   }
 }

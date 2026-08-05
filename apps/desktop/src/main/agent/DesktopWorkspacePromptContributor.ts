@@ -22,7 +22,6 @@ const DesktopWorkspacePromptContributor: CapabilityPromptContributor = {
       createTextPromptSegment({
         id: 'runtime.active-workspace-contract',
         label: 'Active Workspace',
-        stability: 'dynamic',
         source: 'runtime',
         priority: PromptSegmentPriority.runtime + 5,
         text: contract,

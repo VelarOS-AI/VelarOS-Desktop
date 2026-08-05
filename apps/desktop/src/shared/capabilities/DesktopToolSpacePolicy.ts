@@ -1,6 +1,10 @@
 import type { ToolCategoryId } from '@velaros-ai/agent/protocol'
 
-import { getSpaceDescriptor, type SpaceToolScope } from './DesktopCapabilityScopeDescriptors'
+import {
+  getSpaceDescriptor,
+  type SpaceBinding,
+  type SpaceToolScope,
+} from './DesktopCapabilityScopeDescriptors'
 import { WorkspaceSpaceKind as Scope, type WorkspaceSpaceKind } from './DesktopCapabilityScopes'
 
 type ToolSpaceCategoryScope = 'shared' | 'system' | 'project' | 'browser' | 'game' | 'virtual'
@@ -17,6 +21,16 @@ interface ToolSpaceCategoryRule {
   expandsTo?: readonly ToolCategoryId[]
   requiresProjectRoot?: boolean
   parentCategoryId?: ToolCategoryId
+  /**
+   * **客居**空间的绑定形态：类别的家在 `scope`，但在这些形态的空间里额外开放为 on-demand。
+   *
+   * 与 `defaultIn` 的分工是这条规则的全部意义：客居 = **可用不默认**。`isCategoryDefaultForSpace`
+   * 只认「空间拥有该 scope」，所以客居类别永远进不了默认档，只能由模型 `tooling:map` 按名换入。
+   *
+   * 判据刻意是**绑定形态**而不是空间枚举：与本文件 {@link isCategoryScopeOwnedBySpace} 的项目档
+   * 同一条判决——「有没有一个可写的根」是描述符声明的事实，新增绑根空间不该再改一次这张表。
+   */
+  guestInSpaceBindings?: readonly SpaceBinding[]
 }
 
 interface ToolSpaceRuntimeState {
@@ -46,10 +60,71 @@ const SystemBundleMemberIds: ToolCategoryId[] = [
   'system-desktop',
 ]
 
+/**
+ * 跨空间控制面分类：从前那个 34 个工具的 `general` 拆出来的四页。
+ *
+ * 拆分判据是**使用场景**，不是实现文件：一次 `tooling:map` 换入应当拿到「够干完一件事」
+ * 的一小撮工具（4–8 个），而不是把工具面、上下文治理、计划、交互一次性灌进目录。
+ * 跨场景需求走一次 pageIn 传多页——协议本来就收数组，不需要新机制。
+ *
+ * 四页都是 `shared` + `resident`：与从前的 `general` 逐字同档，拆分只改**换入粒度**，
+ * 不改「哪个空间能拿到它们」。真正的每轮 schema 由 `ResidentControlToolNames` 钉，
+ * 类别只负责准入（`CapabilityRunPlanner` 的类别换入 = 准入不驻留）。
+ */
+const SharedControlCategoryIds: ToolCategoryId[] = [
+  'agent-control',
+  'context',
+  'planning',
+  'interaction',
+]
+
+/** 桌宠管家专属页；工具本身按 `pet:` 会话前缀门控，普通会话看不到。 */
+const PetCategoryId: ToolCategoryId = 'pet'
+
+/**
+ * 从前 `general` 覆盖的全部跨空间分类。
+ *
+ * 凡是过去写 `'general'` 的清单（surface profile 的 baseCategories、角色类别、子 agent 类型）
+ * 一律换成这一份，行为逐字不变——包括桌宠页：它从前也在 `general` 里，掉出去会让
+ * 桌宠会话的角色工具面直接少掉五个工具。
+ */
+const SharedControlPlaneCategoryIds: ToolCategoryId[] = [
+  ...SharedControlCategoryIds,
+  PetCategoryId,
+]
+
+/**
+ * 浏览器职责分类：`browser` 从一个 41 工具的巨类拆成七页（真身在
+ * `@velaros-ai/browser` 的 mod 贡献里，这里只登记空间归属规则）。
+ *
+ * `browser` 这个 id 保留成**虚拟 bundle**（与 `system` / `project` 同形）：
+ * 清单站点仍可写一个 `browser` 表达「整套浏览器能力」，由 `expandsTo` 展开成七页。
+ */
+/**
+ * 浏览器七页在**绑根空间**（project / game）的客居档：可用、不常驻、不默认。
+ *
+ * 缺口是真的：项目空间此前一个浏览器工具都拿不到，唯一的取网口 `web:read` 只回正文文本，
+ * 不能截图也不能点击——「起服务，打开 localhost:3000 看看渲染对不对」这件前端最高频的事
+ * 在产品里跨不过去。真身声明在 `@velaros-ai/browser` 的 mod 贡献（`availableInSpaces`），
+ * 这里是同一条判决在壳内静态表上的镜像，免得设置页与运行期给出相反答案。
+ */
+const BrowserGuestSpaceBindings: readonly SpaceBinding[] = ['root']
+
+const BrowserBundleMemberIds: ToolCategoryId[] = [
+  'browser-core',
+  'browser-session',
+  'browser-observe',
+  'browser-network',
+  'browser-events',
+  'browser-files',
+  'browser-advanced',
+]
+
 const ToolSpaceConcreteCategoryOrder: ToolCategoryId[] = [
-  'general',
+  ...SharedControlCategoryIds,
   'web',
-  'browser',
+  PetCategoryId,
+  ...BrowserBundleMemberIds,
   'game',
   'memory',
   'knowledge',
@@ -67,8 +142,28 @@ const ToolSpaceConcreteCategoryOrder: ToolCategoryId[] = [
  * Kernel 只接触不透明的能力和类别标识；各独立能力在此声明允许暴露的 Desktop 表面。
  */
 const ToolSpaceCategoryRules: Record<ToolCategoryId, ToolSpaceCategoryRule> = {
-  general: {
-    categoryId: 'general',
+  'agent-control': {
+    categoryId: 'agent-control',
+    scope: 'shared',
+    tier: 'resident',
+  },
+  context: {
+    categoryId: 'context',
+    scope: 'shared',
+    tier: 'resident',
+  },
+  planning: {
+    categoryId: 'planning',
+    scope: 'shared',
+    tier: 'resident',
+  },
+  interaction: {
+    categoryId: 'interaction',
+    scope: 'shared',
+    tier: 'resident',
+  },
+  pet: {
+    categoryId: 'pet',
     scope: 'shared',
     tier: 'resident',
   },
@@ -77,12 +172,64 @@ const ToolSpaceCategoryRules: Record<ToolCategoryId, ToolSpaceCategoryRule> = {
     scope: 'shared',
     tier: 'on-demand',
     defaultIn: [Scope.System],
-    deniedIn: [Scope.Browser],
+    // 浏览器空间**不再**禁用 web 检索（2026-08-05 裁决）：检索是浏览任务的自然前置，
+    // 禁掉之后模型要查一条资料只能真开一个搜索引擎页面去爬——慢十倍，且正好撞上登录/验证墙。
+    // 仍是 on-demand：浏览器空间的默认档是浏览器主回路，检索按需换入。
   },
   browser: {
     categoryId: 'browser',
+    scope: 'virtual',
+    tier: 'space-base',
+    expandsTo: BrowserBundleMemberIds,
+  },
+  'browser-core': {
+    categoryId: 'browser-core',
     scope: 'browser',
     tier: 'space-base',
+    parentCategoryId: 'browser',
+    guestInSpaceBindings: BrowserGuestSpaceBindings,
+  },
+  'browser-session': {
+    categoryId: 'browser-session',
+    scope: 'browser',
+    tier: 'space-base',
+    parentCategoryId: 'browser',
+    guestInSpaceBindings: BrowserGuestSpaceBindings,
+  },
+  'browser-observe': {
+    categoryId: 'browser-observe',
+    scope: 'browser',
+    tier: 'space-base',
+    parentCategoryId: 'browser',
+    guestInSpaceBindings: BrowserGuestSpaceBindings,
+  },
+  'browser-network': {
+    categoryId: 'browser-network',
+    scope: 'browser',
+    tier: 'space-base',
+    parentCategoryId: 'browser',
+    guestInSpaceBindings: BrowserGuestSpaceBindings,
+  },
+  'browser-events': {
+    categoryId: 'browser-events',
+    scope: 'browser',
+    tier: 'space-base',
+    parentCategoryId: 'browser',
+    guestInSpaceBindings: BrowserGuestSpaceBindings,
+  },
+  'browser-files': {
+    categoryId: 'browser-files',
+    scope: 'browser',
+    tier: 'space-base',
+    parentCategoryId: 'browser',
+    guestInSpaceBindings: BrowserGuestSpaceBindings,
+  },
+  'browser-advanced': {
+    categoryId: 'browser-advanced',
+    scope: 'browser',
+    tier: 'space-base',
+    parentCategoryId: 'browser',
+    guestInSpaceBindings: BrowserGuestSpaceBindings,
   },
   game: {
     categoryId: 'game',
@@ -143,7 +290,9 @@ const ToolSpaceCategoryRules: Record<ToolCategoryId, ToolSpaceCategoryRule> = {
   },
   scheduling: {
     categoryId: 'scheduling',
-    scope: 'system',
+    // shared 而非 system：project/browser 空间本就支持定时任务（isUnattendedRunSupportedSpace），
+    // 提案与管理入口不该只剩系统空间——归位 schedule:propose 时的配套裁决（2026-08-05）。
+    scope: 'shared',
     tier: 'space-extension',
     parentCategoryId: 'system',
   },
@@ -236,6 +385,19 @@ function isCategoryScopeOwnedBySpace(
   return descriptor.toolScope === scope
 }
 
+/**
+ * 这条类别是否**客居**于当前空间（非家空间，但按绑定形态额外开放）。
+ *
+ * 与 {@link isCategoryScopeOwnedBySpace} 严格分家：拥有 ⇒ 可用且可默认；客居 ⇒ 只可用。
+ * 两者混成一个判定会把「按名换入」退化成「整族默认常驻」，那正是拆七页要避免的事。
+ */
+function isCategoryGuestInSpace(
+  rule: ToolSpaceCategoryRule,
+  space: WorkspaceSpaceKind
+): boolean {
+  return !!rule.guestInSpaceBindings?.includes(getSpaceDescriptor(space).binding)
+}
+
 function uniqueToolCategories(categories: readonly ToolCategoryId[]): ToolCategoryId[] {
   return [...new Set(categories)]
 }
@@ -289,7 +451,8 @@ function canUseToolCategoryInSpace(
 
   if (
     isCategoryScopeBoundToSpace(rule.scope) &&
-    !isCategoryScopeOwnedBySpace(rule.scope, state.activeSpace)
+    !isCategoryScopeOwnedBySpace(rule.scope, state.activeSpace) &&
+    !isCategoryGuestInSpace(rule, state.activeSpace)
   )
     return { allowed: false, reason: 'space-mismatch' }
   return { allowed: true, reason: null }
@@ -316,7 +479,8 @@ function isToolCategoryHiddenByWorkspaceIsolation(
   const rule = getToolSpaceCategoryRule(categoryId)
   if (
     isCategoryScopeBoundToSpace(rule.scope) &&
-    !isCategoryScopeOwnedBySpace(rule.scope, state.activeSpace)
+    !isCategoryScopeOwnedBySpace(rule.scope, state.activeSpace) &&
+    !isCategoryGuestInSpace(rule, state.activeSpace)
   )
     return true
   if (rule.requiresProjectRoot && !state.hasProjectWorkspace) return true
@@ -376,6 +540,7 @@ function toolCategoryRequiresProjectRoot(categoryId: ToolCategoryId): boolean {
 
 export {
   AllDesktopToolCategoryIds,
+  BrowserBundleMemberIds,
   canUseToolCategoryInSpace,
   collapseToolSpaceCategoryList,
   expandToolSpaceCategoryList,
@@ -387,6 +552,8 @@ export {
   isToolCategoryHiddenByWorkspaceIsolation,
   isVelarToolFreeSpace,
   ProjectBundleMemberIds,
+  SharedControlCategoryIds,
+  SharedControlPlaneCategoryIds,
   SystemBundleMemberIds,
   toolCategoryRequiresProjectRoot,
   ToolSpaceCategoryRules,

@@ -32,6 +32,10 @@ import {
   proposalToScheduleDraft,
   type ScheduleFormDraft,
 } from '@features/tasks/models/scheduleFormat'
+import {
+  buildChatCardResolution,
+  recordChatCardResolution,
+} from '@utils/chat/chatCardResolutionStore'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
@@ -43,12 +47,10 @@ const DefaultReasoningLevel: ReasoningLevel = 'medium'
 
 function ScheduledTaskProposalCardInner({
   block,
-  consumed = false,
-  onConsumed,
+  sessionId,
 }: {
   block: ProductConversationScheduledTaskProposalBlock
-  consumed?: boolean
-  onConsumed?: (proposalId: string) => void
+  sessionId: string
 }): ReactElement {
   const { t, locale } = useI18n()
   const { proposal } = block
@@ -72,8 +74,9 @@ function ScheduledTaskProposalCardInner({
   const [draft, setDraft] = useState<ScheduleFormDraft>(seeded.draft)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<Nullable<string>>(null)
-  const [localCreated, setLocalCreated] = useState(false)
-  const created = consumed || localCreated
+  // 「已创建」的唯一权威是 block 上的结算记录（随会话存档落盘）。上一版是组件外一个 useState，
+  // messageId 一变就清空——刷新或切走再回来，历史提案卡整张恢复可编辑可提交。
+  const created = !!block.resolution
 
   const updateDraft = (patch: Partial<ScheduleFormDraft>): void => {
     setDraft((previous) => ({ ...previous, ...patch }))
@@ -94,6 +97,9 @@ function ScheduledTaskProposalCardInner({
     try {
       const attachmentPayload = await buildScheduledTaskAttachmentPayload(prompt.trim(), files, locale)
       const result = await rendererIpc.scheduler.createScheduledTask({
+        // 幂等键 = 提案 id：同一张提案卡无论被点几次（重载复活、并发双击、跨窗口），
+        // 调度器都只会有一条任务。没有它时"建了两个定时任务"的根因会被一路怀疑到调度器上。
+        idempotencyKey: `scheduled-task-proposal:${proposal.id}`,
         name: name.trim(),
         prompt: prompt.trim(),
         schedule: formDraftToSchedule(draft),
@@ -111,8 +117,15 @@ function ScheduledTaskProposalCardInner({
         setError(AppError.getMessage(result.error))
         return
       }
-      setLocalCreated(true)
-      onConsumed?.(proposal.id)
+      recordChatCardResolution({
+        sessionId,
+        target: { kind: 'scheduled-task-proposal', proposalId: proposal.id },
+        resolution: buildChatCardResolution({
+          actionKind: 'submit_form',
+          approved: true,
+          message: name.trim(),
+        }),
+      })
     } catch (createError) {
       setError(AppError.getMessage(createError))
     } finally {

@@ -2,12 +2,12 @@ import type {
   AgentDeveloperContext,
   AgentSurfaceId,
   ChatAttachmentMeta,
-  ChatContextEvidenceRecord,
   ChatFolderRegistryEntry,
   ChatPromptFeatureId,
   ChatSessionContextView,
   ChatSessionContextViewStore,
   ChatSuggestionItem,
+  ConfirmationRequestDetail,
   RunProfileSelectionId,
   SerializedMessage,
   StreamAssistantRawPayload,
@@ -23,7 +23,12 @@ import type {
   ToolSurfaceProfileId,
   UserActionCard,
 } from '@velaros-ai/agent/protocol'
-import type { ReasoningLevel, TeamExecutionPhase, ThinkingDepth } from '@velaros-ai/agent/protocol'
+import type {
+  ExecutionModeId,
+  ReasoningLevel,
+  TeamExecutionPhase,
+  ThinkingDepth,
+} from '@velaros-ai/agent/protocol'
 import type { BrowserElementSelection } from '@velaros-ai/browser/core/contracts'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
@@ -54,15 +59,7 @@ export type ChatRunStatus =
 
 export type ChatMessageRunMarkerStatus = Exclude<ChatRunStatus, 'idle' | 'running'>
 export type ChatMessageRunMarkerTurnKind = 'turn' | 'totalTurns'
-export type ChatSessionKind = 'chat'
 export type ChatFolderExecutionBinding = NonNullable<ChatFolderRegistryEntry['executionBinding']>
-export interface ChatFolderSurfaceScope {
-  /** 产品表面 id；Desktop 不再枚举 Workbench。 */
-  surface: string
-  /** 表面拥有的不透明资源标识；项目表面当前使用规范化项目根目录。 */
-  resourceId?: string
-  metadata?: Record<string, unknown>
-}
 export type ChatRuntimeContextUsageEstimateSource =
   StreamContextUsageEstimateSource | 'context-view-compaction'
 
@@ -150,13 +147,6 @@ interface StickyDockProjectAutoApprovalItem {
   notice: ProductConversationProjectAutoApprovalNotice
 }
 
-export interface StickyDockPlanUpdateItem {
-  kind: 'plan-update'
-  id: string
-  createdAt: number
-  summary: string
-}
-
 export interface StickyDockUserActionCardItem {
   kind: 'user-action-card'
   id: string
@@ -164,8 +154,24 @@ export interface StickyDockUserActionCardItem {
   card: UserActionCard
 }
 
+/**
+ * 会话转交建议卡——**渲染层自有卡**，不是模型产出。
+ *
+ * 与 `user-action-card` 分成两个 kind 的理由是身份：转交卡的"批准"会去建一个新会话。
+ * 上一版两者共用 `user-action-card`，靠 `id.startsWith('handoff-suggestion:')` 把它认出来，
+ * 于是"叫什么"决定了"是什么"——模型产出一张同前缀 id 的卡就能触发建会话。
+ */
+interface StickyDockHandoffSuggestionItem {
+  kind: 'handoff-suggestion'
+  id: string
+  createdAt: number
+  card: UserActionCard
+}
+
 export type StickyDockItem =
-  StickyDockProjectAutoApprovalItem | StickyDockPlanUpdateItem | StickyDockUserActionCardItem
+  | StickyDockProjectAutoApprovalItem
+  | StickyDockUserActionCardItem
+  | StickyDockHandoffSuggestionItem
 
 export interface ChatRuntimeState {
   status: ChatRunStatus
@@ -176,7 +182,6 @@ export interface ChatRuntimeState {
   /** 上下文治理投影的唯一落点:占用率/压缩代数/转交布防都读 `governance` 子对象。 */
   lastContextUsageEstimate: Nullable<ChatRuntimeContextUsageEstimate>
   usageTelemetry: StreamUsageTelemetryPayload[]
-  evidenceLedger: ChatContextEvidenceRecord[]
   lastError: Nullable<string>
   connectionRetryAttempt: Nullable<number>
   connectionRetryMaxAttempts: Nullable<number>
@@ -184,7 +189,10 @@ export interface ChatRuntimeState {
   lastRunStartedAt: Nullable<number>
   lastRunFinishedAt: Nullable<number>
   awaitingConfirmationExecutionId: Nullable<string>
+  /** 兜底散文：结构化信封缺席（旧存档 / 模型自由撰写）时确认卡渲染它。 */
   awaitingConfirmationMessage: Nullable<string>
+  /** 确认请求的结构化信封（单源）；渲染层按 kind 分发，缺席才回落散文。 */
+  awaitingConfirmationDetail: Nullable<ConfirmationRequestDetail>
   awaitingConfirmationUserActionCards: UserActionCard[]
   awaitingInputExecutionId: Nullable<string>
   awaitingInputQuestion: Nullable<string>
@@ -220,7 +228,6 @@ export interface ChatTraceEvent {
   result?: any
   resultStoredInWorkspace?: boolean
   error?: string
-  evidence?: ChatContextEvidenceRecord[]
 }
 
 export interface ChatTurnContextSnapshot {
@@ -382,8 +389,6 @@ export interface ChatSession {
   id: string
   /** 所属 folder id（= 容器/目录 id）。 */
   folderId: string
-  /** 从所属 folder 反范式下来的会话类型（chat/dev）；folder 内成员一致、创建即固定。 */
-  kind: ChatSessionKind
   title: string
   /** 所属 folder 的侧边栏置顶状态，持久化在成员会话上用于启动恢复。 */
   isPinned: boolean
@@ -394,11 +399,26 @@ export interface ChatSession {
   space: WorkspaceSpaceKind
   rootPath: Nullable<string>
   browserSiteUrl: Nullable<string>
+  /**
+   * 执行模式轴 · 目标模式（会话粘性）。
+   *
+   * 与 {@link ChatSession.planMode} 一起构成 renderer 侧的执行模式轴；出线（chat:send）与落盘
+   * 时投影成内核的 `executionModes: ExecutionModeId[]`（规范形态），读入时反向折算。
+   * renderer 保留两个布尔而不是直接存数组，是因为 `goalMode` 在渲染层有 100+ 个读取点，
+   * 换成数组的收益全在类型整洁、风险全在回归——拆轴要解决的是「模式混在能力轴里」，不是这个。
+   */
   goalMode: boolean
   /**
-   * 会话执行模式粘性：上次发送实际生效的 prompt features（plan/proposal 等）。
+   * 执行模式轴 · 计划模式（会话粘性）。
+   *
+   * 2026-08-06 之前它是 `promptFeatures` 数组里的一个 id——于是任何只想改能力的写入
+   * （hook send 只传 promptFeatures、能力目录归一剥除未登记 id）都会连模式一起改掉。
+   */
+  planMode: boolean
+  /**
+   * 会话能力粘性：上次发送实际生效的 prompt features（**只含能力**，执行模式已拆出去）。
    * hook send 省略 config.promptFeatures 时回落到它，兑现「省略字段回落 session 默认」契约；
-   * 宿主自动关停（如方案批准）会同步剥除，保证一次性退出语义。
+   * 宿主自动关停会同步剥除，保证一次性退出语义。
    */
   promptFeatures: ChatPromptFeatureId[]
   /** 纯聊天模式，与 space 正交：任意工作区都可独立开关，不再由 space===System 派生。 */
@@ -443,7 +463,6 @@ export type ChatWorkspaceContext = ChatSession
  */
 export interface ChatFolder {
   id: string
-  kind: ChatSessionKind
   title: string
   titleManuallyEdited: boolean
   /** 侧边栏置顶状态。 */
@@ -457,8 +476,6 @@ export interface ChatFolder {
     memberSessionId: string
     archivedAt: number
   }>
-  /** null = 普通聊天；非空 = 特定产品 surface 私有会话，不进入普通聊天列表。 */
-  surfaceScope: Nullable<ChatFolderSurfaceScope>
   /** folder 级不可变执行体声明；null = Velar Solo。 */
   executionBinding: Nullable<ChatFolderExecutionBinding>
   createdAt: number
@@ -474,10 +491,8 @@ export interface ChatState {
   folders: ChatFolder[]
   /** 所有成员会话的扁平表（每个会话工作区固定）。 */
   sessions: ChatSession[]
-  /** 普通聊天页当前活跃 folder；私有 surface 不能写入这里。 */
+  /** 当前活跃 folder。 */
   activeFolderId: string
-  /** 私有 surface 当前活跃 folder，key 由 surface + projectRoot 组成。 */
-  surfaceActiveFolderIds?: Record<string, string>
 }
 
 export interface ChatComposerSubmission {
@@ -492,7 +507,9 @@ export interface ChatComposerSubmission {
   /** Composer 思考力度 5 档（off/low/medium/high/ultra）；映射到 chat:send 的 reasoningLevel。 */
   thinkingDepth?: ReasoningLevel
   selectedSkillIds?: string[]
+  /** 执行模式轴（缺席 = 回落会话粘性值）。 */
   goalMode?: boolean
+  planMode?: boolean
   space?: WorkspaceSpaceKind
   pureChatMode?: boolean
   /** 嵌入式 Agent 表面按请求覆盖项目根目录。 */
@@ -519,19 +536,18 @@ export interface QueuedChatSubmission {
 
 export type StoredChatSession = Omit<
   ChatSession,
-  | 'kind'
   | 'titleManuallyEdited'
   | 'turnContexts'
   | 'executionGraph'
   | 'workerThreads'
   | 'goalMode'
+  | 'planMode'
   | 'promptFeatures'
   | 'pureChatMode'
   | 'isPinned'
   | 'isMemberPinned'
   | 'sidebarOrder'
 > & {
-  kind?: ChatSessionKind
   titleManuallyEdited?: boolean
   /** @deprecated folder 级元数据已收进 folders.json 注册表，成员不再落盘。 */
   isPinned?: boolean
@@ -543,7 +559,10 @@ export type StoredChatSession = Omit<
   thinkingDepth?: ThinkingDepth
   /** @deprecated 旧版持久化的工具参数配置字段；当前会话改由 `runProfile` 推导。 */
   toolSurfaceProfile?: ToolSurfaceProfileId
+  /** @deprecated 已并入 `executionModes`；旧快照仍只有这一格，读入时折算。 */
   goalMode?: boolean
+  /** 执行模式轴的落盘规范形态（renderer 的 goalMode/planMode 两个布尔在序列化时投影成它）。 */
+  executionModes?: ExecutionModeId[]
   promptFeatures?: ChatPromptFeatureId[]
   pureChatMode?: boolean
   turnContexts?: ChatTurnContextSnapshot[]

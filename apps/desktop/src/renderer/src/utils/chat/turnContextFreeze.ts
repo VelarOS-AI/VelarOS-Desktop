@@ -2,6 +2,7 @@ import { renderTurnContextBlock } from '@velaros-ai/agent/chat'
 import type {
   ChatMessageTurnContext,
   ContextDeltaReceipt,
+  TurnContextDelta,
   TurnContextSourceId,
 } from '@velaros-ai/agent/protocol'
 import { isConversationTurnInputMessage } from '@velaros-ai/agent/protocol'
@@ -48,13 +49,14 @@ export function freezeTurnContextForSend(
   const { snapshot, space, contextViewId, history, messageId } = input
   if (!snapshot || snapshot.space !== space) return null
 
+  const lastReceipt = findLastReceipt(history)
   const dismissedSet = new Set(input.dismissedDeltaIds)
-  const included = snapshot.deltas.filter((delta) => !dismissedSet.has(delta.id))
-  const dismissedDeltaIds = snapshot.deltas
+  const fresh = snapshot.deltas.filter((delta) => !isAlreadyObserved(lastReceipt, snapshot, delta))
+  const included = fresh.filter((delta) => !dismissedSet.has(delta.id))
+  const dismissedDeltaIds = fresh
     .filter((delta) => dismissedSet.has(delta.id))
     .map((delta) => delta.id)
 
-  const lastReceipt = findLastReceipt(history)
   const anchorGeneration = `${space}|${contextViewId ?? 'raw'}|${snapshot.anchorsHash}`
   const resendAnchors =
     !isEmpty(snapshot.anchors) &&
@@ -116,6 +118,27 @@ export function applyTurnContextFreezeToMessage(
       : message.serialized
 
   return { ...message, serialized, turnContext: freeze.turnContext }
+}
+
+/**
+ * 第二道幂等门：上一条消息的 receipt 已经覆盖到的 delta 一律不再冻。
+ *
+ * 「恰好一次」原本只有 cursor 一道门，而 cursor 的前进与 renderer 快照之间隔着一次 IPC 往返，
+ * 天然有窗口——快照一陈旧，同一批 delta 就会被连续几条消息反复冻进历史（审计 U13）。这道门是
+ * 纯函数、零 IO、零新状态：receipt 里本来就有 observedThrough，比一比 seq 即可。
+ * 与 main 侧「commit 也广播失效」互为独立两道门，任一失效另一道仍在。
+ */
+function isAlreadyObserved(
+  lastReceipt: Nullable<ContextDeltaReceipt>,
+  snapshot: TurnContextPeekSnapshot,
+  delta: TurnContextDelta
+): boolean {
+  const observed = lastReceipt?.observedThrough[delta.sourceId]
+  const current = snapshot.observedThrough[delta.sourceId]
+  if (!observed || !current) return false
+
+  // 代次不同 = 账本重建过，旧 seq 与新 seq 不可比，一律当没见过（宁可重发也不静默吞）。
+  return observed.generation === current.generation && delta.seq <= observed.seq
 }
 
 function findLastReceipt(history: readonly ChatMessage[]): Nullable<ContextDeltaReceipt> {

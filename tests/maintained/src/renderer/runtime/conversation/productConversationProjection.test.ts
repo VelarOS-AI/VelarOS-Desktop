@@ -2,10 +2,6 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
 import { projectProductConversationNotice } from '../../../../../../apps/desktop/src/renderer/src/runtime/conversation/projectProductConversationNotice'
-import {
-  getChatFolderSurfaceActiveKey,
-  normalizeChatFolderSurfaceScope,
-} from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/runtime/models/chatFolderSurfaceScope.pure'
 
 void describe('Desktop product conversation projection', () => {
   void test('projects the four Desktop-owned product notices', () => {
@@ -137,32 +133,5 @@ void describe('Desktop product conversation projection', () => {
       null
     )
     assert.equal(projectProductConversationNotice('runtime-state', { id: 'state-1' }), null)
-  })
-
-  void test('keys generic product surfaces by surface and resource identity', () => {
-    assert.deepEqual(
-      normalizeChatFolderSurfaceScope({
-        surface: 'workbench',
-        projectRoot: '  /workspace/project  ',
-      }),
-      {
-        surface: 'project',
-        resourceId: '/workspace/project',
-      }
-    )
-    assert.equal(
-      getChatFolderSurfaceActiveKey({
-        surface: 'project',
-        resourceId: '  /workspace/project  ',
-      }),
-      'project:/workspace/project'
-    )
-    assert.equal(
-      getChatFolderSurfaceActiveKey({
-        surface: 'browser',
-        resourceId: 'browser-session-1',
-      }),
-      'browser:browser-session-1'
-    )
   })
 })

@@ -203,7 +203,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
       const kind = resolveSidebarNewSessionKind({
         requestedKind: activeSessionKind ?? 'chat',
       })
-      const folderId = chatSessionList.startNewFolder(kind)
+      const folderId = chatSessionList.startNewFolder()
       routeToSessionKind(kind)
       return folderId
     },

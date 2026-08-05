@@ -61,7 +61,6 @@ function applySendStartToSession(
       status: 'running',
       teamPhase: 'creating-task',
       usageTelemetry: session.runtime.usageTelemetry,
-      evidenceLedger: session.runtime.evidenceLedger,
       stickyDockItems: session.runtime.stickyDockItems,
       lastRunStartedAt: startedAt,
     },

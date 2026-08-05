@@ -48,8 +48,12 @@
 - `browser:list_page_errors` 复用 page diagnostics 中已捕获的未处理页面异常；外部 CDP driver 会监听 `Runtime.exceptionThrown` 并以 `page-error` 诊断返回。
 - `browser:list_network_events` 复用 page diagnostics 中已捕获的网络错误/异常事件，支持按 status、resourceType、failedOnly 过滤并重算 summary；它不是完整 HAR 工具。
 - `browser:get_network_request` 和 `browser:get_network_response_body` 基于已捕获的 CDP requestId 读取请求/响应详情和响应体，适合调试 API 返回、状态码、headers、postData 和截断后的 body；内嵌 WebView 当前不提供该能力。
+- **登录墙是两层不是一层**：检测启发式（`core/BrowserLoginDetection.ts`，截图元数据与 inspection 脚本共用同一份片段）只回答「这一页看起来是不是登录墙」；真正停下来等人的是门控层 `core/BrowserLoginGate.ts` + `tools/LoginGate.ts` 的 `withBrowserLoginGate` 装饰器——命中即经宿主 ApprovalPort 弹**必须人工裁决**的卡，用户完成后重读页面，并把结论写进结果的 `loginGate`（渲染层的「登录待处理 / 登录后继续」读它）。装饰器只包 `inspectPage` / `captureScreenshot` 两条读正文的路：`navigatePage` 没有正文可判，额外发一次 `evaluateScript` 既多一次页面往返、又会撞上浏览器动作策略里 `evaluate` 那条门。每个站点每会话只问一次（`BrowserLoginGateLedger`），避免误判把会话钉死在过不去的门上。按拦截三分法（[design-principles.md](../design-principles.md) §7）它是「等待用户裁决的页面事件」，与 dialog / download / permission 同类。
+- **浏览器工具在绑根空间客居**：七页 browser 分类对 `binding === 'root'` 的空间（project、以及继承 project 配方的 game）声明为**可用但不常驻**（mod 贡献里只写 `availableInSpaces`，不写 `residentInSpaces`）。目的是让「起服务，打开 localhost:3000 看看渲染对不对」这件前端最高频的事在项目空间里做得成——`browser:enter_site` 没有 `isAvailable` 门，可自举，其余工具随后可用。常驻档仍只属于浏览器空间。
 - 提供 browser 工具 schema 和执行入口。
 - 将页面 ready 后的 snapshot/recipe artifact 写入 browser workspace。
+- **站点工作区按站点分格，不按会话**（`<userData>/browser-sites/<site>`，与登录态全局 partition、站点记忆按 origin 分格同轴，兑现空间 manifest 的 `identityStrategy: 'origin'`）。旧的会话内路径（`<session>/browser/<site>`）作为只读历史根挂在 `BrowserSiteContext.legacyWorkspaceRoots` 上：**写只写新位置，读不到才回退**，列目录取并集且同名以新位置为准。刻意不做一次性搬迁脚本——搬迁要在启动路径上遍历用户全部会话目录，搬到一半失败比不搬更糟。用户脚本随之升格成 `<userData>/browser-sites/_user-scripts`（跨会话共享）。
+- **制品面板的「干跑 recipe」走 IPC 直调**（`Browser_DryRunRecipe` → `DesktopBrowserService.dryRunRecipe` → `runBrowserRecipeDryRun`），与模型走的 `browser:recipe action=run_skeleton dryRun=true` 共用同一个执行器，结果落在面板自己的预览区。UI 动作不许往输入框塞一句点名工具的提示词：那段字符串与工具契约没有任何机械联系，工具收门面之后没有门拦得住它。
 - `@velaros-ai/browser/composition` 只把受控页面投影为 renderer-neutral 的 active、activation token、
   page 元数据和宿主 render boundary；它不拥有 Electron、WebView、CDP、IPC 或 Chat。
 

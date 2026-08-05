@@ -318,14 +318,12 @@ void describe('external agent engine contracts', () => {
         folders: [
           {
             id: 'engine-folder',
-            kind: 'chat',
             title: 'Codex',
             titleManuallyEdited: false,
             isPinned: false,
             sidebarOrder: null,
             archivedAt: null,
             archivedMembers: [],
-            surfaceScope: null,
             executionBinding: {
               kind: 'engine',
               engineId: 'codex',
@@ -459,14 +457,12 @@ void describe('external agent engine contracts', () => {
       }
     ) => ({
       id,
-      kind: 'chat' as const,
       title: id,
       titleManuallyEdited: false,
       isPinned: false,
       sidebarOrder: null,
       archivedAt: null,
       archivedMembers: [],
-      surfaceScope: null,
       executionBinding,
       createdAt: 1,
       updatedAt: 1,
@@ -603,15 +599,13 @@ void describe('external agent engine contracts', () => {
       folders: [
         {
           id: 'solo-folder',
-          kind: 'chat',
           title: 'Solo',
           titleManuallyEdited: false,
           isPinned: false,
           sidebarOrder: null,
           archivedAt: null,
           archivedMembers: [],
-          surfaceScope: null,
-          executionBinding: null,
+              executionBinding: null,
           createdAt: 1,
           updatedAt: 1,
           memberSessionIds: ['solo-session'],

@@ -2,8 +2,9 @@
  * FlaggedTaskService — 项目问题库的权威服务：登记、去重、并行修复调度。
  *
  * agent（主 agent 或子 agent）干活时用 `flag_task` 把界外发现沉淀成问题库
- * 条目（SQLite，按 workspaceRoot 归档）；聊天流内只落一张只读记录卡，
- * 管理与决策集中在 workbench「问题」面板。
+ * 条目（SQLite，按 workspaceRoot 归档）；聊天流内落一张记录卡，**采纳/忽略
+ * 就在那张卡上**（Chat_FlaggedTaskAccept / Chat_FlaggedTaskDismiss）。批量采纳与
+ * 回放属于将来的 workbench「问题」面板，但决策出口不依赖它上线。
  *
  * 修复执行照定时任务的无头模式在派生会话中运行；批量采纳时按**文件集冲突
  * 感知调度**并行：同一项目内声明文件集不相交的修复并行执行，相交或未声明
@@ -27,10 +28,10 @@ import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes
 import type { ConfigService } from '../config/Service'
 import { typedIpc } from '../ipc/TypedIpc'
 import type { ExecutionChatConfigResolver } from '../model/ExecutionChatConfig'
-import { resolveScheduledTaskToolPolicy } from '../scheduler/ScheduledTaskToolPolicy'
-import { ScheduledTaskTranscriptRecorder } from '../scheduler/ScheduledTaskTranscriptRecorder'
 import { FlaggedTaskRepository } from '../storage/agent/FlaggedTaskRepository'
 
+import { UnattendedRunTranscriptRecorder } from './unattended/UnattendedRunTranscriptRecorder'
+import { resolveUnattendedRunToolPolicy } from './unattended/UnattendedTaskToolPolicy'
 import type { AgentRunnerConfig } from './AgentRunner'
 import {
   createDesktopAgentModelSelection,
@@ -45,7 +46,12 @@ const MaxPendingSuggestionsPerSession = 6
 const MaxConcurrentFixes = 4
 /** 执行结论摘要的展示上限。 */
 const MaxSummaryChars = 600
-const FlaggedTaskSessionPrefix = 'flagged-task-'
+/**
+ * 会话 id 前缀。形状与定时任务的 `ScheduledTaskSessionPrefix`（`'scheduled-task:'`）对齐——
+ * 两条无人值守链路的会话 id 曾是 `'flagged-task-'` 与 `'scheduled-task:'` 两种形状，读的人以为
+ * 是两套约定。没有任何过滤器依赖旧形状（全仓只有本文件用它）。
+ */
+const FlaggedTaskSessionPrefix = 'flagged-task:'
 
 export interface FlaggedTaskWorkspaceRuntime {
   getActiveRootPath(sessionId: string): Nullable<string>
@@ -293,7 +299,7 @@ export class FlaggedTaskService {
     }
     const abortController = new AbortController()
     const sourceSessionId = `${FlaggedTaskSessionPrefix}${suggestion.id}`
-    const recorder = new ScheduledTaskTranscriptRecorder()
+    const recorder = new UnattendedRunTranscriptRecorder()
     const summaryRecorder = createSummaryRecorder()
     const events = new ExecutionEventBus({
       agent: (event) => {
@@ -340,7 +346,7 @@ export class FlaggedTaskService {
     }
   }
 
-  /** 照定时任务的无人值守配置组装：精确工具白名单、never-ask、独立 surface。 */
+  /** 无人值守运行配方：精确工具白名单（`UnattendedTaskToolPolicy`）、never-ask、unattended surface。 */
   #buildAgentConfig(suggestion: FlaggedTaskSuggestion): AgentRunnerConfig {
     const chatConfig = this.resolveExecutionChatConfig(
       this.configService.chatConfig,
@@ -348,7 +354,7 @@ export class FlaggedTaskService {
       {}
     )
     const space = suggestion.space ?? WorkspaceSpaceKind.System
-    const toolPolicy = resolveScheduledTaskToolPolicy({
+    const toolPolicy = resolveUnattendedRunToolPolicy({
       space,
       promptFeatures: [],
       goalMode: false,
@@ -364,7 +370,7 @@ export class FlaggedTaskService {
       goalMode: false,
       tools: toolPolicy.tools,
       browserActionPolicy: toolPolicy.browserActionPolicy,
-      agentSurfaceId: 'scheduled-task',
+      agentSurfaceId: 'unattended',
     }
   }
 

@@ -25,7 +25,7 @@ function markChatStartup(name: string): void {
 }
 
 function isGlobalRestorableFolder(folder: ChatFolder): boolean {
-  return !folder.surfaceScope && !isPresent(folder.archivedAt)
+  return !isPresent(folder.archivedAt)
 }
 
 /** 活跃 folder：注册表记录优先，其次活跃成员的 folderId，最后回退首个 folder。 */

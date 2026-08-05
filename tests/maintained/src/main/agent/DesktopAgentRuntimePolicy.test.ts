@@ -99,7 +99,16 @@ void describe('Desktop agent tool residency', () => {
       [
         {
           domainId: 'browser',
-          categoryIds: ['browser'],
+          // 分类拆分(2026-08-05)后意图分类器返回七个具体分类,不外泄虚拟 bundle id。
+          categoryIds: [
+            'browser-core',
+            'browser-session',
+            'browser-observe',
+            'browser-network',
+            'browser-events',
+            'browser-files',
+            'browser-advanced',
+          ],
           requiresDiscovery: true,
           requiresEvidence: true,
           requiresMutation: true,
@@ -224,8 +233,9 @@ void describe('Desktop agent tool residency', () => {
   })
 
   void test('expands virtual system bundles in scheduled-task surface allow-lists', () => {
-    assert.deepEqual(expandDesktopAgentSurfaceAllowedCategories(['general', 'system']), [
-      'general',
+    // general 分类已拆除(2026-08-05),控制面分类是具体 id,不再有可展开的 general。
+    assert.deepEqual(expandDesktopAgentSurfaceAllowedCategories(['agent-control', 'system']), [
+      'agent-control',
       'system-files',
       'system-execution',
       'system-processes',
@@ -235,7 +245,7 @@ void describe('Desktop agent tool residency', () => {
       filterDesktopAgentSurfaceCategories({
         categories: ['system'],
         scope: 'system',
-        allowedCategories: ['general', 'system'],
+        allowedCategories: ['agent-control', 'system'],
         isGameModActive: false,
       }),
       ['system-files', 'system-execution', 'system-processes', 'system-desktop']

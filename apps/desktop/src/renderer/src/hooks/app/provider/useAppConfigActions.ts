@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import type { ThinkingDepth } from '@velaros-ai/agent/protocol'
 import { resolveRunProfileSelectionId } from '@velaros-ai/agent/protocol'
-import { isArray, isBoolean, isNumber, isPresent, isUndefined } from '@velaros-ai/core'
+import { isBoolean, isNumber, isPresent, isUndefined } from '@velaros-ai/core'
 import type { Result } from '@velaros-ai/core/result'
 import type {
   AgentProviderRuntimeConfig,
@@ -21,11 +21,8 @@ import type {
   SystemMemoryConfig,
   SystemNotificationPermissionStatus,
   SystemProactiveCompanionConfig,
-  TeamModelMatrix,
-  TeamWorkerModelConfig,
-  TeamWorkerType,
 } from '@velaros/ipc'
-import type { AuxiliaryModelConfig } from '@velaros/ipc'
+import type { AuxiliaryModelConfig, ToggleableAuxiliaryModelTaskId } from '@velaros/ipc'
 
 import { getDesktopDefaultProviderRuntimeConfig } from '@shared/model/DesktopModelCatalog'
 import type {
@@ -44,7 +41,10 @@ interface UseAppConfigActionsOptions {
 
 interface UseAppConfigActionsReturn {
   setDefaultRunStrategy: (strategy: ThinkingDepth) => Promise<Result<void>>
-  setAutoTranslateThinking: (enabled: boolean) => Promise<Result<void>>
+  setAuxiliaryModelEnabled: (
+    taskId: ToggleableAuxiliaryModelTaskId,
+    enabled: boolean
+  ) => Promise<Result<void>>
   setDefaultEditor: (editor: SystemDefaultEditorId) => Promise<Result<void>>
   setProjectDiscoveryConfig: (
     patch: Partial<DesktopProjectDiscoveryConfig>
@@ -56,12 +56,6 @@ interface UseAppConfigActionsReturn {
   setAuxiliaryModelConfig: (
     taskId: AuxiliaryModelTaskId,
     patch: Partial<AuxiliaryModelConfig>
-  ) => Promise<Result<void>>
-  setTeamModelMatrix: (teamModelMatrix: TeamModelMatrix) => Promise<Result<void>>
-  setTeamWorkerModelConfig: (
-    strategy: ThinkingDepth,
-    workerType: TeamWorkerType,
-    patch: Partial<TeamWorkerModelConfig>
   ) => Promise<Result<void>>
   setProviderRuntimeConfig: (
     provider: AgentProviderRuntimeConfig['provider'],
@@ -92,11 +86,20 @@ export function useAppConfigActions({
     [persistConfig]
   )
 
-  const setAutoTranslateThinking = useCallback(
-    async (autoTranslateThinking: boolean): Promise<Result<void>> =>
+  /**
+   * 辅助任务开关的**唯一**写路径。
+   *
+   * 思考翻译此前写的是 `system.autoTranslateThinking`（顶层字段），与任务表的 `enabled` 是
+   * 同一件事的两个权威；现在只写任务表这一处，旧字段仅在归一化时被读一次做迁移。
+   */
+  const setAuxiliaryModelEnabled = useCallback(
+    async (taskId: ToggleableAuxiliaryModelTaskId, enabled: boolean): Promise<Result<void>> =>
       persistConfig((current) => ({
         ...current,
-        autoTranslateThinking,
+        auxiliaryModels: {
+          ...current.auxiliaryModels,
+          [taskId]: { ...current.auxiliaryModels[taskId], enabled },
+        },
       })),
     [persistConfig]
   )
@@ -202,50 +205,6 @@ export function useAppConfigActions({
           },
         },
       })),
-    [persistConfig]
-  )
-
-  const setTeamModelMatrix = useCallback(
-    async (teamModelMatrix: TeamModelMatrix): Promise<Result<void>> =>
-      persistConfig((current) => ({
-        ...current,
-        teamModelMatrix,
-      })),
-    [persistConfig]
-  )
-
-  const setTeamWorkerModelConfig = useCallback(
-    async (
-      strategy: ThinkingDepth,
-      workerType: TeamWorkerType,
-      patch: Partial<TeamWorkerModelConfig>
-    ): Promise<Result<void>> =>
-      persistConfig((current) => {
-        const currentConfig = current.teamModelMatrix[strategy][workerType]
-        const nextConfig = {
-          ...currentConfig,
-          ...patch,
-        }
-
-        if (nextConfig.provider === 'auto') {
-          nextConfig.model = ''
-        }
-
-        if (isArray(nextConfig.allowedModels)) {
-          nextConfig.allowedModels = normalizeStringList(nextConfig.allowedModels)
-        }
-
-        return {
-          ...current,
-          teamModelMatrix: {
-            ...current.teamModelMatrix,
-            [strategy]: {
-              ...current.teamModelMatrix[strategy],
-              [workerType]: nextConfig,
-            },
-          },
-        }
-      }),
     [persistConfig]
   )
 
@@ -380,7 +339,7 @@ export function useAppConfigActions({
 
   return {
     setDefaultRunStrategy,
-    setAutoTranslateThinking,
+    setAuxiliaryModelEnabled,
     setDefaultEditor,
     setGitConfig,
     setProjectDiscoveryConfig,
@@ -388,8 +347,6 @@ export function useAppConfigActions({
     setKnowledgeEmbeddingConfig,
     setContextSummarizerConfig,
     setAuxiliaryModelConfig,
-    setTeamModelMatrix,
-    setTeamWorkerModelConfig,
     setProviderRuntimeConfig,
     setBrowserConfig,
     setMemoryConfig,

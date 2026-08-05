@@ -203,6 +203,7 @@ const ScheduledTaskScheduleSchema = z.discriminatedUnion('kind', [
 ])
 
 const ScheduledTaskCreateRequestSchema = z.looseObject({
+  idempotencyKey: RequiredStringSchema.nullish(),
   name: RequiredStringSchema,
   prompt: z.string(),
   schedule: ScheduledTaskScheduleSchema,
@@ -495,8 +496,9 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Scheduler_RunNow]: single(RequiredStringSchema),
   [IpcChannel.Scheduler_TerminateRun]: single(RequiredStringSchema),
   [IpcChannel.Scheduler_UpdateTask]: single(ScheduledTaskUpdateRequestSchema),
-  [IpcChannel.MemoryTree_RunDreamNow]: EmptyArgsSchema,
-  [IpcChannel.MemoryStore_RebuildDerivedIndexes]: EmptyArgsSchema,
+  [IpcChannel.Memory_ConsolidateNow]: EmptyArgsSchema,
+  [IpcChannel.Memory_RebuildDerivedIndexes]: EmptyArgsSchema,
+  [IpcChannel.Memory_ExcludeSession]: single(RequiredStringSchema),
   [IpcChannel.Project_AddRoot]: single(DesktopProjectRootMutationRequestSchema),
   [IpcChannel.Project_CaptureCheckpoint]: single(DesktopProjectCheckpointCaptureRequestSchema),
   [IpcChannel.Project_CommitGitChanges]: optionalSingle(DesktopProjectGitCommitRequestSchema),
@@ -525,6 +527,12 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Project_RestoreFileChange]: single(DesktopProjectFileChangeRequestSchema),
   [IpcChannel.Project_RestoreCheckpoint]: single(DesktopProjectCheckpointRestoreRequestSchema),
   [IpcChannel.System_RevealPath]: single(SystemPathActionRequestSchema),
+  [IpcChannel.System_RevokeModPermission]: single(
+    z.object({
+      modId: RequiredStringSchema,
+      permission: RequiredStringSchema,
+    })
+  ),
   [IpcChannel.Project_RollbackFileChange]: single(DesktopProjectFileChangeRequestSchema),
   [IpcChannel.Project_SetActiveRoot]: single(DesktopProjectRootMutationRequestSchema),
   [IpcChannel.System_SetSystemWorkspaceActive]: optionalSingle(OptionalSessionRequestSchema),

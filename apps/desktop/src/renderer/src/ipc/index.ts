@@ -180,6 +180,11 @@ export const rendererIpc = {
         sessionId,
         path,
       }),
+    dryRunBrowserRecipe: (sessionId, path) =>
+      invokeIpc(IpcChannel.Browser_DryRunRecipe, {
+        sessionId,
+        path,
+      }),
     saveBrowserRecipeStepFromSelection: (sessionId, request) =>
       invokeIpc(IpcChannel.Browser_SaveRecipeStepFromSelection, {
         sessionId,
@@ -370,6 +375,7 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.System_InstallModFromDirectory, request ?? {}),
     uninstallMod: (request) => invokeIpc(IpcChannel.System_UninstallMod, request),
     rollbackMod: (request) => invokeIpc(IpcChannel.System_RollbackMod, request),
+    revokeModPermission: (request) => invokeIpc(IpcChannel.System_RevokeModPermission, request),
     invokeModCapability: (request) => invokeIpc(IpcChannel.System_InvokeModCapability, request),
     installAppResourcePlugin: (request) =>
       invokeIpc(IpcChannel.System_InstallAppResourcePlugin, request),
@@ -397,10 +403,12 @@ export const rendererIpc = {
     syncKnowledgeWorkspace: (workspaceRoot, options?) =>
       invokeIpc(IpcChannel.Knowledge_SyncWorkspace, workspaceRoot, options),
     getKnowledgeDiagnostics: () => invokeIpc(IpcChannel.Knowledge_GetDiagnostics),
-    getMemoryTreeDiagnostics: () => invokeIpc(IpcChannel.MemoryTree_GetDiagnostics),
-    runMemoryDreamNow: () => invokeIpc(IpcChannel.MemoryTree_RunDreamNow),
-    getMemoryStoreOverview: () => invokeIpc(IpcChannel.MemoryStore_GetOverview),
-    rebuildMemoryDerivedIndexes: () => invokeIpc(IpcChannel.MemoryStore_RebuildDerivedIndexes),
+    getMemoryStoreOverview: () => invokeIpc(IpcChannel.Memory_GetStoreOverview),
+    getMemoryTreeDiagnostics: () => invokeIpc(IpcChannel.Memory_GetTreeDiagnostics),
+    consolidateMemoryNow: () => invokeIpc(IpcChannel.Memory_ConsolidateNow),
+    rebuildMemoryDerivedIndexes: () => invokeIpc(IpcChannel.Memory_RebuildDerivedIndexes),
+    excludeSessionFromMemory: (sessionId) =>
+      invokeIpc(IpcChannel.Memory_ExcludeSession, sessionId),
     listProviderModels: (request) => invokeIpc(IpcChannel.Model_ListProviderModels, request),
     validateProviderRuntime: (request) =>
       invokeIpc(IpcChannel.Model_ValidateProviderRuntime, request),

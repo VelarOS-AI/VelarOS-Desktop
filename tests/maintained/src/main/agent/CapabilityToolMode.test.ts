@@ -25,7 +25,7 @@ function createSession(scope: string, initialCategories: ToolCategoryId[]) {
 void describe('Desktop capability tool mode adapter', () => {
   void test('interprets an opaque browser scope without Kernel Browser semantics', () => {
     const session = createSession('browser', [
-      'general',
+      'agent-control',
       'memory',
       'project-files',
       'project-changes',
@@ -38,8 +38,18 @@ void describe('Desktop capability tool mode adapter', () => {
     })
 
     assert.equal(result.scope, 'browser')
-    assert.deepEqual(session.enabled, new Set(['general', 'memory', 'browser']))
-    assert.deepEqual(result.enabledCategories, ['browser'])
+    // 分类拆分(2026-08-05)后 browser 是虚拟 bundle,启用时展开为七个职责页。
+    const browserPages = [
+      'browser-core',
+      'browser-session',
+      'browser-observe',
+      'browser-network',
+      'browser-events',
+      'browser-files',
+      'browser-advanced',
+    ]
+    assert.deepEqual(session.enabled, new Set(['agent-control', 'memory', ...browserPages]))
+    assert.deepEqual(result.enabledCategories, browserPages)
     assert.deepEqual(result.disabledCategories, [
       'project-files',
       'project-changes',
@@ -48,13 +58,13 @@ void describe('Desktop capability tool mode adapter', () => {
   })
 
   void test('does not enable project categories until a project root is injected', () => {
-    const session = createSession('project', ['general', 'system'])
+    const session = createSession('project', ['agent-control', 'system'])
 
     synchronizeActiveCapabilityToolMode(session, {
       hasProjectWorkspace: false,
       reason: 'test',
     })
 
-    assert.deepEqual(session.enabled, new Set(['general']))
+    assert.deepEqual(session.enabled, new Set(['agent-control']))
   })
 })

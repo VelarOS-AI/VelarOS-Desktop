@@ -355,11 +355,19 @@ class StoragePathService extends Singleton {
    */
   public getChatLedgerPath(sessionId: string): string {
     return join(
-      this.getRootDir(),
-      StoragePaths.CHAT_DIR,
-      StoragePaths.CHAT_LEDGER_DIR,
+      this.getChatLedgerPartitionPath(),
       `${this.getSafeStorageSegment(sessionId, 'session')}.jsonl`
     )
+  }
+
+  /** 会话账本影子分区目录路径（枚举/清理孤儿用，不建目录）。 */
+  public getChatLedgerPartitionPath(): string {
+    return join(this.getRootDir(), StoragePaths.CHAT_DIR, StoragePaths.CHAT_LEDGER_DIR)
+  }
+
+  /** 执行观测 + prompt 审计分区目录路径（枚举/清理孤儿用，不建目录）。 */
+  public getExecutionSpanPartitionPath(): string {
+    return join(this.getRootDir(), StoragePaths.CHAT_DIR, EXECUTION_SPANS_LEDGER_DIR)
   }
 
   /**
@@ -368,9 +376,7 @@ class StoragePathService extends Singleton {
    */
   public getExecutionSpanLedgerPath(sessionId: string): string {
     return join(
-      this.getRootDir(),
-      StoragePaths.CHAT_DIR,
-      EXECUTION_SPANS_LEDGER_DIR,
+      this.getExecutionSpanPartitionPath(),
       `${this.getSafeStorageSegment(sessionId, 'session')}.jsonl`
     )
   }
@@ -381,9 +387,7 @@ class StoragePathService extends Singleton {
    */
   public getPromptAuditLedgerPath(sessionId: string): string {
     return join(
-      this.getRootDir(),
-      StoragePaths.CHAT_DIR,
-      EXECUTION_SPANS_LEDGER_DIR,
+      this.getExecutionSpanPartitionPath(),
       `${this.getSafeStorageSegment(sessionId, 'session')}.prompts.jsonl`
     )
   }
@@ -470,6 +474,25 @@ class StoragePathService extends Singleton {
   /** 确保并返回某个网站对应的浏览器 workspace 目录。 */
   public getSessionBrowserSiteWorkspaceDir(sessionId: string, url: string): string {
     return this.ensureDir(this.getSessionBrowserSiteWorkspacePath(sessionId, url))
+  }
+
+  /**
+   * 某个网站的**全局**浏览器 workspace 路径（跨会话共享，按站点 key 分格）。
+   *
+   * 目录名与会话内那份逐字一致（同一个 {@link getBrowserWorkspaceDirectoryName}），
+   * 于是「同一个站点」在新旧两处落到同名目录，读时回退不需要第二套映射规则。
+   */
+  public getBrowserSiteWorkspacePath(url: string): string {
+    return join(
+      this.getRootDir(),
+      StoragePaths.BROWSER_SITES_DIR,
+      this.getBrowserWorkspaceDirectoryName(url)
+    )
+  }
+
+  /** 确保并返回某个网站的全局浏览器 workspace 目录。 */
+  public getBrowserSiteWorkspaceDir(url: string): string {
+    return this.ensureDir(this.getBrowserSiteWorkspacePath(url))
   }
 
   /** 根据 URL 生成稳定且可读的网站 workspace 目录名。 */

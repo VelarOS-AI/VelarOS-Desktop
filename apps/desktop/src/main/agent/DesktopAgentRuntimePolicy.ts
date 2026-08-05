@@ -29,6 +29,7 @@ import {
   expandToolSpaceCategoryList,
   getDefaultToolCategoriesForSpace,
   isVelarToolFreeSpace,
+  SharedControlPlaneCategoryIds,
 } from '@shared/capabilities/DesktopToolSpacePolicy'
 
 import { getToolNamesForCategories, ToolCategoryToolNames } from '../tools/ToolCollections'
@@ -66,9 +67,13 @@ function category(
 }
 
 const DesktopToolCategories: readonly ToolCategoryDefinition[] = [
-  category('general', 'General', '通用对话、计划、交互和产物工具。', 'agent', 'resident'),
+  category('agent-control', 'Agent control', '工具面换入、子 Agent 派发与后台作业收束。', 'agent', 'resident'),
+  category('context', 'Context', '上下文召回、蒸馏与长期约束管理。', 'agent', 'resident'),
+  category('planning', 'Planning', '目标、计划与方案评审。', 'agent', 'resident'),
+  category('interaction', 'Interaction', '用户确认、提问、动作卡、通知与产物导出。', 'agent', 'resident'),
+  category('pet', 'Pet butler', '桌宠管家专属操控工具。', 'agent', 'resident'),
   category('web', 'Web', '公开网页搜索与读取。', 'network'),
-  category('browser', 'Browser', '浏览器页面观察和操作。', 'browser'),
+  category('browser', 'Browser', '浏览器能力集合。', 'browser'),
   category('game', 'Game', '声明式游戏工程编辑、运行、观察与输入验证。', 'game'),
   category('memory', 'Memory', '长期记忆检索与管理。', 'memory'),
   category('knowledge', 'Knowledge', '知识库检索与索引。', 'knowledge'),
@@ -87,6 +92,12 @@ const DesktopToolCategories: readonly ToolCategoryDefinition[] = [
   category('development-code', 'Code intelligence', '结构化代码查询。', 'development'),
 ]
 
+/** 跨空间控制面 + 联网这一份 capability 扩展带的类别集合（`velaros.desktop.general`）。 */
+const SharedControlPlaneExtensionCategoryIds = new Set<ToolCategoryId>([
+  ...SharedControlPlaneCategoryIds,
+  'web',
+])
+
 function createDesktopAgentCapabilityPorts(
   isGameModActive: () => boolean = () => false,
   getModSurface: () => Nullable<AgentModSurfaceSnapshot> = () => null
@@ -95,8 +106,10 @@ function createDesktopAgentCapabilityPorts(
     {
       descriptor: {
         id: 'velaros.desktop.general',
-        toolNames: [...ToolCategoryToolNames.general, ...ToolCategoryToolNames.web],
-        categories: DesktopToolCategories.filter(({ id }) => id === 'general' || id === 'web'),
+        toolNames: getToolNamesForCategories([...SharedControlPlaneCategoryIds, 'web']),
+        categories: DesktopToolCategories.filter(({ id }) =>
+          SharedControlPlaneExtensionCategoryIds.has(id)
+        ),
       },
     },
     {
@@ -122,7 +135,7 @@ function createDesktopAgentCapabilityPorts(
     {
       descriptor: {
         id: 'velaros.browser',
-        toolNames: [...ToolCategoryToolNames.browser],
+        toolNames: getToolNamesForCategories(['browser']),
         categories: DesktopToolCategories.filter(({ id }) => id === 'browser'),
       },
     },
@@ -251,7 +264,7 @@ function createDesktopAgentCapabilityPorts(
 const ChatProfile: AgentSurfaceProfile = {
   id: 'chat',
   toolPolicy: {
-    baseCategories: ['general'],
+    baseCategories: SharedControlPlaneCategoryIds,
     allowedCategories: AllDesktopToolCategoryIds,
     includePromptFeatureCategories: true,
     restoreApprovedCategories: true,
@@ -259,24 +272,32 @@ const ChatProfile: AgentSurfaceProfile = {
   allowSubAgents: true,
 }
 
-const BrowserControlProfile: AgentSurfaceProfile = {
-  id: 'browser-control',
+/**
+ * 这里曾经还有一个 `browser-control` 档（2026-08-05 删）。
+ *
+ * 它从未生效：`resolve` 按 `agentSurfaceId` 取档，而浏览器空间的聊天走 ChatPage、不传
+ * 该字段，恒落 chat 档；点名它的只有 browser mod manifest 的 `surfaceProfileId`，
+ * 而那个字段全仓零消费。于是同一个问题有两份互相矛盾的答案：档里写「浏览器空间可用 web
+ * 检索、不许派子 agent」，空间策略里写「web 在浏览器空间禁用」，两位作者都不知道自己那份
+ * 没生效。**surface 不是空间的轴**——surface 答「谁在调用」（聊天 / 定时任务 / 外部 agent），
+ * 空间答「在哪儿干活」，一个定时任务完全可以跑在浏览器空间里，硬把两轴合一就得二选一。
+ * 工具面唯一权威因此收在 `DesktopToolSpacePolicy`（空间轴）+ mod 空间配方，surface 只保留
+ * 真正按调用方分档的三件事。manifest 侧的 `surfaceProfileId: 'browser-control'` 同批删除。
+ */
+/**
+ * 无人值守运行档（定时任务 / 问题库修复 / 桌宠管家共用）。
+ *
+ * id 曾是 `'scheduled-task'`（2026-08-06 正名）：三个消费者里只有一个是定时任务，另外两个借壳，
+ * 于是所有按 surface 分流的观测/提示词/策略都把它们统计成定时任务。surface 答的是「谁在调用」，
+ * 这三者的共同答案是「无人值守的无头执行」——工具面权威在
+ * `agent/unattended/UnattendedTaskToolPolicy`，与本档成对读。
+ */
+const UnattendedSurfaceProfile: AgentSurfaceProfile = {
+  id: 'unattended',
   toolPolicy: {
-    baseCategories: ['general', 'browser'],
-    allowedCategories: ['general', 'browser', 'web'],
-    includePromptFeatureCategories: false,
-    restoreApprovedCategories: false,
-    hiddenToolNames: ['agent:dispatch', 'agent:run_workflow'],
-  },
-  allowSubAgents: false,
-}
-
-const ScheduledTaskProfile: AgentSurfaceProfile = {
-  id: 'scheduled-task',
-  toolPolicy: {
-    baseCategories: ['general'],
+    baseCategories: SharedControlPlaneCategoryIds,
     allowedCategories: [
-      'general',
+      ...SharedControlPlaneCategoryIds,
       'web',
       'browser',
       'office',
@@ -294,8 +315,7 @@ const ScheduledTaskProfile: AgentSurfaceProfile = {
 
 const DesktopSurfaceProfiles = new Map<AgentSurfaceId, AgentSurfaceProfile>([
   [ChatProfile.id, ChatProfile],
-  [BrowserControlProfile.id, BrowserControlProfile],
-  [ScheduledTaskProfile.id, ScheduledTaskProfile],
+  [UnattendedSurfaceProfile.id, UnattendedSurfaceProfile],
 ])
 
 function uniqueCategories(categories: readonly ToolCategoryId[]): ToolCategoryId[] {
@@ -389,7 +409,7 @@ const DesktopSubAgentDescriptors: readonly SubAgentTypeDescriptor[] = [
     roleId: 'operator',
     routeCategory: 'scout',
     workerPhase: 'researching',
-    toolCategories: ['project-files', 'web', 'development-code', 'general'],
+    toolCategories: ['project-files', 'web', 'development-code', ...SharedControlPlaneCategoryIds],
     toolNames: [],
     resourceLeaseScope: null,
     readonlyDefault: true,
@@ -406,7 +426,7 @@ const DesktopSubAgentDescriptors: readonly SubAgentTypeDescriptor[] = [
       'project-changes',
       'project-execution',
       'development-code',
-      'general',
+      ...SharedControlPlaneCategoryIds,
     ],
     toolNames: [],
     resourceLeaseScope: ProjectMutateLeaseScope,
@@ -419,7 +439,7 @@ const DesktopSubAgentDescriptors: readonly SubAgentTypeDescriptor[] = [
     roleId: 'coder',
     routeCategory: 'verifier',
     workerPhase: 'verifying',
-    toolCategories: ['project-files', 'project-execution', 'general'],
+    toolCategories: ['project-files', 'project-execution', ...SharedControlPlaneCategoryIds],
     toolNames: [],
     // `resourceLeaseScope: null` 是**判决不是遗漏**（2026-07-30 复核）：早期设计让 verify 与 edit
     // 共享写租约以保证串行，那个前提是 verify 会写盘；现在它的类别里根本没有 project-changes，
@@ -434,7 +454,7 @@ const DesktopSubAgentDescriptors: readonly SubAgentTypeDescriptor[] = [
     roleId: 'chat',
     routeCategory: 'synthesizer',
     workerPhase: 'executing',
-    toolCategories: ['general', 'web', 'project-files'],
+    toolCategories: [...SharedControlPlaneCategoryIds, 'web', 'project-files'],
     toolNames: [],
     resourceLeaseScope: null,
     readonlyDefault: false,
@@ -446,7 +466,7 @@ const DesktopSubAgentDescriptors: readonly SubAgentTypeDescriptor[] = [
     roleId: 'browser',
     routeCategory: 'browser',
     workerPhase: 'executing-tool',
-    toolCategories: ['browser', 'web', 'general'],
+    toolCategories: ['browser', 'web', ...SharedControlPlaneCategoryIds],
     toolNames: [],
     resourceLeaseScope: null,
     readonlyDefault: false,
@@ -458,7 +478,7 @@ const DesktopSubAgentDescriptors: readonly SubAgentTypeDescriptor[] = [
     roleId: 'operator',
     routeCategory: 'writer',
     workerPhase: 'executing-tool',
-    toolCategories: ['project-files', 'project-execution', 'general'],
+    toolCategories: ['project-files', 'project-execution', ...SharedControlPlaneCategoryIds],
     toolNames: [],
     resourceLeaseScope: null,
     readonlyDefault: false,
@@ -470,7 +490,7 @@ const DesktopSubAgentDescriptors: readonly SubAgentTypeDescriptor[] = [
     roleId: 'coder',
     routeCategory: 'verifier',
     workerPhase: 'verifying',
-    toolCategories: ['project-files', 'development-code', 'general'],
+    toolCategories: ['project-files', 'development-code', ...SharedControlPlaneCategoryIds],
     toolNames: [],
     resourceLeaseScope: null,
     readonlyDefault: true,

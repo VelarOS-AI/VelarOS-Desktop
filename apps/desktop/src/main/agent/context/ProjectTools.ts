@@ -10,10 +10,14 @@ import type {
 } from '../../workspace/domain'
 import { DesktopProjectAuthorization } from '../../workspace/domain'
 
+import { assertUnattendedShellCommandAllowed } from './UnattendedToolPolicy'
+
 interface BuildProjectToolContextArgs extends DesktopProjectAuthorizationArgs {
   abortSignal: AbortSignal
   /** 当前执行的审批端口；Project mutation 只能在这个动态作用域内运行。 */
   approval: ApprovalPort
+  /** 本次执行是否无人值守；与 system 面同一条 shell 白名单门（project:run 也是任意命令逃逸口）。 */
+  unattended: boolean
   /** 桌面根服务具体面（授权端口之外仍需 runWithRootOverride 等宿主方法）。 */
   workspaceRootService: WorkspaceRootService
   workspaceDomainService: WorkspaceDomainService
@@ -55,13 +59,16 @@ class ProjectToolContextBuilder {
         args.workspaceDomainService.readFile(path, startLine, endLine, maxChars, args.sessionId),
       readFiles: (paths, startLine, endLine, maxChars) =>
         args.workspaceDomainService.readFiles(paths, startLine, endLine, maxChars, args.sessionId),
-      runCommand: (command, options, allowDangerous, abortSignal) =>
-        args.workspaceDomainService.runCommand(
+      // async 与 system 面同理：门要以 rejection 出现，不能从声明返回 Promise 的 API 同步炸出去。
+      runCommand: async (command, options, allowDangerous, abortSignal) => {
+        assertUnattendedShellCommandAllowed(args.unattended, command)
+        return args.workspaceDomainService.runCommand(
           command,
           { ...options, sessionId: args.sessionId },
           allowDangerous,
           abortSignal ?? args.abortSignal
-        ),
+        )
+      },
     }
   }
 }

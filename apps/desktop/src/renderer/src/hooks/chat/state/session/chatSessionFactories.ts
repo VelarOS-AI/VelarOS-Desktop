@@ -5,7 +5,6 @@ import type {
   ThinkingBlock,
   ThinkingDepth,
 } from '@velaros-ai/agent/protocol'
-import { normalizePromptFeatures } from '@velaros-ai/agent/protocol'
 import { isObject, toNullable, toOptional } from '@velaros-ai/core'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
@@ -13,6 +12,7 @@ import {
   WorkspaceSpaceKind,
   type WorkspaceSpaceKind as WorkspaceSpaceKindValue,
 } from '@shared/capabilities/DesktopCapabilityScopes'
+import { normalizeDesktopPromptFeatures } from '@shared/capabilities/DesktopPromptFeatures'
 import {
   getWorkspaceSpaceDescriptor,
   isSiteBoundSpace,
@@ -20,10 +20,8 @@ import {
 import type {
   ChatFolder,
   ChatFolderExecutionBinding,
-  ChatFolderSurfaceScope,
   ChatRuntimeState,
   ChatSession,
-  ChatSessionKind,
   ChatWorkspaceContext,
 } from '@hooks/chat'
 import { normalizeBrowserDisplayUrl } from '@utils/browser/browserAddress.utils'
@@ -43,7 +41,7 @@ type ChatRuntimeProgressFields = Pick<
 
 type ChatRuntimeContextFields = Pick<
   ChatRuntimeState,
-  'handoffSuggestion' | 'lastContextUsageEstimate' | 'usageTelemetry' | 'evidenceLedger'
+  'handoffSuggestion' | 'lastContextUsageEstimate' | 'usageTelemetry'
 >
 
 type ChatRuntimeConnectionFields = Pick<
@@ -57,6 +55,7 @@ type ChatRuntimeAwaitingFields = Pick<
   ChatRuntimeState,
   | 'awaitingConfirmationExecutionId'
   | 'awaitingConfirmationMessage'
+  | 'awaitingConfirmationDetail'
   | 'awaitingConfirmationUserActionCards'
   | 'awaitingInputExecutionId'
   | 'awaitingInputQuestion'
@@ -115,7 +114,6 @@ const createRuntimeContextFields = (): ChatRuntimeContextFields => ({
   handoffSuggestion: createHandoffSuggestionState(),
   lastContextUsageEstimate: null,
   usageTelemetry: [],
-  evidenceLedger: [],
 })
 
 const createRuntimeConnectionFields = (): ChatRuntimeConnectionFields => ({
@@ -133,6 +131,7 @@ const createRuntimeRunFields = (): ChatRuntimeRunFields => ({
 const createRuntimeAwaitingFields = (): ChatRuntimeAwaitingFields => ({
   awaitingConfirmationExecutionId: null,
   awaitingConfirmationMessage: null,
+  awaitingConfirmationDetail: null,
   awaitingConfirmationUserActionCards: [],
   awaitingInputExecutionId: null,
   awaitingInputQuestion: null,
@@ -151,7 +150,6 @@ type WorkspaceContextRuntimeFields = Omit<
   ChatWorkspaceContext,
   | 'id'
   | 'folderId'
-  | 'kind'
   | 'title'
   | 'isPinned'
   | 'isMemberPinned'
@@ -160,6 +158,7 @@ type WorkspaceContextRuntimeFields = Omit<
   | 'rootPath'
   | 'browserSiteUrl'
   | 'goalMode'
+  | 'planMode'
   | 'promptFeatures'
   | 'pureChatMode'
   | 'selectedProvider'
@@ -218,13 +217,12 @@ export interface CreateWorkspaceContextOptions {
   id?: string
   /** 所属 folder id（= 容器 session id）；迁移期把分组键落到每个工作区上。 */
   folderId?: LooseOptional<string>
-  /** 从 folder 反范式下来的会话类型。 */
-  kind?: ChatSessionKind
   title?: string
   space?: WorkspaceSpaceKindValue
   rootPath?: LooseOptional<string>
   browserSiteUrl?: LooseOptional<string>
   goalMode?: boolean
+  planMode?: boolean
   promptFeatures?: ChatPromptFeatureId[]
   pureChatMode?: boolean
   selectedProvider?: LooseOptional<ChatProviderId>
@@ -237,12 +235,12 @@ export interface CreateWorkspaceContextOptions {
 export function createWorkspaceContext({
   id = genWorkspaceContextId(),
   folderId,
-  kind = 'chat',
   title,
   space = WorkspaceSpaceKind.Project,
   rootPath = null,
   browserSiteUrl = null,
   goalMode = false,
+  planMode = false,
   promptFeatures = [],
   pureChatMode = false,
   selectedProvider = null,
@@ -260,7 +258,6 @@ export function createWorkspaceContext({
   return {
     id,
     folderId: toNullable(folderId?.trim()) ?? '',
-    kind,
     title:
       title?.trim() ||
       (isSiteBoundSpace(space)
@@ -273,7 +270,8 @@ export function createWorkspaceContext({
     rootPath: normalizedRootPath,
     browserSiteUrl: normalizedBrowserSiteUrl,
     goalMode: spaceDescriptor.supportsGoalMode ? goalMode : false,
-    promptFeatures: pureChatMode ? [] : normalizePromptFeatures(promptFeatures),
+    planMode: pureChatMode ? false : planMode,
+    promptFeatures: pureChatMode ? [] : normalizeDesktopPromptFeatures(promptFeatures),
     pureChatMode,
     selectedProvider,
     selectedModel: selectedModel.trim(),
@@ -288,26 +286,20 @@ export function createWorkspaceContext({
 export function createFolder({
   id = genSessionId(),
   createdAt = Date.now(),
-  kind = 'chat',
-  surfaceScope = null,
   executionBinding = null,
 }: {
   id?: string
   createdAt?: number
-  kind?: ChatSessionKind
-  surfaceScope?: LooseOptional<ChatFolderSurfaceScope>
   executionBinding?: LooseOptional<ChatFolderExecutionBinding>
 } = {}): ChatFolder {
   return {
     id,
-    kind,
     title: '',
     titleManuallyEdited: false,
     isPinned: false,
     sidebarOrder: null,
     archivedAt: null,
     archivedMembers: [],
-    surfaceScope,
     executionBinding,
     createdAt,
     updatedAt: createdAt,
@@ -320,7 +312,6 @@ export interface CreateSessionOptions {
   id?: string
   /** 所属 folder id；省略时默认 = 该会话自身 id（自成一个 folder，主要用于测试/独立成员）。 */
   folderId?: string
-  kind?: ChatSessionKind
   /** 工作区名称；省略时由 space/projectRef 派生（系统→Workspace，项目→repo 名，浏览器→站点）。 */
   title?: LooseOptional<string>
   createdAt?: number
@@ -342,7 +333,6 @@ export function createSession(
   createdAt?: number,
   thinkingDepth?: unknown,
   selectedModel?: string,
-  kind?: ChatSessionKind,
   selectedProvider?: Nullable<ChatProviderId>,
   toolSurfaceProfile?: unknown,
   legacyRunProfile?: unknown,
@@ -358,7 +348,6 @@ export function createSession(
   legacyCreatedAt?: number,
   _thinkingDepth?: unknown,
   legacySelectedModel?: string,
-  legacyKind?: ChatSessionKind,
   legacySelectedProvider?: Nullable<ChatProviderId>,
   _toolSurfaceProfile?: unknown,
   _legacyRunProfile?: unknown,
@@ -375,7 +364,6 @@ export function createSession(
         id: arg,
         createdAt: legacyCreatedAt,
         selectedModel: legacySelectedModel,
-        kind: legacyKind,
         selectedProvider: legacySelectedProvider,
         goalMode: legacyGoalMode,
         pureChatMode: legacyPureChatMode,
@@ -387,7 +375,6 @@ export function createSession(
   return createWorkspaceContext({
     id,
     folderId,
-    kind: options.kind ?? 'chat',
     title: toOptional(options.title),
     space: options.space ?? WorkspaceSpaceKind.System,
     rootPath: options.projectRef,
@@ -404,12 +391,10 @@ export function createSession(
 export interface CreateFreshSessionOptions {
   id?: string
   createdAt?: number
-  kind?: ChatSessionKind
   /** @deprecated current sessions derive runtime strategy from runProfile. */
   thinkingDepth?: ThinkingDepth
   goalMode?: boolean
   pureChatMode?: boolean
-  surfaceScope?: LooseOptional<ChatFolderSurfaceScope>
   executionBinding?: LooseOptional<ChatFolderExecutionBinding>
   space?: WorkspaceSpaceKindValue
   projectRef?: LooseOptional<string>
@@ -424,19 +409,16 @@ export interface CreateFreshSessionOptions {
 export function createFreshFolder({
   id,
   createdAt = Date.now(),
-  kind = 'chat',
   goalMode = false,
   pureChatMode = false,
-  surfaceScope = null,
   executionBinding = null,
   projectRef = null,
   title,
   space = toNullable(projectRef?.trim()) ? WorkspaceSpaceKind.Project : WorkspaceSpaceKind.System,
 }: CreateFreshSessionOptions = {}): { folder: ChatFolder; session: ChatSession } {
-  const folder = createFolder({ id, createdAt, kind, surfaceScope, executionBinding })
+  const folder = createFolder({ id, createdAt, executionBinding })
   const session = createSession({
     folderId: folder.id,
-    kind,
     createdAt,
     goalMode,
     pureChatMode,

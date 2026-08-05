@@ -32,7 +32,7 @@ import { DesktopPromptFeaturePolicy } from '../agent/PromptFeaturePolicy'
 
 import type { ToolProvider, ToolRegistration } from './Provider'
 import { describeProvider } from './Provider'
-import { compactStructuredToolDescription, isStructuredToolDescription } from './ToolDescription'
+import { isStructuredToolDescription } from './ToolDescription'
 import { ToolSurfaceCatalog } from './ToolSurfaceCatalog'
 import type { ToolCategoryId, ToolContext, ToolPermission, VelaTool } from './ToolTypes'
 
@@ -180,6 +180,15 @@ class ToolRegistry {
   public setAgentModSurface(surface: AgentModSurfaceSnapshot): void {
     this.assertMutableRegistry()
     this.modSurface = surface
+  }
+
+  /**
+   * 当前 mod surface 快照，供只读消费（设置页的常驻标注等）。
+   *
+   * 运行期「这一轮带哪些工具」仍走 {@link toAiTools} 的判定，不要拿这份快照另起一套过滤。
+   */
+  public get agentModSurface(): Nullable<AgentModSurfaceSnapshot> {
+    return this.modSurface
   }
 
   /** 卸载 provider 及其名下工具。 */
@@ -366,9 +375,11 @@ class ToolRegistry {
       const providerName = transportProjection.visibleCanonicalToProvider[name]!
       const selectedSurface = this.surfaceCatalog.selectForContext(name, entry.tool, ctx)
       visibleSurfaceProfiles[name] = selectedSurface.profileId
+      // 模型面描述永远给完整版：`适合：` / `禁止：` 是行为约束，逐节压成首条等于删规则，
+      // 而工具描述在长上下文里只占很小一块。写太长由注册期硬上限拦，不在这里省。
       const description = this.structureDescription(
         entry.categoryId,
-        this.compactModelDescription(selectedSurface.description)
+        selectedSurface.description
       )
       result[providerName] = tool({
         description: rewriteCanonicalToolReferences(
@@ -613,10 +624,6 @@ class ToolRegistry {
     if (!isStructuredToolDescription(structuredDescription)) return structuredDescription
 
     return structuredDescription
-  }
-
-  private compactModelDescription(description: string): string {
-    return compactStructuredToolDescription(description)
   }
 
   private structureDescriptorDescription(descriptor: ToolDescriptor): ToolDescriptor {

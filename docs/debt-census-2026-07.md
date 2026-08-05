@@ -198,7 +198,7 @@ arch-guard 四检查（`forbid-nullish-coalescing-defaults` / `forbid-nullish-ch
 - `src/renderer/.../useChat/chatContext.tsx:37` — `UseChatReturn` = **51 成员扁平 context**（state + ~35 action fn），#1 renderer 扁平总线；因命名不含 `ContextValue` 而**逃过 object-assembly 检查**（检查覆盖缺口，非代码变干净）。
 - `src/renderer/.../useStandaloneWorkbenchPageModel.tsx:1` — 1192 行 page-model hook 返回约 20 顶层域，经 context 下发（虽多按域分组但体量巨大）。
 - `src/renderer/.../sidebarSessionList.shared.ts:132` — `SidebarSessionListControl`（15 字段整桶）透传 Sidebar→SidebarSessionList→SidebarSessionRowControl→SidebarSessionRow = 4-5 跳（§12.8 整桶透传，非按域投影）。
-- `src/renderer/.../chatTypes.ts:524/526/562` — **三名一物**：`activeFolderId`（权威）/ `activeSessionId`（投影名，~8 接口）/ `PersistedChatState.activeSessionId`（落盘名）+ `surfaceActiveFolderIds` 平行指针 Map（folder+session 重写遗留命名漂移，属命名单源问题，非独立可变副本）。
+- `src/renderer/.../chatTypes.ts:524/526/562` — **三名一物**：`activeFolderId`（权威）/ `activeSessionId`（投影名，~8 接口）/ `PersistedChatState.activeSessionId`（落盘名）（folder+session 重写遗留命名漂移，属命名单源问题，非独立可变副本）。~~+ `surfaceActiveFolderIds` 平行指针 Map~~ —— **已还清**：`surfaceScope` 整条会话分区死轴（含该 Map）已删除，全仓无写入方。
 - `packages/core/src/types/scheduledTask.ts:1`（**快照期路径，现已重构**：该文件在 Platform `packages/core` 下已不存在，`ScheduledTask` 类型现落本仓 `packages/ipc/src/desktopScheduledTaskContracts.ts`；条目保留待重新核算）— 28 处 prefer-loose-optional：扁平类型按时间生长追加可选字段（§12.8 按时间生长）。
 
 ### 状态实况备注
@@ -211,7 +211,7 @@ arch-guard 四检查（`forbid-nullish-coalescing-defaults` / `forbid-nullish-ch
 
 - **W1**：type-guard / nullish / comparison 微规则——机械可 autofix，~500 命中（scheduler + `@velaros-ai/agent` + `@velaros-ai/core`），逐目录 `check:architecture:fix`。
 - **W2**：prefer-loose-optional + emptiness / error-logging ~300 命中，半机械。
-- **W3（结构，需判断，本波核心）**：拆 `UseChatReturn` 扁平总线为 state/actions 切片 + 修 `activeSessionId↔activeFolderId` 命名单源 + 退役 `surfaceActiveFolderIds` 重复。
+- **W3（结构，需判断，本波核心）**：拆 `UseChatReturn` 扁平总线为 state/actions 切片 + 修 `activeSessionId↔activeFolderId` 命名单源（~~退役 `surfaceActiveFolderIds` 重复~~ 已随 `surfaceScope` 死轴删除还清）。
 - **W4**：跨文件重复 41 对（BrowserLoginDetection 与 BrowserScreenshotEngine 这对现已同住 `@velaros-ai/browser` 的 `./core` 与 `./runtime` 分区、markdown 块）抽共享。
 - **注**：object-assembly detector fire 0 → 结构性大对象工作对棘轮隐形，由人工评审驱动。
 

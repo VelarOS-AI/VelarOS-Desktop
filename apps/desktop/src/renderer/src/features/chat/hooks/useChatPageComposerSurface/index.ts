@@ -16,13 +16,11 @@ import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
 import { useAppResourcePluginAvailabilitySnapshot } from '@hooks/app/useAppResourcePluginAvailability'
 import { useEngineComposerCapabilities } from '@hooks/chat/composer/useEngineComposerCapabilities'
 import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'
-import {
-  useAgentEnginesEnabled,
-  useSessionEngineBinding,
-} from '@hooks/chat/composer/useSessionEngineBinding'
+import { useSessionEngineBinding } from '@hooks/chat/composer/useSessionEngineBinding'
 import type { ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
 import { useChatTurnContext } from '@hooks/chat/turncontext/useChatTurnContext'
 import { useMemoizedFn } from '@hooks/generic'
+import { useSpaceRuntimeAvailability } from '@hooks/workspace/useSpaceRuntimeGates'
 import { translateMessage } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 import { getUnavailableDesktopPromptFeaturesForScope } from '@/runtime/conversation/desktopPromptFeaturePolicy'
@@ -74,13 +72,13 @@ export function useChatPageComposerSurface(
   //
   // 这两跳**必须在装配之前**：`active` 同步可得，而声明要两跳 IPC。上一版把声明当唯一判据，
   // 于是声明到达前回落完整 Velar 输入区，每次打开/切换引擎会话都先闪一帧「AirJelly + 运行档 +
-  // 思考深度 + 技能菜单」。同时 `active` 也是 P0 的判据：引擎会话里不许注入 Velar 的方案模式，
-  // 那条注入会把唯一被引擎原生支持的目标模式静默顶掉。
+  // 思考深度 + 技能菜单」。
   const engineBinding = useSessionEngineBinding(params.currentSession.id)
   // 启用门是**第二个**事实，不能合进绑定：门关着时主进程照旧按 folders.json 把这条会话路由给
   // 引擎协调器并抛「未启用」，所以既不能假装它是 Velar 会话（给一套用不上的控件、打完字才撞墙），
   // 也不能照常问引擎能力（那一跳必抛）。做法是：Velar 控件照样让位，输入区**当场禁用并说明原因**。
-  const enginesEnabled = useAgentEnginesEnabled()
+  // 判据走空间注册表的 runtimeGate（引擎会话的成员空间恒为 engine），不再内联读那个配置键。
+  const enginesEnabled = useSpaceRuntimeAvailability(params.currentSession.space).available
   const engineCapabilities = useEngineComposerCapabilities(
     enginesEnabled ? toNullable(engineBinding?.engineId) : null
   )
@@ -109,10 +107,9 @@ export function useChatPageComposerSurface(
         surface: buildEngineComposerSurface({
           engineId: engineBinding.engineId,
           state: engineCapabilities,
-          // 与发送装配传的是**同一组入参**（引擎能力状态 + 草稿覆盖项原样 + 同一个 goalMode），
-          // 两边调用同一个纯解析器；任何一侧提前加工入参就会退回「界面一套、请求一套」。
+          // 与发送装配传的是**同一组入参**（引擎能力状态 + 草稿覆盖项原样），两边调用同一个纯解析器；
+          // 任何一侧提前加工入参就会退回「界面一套、请求一套」。
           draftOverrides: wiring.composerDraft.draft.engineOverrides,
-          goalMode: wiring.composerDraft.draft.goalMode,
           // 声明里的文案是多语的，取哪一格由界面语言决定（main 不往 renderer 塞成品单语文案）。
           locale: params.locale,
           disabled: params.isStreaming,
@@ -168,6 +165,7 @@ export function useChatPageComposerSurface(
 
   const control = buildChatPageComposerControl({
     capabilities: composerCapabilities,
+    locale: params.locale,
     executor,
     lockedPromptFeatures: params.lockedPromptFeatures,
     manualTestPrompts: params.manualTestPrompts,

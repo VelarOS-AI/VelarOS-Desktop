@@ -1,9 +1,17 @@
 import type { AgentModSurfaceSnapshot } from '@velaros-ai/agent'
 import type { ToolCategoryId } from '@velaros-ai/agent/protocol'
 
+import type { DesktopToolResidencyMark } from '@velaros/ipc'
+
 import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
-import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { ResidentControlToolNames } from '@shared/capabilities/DesktopResidentTools'
+import {
+  isWorkspaceSpaceKind,
+  type WorkspaceSpaceKind,
+} from '@shared/capabilities/DesktopCapabilityScopes'
+import {
+  ResidentCommonToolNames,
+  ResidentControlToolNames,
+} from '@shared/capabilities/DesktopResidentTools'
 import {
   AllDesktopToolCategoryIds,
   getToolCategoriesDisabledBySpaceSwitch,
@@ -48,7 +56,13 @@ function resolveDesktopToolResidency(
   const disabledConcreteCategoryIds = getToolCategoriesDisabledBySpaceSwitch(input.scope)
 
   return {
-    residentToolNames: [...new Set([...ResidentControlToolNames, ...residentModTools])],
+    residentToolNames: [
+      ...new Set([
+        ...ResidentControlToolNames,
+        ...ResidentCommonToolNames,
+        ...residentModTools,
+      ]),
+    ],
     excludedToolNames: [
       ...input.getToolNamesForCategories(
         disabledConcreteCategoryIds.filter((categoryId) => !modCategoryIds.has(categoryId))
@@ -63,4 +77,41 @@ function resolveDesktopToolResidency(
   }
 }
 
-export { hasProjectWorkspace, resolveDesktopToolResidency }
+/**
+ * 把三层常驻名单摊平成「工具名 → 常驻归属」，供设置页工具目录标注。
+ *
+ * 与 {@link resolveDesktopToolResidency} 同源但回答的问题不同：那边答「这一轮请求带哪些
+ * schema」，会被空间、类别隔离和运行态可用性裁一遍；这里答「这个工具**声明**在哪儿常驻」，
+ * 因此刻意不做任何可用性过滤——目录展示的是声明面，掺进运行态会让同一个工具在不同时刻
+ * 显示成不同结论。
+ *
+ * 只收录能对上 Desktop 空间枚举的空间 id：`resolveDesktopToolResidency` 也是按空间枚举判等
+ * 取配方的，一个对不上的空间 id 在运行期永远不会生效，标出来等于骗人。
+ */
+function describeDesktopToolResidency(
+  modSurface: Nullable<AgentModSurfaceSnapshot>
+): Record<string, DesktopToolResidencyMark> {
+  const spacesByToolName = new Map<string, WorkspaceSpaceKind[]>()
+  for (const space of modSurface?.spaces ?? []) {
+    if (!isWorkspaceSpaceKind(space.id)) continue
+    for (const toolName of space.residentToolNames ?? []) {
+      const spaces = spacesByToolName.get(toolName) ?? []
+      spaces.push(space.id)
+      spacesByToolName.set(toolName, spaces)
+    }
+  }
+
+  const marks: Record<string, DesktopToolResidencyMark> = {}
+  for (const toolName of [...ResidentControlToolNames, ...ResidentCommonToolNames]) {
+    marks[toolName] = { global: true, spaces: [] }
+  }
+  for (const [toolName, spaces] of spacesByToolName) {
+    // 全局常驻已经覆盖每个空间，再列空间只会让徽标自相矛盾。
+    if (marks[toolName]?.global) continue
+    marks[toolName] = { global: false, spaces }
+  }
+
+  return marks
+}
+
+export { describeDesktopToolResidency, hasProjectWorkspace, resolveDesktopToolResidency }

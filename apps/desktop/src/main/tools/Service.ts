@@ -1,6 +1,8 @@
-import type { ToolOverview } from '@velaros-ai/agent/protocol'
 import { Log } from '@velaros-ai/core'
 
+import type { DesktopToolOverview } from '@velaros/ipc'
+
+import { describeDesktopToolResidency } from '../agent/DesktopToolResidency'
 import type { ConfigService } from '../config/Service'
 
 import { McpServerManager } from './mcp/McpServerManager'
@@ -38,7 +40,7 @@ class ToolService {
   }
 
   /** 供 ToolIpc 调用的纯业务方法 */
-  public getOverview(): ToolOverview {
+  public getOverview(): DesktopToolOverview {
     const systemConfig = this.configService.systemConfig
     const disabledToolNames = systemConfig.disabledToolNames
     const knownCategories = new Set(Object.keys(ToolCategoryToolNames))
@@ -49,12 +51,14 @@ class ToolService {
           knownCategories.has(entry.category.id) && entry.tools.some((tool) => tool.systemEnabled)
       )
       .map((entry) => entry.category.id)
-    const overview: ToolOverview = {
+    const overview: DesktopToolOverview = {
       enabledCategories,
       disabledToolNames: [...disabledToolNames],
       providers: this.toolRegistry.providerDescriptors,
       categories,
       totalTools: categories.reduce((count, entry) => count + entry.tools.length, 0),
+      // 常驻名单一半在 shared 常量、一半在各能力包的空间配方；设置页不该两头各猜一份。
+      residencyByToolName: describeDesktopToolResidency(this.toolRegistry.agentModSurface),
     }
 
     this.log.debug('tool overview requested', {

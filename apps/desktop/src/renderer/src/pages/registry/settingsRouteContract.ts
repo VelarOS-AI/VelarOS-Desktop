@@ -3,8 +3,10 @@ import { isString } from '@velaros-ai/core'
 import {
   isDebugOnlySettingsTabRoute,
   isSettingsTabRouteId,
+  resolveSettingsTabRoute,
   type SettingsTabRouteId,
   SettingsTabRouteIds,
+  SettingsTabRouteRedirects,
 } from '@velaros/ipc'
 
 import type { MessageKey } from '@/i18n'
@@ -55,10 +57,18 @@ export const SettingsDomainOrder = SettingsTabRouteDefinitions.map(
 /**
  * 允许零注册分区的领域。
  *
- * 只有扩展区——它是「装了 mod 才出现」的容器。其余领域为空即 builtin 分区漏注册，
- * 注册表会当场抛错而不是渲染一个空白 tab。
+ * 只有**已重定向的旧 tab**——它们的分区都搬进「扩展」聚合页了，路由仍认（深链、书签、
+ * 桌宠产品手册、hook 的 `navigate --tab`），但自己不再渲染任何东西，因此也不出现在 tab 条上
+ * （可见性判据「有没有分区」自动把它们滤掉）。
+ * 其余领域为空即 builtin 分区漏注册，注册表会当场抛错而不是渲染一个空白 tab；
+ * 扩展区现在恒有总览分区，不再豁免。
  */
-export const SettingsDomainsAllowedEmpty = ['extensions'] as const satisfies readonly SettingsTab[]
+export const SettingsDomainsAllowedEmpty = Object.keys(
+  SettingsTabRouteRedirects
+) as readonly SettingsTab[]
+
+/** 旧 tab → 现落点（「扩展」聚合页）。深链与页内跳转都要过这一层。 */
+export { resolveSettingsTabRoute }
 
 interface SettingsFocusTargetDefinitionBase {
   value: string

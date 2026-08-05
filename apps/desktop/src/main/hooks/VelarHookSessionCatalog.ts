@@ -4,7 +4,6 @@ import { asRecord, readStringScalar } from '@velaros-ai/core/utils/unknownJsonRe
 
 import {
   type ChatSessionStateDiskEntry,
-  type VelarHookListSessionsCommand,
   type VelarHookListSessionsData,
   type VelarHookSessionFolderSummary,
   type VelarHookSessionMemberSummary,
@@ -46,10 +45,11 @@ function createRegistryOnlyMember(
   sessionId: string,
   folder: ChatFolderRegistryEntry
 ): VelarHookSessionMemberSummary {
+  // 注册表里有、磁盘上还没有 manifest 的成员：空间与工作区根只能等它自己落盘后才知道。
   return {
     sessionId,
-    space: folder.surfaceScope ? 'project' : null,
-    workspaceRoot: toNullable(folder.surfaceScope?.resourceId),
+    space: null,
+    workspaceRoot: null,
     title: null,
     messageCount: 0,
     updatedAt: folder.updatedAt,
@@ -61,6 +61,7 @@ function createFolderSummary(
   members: VelarHookSessionMemberSummary[],
   registryFolder: LooseOptional<ChatFolderRegistryEntry>
 ): VelarHookSessionFolderSummary {
+  // Desktop 只有一个会话面（主窗口聊天面）——folder 不再带任何表面/项目分区轴。
   const orderedMembers = [...members].sort((left, right) => right.updatedAt - left.updatedAt)
   // hook 寻址语义是「最近活跃成员」：注册表指针只有在不落后于最新成员时才可信——
   // registry 落盘可能滞后于成员会话落盘（hook 刚建的新成员跑完任务后，注册表指针
@@ -70,12 +71,9 @@ function createFolderSummary(
   const registryIsFresh = (registryFolder?.updatedAt ?? 0) >= (freshestMember?.updatedAt ?? 0)
   const activeMemberSessionId =
     (registryIsFresh ? registryPointer : null) ?? freshestMember?.sessionId ?? registryPointer ?? ''
-  const surfaceScope = toNullable(registryFolder?.surfaceScope)
 
   return {
     folderId,
-    surface: surfaceScope ? 'workbench' : 'chat',
-    projectRoot: toNullable(surfaceScope?.resourceId),
     title: toNullable(readStringScalar(registryFolder?.title)),
     activeMemberSessionId,
     updatedAt: Math.max(registryFolder?.updatedAt ?? 0, orderedMembers[0]?.updatedAt ?? 0),
@@ -88,20 +86,10 @@ function createFolderSummary(
   }
 }
 
-function matchesQuery(
-  folder: VelarHookSessionFolderSummary,
-  query: Pick<VelarHookListSessionsCommand, 'surface' | 'projectRoot'>
-): boolean {
-  if (query.surface && folder.surface !== query.surface) return false
-  const projectRoot = readStringScalar(query.projectRoot)
-  return !projectRoot || folder.projectRoot === projectRoot
-}
-
-/** 从成员 manifest + folder 注册表构建 hook 可寻址目录，并保留旧版 Workbench 数据隔离。 */
+/** 从成员 manifest + folder 注册表构建 hook 可寻址目录。 */
 export function buildVelarHookSessionCatalog(
   entries: ChatSessionStateDiskEntry[],
-  registry: LooseOptional<ChatFolderRegistrySnapshot>,
-  query: Pick<VelarHookListSessionsCommand, 'surface' | 'projectRoot'> = {}
+  registry: LooseOptional<ChatFolderRegistrySnapshot>
 ): VelarHookListSessionsData {
   const registryFolders = new Map(
     (registry?.folders ?? []).map((folder) => [folder.id, folder] as const)
@@ -137,7 +125,6 @@ export function buildVelarHookSessionCatalog(
         registryFolders.get(folderId)
       )
     )
-    .filter((folder) => matchesQuery(folder, query))
     .sort((left, right) => right.updatedAt - left.updatedAt)
 
   return { folderCount: folders.length, folders }

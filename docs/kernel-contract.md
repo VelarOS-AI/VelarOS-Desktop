@@ -116,7 +116,9 @@ Ring 0 的最小完整集只有：
 3. **generic session / run identity**：只标识生命周期与归属，不解释聊天、工作区或 Agent 回合。
 4. **capability registry**：`provides` / `requires` / 版本与健康状态；不内建具体 capability。
 5. **permission broker**：所有能力调用的集中授权检查，默认 deny，产品策略只能收紧或提供明确
-   decision，不能旁路。
+   decision，不能旁路。**「默认 deny」与「有正规授权面」是同一条判决的两半**（2026-08-06 P2）：
+   宿主注入 broker 是必做项，不是可选项——只留 `DenyAllKernelPermissionBroker` 会让声明了权限位的
+   能力操作恒被拒且无路可走。Desktop 侧落点见 `apps/desktop/src/main/kernel/ModPermissionBroker.ts`。
 6. **event stream**：模块生命周期、能力调用、权限与运行状态的通用事件。
 7. **namespaced state**：模块隔离的状态命名空间与 storage projection 接口，不认识业务表。
 8. **opaque refs**：`ScopeRef` / `ResourceRef` 只携带 identity 与 owner；解释权属于提供它的模块。
@@ -237,12 +239,19 @@ agent-lab 全量归档）；span 模型覆盖 model/tool/memory/policy 四类 + 
 get_debug / agent-lab / 未来 UI 执行时间线（新界面组装件）。对应 kernel-evolution-plan
 Phase 8 提前为主线，随 WS2-B 之后落。
 
-**执行模式能力化（2026-07-24 用户裁决）**：计划模式 / 目标模式 / 方案模式等执行模式做成**小的
-能力拓展**——一个模式 = ExecutionModeDescriptor 声明式捆绑（提示词段 + 工具面投影 + 会话粘性
-规则 + 完成语义，如方案模式"批准后自动退出"），经注册表装配；三个官方模式重表达为首批预制
-descriptor（行为不变），新模式=纯声明零改码。抽取时顺带优化去重（模式逻辑现散在提示词构建 /
-工具门控 / promptFeatures 粘性三处）。实施乘 prompt-context-assembly 吸收单元（kernel 吸收的
-最后一块）同批。
+**执行模式能力化（2026-07-24 用户裁决，2026-08-05 收窄）**：计划模式 / 目标模式等执行模式做成
+**小的能力拓展**——一个模式 = ExecutionModeDescriptor 声明式捆绑（提示词段投影 + 会话粘性规则），
+经注册表装配；官方模式重表达为预制 descriptor，新模式=纯声明零改码。抽取时顺带优化去重（模式
+逻辑曾散在提示词构建 / promptFeatures 粘性两处）。
+
+> **2026-08-05 收窄**：descriptor 的**工具面投影与完成语义两轴已处决**，模式不再是工具门的输入。
+> 同批裁决把方案模式（proposal）整体从执行模式降级为**技能**（`skills-market/proposal.md`）：
+> 「先方案后实施」属拦截三分法第 1 类（工作流编排纪律），只许走提示词与技能文书，禁运行时拦截，
+> 判据全文见 [design-principles.md §7](./design-principles.md#7-拦截三分法2026-08-05-用户裁决精确化)。
+> `proposal:get` / `proposal:review` 两个工具与审批卡保留，降为 `planning` 分类的普通按需工具；
+> 「批准前不动手」由技能文书约束，兜底是 ws_edit 事务回滚与破坏性命令硬门。
+> 同批处决的还有收尾门的 `execution-plan-required` 硬拦截，以及「模型自建 goal 反锁会话」——
+> 目标收尾门只在用户**显式**开启目标模式时生效。
 
 **装配即注册（2026-07-23 用户裁决）**：工具合集与空间集合一律经**注册面**装配——工具包出
 manifest 声明（名字 / 分类 / 空间可见性 / 常驻性），空间由 descriptor 注册轴声明（browser 空间
@@ -449,6 +458,17 @@ memory-tree 第六轮模型 DDL **永不进协议包**。三端口之外一定�
   两 app 同嵌一数据根 = 文件锁拒绝 + 引导走 serve 模式。
 - **六动词族 + 管理面**：capture / recall / dream / inspect / erase / govern + open/migrate/backup/
   verify/stats；事件订阅 `tree.diff.committed` / `dream.completed` / `memory.captured` / `erase.verified`。
+  > **2026-08-05 改判（动词表收敛 4+2，`erase` 改名 `archive`）**：窄端口动词面收敛为
+  > **权威层四必备 `capture / recall / inspect / archive`** + **能力扩展 `dream / govern`**
+  > （由后端按实现声明，`supportsMemoryBackendVerb` 探明才亮）。
+  > 理由：本表是照「记忆树引擎」形态画的，§15.7 把默认后端改成 `memory-files` 之后，六动词里
+  > `dream` / `govern` 对默认形态无意义，而 `erase` **两个实现做的都是归档**（退出召回、内容不删）
+  > ——名字直接印在用户设置页上，会让用户合理认为「记忆可以删」，而当时没有任何路径能物理删除。
+  > **可证明擦除（crypto-shred）不因此取消**，它转为**记忆树档的产品级需求**（见
+  > [memory-product.md](./memory-product.md#真擦除purge需求转记忆树档待落地)）：落地时必须
+  > 同时带工具与 UI 入口，**没有入口就不写进动词表**。落地面：
+  > `@velaros-ai/memory` 的 `MemoryBackendVerb` / `RequiredAuthorityMemoryVerbs`，
+  > 解析器 `resolveMemoryStoreBackend` 对缺必备动词的权威层一律跳过（半个真相层等于没装）。
 - **差异化**（非向量库，是记忆引擎）：Evidence 溯源 + Dream 消化器 + TreeDiff 版本化投影 + 可证明擦除
   （crypto-shred，`ContentKeyService` 必须进第一版实现，**密钥体系不可后补、禁"先明文后加密"伪分期**）。
 - **BYO-Model 端口**：Dream / Sanitize / SemanticExtraction / embedding 全走 ModelProvider 端口，
@@ -509,7 +529,9 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
   `baselines/` 快照与 `check:*-schemas` 保形门。固定产品电池不再是验收权威。
 - **实测校准常数**（几十小时真机实验数据，**只准被新实验推翻，不准被新架构删除**，迁移时原样带走、
   禁"顺手重估"）：
-  - 治理窗口 `min(模型窗口, 200K)`
+  - 治理窗口上限 **200K**（2026-08-05 量纲统一批起，G = `min(cap 200K, 送核门余量)`，
+    见 [上下文治理 v2 设计](./context-governance-v2-design.md) §17；cap 这个数没被推翻，
+    被改的是它下面那一半推导）
   - handoff 阈值 **35**（两簇实测校准，原 70 是拍的）
   - 压缩水位数学（80 / 50，16 个触发数学 check）
   - 契约租约 10min / 6 轮

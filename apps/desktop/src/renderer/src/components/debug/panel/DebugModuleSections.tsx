@@ -173,7 +173,6 @@ export function DebugModuleSections({
             lastRunFinishedAt: snapshot.runtime.lastRunFinishedAt,
             lastContextUsageEstimate: snapshot.runtime.lastContextUsageEstimate,
             usageTelemetry: snapshot.runtime.usageTelemetry,
-            evidenceLedger: snapshot.runtime.evidenceLedger,
             stickyDockItems: snapshot.runtime.stickyDockItems,
             awaitingConfirmation: {
               executionId: snapshot.runtime.awaitingConfirmationExecutionId,

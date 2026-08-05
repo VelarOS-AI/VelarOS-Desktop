@@ -18,7 +18,24 @@ export const StoragePaths = {
   CHAT_LEDGER_DIR: 'ledger',
   CHAT_SESSION_ARCHIVE_DIR: 'archive',
   CHAT_SESSION_SCRATCH_DIR: 'workspace',
+  /**
+   * 会话下的浏览器工作区根（**历史位置**，现只读）。
+   *
+   * 站点资产 2026-08-05 起按 origin 落 {@link BROWSER_SITES_DIR}；这一格保留是为了让老会话
+   * 攒下的 recipe / 快照 / 用户脚本仍读得出来（写只写新位置，不做一次性搬迁脚本）。
+   */
   CHAT_SESSION_BROWSER_DIR: 'browser',
+  /**
+   * 站点浏览器工作区（**按站点分格，跨会话共享**）。
+   *
+   * 修的是「同一个『站点』被切成三条互不对齐的隔离轴」：登录态早已全局单 partition、
+   * 站点记忆早已按 origin 分格，只有 recipe / 用户脚本 / 页面快照还按 sessionId 分家。
+   * 于是用户昨天给 example.com 攒了半小时的 recipe，今天新开一个 example.com 会话——
+   * 登录还在、记忆还在、recipe 全空，他会合理推断「这站的资产丢了」；反过来做安全推理时
+   * 又会以为「每个浏览器会话是独立沙箱」，而 cookie 其实是全局共享的。
+   * 空间 manifest 声明的 `identityStrategy: 'origin'` 现在在存储上是真的。
+   */
+  BROWSER_SITES_DIR: 'browser-sites',
   /**
    * 外部 agent 引擎分区（engine 空间会话）：turn WAL + 挂起审批。
    *

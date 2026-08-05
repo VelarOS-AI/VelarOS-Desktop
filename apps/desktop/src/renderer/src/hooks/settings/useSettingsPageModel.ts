@@ -8,6 +8,7 @@ import {
   getSettingsFocusElement,
   getSettingsTabForFocusTarget,
   isSettingsTabVisible,
+  resolveSettingsTabRoute,
   type SettingsContribution,
   type SettingsFocusTarget,
   type SettingsTab,
@@ -46,7 +47,10 @@ export function useSettingsPageModel({
 }: UseSettingsPageModelInput): SettingsPageModel {
   const { debugFeaturesEnabled } = useRendererPreferences()
   const featureAccess = useCloudFeatureAccess()
-  const [activeTab, setActiveTab] = useState<SettingsTab>(DefaultSettingsTab)
+  const [rawActiveTab, setActiveTab] = useState<SettingsTab>(DefaultSettingsTab)
+  // 旧 tab 一律折到它现在的落点：路由认得它们（深链 / 书签 / 桌宠产品手册），但页面上没有它们
+  // 的格子。折在**读**这一侧而不是写：写侧再包一层就多一个不稳定的函数身份，effect 依赖表跟着脏。
+  const activeTab = resolveSettingsTabRoute(rawActiveTab)
   const providerCardRef = useRef<LooseOptional<HTMLDivElement>>(null)
 
   const visibility = useMemo<SettingsTabVisibilityContext>(
@@ -58,14 +62,15 @@ export function useSettingsPageModel({
     [contributions, debugFeaturesEnabled, featureAccess]
   )
 
-  // 关闭调试能力、或停用了扩展区最后一个 mod 时，当前 tab 会变不可见：拉回默认，避免空路由。
+  // 关闭调试能力、或某个领域的分区全没了时，当前 tab 会变不可见：拉回默认，避免空路由。
   useEffect(() => {
     if (!isSettingsTabVisible(activeTab, visibility)) setActiveTab(DefaultSettingsTab)
   }, [activeTab, visibility])
 
   useEffect(() => {
-    const nextTab =
+    const requested =
       requestedTab ?? (requestedFocus ? getSettingsTabForFocusTarget(requestedFocus) : null)
+    const nextTab = requested ? resolveSettingsTabRoute(requested) : null
 
     if (!nextTab || !isSettingsTabVisible(nextTab, visibility)) return
 

@@ -3,7 +3,6 @@ import type { SkillSummary } from '@velaros-ai/agent/protocol'
 import { useAppConfig,useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useChat } from '@hooks/chat/runtime/hooks/useChat'
-import type { ChatFolderSurfaceScope } from '@hooks/chat/runtime/models/chatTypes'
 import { useInstalledSkills } from '@hooks/chat/useInstalledSkills'
 import { useI18n } from '@/i18n'
 
@@ -14,7 +13,6 @@ import { useAgentSurfacePreflight } from './useAgentSurfacePreflight'
 
 export interface UseAgentSurfaceRuntimeContextParams {
   onOpenSettingsLocation?: (tab: 'system' | 'model' | 'tools', focus: 'provider') => void
-  surfaceScope?: LooseOptional<ChatFolderSurfaceScope>
 }
 
 type ChatRuntimePick = Pick<
@@ -63,13 +61,12 @@ export interface UseAgentSurfaceRuntimeContextResult {
 
 export function useAgentSurfaceRuntimeContext({
   onOpenSettingsLocation,
-  surfaceScope = null,
 }: UseAgentSurfaceRuntimeContextParams): UseAgentSurfaceRuntimeContextResult {
   const i18n = useI18n()
   const { modelProvider } = useAppConfig()
   const installedSkills = useInstalledSkills()
   const { debugFeaturesEnabled } = useRendererPreferences()
-  const chatRuntime = useChat({ surfaceScope })
+  const chatRuntime = useChat()
 
   const preflight = useAgentSurfacePreflight({
     onOpenSettingsLocation,

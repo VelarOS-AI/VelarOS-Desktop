@@ -32,6 +32,7 @@ export const enUSMessages = {
     approve: 'Approve',
     reject: 'Reject',
     skip: 'Skip',
+    expand: 'Expand',
     refresh: 'Refresh',
     settings: 'Settings',
     chat: 'Chat',
@@ -725,6 +726,11 @@ export const enUSMessages = {
     add: 'Add workspace',
     empty: 'No workspace roots are available in this session yet.',
     select: 'Select workspace',
+    runtimeGateDisabledBadge: 'Disabled',
+    runtimeGateDisabledHint:
+      'This workspace is turned off: its content stays read-only. Enable it under "{path}" to continue.',
+    runtimeGateDisabledHintNoSettings:
+      'This workspace is turned off: its content stays read-only. Enable it to continue.',
     launchEyebrow: 'VELAROS',
     launchTitle: 'Start from a workspace',
     launchDescription: 'Choose the workspace that fits this task.',
@@ -955,6 +961,10 @@ export const enUSMessages = {
     workspaceArtifactsCopyPath: 'Copy path',
     workspaceArtifactsCopiedPath: 'Path copied',
     workspaceArtifactsDryRun: 'Try recipe',
+    workspaceArtifactsDryRunRunning: 'Checking…',
+    workspaceArtifactsDryRunFailed: 'Dry run failed; see the error above.',
+    workspaceArtifactsDryRunCounts: '{total} steps · {ready} matched · {skipped} skipped',
+    workspaceArtifactsDryRunMissingInputs: 'Still needs before a real run: {names}',
     workspaceArtifactsViewRun: 'View run record',
     workspaceArtifactsCount: '{count} items',
     workspaceArtifactsKindEmpty: 'No {kind} yet.',
@@ -1080,6 +1090,14 @@ export const enUSMessages = {
     archiveWorkspace: 'Archive workspace',
     archiveWorkspaceErrorTitle: 'Failed to archive workspace',
     archiveWorkspaceErrorFallback: 'Something went wrong while archiving the workspace.',
+    excludeFromMemory: 'Do not remember this conversation',
+    excludeFromMemoryPending: 'Withdrawing from memory…',
+    excludeFromMemorySuccess: 'This conversation was withdrawn from memory ({count} entries).',
+    excludeFromMemoryEmpty: 'This conversation produced no memories yet; nothing to withdraw.',
+    excludeFromMemoryUnsupported:
+      'The active memory backend does not support per-conversation exclusion.',
+    excludeFromMemoryErrorTitle: 'Failed to withdraw from memory',
+    excludeFromMemoryErrorFallback: 'Something went wrong while withdrawing from memory.',
     deleteFolderDialogTitle: 'Delete folder “{title}”?',
     deleteFolderDialogDescription:
       'All workspaces in this folder and their messages will be permanently deleted.',
@@ -1122,9 +1140,8 @@ export const enUSMessages = {
     subtitle:
       'Archived folders and workspaces stay out of the sidebar while their messages and workspace data remain available.',
     searchPlaceholder: 'Search archived folders and workspaces',
-    sectionFolders: 'By folder',
-    sourceChat: 'Chat',
-    sourceLegacyProject: 'Legacy project record',
+    sectionFolders: 'Archived chats',
+    sectionWorkspaces: 'Archived workspaces inside chats',
     folderCount: '{count} folders',
     workspaceCount: '{count} archived workspaces',
     sectionChat: 'Chats',
@@ -1153,9 +1170,6 @@ export const enUSMessages = {
     deleteErrorFallback: 'Something went wrong while deleting the session. Please try again.',
     restoreErrorTitle: 'Failed to unarchive session',
     restoreErrorFallback: 'Something went wrong while restoring the session. Please try again.',
-    restoredLegacyProjectTitle: 'Legacy project record restored',
-    restoredLegacyProjectDescription:
-      'Data for project "{name}" is retained. Use the independent VelarOS Workbench app for a full IDE.',
   },
   chat: {
     workspaceAriaLabel: 'Chat workspace',
@@ -1344,6 +1358,9 @@ export const enUSMessages = {
     flaggedTaskStatusCompleted: 'Fix completed',
     flaggedTaskStatusFailed: 'Fix failed',
     flaggedTaskStatusDismissed: 'Dismissed',
+    userActionCardTimedOut: 'The action card timed out without a response.',
+    flaggedTaskAccept: 'Accept and fix',
+    flaggedTaskDismiss: 'Dismiss',
     scheduledTaskCardTitle: 'Create scheduled task',
     scheduledTaskCardDescription:
       'Review and edit as needed; confirm to create this scheduled task.',
@@ -1411,9 +1428,6 @@ export const enUSMessages = {
     handoffMemoryQuestion: 'Session handoff: produce a continuation brief for a fresh session',
     composerPlanModeHint:
       'Lets the model maintain a visible plan during execution so steps, progress, and completion stay explicit.',
-    composerProposalMode: 'Proposal mode',
-    composerProposalModeHint:
-      'Limits the conversation to research, questions, and proposal review. It closes automatically after approval.',
     composerHtmlArtifacts: 'HTML Live Preview',
     composerHtmlArtifactsHint:
       'Best for simple pages, cards, static content, and lightweight interactions.',
@@ -1518,7 +1532,9 @@ export const enUSMessages = {
     composerSkillCount: '{count} available skills',
     composerSkillBuiltInBadge: 'Official',
     composerSlashSkillHeader: 'Skills — Enter to load, Esc to dismiss',
-    composerCommentMentionHeader: 'Comments — Enter to select, Esc to dismiss',
+    composerMentionHeader: 'References — Enter to select, Esc to dismiss',
+    composerGameSelectionMentionHeader: 'Selected entities — Enter to reference, Esc to dismiss',
+    composerGameSelectionMentionRemove: 'Remove this entity',
     composerTests: 'Tests',
     composerTestsHint:
       'Opens manual test prompts for quickly validating confirmations, plugins, and runtime flows.',
@@ -2191,14 +2207,16 @@ export const enUSMessages = {
     confirmRejection: 'Confirm rejection',
     genericRejectionPlaceholder:
       'Tell the model why, suggest an alternative path, or say what to skip. You can also leave this blank.',
-    descriptionSeparator: ', ',
-    capabilityRequest: 'Capability request',
-    capabilityRequestWithCapability: 'Capability request: {capability}',
-    capabilityReason: 'Reason: {reason}',
-    workspaceRequest: 'Workspace authorization request',
-    workspaceRequestWithType: 'Workspace request: {type}',
-    workspaceTarget: 'Target: {root}',
-    workspaceOperation: 'Operation: {operation}',
+    toolCategoryTitle: 'Tool authorization request',
+    toolCategoryDescription:
+      'Approving lets every “{category}” tool run in this session without asking again.',
+    toolCategoryTool: 'Triggered by: {tool}',
+    mcpToolTitle: 'External MCP tool call',
+    mcpToolDescription: 'The model wants to call “{tool}” on server “{server}”.',
+    skillLoadTitle: 'Skill load request',
+    skillLoadDescription:
+      'The model wants to read the full body of skill “{label}”; approving stops the prompts for this session.',
+    skillLoadId: 'Skill id: {id}',
   },
   systemToolInstall: {
     defaultTool: 'tool',
@@ -2303,6 +2321,23 @@ export const enUSMessages = {
     tabPlugins: 'Plugins',
     tabConnectors: 'CLI',
     tabExtensions: 'Extensions',
+    extensionsOverviewTitle: 'Installed extensions',
+    extensionsOverviewDescription:
+      'Plugins, CLI connectors, Mods, and skills are all things you installed. This page shows what is installed and what is on, grouped by source. Enabling and disabling still runs through each mechanism.',
+    extensionsInstalledCount: '{count} installed',
+    extensionsGroupPluginTitle: 'Resource plugins',
+    extensionsGroupPluginHint: 'Heavyweight capability packs that ship their own runtime.',
+    extensionsGroupPluginEmpty: 'No resource plugins installed yet.',
+    extensionsGroupConnectorTitle: 'CLI connectors',
+    extensionsGroupConnectorHint:
+      'Command line tools already on this machine; install and sign in to use them. They have no separate on/off switch.',
+    extensionsGroupConnectorEmpty: 'No command line tools available to connect.',
+    extensionsGroupModTitle: 'Mods',
+    extensionsGroupModHint: 'Declarative contribution packs; bundled official packs can only be disabled.',
+    extensionsGroupModEmpty: 'No mods installed yet.',
+    extensionsGroupSkillTitle: 'Skills',
+    extensionsGroupSkillHint: 'Markdown behavior knowledge injected in full once selected.',
+    extensionsGroupSkillEmpty: 'No skills installed yet.',
     tabTools: 'Tools',
     tabMods: 'Mods',
     modsTitle: 'Mod registry',
@@ -2332,6 +2367,10 @@ export const enUSMessages = {
     modsUninstalledPreserved: 'Uninstalled "{id}"; data preserved.',
     modsUninstalledCleared: 'Uninstalled "{id}" and cleared its data.',
     modsRolledBack: 'Rolled back "{id}".',
+    modsPermissionGranted: 'Granted permission: {permission}',
+    modsPermissionGrantedHint: '"{id}" may use this capability without asking again.',
+    modsPermissionRevoke: 'Revoke',
+    modsPermissionRevoked: 'Revoked "{permission}" from "{id}".',
     modsUnsignedSource: 'Unsigned source',
     marketUnsignedSourceBadge: 'Unsigned source',
     marketUninstallAction: 'Uninstall',
@@ -2524,7 +2563,7 @@ export const enUSMessages = {
       'Allow the runtime to write and reuse project/session memory when appropriate.',
     memoryTitle: 'Memory',
     memoryDescription:
-      'The Memory Tree has no visual page yet, but Evidence capture, background classification, durable storage, and model recall continue to work internally.',
+      'Memory has no visual page yet, but capture, durable storage, and model recall continue to work internally.',
     memoryOverviewTitle: 'Memory runtime',
     memoryEnabledLabel: 'Automatic memory',
     memoryEnabledHint:
@@ -2544,6 +2583,8 @@ export const enUSMessages = {
     memoryCaptureChatLabel: 'Conversations',
     memoryCaptureChatHint:
       'Retain user messages and conversation evolution for continuity across sessions.',
+    memoryCaptureExcludeSessionHint:
+      'To keep one conversation out of memory, use "Do not remember this conversation" on that session in the sidebar (requires a backend that supports per-source exclusion).',
     memoryCaptureWorkspaceLabel: 'Workspace',
     memoryCaptureWorkspaceHint:
       'Record successful inspect, edit, execute, and development-code actions without copying file bodies or command output.',
@@ -2555,13 +2596,12 @@ export const enUSMessages = {
       'Record task phases and outcomes to form an episode from start to finish.',
     memoryDiagnosticsTitle: 'Growth and diagnostics',
     memoryDiagnosticsDescription:
-      'Inspect the local memory kernel or consolidate Evidence that has not been classified yet.',
+      'Real readings from the active memory backend. Consolidate now appears only when the backend has a consolidation pipeline.',
     memoryRuntimeStatusLabel: 'Local memory status',
-    memoryRuntimeStatusLoading: 'Reading memory kernel status…',
-    memoryRuntimeStatusSummary:
-      '{evidence} Evidence · {claims} Claims · {pending} pending · tree version v{version}',
+    memoryRuntimeStatusLoading: 'Reading memory status…',
+    memoryRuntimeStatusSummary: '{items} memories · {pending} pending',
     memoryTreeStateLabel: 'Classification result',
-    memoryTreeStateHint: 'V1 shows statistics only, without a Memory Tree visualization.',
+    memoryTreeStateHint: 'Memory-tree statistics only; file memory has no such layer.',
     memoryTreeStateValue:
       '{concepts} concepts · {episodes} episodes · {relations} relations · {nodes} tree nodes',
     memoryRefreshAction: 'Refresh',
@@ -2572,13 +2612,17 @@ export const enUSMessages = {
       'Classified {count} Evidence items. Current tree version: v{version}.',
     memoryRunFailed: 'Memory growth failed',
     memoryDiagnosticsFailed: 'Could not read memory status',
+    memoryTreeDiagnosticsFailed: 'Could not read memory-tree statistics',
     memoryConfigSaveFailed: 'Could not save memory settings',
     memoryBackendTitle: 'Memory backends',
     memoryBackendDescription:
       'Memory content lives in the authority layer; the semantic index is a detachable accelerator. Installing and removing them belongs to the mod lifecycle — this only shows the current assembly.',
     memoryBackendActiveLabel: 'Active backend',
-    memoryBackendActiveValue: '{name} ({id}) · verbs {verbs}',
-    memoryBackendActiveSummary: '{items} memories · {pending} pending',
+    memoryBackendActiveValue: '{name} ({id})',
+    memoryCapability_recall: 'Recall',
+    memoryCapability_archive: 'Archive (leaves recall, content kept)',
+    memoryCapability_consolidate: 'Background consolidation',
+    memoryCapability_govern: 'Per-conversation exclusion',
     memoryBackendAuthorityLayoutLabel: 'Where your memories live',
     memoryBackendAuthorityLayoutHint:
       'File memory is split by scope: global and per-site memories live under memory/ in the app data directory, while project memories live in each repository under .velaros/memory/. Everything is markdown plus a MEMORY.md index — readable, hand-editable, and versionable with git.',
@@ -2608,6 +2652,17 @@ export const enUSMessages = {
       'Indexed {indexed} entries and pruned {orphans} orphans.',
     memoryBackendRebuildFailed: 'Could not rebuild the derived index',
     memoryBackendOverviewFailed: 'Could not read memory backend status',
+    knowledgeTitle: 'Knowledge base',
+    knowledgeDescription:
+      'Project documents and code are indexed for retrieval before the AI answers. Opening a project syncs incrementally, and an empty search rebuilds the index once automatically.',
+    knowledgeIndexLabel: 'Index status',
+    knowledgeIndexLoading: 'Reading knowledge base status…',
+    knowledgeIndexSummary: '{documents} documents · {pending} pending · {failed} failed',
+    knowledgeLastSyncLabel: 'Last sync',
+    knowledgeLastSyncHint: 'Counts syncs from this run only; restarting resets it.',
+    knowledgeLastSyncNever: 'No sync yet in this run',
+    knowledgeLastSyncValue: '{time} ({workspaces} workspaces synced this run)',
+    knowledgeDiagnosticsFailed: 'Could not read knowledge base status',
     workspaceSandboxEnabledLabel: 'Workspace sandbox',
     workspaceSandboxEnabledHint:
       'Allow the primary agent to run code changes in an isolated workspace before writing results back.',
@@ -2644,8 +2699,9 @@ export const enUSMessages = {
       'Controls whether debug view, tool panel, and runtime inspection entry points are visible in the UI.',
     permissionConfirmationModeLabel: 'Permission confirmation strategy',
     permissionConfirmationModeHint:
-      'Choose how strongly tool execution asks for confirmation. Standard open is the default; full access automatically approves confirmation requests.',
+      'Choose how strongly tool execution asks for confirmation. Standard open is the default and lets low-risk actions through; ask every time prompts for every action that needs confirmation; full access automatically approves confirmation requests.',
     permissionConfirmationModeStandardOpenLabel: 'Standard open',
+    permissionConfirmationModeAskEveryTimeLabel: 'Ask every time',
     permissionConfirmationModeNeverAskLabel: 'Full access',
     languageTranslationKeysOption: 'Translation keys',
     projectDiscoveryRootsLabel: 'Common folders',
@@ -2804,7 +2860,6 @@ export const enUSMessages = {
     summarizerModelLabel: 'Summarizer model',
     summarizerModelHint: 'Pick a cheaper/faster model to lower the cost of semantic compaction.',
     summarizerModelPlaceholder: 'For example gpt-4o-mini',
-    thinkingAutoTranslateLabel: 'Auto-translate thinking',
     auxiliaryModelModelLabel: '{task} model',
     auxiliaryModelModelHint:
       'Leave empty to use the selected provider default. Falls back to the main chat model when unavailable.',
@@ -2818,6 +2873,7 @@ export const enUSMessages = {
       thinkingTranslation: {
         label: 'Auto-translate thinking',
         hint: 'Translates model reasoning into the interface language.',
+        enabledLabel: 'Auto-translate thinking',
       },
       gitCommitMessage: {
         label: 'Git commit subject',
@@ -3029,7 +3085,7 @@ export const enUSMessages = {
     composerAddOpenHint: 'Click + to open the menu',
     composerAddMenuTitle: 'Add only what this task needs',
     composerAddMenuBody:
-      'Attach files or add quick prompts, skills, and plugins. You can also enable Office documents, Widget charts or interactive visuals, and HTML Live Preview; planning, proposal, and goal modes are here too. Turn on only what helps this task.',
+      'Attach files or add quick prompts, skills, and plugins. You can also enable Office documents, Widget charts or interactive visuals, and HTML Live Preview; plan and goal modes are here too. Turn on only what helps this task.',
     composerMenuDone: 'Got it',
     modelChoiceOpenTitle: 'Choose the model and run settings',
     modelChoiceOpenBody:
@@ -3618,11 +3674,42 @@ export const enUSMessages = {
   tools: {
     noOverview: 'Tool definitions are not available yet.',
     categoryEnabledCount: '{enabled}/{total} enabled',
+    categoryResidentCount: '{count} resident',
     permissionLabel: 'Raw capabilities',
     overriddenByProvider: 'Overridden by {provider}',
+    residentHint:
+      'Resident tools ship their full definition on every turn; the rest are paged in by name.',
+    residentGlobal: 'Resident · everywhere',
+    residentInSpaces: 'Resident · {spaces}',
+    scopeFilterLabel: 'Tool scope',
+    scopeAll: 'All {count}',
+    scopeResident: 'Resident {count}',
+    noResidentTools: 'No resident tools right now.',
+    bundleLabels: {
+      memoryKnowledge: 'Memory & knowledge',
+      controlPlane: 'General',
+    },
+    bundleDescriptions: {
+      memoryKnowledge:
+        'Search and persist long-term memory, plus search, diagnose, and sync the workspace knowledge index.',
+      controlPlane:
+        'Cross-space general tools: paging the tool surface, dispatching sub-agents, governing context and plans, user interaction and artifacts, and web lookups.',
+    },
     categoryLabels: {
-      general: 'General',
+      'agent-control': 'Tool surface & sub-agents',
+      context: 'Context & directives',
+      planning: 'Goals & plans',
+      interaction: 'Interaction & artifacts',
+      pet: 'Desktop pet',
+      web: 'Web lookup',
       browser: 'Browser automation',
+      'browser-core': 'Core loop',
+      'browser-session': 'Sites & pages',
+      'browser-observe': 'Page inspection',
+      'browser-network': 'Network & console',
+      'browser-events': 'Dialogs & downloads',
+      'browser-files': 'Files & export',
+      'browser-advanced': 'Scripting & deep diagnostics',
       game: 'AI game engine',
       memory: 'Memory',
       knowledge: 'Knowledge',
@@ -3641,17 +3728,36 @@ export const enUSMessages = {
       'development-code': 'Code intelligence',
     },
     categoryDescriptions: {
-      general:
-        'Lightweight general-purpose tools for everyday conversation, tool discovery, opening links, and global search.',
+      'agent-control':
+        'Read and page the tool surface, dispatch sub-agents, and settle background jobs.',
+      context:
+        'Recall earlier context, distill what has been digested, and maintain standing directives.',
+      planning: 'Maintain goals, execution plans, and proposal submission and review.',
+      interaction:
+        'Confirm, ask, show action cards and widgets, send system notifications, and export downloadable artifacts.',
+      pet: 'Desktop-pet-only controls: app navigation, config changes, task dispatch, and scheduling.',
+      web: 'Public web search and page-text reading.',
       browser:
         'Tools for entering a site workspace and reading or writing private browser artifacts for that site.',
+      'browser-core':
+        'The minimal automation loop: read the page, act, extract, and wait for events.',
+      'browser-session': 'Enter and leave site workspaces; show and switch page targets.',
+      'browser-observe':
+        'Element queries, bounds, action replay, and page-local state such as storage.',
+      'browser-network':
+        'Network requests and responses, console logs, page errors, and performance traces.',
+      'browser-events': 'Handle dialogs, downloads, and permission prompts awaiting a decision.',
+      'browser-files': 'Site artifacts, page export, file upload, and resource fetching.',
+      'browser-advanced':
+        'Arbitrary script evaluation, user scripts, recipes, screencasts, and region capture.',
       game: 'Tools for semantic game-manifest editing, running web games, observing runtime state, and injecting gameplay input.',
       memory: 'Tools for searching and saving long-term context, preferences, and task notes.',
       knowledge:
         'Tools for searching indexed workspace knowledge, checking diagnostics, and syncing snapshots.',
       office:
         'Tools for generating Word, PowerPoint, Excel, LaTeX/PDF artifacts, and converting or editing PDFs.',
-      system: 'The aggregate System space assembled from focused system responsibility packages.',
+      system:
+        'The System space assembled from the files, execution, processes, desktop integration, and computer control packages.',
       'system-files': 'Read, list, search, write, and edit files in the System space.',
       'system-execution': 'Run bounded commands and refresh the system environment.',
       'system-processes': 'Inspect processes and manage product-owned background tasks.',
@@ -3681,49 +3787,6 @@ export const enUSMessages = {
       network: 'Network access',
       'memory:read': 'Memory read',
       'memory:write': 'Memory write',
-    },
-    toolNames: {
-      'agent:dispatch': 'Dispatch agent',
-      'tooling:map': 'Tool map',
-      'tooling:read': 'Read tool or skill details',
-      'tooling:replace': 'Load tool pages',
-      'interaction:read_me': 'Action card guide',
-      'interaction:show_action_cards': 'Show action cards',
-      'interaction:ask_user': 'Ask user',
-      'plan:update': 'Update plan',
-      'plan:get': 'Read plan',
-      'goal:get': 'Read goal',
-      'goal:create': 'Create goal',
-      'goal:update': 'Update goal',
-      'context:recall': 'Recall context',
-      'context:distill': 'Distill context',
-      'directive:list': 'List directives',
-      'directive:upsert': 'Save directive',
-      'directive:archive': 'Archive directive',
-      'project:read': 'Read project file',
-      'project:list': 'List project files',
-      'project:search': 'Search project',
-      'project:write': 'Write project file',
-      'project:edit': 'Edit project',
-      'project:rollback': 'Roll back project edit',
-      'project:run': 'Run project command',
-      'development:query-code': 'Query code intelligence',
-      'web:search': 'Web search',
-      'web:read': 'Read web source',
-      'artifact:produce': 'Produce artifact',
-      'ui:show_widget': 'Show widget',
-      'system:notify': 'Send notification',
-      'system:read': 'Read system file',
-      'system:write': 'Write system file',
-      'system:edit': 'Edit system file',
-      'system:list': 'List system files',
-      'system:search': 'Search system files',
-      'system:run': 'Run system command',
-      'system:processes': 'Inspect processes',
-      'system:open': 'Open system resource',
-      'system:refresh-environment': 'Refresh environment',
-      'system:list-tasks': 'List background tasks',
-      'system:terminate-task': 'Terminate background task',
     },
     toolDescriptions: {
       'tooling:map': 'Inspect the current composable tool surface.',

@@ -4,6 +4,10 @@ import {
 } from '@velaros-ai/agent/protocol'
 import { isCanonicalToolId } from '@velaros-ai/agent/tool-contract'
 import {
+  resolveBrowserAutomationMode,
+  resolveBrowserSearchEngineId,
+} from '@velaros-ai/browser/core/contracts'
+import {
   isArray,
   isBlank,
   isBoolean,
@@ -31,11 +35,9 @@ import type {
   DesktopProjectConfig,
   ModSettingsValuesByMod,
   SystemConfig,
-  TeamModelMatrix,
-  TeamModelProviderTarget,
-  TeamWorkerModelConfig,
 } from '@velaros/ipc'
 import type { ChatConfig } from '@velaros/ipc'
+import { isToggleableAuxiliaryModelTaskId } from '@velaros/ipc'
 import { type ConfigKey } from '@velaros/ipc'
 
 import { isAppResourcePluginId } from '@shared/constants/appResourcePlugins'
@@ -49,11 +51,6 @@ import {
   isSystemDefaultEditorId,
   SystemDefaultEditorSystemId,
 } from '@shared/constants/defaultEditor'
-import {
-  createDefaultTeamModelMatrix,
-  TeamWorkerOrder,
-  ThinkingDepthOrder,
-} from '@shared/constants/team'
 
 import { LatestConfigSchemaVersion } from './migrations'
 import { type PersistedConfigStoreInput, PersistedConfigStoreSchema } from './Schema'
@@ -80,17 +77,20 @@ type PersistedProactiveCompanionConfigInput =
   NonNullable<PersistedSystemConfigInput>['proactiveCompanion']
 type PersistedAdvancedRuntimeConfigInput =
   NonNullable<PersistedSystemConfigInput>['advancedRuntime']
-type PersistedTeamModelMatrixInput = NonNullable<
-  NonNullable<PersistedSystemConfigInput>['teamModelMatrix']
->
 type PersistedProviderRuntimeConfigInput = NonNullable<
   NonNullable<PersistedSystemConfigInput>['providerRuntimeConfigs']
 >[number]
 type PersistedMcpServersConfigInput = NonNullable<PersistedSystemConfigInput>['mcpServers']
 
-/** WS2 阶段 C 账本读开关三态守卫（非法/缺省交由调用方回落默认 verify）。 */
+/**
+ * WS2 阶段 C 账本读开关两态守卫（非法/缺省交由调用方回落默认 verify）。
+ *
+ * `authoritative` 档已删（2026-08-06）：一致时只把 decision 标成 `served-ledger` 而不改变实际
+ * serve 的负载（读路径恒 fire-and-forget，snapshot 才是真权威），是个改了也没行为的空头档。
+ * 存量磁盘配置里的 `authoritative` 在这里天然落空 → 回落默认 `verify`，无需专门迁移分支。
+ */
 function isSessionLedgerReadMode(value: unknown): value is SystemConfig['sessionLedgerRead'] {
-  return value === 'off' || value === 'verify' || value === 'authoritative'
+  return value === 'off' || value === 'verify'
 }
 
 /**
@@ -286,10 +286,6 @@ class ConfigNormalizer {
       thinkingDepth: isNotUndefined(input?.thinkingDepth)
         ? assertThinkingDepth(input.thinkingDepth, 'system.thinkingDepth')
         : DefaultSystemConfig.thinkingDepth,
-      reasoningLanguage: DefaultSystemConfig.reasoningLanguage,
-      autoTranslateThinking: isBoolean(input?.autoTranslateThinking)
-        ? input.autoTranslateThinking
-        : DefaultSystemConfig.autoTranslateThinking,
       defaultEditor:
         isSystemDefaultEditorId(input?.defaultEditor) &&
         input.defaultEditor !== SystemDefaultEditorSystemId
@@ -299,7 +295,6 @@ class ConfigNormalizer {
       sessionLedgerRead: isSessionLedgerReadMode(input?.sessionLedgerRead)
         ? input.sessionLedgerRead
         : DefaultSystemConfig.sessionLedgerRead,
-      teamModelMatrix: this.normalizeTeamModelMatrix(input?.teamModelMatrix),
       disabledToolNames: this.normalizeStringList(input?.disabledToolNames).filter(
         isCanonicalToolId
       ),
@@ -312,7 +307,10 @@ class ConfigNormalizer {
       openRouter: this.normalizeOpenRouterConfig(input?.openRouter),
       knowledgeEmbedding: this.normalizeKnowledgeEmbeddingConfig(input?.knowledgeEmbedding),
       contextSummarizer: this.normalizeContextSummarizerConfig(input?.contextSummarizer),
-      auxiliaryModels: this.normalizeAuxiliaryModelConfigs(input?.auxiliaryModels),
+      auxiliaryModels: this.normalizeAuxiliaryModelConfigs(
+        input?.auxiliaryModels,
+        input?.autoTranslateThinking
+      ),
       appResourcePlugins: this.normalizeAppResourcePluginConfig(input?.appResourcePlugins),
       realtimeAudio: this.normalizeRealtimeAudioConfig(input?.realtimeAudio),
       memory: this.normalizeMemoryConfig(input?.memory, input?.advancedRuntime?.autoMemoryEnabled),
@@ -462,53 +460,6 @@ class ConfigNormalizer {
         google: normalizeProvider('google'),
       },
     }
-  }
-
-  /** 归一化子 Agent 策略/角色模型矩阵。 */
-  private normalizeTeamModelMatrix(input?: PersistedTeamModelMatrixInput): TeamModelMatrix {
-    const defaults = createDefaultTeamModelMatrix()
-    const matrix = {} as TeamModelMatrix
-
-    ThinkingDepthOrder.forEach((strategy) => {
-      const strategyInput = input?.[strategy]
-      matrix[strategy] = {} as TeamModelMatrix[typeof strategy]
-
-      TeamWorkerOrder.forEach((workerType) => {
-        matrix[strategy][workerType] = this.normalizeTeamWorkerModelConfig(
-          defaults[strategy][workerType],
-          strategyInput?.[workerType]
-        )
-      })
-    })
-
-    return matrix
-  }
-
-  /** 归一化某个团队 worker 的模型配置。 */
-  private normalizeTeamWorkerModelConfig(
-    fallback: TeamWorkerModelConfig,
-    input: LooseOptional<{
-      provider?: string
-      model?: string
-      allowedModels?: string[]
-    }>
-  ): TeamWorkerModelConfig {
-    const provider = this.normalizeTeamModelProviderTarget(input?.provider) ?? fallback.provider
-
-    return {
-      provider,
-      model: provider === 'auto' ? '' : (input?.model?.trim() ?? fallback.model),
-      allowedModels: !isPresent(input?.allowedModels)
-        ? [...fallback.allowedModels]
-        : this.normalizeStringList(input.allowedModels),
-    }
-  }
-
-  /** provider 可以是 auto/chat-config，也可以是具体 provider id。 */
-  private normalizeTeamModelProviderTarget(value?: string): Nullable<TeamModelProviderTarget> {
-    if (value === 'auto' || value === 'chat-config') return value
-
-    return this.normalizeProviderId(value)
   }
 
   /** 默认 provider runtime 配置，同时应用 API Key 环境变量兜底。 */
@@ -754,17 +705,34 @@ class ConfigNormalizer {
     return { provider: fallback, model }
   }
 
-  /** 归一化后台辅助任务模型配置。 */
+  /**
+   * 归一化后台辅助任务模型配置。
+   *
+   * `enabled` 是**结构性**的轴：只有 `ToggleableAuxiliaryModelTaskIds` 里的任务带它，其余任务
+   * 即使盘上写了 `enabled` 也在这里被丢掉——不留"写下去毫无作用"的诱饵字段。
+   *
+   * 思考翻译的旧开关住在 `system.autoTranslateThinking`（顶层 boolean），是同一件事的第二个
+   * 权威。迁移语义：新位置有显式布尔就用新的，否则搬旧值，最后才落默认。写只写新位置——
+   * 旧字段在 looseObject 里原样留在盘上（回退旧版本还认），但从此不再被任何人读。
+   */
   private normalizeAuxiliaryModelConfigs(
-    input: PersistedAuxiliaryModelConfigsInput
+    input: PersistedAuxiliaryModelConfigsInput,
+    legacyAutoTranslateThinking: unknown
   ): SystemConfig['auxiliaryModels'] {
     const defaults = DefaultSystemConfig.auxiliaryModels
     const entries = Object.entries(defaults).map(([taskId, defaultConfig]) => {
       const rawInput = input?.[taskId]
       const rawProvider = rawInput?.provider?.trim()
       const model = rawInput?.model?.trim() ?? defaultConfig.model
-      const enabled = isBoolean(rawInput?.enabled) ? rawInput.enabled : defaultConfig.enabled
-      const enabledPatch = isBoolean(enabled) ? { enabled } : {}
+      const enabledPatch = isToggleableAuxiliaryModelTaskId(taskId)
+        ? {
+            enabled: this.resolveAuxiliaryTaskEnabled(
+              rawInput?.enabled,
+              taskId === 'thinkingTranslation' ? legacyAutoTranslateThinking : undefined,
+              'enabled' in defaultConfig ? defaultConfig.enabled : true
+            ),
+          }
+        : {}
       if (!rawProvider || rawProvider === 'chat-config')
         return [taskId, { provider: 'chat-config', model, ...enabledPatch }] as const
 
@@ -777,20 +745,33 @@ class ConfigNormalizer {
     return Object.fromEntries(entries) as SystemConfig['auxiliaryModels']
   }
 
-  /** 归一化浏览器配置。 */
-  private normalizeBrowserConfig(input: PersistedBrowserConfigInput): DesktopBrowserConfig {
-    const searchEngine = input?.searchEngine
-    const automationMode = input?.automationMode
+  /** 新位置 → 旧字段 → 出厂值，三级回落。 */
+  private resolveAuxiliaryTaskEnabled(
+    persisted: unknown,
+    legacy: unknown,
+    fallback: boolean
+  ): boolean {
+    if (isBoolean(persisted)) return persisted
+    if (isBoolean(legacy)) return legacy
+    return fallback
+  }
 
+  /**
+   * 归一化浏览器配置。
+   *
+   * 合法值判定走浏览器包导出的守卫，**不在这里手写字面量复检**：那份复检既不是 schema
+   * 也不是常量，漏改时的表现是"设置页选中的值下次读盘被静默打回 google"，没有任何日志。
+   */
+  private normalizeBrowserConfig(input: PersistedBrowserConfigInput): DesktopBrowserConfig {
     return {
-      searchEngine:
-        searchEngine === 'google' || searchEngine === 'bing'
-          ? searchEngine
-          : DefaultBrowserConfig.searchEngine,
-      automationMode:
-        automationMode === 'webview' || automationMode === 'external'
-          ? automationMode
-          : DefaultBrowserConfig.automationMode,
+      searchEngine: resolveBrowserSearchEngineId(
+        input?.searchEngine,
+        DefaultBrowserConfig.searchEngine
+      ),
+      automationMode: resolveBrowserAutomationMode(
+        input?.automationMode,
+        DefaultBrowserConfig.automationMode
+      ),
     }
   }
 

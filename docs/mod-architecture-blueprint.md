@@ -648,7 +648,9 @@ lockfile 格式 + 官方默认整合包(= 当前完整产品形态,最好的自�
 ### 9.3 为什么不开第十根轴
 
 - **裁决**:记忆后端经 **capability token**(`velaros.memory.store` 类)注册,走既有 mod 轴与
-  capability registry;契约层只留窄记忆端口(kernel-contract §7 三端口 + §8 六动词面),零实现假设。
+  capability registry;契约层只留窄记忆端口(kernel-contract §7 三端口 + §8 动词面),零实现假设。
+  > 2026-08-05:动词面收敛为**四必备 `capture / recall / inspect / archive` + 两能力扩展
+  > `dream / govern`**,`erase` 改名 `archive`(名实相符);判决见 kernel-contract §8 的补充块。
 - **为什么**:§15.1 原则四「一种扩展机制」——为记忆开一根 `memoryBackends` 轴,下一个能力域就会
   照抄,五套并行扩展系统按域重新长回来(§8.4 刚把它们收敛掉)。
 - **「没装就没有」的语义出处**:partial activation(3.4 v5 修订)已经定义了「轴无落点 → 缺席 +
@@ -988,7 +990,7 @@ W1 已知未迁面(非欠账,10.6 范围外):BrowserHeaderControls 独立簇(与
 2. **T3 装载=主进程读源+Blob 动态 import**;红线:零 eval/零渲染层读 pack IPC/Blob 用完即撤/缓存键带源码指纹;react/jsx-runtime 经版本化全局桥取(禁第二份 React)。
 3. **`code-handler` 限轴项**(dock/actions),永不进 T1 词表;与 T3 渲染档同一道信任门。
 4. **`invoke-capability` 必带 `operation`**(callable capability 是操作表,默认操作没有正确猜法);结果四态封闭,`denied`≠`unavailable`。
-5. **broker 判定链单点**:激活态回查→能力解析→操作元数据→Ring 0 逐权限位→invoke→单条审计;宿主不注入策略=DenyAll 是**设计地板**不是待办;origin.modId 是审计线索非许可证。
+5. **broker 判定链单点**:激活态回查→能力解析→操作元数据→Ring 0 逐权限位→invoke→单条审计;DenyAll 是**未注入策略时的地板**,不是终态——**宿主必须交付正规授权面**(2026-08-06 P2 更正:只交付「默认 deny」而不交付「怎么变 granted」,等于把 `invoke-capability` 对任何声明了权限位的操作钉成没有出路的砖;尺子 §7 要求机械护栏须有出路+自愈出口)。Desktop 的落地 = `DesktopModPermissionBroker`(查 per-mod × per-权限位落盘授权 → 未授权弹原生授权模态 → 批准记忆化 → mod 注册表页可撤销),粒度不跨 mod 泛化,询问出错一律落 deny 侧;origin.modId 是审计线索非许可证。
 6. **槽位争抢=整格回落官方**(判据:工具卡是「新增」先到先得,槽位是「替换产品核心件」,失败方向必须安全且与加载顺序无关)。
 7. **槽位替换件必 t3**;props 契约由真实组件收窄并版本化(ModShellSlotContractVersion),不透传内核类型。
 8. **ShellSlotHostMounts 是宿主真实挂载表,不许虚挂**;现为空——待 Platform ui 开导出面(推荐:ConversationRenderSlots 增 messageMarkdown/messageCodeBlock 两具名 slot),开面后 Desktop 挂载即成,注册表零改动。

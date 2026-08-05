@@ -152,6 +152,13 @@ export interface ScheduledTaskRun {
 }
 
 export interface ScheduledTaskCreateInput {
+  /**
+   * 幂等键：同一个键重复创建只会得到同一条任务（返回已存在的那条，不再新建）。
+   *
+   * 聊天里的定时任务提案卡用提案 id 当键——那张卡可能被重载复活、被双击、被两个窗口同时点。
+   * 没有幂等键时"怎么建了两个"会被一路怀疑到调度器上，根因却在渲染层。
+   */
+  idempotencyKey?: Nullable<string>
   name: string
   prompt: string
   schedule: ScheduledTaskSchedule

@@ -3,7 +3,6 @@ import type {
   ConversationCodeBlockSlotProps,
   ConversationMarkdownSlotProps,
   ConversationRenderSlots,
-  UserActionResolution,
 } from '@velaros-ai/ui/conversation'
 
 import type {
@@ -29,11 +28,6 @@ import {
   renderErrorSelfHealPort,
 } from '@components/shell/RenderErrorBoundary'
 import { readShellSlotComponent } from '@features/shell/contributions'
-import {
-  HandoffSuggestionCardIdPrefix,
-  type HandoffSuggestionResolveEventDetail,
-  HandoffSuggestionResolveEventName,
-} from '@hooks/chat/runtime/hooks/useChat/handoffSuggestion.pure'
 import type { ChatMessageRunMarker } from '@hooks/chat/runtime/models/chatTypes'
 
 import {
@@ -96,8 +90,8 @@ export const ConversationSlotPropsAlignedWithModContract: readonly [
  */
 export const desktopConversationRenderSlots: ConversationRenderSlots = {
   capabilityAutoApprovalNotice: ({ block }) => <CapabilityAutoApprovalNoticeCard block={block} />,
-  scheduledTaskProposal: ({ block, consumed, onConsumed }) => (
-    <ScheduledTaskProposalCard block={block} consumed={consumed} onConsumed={onConsumed} />
+  scheduledTaskProposal: ({ block, sessionId }) => (
+    <ScheduledTaskProposalCard block={block} sessionId={sessionId} />
   ),
   flaggedTaskSuggestion: ({ block, sessionId }) => (
     <FlaggedTaskSuggestionCard block={block} sessionId={sessionId} />
@@ -139,7 +133,7 @@ export const desktopConversationRenderSlots: ConversationRenderSlots = {
     onActionComplete,
     onOpenArtifact,
   }) =>
-    shouldRenderUserActionCard(block.card, sessionId, activeUserActionCardIds) ? (
+    shouldRenderUserActionCard(block, activeUserActionCardIds) ? (
       <UserActionCard
         block={block}
         sessionId={sessionId}
@@ -148,8 +142,8 @@ export const desktopConversationRenderSlots: ConversationRenderSlots = {
         onOpenArtifact={onOpenArtifact}
       />
     ) : null,
-  // 顶栏坞项内容（pass-4 収口）：宿主渲染专属卡并在此处理其宿主耦合（wizard 分发 / handoff 事件 /
-  // 权限页导航 useNavigate / i18n）。
+  // 顶栏坞项内容（pass-4 収口）：宿主渲染专属卡并在此处理其宿主耦合（wizard 分发 /
+  // 权限页导航 useNavigate / i18n）。身份一律读 `content.kind`，不再从坞项 id 上嗅前缀。
   stickyDockItemContent: (content) => {
     switch (content.kind) {
       case 'user-action-card': {
@@ -163,35 +157,26 @@ export const desktopConversationRenderSlots: ConversationRenderSlots = {
             />
           )
 
-        // 转交建议卡是渲染层自有卡（非模型产出），点击经 CustomEvent 回传给 useChatHandoffSuggestion 解析。
-        const isHandoffCard = content.itemId.startsWith(HandoffSuggestionCardIdPrefix)
-        const onHandoffActionComplete = isHandoffCard
-          ? (resolution: UserActionResolution): void => {
-              window.dispatchEvent(
-                new CustomEvent<HandoffSuggestionResolveEventDetail>(
-                  HandoffSuggestionResolveEventName,
-                  {
-                    detail: {
-                      sessionId: content.sessionId,
-                      cardId: content.card.id,
-                      approved: resolution.approved && resolution.actionKind === 'acknowledge',
-                    },
-                  }
-                )
-              )
-            }
-          : undefined
-
         return (
           <UserActionCard
             block={dockBlock}
             sessionId={content.sessionId}
-            onActionComplete={onHandoffActionComplete}
             onDismiss={content.onDismiss}
             onOpenArtifact={content.onOpenArtifact}
           />
         )
       }
+      // 转交建议卡是渲染层自有卡（非模型产出）：typed kind 声明身份，onResolve 定向回传。
+      case 'handoff-suggestion':
+        return (
+          <UserActionCard
+            block={{ type: 'user-action-card', card: content.card }}
+            sessionId={content.sessionId}
+            onActionComplete={content.onResolve}
+            onDismiss={content.onDismiss}
+            onOpenArtifact={content.onOpenArtifact}
+          />
+        )
       case 'project-auto-approval':
         return (
           <ProjectAutoApprovalNoticeCard notice={content.notice} onDismiss={content.onDismiss} />

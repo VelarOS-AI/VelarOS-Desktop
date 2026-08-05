@@ -218,13 +218,17 @@ export enum IpcChannel {
   Knowledge_Reindex = 'knowledge:reindex',
   Knowledge_SyncWorkspace = 'knowledge:sync-workspace',
 
-  // Memory Tree（第一版只开放设置治理，不开放记忆页面）
-  MemoryTree_GetDiagnostics = 'memory-tree:get-diagnostics',
-  MemoryTree_RunDreamNow = 'memory-tree:run-dream-now',
-
-  // 记忆后端（分层装配的只读诊断面 + 派生索引手动重建）
-  MemoryStore_GetOverview = 'memory-store:get-overview',
-  MemoryStore_RebuildDerivedIndexes = 'memory-store:rebuild-derived-indexes',
+  // 记忆（分层装配的只读诊断面 + 三个按后端能力才亮的动作）。
+  //
+  // 通道名一律 `memory:*` 而不是 `memory-tree:*`：出厂权威层是文件记忆，把某一档的名字钉进
+  // 通道名会让「换后端」变成「改协议」。树档专属的读数（概念/经历/关系/树节点）仍从
+  // `Memory_GetTreeDiagnostics` 来，但它只在树档在跑时才被界面读。
+  Memory_GetStoreOverview = 'memory:get-store-overview',
+  Memory_GetTreeDiagnostics = 'memory:get-tree-diagnostics',
+  Memory_ConsolidateNow = 'memory:consolidate-now',
+  Memory_RebuildDerivedIndexes = 'memory:rebuild-derived-indexes',
+  /** 会话级排除（govern 动词）：把一整段对话从记忆里撤出。后端不支持时如实报错。 */
+  Memory_ExcludeSession = 'memory:exclude-session',
 
   // Tools
   Tool_GetOverview = 'tool:get-overview',
@@ -264,6 +268,8 @@ export enum IpcChannel {
   System_InstallModFromDirectory = 'system:install-mod-from-directory',
   System_UninstallMod = 'system:uninstall-mod',
   System_RollbackMod = 'system:rollback-mod',
+  /** 撤销一个 mod 的一位 Ring 0 权限（授权的反向操作，同粒度）。 */
+  System_RevokeModPermission = 'system:revoke-mod-permission',
   /** 壳 UI 贡献的 `invoke-capability` 意图出口（唯一一条，必过 Ring 0 permission broker）。 */
   System_InvokeModCapability = 'system:invoke-mod-capability',
   System_ListAppResourcePlugins = 'system:list-app-resource-plugins',
@@ -279,6 +285,7 @@ export enum IpcChannel {
   Browser_ManageUserScripts = 'browser:manage-user-scripts',
   Browser_ReadWorkspaceFile = 'browser:read-workspace-file',
   Browser_GetRecipeSkeletonPreview = 'browser:get-recipe-skeleton-preview',
+  Browser_DryRunRecipe = 'browser:dry-run-recipe',
   Browser_SaveRecipeStepFromSelection = 'browser:save-recipe-step-from-selection',
   Browser_AttachPage = 'browser:attach-page',
   Browser_LaunchExternalPage = 'browser:launch-external-page',

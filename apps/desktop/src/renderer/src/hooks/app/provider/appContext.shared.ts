@@ -19,9 +19,7 @@ import type {
   SystemMemoryCaptureConfig,
   SystemMemoryConfig,
   SystemProactiveCompanionConfig,
-  TeamModelMatrix,
-  TeamWorkerModelConfig,
-  TeamWorkerType,
+  ToggleableAuxiliaryModelTaskId,
 } from '@velaros/ipc'
 
 export interface RendererPreferencesContextValue {
@@ -42,16 +40,6 @@ interface AppConfigExecutionContextValue {
   setDefaultEditor: (editor: SystemDefaultEditorId) => Promise<Result<void>>
 }
 
-interface AppConfigTeamModelContextValue {
-  teamModelMatrix: TeamModelMatrix
-  setTeamModelMatrix: (teamModelMatrix: TeamModelMatrix) => Promise<Result<void>>
-  setTeamWorkerModelConfig: (
-    strategy: ThinkingDepth,
-    workerType: TeamWorkerType,
-    patch: Partial<TeamWorkerModelConfig>
-  ) => Promise<Result<void>>
-}
-
 interface AppConfigProjectDiscoveryContextValue {
   config: DesktopProjectDiscoveryConfig
   setConfig: (patch: Partial<DesktopProjectDiscoveryConfig>) => Promise<Result<void>>
@@ -62,13 +50,7 @@ interface AppConfigGitContextValue {
   setConfig: (patch: Partial<DesktopProjectGitConfig>) => Promise<Result<void>>
 }
 
-interface AppConfigThinkingContextValue {
-  autoTranslateThinking: boolean
-  setAutoTranslateThinking: (enabled: boolean) => Promise<Result<void>>
-}
-
 interface AppConfigModelProviderContextValue {
-  thinking: AppConfigThinkingContextValue
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   openRouter: OpenRouterRoutingConfig
   knowledgeEmbedding: KnowledgeEmbeddingConfig
@@ -80,6 +62,11 @@ interface AppConfigModelProviderContextValue {
   setAuxiliaryModelConfig: (
     taskId: AuxiliaryModelTaskId,
     patch: Partial<AuxiliaryModelConfig>
+  ) => Promise<Result<void>>
+  /** 辅助任务开关：只有 `ToggleableAuxiliaryModelTaskIds` 里的任务有这条轴。 */
+  setAuxiliaryModelEnabled: (
+    taskId: ToggleableAuxiliaryModelTaskId,
+    enabled: boolean
   ) => Promise<Result<void>>
   setProviderRuntimeConfig: (
     provider: AgentProviderRuntimeConfig['provider'],
@@ -119,7 +106,6 @@ interface AppConfigBrowserContextValue {
 
 export interface AppConfigContextValue {
   execution: AppConfigExecutionContextValue
-  teamModel: AppConfigTeamModelContextValue
   projectDiscovery: AppConfigProjectDiscoveryContextValue
   git: AppConfigGitContextValue
   modelProvider: AppConfigModelProviderContextValue

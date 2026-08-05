@@ -9,8 +9,8 @@ import { resolveBackgroundModelRuntime } from '../../model/AuxiliaryModelRuntime
 
 const log = logRuntime.tag('ContextDistillerWiring')
 
-/** 单条消息进摘要输入时的预览上限（逐字沿用 v1 `MaxPerMessageChars`）。 */
-const MaxPerMessageChars = 2_400
+/** 单条消息进摘要输入的**下限**额度（逐字沿用 v1 `MaxPerMessageChars`）。 */
+const MinPerMessageChars = 2_400
 
 /**
  * velar 官方服务商下蒸馏跑哪个内部型号。
@@ -115,8 +115,10 @@ function withSessionRuntimeContext(
  * 蒸馏请求正文：目标 → 必须保留的锚点 → 待压缩的历史。
  *
  * 顺序是有意的：目标在最前（条件化压缩的条件），锚点紧随（约束），历史在最后（素材）。
- * 输入的字符预算已在 agent 包的规划期切好（`maxInputChars`），这里只做单条消息的预览截断——
- * 一条超长消息不该把整段历史挤出请求。
+ *
+ * 单条消息的预览额度**从规划期的 `maxInputChars` 按成员数摊下来**（不低于 v1 的 2400）：写死
+ * 一个 per-message 常量会让两套预算互不知情——规划期按 48K 切好的一段，进 prompt 时可能只剩
+ * 不到 5%，模型于是在没看过的内容上写摘要，还被要求逐字保留它没见过的锚点（审计 V14）。
  */
 function buildDistillPrompt(input: ContextDistillInput): string {
   const sections: string[] = []
@@ -129,16 +131,24 @@ function buildDistillPrompt(input: ContextDistillInput): string {
     )
   }
   sections.push(`正文上限：约 ${input.targetChars} 个字符。`)
+  const perMemberChars = resolvePerMemberChars(input)
   sections.push(
-    `待压缩的较早历史：\n${input.members.map((member) => serializeMember(member)).join('\n')}`
+    `待压缩的较早历史：\n${input.members
+      .map((member) => serializeMember(member, perMemberChars))
+      .join('\n')}`
   )
   return sections.join('\n\n')
 }
 
-function serializeMember(member: ContextRecord): string {
+function resolvePerMemberChars(input: ContextDistillInput): number {
+  const members = Math.max(1, input.members.length)
+  return Math.max(MinPerMessageChars, Math.floor(input.maxInputChars / members))
+}
+
+function serializeMember(member: ContextRecord, maxChars: number): string {
   const content = member.message?.content
   const text = isString(content) ? content : readTextParts(content)
-  return `[${member.kind}] ${truncate(text, MaxPerMessageChars)}`
+  return `[${member.kind}] ${truncate(text, maxChars)}`
 }
 
 function readTextParts(content: unknown): string {

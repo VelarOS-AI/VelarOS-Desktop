@@ -1,15 +1,20 @@
 /** Desktop 应用资源产品契约。 */
 
 /**
- * 资源插件 id —— **开放注册表**（蓝图 §8.4：固定 7 id 闭集 → 开放化）。
+ * 资源插件 id —— **闭集**（蓝图 §8.4 的开放化排在 M2c，那之前这里不预支）。
  *
- * 类型层不再枚举闭集：任何形态合法的 id 都可作为注册表键（市场驱动的新插件不必改这个联合）。
- * 随包已知的那批见 {@link BundledAppResourcePluginId}；描述符 / 目录 / 文案映射对**已知子集**保持
- * 穷举（`Record<BundledAppResourcePluginId, …>`），故旧 7 id 仍逐一可解析。
+ * 曾经这里改成过 `string`，理由写作「开放注册表」。但机制一格没动：目录仍是写死的 7 条
+ * descriptor，每个插件还各需要一个注入的 resolver，没有 descriptor 与 resolver 的 id 在目录里
+ * **根本不存在**。于是「开放化」的全部内容就是把 union 拆成 string——换不来任何新 id 的可能，
+ * 却把编译器的穷举检查扔了：以后新增一个随包插件忘了补文案 / 类别，TypeScript 不再报错，
+ * 只在运行时 `PluginDescriptors[id]` 拿到 undefined 后炸在 describePlugin 里。
+ *
+ * 真开放化要连着 descriptor / resolver 注册式改造 + 落盘换成 mod 唯一安装器一起做（M2c）。
+ * 在那之前恢复闭集，把穷举保护拿回来。
  */
-export type AppResourcePluginId = string
+export type AppResourcePluginId = BundledAppResourcePluginId
 
-/** 随包已知的资源插件 id（描述符 / 目录 / 文案映射对这批保持穷举；开放注册表的已知子集）。 */
+/** 随包资源插件 id 闭集（描述符 / 目录 / 文案映射对这批保持穷举）。 */
 export type BundledAppResourcePluginId =
   | 'codegraph'
   | 'markitdown'

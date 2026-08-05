@@ -1,6 +1,5 @@
 import { type AppLocale } from '@velaros-ai/agent/protocol'
 import { isPresent, optionalWhen, optionalWhenLazy } from '@velaros-ai/core'
-import { getToolDisplayName } from '@velaros-ai/ui/conversation'
 import type { ReactNode } from 'react'
 
 import { type ChatTraceEvent } from '@hooks/chat'
@@ -90,7 +89,7 @@ export function buildToolItems(trace: ChatTraceEvent[], locale: AppLocale): Disc
     id: record.id,
     timestamp: record.timestamp,
     tone: record.error ? 'error' : record.isRunning ? 'running' : 'success',
-    title: getToolDisplayName(record.toolName, locale),
+    title: record.toolName,
     description: record.error
       ? record.error
       : optionalWhenLazy(record.isRunning, () => translateMessage(locale, 'debug.toolRunning')),

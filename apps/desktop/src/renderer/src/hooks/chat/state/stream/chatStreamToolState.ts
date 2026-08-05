@@ -1,7 +1,6 @@
 import { serializeToolResultForRecall } from '@velaros-ai/agent/chat'
 import type {
   CapabilityAutoApprovalNotice,
-  ChatContextEvidenceRecord,
   ChatStreamNoticeEvent,
   StreamAssistantGeneratedFilePayload,
   StreamAssistantSourcePayload,
@@ -13,7 +12,7 @@ import type {
   UserActionCard,
 } from '@velaros-ai/agent/protocol'
 import { isConversationTurnInputMessage } from '@velaros-ai/agent/protocol'
-import { isEmpty, isNumber, isPresent, Log, optionalWhen } from '@velaros-ai/core'
+import { isNumber, isPresent, Log, optionalWhen } from '@velaros-ai/core'
 
 import type {
   ProductConversationContentBlock,
@@ -47,18 +46,6 @@ const suppressCapabilityAutoApprovalNoticeStore = createLocalStorageJsonStore<bo
   writeErrorMessage: '写入自动批准提示抑制状态失败，忽略浏览器存储异常',
 })
 
-/**
- * 单会话内证据账本的保留上限。
- *
- * 一次普通聊天轮次通常只产几条到十几条证据；保留 100 条意味着大约
- * 5 到 10 个轮次的工具历史。再多就会让通信流量（每次压缩都全量回传给
- * 主进程）膨胀，也会让选证据时遍历变贵。
- *
- * 超出上限时按 importance / lifecycle 优先保留：pinned > high > 其它；
- * 同档按写入顺序丢最老的。这避免了简单 FIFO 把"最关键的 read snapshot"提前
- * 丢掉、却保留一堆 active 状态的低重要度 evidence 这种倒挂场景。
- */
-const EvidenceLedgerRetentionLimit = 100
 const ToolProgressMaxChars = 8000
 const ToolProgressTruncatedSuffix = '\n...'
 
@@ -66,40 +53,6 @@ function limitToolProgress(value: string): string {
   if (value.length <= ToolProgressMaxChars) return value
 
   return `${value.slice(0, ToolProgressMaxChars - ToolProgressTruncatedSuffix.length).trimEnd()}${ToolProgressTruncatedSuffix}`
-}
-
-function selectEvidencePriority(record: ChatContextEvidenceRecord): number {
-  switch (record.importance) {
-    case 'pinned':
-      return 0
-    case 'high':
-      return 1
-    default:
-      break
-  }
-  if (record.lifecycle === 'pinned' || record.lifecycle === 'reread-required') return 2
-  return 3
-}
-
-function appendAndCapEvidenceLedger(
-  existing: ChatContextEvidenceRecord[] | undefined,
-  incoming: readonly ChatContextEvidenceRecord[]
-): ChatContextEvidenceRecord[] {
-  const merged = [...(existing ?? []), ...incoming]
-  if (merged.length <= EvidenceLedgerRetentionLimit) return merged
-  // 用 (优先级, 插入序) 复合排序找出留下的 N 条——优先级数越小越先保留，
-  // 同档按入场顺序保留最新的；然后回到原始 index 序输出，保留时间语义，
-  // 避免下游的"最近 K 条"语义被打乱。
-  const indexed = merged.map((record, index) => ({ record, index }))
-  const survivors = [...indexed]
-    .sort((left, right) => {
-      const priorityDiff =
-        selectEvidencePriority(left.record) - selectEvidencePriority(right.record)
-      if (priorityDiff !== 0) return priorityDiff
-      return right.index - left.index
-    })
-    .slice(0, EvidenceLedgerRetentionLimit)
-  return survivors.sort((left, right) => left.index - right.index).map((entry) => entry.record)
 }
 
 function isNoticeGloballySuppressed(): boolean {
@@ -367,7 +320,6 @@ export function applyToolResultToSession(
     error?: string
     /** 后端计算的副作用语义，前端直接使用，不再解析结果 */
     effects?: StreamToolResultEffects
-    evidence?: ChatContextEvidenceRecord[]
     modelImage?: ToolCallBlock['modelImage']
   }
 ): ChatSession {
@@ -382,22 +334,10 @@ export function applyToolResultToSession(
     !payload.error && !!(effects.contextInvalidated || effects.resourceChanged)
   const nextTurn = latestTraceMatch?.turn ?? session.runtime.activeTurn
   const turnPayload = !isPresent(nextTurn) ? {} : { turn: nextTurn }
-  // 旧实现：`slice(-100)` 简单 FIFO，可能把 turn 早期的关键 pinned/high evidence
-  // 提前丢掉，留下后期一堆 active 状态的低重要度 evidence。
-  // 现改用 `appendAndCapEvidenceLedger`，超容量时按 importance/lifecycle 优先级
-  // 丢低位 evidence，保留 pinned/high，并保持时间序。详见同文件常量注释。
-  const nextEvidenceLedger =
-    payload.evidence && !isEmpty(payload.evidence)
-      ? appendAndCapEvidenceLedger(session.runtime.evidenceLedger, payload.evidence)
-      : (session.runtime.evidenceLedger ?? [])
 
   return clearConnectionRetryState({
     ...session,
     updatedAt: Date.now(),
-    runtime: {
-      ...session.runtime,
-      evidenceLedger: nextEvidenceLedger,
-    },
     workspaceVersion: shouldRefreshWorkspace
       ? session.workspaceVersion + 1
       : session.workspaceVersion,
@@ -439,7 +379,6 @@ export function applyToolResultToSession(
         toolName,
         result: payload.result,
         error: payload.error,
-        evidence: payload.evidence,
       })
     ),
   })

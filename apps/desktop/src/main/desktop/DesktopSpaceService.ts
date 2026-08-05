@@ -9,6 +9,7 @@ import type {
 import type {
   BrowserPageNavigationResult,
   BrowserPageWindowState,
+  BrowserRecipeDryRunSummary,
   BrowserRecipeSkeletonPreview,
   BrowserScreenshotArtifact,
   BrowserUserScriptManageRequest,
@@ -631,6 +632,11 @@ class DesktopSpaceService {
     path: string
   ): Promise<BrowserRecipeSkeletonPreview> {
     return this.browserService.getBrowserRecipeSkeletonPreview(sessionId, path)
+  }
+
+  /** 干跑一份 recipe skeleton（制品面板按钮直调，不经模型提示词）。 */
+  public dryRunBrowserRecipe(sessionId: string, path: string): Promise<BrowserRecipeDryRunSummary> {
+    return this.browserService.dryRunRecipe(sessionId, path)
   }
 
   public async readBrowserWorkspaceFile(

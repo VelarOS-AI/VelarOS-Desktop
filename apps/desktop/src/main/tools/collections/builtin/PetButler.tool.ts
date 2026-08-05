@@ -80,7 +80,7 @@ const petNavigate = defineVelaTool<{
 }>({
   name: 'pet:navigate',
   role: 'execute',
-  category: 'general',
+  category: 'pet',
   summary: '把 VelarOS 主窗口带到指定页面（聊天/任务/归档/设置等）并聚焦。',
   suitable: ['用户想去某个页面、想看某个功能入口，或后续讲解需要先到达对应页面。'],
   forbidden: ['不要连续反复导航同一页面。'],
@@ -127,7 +127,7 @@ const petAppConfig = defineVelaTool<{
 }>({
   name: 'pet:app_config',
   role: 'execute',
-  category: 'general',
+  category: 'pet',
   summary: '读取或修改 VelarOS 配置（chat=模型与对话配置，system=系统配置）。',
   suitable: ['用户问当前用的什么模型/什么配置，或让你替他改配置。'],
   forbidden: ['不要在用户没有明确要求时改配置；改动前先 get 确认现状。'],
@@ -177,7 +177,7 @@ const petDispatchTask = defineVelaTool<{
 }>({
   name: 'pet:dispatch_task',
   role: 'execute',
-  category: 'general',
+  category: 'pet',
   summary: '把重活派成一个正式会话去跑（写代码、查资料、长任务），主窗口会打开并开始执行。',
   suitable: ['用户要求的事不是一两句话能答完的：写代码、改项目、调研、批量操作。'],
   forbidden: [
@@ -293,7 +293,7 @@ const petCreateScheduledTask = defineVelaTool<{
 }>({
   name: 'pet:create_scheduled_task',
   role: 'execute',
-  category: 'general',
+  category: 'pet',
   summary: '按用户明确要求创建定时任务；支持间隔、每日定点和 RRULE。',
   suitable: ['用户明确要求以后按固定时间或周期自动执行、检查、提醒或汇报。'],
   forbidden: ['时间含糊时先问一个简短问题；一次失败后不要原样重复调用。'],
@@ -361,7 +361,7 @@ const petCreateScheduledTask = defineVelaTool<{
 const petManual = defineVelaTool<{ query?: string }>({
   name: 'pet:manual',
   role: 'inspect',
-  category: 'general',
+  category: 'pet',
   summary: '查 VelarOS 产品手册：功能是什么、怎么用以及入口在哪。',
   suitable: [
     '用户问某功能怎么用、某配置在哪改、软件能不能做某事——先查手册再回答。',

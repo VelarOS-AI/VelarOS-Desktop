@@ -106,6 +106,12 @@ function parseField(
     diagnostics.push(`${where} 不是对象，已跳过。`)
     return null
   }
+  // `$` 开头是宿主在同一个分片里的保留命名空间（贡献级停用位等）。让 mod 声明同名字段会让
+  // 用户在设置页拨到宿主的内部状态上——语义零宽容，当场拒绝并说清原因。
+  if (typeof raw.key === 'string' && raw.key.trim().startsWith('$')) {
+    diagnostics.push(`${where} 的 key「${raw.key}」用了宿主保留前缀「$」，已跳过。`)
+    return null
+  }
 
   const type = raw.type
   try {

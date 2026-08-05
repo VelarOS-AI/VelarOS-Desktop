@@ -2,6 +2,7 @@ import type {
   ChatMessage as KernelChatMessage,
   ChatPromptFeatureId,
   ContentBlock as KernelContentBlock,
+  ConversationCardResolution,
   ReasoningLevel,
 } from '@velaros-ai/agent/protocol'
 import type { BrowserElementSelection } from '@velaros-ai/browser/core/contracts'
@@ -92,6 +93,8 @@ export interface ProductConversationSystemToolInstallBlock {
 export interface ProductConversationScheduledTaskProposalBlock {
   type: 'scheduled-task-proposal'
   proposal: ProductConversationScheduledTaskProposal
+  /** 结算记录（单源）：有值即「已创建」，重载后不再复活成可提交状态。 */
+  resolution?: ConversationCardResolution
 }
 
 export interface ProductConversationFlaggedTaskBlock {

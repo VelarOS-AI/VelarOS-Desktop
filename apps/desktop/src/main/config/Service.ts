@@ -238,6 +238,20 @@ class ConfigService {
   }
 
   /**
+   * 单个 mod 的设置分片只读快照——`ui.settings` 贡献轴的**运行态读出口**。
+   *
+   * 在这条方法出现之前，`mods.<modId>.*` 只有设置页自己读得回来：用户拨动一个 mod 声明的开关，
+   * 值确实落了盘，然后没有任何运行态读者。装配层把本方法包成 `DesktopAgentModSettingsPort`
+   * 交给 mod 投影落点，闭环才成立。
+   *
+   * **现取现用不缓存**：调用方每次都拿到当下的值，因此不需要额外的 change 事件，也不会出现
+   * 「设置页显示 A、运行态用着 B」的分叉。
+   */
+  public readModSettings(modId: string): Readonly<Record<string, unknown>> {
+    return this.configStore.store.mods[modId.trim()] ?? {}
+  }
+
+  /**
    * 只合并进一个 mod 的分片，其余 mod 一字不动。
    *
    * 为什么不复用 chat/system 那种整块替换：那是单 owner 的大对象，而 `mods` 是多 owner

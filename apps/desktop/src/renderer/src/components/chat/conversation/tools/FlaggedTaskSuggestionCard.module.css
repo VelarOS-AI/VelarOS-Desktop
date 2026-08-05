@@ -47,6 +47,10 @@
   word-break: break-word;
 }
 
+/* 采纳/忽略两个决策按钮：靠右成组，窄卡时允许换行。 */
+.decisionActions {
+  @apply flex flex-wrap items-center justify-end gap-1;
+}
 
 .spin {
   @apply animate-spin;

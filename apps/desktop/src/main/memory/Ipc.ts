@@ -4,10 +4,12 @@ import type {
 } from '@velaros-ai/memory'
 import type { MemoryService } from '@velaros-ai/memory/adapter-kernel'
 import type { MemoryBackendDescriptor, MemoryBackendStats } from '@velaros-ai/memory/backend'
+import { supportsMemoryBackendVerb } from '@velaros-ai/memory/backend'
 
 import type {
   MemoryDerivedIndexRebuildSummary,
   MemoryDerivedIndexView,
+  MemorySessionExclusionSummary,
   MemoryStoreBackendView,
   MemoryStoreOverview,
 } from '@velaros/ipc'
@@ -16,7 +18,15 @@ import { IpcChannel } from '@velaros/ipc'
 import type { DesktopMemoryStoreAssembly } from '../bootstrap/composition/memory'
 import { IpcEndpoint } from '../ipc/Base'
 
-/** 设置页对记忆树内核的最小治理入口；不重新暴露旧 Memory CRUD/UI 协议。 */
+import { requireMemoryBackendVerb } from './BackendVerbs'
+
+/**
+ * 设置页与会话菜单对记忆的最小治理入口；不重新暴露旧 Memory CRUD/UI 协议。
+ *
+ * **读数只有一个源**：条数/待整理/版本一律来自当前后端的 `inspect()`（窄端口），不是记忆树
+ * 诊断。树诊断仍有一条通道，但那是**树档专属读数**（概念/经历/关系/树节点），界面只在树档
+ * 真的在跑时才读它——否则新装机的用户会看到「Evidence 0 条」紧挨着「记忆 37 条」。
+ */
 class MemoryIpc extends IpcEndpoint {
   constructor(
     private readonly memoryService: MemoryService,
@@ -27,23 +37,28 @@ class MemoryIpc extends IpcEndpoint {
 
   protected registerHandlers(): void {
     this.handleResult(
-      IpcChannel.MemoryTree_GetDiagnostics,
+      IpcChannel.Memory_GetTreeDiagnostics,
       (): MemoryTreeDiagnosticsSnapshot => this.memoryService.getDiagnostics()
     )
     this.handleResult(
-      IpcChannel.MemoryTree_RunDreamNow,
+      IpcChannel.Memory_ConsolidateNow,
       (): MemoryTreeDreamRunSummary => this.memoryService.runDreamNow()
     )
     this.handleResult(
-      IpcChannel.MemoryStore_GetOverview,
+      IpcChannel.Memory_GetStoreOverview,
       async (): Promise<MemoryStoreOverview> => this.readStoreOverview()
     )
     // **只报状态不偷跑**：`hasStaleDerivedIndex` 从不触发重建，重建只由用户按这个按钮发生
     // ——否则一次召回就可能把用户拖去跑一轮全量嵌入。
     this.handleResult(
-      IpcChannel.MemoryStore_RebuildDerivedIndexes,
+      IpcChannel.Memory_RebuildDerivedIndexes,
       async (): Promise<readonly MemoryDerivedIndexRebuildSummary[]> =>
         this.memoryStore.store.rebuildDerivedIndexes()
+    )
+    this.handleResult(
+      IpcChannel.Memory_ExcludeSession,
+      async (_event, sessionId: string): Promise<MemorySessionExclusionSummary> =>
+        this.excludeSession(sessionId)
     )
   }
 
@@ -60,7 +75,27 @@ class MemoryIpc extends IpcEndpoint {
       canRebuildDerivedIndexes,
       itemCount: stats.itemCount,
       pendingCount: stats.pendingCount,
+      version: stats.version,
     }
+  }
+
+  /**
+   * 「不要记住这段对话」：把整段会话产出的记忆撤出召回。
+   *
+   * 后端没有 `govern` 时**不抛错**，回 `supported: false`——界面据此把入口藏掉，这是设计内的
+   * 缺席（文件后端没有可用性状态机），不是一次失败。真去调了才发现不支持的路径也要留着：
+   * 界面状态可能比装配旧。
+   */
+  private async excludeSession(sessionId: string): Promise<MemorySessionExclusionSummary> {
+    const store = this.memoryStore.store
+    if (!supportsMemoryBackendVerb(store, 'govern')) return { supported: false, excludedCount: 0 }
+    const govern = requireMemoryBackendVerb(
+      store,
+      'govern',
+      (backend) => backend.governSourceEligibility
+    )
+    const result = await govern(sessionId, 'excluded')
+    return { supported: true, excludedCount: result.affectedEvidenceIds.length }
   }
 }
 

@@ -26,7 +26,10 @@ import type {
 } from '@velaros/ipc'
 
 import type { ConfigService } from '../config/Service'
-import { resolveAuxiliaryModelRuntime } from '../model/AuxiliaryModelRuntime'
+import {
+  isAuxiliaryModelTaskEnabled,
+  resolveAuxiliaryModelRuntime,
+} from '../model/AuxiliaryModelRuntime'
 import type { ExecutionChatConfigResolver } from '../model/ExecutionChatConfig'
 
 import {
@@ -183,7 +186,8 @@ class ChatAuxiliaryModelTasks {
     }
 
     const systemConfig = this.configService.systemConfig
-    if (systemConfig.auxiliaryModels.chatSuggestions.enabled === false)
+    // 建议卡关掉时静默返回空而不是让解析层抛：它挂在每轮结束的自动路径上，不是用户点的动作。
+    if (!isAuxiliaryModelTaskEnabled(systemConfig, 'chatSuggestions'))
       return { suggestions: [], memoryCount: 0 }
 
     const recallQuery = payload.phase === 'next-turn' ? transcript.slice(-2_000) : ''

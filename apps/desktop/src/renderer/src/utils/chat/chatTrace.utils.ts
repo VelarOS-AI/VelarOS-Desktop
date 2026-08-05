@@ -1,6 +1,6 @@
 import type { AppLocale } from '@velaros-ai/agent/protocol'
 import { isPresent, isString, Log,stringifyPretty, truncate } from '@velaros-ai/core'
-import { getToolActivitySummary, getToolDisplayName } from '@velaros-ai/ui/conversation'
+import { getToolActivitySummary } from '@velaros-ai/ui/conversation'
 
 import { type ChatTraceEvent } from '@hooks/chat'
 import { translateMessage } from '@/i18n'
@@ -68,7 +68,7 @@ export function getTraceEventMeta(event: ChatTraceEvent, locale: AppLocale): Cha
     case 'tool-start':
       return {
         title: translateMessage(locale, 'trace.toolStartTitle', {
-          name: event.toolName ? getToolDisplayName(event.toolName, locale) : unknownLabel,
+          name: event.toolName ?? unknownLabel,
         }),
         detail: translateMessage(locale, 'trace.toolStartDetail'),
         tone: 'running',
@@ -79,7 +79,7 @@ export function getTraceEventMeta(event: ChatTraceEvent, locale: AppLocale): Cha
           locale,
           event.error ? 'trace.toolFailTitle' : 'trace.toolFinishTitle',
           {
-            name: event.toolName ? getToolDisplayName(event.toolName, locale) : unknownLabel,
+            name: event.toolName ?? unknownLabel,
           }
         ),
         detail: event.error ?? translateMessage(locale, 'trace.toolFinishDetail'),
@@ -196,21 +196,15 @@ export function getLiveTraceSummary(
           locale,
           pathFormatter
         ) ??
-        `${translateMessage(locale, 'trace.liveTool')} · ${getToolDisplayName(latest.toolName, locale)}`
+        `${translateMessage(locale, 'trace.liveTool')} · ${latest.toolName}`
       )
     }
     case 'tool-finish':
       if (latest.error) return latest.toolName
-          ? `${translateMessage(locale, 'trace.liveFailed')} · ${getToolDisplayName(
-              latest.toolName,
-              locale
-            )}`
+          ? `${translateMessage(locale, 'trace.liveFailed')} · ${latest.toolName}`
           : translateMessage(locale, 'trace.liveFailed')
       return latest.toolName
-        ? `${translateMessage(locale, 'trace.liveCompleted')} · ${getToolDisplayName(
-            latest.toolName,
-            locale
-          )}`
+        ? `${translateMessage(locale, 'trace.liveCompleted')} · ${latest.toolName}`
         : translateMessage(locale, 'trace.liveCompleted')
     case 'turn-context':
       return latest.turn

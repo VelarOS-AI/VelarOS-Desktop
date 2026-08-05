@@ -47,6 +47,7 @@ import type { RealtimeAudioService } from '../realtimeAudio/Service'
 import type { AppResourcePluginInstaller } from '../resources/AppResourcePluginInstaller'
 import type { AppResourcePluginService } from '../resources/AppResourcePluginService'
 import type { ScheduledTaskService } from '../scheduler/ScheduledTaskService'
+import type { DesktopModPermissionGrantStore } from '../storage/kernel/ModPermissionGrantStore'
 import type { WhisperTranscriptionService } from '../storage/speech/WhisperTranscriptionService'
 import type { SystemDomainService } from '../system/domain/Service'
 import type { ToolService } from '../tools/Service'
@@ -75,6 +76,8 @@ interface ServiceBundle {
   modService: DesktopModService
   /** 壳 UI 贡献的能力调用端口束（Ring 0 permission broker 的那条唯一出口）。 */
   modCapabilityBroker: ModCapabilityBrokerPorts
+  /** Ring 0 权限授权账本：per-mod × per-权限位，设置页的查看/撤销入口读写它。 */
+  modPermissionGrantStore: DesktopModPermissionGrantStore
   /** Agent 领域 mod 装载器（两级注册机第二级的宿主侧）。 */
   agentModRuntime: DesktopAgentModRuntime
   /** VelarOS Cloud 登录、授权、兑换与反馈。 */

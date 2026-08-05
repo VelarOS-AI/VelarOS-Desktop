@@ -20,7 +20,6 @@ import {
   isPlainObject,
   isPresent,
   isString,
-  optionalWhen,
   stringifyPretty,
   toNullable,
   toOptional,
@@ -158,13 +157,8 @@ function toEngineModelOption(info: ModelInfo): EngineModelOption {
 }
 
 /**
- * 目标（方案）模式的原生落法：`permissionMode: 'plan'`。
- *
- * 目标正文走 `planModeInstructions`——SDK 明写它**替换**plan 档系统提醒里的工作流正文，
- * 而只读前置与 ExitPlanMode 协议仍由 CLI 包在外面。所以传目标正文不会削弱只读约束。
- *
- * 非目标模式时按沙箱档二选一：`unattended` = 不问就拒（`dontAsk`），有人值守 = 自动接受编辑
- * （`acceptEdits`，越权仍走 `canUseTool` 弹原生确认卡）。`bypassPermissions` 一档都不给——
+ * 审批档 → SDK 的 `permissionMode`：`unattended` = 不问就拒（`dontAsk`），有人值守 = 自动接受
+ * 编辑（`acceptEdits`，越权仍走 `canUseTool` 弹原生确认卡）。`bypassPermissions` 一档都不给——
  * 它需要显式打开 `allowDangerouslySkipPermissions`，那是安全铁律禁止的。
  *
  * **`dontAsk` 的真实语义比「不弹卡」更狠**：`sdk.d.ts` 逐字是「不弹卡，未预先批准即拒」，而这
@@ -172,21 +166,20 @@ function toEngineModelOption(info: ModelInfo): EngineModelOption {
  * 文案（`ClaudeApprovalProfileControl`）就是照这个事实写的，与 codex 的「越界即失败」**刻意
  * 不共用一份文案**——改这里的映射必须同批改那份文案，否则又变成「同一标签两个引擎行为相反」。
  *
- * ## 目标模式优先于审批档：这是**声明过的互斥**，不是静默吞掉（第四轮 ④）
- * `permissionMode` 是**一格**枚举，`plan` 与 `dontAsk` 不可能同时成立，所以 goalMode 为真时审批档
- * 必然到不了 SDK。上一版的问题不在这一行的优先级，而在「界面仍显示该档为选中项」——用户以为
- * 「不询问」生效了，实际零效果。修法是让引擎**声明**这条互斥
- * （`ClaudeApprovalProfileControl.inactiveWhen = 'goal-mode'`），输入区据此禁用并说明原因，
- * 覆盖项整格不发。**改这一行的优先级必须同批改那份声明**：两处分家就又回到「显示选中、实际没生效」。
+ * ## 这里曾经有一条 `if (overrides.goalMode) return 'plan'`（2026-08-06 删）
+ * 「目标模式」在本机是**照常动手直到目标达成**，在这里却被映射成 SDK 的 plan 档 = 一个字节都写
+ * 不了的只读规划轮。用户在 composer 里只看到一个开关：切到本机引擎打开它 = AI 一路改文件；切到
+ * Claude Code 打开同一个开关 = AI 一个文件都不许改。同一个标签两个相反的产品承诺，而「先出方案
+ * 不落盘」正是已判死降的方案模式概念——等于把一个正在废除的概念绑在另一个概念的名字上。
  *
- * 刻意**没有**走「把 plan 与 dontAsk 真正组合起来生效」那条路：plan 档本身已经只读，再叠一层
- * 「未预批准即拒」只会把 plan 档合法的 Read/Grep 一起拒掉，得到一个连文件都读不了的方案模式。
+ * 判决（拆轴）：目标模式只保留「把这条消息当目标推进」这一层语义，不含沙箱降级；Claude Code 的
+ * SDK 没有等价机制（`permissionMode` 是一格枚举，plan 档必然只读），因此 descriptor 如实声明
+ * `composer.goalMode: null`——整格隐藏，不给一个换个引擎就反过来的开关。审批档因此在 claude 侧
+ * **恒定生效**，那条 `inactiveWhen: 'goal-mode'` 互斥声明也随之删除。
  */
 function resolvePermissionMode(
-  overrides: EngineTurnOverrides,
   sandboxProfile: EngineTurnRequest['sandboxProfile']
-): 'plan' | 'dontAsk' | 'acceptEdits' {
-  if (overrides.goalMode) return 'plan'
+): 'dontAsk' | 'acceptEdits' {
   return sandboxProfile === 'unattended' ? 'dontAsk' : 'acceptEdits'
 }
 
@@ -407,11 +400,9 @@ export class ClaudeAgentSdkDialect implements EngineDialectAdapter {
           includePartialMessages: true,
           model: toOptional(request.overrides.model),
           pathToClaudeCodeExecutable: this.descriptor.connector.executable,
-          permissionMode: resolvePermissionMode(request.overrides, request.sandboxProfile),
-          planModeInstructions: optionalWhen(
-            !!request.overrides.goalMode && isNonBlankString(request.overrides.goalObjective),
-            request.overrides.goalObjective
-          ),
+          // `planModeInstructions` 随 plan 档一起删（2026-08-06）：这一格只在 `permissionMode:'plan'`
+          // 下有意义，而 claude 侧不再有任何路径进 plan 档（见 resolvePermissionMode 的判词）。
+          permissionMode: resolvePermissionMode(request.sandboxProfile),
           resume: toOptional(request.engineSessionId),
           settingSources: ['user', 'project', 'local'],
           thinking: toOptional(resolveThinkingConfig(request.overrides)),

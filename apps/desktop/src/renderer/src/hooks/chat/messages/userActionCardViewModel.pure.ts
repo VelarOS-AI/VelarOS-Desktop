@@ -7,10 +7,11 @@ import type {
   UserActionEntry,
   UserActionResolution,
 } from '@velaros-ai/ui/conversation'
-import { buildActionCompletionKey, shouldDisableAfterCompletion } from '@velaros-ai/ui/conversation'
+import { buildActionCompletionKey } from '@velaros-ai/ui/conversation'
 import type {
   ChatPromptFeatureId,
   ContentBlock,
+  ConversationCardResolution,
   UserActionCard,
   UserActionCardAction,
   UserActionCardActionIcon,
@@ -20,7 +21,6 @@ import type {
   UserActionFormValue,
 } from '@velaros-ai/ui/conversation/contracts'
 
-import { isActionCompleted } from '@utils/chat/userActionCard.utils'
 import type { MessageKey, TranslateParams } from '@/i18n'
 import { projectPromptFeaturesForConversationUi } from '@/runtime/conversation/projectProductConversationForUi'
 
@@ -35,7 +35,16 @@ export type {
 }
 
 export const PromptFeaturesEnabledEventName = 'velaros:prompt-features-enabled'
-export const DefaultNonBlockingCardTimeoutMs = 20_000
+
+/**
+ * 非阻塞卡的**自动折叠**时长（纯展示防堆积）。
+ *
+ * 这不是超时：到点只把卡收成一行并留展开入口，**不结算、不落 resolution、不禁用按钮**。
+ * 旧实现把它当"结算"用（写 timedOut 到 localStorage + 回一条 `actionKind:'timeout'`），
+ * 结果是离开工位 21 秒回来那张"批准开启 office 插件"已经永久灰死，翻旧会话时历史卡还会在
+ * 滚到它的那一帧被 0ms 定时器判超时并写盘。真超时语义现在只由调用方显式传 `timeoutMs` 表达。
+ */
+export const DefaultNonBlockingCardAutoCollapseMs = 20_000
 
 export type Translate = (key: MessageKey, params?: TranslateParams) => string
 
@@ -300,16 +309,22 @@ export function buildActionEntries(
   return entries
 }
 
+/**
+ * 从**已落盘的结算记录**推出「哪一个动作被点过」。
+ *
+ * 单源判据：block 上的 `resolution`。旧实现读的是 localStorage 里一串
+ * `sessionId:cardId:index:kind:label` 完成键——那份既不跟着会话存档走（换台机器全复活），
+ * 也永不回收。同 kind 有多个按钮时取第一个：卡片只用它渲染 completedLabel/completedDescription，
+ * 不参与任何权限判定。
+ */
 export function getCompletedActionKey(
-  card: Pick<Extract<ContentBlock, { type: 'user-action-card' }>['card'], 'blocking'>,
+  resolution: LooseOptional<ConversationCardResolution>,
   entries: readonly UserActionEntry[]
 ): Nullable<string> {
-  for (const entry of entries) {
-    if (shouldDisableAfterCompletion(card, entry.action) && isActionCompleted(entry.key))
-      return entry.key
-  }
+  if (!resolution) return null
 
-  return null
+  const entry = entries.find((candidate) => candidate.action.kind === resolution.actionKind)
+  return entry?.key ?? null
 }
 
 function buildTextInputSignature(input: LooseOptional<UserActionCardTextInput>): unknown {
@@ -391,10 +406,38 @@ export function buildCardStateKey({
   })
 }
 
+/**
+ * **真超时**时长：只认调用方显式声明的 `timeoutMs`。
+ *
+ * 到点会结算（落 `actionKind:'timeout'` 的 resolution、按钮失效）。因此绝不能给非阻塞卡兜底一个
+ * 默认值——那等于把一个纯展示性的防堆积策略实现成不可逆的能力剥夺。
+ */
 export function resolveEffectiveTimeoutMs(
   card: Pick<Extract<ContentBlock, { type: 'user-action-card' }>['card'], 'blocking' | 'timeoutMs'>
 ): Nullable<number> {
-  return card.timeoutMs && card.timeoutMs > 0
-    ? card.timeoutMs
-    : toNullable(optionalWhen(!card.blocking, DefaultNonBlockingCardTimeoutMs))
+  return card.timeoutMs && card.timeoutMs > 0 ? card.timeoutMs : null
+}
+
+/**
+ * **自动折叠**时长：非阻塞且没有显式超时的卡，到点收成一行（可展开），不结算。
+ * 阻塞卡永不自动折叠——它正挡着执行，收起来等于把用户困在一个看不见的门前。
+ */
+export function resolveAutoCollapseMs(
+  card: Pick<Extract<ContentBlock, { type: 'user-action-card' }>['card'], 'blocking' | 'timeoutMs'>
+): Nullable<number> {
+  if (card.blocking) return null
+  if (card.timeoutMs && card.timeoutMs > 0) return null
+
+  return DefaultNonBlockingCardAutoCollapseMs
+}
+
+/** 到点时刻是否早于本次挂载：历史卡一律不结算（fail-open），只可能已经折叠。 */
+export function shouldSettleCardTimeout(input: {
+  createdAt: LooseOptional<number>
+  timeoutMs: number
+  mountedAt: number
+}): boolean {
+  if (!input.createdAt) return true
+
+  return input.createdAt + input.timeoutMs > input.mountedAt
 }

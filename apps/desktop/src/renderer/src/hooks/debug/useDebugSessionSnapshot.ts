@@ -21,7 +21,6 @@ export interface DebugSessionSnapshotInput {
 
 export interface DebugSessionSnapshot extends DebugSessionSnapshotInput {
   latestTurnContext: Nullable<ChatTurnContextSnapshot>
-  memoryEvidenceCount: number
   toolTraceCount: number
   executionTaskCount: number
   workerThreadCount: number
@@ -46,7 +45,6 @@ export function useDebugSessionSnapshot(input: DebugSessionSnapshotInput): Debug
     return {
       ...input,
       latestTurnContext,
-      memoryEvidenceCount: input.runtime.evidenceLedger?.length ?? 0,
       toolTraceCount: input.trace.filter(
         (event) => event.kind === 'tool-start' || event.kind === 'tool-finish'
       ).length,

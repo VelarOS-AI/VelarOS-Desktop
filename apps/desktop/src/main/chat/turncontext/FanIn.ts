@@ -31,6 +31,15 @@ export class ChatTurnContextFanIn {
   private readonly sources = new Map<TurnContextSourceId, TurnContextDeltaSource>()
   private readonly cursorsBySession = new Map<string, TurnContextCursorVector>()
 
+  /**
+   * @param onCommitted cursor 前进后的通知端口（装配注入）。
+   *
+   * 没有它，renderer 的快照缓存只在 **append** 时才失效——一次消费掉全部 delta 之后不再有任何
+   * 新写入，composer 手上那份含已冻结 delta 的旧快照就一直挂着，下一条消息把同一批 delta 第二次
+   * 冻进历史（模型于是看到"后台任务 X 又完成了一次"），chips 也发完不消失（审计 U13）。
+   */
+  public constructor(private readonly onCommitted?: (sessionId: string) => void) {}
+
   public register(source: TurnContextDeltaSource): void {
     if (this.sources.has(source.id))
       throw new AppError('CONFLICT', `回合上下文来源已注册：${source.id}`)
@@ -100,6 +109,7 @@ export class ChatTurnContextFanIn {
   /** accept 后调用；单次同步调用即原子。忽略未注册 source 的条目（防陈旧 receipt 注入）。 */
   public commit(sessionId: string, observedThrough: TurnContextCursorVector): void {
     const cursor = this.cursorsBySession.get(sessionId) ?? {}
+    let advanced = false
 
     for (const [sourceId, next] of Object.entries(observedThrough) as Array<
       [TurnContextSourceId, NonNullable<TurnContextCursorVector[TurnContextSourceId]>]
@@ -107,13 +117,18 @@ export class ChatTurnContextFanIn {
       if (!this.sources.has(sourceId)) continue
 
       const existing = cursor[sourceId]
-      cursor[sourceId] =
+      const merged =
         existing && existing.generation === next.generation
           ? { generation: next.generation, seq: Math.max(existing.seq, next.seq) }
           : { generation: next.generation, seq: next.seq }
+      if (!existing || existing.generation !== merged.generation || existing.seq !== merged.seq)
+        advanced = true
+      cursor[sourceId] = merged
     }
 
     this.cursorsBySession.set(sessionId, cursor)
+    // 真的前进了才通知：幂等重放同一份 receipt 不该反复惊动 renderer。
+    if (advanced) this.onCommitted?.(sessionId)
   }
 
   public clearSession(sessionId: string): void {

@@ -41,7 +41,9 @@ storage/chat/
 
 `folders.json`（`FolderRegistryStore.ts`，schema v1）是 folder 的**唯一落盘真值**：`title` /
 `titleManuallyEdited` / `isPinned` / `sidebarOrder` / `archivedAt` / `archivedMembers` /
-`surfaceScope` / `memberSessionIds` / `activeMemberSessionId`，加顶层 `activeFolderId`。
+`executionBinding` / `memberSessionIds` / `activeMemberSessionId`，加顶层 `activeFolderId`。
+存量文件里的 `surfaceScope`（已删除的会话分区死轴）在归一化时**读时丢弃**，不做文件迁移：
+下一次落盘自然不再出现该字段。
 **成员会话的 `manifest.json` 不反范式复制这些字段**——folder 元数据改动只重写注册表一张表，不触碰任何
 成员目录。注册表缺失或解析失败时 `load()` 返回 `null`，renderer 回落到「按成员的 `folderId` 分组重建」
 的兜底路径，不让 folder 结构损坏拖死会话恢复。
@@ -50,13 +52,62 @@ storage/chat/
 `archivedMembers` 里的成员，返回可见的活跃成员 sessionId；活跃 folder 不可用时按顺序找第一个未归档
 folder 的第一个可见成员。
 
+### 归档的两条轴是**正交**的
+
+`folder.archivedAt`（整条对话归档）与 `folder.archivedMembers`（对话内某几个工作区单独归档）是两件
+独立的事，**各自只读写自己那一格，任何一侧都不改写另一侧**：
+
+| 操作 | 读写 | 不碰 |
+| --- | --- | --- |
+| `archiveFolderInChatState` / `unarchiveFolderInChatState` | `archivedAt` | `archivedMembers`、`isPinned` |
+| `archiveFolderMemberInChatState` / `unarchiveFolderMemberInChatState` | `archivedMembers` | `archivedAt` |
+
+两轴可以共存：一条已归档的对话里仍可以有单独归档的成员，folder 恢复后它们照旧保持归档。归档页因此
+按 `archivedAt` 在不在**拆两个 section**——「已归档的对话」（只做整条恢复/删除，成员行是只读预览）与
+「对话内已归档的工作区」（只做按成员恢复/删除）。
+
+> **修掉的旧行为**：`unarchiveFolderMemberInChatState` 曾在 folder 处于归档态时清空 `archivedAt` 并把
+> 其余每个成员补写成一条独立成员归档。归档一条含 3 个工作区的对话、只恢复其中 1 个，另外 2 个就散成
+> 独立条目，此后再没有任何操作能把这条对话作为整体恢复（folder 级恢复按钮只在整条已归档时渲染）——
+> 一次界面上毫无提示的**不可逆语义降解**。`archiveFolderInChatState` 也曾写死 `isPinned: false`，让
+> 「归档→恢复」变成有损往返。
+
+存量盘上的两种形状（含上一版降解出来的那种：`archivedAt: null` + 多条成员归档）都是新模型下的合法
+取值，读回来按语义解释即可，**不做文件迁移**。回归电池：
+`tests/maintained/src/renderer/hooks/chat/chatWorkspaceArchiveState.test.ts`。
+
+### 门关着不等于数据消失
+
+空间的运行启用门（`SpaceDescriptor.runtimeGate`，如「外部智能体引擎」开关）是**可用性门**，fail 方向
+是数据可见、能力拒绝（[design-principles.md §7](./design-principles.md)）。停用只收两件事：产品入口
+里不再出现该空间（`listEnterableSpaces`），以及主进程拒绝执行。**已存在的 folder 照常出现在侧边栏与
+归档页**，只多带一条 `SidebarFolderGroup.runtimeGate` 裁决供卡片打 disabled 徽标并引用
+`SpaceRuntimeGateRemedy.settingsPath` 指路；会话打开后是只读转录（输入区由 composer 的门关提示禁用）。
+
+> **修掉的旧行为**：会话列表切片曾按开关把带 `executionBinding` 的 folder 整个滤掉，而侧边栏与归档页
+> 读的是同一份被过滤的列表——关掉开关后磁盘上完好的会话在界面上既看不到也删不掉；App 外壳还有一个
+> effect 会把用户从引擎会话上强行拽到新会话。两者都已删除。回归电池：
+> `tests/maintained/src/renderer/hooks/chat/spaceRuntimeGateVisibility.test.ts`。
+
 ### 三分区是物理隔离，不是规则隔离
 
 `archive/` 在 system 执行根 `workspace/` **之外**，工作区工具根本扫不到它——不需要任何可见性白名单。
 历史上那套「文件写在工作区里、再靠 `workspaceVisibility` 规则对工具隐形」的补丁（`.velaros-chat-payloads.json`
 + `packages/core/src/constants/workspaceVisibility.ts`）随落点迁移一并消失，**两者今天都不存在**。
 
-删除会话 = `rm -r` 整个成员容器（`ChatStateStore.deleteSession`），三分区一并移除。
+删除会话 = `ChatStateStore.deleteSession`：`rm -r` 整个成员容器（三分区一并移除）**再加**该 sessionId
+在 chat 根下的两个平行旁分区文件——`ledger/<id>.jsonl` + `<id>.mirror.json`（影子账本持**全量**转录）
+与 `execution-spans/<id>.jsonl` + `<id>.prompts.jsonl`（执行观测 + 送给模型的完整上下文全文）。
+只删成员容器的话，用户删掉一条敏感对话后界面干净、盘上原文与每轮 prompt 全文照旧，而这两个分区
+没有任何 GC，只增不减。
+
+删除前 `ChatService.handleDeleteSessionState` 先调 `ChatLedgerMirror.closeSession(sessionId)` 关掉
+append 句柄——句柄还开着时删文件，下一次 append 会把它在盘上复活。
+
+存量孤儿（影子双跑阶段只接了写没接删，以及删除中途崩溃的残骸）由启动期
+`ChatStateStore.purgeOrphanSidePartitions()` 收敛：判据是**成员目录在不在**，不是「有没有 manifest」
+（新建、尚未保存过快照的会话没有 manifest，拿它当判据会误删活会话的账本）；`sessions/` 读不动时
+整体跳过。回归电池：`tests/maintained/src/main/storage/SessionSidePartitionDeletion.test.ts`。
 
 `localStorage` 只留少量**非会话权威**的抑制/提示类 key（如
 `velaros-desktop.chat.suppress-capability-auto-approval-notice.v1`、
@@ -215,23 +266,22 @@ React effect 里**：流式结束这类关键落点必须在状态变更那一�
   纯读、`existsSync` 区分缺席，**不建档、不开 append handle**）。
 - **读对照竞态防护**（P1-6）：对照前 `await mirror.quiesce(sessionId)` 排空该会话在途镜像写队列，避免读到半写账本出假
   drift；只读源如实透出 `truncatedTail`（尾行截断 **≠** content drift），入 outcome 供遥测区分、不触发回落。
-- **回落矩阵**（决策 × drift）：一致 → verify 档 `served-snapshot`（权威留快照，只记账）/ authoritative 档
-  `served-ledger`（把账本声明为该次读权威源，渲染负载切换属后续工作）；**drift**（`entry-count` 账本落后 /
-  `content` 逐字节分歧）→ `drift-fallback`（**无论开关**一律回落快照 + `Log.error` + drift 计数）；**异常** →
-  `error-fallback`（回落 + 记账）；**缺席账本**（老会话镜像未覆盖）→ `no-ledger`（直接快照路径，**不算 drift**）；
-  `off` 档 → `disabled`（零读、零开销）。
-- **开关**：`system.sessionLedgerRead: 'off' | 'verify' | 'authoritative'`（宽容 schema，非法值 Normalizer 回落
-  `verify`，不卡配置加载）。**默认 `verify`**——读账本对比但恒 serve 快照只记账，**生产先积累对比遥测**；切
-  `authoritative` 由后续依据遥测决定（authoritative 一致时装配器声明账本权威并暴露 `ledgerEntries` 供后续
-  kernel 读消费者接管，但本阶段 renderer 负载不切）。config 面见 `PersistedSystemConfigSchema.sessionLedgerRead`
-  / `DefaultSystemConfig.sessionLedgerRead` / `ConfigService.getSessionLedgerReadMode()`。
+- **回落矩阵**（决策 × drift）：一致 → `served-snapshot`（权威恒是快照，只记账；`authoritative` 档已删，
+  2026-08-06——一致时只把 decision 标成 `served-ledger` 而不改变实际 serve 的负载，是个改了也没行为的空头档）；
+  **drift**（`entry-count` 账本落后 / `content` 逐字节分歧）→ `drift-fallback`（**无论开关**一律回落快照 +
+  `Log.error` + drift 计数）；**异常** → `error-fallback`（回落 + 记账）；**缺席账本**（老会话镜像未覆盖）→
+  `no-ledger`（直接快照路径，**不算 drift**）；`off` 档 → `disabled`（零读、零开销）。
+- **开关**：`system.sessionLedgerRead: 'off' | 'verify'`（宽容 schema，非法值——含存量磁盘上的旧档
+  `authoritative`——Normalizer 回落 `verify`，不卡配置加载）。**默认 `verify`**——读账本对比但恒 serve 快照
+  只记账，**生产先积累对比遥测**。config 面见 `PersistedSystemConfigSchema.sessionLedgerRead` /
+  `DefaultSystemConfig.sessionLedgerRead` / `ConfigService.getSessionLedgerReadMode()`。
 - **对账遥测**：装配器持简单计数器（`totalReads` / `byDecision` / `byDrift` / `driftTotal` / 末次 drift 定位），
   经 `ChatService.handleLoadSessionDebug` 的 `ledgerRead` 字段进 `get_debug` 可见面（正式 span 归 #37）。
 - **backfill**：`SessionLedgerReadAssembler` 的读对照只覆盖有账本的会话；存量老会话经**投影权威补写账本**
   （幂等：账本已有非空 entry 即跳过）见 `session-ledger-lab` 的 `readpath` 门。
 - **验证**：`bun tools/session-ledger-lab/run.mjs readpath` 驱动 **真实装配器 verify 模式代码路径**——一致
-  serve / authoritative 声明权威 / **人工注入 drift 自动回落** / **缺席账本回退不算 drift** / off 零读 / 尾窗
-  对齐 / 遥测计数 / drift 必 `Log.error` + **backfill 幂等**（合成 + 真实会话两遍字节一致）。
+  serve / **人工注入 drift 自动回落** / **缺席账本回退不算 drift** / off 零读 / 尾窗对齐 / 遥测计数 / drift
+  必 `Log.error` + **backfill 幂等**（合成 + 真实会话两遍字节一致）。
 
 ## 会话账本引擎硬化（P1/P3 修复批）
 

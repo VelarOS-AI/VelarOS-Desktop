@@ -11,7 +11,6 @@ import { AppError } from '@velaros-ai/core/error'
 
 import {
   type ChatSessionStateDiskEntry,
-  type VelarHookListSessionsCommand,
   type VelarHookListSessionsData,
 } from '@velaros/ipc'
 
@@ -36,7 +35,7 @@ import type { SessionLedgerReadAssembler } from './ledger'
 
 /**
  * hook 会话的窗口路由面。desktop 已摘除 workbench 工作台页（Workbench 独立 IDE 化裁决），
- * 全部 hook 会话恒并入 chat 面（主窗口）；遗留 surfaceScope 只保留只读数据兼容（归档/目录）。
+ * 全部 hook 会话恒并入 chat 面（主窗口）。
  */
 type HookSessionSurface = 'chat'
 
@@ -165,41 +164,22 @@ class ChatHookInspectionService {
   }
 
   /**
-   * 解析 hook 目标会话的 surface 与项目根：surface 恒为 chat（主窗口）。
-   * 遗留 Workbench scoped folder 仍回其项目根，供 send 的 workspaceRoot 回落，
-   * 但窗口路由不再指向已摘除的项目窗口。
+   * 解析 hook 目标会话的 surface：Desktop 只有主窗口聊天面，恒为 `chat`。
+   *
+   * 这里保留成方法而非常量，是因为它是窗口路由唯一问「这条会话该去哪个面」的接缝；
+   * 取值单一时也要让路由继续问，否则将来多一个面就要重新长出这条链。
    */
-  public async resolveHookSessionSurface(
-    rawSessionId: string
-  ): Promise<{ surface: HookSessionSurface; projectRoot: Nullable<string> }> {
-    const sessionId = (rawSessionId ?? '').trim()
-    if (!sessionId) return { surface: 'chat', projectRoot: null }
-
-    const index = await this.ensureSessionIndex()
-    const registry = await this.deps.loadFolderRegistry()
-    // 会话所属 folder：索引里的 folderId，孤儿成员自身即 folder。
-    const memberFolderId =
-      index.get(sessionId)?.folderId ?? (index.has(sessionId) ? sessionId : null)
-    for (const folder of registry?.folders ?? []) {
-      const isMember =
-        folder.id === memberFolderId ||
-        folder.activeMemberSessionId === sessionId ||
-        folder.memberSessionIds.includes(sessionId)
-      if (!isMember) continue
-      const surfaceScope = toNullable(folder.surfaceScope)
-      return { surface: 'chat', projectRoot: toNullable(surfaceScope?.resourceId) }
-    }
-    // 不在注册表任何 folder 里（含纯磁盘孤儿 folder）：chat surface。
-    return { surface: 'chat', projectRoot: null }
+  public resolveHookSessionSurface(
+    _rawSessionId: string
+  ): Promise<{ surface: HookSessionSurface }> {
+    return Promise.resolve({ surface: 'chat' })
   }
 
-  /** 列出 folder 及成员，并按普通聊天/Workbench 项目过滤，供 hook 发现真实成员会话 id。 */
-  public async handleListHookSessions(
-    query: Pick<VelarHookListSessionsCommand, 'surface' | 'projectRoot'> = {}
-  ): Promise<VelarHookListSessionsData> {
+  /** 列出 folder 及成员，供 hook 发现真实成员会话 id。 */
+  public async handleListHookSessions(): Promise<VelarHookListSessionsData> {
     const entries = await this.deps.loadAllSessions()
     const registry = await this.deps.loadFolderRegistry()
-    return buildVelarHookSessionCatalog(entries, registry, query)
+    return buildVelarHookSessionCatalog(entries, registry)
   }
 
   /**

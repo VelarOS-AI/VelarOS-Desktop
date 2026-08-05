@@ -25,22 +25,17 @@ import type { Dispatch, SetStateAction } from 'react'
 import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
 
-import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-
 import {
   createFreshFolder,
   createInitialState,
-  createSession,
   getActiveSession,
-  getActiveSessionForSurface,
-  getChatFolderSurfaceActiveKey,
+  getActiveSessionOrNull,
   isFolderMemberArchived,
   sortSessions,
 } from '../../state/session/chatSessionState'
 
 import type {
   ChatFolder,
-  ChatFolderSurfaceScope,
   ChatSession,
   ChatState,
   QueuedChatSubmission,
@@ -96,7 +91,7 @@ export function hasSelectedChatFolder(chat: ChatState): boolean {
 
 function createPlaceholderConversation(chat: ChatState): PlaceholderConversation {
   const activeFolder = getActiveFolderFromChat(chat)
-  const placeholder = createFreshFolder({ kind: activeFolder?.kind ?? 'chat' })
+  const placeholder = createFreshFolder()
   if (!activeFolder) return placeholder
 
   return {
@@ -104,42 +99,14 @@ function createPlaceholderConversation(chat: ChatState): PlaceholderConversation
     session: {
       ...placeholder.session,
       folderId: activeFolder.id,
-      kind: activeFolder.kind,
     },
   }
 }
 
 function shouldReusePlaceholder(placeholder: PlaceholderConversation, chat: ChatState): boolean {
   const activeFolder = getActiveFolderFromChat(chat)
-  const expectedKind = activeFolder?.kind ?? 'chat'
   const expectedFolderId = activeFolder?.id ?? placeholder.folder.id
-  return (
-    placeholder.session.kind === expectedKind && placeholder.session.folderId === expectedFolderId
-  )
-}
-
-const scopedPlaceholderSessionCache = new Map<string, ChatSession>()
-
-function getScopedPlaceholderSession(surfaceScope: ChatFolderSurfaceScope): ChatSession {
-  const normalizedScope: ChatFolderSurfaceScope = {
-    ...surfaceScope,
-    surface: surfaceScope.surface.trim(),
-    resourceId: surfaceScope.resourceId?.trim(),
-  }
-  const surfaceKey = getChatFolderSurfaceActiveKey(normalizedScope)
-  const cached = scopedPlaceholderSessionCache.get(surfaceKey)
-  if (cached) return cached
-
-  const session = createSession({
-    id: `placeholder-session:${surfaceKey}`,
-    folderId: `placeholder-folder:${surfaceKey}`,
-    kind: 'chat',
-    space: normalizedScope.resourceId ? WorkspaceSpaceKind.Project : WorkspaceSpaceKind.System,
-    projectRef: normalizedScope.resourceId || null,
-    createdAt: 0,
-  })
-  scopedPlaceholderSessionCache.set(surfaceKey, session)
-  return session
+  return placeholder.session.folderId === expectedFolderId
 }
 
 /** 维护占位会话不变式；chat 未变时保持原引用，避免多余通知。 */
@@ -224,7 +191,6 @@ export function updateChatSession(
         const materializedSession = updater({
           ...placeholder.session,
           folderId: targetFolder.id,
-          kind: targetFolder.kind,
         })
         return reconcilePlaceholder({
           ...prev,
@@ -259,7 +225,6 @@ export function updateChatSession(
             updater({
               ...placeholder.session,
               folderId: placeholder.folder.id,
-              kind: placeholder.folder.kind,
             }),
             ...prev.chat.sessions,
           ]),
@@ -330,15 +295,14 @@ export function getCurrentChatSession(state: ChatStoreState = chatStore.getState
   return getActiveSession(state.chat) ?? state.placeholder!.session
 }
 
-export function resolveCurrentChatSessionForSurface(
-  state: Pick<ChatStoreState, 'chat' | 'placeholder'>,
-  surfaceScope?: LooseOptional<ChatFolderSurfaceScope>
+/**
+ * 严格版当前会话：只认 `activeFolderId` 选中的成员，没有就回落占位会话。
+ * 与 {@link getCurrentChatSession} 的差别是后者带「随便挑一个没归档的」兜底。
+ */
+export function resolveSelectedChatSession(
+  state: Pick<ChatStoreState, 'chat' | 'placeholder'>
 ): ChatSession {
-  const scopedSession = getActiveSessionForSurface(state.chat, surfaceScope)
-  if (scopedSession) return scopedSession
-  if (surfaceScope) return getScopedPlaceholderSession(surfaceScope)
-
-  return state.placeholder!.session
+  return getActiveSessionOrNull(state.chat) ?? state.placeholder!.session
 }
 
 export function useChatStore<T>(selector: (state: ChatStoreState) => T): T {

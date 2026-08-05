@@ -66,7 +66,6 @@ export function useChatStreaming({
   locale,
   runWorkspaceMutationQueued,
   onPromptFeaturesEnabled,
-  onPromptFeaturesDisabled,
 }: UseChatStreamingOptions): UseChatStreamingReturn {
   const registry = useChatStreamingSessionRegistry()
 
@@ -87,7 +86,6 @@ export function useChatStreaming({
     registry,
     typing,
     onPromptFeaturesEnabled,
-    onPromptFeaturesDisabled,
   })
 
   const pacer = useChatStreamPacer({
@@ -111,7 +109,6 @@ export function useChatStreaming({
     pacer,
     replayPendingLog: applicators.flushSessionCache,
     onPromptFeaturesEnabled,
-    onPromptFeaturesDisabled,
   })
 
   const {

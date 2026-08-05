@@ -9,6 +9,8 @@ import type { AgentRoleId, ToolCategoryId } from '@velaros-ai/agent/protocol'
 import { ProjectToolNames } from '@velaros-ai/project'
 import { SystemToolNames } from '@velaros-ai/system'
 
+import { SharedControlPlaneCategoryIds } from '@shared/capabilities/DesktopToolSpacePolicy'
+
 interface DesktopRoleTemplate {
   id: AgentRoleId
   label: string
@@ -26,7 +28,7 @@ const DesktopRoleTemplates: readonly DesktopRoleTemplate[] = [
     id: 'chat',
     label: '聊天',
     description: '默认入口协调者，负责理解目标、自然对话，并把任务清晰推进到下一步。',
-    categories: ['general', 'browser', 'memory', 'knowledge'],
+    categories: [...SharedControlPlaneCategoryIds, 'browser', 'memory', 'knowledge'],
     include: [SystemToolNames.search],
     workflowType: 'chat',
     responsibilities: [
@@ -41,7 +43,7 @@ const DesktopRoleTemplates: readonly DesktopRoleTemplate[] = [
     label: '操作者',
     description: '负责环境检查、命令执行、产物生成与通用系统操作。',
     categories: [
-      'general',
+      ...SharedControlPlaneCategoryIds,
       'web',
       'browser',
       'game',
@@ -60,7 +62,13 @@ const DesktopRoleTemplates: readonly DesktopRoleTemplate[] = [
     id: 'architect',
     label: '架构师',
     description: '负责复杂任务拆解、方案设计和结果整合。',
-    categories: ['general', 'memory', 'knowledge', 'project-files', 'development-code'],
+    categories: [
+      ...SharedControlPlaneCategoryIds,
+      'memory',
+      'knowledge',
+      'project-files',
+      'development-code',
+    ],
     include: [ProjectToolNames.search, ProjectToolNames.run],
     workflowType: 'architecture-task',
     responsibilities: [
@@ -74,7 +82,7 @@ const DesktopRoleTemplates: readonly DesktopRoleTemplate[] = [
     id: 'browser',
     label: '浏览器',
     description: '处理网页会话、页面状态和受控网页操作。',
-    categories: ['general', 'web', 'browser', 'memory', 'knowledge'],
+    categories: [...SharedControlPlaneCategoryIds, 'web', 'browser', 'memory', 'knowledge'],
     workflowType: 'system-task',
     responsibilities: ['观察并操作当前网页。', '返回页面证据、结果和阻塞点。'],
     expectedOutputKind: 'task-result',
@@ -85,7 +93,7 @@ const DesktopRoleTemplates: readonly DesktopRoleTemplate[] = [
     label: '编码者',
     description: '专注代码理解、修改和验证。',
     categories: [
-      'general',
+      ...SharedControlPlaneCategoryIds,
       'memory',
       'knowledge',
       'game',

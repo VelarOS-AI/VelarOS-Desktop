@@ -506,6 +506,14 @@ button.sessionFolderMain {
   color: var(--shell-sidebar-active-ink);
 }
 
+/* 运行门关着的对话徽标：只表达「跑不了」，不表达「坏了」——用中性静音色，不用告警色。 */
+.sessionFolderGateBadge {
+  @apply shrink-0 rounded px-1 text-[9px] leading-4;
+  border: 1px solid var(--border);
+  color: var(--muted-foreground);
+  background: var(--muted);
+}
+
 .sessionFolderCount {
   @apply shrink-0 text-[10px] tabular-nums text-muted-foreground/70;
   margin-inline: 3px 2px;

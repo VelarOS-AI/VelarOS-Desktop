@@ -10,7 +10,7 @@ import type { ShowWidgetInput } from './Widget'
 const showWidget = defineVelaTool<ShowWidgetInput>({
   name: 'ui:show_widget',
   role: 'control',
-  category: 'general',
+  category: 'interaction',
   summary: '在对话中渲染 sandboxed widget。',
   suitable: ['需要展示复杂图表、数据驱动界面、多状态交互、Canvas/WebGL、仪表盘、计算器或小游戏。'],
   forbidden: ['不要用 Markdown 代码块触发 widget 预览。'],

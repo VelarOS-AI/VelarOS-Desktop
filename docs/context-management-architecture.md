@@ -1,5 +1,13 @@
 # Context OS Architecture
 
+> **陈旧告示（2026-08-06）。本文描述的是 v1 Context OS，多数器官已不在代码里。**
+> 上下文治理的**权威蓝图是 [context-governance-v2-design.md](./context-governance-v2-design.md)**，
+> 动治理链路先读它。本文列举的 `ContextViewCompactionService` / `AgentHistoryHelper` /
+> `ContextRetrievalPlanner` / `ContextSemanticSummarizer` 已随 v2-B1/B1c 删除，
+> `ContextEvidenceLedger` 已随 2026-08-06 死代码清理批处决（生死簿见 v2 设计 §6、纪要见 §18）；
+> 仍然成立的只有 `context:recall` / PayloadStore 全保真 / 骨架摘要格式 / 锚点这几条（v2 设计 §6
+> 判"活"的行）。本文暂留作 v1 设计意图的档案，**不要按它接线**。
+
 > Context OS treats model context as a versioned, rollback-capable, retrievable, auditable derived view. The source of truth is the session source graph: visible transcript, active context, evidence ledger, workspace payloads, terminal logs, workspace revisions, memory, and knowledge.
 
 ## Why This Exists
@@ -86,9 +94,9 @@ The landed slices provide the view contract and the first runtime signals:
 - `Chat_CompactContext` builds a session-level view through `AgentHistoryHelper`.
 - `ChatSessionContextView.parentViewId`, `sourceGraph`, `tokenStats`, `rollbackMeta`, `protectedEvidenceIds`, and `droppedRanges` define the Context OS view contract.
 - `ChatSessionContextView.pipeline` records the selected profile, stage status, and budget lanes.
-- `ContextEvidenceLedger` extracts compact evidence from workspace reads, file mutations, command output, and verification runs.
-- `ChatSessionContextView.evidenceLedger` carries retained evidence metadata alongside the compacted model view.
-- The compaction view injects a bounded `[置顶执行证据]` block so critical current-run snippets stay inline after old turns are summarized.
+- ~~`ContextEvidenceLedger` extracts compact evidence from workspace reads, file mutations, command output, and verification runs.~~ Decommissioned on 2026-08-06 — the extractor registry was empty in both repos, so the ledger was always `[]`. See [context-governance-v2-design.md](./context-governance-v2-design.md) §18 ④/⑥.
+- ~~`ChatSessionContextView.evidenceLedger` carries retained evidence metadata alongside the compacted model view.~~ Field survives on the v1 view type only; nothing writes it.
+- ~~The compaction view injects a bounded `[置顶执行证据]` block so critical current-run snippets stay inline after old turns are summarized.~~ Never fired in practice; removed with the ledger.
 - `ContextRetrievalPlanner` emits bounded dynamic retrieval handles and injects `[动态检索句柄]`.
 - `context:recall` exposes the single model-facing Context Retrieval entry point for history search, evidence, saved tool payloads, terminal logs, and compacted context handles.
 - `ContextRetrievalIndexFileStore` persists a per-session retrieval shard and validates it with source file mtimes before ranking.

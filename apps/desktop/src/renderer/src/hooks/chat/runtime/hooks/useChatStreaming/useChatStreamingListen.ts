@@ -9,7 +9,6 @@ import { useMemoizedFn } from '@hooks/ahooks'
 import { useStreamListener } from '@hooks/chat/runtime/hooks/useStreamListener'
 import {
   isTerminalStreamEvent,
-  readDisabledPromptFeatures,
   readEnabledPromptFeatures,
   shouldDropLateStreamInput,
   shouldRecoverStoppedSessionForStreamEvent,
@@ -31,8 +30,6 @@ interface UseChatStreamingListenOptions {
   replayPendingLog: (sessionId: string) => void
   /** 宿主开启 prompt features（tool-result 副作用，到达即应用，不随帧队列节流）。 */
   onPromptFeaturesEnabled?: (features: ChatPromptFeatureId[], sessionId: string) => void
-  /** 宿主关停 prompt features（同上；如方案批准自动退出方案模式）。 */
-  onPromptFeaturesDisabled?: (features: ChatPromptFeatureId[], sessionId: string) => void
 }
 
 /**
@@ -64,18 +61,17 @@ const DeferredTerminalGraceMs = 1_500
  *    前台/后台一视同仁——后台同样要等缺口补齐才 drain，否则回放出的答案本身就是截断的。
  *    **用户主动中止不暂缓**：那种情况下缺口是预期的（尾包不会再来），暂缓只会平添 1.5s 卡顿。
  *  - **prompt-feature 副作用到达即应用，不进帧队列**：帧队列按阅读速度放帧，main 侧 run 结束时
- *    renderer 可能还在放前面的帧；紧随其后的 hook send 会读到未剥除的会话模式并复活它
- *    （方案批准后本该自动退出方案模式）。副作用幂等，提早应用无害；帧内的第二次应用是无害重放。
+ *    renderer 可能还在放前面的帧；紧随其后的 hook send 会读到尚未更新的会话模式。
+ *    副作用幂等，提早应用无害；帧内的第二次应用是无害重放。
  */
 export function useChatStreamingListen({
   registry,
   pacer,
   replayPendingLog,
   onPromptFeaturesEnabled,
-  onPromptFeaturesDisabled,
 }: UseChatStreamingListenOptions): void {
   const {
-    isSessionActiveInAnySurface,
+    isSessionActive,
     isSessionStreaming,
     isSessionAwaitingInteraction,
     markSessionRecoveredStreaming,
@@ -86,7 +82,6 @@ export function useChatStreamingListen({
     const { sourceSessionId, event } = envelope
     if (event.type !== 'tool-result') return
     onPromptFeaturesEnabled?.(readEnabledPromptFeatures(event.payload.result), sourceSessionId)
-    onPromptFeaturesDisabled?.(readDisabledPromptFeatures(event.payload.result), sourceSessionId)
   }
 
   // 真正处理一个 stream 事件（不含暂缓逻辑）。终止事件的暂缓在 handleStreamEvent 里把关。
@@ -96,7 +91,7 @@ export function useChatStreamingListen({
     const consumer = getChatStreamConsumer(streamScopeId)
     applyPromptFeatureSideEffectsEagerly(envelope)
 
-    if (!isSessionActiveInAnySurface(sourceSessionId)) {
+    if (!isSessionActive(sourceSessionId)) {
       if (!consumer.acceptAppliedSequence(sequence)) return
       consumer.enqueuePendingEvent(sequence ?? 0, event)
       // 后台会话就地收尾（见文件头去向 1）——不在这里 drain，答案就永远等不到落盘。
@@ -174,7 +169,7 @@ export function useChatStreamingListen({
     const streamScopeId = sourceSessionId
     const consumer = getChatStreamConsumer(streamScopeId)
 
-    if (!isSessionActiveInAnySurface(sourceSessionId)) {
+    if (!isSessionActive(sourceSessionId)) {
       if (!consumer.acceptAppliedSequence(sequence)) return
       consumer.enqueuePendingDelta(sequence ?? 0, text)
       // 后台会话的尾部 delta 若补齐了此前提前到达、被暂缓的终止事件缺口，立即收尾落盘。

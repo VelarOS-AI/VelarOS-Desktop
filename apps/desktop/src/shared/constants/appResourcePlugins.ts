@@ -3,10 +3,11 @@ import { isString } from '@velaros-ai/core'
 import type { AppResourcePluginId, BundledAppResourcePluginId } from '@velaros/ipc'
 
 /**
- * 资源插件 id 的**开放注册表已知子集**（蓝图 §8.4：固定 7 id 闭集 → 开放化）。
+ * 资源插件 id **闭集**（蓝图 §8.4 的开放化排在 M2c）。
  *
- * 描述符 / 目录 / 文案映射对这批保持穷举（`Record<BundledAppResourcePluginId, …>`），
- * 因此这 7 个 id 逐一可解析；新插件走开放 id（{@link isAppResourcePluginId} 形态门）不必改这里。
+ * 描述符 / 目录 / 文案映射对这批保持穷举（`Record<AppResourcePluginId, …>`），因此每个 id 都
+ * 逐一可解析。新增随包插件 = 在这里加一行 + 补 descriptor + 接 resolver，三处缺一编译红；
+ * 这正是「类型开放、机制闭合」那个中间态换不来的东西。
  */
 export const BundledAppResourcePluginIdList = [
   'codegraph',
@@ -20,22 +21,19 @@ export const BundledAppResourcePluginIdList = [
 
 const BundledAppResourcePluginIdSet = new Set<string>(BundledAppResourcePluginIdList)
 
-/** 是否随包已知子集之一（描述符 / 目录 / 文案映射有条目 → 可解析）。 */
-export function isBundledAppResourcePluginId(
-  value: unknown
-): value is BundledAppResourcePluginId {
+/**
+ * 是否合法资源插件 id（**闭集成员判定**，IPC 校验与配置归一化的门）。
+ *
+ * 此前这道门只判形态（`/^[a-z0-9][a-z0-9_-]*$/`）不判成员，配套「开放注册表」那个说法。
+ * 但目录里只有闭集这几条 descriptor：形态合法却没有 descriptor 的 id 过了门也只会在
+ * `PluginDescriptors[id]` 拿到 undefined 后炸掉——放进来的不是新插件，是一个必然失败的调用。
+ * 收回成员判定即 fail-closed。
+ */
+export function isAppResourcePluginId(value: unknown): value is AppResourcePluginId {
   return isString(value) && BundledAppResourcePluginIdSet.has(value)
 }
 
-/** 合法 id 形态：小写字母数字起头，含 `-`/`_`。开放注册表对新插件放行的判据。 */
-const AppResourcePluginIdPattern = /^[a-z0-9][a-z0-9_-]*$/u
-
-/**
- * 是否合法资源插件 id（**开放**：随包已知子集 ∪ 任何形态合法的新插件 id）。
- *
- * 开放化后此门只判形态不判成员——市场驱动的新插件不必进任何闭集就能过 IPC 校验 / 配置归一化；
- * 随包 7 个 id 天然满足形态。要判「是不是随包已知那批」用 {@link isBundledAppResourcePluginId}。
- */
-export function isAppResourcePluginId(value: unknown): value is AppResourcePluginId {
-  return isString(value) && AppResourcePluginIdPattern.test(value)
-}
+/** 与 {@link isAppResourcePluginId} 同义的别名（闭集恢复后两者是同一件事）。 */
+export const isBundledAppResourcePluginId: (
+  value: unknown
+) => value is BundledAppResourcePluginId = isAppResourcePluginId

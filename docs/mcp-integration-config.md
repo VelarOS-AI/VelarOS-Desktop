@@ -99,7 +99,9 @@ schema 权威源：`apps/desktop/src/main/config/Schema.ts`（`PersistedMcpServe
   时降级为宽容 passthrough 对象（宁可模型看不到参数细节，也不让工具变成不可调用桩）。
 - 描述纯文本透传：provider kind `'mcp'` 使 `ToolRegistry` 在注册面**跳过内置工具的七段式结构描述
   校验**（`ToolRegistry.ts` 仅 `kind==='builtin'` 才断言），故外部工具无需产出中文七段式描述。
-- 类别：MCP 工具默认归 `general`（shared / resident，跨三工作区可见），**不新增封闭轴枚举**。
+- 类别：MCP 工具默认归 `agent-control`（shared / resident，跨空间可见），**不新增封闭轴枚举**；
+  宿主可在 `translateMcpTool` 传 `categoryId` 显式覆盖。2026-08-05 前默认值是 `general`，
+  该分类已随「运行时工具分类拆细」退役（拆成 agent-control / context / planning / interaction / pet）。
   未来若要在工具面单独分组，再评估新增专用 `ToolCategoryId`（属封闭轴官方演进）。
 
 ## 传输

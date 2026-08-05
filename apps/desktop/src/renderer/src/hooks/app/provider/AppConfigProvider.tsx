@@ -98,11 +98,6 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
       setDefaultRunStrategy: appConfigActions.setDefaultRunStrategy,
       setDefaultEditor: appConfigActions.setDefaultEditor,
     },
-    teamModel: {
-      teamModelMatrix: runtimeConfig.teamModelMatrix,
-      setTeamModelMatrix: appConfigActions.setTeamModelMatrix,
-      setTeamWorkerModelConfig: appConfigActions.setTeamWorkerModelConfig,
-    },
     projectDiscovery: {
       config: projectConfig.discovery,
       setConfig: appConfigActions.setProjectDiscoveryConfig,
@@ -112,10 +107,6 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
       setConfig: appConfigActions.setGitConfig,
     },
     modelProvider: {
-      thinking: {
-        autoTranslateThinking: runtimeConfig.autoTranslateThinking,
-        setAutoTranslateThinking: appConfigActions.setAutoTranslateThinking,
-      },
       providerRuntimeConfigs: runtimeConfig.providerRuntimeConfigs,
       openRouter: runtimeConfig.openRouter,
       knowledgeEmbedding: runtimeConfig.knowledgeEmbedding,
@@ -125,6 +116,7 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
       setKnowledgeEmbeddingConfig: appConfigActions.setKnowledgeEmbeddingConfig,
       setContextSummarizerConfig: appConfigActions.setContextSummarizerConfig,
       setAuxiliaryModelConfig: appConfigActions.setAuxiliaryModelConfig,
+      setAuxiliaryModelEnabled: appConfigActions.setAuxiliaryModelEnabled,
       setProviderRuntimeConfig: appConfigActions.setProviderRuntimeConfig,
     },
     tools: {

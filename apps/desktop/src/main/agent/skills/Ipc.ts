@@ -31,10 +31,15 @@ function toSummary(record: SkillFileRecord): DesktopSkillSummary {
 }
 
 /**
- * mod 技能的摘要：只读条目。
+ * mod 技能的摘要：**可停用**、不可删、不可定位文件。
  *
- * 启停 / 删除 / 定位文件都归 mod 生命周期（mod 注册表页那一份开关），技能页不给第二套入口——
- * 一件事一个开关，否则「技能页停用了但 mod 还装着」会长出第二份真相。
+ * 启停给到技能页是刻意的（贡献级停用是一等概念）：mod 级 `enabled` 回答「装没装 / 加不加载」，
+ * 贡献级 disabled 回答「这一条要不要用」，两者是包含关系不是竞争关系——一个多技能 mod 里
+ * 「停用这条技能」与「停用整个 mod」本来就是两件事。此前这里写死 `toggleable: false`，
+ * 于是从技能市场装来的技能想临时关掉，用户得先学会「原来技能是 mod」，再去被文档自己称作
+ * 高级视图的 mod 注册表里翻那个 id——「不给普通用户强加 mod 心智」的裁决在最日常的动作上失守。
+ *
+ * 删除 / 定位文件仍归 mod 生命周期：那两件事动的是安装物，技能页不该有第二套安装器。
  */
 function toModSummary(entry: ModSkillCatalogEntry): DesktopSkillSummary {
   return {
@@ -47,7 +52,7 @@ function toModSummary(entry: ModSkillCatalogEntry): DesktopSkillSummary {
     sourceModId: entry.modId,
     userVisible: entry.userVisible,
     enabled: entry.enabled,
-    toggleable: false,
+    toggleable: true,
     deletable: false,
     revealable: false,
   }
@@ -100,7 +105,11 @@ class SkillIpc extends IpcEndpoint {
 
     this.handleResult(IpcChannel.Skill_SetEnabled, (_event, request): DesktopSkillSummary[] => {
       const id = this.requireId(request)
-      this.store.setSkillEnabled(id, request.enabled)
+      // 两来源同一个开关口：本地文件技能落文件仓库的 enabled 位，mod 贡献的技能落该 mod
+      // 设置分片里的贡献级停用位。先问 mod 供应方（它认得这个 id 才算命中），没命中再落文件。
+      if (!this.modSkills.setEnabled(id, request.enabled)) {
+        this.store.setSkillEnabled(id, request.enabled)
+      }
       return this.listSummaries({ includeDisabled: true })
     })
 

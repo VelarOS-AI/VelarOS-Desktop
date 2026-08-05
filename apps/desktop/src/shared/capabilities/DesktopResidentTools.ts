@@ -22,3 +22,24 @@ export const ResidentControlToolNames = [
   'agent:dispatch',
   'system:notify',
 ] as const
+
+/**
+ * 跨空间常用工具:不属于任何一个空间的职责包,但每个空间的日常任务都在用。
+ *
+ * 与上面的控制面分开列,是因为两者的入选理由不同:控制面是 agent 运行自身需要的机制,
+ * 这里是**高频领域动作**。判据只有一条——「常用到不值得为它先跑一轮 tooling:map」。
+ * 够不上这条的一律不进:排障工具、单模式专用工具(goal/plan 由模式激活时另行保护)、
+ * 特化产出工具(office / schedule / ui:show_widget / development:query-code)都从工具地图按名换入。
+ */
+export const ResidentCommonToolNames = [
+  'web:search',
+  'web:read',
+  'artifact:produce',
+  'memory:search',
+  'memory:save',
+  'interaction:show_action_cards',
+  // agent:dispatch 的 async 模式明写「用 job:wait / job:read_output 收束」;这两个不常驻,
+  // 派完异步子 Agent 的下一轮就会撞到取不回结果的死角。
+  'job:wait',
+  'job:read_output',
+] as const

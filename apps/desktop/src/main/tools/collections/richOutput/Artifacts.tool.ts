@@ -20,7 +20,7 @@ import {
 const produceArtifact = defineVelaTool<ProduceArtifactInput>({
   name: 'artifact:produce',
   role: 'render',
-  category: 'general',
+  category: 'interaction',
   summary: '导出可下载、可继续打开的工作区文件。',
   suitable: ['需要交付 HTML 文件、Markdown、JSON/CSV、SVG、图片或后续可引用文件。'],
   forbidden: [
@@ -90,7 +90,11 @@ const produceArtifact = defineVelaTool<ProduceArtifactInput>({
       ),
   }),
   permissions: ['fs:read', 'fs:write'],
-  isAvailable: (ctx) => ctx.hasProjectRoot() || (ctx.proposalMode && !ctx.browser.isActive()),
+  // 浏览器空间没有可写的交付目录（站点工作区是登录态与缓存，不是产物区）；其余空间一律可用：
+  // 项目空间写项目根，system/game 写会话的 scratch 执行根（`getExecutionRootPath` 惰性物化）。
+  // 这条曾经写成「有项目根 **或** 处于方案模式」，于是 system 空间只有开着方案模式才交付得出
+  // 文件；方案模式 2026-08-05 已处决，那半边条件不能跟着一起消失——它承载的是真实能力。
+  isAvailable: (ctx) => ctx.hasProjectRoot() || !ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()

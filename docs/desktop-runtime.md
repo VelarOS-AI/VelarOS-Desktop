@@ -85,9 +85,16 @@ Desktop 是 VelarOS Kernel 的第一款验证产品和 reference product，也�
 - 截图并保存到当前网站私有工作区
 - 读写当前网站私有产物
 
-当前工具分类：
+当前工具分类（2026-08-05 起由一个巨类拆成七页，一页 = 一个使用场景，声明在
+`@velaros-ai/browser` 的 `composition/mod.ts`；`browser` 保留为展开成七页的虚拟 bundle）：
 
-- `browser`
+- `browser-core`（常驻集：看—动—取—等）
+- `browser-session`
+- `browser-observe`
+- `browser-network`
+- `browser-events`
+- `browser-files`
+- `browser-advanced`
 
 代表工具：
 

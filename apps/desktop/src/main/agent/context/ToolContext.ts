@@ -3,7 +3,8 @@ import {
   type AgentSkillRepository,
   type ChatContextRetrievalService,
   type ExecutionEventBus,
-  isExecutionModeSelected,
+  isExecutionModeActive,
+  resolveExecutionModes,
 } from '@velaros-ai/agent'
 import type {
   ActiveContextGovernanceOptions,
@@ -12,8 +13,6 @@ import type {
   AgentModelInputModality,
   AgentWorkflowDefinition,
   AgentWorkflowRunResult,
-  ChatContextEvidenceRecord,
-  ToolApprovalRiskLevel,
   ToolCategoryId,
   ToolConfirmationDecisionOptions,
   ToolSurfaceProfileId,
@@ -29,9 +28,7 @@ import type { BrowserActionPolicyConfig } from '@velaros-ai/browser/core'
 import type { ComputerSidecarManager } from '@velaros-ai/computer/runtime'
 import {
   isEmpty,
-  isFalse,
   isNonBlankString,
-  isPresent,
   Log,
   optionalWhen,
   toNullable,
@@ -56,6 +53,7 @@ import {
 import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { resolveWorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
+import { requireMemoryBackendVerb } from '../../memory/BackendVerbs'
 import { resolveDesktopMemoryScope } from '../../memory/DesktopMemoryScope'
 import type { ActiveContextStore } from '../../storage/chat/ActiveContextStore'
 import { ChatContextPayloadStoreAdapter } from '../../storage/chat/ContextPayloadStoreAdapter'
@@ -75,7 +73,6 @@ import type {
   ToolCodingSessionApi,
   ToolContext,
   ToolExecutionApi,
-  ToolPermission,
   ToolSchedulingApi,
 } from '../../tools/ToolTypes'
 import type {
@@ -90,6 +87,12 @@ import { ComputerToolContext } from './ComputerTools'
 import { DesktopGameToolContext } from './GameTools'
 import { ProjectToolContextBuilder } from './ProjectTools'
 import { SystemToolContext } from './SystemTools'
+import {
+  resolveConfirmationRiskScope,
+  resolveReusableConfirmationKey,
+  resolveRiskScopeToRemember,
+  shouldAutoApproveToolConfirmation,
+} from './ToolConfirmationPolicy'
 import { resolveUnattendedConfirmationRejection } from './UnattendedToolPolicy'
 
 interface CodingContextSignals {
@@ -115,7 +118,6 @@ interface BuildToolContextArgs {
   /** 智能体配置中与工具上下文相关的字段。 */
   config: Pick<
     AgentConfig,
-    | 'grantedPermissions'
     | 'windowId'
     | 'sessionId'
     | 'locale'
@@ -192,10 +194,6 @@ interface BuildToolContextArgs {
   cancelBackgroundJob?: ToolContext['cancelBackgroundJob']
   /** 已压缩会话上下文的按需检索服务。 */
   contextRetrievalService?: ChatContextRetrievalService
-  /** Context OS runtime evidence ledger（召回索引构建的证据源之一）。 */
-  sessionContext?: {
-    evidenceLedger?: readonly ChatContextEvidenceRecord[]
-  }
 }
 
 /**
@@ -367,57 +365,19 @@ class ToolContextBuilder {
     return this.gameContextHelper.disposeAll(options)
   }
 
-  private resolveApprovalRisk(options?: ToolConfirmationDecisionOptions): ToolApprovalRiskLevel {
-    return options?.approvalRisk === 'low' ? 'low' : 'high'
-  }
-
-  private resolveConfirmationRiskScope(
-    options?: ToolConfirmationDecisionOptions
-  ): Nullable<string> {
-    const scope = options?.riskScope?.trim()
-    return scope ? scope : null
-  }
-
-  private resolveReusableConfirmationKey(
-    options?: ToolConfirmationDecisionOptions
-  ): Nullable<string> {
-    if (options?.requireManualApproval) return null
-    if (options?.userActionCards && !isEmpty(options.userActionCards)) return null
-    return this.resolveConfirmationRiskScope(options)
-  }
-
+  /** 判据全住 {@link ToolConfirmationPolicy}；本类只负责把会话态接上去。 */
   private shouldAutoApproveConfirmation(
     codingSession: ToolCodingSessionApi,
     permissionConfirmationMode: PermissionConfirmationMode,
     unattended: boolean,
     options?: ToolConfirmationDecisionOptions
   ): boolean {
-    // 显式要求人工确认（计划执行/浏览器动作/阻塞式用户动作卡等硬门禁）在任何权限模式下都不自动放行，
-    // 包括 never-ask。否则「实施此计划？」这类确认会被一律放行，门禁形同虚设。
-    if (options?.requireManualApproval) return false
-
-    // 破坏性 shell 命令（rm -rf / git push --force / mkfs / dd 等,riskScope 以 :dangerous 结尾）在
-    // 交互式 never-ask 下也强制确认。无人值守的高风险请求已在调用本方法前直接拒绝，不会挂起。
-    if (
-      !unattended &&
-      permissionConfirmationMode === 'never-ask' &&
-      this.resolveConfirmationRiskScope(options)?.endsWith(':dangerous')
-    )
-      return false
-
-    switch (permissionConfirmationMode) {
-      case 'never-ask':
-        return true
-      case 'ask-every-time':
-        return false
-      default:
-        break
-    }
-
-    if (this.resolveApprovalRisk(options) === 'low') return true
-
-    const riskScope = this.resolveConfirmationRiskScope(options)
-    return isPresent(riskScope) && !!codingSession.hasConfirmedRiskScope?.(riskScope)
+    return shouldAutoApproveToolConfirmation({
+      permissionConfirmationMode,
+      unattended,
+      hasConfirmedRiskScope: (riskScope) => !!codingSession.hasConfirmedRiskScope?.(riskScope),
+      ...(options === undefined ? {} : { options }),
+    })
   }
 
   private recordVisibleConfirmationCard(codingSession: ToolCodingSessionApi): void {
@@ -428,9 +388,7 @@ class ToolContextBuilder {
     codingSession: ToolCodingSessionApi,
     options?: ToolConfirmationDecisionOptions
   ): void {
-    if (options?.requireManualApproval || isFalse(options?.rememberRiskScope)) return
-
-    const riskScope = this.resolveConfirmationRiskScope(options)
+    const riskScope = resolveRiskScopeToRemember(options)
     if (!riskScope) return
 
     codingSession.grantConfirmedRiskScope?.(riskScope)
@@ -466,7 +424,7 @@ class ToolContextBuilder {
         const unattendedRejection = resolveUnattendedConfirmationRejection(unattended, options)
         if (unattendedRejection) {
           throw new AppError('PERMISSION', unattendedRejection.reason, undefined, {
-            riskScope: this.resolveConfirmationRiskScope(options),
+            riskScope: resolveConfirmationRiskScope(options),
           })
         }
         if (
@@ -479,7 +437,7 @@ class ToolContextBuilder {
         )
           return
 
-        const reusableKey = this.resolveReusableConfirmationKey(options)
+        const reusableKey = resolveReusableConfirmationKey(options)
         const pending = reusableKey ? pendingConfirmations.get(reusableKey) : null
         if (pending) return pending
 
@@ -517,7 +475,7 @@ class ToolContextBuilder {
             autoApproved: true,
           }
 
-        const reusableKey = this.resolveReusableConfirmationKey(options)
+        const reusableKey = resolveReusableConfirmationKey(options)
         const pending = reusableKey ? pendingConfirmationDecisions.get(reusableKey) : null
         if (pending) return pending
 
@@ -541,8 +499,7 @@ class ToolContextBuilder {
 
   /** 构建完整工具上下文。 */
   public buildToolContext(args: BuildToolContextArgs): ToolContext {
-    // Set 化权限和禁用工具，后续过滤时 O(1) 查询。
-    const grantedPermissions = new Set<ToolPermission>(args.config.grantedPermissions ?? [])
+    // Set 化禁用工具，后续过滤时 O(1) 查询。
     const disabledToolNames = new Set(args.disabledToolNames)
     // sessionId 是工作区、浏览器、流式执行与执行记录的共同关联键。
     const sessionId = args.config.sessionId ?? `window:${args.config.windowId ?? 0}`
@@ -553,8 +510,8 @@ class ToolContextBuilder {
     const skillArguments = args.config.skillArguments?.trim() ?? ''
     const developerContext = args.config.developerContext
     const agentSurfaceId = args.config.agentSurfaceId
-    const planningMode = isExecutionModeSelected('plan', args.config.promptFeatures ?? [])
-    const proposalMode = isExecutionModeSelected('proposal', args.config.promptFeatures ?? [])
+    // 执行模式读取点：一律经 resolveExecutionModes 折算（新轴 ∪ 旧形态），不许自己 includes('plan')。
+    const planningMode = isExecutionModeActive('plan', resolveExecutionModes(args.config))
     let runtime: ToolContext['runtime'] | undefined
     const modelSelection = asRecord(args.config.modelSelection)
     if (isNonBlankString(modelSelection?.provider)) {
@@ -614,6 +571,7 @@ class ToolContextBuilder {
     const project = this.projectContextBuilder.buildProject({
       abortSignal: args.abortController.signal,
       approval,
+      unattended: Boolean(args.config.unattended),
       sessionId,
       codingSession: args.codingSession,
       workspaceRootService: args.workspaceRootService,
@@ -642,7 +600,11 @@ class ToolContextBuilder {
       systemNotificationService: this.systemNotificationService,
       hostSandbox: args.hostSandbox,
       allowBackgroundCommands: !args.config.unattended,
+      unattended: Boolean(args.config.unattended),
     })
+    // Office 面刻意**不**过无人值守 shell 白名单：这里的命令行由 office 工具自己拼（markitdown /
+    // libreoffice / latex 等固定可执行文件），不是模型写的任意 shell。把它一起拦掉只会让定时任务
+    // 里的文档转换整族失效，却挡不住任何模型自选命令——门要装在模型能落笔的那条路上。
     const office: OfficeHostApi = {
       hasProjectRoot,
       project,
@@ -695,8 +657,14 @@ class ToolContextBuilder {
         args.knowledgeDomainService.searchKnowledge(query, options),
     } satisfies ToolContext['knowledge']
     const memory = {
-      // 工具只入队 Evidence，不在调用内同步触发 Dream：整理交给后台调度器（受「后台记忆生长」
-      // 开关门控）和下一次会话采集的批量续跑，避免 memory:save 绕过开关并阻塞工具调用。
+      // 后端自述是工具分档措辞与返回字段的唯一依据（见 Memory.tool.ts）：工具契约本身后端无关，
+      // 但「这条记忆现在就能召回还是要等整理」必须按真实后端回答，不能对所有后端说树档的话。
+      describeBackend: () => ({
+        id: args.memoryStoreBackend.descriptor.id,
+        verbs: args.memoryStoreBackend.descriptor.verbs,
+      }),
+      // 工具只入队记忆，不在调用内同步触发整理：整理交给后台调度器（受「后台记忆生长」开关
+      // 门控）和下一次会话采集的批量续跑，避免 memory:save 绕过开关并阻塞工具调用。
       // 走 captureBatch 而不是 capture，正是为了带上 `consolidate: false`——窄端口只在批量
       // 动词上暴露这个选项，单条 capture 会落回后端默认（树档默认即时整理）。
       captureEvidence: async (input) => {
@@ -706,36 +674,35 @@ class ToolContextBuilder {
         return { evidence, inserted: batch.insertedCount > 0 }
       },
       recall: (query, options) => args.memoryStoreBackend.recall(query, options),
-      getClaim: (claimId) => args.memoryStoreBackend.getItem(claimId),
+      getMemory: (memoryId) => args.memoryStoreBackend.getItem(memoryId),
       getTreeState: () => args.memoryDomainService.getTreeState(),
       getTreeStateAtVersion: (version) => args.memoryDomainService.getTreeStateAtVersion(version),
       verifyTreeIntegrity: () => args.memoryDomainService.verifyTreeIntegrity(),
       getDiagnostics: () => args.memoryDomainService.getDiagnostics(),
       runDream: (options) => args.memoryDomainService.runDream(options),
-      forgetClaim: (claimId) => {
-        // 归档是可选动词：后端没声明就如实说不支持，不静默当成「已归档」——那会让用户以为
-        // 一条记忆退出了召回，其实它还在。
-        const backend = args.memoryStoreBackend
-        const erase = backend.erase?.bind(backend)
-        if (!erase) {
-          throw new AppError('VALIDATION', `当前记忆后端不支持归档记忆：${backend.descriptor.id}`)
-        }
-        return erase(claimId)
-      },
+      archiveMemory: (memoryId) =>
+        requireMemoryBackendVerb(
+          args.memoryStoreBackend,
+          'archive',
+          (backend) => backend.archive
+        )(memoryId),
+      // govern 走**后端**而不是树领域：默认文件后端没有证据可用性状态机，直连树领域等于对着
+      // 一个没在跑的库写状态——调用方看到「成功」，用户的记忆一条也没被排除。
       setEvidenceEligibility: (evidenceId, state) =>
-        args.memoryDomainService.setEvidenceEligibility(evidenceId, state),
-      setSessionEvidenceEligibility: (sessionId, state) =>
-        args.memoryDomainService.setSessionEvidenceEligibility(sessionId, state),
+        requireMemoryBackendVerb(
+          args.memoryStoreBackend,
+          'govern',
+          (backend) => backend.governEvidenceEligibility
+        )(evidenceId, state),
+      setSessionEvidenceEligibility: (governedSessionId, state) =>
+        requireMemoryBackendVerb(
+          args.memoryStoreBackend,
+          'govern',
+          (backend) => backend.governSourceEligibility
+        )(governedSessionId, state),
     } satisfies ToolContext['memory']
     const getConversationService = () =>
       args.contextRetrievalService ?? this.contextRetrievalService
-    const runtimeEvidenceRecords: ChatContextEvidenceRecord[] = []
-    const runtimeEvidence = {
-      record: (records: readonly ChatContextEvidenceRecord[]) => {
-        runtimeEvidenceRecords.push(...records)
-      },
-      list: () => [...runtimeEvidenceRecords],
-    } satisfies ToolContext['runtimeEvidence']
     const getActiveContextWorkspaceRoot = (): Nullable<string> => {
       // root 绑定语义查声明空间 descriptor（宪章 §2 查表化）。
       if (getActiveSpaceBinding() !== 'root') return null
@@ -990,9 +957,7 @@ class ToolContextBuilder {
       developerContext,
       agentSurfaceId,
       runtime,
-      grantedPermissions,
       planningMode,
-      proposalMode,
       hasProjectRoot,
       isBrowserModeActive,
       isToolSystemEnabled: (toolName) => !disabledToolNames.has(toolName),
@@ -1018,8 +983,6 @@ class ToolContextBuilder {
       approval,
       interaction,
       execution,
-      evidenceLedger: args.sessionContext?.evidenceLedger,
-      runtimeEvidence,
       listTools,
       listToolCategories,
       ...optionalApis,

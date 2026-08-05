@@ -47,7 +47,6 @@ import type {
   ExecutionResolveConfirmationRequest,
   SkillListRequest,
   SkillSetEnabledRequest,
-  ToolOverview,
 } from '@velaros-ai/agent/protocol'
 import type {
   BrowserSaveRecipeStepRequest,
@@ -60,6 +59,7 @@ import type {
   BrowserPageNavigationResult,
   BrowserPagePreviewStreamEvent,
   BrowserPageWindowState,
+  BrowserRecipeDryRunSummary,
   BrowserRecipeSkeletonPreview,
   BrowserScreenshotArtifact,
   BrowserUserScriptManageRequest,
@@ -203,12 +203,14 @@ import type {
   DesktopProjectRootScope,
   DesktopSkillSummary,
   DesktopSpaceOverview,
+  DesktopToolOverview,
   FlaggedTaskChangedEvent,
   FlaggedTaskDetail,
   FlaggedTaskRecord,
   GeneratedScheduleRule,
   GenerateScheduleRuleInput,
   MemoryDerivedIndexRebuildSummary,
+  MemorySessionExclusionSummary,
   MemoryStoreOverview,
   MicrophonePermissionStatus,
   ModCapabilityInvocationRequest,
@@ -267,6 +269,8 @@ import type {
   SystemInstallModFromDirectoryRequest,
   SystemInstallModResult,
   SystemModOverview,
+  SystemRevokeModPermissionRequest,
+  SystemRevokeModPermissionResult,
   SystemRollbackModRequest,
   SystemSetModEnabledRequest,
   SystemSetModEnabledResult,
@@ -592,16 +596,20 @@ export interface RendererIpcMethodTable {
     options?: KnowledgeWorkspaceSyncOptions
   ) => Promise<Result<KnowledgeWorkspaceSyncResult>>
 
-  // Memory Tree
-  getMemoryTreeDiagnostics: () => Promise<Result<MemoryTreeDiagnosticsSnapshot>>
-  runMemoryDreamNow: () => Promise<Result<MemoryTreeDreamRunSummary>>
-
-  // 记忆后端（只读诊断 + 派生索引手动重建；启停归 mod 生命周期）
+  // 记忆（后端无关的诊断读数在前；后面三个是按后端能力才亮的动作）
   getMemoryStoreOverview: () => Promise<Result<MemoryStoreOverview>>
+  /** 树档专属读数（概念/经历/关系/树节点）。只在树档是当前权威层时才该被读。 */
+  getMemoryTreeDiagnostics: () => Promise<Result<MemoryTreeDiagnosticsSnapshot>>
+  /** 立即整理（`dream` 动词）；后端没有整理管线时界面不该给这个按钮。 */
+  consolidateMemoryNow: () => Promise<Result<MemoryTreeDreamRunSummary>>
   rebuildMemoryDerivedIndexes: () => Promise<Result<readonly MemoryDerivedIndexRebuildSummary[]>>
+  /** 会话级排除（`govern` 动词）；后端不支持时回 supported: false，不抛错。 */
+  excludeSessionFromMemory: (
+    sessionId: string
+  ) => Promise<Result<MemorySessionExclusionSummary>>
 
   // Tools
-  getToolOverview: () => Promise<Result<ToolOverview>>
+  getToolOverview: () => Promise<Result<DesktopToolOverview>>
 
   // Models
   listProviderModels: (request: ListProviderModelsRequest) => Promise<Result<ProviderModelCatalog>>
@@ -621,6 +629,15 @@ export interface RendererIpcMethodTable {
   uninstallMod: (request: SystemUninstallModRequest) => Promise<Result<SystemUninstallModResult>>
   /** 回滚到前一版本（保留的版本目录切回活跃）。 */
   rollbackMod: (request: SystemRollbackModRequest) => Promise<Result<SystemInstallModResult>>
+  /**
+   * 撤销一个 mod 的一位 Ring 0 权限。
+   *
+   * 授权只在主进程发生（原生模态），渲染层这一侧只有**撤销**——给用户一条把批准收回来的路，
+   * 不给渲染层任何「授予」的入口（那会成为绕过 Ring 0 的第二条授权面）。
+   */
+  revokeModPermission: (
+    request: SystemRevokeModPermissionRequest
+  ) => Promise<Result<SystemRevokeModPermissionResult>>
   /**
    * 壳 UI 贡献的能力调用出口（蓝图 10.4 `invoke-capability`）。
    *
@@ -692,6 +709,16 @@ export interface RendererIpcMethodTable {
     sessionId: string,
     path: string
   ) => Promise<Result<BrowserRecipeSkeletonPreview>>
+  /**
+   * 干跑一份 recipe skeleton（`dryRun=true` 预检，不执行页面动作、不写 run record）。
+   *
+   * 制品面板「干跑」按钮的落点。刻意是**结构化 IPC** 而不是往输入框塞一句提示词：
+   * UI 动作与执行器之间必须是编译期关系，否则工具改名之后没有任何门拦得住那段字符串。
+   */
+  dryRunBrowserRecipe: (
+    sessionId: string,
+    path: string
+  ) => Promise<Result<BrowserRecipeDryRunSummary>>
   saveBrowserRecipeStepFromSelection: (
     sessionId: string,
     request: Omit<BrowserSaveRecipeStepRequest, 'sessionId'>
@@ -1093,6 +1120,7 @@ export interface RendererIpcApi {
     | 'manageBrowserUserScripts'
     | 'readBrowserWorkspaceFile'
     | 'getBrowserRecipeSkeletonPreview'
+    | 'dryRunBrowserRecipe'
     | 'saveBrowserRecipeStepFromSelection'
     | 'onBrowserViewportChanged'
     | 'enterBrowserSite'
@@ -1121,6 +1149,7 @@ export interface RendererIpcApi {
     | 'installModFromDirectory'
     | 'uninstallMod'
     | 'rollbackMod'
+    | 'revokeModPermission'
     | 'invokeModCapability'
     | 'installAppResourcePlugin'
     | 'setAppResourcePluginEnabled'
@@ -1144,10 +1173,11 @@ export interface RendererIpcApi {
     | 'reindexKnowledge'
     | 'syncKnowledgeWorkspace'
     | 'getKnowledgeDiagnostics'
-    | 'getMemoryTreeDiagnostics'
-    | 'runMemoryDreamNow'
     | 'getMemoryStoreOverview'
+    | 'getMemoryTreeDiagnostics'
+    | 'consolidateMemoryNow'
     | 'rebuildMemoryDerivedIndexes'
+    | 'excludeSessionFromMemory'
     | 'listProviderModels'
     | 'validateProviderRuntime'
     | 'listDefaultEditors'

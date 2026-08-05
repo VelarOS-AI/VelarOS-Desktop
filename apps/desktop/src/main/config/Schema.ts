@@ -1,3 +1,7 @@
+import {
+  BrowserAutomationModes,
+  BrowserSearchEngineIds,
+} from '@velaros-ai/browser/core/contracts'
 import { z } from 'zod'
 
 import { SystemDefaultEditorDefinitions } from '@shared/constants/defaultEditor'
@@ -112,6 +116,7 @@ export const PersistedContextGovernanceConfigSchema = z
   .object({
     cap: z.number().optional(),
     tailProtectTurns: z.number().optional(),
+    tailProtectMaxRecords: z.number().optional(),
     epochTriggerPercent: z.number().optional(),
     epochTargetPercent: z.number().optional(),
     minEpochSavingPercent: z.number().optional(),
@@ -134,6 +139,13 @@ export const PersistedContextGovernanceConfigSchema = z
       .object({
         lowAnchorDensityPerKiloChar: z.number().optional(),
         staleRefetchableTurnDistance: z.number().optional(),
+      })
+      .partial()
+      .optional(),
+    handoff: z
+      .object({
+        lowSavingStreak: z.number().optional(),
+        occupancyPercent: z.number().optional(),
       })
       .partial()
       .optional(),
@@ -161,7 +173,6 @@ export const PersistedContextGovernanceConfigSchema = z
       .partial()
       .optional(),
     dashboard: z.boolean().optional(),
-    epochBatching: z.boolean().optional(),
   })
   .partial()
 
@@ -203,11 +214,16 @@ export const PersistedProactiveCompanionConfigSchema = z
   })
   .partial()
 
-/** 浏览器默认行为配置。 */
+/**
+ * 浏览器默认行为配置。
+ *
+ * 两个闭集从 `@velaros-ai/browser/core/contracts` 取——加一个搜索引擎只改浏览器包一处，
+ * 持久层不再各写一份字面量（类型对齐了但校验没对齐，等于没对齐）。
+ */
 export const PersistedBrowserConfigSchema = z
   .object({
-    searchEngine: z.enum(['google', 'bing']).optional(),
-    automationMode: z.enum(['webview', 'external']).optional(),
+    searchEngine: z.enum(BrowserSearchEngineIds).optional(),
+    automationMode: z.enum(BrowserAutomationModes).optional(),
   })
   .partial()
 
@@ -288,13 +304,6 @@ export const PersistedPromptSegmentOverrideSchema = z.object({
   updatedAt: z.number().int().nonnegative().optional(),
 })
 
-/** 子 Agent worker 的模型配置。 */
-export const PersistedTeamWorkerModelConfigSchema = z.object({
-  provider: z.string().trim().optional(),
-  model: z.string().default(''),
-  allowedModels: z.array(z.string().trim()).optional(),
-})
-
 /** 聊天配置持久化 schema。 */
 export const PersistedChatConfigSchema = z.object({
   provider: z.string().trim().optional(),
@@ -311,20 +320,18 @@ export const PersistedChatConfigSchema = z.object({
  */
 export const PersistedSystemConfigSchema = z.looseObject({
   thinkingDepth: z.enum(['fast', 'balanced', 'deep']).optional(),
+  /**
+   * 旧版思考翻译开关；**只读入口**，当前权威是 `auxiliaryModels.thinkingTranslation.enabled`。
+   * 保留声明是为了 Normalizer 能在新位置缺席时把它搬过去（搬完不回写、不删盘上那份）。
+   */
   autoTranslateThinking: z.boolean().optional(),
-  // WS2 阶段 C 会话账本读路径开关；宽容：非法值落 undefined 由 Normalizer 回落 verify，不卡配置加载。
-  sessionLedgerRead: z.enum(['off', 'verify', 'authoritative']).optional().catch(undefined),
+  // WS2 阶段 C 会话账本读路径开关；宽容：非法值（含已删的旧档 authoritative）落 undefined 由
+  // Normalizer 回落 verify，不卡配置加载。
+  sessionLedgerRead: z.enum(['off', 'verify']).optional().catch(undefined),
   defaultEditor: z
     .enum(
       SystemDefaultEditorDefinitions.map((definition) => definition.id) as [string, ...string[]]
     )
-    .optional(),
-  teamModelMatrix: z
-    .object({
-      fast: z.record(z.string(), PersistedTeamWorkerModelConfigSchema).optional(),
-      balanced: z.record(z.string(), PersistedTeamWorkerModelConfigSchema).optional(),
-      deep: z.record(z.string(), PersistedTeamWorkerModelConfigSchema).optional(),
-    })
     .optional(),
   disabledToolNames: z.array(z.string()).optional(),
   // 迁移 003 的只读入口；当前配置写入 project 顶层域。

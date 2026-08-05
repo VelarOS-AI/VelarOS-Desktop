@@ -26,8 +26,8 @@ import type { ConfigService } from '../config/Service'
 import { DesktopUtilityCallRequestPolicy } from '../model/DesktopModelRequestPolicies'
 import type { ExecutionChatConfigResolver } from '../model/ExecutionChatConfig'
 
+import { buildPureChatDebugTurnSnapshot } from './pureChatDebugTurnSnapshot'
 import { buildPureChatSystemPrompt } from './pureChatSystemPrompt'
-import { buildPureChatTurnContextPayload } from './pureChatTurnContext'
 
 const AiSdkMaxRetries = 0
 const DefaultPureChatTimeoutMs = 30_000
@@ -115,7 +115,7 @@ class PureChatExecutionService {
         const systemPrompt = buildPureChatSystemPrompt(params.config.locale)
 
         events.emitTurnContext(
-          buildPureChatTurnContextPayload({
+          buildPureChatDebugTurnSnapshot({
             systemPrompt,
             messages: params.messages,
             provider: params.config.provider,

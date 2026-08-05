@@ -78,6 +78,54 @@ function serializeTask(task: ScheduledTask) {
   }
 }
 
+/**
+ * 「这条任务做什么 / 在哪做」的字段集合。
+ *
+ * 定时任务到点是以 `never-ask` + `unattended` 跑的，工具白名单里有 system:run / project:edit。
+ * 用户在 propose 卡片上签字确认的是**这几个字段的具体取值**；改掉它们等于换了一条任务，
+ * 而签名还挂在原处（签的是 A、跑起来的是 B）。所以改这些必须重新过用户的手。
+ *
+ * 不在此表里的 `name`（纯标签）与 `enabled`/`rrule`/`timezone`/`reasoningLevel`（节奏与开关）
+ * 保持无确认：它们改变的是「什么时候跑 / 跑不跑」，不改变「跑起来会干什么」。
+ */
+const ScheduledTaskIdentityFieldLabels = {
+  prompt: '提示词',
+  space: '运行空间',
+  workspaceRoot: '工作区根目录',
+  browserUrl: '浏览器入口 URL',
+  provider: '模型 provider',
+  model: '模型',
+} as const
+
+type ScheduledTaskIdentityField = keyof typeof ScheduledTaskIdentityFieldLabels
+
+/** 确认卡里展示的字段取值：空值统一显示为「（未设置）」，长文本截断。 */
+function describeFieldValue(value: Nullable<string>): string {
+  if (!isPresent(value) || !value.trim()) return '（未设置）'
+  const text = value.trim()
+  return text.length > 200 ? `${text.slice(0, 200)}…` : text
+}
+
+/** 逐字段比对身份字段，回出真正发生变化的那些（值相同的传入不算改动，不弹卡）。 */
+function collectScheduledTaskIdentityChanges(
+  existing: ScheduledTask,
+  next: Partial<Record<ScheduledTaskIdentityField, Nullable<string>>>
+): Array<{ field: ScheduledTaskIdentityField; before: Nullable<string>; after: string }> {
+  const changes: Array<{
+    field: ScheduledTaskIdentityField
+    before: Nullable<string>
+    after: string
+  }> = []
+  for (const field of Object.keys(ScheduledTaskIdentityFieldLabels) as ScheduledTaskIdentityField[]) {
+    const after = next[field]
+    if (!isPresent(after) || !after.trim()) continue
+    const before = existing[field] ?? null
+    if (before === after) continue
+    changes.push({ field, before, after })
+  }
+  return changes
+}
+
 /** 供模型消费的运行历史视图。 */
 function serializeRun(run: ScheduledTaskRun) {
   return {
@@ -114,7 +162,7 @@ const proposeScheduledTask = defineVelaTool<{
 }>({
   name: 'schedule:propose',
   role: 'control',
-  category: 'general',
+  category: 'scheduling',
   summary: '在对话中提议创建一条定时任务（弹出可编辑确认卡，用户确认后才创建）。',
   suitable: [
     '用户希望「每天/每周/每隔一段时间」自动跑一段提示词，或表达了周期性自动化意图。',
@@ -400,7 +448,10 @@ const updateScheduledTask = defineVelaTool<{
     { taskId: 'task-id-from-list', enabled: false },
     { taskId: 'task-id-from-list', prompt: '改成汇总本周所有失败的 CI' },
   ],
-  notes: ['未传的字段保持不变；改调度只有传 rrule 时才生效。'],
+  notes: [
+    '未传的字段保持不变；改调度只有传 rrule 时才生效。',
+    '改 prompt/space/workspaceRoot/browserUrl/provider/model 会弹确认卡（展示改动前后），用户同意后才生效；改 name/enabled/rrule/timezone/reasoningLevel 不弹卡。',
+  ],
   schema: z.object({
     taskId: z
       .string()
@@ -494,6 +545,43 @@ const updateScheduledTask = defineVelaTool<{
         updated: false,
         message: `找不到 id 为 ${taskId} 的定时任务。请先用 schedule:list 核对。`,
       }
+    }
+
+    // 身份字段（做什么/在哪做）改动必须重新过确认卡：propose 的门只守住"建"，改 prompt 与
+    // workspaceRoot 若零确认，`propose 无害任务 → 用户确认 → update 换掉正文 → run_now`
+    // 就是一条完整的绕门路径，终点是一个 never-ask 无人值守、能写文件能跑命令的执行体。
+    const identityChanges = collectScheduledTaskIdentityChanges(existing, {
+      prompt: input.prompt,
+      space: input.space,
+      workspaceRoot: input.workspaceRoot,
+      browserUrl: input.browserUrl,
+      provider: input.provider,
+      model: input.model,
+    })
+    if (!isEmpty(identityChanges)) {
+      const decision = await ctx.approval.awaitConfirmationDecision(
+        [
+          `确认修改定时任务「${existing.name}」的执行内容？该任务到点会以无人值守方式自动运行。`,
+          ...identityChanges.map(
+            (change) =>
+              `· ${ScheduledTaskIdentityFieldLabels[change.field]}：` +
+              `${describeFieldValue(change.before)} → ${describeFieldValue(change.after)}`
+          ),
+        ].join('\n'),
+        ctx.abortSignal,
+        createManualApprovalOptions({
+          approvalRisk: 'high',
+          riskScope: `scheduled-task-update:${taskId}`,
+        })
+      )
+      if (!decision.approved)
+        return {
+          available: true,
+          updated: false,
+          message: decision.message?.trim()
+            ? `用户拒绝修改该定时任务，并说明：${decision.message.trim()}`
+            : '用户拒绝修改该定时任务的执行内容。',
+        }
     }
 
     // 仅当传了 rrule 才改调度；沿用原 rrule 锚点/时区，否则用宿主时区、now 作锚点。
@@ -613,7 +701,10 @@ const runScheduledTaskNow = defineVelaTool<{ taskId: string }>({
   forbidden: ['不确定 taskId 时先 schedule:list。'],
   usage: ['传 taskId。'],
   examples: [{ taskId: 'task-id-from-list' }],
-  notes: ['立即运行不改变既有调度节奏，仍按原计划推进下次触发。'],
+  notes: [
+    '立即运行不改变既有调度节奏，仍按原计划推进下次触发。',
+    '会弹确认卡并展示待执行的提示词，用户同意后才真正触发（它等价于现在就以无人值守方式跑一遍）。',
+  ],
   schema: z.object({
     taskId: z
       .string()
@@ -635,6 +726,37 @@ const runScheduledTaskNow = defineVelaTool<{ taskId: string }>({
     if (!scheduling) return schedulingUnavailable
 
     const taskId = input.taskId.trim()
+    let existing: ScheduledTask
+    try {
+      existing = scheduling.getTask(taskId)
+    } catch {
+      // arch-guard:silent-catch-ok 任务缺席经 message 显式回告模型，非静默
+      return {
+        available: true,
+        triggered: false,
+        message: `找不到 id 为 ${taskId} 的定时任务。请先用 schedule:list 核对。`,
+      }
+    }
+
+    // 立即运行 = 现在就以 never-ask + 无人值守跑一遍这段提示词（工具白名单含 system:run）。
+    // 它是"执行"而不是"查看"，破坏力大于被守住的 delete，因此同样走每次亲自裁决的硬门。
+    const decision = await ctx.approval.awaitConfirmationDecision(
+      `确认立即运行定时任务「${existing.name}」？它会以无人值守方式执行以下提示词：\n${describeFieldValue(existing.prompt)}`,
+      ctx.abortSignal,
+      createManualApprovalOptions({
+        approvalRisk: 'high',
+        riskScope: `scheduled-task-run:${taskId}`,
+      })
+    )
+    if (!decision.approved)
+      return {
+        available: true,
+        triggered: false,
+        message: decision.message?.trim()
+          ? `用户拒绝立即运行，并说明：${decision.message.trim()}`
+          : '用户拒绝立即运行该定时任务。',
+      }
+
     try {
       const run = await scheduling.runNow(taskId)
       return {
@@ -653,7 +775,7 @@ const runScheduledTaskNow = defineVelaTool<{ taskId: string }>({
   },
 })
 
-/** 创建入口：只有确认卡提案，归入 general 常驻能力。 */
+/** 创建入口：只有确认卡提案，与管理入口同归按需加载的 scheduling 分类。 */
 const scheduledTaskProposalTools = {
   'schedule:propose': proposeScheduledTask,
 }

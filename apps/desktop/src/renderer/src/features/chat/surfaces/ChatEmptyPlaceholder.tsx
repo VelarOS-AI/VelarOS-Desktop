@@ -3,13 +3,8 @@ import { SpinnerGapIcon } from '@phosphor-icons/react'
 import { Log } from '@velaros-ai/core'
 
 import { type WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'
-import {
-  getWorkspaceSpaceDescriptor,
-  listGatedWorkspaceSpacesByToolScope,
-  WORKSPACE_SPACE_ORDER,
-  WorkspaceSpaceIcon,
-} from '@components/business/workspace'
-import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
+import { getWorkspaceSpaceDescriptor, WorkspaceSpaceIcon } from '@components/business/workspace'
+import { useEnterableWorkspaceSpaces } from '@hooks/workspace/useSpaceRuntimeGates'
 import { dispatchOnboardingWorkspaceDemoSelected } from '@utils/onboarding/onboardingInteractionEvents'
 import { ChatLaunchUsageSummary } from '@/features/chat/components/ChatLaunchUsageSummary'
 import { readOnboardingProfile } from '@/features/onboarding/model/onboardingProfileStore'
@@ -32,19 +27,15 @@ export function ChatEmptyPlaceholder({
   onLaunchWorkspace,
 }: ChatEmptyPlaceholderProps): ReactElement {
   const { t } = useI18n()
-  const { advancedRuntime } = useAppConfig()
   const [launchingSpace, setLaunchingSpace] = useState<Nullable<WorkspaceSpaceKindValue>>(null)
   const [launchFailed, setLaunchFailed] = useState(false)
   const recommendedWorkspaceSpace = useTourStore((state) =>
     state.status === 'running' ? readOnboardingProfile()?.primaryInterest : null
   )
 
-  const visibleSpaces = [
-    ...WORKSPACE_SPACE_ORDER,
-    ...(advancedRuntime.config.agentEnginesEnabled
-      ? listGatedWorkspaceSpacesByToolScope('engine')
-      : []),
-  ]
+  // 启动页列表 = 注册表按「暴露档 + 运行门」筛出来的可新建集合（顺序即注册表顺序）。
+  // 这里不再拼「常设三档 + 引擎特判」：那份拼装认不出后来新注册的 gated 空间。
+  const visibleSpaces = useEnterableWorkspaceSpaces()
 
   const launchWorkspace = async (space: WorkspaceSpaceKindValue): Promise<void> => {
     if (launchingSpace) return

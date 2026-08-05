@@ -113,9 +113,9 @@ class SessionSearchService {
 
     const normalizedQuery = normalizeSessionSearchText(query)
     const sessions = await this.loadSessions()
-    const filteredSessions = allowedKinds
-      ? sessions.filter((session) => allowedKinds.has(session.kind ?? 'chat'))
-      : sessions
+    // 磁盘会话的 kind 死轴已删除（读时丢弃，不迁移文件）：真实会话只剩 chat 一种，
+    // 请求方要求的 kinds 里没有 'chat' 时直接空集，否则不过滤。
+    const filteredSessions = allowedKinds && !allowedKinds.has('chat') ? [] : sessions
     if (isBlank(normalizedQuery))
       return {
         query,
@@ -173,7 +173,7 @@ class SessionSearchService {
       sessionId: session.id,
       folderId: this.resolveSessionFolderId(session),
       title: session.title,
-      kind: session.kind ?? 'chat',
+      kind: 'chat',
       createdAt: session.createdAt,
       updatedAt: session.updatedAt,
       topScore: 0,
@@ -362,7 +362,7 @@ class SessionSearchService {
           sessionId: candidate.session.id,
           folderId: this.resolveSessionFolderId(candidate.session),
           title: candidate.session.title,
-          kind: candidate.session.kind ?? 'chat',
+          kind: 'chat',
           createdAt: candidate.session.createdAt,
           updatedAt: candidate.session.updatedAt,
           topScore: candidate.finalScore,

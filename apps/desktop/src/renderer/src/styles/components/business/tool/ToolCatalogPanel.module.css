@@ -4,6 +4,16 @@
   @apply overflow-hidden;
 }
 
+.scopeBar {
+  @apply flex flex-wrap items-center justify-between gap-2;
+}
+
+.scopeHint {
+  @apply min-w-0 text-muted-foreground;
+  font-size: var(--ui-font-xs);
+  line-height: var(--ui-line-compact);
+}
+
 .groupSection {
   @apply relative;
   padding-block: 6px;
@@ -66,9 +76,36 @@
   @apply min-w-0;
 }
 
+.toolHeading {
+  @apply flex min-w-0 flex-wrap items-center gap-2;
+}
+
+/* 工具名直接显示原始契约名（`project:read`），等宽体让命名空间前缀竖向对齐、便于扫读。 */
 .toolName {
   @apply font-medium text-foreground;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
   font-size: var(--ui-font-body-sm);
+}
+
+/* 常驻徽标：默认档（空间级）走中性描边，全局档借主色强调——常驻档次一眼可分。 */
+.residencyBadge {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--surface-subtle);
+  border-radius: 999px;
+  padding: 1px 7px;
+  color: var(--muted-foreground);
+  background: var(--surface-subtle);
+  font-size: 10.5px;
+  font-weight: var(--font-weight-medium);
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.residencyBadgeGlobal {
+  border-color: color-mix(in srgb, var(--primary) 30%, transparent);
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
 }
 
 .toolDescription {

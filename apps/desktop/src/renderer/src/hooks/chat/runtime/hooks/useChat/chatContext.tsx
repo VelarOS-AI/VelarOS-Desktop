@@ -15,21 +15,18 @@ import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityS
 import type { ChatSessionInteractionState } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import type {
   ChatComposerSubmission,
-  ChatFolderSurfaceScope,
   ChatMessage,
   ChatRuntimeState,
   ChatSession,
   ChatTraceEvent,
   ChatTurnContextSnapshot,
 } from '@hooks/chat/runtime/models/chatTypes'
-import type { ChatSessionKind } from '@hooks/chat/runtime/models/chatTypes'
 import type { SidebarFolderMemberMoveRequest } from '@hooks/chat/state/session/chatSessionState'
 
 import type { SidebarFolderGroup } from './chatSessionListItems.pure'
 
 export interface StartNewChatOptions {
   projectRef?: LooseOptional<string>
-  surfaceScope?: LooseOptional<ChatFolderSurfaceScope>
 }
 
 export interface UseChatReturn {
@@ -80,9 +77,9 @@ export interface UseChatReturn {
     engineId: AgentEngineId,
     workspaceRoot: string
   ) => Promise<string>
-  startNewFolder: (kind: ChatSessionKind) => string
+  startNewFolder: () => string
   clearActiveSessionSelection: () => void
-  ensureSessionKind: (kind: ChatSession['kind']) => void
+  ensureSessionKind: () => void
   selectSession: (sessionId: string, memberSessionId?: LooseOptional<string>) => void
   selectActiveSessionWorkspaceContext: (contextId: string) => boolean
   selectOrCreateActiveSessionProjectWorkspaceContext: (projectRef: string) => boolean
@@ -151,7 +148,8 @@ export interface ChatSessionListItem {
   workspaceRoot: Nullable<string>
   browserSiteUrl: Nullable<string>
   isMemberPinned: boolean
-  kind: ChatSessionKind
+  /** 侧边栏会话列表分组判别子；单一值 —— 仅剩聊天会话（开发工作台已随该轴一并移除）。 */
+  kind: 'chat'
   title: string
   createdAt: number
   updatedAt: number

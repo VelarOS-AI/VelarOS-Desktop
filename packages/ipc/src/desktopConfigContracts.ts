@@ -2,6 +2,10 @@
 
 import type { AppLocale, RunProfileSelectionId } from '@velaros-ai/agent/protocol'
 import type {
+  BrowserAutomationMode,
+  BrowserSearchEngineId,
+} from '@velaros-ai/browser/core/contracts'
+import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
   OpenRouterRoutingConfig,
@@ -30,24 +34,6 @@ export type AuxiliaryModelTaskId =
   | 'webAgentDispatch'
   | 'editorTabCompletion'
 
-export type TeamWorkerType =
-  | 'intake'
-  | 'planner'
-  | 'scout'
-  | 'browser'
-  | 'executor'
-  | 'coder'
-  | 'verifier'
-  | 'synthesizer'
-export type TeamModelProviderTarget = 'auto' | 'chat-config' | ChatProviderId
-export interface TeamWorkerModelConfig {
-  provider: TeamModelProviderTarget
-  model: string
-  allowedModels: string[]
-}
-export type ThinkingDepthModelConfig = Record<TeamWorkerType, TeamWorkerModelConfig>
-export type TeamModelMatrix = Record<ThinkingDepth, ThinkingDepthModelConfig>
-
 export interface KnowledgeEmbeddingConfig {
   provider: EmbeddingProviderTarget
   model: string
@@ -57,12 +43,39 @@ export interface ContextSummarizerConfig {
   provider: ContextSummarizerProviderTarget
   model: string
 }
+/**
+ * 带用户可切换开关的辅助任务闭集 —— **`enabled` 轴的唯一权威**。
+ *
+ * 此前 `enabled?` 挂在全部 7 个任务上，真读它的只有 chatSuggestions 一处；
+ * `auxiliaryModels.gitCommitMessage.enabled=false` 是一个长得完全正当、写下去毫无作用的诱饵
+ * 字段（给 hook/AI 改配置时尤其致命：它看到统一的轴，按轴写，结果只有一格会响）。
+ * 现在轴是结构性的：不在本清单里的任务**类型上就没有** `enabled`，写进 settings.json 会被
+ * 归一化丢掉，读它则编译红。要给某个任务加开关 = 把它加进本清单并接上消费点，两步都逃不掉。
+ */
+export const ToggleableAuxiliaryModelTaskIds = [
+  'thinkingTranslation',
+  'chatSuggestions',
+] as const satisfies readonly AuxiliaryModelTaskId[]
+export type ToggleableAuxiliaryModelTaskId = (typeof ToggleableAuxiliaryModelTaskIds)[number]
+
+export function isToggleableAuxiliaryModelTaskId(
+  value: unknown
+): value is ToggleableAuxiliaryModelTaskId {
+  return (ToggleableAuxiliaryModelTaskIds as readonly unknown[]).includes(value)
+}
+
 export interface AuxiliaryModelConfig {
   provider: AuxiliaryModelProviderTarget
   model: string
-  enabled?: boolean
 }
-export type AuxiliaryModelConfigs = Record<AuxiliaryModelTaskId, AuxiliaryModelConfig>
+export interface ToggleableAuxiliaryModelConfig extends AuxiliaryModelConfig {
+  enabled: boolean
+}
+export type AuxiliaryModelConfigs = {
+  [TaskId in AuxiliaryModelTaskId]: TaskId extends ToggleableAuxiliaryModelTaskId
+    ? ToggleableAuxiliaryModelConfig
+    : AuxiliaryModelConfig
+}
 
 export interface DesktopProjectDiscoveryConfig {
   scanRoots: string[]
@@ -88,14 +101,22 @@ export interface DesktopProjectConfig {
   discovery: DesktopProjectDiscoveryConfig
   git: DesktopProjectGitConfig
 }
-export type BrowserSearchEngineId = 'google' | 'bing'
-export type BrowserAutomationMode = 'webview' | 'external'
+/**
+ * 浏览器两个枚举的权威在 `@velaros-ai/browser/core/contracts`（浏览器语义的主人）。
+ *
+ * 这里**只是转出口**，不再复制一份联合类型：此前 IPC 与浏览器包各写一遍，结构等价所以 TS
+ * 永远不报错，加一个搜索引擎必然漏改其中一处。渲染层与主进程本来就已各自直接引浏览器包那份，
+ * 唯一的重复源是本文件。
+ */
+export type {
+  BrowserAutomationMode,
+  BrowserSearchEngineId,
+} from '@velaros-ai/browser/core/contracts'
 export interface DesktopBrowserConfig {
   searchEngine: BrowserSearchEngineId
   automationMode: BrowserAutomationMode
 }
 export type PermissionConfirmationMode = 'standard-open' | 'never-ask' | 'ask-every-time'
-export type ReasoningLanguagePreference = 'auto' | 'zh' | 'en'
 export type SystemNotificationSource =
   | 'tool'
   | 'scheduled-task'
@@ -165,10 +186,18 @@ export interface SystemAdvancedRuntimeConfig {
  * 形状不一致会在装配点 `ContextGovernanceSessionRegistry({ config })` 当场类型报错。
  */
 export interface SystemContextGovernanceConfig {
-  /** 治理窗口上限：G = min(模型窗口, cap)。 */
+  /**
+   * 治理窗口的**上限**：`G = min(cap, 送核门余量)`。
+   *
+   * 量纲统一批起 G 不再取「模型窗口与 cap 的较小者」，而是从送核门的可用窗口扣掉固定开销后
+   * 的余量导出（推导单源在 agent 包 `residency/governanceWindow.ts`）；cap 只负责把超大窗口
+   * 下的 G 锁回可治理的量级。
+   */
   cap?: number
   /** 尾保护轮数：最近若干轮对话恒以全文投影。 */
   tailProtectTurns?: number
+  /** 尾保护条数：最近若干条记录（与轮数取交集）。0 = 尾保护关闭。 */
+  tailProtectMaxRecords?: number
   /** epoch 触发水位（占 G 的百分比）。 */
   epochTriggerPercent?: number
   /** epoch 目标水位（占 G 的百分比）。 */
@@ -193,6 +222,13 @@ export interface SystemContextGovernanceConfig {
     /** 可重取记录落后当前轮多少轮才算陈旧。 */
     staleRefetchableTurnDistance?: number
   }
+  /** 转交（handoff）布防阈值。 */
+  handoff?: {
+    /** 连续多少次低收益 epoch 才认为"压不下去了"。 */
+    lowSavingStreak?: number
+    /** post-epoch 占用高于该百分比（占 G）才布防转交。 */
+    occupancyPercent?: number
+  }
   /** I2 蒸馏的成本护栏与 adaptive 判据（档位在 `instruments.distill`）。 */
   distillation?: {
     maxSegmentsPerEpoch?: number
@@ -211,8 +247,6 @@ export interface SystemContextGovernanceConfig {
   }
   /** 活动尾的 context-dashboard 块（模型本体感知）。 */
   dashboard?: boolean
-  /** epoch 批处理开关（隐藏开关，缓存对照实验专用）。 */
-  epochBatching?: boolean
 }
 export interface SystemMemoryCaptureConfig {
   chat: boolean
@@ -327,14 +361,11 @@ export interface McpServerConfig {
   enabled: boolean
   autoApprove: boolean | string[]
 }
-export type SessionLedgerReadMode = 'off' | 'verify' | 'authoritative'
+export type SessionLedgerReadMode = 'off' | 'verify'
 export interface SystemConfig {
   thinkingDepth: ThinkingDepth
-  reasoningLanguage: ReasoningLanguagePreference
-  autoTranslateThinking: boolean
   defaultEditor: SystemDefaultEditorId
   sessionLedgerRead: SessionLedgerReadMode
-  teamModelMatrix: TeamModelMatrix
   disabledToolNames: string[]
   prompt: SystemPromptConfig
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
