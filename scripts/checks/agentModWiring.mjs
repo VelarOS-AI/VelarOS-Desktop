@@ -63,6 +63,17 @@ function createFixtureReader(fixturesByDirectory) {
   }
 }
 
+/**
+ * Ring 0 授权账本的空替身。
+ *
+ * 本探针验的是贡献轴接线，不是授权链；给一个「一位都没授过」的账本即可，
+ * 授权链自己的门在别处（见 kernel 权限批）。
+ */
+const emptyPermissionGrants = {
+  listGrantsForMod: () => [],
+  revoke: async () => false,
+}
+
 function packDescriptor(id, specifier) {
   return { id, version: '1.0.0', enabled: true, provides: ['velaros.agent'], specifier, kind: 'user' }
 }
@@ -234,16 +245,23 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
     assert.equal(overview.degradedReason, degradedReason)
     assert.equal(overview.mods.length, 1)
     assert.equal(overview.mods[0].modId, BuiltinAgentModId)
-    assert.equal(overview.mods[0].status, 'active')
+    // partial 而非 active：内置 mod 声明的 executionModes 轴在 Desktop 没有落点（见下一步）。
+    assert.equal(overview.mods[0].status, 'partial')
   })
 
-  step('④ 内置 mod 的声明轴完整投影', () => {
+  step('④ 内置 mod 的有落点轴照常生效，未接线轴如实报账（不假装全绿）', () => {
     const summary = overview.mods[0]
-    assert.deepEqual(
-      [...summary.activeAxes].sort(),
-      ['executionModes', 'promptSegments', 'tools'].sort()
+    assert.deepEqual([...summary.activeAxes].sort(), ['promptSegments', 'tools'].sort())
+    // `executionModes` 在 Desktop 没有落点（执行模式表由 agent 包直连消费，不走 mod 轴）。
+    // 宿主如实收缩 supportedAxes 之后它落进未接线档：状态 partial + 一条可读诊断。
+    assert.deepEqual([...summary.unroutedAxes], ['executionModes'])
+    assert.deepEqual([...summary.absentAxes], ['executionModes'])
+    assert.equal(summary.status, 'partial')
+    const unrouted = overview.diagnostics.find(
+      (entry) => entry.code === 'desktop.mod.axis-unrouted' && entry.modId === BuiltinAgentModId
     )
-    assert.equal(summary.absentAxes.length, 0)
+    assert.ok(unrouted, '未接线轴必须留 desktop.mod.axis-unrouted 诊断')
+    assert.ok(unrouted.path.includes('executionModes'))
   })
 
   const projection = runtime.projectBuiltinContributions()
@@ -278,11 +296,14 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
     assert.equal(projection.subAgentTypes.length, 0)
   })
 
-  step('⑥ 执行模式 id 一致', () => {
-    const directModeIds = listExecutionModes().map((mode) => mode.id)
-    const projectedModeIds = projection.surface.executionModes.map((mode) => mode.id)
-    assert.deepEqual(projectedModeIds, directModeIds)
-    assert.ok(directModeIds.length > 0)
+  step('⑥ 执行模式走直连、不经 mod 轴：投影为空，Desktop 行为不受影响', () => {
+    // 曾经这里断言「投影出的执行模式 id 与直连一致」。那条断言的前提是 Desktop 声明支持
+    // executionModes 轴——而它从来没有落点：全仓没有一个 `surface.executionModes` 的读者，
+    // 执行模式由 `@velaros-ai/agent` 内部直连消费。声明支持只是为了让内置 mod 看起来 active，
+    // 代价是 `requiredAxes` 那道 fail-closed 门被架空。收缩之后轴的贡献不再进注册表，
+    // 而直连那条路一字未动——这正是「行为零变化」的检验点。
+    assert.equal(projection.surface.executionModes.length, 0)
+    assert.ok(listExecutionModes().length > 0, '直连的执行模式表照常非空')
   })
 }
 
@@ -337,7 +358,7 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
     installFromDirectory: async () => packs[0],
     listQuarantine: () => new Map(),
   }
-  const modService = new DesktopModService(packStore, runtime)
+  const modService = new DesktopModService(packStore, runtime, emptyPermissionGrants)
 
   await modService.assembleAgentAxis()
   const overview = await modService.getOverview()
@@ -564,7 +585,8 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
       setEnabled: async () => true,
       listQuarantine: () => new Map(),
     },
-    runtime
+    runtime,
+    emptyPermissionGrants
   )
   const skillsPackView = (await skillsModService.getOverview()).packs.find(
     (pack) => pack.id === 'probe.skills'
@@ -826,7 +848,8 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
       setEnabled: async () => true,
       listQuarantine: () => new Map(),
     },
-    runtime
+    runtime,
+    emptyPermissionGrants
   )
   const subAgentsPackView = (await subAgentsModService.getOverview()).packs.find(
     (pack) => pack.id === 'probe.subagents'
@@ -844,6 +867,130 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
     assert.equal(typeProvider.getDescriptor('probe.mod-agent'), null)
     assert.equal(modSubAgentTypeProvider.listCatalog().length, 0)
     assert.ok(typeProvider.getDescriptor('explore'), '内置类型不受 mod 停用影响')
+  })
+}
+
+// ─── ⑪：未接线诊断 + 贡献级停用（mod 设置分片的读写闭环） ─────────────────────
+{
+  const OverridesDirectory = '/virtual/probe-overrides'
+  const OverridesManifest = {
+    id: 'probe.overrides',
+    version: '1.0.0',
+    manifestSchemaVersion: 1,
+    engines: { velaros: '*' },
+    trust: 'bundled-official',
+    contributes: {
+      skills: [
+        { id: 'probe.toggle-me', name: 'Toggle Me', description: '可被贡献级开关关掉的技能' },
+        { id: 'probe.stays-on', name: 'Stays On', description: '同 mod 的另一条技能，不受牵连' },
+      ],
+      // 闭集里合法、但今天没有派发点的 seam：注册得进，永远不触发。
+      hooks: [{ id: 'probe.compaction-hook', seam: 'compaction:before' }],
+      // Desktop 没有落点的轴：应进未接线档并留 desktop.mod.axis-unrouted 诊断。
+      turnContextSources: [{ id: 'probe.source', label: 'Probe source' }],
+    },
+  }
+  const overrideSkillBinding = (markdown) => ({
+    markdown,
+    sourceKind: 'global',
+    sourceId: 'mod-self-declared',
+    skillKind: 'capability',
+    autoInjectPromptFeatures: [],
+    capabilityScopes: [],
+  })
+  const OverridesBindings = {
+    skills: {
+      'probe.toggle-me': overrideSkillBinding('TOGGLE_ME_BODY'),
+      'probe.stays-on': overrideSkillBinding('STAYS_ON_BODY'),
+    },
+    hooks: { 'probe.compaction-hook': () => undefined },
+  }
+
+  // 内存版 mod 设置分片：装配层交给落点的就是这一对读写端口（真身是 ConfigService）。
+  const modSettingsStore = new Map()
+  const modSettings = {
+    read: (modId) => modSettingsStore.get(modId) ?? {},
+    patch: (modId, values) => {
+      modSettingsStore.set(modId, { ...(modSettingsStore.get(modId) ?? {}), ...values })
+    },
+  }
+
+  const overridesSkillProvider = new ModSkillProvider({
+    roleIds: ['chat'],
+    listLocalSkillIds: () => [],
+  })
+  const overridesRepository = new AgentSkillRepository([overridesSkillProvider])
+  const runtime = new DesktopAgentModRuntime({
+    versions: { velarosVersion: '0.3.0', agentApiVersion: '1.0.0', shellVersion: '1.0.0' },
+    reader: createFixtureReader({
+      [OverridesDirectory]: { manifest: envelope(OverridesManifest), bindings: OverridesBindings },
+    }),
+    modSettings,
+  })
+  runtime.bindSinks({
+    skills: (records, context) => overridesSkillProvider.setContributions(records, context),
+  })
+  await runtime.assemble({ packs: [packDescriptor('probe.overrides', OverridesDirectory)] })
+  const overview = runtime.getOverview()
+
+  step('⑪ 未接线轴如实报账：不进 activeAxes，进 unroutedAxes 并留可读诊断', () => {
+    const summary = overview.mods.find((mod) => mod.modId === 'probe.overrides')
+    assert.ok(summary)
+    assert.equal(summary.activeAxes.includes('turnContextSources'), false)
+    assert.deepEqual([...summary.unroutedAxes], ['turnContextSources'])
+    assert.ok(
+      overview.diagnostics.some(
+        (entry) =>
+          entry.code === 'desktop.mod.axis-unrouted' && entry.modId === 'probe.overrides'
+      ),
+      '未接线轴必须留 desktop.mod.axis-unrouted 诊断'
+    )
+  })
+
+  step('⑪ 未接线 seam 注册成功但当场留诊断（不靠「钩子一辈子不响」去发现）', () => {
+    assert.ok(
+      overview.diagnostics.some(
+        (entry) => entry.code === 'mod.seam-not-wired' && entry.modId === 'probe.overrides'
+      ),
+      'compaction:before 尚无派发点，注册时应留 mod.seam-not-wired 诊断'
+    )
+  })
+
+  step('⑪ 缺省全开：没拨过开关的 mod 技能照常进技能库', () => {
+    assert.ok(overridesRepository.readSkillForRole('chat', 'probe.toggle-me'))
+    assert.ok(overridesRepository.readSkillForRole('chat', 'probe.stays-on'))
+  })
+
+  step('⑪ 贡献级停用：只关这一条，同 mod 其余技能不受牵连，值落 mod 设置分片', () => {
+    assert.equal(overridesSkillProvider.setEnabled('probe.toggle-me', false), true)
+    assert.equal(overridesRepository.readSkillForRole('chat', 'probe.toggle-me'), null)
+    assert.ok(overridesRepository.readSkillForRole('chat', 'probe.stays-on'))
+    assert.equal(
+      modSettingsStore.get('probe.overrides')['$contribution.skills.probe.toggle-me.enabled'],
+      false
+    )
+    // 列表里仍看得见（带 enabled:false），否则用户关掉之后就再也找不回那个开关。
+    const entry = overridesSkillProvider
+      .listCatalog()
+      .find((item) => item.id === 'probe.toggle-me')
+    assert.ok(entry)
+    assert.equal(entry.enabled, false)
+  })
+
+  // 重放一次投影 = 「重启后再装一遍」的等价动作（step 是同步的，await 放在外面）。
+  await runtime.assemble({ packs: [packDescriptor('probe.overrides', OverridesDirectory)] })
+  step('⑪ 停用位跨装载存活：重放投影后仍然关着（重启等价）', () => {
+    assert.equal(overridesRepository.readSkillForRole('chat', 'probe.toggle-me'), null)
+    assert.ok(overridesRepository.readSkillForRole('chat', 'probe.stays-on'))
+  })
+
+  step('⑪ 重新启用即刻复活（免重启）', () => {
+    assert.equal(overridesSkillProvider.setEnabled('probe.toggle-me', true), true)
+    assert.ok(overridesRepository.readSkillForRole('chat', 'probe.toggle-me'))
+  })
+
+  step('⑪ 不是 mod 技能的 id 一律不命中（调用方据此回落本地文件技能）', () => {
+    assert.equal(overridesSkillProvider.setEnabled('probe.not-a-mod-skill', false), false)
   })
 }
 

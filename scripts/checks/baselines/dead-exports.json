@@ -87,13 +87,13 @@
   "apps/desktop/src/main/chat/hookProjections.ts": [
     "ChatHookSessionRecord"
   ],
+  "apps/desktop/src/main/chat/pureChatDebugTurnSnapshot.ts": [
+    "resolvePureChatTurn",
+    "serializePureChatDebugMessages"
+  ],
   "apps/desktop/src/main/chat/PureChatExecutionService.ts": [
     "PureChatExecutionServiceOptions",
     "RunPureChatExecutionParams"
-  ],
-  "apps/desktop/src/main/chat/pureChatTurnContext.ts": [
-    "resolvePureChatTurn",
-    "serializePureChatDebugMessages"
   ],
   "apps/desktop/src/main/chat/RunPlan.ts": [
     "ChatRunPlan",
@@ -139,8 +139,7 @@
     "PersistedProviderRuntimeConfigSchema",
     "PersistedRealtimeAudioConfigSchema",
     "PersistedRoleProfileSchema",
-    "PersistedSystemConfigSchema",
-    "PersistedTeamWorkerModelConfigSchema"
+    "PersistedSystemConfigSchema"
   ],
   "apps/desktop/src/main/config/Service.ts": [
     "ConfigServiceOptions"
@@ -243,14 +242,6 @@
   ],
   "apps/desktop/src/main/scheduler/ScheduledTaskLedger.ts": [
     "ScheduledTaskLedgerStatus"
-  ],
-  "apps/desktop/src/main/scheduler/ScheduledTaskToolPolicy.ts": [
-    "ScheduledTaskBrowserActionPolicy",
-    "ScheduledTaskBrowserToolNames",
-    "ScheduledTaskProjectToolNames",
-    "ScheduledTaskResolvedToolPolicy",
-    "ScheduledTaskSharedToolNames",
-    "ScheduledTaskSystemToolNames"
   ],
   "apps/desktop/src/main/security/BrowserWebAuthnAccountSelection.ts": [
     "BrowserWebAuthnAccountDialogPresenter"
@@ -416,7 +407,6 @@
     "StructuredToolDescriptionParts",
     "StructuredToolDescriptionSpec",
     "ToolDescriptionDetail",
-    "compactStructuredParameterDescription",
     "isStructuredParameterDescription",
     "parseStructuredToolDescription",
     "renderToolDescription",
@@ -514,8 +504,6 @@
     "SystemPromptAppendFieldProps"
   ],
   "apps/desktop/src/renderer/src/components/business/tool/ToolCatalogPanel.tsx": [
-    "ToolCatalogGroup",
-    "ToolCatalogItem",
     "ToolCatalogPanelProps"
   ],
   "apps/desktop/src/renderer/src/components/business/workspace/WorkspaceSessionControl.tsx": [
@@ -876,9 +864,6 @@
   "apps/desktop/src/renderer/src/hooks/chat/composer/useChatComposerSubmission.ts": [
     "UseChatComposerSubmissionReturn"
   ],
-  "apps/desktop/src/renderer/src/hooks/chat/composer/usePlanModePreflight.ts": [
-    "resolvePlanModePromptFeatures"
-  ],
   "apps/desktop/src/renderer/src/hooks/chat/composer/useQueuedComposerDrafts.ts": [
     "QueuedComposerDraftsApi"
   ],
@@ -991,7 +976,6 @@
     "ChatRuntimeContextUsageEstimateSource",
     "ChatSessionHeadSnapshot",
     "ConversationBranch",
-    "StickyDockPlanUpdateItem",
     "StickyDockUserActionCardItem"
   ],
   "apps/desktop/src/renderer/src/hooks/chat/state/session/chatFolderArchiveState.pure.ts": [

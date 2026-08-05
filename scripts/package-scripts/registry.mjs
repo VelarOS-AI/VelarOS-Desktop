@@ -291,6 +291,12 @@ const ROOT_SCRIPT_METADATA = {
     summary:
       '构造级探针：校验历史工具占位、权限迁移 fail-closed、自定义 Agent 旧分类和 main bundle 的工具 identity clean break。',
   },
+  'check:tool-budget': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary:
+      '构造级探针：校验模型面工具描述的 1800 字符软预算（超预算须显式豁免）与 usageSkillId 指向的 companion skill 真实存在且可打包。',
+  },
   'check:shell-contributions': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,

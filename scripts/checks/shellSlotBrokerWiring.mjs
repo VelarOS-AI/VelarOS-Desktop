@@ -483,15 +483,57 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
       compositionSource.indexOf('new Kernel({'),
       compositionSource.indexOf('new Kernel({') + 700
     )
+    // 本条曾经断言的是**反面**（「Desktop 不注入 permission broker」），把「没有授权面」当成了
+    // 铁律的一部分。净效果是把砖钉死：声明了权限位的能力操作 100% denied，而产品里没有任何
+    // 能把它变成 granted 的路径。裁决更正后铁律只剩「默认 deny + 不许临时放行」，
+    // 「正规授权面」是必须交付的另一半——因此这里改成正向断言：**必须**注入。
     assert.ok(
-      !/permissionBroker:/u.test(kernelConstruction),
-      'Desktop 不注入 permission broker：地板行为就是 DenyAllKernelPermissionBroker'
+      /permissionBroker: modPermissionBroker,/u.test(kernelConstruction),
+      'Desktop 必须注入真实 permission broker：不注入 = invoke-capability 对任何声明了权限位的操作恒为砖'
     )
     assert.ok(
       /requestPermission: \(capabilityId, request\) =>\s*kernelRuntime\.requestCapabilityPermission\(/u.test(
         compositionSource
       ),
       '装配层必须把权限端口绑到 kernel 的 Ring 0 出口，不给替代实现'
+    )
+  })
+
+  step('⑦ 注入的 broker 保留默认 deny：没有任何「先放行」的分支', () => {
+    const brokerSource = readSource('apps/desktop/src/main/kernel/ModPermissionBroker.ts')
+    const code = brokerSource.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/\/\/.*$/gmu, '')
+    // granted 只有两条来源：已落盘授权命中，或本次用户当场批准。多一条就是"临时放行"。
+    const grantedReturns = code.match(/status: 'granted'/gu) ?? []
+    assert.equal(
+      grantedReturns.length,
+      2,
+      `granted 出口必须恰好两条（落盘授权 / 用户批准），实际 ${grantedReturns.length} 条`
+    )
+    assert.ok(
+      /\.catch\(\(\) => false\)/u.test(code),
+      '询问端口抛错必须落在 deny 侧（出错 = 拒绝，不是 fail-open）'
+    )
+    assert.ok(
+      !/status: 'granted'[\s\S]{0,80}(catch|error|fallback|default)/iu.test(code),
+      '不许存在「出错/兜底就 granted」的分支'
+    )
+  })
+
+  step('⑦ 授权粒度是 per-mod × per-权限位，且渲染层只有撤销没有授予', () => {
+    const brokerSource = readSource('apps/desktop/src/main/kernel/ModPermissionBroker.ts')
+    assert.ok(
+      /isGranted\(modId, permission\)/u.test(brokerSource) &&
+        /grant\(modId, permission\)/u.test(brokerSource),
+      '查与记都必须带上 (modId, permission) 二元组：批准不跨 mod、不跨权限位泛化'
+    )
+    const contractSource = readSource('packages/ipc/src/rendererIpcContract.ts')
+    assert.ok(
+      /revokeModPermission:/u.test(contractSource),
+      '注册表页必须有撤销入口（机械护栏须有出路 + 自愈出口）'
+    )
+    assert.ok(
+      !/grantModPermission|approveModPermission/u.test(contractSource),
+      '渲染层不得有「授予」IPC：那是绕过 Ring 0 的第二条授权面'
     )
   })
 }

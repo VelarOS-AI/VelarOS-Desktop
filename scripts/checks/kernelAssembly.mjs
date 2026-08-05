@@ -240,19 +240,40 @@ step('⑥ 空 scopes 直接拒载，不留「注册成功但恒不投递」的�
 
 // ─── ⑦：记忆后端的分层装配（§九 9.2 权威层恒在、派生层可摘） ─────────────────
 {
-  /** 最小权威后端：只实现窄端口的三个必备动词，够解析与叠加用。 */
+  /**
+   * 最小权威后端：实现窄端口的**四个必备动词**（capture / recall / inspect / archive），
+   * 够解析与叠加用。少一个就解析不出来——那正是「半个真相层等于没装」这条门。
+   */
   const authorityBackend = (id = 'probe-authority') => ({
-    descriptor: { id, role: 'authority', displayName: `Probe ${id}`, verbs: ['capture', 'recall', 'inspect'] },
+    descriptor: {
+      id,
+      role: 'authority',
+      displayName: `Probe ${id}`,
+      verbs: ['capture', 'recall', 'inspect', 'archive'],
+    },
     capture: () => ({ evidence: { id: 'e1' } }),
     captureBatch: () => ({ evidence: [], insertedCount: 0, treeVersion: 0 }),
     recall: () => [],
     getItem: () => null,
     inspect: () => ({ backendId: id, itemCount: 7, pendingCount: 1, version: 3 }),
+    archive: (memoryId) => ({ claimId: memoryId, affectedEvidenceIds: [], treeVersion: 0 }),
   })
+
+  /** 缺归档的半成品权威层：声明四必备但少实现一个，解析器必须把它当「没装」。 */
+  const halfAuthorityBackend = (id = 'probe-half') => {
+    const backend = authorityBackend(id)
+    delete backend.archive
+    return backend
+  }
 
   /** 最小派生索引：角色是解析期的安全判据，因此这一格必须是 `derived-index`。 */
   const derivedBackend = (id = 'probe-vector') => ({
-    descriptor: { id, role: 'derived-index', displayName: `Probe ${id}`, verbs: ['recall', 'inspect'] },
+    descriptor: {
+      id,
+      role: 'derived-index',
+      displayName: `Probe ${id}`,
+      verbs: ['recall', 'inspect'],
+    },
     indexVersion: { schema: 1, embedding: 'probe:model:8' },
     isStale: () => true,
     capture: () => {
@@ -294,6 +315,20 @@ step('⑥ 空 scopes 直接拒载，不留「注册成功但恒不投递」的�
         (descriptor) => descriptor.id
       ),
       ['probe-vector', 'probe-authority']
+    )
+  })
+
+  step('⑦ 必备动词门：缺归档的权威层解析不出来（半个真相层等于没装）', () => {
+    const registry = createDesktopMemoryStoreRegistry()
+    registry.register(halfAuthorityBackend())
+    registry.register(authorityBackend())
+
+    assert.equal(resolveMemoryStoreBackend({ registry, preference: ['probe-half'] }), undefined)
+    // 跳过它继续往下找，而不是让整条优先序断在这里。
+    assert.equal(
+      resolveMemoryStoreBackend({ registry, preference: ['probe-half', 'probe-authority'] })
+        ?.descriptor.id,
+      'probe-authority'
     )
   })
 

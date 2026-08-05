@@ -7,7 +7,7 @@
 //  ① 注册表收集：builtin 与 mod 分区经**同一个** defineSettingsContribution 出口；
 //     领域分组 + 稳定排序（order → id）；id 重复 / 未知领域 / 非豁免领域零分区一律拒绝；
 //  ② builtin 注册 ↔ 渲染清单等价：真实 builtin 注册文件覆盖了全部非豁免领域，
-//     且「扩展」区**不**由 builtin 占位（它只能靠 mod 出现）；
+//     「扩展」聚合页恒有 builtin 总览分区，已重定向的旧 tab（插件/CLI/技能）则不得再有 builtin 注册；
 //  ③ mod 声明物化：激活态才出分区、来源标注跟随、停用即消失（装了才出现）；
 //  ④ 分片存储：patchModSettings 只碰一个 mod 的命名空间，别的 mod 与孤儿键原样保留；
 //  ⑤ 宽容解析：形态宽容（坏形状降级不拒载）× 语义零宽容（缺 key / 未知 type 丢弃 + 可读诊断）；
@@ -136,9 +136,14 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
     )
   })
 
-  step('① 扩展区零分区合法（装了 mod 才出现）', () => {
+  step('① 已重定向的旧 tab 零分区合法（分区都搬进「扩展」聚合页了）', () => {
     const index = buildFull()
-    assert.equal(index.has('extensions'), false)
+    assert.ok(SettingsDomainsAllowedEmpty.length > 0, '豁免集合不该是空的')
+    for (const domain of SettingsDomainsAllowedEmpty) {
+      assert.equal(index.has(domain), false, `豁免领域「${domain}」不该被占位`)
+    }
+    // 扩展区不再豁免：聚合页恒有总览分区，空白即漏接。
+    assert.ok(!SettingsDomainsAllowedEmpty.includes('extensions'))
   })
 }
 
@@ -188,11 +193,17 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
     }
   })
 
-  step('② 扩展区不由 builtin 占位（它只能靠 mod 贡献出现）', () => {
+  step('② 扩展聚合页由 builtin 总览占位，旧 tab 不再有 builtin 注册', () => {
     assert.ok(
-      !declaredDomains.includes('extensions'),
-      'builtin 不该向扩展区注册分区，否则「装了才出现」就被占位破坏'
+      declaredDomains.includes('extensions'),
+      '「扩展」聚合页必须有 builtin 总览分区，否则装了东西也没有单一入口'
     )
+    for (const domain of SettingsDomainsAllowedEmpty) {
+      assert.ok(
+        !declaredDomains.includes(domain),
+        `已重定向的「${domain}」不该再有 builtin 注册，否则它又会在 tab 条上冒出来`
+      )
+    }
   })
 
   step('② builtin 声明的领域全在闭集内', () => {

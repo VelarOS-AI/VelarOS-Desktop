@@ -586,7 +586,7 @@ async function runShadowCodePathHarness(baseDir) {
 // ── 阶段 C：读路径装配器（读时保险）harness ──────────────────────────────────────
 //
 // 驱动**真实 SessionLedgerReadAssembler 的 verify 模式代码路径**：先经影子镜像写账本，再让装配器读账本
-// 重建投影 vs 现存快照逐字节对比，断言：一致 serve / authoritative 声明权威 / **人工注入 drift 自动回落** /
+// 重建投影 vs 现存快照逐字节对比，断言：一致 serve（权威恒是快照）/ **人工注入 drift 自动回落** /
 // **缺席账本回退（不算 drift）** / off 零读 / 尾窗对齐 / 遥测计数 / drift 必 Log.error。附 backfill 幂等。
 
 /** 只用简单 user 消息（每条投影恰 1 draft），让尾对齐断言不受工具消息双 draft 组干扰。 */
@@ -643,29 +643,13 @@ async function runReadPathHarness(baseDir) {
     const t = asm.telemetrySnapshot()
     add(
       'verify-consistent-serves-snapshot',
-      out.decision === 'served-snapshot' && out.drift === 'none' && out.authoritative === false &&
+      out.decision === 'served-snapshot' && out.drift === 'none' &&
         out.ledgerPresent === true && t.driftTotal === 0 && captured.length === 0,
-      `decision=${out.decision} drift=${out.drift} authoritative=${out.authoritative} driftTotal=${t.driftTotal} logs=${captured.length}`
+      `decision=${out.decision} drift=${out.drift} driftTotal=${t.driftTotal} logs=${captured.length}`
     )
   }
 
-  // 2) authoritative 一致：把账本声明为权威源，ledgerEntries 非空。
-  {
-    const dir = join(baseDir, 'authoritative-consistent')
-    mkdirp(dir)
-    const captured = []
-    await seedLedgerViaMirror(dir, 's', [userTurn('m0', 'a'), userTurn('m1', 'b')])
-    const asm = makeAssembler(dir, 'authoritative', captured)
-    const out = await asm.verifyRead('s', readSnapshotOf([userTurn('m0', 'a'), userTurn('m1', 'b')]))
-    add(
-      'authoritative-consistent-serves-ledger',
-      out.decision === 'served-ledger' && out.authoritative === true && out.drift === 'none' &&
-        Array.isArray(out.ledgerEntries) && out.ledgerEntries.length === 2 && captured.length === 0,
-      `decision=${out.decision} authoritative=${out.authoritative} ledgerEntries=${out.ledgerEntries.length} logs=${captured.length}`
-    )
-  }
-
-  // 3) 人工注入 content drift（verify）：自动回落快照 + Log.error + 计数。
+  // 2) 人工注入 content drift（verify）：自动回落快照 + Log.error + 计数。
   {
     const dir = join(baseDir, 'drift-content')
     mkdirp(dir)
@@ -677,13 +661,13 @@ async function runReadPathHarness(baseDir) {
     const t = asm.telemetrySnapshot()
     add(
       'drift-content-falls-back',
-      out.decision === 'drift-fallback' && out.drift === 'content' && out.authoritative === false &&
+      out.decision === 'drift-fallback' && out.drift === 'content' &&
         t.driftTotal === 1 && t.byDrift.content === 1 && captured.length >= 1,
       `decision=${out.decision} drift=${out.drift} driftTotal=${t.driftTotal} logs=${captured.length}`
     )
   }
 
-  // 4) 人工注入 entry-count drift（账本落后于快照）：自动回落 + 计数。
+  // 3) 人工注入 entry-count drift（账本落后于快照）：自动回落 + 计数（无论开关，数据完整性 > 开关）。
   {
     const dir = join(baseDir, 'drift-count')
     mkdirp(dir)
@@ -693,28 +677,13 @@ async function runReadPathHarness(baseDir) {
     const out = await asm.verifyRead('s', readSnapshotOf([userTurn('m0', 'a'), userTurn('m1', 'b')]))
     add(
       'drift-entry-count-falls-back',
-      out.decision === 'drift-fallback' && out.drift === 'entry-count' && out.authoritative === false &&
+      out.decision === 'drift-fallback' && out.drift === 'entry-count' &&
         captured.length >= 1,
       `decision=${out.decision} drift=${out.drift} logs=${captured.length}`
     )
   }
 
-  // 5) authoritative 档遇 drift 仍强制回落快照（数据完整性 > 开关）。
-  {
-    const dir = join(baseDir, 'drift-authoritative')
-    mkdirp(dir)
-    const captured = []
-    await seedLedgerViaMirror(dir, 's', [userTurn('m0', 'a'), userTurn('m1', 'b')])
-    const asm = makeAssembler(dir, 'authoritative', captured)
-    const out = await asm.verifyRead('s', readSnapshotOf([userTurn('m0', 'a'), userTurn('m1', 'B-CHANGED')]))
-    add(
-      'authoritative-drift-forces-snapshot',
-      out.decision === 'drift-fallback' && out.authoritative === false && out.drift === 'content',
-      `decision=${out.decision} authoritative=${out.authoritative} drift=${out.drift}`
-    )
-  }
-
-  // 6) 缺席账本回退：无账本文件 → no-ledger，**不算 drift**。
+  // 4) 缺席账本回退：无账本文件 → no-ledger，**不算 drift**。
   {
     const dir = join(baseDir, 'absent')
     mkdirp(dir)
@@ -730,7 +699,7 @@ async function runReadPathHarness(baseDir) {
     )
   }
 
-  // 7) off 档零读：即使账本与快照会 drift，也不读、不记 drift。
+  // 5) off 档零读：即使账本与快照会 drift，也不读、不记 drift。
   {
     const dir = join(baseDir, 'off')
     mkdirp(dir)
@@ -747,7 +716,7 @@ async function runReadPathHarness(baseDir) {
     )
   }
 
-  // 8) 尾窗对齐：账本持全量转录，现存快照只是活跃 timeline 尾窗 → 尾对齐仍判一致。
+  // 6) 尾窗对齐：账本持全量转录，现存快照只是活跃 timeline 尾窗 → 尾对齐仍判一致。
   {
     const dir = join(baseDir, 'tail-window')
     mkdirp(dir)
@@ -764,7 +733,7 @@ async function runReadPathHarness(baseDir) {
     )
   }
 
-  // 9) 现存快照记录（rehydrate 形状）经 chatSessionRecordToProjectionSnapshot 归一化后一致。
+  // 7) 现存快照记录（rehydrate 形状）经 chatSessionRecordToProjectionSnapshot 归一化后一致。
   {
     const dir = join(baseDir, 'record-snapshot')
     mkdirp(dir)
@@ -781,7 +750,7 @@ async function runReadPathHarness(baseDir) {
     )
   }
 
-  // 10) 活跃 assistant 是演化草稿：读对照必须和镜像一样只比较终态前缀；运行结束后仍严格检出缺项。
+  // 8) 活跃 assistant 是演化草稿：读对照必须和镜像一样只比较终态前缀；运行结束后仍严格检出缺项。
   {
     const dir = join(baseDir, 'active-terminal-prefix')
     mkdirp(dir)

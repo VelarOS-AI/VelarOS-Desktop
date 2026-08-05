@@ -243,22 +243,24 @@ console.log('modInstaller: 唯一 mod 安装器构造级探针')
   rmSync(root, { recursive: true, force: true })
 }
 
-// ── ⑧ 闭集开放化：新 id 过门 + 旧 7 id 仍可解析 ─────────────────────────────
-step('新插件 id 过开放形态门，非法形态拒', () => {
-  assert.ok(isAppResourcePluginId('some-new-marketplace-plugin'))
-  assert.ok(isAppResourcePluginId('vendor_tool2'))
+// ── ⑧ 资源插件 id 闭集：只有随包那 7 条过门 ──────────────────────────────────
+//
+// 这里曾断言「形态合法的新 id 也过门」，配套 `AppResourcePluginId = string` 那次「开放化」。
+// 但机制一格没动：目录仍是写死的 7 条 descriptor + 逐个注入的 resolver，没有 descriptor 的 id
+// 过了门也只会在 `PluginDescriptors[id]` 拿到 undefined 后炸在 describePlugin 里——放进来的
+// 不是新插件，是一个必然失败的调用。真开放化连着注册式 descriptor/resolver 一起做（M2c）。
+step('闭集外的 id 一律拒（形态合法也不行：目录里根本没有它）', () => {
+  assert.ok(!isAppResourcePluginId('some-new-marketplace-plugin'))
+  assert.ok(!isAppResourcePluginId('vendor_tool2'))
   assert.ok(!isAppResourcePluginId('Bad Id!'), '非法形态应拒')
   assert.ok(!isAppResourcePluginId(''), '空 id 应拒')
 })
-step('随包旧 7 id 全部仍可解析（开放门 + 已知子集成员）', () => {
+step('随包 7 id 全部可解析（闭集成员）', () => {
   assert.equal(BundledAppResourcePluginIdList.length, 7)
   for (const id of BundledAppResourcePluginIdList) {
-    assert.ok(isAppResourcePluginId(id), `${id} 应过开放门`)
-    assert.ok(isBundledAppResourcePluginId(id), `${id} 应是随包已知子集成员`)
+    assert.ok(isAppResourcePluginId(id), `${id} 应过闭集门`)
+    assert.ok(isBundledAppResourcePluginId(id), `${id} 应是闭集成员`)
   }
-})
-step('新 id 不冒充随包已知子集', () => {
-  assert.ok(!isBundledAppResourcePluginId('some-new-marketplace-plugin'))
 })
 
 // ── ⑨ 市场入口走唯一安装器（裸 md → 合成 pack → 版本化 / 正文 / 卸载） ──────────
