@@ -38,7 +38,46 @@ Ring 0 第 9 项把三个合法值写死为 `in-process | worker | remote`。落
 本机是手。本场景方向相同但**角色不同**:发起端是完整宿主,自带 Kernel 与主干。让完整宿主
 去冒充瘦客户端,等于给自己强加远程语义的税(§15.3 明确反对),而且会绕开 Ring 0 权限 broker。
 
-## 三、两侧形态
+## 三、agent 面:统一走 MCP
+
+不同 agent(Claude Code / Codex / VelarOS Desktop)要能用**同一套东西**操作机器。但
+`isolation: 'remote'` 那条路天然要求调用方自带 VelarOS Kernel——外部 agent 永远不会有。
+它们能说的唯一通用协议是 **MCP**。
+
+所以分层是:**到 Host 只有 remote-node 一条线**(一套配对认证、一份审计、一个授权核心),
+**agent 面统一是 MCP**。
+
+```text
+        ┌─ Claude Code ─┐
+        ├─ Codex ───────┤   都只会说 MCP
+        └─ Desktop ─────┘
+                │  MCP
+                ▼
+        velaros-remote-mcp(本地 stdio 适配器)
+                │  remote-node(配对认证 / 审计 / 幂等 / epoch)
+                ▼
+             Velar Host ── 操作这台电脑
+```
+
+agent 侧配置一次即可:
+
+```jsonc
+{
+  "velaros-remote": {
+    "command": "velaros-remote-mcp",
+    "args": ["--url=ws://<host>:43180/v1/remote-node/ws", "--host=windows-main"],
+    "env": { "VELAROS_REMOTE_NODE_PAIRING_CODE": "123456" }  // 只首次配对需要
+  }
+}
+```
+
+**MCP 边界上必须守住的一条**:MCP 只有 `isError` 一个布尔位。「结果未知」(连接在调用期间断掉,
+操作可能已半执行)如果被压成普通报错,读到它的 agent 下一步几乎必然是重试——而一次可能跑了
+一半的签名或构建,重试正是最不该自动做的动作。因此这一档在返回文本里说死,不靠布尔位表达。
+
+Desktop 因为有 Kernel,可以额外走能力级路线(多一道 Ring 0 权限闸);其余 agent 走 MCP。
+
+## 四、两侧形态
 
 ```
 Mac(完整宿主 / 脑)                      Windows(能力节点 / 手)
@@ -53,8 +92,8 @@ Mac(完整宿主 / 脑)                      Windows(能力节点 / 手)
 └────────────────────────────┘          └────────────────────────────┘
 ```
 
-包:`@velaros-ai/remote-host`,两个子路径——`./node`(被调侧)与 `./client`(主调侧),
-共享 `./`(编解码 / 密钥 / 清单摘要)。wire 契约住
+包:`@velaros-ai/remote-host`,三个子路径——`./node`(被调侧)、`./client`(主调侧,能力级)
+与 `./mcp`(agent 面适配器),共享 `./`(编解码 / 密钥 / 清单摘要)。wire 契约住
 `@velaros-ai/kernel/contracts/protocol` 的 `remote-node.ts`。
 
 ### 工具为什么不走 kernel 模块注册
@@ -69,7 +108,7 @@ Mac(完整宿主 / 脑)                      Windows(能力节点 / 手)
 
 两条路都在主干的注册机上,没有第二条注入路(§15 原则二)。
 
-## 四、安全模型
+## 五、安全模型
 
 ### 认证:配对一次,之后签名
 
@@ -111,7 +150,7 @@ v1 刻意不自建 TLS/PKI:局域网自签证书的分发与 pinning 是长期�
 - 路径型 RPC(如 `mods.installFromDirectory` 收裸文件路径)**不过远程网关**;远程装 mod 是
   另一个需要签名验证的议题。
 
-## 五、可靠性
+## 六、可靠性
 
 跨机链路和本机 socket 不是一回事,以下每条都是必需项而非打磨:
 
@@ -126,15 +165,12 @@ v1 刻意不自建 TLS/PKI:局域网自签证书的分发与 pinning 是长期�
 | 队头阻塞 | 消息并发处理,只有能力执行进有界池;cancel 与 ping 永不排在长调用后面 |
 | 新鲜度 | 清单摘要 `revision` 变了则旧 revision 的在途调用被拒(与 surface-protocol 的 catalogRevision 同一纪律) |
 
-## 六、Windows 侧欠账(已知,未做完)
+## 七、Windows 侧欠账(已知,未做完)
 
 补齐能力面之外,以下是**尚未处理**的平台差异,排期前别当它们已经好了:
 
 - `chmod 0600` 在 Windows 上是静默 no-op。凭据文件目前只靠 `%APPDATA%` 的按用户隔离,
   需要改用 ACL(`icacls`)或 DPAPI。
-- `SystemCommandExecutionPolicy` 的危险命令表是纯 POSIX 词表:`rm -rf` 在列,
-  `del /f /s /q`、`rmdir /s`、`format`、`diskpart`、`Remove-Item -Recurse -Force`、`runas`
-  全部漏判。只读命令白名单同理(`cat/ls/grep/...` 在 `cmd.exe` 下几乎不命中)。
 - computer-use 权限模型是 macOS 形状(辅助功能 / 屏幕录制)。Windows 需要的是「是否在交互式
   会话」——**节点必须以登录时启动的方式部署(Task Scheduler at-logon / 启动项),不能装成
   Windows 服务**,否则 session 0 里的 helper 根本看不到桌面,截图与输入全部失效。
@@ -142,7 +178,7 @@ v1 刻意不自建 TLS/PKI:局域网自签证书的分发与 pinning 是长期�
   页面即便接了 browser 也够不着 CDP,那部分要留给截图 + 点击,或后续的 Windows UI Automation
   能力模块。
 
-## 七、当前交付状态（2026-08-06）
+## 八、当前交付状态（2026-08-06）
 
 **已落地**
 
@@ -153,7 +189,8 @@ v1 刻意不自建 TLS/PKI:局域网自签证书的分发与 pinning 是长期�
 | `kernel/runtime/host/dependency-resolver.ts` | descriptor 校验改读单源（原先硬编码数组会让 `remote` 类型合法但校验被拒） |
 | `packages/remote-host`（新包） | `./node` 服务端 + `./client` 客户端与 isolation 适配器 + 共享编解码/密钥/清单摘要 |
 | `packages/serve-host` | 节点监听面、能力派发器、清单来源、配置开关与控制页配对入口 |
-| `packages/system` | Windows 危险命令与只读命令词表 |
+| `packages/system`、`packages/project` | 两份命令策略都补了 Windows 危险命令与只读命令词表 |
+| `packages/remote-host/src/mcp` + bin `velaros-remote-mcp` | agent 面 MCP 适配器（Codex / Claude Code 走这条） |
 | `apps/desktop/src/main/remote` + `storage/remote` | 连接生命周期、工具投影 provider、safeStorage 凭据、装配接线 |
 
 **没做完，别当它已经好了**
@@ -162,11 +199,10 @@ v1 刻意不自建 TLS/PKI:局域网自签证书的分发与 pinning 是长期�
 - **`isolation: 'remote'` 适配器在 Desktop 侧未接线**：`registerModule` 必须在开机前调用，而清单要连上才知道。Desktop 走的是 ToolProvider 那条路；适配器目前只对开机期就知道能力面的部署（`velaros serve` 自身消费远程节点）可用。接 Desktop 需要先做清单缓存。
 - **`progress` 帧没有生产者**：`RemoteNodeCapabilityInvoker` 端口没有进度通道，协议里的 `progress` 目前无人发送。长任务先用 system 包已有的后台任务三件套（`run` + `listTasks` + `terminateTask`）。
 - **清单热切换要重投影**：`createKernelCallableCapability` 建的是闭表，`manifest_changed` 只发事件，重注册由装配层负责。
-- **`packages/project/src/command-execution-policy.ts` 有和 system 包一模一样的 POSIX-only 缺口**，本批没动。
 - **`packages/remote-host` 不在 eslint 覆盖范围**（`eslint.config.mjs` 没有对应域 glob），目前只有 tsc + arch-guard 把门。
 - **`sidecar` 隔离值仍在**（§15.2 已判其退役），清退是独立一批。
 
-## 八、相关
+## 九、相关
 
 - [kernel-contract.md](./kernel-contract.md) §15 进程拓扑判决 / §4 ApprovalPort / Ring 0 第 9 项
 - [web-agent-bridge.md](./web-agent-bridge.md) — 另一条方向(瘦客户端 → 宿主),别和本文混淆
