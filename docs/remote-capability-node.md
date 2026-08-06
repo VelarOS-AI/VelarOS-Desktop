@@ -1,0 +1,172 @@
+# 远程能力节点(Remote Capability Node)
+
+> **什么时候读它**:要让一台机器上的 Agent 去操作另一台机器时(典型场景:Mac 上跑大脑,
+> Windows 上做构建 / USB Token 代码签名 / 只有 Windows 才有的软件)。
+>
+> 判决依据 = [kernel-contract.md](./kernel-contract.md) §15 原则一与 Ring 0 第 9 项。本文只讲
+> 这条判决怎么落地成代码,不新增判决。
+
+## 一、它是什么,不是什么
+
+**是**:把另一台机器变成本机 Kernel 的**能力提供者**。远端只有手,没有脑——零会话权威、
+零 Agent 主干、零上下文治理。所有推理、规划、会话账本仍然只在发起端一处。
+
+**不是**:远程桌面,也不是第二个宿主。宪章 §15.2 判死「只有两种角色」:完整宿主与瘦客户端。
+远程能力节点是**完整宿主的一种部署形态**(`velaros serve`),不是第三种角色。
+
+反过来说也成立:如果两端都持有会话权威,那就违反了 §15 原则三「每份状态单一 owner」,
+必然长出同步补丁链。远端不许有脑,是这条判决的直接推论,不是实现偷懒。
+
+## 二、承载位:isolation 轴,不是第二条桥
+
+宪章 §15 原则一:**进程边界是部署决策,不是架构决策**,承载位 = module descriptor 的
+`isolation` 轴;换 isolation 值就换部署形态,descriptor 之外零改动。
+
+Ring 0 第 9 项把三个合法值写死为 `in-process | worker | remote`。落地前代码里是
+`'in-process' | 'worker' | 'sidecar'`——`sidecar` 是 HostBridge 时代的存量值,而 §15.2 已经
+判决 HostBridge 自进程退役。因此本次落地:
+
+- 补齐 `remote`(`packages/kernel/src/contracts/abi/module.ts`、协议 `CapabilityIsolationSchema`、
+  mod manifest `module.isolation` 三处同源)。
+- **保留 `sidecar` 不动**:`BundledKernelPacks` 里 agent / model / browser 三个 pack 仍靠它在
+  `velaros serve` 下声明「provider 在产品进程里」。清退它是独立的一批活,与本次远程能力无关,
+  混在一起只会把 diff 搅浑。这是**已知的宪章欠账**,不是遗漏。
+
+### 为什么不是泛化插件桥
+
+插件桥(External Agent Bridge v2)走的是「瘦客户端 → 宿主」那条路——网页里的模型是脑,
+本机是手。本场景方向相同但**角色不同**:发起端是完整宿主,自带 Kernel 与主干。让完整宿主
+去冒充瘦客户端,等于给自己强加远程语义的税(§15.3 明确反对),而且会绕开 Ring 0 权限 broker。
+
+## 三、两侧形态
+
+```
+Mac(完整宿主 / 脑)                      Windows(能力节点 / 手)
+┌────────────────────────────┐          ┌────────────────────────────┐
+│ Agent 主干                  │          │ velaros serve(无头组装)    │
+│  └ ToolRegistry             │          │  └ Kernel + 能力模块        │
+│      ↑ registerProvider     │          │      ↑ permission broker    │
+│  RemoteHostToolProvider     │          │  RemoteNodeServer           │
+│      ↓ invoke               │          │      ↑                      │
+│  RemoteNodeClient ─────────────WSS──────────┘                        │
+│  RemoteNodeIsolationAdapter │          │  审计 JSONL / 配对 / 设备密钥 │
+└────────────────────────────┘          └────────────────────────────┘
+```
+
+包:`@velaros-ai/remote-host`,两个子路径——`./node`(被调侧)与 `./client`(主调侧),
+共享 `./`(编解码 / 密钥 / 清单摘要)。wire 契约住
+`@velaros-ai/kernel/contracts/protocol` 的 `remote-node.ts`。
+
+### 工具为什么不走 kernel 模块注册
+
+`KernelModuleHost.registerModule` 在 `start()` 之后会抛 `MODULE_STATE`——**模块必须在开机前
+注册完**。而远程主机是开机之后才连上的,清单也可能在运行期变化。所以:
+
+- **工具面走 `ToolRegistry.registerProvider` / `unregisterProvider`**(连上注册、断开摘除、
+  清单变更重投影),这条路本来就是动态的,mod 工具用的也是它。
+- **`isolation: 'remote'` 的 kernel 模块**适用于开机期就知道能力面的部署(`velaros serve`
+  自身消费远程节点),Desktop 侧留待清单缓存落地后接入。
+
+两条路都在主干的注册机上,没有第二条注入路(§15 原则二)。
+
+## 四、安全模型
+
+### 认证:配对一次,之后签名
+
+| 阶段 | 机制 |
+| --- | --- |
+| 配对 | 6 位配对码,5 分钟 TTL,5 次失败锁 30 秒;Client 交出 **Ed25519 公钥** |
+| 每次连接 | Node 下发随机 challenge,Client 用私钥签名应答 |
+| 长期凭据 | **私钥永不上线**,不进协议帧、不进日志、不进模型上下文 |
+
+与插件桥的关键差别:插件桥的设备令牌是长期 bearer,每次连接明文重发,永不轮换。跨机链路上
+不该存在可重放的长期秘密,所以这里换成了挑战应答。
+
+已知修正:插件桥里「重新发起配对会重置失败计数器」是个洞,本实现不复制该行为。
+
+### 网络层
+
+**优先用 Tailscale / WireGuard 一类私有覆盖网承担加密与网络隔离,不要把节点裸露到公网。**
+v1 刻意不自建 TLS/PKI:局域网自签证书的分发与 pinning 是长期运维负担,而覆盖网直接给到双向
+加密 + 设备身份。绑定地址可配置,默认仍是 `127.0.0.1`——**必须显式配置才会对外监听**,
+不装覆盖网的用户不会因为升级而误暴露。
+
+### 授权:两道闸,都默认拒绝
+
+1. **发起端(Mac)**:工具调用照常过 `ApprovalPort`(宪章 §4,Desktop 适配器 = execution 本体),
+   危险操作弹确认卡。走 kernel 模块那条路时还会先过 Ring 0 permission broker。
+2. **执行端(Windows)**:节点自己的 permission broker + 配置开关,默认全拒。
+
+发起端批准**不等于**执行端放行。这台机器的主人始终保留最终否决权。
+
+### 审计
+
+节点侧 append-only JSONL,按 UTC 日轮转,每次调用落一行:时间、callId、clientId、能力、
+操作、状态、耗时、错误码。**永不记录 input / output**——签名 PIN、令牌都可能在里面。
+
+### 铁律
+
+- **Token PIN、私钥、凭据永不进协议帧、日志、配置文件或模型上下文。** SafeNet 一类弹窗
+  出现时由人在 Windows 上当场输入。
+- 路径型 RPC(如 `mods.installFromDirectory` 收裸文件路径)**不过远程网关**;远程装 mod 是
+  另一个需要签名验证的议题。
+
+## 五、可靠性
+
+跨机链路和本机 socket 不是一回事,以下每条都是必需项而非打磨:
+
+| 关注点 | 做法 |
+| --- | --- |
+| 幂等 | `callId` 由 Client 生成(UUID),Node 侧去重表(上限 256,FIFO 淘汰);重复 callId 不二次执行,已完成的回放结果 |
+| 超时 | 调用携 `deadlineMs`,Node 侧 watchdog 到期 abort;Client 侧稍长的兜底超时 |
+| 取消 | `cancel` 帧 abort 对应 AbortController;**每个 callId 有且仅有一帧终态 result** |
+| 重连 | 指数退避 + 抖动;`ProtocolMismatch` / `Unauthorized` 两个关闭码不重连(重连无用) |
+| 重启检测 | Node 每次启动换 `epoch`;epoch 变了则在途调用按 **`NODE_RESTARTED`「结果未知」** 上抛——一个可能跑了一半的签名或构建必须**可见地存疑**,不许静默当失败 |
+| 心跳 | Client 主动 ping,Node 侧空闲超时关闭;半开连接不会伪装成空闲 |
+| 队头阻塞 | 消息并发处理,只有能力执行进有界池;cancel 与 ping 永不排在长调用后面 |
+| 新鲜度 | 清单摘要 `revision` 变了则旧 revision 的在途调用被拒(与 surface-protocol 的 catalogRevision 同一纪律) |
+
+## 六、Windows 侧欠账(已知,未做完)
+
+补齐能力面之外,以下是**尚未处理**的平台差异,排期前别当它们已经好了:
+
+- `chmod 0600` 在 Windows 上是静默 no-op。凭据文件目前只靠 `%APPDATA%` 的按用户隔离,
+  需要改用 ACL(`icacls`)或 DPAPI。
+- `SystemCommandExecutionPolicy` 的危险命令表是纯 POSIX 词表:`rm -rf` 在列,
+  `del /f /s /q`、`rmdir /s`、`format`、`diskpart`、`Remove-Item -Recurse -Force`、`runas`
+  全部漏判。只读命令白名单同理(`cat/ls/grep/...` 在 `cmd.exe` 下几乎不命中)。
+- computer-use 权限模型是 macOS 形状(辅助功能 / 屏幕录制)。Windows 需要的是「是否在交互式
+  会话」——**节点必须以登录时启动的方式部署(Task Scheduler at-logon / 启动项),不能装成
+  Windows 服务**,否则 session 0 里的 helper 根本看不到桌面,截图与输入全部失效。
+- `serve-host` 目前不暴露 browser 能力(`tool-gateway` 显式排除)。GlobalSign 的 Edge IE 模式
+  页面即便接了 browser 也够不着 CDP,那部分要留给截图 + 点击,或后续的 Windows UI Automation
+  能力模块。
+
+## 七、当前交付状态（2026-08-06）
+
+**已落地**
+
+| 位置 | 内容 |
+| --- | --- |
+| `kernel/contracts/abi/module.ts` | isolation 轴补 `remote`；`KernelModuleIsolationValues` 作为校验单源 |
+| `kernel/contracts/protocol/remote-node.ts` | 全部 wire 契约（22 个 schema，已进快照基线：29 → 51） |
+| `kernel/runtime/host/dependency-resolver.ts` | descriptor 校验改读单源（原先硬编码数组会让 `remote` 类型合法但校验被拒） |
+| `packages/remote-host`（新包） | `./node` 服务端 + `./client` 客户端与 isolation 适配器 + 共享编解码/密钥/清单摘要 |
+| `packages/serve-host` | 节点监听面、能力派发器、清单来源、配置开关与控制页配对入口 |
+| `packages/system` | Windows 危险命令与只读命令词表 |
+| `apps/desktop/src/main/remote` + `storage/remote` | 连接生命周期、工具投影 provider、safeStorage 凭据、装配接线 |
+
+**没做完，别当它已经好了**
+
+- **Desktop 侧没有设置页 UI**：远程主机登记表目前只读 `remote-hosts.json`（`storagePathService.getRemoteHostConfigPath()`），配对码要靠 `RemoteHostService.pair()` 触发，还没有界面入口。这是下一批的第一件事。
+- **`isolation: 'remote'` 适配器在 Desktop 侧未接线**：`registerModule` 必须在开机前调用，而清单要连上才知道。Desktop 走的是 ToolProvider 那条路；适配器目前只对开机期就知道能力面的部署（`velaros serve` 自身消费远程节点）可用。接 Desktop 需要先做清单缓存。
+- **`progress` 帧没有生产者**：`RemoteNodeCapabilityInvoker` 端口没有进度通道，协议里的 `progress` 目前无人发送。长任务先用 system 包已有的后台任务三件套（`run` + `listTasks` + `terminateTask`）。
+- **清单热切换要重投影**：`createKernelCallableCapability` 建的是闭表，`manifest_changed` 只发事件，重注册由装配层负责。
+- **`packages/project/src/command-execution-policy.ts` 有和 system 包一模一样的 POSIX-only 缺口**，本批没动。
+- **`packages/remote-host` 不在 eslint 覆盖范围**（`eslint.config.mjs` 没有对应域 glob），目前只有 tsc + arch-guard 把门。
+- **`sidecar` 隔离值仍在**（§15.2 已判其退役），清退是独立一批。
+
+## 八、相关
+
+- [kernel-contract.md](./kernel-contract.md) §15 进程拓扑判决 / §4 ApprovalPort / Ring 0 第 9 项
+- [web-agent-bridge.md](./web-agent-bridge.md) — 另一条方向(瘦客户端 → 宿主),别和本文混淆

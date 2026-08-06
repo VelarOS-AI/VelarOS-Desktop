@@ -165,6 +165,7 @@
 | --- | --- |
 | [modules/infrastructure-browser.md](./modules/infrastructure-browser.md) | 动浏览器运行时、engine 或工具时 |
 | [web-agent-bridge.md](./web-agent-bridge.md) | 接入官网模型 / 外部 web agent 桥时（provider-owned 单一形态） |
+| [remote-capability-node.md](./remote-capability-node.md) | 要让本机 Agent 去操作另一台机器时（跨机能力节点：isolation 轴 / 配对认证 / Windows 欠账） |
 
 ### 5.3 模型与外部接入
 

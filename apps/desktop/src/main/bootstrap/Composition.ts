@@ -87,6 +87,7 @@ import { assembleModPermissions } from './composition/modPermissions'
 import { assemblePet } from './composition/pet'
 import { assembleScheduler } from './composition/scheduler'
 import { assembleModMarkets, assembleSkillCatalog } from './composition/skills'
+import { assembleRemoteHosts } from './composition/remoteHosts'
 import { assembleTools } from './composition/tools'
 import type {
   KnowledgeRuntime,
@@ -156,6 +157,9 @@ class MainComposition {
 
     // Phase 3：工具注册表与内置工具引导器（执行 runtime / web 会话工具 / ToolService 共用同一份）。
     const { toolRegistry, toolBootstrap } = assembleTools(this.modelRuntime.providerScriptRegistry)
+    // 远程能力节点：登记表里启用的主机在后台连接，连上后工具面自行进注册表（不阻塞启动）。
+    const { remoteHostService, startRemoteHosts } = assembleRemoteHosts(toolRegistry)
+    startRemoteHosts()
 
     // Phase 4：领域 runtime 工厂按领域拆分，便于阅读每个子系统的存储和领域服务组合。
     const projectMemoryLifecycle = new ProjectMemoryLifecycle(codeIntelligenceService)
@@ -566,7 +570,11 @@ class MainComposition {
         agentModelResolver: executionRuntime.agentModelResolver,
         contextHelper: executionRuntime.contextHelper,
         gameTurnContext: executionRuntime.gameTurnContext,
-        dispose: executionRuntime.dispose,
+        dispose: () => {
+          // 先摘远程连接再拆执行 runtime：反过来会让在途远程调用落到已拆掉的上下文上。
+          remoteHostService.dispose()
+          return executionRuntime.dispose()
+        },
       },
     }
   }
