@@ -8,6 +8,11 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
 import { ExternalAgentBridgeService } from '../../apps/desktop/src/main/external-agent/ExternalAgentBridgeService.ts'
+import { normalizeWebWireToolCallEnvelope } from '../../apps/desktop/src/main/external-agent/WebConversationProtocol.ts'
+import {
+  observeInboundToolCall,
+  resetWireParityObservations,
+} from '../../apps/desktop/src/main/external-agent/WireContractObserver.ts'
 import { WebConversationToolService } from '../../apps/desktop/src/main/external-agent/WebConversationToolService.ts'
 
 let assertions = 0
@@ -191,12 +196,48 @@ await (async () => {
   console.log('  ok - ⑩ 停用态下 IPC 面仍可应答（拒绝是应答，不是通道消失）')
 })()
 
+step('⑫ wire 观察器只观察不拒绝，且不回传任何载荷值', () => {
+  resetWireParityObservations()
+  // 明显不合法的载荷：观察器必须照常返回报告，绝不抛。
+  const bad = observeInboundToolCall({ toolName: 42, input: 'not-an-object' })
+  assert.equal(bad.ok, false, '不合法载荷应被识别出来')
+  assert.ok(bad.issues.length > 0)
+
+  // 报告里只许有 path 与 code。任何来自载荷的值泄进日志都是事故——工具入参是用户真实内容。
+  const payloadValues = ['42', 'not-an-object', 'secret-token']
+  const serialized = JSON.stringify(bad)
+  for (const issue of bad.issues) {
+    assert.deepEqual(
+      Object.keys(issue).sort(),
+      ['code', 'path'],
+      '问题项只许有 path 与 code'
+    )
+  }
+  for (const value of payloadValues)
+    assert.ok(!serialized.includes(value), `报告不得包含载荷值：${value}`)
+
+  // 放行判决**不受观察器影响**：合法载荷照常通过，不合法载荷仍由手写校验拒绝。
+  const accepted = normalizeWebWireToolCallEnvelope({
+    contractId: 'c',
+    catalogRevision: 'r',
+    toolCallId: 'call',
+    toolName: 'project:read',
+    input: { path: 'a.ts' },
+  })
+  assert.equal(accepted.toolName, 'project:read', '合法载荷必须照常放行')
+  assert.throws(
+    () => normalizeWebWireToolCallEnvelope({ contractId: 'c' }),
+    '不合法载荷仍由手写校验拒绝，与观察器无关'
+  )
+})
+
 step('⑪ 领域层不再 import Desktop 的 tools/ 与主进程模块', () => {
   // 抽包前的最后一道自查：`external-agent/` 里除工作区空间语义（`@shared/capabilities`）之外，
   // 不该再有指向 Desktop 主进程的 import。工具描述压缩、执行门面、上下文类型现在全部来自
   // Platform，`WebConversationToolService` 也已按 TContext 泛化。
   const domainFiles = [
     'ExternalAgentBridgeService.ts',
+    'WireContractObserver.ts',
     'WebConversationToolService.ts',
     'WebConversationSessionPort.ts',
     'WebConversationProtocol.ts',
