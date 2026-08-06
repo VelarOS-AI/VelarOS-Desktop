@@ -1,84 +1,54 @@
-import { isPresent, Log, toNullable } from '@velaros-ai/core'
-import { app, dialog } from 'electron'
+import { Log, toNullable } from '@velaros-ai/core'
+import { dialog } from 'electron'
 
-import type { CloudAccountService } from '../../account/CloudAccountService'
-import type { ConfigService } from '../../config/Service'
 import { ExternalAgentBridgeService } from '../../external-agent/ExternalAgentBridgeService'
+import type {
+  BridgeHostIdentityPort,
+  ProviderWorkspacePort,
+} from '../../external-agent/ExternalAgentHostPorts'
 import {
   bindProviderWorkspaceTarget,
   createProviderProjectWorkspaceTarget,
   resolveProviderWorkspaceTargets,
 } from '../../external-agent/ProviderWorkspaceCatalog'
+import type { WebConversationSessionPort } from '../../external-agent/WebConversationSessionPort'
 import { WebConversationToolService } from '../../external-agent/WebConversationToolService'
 import { ExternalAgentBridgeCredentialStore } from '../../storage/external-agent/ExternalAgentBridgeCredentialStore'
-import { webAgentBridgeArtifactStore } from '../../storage/resources/WebAgentBridgeArtifactStore'
 import type { ToolRegistry } from '../../tools/ToolRegistry'
-import { InstalledDesktopUpdateChannel } from '../../updates/InstalledUpdateChannel'
-import { resolveApplicationEdition } from '../ApplicationIdentity'
-import type {
-  ExecutionRuntime,
-  KnowledgeRuntime,
-  ResolvedMemoryRuntime,
-  SystemRuntime,
-  WorkspaceRuntime,
-} from '../RuntimeTypes'
-
-import { createWebConversationSessionPort } from './webConversationSession'
 
 /**
  * 外部网页模型 loopback 桥：web 会话工具目录/执行 + 扩展安装桥。
  *
+ * **装配面不再点名任何宿主运行时**——三个端口就是这座桥对 Desktop 的全部要求（会话执行面 /
+ * 工作区目标 / 身份可用性），加上一个结构化工具注册表。原先这里是 9 个运行时，其中五个一个
+ * 动词都没有，只是 `buildToolContext` 的入参借道透传。
+ *
+ * 唯一剩下的 Electron 直用是目录选择器：它是宿主 UI 能力，没有别处可去。
+ *
  * `webConversationToolService` 由桥服务内部消费（目录解析/工具执行/会话清理），不进 bundle。
  */
 export function assembleExternalAgent(deps: {
-  executionRuntime: ExecutionRuntime
+  sessionPort: WebConversationSessionPort
+  workspacePort: ProviderWorkspacePort
+  identityPort: BridgeHostIdentityPort
   toolRegistry: ToolRegistry
-  configService: ConfigService
-  memoryRuntime: ResolvedMemoryRuntime
-  knowledgeRuntime: KnowledgeRuntime
-  systemRuntime: SystemRuntime
-  workspaceRuntime: WorkspaceRuntime
-  cloudAccountService: CloudAccountService
-  getWebAgentBridgeAccess: () => boolean
 }) {
-  const {
-    executionRuntime,
-    toolRegistry,
-    configService,
-    memoryRuntime,
-    knowledgeRuntime,
-    systemRuntime,
-    workspaceRuntime,
-    cloudAccountService,
-    getWebAgentBridgeAccess,
-  } = deps
+  const { sessionPort, workspacePort, identityPort, toolRegistry } = deps
   const webConversationToolService = new WebConversationToolService({
-    sessionPort: createWebConversationSessionPort({
-      executionRuntime,
-      toolRegistry,
-      configService,
-      memoryRuntime,
-      knowledgeRuntime,
-      systemRuntime,
-      workspaceRuntime,
-    }),
+    sessionPort,
     toolRegistry,
   })
   const externalAgentBridgeService = new ExternalAgentBridgeService({
-    isAvailable: () =>
-      getWebAgentBridgeAccess() && isPresent(webAgentBridgeArtifactStore.resolve()),
-    authorizeAccess: async () => {
-      await cloudAccountService.authorizeWebAgentBridge()
-    },
-    resolveExtensionRoot: () => toNullable(webAgentBridgeArtifactStore.resolve()?.extensionRoot),
+    isAvailable: () => identityPort.isAvailable(),
+    authorizeAccess: () => identityPort.authorizeAccess(),
+    resolveExtensionRoot: () => identityPort.resolveExtensionRoot(),
     credentialStore: new ExternalAgentBridgeCredentialStore(),
-    appVersion: app.getVersion(),
-    appEdition: resolveApplicationEdition(app.isPackaged, InstalledDesktopUpdateChannel),
+    appVersion: identityPort.appVersion,
+    appEdition: identityPort.appEdition,
     resolveWebConversationToolCatalog: async ({ sessionId, workspaceSpace, readOnly }) =>
       webConversationToolService.resolveCatalog(sessionId, workspaceSpace, readOnly),
     executeWebConversationTool: (input) => webConversationToolService.execute(input),
-    resolveProviderWorkspaceTargets: () =>
-      resolveProviderWorkspaceTargets(workspaceRuntime.workspaceRootService),
+    resolveProviderWorkspaceTargets: () => resolveProviderWorkspaceTargets(workspacePort),
     pickProviderProjectWorkspace: async () => {
       const result = await dialog.showOpenDialog({
         title: '选择项目工作区',
@@ -88,10 +58,10 @@ export function assembleExternalAgent(deps: {
       return rootPath ? createProviderProjectWorkspaceTarget(rootPath) : null
     },
     bindProviderWorkspaceTarget: ({ sessionId, target }) =>
-      bindProviderWorkspaceTarget(workspaceRuntime.workspaceRootService, sessionId, target),
+      bindProviderWorkspaceTarget(workspacePort, sessionId, target),
     disposeWebConversationToolSession: (sessionId) => {
       webConversationToolService.disposeSession(sessionId)
-      void workspaceRuntime.workspaceRootService.deleteSession(sessionId).catch((error) => {
+      void workspacePort.release(sessionId).catch((error) => {
         Log.tag('ExternalAgentBridge').debug('清理官网 Kernel 工作区失败', {
           error,
           sessionId,

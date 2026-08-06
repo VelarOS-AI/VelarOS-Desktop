@@ -6,7 +6,10 @@ import type { WebConversationWorkspaceSpace } from '@velaros/ipc'
 import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
-import type { WorkspaceRootService } from '../workspace/domain'
+import type {
+  ProviderWorkspaceActivation,
+  ProviderWorkspacePort,
+} from './ExternalAgentHostPorts'
 
 export interface ProviderWorkspaceTarget {
   /** 只在 Main 内使用；发送给扩展前会再次做设备作用域哈希。 */
@@ -53,7 +56,7 @@ function normalizeBrowserTarget(
  * 相同项目根或站点会去重；System 始终存在。
  */
 export function resolveProviderWorkspaceTargets(
-  workspaceRootService: WorkspaceRootService
+  workspace: ProviderWorkspacePort
 ): ProviderWorkspaceTarget[] {
   const targets: ProviderWorkspaceTarget[] = [
     {
@@ -67,10 +70,13 @@ export function resolveProviderWorkspaceTargets(
   ]
   const knownKeys = new Set(targets.map((target) => target.key))
 
-  for (const sessionId of workspaceRootService.listSessionIds()) {
-    if (sessionId.startsWith('web-kernel:') || sessionId.startsWith('web-subagent:')) continue
+  for (const session of workspace.listSessions()) {
+    if (
+      session.sessionId.startsWith('web-kernel:')
+      || session.sessionId.startsWith('web-subagent:')
+    ) continue
 
-    const rootPath = workspaceRootService.getKnownActiveProjectRootPath(sessionId)
+    const rootPath = session.activeProjectRootPath
     if (rootPath) {
       const target = createProviderProjectWorkspaceTarget(rootPath)
       if (!knownKeys.has(target.key)) {
@@ -79,8 +85,9 @@ export function resolveProviderWorkspaceTargets(
       }
     }
 
-    const browserContext = workspaceRootService.getBrowserSiteContext(sessionId)
-    const browserTarget = browserContext ? normalizeBrowserTarget(browserContext.url) : null
+    const browserTarget = session.browserSiteUrl
+      ? normalizeBrowserTarget(session.browserSiteUrl)
+      : null
     if (browserTarget && !knownKeys.has(browserTarget.key)) {
       knownKeys.add(browserTarget.key)
       targets.push({
@@ -97,25 +104,29 @@ export function resolveProviderWorkspaceTargets(
   return targets
 }
 
+/**
+ * 目标 → 落地方式。
+ *
+ * 空间可组装（宪章 §2）：按目标空间的绑定语义（root|site）派生，读 descriptor.binding，
+ * 不按枚举硬分派。这一步是领域判断，所以留在这里而不是交给宿主。
+ */
+function resolveProviderWorkspaceActivation(
+  target: ProviderWorkspaceTarget
+): ProviderWorkspaceActivation {
+  const targetBinding = getSpaceDescriptor(target.space).binding
+  if (targetBinding === 'root' && target.rootPath)
+    return { kind: 'project', rootPath: target.rootPath }
+  if (targetBinding === 'site' && target.browserSiteUrl)
+    return { kind: 'browser-site', url: target.browserSiteUrl }
+  return { kind: 'system' }
+}
+
 export async function bindProviderWorkspaceTarget(
-  workspaceRootService: WorkspaceRootService,
+  workspace: ProviderWorkspacePort,
   sessionId: string,
   target: ProviderWorkspaceTarget
 ): Promise<void> {
   // provider-owned session 没有需要保留的 Desktop 对话状态；重绑前清掉旧授权根和站点。
-  await workspaceRootService
-    .deleteSession(sessionId)
-    .catch(() => undefined /* arch-guard:silent-catch-ok 重绑前清旧授权根是尽力而为，缺失时忽略 */)
-  // 空间可组装（宪章 §2）：按目标空间的绑定语义（root|site）落地，读 descriptor.binding，
-  // 不再按枚举硬分派。逐字节等价于按 space 判等。
-  const targetBinding = getSpaceDescriptor(target.space).binding
-  if (targetBinding === 'root' && target.rootPath) {
-    workspaceRootService.addRoot(sessionId, target.rootPath, { activate: true })
-    return
-  }
-  if (targetBinding === 'site' && target.browserSiteUrl) {
-    workspaceRootService.enterBrowserSiteContext(sessionId, target.browserSiteUrl)
-    return
-  }
-  workspaceRootService.setSystemWorkspaceActive(sessionId)
+  await workspace.release(sessionId)
+  workspace.activate(sessionId, resolveProviderWorkspaceActivation(target))
 }

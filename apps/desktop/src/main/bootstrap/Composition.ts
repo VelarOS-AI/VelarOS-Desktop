@@ -82,6 +82,10 @@ import { assembleChat } from './composition/chat'
 import { assembleChatStores } from './composition/chatStores'
 import { assembleConfigFoundation } from './composition/config'
 import { assembleExternalAgent } from './composition/externalAgent'
+import {
+  createBridgeHostIdentityPort,
+  createProviderWorkspacePort,
+} from './composition/externalAgentPorts'
 import { assembleFlaggedTask } from './composition/flaggedTask'
 import { assembleHooks } from './composition/hooks'
 import { assembleMemoryAdapter } from './composition/memory'
@@ -91,6 +95,7 @@ import { assembleRemoteHosts } from './composition/remoteHosts'
 import { assembleScheduler } from './composition/scheduler'
 import { assembleModMarkets, assembleSkillCatalog } from './composition/skills'
 import { assembleTools } from './composition/tools'
+import { createWebConversationSessionPort } from './composition/webConversationSession'
 import type {
   KnowledgeRuntime,
   MemoryRuntime,
@@ -359,16 +364,23 @@ class MainComposition {
     )
 
     // Phase 7：外部网页模型 loopback 桥（web 会话工具目录/执行 + 扩展安装桥）。
+    // 运行时在这一层收束成三个端口；桥的装配面不认识任何 Desktop 运行时。
     const { externalAgentBridgeService } = assembleExternalAgent({
-      executionRuntime,
+      sessionPort: createWebConversationSessionPort({
+        executionRuntime,
+        toolRegistry,
+        configService,
+        memoryRuntime: resolvedMemoryRuntime,
+        knowledgeRuntime,
+        systemRuntime,
+        workspaceRuntime,
+      }),
+      workspacePort: createProviderWorkspacePort(workspaceRuntime),
+      identityPort: createBridgeHostIdentityPort({
+        cloudAccountService: account.cloudAccountService,
+        getWebAgentBridgeAccess: account.getWebAgentBridgeAccess,
+      }),
       toolRegistry,
-      configService,
-      memoryRuntime: resolvedMemoryRuntime,
-      knowledgeRuntime,
-      systemRuntime,
-      workspaceRuntime,
-      cloudAccountService: account.cloudAccountService,
-      getWebAgentBridgeAccess: account.getWebAgentBridgeAccess,
     })
 
     // Phase 8：定时任务调度（回填 scheduling 能力到执行 contextHelper）。
