@@ -238,8 +238,38 @@ v1 刻意不自建 TLS/PKI:局域网自签证书的分发与 pinning 是长期�
   system / workspace / cloudAccount / 网页桥准入谓词。
 
 **真正的阻塞不是"搬文件"，是那 9 个依赖。** 一个需要 9 个宿主运行时的 mod 不叫可插拔，只叫
-"写在别处的 Desktop 代码"。所以顺序必须是：① 先把这 9 个依赖收敛成窄端口（一个 mod 该要的是
-`ToolSink` / `ApprovalPort` / `SessionPort` 这种粒度，不是整个 `ExecutionRuntime`）；② 再把领域
-判断搬进包；③ 最后才是 manifest 与启停。跳过①直接搬，只会把耦合从 import 换成构造参数。
+"写在别处的 Desktop 代码"。所以顺序必须是：① 先把依赖收敛成窄端口；② 再把领域判断搬进包；
+③ 最后才是 manifest 与启停。跳过①直接搬，只会把耦合从 import 换成构造参数。
 
-与之相比 remote-host 能一批做完，是因为它本来就只依赖两个端口（凭据存储、工具面 sink）。
+### ① 已完成（2026-08-06）
+
+量完之后发现耦合比看上去轻：**九个依赖里有五个一个动词都没有**（`memoryRuntime` /
+`knowledgeRuntime` / `systemRuntime` / `workspaceDomainService` / `workspaceKernelRegistry` /
+`browserRuntime`），它们只是 `ToolContextBuilder.buildToolContext` 的入参，借道桥透传。
+真正的依赖是那一次调用，不是这个服务。
+
+- `WebConversationToolService` 的 12 个运行时成员收敛成 `WebConversationSessionPort`
+  （`fingerprint` / `build` + 一格宿主隐藏名），运行时落到 composition 侧的端口实现。
+- `ExternalAgentBridgeService`（1333 行）**本来就是端口形状**——构造面全是闭包，零 Electron
+  导入，零领域服务。它已经是可搬的。
+- 顺手修了两格「装了才有」被违背的地方：桥不可用时开机不再绑 `127.0.0.1:43137`；renderer 的
+  状态 hook 按插件可用性门控，桥缺席不再每次挂载抛未处理 rejection。
+- 新增 `check:external-agent` 探针（8 个断言）。**探针能跑本身就是解耦到位的证据**——以前起
+  这条链路要先起半个 Electron 主进程。
+
+剩下的：`ProviderWorkspaceCatalog` 还直接吃 `WorkspaceRootService`（7 个动词，可折成 4 个）；
+`cloudAccountService` + `getWebAgentBridgeAccess` + 版本/edition 可并成一个身份端口。
+
+### 还有一件更大的事：桥有两份实现
+
+`packages/serve-host/src/extension-bridge.ts`（853 行）是**同一个 External Agent Bridge v2 的
+第二份完整实现**——同协议、同配对、同 provider-owned surfaces，两边都 import 同一个
+`ExternalAgentBridgeProtocolVersion`（所以 wire 版本漂移不了，但实现会）。
+
+它只要 **3 个依赖**，其中一个是 `VelarHostToolGateway`。差别的根源只有一个：serve-host 把工具
+执行投影到 **Kernel capability ABI**（`toolName → {capabilityId, operation}` 一张表 +
+`session.call`），能力面归能力模块持有、路由归 Kernel；而 Desktop 投影到 `buildToolContext`，
+那个函数的入参表要八个具体领域服务。**九依赖问题的全部来源就是这一次调用。**
+
+所以终局大概率不是「把 Desktop 那份做成 mod」，而是**两份合一**：一份实现，两个宿主消费。
+在那之前别往任何一份里加新功能——加一次就要抄一次。
