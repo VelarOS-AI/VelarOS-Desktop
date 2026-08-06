@@ -174,4 +174,29 @@ await (async () => {
   console.log('  ok - ⑧ 可用性翻转后能拉起（空初始化不被缓存）')
 })()
 
+step('⑨ 桥的装配面不点名任何 Desktop 运行时', () => {
+  const source = readFileSync(
+    'apps/desktop/src/main/bootstrap/composition/externalAgent.ts',
+    'utf8'
+  )
+  const signature = source.slice(
+    source.indexOf('export function assembleExternalAgent(deps: {'),
+    source.indexOf('const { sessionPort')
+  )
+  // 这九个是收敛前的入参。任何一个回到装配面，都意味着桥又被焊回 Desktop。
+  for (const banned of [
+    'ExecutionRuntime',
+    'ResolvedMemoryRuntime',
+    'KnowledgeRuntime',
+    'SystemRuntime',
+    'WorkspaceRuntime',
+    'ConfigService',
+    'CloudAccountService',
+  ])
+    assert.ok(
+      !signature.includes(banned),
+      `${banned} 不得回到桥的装配面——它属于某个端口的实现方`
+    )
+})
+
 console.log(`OK: externalAgentWiring 探针全绿，共 ${assertions} 个断言点。`)
