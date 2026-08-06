@@ -1,6 +1,8 @@
 import {
   type ToolContractExecutionBinding,
+  type ToolContractExecutionContext,
   ToolContractExecutionFacade,
+  type ToolContractExecutionRegistry,
 } from '@velaros-ai/agent/node'
 import {
   type HostProjection,
@@ -10,6 +12,7 @@ import {
   type ToolCatalogEntry,
   ToolCatalogSnapshotSchema,
 } from '@velaros-ai/agent/protocol'
+import { compactStructuredToolDescription } from '@velaros-ai/agent/tool-contract'
 import { isArray, isPlainObject, isString, isTrue, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
@@ -20,10 +23,6 @@ import {
   type WebWireToolCatalogSnapshot,
   type WebWireToolResultEnvelope,
 } from '@velaros/ipc'
-
-import { compactStructuredToolDescription } from '../tools/ToolDescription'
-import type { ToolRegistry } from '../tools/ToolRegistry'
-import type { ToolContext } from '../tools/ToolTypes'
 
 import type { WebConversationSessionPort } from './WebConversationSessionPort'
 
@@ -54,17 +53,23 @@ const WebDispatchAgentInputNames = new Set([
   'attachments',
 ])
 
-interface WebConversationToolRuntime {
+interface WebConversationToolRuntime<TContext extends ToolContractExecutionContext> {
   configFingerprint: string
   workspaceSpace: WebConversationBinding['workspaceSpace']
   abortController: AbortController
-  binding: ToolContractExecutionBinding<ToolContext>
+  binding: ToolContractExecutionBinding<TContext>
 }
 
-interface WebConversationToolServiceOptions {
+interface WebConversationToolServiceOptions<TContext extends ToolContractExecutionContext> {
   /** 宿主端口：造会话绑定 + 算配置指纹。原先这里是 12 个 Desktop 运行时成员。 */
-  sessionPort: WebConversationSessionPort
-  toolRegistry: ToolRegistry
+  sessionPort: WebConversationSessionPort<TContext>
+  /**
+   * 结构化工具注册表。
+   *
+   * 用 Platform 的结构接口而不是 Desktop 的 `ToolRegistry` 类：这是本服务里最后一处宿主类型，
+   * 收掉之后领域层对 Desktop 的类型依赖归零——把桥抽进包时不必再改一行。
+   */
+  toolRegistry: ToolContractExecutionRegistry<TContext> & { readonly names: string[] }
 }
 
 interface ExecuteWebConversationToolOptions {
@@ -136,11 +141,13 @@ function leaseDenialMessage(reason: LeaseDenialReason, toolName: string): string
  * host 的每会话 ToolContext（宿主装配）与把 kernel-protocol 形状映射回已部署插件的 wire
  * 形状，执行本体一律走门面，不再手搓 ToolExecutor 或自算目录修订。
  */
-export class WebConversationToolService {
-  private readonly runtimes = new Map<string, WebConversationToolRuntime>()
-  private readonly facade: ToolContractExecutionFacade<ToolContext>
+export class WebConversationToolService<
+  TContext extends ToolContractExecutionContext = ToolContractExecutionContext,
+> {
+  private readonly runtimes = new Map<string, WebConversationToolRuntime<TContext>>()
+  private readonly facade: ToolContractExecutionFacade<TContext>
 
-  constructor(private readonly options: WebConversationToolServiceOptions) {
+  constructor(private readonly options: WebConversationToolServiceOptions<TContext>) {
     this.facade = new ToolContractExecutionFacade(options.toolRegistry)
   }
 
@@ -182,7 +189,7 @@ export class WebConversationToolService {
   private resolveRuntime(
     sessionId: string,
     workspaceSpace: WebConversationBinding['workspaceSpace']
-  ): WebConversationToolRuntime {
+  ): WebConversationToolRuntime<TContext> {
     const normalizedSessionId = sessionId.trim()
     if (!normalizedSessionId) throw new AppError('VALIDATION', '网页会话缺少 sessionId。')
     const configFingerprint = this.options.sessionPort.fingerprint(workspaceSpace)
@@ -204,7 +211,7 @@ export class WebConversationToolService {
       includeCategories: null,
       excludeToolNames: hiddenToolNames,
     }
-    const binding: ToolContractExecutionBinding<ToolContext> = {
+    const binding: ToolContractExecutionBinding<TContext> = {
       toolContext: session.toolContext,
       allowedToolNames: [...session.allowedToolNames],
       hostProjection,

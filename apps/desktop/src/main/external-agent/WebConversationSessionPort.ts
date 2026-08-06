@@ -1,6 +1,6 @@
-import type { WebConversationBinding } from '@velaros/ipc'
+import type { ToolContractExecutionContext } from '@velaros-ai/agent/node'
 
-import type { ToolContext } from '../tools/ToolContextTypes'
+import type { WebConversationBinding } from '@velaros/ipc'
 
 /**
  * 一条网页会话的宿主侧执行绑定。
@@ -8,8 +8,10 @@ import type { ToolContext } from '../tools/ToolContextTypes'
  * `runInSessionScope` 是必需的而不是锦上添花：网页会话的工作区根按 sessionId 隔离，工具执行
  * 必须跑在那个作用域里，否则两个官网标签页会互相看见对方的项目根。
  */
-export interface WebConversationSessionBinding {
-  readonly toolContext: ToolContext
+export interface WebConversationSessionBinding<
+  TContext extends ToolContractExecutionContext = ToolContractExecutionContext,
+> {
+  readonly toolContext: TContext
   readonly allowedToolNames: readonly string[]
   readonly abortController: AbortController
   readonly runInSessionScope: <T>(run: () => Promise<T>) => Promise<T>
@@ -27,7 +29,9 @@ export interface WebConversationSessionBinding {
  * 收敛成两个动词之后，网页桥的领域部分（wire 形状映射、per-host 目录投影、租约语义）就只依赖
  * 这个端口 + 一个结构化工具注册表，换宿主实现这两格即可原样接走。
  */
-export interface WebConversationSessionPort {
+export interface WebConversationSessionPort<
+  TContext extends ToolContractExecutionContext = ToolContractExecutionContext,
+> {
   /**
    * 宿主追加的隐藏工具名。
    *
@@ -50,5 +54,5 @@ export interface WebConversationSessionPort {
     readonly sessionId: string
     readonly workspaceSpace: WebConversationBinding['workspaceSpace']
     readonly hiddenToolNames: readonly string[]
-  }): WebConversationSessionBinding
+  }): WebConversationSessionBinding<TContext>
 }
