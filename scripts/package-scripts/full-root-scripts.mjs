@@ -50,7 +50,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   [
     // 平台 schema、协议快照与 UI 契约门由 VelarOS-Platform 各 owner 包自持。
     'check',
-    'node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:script-contract && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:agent-lab && node scripts/package-scripts/run.mjs check:renderer-agent && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:agent-mods && node scripts/package-scripts/run.mjs check:kernel-assembly && node scripts/package-scripts/run.mjs check:mod-installer && node scripts/package-scripts/run.mjs check:settings-registry && node scripts/package-scripts/run.mjs check:web-conversation && node scripts/package-scripts/run.mjs check:tool-identities && node scripts/package-scripts/run.mjs check:tool-budget && node scripts/package-scripts/run.mjs check:shell-contributions && node scripts/package-scripts/run.mjs check:shell-renderers && node scripts/package-scripts/run.mjs check:shell-slots-broker && node scripts/package-scripts/run.mjs check:hook-deps && node scripts/package-scripts/run.mjs check:dead-exports && bun run lint && bun run typecheck',
+    'node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:script-contract && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:agent-lab && node scripts/package-scripts/run.mjs check:renderer-agent && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:agent-mods && node scripts/package-scripts/run.mjs check:kernel-assembly && node scripts/package-scripts/run.mjs check:mod-installer && node scripts/package-scripts/run.mjs check:settings-registry && node scripts/package-scripts/run.mjs check:external-agent && node scripts/package-scripts/run.mjs check:tool-identities && node scripts/package-scripts/run.mjs check:tool-budget && node scripts/package-scripts/run.mjs check:shell-contributions && node scripts/package-scripts/run.mjs check:shell-renderers && node scripts/package-scripts/run.mjs check:shell-slots-broker && node scripts/package-scripts/run.mjs check:hook-deps && node scripts/package-scripts/run.mjs check:dead-exports && bun run lint && bun run typecheck',
   ],
   [
     // Project preflight 与 UI 组件目录门由 VelarOS-Platform 各 owner 包自持。
@@ -111,7 +111,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   // 构造级探针：设置页 mod 化四契约(注册表收集/声明物化/per-mod 分片存储/宽容解析)，零 Electron。
   ['check:settings-registry', 'bun scripts/checks/settingsRegistryWiring.mjs'],
   // 构造级探针：canonical 工具 identity / 自定义 Agent 配置 / main bundle。
-  ['check:web-conversation', 'bun scripts/checks/webConversationWiring.mjs'],
+  ['check:external-agent', 'bun scripts/checks/externalAgentWiring.mjs'],
   ['check:tool-identities', 'bun scripts/checks/toolIdentityWiring.mjs'],
   // 构造级探针：模型面工具描述软预算(1800)与 companion skill 指向（design-principles §8）。
   ['check:tool-budget', 'bun --conditions=source scripts/checks/toolDescriptionBudget.mjs'],

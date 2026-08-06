@@ -1206,12 +1206,8 @@
     "getImageAttachmentLimitViolation"
   ],
   "apps/desktop/src/renderer/src/utils/chat/chatContextUsage.utils.ts": [
-    "ChatContextUsageDisplayMetrics",
     "ChatContextUsageSnapshot",
-    "ChatContextUsageTone",
-    "ChatContextUsageZoneRow",
-    "buildZoneDisplayRows",
-    "formatChatContextUsagePercent"
+    "ChatContextUsageTone"
   ],
   "apps/desktop/src/renderer/src/utils/chat/chatConversationScroll.utils.ts": [
     "OlderMessageSentinelState"

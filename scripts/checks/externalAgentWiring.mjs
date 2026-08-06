@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// 用途：构造级探针——守住网页会话工具面的宿主端口边界与每会话绑定语义。
+// 用途：构造级探针——守住外部 agent 桥的宿主端口边界、每会话绑定语义与开机不绑端口。
 //
 // 这条链路以前探不动：`WebConversationToolService` 直接吃 12 个 Desktop 运行时，起它要先起半个
 // Electron 主进程。收敛成 `WebConversationSessionPort` 之后，一个假端口就能把行为钉住——
@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
+import { ExternalAgentBridgeService } from '../../apps/desktop/src/main/external-agent/ExternalAgentBridgeService.ts'
 import { WebConversationToolService } from '../../apps/desktop/src/main/external-agent/WebConversationToolService.ts'
 
 let assertions = 0
@@ -16,7 +17,7 @@ function step(name, run) {
   console.log(`  ok - ${name}`)
 }
 
-console.log('webConversationWiring: 网页会话工具面构造级探针')
+console.log('externalAgentWiring: 外部 agent 桥构造级探针')
 
 /** 记录调用的假端口：只回最小可用形状，不碰任何 Desktop 运行时。 */
 function createFakePort(overrides = {}) {
@@ -129,4 +130,48 @@ step('⑥ 构造面保持两格：宿主运行时不许回流进服务', () => {
     )
 })
 
-console.log(`OK: webConversationWiring 探针全绿，共 ${assertions} 个断言点。`)
+/** 只回最小可用形状的桥端口；不触任何 Desktop 运行时。 */
+function createBridge(isAvailable) {
+  return new ExternalAgentBridgeService({
+    isAvailable,
+    appVersion: '0.0.0',
+    appEdition: 'stable',
+    credentialStore: { load: async () => null, save: async () => {}, clear: async () => {} },
+    resolveWebConversationToolCatalog: async () => ({ tools: [], revision: 'r' }),
+    executeWebConversationTool: async () => ({}),
+    resolveProviderWorkspaceTargets: () => [],
+    pickProviderProjectWorkspace: async () => null,
+    bindProviderWorkspaceTarget: () => {},
+    disposeWebConversationToolSession: () => {},
+    disposeWebConversationTools: () => {},
+  })
+}
+
+await (async () => {
+  // 不可用时开机不绑端口：没装插件 / 账号没开通的用户不该凭空多一个本机监听。
+  const idle = createBridge(() => false)
+  await idle.initialize()
+  const idleStatus = await idle.getStatus('probe')
+  assert.equal(idleStatus.endpoint, null, '不可用时不得绑定端点')
+  assert.equal(idleStatus.phase, 'disabled')
+  await idle.dispose()
+  assertions += 1
+  console.log('  ok - ⑦ 不可用时开机不绑端口（装了才有，不是装了才用）')
+
+  // 可用性会翻转（装上插件 / 账号开通）：空初始化不许被缓存成永久关闭。
+  let available = false
+  const flipping = createBridge(() => available)
+  await flipping.initialize()
+  assert.equal((await flipping.getStatus('probe')).endpoint, null)
+  available = true
+  await flipping.initialize()
+  assert.ok(
+    (await flipping.getStatus('probe')).endpoint,
+    '可用性翻转后必须真的把服务器拉起来（空初始化不能被缓存）'
+  )
+  await flipping.dispose()
+  assertions += 1
+  console.log('  ok - ⑧ 可用性翻转后能拉起（空初始化不被缓存）')
+})()
+
+console.log(`OK: externalAgentWiring 探针全绿，共 ${assertions} 个断言点。`)
