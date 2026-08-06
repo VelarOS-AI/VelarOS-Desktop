@@ -255,6 +255,13 @@ export class ExternalAgentBridgeService {
 
   public async initialize(): Promise<void> {
     if (this.initialization) return this.initialization
+    // 不可用（插件没装 / 账号没开通）时**不绑端口**：否则每个用户开机后都凭空多一个
+    // 127.0.0.1 监听和一份加载进内存的设备凭据，而他从没打算用这个桥。
+    //
+    // 这次"空初始化"刻意不写进 `this.initialization`：可用性是会翻转的（装上插件、账号开通），
+    // 缓存了就再也拉不起来了。四个入口（status / pairing / resume / pair）都会先 initialize，
+    // 翻转之后下一次调用自然把服务器带起来。
+    if (this.options.isAvailable && !this.options.isAvailable()) return
     const operation = (async () => {
       await this.ensureServer()
       const credential = await this.options.credentialStore?.load()
