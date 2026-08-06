@@ -77,7 +77,27 @@ agent 侧配置一次即可:
 
 Desktop 因为有 Kernel,可以额外走能力级路线(多一道 Ring 0 权限闸);其余 agent 走 MCP。
 
-## 四、两侧形态
+## 四、交付形态:bundled mod,默认不启用
+
+宪章 §15 原则四(万物收敛为 mod 轴)与 §16.3(不默认常驻)。远程能力**不是 Desktop 的一部分**:
+
+- `defaultEnabled: false` —— 装了但默认关着,设置里一键启用,免重启。
+- 启用才建连接、才注册工具、设置分组才出现;停用即断连、整批摘除工具面,用户面零痕迹。
+- 领域代码全在 `@velaros-ai/remote-host/composition`,Desktop 只剩薄壳允许的三类(§16.2
+  薄壳可拆铁律②):**端口适配**(safeStorage 凭据、工具面 sink)、**注册行**(类别身份 +
+  bundled 清单一行)、**门控谓词**。换个宿主提供同样三类端口即可原样接走。
+
+配置住 mod 自己的设置分片(`ui.settings` 四型字段),不再有独立配置文件——停用后按 mod 体系
+孤儿保全,重新启用原样复活。
+
+> **顺带开的一格基建**:随包 mod 原先在 `AgentModPackStore` 三处硬写 `ui: null`,于是「装了才
+> 出现的设置页」对随包能力整体缺席——而随包恰恰是**唯一能贡献工具的档位**(磁盘包拿不到工具
+> 绑定,`PayloadRequiredAxes` 直接拒载)。现在 `ui` 节透传,后续随包 mod 都能声明设置分组。
+
+**第一版只支持一台远程主机**:设置轴的全部表达力就是 toggle / select / text / number 四型标量,
+可增删的主机列表编辑器要走 T3 侧栏,那是下一步。
+
+## 五、两侧形态
 
 ```
 Mac(完整宿主 / 脑)                      Windows(能力节点 / 手)
@@ -108,7 +128,7 @@ Mac(完整宿主 / 脑)                      Windows(能力节点 / 手)
 
 两条路都在主干的注册机上,没有第二条注入路(§15 原则二)。
 
-## 五、安全模型
+## 六、安全模型
 
 ### 认证:配对一次,之后签名
 
@@ -150,7 +170,7 @@ v1 刻意不自建 TLS/PKI:局域网自签证书的分发与 pinning 是长期�
 - 路径型 RPC(如 `mods.installFromDirectory` 收裸文件路径)**不过远程网关**;远程装 mod 是
   另一个需要签名验证的议题。
 
-## 六、可靠性
+## 七、可靠性
 
 跨机链路和本机 socket 不是一回事,以下每条都是必需项而非打磨:
 
@@ -165,7 +185,7 @@ v1 刻意不自建 TLS/PKI:局域网自签证书的分发与 pinning 是长期�
 | 队头阻塞 | 消息并发处理,只有能力执行进有界池;cancel 与 ping 永不排在长调用后面 |
 | 新鲜度 | 清单摘要 `revision` 变了则旧 revision 的在途调用被拒(与 surface-protocol 的 catalogRevision 同一纪律) |
 
-## 七、Windows 侧欠账(已知,未做完)
+## 八、Windows 侧欠账(已知,未做完)
 
 补齐能力面之外,以下是**尚未处理**的平台差异,排期前别当它们已经好了:
 
@@ -178,7 +198,7 @@ v1 刻意不自建 TLS/PKI:局域网自签证书的分发与 pinning 是长期�
   页面即便接了 browser 也够不着 CDP,那部分要留给截图 + 点击,或后续的 Windows UI Automation
   能力模块。
 
-## 八、当前交付状态（2026-08-06）
+## 九、当前交付状态（2026-08-06）
 
 **已落地**
 
@@ -191,18 +211,35 @@ v1 刻意不自建 TLS/PKI:局域网自签证书的分发与 pinning 是长期�
 | `packages/serve-host` | 节点监听面、能力派发器、清单来源、配置开关与控制页配对入口 |
 | `packages/system`、`packages/project` | 两份命令策略都补了 Windows 危险命令与只读命令词表 |
 | `packages/remote-host/src/mcp` + bin `velaros-remote-mcp` | agent 面 MCP 适配器（Codex / Claude Code 走这条） |
-| `apps/desktop/src/main/remote` + `storage/remote` | 连接生命周期、工具投影 provider、safeStorage 凭据、装配接线 |
+| `packages/remote-host/src/composition` | 领域服务 + bundled mod 定义（`defaultEnabled: false` + `ui.settings`） |
+| `apps/desktop`（薄壳） | safeStorage 凭据端口、工具面 sink、类别身份注册、启停门控 |
 
 **没做完，别当它已经好了**
 
-- **Desktop 侧没有设置页 UI**：远程主机登记表目前只读 `remote-hosts.json`（`storagePathService.getRemoteHostConfigPath()`），配对码要靠 `RemoteHostService.pair()` 触发，还没有界面入口。这是下一批的第一件事。
+- **只支持一台主机**：设置轴四型标量表达不了可增删列表；多台要 T3 侧栏渲染器。
+- **配对码走设置页文本框**：一次性、5 分钟过期，配对成功后连接改用密钥签名，但它会留在设置值里直到手动清空。真正需要藏的私钥从不经过这里（在 safeStorage）。
 - **`isolation: 'remote'` 适配器在 Desktop 侧未接线**：`registerModule` 必须在开机前调用，而清单要连上才知道。Desktop 走的是 ToolProvider 那条路；适配器目前只对开机期就知道能力面的部署（`velaros serve` 自身消费远程节点）可用。接 Desktop 需要先做清单缓存。
 - **`progress` 帧没有生产者**：`RemoteNodeCapabilityInvoker` 端口没有进度通道，协议里的 `progress` 目前无人发送。长任务先用 system 包已有的后台任务三件套（`run` + `listTasks` + `terminateTask`）。
 - **清单热切换要重投影**：`createKernelCallableCapability` 建的是闭表，`manifest_changed` 只发事件，重注册由装配层负责。
 - **`packages/remote-host` 不在 eslint 覆盖范围**（`eslint.config.mjs` 没有对应域 glob），目前只有 tsc + arch-guard 把门。
 - **`sidecar` 隔离值仍在**（§15.2 已判其退役），清退是独立一批。
 
-## 九、相关
+## 十、相关
 
 - [kernel-contract.md](./kernel-contract.md) §15 进程拓扑判决 / §4 ApprovalPort / Ring 0 第 9 项
 - [web-agent-bridge.md](./web-agent-bridge.md) — 另一条方向(瘦客户端 → 宿主),别和本文混淆
+
+## 十一、下一个解耦目标:浏览器扩展桥
+
+同一条判决（§15 原则四）也适用于扩展桥，但它**不是一批能搬完的**，先记清体量再排期：
+
+- 散在 Desktop 的 **22 个文件**（`grep -rl ExternalAgent apps/desktop/src`）。
+- `assembleExternalAgent` 吃 **9 个运行时依赖**：execution / tool / config / memory / knowledge /
+  system / workspace / cloudAccount / 网页桥准入谓词。
+
+**真正的阻塞不是"搬文件"，是那 9 个依赖。** 一个需要 9 个宿主运行时的 mod 不叫可插拔，只叫
+"写在别处的 Desktop 代码"。所以顺序必须是：① 先把这 9 个依赖收敛成窄端口（一个 mod 该要的是
+`ToolSink` / `ApprovalPort` / `SessionPort` 这种粒度，不是整个 `ExecutionRuntime`）；② 再把领域
+判断搬进包；③ 最后才是 manifest 与启停。跳过①直接搬，只会把耦合从 import 换成构造参数。
+
+与之相比 remote-host 能一批做完，是因为它本来就只依赖两个端口（凭据存储、工具面 sink）。
