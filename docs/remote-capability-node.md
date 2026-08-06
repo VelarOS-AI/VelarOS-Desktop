@@ -282,3 +282,23 @@ v1 刻意不自建 TLS/PKI:局域网自签证书的分发与 pinning 是长期�
 
 所以终局大概率不是「把 Desktop 那份做成 mod」，而是**两份合一**：一份实现，两个宿主消费。
 在那之前别往任何一份里加新功能——加一次就要抄一次。
+
+### 合并前已铺好的三格（2026-08-06）
+
+1. **wire 契约漂移已机械拦截**。同一套 provider-owned surface 契约有两份（Desktop 的
+   `@velaros/ipc` 是 TS interface，Platform 的 `@velaros-ai/surface-protocol` 是 zod
+   strictObject），逐字段核对相同但没有任何东西拦着它们分叉。现在
+   `external-agent/WireContractParity.ts` 用四条双向可赋值断言把它们钉死，任一侧改动即编译红。
+   *这个门验证过真的会咬*（故意造不匹配 → `true 不满足 never`）。
+2. **领域层对 Desktop 主进程 import 归零**。`WebConversationToolService` / `SessionPort` 已按
+   `TContext` 泛化，工具注册表换成 Platform 的结构接口，描述压缩直接引 Platform。只剩
+   `ProviderWorkspaceCatalog` 的空间语义（`@shared/capabilities`）——那是真正的 Desktop 知识，
+   要么随描述符表一起进包，要么再收一个端口，需要单独决定。
+3. **停用态的 IPC 行为已钉住**。原以为要给 `IpcDefinition` 加 `when` 谓词跳过注册——**那是错的**：
+   不注册会让 renderer 的 `invoke` 在 Electron 层 reject（不是 `result.ok === false`，是未处理
+   rejection）。仓库里 `agent-engine` 早就是正确形态：谓词传进 adapter，**拒绝也是应答**。桥这边
+   `getStatus` 报 disabled、`startPairing` 抛 AppError、`disconnect` 正常收束，本来就对，探针
+   第⑩条把它锁住。
+
+**没做**：切到 `surface-protocol` 作为单一 wire 源。那会给一条线上跑着的扩展链路加运行时校验
+（zod strictObject），是该做的事，但要单独做、单独验，不能夹带在重构里。
