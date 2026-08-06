@@ -160,6 +160,14 @@ interface DesktopBundledAgentModDefinition {
     readonly displayName: string
   }
   readonly bindings: AgentModBindings
+  /**
+   * 产品壳自己解析的 `ui` 节（设置分组 / dock / 侧栏…）。
+   *
+   * 随包 mod 原先在三处硬写 `ui: null`，于是「装了才出现的设置页」这条能力对随包能力整体
+   * 缺席——而随包恰恰是唯一能贡献工具的档位（磁盘包拿不到工具绑定）。开放它才让
+   * §16.3「启用才可见、停用净退场」对随包 mod 成立。可选：不声明就还是没有 UI。
+   */
+  readonly ui?: unknown
 }
 
 function readManifestIdentity(raw: unknown, packDirectory: string): DesktopAgentModPackManifest {
@@ -225,7 +233,7 @@ function createDesktopAgentModPackReader(
             isolation: 'in-process',
           },
           agent: bundled.manifest,
-          ui: null,
+          ui: bundled.ui ?? null,
         }
       const raw: unknown = JSON.parse(await readFile(join(packDirectory, manifestFileName), 'utf8'))
       // 宿主盖章就在这一跳：Loader 之后只认它读到的这份 manifest，自报的 trust 到此为止。
@@ -289,7 +297,7 @@ class DesktopAgentModPackStore {
         provides: [AgentModPackProvidesId],
         specifier: pack.specifier,
         trust: 'bundled-official',
-        ui: null,
+        ui: pack.ui ?? null,
       })
     }
 

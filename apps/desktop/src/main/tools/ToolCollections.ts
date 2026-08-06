@@ -86,6 +86,9 @@ const ToolCollectionsByCategory = {
   // Runtime tools arrive through the bundled-official game mod. Keep the category
   // catalog empty here so disabling the mod removes the executable registrations.
   game: {},
+  // 远程能力节点的工具在连上目标机器后才知道，由 remote-host mod 的运行时动态投影进来；
+  // 这里只登记类别身份，停用 mod 就整体消失。
+  'remote-host': {},
   memory: memoryTools,
   knowledge: knowledgeTools,
   office: officeTools,

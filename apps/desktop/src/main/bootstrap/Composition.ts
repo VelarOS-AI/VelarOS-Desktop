@@ -35,6 +35,8 @@ import { MemoryVectorBackendId } from '@velaros-ai/memory/vector'
 import { createModelKernelModule } from '@velaros-ai/model'
 import type { ModelRuntimeComposition } from '@velaros-ai/model/node'
 import { createProjectBundledModDefinition } from '@velaros-ai/project/composition'
+import { createRemoteHostBundledModDefinition } from '@velaros-ai/remote-host/composition/mod'
+import { RemoteHostModId } from '@velaros-ai/remote-host/contracts'
 import { createSystemBundledModDefinition } from '@velaros-ai/system/composition'
 import { app } from 'electron'
 
@@ -85,9 +87,9 @@ import { assembleHooks } from './composition/hooks'
 import { assembleMemoryAdapter } from './composition/memory'
 import { assembleModPermissions } from './composition/modPermissions'
 import { assemblePet } from './composition/pet'
+import { assembleRemoteHosts } from './composition/remoteHosts'
 import { assembleScheduler } from './composition/scheduler'
 import { assembleModMarkets, assembleSkillCatalog } from './composition/skills'
-import { assembleRemoteHosts } from './composition/remoteHosts'
 import { assembleTools } from './composition/tools'
 import type {
   KnowledgeRuntime,
@@ -157,9 +159,6 @@ class MainComposition {
 
     // Phase 3：工具注册表与内置工具引导器（执行 runtime / web 会话工具 / ToolService 共用同一份）。
     const { toolRegistry, toolBootstrap } = assembleTools(this.modelRuntime.providerScriptRegistry)
-    // 远程能力节点：登记表里启用的主机在后台连接，连上后工具面自行进注册表（不阻塞启动）。
-    const { remoteHostService, startRemoteHosts } = assembleRemoteHosts(toolRegistry)
-    startRemoteHosts()
 
     // Phase 4：领域 runtime 工厂按领域拆分，便于阅读每个子系统的存储和领域服务组合。
     const projectMemoryLifecycle = new ProjectMemoryLifecycle(codeIntelligenceService)
@@ -259,6 +258,7 @@ class MainComposition {
       createDevelopmentBundledModDefinition(),
       createBrowserBundledModDefinition(),
       createGameBundledModDefinition(),
+      createRemoteHostBundledModDefinition(),
     ]
     const agentModPackStore = new DesktopAgentModPackStore(
       undefined,
@@ -309,10 +309,24 @@ class MainComposition {
     // 这里只落 pack 贡献（投影与直连逐项等价，载荷对象同一性由 Loader 保证）。
     const modToolProvider = new ModToolProvider()
     const registeredModSegmentIds = new Set<string>()
+    // 远程能力节点：默认不启用的 bundled mod。领域代码全在 @velaros-ai/remote-host/composition，
+    // 这里只有端口适配与启停门控（§16.2 薄壳可拆铁律②）。
+    const { remoteHostService, startRemoteHosts, stopRemoteHosts } = assembleRemoteHosts({
+      toolRegistry,
+      isModEnabled: () => agentModRuntime.isModActive(RemoteHostModId),
+      readModSettings: () => agentModRuntime.readModSettings(RemoteHostModId),
+    })
+    let remoteHostsRunning = false
     agentModRuntime.bindSinks({
       surface: (surface) => {
         setAgentModToolCatalog(surface)
         toolRegistry.setAgentModSurface(surface)
+        // 启停跟着 mod 激活态走：启用才建连接，停用即整批摘除工具面（§16.3 停用净退场）。
+        const shouldRun = agentModRuntime.isModActive(RemoteHostModId)
+        if (shouldRun === remoteHostsRunning) return
+        remoteHostsRunning = shouldRun
+        if (shouldRun) startRemoteHosts()
+        else stopRemoteHosts()
       },
       tools: (records, surface) => {
         // 先落地（会筛掉缺绑定的条目并算出类别归属），再整体重注册 provider。

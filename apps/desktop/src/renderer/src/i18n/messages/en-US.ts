@@ -3720,6 +3720,7 @@ export const enUSMessages = {
       'system-processes': 'System processes',
       'system-desktop': 'Desktop integration',
       'computer-control': 'Computer control',
+      'remote-host': 'Remote host',
       scheduling: 'Scheduling',
       project: 'Project space',
       'project-files': 'Project files',
@@ -3764,6 +3765,7 @@ export const enUSMessages = {
       'system-desktop': 'Open paths or applications and invoke Desktop-only system integrations.',
       'computer-control':
         'Operate native UI when the user has enabled the required runtime and permissions.',
+      'remote-host': 'Run on a paired remote machine; never affects this computer.',
       scheduling: 'Create and manage scheduled Agent tasks.',
       project:
         'The aggregate Project space assembled from files, changes, execution, and development responsibilities.',
