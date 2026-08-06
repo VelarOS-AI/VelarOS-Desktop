@@ -101,6 +101,7 @@
     "@velaros-ai/memory": "^0.3.5",
     "@velaros-ai/model": "^0.4.6",
     "@velaros-ai/office": "^1.0.0",
+    "@velaros-ai/surface-protocol": "^0.1.0",
     "@velaros-ai/system": "^1.0.0",
     "@velaros-ai/ui": "^0.2.2",
     "@velaros-ai/remote-host": "^0.1.0",
