@@ -300,5 +300,18 @@ v1 刻意不自建 TLS/PKI:局域网自签证书的分发与 pinning 是长期�
    `getStatus` 报 disabled、`startPairing` 抛 AppError、`disconnect` 正常收束，本来就对，探针
    第⑩条把它锁住。
 
-**没做**：切到 `surface-protocol` 作为单一 wire 源。那会给一条线上跑着的扩展链路加运行时校验
-（zod strictObject），是该做的事，但要单独做、单独验，不能夹带在重构里。
+4. **入站 wire 已在观察中**。`WireContractObserver` 用 surface-protocol 的 schema 跑
+   `safeParse`，**只告警不拒绝**：放行仍归手写校验，观察器的判决不参与。两条硬约束——绝不记录
+   载荷值（工具入参是用户真实内容），同一形状同一组问题只报一次且上限 32 条。
+
+### 硬切的判据（下一步怎么决定）
+
+跑一到两周真实流量，看 `ExternalAgentWireParity` 这个 tag 有没有告警：
+
+- **零告警** → 直接把 `normalizeWebWireToolCallEnvelope` 换成 surface-protocol 的 schema 解析，
+  删掉观察器与 `WireContractParity`，两份 wire 合一。
+- **有告警** → 告警里的 `path` + `code` 直接指出哪个字段的历史宽容行为要保留。先改 schema
+  （或修扩展），再切。**不要改断言去迁就现状**。
+
+这一步之后才轮到搬代码：`ExternalAgentBridgeService` 本来就是端口形状、零 Electron 导入，
+领域层对 Desktop 主进程的 import 也已归零，搬运届时是机械动作。
