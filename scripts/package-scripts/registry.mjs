@@ -285,6 +285,12 @@ const ROOT_SCRIPT_METADATA = {
     summary:
       '构造级探针：校验设置页分区注册表（builtin 与 mod 同一机制）、mod ui.settings 声明物化、per-mod 配置分片与宽容解析。',
   },
+  'check:web-conversation': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary:
+      '构造级探针：校验网页会话工具面的宿主端口边界、每会话绑定复用与隐藏工具名合并。',
+  },
   'check:tool-identities': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
