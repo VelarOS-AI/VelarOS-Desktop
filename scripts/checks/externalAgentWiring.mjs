@@ -172,7 +172,47 @@ await (async () => {
   await flipping.dispose()
   assertions += 1
   console.log('  ok - ⑧ 可用性翻转后能拉起（空初始化不被缓存）')
+
+  // 桥缺席时 IPC 面必须给出**干净的应答**，而不是靠不注册通道。不注册会让 renderer 的
+  // invoke 在 Electron 层直接 reject（那不是 result.ok===false，是未处理 rejection）。
+  const off = createBridge(() => false)
+  const status = await off.getStatus('probe')
+  assert.equal(status.phase, 'disabled', 'status 必须可答且报 disabled')
+  assert.deepEqual(status.remoteSessions, [], '不可用时不得漏出会话')
+  assert.equal(status.binding, null)
+  await assert.rejects(
+    () => off.startPairing({ sessionId: 'probe' }),
+    '不可用时配对必须被拒（拒绝是应答，不是通道消失）'
+  )
+  const afterDisconnect = await off.disconnect({ sessionId: 'probe' })
+  assert.equal(afterDisconnect.phase, 'disabled', 'disconnect 在不可用时也要能正常收束')
+  await off.dispose()
+  assertions += 1
+  console.log('  ok - ⑩ 停用态下 IPC 面仍可应答（拒绝是应答，不是通道消失）')
 })()
+
+step('⑪ 领域层不再 import Desktop 的 tools/ 与主进程模块', () => {
+  // 抽包前的最后一道自查：`external-agent/` 里除工作区空间语义（`@shared/capabilities`）之外，
+  // 不该再有指向 Desktop 主进程的 import。工具描述压缩、执行门面、上下文类型现在全部来自
+  // Platform，`WebConversationToolService` 也已按 TContext 泛化。
+  const domainFiles = [
+    'ExternalAgentBridgeService.ts',
+    'WebConversationToolService.ts',
+    'WebConversationSessionPort.ts',
+    'WebConversationProtocol.ts',
+    'ExternalAgentHostPorts.ts',
+  ]
+  for (const file of domainFiles) {
+    const source = readFileSync(`apps/desktop/src/main/external-agent/${file}`, 'utf8')
+    for (const line of source.split('\n')) {
+      if (!line.startsWith('import')) continue
+      assert.ok(
+        !line.includes("from '../tools/") && !line.includes("from '../../"),
+        `${file} 不得 import Desktop 主进程模块：${line.trim()}`
+      )
+    }
+  }
+})
 
 step('⑨ 桥的装配面不点名任何 Desktop 运行时', () => {
   const source = readFileSync(
