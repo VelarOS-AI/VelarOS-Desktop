@@ -257,8 +257,17 @@ v1 刻意不自建 TLS/PKI:局域网自签证书的分发与 pinning 是长期�
 - 新增 `check:external-agent` 探针（8 个断言）。**探针能跑本身就是解耦到位的证据**——以前起
   这条链路要先起半个 Electron 主进程。
 
-剩下的：`ProviderWorkspaceCatalog` 还直接吃 `WorkspaceRootService`（7 个动词，可折成 4 个）；
-`cloudAccountService` + `getWebAgentBridgeAccess` + 版本/edition 可并成一个身份端口。
+**九个依赖已全部收敛完**：`assembleExternalAgent(deps)` 现在只要三格端口 + 一个结构化工具
+注册表，装配面不再出现任何 Desktop 运行时类型（探针第⑨条把这七个类型名列成禁词，回流即红）。
+
+| 端口 | 动词 | 收敛掉的 |
+| --- | --- | --- |
+| `WebConversationSessionPort` | `fingerprint` / `build` + `hostHiddenToolNames` | execution / config / memory×2 / knowledge / system / workspace×2 / browser / dispatchSubAgent |
+| `ProviderWorkspacePort` | `listSessions` / `release` / `activate` | `workspaceRootService` 的 7 个动词 |
+| `BridgeHostIdentityPort` | `isAvailable` / `authorizeAccess` / `resolveExtensionRoot` + 版本/edition | `cloudAccountService` / `getWebAgentBridgeAccess` / artifact store / updateChannel |
+
+唯一剩下的 Electron 直用是目录选择器（宿主 UI 能力，没有别处可去）。`IpcDefinition` 还没有
+`when` 谓词，适配器目前无条件注册——真要做到"停用即消失"，这一格得开。
 
 ### 还有一件更大的事：桥有两份实现
 
