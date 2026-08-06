@@ -12,7 +12,7 @@ import type { ToolProvider, ToolRegistration } from '../tools/Provider'
 import { isKnownToolCategoryId } from '../tools/ToolCollections'
 import type { VelaTool } from '../tools/ToolTypes'
 
-export interface RemoteHostToolEntry {
+interface RemoteHostToolEntry {
   readonly name: string
   readonly tool: VelaTool
   readonly categoryId: ToolCategoryId

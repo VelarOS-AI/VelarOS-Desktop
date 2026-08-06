@@ -26,7 +26,7 @@ const PersistedRemoteHostCredentialSchema = z.strictObject({
   }),
 })
 
-export interface RemoteHostCredentialStoreOptions {
+interface RemoteHostCredentialStoreOptions {
   secureStorage?: SecureStorageAdapter
   statePath?: string
 }

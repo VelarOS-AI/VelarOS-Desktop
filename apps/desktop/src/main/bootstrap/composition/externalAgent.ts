@@ -1,8 +1,5 @@
-import { ExecutionEventBus } from '@velaros-ai/agent'
-import { isPresent, Log, toNullable, toOptional } from '@velaros-ai/core'
+import { isPresent, Log, toNullable } from '@velaros-ai/core'
 import { app, dialog } from 'electron'
-
-import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
 import type { CloudAccountService } from '../../account/CloudAccountService'
 import type { ConfigService } from '../../config/Service'
@@ -25,6 +22,8 @@ import type {
   SystemRuntime,
   WorkspaceRuntime,
 } from '../RuntimeTypes'
+
+import { createWebConversationSessionPort } from './webConversationSession'
 
 /**
  * 外部网页模型 loopback 桥：web 会话工具目录/执行 + 扩展安装桥。
@@ -54,56 +53,16 @@ export function assembleExternalAgent(deps: {
     getWebAgentBridgeAccess,
   } = deps
   const webConversationToolService = new WebConversationToolService({
-    contextHelper: executionRuntime.contextHelper,
-    primaryAgentProfile: executionRuntime.primaryAgentProfile,
+    sessionPort: createWebConversationSessionPort({
+      executionRuntime,
+      toolRegistry,
+      configService,
+      memoryRuntime,
+      knowledgeRuntime,
+      systemRuntime,
+      workspaceRuntime,
+    }),
     toolRegistry,
-    configService,
-    memoryDomainService: memoryRuntime.memoryDomainService,
-    memoryStoreBackend: memoryRuntime.memoryStoreBackend,
-    knowledgeDomainService: knowledgeRuntime.knowledgeDomainService,
-    systemDomainService: systemRuntime.systemDomainService,
-    workspaceRootService: workspaceRuntime.workspaceRootService,
-    workspaceDomainService: workspaceRuntime.workspaceDomainService,
-    workspaceKernelRegistry: workspaceRuntime.workspaceKernelRegistry,
-    browserRuntime: executionRuntime.browserRuntime,
-    dispatchSubAgent: (input, parentCtx) => {
-      const selection = configService.systemConfig.auxiliaryModels.webAgentDispatch
-      const chatConfig =
-        selection.provider === 'chat-config'
-          ? configService.chatConfig
-          : executionRuntime.resolveExecutionChatConfig(
-              configService.chatConfig,
-              configService.systemConfig,
-              {
-                provider: selection.provider,
-                model: selection.model,
-              }
-            )
-      const automatic = selection.provider === 'chat-config'
-      return executionRuntime.subAgentDispatcher.dispatch({
-        input: {
-          ...input,
-          // 官网不能越过 Desktop 设置指定子 Agent 模型。Auto 清空模型覆盖并保留团队路由；
-          // 显式选择时则强制使用设置里的模型。
-          model: automatic ? undefined : toOptional(chatConfig.model),
-          mode: 'sync',
-        },
-        parentCtx,
-        events: ExecutionEventBus.noop(),
-        config: {
-          modelSelection: {
-            provider: chatConfig.provider,
-            model: chatConfig.model,
-            apiKey: chatConfig.apiKey,
-            baseURL: chatConfig.baseURL,
-          },
-          sessionId: parentCtx.sessionId,
-          scope: WorkspaceSpaceKind.Project,
-          agentSurfaceId: 'chat',
-          thinkingDepth: configService.systemConfig.thinkingDepth,
-        },
-      })
-    },
   })
   const externalAgentBridgeService = new ExternalAgentBridgeService({
     isAvailable: () =>

@@ -1,4 +1,3 @@
-import { type PrimaryAgentProfile } from '@velaros-ai/agent'
 import {
   type ToolContractExecutionBinding,
   ToolContractExecutionFacade,
@@ -11,12 +10,8 @@ import {
   type ToolCatalogEntry,
   ToolCatalogSnapshotSchema,
 } from '@velaros-ai/agent/protocol'
-import type { ElectronBrowserRuntime } from '@velaros-ai/browser/runtime'
 import { isArray, isPlainObject, isString, isTrue, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { MemoryDomain } from '@velaros-ai/memory'
-import type { MemoryStoreBackend } from '@velaros-ai/memory/backend'
-import type { KnowledgeDomain } from '@velaros-ai/memory/knowledge'
 
 import {
   type WebConversationBinding,
@@ -26,35 +21,26 @@ import {
   type WebWireToolResultEnvelope,
 } from '@velaros/ipc'
 
-import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
-import { getDefaultToolCategoriesForSpace } from '@shared/capabilities/DesktopToolSpacePolicy'
-
-import { CodingSessionTracker } from '../agent/CodingSessionTracker'
-import type { ToolContextBuilder } from '../agent/context/ToolContext'
-import { createDesktopAgentModelSelection } from '../agent/DesktopAgentConfig'
-import type { ConfigService } from '../config/Service'
-import type { SystemDomainService } from '../system/domain/Service'
-import { ToolCategoryToolNames } from '../tools/ToolCollections'
 import { compactStructuredToolDescription } from '../tools/ToolDescription'
 import type { ToolRegistry } from '../tools/ToolRegistry'
-import type { SubAgentDispatchInput, ToolContext } from '../tools/ToolTypes'
-import type {
-  ProjectKernelRegistry,
-  WorkspaceDomainService,
-  WorkspaceRootService,
-} from '../workspace/domain'
+import type { ToolContext } from '../tools/ToolTypes'
+
+import type { WebConversationSessionPort } from './WebConversationSessionPort'
 
 const WebAgentHostId = 'web-agent'
 
-/** 网页会话不复用本地 Agent loop 或后台 job；独立子会话只经 agent:dispatch 进入。 */
-const WebConversationHiddenToolNames = new Set([
+/**
+ * 网页会话不复用本地 Agent loop 或后台 job；独立子会话只经 agent:dispatch 进入。
+ *
+ * 宿主目录相关的隐藏项（如本机 web 类别工具）由 `WebConversationSessionPort.hostHiddenToolNames`
+ * 追加——那份名单随宿主目录长，包内抄一份必然漂移。
+ */
+const WebConversationHiddenToolNames = [
   'agent:run_workflow',
   'job:read_output',
   'job:wait',
   'job:cancel',
-  // 官网自带搜索/研究能力；网页会话不再额外调用本地 web 工具。
-  ...ToolCategoryToolNames.web,
-])
+] as const
 
 const WebDispatchAgentInputNames = new Set([
   'agent_name',
@@ -76,19 +62,9 @@ interface WebConversationToolRuntime {
 }
 
 interface WebConversationToolServiceOptions {
-  contextHelper: ToolContextBuilder
-  primaryAgentProfile: PrimaryAgentProfile
+  /** 宿主端口：造会话绑定 + 算配置指纹。原先这里是 12 个 Desktop 运行时成员。 */
+  sessionPort: WebConversationSessionPort
   toolRegistry: ToolRegistry
-  configService: ConfigService
-  memoryDomainService: MemoryDomain
-  memoryStoreBackend: MemoryStoreBackend
-  knowledgeDomainService: KnowledgeDomain
-  systemDomainService: SystemDomainService
-  workspaceRootService: WorkspaceRootService
-  workspaceDomainService: WorkspaceDomainService
-  workspaceKernelRegistry: ProjectKernelRegistry
-  browserRuntime: ElectronBrowserRuntime
-  dispatchSubAgent?: (input: SubAgentDispatchInput, parentCtx: ToolContext) => Promise<string>
 }
 
 interface ExecuteWebConversationToolOptions {
@@ -209,92 +185,33 @@ export class WebConversationToolService {
   ): WebConversationToolRuntime {
     const normalizedSessionId = sessionId.trim()
     if (!normalizedSessionId) throw new AppError('VALIDATION', '网页会话缺少 sessionId。')
-    const systemConfig = this.options.configService.systemConfig
-    const disabledToolNames = systemConfig.disabledToolNames
-    const configFingerprint = JSON.stringify({
-      disabledToolNames: [...disabledToolNames].sort(),
-      permissionConfirmationMode: systemConfig.advancedRuntime.permissionConfirmationMode,
-      workspaceSpace,
-    })
+    const configFingerprint = this.options.sessionPort.fingerprint(workspaceSpace)
+    const hiddenToolNames = [
+      ...WebConversationHiddenToolNames,
+      ...this.options.sessionPort.hostHiddenToolNames,
+    ]
     const existing = this.runtimes.get(normalizedSessionId)
-    if (existing?.configFingerprint === configFingerprint) return existing
+    if (existing && existing.configFingerprint === configFingerprint) return existing
     existing?.abortController.abort()
 
-    const initialCategories = getDefaultToolCategoriesForSpace(workspaceSpace)
-    const codingSession = new CodingSessionTracker(initialCategories, [], [], [], {
-      activeToolCategories: initialCategories,
-      activeWorkspaceSpace: workspaceSpace,
+    const session = this.options.sessionPort.build({
+      sessionId: normalizedSessionId,
+      workspaceSpace,
+      hiddenToolNames,
     })
-    // 空间可组装（宪章 §2）：子 Agent/浏览器模式/工作区根均按空间绑定语义派生（root|site），
-    // 读 descriptor.binding，不再按枚举硬分派。逐字节等价于按 workspaceSpace 判等。
-    const spaceBinding = getSpaceDescriptor(workspaceSpace).binding
-    const allowSubAgents = spaceBinding === 'root' && !!this.options.dispatchSubAgent
-    const resolution = this.options.primaryAgentProfile.resolve({
-      knownToolNames: this.options.toolRegistry.names,
-      selectedSkillIds: [],
-      promptFeatures: [],
-      activeCapabilityScope: workspaceSpace,
-      hiddenToolNames: [...WebConversationHiddenToolNames],
-      allowSubAgents,
-    })
-    const abortController = new AbortController()
-    const context = this.options.contextHelper.buildToolContext({
-      abortController,
-      config: {
-        sessionId: normalizedSessionId,
-        locale: 'zh-CN',
-        selectedSkillIds: [],
-        permissionConfirmationMode: systemConfig.advancedRuntime.permissionConfirmationMode,
-        unattended: false,
-        promptFeatures: [],
-        modelSelection: createDesktopAgentModelSelection(this.options.configService.chatConfig),
-        agentSurfaceId: 'chat',
-      },
-      codingSession,
-      roleState: {
-        getAllowedToolNames: () => resolution.allowedTools,
-        getEnabledToolCategories: () => resolution.enabledToolCategories,
-        getResolution: () => resolution,
-      },
-      disabledToolNames,
-      memoryDomainService: this.options.memoryDomainService,
-      memoryStoreBackend: this.options.memoryStoreBackend,
-      knowledgeDomainService: this.options.knowledgeDomainService,
-      systemDomainService: this.options.systemDomainService,
-      workspaceRootService: this.options.workspaceRootService,
-      workspaceDomainService: this.options.workspaceDomainService,
-      workspaceKernelRegistry: this.options.workspaceKernelRegistry,
-      browserRuntime: this.options.browserRuntime,
-      query: async () => {
-        throw new AppError('PERMISSION', '网页会话不提供 query 快捷执行入口。')
-      },
-      dispatchSubAgent: allowSubAgents
-        ? (input) =>
-            this.options.dispatchSubAgent?.(
-              {
-                ...input,
-                // 官网会话需要把结果直接交还给当前 ChatGPT 回合，不能留下只能由 Desktop UI
-                // 收束的后台 job。
-                mode: 'sync',
-              },
-              context
-            ) ?? Promise.reject(new AppError('UNAVAILABLE', '子 Agent 调度服务尚未就绪。'))
-        : undefined,
-    })
-    codingSession.attachToolContext(context)
     const hostProjection: HostProjection = {
       hostId: WebAgentHostId,
       includeCategories: null,
-      excludeToolNames: [...WebConversationHiddenToolNames],
+      excludeToolNames: hiddenToolNames,
     }
     const binding: ToolContractExecutionBinding<ToolContext> = {
-      toolContext: context,
-      allowedToolNames: resolution.allowedTools,
+      toolContext: session.toolContext,
+      allowedToolNames: [...session.allowedToolNames],
       hostProjection,
       projectDescriptor: projectWebDescriptor,
-      runInSessionScope: (run) =>
-        this.options.workspaceRootService.runWithSessionContext(normalizedSessionId, run),
+      runInSessionScope: (run) => session.runInSessionScope(run),
     }
+    const abortController = session.abortController
     const runtime = {
       configFingerprint,
       workspaceSpace,
