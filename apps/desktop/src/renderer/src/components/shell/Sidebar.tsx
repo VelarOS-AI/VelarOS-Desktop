@@ -9,6 +9,7 @@ import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { WorkspaceSpaceStatusIcon } from '@components/business/workspace'
 import {
+  hasWorkspaceSpaceToolScope,
   isRootBoundSpace,
   isSiteBoundSpace,
 } from '@components/business/workspace/workspaceSpaceDescriptors'
@@ -124,6 +125,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     collapsed,
     onToggleSidebar,
     onShowBrowserStartPage,
+    onRequestEngineWorkspace,
   } = control
   const { debugFeaturesEnabled } = useRendererPreferences()
   const pageGateContext: PageGateContext = { debugFeaturesEnabled }
@@ -209,6 +211,11 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     },
     onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind): void => {
       clearRemoteSessionSelection()
+      // 外部 agent 先选引擎与目录：弹窗回来才建成员（绑定属于工作区，见 shared/chat）。
+      if (hasWorkspaceSpaceToolScope(space, 'engine')) {
+        onRequestEngineWorkspace?.(folderId)
+        return
+      }
       const projectOptions = optionalWhenLazy(isRootBoundSpace(space), () => ({
         deferProjectBinding: true,
         forceNew: true,

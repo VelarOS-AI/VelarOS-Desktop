@@ -78,6 +78,16 @@ export class EngineSessionService {
     return new EngineDriver(getEngineDescriptor(engineId)).probe()
   }
 
+  /**
+   * 代跑 CLI 自己的登录命令，回来的是一份新探针报告（判据见 `EngineDriver.login`）。
+   *
+   * 与 {@link probe} 一样用**一次性 driver**：登录不属于任何一条会话，不该占用会话 driver 表
+   * ——那张表的 key 是 Velar 会话 id，登录跟会话没关系。
+   */
+  public login(engineId: EngineId): Promise<EngineProbeReport> {
+    return new EngineDriver(getEngineDescriptor(engineId)).login()
+  }
+
   /** 该会话当前是否有一轮在跑（surface 据此禁用发送，不要自己数状态）。 */
   public isRunning(velarSessionId: string): boolean {
     return this.runningSessions.has(velarSessionId)

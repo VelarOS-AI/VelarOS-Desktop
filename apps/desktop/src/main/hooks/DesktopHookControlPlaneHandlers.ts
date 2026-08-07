@@ -148,6 +148,7 @@ function createDesktopHookControlPlaneAdapters(
     archive: '/archive',
     profile: '/account/profile',
     'token-usage': '/account/token-usage',
+    mods: '/mods',
     settings: '/settings',
   }
 
@@ -219,14 +220,22 @@ function createDesktopHookControlPlaneAdapters(
       const resolvedSettingsTab = isSettingsTabRouteId(settingsTab)
         ? resolveSettingsTabRoute(settingsTab)
         : settingsTab
+      // `--tab mods` 走得比重定向更准：注册表已是独立页面，直接落 `/mods`。
+      //
+      // 通用重定向把它折到「扩展」（那里也列已装 mod，深链/书签不会掉进空白页），但 headless
+      // 与 AI 引导要的是**目标页面本身**——折到聚合页等于让自证截图拍到一个近似的地方。
+      // 回报体里的 page 一并改写，否则命令说 `settings`、界面停在 `/mods`，又是一处对不上。
+      const navigatedPage = command.page === 'settings' && settingsTab === 'mods'
+        ? 'mods'
+        : command.page
       const route =
-        command.page === 'settings'
+        navigatedPage === 'settings'
           ? buildMainSettingsWindowRoute({
               tab: toOptional(resolvedSettingsTab),
               focus: toOptional(normalizeHookText(command.settingsFocus)),
               request: Date.now(),
             })
-          : navigatePagePathById[command.page]
+          : navigatePagePathById[navigatedPage]
       await focusMainWindowAtPagePath(route)
       authorization.assertCurrent()
       // 落定屏障：`focusMainWindowAtPagePath` 只 await 到 `window.location.hash = …` 这条
@@ -239,9 +248,9 @@ function createDesktopHookControlPlaneAdapters(
       authorization.assertCurrent()
       return {
         navigated: true,
-        page: command.page,
+        page: navigatedPage,
         route,
-        settingsTab: toNullable(resolvedSettingsTab),
+        settingsTab: navigatedPage === 'settings' ? toNullable(resolvedSettingsTab) : null,
       }
     },
     configOp: async (command, authorization) => {

@@ -28,6 +28,14 @@ export class AgentEngineIpc extends IpcEndpoint {
       return { ...report, engineId: request.engineId }
     })
 
+    // 唯一一条会**起交互式子进程**的引擎通道：CLI 自己开浏览器走 OAuth。这里只回探针报告，
+    // 凭据既不读也不回传（判据见 EngineDriver.login）。
+    this.handleResult(IpcChannel.AgentEngine_Login, async (_event, request) => {
+      this.assertEnabled()
+      const report = await this.service.login(request.engineId)
+      return { ...report, engineId: request.engineId }
+    })
+
     // 静态声明：同步、纯数据、零副作用。输入区首帧读它，因此这条不许起进程。
     this.handleResult(IpcChannel.AgentEngine_ReadComposerCapabilities, async (_event, request) => {
       this.assertEnabled()

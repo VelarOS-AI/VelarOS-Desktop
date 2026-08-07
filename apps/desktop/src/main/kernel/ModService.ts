@@ -40,6 +40,11 @@ interface DesktopModPackView {
   kind: DesktopModPack['kind']
   /** 设置页「来自 <mod>」来源标注取此值；缺省回落 id。 */
   displayName: string
+  /** 壳派生的露面档（见 IPC 的 SystemModVisibility）——mod 不能自报。 */
+  visibility: 'internal' | 'user'
+  /** manifest 的一句话说明与发布者；缺省空串（注册表按空值收起该行）。 */
+  description: string
+  publisher: string
   version: string
   enabled: boolean
   provides: readonly string[]
@@ -56,6 +61,8 @@ interface DesktopModPackView {
   /** 缺席轴里「Desktop 尚未接线」的那一档；设置页显示为「未接线轴」。 */
   unroutedAxes: readonly string[]
   contributionCount: number
+  /** 逐轴贡献条目数（只含真落地的轴）。 */
+  contributionsByAxis: Readonly<Record<string, number>>
   /** 拒载 / 跳过原因（可读诊断正文）。 */
   reasons: readonly string[]
   /**
@@ -94,11 +101,33 @@ interface DesktopModOverview {
   generation: number
 }
 
+/**
+ * 露面档的**唯一派生点**。
+ *
+ * 判据只有一条：随包件（`kind==='system'`）里，**壳显式标了可选位的**露面，其余是基础设施。
+ *
+ * 旧版拿 `defaultEnabled` 反推可选性（随包且默认开 → internal）。那条推断把两件事焊成了
+ * 一件：浏览器工作区 mod 默认必须开着，按旧规则就被判成基础设施彻底藏起来，用户永远关不掉；
+ * 反过来若为了露出它而把默认态改成关，浏览器就要用户先手动开一次才能用。默认态与可选性
+ * 从此各占一位（§14 实现修正），可选位由随包注册侧显式给（`OptionalBundledModIds`），
+ * mod 仍不能自报——否则恶意 mod 自称基础设施就能把自己藏进注册表看不见的地方。
+ */
+function deriveModVisibility(
+  kind: DesktopModPack['kind'],
+  optional: boolean
+): DesktopModPackView['visibility'] {
+  return kind === 'system' && !optional ? 'internal' : 'user'
+}
+
 function toBundledView(summary: DesktopAgentModPackSummary): DesktopModPackView {
   return {
     id: summary.modId,
     kind: 'system',
+    // 不经 pack 注册表的随包内置轴 mod：恒加载、无启停通道，定义上就是基础设施。
+    visibility: 'internal',
     displayName: summary.displayName,
+    description: summary.description,
+    publisher: summary.publisher,
     version: summary.version,
     enabled: true,
     provides: [DesktopAgentModPackProvidesId],
@@ -110,6 +139,7 @@ function toBundledView(summary: DesktopAgentModPackSummary): DesktopModPackView 
     absentAxes: summary.absentAxes,
     unroutedAxes: summary.unroutedAxes,
     contributionCount: summary.contributionCount,
+    contributionsByAxis: summary.contributionsByAxis,
     reasons: summary.reasons,
     // 随包内置轴 mod 的贡献 Desktop 早已直连消费，不经声明式设置 / 壳 UI DSL。
     settings: null,
@@ -130,7 +160,11 @@ async function toPackView(
   const base = {
     id: pack.id,
     kind: pack.kind,
+    visibility: deriveModVisibility(pack.kind, pack.optional),
     displayName: pack.displayName,
+    // pack 记录来自磁盘 manifest；激活态的 summary 也带同样的字段，两者一致时取前者即可。
+    description: pack.description || summary?.description || '',
+    publisher: pack.publisher || summary?.publisher || '',
     version: pack.version,
     enabled: pack.enabled,
     provides: pack.provides,
@@ -147,6 +181,7 @@ async function toPackView(
       absentAxes: [],
       unroutedAxes: [],
       contributionCount: 0,
+      contributionsByAxis: {},
       reasons: [],
       // 停用 / 未装载：设置区与壳 UI 贡献都不渲染，但 `mods.<modId>.*` 的落盘值原样留着。
       settings: null,
@@ -176,6 +211,7 @@ async function toPackView(
     absentAxes: summary.absentAxes,
     unroutedAxes: summary.unroutedAxes,
     contributionCount: summary.contributionCount,
+    contributionsByAxis: summary.contributionsByAxis,
     reasons: [
       ...new Set([
         ...summary.reasons,
@@ -285,7 +321,12 @@ class DesktopModService {
     return [...this.packStore.listQuarantine().entries()].map(([id, reason]) => ({
       id,
       kind: 'user' as const,
+      // 隔离项是用户装进来的东西出了问题，必须看得见。
+      visibility: 'user' as const,
+      // 隔离项没走完解析，manifest 元数据一律取不到——回 id、留空，不编造。
       displayName: id,
+      description: '',
+      publisher: '',
       version: '',
       enabled: false,
       provides: [DesktopAgentModPackProvidesId],
@@ -297,6 +338,7 @@ class DesktopModService {
       absentAxes: [],
       unroutedAxes: [],
       contributionCount: 0,
+      contributionsByAxis: {},
       reasons: [reason],
       settings: null,
       shellContributions: null,

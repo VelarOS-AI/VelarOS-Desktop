@@ -23,6 +23,7 @@ import {
 } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
+import { useSessionEngineBinding } from '@hooks/chat/composer/useSessionEngineBinding'
 import { useEnabledGatedWorkspaceSpaces } from '@hooks/workspace/useSpaceRuntimeGates'
 import { useWorkspaceSessionControlViewModel } from '@hooks/workspace/useWorkspaceSessionControlViewModel'
 import { OnboardingCloseWorkspaceDockMenusEventName } from '@utils/onboarding/onboardingInteractionEvents'
@@ -82,6 +83,11 @@ export function ChatSpaceSwitcher({
   readOnly = false,
   variant = 'topbar',
 }: ChatSpaceSwitcherProps): ReactElement {
+  // engine 段画的是**执行体的真 logo**（谁在跑这条会话），不是通用机器人；非 engine 空间这一格
+  // 恒为 null，图标照旧按 descriptor 的图标名走。
+  const engineBinding = useSessionEngineBinding(
+    currentSession.activeMemberSessionId || currentSession.id
+  )
   const [menuOpen, setMenuOpen] = useState(false)
   const [openDockMenuSpace, setOpenDockMenuSpace] = useState<Nullable<WorkspaceSpaceKind>>(null)
   const { debugFeaturesEnabled } = useRendererPreferences()
@@ -252,7 +258,12 @@ export function ChatSpaceSwitcher({
         onClick={() => switchSpace(item)}
       >
         <span className={styles.segmentGlyph} aria-hidden="true">
-          <WorkspaceSpaceIcon space={item.space} size={13} weight="bold" />
+          <WorkspaceSpaceIcon
+            space={item.space}
+            engineId={engineBinding?.engineId}
+            size={13}
+            weight="bold"
+          />
         </span>
         <span className={styles.segmentLabel}>{item.label}</span>
       </Button>
@@ -349,7 +360,12 @@ export function ChatSpaceSwitcher({
           aria-label={title}
         >
           <span className={styles.segmentGlyph} aria-hidden="true">
-            <WorkspaceSpaceIcon space={item.space} size={13} weight="bold" />
+            <WorkspaceSpaceIcon
+              space={item.space}
+              engineId={engineBinding?.engineId}
+              size={13}
+              weight="bold"
+            />
           </span>
           <span className={styles.segmentLabel}>{item.label}</span>
           <CaretDownIcon

@@ -4,6 +4,7 @@ import {
   ArrowClockwiseIcon,
   DownloadSimpleIcon,
   MapTrifoldIcon,
+  PuzzlePieceIcon,
   SealCheckIcon,
   ShieldCheckIcon,
   SignInIcon,
@@ -97,7 +98,9 @@ export function SidebarAccountMenu({
         open={open}
         onOpenChange={setOpen}
         side="top"
-        align="start"
+        // 面板比触发器窄，`start` 会让它贴着侧边栏左内边距、右边空一截（真机上看着是歪的）。
+        // `center` 让它对齐触发器中线，也就是居中于侧边栏。
+        align="center"
         sideOffset={8}
         className={styles.popover}
         anchorClassName={styles.anchor}
@@ -170,6 +173,15 @@ export function SidebarAccountMenu({
           >
             <ArchiveIcon size={17} />
             <span>{t('account.menuArchive')}</span>
+          </button>
+          <button
+            type="button"
+            data-tour-id="sidebar-account-mods"
+            data-active={activePageId === 'mods'}
+            onClick={() => navigate('mods')}
+          >
+            <PuzzlePieceIcon size={17} />
+            <span>{t('account.menuMods')}</span>
           </button>
           <button
             type="button"

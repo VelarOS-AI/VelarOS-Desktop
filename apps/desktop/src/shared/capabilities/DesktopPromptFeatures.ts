@@ -127,11 +127,24 @@ export const DesktopPluginPromptFeatures = DesktopPromptFeatureDefinitions.filte
  * 必须在归一处一刀剥掉——留着会让输入区显示一个点不亮的芯片，或让会话粘性把死 id 一路
  * 传给内核。剥除是幂等的，用户手动重新开启的合法 feature 不受影响。
  */
+/**
+ * **常开能力**：不再是用户开关，模型/技能判断该出就出（2026-08-07 产品裁决）。
+ *
+ * `widget` 与 `html-artifact` 曾是「+」菜单里「渲染」那层子菜单的两个勾。判决：制品该由技能
+ * 自动触发——要先翻两层菜单打勾，模型才被告知能出一张图/一个小组件，等于把能力藏在用户
+ * 记不住的地方。菜单那一层已整块删除（组件库侧 `filterComposerMenuPluginOptions`），
+ * 这里把它们**钉成恒开**，否则删掉开关等于把能力一起删了。
+ *
+ * 放在归一函数里而不是各调用点各加一次：会话工厂、持久化回读、能力回调三条路都过这里，
+ * 加在别处必然有一条漏掉（漏掉的表现是「某些会话出不了制品」，而且看不出为什么）。
+ */
+const AlwaysOnDesktopPromptFeatures: readonly ChatPromptFeatureId[] = ['widget', 'html-artifact']
+
 export function normalizeDesktopPromptFeatures(
   features: readonly ChatPromptFeatureId[] = []
 ): ChatPromptFeatureId[] {
-  return normalizeOpaquePromptFeatures(features).filter((feature) =>
-    DesktopPromptFeatureById.has(feature)
+  return normalizeOpaquePromptFeatures([...features, ...AlwaysOnDesktopPromptFeatures]).filter(
+    (feature) => DesktopPromptFeatureById.has(feature)
   )
 }
 

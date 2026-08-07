@@ -11,6 +11,7 @@ import { TabsContent } from '@velaros-ai/ui/primitives/layout/Tabs'
 import {
   BuiltinSettingsContributions,
   materializeModSettingsContributions,
+  materializeRemovableFeatureContributions,
   SettingsTabsFrame,
 } from '@components/settings'
 import { RenderErrorBoundary, renderErrorSelfHealPort } from '@components/shell'
@@ -23,6 +24,7 @@ import {
 } from '@hooks/settings/useSettingsPageModel'
 import { useI18n } from '@/i18n'
 import { getVisibleSettingsTabDefinitions } from '@/pages/registry/settingsPageTabs'
+import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
 
 export type { SettingsFocusTarget, SettingsTab } from '@hooks/settings/useSettingsPageModel'
 
@@ -42,12 +44,16 @@ function SettingsPage({
   // `components/settings` 必须保持 render-only——两侧目录边界夹出来的唯一合法落点就是这里。
   const { overview } = useModSettings()
   const { values, setValue } = useModSettingValues()
+  const featureAccess = useCloudFeatureAccess()
   const contributions = useMemo(
     () => [
       ...BuiltinSettingsContributions,
+      ...materializeRemovableFeatureContributions({
+        petAvailable: featureAccess.experimentalFeatures,
+      }),
       ...materializeModSettingsContributions(overview, values, setValue),
     ],
-    [overview, setValue, values]
+    [featureAccess.experimentalFeatures, overview, setValue, values]
   )
   const model = useSettingsPageModel({
     contributions,
@@ -56,9 +62,10 @@ function SettingsPage({
     requestedTab,
   })
   const visibleTabDefinitions = getVisibleSettingsTabDefinitions(model.visibility)
-  const tabs = visibleTabDefinitions.map(({ value, labelKey }) => ({
+  // 产品自有 tab 走编译期文案键，mod 自建 tab 走它自己的展示名——两者只有取标签这一处不同。
+  const tabs = visibleTabDefinitions.map(({ value, labelKey, label }) => ({
     value,
-    label: t(labelKey),
+    label: labelKey ? t(labelKey) : (label ?? value),
   }))
   const renderContext = {
     providerCardRef: model.providerCardRef,

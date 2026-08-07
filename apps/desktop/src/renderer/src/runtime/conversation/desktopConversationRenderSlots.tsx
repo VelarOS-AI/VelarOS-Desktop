@@ -13,6 +13,7 @@ import type {
 } from '@velaros/ipc'
 
 import { GoalDockCard, ProjectAutoApprovalNoticeCard } from '@components/business/session'
+import { ChatRunningRuntimeMark } from '@components/chat/conversation/ChatRunningRuntimeMark'
 import { MessageFileChangeSummary } from '@components/chat/conversation/files/MessageFileChangeSummary'
 import { AskUserCarousel } from '@components/chat/conversation/tools/AskUserCarousel'
 import { BrowserScreenshotGroup } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
@@ -221,6 +222,8 @@ export const desktopConversationRenderSlots: ConversationRenderSlots = {
       runMarker={runMarker as Nullable<ChatMessageRunMarker>}
     />
   ),
+  // 运行中那一行的执行体标记（替换槽）：Velar 会话画帆标、引擎会话画那家的品牌标，认不出回 null 落转圈。
+  runningRuntimeMark: ({ sessionId }) => <ChatRunningRuntimeMark sessionId={sessionId} />,
   // 两格**替换槽**（`ShellSlotHostMounts`）：见 renderShellSlotReplacement 的三条失败方向。
   messageMarkdown: (props) => renderShellSlotReplacement('message.markdown', props),
   messageCodeBlock: (props) => renderShellSlotReplacement('message.codeBlock', props),

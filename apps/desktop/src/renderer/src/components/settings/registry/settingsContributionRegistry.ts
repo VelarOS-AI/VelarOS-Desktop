@@ -1,6 +1,8 @@
 import { AppError } from '@velaros-ai/core/error'
 import type { ReactElement, RefObject } from 'react'
 
+import { isModOwnedSettingsTabId, type ModOwnedSettingsTabId } from '@velaros/ipc'
+
 import type { MessageKey, TranslateParams } from '@/i18n'
 import type { SettingsTab } from '@/pages/registry/settingsRouteContract'
 
@@ -21,8 +23,14 @@ import type { SettingsTab } from '@/pages/registry/settingsRouteContract'
  * 直驱注册表语义，不必把整个组件图拖进来。
  */
 
-/** 设置领域 = 设置页的一个 tab。领域闭集由 `settingsRouteContract` 单独持有。 */
-export type SettingsDomain = SettingsTab
+/**
+ * 设置领域 = 设置页的一个 tab。
+ *
+ * 两段：产品自有的**静态闭集**（`settingsRouteContract` 持有）+ mod **运行期自建**的
+ * `mod.<modId>`。后者不进静态闭集是刻意的——静态闭集与 `MessageKey` 标签表编译期咬合，
+ * 而 mod 的 tab 名是运行时字面量；硬塞进去只能把咬合拆掉，两边都变松。
+ */
+export type SettingsDomain = SettingsTab | ModOwnedSettingsTabId
 
 /** 分区来源标注：缺省（null）即产品内置分区，有值即来自某个 mod。 */
 export interface SettingsContributionSource {
@@ -117,7 +125,8 @@ export function buildSettingsContributionIndex(
       throw new AppError('VALIDATION', `设置分区 id 重复：${contribution.id}`)
     }
     seenIds.add(contribution.id)
-    if (!knownDomains.has(contribution.domain)) {
+    // mod 自建 tab 不在静态闭集里，但它是合法领域——按 id 形状放行（`mod.` 前缀已与闭集隔开）。
+    if (!knownDomains.has(contribution.domain) && !isModOwnedSettingsTabId(contribution.domain)) {
       throw new AppError(
         'VALIDATION',
         `设置分区「${contribution.id}」声明了未知领域：${contribution.domain}`

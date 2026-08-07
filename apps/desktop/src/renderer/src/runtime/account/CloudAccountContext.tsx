@@ -469,7 +469,6 @@ export function useCloudFeatureAccess(): CloudFeatureAccess {
       state.status === 'ready'
         ? {
             workbenchEditor: true,
-            pluginMarketplace: true,
             experimentalFeatures:
               !!state.snapshot.account.official || !!state.snapshot.account.administrator,
             managedModel: !!state.snapshot.managedModel?.enabled,

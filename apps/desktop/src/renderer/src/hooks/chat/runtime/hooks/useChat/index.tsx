@@ -137,6 +137,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     sendMessage,
     resolveConfirmation,
     stopStreaming,
+    buildRewindPlanForMessage,
     rewindToMessage: rewindSessionToMessage,
   } = useChatExecutionActions({
     locale,
@@ -148,6 +149,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     ensureSessionWorkspacePayloadsHydrated,
     bumpConversationVersion: bumpChatConversationVersion,
     runWorkspaceMutationQueued: workspaceMutationLock.runQueued,
+    runWorkspaceMutationExclusive: workspaceMutationLock.runExclusive,
     markSessionStreaming,
     isSessionStreaming,
     setPendingClientRequest,
@@ -169,7 +171,10 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       messageId: string,
       options?: { restoreFiles?: boolean; sessionId?: LooseOptional<string> }
     ): Promise<Nullable<ChatMessage>> => {
-      const sessionId = options?.sessionId?.trim() || getChatState().activeFolderId
+      // 排队提交是按**成员会话 id**存的（enqueue 时用的是 session.id），
+      // 拿 activeFolderId 当 key 永远清不掉——回溯后那条排队消息还会照发。
+      const sessionId =
+        options?.sessionId?.trim() || getActiveSession(getChatState()).id
       const rewoundMessage = await rewindSessionToMessage(messageId, options)
       clearQueuedChatSubmissionsForSession(sessionId)
 
@@ -270,6 +275,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       resolveConfirmation,
       stopStreaming,
       translateThinkingBlock,
+      buildRewindPlanForMessage,
       rewindToMessage,
       dismissStickyDockItem,
       startNewChat: sessionActions.startNewChat,
@@ -301,12 +307,15 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       deleteSession: sessionActions.deleteSession,
       archiveWorkspace: sessionActions.archiveWorkspace,
       unarchiveWorkspace: sessionActions.unarchiveWorkspace,
+      unarchiveWorkspaceOnlyFromArchivedFolder:
+        sessionActions.unarchiveWorkspaceOnlyFromArchivedFolder,
       deleteWorkspace: sessionActions.deleteWorkspace,
       deletingSessionId: sessionActions.deletingSessionId,
       isLoadingOlderMessages,
       loadOlderMessages,
     }),
     [
+      buildRewindPlanForMessage,
       dismissStickyDockItem,
       isLoadingOlderMessages,
       loadOlderMessages,
@@ -341,6 +350,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       sessionActions.startNewFolder,
       sessionActions.unarchiveSession,
       sessionActions.unarchiveWorkspace,
+      sessionActions.unarchiveWorkspaceOnlyFromArchivedFolder,
       stopStreaming,
       translateThinkingBlock,
     ]

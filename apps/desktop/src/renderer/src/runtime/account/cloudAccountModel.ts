@@ -39,13 +39,11 @@ export interface SoftwareEntitlementSnapshot {
 
 export interface CloudFeatureAccessSnapshot {
   readonly workbenchEditor: boolean
-  readonly pluginMarketplace: boolean
   readonly experimentalFeatures: boolean
 }
 
 export const StandardCloudFeatureAccess: CloudFeatureAccessSnapshot = {
   workbenchEditor: true,
-  pluginMarketplace: true,
   experimentalFeatures: false,
 }
 
@@ -217,7 +215,6 @@ export const CloudAccountPreviewSnapshot: CloudAccountSnapshot = {
   },
   features: {
     workbenchEditor: true,
-    pluginMarketplace: true,
     experimentalFeatures: false,
   },
   api: {

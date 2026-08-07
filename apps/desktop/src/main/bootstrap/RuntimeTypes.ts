@@ -47,6 +47,7 @@ import type { RealtimeAudioService } from '../realtimeAudio/Service'
 import type { AppResourcePluginInstaller } from '../resources/AppResourcePluginInstaller'
 import type { AppResourcePluginService } from '../resources/AppResourcePluginService'
 import type { ScheduledTaskService } from '../scheduler/ScheduledTaskService'
+import type { SessionMemoryCaptureStore } from '../storage/chat/SessionMemoryCaptureStore'
 import type { DesktopModPermissionGrantStore } from '../storage/kernel/ModPermissionGrantStore'
 import type { WhisperTranscriptionService } from '../storage/speech/WhisperTranscriptionService'
 import type { SystemDomainService } from '../system/domain/Service'
@@ -112,6 +113,8 @@ interface ServiceBundle {
   memoryService: MemoryService
   /** 记忆后端的分层装配读数（跑在哪个后端上 / 在册后端 / 派生索引状态与重建）。 */
   memoryStore: DesktopMemoryStoreAssembly
+  /** 逐会话的「自动记忆」覆盖账本（表里没有 = 跟随全局采集开关）。 */
+  sessionMemoryCaptureStore: SessionMemoryCaptureStore
   /** 模型供应商配置与校验。 */
   modelService: ModelService
   /** 哈基米 OpenAI Realtime 语音配置和短期凭据签发。 */

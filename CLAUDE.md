@@ -75,7 +75,7 @@ bun run agent-lab clean --apply          # 清理测试会话垃圾(需先停 ap
 ## 质量门策略
 
 质量保障两层,没有第三层:
-1. **构建期检查**(`bun run check`):组件库图鉴/架构守卫(arch-guard **70 条注册检查**,含 `docs/*` 三门:死链/文件名小写/模块索引)/脚本规范/迁移/lint/typecheck。重要规则一律内置成检查,不写易腐的单测。(schema 完整性检查已归 **VelarOS-Platform 各域自持**,本仓 `check:schemas` 已退役。)**注意口径**:CI 的 PR 门只跑 `lint` + `check:architecture:verify` + `typecheck`,全链在 nightly。
+1. **构建期检查**(`bun run check`):组件库图鉴/架构守卫(arch-guard **71 条注册检查**,含 `docs/*` 三门:死链/文件名小写/模块索引)/脚本规范/迁移/lint/typecheck。重要规则一律内置成检查,不写易腐的单测。(schema 完整性检查已归 **VelarOS-Platform 各域自持**,本仓 `check:schemas` 已退役。)**注意口径**:CI 的 PR 门只跑 `lint` + `check:architecture:verify` + `typecheck`,全链在 nightly。
 2. **真实任务审计 + 按需单案例复跑**(见上;复跑不是常驻门)。
 
 仓库**不设单测层**(tests/ 已整体退役:产品演化快,临时测试很快过时);不要新建测试目录,需要锁的规则做成 check 链检查或 agent-lab 场景。

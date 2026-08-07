@@ -1,6 +1,5 @@
 import {
   ArrowClockwiseIcon,
-  ChatCircleDotsIcon,
   DownloadSimpleIcon,
   GithubLogoIcon,
   ShieldCheckIcon,
@@ -12,18 +11,13 @@ import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
 import { BubbleTooltip } from '@velaros-ai/ui/primitives/overlays/Tooltip'
 import { SettingsCard, SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
 import type { ReactElement } from 'react'
-import { useNavigate } from 'react-router-dom'
 
-import { useMemoizedFn, useTimerScope } from '@hooks/generic'
 import type {
   AppResourcePluginActionViewModel,
   AppResourcePluginCardViewModel,
 } from '@hooks/settings/useAppResourcePluginSettings'
 import { useAppResourcePluginSettings } from '@hooks/settings/useAppResourcePluginSettings'
-import { requestInsertChatDraft } from '@utils/chat/chatDraftInsertion.utils'
 import { useI18n } from '@/i18n'
-import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
-import { CloudPlanFeatureGate } from '@/runtime/account/CloudPlanFeatureGate'
 
 import styles from '@/styles/components/settings/AppResourcePluginMarketplacePanel.module.css'
 
@@ -32,28 +26,19 @@ function PluginActionZone(props: {
   action: AppResourcePluginActionViewModel
   onInstall: () => void
   onToggle: (enabled: boolean) => void
-  onAskModel: () => void
-  askModelLabel: string
 }): ReactElement {
-  const { plugin, action, onInstall, onToggle, onAskModel, askModelLabel } = props
+  const { plugin, action, onInstall, onToggle } = props
 
   switch (action.kind) {
+    // 「让模型帮我装」的聊天气泡按钮已删（产品判决）：官方插件是一键安装，多一个跳聊天的
+    // 入口只是给同一件事第二条更绕的路。
     case 'install':
       return (
-        <>
-          <BubbleTooltip content={action.label}>
-            <IconButton label={action.label} variant="ghost" size="icon-sm" onClick={onInstall}>
-              <DownloadSimpleIcon size={17} />
-            </IconButton>
-          </BubbleTooltip>
-          {plugin.canAskModel && (
-            <BubbleTooltip content={askModelLabel}>
-              <IconButton label={askModelLabel} variant="ghost" size="icon-sm" onClick={onAskModel}>
-                <ChatCircleDotsIcon size={17} />
-              </IconButton>
-            </BubbleTooltip>
-          )}
-        </>
+        <BubbleTooltip content={action.label}>
+          <IconButton label={action.label} variant="ghost" size="icon-sm" onClick={onInstall}>
+            <DownloadSimpleIcon size={17} />
+          </IconButton>
+        </BubbleTooltip>
       )
     case 'progress':
       return (
@@ -74,31 +59,11 @@ function PluginActionZone(props: {
   }
 }
 
+// 这里曾包一层 `CloudPlanFeatureGate`(按云端计划判「有没有资格看插件市场」)。软件已完全免费,
+// 该门在所有构造点上恒为 true——是一道永远打不开红灯的死门,留着只会让人误以为插件要付费。整条摘除。
 export function AppResourcePluginMarketplacePanel(): ReactElement {
-  const featureAccess = useCloudFeatureAccess()
-  if (!featureAccess.pluginMarketplace) return <CloudPlanFeatureGate feature="pluginMarketplace" />
-  return <AuthorizedPluginMarketplacePanel />
-}
-
-function AuthorizedPluginMarketplacePanel(): ReactElement {
   const { t } = useI18n()
   const model = useAppResourcePluginSettings()
-  const navigate = useNavigate()
-  const timers = useTimerScope('AppResourcePluginMarketplacePanel')
-
-  // 跳到聊天页并预填「让模型帮我装 X」：聊天页懒加载，输入框挂载前重试派发。
-  const askModelToInstall = useMemoizedFn((plugin: AppResourcePluginCardViewModel): void => {
-    const prompt = t('settings.pluginAskModelPrompt', { plugin: plugin.title })
-    void navigate('/chat')
-
-    const tryInsert = (attempt: number): void => {
-      if (requestInsertChatDraft(prompt) || attempt >= 15) return
-      timers.after(200, () => tryInsert(attempt + 1), {
-        label: 'pluginMarketplace.askModelDraftRetry',
-      })
-    }
-    tryInsert(0)
-  })
 
   return (
     <SettingsSection
@@ -175,8 +140,6 @@ function AuthorizedPluginMarketplacePanel(): ReactElement {
                 action={plugin.action}
                 onInstall={() => model.install(plugin.id)}
                 onToggle={(enabled) => model.setEnabled(plugin.id, enabled)}
-                onAskModel={() => askModelToInstall(plugin)}
-                askModelLabel={t('settings.pluginAskModelAction')}
               />
             </div>
           </SettingsCard>

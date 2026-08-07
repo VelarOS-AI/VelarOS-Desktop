@@ -13,7 +13,10 @@ import { isPresent, toNullable } from '@velaros-ai/core'
 
 import type { ChatSession, ChatTraceEvent } from '@hooks/chat'
 
-import { advanceLatestCheckpointToMessageBoundary } from '../session/conversationCheckpoints.pure'
+import {
+  advanceLatestCheckpointToMessageBoundary,
+  resolveAbsoluteMessageIndex,
+} from '../session/conversationCheckpoints.pure'
 
 import {
   appendSessionTrace,
@@ -250,7 +253,10 @@ export function applyDoneState(
   const completedSession = {
     ...completedSessionBase,
     checkpoints: advanceLatestCheckpointToMessageBoundary(completedSessionBase.checkpoints, {
-      messageCount: completedSessionBase.messages.length,
+      messageCount: resolveAbsoluteMessageIndex(
+        completedSessionBase.messagePaging,
+        completedSessionBase.messages.length
+      ),
       cutoffTimestamp: finishedAt,
     }),
   }
@@ -278,7 +284,10 @@ export function applyStreamEndToSession(session: ChatSession): ChatSession {
   return {
     ...stoppedSession,
     checkpoints: advanceLatestCheckpointToMessageBoundary(stoppedSession.checkpoints, {
-      messageCount: stoppedSession.messages.length,
+      messageCount: resolveAbsoluteMessageIndex(
+        stoppedSession.messagePaging,
+        stoppedSession.messages.length
+      ),
       cutoffTimestamp: finishedAt,
     }),
   }

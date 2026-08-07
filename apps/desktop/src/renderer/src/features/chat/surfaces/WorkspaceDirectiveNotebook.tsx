@@ -105,27 +105,31 @@ export function WorkspaceDirectiveNotebook({
         if (!nextOpen) setConfirmingId(null)
       }}
     >
+      {/*
+        触发器是**溢出菜单里的一行**，不是顶栏上的独立图标：记账本属于低频入口，
+        它与调试面板、会话记忆撤出一起收在「⋯」里（见 ChatTopBarOverflowMenu）。
+        面板往左弹（side="left"），否则会盖住把它叫出来的那张菜单。
+      */}
       <PopoverAnchor asChild>
-        <span className={styles.triggerWrap}>
-          <IconButton
-            variant="ghost"
-            size="icon-sm"
-            className={styles.trigger}
-            label={buttonTitle}
-            title={buttonTitle}
-            aria-pressed={open}
-            data-active={open}
-            onClick={() => setOpen((current) => !current)}
-          >
-            <BookOpenTextIcon size={18} weight={count > 0 ? 'fill' : 'regular'} />
-          </IconButton>
+        <button
+          type="button"
+          role="menuitem"
+          className={styles.trigger}
+          title={buttonTitle}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          data-active={open}
+          onClick={() => setOpen((current) => !current)}
+        >
+          <BookOpenTextIcon size={17} weight={count > 0 ? 'fill' : 'regular'} />
+          <span>{t('chat.workspaceDirectiveNotebookTitle')}</span>
           {count > 0 && <span className={styles.count}>{count}</span>}
-        </span>
+        </button>
       </PopoverAnchor>
 
       <PopoverContent
-        align="end"
-        side="bottom"
+        align="start"
+        side="left"
         sideOffset={8}
         widthStrategy="content"
         className={styles.popover}

@@ -40,11 +40,20 @@
   transform: translateX(-50%);
 }
 
+/*
+ * 收起态的**唤出热区**：dock 本体 `pointer-events: none`，靠这块 56×24 的透明区接住鼠标。
+ *
+ * `z-index: 0` 不能省。它和下面的 `.chatSpaceDock > *` 都是「定位 + 没有 z-index」的元素，
+ * 同层里谁在上只看 DOM 顺序，而伪元素 `::after` 排在真实子节点**之后**——于是这块透明区盖住了
+ * 展开后正中间那颗空间芯片的上半截，把它的 hover 和点击整个吃掉（正中间是哪颗随空间数量变，
+ * 五个空间时是第三颗）。压到 0、让子节点显式抬到 1，热区只在收起态起作用。
+ */
 .chatSpaceDock::after {
   content: '';
   position: absolute;
   top: 0;
   left: 50%;
+  z-index: 0;
   width: 56px;
   height: 24px;
   pointer-events: auto;
@@ -55,6 +64,7 @@
   position: absolute;
   top: 0;
   left: 0;
+  z-index: 1;
   width: 100%;
   opacity: 0;
   pointer-events: none;

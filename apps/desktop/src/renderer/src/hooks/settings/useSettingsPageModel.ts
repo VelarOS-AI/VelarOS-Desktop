@@ -7,9 +7,11 @@ import {
   DefaultSettingsTab,
   getSettingsFocusElement,
   getSettingsTabForFocusTarget,
+  isSettingsTab,
   isSettingsTabVisible,
   resolveSettingsTabRoute,
   type SettingsContribution,
+  type SettingsDomain,
   type SettingsFocusTarget,
   type SettingsTab,
   type SettingsTabVisibilityContext,
@@ -32,11 +34,11 @@ interface UseSettingsPageModelInput {
 }
 
 interface SettingsPageModel {
-  activeTab: SettingsTab
+  activeTab: SettingsDomain
   providerCardRef: ProviderCardRef
   /** 领域 → 分区序列 + 可见性输入，供页面折成 tab 与内容。 */
   visibility: SettingsTabVisibilityContext
-  setActiveTab(tab: SettingsTab): void
+  setActiveTab(tab: SettingsDomain): void
 }
 
 export function useSettingsPageModel({
@@ -47,10 +49,13 @@ export function useSettingsPageModel({
 }: UseSettingsPageModelInput): SettingsPageModel {
   const { debugFeaturesEnabled } = useRendererPreferences()
   const featureAccess = useCloudFeatureAccess()
-  const [rawActiveTab, setActiveTab] = useState<SettingsTab>(DefaultSettingsTab)
+  const [rawActiveTab, setActiveTab] = useState<SettingsDomain>(DefaultSettingsTab)
   // 旧 tab 一律折到它现在的落点：路由认得它们（深链 / 书签 / 桌宠产品手册），但页面上没有它们
   // 的格子。折在**读**这一侧而不是写：写侧再包一层就多一个不稳定的函数身份，effect 依赖表跟着脏。
-  const activeTab = resolveSettingsTabRoute(rawActiveTab)
+  // 重定向表只管产品自有 tab；mod 自建 tab（`mod.<id>`）不在表里，原样通过。
+  const activeTab: SettingsDomain = isSettingsTab(rawActiveTab)
+    ? resolveSettingsTabRoute(rawActiveTab)
+    : rawActiveTab
   const providerCardRef = useRef<LooseOptional<HTMLDivElement>>(null)
 
   const visibility = useMemo<SettingsTabVisibilityContext>(

@@ -57,6 +57,7 @@ export {
   resolveGlobalSessionKindSelection,
   restoreFoldersFromRegistry,
   restoreSessionFromDisk,
+  restoreSingleMemberFromArchivedFolderInChatState,
   rewindSessionWorkspaceContextBeforeMessage,
   selectFolderMemberSession,
   selectOrCreateFolderMemberSession,

@@ -39,6 +39,7 @@ type ChatRuntimePick = Pick<
   | 'isLoadingOlderMessages'
   | 'loadOlderMessages'
   | 'resolveConfirmation'
+  | 'buildRewindPlanForMessage'
   | 'rewindToMessage'
   | 'translateThinkingBlock'
   | 'dismissStickyDockItem'

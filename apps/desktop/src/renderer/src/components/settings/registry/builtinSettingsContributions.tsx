@@ -3,12 +3,10 @@ import { SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
 import { ModelSettingsSection } from '../model/ModelSettingsSection'
 import { AppResourcePluginMarketplacePanel } from '../sections/AppResourcePluginMarketplacePanel'
 import { CliConnectorMarketplacePanel } from '../sections/CliConnectorMarketplacePanel'
-import { CustomAgentSettingsPanel } from '../sections/CustomAgentSettingsPanel'
-import { InstalledExtensionsOverviewSection } from '../sections/InstalledExtensionsOverviewSection'
 import { MemorySettingsSection } from '../sections/MemorySettingsSection'
-import { ModsSettingsSection } from '../sections/ModsSettingsSection'
 import { PermissionsSettingsSection } from '../sections/PermissionsSettingsSection'
-import { SkillSettingsPanel } from '../sections/SkillSettingsPanel'
+import { PetSettingsSection } from '../sections/PetSettingsSection'
+import { PreferencesSettingsSection } from '../sections/PreferencesSettingsSection'
 import { SystemSettingsSection } from '../sections/SystemSettingsSection'
 import { ToolSettingsPanel } from '../sections/ToolSettingsPanel'
 
@@ -31,6 +29,11 @@ type ModelSettingsProviderCardRef = Parameters<typeof ModelSettingsSection>[0]['
  */
 export const BuiltinSettingsContributions: readonly SettingsContribution[] = [
   defineSettingsContribution({
+    id: 'builtin.preferences',
+    domain: 'preferences',
+    render: () => <PreferencesSettingsSection />,
+  }),
+  defineSettingsContribution({
     id: 'builtin.system',
     domain: 'system',
     render: () => <SystemSettingsSection />,
@@ -52,31 +55,29 @@ export const BuiltinSettingsContributions: readonly SettingsContribution[] = [
     domain: 'memory',
     render: () => <MemorySettingsSection />,
   }),
-  // 「扩展」页 = 总览 + 四类来源各自的详情分区，order 决定页内顺序。
-  // 插件 / CLI / 技能三个旧 tab 因此变成零贡献（路由重定向到这里，见 SettingsTabRouteRedirects）。
-  defineSettingsContribution({
-    id: 'builtin.extensions.overview',
-    domain: 'extensions',
-    order: 10,
-    render: () => <InstalledExtensionsOverviewSection />,
-  }),
-  defineSettingsContribution({
-    id: 'builtin.skills',
-    domain: 'extensions',
-    order: 130,
-    render: () => <SkillSettingsPanel />,
-  }),
-  defineSettingsContribution({
-    id: 'builtin.agents',
-    domain: 'agents',
-    render: () => <CustomAgentSettingsPanel />,
-  }),
+  /*
+   * 「扩展」页 = 各类来源各自的详情分区，order 决定页内顺序。
+   * 插件 / CLI / 技能 / Agents 等旧 tab 因此变成零贡献（路由重定向到这里，见 SettingsTabRouteRedirects）。
+   *
+   * **总览分区已删**：它把已装的插件 / CLI 列一遍，紧接着下面几块又各列一遍同样的东西
+   * ——同一页两份清单，且下面那份还带完整操作，总览只多出一个计数。Mods 那一组更是第三份，
+   * 而注册表已经搬去独立页面了。聚合层没有第二个消费者时就不该存在。
+   *
+   * **技能与自定义 Agent 的独立分区已删**（§13 判决）：它们是 mod 的两根既有贡献轴
+   * （`skills` / `subAgentTypes`），不再是独立扩展类别——注册面单源在 mod 轴，管理入口是
+   * Mods 页的社区/用户 pack；本地文件档（storage/skills/*.md、agents 目录）保留为
+   * local-dev 便利来源，只是不再有自己的设置面板。
+   */
   defineSettingsContribution({
     id: 'builtin.plugins',
     domain: 'extensions',
     order: 110,
     render: () => <AppResourcePluginMarketplacePanel />,
   }),
+  /*
+   * 官方可选能力包紧跟「官方插件」（§12 边界判决：同为官方发布，只是一个会执行代码、
+   * 一个是纯声明），是 game / remote-host 在打包版里的唯一启停入口。
+   */
   defineSettingsContribution({
     id: 'builtin.connectors',
     domain: 'extensions',
@@ -93,9 +94,31 @@ export const BuiltinSettingsContributions: readonly SettingsContribution[] = [
       </SettingsSection>
     ),
   }),
-  defineSettingsContribution({
-    id: 'builtin.mods',
-    domain: 'mods',
-    render: ({ openDomain }) => <ModsSettingsSection onOpenSettingsDomain={openDomain} />,
-  }),
+  // 注册表已整体搬出设置页（`/mods` 独立页面，左下角账户菜单进）。`mods` 领域因此零分区，
+  // 由 `SettingsTabRouteRedirects` 把深链折到「扩展」——不能只删这一条而不加重定向，
+  // 那会让 `?tab=mods` 落进一个没有任何分区的领域，`buildSettingsContributionIndex` 当场抛错，
+  // 而 `App.tsx` 的 RenderErrorBoundary 不覆盖 `useSettingsPageModel` 的 memo：白屏的是整个应用。
 ]
+
+/**
+ * **可卸载能力**的分区 —— 能力不在就一条都不注册。
+ *
+ * 与上面那批的差别只有一个字：上面是「产品内置」，这里是「装了才有」。哈基米（桌宠）要
+ * 保持随时可卸载，所以它的 tab 不能写死在闭集里生效——`getVisibleSettingsTabDefinitions`
+ * 按「该领域有没有分区」判可见性，因此不注册 = tab 从条上消失，不留空壳。
+ *
+ * 今天的可用性判据是内测资格；将来哈基米整体 mod 化之后，这里换成「该 pack 是否激活」
+ * 即可，调用点与判据形状都不用动。
+ */
+export function materializeRemovableFeatureContributions(input: {
+  petAvailable: boolean
+}): readonly SettingsContribution[] {
+  if (!input.petAvailable) return []
+  return [
+    defineSettingsContribution({
+      id: 'builtin.pet',
+      domain: 'pet',
+      render: () => <PetSettingsSection />,
+    }),
+  ]
+}

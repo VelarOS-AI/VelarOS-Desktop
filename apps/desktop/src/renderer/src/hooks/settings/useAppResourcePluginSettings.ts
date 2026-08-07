@@ -27,7 +27,6 @@ export interface AppResourcePluginCardViewModel {
   upstreamUrl: Nullable<string>
   upstreamLabel: string
   badgeLabel: Nullable<string>
-  canAskModel: boolean
   errorLabel: Nullable<string>
   action: AppResourcePluginActionViewModel
 }
@@ -190,7 +189,6 @@ function buildPluginViewModel(
         : plugin.audience === 'authorized'
           ? t('settings.pluginAuthorizedOnlyBadge')
           : null,
-    canAskModel: plugin.audience === 'public',
     errorLabel,
     action,
   }

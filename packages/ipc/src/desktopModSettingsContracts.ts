@@ -72,19 +72,35 @@ export type ModSettingsField =
  * 蓝图 §3.5 C6：用户视图按**功能领域**组织，不给普通用户强加 mod 心智——所以 mod 只能
  * 提「领域提示」，不能自建分区。声明缺省 / 不认识的领域一律回落 `extensions`（扩展区）。
  * 有意排除 `plugins`（云端资格门控）、`tools` / `mods`（开发者调试视图）。
+ *
+ * `skills` / `agents` 也已摘掉（§13 判决）：两个独立面板退役后它们不再有可见落点，
+ * 声明这两个 domain 的分区会掉进一个渲染不出来的领域。闭集外的 domain 走解析器既有的
+ * 「回落 `extensions` + 留诊断」通道，因此这是纯收窄，不需要新机制。
  */
 export const ModSettingsDomains = [
+  'preferences',
   'system',
   'permissions',
   'model',
   'memory',
-  'skills',
-  'agents',
   'connectors',
   'extensions',
 ] as const
 
 export type ModSettingsDomain = (typeof ModSettingsDomains)[number]
+
+/** mod 自建 tab 的 id 形状：`mod.<modId>`，与产品静态闭集物理隔开。 */
+export type ModOwnedSettingsTabId = `mod.${string}`
+
+/** 拼 mod 自建 tab 的 id。渲染层与校验只认这一条构造，不各自拼字符串。 */
+export function buildModOwnedSettingsTabId(modId: string): ModOwnedSettingsTabId {
+  return `mod.${modId}`
+}
+
+/** 是不是 mod 自建 tab 的 id。 */
+export function isModOwnedSettingsTabId(value: string): value is ModOwnedSettingsTabId {
+  return value.startsWith('mod.') && value.length > 'mod.'.length
+}
 
 /** mod 设置回落的默认领域（声明没给 / 给了不认识的值）。 */
 export const DefaultModSettingsDomain: ModSettingsDomain = 'extensions'
@@ -96,6 +112,25 @@ export interface ModSettingsGroup {
   description?: string
   /** 归入哪个功能领域区；解析期已归一到闭集内。 */
   domain: ModSettingsDomain
+  /**
+   * 作者是否**显式**声明了合法 `domain`（回落值不算）。
+   *
+   * mod 的设置默认只出现在 Mods 页它自己名下——「一个 mod 的注册集中到一起」。声明了领域
+   * 才**额外**在那个功能 tab 出现一份（一投影 + 可选二投影）。没有这一位就分不清「作者要求
+   * 进记忆页」和「作者什么也没说、被回落成了扩展页」，结果是每个 mod 都不请自来。
+   */
+  domainDeclared: boolean
+  /**
+   * 这个分组要不要**自己占一个设置 tab**。
+   *
+   * 声明 `"ownTab": true` 时，分组落进 `mod.<modId>` 这个运行期 tab（标签取 mod 的展示名），
+   * 而不是任何功能领域。tab id 带 `mod.` 前缀是为了与产品自有的静态闭集物理隔开——
+   * mod 永远撞不掉 `system` / `memory` 这些格子。
+   *
+   * 与 {@link ModSettingsGroup.domainDeclared} 是两条独立的路：一个 mod 可以既开自己的 tab，
+   * 又把某个分组投影进功能领域。
+   */
+  ownTab: boolean
   /** 同领域内的排序位；解析期已补默认值。 */
   order: number
   fields: readonly ModSettingsField[]

@@ -162,6 +162,7 @@ export function deriveFoldersFromSessions(
       archivedAt: null,
       archivedMembers: [],
       executionBinding: null,
+      memberExecutionBindings: [],
       createdAt: session.createdAt,
       updatedAt: session.updatedAt,
       memberSessionIds: [session.id],
@@ -214,6 +215,10 @@ export function restoreFoldersFromRegistry(
       entry.memberSessionIds
     ),
     executionBinding: toNullable(entry.executionBinding),
+    // 成员级绑定按成员关系收敛：注册表里指向已不存在成员的记录读时丢掉（与 archivedMembers 同款）。
+    memberExecutionBindings: (entry.memberExecutionBindings ?? []).filter((binding) =>
+      entry.memberSessionIds.includes(binding.memberSessionId)
+    ),
     createdAt: entry.createdAt,
     updatedAt: entry.updatedAt,
     memberSessionIds: [...entry.memberSessionIds],
@@ -851,6 +856,11 @@ function normalizeStoredCheckpoint(value: unknown): Nullable<ConversationCheckpo
     label: isString(candidate.label) ? candidate.label : '',
     createdAt: isNumber(candidate.createdAt) ? candidate.createdAt : 0,
     messageCount: isNumber(candidate.messageCount) ? Math.max(0, candidate.messageCount) : 0,
+    // 缺席即缺席，**不要**回落到 messageCount：它会被 run 结束推进，回退选点拿它当捕获边界会
+    // 多退一轮。旧数据没有这个字段是事实，回退侧据此降级（见 selectRestorableCheckpoint）。
+    captureMessageCount: isNumber(candidate.captureMessageCount)
+      ? Math.max(0, candidate.captureMessageCount)
+      : undefined,
     cutoffTimestamp: isNumber(candidate.cutoffTimestamp) ? candidate.cutoffTimestamp : 0,
     workspaceSnapshot: snapshot,
     workspaceSupported: !isEmpty(snapshot.roots),
@@ -1134,9 +1144,17 @@ function pushTimeline(
   timelines: ChatSessionStateTimelineSnapshot[],
   key: string,
   messages: ChatMessage[],
-  messagePaging: LooseOptional<ChatMessagePaging>
+  messagePaging: LooseOptional<ChatMessagePaging>,
+  truncateToTotalCount?: LooseOptional<number>
 ): void {
-  timelines.push(createDesktopChatTimelineSnapshot(key, messages, toNullable(messagePaging)))
+  timelines.push(
+    createDesktopChatTimelineSnapshot(
+      key,
+      messages,
+      toNullable(messagePaging),
+      truncateToTotalCount
+    )
+  )
 }
 
 export function canSelectSessionWorkspaceContext(folderId: LooseOptional<string>): boolean {
@@ -1251,11 +1269,16 @@ export function moveSidebarFolderMember(
     : null
   const targetFolder = state.folders.find((folder) => folder.id === targetFolderId)
   if (!movingSession || !sourceFolder || !targetFolder) return state
-  // 执行体边界不可拖动合并：engine/solo 或不同 engine/root 的成员绝不跨 folder。
+  // 绑定属于工作区，folder 只是容器：跨 folder 拖动**允许**，绑定跟着这个成员走
+  // （2026-08-07 下沉判决）。唯一仍然拦的是**存量 folder 级绑定**——那时的语义是「全员共用」，
+  // 把一个成员拖进/拖出这种 folder 会静默改变它的执行体，所以两边的 folder 级绑定必须一致。
   if (
     JSON.stringify(sourceFolder.executionBinding) !== JSON.stringify(targetFolder.executionBinding)
   )
     return state
+  const movingBinding = sourceFolder.memberExecutionBindings.find(
+    (binding) => binding.memberSessionId === memberSessionId
+  )
 
   const sourceMemberIds = sourceFolder.memberSessionIds.filter((id) => id !== memberSessionId)
   const sameFolder = sourceFolder.id === targetFolder.id
@@ -1291,6 +1314,10 @@ export function moveSidebarFolderMember(
       return {
         ...folder,
         memberSessionIds: sourceMemberIds,
+        // 绑定随成员离开源 folder；留在这里就成了指向别人成员的孤儿记录。
+        memberExecutionBindings: folder.memberExecutionBindings.filter(
+          (binding) => binding.memberSessionId !== memberSessionId
+        ),
         activeMemberSessionId: resolveMovedFolderActiveMemberId(
           folder.activeMemberSessionId,
           sourceMemberIds,
@@ -1302,6 +1329,14 @@ export function moveSidebarFolderMember(
       return {
         ...folder,
         memberSessionIds: targetMemberIds,
+        memberExecutionBindings: movingBinding
+          ? [
+              ...folder.memberExecutionBindings.filter(
+                (binding) => binding.memberSessionId !== memberSessionId
+              ),
+              movingBinding,
+            ]
+          : folder.memberExecutionBindings,
         activeMemberSessionId: memberSessionId,
       }
 
@@ -1355,6 +1390,10 @@ export function deleteFolderFromChatState(state: ChatState, folderId: string): C
  * 正交之后两轴可以共存：一条已归档的对话里仍可以有单独归档的成员，folder 恢复后它们照旧
  * 保持归档。存量盘上的两种形状（含上一版降解出来的那种）都是合法取值，读回来按语义解释即可，
  * 不做文件迁移。
+ *
+ * **唯一的例外**是 `restoreSingleMemberFromArchivedFolderInChatState`——用户在归档页明确表达
+ * 「整条已归档的对话里我只要这一个工作区回来」时，两格必须一起写才自洽。它被单独拎成一个具名
+ * 函数、且要求调用方先向用户说明代价，正是为了这次改写有名有姓，而不是藏在恢复单个成员的路径里。
  */
 
 /** 归档只改变 folder 可见性；成员会话、消息、工作区快照与成员归档轴全部保留。 */
@@ -1472,6 +1511,55 @@ export function unarchiveFolderMemberInChatState(
             ...entry,
             archivedMembers,
             activeMemberSessionId,
+            updatedAt: restoredAt,
+          }
+        : entry
+    ),
+  }
+}
+
+/**
+ * 从一条**整体已归档**的对话里只恢复一个工作区。
+ *
+ * 两轴正交不等于 folder 轴里的成员只能只读：整条归档时每个工作区仍是一个可单独处置的实体，
+ * 用户在归档页点某个工作区的「取消归档」，意思只能是「只要这一个回来」。落到两轴上唯一自洽的
+ * 写法就是：folder 轴解除归档 + 其余成员各补一条成员归档记录，时间戳沿用 folder 原本的
+ * `archivedAt`（不盖成 now——那是伪造归档时间）。
+ *
+ * 所以这是**唯一**允许同时写两格的函数，代价必须在界面上讲明白：调用方在 folder 有多个成员时
+ * 必须先向用户说明其余工作区会转成单独归档。它们之后照旧能在「对话内已归档的工作区」里逐个
+ * 恢复——不是不可逆，只是不再作为一个整体恢复。要整体恢复就点 folder 级的那颗按钮。
+ */
+export function restoreSingleMemberFromArchivedFolderInChatState(
+  state: ChatState,
+  memberSessionId: string
+): ChatState {
+  const session = state.sessions.find((entry) => entry.id === memberSessionId)
+  const folder = session ? state.folders.find((entry) => entry.id === session.folderId) : null
+  if (!session || !folder || !folder.memberSessionIds.includes(memberSessionId)) return state
+  const folderArchivedAt = folder.archivedAt
+  if (!isPresent(folderArchivedAt)) return state
+
+  const restoredAt = Date.now()
+  const alreadyArchivedIds = new Set(
+    folder.archivedMembers.map((entry) => entry.memberSessionId)
+  )
+  const archivedMembers = [
+    ...folder.archivedMembers.filter((entry) => entry.memberSessionId !== memberSessionId),
+    ...folder.memberSessionIds
+      .filter((id) => id !== memberSessionId && !alreadyArchivedIds.has(id))
+      .map((id) => ({ memberSessionId: id, archivedAt: folderArchivedAt })),
+  ]
+
+  return {
+    ...state,
+    folders: state.folders.map((entry) =>
+      entry.id === folder.id
+        ? {
+            ...entry,
+            archivedAt: null,
+            archivedMembers,
+            activeMemberSessionId: memberSessionId,
             updatedAt: restoredAt,
           }
         : entry
@@ -1766,10 +1854,11 @@ export function rewindSessionWorkspaceContextBeforeMessage(
   session: ChatSession,
   _contextId: string,
   messageId: string,
-  now: number = Date.now()
+  now: number = Date.now(),
+  options: { notice?: Nullable<ChatMessage> } = {}
 ): Nullable<RewindSessionBeforeMessageResult> {
   // 成员即会话：直接对该成员会话回退（不再有容器内 context 维度）。
-  return rewindSessionBeforeMessage(session, messageId, now)
+  return rewindSessionBeforeMessage(session, messageId, now, options)
 }
 
 /** 扁平会话快照：剥离内联 messages 等大字段。 */
@@ -1791,8 +1880,13 @@ function collectSessionWorkerThreads(session: ChatSession): Array<Record<string,
   return session.workerThreads.map((thread) => ({ ...thread }))
 }
 
+/**
+ * @param options.truncateTimelines 让本次保存**缩短**磁盘上的时间线（丢弃超出内存末尾的消息）。
+ *   只有会话回退会传 true：平时的分页保存只增不减，否则一份陈旧的尾窗快照就能删掉磁盘历史。
+ */
 export function serializeSessionForDiskSnapshot(
-  session: ChatSession
+  session: ChatSession,
+  options: { truncateTimelines?: boolean } = {}
 ): ChatSessionStateSaveSnapshot {
   const normalizedSession = session
   const stored = JSON.parse(serializeSessionForDisk(normalizedSession)) as Record<string, unknown>
@@ -1804,7 +1898,10 @@ export function serializeSessionForDiskSnapshot(
     timelines,
     activeTimelineKey,
     normalizedSession.messages,
-    normalizedSession.messagePaging
+    normalizedSession.messagePaging,
+    options.truncateTimelines
+      ? (normalizedSession.messagePaging?.loadedFromIndex ?? 0) + normalizedSession.messages.length
+      : null
   )
 
   return {

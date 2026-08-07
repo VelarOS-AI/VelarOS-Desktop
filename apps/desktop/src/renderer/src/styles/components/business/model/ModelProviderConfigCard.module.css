@@ -1,15 +1,18 @@
 @reference "../../../../index.css";
 
+/*
+ * 本卡此前自带一套私有宽度刻度（212px / 420px），与设置页那套一刀切并行存在——
+ * 同一个问题两处写法，改一边另一边不动。现在一律引用 `SettingsCard` 暴露的共享刻度
+ * （见 `@velaros-ai/ui` product.css 的 `--settings-control-w-*`），本文件不再自定义宽度。
+ *
+ * 保留这一个变量名只是因为 API Key 的状态图标要按控件宽度定位，需要一个可引用的长度。
+ */
 .root {
-  --model-provider-control-width: min(100%, 212px);
-}
-
-.selectControl {
-  width: var(--model-provider-control-width);
-}
-
-.wideControl {
-  width: min(100%, 420px);
+  /*
+   * 整卡一个宽度（`md`）：四行全是文本类字段，混档的后果就是一列参差不齐的框。
+   * 不用 `lg`——为了 Base URL 最后几个字符把整列撑到 420px，代价是每一行都变成大方块。
+   */
+  --model-provider-control-width: var(--settings-control-w-md);
 }
 
 .apiKeyRow {
@@ -33,7 +36,9 @@
 
 .apiKeyInputWrap {
   position: relative;
-  width: var(--model-provider-control-width);
+  /* 与同卡其它控件同宽：本行是「输入框 + 验证按钮」，输入框吃掉按钮以外的全部宽度。 */
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .apiKeyInput {
@@ -90,9 +95,7 @@
 }
 
 @media (max-width: 960px) {
-  .selectControl,
-  .apiKeyInput,
-  .wideControl {
+  .apiKeyInput {
     width: 100%;
   }
 

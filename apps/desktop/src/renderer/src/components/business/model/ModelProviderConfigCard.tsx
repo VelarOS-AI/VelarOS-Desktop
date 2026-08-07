@@ -134,9 +134,8 @@ function ModelProviderConfigCardImpl({
       data-business-model-provider-config-card
       className={StyleUtils.cn(cx('root'), 'velar-settings-card-overflow-visible', className)}
     >
-      <SettingsRow title={copy.providerLabel} description={copy.providerHint}>
+      <SettingsRow title={copy.providerLabel} description={copy.providerHint} control="md">
         <Select
-          className={styles.selectControl}
           size="sm"
           value={provider.value}
           options={provider.options}
@@ -145,10 +144,9 @@ function ModelProviderConfigCardImpl({
       </SettingsRow>
 
       {control.managedByCloud && (
-        <SettingsRow title={copy.modelLabel} description={copy.modelHint}>
+        <SettingsRow title={copy.modelLabel} description={copy.modelHint} control="md">
           <Select
-            className={styles.selectControl}
-            size="sm"
+              size="sm"
             value={control.model.value}
             options={control.model.options}
             disabled={control.model.disabled}
@@ -164,9 +162,9 @@ function ModelProviderConfigCardImpl({
               <SettingsRow
                 title={copy.adapterProviderIdLabel}
                 description={copy.adapterProviderIdHint}
+                control="md"
               >
                 <Input
-                  className={styles.selectControl}
                   size="sm"
                   value={adapter.providerId}
                   placeholder="my-provider"
@@ -201,7 +199,7 @@ function ModelProviderConfigCardImpl({
             </>
           )}
 
-          <SettingsRow title={copy.apiKeyLabel} description={apiKey.hint}>
+          <SettingsRow title={copy.apiKeyLabel} description={apiKey.hint} control="md">
             <div className={cx('apiKeyRow', shouldShowApiKeyStatusIcon && 'apiKeyRowWithStatus')}>
               <div className={cx('apiKeyInputWrap')}>
                 <Input
@@ -257,9 +255,10 @@ function ModelProviderConfigCardImpl({
           </SettingsRow>
 
           {baseURL.visible && (
-            <SettingsRow title={copy.baseUrlLabel} description={copy.baseUrlHint}>
+            // 与同卡其它行同档：整卡一个宽度，左右边缘才齐。URL 在 264px 下差最后几个字符，
+            // 比「为了它把整列撑到 420px」划算——聚焦后可滚动读全。
+            <SettingsRow title={copy.baseUrlLabel} description={copy.baseUrlHint} control="md">
               <Input
-                className={styles.wideControl}
                 size="sm"
                 value={baseURL.value}
                 placeholder={copy.baseUrlLabel}
@@ -268,7 +267,7 @@ function ModelProviderConfigCardImpl({
             </SettingsRow>
           )}
 
-          <SettingsRow title={copy.modelLabel} description={copy.modelHint}>
+          <SettingsRow title={copy.modelLabel} description={copy.modelHint} control="md">
             <TextSelect
               label={copy.modelLabel}
               value={control.model.value}

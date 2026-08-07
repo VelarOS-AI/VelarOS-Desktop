@@ -33,14 +33,13 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { ChatCircleIcon, SidebarSimpleIcon, WrenchIcon } from '@phosphor-icons/react'
+import { ChatCircleIcon, SidebarSimpleIcon } from '@phosphor-icons/react'
 import { optionalWhen,optionalWhenLazy, toNullable } from '@velaros-ai/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 
 import { ChromeBrowserIcon } from '@components/brand'
 import { ChatWindow } from '@components/chat/ChatWindow'
-import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import type { ChatBrowserWorkspaceSurfaceModel } from '@hooks/chat/browser/useChatBrowserWorkspaceSurface'
 import type { useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
 import { useMemoizedFn } from '@hooks/generic'
@@ -93,7 +92,6 @@ export interface ChatBrowserStageSurfaceProps {
   chatPane: ReactNode
   fullChatPane: ReactNode
   chromeState: ChatPageChromeStateModel
-  debugOpen?: boolean
   debugPane?: ReactNode
   debugSidePaneExpanded?: boolean
   initialBrowserSideChatOpen?: boolean
@@ -102,7 +100,6 @@ export interface ChatBrowserStageSurfaceProps {
   sessionId: string
   stageToolbarSlot?: ReactNode
   stageCollapsibleActions?: ReactNode
-  onDebugOpenChange?: (open: boolean) => void
   onCurrentBrowserUrlChange?: (url: Nullable<string>) => void
   onOpenBrowserHome?: () => void
   onRequestedBrowserWorkspacePathConsumed?: () => void
@@ -117,7 +114,6 @@ export function ChatBrowserStageSurface({
   chatPane,
   fullChatPane,
   chromeState,
-  debugOpen = false,
   debugPane,
   debugSidePaneExpanded = false,
   initialBrowserSideChatOpen = true,
@@ -126,7 +122,6 @@ export function ChatBrowserStageSurface({
   sessionId,
   stageToolbarSlot,
   stageCollapsibleActions,
-  onDebugOpenChange,
   onCurrentBrowserUrlChange,
   onOpenBrowserHome,
   onRequestedBrowserWorkspacePathConsumed,
@@ -137,7 +132,6 @@ export function ChatBrowserStageSurface({
 }: ChatBrowserStageSurfaceProps): ReactElement {
   const { t } = useI18n()
   const { isBrowserLayoutActive } = browserSurface
-  const { debugFeaturesEnabled } = useRendererPreferences()
   const [activeBrowserPanel, setActiveBrowserPanel] =
     useState<Nullable<'artifacts' | 'user-scripts'>>(null)
   const [browserMainPaneOpen, setBrowserMainPaneOpen] = useState(true)
@@ -185,10 +179,6 @@ export function ChatBrowserStageSurface({
 
     setBrowserSidePaneOverrideOpen((current) => !current)
   }, [hasBrowserSidePaneOverride])
-
-  const toggleDebugPane = useCallback((): void => {
-    onDebugOpenChange?.(!debugOpen)
-  }, [debugOpen, onDebugOpenChange])
 
   useEffect(() => {
     setTopBarControlsHost(document.getElementById(ChatWorkspaceStageTopBarControlsId))
@@ -263,19 +253,6 @@ export function ChatBrowserStageSurface({
       >
         <ChatCircleIcon size={18} />
       </IconButton>
-      {!!(debugFeaturesEnabled && onDebugOpenChange) && (
-        <IconButton
-          variant="ghost"
-          size="icon-sm"
-          className={workspaceStageStyles.workspaceStageControlButton}
-          title={debugOpen ? t('debug.closePanel') : t('debug.openPanel')}
-          label={debugOpen ? t('debug.closePanel') : t('debug.openPanel')}
-          data-active={debugOpen}
-          onClick={toggleDebugPane}
-        >
-          <WrenchIcon size={18} weight="bold" />
-        </IconButton>
-      )}
     </div>
   ))
   const browserHeaderPersistentAction = optionalWhenLazy(

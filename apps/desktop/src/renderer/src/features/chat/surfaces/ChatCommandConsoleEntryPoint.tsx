@@ -1,13 +1,11 @@
-import { lazy, type ReactElement, Suspense, useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { TerminalWindowIcon } from '@phosphor-icons/react'
-import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
+import { lazy, type ReactElement, Suspense, useEffect } from 'react'
 
 import type { ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
-import { ChatWorkspaceStageTopBarControlsId } from '@/features/chat/surfaces/chatTopBarControlsHost'
-import { useI18n } from '@/i18n'
 
-import styles from '@/styles/features/chat/ChatCommandConsole.module.css'
+import {
+  setChatCommandConsoleOpen,
+  useChatCommandConsoleOpen,
+} from './chatCommandConsoleOpenStore'
 
 const LazyChatCommandConsoleSurface = lazy(async () =>
   import('./ChatCommandConsoleSurface').then((module) => ({
@@ -20,61 +18,39 @@ interface ChatCommandConsoleEntryPointProps {
   messages: ChatMessage[]
   sessionId: string
   sessionRootPath: Nullable<string>
-  topBarHostId?: string
 }
 
 /**
- * PERF GUARD: 常驻入口只保留轻量按钮；命令详情、后台任务订阅与拖拽面板在首次打开后加载。
+ * PERF GUARD: 常驻入口只保留一个开合位；命令详情、后台任务订阅与拖拽面板在首次打开后加载。
  * 不要让 ChatPage 直接渲染 ChatCommandConsoleSurface，否则关闭状态也会加载完整命令台。
  *
- * 触发按钮**只在这里实现一份**：面板自己不再画按钮（它被打开时按钮已经在了，两份实现只会各自
- * 找一次宿主 div、各自维护一份 open 态）。
+ * 触发按钮**只有一份**，在顶栏的「⋯」溢出菜单里（`ChatTopBarOverflowMenu`）。它与本组件
+ * 隔着一整棵浮层子树，因此开合位住在模块级 store 里，不在这里 useState——见
+ * `chatCommandConsoleOpenStore` 的判决。
  */
 export function ChatCommandConsoleEntryPoint({
   activeProjectRootPath,
   messages,
   sessionId,
   sessionRootPath,
-  topBarHostId = ChatWorkspaceStageTopBarControlsId,
-}: ChatCommandConsoleEntryPointProps): ReactElement {
-  const { t } = useI18n()
-  const [open, setOpen] = useState(false)
-  const [topBarHost, setTopBarHost] = useState<Nullable<HTMLElement>>(null)
+}: ChatCommandConsoleEntryPointProps): Nullable<ReactElement> {
+  const open = useChatCommandConsoleOpen()
 
-  useEffect(() => {
-    setTopBarHost(document.getElementById(topBarHostId))
-  }, [topBarHostId])
+  // 开合位是模块级的，会话切换时不会自己复位：面板里装的是上一条会话的命令，留着就是串台。
+  useEffect(() => () => setChatCommandConsoleOpen(false), [sessionId])
 
-  const trigger = (
-    <IconButton
-      variant="ghost"
-      size="icon-sm"
-      className={styles.topBarButton}
-      title={t('commandConsole.title')}
-      label={t('commandConsole.title')}
-      aria-pressed={open}
-      data-active={open}
-      onClick={() => setOpen((current) => !current)}
-    >
-      <TerminalWindowIcon size={18} />
-    </IconButton>
-  )
+  if (!open) return null
 
   return (
-    <>
-      {topBarHost ? createPortal(trigger, topBarHost) : null}
-      {open && (
-        <Suspense fallback={null}>
-          <LazyChatCommandConsoleSurface
-            activeProjectRootPath={activeProjectRootPath}
-            messages={messages}
-            open
-            sessionId={sessionId}
-            sessionRootPath={sessionRootPath}
-            onOpenChange={setOpen}
-          />
-        </Suspense>
-      )}
-    </>
+    <Suspense fallback={null}>
+      <LazyChatCommandConsoleSurface
+        activeProjectRootPath={activeProjectRootPath}
+        messages={messages}
+        open
+        sessionId={sessionId}
+        sessionRootPath={sessionRootPath}
+        onOpenChange={setChatCommandConsoleOpen}
+      />
+    </Suspense>
   )
 }

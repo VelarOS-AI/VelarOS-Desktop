@@ -73,6 +73,7 @@ import {
 import {
   appendCheckpoint,
   buildCheckpointLabel,
+  resolveAbsoluteMessageIndex,
 } from '../../../state/session/conversationCheckpoints.pure'
 import { buildSessionLineageContext } from '../useChat/pure'
 
@@ -381,7 +382,11 @@ export function useChatExecutionSendMessage({
         submission.summary || normalizedText,
         userMessage.timestamp
       )
-      const checkpointBoundaryCount = currentSession.messages.length
+      // 绝对下标：分页会话的 messages 只是尾窗，用相对长度记边界会让回退选点整体偏移。
+      const checkpointBoundaryCount = resolveAbsoluteMessageIndex(
+        currentSession.messagePaging,
+        currentSession.messages.length
+      )
       let checkpointCapture: Awaited<ReturnType<typeof captureProjectCheckpoint>>
       try {
         checkpointCapture = await runWorkspaceMutationQueued(() =>
@@ -415,6 +420,7 @@ export function useChatExecutionSendMessage({
           label: checkpointLabel,
           createdAt: userMessage.timestamp,
           messageCount: checkpointBoundaryCount,
+          captureMessageCount: checkpointBoundaryCount,
           cutoffTimestamp: userMessage.timestamp,
           workspaceSnapshot: checkpointCapture.snapshot,
           workspaceSupported: checkpointCapture.supported,

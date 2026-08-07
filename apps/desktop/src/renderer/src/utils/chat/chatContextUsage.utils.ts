@@ -4,7 +4,7 @@ import {
   ContextUsageHighWatermarkPercent,
   estimateContextUsage,
 } from '@velaros-ai/agent/chat'
-import { isEmpty,last } from '@velaros-ai/core'
+import { isEmpty, last } from '@velaros-ai/core'
 
 import type {
   ChatMessage,
@@ -12,7 +12,6 @@ import type {
   ChatTurnContextSnapshot,
 } from '@hooks/chat/runtime/models/chatTypes'
 import { serializeMessages } from '@hooks/chat/state/session/chatSessionMessageState'
-import { formatRoundedKNumber } from '@utils/format/numberFormat.utils'
 
 export type ChatContextUsageTone = 'safe' | 'warning' | 'danger'
 
@@ -20,24 +19,6 @@ export interface ChatContextUsageSnapshot extends ContextUsageEstimate {
   model: string
   isRuntimeBacked: boolean
   isEarlyEstimate: boolean
-}
-
-export interface ChatContextUsageDisplayMetrics {
-  pressurePercentLabel: string
-  tokenPercentLabel: string
-  usedTokenLabel: string
-  totalTokenLabel: string
-  zoneBreakdownLabel: Nullable<string>
-  zoneRows: ChatContextUsageZoneRow[]
-}
-
-export interface ChatContextUsageZoneRow {
-  zone: string
-  usedTokens: number
-  limitTokens: number
-  overBudgetTokens: number
-  usagePercent: number
-  pressureLabel: string
 }
 
 const MinimumVisibleContextUsageRingPercent = 3
@@ -130,7 +111,13 @@ function mapRuntimeContextUsageEstimate(
   }
 }
 
-/** 色阶按最终展示的占用率算——治理投影在场时展示的是治理占用率,配色必须跟着同一个数。 */
+/**
+ * 色阶。
+ *
+ * 两条阈值都是按**占模型可用窗口**定义的（送核门的高水位与红线），所以喂进来的必须也是这把
+ * 尺子的数。治理器那套「占治理窗口 G」的占用率不是它——两者可以差一个量级，用错色阶就会在
+ * 远未接近门红线时报警，或反过来。
+ */
 export function resolveChatContextUsageTone(percent: number): ChatContextUsageTone {
   if (percent >= ContextUsageCompactionPercent) return 'danger'
 
@@ -149,6 +136,13 @@ export function formatChatContextUsagePercent(percent: number): string {
   return `${percent.toFixed(1)}%`
 }
 
+/**
+ * 环的弧长。
+ *
+ * 3% 地板是**可读性下限**，不是另一把尺子：20px 圆环上 3% 弧长只有约 2px，再小就是零像素，
+ * 「有一点点」和「一点没有」会画成同一个样子。它只在真值本身小于 3% 时生效——那一档谁也不会
+ * 从弧长上读数，读数看 tooltip。
+ */
 export function formatChatContextUsageRingProgress(percent: number): string {
   const clampedPercent = Math.min(100, Math.max(0, percent))
   const visiblePercent =
@@ -157,73 +151,4 @@ export function formatChatContextUsageRingProgress(percent: number): string {
       : clampedPercent
 
   return `${visiblePercent}%`
-}
-
-export function buildChatContextUsageDisplayMetrics(
-  usage: Pick<
-    ContextUsageEstimate,
-    'contextWindow' | 'usableContextWindow' | 'estimatedTokens' | 'percent' | 'tokenPercent'
-  >,
-  locale: string,
-  runtimeEstimate?: LooseOptional<
-    Pick<ChatRuntimeContextUsageEstimate, 'zoneDiagnostics' | 'pressureKind'>
-  >
-): ChatContextUsageDisplayMetrics {
-  const zoneRows = buildZoneDisplayRows(runtimeEstimate?.zoneDiagnostics, locale)
-  return {
-    pressurePercentLabel: formatChatContextUsagePercent(usage.percent),
-    tokenPercentLabel: formatChatContextUsagePercent(usage.tokenPercent),
-    usedTokenLabel: formatRoundedKNumber(locale, usage.estimatedTokens),
-    totalTokenLabel: formatRoundedKNumber(locale, usage.usableContextWindow),
-    zoneBreakdownLabel: buildZoneBreakdownLabel(runtimeEstimate?.zoneDiagnostics, locale),
-    zoneRows,
-  }
-}
-
-export function buildZoneDisplayRows(
-  zoneDiagnostics: ChatRuntimeContextUsageEstimate['zoneDiagnostics'],
-  locale: string
-): ChatContextUsageZoneRow[] {
-  if (!zoneDiagnostics?.length) return []
-
-  return zoneDiagnostics
-    .slice()
-    .sort((left, right) => right.usedTokens - left.usedTokens)
-    .slice(0, 5)
-    .map((zone) => {
-      const limitTokens = Math.max(zone.effectiveLimitTokens, 1)
-      const usagePercent = (zone.usedTokens / limitTokens) * 100
-      const pressureLabel =
-        zone.overBudgetTokens > 0
-          ? locale.startsWith('zh')
-            ? `超预算 +${zone.overBudgetTokens}`
-            : `Over +${zone.overBudgetTokens}`
-          : formatChatContextUsagePercent(usagePercent)
-
-      return {
-        zone: zone.zone,
-        usedTokens: zone.usedTokens,
-        limitTokens,
-        overBudgetTokens: zone.overBudgetTokens,
-        usagePercent,
-        pressureLabel,
-      }
-    })
-}
-
-function buildZoneBreakdownLabel(
-  zoneDiagnostics: ChatRuntimeContextUsageEstimate['zoneDiagnostics'],
-  locale: string
-): Nullable<string> {
-  if (!zoneDiagnostics?.length) return null
-
-  const topZones = zoneDiagnostics
-    .filter((zone) => zone.overBudgetTokens > 0)
-    .slice(0, 3)
-    .map((zone) => `${zone.zone} +${zone.overBudgetTokens}`)
-  if (isEmpty(topZones)) return null
-
-  return locale.startsWith('zh')
-    ? `分区压力：${topZones.join(' · ')}`
-    : `Zone pressure: ${topZones.join(' · ')}`
 }

@@ -233,6 +233,7 @@ import type {
   ScheduledTasksChangedEvent,
   ScheduledTaskUpdateInput,
   ScreenRecordingPermissionStatus,
+  SessionMemoryCaptureState,
   SystemBackgroundTasksChangedEvent,
   SystemDefaultEditorOption,
   SystemInstallModFromDirectoryRequest,
@@ -474,6 +475,11 @@ export interface SystemSetAppResourcePluginEnabledRequest {
 
 export type IpcRequestContracts = {
   [IpcChannel.AgentEngine_Probe]: IpcRequestContract<
+    AgentEngineProbeRequest,
+    Result<AgentEngineProbeReport>
+  >
+  // 请求形状与探针共用：两条都只需要「哪个引擎」，登录完回的也是一份探针报告。
+  [IpcChannel.AgentEngine_Login]: IpcRequestContract<
     AgentEngineProbeRequest,
     Result<AgentEngineProbeReport>
   >
@@ -895,6 +901,14 @@ export type IpcRequestContracts = {
   [IpcChannel.Memory_ExcludeSession]: IpcRequestContract<
     [sessionId: string],
     Result<MemorySessionExclusionSummary>
+  >
+  [IpcChannel.Memory_GetSessionCapture]: IpcRequestContract<
+    [sessionId: string],
+    Result<SessionMemoryCaptureState>
+  >
+  [IpcChannel.Memory_SetSessionCapture]: IpcRequestContract<
+    [sessionId: string, override: Nullable<boolean>],
+    Result<SessionMemoryCaptureState>
   >
 
   [IpcChannel.Tool_GetOverview]: IpcRequestContract<void, Result<DesktopToolOverview>>

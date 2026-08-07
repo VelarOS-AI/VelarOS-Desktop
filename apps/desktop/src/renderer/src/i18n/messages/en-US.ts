@@ -75,7 +75,7 @@ export const enUSMessages = {
     profileMonthCostCredits: 'Estimated cost / Credits used',
     profileCreditsValue: '{value} Credits',
     profileEntitlements: 'Account benefits',
-    profilePluginMarketplace: 'Plugin marketplace',
+    profilePluginMarketplace: 'Official plugins',
     profileExperimental: 'Experimental features',
     profileEnabled: 'Enabled',
     profileUnavailable: 'Not included',
@@ -122,6 +122,7 @@ export const enUSMessages = {
       'Cost uses current model pricing delivered by VelarOS Cloud; “—” means pricing is unavailable. Your provider bill is authoritative.',
     menuSettings: 'Settings',
     menuArchive: 'Archive',
+    menuMods: 'Mods',
     menuTour: 'Onboarding tour',
     menuFeedback: 'AI Support',
     menuRedeemCode: 'Use redemption code',
@@ -202,10 +203,6 @@ export const enUSMessages = {
       "Your market's promotional pricing is available until {promotionalPricingEndsAt}.",
     activeAccess: 'Access is active',
     redeemCodeUntil: 'Redeemed access valid until {date}',
-    featureRequiresFullPlanTitle: 'Released feature access',
-    pluginMarketplaceRequiresFullPlan:
-      'The public plugin marketplace is a released feature available to every user.',
-    viewFullPlans: 'View full plans',
     redeemTitle: 'Use redemption code',
     redeemDescription: 'Apply a redemption code to this account.',
     redeemCodeLabel: 'Redemption code',
@@ -846,12 +843,13 @@ export const enUSMessages = {
     gameStageUnitMs: '{value} ms',
     gameStageUnitSeconds: '{value} s',
     engineRoot: 'External agent',
-    engineRootHint: 'Let an external coding agent own this project session',
-    engineStartTitle: 'Start an external agent workspace',
+    engineRootHint: 'Hand this project session to an external agent',
+    engineStartTitle: 'Let Codex or Claude do the work',
+    engineStartTitleNamed: 'Let {name} work with you',
     engineSetupTitle: 'New external agent workspace',
     engineSetupDescription:
       'Choose the engine and the only project folder it may work in. This binding cannot be changed later.',
-    engineSelectLabel: 'Agent engine',
+    engineSelectLabel: 'External agent',
     engineFolderLabel: 'Project folder',
     engineChooseFolder: 'Choose a project folder',
     engineBindingHint:
@@ -861,6 +859,11 @@ export const enUSMessages = {
     engineProbeChecking: 'Checking the external agent…',
     engineReady: '{name} is ready',
     engineProbeFailed: '{name} is unavailable',
+    engineLoginAction: 'Sign in to {name}',
+    engineLoginHint: 'Opens your browser to authorize {name}; credentials stay with the CLI.',
+    engineLoginWaiting: 'Waiting for browser authorization…',
+    engineLoginFailed: 'Sign-in incomplete — click to retry',
+    engineLoginFailedHint: '{name} sign-in did not complete (authorization cancelled, or the CLI needs an interactive terminal).',
     engineProbeFailedHint: 'Check the local CLI installation, then try again.',
     engineProbeRetry: 'Check again',
     folderRegistrySaveFailed: 'Failed to save conversation folders',
@@ -1090,7 +1093,7 @@ export const enUSMessages = {
     archiveWorkspace: 'Archive workspace',
     archiveWorkspaceErrorTitle: 'Failed to archive workspace',
     archiveWorkspaceErrorFallback: 'Something went wrong while archiving the workspace.',
-    excludeFromMemory: 'Do not remember this conversation',
+    excludeFromMemory: "Delete this conversation's memories",
     excludeFromMemoryPending: 'Withdrawing from memory…',
     excludeFromMemorySuccess: 'This conversation was withdrawn from memory ({count} entries).',
     excludeFromMemoryEmpty: 'This conversation produced no memories yet; nothing to withdraw.',
@@ -1165,6 +1168,12 @@ export const enUSMessages = {
       'Messages, workspace state, and checkpoints in this session will be permanently deleted. This cannot be undone.',
     deleteWorkspaceDialogDescription:
       'Messages, workspace state, and checkpoints in this workspace will be permanently deleted. Its folder and other workspaces are not affected. This cannot be undone.',
+    deleteLastWorkspaceDialogDescription:
+      'This is the last workspace in the chat, so deleting it permanently deletes the whole chat as well. This cannot be undone.',
+    restoreWorkspaceDialogTitle: 'Restore only the workspace "{title}"?',
+    restoreWorkspaceDialogDescription:
+      'The chat returns to the sidebar showing just this workspace; the other {count} workspaces become individually archived and can be restored one by one later.',
+    restoreWorkspaceConfirmAction: 'Restore only this workspace',
     deleteConfirmAction: 'Delete permanently',
     deleteErrorTitle: 'Failed to permanently delete session',
     deleteErrorFallback: 'Something went wrong while deleting the session. Please try again.',
@@ -1191,8 +1200,12 @@ export const enUSMessages = {
     externalAgentBridgeCancelPairing: 'Cancel pairing',
     externalAgentBridgeGenerateCode: 'Pair this VelarOS once',
     externalAgentBridgeRepair: 'Pair again',
-    workspaceDirectiveNotebookButton: 'Workspace notebook ({count})',
-    workspaceDirectiveNotebookTitle: 'Workspace notebook',
+    topBarMoreActions: 'More',
+    sessionMemoryCapture: 'Remember automatically',
+    toggleScrollNavigator: 'Scroll navigator',
+    sessionMemoryDelete: "Delete this conversation's memories",
+    workspaceDirectiveNotebookButton: 'Standing instructions ({count})',
+    workspaceDirectiveNotebookTitle: 'Standing instructions',
     workspaceDirectiveNotebookDescription:
       'Instructions the model keeps following even when conversation history is compressed.',
     workspaceDirectiveNotebookLoading: 'Loading…',
@@ -1277,6 +1290,7 @@ export const enUSMessages = {
     placeholder: 'Ask VelarOS Desktop…',
     suggestionTabHint: 'Tab',
     suggestionOpenHint: 'Open',
+    suggestionCycleHint: '{index}/{total}',
     memorySuggestionsTitle: 'Inspired by your memory',
     nextStepSuggestionsTitle: 'Suggested next steps',
     running: 'Running…',
@@ -1321,6 +1335,7 @@ export const enUSMessages = {
     htmlArtifactHideCode: 'Hide source',
     htmlArtifactRenderError: 'This page ran into a rendering problem.',
     htmlArtifactRetry: 'Retry',
+    htmlArtifactIncomplete: 'This artifact was never finished — the stream ended early.',
     richExpand: 'Expand',
     richCollapse: 'Collapse',
     richSearchTitle: 'Web search',
@@ -1368,8 +1383,16 @@ export const enUSMessages = {
     scheduledTaskCardCreatedDescription: 'Created “{name}”. You can find it on the Tasks board.',
     rewindToBeforeMessage: 'Rewind to before this turn',
     rewindDialogTitle: 'Rewind to before this turn?',
-    rewindDialogDescription: 'Deletes conversation after this turn.',
+    rewindDialogDescription:
+      'Deletes this turn and everything after it — {turns} turn(s), {messages} message(s).',
+    rewindDialogNoSnapshot:
+      '{files} file(s) changed after this point, but there is no snapshot for it (the project must be a git repository), so files will not be rolled back.',
+    rewindDialogKeepFiles: 'Rewind the conversation only',
+    rewindDialogKeepFilesHint:
+      'Files on disk stay as they are ({files} changed after this point). The AI will be told that files were not rolled back.',
     rewindDialogRestoreFiles: 'Also roll back files',
+    rewindDialogRestoreFilesHint:
+      'Restores {roots} project root(s) to this point: files you edited by hand afterwards are overwritten, and files created afterwards are deleted.',
     rewindConfirmAction: 'Rewind',
     rewindPendingAction: 'Rewinding…',
     rewindSuccessTitle: 'Rewound to the selected point',
@@ -1378,7 +1401,31 @@ export const enUSMessages = {
     rewindErrorFallback: 'Something went wrong while rewinding the conversation state.',
     rewindWhileActive:
       'The current run is still active, so the conversation cannot be rewound yet.',
+    rewindAppliedFilesOnly:
+      'Files were rolled back, but the conversation could not be truncated. Reload and try again.',
     rewindMessageNotFound: 'The message to rewind to could not be found.',
+    rewindNoticeExpand: 'Details',
+    rewindNoticeCollapse: 'Hide',
+    rewindNoticeListOverflow: '{items} and {rest} more',
+    rewindNoticeSummaryDiverged:
+      'Rewound {turns} turn(s), {messages} message(s) · files not rolled back',
+    rewindNoticeSummaryRestored: 'Rewound {turns} turn(s), {messages} message(s) · files restored',
+    rewindNoticeRemoved:
+      '[conversation rewind] The {turns} turn(s) starting here — {messages} message(s) — were removed from the history by the user. Those turns issued {tools} tool call(s): {toolNames}.',
+    rewindNoticeRemovedNoTools:
+      '[conversation rewind] The {turns} turn(s) starting here — {messages} message(s) — were removed from the history by the user.',
+    rewindNoticeCarriedDivergence:
+      'The removed range also contained {notices} earlier rewind notice(s): that earlier rewind was likewise never reconciled, and its original record is gone along with this one.',
+    rewindNoticeFilesKept:
+      'Files were NOT rolled back: these files were modified during the removed turns and were not restored by this rewind — {files}.',
+    rewindNoticeFilesUntouched:
+      'No file changes were recorded in those turns; whatever those tool calls did outside the filesystem was not undone.',
+    rewindNoticeFilesRestored:
+      'Files were restored: {roots} project root(s) were reset to this point. Effects outside the filesystem — shell commands, network requests, git commits, browser actions — are not in the snapshot and were not undone.',
+    rewindNoticeFilesPartiallyFailed:
+      'Only {restored} root(s) were restored; these roots failed and their state is unknown — {failed}.',
+    rewindNoticeGuidance:
+      'So: do not assume the files on disk match the conversation history above — re-read any file before changing it. Tool results from the removed turns may still be retrievable via context:recall; do not resume that work from them unless the user asks again.',
     messageRenderFailed: 'This message is temporarily unavailable',
     messageRenderDescription:
       'VelarOS ran into a software problem. This was not caused by anything you did.',
@@ -1449,7 +1496,7 @@ export const enUSMessages = {
     // engine's own declaration (both engines run this turn read-only).
     engineGoalModePreflightTitle: 'Enable “{mode}”?',
     engineGoalModePreflightEnabled: '“{mode}” enabled',
-    engineReasoningModelDefaultHint: ' (this model usually runs {tier})',
+    engineReasoningModelDefaultHint: ' (this model’s default tier)',
     engineModelCatalogLoading: 'Reading the model catalog…',
     engineModelCatalogUnavailable: 'Model catalog unavailable',
     engineModelCatalogRequestFailed:
@@ -1831,6 +1878,7 @@ export const enUSMessages = {
   },
   debug: {
     panelTitle: 'Debug panel',
+    panelLabel: 'Debug panel',
     openPanel: 'Open debug panel',
     closePanel: 'Close debug panel',
     downloadModelContext: 'Download debug package',
@@ -2312,7 +2360,11 @@ export const enUSMessages = {
   },
   settings: {
     title: 'Settings',
+    tabPreferences: 'Preferences',
     tabSystem: 'System',
+    tabPet: 'Desktop pet',
+    petGroupPresenceTitle: 'Presence',
+    petGroupCompanionTitle: 'Proactive companion',
     tabPermissions: 'Permissions',
     tabModel: 'AI Model',
     tabMemory: 'Memory',
@@ -2372,15 +2424,12 @@ export const enUSMessages = {
     modsPermissionRevoke: 'Revoke',
     modsPermissionRevoked: 'Revoked "{permission}" from "{id}".',
     modsUnsignedSource: 'Unsigned source',
-    marketUnsignedSourceBadge: 'Unsigned source',
-    marketUninstallAction: 'Uninstall',
-    marketUninstallingLabel: 'Uninstalling…',
     modSettingsSource: 'From {mod}',
     contributionRenderFailed:
       'Settings section from "{source}" failed to render and was skipped: {reason}',
-    pluginMarketplaceTitle: 'Plugin marketplace',
+    pluginMarketplaceTitle: 'Official plugins',
     pluginMarketplaceDescription:
-      'Built-in optional enhancement plugins, integrated from open-source projects. Without a download the built-in fallback applies; download and enable to unlock the full enhancement, and disable any time to fall back.',
+      'Official extensions that run code (runtimes, model access, native UI). Only VelarOS publishes them, and they install in one click from the official source. Without a download the built-in fallback applies; download and enable to unlock the full enhancement, and disable any time to fall back.',
     pluginCatalogLoading: 'Reading plugin status…',
     pluginCatalogEmpty: 'No plugin resources to show.',
     pluginCodeGraphTitle: 'CodeGraph',
@@ -2409,9 +2458,6 @@ export const enUSMessages = {
     pluginVersion: 'Version {version}',
     pluginUpstreamLink: 'View on GitHub — download and place it in the target directory yourself',
     pluginInstallAction: 'Download',
-    pluginAskModelAction: 'Ask the model to install',
-    pluginAskModelPrompt:
-      'Please install the {plugin} resource plugin for me: fetch the runtime artifact for my current platform from upstream and place it in the app plugin-resources directory with the expected layout. When done, remind me to check Settings → Plugins for the Available status.',
     pluginInstallRetryAction: 'Retry download',
     pluginEnableSwitchLabel: 'Enable enhancement',
     pluginInstallPhaseDownloading: 'Downloading {percent}%',
@@ -2435,10 +2481,10 @@ export const enUSMessages = {
       'MarkItDown resource package is missing; document-to-Markdown conversion is disabled.',
     petLabel: 'Desktop pet',
     petHint:
-      'Keep Hajimi on your desktop: click to explore features or tell it what to do — it drives VelarOS for you. The switch persists across launches.',
+      'Keep the desktop pet on your desktop: click to explore features or tell it what to do — it drives VelarOS for you. The switch persists across launches.',
     petProactiveLabel: 'Proactive companionship',
     petProactiveHint:
-      'Let Hajimi locally observe scheduled tasks and remembered open loops, with quiet hours, deduplication, and a daily interruption budget.',
+      'Let the desktop pet locally observe scheduled tasks and remembered open loops, with quiet hours, deduplication, and a daily interruption budget.',
     petProactiveVoiceLabel: 'Speak proactively',
     petProactiveVoiceHint:
       'Speak high-value reminders with local text-to-speech while showing the same message in a bubble.',
@@ -2458,7 +2504,7 @@ export const enUSMessages = {
       'The left value separates any two reminders; the right value delays the same topic.',
     petProactiveGlobalCooldown: 'Global cooldown in minutes',
     petProactiveTopicCooldown: 'Same-topic cooldown in minutes',
-    petSummonAction: 'Summon Hajimi',
+    petSummonAction: 'Summon the desktop pet',
     cliConnectorTitle: 'External CLI connectors',
     cliConnectorDescription:
       'Connect local third-party CLIs (GitHub, Lark, Gmail, etc.) so the agent can call them directly: install with one guided step, authenticate when needed, and use them without any toggle once ready.',
@@ -2549,7 +2595,7 @@ export const enUSMessages = {
     advancedRuntimeHint:
       'Low-frequency runtime parameters live here so the composer stays focused on common actions.',
     agentEnginesEnabledLabel: 'External agent engines',
-    agentEnginesEnabledHint: 'Allow project sessions that are owned by Claude Code or Codex.',
+    agentEnginesEnabledHint: 'Allow project sessions that are owned by Claude or ChatGPT.',
     runProfileOverrideLabel: 'Experimental runProfile override',
     runProfileOverrideHint:
       'Leave on automatic unless you are debugging tool budgets or context budgets.',
@@ -2583,8 +2629,9 @@ export const enUSMessages = {
     memoryCaptureChatLabel: 'Conversations',
     memoryCaptureChatHint:
       'Retain user messages and conversation evolution for continuity across sessions.',
+    memoryCaptureExcludeSessionTitle: 'Per-conversation memory',
     memoryCaptureExcludeSessionHint:
-      'To keep one conversation out of memory, use "Do not remember this conversation" on that session in the sidebar (requires a backend that supports per-source exclusion).',
+      'To keep one conversation out of memory, turn off "Remember automatically" in the "…" menu at the top right of the chat page, or use the delete button on that row to clear what was already captured (requires a backend that supports per-source exclusion).',
     memoryCaptureWorkspaceLabel: 'Workspace',
     memoryCaptureWorkspaceHint:
       'Record successful inspect, edit, execute, and development-code actions without copying file bodies or command output.',
@@ -2713,88 +2760,6 @@ export const enUSMessages = {
     projectDiscoveryRootAdded: 'Common folder added.',
     projectDiscoveryRootRemoved: 'Common folder removed.',
     projectDiscoveryRootAlreadyAdded: 'This directory is already in the common folders list.',
-    skillPageDescription:
-      'Skills are markdown files on disk: the model invokes them by description, and typing / in chat loads one manually. Download from the market or import local files.',
-    skillTabInstalled: 'Installed',
-    skillTabMarket: 'Market',
-    skillInstalledEmptyTitle: 'No skills installed yet',
-    skillInstalledEmptyDescription:
-      'Download from the market, import a local md file, or drop files into the skills directory.',
-    skillMarketEmpty: 'No skills available in the market.',
-    skillImportAction: 'Upload local',
-    skillExportAction: 'Export',
-    skillPreviewAction: 'Preview',
-    skillRevealAction: 'Reveal in folder',
-    skillDeleteAction: 'Delete',
-    skillDeleteConfirmAction: 'Confirm delete',
-    skillDisableAction: 'Disable skill',
-    skillEnableAction: 'Enable skill',
-    skillInstallAction: 'Install',
-    skillUpdateAction: 'Update',
-    skillInstalledBadge: 'Installed',
-    skillBuiltInBadge: 'Built in',
-    skillOptionalEnhancementBadge: 'Optional enhancement',
-    skillSourceLocalFile: 'Local file',
-    skillSourceMod: 'From mod “{mod}”',
-    skillSystemBoundBadge: 'System-bound',
-    skillHiddenSectionTitle: 'System-bound skills',
-    skillHiddenSectionDescription:
-      'These VelarOS-maintained skills are tied to runtime capabilities and cannot be disabled or deleted.',
-    skillInstallingLabel: 'Installing…',
-    skillInstallFailed: 'Install failed: {reason}',
-    skillVersion: 'Version {version}',
-    skillUpdatedAt: 'Updated {date}',
-    skillErrorMarketUnavailable:
-      'Could not fetch the skill market manifest. Check the network or market source.',
-    skillErrorManifestInvalid: 'The market manifest is malformed.',
-    skillErrorEntryMissing: 'The manifest has no entry for this skill.',
-    skillErrorChecksumMismatch: 'Skill file checksum mismatch; install aborted.',
-    skillErrorFrontmatterName: 'The skill file is missing a frontmatter "name" field.',
-    skillErrorBodyEmpty: 'The skill file body is empty.',
-    skillErrorImportUnreadable: 'Could not read the selected file.',
-    skillErrorImportMdOnly: 'Only .md skill files can be uploaded.',
-    skillErrorGeneric: 'Operation failed. Please try again.',
-    agentPageDescription:
-      'Custom sub-agents are markdown files on disk: frontmatter defines name/scope/tools/model, the body is the prompt; the main agent only dispatches them when a task clearly matches the description.',
-    agentEmptyTitle: 'No custom sub-agents yet',
-    agentEmptyDescription:
-      'Create one, import a local md file, or drop files into the agents directory.',
-    agentCreateAction: 'New',
-    agentImportAction: 'Import',
-    agentPreviewAction: 'Preview',
-    agentEditAction: 'Edit',
-    agentRevealAction: 'Reveal in folder',
-    agentDeleteAction: 'Delete',
-    agentDeleteConfirmAction: 'Confirm delete',
-    agentEditorTitleNew: 'New custom sub-agent',
-    agentEditorTitleEdit: 'Edit {id}',
-    agentEditorSave: 'Save',
-    agentBaseLabel: 'base: {base}',
-    agentUpdatedAt: 'Updated {date}',
-    agentSourceLocalFile: 'Local file',
-    agentSourceMod: 'From mod “{mod}”',
-    agentErrorFrontmatterName: 'Frontmatter is missing the name field',
-    agentErrorFrontmatterDescription:
-      'Frontmatter is missing the description field (the main agent relies on it to decide when to dispatch)',
-    agentErrorBodyEmpty: 'The prompt body is empty',
-    agentErrorBaseInvalid: 'base must be a builtin sub-agent type',
-    agentErrorIdConflictsBuiltin: 'The id conflicts with a builtin type; choose another name',
-    agentErrorImportUnreadable: 'Could not read the selected file',
-    agentTabInstalled: 'Installed',
-    agentTabMarket: 'Market',
-    agentMarketEmpty: 'No custom agents available in the market yet.',
-    agentInstallAction: 'Install',
-    agentUpdateAction: 'Update',
-    agentInstalledBadge: 'Installed',
-    agentInstallingLabel: 'Installing…',
-    agentInstallFailed: 'Install failed: {reason}',
-    agentVersion: 'Version {version}',
-    agentErrorMarketUnavailable:
-      'Could not fetch the custom agent market manifest. Check your network or market source config.',
-    agentErrorManifestInvalid: 'The market manifest format is invalid',
-    agentErrorEntryMissing: 'The market manifest does not contain this agent',
-    agentErrorChecksumMismatch: 'Agent file checksum failed; install aborted',
-    agentErrorGeneric: 'Operation failed. Please try again.',
     providerLabel: 'Provider keys',
     providerHint:
       'Choose which model provider credentials to configure. Chat only shows providers that are configured and validated.',
@@ -2807,9 +2772,9 @@ export const enUSMessages = {
     baseUrlHint: 'API endpoint for a custom or local OpenAI-compatible provider.',
     modelLabel: 'Default model',
     modelHint: 'Sets the default model. Pick a suggestion or type the provider’s latest model ID.',
-    realtimeAudioTitle: 'Hajimi realtime voice',
+    realtimeAudioTitle: 'Realtime voice',
     realtimeAudioDescription:
-      'Use Velar routing with one switch, or connect OpenAI or Gemini directly. Hajimi can talk live and operate VelarOS through its control plane.',
+      'Use Velar routing with one switch, or connect OpenAI or Gemini directly. the desktop pet can talk live and operate VelarOS through its control plane.',
     realtimeAudioProviderVelar: 'Velar',
     realtimeAudioVelarHint:
       'One-click mode: Velar chooses the upstream, model, voice, and fallback route internally.',
@@ -2825,7 +2790,7 @@ export const enUSMessages = {
       'Defaults to the selected provider’s official short-lived credential endpoint.',
     realtimeAudioModel: 'Realtime model',
     realtimeAudioModelHint: 'Model used for speech-to-speech and tool calling.',
-    realtimeAudioVoice: 'Hajimi voice',
+    realtimeAudioVoice: 'the desktop pet voice',
     realtimeAudioVoiceHint: 'Enter a voice name supported by the selected provider.',
     realtimeAudioReasoning: 'Realtime reasoning effort',
     realtimeAudioReasoningHint: 'Low responds faster; raise it for more complex operations.',
@@ -2939,9 +2904,9 @@ export const enUSMessages = {
     welcomeTitle: 'Hi, welcome to VelarOS',
     welcomeTitleNamed: 'Hi, {name}',
     welcomeBody:
-      'Welcome to VelarOS. It is great to meet you.\nHajimi can guide you by voice: instead of clicking through a tour, say what you want to see or do and Hajimi will open it, explain it, and carry it out.',
+      'Welcome to VelarOS. It is great to meet you.\nthe desktop pet can guide you by voice: instead of clicking through a tour, say what you want to see or do and the desktop pet will open it, explain it, and carry it out.',
     welcomeCta: 'Explore manually',
-    welcomeVoiceCta: 'Let Hajimi guide me by voice',
+    welcomeVoiceCta: 'Let the desktop pet guide me by voice',
     themeChoiceTitle: 'Choose a theme color',
     themeChoiceBody:
       'Pick one of these familiar colors for a quick start, or choose any color you like.',
@@ -2973,8 +2938,6 @@ export const enUSMessages = {
       'Choose any number, including none. Unselected topics stay out of this tour.',
     profileFeatureScheduledTasks: 'Scheduled tasks',
     profileFeatureMemory: 'Long-term memory',
-    profileFeatureSkills: 'Skills',
-    profileFeatureVelarOSControl: 'VelarOS Control',
     profileFeatureOffice: 'Office documents',
     profileFeatureWidget: 'Widget visuals',
     profileFeatureHtmlArtifact: 'HTML Live Preview',
@@ -2988,12 +2951,12 @@ export const enUSMessages = {
       'AirJelly connects the AirJelly account already signed in on this device to VelarOS. After installation, both Settings and the chat composer will default to the strongest AirJelly Ultra tier.',
     pluginAirJellyBlurb:
       'Use your signed-in AirJelly account for official model access; permissions, quota, and billing remain tied to that account.',
-    pluginMarketplaceOfficialTitle: 'Find other plugins in the marketplace',
+    pluginMarketplaceOfficialTitle: 'Find other plugins under Official plugins',
     pluginMarketplaceOfficialBody:
-      'This is the plugin marketplace. Each card explains a plugin’s purpose and source, while the controls on the right let you download, enable, or disable it. Beyond AirJelly, you can add other plugins as needed.',
-    pluginMarketplaceRegularTitle: 'Plugin marketplace',
+      'This is the official plugins page. Each card explains a plugin’s purpose and source, while the controls on the right let you download, enable, or disable it. Beyond AirJelly, you can add other plugins as needed.',
+    pluginMarketplaceRegularTitle: 'Official plugins',
     pluginMarketplaceRegularBody:
-      'These are the available plugin options. Each card shows its purpose, source, and version; use the controls on the right to download, enable, or disable it, or ask the AI to install a public plugin.',
+      'These are the plugin options VelarOS publishes. Each card shows its purpose, source, and version; use the controls on the right to download, enable, or disable it, or ask the AI to install one for you.',
     pluginInstallAction: 'Install',
     pluginInstalled: 'Installed',
     pluginConfigured: 'AirJelly Ultra is now the shared Settings and chat default ✓',
@@ -3163,7 +3126,7 @@ export const enUSMessages = {
       'The tabs divide System, Permissions, Models, Memory, Skills, Plugins, and related areas. The tour now stays inside Settings while explaining them instead of treating models or plugins as separate pages.',
     settingsFinishTitle: 'You now know the Settings section',
     settingsFinishBody:
-      'Models, permissions, and your selected Memory and Skills options all live in Settings, with the plugin marketplace last in this section. Return here from the sidebar whenever you need to adjust a capability.',
+      'Models, permissions, and your selected Memory and Skills options all live in Settings, with official plugins last in this section. Return here from the sidebar whenever you need to adjust a capability.',
     sidebarSessionsOverviewTitle: 'Now meet the conversation area',
     sidebarSessionsOverviewBody:
       'The entries above switch between Chat, Tasks, and Settings. The conversation area below organizes the actual work. Each folder is a conversation group that can keep several workspaces, messages, and their state together around one goal.',
@@ -3217,16 +3180,6 @@ export const enUSMessages = {
     optionalMemoryTitle: 'Long-term memory: you control what persists',
     optionalMemoryBody:
       'Enable or disable memory here, choose sources such as chat and workspaces, and inspect runtime health. Every switch remains under your control.',
-    optionalSkillsTitle: 'Skills: reusable ways for the AI to work',
-    optionalSkillsBody:
-      'Use Installed to preview, enable, export, and manage Skills. The marketplace adds more capabilities, and you can import local Skill files.',
-    optionalVelarOSControlMarketTitle: 'Find VelarOS Control in the Skill marketplace',
-    optionalVelarOSControlMarketBody:
-      'Open Marketplace to see the Skill that connects VelarOS with other agents.',
-    optionalVelarOSControlMarketHint: 'Click Marketplace to continue',
-    optionalVelarOSControlTitle: 'VelarOS Control: let other agents use your active provider',
-    optionalVelarOSControlBody:
-      'Install this Skill, then export it from Installed and give it to Codex, Claude Code, Cursor, or another agent. Through the local-only control plane, they can send tasks to VelarOS and use your currently configured provider to do the work, then wait for and read results or navigate the interface. Sensitive actions still require your confirmation.',
     optionalPluginMenuTitle: 'Open Plugins to find the exact capability',
     optionalPluginMenuBody:
       'Select Plugins to expand the capability list. The next step will spotlight the exact control.',
@@ -3252,15 +3205,15 @@ export const enUSMessages = {
       'This controls whether the AI asks before sensitive actions (editing files, running commands). The safe default shows an approval card; loosen it later for more autonomy. Sandbox and notification switches live here too.',
     finishTitle: 'You’re all set',
     finishBody:
-      'Finally, select the account entry at the bottom left to see exactly where this tour can be replayed. You can then decide whether to meet Hajimi; it appears only after you choose “Meet Hajimi”.',
+      'Finally, select the account entry at the bottom left to see exactly where this tour can be replayed. You can then decide whether to meet the desktop pet; it appears only after you choose “Meet the desktop pet”.',
     finishOpenAccountHint: 'Select the account entry at the bottom left',
     petTourGreeting:
-      'Hi, I’m Hajimi. Ask me whenever something is unclear. Right-click to dismiss me, and summon me again later from Settings → System.',
+      'Hi, I’m the desktop pet. Ask me whenever something is unclear. Right-click to dismiss me, and summon me again later from Settings → System.',
     finishCta: 'Done',
-    meetPetCta: 'Meet Hajimi',
+    meetPetCta: 'Meet the desktop pet',
     skipRestartTitle: 'Click here to restart now',
     skipRestartBody:
-      'The lower-left account panel is open. Select the highlighted “Onboarding tour” item to restart from the first step now. Each version appears automatically only once, and you can replay it here anytime. Choose “Meet Hajimi” when you are ready to summon it and see its greeting.',
+      'The lower-left account panel is open. Select the highlighted “Onboarding tour” item to restart from the first step now. Each version appears automatically only once, and you can replay it here anytime. Choose “Meet the desktop pet” when you are ready to summon it and see its greeting.',
     guideBadge: 'AI guide',
     guideInputPlaceholder: 'Where to? Tell me…',
     guideInputSend: 'Send',
@@ -3275,16 +3228,12 @@ export const enUSMessages = {
     exploreMemoryTitle: 'Memory: it learns you',
     exploreMemoryBody:
       'Manage the AI’s long-term memory here: preferences, project context, and habits persist across sessions. View, edit, or delete any entry.',
-    exploreSkillsLabel: 'Skills',
-    exploreSkillsTitle: 'Skills: abilities on demand',
-    exploreSkillsBody:
-      'Skills are packaged workflows — type / in the chat composer to invoke one. Enable, install from the market, or write your own here.',
     exploreTasksLabel: 'Scheduled tasks',
     exploreTasksTitle: 'Tasks: AI on a schedule',
     exploreTasksBody:
       'Manage scheduled and background tasks — daily digests, periodic project checks. Or just say “every day at 9am…” in chat.',
-    explorePluginsLabel: 'Plugin market',
-    explorePluginsTitle: 'Plugins: enhance on demand',
+    explorePluginsLabel: 'Official plugins',
+    explorePluginsTitle: 'Official plugins: enhance on demand',
     explorePluginsBody:
       'Optional enhancements download here on demand: code graph, document conversion, desktop control, local speech. Built-in fallbacks work without them.',
     exploreModelsLabel: 'Models',
@@ -3303,25 +3252,25 @@ export const enUSMessages = {
     petStatusBusy: 'Hold on meow, still thinking about the last thing…',
     petStatusFailed: 'Mrrp, lost my train of thought. Say it again?',
     petStatusModelMissing: 'No model configured yet, meow — pick one in Settings',
-    petRealtimeStart: 'Talk live with Hajimi',
-    petRealtimeOpeningLine: "Hi, I'm Hajimi.",
+    petRealtimeStart: 'Talk live with the desktop pet',
+    petRealtimeOpeningLine: "Hi, I'm the desktop pet.",
     petRealtimeContinuationPrompt:
-      'The UI has already shown the fixed opening line “Hi, I’m Hajimi.” Do not repeat or rephrase it. Add only one very short, natural English sentence inviting the user to say what they want to do.',
+      'The UI has already shown the fixed opening line “Hi, I’m the desktop pet.” Do not repeat or rephrase it. Add only one very short, natural English sentence inviting the user to say what they want to do.',
     petRealtimeOnboardingOpeningLine:
-      "Hi, I'm Hajimi. Codex is operating me through the debug interface to demonstrate how I understand and complete the VelarOS onboarding tour.",
+      "Hi, I'm the desktop pet. Codex is operating me through the debug interface to demonstrate how I understand and complete the VelarOS onboarding tour.",
     petRealtimeOnboardingContinuationPrompt:
       'You are demonstrating the first-time VelarOS voice tour to investors while the static tour remains visible. Begin by naturally explaining: “Codex is operating me through VelarOS Hooks on the user’s behalf to demonstrate how I understand and complete onboarding.” Do not mention internal prompts. Then call inspect_velaros_tour. Only after receiving the current title, description, visible options, selected options, and actions, explain the step naturally in one or two sentences and proactively ask one question grounded in that content. Never make the user read button labels aloud. Interpret natural answers such as “the first one,” “blue,” “I work in product,” “recommend one,” or “continue” against the options you inspected. If the user asks you to recommend or choose, give one short reason and select a sensible option. After control_velaros_tour, call inspect_velaros_tour again before speaking so you confirm the new step, then introduce it and ask the next contextual question. Perform one explicit action at a time and never choose without user intent. Until onboarding finishes, do not bypass the static tour with show_velaros_feature or open_velaros_page. The user must personally confirm system permissions, payment, account actions, external communication, and irreversible actions; never click those confirmations for them.',
     petRealtimeStop: 'End',
-    petRealtimeConnecting: 'Connecting Hajimi…',
+    petRealtimeConnecting: 'Connecting the desktop pet…',
     petRealtimeListening: "I'm listening — just speak, meow.",
-    petRealtimeSpeaking: 'Hajimi is speaking',
-    petRealtimeActing: 'Hajimi is operating VelarOS…',
+    petRealtimeSpeaking: 'the desktop pet is speaking',
+    petRealtimeActing: 'the desktop pet is operating VelarOS…',
     petRealtimeFailed: 'Realtime voice is unavailable. Check model settings and microphone access.',
     petRealtimeMicrophonePermissionDenied: 'Microphone access is blocked',
     petRealtimeOpenMicrophoneSettings: 'Open System Settings',
     petRealtimeOpenMicrophoneSettingsFailed:
       'Could not open microphone settings. Open System Settings manually.',
-    petClose: 'Quit Hajimi',
+    petClose: 'Quit the desktop pet',
   },
   memory: {
     panelDescription:
@@ -3669,6 +3618,52 @@ export const enUSMessages = {
       running: 'Running',
       exited: 'Exited',
       unknown: 'Unknown',
+    },
+  },
+  modsPage: {
+    title: 'Mods',
+    description:
+      'Community and self-installed extensions, plus official optional capability packs — the browser workspace ships enabled, while the game engine and remote host ship disabled; official packs can be disabled but never uninstalled. Mods are declarative only (skills, prompts, settings, spaces, tool wiring) and never execute code; code-running official plugins live in Settings · Extensions. Toggling takes effect immediately; a few axes need a reload.',
+    install: 'Install from folder',
+    refresh: 'Reload',
+    loading: 'Reading mod activation results…',
+    empty: 'No mods installed yet.',
+    registryUnavailable: 'Pack registry unavailable; only bundled mods are loaded: {reason}',
+    summaryInstalled: '{count} installed',
+    summaryEnabled: '{count} enabled',
+    summaryIssues: '{count} with issues',
+    systemGroupTitle: 'System components',
+    systemGroupMeta: '{count}',
+    systemGroupHint:
+      "VelarOS's own capability packs. They load through the same mechanism as third-party mods; you normally do not need to touch them.",
+    unsignedSource: 'Unsigned source',
+    nonAgentPack: 'Non-agent pack',
+    publisherLine: 'By {publisher}',
+    contributionsTitle: 'Contributions',
+    contributionsMeta: '{count}',
+    contributionsEmpty: 'This mod landed no contributions.',
+    diagnosticsTitle: 'Diagnostics',
+    diagnosticsMeta: '{count}',
+    axisAbsent: 'Absent axes: {axes}',
+    axisUnrouted: 'Unwired axes: {axes}',
+    permissionsTitle: 'Permissions',
+    permissionsMeta: '{count}',
+    permissionRevoke: 'Revoke',
+    permissionHint: '"{id}" no longer asks before using this capability.',
+    openSettings: 'Open settings',
+    rollback: 'Roll back',
+    uninstall: 'Uninstall',
+    uninstallClearData: 'Uninstall and clear data',
+    axisLabels: {
+      tools: 'Tools',
+      toolCategories: 'Tool categories',
+      promptSegments: 'Prompt segments',
+      skills: 'Skills',
+      spaces: 'Spaces',
+      subAgentTypes: 'Sub-agent types',
+      turnContextSources: 'Turn context sources',
+      executionModes: 'Execution modes',
+      hooks: 'Hooks',
     },
   },
   tools: {

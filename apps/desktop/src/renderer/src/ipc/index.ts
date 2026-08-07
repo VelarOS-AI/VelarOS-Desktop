@@ -199,6 +199,7 @@ export const rendererIpc = {
   chat: {
     agentEngine: {
       probeAgentEngine: (engineId) => invokeIpc(IpcChannel.AgentEngine_Probe, { engineId }),
+      loginAgentEngine: (engineId) => invokeIpc(IpcChannel.AgentEngine_Login, { engineId }),
       readAgentEngineComposerCapabilities: (engineId) =>
         invokeIpc(IpcChannel.AgentEngine_ReadComposerCapabilities, { engineId }),
       listAgentEngineModels: (engineId, refresh) =>
@@ -409,6 +410,10 @@ export const rendererIpc = {
     rebuildMemoryDerivedIndexes: () => invokeIpc(IpcChannel.Memory_RebuildDerivedIndexes),
     excludeSessionFromMemory: (sessionId) =>
       invokeIpc(IpcChannel.Memory_ExcludeSession, sessionId),
+    getSessionMemoryCapture: (sessionId) =>
+      invokeIpc(IpcChannel.Memory_GetSessionCapture, sessionId),
+    setSessionMemoryCapture: (sessionId, override) =>
+      invokeIpc(IpcChannel.Memory_SetSessionCapture, sessionId, override),
     listProviderModels: (request) => invokeIpc(IpcChannel.Model_ListProviderModels, request),
     validateProviderRuntime: (request) =>
       invokeIpc(IpcChannel.Model_ValidateProviderRuntime, request),

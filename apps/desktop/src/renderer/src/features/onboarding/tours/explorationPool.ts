@@ -30,18 +30,6 @@ const ExplorationPool: readonly ExplorationEntry[] = [
     },
   },
   {
-    labelKey: 'tour.exploreSkillsLabel',
-    step: {
-      id: 'explore-skills',
-      anchorId: 'settings-tab-skills',
-      titleKey: 'tour.exploreSkillsTitle',
-      bodyKey: 'tour.exploreSkillsBody',
-      location: { page: 'settings', settingsTab: 'skills' },
-      advance: { kind: 'next' },
-      missingAnchor: 'center',
-    },
-  },
-  {
     labelKey: 'tour.exploreTasksLabel',
     step: {
       id: 'explore-tasks',
@@ -115,19 +103,6 @@ const ExplorationPool: readonly ExplorationEntry[] = [
       location: { page: 'chat' },
       advance: { kind: 'next' },
       placement: 'top',
-      missingAnchor: 'center',
-    },
-  },
-  {
-    labelKey: 'tour.profileFeatureVelarOSControl',
-    step: {
-      id: 'explore-velaros-control',
-      anchorId: 'skill-market-tab',
-      titleKey: 'tour.optionalVelarOSControlMarketTitle',
-      bodyKey: 'tour.optionalVelarOSControlBody',
-      location: { page: 'settings', settingsTab: 'skills' },
-      advance: { kind: 'next' },
-      placement: 'bottom',
       missingAnchor: 'center',
     },
   },

@@ -174,6 +174,9 @@ interface DesktopAgentModPackSummary {
   modId: string
   version: string
   displayName: string
+  /** manifest 的一句话说明与发布者；缺省为空串（注册表按空值收起该行，不显示占位）。 */
+  description: string
+  publisher: string
   /** pack 目录或 bundled 标识。 */
   origin: string
   source: 'bundled' | 'pack'
@@ -191,6 +194,8 @@ interface DesktopAgentModPackSummary {
    */
   unroutedAxes: readonly AgentModContributionAxisName[]
   contributionCount: number
+  /** 逐轴贡献条目数（只含真落地的轴）。注册表按「工具 6 · 空间 1」这样铺，不再只报一个总数。 */
+  contributionsByAxis: Readonly<Partial<Record<AgentModContributionAxisName, number>>>
   /** 拒载原因（可读诊断正文）。 */
   reasons: readonly string[]
 }
@@ -394,7 +399,10 @@ class DesktopAgentModRuntime {
     const mods: DesktopAgentModPackSummary[] = report.activated.map((state) => ({
       modId: state.modId,
       version: state.version,
-      displayName: state.modId,
+      // 装载态现在带 manifest 的展示名；缺省仍回落 id（此前恒等于 id，注册表只能显示裸 id）。
+      displayName: state.displayName || state.modId,
+      description: state.description,
+      publisher: state.publisher,
       origin: state.origin,
       source: state.source,
       trust: state.trust,
@@ -403,13 +411,17 @@ class DesktopAgentModRuntime {
       absentAxes: state.absentAxes,
       unroutedAxes: state.absentAxes.filter((axis) => DesktopAgentModUnroutedAxisSet.has(axis)),
       contributionCount: state.contributionCount,
+      contributionsByAxis: state.contributionsByAxis,
       reasons: [],
     }))
     for (const rejection of report.rejected) {
       mods.push({
         modId: rejection.modId ?? rejection.origin,
         version: '',
+        // 拒载的 mod 没走完解析，manifest 元数据一律取不到——只能回 id，不编造。
         displayName: rejection.modId ?? rejection.origin,
+        description: '',
+        publisher: '',
         origin: rejection.origin,
         source: 'pack',
         trust: '',
@@ -418,6 +430,7 @@ class DesktopAgentModRuntime {
         absentAxes: [],
         unroutedAxes: [],
         contributionCount: 0,
+        contributionsByAxis: {},
         reasons: rejection.diagnostics.map((diagnostic) => diagnostic.message),
       })
     }

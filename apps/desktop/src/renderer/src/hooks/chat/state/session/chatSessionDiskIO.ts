@@ -30,10 +30,13 @@ function markChatStartup(name: string): void {
   globalThis.performance?.mark(`velaros:${name}`)
 }
 
-export function saveSessionToDisk(session: ChatSession): void {
+export function saveSessionToDisk(
+  session: ChatSession,
+  options: { truncateTimelines?: boolean } = {}
+): void {
   void rendererIpc.chat.saveSessionState({
     sessionId: session.id,
-    snapshot: serializeSessionForDiskSnapshot(session),
+    snapshot: serializeSessionForDiskSnapshot(session, options),
   })
 }
 
@@ -62,6 +65,7 @@ export function serializeFolderRegistry(state: ChatState): ChatFolderRegistrySna
       archivedAt: folder.archivedAt,
       archivedMembers: folder.archivedMembers.map((entry) => ({ ...entry })),
       executionBinding: folder.executionBinding,
+      memberExecutionBindings: folder.memberExecutionBindings.map((entry) => ({ ...entry })),
       createdAt: folder.createdAt,
       updatedAt: folder.updatedAt,
       memberSessionIds: [...folder.memberSessionIds],

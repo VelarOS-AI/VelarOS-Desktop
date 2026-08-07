@@ -2,7 +2,12 @@ import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import { NumberInput } from '@velaros-ai/ui/primitives/forms/NumberInput'
 import { Select } from '@velaros-ai/ui/primitives/forms/Select'
 import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
-import { SettingsCard, SettingsRow, SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
+import {
+  SettingsCard,
+  type SettingsControlWidth,
+  SettingsRow,
+  SettingsSection,
+} from '@velaros-ai/ui/product/layout/Settings'
 import type { ReactElement } from 'react'
 
 import type { ModSettingsField, ModSettingsGroup, ModSettingValue } from '@velaros/ipc'
@@ -28,6 +33,19 @@ interface ModSettingsGroupSectionProps {
   values: Readonly<Record<string, unknown>>
   onChange: (modId: string, key: string, value: ModSettingValue) => void
   t: (key: MessageKey, params?: TranslateParams) => string
+}
+
+/**
+ * 字段类型 → 控件槽档位。
+ *
+ * `text` 是唯一没有固有宽度的一档（Switch / Select / NumberInput 原生尺寸都对），
+ * 所以只有它要显式定宽。声明在这里而不是让壳兜底：兜底会盖掉控件自带的宽度。
+ */
+const ModSettingsFieldControlWidth: Record<ModSettingsField['type'], SettingsControlWidth> = {
+  toggle: 'auto',
+  select: 'auto',
+  number: 'auto',
+  text: 'md',
 }
 
 function ModSettingsFieldControl({
@@ -106,6 +124,7 @@ export function ModSettingsGroupSection({
             key={field.key}
             title={field.label}
             {...(field.description ? { description: field.description } : {})}
+            control={ModSettingsFieldControlWidth[field.type]}
           >
             <ModSettingsFieldControl
               field={field}

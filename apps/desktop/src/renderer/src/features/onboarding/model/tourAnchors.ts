@@ -36,7 +36,6 @@ export const TourAnchorSelectors = {
   'settings-tab-plugins': '[data-tour-id="settings-tab-plugins"]',
   'settings-tab-model': '[data-tour-id="settings-tab-model"]',
   'settings-tab-memory': '[data-tour-id="settings-tab-memory"]',
-  'settings-tab-skills': '[data-tour-id="settings-tab-skills"]',
   'settings-navigation': '[data-tour-id="settings-navigation"]',
   /** 插件市场里的单个插件卡片。 */
   'plugin-marketplace-options': '[data-tour-id="plugin-marketplace-options"]',
@@ -47,9 +46,6 @@ export const TourAnchorSelectors = {
   'scheduled-task-list': '[data-tour-id="scheduled-task-list"]',
   'background-task-list': '[data-tour-id="background-task-list"]',
   'memory-settings-options': '[data-tour-id="memory-settings-options"]',
-  'skill-settings-options': '[data-tour-id="skill-settings-options"]',
-  'skill-market-tab': '[data-tour-id="skill-market-tab"]',
-  'skill-card-velaros-control': '[data-tour-id="skill-card-velaros-control"]',
   /** 模型设置的服务商配置卡（复用既有属性）。 */
   'model-provider-card': '[data-business-model-provider-config-card]',
   /** 系统设置的高级运行时区块（权限确认模式等）。 */

@@ -11,6 +11,9 @@ export const PageIds = [
   'archive',
   'profile',
   'token-usage',
+  // Mods 注册表是**平级页面**，不是设置页的一个 tab：设置页答「这个功能怎么调」，
+  // 它答「我装了什么、开着没、带来了什么」。与 archive 同档，只从左下角账户菜单进。
+  'mods',
   'settings',
 ] as const
 

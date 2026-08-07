@@ -16,6 +16,7 @@ export function useChatExecutionActions({
   ensureSessionWorkspacePayloadsHydrated,
   bumpConversationVersion,
   runWorkspaceMutationQueued,
+  runWorkspaceMutationExclusive,
   markSessionStreaming,
   isSessionStreaming,
   setPendingClientRequest,
@@ -45,17 +46,19 @@ export function useChatExecutionActions({
     handleExecutionFailureForSession,
   })
 
-  const { stopStreaming, rewindToMessage } = useChatExecutionStopRewind({
+  const { stopStreaming, buildRewindPlanForMessage, rewindToMessage } = useChatExecutionStopRewind({
     locale,
     pendingClientRequestRef,
     interruptActiveStream,
     bumpConversationVersion,
+    runWorkspaceMutationExclusive,
   })
 
   return {
     sendMessage,
     resolveConfirmation,
     stopStreaming,
+    buildRewindPlanForMessage,
     rewindToMessage,
   }
 }

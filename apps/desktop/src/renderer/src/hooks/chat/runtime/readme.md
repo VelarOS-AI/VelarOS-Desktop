@@ -37,7 +37,7 @@ define shared DTOs, preload channels or main-process behavior.
 - `*IpcEffects.ts` files are the only place for direct preload calls inside this
   runtime slice.
 - `ChatStreamEventApplicator.ts` applies stream events to session reducers.
-- `chatExecutionRewindEffects.ts` owns rewind cleanup side effects.
+- `chatExecutionCheckpointEffects.ts` owns workspace checkpoint capture/restore/delete.
 - `useChatStreamSnapshotRecovery.ts` owns stream snapshot recovery.
 
 ## Pure Models

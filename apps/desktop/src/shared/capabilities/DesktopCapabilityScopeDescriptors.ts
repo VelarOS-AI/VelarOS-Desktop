@@ -1,3 +1,6 @@
+// 走 core/contracts（浏览器安全档）而不是 composition/mod：本文件 renderer 也读，
+// 从装配侧取常量会把 CloakBrowser 启动器等 Node 侧依赖拖进渲染层 bundle。
+import { BrowserModId } from '@velaros-ai/browser/core/contracts'
 import { AppError } from '@velaros-ai/core/error'
 import { GameModId } from '@velaros-ai/game/contracts'
 
@@ -60,7 +63,7 @@ export interface SpaceDescriptor {
     hintKey: string
     startTitleKey: string
   }
-  iconName: 'desktop' | 'folder-open' | 'browser'
+  iconName: 'desktop' | 'folder-open' | 'browser' | 'game-controller' | 'agent'
   binding: SpaceBinding
   toolScope: SpaceToolScope
   memoryScope: SpaceMemoryScopeKind
@@ -136,8 +139,13 @@ const descriptors: readonly SpaceDescriptor[] = [
       'task.lifecycle',
       'memory.recall',
     ],
+    // `default` + 有门 = 「恒列，除非门关着」：browser mod 出厂 `defaultEnabled: true`，
+    // 所以正常情况下这一格与从前完全一样；用户在 Mods 页把它停掉时，新建入口消失、
+    // send 被判 SPACE_UNAVAILABLE 并给出重新启用的命令，而**已存在的浏览器会话照旧可见可读**
+    // （见 listEnterableSpaces 的「入口 ≠ 数据面」）。没有这道门，停用只会让空间照常建得出来
+    // 却一个浏览器工具都没有——那才是真的 brick。
     availability: 'default',
-    runtimeGate: null,
+    runtimeGate: { kind: 'agent-mod', modId: BrowserModId },
   },
   {
     id: Scope.Game,
@@ -146,8 +154,7 @@ const descriptors: readonly SpaceDescriptor[] = [
       hintKey: 'workspace.gameRootHint',
       startTitleKey: 'workspace.gameStartTitle',
     },
-    // V1 不扩跨包图标闭集，先复用项目根图标语义。
-    iconName: 'folder-open',
+    iconName: 'game-controller',
     binding: 'root',
     toolScope: 'game',
     memoryScope: 'project-root',
@@ -171,9 +178,7 @@ const descriptors: readonly SpaceDescriptor[] = [
       hintKey: 'workspace.engineRootHint',
       startTitleKey: 'workspace.engineStartTitle',
     },
-    // 图标语义名是 @velaros-ai/ui 的闭集（desktop | folder-open | browser）。engine 绑项目根，
-    // 借用 folder-open 而不是往组件库塞新名字——新图标要改跨仓闭集，留给引擎 UI 批一起做。
-    iconName: 'folder-open',
+    iconName: 'agent',
     binding: 'root',
     // 专属工具档且**类别为空集**：外部引擎自带全套工具与上下文，Velar 侧零注入
     // （机械表达在 DesktopToolSpacePolicy 的 VelarToolFreeSpaceToolScopes）。

@@ -12,11 +12,14 @@ import type {
   MemorySessionExclusionSummary,
   MemoryStoreBackendView,
   MemoryStoreOverview,
+  SessionMemoryCaptureState,
 } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
 
 import type { DesktopMemoryStoreAssembly } from '../bootstrap/composition/memory'
+import type { ConfigService } from '../config/Service'
 import { IpcEndpoint } from '../ipc/Base'
+import type { SessionMemoryCaptureStore } from '../storage/chat/SessionMemoryCaptureStore'
 
 import { requireMemoryBackendVerb } from './BackendVerbs'
 
@@ -30,7 +33,9 @@ import { requireMemoryBackendVerb } from './BackendVerbs'
 class MemoryIpc extends IpcEndpoint {
   constructor(
     private readonly memoryService: MemoryService,
-    private readonly memoryStore: DesktopMemoryStoreAssembly
+    private readonly memoryStore: DesktopMemoryStoreAssembly,
+    private readonly sessionCaptureStore: SessionMemoryCaptureStore,
+    private readonly configService: ConfigService
   ) {
     super()
   }
@@ -60,6 +65,33 @@ class MemoryIpc extends IpcEndpoint {
       async (_event, sessionId: string): Promise<MemorySessionExclusionSummary> =>
         this.excludeSession(sessionId)
     )
+    this.handleResult(
+      IpcChannel.Memory_GetSessionCapture,
+      (_event, sessionId: string): SessionMemoryCaptureState =>
+        this.readSessionCapture(sessionId)
+    )
+    this.handleResult(
+      IpcChannel.Memory_SetSessionCapture,
+      (_event, sessionId: string, override: Nullable<boolean>): SessionMemoryCaptureState => {
+        this.sessionCaptureStore.write(sessionId, override)
+        return this.readSessionCapture(sessionId)
+      }
+    )
+  }
+
+  /**
+   * 会话开关的读数是**两个事实的合取**，不是一个布尔：全局采集开关 × 本会话的显式覆盖。
+   * 界面要同时拿到两格才画得出「跟随全局」与「本会话已关掉」的区别——只回一个 enabled，
+   * 用户关掉全局采集后会看到每条会话都显示「已关」，分不清是谁关的。
+   */
+  private readSessionCapture(sessionId: string): SessionMemoryCaptureState {
+    const globalEnabled = this.configService.systemConfig.memory.capture.chat
+    const override = this.sessionCaptureStore.read(sessionId)
+    return {
+      enabled: globalEnabled && (override ?? true),
+      globalEnabled,
+      override,
+    }
   }
 
   private async readStoreOverview(): Promise<MemoryStoreOverview> {

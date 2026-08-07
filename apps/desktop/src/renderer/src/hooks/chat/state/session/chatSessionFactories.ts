@@ -20,6 +20,7 @@ import {
 import type {
   ChatFolder,
   ChatFolderExecutionBinding,
+  ChatFolderMemberExecutionBinding,
   ChatRuntimeState,
   ChatSession,
   ChatWorkspaceContext,
@@ -91,6 +92,34 @@ export const createAssistantTextMessage = (
   turnId: scope.turnId,
   blocks: [makeTextBlock(text, tone)],
   timestamp: Date.now(),
+})
+
+/**
+ * 系统通知消息：宿主对会话本身做过的事（当前只有回溯）的留痕。
+ *
+ * 协议里只有 user / assistant 两种 role，所以它落成 user role + `conversationKind: 'system-notice'`；
+ * 后者让分页、回卷、「最近一次用户诉求」、回溯按钮等一切走 `isConversationTurnInputMessage`
+ * 的判定自动把它排除在外。
+ *
+ * `summary` 是给人看的一行，`detail` 是完整说明——两段都会序列化给模型（`serializeMessages`
+ * 收全部 text 块），UI 默认只显示 summary。刻意不做「UI 一份、模型另一份」：回溯是破坏性操作，
+ * 留痕不留暗话。
+ */
+export const createSystemNoticeMessage = (input: {
+  summary: string
+  detail: string
+  timestamp?: number
+}): ChatMessage => ({
+  id: genId(),
+  role: 'user',
+  conversationKind: 'system-notice',
+  // 降级标记，给读不懂 'system-notice' 的旧版本用：它们的 resolveChatMessageConversationKind
+  // 在白名单未命中时回落到 `guidanceStatus ? 'run-guidance' : 'turn-input'`——不带这个字段就会
+  // fail **open**（判成 turn-input，通知长出回溯按钮、还成为翻页与分节的轮边界）。
+  // 新版本先查 conversationKind，读到的仍是 'system-notice'，不受影响。
+  guidanceStatus: 'sent',
+  blocks: [makeTextBlock(input.summary), makeTextBlock(input.detail)],
+  timestamp: input.timestamp ?? Date.now(),
 })
 
 const createRuntimeProgressFields = (): ChatRuntimeProgressFields => ({
@@ -287,10 +316,13 @@ export function createFolder({
   id = genSessionId(),
   createdAt = Date.now(),
   executionBinding = null,
+  memberExecutionBindings = [],
 }: {
   id?: string
   createdAt?: number
+  /** @deprecated 绑定已下沉到成员；这一格只为读存量数据保留，新建 folder 不要传。 */
   executionBinding?: LooseOptional<ChatFolderExecutionBinding>
+  memberExecutionBindings?: ChatFolderMemberExecutionBinding[]
 } = {}): ChatFolder {
   return {
     id,
@@ -301,6 +333,7 @@ export function createFolder({
     archivedAt: null,
     archivedMembers: [],
     executionBinding,
+    memberExecutionBindings,
     createdAt,
     updatedAt: createdAt,
     memberSessionIds: [],
@@ -416,7 +449,8 @@ export function createFreshFolder({
   title,
   space = toNullable(projectRef?.trim()) ? WorkspaceSpaceKind.Project : WorkspaceSpaceKind.System,
 }: CreateFreshSessionOptions = {}): { folder: ChatFolder; session: ChatSession } {
-  const folder = createFolder({ id, createdAt, executionBinding })
+  // 绑定落在**首个成员**上，folder 自己不带（folder 只是虚拟承载方，2026-08-07 判决）。
+  const folder = createFolder({ id, createdAt })
   const session = createSession({
     folderId: folder.id,
     createdAt,
@@ -431,6 +465,10 @@ export function createFreshFolder({
       ...folder,
       memberSessionIds: [session.id],
       activeMemberSessionId: session.id,
+      // 外部 agent 绑定挂在**这个成员**上：folder 不带绑定，因此它之后照样能装别的工作区。
+      memberExecutionBindings: executionBinding
+        ? [{ memberSessionId: session.id, ...executionBinding }]
+        : [],
     },
     session,
   }

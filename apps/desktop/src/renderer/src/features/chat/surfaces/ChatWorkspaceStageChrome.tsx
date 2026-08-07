@@ -62,7 +62,6 @@ import {
 import { ChatWorkspaceStageTopBarControlsId } from '@/features/chat/surfaces/chatTopBarControlsHost'
 import type { ChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { EmptyChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
-import { EngineReadinessCard } from '@/features/chat/surfaces/EngineReadinessCard'
 import { isGameModActive, isGameWorkspaceSpace } from '@/features/game/gameModActivation'
 import {
   buildProjectStageActionContributions,
@@ -303,7 +302,6 @@ interface ChatWorkspaceStageChromeProps {
   workerThreads?: ChatWorkerThread[]
   projectRoots?: ProjectRootEntry[]
   workspaceRootPath?: LooseOptional<string>
-  onDebugOpenChange?: (open: boolean) => void
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
@@ -318,7 +316,6 @@ export function ChatWorkspaceStageChrome({
   debugOpen,
   isSystemWorkspaceActive = false,
   messages,
-  onDebugOpenChange,
   onOpenBrowserLink,
   onOpenFileChange,
   onReviewFileChanges,
@@ -709,16 +706,9 @@ export function ChatWorkspaceStageChrome({
     onOpenFileChange: handleChatRailFileChangeOpen,
     onReviewFileChanges: handleChatRailFileChangesReview,
   }
-  const conversationRail = isFunction(children) ? children(chatRailFileActions) : children
-  const chatRail =
-    hasEngineSession && engineBinding ? (
-      <div className={styles.engineChatRail}>
-        <EngineReadinessCard key={engineBinding.engineId} engineId={engineBinding.engineId} />
-        {conversationRail}
-      </div>
-    ) : (
-      conversationRail
-    )
+  // 引擎可用状态**不在这里**：它是顶栏左上角的一枚 chip（EngineReadinessIndicator），
+  // 不再占对话正上方那一格。聊天列因此只有对话本身。
+  const chatRail = isFunction(children) ? children(chatRailFileActions) : children
 
   useEffect(() => {
     setTopBarControlsHost(document.getElementById(ChatWorkspaceStageTopBarControlsId))
@@ -969,10 +959,6 @@ export function ChatWorkspaceStageChrome({
     setIsWorkspaceStageExpanded((current) => !current)
   }, [openWorkspaceStage])
 
-  const toggleDebugPane = useCallback((): void => {
-    onDebugOpenChange?.(!debugOpen)
-  }, [debugOpen, onDebugOpenChange])
-
   /**
    * 右侧按钮区 —— **注册表直渲**（蓝图 §10.6 第二行的绞杀者验收）。
    *
@@ -995,12 +981,9 @@ export function ChatWorkspaceStageChrome({
         isWorkspaceStageOpen,
         isWorkspaceStageFilePanelOpen,
         hasWorkspaceStage,
-        debugOpen,
-        canToggleDebugPane: !!onDebugOpenChange,
         onToggleWorkspaceStageExpanded: toggleWorkspaceStageExpanded,
         onToggleWorkspaceStageFilePanel: toggleWorkspaceStageFilePanel,
         onToggleWorkspaceStageOpen: toggleWorkspaceStageOpen,
-        onToggleDebugPane: toggleDebugPane,
       }),
       ...materializeModShellActionContributions(modShellOverview),
     ],

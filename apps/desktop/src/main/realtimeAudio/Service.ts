@@ -132,7 +132,7 @@ const HajimiRealtimeTools = [
       properties: {
         page: {
           type: 'string',
-          enum: ['chat', 'tasks', 'archive', 'profile', 'token-usage', 'settings'],
+          enum: ['chat', 'tasks', 'archive', 'profile', 'token-usage', 'mods', 'settings'],
         },
         settingsTab: { type: 'string' },
       },

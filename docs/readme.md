@@ -35,6 +35,8 @@
 | [kernel-contract.md](./kernel-contract.md) | **内核宪章**。判决冲突的最终裁决面：四环分层 / §12 九条法（一包一义·组合式装配·门面收口）/ §11 处决清单 / **§15 进程拓扑判决**（库优先·Core/Kernel 分离·唯一主干·单一 mod 轴）/ §15.7 记忆后端 mod 化 / §15.8 壳 UI 轴 / §16 游戏能力域与 game 空间 / **§17 外部 agent 引擎**（executor 绑定·engine 空间·单 driver 铁律） |
 | [mod-architecture-blueprint.md](./mod-architecture-blueprint.md) | 要加扩展点、加 mod 轴、动插件市场或设置页时。蓝图 v6：单 mod 轴 / 分节 manifest（`module`·`agent`·`ui` 各 owner 只读各节）/ §3.5 设置页 mod 化 / §八 进程拓扑修订 / §九 记忆后端三档 / §十 壳 UI 贡献轴族与三档渲染信任梯 |
 | [agent-engines-blueprint.md](./agent-engines-blueprint.md) | 要接入/修改外部 agent 引擎（Claude Code / Codex，pi 留口）时：分层与文件地图 / 契约形状 / 引擎事实清单 / 执行链路与审批桥 / engine 空间 spine / 分批分工。判决在 kernel-contract §17，本文是实施蓝图 |
+| [mod-registry-settings-organization.md](./mod-registry-settings-organization.md) | 要动 Mods 管理页、设置页 tab/分区、mod 设置落点、内部模块可见性，或分不清「插件 vs Mod」时。§11 五项裁决已拍板落地；**§12 = 官方插件/社区 Mod 边界判决**（唯一分界：会不会执行代码） |
+| [cloud-succession-plan.md](./cloud-succession-plan.md) | **动云端后端之前**：老 `VelarOS-Cloud` 如何被接替、什么时候才允许拔（四步退役门）、改名判决与「给接替者的指令」，以及 **mod 市场契约**（catalog / 工件转发 / entitlement 两级 / 与 Desktop 验签器逐字段对齐的签名格式） |
 | [ecosystem-repo-topology.md](./ecosystem-repo-topology.md) | **写任何跨包路径之前**：Platform 内部包身份、subpath 边界与发布纪律 |
 | [package-extraction-map.md](./package-extraction-map.md) | 新写的代码不知道该落哪个包时（归属判据 + intake 门） |
 | [kernel-evolution-plan.md](./kernel-evolution-plan.md) | 想看纵向长期路线（阶段目标的内容定义）时。**它是方向，不是现状**——与 kernel-contract 冲突按契约 |
@@ -86,6 +88,7 @@
 | 文档 | 什么时候该读它 |
 | --- | --- |
 | [chat-session-persistence.md](./chat-session-persistence.md) | 动会话写入、恢复或生命周期时 |
+| [chat-rewind.md](./chat-rewind.md) | 动「回到这轮之前」时——保真度三档 / 文件能力档 / 非幂等回溯给模型留的说明 |
 | [storage-schema.md](./storage-schema.md) | 要改盘上数据形状时——**正式存储基线与版本化迁移规则** |
 | [workspace-collaboration-coordinator.md](./workspace-collaboration-coordinator.md) | 处理工作区并发、presence 与写租约时 |
 
@@ -95,6 +98,7 @@
 | --- | --- |
 | [workbench-product-architecture.md](./workbench-product-architecture.md) | 想确认 Workbench 与 Desktop 的产品边界（Workbench 住独立仓 `../VelarOS-Workbench`）时 |
 | [workbench-editor.md](./workbench-editor.md) | 动工作台编辑器结构、交互或语法资源时 |
+| [workbench-alignment-audit-2026-08.md](./workbench-alignment-audit-2026-08.md) | 要收 Workbench 与 Desktop/Platform 的对齐欠账时（2026-08 只读巡检快照：UI 体系 / 包依赖 / 产品口径 / 构建健康 / 重复实现五维，含处置排序） |
 
 ---
 
@@ -191,7 +195,8 @@
 | [onboarding-tour.md](./onboarding-tour.md) | 动新手引导（静态 tour + AI 动态气泡基元）时 |
 | [pet-butler.md](./pet-butler.md) | 动桌宠管家「哈基米」（headless agent + 临时对话窗 + 记忆沉淀）时 |
 | [pet-proactive-companion.md](./pet-proactive-companion.md) | 动桌宠主动陪伴（打扰判断 / 观察边界 / 主动行动）时 |
-| [free-model-website-checklist.md](./free-model-website-checklist.md) | 官网要按免费软件模式改文案（定价/下载/FAQ/付费插件口径）时 |
+| [website-freemodel-revamp.md](./website-freemodel-revamp.md) | **动官网商业表述之前**：免费商业模型改版的逐页清单与执行记录（软件全免费 / Desktop+Workbench 双产品 / 远程 Velar 服务「暂未开放」不做申请入口），含六个待用户拍板的决策点与「已付费用户零回溯」约束 |
+| [free-model-website-checklist.md](./free-model-website-checklist.md) | 只作背景参考：2026-07-23 依 kernel-contract §13 写的盲写清单，商业口径已被 §14 推翻，以 website-freemodel-revamp.md 为准 |
 
 ---
 
@@ -226,7 +231,7 @@
 ## 按任务阅读
 
 ### 改产品或官网
-[product.md](./product.md) → [brand.md](./brand.md) → 目标页面和真实客户端界面
+[product.md](./product.md) → [brand.md](./brand.md) → 改商业表述再加读 [website-freemodel-revamp.md](./website-freemodel-revamp.md) → 目标页面和真实客户端界面
 
 ### 改主进程、IPC 或存储
 [architecture-map.md](./architecture-map.md) → [service-rules.md](./service-rules.md) →

@@ -49,7 +49,7 @@ import type {
   ExecutionResolveConfirmationRequest,
 } from '@velaros-ai/agent/protocol'
 import type { ChatStreamSnapshotRequest } from '@velaros-ai/agent/protocol'
-import { ChatRuntimeEvents } from '@velaros-ai/agent/protocol'
+import { ChatRuntimeEvents, isSystemNoticeMessage } from '@velaros-ai/agent/protocol'
 import type { BrowserPagePreviewStreamEvent } from '@velaros-ai/browser/core'
 import {
   first,
@@ -514,6 +514,11 @@ class ChatService {
       messages: snapshot.timelines.flatMap((timeline) =>
         timeline.messages.flatMap((message) => {
           if (message.role !== 'user' && message.role !== 'assistant') return []
+          // 系统通知（回退说明）是 role='user' 但**不是用户说的**。记忆证据桥按 role 判信任级别
+          // （user → user_stated），放进去等于把一段机器写的、还带祈使句的说明当成用户原话入库，
+          // 之后还会被 memory.recall 自动注回上下文。持久化信封对产品字段不透明，这里按原样读。
+          if (isSystemNoticeMessage(message as { role?: unknown; conversationKind?: unknown }))
+            return []
           return [
             {
               id: message.id,

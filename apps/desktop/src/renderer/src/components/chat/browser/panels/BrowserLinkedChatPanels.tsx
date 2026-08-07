@@ -1,9 +1,13 @@
-import { ArrowSquareOutIcon, ChatCircleIcon } from '@phosphor-icons/react'
+import { ArrowSquareOutIcon, ChatCircleIcon, ListMagnifyingGlassIcon } from '@phosphor-icons/react'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import type { ReactElement, ReactNode } from 'react'
 
 import { BrowserChatPopoutWindow } from '@components/chat/browser/panels/BrowserChatPopoutWindow'
+import {
+  toggleSideChatScrollNavigator,
+  useSideChatScrollNavigatorHidden,
+} from '@/features/chat/surfaces/chatScrollNavigatorStore'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/ChatWindow.module.css'
@@ -26,6 +30,7 @@ export function BrowserLinkedChatPane({
   onOpenPopout,
 }: BrowserLinkedChatPaneProps): Nullable<ReactElement> {
   const { t } = useI18n()
+  const navigatorHidden = useSideChatScrollNavigatorHidden()
 
   if (!isVisible) return null
 
@@ -36,6 +41,19 @@ export function BrowserLinkedChatPane({
           <ChatCircleIcon size={14} />
           <Text>{t('browser.linkedChat')}</Text>
         </div>
+        {/* 滚动导航栏的显隐归这条头部——它是「属于这段对话」的那一条。 */}
+        <IconButton
+          label={t('chat.toggleScrollNavigator')}
+          title={t('chat.toggleScrollNavigator')}
+          size="icon-sm"
+          variant="ghost"
+          className={styles.browserSideChatAction}
+          aria-pressed={!navigatorHidden}
+          data-active={!navigatorHidden}
+          onClick={toggleSideChatScrollNavigator}
+        >
+          <ListMagnifyingGlassIcon size={14} />
+        </IconButton>
         <IconButton
           label={t('browser.openLinkedChatWindow')}
           size="icon-sm"

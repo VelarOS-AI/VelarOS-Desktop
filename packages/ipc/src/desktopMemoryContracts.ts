@@ -64,6 +64,21 @@ export interface MemorySessionExclusionSummary {
   excludedCount: number
 }
 
+/**
+ * 单条会话的「自动记忆」状态。
+ *
+ * `override` 是三档而不是布尔：`null` = 没设过，跟随全局；`true` / `false` = 用户在这条会话上
+ * 显式覆盖过。界面要的是 `enabled`（合取后的实际效果），但**改**的时候必须知道是不是覆盖态，
+ * 否则「取消覆盖、跟回全局」这一档没法表达。
+ */
+export interface SessionMemoryCaptureState {
+  /** 实际效果：全局采集开着 **且** 本会话没有被关掉。 */
+  enabled: boolean
+  /** 全局聊天采集开关（`memory.capture.chat`）。 */
+  globalEnabled: boolean
+  override: Nullable<boolean>
+}
+
 /** 一次派生索引重建的结果（对应包侧 `MemoryDerivedIndexRebuildResult`）。 */
 export interface MemoryDerivedIndexRebuildSummary {
   indexedCount: number

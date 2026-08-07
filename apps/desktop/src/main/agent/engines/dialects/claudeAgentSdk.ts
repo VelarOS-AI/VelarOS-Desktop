@@ -137,13 +137,13 @@ const ClaudeEffortLevels = ['low', 'medium', 'high', 'xhigh', 'max'] as const sa
  * effort，让引擎用自己的缺省」——那一档由声明的 `initial.kind === 'engine-default'` 派生，
  * 取值是 `ENGINE_DEFAULT_CONTROL_VALUE`，判决全文见 renderer 的 `resolveControlValue`。
  */
-function toEngineModelOption(info: ModelInfo): EngineModelOption {
+function toEngineModelOption(info: ModelInfo, isDefault = false): EngineModelOption {
   const efforts = info.supportsEffort ? (info.supportedEffortLevels ?? []) : []
   return {
     value: info.value,
     label: info.displayName,
     description: toNullable(info.description),
-    isDefault: false,
+    isDefault,
     reasoningEfforts: efforts.map((level) => ({
       value: level,
       label: level,
@@ -157,14 +157,46 @@ function toEngineModelOption(info: ModelInfo): EngineModelOption {
 }
 
 /**
- * 审批档 → SDK 的 `permissionMode`：`unattended` = 不问就拒（`dontAsk`），有人值守 = 自动接受
- * 编辑（`acceptEdits`，越权仍走 `canUseTool` 弹原生确认卡）。`bypassPermissions` 一档都不给——
- * 它需要显式打开 `allowDangerouslySkipPermissions`，那是安全铁律禁止的。
+ * SDK 上报的型号清单 → 输入区清单。**别名行合并进它指向的那条真型号**。
  *
- * **`dontAsk` 的真实语义比「不弹卡」更狠**：`sdk.d.ts` 逐字是「不弹卡，未预先批准即拒」，而这
- * 条链路一条预批准规则都没配，所以连工作区内的编辑一起被自动拒。descriptor 里 claude 的审批档
- * 文案（`ClaudeApprovalProfileControl`）就是照这个事实写的，与 codex 的「越界即失败」**刻意
- * 不共用一份文案**——改这里的映射必须同批改那份文案，否则又变成「同一标签两个引擎行为相反」。
+ * 判决（2026-08-07 真机）：SDK 会给一行 `Default (recommended)`——它不是一个型号，是一个指针
+ * （`ModelInfo.resolvedModel` 明写「这一行解析到哪个 wire id」）。菜单里因此出现「Default」与它
+ * 指向的那个型号两行，用户选哪个都一样，而选中「Default」时按钮上写的也是一句没信息量的话。
+ * 两个轴的「跟随」档刚被删干净，这里留一行同义的指针就是把它从后门放回来。
+ *
+ * 规则（不认识任何具体型号名）：
+ *  1. 按 wire id（`resolvedModel ?? value`）分组；
+ *  2. 一组里有多行时只留一行——优先留 `value === wire id` 那条（最具体），否则留**最后一条**
+ *     （SDK 把指针行排在最前）；被合并掉的行如果是清单里的第一行，说明它就是「推荐」那条，
+ *     幸存者继承 `isDefault: true`，于是用户没挑时自动落在推荐型号上；
+ *  3. 一组只有一行就原样保留（哪怕它是别名——CLI 认自己的别名，改写成 wire id 反而多一层假设）。
+ */
+function toEngineModelOptions(models: readonly ModelInfo[]): EngineModelOption[] {
+  const wireIdOf = (info: ModelInfo): string => info.resolvedModel?.trim() || info.value
+  const groups = new Map<string, ModelInfo[]>()
+  for (const info of models) {
+    const wireId = wireIdOf(info)
+    groups.set(wireId, [...(groups.get(wireId) ?? []), info])
+  }
+  const recommendedWireId = models[0] ? wireIdOf(models[0]) : null
+  return [...groups.entries()].map(([wireId, group]) => {
+    const survivor = group.find((info) => info.value === wireId) ?? group[group.length - 1]!
+    // 被合并掉的指针行（`Default (recommended)`）就是推荐档：幸存者继承这个身份。
+    const isDefault = group.length > 1 && wireId === recommendedWireId
+    return toEngineModelOption(survivor, isDefault)
+  })
+}
+
+/**
+ * 审批档 → SDK 的 `permissionMode`：`default` = 自动接受编辑（`acceptEdits`，越权仍走
+ * `canUseTool` 弹原生确认卡）；`full-access` = `bypassPermissions`，**并同批打开
+ * `allowDangerouslySkipPermissions`**（SDK 明写这一格不打开就不认那个档）。
+ *
+ * `full-access` 是 2026-08-07 用户签字放开的档，语义是「一次都不问、工作区内外全放行」。
+ * 它替掉的是曾经的 `unattended`（`dontAsk`：不弹卡且未预先批准即拒——这条链路一条预批准规则
+ * 都没配，所以连工作区内的编辑一起被拒，用户按到那一档得到的是「一个文件都没改」）。
+ * 两家现在行为一致，但 descriptor 的文案仍分开写（各自放开的是什么不一样）——**改这里的映射
+ * 必须同批改那份文案**，否则又变成「同一标签两个引擎行为相反」。
  *
  * ## 这里曾经有一条 `if (overrides.goalMode) return 'plan'`（2026-08-06 删）
  * 「目标模式」在本机是**照常动手直到目标达成**，在这里却被映射成 SDK 的 plan 档 = 一个字节都写
@@ -179,8 +211,8 @@ function toEngineModelOption(info: ModelInfo): EngineModelOption {
  */
 function resolvePermissionMode(
   sandboxProfile: EngineTurnRequest['sandboxProfile']
-): 'dontAsk' | 'acceptEdits' {
-  return sandboxProfile === 'unattended' ? 'dontAsk' : 'acceptEdits'
+): 'bypassPermissions' | 'acceptEdits' {
+  return sandboxProfile === 'full-access' ? 'bypassPermissions' : 'acceptEdits'
 }
 
 /**
@@ -329,7 +361,7 @@ export class ClaudeAgentSdkDialect implements EngineDialectAdapter {
               'zh-CN': 'Claude Code 未上报可用模型。',
               'en-US': 'Claude Code reported no available models.',
             },
-        models: models.map(toEngineModelOption),
+        models: toEngineModelOptions(models),
       }
     } catch (error) {
       return {
@@ -403,6 +435,8 @@ export class ClaudeAgentSdkDialect implements EngineDialectAdapter {
           // `planModeInstructions` 随 plan 档一起删（2026-08-06）：这一格只在 `permissionMode:'plan'`
           // 下有意义，而 claude 侧不再有任何路径进 plan 档（见 resolvePermissionMode 的判词）。
           permissionMode: resolvePermissionMode(request.sandboxProfile),
+          // SDK 硬要求：`bypassPermissions` 不配这一格会被拒。跟着档位走，不常开。
+          allowDangerouslySkipPermissions: request.sandboxProfile === 'full-access',
           resume: toOptional(request.engineSessionId),
           settingSources: ['user', 'project', 'local'],
           thinking: toOptional(resolveThinkingConfig(request.overrides)),

@@ -116,7 +116,13 @@ const IpcDefinitions = [
   },
   {
     id: 'memory-tree',
-    create: (services): IpcAdapter => new MemoryIpc(services.memoryService, services.memoryStore),
+    create: (services): IpcAdapter =>
+      new MemoryIpc(
+        services.memoryService,
+        services.memoryStore,
+        services.sessionMemoryCaptureStore,
+        services.configService
+      ),
   },
   {
     id: 'model',

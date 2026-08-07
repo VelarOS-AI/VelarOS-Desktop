@@ -27,9 +27,13 @@ export function buildChatSuggestionTranscript(
           ? 'Guidance'
           : kind === 'interaction-reply'
             ? 'User reply'
-            : message.role === 'user'
-              ? 'User'
-              : 'Assistant'
+            // 系统通知是 role='user' 但不是用户说的；标成 User 会让辅助模型把「回退说明」
+            // 当成用户最后一次诉求，据此产出下一步推荐与转交简报。
+            : kind === 'system-notice'
+              ? 'System note'
+              : message.role === 'user'
+                ? 'User'
+                : 'Assistant'
       return [`${speaker}: ${text}`]
     })
     .join('\n\n')

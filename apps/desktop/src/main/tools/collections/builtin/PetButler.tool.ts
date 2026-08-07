@@ -89,7 +89,7 @@ const petNavigate = defineVelaTool<{
   notes: ['普通账号会被门控拒绝（FEATURE_GATED）——把原因告诉用户即可，不要重试。'],
   schema: z.object({
     page: z
-      .enum(['chat', 'tasks', 'archive', 'profile', 'token-usage', 'settings'])
+      .enum(['chat', 'tasks', 'archive', 'profile', 'token-usage', 'mods', 'settings'])
       .catch('chat')
       .describe(
         parameterDescription({

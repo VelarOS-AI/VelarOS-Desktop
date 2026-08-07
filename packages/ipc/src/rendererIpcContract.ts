@@ -231,6 +231,7 @@ import type {
   ScheduledTasksChangedEvent,
   ScheduledTaskUpdateInput,
   ScreenRecordingPermissionStatus,
+  SessionMemoryCaptureState,
   SystemBackgroundTasksChangedEvent,
   SystemConfig,
   SystemDefaultEditorOption,
@@ -310,6 +311,12 @@ import type {
 
 export interface RendererIpcMethodTable {
   probeAgentEngine: (engineId: AgentEngineId) => Promise<Result<AgentEngineProbeReport>>
+  /**
+   * 代跑引擎自己的登录命令：CLI 打开浏览器走 OAuth，授权完成后回一份**新的**探针报告。
+   *
+   * 凭据不经过这条通道——主进程既不读也不存，界面拿到的只有「现在就绪没有」。
+   */
+  loginAgentEngine: (engineId: AgentEngineId) => Promise<Result<AgentEngineProbeReport>>
   readAgentEngineComposerCapabilities: (
     engineId: AgentEngineId
   ) => Promise<Result<AgentEngineComposerCapabilities>>
@@ -607,6 +614,13 @@ export interface RendererIpcMethodTable {
   excludeSessionFromMemory: (
     sessionId: string
   ) => Promise<Result<MemorySessionExclusionSummary>>
+  /** 单条会话的「自动记忆」状态：全局开关 × 会话覆盖。 */
+  getSessionMemoryCapture: (sessionId: string) => Promise<Result<SessionMemoryCaptureState>>
+  /** 写会话覆盖；`null` = 撤销覆盖，跟回全局。 */
+  setSessionMemoryCapture: (
+    sessionId: string,
+    override: Nullable<boolean>
+  ) => Promise<Result<SessionMemoryCaptureState>>
 
   // Tools
   getToolOverview: () => Promise<Result<DesktopToolOverview>>
@@ -1029,6 +1043,7 @@ export interface RendererIpcApi {
   > & {
     agentEngine: RendererIpcMethodPick<
       | 'probeAgentEngine'
+      | 'loginAgentEngine'
       | 'readAgentEngineComposerCapabilities'
       | 'listAgentEngineModels'
     >
@@ -1178,6 +1193,8 @@ export interface RendererIpcApi {
     | 'consolidateMemoryNow'
     | 'rebuildMemoryDerivedIndexes'
     | 'excludeSessionFromMemory'
+    | 'getSessionMemoryCapture'
+    | 'setSessionMemoryCapture'
     | 'listProviderModels'
     | 'validateProviderRuntime'
     | 'listDefaultEditors'

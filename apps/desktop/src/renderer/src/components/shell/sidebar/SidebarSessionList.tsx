@@ -37,14 +37,12 @@ import {
 
 import { type WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { resolveSpaceRuntimeGateHint } from '@components/business/workspace/spaceRuntimeGatePresentation'
-import {
-  getWorkspaceSpaceDescriptor,
-  WORKSPACE_SPACE_ORDER,
-} from '@components/business/workspace/workspaceSpaceDescriptors'
+import { getWorkspaceSpaceDescriptor } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
 import type { ChatSessionListItem } from '@hooks/chat'
 import { useTimerScope } from '@hooks/generic'
 import { useSidebarSessionBackgroundTasks } from '@hooks/shell/useSidebarSessionBackgroundTasks'
+import { useEnterableWorkspaceSpaces } from '@hooks/workspace/useSpaceRuntimeGates'
 import {
   dispatchOnboardingSidebarDemoFolderArchived,
   OnboardingCloseSidebarSessionSearchEventName,
@@ -107,6 +105,8 @@ function hasTransferType(event: DragEvent<HTMLElement>, type: string): boolean {
 
 export function SidebarSessionList({ control }: SidebarSessionListProps): ReactElement {
   const { t } = useI18n()
+  // folder「+」弹层的取值域：与启动页同一份（注册表 + 运行门），门控空间开了门才出现。
+  const enterableSpaces = useEnterableWorkspaceSpaces()
   const timers = useTimerScope('SidebarSessionList')
   const {
     collapsed,
@@ -985,7 +985,9 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
               onMouseEnter={cancelAddMenuClose}
               onMouseLeave={scheduleAddMenuClose}
             >
-              {WORKSPACE_SPACE_ORDER.map((space) => {
+              {/* 取值域 = 注册表按「暴露档 + 运行门」筛出的可新建集合：game / 外部 agent 这类
+                  门控空间**开了门就出现**，不再写死三档（那份写死的清单认不出后注册的空间）。 */}
+              {enterableSpaces.map((space) => {
                 const descriptor = getWorkspaceSpaceDescriptor(space)
                 return (
                   <button

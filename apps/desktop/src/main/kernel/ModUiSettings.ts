@@ -200,7 +200,8 @@ function parseGroup(
       `ui.settings.groups[${id}] 的 domain「${declaredDomain}」不在闭集内，已归入「${DefaultModSettingsDomain}」。`
     )
   }
-  const domain = ModSettingsDomainSet.has(declaredDomain)
+  const domainDeclared = ModSettingsDomainSet.has(declaredDomain)
+  const domain = domainDeclared
     ? (declaredDomain as ModSettingsGroup['domain'])
     : DefaultModSettingsDomain
 
@@ -237,6 +238,12 @@ function parseGroup(
       ? { description: raw.description.trim() }
       : {}),
     domain,
+    // `ownTab: true` = 这个分组自己占一个 tab（落 `mod.<modId>`），不进任何功能领域。
+    ownTab: raw.ownTab === true,
+    // 「作者有没有点名领域」这个事实必须活到渲染层：mod 的设置默认只在 Mods 页它自己名下，
+    // **显式声明合法 domain 才额外**在那个功能 tab 出现一份。回落值会把这个事实抹掉，
+    // 于是每个 mod 都会不请自来地挤进「扩展」页。
+    domainDeclared,
     order,
     fields,
   }

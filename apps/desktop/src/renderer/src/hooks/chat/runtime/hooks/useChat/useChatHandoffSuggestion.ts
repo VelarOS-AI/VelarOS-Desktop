@@ -23,6 +23,7 @@ import { isBlank, isNonBlankString, Log, toNullable, toOptional } from '@velaros
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 
+import { resolveMemberExecutionBinding } from '@shared/chat/folderExecutionBinding'
 import { isRootBoundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import type { UseChatSessionActionsReturn } from '@hooks/chat/runtime/hooks/useChatSessionActions'
@@ -52,9 +53,9 @@ import { writeSessionHandoffSeed } from './sessionHandoffStore'
 const log = Log.tag('use-chat-handoff-suggestion')
 
 function isEngineSession(session: ChatSession): boolean {
-  return getChatState().folders.some(
-    (folder) => folder.id === session.folderId && !!folder.executionBinding
-  )
+  const folder = getChatState().folders.find((entry) => entry.id === session.folderId)
+  // 成员级判断：同一个 folder 里可以有的工作区归外部 agent、有的归 Velar。
+  return !!folder && !!resolveMemberExecutionBinding(folder, session.id)
 }
 
 interface UseChatHandoffSuggestionOptions {

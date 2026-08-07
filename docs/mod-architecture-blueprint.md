@@ -164,6 +164,21 @@ registration/runtime 两阶段；captured context 失效后 stale-reject；stora
 runtime 分离。明确不照搬 giant `ExtensionContext`、同进程无沙箱、加载顺序覆盖与全局 registry
 即时修改。
 
+### 裁决 10【2026-08-07 用户拍板】— 「插件」与「Mod」的唯一分界 = 会不会执行代码
+
+**会执行代码的是插件，只有官方能发；纯声明的是 Mod，社区和用户随便发。**
+
+代码执行 = 供应链风险，所以插件（运行时二进制、模型 provider 注入、原生 UI、工具实现绑定）
+只从官方源一键安装；Mod 带不了代码（技能 / 提示词段 / 设置分区 / 沙箱 UI / 空间 / 既有能力的
+工具编排），安全上限低，因此对社区与用户开放。随包且出厂默认启用的内置基础设施两边都不是，
+恒不展示。
+
+这条线与本文既有的安全模型**完全重合**（裁决 8 的能力分级、T3 原生档只认 `bundled-official`、
+磁盘 mod 结构上带不了代码），因此它只重划归类与展示，**不动装载与安全机制**。
+
+全文出处与实施批次（含展示层迁移顺序、trust 分档、终局是否并入同一 manifest 家族）见
+[mod-registry-settings-organization.md](./mod-registry-settings-organization.md) §12，本文不复述。
+
 ---
 
 ## 三、龙骨设计
@@ -815,7 +830,7 @@ T1 的 DSL **不发明新视觉语汇**,它是既有零件盒的**数据化投�
   能力**。mod 觉得词表不够用 → 走 T2,不走「加个自定义词条」。
 
 **T2 的既有基建(不新建)**:运行时 `@velaros-ai/html-artifacts`(`sandbox` / `protocol` / `runtime`
-/ `shell` / `security` / `frame-fit` / `height-controller`);壳侧挂载点 `HtmlPreviewFrame`
+/ `shell` / `security` / `frame-fit` / `size-controller`);壳侧挂载点 `HtmlPreviewFrame`
 (`packages/ui/src/conversation/html-preview/`,iframe + blob URL + IntersectionObserver 懒挂 +
 `resolveHtmlArtifactFrameFit` 缩放);现有消费者 `HtmlArtifactBlock`、`WidgetToolRender`。
 **为什么复用而不是新建**:沙箱的安全面**只能有一份**——第二份沙箱意味着第二组逃逸面,且两份里

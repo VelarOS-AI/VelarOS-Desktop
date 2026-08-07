@@ -1,0 +1,63 @@
+@reference "../index.css";
+
+.root {
+  @apply h-full min-h-0 overflow-y-auto;
+  padding: var(--ui-space-page);
+}
+
+.content {
+  @apply mx-auto flex w-full max-w-[56rem] flex-col pb-10;
+  gap: 20px;
+}
+
+.header {
+  @apply flex items-start justify-between gap-4;
+}
+
+.header h1 {
+  @apply m-0 text-foreground;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+
+.header p {
+  @apply m-0 text-muted-foreground;
+  margin-top: 4px;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-compact);
+}
+
+.summaryCounts {
+  @apply flex flex-wrap items-center;
+  gap: var(--ui-space-2);
+}
+
+/* 一个 mod 一张卡。 */
+.modList {
+  @apply flex flex-col;
+  gap: 10px;
+}
+
+/* 卡内非「设置行」的内容（操作行）。借用 SettingsCard 的行内边距，与上面的设置行左右对齐。 */
+.cardBody {
+  @apply flex flex-col;
+  gap: 8px;
+  padding-inline: var(--settings-card-padding-x);
+  padding-block: var(--settings-card-padding-y-tight) var(--settings-card-padding-y);
+}
+
+.pills {
+  @apply flex flex-wrap items-center;
+  gap: 6px;
+}
+
+.actionRow {
+  @apply flex flex-wrap items-center justify-end;
+  gap: var(--ui-space-2);
+}
+
+.stateText {
+  @apply m-0 text-muted-foreground;
+  font-size: var(--ui-font-body-sm);
+}

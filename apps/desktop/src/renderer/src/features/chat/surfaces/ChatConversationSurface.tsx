@@ -50,6 +50,8 @@ interface ChatConversationSurfaceProps {
   preflightUserActionCard?: LooseOptional<UserActionCard>
   showLandingWorkspaceControl?: boolean
   scrollRef: RefObject<Nullable<HTMLDivElement>>
+  /** 宿主收起了滚动导航栏；只有自带头部的宿主（侧边聊天）会传。 */
+  scrollNavigatorHidden?: boolean
   sessionId: string
   streamSlot?: ReactNode
   workspaceVersion: number
@@ -67,6 +69,7 @@ interface ChatConversationSurfaceProps {
   onSubmitInput?: (answer: string) => void | Promise<void>
   onContinueGoal?: ChatConversationPaneProps['onContinueGoal']
   onRewindToMessage?: ChatConversationPaneProps['onRewindToMessage']
+  getRewindPlan?: ChatConversationPaneProps['getRewindPlan']
   onTranslateThinkingBlock?: (request: {
     messageId: string
     blockIndex: number
@@ -89,6 +92,7 @@ export function ChatConversationSurface({
   preflightUserActionCard,
   showLandingWorkspaceControl = true,
   scrollRef,
+  scrollNavigatorHidden = false,
   sessionId,
   streamSlot,
   workspaceVersion,
@@ -106,6 +110,7 @@ export function ChatConversationSurface({
   onSubmitInput,
   onContinueGoal,
   onRewindToMessage,
+  getRewindPlan,
   onTranslateThinkingBlock,
   onDismissStickyDockItem,
   onFollowLockedChange,
@@ -158,6 +163,7 @@ export function ChatConversationSurface({
           : preflightUserActionCard
       }
       scrollRef={scrollRef}
+      scrollNavigatorHidden={scrollNavigatorHidden}
       streamSlot={streamSlot}
       variant={variant}
       onOpenBrowserLink={onOpenBrowserLink}
@@ -170,6 +176,7 @@ export function ChatConversationSurface({
       onSubmitInput={onSubmitInput}
       onContinueGoal={onContinueGoal}
       onRewindToMessage={onRewindToMessage}
+      getRewindPlan={getRewindPlan}
       onTranslateThinkingBlock={onTranslateThinkingBlock}
       onDismissStickyDockItem={onDismissStickyDockItem}
       onFollowLockedChange={onFollowLockedChange}

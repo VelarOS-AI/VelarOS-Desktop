@@ -54,7 +54,15 @@ export interface ModCapabilityBrokerPorts {
    */
   requestPermission(
     capabilityId: string,
-    request: { permission: string; reason?: string; details?: Readonly<Record<string, unknown>> }
+    request: { permission: string; reason?: string; details?: Readonly<Record<string, unknown>> },
+    /**
+     * 本次调用**代表谁**——已过激活态回查的发起 mod。
+     *
+     * 不传的话，Kernel 只能按能力**提供方**的 moduleId 记账：mod A 批准之后，任何调同一个
+     * 提供方的 mod B 都会静默复用那张批准，「批准不跨 mod 泛化」这条不变量在装配上直接失效。
+     * 这里传的是主进程回查过的身份，不是渲染层自报的那个。
+     */
+    attribution: { readonly callerModuleId: string }
   ): Promise<KernelPermissionDecision>
   /** 发起 mod 的激活态回查。 */
   resolveOrigin(modId: string): Promise<Nullable<ModCapabilityOriginFacts>>
@@ -135,11 +143,16 @@ export async function invokeModCapability(
 
   const permissions = metadata.permissions
   for (const permission of permissions) {
-    const decision = await ports.requestPermission(capabilityId, {
-      permission,
-      reason: `mod「${modId}」的壳 UI 贡献请求 ${capabilityId}.${operation}`,
-      details: { modId, contributionId, operation, trust: origin.trust },
-    })
+    const decision = await ports.requestPermission(
+      capabilityId,
+      {
+        permission,
+        reason: `mod「${modId}」的壳 UI 贡献请求 ${capabilityId}.${operation}`,
+        details: { modId, contributionId, operation, trust: origin.trust },
+      },
+      // `modId` 到这一步已过 `resolveOrigin` 的激活态回查，是主进程认定的身份，不是渲染层自报值。
+      { callerModuleId: modId }
+    )
     if (decision.status === 'denied') return finish({ status: 'denied', reason: decision.reason }, permissions)
   }
 

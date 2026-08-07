@@ -2,6 +2,7 @@ import { isEmpty, isPresent } from '@velaros-ai/core'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { ClosedSpaceRuntimeGate } from '@shared/capabilities/DesktopSpaceRuntimeGates'
+import { resolveMemberExecutionBinding } from '@shared/chat/folderExecutionBinding'
 
 import {
   findArchivedFolderMember,
@@ -30,8 +31,15 @@ function resolveWorkspaceContextUpdatedAt(context: ChatWorkspaceContext): number
 /**
  * 一个成员会话 → 一个列表项。`id` = folderId（分组/会话维度），`memberSessionId` = 成员会话 id
  * （选择维度，selectSession(folderId, memberId) 用）。同 folder 的成员项共享 id，天然可按 folder 分组。
+ *
+ * `folder` 是**可选的显示补充**：成员级执行体绑定记在注册表（成员会话对象上没有这个字段），
+ * 给得出 folder 就把该成员的引擎 id 投影进列表项，侧边栏据此画执行体的真 logo；给不出就是
+ * null，画通用图形。
  */
-export function toChatSessionListItems(session: ChatSession): ChatSessionListItem[] {
+export function toChatSessionListItems(
+  session: ChatSession,
+  folder?: LooseOptional<ChatFolder>
+): ChatSessionListItem[] {
   return [
     {
       id: session.folderId,
@@ -41,6 +49,7 @@ export function toChatSessionListItems(session: ChatSession): ChatSessionListIte
       workspaceSpace: session.space as WorkspaceSpaceKind,
       workspaceRoot: session.rootPath,
       browserSiteUrl: session.browserSiteUrl,
+      engineId: folder ? (resolveMemberExecutionBinding(folder, session.id)?.engineId ?? null) : null,
       isMemberPinned: session.isMemberPinned,
       kind: 'chat',
       title: session.title,
@@ -70,7 +79,9 @@ export function aggregateFolderListItems(
   )
   const items: ChatSessionListItem[] = []
   const indexByFolder = new Map<string, number>()
-  for (const item of sessions.flatMap(toChatSessionListItems)) {
+  for (const item of sessions.flatMap((session) =>
+    toChatSessionListItems(session, folderById.get(session.folderId))
+  )) {
     const folder = folderById.get(item.id)
     if (folder && findArchivedFolderMember(folder, item.memberSessionId)) continue
     const existingIndex = indexByFolder.get(item.id)
@@ -176,11 +187,11 @@ export function toSidebarFolderGroups(
     const memberSessions = allMemberSessions.filter((session) =>
       visibleMemberSessionIds.has(session.id)
     )
-    const members = memberSessions.flatMap(toChatSessionListItems)
+    const members = memberSessions.flatMap((session) => toChatSessionListItems(session, folder))
     const archivedMembers = allMemberSessions.flatMap((session) => {
       const archived = findArchivedFolderMember(folder, session.id)
       return archived
-        ? [{ member: toChatSessionListItems(session)[0], archivedAt: archived.archivedAt }]
+        ? [{ member: toChatSessionListItems(session, folder)[0], archivedAt: archived.archivedAt }]
         : []
     })
     // 对话名（侧边栏一行）= 活跃成员对话内容派生的主题；为空（新会话）时交由侧边栏兜底文案。
@@ -293,6 +304,7 @@ export function areChatSessionListItemsEqual(
       item.workspaceSpace === next.workspaceSpace &&
       item.workspaceRoot === next.workspaceRoot &&
       item.browserSiteUrl === next.browserSiteUrl &&
+      item.engineId === next.engineId &&
       item.isMemberPinned === next.isMemberPinned &&
       item.kind === next.kind &&
       item.title === next.title &&

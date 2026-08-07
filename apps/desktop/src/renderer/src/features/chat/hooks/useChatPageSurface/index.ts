@@ -56,6 +56,7 @@ export interface UseChatPageSurfaceResult {
   }
   execution: {
     resolveConfirmation: ReturnType<typeof useChat>['resolveConfirmation']
+    buildRewindPlanForMessage: ReturnType<typeof useChat>['buildRewindPlanForMessage']
     rewindToMessage: ReturnType<typeof useChat>['rewindToMessage']
     translateThinkingBlock: ReturnType<typeof useChat>['translateThinkingBlock']
     isWorkspaceMutating: boolean
@@ -139,6 +140,7 @@ export function useChatPageSurface({
     },
     execution: {
       resolveConfirmation: chatContext.chatRuntime.resolveConfirmation,
+      buildRewindPlanForMessage: chatContext.chatRuntime.buildRewindPlanForMessage,
       rewindToMessage: chatContext.chatRuntime.rewindToMessage,
       translateThinkingBlock: chatContext.chatRuntime.translateThinkingBlock,
       isWorkspaceMutating: workspaceBrowser.isWorkspaceMutating,

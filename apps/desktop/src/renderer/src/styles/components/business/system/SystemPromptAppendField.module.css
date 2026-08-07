@@ -1,9 +1,6 @@
 @reference "../../../../index.css";
 
-.row {
-  align-items: start;
-}
-
+/* 行的对齐不再由这里管：`SettingsRow control="block"` 已把控件放到标题下方整宽。 */
 .textarea {
   @apply w-full resize-y outline-none transition-all;
   border-radius: var(--ui-radius-control);

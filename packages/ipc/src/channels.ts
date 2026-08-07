@@ -36,6 +36,8 @@ export enum IpcChannel {
 
   // 外部 Agent 引擎（不要使用已归浏览器扩展桥占用的 ExternalAgent 前缀）
   AgentEngine_Probe = 'agent-engine:probe',
+  // 代跑 CLI 自己的登录命令（打开浏览器走 OAuth），回一份新探针报告。凭据不经过这条通道。
+  AgentEngine_Login = 'agent-engine:login',
   // 静态能力声明（同步、纯数据）与运行态模型目录（可能起进程）刻意分成两条：
   // 输入区首帧不能等一次 CLI spawn。
   AgentEngine_ReadComposerCapabilities = 'agent-engine:read-composer-capabilities',
@@ -229,6 +231,10 @@ export enum IpcChannel {
   Memory_RebuildDerivedIndexes = 'memory:rebuild-derived-indexes',
   /** 会话级排除（govern 动词）：把一整段对话从记忆里撤出。后端不支持时如实报错。 */
   Memory_ExcludeSession = 'memory:exclude-session',
+  /** 读单条会话的「自动记忆」状态（全局开关 × 会话覆盖）。 */
+  Memory_GetSessionCapture = 'memory:get-session-capture',
+  /** 写单条会话的「自动记忆」覆盖；传 null 撤销覆盖、跟回全局。 */
+  Memory_SetSessionCapture = 'memory:set-session-capture',
 
   // Tools
   Tool_GetOverview = 'tool:get-overview',

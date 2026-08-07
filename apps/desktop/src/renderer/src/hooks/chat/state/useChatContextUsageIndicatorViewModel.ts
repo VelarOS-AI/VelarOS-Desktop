@@ -3,12 +3,12 @@ import { type CSSProperties, useMemo } from 'react'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import {
-  buildChatContextUsageDisplayMetrics,
   buildChatContextUsageSnapshot,
+  formatChatContextUsagePercent,
   formatChatContextUsageRingProgress,
   resolveChatContextUsageTone,
 } from '@utils/chat/chatContextUsage.utils'
-import { formatBadgePercent } from '@utils/format/numberFormat.utils'
+import { formatRoundedKNumber } from '@utils/format/numberFormat.utils'
 import { useI18n } from '@/i18n'
 
 export interface ChatContextUsageIndicatorViewModel {
@@ -22,7 +22,7 @@ export interface ChatContextUsageIndicatorViewModel {
     isIconOnly: boolean
   }
   tooltip: {
-    tokenPercentLabel: string
+    percentLabel: string
     usedTokenLabel: string
     totalTokenLabel: string
   }
@@ -55,41 +55,40 @@ export function useChatContextUsageIndicatorViewModel(
     ]
   )
   const isIconOnly = variant === 'icon'
-  // 占用率的权威是 main 进程治理器推来的只读投影；没有治理会话（首轮、旧落盘）才回落本地估算。
-  const displayPercent =
-    currentSession.runtime.lastContextUsageEstimate?.governance?.occupancyPercent ??
-    usage?.percent ??
-    0
-  const {
-    tokenPercentLabel,
-    usedTokenLabel,
-    totalTokenLabel,
-  } = usage
-    ? buildChatContextUsageDisplayMetrics(usage, locale, currentSession.runtime.lastContextUsageEstimate)
-    : {
-        tokenPercentLabel: '',
-        usedTokenLabel: '',
-        totalTokenLabel: '',
-      }
-  const ringProgress = usage ? formatChatContextUsageRingProgress(displayPercent) : '0%'
-  const ariaLabel = `${t('topBar.contextUsage')}: ${t('topBar.contextTokenEstimate')}: ${tokenPercentLabel}, ${usedTokenLabel} / ${totalTokenLabel} tokens`
+  /**
+   * 对外只有**一把尺子**：占模型可用窗口（`estimatedTokens / usableContextWindow`）。
+   *
+   * 判决（2026-08-06 用户裁决）。main 侧治理器还有另一套占用率——账本正文投影 ÷ 治理窗口 G，
+   * 它驱动 epoch 触发与转交布防，是**内部信号，不上仪表**。两者分子分母都不同（1M 窗口下 G 被
+   * cap 锁在 200K），同一条会话「占 G 20%」与「占可用窗口 6%」可以同时为真；上一版把环挂在治理
+   * 占用、tooltip 挂在门估算，一个控件两把尺子，于是数常年对不上、还各按各的节奏跳。
+   *
+   * 所以下面四格（环 / 数字 / 色阶 / tooltip）全部从 `usage` 这一份取，不接第二个来源。
+   * 色阶的两条阈值也正是按这把尺子定义的，见 {@link resolveChatContextUsageTone}。
+   */
+  const percent = usage?.percent ?? 0
+  const percentLabel = usage ? formatChatContextUsagePercent(percent) : ''
+  const usedTokenLabel = usage ? formatRoundedKNumber(locale, usage.estimatedTokens) : ''
+  const totalTokenLabel = usage ? formatRoundedKNumber(locale, usage.usableContextWindow) : ''
   const progressStyle = {
-    '--usage-progress': ringProgress,
+    '--usage-progress': usage ? formatChatContextUsageRingProgress(percent) : '0%',
   } as CSSProperties
-  const badgeLabel = usage ? formatBadgePercent(displayPercent) : ''
 
   return {
     hidden: !usage,
     isIconOnly,
-    ariaLabel,
-    badgeLabel,
+    ariaLabel: `${t('topBar.contextUsage')}: ${percentLabel}, ${usedTokenLabel} / ${totalTokenLabel} tokens`,
+    // badge 档与 tooltip 共用同一串文字。上一版给 badge 单配了一个紧凑格式化器，把 0.4% 写成
+    // 「<1%」而 tooltip 写「0.4%」——同一个数在同一个控件上两种写法，与上面那条同一类不一致；
+    // 那个只此一处消费的格式化器已随之删除。
+    badgeLabel: percentLabel,
     progressStyle,
     rootClassNameArgs: {
-      tone: usage ? resolveChatContextUsageTone(displayPercent) : 'normal',
+      tone: usage ? resolveChatContextUsageTone(percent) : 'normal',
       isIconOnly,
     },
     tooltip: {
-      tokenPercentLabel,
+      percentLabel,
       usedTokenLabel,
       totalTokenLabel,
     },

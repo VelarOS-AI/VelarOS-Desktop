@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import type { ChatFolderRegistrySnapshot, ThinkingDepth } from '@velaros-ai/agent/protocol'
 import { isPresent, Log } from '@velaros-ai/core'
 
+import { listFolderEngineMemberSessionIds } from '@shared/chat/folderExecutionBinding'
 import {
   setChatDiskSessionHydrated,
   setChatState,
@@ -113,7 +114,7 @@ export function useChatDiskHydrateEffect(defaultRunStrategy: ThinkingDepth): boo
       const registry = await loadFolderRegistryFromDisk()
       const engineMemberSessionIds = new Set(
         registry?.folders.flatMap((folder) =>
-          folder.executionBinding ? folder.memberSessionIds : []
+          listFolderEngineMemberSessionIds(folder)
         ) ?? []
       )
       markChatStartup('chat-folder-registry:loaded')

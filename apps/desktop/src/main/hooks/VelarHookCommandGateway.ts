@@ -335,7 +335,7 @@ class VelarHookCommandGateway {
 
     // navigate_page / config_op / guide_op 是应用控制面命令，无需 sessionId。
     if (command.kind === 'navigate_page') {
-      const validPages = ['chat', 'tasks', 'archive', 'profile', 'token-usage', 'settings']
+      const validPages = ['chat', 'tasks', 'archive', 'profile', 'token-usage', 'mods', 'settings']
       if (!validPages.includes(command.page))
         return { code: 'INVALID_PAGE', message: `page must be one of: ${validPages.join(', ')}.` }
       if (isPresent(command.settingsTab) && command.page !== 'settings')

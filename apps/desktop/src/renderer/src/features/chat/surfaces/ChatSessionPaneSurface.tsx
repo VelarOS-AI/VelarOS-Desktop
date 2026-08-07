@@ -23,7 +23,11 @@ import type {
 } from '@velaros-ai/agent/protocol'
 import { isPresent, optionalWhen, optionalWhenLazy } from '@velaros-ai/core'
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
-import type { ChatConversationPaneProps, ConversationView } from '@velaros-ai/ui/conversation'
+import type {
+  ChatConversationPaneProps,
+  ConversationRewindPlan,
+  ConversationView,
+} from '@velaros-ai/ui/conversation'
 import { ChatToolRenderCapabilitiesProvider } from '@velaros-ai/ui/conversation'
 import { ChatThinkingVisibilityProvider } from '@velaros-ai/ui/conversation'
 import { ChatComposer, type ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
@@ -37,6 +41,7 @@ import type { ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
 import { createLiveChatToolRenderCapabilities } from '@hooks/chat/toolRender/createLiveChatToolRenderCapabilities'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'
+import { useSideChatScrollNavigatorHidden } from '@/features/chat/surfaces/chatScrollNavigatorStore'
 import { DesktopConversationComposerPortProvider } from '@/runtime/conversation/DesktopConversationComposerPortProvider'
 
 type ResolveConfirmationArgs = Parameters<
@@ -58,6 +63,10 @@ export interface ChatSessionPaneComposerCapabilities {
 export interface ChatSessionPaneExecutionCapabilities {
   dismissStickyDockItem: (itemId: string) => void
   resolveConfirmation: (...args: ResolveConfirmationArgs) => void | Promise<void>
+  buildRewindPlanForMessage: (
+    messageId: string,
+    options?: { sessionId?: LooseOptional<string> }
+  ) => Nullable<ConversationRewindPlan>
   rewindToMessage: (
     messageId: string,
     options?: { restoreFiles?: boolean }
@@ -135,6 +144,7 @@ export function ChatSessionPaneSurface({
   onFollowLockedChange,
 }: ChatSessionPaneSurfaceProps): ReactElement {
   const globalMessage = useGlobalMessage()
+  const sideChatNavigatorHidden = useSideChatScrollNavigatorHidden()
   const toolRenderCapabilities = useMemo(
     () => createLiveChatToolRenderCapabilities((notice) => globalMessage.open(notice)),
     [globalMessage]
@@ -183,6 +193,8 @@ export function ChatSessionPaneSurface({
             workspaceVersion={workspaceVersion}
             workspaceSpace={workspaceSpace}
             variant={variant}
+            // 侧边形态的宿主自带头部，导航栏显隐归那条头部；主聊天页没有独立头部，恒显示。
+            scrollNavigatorHidden={variant === 'side' && sideChatNavigatorHidden}
             onOpenBrowserLink={onOpenBrowserLink}
             onOpenFileChange={onOpenFileChange}
             selectedWorkerThreadId={selectedWorkerThreadId}
@@ -204,6 +216,11 @@ export function ChatSessionPaneSurface({
               )
               await capabilities.composer.restoreMessageToInput(rewoundMessage)
             })}
+            // 绑住本 pane 正在渲染的 sessionId：裸传的话实现层会回落到「活跃会话」，
+            // 侧边栏 / 非活跃面板上算出来的就是别的会话的预览。
+            getRewindPlan={optionalWhen(!conversationReadOnly, (messageId) =>
+              capabilities.execution.buildRewindPlanForMessage(messageId, { sessionId })
+            )}
             onTranslateThinkingBlock={optionalWhen(
               !conversationReadOnly,
               capabilities.execution.translateThinkingBlock

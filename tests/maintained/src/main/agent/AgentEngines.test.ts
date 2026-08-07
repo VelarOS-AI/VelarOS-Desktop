@@ -92,7 +92,7 @@ function createRecordingStreamBridge(events: ChatStreamEvent[]): EngineStreamBri
 }
 
 void describe('external agent engine contracts', () => {
-  void test('keeps verified CLI facts declarative and dangerous flags out of every profile', () => {
+  void test('keeps verified CLI facts declarative and both approval profiles honest', () => {
     assert.deepEqual(CLAUDE_CODE_ENGINE.connector.probe?.authArgs, ['auth', 'status'])
     assert.deepEqual(CLAUDE_CODE_ENGINE.invocation.turnArgs, [
       '-p',
@@ -106,22 +106,32 @@ void describe('external agent engine contracts', () => {
       '--ask-for-approval',
       'on-request',
     ])
-    assert.deepEqual(CODEX_ENGINE.sandboxProfiles.unattended, [
+    // 完全访问档（2026-08-07 用户签字放开）：危险旗标**只**出现在这一档，且两家都如实落到
+    // 各自的原生危险档——档位名与行为一致是这条断言真正在钉的东西。
+    assert.deepEqual(CODEX_ENGINE.sandboxProfiles['full-access'], [
       '--sandbox',
-      'workspace-write',
+      'danger-full-access',
       '--ask-for-approval',
       'never',
     ])
-
-    const allArguments = [
-      ...Object.values(CLAUDE_CODE_ENGINE.sandboxProfiles).flat(),
-      ...Object.values(CODEX_ENGINE.sandboxProfiles).flat(),
-    ]
-    assert.equal(allArguments.includes('--dangerously-skip-permissions'), false)
     assert.equal(
-      allArguments.includes('--dangerously-bypass-approvals-and-sandbox'),
+      CLAUDE_CODE_ENGINE.sandboxProfiles['full-access'].includes(
+        '--dangerously-skip-permissions'
+      ),
+      true
+    )
+
+    // 反向闸门：按需档一个危险旗标都不许有（默认档漂成放开是这条链路最贵的错法）。
+    const askWhenNeededArguments = [
+      ...CLAUDE_CODE_ENGINE.sandboxProfiles.default,
+      ...CODEX_ENGINE.sandboxProfiles.default,
+    ]
+    assert.equal(askWhenNeededArguments.includes('--dangerously-skip-permissions'), false)
+    assert.equal(
+      askWhenNeededArguments.includes('--dangerously-bypass-approvals-and-sandbox'),
       false
     )
+    assert.equal(askWhenNeededArguments.includes('danger-full-access'), false)
   })
 
   void test('persists approval before exposing it to the stream consumer', async () => {

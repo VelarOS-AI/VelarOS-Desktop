@@ -10,7 +10,7 @@ import {
 /**
  * 产品内置壳贡献 —— **经与 mod 贡献完全相同的注册出口注册**。
  *
- * 这是裁决 6「官方功能自食狗粮」在壳 UI 三轴上的验收线（蓝图 §10.6）：舞台四按钮的
+ * 这是裁决 6「官方功能自食狗粮」在壳 UI 三轴上的验收线（蓝图 §10.6）：舞台按钮的
  * 内联 JSX 常量（`ChatWorkspaceStageChrome` 的 `topBarControls`）与 Dock 的计算数组渲染路径
  * **已物理删除**，不留双脑——内置件没有专有代码路径，它只是先注册的那一批。
  *
@@ -30,30 +30,28 @@ export interface WorkspaceStageActionContributionsInput {
   isWorkspaceStageOpen: boolean
   isWorkspaceStageFilePanelOpen: boolean
   hasWorkspaceStage: boolean
-  debugOpen: boolean
-  /** 宿主是否给了调试面板开关（没给就不注册这条，而不是注册一个点了没反应的按钮）。 */
-  canToggleDebugPane: boolean
   onToggleWorkspaceStageExpanded: () => void
   onToggleWorkspaceStageFilePanel: () => void
   onToggleWorkspaceStageOpen: () => void
-  onToggleDebugPane: () => void
 }
 
-/** 舞台四按钮的注册项 id（探针与 W2/W3 的槽位清单据此引用，不许手抄字符串）。 */
+/** 舞台三按钮的注册项 id（探针与 W2/W3 的槽位清单据此引用，不许手抄字符串）。 */
 export const WorkspaceStageActionContributionIds = {
   stageExpand: 'builtin.action.workspace-stage-expand',
   fileTree: 'builtin.action.workspace-stage-file-tree',
   stageVisibility: 'builtin.action.workspace-stage-visibility',
-  debugPane: 'builtin.action.debug-pane',
 } as const
 
 /**
- * 舞台四按钮（展开 / 文件树 / 显隐 / 调试）→ `ui.actions` 注册项。
+ * 舞台三按钮（展开 / 文件树 / 显隐）→ `ui.actions` 注册项。
  *
  * 可见性用闭集条件 `when` 表达既有的内联合取（蓝图 §10.6 原文）：
  *  - 展开、文件树：`stageVisible && stageOpen`（文件树再加 `hasProjectStage`）；
- *  - 显隐：恒在，无舞台时 `disabled`（保持原行为：按钮在，但点不动）；
- *  - 调试：`debugFeatures`。
+ *  - 显隐：恒在，无舞台时 `disabled`（保持原行为：按钮在，但点不动）。
+ *
+ * 调试面板开关**不在这里**：它是应用级状态、与舞台布局无关，现在收在顶栏右上角的
+ * 「⋯」溢出菜单里（`ChatTopBarOverflowMenu`）——那一格由 App 直接持有，任何布局外壳都能用到，
+ * 也就不再需要每种舞台各注册一份。
  *
  * 每次渲染重新计算：图标 / 文案随状态翻转（展开↔还原、显示↔隐藏）本来就是每帧的事，
  * 注册项是**当前这一帧的声明**，不是一份长期存活的对象——这与 mod 的静态声明不冲突，
@@ -65,12 +63,9 @@ export function buildProjectStageActionContributions({
   isWorkspaceStageOpen,
   isWorkspaceStageFilePanelOpen,
   hasWorkspaceStage,
-  debugOpen,
-  canToggleDebugPane,
   onToggleWorkspaceStageExpanded,
   onToggleWorkspaceStageFilePanel,
   onToggleWorkspaceStageOpen,
-  onToggleDebugPane,
 }: WorkspaceStageActionContributionsInput): readonly ShellActionContribution[] {
   const contributions: ShellActionContribution[] = [
     defineShellActionContribution({
@@ -113,48 +108,7 @@ export function buildProjectStageActionContributions({
     )
   }
 
-  contributions.push(
-    ...buildDebugPaneActionContribution({ t, debugOpen, canToggleDebugPane, onToggleDebugPane })
-  )
-
   return contributions
-}
-
-interface DebugPaneActionContributionInput {
-  t: Translate
-  debugOpen: boolean
-  /** 宿主是否给了调试面板开关（没给就不注册这条，而不是注册一个点了没反应的按钮）。 */
-  canToggleDebugPane: boolean
-  onToggleDebugPane: () => void
-}
-
-/**
- * 调试面板开关的注册项 —— **单独一格是因为不是只有工作区舞台需要它**。
- *
- * `chatDebugPanelOpen` 是应用级状态（跨会话、跨空间存活），而调试面板在每一种布局里都会独占侧区。
- * 游戏空间改走 `ChatGameStageSurface` 之后一度没有这条按钮：从别的空间带着「调试面板开着」切进
- * 游戏会话，侧区被调试面板占满、聊天整块不渲染，而面板本身是 `showCloseButton={false}`——用户
- * 既看不到聊天也关不掉面板，只能切走。所以这一格必须能被任何布局外壳复用，而不是抄第二份
- * （抄一份就会与图标/文案/`when` 分家）。
- */
-export function buildDebugPaneActionContribution({
-  t,
-  debugOpen,
-  canToggleDebugPane,
-  onToggleDebugPane,
-}: DebugPaneActionContributionInput): readonly ShellActionContribution[] {
-  if (!canToggleDebugPane) return []
-  return [
-    defineShellActionContribution({
-      id: WorkspaceStageActionContributionIds.debugPane,
-      order: 40,
-      iconId: 'debug-panel',
-      tooltip: debugOpen ? t('debug.closePanel') : t('debug.openPanel'),
-      active: debugOpen,
-      when: { debugFeatures: true },
-      command: { kind: 'builtin-callback', run: onToggleDebugPane },
-    }),
-  ]
 }
 
 export interface ChatSpaceDockContributionInput<TItem> {

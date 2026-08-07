@@ -56,6 +56,19 @@ export function persistChatSessionToDiskNow(session: ChatSession): void {
   saveSessionToDisk(session)
 }
 
+/**
+ * 会话回退后的写盘：这是唯一允许**缩短**磁盘时间线的路径。
+ *
+ * 订阅驱动的普通保存对分页会话只做窗口 patch、总长只增不减（renderer 手上只有尾窗，
+ * 一份陈旧快照不该有权删磁盘历史）。回退是用户明确要求「这之后的都不要了」，必须显式说出来，
+ * 否则被截断的消息还躺在磁盘上，重启或往上翻页就复活。
+ */
+export function persistRewoundChatSessionToDiskNow(session: ChatSession): void {
+  if (!shouldPersistChatSessionToDisk(session)) return
+
+  saveSessionToDisk(session, { truncateTimelines: true })
+}
+
 /** folder 注册表指纹：folders 元数据或 activeFolderId 变化才重写整表。 */
 function buildFolderRegistryFingerprint(state: ChatStoreState['chat']): string {
   const snapshot = serializeFolderRegistry(state)

@@ -27,10 +27,12 @@ interface SettingsTabRouteDefinitionBase {
  * 不会再出现"路由认得这个 tab、界面却没人渲染它"的半接线态。
  */
 const SettingsTabLabelKeys = {
+  preferences: 'settings.tabPreferences',
   system: 'settings.tabSystem',
   permissions: 'settings.tabPermissions',
   model: 'settings.tabModel',
   memory: 'settings.tabMemory',
+  pet: 'settings.tabPet',
   skills: 'settings.tabSkills',
   agents: 'settings.tabAgents',
   plugins: 'settings.tabPlugins',
@@ -47,7 +49,7 @@ export const SettingsTabRouteDefinitions: readonly SettingsTabRouteDefinitionBas
     debugOnly: isDebugOnlySettingsTabRoute(value),
   }))
 
-export const DefaultSettingsTab = 'system' satisfies SettingsTab
+export const DefaultSettingsTab = 'preferences' satisfies SettingsTab
 
 /** 领域闭集（= tab 值清单），供设置分区注册表校验声明领域。 */
 export const SettingsDomainOrder = SettingsTabRouteDefinitions.map(

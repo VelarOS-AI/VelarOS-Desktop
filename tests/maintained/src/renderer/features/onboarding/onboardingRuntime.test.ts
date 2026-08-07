@@ -469,8 +469,6 @@ void describe('onboarding runtime', () => {
     const optionalFeatures: readonly OnboardingOptionalFeature[] = [
       'scheduled-tasks',
       'memory',
-      'skills',
-      'velaros-control',
       'office',
       'widget',
       'html-artifact',
@@ -717,7 +715,6 @@ void describe('onboarding runtime', () => {
   void test('keeps replay guidance inside the final tour instead of spawning a second guide', () => {
     const openAccount = NewUserTour.steps.find((step) => step.id === 'finish-open-account')
     const finish = NewUserTour.steps.find((step) => step.id === 'finish')
-    const control = NewUserTour.steps.find((step) => step.id === 'optional-velaros-control')
 
     assert.equal(openAccount?.anchorId, 'sidebar-account')
     assert.deepEqual(openAccount?.advance, { kind: 'anchor-click' })
@@ -729,8 +726,6 @@ void describe('onboarding runtime', () => {
       false
     )
     assert.equal(NewUserTour.steps.at(-1)?.id, 'finish')
-    assert.equal(control?.anchorId, 'skill-card-velaros-control')
-    assert.equal(control?.missingAnchor, 'skip')
   })
 
   void test('summons Hajimi from the selected onboarding path and carries launch state into the first frame', () => {
@@ -1118,8 +1113,6 @@ void describe('onboarding runtime', () => {
       'model-deep',
       'permission-mode',
       'optional-memory',
-      'optional-skills',
-      'optional-velaros-control-market-open',
       'plugin-marketplace-official',
       'plugin-marketplace-regular',
       'settings-section-finish',
@@ -1140,15 +1133,12 @@ void describe('onboarding runtime', () => {
     ])
   })
 
-  void test('keeps models, permissions, memory, Skills and plugins inside Settings', () => {
+  void test('keeps models, permissions, memory and plugins inside Settings', () => {
     const featureStageIds = [
       'settings-page-overview',
       'model-deep',
       'permission-mode',
       'optional-memory',
-      'optional-skills',
-      'optional-velaros-control-market-open',
-      'optional-velaros-control',
       'plugin-marketplace-official',
       'plugin-marketplace-regular',
       'settings-section-finish',

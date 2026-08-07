@@ -12,10 +12,17 @@ import type { AppOpenSettingsWindowRequest } from './contracts'
  * 咬合，漏一个即编译红）。
  */
 export const SettingsTabRouteIds = [
+  // 「偏好」与「系统」分家：前者是用户想怎么用（语言 / 主色 / 编辑器 / 长期规则），
+  // 后者是这台机器怎么跑（浏览器承载 / 常用目录 / 高级运行时 / Git）。
+  // 混在一格里读不出区别——一屏之内既有「界面语言」又有「工作区沙箱」。
+  'preferences',
   'system',
   'permissions',
   'model',
   'memory',
+  // 哈基米（桌宠）的功能此前散在两处：常驻/主动陪伴那一组在「系统」，实时语音在「AI 模型」。
+  // 它是一个完整的产品，不是若干散设置。
+  'pet',
   'skills',
   'agents',
   'plugins',
@@ -33,14 +40,11 @@ export type SettingsTabRouteId = (typeof SettingsTabRouteIds)[number]
 /**
  * 只在**调试档**下渲染的 tab。
  *
- * 出厂 `system.advancedRuntime.debugFeaturesEnabled = false`，而打开它的开关只在
- * `import.meta.env.DEV` 分支里渲染——所以这两个 tab 在打包版里**没有任何入口可达**。
- * 任何"去设置页某某 tab 开一下"的补救文案都必须先过这道判定，否则给出的是一条死路。
+ * 刻意留空：`tools` 已转正（「AI 能用哪些工具」是用户的正当关切，也是安全关切；工具页的分类名
+ * 本来就是面向用户的中文，裸 `ns:tool` 只在展开后出现），`mods` 已整体搬出设置页成为独立页面。
+ * 机制保留——将来真需要藏一个 tab 时往这里加一行即可，不必重建可见性通道。
  */
-export const DebugOnlySettingsTabRouteIds = [
-  'tools',
-  'mods',
-] as const satisfies readonly SettingsTabRouteId[]
+export const DebugOnlySettingsTabRouteIds = [] as const satisfies readonly SettingsTabRouteId[]
 
 /**
  * 已并入「扩展」聚合页的旧 tab —— **路由仍然认，落点重定向**。
@@ -50,12 +54,25 @@ export const DebugOnlySettingsTabRouteIds = [
  * **不能从闭集里删掉**：深链（新手引导、桌宠产品手册、hook 的 `navigate --tab`）与用户书签里
  * 存着它们，删掉的表现是"命令说成功、界面没动"——正是本闭集当初住进 IPC 契约要防的那件事。
  *
- * Mods 注册表不在此列：它是开发者高级视图（debugOnly），聚合页只展示装了哪些 mod。
+ * `mods` 也在此列，但理由不同：它不是「并进聚合页」，而是**整体搬出了设置页**——注册表答的是
+ * 「我装了什么、开着没、带来了什么」，与设置页答的「这个功能怎么调」是两件事，现在住
+ * 左下角账户菜单里的独立页面（`/mods`）。路由 id 不能删（深链 / 书签 / 桌宠产品手册 /
+ * hook 的 `navigate --tab mods` 都存着它），删掉的表现正是本闭集当初住进 IPC 契约要防的那件事：
+ * 命令说成功、界面没动。落点给「扩展」聚合页——它本来就列已装 mod，且有去 Mods 页的入口，
+ * 不会把用户丢在空白页上。
+ *
+ * headless / AI 那条路走得更准：`navigate --page settings --tab mods` 在主进程被改写成
+ * `--page mods`（见 `VelarHookCommandGateway`），直接落到新页面。
  */
 export const SettingsTabRouteRedirects = {
   plugins: 'extensions',
   connectors: 'extensions',
   skills: 'extensions',
+  // 技能与自定义 Agent 并入 mod 规范后，两个独立面板一并退役（§13 判决）：它们是 mod 的
+  // 两根既有贡献轴，不再是独立扩展类别。`agents` 与 `skills` 同理落「扩展」聚合页——
+  // 路由 id 照旧不能删，深链（tour / 桌宠产品手册 / hook 的 `navigate --tab agents`）存着它。
+  agents: 'extensions',
+  mods: 'extensions',
 } as const satisfies Partial<Record<SettingsTabRouteId, SettingsTabRouteId>>
 
 export type RedirectedSettingsTabRouteId = keyof typeof SettingsTabRouteRedirects

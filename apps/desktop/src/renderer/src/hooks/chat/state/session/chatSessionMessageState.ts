@@ -9,7 +9,7 @@ import type {
   TextBlock,
   ToolCallBlock,
 } from '@velaros-ai/agent/protocol'
-import { isConversationTurnInputMessage } from '@velaros-ai/agent/protocol'
+import { isConversationTurnInputMessage, isSystemNoticeMessage } from '@velaros-ai/agent/protocol'
 import { isBlank, isEmpty, isNonBlankString, isNumber, isPresent, isString, last, toNullable,truncate } from '@velaros-ai/core'
 import { type AppError } from '@velaros-ai/core/error'
 
@@ -22,6 +22,10 @@ import type {
 } from '../../runtime/models/chatTypes'
 
 import { createAssistantTextMessage, createRuntimeState } from './chatSessionFactories'
+import {
+  resolveAbsoluteMessageIndex,
+  resolveCheckpointCaptureBoundary,
+} from './conversationCheckpoints.pure'
 
 export interface RewindSessionBeforeMessageResult {
   session: ChatSession
@@ -55,6 +59,9 @@ function withRuntimeMessageMetadata(
   message: ChatMessage
 ): SerializedMessage {
   const next: SerializedMessage = { ...serialized }
+  // 主进程只有 role 可看；不带上产品语义，宿主写的系统通知会被当成一轮真实用户诉求
+  // （轮边界、尾保护窗口、记忆信任级别）。
+  if (isSystemNoticeMessage(message)) next.conversationKind = 'system-notice'
   if (isPresent(message.id)) next.messageId = message.id
   if (isPresent(message.runId)) next.runId = message.runId
   if (isPresent(message.turnId)) next.turnId = message.turnId
@@ -291,7 +298,8 @@ export function serializeMessages(messages: ChatMessage[]): SerializedMessage[] 
 export function rewindSessionBeforeMessage(
   session: ChatSession,
   messageId: string,
-  now: number = Date.now()
+  now: number = Date.now(),
+  options: { notice?: Nullable<ChatMessage> } = {}
 ): Nullable<RewindSessionBeforeMessageResult> {
   const targetIndex = session.messages.findIndex((message) => message.id === messageId)
   if (targetIndex < 0) return null
@@ -301,16 +309,34 @@ export function rewindSessionBeforeMessage(
     Number.isFinite(targetMessage.timestamp) && targetMessage.timestamp > 0
       ? targetMessage.timestamp
       : now
-  const messages = session.messages.slice(0, targetIndex)
   const removedMessages = session.messages.slice(targetIndex)
+  const notice = toNullable(options.notice)
+  const messages = notice
+    ? [...session.messages.slice(0, targetIndex), notice]
+    : session.messages.slice(0, targetIndex)
   const keptMessageIds = new Set(messages.map((message) => message.id))
+  // 检查点边界记的是**绝对**下标，而 targetIndex 是内存尾窗内的相对下标：分页会话里两者直接
+  // 相比会一个检查点都选不中（无声地不还原文件），同时把全部检查点判成「未来的」并删掉 ref。
+  const absoluteTargetIndex = resolveAbsoluteMessageIndex(session.messagePaging, targetIndex)
+  // 边界不可信的检查点（旧数据 + 分页会话）两头都不碰：既不拿来还原文件（会还原到错误的时点），
+  // 也不当成「未来的」去删它的 git ref（删错就永久没了）。宁可这次回退不带文件。
+  const boundaries = new Map<string, Nullable<number>>(
+    session.checkpoints.checkpoints.map((checkpoint) => [
+      checkpoint.id,
+      resolveCheckpointCaptureBoundary(checkpoint, session.messagePaging),
+    ])
+  )
+  const isAfterTarget = (checkpoint: ConversationCheckpoint): boolean => {
+    const boundary = boundaries.get(checkpoint.id)
+    return isPresent(boundary) && boundary > absoluteTargetIndex
+  }
   const keptCheckpoints = session.checkpoints.checkpoints.filter(
-    (checkpoint) => checkpoint.messageCount <= targetIndex
+    (checkpoint) => !isAfterTarget(checkpoint)
   )
-  const evictedCheckpoints = session.checkpoints.checkpoints.filter(
-    (checkpoint) => checkpoint.messageCount > targetIndex
+  const evictedCheckpoints = session.checkpoints.checkpoints.filter(isAfterTarget)
+  const workspaceCheckpoint = toNullable(
+    last(keptCheckpoints.filter((checkpoint) => isPresent(boundaries.get(checkpoint.id))))
   )
-  const workspaceCheckpoint = toNullable(last(keptCheckpoints))
 
   return {
     session: {
@@ -318,6 +344,14 @@ export function rewindSessionBeforeMessage(
       // member.title = 工作区身份名，rewind 不改它；对话名由 folder 层按消息派生。
       updatedAt: now,
       messages,
+      // 分页会话必须同步收窄总数，否则落盘走 partial merge：磁盘上「回溯点之后」的消息原样留着，
+      // 重启或再翻页就把被删的对话复活。totalCount 收到新的绝对末尾，StateStore 才会真截断。
+      messagePaging: session.messagePaging
+        ? {
+            ...session.messagePaging,
+            totalCount: resolveAbsoluteMessageIndex(session.messagePaging, messages.length),
+          }
+        : session.messagePaging,
       messageRunMarkers: session.messageRunMarkers.filter((marker) =>
         keptMessageIds.has(marker.messageId)
       ),
@@ -331,6 +365,8 @@ export function rewindSessionBeforeMessage(
       },
       executionGraph: null,
       workerThreads: [],
+      // 建议缓存是按被删掉的那一轮算出来的，留着会在回溯后继续推荐已经不存在的下一步。
+      nextStepSuggestionCache: null,
     },
     cutoffTimestamp,
     removedMessageCount: removedMessages.length,

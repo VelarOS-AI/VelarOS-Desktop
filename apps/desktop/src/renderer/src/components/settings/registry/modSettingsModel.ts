@@ -27,17 +27,21 @@ function isActivePack(pack: SystemModPackDescriptor): boolean {
 }
 
 /**
- * 从 mod 总览里收集所有该渲染的设置分区。
+ * 从 mod 总览里收集设置分区。
  *
- * 三条不变式：
+ * 四条不变式：
  *  ① **激活态感知**：非 active/partial 的 pack 一律不出分区。主进程已经在 `status` 不对时
  *     把 `settings` 置 null，这里再判一次是把「装了才出现」写死在两侧，任一侧改坏都不会漏。
  *  ② **停用不清值**：这里只影响「渲染什么」，从不触碰 `mods.<modId>.*` 的落盘值——
  *     看不见 ≠ 被删掉（§3.7 orphaned-but-preserved）。
  *  ③ 随包内置轴 mod（`bundled`）不参与：它的贡献 Desktop 早已直连消费，没有声明式设置。
+ *  ④ **`scope` 决定投影面**：`'all'` 是 Mods 页（一个 mod 的注册集中在它自己名下，全收），
+ *     `'settings-page'` 是设置页（只收显式点名了领域、或声明要自己开一格的那些）。
+ *     同一份数据、同一个渲染组件、两个挂载点——**不是**两套注册机制。
  */
 export function collectModSettingsGroupBindings(
-  overview: Nullable<SystemModOverview>
+  overview: Nullable<SystemModOverview>,
+  scope: 'all' | 'settings-page' = 'all'
 ): readonly ModSettingsGroupBinding[] {
   if (!overview) return []
   const bindings: ModSettingsGroupBinding[] = []
@@ -46,6 +50,7 @@ export function collectModSettingsGroupBindings(
     const groups = pack.settings?.groups
     if (!groups) continue
     for (const group of groups) {
+      if (scope === 'settings-page' && !group.domainDeclared && !group.ownTab) continue
       bindings.push({
         modId: pack.id,
         modName: pack.displayName || pack.id,

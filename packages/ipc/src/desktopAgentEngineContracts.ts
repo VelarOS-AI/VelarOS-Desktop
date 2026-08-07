@@ -92,6 +92,8 @@ export interface AgentEngineComposerControlOption {
   value: string
   label: AgentEngineLocalizedText
   description?: AgentEngineLocalizedText
+  /** 这一档要不要按危险画（红字）。与 main 的 `EngineComposerControlOption.tone` 同批修改。 */
+  tone?: 'danger'
 }
 
 /**
@@ -288,12 +290,12 @@ export interface AgentEngineTurnOverrides {
   reasoningEffort?: string
   personality?: string
   /**
-   * 审批档 = Velar 沙箱轴的两档（`default` 弹原生确认卡 / `unattended` 不问即不批）。
+   * 审批档 = Velar 沙箱轴的两档（`default` 弹原生确认卡 / `full-access` 全放开、一次不问）。
    *
    * 与 main 的 `EngineSandboxProfileId` 同批修改。危险档（claude 的 bypassPermissions、
    * codex 的 danger-full-access）**不在**取值域里——安全铁律，不是默认值选择。
    */
-  approvalProfile?: 'default' | 'unattended'
+  approvalProfile?: 'default' | 'full-access'
   goalMode?: boolean
   goalObjective?: string
 }

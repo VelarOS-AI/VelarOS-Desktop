@@ -494,8 +494,13 @@ button.sessionFolderMain {
   color: var(--status-amber);
 }
 
+/*
+ * 只 `overflow-hidden`，**不带 `truncate`**：省略号归 MarqueeText 自己管（它在滚动态要把
+ * `text-overflow` 切回 `clip` 才能露出完整标题）。外壳再叠一层 `text-overflow: ellipsis`
+ * 就会在滚动时留下一个抹不掉的「…」——会话行（.sessionTitle）一直是这个写法，文件夹行漏了。
+ */
 .sessionFolderTitle {
-  @apply min-w-0 flex-1 truncate text-left text-[12px] leading-5;
+  @apply min-w-0 flex-1 overflow-hidden text-left text-[12px] leading-5;
   color: var(--foreground);
 }
 
@@ -580,8 +585,16 @@ button.sessionFolderMain {
 
 /* 经 portal 渲染到 body，position:fixed 逃逸侧边栏 overflow/backdrop-filter 裁剪；
    坐标由 JS 锚定在文件夹 + 按钮正下方，并在视口边缘做翻转/夹取。 */
+/*
+ * folder「+」弹层：**每行最多 3 个的网格**（九宫格），不是一条竖排。
+ *
+ * 判据：可新建的空间已经不止三种（game / 外部 agent 这类门控空间开了门也在里面），竖排会越拉
+ * 越长、贴着侧边栏一直往下顶。`repeat(3, …)` 固定列数，行数随空间数量长——空间再多也不会把
+ * 这块弹层撑成一根柱子。
+ */
 .folderAddPopover {
-  @apply fixed z-[60] flex flex-col items-center gap-1 p-1;
+  @apply fixed z-[60] grid place-items-center gap-1 p-1;
+  grid-template-columns: repeat(3, auto);
   border-radius: var(--ui-radius-panel);
   border: 1px solid var(--input);
   background: var(--card);
@@ -597,9 +610,11 @@ button.sessionFolderMain {
   background: var(--chrome-rail-hover-bg);
 }
 
-/* 图标右侧气泡说明。 */
+/*
+ * 图标**下方**的气泡说明：网格布局下右侧就是下一格图标，说明贴右边会盖住邻格。
+ */
 .folderAddItemTip {
-  @apply pointer-events-none absolute left-full top-1/2 z-50 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md px-2 py-1 text-[11px] leading-4 opacity-0;
+  @apply pointer-events-none absolute left-1/2 top-full z-50 mt-1 -translate-x-1/2 whitespace-nowrap rounded-md px-2 py-1 text-[11px] leading-4 opacity-0;
   border: 1px solid var(--input);
   background: var(--card);
   color: var(--foreground);
@@ -950,11 +965,24 @@ button.sessionAction:hover {
 }
 
 .sessionSearchResult {
-  @apply flex h-auto min-h-12 w-full items-start gap-2 rounded-lg border-transparent px-2.5 py-2 text-left shadow-none;
+  @apply flex h-auto min-h-12 w-full items-start gap-3 rounded-lg border-transparent px-2.5 py-2 text-left shadow-none;
 }
 
+/*
+ * 这几条**必须写成 `button.` 限定**（0,1,1），不能靠上面那句 `@apply`（0,1,0）。
+ *
+ * 组件库的 `.velar-button` / `.velar-button-size-default` 也是单类选择器，与 CSS Module 的
+ * 类同权，谁赢只看两张样式表的先后——真机上赢的是组件库，于是三条一起翻车：
+ *  - `height: var(--ui-control-height-sm)` 把行高钉死 → 带命中片段的结果撑不开，**后一行压前一行**；
+ *  - `white-space: nowrap` → 片段不换行，直接从面板右边跑出去；
+ *  - `align-items: center` → 图标跟着整块内容垂直居中，而不是对齐标题那一行。
+ * 上面 `justify-content` 早就是这么写的（有人撞过同一堵墙），只是当时只补了那一条。
+ */
 button.sessionSearchResult {
+  height: auto;
+  align-items: flex-start;
   justify-content: flex-start;
+  white-space: normal;
 }
 
 .sessionSearchResult:hover {
@@ -1018,7 +1046,14 @@ button.sessionSearchResult {
 }
 
 .sessionSearchMatchSnippet {
-  @apply block text-left text-[11px] leading-4 text-muted-foreground;
+  @apply text-left text-[11px] leading-4 text-muted-foreground;
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  /* 单条命中最多两行：搜索结果是索引不是阅读器，长片段撑高会把其他结果挤出可视区。 */
+  -webkit-line-clamp: 2;
 }
 
 .sessionSearchHighlight {

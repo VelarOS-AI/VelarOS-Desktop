@@ -120,8 +120,13 @@
     visibility 0s linear 0s;
 }
 
+/*
+ * 折叠态必须真正 0 高：`grid-template-rows: 0fr` 只把这一格压到 0，而 border-box 下
+ * 「高度 0 + 上下 padding」仍会撑出 padding 那么高的空带（折叠后残留的那道缝就是它）。
+ * 所以这一层**不许有上下 padding**，行距交给行自己的 py。
+ */
 .folderDrawerBodyInner {
-  @apply min-h-0 overflow-hidden py-1;
+  @apply min-h-0 overflow-hidden;
   padding-left: 46px;
 }
 
@@ -158,6 +163,10 @@
 
 .workspaceRestoreButton:global(.velar-button) {
   @apply rounded-lg px-3;
+}
+
+.workspaceRowDate {
+  @apply shrink-0 text-[11px] text-muted-foreground;
 }
 
 .sessionRow {

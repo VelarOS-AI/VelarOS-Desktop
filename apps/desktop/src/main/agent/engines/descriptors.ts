@@ -18,10 +18,18 @@
  *  - **仍未核实、因此刻意不声明**：codex 的 `config` 自由对象能不能塞 `model_reasoning_effort`
  *    （没实测过就不进声明面，见 code-standard §2.10「剥离后不许继续宣称」的反向：**没接就不许声称**）。
  *
- * ## 安全铁律在本文件的落点
- * 危险旗标（`--dangerously-skip-permissions` / `--dangerously-bypass-approvals-and-sandbox`）
- * **不出现在任何一档**，包括 unattended。unattended 的语义是「不弹卡就拒绝」，不是「一律放行」。
- * 凭据同理：两份描述符里没有任何 env/token 字段，引擎用用户自己的登录态。
+ * ## 安全轴在本文件的落点（2026-08-07 用户签字改口径）
+ * 审批档现在是两格：`default`（按需询问）与 `full-access`（**完全访问**）。后者如实落到两家的
+ * 危险档——claude `--dangerously-skip-permissions` / SDK `bypassPermissions`，
+ * codex `--sandbox danger-full-access --ask-for-approval never`。
+ *
+ * 上一版这里写着「危险旗标不出现在任何一档」，第二格是 `unattended`（不弹卡但也不放行）。
+ * 改动的理由不是「安全没那么重要」，而是**标签必须等于行为**：用户要的第二格是「完全访问」，
+ * 而把 unattended 贴成完全访问会让 claude 那一档变成「什么都改不了却写着全放开」。要么不给这一格，
+ * 要么给真的——用户选了后者。它**不是默认值**（初始态恒为 `default`，fail-closed），
+ * 每条会话都要用户自己在输入区点开。
+ *
+ * 凭据不变：两份描述符里没有任何 env/token 字段，引擎用用户自己的登录态。
  *
  * `pi` 只占 {@link EngineId} 的枚举位，本表**刻意不给它描述符**——查表会走 NOT_FOUND，
  * 那正是「留口不实现」的机械表达。
@@ -40,24 +48,21 @@ import {
  *
  * 为什么不把两家的原生审批枚举都搬上来：`sandboxProfile` 已经是 Velar 侧**唯一**的安全轴，
  * 两个方言各自把它翻译成自家旗标。再加一格「原生审批策略」就是同一件事两个权威源，而安全轴
- * 分家的后果是「界面显示按需询问、实际跑的是不问」。危险档（claude 的 `bypassPermissions`、
- * codex 的 `danger-full-access`）**不出现在取值域里**——安全铁律，不是默认值选择。
+ * 分家的后果是「界面显示按需询问、实际跑的是不问」。
  *
- * 为什么文案不共用一份（第三轮终验：同一标签两家行为相反）：「不询问」这一档在两家的原生语义
- * 不是一件事——codex 那边沙箱仍是工作区可写，工作区内照常落盘、越界才失败；claude 那边是
- * 「不弹卡，未预先批准即拒」（协议声明逐字如此），而本链路一条预批准规则都没配，所以连工作区内
- * 的编辑一起被自动拒。
- *
- * 上一版给两家共用一句「沙箱边界不变，只是不再弹卡」，于是用户在 claude 上按同一个标签得到的是
- * 「一个文件都没改、烧掉一整轮」。共用标签的前提是行为一致；行为不一致就必须分别命名。
+ * 第二格现在是 `full-access` = 两家各自的危险档（判据见文件头与 `EngineSandboxProfileId`）。
+ * 它替掉的是曾经的 `unattended`（不弹卡但也不放行）：那一档在两家的语义根本不是一件事——codex
+ * 越界即失败、claude 连工作区内的编辑一起拒——共用一句文案时，用户在 claude 上得到的是「一个文件
+ * 都没改、烧掉一整轮」。现在两家行为一致（全放开），文案**仍然分开写**：说清楚各自放开的是什么，
+ * 是这一格该承担的告知义务。
  */
 const ClaudeApprovalProfileControl: EngineComposerControlDeclaration = {
   id: 'approval',
   kind: 'choice',
   label: { 'zh-CN': '工具审批', 'en-US': 'Tool approval' },
   hint: {
-    'zh-CN': 'Claude Code 原生 permissionMode 档',
-    'en-US': "Claude Code's native permissionMode",
+    'zh-CN': 'Claude 原生 permissionMode 档',
+    'en-US': "Claude's native permissionMode",
   },
   options: [
     {
@@ -70,14 +75,15 @@ const ClaudeApprovalProfileControl: EngineComposerControlDeclaration = {
       },
     },
     {
-      value: 'unattended',
-      label: { 'zh-CN': '不询问：未预批准即拒', 'en-US': 'Never ask: deny unless pre-approved' },
+      value: 'full-access',
+      label: { 'zh-CN': '完全访问', 'en-US': 'Full access' },
       description: {
         'zh-CN':
-          '原生 dontAsk 档：不弹卡，且未被 Claude Code 预先批准的操作一律被拒——包括工作区内的编辑。要让它改文件请用「按需询问」。',
+          '原生 bypassPermissions 档：一次都不问，工作区内外的读写与命令执行全部放行。只在你确实要它放手干时选。',
         'en-US':
-          'Native dontAsk mode: no cards, and anything Claude Code has not pre-approved is denied — including in-workspace edits. Pick “Ask when needed” if you want it to change files.',
+          'Native bypassPermissions mode: never asks, and every read, write and command is allowed — inside the workspace or out. Pick it only when you really want it unrestrained.',
       },
+      tone: 'danger',
     },
   ],
   // 审批档**没有**「跟随引擎设置」这一档：它是 Velar 自己的安全轴，claude 那边没有一份等价配置
@@ -98,8 +104,8 @@ const CodexApprovalProfileControl: EngineComposerControlDeclaration = {
   kind: 'choice',
   label: { 'zh-CN': '工具审批', 'en-US': 'Tool approval' },
   hint: {
-    'zh-CN': 'Codex 原生 approvalPolicy 档（沙箱始终是工作区可写）',
-    'en-US': "Codex's native approvalPolicy (the sandbox stays workspace-write)",
+    'zh-CN': 'ChatGPT 原生 approvalPolicy 与沙箱档',
+    'en-US': "ChatGPT's native approvalPolicy and sandbox",
   },
   options: [
     {
@@ -112,14 +118,15 @@ const CodexApprovalProfileControl: EngineComposerControlDeclaration = {
       },
     },
     {
-      value: 'unattended',
-      label: { 'zh-CN': '不询问：越界即失败', 'en-US': 'Never ask: out-of-scope fails' },
+      value: 'full-access',
+      label: { 'zh-CN': '完全访问', 'en-US': 'Full access' },
       description: {
         'zh-CN':
-          '沙箱边界不变（工作区内可写、区外拦），只是不再弹卡；越界操作直接失败，不会被放行。',
+          '原生 danger-full-access 沙箱 + 不询问：沙箱边界撤掉，工作区外也能读写、能执行命令，一次都不问。只在你确实要它放手干时选。',
         'en-US':
-          'The sandbox boundary is unchanged (workspace writable, outside blocked); it just stops asking — out-of-scope actions fail instead of being allowed.',
+          'Native danger-full-access sandbox with approvals off: the boundary is gone — it can read, write and run commands outside the workspace too, and never asks. Pick it only when you really want it unrestrained.',
       },
+      tone: 'danger',
     },
   ],
   initial: { kind: 'explicit', value: 'default' },
@@ -151,10 +158,10 @@ const CodexModelControl: EngineComposerControlDeclaration = {
   },
   initial: {
     kind: 'engine-default',
-    label: { 'zh-CN': '跟随 Codex 设置', 'en-US': "Follow Codex's setting" },
+    label: { 'zh-CN': '跟随 ChatGPT 设置', 'en-US': "Follow ChatGPT's setting" },
     description: {
-      'zh-CN': '本轮不发模型，由 Codex 读它自己的配置（~/.codex/config.toml 的 model）。',
-      'en-US': 'Sends no model this turn; Codex reads its own config (model in ~/.codex/config.toml).',
+      'zh-CN': '本轮不发模型，由 ChatGPT 读它自己的配置（~/.codex/config.toml 的 model）。',
+      'en-US': 'Sends no model this turn; ChatGPT reads its own config (model in ~/.codex/config.toml).',
     },
   },
 }
@@ -169,12 +176,12 @@ const ClaudeModelControl: EngineComposerControlDeclaration = {
   },
   initial: {
     kind: 'engine-default',
-    label: { 'zh-CN': '跟随 Claude Code 设置', 'en-US': "Follow Claude Code's setting" },
+    label: { 'zh-CN': '跟随 Claude 设置', 'en-US': "Follow Claude's setting" },
     description: {
       'zh-CN':
-        '本轮不发模型，由 Claude Code 用它自己的设置（~/.claude/settings.json 的 model，或你在 CLI 里 /model 选的那个）。',
+        '本轮不发模型，由 Claude 用它自己的设置（~/.claude/settings.json 的 model，或你在 CLI 里 /model 选的那个）。',
       'en-US':
-        'Sends no model this turn; Claude Code uses its own setting (model in ~/.claude/settings.json, or whatever you picked with /model in the CLI).',
+        'Sends no model this turn; Claude uses its own setting (model in ~/.claude/settings.json, or whatever you picked with /model in the CLI).',
     },
   },
 }
@@ -195,6 +202,11 @@ const ClaudeModelControl: EngineComposerControlDeclaration = {
  * 两家分开写而不共用一份，是因为「引擎自己的配置」在两家指的不是同一份东西：codex 是
  * `~/.codex/config.toml`，claude 是 CLI/SDK 自己的缺省（`ModelInfo` 里没有逐模型缺省档字段）。
  * 共用一句就必然有一家读到的是假话。
+ *
+ * **2026-08-07 起，输入区不再画推理档的「跟随」那一格**（产品裁决，落点在 renderer 的
+ * `buildEngineComposerSurface`：未选时钉到模型自报的缺省档并显式发出）。声明这一侧保持原样
+ * ——`initial` 说的是协议层「这个轴有没有引擎侧配置可 follow」，那个事实没变；变的是 Velar
+ * 输入区要不要把它做成一个可选项。下面两格的 `label` 因此只剩模型格在用。
  */
 const CodexReasoningControl: EngineComposerControlDeclaration = {
   id: 'reasoning',
@@ -206,12 +218,12 @@ const CodexReasoningControl: EngineComposerControlDeclaration = {
   },
   initial: {
     kind: 'engine-default',
-    label: { 'zh-CN': '跟随 Codex 设置', 'en-US': "Follow Codex's setting" },
+    label: { 'zh-CN': '跟随 ChatGPT 设置', 'en-US': "Follow ChatGPT's setting" },
     description: {
       'zh-CN':
-        '本轮不发推理档，由 Codex 读它自己的配置（~/.codex/config.toml 的 model_reasoning_effort）。',
+        '本轮不发推理档，由 ChatGPT 读它自己的配置（~/.codex/config.toml 的 model_reasoning_effort）。',
       'en-US':
-        'Sends no effort tier this turn; Codex reads its own config (model_reasoning_effort in ~/.codex/config.toml).',
+        'Sends no effort tier this turn; ChatGPT reads its own config (model_reasoning_effort in ~/.codex/config.toml).',
     },
   },
 }
@@ -226,18 +238,25 @@ const ClaudeReasoningControl: EngineComposerControlDeclaration = {
   },
   initial: {
     kind: 'engine-default',
-    label: { 'zh-CN': '跟随 Claude Code 缺省', 'en-US': "Follow Claude Code's default" },
+    label: { 'zh-CN': '跟随 Claude 缺省', 'en-US': "Follow Claude's default" },
     description: {
-      'zh-CN': '本轮不发推理档，由 Claude Code 用它自己的缺省档。',
-      'en-US': 'Sends no effort tier this turn; Claude Code uses its own default.',
+      'zh-CN': '本轮不发推理档，由 Claude 用它自己的缺省档。',
+      'en-US': 'Sends no effort tier this turn; Claude uses its own default.',
     },
   },
 }
 
-/** Claude Code（Anthropic）。嵌入正道 = Agent SDK（底下 spawn 本地 CLI，复用用户登录态）。 */
+/**
+ * Claude Code（Anthropic）。嵌入正道 = Agent SDK（底下 spawn 本地 CLI，复用用户登录态）。
+ *
+ * `name` 是**界面显示名**（2026-08-07 产品裁决：界面上叫 `Claude`，与它的品牌标识一致）；
+ * `connector.name` 仍是 CLI 的真名 `Claude Code`——安装/登录引导要与用户真正去装的东西对得上，
+ * 那几张卡因此照旧说 `Claude Code`。两个名字**刻意不合并**：一个回答「这条会话归谁」，
+ * 一个回答「你要装什么」。
+ */
 export const CLAUDE_CODE_ENGINE: EngineDescriptor = {
   id: 'claude-code',
-  name: 'Claude Code',
+  name: 'Claude',
   dialect: 'claude-agent-sdk',
   connector: {
     id: 'claude-code',
@@ -248,6 +267,9 @@ export const CLAUDE_CODE_ENGINE: EngineDescriptor = {
       versionArgs: ['--version'],
       // Claude Code 2.1.220 已稳定提供鉴权状态子命令；非零退出即进入登录引导。
       authArgs: ['auth', 'status'],
+      // 一次性登录：`claude auth login` 打开浏览器走 Anthropic 账号 OAuth，授权完成即退出。
+      // 顶栏那枚「未登录」chip 直接跑它——用户点一下就到浏览器，不再读一屏说明再自己去终端敲。
+      loginArgs: ['auth', 'login'],
       timeoutMs: 15_000,
     },
   },
@@ -316,10 +338,15 @@ export const CLAUDE_CODE_ENGINE: EngineDescriptor = {
   },
   sandboxProfiles: {
     default: ['--permission-mode', 'acceptEdits', '--add-dir', ENGINE_WORKSPACE_ROOT_PLACEHOLDER],
-    // 与 default 同档**是刻意的**：Claude Code 侧「无人值守」的差别不在旗标，而在审批回调——
-    // 有人值守时 canUseTool 弹原生确认卡，无人值守时它直接拒。用旗标去表达这个差别，
-    // 唯一可选的就是危险旗标，而那是安全铁律禁止的。
-    unattended: ['--permission-mode', 'acceptEdits', '--add-dir', ENGINE_WORKSPACE_ROOT_PLACEHOLDER],
+    // 完全访问档（2026-08-07 用户签字）：CLI 侧对应的就是 `--dangerously-skip-permissions`。
+    // 这条模板只走 `jsonl-exec` 兜底路；富档走 SDK，那边落 `bypassPermissions` +
+    // `allowDangerouslySkipPermissions`（见 claudeAgentSdk 的 resolvePermissionMode）。
+    // 两处必须同批改，否则同一个档在两条路上行为不同。
+    'full-access': [
+      '--dangerously-skip-permissions',
+      '--add-dir',
+      ENGINE_WORKSPACE_ROOT_PLACEHOLDER,
+    ],
   },
   capabilities: {
     streaming: true,
@@ -349,10 +376,15 @@ export const CLAUDE_CODE_ENGINE: EngineDescriptor = {
   sessionHome: '.claude/projects',
 }
 
-/** Codex（OpenAI）。嵌入正道 = `codex app-server`（stdio JSON-RPC，IDE 扩展同款通道）。 */
+/**
+ * Codex（OpenAI）。嵌入正道 = `codex app-server`（stdio JSON-RPC，IDE 扩展同款通道）。
+ *
+ * `name` = 界面显示名 `ChatGPT`（同上条判据）；`connector.name` 与 `executable` 仍是 `codex`，
+ * 安装/登录引导、配置文件路径一律照实说 codex——那是用户真要去装、真要去改的东西。
+ */
 export const CODEX_ENGINE: EngineDescriptor = {
   id: 'codex',
-  name: 'Codex',
+  name: 'ChatGPT',
   dialect: 'codex-app-server',
   connector: {
     id: 'codex',
@@ -363,6 +395,8 @@ export const CODEX_ENGINE: EngineDescriptor = {
       versionArgs: ['--version'],
       // Codex 有稳定的鉴权状态子命令，直接当 authArgs 用。
       authArgs: ['login', 'status'],
+      // 一次性登录：`codex login` 打开浏览器走 ChatGPT 账号授权，授权完成即退出（判据同 claude 侧）。
+      loginArgs: ['login'],
       timeoutMs: 15_000,
     },
   },
@@ -431,9 +465,9 @@ export const CODEX_ENGINE: EngineDescriptor = {
   sandboxProfiles: {
     // 工作区内可写、区外拦；审批策略停在「按需询问」，问的那一下走 Velar 原生确认卡。
     default: ['--sandbox', 'workspace-write', '--ask-for-approval', 'on-request'],
-    // 无人值守 = **不问就等于不批**：沙箱边界不变，只是把询问关掉，
-    // 越界操作因此失败而不是被静默放行。这一档同样不含任何 bypass 旗标。
-    unattended: ['--sandbox', 'workspace-write', '--ask-for-approval', 'never'],
+    // 完全访问 = 沙箱撤掉 + 不问（2026-08-07 用户签字）。app-server 那条路走
+    // `sandbox: 'danger-full-access'`（见 codexAppServer），两处必须同批改。
+    'full-access': ['--sandbox', 'danger-full-access', '--ask-for-approval', 'never'],
   },
   capabilities: {
     streaming: true,
@@ -457,7 +491,7 @@ export const CODEX_ENGINE: EngineDescriptor = {
         // 引擎级声明只是上界：`model/list` 逐模型给 `supportsPersonality`，不支持的模型上
         // 这一格由 `EngineModelOption.unsupportedControlIds` 整格剔除。
         label: { 'zh-CN': '语气', 'en-US': 'Personality' },
-        hint: { 'zh-CN': 'Codex 原生 personality 档', 'en-US': "Codex's native personality mode" },
+        hint: { 'zh-CN': 'ChatGPT 原生 personality 档', 'en-US': "ChatGPT's native personality mode" },
         options: [
           // 协议的 `none` 是**显式的「不要人格」**，不是「默认」。
           //
@@ -481,12 +515,12 @@ export const CODEX_ENGINE: EngineDescriptor = {
         ],
         initial: {
           kind: 'engine-default',
-          label: { 'zh-CN': '跟随 Codex 设置', 'en-US': "Follow Codex's setting" },
+          label: { 'zh-CN': '跟随 ChatGPT 设置', 'en-US': "Follow ChatGPT's setting" },
           description: {
             'zh-CN':
-              '本轮不发语气档，由 Codex 读它自己的配置（~/.codex/config.toml 的 personality）。',
+              '本轮不发语气档，由 ChatGPT 读它自己的配置（~/.codex/config.toml 的 personality）。',
             'en-US':
-              'Sends no personality this turn; Codex reads its own config (personality in ~/.codex/config.toml).',
+              'Sends no personality this turn; ChatGPT reads its own config (personality in ~/.codex/config.toml).',
           },
         },
         // 逐模型：`model/list` 给 `supportsPersonality`。问不到目录就不知道会跑哪个模型，
@@ -505,9 +539,9 @@ export const CODEX_ENGINE: EngineDescriptor = {
       label: { 'zh-CN': '目标模式', 'en-US': 'Goal mode' },
       hint: {
         'zh-CN':
-          '把这条消息当线程目标交给 Codex 原生 goal 面推进（thread/goal/set），它会咬住这个目标继续动手直到达成。写盘边界照常由工具审批档决定，与本开关无关；关掉开关会清除线程目标。',
+          '把这条消息当线程目标交给 ChatGPT 原生 goal 面推进（thread/goal/set），它会咬住这个目标继续动手直到达成。写盘边界照常由工具审批档决定，与本开关无关；关掉开关会清除线程目标。',
         'en-US':
-          "Hands this message to Codex's native goal surface (thread/goal/set) as the thread objective, so it keeps working toward that goal. Write access is still governed by the tool-approval control, not by this switch; turning it off clears the thread goal.",
+          "Hands this message to ChatGPT's native goal surface (thread/goal/set) as the thread objective, so it keeps working toward that goal. Write access is still governed by the tool-approval control, not by this switch; turning it off clears the thread goal.",
       },
     },
   },

@@ -47,13 +47,23 @@ export type EngineId = 'claude-code' | 'codex' | 'pi'
 export type EngineDialectId = 'claude-agent-sdk' | 'codex-app-server' | 'jsonl-exec'
 
 /**
- * 沙箱档。`default` = 工作区内自动、区外拦；`unattended` = 无人值守/跑分档。
+ * 沙箱档。`default` = 工作区内自动、区外弹原生确认卡；`full-access` = **放开**。
  *
- * **两档都不含危险旗标**（`--dangerously-skip-permissions` /
- * `--dangerously-bypass-approvals-and-sandbox`）——这是安全铁律，不是默认值选择：
- * unattended 的含义是「不弹卡就拒绝」，不是「一律放行」。
+ * ## `full-access` 是什么（2026-08-07 用户签字放开，别当默认值读）
+ * 它落到两家的**危险档**：claude 走 `permissionMode: 'bypassPermissions'`（配套
+ * `allowDangerouslySkipPermissions: true`），codex 走 `sandbox: 'danger-full-access'` +
+ * `approvalPolicy: 'never'`。语义是「工作区内外任意读写执行、一次都不问」，不是「不问就拒」。
+ *
+ * 上一版这里写的是「两档都不含危险旗标——安全铁律」，取值域是 `default | unattended`
+ * （unattended = 不弹卡但也不放行：codex 越界即失败、claude 连工作区内编辑一起拒）。
+ * 判决改动的是**产品口径**：用户要的两档是「按需」与「完全访问」，而把 unattended 重贴成
+ * 「完全访问」会让标签与行为相反（claude 那档实际什么都改不了）。所以换的是档位本身，
+ * 不是标签。`unattended` 已整档删除——没有任何入口选得到它，留着就是死配置。
+ *
+ * 仍然成立的边界：凭据仍全程在 CLI 手里；档位由用户在输入区显式选择，初始态恒是 `default`
+ * （fail-closed，见两份 `ApprovalProfileControl` 的 `initial`）。
  */
-export type EngineSandboxProfileId = 'default' | 'unattended'
+export type EngineSandboxProfileId = 'default' | 'full-access'
 
 /** 调用模板里的续跑句柄占位符。展开由调用方做，descriptor 只存模板。 */
 export const ENGINE_SESSION_ID_PLACEHOLDER = '{sessionId}'
@@ -176,6 +186,14 @@ export interface EngineComposerControlOption {
   value: string
   label: EngineLocalizedText
   description?: EngineLocalizedText
+  /**
+   * 这一档要不要按**危险**画（红字）。
+   *
+   * 声明轴而不是渲染层按取值名判断：「哪一档危险」是引擎自己才知道的事实（`full-access` 落到
+   * 两家的 bypass/danger 档），渲染层照着画。写死 `value === 'full-access'` 就是又抄一份闭集，
+   * 下一个引擎的危险档名字不一样就悄悄画成普通档。
+   */
+  tone?: 'danger'
 }
 
 /**
@@ -564,11 +582,11 @@ export interface EngineTurnOverrides {
   /** personality 之类的协议闭集档，原样透传给方言。 */
   personality?: string
   /**
-   * 审批档 = Velar 的沙箱轴两档（`default` 弹原生确认卡 / `unattended` 不问即不批）。
+   * 审批档 = Velar 的沙箱轴两档（`default` 弹原生确认卡 / `full-access` 全放开）。
    *
    * 刻意复用 {@link EngineSandboxProfileId} 而不新造一套「原生审批策略」枚举：安全轴分家的后果
    * 是「界面显示按需询问、实际跑的是不问」。协调器把它落到 `EngineSessionRunRequest.sandboxProfile`
-   * （方言唯一读的那一格），因此全链仍只有一个权威源。危险档不在取值域里——安全铁律。
+   * （方言唯一读的那一格），因此全链仍只有一个权威源。`full-access` 的含义与代价见该类型的判决。
    */
   approvalProfile?: EngineSandboxProfileId
   /**

@@ -24,7 +24,7 @@ import {
   TurnContextMidRunNoteLead,
 } from '@velaros-ai/agent'
 import { AgentCapabilityApiVersion } from '@velaros-ai/agent/protocol/agent-capability'
-import { createBrowserBundledModDefinition } from '@velaros-ai/browser/composition/mod'
+import { BrowserModId, createBrowserBundledModDefinition } from '@velaros-ai/browser/composition/mod'
 import { createBrowserKernelModule } from '@velaros-ai/browser/runtime'
 import { Log } from '@velaros-ai/core'
 import { createDevelopmentBundledModDefinition } from '@velaros-ai/development/composition'
@@ -62,7 +62,9 @@ import { createDesktopMemoryVectorBackend } from '../memory/VectorIndexBackend'
 import { ModelService } from '../model/Service'
 import { buildPetSoulContext } from '../pet/PetSoulContext'
 import { RealtimeAudioService } from '../realtimeAudio/Service'
+import { SessionMemoryCaptureStore } from '../storage/chat/SessionMemoryCaptureStore'
 import { httpClient } from '../storage/core/HttpClient'
+import { storagePathService } from '../storage/core/PathService'
 import {
   createDesktopAgentModPackReader,
   DesktopAgentModPackStore,
@@ -219,11 +221,15 @@ class MainComposition {
           httpClient,
         })
       : null
+    const sessionMemoryCaptureStore = new SessionMemoryCaptureStore(
+      storagePathService.getSessionMemoryCapturePath()
+    )
     const { memoryAdapter, memoryStore } = assembleMemoryAdapter({
       memoryRuntime,
       configService,
       workspaceRuntime,
       derivedIndexBackends: memoryVectorIndex ? [memoryVectorIndex] : [],
+      sessionCaptureStore: sessionMemoryCaptureStore,
     })
     // 记忆工具（memory:save / memory:search / …）与自动采集必须落在同一个权威层上：
     // 建工具上下文的两处装配件（执行 runtime / 网页会话桥）从此收这个带后端的 runtime，
@@ -265,10 +271,22 @@ class MainComposition {
       createGameBundledModDefinition(),
       createRemoteHostBundledModDefinition(),
     ]
+    /**
+     * 随包官方件里，哪些是**用户可选能力**（Mods 页可见、可停、无卸载）。
+     *
+     * 这一位由壳显式持有，不进 mod manifest——可选性是产品决定，mod 无权自报（自报的下场是
+     * 恶意 mod 自称基础设施把自己藏起来）。名单外的随包件是基础设施，注册表不展示。
+     *
+     * 注意 browser 与 game / remote-host 的差别只在**默认态**：browser `defaultEnabled: true`
+     * （浏览器工作区默认可用是铁律），game / remote-host 默认关。可选性与默认态是两位，
+     * 不能互相反推（§14 实现修正）。
+     */
+    const optionalBundledModIds = new Set<string>([BrowserModId, GameModId, RemoteHostModId])
     const agentModPackStore = new DesktopAgentModPackStore(
       undefined,
       undefined,
-      bundledAgentModPacks
+      bundledAgentModPacks,
+      optionalBundledModIds
     )
     const agentModRuntime = new DesktopAgentModRuntime({
       versions: {
@@ -510,8 +528,8 @@ class MainComposition {
     // 装配层不提供任何「临时放行」的替代实现。
     const modCapabilityBroker: ModCapabilityBrokerPorts = {
       resolveCapability: (capabilityId) => kernelRuntime.resolveCallableCapability(capabilityId),
-      requestPermission: (capabilityId, request) =>
-        kernelRuntime.requestCapabilityPermission(capabilityId, request),
+      requestPermission: (capabilityId, request, attribution) =>
+        kernelRuntime.requestCapabilityPermission(capabilityId, request, attribution),
       resolveOrigin: async (modId) => modService.resolveShellCapabilityOrigin(modId),
       audit: (entry) => {
         Log.tag('ModCapabilityBroker').info('mod.capability_invocation', { ...entry })
@@ -556,6 +574,7 @@ class MainComposition {
       knowledgeService,
       memoryService: memoryAdapter.service,
       memoryStore,
+      sessionMemoryCaptureStore,
       modelService: new ModelService({
         websiteOrigin: deploymentConfiguration.websiteOrigin,
         modelAdapterRegistry: this.modelRuntime.modelAdapterRegistry,

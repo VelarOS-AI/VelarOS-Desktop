@@ -1,0 +1,53 @@
+.engineMark {
+  @apply inline-flex shrink-0 items-center justify-center;
+  color: var(--foreground-tertiary);
+  animation: chat-running-runtime-mark-breathe 2.4s ease-in-out infinite;
+}
+
+/*
+ * 帆标是**品牌件**：固定 28px、墨色写死 `--velar-brand-ink: #181818`（为落地页白底调的）。
+ * 这一行是 12px 正文旁的行首标记，尺寸与墨色都得在挂载点降下来，而且**不能靠给它传 className**：
+ * 那样我的类与包内 `.root` 同为一级特异度，谁赢取决于两份 CSS 的注入顺序（构建产物里不保证）。
+ *
+ * 所以是两层壳 + 两条高一级的覆盖：
+ *  - `.sailMarkScale` 自己承担缩放定位——**帆标 root 的 transform 一个字都不能碰**，
+ *    它的呼吸动画（`.steadyActive`）就写在 root 的 transform 上，覆盖等于把动画掐了；
+ *  - `> :first-child`（0,2,0）压 `.root`（0,1,0）：只改墨色变量。改成 `currentColor` 才不会
+ *    在深色主题里变成一块看不见的深灰；
+ *  - `svg`（0,1,1）压 `.tinySvg`（0,1,0）：去掉按 28px 调的投影，缩到这个尺度只剩一圈脏。
+ */
+.sailMark {
+  @apply relative inline-block shrink-0 align-middle;
+  width: 17px;
+  height: 17px;
+  color: var(--foreground-tertiary);
+}
+
+.sailMarkScale {
+  @apply block;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.6);
+}
+
+.sailMarkScale > :first-child {
+  --velar-brand-ink: currentColor;
+  --velar-paper-edge: var(--card);
+  --velar-sail-highlight: var(--card);
+  --velar-hull-highlight: var(--card);
+}
+
+.sailMark svg {
+  filter: none;
+}
+
+@keyframes chat-running-runtime-mark-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}

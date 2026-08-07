@@ -97,7 +97,29 @@ interface DesktopAgentModPackRecord extends AgentModPackDescriptorLike {
   readonly version: string
   /** `module.displayName`，缺省回落 id；设置页的来源标注取此值。 */
   readonly displayName: string
+  /**
+   * 展示元数据：一句话说明与发布者，缺省为空串。
+   *
+   * 与 displayName 同住 agent 节、同一条搬运路径。此前只有 displayName 过了这条链，
+   * 于是 Mod 注册表只能拿版本和轴账目拼一条 `·` 长串当描述——不是没显示，是拿不到。
+   */
+  readonly description: string
+  readonly publisher: string
   readonly enabled: boolean
+  /** 本 pack **出厂**是否默认启用（不是当前启停态）。 */
+  readonly defaultEnabled: boolean
+  /**
+   * 这个随包官方件是不是**用户可选能力**——壳持有的显式位，**mod 不能自报**。
+   *
+   * 旧规则拿 `defaultEnabled` 反推（随包且默认开 = 基础设施 → 藏起来）。那条推断在
+   * 「默认开、但用户有权关」这一档上必然出错：浏览器工作区 mod 默认必须是开的，
+   * 按旧规则就被判成基础设施而彻底藏掉，用户永远关不掉它。默认态与可选性是两件事，
+   * 从此各占一位（§14 实现修正）。
+   *
+   * 值由随包注册侧显式给（见 Composition 的 `OptionalBundledModIds`）；恶意 mod
+   * 自称 internal 把自己藏起来这条路照旧不通。
+   */
+  readonly optional: boolean
   readonly provides: readonly string[]
   /** pack 目录绝对路径（Loader 据此读 manifest）。 */
   readonly specifier: string
@@ -146,6 +168,8 @@ interface DesktopAgentModPackManifest {
   id: string
   version?: string
   displayName?: string
+  description?: string
+  publisher?: string
   trust?: string
   ui?: unknown
 }
@@ -158,6 +182,9 @@ interface DesktopBundledAgentModDefinition {
   readonly manifest: {
     readonly version: string
     readonly displayName: string
+    /** 随包 mod 的 manifest 本来就有这两个字段（见各 composition/mod.ts），此前只是没被搬。 */
+    readonly description?: string
+    readonly publisher?: string
   }
   readonly bindings: AgentModBindings
   /**
@@ -187,11 +214,19 @@ function readManifestIdentity(raw: unknown, packDirectory: string): DesktopAgent
   const agent: Record<string, unknown> = isPlainObject(agentSection) ? agentSection : {}
   const trust = agent.trust
   const displayName = agent.displayName
+  const description = agent.description
+  const publisher = agent.publisher
   return {
     id: module.id,
     version: module.version,
     ...(isString(displayName) && displayName.trim().length > 0
       ? { displayName: displayName.trim() }
+      : {}),
+    ...(isString(description) && description.trim().length > 0
+      ? { description: description.trim() }
+      : {}),
+    ...(isString(publisher) && publisher.trim().length > 0
+      ? { publisher: publisher.trim() }
       : {}),
     ...(isString(trust) ? { trust } : {}),
     // `ui` 是信封的兄弟节，不在 module 节内——从 raw 顶层取，原样透传。
@@ -273,7 +308,14 @@ class DesktopAgentModPackStore {
   public constructor(
     private readonly packsDirectory: string = storagePathService.getModPacksDir(),
     private readonly registryPath: string = storagePathService.getModRegistryPath(),
-    private readonly bundledPacks: readonly DesktopBundledAgentModDefinition[] = []
+    private readonly bundledPacks: readonly DesktopBundledAgentModDefinition[] = [],
+    /**
+     * 哪些随包官方件是**用户可选能力**（可见、可停）——壳持有的显式名单。
+     *
+     * 名单住随包注册侧（Composition），不进 mod manifest：可选性是产品决定，
+     * 不是 mod 的自我声明。名单外的随包件 = 基础设施，注册表不展示。
+     */
+    private readonly optionalBundledModIds: ReadonlySet<string> = new Set()
   ) {}
 
   /** 全量清单：managed 安装 ∪ legacy 平铺 ∪ external 登记，逐个现读 manifest 取身份。 */
@@ -293,6 +335,10 @@ class DesktopAgentModPackStore {
         kind: 'system',
         version: pack.manifest.version,
         displayName: pack.manifest.displayName,
+        description: pack.manifest.description ?? '',
+        publisher: pack.manifest.publisher ?? '',
+        defaultEnabled: pack.defaultEnabled,
+        optional: this.optionalBundledModIds.has(pack.id),
         enabled: pack.defaultEnabled ? !disabled.has(pack.id) : enabled.has(pack.id),
         provides: [AgentModPackProvidesId],
         specifier: pack.specifier,
@@ -406,6 +452,12 @@ class DesktopAgentModPackStore {
       kind: alreadyScanned ? 'user' : 'contrib',
       version: identity.version ?? '0.0.0',
       displayName: identity.displayName ?? identity.id,
+      description: identity.description ?? '',
+      publisher: identity.publisher ?? '',
+      // 用户自己装进来的 pack 没有「出厂默认」一说——装了就是要用。
+      defaultEnabled: true,
+      // 非随包件的可见性由 kind 决定，可选位对它们没有意义（恒可见、恒可卸）。
+      optional: false,
       enabled: !disabled.has(identity.id),
       provides: [AgentModPackProvidesId],
       specifier: packDirectory,
@@ -460,6 +512,10 @@ class DesktopAgentModPackStore {
       kind: 'user',
       version,
       displayName: identity.displayName ?? id,
+      description: identity.description ?? '',
+      publisher: identity.publisher ?? '',
+      defaultEnabled: true,
+      optional: false,
       enabled: !disabled.has(id),
       provides: [AgentModPackProvidesId],
       specifier: targetDir,
@@ -575,6 +631,10 @@ class DesktopAgentModPackStore {
         kind,
         version: identity.version ?? '0.0.0',
         displayName: identity.displayName ?? identity.id,
+        description: identity.description ?? '',
+        publisher: identity.publisher ?? '',
+        defaultEnabled: true,
+        optional: false,
         enabled: !disabled.has(identity.id),
         provides: [AgentModPackProvidesId],
         specifier: packDirectory,

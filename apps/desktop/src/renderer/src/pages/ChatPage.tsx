@@ -369,7 +369,6 @@ function LocalChatPage({
           workerThreads={session.workerThreads}
           projectRoots={workspace.projectRoots}
           workspaceRootPath={workspace.activeProjectRootPath}
-          onDebugOpenChange={debug.onOpenChange}
           onOpenBrowserLink={openBrowserLink}
           onSelectedWorkerThreadIdChange={setSelectedWorkerThreadId}
           onRequestedSystemWorkspacePathConsumed={clearRequestedSystemWorkspacePath}
@@ -427,7 +426,6 @@ function LocalChatPage({
             chatPane={workspaceChromeChatPane}
             fullChatPane={fullChatPane}
             chromeState={chromeState}
-            debugOpen={debug.open}
             debugPane={debugPane}
             debugSidePaneExpanded={debugPanelWidthExpanded}
             isWorkspaceMutating={execution.isWorkspaceMutating}
@@ -438,7 +436,6 @@ function LocalChatPage({
             sessionId={session.id}
             onBrowserElementPicked={composer.addBrowserElementSelection}
             onCurrentBrowserUrlChange={handleCurrentBrowserUrlChange}
-            onDebugOpenChange={debug.onOpenChange}
             onOpenBrowserHome={onOpenBrowserStartPage}
             requestedBrowserWorkspacePath={requestedBrowserWorkspacePath}
             onRequestedBrowserWorkspacePathConsumed={clearRequestedBrowserWorkspacePath}
@@ -453,8 +450,6 @@ function LocalChatPage({
             workspaceSpace={session.space}
             chatPane={workspaceChromeChatPane}
             debugPane={debugPane}
-            debugOpen={debug.open}
-            onDebugOpenChange={debug.onOpenChange}
           />
         </Suspense>
       ) : debugPane ? (

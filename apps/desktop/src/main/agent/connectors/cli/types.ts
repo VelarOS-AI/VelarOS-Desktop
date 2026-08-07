@@ -12,6 +12,14 @@ export interface CliConnectorProbe {
   versionArgs?: readonly string[]
   /** 判断已鉴权的命令参数，如 ['auth', 'status']。不填则不检查鉴权。 */
   authArgs?: readonly string[]
+  /**
+   * **一次性登录**的命令参数，如 ['auth', 'login'] / ['login']。
+   *
+   * 语义固定：跑起来会打开浏览器走 OAuth，授权完成后进程自己退出（exitCode=0 即成功）。
+   * 凭据全程由 CLI 自己保管——本进程不读 stdout 里的任何 token，也不写任何凭据文件。
+   * 不填 = 这个 CLI 没有可由界面代跑的登录命令，只能给引导文案。
+   */
+  loginArgs?: readonly string[]
   /** 单个探针命令的硬超时，默认 10s。 */
   timeoutMs?: number
 }

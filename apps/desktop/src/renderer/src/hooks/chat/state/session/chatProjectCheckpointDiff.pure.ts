@@ -6,6 +6,8 @@ import type {
   ConversationCheckpoint,
 } from '@hooks/chat/runtime/models/chatTypes'
 
+import { resolveAbsoluteMessageIndex } from './conversationCheckpoints.pure'
+
 interface ProjectCheckpointDiffTarget {
   messageId: string
   before: ProjectCheckpointSnapshot
@@ -33,7 +35,11 @@ export function resolveProjectCheckpointDiffTarget(
     const messageIndex = session.messages.findIndex((message) => message.id === marker.messageId)
     if (messageIndex < 0) continue
 
-    const checkpoint = findCheckpointForMessageBoundary(session, messageIndex + 1)
+    // 检查点边界记的是绝对下标；分页会话的 messageIndex 是尾窗内的相对下标。
+    const checkpoint = findCheckpointForMessageBoundary(
+      session,
+      resolveAbsoluteMessageIndex(session.messagePaging, messageIndex + 1)
+    )
     if (!checkpoint) continue
 
     return {

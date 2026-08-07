@@ -2,7 +2,12 @@ import { isString } from '@velaros-ai/core'
 
 // 只引注册表的**纯核心**（零组件、零 JSX）：本文件因此不把设置组件图拽进
 // 路由/守卫这一侧的依赖树（App.tsx 与 onboarding 走 settingsRouteGuards 的既有接缝）。
-import type { SettingsContribution } from '@components/settings/registry/settingsContributionRegistry'
+import { isModOwnedSettingsTabId } from '@velaros/ipc'
+
+import type {
+  SettingsContribution,
+  SettingsDomain,
+} from '@components/settings/registry/settingsContributionRegistry'
 import { buildSettingsContributionIndex } from '@components/settings/registry/settingsContributionRegistry'
 import type { MessageKey } from '@/i18n'
 import type { CloudFeatureAccessSnapshot } from '@/runtime/account/cloudAccountModel'
@@ -42,11 +47,17 @@ export {
 } from './settingsRouteContract'
 
 export type SettingsTabRenderContext = Parameters<SettingsContribution['render']>[0]
-export type { SettingsContribution } from '@components/settings/registry/settingsContributionRegistry'
+export type {
+  SettingsContribution,
+  SettingsDomain,
+} from '@components/settings/registry/settingsContributionRegistry'
 
 export interface SettingsTabDefinition {
-  value: SettingsTab
-  labelKey: MessageKey
+  value: SettingsDomain
+  /** 产品自有 tab 的编译期文案键；mod 自建 tab 没有，走 {@link SettingsTabDefinition.label}。 */
+  labelKey: Nullable<MessageKey>
+  /** mod 自建 tab 的运行期字面量标签（取 mod 展示名）。 */
+  label: Nullable<string>
   debugOnly: boolean
   /** 该 tab 下按注册顺序渲染的分区（builtin 与 mod 同构，逐条独立错误边界由页面兜）。 */
   contributions: readonly SettingsContribution[]
@@ -60,7 +71,7 @@ export interface SettingsTabVisibilityContext {
   debugFeaturesEnabled: boolean
   featureAccess: CloudFeatureAccessSnapshot
   /** 注册表索引：领域 → 分区序列。缺席即该领域当前零分区。 */
-  contributionIndex: ReadonlyMap<SettingsTab, readonly SettingsContribution[]>
+  contributionIndex: ReadonlyMap<SettingsDomain, readonly SettingsContribution[]>
 }
 
 /**
@@ -71,7 +82,7 @@ export interface SettingsTabVisibilityContext {
  */
 export function buildSettingsTabContributionIndex(
   contributions: readonly SettingsContribution[]
-): ReadonlyMap<SettingsTab, readonly SettingsContribution[]> {
+): ReadonlyMap<SettingsDomain, readonly SettingsContribution[]> {
   return buildSettingsContributionIndex(contributions, {
     domains: SettingsDomainOrder,
     domainsAllowedEmpty: SettingsDomainsAllowedEmpty,
@@ -84,24 +95,45 @@ export function buildSettingsTabContributionIndex(
  * 第二条是 mod 化带来的门：一个领域没有任何分区就整格不出现。已重定向的旧 tab
  * （插件 / CLI / 技能）正是靠它从 tab 条上消失——它们的分区都搬进「扩展」聚合页了。
  *
- * 云端资格不再在这里判：插件市场的 `pluginMarketplace` 门此前挂在 tab 可见性上，分区搬进
- * 聚合页之后由 `AppResourcePluginMarketplacePanel` 自己渲染 `CloudPlanFeatureGate`——
- * 门在分区里，聚合页不因某一格没资格就整页消失。
+ * 云端资格这里不判，别处也不判了：插件市场曾有一道 `pluginMarketplace` 计划门（先挂 tab 可见性、
+ * 后挪进分区自渲染）。软件完全免费之后该门恒开，已整条删除——插件市场对所有人可见。
  */
 export function getVisibleSettingsTabDefinitions(
   context: SettingsTabVisibilityContext
 ): readonly SettingsTabDefinition[] {
-  return SettingsTabRouteDefinitions.filter((definition) => {
+  const builtin = SettingsTabRouteDefinitions.filter((definition) => {
     if (definition.debugOnly && !context.debugFeaturesEnabled) return false
     return (context.contributionIndex.get(definition.value)?.length ?? 0) > 0
   }).map((definition) => ({
     ...definition,
+    label: null,
     contributions: context.contributionIndex.get(definition.value) ?? [],
   }))
+
+  /*
+   * mod 自建 tab —— 运行期追加在产品自有 tab **之后**。
+   *
+   * 标签取贡献自带的 `source.modName`（mod 的展示名），不走 MessageKey：它是运行时字面量，
+   * 编译期不可能有键。顺序按 tab id 字典序，保证同一批 mod 每次渲染的位置一致。
+   */
+  const modTabs: SettingsTabDefinition[] = []
+  for (const [domain, contributions] of context.contributionIndex) {
+    if (!isModOwnedSettingsTabId(domain) || contributions.length === 0) continue
+    modTabs.push({
+      value: domain,
+      labelKey: null,
+      label: contributions[0]?.source?.modName ?? domain,
+      debugOnly: false,
+      contributions,
+    })
+  }
+  modTabs.sort((left, right) => String(left.value).localeCompare(String(right.value)))
+
+  return [...builtin, ...modTabs]
 }
 
 export function isSettingsTabVisible(
-  value: SettingsTab,
+  value: SettingsDomain,
   context: SettingsTabVisibilityContext
 ): boolean {
   return getVisibleSettingsTabDefinitions(context).some(

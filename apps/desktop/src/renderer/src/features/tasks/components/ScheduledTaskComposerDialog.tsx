@@ -587,7 +587,6 @@ export function ScheduledTaskComposerBody({
             features={{
               showSkillsSubmenu: false,
               showQuickPromptsSubmenu: false,
-              showRenderingSubmenu: false,
               showPluginsSubmenu: false,
               canTogglePlanFeature: true,
               planModeActive,
@@ -597,7 +596,6 @@ export function ScheduledTaskComposerBody({
               updateGoalMode: onGoalModeChange,
               availableSkills: EmptyScheduledTaskSkillItems,
               quickPrompts: EmptyScheduledTaskQuickPrompts,
-              renderingOptions: EmptyScheduledTaskPluginOptions,
               pluginOptions: EmptyScheduledTaskPluginOptions,
               selectedPromptFeatures,
               updatePromptFeatureGroup: noopScheduledTaskComposerMenuAction,

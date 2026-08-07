@@ -5,6 +5,7 @@ import {
   ChatCircleTextIcon,
   GearSixIcon,
   ListChecksIcon,
+  PuzzlePieceIcon,
   UserCircleIcon,
 } from '@phosphor-icons/react'
 import { ChatConversationSkeleton } from '@velaros-ai/ui/conversation'
@@ -17,6 +18,7 @@ const LazyChatPage = lazy(() => import('../ChatPage'))
 const LazyProfilePage = lazy(() => import('../ProfilePage'))
 const LazyTokenUsagePage = lazy(() => import('../TokenUsagePage'))
 const LazyArchivePage = lazy(() => import('../ArchivePage'))
+const LazyModsPage = lazy(() => import('../ModsPage'))
 const LazySettingsPage = lazy(() => import('../SettingsPage'))
 
 export const PageDefinitionList = [
@@ -88,6 +90,19 @@ export const PageDefinitionList = [
     render: () => (
       <Suspense fallback={null}>
         <LazyTokenUsagePage />
+      </Suspense>
+    ),
+  }),
+  definePage({
+    id: 'mods',
+    path: '/mods',
+    labelKey: 'modsPage.title',
+    icon: PuzzlePieceIcon,
+    order: 46,
+    showInSidebar: false,
+    render: () => (
+      <Suspense fallback={null}>
+        <LazyModsPage />
       </Suspense>
     ),
   }),

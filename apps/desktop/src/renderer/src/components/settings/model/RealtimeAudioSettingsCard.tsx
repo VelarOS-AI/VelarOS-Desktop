@@ -27,14 +27,8 @@ export function RealtimeAudioSettingsCard(): ReactElement {
               : t('settings.realtimeAudioDirectProviderHint')
           }
         >
+          {/* 开关恒在最右：一行里不管还有几个附属控件，「开不开」这一位的位置都不许变。 */}
           <div className="flex items-center gap-3">
-            <Switch
-              size="sm"
-              aria-label={t('settings.realtimeAudioEnabled')}
-              checked={model.config.enabled}
-              disabled={model.loading}
-              onCheckedChange={model.setEnabled}
-            />
             <Select
               size="sm"
               className="min-w-40"
@@ -46,6 +40,13 @@ export function RealtimeAudioSettingsCard(): ReactElement {
                 { label: 'Google Gemini', value: 'google' },
               ]}
               onChange={model.setProvider}
+            />
+            <Switch
+              size="sm"
+              aria-label={t('settings.realtimeAudioEnabled')}
+              checked={model.config.enabled}
+              disabled={model.loading}
+              onCheckedChange={model.setEnabled}
             />
           </div>
         </SettingsRow>
@@ -95,6 +96,7 @@ export function RealtimeAudioSettingsCard(): ReactElement {
             <SettingsRow
               title={t('settings.realtimeAudioBaseUrl')}
               description={t('settings.realtimeAudioBaseUrlHint')}
+              control="md"
             >
               <Input
                 size="sm"
@@ -108,6 +110,7 @@ export function RealtimeAudioSettingsCard(): ReactElement {
             <SettingsRow
               title={t('settings.realtimeAudioModel')}
               description={t('settings.realtimeAudioModelHint')}
+              control="md"
             >
               <Input
                 size="sm"
@@ -121,6 +124,7 @@ export function RealtimeAudioSettingsCard(): ReactElement {
             <SettingsRow
               title={t('settings.realtimeAudioVoice')}
               description={t('settings.realtimeAudioVoiceHint')}
+              control="md"
             >
               <Input
                 size="sm"

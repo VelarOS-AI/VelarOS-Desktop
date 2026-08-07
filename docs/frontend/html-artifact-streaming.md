@@ -15,6 +15,23 @@ Desktop 必须消费公开仓库的**固定提交或正式版本**，不得重�
 交互的修改则只落 Desktop。`components/htmlPreview` 是私有宿主适配层，HTML Artifact 与 Widget
 是它的两个并列消费者；公开 runtime 不导入、不命名、也不依赖 Widget。
 
+## 开关已废除：两格常开、技能自动触发（2026-08-07 产品裁决）
+
+`widget` 与 `html-artifact` 不再是用户开关。「+」菜单里那层「渲染」子菜单**整块删除**
+（组件库：槽位、子菜单、`renderingOptions` / `showRenderingSubmenu` 两个 props、
+`ComposerSubmenuId` 的 `'rendering'` 取值、导览锁全部摘干净），芯片行也不再画这两格
+（`filterComposerMenuPluginOptions`）。
+
+删开关的同时必须把能力钉成常开，否则等于把能力一起删了：落点是
+`DesktopPromptFeatures.normalizeDesktopPromptFeatures`——**会话工厂、持久化回读、能力回调三条路
+都过这个归一函数**，所以只在这里加一次（`AlwaysOnDesktopPromptFeatures`）。本文下面那条
+「流式解析开关 = `hasHtmlArtifactPromptFeature(effectivePromptFeatures)`」的判决因此照旧成立，
+只是那个数组现在恒含 `html-artifact`。
+
+顺带清理：新手导览里驱动该子菜单的三步（`system-rendering-menu-open` / `system-widget` /
+`system-html-artifact`）已删除，插件那步的 `skipTargetStepId` 改指模型菜单；引导设置页的
+「视觉呈现」两个勾选框也删了——常开能力给一个勾了不生效的选项就是骗人。
+
 ## 现象与根因
 
 模型按 `<artifact>` 协议输出的 HTML 全部降级成 markdown 纯文本(渲染成普通表格/段落,
@@ -59,10 +76,10 @@ Desktop 必须消费公开仓库的**固定提交或正式版本**，不得重�
 
 - **无壳**:`HtmlArtifactBlock` 不再用 WidgetToolShell 卡片外框/标题栏,直接融进聊天页;
   四个工具按钮(复制/下载/重跑/源码)悬浮右上角,hover 才显(`chromelessRoot`/`floatingActions`)。
-- **平铺(零内部滚动)**:shell 测量脚本的高度上报用**滞回收敛公式**(两处测量脚本共用
-  `heightGuardScript` 单源):真溢出(`doc.scrollHeight > clientHeight`)时报
-  `client + min(溢出量, 400)`;无溢出且子元素测量显著矮于当前框(>24px)才收缩;微差
-  (≤24px)保持现高防振荡。
+- **平铺(零内部滚动)**:shell 测量脚本的尺寸上报走**单一尺寸控制器**(`size-controller.ts`,
+  静态文档与 live 渲染两条测量路径共用同一份源):真溢出(`doc.scrollHeight > clientHeight`)时
+  按 `max(子元素测量, scrollHeight)` 上报并把 scrollHeight 记进地板;无溢出时按 `max(子元素测量,
+  地板)` 收缩;回传值在源头按 1px 容差去重,宿主不做二次补偿。
   **铁坑**:`doc.scrollHeight` 的下限就是视口高度,绝不能直接当"内容高度"上报——曾把
   400px 初始框当真实高度回报,iframe 永远缩不回去,巨大空白把制品后的尾部文字挤出视野,
   被误报为"回复没渲染完就没了"。外加 `HIDE_IFRAME_SCROLLBAR_CSS` 隐藏滚动条作视觉兜底。
@@ -86,12 +103,33 @@ contentFloor)` 不得低于它;DOM 变更(MutationObserver)/重渲染时地板�
   (`100vh`/百分比链——**流中被中止的截断半成品**尤其常见,如未闭合的 `min-height:100vh`
   容器+尾随内容)时,「按溢出增高→内容跟着增高→再增高」无限膨胀,聊天页高度失控。旧的
   400px 封顶只是**限速不是断环**,且子元素测量的 `rect.bottom` 本身就含全量溢出,实际把
-  封顶也绕过了。根治在 `heightGuardScript`:每次溢出增长记录 (client, full),下一轮若
+  封顶也绕过了。根治在尺寸控制器的 `resolve`:每次溢出增长记录 (client, full),下一轮若
   `fullΔ≥clientΔ-24`(内容与视口同步增高)记一击,**连续两击判定视口耦合,冻结返回
   client**(不得回退到子元素测量——它含随视口增长的溢出,取它等于绕过冻结);真实 DOM
-  变更(MutationObserver/重渲染)`resetHeightGuards` 后重新放行。验证 harness(宿主复刻
+  变更(MutationObserver/重渲染)`invalidate()` 后重新放行(**只对高度轴放行**,宽度冻结粘滞,见下条)。验证 harness(宿主复刻
   「收到 resize 即设高」最坏回路):`min-height:100vh`+300px 尾内容,修复前 780→1080→1380
   持续攀升,修复后 780→1080 冻结稳定;2000px 真长内容一步到位不误伤;矮内容不受影响。
+- **宽度反馈回路 = 无限收缩(2026-08-07 真机 bug,用户第二次报同一现象)**:制品在聊天流里
+  缩成一条几像素高的黑条。**根因不在高度这条轴上**——宿主对「内容比可用宽宽」的回应是
+  `resolveHtmlArtifactFrameFit` 的**缩放**:`scale = 可用宽 / 回传宽`,显示高 = 自然高 × scale。
+  于是回传宽只要单调变大,显示高就单调趋零。而回传宽本身**又是视口宽的函数**:`100vw` 子元素、
+  百分比定位的装饰(极光光球 `left:72%`)、被 `overflow:hidden` 裁掉但 `getBoundingClientRect`
+  照算的部分,都会随宿主把 iframe 加宽而一起变宽。高度早有三重防线(地板/视口耦合冻结/硬上限),
+  **宽度一条都没有**;宿主侧的 420ms `frameFitFinalized` 冻结也拦不住——它对「增长」显式解冻。
+  真机形态两种:①`100vw`:每轮 +32(body 左右 padding),3 秒内 792→12344,scale 掉到 0.06,
+  卡片高 232→15 还在掉;②光球:976→1132→…→1528 收敛到约 2 倍宽,页面永远只有半尺寸。
+  根治(单源 `size-controller.ts`,与高度同轨):回传宽走 `resolveWidth`——若「宿主加宽后测量宽
+  也跟着长」,连续两轮即判定闭环,**冻结回宿主给的第一个可用宽**(那才是真实可用宽);
+  `maxWidthRatio`(默认 3)是硬上限,兜住一步跳到几倍宽的形态。**宽度冻结对 `invalidate()`
+  粘滞**:文档的宽随视口这一性质不会因为一次 patch 就改变,每次 mutation 解冻等于让回路重启
+  (制品普遍有 hover/滚动显现在改 class,MutationObserver 每次都会 invalidate)。宿主侧再加
+  最后一道:`frame-fit` 超过可用宽 4 倍就**不再缩放**,让内容内部裁剪/滚动——缩到 25% 以下
+  本来也读不了。**铁律:凡回传值会被宿主变成尺寸再喂回来的轴,都必须有反馈守卫;只守高度
+  等于只堵了一半。**
+  验证(harness 复刻宿主「收到 resize 即设尺寸」回路,`packages/html-artifacts` 用例同源):
+  `100vw` 修前宽 792→12344/卡片高 15px 且继续掉,修后 792→824→**760 停住**、卡片 232px;
+  光球修前 976→1528/scale 0.497,修后 976→1132→**760**、scale 1 满尺寸;定宽 1400 的真宽设计稿
+  (1432,scale 0.531)与四个既有用例序列**逐值不变**,无误伤。
 - **生成期不参与聊天流布局**:artifact `isStreaming` 时复用图片预览的全屏 Layer（顶栏与
   关闭按钮）做增量预览，聊天流内只保留稳定的生成占位；关闭 Layer 只隐藏预览、不中断生成。
   协议 close 后 Layer 自动卸载，最终 HTML 才首次挂载到聊天页平铺。禁止把半成品 iframe 的
@@ -202,6 +240,28 @@ html-artifact 协议在这条路上从不 finalize,制品块永久卡 `isStreami
 
 铁律:**每条流终止路径(正常收流/中止/崩溃恢复)都必须让流式协议块走到封口**;新增终止
 路径时检查 html-artifact(以及未来任何流式协议块)不会卡在 streaming 态。
+
+### 报错也是终止路径(2026-08-07 补齐,同一条铁律漏掉的另一半)
+
+真机:网络断流(「连接中断。请检查网络或稍后再试。」)之后,制品块一直显示「正在生成 HTML…」。
+上面那条铁律 2026-07-18 只补了**用户中止**,`ChatStreamEventApplicator` 里的**报错与终态**
+两条路都还没封口:
+
+1. `applyError`:flush 正文后直接写 error 终态 + `clearPendingStreamState`——协议状态被丢掉,
+   之后**再没有任何人能封上那个块**。已补 `sealHtmlArtifactProtocol`。
+2. `applyState` 的终态 payload(`error`/`aborted`/`awaiting-confirmation`/`awaiting-input`)同样
+   不经 `finalizePendingStop`(那是 `done` 的路),一并补上(`isTerminalStreamStatePayload`)。
+   `awaiting-*` 也算:run 会以**新的一条流**续上,旧流留下的未闭合制品必须就地定格。
+   **顺序硬要求:封口必须早于写终态**——`applyErrorState` 会 append 一条错误助手消息,
+   而 `closeArtifactBlock` 只改**最后一条**助手消息,晚一步就封到错消息上去了(封了个空)。
+3. 第二个独立缺陷:`resolveHtmlArtifactPresentation` 在「已封口但零内容」时**回落到 `loading`**,
+   于是即便封口成功,断在 `<artifact>` 刚开位置的空制品照样永远转圈,且随会话落盘。已新增
+   `incomplete` 终态(静态提示 `chat.htmlArtifactIncomplete`,无转点、无工具条)。存量坏会话
+   经 `sealStreamingHtmlArtifactBlocks` + 这条终态自愈。
+
+验证(直证两个接缝):协议 `finalizeHtmlArtifactProtocol` 对「只开标签零字节」与「开标签+半截
+内容」都产出 `artifact-close`;`resolveHtmlArtifactPresentation` 在 `isStreaming:false` + 无内容
+下返回 `incomplete`(修前是 `loading`)。
 
 ## promptFeatures 会话粘性不跨重启(已修)
 

@@ -170,6 +170,8 @@ interface TimelineSaveInput {
   totalCount: Nullable<number>
   /** true 表示只更新了窗口片段，需与磁盘已有 timeline merge。 */
   partial: boolean
+  /** 权威总长（仅会话回退填写）：磁盘上超出它的消息一律丢弃。 */
+  truncateToTotalCount: Nullable<number>
 }
 
 /** load 时 rehydrate 给 renderer 的 messages + 可选 paging。 */
@@ -586,6 +588,7 @@ class ChatStateStore {
         loadedStart: paging?.loadedFromIndex ?? 0,
         totalCount: toNullable(paging?.totalCount),
         partial: !!paging,
+        truncateToTotalCount: this.normalizeTruncateTotalCount(value.truncateToTotalCount),
       },
     ]
   }
@@ -728,8 +731,12 @@ class ChatStateStore {
       const merged = canMergePartial
         ? this.mergeLoadedMessages(existingMessages, input.messages, loadedStart)
         : input.messages
+      // 分页合并平时只增不减：renderer 手上只有尾窗，一份陈旧快照的小 totalCount 不该有权
+      // 删掉磁盘上的消息。只有会话回退会显式声明 truncateToTotalCount——那是用户按下的
+      // 「这之后的都不要了」，此时它就是权威总长，压过既有数量。
       const totalCount = canMergePartial
-        ? Math.max(input.totalCount ?? 0, existingCount, loadedStart + input.messages.length)
+        ? (input.truncateToTotalCount ??
+          Math.max(input.totalCount ?? 0, existingCount, loadedStart + input.messages.length))
         : input.messages.length
 
       timelines.set(input.key, merged.slice(0, totalCount))
@@ -748,6 +755,10 @@ class ChatStateStore {
     const existingMessageCount =
       existing?.timelines.reduce((total, timeline) => total + timeline.messageCount, 0) ?? 0
     if (existingMessageCount <= 0) return false
+
+    // 声明了权威总长 = 用户明确要求截断（回退到第一条消息就会得到一个空窗口）。这不是竞态，
+    // 不能按「renderer 还没 hydrate」丢弃，否则回退到开头永远存不下去、重启原样复活。
+    if (inputs.some((input) => isPresent(input.truncateToTotalCount))) return false
 
     return !inputs.some((input) => !isEmpty(input.messages))
   }
@@ -772,6 +783,12 @@ class ChatStateStore {
       messagePaging: null,
       executionGraph: null,
     }
+  }
+
+  /** 归一化回退声明的权威总长；非法（缺席 / 非数字 / 负数）一律视为未声明。 */
+  private normalizeTruncateTotalCount(value: unknown): Nullable<number> {
+    const total = numberOrNull(value)
+    return isPresent(total) && total >= 0 ? Math.floor(total) : null
   }
 
   /** 校验并归一化 virtual scroll 的 messagePaging；非法则视为全量 timeline。 */

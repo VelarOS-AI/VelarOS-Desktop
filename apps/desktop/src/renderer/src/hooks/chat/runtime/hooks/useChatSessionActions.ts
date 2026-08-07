@@ -8,6 +8,7 @@ import type { ChatProviderId } from '@velaros-ai/model/contracts'
 import type { AgentEngineId } from '@velaros/ipc'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import { getAgentEngineDisplayName } from '@components/brand'
 import { getWorkspaceLabel } from '@components/business/workspace/workspaceSessionControl.shared'
 import {
   getWorkspaceSpaceBinding,
@@ -59,6 +60,7 @@ import {
   moveSidebarFolderMember,
   reorderSidebarFolders,
   resolveGlobalSessionKindSelection,
+  restoreSingleMemberFromArchivedFolderInChatState,
   selectFolderMemberSession,
   selectOrCreateFolderMemberSession,
   setSidebarFolderMemberPinned,
@@ -113,6 +115,8 @@ export interface UseChatSessionActionsReturn {
       browserSiteUrl?: LooseOptional<string>
       forceNew?: boolean
       deferProjectBinding?: boolean
+      /** engine 空间必填：这个工作区归哪个外部 agent、盯哪个目录。 */
+      engineBinding?: LooseOptional<ChatFolderExecutionBinding>
     }
   ) => Promise<boolean>
   bindActiveSessionProject: (projectRef: string) => boolean
@@ -146,6 +150,7 @@ export interface UseChatSessionActionsReturn {
   deleteSession: (sessionId: string) => Promise<void>
   archiveWorkspace: (memberSessionId: string) => Promise<void>
   unarchiveWorkspace: (memberSessionId: string) => Promise<void>
+  unarchiveWorkspaceOnlyFromArchivedFolder: (memberSessionId: string) => Promise<void>
   deleteWorkspace: (memberSessionId: string) => Promise<void>
 }
 
@@ -232,7 +237,9 @@ export function useChatSessionActions({
         engineId,
         workspaceRoot: normalizedRoot,
       }
-      const engineName = engineId === 'codex' ? 'Codex' : 'Claude Code'
+      // 新建 folder 的**标题种子**（此后用户可改名）：用界面显示名而不是 CLI 真名。这一跳发生在
+      // 能力声明到达之前（folder 得先建出来才谈得上问引擎），所以读 renderer 侧那份单源。
+      const engineName = getAgentEngineDisplayName(engineId)
       const { folder, session } = createFreshFolder({
         space: WorkspaceSpaceKind.Engine,
         projectRef: normalizedRoot,
@@ -537,11 +544,20 @@ export function useChatSessionActions({
         browserSiteUrl?: LooseOptional<string>
         forceNew?: boolean
         deferProjectBinding?: boolean
+        /**
+         * 外部 agent 工作区的绑定（engine 空间必填）：绑定属于**这个工作区**，folder 不带。
+         * 缺席时 engine 空间整格拒绝——没有引擎和目录的 engine 会话 = 零工具且发不出去。
+         */
+        engineBinding?: LooseOptional<ChatFolderExecutionBinding>
       }
     ): Promise<boolean> => {
       const folder = getChatState().folders.find((entry) => entry.id === folderId)
       if (!folder || !canSelectSessionWorkspaceContext(folderId)) return false
-      if (folder.executionBinding || hasWorkspaceSpaceToolScope(space, 'engine')) return false
+      // 存量 folder 级绑定仍然是「全员共用」语义：不许往里塞别的工作区，否则那个成员会被
+      // 静默算成归该引擎执行（判据见 shared/chat/folderExecutionBinding）。
+      if (folder.executionBinding) return false
+      const isEngineSpace = hasWorkspaceSpaceToolScope(space, 'engine')
+      if (isEngineSpace && !options?.engineBinding) return false
 
       let projectRef: Nullable<string> = toNullable(options?.projectRef?.trim())
       // 空间可组装（宪章 §2）：创建/同步行为按绑定语义分派（site→URL / root→目录 / none→系统）。
@@ -573,7 +589,25 @@ export function useChatSessionActions({
           forceNew: !!options?.forceNew || binding !== 'root',
         })
         memberId = toNullable(getActiveSession(next))?.id ?? ''
-        return next
+        if (!memberId || !options?.engineBinding) return next
+        // 绑定跟着这个成员落表；folder 自己仍然没有绑定，所以它照样能装别的工作区。
+        const engineBinding = options.engineBinding
+        return {
+          ...next,
+          folders: next.folders.map((entry) =>
+            entry.id === folderId
+              ? {
+                  ...entry,
+                  memberExecutionBindings: [
+                    ...entry.memberExecutionBindings.filter(
+                      (binding) => binding.memberSessionId !== memberId
+                    ),
+                    { memberSessionId: memberId, ...engineBinding },
+                  ],
+                }
+              : entry
+          ),
+        }
       })
       bumpConversationVersion()
       if (!memberId) return false
@@ -887,6 +921,30 @@ export function useChatSessionActions({
     [deletingSessionId, locale]
   )
 
+  /**
+   * 从整条已归档的对话里只恢复一个工作区（归档页 folder 轴的成员行入口）。
+   *
+   * 与 `unarchiveWorkspace` 是两件事，故不合并：这一个会连带把整条对话解除归档、并把其余工作区
+   * 转成单独归档。调用方（归档页）在成员多于一个时必须先向用户说明这笔代价。
+   */
+  const unarchiveWorkspaceOnlyFromArchivedFolder = useCallback(
+    (memberSessionId: string): Promise<void> => {
+      if (deletingSessionId) {
+        throw new AppError('VALIDATION', readMessage(locale, 'sidebar.archiveAlreadyInProgress'))
+      }
+      let nextChatState = getChatState()
+      setDeletingSessionId(memberSessionId)
+      setChatState((prev) => {
+        nextChatState = restoreSingleMemberFromArchivedFolderInChatState(prev, memberSessionId)
+        return nextChatState
+      })
+      if (chatStore.getState().diskSessionHydrated) saveFolderRegistryToDiskSync(nextChatState)
+      setDeletingSessionId((current) => (current === memberSessionId ? null : current))
+      return Promise.resolve()
+    },
+    [deletingSessionId, locale]
+  )
+
   const deleteWorkspace = useCallback(
     async (memberSessionId: string): Promise<void> => {
       const currentState = getChatState()
@@ -894,7 +952,14 @@ export function useChatSessionActions({
       const targetFolder = target
         ? currentState.folders.find((folder) => folder.id === target.folderId)
         : null
-      if (!target || !targetFolder || !findArchivedFolderMember(targetFolder, memberSessionId))
+      // 归档页的两条轴都能删单个工作区：整条对话已归档时成员没有自己的归档记录，但它同样躺在
+      // 归档区里，同样该能被单独删掉。只要它在归档区里可见（成员归档 **或** 整条归档）就放行。
+      if (
+        !target ||
+        !targetFolder ||
+        (!findArchivedFolderMember(targetFolder, memberSessionId) &&
+          !isPresent(targetFolder.archivedAt))
+      )
         return
       if (target.isStreaming) {
         throw new AppError('VALIDATION', readMessage(locale, 'sidebar.deleteWhileStreaming'))
@@ -1017,6 +1082,7 @@ export function useChatSessionActions({
     deleteSession,
     archiveWorkspace,
     unarchiveWorkspace,
+    unarchiveWorkspaceOnlyFromArchivedFolder,
     deleteWorkspace,
   }
 }

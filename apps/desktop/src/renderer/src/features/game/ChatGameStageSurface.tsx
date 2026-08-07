@@ -28,12 +28,10 @@ import { createPortal } from 'react-dom'
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { ChatWindow } from '@components/chat/ChatWindow'
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
-import { useMemoizedFn } from '@hooks/generic'
 import { ChatWorkspaceStageTopBarControlsId } from '@/features/chat/surfaces/chatTopBarControlsHost'
 import { useStageSideChatWidth } from '@/features/chat/surfaces/useStageSideChatWidth'
 import { GameWorkspaceStage } from '@/features/game/GameWorkspaceStage'
 import {
-  buildDebugPaneActionContribution,
   materializeModShellActionContributions,
   resolveVisibleShellContributions,
   ShellActionBar,
@@ -56,8 +54,6 @@ interface ChatGameStageSurfaceProps {
   chatPane: ReactNode
   /** 调试面板：开着时**独占**侧区（与浏览器空间同一档优先级）。 */
   debugPane?: ReactNode
-  debugOpen?: boolean
-  onDebugOpenChange?: (open: boolean) => void
   overlay?: ReactNode
 }
 
@@ -67,8 +63,6 @@ export function ChatGameStageSurface({
   workspaceSpace,
   chatPane,
   debugPane,
-  debugOpen = false,
-  onDebugOpenChange,
   overlay,
 }: ChatGameStageSurfaceProps): ReactElement {
   const { t } = useI18n()
@@ -77,9 +71,6 @@ export function ChatGameStageSurface({
   const { debugFeaturesEnabled } = useRendererPreferences()
   const shellIntentPorts = useShellIntentPorts()
   const modShellOverview = useShellModOverview()
-  const toggleDebugPane = useMemoizedFn((): void => {
-    onDebugOpenChange?.(!debugOpen)
-  })
 
   useEffect(() => {
     setTopBarControlsHost(document.getElementById(ChatWorkspaceStageTopBarControlsId))
@@ -95,15 +86,7 @@ export function ChatGameStageSurface({
     debugFeatures: debugFeaturesEnabled,
   }
   const topBarContributions = resolveVisibleShellContributions(
-    [
-      ...buildDebugPaneActionContribution({
-        t,
-        debugOpen,
-        canToggleDebugPane: !!onDebugOpenChange,
-        onToggleDebugPane: toggleDebugPane,
-      }),
-      ...materializeModShellActionContributions(modShellOverview),
-    ],
+    [...materializeModShellActionContributions(modShellOverview)],
     'action',
     actionConditionContext
   )

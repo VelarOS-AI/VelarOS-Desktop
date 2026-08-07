@@ -66,6 +66,7 @@ export function useChatStreamingEventApplicators({
         onPromptFeaturesEnabled: onPromptFeaturesEnabled
           ? (features, streamScopeId) => onPromptFeaturesEnabled(features, streamScopeId)
           : undefined,
+        sealHtmlArtifactProtocol: typing.sealHtmlArtifactProtocol,
         setPendingClientRequest: registry.setPendingClientRequest,
         updateSession: updateChatStreamScopeSession,
       }),
@@ -80,6 +81,7 @@ export function useChatStreamingEventApplicators({
       registry.setPendingClientRequest,
       typing.finalizePendingStop,
       typing.flushPendingTextDelta,
+      typing.sealHtmlArtifactProtocol,
     ]
   )
 

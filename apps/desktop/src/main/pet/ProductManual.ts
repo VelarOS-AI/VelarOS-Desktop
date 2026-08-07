@@ -19,7 +19,7 @@ export interface ProductManualEntry {
   content: string
   /** 主窗口入口（pet_navigate 参数）。 */
   location?: {
-    page: 'chat' | 'tasks' | 'archive' | 'profile' | 'token-usage' | 'settings'
+    page: 'chat' | 'tasks' | 'archive' | 'profile' | 'token-usage' | 'mods' | 'settings'
     settingsTab?: string
     settingsFocus?: string
   }
@@ -78,9 +78,8 @@ export const ProductManualEntries: readonly ProductManualEntry[] = [
     name: '技能库',
     aliases: ['skill', '技能', '斜杠', '/命令', '工作流', '指令包'],
     content:
-      '技能是打包好的工作流：在聊天输入框键入 / 即可唤起。设置 → 技能里可以启停技能、从市场安装，或用 Markdown 写你自己的技能文件。',
-    location: { page: 'settings', settingsTab: 'skills' },
-    anchorId: 'settings-tab-skills',
+      '技能是打包好的工作流：在聊天输入框键入 / 即可唤起。技能不再是独立的扩展类别，而是 mod 的一根贡献轴——装了哪些技能在 Mods 页按 pack 看和启停；也可以直接把 Markdown 技能文件放进本地技能目录，放完即用。',
+    location: { page: 'mods' },
   },
   {
     id: 'plugins',
@@ -104,8 +103,8 @@ export const ProductManualEntries: readonly ProductManualEntry[] = [
     name: '自定义 Agent',
     aliases: ['agent', '子agent', 'subagent', '自定义助手', '角色'],
     content:
-      '设置 → Agent：管理文件式自定义 agent——给特定工作定制的助手（自带提示词与工具边界），主 AI 可以把子任务派给它们并行干活。',
-    location: { page: 'settings', settingsTab: 'agents' },
+      '自定义 agent 是给特定工作定制的助手（自带提示词与工具边界），主 AI 可以把子任务派给它们并行干活。它与技能同理，是 mod 的一根贡献轴而不是独立扩展类别——随 pack 安装的在 Mods 页看和启停，也可以把 Markdown 文件直接放进本地 agents 目录。',
+    location: { page: 'mods' },
   },
   {
     id: 'connectors',

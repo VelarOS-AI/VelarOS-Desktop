@@ -90,11 +90,37 @@ export interface SystemSessionBackgroundTasksTerminateResult {
 /** pack 在设置页的四态：加载 / 部分加载（有轴缺席） / 拒载 / 未装载（含被停用）。 */
 export type SystemModStatus = 'active' | 'partial' | 'rejected' | 'inactive'
 
+/**
+ * 这个 pack 该不该对普通用户露面 —— **壳持有，mod 不能自己声明**。
+ *
+ * `internal` = 随包且未被壳标为可选，即基础设施：用户没有决策要做，注册表里不该占版面
+ * （用户原话「系统内部的这些模块不要对外进行展示」）。`user` = 用户装的，或随包但被壳
+ * 显式标为**可选能力**的（browser / game / remote-host 这类）——必须露出来，否则打包版里
+ * 根本没有启停入口。
+ *
+ * 判据是壳的**显式可选位**，不是「出厂默认开不开」：browser 默认必须开着又必须可停，
+ * 拿默认态反推可选性会把它整个藏掉（§14 实现修正）。可选位的落点在 Desktop 随包注册侧
+ * （`Composition` 的 `OptionalBundledModIds`）。
+ *
+ * 永不让 mod 自报：恶意 mod 会自称 internal 把自己藏起来。
+ */
+export type SystemModVisibility = 'internal' | 'user'
+
 export interface SystemModPackDescriptor {
   id: string
   kind: 'system' | 'user' | 'contrib'
   /** manifest `module.displayName`；缺省时回落 id。设置页的「来自 <mod>」来源标注取此值。 */
   displayName: string
+  /** 壳派生的露面档；见 {@link SystemModVisibility}。 */
+  visibility: SystemModVisibility
+  /**
+   * manifest 的一句话说明与发布者；取不到时是**空串**（不是占位文案）。
+   *
+   * 这两个字段此前根本没过 IPC——Mod 注册表因此只能把版本、四态、轴账目、诊断原文
+   * join 成一条 `·` 长串塞进描述位。展示层遇空串应当**整行不渲染**，不要显示「暂无描述」。
+   */
+  description: string
+  publisher: string
   version: string
   enabled: boolean
   provides: readonly string[]
@@ -122,6 +148,14 @@ export interface SystemModPackDescriptor {
    */
   unroutedAxes: readonly string[]
   contributionCount: number
+  /**
+   * 逐轴贡献条目数（只含真落地的轴；缺席轴不出现，**不记 0**）。
+   *
+   * 「16 项贡献」这一个总数说不清一个 mod 到底带来了什么。Mods 管理页按
+   * 「工具 6 · 工具类别 4 · 空间 1」逐类铺开，用的就是这份账。
+   */
+  contributionsByAxis: Readonly<Record<string, number>>
+
   /** 拒载 / 跳过原因（可读诊断正文）。 */
   reasons: readonly string[]
   /**

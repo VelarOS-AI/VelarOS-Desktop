@@ -43,8 +43,13 @@ export function ChatContextUsageIndicator({
       content={
         <div className={styles.tooltipContent}>
           <Text className={styles.tooltipTitle}>{t('topBar.contextUsageEstimate')}</Text>
+          {/*
+            百分比与它的分子分母出自同一把尺子（占模型可用窗口），与外圈环、色阶同一个数。
+            上一版这里读的是送核门估算而环读的是治理占用，两把尺子画在同一个控件上，
+            于是「环 20% / tooltip 6%」这类对不上号常年可见。
+          */}
           <Text className={styles.tooltipMeta}>
-            {t('topBar.contextTokenEstimate')}: {vm.tooltip.tokenPercentLabel} ·{' '}
+            {t('topBar.contextTokenEstimate')}: {vm.tooltip.percentLabel} ·{' '}
             {vm.tooltip.usedTokenLabel} / {vm.tooltip.totalTokenLabel} {t('common.tokenUnit')}
           </Text>
         </div>

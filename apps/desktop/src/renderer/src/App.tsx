@@ -67,6 +67,11 @@ const LazyChatTopBarControls = lazy(async () =>
     default: module.ChatTopBarControls,
   }))
 )
+const LazyEngineReadinessIndicator = lazy(async () =>
+  import('@/features/chat/surfaces/EngineReadinessCard').then((module) => ({
+    default: module.EngineReadinessIndicator,
+  }))
+)
 let chatPagePreload: Nullable<Promise<unknown>> = null
 
 function preloadChatPageRoute(): Promise<unknown> {
@@ -110,6 +115,13 @@ function MainApp(): ReactElement {
     hasWorkspaceSpaceToolScope(space, 'engine')
   )
   const [engineSetupOpen, setEngineSetupOpen] = useState(false)
+  /**
+   * 弹窗要把新工作区加进哪个 folder。
+   *
+   * 侧边栏是按 folder 行点的「+」，顶栏那颗是「当前对话」——两个入口的目标不一样，所以记在这里，
+   * 而不是让确认回调去猜一个「当前」。空串 = 没指定，回落当前对话（顶栏/启动页那条路）。
+   */
+  const [engineSetupFolderId, setEngineSetupFolderId] = useState('')
   const [browserLayoutActive, setBrowserLayoutActive] = useState(false)
   const [browserStartPageActive, setBrowserStartPageActive] = useState(false)
   // App 外壳只订阅低频切片：流式 delta 不触发根组件重渲染（值比较 selector）。
@@ -195,6 +207,7 @@ function MainApp(): ReactElement {
       if (!enterableSpaces.includes(space))
         throw new AppError('UNAVAILABLE', '该工作区当前未启用，请先在设置里开启后再创建。')
       if (hasWorkspaceSpaceToolScope(space, 'engine')) {
+        setEngineSetupFolderId('')
         setEngineSetupOpen(true)
         return
       }
@@ -259,6 +272,7 @@ function MainApp(): ReactElement {
   const addWorkspaceToActiveFolder = useCallback(
     async (space: WorkspaceSpaceKind): Promise<void> => {
       if (hasWorkspaceSpaceToolScope(space, 'engine')) {
+        setEngineSetupFolderId('')
         setEngineSetupOpen(true)
         return
       }
@@ -283,12 +297,40 @@ function MainApp(): ReactElement {
     },
     [chatShellActions.addWorkspaceToFolder, chatShellSession.currentSessionFolderId]
   )
-  const createEngineFolder = useCallback(
+  /**
+   * 新建一个外部 agent 工作区。
+   *
+   * 判决（2026-08-07）：**优先加进当前对话**，没有当前对话才新建一条。上一版无条件走
+   * `startNewEngineFolder`，于是用户在某个文件夹里点「+」，侧边栏却冒出一个新文件夹——绑定当时
+   * 挂在 folder 上，除了新建没有第二条路。绑定下沉到工作区之后这条路就通了。
+   *
+   * `projectRef` 传的就是引擎的工作目录：engine 空间是 root 绑定空间，不传会再弹一次选目录。
+   */
+  const createEngineWorkspace = useCallback(
     async (engineId: AgentEngineId, workspaceRoot: string): Promise<void> => {
+      // 目标 folder：侧边栏点的是哪一条就加进哪一条；顶栏「+」没指定就用当前对话。
+      const folderId = engineSetupFolderId || chatShellSession.currentSessionFolderId
+      if (folderId) {
+        const added = await chatShellActions.addWorkspaceToFolder(
+          folderId,
+          WorkspaceSpaceKind.Engine,
+          {
+            forceNew: true,
+            projectRef: workspaceRoot,
+            engineBinding: { kind: 'engine', engineId, workspaceRoot },
+          }
+        )
+        if (added) return
+      }
       await chatShellActions.startNewEngineFolder(engineId, workspaceRoot)
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- actions 容器会换引用；这里只依赖稳定的单方法。
-    [chatShellActions.startNewEngineFolder]
+    [
+      chatShellActions.addWorkspaceToFolder,
+      chatShellActions.startNewEngineFolder,
+      chatShellSession.currentSessionFolderId,
+      engineSetupFolderId,
+    ]
   )
   const closeBrowserStartPage = useCallback((): void => {
     setBrowserStartPageActive(false)
@@ -307,6 +349,7 @@ function MainApp(): ReactElement {
     // 现在留在原地：转录照读，输入区由 composer 的门关提示禁用并指向开关。
     if (canCreateEngineWorkspace) return
     setEngineSetupOpen(false)
+    setEngineSetupFolderId('')
   }, [canCreateEngineWorkspace])
 
   useEffect(() => {
@@ -374,6 +417,8 @@ function MainApp(): ReactElement {
         region="actions"
         showWorkspaceSwitcher={chatShellSession.hasStartedChatSession}
         browserStartPageActive={effectiveBrowserStartPageActive}
+        debugOpen={chatDebugPanelOpen}
+        onToggleDebugPane={setChatDebugPanelOpen}
         onSelectProjectWorkspaceContext={
           chatShellActions.selectOrCreateActiveSessionProjectWorkspaceContext
         }
@@ -428,9 +473,20 @@ function MainApp(): ReactElement {
       </>
     )
   )
+  // 引擎可用状态挂在顶栏左上角，与右侧按钮同一行；非引擎会话时组件自己回 null。
+  const chatTopBarStatus = optionalWhen(
+    isBrowserLayoutCapablePage && !!chatTopBarSession,
+    <Suspense fallback={null}>
+      <LazyEngineReadinessIndicator
+        sessionId={chatShellSession.currentSessionId}
+        space={chatShellSession.currentSessionSpace}
+      />
+    </Suspense>
+  )
   const appHeader = (
     <div className={styles.appHeaderLayer}>
       <TopBar
+        meta={{ contextControl: chatTopBarStatus }}
         actions={{
           rightSlot: topBarRightSlot,
         }}
@@ -469,6 +525,10 @@ function MainApp(): ReactElement {
               collapsed: sidebarCollapsed,
               onToggleSidebar: toggleSidebar,
               onShowBrowserStartPage: showBrowserStartPage,
+              onRequestEngineWorkspace: (folderId: string): void => {
+                setEngineSetupFolderId(folderId)
+                setEngineSetupOpen(true)
+              },
             }}
           />
         }
@@ -517,7 +577,7 @@ function MainApp(): ReactElement {
       <EngineFolderSetupDialog
         open={canCreateEngineWorkspace && engineSetupOpen}
         onOpenChange={setEngineSetupOpen}
-        onConfirm={createEngineFolder}
+        onConfirm={createEngineWorkspace}
       />
     </>
   )

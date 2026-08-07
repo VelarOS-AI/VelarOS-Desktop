@@ -137,7 +137,7 @@ const ConversationTeamExecutionPhases = new Set<ConversationTeamExecutionPhase>(
 
 const ConversationMessageKinds = new Set<
   NonNullable<ConversationChatMessage['conversationKind']>
->(['turn-input', 'run-guidance', 'interaction-reply', 'assistant-output'])
+>(['turn-input', 'run-guidance', 'interaction-reply', 'system-notice', 'assistant-output'])
 
 function projectConversationMessageKind(
   value: ProductConversationMessage['conversationKind']

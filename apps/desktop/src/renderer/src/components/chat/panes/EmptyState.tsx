@@ -4,9 +4,11 @@ import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
 import type { ReactElement } from 'react'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import { getAgentEngineDisplayName } from '@components/brand'
 import { getWorkspaceSpaceDescriptor, WorkspaceSpaceIcon } from '@components/business/workspace'
 import { WorkspaceSessionControl } from '@components/business/workspace/WorkspaceSessionControl'
 import type { WorkspaceSessionControlProps } from '@components/business/workspace/workspaceSessionControl.shared'
+import { useSessionEngineBinding } from '@hooks/chat/composer/useSessionEngineBinding'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/panes/EmptyState.module.css'
@@ -43,6 +45,9 @@ export const EmptyState = ({
 }: EmptyStateProps): ReactElement => {
   const { t } = useI18n()
   const workspaceDescriptor = getWorkspaceSpaceDescriptor(workspaceSpace)
+  // 绑了执行体的会话：标题**点名那一家**，眉标与副标题一起去掉——「外部 Agent」和
+  // 「把项目交给外部 Agent 接管」在这里都是同一句话的第二、第三遍，而用户已经站在里面了。
+  const engineBinding = useSessionEngineBinding(sessionId)
 
   return (
     <Stack
@@ -54,14 +59,24 @@ export const EmptyState = ({
     >
       <div className={styles.launchRow} data-has-suggestions={!isEmpty(suggestions)}>
         <div className={styles.identity}>
-          <div className={styles.workspaceLabel}>
-            <span aria-hidden="true">
-              <WorkspaceSpaceIcon space={workspaceSpace} size={13} />
-            </span>
-            <span>{t(workspaceDescriptor.labelKey)}</span>
-          </div>
-          <h1 className={styles.title}>{t(workspaceDescriptor.startTitleKey)}</h1>
-          <p className={styles.subtitle}>{t(workspaceDescriptor.hintKey)}</p>
+          {!engineBinding && (
+            <div className={styles.workspaceLabel}>
+              <span aria-hidden="true">
+                <WorkspaceSpaceIcon space={workspaceSpace} size={13} />
+              </span>
+              <span>{t(workspaceDescriptor.labelKey)}</span>
+            </div>
+          )}
+          <h1 className={styles.title}>
+            {engineBinding
+              ? t('workspace.engineStartTitleNamed', {
+                  name: getAgentEngineDisplayName(engineBinding.engineId),
+                })
+              : t(workspaceDescriptor.startTitleKey)}
+          </h1>
+          {!engineBinding && (
+            <p className={styles.subtitle}>{t(workspaceDescriptor.hintKey)}</p>
+          )}
         </div>
         {!isEmpty(suggestions) && !!onSelectSuggestion && (
           <section className={styles.promptSection} aria-label={t('chat.memorySuggestionsTitle')}>

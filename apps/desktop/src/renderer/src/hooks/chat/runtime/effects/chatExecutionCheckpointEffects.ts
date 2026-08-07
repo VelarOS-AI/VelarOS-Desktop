@@ -1,5 +1,4 @@
 import { isEmpty, Log } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 
 import type {
@@ -37,23 +36,34 @@ export async function captureProjectCheckpoint(input: {
   }
 }
 
+/**
+ * 还原工作区检查点，返回**实际结果**而不是抛错。
+ *
+ * 抛错的老写法把回溯劈成了分叉态：某个根还原失败时异常在裁剪对话之前抛出，于是文件改了一半、
+ * 对话一条没删，而用户只看到一句「只还原了 X/Y 个根」。文件与对话不同步这件事必须被建模成
+ * 一个可以如实写进回溯说明的值，不能是一个中断控制流的异常。
+ */
 export async function restoreProjectCheckpoint(
   sessionId: string,
   snapshot: ProjectCheckpointSnapshot
-): Promise<boolean> {
-  if (isEmpty(snapshot.roots)) return false
-  const result = Result.unwrap(
-    await rendererIpc.project.restoreProjectCheckpoint({ sessionId, snapshot })
-  )
-  if ((result.failedRoots?.length ?? 0) > 0) {
-    throw new AppError(
-      'VALIDATION',
-      `工作区检查点只还原了 ${result.restoredRoots}/${snapshot.roots.length} 个根。`,
-      undefined,
-      { failedRoots: result.failedRoots }
+): Promise<{ restoredRootCount: number; failedRoots: string[] }> {
+  if (isEmpty(snapshot.roots)) return { restoredRootCount: 0, failedRoots: [] }
+
+  try {
+    const result = Result.unwrap(
+      await rendererIpc.project.restoreProjectCheckpoint({ sessionId, snapshot })
     )
+    return {
+      restoredRootCount: result.restoredRoots,
+      failedRoots: (result.failedRoots ?? []).map((entry) => entry.root),
+    }
+  } catch (error) {
+    Log.tag('chatCheckpointEffects').warn('restore workspace checkpoint failed', {
+      sessionId,
+      error: String(error),
+    })
+    return { restoredRootCount: 0, failedRoots: snapshot.roots.map((entry) => entry.root) }
   }
-  return result.restored
 }
 
 export async function diffProjectCheckpoint(input: {

@@ -151,6 +151,11 @@ class StoragePathService extends Singleton {
     return join(this.getRootDir(), 'pet-proactive-state.json')
   }
 
+  /** 逐会话的「自动记忆」覆盖账本（表里没有 = 跟随全局采集开关）。 */
+  public getSessionMemoryCapturePath(): string {
+    return join(this.getRootDir(), 'session-memory-capture.json')
+  }
+
   /** 已验签 Desktop 路由清单的本机缓存。 */
   public getDesktopRoutingManifestPath(market: 'cn' | 'global'): string {
     return join(this.getRootDir(), `desktop-routing-${market}.json`)

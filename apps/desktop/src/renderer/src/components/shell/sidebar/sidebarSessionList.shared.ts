@@ -76,6 +76,13 @@ export interface SidebarControl {
   onToggleSidebar: () => void
   /** 新增浏览器工作区后进入浏览器起始页（浏览器视图状态在 App 顶层）。 */
   onShowBrowserStartPage?: () => void
+  /**
+   * 请求在指定 folder 里新增一个外部 agent 工作区。
+   *
+   * 它**不能**直接走 `addWorkspaceToFolder`：外部 agent 要先选引擎与目录（弹窗在 App 顶层），
+   * 选完才谈得上建成员。缺席这一格时侧边栏不画那一格入口——没有承接方的按钮不如不给。
+   */
+  onRequestEngineWorkspace?: (folderId: string) => void
 }
 
 export interface SidebarHeaderControl {

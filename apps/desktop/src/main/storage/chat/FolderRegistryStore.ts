@@ -13,6 +13,7 @@ import {
   Log,
   numberOrNull,
   toNullable,
+  toOptional,
   trimmedStringOrEmpty,
 } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
@@ -22,6 +23,10 @@ import {
 } from '@velaros-ai/core/utils/FilePersistence'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
 
+import {
+  listFolderEngineMemberSessionIds,
+  resolveMemberExecutionBinding,
+} from '../../../shared/chat/folderExecutionBinding'
 import { storagePathService } from '../core/PathService'
 
 const FolderRegistrySchemaVersion = 1
@@ -69,7 +74,12 @@ class ChatFolderRegistryStore {
     return raw ? this.parseSnapshot(raw) : null
   }
 
-  /** 主进程权威路由：只按 folders.json 的成员关系解析，renderer payload/space 均不参与。 */
+  /**
+   * 主进程权威路由：只按 folders.json 的成员关系解析，renderer payload/space 均不参与。
+   *
+   * 绑定属于**工作区**不属于文件夹（2026-08-07）：解析规则住在 `shared/chat`，与 renderer 共用
+   * 一份实现——两处各写一遍的后果是「界面显示归 Claude，主进程路由给 Velar」。
+   */
   public async resolveExecutionBinding(
     memberSessionId: string
   ): Promise<Nullable<NonNullable<ChatFolderRegistryEntry['executionBinding']>>> {
@@ -85,7 +95,8 @@ class ChatFolderRegistryStore {
         undefined,
         { memberSessionId, folderIds: matches.map((folder) => folder.id) }
       )
-    return toNullable(matches[0]?.executionBinding)
+    const folder = matches[0]
+    return folder ? resolveMemberExecutionBinding(folder, memberSessionId) : null
   }
 
   /** 启用门关闭时的权威清单：所有 engine folder 成员都必须收敛 WAL，即使尚未创建 driver。 */
@@ -93,9 +104,7 @@ class ChatFolderRegistryStore {
     const snapshot = await this.loadAuthoritativeSnapshot()
     if (!snapshot) return []
     this.assertUniqueMemberOwnership(snapshot)
-    return snapshot.folders.flatMap((folder) =>
-      folder.executionBinding ? folder.memberSessionIds : []
-    )
+    return snapshot.folders.flatMap(listFolderEngineMemberSessionIds)
   }
 
   public loadSync(): Nullable<ChatFolderRegistrySnapshot> {
@@ -295,10 +304,26 @@ class ChatFolderRegistryStore {
     previous: Nullable<ChatFolderRegistrySnapshot>,
     next: ChatFolderRegistrySnapshot
   ): void {
+    const previousMembers = new Set(
+      previous?.folders.flatMap((folder) => folder.memberSessionIds) ?? []
+    )
     const previousFolderIds = new Set(previous?.folders.map((folder) => folder.id) ?? [])
-    for (const folder of next.folders) {
-      const workspaceRoot = folder.executionBinding?.workspaceRoot
-      if (!workspaceRoot || previousFolderIds.has(folder.id)) continue
+    // 校验对象 = **本次新出现的每一条绑定**：folder 级看新 folder，成员级看新成员。
+    // 只看新 folder 会漏掉「在既有 folder 里新建一个外部 agent 工作区」这条路径——
+    // 那正是绑定下沉之后的主路径。
+    const pendingRoots: Array<{ folderId: string; workspaceRoot: string }> = next.folders.flatMap(
+      (folder) => [
+        ...(folder.executionBinding && !previousFolderIds.has(folder.id)
+          ? [{ folderId: folder.id, workspaceRoot: folder.executionBinding.workspaceRoot }]
+          : []),
+        ...(folder.memberExecutionBindings ?? [])
+          .filter((entry) => !previousMembers.has(entry.memberSessionId))
+          .map((entry) => ({ folderId: folder.id, workspaceRoot: entry.workspaceRoot })),
+      ]
+    )
+    for (const pending of pendingRoots) {
+      const { folderId, workspaceRoot } = pending
+      if (!workspaceRoot) continue
 
       let canonicalRoot: string
       try {
@@ -309,7 +334,7 @@ class ChatFolderRegistryStore {
             '外部引擎 workspaceRoot 必须是已存在的目录。',
             undefined,
             {
-              folderId: folder.id,
+              folderId,
               workspaceRoot,
             }
           )
@@ -317,7 +342,7 @@ class ChatFolderRegistryStore {
       } catch (error) {
         if (error instanceof AppError) throw error
         throw new AppError('VALIDATION', '外部引擎 workspaceRoot 不存在或不可访问。', error, {
-          folderId: folder.id,
+          folderId,
           workspaceRoot,
         })
       }
@@ -328,7 +353,7 @@ class ChatFolderRegistryStore {
           'VALIDATION',
           '外部引擎 workspaceRoot 不能是文件系统根目录或用户主目录；请选择具体项目目录。',
           undefined,
-          { folderId: folder.id, workspaceRoot: canonicalRoot }
+          { folderId, workspaceRoot: canonicalRoot }
         )
     }
   }
@@ -350,13 +375,17 @@ class ChatFolderRegistryStore {
     }
   }
 
+  /**
+   * 逐成员的**生效**绑定（成员级优先、回落 folder 级）。不可变性校验按它比对：
+   * 成员挪去别的 folder、或有人给既有成员补一条绑定，都会在这里被抓住。
+   */
   private memberExecutionBindings(
     snapshot: ChatFolderRegistrySnapshot
   ): Map<string, ChatFolderRegistryEntry['executionBinding']> {
     const bindings = new Map<string, ChatFolderRegistryEntry['executionBinding']>()
     for (const folder of snapshot.folders)
       for (const memberSessionId of folder.memberSessionIds)
-        bindings.set(memberSessionId, folder.executionBinding)
+        bindings.set(memberSessionId, toOptional(resolveMemberExecutionBinding(folder, memberSessionId)))
     return bindings
   }
 

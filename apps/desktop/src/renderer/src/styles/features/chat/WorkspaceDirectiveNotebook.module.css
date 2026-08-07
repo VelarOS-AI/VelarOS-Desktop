@@ -1,31 +1,23 @@
 @reference "../../../index.css";
 
-.triggerWrap {
-  position: relative;
-  display: inline-flex;
-  order: -1;
-}
-
+/* 触发器排在溢出菜单里，行样式由菜单（ChatTopBarControls 的 .overflowMenuList）统一给。 */
 .trigger[data-active='true'] {
   color: var(--foreground);
   background: color-mix(in srgb, var(--accent) 78%, transparent);
 }
 
 .count {
-  position: absolute;
-  top: -2px;
-  right: -3px;
   display: inline-flex;
-  min-width: 14px;
-  height: 14px;
+  min-width: 16px;
+  height: 16px;
   align-items: center;
   justify-content: center;
-  padding: 0 3px;
-  border: 1.5px solid var(--background);
+  margin-left: auto;
+  padding: 0 4px;
   border-radius: 999px;
   color: var(--primary-foreground);
   background: var(--primary);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   line-height: 1;
   pointer-events: none;

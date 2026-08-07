@@ -123,20 +123,36 @@ function toEngineModelOption(record: Record<string, unknown>): Nullable<EngineMo
 }
 
 /**
- * 这里曾有一个 `readOnlySandboxPolicy()`，目标模式打开时把本轮沙箱降到只读（2026-08-06 删）。
+ * 审批档 → 本轮的沙箱与审批策略。**这是全文件唯一一处把 Velar 的安全轴翻译成 codex 旗标的地方。**
  *
- * 拆轴判决：「目标模式」= 把这条消息当目标交给引擎推进，**不含**沙箱降级；「先出方案不落盘」
- * 是另一根轴（Velar 侧已判死降的方案模式）。两件事挤一个开关的后果是同一个标签在本机引擎
- * （照常动手直到目标达成）与外部引擎（一个字节都写不了）上是两个相反的产品承诺。
- * 现在 codex 的目标模式只映射原生 `thread/goal/set`，沙箱恒定按工作区写档。
+ * `default` = 工作区可写 + 越权时弹原生确认卡（`on-request`）。
+ * `full-access` = 原生 `danger-full-access` + `never`：沙箱边界撤掉、一次都不问
+ * （2026-08-07 用户签字放开，判据见 `EngineSandboxProfileId` 与 descriptors 文件头）。
+ *
+ * 这里曾有一个 `readOnlySandboxPolicy()`，目标模式打开时把本轮沙箱降到只读（2026-08-06 删）：
+ * 「目标模式」= 把这条消息当目标交给引擎推进，**不含**沙箱降级。目标模式现在只映射
+ * 原生 `thread/goal/set`，沙箱只由审批档决定。
  */
-function workspaceWriteSandboxPolicy(workspaceRoot: string): Record<string, unknown> {
+function resolveCodexSandbox(
+  sandboxProfile: EngineTurnRequest['sandboxProfile'],
+  workspaceRoot: string
+): { approvalPolicy: 'never' | 'on-request'; sandbox: string; sandboxPolicy: Record<string, unknown> } {
+  if (sandboxProfile === 'full-access')
+    return {
+      approvalPolicy: 'never',
+      sandbox: 'danger-full-access',
+      sandboxPolicy: { type: 'dangerFullAccess' },
+    }
   return {
-    type: 'workspaceWrite',
-    writableRoots: [workspaceRoot],
-    networkAccess: false,
-    excludeTmpdirEnvVar: false,
-    excludeSlashTmp: false,
+    approvalPolicy: 'on-request',
+    sandbox: 'workspace-write',
+    sandboxPolicy: {
+      type: 'workspaceWrite',
+      writableRoots: [workspaceRoot],
+      networkAccess: false,
+      excludeTmpdirEnvVar: false,
+      excludeSlashTmp: false,
+    },
   }
 }
 
@@ -328,7 +344,10 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
 
     try {
       const client = await this.ensureClient()
-      const approvalPolicy = request.sandboxProfile === 'unattended' ? 'never' : 'on-request'
+      const { approvalPolicy, sandbox, sandboxPolicy } = resolveCodexSandbox(
+        request.sandboxProfile,
+        request.workspaceRoot
+      )
       // 可写根走 `sandboxPolicy.writableRoots`（协议里真有这一格）。此前三处还各传了一个
       // `runtimeProjectRoots`，而 `codex app-server generate-json-schema` 生成的
       // thread/start、thread/resume、turn/start 三份 params 里**都没有这个字段**——它要么被静默
@@ -340,7 +359,7 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
               cwd: request.workspaceRoot,
               approvalPolicy,
               approvalsReviewer: 'user',
-              sandbox: 'workspace-write',
+              sandbox,
               model: toOptional(request.overrides.model),
               personality: toOptional(request.overrides.personality),
             })
@@ -350,7 +369,7 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
               cwd: request.workspaceRoot,
               approvalPolicy,
               approvalsReviewer: 'user',
-              sandbox: 'workspace-write',
+              sandbox,
               ephemeral: false,
               model: toOptional(request.overrides.model),
               personality: toOptional(request.overrides.personality),
@@ -378,7 +397,7 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
           effort: toOptional(request.overrides.reasoningEffort),
           model: toOptional(request.overrides.model),
           personality: toOptional(request.overrides.personality),
-          sandboxPolicy: workspaceWriteSandboxPolicy(request.workspaceRoot),
+          sandboxPolicy,
         })
       )
       this.activeTurnId = turn ? readString(turn, 'id') : null
@@ -451,6 +470,9 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
       const client = await this.ensureClient()
       this.activeThreadId = request.engineSessionId
       const terminal = this.createTerminalWaiter()
+      // 重连是**回去收一轮已经在跑/已经结束的结果**，不是起新活：这里恒用最紧的一档
+      // （工作区可写 + 按需询问）。重连请求里没有审批档（`EngineReattachRequest` 不带），
+      // 也不该从别处猜一个——猜错的方向必须是「更紧」，不是「更松」。
       await client.request('thread/resume', {
         threadId: request.engineSessionId,
         cwd: request.workspaceRoot,

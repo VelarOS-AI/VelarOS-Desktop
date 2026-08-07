@@ -1,9 +1,11 @@
+export * from './AgentEngineBrandIcon'
+export * from './agentEngineDisplayName'
 export * from './ChromeBrowserIcon'
 export * from './GoogleBrandIcon'
 // VelarSailMark 随 pass-3b1 收入 @velaros-ai/ui/conversation；宿主 brand 门面转为再导出，
 // 壳消费点（StartupIntro / 侧边栏 / 登录页等）零改动。
-// 它现在**只做品牌标识**：会话里「思考中」那一行的运行图标已改回旋转指示器——帆标表达的是
-// 「Velar 在跑」，而外部引擎会话不是 Velar 在跑（判据见 InlineRuntimeNotice 的判决注释）。
+// 它同时是会话里「思考中」那一行的**Velar 执行体标记**（外部引擎会话画那家自己的品牌标）——
+// 挂载点是 `ChatRunningRuntimeMark`，经组件库 `runningRuntimeMark` 槽注入。
 export {
   VelarSailMark,
   type VelarSailMarkMotion,

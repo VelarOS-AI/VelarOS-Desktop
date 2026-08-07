@@ -244,6 +244,48 @@ IPC 一路带到 renderer 然后丢掉。六条判决因此固化：
 逐档说明（`ComposerTierSliderOption.description`）、模型目录不可用的原因
 （`AgentEngineModelCatalog.reason` → 模型菜单里一行可见的禁用诊断）。
 
+**绑定下沉到工作区（2026-08-07）**：`executionBinding` 曾挂在 folder 上（全员共用一个执行体），
+于是「在当前对话里加一个外部 agent 工作区」表达不出来——只能另开一个 folder，用户看到的是
+「我在这个文件夹里点的加号，它却新建了一个文件夹」。现在注册表新增
+`ChatFolderRegistryEntry.memberExecutionBindings`（成员级，写入面唯一权威），folder 级那格降为
+**存量读取源**；解析顺序（成员级优先 → 回落 folder 级）写在
+`apps/desktop/src/shared/chat/folderExecutionBinding.ts`，**主进程路由与 renderer 显示共用这一份**
+（两处各写一遍就会出现「界面显示归 Claude、主进程路由给 Velar」）。不做落盘迁移：老数据按老语义
+读得对。配套三条：成员跨 folder 拖动时绑定**跟着成员走**；新绑定的 `workspaceRoot` 校验从「只看新
+folder」改成「看本次新出现的每一条绑定」；存量 folder 级绑定的 folder 仍拒收别的工作区（那时的
+语义就是全员共用）。侧边栏 folder「+」弹层同批改成**每行最多 3 个的网格**，取值域换成
+「注册表 + 运行门」筛出的可新建集合——game 与外部 agent 开了门就出现在里面。
+
+**审批档改成「按需 / 完全访问」（2026-08-07，用户签字放开危险档）**：安全轴
+`EngineSandboxProfileId` 从 `default | unattended` 改成 `default | full-access`。`full-access`
+如实落到两家的危险档——claude `permissionMode: 'bypassPermissions'` +
+`allowDangerouslySkipPermissions: true`（jsonl-exec 兜底路 `--dangerously-skip-permissions`），
+codex `sandbox: 'danger-full-access'` + `approvalPolicy: 'never'`。它**不是默认值**（初始态恒为
+`default`，fail-closed），每条会话要用户自己点开。删掉 `unattended` 而不是给它改标签：那一档
+在两家的语义是「不问也不放行」（codex 越界即失败、claude 连工作区内编辑一起拒），贴上「完全访问」
+就是标签与行为相反。重连路径（`thread/resume`）恒用最紧的一档——重连请求不带审批档，猜错的方向
+必须是更紧。
+
+**未登录改成一键登录（2026-08-07）**：顶栏「未登录」chip 不再点开说明面板，而是直接代跑 CLI 自己的
+登录命令（`connector.probe.loginArgs`：`claude auth login` / `codex login`），CLI 自己开浏览器走
+OAuth，回来只更新 chip（等待中 / 已就绪 / 登录未完成可重试）。新通道 `AgentEngine_Login`
+**不回传任何凭据**，只回一份新探针报告；没声明 `loginArgs` 的引擎抛 UNAVAILABLE 回落引导文案。
+未安装那一档仍保留安装引导面板（那确实需要用户照抄一条命令）。
+
+**执行体身份的显示（2026-08-07 产品裁决）**：界面上两个执行体叫 **ChatGPT** 与 **Claude**，
+图标是它们的**单色线框品牌标识**（`@lobehub/icons-static-svg` 的 `openai` / `claude`，走遮罩 +
+currentColor，因此跟随所在控件前景色）。落点：侧边栏会话行、顶栏空间段与就绪 chip、新建引擎的
+选择弹窗。`descriptor.name` 是显示名，`connector.name` / `executable` 仍是 CLI 真名
+（`codex` / `claude`）——安装与登录引导必须与用户真正要装的东西对得上，那几张卡照旧说
+Codex / Claude Code。组件库侧新增 `renderAgentIcon` 端口（与 `renderBrowserIcon` 同构，可缺席，
+缺席回落通用机器人）：品牌资产住宿主，组件库不认识执行体注册表。
+
+**闭集档的菜单形态（2026-08-07）**：模型菜单里的闭集档（审批档）从**原生 `<select>`** 换成与模型格
+同一套级联菜单组件（`ComposerCapabilityChoiceMenuItems` + `ComposerCapabilityChoiceSubmenu`，
+子菜单 id 带 `capability-choice:` 前缀，与 provider id 共用 `activeSubmenuId` 但不撞车）。原生下拉
+自带边框与箭头、跟不上主题、逐档正文只能塞进 `title`；换成菜单项后审批档的「未预批准即拒」
+与「越界即失败」能如实渲染成正文。菜单外的形态（工具条）走设计系统的 `Select`，同批不再有原生控件。
+
 ### 五之六、第四轮终验：一条判据、三种病灶（**用类型钉，不写第二轮 if 补丁**）
 
 第四轮抓出的六条里有四条是同一条判据的重复例：
@@ -264,10 +306,15 @@ IPC 一路带到 renderer 然后丢掉。六条判决因此固化：
      `~/.codex/config.toml` 的 `model_reasoning_effort = "xhigh"` 静默顶掉；codex 语气档把协议的
      显式值 `none` 标成「默认」当 defaultValue，三处 RPC 每轮都发 `personality:'none'`，
      `personality = "pragmatic"` 从第一轮起失效。
-   - `defaultReasoningEffort` 现在只剩**展示提示**（「跟随引擎设置（当前模型通常为 medium）」），
-     绝不再成为发出去的值。
+   - `defaultReasoningEffort` 现在只剩**展示提示**，绝不再成为发出去的值。
    - 解析侧同批换成判别联合：`EngineComposerResolvedValue = { kind:'omit' } | { kind:'send'; value }`，
      accessor 的 `write` 只收 `string`——「不发」根本进不到写入口。
+   - **修订（2026-08-07，产品裁决）：推理档轴的界面上没有「跟随」那一格。** 声明这一侧不变
+     （`initial` 仍是 `engine-default`，它回答的是协议问题「这个轴有没有引擎侧配置可 follow」），
+     变的是输入区：滑杆每一格都是真档位，用户没挑时由 `resolveDefaultReasoningTier` 钉到
+     **模型自报的缺省档 → `medium` → 第一档**，并**显式发出去**。代价照实记：codex 的
+     `model_reasoning_effort` 从此每轮被顶掉——与上面那条修掉的病灶同形，区别是现在滑杆上
+     看得见跑的是哪档（「显示的 = 真跑的」仍然成立）。模型轴不受影响，仍有「跟随引擎设置」。
 2. **判别联合取代 `X | null`**。凡「异步问来的东西」不许用 `null` 兼职表达「还在问」与「问不到」。
    `EngineComposerCapabilitiesState` = `idle | loading | unavailable | ready`，
    目录另有 `loading | resolved`；渲染层走穷尽 switch（`const unknown: never = …` 收尾）。

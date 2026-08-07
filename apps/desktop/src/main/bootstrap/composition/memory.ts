@@ -27,6 +27,7 @@ import {
   createDesktopMemoryStoreRegistry,
   createResolvedMemoryStorePort,
 } from '../../memory/StoreRegistry'
+import type { SessionMemoryCaptureStore } from '../../storage/chat/SessionMemoryCaptureStore'
 import { storagePathService } from '../../storage/core/PathService'
 import type { MemoryRuntime, WorkspaceRuntime } from '../RuntimeTypes'
 
@@ -63,6 +64,8 @@ export function assembleMemoryAdapter(deps: {
   workspaceRuntime: WorkspaceRuntime
   /** 宿主自备的派生索引（如 BYOK 向量索引）；嵌入未配置时为空 = 派生层缺席。 */
   derivedIndexBackends?: readonly MemoryDerivedIndexBackend[]
+  /** 逐会话的「自动记忆」覆盖账本；与四个类别开关求合取。 */
+  sessionCaptureStore: SessionMemoryCaptureStore
 }) {
   const { memoryRuntime, configService, workspaceRuntime } = deps
   const storeAssembly = assembleMemoryStore({
@@ -86,6 +89,8 @@ export function assembleMemoryAdapter(deps: {
       isWorkspaceCaptureEnabled: () => configService.systemConfig.memory.capture.workspace,
       isComputerUseCaptureEnabled: () => configService.systemConfig.memory.capture.computerUse,
       isExecutionCaptureEnabled: () => configService.systemConfig.memory.capture.execution,
+      // 会话级豁免与类别开关并列：类别开关答「这类事件记不记」，这一格答「这条会话记不记」。
+      isSessionCaptureAllowed: (sessionId) => deps.sessionCaptureStore.isCaptureAllowed(sessionId),
     },
     hostContext: {
       // gate2 的 scopes 与 gate1 的空间白名单同底反查，避免两处各自硬编码漂移。

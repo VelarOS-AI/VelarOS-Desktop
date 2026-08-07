@@ -41,12 +41,14 @@ import styles from './ArchivePage.module.css'
 /**
  * 归档区的两个 section 对应**两条正交的轴**，不再合并渲染。
  *
- * - `folder`：整条对话被归档（`folder.archivedAt`）。可做的事只有「整条恢复 / 整条删除」，
- *   成员行是只读预览——单独恢复一个成员不该、也不再会改写整条对话的归档语义。
+ * - `folder`：整条对话被归档（`folder.archivedAt`）。卡片头部管整条：整条恢复 / 整条删除。
  * - `member`：对话本身还活着，只是其中某几个工作区被单独归档（`folder.archivedMembers`）。
- *   可做的事只有「按成员恢复 / 按成员删除」。
  *
  * 合并成一个 section 的旧版让人分不清自己看的是哪一类，而两类能做的操作根本不同。
+ *
+ * **两轴的工作区行都是可操作的实体**（各带归档时间 + 取消归档 + 永久删除），差别只在「取消归档」
+ * 落到哪条轴上：member 轴就是把这条成员归档记录摘掉；folder 轴则意味着「整条已归档的对话里我只要
+ * 这一个回来」，会连带解除整条归档并把其余工作区转为单独归档——所以那一支要先弹窗把代价讲清楚。
  */
 type ArchiveAxis = 'folder' | 'member'
 
@@ -54,6 +56,8 @@ interface ArchivedFolderView {
   group: SidebarFolderGroup
   axis: ArchiveAxis
   members: ArchivedFolderMemberView[]
+  /** 该对话现存工作区总数（含未归档的）；删最后一个会连整条对话一起没掉，弹窗据此换说法。 */
+  totalMemberCount: number
   projectName: Nullable<string>
   title: string
   archivedAt: number
@@ -66,7 +70,14 @@ interface ArchivedFolderMemberView {
 
 type PendingDelete =
   | { kind: 'folder'; folder: ArchivedFolderView }
-  | { kind: 'workspace'; member: ChatSessionListItem }
+  | { kind: 'workspace'; folder: ArchivedFolderView; member: ChatSessionListItem }
+
+/** 只在「整条已归档、且还有别的工作区」时出现——它是唯一一次会改写整条对话归档态的成员操作。 */
+interface PendingWorkspaceRestore {
+  folder: ArchivedFolderView
+  member: ChatSessionListItem
+  remainingCount: number
+}
 
 function basename(path: string): string {
   const normalized = path.replaceAll('\\', '/').replace(/\/$/, '')
@@ -113,17 +124,20 @@ export default function ArchivePage(): ReactElement {
     selectSession,
     unarchiveSession,
     unarchiveWorkspace,
+    unarchiveWorkspaceOnlyFromArchivedFolder,
   } = useChatSessionList()
   const [query, setQuery] = useState('')
   const [expandedFolderIds, setExpandedFolderIds] = useState<Set<string>>(() => new Set())
   const [pendingDelete, setPendingDelete] = useState<Nullable<PendingDelete>>(null)
+  const [pendingRestore, setPendingRestore] = useState<Nullable<PendingWorkspaceRestore>>(null)
 
   const buildFolderView = useMemo(
     () =>
       (group: SidebarFolderGroup, axis: ArchiveAxis): ArchivedFolderView => {
-        // folder 轴列全部成员（整条对话都归档了，成员只是预览）；member 轴只列被单独归档的那几个。
+        // folder 轴列全部成员（整条对话都归档了）；member 轴只列被单独归档的那几个。
+        const allMembers = resolveAllMembers(group)
         const visibleMembers =
-          axis === 'folder' ? resolveAllMembers(group) : group.archivedMembers.map((e) => e.member)
+          axis === 'folder' ? allMembers : group.archivedMembers.map((e) => e.member)
         const memberArchivedAtById = new Map(
           group.archivedMembers.map((entry) => [entry.member.memberSessionId, entry.archivedAt])
         )
@@ -138,6 +152,7 @@ export default function ArchivePage(): ReactElement {
           group,
           axis,
           members,
+          totalMemberCount: allMembers.length,
           projectName: resolveProjectName(group, visibleMembers),
           title: group.folderTitle.trim() || group.title.trim() || t('sidebar.newChat'),
           archivedAt:
@@ -253,10 +268,36 @@ export default function ArchivePage(): ReactElement {
     member: ChatSessionListItem
   ): Promise<void> => {
     try {
-      await unarchiveWorkspace(member.memberSessionId)
+      // folder 轴上这个成员没有自己的归档记录，能表达的只有「整条已归档的对话里我只要这一个回来」；
+      // member 轴才是把成员归档记录单独摘掉。两条路径的语义差别在弹窗里已经跟用户讲过。
+      if (folder.axis === 'folder') {
+        await unarchiveWorkspaceOnlyFromArchivedFolder(member.memberSessionId)
+      } else {
+        await unarchiveWorkspace(member.memberSessionId)
+      }
     } catch (error) {
       showActionError(error, 'archive.restoreErrorTitle', 'archive.restoreErrorFallback')
     }
+  }
+
+  /** folder 轴且还有别的工作区时先确认；其余情况（member 轴、独苗工作区）语义无歧义，直接执行。 */
+  const requestRestoreWorkspace = (
+    folder: ArchivedFolderView,
+    member: ChatSessionListItem
+  ): void => {
+    const remainingCount = folder.totalMemberCount - 1
+    if (folder.axis !== 'folder' || remainingCount <= 0) {
+      void restoreWorkspaceFromFolder(folder, member)
+      return
+    }
+    setPendingRestore({ folder, member, remainingCount })
+  }
+
+  const confirmRestoreWorkspace = async (): Promise<void> => {
+    if (!pendingRestore) return
+    const request = pendingRestore
+    setPendingRestore(null)
+    await restoreWorkspaceFromFolder(request.folder, request.member)
   }
 
   const permanentlyDelete = async (): Promise<void> => {
@@ -366,42 +407,46 @@ export default function ArchivePage(): ReactElement {
                   </span>
                 </span>
                 {/*
-                  folder 轴里成员行是**只读预览**：这条对话整体归档，成员没有各自的归档记录，
-                  「恢复」这一格无从落笔。旧版在这里放过一个恢复按钮，点下去会把整条对话的归档态
-                  降解成 N 条成员归档且不可逆——正是本轮修掉的那件事。要它回来就点整条恢复。
+                  两条轴的工作区行都是可操作实体：单独取消归档 + 单独永久删除 + 各自的归档时间，
+                  与文件夹行一致。folder 轴上「只恢复这一个」会改写整条对话的归档态，代价在
+                  requestRestoreWorkspace 的确认弹窗里讲明白——旧版正是因为没这句提示才把它拿掉了。
                 */}
-                {folder.axis === 'member' && (
-                  <div className={styles.workspacePreviewActions}>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      className={styles.workspaceRestoreButton}
-                      disabled={isPresent(deletingSessionId)}
-                      onClick={() => void restoreWorkspaceFromFolder(folder, entry.member)}
-                    >
-                      {deletingSessionId === entry.member.memberSessionId && (
-                        <SpinnerGapIcon size={14} className={styles.spinIcon} />
-                      )}
-                      {t(
-                        deletingSessionId === entry.member.memberSessionId
-                          ? 'archive.restoring'
-                          : 'archive.restore'
-                      )}
-                    </Button>
-                    <IconButton
-                      label={t('archive.deletePermanently')}
-                      size="icon-sm"
-                      variant="destructiveGhost"
-                      className={styles.deleteButton}
-                      disabled={isPresent(deletingSessionId)}
-                      onClick={() =>
-                        setPendingDelete({ kind: 'workspace', member: entry.member })
-                      }
-                    >
-                      <TrashIcon size={15} />
-                    </IconButton>
-                  </div>
-                )}
+                <div className={styles.workspacePreviewActions}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className={styles.workspaceRestoreButton}
+                    disabled={isPresent(deletingSessionId)}
+                    onClick={() => requestRestoreWorkspace(folder, entry.member)}
+                  >
+                    {deletingSessionId === entry.member.memberSessionId && (
+                      <SpinnerGapIcon size={14} className={styles.spinIcon} />
+                    )}
+                    {t(
+                      deletingSessionId === entry.member.memberSessionId
+                        ? 'archive.restoring'
+                        : 'archive.restore'
+                    )}
+                  </Button>
+                  <IconButton
+                    label={t('archive.deletePermanently')}
+                    size="icon-sm"
+                    variant="destructiveGhost"
+                    className={styles.deleteButton}
+                    disabled={isPresent(deletingSessionId)}
+                    onClick={() =>
+                      setPendingDelete({ kind: 'workspace', folder, member: entry.member })
+                    }
+                  >
+                    <TrashIcon size={15} />
+                  </IconButton>
+                </div>
+                <time
+                  className={styles.workspaceRowDate}
+                  dateTime={new Date(entry.archivedAt).toISOString()}
+                >
+                  {formatArchivedAt(entry.archivedAt)}
+                </time>
               </div>
             ))}
           </div>
@@ -418,6 +463,16 @@ export default function ArchivePage(): ReactElement {
       ? pendingDelete.folder.title
       : pendingDelete.member.workspaceTitle
     : ''
+  // 删掉一条对话的最后一个工作区 = 连整条对话一起没掉（状态层如此，见 deleteFolderMemberFromChatState）。
+  // 不可撤销的操作不许让弹窗说「其他工作区不受影响」这种当场就不成立的话。
+  const pendingDeleteDescription =
+    pendingDelete?.kind === 'workspace'
+      ? t(
+          pendingDelete.folder.totalMemberCount <= 1
+            ? 'archive.deleteLastWorkspaceDialogDescription'
+            : 'archive.deleteWorkspaceDialogDescription'
+        )
+      : t('archive.deleteDialogDescription')
 
   return (
     <main className={styles.root}>
@@ -495,13 +550,7 @@ export default function ArchivePage(): ReactElement {
             <DialogTitle>
               {t('archive.deleteDialogTitle', { title: pendingDeleteTitle })}
             </DialogTitle>
-            <DialogDescription>
-              {t(
-                pendingDelete?.kind === 'workspace'
-                  ? 'archive.deleteWorkspaceDialogDescription'
-                  : 'archive.deleteDialogDescription'
-              )}
-            </DialogDescription>
+            <DialogDescription>{pendingDeleteDescription}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button
@@ -522,6 +571,36 @@ export default function ArchivePage(): ReactElement {
                 <SpinnerGapIcon size={14} className={styles.spinIcon} />
               )}
               {t('archive.deleteConfirmAction')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={!!pendingRestore}
+        onOpenChange={(open) => {
+          if (!open) setPendingRestore(null)
+        }}
+      >
+        <DialogContent className="velar-confirm-dialog">
+          <DialogHeader>
+            <DialogTitle>
+              {t('archive.restoreWorkspaceDialogTitle', {
+                title: pendingRestore?.member.workspaceTitle ?? '',
+              })}
+            </DialogTitle>
+            <DialogDescription>
+              {t('archive.restoreWorkspaceDialogDescription', {
+                count: pendingRestore?.remainingCount ?? 0,
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setPendingRestore(null)}>
+              {t('common.cancel')}
+            </Button>
+            <Button size="sm" onClick={() => void confirmRestoreWorkspace()}>
+              {t('archive.restoreWorkspaceConfirmAction')}
             </Button>
           </DialogFooter>
         </DialogContent>

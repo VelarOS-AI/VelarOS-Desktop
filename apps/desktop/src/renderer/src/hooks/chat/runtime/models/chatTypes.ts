@@ -60,6 +60,10 @@ export type ChatRunStatus =
 export type ChatMessageRunMarkerStatus = Exclude<ChatRunStatus, 'idle' | 'running'>
 export type ChatMessageRunMarkerTurnKind = 'turn' | 'totalTurns'
 export type ChatFolderExecutionBinding = NonNullable<ChatFolderRegistryEntry['executionBinding']>
+/** 一条成员级执行体绑定（工作区 → 外部 agent）。 */
+export type ChatFolderMemberExecutionBinding = NonNullable<
+  ChatFolderRegistryEntry['memberExecutionBindings']
+>[number]
 export type ChatRuntimeContextUsageEstimateSource =
   StreamContextUsageEstimateSource | 'context-view-compaction'
 
@@ -306,8 +310,21 @@ export interface ConversationCheckpoint {
   id: string
   label: string
   createdAt: number
-  /** 捕获时 messages 的长度（还原视图时 = messages.slice(0, messageCount)）。 */
+  /**
+   * **会随运行推进的**回合边界：捕获时 = 该轮用户消息的下标，run 结束时被
+   * `advanceLatestCheckpointToMessageBoundary` 推到该轮末尾。run 级文件 diff 按它定位。
+   *
+   * 回退选点**不能**用它——推进后「该轮开工前的快照」会被误判成属于下一轮，
+   * 回退时按 `<= 目标下标` 过滤就会挑到上一轮的快照，把文件多退一轮。回退请用
+   * `captureMessageCount`。
+   */
   messageCount: number
+  /**
+   * 捕获瞬间 messages 的长度（= 该轮用户消息的绝对下标），**永不推进**。回退选点的唯一依据。
+   *
+   * 旧会话没有这个字段，读取时回落到 `messageCount`（对最新那个检查点会偏一轮，是已知的历史损耗）。
+   */
+  captureMessageCount?: number
   /** 捕获边界时间戳，用于按时间过滤 trace / turnContexts。 */
   cutoffTimestamp: number
   /** 多根工作区文件快照（每个 git 根一个影子提交；空 = 仅对话）。 */
@@ -476,8 +493,19 @@ export interface ChatFolder {
     memberSessionId: string
     archivedAt: number
   }>
-  /** folder 级不可变执行体声明；null = Velar Solo。 */
+  /**
+   * folder 级执行体声明 —— **存量读取源**，新数据不再往这里写（2026-08-07 绑定下沉）。
+   * null = 本 folder 没有这层历史绑定。判据与解析顺序见 `shared/chat/folderExecutionBinding`。
+   */
   executionBinding: Nullable<ChatFolderExecutionBinding>
+  /**
+   * **成员级执行体绑定**：哪个工作区归哪个外部 agent 执行（写入面唯一权威）。
+   *
+   * folder 只是虚拟承载方，绑定是工作区自己的属性——所以同一个 folder 里可以 system /
+   * project / browser / 外部 agent 并列。成员被挪到别的 folder 时这条记录必须**跟着走**
+   * （见 `moveSidebarFolderMember`），否则挪一下就换了执行体。
+   */
+  memberExecutionBindings: ChatFolderMemberExecutionBinding[]
   createdAt: number
   updatedAt: number
   /** 成员会话 id（每个成员一个固定工作区）。 */

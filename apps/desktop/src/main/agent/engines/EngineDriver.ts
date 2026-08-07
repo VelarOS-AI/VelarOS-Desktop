@@ -15,6 +15,7 @@ import { toNullable } from '@velaros-ai/core'
 import { type CliProbeResult, type CliRunner, probeCliConnector, runCliCommand } from '../connectors/cli'
 
 import { createEngineDialectAdapter } from './dialects'
+import { EngineLocalizedAppError } from './engineLocalizedText'
 import type {
   EngineApprovalVerdict,
   EngineDescriptor,
@@ -27,6 +28,12 @@ import type {
   EngineStreamItem,
   EngineTurnRequest,
 } from './types'
+
+/**
+ * 代跑登录命令的硬超时：浏览器那一跳等的是人，不是进程。十分钟没授权完就当放弃，
+ * 免得一个挂着的子进程一直占着。
+ */
+const EngineLoginTimeoutMs = 600_000
 
 /**
  * 把声明的 setup 步骤投影成引导信封：按当前平台过滤命令，去掉平台标注。
@@ -99,6 +106,37 @@ export class EngineDriver {
       error: toNullable(probe.error),
       guidance: resolveGuidance(this.descriptor, probe),
     }
+  }
+
+  /**
+   * 代跑一次 CLI 自己的登录命令（`connector.probe.loginArgs`），完事再探一次。
+   *
+   * 判决（2026-08-07）：顶栏「未登录」原来点开是一张说明卡——一屏字告诉用户去终端敲 `claude`。
+   * 两家 CLI 都有一次性登录子命令，跑起来自己开浏览器走 OAuth，授权完成即退出。既然如此，
+   * 界面就该**直接把它跑起来**，回来的是就绪与否，不是一段读物。
+   *
+   * 边界照旧：命令与旗标来自**声明**（descriptor），这里不拼字符串；凭据全程在 CLI 手里，
+   * 本方法既不读 stdout 里的任何 token，也不落任何凭据文件——返回值只有一份探针报告。
+   * 没声明 `loginArgs` 的引擎抛 UNAVAILABLE，由调用方回落到引导文案。
+   */
+  public async login(signal?: AbortSignal): Promise<EngineProbeReport> {
+    const connector = this.descriptor.connector
+    const loginArgs = connector.probe?.loginArgs
+    if (!loginArgs?.length)
+      throw new EngineLocalizedAppError('UNAVAILABLE', {
+        'zh-CN': `${this.descriptor.name} 没有可由界面代跑的登录命令，请按引导在终端完成登录。`,
+        'en-US': `${this.descriptor.name} has no login command VelarOS can run for you; follow the guidance in a terminal.`,
+      })
+
+    await this.runner({
+      connectorId: connector.id,
+      executable: connector.executable,
+      args: loginArgs,
+      // 浏览器那一跳是人在操作：超时按「人去点授权」的节奏给，不按命令行的 60s。
+      timeoutMs: EngineLoginTimeoutMs,
+      signal,
+    })
+    return this.probe()
   }
 
   /** 起一轮。返回归一化流；WAL 与互斥由 EngineSessionService 负责，driver 只管跑。 */

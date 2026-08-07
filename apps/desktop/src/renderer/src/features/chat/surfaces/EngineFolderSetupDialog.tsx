@@ -1,5 +1,5 @@
 import { type ReactElement, useEffect, useState } from 'react'
-import { CheckCircleIcon, FolderOpenIcon, RobotIcon } from '@phosphor-icons/react'
+import { CheckCircleIcon, FolderOpenIcon } from '@phosphor-icons/react'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
@@ -14,6 +14,7 @@ import {
 
 import type { AgentEngineId } from '@velaros/ipc'
 
+import { AgentEngineBrandIcon } from '@components/brand'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
@@ -25,9 +26,13 @@ interface EngineFolderSetupDialogProps {
   onConfirm(engineId: AgentEngineId, workspaceRoot: string): Promise<void>
 }
 
+/**
+ * 选择弹窗里的两格。名字是**界面显示名**（与 descriptor 的 `name`、顶栏就绪 chip 一致）：
+ * 底下跑的仍是 codex / claude 两个 CLI，安装引导那几张卡照旧说它们的真名。
+ */
 const EngineChoices: ReadonlyArray<{ id: AgentEngineId; name: string }> = [
-  { id: 'codex', name: 'Codex' },
-  { id: 'claude-code', name: 'Claude Code' },
+  { id: 'codex', name: 'ChatGPT' },
+  { id: 'claude-code', name: 'Claude' },
 ]
 
 export function EngineFolderSetupDialog({
@@ -98,7 +103,7 @@ export function EngineFolderSetupDialog({
                     setErrorMessage('')
                   }}
                 >
-                  <RobotIcon size={20} weight="duotone" aria-hidden="true" />
+                  <AgentEngineBrandIcon engineId={engine.id} size={20} />
                   <span>{engine.name}</span>
                   {selected && (
                     <CheckCircleIcon

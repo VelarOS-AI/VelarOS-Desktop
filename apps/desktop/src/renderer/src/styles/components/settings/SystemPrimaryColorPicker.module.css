@@ -11,11 +11,15 @@
   padding-inline: 8px 7px;
 }
 
+/*
+ * 与同一张卡里的 Select 同族：填充、无描边、**无投影**。
+ * 此前多一层 `0 8px 18px` 的主色投影，于是整页只有这一个控件浮起来，破坏了行与行的对齐感。
+ */
 .trigger:global(.velar-button-variant-outline) {
   color: var(--foreground);
   background: var(--control-themed-bg);
   border-color: transparent;
-  box-shadow: 0 8px 18px rgba(var(--primary-rgb), 0.08);
+  box-shadow: none;
 }
 
 .trigger:global(.velar-button):hover {

@@ -30,6 +30,19 @@ import { setPendingHtmlArtifactProtocolEnabled } from '../models/chatStreamingPe
 import type { PendingStreamSessionState } from '../models/chatStreamingStore'
 import type { ChatSession } from '../models/chatTypes'
 
+/**
+ * 会让这条流走到头的 state payload。`done` 不在内：它走 `finalizePendingStop`，那条路自己封口。
+ * `awaiting-*` 在内——run 会以新的一条流续上，旧流留下的未闭合制品必须就地定格。
+ */
+function isTerminalStreamStatePayload(payload: StreamStatePayload): boolean {
+  return (
+    payload.kind === 'error' ||
+    payload.kind === 'aborted' ||
+    payload.kind === 'awaiting-confirmation' ||
+    payload.kind === 'awaiting-input'
+  )
+}
+
 export interface ChatStreamEventApplicatorContext {
   clearPendingStreamState: (sessionId: string) => void
   finalizePendingStop: (sessionId: string) => void
@@ -40,6 +53,12 @@ export interface ChatStreamEventApplicatorContext {
   locale: AppLocale
   markSessionStreaming: (sessionId: string, streaming: boolean) => void
   onPromptFeaturesEnabled?: (features: ChatPromptFeatureId[], sessionId: string) => void
+  /**
+   * 给仍在流式态的 html-artifact 协议块封口。**每条终止路径都要调**：error / aborted /
+   * awaiting-* 都不经 `finalizePendingStop`，漏封则制品块永久卡「正在生成 HTML…」，
+   * 且紧随其后的 `clearPendingStreamState` 会丢掉协议状态，之后再没有任何人能封上它。
+   */
+  sealHtmlArtifactProtocol: (sessionId: string) => void
   setPendingClientRequest: (sessionId: string, request: null) => void
   updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
 }
@@ -214,6 +233,12 @@ export class ChatStreamEventApplicator {
       this.context.flushPendingTextDelta(sessionId)
     }
 
+    // 终态 payload（aborted / error / awaiting-*）不经 finalizePendingStop：先封制品协议再写终态,
+    // 否则 clearPendingStreamState 丢掉协议状态后，制品块永远停在「正在生成」。
+    if (isTerminalStreamStatePayload(payload)) {
+      this.context.sealHtmlArtifactProtocol(sessionId)
+    }
+
     let shouldStop = false
     this.context.updateSession(sessionId, (session) => {
       const result = applyStreamStateToSession(session, payload)
@@ -236,6 +261,9 @@ export class ChatStreamEventApplicator {
     if (flushFirst) {
       this.context.flushPendingTextDelta(sessionId)
     }
+
+    // 断流报错同样是一条终止路径：截断的半成品定格为最终制品，与中止/正常收流同轨。
+    this.context.sealHtmlArtifactProtocol(sessionId)
 
     this.context.updateSession(sessionId, (session) =>
       applyStreamErrorToSession(

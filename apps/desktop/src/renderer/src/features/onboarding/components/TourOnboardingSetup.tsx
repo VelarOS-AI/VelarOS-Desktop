@@ -53,20 +53,16 @@ const InterestOptions = [
   WorkspaceSpaceKind.Browser,
 ] as const satisfies readonly WorkspaceSpaceKindValue[]
 
+/*
+ * 技能与 VelarOS Control 两项已摘（§13）：技能面板并入 mod 规范后被删，这两项在引导里
+ * 一步都挑不出来了——留着就是两个勾了没反应的复选框。
+ * 闭集 `OnboardingOptionalFeature` 与落盘校验集**刻意不动**：存量用户的档案里可能已经写着
+ * 这两个值，从校验集里删掉会让老档案整条判非法。选不出来即可，不必追溯清洗。
+ */
 const OptionalFeatureOptions = [
   { value: 'scheduled-tasks', labelKey: 'tour.profileFeatureScheduledTasks' },
   { value: 'memory', labelKey: 'tour.profileFeatureMemory' },
-  { value: 'skills', labelKey: 'tour.profileFeatureSkills' },
-  { value: 'velaros-control', labelKey: 'tour.profileFeatureVelarOSControl' },
   { value: 'office', labelKey: 'tour.profileFeatureOffice' },
-] as const satisfies ReadonlyArray<{
-  value: OnboardingOptionalFeature
-  labelKey: MessageKey
-}>
-
-const VisualPresentationOptions = [
-  { value: 'widget', labelKey: 'tour.profileFeatureWidget' },
-  { value: 'html-artifact', labelKey: 'tour.profileFeatureHtmlArtifact' },
 ] as const satisfies ReadonlyArray<{
   value: OnboardingOptionalFeature
   labelKey: MessageKey
@@ -257,26 +253,8 @@ export function TourOnboardingProfile({
             )
           })}
         </div>
-        <div className={styles.preferenceLabel}>{t('tour.profileVisualModeLabel')}</div>
-        <div className={styles.preferenceHint}>{t('tour.profileVisualModeHint')}</div>
-        <div className={styles.preferenceOptions}>
-          {VisualPresentationOptions.map((option) => {
-            const selected = featureInterests.includes(option.value)
-            return (
-              <button
-                key={option.value}
-                type="button"
-                className={styles.preferenceOption}
-                data-tour-voice-option={t(option.labelKey)}
-                data-selected={selected}
-                aria-pressed={selected}
-                onClick={() => toggleFeatureInterest(option.value)}
-              >
-                {t(option.labelKey)}
-              </button>
-            )
-          })}
-        </div>
+        {/* 「视觉呈现」那一组（Widget / HTML 制品）已删：这两项 2026-08-07 起是常开能力，
+            由技能自动触发，不再是用户开关——留着勾选框等于给一个勾了不生效的选项。 */}
       </div>
 
       <button

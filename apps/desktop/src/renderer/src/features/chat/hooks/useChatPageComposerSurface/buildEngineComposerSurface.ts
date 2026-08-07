@@ -27,9 +27,15 @@
  *     {@link resolveControlValue}）。取值域里必须有它，而且用户一格都没碰时生效的就是它——
  *     否则「未选」只能借某个显式值表达，于是每一轮都把用户 `config.toml` 里的配置顶掉。
  *     **推论（第七轮 ①）**：取值域由引擎运行时上报的两格（模型 / 推理档）在类型上只收
- *     `engine-default` 初始态，因此 omit 一定有一档能显示；两个渲染器里那两条
- *     「omit 时退到一个真值」的兜底（`?? reference.value` / `?? reasoningEfforts[0].value`）
- *     已删除，别再加回来——它们正是「界面勾着一个值、本轮整格不发」。
+ *     `engine-default` 初始态，因此 omit 一定有一档能显示；模型格里那条
+ *     「omit 时退到一个真值」的兜底（`?? reference.value`）已删除，别再加回来——它正是
+ *     「界面勾着一个值、本轮整格不发」。
+ *     **例外：推理档轴（2026-08-07 产品裁决）**。滑杆上不再有「跟随」那一格——用户看到的每一格
+ *     都是真档位，未选时当场钉到一个具体档（见 {@link resolveDefaultReasoningTier}）**并发出去**。
+ *     不变量仍然是「显示的 = 真跑的」：这里换掉的是「未选」的语义（从「引擎读自己的配置」变成
+ *     「钉到模型自报的缺省档」），不是让显示与发送分家。代价照实说：codex 侧
+ *     `~/.codex/config.toml` 的 `model_reasoning_effort` 从此每轮被显式档顶掉——那正是第四轮 ②
+ *     记的那条，现在是有意为之，且滑杆上看得见跑的是哪档。
  *  5. **「还没问到」不许渲染成「问不到」**（第四轮 ⑥，见 {@link buildPendingModelRunSummary}）。
  *     两跳 IPC 的中间态是 `catalog.status === 'loading'`，与 `available: false` 是两个取值；
  *     状态分派走穷尽 switch，把「加载态被画成失败态」变成编译期不可能。
@@ -289,6 +295,12 @@ export interface EngineComposerSurface {
  * 与推理档/语气档共用 {@link resolveControlValue}：这是「未选」在整个文件里唯一被翻译的地方，
  * 模型轴此前绕过了它（第五轮 ⑥）。声明里没有模型格、或目录还没到 / 问不到时两格都缺席，
  * 模型与推理档整格不渲染（既有判决，不回落本地型号表）。
+ *
+ * **2026-08-07 产品裁决：模型清单里也没有「跟随」那一格**（与推理档滑杆同一批）。用户没挑时
+ * 这里当场钉成**目录自报的缺省型号**（`isDefault`，codex 的 `model/list` 真给这一格）、再退第一条，
+ * 并把它发出去——清单上勾着的那一条就是本轮真跑的那一条。代价与推理档同款：引擎自己配置文件里
+ * 的 `model` 从此每轮被顶掉，换来的是「显示的 = 真跑的」不需要靠一个抽象档位表达。
+ * 目录为空（还没问到 / 问不到）仍然是 `omit` + 整格不渲染，那条 fail-closed 规则没变。
  */
 function resolveModelSelection(
   models: readonly AgentEngineModelOption[],
@@ -296,16 +308,21 @@ function resolveModelSelection(
   control: LooseOptional<Extract<AgentEngineComposerControlDeclaration, { kind: 'model-catalog' }>>
 ): EngineComposerModelSelection {
   if (!control || isEmpty(models)) return { resolved: OmitControlValue, reference: undefined }
-  const resolved = resolveControlValue(
+  const draftResolved = resolveControlValue(
     draftValue,
     models.map((model) => model.value),
     control.initial
   )
   const explicit =
-    resolved.kind === 'send' ? models.find((model) => model.value === resolved.value) : undefined
+    draftResolved.kind === 'send'
+      ? models.find((model) => model.value === draftResolved.value)
+      : undefined
+  const reference = explicit ?? models.find((model) => model.isDefault) ?? models[0]
   return {
-    resolved,
-    reference: explicit ?? models.find((model) => model.isDefault) ?? models[0],
+    // `reference` 在目录非空时恒有值（上面 isEmpty 已挡）；`?? draftResolved` 只是不让类型上的
+    // 可选退化成崩，真走到那一步等于目录空，语义仍是「本轮不发」。
+    resolved: reference ? { kind: 'send', value: reference.value } : draftResolved,
+    reference,
   }
 }
 
@@ -396,6 +413,31 @@ function resolveControlValue(
   return fallback
 }
 
+/** 没有模型缺省档可问时的中性落点（两家方言的档位词表都有这一档）。 */
+const NeutralReasoningTierValue = 'medium'
+
+/**
+ * 「一格都没碰」时推理档钉在哪一档。**这一格只在推理档轴上有，别的轴仍然是 omit。**
+ *
+ * 顺序固定，三条都只在取值域内取值（引擎自报的档位字符串是唯一权威，不硬塞它不认的值）：
+ *  1. **模型自报的缺省档**（codex 的 `model/list` 真给这一格）——「这个型号通常跑哪档」是
+ *     引擎自己说的话，钉它最不容易与用户预期冲突；
+ *  2. 域里有 `medium` 就取它——两家方言的档位词表都有这一档，没有缺省档可问时（claude 的
+ *     `ModelInfo` 没有这一格，方言如实写 `null`）它是中性落点；
+ *  3. 都不成立才取第一档。**这是最后一步，不是第一步**——直接取 `efforts[0]` 曾让 claude 每轮
+ *     跑在最低档（第四轮 ②③ 的实锤），所以它排在模型缺省与 medium 后面。
+ *
+ * 取值域为空时这个函数不该被调用（调用点都先判过 `isEmpty(efforts)`）；真被调到也返回一个
+ * 字符串而不是崩，失败方向照旧是降级。
+ */
+function resolveDefaultReasoningTier(active: LooseOptional<AgentEngineModelOption>): string {
+  const domain = (active?.reasoningEfforts ?? []).map((effort) => effort.value)
+  const modelDefault = active?.defaultReasoningEffort
+  if (isPresent(modelDefault) && domain.includes(modelDefault)) return modelDefault
+  if (domain.includes(NeutralReasoningTierValue)) return NeutralReasoningTierValue
+  return domain[0] ?? NeutralReasoningTierValue
+}
+
 /**
  * 草稿选择 + 引擎目录 → 本轮生效选择。**纯函数，渲染与发送的唯一权威源。**
  *
@@ -440,7 +482,12 @@ export function resolveEngineComposerSelection(
           efforts.map((effort) => effort.value),
           control.initial
         )
-        if (resolved.kind === 'send') accessor.write(overrides, resolved.value)
+        // 推理档轴**没有「跟随」那一格**（产品裁决，见文件头 ④ 的例外）：omit 在这里当场钉成
+        // 一个具体档并发出去，于是滑杆上高亮的那格就是引擎本轮真收到的那格。
+        accessor.write(
+          overrides,
+          resolved.kind === 'send' ? resolved.value : resolveDefaultReasoningTier(activeModel)
+        )
         break
       }
       case 'choice': {
@@ -465,7 +512,7 @@ export function resolveEngineComposerSelection(
 
 /** 审批档取值域就是沙箱轴两档；任何别的字符串一律不带（安全轴不接受来路不明的值）。 */
 function toApprovalProfile(value: string): AgentEngineTurnOverrides['approvalProfile'] {
-  return value === 'default' || value === 'unattended' ? value : undefined
+  return value === 'default' || value === 'full-access' ? value : undefined
 }
 
 /**
@@ -516,30 +563,24 @@ function engineDefaultOption(
 }
 
 /**
- * 模型选择器。取值域 = 引擎目录 + **一格「跟随引擎设置」**（第五轮 ⑥）。
+ * 模型选择器。取值域 = **引擎目录本身**，一条合成条目都没有（2026-08-07 产品裁决）。
  *
- * 那一格不需要组件库改动：`providers[].models` 本来就是宿主给的数据，合成条目与真型号同形，
- * 选中它时 `getSelectedModelLabel` 照样能在清单里找到它的显示名，摘要按钮因此显示
- * 「Codex / 跟随 Codex 设置」——「显示的 = 真跑的」这条不变量在两种取值上都成立：
- * 显示型号 ⇒ 本轮发那个型号；显示「跟随引擎设置」⇒ 本轮整格不发，引擎读自己的配置。
+ * 上一版在清单顶上合成过一格「跟随引擎设置」（第五轮 ⑥），用来表达「本轮整格不发 model」。
+ * 现在「未选」在解析层就被钉成目录自报的缺省型号（见 {@link resolveModelSelection}），清单里
+ * 因此不需要、也不许再有那一格：清单上勾着的永远是一条**真型号**，而它就是本轮发出去的那条。
  *
- * **不收「参考模型」**（第七轮 ①）：上一版拿它当 omit 时的显示值兜底，那正是本轮删掉的谎。
- * 参考模型只决定别的格子的取值域，与这一格显示什么无关，因此连参数都不传——想加回来先看
- * 下面那段判决注释。
+ * **不收「参考模型」**（第七轮 ①）：上一版拿它当 omit 时的显示值兜底，那正是当时删掉的谎。
+ * 现在解析层已经把 `reference` 与 `resolved` 收敛成同一条，这里照旧只读 `resolved`——
+ * 「显示什么」只有一个来源。
  */
 function buildModelSelector(
   input: EngineComposerRenderInput,
   control: Extract<AgentEngineComposerControlDeclaration, { kind: 'model-catalog' }>,
   models: readonly AgentEngineModelOption[]
 ): ChatComposerModelSelectorControl {
-  const engineDefault = runtimeDomainDefaultOption(input, control.initial)
   const selected = input.selection.model.resolved
-  // 覆盖项缺席 ⇔ 显示「跟随引擎设置」，与推理档滑杆同一条全函数映射。**这是一条全函数**：
-  // 上一版在这里写过 `?? reference.value`——`reference` 是「逐模型取值域的参考模型」，它按定义
-  // 从不被发出去（见 EngineComposerModelSelection.reference），拿它当显示值就是
-  // 「菜单里勾着一条真型号、本轮却整格不发 model」。那条兜底现在既无必要（初始态在类型上恒是
-  // `engine-default`，omit 一定有一档能显示）也不许再加回来。
-  const value = selected.kind === 'send' ? selected.value : engineDefault.value
+  // 目录非空时 `resolved` 恒是 send（解析层钉好了）；真拿到 omit 等于目录空，这一格本来就不渲染。
+  const value = selected.kind === 'send' ? selected.value : ''
   return {
     label: resolveEngineText(input.locale, control.label),
     // 段头旁的说明气泡：声明里那句「由引擎自己上报的可选模型」此前全链零消费，用户无从判断这份
@@ -554,18 +595,11 @@ function buildModelSelector(
         value: input.ready.capabilities.engineId,
         label: input.ready.capabilities.engineName,
         defaultModel: value,
-        models: [
-          {
-            value: engineDefault.value,
-            label: engineDefault.label,
-            description: engineDefault.description,
-          },
-          ...models.map((model) => ({
-            value: model.value,
-            label: model.label,
-            description: toOptional(model.description),
-          })),
-        ],
+        models: models.map((model) => ({
+          value: model.value,
+          label: model.label,
+          description: toOptional(model.description),
+        })),
       },
     ],
     disabled: input.disabled,
@@ -581,41 +615,28 @@ function buildReasoningControl(
   // 所选模型没有推理档轴 = 这一格整格不渲染。塞一份通用档位只会让界面显示「已选 high」
   // 而引擎那边把它忽略掉。
   if (isEmpty(active.reasoningEfforts)) return undefined
-  const engineDefault = runtimeDomainDefaultOption(input, control.initial)
-  // 覆盖项缺席 ⇔ 本轮不发推理档 ⇔ 显示「跟随引擎设置」。这是一个**全函数映射**，所以显示值仍然
-  // 只有一个权威源（共享的选择解析），不是第二份真相。上一版在覆盖项缺席时整格 return undefined，
-  // 于是「没有逐模型缺省档」的引擎（claude）连滑杆都看不到。
-  //
-  // 与模型格同批删掉的还有 `?? active.reasoningEfforts[0].value`（第七轮 ①）：那是同一条病的同构
-  // 残留——滑杆高亮最低档、本轮却一个 `effort` 都不发。初始态在类型上恒是 `engine-default`，
-  // omit 一定有一档能显示，兜底没有存在的余地。
-  const value = input.selection.overrides.reasoningEffort ?? engineDefault.value
+  // 滑杆上**只有真档位**：「跟随引擎设置」那一格已按产品裁决删掉（文件头 ④ 的例外），未选时
+  // 由共享的选择解析钉成一个具体档。`??` 那一步在这条路径上到不了（发送侧写的是同一个函数的
+  // 结果），留着是因为覆盖项类型上仍是可选，且失败方向必须是「显示一个真档」而不是空滑杆。
+  const value = input.selection.overrides.reasoningEffort ?? resolveDefaultReasoningTier(active)
   return {
     label: resolveEngineText(input.locale, control.label),
     hint: resolveEngineText(input.locale, control.hint),
     // 生效值来自共享的选择解析（已按本模型取值域钳制），因此滑杆高亮的档就是本轮真发的档。
     value,
-    options: [
-      {
-        value: engineDefault.value,
-        label: engineDefault.label,
-        // 模型自报的 `defaultReasoningEffort` 只剩这一个用途：**展示提示**。
-        // 它绝不再成为发出去的值（那是第四轮 ② 的缺陷本体），但告诉用户「不选的话这个模型
-        // 通常跑哪档」是真话，也让「跟随引擎设置」不至于像一个信息量为零的空档。
-        description: isPresent(active.defaultReasoningEffort)
-          ? `${engineDefault.description}${translateMessage(
+    options: active.reasoningEfforts.map((effort) => ({
+      value: effort.value,
+      label: effort.label,
+      // 模型自报的 `defaultReasoningEffort` 只剩这一个用途：**展示提示**——挂在它指的那一档上，
+      // 告诉用户「这个型号通常跑这档」。它不再是一个独立选项，也不再是「不发」的同义词。
+      description:
+        effort.value === active.defaultReasoningEffort
+          ? `${effort.description ?? ''}${translateMessage(
               input.locale,
-              'chat.engineReasoningModelDefaultHint',
-              { tier: active.defaultReasoningEffort }
+              'chat.engineReasoningModelDefaultHint'
             )}`
-          : engineDefault.description,
-      },
-      ...active.reasoningEfforts.map((effort) => ({
-        value: effort.value,
-        label: effort.label,
-        description: toOptional(effort.description),
-      })),
-    ],
+          : toOptional(effort.description),
+    })),
     disabled: input.disabled,
     onChange: (next) => input.onOverrideChange('reasoningEffort', next),
   }
@@ -661,6 +682,9 @@ function buildChoiceControl(
         description: option.description
           ? resolveEngineText(input.locale, option.description)
           : undefined,
+        // 危险档画成红字。哪一档危险由**声明**说了算（见 `AgentEngineComposerControlOption.tone`），
+        // 这里只透传——渲染层不认识 `full-access` 这个字符串。
+        tone: option.tone,
       })),
     ],
     onChange: (next) => {
@@ -877,30 +901,16 @@ function buildPendingModelRunSummary(
 /**
  * 摘要按钮文案：目录已经到了那一档 —— **两格由这里一次算完**（第六轮 ③）。
  *
- * ## 病灶
+ * ## 病灶（史料）
  * 第五轮 ⑥ 给模型轴补上「跟随引擎设置」之后，两个轴的初始态都是它，而 codex 两处声明的文案
- * 逐字相同。组件库两格各自回落：模型格拼成 `Codex / 跟随 Codex 设置`、运行档格再画一遍
- * 「跟随 Codex 设置」——真机截图里同一句话紧挨着出现两次。
+ * 逐字相同：模型格拼成 `Codex / 跟随 Codex 设置`、运行档格再画一遍「跟随 Codex 设置」——
+ * 同一句话紧挨着出现两次。当时的修法是「主标签只在模型轴被显式选过时才带型号」。
  *
- * ## 判决
- * **主标签只在模型轴被显式选过时才带型号**；没选就只有执行体名。于是「跟随……」这句话在整颗
- * 按钮上只出现一次，落在它真正该待的那一格（运行档轴）。四种组合各自可读：
- *
- * | 模型轴 | 推理档轴 | 按钮 |
- * | --- | --- | --- |
- * | 跟随 | 跟随 | `Codex` + 「跟随 Codex 设置」 |
- * | 显式 | 跟随 | `Codex / gpt-5.5` + 「跟随 Codex 设置」 |
- * | 跟随 | 显式 | `Codex` + 「high」 |
- * | 显式 | 显式 | `Codex / gpt-5.5` + 「high」 |
- *
- * ## 取舍（说清楚，别当它不存在）
- * 「模型轴处于跟随态」在按钮上是靠**执行体名后面没有型号**表达的，不是一句话。这不是把一个轴
- * 藏起来——两种状态在按钮上可分辨，菜单里两段（模型 / 推理力度）各自把选中项写得清清楚楚，
- * 悬停 title 仍是两格拼起来的完整句。**否决**过的另外两条路：
- *  - 给两个轴各写一句不同的「跟随」文案（`跟随 Codex 的模型设置` / `跟随 Codex 的推理档设置`）
- *    ——更长、把刚修好的截断问题重新拉近，而且概念上仍然说了两遍「跟随 Codex」；
- *  - 在副标题里把两个轴拼成一串（`跟随 Codex 设置 · high`）——顺序即语义，读者无从知道哪半句
- *    对应哪个轴。
+ * ## 现在（2026-08-07 起）
+ * 两个轴都**没有「跟随」那一档**了：模型轴钉目录缺省型号、推理档轴钉模型缺省档，两格恒是真值。
+ * 于是按钮恒定读作 `ChatGPT / gpt-5.6-sol` + `medium`——重复那句话的前提本身消失了。
+ * 上面那段「模型轴处于跟随态靠没有型号表达」的取舍因此作废，但保留在这里当判据来源：
+ * 若将来把「跟随」加回任何一个轴，这颗按钮会立刻退回同一个坑。
  */
 function buildSelectedModelRunSummary(
   input: EngineComposerRenderInput,
@@ -916,14 +926,11 @@ function buildSelectedModelRunSummary(
   const selected = input.selection.model.resolved
   const modelLabel =
     selected.kind === 'send' ? labelOf(selected.value) ?? selected.value : undefined
-  // 运行档那一格说的是「本轮跑哪个推理档」。推理档轴不存在（所选模型没有档位）时，它退回去说
-  // 模型轴的跟随态——因为那时主标签的「只有执行体名」是按钮上唯一还没被解释的事。两个轴都显式
-  // 且没有推理档轴时无话可说，整格缺席（组件库据此不渲染）。
+  // 运行档那一格说的是「本轮跑哪个推理档」。推理档轴不存在（所选模型没有档位）时它无话可说，
+  // 整格缺席（组件库据此不渲染）——原先那条「退回去说模型轴的跟随态」已随「跟随」档一起删除。
   const runLabel = reasoning
     ? reasoning.options.find((option) => option.value === reasoning.value)?.label
-    : selected.kind === 'omit'
-      ? labelOf(AGENT_ENGINE_DEFAULT_CONTROL_VALUE)
-      : undefined
+    : undefined
   return {
     primaryLabel: modelLabel ? `${engineName} / ${modelLabel}` : engineName,
     secondaryLabel: toOptional(runLabel),

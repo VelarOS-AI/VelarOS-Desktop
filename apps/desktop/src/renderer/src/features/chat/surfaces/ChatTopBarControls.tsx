@@ -5,7 +5,7 @@ import { isVelarToolFreeSpace } from '@shared/capabilities/DesktopToolSpacePolic
 
 import { ChatSpaceSwitcher } from './ChatSpaceSwitcher'
 import type { ChatSpaceSwitcherSessionContext } from './chatSpaceSwitcherModel'
-import { WorkspaceDirectiveNotebook } from './WorkspaceDirectiveNotebook'
+import { ChatTopBarOverflowMenu } from './ChatTopBarOverflowMenu'
 
 import styles from '@/styles/features/chat/ChatTopBarControls.module.css'
 
@@ -29,6 +29,9 @@ interface ChatTopBarControlsProps {
   onSelectSystemWorkspaceContext: () => boolean
   onSelectWorkspaceContext?: (contextId: string) => void
   onAddWorkspace?: (space: WorkspaceSpaceKind) => void | Promise<void>
+  /** 调试面板当前开着没（只有 `actions` 区用得上）。 */
+  debugOpen?: boolean
+  onToggleDebugPane?: (open: boolean) => void
 }
 
 export function ChatTopBarControls({
@@ -44,12 +47,22 @@ export function ChatTopBarControls({
   onSelectSystemWorkspaceContext,
   onSelectWorkspaceContext,
   onAddWorkspace,
+  debugOpen = false,
+  onToggleDebugPane,
 }: ChatTopBarControlsProps): Nullable<ReactElement> {
   if (!enabled) return null
 
   if (region === 'actions') {
-    if (!showWorkspaceSwitcher || isVelarToolFreeSpace(currentSession.space)) return null
-    return <WorkspaceDirectiveNotebook sessionId={currentSession.id} />
+    // `showWorkspaceSwitcher` 在这一区读作「会话已经开始」：没开始的会话既没有指令也没有记忆。
+    return (
+      <ChatTopBarOverflowMenu
+        sessionId={currentSession.id}
+        sessionStarted={showWorkspaceSwitcher}
+        directivesSupported={!isVelarToolFreeSpace(currentSession.space)}
+        debugOpen={debugOpen}
+        onToggleDebugPane={onToggleDebugPane}
+      />
+    )
   }
 
   if (!showWorkspaceSwitcher) return null

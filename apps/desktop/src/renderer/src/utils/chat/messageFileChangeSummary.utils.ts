@@ -1,6 +1,6 @@
 import { isRecord } from '@utils'
 import type { ToolCallBlock } from '@velaros-ai/agent/protocol'
-import { isEmpty, isFalse, isUndefined, toNullable } from '@velaros-ai/core'
+import { isEmpty, isFalse, isPresent, isTrue, isUndefined, toNullable } from '@velaros-ai/core'
 import { buildFileDiffSummary, type FileDiffSummary } from '@velaros-ai/ui/conversation'
 
 import type { DesktopProjectFileChangePreviewResult } from '@velaros/ipc'
@@ -118,6 +118,55 @@ export function extractMessageFileChangeDescriptors(
     }
   }
   return [...descriptors.values()]
+}
+
+/**
+ * 一条消息里工具改动过的文件路径。
+ *
+ * 与 `extractMessageFileChangeDescriptors` 是两件事，别合并：那个要的是**可单独撤销的事务 id**
+ * （逐文件回退按钮用），依赖 `newRevisions/oldRevisions` 这类富返回；这里只要**改过哪些路径**，
+ * 只读当前 `project:*` 工具真实产出的 `changedFiles`。回溯预览与回溯说明用后者——它必须在
+ * 富返回缺席时仍然可靠，否则弹窗会告诉用户「没有文件改动」而实际改了一堆。
+ */
+export function extractMessageChangedFilePaths(message: Pick<ChatMessage, 'blocks'>): string[] {
+  const paths = new Set<string>()
+
+  for (const block of message.blocks) {
+    if (block.type !== 'tool-call' || !isRecord(block.result)) continue
+
+    const changedFiles = block.result.changedFiles
+    if (Array.isArray(changedFiles))
+      for (const path of changedFiles) if (typeof path === 'string' && path.trim()) paths.add(path)
+
+    const transactions = block.result.transactions
+    if (Array.isArray(transactions))
+      for (const entry of transactions) {
+        if (!isRecord(entry) || !Array.isArray(entry.changedFiles)) continue
+        for (const path of entry.changedFiles)
+          if (typeof path === 'string' && path.trim()) paths.add(path)
+      }
+  }
+
+  return [...paths]
+}
+
+/**
+ * 一条消息里**已完成**的工具调用名（按出现序，不去重——回溯说明要报次数）。
+ *
+ * 只数已完成的：中止运行会留下 isRunning 且无结果的 block，把它算成「执行过」会让回溯说明
+ * 向模型陈述一次根本没跑到底的调用。判据与 `serializeMessages` 的回放过滤保持同一条口径。
+ */
+export function extractMessageToolCallNames(message: Pick<ChatMessage, 'blocks'>): string[] {
+  const names: string[] = []
+
+  for (const block of message.blocks) {
+    if (block.type !== 'tool-call' || isTrue(block.isRunning)) continue
+    if (!isPresent(block.result) && !block.serializedResult && !block.error) continue
+    const name = block.toolName?.trim()
+    if (name) names.push(name)
+  }
+
+  return names
 }
 
 export interface MessageFileChangeSummaryEntry {
