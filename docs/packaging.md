@@ -33,7 +33,7 @@ macOS 已接入 Developer ID 签名与 Apple notarization；Windows 暂无代码
 - 正式包强制关闭并隐藏“调试能力”设置，所有业务 `BrowserWindow` 禁用 DevTools，同时移除远程调试和 Node inspect 命令行入口。
 - Electron Fuses 关闭 `RunAsNode`、`NODE_OPTIONS` 和 Node CLI inspect，开启 ASAR 完整性校验并只允许从 `app.asar` 加载应用代码。
 - `app.asar.unpacked` 只允许原生二进制和数据；JS loader 留在受完整性保护的 ASAR 内。签名后还会校验 Developer ID、hardened runtime、公证票据与 Fuse 状态。
-- 资源插件与 Desktop 主程序分离，不进入安装包。Chromium locale 只保留中英文，压缩等级使用 `normal`，避免 `maximum` 带来的高耗时低收益。
+- 资源插件与 Desktop 主程序分离，不进入安装包（**CloakBrowser 除外，见下方「CloakBrowser 内置」**）。Chromium locale 只保留中英文，压缩等级使用 `normal`，避免 `maximum` 带来的高耗时低收益。
 
 这些措施会显著提高篡改和直接阅读成本，但客户端代码无法做到绝对不可逆；真正的密钥和发布权限不能放进 Desktop。
 
@@ -127,9 +127,53 @@ bun run release --channel canary --replace-existing
 
 > `@lancedb/lancedb` 和 `gpt-tokenizer` 是被 bundle 的 workspace 包的**传递依赖**，electron-builder 的依赖图扫不到，所以已在根 `package.json` 显式提为直接依赖——否则打包会漏掉、运行时 `Cannot find module`。以后再引入这类「只被 workspace 包用到的 external 原生/运行时依赖」，记得同样提为直接依赖。
 
-## 资源插件打包（全部按需下载）
+## CloakBrowser 内置（唯一进包的运行时）
 
-`codegraph`、`markitdown`、`cloakbrowser`、`computeruse`、`whisper`、`airjelly-injector`、`web-agent-bridge` 全部与 Desktop 主程序分离，不进入应用包。根 `build` 只构建 Desktop；资源插件通过 `plugins:build [ids...]` 单独生成，再通过 `plugins:archive [ids...]` 归档。Whisper 的源码、编译产物和模型仍复用 `out/.whisper-build/` 缓存，但缓存和最终 runtime 都不会进入 Desktop 安装包。
+CloakBrowser **随应用包分发**，不再是「装了才有」的资源插件（用户拍板：直接内置使用）。
+
+**为什么内置**：后台浏览器代理是浏览器工作区的核心能力，而按需下载那条路对它一直是死的——
+`CloakBrowserRuntimeResolver` 从不扫用户安装目录（Desktop 只往自己的 `appResourceRuntime` 注册
+安装根，而这个 resolver 读的是 Platform 侧另一个从未被接线的 `browserResourceRuntime` 单例），
+所以就算用户点了安装，运行时也起不来。内置之后 `process.resourcesPath` 这条候选根直接命中。
+
+**产物落点**：`electron-builder.yml` 的 `extraResources` 把 `out/resources/cloakbrowser` 拷进
+`VelarOS.app/Contents/Resources/cloakbrowser/`，正好对上 resolver 的 `<root>/cloakbrowser/cloakbrowser-<platform>-<arch>` 候选。
+
+- **必须在 asar 外**：resolver 用真实文件路径 `existsSync` + `import()`，asar 内的虚拟路径找不到；
+  `app.asar.unpacked` 也不行——发布门禁禁止任何 JS 出现在 unpacked 目录。因此不需要 `asarUnpack`。
+- **`files:` 里的 `!out/resources/**` 保留**：那条管的是 asar，与 extraResources 不冲突。
+- **代价**：安装包 +361MiB（其中 352MiB 是 `Chromium.app`）。
+
+**构建期怎么拿到产物**：
+
+```bash
+# 常规：现装（需要 bun + npm registry + Chromium 下载源）
+node scripts/build/packageCloakBrowserResources.mjs
+
+# 用本机已有副本（离线可用；本次内置即用此法，源为 v0.1.9 发行归档，版本 0.3.32 与 catalog 一致）
+VELAROS_CLOAKBROWSER_RESOURCE_SOURCE=/absolute/path/to/cloakbrowser-darwin-arm64 \
+  node scripts/build/packageCloakBrowserResources.mjs
+```
+
+> **剪枝是内置的前提**。`releaseSecurity.mjs` 的 afterPack 会扫 `Contents/Resources` 全树，命中
+> `.map` / `.d.ts` / 尾部 `sourceMappingURL` 就整包失败，而 cloakbrowser + playwright-core 的 npm
+> 产物带着 285 个 map/声明文件与 96 处 map 注释（侧载时代从不进包，所以这事没暴露过）。
+> 构建脚本末尾的 `sanitizeRuntimeTree` 会剪掉它们（判据直接复用门禁自己的正则，不另抄一份），
+> 因此**门禁一条都没有放宽**。剪枝**跳过 `Chromium.app`**：改签名 bundle 里任何一个字节都会让
+> 签名失效；实测它内部本来也没有可剪的文件。
+
+**签名**：`Chromium.app` 出厂是 ad-hoc 签名，进 `Contents/Resources` 后由 electron-builder 连带
+重签。`build/entitlements.mac.plist` 已有 Chromium 需要的 `allow-jit` /
+`allow-unsigned-executable-memory` / `disable-library-validation`，无需新增。
+
+**遗留（未做，记账）**：`resourcePluginCatalog.mjs` 仍保留 cloakbrowser 条目——**打包需要它来构建
+产物**，但发布链（`plugins:archive` / publishing 三件套）也会因此继续把这份 361MiB 产物当可下载
+插件上传。要停掉需给 catalog 加「内置件不发布」标记并改三个 publishing 脚本，涉及无法在本机验证的
+发布流水线，故单独成批。
+
+## 资源插件打包（其余全部按需下载）
+
+`codegraph`、`markitdown`、`computeruse`、`whisper`、`airjelly-injector`、`web-agent-bridge` 与 Desktop 主程序分离，不进入应用包。根 `build` 只构建 Desktop；资源插件通过 `plugins:build [ids...]` 单独生成，再通过 `plugins:archive [ids...]` 归档。Whisper 的源码、编译产物和模型仍复用 `out/.whisper-build/` 缓存，但缓存和最终 runtime 都不会进入 Desktop 安装包。
 
 ### 前端库「双份重复」瘦身
 

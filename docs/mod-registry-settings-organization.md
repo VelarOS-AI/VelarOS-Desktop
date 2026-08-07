@@ -758,4 +758,68 @@ export const ModSettingsDomains = [
 > 顺序不能倒——正是本节自己写的「不许先改归类后补安全门」。
 > 批A 其余三项（可见性 optional 位 / browser 进 Mods 页默认开可停无卸载 / 浏览器空间 `runtimeGate` 门控）已落地。
 
+> **批A 收口完成（2026-08-07 当日，用户拍板「直接内置使用」）**：上面那条「延后到 0.2 打包批」的
+> 前提已解除——CloakBrowser 运行时现由 `electron-builder` 的 `extraResources` 真内置进
+> `Contents/Resources/cloakbrowser/`（细节与代价见 [packaging.md](packaging.md) 的「CloakBrowser 内置」）。
+> 顺序按本节要求执行：**先把运行时打进包，再摘插件目录条目**。因此本批同时做了：
+> ① `cloakbrowser` 出 `BundledAppResourcePluginId` 闭集与插件目录（descriptor / 文案 / 安装目录 / 工具可见性全摘）；
+> ② 「装了没」的可用性判定不再由插件安装态回答——运行时随包恒在，可用性挂 `velaros.browser` mod 的
+> 激活态，而那道门**早已在空间层就位**（`DesktopCapabilityScopeDescriptors` 的
+> `runtimeGate: { kind: 'agent-mod', modId: BrowserModId }`），不需要第二道；
+> ③ `fallbackCapability: foreground-webview-browser` 那条兜底链**结构上原样保留**：浏览器默认页面
+> driver 本来就是前台 WebView，CloakBrowser 只是后台代理这一路的加分项，删掉插件 descriptor 只删掉了
+> 一份没有消费方的状态播报，没有动降级路径本身。
+
 > **§14 口径刷新（2026-08-07 当日，用户原话）**：桌面版完全免费使用；「一些特殊的东西**可能未来**会付费下载」（未来项，不承诺）；付费物 = **API（远程 Velar 服务）**，但 **API 暂时不对外开放，对外开放还要好长时间**——对外呈现应是「暂未开放」，不是「申请制付费服务」。官网与继任章程按此口径。
+
+---
+
+## 十五、Ring 0 权限位分档（2026-08-07 追加，用户拍板；§12 批③落地）
+
+**要解决的问题**：分档前所有权限位共用一条判定路径——默认 deny → 弹原生模态 → 用户点同意 → 记住。
+对 `fs:read` 这是对的；对 `process:exec` 就等于把「要不要让一个社区 mod 在你机器上起进程」这种
+供应链问题原样丢给用户，靠一句对话框文案兜底。§12 已判过分界（**会不会执行代码**），本节把那条
+判决落到权限位粒度。
+
+### 15.1 分档表
+
+| 档 | 权限位 | 判定 |
+| --- | --- | --- |
+| **社区可申请** | `fs:read`、`browser:control` | 现状机制不动：默认 deny + 用户当场授权 + 可撤销 |
+| **官方专属** | `process:exec`、`fs:write`、`agent:execute` | 调用方信任级非 `bundled-official` → **直接 denied，不弹授权框** |
+| **表外未知位** | 其余一切（含现役的 `process:exec:unsafe`） | 按官方专属处理（fail-closed） |
+
+**为什么官方专属位不弹框**：弹框本身就是一句「你可以点同意」。这一档不存在同意这条路，
+弹了只会训练用户对权限框继续无脑点确认，还顺带把「这位到底能不能给」的判断责任转嫁出去。
+拒绝文案固定为「此权限位仅官方扩展可用」，把档位说破，不伪装成用户自己拒的。
+
+**为什么白名单而不是黑名单**：执法判据是「**不在**社区白名单里」。写成黑名单的话，将来任何新增
+权限位都会静默掉进社区档，而没人会记得回来补表——`process:exec:unsafe` 就是现成的例子，
+它从没被判决点过名，靠这条从严规则才落在正确的一侧。放开一位必须显式改表，是有意的摩擦。
+
+### 15.2 执法点
+
+单一常量表与判据函数：`apps/desktop/src/main/kernel/ModPermissionBroker.ts`
+（`CommunityRequestablePermissions` / `OfficialOnlyPermissions` / `isOfficialOnlyPermission`）。
+执法在 `DesktopModPermissionBroker.request` 内，位置有两处讲究：
+
+1. **在 prompt 之前** —— 判决的字面要求；
+2. **在查已落盘授权之前** —— 分档上线前社区 mod 可能已攥着一张 `fs:write` 的旧批准。放在
+   `isGranted` 之后的话新规则对存量恰好失效；放在前面等于让那些旧账本条目当场变成死条目
+   （撤销入口仍在，用户可自行清掉）。
+
+**信任级从哪来**：`ports.resolveTrust(modId)` → `DesktopModService.resolveShellCapabilityOrigin`
+的激活态报告。**不读 `request.details.trust`**——`details` 属于 `KernelModulePermissionRequest`，
+是调用方自己填的字段（能力调用可经 `permissionContext.details` 原样透传），拿它判档等于让社区
+mod 自称 `bundled-official`。宿主持有、模块无法命名的只有 `callerModuleId`（ABI 刻意把它排除在
+模块侧请求类型之外），所以这里拿**身份**去回查信任级，而不是收信任级。查不到回 `null`，按非官方处理。
+
+装配上 broker 必须早于 `new Kernel(...)` 就位，而 `modService` 依赖 Kernel，直连会成环；
+`Composition` 因此传一个延迟解引用的闭包（`modServiceRef`），装配窗口内的判定回 `null` 仍 fail-closed。
+
+### 15.3 机械门
+
+`scripts/checks/shellSlotBrokerWiring.mjs` 第 ⑧ 组（8 个断言点）：分档表自洽、官方专属位 ×
+三种社区信任级恒 denied 且 **prompt 端口零调用**、表外未知位从严、存量旧授权救不了社区档、
+官方档仍须过授权面（分档没架空默认 deny）、社区档机制不变、broker 不读 `details` 取信任级且
+执法排在查账本之前、装配层信任级单一来源。
