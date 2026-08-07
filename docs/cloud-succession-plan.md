@@ -113,7 +113,8 @@
 
 - **支付默认全关**：`VELAROS_PAYMENTS_ENABLED` 未设即 `false`，且 `payment_sales_controls`
   建表默认两个开关都是 0——**两层都开才能买**。
-- **免费模型档默认关**：`VELAR_FREE_ENABLED` 默认 false。
+- **免费模型档：代码默认 false，但生产刻意为 `true`**。它是**免费能力**不是计费开关，
+  按当前口径应保持开启——详见 §七之二，这一项最容易被误关。
 - **`pluginMarketplace` 是恒开的死门**：服务端 `StandardSoftwareFeatureAccess` 与客户端默认值
   都写死 `true`，唯一消费点是插件市场面板的一个判断。接替者**只需保留字段形状，不必迁语义**。
 - **Paddle / 直连支付宝微信已被物理清除**：迁移 0050/0051 把计费表的 provider CHECK 收窄到只剩 `dodo`。
@@ -487,6 +488,51 @@ Authorization: Bearer <accessToken>
 - 清单里格式坏掉的条目**跳过而不是整体报错**——一个坏条目不该让市场瘫掉，
   但它也绝不能带着残缺信息上架；
 - 版本不匹配与非法 id **同样回 404**，不因错误信息差异泄漏存在性。
+
+---
+
+## 七之二、上线时要核对的生产配置项
+
+> **为什么单列一节**：仓内默认值只管新部署与新环境；**跑着的生产实例读的是它自己那份 env**，
+> 改仓库不会改它。我们当前**没有 SSH 通道**去改生产配置，所以这些项只能在有通道时逐条核对。
+> 「仓里是关的」**不等于**「线上是关的」。
+
+产品口径：**完全免费的闭园项目**——计费全部休眠、推荐奖励下掉。据此，上线/接管时逐项核对：
+
+| 配置项 | 应有状态 | 仓内默认 | 说明 |
+| --- | --- | --- | --- |
+| `VELAROS_PAYMENTS_ENABLED` | `false` | ✅ 已关（未设即 false） | 支付总闸。`.env.production` 也是 `false` |
+| `payment_sales_controls.software_purchases_enabled` | `0` | ✅ 已关 | **数据库行**，不是 env。建表 DEFAULT 0 且 seed 行为 0 |
+| `payment_sales_controls.api_top_ups_enabled` | `0` | ✅ 已关 | 同上。**两个开关都要查**，且改它要走管理后台不是改配置 |
+| `VELAROS_REFERRAL_REWARDS_ENABLED` | `false` | ✅ 已关（本次新增，未设即 false） | 推荐奖励发放。休眠不是删除 |
+| `VELAR_FREE_ENABLED` | **`true`（刻意保持开）** | 代码默认 false，`.env.production` 为 `true` | ⚠️ 见下方说明，**不要顺手关掉** |
+
+### 关于 `VELAR_FREE_ENABLED`：它不是计费开关
+
+这一项管的是**免费模型档**（自托管 FreeLLM 给用户提供免费模型），属于**免费能力**，
+不属于计费。在"完全免费"的产品里把它关掉等于收回一项免费能力，方向正相反。
+
+它容易被误关，因为两件事叠在一起：**代码默认是 `false`**（`VELAR_FREE_ENABLED === "true"`），
+而 `.env.production` 里**刻意写成 `true`**。看代码会以为"默认关所以应该关"，
+看线上会以为"开着是漏网的"——两边都会得出错误结论。
+
+**判据一句话**：关掉计费，不要关掉免费。
+
+### 数据库里的状态，改配置改不到
+
+`payment_sales_controls` 是**表里的一行**，不是环境变量。即使把所有 env 都设对，
+这两位仍然可能是开的（历史上被管理后台打开过就会留在那）。接管时**必须直接查库**：
+
+```sql
+SELECT software_purchases_enabled, api_top_ups_enabled FROM payment_sales_controls;
+-- 期望：0 | 0
+```
+
+### 顺带记一笔既有问题（非本次引入）
+
+`.env.production` 是**入库文件**，里面含有可用的 Dodo Payments API key
+（`DODO_PAYMENTS_ENVIRONMENT=test_mode`，属测试通道，不是生产资金通道）。
+迁去接替者时不要照搬这个做法——**凭据不该进版本库**，接替者应改用部署期注入。
 
 ---
 
