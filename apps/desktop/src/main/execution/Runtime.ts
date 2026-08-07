@@ -314,12 +314,24 @@ function createExecutionRuntime(
       })
     }
   })
+  // 站点上下文 → renderer 的**唯一**广播点。
+  //
+  // 以前只有「页面自己导航过来」这一路（下面的 onSessionSiteChange）记得广播，而 agent 的
+  // `browser:enter_site` 直接写 workspaceRootService 就返回成功——renderer 收不到通知，
+  // `hasBrowserContext` 恒假，内嵌 WebView 永不挂载，之后每个浏览器工具都在 `waitForSession`
+  // 上 5 秒超时。挂到 service 的变更通知上之后，**所有**入口（agent 工具 / renderer IPC /
+  // 外部 agent 端口 / 运行时回调）自动同一条路，不再依赖各调用点自觉。
+  workspaceRuntime.workspaceRootService.addBrowserSiteListener(({ sessionId, navigationHistory }) => {
+    emitBrowserSiteChanged({
+      sessionId,
+      overview: desktopSpaceSessions.getOverview(sessionId),
+      navigationHistory,
+    })
+  })
   browserRuntime.setOptions({
     onSessionSiteChange: (sessionId, url, navigationHistory) => {
-      workspaceRuntime.workspaceRootService.enterBrowserSiteContext(sessionId, url)
-      emitBrowserSiteChanged({
-        sessionId,
-        overview: desktopSpaceSessions.getOverview(sessionId),
+      // 广播由上面的监听器统一发出；这里只负责把导航历史一并带过去。
+      workspaceRuntime.workspaceRootService.enterBrowserSiteContext(sessionId, url, {
         navigationHistory,
       })
     },
@@ -332,11 +344,8 @@ function createExecutionRuntime(
     },
     onSessionClosed: (sessionId) => {
       browserAutoSnapshotService.clearSession(sessionId)
+      // clearBrowserSiteContext 自己会广播（见上面的监听器）。
       workspaceRuntime.workspaceRootService.clearBrowserSiteContext(sessionId)
-      emitBrowserSiteChanged({
-        sessionId,
-        overview: desktopSpaceSessions.getOverview(sessionId),
-      })
     },
     resolveUnmanagedPermissionRequest: (input) =>
       shouldAdmitRendererIpcPermission(input, {

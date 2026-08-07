@@ -4,7 +4,11 @@ import { rm } from 'node:fs/promises'
 import { dirname, isAbsolute, resolve } from 'node:path'
 
 import type { AgentSurfaceId } from '@velaros-ai/agent/protocol'
-import type { BrowserSearchEngineId, BrowserSiteContext } from '@velaros-ai/browser/core'
+import type {
+  BrowserNavigationHistoryRestore,
+  BrowserSearchEngineId,
+  BrowserSiteContext,
+} from '@velaros-ai/browser/core'
 import { resolveBrowserSearchOrNavigationInput } from '@velaros-ai/browser/core'
 import { isEmpty, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
@@ -77,6 +81,19 @@ interface ProjectRootsChangedEvent {
 
 type ProjectRootsListener = (event: ProjectRootsChangedEvent) => void
 
+/**
+ * 浏览器站点上下文变更事件。
+ *
+ * `navigationHistory` 只有「页面自己导航过来」这一路（运行时 `onSessionSiteChange` 回调）才带，
+ * 用于让 renderer 恢复前进/后退栈；agent 主动 `enter_site` 没有历史可带。
+ */
+interface BrowserSiteContextChangedEvent {
+  sessionId: string
+  navigationHistory?: LooseOptional<BrowserNavigationHistoryRestore>
+}
+
+type BrowserSiteContextListener = (event: BrowserSiteContextChangedEvent) => void
+
 type WorkspaceRootKind = 'project' | 'system' | 'browser' | 'sandbox' | 'detached'
 type WorkspaceRootResolutionSource =
   | 'active-root'
@@ -119,6 +136,8 @@ class WorkspaceRootService {
   private readonly sessionStates = new Map<string, WorkspaceSessionState>()
   /** 根目录集合变化时通知（例如启动/刷新 FS watcher）。 */
   private readonly projectRootsListeners = new Set<ProjectRootsListener>()
+  /** 浏览器站点上下文变化时通知（renderer 据此挂载/卸载内嵌页面区域）。 */
+  private readonly browserSiteListeners = new Set<BrowserSiteContextListener>()
   /** 父会话 -> 子会话，用于删除父会话时递归清理派生会话。 */
   private readonly childSessionIds = new Map<string, Set<string>>()
   /** 子会话 -> 父会话，用于重新 fork 时解除旧父子关系。 */
@@ -143,6 +162,32 @@ class WorkspaceRootService {
   public addProjectRootsListener(listener: ProjectRootsListener): () => void {
     this.projectRootsListeners.add(listener)
     return () => this.projectRootsListeners.delete(listener)
+  }
+
+  /**
+   * 监听浏览器站点上下文变更（进入站点 / 离开站点）。
+   *
+   * **这条通道是内嵌 WebView 能否挂上的唯一前提**：renderer 的页面区域由
+   * `workspaceOverview.browserSiteContext` 驱动（`hasBrowserContext` 为假就不发 attach IPC），
+   * 而站点绑定发生在主进程。历史事故：`browser:enter_site` 只写主进程状态、不广播，
+   * renderer 永远停在起始页 → `waitForSession` 每次 5 秒超时 → 模型陷入
+   * 「未就绪→重试→未就绪」死循环。所以**任何**改写站点上下文的入口都必须经此通知，
+   * 而不是由个别调用点自己记得广播。
+   */
+  public addBrowserSiteListener(listener: BrowserSiteContextListener): () => void {
+    this.browserSiteListeners.add(listener)
+    return () => this.browserSiteListeners.delete(listener)
+  }
+
+  private notifyBrowserSiteChanged(event: BrowserSiteContextChangedEvent): void {
+    for (const listener of this.browserSiteListeners) {
+      try {
+        listener(event)
+      } catch (error) {
+        log.debug('browser site listener failed', { error })
+        // 监听器失败不能影响站点上下文变更本身。
+      }
+    }
   }
 
   private notifyProjectRootsChanged(sessionIds: readonly string[]): void {
@@ -264,11 +309,16 @@ class WorkspaceRootService {
   }
 
   /** 进入浏览器站点上下文，并记录到 session 状态。 */
-  public enterBrowserSiteContext(sessionId: string, url: string): BrowserSiteContext {
+  public enterBrowserSiteContext(
+    sessionId: string,
+    url: string,
+    options: { navigationHistory?: LooseOptional<BrowserNavigationHistoryRestore> } = {}
+  ): BrowserSiteContext {
     const state = this.ensureSessionState(sessionId)
     const browserSiteContext = this.createBrowserSiteContext(sessionId, url)
     state.browserSiteContext = browserSiteContext
     this.syncBrowserSiteContextIntoRunScope(sessionId, state, browserSiteContext)
+    this.notifyBrowserSiteChanged({ sessionId, navigationHistory: options.navigationHistory })
     return browserSiteContext
   }
 
@@ -277,6 +327,7 @@ class WorkspaceRootService {
     const state = this.ensureSessionState(sessionId)
     state.browserSiteContext = null
     this.syncBrowserSiteContextIntoRunScope(sessionId, state, null)
+    this.notifyBrowserSiteChanged({ sessionId })
   }
 
   /**

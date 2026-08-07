@@ -6,6 +6,7 @@ import {
   type BrowserActionPolicyRequest,
   BrowserLoginGateLedger,
   checkBrowserActionPolicy,
+  isBrowserViewNotAttachedError,
 } from '@velaros-ai/browser/core'
 import { type BrowserLoginGatePort, withBrowserLoginGate } from '@velaros-ai/browser/tools'
 import { isPresent, toNullable } from '@velaros-ai/core'
@@ -92,6 +93,19 @@ class BrowserToolContext {
    * 与「登录态全局 partition」这条判决同向：登录是站点级事实，不是回合级事实。
    */
   private readonly loginGateLedgers = new Map<string, BrowserLoginGateLedger>()
+
+  /**
+   * 「视图没接上」的**连续**失败计数，按浏览器会话分格。
+   *
+   * 存在的理由是一次真实事故：视图挂不上时每个浏览器工具都在 5 秒超时后回一句「还没准备好」，
+   * 模型把它当成可重试的瞬时态，连着重试了三分半钟，最后放弃工具、用公开知识编了个页面标题
+   * 交付给用户。**可重试的措辞 + 无状态的失败 = 死循环 + 幻觉式交付。**
+   *
+   * 所以这里记账：第一次给一条能自救的指引（`enter_site` 会触发视图挂载），
+   * 连续第二次起直接升级为终态——明确要求停止重试并如实上报。计数在任何一次成功后清零，
+   * 因为「连续」才是死循环的特征，累计次数不是。
+   */
+  private readonly viewAttachFailureCounts = new Map<string, number>()
 
   public buildBrowser(args: BuildBrowserToolContextArgs): ToolBrowserApi {
     return withBrowserLoginGate(this.buildBrowserApi(args), this.createLoginGatePort(args), {
@@ -672,7 +686,54 @@ class BrowserToolContext {
    * 页面类操作的前置守卫：要求已有 `site context`，并确保底层 `page` 已 `open`。
    * 文件类 API（`list`/`read`/`write`）走 `getBrowserFileAccess`，不强制 `openPage`。
    */
+  /**
+   * 把运行时的「视图没接上」翻译成宿主侧**可执行**指引，并对连续失败熔断。
+   *
+   * 运行时只知道事实（等 attach 超时），补救办法只有壳知道，所以翻译落在这里而不是包里。
+   * 这不是给根因加旁路：视图该挂上却没挂上时，站点上下文广播已经在 `WorkspaceRootService`
+   * 那条唯一通道上修好了；这里处理的是**修不掉的残余**——会话界面确实没有前台承载
+   * （后台会话、窗口关着）时，模型必须收到终态错误而不是循环诱饵。
+   */
+  private translateBrowserViewAttachFailure(browserSessionId: string, error: unknown): unknown {
+    if (!isBrowserViewNotAttachedError(error)) {
+      // 任何一次非「未接入」的返回都说明链路重新走通了，连续计数清零。
+      this.viewAttachFailureCounts.delete(browserSessionId)
+      return error
+    }
+
+    const failures = (this.viewAttachFailureCounts.get(browserSessionId) ?? 0) + 1
+    this.viewAttachFailureCounts.set(browserSessionId, failures)
+
+    if (failures === 1)
+      return new AppError(
+        'VALIDATION',
+        '内嵌浏览器视图没有接入，这次操作没有执行。' +
+          '可以调用一次 browser:enter_site 并传入目标 URL 来触发页面区域挂载；' +
+          '如果调用后同样的错误再次出现，说明这个会话的界面没有前台承载，届时不要再重试。'
+      )
+
+    return new AppError(
+      'VALIDATION',
+      `内嵌浏览器视图连续 ${failures} 次没有接入，判定为终态失败。` +
+        '立即停止重试任何 browser:* 工具——重试不会让页面区域出现。' +
+        '请如实告诉用户：这个会话的浏览器页面区域没有挂载，需要在应用里打开该浏览器会话的界面' +
+        '（或新建一个浏览器空间会话）之后再试。' +
+        '禁止凭公开知识推测页面标题或内容来充当结果：没读到就是没读到。'
+    )
+  }
+
   private async runWithActiveBrowserRuntime<T>(
+    args: BuildBrowserToolContextArgs,
+    action: (browserContext: NonNullable<ReturnType<ToolBrowserApi['getContext']>>) => Promise<T>
+  ): Promise<T> {
+    try {
+      return await this.runActiveBrowserRuntimeAction(args, action)
+    } catch (error) {
+      throw this.translateBrowserViewAttachFailure(args.browserSessionId, error)
+    }
+  }
+
+  private async runActiveBrowserRuntimeAction<T>(
     args: BuildBrowserToolContextArgs,
     action: (browserContext: NonNullable<ReturnType<ToolBrowserApi['getContext']>>) => Promise<T>
   ): Promise<T> {
