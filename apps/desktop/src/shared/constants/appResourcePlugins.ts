@@ -12,7 +12,6 @@ import type { AppResourcePluginId, BundledAppResourcePluginId } from '@velaros/i
 export const BundledAppResourcePluginIdList = [
   'codegraph',
   'markitdown',
-  'cloakbrowser',
   'computeruse',
   'whisper',
   'web-agent-bridge',

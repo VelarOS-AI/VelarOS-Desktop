@@ -9,7 +9,6 @@ import type {
 const ResourceToolNamesByPlugin = {
   codegraph: [DevelopmentToolNames.queryCode],
   markitdown: ['office:convert_document_to_markdown'],
-  cloakbrowser: [],
   computeruse: [
     'computer:screenshot',
     'computer:screen_size',

@@ -50,10 +50,6 @@ const PluginCopyKeys: Record<string, { title: MessageKey; description: MessageKe
     title: 'settings.pluginMarkItDownTitle',
     description: 'settings.pluginMarkItDownDescription',
   },
-  cloakbrowser: {
-    title: 'settings.pluginCloakBrowserTitle',
-    description: 'settings.pluginCloakBrowserDescription',
-  },
   computeruse: {
     title: 'settings.pluginComputerUseTitle',
     description: 'settings.pluginComputerUseDescription',

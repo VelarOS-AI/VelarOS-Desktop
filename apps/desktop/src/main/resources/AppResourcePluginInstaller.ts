@@ -43,7 +43,6 @@ interface PluginArtifactManifestEntry {
 const PluginToolDirs: Record<string, string> = {
   codegraph: 'codegraph',
   markitdown: 'markitdown',
-  cloakbrowser: 'cloakbrowser',
   computeruse: 'computer-use',
   whisper: 'whisper',
   'web-agent-bridge': 'web-agent-bridge',

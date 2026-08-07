@@ -15,10 +15,11 @@
 export type AppResourcePluginId = BundledAppResourcePluginId
 
 /** 随包资源插件 id 闭集（描述符 / 目录 / 文案映射对这批保持穷举）。 */
+// cloakbrowser 已从本闭集移除：它不再是「装了才有」的资源插件，而是随应用包内置的浏览器
+// 运行时（extraResources），可用性挂 velaros.browser mod 的激活态，不进插件目录。
 export type BundledAppResourcePluginId =
   | 'codegraph'
   | 'markitdown'
-  | 'cloakbrowser'
   | 'computeruse'
   | 'whisper'
   | 'web-agent-bridge'

@@ -1,10 +1,5 @@
 import { join, normalize, sep } from 'node:path'
 
-import {
-  type CloakBrowserRuntimeProvider,
-  cloakBrowserRuntimeResolver,
-  type CloakBrowserRuntimeSpec,
-} from '@velaros-ai/browser/core'
 import { type ComputerHelperLaunchSpec, computerHelperResolver } from '@velaros-ai/computer/runtime'
 import { isBlank, isPresent, optionalWhen } from '@velaros-ai/core'
 import { markItDownBinaryResolver, type MarkItDownLaunchSpec } from '@velaros-ai/office/runtime'
@@ -49,7 +44,6 @@ interface AppResourceResolver<T> {
 interface AppResourcePluginServiceDependencies {
   codeGraphResolver?: AppResourceResolver<CodeGraphLaunchSpec>
   markItDownResolver?: AppResourceResolver<MarkItDownLaunchSpec>
-  cloakBrowserResolver?: CloakBrowserRuntimeProvider & AppResourceResolver<CloakBrowserRuntimeSpec>
   computerUseResolver?: AppResourceResolver<ComputerHelperLaunchSpec>
   whisperResolver?: AppResourceResolver<WhisperRuntimeSpec>
   airJellyInjectorResolver?: AppResourceResolver<AirJellyInjectorRuntimeSpec>
@@ -114,17 +108,6 @@ const PluginDescriptors: Record<AppResourcePluginId, AppResourcePluginDescriptor
     enhancedCapabilities: ['convert-document-to-markdown'],
     missingReason: 'markitdown-resource-missing',
   },
-  cloakbrowser: {
-    id: 'cloakbrowser',
-    category: 'browser',
-    upstreamUrl: 'https://github.com/CloakHQ/cloakbrowser',
-    publisher: 'CloakHQ',
-    audience: 'public',
-    enhancedCapabilities: ['background-browser-delegate'],
-    fallbackCapability: 'foreground-webview-browser',
-    fallbackReason: 'foreground-webview-browser',
-    missingReason: 'cloakbrowser-resource-missing',
-  },
   computeruse: {
     id: 'computeruse',
     category: 'desktop-control',
@@ -177,7 +160,6 @@ const PluginDescriptors: Record<AppResourcePluginId, AppResourcePluginDescriptor
 class AppResourcePluginService {
   private readonly codeGraphResolver: AppResourceResolver<CodeGraphLaunchSpec>
   private readonly markItDownResolver: AppResourceResolver<MarkItDownLaunchSpec>
-  private readonly cloakBrowserResolver: AppResourceResolver<CloakBrowserRuntimeSpec>
   private readonly computerUseResolver: AppResourceResolver<ComputerHelperLaunchSpec>
   private readonly whisperResolver: AppResourceResolver<WhisperRuntimeSpec>
   private readonly airJellyInjectorResolver: AppResourceResolver<AirJellyInjectorRuntimeSpec>
@@ -197,7 +179,6 @@ class AppResourcePluginService {
   constructor(dependencies: AppResourcePluginServiceDependencies) {
     this.codeGraphResolver = dependencies.codeGraphResolver ?? codeGraphBinaryResolver
     this.markItDownResolver = dependencies.markItDownResolver ?? markItDownBinaryResolver
-    this.cloakBrowserResolver = dependencies.cloakBrowserResolver ?? cloakBrowserRuntimeResolver
     this.computerUseResolver = dependencies.computerUseResolver ?? computerHelperResolver
     this.whisperResolver = dependencies.whisperResolver ?? whisperRuntimeResolver
     this.airJellyInjectorResolver =
@@ -233,11 +214,6 @@ class AppResourcePluginService {
     const plugins = [
       this.describePlugin('codegraph', this.resolvePhysical(this.codeGraphResolver), toRuntime),
       this.describePlugin('markitdown', this.resolvePhysical(this.markItDownResolver), toRuntime),
-      this.describePlugin(
-        'cloakbrowser',
-        this.resolvePhysical(this.cloakBrowserResolver),
-        toCloakBrowserRuntime
-      ),
       this.describePlugin(
         'computeruse',
         this.resolvePhysical(this.computerUseResolver),
@@ -363,14 +339,6 @@ function toRuntime(spec: {
   return {
     packageRoot: spec.packageRoot,
     command: spec.command,
-    version: spec.version,
-  }
-}
-
-function toCloakBrowserRuntime(spec: CloakBrowserRuntimeSpec): AppResourcePluginRuntime {
-  return {
-    packageRoot: spec.packageRoot,
-    moduleEntry: spec.moduleEntry,
     version: spec.version,
   }
 }
