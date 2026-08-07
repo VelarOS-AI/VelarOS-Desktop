@@ -95,7 +95,15 @@ class ElectronModPermissionPrompt implements ModPermissionPrompt {
  * 账本未灌入时 `isGranted` 恒 false，最坏情况是启动极早期的一次能力调用多问用户一次
  * ——fail-closed 方向的降级。反过来（等盘上读完再建 Kernel）会把一次 IO 塞进启动关键路径。
  */
-export function assembleModPermissions(): {
+export function assembleModPermissions(ports: {
+  /**
+   * 调用方信任级回查（§15 分档执法的输入）。
+   *
+   * 交由装配方传入而不是在这里直连 `DesktopModService`：那个 service 依赖 Kernel，而 broker
+   * 必须在 `new Kernel(...)` **之前**就位，直连会成环。装配方给的是延迟解引用的闭包。
+   */
+  resolveTrust: (modId: string) => Nullable<string>
+}): {
   modPermissionGrantStore: DesktopModPermissionGrantStore
   modPermissionBroker: DesktopModPermissionBroker
 } {
@@ -103,6 +111,7 @@ export function assembleModPermissions(): {
   const modPermissionBroker = new DesktopModPermissionBroker({
     grants: modPermissionGrantStore,
     prompt: new ElectronModPermissionPrompt(),
+    resolveTrust: ports.resolveTrust,
     audit: (entry) => {
       log.info('mod.permission_decision', { ...entry })
     },

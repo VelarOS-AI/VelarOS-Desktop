@@ -250,7 +250,13 @@ class MainComposition {
     // ——那不是 fail-closed，是没有出路的砖。注入的 broker 保留默认 deny 铁律，只是补上出路：
     // 查 per-mod 已授权集 → 未授权则弹原生授权模态 → 批准记忆化 → 设置页可撤销。
     // **这不是「临时放行」**：每一位仍需用户显式 grant，可审计、可撤销、不跨 mod 泛化。
-    const { modPermissionGrantStore, modPermissionBroker } = assembleModPermissions()
+    // §15 分档执法要的「调用方信任级」只有 modService 的激活态报告能回答，而它在本函数更靠后
+    // 才构造（依赖 kernelRuntime）。用延迟解引用的闭包接上：判定发生在运行期，那时 modService
+    // 早已装好；万一装配窗口内就来了一次判定，回 null = 未知信任级 = 按官方专属拒，仍 fail-closed。
+    let modServiceRef: Nullable<DesktopModService> = null
+    const { modPermissionGrantStore, modPermissionBroker } = assembleModPermissions({
+      resolveTrust: (modId) => modServiceRef?.resolveShellCapabilityOrigin(modId)?.trust ?? null,
+    })
     const kernelRuntime = new Kernel({
       permissionBroker: modPermissionBroker,
       lifecycleFailureMode: 'degrade',
@@ -494,6 +500,8 @@ class MainComposition {
           : undefined,
       onUninstalled: (modId) => modPermissionGrantStore.revokeAll(modId).then(() => undefined),
     })
+    // 上面那个 `resolveTrust` 闭包的落点：这一行之后，权限分档才拿得到真实信任级。
+    modServiceRef = modService
 
     // Phase 11：Velar Hooks 引导中继 / 命令网关 / 本机 loopback HTTP 服务。
     const { velarHookGuideRelay, velarHookCommandGateway, velarHookHttpServer } = assembleHooks({

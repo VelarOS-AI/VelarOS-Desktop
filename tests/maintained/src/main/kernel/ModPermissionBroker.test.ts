@@ -7,7 +7,8 @@
  *  ① 没授权 + 用户拒绝 = denied（默认 deny 不动）；
  *  ② 用户批准 → 落盘 → 之后不再询问；
  *  ③ 批准**不跨 mod 泛化**，也不跨权限位泛化；
- *  ④ 询问端口出错/超时一律落在 deny 侧，绝不 fail-open。
+ *  ④ 询问端口出错/超时一律落在 deny 侧，绝不 fail-open；
+ *  ⑤ §15 分档：官方专属位对社区信任级直接 denied，连询问都不发生。
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -48,6 +49,15 @@ class ScriptedPrompt implements ModPermissionPrompt {
   }
 }
 
+/**
+ * 本文件默认的调用方信任级 = 社区档。
+ *
+ * 选它而不是 `bundled-official`：分档（§15）之后「社区 mod」才是这些语义的受检侧，用官方档跑
+ * 会让分档执法在整个文件里从不触发，四条语义看着全绿却没盖住现实里最常见的那类调用方。
+ * 因此下面的用例一律只用**社区可申请位**（`fs:read` / `browser:control`），官方专属位单独一条。
+ */
+const CommunityTrust = 'marketplace-signed'
+
 function requestFor(moduleId: string, permission: string) {
   return { moduleId, generation: 1, permission, reason: 'probe', details: { operation: 'read' } }
 }
@@ -55,7 +65,7 @@ function requestFor(moduleId: string, permission: string) {
 void test('denies when the user declines, and keeps denying (no silent memoization of refusals into grants)', async () => {
   const grants = new MemoryGrantLedger()
   const prompt = new ScriptedPrompt(() => false)
-  const broker = new DesktopModPermissionBroker({ grants, prompt })
+  const broker = new DesktopModPermissionBroker({ grants, prompt, resolveTrust: () => CommunityTrust })
 
   const first = await broker.request(requestFor('mod-a', 'fs:read'))
   assert.equal(first.status, 'denied')
@@ -69,7 +79,7 @@ void test('denies when the user declines, and keeps denying (no silent memoizati
 void test('approval is persisted and short-circuits every later request for the same pair', async () => {
   const grants = new MemoryGrantLedger()
   const prompt = new ScriptedPrompt(() => true)
-  const broker = new DesktopModPermissionBroker({ grants, prompt })
+  const broker = new DesktopModPermissionBroker({ grants, prompt, resolveTrust: () => CommunityTrust })
 
   assert.equal((await broker.request(requestFor('mod-a', 'fs:read'))).status, 'granted')
   assert.equal((await broker.request(requestFor('mod-a', 'fs:read'))).status, 'granted')
@@ -81,13 +91,15 @@ void test('approval is persisted and short-circuits every later request for the 
 void test('an approval never generalizes across mods or across permission bits', async () => {
   const grants = new MemoryGrantLedger()
   const prompt = new ScriptedPrompt((request) => request.modId === 'mod-a' && request.permission === 'fs:read')
-  const broker = new DesktopModPermissionBroker({ grants, prompt })
+  const broker = new DesktopModPermissionBroker({ grants, prompt, resolveTrust: () => CommunityTrust })
 
   assert.equal((await broker.request(requestFor('mod-a', 'fs:read'))).status, 'granted')
   // 同一位权限、换一个 mod：必须重新问，且这里的脚本会拒。
   assert.equal((await broker.request(requestFor('mod-b', 'fs:read'))).status, 'denied')
-  // 同一个 mod、相邻的写权限：不因为 fs:read 通过就顺带放行（宿主不解释权限位的包含关系）。
-  assert.equal((await broker.request(requestFor('mod-a', 'fs:write'))).status, 'denied')
+  // 同一个 mod、另一位权限：不因为 fs:read 通过就顺带放行（宿主不解释权限位的包含关系）。
+  // 取同档的 browser:control 而不是 fs:write —— 后者是官方专属位，会先被 §15 分档拦掉，
+  // 那样这条用例断言到的就是分档而不是「不跨权限位泛化」，等于悄悄换了被测语义。
+  assert.equal((await broker.request(requestFor('mod-a', 'browser:control'))).status, 'denied')
   assert.deepEqual(grants.snapshot(), { 'mod-a': ['fs:read'] })
 })
 
@@ -98,7 +110,7 @@ void test('a throwing prompt lands on deny instead of failing open', async () =>
       throw new Error('no window available')
     },
   }
-  const broker = new DesktopModPermissionBroker({ grants, prompt })
+  const broker = new DesktopModPermissionBroker({ grants, prompt, resolveTrust: () => CommunityTrust })
 
   const decision = await broker.request(requestFor('mod-a', 'fs:read'))
   assert.equal(decision.status, 'denied')
@@ -108,7 +120,7 @@ void test('a throwing prompt lands on deny instead of failing open', async () =>
 void test('a missing module id or permission is denied without asking anyone', async () => {
   const grants = new MemoryGrantLedger()
   const prompt = new ScriptedPrompt(() => true)
-  const broker = new DesktopModPermissionBroker({ grants, prompt })
+  const broker = new DesktopModPermissionBroker({ grants, prompt, resolveTrust: () => CommunityTrust })
 
   assert.equal((await broker.request(requestFor('   ', 'fs:read'))).status, 'denied')
   assert.equal((await broker.request(requestFor('mod-a', '  '))).status, 'denied')
@@ -124,7 +136,7 @@ void test('concurrent requests for the same pair collapse into one prompt', asyn
         resolveAnswer = resolve
       })
   )
-  const broker = new DesktopModPermissionBroker({ grants, prompt })
+  const broker = new DesktopModPermissionBroker({ grants, prompt, resolveTrust: () => CommunityTrust })
 
   const pending = [
     broker.request(requestFor('mod-a', 'fs:read')),
@@ -150,15 +162,39 @@ void test('audit records both the source of a grant and every denial', async () 
   const broker = new DesktopModPermissionBroker({
     grants,
     prompt,
+    resolveTrust: () => CommunityTrust,
     audit: (entry) => entries.push({ ...entry }),
   })
 
   await broker.request(requestFor('mod-a', 'fs:read'))
   await broker.request(requestFor('mod-a', 'fs:read'))
+  await broker.request(requestFor('mod-a', 'browser:control'))
+  // 官方专属位：判定来源必须是分档，不能混进「用户拒了」——两者的用户含义完全不同
+  // （一个是「你没同意」，一个是「你根本没得同意」），审计线索不许把它们抹平。
   await broker.request(requestFor('mod-a', 'process:exec'))
 
   assert.deepEqual(
     entries.map((entry) => `${entry.decision}:${entry.source}`),
-    ['granted:user-approved', 'granted:stored-grant', 'denied:user-denied']
+    [
+      'granted:user-approved',
+      'granted:stored-grant',
+      'denied:user-denied',
+      'denied:official-only-tier',
+    ]
   )
+})
+
+void test('official-only bits are refused for community trust without ever reaching the prompt', async () => {
+  const grants = new MemoryGrantLedger()
+  // 脚本一律同意：任何一次到达 prompt 都会变成 granted，因此断言 denied 同时也就断言了「没问过」。
+  const prompt = new ScriptedPrompt(() => true)
+  const broker = new DesktopModPermissionBroker({ grants, prompt, resolveTrust: () => CommunityTrust })
+
+  for (const permission of ['process:exec', 'fs:write', 'agent:execute', 'process:exec:unsafe']) {
+    const decision = await broker.request(requestFor('mod-a', permission))
+    assert.equal(decision.status, 'denied', `${permission} 对社区档必须直接拒`)
+    assert.match(decision.reason!, /仅官方扩展可用/u)
+  }
+  assert.equal(prompt.asked.length, 0)
+  assert.deepEqual(grants.snapshot(), {})
 })
