@@ -22,10 +22,12 @@
 
 **最严重三条**（跨维度排序）：
 
-1. **[P0] 破坏性命令安全门本地分叉且已发散** —— `CommandExecutionPolicy.ts` 1225 行零 import，
-   Desktop 走 `@velaros-ai/project` 的 164 行权威源。两个产品跑着两套不同的危险命令判定规则。
+1. ~~**[P0] 破坏性命令安全门本地分叉且已发散**~~ —— **已归并**（Workbench，见 §10）。
+   1225 行 → 199 行组合层：通用判定回 `@velaros-ai/project/execution` 权威源，
+   WB 特有的「IDE 工作区完整性」判定以叠加层保留，并用 4 组行为断言锁住。
 2. **[P0] 聊天会话权威整个住在 renderer 的 localStorage** —— 复活了 §11 处决清单里已处决、
-   且 Desktop 已被真机证伪的形态。
+   且 Desktop 已被真机证伪的形态。**已做遏制级修复**（静默丢数据已止血 + 磁盘备份出口），
+   **完整迁移仍未做**，见 §10 的 0.3 项。
 3. ~~**[P0] `ContextBuilder` 调用签名漂移 → mod seam 在生产被静默丢弃**~~ —— **已修复**
    （Workbench `ab4e946`，单行）。`turn-context:assemble` 接缝恢复派发，六门全绿，CI 解红。
    §6 表中该行保留作案例记录；**§6 末尾的两条结构性盲区（`as never` 免疫、probe 不传 seams）仍未处置**。
@@ -312,3 +314,49 @@ release 的 prepare job。
 7. **待补机械门**：Desktop 侧目前没有任何门能看见 Workbench；跨仓契约门缺位是本次所有漂移的共同温床。
    最低成本的一格：把「WB 是否 import `@velaros-ai/ui/product/layout/Settings`」「WB 是否出现
    `@velaros-ai/project` 已提供的同名符号」做成 Platform 侧的跨仓 lint。
+
+---
+
+## 10. 巡检后的处置记录（2026-08-07）
+
+本节记录巡检**之后**实际落地的修复，使本文可继续当排查清单用。未列入的条目一律仍未处置。
+
+### 已完成
+
+| 条目 | 处置 | 门 |
+| --- | --- | --- |
+| §6 P0 `ContextBuilder` 签名漂移 | 删掉多传的 `undefined`（Workbench `ab4e946`） | 六门全绿 |
+| §7 P0 破坏性命令安全门分叉 | 1225 → 199 行组合层；通用判定回 `@velaros-ai/project/execution`，WB 特有判定叠加保留 | 新增 `tests/command-execution-policy.test.ts` 四组断言 |
+| §6 结构性盲区「`as never` 免疫」 | SoloStreamLoop 调用点 5 个一刀切断言 → 1 个带书面理由的窄断言 | typecheck 真校验 |
+| §6 结构性盲区「probe 不传 seams」 | `probe:kernel-host` 加段⑤ 回归门，锁住 seams 落在 `ContextBuilder` 第 2 位 | 27 断言 |
+| §7 P0 会话权威（**部分**） | 遏制级：写失败不再 `catch {}` 吞（日志 + 用户可见提示），新增 `<dataRoot>/chat-history-backups/` 磁盘备份出口 | 六门全绿 |
+
+**归并时判定的发散点**（留档，免得后人重走）：
+- **保留为真需求**：改写 Git 工作区/HEAD 的 9 个子命令 + `git push --force` + `gh pr checkout`
+  （IDE 语境：会覆盖未保存缓冲区、把分支从用户脚下换掉）；`rm -r -f` 分开写
+  （平台正则要求 `r`/`f` 同 token，漏网）；`chmod 777`/`a+w`（平台只覆盖 `chmod -R`）；
+  绝对路径写操作（命令路径上唯一的工作区逃逸护栏）；`halt`/`poweroff`；macOS `diskutil erase`；
+  4 个平台未覆盖的 PowerShell 磁盘 cmdlet。
+- **判为腐化删除**：Windows 递归强删（平台 `\/[fsq]\b` 单命中 `/s` 即触发，**比 WB 更宽**）；
+  与平台重复的 `sudo`/`shutdown`/`reboot`/`mkfs`/`diskpart`/`reg delete`/`bcdedit` 等；
+  整套只读性检测机器（约 900 行，**8 个导出零消费**）；`CommandParsingHelper` 随之变死的 3 个导出。
+
+**`as never` 拆解时挖出的真缺陷**（原本被断言遮住）：工具 schema 不是判别联合、
+`isConcurrencySafe` 参数为 `never`、`listCategories` 返回值缺 `enabled` 且分类类型不对。
+
+**顺带证伪的一条注释**：`kernelHostProbe` 段③ 原写「提示词构建都真跑过了」是**过度声明**——
+模型 provider 解析发生在提示词组装之前，探针实测 seam 桩一次都没被问到。注释已改实。
+
+### 0.3 项（明确挂账，不在本轮做）
+
+1. **会话权威完整迁移**：主进程持有权威 + renderer 退回投影。当前只做了遏制层——
+   `standaloneWorkbenchChatAdapter` 的模块级 `Map` + localStorage 仍是唯一真相，
+   磁盘备份是单向兜底、不回读。判据：第一阶段战略是尽快出稳定版，而完整迁移要动
+   Kernel 事件桥与执行流，风险大于收益；建议与 Platform 侧「会话快照契约上收」合批。
+2. **`@velaros-ai/agent` 未导出 `ToolSchemaResult`/分类元数据**：导致 WB 侧留了两处结构镜像与
+   收窄断言。上游导出后即可删。
+3. **平台 `RunContext` 与 `SoloLoopToolContext` 的 `sessionId` 可选性不一致**：平台自己的
+   `RunContext` 不满足自己的 `SoloLoopRunContext<SoloLoopToolContext>`，且 `RunContext` 非泛型类，
+   宿主侧无法收窄——这是 §10 唯一保留断言的根因。**属 Platform 待修**。
+4. **探针跨不过模型边界**：桩 provider 在提示词组装前就失败，因此提示词构建缺端到端覆盖。
+5. §3 P0 锁文件、§4 UI 体系 34 条、§7 其余 4 条重复实现：**一条未动**。
