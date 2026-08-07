@@ -131,6 +131,13 @@ mac:
   hardenedRuntime: true
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.inherit.plist
+  # 内置浏览器运行时（CloakBrowser 的 Chromium.app）从 electron-builder 的签名走查里排除，
+  # 改由 afterPack 按 **bundle 整体**签一次（scripts/build/releaseSecurity.mjs）。
+  # 不排除会怎样（实测）：这棵树里几千个 .pak 数据文件被**逐个** codesign，每个还带
+  # --timestamp（一次 Apple 时间戳服务往返），打包卡在签名阶段以小时计；而给数据文件单独
+  # 盖签名本身就是错的——它们本该由所属 bundle 的 CodeResources 封印覆盖。
+  signIgnore:
+    - '/Contents/Resources/cloakbrowser/'
   # Touch ID WebAuthn 使用受限 keychain-access-groups entitlement；Apple 要求
   # Developer ID 直分发包嵌入与 App ID/Team ID 匹配的 distribution profile。
   # 文件只保存在发布机本地并由发布门禁校验，不提交到仓库。

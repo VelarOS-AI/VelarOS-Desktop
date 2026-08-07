@@ -133,7 +133,11 @@ async function sanitizeRuntimeTree(root) {
 async function copyPreparedRuntime(sourceRoot) {
   await mkdir(outputRoot, { recursive: true })
   await rm(outputPackageRoot, { recursive: true, force: true })
-  await cp(sourceRoot, outputPackageRoot, { recursive: true })
+  // verbatimSymlinks 必须开:默认值会把符号链接**解析成绝对路径**再写下去,
+  // 于是 Chromium.app 里 `Versions/Current -> 145.0.7632.109` 这类相对链接会变成指向
+  // 构建机 out/resources 的绝对路径。装到用户机上全是死链,codesign 当场报
+  // 「invalid destination for symbolic link in bundle」,framework 结构也随之散架。
+  await cp(sourceRoot, outputPackageRoot, { recursive: true, verbatimSymlinks: true })
   if (!(await exists(join(outputPackageRoot, 'package.json')))) {
     await writePackageManifest(outputPackageRoot)
   }

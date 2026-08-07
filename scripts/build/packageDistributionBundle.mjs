@@ -117,13 +117,15 @@ async function main() {
   await mkdir(bundleDir, { recursive: true })
 
   // 本体
-  await cp(appPath, join(bundleDir, APP_NAME), { recursive: true })
+  // verbatimSymlinks:保住 .app 内的相对符号链接(Electron/Chromium 的 framework 结构靠它),
+  // 默认值会解析成构建机的绝对路径,拷出去就是一包死链。
+  await cp(appPath, join(bundleDir, APP_NAME), { recursive: true, verbatimSymlinks: true })
 
   // 插件
   const pluginsDir = join(bundleDir, 'plugins')
   await mkdir(pluginsDir, { recursive: true })
   for (const tool of SIDELOAD_PLUGINS) {
-    await cp(join(repoRoot, 'out', 'resources', tool), join(pluginsDir, tool), { recursive: true })
+    await cp(join(repoRoot, 'out', 'resources', tool), join(pluginsDir, tool), { recursive: true, verbatimSymlinks: true })
   }
 
   // 安装 Skill

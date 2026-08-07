@@ -337,6 +337,78 @@ async function afterPack(context) {
       path === archivePath || path === unpackedRoot || path.startsWith(`${unpackedRoot}/`),
   })
   console.log(`afterPack security ok: ${basename(context.appOutDir)} (${entries.length} ASAR entries)`)
+  await signBundledBrowserRuntime(context)
+}
+
+/** 收集内置运行时里的嵌套 `.app`，**命中即不再深入**（整包签一次就覆盖里面的 helper）。 */
+async function collectNestedAppBundles(root) {
+  const bundles = []
+  const walk = async (directory) => {
+    let entries
+    try {
+      entries = await readdir(directory, { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue
+      const path = join(directory, entry.name)
+      if (entry.name.endsWith('.app')) {
+        bundles.push(path)
+        continue
+      }
+      await walk(path)
+    }
+  }
+  await walk(root)
+  return bundles
+}
+
+/**
+ * 给内置 CloakBrowser 的嵌套 `Chromium.app` 签一次 —— **bundle 级，不是逐文件**。
+ *
+ * 必须签：Developer ID 应用里嵌一份 ad-hoc 签名的可执行代码，公证会拒。
+ *
+ * 必须按 bundle 签（实测代价）：交给 electron-builder 的签名走查，会把这棵树里几千个 `.pak`
+ * 之类的**数据文件逐个** `codesign`，每个还带 `--timestamp`（一次 Apple 时间戳服务往返），
+ * 打包卡在签名阶段以小时计；给数据文件单独盖签名本身也是错的，它们本该由所属 bundle 的
+ * `CodeResources` 封印覆盖。因此 `electron-builder.yml` 用 `mac.signIgnore` 把这棵树排除，
+ * 由这里整包签一次（实测 ~3 秒）。afterPack 跑在签名之前，外层 app 的签名随后按哈希封印整个
+ * `Resources`，嵌套签名保持有效。
+ *
+ * entitlements 用 **inherit 档**：Chromium 要 JIT / 可执行内存 / 关闭库校验，但**不能**带
+ * `keychain-access-groups`——那一位要 provisioning profile 授权，嵌套 bundle 没有。
+ *
+ * > 历史坑：这一步曾报 `unsealed contents present in the root directory of an embedded
+ * > framework`。根因不在签名，而在**符号链接被解析成了绝对路径**（`fs.cp` 的
+ * > `verbatimSymlinks` 默认值），`Versions/Current` 一断，framework 结构就散了。
+ * > 修在产出侧（`packageCloakBrowserResources.mjs`），不是在这里加 workaround。
+ */
+async function signBundledBrowserRuntime(context) {
+  if (context.electronPlatformName !== 'darwin') return
+  const identity = context.packager.platformSpecificBuildOptions?.identity
+  // `--dir` 装配或本机没配签名身份：不签也不炸（安全断言已经跑完了）。
+  if (!identity) return
+
+  const runtimeRoot = join(context.packager.getResourcesDir(context.appOutDir), 'cloakbrowser')
+  if (!(await pathExists(runtimeRoot))) return
+
+  const bundles = await collectNestedAppBundles(runtimeRoot)
+  for (const bundle of bundles) {
+    await runCommand('codesign', [
+      '--sign',
+      identity,
+      '--force',
+      '--deep',
+      '--timestamp',
+      '--options',
+      'runtime',
+      '--entitlements',
+      join(repoRoot, 'build', 'entitlements.mac.inherit.plist'),
+      bundle,
+    ])
+  }
+  console.log(`afterPack: 内置浏览器运行时已按 bundle 签名（${bundles.length} 个 .app）`)
 }
 
 async function runCommand(executable, args) {
