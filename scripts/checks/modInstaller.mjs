@@ -255,12 +255,20 @@ step('闭集外的 id 一律拒（形态合法也不行：目录里根本没有�
   assert.ok(!isAppResourcePluginId('Bad Id!'), '非法形态应拒')
   assert.ok(!isAppResourcePluginId(''), '空 id 应拒')
 })
-step('随包 7 id 全部可解析（闭集成员）', () => {
-  assert.equal(BundledAppResourcePluginIdList.length, 7)
+step('随包 6 id 全部可解析（闭集成员）', () => {
+  assert.equal(BundledAppResourcePluginIdList.length, 6)
   for (const id of BundledAppResourcePluginIdList) {
     assert.ok(isAppResourcePluginId(id), `${id} 应过闭集门`)
     assert.ok(isBundledAppResourcePluginId(id), `${id} 应是闭集成员`)
   }
+})
+
+// CloakBrowser 已改为随应用包内置（extraResources），不再是「装了才有」的资源插件。
+// 钉住这一条：它一旦被谁加回插件目录，就等于用户又能「卸载」一个其实随包恒在的运行时，
+// 而目录里那颗安装按钮没有任何东西可装。可用性判定的家在 velaros.browser mod 的激活态。
+step('cloakbrowser 不在资源插件闭集里（已内置，不是可装插件）', () => {
+  assert.ok(!isBundledAppResourcePluginId('cloakbrowser'))
+  assert.ok(!isAppResourcePluginId('cloakbrowser'))
 })
 
 // ── ⑨ 市场入口走唯一安装器（裸 md → 合成 pack → 版本化 / 正文 / 卸载） ──────────

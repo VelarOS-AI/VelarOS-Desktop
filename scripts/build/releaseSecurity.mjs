@@ -104,6 +104,20 @@ async function assertNoSourceMapDirective(path, label) {
   }
 }
 
+/**
+ * 把文件尾部的 sourceMappingURL 注释剪掉（返回新内容；没有就原样返回）。
+ *
+ * 给**第三方 vendor 运行时**的剪枝用（`packageCloakBrowserResources.mjs`）：那些包是公开 npm
+ * 代码，带 map 注释既不泄露我们的源码也没用，但会让 afterPack 的 `assertSafeFileTree` 整包失败。
+ * 剪枝规则必须与门禁判据同一条正则——这里导出的是**同一个** `trailingSourceMapDirective`，
+ * 不允许剪枝方自己再抄一份：抄一份就会在门禁收紧时悄悄漏过。
+ */
+function stripTrailingSourceMapDirective(source) {
+  if (!hasSourceMapDirective(source)) return source
+  // 只重写门禁真正检查的那 8KB 尾巴，前面的内容一个字节都不碰。
+  return source.slice(0, -8_192) + source.slice(-8_192).replace(trailingSourceMapDirective, '\n')
+}
+
 function hasSourceMapDirective(source) {
   // sourcemap 注释按规范位于文件尾；只检查尾部，避免把 TypeScript 编译器等依赖中
   // 用于“生成该注释”的字符串模板误判成当前 bundle 自己启用了 map。
@@ -415,5 +429,10 @@ export {
   assertNoExternalizedVelarosPackages,
   assertSafeFileTree,
   assertSafeUnpackedTree,
+  // 下面三个是给 vendor 运行时剪枝复用的**门禁判据本体**，不是新规则：
+  // 剪枝方按它们剪，门禁按它们判，两边永远同一条尺子。
+  forbiddenSourceExtension,
+  inspectableBundleExtension,
+  stripTrailingSourceMapDirective,
   verifyProductionBuild,
 }

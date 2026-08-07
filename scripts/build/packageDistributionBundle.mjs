@@ -16,8 +16,11 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const APP_NAME = 'VelarOS.app'
 // 与 Bootstrap.ts 的 APP_DISPLAY_NAME 一致；决定 Application Support 下的目录名。
 const APP_DISPLAY_NAME = 'VelarOS Desktop'
-// 三个资源插件都改为侧载，本体不内置（与 electron-builder.yml 的 extraResources 排除一致）。
-const SIDELOAD_PLUGINS = ['codegraph', 'markitdown', 'cloakbrowser']
+// 侧载插件：本体不内置，靠离线包手动装进 userData。
+// cloakbrowser 已于「真内置」批次移出本表——它现在由 electron-builder 的 extraResources
+// 打进 Contents/Resources/cloakbrowser/，再侧载一份只会得到两份 361MiB 的运行时，
+// 且 userData 那份 resolver 根本扫不到（见 docs/packaging.md「CloakBrowser 内置」）。
+const SIDELOAD_PLUGINS = ['codegraph', 'markitdown']
 
 const bundleDir = join(repoRoot, 'release', 'bundle')
 

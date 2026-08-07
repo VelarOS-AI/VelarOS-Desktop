@@ -20,6 +20,13 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 import { invokeModCapability } from '../../apps/desktop/src/main/kernel/ModCapabilityBroker.ts'
+import {
+  BundledOfficialTrust,
+  CommunityRequestablePermissions,
+  DesktopModPermissionBroker,
+  isOfficialOnlyPermission,
+  OfficialOnlyPermissions,
+} from '../../apps/desktop/src/main/kernel/ModPermissionBroker.ts'
 import { parseModShellContributions } from '../../apps/desktop/src/main/kernel/ModShellContributions.ts'
 import { resolveModShellSlotContributions } from '../../apps/desktop/src/renderer/src/features/shell/contributions/modShellContributionModel.ts'
 import {
@@ -552,6 +559,136 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
     assert.ok(
       !/grantModPermission|approveModPermission/u.test(contractSource),
       '渲染层不得有「授予」IPC：那是绕过 Ring 0 的第二条授权面'
+    )
+  })
+}
+
+// ─── ⑧：§15 Ring 0 权限位分档执法 ──────────────────────────────────────────
+//
+// 判决：官方专属位（`process:exec` / `fs:write` / `agent:execute` + 一切表外未知位）对非
+// `bundled-official` 调用方**直接 denied，且不弹授权框**——弹框等于告诉用户「你可以点同意」，
+// 而这一档没有同意这条路。社区可申请位（`fs:read` / `browser:control`）机制原样不动。
+{
+  const createBroker = (trust, { storedGrant = false } = {}) => {
+    const prompts = []
+    const audit = []
+    const written = []
+    const broker = new DesktopModPermissionBroker({
+      grants: {
+        isGranted: () => storedGrant,
+        grant: async (modId, permission) => {
+          written.push([modId, permission])
+        },
+      },
+      prompt: {
+        requestGrant: async (request) => {
+          prompts.push(request)
+          return true
+        },
+      },
+      resolveTrust: () => trust,
+      audit: (entry) => audit.push(entry),
+    })
+    return { broker, prompts, audit, written }
+  }
+  const ask = (broker, permission, modId = 'acme.demo') =>
+    broker.request({ moduleId: modId, generation: 1, permission })
+  // 社区档的三种真实取值：签名市场件、本地开发件、以及回查不到（未装载 / 已停用）。
+  const communityTrusts = ['marketplace-signed', 'local-dev', null]
+
+  step('⑧ 分档表自洽：官方档表内位确实落官方档，社区白名单位确实不落', () => {
+    for (const permission of OfficialOnlyPermissions)
+      assert.ok(isOfficialOnlyPermission(permission), `${permission} 必须是官方专属档`)
+    for (const permission of CommunityRequestablePermissions)
+      assert.ok(!isOfficialOnlyPermission(permission), `${permission} 必须留在社区可申请档`)
+  })
+
+  await asyncStep('⑧ 官方专属位 × 社区信任级 → 恒 denied，且 prompt 端口零调用', async () => {
+    for (const trust of communityTrusts)
+      for (const permission of OfficialOnlyPermissions) {
+        const { broker, prompts, audit, written } = createBroker(trust)
+        const decision = await ask(broker, permission)
+        assert.equal(decision.status, 'denied', `${permission} @ ${trust} 必须被拒`)
+        assert.match(decision.reason, /仅官方扩展可用/u, '拒绝文案必须说清这是分档，不是用户拒了')
+        assert.deepEqual(prompts, [], `${permission} @ ${trust} 不该弹授权框`)
+        assert.deepEqual(written, [], '被分档拒掉的位不许落进授权账本')
+        assert.deepEqual(audit.map((entry) => entry.source), ['official-only-tier'])
+      }
+  })
+
+  await asyncStep('⑧ 表外未知位从严：没进社区白名单的一律按官方档拒（fail-closed）', async () => {
+    // `process:exec:unsafe` 今天就在 i18n 权限表里，是这条规则的现役用例，不是假想。
+    for (const permission of ['process:exec:unsafe', 'wildcard:brand-new-bit', 'fs:*']) {
+      const { broker, prompts } = createBroker('marketplace-signed')
+      assert.equal((await ask(broker, permission)).status, 'denied', `${permission} 必须从严`)
+      assert.deepEqual(prompts, [])
+    }
+  })
+
+  await asyncStep('⑧ 分档在查账本之前：存量旧授权救不了社区档的官方专属位', async () => {
+    const { broker, prompts, audit } = createBroker('marketplace-signed', { storedGrant: true })
+    const decision = await broker.request({ moduleId: 'acme.demo', generation: 1, permission: 'fs:write' })
+    assert.equal(decision.status, 'denied', '分档规则上线前落盘的批准必须当场失效')
+    assert.deepEqual(prompts, [])
+    assert.equal(audit[0].source, 'official-only-tier', '来源不能记成 stored-grant')
+  })
+
+  await asyncStep('⑧ 官方档放行到授权面，不是自动 granted（默认 deny 铁律没被分档架空）', async () => {
+    for (const permission of OfficialOnlyPermissions) {
+      const { broker, prompts, written } = createBroker(BundledOfficialTrust)
+      assert.equal((await ask(broker, permission)).status, 'granted')
+      assert.equal(prompts.length, 1, `${permission} 对官方件仍须过一次用户授权`)
+      assert.deepEqual(written, [['acme.demo', permission]])
+    }
+    // 官方件被用户点了「拒绝」照样是 denied：分档只决定「能不能问」，不决定答案。
+    const refusing = new DesktopModPermissionBroker({
+      grants: { isGranted: () => false, grant: async () => {} },
+      prompt: { requestGrant: async () => false },
+      resolveTrust: () => BundledOfficialTrust,
+    })
+    assert.equal((await ask(refusing, 'fs:write')).status, 'denied')
+  })
+
+  await asyncStep('⑧ 社区可申请位机制不动：仍是默认 deny → 弹框 → 记住', async () => {
+    for (const trust of communityTrusts)
+      for (const permission of CommunityRequestablePermissions) {
+        const { broker, prompts, written } = createBroker(trust)
+        assert.equal((await ask(broker, permission)).status, 'granted')
+        assert.equal(prompts.length, 1, `${permission} @ ${trust} 必须照旧问用户`)
+        assert.deepEqual(written, [['acme.demo', permission]])
+      }
+  })
+
+  step('⑧ 信任级只从激活态回查取，不读调用方自填的 details', () => {
+    const brokerSource = readSource('apps/desktop/src/main/kernel/ModPermissionBroker.ts')
+    const code = brokerSource.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/\/\/.*$/gmu, '')
+    assert.ok(
+      /this\.ports\.resolveTrust\(modId\)/u.test(code),
+      '分档必须拿宿主认定的调用方身份去回查信任级'
+    )
+    // `details` 属于 KernelModulePermissionRequest —— 模块侧可原样透传。读它判档 =
+    // 社区 mod 自称 bundled-official 就能拿到 process:exec。
+    assert.ok(
+      !/details[\s\S]{0,20}\.trust|trust[^\n]*details/u.test(code),
+      'broker 不许从 details 里取信任级：那是调用方自己填的字段，可伪造'
+    )
+    assert.ok(
+      code.indexOf('isOfficialOnlyPermission(') < code.indexOf('this.ports.grants.isGranted('),
+      '分档执法必须排在查账本与弹框之前'
+    )
+  })
+
+  step('⑧ 装配层把信任级绑到激活态报告，不给第二个信任级来源', () => {
+    const compositionSource = readSource('apps/desktop/src/main/bootstrap/Composition.ts')
+    assert.ok(
+      /resolveTrust: \(modId\) =>\s*modServiceRef\?\.resolveShellCapabilityOrigin\(modId\)\?\.trust \?\? null,/u.test(
+        compositionSource
+      ),
+      '装配层必须把 resolveTrust 绑到 modService 的激活态回查'
+    )
+    assert.ok(
+      /modServiceRef = modService/u.test(compositionSource),
+      '延迟解引用的闭包必须真的被赋值，否则信任级永远是 null'
     )
   })
 }

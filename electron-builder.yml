@@ -40,7 +40,9 @@ electronFuses:
 files:
   - out/**
   - package.json
-  # out/resources 和 .whisper-build 都是插件构建/缓存目录，绝不能随主体应用分发。
+  # out/resources 和 .whisper-build 都是插件构建/缓存目录，不进 asar。
+  # 注意 cloakbrowser 是例外：它已内置，但走下面的 extraResources 落在 asar **外**
+  # （resolver 按 process.resourcesPath 拼路径找它，进了 asar 反而找不到）。
   - '!out/resources/**'
   - '!out/.whisper-build/**'
   - '!**/*.map'
@@ -75,10 +77,24 @@ files:
   - '!node_modules/react-day-picker/**'
   - '!node_modules/katex/**'
 
-# 资源插件和 Desktop 主体完全分离：codegraph / markitdown / cloakbrowser /
-# computer-use / whisper 都不进入应用包。它们由独立插件构建上传到 GitHub Release，
-# Cloud 按 tag + asset id 取得下载响应，Desktop 再经鉴权接口按需安装到 userData。
-# 因此这里故意不配置 extraResources，避免插件更新导致主程序重新构建和发版。
+# 资源插件与 Desktop 主体分离的默认仍然成立：codegraph / markitdown / computer-use /
+# whisper 都不进应用包，由独立插件构建上传到 GitHub Release，Cloud 按 tag + asset id 取得
+# 下载响应，Desktop 再经鉴权接口按需安装到 userData。
+#
+# **cloakbrowser 是唯一例外，已改为真内置**（用户拍板：直接内置使用）。理由与代价都写在
+# docs/packaging.md 的「CloakBrowser 内置」一节：后台浏览器代理是浏览器工作区的核心能力，
+# 而按需下载那条路对它一直是死的（resolver 从不扫 userData 插件目录），装了也起不来。
+# 代价是安装包 +361MiB（其中 352MiB 是 Chromium）。
+#
+# 必须落在 asar **外**：resolver 用 process.resourcesPath 拼真实文件路径再 import()，
+# asar 内的虚拟路径它 existsSync 不到；也不能走 app.asar.unpacked——发布门禁禁止 JS 出现在
+# unpacked 目录。因此这里是 extraResources，落点 Contents/Resources/cloakbrowser/。
+#
+# 不配 filter 剪 .map/.d.ts：剪枝在构建期由 packageCloakBrowserResources.mjs 做掉了。
+# 这里再加一份 filter 只会把「产物不干净」这件事悄悄盖住，而 afterPack 的门禁应当当场报红。
+extraResources:
+  - from: out/resources/cloakbrowser
+    to: cloakbrowser
 
 # 原生模块（含 .node）不能从 asar 内 dlopen/exec，必须解包到 app.asar.unpacked。
 # 关闭 smartUnpack，防止 electron-builder 因发现一个原生二进制就把整个依赖目录的

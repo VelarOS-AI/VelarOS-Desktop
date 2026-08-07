@@ -4,10 +4,15 @@
 // background browser delegates do not depend on app runtime node_modules.
 import { spawn } from 'node:child_process'
 import { constants } from 'node:fs'
-import { access, cp, mkdir, rm, writeFile } from 'node:fs/promises'
+import { access, cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import {
+  forbiddenSourceExtension,
+  inspectableBundleExtension,
+  stripTrailingSourceMapDirective,
+} from './releaseSecurity.mjs'
 import { ResourcePlugins } from './resourcePluginCatalog.mjs'
 
 const CloakBrowserVersion = ResourcePlugins.find(({ id }) => id === 'cloakbrowser').version
@@ -71,6 +76,60 @@ async function writePackageManifest(packageRoot) {
   )
 }
 
+/**
+ * 收集可剪枝文件，**跳过一切 `.app` 嵌套 bundle**。
+ *
+ * `cache` 下的 `Chromium.app` 是带签名的 bundle：改它里面任何一个字节都会让签名失效，
+ * 后续 electron-builder 重签与公证当场失败。实测它内部也没有 `.map` / `.d.ts` / 松散 JS，
+ * 全部 285 个待剪文件都在 `node_modules` 下，所以整个跳过它没有代价。
+ */
+async function collectSanitizableFiles(root) {
+  const files = []
+  const walk = async (directory) => {
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      const path = join(directory, entry.name)
+      if (entry.isDirectory()) {
+        if (entry.name.endsWith('.app')) continue
+        await walk(path)
+        continue
+      }
+      if (entry.isFile()) files.push(path)
+    }
+  }
+  await walk(root)
+  return files
+}
+
+/**
+ * 让 vendor 运行时过得了发布门禁 —— **内置进应用包的前提**。
+ *
+ * `releaseSecurity.mjs` 的 afterPack 会扫 `Contents/Resources` 全树，命中 `.map` / `.d.ts` /
+ * 尾部 `sourceMappingURL` 就整包失败；而 cloakbrowser + playwright-core 的 npm 产物带着
+ * 285 个 map/声明文件和 96 个 map 注释。以前它走侧载、不进包，所以这事没暴露过。
+ *
+ * 选剪枝而不是给门禁开例外：例外会在 `Contents/Resources` 上开一个长期的白名单口子，
+ * 而这些文件对运行时零用处（纯类型与调试产物，4.8M 死重量）。剪掉之后门禁**一条都不用放宽**。
+ * 判据直接复用门禁自己的正则，不另抄一份。
+ */
+async function sanitizeRuntimeTree(root) {
+  let removed = 0
+  let stripped = 0
+  for (const path of await collectSanitizableFiles(root)) {
+    if (forbiddenSourceExtension.test(path)) {
+      await rm(path)
+      removed += 1
+      continue
+    }
+    if (!inspectableBundleExtension.test(path)) continue
+    const source = await readFile(path, 'utf8')
+    const sanitized = stripTrailingSourceMapDirective(source)
+    if (sanitized === source) continue
+    await writeFile(path, sanitized)
+    stripped += 1
+  }
+  console.log(`Sanitized CloakBrowser runtime: removed ${removed} source/map files, stripped ${stripped} sourceMappingURL directives.`)
+}
+
 async function copyPreparedRuntime(sourceRoot) {
   await mkdir(outputRoot, { recursive: true })
   await rm(outputPackageRoot, { recursive: true, force: true })
@@ -108,5 +167,7 @@ if (preparedRuntimeRoot) {
 } else {
   await createRuntimeFromPackages()
 }
+// 剪枝放在两条构建路径**之后**：无论运行时是现装的还是拷来的，进包的那份都必须是干净的。
+await sanitizeRuntimeTree(outputPackageRoot)
 
 console.log(`Bundled CloakBrowser resource: ${packageName}`)
