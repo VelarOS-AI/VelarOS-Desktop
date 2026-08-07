@@ -10,5 +10,7 @@
   "@velaros-ai/model",
   "@velaros-ai/office",
   "@velaros-ai/system",
-  "@velaros-ai/project"
+  "@velaros-ai/project",
+  "@velaros-ai/remote-host",
+  "@velaros-ai/surface-protocol"
 ]

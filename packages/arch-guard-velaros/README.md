@@ -34,11 +34,11 @@ export default defineConfig({
 })
 ```
 
-That single-line wiring contributes **70 registered checks** in total:
+That single-line wiring contributes **71 registered checks** in total:
 
 - **code-style pack**（37 条公开包 `code-style/*` + 7 条本仓专属 `velaros/code-style/*`）— see below.
 - **1 prompt/tool-schema guardrail** for model-facing tool descriptions: `velaros/prompts/workspace-tool-name-references`.
-- **14 native project architecture checks**: `velaros/browser-composition-boundary`, `velaros/capability-ownership-boundary`, `velaros/centralized-runtime-config`, `velaros/memory-product-boundary`, `velaros/model-provider-bindings`, `velaros/model-runtime-composition`, `velaros/no-enum-dispatch-regression`, `velaros/renderer-portable-package-boundary`, `velaros/renderer-styles`, `velaros/require-approval-port-for-confirmation`, `velaros/shared-core-single-source`, `velaros/tool-file-boundaries`, `velaros/workbench-product-boundary`, `velaros/workstream-ownership`.
+- **15 native project architecture checks**: `velaros/browser-composition-boundary`, `velaros/capability-ownership-boundary`, `velaros/centralized-runtime-config`, `velaros/main-bundle-platform-packages`, `velaros/memory-product-boundary`, `velaros/model-provider-bindings`, `velaros/model-runtime-composition`, `velaros/no-enum-dispatch-regression`, `velaros/renderer-portable-package-boundary`, `velaros/renderer-styles`, `velaros/require-approval-port-for-confirmation`, `velaros/shared-core-single-source`, `velaros/tool-file-boundaries`, `velaros/workbench-product-boundary`, `velaros/workstream-ownership`.
 - **5 remaining legacy project architecture checks** (IPC, renderer registries, object assembly, publishable package boundaries, source layer boundaries) — still bridged from `src/legacy/architecture*.mjs` until those are also split.
 - **5 VelarOS-hosted generic-policy check instances** with VelarOS-tuned defaults: `docs/markdown-link-integrity`, `docs/markdown-path-lowercase`, `docs/module-docs-index`, `i18n/locale-key-parity`, `comments/responsibility-comment-drift`.
 - **1 core generic check instance**: `duplication/cross-file`.

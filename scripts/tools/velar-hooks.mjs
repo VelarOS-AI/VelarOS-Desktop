@@ -441,7 +441,7 @@ async function main() {
   }
 
   if (command === 'navigate') {
-    // navigate --page chat|tasks|archive|profile|token-usage|settings [--tab plugins] [--focus provider]
+    // navigate --page chat|tasks|archive|profile|token-usage|mods|settings [--tab plugins] [--focus provider]
     // 页面名与主进程 validPages 单源一致；传错时错误信息会把全表列出来。
     printCommandResult(
       await postHookCommand({

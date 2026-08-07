@@ -10,7 +10,7 @@
 //  ② 条件求值：闭集条件键合取、space 析取、空 space 数组 fail-closed；
 //  ③ 意图路由：四条意图各命中各自端口；端口缺席 → unavailable；invoke-capability 无 broker → deny；
 //     open-url 协议白名单；T3 code-handler 留位不实装；
-//  ④ 绞杀者验收：舞台四按钮的手写常量 / 辅助页签运行时数组 / Dock 的 items.map 渲染路径**物理删除**，
+//  ④ 绞杀者验收：舞台按钮的手写常量 / 辅助页签运行时数组 / Dock 的 items.map 渲染路径**物理删除**，
 //     三处内置面改走注册表；
 //  ⑤ mod 物化 + 宽容解析：激活态才出、停用即消失、来源标注、意图闭集不被绕过；
 //     形态宽容（坏形状降级不拒载）× 语义零宽容（缺 id/label/command/渲染档一律丢弃 + 可读诊断）。
@@ -366,7 +366,7 @@ console.log('shellContributionWiring: 壳 UI 三轴贡献构造级探针')
     'apps/desktop/src/renderer/src/features/chat/surfaces/ChatSpaceSwitcher.tsx'
   )
 
-  step('④ 舞台四按钮的手写 topBarControls 常量已物理删除（注释里的历史说明不算）', () => {
+  step('④ 舞台按钮的手写 topBarControls 常量已物理删除（注释里的历史说明不算）', () => {
     assert.ok(
       !/(?:const|let|var|function)\s+topBarControls\b/u.test(chromeSource),
       'ChatWorkspaceStageChrome 不该再声明 topBarControls 手写常量'
@@ -425,19 +425,16 @@ console.log('shellContributionWiring: 壳 UI 三轴贡献构造级探针')
     assert.ok(switcherSource.includes('materializeModShellDockContributions'))
   })
 
-  step('④ 舞台四按钮注册项齐全，且可见性走闭集条件而非内联合取', () => {
+  step('④ 舞台三按钮注册项齐全，且可见性走闭集条件而非内联合取', () => {
     const contributions = buildProjectStageActionContributions({
       t: (key) => key,
       isWorkspaceStageExpanded: false,
       isWorkspaceStageOpen: true,
       isWorkspaceStageFilePanelOpen: false,
       hasWorkspaceStage: true,
-      debugOpen: false,
-      canToggleDebugPane: true,
       onToggleWorkspaceStageExpanded: () => undefined,
       onToggleWorkspaceStageFilePanel: () => undefined,
       onToggleWorkspaceStageOpen: () => undefined,
-      onToggleDebugPane: () => undefined,
     })
     assert.deepEqual(
       contributions.map((entry) => entry.id),
@@ -445,7 +442,6 @@ console.log('shellContributionWiring: 壳 UI 三轴贡献构造级探针')
         WorkspaceStageActionContributionIds.stageExpand,
         WorkspaceStageActionContributionIds.fileTree,
         WorkspaceStageActionContributionIds.stageVisibility,
-        WorkspaceStageActionContributionIds.debugPane,
       ]
     )
     assert.ok(contributions.every((entry) => entry.source === null))
@@ -463,21 +459,28 @@ console.log('shellContributionWiring: 壳 UI 三轴贡献构造级探针')
     ])
   })
 
-  step('④ 无调试档 / 无宿主开关时不注册调试按钮（不出点了没反应的按钮）', () => {
-    const withoutHandler = buildProjectStageActionContributions({
-      t: (key) => key,
-      isWorkspaceStageExpanded: false,
-      isWorkspaceStageOpen: true,
-      isWorkspaceStageFilePanelOpen: false,
-      hasWorkspaceStage: true,
-      debugOpen: false,
-      canToggleDebugPane: false,
-      onToggleWorkspaceStageExpanded: () => undefined,
-      onToggleWorkspaceStageFilePanel: () => undefined,
-      onToggleWorkspaceStageOpen: () => undefined,
-      onToggleDebugPane: () => undefined,
-    })
-    assert.ok(!withoutHandler.some((entry) => entry.id === WorkspaceStageActionContributionIds.debugPane))
+  // 调试面板开关不再是舞台注册项：它与舞台布局无关，收进顶栏右上角的「⋯」溢出菜单（App 持有开关）。
+  // 这一格钉的是「别再往舞台注册项里塞回去」——塞回去就会每种舞台各出一个扳手。
+  step('④ 调试面板开关已移出舞台注册项，收在顶栏溢出菜单里', () => {
+    const builtinSource = readSource(
+      'apps/desktop/src/renderer/src/features/shell/contributions/builtinShellContributions.ts'
+    )
+    assert.ok(
+      !/debugPane\s*:/u.test(builtinSource),
+      '舞台注册项不该再带调试面板一格（它归顶栏溢出菜单）'
+    )
+    assert.ok(
+      !Object.keys(WorkspaceStageActionContributionIds).includes('debugPane'),
+      'WorkspaceStageActionContributionIds 不该再有 debugPane'
+    )
+
+    const overflowSource = readSource(
+      'apps/desktop/src/renderer/src/features/chat/surfaces/ChatTopBarOverflowMenu.tsx'
+    )
+    assert.ok(
+      overflowSource.includes('onToggleDebugPane') && overflowSource.includes('debug.panelLabel'),
+      '调试面板开关必须在顶栏溢出菜单里有唯一落点'
+    )
   })
 
   step('④ 空间 Dock 项：id 稳定、顺序可复现、单元格渲染仍归壳自身', () => {

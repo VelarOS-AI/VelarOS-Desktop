@@ -492,10 +492,28 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
       'Desktop 必须注入真实 permission broker：不注入 = invoke-capability 对任何声明了权限位的操作恒为砖'
     )
     assert.ok(
-      /requestPermission: \(capabilityId, request\) =>\s*kernelRuntime\.requestCapabilityPermission\(/u.test(
+      /requestPermission: \(capabilityId, request, attribution\) =>\s*kernelRuntime\.requestCapabilityPermission\(\s*capabilityId,\s*request,\s*attribution\s*\)/u.test(
         compositionSource
       ),
       '装配层必须把权限端口绑到 kernel 的 Ring 0 出口，不给替代实现'
+    )
+    // 调用方归属必须一路传到底。
+    //
+    // Kernel 的 `moduleId` 是能力**提供方**（`KernelModuleHost` 用 `handle.ownerModuleId` 填），
+    // 少了 `callerModuleId` 这一路，授权就记在提供方头上：mod A 批准之后，任何调同一提供方的
+    // mod B 静默复用那张批准——「批准不跨 mod 泛化」这条不变量在装配上直接失效，而单看
+    // broker 的代码它还是对的。所以钉在这里：三处只要有一处把参数丢了，本条即红。
+    assert.ok(
+      /\{ callerModuleId: modId \}/u.test(
+        readSource('apps/desktop/src/main/kernel/ModCapabilityBroker.ts')
+      ),
+      'ModCapabilityBroker 必须把回查过的发起方 modId 作为 callerModuleId 传给 Ring 0，否则授权记在能力提供方头上'
+    )
+    assert.ok(
+      /request\.callerModuleId \?\? request\.moduleId/u.test(
+        readSource('apps/desktop/src/main/kernel/ModPermissionBroker.ts')
+      ),
+      '授权账本必须按调用方记账（callerModuleId 优先），只有内核内部调用才回落提供方'
     )
   })
 

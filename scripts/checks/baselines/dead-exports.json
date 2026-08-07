@@ -512,6 +512,7 @@
   ],
   "apps/desktop/src/renderer/src/components/business/workspace/workspaceSpaceDescriptors.ts": [
     "WORKSPACE_SPACE_DESCRIPTORS",
+    "WORKSPACE_SPACE_ORDER",
     "WorkspaceSpaceDescriptor"
   ],
   "apps/desktop/src/renderer/src/components/chat/browser/chrome/browserHeaderControls.pure.ts": [
@@ -593,8 +594,7 @@
     "SettingsContributionIndexOptions",
     "SettingsContributionInput",
     "SettingsContributionRenderContext",
-    "SettingsContributionSource",
-    "SettingsDomain"
+    "SettingsContributionSource"
   ],
   "apps/desktop/src/renderer/src/components/settings/sections/PrimaryColorPicker.tsx": [
     "PrimaryColorPickerProps"
@@ -891,9 +891,6 @@
   "apps/desktop/src/renderer/src/hooks/chat/messages/useUserActionCardViewModel.ts": [
     "UseUserActionCardViewModelReturn"
   ],
-  "apps/desktop/src/renderer/src/hooks/chat/runtime/effects/chatExecutionRewindEffects.ts": [
-    "extractRollbackChangeIds"
-  ],
   "apps/desktop/src/renderer/src/hooks/chat/runtime/effects/ChatStreamEventApplicator.ts": [
     "ChatStreamEventApplicatorContext"
   ],
@@ -1085,10 +1082,6 @@
     "CliConnectorActionViewModel",
     "UseCliConnectorSettingsReturn"
   ],
-  "apps/desktop/src/renderer/src/hooks/settings/useCustomAgentSettings.ts": [
-    "CustomAgentEditorViewModel",
-    "UseCustomAgentSettingsReturn"
-  ],
   "apps/desktop/src/renderer/src/hooks/settings/useModSettings.ts": [
     "ModSettingsViewModel"
   ],
@@ -1101,12 +1094,6 @@
   ],
   "apps/desktop/src/renderer/src/hooks/settings/useSettingsPageModel.ts": [
     "SettingsPageModel"
-  ],
-  "apps/desktop/src/renderer/src/hooks/settings/useSkillMarketplaceSettings.ts": [
-    "SkillPreviewViewModel",
-    "UseSkillMarketplaceSettingsReturn",
-    "buildInstalledSkillViewModels",
-    "filterVisibleSkillSummaries"
   ],
   "apps/desktop/src/renderer/src/hooks/settings/useSystemSettings.ts": [
     "UseDefaultEditorSettingsReturn",
@@ -1215,11 +1202,6 @@
   "apps/desktop/src/renderer/src/utils/chat/chatDraftInsertion.utils.ts": [
     "ClaimedChatDraftInsertion",
     "InsertChatDraftEventName"
-  ],
-  "apps/desktop/src/renderer/src/utils/chat/chatHistoryRewind.utils.ts": [
-    "HistoryMessageRewindContext",
-    "HistoryMessageRewindFileEffects",
-    "HistoryMessageRewindOptions"
   ],
   "apps/desktop/src/renderer/src/utils/chat/chatTrace.utils.ts": [
     "ChatTraceMeta",
