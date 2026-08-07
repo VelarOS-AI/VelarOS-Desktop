@@ -150,7 +150,7 @@ CloakBrowser **随应用包分发**，不再是「装了才有」的资源插件
 # 常规：现装（需要 bun + npm registry + Chromium 下载源）
 node scripts/build/packageCloakBrowserResources.mjs
 
-# 用本机已有副本（离线可用；本次内置即用此法，源为 v0.1.9 发行归档，版本 0.3.32 与 catalog 一致）
+# 用本机已有副本（离线可用；源必须是**符号链接完好**的运行时，别拿旧发行归档，见下方签名坑②）
 VELAROS_CLOAKBROWSER_RESOURCE_SOURCE=/absolute/path/to/cloakbrowser-darwin-arm64 \
   node scripts/build/packageCloakBrowserResources.mjs
 ```
@@ -162,9 +162,41 @@ VELAROS_CLOAKBROWSER_RESOURCE_SOURCE=/absolute/path/to/cloakbrowser-darwin-arm64
 > 因此**门禁一条都没有放宽**。剪枝**跳过 `Chromium.app`**：改签名 bundle 里任何一个字节都会让
 > 签名失效；实测它内部本来也没有可剪的文件。
 
-**签名**：`Chromium.app` 出厂是 ad-hoc 签名，进 `Contents/Resources` 后由 electron-builder 连带
-重签。`build/entitlements.mac.plist` 已有 Chromium 需要的 `allow-jit` /
-`allow-unsigned-executable-memory` / `disable-library-validation`，无需新增。
+### 签名（两条都踩过，都已修）
+
+`Chromium.app` 出厂是 ad-hoc 签名，进包后必须重签成 Developer ID——公证不接受 Developer ID
+应用里嵌一份 ad-hoc 签名的可执行代码。
+
+**① 逐文件签 → 以小时计**。默认交给 electron-builder 的签名走查，会把这棵树里几千个 `.pak`
+之类的**数据文件逐个** `codesign`，每个还带 `--timestamp`（一次 Apple 时间戳服务往返）；实测跑了
+20 分钟还没轮到外层 app。给数据文件单独盖签名本身也是错的——它们本该由所属 bundle 的
+`CodeResources` 封印覆盖。
+**修**：`mac.signIgnore` 把 `/Contents/Resources/cloakbrowser/` 排除出 electron-builder 的走查，
+改由 `releaseSecurity.mjs` 的 afterPack **按 bundle 整体签一次**（实测 ~3 秒）。afterPack 跑在签名
+之前，外层 app 随后按哈希封印整个 `Resources`，嵌套签名保持有效。
+
+**② 符号链接被解析成绝对路径 → 签名直接失败**。表现是两个看起来无关的报错：
+
+```
+unsealed contents present in the root directory of an embedded framework   # 签嵌套 Chromium 时
+VelarOS.app: invalid destination for symbolic link in bundle               # 签外层 app 时
+```
+
+根因是同一个：`fs.cp` 的 **`verbatimSymlinks` 默认值会把符号链接解析成绝对路径**再写下去，于是
+`Versions/Current -> 145.0.7632.109` 这类相对链接变成指向**构建机** `out/resources/…` 的绝对路径。
+`Versions/Current` 一断，framework 结构就散了（于是 ①「未封印内容」），装到用户机上更是一包死链。
+**修在产出侧**：`packageCloakBrowserResources.mjs` 与 `packageDistributionBundle.mjs` 的 `cp`
+一律显式 `verbatimSymlinks: true`，不是在签名侧加 workaround。
+
+> 注意 v0.1.9 那份发行归档里的 cloakbrowser **已经带着绝对链接**（就是这个默认值造成的），
+> 不能拿它当 `VELAROS_CLOAKBROWSER_RESOURCE_SOURCE` 的源。本次内置改为直接现装
+> （`node scripts/build/packageCloakBrowserResources.mjs`，无 env）。
+
+entitlements 用 **inherit 档**（`build/entitlements.mac.inherit.plist`：`allow-jit` /
+`allow-unsigned-executable-memory` / `disable-library-validation` 三位已齐）——**不能**用主档，
+那里的 `keychain-access-groups` 要 provisioning profile 授权，嵌套 bundle 没有。
+
+本机没配签名身份（或 `package:dir`）时 afterPack 跳过签名这一步，不报错。
 
 **遗留（未做，记账）**：`resourcePluginCatalog.mjs` 仍保留 cloakbrowser 条目——**打包需要它来构建
 产物**，但发布链（`plugins:archive` / publishing 三件套）也会因此继续把这份 361MiB 产物当可下载
