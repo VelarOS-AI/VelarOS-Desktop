@@ -22,9 +22,22 @@
   background: var(--card);
 }
 
+/*
+ * 身份区可以被压窄，**但不许被压没**。
+ *
+ * 上一版 `.identity` 只有 `min-w-0`、`.controls` 是 `shrink-0`：运行态控件从 1 个涨到 8 个
+ * （停止/重启/重载/换幕/缩放/截图/DevTools/调试）后总宽超过面板，于是先把身份区压成零宽——
+ * 工程名和运行状态药丸整块消失，恰好在最该看见它们的时候——再把自己顶出面板右缘，
+ * 最后那颗调试按钮被裁掉一半。侧栏聊天占掉约四成宽度的游戏空间里这是必然发生的。
+ *
+ * 现在：身份区留一条最小宽度地板（工程名 truncate、状态药丸 `shrink-0` 恒在），
+ * 控件区改为可收缩 —— 放不下就用它自己那条 `flex-wrap` 换行，而不是溢出被裁。
+ */
 .identity {
-  @apply flex min-w-0 items-center;
+  @apply flex min-w-0 shrink items-center;
   gap: var(--ui-space-control-x-sm);
+  flex-basis: 10rem;
+  min-width: 8rem;
 }
 
 .projectName {
@@ -43,8 +56,10 @@
   background: color-mix(in srgb, var(--status-green) 14%, transparent);
 }
 
+/* 去掉 shrink-0（判决见上方 .identity）：放不下先换行，不许挤掉身份区再溢出被裁。 */
 .controls {
-  @apply flex min-w-0 shrink-0 flex-wrap items-center justify-end;
+  @apply flex min-w-0 flex-wrap items-center justify-end;
+  flex: 1 1 auto;
   gap: var(--ui-space-control-x-sm);
 }
 
