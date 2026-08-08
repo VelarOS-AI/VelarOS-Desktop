@@ -28,9 +28,10 @@ type Translate = (key: MessageKey, params?: TranslateParams) => string
  * 以及已授权的 Ring 0 权限。逐轴贡献计数与装载诊断都已删除——那是给 mod 作者和排障用的
  * 内部账目，不是用户要在这一页读的东西（要看走 headless 与调试面板）。
  *
- * **随包官方件完全不在本页出现**（不是折叠、也不是调试档可见，是不渲染）：按
- * docs/mod-registry-settings-organization.md §12，官方发布的东西一律归「官方插件」页——
- * 基础设施那档恒不展示，出厂默认关的可选能力（game / remote-host）在那一页启停。
+ * **随包官方件里只藏「基础设施」那一档**（`visibility: 'internal'`，不是折叠、也不是调试档可见，
+ * 是不渲染）。出厂默认关的官方可选能力（game / remote-host）**照列在本页**：它们走的就是
+ * mod 装载链，按机制归类就该住这里——docs/mod-registry-settings-organization.md §12 的分界是
+ * 「会不会执行代码」，不是「官方还是社区」。详见下方 `userPacks` 处的判决注释。
  */
 
 /**
