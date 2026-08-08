@@ -106,6 +106,12 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
   // PathService 推导（本文件只做 append/prune，不自行拼数据根）。
   'apps/desktop/src/main/agent/context/ContextGovernanceWiring.ts',
   'apps/desktop/src/main/agent/custom-agents/CustomAgentFileStore.ts',
+  // 随包内置技能：**只读**枚举应用包自带的 skills-market/（开发下是仓库根、打包后在 asar 内）。
+  // 不落地、不写盘、不碰数据根，因此不属于「持久化文件访问」——把它塞进 storage/ 反而会让
+  // 「storage 层 = 用户数据」这条边界失真。扫描器刻意与 electron 解耦（BundledSkillCatalog），
+  // 好让 check:tool-budget 用同一个枚举器验可达性。
+  'apps/desktop/src/main/agent/skills/BundledSkillCatalog.ts',
+  'apps/desktop/src/main/agent/skills/BundledSkillProvider.ts',
   'apps/desktop/src/main/agent/skills/LegacySkillMigration.ts',
   'apps/desktop/src/main/codeIntelligence/codegraph/CodeGraphBinaryResolver.ts',
   'apps/desktop/src/main/codeIntelligence/codegraph/ProjectSourceReader.ts',

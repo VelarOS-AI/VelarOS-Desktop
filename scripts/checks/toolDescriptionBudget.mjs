@@ -8,10 +8,22 @@
  * 两条判据：
  *  1. **技能目录是宿主产物**。`usageSkillId` 指向 `skills-market/<id>.md`，Platform 包在定义期
  *     看不到它，只能由宿主侧回答「这个 id 有没有对应技能」。
- *  2. **运行时 fail-closed 会砖化工具面**。用户可能压根没装那份技能（技能市场是按需下载的），
- *     在 `ToolRegistry.register` 里因为「技能不存在」拒绝注册，等于让一条指路信息把工具本体
- *     一起干掉——按拦截三分法这不是「不可逆安全边界」，不该走运行时硬门（docs/design-principles.md §7）。
- *     写错 id 的正确后果是**开发者的门变红**，不是用户的工具消失。
+ *  2. **运行时 fail-closed 会砖化工具面**。在 `ToolRegistry.register` 里因为「技能不存在」拒绝注册，
+ *     等于让一条指路信息把工具本体一起干掉——按拦截三分法这不是「不可逆安全边界」，不该走运行时
+ *     硬门（docs/design-principles.md §7）。写错 id 的正确后果是**开发者的门变红**，不是用户的工具消失。
+ *
+ * ## 这道门验的是「可达」，不是「文件在」（2026-08-08 修）
+ *
+ * 上一版判据是 `existsSync(skills-market/<id>.md)`。那时随包技能根本没有送达通道——目录既不打进
+ * 应用包也不播种，运行时只扫 `<userData>/storage/skills`——于是门全绿而默认路径上每个指针都 404。
+ * **门给了错误的安全感**：它验的是仓库里有没有这份文书，模型问的是运行时拿不拿得到。
+ *
+ * 现在改成走**运行时同一个枚举器**：直接 import 随包技能供应方的纯扫描函数
+ * （`apps/desktop/src/main/agent/skills/BundledSkillCatalog.ts`，刻意不 import electron，
+ * 因此 bun 能直接跑），问它「这个 id 会不会出现在随包目录的枚举结果里」。文件被挪走/改名、
+ * frontmatter 掉了 `name`（枚举器与打包器都会跳过）、目录整个不见——三种断法都让它变红。
+ * 再加第⑤步核对打包纳入：`electron-builder.yml` 少了那一行，开发版仍然能跑但打包版全 404，
+ * 这正是本次事故那一类「两种形态行为不同」的断链，必须由门而不是由用户发现。
  *
  * 软预算本身的闸在 Platform 的 `buildToolContractDescription`（定义期即抛），所以本探针的第①步
  * 只要**把全部一方工具集合 import 进来**，那道闸就会真的响——否则它只在 app 启动时才生效，
@@ -29,13 +41,18 @@
  * 只认 `skill:<kebab-id>` 这一种形态；`skill:<scope>:<id>`（如 `skill:global:coding-style`）是
  * 工具面技能页 id 的另一套命名空间，不指向 `skills-market/`，按前瞻的冒号排除掉。
  */
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import {
+  BundledSkillsDirectoryName,
+  scanBundledSkills,
+} from '../../apps/desktop/src/main/agent/skills/BundledSkillCatalog.ts'
+
 const ScriptDirectory = dirname(fileURLToPath(import.meta.url))
 const RootDirectory = resolve(ScriptDirectory, '../..')
-const SkillMarketDirectory = resolve(RootDirectory, 'skills-market')
+const SkillMarketDirectory = resolve(RootDirectory, BundledSkillsDirectoryName)
 
 /** 与 Platform `ToolDescriptionBudgetChars` 同值；改一处必须改两处（这里是宿主侧的报表口径）。 */
 const ToolDescriptionBudgetChars = 1_800
@@ -93,19 +110,31 @@ for (const [specifier, exportNames] of ToolCollectionSources) {
 console.log(`  ok - ① ${tools.size} 个模型面描述全部通过定义期预算闸`)
 
 /**
- * 一个 skill id 能不能真的被用户拿到；能则返回 null，不能则返回缺陷说明。
+ * 随包技能目录的**运行时枚举结果**——门与产品共用同一个扫描器，不在这里另写一套 existsSync。
+ * 另写一套的代价就是上一版事故：门按自己那套判据全绿，运行时按另一套拿 404。
+ */
+const bundledScan = scanBundledSkills(SkillMarketDirectory)
+const bundledSkillIds = new Set(bundledScan.records.map((record) => record.id))
+const bundledDefectByFile = new Map(
+  bundledScan.defects.map((defect) => [defect.file, defect.reason])
+)
+
+/**
+ * 一个 skill id 在**默认路径上**（不做任何手动安装）能不能真的被模型读到；能则返回 null。
  *
- * 判据只有两条，且都是「用户下得到吗」而不是「文件在不在」：文件缺失，或 frontmatter 缺 `name`
- * ——打包器（scripts/build/packageSkillMarket.mjs）会跳过后者，跳过 = 进不了市场 = 用户下不到，
- * 与文件缺失同罪。
+ * 判据只有一条，且是运行时口径：随包技能供应方枚举得出来吗。枚举不出来的三种断法——文件不在、
+ * 文件名对不上、frontmatter 缺 `name`（枚举器与市场打包器都跳过）——在这里是同一种红。
  */
 function resolveSkillDocumentDefect(skillId) {
-  const skillPath = resolve(SkillMarketDirectory, `${skillId}.md`)
-  if (!existsSync(skillPath)) return `在 skills-market/ 里没有对应的 ${skillId}.md`
-  if (!/^---[\s\S]*?\nname:\s*\S/.test(readFileSync(skillPath, 'utf8')))
-    return `技能 ${skillId}.md 的 frontmatter 缺 name，打包器会跳过它`
+  if (bundledSkillIds.has(skillId)) return null
 
-  return null
+  const skipped = bundledDefectByFile.get(`${skillId}.md`)
+  if (skipped) return `随包技能枚举跳过了 ${BundledSkillsDirectoryName}/${skillId}.md：${skipped}`
+
+  return (
+    `随包技能供应方在 ${BundledSkillsDirectoryName}/ 里枚举不到 ${skillId}`
+    + `（默认路径上模型 tooling:read 会拿 404）`
+  )
 }
 
 // ② usageSkillId 必须指向真实技能文书。
@@ -126,7 +155,7 @@ if (skillViolations.length > 0) {
   process.exit(1)
 }
 
-console.log(`  ok - ② ${declaredSkillIds.size} 个 companion skill 全部存在且可打包`)
+console.log(`  ok - ② ${declaredSkillIds.size} 个 companion skill 在默认路径上全部可达`)
 
 // ③ 内嵌 `skill:<id>` 指针必须指向真实技能文书（见文件头「为什么第③步要单独扫」）。
 //    两个已知内嵌源：内置提示词段正文 + 工具描述正文。
@@ -167,6 +196,11 @@ for (const { origin, text } of await collectBuiltInPromptSegmentText())
   collectEmbeddedSkillPointers(text, origin, embeddedPointers)
 for (const [name, tool] of tools)
   collectEmbeddedSkillPointers(tool.description, `工具 ${name} 描述`, embeddedPointers)
+// 第三个内嵌源：**技能正文自己**。技能之间互相指路（「写 update 之前先读 skill:x」）与工具描述
+// 指路是同一件事——都是模型会照着去 tooling:read 的文本。漏掉这一源的代价刚被实测过：
+// `skill:game-behavior-scripts` 只被另一份技能的正文引用，把文件挪走时门纹丝不动地报绿。
+for (const record of bundledScan.records)
+  collectEmbeddedSkillPointers(record.markdown, `技能 ${record.id} 正文`, embeddedPointers)
 
 const pointerViolations = []
 for (const [skillId, origins] of [...embeddedPointers].sort(([left], [right]) =>
@@ -182,7 +216,7 @@ if (pointerViolations.length > 0) {
   process.exit(1)
 }
 
-console.log(`  ok - ③ ${embeddedPointers.size} 个内嵌 skill 指针全部存在且可打包`)
+console.log(`  ok - ③ ${embeddedPointers.size} 个内嵌 skill 指针在默认路径上全部可达`)
 
 // ④ 超预算清单必须留在明面上。能走到这一步说明它们都带了合法豁免（否则第①步就抛了），
 //    但豁免是判决的例外，不是默认值——把它印出来，让每次门跑都能看见例外集合有没有变大。
@@ -193,6 +227,34 @@ const overBudget = [...tools]
 for (const [name, tool] of overBudget) {
   console.log(`  waived - ${name}（${tool.description.length} 字符，已声明 descriptionBudgetWaiver）`)
 }
+
+// ⑤ 随包技能必须真的被打进应用包。
+//    开发形态下第②③步已经证明「运行时枚举得到」，但打包形态多一跳：`electron-builder.yml` 的
+//    `files:` 收不收这个目录。少了那一行，开发版照常绿、打包版每个指针全 404——正是本次事故
+//    那一类「两种形态行为不同」的断链，只能由门抓。
+const builderConfigPath = resolve(RootDirectory, 'electron-builder.yml')
+const builderFilesBlock = /\nfiles:\n((?:[ \t]+.*\n|\n)*)/u.exec(readFileSync(builderConfigPath, 'utf8'))
+const bundledSkillsGlob = `${BundledSkillsDirectoryName}/**`
+const packagedGlobPattern = new RegExp(
+  `^[ \\t]*-[ \\t]*['"]?${BundledSkillsDirectoryName}/\\*\\*['"]?[ \\t]*$`,
+  'mu'
+)
+
+if (!builderFilesBlock) {
+  console.error(`toolDescriptionBudget: electron-builder.yml 里找不到 files: 块，无法核对随包技能纳入。`)
+  process.exit(1)
+}
+if (!packagedGlobPattern.test(builderFilesBlock[1])) {
+  console.error(
+    `toolDescriptionBudget: electron-builder.yml 的 files: 没有收录 ${bundledSkillsGlob}；`
+      + `打包版拿不到任何随包技能，模型照着 usageSkillId 去 tooling:read 会全部 404。`
+  )
+  process.exit(1)
+}
+
+console.log(
+  `  ok - ⑤ ${bundledSkillIds.size} 个随包技能已被 electron-builder files: 收录（${bundledSkillsGlob}）`
+)
 
 const totalChars = [...tools.values()].reduce((sum, tool) => sum + tool.description.length, 0)
 console.log(
