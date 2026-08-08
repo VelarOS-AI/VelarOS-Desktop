@@ -186,6 +186,7 @@
 | [game-engine-phase1-blueprint.md](./game-engine-phase1-blueprint.md) | **开工入口**：定位 / 13 条定案 / 包簇架构 / game 空间接入机械清单 / 聊天定制通道 / V0-V2 实施序 |
 | [game-scene-manifest-v0.md](./game-scene-manifest-v0.md) | 定场景清单格式时：LLM diff 友好 / 渲染器无关边界 / 补丁继承 / 宽容解析 |
 | [game-tools-v0.md](./game-tools-v0.md) | 定 `game:*` 工具族时：六件套 / 断言机制 / turn-context 三源 / 与 browser 族边界 |
+| [game-space-inspection-2026-08.md](./game-space-inspection-2026-08.md) | 要接 game 空间欠账时（2026-08 首次真机巡检 + agent 首跑：19 条分级问题、六件套覆盖表、两条 P0 的根因定位到行、处置排序） |
 
 ### 5.5 产品体验
 
