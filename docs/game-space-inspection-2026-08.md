@@ -4,6 +4,11 @@
 > AGENT-1（序列化）、AGENT-2（陈旧状态）、UI-1（工具条塌陷）、AGENT-11（脚本契约静默失败）。
 > 见各条目的「已修复 / 已定位并处置」小节。
 >
+> **2026-08-08 第二批**：见「七、静默失败族清扫」——AGENT-13（键位归一成 Phaser 键码表里
+> 不存在的名字 → 恒 false 的空 Key；逐项核表核出 20 处错）外加同族 13 条已修 / 3 条挂账。
+> 到此这一族在 game 空间已连出三条，共同形状：
+> **查表 / 归一 / 转换后不校验结果，拿着空值继续跑，回执照报成功**。
+>
 > **这一轮最值得记住的不是任何单条 bug，而是它们的排列**：
 > 序列化坏 → 坐标读不出来 → 没人能发现输入其实没生效 → 输入没生效又被脚本的防御式
 > early return 捂成"零报错"。**每修好一层观测，下一层的假象就现形一次。**
@@ -608,3 +613,140 @@ node scripts/tools/velar-hooks.mjs mod list        # 读 velaros.game 的 partia
 
 注意：game 空间 `binds a project root`，`send` 不带 `--workspace-root` 会被直接拒（错误文案已给出补救，做得对）。
 测试会话 `game-inspect-1` 与其 dev server 本轮**刻意未清理**（清理需停 app），留给收尾批。
+
+---
+
+## 七、静默失败族清扫（2026-08-08 第二批）
+
+这一批的起点是第三条同族缺陷（AGENT-13），收尾时把整族在 `packages/game/**` 里扫了一遍。
+**族的形状**：查表 / 归一 / 转换之后不校验结果，拿着空值继续跑，回执照报成功。
+game 空间到此已连出三条：脚本契约猜错静默空转（AGENT-11）、`appliedSteps` 数派发不数生效（AGENT-5）、
+键位归一成空 Key（AGENT-13）。
+
+**处置原则（本批统一）：出声，不是阻断。** 一条都没有把能跑的路径改成抛错——
+全部只往 `game:query_state({select:'errors'})` / overlay / `game.runtime-errors` 里加一句话。
+理由与 AGENT-11 相同：映射表和 enum 分支以后还会漏，漏了必须有人喊。
+
+### AGENT-13（P0）键位归一成 Phaser 键码表里不存在的名字 → 恒 false 的空 Key
+
+**现象**：工程 `input.actions` 里声明 `Digit1` / `Escape` / `ControlLeft`，
+游戏里按下去毫无反应，`select:'errors'` 干干净净，`game:input` 回执 `appliedSteps` 正常。
+
+**根因**：`normalizePhaserKeyBinding`（`phaser-projection.ts:388`，修前）把这些 DOM `code`
+归一成 `'1'` / `'ESCAPE'` / `'CONTROL'`，而 Phaser 的 `KeyCodes` 表里对应的是
+`ONE` / `ESC` / `CTRL`。`KeyboardPlugin.addKey` 的实现是
+`key = KeyCodes[key.toUpperCase()]` → 未知名字得到 `undefined` → `new Key(this, undefined)`：
+**一个 keyCode 为 undefined 的 Key，永远 `isDown === false`，全程不抛不报。**
+
+**逐项核表的结果：整张表 98 个键码，核出 20 处错**（不止线索里那三个）：
+
+| 类别 | 修前产物 | Phaser 真实名字 |
+|---|---|---|
+| 数字键 ×10 | `'0'`…`'9'` | `ZERO`…`NINE` |
+| 小键盘 ×12 | `'NUMPAD0'` / `'NUMPADADD'` … | `NUMPAD_ZERO` / `NUMPAD_ADD` … |
+| `Escape` | `ESCAPE` | `ESC` |
+| `ControlLeft/Right` | `CONTROL` | `CTRL` |
+| `PageUp` / `PageDown` | `PAGEUP` / `PAGEDOWN` | `PAGE_UP` / `PAGE_DOWN` |
+| `CapsLock` / `PrintScreen` | `CAPSLOCK` / `PRINTSCREEN` | `CAPS_LOCK` / `PRINT_SCREEN` |
+| `BracketLeft` / `BracketRight` | 都被 `(?:Left\|Right)$` 削成 `BRACKET` | `OPEN_BRACKET` / `CLOSED_BRACKET` |
+| `Slash` / `Backslash` / `Quote` / `Backquote` / `Equal` | 直译 | `FORWARD_SLASH` / `BACK_SLASH` / `QUOTES` / `BACKTICK` / `PLUS` |
+
+字母 `KeyA–KeyZ`、方向键、`Space/Enter/Tab/Shift*/Alt*`、`F1–F12` 修前就是对的，未回归。
+`Meta` / `Command` / `Win` 一族 Phaser 压根没有——不再假装能绑，改成明说。
+
+**修法**：三个坐标系（DOM `code` / Phaser 名字 / legacy `keyCode`）收进**一张表**
+（`GamePhaserKeyBinding`），`resolvePhaserKeyBinding()` 返回 `Nullable` 而不是「一定有」的字符串——
+调用方再也无法忽略「查不到」。派发侧（合成 `KeyboardEvent` 的 `keyCode`）与查表侧从此同源，
+不会各错各的（修前 `browserKeyCode('ControlLeft')` 静默返回 `0`，是同一坑的第二个洞）。
+顺带收了无歧义的宽容写法：`space` / `SPACE` / `esc` / `CTRL` / `a` / `1` 都认，认不出的一律出声。
+
+**出声落点**：`describeUnknownKeyBinding()`（纯函数，形状照 `describeBehaviorContractMisuse`）→
+`reportError` → `select:'errors'` + overlay + `game.runtime-errors`。三处新增诊断：
+① 单条键位归一失败；② 某动作**所有**键位都归一失败（否则只看到 `isActionDown` 恒 false）；
+③ `game:input` 的键位步骤归一失败改记 `droppedSteps`，不再当成 `appliedSteps` 照发一个送不到的事件。
+
+### 同族清扫：已修 13 条
+
+全部在 `packages/game/src/`，全部是「加一句诊断」，无行为阻断：
+
+| # | 位置 | 静默的样子 |
+|---|---|---|
+| F1 | `composition/turn-context.ts` | 首帧观测失败被填成 `0/0/0`，回合上下文对模型**断言**「包含 0 个实体，其中 0 个产生可见画面」——而 `blind` 判据 (`entityCount > 0`) 恰好在这时失效，唯一会喊「去看 errors」的那句话被一并吞掉。改成如实说「首帧没读到，别当成 0」 |
+| F2 | `runtime/diagnostics.ts` | 只拦 `console.error`；Phaser 的「贴图 key 不存在」「动画 key 不存在」整族走 `console.warn`，全部在表外。补 `console.warn` 拦截 |
+| F3 | `runtime/phaser-projection.ts` `preload` | 资产文件缺失时只有 Phaser 的占位棋盘格，无任何诊断。补 `load.on('loaderror')` |
+| F4 | `attachBody` | 只声明 `body.layer` 不声明 `collidesWith` → 类别位改了、掩码仍是 Arcade 默认的 `1`，两个实体**永远撞不上**（角色穿过地面），而 collider 照建、overlay 照画 |
+| F5 | `attachBody` | `body.shape:'capsule'`、以及 `'circle'` 缺 `radius`，都静默变成矩形碰撞体（overlay 画的也是矩形，视觉证据跟着一起错） |
+| F6 | `createShapeVisual` | `visual.shape:'rounded-rect'` 是 schema 合法值但没有分支，静默画成直角矩形 |
+| F7 | `createVisual`（text） | `visual.font` 被 resolver 严格校验成真实字体资产（全包最严的一处），运行时既不加载也不应用 |
+| F8 | `createEntityObject` | `entity.parent` 被校验存在性 + 无环，运行时**根本不投影层级**：子实体仍是绝对坐标 |
+| F9 | `createAnimations` | `animation` 挂在非 sprite 上，整个组件蒸发 |
+| F10 | `createAnimations` | 动画片段名是**整幕共享**的，唯一性只在单实体内校验过；撞名时 `continue` 看着像幂等，实际是本实体会播上另一个实体的帧 |
+| F11 | `configureCamera` | `camera.kind:'orthographic'/'perspective'` 是 schema 合法值，在 web-2d 里静默 `continue` |
+| F12 | `createScriptContext` | `isActionDown('jmp')`（动作名打错）返回 `false`，与「这一帧没按」完全同形——AGENT-13 的同族，高一层 |
+| F13 | `bindInputActions` | `if (!keyboard) return`：概率极低、影响全灭，且新增的那些诊断全在早返回之后 |
+
+### 同族清扫：看过、认为无需动
+
+- **`manifest-parser.ts` 整体**：每个缺省走 `defaulted()`、每次强转 push 一条 `AppliedAdjustment`、
+  每个未知键按后果分级出警告、读不动的形状直接抛而不是塌成 `[]`。它算得很对——
+  问题不在它（见下条挂账）。
+- **`shapeColor` / `cssColorText` / mesh 占位 / `describeUnrealizedVisual`**：回落**并且**出声，
+  是本族的正面样板，本批照它们的形状抄。
+- **`layers.indexOf(...)` 与 `collisionLayers.indexOf(...)` 的 `>= 0` 守卫**：resolver 已对这两个字段
+  做过 `assertKnownSlug` 且每次 boot/编辑都跑，属纵深防御，不是本族。
+- **9 处 `arch-guard:silent-catch-ok` 逐条复核**：`reportError` 那几处、`decodeRequestPath`、
+  `stop` 超时、`readProjectName`、`closePageQuietly` / `stopDevServerQuietly`、`notifyObserver`、
+  `parseOrReport`、`overview.ts` —— 理由**都成立**（错误确实到达了某个接收者）。
+  唯一不成立的是 `project-runtime.ts` 的 `withFirstFrame`，已按 F1 处置。
+- **`editor.ts` 的 `ok/changedFiles/operationsApplied`**：名字没有超出它测量的东西——
+  装不上的操作直接抛且零写入，被否决的写入走 `recordSuppressedWrite` 大声报告。
+- **`renderedEntities` / `invisibleEntities`**：单一事实源 `RuntimeEntityRecord.rendered`，
+  与 overlay 逐字共享。本仓这一格是标杆。
+
+### 本批挂账（没修，记在这里）
+
+1. **`appliedSteps` 语义仍未完全对齐**（承 AGENT-5 第 6 条）。本批把「键位归一不了」「动作没声明」
+   「动作没键位」三种情况从 `appliedSteps` 里摘出去改记 `droppedSteps`，但它**仍然是「派发数」不是「生效数」**：
+   打空的 `tap`/`move`、没人读的动作、`wait`，都仍然 +1。要真兑现字面语义只有两条路——
+   改名 `dispatchedSteps`，或者前后取一次 `query({select:'scene'})` 做差。
+   **两条都动到 `GameInputResult` 契约（Desktop 侧在消费），属产品裁决，不由本批单方改。**
+2. **清单解析告警在 `game:run` 路径上被整体丢弃**（`builtin-host.ts` 四处 `.value`）。
+   `GameManifestParseResult` 带着 `warnings` / `appliedAdjustments`，`editor.ts` 两个都消费，
+   而 boot 路径只取 `.value`；`GameBootPayload` 里也没有承接它们的口子（有 `scriptIssues`，
+   正是为这类事准备的，但没有清单侧的对应物）。丢掉的正是解析器写来喊人的那些话，例如
+   「`body.bounce` 不会生效：投影层不会去看它」。手写清单 + `game:run` 的路径上，
+   这些话一句都到不了模型。**修法是加一条 `GameBootPayload` 通道，改到契约，留给下一批。**
+3. **`tools/Schemas.ts` 的 `label` 归一不留痕**（`normalizeGameSlug` 可能把全标点标签改写成 `capture`），
+   与同文件八行之上的 `GameRunSchema.scene` 归一留痕不一致。不算本族（`path` 回执直接可观测），
+   但违反本包自己的「归一必须留痕」规矩，记一笔。
+
+### 验证
+
+**单测**（`packages/game/test/runtime-key-bindings.test.ts`，11 例）：
+直接 require 出 Phaser 自己的 `src/input/keyboard/keys/KeyCodes.js`（纯常量表，无 DOM 依赖，
+Node 里立得起来；走 `require.resolve('phaser/package.json')` 定位，不被依赖提升位置绑架），
+对**整张表逐项**断言 ①能声明的每个名字都归一得到 ②归一出的 Phaser 名字在真表里存在
+③我们派发的 `keyCode` 等于 `KeyCodes[该名字]`。外加一条反向锁：
+`'1'` / `'ESCAPE'` / `'CONTROL'` / `'BRACKET'` / `'PAGEUP'` / `'NUMPAD0'` / `'META'`
+在 Phaser 表里**确实不存在**——既是「修前为什么是静默的」的机械证据，
+也挡住「往表里补个 ESCAPE 别名」式的假修。game 包 170 例全绿。
+
+**真产物 A/B**（headless Chromium + 真 Phaser + 刚构建的 `dist/browser/page.js`，
+工程 `/Users/mac/VelarOS-Playground/game-keys-1`，`boost→Digit1` 推 +x、`sink→Escape` 推 +y，
+脚本 200px/s）：同一套 harness、同一个工程、只换页面产物——
+
+| | 修前（HEAD 产物） | 修后 |
+|---|---|---|
+| `Digit1` 按住 1 秒 | x `320.0 → 320.0`（**Δ0**） | x `320.0 → 523.6`（Δ+203.6） |
+| `Escape` 按住 1 秒 | y `240.0 → 240.0`（**Δ0**） | y `240.0 → 440.0`（Δ+200.0） |
+| 故意写 `JumpButton` / `MetaLeft` | `errors` **共 0 条**（完全静默） | `errors` 5 条，逐条点名并给出可用写法 |
+| 合法工程误报 | — | `errors` 0 条（不误报） |
+
+修前那一列就是这条缺陷的完整样子：**键位声明了、按下去纹丝不动、日志一个字都没有。**
+
+**未做**：app 内 `game-keys-1` 会话的走查。`@velaros-ai/game` 被 devFast 整包打进
+`out/main/index.js`，`out/main` 已随本次改动重建（15:38），但 `autoRestartElectron` 默认关闭，
+运行中的 Electron 仍是旧进程。按 `docs/frontend-development.md` 的做法，
+需要在跑 `bun run dev` 的终端里敲 `r` + 回车重启 Electron 才会生效
+（外部杀进程会触发 devFast 的 `onElectronClose` → `process.exit`，把整个 dev 会话一起带走，
+所以没有那么做）。上面的真产物 A/B 用的就是 app 将要服务的同一份字节。
