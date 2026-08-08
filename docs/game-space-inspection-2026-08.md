@@ -1,5 +1,10 @@
 # game 空间真机巡检 + agent 首跑报告（2026-08-08）
 
+> **2026-08-08 复盘更新**：巡检当天已修掉两条 P0（AGENT-1 序列化 / AGENT-2 陈旧状态）与
+> 一条 P1（UI-1 工具条塌陷），三项均真机复验通过，见各条目的「已修复」小节。
+> **修完立刻浮出一条被它掩盖的新 P0：`game:input` 报告注入成功但实体坐标纹丝不动（AGENT-11）**
+> ——坐标读不出来的时候，没人能发现输入其实没生效。**这是当前 game 空间最该接的一条。**
+
 **总判：能跑通，但闭环验证是断的。**
 
 AI 从空目录建出一个真能玩的 2D 游戏并渲染出画面——这条主链是通的，画面、输入、截图都真实生效。
@@ -17,16 +22,21 @@ AI 从空目录建出一个真能玩的 2D 游戏并渲染出画面——这条�
 
 | 分级 | UI | Agent/工具 | 合计 |
 |---|---|---|---|
-| P0 | 0 | 2 | **2** |
+| P0 | 0 | 3 | **3** |
 | P1 | 4 | 4 | **8** |
 | P2 | 4 | 4 | **8** |
-| 合计 | 8 | 10 | **18** |
+| 合计 | 8 | 11 | **19** |
 
-最严重三条：
+其中 **3 条已修复**（AGENT-1 / AGENT-2 / UI-1），**1 条为修复后新浮出**（AGENT-11）。
 
-1. **P0** `game:query_state` 的嵌套字段全被序列化成 `"[object Object]"` —— 坐标读不出来，闭环验证不成立。
-2. **P0** 回合上下文把过期的「游戏已停止」注入模型，模型据此判断"游戏停了"并跑去重启——**实际游戏正在运行**。
-3. **P1** 运行态下舞台工具条的「工程名 + 状态药丸」被挤成零宽消失，最右侧调试按钮被裁掉一半。
+最严重三条（均已修复，见各条「已修复」小节）：
+
+1. ~~**P0** `game:query_state` 的嵌套字段全被序列化成 `"[object Object]"`~~ → 已修复（AGENT-1）
+2. ~~**P0** 回合上下文把过期的「游戏已停止」注入模型，模型据此跑去重启~~ → 已修复（AGENT-2）
+3. ~~**P1** 运行态工具条身份区被挤没、调试按钮被裁~~ → 已修复（UI-1）
+
+**修完后的头号欠账**：**AGENT-11 —— `game:input` 报注入成功但方块坐标纹丝不动**。
+它一直被 AGENT-1 挡着：坐标读不出来，就没人能发现输入其实没生效。
 
 ---
 
@@ -44,8 +54,18 @@ AI 从空目录建出一个真能玩的 2D 游戏并渲染出画面——这条�
 控件总宽超过面板时，identity 先被压没，controls 再溢出被裁。
 
 **建议**：这正是 `GameStageToolbar.tsx` 头注释声称要解决的问题（"标题删掉，改成工程名 + 当前场景"），
-运行态却恰好把它丢了。需要一条窄宽度降级策略：identity 至少保 `shrink-0` 的最小宽 + truncate，
-controls 允许收缩/溢出滚动，或按优先级折进「更多」菜单。**这是布局策略决策，未动手。**
+运行态却恰好把它丢了。需要一条窄宽度降级策略。
+
+#### ✅ 已修复（2026-08-08，Desktop）
+
+`GameWorkspaceStage.module.css`：`.identity` 给出宽度地板
+（`flex-basis: 10rem; min-width: 8rem` + 可收缩，工程名 truncate、状态药丸本就 `shrink-0` 恒在）；
+`.controls` 去掉 `shrink-0` 改 `flex: 1 1 auto`，放不下时用它自己那条 `flex-wrap` **换行**，
+不再挤掉身份区、也不再溢出被裁。
+
+**证据**：真机截图 `fix-toolbar-full.png` —— 左侧「**game** ＋ 绿色"运行中"药丸」回来了，
+控件分两行（停止/重启/重载/Main ＋ 缩放/截图/DevTools/调试），
+**最右侧调试按钮完整可见**（修复前被面板右缘裁掉一半）。
 
 ### UI-2（P1）侧栏聊天：末条消息被 composer 压住
 
@@ -168,7 +188,25 @@ game 空间的核心价值主张（AI 写 → 跑 → 观察 → 自证）在这
 `browserRuntime.evaluateScript()` → 页面内 `simplify()`。
 **Desktop 侧零自研序列化**（`GameTools.ts:940` 原样透传），改动不落本仓。
 
-**为什么没顺手修**：改动虽只 5–10 行，但 `simplify()` 是**所有** `evaluateScript` 的公共出口
+#### ✅ 已修复（2026-08-08，Platform）
+
+`simplify()` 从内联字符串**提成真函数** `simplifyBrowserEvaluatedValue`（页面侧靠 `toString()`
+内联同一份实现），于是它第一次变得可被单测直接调用：
+
+- 深度上限 4 → 8，到顶返回 `'[Truncated Object]'` 这类**一眼可辨的截断标记**，
+  不再返回长得像真值的 `'[object Object]'`；标量分支仍排在深度检查之前（这一条原本就是对的）。
+- `seen` 全树 `WeakSet` → **路径栈**（进对象 push、出对象 pop）：DAG 共享引用不再误判，真环照旧拦住。
+
+**证据**：Platform `packages/browser/test/core/browser-evaluate-simplify.test.mjs` 新增 11 例
+（深层真值 / 上限边界 / 标量穿透 / DAG 共享 / 真环 / 间接环 / 条目上限 / 内联一致性），
+browser 42 例全绿；真机 `game:query_state` 现在返回
+`"position":{"x":320,"y":240}`、`"scale":{"x":1,"y":1}`，模型直接读出「x=320, y=240」；
+浏览器空间 `browser:inspect_page` 复验无回归（example.com 结构化输出 1108 字符，
+`[object Object]` / `[Circular]` / `[Truncated` 均零命中，未见体积膨胀）。
+
+<details><summary>当时判断「不顺手修」的理由（保留存档）</summary>
+
+改动虽只 5–10 行，但 `simplify()` 是**所有** `evaluateScript` 的公共出口
 （`browser:evaluate`、Extraction/Inspection/PageData 工具、`TargetActionRecovery`、`RecipeSteps`
 以及 game 的 query/input/screenshot 探针）。提高深度会放大真实 DOM 输出体积，
 唯一兜底闸门是 `maxResultChars`（game 侧传 200_000）；`packages/browser/test/` 下目前
@@ -179,6 +217,8 @@ game 空间的核心价值主张（AI 写 → 跑 → 观察 → 自证）在这
 **两条都要改**——只提深度的话 `components.tags` 仍是 `[Circular]`。
 改完**必须重建 Platform `packages/browser` 的 dist**：Desktop 的 `node_modules/@velaros-ai/browser`
 是指向源码目录的 symlink，而 `exports` 全指 `./dist/*`，不 build 就吃旧产物。
+
+</details>
 
 ### AGENT-2（P0）过期的「游戏已停止」被注入模型，导致误判误动作
 
@@ -199,6 +239,27 @@ composer 上方的回合上下文 chip 却并排挂着两枚互相矛盾的芯�
 
 **建议**：`game.scene-state` 语义上是**状态**不是**事件**——同一 source 内新状态应当**取代**旧状态，
 而不是与之并列。要么让 scene-state 只投最新一条，要么把"停止"拆成独立的事件源并带时序标注。
+
+#### ✅ 已修复（2026-08-08，Platform）
+
+关键认识：那条「已停止」**在写下的一刻是对的**（能力重建后游戏确实停着），
+是随后的 `game:run` 让它变成了谎话。**陈旧不是记错，是没失效**——所以修在"源的新鲜度"，
+不在消费端过滤。
+
+- `@velaros-ai/agent` 的 `TurnContextLedger` / `TurnContextSessionLedgers` 新增
+  **`replaceLatest`**：状态型 source 的「后来者取代」写入口。纯新增，
+  `append` 一个字节没动，其余四源行为不变；刻意不动 `droppedBeforeSeq`
+  （容量淘汰是"你漏看了"，取代是"那条不成立了"，不是缺口）。
+- `game.scene-state` 的两个写入点（`observeScene` / `observeStop`）改走 `replaceLatest`。
+  `game.runtime-errors` 与 `game.selection` 仍是事件流，继续 `append`。
+
+**证据**：Platform `packages/agent/test/turnContextStateSource.test.ts` 新增 7 例
+（取代 / 未读到的陈旧态不投 / 旧 cursor 仍收得到新态 / 不误报缺口 / 事件型 source 不受影响 /
+跨 source 不牵连 / 跨会话隔离），agent 363 例全绿。
+真机：跑一次真实的 `game:stop` → `game:run`（回执 `wasRunning:true`），
+同一份 `get_debug` 转储里三个 `<environment-context>` 块形成对照——
+修复前的块同时投出「已停止」和「正在运行」两句自相矛盾的话，
+**修复后的块只剩一句「游戏场景"main"当前正在运行」**。
 
 ### AGENT-3（P1）`visual` 组件 schema 的报错没有信息量：8 次失败才蒙对
 
@@ -299,6 +360,34 @@ dev server 确实起来了，但"游戏能玩"和"服务在监听"是两回事�
 拦停后注入的东西让模型以为"没有用户任务"，回了一句"状态健康，随时可接新任务。"
 拦停的善后路径值得单独看一眼。
 
+### AGENT-11（P0，**修完 AGENT-1 之后才浮出来**）`game:input` 报成功但方块不动
+
+**现象**：坐标能读了之后，第一件被看清的事就是——`game:input` 回执一切正常：
+
+```json
+{"appliedSteps":3,"droppedSteps":[]}
+```
+
+而 `game:query_state` 前后两次的 `position.x` **一模一样**（320 → 320）。
+按住右方向键 1 秒，方块纹丝不动。
+
+**关键澄清（别追错方向）**：这不是模型把工程改坏了。第一次复现发生在**重启后的第一条任务**，
+当时 `scripts/player.js` 还是首跑那份能正常渲染的 `window.addEventListener` 版本，
+一行未改。模型后来改脚本、改 `game.project.json` 的 input actions，
+**都是在这条现象之后的排查动作，不是成因**。
+
+**为什么以前没人发现**：首跑的"成功"判据只有"画面渲染出来了 + 零运行时错误"。
+方块到底动没动，从来没有人（也没有模型）真的验证过——因为 `position` 是 `[object Object]`。
+**AGENT-1 不只是一个序列化 bug，它是一块遮羞布。**
+
+**疑似落点**：`game:input` 的键盘事件派发层与游戏页面脚本的监听层没对接上
+（注入进了画布/引擎输入管线，而玩法脚本监听的是 `window`）。
+需要 owner 确认这两层的约定：到底玩法脚本该监听什么。
+连带 AGENT-8（`logicalAction` 可用动作恒为空）多半是同一条管线上的两个症状。
+
+**建议**：这条应当排在 game 空间欠账的第一位——`game:input` 是六件套里唯一的"施加改变"工具，
+它不生效，"AI 写 → 跑 → 观察 → 自证"的闭环就还是断的，只是断点从"观察"挪到了"施加"。
+
 ---
 
 ## 四、六件套覆盖情况
@@ -309,19 +398,21 @@ dev server 确实起来了，但"游戏能玩"和"服务在监听"是两回事�
 | `game:run` | ✅ 6 次 | 通；顶层 status 与 runtimeErrors 口径待议（AGENT-9） |
 | `game:screenshot` | ✅ 8 次 | 通，1920×1080 落盘正常，`overlay:true` 生效 |
 | `game:query_state` | ⚠️ 12 次 | `select=scene` 好；**`select=entity` 坐标不可读（P0）** |
-| `game:input` | ⚠️ 6 次 | 键盘输入生效；命名不宽容 + 部分应用（AGENT-5） |
-| `game:stop` | ❌ 0 次 | 本轮未触发，未验证 |
+| `game:input` | ❌ 20+ 次 | **报注入成功但实体坐标不变（AGENT-11）**；另有命名不宽容 + 部分应用（AGENT-5） |
+| `game:stop` | ✅ 1 次 | 复测时补跑，回执 `wasRunning:true` 正常 |
 
 ---
 
 ## 五、欠账清单（按建议处置顺序）
 
-1. **AGENT-1**：修 `BrowserEvaluateScriptBuilder.simplify()` 的深度上限与环检测（Platform，跨所有 browser 工具，需重建 dist + 真机复验 browser 族）。
-2. **AGENT-2**：`game.scene-state` 改"状态取代"语义，别把历史停止投给下一回合。
-3. **AGENT-3**：`visual` 顶层 schema 报错补齐判别值枚举与必填字段。
-4. **AGENT-4**：补 game 脚本/场景编写 skill（`skill:game-scene-authoring` 这个名字模型会自己找）。
-5. **UI-1**：舞台工具条窄宽度降级策略。
-6. **UI-4 + turnContextSources 欠账**：Desktop 把 `turnContextSources` 轴接上消费者（接上后 partial 自然消失），
+0. ~~**AGENT-1** 序列化~~ / ~~**AGENT-2** 状态失效~~ / ~~**UI-1** 工具条~~ —— **均已修复并真机复验**。
+1. **AGENT-11（新的第一位）**：`game:input` 报成功但不生效。六件套里唯一的"施加改变"工具失效，
+   闭环仍然是断的（断点从"观察"挪到了"施加"）。连带查 AGENT-8（`logicalAction` 恒为空）。
+2. **AGENT-3**：`visual` 顶层 schema 报错补齐判别值枚举与必填字段。
+3. **AGENT-4**：补 game 脚本/场景编写 skill（`skill:game-scene-authoring` 这个名字模型会自己找）。
+   本轮复测又添一条同类证据：`game.project.json` 的 `input.actions` 格式模型连撞 4 次
+   （键值表 vs 数组、`Invalid key in record`、必须 kebab-case slug）才蒙对。
+4. **UI-4 + turnContextSources 欠账**：Desktop 把 `turnContextSources` 轴接上消费者（接上后 partial 自然消失），
    在此之前先让 Mods 页把 `reasons` 显示出来。
 7. **AGENT-5 / AGENT-6**：`game:input` 宽容 + 全有或全无；`project:write` 补 diagnostics。
 8. **UI-2 / UI-3**：侧栏钉底留白与浮动导航避让（影响 browser 空间，不只 game）。
