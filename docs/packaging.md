@@ -127,6 +127,27 @@ bun run release --channel canary --replace-existing
 
 > `@lancedb/lancedb` 和 `gpt-tokenizer` 是被 bundle 的 workspace 包的**传递依赖**，electron-builder 的依赖图扫不到，所以已在根 `package.json` 显式提为直接依赖——否则打包会漏掉、运行时 `Cannot find module`。以后再引入这类「只被 workspace 包用到的 external 原生/运行时依赖」，记得同样提为直接依赖。
 
+## 随包内置技能（`skills-market/` 进 ASAR）
+
+`skills-market/**` 由 `electron-builder.yml` 的 `files:` 收进 **app.asar**，相对路径与仓库里完全一致。
+运行时按 `app.getAppPath() + 'skills-market'` 解析（`apps/desktop/src/main/agent/skills/BundledSkillProvider.ts`）
+——开发下 `getAppPath()` 是仓库根、打包后是 `…/Resources/app.asar`，**两种形态共用同一个表达式，没有分支**。
+
+为什么进 ASAR 而不是 `extraResources`（与 CloakBrowser 相反的选择）：
+
+- 这些 markdown 会进模型的系统提示，属于**提示词注入面**；放进受 `enableEmbeddedAsarIntegrityValidation`
+  完整性校验的归档里，比放在用户可随手改写的 `Contents/Resources/` 目录更合适；
+- 它不需要真实文件路径。CloakBrowser 必须落 ASAR 外是因为 resolver 要 `import()` 真实路径，
+  而技能只被 `node:fs` 读取——主进程的 fs 对 ASAR 内路径是透明的。
+
+代价是随包技能**打包后不可编辑**（这正是想要的：内置技能可停用不可改）。用户想要自己的版本有两条路：
+在 `storage/skills/` 放同 id 的文件（最高优先级），或从技能市场装一份同 id 的新版（次高）。
+三来源优先级 = **用户文件 > mod/市场 > 随包内置**，判决全文在 `BundledSkillProvider` 的类注释。
+
+> 门：`scripts/checks/toolDescriptionBudget.mjs` 第⑤步机械核对 `files:` 里那一行还在。
+> 删掉它，开发版照常绿而打包版所有 `skill:<id>` 指针全部 404——这类「两种形态行为不同」的断链
+> 只能由门抓，别指望测出来。
+
 ## CloakBrowser 内置（唯一进包的运行时）
 
 CloakBrowser **随应用包分发**，不再是「装了才有」的资源插件（用户拍板：直接内置使用）。

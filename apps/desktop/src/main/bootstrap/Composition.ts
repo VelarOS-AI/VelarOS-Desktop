@@ -161,8 +161,13 @@ class MainComposition {
     })
 
     // Phase 2：技能 / 自定义子智能体仓库（市场客户端要等唯一安装器就位，见 Phase 12 之后）。
-    const { skillFileStore, modSkillProvider, customAgentFileStore, modSubAgentTypeProvider } =
-      assembleSkillCatalog()
+    const {
+      skillFileStore,
+      modSkillProvider,
+      bundledSkillProvider,
+      customAgentFileStore,
+      modSubAgentTypeProvider,
+    } = assembleSkillCatalog()
 
     // Phase 3：工具注册表与内置工具引导器（执行 runtime / web 会话工具 / ToolService 共用同一份）。
     const { toolRegistry, toolBootstrap } = assembleTools(this.modelRuntime.providerScriptRegistry)
@@ -608,6 +613,7 @@ class MainComposition {
       toolService: new ToolService(toolBootstrap, toolRegistry, configService),
       skillFileStore,
       modSkillProvider,
+      bundledSkillProvider,
       customAgentFileStore,
       modSubAgentTypeProvider,
       customAgentMarketClient,

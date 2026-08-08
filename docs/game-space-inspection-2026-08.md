@@ -326,6 +326,7 @@ composer 上方的回合上下文 chip 却并排挂着两枚互相矛盾的芯�
    所以首跑时 `game-scene-authoring` 明明已入库却照样 404——它从来没被安装过。
    而 `check:tool-budget` 只校验 `skills-market/<id>.md` **存在**
    （`scripts/checks/toolDescriptionBudget.mjs:102`），门是绿的、运行时是 404 的。
+   > 2026-08-08 已修：加了随包技能供应方这条来源，门也改成验可达。见「五、欠账清单」第 2 条。
 
 **已落地**：新增 [`skills-market/game-behavior-scripts.md`](../skills-market/game-behavior-scripts.md)
 ——契约逐条核对到 Platform 源码（非转述），以两个可直接抄改的最小可运行范例为主体
@@ -570,11 +571,22 @@ overlay 与 `game.runtime-errors` 回合上下文。
    新增 [`skills-market/game-behavior-scripts.md`](../skills-market/game-behavior-scripts.md)
    （`factory(context) → { update(delta) }` 单参契约、`context` 十个成员全表、`visual`/`body` 判别值、
    脚本必须 `.js/.mjs`、`input.actions` 的 **record 对象**格式与 kebab-case slug 要求）。
-   **但可达层仍是欠账**：内置 skill 不随包播种，不点安装就 404——见下条。
-2. **技能播种（AGENT-4 拆出的新条目，P1）**：`skills-market/**` 不打进包、无首次运行播种，
-   运行时只认 `<userData>/storage/skills`。于是**所有内置 skill 默认都不可达**，
-   而 `check:tool-budget` 只验 `skills-market/<id>.md` 存在，门绿、运行时 404。
-   要么随包播种，要么让 `usageSkillId` 指向未安装 skill 时给出可执行的安装引导。
+   可达层随后一并处置，见下条。
+2. ~~**技能送达（AGENT-4 拆出的新条目，P1）**~~ —— **已修复并真机复验**（2026-08-08）。
+   断点是三处而不是一处：技能库只装了 mod + 用户文件两条来源
+   （`apps/desktop/src/main/execution/Runtime.ts:184`）、`electron-builder.yml` 的 `files:`
+   不收 `skills-market/**`、`bun run dev` 重建的 `dist-skills/` 只是**市场目录源**
+   （`scripts/dev/devFast.mjs:1037`）而不是播种通道——所以"点安装才有"三种形态下都成立。
+   修法不是播种而是**加第三条来源**：随包技能供应方
+   （`apps/desktop/src/main/agent/skills/BundledSkillProvider.ts`）直接把 `skills-market/`
+   并进技能库，目录随 `files:` 进 ASAR，开发与打包共用 `app.getAppPath()` 一个表达式。
+   优先级 **用户文件 > mod/市场 > 随包内置**；随包技能可停用（启停位落用户技能目录的状态文件）不可删。
+   门同步改判据：`check:tool-budget` 从"文件存在"改成**走运行时同一个枚举器验可达**，
+   并新增第⑤步核对打包纳入；顺带补上第三个内嵌指针源（技能正文互相指路）——
+   `skill:game-behavior-scripts` 只被另一份技能的正文引用，旧门对它挪走完全无感。
+   真机：干净路径（`storage/skills/` 空、零手动安装）会话 `skill-delivery-1` 的
+   `tooling:read({ids:['skill:game-behavior-scripts'],detail:'full'})` 回
+   `sourceKind:'builtin' / sourceId:'bundled-skills'` 全文。
 3. ~~**AGENT-12**：`game:run` 无限期挂起焊死会话（abort 不解，只能重启 app）。~~ —— **已修复并真机复验**。
 4. **AGENT-3**：`visual` 顶层 schema 报错补齐判别值枚举与必填字段。
 5. **UI-4 + turnContextSources 欠账**：Desktop 把 `turnContextSources` 轴接上消费者（接上后 partial 自然消失），

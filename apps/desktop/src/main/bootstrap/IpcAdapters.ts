@@ -78,7 +78,12 @@ const IpcDefinitions = [
   {
     id: 'skill',
     create: (services): IpcAdapter =>
-      new SkillIpc(services.skillFileStore, services.skillMarketClient, services.modSkillProvider),
+      new SkillIpc(
+        services.skillFileStore,
+        services.skillMarketClient,
+        services.modSkillProvider,
+        services.bundledSkillProvider
+      ),
   },
   {
     id: 'custom-agent',

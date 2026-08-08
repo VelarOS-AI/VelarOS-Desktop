@@ -74,7 +74,12 @@ import {
   DesktopAgentSurfaceProfileProvider,
 } from '../agent/DesktopAgentRuntimePolicy'
 import { DesktopPromptFeaturePolicy } from '../agent/PromptFeaturePolicy'
-import { DesktopSkillRoleIds, modSkillProvider, skillFileStore } from '../agent/skills'
+import {
+  bundledSkillProvider,
+  DesktopSkillRoleIds,
+  modSkillProvider,
+  skillFileStore,
+} from '../agent/skills'
 import { desktopSubAgentTypeProvider, modSubAgentTypeProvider } from '../agent/sub-agents'
 import { SubAgentDispatcher } from '../agent/SubAgentDispatcher'
 import { SubAgentGuidanceRelayService } from '../agent/SubAgentGuidanceRelayService'
@@ -179,9 +184,13 @@ function createExecutionRuntime(
   // 提示词段注册表显式持有（等价于 ContextBuilder 的默认注册表），供 mod 装载后追加声明段。
   const promptRegistry = createBuiltInPromptRegistry()
   const contextBuilder = new ContextBuilder(promptRegistry, toNullable(agentModSeams))
-  // 技能库一个、来源两个。装配序即重名裁决：技能库「后注册者覆盖先注册者」，
-  // 因此本地文件技能排在 mod 技能**之后**——同 id 时用户手写的那份赢，mod 只留一条诊断。
+  // 技能库一个、来源三条。装配序即重名裁决：技能库「后注册者覆盖先注册者」，因此这个顺序读作
+  //   用户手写文件 > mod（含技能市场装来的） > 随包内置
+  // 判据是意图的显式程度：手写 > 显式安装 > 缺省随包。随包内置排最前 = 谁都能覆盖它，
+  // 技能市场因此顺带成了随包技能的升级通道（装一份同 id 的新版就压过旧副本）。
+  // 三来源的完整判决写在 agent/skills/BundledSkillProvider.ts 的类注释里；IPC 列表按同序去重。
   const skillRepository = new AgentSkillRepository([
+    bundledSkillProvider,
     modSkillProvider,
     new FileSkillProvider(skillFileStore, DesktopSkillRoleIds),
   ])

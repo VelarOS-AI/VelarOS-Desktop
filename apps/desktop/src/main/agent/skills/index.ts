@@ -3,6 +3,7 @@ import type { AgentRoleId } from '@velaros-ai/agent/protocol'
 
 import { storagePathService } from '../../storage/core/PathService'
 
+import { BundledSkillProvider } from './BundledSkillProvider'
 import { ModSkillProvider } from './ModSkillProvider'
 
 /**
@@ -38,4 +39,17 @@ export const DesktopSkillRoleIds: readonly AgentRoleId[] = [
 export const modSkillProvider = new ModSkillProvider({
   roleIds: DesktopSkillRoleIds,
   listLocalSkillIds: () => skillFileStore.list().map((record) => record.id),
+})
+
+/**
+ * 随包内置技能供应方单例（`skills-market/` 的落点）。
+ *
+ * 启停位刻意接的是 {@link skillFileStore}——随包目录在打包形态下只读（在 asar 内），停用状态
+ * 只能落用户技能目录的状态文件；那个文件按 id 记录、不要求同名文件存在，因此技能页现有的
+ * 那一个开关口原样覆盖第三条来源，不需要再开一条通道。理由全文见 BundledSkillProvider 的类注释。
+ */
+export const bundledSkillProvider = new BundledSkillProvider({
+  roleIds: DesktopSkillRoleIds,
+  isSkillEnabled: (id) => skillFileStore.isSkillEnabled(id),
+  enabledStateVersion: () => skillFileStore.version(),
 })

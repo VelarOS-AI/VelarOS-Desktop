@@ -1,16 +1,18 @@
 import { customAgentFileStore } from '../../agent/custom-agents/CustomAgentFileStore'
-import { modSkillProvider, skillFileStore } from '../../agent/skills'
+import { bundledSkillProvider, modSkillProvider, skillFileStore } from '../../agent/skills'
 import { migrateLegacyConfigSkills } from '../../agent/skills/LegacySkillMigration'
 import { modSubAgentTypeProvider } from '../../agent/sub-agents'
 import { ModMarketClient, type ModMarketInstallerPort } from '../../kernel/ModMarketClient'
 import { storagePathService } from '../../storage/core/PathService'
 
 /**
- * 技能库两来源 + 自定义子智能体两来源。
+ * 技能库三来源 + 自定义子智能体两来源。
  *
- * 技能只有一个库、两个来源：`storage/skills/*.md`（用户手写 / 本地导入）与激活 mod 的 `skills`
- * 轴贡献；自定义子智能体同构——`storage/agents/*.md` 与激活 mod 的 `subAgentTypes` 轴贡献。
- * 市场装来的产物走**后者**（mod pack 形态，见 {@link assembleModMarkets}）。
+ * 技能只有一个库、三条来源：`skills-market/*.md`（随应用发布，开箱即在）、激活 mod 的 `skills`
+ * 轴贡献、`storage/skills/*.md`（用户手写 / 本地导入）。同 id 时优先级为
+ * **用户文件 > mod > 随包内置**（装配序在 `execution/Runtime.ts`，判决在 BundledSkillProvider）。
+ * 自定义子智能体仍是两来源——`storage/agents/*.md` 与激活 mod 的 `subAgentTypes` 轴贡献。
+ * 市场装来的产物走 mod pack 形态（见 {@link assembleModMarkets}）。
  */
 export function assembleSkillCatalog() {
   // 旧配置式 skill → 技能文件（marker 保证只跑一次）。
@@ -18,6 +20,7 @@ export function assembleSkillCatalog() {
   return {
     skillFileStore,
     modSkillProvider,
+    bundledSkillProvider,
     customAgentFileStore,
     modSubAgentTypeProvider,
   }

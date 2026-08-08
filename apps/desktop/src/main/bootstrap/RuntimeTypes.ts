@@ -24,6 +24,7 @@ import type { CustomAgentFileStore } from '../agent/custom-agents/CustomAgentFil
 import type { EngineSessionLedger, EngineSessionService } from '../agent/engines'
 import type { FlaggedTaskService } from '../agent/FlaggedTaskService'
 import type { ModelRuntime } from '../agent/ModelRuntime'
+import type { BundledSkillProvider } from '../agent/skills/BundledSkillProvider'
 import type { ModSkillProvider } from '../agent/skills/ModSkillProvider'
 import type { ModSubAgentTypeProvider } from '../agent/sub-agents/ModSubAgentTypeProvider'
 import type { SubAgentDispatcher } from '../agent/SubAgentDispatcher'
@@ -131,6 +132,8 @@ interface ServiceBundle {
   skillFileStore: SkillFileStore
   /** mod 技能供应方（激活 mod 的 `skills` 轴贡献；与文件式技能同库）。 */
   modSkillProvider: ModSkillProvider
+  /** 随包内置技能供应方（`skills-market/` 随应用发布；同库第三条来源，优先级最低）。 */
+  bundledSkillProvider: BundledSkillProvider
   /** 文件式自定义子智能体仓库（storage/agents）。 */
   customAgentFileStore: CustomAgentFileStore
   /** mod 子 agent 类型供应方（激活 mod 的 `subAgentTypes` 轴贡献；与文件式自定义 agent 同一张表）。 */

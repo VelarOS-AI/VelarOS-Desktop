@@ -12,6 +12,7 @@ import { IpcEndpoint } from '../../ipc/Base'
 import { typedIpc } from '../../ipc/TypedIpc'
 import type { ModMarketClient } from '../../kernel/ModMarketClient'
 
+import type { BundledSkillCatalogEntry, BundledSkillProvider } from './BundledSkillProvider'
 import type { ModSkillCatalogEntry, ModSkillProvider } from './ModSkillProvider'
 
 function toSummary(record: SkillFileRecord): DesktopSkillSummary {
@@ -58,6 +59,30 @@ function toModSummary(entry: ModSkillCatalogEntry): DesktopSkillSummary {
   }
 }
 
+/**
+ * 随包内置技能的摘要：**可停用**、不可删、不可定位文件。
+ *
+ * 与 mod 技能同形，理由却不同：mod 的删除归 mod 生命周期，随包的删除**根本不存在**——文件在
+ * 应用包里（打包后在 asar 内），技能页不该画一个必然失败的按钮。定位文件同理。
+ * 停用照常给：内置意味着不用装，不意味着关不掉；开关落用户技能仓库的状态文件（见
+ * `Skill_SetEnabled` 的注释）。
+ */
+function toBundledSummary(entry: BundledSkillCatalogEntry): DesktopSkillSummary {
+  return {
+    id: entry.id,
+    name: entry.name,
+    description: entry.description,
+    version: entry.version,
+    updatedAt: entry.updatedAt,
+    sourceKind: 'builtin',
+    userVisible: true,
+    enabled: entry.enabled,
+    toggleable: true,
+    deletable: false,
+    revealable: false,
+  }
+}
+
 function shouldIncludeSkillSummary(
   summary: DesktopSkillSummary,
   request: LooseOptional<SkillListRequest>
@@ -70,15 +95,17 @@ function shouldIncludeSkillSummary(
 /**
  * 技能的 IPC 面：本地列表/预览/删除/导入导出 + 市场目录/安装/卸载。
  *
- * **一个列表两个来源**：本地文件技能（可增删启停）与激活 mod 贡献的技能（只读，带来源标注）。
- * 同 id 时本地文件技能赢——与执行链路的技能库装配序同一条裁决，列表因此不会出现两条同名技能。
- * 两个来源的变化都经 Skill_Changed 推送。
+ * **一个列表三条来源**：本地文件技能（可增删启停）、激活 mod 贡献的技能（只读，带来源标注）、
+ * 随应用发布的随包内置技能（只读，开箱即在）。同 id 时 **本地文件 > mod > 随包内置**——与执行
+ * 链路的技能库装配序（`execution/Runtime.ts`）同一条裁决，列表因此不会出现两条同名技能。
+ * 三条来源的变化都经 Skill_Changed 推送（随包那条随文件仓库的启停变化一起推）。
  */
 class SkillIpc extends IpcEndpoint {
   constructor(
     private readonly store: SkillFileStore,
     private readonly market: ModMarketClient,
-    private readonly modSkills: ModSkillProvider
+    private readonly modSkills: ModSkillProvider,
+    private readonly bundledSkills: BundledSkillProvider
   ) {
     super()
   }
@@ -105,8 +132,10 @@ class SkillIpc extends IpcEndpoint {
 
     this.handleResult(IpcChannel.Skill_SetEnabled, (_event, request): DesktopSkillSummary[] => {
       const id = this.requireId(request)
-      // 两来源同一个开关口：本地文件技能落文件仓库的 enabled 位，mod 贡献的技能落该 mod
-      // 设置分片里的贡献级停用位。先问 mod 供应方（它认得这个 id 才算命中），没命中再落文件。
+      // 三来源同一个开关口：mod 贡献的技能落该 mod 设置分片里的贡献级停用位；本地文件技能
+      // **与随包内置技能**都落文件仓库的停用状态文件——那个文件按 id 记录、不要求同名文件存在，
+      // 因此随包技能（在只读的应用包里，旁边写不了状态）复用它就够了，不需要第三条开关通道。
+      // 先问 mod 供应方（它认得这个 id 才算命中），没命中再落文件仓库。
       if (!this.modSkills.setEnabled(id, request.enabled)) {
         this.store.setSkillEnabled(id, request.enabled)
       }
@@ -173,21 +202,31 @@ class SkillIpc extends IpcEndpoint {
 
   private listSummaries(request?: LooseOptional<SkillListRequest>): DesktopSkillSummary[] {
     const fileSummaries = this.store.list().map(toSummary)
-    const fileSkillIds = new Set(fileSummaries.map((summary) => summary.id))
+    const shadowedIds = new Set(fileSummaries.map((summary) => summary.id))
     // 重名裁决与技能库一致：本地文件版本赢，mod 那条不进列表（诊断在 mod 注册表页可见）。
     const modSummaries = this.modSkills
       .listCatalog()
-      .filter((entry) => !fileSkillIds.has(entry.id))
+      .filter((entry) => !shadowedIds.has(entry.id))
       .map(toModSummary)
-    return [...fileSummaries, ...modSummaries].filter((summary) =>
+    for (const summary of modSummaries) shadowedIds.add(summary.id)
+    // 随包内置排最后一档：被本地文件或 mod（含市场装来的新版）盖住时不进列表。
+    const bundledSummaries = this.bundledSkills
+      .listCatalog()
+      .filter((entry) => !shadowedIds.has(entry.id))
+      .map(toBundledSummary)
+    return [...fileSummaries, ...modSummaries, ...bundledSummaries].filter((summary) =>
       shouldIncludeSkillSummary(summary, request)
     )
   }
 
-  /** 正文按来源取：本地文件优先，其次 mod 技能；都没有才报不存在。 */
+  /** 正文按来源取，顺序即重名裁决：本地文件 > mod > 随包内置；都没有才报不存在。 */
   private readRaw(id: string): string {
-    const modMarkdown = this.store.get(id) ? null : this.modSkills.readMarkdown(id)
-    return modMarkdown ?? this.store.readRaw(id)
+    if (this.store.get(id)) return this.store.readRaw(id)
+    const modMarkdown = this.modSkills.readMarkdown(id)
+    if (modMarkdown) return modMarkdown
+    const bundledMarkdown = this.bundledSkills.readRaw(id)
+    // 三条来源都没有时仍然落回文件仓库：由它抛出统一的「技能不存在」错误，别在这里另造一份。
+    return bundledMarkdown ?? this.store.readRaw(id)
   }
 
   private readDisplayMarkdown(id: string): string {
