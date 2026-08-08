@@ -1,15 +1,23 @@
 # game 空间真机巡检 + agent 首跑报告（2026-08-08）
 
-> **2026-08-08 复盘更新**：巡检当天已修掉两条 P0（AGENT-1 序列化 / AGENT-2 陈旧状态）与
-> 一条 P1（UI-1 工具条塌陷），三项均真机复验通过，见各条目的「已修复」小节。
-> **修完立刻浮出一条被它掩盖的新 P0：`game:input` 报告注入成功但实体坐标纹丝不动（AGENT-11）**
-> ——坐标读不出来的时候，没人能发现输入其实没生效。**这是当前 game 空间最该接的一条。**
+> **2026-08-08 复盘更新**：当天连修四条并全部真机复验——
+> AGENT-1（序列化）、AGENT-2（陈旧状态）、UI-1（工具条塌陷）、AGENT-11（脚本契约静默失败）。
+> 见各条目的「已修复 / 已定位并处置」小节。
+>
+> **这一轮最值得记住的不是任何单条 bug，而是它们的排列**：
+> 序列化坏 → 坐标读不出来 → 没人能发现输入其实没生效 → 输入没生效又被脚本的防御式
+> early return 捂成"零报错"。**每修好一层观测，下一层的假象就现形一次。**
+> 最后 `game:input` 被证明**从来没坏过**，坏的是无处可查的玩法脚本契约。
 
-**总判：能跑通，但闭环验证是断的。**
+**总判（修复后）：闭环通了——AI 能建、能跑、能观察、能自证。**
 
-AI 从空目录建出一个真能玩的 2D 游戏并渲染出画面——这条主链是通的，画面、输入、截图都真实生效。
-但 **`game:query_state` 读不出实体坐标**（P0），导致 agent 无法自证"方块动了没有"，
-在首跑里空转 20 余次工具调用后被执行门拦停。**游戏能造出来，agent 却看不懂自己造的东西。**
+首跑时的判断是"能跑通，但闭环验证是断的"：AI 从空目录建出真能玩的 2D 游戏并渲染出画面，
+却因为 `game:query_state` 读不出坐标而无法自证"方块动了没有"，空转 20 余次调用后被执行门拦停。
+修完 AGENT-1 / AGENT-11 之后，同一条闭环实测走通：
+`game:input` 长按 1 秒 → 坐标 320 → 520（+200px，与 200px/s 吻合）→ 截图可见位移。
+
+**剩下的欠账主要是"可发现性"而非"能力"**：契约无处可查（AGENT-4）、
+schema 报错没信息量（AGENT-3）、`game:run` 会挂死（AGENT-12）。
 
 - 巡检环境：本机运行中的 dev app，mod `velaros.game` 已启用（v0.1.0）
 - 会话：`game-inspect-1`（space=game，root=`/Users/mac/VelarOS-Playground/game-inspect-1`）
@@ -23,11 +31,12 @@ AI 从空目录建出一个真能玩的 2D 游戏并渲染出画面——这条�
 | 分级 | UI | Agent/工具 | 合计 |
 |---|---|---|---|
 | P0 | 0 | 3 | **3** |
-| P1 | 4 | 4 | **8** |
+| P1 | 4 | 5 | **9** |
 | P2 | 4 | 4 | **8** |
-| 合计 | 8 | 11 | **19** |
+| 合计 | 8 | 12 | **20** |
 
-其中 **3 条已修复**（AGENT-1 / AGENT-2 / UI-1），**1 条为修复后新浮出**（AGENT-11）。
+其中 **4 条已修复**（AGENT-1 / AGENT-2 / AGENT-11 / UI-1）；
+AGENT-11 与 AGENT-12 都是修完前面几条之后才暴露出来的——**每修好一层观测，下一层的假象就现形一次**。
 
 最严重三条（均已修复，见各条「已修复」小节）：
 
@@ -35,8 +44,10 @@ AI 从空目录建出一个真能玩的 2D 游戏并渲染出画面——这条�
 2. ~~**P0** 回合上下文把过期的「游戏已停止」注入模型，模型据此跑去重启~~ → 已修复（AGENT-2）
 3. ~~**P1** 运行态工具条身份区被挤没、调试按钮被裁~~ → 已修复（UI-1）
 
-**修完后的头号欠账**：**AGENT-11 —— `game:input` 报注入成功但方块坐标纹丝不动**。
-它一直被 AGENT-1 挡着：坐标读不出来，就没人能发现输入其实没生效。
+**修完后的头号欠账**：**AGENT-4 —— 补一份 game 脚本/场景编写 skill**。
+它是 AGENT-11 的上游（契约无处可查才会猜错），也是 AGENT-3 的上游；
+模型第一步就主动去找 `skill:game-scene-authoring`，而它不存在。
+其次是 **AGENT-12**：`game:run` 能无限期挂起把会话焊死，abort 都救不回来。
 
 ---
 
@@ -380,13 +391,72 @@ dev server 确实起来了，但"游戏能玩"和"服务在监听"是两回事�
 方块到底动没动，从来没有人（也没有模型）真的验证过——因为 `position` 是 `[object Object]`。
 **AGENT-1 不只是一个序列化 bug，它是一块遮羞布。**
 
-**疑似落点**：`game:input` 的键盘事件派发层与游戏页面脚本的监听层没对接上
-（注入进了画布/引擎输入管线，而玩法脚本监听的是 `window`）。
-需要 owner 确认这两层的约定：到底玩法脚本该监听什么。
-连带 AGENT-8（`logicalAction` 可用动作恒为空）多半是同一条管线上的两个症状。
+#### ✅ 已定位并处置（2026-08-08）：**`game:input` 没坏，坏的是玩法脚本契约**
 
-**建议**：这条应当排在 game 空间欠账的第一位——`game:input` 是六件套里唯一的"施加改变"工具，
-它不生效，"AI 写 → 跑 → 观察 → 自证"的闭环就还是断的，只是断点从"观察"挪到了"施加"。
+三条嫌疑逐一证伪：
+
+| 嫌疑 | 结论 |
+|---|---|
+| ① 投递目标错（发给了别的 frame/宿主） | **证伪**。`dispatchKeyboardInput` 在游戏页面内 `window.dispatchEvent`，与脚本监听同一个 window；`ArrowRight` 映射出的 `code/key/keyCode(39)` 全对 |
+| ② 焦点/合成时序 | **不适用**。派发发生在页面内，不经过 `sendInputEvent`/CDP，与窗口焦点无关；`press` 走 keydown→等待→keyup，`key_down/wait/key_up` 也留足了帧 |
+| ③ 回执语义 | **坐实**。`appliedSteps` 数的是**派发次数**，从来不是生效确认 |
+
+**真正的根因**：运行时的玩法脚本契约是
+`factory(context) → { update(delta) }`——**`update` 只收 `delta` 一个参数**，
+读写位置走 `context.getPosition() / setPosition(x, y)`，读输入走 `context.isActionDown(action)`。
+模型三处全猜错：写成 `update(dt, entity)`、用 `context.input.getAction(...)`、
+改 `entity.transform.position.x`。
+
+**最狠的一环是它自己的"修复"**：`entity` 恒为 `undefined`，模型撞到
+`Cannot read properties of undefined (reading 'transform')` 之后，选择加一道防御
+`if (!entity || !entity.transform) return` ——于是**每帧原地返回**。
+从此画面照常渲染、`select:'errors'` 干干净净、`game:input` 回执
+`appliedSteps:3 / droppedSteps:0`，而方块一动不动。
+**没有任何一处在说谎，合起来却让人完全看不出坏在哪。**
+
+**决定性实验**：只把脚本按真实契约重写（未改任何产品代码），
+`key_down ArrowRight → wait 1000 → key_up` 后 `x: 320 → 521.67`，
+位移 201.67px ≈ 200px/s × 1s。**输入链路本来就是通的。**
+
+**已落地的修法**（Platform game）：新增 `describeBehaviorContractMisuse`，
+`createBehaviors` 装配脚本时检查 `update` 形参个数——声明了第二个参数就报一条诊断，
+把正确契约、以及"防御式 early return 会让这个错误彻底静默"一次讲清。
+不阻断运行（形参没用上是合法写法），只让它出声：进 `game:query_state({select:'errors'})`、
+overlay 与 `game.runtime-errors` 回合上下文。
+
+**验证**：单测 5 例（形参 2/3 个要报、单参/零参/无 update 不报、错误文案必须含
+`context.getPosition`/`setPosition`/`isActionDown` 与"静默"因果），game 156 例全绿；
+真机故意写回错误契约 → `select:'errors'` 如实吐出该诊断；
+换回正确契约后**长按与连发两种形态各验一次**：
+`x0=320 →（长按 1s）x1=520.0（+200px）→（5×press 100ms）x2=614.91（+94.9px ≈ 200px/s×0.5s）`，
+三张 `game:screenshot` 可见方块逐步右移。
+
+**仍未做（留给 owner）**：
+- **回执语义**：`appliedSteps` 建议改名或补一格"生效证据"（如输入前后的实体位置摘要）。
+  机制上工具确实无法断言"游戏逻辑响应了"，但至少不该让模型把"我发出去了"读成"它生效了"。
+- **AGENT-4 仍是这条的上游**：模型第一步就找 `skill:game-scene-authoring` 而它不存在。
+  本条根因整个就是"契约无处可查"，补 skill 的收益直接体现在这里。
+  （连带澄清 **AGENT-8**：`logicalAction` 并非永远为空——工程声明了 `input.actions`
+  之后 `press(logicalAction:'move-right')` 实测生效；空表只是因为默认工程没声明动作。）
+
+### AGENT-12（P1，追 AGENT-11 时撞上）`game:run` 可以无限期挂起，把整个会话焊死
+
+**现象**：`game:run` 发出后 **14 分钟没有 `tool-done`**，会话 `running:true` 卡在工具里，
+既不超时也不报错。舞台停在「正在接管」的 attach 覆盖层上（`hang-stage.png`），画布全黑。
+`abort` 之后再发一次 `game:run`，**照样挂**——进程内的卡死状态不会自愈。
+**只有重启 app 才恢复**（重启后同一条任务 51 秒跑完）。
+
+**触发条件**（本轮实测）：在游戏运行期间**从 app 外直接改动 `scripts/player.js`**，
+随后 `game:run(restart)`。不敢断言这是唯一入口——但"卡住之后 abort 也救不回来"这一点与触发方式无关。
+
+**疑似落点**：`GameProjectRuntime.run()` 里 `pageHost.open()` / `withFirstFrame()` 这两步
+都没有超时；首帧永远不来就永远 await 下去
+（`/Users/mac/WebstormProjects/VelarOS-Platform/packages/game/src/runtime/project-runtime.ts`）。
+
+**建议**：① 给 `open`/`withFirstFrame` 加超时并转成结构化失败（附 startupLogTail），
+`game:run` 宁可如实报"起不来"也不能吊死；② `abort` 应当能把卡住的 pageHost 拆掉重建，
+而不是把坏状态留到下次；③ 顺带看一眼工具层有没有统一的执行超时——
+一个工具能无声吊死整条会话，是比"这个工具坏了"更值钱的一条。
 
 ---
 
@@ -395,28 +465,31 @@ dev server 确实起来了，但"游戏能玩"和"服务在监听"是两回事�
 | 工具 | 跑到了 | 结论 |
 |---|---|---|
 | `game:scene_edit` | ✅ 18 次 | 通，但 `visual` schema 报错拖了 8 次往返（AGENT-3） |
-| `game:run` | ✅ 6 次 | 通；顶层 status 与 runtimeErrors 口径待议（AGENT-9） |
+| `game:run` | ⚠️ 12 次 | 通，但**可无限期挂起焊死会话（AGENT-12）**；顶层 status 与 runtimeErrors 口径待议（AGENT-9） |
 | `game:screenshot` | ✅ 8 次 | 通，1920×1080 落盘正常，`overlay:true` 生效 |
 | `game:query_state` | ⚠️ 12 次 | `select=scene` 好；**`select=entity` 坐标不可读（P0）** |
-| `game:input` | ❌ 20+ 次 | **报注入成功但实体坐标不变（AGENT-11）**；另有命名不宽容 + 部分应用（AGENT-5） |
+| `game:input` | ✅ 30+ 次 | 链路本就是通的（AGENT-11 根因在玩法脚本契约，非输入层）；长按与连发两形态实测生效；仍有命名不宽容 + 部分应用（AGENT-5） |
 | `game:stop` | ✅ 1 次 | 复测时补跑，回执 `wasRunning:true` 正常 |
 
 ---
 
 ## 五、欠账清单（按建议处置顺序）
 
-0. ~~**AGENT-1** 序列化~~ / ~~**AGENT-2** 状态失效~~ / ~~**UI-1** 工具条~~ —— **均已修复并真机复验**。
-1. **AGENT-11（新的第一位）**：`game:input` 报成功但不生效。六件套里唯一的"施加改变"工具失效，
-   闭环仍然是断的（断点从"观察"挪到了"施加"）。连带查 AGENT-8（`logicalAction` 恒为空）。
-2. **AGENT-3**：`visual` 顶层 schema 报错补齐判别值枚举与必填字段。
-3. **AGENT-4**：补 game 脚本/场景编写 skill（`skill:game-scene-authoring` 这个名字模型会自己找）。
-   本轮复测又添一条同类证据：`game.project.json` 的 `input.actions` 格式模型连撞 4 次
-   （键值表 vs 数组、`Invalid key in record`、必须 kebab-case slug）才蒙对。
+0. ~~**AGENT-1** 序列化~~ / ~~**AGENT-2** 状态失效~~ / ~~**AGENT-11** 脚本契约静默失败~~ /
+   ~~**UI-1** 工具条~~ —— **均已修复并真机复验**。
+1. **AGENT-4（新的第一位）**：补 game 脚本/场景编写 skill。它是 AGENT-11 与 AGENT-3 的共同上游——
+   契约无处可查，模型只能靠撞；本轮 AGENT-11 的整个根因就是这个。
+   最少要写清：`factory(context) → { update(delta) }` 单参契约、
+   `context.getPosition/setPosition/isActionDown` 全表、`visual`/`body` 判别值、
+   脚本必须 `.js/.mjs`、`input.actions` 的数组格式与 kebab-case slug 要求。
+2. **AGENT-12**：`game:run` 无限期挂起焊死会话（abort 不解，只能重启 app）。
+3. **AGENT-3**：`visual` 顶层 schema 报错补齐判别值枚举与必填字段。
 4. **UI-4 + turnContextSources 欠账**：Desktop 把 `turnContextSources` 轴接上消费者（接上后 partial 自然消失），
    在此之前先让 Mods 页把 `reasons` 显示出来。
-7. **AGENT-5 / AGENT-6**：`game:input` 宽容 + 全有或全无；`project:write` 补 diagnostics。
-8. **UI-2 / UI-3**：侧栏钉底留白与浮动导航避让（影响 browser 空间，不只 game）。
-9. 其余 P2 按批处理。
+5. **AGENT-5 / AGENT-6**：`game:input` 宽容 + 全有或全无；`project:write` 补 diagnostics。
+   连带把 `appliedSteps` 的语义校准成"派发数"，或补一格生效证据。
+6. **UI-2 / UI-3**：侧栏钉底留白与浮动导航避让（影响 browser 空间，不只 game）。
+7. 其余 P2 按批处理。
 
 ## 六、复现入口
 
