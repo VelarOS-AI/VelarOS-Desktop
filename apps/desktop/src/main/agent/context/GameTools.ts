@@ -34,12 +34,14 @@ import {
   type GameProjectOverview,
   type GameRuntimeObserver,
   type GameRuntimePageHost,
+  isGamePageHostTimeout,
 } from '@velaros-ai/game/composition'
 import type { GameTurnContextCoordinator } from '@velaros-ai/game/composition/turn-context'
 import {
   analyzeCommandExecution,
   buildBackgroundCommandConfirmationMessage,
 } from '@velaros-ai/project'
+import electron from 'electron'
 
 import type {
   GameRuntimeState,
@@ -600,6 +602,16 @@ class DesktopGameProcessHost implements GameApprovedProcessHost {
  * 存在的理由是判别式要认「这次失败可不可恢复」：`evaluate()` 用 `AppError` 报它的每一种失败，
  * 拿 `instanceof AppError` 当终止条件会把「页面还在导航」这类**本该重试**的瞬时错误一并打死。
  */
+/**
+ * 「渲染进程不回话」的判别式。
+ *
+ * 只认 `TIMEOUT`：页面自己报的启动失败、策略拒绝、会话没建起来都是**别的**故障，
+ * 对它们回收渲染进程既救不了也只会把失败时间翻倍。
+ */
+function isRendererUnresponsiveError(error: unknown): boolean {
+  return error instanceof AppError && error.code === 'TIMEOUT'
+}
+
 class GameRuntimeBootFailure extends Error {
   constructor(public readonly reason: string) {
     super(reason)
@@ -619,6 +631,16 @@ class DesktopGamePageHost implements GameRuntimePageHost {
   private activeBrowserRuntime: ToolBrowserRuntimeApi | null = null
   private selectionPoll: TimerScope | null = null
   private lastSelectionId: string | null = null
+  /**
+   * 选中轮询是否还有一次求值在飞。
+   *
+   * 存在的理由是一条 brick 级缺陷（AGENT-12）：轮询按固定 400ms 无条件重投，而每一次求值
+   * 都要排进**同一条**浏览器会话串行队列。页面一慢（渲染进程被玩法脚本卡住、正在导航换幕），
+   * 队列的入队速率就永远高于出队速率，积压再也排不空——`game:run` 的 `presentPage` 排在
+   * 后面 14 分钟不被调度，abort 也解不开，只能重启应用。
+   * **无在飞守卫的定时轮询 = 把一次慢，放大成一条永久瘫痪的队列。**
+   */
+  private selectionPollInFlight = false
 
   public constructor(
     private readonly host: DesktopGameHostContext,
@@ -644,6 +666,36 @@ class DesktopGamePageHost implements GameRuntimePageHost {
    * 拿不到目标时**当场说清楚**，不去等一次注定超时的等待：游戏页面在第一阶段只活在舞台里。
    */
   public async open(input: { readonly url: string; readonly scene: string }): Promise<void> {
+    try {
+      await this.openOnce(input)
+    } catch (error) {
+      // 渲染进程不回话（`code === 'TIMEOUT'`）是**唯一**值得回收重来的一档：玩法脚本里的死循环
+      // 会把舞台那块 `<webview>` 的渲染进程同步卡死，此后连导航都提交不了。真机实测：这种状态
+      // 只能靠「切走会话再切回来」让 React 把 webview 拆了重建——也就是 AGENT-12 里那句
+      // 「只有重启 app 才恢复」的残余。回收渲染进程等价于替用户做了那次拆重建。
+      if (!isRendererUnresponsiveError(error)) throw error
+      if (!this.recycleStageRenderer()) throw error
+      await this.openOnce(input)
+    }
+  }
+
+  /**
+   * 强制回收舞台那块 webview 的渲染进程。
+   *
+   * `forcefullyCrashRenderer()` 只杀进程、不销毁 `WebContents`——id 不变，下一次 `loadURL`
+   * 会把渲染进程重新拉起来。**只在已经确认它不回话之后才调**：那时页面本来就已经不可用了，
+   * 杀掉它不会丢任何还有意义的状态。
+   */
+  private recycleStageRenderer(): boolean {
+    const target = this.resolveStageTarget()
+    if (!isNotNull(target)) return false
+    const webContents = electron.webContents.fromId(target)
+    if (!webContents || webContents.isDestroyed()) return false
+    webContents.forcefullyCrashRenderer()
+    return true
+  }
+
+  private async openOnce(input: { readonly url: string; readonly scene: string }): Promise<void> {
     await this.enforcePolicy({
       action: 'navigate.goto',
       aliases: ['navigate', 'game.run'],
@@ -663,6 +715,12 @@ class DesktopGamePageHost implements GameRuntimePageHost {
         '游戏页面需要一块可见的游戏舞台来承载：请把这条会话切到游戏空间、等舞台出现后再启动。'
       )
     }
+    // **先停轮询，再动页面**：轮询的求值与导航抢同一条会话串行队列，而一次「求值发出去、
+    // 页面在求值途中导航走」在 Electron 里会留下一个**永不 settle** 的 promise——它占死队头，
+    // 紧接着的 presentPage 就再也排不上号（AGENT-12 那 14 分钟就是这么来的）。
+    // 页面就绪后由 `startSelectionPolling()` 重新起表。
+    this.selectionPoll?.dispose()
+    this.selectionPoll = null
     const url = sanitizeLocalDevUrl(input.url)
     url.searchParams.set('velarosScene', input.scene)
     await prepareDesktopGameArtifactRoot(this.projectRoot, this.artifactRoot)
@@ -688,6 +746,9 @@ class DesktopGamePageHost implements GameRuntimePageHost {
     // 那一版，对这几种情形一律等满 15 秒再回一句「未就绪」——错的类型、零可执行信息，
     // 与第六轮那个 60 秒静默超时是同一个病。
     const deadline = Date.now() + 15_000
+    // 「页面还没就绪」与「渲染进程压根不回话」是两件事，终态措辞与自愈动作都不同：
+    // 前者可能只是还在编译，后者只能靠回收渲染进程。判别式取「探针本身超时过没有」。
+    let sawUnresponsiveProbe = false
     while (Date.now() < deadline) {
       try {
         const probe = await this.evaluate<{ ready: boolean; error: Nullable<string> }>(
@@ -701,6 +762,7 @@ class DesktopGamePageHost implements GameRuntimePageHost {
           throw new GameRuntimeBootFailure(probe.error)
         }
       } catch (error) {
+        if (isRendererUnresponsiveError(error)) sawUnresponsiveProbe = true
         // **只有「页面自己报了启动失败」才终止**。此前这里写的是 `error instanceof AppError`——
         // 而 `evaluate()` 用 AppError 报它的**每一种**失败（页面还在导航、会话还没建起来、
         // `BrowserSessionManager.waitForSession` 超时…），于是一整类**本该重试**的瞬时错误
@@ -712,6 +774,12 @@ class DesktopGamePageHost implements GameRuntimePageHost {
         // arch-guard:silent-catch-ok 页面仍可能在编译或导航；就绪轮询会在下个间隔重试。
       }
       await waitForDelay(100, abortSignal)
+    }
+    if (sawUnresponsiveProbe) {
+      throw new AppError(
+        'TIMEOUT',
+        '游戏页面已打开，但渲染进程在 15 秒内一次都没有回话——多半是玩法脚本里有死循环把它同步卡死了。'
+      )
     }
     throw new AppError('PLATFORM', '游戏页面已打开，但 window.__velarosGame 未在 15 秒内就绪。')
   }
@@ -956,6 +1024,9 @@ class DesktopGamePageHost implements GameRuntimePageHost {
 
   private async pollSelection(): Promise<void> {
     if (!this.context) return
+    // 上一拍还没回来就跳过这一拍：轮询是「看一眼」，不是「攒一队」。
+    if (this.selectionPollInFlight) return
+    this.selectionPollInFlight = true
     try {
       const result = await this.evaluate<{
         select?: string
@@ -968,6 +1039,8 @@ class DesktopGamePageHost implements GameRuntimePageHost {
       this.onSelectionChanged(entityId)
     } catch {
       // arch-guard:silent-catch-ok page readiness/teardown races are retried by the poll.
+    } finally {
+      this.selectionPollInFlight = false
     }
   }
 
@@ -1032,7 +1105,11 @@ const GameBootstrapProjectFingerprint = 'bootstrap'
  * 端口成员是闭集且很小（编辑 2 个 + 运行 7 个）。`Proxy` 能少写十行，但会让「哪些成员被转发」
  * 变成运行期才知道的事，也让类型收窄失效——这一层的全部价值就是可读且可静态检查。
  */
-function createLateBoundGameToolApi(resolve: () => ToolGameApi): ToolGameApi {
+function createLateBoundGameToolApi(
+  resolve: () => ToolGameApi,
+  /** 运行端口的统一护栏：承载超时的措辞与连续失败熔断都从这里过（见 {@link DesktopGameToolContext.createRuntimeGuard}）。 */
+  guard: <T>(operation: string, action: () => Promise<T>) => Promise<T>
+): ToolGameApi {
   const api: ToolGameApi = {
     isProjectAvailable: () => resolve().isProjectAvailable(),
     editor: {
@@ -1042,11 +1119,11 @@ function createLateBoundGameToolApi(resolve: () => ToolGameApi): ToolGameApi {
     runtime: {
       isAvailable: () => resolve().runtime.isAvailable(),
       isRunning: () => resolve().runtime.isRunning(),
-      run: (request) => resolve().runtime.run(request),
-      stop: (force) => resolve().runtime.stop(force),
-      screenshot: (request) => resolve().runtime.screenshot(request),
-      query: (request) => resolve().runtime.query(request),
-      input: (steps, options) => resolve().runtime.input(steps, options),
+      run: (request) => guard('game:run', () => resolve().runtime.run(request)),
+      stop: (force) => guard('game:stop', () => resolve().runtime.stop(force)),
+      screenshot: (request) => guard('game:screenshot', () => resolve().runtime.screenshot(request)),
+      query: (request) => guard('game:query_state', () => resolve().runtime.query(request)),
+      input: (steps, options) => guard('game:input', () => resolve().runtime.input(steps, options)),
     },
   }
   return Object.freeze(api)
@@ -1054,6 +1131,13 @@ function createLateBoundGameToolApi(resolve: () => ToolGameApi): ToolGameApi {
 
 export class DesktopGameToolContext {
   private readonly capabilities = new Map<string, CachedGameCapability>()
+  /**
+   * 「页面承载没就绪」的**连续**失败计数，按会话分格。
+   *
+   * 挂在装配层单例上而不是每轮的工具面上：`buildGame` 每轮重建，账本跟着新建就退化成
+   * 「每轮都当第一次」，熔断永远不会触发。见 {@link translatePageHostTimeout}。
+   */
+  private readonly pageHostTimeoutCounts = new Map<string, number>()
   private readonly unavailable = createGameCapability()
   private readonly stageListeners = new Set<DesktopGameStageListener>()
   private nextCapabilityGeneration = 0
@@ -1103,11 +1187,66 @@ export class DesktopGameToolContext {
     // 立刻解析一次：与改动前同频（每个 run 一次完整装载 + `host.update(args)`），于是不经工具的
     // 路径（舞台挂载、状态快照）照样拿到**本轮**的宿主上下文，而不是上一轮残留的。
     let resolved = this.resolveGameToolApi(args)
-    return createLateBoundGameToolApi(() => {
-      // run 内唯一需要复检的档位跃迁：自举 → 就绪。已就绪档不重复读盘。
-      if (this.hasBootstrapBeenSuperseded(args.sessionId)) resolved = this.resolveGameToolApi(args)
-      return resolved
-    })
+    return createLateBoundGameToolApi(
+      () => {
+        // run 内唯一需要复检的档位跃迁：自举 → 就绪。已就绪档不重复读盘。
+        if (this.hasBootstrapBeenSuperseded(args.sessionId)) {
+          resolved = this.resolveGameToolApi(args)
+        }
+        return resolved
+      },
+      this.createRuntimeGuard(args.sessionId)
+    )
+  }
+
+  /**
+   * 运行端口护栏：把「承载起不来」翻译成可执行指引，并对**连续**失败熔断。
+   *
+   * 与 `BrowserTools` 的视图未接入熔断同形，理由也同一条真实事故：一个可重试的措辞 +
+   * 一个无状态的失败 = 模型反复重试直到放弃工具、改用公开知识编一份交付。
+   * 包内已经如实说清「等不到承载」这件事实，但**补救办法只有壳知道**，所以翻译落在这里。
+   *
+   * 计数在任何一次成功后清零——「连续」才是死循环的特征，累计次数不是。
+   */
+  private createRuntimeGuard(
+    sessionId: string
+  ): <T>(operation: string, action: () => Promise<T>) => Promise<T> {
+    return async <T>(operation: string, action: () => Promise<T>): Promise<T> => {
+      try {
+        const result = await action()
+        this.pageHostTimeoutCounts.delete(sessionId)
+        return result
+      } catch (error) {
+        throw this.translatePageHostTimeout(sessionId, operation, error)
+      }
+    }
+  }
+
+  private translatePageHostTimeout(
+    sessionId: string,
+    operation: string,
+    error: unknown
+  ): unknown {
+    if (!isGamePageHostTimeout(error)) {
+      // 任何一次非超时的返回都说明承载链路重新走通了，连续计数清零。
+      this.pageHostTimeoutCounts.delete(sessionId)
+      return error
+    }
+
+    const failures = (this.pageHostTimeoutCounts.get(sessionId) ?? 0) + 1
+    this.pageHostTimeoutCounts.set(sessionId, failures)
+    if (failures === 1) return error
+
+    return new AppError(
+      'TIMEOUT',
+      `游戏页面承载连续 ${failures} 次没有就绪（最近一次：${operation}），判定为终态失败。` +
+        '立即停止重试任何 game:* 运行类工具——重试不会让承载出现。' +
+        '请如实告诉用户：这条会话的游戏舞台没有挂载，或者渲染进程被玩法脚本卡住了；' +
+        '需要在应用里打开这条会话的游戏空间界面确认舞台出现，' +
+        '或者检查最近改过的玩法脚本里有没有会卡死渲染进程的死循环，然后再试。' +
+        '禁止凭猜测描述画面内容来充当结果：没跑起来就是没跑起来。',
+      error
+    )
   }
 
   /** 本轮已解析出的自举档是否已被落盘的工程清单顶掉（唯一需要 run 内复检的档位跃迁）。 */
