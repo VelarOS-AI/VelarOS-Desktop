@@ -47,7 +47,9 @@ AGENT-11 与 AGENT-12 都是修完前面几条之后才暴露出来的——**�
 **修完后的头号欠账**：**AGENT-4 —— 补一份 game 脚本/场景编写 skill**。
 它是 AGENT-11 的上游（契约无处可查才会猜错），也是 AGENT-3 的上游；
 模型第一步就主动去找 `skill:game-scene-authoring`，而它不存在。
-其次是 **AGENT-12**：`game:run` 能无限期挂起把会话焊死，abort 都救不回来。
+~~其次是 **AGENT-12**：`game:run` 能无限期挂起把会话焊死，abort 都救不回来。~~
+→ **已修复**（2026-08-08，见该条「已修复」小节）：根因是每会话串行队列被一个永不 settle 的
+页面求值占死，不是 game 包自己的问题。
 
 ---
 
@@ -514,6 +516,37 @@ overlay 与 `game.runtime-errors` 回合上下文。
 而不是把坏状态留到下次；③ 顺带看一眼工具层有没有统一的执行超时——
 一个工具能无声吊死整条会话，是比"这个工具坏了"更值钱的一条。
 
+#### ✅ 已修复（2026-08-08，Platform `fdf2631` + Desktop `6dcce9af4`）
+
+**挂点不在 game 包**，怀疑只对了一半。真正的承载是**每会话串行队列**：
+
+1. `BrowserPageDataEngine.evaluateScript` 主进程侧零超时。传进去的 `timeoutMs` 只是被内联进
+   页面脚本里的 `Promise.race`——渲染进程被玩法脚本同步卡死、或页面在求值途中导航走时，
+   那道 race 永远没机会跑，主进程的 promise **也永远不 settle**。
+2. 这个求值占死 `BrowserSessionActionQueue` 的队头，而 `presentPage` / `openPage` /
+   `closeSession` 全都排在它后面 —— `game:run` 那 14 分钟里**根本没被调度过**。
+3. `abort` 解不开：`abortSignal?.throwIfAborted()` 写在排队闭包**内部**，闭包压根没执行。
+4. 放大器是舞台选中轮询：固定 400ms 无条件重投，入队速率永远高于出队速率，积压排不空。
+
+**超时层**：新增 `BrowserWebContentsEvaluator`（page-data / screenshot / interaction 三个引擎
+19 处 `executeJavaScript` 全部收口，主进程自己拿上限）；`GameProjectRuntime` 给
+`open` 90s / 首帧 20s / `screenshot`·`query`·`input`·`close` 各 60s，超时翻成带出路的终态
+错误并**回滚运行态到「未启动」**；内置静态服务的 `server.close` 加 5s 上限。
+
+**自愈层**：队列把「名额」与「动作 settle」拆开——动作超 150s 未返回即放行队伍，
+排队期间收到中止信号立刻退出排队；`closeSession` 先丢队列链再排拆卸动作；
+轮询补在飞守卫且导航前先停表；探针超时过就用 `forcefullyCrashRenderer` 回收那块 webview
+的渲染进程再试一次；运行端口加连续失败熔断（与 `BrowserTools` 视图未接入同形）。
+
+**真机验收**（会话 `game-fix-12`，玩法脚本植入死循环制造"承载起不来"）：
+① `game:run` 90s 内返回终态失败并回滚，**会话仍活**，紧接着的 `project:run` 照常执行；
+连续第二次触发熔断措辞。② `abort` 在飞的 `game:run` 后会话**立刻**空闲（`running:false`、
+`waitedMs:0`），紧接着 `game:run` 成功（`restarted:true`、`firstFrame 1/1`），**没有重启 app**。
+③ 正常路径无回归：`game:run` 3/3 实体渲染 + `game:screenshot` 落 1920×1080 真 PNG。
+
+机械证明：队列三条契约（死结放行 / 排队中止 / `clear` 绕过）+ game 运行时三条
+（承载不就绪返回终态且回滚、上一次挂死不污染下一次、首帧卡住只丢观测）。
+
 ---
 
 ## 四、六件套覆盖情况
@@ -521,7 +554,7 @@ overlay 与 `game.runtime-errors` 回合上下文。
 | 工具 | 跑到了 | 结论 |
 |---|---|---|
 | `game:scene_edit` | ✅ 18 次 | 通，但 `visual` schema 报错拖了 8 次往返（AGENT-3） |
-| `game:run` | ⚠️ 12 次 | 通，但**可无限期挂起焊死会话（AGENT-12）**；顶层 status 与 runtimeErrors 口径待议（AGENT-9） |
+| `game:run` | ⚠️ 12 次 | 通；~~可无限期挂起焊死会话（AGENT-12）~~ 已修复；顶层 status 与 runtimeErrors 口径待议（AGENT-9） |
 | `game:screenshot` | ✅ 8 次 | 通，1920×1080 落盘正常，`overlay:true` 生效 |
 | `game:query_state` | ⚠️ 12 次 | `select=scene` 好；**`select=entity` 坐标不可读（P0）** |
 | `game:input` | ✅ 30+ 次 | 链路本就是通的（AGENT-11 根因在玩法脚本契约，非输入层）；长按与连发两形态实测生效；仍有命名不宽容 + 部分应用（AGENT-5） |
@@ -542,7 +575,7 @@ overlay 与 `game.runtime-errors` 回合上下文。
    运行时只认 `<userData>/storage/skills`。于是**所有内置 skill 默认都不可达**，
    而 `check:tool-budget` 只验 `skills-market/<id>.md` 存在，门绿、运行时 404。
    要么随包播种，要么让 `usageSkillId` 指向未安装 skill 时给出可执行的安装引导。
-3. **AGENT-12**：`game:run` 无限期挂起焊死会话（abort 不解，只能重启 app）。
+3. ~~**AGENT-12**：`game:run` 无限期挂起焊死会话（abort 不解，只能重启 app）。~~ —— **已修复并真机复验**。
 4. **AGENT-3**：`visual` 顶层 schema 报错补齐判别值枚举与必填字段。
 5. **UI-4 + turnContextSources 欠账**：Desktop 把 `turnContextSources` 轴接上消费者（接上后 partial 自然消失），
    在此之前先让 Mods 页把 `reasons` 显示出来。
