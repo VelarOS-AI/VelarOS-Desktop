@@ -303,9 +303,65 @@ composer 上方的回合上下文 chip 却并排挂着两枚互相矛盾的芯�
 四条错误文案本身**都写得不错**（尤其 25 和 33，直接给了修法），问题是**它们只能在失败后才被看到**。
 
 **建议**：补一份 game 脚本/场景编写 skill（模型主动找的正是这个名字），
-至少覆盖：脚本必须 `.js/.mjs`、`export default (context) => ({ update(dt, entity) })` 工厂契约、
+至少覆盖：脚本必须 `.js/.mjs`、`export default (context) => ({ update(delta) })` 工厂契约、
 `visual`/`body` 的判别值枚举。**副作用**：首跑在磁盘上留下了废弃的 `scripts/player.ts`，
 模型自己在交付清单里标了"（历史残留，已弃用）"却没删。
+
+> **勘误（2026-08-08）**：本条上一版建议里写的是 `({ update(dt, entity) })`——
+> 那**正是 AGENT-11 的错误契约本身**。真契约是 `update(delta)` 单参，已就地改正。
+> 一份说「去补文档」的欠账条目自己带着错契约，恰好说明这条欠账有多真。
+
+#### ✅ 已处置（2026-08-08，Desktop）：新增 `skill:game-behavior-scripts`
+
+**根因其实有两层，只补内容不够**：
+
+1. **内容层**：已有的 `skill:game-scene-authoring` 只讲 `game:scene_edit` 清单，
+   全文零处提及玩法脚本运行时——它开篇甚至写着「玩法 TypeScript 代码不归它管」，
+   而运行时**根本不收 `.ts`**。玩法脚本契约在本仓与 Platform 都无处可查。
+2. **可达层**（首跑那句「skill 不存在」的真因）：技能运行时**只扫 `<userData>/storage/skills`**
+   （`apps/desktop/src/main/agent/skills/index.ts:15`→`PathService.ts:238`）。
+   `skills-market/**` 既不打进包也没有首次运行播种，**必须用户在技能市场点安装才落地**。
+   所以首跑时 `game-scene-authoring` 明明已入库却照样 404——它从来没被安装过。
+   而 `check:tool-budget` 只校验 `skills-market/<id>.md` **存在**
+   （`scripts/checks/toolDescriptionBudget.mjs:102`），门是绿的、运行时是 404 的。
+
+**已落地**：新增 [`skills-market/game-behavior-scripts.md`](../skills-market/game-behavior-scripts.md)
+——契约逐条核对到 Platform 源码（非转述），以两个可直接抄改的最小可运行范例为主体
+（方向键受控实体 / 每帧自走的巡逻实体），并写清 AGENT-11 那条反面教材与「怎么证明脚本真生效」
+的自检闭环。同时在 `game-scene-authoring.md` 开篇加了指向它的强指针
+（模型读得到的正是那一份，靠它转跳）。
+
+**核对过程中发现的三处「文档/建议与代码不符」**（一律以代码为准）：
+
+| 说法 | 代码事实 |
+| --- | --- |
+| `update(dt, entity)`（本条旧建议） | `update(delta)` 单参，且 `delta` 是**毫秒**不是秒（`phaser-projection.ts:89`、`:529`） |
+| 「`input.actions` 的数组格式」（第五节欠账清单旧写法） | 是 **record 对象**：键=kebab slug 动作名，值=绑定数组（`schemas.ts:222`） |
+| 「做纯色方块要绕道资产系统」（AGENT-7） | **不需要任何资产条目**：`visual.kind:"shape"` 直接给 `color` 即可 |
+
+**真机验证**（会话 `game-skill-1`，root `/Users/mac/VelarOS-Playground/game-skill-1`，刻意未清理）：
+skill 的范例一**逐字照抄**落盘后，`game:run` → `select:'errors'` 空 →
+`key_down ArrowRight / wait 1000 / key_up` → 坐标 **320 → 519.998**（+200.0px，与 200px/s × 1s 吻合）；
+再跑一轮 1.5s 版本，`before`/`after` 两张截图里方块横移 600 screenshot px
+（1920 画布 = 960 逻辑宽的 2 倍，即 **+300 逻辑 px** = 200px/s × 1.5s），overlay 恒 `errors 0`。
+
+**这一轮还测出 skill 本身的一个缺陷并已修**：首跑里模型带着 skill 仍先写了
+`context.input.isActionDown(...)`、`visual.type`、`script.src` 三个「像是对的」名字——
+正确写法在 skill 里都有，但都埋在范例和表格里。已在铁律正下方补一张
+**「最常猜错的五处」对照表**（错写法 → 正写法），把否定式知识提成正面 API。
+**教训**：契约文档里只写「没有 X」不够，必须同时把「那就用 Y」摆在同一屏。
+
+**未能干净归因的一段**：首跑第一次验证时模型写出了契约正确的脚本、`runtimeErrors` 为空，
+但 `press` 后坐标不变。同一时刻并行实例正在改 Platform game 运行时并重建了 `dist`
+（`packages/game/dist/**` mtime 落在该次 `game:run` 与查询之间），
+用同一条 `press` 调用复测本 skill 的范例则稳定通过——**故不排除是撞上了半成品构建**，
+此处不下结论，记账备查。
+
+**顺带查出一条新的静默失效**（未修，记账）：`normalizePhaserKeyBinding`
+（`phaser-projection.ts:388`）把 `Digit0-9`/`Escape`/`ControlLeft` 归一成
+`0`/`ESCAPE`/`CONTROL`，而 Phaser 键码表里叫 `ZERO`/`ESC`/`CTRL`——
+`addKey` 拿到 `undefined` 不报错，直接造出一个恒 `isDown:false` 的空 Key。
+这类绑定**永远不会触发**且全程无声。skill 里已列为禁用写法，修法在 Platform 侧。
 
 ### AGENT-5（P1）`game:input` 违反宽容原语铁律，且部分应用
 
@@ -477,19 +533,23 @@ overlay 与 `game.runtime-errors` 回合上下文。
 
 0. ~~**AGENT-1** 序列化~~ / ~~**AGENT-2** 状态失效~~ / ~~**AGENT-11** 脚本契约静默失败~~ /
    ~~**UI-1** 工具条~~ —— **均已修复并真机复验**。
-1. **AGENT-4（新的第一位）**：补 game 脚本/场景编写 skill。它是 AGENT-11 与 AGENT-3 的共同上游——
-   契约无处可查，模型只能靠撞；本轮 AGENT-11 的整个根因就是这个。
-   最少要写清：`factory(context) → { update(delta) }` 单参契约、
-   `context.getPosition/setPosition/isActionDown` 全表、`visual`/`body` 判别值、
-   脚本必须 `.js/.mjs`、`input.actions` 的数组格式与 kebab-case slug 要求。
-2. **AGENT-12**：`game:run` 无限期挂起焊死会话（abort 不解，只能重启 app）。
-3. **AGENT-3**：`visual` 顶层 schema 报错补齐判别值枚举与必填字段。
-4. **UI-4 + turnContextSources 欠账**：Desktop 把 `turnContextSources` 轴接上消费者（接上后 partial 自然消失），
+1. ~~**AGENT-4**：补 game 脚本/场景编写 skill~~ —— **已处置**，见该条的「已处置」小节：
+   新增 [`skills-market/game-behavior-scripts.md`](../skills-market/game-behavior-scripts.md)
+   （`factory(context) → { update(delta) }` 单参契约、`context` 十个成员全表、`visual`/`body` 判别值、
+   脚本必须 `.js/.mjs`、`input.actions` 的 **record 对象**格式与 kebab-case slug 要求）。
+   **但可达层仍是欠账**：内置 skill 不随包播种，不点安装就 404——见下条。
+2. **技能播种（AGENT-4 拆出的新条目，P1）**：`skills-market/**` 不打进包、无首次运行播种，
+   运行时只认 `<userData>/storage/skills`。于是**所有内置 skill 默认都不可达**，
+   而 `check:tool-budget` 只验 `skills-market/<id>.md` 存在，门绿、运行时 404。
+   要么随包播种，要么让 `usageSkillId` 指向未安装 skill 时给出可执行的安装引导。
+3. **AGENT-12**：`game:run` 无限期挂起焊死会话（abort 不解，只能重启 app）。
+4. **AGENT-3**：`visual` 顶层 schema 报错补齐判别值枚举与必填字段。
+5. **UI-4 + turnContextSources 欠账**：Desktop 把 `turnContextSources` 轴接上消费者（接上后 partial 自然消失），
    在此之前先让 Mods 页把 `reasons` 显示出来。
-5. **AGENT-5 / AGENT-6**：`game:input` 宽容 + 全有或全无；`project:write` 补 diagnostics。
+6. **AGENT-5 / AGENT-6**：`game:input` 宽容 + 全有或全无；`project:write` 补 diagnostics。
    连带把 `appliedSteps` 的语义校准成"派发数"，或补一格生效证据。
-6. **UI-2 / UI-3**：侧栏钉底留白与浮动导航避让（影响 browser 空间，不只 game）。
-7. 其余 P2 按批处理。
+7. **UI-2 / UI-3**：侧栏钉底留白与浮动导航避让（影响 browser 空间，不只 game）。
+8. 其余 P2 按批处理。
 
 ## 六、复现入口
 
