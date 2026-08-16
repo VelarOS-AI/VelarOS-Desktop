@@ -1,10 +1,7 @@
 /**
- * 新用户功能引导（当前版，偏好与决策驱动）：
- * 欢迎 → 个性化偏好 → 聊天讲解 → 三工作区三选一 → 选择感兴趣的话题 →
- * 亲手发送 → 聚光输出区等完整回答 → 决定继续追问或进入下一步 → 通用设置 → 收尾。
- *
- * 这里只保留当前版本的步骤定义，不维护旧版步骤分支；引擎与 UI 不感知具体步骤。
- * 内容大改时更新 version，让旧完成记录失效并重新展示当前版。
+ * 新用户引导定义：文件末尾的 `NewUserTour` 是当前七步 Desktop 特性概览；中间的长链路仅作为
+ * `TemporarilyRetiredNewUserTour` 保留，方便以后把仍有价值的片段拆成独立按需引导。
+ * 引擎与 UI 不感知具体步骤；当前内容大改时更新 active tour 的 version。
  */
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
@@ -303,7 +300,13 @@ function resetNewUserTourRuntime(): void {
   resetOnboardingInteractionState()
 }
 
-export const NewUserTour: TourDefinition = {
+/**
+ * 暂时退役（2026-08-16）：这套长链路保留作迁移参考，不再由 TourHost 注册或启动。
+ *
+ * 它依赖真实发送、回答完成、浏览器选取、设置页、归档恢复等大量易漂移锚点。后续若要恢复
+ * 某一块，应把它改造成独立的按需引导，而不是重新接回首次启动主链路。
+ */
+export const TemporarilyRetiredNewUserTour: TourDefinition = {
   id: 'new-user',
   version: 43,
   onStart: resetNewUserTourRuntime,
@@ -1201,6 +1204,81 @@ export const NewUserTour: TourDefinition = {
       placement: 'right',
       missingAnchor: 'center',
       retreatTargetStepId: 'finish-open-account',
+      advance: { kind: 'next' },
+    },
+  ],
+}
+
+/**
+ * 首次启动只介绍 Desktop 区别于普通聊天软件的产品机制；常规导航和输入操作不占步骤。
+ *
+ * 核心链路刻意不执行真实任务、不等待模型、不钻多级菜单。哈吉米语音只在这里说明可用边界；
+ * `velaros.pet` Mod 未启用时不会宣传入口或召唤它。
+ */
+export const NewUserTour: TourDefinition = {
+  id: 'new-user',
+  version: 44,
+  steps: [
+    {
+      id: 'welcome',
+      titleKey: 'tour.welcomeTitle',
+      bodyKey: 'tour.quickWelcomeBody',
+      ctaKey: 'tour.welcomeCta',
+      advance: { kind: 'next' },
+    },
+    {
+      id: 'workspace-groups',
+      titleKey: 'tour.quickWorkspaceTitle',
+      bodyKey: 'tour.quickWorkspaceBody',
+      location: { page: 'chat' },
+      advance: { kind: 'next' },
+    },
+    {
+      id: 'background-work',
+      titleKey: 'tour.quickTasksTitle',
+      bodyKey: 'tour.quickTasksBody',
+      anchorId: 'scheduled-task-options',
+      location: { page: 'tasks' },
+      placement: 'right',
+      missingAnchor: 'center',
+      advance: { kind: 'next' },
+    },
+    {
+      id: 'model-setup',
+      titleKey: 'tour.quickModelTitle',
+      bodyKey: 'tour.quickModelBody',
+      anchorId: 'model-provider-card',
+      location: { page: 'settings', settingsTab: 'model', settingsFocus: 'provider' },
+      placement: 'bottom',
+      missingAnchor: 'center',
+      advance: { kind: 'next' },
+    },
+    {
+      id: 'runtime-switches',
+      titleKey: 'tour.quickRuntimeTitle',
+      bodyKey: 'tour.quickRuntimeBody',
+      anchorId: 'settings-advanced-runtime',
+      location: { page: 'settings', settingsTab: 'system' },
+      placement: 'top',
+      missingAnchor: 'center',
+      advance: { kind: 'next' },
+    },
+    {
+      id: 'plugins',
+      titleKey: 'tour.quickPluginTitle',
+      bodyKey: 'tour.quickPluginBody',
+      anchorId: 'plugin-marketplace-options',
+      location: { page: 'settings', settingsTab: 'extensions' },
+      placement: 'left',
+      missingAnchor: 'center',
+      advance: { kind: 'next' },
+    },
+    {
+      id: 'mods',
+      titleKey: 'tour.quickModTitle',
+      bodyKey: 'tour.quickModBody',
+      ctaKey: 'tour.finishCta',
+      location: { page: 'mods' },
       advance: { kind: 'next' },
     },
   ],

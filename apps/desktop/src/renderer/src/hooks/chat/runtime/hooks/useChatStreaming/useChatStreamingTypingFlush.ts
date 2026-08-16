@@ -139,7 +139,7 @@ export function useChatStreamingTypingFlush({
     }
   })
 
-  /** 一次性把 pending 文本全部释放到 session（终止 / replay / await / 起搏器 forceDrain 用）。 */
+  /** 一次性把 pending 文本全部释放到 session（显式终止 / replay / await 的按序收口用）。 */
   const flushPendingTextDelta = useMemoizedFn((streamScopeId: string): void => {
     const pending = getPendingStreamState(streamScopeId)
 

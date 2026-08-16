@@ -10,12 +10,24 @@
 （`@velaros-ai/ui/conversation` 的 `stream/chatStreamPacer.ts`，该包住 **VelarOS-Platform 单仓**：
 `../VelarOS-Platform/packages/ui/src/conversation/stream/chatStreamPacer.ts`）。
 
-- 思考 / 正文 / 工具 / 结构事件归并成单条块 FIFO，按全局 sequence 排序，每帧只吐队首块
-  （字符预算见 `streamPaceBudget.ts`，16–160 字符/帧）。
+- 思考 / 正文 / 工具 / 结构事件归并成单条块 FIFO，按全局 sequence 排序，每帧只吐队首块。
+  字符预算见 `streamPaceBudget.ts`：按真实经过时间累计额度，默认 96 chars/s，积压时平滑提高到
+  180 chars/s；任何一帧最多 6 字，长帧恢复也不能整批补吐。
 - 队首没吐空，后面的块不会进入 session 状态——**串行由构造保证**。
 - 组件（`MessageMarkdownBlocks.tsx` 的 ThinkingBlock / StreamingTextBlock）直接渲染
-  session 状态文本，不维护任何落后于状态的影子揭示文本。思考块仅保留"对新追加字符做
-  CSS 进场动画"的起点计算（`useStreamingThinkingAnimationStartIndex`），不影响出字时机。
+  session 状态文本，不维护任何落后于状态的影子揭示文本。思考和正文只允许给本帧新增的尾部
+  批次做 CSS 淡入；已展示长度按稳定消息/块身份记忆，切换会话或完成态重组不得重播。淡入不缓存
+  文字、不延迟文字，也不拥有第二个时钟。
+
+## 执行态平铺与完成态归位
+
+- 消息仍在执行时，thinking 与工具活动不显示外层 disclosure，按 FIFO 的真实顺序平铺；工具卡自身
+  的详情交互不受影响。
+- 完成后才挂载「已处理 / 思考过程」折叠。刚完成的容器先绘制展开态，再在后续帧收起，保证有真实
+  的折叠动画；历史完成消息直接处于稳定折叠态。
+- 工具卡入场身份绑定 `sessionId + messageId + toolCallId`。单卡变为归并组、会话切出再进入、完成态
+  重新分组都不能重播入场；更新反馈只跟启动、首次进度、完成、失败等语义阶段走，不能跟每条
+  progress 文本高频闪烁。
 
 ## 思考中途的工具调用如何串行
 
@@ -36,6 +48,10 @@ tool-progress / tool-result 对已有卡片的原位状态更新同样走 FIFO�
   思考块动画积压落后，下方正文/工具卡各自开新打字机，就是"思考和下面内容并行打字"的根因
   （跨服务商复现，因为整条链路在 renderer）。
 - 调打字手感只改 `DefaultStreamPaceTuning`（一处生效），不要在组件层限速。
+- 不要重新引入按帧固定字数、按积压直接扩大单帧 chunk、长帧 catch-up 或 hard-cap 整批排空；这些
+  都会让速度重新依赖刷新率/主线程负载，并制造“突然冒出一堆”。
+- CSS 淡入只能装饰起搏器本帧已经释放的新尾部；禁止用 opacity 队列、延时 state 或组件内文本副本
+  延后显示。
 - 与揭示进度挂钩的门控（`completedThinkingSegmentKeys`、`TextRevealCompletionState`、
   `getStreamingThinkingRevealGateSegmentLimit` 等）已整体删除；"揭示完成"概念如再被需要，
   它等价于「流结束」（`!isStreaming`）。

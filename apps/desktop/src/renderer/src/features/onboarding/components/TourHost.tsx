@@ -71,6 +71,10 @@ function isStartupIntroPresent(): boolean {
   return !!document.querySelector('.appStartupIntro')
 }
 
+function requiresTourEligibilityContext(definition: TourDefinition): boolean {
+  return definition.steps.some((step) => !!step.when)
+}
+
 function normalizeVoiceChoiceText(value: string): string {
   return value
     .normalize('NFKC')
@@ -245,18 +249,22 @@ export function TourHost(): Nullable<ReactElement> {
     ): Promise<void> => {
       if (tourStore.getState().status === 'running') return
 
-      const [catalogResult, chatConfigResult] = await Promise.all([
-        rendererIpc.settings.listAppResourcePlugins(),
-        rendererIpc.settings.getChatConfig(),
-      ])
-      const context: TourEligibilityContext = {
-        plugins: catalogResult.ok ? catalogResult.data.plugins : [],
-        chatProvider: chatConfigResult.ok ? chatConfigResult.data.provider : null,
-        featureAccess,
-        officialAccount:
-          cloudAccountState.status === 'ready' && !!cloudAccountState.snapshot.account.official,
+      let eligibleSteps = [...definition.steps]
+      if (requiresTourEligibilityContext(definition)) {
+        const [catalogResult, chatConfigResult] = await Promise.all([
+          rendererIpc.settings.listAppResourcePlugins(),
+          rendererIpc.settings.getChatConfig(),
+        ])
+        const context: TourEligibilityContext = {
+          plugins: catalogResult.ok ? catalogResult.data.plugins : [],
+          chatProvider: chatConfigResult.ok ? chatConfigResult.data.provider : null,
+          featureAccess,
+          officialAccount:
+            cloudAccountState.status === 'ready' && !!cloudAccountState.snapshot.account.official,
+        }
+        eligibleSteps = eligibleSteps.filter((step) => !step.when || step.when(context))
       }
-      let eligibleSteps = definition.steps.filter((step) => !step.when || step.when(context))
+
       if (startStepId) {
         const selectedFeatures = readOnboardingProfile()?.featureInterests ?? []
         eligibleSteps = eligibleSteps.filter((step) =>
@@ -350,10 +358,10 @@ export function TourHost(): Nullable<ReactElement> {
     return () => lease.dispose()
   }, [guidanceMode, publishCurrentVoiceTourContext, status, stepIndex, timers])
 
-  // 首启自动开播：账号与功能开关已解析 + 未看过 + 启动过场已退场。
-  // 官方与普通用户都开放，账号差异只由 step.when 控制具体内容。
+  // 首启自动开播：无资格条件的核心介绍不等待插件、模型或 API 配置；只有声明了 when 的
+  // 独立引导才等待功能资格解析。两者都要等启动过场退场，并且每个版本只自动展示一次。
   useEffect(() => {
-    if (!featureAccess.resolved) return
+    if (requiresTourEligibilityContext(NewUserTour) && !featureAccess.resolved) return
     if (!shouldAutoStartTour(NewUserTour)) return
 
     const lease = timers.every(

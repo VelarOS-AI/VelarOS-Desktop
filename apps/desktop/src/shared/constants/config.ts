@@ -137,5 +137,5 @@ export const DefaultRendererPreferences: RendererPreferences = {
   locale: 'zh-CN',
   debugFeaturesEnabled: false,
   showTranslationKeys: false,
-  primaryColor: '#333366',
+  primaryColor: '#2563eb',
 }

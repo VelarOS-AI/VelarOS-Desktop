@@ -41,7 +41,11 @@ import {
   resolveTourWelcomeTitle,
 } from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/model/tourWelcome'
 import { createDesktopUpdateTour } from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/tours/desktopUpdateTour'
-import { NewUserTour } from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/tours/newUserTour'
+import {
+  NewUserTour as SimplifiedNewUserTour,
+  // 暂时保留旧链路的回归覆盖，避免参考实现静默腐化；产品运行只注册上面的新版定义。
+  TemporarilyRetiredNewUserTour as NewUserTour,
+} from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/tours/newUserTour'
 import {
   ActivateChatPromptFeatureEventName,
   requestActivateChatPromptFeature,
@@ -632,9 +636,18 @@ void describe('onboarding runtime', () => {
       NewUserTour.steps.find((step) => step.id === 'system-office')?.composerMenuLock,
       'plugins'
     )
-    assert.equal(NewUserTour.steps.some((step) => step.id === 'system-widget'), false)
-    assert.equal(NewUserTour.steps.some((step) => step.id === 'system-html-artifact'), false)
-    assert.equal(NewUserTour.steps.some((step) => step.id === 'system-rendering-menu-open'), false)
+    assert.equal(
+      NewUserTour.steps.some((step) => step.id === 'system-widget'),
+      false
+    )
+    assert.equal(
+      NewUserTour.steps.some((step) => step.id === 'system-html-artifact'),
+      false
+    )
+    assert.equal(
+      NewUserTour.steps.some((step) => step.id === 'system-rendering-menu-open'),
+      false
+    )
     assert.equal(
       NewUserTour.steps.find((step) => step.id === 'system-model-menu-open')
         ?.closeComposerMenusOnEnter,
@@ -691,9 +704,18 @@ void describe('onboarding runtime', () => {
   })
 
   void test('does not teach retired rendering toggles for always-on Widget and HTML artifacts', () => {
-    assert.equal(NewUserTour.steps.some((step) => step.id === 'system-rendering-menu-open'), false)
-    assert.equal(NewUserTour.steps.some((step) => step.id === 'system-widget'), false)
-    assert.equal(NewUserTour.steps.some((step) => step.id === 'system-html-artifact'), false)
+    assert.equal(
+      NewUserTour.steps.some((step) => step.id === 'system-rendering-menu-open'),
+      false
+    )
+    assert.equal(
+      NewUserTour.steps.some((step) => step.id === 'system-widget'),
+      false
+    )
+    assert.equal(
+      NewUserTour.steps.some((step) => step.id === 'system-html-artifact'),
+      false
+    )
   })
 
   void test('keeps replay guidance inside the final tour instead of spawning a second guide', () => {
@@ -1397,7 +1419,43 @@ void describe('onboarding runtime', () => {
     })
   })
 
-  void test('ships only the latest onboarding content version', () => {
+  void test('ships a seven-step API-free Desktop feature overview as the active tour', () => {
+    assert.equal(SimplifiedNewUserTour.version, 44)
+    assert.deepEqual(
+      SimplifiedNewUserTour.steps.map((step) => step.id),
+      [
+        'welcome',
+        'workspace-groups',
+        'background-work',
+        'model-setup',
+        'runtime-switches',
+        'plugins',
+        'mods',
+      ]
+    )
+    assert.equal(SimplifiedNewUserTour.eventSources, undefined)
+    assert.equal(SimplifiedNewUserTour.onStart, undefined)
+
+    for (const step of SimplifiedNewUserTour.steps) {
+      assert.deepEqual(step.advance, { kind: 'next' })
+      assert.equal(step.when, undefined)
+      assert.equal(step.optionalFeature, undefined)
+      assert.equal(step.optionalFeaturesAny, undefined)
+      assert.equal(step.runtimeBranch, undefined)
+      assert.equal(step.allowSkipStep, undefined)
+    }
+
+    const activeDefinition = JSON.stringify(SimplifiedNewUserTour)
+    assert.doesNotMatch(activeDefinition, /widget|html-artifact|office|chat-turn|workbench/i)
+    assert.deepEqual(SimplifiedNewUserTour.steps.at(-1)?.location, { page: 'mods' })
+    assert.deepEqual(
+      SimplifiedNewUserTour.steps.find((step) => step.id === 'model-setup')?.location,
+      { page: 'settings', settingsTab: 'model', settingsFocus: 'provider' }
+    )
+    assert.deepEqual(SimplifiedNewUserTour.steps.find((step) => step.id === 'plugins')?.location, {
+      page: 'settings',
+      settingsTab: 'extensions',
+    })
     assert.equal(NewUserTour.version, 43)
   })
 

@@ -2664,6 +2664,8 @@ export const zhCNMessages = {
     welcomeTitleNamed: '你好，{name}',
     welcomeBody:
       '欢迎来到 VelarOS，很高兴见到你。接下来会带你完成基础偏好，并亲手体验系统、项目与浏览器工作区。',
+    quickWelcomeBody:
+      'VelarOS Desktop 不只是一层聊天界面：AI 可以围绕本地项目、受控浏览器和后台任务持续工作。接下来只介绍这些不同于普通聊天产品的机制。',
     welcomeCta: '开始体验',
     themeChoiceTitle: '选择你喜欢的主题色',
     themeChoiceBody: '可以从这些常见颜色中快速选择，也可以点「任意颜色」自由挑选。',
@@ -2675,6 +2677,24 @@ export const zhCNMessages = {
     themeOrange: '橙色',
     themeRose: '玫红',
     themeCustom: '任意颜色',
+    quickWorkspaceTitle: '一个目标可以跨多个工作空间',
+    quickWorkspaceBody:
+      '一个会话组可以组合系统、项目和浏览器工作空间并共享同一目标。项目空间绑定真实本地目录，只提供轻量文件树与代码查看；浏览器空间让你和 AI 共用受控页面，登录、验证码等敏感步骤会停下来交给你。',
+    quickTasksTitle: '长任务不必占着当前对话',
+    quickTasksBody:
+      '耗时工作可以转入后台，周期工作可以设为定时任务；「任务」页统一查看运行记录、当前状态并在需要时停止。这里不会替你创建或启动任务。',
+    quickModelTitle: '先配置 AI 从哪里来',
+    quickModelBody:
+      '在这里选择服务商。托管账号直接选择可用模型；自备 API 或本地服务则填写密钥、地址和模型名。默认模型负责日常工作，辅助模型按需配置即可；引导不会验证或要求你现在提供 API。',
+    quickRuntimeTitle: '这些开关会改变执行边界',
+    quickRuntimeBody:
+      '重点留意确认模式、工作区沙箱、浏览器自动化和系统通知；它们决定 AI 何时询问、能在哪执行以及如何提醒你。长期记忆及其采集来源有独立开关，按需要启用。',
+    quickPluginTitle: '插件：安装成熟的外部能力',
+    quickPluginBody:
+      '插件用于接入可独立下载和运行的成熟项目，例如语音识别、文档转换或 Computer Use。它们在「设置 → 扩展」中安装、启用或停用，不会因为出现在列表里就自动获得权限。',
+    quickModTitle: 'Mods：更灵活的产品扩展层',
+    quickModBody:
+      'Mods 是独立页面，每个 Mod 都有自己的启用开关、设置和授权，也可以贡献 Skills 或 Agents。哈基米桌宠与语音属于可选 Pet Mod，只有安装并启用后才可用；以后可从账户菜单重看引导。',
     profileTitle: '告诉我你偏好的使用方式',
     profileBody:
       '选择你的角色、最想先体验的 Desktop 工作区和熟悉程度。Skills、插件等生态能力完全可选，只介绍你主动勾选的内容。',

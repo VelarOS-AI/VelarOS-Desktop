@@ -1,6 +1,7 @@
 import { isString } from '@velaros-ai/core'
 
-export const DEFAULT_PRIMARY_COLOR = '#333366'
+/** 与已退役引导中的「蓝色」预设保持一致；只用于没有有效持久化偏好时的出厂回退。 */
+export const DEFAULT_PRIMARY_COLOR = '#2563eb'
 
 export type PrimaryColorThemeVariables = Record<`--${string}`, string>
 

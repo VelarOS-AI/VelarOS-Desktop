@@ -2811,6 +2811,8 @@ export const enUSMessages = {
     welcomeTitleNamed: 'Hi, {name}',
     welcomeBody:
       'Welcome to VelarOS. This tour sets up your core preferences and lets you try the system, project, and browser workspaces yourself.',
+    quickWelcomeBody:
+      'VelarOS Desktop is more than a chat surface: AI can keep working across local projects, a controlled browser, and background tasks. This tour only covers the mechanisms that differ from an ordinary chat product.',
     welcomeCta: 'Get started',
     themeChoiceTitle: 'Choose a theme color',
     themeChoiceBody:
@@ -2823,6 +2825,24 @@ export const enUSMessages = {
     themeOrange: 'Orange',
     themeRose: 'Rose',
     themeCustom: 'Any color',
+    quickWorkspaceTitle: 'One goal can span several workspaces',
+    quickWorkspaceBody:
+      'A conversation group can combine system, project, and browser workspaces around the same goal. A project workspace binds a real local folder and provides only a lightweight file tree and code viewer. A browser workspace is a controlled page shared by you and AI; sign-in, verification, and other sensitive steps pause for you.',
+    quickTasksTitle: 'Long-running work does not have to occupy the current chat',
+    quickTasksBody:
+      'Lengthy work can continue in the background, while recurring work can become a scheduled task. The Tasks page collects run history and current status and lets you stop a run when needed. This tour does not create or start anything for you.',
+    quickModelTitle: 'Choose where the AI comes from first',
+    quickModelBody:
+      'Choose a provider here. Managed accounts select an available model directly; bring-your-own API or local providers supply a key, endpoint, and model name. The default model handles everyday work, while auxiliary models are optional. This tour never validates or requires an API.',
+    quickRuntimeTitle: 'These switches change the execution boundary',
+    quickRuntimeBody:
+      'Pay attention to confirmation mode, workspace sandboxing, browser automation, and system notifications. They determine when AI asks, where it can execute, and how it alerts you. Long-term memory and its capture sources have separate switches that you can enable as needed.',
+    quickPluginTitle: 'Plugins install mature external capabilities',
+    quickPluginBody:
+      'Plugins connect independently downloadable and runnable projects such as speech recognition, document conversion, or Computer Use. Install, enable, or disable them under Settings → Extensions; appearing in the catalog does not grant permissions automatically.',
+    quickModTitle: 'Mods are the flexible product extension layer',
+    quickModBody:
+      'Mods have their own page, and each Mod has its own enable switch, settings, and grants. Mods can also contribute Skills or Agents. The Hajimi desktop pet and voice belong to the optional Pet Mod and work only after it is installed and enabled. You can replay this tour from the account menu.',
     profileTitle: 'Tell me how you prefer to work',
     profileBody:
       'Choose your role, the Desktop workspace you want to try first, and your experience. Ecosystem capabilities such as Skills and plugins are optional; the tour only includes what you select.',
