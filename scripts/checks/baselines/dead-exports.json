@@ -1149,17 +1149,8 @@
     "CloudFeatureAccess"
   ],
   "apps/desktop/src/renderer/src/runtime/account/cloudAccountModel.ts": [
-    "ApiBalanceBucket",
-    "ApiBalanceSnapshot",
     "CloudAccountIdentity",
-    "CloudAccountLinks",
-    "FeedbackImageInput",
-    "FeedbackImageMediaType",
-    "ReferralBenefitSnapshot",
-    "SoftwareAccessKind",
-    "SoftwareAccessStatus",
-    "SoftwareBillingInterval",
-    "SoftwareEntitlementSnapshot"
+    "FeedbackImageInput"
   ],
   "apps/desktop/src/renderer/src/runtime/account/cloudAuthenticationGate.pure.ts": [
     "CloudAuthenticationGateMode"

@@ -99,10 +99,6 @@
   @apply mb-0 mt-1 truncate text-sm font-semibold tabular-nums text-foreground;
 }
 
-.billingDetails {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
 .costLabel {
   @apply flex items-center gap-2;
 }
@@ -295,56 +291,6 @@
   @apply flex min-h-24 items-center justify-center border-b border-border text-sm text-muted-foreground;
 }
 
-.recordsSection {
-  @apply mt-8 border-t border-border pt-7;
-}
-
-.recordsSection h2 {
-  @apply mb-3 mt-0 text-sm font-semibold text-foreground;
-}
-
-.usageTableWrap {
-  @apply relative overflow-hidden rounded-xl border border-border;
-}
-
-.usageTable {
-  @apply w-full border-collapse text-left text-xs;
-}
-
-.usageTable th {
-  @apply whitespace-nowrap border-b border-border bg-muted/40 px-3 py-2.5 font-medium text-muted-foreground;
-}
-
-.usageTable th:last-child,
-.usageTable td:last-child {
-  @apply text-right;
-}
-
-.usageTable td {
-  @apply border-b border-border/70 px-3 py-3 align-top text-foreground;
-}
-
-.usageTable tr:last-child td {
-  @apply border-b-0;
-}
-
-.usageTable td strong {
-  @apply font-medium text-foreground;
-}
-
-.emptyTopUps {
-  @apply py-8 text-muted-foreground;
-  text-align: center !important;
-}
-
-.billingLoading {
-  @apply absolute inset-0 flex items-center justify-center bg-background/80 text-xs text-muted-foreground backdrop-blur-[1px];
-}
-
-.expandButton {
-  @apply mx-auto mt-3 flex;
-}
-
 .notice {
   @apply pt-6 text-xs text-muted-foreground;
 }
@@ -414,13 +360,6 @@
     display: none;
   }
 
-  .usageTableWrap {
-    @apply overflow-x-auto;
-  }
-
-  .usageTable {
-    min-width: 620px;
-  }
 }
 
 @media (max-width: 460px) {

@@ -30,11 +30,24 @@ const DefaultState: PetProactiveStateRecord = {
 }
 
 export class PetProactiveStateStore {
-  constructor(private readonly filePath: string) {}
+  constructor(
+    private readonly filePath: string,
+    private readonly legacyFilePath?: string
+  ) {}
 
   public read(): PetProactiveStateRecord {
+    const current = this.readFrom(this.filePath)
+    if (current) return current
+    const legacy = this.legacyFilePath ? this.readFrom(this.legacyFilePath) : null
+    if (!legacy) return structuredClone(DefaultState)
+    // 只增不毁地复制到 Mod 数据区，旧文件保留用于版本回滚。
+    this.write(legacy)
+    return legacy
+  }
+
+  private readFrom(filePath: string): Nullable<PetProactiveStateRecord> {
     try {
-      const parsed = JSON.parse(readFileSync(this.filePath, 'utf8')) as Partial<PetProactiveStateRecord>
+      const parsed = JSON.parse(readFileSync(filePath, 'utf8')) as Partial<PetProactiveStateRecord>
       return {
         lastDeliveredAt: isFiniteNumber(parsed.lastDeliveredAt) ? parsed.lastDeliveredAt : 0,
         deliveryDay: isString(parsed.deliveryDay) ? parsed.deliveryDay : '',
@@ -52,7 +65,7 @@ export class PetProactiveStateStore {
       }
     } catch {
       // arch-guard:silent-catch-ok 首次启动或损坏时使用空账本，主动陪伴不得阻塞主程序。
-      return structuredClone(DefaultState)
+      return null
     }
   }
 

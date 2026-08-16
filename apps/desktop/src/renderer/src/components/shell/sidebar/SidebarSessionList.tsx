@@ -19,7 +19,7 @@ import {
   PushPinSimpleIcon,
   PushPinSimpleSlashIcon,
 } from '@phosphor-icons/react'
-import { isEmpty, optionalWhen,toNullable } from '@velaros-ai/core'
+import { isEmpty, optionalWhen, toNullable } from '@velaros-ai/core'
 import type { TimerLease } from '@velaros-ai/core/utils/TimerScope'
 import { MarqueeText } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
@@ -36,7 +36,6 @@ import {
 } from '@velaros-ai/ui/primitives/overlays/Dialog'
 
 import { type WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { resolveSpaceRuntimeGateHint } from '@components/business/workspace/spaceRuntimeGatePresentation'
 import { getWorkspaceSpaceDescriptor } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
 import type { ChatSessionListItem } from '@hooks/chat'
@@ -811,15 +810,6 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
                 {folderTitle}
               </MarqueeText>
             </span>
-            {/* 运行门关着的对话照常列出（可读可删），只在标题旁挂一枚徽标说明它跑不起来。 */}
-            {group.runtimeGate && (
-              <span
-                className={styles.sessionFolderGateBadge}
-                title={resolveSpaceRuntimeGateHint(group.runtimeGate, t)}
-              >
-                {t('workspace.runtimeGateDisabledBadge')}
-              </span>
-            )}
           </Button>
 
           <div

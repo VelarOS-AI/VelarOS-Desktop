@@ -17,22 +17,11 @@ export class CloudAccountIpc extends IpcEndpoint {
     this.handleResult(IpcChannel.Account_SignInGoogle, () => this.service.signInWithGoogle())
     this.handleResult(IpcChannel.Account_SignOut, () => this.service.signOut())
     this.handleResult(IpcChannel.Account_GetSnapshot, () => this.service.getSnapshot())
-    this.handleResult(IpcChannel.Account_GetBenefits, () => this.service.getBenefits())
-    this.handleResult(IpcChannel.Account_GetModelPricing, () => this.service.getModelPricing())
-    this.handleResult(IpcChannel.Account_GetModelBilling, (_event, query) =>
-      this.service.getModelBilling(query)
-    )
-    this.handleResult(IpcChannel.Account_UpdateManagedModelTier, (_event, tier) =>
-      this.service.updateManagedModelTier(tier)
-    )
-    this.handleResult(IpcChannel.Account_RedeemCode, (_event, request) =>
-      this.service.redeemCode(request.code)
+    this.handleResult(IpcChannel.Account_GetPublicModelCostCatalog, () =>
+      this.service.getPublicModelCostCatalog()
     )
     this.handleResult(IpcChannel.Account_SubmitFeedback, (_event, input) =>
       this.service.submitFeedback(input)
-    )
-    this.handleResult(IpcChannel.Account_AskSupport, (_event, input) =>
-      this.service.askSupport(input)
     )
     this.handleResult(IpcChannel.Account_OpenWebsitePage, (_event, target) =>
       this.service.openWebsitePage(target)

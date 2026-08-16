@@ -245,16 +245,6 @@ export function TourHost(): Nullable<ReactElement> {
     ): Promise<void> => {
       if (tourStore.getState().status === 'running') return
 
-      if (definition.id === NewUserTour.id && options.guidanceMode !== 'voice') {
-        // 手动引导里的哈基米仍由最后的「认识哈基米」显式召唤；若正是哈基米
-        // 通过语音工具召回引导，则必须保留宠物窗与实时会话共同主持流程。
-        try {
-          await rendererIpc.app.petDismiss()
-        } catch (error) {
-          log.warn('failed to keep Hajimi closed before onboarding', error)
-        }
-      }
-
       const [catalogResult, chatConfigResult] = await Promise.all([
         rendererIpc.settings.listAppResourcePlugins(),
         rendererIpc.settings.getChatConfig(),
@@ -494,26 +484,6 @@ export function TourHost(): Nullable<ReactElement> {
   )
 
   const handleAdvance = useMemoizedFn((): void => {
-    if (currentStep?.id === 'finish') {
-      if (guidanceMode === 'voice') {
-        // 哈基米已从首屏一路陪同，不在收尾再次召唤或重复打招呼。
-        advanceTour()
-        return
-      }
-      void rendererIpc.app
-        .openPetWindow({
-          locale,
-          greeting: t('tour.petTourGreeting'),
-          wakeBeforeGreeting: true,
-          greetingAutoDismissMs: 9000,
-        })
-        .then(() => advanceTour())
-        .catch((error) => {
-          log.warn('failed to introduce Hajimi at the end of onboarding', error)
-          advanceTour()
-        })
-      return
-    }
     advanceTour()
   })
 

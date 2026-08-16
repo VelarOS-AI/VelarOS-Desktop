@@ -38,7 +38,8 @@ function resolveWorkspaceContextUpdatedAt(context: ChatWorkspaceContext): number
  */
 export function toChatSessionListItems(
   session: ChatSession,
-  folder?: LooseOptional<ChatFolder>
+  folder?: LooseOptional<ChatFolder>,
+  resolveSpaceRuntimeGate: SidebarWorkspaceRuntimeGateResolver = () => null
 ): ChatSessionListItem[] {
   return [
     {
@@ -49,7 +50,10 @@ export function toChatSessionListItems(
       workspaceSpace: session.space as WorkspaceSpaceKind,
       workspaceRoot: session.rootPath,
       browserSiteUrl: session.browserSiteUrl,
-      engineId: folder ? (resolveMemberExecutionBinding(folder, session.id)?.engineId ?? null) : null,
+      engineId: folder
+        ? (resolveMemberExecutionBinding(folder, session.id)?.engineId ?? null)
+        : null,
+      runtimeGate: resolveSpaceRuntimeGate(session.space as WorkspaceSpaceKind),
       isMemberPinned: session.isMemberPinned,
       kind: 'chat',
       title: session.title,
@@ -71,7 +75,8 @@ export function toChatSessionListItems(
  */
 export function aggregateFolderListItems(
   sessions: readonly ChatSession[],
-  folders: readonly ChatFolder[]
+  folders: readonly ChatFolder[],
+  resolveSpaceRuntimeGate: SidebarWorkspaceRuntimeGateResolver = () => null
 ): ChatSessionListItem[] {
   const folderById = new Map(folders.map((folder) => [folder.id, folder]))
   const activeMemberByFolder = new Map(
@@ -80,7 +85,7 @@ export function aggregateFolderListItems(
   const items: ChatSessionListItem[] = []
   const indexByFolder = new Map<string, number>()
   for (const item of sessions.flatMap((session) =>
-    toChatSessionListItems(session, folderById.get(session.folderId))
+    toChatSessionListItems(session, folderById.get(session.folderId), resolveSpaceRuntimeGate)
   )) {
     const folder = folderById.get(item.id)
     if (folder && findArchivedFolderMember(folder, item.memberSessionId)) continue
@@ -116,20 +121,12 @@ export interface SidebarFolderGroup {
     member: ChatSessionListItem
     archivedAt: number
   }>
-  /**
-   * 该 folder 此刻被哪道空间运行门挡着；无门/门开着为 null。
-   *
-   * **它不是过滤条件**，是展示位：卡片据此打 disabled 徽标并指路。判定由装配层传入
-   * （纯函数不认识 mod 装载器与配置），成员空间里第一条关着的门即结论——一个 folder 里
-   * 只要有一个成员跑不起来，这条对话就已经不是「照常能用」了。
-   */
-  runtimeGate: Nullable<ClosedSpaceRuntimeGate>
   /** 活跃成员的 itemId（折叠态显示它、展开态高亮它）。 */
   activeMemberItemId: string
 }
 
 /** 装配层注入的门查询器；纯函数默认无门（测试与纯投影场景不必装配探针）。 */
-export type SidebarFolderRuntimeGateResolver = (
+export type SidebarWorkspaceRuntimeGateResolver = (
   space: WorkspaceSpaceKind
 ) => Nullable<ClosedSpaceRuntimeGate>
 
@@ -154,7 +151,7 @@ function orderFolderMemberSessions(
 export function toSidebarFolderGroups(
   sessions: readonly ChatSession[],
   folders: readonly ChatFolder[],
-  resolveSpaceRuntimeGate: SidebarFolderRuntimeGateResolver = () => null
+  resolveSpaceRuntimeGate: SidebarWorkspaceRuntimeGateResolver = () => null
 ): SidebarFolderGroup[] {
   const sessionById = new Map(sessions.map((session) => [session.id, session]))
   const orderedFolders = [...folders].sort((left, right) => {
@@ -187,11 +184,18 @@ export function toSidebarFolderGroups(
     const memberSessions = allMemberSessions.filter((session) =>
       visibleMemberSessionIds.has(session.id)
     )
-    const members = memberSessions.flatMap((session) => toChatSessionListItems(session, folder))
+    const members = memberSessions.flatMap((session) =>
+      toChatSessionListItems(session, folder, resolveSpaceRuntimeGate)
+    )
     const archivedMembers = allMemberSessions.flatMap((session) => {
       const archived = findArchivedFolderMember(folder, session.id)
       return archived
-        ? [{ member: toChatSessionListItems(session, folder)[0], archivedAt: archived.archivedAt }]
+        ? [
+            {
+              member: toChatSessionListItems(session, folder, resolveSpaceRuntimeGate)[0],
+              archivedAt: archived.archivedAt,
+            },
+          ]
         : []
     })
     // 对话名（侧边栏一行）= 活跃成员对话内容派生的主题；为空（新会话）时交由侧边栏兜底文案。
@@ -200,11 +204,6 @@ export function toSidebarFolderGroups(
       memberSessions.find((session) => session.id === folder.activeMemberSessionId) ??
       memberSessions[0]
     const conversationTitle = deriveSessionTitle(activeMemberSession?.messages ?? [])
-    // 归档成员一并参与门判定：一条全员归档的引擎对话在归档页仍要挂徽标说明它为什么跑不了。
-    const runtimeGate =
-      allMemberSessions
-        .map((session) => resolveSpaceRuntimeGate(session.space as WorkspaceSpaceKind))
-        .find(isPresent) ?? null
     return [
       {
         folderId: folder.id,
@@ -217,7 +216,6 @@ export function toSidebarFolderGroups(
         updatedAt: folder.updatedAt,
         members,
         archivedMembers,
-        runtimeGate,
         activeMemberItemId: resolveChatSessionListItemId(folder.id, folder.activeMemberSessionId),
       },
     ]
@@ -242,8 +240,6 @@ export function areSidebarFolderGroupsEqual(
       group.archivedAt === next.archivedAt &&
       group.createdAt === next.createdAt &&
       group.updatedAt === next.updatedAt &&
-      group.runtimeGate?.space === next.runtimeGate?.space &&
-      group.runtimeGate?.reasonCode === next.runtimeGate?.reasonCode &&
       group.activeMemberItemId === next.activeMemberItemId &&
       areChatSessionListItemsEqual(group.members, next.members) &&
       group.archivedMembers.length === next.archivedMembers.length &&
@@ -305,6 +301,9 @@ export function areChatSessionListItemsEqual(
       item.workspaceRoot === next.workspaceRoot &&
       item.browserSiteUrl === next.browserSiteUrl &&
       item.engineId === next.engineId &&
+      item.runtimeGate?.space === next.runtimeGate?.space &&
+      item.runtimeGate?.reasonCode === next.runtimeGate?.reasonCode &&
+      item.runtimeGate?.settingsPath === next.runtimeGate?.settingsPath &&
       item.isMemberPinned === next.isMemberPinned &&
       item.kind === next.kind &&
       item.title === next.title &&

@@ -1,5 +1,9 @@
 import { SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
 
+import type { ModSettingsValuesByMod, ModSettingValue, SystemModOverview } from '@velaros/ipc'
+
+import { PetModId } from '@shared/pet/PetMod'
+
 import { ModelSettingsSection } from '../model/ModelSettingsSection'
 import { AppResourcePluginMarketplacePanel } from '../sections/AppResourcePluginMarketplacePanel'
 import { CliConnectorMarketplacePanel } from '../sections/CliConnectorMarketplacePanel'
@@ -7,6 +11,7 @@ import { MemorySettingsSection } from '../sections/MemorySettingsSection'
 import { PermissionsSettingsSection } from '../sections/PermissionsSettingsSection'
 import { PetSettingsSection } from '../sections/PetSettingsSection'
 import { PreferencesSettingsSection } from '../sections/PreferencesSettingsSection'
+import { RemoteHostSettingsSection } from '../sections/RemoteHostSettingsSection'
 import { SystemSettingsSection } from '../sections/SystemSettingsSection'
 import { ToolSettingsPanel } from '../sections/ToolSettingsPanel'
 
@@ -74,15 +79,17 @@ export const BuiltinSettingsContributions: readonly SettingsContribution[] = [
     order: 110,
     render: () => <AppResourcePluginMarketplacePanel />,
   }),
-  /*
-   * 官方可选能力包紧跟「官方插件」（§12 边界判决：同为官方发布，只是一个会执行代码、
-   * 一个是纯声明），是 game / remote-host 在打包版里的唯一启停入口。
-   */
   defineSettingsContribution({
     id: 'builtin.connectors',
     domain: 'extensions',
     order: 120,
     render: () => <CliConnectorMarketplacePanel />,
+  }),
+  defineSettingsContribution({
+    id: 'builtin.remote-host',
+    domain: 'tools',
+    order: 90,
+    render: () => <RemoteHostSettingsSection />,
   }),
   defineSettingsContribution({
     id: 'builtin.tools',
@@ -101,24 +108,34 @@ export const BuiltinSettingsContributions: readonly SettingsContribution[] = [
 ]
 
 /**
- * **可卸载能力**的分区 —— 能力不在就一条都不注册。
+ * 桌宠 Mod 的产品级设置贡献 —— Mod 不在激活态就一条都不注册。
  *
- * 与上面那批的差别只有一个字：上面是「产品内置」，这里是「装了才有」。哈基米（桌宠）要
- * 保持随时可卸载，所以它的 tab 不能写死在闭集里生效——`getVisibleSettingsTabDefinitions`
+ * 与上面那批的差别只有一个字：上面是「产品内置」，这里是「激活才有」。哈基米（桌宠）要
+ * 保持随时可停用，所以它的 tab 不能无条件生效——`getVisibleSettingsTabDefinitions`
  * 按「该领域有没有分区」判可见性，因此不注册 = tab 从条上消失，不留空壳。
  *
- * 今天的可用性判据是内测资格；将来哈基米整体 mod 化之后，这里换成「该 pack 是否激活」
- * 即可，调用点与判据形状都不用动。
+ * 它与声明式第三方设置走相同的 `defineSettingsContribution` 出口，只是 Desktop 为官方原生
+ * 能力提供专用渲染器。来源明确标成 `velaros.pet`，不再伪装成 builtin 分区。
  */
-export function materializeRemovableFeatureContributions(input: {
-  petAvailable: boolean
-}): readonly SettingsContribution[] {
-  if (!input.petAvailable) return []
+export function materializePetModSettingsContribution(
+  overview: Nullable<SystemModOverview>,
+  values: ModSettingsValuesByMod,
+  onChange: (modId: string, key: string, value: ModSettingValue) => void
+): readonly SettingsContribution[] {
+  const active =
+    overview?.packs.some(
+      (pack) =>
+        pack.id === PetModId &&
+        pack.enabled &&
+        (pack.status === 'active' || pack.status === 'partial')
+    ) ?? false
+  if (!active) return []
   return [
     defineSettingsContribution({
-      id: 'builtin.pet',
+      id: `mod.${PetModId}.product-settings`,
       domain: 'pet',
-      render: () => <PetSettingsSection />,
+      source: { modId: PetModId, modName: '桌面宠物' },
+      render: () => <PetSettingsSection values={values[PetModId] ?? {}} onChange={onChange} />,
     }),
   ]
 }

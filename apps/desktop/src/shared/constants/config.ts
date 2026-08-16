@@ -110,6 +110,12 @@ export const DefaultSystemConfig: SystemConfig = {
     systemNotificationsPermissionStatus: 'unknown',
     permissionConfirmationMode: 'standard-open',
   },
+  remoteHost: {
+    enabled: false,
+    label: 'remote-host',
+    url: '',
+    pairingCode: '',
+  },
   // 空对象 = 全部吃 agent 包 `resolveContextGovernanceConfig` 的默认值。
   // 刻意不在壳里复制一份阈值：默认值单源在治理器那一侧（见 SystemContextGovernanceConfig 注释）。
   contextGovernance: {},

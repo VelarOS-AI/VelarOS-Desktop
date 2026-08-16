@@ -19,26 +19,18 @@
 //  - 后段：进程内 Kernel（能力模块注册 → mod 服务 → IPC 面）。
 //  - **进程内装栈**（kernel-contract §15：完整宿主不经 client 子路径、不拉 daemon）。
 import { createAgentKernelModule } from '@velaros-ai/agent'
-import {
-  renderTurnContextBlock,
-  TurnContextMidRunNoteLead,
-} from '@velaros-ai/agent'
+import { renderTurnContextBlock, TurnContextMidRunNoteLead } from '@velaros-ai/agent'
 import { AgentCapabilityApiVersion } from '@velaros-ai/agent/protocol/agent-capability'
-import { BrowserModId, createBrowserBundledModDefinition } from '@velaros-ai/browser/composition/mod'
 import { createBrowserKernelModule } from '@velaros-ai/browser/runtime'
 import { Log } from '@velaros-ai/core'
-import { createDevelopmentBundledModDefinition } from '@velaros-ai/development/composition'
-import { createGameBundledModDefinition } from '@velaros-ai/game/composition/mod'
 import { GameModId } from '@velaros-ai/game/contracts'
 import { Kernel } from '@velaros-ai/kernel/runtime'
 import { MemoryVectorBackendId } from '@velaros-ai/memory/vector'
 import { createModelKernelModule } from '@velaros-ai/model'
 import type { ModelRuntimeComposition } from '@velaros-ai/model/node'
-import { createProjectBundledModDefinition } from '@velaros-ai/project/composition'
-import { createRemoteHostBundledModDefinition } from '@velaros-ai/remote-host/composition/mod'
-import { RemoteHostModId } from '@velaros-ai/remote-host/contracts'
-import { createSystemBundledModDefinition } from '@velaros-ai/system/composition'
 import { app } from 'electron'
+
+import { PetModId } from '@shared/pet/PetMod'
 
 import { codeIntelligenceService } from '../codeIntelligence/Runtime'
 import { DesktopSpaceService } from '../desktop/DesktopSpaceService'
@@ -46,6 +38,7 @@ import { DesktopSpaceSessions } from '../desktop/DesktopSpaceSessions'
 import type { VelarOSDeploymentConfiguration } from '../EnvSchema'
 import { readVelarOSDeploymentConfiguration } from '../EnvSchema'
 import { createExecutionRuntime } from '../execution/Runtime'
+import { WebAgentBridgeModId } from '../external-agent/WebAgentBridgeMod'
 import { VelarHookRuntime } from '../hooks/VelarHookRuntime'
 import {
   createDesktopAgentExecutionScope,
@@ -98,6 +91,7 @@ import { assembleScheduler } from './composition/scheduler'
 import { assembleModMarkets, assembleSkillCatalog } from './composition/skills'
 import { assembleTools } from './composition/tools'
 import { createWebConversationSessionPort } from './composition/webConversationSession'
+import { createDesktopBundledAgentModSelection } from './DesktopBundledAgentMods'
 import type {
   KnowledgeRuntime,
   MemoryRuntime,
@@ -268,36 +262,29 @@ class MainComposition {
       onLifecycleFailure: ({ phase, error }) => {
         Log.tag('DesktopKernel').warn(`kernel.${phase}_failed`, {
           error: error.message,
-          hint: phase === 'start'
-            ? 'Desktop continues without in-process Kernel capabilities; mods requiring them stay inactive.'
-            : 'Desktop shutdown continues after Kernel capability cleanup failure.',
+          hint:
+            phase === 'start'
+              ? 'Desktop continues without in-process Kernel capabilities; mods requiring them stay inactive.'
+              : 'Desktop shutdown continues after Kernel capability cleanup failure.',
         })
       },
     })
-    const bundledAgentModPacks = [
-      createSystemBundledModDefinition(),
-      createProjectBundledModDefinition(),
-      createDevelopmentBundledModDefinition(),
-      createBrowserBundledModDefinition(),
-      createGameBundledModDefinition(),
-      createRemoteHostBundledModDefinition(),
-    ]
     /**
-     * 随包官方件里，哪些是**用户可选能力**（Mods 页可见、可停、无卸载）。
+     * 发布清单只裁可选官方 Mod；基础设施恒随包。DEV 装全量以便继续开发，真正的打包应用严格
+     * 消费 apps/desktop/release-mods.json。配置与源码同 commit，产物身份不会被临时环境变量分叉。
      *
-     * 这一位由壳显式持有，不进 mod manifest——可选性是产品决定，mod 无权自报（自报的下场是
-     * 恶意 mod 自称基础设施把自己藏起来）。名单外的随包件是基础设施，注册表不展示。
-     *
-     * 注意 browser 与 game / remote-host 的差别只在**默认态**：browser `defaultEnabled: true`
-     * （浏览器工作区默认可用是铁律），game / remote-host 默认关。可选性与默认态是两位，
-     * 不能互相反推（§14 实现修正）。
+     * 未发布官方 id 仍被保留：生产安装器不能靠磁盘 pack 用同 id 绕回已经排除的能力。
      */
-    const optionalBundledModIds = new Set<string>([BrowserModId, GameModId, RemoteHostModId])
+    const { bundledPacks, optionalBundledModIds, unpublishedBundledModIds } =
+      createDesktopBundledAgentModSelection({
+        includeUnpublishedOptionalMods: !app.isPackaged,
+      })
     const agentModPackStore = new DesktopAgentModPackStore(
       undefined,
       undefined,
-      bundledAgentModPacks,
-      optionalBundledModIds
+      bundledPacks,
+      optionalBundledModIds,
+      unpublishedBundledModIds
     )
     const agentModRuntime = new DesktopAgentModRuntime({
       versions: {
@@ -307,7 +294,7 @@ class MainComposition {
       },
       // 信任级由安装器盖章（验签通过才是 marketplace-signed），Loader 读到的 manifest 里
       // 那一栏因此是宿主的判定而不是 pack 作者的自述——T3 原生档的门这才关得住。
-      reader: createDesktopAgentModPackReader(bundledAgentModPacks, (packDirectory) =>
+      reader: createDesktopAgentModPackReader(bundledPacks, (packDirectory) =>
         agentModPackStore.resolveDiskTrust(packDirectory)
       ),
       // `ui.settings` 的下半身：声明 → 控件 → 落盘这条链早就通了，缺的是运行态读回来这一跳。
@@ -343,24 +330,17 @@ class MainComposition {
     // 这里只落 pack 贡献（投影与直连逐项等价，载荷对象同一性由 Loader 保证）。
     const modToolProvider = new ModToolProvider()
     const registeredModSegmentIds = new Set<string>()
-    // 远程能力节点：默认不启用的 bundled mod。领域代码全在 @velaros-ai/remote-host/composition，
-    // 这里只有端口适配与启停门控（§16.2 薄壳可拆铁律②）。
-    const { remoteHostService, startRemoteHosts, stopRemoteHosts } = assembleRemoteHosts({
+    // 远程能力节点是 Desktop 原生共享连接：不经过 Mod surface，配置变化直接驱动重连。
+    const remoteHostRuntime = assembleRemoteHosts({
       toolRegistry,
-      isModEnabled: () => agentModRuntime.isModActive(RemoteHostModId),
-      readModSettings: () => agentModRuntime.readModSettings(RemoteHostModId),
+      readConfig: () => configService.systemConfig.remoteHost,
+      subscribeConfig: (listener) =>
+        configService.onSystemConfigChanged((_previous, next) => listener(next.remoteHost)),
     })
-    let remoteHostsRunning = false
     agentModRuntime.bindSinks({
       surface: (surface) => {
         setAgentModToolCatalog(surface)
         toolRegistry.setAgentModSurface(surface)
-        // 启停跟着 mod 激活态走：启用才建连接，停用即整批摘除工具面（§16.3 停用净退场）。
-        const shouldRun = agentModRuntime.isModActive(RemoteHostModId)
-        if (shouldRun === remoteHostsRunning) return
-        remoteHostsRunning = shouldRun
-        if (shouldRun) startRemoteHosts()
-        else stopRemoteHosts()
       },
       tools: (records, surface) => {
         // 先落地（会筛掉缺绑定的条目并算出类别归属），再整体重注册 provider。
@@ -406,8 +386,7 @@ class MainComposition {
       }),
       workspacePort: createProviderWorkspacePort(workspaceRuntime),
       identityPort: createBridgeHostIdentityPort({
-        cloudAccountService: account.cloudAccountService,
-        getWebAgentBridgeAccess: account.getWebAgentBridgeAccess,
+        isModActive: () => agentModRuntime.isModActive(WebAgentBridgeModId),
       }),
       toolRegistry,
     })
@@ -498,13 +477,20 @@ class MainComposition {
         ),
       })
     )
-    const modService = new DesktopModService(agentModPackStore, agentModRuntime, modPermissionGrantStore, {
-      onDisabled: (modId) =>
-        modId === GameModId
-          ? executionRuntime.contextHelper.disposeAllGameSessions()
-          : undefined,
-      onUninstalled: (modId) => modPermissionGrantStore.revokeAll(modId).then(() => undefined),
-    })
+    let setPetRuntimeActive = async (_active: boolean): Promise<void> => undefined
+    const modService = new DesktopModService(
+      agentModPackStore,
+      agentModRuntime,
+      modPermissionGrantStore,
+      {
+        onActivated: (modId) => (modId === PetModId ? setPetRuntimeActive(true) : undefined),
+        onDisabled: async (modId) => {
+          if (modId === GameModId) await executionRuntime.contextHelper.disposeAllGameSessions()
+          if (modId === PetModId) await setPetRuntimeActive(false)
+        },
+        onUninstalled: (modId) => modPermissionGrantStore.revokeAll(modId).then(() => undefined),
+      }
+    )
     // 上面那个 `resolveTrust` 闭包的落点：这一行之后，权限分档才拿得到真实信任级。
     modServiceRef = modService
 
@@ -523,7 +509,8 @@ class MainComposition {
     })
 
     // Phase 12：桌宠管家 + 主动陪伴。
-    const { petProactiveCompanionService } = assemblePet({
+    const petRuntime = assemblePet({
+      available: optionalBundledModIds.has(PetModId),
       executionRuntime,
       configService,
       memoryRuntime,
@@ -532,6 +519,8 @@ class MainComposition {
       desktopActions: this.desktopActions,
       getCurrentCloudAccountSnapshot: account.getCurrentCloudAccountSnapshot,
     })
+    setPetRuntimeActive = petRuntime.setActive
+    const { petProactiveCompanionService } = petRuntime
 
     // 两个市场，一个安装器：市场只管清单 / 下载 / 校验和，落盘全部走 modService.installStagedPack
     // （版本化寻址 + 一档回滚 + 两段式卸载）。构造放在 modService 之后是**依赖方向**的要求。
@@ -554,11 +543,19 @@ class MainComposition {
       kernelRuntime,
       agentModRuntime,
       modService,
+      migratePetModActivation: () =>
+        modService.migrateLegacyBundledActivation(
+          'pet-mod-ownership-v1',
+          PetModId,
+          this.desktopActions.isPetWindowEnabled?.() === true
+        ),
+      syncPetModRuntime: () => setPetRuntimeActive(modService.isModActive(PetModId)),
       modCapabilityBroker,
       modPermissionGrantStore,
       cloudAccountService: account.cloudAccountService,
       desktopUpdateService: account.desktopUpdateService,
       configService,
+      remoteHostRuntime,
       // TODO[主链路-05]: ChatService 是 chat:send 进入业务层后的门面；它会把请求交给 ChatExecutionCoordinator 进入统一执行路径。
       chatService,
       engineSessionLedger,
@@ -605,6 +602,7 @@ class MainComposition {
               memoryEnabled: configService.systemConfig.memory.enabled,
               ownerDisplayName: account.getCurrentCloudAccountSnapshot()?.account.displayName,
             }),
+          isAvailable: () => modService.isModActive(PetModId),
         }
       ),
       petProactiveCompanionService,
@@ -629,11 +627,7 @@ class MainComposition {
         agentModelResolver: executionRuntime.agentModelResolver,
         contextHelper: executionRuntime.contextHelper,
         gameTurnContext: executionRuntime.gameTurnContext,
-        dispose: () => {
-          // 先摘远程连接再拆执行 runtime：反过来会让在途远程调用落到已拆掉的上下文上。
-          remoteHostService.dispose()
-          return executionRuntime.dispose()
-        },
+        dispose: () => executionRuntime.dispose(),
       },
     }
   }

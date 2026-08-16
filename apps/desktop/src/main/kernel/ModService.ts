@@ -243,6 +243,8 @@ class DesktopModService {
     /** Ring 0 授权账本的只读 + 撤销面（授予只发生在主进程 broker 里，这里没有授予口）。 */
     private readonly permissionGrants: ModServicePermissionGrantPort,
     private readonly lifecycle: {
+      /** 增量启用成功后的运行态接线；拒载时不调用。 */
+      onActivated?: (modId: string) => void | Promise<void>
       onDisabled?: (modId: string) => void | Promise<void>
       /**
        * 卸载完成后的收尾（与 `onDisabled` **不同**：停用是可逆的，授权集该留着；
@@ -368,7 +370,17 @@ class DesktopModService {
     const pack = packs.find((candidate) => candidate.id === id)
     if (!pack) return { ok, reloadRequired: true }
     const activated = await this.agentModRuntime.activatePack(pack)
+    if (activated) await this.lifecycle.onActivated?.(id)
     return { ok, reloadRequired: !activated }
+  }
+
+  /** 启动期一次性承接旧功能自己的启用位；真正激活仍由随后的 assemble 单 owner 完成。 */
+  public async migrateLegacyBundledActivation(
+    migrationId: string,
+    modId: string,
+    legacyEnabled: boolean
+  ): Promise<void> {
+    await this.packStore.migrateLegacyBundledActivation(migrationId, modId, legacyEnabled)
   }
 
   public async installFromDirectory(

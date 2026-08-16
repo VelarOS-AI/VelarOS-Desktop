@@ -75,11 +75,8 @@ function readManifest(path: string): Nullable<AirJellyInjectorPackageManifest> {
 
 class AirJellyInjectorArtifactStore implements AirJellyInjectorArtifactReader {
   public resolve(): Nullable<AirJellyInjectorRuntimeSpec> {
-    if (appResourceRuntime.isDisabled('airjelly-injector')) return null
-    return this.resolveIgnoringDisabled()
-  }
-
-  public resolveIgnoringDisabled(): Nullable<AirJellyInjectorRuntimeSpec> {
+    // AirJelly 由本机 AirJelly 自行安装到 plugin-resources；它不进 VelarOS 下载目录，也没有
+    // VelarOS 设置页启停位。资源存在即交给账号授权后的内存解锁链处理。
     for (const root of appResourceRuntime.extraResourceRoots()) {
       const packageRoot = join(root, 'airjelly-injector')
       for (const manifestPath of [

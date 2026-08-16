@@ -222,7 +222,6 @@ export class ExternalAgentBridgeService {
   constructor(
     private readonly options: {
       isAvailable?: () => boolean
-      authorizeAccess?: () => Promise<void>
       resolveExtensionRoot?: () => Nullable<string>
       credentialStore?: ExternalAgentBridgeCredentialStoreLike
       pairingLifetimeMs?: number
@@ -255,10 +254,10 @@ export class ExternalAgentBridgeService {
 
   public async initialize(): Promise<void> {
     if (this.initialization) return this.initialization
-    // 不可用（插件没装 / 账号没开通）时**不绑端口**：否则每个用户开机后都凭空多一个
+    // 不可用（随包 Mod 产物损坏）时**不绑端口**：否则开机后会多一个无法工作的
     // 127.0.0.1 监听和一份加载进内存的设备凭据，而他从没打算用这个桥。
     //
-    // 这次"空初始化"刻意不写进 `this.initialization`：可用性是会翻转的（装上插件、账号开通），
+    // 这次"空初始化"刻意不写进 `this.initialization`：开发热更新补齐产物后可用性会翻转，
     // 缓存了就再也拉不起来了。四个入口（status / pairing / resume / pair）都会先 initialize，
     // 翻转之后下一次调用自然把服务器带起来。
     if (this.options.isAvailable && !this.options.isAvailable()) return
@@ -337,9 +336,8 @@ export class ExternalAgentBridgeService {
     _request: ExternalAgentBridgeDeviceRequest
   ): Promise<ExternalAgentBridgeStatus> {
     if (this.options.isAvailable && !this.options.isAvailable()) {
-      throw new AppError('UNAVAILABLE', '网页 Agent 桥插件尚未安装、启用，或当前账号未获得授权。')
+      throw new AppError('UNAVAILABLE', '网页 Agent 桥 Mod 产物缺失或尚未激活。')
     }
-    await this.options.authorizeAccess?.()
     await this.initialize()
     let code: string
     do code = String(randomInt(100_000, 1_000_000))
@@ -594,9 +592,8 @@ export class ExternalAgentBridgeService {
         throw new AppError('PERMISSION', '设备桥恢复令牌无效。')
       }
       if (this.options.isAvailable && !this.options.isAvailable()) {
-        throw new AppError('UNAVAILABLE', '当前账号或本地插件未启用网页 Agent 桥。')
+        throw new AppError('UNAVAILABLE', '网页 Agent 桥 Mod 产物缺失或尚未激活。')
       }
-      await this.options.authorizeAccess?.()
       const requestedAfter = message.after
       if (requestedAfter < 0) {
         throw new AppError('VALIDATION', 'WebSocket 恢复序号超出当前命令范围。')
@@ -715,9 +712,8 @@ export class ExternalAgentBridgeService {
   }> {
     this.expirePairing()
     if (this.options.isAvailable && !this.options.isAvailable()) {
-      throw new AppError('UNAVAILABLE', '当前账号或本地插件未启用网页 Agent 桥。')
+      throw new AppError('UNAVAILABLE', '网页 Agent 桥 Mod 产物缺失或尚未激活。')
     }
-    await this.options.authorizeAccess?.()
     const request: ExtensionPairRequest = body
     if (this.pairingBlockedUntil > Date.now()) {
       throw new AppError('PERMISSION', '配对尝试过于频繁，请稍后再试。')

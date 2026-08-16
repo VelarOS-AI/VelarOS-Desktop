@@ -93,6 +93,9 @@ const SharedControlPlaneCategoryIds: ToolCategoryId[] = [
   PetCategoryId,
 ]
 
+/** 所有 Agent 都可按需换入、但不常驻每轮提示词的共享能力。 */
+const SharedAgentOnDemandCategoryIds: ToolCategoryId[] = ['remote-host']
+
 /**
  * 浏览器职责分类：`browser` 从一个 41 工具的巨类拆成七页（真身在
  * `@velaros-ai/browser` 的 mod 贡献里，这里只登记空间归属规则）。
@@ -123,6 +126,7 @@ const BrowserBundleMemberIds: ToolCategoryId[] = [
 const ToolSpaceConcreteCategoryOrder: ToolCategoryId[] = [
   ...SharedControlCategoryIds,
   'web',
+  ...SharedAgentOnDemandCategoryIds,
   PetCategoryId,
   ...BrowserBundleMemberIds,
   'game',
@@ -175,6 +179,11 @@ const ToolSpaceCategoryRules: Record<ToolCategoryId, ToolSpaceCategoryRule> = {
     // 浏览器空间**不再**禁用 web 检索（2026-08-05 裁决）：检索是浏览任务的自然前置，
     // 禁掉之后模型要查一条资料只能真开一个搜索引擎页面去爬——慢十倍，且正好撞上登录/验证墙。
     // 仍是 on-demand：浏览器空间的默认档是浏览器主回路，检索按需换入。
+  },
+  'remote-host': {
+    categoryId: 'remote-host',
+    scope: 'shared',
+    tier: 'on-demand',
   },
   browser: {
     categoryId: 'browser',
@@ -552,6 +561,7 @@ export {
   isToolCategoryHiddenByWorkspaceIsolation,
   isVelarToolFreeSpace,
   ProjectBundleMemberIds,
+  SharedAgentOnDemandCategoryIds,
   SharedControlCategoryIds,
   SharedControlPlaneCategoryIds,
   SystemBundleMemberIds,

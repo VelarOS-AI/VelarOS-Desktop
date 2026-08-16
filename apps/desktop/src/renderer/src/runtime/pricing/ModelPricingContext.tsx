@@ -1,11 +1,4 @@
-import {
-  createContext,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useState,
-} from 'react'
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ModelPricingCatalog } from '@velaros-ai/model/contracts'
@@ -38,7 +31,7 @@ export function ModelPricingProvider({
 
     setStatus('loading')
     try {
-      const nextCatalog = await bridge.getModelPricing()
+      const nextCatalog = await bridge.getPublicModelCostCatalog()
       setCatalog(nextCatalog)
       setStatus('ready')
     } catch (error) {

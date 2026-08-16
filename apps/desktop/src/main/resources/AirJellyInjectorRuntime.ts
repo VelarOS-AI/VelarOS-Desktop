@@ -4,7 +4,7 @@ import { AppError } from '@velaros-ai/core/error'
 import type { ChatProviderId } from '@velaros-ai/model'
 import type { ProviderScriptRegistry } from '@velaros-ai/model/node'
 
-import type { CloudOfficialPluginUnlock } from '@velaros/ipc'
+import type { CloudLocalPluginUnlock } from '@velaros/ipc'
 
 import type { ConfigService } from '../config/Service'
 import {
@@ -13,15 +13,15 @@ import {
   type AirJellyInjectorRuntimeSpec,
 } from '../storage/resources/AirJellyInjectorArtifactStore'
 
-interface OfficialPluginUnlockClient {
-  unlockOfficialPlugin(
+interface LocalAirJellyPluginUnlockClient {
+  unlockLocalAirJellyPlugin(
     pluginId: 'airjelly-injector',
     keyId: string
-  ): Promise<CloudOfficialPluginUnlock>
+  ): Promise<CloudLocalPluginUnlock>
 }
 
 interface AirJellyInjectorRuntimeOptions {
-  cloud: OfficialPluginUnlockClient
+  cloud: LocalAirJellyPluginUnlockClient
   config: Pick<ConfigService, 'refreshProviderScriptAvailability'>
   registry: ProviderScriptRegistry
   artifactStore?: AirJellyInjectorArtifactReader
@@ -34,11 +34,11 @@ const AirJellyProviderId = 'airjelly' as ChatProviderId
 export const AirJellyDefaultChatModel = 'ultra'
 
 /**
- * 官方 AirJelly Injector 的 fail-closed 运行时：磁盘只保存 AES-GCM 密文；
- * Cloud 实时确认官方身份并返回对应 release key 后，源码才在主进程内存中短暂解密执行。
+ * 本地 AirJelly Injector 的 fail-closed 运行时：插件只由 AirJelly 在本机安装，磁盘只保存
+ * AES-GCM 密文；Cloud 实时确认官方身份并返回解锁 key 后，源码才在主进程内存中短暂解密执行。
  */
 export class AirJellyInjectorRuntime {
-  readonly #cloud: OfficialPluginUnlockClient
+  readonly #cloud: LocalAirJellyPluginUnlockClient
   readonly #config: Pick<ConfigService, 'refreshProviderScriptAvailability'>
   readonly #registry: ProviderScriptRegistry
   readonly #artifactStore: AirJellyInjectorArtifactReader
@@ -86,7 +86,7 @@ export class AirJellyInjectorRuntime {
     ) return
 
     this.#deactivate()
-    const unlock = await this.#cloud.unlockOfficialPlugin(
+    const unlock = await this.#cloud.unlockLocalAirJellyPlugin(
       'airjelly-injector',
       spec.encryption.keyId
     )
@@ -112,7 +112,7 @@ export class AirJellyInjectorRuntime {
 
   async #decrypt(
     spec: AirJellyInjectorRuntimeSpec,
-    unlock: CloudOfficialPluginUnlock
+    unlock: CloudLocalPluginUnlock
   ): Promise<string> {
     if (unlock.algorithm !== 'aes-256-gcm' || unlock.keyId !== spec.encryption.keyId) {
       throw new AppError('SECURITY', 'AirJelly Injector 解锁响应与本地产物不匹配。')

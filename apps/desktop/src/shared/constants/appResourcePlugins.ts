@@ -1,6 +1,6 @@
 import { isString } from '@velaros-ai/core'
 
-import type { AppResourcePluginId, BundledAppResourcePluginId } from '@velaros/ipc'
+import type { AppResourcePluginId } from '@velaros/ipc'
 
 /**
  * 资源插件 id **闭集**（蓝图 §8.4 的开放化排在 M2c）。
@@ -9,16 +9,14 @@ import type { AppResourcePluginId, BundledAppResourcePluginId } from '@velaros/i
  * 逐一可解析。新增随包插件 = 在这里加一行 + 补 descriptor + 接 resolver，三处缺一编译红；
  * 这正是「类型开放、机制闭合」那个中间态换不来的东西。
  */
-export const BundledAppResourcePluginIdList = [
+export const AppResourcePluginIdList = [
   'codegraph',
   'markitdown',
   'computeruse',
   'whisper',
-  'web-agent-bridge',
-  'airjelly-injector',
-] as const satisfies readonly BundledAppResourcePluginId[]
+] as const satisfies readonly AppResourcePluginId[]
 
-const BundledAppResourcePluginIdSet = new Set<string>(BundledAppResourcePluginIdList)
+const AppResourcePluginIdSet = new Set<string>(AppResourcePluginIdList)
 
 /**
  * 是否合法资源插件 id（**闭集成员判定**，IPC 校验与配置归一化的门）。
@@ -29,10 +27,5 @@ const BundledAppResourcePluginIdSet = new Set<string>(BundledAppResourcePluginId
  * 收回成员判定即 fail-closed。
  */
 export function isAppResourcePluginId(value: unknown): value is AppResourcePluginId {
-  return isString(value) && BundledAppResourcePluginIdSet.has(value)
+  return isString(value) && AppResourcePluginIdSet.has(value)
 }
-
-/** 与 {@link isAppResourcePluginId} 同义的别名（闭集恢复后两者是同一件事）。 */
-export const isBundledAppResourcePluginId: (
-  value: unknown
-) => value is BundledAppResourcePluginId = isAppResourcePluginId

@@ -43,7 +43,6 @@ import type { DesktopModService } from '../kernel/ModService'
 import type { KnowledgeService } from '../knowledge/Service'
 import type { ExecutionChatConfigResolver } from '../model/ExecutionChatConfig'
 import type { ModelService } from '../model/Service'
-import type { PetProactiveCompanionService } from '../pet/PetProactiveCompanionService'
 import type { RealtimeAudioService } from '../realtimeAudio/Service'
 import type { AppResourcePluginInstaller } from '../resources/AppResourcePluginInstaller'
 import type { AppResourcePluginService } from '../resources/AppResourcePluginService'
@@ -67,6 +66,10 @@ import type { ProjectSandboxService, ProjectWritebackCoordinator } from '../work
 
 import type { DesktopMemoryStoreAssembly } from './composition/memory'
 
+interface PetProactiveCompanionRuntime {
+  dispose(): void
+}
+
 /** IPC 层最终会使用的应用服务集合。 */
 interface ServiceBundle {
   /** 进程内 Kernel：能力模块 host 的生命周期（组装期注册 → warmup 期 start）。 */
@@ -76,6 +79,10 @@ interface ServiceBundle {
   }
   /** mod 门面：本地 pack 管理 + Agent 轴装载报告。 */
   modService: DesktopModService
+  /** 启动前一次性把旧桌宠常驻位迁到可选 Mod 的启用位。 */
+  migratePetModActivation(): Promise<void>
+  /** Agent Mod 装载完成后把真实激活态同步到桌宠原生运行时。 */
+  syncPetModRuntime(): Promise<void>
   /** 壳 UI 贡献的能力调用端口束（Ring 0 permission broker 的那条唯一出口）。 */
   modCapabilityBroker: ModCapabilityBrokerPorts
   /** Ring 0 权限授权账本：per-mod × per-权限位，设置页的查看/撤销入口读写它。 */
@@ -88,6 +95,11 @@ interface ServiceBundle {
   desktopUpdateService: DesktopUpdateService
   /** 配置读写与运行时配置快照。 */
   configService: ConfigService
+  /** Desktop 原生远程主机连接；动态工具统一注册进 Agent 工具面。 */
+  remoteHostRuntime: {
+    start(): void
+    dispose(): void
+  }
   /** 聊天入口服务，负责把 renderer 请求交给执行协调器。 */
   chatService: ChatService
   /** 外部引擎 turn WAL 的进程级唯一账本。 */
@@ -121,7 +133,7 @@ interface ServiceBundle {
   /** 哈基米 OpenAI Realtime 语音配置和短期凭据签发。 */
   realtimeAudioService: RealtimeAudioService
   /** 哈吉米主动陪伴的观察、策略、冷却与本地发声控制器。 */
-  petProactiveCompanionService: PetProactiveCompanionService
+  petProactiveCompanionService: PetProactiveCompanionRuntime
   /** 定时任务 CRUD、调度 tick 和立即运行。 */
   scheduledTaskService: ScheduledTaskService
   /** 建议任务卡账本与采纳执行（flag_task 工具的服务端）。 */

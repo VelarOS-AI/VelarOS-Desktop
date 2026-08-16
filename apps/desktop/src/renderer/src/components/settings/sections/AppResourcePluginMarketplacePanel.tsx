@@ -2,7 +2,6 @@ import {
   ArrowClockwiseIcon,
   DownloadSimpleIcon,
   GithubLogoIcon,
-  ShieldCheckIcon,
 } from '@phosphor-icons/react'
 import { isEmpty,isNull } from '@velaros-ai/core'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
@@ -120,12 +119,6 @@ export function AppResourcePluginMarketplacePanel(): ReactElement {
                   </BubbleTooltip>
                 )}
                 <h3 className={styles.pluginTitle}>{plugin.title}</h3>
-                {!!plugin.badgeLabel && (
-                  <span className={styles.officialBadge}>
-                    <ShieldCheckIcon size={13} weight="fill" />
-                    {plugin.badgeLabel}
-                  </span>
-                )}
                 {!!plugin.versionLabel && (
                   <span className={styles.pluginVersion}>{plugin.versionLabel}</span>
                 )}

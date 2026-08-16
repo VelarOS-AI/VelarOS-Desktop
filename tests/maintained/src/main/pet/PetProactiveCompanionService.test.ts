@@ -207,4 +207,23 @@ void describe('PetProactiveCompanionService', () => {
     assert.match(fixture.delivered[0]!.message, /没完成/u)
     fixture.service.dispose()
   })
+
+  void test('unsubscribes from task events while the pet mod runtime is stopped', async () => {
+    const fixture = createFixture()
+    fixture.service.start()
+    fixture.service.stop()
+
+    fixture.finish(task(), {
+      id: 'run-after-stop',
+      taskId: 'task-1',
+      startedAt: 1,
+      finishedAt: 2,
+      status: 'failed',
+      detail: 'ignored',
+    })
+    await Promise.resolve()
+
+    assert.equal(fixture.delivered.length, 0)
+    fixture.service.dispose()
+  })
 })

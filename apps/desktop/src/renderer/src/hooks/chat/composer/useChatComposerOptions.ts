@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import type { SkillSummary } from '@velaros-ai/agent/protocol'
-import { isEmpty, Log } from '@velaros-ai/core'
+import { isEmpty } from '@velaros-ai/core'
 import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model/contracts'
 import type { ChatComposerModelSelectorControl } from '@velaros-ai/ui/conversation/composer'
 import type { ChatInputExecutionControl } from '@velaros-ai/ui/conversation/composer'
@@ -11,12 +11,11 @@ import type { ChatConfig } from '@velaros/ipc'
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
   buildAvailableProviderModelOptions,
-  getVelarManagedTierSelectionValue,
-  parseVelarManagedTierOptionValue,
+  getVelarManagedModelSelectionValue,
   resolveEffectiveProviderModelSelection,
 } from '@utils/model/modelOptions.utils'
 import { useI18n } from '@/i18n'
-import { useCloudAccount, useCloudManagedModelConfig } from '@/runtime/account/CloudAccountContext'
+import { useCloudManagedModelConfig } from '@/runtime/account/CloudAccountContext'
 
 interface UseChatComposerOptionsInput {
   config: ChatConfig
@@ -81,7 +80,6 @@ export function useChatComposerOptions({
   workspaceSpace,
 }: UseChatComposerOptionsInput): UseChatComposerOptionsReturn {
   const { t } = useI18n()
-  const { updateManagedModelTier } = useCloudAccount()
   const managedModel = useCloudManagedModelConfig()
   const { availableSkillOptions, enabledSkillIds } = useMemo(
     () => buildUserSelectableSkillOptions(skills, workspaceSpace),
@@ -112,21 +110,13 @@ export function useChatComposerOptions({
   const execution: ChatInputExecutionControl = {}
   const visibleModel =
     effectiveSelection.provider === 'velar' && managedModel
-      ? getVelarManagedTierSelectionValue(managedModel)
+      ? getVelarManagedModelSelectionValue(managedModel)
       : effectiveSelection.model
   const handleModelSelectionChange = useCallback(
     (provider: ChatProviderId, model: string): void => {
-      const tier = provider === 'velar' ? parseVelarManagedTierOptionValue(model) : undefined
-      if (tier && managedModel) {
-        onModelSelectionChange(provider, managedModel.defaultModel)
-        void updateManagedModelTier(tier).catch((error) => {
-          Log.tag('cloud-account').warn('Failed to update the managed model tier', error)
-        })
-        return
-      }
       onModelSelectionChange(provider, model)
     },
-    [managedModel, onModelSelectionChange, updateManagedModelTier]
+    [onModelSelectionChange]
   )
   const modelSelector = useMemo((): ChatComposerModelSelectorControl | undefined => {
     if (isEmpty(providerModelOptions)) return undefined
@@ -139,8 +129,7 @@ export function useChatComposerOptions({
       model: visibleModel,
       providers: providerModelOptions,
       disabled: isStreaming || isModelSaving || isAwaitingInteraction,
-      onChange: (provider, model) =>
-        handleModelSelectionChange(provider as ChatProviderId, model),
+      onChange: (provider, model) => handleModelSelectionChange(provider as ChatProviderId, model),
     }
   }, [
     effectiveSelection.provider,

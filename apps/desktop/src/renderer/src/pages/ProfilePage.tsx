@@ -1,24 +1,19 @@
-import { type CSSProperties, type ReactElement, useEffect, useMemo, useState } from 'react'
+import { type CSSProperties, type ReactElement, useMemo, useState } from 'react'
 import {
   ArrowsClockwiseIcon,
-  ArrowSquareOutIcon,
   ChartLineUpIcon,
   ChatCircleTextIcon,
   CheckCircleIcon,
   DownloadSimpleIcon,
-  TicketIcon,
   UserCircleIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
-import { isEmpty, isNumber, Log } from '@velaros-ai/core'
+import { isEmpty, Log } from '@velaros-ai/core'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Badge } from '@velaros-ai/ui/primitives/display/Badge'
 import { useNavigate } from 'react-router-dom'
 
-import type { CloudModelBillingSummary } from '@velaros/ipc'
-
-import { RedeemCodeDialog } from '@components/account/RedeemCodeDialog'
-import { SupportDialog } from '@components/account/SupportDialog'
+import { FeedbackDialog } from '@components/account/FeedbackDialog'
 import {
   checkDesktopUpdates,
   downloadDesktopUpdate,
@@ -44,19 +39,6 @@ function formatCompactNumber(locale: string, value: number): string {
   }).format(value / divisor)}${unit}`
 }
 
-function formatMoneyFromMicros(locale: string, currency: string, micros: number): string {
-  const normalizedCurrency = currency.trim().toUpperCase()
-  if (!/^[A-Z]{3}$/u.test(normalizedCurrency))
-    return `${(micros / 1_000_000).toFixed(2)} ${currency}`
-
-  return new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency: normalizedCurrency,
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(micros / 1_000_000)
-}
-
 function formatEstimatedUsd(value: number): string {
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
@@ -69,39 +51,16 @@ function formatEstimatedUsd(value: number): string {
 export default function ProfilePage(): ReactElement {
   const navigate = useNavigate()
   const { locale, t } = useI18n()
-  const { state, refresh, getModelBilling, openAccountPage } = useCloudAccount()
+  const { state, refresh, openAccountPage } = useCloudAccount()
   const { catalog: pricingCatalog } = useModelPricing()
   const sessions = useChatStore((store) => store.chat.sessions)
   const hydrated = useChatStore((store) => store.diskSessionHydrated)
   const [now] = useState(Date.now)
-  const [redeemCodeOpen, setRedeemCodeOpen] = useState(false)
-  const [supportOpen, setSupportOpen] = useState(false)
-  const [billingState, setBillingState] =
-    useState<Nullable<{ accountId: string; summary: CloudModelBillingSummary }>>(null)
-  const [billingLoading, setBillingLoading] = useState(false)
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [manualUpdateCheck, setManualUpdateCheck] = useState<'idle' | 'current' | 'error'>('idle')
   const desktopUpdate = useDesktopUpdateState()
   const accountId = state.status === 'ready' ? state.snapshot.account.id : undefined
   const realtimeUsageSessions = usePetRealtimeUsageSessions(accountId)
-
-  useEffect(() => {
-    if (!accountId) return
-    let active = true
-    setBillingLoading(true)
-    void getModelBilling({ limit: 100 })
-      .then((summary) => {
-        if (active) setBillingState({ accountId, summary })
-      })
-      .catch((error) => {
-        Log.tag('ProfilePage').caught('load model billing failed', error)
-      })
-      .finally(() => {
-        if (active) setBillingLoading(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [accountId, getModelBilling])
 
   const updateChannelLabel = import.meta.env.DEV
     ? t('account.profileUpdateChannelDevelopment')
@@ -244,30 +203,7 @@ export default function ProfilePage(): ReactElement {
       </main>
     )
 
-  const entitlementDate =
-    snapshot.software.updatesUntil ?? snapshot.software.validUntil ?? snapshot.software.renewsAt
-  const entitlementSummary = entitlementDate
-    ? `${t('account.profileEntitlementDate')} ${formatAccountDate(locale, entitlementDate)}`
-    : snapshot.software.accessKind === 'lifetime'
-      ? t('account.lifetimeAccess')
-      : t('account.profileSoftwareAccess')
   const registeredAt = snapshot.account.registeredAt
-  const billing = billingState?.accountId === snapshot.account.id ? billingState.summary : null
-  const formatCredits = (value: number | undefined): string => {
-    if (billingLoading && !billing) return '…'
-    return t('account.profileCreditsValue', {
-      value: isNumber(value) ? value.toLocaleString(locale) : '—',
-    })
-  }
-  const monthCreditsUsed = billing?.usage.reduce((total, item) => {
-    const createdAt = Date.parse(item.createdAt)
-    return item.status === 'settled' &&
-      Number.isFinite(createdAt) &&
-      createdAt >= overview.startAt &&
-      createdAt <= overview.endAt
-      ? total + item.creditsUsed
-      : total
-  }, 0)
   const maximumBucketTokens = Math.max(0, ...overview.buckets.map((bucket) => bucket.totalTokens))
   const activityBuckets = isEmpty(overview.buckets)
     ? []
@@ -277,6 +213,11 @@ export default function ProfilePage(): ReactElement {
         overview.buckets.at(-1) ?? overview.buckets[0],
       ]
   const featureRows = [
+    {
+      key: 'desktop',
+      enabled: true,
+      label: t('account.profileFreeForever'),
+    },
     {
       key: 'plugins',
       enabled: true,
@@ -326,9 +267,8 @@ export default function ProfilePage(): ReactElement {
                   : t('account.profileCheckForUpdates')}
               </Button>
             )}
-            <Button size="sm" onClick={() => void openAccountPage('manageSubscription')}>
-              {t('account.profileManageSubscription')}
-              <ArrowSquareOutIcon size={14} />
+            <Button size="sm" onClick={() => void openAccountPage('manageDevices')}>
+              {t('account.profileManageDevices')}
             </Button>
           </div>
         </header>
@@ -339,25 +279,22 @@ export default function ProfilePage(): ReactElement {
           <div className={styles.identityMeta}>
             <span>{snapshot.account.email}</span>
             <span aria-hidden="true">·</span>
-            <Badge variant="secondary">{snapshot.software.offerLabel}</Badge>
+            <Badge variant="secondary">{t('account.profileFreeForever')}</Badge>
           </div>
         </section>
 
         <section className={styles.summary} aria-label={t('account.profileSummary')}>
           <div>
-            <strong>{t(`account.status.${snapshot.software.status}`)}</strong>
-            <span>{entitlementSummary}</span>
+            <strong>{t('account.profileFreeForever')}</strong>
+            <span>{t('account.profileSoftwareAccess')}</span>
           </div>
           <div>
             <strong>
-              {formatMoneyFromMicros(
-                locale,
-                snapshot.api.currency,
-                snapshot.api.totalRemainingMicros
-              )}{' '}
-              / {formatCredits(billing?.balanceCredits)}
+              {snapshot.account.official || snapshot.account.administrator
+                ? 'Velar Auto'
+                : 'BYOK / Local'}
             </strong>
-            <span>{t('account.profileModelBalance')}</span>
+            <span>{t('account.profileModelAccess')}</span>
           </div>
           <div>
             <strong>{registeredAt ? formatAccountDate(locale, registeredAt) : '—'}</strong>
@@ -419,10 +356,9 @@ export default function ProfilePage(): ReactElement {
                   </strong>
                 </span>
                 <span>
-                  {t('account.profileMonthCostCredits')}
+                  {t('account.profileEstimatedCost')}
                   <strong>
-                    {overview.hasUnpricedUsage ? '—' : formatEstimatedUsd(overview.costUsd)} /{' '}
-                    {formatCredits(monthCreditsUsed)}
+                    {overview.hasUnpricedUsage ? '—' : formatEstimatedUsd(overview.costUsd)}
                   </strong>
                 </span>
               </div>
@@ -430,9 +366,9 @@ export default function ProfilePage(): ReactElement {
             </div>
           </section>
 
-          <section className={styles.entitlementSection}>
+          <section>
             <div className={styles.sectionHeader}>
-              <h3>{t('account.profileEntitlements')}</h3>
+              <h3>{t('account.profileFeatures')}</h3>
             </div>
             <div className={styles.featureList}>
               {featureRows.map((feature) => (
@@ -448,11 +384,7 @@ export default function ProfilePage(): ReactElement {
               ))}
             </div>
             <div className={styles.accountActions}>
-              <Button variant="outline" size="sm" onClick={() => setRedeemCodeOpen(true)}>
-                <TicketIcon size={15} />
-                {t('account.menuRedeemCode')}
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => setSupportOpen(true)}>
+              <Button variant="outline" size="sm" onClick={() => setFeedbackOpen(true)}>
                 <ChatCircleTextIcon size={15} />
                 {t('account.menuFeedback')}
               </Button>
@@ -461,8 +393,7 @@ export default function ProfilePage(): ReactElement {
         </div>
       </div>
 
-      <RedeemCodeDialog open={redeemCodeOpen} onOpenChange={setRedeemCodeOpen} />
-      <SupportDialog open={supportOpen} onOpenChange={setSupportOpen} />
+      <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
     </main>
   )
 }

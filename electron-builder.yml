@@ -1,5 +1,5 @@
 # electron-builder 打包配置。
-# Desktop 只携带主体运行时代码；独立资源插件由 GitHub Release + Cloud 下载链路分发。
+# Desktop 携带主体运行时代码与内置 Mod；独立资源插件由 GitHub Release + Cloud 下载链路分发。
 appId: com.velaros.desktop
 productName: VelarOS
 copyright: Copyright © 2026 VelarOS
@@ -47,10 +47,12 @@ files:
   # 归档里比放在用户可改写的目录更合适。删掉这一行 = 打包版所有内置技能 404，
   # scripts/checks/toolDescriptionBudget.mjs 第⑤步会机械报红。
   - skills-market/**
-  # out/resources 和 .whisper-build 都是插件构建/缓存目录，不进 asar。
+  # out/resources、out/mods 与相应缓存目录不进 asar。
   # 注意 cloakbrowser 是例外：它已内置，但走下面的 extraResources 落在 asar **外**
   # （resolver 按 process.resourcesPath 拼路径找它，进了 asar 反而找不到）。
   - '!out/resources/**'
+  - '!out/mods/**'
+  - '!out/.web-agent-bridge-mod/**'
   - '!out/.whisper-build/**'
   - '!**/*.map'
   - '!**/*.ts'
@@ -84,9 +86,9 @@ files:
   - '!node_modules/react-day-picker/**'
   - '!node_modules/katex/**'
 
-# 资源插件与 Desktop 主体分离的默认仍然成立：codegraph / markitdown / computer-use /
-# whisper 都不进应用包，由独立插件构建上传到 GitHub Release，Cloud 按 tag + asset id 取得
-# 下载响应，Desktop 再经鉴权接口按需安装到 userData。
+# 外置开源插件与 Desktop 主体分离：codegraph / markitdown / computer-use / whisper 不进应用包，
+# 由独立插件构建上传。网页 Agent 桥属于随包 Mod，对全部用户开放；AirJelly Injector 只允许
+# AirJelly 在本机自行安装，二者都不进入远端插件发布链。
 #
 # **cloakbrowser 是唯一例外，已改为真内置**（用户拍板：直接内置使用）。理由与代价都写在
 # docs/packaging.md 的「CloakBrowser 内置」一节：后台浏览器代理是浏览器工作区的核心能力，
@@ -102,6 +104,8 @@ files:
 extraResources:
   - from: out/resources/cloakbrowser
     to: cloakbrowser
+  - from: out/mods/velaros.web-agent-bridge
+    to: mods/velaros.web-agent-bridge
 
 # 原生模块（含 .node）不能从 asar 内 dlopen/exec，必须解包到 app.asar.unpacked。
 # 关闭 smartUnpack，防止 electron-builder 因发现一个原生二进制就把整个依赖目录的

@@ -152,6 +152,7 @@ class MainBootstrap {
           openPetWindow: this.windowManager.openPetWindow,
           closePetWindow: this.windowManager.closePetWindow,
           isPetWindowEnabled: this.windowManager.isPetWindowEnabled,
+          setPetModActive: this.windowManager.setPetModActive,
           sendPetChatReply: this.windowManager.sendPetChatReply,
           showBrowserPreviewWindow: this.windowManager.showBrowserPreviewWindow,
         }

@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { first, Log, optionalWhen, toNullable } from '@velaros-ai/core'
+import { first, optionalWhen, toNullable } from '@velaros-ai/core'
 import type {
   AgentProviderAdapterConfig,
   ChatProviderId,
@@ -14,7 +14,7 @@ import type {
   AuxiliaryModelSettingsCardProps,
   ModelProviderConfigCardControl,
 } from '@components/business/model'
-import { useAppConfig,useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
+import { useAppConfig, useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useAuxiliaryModelSettings } from '@hooks/settings/model/useAuxiliaryModelSettings'
 import {
@@ -24,13 +24,11 @@ import {
 } from '@hooks/settings/model/useProviderModelSettings'
 import { downloadTextFile } from '@utils/dom/download.utils'
 import {
-  buildVelarManagedTierOptions,
-  getVelarManagedTierSelectionValue,
-  parseVelarManagedTierOptionValue,
+  buildVelarManagedModelOptions,
+  getVelarManagedModelSelectionValue,
 } from '@utils/model/modelOptions.utils'
 import { useI18n } from '@/i18n'
 import {
-  useCloudAccount,
   useCloudFeatureAccess,
   useCloudManagedModelConfig,
 } from '@/runtime/account/CloudAccountContext'
@@ -70,7 +68,6 @@ export function useModelSettings(): UseModelSettingsReturn {
   const { debugFeaturesEnabled } = useRendererPreferences()
   const cloudFeatures = useCloudFeatureAccess()
   const managedModel = useCloudManagedModelConfig()
-  const { updateManagedModelTier } = useCloudAccount()
   const { modelProvider } = useAppConfig()
   const { providerRuntimeConfigs, setProviderRuntimeConfig } = modelProvider
   const { config: cfg, error: chatConfigError, saveState, updateConfig } = useChatConfig()
@@ -89,7 +86,7 @@ export function useModelSettings(): UseModelSettingsReturn {
   )
   const providerManifest = providerPreset
   const managedByCloud = !!providerManifest.managedByCloud
-  const managedTierOptions = managedModel ? buildVelarManagedTierOptions(managedModel, t) : []
+  const managedModelOptions = managedModel ? buildVelarManagedModelOptions(managedModel, t) : []
   const isProviderScriptAdapter = providerManifest.adapterKind === 'provider-script'
   const customAdapterProviderId =
     first(
@@ -141,20 +138,6 @@ export function useModelSettings(): UseModelSettingsReturn {
       updateConfig,
     ]
   )
-  const handleManagedTierChange = useCallback(
-    (value: string): void => {
-      const tier = parseVelarManagedTierOptionValue(value)
-      if (!tier || !managedModel) return
-      void updateManagedModelTier(tier).catch((error) => {
-        Log.tag('cloud-account').warn(
-          'Failed to update the managed model tier from settings',
-          error
-        )
-      })
-    },
-    [managedModel, updateManagedModelTier]
-  )
-
   const providerCardControl: ModelProviderConfigCardControl = {
     managedByCloud,
     provider: {
@@ -181,13 +164,13 @@ export function useModelSettings(): UseModelSettingsReturn {
     model: {
       value:
         managedByCloud && managedModel
-          ? getVelarManagedTierSelectionValue(managedModel)
+          ? getVelarManagedModelSelectionValue(managedModel)
           : providerSettings.model.draft,
-      options: managedByCloud ? managedTierOptions : providerSettings.model.options,
+      options: managedByCloud ? managedModelOptions : providerSettings.model.options,
       loading: managedByCloud ? !managedModel : providerSettings.model.catalogStatus === 'loading',
       disabled: managedByCloud ? !managedModel : providerSettings.model.disabled,
       onOpen: managedByCloud ? () => undefined : providerSettings.model.loadSuggestions,
-      onChange: managedByCloud ? handleManagedTierChange : providerSettings.model.updateDraft,
+      onChange: managedByCloud ? () => undefined : providerSettings.model.updateDraft,
       onCommit: managedByCloud ? () => undefined : handleDefaultModelCommit,
     },
     adapter: optionalWhen(isCustomAdapterProvider, {

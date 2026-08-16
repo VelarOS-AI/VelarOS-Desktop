@@ -59,7 +59,7 @@ features/onboarding/
 - **不接管窗体**（2026-07-16 裁决）：舞台只在当前窗口内铺开，不 maximize 也不进
   系统全屏（曾实现 `Tour_SetStageFullscreen` 全屏接管后整体撤除——IPC 通道/
   WindowManager handler/标志位已删干净，别再加回）。
-- **桌面宠物「哈基米」**（`features/pet/PetWindowPage.tsx`，窗口 `WindowManager.openPetWindow`）：
+- **桌面宠物 Mod「哈基米」**（`velaros.pet`，`features/pet/PetWindowPage.tsx`，窗口 `WindowManager.openPetWindow`）：
   独立透明置顶小窗（路由 `/pet` 走 RootRuntime 短路分支 + StaticI18nProvider +
   RenderErrorBoundary 可见兜底）。形象 = **开源 oneko 雪碧图**（`features/pet/assets/
 oneko.gif`，来源 adryd325/oneko.js，经用户批准引入；256×128 = 8×4 帧 32px），
@@ -67,10 +67,10 @@ oneko.gif`，来源 adryd325/oneko.js，经用户批准引入；256×128 = 8×4 
   帧引擎 200ms 一拍按状态机切帧：idle / 拖拽 alert / 瞌睡（先 tired 后 sleeping 双帧）/
   闲时 26s 挠痒 / VelarOS 干活时 scratchSelf。**操控 VelarOS 走 hooks 控制面**：探索芯片
   → navigate_page + guide_op show 主窗聚光讲解；自由输入 → send_task 建会话开跑 →
-  wait_for_idle 盯到干完回报「搞定」+挠痒庆祝。**跨启动常驻**：userData/pet-window.json
-  （PetWindowStateStore：enabled/位置/locale），主窗口确认账号登录就绪后才恢复，登录页绝不创建宠物窗；拖拽结束与关窗
-  存位置；「收回」走 Pet_Dismiss（置 enabled=false）。入口：设置→系统→「召唤哈基米」
-  （official 门控）+ hook op `pet_op open|close`。模型设置另有独立的「哈基米实时语音」配置：
+  wait_for_idle 盯到干完回报「搞定」+挠痒庆祝。**跨启动常驻**：`storage/mod-data/velaros.pet/window-state.json`
+  （PetWindowStateStore：enabled/introduced/位置/locale），主窗口确认账号登录就绪且 Mod 激活后才恢复，登录页绝不创建宠物窗；拖拽结束与关窗
+  存位置；「收回」走 Pet_Dismiss（置 enabled=false）。入口：Mods 页面启用 Mod；激活后设置→桌面宠物可召唤/收回。
+  Hook `pet_op` 与实时语音也服从同一 Mod 激活门：
   启用并安全保存 OpenAI API Key 后，可从宠物气泡开启 WebRTC 实时对话；说话字幕同步出现在
   气泡中，页面跳转、聚焦教学和正式任务仍统一走 hooks 控制面。坑：透明窗 html/body/#root 三层透明；
   语泡不能 backdrop-filter；透明无边框窗 ready-to-show 不可靠须 loadURL 后 showInactive()。
@@ -79,7 +79,7 @@ oneko.gif`，来源 adryd325/oneko.js，经用户批准引入；256×128 = 8×4 
 - 所有聚光框里的真实界面都可直接操作；scrim 的 clip-path path() 结构固定（同段数）
   才能被 transition 插值；`optionalWhen` 立即求值不能包挖孔样式。
 
-## 静态引导（新用户当前版 v40，2026-07-18）
+## 静态引导（新用户当前版，2026-08-15）
 
 代码只保留当前版步骤定义，不维护历史步骤分支；版本号仅用于让旧展示记录失效。
 当前版本首次真正开播时立即落盘，同一版本只自动展示一次；账户菜单里的手动重看不受限制。
@@ -92,10 +92,7 @@ oneko.gif`，来源 adryd325/oneko.js，经用户批准引入；256×128 = 8×4 
   `wait_for_idle` 等模型、工具、确认卡、队列全部结束）。所有带锚点的聚光孔都可直接操作，
   包括悬浮后出现的按钮、菜单、输入框、输出卡和链接。
 - **决策驱动序列**：欢迎 → 收集角色、AI 使用经验、首选工作区，
-  并多选感兴趣的进阶能力 → **官方成员专属 AirJelly 推荐**（`content:'plugin-offer'`，
-  **不跳页直接列卡安装**；AirJelly 装完后由主进程插件激活事务注册 provider，并原子写入
-  chat 配置为 `airjelly/ultra`，并让设置页与聊天框统一默认使用最强档位；这里只做推荐，
-  不提前跳进插件市场）→
+  并多选感兴趣的进阶能力 →
   用户亲手点击左侧「对话」，主导航清空当前会话选择并打开右侧占位启动页 →
   **直接高亮右侧无会话占位页**，用户从
   **日常任务 / 项目开发 / 网页办公三选一**并走正式创建链路。引导不再依赖左侧会话栏；
@@ -183,14 +180,13 @@ oneko.gif`，来源 adryd325/oneko.js，经用户批准引入；256×128 = 8×4 
   模型配置详解（服务商/默认模型/辅助模型）和权限确认模式（锚 `data-settings-advanced-runtime`）完成后，
   普通用户会真实进入插件页并高亮可用选项。收尾先让用户点击左下角账户入口，
   再在同一条主引导内高亮真实「新手引导」菜单项。点击该菜单项会替换当前收尾运行态并立即
-  从第一步重新开始，不会因“已有引导正在运行”的门控卡住。引导开播时会先确保哈基米保持关闭；
-  只有最后明确点击「认识哈基米」才会召唤它，并让新窗口直接携带问候气泡完成首帧渲染。
-  问候中同时说明可通过右键菜单「退出哈基米」，也能从设置→系统再次召唤；关闭/跳过引导不会显示哈基米。
-  资格：AirJelly 推荐步 `when` = `officialAccount` 且目录已下发 AirJelly；
-  管理员不自动等同官方成员。内容版本为 40，旧展示记录自动失效并展示一次。
+  从第一步重新开始，不会因“已有引导正在运行”的门控卡住。核心引导不宣传、不召唤也不主动收回桌面宠物；
+  桌宠的启用入口只在 Mods 页面。用户首次启用 `velaros.pet` 后，宠物窗自己展示一次介绍与收回/停用路径。
+  已激活宠物仍可主动发起语音陪同，但那是 Mod 能力，不是核心 onboarding 的依赖。
+  插件教学只介绍成熟外置开源项目的下载入口，不展示 AirJelly 或网页 Agent 桥。内容版本为 43，旧展示记录自动失效并展示一次。
 - **开放范围**：自动开播与账号菜单「重新观看」对官方、管理员和普通用户全部开放；
   账号差异只用于过滤插件内容。正常走到收尾时会连续展开左下角账户面板并聚焦真实的
-  「新手引导」菜单项；用户点击「认识哈基米」后才召唤并问候，手动关闭或跳过则直接结束并保持关闭。
+  「新手引导」菜单项；完成、手动关闭或跳过都不会改变桌宠 Mod 的启用或窗口状态。
 - **不可卡死设计**：锚点等待超时按步骤声明 skip/降级居中；event 源缺失跳步；
   位置强制在锚点等待期间周期性补触发。需要真实交互的步骤若定位失败并降级为居中说明，
   会额外显示「下一步」作为兜底；涉及运行时分支时同时写入安全默认分支，避免后续分支全部展开。
@@ -224,7 +220,7 @@ oneko.gif`，来源 adryd325/oneko.js，经用户批准引入；256×128 = 8×4 
 - 动态气泡是全屏拦截（无挖孔交互）：编排器要让用户亲手操作时应先 `bubble hide` 再
   `navigate`/等待，观察结果后再出下一个气泡。
 - `config patch` 改配置后已开窗口的 renderer 不会自动感知 chat 配置变化（无推送通道）；
-  引导链路里靠轮询（`chat-demo-sent` 事件源、`TourPluginOffer` 自动配置验证均此模式）。
+  引导链路里靠轮询（例如 `chat-demo-sent` 事件源）。
 - hooks 会话窗口解析（`getVelarHookTargetWindow`）必须排除工具窗（`/pet`、`/light`、
   `/file-history`）：宠物窗常驻置顶且可能先于主窗创建，曾把 screenshot/send/focus
   劫持到宠物窗（2026-07-16 修，`isAuxiliaryUtilityWindow`）。

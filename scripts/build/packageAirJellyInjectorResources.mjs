@@ -1,15 +1,14 @@
 #!/usr/bin/env node
-// 用途：把 AirJelly Injector 源码加密成官方插件资源；输出目录不包含任何明文 JS。
+// 用途：为 AirJelly 的本机自安装流程生成加密插件资源；禁止进入 VelarOS 远端插件发布。
 import { createCipheriv, createHash, createHmac } from 'node:crypto'
 import { readFile, mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { ResourcePlugins } from './resourcePluginCatalog.mjs'
+import { AirJellyInjectorLocalPlugin } from './localPluginCatalog.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const plugin = ResourcePlugins.find(({ id }) => id === 'airjelly-injector')
-if (!plugin?.version) throw new Error('airjelly-injector 版本未配置')
+const plugin = AirJellyInjectorLocalPlugin
 
 const keyId = String(process.env.VELAROS_AIRJELLY_INJECTOR_KEY_ID || '').trim()
 const keyBase64 = String(process.env.VELAROS_AIRJELLY_INJECTOR_KEY_BASE64 || '').trim()

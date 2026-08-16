@@ -20,6 +20,16 @@ export class WebAgentBridgeInput {
   }
 
   requireResourceInput() {
+    const configured = this.configuredResourceInput()
+    if (configured) return configured
+
+    throw new Error(
+      `Configure ${ArtifactEnvironmentName} with a released VelarOS-Extension zip. ` +
+        `For explicit local integration only, configure ${SourceEnvironmentName} with an Extension checkout.`
+    )
+  }
+
+  configuredResourceInput() {
     if (this.artifact && this.source) {
       throw new Error(
         `${ArtifactEnvironmentName} and ${SourceEnvironmentName} cannot be configured together.`
@@ -27,11 +37,7 @@ export class WebAgentBridgeInput {
     }
     if (this.artifact) return { kind: 'artifact', path: this.artifact }
     if (this.source) return { kind: 'source', path: this.source }
-
-    throw new Error(
-      `Configure ${ArtifactEnvironmentName} with a released VelarOS-Extension zip. ` +
-        `For explicit local integration only, configure ${SourceEnvironmentName} with an Extension checkout.`
-    )
+    return null
   }
 
   hotReloadRequested() {

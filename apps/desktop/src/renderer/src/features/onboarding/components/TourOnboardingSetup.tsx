@@ -54,8 +54,8 @@ const InterestOptions = [
 ] as const satisfies readonly WorkspaceSpaceKindValue[]
 
 /*
- * 技能与 VelarOS Control 两项已摘（§13）：技能面板并入 mod 规范后被删，这两项在引导里
- * 一步都挑不出来了——留着就是两个勾了没反应的复选框。
+ * 技能与 VelarOS Control 已随旧入口退役；Widget 与 HTML 制品已改成常开能力，不再让用户
+ * 先勾开关。这四项都不能继续出现在新用户复选框里。
  * 闭集 `OnboardingOptionalFeature` 与落盘校验集**刻意不动**：存量用户的档案里可能已经写着
  * 这两个值，从校验集里删掉会让老档案整条判非法。选不出来即可，不必追溯清洗。
  */

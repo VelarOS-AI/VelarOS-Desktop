@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 
-import type { CloudOfficialPluginUnlock } from '@velaros/ipc'
+import type { CloudLocalPluginUnlock } from '@velaros/ipc'
 import { ModelProviderCollection, type ChatProviderId } from '@velaros-ai/model'
 import { ProviderScriptRegistry } from '@velaros-ai/model/node'
 
@@ -76,7 +76,7 @@ void describe('AirJellyInjectorRuntime', () => {
       let changes = 0
       const runtime = new AirJellyInjectorRuntime({
         cloud: {
-          async unlockOfficialPlugin(): Promise<CloudOfficialPluginUnlock> {
+          async unlockLocalAirJellyPlugin(): Promise<CloudLocalPluginUnlock> {
             return {
               algorithm: 'aes-256-gcm',
               keyId: 'test-key',

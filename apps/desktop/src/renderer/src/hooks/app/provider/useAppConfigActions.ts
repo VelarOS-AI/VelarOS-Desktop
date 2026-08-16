@@ -20,7 +20,7 @@ import type {
   SystemConfig,
   SystemMemoryConfig,
   SystemNotificationPermissionStatus,
-  SystemProactiveCompanionConfig,
+  SystemRemoteHostConfig,
 } from '@velaros/ipc'
 import type { AuxiliaryModelConfig, ToggleableAuxiliaryModelTaskId } from '@velaros/ipc'
 
@@ -63,10 +63,8 @@ interface UseAppConfigActionsReturn {
   ) => Promise<Result<void>>
   setBrowserConfig: (patch: Partial<DesktopBrowserConfig>) => Promise<Result<void>>
   setMemoryConfig: (patch: SystemMemoryConfigPatch) => Promise<Result<void>>
-  setProactiveCompanionConfig: (
-    patch: Partial<SystemProactiveCompanionConfig>
-  ) => Promise<Result<void>>
   setAdvancedRuntimeConfig: (patch: Partial<SystemAdvancedRuntimeConfig>) => Promise<Result<void>>
+  setRemoteHostConfig: (patch: Partial<SystemRemoteHostConfig>) => Promise<Result<void>>
   isToolEnabled: (toolName: string) => boolean
   setToolEnabled: (toolName: string, enabled: boolean) => Promise<Result<void>>
 }
@@ -266,18 +264,6 @@ export function useAppConfigActions({
     [persistConfig]
   )
 
-  const setProactiveCompanionConfig = useCallback(
-    async (patch: Partial<SystemProactiveCompanionConfig>): Promise<Result<void>> =>
-      persistConfig((current) => ({
-        ...current,
-        proactiveCompanion: {
-          ...current.proactiveCompanion,
-          ...patch,
-        },
-      })),
-    [persistConfig]
-  )
-
   const setAdvancedRuntimeConfig = useCallback(
     async (patch: Partial<SystemAdvancedRuntimeConfig>): Promise<Result<void>> =>
       persistConfig((current) => {
@@ -312,6 +298,23 @@ export function useAppConfigActions({
           },
         }
       }),
+    [persistConfig]
+  )
+
+  const setRemoteHostConfig = useCallback(
+    async (patch: Partial<SystemRemoteHostConfig>): Promise<Result<void>> =>
+      persistConfig((current) => ({
+        ...current,
+        remoteHost: {
+          ...current.remoteHost,
+          ...patch,
+          label: isUndefined(patch.label) ? current.remoteHost.label : patch.label.trim(),
+          url: isUndefined(patch.url) ? current.remoteHost.url : patch.url.trim(),
+          pairingCode: isUndefined(patch.pairingCode)
+            ? current.remoteHost.pairingCode
+            : patch.pairingCode.trim(),
+        },
+      })),
     [persistConfig]
   )
 
@@ -350,8 +353,8 @@ export function useAppConfigActions({
     setProviderRuntimeConfig,
     setBrowserConfig,
     setMemoryConfig,
-    setProactiveCompanionConfig,
     setAdvancedRuntimeConfig,
+    setRemoteHostConfig,
     isToolEnabled,
     setToolEnabled,
   }

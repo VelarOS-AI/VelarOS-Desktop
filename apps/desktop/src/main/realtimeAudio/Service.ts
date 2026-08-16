@@ -22,7 +22,12 @@ import {
   HajimiTaskPromptFeatureIds,
   RunProfileSelectionIds,
 } from '@shared/capabilities/DesktopHajimiTaskPolicy'
-import { DefaultSystemConfig } from '@shared/constants/config'
+import {
+  DefaultPetRealtimeAudioConfig,
+  PetModId,
+  resolvePetRealtimeAudioConfig,
+  serializePetRealtimeAudioConfig,
+} from '@shared/pet/PetMod'
 
 import type { ConfigService } from '../config/Service'
 import type { RealtimeAudioCredentialStore } from '../storage/speech/RealtimeAudioCredentialStore'
@@ -225,6 +230,7 @@ export interface RealtimeAudioServiceOptions {
   fetch?: typeof fetch
   velarClient?: VelarRealtimeAudioClient
   companionContextProvider?: () => string
+  isAvailable?: () => boolean
 }
 
 /** 哈基米实时语音设置、直连厂商短期凭据和 Velar 云端路由的统一门面。 */
@@ -232,6 +238,7 @@ export class RealtimeAudioService {
   readonly #fetch: typeof fetch
   readonly #velarClient: LooseOptional<VelarRealtimeAudioClient>
   readonly #companionContextProvider: LooseOptional<() => string>
+  readonly #isAvailable: () => boolean
 
   constructor(
     private readonly configService: ConfigService,
@@ -241,10 +248,12 @@ export class RealtimeAudioService {
     this.#fetch = options.fetch ?? fetch
     this.#velarClient = options.velarClient
     this.#companionContextProvider = options.companionContextProvider
+    this.#isAvailable = options.isAvailable ?? (() => true)
   }
 
   public async getSettings(): Promise<RealtimeAudioSettingsSnapshot> {
-    const config = this.normalizeConfig(this.configService.systemConfig.realtimeAudio)
+    this.assertAvailable()
+    const config = this.readConfig()
     const [openAIAPIKey, googleAPIKey] = await Promise.all([
       this.credentialStore.loadAPIKey('openai'),
       this.credentialStore.loadAPIKey('google'),
@@ -261,6 +270,7 @@ export class RealtimeAudioService {
   public async updateSettings(
     request: RealtimeAudioSettingsUpdateRequest
   ): Promise<RealtimeAudioSettingsSnapshot> {
+    this.assertAvailable()
     if (request.clearApiKey && isPresent(request.apiKey)) {
       throw new AppError('VALIDATION', '清除 API Key 时不能同时提交新 Key。')
     }
@@ -275,10 +285,7 @@ export class RealtimeAudioService {
       await this.credentialStore.saveAPIKey(keyProvider!, request.apiKey)
     }
 
-    this.configService.systemConfig = {
-      ...this.configService.systemConfig,
-      realtimeAudio: config,
-    }
+    this.configService.patchModSettings(PetModId, serializePetRealtimeAudioConfig(config))
     return this.getSettings()
   }
 
@@ -286,7 +293,8 @@ export class RealtimeAudioService {
   public async createClientSecret(
     request: RealtimeAudioClientSecretRequest = {}
   ): Promise<RealtimeAudioClientSecret> {
-    const config = this.normalizeConfig(this.configService.systemConfig.realtimeAudio)
+    this.assertAvailable()
+    const config = this.readConfig()
     if (!config.enabled) throw new AppError('VALIDATION', '请先在模型设置中启用哈基米实时语音。')
 
     if (config.provider === 'velar') {
@@ -300,7 +308,7 @@ export class RealtimeAudioService {
         value: 'velar-managed',
         realtimeEndpoint: 'velar://realtime/calls',
         // Desktop 在首个音频响应前统一切到当前产品选定的自然女声。
-        voice: DefaultSystemConfig.realtimeAudio.providers.openai.voice,
+        voice: DefaultPetRealtimeAudioConfig.providers.openai.voice,
         ...this.companionContextPatch(),
       }
       log.info('Velar 实时语音信令描述已就绪', {
@@ -327,7 +335,8 @@ export class RealtimeAudioService {
   public async createWebRtcCall(
     request: RealtimeAudioWebRtcCallRequest
   ): Promise<RealtimeAudioWebRtcCallResponse> {
-    const config = this.normalizeConfig(this.configService.systemConfig.realtimeAudio)
+    this.assertAvailable()
+    const config = this.readConfig()
     if (!config.enabled) throw new AppError('VALIDATION', '请先在模型设置中启用哈基米实时语音。')
     if (config.provider !== 'velar') {
       throw new AppError('VALIDATION', '只有 Velar 实时语音线路使用 Cloud WebRTC 信令。')
@@ -454,7 +463,7 @@ export class RealtimeAudioService {
   }
 
   private normalizeConfig(config: SystemRealtimeAudioConfig): SystemRealtimeAudioConfig {
-    const defaults = DefaultSystemConfig.realtimeAudio
+    const defaults = DefaultPetRealtimeAudioConfig
     const normalizeProvider = (
       provider: SystemDirectRealtimeAudioProviderId
     ): SystemRealtimeAudioProviderConfig => {
@@ -478,6 +487,18 @@ export class RealtimeAudioService {
         openai: normalizeProvider('openai'),
         google: normalizeProvider('google'),
       },
+    }
+  }
+
+  private readConfig(): SystemRealtimeAudioConfig {
+    return this.normalizeConfig(
+      resolvePetRealtimeAudioConfig(this.configService.readModSettings(PetModId))
+    )
+  }
+
+  private assertAvailable(): void {
+    if (!this.#isAvailable()) {
+      throw new AppError('NOT_CONFIGURED', '桌面宠物 Mod 未启用。请先在 Mods 页面启用。')
     }
   }
 

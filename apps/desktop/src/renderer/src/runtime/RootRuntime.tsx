@@ -33,6 +33,7 @@ interface PetWindowRuntimeConfig {
   locale: AppLocale
   greeting: Nullable<{ text: string; autoDismissMs?: number; speak?: boolean }>
   startRealtimeOnboarding: boolean
+  modIntroduction: boolean
 }
 
 function resolvePetWindowConfig(): Nullable<PetWindowRuntimeConfig> {
@@ -54,6 +55,7 @@ function resolvePetWindowConfig(): Nullable<PetWindowRuntimeConfig> {
         }
       : null,
     startRealtimeOnboarding: route.searchParams.get('startRealtimeOnboarding') === 'true',
+    modIntroduction: route.searchParams.get('modIntroduction') === 'true',
   }
 }
 
@@ -74,6 +76,7 @@ function RootRuntime(): ReactElement {
             <PetWindowPage
               initialGreeting={petWindowConfig.greeting}
               initialRealtimeOnboarding={petWindowConfig.startRealtimeOnboarding}
+              initialModIntroduction={petWindowConfig.modIntroduction}
             />
           </RenderErrorBoundary>
         </StaticI18nProvider>

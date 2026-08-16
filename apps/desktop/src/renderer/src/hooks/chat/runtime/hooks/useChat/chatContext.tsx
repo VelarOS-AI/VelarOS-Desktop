@@ -13,6 +13,7 @@ import type React from 'react'
 import type { AgentEngineId } from '@velaros/ipc'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import type { ClosedSpaceRuntimeGate } from '@shared/capabilities/DesktopSpaceRuntimeGates'
 import type { ChatSessionInteractionState } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import type {
   ChatComposerSubmission,
@@ -80,10 +81,7 @@ export interface UseChatReturn {
     options?: { restoreFiles?: boolean; sessionId?: LooseOptional<string> }
   ) => Promise<Nullable<ChatMessage>>
   startNewChat: (options?: StartNewChatOptions) => string
-  startNewEngineFolder: (
-    engineId: AgentEngineId,
-    workspaceRoot: string
-  ) => Promise<string>
+  startNewEngineFolder: (engineId: AgentEngineId, workspaceRoot: string) => Promise<string>
   startNewFolder: () => string
   clearActiveSessionSelection: () => void
   ensureSessionKind: () => void
@@ -166,6 +164,8 @@ export interface ChatSessionListItem {
    * 各自回查 store。它只用于**显示身份**（画哪家的 logo），不参与任何执行路由判断。
    */
   engineId: Nullable<AgentEngineId>
+  /** 只裁决当前工作区成员；同 folder 的其他成员不受连带影响。 */
+  runtimeGate: Nullable<ClosedSpaceRuntimeGate>
   isMemberPinned: boolean
   /** 侧边栏会话列表分组判别子；单一值 —— 仅剩聊天会话（开发工作台已随该轴一并移除）。 */
   kind: 'chat'

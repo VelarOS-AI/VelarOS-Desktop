@@ -77,25 +77,22 @@ agent 侧配置一次即可:
 
 Desktop 因为有 Kernel,可以额外走能力级路线(多一道 Ring 0 权限闸);其余 agent 走 MCP。
 
-## 四、交付形态:bundled mod,默认不启用
+## 四、交付形态:宿主原生共享能力,按需启用
 
-宪章 §15 原则四(万物收敛为 mod 轴)与 §16.3(不默认常驻)。远程能力**不是 Desktop 的一部分**:
+> **2026-08-15 裁决**:`VelarOS Remote Host` 退出 Mod 家族。Remote Host 是所有 Agent
+> 共用的宿主能力,调用方式必须统一,用户不需要下载、安装或启用一个 Mod。
 
-- `defaultEnabled: false` —— 装了但默认关着,设置里一键启用,免重启。
-- 启用才建连接、才注册工具、设置分组才出现;停用即断连、整批摘除工具面,用户面零痕迹。
-- 领域代码全在 `@velaros-ai/remote-host/composition`,Desktop 只剩薄壳允许的三类(§16.2
-  薄壳可拆铁律②):**端口适配**(safeStorage 凭据、工具面 sink)、**注册行**(类别身份 +
-  bundled 清单一行)、**门控谓词**。换个宿主提供同样三类端口即可原样接走。
+- `@velaros-ai/remote-host` 保留为 Desktop 随包运行时依赖,不再声明 `velaros.remote-host`
+  Mod、bundled pack 或 Mod 设置分组。
+- 连接配置归宿主所有,住 `system.remoteHost`;唯一产品入口是「设置 → 工具 → Remote Host」。
+- 开启并连上主机后才把远端清单投影到统一工具注册表;关闭、断连或清单为空时整批摘除工具。
+- `remote-host` 是内建的 shared / on-demand 工具类别。主聊天、无人值守运行与子 Agent
+  都通过同一注册表按需发现,不会因为能力共享就把远程工具常驻进每个 Agent 的提示词。
+- 领域代码继续由 `@velaros-ai/remote-host/composition` 持有;Desktop 只负责 safeStorage
+  凭据端口、原生配置、连接生命周期与工具面 sink。
 
-配置住 mod 自己的设置分片(`ui.settings` 四型字段),不再有独立配置文件——停用后按 mod 体系
-孤儿保全,重新启用原样复活。
-
-> **顺带开的一格基建**:随包 mod 原先在 `AgentModPackStore` 三处硬写 `ui: null`,于是「装了才
-> 出现的设置页」对随包能力整体缺席——而随包恰恰是**唯一能贡献工具的档位**(磁盘包拿不到工具
-> 绑定,`PayloadRequiredAxes` 直接拒载)。现在 `ui` 节透传,后续随包 mod 都能声明设置分组。
-
-**第一版只支持一台远程主机**:设置轴的全部表达力就是 toggle / select / text / number 四型标量,
-可增删的主机列表编辑器要走 T3 侧栏,那是下一步。
+**第一版仍只支持一台远程主机**。这是当前宿主配置模型的显式范围;扩展为多主机时应升级
+原生 Remote Host 设置与运行时,不能重新借用 Mod 设置 DSL。
 
 ## 五、两侧形态
 
@@ -122,7 +119,7 @@ Mac(完整宿主 / 脑)                      Windows(能力节点 / 手)
 注册完**。而远程主机是开机之后才连上的,清单也可能在运行期变化。所以:
 
 - **工具面走 `ToolRegistry.registerProvider` / `unregisterProvider`**(连上注册、断开摘除、
-  清单变更重投影),这条路本来就是动态的,mod 工具用的也是它。
+  清单变更重投影),这条路本来就是动态的。
 - **`isolation: 'remote'` 的 kernel 模块**适用于开机期就知道能力面的部署(`velaros serve`
   自身消费远程节点),Desktop 侧留待清单缓存落地后接入。
 
@@ -198,7 +195,7 @@ v1 刻意不自建 TLS/PKI:局域网自签证书的分发与 pinning 是长期�
   页面即便接了 browser 也够不着 CDP,那部分要留给截图 + 点击,或后续的 Windows UI Automation
   能力模块。
 
-## 九、当前交付状态（2026-08-06）
+## 九、当前交付状态（2026-08-15）
 
 **已落地**
 
@@ -211,12 +208,12 @@ v1 刻意不自建 TLS/PKI:局域网自签证书的分发与 pinning 是长期�
 | `packages/serve-host` | 节点监听面、能力派发器、清单来源、配置开关与控制页配对入口 |
 | `packages/system`、`packages/project` | 两份命令策略都补了 Windows 危险命令与只读命令词表 |
 | `packages/remote-host/src/mcp` + bin `velaros-remote-mcp` | agent 面 MCP 适配器（Codex / Claude Code 走这条） |
-| `packages/remote-host/src/composition` | 领域服务 + bundled mod 定义（`defaultEnabled: false` + `ui.settings`） |
-| `apps/desktop`（薄壳） | safeStorage 凭据端口、工具面 sink、类别身份注册、启停门控 |
+| `packages/remote-host/src/composition` | Remote Host 领域服务；不再定义 Mod 身份 |
+| `apps/desktop`（薄壳） | safeStorage 凭据端口、`system.remoteHost` 原生配置、连接生命周期、动态工具面 sink 与 shared / on-demand 类别 |
 
 **没做完，别当它已经好了**
 
-- **只支持一台主机**：设置轴四型标量表达不了可增删列表；多台要 T3 侧栏渲染器。
+- **只支持一台主机**：当前原生配置只持有一个连接；多台需要升级配置契约与设置界面。
 - **配对码走设置页文本框**：一次性、5 分钟过期，配对成功后连接改用密钥签名，但它会留在设置值里直到手动清空。真正需要藏的私钥从不经过这里（在 safeStorage）。
 - **`isolation: 'remote'` 适配器在 Desktop 侧未接线**：`registerModule` 必须在开机前调用，而清单要连上才知道。Desktop 走的是 ToolProvider 那条路；适配器目前只对开机期就知道能力面的部署（`velaros serve` 自身消费远程节点）可用。接 Desktop 需要先做清单缓存。
 - **`progress` 帧没有生产者**：`RemoteNodeCapabilityInvoker` 端口没有进度通道，协议里的 `progress` 目前无人发送。长任务先用 system 包已有的后台任务三件套（`run` + `listTasks` + `terminateTask`）。
@@ -264,7 +261,7 @@ v1 刻意不自建 TLS/PKI:局域网自签证书的分发与 pinning 是长期�
 | --- | --- | --- |
 | `WebConversationSessionPort` | `fingerprint` / `build` + `hostHiddenToolNames` | execution / config / memory×2 / knowledge / system / workspace×2 / browser / dispatchSubAgent |
 | `ProviderWorkspacePort` | `listSessions` / `release` / `activate` | `workspaceRootService` 的 7 个动词 |
-| `BridgeHostIdentityPort` | `isAvailable` / `authorizeAccess` / `resolveExtensionRoot` + 版本/edition | `cloudAccountService` / `getWebAgentBridgeAccess` / artifact store / updateChannel |
+| `BridgeHostIdentityPort` | `isAvailable` / `resolveExtensionRoot` + 版本/edition | `velaros.web-agent-bridge` Mod 激活态 / 随包 artifact store / updateChannel；无 Cloud entitlement |
 
 唯一剩下的 Electron 直用是目录选择器（宿主 UI 能力，没有别处可去）。`IpcDefinition` 还没有
 `when` 谓词，适配器目前无条件注册——真要做到"停用即消失"，这一格得开。

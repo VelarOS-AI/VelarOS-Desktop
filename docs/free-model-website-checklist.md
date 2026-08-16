@@ -5,7 +5,7 @@
 > 该口径已被 [mod-registry-settings-organization.md](./mod-registry-settings-organization.md) 第十四节
 > 及其当日「口径刷新」推翻：**唯一收费物 = 远程 Velar 服务（API），且暂时完全不对外开放；
 > 付费插件只是未来可能项，站点不承诺**。
-> 现行清单、逐页处置与决策点见 [website-freemodel-revamp.md](./website-freemodel-revamp.md)。
+> 现行产品与官网口径见 [product.md](./product.md) 和 [brand.md](./brand.md)。
 > 本文保留作背景参考，其「排查关键词」与「软件本体 ≠ 云端用量」两节仍然有用；
 > 第二节「付费插件 entitlement 呈现建议」与第一节的付费分档表**不要再照做**。
 

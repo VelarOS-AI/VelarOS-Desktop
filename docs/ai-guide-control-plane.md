@@ -122,7 +122,7 @@ workbench 任务链路改判为 **主窗口 chat project 会话通路**（B 退�
 
 ## 哈基米实时语音
 
-哈基米是动态引导和日常控制的语音角色。设置页中的 Realtime 配置独立于普通聊天服务商：
+哈基米是动态引导和日常控制的语音角色。它属于可选的 `velaros.pet` Mod；Mod 未激活时设置、凭据签发、WebRTC 信令与宠物 Hook 都不可用。Realtime 配置落在该 Mod 的设置分片，独立于普通聊天服务商：
 长期 OpenAI API Key 只进入主进程安全存储，主进程向 OpenAI 签发短期 client secret，宠物
 renderer 再用短期凭据建立 WebRTC 会话。远端语音由 `gpt-realtime-2.1` 生成，字幕事件同步写入
 哈基米气泡；需要操作时通过 `open_velaros_page`、`start_velaros_task`、

@@ -3,7 +3,6 @@ import { DevelopmentToolNames } from '@velaros-ai/development/contracts'
 import type {
   AppResourcePluginCatalog,
   AppResourcePluginId,
-  BundledAppResourcePluginId,
 } from '@velaros/ipc'
 
 const ResourceToolNamesByPlugin = {
@@ -18,9 +17,7 @@ const ResourceToolNamesByPlugin = {
     'computer:key',
   ],
   whisper: [],
-  'airjelly-injector': [],
-  'web-agent-bridge': [],
-} as const satisfies Record<BundledAppResourcePluginId, readonly string[]>
+} as const satisfies Record<AppResourcePluginId, readonly string[]>
 
 export const AllAppResourceToolNames = Object.values(ResourceToolNamesByPlugin).flat()
 

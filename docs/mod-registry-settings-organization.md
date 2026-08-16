@@ -3,6 +3,12 @@
 > 2026-08-07 产出。**这是方案定稿，不是已完成的实现**——已落地的部分见文首「交付状态说明」，
 > 未落地的部分与 §11「需要用户拍板的裁决」绑定，未拍板前不要按本文改代码。
 > 产出方式：5 路测绘 → 4 视角设计 → 合成 → 5 路对抗复核 → 改定（16 个 agent）。
+>
+> **2026-08-15 后续裁决（覆盖本文所有 Remote Host 旧描述）**：`VelarOS Remote Host`
+> 已退出 Mod 家族。它是所有 Agent 共用的宿主原生能力，随 Desktop 提供运行时，通过
+> 「设置 → 工具 → Remote Host」配置，并以 shared / on-demand 工具类别统一调用；不再出现在
+> bundled mod、Mods 页、Mod 设置分片、Mod 启停或下载安装流程中。本文其余 `remote-host`
+> 内容仅保留为历史方案记录。
 
 ---
 
@@ -684,34 +690,25 @@ export const ModSettingsDomains = [
 - 理由：`ToolCatalogPanel` 已有该分段控件，A 改的只是默认值与选项可见性，成本一处；而合并本身**并不能**替代这笔内容整改——上一版把两者混为一谈是错的。
 ---
 
-## 十二、官方插件 / 社区 Mod 边界判决（2026-08-07 追加，用户拍板）
+## 十二、插件 / Mod 产品边界（2026-08-15 用户拍板，覆盖旧口径）
 
-**乱的根因**：「插件」「Mod」按两条轴各划了一半界——按出身（官方/社区）时 game/remote-host 是官方却住 Mods；按机制（产物运行时/声明注册）时技能与 CLI 连接器又各是一套。两条轴都解释不了全部现状。
+**判决：边界按产品形态划分，不按“官方/社区”或“会不会执行代码”划分。**
 
-**判决：唯一分界 = 会不会执行代码。**
+- **插件**是已经比较成熟、具备完整独立功能、需要单独下载的外置开源项目。VelarOS 官方负责提供稳定的插入能力、安装契约和运行时适配，但插件仍保留自己的项目边界；插件页只管理这类外置项目。
+- **Mod**是面向 VelarOS 的灵活自定义扩展，可贡献技能、提示词、设置、空间、UI 或既有能力编排。社区可以维护 Mod，VelarOS 官方也会制作有意思的 Mod；“官方制作”不等于插件。
+- **安全等级与产品分类正交**。签名、信任级、Ring 0 权限、沙箱和代码准入继续按实际能力执法，不能再拿这些安全事实反推界面上该叫插件还是 Mod。
+- **内置基础设施 Mod**（如 `velaros.system` / `project` / `browser` / `development`）仍为 `internal`，不在 Mods 页展示。官方可选 Mod 才进入 Mods 页。
 
-- **插件（官方插件）** = 会执行代码的扩展：运行时二进制（venv/whisper.cpp/浏览器运行时）、模型 provider 注入、原生 UI（T3）、工具实现绑定。代码执行 = 供应链风险 ⇒ **只有官方能发**，只从官方源一键安装；付费能力落这里（免费本体+付费插件商业模型）。
-- **Mod（社区/用户）** = 纯声明扩展：技能 / 提示词段 / 设置分区(T1) / 沙箱 UI(T2) / 空间 / 既有能力的工具编排。不能执行代码 ⇒ 安全上限低 ⇒ 对社区与用户开放（marketplace-signed / local-dev 两档照旧）。
-- **内置基础设施**（velaros.system/project/browser/development 等 internal 档）两边都不是，恒不展示（§判决 6 已落地）。
-
-这条线与既有安全架构**完全重合**：磁盘 mod 结构上带不了代码（`loadBindings` 只读文本，工具实现绑定只有随包档可得）、T3 原生档只认 `bundled-official`。因此**不改安全模型，只改归类与展示**。
-
-**实施批次**（接看板 #8）：
-1. 展示层：扩展页改名「官方插件」；`velaros.game` / `velaros.remote-host` 的启停从 Mods 页迁入（先迁后滤，防止再次失去唯一启停入口）；Mods 页只列非 bundled pack。
-2. 术语：本判据（一句话：会不会执行代码）并入 kernel-contract 或 mod-architecture-blueprint；i18n 与注释统一。
-3. 机械化：`AgentModLoader` 轴准入按 trust 分档（`PayloadRequiredAxes` 雏形已在）；高危 Ring 0 权限位的插件专属档表待定。
-4. 终局（可选）：插件并入 mod manifest 家族，「代码轴」= 官方专属轴——单一注册机制、双档能力（接 modular AIOS 方向），当前不做。
-
-**刻意不做**：不强行合并两套装载机制（产物下载运行时 vs 两级声明注册是真不同的东西，合并是为对称而对称）；CLI 连接器维持现状（本机既有工具的探测接入，不属两者）。
+现有外置插件闭集是 CodeGraph、MarkItDown、Computer Use 与本地 Whisper。AirJelly Injector 也是插件，但只由 AirJelly 在本机自行安装，不进入 VelarOS 的服务器目录；网页 Agent 桥是随 Desktop 交付的内置 Mod。CLI 连接器继续表示“探测并接入用户本机已有 CLI”，不伪装成插件或 Mod 安装。
 
 ---
 
 ## 十三、技能与自定义 Agent 并入 mod 规范（2026-08-07 追加，用户拍板）
 
-**判决**：技能与自定义子 Agent **不再是独立的扩展类别**——它们是 mod 的两根既有贡献轴（`skills` / `subAgentTypes`）。开发与分发统一按 mod 规范：`velaros.mod.json` + 按轴放 markdown 的纯数据 pack（`ModPackTextAssets` 通道，「装技能 ≠ 装代码」，与 §12 的声明式边界一致）。
+**判决**：技能与自定义子 Agent **不再是独立的扩展类别**——它们是 mod 的两根既有贡献轴（`skills` / `subAgentTypes`）。开发与分发统一按 mod 规范：`velaros.mod.json` + 按轴放 markdown 的 pack（`ModPackTextAssets` 通道）。
 
 **随之退役**：
-- 设置页 **Agents tab** 与扩展页的**技能分区**（独立面板不再存在；管理入口 = Mods 页的社区/用户 pack，官方技能/子 Agent 包若有则走官方插件侧）。
+- 设置页 **Agents tab** 与扩展页的**技能分区**（独立面板不再存在；社区与官方的技能/子 Agent 包统一走 Mods）。
 - 技能市场 / 子 Agent 市场的**独立安装通道**——`ModMarketStaging` 本来就把裸 md 产物合成 pack 落轴，机制已在，只是收口。
 
 **实施坑（接手必读）**：
@@ -721,56 +718,21 @@ export const ModSettingsDomains = [
 4. 待处置清单：`CustomAgentSettingsPanel` / `SkillSettingsPanel` / `useCustomAgentSettings` / `useSkillMarketplaceSettings` 及其 CSS、`builtin.agents` / `builtin.skills` 两条注册、tour 锚点 `skill-settings-options`、i18n。
 5. **必须等 #8 批①（在飞）落地后再动**——同一批文件（builtinSettingsContributions / i18n / 扩展页），并行必踩踏。
 
-> **§12 修订（2026-08-07 当日，用户裁决）**：官方可选能力包（velaros.game / velaros.remote-host）的启停入口**搬回 Mods 页**，「官方插件」页的「官方可选能力」分区已删。理由：它们走的就是 mod 装载链（贡献轴 / partial 激活 / 注册表），按机制归类应随 mod——§12 的分界是「会不会执行代码」，不是「官方还是社区」；把它们摆进插件页等于让出身压过机制，与本节自己的判据矛盾。Mods 页现状 = 社区/用户 pack + 官方可选 mod（不出卸载按钮，只能停用），internal 基础设施仍恒不显示。卸载一律保留数据（clearData 恒 false），「卸载并清除数据」已从界面移除。
+> 官方可选能力包（当前 `velaros.game`）留在 Mods 页：官方也可以做 Mod。随包官方 Mod 不提供卸载，只能停用；社区/用户 Mod 卸载仍保留数据（`clearData` 恒 false）。
+>
+> **§12 再修订（2026-08-15，用户裁决）**：上一段只继续适用于 `velaros.game`。
+> `velaros.remote-host` 已删除 Mod 身份，迁为宿主原生 Remote Host 连接与 shared / on-demand
+> 工具类别；旧 Mod 配置只承担一次性迁移来源，不再作为运行时门控或展示身份。
 
 ---
 
-## 十四、单一 mod 家族与账号分层市场（2026-08-07 追加，用户拍板）
+## 十四、AirJelly 与网页 Agent 桥落位（2026-08-15 用户拍板）
 
-**商业模型改版（权威口径）**：软件完全免费；当前唯一收费 = 远程 Velar 服务（暂只对官方成员开放）；付费官方插件是后续可能项，不是现在的门。
-
-**判决**：
-1. AirJelly Injector 与网页 Agent 桥改为 **mod**；后端建 **mod 市场**（工件 + 签名 + entitlement），Desktop 从市场下载。
-2. 展示层**不再做官方/社区分类**；可用性只按**账号 entitlement** 区分。签名态照旧展示——那是安全事实（§12 的信任梯），不是品牌标签。
-3. CloakBrowser 并入浏览器工作区 mod（打包版已内置 playwright-core 运行时，插件目录条目收口）；浏览器工作区 mod 与 game **机制并列**（可见、可启停）。
-4. 本节 = **§12 批④提前**：mod 家族开「代码轴」，仅官方签名 + 账号授权可解锁。Mods 页「不执行代码」文案随之改为「社区 mod 不执行代码；带代码的 mod 需官方签名与账号授权」——界面不许说谎。
-
-**两条实现修正（会话中已向用户说明）**：
-- 「并列」不含默认态：browser 默认必须开。判决 6 的可见性**派生**规则（system && defaultEnabled → internal）改为壳持有的**显式 optional 位**（mod 仍不能自报），否则 browser 要么被藏要么默认关。
-- 代码轴落地前，两个带码扩展留在原插件通道；**不许先改归类后补安全门**。
-
-**批次**：
-- **批A（Desktop，可先动）**：CloakBrowser 出插件目录、运行时可用性判定改挂 velaros.browser mod；可见性 optional 位；browser 进 Mods 页（默认开、可停、无卸载）。
-- **批B（跨仓，重）**：mod manifest 代码轴（官方签名门 + 账号解锁复用 AirJelly 既有在线授权链），两扩展迁 mod 通道，含已装状态迁移器。
-- **批C（后端/官网，协调 Platform-API 线）**：mod 市场服务；免费化——pluginMarketplace 计划门退役，改条目级账号 entitlement；官网文案。
-- **批D（收口）**：徽章只剩「账号要求」+「签名态」两类；§12 文案与本节对齐。
-
-依赖：A 独立；B 依赖代码轴设计定稿；C 的市场服务先行则 B 直接对接，否则 B 先走现有工件通道；D 最后。
-
-> **批A 收口修订（2026-08-07 实施时核实后改判）**：CloakBrowser **不出插件目录**，真内置**延后到 0.2 打包批**。
-> 实施前核实发现「打包版已内置」这个前提不成立，三重证据：① `electron-builder.yml` 的 `files:` 显式排除
-> `out/resources/**` 且**故意不配 `extraResources`**（注释原话「资源插件和 Desktop 主体完全分离…都不进入应用包」）；
-> ② `packageDistributionBundle.mjs` 把 `cloakbrowser` 列进 `SIDELOAD_PLUGINS`，走侧载/下载装进 userData；
-> ③ 本机启动日志实证 `CloakBrowser 未安装(specifier 解析 miss) MODULE_NOT_FOUND`。
-> **目录条目 = 唯一安装入口**：此刻摘掉它，用户就再没有任何装 CloakBrowser 的路径；而 `velaros.browser` 的激活态
-> 只证明 mod 开着、**不证明运行时在盘上**，改挂过去会让后台浏览器代理被判「可用」却起不来，反而绕过
-> `fallbackCapability: foreground-webview-browser` 那条兜底。等真内置进包（打包批）之后再摘条目、再改判定，
-> 顺序不能倒——正是本节自己写的「不许先改归类后补安全门」。
-> 批A 其余三项（可见性 optional 位 / browser 进 Mods 页默认开可停无卸载 / 浏览器空间 `runtimeGate` 门控）已落地。
-
-> **批A 收口完成（2026-08-07 当日，用户拍板「直接内置使用」）**：上面那条「延后到 0.2 打包批」的
-> 前提已解除——CloakBrowser 运行时现由 `electron-builder` 的 `extraResources` 真内置进
-> `Contents/Resources/cloakbrowser/`（细节与代价见 [packaging.md](packaging.md) 的「CloakBrowser 内置」）。
-> 顺序按本节要求执行：**先把运行时打进包，再摘插件目录条目**。因此本批同时做了：
-> ① `cloakbrowser` 出 `BundledAppResourcePluginId` 闭集与插件目录（descriptor / 文案 / 安装目录 / 工具可见性全摘）；
-> ② 「装了没」的可用性判定不再由插件安装态回答——运行时随包恒在，可用性挂 `velaros.browser` mod 的
-> 激活态，而那道门**早已在空间层就位**（`DesktopCapabilityScopeDescriptors` 的
-> `runtimeGate: { kind: 'agent-mod', modId: BrowserModId }`），不需要第二道；
-> ③ `fallbackCapability: foreground-webview-browser` 那条兜底链**结构上原样保留**：浏览器默认页面
-> driver 本来就是前台 WebView，CloakBrowser 只是后台代理这一路的加分项，删掉插件 descriptor 只删掉了
-> 一份没有消费方的状态播报，没有动降级路径本身。
-
-> **§14 口径刷新（2026-08-07 当日，用户原话）**：桌面版完全免费使用；「一些特殊的东西**可能未来**会付费下载」（未来项，不承诺）；付费物 = **API（远程 Velar 服务）**，但 **API 暂时不对外开放，对外开放还要好长时间**——对外呈现应是「暂未开放」，不是「申请制付费服务」。官网与继任章程按此口径。
+1. **AirJelly Injector 保持插件身份，但退出 VelarOS 插件目录。** 产物只由 AirJelly 在本机安装；Desktop 只扫描本地插件目录，Cloud/Release Catalog 不得展示或下载它。官方账号在线能力只用于解锁已经存在于本机的密文产物。
+2. **网页 Agent 桥改为内置 Mod。** Mod id 为 `velaros.web-agent-bridge`，随 Desktop 打包，默认激活且作为内部基础设施不出现在设置或 Mods 页；运行时不读取插件安装态。
+3. **网页桥对所有用户开放。** 不读取 Cloud 账号 entitlement，不设管理员授权、有效期或设置开关；Cloud 的 `/v1/plugins/web-agent-bridge/access` 与对应账号 feature 已退役。这里的“开放”不取消本机配对、会话绑定、Kernel 权限与审计边界。
+4. **发布链分开。** 远端插件候选只包含外置开源插件；网页桥扩展以校验过的 Extension 制品封装进 Desktop 的 Mod 资源，跟随 Desktop 候选身份；AirJelly 的本地构建脚本不得进入 `plugins:archive` 或远端 Release 工作流。
+5. CloakBrowser 已随应用内置并由 `velaros.browser` Mod 持有生命周期；它不回到插件目录。Remote Host 已退出 Mod，归宿主原生连接能力。
 
 ---
 
@@ -778,8 +740,7 @@ export const ModSettingsDomains = [
 
 **要解决的问题**：分档前所有权限位共用一条判定路径——默认 deny → 弹原生模态 → 用户点同意 → 记住。
 对 `fs:read` 这是对的；对 `process:exec` 就等于把「要不要让一个社区 mod 在你机器上起进程」这种
-供应链问题原样丢给用户，靠一句对话框文案兜底。§12 已判过分界（**会不会执行代码**），本节把那条
-判决落到权限位粒度。
+供应链问题原样丢给用户，靠一句对话框文案兜底。插件 / Mod 的产品分类不能替代安全裁决；本节独立按权限位与宿主信任级执法。
 
 ### 15.1 分档表
 

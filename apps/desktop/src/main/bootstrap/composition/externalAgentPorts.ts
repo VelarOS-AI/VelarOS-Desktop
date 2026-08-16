@@ -1,12 +1,11 @@
 import { isPresent, toNullable } from '@velaros-ai/core'
 import { app } from 'electron'
 
-import type { CloudAccountService } from '../../account/CloudAccountService'
 import type {
   BridgeHostIdentityPort,
   ProviderWorkspacePort,
 } from '../../external-agent/ExternalAgentHostPorts'
-import { webAgentBridgeArtifactStore } from '../../storage/resources/WebAgentBridgeArtifactStore'
+import { webAgentBridgeModArtifactStore } from '../../storage/resources/WebAgentBridgeModArtifactStore'
 import { InstalledDesktopUpdateChannel } from '../../updates/InstalledUpdateChannel'
 import { resolveApplicationEdition } from '../ApplicationIdentity'
 import type { WorkspaceRuntime } from '../RuntimeTypes'
@@ -52,21 +51,17 @@ export function createProviderWorkspacePort(
 /**
  * 身份/可用性端口的 Desktop 实现。
  *
- * 「能不能用」的三个来源在这里合流：账号 entitlement（`getWebAgentBridgeAccess`）、插件是否
- * 装了（artifact store）、以及云端授权动作。桥那边只看到一个 `isAvailable()`。
+ * 网页桥对所有用户开放。唯一可用性来源是随包 Mod 已激活且其扩展产物完整；没有 Cloud
+ * 云账号开放范围、在线复核或插件设置开关。
  */
 export function createBridgeHostIdentityPort(deps: {
-  cloudAccountService: CloudAccountService
-  getWebAgentBridgeAccess: () => boolean
+  isModActive: () => boolean
 }): BridgeHostIdentityPort {
   return {
     isAvailable: () =>
-      deps.getWebAgentBridgeAccess() && isPresent(webAgentBridgeArtifactStore.resolve()),
-    authorizeAccess: async () => {
-      await deps.cloudAccountService.authorizeWebAgentBridge()
-    },
+      deps.isModActive() && isPresent(webAgentBridgeModArtifactStore.resolve()),
     resolveExtensionRoot: () =>
-      toNullable(webAgentBridgeArtifactStore.resolve()?.extensionRoot),
+      toNullable(webAgentBridgeModArtifactStore.resolve()?.extensionRoot),
     appVersion: app.getVersion(),
     appEdition: resolveApplicationEdition(app.isPackaged, InstalledDesktopUpdateChannel),
   }

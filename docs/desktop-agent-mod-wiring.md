@@ -380,13 +380,9 @@ managed 安装的盘上结构从 latest-only 的 `mods/<id>/` 改为 `mods/<id>/
 （v2）的 `installed[id].activeVersion` 寻址，`previousVersion` 保留一档回滚窗口。注册表 v2
 （`{ disabled, external, installed }`）对 v1（`{ disabled, external }`）**宽容读回落空 installed**，不需要迁移器改盘。
 
-### 10.4 闭集开放化（AppResourcePluginId）
+### 10.4 外置插件闭集（AppResourcePluginId）
 
-`AppResourcePluginId` 从固定 7 值闭集联合改为**开放 `string`**；随包已知那批收进
-`BundledAppResourcePluginId` 联合，描述符 / 目录 / 文案映射对**已知子集**保持穷举
-（`Record<string,…> satisfies Record<BundledAppResourcePluginId,…>`：变量类型供开放 id 索引，satisfies
-保漏一个即红），故旧 7 id 逐一仍可解析。`isAppResourcePluginId` 从成员判定改为**形态门**（开放），
-`isBundledAppResourcePluginId` 留成员判定。
+`AppResourcePluginId` 是 CodeGraph、MarkItDown、Computer Use 与 Whisper 四个成熟外置开源项目的闭集；描述符、目录、文案与安装器保持穷举。AirJelly 使用独立本地安装身份，网页 Agent 桥使用 `velaros.web-agent-bridge` Mod 身份，二者都不进入远端插件闭集。
 
 ### 10.5 三旧通道的处置（各自去留）
 

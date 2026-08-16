@@ -104,6 +104,16 @@ export const PersistedAdvancedRuntimeConfigSchema = z
   })
   .partial()
 
+/** 远程能力主机的原生宿主配置；设备私钥另存系统安全存储。 */
+const PersistedRemoteHostConfigSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    label: z.string().optional(),
+    url: z.string().optional(),
+    pairingCode: z.string().optional(),
+  })
+  .partial()
+
 /**
  * 上下文治理 v2 配置面（薄透传）。
  *
@@ -361,6 +371,7 @@ export const PersistedSystemConfigSchema = z.looseObject({
   memory: PersistedMemoryConfigSchema.optional(),
   proactiveCompanion: PersistedProactiveCompanionConfigSchema.optional(),
   advancedRuntime: PersistedAdvancedRuntimeConfigSchema.optional(),
+  remoteHost: PersistedRemoteHostConfigSchema.optional(),
   contextGovernance: PersistedContextGovernanceConfigSchema.optional(),
   // 一个坏条目不打碎整份配置：数组整体解析失败时回落到未提供（由 Normalizer 落空）。
   mcpServers: z.array(PersistedMcpServerConfigSchema).optional().catch(undefined),

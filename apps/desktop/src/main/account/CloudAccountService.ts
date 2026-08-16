@@ -5,8 +5,22 @@ import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type { ModelPricingCatalog } from '@velaros-ai/model/contracts'
 
-import type { CloudAccountBenefitsSnapshot } from '@velaros/ipc'
-import { type CloudAccountPageTarget, type CloudAccountRuntimeResponse, type CloudAccountSnapshot, type CloudFeedbackSubmission, type CloudGoogleDesktopSession, type CloudGoogleDesktopStart, type CloudManagedModelConfig, type CloudManagedModelTier, type CloudModelBillingQuery, type CloudModelBillingSummary, type CloudOfficialPluginUnlock, type CloudPasswordSession, type CloudRedeemCodeResult, type CloudSoftwareFeatureAccessSnapshot, type CloudSupportChatRequest, type CloudSupportChatResponse, type CloudWebsitePageTarget, type RealtimeAudioClientSecret, type RealtimeAudioClientSecretRequest, type RealtimeAudioWebRtcCallRequest, type RealtimeAudioWebRtcCallResponse } from '@velaros/ipc'
+import {
+  type CloudAccountPageTarget,
+  type CloudAccountRuntimeResponse,
+  type CloudAccountSnapshot,
+  type CloudFeedbackSubmission,
+  type CloudGoogleDesktopSession,
+  type CloudGoogleDesktopStart,
+  type CloudLocalPluginUnlock,
+  type CloudPasswordSession,
+  type CloudSoftwareFeatureAccessSnapshot,
+  type CloudWebsitePageTarget,
+  type RealtimeAudioClientSecret,
+  type RealtimeAudioClientSecretRequest,
+  type RealtimeAudioWebRtcCallRequest,
+  type RealtimeAudioWebRtcCallResponse,
+} from '@velaros/ipc'
 
 import type { HttpClient, JsonRequestOptions } from '../storage/core/HttpClient'
 import type {
@@ -25,7 +39,7 @@ import { cloudSessionAccess } from './CloudSessionAccess'
 
 const RefreshBeforeExpiryMs = 60_000
 const GoogleSignInWaitMaxMs = 3 * 60_000
-const ModelPricingClientCacheMs = 15 * 60_000
+const PublicModelCostCatalogCacheMs = 15 * 60_000
 const DesktopDeviceIdHeader = 'X-VelarOS-Device-Id'
 
 function isTrustedReleaseRedirect(value: string): boolean {
@@ -54,7 +68,7 @@ const DevicePlatformLabels: Readonly<Record<string, string>> = {
   linux: 'Linux',
 }
 
-/** 登录时上报的设备元数据，用于官网设备管理页与设备上限提示。 */
+/** 登录时上报的设备元数据，用于官网设备管理与会话安全。 */
 function describeThisDevice(): { deviceName?: string; devicePlatform: string } {
   const platform = DevicePlatformLabels[process.platform] ?? process.platform
   try {
@@ -114,7 +128,6 @@ type CloudAccountSessionInvalidatedListener = (event: CloudAccountSessionInvalid
 
 const WebsitePagePaths: Readonly<Record<CloudWebsitePageTarget, string>> = {
   register: '/register',
-  pricing: '/pricing',
 }
 
 export class CloudAccountService {
@@ -136,8 +149,7 @@ export class CloudAccountService {
   #sessionRefresh: Nullable<Promise<CloudPasswordSession>> = null
   #storedSessionLoadAllowed = true
   #googleSignIn: Nullable<Promise<CloudAccountSnapshot>> = null
-  #accountLinks: Nullable<CloudAccountSnapshot['links']> = null
-  #modelPricingCache: Nullable<{
+  #publicModelCostCatalogCache: Nullable<{
     catalog: ModelPricingCatalog
     expiresAt: number
   }> = null
@@ -212,7 +224,6 @@ export class CloudAccountService {
     await this.#sessionAccess.waitForTransition()
     this.#onFeatureAccess(null)
     this.#onAccountSnapshot(null)
-    this.#accountLinks = null
     await this.#mutateStoredSession(() => this.#tokens.clear())
     if (session && deviceId) await this.#releaseOfflineSeat(session, deviceId)
   }
@@ -288,7 +299,6 @@ export class CloudAccountService {
         snapshot = resolveOfflineAccountSnapshot(cache, deviceId)
       } catch (offlineError) {
         this.#suspendCloudAccess()
-        this.#accountLinks = null
         throw offlineError
       }
       this.#applySnapshot(snapshot)
@@ -296,72 +306,45 @@ export class CloudAccountService {
     }
   }
 
-  public async getBenefits(): Promise<CloudAccountBenefitsSnapshot> {
-    return this.#authorizedJson<CloudAccountBenefitsSnapshot>('/v1/account/benefits')
-  }
-
-  public async getModelPricing(): Promise<ModelPricingCatalog> {
+  /** 公开模型价格只用于本地估算用户所选服务商的成本，不代表 Velar 计费能力。 */
+  public async getPublicModelCostCatalog(): Promise<ModelPricingCatalog> {
     this.#requireConfigured()
-    if (this.#modelPricingCache && this.#modelPricingCache.expiresAt > Date.now())
-      return this.#modelPricingCache.catalog
+    if (
+      this.#publicModelCostCatalogCache &&
+      this.#publicModelCostCatalogCache.expiresAt > Date.now()
+    )
+      return this.#publicModelCostCatalogCache.catalog
 
     try {
       const { value: catalog } = await this.#requestJsonAcrossEndpoints<ModelPricingCatalog>(
         '/v1/model-pricing',
-        { method: 'GET', errorContext: 'VelarOS 模型价格目录' }
+        { method: 'GET', errorContext: '公开模型成本目录' }
       )
       const serverExpiry = Date.parse(catalog.expiresAt)
-      this.#modelPricingCache = {
+      this.#publicModelCostCatalogCache = {
         catalog,
         expiresAt: Math.min(
           Number.isFinite(serverExpiry) ? serverExpiry : Number.POSITIVE_INFINITY,
-          Date.now() + ModelPricingClientCacheMs
+          Date.now() + PublicModelCostCatalogCacheMs
         ),
       }
       return catalog
     } catch (error) {
-      if (this.#modelPricingCache) return this.#modelPricingCache.catalog
+      if (this.#publicModelCostCatalogCache) return this.#publicModelCostCatalogCache.catalog
       throw error
     }
-  }
-
-  public async getModelBilling(
-    query: CloudModelBillingQuery = {}
-  ): Promise<CloudModelBillingSummary> {
-    const search = new URLSearchParams()
-    if (query.provider) search.set('provider', query.provider)
-    if (query.cursor) search.set('cursor', query.cursor)
-    if (query.limit) search.set('limit', String(query.limit))
-    const suffix = search.size > 0 ? `?${search.toString()}` : ''
-    return this.#authorizedJson<CloudModelBillingSummary>(`/v1/model/billing${suffix}`)
-  }
-
-  public async updateManagedModelTier(
-    tier: CloudManagedModelTier
-  ): Promise<CloudManagedModelConfig> {
-    return this.#authorizedJson<CloudManagedModelConfig>('/v1/model/config', {
-      method: 'PATCH',
-      body: { tier },
-    })
-  }
-
-  public async redeemCode(code: string): Promise<CloudRedeemCodeResult> {
-    return this.#authorizedJson<CloudRedeemCodeResult>('/v1/account/redeem', {
-      method: 'POST',
-      body: { code },
-    })
   }
 
   public async submitFeedback(input: CloudFeedbackSubmission): Promise<{ id: string }> {
     const lease = await this.#requireSession()
     const form = new FormData()
     form.set('message', input.message)
-    if (input.appVersion) form.set('appVersion', input.appVersion)
-    if (input.platform) form.set('platform', input.platform)
+    form.set('appVersion', input.appVersion)
+    form.set('platform', input.platform)
     for (const image of input.images) {
       form.append('images', new Blob([image.bytes], { type: image.mediaType }), image.name)
     }
-    const response = await fetch(`${this.#endpoints.currentBaseUrl()}/v1/feedback`, {
+    const response = await this.#fetch(`${this.#endpoints.currentBaseUrl()}/v1/feedback`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${lease.session.accessToken}` },
       body: form,
@@ -373,13 +356,6 @@ export class CloudAccountService {
       throw new AppError('NETWORK', `反馈提交失败：${response.status}`)
     }
     return (await response.json()) as { id: string }
-  }
-
-  public async askSupport(input: CloudSupportChatRequest): Promise<CloudSupportChatResponse> {
-    return this.#authorizedJson<CloudSupportChatResponse>('/v1/support/chat', {
-      method: 'POST',
-      body: input,
-    })
   }
 
   /** 只按 renderer IPC 传入的封闭枚举打开官网公共页面。 */
@@ -394,18 +370,11 @@ export class CloudAccountService {
    * renderer 不传 URL；main 使用前按当前官网配置精确校验 origin。
    */
   public async openAccountPage(target: CloudAccountPageTarget): Promise<void> {
-    if (target === 'manageDevices') {
-      const websiteOrigin = this.#endpoints.currentWebsiteOrigin(this.#websiteOrigin)
-      const url = this.#requireTrustedWebsiteUrl(
-        new URL('/account/devices', `${websiteOrigin}/`).toString()
-      )
-      await this.#openExternal(url.toString())
-      return
-    }
-    if (!this.#accountLinks) await this.getSnapshot()
-    const value = this.#accountLinks?.[target]
-    if (!value) throw new AppError('INVARIANT', 'VelarOS 账户链接暂不可用。')
-    const url = this.#requireTrustedWebsiteUrl(value)
+    if (target !== 'manageDevices') throw new AppError('VALIDATION', '未知账户页面。')
+    const websiteOrigin = this.#endpoints.currentWebsiteOrigin(this.#websiteOrigin)
+    const url = this.#requireTrustedWebsiteUrl(
+      new URL('/account/devices', `${websiteOrigin}/`).toString()
+    )
     await this.#openExternal(url.toString())
   }
 
@@ -581,27 +550,16 @@ export class CloudAccountService {
     return response
   }
 
-  public async unlockOfficialPlugin(
+  public async unlockLocalAirJellyPlugin(
     pluginId: 'airjelly-injector',
     keyId: string
-  ): Promise<CloudOfficialPluginUnlock> {
+  ): Promise<CloudLocalPluginUnlock> {
     if (pluginId !== 'airjelly-injector') {
-      throw new AppError('VALIDATION', '未知官方插件。')
+      throw new AppError('VALIDATION', '未知本地插件。')
     }
-    return this.#authorizedJson<CloudOfficialPluginUnlock>('/v1/plugins/airjelly-injector/unlock', {
+    return this.#authorizedJson<CloudLocalPluginUnlock>('/v1/plugins/airjelly-injector/unlock', {
       method: 'POST',
       body: { keyId },
-    })
-  }
-
-  /** 网页 Agent 桥每次配对/回合前在线复核，避免已安装资源绕过账号授权。 */
-  public async authorizeWebAgentBridge(): Promise<{
-    authorized: true
-    expiresAt?: string
-  }> {
-    return this.#authorizedJson('/v1/plugins/web-agent-bridge/access', {
-      method: 'POST',
-      body: {},
     })
   }
 
@@ -841,7 +799,6 @@ export class CloudAccountService {
   }
 
   #applySnapshot(snapshot: CloudAccountSnapshot): void {
-    this.#accountLinks = snapshot.links
     this.#sessionAccess.setAuthenticated(true)
     this.#onFeatureAccess(snapshot.features)
     this.#onAccountSnapshot(snapshot)
@@ -982,7 +939,6 @@ export class CloudAccountService {
     this.#sessionAccess.setAuthenticated(false)
     this.#onFeatureAccess(null)
     this.#onAccountSnapshot(null)
-    this.#accountLinks = null
   }
 
   #publishSessionInvalidationFromError(error: AppError): void {

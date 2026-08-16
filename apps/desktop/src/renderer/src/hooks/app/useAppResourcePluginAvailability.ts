@@ -64,8 +64,3 @@ export function useAppResourcePluginAvailabilitySnapshot(): AppResourcePluginAva
     [catalog]
   )
 }
-
-/** 未经 catalog 明确确认的资源统一按不存在处理。 */
-export function useAvailableAppResourcePluginIds(): ReadonlySet<AppResourcePluginId> {
-  return useAppResourcePluginAvailabilitySnapshot().availableIds
-}

@@ -153,7 +153,7 @@ function createBridge(isAvailable) {
 }
 
 await (async () => {
-  // 不可用时开机不绑端口：没装插件 / 账号没开通的用户不该凭空多一个本机监听。
+  // 随包 Mod 产物缺失或未激活时不绑端口：损坏的安装不能凭空多一个本机监听。
   const idle = createBridge(() => false)
   await idle.initialize()
   const idleStatus = await idle.getStatus('probe')
@@ -161,9 +161,9 @@ await (async () => {
   assert.equal(idleStatus.phase, 'disabled')
   await idle.dispose()
   assertions += 1
-  console.log('  ok - ⑦ 不可用时开机不绑端口（装了才有，不是装了才用）')
+  console.log('  ok - ⑦ 随包 Mod 不完整时开机不绑端口')
 
-  // 可用性会翻转（装上插件 / 账号开通）：空初始化不许被缓存成永久关闭。
+  // 可用性会翻转（Mod 产物恢复 / 激活完成）：空初始化不许被缓存成永久关闭。
   let available = false
   const flipping = createBridge(() => available)
   await flipping.initialize()

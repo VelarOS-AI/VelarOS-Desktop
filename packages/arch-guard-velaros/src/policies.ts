@@ -123,9 +123,14 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'constants/team.ts',
   'constants/toolRendering.ts',
   'constants/workspaceAgentSignals.ts',
+  // 正式版可选官方 Mod 闭集同时约束主进程装配与渲染层展示，属于 Desktop 发布策略。
+  'mods/DesktopModReleaseProfile.ts',
   'constants/windows.ts',
   'extensions.ts',
   'model/DesktopModelCatalog.ts',
+  // 桌宠 Mod 的跨进程身份与扁平设置 ABI：main 负责运行时/迁移，renderer 负责设置投影；
+  // 两端必须共享同一组 key 与默认解析规则，且这是 Desktop 产品私有协议，core 无对应物。
+  'pet/PetMod.ts',
   'types/globals.d.ts',
   'types/velaros-globals.d.ts',
 ] as const)

@@ -80,6 +80,7 @@ class MainServices {
   /** 应用 ready 后的预热入口：注册内置工具并恢复知识/记忆索引。 */
   public async warmup(): Promise<void> {
     this.services.toolService.warmup()
+    this.services.remoteHostRuntime.start()
     // app 自述事实：先写静态部分（版本/平台/存储根），供 prompt 段注入。
     configureAppRuntimeFacts({
       appVersion: app.getVersion(),
@@ -92,9 +93,11 @@ class MainServices {
     await this.services.modPermissionGrantStore.load()
     // 进程内 Kernel：能力模块 activate + ready（失败只降级，不 brick 启动）。
     await this.services.kernelRuntime.start()
+    await this.services.migratePetModActivation()
     // 两级注册机第二级：本地 pack 清单 → Agent 领域 Loader。
     // 清单读不动或零 pack 时只装随包内置轴 mod，装配链照常起，绝不 brick 启动。
     await this.assembleAgentMods()
+    await this.services.syncPetModRuntime()
     // 必须在创建主窗口前完成钥匙串授权；用户拒绝时立即退出，下次启动重新申请。
     await this.services.cloudAccountService.ensureSecureStorageAccess()
     // Hook localhost 入口常驻以返回清晰登录提示；调度和操作能力仍只在认证后恢复。
@@ -152,6 +155,7 @@ class MainServices {
   /** 应用退出时 flush 挂起写入、再释放所有长期资源。 */
   public async disposeAsync(): Promise<void> {
     this.cloudSessionHeartbeatTimers.dispose()
+    this.services.remoteHostRuntime.dispose()
     this.services.petProactiveCompanionService.dispose()
     await this.services.desktopUpdateService.dispose()
     await this.cloudAuthenticatedRuntime.disposeAsync()
@@ -167,6 +171,7 @@ class MainServices {
 
   /** 应用退出时释放所有长期资源。 */
   public dispose(): void {
+    this.services.remoteHostRuntime.dispose()
     this.cloudUpdateUnsubscribe?.()
     this.cloudUpdateUnsubscribe = null
     this.cloudSessionHeartbeatTimers.dispose()

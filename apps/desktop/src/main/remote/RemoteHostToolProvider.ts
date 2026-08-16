@@ -9,7 +9,7 @@
 import type { ToolCategoryId } from '@velaros-ai/agent/protocol'
 
 import type { ToolProvider, ToolRegistration } from '../tools/Provider'
-import { isKnownToolCategoryId } from '../tools/ToolCollections'
+import { isKnownToolCategoryId, setRemoteHostToolCatalog } from '../tools/ToolCollections'
 import type { VelaTool } from '../tools/ToolTypes'
 
 interface RemoteHostToolEntry {
@@ -31,6 +31,7 @@ export class RemoteHostToolProvider implements ToolProvider {
     // 类别写错一个字母就该整条落空，而不是静默变成没人认识的类别、于是所有按类别把门的
     // 判定（空间隔离 / 会话授权 / 设置页分组）对它全部失灵。
     this.entries = entries.filter((entry) => isKnownToolCategoryId(entry.categoryId))
+    setRemoteHostToolCatalog(this.entries.map((entry) => entry.name))
   }
 
   public get size(): number {

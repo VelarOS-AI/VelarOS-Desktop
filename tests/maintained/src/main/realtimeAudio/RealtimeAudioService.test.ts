@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict'
 import { SystemDirectRealtimeAudioProviderId, SystemRealtimeAudioConfig } from '@velaros/ipc'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, test } from 'node:test'
 
 import type { RealtimeAudioClientSecret } from '@velaros/ipc'
 
+import {
+  DefaultPetRealtimeAudioConfig,
+  PetModId,
+  serializePetRealtimeAudioConfig,
+} from '../../../../../apps/desktop/src/shared/pet/PetMod'
 import {
   ConfigNormalizer,
   type ConfigStoreShape,
@@ -60,6 +65,7 @@ function createFixture(
     provider?: SystemRealtimeAudioConfig['provider']
     fetch?: typeof fetch
     velarClient?: VelarRealtimeAudioClient
+    available?: boolean
   } = {}
 ): {
   service: RealtimeAudioService
@@ -68,22 +74,27 @@ function createFixture(
 } {
   const modelProviders = createTestModelProviderCollection()
   const defaults = new ConfigNormalizer(modelProviders).defaultStore
+  const realtimeAudio = {
+    ...DefaultPetRealtimeAudioConfig,
+    enabled: options.enabled ?? true,
+    provider: options.provider ?? DefaultPetRealtimeAudioConfig.provider,
+  }
   const configStore = new MemoryConfigStore({
     ...defaults,
-    system: {
-      ...defaults.system,
-      realtimeAudio: {
-        ...defaults.system.realtimeAudio,
-        enabled: options.enabled ?? true,
-        provider: options.provider ?? defaults.system.realtimeAudio.provider,
-      },
+    mods: {
+      ...defaults.mods,
+      [PetModId]: serializePetRealtimeAudioConfig(realtimeAudio),
     },
   })
   const credentialStore = new MemoryCredentialStore()
   const service = new RealtimeAudioService(
     new ConfigService(configStore, modelProviders),
     credentialStore as unknown as RealtimeAudioCredentialStore,
-    { fetch: options.fetch, velarClient: options.velarClient }
+    {
+      fetch: options.fetch,
+      velarClient: options.velarClient,
+      isAvailable: () => options.available ?? true,
+    }
   )
   return { service, credentialStore, configStore }
 }
@@ -143,6 +154,7 @@ void describe('RealtimeAudioService', () => {
     assert.equal(credentialStore.apiKeys.google, 'google-project-secret')
     assert.equal(credentialStore.apiKeys.openai, undefined)
     assert.deepEqual(configStore.value.chat, originalChat)
+    assert.equal(configStore.value.mods[PetModId]?.['realtime.google.voice'], 'Kore')
     assert.equal(
       snapshot.providers.google.baseURL,
       'https://generativelanguage.googleapis.com/v1alpha'
@@ -281,6 +293,13 @@ void describe('RealtimeAudioService', () => {
 
     await assert.rejects(service.createClientSecret(), /启用哈基米实时语音/u)
   })
+
+  void test('rejects settings and credentials while the desktop pet mod is inactive', async () => {
+    const { service } = createFixture({ available: false })
+
+    await assert.rejects(service.getSettings(), /桌面宠物 Mod 未启用/u)
+    await assert.rejects(service.createClientSecret(), /桌面宠物 Mod 未启用/u)
+  })
 })
 
 void describe('RealtimeAudioCredentialStore', () => {
@@ -314,5 +333,38 @@ void describe('RealtimeAudioCredentialStore', () => {
     const restored = new RealtimeAudioCredentialStore({ statePath, secureStorage })
     assert.equal(await restored.loadAPIKey('openai'), '')
     assert.equal(await restored.loadAPIKey('google'), 'google-project-secret')
+  })
+
+  void test('does not resurrect a cleared key from the preserved legacy migration source', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'velaros-realtime-migration-test-'))
+    tempPaths.push(directory)
+    const statePath = join(directory, 'mod-data', 'credential.bin')
+    const legacyStatePath = join(directory, 'credential.bin')
+    const secureStorage = createSecureStorage()
+    await writeFile(
+      legacyStatePath,
+      secureStorage.encryptString(
+        JSON.stringify({ schemaVersion: 2, apiKeys: { openai: 'sk-legacy-secret' } })
+      )
+    )
+
+    const migrated = new RealtimeAudioCredentialStore({
+      statePath,
+      legacyStatePath,
+      secureStorage,
+    })
+    assert.equal(await migrated.loadAPIKey('openai'), 'sk-legacy-secret')
+    await migrated.saveAPIKey('openai', '')
+
+    const restored = new RealtimeAudioCredentialStore({
+      statePath,
+      legacyStatePath,
+      secureStorage,
+    })
+    assert.equal(await restored.loadAPIKey('openai'), '')
+    const legacyState = JSON.parse(
+      secureStorage.decryptString(await readFile(legacyStatePath))
+    ) as { apiKeys: { openai?: string } }
+    assert.equal(legacyState.apiKeys.openai, 'sk-legacy-secret')
   })
 })

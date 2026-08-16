@@ -105,8 +105,6 @@ test('checks remote plugin versions independently and skips only unchanged ids',
     'markitdown',
     'cloakbrowser',
     'computeruse',
-    'airjelly-injector',
-    'web-agent-bridge',
   ])
 })
 

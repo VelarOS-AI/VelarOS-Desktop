@@ -58,30 +58,4 @@ void describe('HttpClient Cloud error envelopes', () => {
       globalThis.fetch = originalFetch
     }
   })
-
-  void test('preserves a Desktop device-capacity conflict for the sign-in dialog', async () => {
-    const originalFetch = globalThis.fetch
-    globalThis.fetch = async () =>
-      new Response(
-        JSON.stringify({
-          error: {
-            code: 'DESKTOP_OFFLINE_SEAT_OCCUPIED',
-            message: '当前账号的登录设备已达上限。',
-            details: { maxDevices: 1, occupiedDevices: [] },
-          },
-        }),
-        { status: 409, statusText: 'Conflict' }
-      )
-    try {
-      await assert.rejects(
-        httpClient.postJson('https://cloud.example.com/v1/auth/password/session'),
-        (error: unknown) =>
-          error instanceof AppError &&
-          error.code === 'DESKTOP_OFFLINE_SEAT_OCCUPIED' &&
-          error.context.maxDevices === 1
-      )
-    } finally {
-      globalThis.fetch = originalFetch
-    }
-  })
 })

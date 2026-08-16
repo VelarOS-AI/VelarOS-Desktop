@@ -82,3 +82,15 @@ void describe('web 检索的空间档', () => {
     assert.equal(getDefaultToolCategoriesForSpace(WorkspaceSpaceKind.Project).includes('web'), false)
   })
 })
+
+void describe('Remote Host 的全 Agent 共享档', () => {
+  void test('所有产品空间都允许调用，但没有一个空间把远程工具默认常驻', () => {
+    for (const state of [inProject, inSystem, inBrowser, inGame]) {
+      assert.equal(canUseToolCategoryInSpace('remote-host', state).allowed, true)
+      assert.equal(
+        getDefaultToolCategoriesForSpace(state.activeSpace).includes('remote-host'),
+        false
+      )
+    }
+  })
+})

@@ -26,8 +26,8 @@ export interface VelarOSDeploymentConfiguration {
   readonly websiteOrigin: string
   /** VelarOS Cloud API 基地址；与官网同源时包含 `/api` 前缀。 */
   readonly cloudBaseUrl: string
-  /** 当前发行版本对外展示的支持邮箱。 */
-  readonly supportEmail: string
+  /** 当前发行版本接收产品反馈的邮箱。 */
+  readonly feedbackEmail: string
   /** 签名路由清单中的账户事实源；静态环境覆盖时为空。 */
   readonly dataSourceId?: string
   readonly routingMarket?: Exclude<CloudMarketValue, 'auto'>
@@ -48,7 +48,7 @@ export function validateMainProcessEnv(): void {
     VELAROS_OLLAMA_CONTEXT_WINDOW: str({ default: '' }),
     VELAROS_WEBSITE_URL: str({ default: DefaultVelarWebsiteUrl }),
     VELAROS_CLOUD_URL: str({ default: '' }),
-    VELAROS_SUPPORT_EMAIL: str({ default: '' }),
+    VELAROS_FEEDBACK_EMAIL: str({ default: '' }),
     VELAROS_MARKET: str({ choices: CloudMarketChoices, default: 'auto' }),
     // 兼容旧开发环境；新配置统一使用 VELAROS_MARKET。
     VELAROS_CLOUD_MARKET: str({ choices: CloudMarketChoices, default: 'auto' }),
@@ -102,17 +102,17 @@ function normalizeCloudBaseUrl(value: string): string {
   return url.toString().replace(/\/$/u, '')
 }
 
-function normalizeSupportEmail(value: string): string {
+function normalizeFeedbackEmail(value: string): string {
   const email = value.trim().toLowerCase()
   if (email.length > 320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email)) {
-    throw new AppError('VALIDATION', 'VELAROS_SUPPORT_EMAIL 必须是有效邮箱地址。')
+    throw new AppError('VALIDATION', 'VELAROS_FEEDBACK_EMAIL 必须是有效邮箱地址。')
   }
   return email
 }
 
-function deriveSupportEmail(websiteOrigin: string): string {
+function deriveFeedbackEmail(websiteOrigin: string): string {
   const hostname = new URL(websiteOrigin).hostname.replace(/^(?:global|www)\./u, '')
-  return `support@${hostname}`
+  return `feedback@${hostname}`
 }
 
 /**
@@ -126,10 +126,10 @@ export function readVelarOSDeploymentConfiguration(): VelarOSDeploymentConfigura
   const cloudBaseUrl = normalizeCloudBaseUrl(
     readStringEnv(process.env.VELAROS_CLOUD_URL).trim() || DefaultVelarCloudUrl
   )
-  const supportEmail = normalizeSupportEmail(
-    readStringEnv(process.env.VELAROS_SUPPORT_EMAIL).trim() || deriveSupportEmail(websiteOrigin)
+  const feedbackEmail = normalizeFeedbackEmail(
+    readStringEnv(process.env.VELAROS_FEEDBACK_EMAIL).trim() || deriveFeedbackEmail(websiteOrigin)
   )
-  return { websiteOrigin, cloudBaseUrl, supportEmail }
+  return { websiteOrigin, cloudBaseUrl, feedbackEmail }
 }
 
 /**
@@ -165,8 +165,8 @@ export const env = {
   get VELAROS_CLOUD_URL(): string {
     return readVelarOSDeploymentConfiguration().cloudBaseUrl
   },
-  get VELAROS_SUPPORT_EMAIL(): string {
-    return readVelarOSDeploymentConfiguration().supportEmail
+  get VELAROS_FEEDBACK_EMAIL(): string {
+    return readVelarOSDeploymentConfiguration().feedbackEmail
   },
   get VELAROS_MARKET(): CloudMarketValue {
     const raw = process.env.VELAROS_MARKET ?? process.env.VELAROS_CLOUD_MARKET
@@ -212,21 +212,14 @@ function parsePositiveAgentRuntimeInteger(
     throw new AppError('VALIDATION', `${name} 必须是正整数。`)
   }
   const parsed = Number(value)
-  if (
-    !Number.isSafeInteger(parsed) ||
-    parsed <= 0 ||
-    (maximum !== undefined && parsed > maximum)
-  ) {
+  if (!Number.isSafeInteger(parsed) || parsed <= 0 || (maximum !== undefined && parsed > maximum)) {
     const upperBound = maximum === undefined ? '' : `且不大于 ${maximum}`
     throw new AppError('VALIDATION', `${name} 必须是正整数${upperBound}。`)
   }
   return parsed
 }
 
-function parseAgentRuntimeMaxTurns(
-  name: string,
-  rawValue: string
-): number | null | undefined {
+function parseAgentRuntimeMaxTurns(name: string, rawValue: string): number | null | undefined {
   const value = rawValue.trim().toLowerCase()
   if (!value) return undefined
   if (value === '0' || value === 'unlimited' || value === 'none') return null
@@ -273,9 +266,7 @@ export function readAgentExecutionLimitOverrides(): AgentExecutionLimitOverrides
     ...(standardExecutionWallClockTimeoutMs === undefined
       ? {}
       : { standardExecutionWallClockTimeoutMs }),
-    ...(goalExecutionWallClockTimeoutMs === undefined
-      ? {}
-      : { goalExecutionWallClockTimeoutMs }),
+    ...(goalExecutionWallClockTimeoutMs === undefined ? {} : { goalExecutionWallClockTimeoutMs }),
     ...(primaryMaxTurns === undefined ? {} : { primaryMaxTurns }),
     ...(subAgentSoftDeadlineMs === undefined ? {} : { subAgentSoftDeadlineMs }),
     ...(subAgentMaxTurns === undefined ? {} : { subAgentMaxTurns }),

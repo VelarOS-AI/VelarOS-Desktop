@@ -40,7 +40,6 @@ export function assembleExternalAgent(deps: {
   })
   const externalAgentBridgeService = new ExternalAgentBridgeService({
     isAvailable: () => identityPort.isAvailable(),
-    authorizeAccess: () => identityPort.authorizeAccess(),
     resolveExtensionRoot: () => identityPort.resolveExtensionRoot(),
     credentialStore: new ExternalAgentBridgeCredentialStore(),
     appVersion: identityPort.appVersion,

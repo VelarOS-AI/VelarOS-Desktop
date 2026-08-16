@@ -12,6 +12,7 @@ import { logRuntime } from '@velaros-ai/core/logger'
 import electron from 'electron'
 
 import { StoragePaths } from '@shared/constants/storage'
+import { PetModId } from '@shared/pet/PetMod'
 
 import { env } from '../../EnvSchema'
 
@@ -131,8 +132,13 @@ class StoragePathService extends Singleton {
     return join(this.getRootDir(), 'cloud-installation-identity.bin')
   }
 
-  /** 哈基米 OpenAI Realtime 长期 API Key 的系统加密存储文件。 */
+  /** 桌宠 Mod 的长期实时语音 API Key；密文仍只由主进程解密。 */
   public getRealtimeAudioCredentialPath(): string {
+    return join(this.getModDataDir(PetModId), 'realtime-audio-credential.bin')
+  }
+
+  /** Mod 化之前的实时语音密钥位置；只作为一次性迁移读源。 */
+  public getLegacyRealtimeAudioCredentialPath(): string {
     return join(this.getRootDir(), 'realtime-audio-credential.bin')
   }
 
@@ -146,9 +152,24 @@ class StoragePathService extends Singleton {
     return join(this.getRootDir(), 'remote-hosts', `${hostId}.bin`)
   }
 
-  /** 哈吉米主动陪伴的本机决策/冷却账本。 */
+  /** 桌宠 Mod 的主动陪伴决策/冷却账本。 */
   public getPetProactiveStatePath(): string {
+    return join(this.getModDataDir(PetModId), 'proactive-state.json')
+  }
+
+  /** Mod 化之前的主动陪伴账本位置；只作为一次性迁移读源。 */
+  public getLegacyPetProactiveStatePath(): string {
     return join(this.getRootDir(), 'pet-proactive-state.json')
+  }
+
+  /** 桌宠 Mod 的窗口状态（常驻位、位置、语言、首次介绍）。 */
+  public getPetWindowStatePath(): string {
+    return join(this.getModDataDir(PetModId), 'window-state.json')
+  }
+
+  /** Mod 化之前 WindowManager 直接写在 Electron userData 下的窗口状态。 */
+  public getLegacyPetWindowStatePath(): string {
+    return join(app.getPath('userData'), 'pet-window.json')
   }
 
   /** 逐会话的「自动记忆」覆盖账本（表里没有 = 跟随全局采集开关）。 */
@@ -248,6 +269,13 @@ class StoragePathService extends Singleton {
   /** mod pack 安装根目录（每个 pack 一个子目录，内含 velaros.mod.json）。 */
   public getModPacksDir(): string {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.MODS_DIR))
+  }
+
+  /** 单个 Mod 的用户数据目录；与安装产物分开，停用/升级/卸载默认都不清。 */
+  public getModDataDir(modId: string): string {
+    return this.ensureDir(
+      join(this.getRootDir(), StoragePaths.MOD_DATA_DIR, this.getSafeStorageSegment(modId, 'mod'))
+    )
   }
 
   /** mod 注册表状态文件（启停位 + 外部 pack 目录登记）。 */

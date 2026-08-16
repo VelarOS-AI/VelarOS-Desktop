@@ -1,4 +1,4 @@
-// 用途：把经过版本校验的网页 Agent 扩展制品封装为 Desktop 资源插件运行时。
+// 用途：把经过版本校验的网页 Agent 扩展制品封装为随 Desktop 交付的 Mod 产物。
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, resolve, sep } from 'node:path'
 
@@ -15,11 +15,16 @@ const ExtensionSourceEntries = Object.freeze([
   'providers',
 ])
 
-export class WebAgentBridgeResourcePackager {
-  constructor({ packageRoot, plugin, resourceInput }) {
+export const WebAgentBridgeMod = Object.freeze({
+  id: 'velaros.web-agent-bridge',
+  version: '0.8.1',
+})
+
+export class WebAgentBridgeModPackager {
+  constructor({ packageRoot, mod = WebAgentBridgeMod, resourceInput }) {
     this.packageRoot = packageRoot
     this.extensionRoot = resolve(packageRoot, 'extension')
-    this.plugin = plugin
+    this.mod = mod
     this.resourceInput = resourceInput
   }
 
@@ -31,30 +36,24 @@ export class WebAgentBridgeResourcePackager {
       await readFile(resolve(this.extensionRoot, 'manifest.json'), 'utf8')
     )
     this.assertCompatibleManifest(manifest)
-    await this.writeRuntimeManifest()
+    await this.writeModManifest()
   }
 
   async materializeExtension() {
     if (this.resourceInput.kind === 'source') {
       await Promise.all(
         ExtensionSourceEntries.map((entry) =>
-          cp(
-            resolve(this.resourceInput.path, entry),
-            resolve(this.extensionRoot, entry),
-            { recursive: true }
-          )
+          cp(resolve(this.resourceInput.path, entry), resolve(this.extensionRoot, entry), {
+            recursive: true,
+          })
         )
       )
       return
     }
 
-    const archive = await JSZip.loadAsync(
-      await readFile(this.resourceInput.path)
-    )
+    const archive = await JSZip.loadAsync(await readFile(this.resourceInput.path))
     for (const entry of Object.values(archive.files)) {
-      const targetPath = this.resolveArchiveEntry(
-        entry.unsafeOriginalName ?? entry.name
-      )
+      const targetPath = this.resolveArchiveEntry(entry.unsafeOriginalName ?? entry.name)
       if (entry.dir) {
         await mkdir(targetPath, { recursive: true })
         continue
@@ -67,11 +66,7 @@ export class WebAgentBridgeResourcePackager {
   resolveArchiveEntry(entryName) {
     const normalizedName = entryName.replaceAll('\\', '/')
     const segments = normalizedName.split('/').filter(Boolean)
-    if (
-      normalizedName.startsWith('/') ||
-      segments.includes('..') ||
-      segments.length === 0
-    ) {
+    if (normalizedName.startsWith('/') || segments.includes('..') || segments.length === 0) {
       throw new Error(`Invalid Extension archive entry: ${entryName}`)
     }
 
@@ -83,32 +78,41 @@ export class WebAgentBridgeResourcePackager {
   }
 
   assertCompatibleManifest(manifest) {
-    if (
-      manifest.manifest_version !== 3 ||
-      manifest.version !== this.plugin.version
-    ) {
+    if (manifest.manifest_version !== 3 || manifest.version !== this.mod.version) {
       throw new Error(
-        `Chrome 扩展版本 ${manifest.version ?? 'unknown'} 与插件版本 ${this.plugin.version} 不一致`
+        `Chrome 扩展版本 ${manifest.version ?? 'unknown'} 与 Mod 版本 ${this.mod.version} 不一致`
       )
     }
   }
 
-  async writeRuntimeManifest() {
+  async writeModManifest() {
     await writeFile(
-      resolve(this.packageRoot, 'package.json'),
+      resolve(this.packageRoot, 'velaros.mod.json'),
       `${JSON.stringify(
         {
-          name: '@velaros-internal/web-agent-bridge-runtime',
-          version: this.plugin.version,
-          private: true,
-          velaros: {
-            pluginId: 'web-agent-bridge',
-            audience: 'authorized',
-            extensionManifest: 'extension/manifest.json',
-            protocolVersion: 1,
-            providers: ['chatgpt'],
-            requiredAccountFeature: 'webAgentBridge',
+          module: {
+            id: this.mod.id,
+            version: this.mod.version,
+            apiVersion: 1,
+            provides: [this.mod.id, 'velaros.agent'],
+            requires: [],
+            optionalRequires: [],
+            permissions: [],
+            isolation: 'in-process',
           },
+          agent: {
+            id: this.mod.id,
+            version: this.mod.version,
+            publisher: 'VelarOS',
+            displayName: '网页 Agent 桥',
+            description: '把 ChatGPT 等网页会话连接到本机 VelarOS Kernel。',
+            manifestSchemaVersion: 1,
+            engines: { velaros: '*', agent: '*' },
+            trust: 'bundled-official',
+            requiredAxes: [],
+            contributes: {},
+          },
+          ui: null,
         },
         null,
         2

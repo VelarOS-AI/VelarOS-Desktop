@@ -219,6 +219,11 @@ const ROOT_SCRIPT_METADATA = {
     summary:
       '运行 1.0 发布门禁：全仓类型、当前差异架构和 diff 空白检查（组件目录与 workspace preflight 分别由 UI / Kernel 仓自持）。',
   },
+  'check:release-mods': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.release,
+    summary: '校验正式版官方可选 Mod 发布清单完整且无未知身份。',
+  },
   'check:scripts': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,

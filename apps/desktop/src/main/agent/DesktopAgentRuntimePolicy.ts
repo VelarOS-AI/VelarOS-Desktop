@@ -160,11 +160,21 @@ function createDesktopAgentCapabilityPorts(
         ),
       },
     },
-    ...(['game', 'memory', 'knowledge', 'office', 'computer-control', 'scheduling'] as const).map(
+    ...([
+      'game',
+      'memory',
+      'knowledge',
+      'office',
+      'computer-control',
+      'remote-host',
+      'scheduling',
+    ] as const).map(
       (categoryId) => ({
         descriptor: {
           id: `velaros.${categoryId}`,
-          toolNames: [...ToolCategoryToolNames[categoryId]],
+          get toolNames() {
+            return [...ToolCategoryToolNames[categoryId]]
+          },
           categories: DesktopToolCategories.filter(({ id }) => id === categoryId),
         },
       })
@@ -307,6 +317,7 @@ const UnattendedSurfaceProfile: AgentSurfaceProfile = {
       'web',
       'browser',
       'office',
+      'remote-host',
       'system',
       'project-files',
       'project-changes',

@@ -86,9 +86,9 @@ import type {
   KnowledgeWorkspaceSyncOptions,
   KnowledgeWorkspaceSyncResult,
 } from '@velaros-ai/memory/knowledge/contracts'
-import type { ModelPricingCatalog } from '@velaros-ai/model/contracts'
 import type {
   ListProviderModelsRequest,
+  ModelPricingCatalog,
   ProviderModelCatalog,
   ValidateProviderRuntimeRequest,
 } from '@velaros-ai/model/contracts'
@@ -139,20 +139,11 @@ import type {
 import type {
   AppResourcePluginCatalog,
   AppResourcePluginId,
-  CloudAccountBenefitsSnapshot,
   CloudAccountGoogleSignInRequest,
   CloudAccountPageTarget,
-  CloudAccountRedeemRequest,
   CloudAccountSignInRequest,
   CloudAccountSnapshot,
   CloudFeedbackSubmission,
-  CloudManagedModelConfig,
-  CloudManagedModelTier,
-  CloudModelBillingQuery,
-  CloudModelBillingSummary,
-  CloudRedeemCodeResult,
-  CloudSupportChatRequest,
-  CloudSupportChatResponse,
   CloudWebsitePageTarget,
   DesktopBrowserPageLaunchRequest,
   DesktopBrowserPageNavigationRequest,
@@ -356,6 +347,8 @@ export interface AppOpenSettingsWindowRequest {
 export interface AppOpenPetWindowRequest {
   locale?: string
   greeting?: string
+  /** Mod 首次启用时展示自身介绍；具体文案由宠物窗按当前语言生成。 */
+  modIntroduction?: boolean
   /** 展示问候前先唤醒正在睡觉的宠物。 */
   wakeBeforeGreeting?: boolean
   /** 问候气泡自动收起时间；普通管家回复仍使用自己的默认时长。 */
@@ -528,27 +521,13 @@ export type IpcRequestContracts = {
   >
   [IpcChannel.Account_SignOut]: IpcRequestContract<void, Result<void>>
   [IpcChannel.Account_GetSnapshot]: IpcRequestContract<void, Result<CloudAccountSnapshot>>
-  [IpcChannel.Account_GetBenefits]: IpcRequestContract<void, Result<CloudAccountBenefitsSnapshot>>
-  [IpcChannel.Account_GetModelPricing]: IpcRequestContract<void, Result<ModelPricingCatalog>>
-  [IpcChannel.Account_GetModelBilling]: IpcRequestContract<
-    CloudModelBillingQuery,
-    Result<CloudModelBillingSummary>
-  >
-  [IpcChannel.Account_UpdateManagedModelTier]: IpcRequestContract<
-    CloudManagedModelTier,
-    Result<CloudManagedModelConfig>
-  >
-  [IpcChannel.Account_RedeemCode]: IpcRequestContract<
-    CloudAccountRedeemRequest,
-    Result<CloudRedeemCodeResult>
+  [IpcChannel.Account_GetPublicModelCostCatalog]: IpcRequestContract<
+    void,
+    Result<ModelPricingCatalog>
   >
   [IpcChannel.Account_SubmitFeedback]: IpcRequestContract<
     CloudFeedbackSubmission,
     Result<{ id: string }>
-  >
-  [IpcChannel.Account_AskSupport]: IpcRequestContract<
-    CloudSupportChatRequest,
-    Result<CloudSupportChatResponse>
   >
   [IpcChannel.Account_OpenWebsitePage]: IpcRequestContract<CloudWebsitePageTarget, Result<void>>
   [IpcChannel.Account_OpenAccountPage]: IpcRequestContract<CloudAccountPageTarget, Result<void>>
@@ -947,7 +926,10 @@ export type IpcRequestContracts = {
     Result<WorkspaceProjectRunCommandResult>
   >
 
-  [IpcChannel.Desktop_GetSpaceOverview]: IpcRequestContract<DesktopSessionRequest, Result<DesktopSpaceOverview>>
+  [IpcChannel.Desktop_GetSpaceOverview]: IpcRequestContract<
+    DesktopSessionRequest,
+    Result<DesktopSpaceOverview>
+  >
   [IpcChannel.System_ListMods]: IpcRequestContract<void, Result<SystemModOverview>>
   [IpcChannel.System_SetModEnabled]: IpcRequestContract<
     SystemSetModEnabledRequest,
@@ -1053,10 +1035,7 @@ export type IpcRequestContracts = {
     DesktopSessionRequest,
     Result<DesktopSpaceOverview>
   >
-  [IpcChannel.Development_GetWorkspaceRoot]: IpcRequestContract<
-    void,
-    Result<Nullable<string>>
-  >
+  [IpcChannel.Development_GetWorkspaceRoot]: IpcRequestContract<void, Result<Nullable<string>>>
   [IpcChannel.System_CaptureWindow]: IpcRequestContract<void, Result<SystemWindowScreenshotResult>>
   [IpcChannel.System_RelaunchApp]: IpcRequestContract<
     SystemRelaunchAppRequest | undefined,
@@ -1240,9 +1219,7 @@ export type IpcRequestContracts = {
 
 export type IpcEventContracts = {
   [IpcChannel.App_UpdateStateChanged]: IpcEventContract<DesktopUpdateState>
-  [IpcChannel.App_BrowserPreviewWindowsChanged]: IpcEventContract<
-    AppBrowserPreviewWindowIdentity[]
-  >
+  [IpcChannel.App_BrowserPreviewWindowsChanged]: IpcEventContract<AppBrowserPreviewWindowIdentity[]>
   [IpcChannel.App_BackendLogNotification]: IpcEventContract<BackendLogNotificationEvent>
   [IpcChannel.Account_SessionInvalidated]: IpcEventContract<{
     readonly reason: 'session-replaced' | 'device-revoked'

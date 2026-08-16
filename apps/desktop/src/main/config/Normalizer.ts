@@ -77,6 +77,7 @@ type PersistedProactiveCompanionConfigInput =
   NonNullable<PersistedSystemConfigInput>['proactiveCompanion']
 type PersistedAdvancedRuntimeConfigInput =
   NonNullable<PersistedSystemConfigInput>['advancedRuntime']
+type PersistedRemoteHostConfigInput = NonNullable<PersistedSystemConfigInput>['remoteHost']
 type PersistedProviderRuntimeConfigInput = NonNullable<
   NonNullable<PersistedSystemConfigInput>['providerRuntimeConfigs']
 >[number]
@@ -316,6 +317,7 @@ class ConfigNormalizer {
       memory: this.normalizeMemoryConfig(input?.memory, input?.advancedRuntime?.autoMemoryEnabled),
       proactiveCompanion: this.normalizeProactiveCompanionConfig(input?.proactiveCompanion),
       advancedRuntime: this.normalizeAdvancedRuntimeConfig(input?.advancedRuntime),
+      remoteHost: this.normalizeRemoteHostConfig(input?.remoteHost),
       contextGovernance: this.normalizeContextGovernanceConfig(input?.contextGovernance),
       mcpServers: this.normalizeMcpServerConfigs(input?.mcpServers),
     }
@@ -884,6 +886,19 @@ class ConfigNormalizer {
         requestedSystemNotificationsEnabled && systemNotificationsPermissionStatus === 'granted',
       systemNotificationsPermissionStatus,
       permissionConfirmationMode: this.resolvePermissionConfirmationMode(input),
+    }
+  }
+
+  /** 远程主机只做形状与空白归一；连接、配对和重连语义归 remote-host 领域服务。 */
+  private normalizeRemoteHostConfig(
+    input: PersistedRemoteHostConfigInput
+  ): SystemConfig['remoteHost'] {
+    const defaults = DefaultSystemConfig.remoteHost
+    return {
+      enabled: isBoolean(input?.enabled) ? input.enabled : defaults.enabled,
+      label: input?.label?.trim() || defaults.label,
+      url: input?.url?.trim() ?? defaults.url,
+      pairingCode: input?.pairingCode?.trim() ?? defaults.pairingCode,
     }
   }
 

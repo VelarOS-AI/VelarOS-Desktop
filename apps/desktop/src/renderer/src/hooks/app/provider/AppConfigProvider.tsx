@@ -132,13 +132,13 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
       config: runtimeConfig.memory,
       setConfig: appConfigActions.setMemoryConfig,
     },
-    proactiveCompanion: {
-      config: runtimeConfig.proactiveCompanion,
-      setConfig: appConfigActions.setProactiveCompanionConfig,
-    },
     advancedRuntime: {
       config: runtimeConfig.advancedRuntime,
       setConfig: appConfigActions.setAdvancedRuntimeConfig,
+    },
+    remoteHost: {
+      config: runtimeConfig.remoteHost,
+      setConfig: appConfigActions.setRemoteHostConfig,
     },
   }
 
@@ -149,4 +149,4 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
   )
 }
 
-export { AppConfigProvider, useAppConfig,useRendererPreferences }
+export { AppConfigProvider, useAppConfig, useRendererPreferences }

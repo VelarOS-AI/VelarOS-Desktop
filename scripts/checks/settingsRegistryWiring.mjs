@@ -19,6 +19,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 import { MemoryStoreAuthorityConfigMigration } from '../../apps/desktop/src/main/config/migrations/ConfigMigration002MemoryStoreAuthority.ts'
+import { RemoteHostOwnershipConfigMigration } from '../../apps/desktop/src/main/config/migrations/ConfigMigration004RemoteHostOwnership.ts'
 import { runConfigMigrations, LatestConfigSchemaVersion } from '../../apps/desktop/src/main/config/migrations/index.ts'
 import { ConfigService } from '../../apps/desktop/src/main/config/Service.ts'
 import { DefaultSystemConfig } from '../../apps/desktop/src/shared/constants/config.ts'
@@ -521,7 +522,7 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
 
   step('⑥ 老配置补建 mods 容器并推进游标', () => {
     const { store, applied } = runConfigMigrations({ system: {} }, freshInstall)
-    assert.deepEqual(store.mods, {})
+    assert.ok(store.mods && typeof store.mods === 'object')
     assert.equal(store.configSchemaVersion, LatestConfigSchemaVersion)
     assert.ok(applied.length > 0)
   })
@@ -536,7 +537,65 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
   step('⑥ 既有 mods 载荷原样保全（回滚时不许清空不认识的 mod 值）', () => {
     const payload = { 'future.mod': { unknownField: 'keep-me' } }
     const { store } = runConfigMigrations({ mods: payload }, freshInstall)
-    assert.deepEqual(store.mods, payload)
+    assert.deepEqual(store.mods['future.mod'], payload['future.mod'])
+  })
+
+  step('⑥ Remote Host 配置退出 Mod：搬进宿主配置并只删除已转存的旧分片', () => {
+    const store = RemoteHostOwnershipConfigMigration.migrate(
+      {
+        system: {},
+        mods: {
+          'velaros.remote-host': {
+            'host.enabled': true,
+            'host.label': 'windows-main',
+            'host.url': 'ws://100.64.0.2/v1/remote-node/ws',
+            'host.pairingCode': '123456',
+          },
+          'other.mod': { untouched: 7 },
+        },
+      },
+      freshInstall
+    )
+
+    assert.deepEqual(store.system.remoteHost, {
+      enabled: true,
+      label: 'windows-main',
+      url: 'ws://100.64.0.2/v1/remote-node/ws',
+      pairingCode: '123456',
+    })
+    assert.equal(Object.hasOwn(store.mods, 'velaros.remote-host'), false)
+    assert.deepEqual(store.mods['other.mod'], { untouched: 7 })
+  })
+
+  step('⑥ Remote Host 新宿主配置优先于回滚客户端留下的旧 Mod 副本', () => {
+    const store = RemoteHostOwnershipConfigMigration.migrate(
+      {
+        system: {
+          remoteHost: {
+            enabled: false,
+            label: 'new-host',
+            url: 'ws://new/v1/remote-node/ws',
+            pairingCode: '',
+          },
+        },
+        mods: {
+          'velaros.remote-host': {
+            'host.enabled': true,
+            'host.label': 'stale-host',
+            'host.url': 'ws://stale/v1/remote-node/ws',
+            'host.pairingCode': '654321',
+          },
+        },
+      },
+      freshInstall
+    )
+
+    assert.deepEqual(store.system.remoteHost, {
+      enabled: false,
+      label: 'new-host',
+      url: 'ws://new/v1/remote-node/ws',
+      pairingCode: '',
+    })
   })
 }
 

@@ -1,5 +1,5 @@
-import { isFiniteNumber,Log } from '@velaros-ai/core'
-import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { isFiniteNumber, Log } from '@velaros-ai/core'
+import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type { MemoryDomain, MemoryRecallItem } from '@velaros-ai/memory'
 
 import type { SystemProactiveCompanionConfig } from '@velaros/ipc'
@@ -55,7 +55,8 @@ export class PetProactiveCompanionService {
   private readonly log = Log.tag('pet-proactive-companion')
   private readonly now: () => number
   private readonly timers: TimerScope
-  private readonly unsubscribeTaskFinished: () => void
+  private unsubscribeTaskFinished: Nullable<() => void> = null
+  private observationTimers: TimerLease[] = []
   private state: PetProactiveStateRecord
   private started = false
   private evaluating = false
@@ -64,28 +65,38 @@ export class PetProactiveCompanionService {
     this.now = deps.now ?? (() => Date.now())
     this.timers = deps.timers ?? new TimerScope({ name: 'PetProactiveCompanionService' })
     this.state = deps.stateStore.read()
-    this.unsubscribeTaskFinished = deps.scheduledTasks.subscribeTaskFinished((task, run) => {
-      if (!this.started) return
-      void this.consider([this.candidateFromFinishedTask(task, run)])
-    })
   }
 
   public start(): void {
     if (this.started) return
     this.started = true
-    this.timers.after(InitialObservationDelayMs, () => void this.evaluateNow(), {
-      label: 'pet-proactive.initial-observation',
-      unref: true,
+    this.unsubscribeTaskFinished = this.deps.scheduledTasks.subscribeTaskFinished((task, run) => {
+      if (!this.started) return
+      void this.consider([this.candidateFromFinishedTask(task, run)])
     })
-    this.timers.every(ObservationIntervalMs, () => void this.evaluateNow(), {
-      label: 'pet-proactive.observation',
-      unref: true,
-    })
+    this.observationTimers = [
+      this.timers.after(InitialObservationDelayMs, () => void this.evaluateNow(), {
+        label: 'pet-proactive.initial-observation',
+        unref: true,
+      }),
+      this.timers.every(ObservationIntervalMs, () => void this.evaluateNow(), {
+        label: 'pet-proactive.observation',
+        unref: true,
+      }),
+    ]
+  }
+
+  public stop(): void {
+    if (!this.started) return
+    this.started = false
+    this.unsubscribeTaskFinished?.()
+    this.unsubscribeTaskFinished = null
+    for (const timer of this.observationTimers) timer.cancel()
+    this.observationTimers = []
   }
 
   public dispose(): void {
-    this.started = false
-    this.unsubscribeTaskFinished()
+    this.stop()
     this.timers.dispose()
   }
 
@@ -93,10 +104,7 @@ export class PetProactiveCompanionService {
     if (!this.started || this.evaluating) return
     this.evaluating = true
     try {
-      const candidates = [
-        ...this.observeScheduledTasks(),
-        ...this.observeMemoryOpenLoops(),
-      ]
+      const candidates = [...this.observeScheduledTasks(), ...this.observeMemoryOpenLoops()]
       await this.consider(candidates)
     } catch (error) {
       this.log.warn('主动陪伴观察失败，本轮跳过', error)
@@ -198,6 +206,8 @@ export class PetProactiveCompanionService {
 
       const config = this.deps.getConfig()
       await this.deps.deliver(candidate.message, config.voiceEnabled)
+      // Presenter 可能跨过窗口创建异步边界；停用期间不得把未展示成功的旧候选记成已送达。
+      if (!this.started) return
       const now = this.now()
       const day = this.dayKey(now)
       if (this.state.deliveryDay !== day) {
@@ -213,6 +223,7 @@ export class PetProactiveCompanionService {
   }
 
   private suppressionReason(candidate: PetProactiveCandidate): Nullable<string> {
+    if (!this.started) return 'runtime-stopped'
     const config = this.deps.getConfig()
     if (!config.enabled) return 'disabled'
     if (!this.deps.isPetEnabled()) return 'pet-disabled'

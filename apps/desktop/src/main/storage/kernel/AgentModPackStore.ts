@@ -154,6 +154,8 @@ interface DesktopAgentModInstallEntry {
 }
 
 interface DesktopAgentModRegistryFile {
+  /** 已完成的一次性注册表迁移；与 settings 配置游标分开，因为两者是两份独立文件。 */
+  migrations?: readonly string[]
   /** 默认关闭的随包官方 pack 中，被用户显式启用的 id。 */
   enabled?: readonly string[]
   /** 显式停用的 pack id；缺省即启用。 */
@@ -175,7 +177,7 @@ interface DesktopAgentModPackManifest {
 }
 
 /** 所有随包官方能力共享的宿主无关 Mod 定义形状。 */
-interface DesktopBundledAgentModDefinition {
+export interface DesktopBundledAgentModDefinition {
   readonly id: string
   readonly specifier: string
   readonly defaultEnabled: boolean
@@ -225,9 +227,7 @@ function readManifestIdentity(raw: unknown, packDirectory: string): DesktopAgent
     ...(isString(description) && description.trim().length > 0
       ? { description: description.trim() }
       : {}),
-    ...(isString(publisher) && publisher.trim().length > 0
-      ? { publisher: publisher.trim() }
-      : {}),
+    ...(isString(publisher) && publisher.trim().length > 0 ? { publisher: publisher.trim() } : {}),
     ...(isString(trust) ? { trust } : {}),
     // `ui` 是信封的兄弟节，不在 module 节内——从 raw 顶层取，原样透传。
     ui,
@@ -315,7 +315,13 @@ class DesktopAgentModPackStore {
      * 名单住随包注册侧（Composition），不进 mod manifest：可选性是产品决定，
      * 不是 mod 的自我声明。名单外的随包件 = 基础设施，注册表不展示。
      */
-    private readonly optionalBundledModIds: ReadonlySet<string> = new Set()
+    private readonly optionalBundledModIds: ReadonlySet<string> = new Set(),
+    /**
+     * 当前正式版明确未发布、但身份仍归官方保留的 Mod。
+     *
+     * 生产包不能让用户用同 id 的磁盘 pack 绕过发布清单；DEV 传空集，继续支持全量本地开发。
+     */
+    private readonly unpublishedBundledModIds: ReadonlySet<string> = new Set()
   ) {}
 
   /** 全量清单：managed 安装 ∪ legacy 平铺 ∪ external 登记，逐个现读 manifest 取身份。 */
@@ -400,6 +406,7 @@ class DesktopAgentModPackStore {
   }
 
   public async setEnabled(id: string, enabled: boolean): Promise<boolean> {
+    this.assertPublishedBundledModId(id)
     const registry = await this.readRegistry()
     const explicitlyEnabled = new Set(registry.enabled ?? [])
     const disabled = new Set(registry.disabled ?? [])
@@ -422,6 +429,35 @@ class DesktopAgentModPackStore {
   }
 
   /**
+   * 把旧功能自己的“已开启”位一次性折进随包 Mod 的启用表。
+   *
+   * 只迁 `true`：旧用户明确召唤过桌宠才保持开启；没用过/主动关过的用户继续吃 Mod 默认关闭。
+   * marker 先与启用位同一份原子写落盘，启动中途崩溃也不会反复改判用户后续选择。
+   */
+  public async migrateLegacyBundledActivation(
+    migrationId: string,
+    id: string,
+    legacyEnabled: boolean
+  ): Promise<void> {
+    if (this.unpublishedBundledModIds.has(id)) return
+
+    const registry = await this.readRegistry()
+    const migrations = new Set(registry.migrations ?? [])
+    if (migrations.has(migrationId)) return
+
+    const bundled = this.bundledPacks.find((pack) => pack.id === id)
+    if (!bundled) throw new AppError('NOT_FOUND', `找不到待迁移的随包 Mod：${id}`)
+    const enabled = new Set(registry.enabled ?? [])
+    if (legacyEnabled && bundled.defaultEnabled === false) enabled.add(id)
+    migrations.add(migrationId)
+    await this.writeRegistry({
+      ...registry,
+      migrations: [...migrations],
+      enabled: [...enabled],
+    })
+  }
+
+  /**
    * 原地登记外部（local-dev）pack：校验有可读 manifest 后登记进注册表（不复制、不回滚）。
    *
    * 目录已在安装根下（扫描即可发现）时不重复登记，只回其描述符。
@@ -434,6 +470,7 @@ class DesktopAgentModPackStore {
     }
     const raw = await this.readManifest(packDirectory)
     const identity = readManifestIdentity(raw, packDirectory)
+    this.assertPublishedBundledModId(identity.id)
     const keyId = await this.assertSignatureIfClaimed(packDirectory, identity)
     const trust = this.stampRecordTrust(identity, packDirectory, !!keyId)
     const registry = await this.readRegistry()
@@ -480,6 +517,7 @@ class DesktopAgentModPackStore {
     const raw = await this.readManifest(source)
     const identity = readManifestIdentity(raw, source)
     const id = assertSafeSegment(identity.id, 'mod id')
+    this.assertPublishedBundledModId(id)
     const version = assertSafeSegment(identity.version ?? '0.0.0', 'mod 版本')
     // 签名门：marketplace-signed 未过验签一律拒装（不静默降级为 local-dev）。
     const keyId = await this.assertSignatureIfClaimed(source, identity)
@@ -611,6 +649,13 @@ class DesktopAgentModPackStore {
   ): Promise<DesktopAgentModPackRecord | undefined> {
     try {
       const identity = readManifestIdentity(await this.readManifest(packDirectory), packDirectory)
+      if (this.unpublishedBundledModIds.has(identity.id)) {
+        this.log.warn('mods.unpublished_official_id_ignored', {
+          packDirectory,
+          modId: identity.id,
+        })
+        return undefined
+      }
       // marketplace-signed 复验：安装后被篡改的产物在此隔离（不静默丢弃，记账供设置页读回）。
       let signatureVerified = false
       if (identity.trust === 'marketplace-signed') {
@@ -668,6 +713,12 @@ class DesktopAgentModPackStore {
       })
     }
     return trust
+  }
+
+  private assertPublishedBundledModId(id: string): void {
+    if (!this.unpublishedBundledModIds.has(id)) return
+
+    throw new AppError('NOT_FOUND', `当前 Desktop 发行版未发布官方 Mod「${id}」`)
   }
 
   private async readManifest(packDirectory: string): Promise<unknown> {
@@ -780,6 +831,9 @@ class DesktopAgentModPackStore {
       const record: unknown = JSON.parse(raw)
       if (!isPlainObject(record)) return {}
       return {
+        ...(isArray(record.migrations)
+          ? { migrations: record.migrations.filter((id): id is string => isString(id)) }
+          : {}),
         ...(isArray(record.enabled)
           ? { enabled: record.enabled.filter((id): id is string => isString(id)) }
           : {}),
@@ -820,6 +874,9 @@ class DesktopAgentModPackStore {
   private async writeRegistry(registry: DesktopAgentModRegistryFile): Promise<void> {
     await mkdir(this.packsDirectory, { recursive: true })
     const clean: DesktopAgentModRegistryFile = {
+      ...(registry.migrations && registry.migrations.length > 0
+        ? { migrations: registry.migrations }
+        : {}),
       ...(registry.enabled && registry.enabled.length > 0 ? { enabled: registry.enabled } : {}),
       ...(registry.disabled && registry.disabled.length > 0 ? { disabled: registry.disabled } : {}),
       ...(registry.external && registry.external.length > 0 ? { external: registry.external } : {}),

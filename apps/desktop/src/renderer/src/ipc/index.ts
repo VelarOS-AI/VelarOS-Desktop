@@ -112,14 +112,8 @@ export const rendererIpc = {
         invokeIpc(IpcChannel.Account_SignInGoogle, request ?? {}),
       signOutCloudAccount: () => invokeIpc(IpcChannel.Account_SignOut),
       getCloudAccountSnapshot: () => invokeIpc(IpcChannel.Account_GetSnapshot),
-      getCloudAccountBenefits: () => invokeIpc(IpcChannel.Account_GetBenefits),
-      getCloudModelPricing: () => invokeIpc(IpcChannel.Account_GetModelPricing),
-      getCloudModelBilling: (query?) => invokeIpc(IpcChannel.Account_GetModelBilling, query ?? {}),
-      updateCloudManagedModelTier: (tier) =>
-        invokeIpc(IpcChannel.Account_UpdateManagedModelTier, tier),
-      redeemCloudAccountCode: (code) => invokeIpc(IpcChannel.Account_RedeemCode, { code }),
+      getPublicModelCostCatalog: () => invokeIpc(IpcChannel.Account_GetPublicModelCostCatalog),
       submitCloudAccountFeedback: (input) => invokeIpc(IpcChannel.Account_SubmitFeedback, input),
-      askCloudAccountSupport: (input) => invokeIpc(IpcChannel.Account_AskSupport, input),
       openCloudWebsitePage: (target) => invokeIpc(IpcChannel.Account_OpenWebsitePage, target),
       openCloudAccountPage: (target) => invokeIpc(IpcChannel.Account_OpenAccountPage, target),
       onCloudAccountSessionInvalidated: (listener) =>
@@ -408,8 +402,7 @@ export const rendererIpc = {
     getMemoryTreeDiagnostics: () => invokeIpc(IpcChannel.Memory_GetTreeDiagnostics),
     consolidateMemoryNow: () => invokeIpc(IpcChannel.Memory_ConsolidateNow),
     rebuildMemoryDerivedIndexes: () => invokeIpc(IpcChannel.Memory_RebuildDerivedIndexes),
-    excludeSessionFromMemory: (sessionId) =>
-      invokeIpc(IpcChannel.Memory_ExcludeSession, sessionId),
+    excludeSessionFromMemory: (sessionId) => invokeIpc(IpcChannel.Memory_ExcludeSession, sessionId),
     getSessionMemoryCapture: (sessionId) =>
       invokeIpc(IpcChannel.Memory_GetSessionCapture, sessionId),
     setSessionMemoryCapture: (sessionId, override) =>

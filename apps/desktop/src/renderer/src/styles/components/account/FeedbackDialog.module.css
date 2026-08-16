@@ -1,0 +1,21 @@
+@reference "../../../index.css";
+
+.body { @apply min-h-[480px] p-0; }
+.form { @apply flex min-h-[480px] flex-col gap-4 p-5; }
+.description { @apply m-0 text-sm leading-6 text-muted-foreground; }
+.form textarea { @apply min-h-44 resize-y; }
+.imageToolbar { @apply flex items-center justify-between gap-4; }
+.imageToolbar > div { @apply flex flex-col gap-1; }
+.imageToolbar strong { @apply text-sm font-medium; }
+.imageToolbar span { @apply text-xs text-muted-foreground; }
+.imageGrid { @apply grid grid-cols-2 gap-3 sm:grid-cols-4; }
+.imageGrid figure { @apply relative m-0 overflow-hidden rounded-xl border border-border bg-muted; }
+.imageGrid img { @apply h-28 w-full object-cover; }
+.imageGrid figcaption { @apply truncate px-2 py-1.5 text-[11px] text-muted-foreground; }
+.imageGrid button { @apply absolute right-1.5 top-1.5 flex size-7 items-center justify-center rounded-full border border-white/30 bg-black/60 text-white; }
+.error { @apply m-0 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive; }
+.form footer { @apply mt-auto flex justify-end gap-2 border-t border-border pt-4; }
+.spinner { @apply animate-spin; }
+.success { @apply flex min-h-[480px] flex-col items-center justify-center gap-3 p-8 text-center; }
+.success h3 { @apply m-0 text-2xl font-semibold; }
+.success p { @apply m-0 max-w-md text-sm leading-6 text-muted-foreground; }

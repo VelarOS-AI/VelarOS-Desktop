@@ -30,6 +30,7 @@ import { BrowserChatPopoutWindowFrameName } from '@shared/constants/windows'
 import productionAppIconPath from '../../renderer/public/velaros-icon.png?asset'
 import developmentAppIconPath from '../../renderer/public/velaros-icon-dev.png?asset'
 import { typedIpc } from '../ipc/TypedIpc'
+import { storagePathService } from '../storage/core/PathService'
 import { PetWindowStateStore } from '../storage/pet/PetWindowStateStore'
 
 import { resolveApplicationIconVariant } from './ApplicationIdentity'
@@ -168,9 +169,12 @@ class MainWindowManager {
   private petOnboardingTourContext: Nullable<PetOnboardingTourContext> = null
   /** 登录门禁默认关闭；只有主窗口确认账号就绪后才允许创建独立宠物窗。 */
   private petWindowAuthenticationReady = false
+  /** 桌宠是可选 Mod；窗口与所有宠物 IPC 都服从这一处运行时总闸。 */
+  private petModActive = false
 
   private readonly petWindowStateStore = new PetWindowStateStore(
-    join(app.getPath('userData'), 'pet-window.json')
+    storagePathService.getPetWindowStatePath(),
+    storagePathService.getLegacyPetWindowStatePath()
   )
 
   /** 应用图标按进程缓存，避免每次创建窗口都重复解码图片。 */
@@ -696,6 +700,10 @@ class MainWindowManager {
    * 单实例；重复打开即前置。窗口位置固定，不跟随光标也不自动漫游。
    */
   public readonly openPetWindow = async (request?: AppOpenPetWindowRequest): Promise<void> => {
+    if (!this.petModActive) {
+      this.log.debug('pet window open ignored while pet mod is inactive')
+      return
+    }
     if (!this.petWindowAuthenticationReady) {
       this.log.debug('pet window open ignored before authentication is ready')
       return
@@ -747,6 +755,7 @@ class MainWindowManager {
       if (request.speakGreeting) petRouteParams.set('speakGreeting', 'true')
     }
     if (request?.startRealtimeOnboarding) petRouteParams.set('startRealtimeOnboarding', 'true')
+    if (request?.modIntroduction) petRouteParams.set('modIntroduction', 'true')
     const petRouteQuery = petRouteParams.toString()
     const display = screen.getPrimaryDisplay()
     const fallbackX = display.workArea.x + 48
@@ -809,6 +818,12 @@ class MainWindowManager {
       },
       { includePreload: true }
     )
+    // 创建透明 renderer 期间 Mod 可能被停用或账号可能退出；异步边界后必须复验，
+    // 否则停用动作发生在 onCreated 之前时会漏关，并在停用完成后把窗口重新显示出来。
+    if (!this.petModActive || !this.petWindowAuthenticationReady) {
+      if (!window.isDestroyed()) window.close()
+      return
+    }
     window.setAlwaysOnTop(true, 'floating')
     this.petWindow = window
     this.petWindowExpanded = false
@@ -818,6 +833,7 @@ class MainWindowManager {
     }
     this.petWindowStateStore.write({
       enabled: true,
+      introduced: persisted.introduced || request?.modIntroduction === true,
       locale,
       x: initialX,
       y: initialY,
@@ -831,6 +847,23 @@ class MainWindowManager {
   /** 收回桌面宠物窗（幂等）。 */
   public readonly closePetWindow = (): void => {
     this.getAliveWindow(this.petWindow)?.close()
+  }
+
+  /** Mod Loader 的激活态是桌宠唯一总闸；停用只收起运行时，不抹掉用户常驻偏好。 */
+  public readonly setPetModActive = async (active: boolean): Promise<void> => {
+    if (this.petModActive === active) return
+    this.petModActive = active
+    if (!active) {
+      this.petOnboardingTourContext = null
+      this.closePetWindow()
+      return
+    }
+    try {
+      await this.restoreOrIntroduceActivePetMod()
+    } catch (error) {
+      // Mod 已经激活，介绍窗创建失败只降级本次展示；不能让启用请求呈现失败却留下已激活状态。
+      this.log.warn('pet mod activated but its window could not be restored', error)
+    }
   }
 
   private readonly handleOpenPetWindow = async (
@@ -851,11 +884,12 @@ class MainWindowManager {
       this.closePetWindow()
       return
     }
-    await this.restorePetWindowIfEnabled()
+    await this.restoreOrIntroduceActivePetMod()
   }
 
   /** 收回宠物（用户主动）：关窗并关掉跨启动常驻。 */
   private readonly handlePetDismiss = async (): Promise<void> => {
+    if (!this.petModActive) return
     this.petWindowStateStore.write({ enabled: false })
     this.getAliveWindow(this.petWindow)?.close()
   }
@@ -867,7 +901,13 @@ class MainWindowManager {
   ): Promise<void> => {
     const window = this.getAliveWindow(this.petWindow)
     const dismissLabel = request.dismissLabel.trim()
-    if (!window || event.sender !== window.webContents || isBlank(dismissLabel)) return
+    if (
+      !this.petModActive ||
+      !window ||
+      event.sender !== window.webContents ||
+      isBlank(dismissLabel)
+    )
+      return
 
     Menu.buildFromTemplate([
       {
@@ -879,6 +919,7 @@ class MainWindowManager {
 
   /** 设置页开关读取当前常驻状态（窗口活着即视为开）。 */
   private readonly handlePetGetState = async (): Promise<{ enabled: boolean }> => {
+    if (!this.petModActive) return { enabled: false }
     if (this.getAliveWindow(this.petWindow)) return { enabled: true }
     return { enabled: this.petWindowStateStore.read().enabled }
   }
@@ -891,6 +932,7 @@ class MainWindowManager {
     const petWindow = this.getAliveWindow(this.petWindow)
     const mainWindow = this.getAliveWindow(this.mainWindow)
     if (
+      !this.petModActive ||
       !petWindow ||
       event.sender !== petWindow.webContents ||
       !mainWindow ||
@@ -915,6 +957,7 @@ class MainWindowManager {
     const mainWindow = this.getAliveWindow(this.mainWindow)
     const option = request?.option?.trim()
     if (
+      !this.petModActive ||
       !petWindow ||
       event.sender !== petWindow.webContents ||
       !mainWindow ||
@@ -938,10 +981,12 @@ class MainWindowManager {
   private readonly handlePetGetOnboardingTourContext = async (
     event: Electron.IpcMainInvokeEvent
   ): Promise<Nullable<PetOnboardingTourContext>> => {
+    if (!this.petModActive) return null
     const petWindow = this.getAliveWindow(this.petWindow)
     if (!petWindow || event.sender !== petWindow.webContents) return null
     // 控制工具刚触发后给主窗口一次 React 提交与快照发布机会，避免读回上一页。
     await TimerScope.sleep(80, { label: 'pet.readOnboardingTourContext' })
+    if (!this.petModActive) return null
     const context = this.petOnboardingTourContext
     return context
       ? {
@@ -959,7 +1004,8 @@ class MainWindowManager {
     context: Nullable<PetOnboardingTourContext>
   ): Promise<{ updated: boolean }> => {
     const mainWindow = this.getAliveWindow(this.mainWindow)
-    if (!mainWindow || event.sender !== mainWindow.webContents) return { updated: false }
+    if (!this.petModActive || !mainWindow || event.sender !== mainWindow.webContents)
+      return { updated: false }
     if (isNull(context)) {
       this.petOnboardingTourContext = null
       return { updated: true }
@@ -980,7 +1026,12 @@ class MainWindowManager {
     expanded: boolean
   ): Promise<PetWindowResizeResult> => {
     const window = this.getAliveWindow(this.petWindow)
-    if (!window || event.sender !== window.webContents || this.petWindowExpanded === expanded)
+    if (
+      !this.petModActive ||
+      !window ||
+      event.sender !== window.webContents ||
+      this.petWindowExpanded === expanded
+    )
       return { deltaX: 0, deltaY: 0 }
 
     const currentLayout = this.petWindowExpanded ? PetExpandedWindowLayout : PetCompactWindowLayout
@@ -1020,6 +1071,7 @@ class MainWindowManager {
   ): void => {
     const window = this.getAliveWindow(this.petWindow)
     if (
+      !this.petModActive ||
       !window ||
       event.sender !== window.webContents ||
       !Number.isFinite(position?.x) ||
@@ -1066,6 +1118,7 @@ class MainWindowManager {
 
   /** 桌宠管家回复推送：PetButlerService 经 desktopActions 调用；窗口已关则静默丢弃。 */
   public readonly sendPetChatReply = (event: PetChatReplyEvent): void => {
+    if (!this.petModActive) return
     const window = this.getAliveWindow(this.petWindow)
     if (!window) return
     typedIpc.renderer.send(window.webContents, IpcChannel.Pet_ChatReply, event)
@@ -1073,11 +1126,17 @@ class MainWindowManager {
 
   public readonly isPetWindowEnabled = (): boolean => this.petWindowStateStore.read().enabled
 
-  /** 登录就绪后按持久化开关恢复宠物；读取本身不会改写用户的常驻选择。 */
-  public readonly restorePetWindowIfEnabled = async (): Promise<void> => {
+  /** 激活后恢复常驻选择；首次显式启用 Mod 时只弹一次 Mod 自身介绍。 */
+  private readonly restoreOrIntroduceActivePetMod = async (): Promise<void> => {
+    if (!this.petModActive || !this.petWindowAuthenticationReady) return
     const persisted = this.petWindowStateStore.read()
-    if (!persisted.enabled) return
-    await this.openPetWindow({ locale: persisted.locale })
+    if (persisted.enabled) {
+      await this.openPetWindow({ locale: persisted.locale })
+      return
+    }
+    if (!persisted.introduced) {
+      await this.openPetWindow({ locale: persisted.locale, modIntroduction: true })
+    }
   }
 
   /** hook 控制面 navigate_page 用的公开导航入口（路由已在 gateway 侧按白名单校验）。 */

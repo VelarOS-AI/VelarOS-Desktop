@@ -9,10 +9,8 @@ import { WebAgentBridgeInput } from '../build/webAgentBridgeInput.mjs'
 
 const DevGenerationFile = join(
   'out',
-  'resources',
-  'web-agent-bridge',
-  '@velaros-internal',
-  'web-agent-bridge-runtime',
+  'mods',
+  'velaros.web-agent-bridge',
   'extension',
   'dev-generation.json'
 )
@@ -30,7 +28,7 @@ export function resolveWebAgentBridgeHotReloadSource(root) {
 export async function packageWebAgentBridgeForDev(root) {
   resolveWebAgentBridgeHotReloadSource(root)
   const packageScript = pathToFileURL(
-    join(root, 'scripts', 'build', 'packageWebAgentBridgeResources.mjs')
+    join(root, 'scripts', 'build', 'packageWebAgentBridgeMod.mjs')
   )
   packageScript.searchParams.set('devGeneration', `${Date.now()}-${Math.random()}`)
   await import(packageScript.href)

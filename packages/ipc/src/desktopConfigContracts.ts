@@ -175,6 +175,20 @@ export interface SystemAdvancedRuntimeConfig {
   systemNotificationsPermissionStatus: SystemNotificationPermissionStatus
   permissionConfirmationMode: PermissionConfirmationMode
 }
+
+/**
+ * Desktop 连接的一台远程能力主机。
+ *
+ * 这是宿主级连接配置，不是 Agent Mod 配置：连接成功后，远程工具统一进入 Desktop 的工具注册表，
+ * 所有 Agent 通过同一条按需换入机制调用。私钥不在这里，仍由主进程安全存储持有。
+ */
+export interface SystemRemoteHostConfig {
+  enabled: boolean
+  label: string
+  url: string
+  /** 首次配对使用的一次性代码；设备私钥从不经过 renderer 或 settings.json。 */
+  pairingCode: string
+}
 /**
  * 上下文治理 v2 配置面（设计 §7）。**薄透传**：本结构只声明形状，语义权威在 agent 包的
  * `resolveContextGovernanceConfig`——缺省回落、越界钳制、未知档位回落全在那一处。
@@ -378,6 +392,7 @@ export interface SystemConfig {
   memory: SystemMemoryConfig
   proactiveCompanion: SystemProactiveCompanionConfig
   advancedRuntime: SystemAdvancedRuntimeConfig
+  remoteHost: SystemRemoteHostConfig
   contextGovernance: SystemContextGovernanceConfig
   mcpServers: McpServerConfig[]
 }

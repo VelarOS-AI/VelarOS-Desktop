@@ -11,7 +11,7 @@ import { TabsContent } from '@velaros-ai/ui/primitives/layout/Tabs'
 import {
   BuiltinSettingsContributions,
   materializeModSettingsContributions,
-  materializeRemovableFeatureContributions,
+  materializePetModSettingsContribution,
   SettingsTabsFrame,
 } from '@components/settings'
 import { RenderErrorBoundary, renderErrorSelfHealPort } from '@components/shell'
@@ -24,7 +24,6 @@ import {
 } from '@hooks/settings/useSettingsPageModel'
 import { useI18n } from '@/i18n'
 import { getVisibleSettingsTabDefinitions } from '@/pages/registry/settingsPageTabs'
-import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
 
 export type { SettingsFocusTarget, SettingsTab } from '@hooks/settings/useSettingsPageModel'
 
@@ -44,16 +43,13 @@ function SettingsPage({
   // `components/settings` 必须保持 render-only——两侧目录边界夹出来的唯一合法落点就是这里。
   const { overview } = useModSettings()
   const { values, setValue } = useModSettingValues()
-  const featureAccess = useCloudFeatureAccess()
   const contributions = useMemo(
     () => [
       ...BuiltinSettingsContributions,
-      ...materializeRemovableFeatureContributions({
-        petAvailable: featureAccess.experimentalFeatures,
-      }),
+      ...materializePetModSettingsContribution(overview, values, setValue),
       ...materializeModSettingsContributions(overview, values, setValue),
     ],
-    [featureAccess.experimentalFeatures, overview, setValue, values]
+    [overview, setValue, values]
   )
   const model = useSettingsPageModel({
     contributions,

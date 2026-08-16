@@ -1,6 +1,6 @@
 import type { AppResourcePluginId } from '@velaros/ipc'
 
-import { BundledAppResourcePluginIdList } from '@shared/constants/appResourcePlugins'
+import { AppResourcePluginIdList } from '@shared/constants/appResourcePlugins'
 
 /** Desktop 进程内的可选产品资源包注册表。 */
 class AppResourceRuntimeRegistry {
@@ -28,7 +28,7 @@ class AppResourceRuntimeRegistry {
   }
 
   public disabledPlugins(): AppResourcePluginId[] {
-    return BundledAppResourcePluginIdList.filter((id) => this.userDisabled.has(id))
+    return AppResourcePluginIdList.filter((id) => this.userDisabled.has(id))
   }
 }
 

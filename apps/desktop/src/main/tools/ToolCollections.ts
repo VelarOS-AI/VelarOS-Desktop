@@ -86,8 +86,8 @@ const ToolCollectionsByCategory = {
   // Runtime tools arrive through the bundled-official game mod. Keep the category
   // catalog empty here so disabling the mod removes the executable registrations.
   game: {},
-  // 远程能力节点的工具在连上目标机器后才知道，由 remote-host mod 的运行时动态投影进来；
-  // 这里只登记类别身份，停用 mod 就整体消失。
+  // 远程能力节点的工具在连上目标机器后才知道，由 Desktop 原生连接运行时动态投影进来；
+  // 这里只登记类别身份，断开主机就整体消失。
   'remote-host': {},
   memory: memoryTools,
   knowledge: knowledgeTools,
@@ -154,6 +154,26 @@ Object.entries(ToolCategoryToolNames).forEach(([categoryId, toolNames]) => {
 
 let modToolNames = new Set<string>()
 
+let remoteHostToolNames = new Set<string>()
+
+/**
+ * 远程工具的实体名只有连上节点后才知道；把动态目录写回类别索引，保证主 Agent、子 Agent、
+ * 无人值守 Agent 的按类别换入都能解析到同一批真实工具。它不是 Mod surface 的一部分。
+ */
+function setRemoteHostToolCatalog(toolNames: readonly string[]): void {
+  for (const toolName of remoteHostToolNames) {
+    ToolCategoryNameSets['remote-host'].delete(toolName)
+    if (ToolCategoryByName.get(toolName) === 'remote-host') ToolCategoryByName.delete(toolName)
+  }
+
+  remoteHostToolNames = new Set(toolNames)
+  for (const toolName of remoteHostToolNames) {
+    ToolCategoryNameSets['remote-host'].add(toolName)
+    ToolCategoryByName.set(toolName, 'remote-host')
+  }
+  ToolCategoryToolNames['remote-host'] = [...ToolCategoryNameSets['remote-host']].sort()
+}
+
 /** 用 Mod Loader 的原子 Surface 更新类别目录；不保留被停用 mod 的旧工具名。 */
 function setAgentModToolCatalog(surface: AgentModSurfaceSnapshot): void {
   for (const toolName of modToolNames) ToolCategoryByName.delete(toolName)
@@ -210,5 +230,6 @@ export {
   getToolNamesForCategories,
   isKnownToolCategoryId,
   setAgentModToolCatalog,
+  setRemoteHostToolCatalog,
   ToolCategoryToolNames,
 }

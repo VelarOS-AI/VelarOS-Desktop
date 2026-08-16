@@ -39,7 +39,6 @@ export const TourAnchorSelectors = {
   'settings-navigation': '[data-tour-id="settings-navigation"]',
   /** 插件市场里的单个插件卡片。 */
   'plugin-marketplace-options': '[data-tour-id="plugin-marketplace-options"]',
-  'plugin-card-airjelly-injector': '[data-tour-id="plugin-card-airjelly-injector"]',
   /** 用户主动选择后才进入的进阶功能实际页面。 */
   'scheduled-task-options': '[data-tour-id="scheduled-task-options"]',
   'scheduled-task-create': '[data-tour-id="scheduled-task-create"]',

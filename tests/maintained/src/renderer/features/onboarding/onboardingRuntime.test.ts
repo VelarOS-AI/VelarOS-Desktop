@@ -502,8 +502,9 @@ void describe('onboarding runtime', () => {
         }
         const shouldIncludeFeature =
           normalizedOptionalFeatures.has(feature) &&
-          (!['office', 'widget', 'html-artifact'].includes(feature) ||
-            workspace === WorkspaceSpaceKind.System)
+          feature !== 'widget' &&
+          feature !== 'html-artifact' &&
+          (feature !== 'office' || workspace === WorkspaceSpaceKind.System)
         assert.equal(
           selectedSteps.some((step) => step.optionalFeature === feature),
           shouldIncludeFeature,
@@ -576,7 +577,7 @@ void describe('onboarding runtime', () => {
     selectTourBranch('workspace-demo', WorkspaceSpaceKind.System)
 
     goToTourStep('system-plugin-menu-open')
-    skipTourStep('system-rendering-menu-open')
+    skipTourStep('system-model-menu-open')
     assert.equal(
       tourStore.getState().steps[tourStore.getState().stepIndex]?.id,
       'system-model-menu-open'
@@ -597,13 +598,10 @@ void describe('onboarding runtime', () => {
     resetTourStore()
   })
 
-  void test('inserts every selected daily capability into the already-open composer menu', () => {
+  void test('inserts selected menu-based capabilities without reviving always-on rendering toggles', () => {
     const expectedAnchors = new Map([
       ['system-plugin-menu-open', 'chat-add-menu-plugins'],
       ['system-office', 'chat-plugin-office'],
-      ['system-rendering-menu-open', 'chat-add-menu-rendering'],
-      ['system-widget', 'chat-rendering-widget'],
-      ['system-html-artifact', 'chat-rendering-html-artifact'],
     ])
 
     for (const [stepId, anchorId] of expectedAnchors) {
@@ -616,7 +614,7 @@ void describe('onboarding runtime', () => {
       })
     }
 
-    for (const stepId of ['system-office', 'system-widget', 'system-html-artifact']) {
+    for (const stepId of ['system-office']) {
       const step = NewUserTour.steps.find((candidate) => candidate.id === stepId)
       assert.equal(step?.missingAnchor, 'skip')
       assert.deepEqual(step?.advance, { kind: 'next' })
@@ -634,14 +632,9 @@ void describe('onboarding runtime', () => {
       NewUserTour.steps.find((step) => step.id === 'system-office')?.composerMenuLock,
       'plugins'
     )
-    assert.equal(
-      NewUserTour.steps.find((step) => step.id === 'system-widget')?.composerMenuLock,
-      'rendering'
-    )
-    assert.equal(
-      NewUserTour.steps.find((step) => step.id === 'system-html-artifact')?.composerMenuLock,
-      'rendering'
-    )
+    assert.equal(NewUserTour.steps.some((step) => step.id === 'system-widget'), false)
+    assert.equal(NewUserTour.steps.some((step) => step.id === 'system-html-artifact'), false)
+    assert.equal(NewUserTour.steps.some((step) => step.id === 'system-rendering-menu-open'), false)
     assert.equal(
       NewUserTour.steps.find((step) => step.id === 'system-model-menu-open')
         ?.closeComposerMenusOnEnter,
@@ -653,21 +646,21 @@ void describe('onboarding runtime', () => {
     selectTourOptionalFeatures(['office', 'widget'])
     selectTourBranch('workspace-demo', WorkspaceSpaceKind.System)
     const selectedIds = tourStore.getState().steps.map((step) => step.id)
-    assert.equal(selectedIds.includes('system-widget'), true)
+    assert.equal(selectedIds.includes('system-widget'), false)
     assert.equal(selectedIds.includes('system-html-artifact'), false)
     assert.equal(selectedIds.includes('system-office'), true)
     assert.equal(selectedIds.filter((id) => id === 'system-plugin-menu-open').length, 1)
-    assert.equal(selectedIds.filter((id) => id === 'system-rendering-menu-open').length, 1)
+    assert.equal(selectedIds.includes('system-rendering-menu-open'), false)
 
     resetTourStore()
     startTour(NewUserTour, NewUserTour.steps)
     selectTourOptionalFeatures(['html-artifact'])
     selectTourBranch('workspace-demo', WorkspaceSpaceKind.System)
     const htmlOnlyIds = tourStore.getState().steps.map((step) => step.id)
-    assert.equal(htmlOnlyIds.includes('system-html-artifact'), true)
+    assert.equal(htmlOnlyIds.includes('system-html-artifact'), false)
     assert.equal(htmlOnlyIds.includes('system-widget'), false)
     assert.equal(htmlOnlyIds.includes('system-plugin-menu-open'), false)
-    assert.equal(htmlOnlyIds.includes('system-rendering-menu-open'), true)
+    assert.equal(htmlOnlyIds.includes('system-rendering-menu-open'), false)
     assert.deepEqual(tourStore.getState().optionalFeatures, ['html-artifact'])
 
     resetTourStore()
@@ -675,8 +668,8 @@ void describe('onboarding runtime', () => {
     selectTourOptionalFeatures(['widget', 'html-artifact'])
     selectTourBranch('workspace-demo', WorkspaceSpaceKind.System)
     const combinedRenderingIds = tourStore.getState().steps.map((step) => step.id)
-    assert.equal(combinedRenderingIds.includes('system-widget'), true)
-    assert.equal(combinedRenderingIds.includes('system-html-artifact'), true)
+    assert.equal(combinedRenderingIds.includes('system-widget'), false)
+    assert.equal(combinedRenderingIds.includes('system-html-artifact'), false)
     assert.deepEqual(tourStore.getState().optionalFeatures, ['widget', 'html-artifact'])
 
     for (const legacyStepId of [
@@ -697,19 +690,10 @@ void describe('onboarding runtime', () => {
     resetTourStore()
   })
 
-  void test('keeps HTML Live Preview beside Widget in the rendering submenu', () => {
-    const widgetIndex = NewUserTour.steps.findIndex((step) => step.id === 'system-widget')
-    const htmlArtifactIndex = NewUserTour.steps.findIndex(
-      (step) => step.id === 'system-html-artifact'
-    )
-
-    assert.equal(widgetIndex >= 0, true)
-    assert.equal(htmlArtifactIndex, widgetIndex + 1)
-    assert.equal(NewUserTour.steps[widgetIndex]?.anchorId, 'chat-rendering-widget')
-    assert.equal(
-      NewUserTour.steps[htmlArtifactIndex]?.anchorId,
-      'chat-rendering-html-artifact'
-    )
+  void test('does not teach retired rendering toggles for always-on Widget and HTML artifacts', () => {
+    assert.equal(NewUserTour.steps.some((step) => step.id === 'system-rendering-menu-open'), false)
+    assert.equal(NewUserTour.steps.some((step) => step.id === 'system-widget'), false)
+    assert.equal(NewUserTour.steps.some((step) => step.id === 'system-html-artifact'), false)
   })
 
   void test('keeps replay guidance inside the final tour instead of spawning a second guide', () => {
@@ -720,7 +704,8 @@ void describe('onboarding runtime', () => {
     assert.deepEqual(openAccount?.advance, { kind: 'anchor-click' })
     assert.equal(finish?.anchorId, 'sidebar-account-tour')
     assert.equal(finish?.retreatTargetStepId, 'finish-open-account')
-    assert.equal(finish?.ctaKey, 'tour.meetPetCta')
+    assert.equal(finish?.ctaKey, undefined)
+    assert.equal(NewUserTour.steps[0]?.voiceGuideCtaKey, undefined)
     assert.equal(
       NewUserTour.steps.some((step) => step.id === 'pet-dismiss-help'),
       false
@@ -728,7 +713,7 @@ void describe('onboarding runtime', () => {
     assert.equal(NewUserTour.steps.at(-1)?.id, 'finish')
   })
 
-  void test('summons Hajimi from the selected onboarding path and carries launch state into the first frame', () => {
+  void test('keeps core onboarding independent while preserving active-pet voice control', () => {
     const hostSource = readFileSync(
       new URL(
         '../../../../../../apps/desktop/src/renderer/src/features/onboarding/components/TourHost.tsx',
@@ -737,15 +722,24 @@ void describe('onboarding runtime', () => {
       'utf8'
     )
     const windowManagerSource = readFileSync(
-      new URL('../../../../../../apps/desktop/src/main/bootstrap/WindowManager.ts', import.meta.url),
+      new URL(
+        '../../../../../../apps/desktop/src/main/bootstrap/WindowManager.ts',
+        import.meta.url
+      ),
       'utf8'
     )
     const rootRuntimeSource = readFileSync(
-      new URL('../../../../../../apps/desktop/src/renderer/src/runtime/RootRuntime.tsx', import.meta.url),
+      new URL(
+        '../../../../../../apps/desktop/src/renderer/src/runtime/RootRuntime.tsx',
+        import.meta.url
+      ),
       'utf8'
     )
     const petWindowSource = readFileSync(
-      new URL('../../../../../../apps/desktop/src/renderer/src/features/pet/PetWindowPage.tsx', import.meta.url),
+      new URL(
+        '../../../../../../apps/desktop/src/renderer/src/features/pet/PetWindowPage.tsx',
+        import.meta.url
+      ),
       'utf8'
     )
     const petRealtimeVoiceSource = readFileSync(
@@ -774,15 +768,11 @@ void describe('onboarding runtime', () => {
       'utf8'
     )
 
-    assert.match(hostSource, /definition\.id === NewUserTour\.id[\s\S]*?petDismiss\(\)/)
-    assert.match(
-      hostSource,
-      /definition\.id === NewUserTour\.id && options\.guidanceMode !== 'voice'/
-    )
-    assert.match(hostSource, /currentStep\?\.id === 'finish'[\s\S]*?openPetWindow\(/)
+    assert.doesNotMatch(hostSource, /petDismiss\(\)/)
+    assert.doesNotMatch(hostSource, /currentStep\?\.id === 'finish'/)
     assert.match(hostSource, /currentStep\?\.id !== 'welcome'[\s\S]*?startRealtimeOnboarding: true/)
     assert.match(hostSource, /onPetVoiceGuideFeature[\s\S]*?showPetVoiceGuideFeature/)
-    assert.equal((hostSource.match(/openPetWindow\(/g) ?? []).length, 2)
+    assert.equal((hostSource.match(/openPetWindow\(/g) ?? []).length, 1)
     const voiceGuideHandler = hostSource.slice(
       hostSource.indexOf('const handleStartVoiceGuide'),
       hostSource.indexOf('const handleRetreat')
@@ -806,12 +796,14 @@ void describe('onboarding runtime', () => {
       /command\.action === 'open'[\s\S]*?requestTourStart\(NewUserTour\.id, 'voice'\)/
     )
     assert.match(hostSource, /command\.action === 'exit'[\s\S]*?handleSkipTour\(\)/)
-    assert.match(hostSource, /guidanceMode === 'voice'[\s\S]*?advanceTour\(\)[\s\S]*?return/)
+    assert.match(hostSource, /runtime\.guidanceMode !== 'voice'/)
     assert.match(overlaySource, /data-tour-voice-action="next"/)
     assert.match(overlaySource, /data-tour-voice-option=/)
     assert.match(overlaySource, /voiceStartingRef/)
     assert.match(windowManagerSource, /petRouteParams\.set\('greeting', request\.greeting\)/)
     assert.match(windowManagerSource, /petRouteParams\.set\('startRealtimeOnboarding', 'true'\)/)
+    assert.match(windowManagerSource, /petRouteParams\.set\('modIntroduction', 'true'\)/)
+    assert.match(windowManagerSource, /if \(!this\.petModActive\)/)
     assert.match(windowManagerSource, /handlePetGetOnboardingTourContext/)
     assert.match(windowManagerSource, /event\.sender !== mainWindow\.webContents/)
     assert.match(
@@ -820,11 +812,11 @@ void describe('onboarding runtime', () => {
     )
     assert.match(
       rootRuntimeSource,
-      /<PetWindowPage[\s\S]*?initialGreeting=\{petWindowConfig\.greeting\}[\s\S]*?initialRealtimeOnboarding=/
+      /<PetWindowPage[\s\S]*?initialGreeting=\{petWindowConfig\.greeting\}[\s\S]*?initialRealtimeOnboarding=[\s\S]*?initialModIntroduction=/
     )
     assert.match(
       petWindowSource,
-      /useState<Nullable<string>>\([\s\S]*?toNullable\(initialGreeting\?\.text\)/
+      /initialModIntroduction[\s\S]*?tour\.petTourGreeting[\s\S]*?toNullable\(resolvedInitialGreeting\?\.text\)/
     )
     assert.match(petWindowSource, /'tour\.petRealtimeOpeningLine'/)
     assert.match(petWindowSource, /'tour\.petRealtimeContinuationPrompt'/)
@@ -847,6 +839,7 @@ void describe('onboarding runtime', () => {
       hookControlPlaneSource,
       /command\.op === 'say'[\s\S]*?kind: 'debug-realtime-input'/
     )
+    assert.match(hookControlPlaneSource, /!modService\.isModActive\(PetModId\)/)
     assert.match(hookCliSource, /pet open \[--locale en-US\] \[--onboarding\]/)
     assert.match(hookCliSource, /pet say \[--no-repeat\] <message>/)
     const openingLineCommit = petRealtimeVoiceSource.indexOf('setTranscript(immediateOpeningLine)')
@@ -1099,9 +1092,6 @@ void describe('onboarding runtime', () => {
       'system-add-menu',
       'system-plugin-menu-open',
       'system-office',
-      'system-rendering-menu-open',
-      'system-widget',
-      'system-html-artifact',
       'system-model-menu-open',
       'system-send',
       'sidebar-pages',
@@ -1113,8 +1103,7 @@ void describe('onboarding runtime', () => {
       'model-deep',
       'permission-mode',
       'optional-memory',
-      'plugin-marketplace-official',
-      'plugin-marketplace-regular',
+      'plugin-marketplace',
       'settings-section-finish',
       'sidebar-sessions-overview',
       'sidebar-session-new-folder',
@@ -1139,18 +1128,14 @@ void describe('onboarding runtime', () => {
       'model-deep',
       'permission-mode',
       'optional-memory',
-      'plugin-marketplace-official',
-      'plugin-marketplace-regular',
+      'plugin-marketplace',
       'settings-section-finish',
     ]
     const featureIndexes = featureStageIds.map((stepId) =>
       NewUserTour.steps.findIndex((step) => step.id === stepId)
     )
-    const pluginIndexes = [
-      NewUserTour.steps.findIndex((step) => step.id === 'plugin-marketplace-official'),
-      NewUserTour.steps.findIndex((step) => step.id === 'plugin-marketplace-regular'),
-    ]
-    const earlierFeatureIndexes = featureIndexes.slice(0, -3).filter((index) => index >= 0)
+    const pluginIndexes = [NewUserTour.steps.findIndex((step) => step.id === 'plugin-marketplace')]
+    const earlierFeatureIndexes = featureIndexes.slice(0, -2).filter((index) => index >= 0)
 
     assert.equal(
       pluginIndexes.every((pluginIndex) =>
@@ -1413,7 +1398,7 @@ void describe('onboarding runtime', () => {
   })
 
   void test('ships only the latest onboarding content version', () => {
-    assert.equal(NewUserTour.version, 41)
+    assert.equal(NewUserTour.version, 43)
   })
 
   void test('greets the signed-in user before explaining the tour', () => {

@@ -13,7 +13,6 @@ import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitive
 
 import type { ExternalAgentBridgeStatus } from '@velaros/ipc'
 
-import { useAvailableAppResourcePluginIds } from '@hooks/app/useAppResourcePluginAvailability'
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
@@ -31,7 +30,6 @@ const cardStyle = {
 
 export function GlobalExternalAgentBridgeButton(): Nullable<ReactElement> {
   const { t } = useI18n()
-  const availablePlugins = useAvailableAppResourcePluginIds()
   const [open, setOpen] = useState(false)
   const [status, setStatus] = useState<Nullable<ExternalAgentBridgeStatus>>(null)
   const [loading, setLoading] = useState(false)
@@ -39,7 +37,6 @@ export function GlobalExternalAgentBridgeButton(): Nullable<ReactElement> {
   const [actionError, setActionError] = useState<Nullable<string>>(null)
   const [now, setNow] = useState(Date.now())
   const timers = useTimerScope('GlobalExternalAgentBridgeButton')
-  const pluginAvailable = availablePlugins.has('web-agent-bridge')
 
   const refresh = useMemoizedFn(async (): Promise<void> => {
     const result = await rendererIpc.chat.externalAgent.getExternalAgentBridgeStatus({
@@ -53,7 +50,6 @@ export function GlobalExternalAgentBridgeButton(): Nullable<ReactElement> {
   })
 
   useEffect(() => {
-    if (!pluginAvailable) return
     void refresh()
     return rendererIpc.chat.externalAgent.onExternalAgentBridgeEvent((event) => {
       if (
@@ -62,7 +58,7 @@ export function GlobalExternalAgentBridgeButton(): Nullable<ReactElement> {
       )
         void refresh()
     })
-  }, [pluginAvailable, refresh])
+  }, [refresh])
 
   useEffect(() => {
     if (!open || !status?.pairingExpiresAt) return
@@ -72,8 +68,6 @@ export function GlobalExternalAgentBridgeButton(): Nullable<ReactElement> {
       timer.cancel()
     }
   }, [open, status?.pairingExpiresAt, timers])
-
-  if (!pluginAvailable) return null
 
   const startPairing = async (): Promise<void> => {
     setLoading(true)

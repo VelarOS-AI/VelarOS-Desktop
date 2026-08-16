@@ -119,7 +119,7 @@ function projectWebDescriptor(descriptor: ToolCatalogEntry): ToolCatalogEntry {
 }
 
 // 对外 JSON 的字段名保持现状（`revision` / 结果信封 denied），kernel-protocol 侧已正名为
-// `catalogRevision` 与分立的 LeaseDeniedResponse；两者的映射在此桥内做，待插件同步升级后统一。
+// `catalogRevision` 与分立的 LeaseDeniedResponse；两者的映射在此桥内做，待浏览器扩展同步升级后统一。
 function leaseDenialMessage(reason: LeaseDenialReason, toolName: string): string {
   switch (reason) {
     case 'stale-revision':
@@ -138,7 +138,7 @@ function leaseDenialMessage(reason: LeaseDenialReason, toolName: string): string
  * 官网会话的本地工具门面。
  *
  * 它是 Agent 工具契约门面（{@link ToolContractExecutionFacade}）的消费者：自己只负责构建网页
- * host 的每会话 ToolContext（宿主装配）与把 kernel-protocol 形状映射回已部署插件的 wire
+ * host 的每会话 ToolContext（宿主装配）与把 kernel-protocol 形状映射回已部署浏览器扩展的 wire
  * 形状，执行本体一律走门面，不再手搓 ToolExecutor 或自算目录修订。
  */
 export class WebConversationToolService<
@@ -229,7 +229,7 @@ export class WebConversationToolService<
     return runtime
   }
 
-  // 对外快照仍用 `revision` 字段名（映射门面的 catalogRevision），不破坏已部署插件。
+  // 对外快照仍用 `revision` 字段名（映射门面的 catalogRevision），不破坏已部署浏览器扩展。
   private toWireCatalog(
     tools: ToolCatalogEntry[],
     catalogRevision: string
@@ -250,7 +250,7 @@ export class WebConversationToolService<
   }
 
   // 租约层拒绝在 kernel-protocol 里是分立的 LeaseDeniedResponse；对外仍压平成结果信封的
-  // denied 语义（携最新 revision + currentCatalogRevision），逐字节对齐已部署插件。
+  // denied 语义（携最新 revision + currentCatalogRevision），逐字节对齐已部署浏览器扩展。
   private flattenLeaseDenied(
     denied: LeaseDeniedResponse,
     call: WebWireToolCallEnvelope

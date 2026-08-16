@@ -21,29 +21,10 @@ const Snapshot: CloudAccountSnapshot = {
     email: 'user@velaros.cn',
     initials: 'VU',
   },
-  software: {
-    offerLabel: 'VelarOS Annual',
-    billingInterval: 'year',
-    accessKind: 'subscription',
-    status: 'active',
-    validUntil: '2027-07-14T00:00:00.000Z',
-  },
   features: {
     workbenchEditor: true,
     pluginMarketplace: true,
     experimentalFeatures: true,
-    webAgentBridge: true,
-  },
-  api: {
-    currency: 'USD',
-    included: { remainingMicros: 0 },
-    purchased: { remainingMicros: 0 },
-    promotional: { remainingMicros: 0 },
-    totalRemainingMicros: 0,
-  },
-  links: {
-    manageSubscription: 'https://velaros.cn/account',
-    topUpApiBalance: 'https://velaros.cn/account',
   },
   updatedAt: '2026-07-14T00:00:00.000Z',
 }
@@ -117,7 +98,7 @@ void describe('Cloud offline account runtime', () => {
           ...cache,
           snapshot: {
             ...cache.snapshot,
-            features: { ...cache.snapshot.features, pluginMarketplace: false },
+            features: { ...cache.snapshot.features, experimentalFeatures: false },
           },
         },
         DeviceId

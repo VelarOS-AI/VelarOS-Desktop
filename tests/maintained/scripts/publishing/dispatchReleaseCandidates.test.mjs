@@ -139,7 +139,7 @@ test('build-only dry-run preflight does not require target repo variable or writ
   )
 })
 
-test('publish preflight requires publisher and injector secrets in Actions', async () => {
+test('publish preflight requires only the release publisher secret in Actions', async () => {
   const calls = []
   const execute = async (executable, args) => {
     calls.push([executable, ...args])
@@ -150,13 +150,9 @@ test('publish preflight requires publisher and injector secrets in Actions', asy
     if (key.includes('repo view --json nameWithOwner')) return 'Error-Zhang/VelarOS-Desktop'
     if (key.includes('variable get VELAROS_RELEASE_REPOSITORY'))
       return 'Error-Zhang/VelarOS-Releases'
-    if (key.includes('variable get VELAROS_AIRJELLY_INJECTOR_KEY_ID')) return 'airjelly-injector-v1'
     if (key.includes('repo view Error-Zhang/VelarOS-Releases')) return 'PRIVATE'
     if (key.includes('secret list'))
-      return JSON.stringify([
-        { name: 'VELAROS_RELEASE_REPO_TOKEN' },
-        { name: 'VELAROS_AIRJELLY_INJECTOR_KEY_BASE64' },
-      ])
+      return JSON.stringify([{ name: 'VELAROS_RELEASE_REPO_TOKEN' }])
     if (key === 'gh auth token') return 'local-release-token'
     return ''
   }
@@ -181,7 +177,6 @@ test('publish preflight reports a missing remote publisher token before dispatch
     if (key.includes('repo view --json nameWithOwner')) return 'Error-Zhang/VelarOS-Desktop'
     if (key.includes('variable get VELAROS_RELEASE_REPOSITORY'))
       return 'Error-Zhang/VelarOS-Releases'
-    if (key.includes('variable get VELAROS_AIRJELLY_INJECTOR_KEY_ID')) return 'airjelly-injector-v1'
     if (key.includes('repo view Error-Zhang/VelarOS-Releases')) return 'PRIVATE'
     if (key.includes('secret list')) return JSON.stringify([])
     return ''

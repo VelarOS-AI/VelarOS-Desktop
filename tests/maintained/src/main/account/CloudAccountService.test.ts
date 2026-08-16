@@ -3,7 +3,6 @@ import os from 'node:os'
 import { CloudAccountSnapshot, CloudPasswordSession } from '@velaros/ipc'
 import { describe, test } from 'node:test'
 
-import type { CloudAccountBenefitsSnapshot } from '@velaros/ipc'
 import { AppError } from '@velaros-ai/core/error'
 
 import { CloudAccountService } from '../../../../../apps/desktop/src/main/account/CloudAccountService'
@@ -31,43 +30,10 @@ const Snapshot: CloudAccountSnapshot = {
     ...Session.account,
     initials: 'VU',
   },
-  software: {
-    offerLabel: 'VelarOS Annual',
-    billingInterval: 'year',
-    accessKind: 'subscription',
-    status: 'active',
-  },
   features: {
     workbenchEditor: true,
     pluginMarketplace: true,
     experimentalFeatures: false,
-    webAgentBridge: false,
-  },
-  api: {
-    currency: 'USD',
-    included: { remainingMicros: 0 },
-    purchased: { remainingMicros: 0 },
-    promotional: { remainingMicros: 0 },
-    totalRemainingMicros: 0,
-  },
-  links: {
-    manageSubscription: 'https://velaros.example.com/account',
-    topUpApiBalance: 'https://velaros.example.com/account',
-  },
-  updatedAt: '2026-07-15T00:00:00.000Z',
-}
-
-const Benefits: CloudAccountBenefitsSnapshot = {
-  referral: {
-    code: 'VELAR',
-    inviteUrl: 'https://velaros.example.com/invite/VELAR',
-    registeredCount: 0,
-    purchasedCount: 0,
-    rewardedDays: 0,
-    maxRewardedInvites: 10,
-    remainingRewardSlots: 10,
-    registrationRewardDays: 1,
-    purchaseRewardDays: 7,
   },
   updatedAt: '2026-07-15T00:00:00.000Z',
 }
@@ -160,34 +126,6 @@ void describe('CloudAccountService startup request sharing', () => {
     assert.deepEqual(await rendererRefresh, Snapshot)
   })
 
-  void test('shares the initial Safe Storage read across different authorized requests', async () => {
-    const sessionLoad = deferred<Nullable<CloudPasswordSession>>()
-    let sessionLoadCount = 0
-    const requestedPaths: string[] = []
-    const service = createService(
-      () => {
-        sessionLoadCount += 1
-        return sessionLoad.promise
-      },
-      async (options) => {
-        const path = new URL(options.url).pathname.replace(/^\/api/u, '')
-        requestedPaths.push(path)
-        return path === '/v1/account/benefits' ? Benefits : Snapshot
-      }
-    )
-
-    const snapshot = service.getSnapshot()
-    const benefits = service.getBenefits()
-
-    await nextTurn()
-    assert.equal(sessionLoadCount, 1)
-
-    sessionLoad.resolve(Session)
-    assert.deepEqual(await snapshot, Snapshot)
-    assert.deepEqual(await benefits, Benefits)
-    assert.deepEqual(requestedPaths.toSorted(), ['/v1/account/benefits', '/v1/account/usage'])
-  })
-
   void test('binds Desktop login and logout to the installation identity', async () => {
     const requests: JsonRequestOptions[] = []
     const service = createService(
@@ -247,6 +185,45 @@ void describe('CloudAccountService startup request sharing', () => {
     assert.deepEqual(opened, ['https://velaros.example.com/account/devices'])
   })
 
+  void test('submits product feedback with client context and images', async () => {
+    let request: { url: string; authorization: Nullable<string>; form: FormData } | undefined
+    const service = createService(
+      async () => Session,
+      async () => Snapshot,
+      (async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+        assert.ok(init?.body instanceof FormData)
+        request = {
+          url: input.toString(),
+          authorization: new Headers(init.headers).get('authorization'),
+          form: init.body,
+        }
+        return Response.json({ id: 'feedback-1' })
+      }) as typeof fetch
+    )
+
+    assert.deepEqual(
+      await service.submitFeedback({
+        message: 'The model selector is unclear.',
+        images: [
+          {
+            name: 'selector.png',
+            mediaType: 'image/png',
+            bytes: new Uint8Array([1, 2, 3]),
+          },
+        ],
+        appVersion: '1.2.3',
+        platform: 'macOS',
+      }),
+      { id: 'feedback-1' }
+    )
+    assert.equal(request?.url, 'https://cloud.example.com/api/v1/feedback')
+    assert.equal(request?.authorization, `Bearer ${Session.accessToken}`)
+    assert.equal(request?.form.get('message'), 'The model selector is unclear.')
+    assert.equal(request?.form.get('appVersion'), '1.2.3')
+    assert.equal(request?.form.get('platform'), 'macOS')
+    assert.equal((request?.form.get('images') as File).name, 'selector.png')
+  })
+
   void test('clears a same-device replaced session and preserves its reason for the next account check', async () => {
     let clearCount = 0
     const service = new CloudAccountService(
@@ -273,8 +250,9 @@ void describe('CloudAccountService startup request sharing', () => {
     await assert.rejects(service.getSnapshot(), { code: 'SESSION_REPLACED' })
     assert.equal(clearCount, 1)
     assert.deepEqual(invalidated, ['session-replaced'])
-    await assert.rejects(service.getBenefits(), { code: 'SESSION_REPLACED' })
-    await assert.rejects(service.getBenefits(), { code: 'AUTH' })
+    const feedback = { message: 'test', images: [], appVersion: 'test', platform: 'test' }
+    await assert.rejects(service.submitFeedback(feedback), { code: 'SESSION_REPLACED' })
+    await assert.rejects(service.submitFeedback(feedback), { code: 'AUTH' })
   })
 
   void test('publishes a manual device revocation before returning to sign-in', async () => {
@@ -303,8 +281,9 @@ void describe('CloudAccountService startup request sharing', () => {
     await assert.rejects(service.getSnapshot(), { code: 'DEVICE_REVOKED' })
     assert.equal(clearCount, 1)
     assert.deepEqual(invalidated, ['device-revoked'])
-    await assert.rejects(service.getBenefits(), { code: 'DEVICE_REVOKED' })
-    await assert.rejects(service.getBenefits(), { code: 'AUTH' })
+    const feedback = { message: 'test', images: [], appVersion: 'test', platform: 'test' }
+    await assert.rejects(service.submitFeedback(feedback), { code: 'DEVICE_REVOKED' })
+    await assert.rejects(service.submitFeedback(feedback), { code: 'AUTH' })
   })
 
   void test('authenticates canary update catalog and strips credentials before GitHub download', async () => {

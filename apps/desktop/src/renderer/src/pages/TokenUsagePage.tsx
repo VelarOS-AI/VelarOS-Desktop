@@ -1,11 +1,4 @@
-import {
-  type CSSProperties,
-  type ReactElement,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react'
+import { type CSSProperties, type ReactElement, useMemo, useState } from 'react'
 import bedrockIconUrl from '@lobehub/icons-static-svg/icons/bedrock-color.svg'
 import anthropicIconUrl from '@lobehub/icons-static-svg/icons/claude-color.svg'
 import cohereIconUrl from '@lobehub/icons-static-svg/icons/cohere.svg'
@@ -24,16 +17,13 @@ import openRouterIconUrl from '@lobehub/icons-static-svg/icons/openrouter.svg'
 import perplexityIconUrl from '@lobehub/icons-static-svg/icons/perplexity-color.svg'
 import qwenIconUrl from '@lobehub/icons-static-svg/icons/qwen-color.svg'
 import zhipuIconUrl from '@lobehub/icons-static-svg/icons/zhipu-color.svg'
-import { CaretDownIcon, CaretUpIcon, ChartLineUpIcon, SparkleIcon } from '@phosphor-icons/react'
-import { isEmpty, isPresent, Log } from '@velaros-ai/core'
-import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { ChartLineUpIcon, SparkleIcon } from '@phosphor-icons/react'
+import { isEmpty, isPresent } from '@velaros-ai/core'
 import {
   CalendarDateRangePicker,
   type CalendarDateRangeValue,
 } from '@velaros-ai/ui/primitives/forms/Calendar'
 import { SegmentedControl } from '@velaros-ai/ui/primitives/forms/SegmentedControl'
-
-import type { CloudModelBillingSummary } from '@velaros/ipc'
 
 import { useChatStore } from '@hooks/chat/runtime/models/chatStore'
 import { usePetRealtimeUsageSessions } from '@/features/pet/petRealtimeUsage'
@@ -327,38 +317,17 @@ function ModelRow({
 
 export default function TokenUsagePage(): ReactElement {
   const { locale, t } = useI18n()
-  const { state: accountState, getModelBilling } = useCloudAccount()
+  const { state: accountState } = useCloudAccount()
   const { catalog: pricingCatalog } = useModelPricing()
   const sessions = useChatStore((state) => state.chat.sessions)
   const hydrated = useChatStore((state) => state.diskSessionHydrated)
   const [now] = useState(Date.now)
-  const [billingState, setBillingState] =
-    useState<Nullable<{ accountId: string; summary: CloudModelBillingSummary }>>(null)
-  const [billingLoading, setBillingLoading] = useState(false)
-  const [topUpsExpanded, setTopUpsExpanded] = useState(false)
   const [rangeSelection, setRangeSelection] = useState<TokenUsageRangeSelection>(() => ({
     mode: 'month',
     anchorDate: formatLocalDateInput(now),
   }))
   const accountId = accountState.status === 'ready' ? accountState.snapshot.account.id : undefined
   const realtimeUsageSessions = usePetRealtimeUsageSessions(accountId)
-
-  const loadBilling = useCallback(async (): Promise<void> => {
-    if (!accountId) return
-    setBillingLoading(true)
-    try {
-      const summary = await getModelBilling({ limit: 40 })
-      setBillingState({ accountId, summary })
-    } catch (error) {
-      Log.tag('cloud-model-billing').warn('Failed to load model billing', error)
-    } finally {
-      setBillingLoading(false)
-    }
-  }, [accountId, getModelBilling])
-
-  useEffect(() => {
-    void loadBilling()
-  }, [loadBilling])
 
   const registeredAt =
     accountState.status === 'ready' ? accountState.snapshot.account.registeredAt : undefined
@@ -388,14 +357,6 @@ export default function TokenUsagePage(): ReactElement {
     end: formatLocalDateInput(overview.endAt),
   }
   const rangeDisplay = formatUsageRangeDisplay(locale, overview.startAt, overview.endAt)
-  const billing = billingState && billingState.accountId === accountId ? billingState.summary : null
-  const topUps = billing?.topUps ?? []
-  const visibleTopUps = topUpsExpanded ? topUps : topUps.slice(0, 2)
-  const formatBillingNumber = (value: number | undefined): string => {
-    if (billingLoading && !billing) return '…'
-    return isPresent(value) ? value.toLocaleString(locale) : '—'
-  }
-
   const handlePresetChange = (nextMode: TokenUsageRangeMode): void => {
     if (nextMode === 'custom') return
     setRangeSelection((current) => ({
@@ -476,20 +437,6 @@ export default function TokenUsagePage(): ReactElement {
               </span>
               <strong>{overview.hasUnpricedUsage ? '—' : formatUsd(overview.costUsd)}</strong>
             </div>
-            <dl className={`${styles.metricDetails} ${styles.billingDetails}`}>
-              <div>
-                <dt>{t('account.modelBalance')}</dt>
-                <dd>{formatBillingNumber(billing?.balanceCredits)}</dd>
-              </div>
-              <div>
-                <dt>{t('account.totalModelCost')}</dt>
-                <dd>{formatBillingNumber(billing?.totalCreditsUsed)}</dd>
-              </div>
-              <div>
-                <dt>{t('account.totalTopUp')}</dt>
-                <dd>{formatBillingNumber(billing?.totalPurchasedCredits)}</dd>
-              </div>
-            </dl>
           </article>
         </section>
 
@@ -520,71 +467,8 @@ export default function TokenUsagePage(): ReactElement {
           )}
         </section>
 
-        <section className={styles.recordsSection}>
-          <h2>{t('account.topUpHistory')}</h2>
-          <div className={styles.usageTableWrap} id="account-top-up-records">
-            <table className={styles.usageTable}>
-              <thead>
-                <tr>
-                  <th>{t('account.usageTime')}</th>
-                  <th>{t('account.topUpCredits')}</th>
-                  <th>{t('account.topUpPaid')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleTopUps.map((item) => (
-                  <tr key={item.id}>
-                    <td>
-                      {new Intl.DateTimeFormat(locale, {
-                        dateStyle: 'short',
-                        timeStyle: 'short',
-                      }).format(new Date(item.completedAt))}
-                    </td>
-                    <td>
-                      <strong>+{item.creditedCredits.toLocaleString(locale)}</strong>
-                    </td>
-                    <td>
-                      <strong>
-                        {new Intl.NumberFormat(locale, {
-                          style: 'currency',
-                          currency: item.currency,
-                        }).format(item.paidMinorUnits / 100)}
-                      </strong>
-                    </td>
-                  </tr>
-                ))}
-                {!billingLoading && visibleTopUps.length === 0 && (
-                  <tr>
-                    <td colSpan={3} className={styles.emptyTopUps}>
-                      {t('account.noTopUpHistory')}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-            {billingLoading && (
-              <div className={styles.billingLoading}>{t('account.loadingBilling')}</div>
-            )}
-          </div>
-
-          {topUps.length > 2 && (
-            <Button
-              className={styles.expandButton}
-              variant="ghost"
-              size="sm"
-              aria-controls="account-top-up-records"
-              aria-expanded={topUpsExpanded}
-              onClick={() => setTopUpsExpanded((expanded) => !expanded)}
-            >
-              {topUpsExpanded ? t('account.collapseTopUps') : t('account.viewAllTopUps')}
-              {topUpsExpanded ? <CaretUpIcon size={14} /> : <CaretDownIcon size={14} />}
-            </Button>
-          )}
-        </section>
-
         <footer className={styles.notice}>
           <p>{t('account.tokenUsageDisclaimer')}</p>
-          <p>{t('account.websiteOnlyNotice')}</p>
         </footer>
       </div>
     </main>

@@ -36,12 +36,11 @@ export interface ProviderWorkspacePort {
 /**
  * 身份与可用性。
  *
- * 「这座桥现在能不能用」有三个来源（账号 entitlement、插件是否装了、以及授权动作），对桥来说
- * 它们是同一个问题，所以并成一格。版本与 edition 是配对时报给扩展的身份，同属这一格。
+ * 「这座桥现在能不能用」只取决于随包 Mod 与扩展产物是否完整。版本与 edition 是配对时报给
+ * 扩展的宿主身份；Cloud 账号和插件设置不进入这条端口。
  */
 export interface BridgeHostIdentityPort {
   isAvailable(): boolean
-  authorizeAccess(): Promise<void>
   resolveExtensionRoot(): Nullable<string>
   readonly appVersion: string
   readonly appEdition: ExternalAgentBridgeAppEdition

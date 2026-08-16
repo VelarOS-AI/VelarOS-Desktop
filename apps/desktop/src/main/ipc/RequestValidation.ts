@@ -383,14 +383,10 @@ const CloudAccountSignInRequestSchema = z.looseObject({
 
 const CloudAccountGoogleSignInRequestSchema = z.looseObject({})
 
-const CloudAccountRedeemRequestSchema = z.looseObject({
-  code: z.string().trim().min(6).max(64),
-})
-
 const CloudFeedbackSubmissionSchema = z.looseObject({
   message: z.string().trim().min(1).max(10_000),
-  appVersion: z.string().max(100).optional(),
-  platform: z.string().max(200).optional(),
+  appVersion: z.string().trim().min(1).max(100),
+  platform: z.string().trim().min(1).max(200),
   images: z
     .array(
       z.looseObject({
@@ -402,22 +398,6 @@ const CloudFeedbackSubmissionSchema = z.looseObject({
     .max(4),
 })
 
-const CloudSupportChatRequestSchema = z.looseObject({
-  message: z.string().trim().min(1).max(2_000),
-  history: z
-    .array(
-      z.looseObject({
-        role: z.enum(['user', 'assistant']),
-        content: z.string().trim().min(1).max(4_000),
-      })
-    )
-    .max(12)
-    .optional(),
-  locale: z.string().trim().min(2).max(32).optional(),
-  appVersion: z.string().max(100).optional(),
-  platform: z.string().max(200).optional(),
-})
-
 const IpcRequestArgSchemas = {
   [IpcChannel.AgentEngine_Probe]: single(AgentEngineProbeRequestSchema),
   [IpcChannel.App_CheckForUpdates]: EmptyArgsSchema,
@@ -427,22 +407,10 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Account_SignInGoogle]: single(CloudAccountGoogleSignInRequestSchema),
   [IpcChannel.Account_SignOut]: EmptyArgsSchema,
   [IpcChannel.Account_GetSnapshot]: EmptyArgsSchema,
-  [IpcChannel.Account_GetBenefits]: EmptyArgsSchema,
-  [IpcChannel.Account_GetModelBilling]: single(
-    z.looseObject({
-      provider: z.string().trim().min(1).max(80).optional(),
-      cursor: z.string().datetime().optional(),
-      limit: z.number().int().min(1).max(100).optional(),
-    })
-  ),
-  [IpcChannel.Account_UpdateManagedModelTier]: single(
-    z.enum(['free', 'lite', 'balance', 'pro', 'extra'])
-  ),
-  [IpcChannel.Account_RedeemCode]: single(CloudAccountRedeemRequestSchema),
+  [IpcChannel.Account_GetPublicModelCostCatalog]: EmptyArgsSchema,
   [IpcChannel.Account_SubmitFeedback]: single(CloudFeedbackSubmissionSchema),
-  [IpcChannel.Account_AskSupport]: single(CloudSupportChatRequestSchema),
-  [IpcChannel.Account_OpenWebsitePage]: single(z.enum(['register', 'pricing'])),
-  [IpcChannel.Account_OpenAccountPage]: single(z.enum(['manageSubscription', 'topUpApiBalance'])),
+  [IpcChannel.Account_OpenWebsitePage]: single(z.literal('register')),
+  [IpcChannel.Account_OpenAccountPage]: single(z.literal('manageDevices')),
   [IpcChannel.Chat_PersistSessionWorkspacePayloads]: single(
     ChatPersistSessionPayloadsRequestSchema
   ),

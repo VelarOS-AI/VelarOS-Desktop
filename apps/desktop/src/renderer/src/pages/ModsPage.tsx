@@ -20,7 +20,7 @@ import styles from './ModsPage.module.css'
 type Translate = (key: MessageKey, params?: TranslateParams) => string
 
 /**
- * Mods 管理页 —— 注册表**不再住设置页**，且**只列社区与用户自装的扩展**。
+ * Mods 管理页 —— 注册表**不再住设置页**，列出灵活的社区、用户与官方可选扩展。
  *
  * 设置页回答「这个功能怎么调」，本页回答「我装了什么、开着没」。
  *
@@ -29,9 +29,7 @@ type Translate = (key: MessageKey, params?: TranslateParams) => string
  * 内部账目，不是用户要在这一页读的东西（要看走 headless 与调试面板）。
  *
  * **随包官方件里只藏「基础设施」那一档**（`visibility: 'internal'`，不是折叠、也不是调试档可见，
- * 是不渲染）。出厂默认关的官方可选能力（game / remote-host）**照列在本页**：它们走的就是
- * mod 装载链，按机制归类就该住这里——docs/mod-registry-settings-organization.md §12 的分界是
- * 「会不会执行代码」，不是「官方还是社区」。详见下方 `userPacks` 处的判决注释。
+ * 是不渲染）。出厂默认关且确实走 Mod 装载链的官方可选能力（当前为 game）照列在本页。
  */
 
 /**
@@ -172,9 +170,9 @@ export default function ModsPage(): ReactElement {
   /**
    * internal（随包且出厂默认启用的基础设施）不渲染；**官方可选能力包照列**。
    *
-   * game / remote-host 曾短暂迁去「官方插件」页，用户裁决搬回：它们走的就是 mod 装载链
-   * （贡献轴 / partial 激活 / 注册表），按机制归类应住这里——§12 的分界是「会不会执行代码」，
-   * 不是「官方还是社区」。本页因此 = 社区/用户 pack + 官方可选 mod，仍无基础设施噪音。
+   * game 走的就是 mod 装载链（贡献轴 / partial 激活 / 注册表），按扩展形态归类应住这里。
+   * Mod 是灵活自定义层，来源可以是社区、用户或官方；成熟外置项目的下载接入才属于插件。
+   * Remote Host 已退出 Mod：它是所有 Agent 共用的 Desktop 原生连接能力，不会出现在本列表。
    */
   const userPacks = useMemo(() => {
     const all = [...(overview?.packs ?? []), ...(overview?.bundled ?? [])]

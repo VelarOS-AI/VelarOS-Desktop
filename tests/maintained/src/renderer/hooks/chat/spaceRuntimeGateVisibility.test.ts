@@ -3,12 +3,13 @@
  *
  * 1. **入口按注册表算**（G2）：`listEnterableSpaces` 只读 descriptor 的 `availability` +
  *    `runtimeGate`，不认识 game / engine。调用点抄一份空间闭集正是上一版反复踩的病根。
- * 2. **门不许当数据可见性开关**（G1）：门关着时该空间的存量 folder 照常出现在列表投影里，
- *    只多带一条 `runtimeGate` 裁决供卡片打徽标。停用净退场只收「新建入口 + 运行」。
+ * 2. **门不许当数据可见性开关**（G1）：门关着时该空间的存量成员照常出现在列表投影里，
+ *    `runtimeGate` 只盖在对应工作区成员上，不能污染同 folder 的标题或其他成员。
  */
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
+import { BrowserModId } from '@velaros-ai/browser/core/contracts'
 import { GameModId } from '@velaros-ai/game/contracts'
 
 import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
@@ -26,9 +27,12 @@ import {
   createSession,
 } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 
-function createProbes(open: { game?: boolean; engines?: boolean } = {}): SpaceRuntimeGateProbes {
+function createProbes(
+  open: { browser?: boolean; game?: boolean; engines?: boolean } = {}
+): SpaceRuntimeGateProbes {
   return {
-    isAgentModActive: (modId) => modId === GameModId && !!open.game,
+    isAgentModActive: (modId) =>
+      (modId === BrowserModId && open.browser !== false) || (modId === GameModId && !!open.game),
     isAdvancedRuntimeFlagEnabled: (flag) => flag === 'agentEnginesEnabled' && !!open.engines,
   }
 }
@@ -68,7 +72,7 @@ function createEngineFolderState(): ChatState {
 }
 
 void describe('space runtime gate — product entries', () => {
-  void test('lists only default spaces while every gate is closed', () => {
+  void test('lists shipped-on default spaces while opt-in gates are closed', () => {
     assert.deepEqual(listEnterableIds(createProbes()), [
       WorkspaceSpaceKind.System,
       WorkspaceSpaceKind.Project,
@@ -112,7 +116,7 @@ void describe('space runtime gate — product entries', () => {
 })
 
 void describe('space runtime gate — existing data stays visible', () => {
-  void test('keeps a gated folder in the list projection and stamps the closed gate', () => {
+  void test('keeps a gated workspace in the list projection and stamps only its member row', () => {
     const state = createEngineFolderState()
     const groups = toSidebarFolderGroups(state.sessions, state.folders, (space) =>
       resolveClosedSpaceRuntimeGate(space, createProbes())
@@ -126,21 +130,21 @@ void describe('space runtime gate — existing data stays visible', () => {
       groups[0].members.map((member) => member.memberSessionId),
       ['engine-member']
     )
-    assert.equal(groups[0].runtimeGate?.space, WorkspaceSpaceKind.Engine)
-    assert.equal(groups[0].runtimeGate?.reasonCode, 'runtime-flag-disabled')
+    assert.equal(groups[0].members[0]?.runtimeGate?.space, WorkspaceSpaceKind.Engine)
+    assert.equal(groups[0].members[0]?.runtimeGate?.reasonCode, 'runtime-flag-disabled')
   })
 
-  void test('drops the badge once the gate opens, without touching the rows', () => {
+  void test('drops the member disabled state once the gate opens, without touching the rows', () => {
     const state = createEngineFolderState()
     const groups = toSidebarFolderGroups(state.sessions, state.folders, (space) =>
       resolveClosedSpaceRuntimeGate(space, createProbes({ engines: true }))
     )
 
     assert.equal(groups.length, 1)
-    assert.equal(groups[0].runtimeGate, null)
+    assert.equal(groups[0].members[0]?.runtimeGate, null)
   })
 
-  void test('leaves ungated folders unstamped', () => {
+  void test('leaves ungated workspace members unstamped', () => {
     const member = createSession({
       id: 'system-member',
       folderId: 'plain-folder',
@@ -156,6 +160,32 @@ void describe('space runtime gate — existing data stays visible', () => {
       resolveClosedSpaceRuntimeGate(space, createProbes())
     )
 
-    assert.equal(groups[0].runtimeGate, null)
+    assert.equal(groups[0].members[0]?.runtimeGate, null)
+  })
+
+  void test('does not disable a healthy sibling workspace in the same folder', () => {
+    const browserMember = createSession({
+      id: 'browser-member',
+      folderId: 'mixed-folder',
+      space: WorkspaceSpaceKind.Browser,
+      createdAt: 10,
+    })
+    const systemMember = createSession({
+      id: 'system-member',
+      folderId: 'mixed-folder',
+      space: WorkspaceSpaceKind.System,
+      createdAt: 11,
+    })
+    const folder = {
+      ...createFolder({ id: 'mixed-folder', createdAt: 10 }),
+      memberSessionIds: [browserMember.id, systemMember.id],
+      activeMemberSessionId: systemMember.id,
+    }
+    const groups = toSidebarFolderGroups([browserMember, systemMember], [folder], (space) =>
+      resolveClosedSpaceRuntimeGate(space, createProbes({ browser: false }))
+    )
+
+    assert.equal(groups[0].members[0]?.runtimeGate?.reasonCode, 'mod-disabled')
+    assert.equal(groups[0].members[1]?.runtimeGate, null)
   })
 })

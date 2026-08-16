@@ -25,7 +25,7 @@ import type { ChatPromptFeatureId } from '@velaros-ai/agent/protocol'
 import type { ReasoningLevel } from '@velaros-ai/agent/protocol'
 import { normalizePromptFeatures } from '@velaros-ai/agent/protocol'
 import { ReasoningLevelValues } from '@velaros-ai/agent/protocol'
-import { isBlank, isEmpty, isPresent, last, Log } from '@velaros-ai/core'
+import { isBlank, isEmpty, isPresent, last } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
@@ -72,14 +72,12 @@ import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
 import { formatChatComposerLimitViolation } from '@utils/chat/chatComposerLimits'
 import {
   buildAvailableProviderModelOptions,
-  parseVelarManagedTierOptionValue,
   resolveEffectiveProviderModelSelection,
-  toVelarManagedTierOptionValue,
 } from '@utils/model/modelOptions.utils'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
-import { useCloudAccount, useCloudManagedModelConfig } from '@/runtime/account/CloudAccountContext'
+import { useCloudManagedModelConfig } from '@/runtime/account/CloudAccountContext'
 import { DesktopConversationComposerPortProvider } from '@/runtime/conversation/DesktopConversationComposerPortProvider'
 import { projectPromptFeaturesForConversationUi } from '@/runtime/conversation/projectProductConversationForUi'
 
@@ -809,7 +807,6 @@ function useScheduledTaskModelControls({
   thinkingDepth: ChatInputThinkingDepthControl
 } {
   const { t } = useI18n()
-  const { updateManagedModelTier } = useCloudAccount()
   const { config, isSaving } = useChatConfig()
   const { modelProvider } = useAppConfig()
   const managedModel = useCloudManagedModelConfig()
@@ -854,20 +851,12 @@ function useScheduledTaskModelControls({
       provider: effectiveSelection.provider,
       model:
         effectiveSelection.provider === 'velar' && managedModel
-          ? toVelarManagedTierOptionValue(managedModel.routePolicy.selectedTier)
+          ? managedModel.defaultModel
           : effectiveSelection.model,
       providers: providerModelOptions,
       disabled: disabled || isSaving,
       onChange: (nextProvider, nextModel) => {
         const provider = nextProvider as ChatProviderId
-        const tier = provider === 'velar' ? parseVelarManagedTierOptionValue(nextModel) : undefined
-        if (tier && managedModel) {
-          onModelSelectionChange(provider, managedModel.defaultModel)
-          void updateManagedModelTier(tier).catch((error) => {
-            Log.tag('cloud-account').warn('Failed to update the managed model tier', error)
-          })
-          return
-        }
         onModelSelectionChange(provider, nextModel)
       },
     }
@@ -880,7 +869,6 @@ function useScheduledTaskModelControls({
     onModelSelectionChange,
     providerModelOptions,
     t,
-    updateManagedModelTier,
   ])
 
   return {

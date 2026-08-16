@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { isFiniteNumber, toNullable } from '@velaros-ai/core'
 
 import type { AppResourcePluginCatalog } from '@velaros/ipc'
-import { type AppResourcePluginId, type AppResourcePluginRecord, type BundledAppResourcePluginId } from '@velaros/ipc'
+import { type AppResourcePluginId, type AppResourcePluginRecord } from '@velaros/ipc'
 
 import { useResult } from '@hooks/app/useResult'
 import type { MessageKey } from '@/i18n'
@@ -26,7 +26,6 @@ export interface AppResourcePluginCardViewModel {
   versionLabel: Nullable<string>
   upstreamUrl: Nullable<string>
   upstreamLabel: string
-  badgeLabel: Nullable<string>
   errorLabel: Nullable<string>
   action: AppResourcePluginActionViewModel
 }
@@ -40,8 +39,7 @@ export interface UseAppResourcePluginSettingsReturn {
   setEnabled(id: AppResourcePluginId, enabled: boolean): void
 }
 
-// 变量类型 Record<string,…> 供开放 id 索引；satisfies 对随包已知子集保持穷举（文案漏一个即红）。
-const PluginCopyKeys: Record<string, { title: MessageKey; description: MessageKey }> = {
+const PluginCopyKeys = {
   codegraph: {
     title: 'settings.pluginCodeGraphTitle',
     description: 'settings.pluginCodeGraphDescription',
@@ -58,15 +56,7 @@ const PluginCopyKeys: Record<string, { title: MessageKey; description: MessageKe
     title: 'settings.pluginWhisperTitle',
     description: 'settings.pluginWhisperDescription',
   },
-  'airjelly-injector': {
-    title: 'settings.pluginAirJellyInjectorTitle',
-    description: 'settings.pluginAirJellyInjectorDescription',
-  },
-  'web-agent-bridge': {
-    title: 'settings.pluginWebAgentBridgeTitle',
-    description: 'settings.pluginWebAgentBridgeDescription',
-  },
-} satisfies Record<BundledAppResourcePluginId, { title: MessageKey; description: MessageKey }>
+} satisfies Record<AppResourcePluginId, { title: MessageKey; description: MessageKey }>
 
 /** installer 失败原因码 → 用户可读文案。 */
 const InstallErrorCopyKeys = {
@@ -179,12 +169,6 @@ function buildPluginViewModel(
     versionLabel: version ? t('settings.pluginVersion', { version }) : null,
     upstreamUrl: toNullable(plugin.upstreamUrl),
     upstreamLabel: t('settings.pluginUpstreamLink'),
-    badgeLabel:
-      plugin.audience === 'official'
-        ? t('settings.pluginOfficialOnlyBadge')
-        : plugin.audience === 'authorized'
-          ? t('settings.pluginAuthorizedOnlyBadge')
-          : null,
     errorLabel,
     action,
   }

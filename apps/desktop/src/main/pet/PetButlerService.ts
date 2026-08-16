@@ -75,6 +75,8 @@ interface PetButlerTurn {
 }
 
 interface PetButlerServiceDeps {
+  /** Mod Loader 激活态；停用后聊天入口与在途回复都立即失效。 */
+  isAvailable: () => boolean
   /** 回复推送出口（WindowManager.sendPetChatReply）。 */
   sendReply: (event: PetChatReplyEvent) => void
   /** 记忆开关（尊重用户全局记忆设置）。 */
@@ -92,6 +94,9 @@ export class PetButlerService {
   private windowEpoch = 0
   private distillSequence = 0
   private busy = false
+  private activeRunAbortController: Nullable<AbortController> = null
+  /** 停用即换代；旧激活期的在途回合即便稍后才 settle，也不得污染或回复到新激活期。 */
+  private activationEpoch = 0
 
   constructor(
     private readonly soloExecutionService: SoloExecutionService,
@@ -106,6 +111,7 @@ export class PetButlerService {
       IpcChannel.Pet_Chat,
       async (_event, request: PetChatSendRequest): Promise<PetChatSendResult> => {
         const message = request?.message?.trim()
+        if (!this.deps.isAvailable()) return { accepted: false, reason: 'unavailable' }
         if (!message) return { accepted: false, reason: 'unavailable' }
         if (this.busy) return { accepted: false, reason: 'busy' }
 
@@ -122,7 +128,17 @@ export class PetButlerService {
     return this.busy
   }
 
+  /** Mod 停用时终止在途回合，并清掉只属于本次激活期的临时对话窗。 */
+  public deactivate(): void {
+    this.activationEpoch += 1
+    this.activeRunAbortController?.abort('pet mod disabled')
+    this.window = []
+    this.lastActiveAt = 0
+    this.windowEpoch += 1
+  }
+
   private async runChatTurn(message: string): Promise<void> {
+    const activationEpoch = this.activationEpoch
     this.expireWindowIfIdle()
     this.window.push({ role: 'user', content: message, at: Date.now() })
     this.lastActiveAt = Date.now()
@@ -132,11 +148,11 @@ export class PetButlerService {
       config = this.buildAgentConfig()
     } catch (error) {
       this.log.warn('管家模型配置解析失败', { error: AppError.getMessage(error) })
-      this.deps.sendReply({ kind: 'error', code: 'model-missing' })
+      this.sendReply({ kind: 'error', code: 'model-missing' }, activationEpoch)
       return
     }
     if (!hasDesktopAgentModelSelection(config)) {
-      this.deps.sendReply({ kind: 'error', code: 'model-missing' })
+      this.sendReply({ kind: 'error', code: 'model-missing' }, activationEpoch)
       return
     }
 
@@ -149,6 +165,7 @@ export class PetButlerService {
     })
 
     const abortController = new AbortController()
+    this.activeRunAbortController = abortController
     const timeout = setTimeout(
       () => abortController.abort('pet butler turn timed out'),
       RunTimeoutMs
@@ -161,20 +178,28 @@ export class PetButlerService {
         abortSignal: abortController.signal,
         events,
       })
+      if (activationEpoch !== this.activationEpoch || !this.deps.isAvailable()) return
       const reply = replyText.trim()
       if (!reply) {
-        this.deps.sendReply({ kind: 'error', code: 'failed' })
+        this.sendReply({ kind: 'error', code: 'failed' }, activationEpoch)
         return
       }
       this.window.push({ role: 'assistant', content: reply, at: Date.now() })
       this.lastActiveAt = Date.now()
       this.trimWindow()
-      this.deps.sendReply({ kind: 'reply', text: reply })
+      this.sendReply({ kind: 'reply', text: reply }, activationEpoch)
     } catch (error) {
       this.log.warn('管家回合执行失败', { error: AppError.getMessage(error) })
-      this.deps.sendReply({ kind: 'error', code: 'failed' })
+      this.sendReply({ kind: 'error', code: 'failed' }, activationEpoch)
     } finally {
       clearTimeout(timeout)
+      if (this.activeRunAbortController === abortController) this.activeRunAbortController = null
+    }
+  }
+
+  private sendReply(event: PetChatReplyEvent, activationEpoch: number): void {
+    if (activationEpoch === this.activationEpoch && this.deps.isAvailable()) {
+      this.deps.sendReply(event)
     }
   }
 

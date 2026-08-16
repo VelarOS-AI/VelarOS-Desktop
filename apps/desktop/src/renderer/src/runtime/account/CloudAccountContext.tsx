@@ -12,30 +12,20 @@ import { AppError } from '@velaros-ai/core/error'
 import { useLocation } from 'react-router-dom'
 
 import type { CloudAccountPageTarget } from '@velaros/ipc'
-import {
-  type CloudModelBillingQuery,
-  type CloudModelBillingSummary,
-  type CloudSupportChatRequest,
-  type CloudSupportChatResponse,
-  type CloudWebsitePageTarget,
-} from '@velaros/ipc'
+import type { CloudWebsitePageTarget } from '@velaros/ipc'
 
 import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useTimerScope } from '@hooks/generic'
 import { rendererIpc, rendererIpcAvailable } from '@/ipc'
 
 import {
-  type AccountBenefitsSnapshot,
   type CloudAccountBridge,
-  CloudAccountPreviewBenefits,
   CloudAccountPreviewQueryKey,
   CloudAccountPreviewSnapshot,
   type CloudAccountState,
   type CloudFeatureAccessSnapshot,
   type FeedbackSubmission,
   type ManagedModelConfig,
-  type ManagedModelTier,
-  type RedeemCodeResult,
   StandardCloudFeatureAccess,
 } from './cloudAccountModel'
 import { isCloudAccountAuthenticated } from './cloudAuthenticationGate.pure'
@@ -52,11 +42,6 @@ interface CloudAccountContextValue {
   readonly signInWithGoogle: () => Promise<void>
   readonly signOut: () => Promise<void>
   readonly submitFeedback: (input: FeedbackSubmission) => Promise<{ readonly id: string }>
-  readonly askSupport: (input: CloudSupportChatRequest) => Promise<CloudSupportChatResponse>
-  readonly getBenefits: () => Promise<AccountBenefitsSnapshot>
-  readonly getModelBilling: (query?: CloudModelBillingQuery) => Promise<CloudModelBillingSummary>
-  readonly updateManagedModelTier: (tier: ManagedModelTier) => Promise<void>
-  readonly redeemCode: (code: string) => Promise<RedeemCodeResult>
   readonly openWebsitePage: (target: CloudWebsitePageTarget) => Promise<void>
   readonly openAccountPage: (target: CloudAccountPageTarget) => Promise<void>
 }
@@ -93,12 +78,7 @@ export function readCloudAccountBridge(): CloudAccountBridge | undefined {
       ),
     signInWithGoogle: () => unwrap(rendererIpc.app.account.signInCloudAccountWithGoogle({})),
     getSnapshot: () => unwrap(rendererIpc.app.account.getCloudAccountSnapshot()),
-    getBenefits: () => unwrap(rendererIpc.app.account.getCloudAccountBenefits()),
-    getModelBilling: (query) => unwrap(rendererIpc.app.account.getCloudModelBilling(query)),
-    updateManagedModelTier: (tier) =>
-      unwrap(rendererIpc.app.account.updateCloudManagedModelTier(tier)),
-    getModelPricing: () => unwrap(rendererIpc.app.account.getCloudModelPricing()),
-    redeemCode: (code) => unwrap(rendererIpc.app.account.redeemCloudAccountCode(code)),
+    getPublicModelCostCatalog: () => unwrap(rendererIpc.app.account.getPublicModelCostCatalog()),
     signOut: () => unwrap(rendererIpc.app.account.signOutCloudAccount()),
     submitFeedback: (input) =>
       unwrap(
@@ -107,7 +87,6 @@ export function readCloudAccountBridge(): CloudAccountBridge | undefined {
           images: input.images.map((image) => ({ ...image, bytes: image.bytes.slice() })),
         })
       ),
-    askSupport: (input) => unwrap(rendererIpc.app.account.askCloudAccountSupport(input)),
     openWebsitePage: (target) => unwrap(rendererIpc.app.account.openCloudWebsitePage(target)),
     openAccountPage: (target) => unwrap(rendererIpc.app.account.openCloudAccountPage(target)),
     onSessionInvalidated: (listener) =>
@@ -224,96 +203,6 @@ export function CloudAccountProvider({
     [invokeAuthenticated, previewEnabled]
   )
 
-  const askSupport = useCallback(
-    async (input: CloudSupportChatRequest): Promise<CloudSupportChatResponse> => {
-      if (previewEnabled)
-        return {
-          answer: '这是 AI 客服预览回答。正式环境会依据服务端产品知识库回答。',
-          outcome: 'answered',
-          sources: [{ id: 'preview', title: 'VelarOS 产品售后知识' }],
-          quota: { used: 1, limit: 100, remaining: 99, resetsAt: '2026-08-01T00:00:00.000Z' },
-        }
-      const bridge = readCloudAccountBridge()
-      if (!bridge) throw new AppError('NETWORK', '请先登录 VelarOS，再使用 AI 客服。')
-      return invokeAuthenticated(() => bridge.askSupport(input))
-    },
-    [invokeAuthenticated, previewEnabled]
-  )
-
-  const getBenefits = useCallback(async (): Promise<AccountBenefitsSnapshot> => {
-    if (previewEnabled) return CloudAccountPreviewBenefits
-    const bridge = readCloudAccountBridge()
-    if (!bridge) throw new AppError('NETWORK', '请先登录 VelarOS。')
-    return invokeAuthenticated(() => bridge.getBenefits())
-  }, [invokeAuthenticated, previewEnabled])
-
-  const redeemCode = useCallback(
-    async (code: string): Promise<RedeemCodeResult> => {
-      if (previewEnabled) return { redeemed: true, softwareDays: 30, modelCreditMicros: 0 }
-      const bridge = readCloudAccountBridge()
-      if (!bridge) throw new AppError('NETWORK', '请先登录 VelarOS。')
-      return invokeAuthenticated(() => bridge.redeemCode(code))
-    },
-    [invokeAuthenticated, previewEnabled]
-  )
-
-  const getModelBilling = useCallback(
-    async (query?: CloudModelBillingQuery): Promise<CloudModelBillingSummary> => {
-      if (previewEnabled)
-        return {
-          balanceCredits: 8_000,
-          totalPurchasedCredits: 8_000,
-          totalPaidMinorUnits: 2_000,
-          totalPaidByCurrency: [{ currency: 'USD', minorUnits: 2_000 }],
-          totalCreditsUsed: 0,
-          topUpOffers: [],
-          topUps: [],
-          usage: [],
-        }
-      const bridge = readCloudAccountBridge()
-      if (!bridge) throw new AppError('NETWORK', '请先登录 VelarOS。')
-      return invokeAuthenticated(() => bridge.getModelBilling(query))
-    },
-    [invokeAuthenticated, previewEnabled]
-  )
-
-  const updateManagedModelTier = useCallback(
-    async (tier: ManagedModelTier): Promise<void> => {
-      if (previewEnabled) {
-        setState((current) =>
-          current.status === 'ready' && current.snapshot.managedModel
-            ? {
-                ...current,
-                snapshot: {
-                  ...current.snapshot,
-                  managedModel: {
-                    ...current.snapshot.managedModel,
-                    routePolicy: {
-                      ...current.snapshot.managedModel.routePolicy,
-                      selectedTier: tier,
-                    },
-                  },
-                },
-              }
-            : current
-        )
-        return
-      }
-      const bridge = readCloudAccountBridge()
-      if (!bridge) throw new AppError('NETWORK', '请先登录 VelarOS。')
-      const managedModel = await invokeAuthenticated(() => bridge.updateManagedModelTier(tier))
-      setState((current) =>
-        current.status === 'ready'
-          ? {
-              ...current,
-              snapshot: { ...current.snapshot, managedModel },
-            }
-          : current
-      )
-    },
-    [invokeAuthenticated, previewEnabled]
-  )
-
   const openWebsitePage = useCallback(async (target: CloudWebsitePageTarget): Promise<void> => {
     const bridge = readCloudAccountBridge()
     if (!bridge) return
@@ -329,23 +218,16 @@ export function CloudAccountProvider({
       if (previewEnabled) return
       const bridge = readCloudAccountBridge()
       if (!bridge) {
-        if (target === 'manageDevices') {
-          throw new AppError('NETWORK', 'VelarOS 账户服务不可用。')
-        }
-        return
+        throw new AppError('NETWORK', 'VelarOS 账户服务不可用。')
       }
       try {
-        if (target === 'manageDevices') {
-          await bridge.openAccountPage(target)
-        } else {
-          await invokeAuthenticated(() => bridge.openAccountPage(target))
-        }
+        await bridge.openAccountPage(target)
       } catch (error) {
         Log.tag('cloud-account').warn('Failed to open a VelarOS account page', error)
-        if (target === 'manageDevices') throw error
+        throw error
       }
     },
-    [invokeAuthenticated, previewEnabled]
+    [previewEnabled]
   )
 
   useEffect((): void => {
@@ -442,11 +324,6 @@ export function CloudAccountProvider({
     signInWithGoogle,
     signOut,
     submitFeedback,
-    askSupport,
-    getBenefits,
-    getModelBilling,
-    updateManagedModelTier,
-    redeemCode,
     openWebsitePage,
     openAccountPage,
   }
@@ -469,9 +346,13 @@ export function useCloudFeatureAccess(): CloudFeatureAccess {
       state.status === 'ready'
         ? {
             workbenchEditor: true,
+            pluginMarketplace: true,
             experimentalFeatures:
               !!state.snapshot.account.official || !!state.snapshot.account.administrator,
-            managedModel: !!state.snapshot.managedModel?.enabled,
+            managedModel:
+              (!!state.snapshot.account.official || !!state.snapshot.account.administrator) &&
+              state.snapshot.managedModel?.enabled === true &&
+              state.snapshot.managedModel.models.length === 1,
             resolved: true,
           }
         : {
@@ -485,5 +366,10 @@ export function useCloudFeatureAccess(): CloudFeatureAccess {
 
 export function useCloudManagedModelConfig(): ManagedModelConfig | undefined {
   const { state } = useCloudAccount()
-  return state.status === 'ready' ? state.snapshot.managedModel : undefined
+  if (state.status !== 'ready') return undefined
+  if (!state.snapshot.account.official && !state.snapshot.account.administrator) return undefined
+  const managedModel = state.snapshot.managedModel
+  return managedModel?.enabled === true && managedModel.models.length === 1
+    ? managedModel
+    : undefined
 }

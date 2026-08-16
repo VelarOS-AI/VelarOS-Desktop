@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { BundledAppResourcePluginIdList } from '../../../../../apps/desktop/src/shared/constants/appResourcePlugins'
+import { AppResourcePluginIdList } from '../../../../../apps/desktop/src/shared/constants/appResourcePlugins'
 import { AppResourcePluginService } from '../../../../../apps/desktop/src/main/resources/AppResourcePluginService'
 
 const missingResolver = { resolve: () => null }
@@ -22,8 +22,6 @@ void describe('AppResourcePluginService marketplace catalog', () => {
       markItDownResolver: missingResolver,
       computerUseResolver: missingResolver,
       whisperResolver: missingResolver,
-      webAgentBridgeResolver: missingResolver,
-      airJellyInjectorResolver: missingResolver,
       now: () => 123,
     })
 
@@ -32,9 +30,7 @@ void describe('AppResourcePluginService marketplace catalog', () => {
     assert.equal(catalog.generatedAt, 123)
     assert.deepEqual(
       catalog.plugins.map((plugin) => plugin.id),
-      BundledAppResourcePluginIdList.filter(
-        (id) => id !== 'airjelly-injector' && id !== 'web-agent-bridge'
-      )
+      AppResourcePluginIdList
     )
     for (const plugin of catalog.plugins) {
       assert.equal(plugin.installed, false)
@@ -44,49 +40,4 @@ void describe('AppResourcePluginService marketplace catalog', () => {
     }
   })
 
-  void test('publishes the official injector only for verified official accounts', () => {
-    const service = new AppResourcePluginService({
-      ...enablementStubs,
-      codeGraphResolver: missingResolver,
-      markItDownResolver: missingResolver,
-      computerUseResolver: missingResolver,
-      whisperResolver: missingResolver,
-      webAgentBridgeResolver: missingResolver,
-      airJellyInjectorResolver: missingResolver,
-      officialPluginAccess: () => true,
-      now: () => 123,
-    })
-
-    const plugin = service
-      .listCatalog()
-      .plugins.find((candidate) => candidate.id === 'airjelly-injector')
-
-    assert.ok(plugin)
-    assert.equal(plugin.audience, 'official')
-    assert.equal(plugin.publisher, 'VelarOS × AirJelly')
-    assert.equal(plugin.upstreamUrl, undefined)
-  })
-
-  void test('publishes the webpage bridge only for an independently authorized account', () => {
-    const service = new AppResourcePluginService({
-      ...enablementStubs,
-      codeGraphResolver: missingResolver,
-      markItDownResolver: missingResolver,
-      computerUseResolver: missingResolver,
-      whisperResolver: missingResolver,
-      webAgentBridgeResolver: missingResolver,
-      airJellyInjectorResolver: missingResolver,
-      webAgentBridgeAccess: () => true,
-    })
-
-    const plugin = service
-      .listCatalog()
-      .plugins.find((candidate) => candidate.id === 'web-agent-bridge')
-
-    assert.ok(plugin)
-    assert.equal(plugin.audience, 'authorized')
-    assert.equal(plugin.publisher, 'VelarOS')
-    assert.equal(plugin.status, 'missing')
-    assert.equal(plugin.canInstall, true)
-  })
 })

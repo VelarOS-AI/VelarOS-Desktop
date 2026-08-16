@@ -12,7 +12,7 @@ import { AppError } from '@velaros-ai/core/error'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
 import * as tar from 'tar'
 
-import type { AppResourcePluginId, BundledAppResourcePluginId } from '@velaros/ipc'
+import type { AppResourcePluginId } from '@velaros/ipc'
 import { type AppResourcePluginInstallState } from '@velaros/ipc'
 
 import { storagePathService } from '../storage/core/PathService'
@@ -39,15 +39,12 @@ interface PluginArtifactManifestEntry {
 }
 
 /** 各插件在安装根下的一级目录名（与 out/resources 及各 resolver 的扫描约定一致）。 */
-// 变量类型 Record<string,string> 供开放 id 索引；satisfies 对随包已知子集保持穷举（漏一个即红）。
-const PluginToolDirs: Record<string, string> = {
+const PluginToolDirs = {
   codegraph: 'codegraph',
   markitdown: 'markitdown',
   computeruse: 'computer-use',
   whisper: 'whisper',
-  'web-agent-bridge': 'web-agent-bridge',
-  'airjelly-injector': 'airjelly-injector',
-} satisfies Record<BundledAppResourcePluginId, string>
+} satisfies Record<AppResourcePluginId, string>
 
 interface AppResourcePluginInstallerDependencies {
   installRoot?: () => string

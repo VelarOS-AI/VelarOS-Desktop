@@ -95,7 +95,7 @@ export type SystemModStatus = 'active' | 'partial' | 'rejected' | 'inactive'
  *
  * `internal` = 随包且未被壳标为可选，即基础设施：用户没有决策要做，注册表里不该占版面
  * （用户原话「系统内部的这些模块不要对外进行展示」）。`user` = 用户装的，或随包但被壳
- * 显式标为**可选能力**的（browser / game / remote-host 这类）——必须露出来，否则打包版里
+ * 显式标为**可选能力**的（browser / game 这类）——必须露出来，否则打包版里
  * 根本没有启停入口。
  *
  * 判据是壳的**显式可选位**，不是「出厂默认开不开」：browser 默认必须开着又必须可停，

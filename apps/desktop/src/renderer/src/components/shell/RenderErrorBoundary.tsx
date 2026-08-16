@@ -62,7 +62,10 @@ function createRenderErrorFeedbackMessage(error: Error): string {
 }
 
 function getFeedbackPlatform(): string {
-  return [navigator.platform, navigator.userAgent].filter((value) => !!value).join(' | ').slice(0, 200)
+  return [navigator.platform, navigator.userAgent]
+    .filter((value) => !!value)
+    .join(' | ')
+    .slice(0, 200)
 }
 
 /** 全局兜底的整页降级：错误结果 + 重新加载。挂在 I18nProvider 之下才能取到文案。 */
@@ -122,6 +125,7 @@ export function ChatMessageRenderFailureAlert({
       await submitFeedback({
         message: createRenderErrorFeedbackMessage(error),
         images: [],
+        appVersion: import.meta.env.DEV ? 'development' : 'unknown',
         platform: getFeedbackPlatform(),
       })
       setFeedbackStatus('sent')
@@ -189,9 +193,7 @@ export function ChatMessageRenderFailureAlert({
 
   return (
     <div className={styles.chatMessageRenderFailure} role="alert">
-      <div className={styles.chatMessageRenderFailureTitle}>
-        {t('chat.messageRenderFailed')}
-      </div>
+      <div className={styles.chatMessageRenderFailureTitle}>{t('chat.messageRenderFailed')}</div>
       <div className={styles.chatMessageRenderFailureDescription}>
         {t('chat.messageRenderDescription')}
       </div>

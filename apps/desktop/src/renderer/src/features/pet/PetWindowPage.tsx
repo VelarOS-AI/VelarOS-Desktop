@@ -169,16 +169,21 @@ type PetReplyAction = 'open-microphone-settings'
 interface PetWindowPageProps {
   initialGreeting: Nullable<{ text: string; autoDismissMs?: number; speak?: boolean }>
   initialRealtimeOnboarding: boolean
+  initialModIntroduction: boolean
 }
 
 export function PetWindowPage({
   initialGreeting,
   initialRealtimeOnboarding,
+  initialModIntroduction,
 }: PetWindowPageProps): ReactElement {
   const { locale, t } = useI18n()
   const timers = useTimerScope('PetWindowPage')
   const realtimeVoice = usePetRealtimeVoice()
-  const [mood, setMood] = useState<PetMood>(initialGreeting ? 'active' : 'idle')
+  const resolvedInitialGreeting =
+    initialGreeting ??
+    (initialModIntroduction ? { text: t('tour.petTourGreeting'), autoDismissMs: 16_000 } : null)
+  const [mood, setMood] = useState<PetMood>(resolvedInitialGreeting ? 'active' : 'idle')
   const [sleeping, setSleeping] = useState(false)
   const [menuEntries, setMenuEntries] = useState<Nullable<ExplorationEntry[]>>(null)
   const [greetingKey, setGreetingKey] = useState<(typeof GreetingKeys)[number]>(GreetingKeys[0])
@@ -187,7 +192,9 @@ export function PetWindowPage({
   /** 管家在想：等待 Pet_ChatReply 期间的思考态（动画 + 「…」泡）。 */
   const [thinking, setThinking] = useState(false)
   /** 管家最近一条回复或可见错误；统一显示在猫头顶气泡里，点猫或超时收起。 */
-  const [replyText, setReplyText] = useState<Nullable<string>>(toNullable(initialGreeting?.text))
+  const [replyText, setReplyText] = useState<Nullable<string>>(
+    toNullable(resolvedInitialGreeting?.text)
+  )
   const [replyAction, setReplyAction] = useState<Nullable<PetReplyAction>>(null)
   const expanded = !!(menuEntries || thinking || replyText || statusText || realtimeVoice.active)
   const [panelReady, setPanelReady] = useState(false)
@@ -227,10 +234,10 @@ export function PetWindowPage({
 
   // 新建宠物窗时把问候作为首帧状态传入，不再依赖窗口加载后的易丢 IPC 时序。
   useEffect(() => {
-    if (!initialGreeting) return
-    if (initialGreeting.speak) speakPetText(initialGreeting.text)
+    if (!resolvedInitialGreeting) return
+    if (resolvedInitialGreeting.speak) speakPetText(resolvedInitialGreeting.text)
     const lease = timers.after(
-      initialGreeting.autoDismissMs ?? ReplyHoldMs,
+      resolvedInitialGreeting.autoDismissMs ?? ReplyHoldMs,
       () => {
         setReplyText(null)
         setReplyAction(null)
@@ -243,9 +250,9 @@ export function PetWindowPage({
       lease.dispose()
     }
   }, [
-    initialGreeting?.autoDismissMs,
-    initialGreeting?.speak,
-    initialGreeting?.text,
+    resolvedInitialGreeting?.autoDismissMs,
+    resolvedInitialGreeting?.speak,
+    resolvedInitialGreeting?.text,
     speakPetText,
     timers,
   ])

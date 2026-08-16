@@ -3,7 +3,9 @@ import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
 import { SettingsCard, SettingsRow, SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
 import type { ReactElement } from 'react'
 
-import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
+import type { ModSettingValue } from '@velaros/ipc'
+
+import { PetModId, PetModSettingKey, resolvePetProactiveCompanionConfig } from '@shared/pet/PetMod'
 import { usePetWindowSettings } from '@hooks/settings/usePetWindowSettings'
 import { useI18n } from '@/i18n'
 
@@ -18,14 +20,19 @@ import { RealtimeAudioSettingsCard } from '../model/RealtimeAudioSettingsCard'
  *
  * 分区标题刻意不叫「哈基米」——那是 tab 名，再写一遍等于占一行说废话。
  *
- * **本分区不自己判可用性**：哈基米要保持随时可卸载，所以「装了才有这个 tab」由注册层决定
- * （见 `materializeRemovableFeatureContributions`）。分区内部再判一次门，就会在能力不在时
+ * **本分区不自己判可用性**：哈基米要保持随时可停用，所以「激活才有这个 tab」由注册层决定
+ * （见 `materializePetModSettingsContribution`）。分区内部再判一次门，就会在能力不在时
  * 留下一个空 tab——那正是「内置」的样子。
  */
-export function PetSettingsSection(): ReactElement {
+export function PetSettingsSection(props: {
+  values: Readonly<Record<string, unknown>>
+  onChange: (modId: string, key: string, value: ModSettingValue) => void
+}): ReactElement {
   const { t } = useI18n()
   const petSettings = usePetWindowSettings()
-  const proactiveCompanion = useAppConfig().proactiveCompanion
+  const proactiveCompanion = resolvePetProactiveCompanionConfig(props.values)
+  const setValue = (key: string, value: ModSettingValue): void =>
+    props.onChange(PetModId, key, value)
 
   return (
     <SettingsSection title={t('settings.petGroupPresenceTitle')}>
@@ -43,8 +50,8 @@ export function PetSettingsSection(): ReactElement {
           >
             <Switch
               size="sm"
-              checked={proactiveCompanion.config.enabled}
-              onCheckedChange={(enabled) => void proactiveCompanion.setConfig({ enabled })}
+              checked={proactiveCompanion.enabled}
+              onCheckedChange={(enabled) => setValue(PetModSettingKey.proactiveEnabled, enabled)}
             />
           </SettingsRow>
 
@@ -54,9 +61,11 @@ export function PetSettingsSection(): ReactElement {
           >
             <Switch
               size="sm"
-              checked={proactiveCompanion.config.voiceEnabled}
-              disabled={!proactiveCompanion.config.enabled}
-              onCheckedChange={(voiceEnabled) => void proactiveCompanion.setConfig({ voiceEnabled })}
+              checked={proactiveCompanion.voiceEnabled}
+              disabled={!proactiveCompanion.enabled}
+              onCheckedChange={(voiceEnabled) =>
+                setValue(PetModSettingKey.proactiveVoiceEnabled, voiceEnabled)
+              }
             />
           </SettingsRow>
 
@@ -66,10 +75,10 @@ export function PetSettingsSection(): ReactElement {
           >
             <Switch
               size="sm"
-              checked={proactiveCompanion.config.observeMemory}
-              disabled={!proactiveCompanion.config.enabled}
+              checked={proactiveCompanion.observeMemory}
+              disabled={!proactiveCompanion.enabled}
               onCheckedChange={(observeMemory) =>
-                void proactiveCompanion.setConfig({ observeMemory })
+                setValue(PetModSettingKey.proactiveObserveMemory, observeMemory)
               }
             />
           </SettingsRow>
@@ -87,12 +96,13 @@ export function PetSettingsSection(): ReactElement {
                 min={0}
                 max={23}
                 aria-label={t('settings.petProactiveQuietHoursStart')}
-                value={proactiveCompanion.config.quietHoursStart}
-                disabled={!proactiveCompanion.config.enabled}
+                value={proactiveCompanion.quietHoursStart}
+                disabled={!proactiveCompanion.enabled}
                 onChange={(event) =>
-                  void proactiveCompanion.setConfig({
-                    quietHoursStart: Math.min(23, Math.max(0, +event.target.value)),
-                  })
+                  setValue(
+                    PetModSettingKey.proactiveQuietHoursStart,
+                    Math.min(23, Math.max(0, +event.target.value))
+                  )
                 }
               />
               <span aria-hidden>–</span>
@@ -103,20 +113,21 @@ export function PetSettingsSection(): ReactElement {
                 min={0}
                 max={23}
                 aria-label={t('settings.petProactiveQuietHoursEnd')}
-                value={proactiveCompanion.config.quietHoursEnd}
-                disabled={!proactiveCompanion.config.enabled}
+                value={proactiveCompanion.quietHoursEnd}
+                disabled={!proactiveCompanion.enabled}
                 onChange={(event) =>
-                  void proactiveCompanion.setConfig({
-                    quietHoursEnd: Math.min(23, Math.max(0, +event.target.value)),
-                  })
+                  setValue(
+                    PetModSettingKey.proactiveQuietHoursEnd,
+                    Math.min(23, Math.max(0, +event.target.value))
+                  )
                 }
               />
               <Switch
                 size="sm"
-                checked={proactiveCompanion.config.quietHoursEnabled}
-                disabled={!proactiveCompanion.config.enabled}
+                checked={proactiveCompanion.quietHoursEnabled}
+                disabled={!proactiveCompanion.enabled}
                 onCheckedChange={(quietHoursEnabled) =>
-                  void proactiveCompanion.setConfig({ quietHoursEnabled })
+                  setValue(PetModSettingKey.proactiveQuietHoursEnabled, quietHoursEnabled)
                 }
               />
             </div>
@@ -132,12 +143,13 @@ export function PetSettingsSection(): ReactElement {
               type="number"
               min={0}
               max={24}
-              value={proactiveCompanion.config.dailyInterruptionLimit}
-              disabled={!proactiveCompanion.config.enabled}
+              value={proactiveCompanion.dailyInterruptionLimit}
+              disabled={!proactiveCompanion.enabled}
               onChange={(event) =>
-                void proactiveCompanion.setConfig({
-                  dailyInterruptionLimit: Math.min(24, Math.max(0, +event.target.value)),
-                })
+                setValue(
+                  PetModSettingKey.proactiveDailyInterruptionLimit,
+                  Math.min(24, Math.max(0, +event.target.value))
+                )
               }
             />
           </SettingsRow>
@@ -154,12 +166,13 @@ export function PetSettingsSection(): ReactElement {
                 min={1}
                 max={1440}
                 aria-label={t('settings.petProactiveGlobalCooldown')}
-                value={proactiveCompanion.config.globalCooldownMinutes}
-                disabled={!proactiveCompanion.config.enabled}
+                value={proactiveCompanion.globalCooldownMinutes}
+                disabled={!proactiveCompanion.enabled}
                 onChange={(event) =>
-                  void proactiveCompanion.setConfig({
-                    globalCooldownMinutes: Math.min(1440, Math.max(1, +event.target.value)),
-                  })
+                  setValue(
+                    PetModSettingKey.proactiveGlobalCooldownMinutes,
+                    Math.min(1440, Math.max(1, +event.target.value))
+                  )
                 }
               />
               <span>/</span>
@@ -170,12 +183,13 @@ export function PetSettingsSection(): ReactElement {
                 min={1}
                 max={10080}
                 aria-label={t('settings.petProactiveTopicCooldown')}
-                value={proactiveCompanion.config.topicCooldownMinutes}
-                disabled={!proactiveCompanion.config.enabled}
+                value={proactiveCompanion.topicCooldownMinutes}
+                disabled={!proactiveCompanion.enabled}
                 onChange={(event) =>
-                  void proactiveCompanion.setConfig({
-                    topicCooldownMinutes: Math.min(10080, Math.max(1, +event.target.value)),
-                  })
+                  setValue(
+                    PetModSettingKey.proactiveTopicCooldownMinutes,
+                    Math.min(10080, Math.max(1, +event.target.value))
+                  )
                 }
               />
             </div>

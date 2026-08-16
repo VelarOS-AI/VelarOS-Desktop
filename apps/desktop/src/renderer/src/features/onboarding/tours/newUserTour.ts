@@ -1,7 +1,6 @@
 /**
  * 新用户功能引导（当前版，偏好与决策驱动）：
- * 欢迎 → 官方成员专属 AirJelly 推荐与插件市场说明（普通用户后置说明市场）
- * → 聊天讲解 → 三工作区三选一 → 选择感兴趣的话题 →
+ * 欢迎 → 个性化偏好 → 聊天讲解 → 三工作区三选一 → 选择感兴趣的话题 →
  * 亲手发送 → 聚光输出区等完整回答 → 决定继续追问或进入下一步 → 通用设置 → 收尾。
  *
  * 这里只保留当前版本的步骤定义，不维护旧版步骤分支；引擎与 UI 不感知具体步骤。
@@ -31,12 +30,10 @@ import { resolveHookEventAfterSequence } from '../model/hookEventCursor'
 import { goToTourStep, selectTourBranch } from '../model/tourController'
 import type {
   TourDefinition,
-  TourEligibilityContext,
   TourStepDefinition,
   TourTopicChoiceDefinition,
 } from '../model/tourTypes'
 
-const AirJellyPluginId = 'airjelly-injector'
 let activeOnboardingSessionId: Nullable<string> = null
 
 const WidgetPromptEnhancement = {
@@ -306,14 +303,9 @@ function resetNewUserTourRuntime(): void {
   resetOnboardingInteractionState()
 }
 
-/** 插件推荐屏资格：仅官方成员，且当前目录确实下发了 AirJelly。 */
-function isPluginOfferEligible(context: TourEligibilityContext): boolean {
-  return context.officialAccount && context.plugins.some((plugin) => plugin.id === AirJellyPluginId)
-}
-
 export const NewUserTour: TourDefinition = {
   id: 'new-user',
-  version: 41,
+  version: 43,
   onStart: resetNewUserTourRuntime,
   eventSources: {
     'composer-add-menu-opened': (emit) => {
@@ -476,7 +468,6 @@ export const NewUserTour: TourDefinition = {
       titleKey: 'tour.welcomeTitle',
       bodyKey: 'tour.welcomeBody',
       ctaKey: 'tour.welcomeCta',
-      voiceGuideCtaKey: 'tour.welcomeVoiceCta',
       advance: { kind: 'next' },
     },
     {
@@ -494,15 +485,6 @@ export const NewUserTour: TourDefinition = {
       hintKey: 'tour.profileHint',
       content: 'onboarding-profile',
       advance: { kind: 'anchor-click' },
-    },
-    {
-      id: 'plugin-offer',
-      titleKey: 'tour.pluginOfferTitle',
-      bodyKey: 'tour.pluginOfferBody',
-      content: 'plugin-offer',
-      ctaKey: 'tour.next',
-      advance: { kind: 'next' },
-      when: isPluginOfferEligible,
     },
     {
       id: 'chat-home',
@@ -990,26 +972,14 @@ export const NewUserTour: TourDefinition = {
     // 这三步的锚点全在那张面板上，留着就是死锚点。
     // 插件市场是设置板块的最后一个功能页；结束后统一回到侧栏页面导航。
     {
-      id: 'plugin-marketplace-official',
+      id: 'plugin-marketplace',
       anchorId: 'plugin-marketplace-options',
-      titleKey: 'tour.pluginMarketplaceOfficialTitle',
-      bodyKey: 'tour.pluginMarketplaceOfficialBody',
+      titleKey: 'tour.pluginMarketplaceTitle',
+      bodyKey: 'tour.pluginMarketplaceBody',
       location: { page: 'settings', settingsTab: 'plugins' },
       placement: 'left',
       missingAnchor: 'center',
       advance: { kind: 'next' },
-      when: (context) => context.officialAccount,
-    },
-    {
-      id: 'plugin-marketplace-regular',
-      anchorId: 'plugin-marketplace-options',
-      titleKey: 'tour.pluginMarketplaceRegularTitle',
-      bodyKey: 'tour.pluginMarketplaceRegularBody',
-      location: { page: 'settings', settingsTab: 'plugins' },
-      placement: 'left',
-      missingAnchor: 'center',
-      advance: { kind: 'next' },
-      when: (context) => !context.officialAccount,
     },
     {
       id: 'settings-section-finish',
@@ -1228,7 +1198,6 @@ export const NewUserTour: TourDefinition = {
       anchorId: 'sidebar-account-tour',
       titleKey: 'tour.skipRestartTitle',
       bodyKey: 'tour.skipRestartBody',
-      ctaKey: 'tour.meetPetCta',
       placement: 'right',
       missingAnchor: 'center',
       retreatTargetStepId: 'finish-open-account',

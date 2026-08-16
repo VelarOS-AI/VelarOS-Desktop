@@ -45,19 +45,3 @@
 .form button.registerLink {
   @apply m-0 h-auto w-auto p-0 text-xs;
 }
-
-.seatConflictDialog {
-  @apply max-w-md;
-}
-
-.seatConflictFooter {
-  @apply flex-row items-center justify-between gap-4;
-}
-
-.seatConflictFooter span {
-  @apply text-sm font-medium text-foreground;
-}
-
-.seatConflictError {
-  @apply m-0 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive;
-}

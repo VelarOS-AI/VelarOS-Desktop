@@ -4,7 +4,7 @@ import { isBlank, Log } from '@velaros-ai/core'
 import type { RealtimeAudioSettingsSnapshot } from '@velaros/ipc'
 import { type RealtimeAudioSettingsUpdateRequest, type SystemDirectRealtimeAudioProviderId, type SystemRealtimeAudioConfig, type SystemRealtimeAudioProviderConfig, type SystemRealtimeAudioProviderId } from '@velaros/ipc'
 
-import { DefaultSystemConfig } from '@shared/constants/config'
+import { DefaultPetRealtimeAudioConfig } from '@shared/pet/PetMod'
 import { useMemoizedFn } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 
@@ -31,9 +31,7 @@ export interface RealtimeAudioSettingsModel {
 }
 
 export function useRealtimeAudioSettings(): RealtimeAudioSettingsModel {
-  const [config, setConfigState] = useState<SystemRealtimeAudioConfig>(
-    DefaultSystemConfig.realtimeAudio
-  )
+  const [config, setConfigState] = useState<SystemRealtimeAudioConfig>(DefaultPetRealtimeAudioConfig)
   const [apiKey, setAPIKeyState] = useState('')
   const [apiKeyConfiguredByProvider, setAPIKeyConfiguredByProvider] = useState(EmptyConfiguredState)
   const [loading, setLoading] = useState(true)

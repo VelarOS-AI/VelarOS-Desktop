@@ -33,7 +33,7 @@ function storedSession(overrides: Partial<StoredChatSession>): StoredChatSession
 }
 
 void describe('存量会话的执行模式读入即迁移', () => {
-  void test('旧形态的 plan 能力与 goalMode 布尔一起落到模式布尔上，能力轴被剥干净', () => {
+  void test('旧形态的 plan 能力与 goalMode 布尔一起落到模式布尔上，能力轴只保留合法常开项', () => {
     const restored = restoreSessionFromDisk(
       storedSession({
         goalMode: true,
@@ -43,7 +43,7 @@ void describe('存量会话的执行模式读入即迁移', () => {
 
     assert.equal(restored.planMode, true)
     assert.equal(restored.goalMode, true)
-    assert.deepEqual(restored.promptFeatures, ['html-artifact'])
+    assert.deepEqual(restored.promptFeatures, ['html-artifact', 'widget'])
   })
 
   void test('新形态直接读 executionModes，不依赖任何旧字段', () => {
@@ -60,7 +60,7 @@ void describe('存量会话的执行模式读入即迁移', () => {
       storedSession({ promptFeatures: ['proposal', 'not-a-feature', 'html-artifact'] })
     )
 
-    assert.deepEqual(restored.promptFeatures, ['html-artifact'])
+    assert.deepEqual(restored.promptFeatures, ['html-artifact', 'widget'])
   })
 })
 

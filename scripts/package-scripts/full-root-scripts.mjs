@@ -17,19 +17,19 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['build:packages', 'node scripts/build/buildPackageTopology.mjs'],
   [
     'package:mac',
-    'node scripts/build/assertNativePackageHost.mjs darwin && bun run scripts:run release:1.0 && electron-vite build && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && electron-builder --mac --publish never && node scripts/build/verifyMacLaunch.mjs',
+    'node scripts/build/assertNativePackageHost.mjs darwin && bun run scripts:run release:1.0 && node scripts/build/packageWebAgentBridgeMod.mjs && electron-vite build && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && electron-builder --mac --publish never && node scripts/build/verifyMacLaunch.mjs',
   ],
   [
     'package:win',
-    'node scripts/build/assertNativePackageHost.mjs win32 && bun run scripts:run release:1.0 && electron-vite build && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && electron-builder --win --publish never',
+    'node scripts/build/assertNativePackageHost.mjs win32 && bun run scripts:run release:1.0 && node scripts/build/packageWebAgentBridgeMod.mjs && electron-vite build && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && electron-builder --win --publish never',
   ],
   [
     'package:linux',
-    'node scripts/build/assertNativePackageHost.mjs linux && bun run scripts:run release:1.0 && electron-vite build && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && electron-builder --linux --publish never',
+    'node scripts/build/assertNativePackageHost.mjs linux && bun run scripts:run release:1.0 && node scripts/build/packageWebAgentBridgeMod.mjs && electron-vite build && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && electron-builder --linux --publish never',
   ],
   [
     'package:dir',
-    'node scripts/build/releaseSecurity.mjs && electron-builder --dir --publish never',
+    'node scripts/build/packageWebAgentBridgeMod.mjs && node scripts/build/releaseSecurity.mjs && electron-builder --dir --publish never',
   ],
   ['package:bundle', 'node scripts/build/packageDistributionBundle.mjs'],
   ['release:mac', 'bun run scripts:run package:mac && bun run scripts:run package:bundle'],
@@ -50,12 +50,12 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   [
     // 平台 schema、协议快照与 UI 契约门由 VelarOS-Platform 各 owner 包自持。
     'check',
-    'node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:script-contract && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:agent-lab && node scripts/package-scripts/run.mjs check:renderer-agent && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:agent-mods && node scripts/package-scripts/run.mjs check:kernel-assembly && node scripts/package-scripts/run.mjs check:mod-installer && node scripts/package-scripts/run.mjs check:settings-registry && node scripts/package-scripts/run.mjs check:external-agent && node scripts/package-scripts/run.mjs check:tool-identities && node scripts/package-scripts/run.mjs check:tool-budget && node scripts/package-scripts/run.mjs check:shell-contributions && node scripts/package-scripts/run.mjs check:shell-renderers && node scripts/package-scripts/run.mjs check:shell-slots-broker && node scripts/package-scripts/run.mjs check:hook-deps && node scripts/package-scripts/run.mjs check:dead-exports && bun run lint && bun run typecheck',
+    'node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:script-contract && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:agent-lab && node scripts/package-scripts/run.mjs check:renderer-agent && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:agent-mods && node scripts/package-scripts/run.mjs check:release-mods && node scripts/package-scripts/run.mjs check:kernel-assembly && node scripts/package-scripts/run.mjs check:mod-installer && node scripts/package-scripts/run.mjs check:settings-registry && node scripts/package-scripts/run.mjs check:external-agent && node scripts/package-scripts/run.mjs check:tool-identities && node scripts/package-scripts/run.mjs check:tool-budget && node scripts/package-scripts/run.mjs check:shell-contributions && node scripts/package-scripts/run.mjs check:shell-renderers && node scripts/package-scripts/run.mjs check:shell-slots-broker && node scripts/package-scripts/run.mjs check:hook-deps && node scripts/package-scripts/run.mjs check:dead-exports && bun run lint && bun run typecheck',
   ],
   [
     // Project preflight 与 UI 组件目录门由 VelarOS-Platform 各 owner 包自持。
     'release:1.0',
-    'bun run typecheck && node scripts/package-scripts/run.mjs check:architecture:changed --no-baseline && git diff --check',
+    'node scripts/package-scripts/run.mjs check:release-mods && bun run typecheck && node scripts/package-scripts/run.mjs check:architecture:changed --no-baseline && git diff --check',
   ],
   ['arch-guard:velaros-plugin-build', 'bun run --cwd packages/arch-guard-velaros build'],
   // `--no-prune-stale-baseline`：门不许改棘轮。arch-guard `run` 默认 prune —— 它会把指纹失配的
@@ -104,6 +104,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['check:renderer-model', 'node scripts/checks/rendererModelBoundary.mjs'],
   // 构造级探针：Desktop AgentModRuntime 两级注册机接线 + mod 门面四态(零 Electron/IO 全注入)，bun 直驱 TS。
   ['check:agent-mods', 'bun scripts/checks/agentModWiring.mjs'],
+  ['check:release-mods', 'bun scripts/checks/desktopModReleaseProfile.mjs'],
   // 构造级探针：进程内 Kernel 组装(module host 起→三能力注册→调用→dispose)，零 socket 零子进程。
   ['check:kernel-assembly', 'bun scripts/checks/kernelAssembly.mjs'],
   // 构造级探针：唯一 mod 安装器(签名门/版本化寻址/回滚/两段式卸载/闭集开放化)，零 Electron 全注入。

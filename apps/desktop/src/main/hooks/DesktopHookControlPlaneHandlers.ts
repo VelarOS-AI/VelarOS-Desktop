@@ -20,6 +20,7 @@ import {
 } from '@velaros/ipc'
 
 import { isAppResourcePluginId } from '@shared/constants/appResourcePlugins'
+import { PetModId } from '@shared/pet/PetMod'
 
 import type { ConfigService } from '../config/Service'
 import { typedIpc } from '../ipc/TypedIpc'
@@ -385,6 +386,9 @@ function createDesktopHookControlPlaneAdapters(
     petOp: async (command, authorization) => {
       // 桌面宠物召唤/收回/模拟语音：与设置页和实时语音窗口复用同一 WindowManager 链路。
       assertControlPlaneAccess()
+      if (!modService.isModActive(PetModId)) {
+        throw new AppError('UNAVAILABLE', '桌面宠物 Mod 未启用。请先在 Mods 页面启用。')
+      }
       if (command.op === 'close') {
         desktopActions.closePetWindow?.()
         return { closed: true }

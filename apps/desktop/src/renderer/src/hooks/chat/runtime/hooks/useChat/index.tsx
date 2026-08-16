@@ -60,7 +60,7 @@ import {
   aggregateFolderListItems,
   areChatSessionListStateSlicesEqual,
   type ChatSessionListStateSlice,
-  type SidebarFolderRuntimeGateResolver,
+  type SidebarWorkspaceRuntimeGateResolver,
   toSidebarFolderGroups,
 } from './chatSessionListItems.pure'
 import { useChatDiskHydrateEffect } from './useChatDiskHydrate'
@@ -173,8 +173,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     ): Promise<Nullable<ChatMessage>> => {
       // 排队提交是按**成员会话 id**存的（enqueue 时用的是 session.id），
       // 拿 activeFolderId 当 key 永远清不掉——回溯后那条排队消息还会照发。
-      const sessionId =
-        options?.sessionId?.trim() || getActiveSession(getChatState()).id
+      const sessionId = options?.sessionId?.trim() || getActiveSession(getChatState()).id
       const rewoundMessage = await rewindSessionToMessage(messageId, options)
       clearQueuedChatSubmissionsForSession(sessionId)
 
@@ -382,16 +381,17 @@ function useRequiredChatActions(): ChatRuntimeActionsContextValue {
  *
  * **不按任何运行门过滤 folder**：启用门是可用性门，关门只该拒绝「跑」，把存量 folder 从列表里
  * 滤掉等于用一个可用性开关做数据可见性开关——磁盘上完好、侧边栏和归档页同时蒸发、用户既
- * 看不到也删不掉。门关着的 folder 改为照常列出并带 `runtimeGate` 裁决，由卡片打徽标 + 指路。
+ * 看不到也删不掉。门关着的工作区成员照常列出，只在对应成员项带 `runtimeGate` 裁决；同 folder
+ * 的其他成员不受连带影响。
  */
 function selectChatSessionListStateSlice(
   state: ChatStoreState,
-  resolveSpaceRuntimeGate: SidebarFolderRuntimeGateResolver
+  resolveSpaceRuntimeGate: SidebarWorkspaceRuntimeGateResolver
 ): ChatSessionListStateSlice {
   const folders = state.chat.folders
   const visibleFolderIds = new Set(folders.map((folder) => folder.id))
   const sessions = state.chat.sessions.filter((session) => visibleFolderIds.has(session.folderId))
-  const items = aggregateFolderListItems(sessions, folders)
+  const items = aggregateFolderListItems(sessions, folders, resolveSpaceRuntimeGate)
   const allFolderGroups = toSidebarFolderGroups(sessions, folders, resolveSpaceRuntimeGate)
   const activeFolderId = state.chat.activeFolderId
   const activeSession = resolveSelectedChatSession(state)
@@ -411,7 +411,7 @@ function selectChatSessionListStateSlice(
 
 function useChatSessionList(): ChatSessionListContextValue & ChatContextSessionActionSlice {
   const actions = useRequiredChatActions()
-  const resolveSpaceRuntimeGate: SidebarFolderRuntimeGateResolver =
+  const resolveSpaceRuntimeGate: SidebarWorkspaceRuntimeGateResolver =
     useClosedSpaceRuntimeGateResolver()
   const listSlice = useStoreWithEqualityFn(
     chatStore,

@@ -23,6 +23,20 @@ bun run scripts:run package:linux
 
 > 首次打包会自动下载对应平台的 Electron 二进制并重编译原生模块（better-sqlite3 等），稍慢。
 
+## 正式版 Mod 发布清单
+
+官方可选 Mod 是否随 Desktop 正式版交付，由版本库内的
+[`apps/desktop/release-mods.json`](../apps/desktop/release-mods.json) 唯一决定。当前正式版发布
+`velaros.browser`，排除 `velaros.game` 与 `velaros.pet`；DEV 运行仍装入全部可选 Mod，供继续开发。
+
+- 清单只控制官方可选 Mod；System、Project、Development 与 Web Agent Bridge 等必需件不可裁剪。
+- 每个可配置 Mod 都必须显式写 `true` 或 `false`。新增身份但漏配、写入未知身份或非 boolean 值时，
+  `check:release-mods` 与 `release:1.0` 会直接失败。
+- `false` 表示打包应用不注册、不展示且不可启用该官方 Mod；同 id 的磁盘 pack 也不能绕过发布清单。
+  已有工作区和落盘设置不删除，界面只保留停用展示与归档。
+- 清单必须随源码提交，禁止用临时环境变量覆盖。这样同一 source commit、版本和平台不会构建出
+  Mod 集合不同却身份相同的候选产物。
+
 ## 关于签名（重要）
 
 macOS 已接入 Developer ID 签名与 Apple notarization；Windows 暂无代码签名证书。
@@ -224,9 +238,9 @@ entitlements 用 **inherit 档**（`build/entitlements.mac.inherit.plist`：`all
 插件上传。要停掉需给 catalog 加「内置件不发布」标记并改三个 publishing 脚本，涉及无法在本机验证的
 发布流水线，故单独成批。
 
-## 资源插件打包（其余全部按需下载）
+## 外置插件与网页桥 Mod 打包
 
-`codegraph`、`markitdown`、`computeruse`、`whisper`、`airjelly-injector`、`web-agent-bridge` 与 Desktop 主程序分离，不进入应用包。根 `build` 只构建 Desktop；资源插件通过 `plugins:build [ids...]` 单独生成，再通过 `plugins:archive [ids...]` 归档。Whisper 的源码、编译产物和模型仍复用 `out/.whisper-build/` 缓存，但缓存和最终 runtime 都不会进入 Desktop 安装包。
+远端插件闭集只有 `codegraph`、`markitdown`、`computeruse` 与 `whisper`。它们是成熟的外置开源项目，与 Desktop 主程序分离，通过 `plugins:build [ids...]` 构建、`plugins:archive [ids...]` 归档，再由 Cloud 插件目录下载。Whisper 的源码、编译产物和模型复用 `out/.whisper-build/` 缓存，但缓存和 runtime 都不进入 Desktop 安装包。
 
 ### 前端库「双份重复」瘦身
 
@@ -236,8 +250,8 @@ entitlements 用 **inherit 档**（`build/entitlements.mac.inherit.plist`：`all
 
 **运行时怎么工作**（已有机制，无需改代码）：
 
-- 插件面板列出全部资源插件；未安装的显示为 `missing`，可点安装。
-- `AppResourcePluginService.listCatalog()` 固定枚举所有资源插件，缺失时状态 `missing` 或 `fallback`、`installSource: not-installed`。
+- 插件面板只列上述四个外置插件；未安装的显示为 `missing`，可点安装。
+- `AppResourcePluginService.listCatalog()` 固定枚举这四个插件，缺失时状态 `missing` 或 `fallback`、`installSource: not-installed`。
 - 安装走 `AppResourcePluginInstaller`：使用当前 VelarOS 登录令牌从 Cloud 拉 `manifest.json` → 由 Cloud 鉴权并代理流式下载 tar.gz（带进度）→ sha256 校验 → 解压到用户数据目录 → resolver 即时点亮，**无需重启**。Desktop 不直接访问 GitHub 或其他插件产物上游。
 - 资源缺失且未安装时，`*Resolver.resolve()` 返回 `null`，对应能力**优雅关闭、不崩**。
 
@@ -248,22 +262,19 @@ bun run scripts:run plugins:build             # 或在后面追加指定插件 i
 bun run scripts:run plugins:archive           # 生成当前平台 tar.gz + manifest.json
 ```
 
-`web-agent-bridge` 的正式构建只消费 VelarOS-Extension Release 生成的 zip，不读取
-固定相邻源码目录：
+网页 Agent 桥不是插件，而是随 Desktop 交付的内置 Mod。打包命令把校验过的 VelarOS-Extension Release zip 封装到 `out/mods/velaros.web-agent-bridge`，再由 `extraResources` 落到应用资源目录：
 
 ```bash
 VELAROS_WEB_AGENT_BRIDGE_ARTIFACT=/absolute/path/to/VelarOS-Extension-X.Y.Z.zip \
-  node scripts/build/buildResourcePlugins.mjs web-agent-bridge
+  node scripts/build/packageWebAgentBridgeMod.mjs
 ```
 
-只有本地联调需要源码热更新时才显式设置
-`VELAROS_WEB_AGENT_BRIDGE_SOURCE=/absolute/path/to/VelarOS-Extension`；未设置时 Desktop
-开发启动不会查找或监听 Extension checkout。
+未显式指定制品时，正式打包会下载并校验脚本中锁定版本与 SHA-256 的官方 Extension Release；这是构建期取材，运行中的 Desktop 不从服务器下载网页桥。只有本地联调需要源码热更新时才设置 `VELAROS_WEB_AGENT_BRIDGE_SOURCE=/absolute/path/to/VelarOS-Extension`。
 
 插件使用完全独立的发布通道。正式发布按每个 `plugin id + version` 查询私有 GitHub Release：单个插件版本已有完成 manifest 时只跳过该插件；其余变化插件继续构建；全部插件都一致时整条 Plugins 工作流不触发。缺失版本先在本机生成并 staged 上传 `darwin-arm64`，再由独立的 Windows/Linux plugin job 构建另外两个平台。Cloud 保存 tag + asset ID，使用只读 GitHub 凭据取得下载响应；Desktop 固定通过 `/v1/plugins/*` 下载，不保存或推断上游地址。
 
-`airjelly-injector` 是官方专用密文插件。构建前必须配置 `VELAROS_AIRJELLY_INJECTOR_KEY_ID` 和 32 字节标准 Base64 的 `VELAROS_AIRJELLY_INJECTOR_KEY_BASE64`；三平台、GitHub `release-candidates` Environment 与 VelarOS Cloud 必须使用同一组值。产物只包含 AES-256-GCM 密文和完整性元数据，不包含明文 JavaScript。Cloud 仅向 `official`/`administrator` 账号显示清单、提供下载并返回会话内解锁密钥。
+`airjelly-injector` 仍是官方密文插件，但只由 AirJelly 在本机自行安装。它使用 `scripts/build/localPluginCatalog.mjs` 的本地构建元数据，不属于远端 catalog，也不得传给 `plugins:archive`。构建前配置 `VELAROS_AIRJELLY_INJECTOR_KEY_ID` 和 32 字节标准 Base64 的 `VELAROS_AIRJELLY_INJECTOR_KEY_BASE64`；Cloud 只向官方/管理员账号返回本地密文产物的会话内解锁密钥，不显示清单、不提供下载。
 
-**本地端到端验证**：为本地 Cloud 配置一个 HTTPS 测试产物源，登录 Desktop 后从插件面板安装；公开插件需验证所有账号都能读取清单并完成安装。AirJelly Injector 另行验证普通账号不可见且下载/解锁均返回 404，官方或管理员账号可安装并在内存中解锁。
+**端到端验证**：四个远端插件验证清单、下载、校验与即时激活；AirJelly 验证服务器清单/下载均不存在、本地安装后官方账号可在内存解锁；网页桥验证打包资源存在、无需登录或设置开关即可配对。
 
 > 本地执行 `plugins:archive` 仍只生成当前机器的平台。一键发布会先把有变化的 darwin-arm64 插件 staged 上传；`Release Plugins` 工作流只处理这些插件 ID 的 win32-x64、linux-x64 产物，并从三个 staged 清单汇总部署。

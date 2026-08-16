@@ -82,9 +82,9 @@ import type {
   KnowledgeWorkspaceSyncOptions,
   KnowledgeWorkspaceSyncResult,
 } from '@velaros-ai/memory/knowledge/contracts'
-import type { ModelPricingCatalog } from '@velaros-ai/model/contracts'
 import type {
   ListProviderModelsRequest,
+  ModelPricingCatalog,
   ProviderModelCatalog,
   ValidateProviderRuntimeRequest,
 } from '@velaros-ai/model/contracts'
@@ -154,19 +154,11 @@ import type {
 import type {
   AppResourcePluginCatalog,
   ChatConfig,
-  CloudAccountBenefitsSnapshot,
   CloudAccountGoogleSignInRequest,
   CloudAccountPageTarget,
   CloudAccountSignInRequest,
   CloudAccountSnapshot,
   CloudFeedbackSubmission,
-  CloudManagedModelConfig,
-  CloudManagedModelTier,
-  CloudModelBillingQuery,
-  CloudModelBillingSummary,
-  CloudRedeemCodeResult,
-  CloudSupportChatRequest,
-  CloudSupportChatResponse,
   CloudWebsitePageTarget,
   DesktopBrowserConfig,
   DesktopBrowserPageLaunchRequest,
@@ -373,19 +365,8 @@ export interface RendererIpcMethodTable {
   ) => Promise<Result<CloudAccountSnapshot>>
   signOutCloudAccount: () => Promise<Result<void>>
   getCloudAccountSnapshot: () => Promise<Result<CloudAccountSnapshot>>
-  getCloudAccountBenefits: () => Promise<Result<CloudAccountBenefitsSnapshot>>
-  getCloudModelPricing: () => Promise<Result<ModelPricingCatalog>>
-  getCloudModelBilling: (
-    query?: CloudModelBillingQuery
-  ) => Promise<Result<CloudModelBillingSummary>>
-  updateCloudManagedModelTier: (
-    tier: CloudManagedModelTier
-  ) => Promise<Result<CloudManagedModelConfig>>
-  redeemCloudAccountCode: (code: string) => Promise<Result<CloudRedeemCodeResult>>
+  getPublicModelCostCatalog: () => Promise<Result<ModelPricingCatalog>>
   submitCloudAccountFeedback: (input: CloudFeedbackSubmission) => Promise<Result<{ id: string }>>
-  askCloudAccountSupport: (
-    input: CloudSupportChatRequest
-  ) => Promise<Result<CloudSupportChatResponse>>
   openCloudWebsitePage: (target: CloudWebsitePageTarget) => Promise<Result<void>>
   openCloudAccountPage: (target: CloudAccountPageTarget) => Promise<Result<void>>
   onCloudAccountSessionInvalidated: (
@@ -458,13 +439,9 @@ export interface RendererIpcMethodTable {
   getChatContextRetrievalIndexDiagnostics: (
     input: string | ChatContextRetrievalIndexDiagnosticsRequest
   ) => Promise<Result<Nullable<ChatContextRetrievalIndexDiagnostics>>>
-  startBrowserPreviewStream: (
-    request: ChatBrowserPreviewStreamRequest
-  ) => Promise<Result<void>>
+  startBrowserPreviewStream: (request: ChatBrowserPreviewStreamRequest) => Promise<Result<void>>
   stopBrowserPreviewStream: () => Promise<Result<void>>
-  onBrowserPreviewEvent: (
-    listener: (event: BrowserPagePreviewStreamEvent) => void
-  ) => () => void
+  onBrowserPreviewEvent: (listener: (event: BrowserPagePreviewStreamEvent) => void) => () => void
   listActiveContext: (sessionId: string) => Promise<Result<ActiveContextArtifact[]>>
   listActiveDirectives: (sessionId: string) => Promise<Result<ActiveContextArtifact[]>>
   archiveActiveDirective: (
@@ -611,9 +588,7 @@ export interface RendererIpcMethodTable {
   consolidateMemoryNow: () => Promise<Result<MemoryTreeDreamRunSummary>>
   rebuildMemoryDerivedIndexes: () => Promise<Result<readonly MemoryDerivedIndexRebuildSummary[]>>
   /** 会话级排除（`govern` 动词）；后端不支持时回 supported: false，不抛错。 */
-  excludeSessionFromMemory: (
-    sessionId: string
-  ) => Promise<Result<MemorySessionExclusionSummary>>
+  excludeSessionFromMemory: (sessionId: string) => Promise<Result<MemorySessionExclusionSummary>>
   /** 单条会话的「自动记忆」状态：全局开关 × 会话覆盖。 */
   getSessionMemoryCapture: (sessionId: string) => Promise<Result<SessionMemoryCaptureState>>
   /** 写会话覆盖；`null` = 撤销覆盖，跟回全局。 */
@@ -696,9 +671,7 @@ export interface RendererIpcMethodTable {
   ) => Promise<Result<AppResourcePluginCatalog>>
   onAppResourcePluginsChanged: (listener: (catalog: AppResourcePluginCatalog) => void) => () => void
   /** 主进程侧改了配置（如 hook 控制面 config_op）后的失效通知；收到即重读，别沿用手上的快照。 */
-  onConfigChangedExternally: (
-    listener: (event: { key: 'chat' | 'system' }) => void
-  ) => () => void
+  onConfigChangedExternally: (listener: (event: { key: 'chat' | 'system' }) => void) => () => void
   listCliConnectors: (
     request?: SystemListCliConnectorsRequest
   ) => Promise<Result<CliConnectorCatalog>>
@@ -838,9 +811,7 @@ export interface RendererIpcMethodTable {
   diffProjectCheckpoint: (
     request: DesktopProjectCheckpointDiffRequest
   ) => Promise<Result<DesktopProjectCheckpointDiffResult>>
-  deleteProjectCheckpoint: (
-    request: DesktopProjectCheckpointDeleteRequest
-  ) => Promise<Result<void>>
+  deleteProjectCheckpoint: (request: DesktopProjectCheckpointDeleteRequest) => Promise<Result<void>>
   refreshShellEnvironment: () => Promise<Result<SystemShellEnvironmentRefreshResult>>
   installSystemTool: (request: SystemToolInstallRequest) => Promise<Result<SystemToolInstallResult>>
   pickDirectory: () => Promise<Result<Nullable<string>>>
@@ -863,12 +834,8 @@ export interface RendererIpcMethodTable {
     sessionId: string,
     rootPath: string
   ) => Promise<Result<DesktopProjectGitSummary>>
-  getProjectGitSummaries: (
-    sessionId: string
-  ) => Promise<Result<DesktopProjectGitSummariesResult>>
-  getProjectGitLineStats: (
-    sessionId: string
-  ) => Promise<Result<DesktopProjectGitLineStatsSnapshot>>
+  getProjectGitSummaries: (sessionId: string) => Promise<Result<DesktopProjectGitSummariesResult>>
+  getProjectGitLineStats: (sessionId: string) => Promise<Result<DesktopProjectGitLineStatsSnapshot>>
   getProjectGitDiff: (
     sessionId: string,
     options?: Omit<DesktopProjectGitDiffRequest, 'sessionId'>
@@ -913,7 +880,10 @@ export interface RendererIpcMethodTable {
   performProjectGitRemoteAction: (
     sessionId: string,
     action: DesktopProjectGitRemoteActionRequest['action'],
-    options?: Pick<DesktopProjectGitRemoteActionRequest, 'githubToken' | 'privateKeyPath' | 'sshKeyPath'>
+    options?: Pick<
+      DesktopProjectGitRemoteActionRequest,
+      'githubToken' | 'privateKeyPath' | 'sshKeyPath'
+    >
   ) => Promise<Result<DesktopProjectGitRemoteActionResult>>
 }
 
@@ -960,13 +930,8 @@ export interface RendererIpcApi {
       | 'signInCloudAccountWithGoogle'
       | 'signOutCloudAccount'
       | 'getCloudAccountSnapshot'
-      | 'getCloudAccountBenefits'
-      | 'getCloudModelPricing'
-      | 'getCloudModelBilling'
-      | 'updateCloudManagedModelTier'
-      | 'redeemCloudAccountCode'
+      | 'getPublicModelCostCatalog'
       | 'submitCloudAccountFeedback'
-      | 'askCloudAccountSupport'
       | 'openCloudWebsitePage'
       | 'openCloudAccountPage'
       | 'onCloudAccountSessionInvalidated'

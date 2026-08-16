@@ -60,7 +60,7 @@ export const ProductManualEntries: readonly ProductManualEntry[] = [
     name: '模型配置',
     aliases: ['model', '模型', '服务商', 'provider', 'api key', '默认模型', '换模型', 'airjelly'],
     content:
-      '设置 → 模型：「服务商」决定 AI 用谁的模型（AirJelly 官方直连免 Key，也支持自带 API Key 的任何服务商）；「默认模型」是聊天与项目工作区的主力；「辅助模型」可为翻译、摘要这类小任务单独指定更快的模型，省钱提速。',
+      '设置 → 模型：「服务商」决定 AI 使用哪个模型。普通用户可使用自己的 API Key 或本地模型；Velar Auto 仅对官方人员开放。「默认模型」是聊天与项目工作区的主力，「辅助模型」可为翻译、摘要等小任务单独指定。',
     location: { page: 'settings', settingsTab: 'model', settingsFocus: 'provider' },
     anchorId: 'model-provider-card',
   },
@@ -86,7 +86,7 @@ export const ProductManualEntries: readonly ProductManualEntry[] = [
     name: '插件市场',
     aliases: ['plugin', '插件', '市场', '扩展', '增强', '下载', '安装'],
     content:
-      '设置 → 插件：可选增强能力按需下载——代码图谱（代码结构分析）、文档转换、桌面控制（Computer Use）、本地语音识别（Whisper，装完聊天输入框可按住说话）、AirJelly 官方模型直连。不装也有内置兜底。一卡一插件，装完即刻生效。',
+      '设置 → 插件：可选增强能力按需下载——代码图谱（代码结构分析）、文档转换、桌面控制（Computer Use）、本地语音识别（Whisper，装完聊天输入框可按住说话）。一卡一插件，装完即刻生效。',
     location: { page: 'settings', settingsTab: 'plugins' },
     anchorId: 'settings-tab-plugins',
   },
@@ -123,9 +123,9 @@ export const ProductManualEntries: readonly ProductManualEntry[] = [
   },
   {
     id: 'token-usage',
-    name: '用量与费用',
-    aliases: ['usage', '用量', 'token', '消耗', '账单', '花费'],
-    content: '用量与费用页统一查看 Token 趋势、费用估算、Velar Credits 余额和充值记录。',
+    name: 'Token 用量',
+    aliases: ['usage', '用量', 'token', '消耗', '费用估算'],
+    content: 'Token 用量页展示使用趋势、模型分布，以及基于公开模型价格的本地费用估算。',
     location: { page: 'token-usage' },
   },
   {
@@ -140,8 +140,8 @@ export const ProductManualEntries: readonly ProductManualEntry[] = [
     name: '桌宠哈基米（我自己）',
     aliases: ['pet', '桌宠', '猫', '哈基米', 'hajimi', 'hachimi', '宠物'],
     content:
-      '我住在桌面上：点我开菜单可以选地方带你逛，输入框里直接吩咐我干活；按住拖我可以搬家（家搬到哪我就在附近遛弯）。想收回我：点开菜单说一声，或在设置 → 系统里关闭桌宠。',
-    location: { page: 'settings', settingsTab: 'system' },
+      '我是可选的桌面宠物 Mod：点我开菜单或聊天，按住可以搬家；右键可暂时收回，在设置 → 桌面宠物里能再次召唤。想完全停用我，请前往 Mods 页面关闭「桌面宠物」。',
+    location: { page: 'settings', settingsTab: 'pet' },
   },
   {
     id: 'voice-input',

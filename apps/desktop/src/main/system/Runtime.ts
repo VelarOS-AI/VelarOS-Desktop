@@ -34,6 +34,8 @@ interface SystemRuntimeDesktopActions {
   openPetWindow?: (request?: AppOpenPetWindowRequest) => Promise<void>
   closePetWindow?: () => void
   isPetWindowEnabled?: () => boolean
+  /** Mod Loader 生命周期把桌宠运行时总闸同步到原生窗口层。 */
+  setPetModActive?: (active: boolean) => Promise<void>
   /** 桌宠管家：把管家回复推送到宠物窗（窗口已关则静默丢弃）。 */
   sendPetChatReply?: (event: PetChatReplyEvent) => void
   desktopPointerDriver?: DesktopPointerDriver

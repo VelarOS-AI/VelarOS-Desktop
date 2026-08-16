@@ -17,6 +17,7 @@ interface RealtimeAudioCredentialStateV2 {
 export interface RealtimeAudioCredentialStoreOptions {
   secureStorage?: SecureStorageAdapter
   statePath?: string
+  legacyStatePath?: string
 }
 
 /**
@@ -27,19 +28,23 @@ export interface RealtimeAudioCredentialStoreOptions {
  */
 export class RealtimeAudioCredentialStore {
   readonly #path: string
+  readonly #legacyPath: Nullable<string>
   readonly #secureStorage: SecureStorageAdapter
   #cachedState: Nullable<RealtimeAudioCredentialStateV2> = null
   #mutationTail: Promise<void> = Promise.resolve()
 
   constructor(options: RealtimeAudioCredentialStoreOptions = {}) {
     this.#path = options.statePath ?? storagePathService.getRealtimeAudioCredentialPath()
+    this.#legacyPath =
+      options.legacyStatePath ??
+      (options.statePath ? null : storagePathService.getLegacyRealtimeAudioCredentialPath())
     this.#secureStorage = options.secureStorage ?? electronSecureStorage
   }
 
   public async loadAPIKey(provider: SystemDirectRealtimeAudioProviderId): Promise<string> {
     if (this.#cachedState) return this.#cachedState.apiKeys[provider] ?? ''
     try {
-      const encrypted = await readFile(this.#path)
+      const encrypted = await this.#readEncryptedState()
       const parsed: unknown = JSON.parse(this.#decrypt(encrypted))
       const state = this.#readState(parsed)
       this.#cachedState = state
@@ -51,6 +56,19 @@ export class RealtimeAudioCredentialStore {
       }
       if (error instanceof AppError) throw error
       throw new AppError('SECURITY', 'VelarOS 无法读取实时语音 API Key。', error)
+    }
+  }
+
+  async #readEncryptedState(): Promise<Buffer> {
+    try {
+      return await readFile(this.#path)
+    } catch (error) {
+      if (!isObject(error) || (error as { code?: unknown }).code !== 'ENOENT') throw error
+      if (!this.#legacyPath) throw error
+      const legacy = await readFile(this.#legacyPath)
+      // 密文无需解密重加密；原子复制到 Mod 数据区，旧文件保留供旧版本回滚。
+      await writeFileAtomically(this.#path, legacy, { mode: 0o600 })
+      return legacy
     }
   }
 
@@ -66,15 +84,26 @@ export class RealtimeAudioCredentialStore {
       else apiKeys[provider] = apiKey
 
       if (isEmpty(Object.keys(apiKeys))) {
-        await rm(this.#path, { force: true })
-        this.#cachedState = { schemaVersion: 2, apiKeys: {} }
+        const state: RealtimeAudioCredentialStateV2 = { schemaVersion: 2, apiKeys: {} }
+        if (this.#legacyPath) {
+          // 旧密文为回滚保留时，新 owner 必须留下显式空状态；删掉当前文件会让下次启动重新迁回旧 Key。
+          await writeFileAtomically(this.#path, this.#encrypt(JSON.stringify(state)), {
+            mode: 0o600,
+          })
+        } else {
+          await rm(this.#path, { force: true })
+        }
+        this.#cachedState = state
         return
       }
       const state: RealtimeAudioCredentialStateV2 = { schemaVersion: 2, apiKeys }
       await writeFileAtomically(this.#path, this.#encrypt(JSON.stringify(state)), { mode: 0o600 })
       this.#cachedState = state
     })
-    this.#mutationTail = operation.catch(() => undefined /* arch-guard:silent-catch-ok 串行写队列链：真实 rejection 经 await operation 上报调用方，此处吞掉仅为不毒化队列 */)
+    this.#mutationTail = operation.catch(
+      () =>
+        undefined /* arch-guard:silent-catch-ok 串行写队列链：真实 rejection 经 await operation 上报调用方，此处吞掉仅为不毒化队列 */
+    )
     await operation
   }
 

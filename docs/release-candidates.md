@@ -88,7 +88,7 @@ bun run scripts:run release:candidates --dry-run \
   `--replace-existing` 的 Desktop 故障修复流程可以删除并重传远端资产。
 - 本机先上传不代表完成的 `staged-*-darwin-arm64.json`，内容绑定 source commit、平台资产 SHA-256 和大小。远端最后上传带 channel 的确定性 `candidate-*-<channel>.json`；只有它才是完整候选标记。最后上传可让中途失败的 Release 在重跑时补齐，而不会把只有 macOS 的候选误认为完整。
 
-主程序构建不再生成或携带 codegraph、markitdown、cloakbrowser、computer-use、whisper、airjelly-injector。插件由 `plugins:build [ids...]` 独立构建，再由 `plugins:archive [ids...]` 归档，因此插件更新不再扩大安装包或触发 Desktop 重新签名、公证。AirJelly Injector 构建还要求本机、GitHub `release-candidates` Environment 与 VelarOS Cloud 配置同一组 `VELAROS_AIRJELLY_INJECTOR_KEY_ID` / `VELAROS_AIRJELLY_INJECTOR_KEY_BASE64`；真实密钥不得写入仓库或产物。
+主程序不携带 codegraph、markitdown、computer-use 或 whisper；它们由 `plugins:build [ids...]` 独立构建，再由 `plugins:archive [ids...]` 归档。AirJelly Injector 只允许 AirJelly 在本机安装，不得出现在候选 catalog、GitHub 插件 Release 或 Cloud 下载中。网页 Agent 桥作为 `velaros.web-agent-bridge` 内置 Mod 随 Desktop 候选交付，其版本与扩展制品校验属于 Desktop 构建门禁；同一 Desktop 候选身份不得因桥制品已上传或目录变化而重建。
 
 软件资产全部保留，为后续自动更新预留数据：
 

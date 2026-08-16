@@ -65,14 +65,14 @@ void describe('HTML artifact presentation lifecycle', () => {
     restoreHtmlArtifactGenerationLayer(artifactId)
   })
 
-  void test('keeps an empty completed artifact in the inline loading state', () => {
+  void test('marks an empty completed artifact as incomplete instead of loading forever', () => {
     assert.deepEqual(
       resolveHtmlArtifactPresentation({
         hasRenderableArtifact: false,
         isGenerationLayerOpen: false,
         isStreaming: false,
       }),
-      { inline: 'loading' }
+      { inline: 'incomplete' }
     )
   })
 

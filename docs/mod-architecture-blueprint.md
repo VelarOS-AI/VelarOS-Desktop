@@ -164,20 +164,13 @@ registration/runtime 两阶段；captured context 失效后 stale-reject；stora
 runtime 分离。明确不照搬 giant `ExtensionContext`、同进程无沙箱、加载顺序覆盖与全局 registry
 即时修改。
 
-### 裁决 10【2026-08-07 用户拍板】— 「插件」与「Mod」的唯一分界 = 会不会执行代码
+### 裁决 10【2026-08-15 用户拍板，覆盖旧口径】— 插件与 Mod 按产品形态分界
 
-**会执行代码的是插件，只有官方能发；纯声明的是 Mod，社区和用户随便发。**
+**插件**是成熟、功能完整、需要单独下载的外置开源项目，VelarOS 官方提供稳定插入能力；**Mod**是面向 VelarOS 的灵活自定义扩展，社区与官方都可以维护。分类不再按“是否官方”或“会不会执行代码”反推。
 
-代码执行 = 供应链风险，所以插件（运行时二进制、模型 provider 注入、原生 UI、工具实现绑定）
-只从官方源一键安装；Mod 带不了代码（技能 / 提示词段 / 设置分区 / 沙箱 UI / 空间 / 既有能力的
-工具编排），安全上限低，因此对社区与用户开放。随包且出厂默认启用的内置基础设施两边都不是，
-恒不展示。
+安全模型与产品分类正交：签名、T3 原生档、Ring 0 权限、沙箱和供应链门继续按产物实际能力执法。随包基础设施 Mod 使用 `internal` 可见性恒不展示，官方可选 Mod 才进入 Mods 页。
 
-这条线与本文既有的安全模型**完全重合**（裁决 8 的能力分级、T3 原生档只认 `bundled-official`、
-磁盘 mod 结构上带不了代码），因此它只重划归类与展示，**不动装载与安全机制**。
-
-全文出处与实施批次（含展示层迁移顺序、trust 分档、终局是否并入同一 manifest 家族）见
-[mod-registry-settings-organization.md](./mod-registry-settings-organization.md) §12，本文不复述。
+具体落位见 [mod-registry-settings-organization.md](./mod-registry-settings-organization.md) §12/§14：AirJelly 是只在本机自安装、服务器不分发的插件；网页 Agent 桥是随 Desktop 交付、全用户开放且不受设置/账号限制的内置 Mod。
 
 ---
 

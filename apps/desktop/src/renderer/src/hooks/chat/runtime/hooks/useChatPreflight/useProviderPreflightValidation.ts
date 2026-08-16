@@ -67,19 +67,13 @@ export function useProviderPreflightValidation(): {
     )
 
     if (effectiveProvider === 'velar') {
-      const selectedTier = managedModel?.routePolicy.tiers.find(
-        (tier) => tier.tier === managedModel.routePolicy.selectedTier
-      )
-      if (!managedModel?.enabled || selectedTier?.status !== 'available')
+      if (!managedModel?.enabled || managedModel.models.length !== 1)
         return {
           focus: 'provider',
           notice: {
             tone: 'error',
             title: t('chat.preflightProviderTitle'),
-            description:
-              selectedTier?.status === 'not-configured'
-                ? t('chat.modelTierNotConfigured')
-                : t('chat.modelTierDisabledByAdministrator'),
+            description: t('chat.modelTierDisabledByAdministrator'),
           },
         }
     }

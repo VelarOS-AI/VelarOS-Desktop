@@ -1,4 +1,12 @@
-import { isObject, isPresent, isString, Log, mapDefined, optionalWhen,optionalWhenLazy } from '@velaros-ai/core'
+import {
+  isObject,
+  isPresent,
+  isString,
+  Log,
+  mapDefined,
+  optionalWhen,
+  optionalWhenLazy,
+} from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
@@ -79,9 +87,6 @@ class HttpClient extends Singleton {
             'AUTH',
             `${this.getErrorPrefix(options.errorContext)}登录状态已失效，请重新登录。`
           )
-        }
-        if (detail.code === 'DESKTOP_OFFLINE_SEAT_OCCUPIED') {
-          throw new AppError(detail.code, detail.message, undefined, detail.details ?? {})
         }
         throw new AppError(
           'NETWORK',

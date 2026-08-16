@@ -57,9 +57,7 @@ export interface TourTopicChoiceVariantDefinition {
  *   例如「插件安装完成」。
  */
 export type TourAdvanceRule =
-  | { kind: 'next' }
-  | { kind: 'anchor-click' }
-  | { kind: 'event'; event: string }
+  { kind: 'next' } | { kind: 'anchor-click' } | { kind: 'event'; event: string }
 
 /** 步骤展示前要求所在的位置；不满足时引导会自动导航过去。 */
 export interface TourStepLocation {
@@ -89,7 +87,7 @@ export interface TourStepDefinition {
   hintKey?: MessageKey
   /** 「下一步」按钮的自定义文案（欢迎步「开始引导」、收尾步「完成」）。 */
   ctaKey?: MessageKey
-  /** 首屏可选的哈基米实时语音入口；保留原 CTA 作为手动引导。 */
+  /** 可选的语音引导入口；当前核心新手引导不声明，供独立引导按需使用。 */
   voiceGuideCtaKey?: MessageKey
   /** 非 next 步骤也显示继续按钮；用于既可点击真实页面、也可结束该选择阶段的导航枢纽。 */
   showAdvanceButton?: boolean
@@ -102,12 +100,7 @@ export interface TourStepDefinition {
   retreatTargetStepId?: string
   location?: TourStepLocation
   /** 步骤专属内容板块：入门设置、插件推荐与运行时决策等。 */
-  content?:
-    | 'theme-choice'
-    | 'onboarding-profile'
-    | 'plugin-offer'
-    | 'topic-choice'
-    | 'chat-followup-choice'
+  content?: 'theme-choice' | 'onboarding-profile' | 'topic-choice' | 'chat-followup-choice'
   /** topic-choice 按工作区类型展示不同的卡片语言。 */
   topicChoiceWorkspace?: WorkspaceSpaceKind
   /** topic-choice 展示的用户决策项；普通选题直接写入输入框，浏览器选题先打开网页。 */

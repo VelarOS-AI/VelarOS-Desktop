@@ -136,3 +136,36 @@ void describe('reasoningLanguage 已从配置面删除', () => {
     assert.equal('reasoningLanguage' in normalized.system, false)
   })
 })
+
+void describe('Remote Host 原生宿主配置', () => {
+  void test('默认不连接，且不依赖任何 Mod 开关', () => {
+    const normalized = normalize({})
+
+    assert.deepEqual(normalized.system.remoteHost, {
+      enabled: false,
+      label: 'remote-host',
+      url: '',
+      pairingCode: '',
+    })
+  })
+
+  void test('连接字段宽容读取并清理首尾空白', () => {
+    const normalized = normalize({
+      system: {
+        remoteHost: {
+          enabled: true,
+          label: ' windows-main ',
+          url: ' ws://100.64.0.2/v1/remote-node/ws ',
+          pairingCode: ' 123456 ',
+        },
+      },
+    })
+
+    assert.deepEqual(normalized.system.remoteHost, {
+      enabled: true,
+      label: 'windows-main',
+      url: 'ws://100.64.0.2/v1/remote-node/ws',
+      pairingCode: '123456',
+    })
+  })
+})

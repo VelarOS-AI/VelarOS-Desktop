@@ -27,13 +27,16 @@ void describe('retired proposal prompt feature is stripped from stored state', (
     // 折进模式轴，两条路径合起来才是完整的存量迁移。
     assert.deepEqual(
       normalizeDesktopPromptFeatures(['plan', 'proposal', 'html-artifact']),
-      ['html-artifact']
+      ['html-artifact', 'widget']
     )
   })
 
   void test('normalizer also drops ids no host feature ever declared', () => {
     // 工具结果是模型可影响的输入；未登记的 id 与已退役的 id 走同一条剥除路径。
-    assert.deepEqual(normalizeDesktopPromptFeatures(['proposal', 'not-a-feature']), [])
+    assert.deepEqual(normalizeDesktopPromptFeatures(['proposal', 'not-a-feature']), [
+      'widget',
+      'html-artifact',
+    ])
   })
 
   void test('scope filter inherits the strip, so a stuck feature cannot survive one more hop', () => {
@@ -42,7 +45,7 @@ void describe('retired proposal prompt feature is stripped from stored state', (
         ['proposal', 'plan', 'html-artifact'],
         WorkspaceSpaceKind.System
       ),
-      ['html-artifact']
+      ['html-artifact', 'widget']
     )
   })
 

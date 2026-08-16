@@ -80,7 +80,6 @@ import type {
 import { resolveTourWelcomeTitle } from '../model/tourWelcome'
 
 import { TourOnboardingProfile, TourThemeChoice } from './TourOnboardingSetup'
-import { TourPluginOffer } from './TourPluginOffer'
 
 import styles from '@/styles/features/onboarding/TourOverlay.module.css'
 
@@ -652,7 +651,6 @@ export function TourOverlay({
           />
         )}
 
-        {step.content === 'plugin-offer' && <TourPluginOffer />}
 
         {step.content === 'topic-choice' && !!topicChoices.length && (
           <div
