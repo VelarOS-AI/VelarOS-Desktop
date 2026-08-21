@@ -2,7 +2,9 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
 import { parseFrontmatter, parseFrontmatterList } from '@velaros-ai/agent'
-import { toNullable } from '@velaros-ai/core'
+import { isEmpty, toNullable } from '@velaros-ai/core'
+
+import { isWorkspaceSpaceKind } from '../../../shared/capabilities/DesktopCapabilityScopes'
 
 /**
  * 随包内置技能目录的**目录名**——仓库里是 `skills-market/`，打进 asar 后仍是 `skills-market/`。
@@ -32,7 +34,7 @@ interface BundledSkillRecord {
   /** 去掉 frontmatter 的正文。 */
   markdown: string
   argumentHint: Nullable<string>
-  /** frontmatter `spaces:`，空 = 通用。 */
+  /** frontmatter `spaces:`；必填且非空。 */
   spaces: string[]
   priority: Nullable<number>
   /** frontmatter `allowed-tools:`，空 = 不限制。 */
@@ -114,6 +116,19 @@ function scanBundledSkills(root: Nullable<string>): BundledSkillScan {
     }
 
     const priority = Number.parseInt(data.priority ?? '', 10)
+    const spaces = parseFrontmatterList(data.spaces).map((space) => space.toLowerCase())
+    if (isEmpty(spaces)) {
+      defects.push({ file: entry, reason: 'frontmatter 缺必填的 spaces' })
+      continue
+    }
+    const unknownSpaces = spaces.filter((space) => !isWorkspaceSpaceKind(space))
+    if (!isEmpty(unknownSpaces)) {
+      defects.push({
+        file: entry,
+        reason: `frontmatter 含未知 spaces：${unknownSpaces.join(', ')}`,
+      })
+      continue
+    }
     records.push({
       id: basename(entry, '.md'),
       name,
@@ -121,7 +136,7 @@ function scanBundledSkills(root: Nullable<string>): BundledSkillScan {
       version: toNullable(data.version?.trim()),
       markdown: body.trimStart(),
       argumentHint: toNullable(data['argument-hint']?.trim()),
-      spaces: parseFrontmatterList(data.spaces).map((space) => space.toLowerCase()),
+      spaces,
       priority: Number.isFinite(priority) ? priority : null,
       allowedTools: parseFrontmatterList(data['allowed-tools']),
       filePath,

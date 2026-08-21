@@ -2,6 +2,7 @@
 name: 游戏场景清单编写
 description: 当你要用 game:scene_edit 建工程、写场景/prefab/资产清单，或遇到「组件没生效」「工程被摘掉了一份清单」「继承成环」「appliedAdjustments 里有归一记录」这类清单问题时使用：讲清语义操作 DSL、归一规则、工程拓扑与破损容忍语义。
 argument-hint: 要做的场景编辑（例如「建一个平台跳跃的入口场景」「给 player prefab 加碰撞体」）
+spaces: game
 version: 1.0.0
 ---
 

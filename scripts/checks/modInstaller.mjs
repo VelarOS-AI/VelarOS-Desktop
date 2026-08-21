@@ -293,7 +293,7 @@ step('AirJelly 本地插件与网页桥 Mod 都不在远端插件闭集', () => 
               ],
             })
           : name === 'probe-skill.md'
-            ? '---\nname: 探针技能\n---\n\n技能正文第一行。'
+            ? '---\nname: 探针技能\nspaces: [system]\n---\n\n技能正文第一行。'
             : name === 'evil.md'
               ? '穿越正文'
               : undefined
@@ -366,7 +366,7 @@ step('AirJelly 本地插件与网页桥 Mod 都不在远端插件闭集', () => 
               skills: [{ id: 'e2e-skill', name: '端到端技能', description: '端到端', version: '1.0.0', file: 'e2e-skill.md' }],
             })
           : name === 'e2e-skill.md'
-            ? '---\nname: 端到端技能\n---\n\n端到端正文。'
+            ? '---\nname: 端到端技能\nspaces: [system]\n---\n\n端到端正文。'
             : undefined
       if (payload === undefined) return { ok: false, text: async () => '' }
       return { ok: true, text: async () => payload }
@@ -389,6 +389,7 @@ step('AirJelly 本地插件与网页桥 Mod 都不在远端插件闭集', () => 
     assert.equal(landed.label, '端到端技能')
     assert.equal(landed.sourceId, 'agent-mods')
     assert.equal(landed.skillKind, 'capability')
+    assert.deepEqual(landed.capabilityScopes, ['system'])
   })
   step('端到端：合成 pack 在 mod 注册表里是 active（skills 轴真接住，无缺绑定诊断）', () => {
     assert.equal(summary.status, 'active')
@@ -464,7 +465,7 @@ step('AirJelly 本地插件与网页桥 Mod 都不在远端插件闭集', () => 
       description: '探针用',
       axis: 'skills',
       entryKey: 'probe-entry',
-      body: '正文',
+      body: '---\nspaces: [system]\n---\n\n正文',
     })
 
   await step_async('穿越 modId 在动盘之前被拒（暂存首步是递归删除，不能靠调用方巧合保底）', async () => {

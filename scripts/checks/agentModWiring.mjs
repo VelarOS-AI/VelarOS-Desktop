@@ -435,10 +435,16 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
     trust: 'bundled-official',
     contributes: {
       skills: [
-        { id: 'probe.mod-skill', name: 'Mod Skill', description: 'mod 贡献的技能', priority: 40 },
-        { id: 'probe.shadowed', name: 'Mod Shadowed Skill' },
-        { id: 'probe.role-skill', name: 'Role Skill', skillKind: 'role' },
-        { id: 'probe.unbound', name: 'Unbound Skill' },
+        {
+          id: 'probe.mod-skill',
+          name: 'Mod Skill',
+          description: 'mod 贡献的技能',
+          priority: 40,
+          spaces: ['system'],
+        },
+        { id: 'probe.shadowed', name: 'Mod Shadowed Skill', spaces: ['system'] },
+        { id: 'probe.role-skill', name: 'Role Skill', skillKind: 'role', spaces: ['system'] },
+        { id: 'probe.unbound', name: 'Unbound Skill', spaces: ['system'] },
       ],
     },
   }
@@ -455,7 +461,7 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
     markdown,
     skillKind: 'capability',
     autoInjectPromptFeatures: [],
-    capabilityScopes: [],
+    capabilityScopes: ['system'],
     baseDir: '/virtual/probe-skills/probe.mod-skill',
     resourcePaths: ['reference.md'],
   })
@@ -480,7 +486,7 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
     markdown: 'LOCAL_FILE_BODY',
     skillKind: 'capability',
     autoInjectPromptFeatures: [],
-    capabilityScopes: [],
+    capabilityScopes: ['system'],
   }
   const fileSkillProvider = {
     id: 'skill-files',
@@ -507,14 +513,14 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
     overview.diagnostics.find((entry) => entry.code === code && entry.path === path)
 
   step('⑨ mod 技能经 skills 轴进技能库，角色可见（与文件式技能同库）', () => {
-    const descriptors = skillRepository.listSkillsForRole('chat')
+    const descriptors = skillRepository.listSkillsForRole('chat', [], 'system')
     const descriptor = descriptors.find((entry) => entry.id === 'probe.mod-skill')
     assert.ok(descriptor, 'probe.mod-skill 应对 chat 角色可见')
     assert.equal(descriptor.label, 'Mod Skill')
   })
 
   step('⑨ 声明是权威、来源由宿主盖章（mod 自报的 id/label/来源一律被覆写）', () => {
-    const skill = skillRepository.readSkillForRole('chat', 'probe.mod-skill')
+    const skill = skillRepository.readSkillForRole('chat', 'probe.mod-skill', [], 'system')
     assert.ok(skill, 'probe.mod-skill 应可由 tooling:read 读取')
     assert.equal(skill.id, 'probe.mod-skill')
     assert.equal(skill.sourceKind, 'plugin')
@@ -526,9 +532,9 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
   })
 
   step('⑨ role 档不对 mod 开放：降级成 capability 且正文不进系统提示', () => {
-    const skill = skillRepository.readSkillForRole('chat', 'probe.role-skill')
+    const skill = skillRepository.readSkillForRole('chat', 'probe.role-skill', [], 'system')
     assert.equal(skill.skillKind, 'capability')
-    const markdown = skillRepository.getSkillMarkdownForRole('chat')
+    const markdown = skillRepository.getSkillMarkdownForRole('chat', [], [], 'system')
     assert.ok(
       !markdown.includes('ROLE_SKILL_BODY'),
       'mod 技能正文不得随角色全文常驻注入'
@@ -541,7 +547,7 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
   })
 
   step('⑨ 重名裁决：本地文件技能赢，mod 那条留诊断不静默', () => {
-    const skill = skillRepository.readSkillForRole('chat', 'probe.shadowed')
+    const skill = skillRepository.readSkillForRole('chat', 'probe.shadowed', [], 'system')
     assert.equal(skill.markdown, 'LOCAL_FILE_BODY')
     assert.equal(skill.sourceId, 'skill-files')
     const diagnostic = findDiagnostic(
@@ -553,7 +559,7 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
   })
 
   step('⑨ 只写 manifest 不给绑定 → 技能不进库，但留可读诊断', () => {
-    assert.equal(skillRepository.readSkillForRole('chat', 'probe.unbound'), null)
+    assert.equal(skillRepository.readSkillForRole('chat', 'probe.unbound', [], 'system'), null)
     const diagnostic = findDiagnostic(
       'desktop.mod.skill-binding-missing',
       'contributes.skills.probe.unbound'
@@ -604,9 +610,12 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
 
   step('⑨ 停用 mod → 技能当场从库中消失（免重启），本地文件技能不受牵连', () => {
     assert.equal(runtime.deactivate('probe.skills'), true)
-    assert.equal(skillRepository.readSkillForRole('chat', 'probe.mod-skill'), null)
+    assert.equal(
+      skillRepository.readSkillForRole('chat', 'probe.mod-skill', [], 'system'),
+      null
+    )
     assert.equal(modSkillProvider.listCatalog().length, 0)
-    const survivor = skillRepository.readSkillForRole('chat', 'probe.shadowed')
+    const survivor = skillRepository.readSkillForRole('chat', 'probe.shadowed', [], 'system')
     assert.equal(survivor.markdown, 'LOCAL_FILE_BODY')
   })
 }
@@ -881,8 +890,18 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
     trust: 'bundled-official',
     contributes: {
       skills: [
-        { id: 'probe.toggle-me', name: 'Toggle Me', description: '可被贡献级开关关掉的技能' },
-        { id: 'probe.stays-on', name: 'Stays On', description: '同 mod 的另一条技能，不受牵连' },
+        {
+          id: 'probe.toggle-me',
+          name: 'Toggle Me',
+          description: '可被贡献级开关关掉的技能',
+          spaces: ['system'],
+        },
+        {
+          id: 'probe.stays-on',
+          name: 'Stays On',
+          description: '同 mod 的另一条技能，不受牵连',
+          spaces: ['system'],
+        },
       ],
       // 闭集里合法、但今天没有派发点的 seam：注册得进，永远不触发。
       hooks: [{ id: 'probe.compaction-hook', seam: 'compaction:before' }],
@@ -896,7 +915,7 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
     sourceId: 'mod-self-declared',
     skillKind: 'capability',
     autoInjectPromptFeatures: [],
-    capabilityScopes: [],
+    capabilityScopes: ['system'],
   })
   const OverridesBindings = {
     skills: {
@@ -957,14 +976,17 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
   })
 
   step('⑪ 缺省全开：没拨过开关的 mod 技能照常进技能库', () => {
-    assert.ok(overridesRepository.readSkillForRole('chat', 'probe.toggle-me'))
-    assert.ok(overridesRepository.readSkillForRole('chat', 'probe.stays-on'))
+    assert.ok(overridesRepository.readSkillForRole('chat', 'probe.toggle-me', [], 'system'))
+    assert.ok(overridesRepository.readSkillForRole('chat', 'probe.stays-on', [], 'system'))
   })
 
   step('⑪ 贡献级停用：只关这一条，同 mod 其余技能不受牵连，值落 mod 设置分片', () => {
     assert.equal(overridesSkillProvider.setEnabled('probe.toggle-me', false), true)
-    assert.equal(overridesRepository.readSkillForRole('chat', 'probe.toggle-me'), null)
-    assert.ok(overridesRepository.readSkillForRole('chat', 'probe.stays-on'))
+    assert.equal(
+      overridesRepository.readSkillForRole('chat', 'probe.toggle-me', [], 'system'),
+      null
+    )
+    assert.ok(overridesRepository.readSkillForRole('chat', 'probe.stays-on', [], 'system'))
     assert.equal(
       modSettingsStore.get('probe.overrides')['$contribution.skills.probe.toggle-me.enabled'],
       false
@@ -980,13 +1002,16 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
   // 重放一次投影 = 「重启后再装一遍」的等价动作（step 是同步的，await 放在外面）。
   await runtime.assemble({ packs: [packDescriptor('probe.overrides', OverridesDirectory)] })
   step('⑪ 停用位跨装载存活：重放投影后仍然关着（重启等价）', () => {
-    assert.equal(overridesRepository.readSkillForRole('chat', 'probe.toggle-me'), null)
-    assert.ok(overridesRepository.readSkillForRole('chat', 'probe.stays-on'))
+    assert.equal(
+      overridesRepository.readSkillForRole('chat', 'probe.toggle-me', [], 'system'),
+      null
+    )
+    assert.ok(overridesRepository.readSkillForRole('chat', 'probe.stays-on', [], 'system'))
   })
 
   step('⑪ 重新启用即刻复活（免重启）', () => {
     assert.equal(overridesSkillProvider.setEnabled('probe.toggle-me', true), true)
-    assert.ok(overridesRepository.readSkillForRole('chat', 'probe.toggle-me'))
+    assert.ok(overridesRepository.readSkillForRole('chat', 'probe.toggle-me', [], 'system'))
   })
 
   step('⑪ 不是 mod 技能的 id 一律不命中（调用方据此回落本地文件技能）', () => {

@@ -2,8 +2,9 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { parseFrontmatter, parseFrontmatterList } from '@velaros-ai/agent'
 import { AgentModPackProvidesId, VelarosModManifestFileName } from '@velaros-ai/agent/protocol'
-import { stringifyPretty, toOptional } from '@velaros-ai/core'
+import { isEmpty, stringifyPretty, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 import {
@@ -86,9 +87,22 @@ interface ModMarketStagingInput {
 /** 按轴生成 `contributes` 那一节（技能用 `name`，子 agent 类型用 `label`）。 */
 function buildContributes(input: ModMarketStagingInput): Record<string, unknown> {
   const description = input.description.trim()
-  if (input.axis === 'skills') return {
-      skills: [{ id: input.entryKey, name: input.displayName, description: toOptional(description) }],
+  if (input.axis === 'skills') {
+    const spaces = parseFrontmatterList(parseFrontmatter(input.body).data.spaces)
+    if (isEmpty(spaces)) {
+      throw new AppError('VALIDATION', `市场 Skill「${input.entryKey}」缺少必填的 spaces 声明`)
     }
+    return {
+      skills: [
+        {
+          id: input.entryKey,
+          name: input.displayName,
+          description: toOptional(description),
+          spaces,
+        },
+      ],
+    }
+  }
   return {
     subAgentTypes: [
       {

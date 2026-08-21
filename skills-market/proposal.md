@@ -2,6 +2,7 @@
 name: 先方案后实施
 description: 当用户要求「先出方案再动手」「不要直接改，先给我看方案」「做个技术方案/改造方案给我评审」，或任务影响面大到值得先对齐再落地时使用：只读侦察 → 写结构化方案 → 用 proposal:review 卡请用户批准 → 批准后才实施。
 argument-hint: 要出方案的目标（例如「统一认证改造」「把 X 模块拆成两层」）
+spaces: [system, project, browser, game]
 version: 1.0.0
 ---
 

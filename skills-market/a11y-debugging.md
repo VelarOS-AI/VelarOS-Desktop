@@ -1,6 +1,7 @@
 ---
 name: 无障碍(a11y)调试
 description: 当用户要检查「无障碍/可访问性/a11y」「语义化 HTML」「ARIA 标签」「键盘导航」「触控目标」「颜色对比度」时使用：按 web.dev 准则用浏览器工具逐项审计并给出修复建议。
+spaces: browser
 version: 1.0.0
 ---
 

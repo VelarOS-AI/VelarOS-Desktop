@@ -2,6 +2,7 @@
 name: 浏览器自动化与 recipe
 description: 当你要在浏览器空间稳定地操作网站——点击填表老是选错元素、页面没加载完就动手、同一套流程要重复跑很多遍想固化成 recipe，或要用 browser:user_scripts 给站点装自动注入脚本时使用：讲清定位与等待策略、recipe 的生成/预检/执行闭环、用户脚本的确认协议。
 argument-hint: 要自动化的网站流程（例如「登录后导出报表」「批量搜索并抓结果」）
+spaces: browser
 version: 1.0.0
 ---
 

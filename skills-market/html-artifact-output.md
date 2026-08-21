@@ -2,6 +2,7 @@
 name: HTML 实时预览操作
 description: 当 HTML 实时预览能力已开启，要在回复里直接生成可预览的 HTML/SVG 页面、卡片、落地页、静态内容或轻交互演示时使用：讲清 <artifact>/<patch> 流式协议怎么写、一条回复必须写完的铁律、嵌入聊天流的外观约束和品牌变量。
 argument-hint: 要呈现的页面（例如「做个报价对比卡片」「画一张流程示意」）
+spaces: [system, project, browser, game]
 version: 1.0.0
 ---
 

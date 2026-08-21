@@ -1,6 +1,7 @@
 ---
 name: LCP 加载性能调优
 description: 当用户问「页面加载慢」「LCP/首屏渲染慢」「Core Web Vitals 优化」「主图出来得太慢」时使用：用 browser:performance 录制 trace、拆解 LCP 四段瓶颈并给出修复方案。
+spaces: browser
 version: 1.0.0
 ---
 

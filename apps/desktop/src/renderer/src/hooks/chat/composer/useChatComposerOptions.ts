@@ -17,6 +17,8 @@ import {
 import { useI18n } from '@/i18n'
 import { useCloudManagedModelConfig } from '@/runtime/account/CloudAccountContext'
 
+import { buildUserSelectableSkillOptions } from './skillWorkspaceScope'
+
 interface UseChatComposerOptionsInput {
   config: ChatConfig
   isAwaitingInteraction: boolean
@@ -35,36 +37,6 @@ export interface UseChatComposerOptionsReturn {
   enabledSkillIds: string[]
   execution: ChatInputExecutionControl
   modelSelector?: ChatComposerModelSelectorControl
-}
-
-function isSkillAllowedInWorkspace(
-  skill: SkillSummary,
-  workspaceSpace: WorkspaceSpaceKind
-): boolean {
-  const capabilityScopes = skill.capabilityScopes ?? []
-  return isEmpty(capabilityScopes) || capabilityScopes.includes(workspaceSpace)
-}
-
-function isUserSelectableSkill(skill: SkillSummary, workspaceSpace: WorkspaceSpaceKind): boolean {
-  return skill.systemKind !== 'system-bound' && isSkillAllowedInWorkspace(skill, workspaceSpace)
-}
-
-export function buildUserSelectableSkillOptions(
-  skills: readonly SkillSummary[],
-  workspaceSpace: WorkspaceSpaceKind
-): Pick<UseChatComposerOptionsReturn, 'availableSkillOptions' | 'enabledSkillIds'> {
-  const userSelectableSkills = skills.filter((skill) =>
-    isUserSelectableSkill(skill, workspaceSpace)
-  )
-  return {
-    enabledSkillIds: userSelectableSkills.map((skill) => skill.id),
-    availableSkillOptions: userSelectableSkills.map((skill) => ({
-      id: skill.id,
-      label: skill.name,
-      description: skill.description,
-      builtIn: skill.sourceKind === 'builtin',
-    })),
-  }
 }
 
 export function useChatComposerOptions({
@@ -149,3 +121,5 @@ export function useChatComposerOptions({
     modelSelector,
   }
 }
+
+export { buildUserSelectableSkillOptions }

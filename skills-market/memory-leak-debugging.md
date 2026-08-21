@@ -1,6 +1,7 @@
 ---
 name: 内存泄漏排查
 description: 当用户报告「内存占用高」「越用越卡」「OOM」或想分析 heapsnapshot / 找内存泄漏时使用：用 browser:performance 采集堆快照三部曲，配 memlab 定位泄漏链，并按常见泄漏模式修复。
+spaces: browser
 version: 1.0.0
 ---
 

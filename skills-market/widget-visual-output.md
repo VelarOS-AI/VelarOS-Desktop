@@ -2,6 +2,7 @@
 name: Widget 可视化输出
 description: 当 Widget 能力已开启，要用 ui:show_widget 渲染复杂图表、数据驱动界面、多状态交互、仪表盘、计算器、小游戏或 Canvas/WebGL 组件时使用：讲清参数契约、代码组织顺序、可用的主题变量与交互桥，以及和 HTML 实时预览的分工。
 argument-hint: 要渲染的可视化（例如「季度营收对比图」「贷款计算器」）
+spaces: [system, project, browser, game]
 version: 1.0.0
 ---
 

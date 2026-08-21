@@ -2,6 +2,7 @@
 name: 多 Agent 工作流编写
 description: 当你要用 agent:run_workflow 写声明式多 Agent 编排——固定 fan-out、无栅栏流水线、有界多轮收敛，或在代码侧做多数票/过滤/去重收敛结果时使用：讲清六个 operation 的 DSL、step 之间怎么引用、收敛与投票怎么配、上限被钳到哪里。
 argument-hint: 要编排的任务（例如「三个 reviewer 独立复核后投票」「逐个候选方案跑同一条流水线」）
+spaces: [system, project, browser, game]
 version: 1.0.0
 ---
 

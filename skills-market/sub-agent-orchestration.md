@@ -2,6 +2,7 @@
 name: 子 Agent 派发编排
 description: 当你打算用 agent:dispatch 把活分给子 Agent——并行探索多个目录/方案、跑长时后台任务、请独立 reviewer 复核、或续跑已有 worker 线程时使用：讲清什么时候值得派、prompt 怎么写才自洽、sync/async 怎么选、结果怎么收束。
 argument-hint: 要分出去的子任务（例如「并行扫三个模块」「后台补测试」）
+spaces: [system, project, browser, game]
 version: 1.0.0
 ---
 

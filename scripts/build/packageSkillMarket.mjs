@@ -34,6 +34,18 @@ function parseFrontmatter(raw) {
   return data
 }
 
+function parseFrontmatterList(value) {
+  const trimmed = value?.trim()
+  if (!trimmed) return []
+  const inner = trimmed.startsWith('[') && trimmed.endsWith(']') ? trimmed.slice(1, -1) : trimmed
+  return inner
+    .split(',')
+    .map((entry) => entry.trim().replace(/^["']|["']$/g, ''))
+    .filter(Boolean)
+}
+
+const DesktopSkillSpaces = new Set(['system', 'project', 'browser', 'game', 'engine'])
+
 await mkdir(outputRoot, { recursive: true })
 
 const skills = []
@@ -44,6 +56,14 @@ for (const entry of (await readdir(sourceRoot)).filter((name) => name.endsWith('
   if (!frontmatter.name) {
     console.warn(`skip ${entry}: frontmatter missing "name"`)
     continue
+  }
+  const spaces = parseFrontmatterList(frontmatter.spaces)
+  if (spaces.length === 0) {
+    throw new Error(`${entry}: frontmatter "spaces" must be present and non-empty`)
+  }
+  const unknownSpaces = spaces.filter((space) => !DesktopSkillSpaces.has(space))
+  if (unknownSpaces.length > 0) {
+    throw new Error(`${entry}: frontmatter contains unknown spaces: ${unknownSpaces.join(', ')}`)
   }
 
   const id = basename(entry, '.md')

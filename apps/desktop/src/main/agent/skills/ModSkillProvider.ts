@@ -36,6 +36,7 @@ interface ModSkillCatalogEntry {
   id: string
   name: string
   description: string
+  capabilityScopes: string[]
   /** 贡献该技能的 mod id：设置页「来自 mod「x」」来源标注取此值。 */
   modId: string
   enabled: boolean
@@ -118,6 +119,15 @@ class ModSkillProvider implements AgentSkillProvider {
     this.contributionEnabledBySkillId.clear()
 
     for (const record of records) {
+      if (isEmpty(normalizeScopes(record.declaration.spaces))) {
+        diagnostics.push({
+          code: 'desktop.mod.skill-spaces-missing',
+          message: `mod「${record.modId}」的技能「${record.key}」没有显式声明 spaces，该技能不进技能库。`,
+          path: `contributes.skills.${record.key}.spaces`,
+          modId: record.modId,
+        })
+        continue
+      }
       if (!record.payload) {
         diagnostics.push({
           code: 'desktop.mod.skill-binding-missing',
@@ -214,6 +224,7 @@ class ModSkillProvider implements AgentSkillProvider {
       id: skill.id,
       name: skill.label,
       description: skill.description ?? '',
+      capabilityScopes: [...skill.capabilityScopes],
       modId: this.modIdBySkillId.get(skill.id) ?? '',
       enabled: !isFalse(skill.enabled),
       userVisible: !isFalse(skill.userVisible),
@@ -271,10 +282,7 @@ class ModSkillProvider implements AgentSkillProvider {
     }
     const label = readText(declaration.name) || readText(payload.label) || record.key
     const description = readText(declaration.description) || readText(payload.description)
-    const declaredScopes = normalizeScopes(declaration.spaces)
-    const scopes = isEmpty(declaredScopes)
-      ? normalizeScopes(payload.capabilityScopes)
-      : declaredScopes
+    const scopes = normalizeScopes(declaration.spaces)
     const payloadRoleIds = payload.roleIds ?? []
     // 目录式资源与来源项目根都是文件式技能的概念，mod 技能不继承（免下发读不出来的资源指针）。
     const {

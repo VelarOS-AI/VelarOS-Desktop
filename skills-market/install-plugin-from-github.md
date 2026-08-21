@@ -1,6 +1,7 @@
 ---
 name: 从 GitHub 安装资源插件
 description: 当用户想手动安装/修复 CodeGraph、MarkItDown、CloakBrowser 等资源插件（插件市场下载失败或想装自定义版本）时使用：从上游 GitHub/npm 获取运行时产物并放入应用的 plugin-resources 目录。
+spaces: system
 version: 1.0.0
 ---
 

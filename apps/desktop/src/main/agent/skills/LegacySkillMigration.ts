@@ -5,6 +5,7 @@ import type { SkillFileStore } from '@velaros-ai/agent'
 import { isArray } from '@velaros-ai/core'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
 
+import { WorkspaceSpaceKindValues } from '../../../shared/capabilities/DesktopCapabilityScopes'
 import { storagePathService } from '../../storage/core/PathService'
 
 /**
@@ -27,7 +28,10 @@ function migrateLegacyConfigSkills(store: SkillFileStore): void {
   const entries = asRecord(asRecord(asRecord(parsed)?.system)?.skills)?.entries
   if (!isArray(entries) || entries.length === 0) return
 
-  store.migrateLegacyEntries(entries.map((entry) => asRecord(entry) ?? {}))
+  store.migrateLegacyEntries(
+    entries.map((entry) => asRecord(entry) ?? {}),
+    WorkspaceSpaceKindValues
+  )
 }
 
 export { migrateLegacyConfigSkills }

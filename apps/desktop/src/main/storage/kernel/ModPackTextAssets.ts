@@ -108,6 +108,8 @@ async function loadModPackTextBindings(input: {
       markdown,
       enabled: true,
       skillKind: 'capability',
+      // 中性载荷不拥有空间声明；ModSkillProvider 只采信 manifest 的必填 spaces。
+      capabilityScopes: [],
     }
   }
 

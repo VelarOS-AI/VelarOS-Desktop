@@ -1,6 +1,7 @@
 ---
 name: VelarOS Control
 description: 当用户希望让 Codex、Claude Code、Cursor 等外部 Agent 操作正在运行的 VelarOS 时使用：通过仅限本机的 velar-hooks 控制面发现会话、发送任务、观察运行态、导航界面、管理插件并截图自证。
+spaces: [system, project, browser, game]
 version: 1.0.0
 ---
 
