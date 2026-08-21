@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs'
-import { basename, relative, resolve } from 'node:path'
+import { basename, dirname, extname, relative, resolve } from 'node:path'
+
+import ts from 'typescript'
 
 import {
   isInsideDirectory,
@@ -87,6 +89,35 @@ const RENDERER_BARREL_ONLY_IMPORTS = new Map([
   ['@/i18n/core/i18n.shared', '@/i18n'],
   ['@/i18n/messages', '@/i18n'],
 ])
+const RENDERER_ROOT_BARREL_IMPORTS = new Set([
+  '@/components',
+  '@/features',
+  '@/hooks',
+  '@/mods',
+  '@/pages',
+  '@/shared',
+  '@/styles',
+  '@/utils',
+  '@business',
+  '@components',
+  '@features',
+  '@hooks',
+  '@mods',
+  '@pages',
+  '@shared',
+  '@styles',
+  '@utils',
+])
+const RENDERER_EAGER_IMPLEMENTATION_BARREL_IMPORTS = new Set([
+  '@/components/shell',
+  '@/features/agentSurface',
+  '@/features/onboarding',
+  '@/features/shell/contributions',
+  '@components/shell',
+  '@features/agentSurface',
+  '@features/onboarding',
+  '@features/shell/contributions',
+])
 const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_PREFIXES = [
   'src/main/storage/',
   // Desktop Host 的命令适配器是受控 OS 边界，不是领域持久化；路径仍由工作区会话约束。
@@ -124,6 +155,142 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
   'src/main/workspace/RuntimeWorkspaceStore.ts',
 ])
 const NODE_FILE_SYSTEM_IMPORTS = new Set(['fs', 'fs/promises', 'node:fs', 'node:fs/promises'])
+
+function isRendererRuntimeSource(file) {
+  const normalizedFile = normalizePathSeparators(file)
+  return (
+    normalizedFile.includes('/src/renderer/src/') ||
+    /\/src\/mods\/[^/]+\/renderer\//.test(normalizedFile) ||
+    normalizedFile.endsWith('/src/mods/rendererCatalog.tsx')
+  )
+}
+
+function runtimeModuleResolutionKeys(file) {
+  const extension = extname(file)
+  const withoutExtension = extension ? file.slice(0, -extension.length) : file
+  return basename(withoutExtension) === 'index'
+    ? [withoutExtension, dirname(withoutExtension)]
+    : [withoutExtension]
+}
+
+function resolveRendererRuntimeImport(file, specifier) {
+  if (specifier === '@mods') return resolve(ROOT_DIR, 'src/mods')
+  if (specifier.startsWith('@mods/'))
+    return resolve(ROOT_DIR, 'src/mods', specifier.slice('@mods/'.length))
+  return resolveImport(file, specifier)
+}
+
+function extractRuntimeImports(file, source) {
+  const sourceFile = ts.createSourceFile(
+    file,
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
+  )
+  const imports = []
+
+  for (const statement of sourceFile.statements) {
+    if (ts.isImportDeclaration(statement)) {
+      const importClause = statement.importClause
+      if (importClause?.isTypeOnly) continue
+      if (
+        importClause?.namedBindings &&
+        ts.isNamedImports(importClause.namedBindings) &&
+        !importClause.name &&
+        importClause.namedBindings.elements.every((element) => element.isTypeOnly)
+      )
+        continue
+
+      imports.push(statement.moduleSpecifier.text)
+      continue
+    }
+
+    if (
+      ts.isExportDeclaration(statement) &&
+      statement.moduleSpecifier &&
+      !statement.isTypeOnly
+    ) {
+      if (
+        statement.exportClause &&
+        ts.isNamedExports(statement.exportClause) &&
+        statement.exportClause.elements.every((element) => element.isTypeOnly)
+      )
+        continue
+      imports.push(statement.moduleSpecifier.text)
+    }
+  }
+
+  return [...new Set(imports)]
+}
+
+function findRendererRuntimeImportCycles(sourceFiles) {
+  const rendererFiles = sourceFiles.filter(isRendererRuntimeSource)
+  const moduleFileByKey = new Map()
+  for (const file of rendererFiles) {
+    for (const key of runtimeModuleResolutionKeys(file)) moduleFileByKey.set(key, file)
+  }
+
+  const graph = new Map()
+  for (const file of rendererFiles) {
+    const dependencies = extractRuntimeImports(file, readFileSync(file, 'utf-8'))
+      .map((specifier) => resolveRendererRuntimeImport(file, specifier))
+      .map((resolvedImport) => moduleFileByKey.get(resolvedImport))
+      .filter(Boolean)
+    graph.set(file, [...new Set(dependencies)])
+  }
+
+  let nextIndex = 0
+  const indexes = new Map()
+  const lowLinks = new Map()
+  const stack = []
+  const onStack = new Set()
+  const cycles = []
+
+  function visit(file) {
+    indexes.set(file, nextIndex)
+    lowLinks.set(file, nextIndex)
+    nextIndex += 1
+    stack.push(file)
+    onStack.add(file)
+
+    for (const dependency of graph.get(file) ?? []) {
+      if (!indexes.has(dependency)) {
+        visit(dependency)
+        lowLinks.set(file, Math.min(lowLinks.get(file), lowLinks.get(dependency)))
+      } else if (onStack.has(dependency)) {
+        lowLinks.set(file, Math.min(lowLinks.get(file), indexes.get(dependency)))
+      }
+    }
+
+    if (lowLinks.get(file) !== indexes.get(file)) return
+
+    const component = []
+    let member
+    do {
+      member = stack.pop()
+      onStack.delete(member)
+      component.push(member)
+    } while (member !== file)
+
+    if (component.length > 1 || (graph.get(file) ?? []).includes(file)) cycles.push(component)
+  }
+
+  for (const file of rendererFiles) if (!indexes.has(file)) visit(file)
+  return cycles
+}
+
+function checkRendererRuntimeImportCycles(context, report) {
+  const section = report.section('Renderer runtime import cycles')
+  for (const cycle of findRendererRuntimeImportCycles(context.sourceFiles)) {
+    const files = cycle
+      .map((file) => normalizePathSeparators(relative(ROOT_DIR, file)))
+      .sort()
+    section.add(
+      `renderer runtime import cycle: ${files.join(' <-> ')}. Break the runtime edge with a direct owner import or composition injection; cycles can cause TDZ startup crashes and eager bundle expansion.`
+    )
+  }
+}
 
 function isIndexSourceFile(file) {
   return /^index\.(?:js|mjs|ts|tsx)$/.test(basename(file))
@@ -218,10 +385,27 @@ function checkRedundantStringOptionalFallback(file, source, report) {
 }
 
 function checkRendererCanonicalImports(file, source, imports, sourceLayer, report) {
-  if (sourceLayer !== 'renderer') return
+  const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
+  const isRendererSource =
+    sourceLayer === 'renderer' || /^src\/mods\/[^/]+\/renderer\//.test(relativeFile)
+  if (!isRendererSource) return
 
   const canonicalSection = report.section('Renderer canonical imports')
-  const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
+
+  for (const specifier of imports) {
+    if (RENDERER_ROOT_BARREL_IMPORTS.has(specifier)) {
+      canonicalSection.add(
+        `${file} -> ${specifier}: root barrel imports are forbidden in renderer code. Import the owning domain or source module directly to preserve dependency direction, startup performance, and tree shaking.`
+      )
+    }
+    if (RENDERER_EAGER_IMPLEMENTATION_BARREL_IMPORTS.has(specifier)) {
+      canonicalSection.add(
+        `${file} -> ${specifier}: eager implementation barrel imports are forbidden in renderer code. Import the concrete component, hook, registry, or model owner directly to avoid pulling unrelated startup modules into the same chunk.`
+      )
+    }
+  }
+
+  if (sourceLayer !== 'renderer') return
 
   if (
     new RegExp(
@@ -740,6 +924,8 @@ function checkSourceBoundaries(context, report) {
     checkRendererChatBoundaries(file, source, imports, report)
     checkSourceLayerImports(file, imports, sourceLayer, report)
   }
+
+  checkRendererRuntimeImportCycles(context, report)
 }
 
 export { checkSourceBoundaries }

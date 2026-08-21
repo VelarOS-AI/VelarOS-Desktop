@@ -1,6 +1,13 @@
-import { isRecord } from '@utils'
 import type { ToolCallBlock } from '@velaros-ai/agent/protocol'
-import { isEmpty, isFalse, isPresent, isTrue, isUndefined, toNullable } from '@velaros-ai/core'
+import {
+  isEmpty,
+  isFalse,
+  isPresent,
+  isRecord,
+  isTrue,
+  isUndefined,
+  toNullable,
+} from '@velaros-ai/core'
 import { buildFileDiffSummary, type FileDiffSummary } from '@velaros-ai/ui/conversation'
 
 import type { DesktopProjectFileChangePreviewResult } from '@velaros/ipc'

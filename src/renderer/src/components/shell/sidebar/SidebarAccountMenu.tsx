@@ -16,7 +16,8 @@ import { AnchoredPopover } from '@velaros-ai/ui/primitives/overlays/AnchoredPopo
 import { BubbleTooltip } from '@velaros-ai/ui/primitives/overlays/Tooltip'
 
 import type { PageId } from '@/config/pages.config'
-import { NewUserTour, requestTourStart } from '@/features/onboarding'
+import { requestTourStart } from '@/features/onboarding/model/tourController'
+import { NewUserTour } from '@/features/onboarding/tours/newUserTour'
 import { useDesktopUpdate } from '@/hooks/app/useDesktopUpdate'
 import { useI18n } from '@/i18n'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'

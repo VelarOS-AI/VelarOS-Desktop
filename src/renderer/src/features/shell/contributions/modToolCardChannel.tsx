@@ -9,7 +9,7 @@ import {
 
 import type { SystemModOverview } from '@velaros/ipc'
 
-import { RenderErrorBoundary, renderErrorSelfHealPort } from '@components/shell'
+import { RenderErrorBoundary, renderErrorSelfHealPort } from '@components/shell/RenderErrorBoundary'
 
 import {
   materializeModToolCardContributions,

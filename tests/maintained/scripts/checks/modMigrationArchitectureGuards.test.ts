@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
@@ -126,6 +126,139 @@ describe('Mod migration architecture guard adaptations', () => {
       expect(source).not.toContain('/runtime')
       expect(source).not.toContain('/tools')
     }
+    const readinessSource = await readFile(readinessFile, 'utf8')
+    expect(readinessSource).toContain(
+      "createRequire(typeof __filename === 'string' ? __filename : import.meta.url)"
+    )
+    expect(readinessSource).not.toContain('createRequire(import.meta.url)')
+
+    const browserScreenshotSource = await readFile(
+      resolve(
+        repositoryRoot,
+        'src/mods/browser/renderer/components/chat/BrowserScreenshotGroup.tsx'
+      ),
+      'utf8'
+    )
+    expect(browserScreenshotSource).not.toMatch(/from ['"](?:@utils|@\/utils)['"]/u)
+
+    const rendererSourceFiles = (
+      await Promise.all([
+        collectTypeScriptFiles(resolve(repositoryRoot, 'src/renderer/src')),
+        collectTypeScriptFiles(resolve(repositoryRoot, 'src/mods')),
+      ])
+    ).flat()
+    for (const rendererSourceFile of rendererSourceFiles) {
+      const relativeSourceFile = rendererSourceFile.slice(repositoryRoot.length + 1)
+      if (
+        !relativeSourceFile.startsWith('src/renderer/src/') &&
+        !/^src\/mods\/[^/]+\/renderer\//u.test(relativeSourceFile)
+      )
+        continue
+
+      expect(await readFile(rendererSourceFile, 'utf8')).not.toMatch(
+        /from ['"](?:@(?:business|components|features|hooks|mods|pages|shared|styles|utils)|@\/(?:components|features|hooks|mods|pages|shared|styles|utils))['"]/u
+      )
+      expect(await readFile(rendererSourceFile, 'utf8')).not.toMatch(
+        /from ['"](?:@components\/shell|@features\/(?:agentSurface|onboarding|shell\/contributions)|@\/components\/shell|@\/features\/(?:agentSurface|onboarding|shell\/contributions))['"]/u
+      )
+    }
+  })
+
+  test('rejects renderer imports from every root barrel', async () => {
+    await withFixture(
+      {
+        'src/renderer/src/features/example.ts': [
+          "import { isRecord } from '@utils'",
+          "import { BrowserMod } from '@mods'",
+          "import { useAgentSurfaceComposer } from '@/features/agentSurface'",
+          'export const value = [isRecord({}), BrowserMod, useAgentSurfaceComposer]',
+          '',
+        ].join('\n'),
+      },
+      async (repositoryRoot) => {
+        const sourceFile = resolve(
+          repositoryRoot,
+          'src/renderer/src/features/example.ts'
+        )
+        const messages: string[] = []
+        const report = {
+          add(message: string) {
+            messages.push(message)
+          },
+          section() {
+            return {
+              add(message: string) {
+                messages.push(message)
+              },
+              addAll(sectionMessages: readonly string[]) {
+                messages.push(...sectionMessages)
+              },
+            }
+          },
+        }
+
+        checkSourceBoundaries(
+          {
+            allSourceFiles: [sourceFile],
+            allTypeScriptFiles: [sourceFile],
+            sourceFiles: [sourceFile],
+          },
+          report
+        )
+
+        expect(
+          messages.filter((message) => message.includes('root barrel imports are forbidden'))
+        ).toHaveLength(2)
+        expect(messages).toContainEqual(
+          expect.stringContaining('eager implementation barrel imports are forbidden')
+        )
+      }
+    )
+  })
+
+  test('rejects renderer runtime cycles even when they avoid root barrels', async () => {
+    await withFixture(
+      {
+        'src/renderer/src/features/a.ts':
+          "import { b } from './b'\nexport const a = b + 1\n",
+        'src/renderer/src/features/b.ts':
+          "import { a } from './a'\nexport const b = a + 1\n",
+      },
+      async (repositoryRoot) => {
+        const sourceFiles = ['a', 'b'].map((name) =>
+          resolve(repositoryRoot, `src/renderer/src/features/${name}.ts`)
+        )
+        const messages: string[] = []
+        const report = {
+          add(message: string) {
+            messages.push(message)
+          },
+          section() {
+            return {
+              add(message: string) {
+                messages.push(message)
+              },
+              addAll(sectionMessages: readonly string[]) {
+                messages.push(...sectionMessages)
+              },
+            }
+          },
+        }
+
+        checkSourceBoundaries(
+          {
+            allSourceFiles: sourceFiles,
+            allTypeScriptFiles: sourceFiles,
+            sourceFiles,
+          },
+          report
+        )
+
+        expect(messages).toContainEqual(
+          expect.stringContaining('renderer runtime import cycle')
+        )
+      }
+    )
   })
 
   test('rejects CLI connector service and settings implementations returning to Host', async () => {
@@ -168,6 +301,18 @@ describe('Mod migration architecture guard adaptations', () => {
     )
   })
 })
+
+async function collectTypeScriptFiles(directory: string): Promise<string[]> {
+  const entries = await readdir(directory, { withFileTypes: true })
+  const files = await Promise.all(
+    entries.map(async (entry) => {
+      const path = join(directory, entry.name)
+      if (entry.isDirectory()) return collectTypeScriptFiles(path)
+      return /\.tsx?$/u.test(entry.name) ? [path] : []
+    })
+  )
+  return files.flat()
+}
 
 async function withFixture(
   files: Readonly<Record<string, string>>,

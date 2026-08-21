@@ -34,6 +34,7 @@ import {
 } from '@hooks/chat/runtime/models/chatStore'
 import type { ChatMessage, ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import { registerDebugTracePersistenceSink } from '@hooks/debug/debugTracePersistence'
+import { exportDebugTraceStoreForSession } from '@hooks/debug/debugTraceSessionStore'
 import { useLatest, useMemoizedFn } from '@hooks/generic'
 import { useClosedSpaceRuntimeGateResolver } from '@hooks/workspace/useSpaceRuntimeGates'
 import { useI18n } from '@/i18n'
@@ -118,18 +119,21 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
   useEffect(
     () =>
-      registerDebugTracePersistenceSink((sessionId, snapshot) => {
-        updateChatSession(sessionId, (session) => {
-          const nextSession: ChatSession = {
-            ...session,
-            debugNetworkTrace: snapshot.debugNetworkTrace,
-            debugIpcTrace: snapshot.debugIpcTrace,
-            updatedAt: Date.now(),
-          }
-          persistChatSessionToDiskNow(nextSession)
-          return nextSession
-        })
-      }),
+      registerDebugTracePersistenceSink(
+        (sessionId, snapshot) => {
+          updateChatSession(sessionId, (session) => {
+            const nextSession: ChatSession = {
+              ...session,
+              debugNetworkTrace: snapshot.debugNetworkTrace,
+              debugIpcTrace: snapshot.debugIpcTrace,
+              updatedAt: Date.now(),
+            }
+            persistChatSessionToDiskNow(nextSession)
+            return nextSession
+          })
+        },
+        exportDebugTraceStoreForSession
+      ),
     []
   )
 

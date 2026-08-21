@@ -1,5 +1,5 @@
-import { readStringScalar } from '@utils'
 import { isFiniteNumber, isPresent, isTrue,toNullable } from '@velaros-ai/core'
+import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 
 import type {
   ChatMessageRunMarkerStatus,

@@ -26,7 +26,10 @@ import {
   type SpaceRuntimeGateProbes,
 } from '@shared/capabilities/DesktopSpaceRuntimeGates'
 import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
-import { isAgentModActiveInOverview, useShellModOverview } from '@/features/shell/contributions'
+import {
+  isAgentModActiveInOverview,
+  useShellModOverview,
+} from '@/features/shell/contributions/useShellContributions'
 
 /**
  * 两个真值投影拼成的问询面。

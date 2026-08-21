@@ -1,10 +1,5 @@
 import { memo, type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
 import { CaretRightIcon } from '@phosphor-icons/react'
-import {
-  readBooleanScalar as readBoolean,
-  readNumberScalar as readNumber,
-  readStringScalar as readString,
-} from '@utils'
 import type { ToolCallBlock as ToolCallBlockType } from '@velaros-ai/agent/protocol'
 import {
   isArray,
@@ -18,6 +13,11 @@ import {
   optionalWhenLazy,
 } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
+import {
+  readBooleanScalar as readBoolean,
+  readNumberScalar as readNumber,
+  readStringScalar as readString,
+} from '@velaros-ai/core/utils/unknownJsonRecord'
 import { StyleUtils } from '@velaros-ai/ui'
 import { useChatToolRenderCapabilities } from '@velaros-ai/ui/conversation'
 import { ImagePreviewDialog } from '@velaros-ai/ui/primitives/overlays/ImagePreviewDialog'

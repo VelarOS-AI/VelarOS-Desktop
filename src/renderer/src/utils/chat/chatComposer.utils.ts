@@ -1,4 +1,3 @@
-import { readStringScalar } from '@utils'
 import type {
   AppLocale,
   ChatAttachmentMeta,
@@ -7,6 +6,7 @@ import type {
 } from '@velaros-ai/agent/protocol'
 import { isConversationTurnInputMessage } from '@velaros-ai/agent/protocol'
 import { isBlank, isEmpty,isPresent, optionalWhen, truncate } from '@velaros-ai/core'
+import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 
 import type {
   ChatComposerSubmission,

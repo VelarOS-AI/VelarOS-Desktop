@@ -1,10 +1,10 @@
-import { isPlainObject, readRawStringScalar as readString } from '@utils'
 import type {
   ChatSessionWidgetArtifactRef,
   ChatSessionWidgetArtifactVersion,
   ToolCallBlock,
 } from '@velaros-ai/agent/protocol'
-import { isString } from '@velaros-ai/core'
+import { isPlainObject, isString } from '@velaros-ai/core'
+import { readRawStringScalar as readString } from '@velaros-ai/core/utils/unknownJsonRecord'
 import { normalizeHtmlArtifactSource } from '@velaros-ai/html-artifacts/sandbox'
 import { buildHtmlPreviewDocument } from '@velaros-ai/ui/conversation/html-preview/htmlPreviewDocument'
 

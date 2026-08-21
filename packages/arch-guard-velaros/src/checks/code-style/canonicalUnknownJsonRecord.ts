@@ -1,17 +1,13 @@
 import { type CheckReportSection, defineCheck } from '@velaros-ai/arch-guard'
 import { CodeStyleFixPhase, collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, walk } from '@velaros-ai/arch-guard/checks/code-style'
 import type { FixContext } from '@velaros-ai/arch-guard/plugin'
-import { replaceModuleSpecifierLiterals } from '@velaros-ai/arch-guard/plugin'
 import ts from 'typescript'
 
 /** 权威的 JSON 「plain object」读取器 —— 唯一定义克隆入口。 */
 const CanonicalUnknownJsonRecordFile = 'packages/core/src/utils/unknownJsonRecord.ts'
 
-/** 渲染进程仅此文件允许直引 `@velaros-ai/core/.../unknownJsonRecord`，并再 export 给业务。 */
-const RendererUnknownJsonWhitelist = new Set(['src/renderer/src/utils/index.ts'])
-
 const CoreUnknownJsonRecordSpecifier = '@velaros-ai/core/utils/unknownJsonRecord'
-const UnknownJsonRecordImportSpecifiers = new Set([CoreUnknownJsonRecordSpecifier, '@utils'])
+const UnknownJsonRecordImportSpecifiers = new Set([CoreUnknownJsonRecordSpecifier])
 
 /** 禁止在业务源码里手写与 canonical 模块同名的局部克隆。 */
 const ForbiddenDuplicateHelperNames = new Set([
@@ -23,24 +19,22 @@ const ForbiddenDuplicateHelperNames = new Set([
 ])
 
 /**
- * 强制使用 `packages/core/src/utils/unknownJsonRecord.ts`（及渲染层 `@utils` re-export）解析 `unknown`/JSON，
- * 禁止散落 record/字段读取副本；渲染目录禁止绕过 `@utils` barrel 直引 core。
+ * 强制直接使用 `packages/core/src/utils/unknownJsonRecord.ts` 解析 `unknown`/JSON，
+ * 禁止散落 record/字段读取副本，也禁止经 renderer 根级总桶间接引用。
  */
 const canonicalUnknownJsonRecord = defineCheck({
   id: 'velaros/code-style/canonical-unknown-json-record',
   title: 'Canonical unknown JSON record helpers',
   description:
-    'JSON payload 收窄与字段读取必须使用 packages/core/utils/unknownJsonRecord；渲染层经由 `src/renderer/src/utils/index.ts` re-export，业务从 `@utils` import。',
+    'JSON payload 收窄与字段读取必须直接使用 @velaros-ai/core/utils/unknownJsonRecord，避免 renderer 根级总桶扩大启动依赖图。',
   verifies: [
     '除权威文件外，禁止声明 canonical record/字段读取器的同名函数、方法与 const 箭头克隆。',
-    'src/renderer/src/ 下除 utils/index.ts 外，禁止从 @velaros-ai/core/utils/unknownJsonRecord import（须从 `@utils` 取用 barrel re-export）。',
+    'renderer 与 Mod renderer 直接从 @velaros-ai/core/utils/unknownJsonRecord 取用字段读取器，不经根级 @utils 总桶。',
   ],
   tags: ['code-style', 'json', 'architecture'],
   defaultSeverity: 'error',
   run({ context, report }) {
     const section = report.section('Canonical unknown JSON record')
-    const rendererPrefix = 'src/renderer/src/'
-
     for (const info of collectCodeStyleFiles(context)) {
       if (info.relativePath === CanonicalUnknownJsonRecordFile) {
         continue
@@ -53,15 +47,6 @@ const canonicalUnknownJsonRecord = defineCheck({
       )
 
       reportReadStringNullishChains(section, info.relativePath, sourceFile)
-
-      if (
-        info.relativePath.startsWith(rendererPrefix) &&
-        !RendererUnknownJsonWhitelist.has(info.relativePath)
-      ) {
-        walk(sourceFile, (node) =>
-          reportRendererCoreDirectImport(section, info.relativePath, sourceFile, node)
-        )
-      }
     }
   },
 })
@@ -82,38 +67,7 @@ function reportForbiddenDuplicateDeclarations(
     line,
     message: `${relativePath}:${line}: local "${name}" duplicates @velaros-ai/core/utils/unknownJsonRecord — import the canonical helper instead (${snippetOf(sourceFile, node)}).`,
     fingerprintInput: `${relativePath}::${line}::${name}`,
-    suggestion: `Delete this helper and use \`${name}\` from \`@velaros-ai/core/utils/unknownJsonRecord\`, or — in renderer code — import from \`@utils\` (see src/renderer/src/utils/index.ts).`,
-  })
-}
-
-function reportRendererCoreDirectImport(
-  section: CheckReportSection,
-  relativePath: string,
-  sourceFile: ts.SourceFile,
-  node: ts.Node
-): void {
-  if (
-    !ts.isImportDeclaration(node) ||
-    !node.moduleSpecifier ||
-    !ts.isStringLiteral(node.moduleSpecifier)
-  ) return
-
-  if (node.moduleSpecifier.text !== CoreUnknownJsonRecordSpecifier) return
-
-  const line = lineOf(sourceFile, node)
-  section.add({
-    ruleId: 'renderer-direct-unknown-json-record-import',
-    file: relativePath,
-    line,
-    message: `${relativePath}:${line}: renderer code must import from "@utils" (utils/index.ts re-export) instead of "${CoreUnknownJsonRecordSpecifier}".`,
-    fingerprintInput: `${relativePath}::${line}::direct-core-unknown-json-record`,
-    suggestion: `Change the module specifier to "@utils".`,
-    fixStartOffset: node.getFullStart(),
-    applyFix: (fixCtx) => {
-      const text = fixCtx.readTextFile(relativePath)
-      const next = replaceModuleSpecifierLiterals(text, CoreUnknownJsonRecordSpecifier, '@utils')
-      if (next !== text) fixCtx.writeTextFile(relativePath, next)
-    },
+    suggestion: `Delete this helper and use \`${name}\` from \`@velaros-ai/core/utils/unknownJsonRecord\`.`,
   })
 }
 

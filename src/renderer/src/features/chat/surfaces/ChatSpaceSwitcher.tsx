@@ -27,15 +27,19 @@ import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useEnabledGatedWorkspaceSpaces } from '@hooks/workspace/useSpaceRuntimeGates'
 import { useWorkspaceSessionControlViewModel } from '@hooks/workspace/useWorkspaceSessionControlViewModel'
 import { OnboardingCloseWorkspaceDockMenusEventName } from '@utils/onboarding/onboardingInteractionEvents'
+import { buildChatSpaceDockContributions } from '@/features/shell/contributions/builtinShellContributions'
+import { materializeModShellDockContributions } from '@/features/shell/contributions/modShellContributionModel'
+import { getShellContributionSpaceIconId } from '@/features/shell/contributions/shellContributionIcons'
 import {
-  buildChatSpaceDockContributions,
-  getShellContributionSpaceIconId,
-  materializeModShellDockContributions,
   resolveVisibleShellContributions,
+} from '@/features/shell/contributions/shellContributionRegistry'
+import {
   ShellDockContributionCell,
+} from '@/features/shell/contributions/ShellContributionSurfaces'
+import {
   useShellIntentPorts,
   useShellModOverview,
-} from '@/features/shell/contributions'
+} from '@/features/shell/contributions/useShellContributions'
 
 import {
   type ChatSpaceSwitcherItem,

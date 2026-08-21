@@ -6,7 +6,7 @@ import type {
 } from '@velaros-ai/browser/composition'
 import { toNullable } from '@velaros-ai/core'
 
-import { useAgentSurfaceWorkspaceBrowser } from '@/features/agentSurface'
+import { useAgentSurfaceWorkspaceBrowser } from '@/features/agentSurface/hooks/useAgentSurfaceWorkspaceBrowser'
 
 import { DesktopControlledBrowserSurfaceView } from './DesktopControlledBrowserSurfaceView'
 

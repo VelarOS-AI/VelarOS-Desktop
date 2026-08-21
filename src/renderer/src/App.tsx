@@ -32,8 +32,9 @@ import {
   hasWorkspaceSpaceToolScope,
   isRootBoundSpace,
 } from '@components/business/workspace/workspaceSpaceDescriptors'
-import { Sidebar, TopBar } from '@components/shell'
 import { RenderErrorBoundary, renderErrorSelfHealPort } from '@components/shell/RenderErrorBoundary'
+import { Sidebar } from '@components/shell/Sidebar'
+import { TopBar } from '@components/shell/TopBar'
 import { getPageIdFromPath, getPagePath } from '@utils/app/layout.utils'
 import {
   isSettingsFocusTarget,

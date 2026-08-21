@@ -27,7 +27,7 @@ import {
   RenderErrorBoundary,
   renderErrorSelfHealPort,
 } from '@components/shell/RenderErrorBoundary'
-import { readShellSlotComponent } from '@features/shell/contributions'
+import { readShellSlotComponent } from '@features/shell/contributions/shellSlotRegistry'
 
 import { restoreConversationWorkerThreadForProduct } from './projectProductConversationForUi'
 

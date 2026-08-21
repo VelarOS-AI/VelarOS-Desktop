@@ -5,7 +5,6 @@
  * 不涉及主进程 IPC、也不派发 UI 事件；调用方在需要时自行组合 sessionSync / hydration。
  */
 import { getBrowserSiteKey, normalizeBrowserDisplayUrl } from '@mods/browser/renderer/utils/browser/browserAddress.utils'
-import { readStringScalar } from '@utils'
 import type {
   BrowserNavigationHistoryEntry,
   BrowserNavigationHistoryRestore,
@@ -22,6 +21,7 @@ import {
   optionalWhen,
   toNullable,
 } from '@velaros-ai/core'
+import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 import { isProjectRootSource } from '@velaros-ai/project/contracts'
 
 import type { DesktopSpaceOverview } from '@velaros/ipc'

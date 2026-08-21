@@ -2,7 +2,7 @@ import { Log } from '@velaros-ai/core'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import type { ReactElement, ReactNode } from 'react'
 
-import { RenderErrorBoundary, renderErrorSelfHealPort } from '@components/shell'
+import { RenderErrorBoundary, renderErrorSelfHealPort } from '@components/shell/RenderErrorBoundary'
 import { useI18n } from '@/i18n'
 
 import { ModNativeContent } from './ModNativeContent'

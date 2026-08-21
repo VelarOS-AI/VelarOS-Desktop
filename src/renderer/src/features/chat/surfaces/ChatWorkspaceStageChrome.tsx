@@ -63,19 +63,23 @@ import {
 import { ChatWorkspaceStageTopBarControlsId } from '@/features/chat/surfaces/chatTopBarControlsHost'
 import type { ChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { EmptyChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
+import { buildProjectStageActionContributions } from '@/features/shell/contributions/builtinShellContributions'
 import {
-  buildProjectStageActionContributions,
-  defineShellSidePanelContribution,
   materializeModShellActionContributions,
   materializeModShellSidePanelContributions,
-  projectShellSidePanelsToAuxiliaryTabs,
+} from '@/features/shell/contributions/modShellContributionModel'
+import {
+  defineShellSidePanelContribution,
   resolveVisibleShellContributions,
-  ShellActionBar,
   type ShellContributionConditionContext,
   type ShellSidePanelContribution,
+} from '@/features/shell/contributions/shellContributionRegistry'
+import { ShellActionBar } from '@/features/shell/contributions/ShellContributionSurfaces'
+import { projectShellSidePanelsToAuxiliaryTabs } from '@/features/shell/contributions/shellSidePanelProjection'
+import {
   useShellIntentPorts,
   useShellModOverview,
-} from '@/features/shell/contributions'
+} from '@/features/shell/contributions/useShellContributions'
 import { useI18n } from '@/i18n'
 import {
   projectConversationWorkerThreadForUi,

@@ -13,7 +13,7 @@ import {
   materializeModSettingsContributions,
   SettingsTabsFrame,
 } from '@components/settings'
-import { RenderErrorBoundary, renderErrorSelfHealPort } from '@components/shell'
+import { RenderErrorBoundary, renderErrorSelfHealPort } from '@components/shell/RenderErrorBoundary'
 import { useModSettings } from '@hooks/settings/useModSettings'
 import { useModSettingValues } from '@hooks/settings/useModSettingValues'
 import {

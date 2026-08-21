@@ -2,7 +2,7 @@ import type { ReactElement, ReactNode } from 'react'
 
 import type { ModShellSlotId } from '@velaros/ipc'
 
-import { RenderErrorBoundary, renderErrorSelfHealPort } from '@components/shell'
+import { RenderErrorBoundary, renderErrorSelfHealPort } from '@components/shell/RenderErrorBoundary'
 
 import { ModNativeContent } from './ModNativeContent'
 import { readShellSlotOwner, type ShellSlotProps } from './shellSlotRegistry'

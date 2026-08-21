@@ -32,13 +32,13 @@ import {
   StopIcon,
   TerminalWindowIcon,
 } from '@phosphor-icons/react'
-import { isRecord } from '@utils'
 import type { AppLocale, ToolCallBlock } from '@velaros-ai/agent/protocol'
 import {
   isBoolean,
   isEmpty,
   isNumber,
   isPresent,
+  isRecord,
   isString,
   optionalWhen,
   toNullable,
