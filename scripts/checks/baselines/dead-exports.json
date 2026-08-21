@@ -858,8 +858,7 @@
     "UseChatComposerDraftStateReturn"
   ],
   "apps/desktop/src/renderer/src/hooks/chat/composer/useChatComposerOptions.ts": [
-    "UseChatComposerOptionsReturn",
-    "buildUserSelectableSkillOptions"
+    "UseChatComposerOptionsReturn"
   ],
   "apps/desktop/src/renderer/src/hooks/chat/composer/useChatComposerSubmission.ts": [
     "UseChatComposerSubmissionReturn"
@@ -1112,9 +1111,6 @@
   "apps/desktop/src/renderer/src/hooks/ui/useDisclosurePresence.ts": [
     "DEFAULT_DISCLOSURE_PRESENCE_DURATION_MS",
     "DisclosurePresenceState"
-  ],
-  "apps/desktop/src/renderer/src/hooks/ui/useDraggableOverlay.ts": [
-    "DraggableOverlayPosition"
   ],
   "apps/desktop/src/renderer/src/hooks/ui/useScrollToBottom.ts": [
     "UseScrollToBottomOptions",
