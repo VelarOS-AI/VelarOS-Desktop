@@ -9,7 +9,7 @@
 ```bash
 velaros help
 velaros agent manifest --json
-velaros serve --help
+velar --help
 bun run scripts:help
 bun run scripts:help -- --package @velaros-ai/memory
 bun run scripts:help -- --category quality
@@ -20,7 +20,7 @@ bun run scripts:help -- --check
 bun run scripts:run check:architecture:fix
 ```
 
-正式 Agent/Host 运维 CLI 使用 `velaros`。`scripts:help` 默认只展示 root `package.json` 里的常用命令和 package 生命周期脚本；`--full` 展示完整 root 命令表。`--json` 给外部 AI / CI 使用，`--check` 用来确认当前展示范围里的命令都有登记说明。
+Platform Agent 运维使用 `velaros`，独立 VelarOS Terminal 使用 `velar`。`scripts:help` 默认只展示 root `package.json` 里的常用命令和 package 生命周期脚本；`--full` 展示完整 root 命令表。`--json` 给外部 AI / CI 使用，`--check` 用来确认当前展示范围里的命令都有登记说明。
 
 ## 日常优先入口
 
@@ -51,16 +51,16 @@ bun run scripts:run check:architecture:fix
 
 ## VelarOS CLI 入口
 
-Agent 制品观测和独立 Host 运维走正式 CLI 门面。旧的 Agent / dev-workbench 脚本入口已经移除，模型工具不复制为 CLI runner：
+Agent 制品观测走 Platform CLI；独立 Host 运维归 VelarOS Terminal。模型工具不复制为 CLI runner：
 
 | 需求                    | 命令                                             | 说明                                     |
 | ----------------------- | ------------------------------------------------ | ---------------------------------------- |
 | 查看 Agent CLI manifest | `velaros agent manifest --json`                  | 查看内置 Agent CLI 门面的稳定命令清单。  |
 | 查看 Agent 任务状态     | `velaros agent status --workspace-root . --json` | 读取 workspace 中最近一次任务 artifact。 |
 | 刷新本地 CLI 链接       | `bun run link:local`                             | 链接 Platform 包并同步刷新 `velaros` bin。 |
-| 启动独立 Host           | `velaros serve --project-root .`                 | 启动无界面 Kernel Host，不启动 Desktop。  |
-| 查看 Host 状态          | `velaros serve status --json`                    | 读取独立 Host 的进程状态。                |
-| 打开 Host 控制页        | `velaros serve control`                          | 输出带短期控制令牌的本机控制页地址。      |
+| 启动 Terminal TUI       | `velar --project-root .`                         | 启动独立终端产品，不启动 Desktop。        |
+| 查看 Terminal 状态      | `velar status --json`                            | 通过本机 IPC 读取 Terminal 进程状态。     |
+| 启动确定性无头模式      | `velar --headless --project-root .`              | 保留适合脚本与 CI 的 ANSI-free 输出。     |
 
 ## Packages 通用脚本
 

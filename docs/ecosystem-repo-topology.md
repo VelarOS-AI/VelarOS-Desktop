@@ -7,6 +7,7 @@
 | `VelarOS-Platform` | Host 无关的 Core、Kernel、Agent、Model、能力、Memory、UI 与协议包 |
 | `VelarOS-Desktop` | Electron 产品壳、桌面组合根、窗口与本机产品服务 |
 | `VelarOS-Workbench` | 独立 IDE 产品及其组合根 |
+| `VelarOS-Terminal` | 独立终端原生产品、TUI、Host 组合、远程能力节点与三平台发布链 |
 | `VelarOS-Extension` | 浏览器扩展与外部 Agent bridge |
 | `VelarOS-Cloud` | 账号、授权、托管模型与云端控制面 |
 | `VelarOS-Website` | 官网与 Web 产品面 |
@@ -30,10 +31,13 @@ Desktop 不拥有平台包源码，也不通过深路径读取 sibling 源码。
 | UI | `@velaros-ai/ui`、`@velaros-ai/ui/conversation` |
 | Project | `@velaros-ai/project` 及其文件、变更、执行子路径 |
 | 其它能力 | `@velaros-ai/system`、`office`、`development`、`game`、`cli` |
-| 部署组合 | `@velaros-ai/serve-host`、`@velaros-ai/surface-protocol` |
+| Surface 协议 | `@velaros-ai/surface-protocol` |
 
 Workspace 工具协议执行 clean break：不存在旧 identity 别名或双注册。Project、System、
 Development 与 Browser 使用各自的 `namespace:tool` identity，由 Mod Loader 按空间组合。
+
+`@velaros-ai/serve-host` 与 `@velaros-ai/remote-host` 已随 Host 产品组合迁入
+`VelarOS-Terminal`。依赖方向固定为 `Terminal → Platform`；Platform 不得重新导入 Terminal 产品源码。
 
 ## 依赖方向
 

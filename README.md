@@ -47,20 +47,20 @@ AI 应用提供可复用的执行、能力、记忆、权限、上下文、状�
 
 ## CLI 入口
 
-正式命令行门面由 `@velaros-ai/cli` 提供，入口为 `velaros`。它统一路由：
+Platform 的运维 CLI 由 `@velaros-ai/cli` 提供，入口为 `velaros`；独立终端产品
+[VelarOS Terminal](https://github.com/VelarOS-AI/VelarOS-Terminal) 使用 `velar`：
 
 ```bash
 velaros help
 velaros agent manifest --json
 velaros agent status --workspace-root . --json
-velaros serve --project-root /path/to/project
-velaros serve status --json
-velaros serve control
+velar --project-root /path/to/project
+velar status --json
 ```
 
-`agent` 只读取 `.velaros/agent-runs` 任务制品；`serve` 启动或管理可选的独立无界面 Host。
-Project、System、Browser、Office 与 Memory 的模型工具不复制成 CLI 命名空间。Desktop 仅在开发
-流程中依赖 CLI，不把它打入正式应用运行时；旧的 Agent / dev-workbench 脚本入口不再保留。
+`velaros agent` 只读取 `.velaros/agent-runs` 任务制品；`velar` 启动 Terminal TUI，并保留确定性的
+无头与管理命令。Project、System、Browser、Office 与 Memory 的模型工具不复制成 Platform CLI
+命名空间。Desktop 仅在开发流程中依赖 CLI，不把它打入正式应用运行时。
 
 ## WebStorm Tailwind 进程风暴
 
