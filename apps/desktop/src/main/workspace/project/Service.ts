@@ -68,8 +68,11 @@ class ProjectSurfaceService {
     request: WorkspaceProjectRunCommandRequest,
     onOutput?: (event: WorkspaceProjectCommandOutputEvent) => void
   ): Promise<WorkspaceProjectRunCommandResult> {
-    this.assertAuthorizedProject(request)
-    return this.parts.commands.runCommand(request, onOutput)
+    const requestedProjectRoot = request.projectRoot?.trim()
+    const projectRoot = requestedProjectRoot
+      ? this.resolveAuthorizedProjectRoot(request.sessionId, requestedProjectRoot)
+      : this.workspaceRootService.getExecutionRootPath(request.sessionId)
+    return this.parts.commands.runCommand({ ...request, projectRoot }, onOutput)
   }
 
   public async syncCodeGraph(
@@ -87,11 +90,15 @@ class ProjectSurfaceService {
   }
 
   private assertAuthorizedProject(request: { sessionId: string; projectRoot: string }): void {
-    if (this.workspaceRootService.hasKnownUserRoot(request.sessionId, request.projectRoot)) return
+    this.resolveAuthorizedProjectRoot(request.sessionId, request.projectRoot)
+  }
+
+  private resolveAuthorizedProjectRoot(sessionId: string, projectRoot: string): string {
+    if (this.workspaceRootService.hasKnownUserRoot(sessionId, projectRoot)) return projectRoot
 
     throw new AppError('PERMISSION', '当前会话未授权访问该项目目录。', undefined, {
-      projectRoot: request.projectRoot,
-      sessionId: request.sessionId,
+      projectRoot,
+      sessionId,
     })
   }
 }

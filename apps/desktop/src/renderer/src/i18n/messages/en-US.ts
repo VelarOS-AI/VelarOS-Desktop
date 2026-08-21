@@ -740,21 +740,21 @@ export const enUSMessages = {
     gameStageUnitFps: '{value} FPS',
     gameStageUnitMs: '{value} ms',
     gameStageUnitSeconds: '{value} s',
-    engineRoot: 'External agent',
-    engineRootHint: 'Hand this project session to an external agent',
-    engineStartTitle: 'Let Codex or Claude do the work',
+    engineRoot: 'Coding engines',
+    engineRootHint: 'Let ChatGPT or Claude take on this project',
+    engineStartTitle: 'Let ChatGPT or Claude do the work',
     engineStartTitleNamed: 'Let {name} work with you',
-    engineSetupTitle: 'New external agent workspace',
+    engineSetupTitle: 'New coding engine workspace',
     engineSetupDescription:
       'Choose the engine and the only project folder it may work in. This binding cannot be changed later.',
-    engineSelectLabel: 'External agent',
+    engineSelectLabel: 'Execution engine',
     engineFolderLabel: 'Project folder',
     engineChooseFolder: 'Choose a project folder',
     engineBindingHint:
       'The engine and folder are fixed for this conversation. To switch either one, create a new conversation.',
     engineCreate: 'Create workspace',
     engineCreating: 'Creating…',
-    engineProbeChecking: 'Checking the external agent…',
+    engineProbeChecking: 'Checking the coding engines…',
     engineReady: '{name} is ready',
     engineProbeFailed: '{name} is unavailable',
     engineLoginAction: 'Sign in to {name}',
@@ -1102,7 +1102,6 @@ export const enUSMessages = {
     topBarMoreActions: 'More',
     sessionMemoryCapture: 'Remember automatically',
     toggleScrollNavigator: 'Scroll navigator',
-    sessionMemoryDelete: "Delete this conversation's memories",
     workspaceDirectiveNotebookButton: 'Standing instructions ({count})',
     workspaceDirectiveNotebookTitle: 'Standing instructions',
     workspaceDirectiveNotebookDescription:
@@ -1374,9 +1373,6 @@ export const enUSMessages = {
     handoffMemoryQuestion: 'Session handoff: produce a continuation brief for a fresh session',
     composerPlanModeHint:
       'Lets the model maintain a visible plan during execution so steps, progress, and completion stay explicit.',
-    composerHtmlArtifacts: 'HTML Live Preview',
-    composerHtmlArtifactsHint:
-      'Best for simple pages, cards, static content, and lightweight interactions.',
     composerGoalMode: 'Goal mode',
     composerGoalModeHint:
       'Keeps this session running without time or step caps until the goal is complete, you stop it, or it reaches a clear blocker.',
@@ -1405,7 +1401,7 @@ export const enUSMessages = {
     engineComposerGateClosed: 'Engine turned off',
     engineControlUnsupported: 'This composer version cannot render that control shape yet.',
     engineSessionDisabledNotice:
-      'External agent engines are turned off. Re-enable them in Settings → System to continue this session.',
+      'Coding engines are turned off. Re-enable them in Settings → System to continue this session.',
     goalDockTitle: 'Goal',
     goalDockStatusActive: 'Active',
     goalDockStatusPaused: 'Paused',
@@ -2291,23 +2287,6 @@ export const enUSMessages = {
     extensionsGroupSkillHint: 'Markdown behavior knowledge injected in full once selected.',
     extensionsGroupSkillEmpty: 'No skills installed yet.',
     tabTools: 'Tools',
-    remoteHostTitle: 'Remote host',
-    remoteHostDescription:
-      'Connect another machine as a shared capability node. Every agent can page in its remote tools through the same tool surface, with no Mod installation. Use a private network address such as Tailscale or WireGuard.',
-    remoteHostEnabledLabel: 'Connect remote host',
-    remoteHostEnabledHint:
-      'Connect automatically when enabled. Turning it off disconnects and removes remote tools without deleting pairing credentials.',
-    remoteHostLabelLabel: 'Host name',
-    remoteHostLabelHint:
-      'Shown in tool descriptions so agents know which machine they are operating.',
-    remoteHostLabelPlaceholder: 'For example: windows-main',
-    remoteHostUrlLabel: 'Node address',
-    remoteHostUrlHint: 'The WebSocket address exposed by `velaros serve` on the target machine.',
-    remoteHostUrlPlaceholder: 'ws://…/v1/remote-node/ws',
-    remoteHostPairingCodeLabel: 'Pairing code (first connection only)',
-    remoteHostPairingCodeHint:
-      'Enter the one-time 6-digit code shown by the target machine. You can clear it after pairing succeeds.',
-    remoteHostPairingCodePlaceholder: '6-digit code',
     tabMods: 'Mods',
     modsTitle: 'Mod registry',
     modsDescription:
@@ -2500,7 +2479,7 @@ export const enUSMessages = {
     advancedRuntimeLabel: 'Advanced runtime',
     advancedRuntimeHint:
       'Low-frequency runtime parameters live here so the composer stays focused on common actions.',
-    agentEnginesEnabledLabel: 'External agent engines',
+    agentEnginesEnabledLabel: 'Coding engines',
     agentEnginesEnabledHint: 'Allow project sessions that are owned by Claude or ChatGPT.',
     runProfileOverrideLabel: 'Experimental runProfile override',
     runProfileOverrideHint:
@@ -2864,11 +2843,8 @@ export const enUSMessages = {
     profileFeatureScheduledTasks: 'Scheduled tasks',
     profileFeatureMemory: 'Long-term memory',
     profileFeatureOffice: 'Office documents',
-    profileFeatureWidget: 'Widget visuals',
-    profileFeatureHtmlArtifact: 'HTML Live Preview',
-    profileVisualModeLabel: 'Rendering capabilities (choose any)',
-    profileVisualModeHint:
-      'HTML Live Preview handles simple pages and light interactions; Widget handles complex charts, data-driven states, Canvas/WebGL, and multi-step interactions. You can enable both.',
+    exploreWidgetLabel: 'Widget for complex visuals',
+    exploreHtmlArtifactLabel: 'HTML Live Preview',
     profileContinue: 'Start with my preferences',
     profileRecommended: 'Recommended for you',
     pluginMarketplaceTitle: 'Plugins: mature external projects',
@@ -2901,10 +2877,6 @@ export const enUSMessages = {
     systemTopicEmail: 'Draft a work email',
     systemTopicEmailPrompt:
       'Draft a concise work email template that updates the team on today’s progress, risks, and next steps. Do not send it.',
-    systemTopicWidgetPromptEnhancement:
-      'Use the Widget capability to turn the final result into a clear, interactive visual: read the Widget skill page first and follow its rules; use a card layout with system theme variables, restrained colors, and clear hierarchy, plus light interactions such as click-to-check or progress updates; output the complete widget in one go — never source code alone or a half-finished shell.',
-    systemTopicHtmlArtifactPromptEnhancement:
-      'Use HTML Live Preview to turn the final result into a polished, directly previewable page: read the HTML Live Preview skill page first and follow its rules; default to brand variables for colors, keep the background transparent so it blends into the app, size by content, and add tasteful motion and light interaction; the skeleton, styles, content, and scripts must all be completed within this single reply — never ship only a skeleton or raw source.',
     projectTopicTitle: 'What would you like to do in this project first?',
     projectTopicStructure: 'Understand the structure',
     projectTopicStructurePrompt:
@@ -3098,19 +3070,15 @@ export const enUSMessages = {
     optionalPluginMenuBody:
       'Select Plugins to expand the capability list. The next step will spotlight the exact control.',
     optionalPluginMenuHint: 'Select Plugins to continue',
-    optionalRenderingMenuTitle: 'Open Rendering to choose the result format',
-    optionalRenderingMenuBody:
-      'Select Rendering to open the presentation choices. The next step spotlights the capability you chose.',
-    optionalRenderingMenuHint: 'Select Rendering to continue',
     optionalOfficeTitle: 'Office: deliver editable documents',
     optionalOfficeBody:
       'Open “+ → Plugins → Office” in the composer. Enable the full suite or only Word, Excel, PowerPoint, PDF, or LaTeX. Give the AI the content, data, and destination, and it will create a real file you can keep editing.',
-    optionalWidgetTitle: 'Widget: visualize inside the conversation',
-    optionalWidgetBody:
-      'Enable Widget from “+ → Rendering” when needed. The AI can render charts, SVGs, diagrams, and interactive components directly in its answer—useful for data relationships, comparisons, and small interactive tools.',
-    optionalHtmlArtifactTitle: 'HTML Live Preview: watch the page take shape',
-    optionalHtmlArtifactBody:
-      'Enable HTML Live Preview from “+ → Rendering”. The AI streams HTML, CSS, and JavaScript into an isolated preview block so you can watch the page take shape while it is generated. It works well for prototypes, dashboards, and interactive pages, with fullscreen preview, source view, and HTML download afterward.',
+    builtInWidgetTitle: 'Widget: complex explanations and exploration',
+    builtInWidgetBody:
+      'Widget is always available in System, Project, and Browser workspaces with no manual toggle. Markdown remains the default for ordinary explanations; the AI uses Widget for complex charts, data-driven states, multi-state or multi-step interaction, and deeper interactive explanation.',
+    builtInHtmlArtifactTitle: 'HTML Live Preview: simple effects in real time',
+    builtInHtmlArtifactBody:
+      'HTML Live Preview is built into the System workspace with no manual toggle. Markdown remains the default; the AI uses Live Preview when a simple page, card, light interaction, or immediate HTML effect is more direct.',
     modelDeepTitle: 'Model settings that matter',
     modelDeepBody:
       '“Provider” decides whose models the AI uses (AirJelly is configured for you; any BYOK provider works too). “Default model” powers chat and project workspaces. “Auxiliary models” below let you assign faster models to small jobs like translation and summarization.',
@@ -3628,7 +3596,6 @@ export const enUSMessages = {
       'system-processes': 'System processes',
       'system-desktop': 'Desktop integration',
       'computer-control': 'Computer control',
-      'remote-host': 'Remote host',
       scheduling: 'Scheduling',
       project: 'Project space',
       'project-files': 'Project files',
@@ -3673,7 +3640,6 @@ export const enUSMessages = {
       'system-desktop': 'Open paths or applications and invoke Desktop-only system integrations.',
       'computer-control':
         'Operate native UI when the user has enabled the required runtime and permissions.',
-      'remote-host': 'Run on a paired remote machine; never affects this computer.',
       scheduling: 'Create and manage scheduled Agent tasks.',
       project:
         'The aggregate Project space assembled from files, changes, execution, and development responsibilities.',

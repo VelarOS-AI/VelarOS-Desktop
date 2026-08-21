@@ -45,8 +45,11 @@ import type {
   ProjectCheckpointSnapshot,
 } from '@velaros/ipc'
 
-import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { normalizeDesktopPromptFeatures } from '@shared/capabilities/DesktopPromptFeatures'
+import {
+  resolveWorkspaceSpaceKind,
+  type WorkspaceSpaceKind,
+} from '@shared/capabilities/DesktopCapabilityScopes'
+import { filterDesktopPromptFeaturesForScope } from '@shared/capabilities/DesktopPromptFeatures'
 import { DefaultSystemConfig } from '@shared/constants/config'
 import { createDesktopChatTimelineSnapshot } from '@shared/conversation/DesktopChatPersistenceAdapter'
 import type {
@@ -1023,7 +1026,7 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     ...storedSessionFields
   } = storedWithLegacyFields
 
-  const { scope: _resolvedLegacyScope, ...resolvedStoredSessionFieldsRaw } =
+  const { scope: resolvedLegacyScope, ...resolvedStoredSessionFieldsRaw } =
     resolveStoredChatSessionFields({
       goalMode: stored.goalMode,
       executionModes: stored.executionModes,
@@ -1042,8 +1045,9 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     ...resolvedStoredSessionFieldsWithoutModes,
     goalMode: restoredExecutionModes.includes('goal'),
     planMode: restoredExecutionModes.includes('plan'),
-    promptFeatures: normalizeDesktopPromptFeatures(
-      resolvedStoredSessionFieldsWithoutModes.promptFeatures
+    promptFeatures: filterDesktopPromptFeaturesForScope(
+      resolvedStoredSessionFieldsWithoutModes.promptFeatures,
+      resolveWorkspaceSpaceKind(resolvedLegacyScope)
     ),
   }
   const restoredConversationBackend = restoreConversationBackend(stored)

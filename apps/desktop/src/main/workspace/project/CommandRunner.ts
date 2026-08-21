@@ -15,6 +15,12 @@ import type { CommandHelper } from '../storage/commands/Helpers'
 import type { PathResolver } from './PathResolver'
 
 const DEFAULT_COMMAND_OUTPUT_CHARS = 8_000
+type ResolvedWorkspaceProjectRunCommandRequest = Omit<
+  WorkspaceProjectRunCommandRequest,
+  'projectRoot'
+> & {
+  projectRoot: string
+}
 
 class CommandRunner {
   constructor(
@@ -23,7 +29,7 @@ class CommandRunner {
   ) {}
 
   public async runCommand(
-    request: WorkspaceProjectRunCommandRequest,
+    request: ResolvedWorkspaceProjectRunCommandRequest,
     onOutput?: (event: WorkspaceProjectCommandOutputEvent) => void
   ): Promise<WorkspaceProjectRunCommandResult> {
     const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)

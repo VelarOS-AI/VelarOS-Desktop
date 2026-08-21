@@ -16,10 +16,6 @@ const ProjectRequests = [
   [IpcChannel.Project_SearchEntries, { projectRoot: ProjectRoot, query: 'request' }],
   [IpcChannel.Project_SearchContent, { projectRoot: ProjectRoot, query: 'request' }],
   [IpcChannel.Project_SyncCodeGraph, { projectRoot: ProjectRoot }],
-  [
-    IpcChannel.Project_RunCommand,
-    { projectRoot: ProjectRoot, command: 'git status --short' },
-  ],
 ] as const
 
 void describe('Desktop 项目侧栏 IPC 请求校验', () => {
@@ -35,6 +31,27 @@ void describe('Desktop 项目侧栏 IPC 请求校验', () => {
       )
     })
   }
+
+  void test('运行命令要求显式会话，但允许主进程解析系统执行根', () => {
+    assert.throws(
+      () =>
+        validateIpcRequestArgs(IpcChannel.Project_RunCommand, [
+          { command: 'git status --short' },
+        ] as never),
+      /Invalid IPC request payload/
+    )
+
+    assert.doesNotThrow(() =>
+      validateIpcRequestArgs(IpcChannel.Project_RunCommand, [
+        { sessionId: SessionId, command: 'git status --short' },
+      ] as never)
+    )
+    assert.doesNotThrow(() =>
+      validateIpcRequestArgs(IpcChannel.Project_RunCommand, [
+        { sessionId: SessionId, projectRoot: ProjectRoot, command: 'git status --short' },
+      ] as never)
+    )
+  })
 })
 
 void describe('Desktop 项目侧栏服务授权', () => {
@@ -49,6 +66,22 @@ void describe('Desktop 项目侧栏服务授权', () => {
         sessionId: SessionId,
         projectRoot: ProjectRoot,
         path: 'README.md',
+      }),
+      (error: unknown) => error instanceof AppError && error.code === 'PERMISSION'
+    )
+  })
+
+  void test('运行命令时仍拒绝显式传入的未授权项目根', async () => {
+    const service = new ProjectSurfaceService(
+      {} as never,
+      { hasKnownUserRoot: () => false } as never
+    )
+
+    await assert.rejects(
+      service.runCommand({
+        sessionId: SessionId,
+        projectRoot: ProjectRoot,
+        command: 'git status --short',
       }),
       (error: unknown) => error instanceof AppError && error.code === 'PERMISSION'
     )

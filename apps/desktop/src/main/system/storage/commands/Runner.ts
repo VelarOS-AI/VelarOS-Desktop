@@ -135,6 +135,7 @@ class SystemCommands {
       aborted: processResult.aborted,
       truncated: processResult.truncated,
       success: processResult.success,
+      confinement: processResult.confinement,
       verification: this.commandVerification.summarize(
         normalizedCommand,
         processResult.stdout,
@@ -219,6 +220,7 @@ class SystemCommands {
       aborted: false,
       truncated: processResult.truncated,
       success: processResult.success,
+      confinement: processResult.confinement,
       backgroundProcess: {
         taskId: runId,
         sessionId,

@@ -45,8 +45,8 @@ export const EmptyState = ({
 }: EmptyStateProps): ReactElement => {
   const { t } = useI18n()
   const workspaceDescriptor = getWorkspaceSpaceDescriptor(workspaceSpace)
-  // 绑了执行体的会话：标题**点名那一家**，眉标与副标题一起去掉——「外部 Agent」和
-  // 「把项目交给外部 Agent 接管」在这里都是同一句话的第二、第三遍，而用户已经站在里面了。
+  // 绑了执行体的会话：标题**点名那一家**，眉标与副标题一起去掉——「开发引擎」和
+  // 「使用 ChatGPT 或 Claude 接管项目开发」在这里都是同一句话的第二、第三遍，而用户已经站在里面了。
   const engineBinding = useSessionEngineBinding(sessionId)
 
   return (

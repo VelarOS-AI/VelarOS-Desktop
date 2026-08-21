@@ -34,6 +34,8 @@ import {
   defineSettingsContribution,
 } from '../../apps/desktop/src/renderer/src/components/settings/registry/settingsContributionRegistry.ts'
 import {
+  ConditionalSettingsDomains,
+  RedirectedSettingsDomains,
   SettingsDomainOrder,
   SettingsDomainsAllowedEmpty,
 } from '../../apps/desktop/src/renderer/src/pages/registry/settingsRouteContract.ts'
@@ -137,14 +139,30 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
     )
   })
 
-  step('① 已重定向的旧 tab 零分区合法（分区都搬进「扩展」聚合页了）', () => {
+  step('① 已重定向或按激活态物化的领域零分区合法', () => {
     const index = buildFull()
     assert.ok(SettingsDomainsAllowedEmpty.length > 0, '豁免集合不该是空的')
     for (const domain of SettingsDomainsAllowedEmpty) {
       assert.equal(index.has(domain), false, `豁免领域「${domain}」不该被占位`)
     }
+    assert.deepEqual(ConditionalSettingsDomains, ['pet'])
     // 扩展区不再豁免：聚合页恒有总览分区，空白即漏接。
     assert.ok(!SettingsDomainsAllowedEmpty.includes('extensions'))
+  })
+
+  step('① Pet Mod 停用时允许零分区，激活后恢复真实分区', () => {
+    const inactiveIndex = buildFull()
+    assert.equal(inactiveIndex.has('pet'), false)
+
+    const activeIndex = buildFull([
+      contribution('mod.velaros.pet.product-settings', 'pet', {
+        source: { modId: 'velaros.pet', modName: '桌面宠物' },
+      }),
+    ])
+    assert.deepEqual(
+      activeIndex.get('pet').map((entry) => entry.id),
+      ['mod.velaros.pet.product-settings']
+    )
   })
 }
 
@@ -159,7 +177,12 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
     )
   )
   const builtinSource = readFileSync(builtinSourcePath, 'utf8')
-  const declaredDomains = [...builtinSource.matchAll(/domain:\s*'([^']+)'/gu)].map(
+  const conditionalContributionStart = builtinSource.indexOf(
+    'export function materializePetModSettingsContribution'
+  )
+  assert.ok(conditionalContributionStart > 0, 'Pet 条件分区物化器必须存在')
+  const builtinListSource = builtinSource.slice(0, conditionalContributionStart)
+  const declaredDomains = [...builtinListSource.matchAll(/domain:\s*'([^']+)'/gu)].map(
     (match) => match[1]
   )
   const allowedEmpty = new Set(SettingsDomainsAllowedEmpty)
@@ -194,17 +217,25 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
     }
   })
 
-  step('② 扩展聚合页由 builtin 总览占位，旧 tab 不再有 builtin 注册', () => {
+  step('② 扩展聚合页有 builtin 分区，重定向 tab 不再有 builtin 注册', () => {
     assert.ok(
       declaredDomains.includes('extensions'),
       '「扩展」聚合页必须有 builtin 总览分区，否则装了东西也没有单一入口'
     )
-    for (const domain of SettingsDomainsAllowedEmpty) {
+    for (const domain of RedirectedSettingsDomains) {
       assert.ok(
         !declaredDomains.includes(domain),
         `已重定向的「${domain}」不该再有 builtin 注册，否则它又会在 tab 条上冒出来`
       )
     }
+  })
+
+  step('② Pet 只由条件物化器注册，不混回常驻 builtin 清单', () => {
+    assert.ok(!declaredDomains.includes('pet'))
+    assert.match(
+      builtinSource.slice(conditionalContributionStart),
+      /materializePetModSettingsContribution[\s\S]*domain:\s*'pet'/u
+    )
   })
 
   step('② builtin 声明的领域全在闭集内', () => {

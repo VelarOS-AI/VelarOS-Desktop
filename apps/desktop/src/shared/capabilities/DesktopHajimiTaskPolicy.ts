@@ -19,17 +19,11 @@ const HajimiTaskPromptFeatureGuidance = [
   `可用能力：${HajimiTaskPromptFeatureIds.map(
     (feature) => `${feature}=${getDesktopPromptFeatureLabel(feature)}`
   ).join('；')}。`,
-  '简单 HTML/CSS 页面与轻交互预览选择 html-artifact。',
-  '复杂图表、数据驱动界面或多步交互选择 widget。',
+  'Widget 在系统、项目、浏览器工作区常驻，HTML Live Preview 在系统工作区内置；它们都不需要也不得写入 prompt_features。',
   'Office 子能力只用于对应的文档、表格、演示文稿、PDF 或 LaTeX PDF 任务。',
 ].join(' ')
 
 const HajimiTaskPromptFeatureAliases: Readonly<Record<string, ChatPromptFeatureId>> = {
-  html: 'html-artifact',
-  'html-artifact': 'html-artifact',
-  'html-artifacts': 'html-artifact',
-  'html artifact': 'html-artifact',
-  'widget-html': 'widget',
   word: 'office-document',
   excel: 'office-spreadsheet',
   spreadsheet: 'office-spreadsheet',

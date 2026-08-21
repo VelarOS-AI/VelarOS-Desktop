@@ -25,8 +25,6 @@ import {
   type PetWindowResizeResult,
 } from '@velaros/ipc'
 
-import { BrowserChatPopoutWindowFrameName } from '@shared/constants/windows'
-
 import productionAppIconPath from '../../renderer/public/velaros-icon.png?asset'
 import developmentAppIconPath from '../../renderer/public/velaros-icon-dev.png?asset'
 import { typedIpc } from '../ipc/TypedIpc'
@@ -43,6 +41,10 @@ import {
   normalizeBrowserPreviewAspectRatio,
 } from './BrowserPreviewWindowPlacement'
 import { tagVelarWindow } from './WindowIdentity'
+import {
+  type InternalPopoutWindowKind,
+  resolveInternalPopoutWindowKind,
+} from './WindowOpenPolicyCore'
 
 type ManagedWindowOptions = Electron.BrowserWindowConstructorOptions & {
   allowEmbeddedWebviews?: boolean
@@ -163,6 +165,8 @@ class MainWindowManager {
   private mainWindow: Nullable<BrowserWindow> = null
   /** Browser 子 Agent 的只读观察窗；每条 lane 独立存在，允许错位叠放和自由切层。 */
   private browserPreviewWindows = new Map<string, BrowserPreviewWindowRecord>()
+  /** `window.open` 创建的命令台子窗，按发起它的 renderer webContents 归属。 */
+  private commandConsoleWindows = new Map<number, BrowserWindow>()
   private petWindow: Nullable<BrowserWindow> = null
   private petWindowExpanded = false
   /** 主窗口发布的当前引导文案快照；宠物窗只能读取，不能注入或改写。 */
@@ -185,6 +189,10 @@ class MainWindowManager {
   /** 注册窗口相关 IPC handler。 */
   public registerIpcHandlers(): void {
     typedIpc.main.handle(IpcChannel.App_OpenChatWindow, this.handleOpenChatWindow)
+    typedIpc.main.handle(
+      IpcChannel.App_FocusCommandConsoleWindow,
+      this.handleFocusCommandConsoleWindow
+    )
     typedIpc.main.handle(IpcChannel.App_OpenSettingsWindow, this.handleOpenSettingsWindow)
     typedIpc.main.handle(IpcChannel.App_OpenPetWindow, this.handleOpenPetWindow)
     typedIpc.main.handle(
@@ -1171,30 +1179,28 @@ class MainWindowManager {
     window.focus()
   }
 
-  /** 控制新窗口打开策略：只允许内部聊天弹窗，其余 URL 交给系统浏览器。 */
+  /** 控制新窗口打开策略：只允许两个固定的内部 portal 弹窗，其余 URL 交给系统浏览器。 */
   private configureExternalNavigation(window: BrowserWindow): void {
-    window.webContents.setWindowOpenHandler((details) => {
-      const isChatPopout =
-        details.frameName === BrowserChatPopoutWindowFrameName && details.url === 'about:blank'
+    window.webContents.on('did-create-window', (childWindow, details) => {
+      if (resolveInternalPopoutWindowKind(details) !== 'command-console') return
 
-      if (isChatPopout)
+      const ownerWebContentsId = window.webContents.id
+      this.commandConsoleWindows.set(ownerWebContentsId, childWindow)
+      childWindow.once('closed', () => {
+        if (this.commandConsoleWindows.get(ownerWebContentsId) === childWindow) {
+          this.commandConsoleWindows.delete(ownerWebContentsId)
+        }
+      })
+    })
+
+    window.webContents.setWindowOpenHandler((details) => {
+      const internalPopoutKind = resolveInternalPopoutWindowKind(details)
+
+      if (internalPopoutKind)
         return {
           action: 'allow',
           overrideBrowserWindowOptions: this.createWindowOptions(
-            {
-              width: 480,
-              height: 720,
-              minWidth: 360,
-              minHeight: 420,
-              show: true,
-              title: 'Current session chat',
-              webPreferences: {
-                contextIsolation: true,
-                nodeIntegration: false,
-                sandbox: true,
-                backgroundThrottling: false,
-              },
-            },
+            this.getInternalPopoutWindowOptions(internalPopoutKind),
             { includePreload: false }
           ),
         }
@@ -1202,6 +1208,39 @@ class MainWindowManager {
       void shell.openExternal(details.url)
       return { action: 'deny' }
     })
+  }
+
+  /** portal 子窗只负责展示父 renderer 的 React 子树，不加载 preload 或第二套应用运行时。 */
+  private getInternalPopoutWindowOptions(
+    kind: InternalPopoutWindowKind
+  ): Electron.BrowserWindowConstructorOptions {
+    const windowOptions =
+      kind === 'command-console'
+        ? {
+            width: 720,
+            height: 600,
+            minWidth: 480,
+            minHeight: 320,
+            title: 'Console',
+          }
+        : {
+            width: 480,
+            height: 720,
+            minWidth: 360,
+            minHeight: 420,
+            title: 'Current session chat',
+          }
+
+    return {
+      ...windowOptions,
+      show: true,
+      webPreferences: {
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        backgroundThrottling: false,
+      },
+    }
   }
 
   /** 收紧 webview 权限，禁止外部页面携带 preload/node 权限进入 renderer。 */
@@ -1284,6 +1323,17 @@ class MainWindowManager {
       window.show()
     }
     window.focus()
+  }
+
+  /** 顶栏重复点击命令台时恢复并前置既有子窗；不创建第二份运行时。 */
+  private readonly handleFocusCommandConsoleWindow = (
+    event: Electron.IpcMainInvokeEvent
+  ): boolean => {
+    const window = this.commandConsoleWindows.get(event.sender.id)
+    if (!window || window.isDestroyed()) return false
+
+    this.openWindow(window)
+    return true
   }
 
   /** 每个新 BrowserWindow 都会安装同一套快捷键规则。 */

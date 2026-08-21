@@ -38,7 +38,7 @@ export function ChatRunningRuntimeMark({
   return (
     <span className={styles.sailMark}>
       <span className={styles.sailMarkScale}>
-        <VelarSailMark decorative motion="steady" showWindLines={false} size="tiny" />
+        <VelarSailMark decorative motion="intro" showWindLines={false} size="tiny" />
       </span>
     </span>
   )

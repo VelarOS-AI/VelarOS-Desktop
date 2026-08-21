@@ -9,10 +9,7 @@ import type { AgentRoleId, ToolCategoryId } from '@velaros-ai/agent/protocol'
 import { ProjectToolNames } from '@velaros-ai/project'
 import { SystemToolNames } from '@velaros-ai/system'
 
-import {
-  SharedAgentOnDemandCategoryIds,
-  SharedControlPlaneCategoryIds,
-} from '@shared/capabilities/DesktopToolSpacePolicy'
+import { SharedControlPlaneCategoryIds } from '@shared/capabilities/DesktopToolSpacePolicy'
 
 interface DesktopRoleTemplate {
   id: AgentRoleId
@@ -33,7 +30,6 @@ const DesktopRoleTemplates: readonly DesktopRoleTemplate[] = [
     description: '默认入口协调者，负责理解目标、自然对话，并把任务清晰推进到下一步。',
     categories: [
       ...SharedControlPlaneCategoryIds,
-      ...SharedAgentOnDemandCategoryIds,
       'browser',
       'memory',
       'knowledge',
@@ -53,7 +49,6 @@ const DesktopRoleTemplates: readonly DesktopRoleTemplate[] = [
     description: '负责环境检查、命令执行、产物生成与通用系统操作。',
     categories: [
       ...SharedControlPlaneCategoryIds,
-      ...SharedAgentOnDemandCategoryIds,
       'web',
       'browser',
       'game',
@@ -74,7 +69,6 @@ const DesktopRoleTemplates: readonly DesktopRoleTemplate[] = [
     description: '负责复杂任务拆解、方案设计和结果整合。',
     categories: [
       ...SharedControlPlaneCategoryIds,
-      ...SharedAgentOnDemandCategoryIds,
       'memory',
       'knowledge',
       'project-files',
@@ -95,7 +89,6 @@ const DesktopRoleTemplates: readonly DesktopRoleTemplate[] = [
     description: '处理网页会话、页面状态和受控网页操作。',
     categories: [
       ...SharedControlPlaneCategoryIds,
-      ...SharedAgentOnDemandCategoryIds,
       'web',
       'browser',
       'memory',
@@ -112,7 +105,6 @@ const DesktopRoleTemplates: readonly DesktopRoleTemplate[] = [
     description: '专注代码理解、修改和验证。',
     categories: [
       ...SharedControlPlaneCategoryIds,
-      ...SharedAgentOnDemandCategoryIds,
       'memory',
       'knowledge',
       'game',

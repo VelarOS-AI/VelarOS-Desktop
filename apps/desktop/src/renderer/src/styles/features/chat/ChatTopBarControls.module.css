@@ -53,35 +53,6 @@
   @apply cursor-default text-muted-foreground;
 }
 
-/*
- * 「自动记忆」是一行两件事：主体是勾选位（点哪儿都算勾），右端那颗独立按钮是删除。
- * 用一层 flex 容器而不是把删除塞进主体按钮里——按钮套按钮既不合法，点击区也会互相吞。
- */
-.overflowMemoryRow {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-}
-
-.overflowMemoryRow > button:first-child {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.overflowRowAction {
-  @apply flex h-[26px] w-[26px] shrink-0 cursor-pointer items-center justify-center rounded-[7px] border-0 bg-transparent p-0 outline-none transition-colors;
-  margin-right: 4px;
-}
-
-.overflowRowAction:hover:not(:disabled) {
-  color: var(--destructive);
-  background: color-mix(in srgb, var(--destructive) 10%, transparent);
-}
-
-.overflowRowAction:hover:not(:disabled) svg {
-  color: var(--destructive);
-}
-
 /* 勾选位：未选中留一个空框，别用「有没有对勾」当唯一线索——空白读起来像加载中。 */
 .overflowCheck {
   display: inline-flex;
@@ -111,20 +82,4 @@
 
 .overflowMenuList button[data-active='true'] svg {
   @apply text-foreground;
-}
-
-.overflowMenuSpinner {
-  animation: chat-top-bar-overflow-spin 0.8s linear infinite;
-}
-
-@keyframes chat-top-bar-overflow-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .overflowMenuSpinner {
-    animation-duration: 1.8s;
-  }
 }

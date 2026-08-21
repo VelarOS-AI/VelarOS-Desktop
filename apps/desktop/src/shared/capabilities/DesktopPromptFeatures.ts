@@ -8,12 +8,15 @@ interface DesktopPromptFeatureDefinition {
   label: string
   categoryIds: readonly ToolCategoryId[]
   defaultForCategory?: boolean
+  /** 宿主常驻协议，只参与运行时装配，不进入用户可选的插件能力面。 */
+  builtIn?: boolean
   plugin?: boolean
   office?: boolean
   allowedScopes?: readonly WorkspaceSpaceKind[]
 }
 
 const SystemOnly = [Scope.System] as const
+const BuiltInWidgetScopes = [Scope.System, Scope.Project, Scope.Browser] as const
 
 /**
  * Desktop 产品提示能力目录（**只含能力**）。
@@ -93,8 +96,20 @@ const DesktopPromptFeatureDefinitions: readonly DesktopPromptFeatureDefinition[]
     plugin: true,
     allowedScopes: SystemOnly,
   },
-  { id: 'html-artifact', label: 'HTML Live Preview', categoryIds: [], plugin: true },
-  { id: 'widget', label: 'Widget', categoryIds: ['interaction'], plugin: true },
+  {
+    id: 'widget',
+    label: 'Widget',
+    categoryIds: ['interaction'],
+    builtIn: true,
+    allowedScopes: BuiltInWidgetScopes,
+  },
+  {
+    id: 'html-artifact',
+    label: 'HTML Live Preview',
+    categoryIds: [],
+    builtIn: true,
+    allowedScopes: SystemOnly,
+  },
   // 「AI 操控编辑器」仍在开发中（输入区开关硬关着），但 id 已经在会话投影两处白名单里流转；
   // 归一改成「按目录剥除未登记 id」后，不登记它等于把开发中的开关静默剥掉。
   { id: 'workbench-editor', label: 'Workbench Editor Control', categoryIds: [] },
@@ -128,28 +143,38 @@ export const DesktopPluginPromptFeatures = DesktopPromptFeatureDefinitions.filte
  * 传给内核。剥除是幂等的，用户手动重新开启的合法 feature 不受影响。
  */
 /**
- * **常开能力**：不再是用户开关，模型/技能判断该出就出（2026-08-07 产品裁决）。
+ * **内置呈现协议**：不再是用户开关，模型/技能判断该出就出（2026-08-21 产品裁决）。
  *
  * `widget` 与 `html-artifact` 曾是「+」菜单里「渲染」那层子菜单的两个勾。判决：制品该由技能
  * 自动触发——要先翻两层菜单打勾，模型才被告知能出一张图/一个小组件，等于把能力藏在用户
  * 记不住的地方。菜单那一层已整块删除（组件库侧 `filterComposerMenuPluginOptions`），
- * 这里把它们**钉成恒开**，否则删掉开关等于把能力一起删了。
+ * 这里把它们**钉成内置协议**，否则删掉开关等于把渲染链路一起删了。Widget 在系统、项目、
+ * 浏览器工作区常驻；HTML Live Preview 只在系统工作区常驻。它们不进入
+ * {@link DesktopPluginPromptFeatures}，也不会出现在“本轮已选能力”里。
  *
  * 放在归一函数里而不是各调用点各加一次：会话工厂、持久化回读、能力回调三条路都过这里，
  * 加在别处必然有一条漏掉（漏掉的表现是「某些会话出不了制品」，而且看不出为什么）。
  */
-const AlwaysOnDesktopPromptFeatures: readonly ChatPromptFeatureId[] = ['widget', 'html-artifact']
+const BuiltInDesktopPromptFeatures = DesktopPromptFeatureDefinitions.filter(
+  (definition) => definition.builtIn
+).map((definition) => definition.id)
 
 export function normalizeDesktopPromptFeatures(
   features: readonly ChatPromptFeatureId[] = []
 ): ChatPromptFeatureId[] {
-  return normalizeOpaquePromptFeatures([...features, ...AlwaysOnDesktopPromptFeatures]).filter(
+  return normalizeOpaquePromptFeatures([...features, ...BuiltInDesktopPromptFeatures]).filter(
     (feature) => DesktopPromptFeatureById.has(feature)
   )
 }
 
 export function getDesktopPromptFeatureLabel(feature: ChatPromptFeatureId): string {
   return DesktopPromptFeatureById.get(feature)?.label ?? feature
+}
+
+export function shouldDescribeDesktopPromptFeatureAsSelected(
+  feature: ChatPromptFeatureId
+): boolean {
+  return !DesktopPromptFeatureById.get(feature)?.builtIn
 }
 
 export function getDesktopToolCategoriesForPromptFeatures(

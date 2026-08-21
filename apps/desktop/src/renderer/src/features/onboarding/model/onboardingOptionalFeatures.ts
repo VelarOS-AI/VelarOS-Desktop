@@ -4,5 +4,3 @@ export type OnboardingOptionalFeature =
   | 'skills'
   | 'velaros-control'
   | 'office'
-  | 'widget'
-  | 'html-artifact'

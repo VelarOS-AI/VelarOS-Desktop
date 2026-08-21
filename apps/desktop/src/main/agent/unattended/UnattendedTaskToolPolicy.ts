@@ -125,8 +125,6 @@ const UnattendedRunOfficeToolNamesByFeature: Partial<
   'office-pdf-edit': ['office:edit_pdf_document'],
   'office-latex-pdf': ['office:create_latex_pdf'],
 }
-const UnattendedRunArtifactToolNames = ['artifact:produce'] as const
-
 /**
  * 无人值守可用的**能力**集合。
  *
@@ -141,7 +139,6 @@ const UnattendedRunSupportedPromptFeatureSet = new Set<ChatPromptFeatureId>([
   'office-pdf-convert',
   'office-pdf-edit',
   'office-latex-pdf',
-  'html-artifact',
 ])
 
 /**
@@ -241,10 +238,6 @@ export function resolveUnattendedRunToolPolicy(input: {
   for (const feature of promptFeatures) {
     UnattendedRunOfficeToolNamesByFeature[feature]?.forEach((toolName) => tools.add(toolName))
   }
-  if (promptFeatures.includes('html-artifact')) {
-    UnattendedRunArtifactToolNames.forEach((toolName) => tools.add(toolName))
-  }
-
   return {
     tools: [...tools],
     promptFeatures,

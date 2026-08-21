@@ -4,8 +4,8 @@
  * `scripts/build/mainBundledPlatformPackages.json` 决定哪些 `@velaros-ai/*` 被**打进**主进程
  * bundle；名单外的包会被 externalize 成运行时 `require()`。而平台包一律 ESM-only（package.json
  * 的 exports 只有 `import` 条件），CJS 的主进程 require 它必抛 ERR_PACKAGE_PATH_NOT_EXPORTED
- * ——不是某个功能坏掉，是 app 起不来。2026-08-07 就是这么崩的：`@velaros-ai/remote-host` 与
- * `@velaros-ai/surface-protocol` 进了主进程源码却没进名单。
+ * ——不是某个功能坏掉，是 app 起不来。2026-08-07 就曾有平台包进了主进程源码却没进名单，
+ * 导致正式包启动即崩。
  *
  * devFast 已有正向校验（名单 ⊆ package.json 依赖），本门补上反向：**进了主进程 bundle 的
  * 值引用，必须在名单里**。两个方向合起来才闭合。

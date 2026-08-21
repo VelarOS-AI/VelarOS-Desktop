@@ -86,7 +86,6 @@ import { assembleHooks } from './composition/hooks'
 import { assembleMemoryAdapter } from './composition/memory'
 import { assembleModPermissions } from './composition/modPermissions'
 import { assemblePet } from './composition/pet'
-import { assembleRemoteHosts } from './composition/remoteHosts'
 import { assembleScheduler } from './composition/scheduler'
 import { assembleModMarkets, assembleSkillCatalog } from './composition/skills'
 import { assembleTools } from './composition/tools'
@@ -330,13 +329,6 @@ class MainComposition {
     // 这里只落 pack 贡献（投影与直连逐项等价，载荷对象同一性由 Loader 保证）。
     const modToolProvider = new ModToolProvider()
     const registeredModSegmentIds = new Set<string>()
-    // 远程能力节点是 Desktop 原生共享连接：不经过 Mod surface，配置变化直接驱动重连。
-    const remoteHostRuntime = assembleRemoteHosts({
-      toolRegistry,
-      readConfig: () => configService.systemConfig.remoteHost,
-      subscribeConfig: (listener) =>
-        configService.onSystemConfigChanged((_previous, next) => listener(next.remoteHost)),
-    })
     agentModRuntime.bindSinks({
       surface: (surface) => {
         setAgentModToolCatalog(surface)
@@ -555,7 +547,6 @@ class MainComposition {
       cloudAccountService: account.cloudAccountService,
       desktopUpdateService: account.desktopUpdateService,
       configService,
-      remoteHostRuntime,
       // TODO[主链路-05]: ChatService 是 chat:send 进入业务层后的门面；它会把请求交给 ChatExecutionCoordinator 进入统一执行路径。
       chatService,
       engineSessionLedger,

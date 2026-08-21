@@ -11,7 +11,6 @@ import { MemorySettingsSection } from '../sections/MemorySettingsSection'
 import { PermissionsSettingsSection } from '../sections/PermissionsSettingsSection'
 import { PetSettingsSection } from '../sections/PetSettingsSection'
 import { PreferencesSettingsSection } from '../sections/PreferencesSettingsSection'
-import { RemoteHostSettingsSection } from '../sections/RemoteHostSettingsSection'
 import { SystemSettingsSection } from '../sections/SystemSettingsSection'
 import { ToolSettingsPanel } from '../sections/ToolSettingsPanel'
 
@@ -84,12 +83,6 @@ export const BuiltinSettingsContributions: readonly SettingsContribution[] = [
     domain: 'extensions',
     order: 120,
     render: () => <CliConnectorMarketplacePanel />,
-  }),
-  defineSettingsContribution({
-    id: 'builtin.remote-host',
-    domain: 'tools',
-    order: 90,
-    render: () => <RemoteHostSettingsSection />,
   }),
   defineSettingsContribution({
     id: 'builtin.tools',

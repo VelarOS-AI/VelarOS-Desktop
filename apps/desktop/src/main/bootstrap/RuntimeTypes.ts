@@ -95,11 +95,6 @@ interface ServiceBundle {
   desktopUpdateService: DesktopUpdateService
   /** 配置读写与运行时配置快照。 */
   configService: ConfigService
-  /** Desktop 原生远程主机连接；动态工具统一注册进 Agent 工具面。 */
-  remoteHostRuntime: {
-    start(): void
-    dispose(): void
-  }
   /** 聊天入口服务，负责把 renderer 请求交给执行协调器。 */
   chatService: ChatService
   /** 外部引擎 turn WAL 的进程级唯一账本。 */

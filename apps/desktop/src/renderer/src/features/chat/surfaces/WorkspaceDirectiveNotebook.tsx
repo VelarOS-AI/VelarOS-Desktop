@@ -1,10 +1,5 @@
 import { type ReactElement, useEffect, useState } from 'react'
-import {
-  BookOpenTextIcon,
-  QuestionIcon,
-  SpinnerGapIcon,
-  TrashIcon,
-} from '@phosphor-icons/react'
+import { BookOpenTextIcon, QuestionIcon, SpinnerGapIcon, TrashIcon } from '@phosphor-icons/react'
 import type { ActiveContextArtifact, ActiveDirectiveType } from '@velaros-ai/agent/protocol'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
@@ -107,7 +102,7 @@ export function WorkspaceDirectiveNotebook({
     >
       {/*
         触发器是**溢出菜单里的一行**，不是顶栏上的独立图标：记账本属于低频入口，
-        它与调试面板、会话记忆撤出一起收在「⋯」里（见 ChatTopBarOverflowMenu）。
+        它与调试面板、会话级自动记忆开关一起收在「⋯」里（见 ChatTopBarOverflowMenu）。
         面板往左弹（side="left"），否则会盖住把它叫出来的那张菜单。
       */}
       <PopoverAnchor asChild>

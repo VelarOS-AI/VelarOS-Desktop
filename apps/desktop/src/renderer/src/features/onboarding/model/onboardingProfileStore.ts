@@ -37,8 +37,6 @@ const OptionalFeatureValues = new Set<OnboardingOptionalFeature>([
   'skills',
   'velaros-control',
   'office',
-  'widget',
-  'html-artifact',
 ])
 function normalizeOnboardingProfileState(value: unknown): OnboardingProfileState {
   if (!isObject(value)) return { profile: null }

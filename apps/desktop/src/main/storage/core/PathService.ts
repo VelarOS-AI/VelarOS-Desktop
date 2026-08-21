@@ -147,11 +147,6 @@ class StoragePathService extends Singleton {
     return join(this.getRootDir(), 'external-agent-bridge-credential.bin')
   }
 
-  /** 单台远程能力节点的设备私钥；使用系统安全存储加密。 */
-  public getRemoteHostCredentialPath(hostId: string): string {
-    return join(this.getRootDir(), 'remote-hosts', `${hostId}.bin`)
-  }
-
   /** 桌宠 Mod 的主动陪伴决策/冷却账本。 */
   public getPetProactiveStatePath(): string {
     return join(this.getModDataDir(PetModId), 'proactive-state.json')

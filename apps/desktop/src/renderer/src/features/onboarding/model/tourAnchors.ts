@@ -58,10 +58,7 @@ export const TourAnchorSelectors = {
   'chat-add-menu-trigger': '[data-tour-id="chat-add-menu-trigger"]',
   'chat-add-menu': '[data-tour-id="chat-add-menu"]',
   'chat-add-menu-plugins': '[data-tour-id="chat-add-menu-plugins"]',
-  'chat-add-menu-rendering': '[data-tour-id="chat-add-menu-rendering"]',
   'chat-plugin-office': '[data-tour-id="chat-plugin-office"]',
-  'chat-rendering-widget': '[data-tour-id="chat-rendering-widget"]',
-  'chat-rendering-html-artifact': '[data-tour-id="chat-rendering-html-artifact"]',
   'chat-result-link': '[data-tour-id="chat-result-link"]',
   /** 顶部工作区切换 dock（复用既有属性；无会话时不存在）。 */
   'workspace-dock': '[data-chat-space-dock]',

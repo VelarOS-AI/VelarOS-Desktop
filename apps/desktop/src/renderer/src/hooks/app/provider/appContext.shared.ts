@@ -18,7 +18,6 @@ import type {
   SystemAdvancedRuntimeConfig,
   SystemMemoryCaptureConfig,
   SystemMemoryConfig,
-  SystemRemoteHostConfig,
   ToggleableAuxiliaryModelTaskId,
 } from '@velaros/ipc'
 
@@ -85,11 +84,6 @@ interface AppConfigAdvancedRuntimeContextValue {
   setConfig: (patch: Partial<SystemAdvancedRuntimeConfig>) => Promise<Result<void>>
 }
 
-interface AppConfigRemoteHostContextValue {
-  config: SystemRemoteHostConfig
-  setConfig: (patch: Partial<SystemRemoteHostConfig>) => Promise<Result<void>>
-}
-
 export type SystemMemoryConfigPatch = Omit<Partial<SystemMemoryConfig>, 'capture'> & {
   capture?: Partial<SystemMemoryCaptureConfig>
 }
@@ -113,5 +107,4 @@ export interface AppConfigContextValue {
   browser: AppConfigBrowserContextValue
   memory: AppConfigMemoryContextValue
   advancedRuntime: AppConfigAdvancedRuntimeContextValue
-  remoteHost: AppConfigRemoteHostContextValue
 }

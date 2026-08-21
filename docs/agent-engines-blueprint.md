@@ -466,8 +466,8 @@ Codex / Claude Code。组件库侧新增 `renderAgentIcon` 端口（与 `renderB
    `reason`——那个原语的契约写明只收「引擎 / CLI **自己回报**的一句话」，用它包 Velar 自己写的
    中文，既骗过了第五轮 ③ 刚为堵这条病立的类型门，也让 en-US 界面在模型菜单里渲染出一行中文。
    复现：界面切 en-US → 打开引擎会话 → 在 `listAgentEngineModels` 那一跳还在飞时（claude 要
-   spawn 一次 CLI）去设置里关掉「外部智能体引擎」→ `engines/Ipc.ts` 的 `assertEnabled` 抛
-   「外部 Agent 引擎当前未启用。」。
+   spawn 一次 CLI）去设置里关掉「开发引擎」→ `engines/Ipc.ts` 的 `assertEnabled` 抛
+   「开发引擎当前未启用。」。
    **判决：本地这一跳失败**（门在两跳之间关掉 / IPC 断 / 未注册的 id）**不是引擎的回答**，
    不许伪造成一份目录。目录状态因此从两态加到三态（`loading | resolved | failed`，渲染层走穷尽
    switch），`failed` **不带正文**——引擎一个字都没说过，就没有引擎的话可转述；界面那句走

@@ -59,15 +59,23 @@ export const SettingsDomainOrder = SettingsTabRouteDefinitions.map(
 /**
  * 允许零注册分区的领域。
  *
- * 只有**已重定向的旧 tab**——它们的分区都搬进「扩展」聚合页了，路由仍认（深链、书签、
- * 桌宠产品手册、hook 的 `navigate --tab`），但自己不再渲染任何东西，因此也不出现在 tab 条上
- * （可见性判据「有没有分区」自动把它们滤掉）。
- * 其余领域为空即 builtin 分区漏注册，注册表会当场抛错而不是渲染一个空白 tab；
- * 扩展区现在恒有总览分区，不再豁免。
+ * 两类领域可以合法为空：
+ *  - 已重定向的旧 tab：分区已经搬进「扩展」聚合页，路由只为深链 / 书签兼容而保留；
+ *  - 条件领域：只有对应的官方可选 Mod 激活后才物化分区，停用时必须连 tab 一起消失。
+ *
+ * 其余领域为空即 builtin 分区漏注册，注册表仍会当场抛错而不是渲染一个空白 tab；扩展区
+ * 现在恒有实际分区，也不在豁免集合里。
  */
-export const SettingsDomainsAllowedEmpty = Object.keys(
+export const RedirectedSettingsDomains = Object.keys(
   SettingsTabRouteRedirects
 ) as readonly SettingsTab[]
+
+export const ConditionalSettingsDomains = ['pet'] as const satisfies readonly SettingsTab[]
+
+export const SettingsDomainsAllowedEmpty: readonly SettingsTab[] = [
+  ...RedirectedSettingsDomains,
+  ...ConditionalSettingsDomains,
+]
 
 /** 旧 tab → 现落点（「扩展」聚合页）。深链与页内跳转都要过这一层。 */
 export { resolveSettingsTabRoute }

@@ -54,10 +54,8 @@ const InterestOptions = [
 ] as const satisfies readonly WorkspaceSpaceKindValue[]
 
 /*
- * 技能与 VelarOS Control 已随旧入口退役；Widget 与 HTML 制品已改成常开能力，不再让用户
- * 先勾开关。这四项都不能继续出现在新用户复选框里。
- * 闭集 `OnboardingOptionalFeature` 与落盘校验集**刻意不动**：存量用户的档案里可能已经写着
- * 这两个值，从校验集里删掉会让老档案整条判非法。选不出来即可，不必追溯清洗。
+ * 技能与 VelarOS Control 已随旧入口退役；Widget 与 HTML Live Preview 是内置呈现方式。
+ * 这四项都不能继续出现在新用户复选框里；落盘归一会从存量档案中剥除旧的渲染选项。
  */
 const OptionalFeatureOptions = [
   { value: 'scheduled-tasks', labelKey: 'tour.profileFeatureScheduledTasks' },
@@ -253,8 +251,8 @@ export function TourOnboardingProfile({
             )
           })}
         </div>
-        {/* 「视觉呈现」那一组（Widget / HTML 制品）已删：这两项 2026-08-07 起是常开能力，
-            由技能自动触发，不再是用户开关——留着勾选框等于给一个勾了不生效的选项。 */}
+        {/* 「视觉呈现」那一组（Widget / HTML Live Preview）已删：两者是宿主内置呈现方式，
+            由模型按场景选择，不再是用户开关——留着勾选框等于制造一层不存在的授权语义。 */}
       </div>
 
       <button

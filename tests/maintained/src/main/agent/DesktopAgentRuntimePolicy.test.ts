@@ -8,6 +8,7 @@ import {
   filterDesktopAgentSurfaceCategories,
 } from '../../../../../apps/desktop/src/main/agent/DesktopAgentSurfaceCategories'
 import { resolveDesktopToolResidency } from '../../../../../apps/desktop/src/main/agent/DesktopToolResidency'
+import { resolveUnattendedRunToolPolicy } from '../../../../../apps/desktop/src/main/agent/unattended/UnattendedTaskToolPolicy'
 import { DesktopWorkspacePromptContributor } from '../../../../../apps/desktop/src/main/agent/DesktopWorkspacePromptContributor'
 import { DesktopWorkspaceIntentClassifier } from '../../../../../apps/desktop/src/main/agent/DesktopWorkspaceIntentClassifier'
 
@@ -56,6 +57,17 @@ function modSurface(): AgentModSurfaceSnapshot {
 }
 
 void describe('Desktop agent tool residency', () => {
+  void test('does not treat built-in renderers as optional unattended-task features', () => {
+    const policy = resolveUnattendedRunToolPolicy({
+      space: 'system',
+      promptFeatures: ['widget', 'html-artifact'],
+      goalMode: false,
+    })
+
+    assert.deepEqual(policy.promptFeatures, [])
+    assert.equal(policy.tools.includes('artifact:produce'), false)
+  })
+
   void test('classifies actionable tasks in the active workspace and requires fresh evidence', () => {
     const classifier = DesktopWorkspaceIntentClassifier
 

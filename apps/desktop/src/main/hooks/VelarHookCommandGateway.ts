@@ -578,7 +578,7 @@ class VelarHookCommandGateway {
         return {
           code: 'INVALID_ENGINE',
           message:
-            `space "${descriptor.id}" runs on an external agent engine, so engineId is required ` +
+            `space "${descriptor.id}" runs on a coding engine, so engineId is required ` +
             `(one of: ${engineIds.join(', ')}). Without it the new session gets zero tools and no engine.`,
         }
       // 绑定是 **folder 级且不可变**的，所以引擎成员不能塞进一个已存在的（Velar Solo）对话——

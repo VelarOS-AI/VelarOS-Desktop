@@ -85,7 +85,10 @@ export interface WorkspaceProjectSearchContentResult {
   truncated: boolean
 }
 
-export interface WorkspaceProjectRunCommandRequest extends WorkspaceProjectRequest {
+export interface WorkspaceProjectRunCommandRequest {
+  sessionId: string
+  /** 缺省时由主进程解析当前会话执行根；renderer 不需要知道隐藏系统工作区路径。 */
+  projectRoot?: string
   command: string
   runId?: string
   cwd?: string

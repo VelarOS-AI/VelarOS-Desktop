@@ -104,7 +104,7 @@ export const PersistedAdvancedRuntimeConfigSchema = z
   })
   .partial()
 
-/** 远程能力主机的原生宿主配置；设备私钥另存系统安全存储。 */
+/** 已退役的 Remote Host 配置，只为历史迁移 004 保留读取形状，不进入当前运行时配置。 */
 const PersistedRemoteHostConfigSchema = z
   .object({
     enabled: z.boolean().optional(),

@@ -136,10 +136,6 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
       config: runtimeConfig.advancedRuntime,
       setConfig: appConfigActions.setAdvancedRuntimeConfig,
     },
-    remoteHost: {
-      config: runtimeConfig.remoteHost,
-      setConfig: appConfigActions.setRemoteHostConfig,
-    },
   }
 
   return (

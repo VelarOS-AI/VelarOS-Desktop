@@ -4,6 +4,7 @@ import { closeSync, openSync } from 'node:fs'
 import { isPresent, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import type { SystemProcessConfinementEvidence } from '@velaros-ai/system'
 
 import type { CommandHelper } from '../../../workspace/storage/commands/Helpers'
 
@@ -55,6 +56,7 @@ interface CommandProcessRunResult {
   truncated: boolean
   success: boolean
   spawnError: Nullable<Error>
+  confinement: SystemProcessConfinementEvidence
 }
 
 interface CommandBackgroundLaunchResult extends CommandProcessRunResult {
@@ -153,6 +155,7 @@ class CommandProcessRunner {
           truncated,
           success: false,
           spawnError: error,
+          confinement: spawnSpec.evidence,
         })
       })
 
@@ -181,6 +184,7 @@ class CommandProcessRunner {
           truncated,
           success,
           spawnError: null,
+          confinement: spawnSpec.evidence,
         })
       })
     })
@@ -248,6 +252,7 @@ class CommandProcessRunner {
           success: false,
           spawnError: error,
           pid: null,
+          confinement: spawnSpec.evidence,
         })
       })
 
@@ -273,6 +278,7 @@ class CommandProcessRunner {
           success,
           spawnError: null,
           pid,
+          confinement: spawnSpec.evidence,
         })
       })
     })

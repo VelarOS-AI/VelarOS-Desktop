@@ -1,7 +1,10 @@
+import { homedir, release } from 'node:os'
+
 import { configureAppRuntimeFacts } from '@velaros-ai/agent'
 import { Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { currentSystemPlatform as platformCompatibility } from '@velaros-ai/system'
 import { app } from 'electron'
 
 import { CloudAuthenticatedRuntimeController } from '../account/CloudAuthenticatedRuntimeController'
@@ -80,11 +83,14 @@ class MainServices {
   /** 应用 ready 后的预热入口：注册内置工具并恢复知识/记忆索引。 */
   public async warmup(): Promise<void> {
     this.services.toolService.warmup()
-    this.services.remoteHostRuntime.start()
-    // app 自述事实：先写静态部分（版本/平台/存储根），供 prompt 段注入。
+    // app 自述事实：首轮提示词必须先给出真实 OS / 架构 / shell，避免模型用错命令语法后再探测。
     configureAppRuntimeFacts({
       appVersion: app.getVersion(),
       platform: process.platform,
+      arch: process.arch,
+      osRelease: release(),
+      shell: platformCompatibility.getPreferredShellPath(process.env),
+      homeDir: homedir(),
       userDataRoot: storagePathService.getElectronUserDataDir(),
       velarHookEndpointFilePath: resolveVelarHookEndpointFilePath(),
     })
@@ -155,7 +161,6 @@ class MainServices {
   /** 应用退出时 flush 挂起写入、再释放所有长期资源。 */
   public async disposeAsync(): Promise<void> {
     this.cloudSessionHeartbeatTimers.dispose()
-    this.services.remoteHostRuntime.dispose()
     this.services.petProactiveCompanionService.dispose()
     await this.services.desktopUpdateService.dispose()
     await this.cloudAuthenticatedRuntime.disposeAsync()
@@ -171,7 +176,6 @@ class MainServices {
 
   /** 应用退出时释放所有长期资源。 */
   public dispose(): void {
-    this.services.remoteHostRuntime.dispose()
     this.cloudUpdateUnsubscribe?.()
     this.cloudUpdateUnsubscribe = null
     this.cloudSessionHeartbeatTimers.dispose()

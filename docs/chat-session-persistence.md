@@ -78,7 +78,7 @@ folder 的第一个可见成员。
 
 ### 门关着不等于数据消失
 
-空间的运行启用门（`SpaceDescriptor.runtimeGate`，如「外部智能体引擎」开关）是**可用性门**，fail 方向
+空间的运行启用门（`SpaceDescriptor.runtimeGate`，如「开发引擎」开关）是**可用性门**，fail 方向
 是数据可见、能力拒绝（[design-principles.md §7](./design-principles.md)）。停用只收两件事：产品入口
 里不再出现该空间（`listEnterableSpaces`），以及主进程拒绝执行。**已存在的 folder 照常出现在侧边栏与
 归档页**，只多带一条 `SidebarFolderGroup.runtimeGate` 裁决供卡片打 disabled 徽标并引用

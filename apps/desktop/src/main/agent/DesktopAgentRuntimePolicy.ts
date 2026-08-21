@@ -84,12 +84,6 @@ const DesktopToolCategories: readonly ToolCategoryDefinition[] = [
   category('system-processes', 'System processes', '进程、端口和后台任务。', 'system'),
   category('system-desktop', 'System desktop', '跨平台桌面打开操作。', 'system'),
   category('computer-control', 'Computer', '屏幕观察与原生输入控制。', 'computer'),
-  category(
-    'remote-host',
-    'Remote host',
-    '在已配对的另一台机器上执行的工具（跨机调用，不作用于本机）。',
-    'remote-host'
-  ),
   category('scheduling', 'Scheduling', '后台定时任务管理。', 'scheduler'),
   category('project', 'Project', '项目能力集合。', 'project'),
   category('project-files', 'Project files', '有界读取、列举和正文搜索。', 'project'),
@@ -166,7 +160,6 @@ function createDesktopAgentCapabilityPorts(
       'knowledge',
       'office',
       'computer-control',
-      'remote-host',
       'scheduling',
     ] as const).map(
       (categoryId) => ({
@@ -317,7 +310,6 @@ const UnattendedSurfaceProfile: AgentSurfaceProfile = {
       'web',
       'browser',
       'office',
-      'remote-host',
       'system',
       'project-files',
       'project-changes',

@@ -83,13 +83,13 @@ void describe('web 检索的空间档', () => {
   })
 })
 
-void describe('Remote Host 的全 Agent 共享档', () => {
-  void test('所有产品空间都允许调用，但没有一个空间把远程工具默认常驻', () => {
-    for (const state of [inProject, inSystem, inBrowser, inGame]) {
-      assert.equal(canUseToolCategoryInSpace('remote-host', state).allowed, true)
+void describe('Widget 的跨工作区常驻档', () => {
+  void test('interaction 类别在系统、项目和浏览器工作区都默认可用', () => {
+    for (const state of [inSystem, inProject, inBrowser]) {
+      assert.equal(canUseToolCategoryInSpace('interaction', state).allowed, true)
       assert.equal(
-        getDefaultToolCategoriesForSpace(state.activeSpace).includes('remote-host'),
-        false
+        getDefaultToolCategoriesForSpace(state.activeSpace).includes('interaction'),
+        true
       )
     }
   })

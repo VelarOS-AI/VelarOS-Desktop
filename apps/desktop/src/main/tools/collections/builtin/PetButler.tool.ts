@@ -186,13 +186,12 @@ const petDispatchTask = defineVelaTool<{
   ],
   protocol: ['message 必须自包含（目标、上下文、完成判据），新会话没有你们的对话历史。'],
   usage: [
-    'message 传完整任务描述；操作项目时带 workspace_root；需要特定呈现/插件时带 prompt_features。',
+    'message 传完整任务描述；操作项目时带 workspace_root；需要用户可选插件时带 prompt_features。',
     HajimiTaskPromptFeatureGuidance,
   ],
   examples: [
     {
       message: '用 HTML 页面展示本周数据。',
-      prompt_features: ['html-artifact'],
       run_profile: 'balanced',
     },
   ],

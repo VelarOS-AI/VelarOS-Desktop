@@ -137,19 +137,15 @@ void describe('reasoningLanguage 已从配置面删除', () => {
   })
 })
 
-void describe('Remote Host 原生宿主配置', () => {
-  void test('默认不连接，且不依赖任何 Mod 开关', () => {
+void describe('Remote Host 已从运行期配置删除', () => {
+  void test('出厂系统配置不再暴露远程主机入口', () => {
     const normalized = normalize({})
 
-    assert.deepEqual(normalized.system.remoteHost, {
-      enabled: false,
-      label: 'remote-host',
-      url: '',
-      pairingCode: '',
-    })
+    assert.equal('remoteHost' in normalized.system, false)
+    assert.equal('remoteHost' in DefaultSystemConfig, false)
   })
 
-  void test('连接字段宽容读取并清理首尾空白', () => {
+  void test('盘上的历史连接配置不会被读回运行期', () => {
     const normalized = normalize({
       system: {
         remoteHost: {
@@ -161,11 +157,6 @@ void describe('Remote Host 原生宿主配置', () => {
       },
     })
 
-    assert.deepEqual(normalized.system.remoteHost, {
-      enabled: true,
-      label: 'windows-main',
-      url: 'ws://100.64.0.2/v1/remote-node/ws',
-      pairingCode: '123456',
-    })
+    assert.equal('remoteHost' in normalized.system, false)
   })
 })

@@ -9,56 +9,79 @@
   background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
 
-.panel {
-  @apply fixed z-50 flex min-w-0 flex-col overflow-hidden border bg-card shadow-xl;
-  top: 50%;
-  left: 50%;
-  width: min(42rem, calc(100vw - 3rem));
-  max-height: min(72vh, 38rem);
-  transform: translate(-50%, -50%);
-  border-radius: var(--ui-radius-panel);
-  border-color: color-mix(in srgb, var(--border) 78%, transparent);
-  background: color-mix(in srgb, var(--card) 98%, transparent);
-  backdrop-filter: blur(16px);
+.window {
+  @apply flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-card;
   -webkit-app-region: no-drag;
 }
 
-.panelHeader {
-  @apply flex min-w-0 shrink-0 cursor-move select-none items-center gap-3 border-b px-3 py-2;
+.windowSafeArea {
+  @apply min-w-0 shrink-0 select-none border-b;
+  height: 38px;
   border-color: color-mix(in srgb, var(--border) 72%, transparent);
-  touch-action: none;
-}
-
-.panelTitle {
-  @apply flex min-w-0 flex-1 items-center gap-2 font-semibold text-foreground;
-  font-size: var(--ui-font-caption);
-  line-height: var(--ui-line-compact);
-}
-
-.panelHeaderActions {
-  @apply ml-auto flex shrink-0 items-center gap-1;
-}
-
-.closeButton {
-  @apply shrink-0 cursor-pointer text-muted-foreground;
+  -webkit-app-region: drag;
 }
 
 .commandList {
-  @apply flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3;
+  @apply flex min-h-0 flex-1 flex-col overflow-y-auto;
 }
 
 .commandRow {
   @apply min-w-0 scroll-m-12;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 58%, transparent);
+}
+
+.commandRow:last-child {
+  border-bottom: 0;
 }
 
 .commandRow[data-active='true'] {
-  @apply rounded-md;
-  outline: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent);
-  outline-offset: 2px;
+  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--status-blue) 72%, transparent);
 }
 
 .commandCard {
-  border-radius: var(--ui-radius-control);
+  --disclosure-summary-padding-x: 12px;
+  --disclosure-summary-padding-y: 8px;
+  --disclosure-content-padding-x: 12px;
+  --disclosure-content-padding-y: 10px;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+
+.commandCard[data-tone='running'] {
+  background: color-mix(in srgb, var(--status-blue) 4%, transparent) !important;
+}
+
+.commandCard :global(.velar-disclosure-summary) {
+  min-height: 38px;
+  gap: var(--ui-space-2);
+  transition: background-color var(--ui-transition-fast);
+}
+
+.commandCard :global(.velar-disclosure-summary:hover),
+.commandCard :global(.velar-disclosure-summary:focus-visible) {
+  background: color-mix(in srgb, var(--foreground) 4%, transparent);
+}
+
+.commandCard :global(.velar-disclosure-caret-wrap) {
+  width: 18px;
+  height: 18px;
+  margin-top: 0;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.commandCard :global(.velar-disclosure-summary:hover .velar-disclosure-caret-wrap),
+.commandCard :global(.velar-disclosure-summary:focus-visible .velar-disclosure-caret-wrap) {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+
+.commandCard :global(.velar-disclosure-content-inner) {
+  background: color-mix(in srgb, var(--foreground) 2.5%, transparent);
+}
+
+.commandCard[data-state='open'] :global(.velar-disclosure-content-inner) {
+  border-top-color: color-mix(in srgb, var(--border) 58%, transparent);
 }
 
 .commandCard :global(.velar-disclosure-summary-main) {
@@ -91,7 +114,7 @@
   flex: 1 1 auto;
   max-width: 100%;
   overflow: hidden;
-  font-size: 11px;
+  font-size: 12px;
   line-height: var(--ui-line-compact);
   white-space: nowrap;
 }
@@ -194,11 +217,5 @@
 @keyframes command-console-spin {
   to {
     transform: rotate(360deg);
-  }
-}
-
-@media (max-width: 720px) {
-  .panel {
-    width: calc(100vw - 1.5rem);
   }
 }

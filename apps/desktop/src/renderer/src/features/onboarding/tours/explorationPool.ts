@@ -81,12 +81,12 @@ const ExplorationPool: readonly ExplorationEntry[] = [
     },
   },
   {
-    labelKey: 'tour.profileFeatureWidget',
+    labelKey: 'tour.exploreWidgetLabel',
     step: {
       id: 'explore-widget',
-      anchorId: 'chat-add-menu-trigger',
-      titleKey: 'tour.optionalWidgetTitle',
-      bodyKey: 'tour.optionalWidgetBody',
+      anchorId: 'chat-output',
+      titleKey: 'tour.builtInWidgetTitle',
+      bodyKey: 'tour.builtInWidgetBody',
       location: { page: 'chat' },
       advance: { kind: 'next' },
       placement: 'top',
@@ -94,12 +94,12 @@ const ExplorationPool: readonly ExplorationEntry[] = [
     },
   },
   {
-    labelKey: 'tour.profileFeatureHtmlArtifact',
+    labelKey: 'tour.exploreHtmlArtifactLabel',
     step: {
       id: 'explore-html-artifact',
-      anchorId: 'chat-add-menu-trigger',
-      titleKey: 'tour.optionalHtmlArtifactTitle',
-      bodyKey: 'tour.optionalHtmlArtifactBody',
+      anchorId: 'chat-output',
+      titleKey: 'tour.builtInHtmlArtifactTitle',
+      bodyKey: 'tour.builtInHtmlArtifactBody',
       location: { page: 'chat' },
       advance: { kind: 'next' },
       placement: 'top',

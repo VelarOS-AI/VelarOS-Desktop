@@ -1,12 +1,15 @@
 import type { RuntimePromptFeaturePolicy } from '@velaros-ai/agent'
 
+import { isWorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
+  filterDesktopPromptFeaturesForScope,
   getDesktopPromptFeatureLabel,
   getDesktopPromptFeaturesForToolCategories,
   getDesktopRequiredPromptFeatureForTool,
   getDesktopToolCategoriesForPromptFeatures,
   isDesktopOfficePromptFeature,
   normalizeDesktopPromptFeatures,
+  shouldDescribeDesktopPromptFeatureAsSelected,
 } from '@shared/capabilities/DesktopPromptFeatures'
 
 /**
@@ -15,7 +18,12 @@ import {
  */
 const DesktopPromptFeaturePolicy: RuntimePromptFeaturePolicy = {
   normalize: normalizeDesktopPromptFeatures,
+  normalizeForScope: (features, scope) =>
+    isWorkspaceSpaceKind(scope)
+      ? filterDesktopPromptFeaturesForScope(features, scope)
+      : normalizeDesktopPromptFeatures(features),
   getLabel: getDesktopPromptFeatureLabel,
+  shouldDescribeAsSelected: shouldDescribeDesktopPromptFeatureAsSelected,
   getCategoriesForFeatures: getDesktopToolCategoriesForPromptFeatures,
   getFeaturesForCategories: getDesktopPromptFeaturesForToolCategories,
   getRequiredFeatureForTool: (toolName, categoryId) =>

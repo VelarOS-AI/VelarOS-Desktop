@@ -2,16 +2,16 @@ import { existsSync, realpathSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
-import { isFalse } from '@velaros-ai/core'
-import type { CommandSpec } from '@velaros-ai/system'
+import {
+  buildSystemProcessConfinementSpawnSpec,
+  buildSystemSeatbeltProfile,
+  type CommandSpec,
+  type SystemProcessConfinementEvidence,
+  type SystemProcessConfinementMode,
+} from '@velaros-ai/system'
 
-type CommandSandboxMode = 'off' | 'workspace-write'
-type CommandSandboxReason =
-  | 'disabled'
-  | 'unsupported-platform'
-  | 'sandbox-exec-unavailable'
-  | 'bubblewrap-unavailable'
-  | 'enforced'
+type CommandSandboxMode = 'off' | 'read-only' | 'workspace-write'
+type CommandSandboxReason = string
 
 interface CommandSandboxSpec {
   mode: CommandSandboxMode
@@ -33,6 +33,7 @@ interface CommandSandboxSpawnSpecResult {
   spec: CommandSpec
   sandboxed: boolean
   reason: CommandSandboxReason
+  evidence: SystemProcessConfinementEvidence
   profile?: string
 }
 
@@ -42,8 +43,6 @@ interface SeatbeltWriteAllowDirOptions {
   tempDir?: string
 }
 
-const SandboxExecPath = '/usr/bin/sandbox-exec'
-const BubblewrapPath = '/usr/bin/bwrap'
 const ToolchainCacheSubdirs = [
   'Library/Caches',
   '.cache',
@@ -59,46 +58,27 @@ const ToolchainCacheSubdirs = [
   'go',
 ]
 
-function commandSandboxSpecDisabled(
-  reason: CommandSandboxReason,
-  spec: CommandSpec
-): CommandSandboxSpawnSpecResult {
-  return { spec, sandboxed: false, reason }
-}
-
-function sandboxExecExists(path: string): boolean {
-  return existsSync(path)
-}
-
 function resolveExistingPath(path: string): string {
   const absolute = resolve(path)
-  if (!existsSync(absolute)) return absolute
-  return realpathSync(absolute)
+  return existsSync(absolute) ? realpathSync(absolute) : absolute
 }
 
-function pushUniqueResolved(paths: string[], seen: Set<string>, path: string | undefined): void {
+function pushUniqueResolved(paths: string[], seen: Set<string>, path?: string): void {
   const normalized = path?.trim()
   if (!normalized) return
-
   const resolvedPath = resolveExistingPath(normalized)
   if (seen.has(resolvedPath)) return
-
   seen.add(resolvedPath)
   paths.push(resolvedPath)
 }
 
+/** Desktop 对工具链缓存的额外写授权是宿主策略，不再由进程沙箱原语暗中决定。 */
 function buildSeatbeltWriteAllowDirs(options: SeatbeltWriteAllowDirOptions = {}): string[] {
   const seen = new Set<string>()
   const paths: string[] = []
-
-  for (const root of options.writeRoots ?? []) {
-    pushUniqueResolved(paths, seen, root)
-  }
-
-  pushUniqueResolved(paths, seen, '/dev')
+  for (const root of options.writeRoots ?? []) pushUniqueResolved(paths, seen, root)
   pushUniqueResolved(paths, seen, '/tmp')
   pushUniqueResolved(paths, seen, '/private/tmp')
-  pushUniqueResolved(paths, seen, '/private/var/folders')
   pushUniqueResolved(paths, seen, options.tempDir ?? tmpdir())
 
   const home = (options.homeDir ?? homedir()).trim()
@@ -107,91 +87,74 @@ function buildSeatbeltWriteAllowDirs(options: SeatbeltWriteAllowDirOptions = {})
       pushUniqueResolved(paths, seen, join(home, subdir))
     }
   }
-
   return paths
 }
 
-function quoteSeatbeltString(value: string): string {
-  return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
+function resolveMode(mode: CommandSandboxMode): SystemProcessConfinementMode {
+  return mode === 'off' ? 'danger-full-access' : mode
+}
+
+function resolvePolicy(options: CommandSandboxBuildOptions) {
+  const writeRoots = buildSeatbeltWriteAllowDirs(options)
+  return {
+    mode: resolveMode(options.mode),
+    workspaceRoot: writeRoots[0] ?? process.cwd(),
+    writeRoots,
+    network: options.network,
+  }
+}
+
+function toDesktopResult(
+  result: ReturnType<typeof buildSystemProcessConfinementSpawnSpec>
+): CommandSandboxSpawnSpecResult {
+  return {
+    spec: result.spec,
+    sandboxed: result.evidence.enforcement !== 'none',
+    reason: result.evidence.reason,
+    evidence: result.evidence,
+    ...(result.profile ? { profile: result.profile } : {}),
+  }
 }
 
 function buildSeatbeltProfile(options: CommandSandboxBuildOptions): string {
-  const lines = ['(version 1)', '(allow default)', '(deny file-write*)', '(allow file-write*']
-
-  for (const path of buildSeatbeltWriteAllowDirs(options)) {
-    lines.push(`  (subpath ${quoteSeatbeltString(path)})`)
-  }
-
-  lines.push(')')
-
-  if (isFalse(options.network)) {
-    lines.push('(deny network*)')
-  }
-
-  return lines.join('\n')
+  return buildSystemSeatbeltProfile(resolvePolicy(options))
 }
 
 function buildBubblewrapSpawnSpec(
   shellSpec: CommandSpec,
   options: CommandSandboxBuildOptions
 ): CommandSandboxSpawnSpecResult {
-  const bubblewrapPath = options.bubblewrapPath ?? BubblewrapPath
-  const available = options.bubblewrapAvailable ?? sandboxExecExists(bubblewrapPath)
-  if (!available) return commandSandboxSpecDisabled('bubblewrap-unavailable', shellSpec)
-
-  const args = [
-    '--die-with-parent',
-    '--new-session',
-    '--unshare-pid',
-    '--ro-bind',
-    '/',
-    '/',
-    '--dev-bind',
-    '/dev',
-    '/dev',
-    '--proc',
-    '/proc',
-  ]
-
-  if (isFalse(options.network)) args.push('--unshare-net')
-
-  for (const writeDir of buildSeatbeltWriteAllowDirs(options)) {
-    if (writeDir === '/dev' || !existsSync(writeDir)) continue
-    args.push('--bind', writeDir, writeDir)
-  }
-
-  args.push('--', shellSpec.file, ...shellSpec.args)
-  return {
-    spec: { file: bubblewrapPath, args },
-    sandboxed: true,
-    reason: 'enforced',
-  }
+  return toDesktopResult(
+    buildSystemProcessConfinementSpawnSpec(
+      { spec: shellSpec, policy: resolvePolicy(options) },
+      {
+        platform: 'linux',
+        bubblewrapPath: options.bubblewrapPath,
+        bubblewrapAvailable: options.bubblewrapAvailable,
+      }
+    )
+  )
 }
 
+/**
+ * Desktop 薄适配：策略仍由 Desktop 决定，argv 包装与 fail-closed 语义只由 Platform/System 实现。
+ */
 function buildCommandSandboxSpawnSpec(
   shellSpec: CommandSpec,
   options: CommandSandboxBuildOptions
 ): CommandSandboxSpawnSpecResult {
-  if (options.mode === 'off') return commandSandboxSpecDisabled('disabled', shellSpec)
-
-  const platform = options.platform ?? process.platform
-  if (platform === 'linux') return buildBubblewrapSpawnSpec(shellSpec, options)
-  if (platform !== 'darwin') return commandSandboxSpecDisabled('unsupported-platform', shellSpec)
-
-  const sandboxExecPath = options.sandboxExecPath ?? SandboxExecPath
-  const available = options.sandboxExecAvailable ?? sandboxExecExists(sandboxExecPath)
-  if (!available) return commandSandboxSpecDisabled('sandbox-exec-unavailable', shellSpec)
-
-  const profile = buildSeatbeltProfile(options)
-  return {
-    spec: {
-      file: sandboxExecPath,
-      args: ['-p', profile, shellSpec.file, ...shellSpec.args],
-    },
-    sandboxed: true,
-    reason: 'enforced',
-    profile,
-  }
+  return toDesktopResult(
+    buildSystemProcessConfinementSpawnSpec(
+      { spec: shellSpec, policy: resolvePolicy(options) },
+      {
+        platform: options.platform,
+        sandboxExecPath: options.sandboxExecPath,
+        sandboxExecAvailable: options.sandboxExecAvailable,
+        bubblewrapPath: options.bubblewrapPath,
+        bubblewrapAvailable: options.bubblewrapAvailable,
+      }
+    )
+  )
 }
 
 export {

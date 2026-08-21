@@ -1,7 +1,7 @@
 import { type ChatPromptFeatureId } from '@velaros-ai/agent/protocol'
 import { isEmpty } from '@velaros-ai/core'
 
-import { normalizeDesktopPromptFeatures } from '@shared/capabilities/DesktopPromptFeatures'
+import { filterDesktopPromptFeaturesForScope } from '@shared/capabilities/DesktopPromptFeatures'
 import { updateChatSession } from '@hooks/chat/runtime/models/chatStore'
 import { useMemoizedFn } from '@hooks/generic'
 
@@ -29,7 +29,10 @@ export function useChatPromptFeatureCallbacks(): ChatPromptFeatureCallbacks {
 
       updateChatSession(sessionId, (session) => ({
         ...session,
-        promptFeatures: normalizeDesktopPromptFeatures([...session.promptFeatures, ...features]),
+        promptFeatures: filterDesktopPromptFeaturesForScope(
+          [...session.promptFeatures, ...features],
+          session.space
+        ),
       }))
       window.dispatchEvent(
         new CustomEvent(PromptFeaturesEnabledEventName, {

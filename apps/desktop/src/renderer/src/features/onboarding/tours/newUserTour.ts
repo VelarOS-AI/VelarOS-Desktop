@@ -33,39 +33,26 @@ import type {
 
 let activeOnboardingSessionId: Nullable<string> = null
 
-const WidgetPromptEnhancement = {
-  feature: 'widget',
-  instructionKey: 'tour.systemTopicWidgetPromptEnhancement',
-} as const
-const HtmlArtifactPromptEnhancement = {
-  feature: 'html-artifact',
-  instructionKey: 'tour.systemTopicHtmlArtifactPromptEnhancement',
-} as const
-
 const SystemTopicChoices = [
   {
     labelKey: 'tour.systemTopicFiles',
     promptKey: 'tour.systemTopicFilesPrompt',
     icon: 'folder',
-    promptEnhancements: [WidgetPromptEnhancement, HtmlArtifactPromptEnhancement],
   },
   {
     labelKey: 'tour.systemTopicDocuments',
     promptKey: 'tour.systemTopicDocumentsPrompt',
     icon: 'file-text',
-    promptEnhancements: [HtmlArtifactPromptEnhancement, WidgetPromptEnhancement],
   },
   {
     labelKey: 'tour.systemTopicPlan',
     promptKey: 'tour.systemTopicPlanPrompt',
     icon: 'list-checks',
-    promptEnhancements: [WidgetPromptEnhancement, HtmlArtifactPromptEnhancement],
   },
   {
     labelKey: 'tour.systemTopicEmail',
     promptKey: 'tour.systemTopicEmailPrompt',
     icon: 'pencil',
-    promptEnhancements: [HtmlArtifactPromptEnhancement, WidgetPromptEnhancement],
   },
 ] as const satisfies readonly TourTopicChoiceDefinition[]
 export const NewUserExistingProjectTopicChoices = [

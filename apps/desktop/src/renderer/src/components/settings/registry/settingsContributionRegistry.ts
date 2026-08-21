@@ -96,8 +96,8 @@ export interface SettingsContributionIndexOptions {
   /**
    * 允许零贡献的领域。
    *
-   * 只有「扩展」区可以空——它本来就是**装了 mod 才出现**的容器。其余领域为空 = builtin
-   * 分区漏注册，属装配错误：宁可当场炸，也不要用户打开设置页看到一个空白 tab。
+   * 路由重定向占位和条件物化领域可以合法为空；其余领域为空 = builtin 分区漏注册，属装配
+   * 错误：宁可当场炸，也不要用户打开设置页看到一个空白 tab。
    * （形状照抄 `pageRegistry.buildPageDefinitions` 的完整性校验先例。）
    */
   domainsAllowedEmpty?: readonly SettingsDomain[]

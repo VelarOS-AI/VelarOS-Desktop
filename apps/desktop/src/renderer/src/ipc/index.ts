@@ -75,6 +75,7 @@ export const rendererIpc = {
     reloadWindowIgnoringCache: () => invokeIpc(IpcChannel.App_ReloadWindowIgnoringCache),
     onUpdateStateChanged: (listener) => onIpc(IpcChannel.App_UpdateStateChanged, listener),
     openChatWindow: () => invokeIpc(IpcChannel.App_OpenChatWindow),
+    focusCommandConsoleWindow: () => invokeIpc(IpcChannel.App_FocusCommandConsoleWindow),
     openSettingsWindow: (request?) => invokeIpc(IpcChannel.App_OpenSettingsWindow, request),
     openPetWindow: (request?) => invokeIpc(IpcChannel.App_OpenPetWindow, request),
     petSetAuthenticationReady: (ready) => invokeIpc(IpcChannel.Pet_SetAuthenticationReady, ready),

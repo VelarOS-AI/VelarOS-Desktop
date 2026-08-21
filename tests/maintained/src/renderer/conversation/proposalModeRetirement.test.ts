@@ -10,8 +10,10 @@ import { describe, test } from 'node:test'
 
 import { WorkspaceSpaceKind } from '../../../../../apps/desktop/src/shared/capabilities/DesktopCapabilityScopes'
 import {
+  DesktopPluginPromptFeatures,
   filterDesktopPromptFeaturesForScope,
   normalizeDesktopPromptFeatures,
+  shouldDescribeDesktopPromptFeatureAsSelected,
 } from '../../../../../apps/desktop/src/shared/capabilities/DesktopPromptFeatures'
 import type { ProductConversationMessage } from '../../../../../apps/desktop/src/shared/conversation/ProductConversation'
 import {
@@ -37,6 +39,26 @@ void describe('retired proposal prompt feature is stripped from stored state', (
       'widget',
       'html-artifact',
     ])
+  })
+
+  void test('keeps rendering protocols built in without presenting them as selected plugins', () => {
+    assert.deepEqual(normalizeDesktopPromptFeatures([]), ['widget', 'html-artifact'])
+    assert.deepEqual(filterDesktopPromptFeaturesForScope([], WorkspaceSpaceKind.System), [
+      'widget',
+      'html-artifact',
+    ])
+    assert.deepEqual(filterDesktopPromptFeaturesForScope([], WorkspaceSpaceKind.Project), [
+      'widget',
+    ])
+    assert.deepEqual(filterDesktopPromptFeaturesForScope([], WorkspaceSpaceKind.Browser), [
+      'widget',
+    ])
+    assert.deepEqual(filterDesktopPromptFeaturesForScope([], WorkspaceSpaceKind.Engine), [])
+    assert.equal(DesktopPluginPromptFeatures.includes('widget'), false)
+    assert.equal(DesktopPluginPromptFeatures.includes('html-artifact'), false)
+    assert.equal(shouldDescribeDesktopPromptFeatureAsSelected('widget'), false)
+    assert.equal(shouldDescribeDesktopPromptFeatureAsSelected('html-artifact'), false)
+    assert.equal(shouldDescribeDesktopPromptFeatureAsSelected('office'), true)
   })
 
   void test('scope filter inherits the strip, so a stuck feature cannot survive one more hop', () => {

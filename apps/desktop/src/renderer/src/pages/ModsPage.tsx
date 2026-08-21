@@ -172,7 +172,6 @@ export default function ModsPage(): ReactElement {
    *
    * game 走的就是 mod 装载链（贡献轴 / partial 激活 / 注册表），按扩展形态归类应住这里。
    * Mod 是灵活自定义层，来源可以是社区、用户或官方；成熟外置项目的下载接入才属于插件。
-   * Remote Host 已退出 Mod：它是所有 Agent 共用的 Desktop 原生连接能力，不会出现在本列表。
    */
   const userPacks = useMemo(() => {
     const all = [...(overview?.packs ?? []), ...(overview?.bundled ?? [])]

@@ -491,6 +491,7 @@ export type IpcRequestContracts = {
   [IpcChannel.App_RestartToUpdate]: IpcRequestContract<void, Result<void>>
   [IpcChannel.App_ReloadWindowIgnoringCache]: IpcRequestContract<void, void>
   [IpcChannel.App_OpenChatWindow]: IpcRequestContract<void, void>
+  [IpcChannel.App_FocusCommandConsoleWindow]: IpcRequestContract<void, boolean>
   [IpcChannel.App_OpenSettingsWindow]: IpcRequestContract<
     AppOpenSettingsWindowRequest | undefined,
     void

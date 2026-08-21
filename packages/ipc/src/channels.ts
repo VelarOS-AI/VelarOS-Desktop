@@ -7,6 +7,7 @@ export enum IpcChannel {
   App_RestartToUpdate = 'app:restart-to-update',
   App_ReloadWindowIgnoringCache = 'app:reload-window-ignoring-cache',
   App_OpenChatWindow = 'app:open-chat-window',
+  App_FocusCommandConsoleWindow = 'app:focus-command-console-window',
   App_OpenSettingsWindow = 'app:open-settings-window',
   App_ToggleBrowserPreviewWindow = 'app:toggle-browser-preview-window',
   App_GetBrowserPreviewWindows = 'app:get-browser-preview-windows',

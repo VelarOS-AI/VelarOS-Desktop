@@ -57,6 +57,6 @@ export class AgentEngineIpc extends IpcEndpoint {
   }
 
   private assertEnabled(): void {
-    if (!this.isEnabled()) throw new AppError('UNAVAILABLE', '外部 Agent 引擎当前未启用。')
+    if (!this.isEnabled()) throw new AppError('UNAVAILABLE', '开发引擎当前未启用。')
   }
 }

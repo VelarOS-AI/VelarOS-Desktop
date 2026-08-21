@@ -417,20 +417,14 @@ void describe('onboarding runtime', () => {
     })
   })
 
-  void test('adapts daily-task prompts to the visual capabilities selected at onboarding', () => {
+  void test('keeps onboarding topic prompts on the default Markdown path', () => {
     const systemTopic = NewUserTour.steps.find((step) => step.id === 'system-topic')
     const choices = systemTopic?.topicChoices ?? []
 
     assert.equal(choices.length, 4)
     assert.deepEqual(
-      choices.map((choice) => resolveTourTopicPromptEnhancement(choice, ['widget'])?.feature),
-      ['widget', 'widget', 'widget', 'widget']
-    )
-    assert.deepEqual(
-      choices.map(
-        (choice) => resolveTourTopicPromptEnhancement(choice, ['html-artifact'])?.feature
-      ),
-      ['html-artifact', 'html-artifact', 'html-artifact', 'html-artifact']
+      choices.map((choice) => resolveTourTopicPromptEnhancement(choice, ['office'])?.feature),
+      [undefined, undefined, undefined, undefined]
     )
     assert.equal(resolveTourTopicPromptEnhancement(choices[2]!, [])?.feature, undefined)
   })
@@ -446,11 +440,11 @@ void describe('onboarding runtime', () => {
       }
       window.addEventListener(ActivateChatPromptFeatureEventName, handleActivation)
 
-      const handled = requestActivateChatPromptFeature('html-artifact')
+      const handled = requestActivateChatPromptFeature('office')
 
       window.removeEventListener(ActivateChatPromptFeatureEventName, handleActivation)
       assert.equal(handled, true)
-      assert.equal(activatedFeature, 'html-artifact')
+      assert.equal(activatedFeature, 'office')
     })
   })
 
@@ -474,8 +468,6 @@ void describe('onboarding runtime', () => {
       'scheduled-tasks',
       'memory',
       'office',
-      'widget',
-      'html-artifact',
     ]
 
     for (const workspace of workspaces) {
@@ -506,8 +498,6 @@ void describe('onboarding runtime', () => {
         }
         const shouldIncludeFeature =
           normalizedOptionalFeatures.has(feature) &&
-          feature !== 'widget' &&
-          feature !== 'html-artifact' &&
           (feature !== 'office' || workspace === WorkspaceSpaceKind.System)
         assert.equal(
           selectedSteps.some((step) => step.optionalFeature === feature),
@@ -602,7 +592,7 @@ void describe('onboarding runtime', () => {
     resetTourStore()
   })
 
-  void test('inserts selected menu-based capabilities without reviving always-on rendering toggles', () => {
+  void test('inserts selected menu-based capabilities without reviving built-in renderer toggles', () => {
     const expectedAnchors = new Map([
       ['system-plugin-menu-open', 'chat-add-menu-plugins'],
       ['system-office', 'chat-plugin-office'],
@@ -656,7 +646,7 @@ void describe('onboarding runtime', () => {
 
     resetTourStore()
     startTour(NewUserTour, NewUserTour.steps)
-    selectTourOptionalFeatures(['office', 'widget'])
+    selectTourOptionalFeatures(['office'])
     selectTourBranch('workspace-demo', WorkspaceSpaceKind.System)
     const selectedIds = tourStore.getState().steps.map((step) => step.id)
     assert.equal(selectedIds.includes('system-widget'), false)
@@ -664,26 +654,6 @@ void describe('onboarding runtime', () => {
     assert.equal(selectedIds.includes('system-office'), true)
     assert.equal(selectedIds.filter((id) => id === 'system-plugin-menu-open').length, 1)
     assert.equal(selectedIds.includes('system-rendering-menu-open'), false)
-
-    resetTourStore()
-    startTour(NewUserTour, NewUserTour.steps)
-    selectTourOptionalFeatures(['html-artifact'])
-    selectTourBranch('workspace-demo', WorkspaceSpaceKind.System)
-    const htmlOnlyIds = tourStore.getState().steps.map((step) => step.id)
-    assert.equal(htmlOnlyIds.includes('system-html-artifact'), false)
-    assert.equal(htmlOnlyIds.includes('system-widget'), false)
-    assert.equal(htmlOnlyIds.includes('system-plugin-menu-open'), false)
-    assert.equal(htmlOnlyIds.includes('system-rendering-menu-open'), false)
-    assert.deepEqual(tourStore.getState().optionalFeatures, ['html-artifact'])
-
-    resetTourStore()
-    startTour(NewUserTour, NewUserTour.steps)
-    selectTourOptionalFeatures(['widget', 'html-artifact'])
-    selectTourBranch('workspace-demo', WorkspaceSpaceKind.System)
-    const combinedRenderingIds = tourStore.getState().steps.map((step) => step.id)
-    assert.equal(combinedRenderingIds.includes('system-widget'), false)
-    assert.equal(combinedRenderingIds.includes('system-html-artifact'), false)
-    assert.deepEqual(tourStore.getState().optionalFeatures, ['widget', 'html-artifact'])
 
     for (const legacyStepId of [
       'optional-office-menu-open',
@@ -703,7 +673,7 @@ void describe('onboarding runtime', () => {
     resetTourStore()
   })
 
-  void test('does not teach retired rendering toggles for always-on Widget and HTML artifacts', () => {
+  void test('does not teach retired rendering toggles for built-in Widget and HTML Live Preview', () => {
     assert.equal(
       NewUserTour.steps.some((step) => step.id === 'system-rendering-menu-open'),
       false

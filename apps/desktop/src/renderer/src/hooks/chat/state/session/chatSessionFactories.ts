@@ -12,7 +12,7 @@ import {
   WorkspaceSpaceKind,
   type WorkspaceSpaceKind as WorkspaceSpaceKindValue,
 } from '@shared/capabilities/DesktopCapabilityScopes'
-import { normalizeDesktopPromptFeatures } from '@shared/capabilities/DesktopPromptFeatures'
+import { filterDesktopPromptFeaturesForScope } from '@shared/capabilities/DesktopPromptFeatures'
 import {
   getWorkspaceSpaceDescriptor,
   isSiteBoundSpace,
@@ -300,7 +300,7 @@ export function createWorkspaceContext({
     browserSiteUrl: normalizedBrowserSiteUrl,
     goalMode: spaceDescriptor.supportsGoalMode ? goalMode : false,
     planMode: pureChatMode ? false : planMode,
-    promptFeatures: pureChatMode ? [] : normalizeDesktopPromptFeatures(promptFeatures),
+    promptFeatures: pureChatMode ? [] : filterDesktopPromptFeaturesForScope(promptFeatures, space),
     pureChatMode,
     selectedProvider,
     selectedModel: selectedModel.trim(),

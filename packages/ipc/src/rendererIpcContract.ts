@@ -325,6 +325,7 @@ export interface RendererIpcMethodTable {
   reloadWindowIgnoringCache: () => Promise<void>
   onUpdateStateChanged: (listener: (state: DesktopUpdateState) => void) => () => void
   openChatWindow: () => Promise<void>
+  focusCommandConsoleWindow: () => Promise<boolean>
   openSettingsWindow: (request?: AppOpenSettingsWindowRequest) => Promise<void>
   openPetWindow: (request?: AppOpenPetWindowRequest) => Promise<void>
   petSetAuthenticationReady: (ready: boolean) => Promise<void>
@@ -899,6 +900,7 @@ export interface RendererIpcApi {
     | 'reloadWindowIgnoringCache'
     | 'onUpdateStateChanged'
     | 'openChatWindow'
+    | 'focusCommandConsoleWindow'
     | 'openSettingsWindow'
     | 'openPetWindow'
     | 'petSetAuthenticationReady'

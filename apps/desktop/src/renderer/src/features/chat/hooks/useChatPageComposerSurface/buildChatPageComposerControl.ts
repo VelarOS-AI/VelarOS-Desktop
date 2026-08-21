@@ -95,7 +95,7 @@ export const FullChatComposerCapabilities: ChatComposerCapabilities = {
  * 判决（第四轮 ①）：上一版用 `engineComposer?: EngineComposerSurface` 的**存在性**同时表达两件事
  * ——「这是引擎会话」与「引擎能力声明到了」。两件事在时间上不同步（声明要两跳 IPC，启用门关着时
  * 那一跳根本不发），于是：
- *  - 关掉「设置 → 系统 → 外部智能体引擎」后停在一条存量 codex 会话上，能力那一跳不发 →
+ *  - 关掉「设置 → 系统 → 开发引擎」后停在一条存量 codex 会话上，能力那一跳不发 →
  *    `engineComposer` 缺席 → `modelSelector` 落回 Velar 的 provider/模型下拉，而它的 `disabled`
  *    只跟 isStreaming/isModelSaving/isAwaitingInteraction，**是可点的**：选一个型号会把 Velar 的
  *    provider/model 写进一条主进程照旧路由给引擎协调器的会话。文本框禁用着、旁边挂个能用的

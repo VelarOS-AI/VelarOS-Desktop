@@ -3,6 +3,32 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.25",
+      "releasedAt": "2026-08-19",
+      "title": {
+        "zh": "进程隔离与运行审计增强",
+        "en": "Process confinement and runtime assurance"
+      },
+      "added": {
+        "zh": [
+          "项目命令现在复用 Platform 统一的系统级进程隔离，并在每次执行结果中保留实际生效的隔离后端与授权范围证据。",
+          "运行时组合与最终模型请求具备确定性的只读审计快照，便于定位模块、能力和工具契约漂移。"
+        ],
+        "en": [
+          "Project commands now use Platform's unified OS-level process confinement and retain evidence of the enforcement backend and granted write scope for every execution.",
+          "Runtime composition and final model requests now expose deterministic read-only audit snapshots for diagnosing module, capability, and tool-contract drift."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "受限命令在当前系统缺少可用隔离后端时会明确拒绝执行，不再静默退回未隔离进程。"
+        ],
+        "en": [
+          "Restricted commands now fail closed when the current system has no usable confinement backend instead of silently falling back to an unconfined process."
+        ]
+      }
+    },
+    {
       "version": "0.1.23",
       "releasedAt": "2026-07-21",
       "title": {

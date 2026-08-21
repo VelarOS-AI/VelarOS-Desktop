@@ -567,8 +567,8 @@ export function getEngineDescriptor(id: EngineId): EngineDescriptor {
     throw new EngineLocalizedAppError(
       'NOT_FOUND',
       {
-        'zh-CN': `未注册的外部 agent 引擎：${id}`,
-        'en-US': `Unregistered external agent engine: ${id}`,
+        'zh-CN': `未注册的开发引擎：${id}`,
+        'en-US': `Unregistered coding engine: ${id}`,
       },
       undefined,
       { engineId: id }

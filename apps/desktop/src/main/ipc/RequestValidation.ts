@@ -273,7 +273,7 @@ const WorkspaceProjectSearchContentRequestSchema = withSession({
 })
 
 const WorkspaceProjectRunCommandRequestSchema = withSession({
-  projectRoot: RequiredStringSchema,
+  projectRoot: RequiredStringSchema.optional(),
   command: RequiredStringSchema,
   runId: z.string().optional(),
   cwd: z.string().optional(),

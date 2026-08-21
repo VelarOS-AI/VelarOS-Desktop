@@ -216,7 +216,7 @@ export class EngineExecutionCoordinator {
       rootInputId?: Nullable<string>
     }
   ): Promise<void> {
-    if (!this.isEnabled()) throw new AppError('UNAVAILABLE', '外部 Agent 引擎当前未启用。')
+    if (!this.isEnabled()) throw new AppError('UNAVAILABLE', '开发引擎当前未启用。')
     if (this.activeRuns.has(input.sessionId))
       throw new AppError('CONFLICT', '该引擎会话已有一轮在执行。')
 
