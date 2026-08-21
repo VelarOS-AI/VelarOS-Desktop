@@ -68,7 +68,7 @@ void describe('Desktop agent tool residency', () => {
     assert.equal(policy.tools.includes('artifact:produce'), false)
   })
 
-  void test('classifies actionable tasks in the active workspace and requires fresh evidence', () => {
+  void test('classifies actionable tasks for capability planning', () => {
     const classifier = DesktopWorkspaceIntentClassifier
 
     assert.deepEqual(
@@ -84,7 +84,6 @@ void describe('Desktop agent tool residency', () => {
           requiresEvidence: true,
           requiresMutation: true,
           requiresValidation: false,
-          minimumActionIds: ['system:write', 'system:read', 'system:run'],
         },
       ]
     )
@@ -92,49 +91,7 @@ void describe('Desktop agent tool residency', () => {
       classifier.classify('请解释一下为什么日志会被截断。', { scopeId: 'system' }),
       []
     )
-    assert.deepEqual(
-      classifier.classify('修改源码并运行测试确认修复。', { scopeId: 'project' }),
-      [
-        {
-          domainId: 'project',
-          categoryIds: ['project-changes', 'project-execution', 'development-code'],
-          requiresDiscovery: true,
-          requiresEvidence: true,
-          requiresMutation: true,
-          requiresValidation: true,
-          minimumActionIds: ['project:run', 'project:edit'],
-        },
-      ]
-    )
-    assert.deepEqual(
-      classifier.classify('检查页面按钮并点击提交。', { scopeId: 'browser' }),
-      [
-        {
-          domainId: 'browser',
-          // 分类拆分(2026-08-05)后意图分类器返回七个具体分类,不外泄虚拟 bundle id。
-          categoryIds: [
-            'browser-core',
-            'browser-session',
-            'browser-observe',
-            'browser-network',
-            'browser-events',
-            'browser-files',
-            'browser-advanced',
-          ],
-          requiresDiscovery: true,
-          requiresEvidence: true,
-          requiresMutation: true,
-          requiresValidation: true,
-          minimumActionIds: [],
-        },
-      ]
-    )
-    assert.deepEqual(
-      classifier.classify('运行测试。', { scopeId: 'engine' }),
-      []
-    )
-    assert.deepEqual(
-      classifier.classify('修改游戏源码并运行测试。', { scopeId: 'game' })[0],
+    assert.deepEqual(classifier.classify('修改源码并运行测试确认修复。', { scopeId: 'project' }), [
       {
         domainId: 'project',
         categoryIds: ['project-changes', 'project-execution', 'development-code'],
@@ -142,15 +99,36 @@ void describe('Desktop agent tool residency', () => {
         requiresEvidence: true,
         requiresMutation: true,
         requiresValidation: true,
-        minimumActionIds: ['project:run', 'project:edit'],
-      }
-    )
-    assert.deepEqual(
-      classifier.classify('读取 input/a.txt 写入 output/b.txt，不要运行任何命令。', {
-        scopeId: 'system',
-      })[0]?.minimumActionIds,
-      ['system:read', 'system:write']
-    )
+      },
+    ])
+    assert.deepEqual(classifier.classify('检查页面按钮并点击提交。', { scopeId: 'browser' }), [
+      {
+        domainId: 'browser',
+        // 分类拆分(2026-08-05)后意图分类器返回七个具体分类,不外泄虚拟 bundle id。
+        categoryIds: [
+          'browser-core',
+          'browser-session',
+          'browser-observe',
+          'browser-network',
+          'browser-events',
+          'browser-files',
+          'browser-advanced',
+        ],
+        requiresDiscovery: true,
+        requiresEvidence: true,
+        requiresMutation: true,
+        requiresValidation: true,
+      },
+    ])
+    assert.deepEqual(classifier.classify('运行测试。', { scopeId: 'engine' }), [])
+    assert.deepEqual(classifier.classify('修改游戏源码并运行测试。', { scopeId: 'game' })[0], {
+      domainId: 'project',
+      categoryIds: ['project-changes', 'project-execution', 'development-code'],
+      requiresDiscovery: true,
+      requiresEvidence: true,
+      requiresMutation: true,
+      requiresValidation: true,
+    })
     assert.deepEqual(
       classifier.classify(
         '系统文件能力的路径仅以授权目录为边界，内部 logPath 属于受管续取能力。用户要删除定时任务“临时巡检”。',
@@ -163,13 +141,7 @@ void describe('Desktop agent tool residency', () => {
         requiresEvidence: true,
         requiresMutation: true,
         requiresValidation: false,
-        minimumActionIds: [],
       }
-    )
-    assert.deepEqual(
-      classifier.classify('创建 reports/result.txt 写明诊断结论。', { scopeId: 'project' })[0]
-        ?.minimumActionIds,
-      ['project:write']
     )
     assert.deepEqual(
       classifier.classify(
@@ -183,18 +155,7 @@ void describe('Desktop agent tool residency', () => {
         requiresEvidence: true,
         requiresMutation: true,
         requiresValidation: false,
-        minimumActionIds: ['system:write'],
       }
-    )
-    assert.deepEqual(
-      classifier.classify('根据 input/budget.csv 创建 output/budget.xlsx。', { scopeId: 'system' })[0]
-        ?.minimumActionIds,
-      ['system:read', 'office:create_spreadsheet']
-    )
-    assert.deepEqual(
-      classifier.classify('把 input/source.docx 转换为 output/source.pdf。', { scopeId: 'system' })[0]
-        ?.minimumActionIds,
-      ['office:convert_word_to_pdf']
     )
   })
 

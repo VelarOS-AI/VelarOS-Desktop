@@ -66,12 +66,12 @@ ExecutionService / SubAgentDispatcher
 - 唯一入口：`tickLoopReminders({ mode, phase, toolContext })`，在 `packages/agent/src/coding/AutoVerification.ts`。
 - 路由矩阵（行为层面与历史散落写法一致）：
 
-  | mode      | phase        | 注入                                                |
-  |-----------|--------------|----------------------------------------------------|
-  | solo      | after-tool   | 无；收尾 gate 只消费宿主注入的失败提醒，不代跑验证   |
-  | solo      | finishing    | 宿主注入的 finishing reminder                         |
-  | sub-agent | after-tool   | 宿主注入的 urgent post-tool reminder                   |
-  | sub-agent | finishing    | 宿主注入的 finishing reminder                         |
+  | mode      | phase      | 注入                                               |
+  | --------- | ---------- | -------------------------------------------------- |
+  | solo      | after-tool | 无；收尾 gate 只消费宿主注入的失败提醒，不代跑验证 |
+  | solo      | finishing  | 宿主注入的 finishing reminder                      |
+  | sub-agent | after-tool | 宿主注入的 urgent post-tool reminder               |
+  | sub-agent | finishing  | 宿主注入的 finishing reminder                      |
 
 - 新增 reminder 类别：在 `reminders/types.ts` 加 trigger、由宿主经 `agent/runner/host-ports.ts` 的 `reminderProducers` 注册 producer，再到 `tickLoopReminders` 把 phase 映射到 trigger，loop 体不需要碰。
 
@@ -82,6 +82,7 @@ ExecutionService / SubAgentDispatcher
 - **隐藏步数熔断（软收尾，不暴露）**：到软上限（`硬上限 - AgentTurnCapWindDownMargin`）时循环注入一条收尾提醒让模型停手；之后最多再放行 `AgentTurnCapWindDownMargin`（2）轮工具调用即强制收尾。硬上限：`SoloLoopMaxTurnsHardCap`（solo 150）、`SubAgentMaxTurnsHardCap`（子 Agent 80）。solo 直接结束本次执行（返回 `completed`，模型收尾轮文本已推流），子 Agent 带当前进展返回父 Agent。
 - finishing reminder 仍有循环护栏：收尾轮注入提醒最多 `MaxFinishingReminderRounds`（2）轮，超过即强制收尾，避免 reminder 生产者出现循环时无限轮询。
 - 子 Agent **运行软上限（时间或步数，先到先触发，均不硬杀）**：`SubAgentDispatcher` 给每个子 Agent 算一个 `softDeadlineAt = now + DefaultSubAgentSoftDeadlineMs`（5 分钟）透传进 `QueryLoop`；同时步数到 `SubAgentMaxTurnsHardCap - AgentTurnCapWindDownMargin` 也触发同一收尾。触发后注入收尾提醒（要求模型立即停止调工具、汇报进展/卡点/下一步并结束），子 Agent 带着**当前进展**正常返回父 Agent，由父 Agent 决定续派或接手——中断权在父线程，不在 dispatcher。若模型无视提醒继续调工具，最多再放行 `AgentTurnCapWindDownMargin`（2）轮即强制收尾返回。
+- **能力证据不拥有终止权**：意图分类、能力规划、陈旧证据恢复和提示词可以鼓励模型读取、执行或验证当前状态，但不得以“本次执行缺少某类成功工具调用”为由阻止模型收尾。无可用工具、权限被拒、能力缺页、工具失败或任务本来无需外部证据时，模型可以如实说明现状并正常结束；`fresh-evidence-required` 与其专用 `AgentRunEvidenceTracker` 已删除。
 - **目标模式生命周期**：目标模式不再只是 prompt 文案或墙钟放宽。模型必须通过 `goal:get` / `goal:create` / `goal:update` 维护当前 session 的活动目标；目标存入 active-context 的 session requirement artifact（`metadata.goal=true`），因此能随 active context 注入与历史压缩保留。`goal:update({status:"complete"})` 或模型确认存在真实阻碍后自主调用 `goal:update({status:"blocked"})` 成功时，Solo 收尾门才允许本次执行进入 completed；受阻不再要求多轮审计。若目标缺失或仍是 active，`SoloFinishingGate` 注入内部 follow-up 并继续下一轮。
 - **最终硬熔断**是整次执行墙钟：普通执行使用 `DefaultExecutionWallClockDeadlineMs`（20 分钟），目标模式使用 `GoalExecutionWallClockDeadlineMs`（60 分钟），超时 abort 整条链路，含所有子 Agent。目标模式会启用上述目标生命周期门，并放宽墙钟，但不关闭隐藏步数熔断、子 Agent 软期限或子 Agent 轮次上限。
 - **人类只控制父线程**：用户点停止 → 父 `abortSignal` 触发 → 沿 `parentCtx.abortSignal` 级联结束所有在跑的子 Agent。子 Agent 不再被 dispatcher 单独定时强杀。
