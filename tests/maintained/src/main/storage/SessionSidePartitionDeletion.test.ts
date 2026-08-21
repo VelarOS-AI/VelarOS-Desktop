@@ -15,9 +15,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-import { deriveSidecarPath } from '../../../../../apps/desktop/src/main/chat/ledger'
-import { ChatStateStore } from '../../../../../apps/desktop/src/main/storage/chat/StateStore'
-import { storagePathService } from '../../../../../apps/desktop/src/main/storage/core/PathService'
+import { deriveSidecarPath } from '../../../../../src/main/chat/ledger'
+import { ChatStateStore } from '../../../../../src/main/storage/chat/StateStore'
+import { storagePathService } from '../../../../../src/main/storage/core/PathService'
 
 /** 一个会话的四个旁分区文件；顺带把成员容器建出来（活会话的判据是它在不在）。 */
 function seedSession(sessionId: string, options: { withMemberDirectory: boolean }): string[] {

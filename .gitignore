@@ -14,12 +14,9 @@ packages/*/src/**/*.js.map
 packages/*/src/**/*.d.ts.map
 packages/*/src/**/*.d.ts
 !packages/*/src/**/velaros-globals.d.ts
-!packages/office/src/pdfjs-dist.d.ts
-!packages/workbench/src/types/tinykeys.d.ts
-!packages/project/src/node-shims.d.ts
 
-# 根目录 types/ 下的手写全局类型单源
-!types/velaros-globals.d.ts
+# 根 src/types/ 下的手写全局类型单源
+!src/types/velaros-globals.d.ts
 
 package-lock.json
 
@@ -43,27 +40,22 @@ Thumbs.db
 .cursor
 .claude
 .arch-guard/*
-!.arch-guard/
-!.arch-guard/baseline.json
 .tmp
 .codegraph/
 dist-skills/
 # 临时测试只留在本机；长期回归测试统一跟踪在 tests/maintained。
 /tests/temporary/*
 !/tests/temporary/.gitkeep
-# 邀请码签名私钥（保密，勿提交）
-scripts/tools/.invite-signing-key.pem
-
 # electron-builder 打包产物
 release/
 
 # 从 velaros-icon.svg 自动生成的打包图标
-build/icon.png
+resources/packaging/icon.png
 # Developer ID provisioning profile 由 Apple Developer 账户生成，只在发布机本地保存。
-build/VelarOS_Developer_ID.provisionprofile
+resources/packaging/VelarOS_Developer_ID.provisionprofile
 # agent-lab 跑分归档(bun run agent-lab run 的默认输出根,含被测 agent 生成的临时工作区)
 artifacts/
-tools/session-ledger-lab/runs/
+scripts/harness/session-ledger/runs/
 
 # electron-vite 加载配置时的临时编译产物（崩溃残留）
 electron.vite.config.*.mjs

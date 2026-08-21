@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { resolveAutoScrollWheelDecision } from '../../../../../../apps/desktop/src/renderer/src/utils/dom/scrollBehavior.utils'
+import { resolveAutoScrollWheelDecision } from '../../../../../../src/renderer/src/utils/dom/scrollBehavior.utils'
 
 void describe('chat follow lock', () => {
   void test('cancels every wheel gesture while follow is locked without suspending auto-scroll', () => {

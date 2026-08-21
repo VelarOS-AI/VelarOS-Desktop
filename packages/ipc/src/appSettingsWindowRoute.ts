@@ -20,9 +20,6 @@ export const SettingsTabRouteIds = [
   'permissions',
   'model',
   'memory',
-  // 哈基米（桌宠）的功能此前散在两处：常驻/主动陪伴那一组在「系统」，实时语音在「AI 模型」。
-  // 它是一个完整的产品，不是若干散设置。
-  'pet',
   'skills',
   'agents',
   'plugins',
@@ -49,14 +46,15 @@ export const DebugOnlySettingsTabRouteIds = [] as const satisfies readonly Setti
 /**
  * 已并入「扩展」聚合页的旧 tab —— **路由仍然认，落点重定向**。
  *
- * 「装了什么 / 开着没」此前裂成插件 / CLI / Mods / 技能四个 tab，用户问「我怎么关掉 X」有四个
- * 不同答案，且得先知道 X 属于哪一类。展示层收成一页之后，这三个 id 不再有自己的 tab，但
- * **不能从闭集里删掉**：深链（新手引导、桌宠产品手册、hook 的 `navigate --tab`）与用户书签里
+ * CLI / Mods / 技能等管理入口此前各占一格，展示层收成聚合页后不再有自己的 tab，但
+ * **不能从闭集里删掉**：深链（新手引导、历史控制面、hook 的 `navigate --tab`）与用户书签里
  * 存着它们，删掉的表现是"命令说成功、界面没动"——正是本闭集当初住进 IPC 契约要防的那件事。
+ * 资源插件是例外：它包含下载安装、校验、启停与平台运行态，保留独立 tab 以保证 Computer Use
+ * 等能力的安装入口可发现。
  *
  * `mods` 也在此列，但理由不同：它不是「并进聚合页」，而是**整体搬出了设置页**——注册表答的是
  * 「我装了什么、开着没、带来了什么」，与设置页答的「这个功能怎么调」是两件事，现在住
- * 左下角账户菜单里的独立页面（`/mods`）。路由 id 不能删（深链 / 书签 / 桌宠产品手册 /
+ * 左下角账户菜单里的独立页面（`/mods`）。路由 id 不能删（深链 / 书签 / 历史控制面 /
  * hook 的 `navigate --tab mods` 都存着它），删掉的表现正是本闭集当初住进 IPC 契约要防的那件事：
  * 命令说成功、界面没动。落点给「扩展」聚合页——它本来就列已装 mod，且有去 Mods 页的入口，
  * 不会把用户丢在空白页上。
@@ -65,12 +63,11 @@ export const DebugOnlySettingsTabRouteIds = [] as const satisfies readonly Setti
  * `--page mods`（见 `VelarHookCommandGateway`），直接落到新页面。
  */
 export const SettingsTabRouteRedirects = {
-  plugins: 'extensions',
   connectors: 'extensions',
   skills: 'extensions',
   // 技能与自定义 Agent 并入 mod 规范后，两个独立面板一并退役（§13 判决）：它们是 mod 的
   // 两根既有贡献轴，不再是独立扩展类别。`agents` 与 `skills` 同理落「扩展」聚合页——
-  // 路由 id 照旧不能删，深链（tour / 桌宠产品手册 / hook 的 `navigate --tab agents`）存着它。
+  // 路由 id 照旧不能删，深链（tour / 历史控制面 / hook 的 `navigate --tab agents`）存着它。
   agents: 'extensions',
   mods: 'extensions',
 } as const satisfies Partial<Record<SettingsTabRouteId, SettingsTabRouteId>>

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { WorkspaceSpaceKind } from '../../../../../apps/desktop/src/shared/capabilities/DesktopCapabilityScopes'
-import { getWorkspaceSpaceDescriptor } from '../../../../../apps/desktop/src/renderer/src/components/business/workspace/workspaceSpaceDescriptors'
+import { WorkspaceSpaceKind } from '../../../../../src/shared/capabilities/DesktopCapabilityScopes'
+import { getWorkspaceSpaceDescriptor } from '../../../../../src/renderer/src/components/business/workspace/workspaceSpaceDescriptors'
 import {
   resolveChatSpaceSwitcherItems,
   resolveChatSpaceSwitcherMenuActions,
-} from '../../../../../apps/desktop/src/renderer/src/features/chat/surfaces/chatSpaceSwitcherModel'
+} from '../../../../../src/renderer/src/features/chat/surfaces/chatSpaceSwitcherModel'
 
 const BaseWorkspace = {
   activeBrowserSiteContext: null,

@@ -2,13 +2,13 @@ import type { ChatProviderId, ProviderScriptManifest } from '@velaros-ai/model'
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { DefaultChatConfig } from '../../../../../apps/desktop/src/shared/constants/config'
+import { DefaultChatConfig } from '../../../../../src/shared/constants/config'
 
 import {
   ConfigNormalizer,
   type ConfigStoreShape,
-} from '../../../../../apps/desktop/src/main/config/Normalizer'
-import { ConfigService } from '../../../../../apps/desktop/src/main/config/Service'
+} from '../../../../../src/main/config/Normalizer'
+import { ConfigService } from '../../../../../src/main/config/Service'
 import { createTestModelProviderCollection } from '../model/modelProviderFixture'
 
 class MemoryConfigStore {

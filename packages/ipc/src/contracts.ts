@@ -211,12 +211,6 @@ import type {
   ModSettingsPatchRequest,
   ModSettingsValuesByMod,
   OnboardingGuideCommandEvent,
-  RealtimeAudioClientSecret,
-  RealtimeAudioClientSecretRequest,
-  RealtimeAudioSettingsSnapshot,
-  RealtimeAudioSettingsUpdateRequest,
-  RealtimeAudioWebRtcCallRequest,
-  RealtimeAudioWebRtcCallResponse,
   ScheduledTask,
   ScheduledTaskCreateInput,
   ScheduledTaskRun,
@@ -257,19 +251,6 @@ import type {
   VelarHookGuideBubbleResult,
   VelarHookSnapshot,
 } from './desktopContracts'
-import type {
-  GameRuntimePagePresentationRequest,
-  GameRuntimeSessionRequest,
-  GameRuntimeState,
-  GameRuntimeStateChangedEvent,
-  GameStageDebugSnapshot,
-  GameStageOverlayRequest,
-  GameStageProjectRequest,
-  GameStageRunRequest,
-  GameStageScreenshotResult,
-  GameStageSnapshot,
-  GameStageStopRequest,
-} from './desktopGameContracts'
 import type { DesktopProjectRescanResult } from './desktopProjectDiscoveryContracts'
 import type {
   ExternalAgentBridgeDeviceRequest,
@@ -301,6 +282,7 @@ import type {
   WorkspaceProjectSearchEntriesRequest,
   WorkspaceProjectSearchEntriesResult,
 } from './projectWorkspace'
+import type { WebSearchCredentialStatus, WebSearchSetApiKeyRequest } from './webSearchContracts'
 
 export interface IpcRequestContract<Req, Res> {
   request: Req
@@ -344,97 +326,6 @@ export interface AppOpenSettingsWindowRequest {
   focus?: string
   request?: number
 }
-
-/** 打开桌面宠物窗口；可附带一条立即显示的问候气泡。 */
-export interface AppOpenPetWindowRequest {
-  locale?: string
-  greeting?: string
-  /** Mod 首次启用时展示自身介绍；具体文案由宠物窗按当前语言生成。 */
-  modIntroduction?: boolean
-  /** 展示问候前先唤醒正在睡觉的宠物。 */
-  wakeBeforeGreeting?: boolean
-  /** 问候气泡自动收起时间；普通管家回复仍使用自己的默认时长。 */
-  greetingAutoDismissMs?: number
-  /** 使用 Chromium 本地 TTS 播放问候；不会建立云端语音会话或打开麦克风。 */
-  speakGreeting?: boolean
-  /** 宠物窗就绪后直接进入哈基米实时语音新手引导。 */
-  startRealtimeOnboarding?: boolean
-}
-
-/** 宠物窗请求主进程弹出原生右键菜单；文案由当前 renderer locale 统一提供。 */
-export interface PetOpenContextMenuRequest {
-  dismissLabel: string
-}
-
-/** 宠物窗收放后的左上角位移；renderer 用它校准同一屏幕光标的新 client 坐标。 */
-export interface PetWindowResizeResult {
-  deltaX: number
-  deltaY: number
-}
-
-/** 用户按住宠物本体拖动时发送的原生窗口左上角坐标。 */
-export interface PetWindowMoveRequest {
-  x: number
-  y: number
-}
-
-/** 桌宠管家聊天：发送即受理（临时对话窗口，纯内存），回复经 Pet_ChatReply 事件推回宠物窗。 */
-export interface PetChatSendRequest {
-  message: string
-}
-
-export interface PetChatSendResult {
-  accepted: boolean
-  /** 未受理原因：busy=管家正在想上一件事；unavailable=运行时未接线。 */
-  reason?: 'busy' | 'unavailable'
-}
-
-export type PetVoiceGuideFeature =
-  | 'memory'
-  | 'skills'
-  | 'tasks'
-  | 'plugins'
-  | 'models'
-  | 'office'
-  | 'widget'
-  | 'html-artifact'
-  | 'velaros-control'
-
-export interface PetVoiceGuideFeatureRequest {
-  feature: PetVoiceGuideFeature
-}
-
-export type PetOnboardingTourAction =
-  'open' | 'next' | 'previous' | 'skip-step' | 'exit' | 'choose' | 'activate'
-
-export interface PetOnboardingTourCommandRequest {
-  action: PetOnboardingTourAction
-  /** choose 时传用户说出的可见选项文字；其他动作忽略。 */
-  option?: string
-}
-
-/** 主界面提供给哈基米的当前引导快照；只包含引导层文案，不采集页面业务内容。 */
-export interface PetOnboardingTourContext {
-  stepId: string
-  stepNumber: number
-  totalSteps: number
-  title: string
-  body: string
-  visibleText: string
-  visibleOptions: readonly string[]
-  /** visibleOptions 中当前已经处于选中状态的选项。 */
-  selectedOptions: readonly string[]
-  availableActions: readonly PetOnboardingTourAction[]
-  anchorLabel?: string
-}
-
-/** 主进程 → 宠物窗的管家回复推送；error 走错误码由渲染层 i18n 成状态提示。 */
-export type PetChatReplyEvent =
-  | { kind: 'wake' }
-  | { kind: 'start-realtime-onboarding' }
-  | { kind: 'debug-realtime-input'; text: string; repeat: boolean }
-  | { kind: 'reply'; text: string; autoDismissMs?: number; speak?: boolean }
-  | { kind: 'error'; code: 'model-missing' | 'failed' }
 
 export type DesktopUpdatePhase =
   'idle' | 'checking' | 'available' | 'downloading' | 'downloaded' | 'error'
@@ -534,38 +425,6 @@ export type IpcRequestContracts = {
   >
   [IpcChannel.Account_OpenWebsitePage]: IpcRequestContract<CloudWebsitePageTarget, Result<void>>
   [IpcChannel.Account_OpenAccountPage]: IpcRequestContract<CloudAccountPageTarget, Result<void>>
-
-  [IpcChannel.Game_GetRuntimeState]: IpcRequestContract<
-    GameRuntimeSessionRequest,
-    Result<GameRuntimeState>
-  >
-  [IpcChannel.Game_AttachRuntimePage]: IpcRequestContract<
-    GameRuntimePagePresentationRequest,
-    Result<GameRuntimeState>
-  >
-  [IpcChannel.Game_DetachRuntimePage]: IpcRequestContract<
-    GameRuntimeSessionRequest,
-    Result<GameRuntimeState>
-  >
-  [IpcChannel.Game_ReloadRuntimePage]: IpcRequestContract<
-    GameStageProjectRequest,
-    Result<GameStageSnapshot>
-  >
-  [IpcChannel.Game_GetStageSnapshot]: IpcRequestContract<
-    GameStageProjectRequest,
-    Result<GameStageSnapshot>
-  >
-  [IpcChannel.Game_RunRuntime]: IpcRequestContract<GameStageRunRequest, Result<GameStageSnapshot>>
-  [IpcChannel.Game_StopRuntime]: IpcRequestContract<GameStageStopRequest, Result<GameStageSnapshot>>
-  [IpcChannel.Game_CaptureScreenshot]: IpcRequestContract<
-    GameStageProjectRequest,
-    Result<GameStageScreenshotResult>
-  >
-  [IpcChannel.Game_ReadDebugSnapshot]: IpcRequestContract<
-    GameRuntimeSessionRequest,
-    Result<GameStageDebugSnapshot>
-  >
-  [IpcChannel.Game_SetOverlayVisible]: IpcRequestContract<GameStageOverlayRequest, Result<void>>
 
   [IpcChannel.Chat_Send]: IpcRequestContract<DesktopChatSendRequest, void>
   [IpcChannel.Chat_HookBridgeReady]: IpcRequestContract<void, void>
@@ -743,32 +602,6 @@ export type IpcRequestContracts = {
     Result<VelarHookCommandResult>
   >
   [IpcChannel.Onboarding_GuideResult]: IpcRequestContract<VelarHookGuideBubbleResult, Result<void>>
-  [IpcChannel.App_OpenPetWindow]: IpcRequestContract<AppOpenPetWindowRequest | undefined, void>
-  [IpcChannel.Pet_SetAuthenticationReady]: IpcRequestContract<boolean, void>
-  [IpcChannel.Pet_Dismiss]: IpcRequestContract<undefined, void>
-  [IpcChannel.Pet_OpenContextMenu]: IpcRequestContract<PetOpenContextMenuRequest, void>
-  [IpcChannel.Pet_GetState]: IpcRequestContract<undefined, { enabled: boolean }>
-  [IpcChannel.Pet_SetExpanded]: IpcRequestContract<boolean, PetWindowResizeResult>
-  [IpcChannel.Pet_Move]: IpcRequestContract<PetWindowMoveRequest, void>
-  [IpcChannel.Pet_SetMousePassthrough]: IpcRequestContract<boolean, void>
-  [IpcChannel.Pet_Chat]: IpcRequestContract<PetChatSendRequest, PetChatSendResult>
-  [IpcChannel.Pet_ShowVoiceGuideFeature]: IpcRequestContract<
-    PetVoiceGuideFeatureRequest,
-    { dispatched: boolean }
-  >
-  [IpcChannel.Pet_ControlOnboardingTour]: IpcRequestContract<
-    PetOnboardingTourCommandRequest,
-    { dispatched: boolean }
-  >
-  [IpcChannel.Pet_GetOnboardingTourContext]: IpcRequestContract<
-    undefined,
-    Nullable<PetOnboardingTourContext>
-  >
-  [IpcChannel.Onboarding_SetVoiceTourContext]: IpcRequestContract<
-    Nullable<PetOnboardingTourContext>,
-    { updated: boolean }
-  >
-
   [IpcChannel.Config_Get]: IpcRequestContract<ConfigKeyValue, Result<AppConfigMap[ConfigKeyValue]>>
   [IpcChannel.Config_Set]: IpcRequestContract<
     [key: ConfigKeyValue, value: AppConfigMap[ConfigKeyValue]],
@@ -779,23 +612,11 @@ export type IpcRequestContracts = {
     ModSettingsPatchRequest,
     Result<ModSettingsValuesByMod>
   >
-  [IpcChannel.RealtimeAudio_GetSettings]: IpcRequestContract<
-    undefined,
-    Result<RealtimeAudioSettingsSnapshot>
+  [IpcChannel.WebSearch_GetCredentialStatus]: IpcRequestContract<
+    void,
+    Result<WebSearchCredentialStatus>
   >
-  [IpcChannel.RealtimeAudio_UpdateSettings]: IpcRequestContract<
-    RealtimeAudioSettingsUpdateRequest,
-    Result<RealtimeAudioSettingsSnapshot>
-  >
-  [IpcChannel.RealtimeAudio_CreateClientSecret]: IpcRequestContract<
-    RealtimeAudioClientSecretRequest | undefined,
-    Result<RealtimeAudioClientSecret>
-  >
-  [IpcChannel.RealtimeAudio_CreateWebRtcCall]: IpcRequestContract<
-    RealtimeAudioWebRtcCallRequest,
-    Result<RealtimeAudioWebRtcCallResponse>
-  >
-
+  [IpcChannel.WebSearch_SetApiKey]: IpcRequestContract<WebSearchSetApiKeyRequest, Result<void>>
   [IpcChannel.Skill_List]: IpcRequestContract<
     LooseOptional<SkillListRequest>,
     Result<DesktopSkillSummary[]>
@@ -1241,9 +1062,6 @@ export type IpcEventContracts = {
   [IpcChannel.Chat_HookArmHandoff]: IpcEventContract<ChatHookArmHandoffEvent>
   [IpcChannel.Chat_HookResolveHandoff]: IpcEventContract<ChatHookResolveHandoffEvent>
   [IpcChannel.Onboarding_GuideCommand]: IpcEventContract<OnboardingGuideCommandEvent>
-  [IpcChannel.Onboarding_VoiceGuideFeature]: IpcEventContract<PetVoiceGuideFeatureRequest>
-  [IpcChannel.Onboarding_VoiceTourCommand]: IpcEventContract<PetOnboardingTourCommandRequest>
-  [IpcChannel.Pet_ChatReply]: IpcEventContract<PetChatReplyEvent>
   [IpcChannel.Chat_BrowserPreviewEvent]: IpcEventContract<BrowserPagePreviewStreamEvent>
   [IpcChannel.Chat_TurnContextChanged]: IpcEventContract<ChatTurnContextChangedEvent>
   [IpcChannel.Chat_ActiveDirectivesChanged]: IpcEventContract<ChatActiveDirectivesChangedEvent>
@@ -1263,7 +1081,6 @@ export type IpcEventContracts = {
   [IpcChannel.Skill_MarketChanged]: IpcEventContract<DesktopModMarketCatalog>
   [IpcChannel.CustomAgent_Changed]: IpcEventContract<DesktopCustomAgentDescriptor[]>
   [IpcChannel.CustomAgent_MarketChanged]: IpcEventContract<DesktopModMarketCatalog>
-  [IpcChannel.Game_RuntimeStateChanged]: IpcEventContract<GameRuntimeStateChangedEvent>
 }
 
 export type IpcRequestChannel = keyof IpcRequestContracts & string

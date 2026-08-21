@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import type { ToolConfirmationDecisionOptions } from '@velaros-ai/agent/protocol'
 import type { ScheduledTask } from '@velaros/ipc'
 
-import { scheduledTaskManagementTools } from '../../../../../apps/desktop/src/main/tools/collections/builtin/ScheduledTask.tool'
+import { scheduledTaskManagementTools } from '@mods/scheduled-tasks/main/tools/ScheduledTask.tool'
 
 function scheduledTask(): ScheduledTask {
   return {

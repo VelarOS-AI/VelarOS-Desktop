@@ -17,8 +17,8 @@ import {
 
 import { ToggleableAuxiliaryModelTaskIds } from '../../../../../packages/ipc/src/desktopConfigContracts'
 
-import { ConfigNormalizer } from '../../../../../apps/desktop/src/main/config/Normalizer'
-import { DefaultSystemConfig } from '../../../../../apps/desktop/src/shared/constants/config'
+import { ConfigNormalizer } from '../../../../../src/main/config/Normalizer'
+import { DefaultSystemConfig } from '../../../../../src/shared/constants/config'
 import { createTestModelProviderCollection } from '../model/modelProviderFixture'
 
 function normalize(input: Parameters<ConfigNormalizer['normalizeStore']>[0]) {

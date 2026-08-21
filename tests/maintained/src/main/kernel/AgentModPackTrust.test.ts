@@ -19,7 +19,7 @@ import { isModShellNativeTierTrusted } from '@velaros/ipc'
 import {
   createDesktopAgentModPackReader,
   DesktopAgentModPackStore,
-} from '../../../../../apps/desktop/src/main/storage/kernel/AgentModPackStore'
+} from '../../../../../src/main/storage/kernel/AgentModPackStore'
 
 const ManifestFileName = 'velaros.mod.json'
 
@@ -97,10 +97,10 @@ void test('自封 bundled-official 的磁盘 pack 被降级成 local-dev，拿�
 
 void test('随包官方 pack 仍是 bundled-official（宿主自己知道它随包出厂）（S6）', async () => {
   const bundled = {
-    id: 'velaros.game',
-    specifier: 'bundled:velaros.game',
+    id: 'velaros.example',
+    specifier: 'bundled:velaros.example',
     defaultEnabled: false,
-    manifest: { version: '0.1.0', displayName: 'Game' },
+    manifest: { version: '0.1.0', displayName: 'Example' },
     bindings: {},
   } as never
 
@@ -111,7 +111,7 @@ void test('随包官方 pack 仍是 bundled-official（宿主自己知道它随�
     const store = new DesktopAgentModPackStore(packsRoot, join(packsRoot, 'registry.json'), [
       bundled,
     ])
-    const listed = (await store.list()).find((pack) => pack.id === 'velaros.game')
+    const listed = (await store.list()).find((pack) => pack.id === 'velaros.example')
     assert.equal(listed?.trust, 'bundled-official')
   } finally {
     await rm(root, { recursive: true, force: true })

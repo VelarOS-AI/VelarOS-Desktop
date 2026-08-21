@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { resolveSidebarFolderAddMenuPosition } from '../../../../../../../apps/desktop/src/renderer/src/components/shell/sidebar/sidebarFolderAddMenuPosition.pure'
+import { resolveSidebarFolderAddMenuPosition } from '../../../../../../../src/renderer/src/components/shell/sidebar/sidebarFolderAddMenuPosition.pure'
 
 void describe('resolveSidebarFolderAddMenuPosition', () => {
   void test('centers the workspace menu below the folder plus button', () => {

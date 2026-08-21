@@ -3,6 +3,8 @@
     "composite": true,
     "module": "ESNext",
     "moduleResolution": "bundler",
+    // 与 node 项目一致：本地 Platform 链接必须复用 Desktop 的 React/SDK 类型实例。
+    "preserveSymlinks": true,
     "target": "ESNext",
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
@@ -16,18 +18,19 @@
     "paths": {
       "react": ["./node_modules/@types/react"],
       "react/*": ["./node_modules/@types/react/*"],
-      "@business": ["./apps/desktop/src/renderer/src/components/business/index.ts"],
-      "@business/*": ["./apps/desktop/src/renderer/src/components/business/*"],
-      "@business-styles/*": ["./apps/desktop/src/renderer/src/styles/components/business/*"],
-      "@components/*": ["./apps/desktop/src/renderer/src/components/*"],
-      "@utils": ["./apps/desktop/src/renderer/src/utils/index.ts"],
-      "@utils/*": ["./apps/desktop/src/renderer/src/utils/*"],
-      "@hooks/*": ["./apps/desktop/src/renderer/src/hooks/*"],
-      "@features/*": ["./apps/desktop/src/renderer/src/features/*"],
-      "@pages/*": ["./apps/desktop/src/renderer/src/pages/*"],
-      "@styles/*": ["./apps/desktop/src/renderer/src/styles/*"],
-      "@/*": ["./apps/desktop/src/renderer/src/*"],
-      "@shared/*": ["./apps/desktop/src/shared/*"],
+      "@business": ["./src/renderer/src/components/business/index.ts"],
+      "@business/*": ["./src/renderer/src/components/business/*"],
+      "@business-styles/*": ["./src/renderer/src/styles/components/business/*"],
+      "@components/*": ["./src/renderer/src/components/*"],
+      "@utils": ["./src/renderer/src/utils/index.ts"],
+      "@utils/*": ["./src/renderer/src/utils/*"],
+      "@hooks/*": ["./src/renderer/src/hooks/*"],
+      "@features/*": ["./src/renderer/src/features/*"],
+      "@pages/*": ["./src/renderer/src/pages/*"],
+      "@styles/*": ["./src/renderer/src/styles/*"],
+      "@/*": ["./src/renderer/src/*"],
+      "@mods/*": ["./src/mods/*"],
+      "@shared/*": ["./src/shared/*"],
       // @velaros-ai/* 由 VelarOS-Platform 单版本火车统一发版，默认从 GitHub Packages 按火车版本
       // 安装，走 node_modules dist+types 解析；源码联调需显式运行 `bun run link:local` 链到
       // ../VelarOS-Platform/packages/**。@velaros-ai/core 全量钉到本仓 node_modules 单实例：
@@ -42,12 +45,19 @@
     }
   },
   "include": [
-    "types/velaros-globals.d.ts",
-    "apps/desktop/src/renderer/src/**/*.ts",
-    "apps/desktop/src/renderer/src/**/*.tsx",
+    "src/types/velaros-globals.d.ts",
+    "src/renderer/src/**/*.ts",
+    "src/renderer/src/**/*.tsx",
+    "src/mods/**/renderer/**/*.ts",
+    "src/mods/**/renderer/**/*.tsx",
+    "src/mods/rendererCatalog.tsx",
+    "src/mods/identityCatalog.ts",
+    "src/mods/**/identity.ts",
+    "src/mods/web-search/contracts.ts",
     "packages/ipc/src/**/*.ts",
-    "apps/desktop/src/preload/index.d.ts",
-    "apps/desktop/src/shared/**/*.ts",
-    "apps/desktop/src/shared/**/*.d.ts"
+    "src/preload/index.d.ts",
+    "src/shared/**/*.ts",
+    "src/shared/**/*.d.ts",
+    "resources/mods/release-mods.json"
   ]
 }

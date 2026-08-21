@@ -1,0 +1,180 @@
+import { useCallback, useMemo } from 'react'
+import { isFalse, Log, optionalWhen } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { Result } from '@velaros-ai/core/result'
+import type { ProjectRootEntry } from '@velaros-ai/project/contracts'
+import { type ConversationActionItem, extractChatActionItems } from '@velaros-ai/ui/conversation'
+import type { ChatMessage } from '@velaros-ai/ui/conversation/contracts'
+
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import {
+  formatWorkspacePathForDisplay,
+  resolveWorkspacePath,
+} from '@utils/workspace/workspacePath.utils'
+import { rendererIpc } from '@/ipc'
+
+const log = Log.tag('chat-message-action-view-model')
+
+interface ChatMessageActionRowViewModel {
+  item: ConversationActionItem
+  displayTitle: string
+  onClick?: (item: ConversationActionItem) => void
+  onReveal?: (item: ConversationActionItem) => void
+}
+
+interface UseChatMessageActionViewModelOptions {
+  activeProjectRoot: Nullable<string>
+  message: ChatMessage
+  onOpenProjectPath?: (path: string) => unknown
+  sessionId: string
+  projectRoots: ProjectRootEntry[]
+}
+
+interface UseChatMessageActionViewModelReturn {
+  actionItems: ConversationActionItem[]
+  actionRows: ChatMessageActionRowViewModel[]
+  formatPathForDisplay: (path: string) => string
+  hasActionItems: boolean
+  openPathInLight: (path: string) => Promise<void>
+}
+
+export function useChatMessageActionViewModel({
+  activeProjectRoot,
+  message,
+  onOpenProjectPath,
+  sessionId,
+  projectRoots,
+}: UseChatMessageActionViewModelOptions): UseChatMessageActionViewModelReturn {
+  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const actionItems = useMemo(() => extractChatActionItems(message), [message])
+  const actionPathCandidates = useMemo(() => {
+    const candidates = new Set<string>()
+    const addCandidate = (path: LooseOptional<string>): void => {
+      if (!path?.trim()) return
+
+      candidates.add(resolveWorkspacePath(path, activeProjectRoot))
+    }
+
+    addCandidate(activeProjectRoot)
+
+    for (const item of actionItems) {
+      addCandidate(item.openPath)
+      addCandidate(item.detail)
+    }
+
+    return [...candidates]
+  }, [actionItems, activeProjectRoot])
+  const resolveMessagePath = useCallback(
+    (path: string) => resolveWorkspacePath(path, activeProjectRoot, actionPathCandidates),
+    [actionPathCandidates, activeProjectRoot]
+  )
+  const formatPathForDisplay = useCallback(
+    (path: string) => formatWorkspacePathForDisplay(resolveMessagePath(path), projectRoots),
+    [resolveMessagePath, projectRoots]
+  )
+  const notifyOpenError = useCallback(
+    (error: unknown): void => {
+      messageLatest.current.open({
+        title: tLatest.current('chat.fileChangeOpenErrorTitle'),
+        description: AppError.from(error).message,
+        tone: 'error',
+      })
+    },
+    [messageLatest, tLatest]
+  )
+  const openWorkspaceStageOrMessagePath = useCallback(
+    async (path: string): Promise<void> => {
+      const resolvedPath = resolveMessagePath(path)
+      if (onOpenProjectPath) {
+        const workspacePathHandled = await onOpenProjectPath(resolvedPath)
+        if (!isFalse(workspacePathHandled)) return
+      }
+
+      try {
+        Result.unwrap(await rendererIpc.system.openPath(sessionId, resolvedPath))
+      } catch (error) {
+        log.debug('打开消息文件动作失败', { error, path: resolvedPath })
+        notifyOpenError(error)
+      }
+    },
+    [notifyOpenError, onOpenProjectPath, resolveMessagePath, sessionId]
+  )
+  // Light 独立文件窗随内嵌 workbench 摘除退场（Light 归 workbench 独立产品）：
+  // 契约名保留给 conversation-ui 投影,行为改为「工作区舞台优先,否则按默认打开路径」。
+  const openPathInLight = useCallback(
+    async (path: string): Promise<void> => {
+      const resolvedPath = resolveMessagePath(path)
+      if (onOpenProjectPath) {
+        const workspacePathHandled = await onOpenProjectPath(resolvedPath)
+        if (!isFalse(workspacePathHandled)) return
+      }
+
+      try {
+        Result.unwrap(await rendererIpc.system.openPath(sessionId, resolvedPath))
+      } catch (error) {
+        log.debug('打开消息文件失败', { error, path: resolvedPath })
+        notifyOpenError(error)
+      }
+    },
+    [notifyOpenError, onOpenProjectPath, resolveMessagePath, sessionId]
+  )
+  const revealMessagePath = useCallback(
+    async (path: string): Promise<void> => {
+      const resolvedPath = resolveMessagePath(path)
+      if (onOpenProjectPath) {
+        const workspacePathHandled = await onOpenProjectPath(resolvedPath)
+        if (!isFalse(workspacePathHandled)) return
+      }
+
+      try {
+        Result.unwrap(await rendererIpc.system.revealPath(sessionId, resolvedPath))
+      } catch (error) {
+        log.debug('定位消息文件失败', { error, path: resolvedPath })
+        notifyOpenError(error)
+      }
+    },
+    [notifyOpenError, onOpenProjectPath, resolveMessagePath, sessionId]
+  )
+  const handleOpenAction = useCallback(
+    (item: ConversationActionItem): void => {
+      if (item.openPath) {
+        void openWorkspaceStageOrMessagePath(item.openPath)
+      }
+    },
+    [openWorkspaceStageOrMessagePath]
+  )
+  const handleRevealAction = useCallback(
+    (item: ConversationActionItem): void => {
+      if (item.openPath) {
+        void revealMessagePath(item.openPath)
+      }
+    },
+    [revealMessagePath]
+  )
+  const actionRows = useMemo(() => {
+    const rows: ChatMessageActionRowViewModel[] = []
+
+    for (const item of actionItems) {
+      rows.push({
+        item,
+        displayTitle: item.openPath
+          ? formatPathForDisplay(item.openPath)
+          : item.detail
+            ? formatPathForDisplay(item.detail)
+            : item.title,
+        onClick: optionalWhen(item.openPath, handleOpenAction),
+        onReveal: optionalWhen(item.openPath, handleRevealAction),
+      })
+    }
+
+    return rows
+  }, [actionItems, formatPathForDisplay, handleOpenAction, handleRevealAction])
+
+  return {
+    actionItems,
+    actionRows,
+    formatPathForDisplay,
+    hasActionItems: actionItems.length > 0,
+    openPathInLight,
+  }
+}

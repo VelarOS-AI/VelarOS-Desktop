@@ -29,12 +29,6 @@ export interface CloudAccountSnapshot {
   runtime?: CloudAccountRuntimeStatus
 }
 
-export interface CloudLocalPluginUnlock {
-  algorithm: 'aes-256-gcm'
-  keyId: string
-  keyBase64: string
-}
-
 export interface CloudAccountRuntimeStatus {
   connection: 'online' | 'offline-grace'
   endpoint?: string

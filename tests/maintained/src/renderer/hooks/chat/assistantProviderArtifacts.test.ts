@@ -2,14 +2,14 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { createSession } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionFactories'
+import { createSession } from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 import { hasVisibleAssistantProviderArtifacts } from '@velaros-ai/ui/conversation'
 import {
   applyWorkspacePayloadSnapshotToSession,
   buildSessionWorkspacePayloadSnapshot,
   sessionNeedsWorkspacePayloadHydration,
-} from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionWorkspacePayloads'
-import { applyNoticeToSession } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/state/stream/chatStreamToolState'
+} from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionWorkspacePayloads'
+import { applyNoticeToSession } from '../../../../../../src/renderer/src/hooks/chat/state/stream/chatStreamToolState'
 
 void describe('assistant provider artifacts', () => {
   void test('mirrors generated images into the payload sidecar and hydrates externalized records', () => {

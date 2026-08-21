@@ -26,10 +26,13 @@ bun run scripts:run package:linux
 ## 正式版 Mod 发布清单
 
 官方可选 Mod 是否随 Desktop 正式版交付，由版本库内的
-[`apps/desktop/release-mods.json`](../apps/desktop/release-mods.json) 唯一决定。当前正式版发布
-`velaros.browser`，排除 `velaros.game` 与 `velaros.pet`；DEV 运行仍装入全部可选 Mod，供继续开发。
+[`resources/mods/release-mods.json`](../resources/mods/release-mods.json) 唯一决定。System、Project、
+Development、Memory、Web Search、Office、Computer Use、Agent Engines 与 Web Agent Bridge 是
+隐藏的必要内置 Mod，不受这份可选清单裁剪。Browser 是隐藏、
+受信的内置实验 Mod：普通用户看不到它，但发行构建可通过该清单决定是否随包交付；当前清单启用。
 
-- 清单只控制官方可选 Mod；System、Project、Development 与 Web Agent Bridge 等必需件不可裁剪。
+- 清单只控制官方可选 Mod；必需件不可裁剪。Computer Use Mod 交付工具/权限组合，
+  但平台 runtime 仍是设置「插件」页独立下载的 `computeruse` 资源插件，两者不重复打包。
 - 每个可配置 Mod 都必须显式写 `true` 或 `false`。新增身份但漏配、写入未知身份或非 boolean 值时，
   `check:release-mods` 与 `release:1.0` 会直接失败。
 - `false` 表示打包应用不注册、不展示且不可启用该官方 Mod；同 id 的磁盘 pack 也不能绕过发布清单。
@@ -53,7 +56,7 @@ macOS 已接入 Developer ID 签名与 Apple notarization；Windows 暂无代码
 
 ### macOS
 
-- 使用 `Developer ID Application: zhenglian zhang (BQLV66VD9C)` 签名，开启 hardened runtime，并通过 `build/entitlements.mac*.plist` 给 Electron/V8 及 helper 配置必需权限。
+- 使用 `Developer ID Application: zhenglian zhang (BQLV66VD9C)` 签名，开启 hardened runtime，并通过 `resources/packaging/entitlements.mac*.plist` 给 Electron/V8 及 helper 配置必需权限。
 - `mac.forceCodeSigning: true` 会在证书缺失或失效时直接终止构建，防止静默发布未签名产物。
 - `mac.notarize: true` 已开启。公证凭据只从环境变量或 macOS 钥匙串读取，不提交到仓库。
 - Touch ID / Passkey 的 WebAuthn 平台认证器使用 `BQLV66VD9C.com.velaros.desktop.webauthn` 钥匙串组。Developer ID 直分发包必须嵌入 Apple Developer 后台为显式 App ID `com.velaros.desktop` 生成的 Developer ID provisioning profile，否则 macOS `taskgated` 会在主进程执行前拒绝启动。
@@ -62,7 +65,7 @@ macOS 已接入 Developer ID 签名与 Apple notarization；Windows 暂无代码
 
 ```bash
 # Apple Developer 下载的二进制 profile
-build/VelarOS_Developer_ID.provisionprofile
+resources/packaging/VelarOS_Developer_ID.provisionprofile
 
 # 本地发布环境变量；至少记录 Team ID、Bundle ID、WebAuthn group、profile 路径和 notary profile
 .env.release.local
@@ -71,7 +74,7 @@ build/VelarOS_Developer_ID.provisionprofile
 生成或更新 profile 后先解码确认它授权了正确的 application identifier 和 keychain group：
 
 ```bash
-security cms -D -i build/VelarOS_Developer_ID.provisionprofile | plutil -p -
+security cms -D -i resources/packaging/VelarOS_Developer_ID.provisionprofile | plutil -p -
 ```
 
 发布门禁会在构建前验证本地 profile 的 App ID、钥匙串授权和 `ExpirationDate`，剩余有效期不足 30 天也会拒绝打包；签名后会再次验证 App 内的 `Contents/embedded.provisionprofile`，最后真实启动 Electron 主进程。不得通过移除 WebAuthn entitlement 绕过门禁。
@@ -128,9 +131,9 @@ bun run release --channel canary --replace-existing
 
 图标从**单一 SVG 真源自动生成**，不手放静态文件：
 
-- 源：`apps/desktop/src/renderer/public/velaros-icon.svg`（与 `brandIcon.ts` 的 `VelarSailIconSvg` 同一帆标，也是运行时窗口/favicon 图标）。
-- `bun run scripts:run build:icon`（脚本 `scripts/build/generateAppIcon.mjs`）用 `@napi-rs/canvas` 把它渲染成 `build/icon.png`（1024²，已 gitignore）。
-- electron-builder 以 `build/icon.png` 为源，**自动生成 mac 的 `.icns` 与 win 的 `.ico`**。
+- 源：`src/renderer/public/velaros-icon.svg`（与 `brandIcon.ts` 的 `VelarSailIconSvg` 同一帆标，也是运行时窗口/favicon 图标）。
+- `bun run scripts:run build:icon`（脚本 `scripts/build/generateAppIcon.mjs`）用 `@napi-rs/canvas` 把它渲染成 `resources/packaging/icon.png`（1024²，已 gitignore）。
+- electron-builder 以 `resources/packaging/icon.png` 为源，**自动生成 mac 的 `.icns` 与 win 的 `.ico`**。
 - `package:mac/win/linux` 已在打包前自动调用 `build:icon`，无需手动。
 
 改图标只改那个 SVG 即可，打包会自动带上。
@@ -141,10 +144,10 @@ bun run release --channel canary --replace-existing
 
 > `@lancedb/lancedb` 和 `gpt-tokenizer` 是被 bundle 的 workspace 包的**传递依赖**，electron-builder 的依赖图扫不到，所以已在根 `package.json` 显式提为直接依赖——否则打包会漏掉、运行时 `Cannot find module`。以后再引入这类「只被 workspace 包用到的 external 原生/运行时依赖」，记得同样提为直接依赖。
 
-## 随包内置技能（`skills-market/` 进 ASAR）
+## 随包内置技能（`resources/skills/` 进 ASAR）
 
-`skills-market/**` 由 `electron-builder.yml` 的 `files:` 收进 **app.asar**，相对路径与仓库里完全一致。
-运行时按 `app.getAppPath() + 'skills-market'` 解析（`apps/desktop/src/main/agent/skills/BundledSkillProvider.ts`）
+`resources/skills/**` 由 `electron-builder.yml` 的 `files:` 收进 **app.asar**，相对路径与仓库里完全一致。
+运行时按 `app.getAppPath() + 'resources/skills'` 解析（`src/main/agent/skills/BundledSkillProvider.ts`）
 ——开发下 `getAppPath()` 是仓库根、打包后是 `…/Resources/app.asar`，**两种形态共用同一个表达式，没有分支**。
 
 为什么进 ASAR 而不是 `extraResources`（与 CloakBrowser 相反的选择）：
@@ -227,7 +230,7 @@ VelarOS.app: invalid destination for symbolic link in bundle               # 签
 > 不能拿它当 `VELAROS_CLOAKBROWSER_RESOURCE_SOURCE` 的源。本次内置改为直接现装
 > （`node scripts/build/packageCloakBrowserResources.mjs`，无 env）。
 
-entitlements 用 **inherit 档**（`build/entitlements.mac.inherit.plist`：`allow-jit` /
+entitlements 用 **inherit 档**（`resources/packaging/entitlements.mac.inherit.plist`：`allow-jit` /
 `allow-unsigned-executable-memory` / `disable-library-validation` 三位已齐）——**不能**用主档，
 那里的 `keychain-access-groups` 要 provisioning profile 授权，嵌套 bundle 没有。
 
@@ -273,8 +276,6 @@ VELAROS_WEB_AGENT_BRIDGE_ARTIFACT=/absolute/path/to/VelarOS-Extension-X.Y.Z.zip 
 
 插件使用完全独立的发布通道。正式发布按每个 `plugin id + version` 查询私有 GitHub Release：单个插件版本已有完成 manifest 时只跳过该插件；其余变化插件继续构建；全部插件都一致时整条 Plugins 工作流不触发。缺失版本先在本机生成并 staged 上传 `darwin-arm64`，再由独立的 Windows/Linux plugin job 构建另外两个平台。Cloud 保存 tag + asset ID，使用只读 GitHub 凭据取得下载响应；Desktop 固定通过 `/v1/plugins/*` 下载，不保存或推断上游地址。
 
-`airjelly-injector` 仍是官方密文插件，但只由 AirJelly 在本机自行安装。它使用 `scripts/build/localPluginCatalog.mjs` 的本地构建元数据，不属于远端 catalog，也不得传给 `plugins:archive`。构建前配置 `VELAROS_AIRJELLY_INJECTOR_KEY_ID` 和 32 字节标准 Base64 的 `VELAROS_AIRJELLY_INJECTOR_KEY_BASE64`；Cloud 只向官方/管理员账号返回本地密文产物的会话内解锁密钥，不显示清单、不提供下载。
-
-**端到端验证**：四个远端插件验证清单、下载、校验与即时激活；AirJelly 验证服务器清单/下载均不存在、本地安装后官方账号可在内存解锁；网页桥验证打包资源存在、无需登录或设置开关即可配对。
+**端到端验证**：四个远端插件验证清单、下载、校验与即时激活；网页桥验证打包资源存在、无需登录或设置开关即可配对。
 
 > 本地执行 `plugins:archive` 仍只生成当前机器的平台。一键发布会先把有变化的 darwin-arm64 插件 staged 上传；`Release Plugins` 工作流只处理这些插件 ID 的 win32-x64、linux-x64 产物，并从三个 staged 清单汇总部署。

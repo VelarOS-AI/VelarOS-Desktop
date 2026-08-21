@@ -7,13 +7,13 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-import { ExternalAgentBridgeService } from '../../apps/desktop/src/main/external-agent/ExternalAgentBridgeService.ts'
-import { normalizeWebWireToolCallEnvelope } from '../../apps/desktop/src/main/external-agent/WebConversationProtocol.ts'
+import { ExternalAgentBridgeService } from '@mods/web-agent-bridge/main/runtime/ExternalAgentBridgeService.ts'
+import { normalizeWebWireToolCallEnvelope } from '@mods/web-agent-bridge/main/runtime/WebConversationProtocol.ts'
 import {
   observeInboundToolCall,
   resetWireParityObservations,
-} from '../../apps/desktop/src/main/external-agent/WireContractObserver.ts'
-import { WebConversationToolService } from '../../apps/desktop/src/main/external-agent/WebConversationToolService.ts'
+} from '@mods/web-agent-bridge/main/runtime/WireContractObserver.ts'
+import { WebConversationToolService } from '@mods/web-agent-bridge/main/runtime/WebConversationToolService.ts'
 
 let assertions = 0
 function step(name, run) {
@@ -113,7 +113,7 @@ step('⑤ disposeSession 只收自己那条，别的会话不受牵连', () => {
 
 step('⑥ 构造面保持两格：宿主运行时不许回流进服务', () => {
   const source = readFileSync(
-    'apps/desktop/src/main/external-agent/WebConversationToolService.ts',
+    'src/mods/web-agent-bridge/main/runtime/WebConversationToolService.ts',
     'utf8'
   )
   const options = source.slice(
@@ -244,7 +244,7 @@ step('⑪ 领域层不再 import Desktop 的 tools/ 与主进程模块', () => {
     'ExternalAgentHostPorts.ts',
   ]
   for (const file of domainFiles) {
-    const source = readFileSync(`apps/desktop/src/main/external-agent/${file}`, 'utf8')
+    const source = readFileSync(`src/mods/web-agent-bridge/main/runtime/${file}`, 'utf8')
     for (const line of source.split('\n')) {
       if (!line.startsWith('import')) continue
       assert.ok(
@@ -257,7 +257,7 @@ step('⑪ 领域层不再 import Desktop 的 tools/ 与主进程模块', () => {
 
 step('⑨ 桥的装配面不点名任何 Desktop 运行时', () => {
   const source = readFileSync(
-    'apps/desktop/src/main/bootstrap/composition/externalAgent.ts',
+    'src/main/bootstrap/composition/externalAgent.ts',
     'utf8'
   )
   const signature = source.slice(

@@ -100,7 +100,6 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'bun-test.d.ts',
   'capabilities/DesktopCapabilityScopeDescriptors.ts',
   'capabilities/DesktopCapabilityScopes.ts',
-  'capabilities/DesktopHajimiTaskPolicy.ts',
   'capabilities/DesktopPromptFeatures.ts',
   'capabilities/DesktopResidentTools.ts',
   // 空间「此刻能不能干活」的运行期门判定：判据是 Desktop 空间 descriptor 的 runtimeGate
@@ -128,11 +127,8 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'constants/windows.ts',
   'extensions.ts',
   'model/DesktopModelCatalog.ts',
-  // 桌宠 Mod 的跨进程身份与扁平设置 ABI：main 负责运行时/迁移，renderer 负责设置投影；
-  // 两端必须共享同一组 key 与默认解析规则，且这是 Desktop 产品私有协议，core 无对应物。
-  'pet/PetMod.ts',
   'types/globals.d.ts',
-  'types/velaros-globals.d.ts',
+  'src/types/velaros-globals.d.ts',
 ] as const)
 
 const VelarosPackageReadmeRequiredSections: readonly string[] = [
@@ -147,17 +143,17 @@ const VelarosPackageReadmeRequiredSections: readonly string[] = [
  * 把现有 detectLayer + isForbiddenImport 的硬编码逻辑改写成数据驱动版本。
  */
 const VelarosLayers: Readonly<Record<string, readonly string[]>> = {
-  shared: ['apps/desktop/src/shared/**'],
-  renderer: ['apps/desktop/src/renderer/src/**'],
-  preload: ['apps/desktop/src/preload/**'],
-  'main-domain': ['apps/desktop/src/main/domain/**'],
-  'main-services': ['apps/desktop/src/main/services/**'],
-  'main-tools': ['apps/desktop/src/main/tools/**'],
-  'main-storage': ['apps/desktop/src/main/storage/**'],
-  'main-agent': ['apps/desktop/src/main/agent/**'],
-  'main-interface': ['apps/desktop/src/main/interface/**'],
-  'main-infrastructure': ['apps/desktop/src/main/infrastructure/**'],
-  'main-other': ['apps/desktop/src/main/**'],
+  shared: ['src/shared/**'],
+  renderer: ['src/renderer/src/**'],
+  preload: ['src/preload/**'],
+  'main-domain': ['src/main/domain/**'],
+  'main-services': ['src/main/services/**'],
+  'main-tools': ['src/main/tools/**'],
+  'main-storage': ['src/main/storage/**'],
+  'main-agent': ['src/main/agent/**'],
+  'main-interface': ['src/main/interface/**'],
+  'main-infrastructure': ['src/main/infrastructure/**'],
+  'main-other': ['src/main/**'],
 }
 
 const VelarosLayerRules: Readonly<Record<string, { cannotImport: readonly string[] }>> = {
@@ -212,19 +208,19 @@ const VelarosLayerRules: Readonly<Record<string, { cannotImport: readonly string
  * VelarOS 项目用到的 path alias 表，供 layer-boundaries 解析 @xxx 类 specifier。
  */
 const VelarosAliases: ReadonlyArray<{ prefix: string; target: string }> = [
-  { prefix: '@', target: 'apps/desktop/src/renderer/src' },
-  { prefix: '@shared', target: 'apps/desktop/src/shared' },
-  { prefix: '@hooks', target: 'apps/desktop/src/renderer/src/hooks' },
-  { prefix: '@business', target: 'apps/desktop/src/renderer/src/components/business' },
+  { prefix: '@', target: 'src/renderer/src' },
+  { prefix: '@shared', target: 'src/shared' },
+  { prefix: '@hooks', target: 'src/renderer/src/hooks' },
+  { prefix: '@business', target: 'src/renderer/src/components/business' },
   {
     prefix: '@business-styles',
-    target: 'apps/desktop/src/renderer/src/styles/components/business',
+    target: 'src/renderer/src/styles/components/business',
   },
-  { prefix: '@utils', target: 'apps/desktop/src/renderer/src/utils' },
-  { prefix: '@components', target: 'apps/desktop/src/renderer/src/components' },
-  { prefix: '@features', target: 'apps/desktop/src/renderer/src/features' },
-  { prefix: '@pages', target: 'apps/desktop/src/renderer/src/pages' },
-  { prefix: '@styles', target: 'apps/desktop/src/renderer/src/styles' },
+  { prefix: '@utils', target: 'src/renderer/src/utils' },
+  { prefix: '@components', target: 'src/renderer/src/components' },
+  { prefix: '@features', target: 'src/renderer/src/features' },
+  { prefix: '@pages', target: 'src/renderer/src/pages' },
+  { prefix: '@styles', target: 'src/renderer/src/styles' },
 ]
 
 /**
@@ -236,7 +232,7 @@ const VelarosAliases: ReadonlyArray<{ prefix: string; target: string }> = [
 const VelarosResponsibilityCommentDriftRules = [
   {
     id: 'main-agent-runner-host-assembly',
-    scopes: ['apps/desktop/src/main/agent/', 'apps/desktop/src/main/execution/'],
+    scopes: ['src/main/agent/', 'src/main/execution/'],
     stalePatterns: [
       /AgentRunner\s*(?:是|作为).{0,24}(?:LLM\s*\+\s*tool\s*loop|Agent\s*Loop|while\s*主循环).{0,24}执行引擎/,
       /真正运行\s*LLM\s*\+\s*tool\s*loop\s*的执行引擎/,
@@ -255,14 +251,14 @@ const VelarosResponsibilityCommentDriftRules = [
  * 规则本体住在公开包 `@velaros-ai/arch-guard/checks/code-style`（判据与仓库无关），
  * 「扫哪些目录、豁免哪些文件」这类仓库坐标一律在这里声明，经 plugin defaults 注入。
  */
-const VelarosCodeStyleScanRoots: readonly string[] = ['apps/desktop/src', 'packages']
+const VelarosCodeStyleScanRoots: readonly string[] = ['src', 'packages']
 
 /** monorepo 中"被视为运行时业务代码"的根，code-style 主要约束这部分。 */
 const VelarosCodeStyleRuntimeRoots: readonly string[] = [
-  'apps/desktop/src/main/',
-  'apps/desktop/src/preload/',
-  'apps/desktop/src/renderer/src/',
-  'apps/desktop/src/shared/',
+  'src/main/',
+  'src/preload/',
+  'src/renderer/src/',
+  'src/shared/',
   'packages/agent-runtime/src/',
   'packages/browser-runtime/src/',
   'packages/browser-tools/src/',
@@ -277,7 +273,7 @@ const VelarosCodeStyleRuntimeRoots: readonly string[] = [
 
 /** 前端渲染层根。某些约束（如显式强转风格）只在 frontend 生效。 */
 const VelarosCodeStyleFrontendRoots: readonly string[] = [
-  'apps/desktop/src/renderer/src/',
+  'src/renderer/src/',
   'packages/ui/src/',
 ]
 
@@ -303,7 +299,7 @@ const VelarosCodeStyleSkipPatterns: readonly string[] = [
 /** 单条规则的文件级豁免（键为公开包的 check id）。 */
 const VelarosCodeStylePerCheckOptions: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   'code-style/forbid-console': {
-    allowFiles: ['apps/desktop/src/renderer/src/utils/debug/runtimeInspectionBuffer.ts'],
+    allowFiles: ['src/renderer/src/utils/debug/runtimeInspectionBuffer.ts'],
   },
   'code-style/forbid-raw-timers': {
     allowFiles: ['packages/core/src/utils/TimerScope.ts'],

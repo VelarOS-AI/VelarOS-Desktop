@@ -47,7 +47,6 @@ Usage:
   node scripts/tools/velar-hooks.mjs bubble show --title T --body B [--anchor ID] [--options a=选项A,b=选项B] [--input] [--next]  # AI 引导气泡
   node scripts/tools/velar-hooks.mjs bubble wait [--bubble ID] [--timeout-ms N]                 # 等用户应答（optionId/text/next/dismiss）
   node scripts/tools/velar-hooks.mjs bubble hide
-  node scripts/tools/velar-hooks.mjs pet open [--locale en-US] [--onboarding] | pet close | pet say [--no-repeat] <message>  # 召唤/收回/模拟用户语音
   node scripts/tools/velar-hooks.mjs schedule-create --name N --prompt P --schedule-json '<JSON>' [--space system|project|browser] [--workspace-root PATH] [--browser-url URL] [发送配置] [--disabled]
   node scripts/tools/velar-hooks.mjs governance status [--session ID]                          # 治理生效配置+实验臂反查（+该会话 epoch 账）
   node scripts/tools/velar-hooks.mjs governance set-arm A3-adaptive [--overrides-json '<JSON>'] # 切实验臂（落盘+推给运行中治理器；只对新会话生效）
@@ -64,7 +63,7 @@ Usage:
                           （engine 空间 Velar 侧零工具注入，没有引擎绑定建出来的就是空壳会话）
   --folder ID             把新成员追加进这个已存在的对话（一个对话多个工作区成员）
   --image a.png,b.png     图片输入（等价 composer 贴图，最多 4 张）
-  受门控的空间（game / engine）在门关着时 send 直接判 SPACE_UNAVAILABLE 并给出补救命令，
+  受门控的空间在门关着时 send 直接判 SPACE_UNAVAILABLE 并给出补救命令，
   不再回 ok:true 造一条永远不起跑的会话；放行时返回体带 space + spaceAvailability。
 
 发送配置（send / schedule-create，等价 UI composer 的选择，省略则用上下文默认）:
@@ -556,29 +555,6 @@ async function main() {
       return
     }
     throw new Error('用法: bubble show|wait|hide（见 --help）')
-  }
-
-  if (command === 'pet') {
-    // pet open|close|say —— say 以文字模拟用户说话，默认要求哈基米交代 Codex 指令来源，供录屏调试。
-    const sub = rest[0]
-    if (sub !== 'open' && sub !== 'close' && sub !== 'say')
-      throw new Error(
-        '用法: pet open [--locale en-US] [--onboarding] | pet close | pet say [--no-repeat] <message>'
-      )
-    const message = sub === 'say' ? rest.slice(1).join(' ').trim() : undefined
-    if (sub === 'say' && !message) throw new Error('pet say requires a message.')
-    printCommandResult(
-      await postHookCommand({
-        kind: 'pet_op',
-        source: 'codex',
-        op: sub,
-        locale: optionalFlag(flags, 'locale'),
-        onboarding: sub === 'open' ? optionalBooleanFlag(flags, 'onboarding') : undefined,
-        message,
-        repeat: sub === 'say' ? (optionalBooleanFlag(flags, 'repeat') ?? true) : undefined,
-      })
-    )
-    return
   }
 
   if (command === 'schedule-create') {

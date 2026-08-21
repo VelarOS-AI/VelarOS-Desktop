@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import type { BrowserWebviewElement } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/browser/browserPageStage.shared'
-import { injectBrowserWebviewScript } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/browser/browserWebviewScriptInjection'
+import type { BrowserWebviewElement } from '@mods/browser/renderer/hooks/chat/browser/browserPageStage.shared'
+import { injectBrowserWebviewScript } from '@mods/browser/renderer/hooks/chat/browser/browserWebviewScriptInjection'
 
 class FakeBrowserWebview extends EventTarget {
   isPageLoading = true

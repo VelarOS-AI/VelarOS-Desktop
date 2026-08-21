@@ -26,13 +26,13 @@ Desktop 工具委托）。
 | 层名     | **`agent-engines`**；`ExternalAgent*` 前缀已被浏览器扩展桥占用（externalAgentContracts.ts），禁止复用                                                      |
 | 引擎 id  | `'claude-code'` \| `'codex'`（`'pi'` 预留，只留枚举口不预写代码）                                                                                          |
 | 空间     | 第五预制空间 **`engine`**（外部引擎空间），主场 surface；多宿主见 §八                                                                                      |
-| 代码归属 | v1 = Desktop wing `apps/desktop/src/main/agent/engines/`；**抽取判据 = 独立消费者成真**（game 独立宿主 / `kernel/serve` headless）时按抽取地图升 Platform 包 |
-| 复用     | 探针/安装引导/ShellEnv 整层复用 `apps/desktop/src/main/agent/connectors/cli/`（`CliConnectorDefinition` 的 probe/setup 原样吃进 descriptor）               |
+| 代码归属 | v1 = Desktop wing `src/main/agent/engines/`；**抽取判据 = 独立消费者成真**（Workbench / `kernel/serve` headless）时按抽取地图升 Platform 包 |
+| 复用     | 探针/安装引导/ShellEnv 整层复用 `src/main/agent/connectors/cli/`（`CliConnectorDefinition` 的 probe/setup 原样吃进 descriptor）               |
 
 ## 三、分层与文件地图
 
 ```
-apps/desktop/src/main/agent/engines/          ← surface 中立核心（不知道谁在消费它）
+src/main/agent/engines/          ← surface 中立核心（不知道谁在消费它）
 ├─ types.ts                    契约单源：EngineId/EngineDescriptor/能力位图/
 │                              EngineDialectAdapter/EngineDriver/WAL 记录/挂起审批
 ├─ descriptors.ts              两引擎声明式描述符（纯数据：连接器+调用模板+沙箱档+能力位图）
@@ -46,14 +46,14 @@ apps/desktop/src/main/agent/engines/          ← surface 中立核心（不知�
 │                              per-session 互斥、审批路由、reattach
 └─ index.ts
 
-apps/desktop/src/main/storage/agent/
+src/main/storage/agent/
 └─ engineTurnWalStore.ts       WAL 读写源（member `engine/` 分区）。**位置是架构守卫要求**：
                                主进程持久化文件访问只许在 storage/ 下发生，账本层只做逻辑。
 
 宿主 surface（只挂视图与增强，禁自起 driver）：
 ├─ engine 空间（主场，folder 声明式绑定 engineId+workspaceRoot）
 ├─ workbench（后续里程碑：侧栏挂绑定当前项目根的引擎会话，类 VS Code）
-├─ game 空间（它立项后同款，零新设计）
+├─ 标准 Mod 注入的自定义空间（零新执行设计）
 └─ 派工副产品（后续：Velar 会话 dispatch 一次性 exec）
 ```
 
@@ -138,7 +138,7 @@ thread/turn 流与实验性审批字段的前置，不是绕过权限的危险�
 ### 五之二、输入区能力声明（2026-08 落地，核实结果已写进 descriptor）
 
 真机截图抓到 engine 会话的输入区还在显示 Velar 自己的 provider/模型选择器与运行档
-（「AirJelly / Auto 均衡」）——外部引擎一个都不读。判决与形状：
+（普通 provider / 模型选择器）——外部引擎一个都不读。判决与形状：
 
 - **正面查表**：引擎在 `EngineDescriptor.composer` 自报输入区能力声明
   （`controls` = 控件位 + 取值域来源 + 闭集取值；`goalMode` = 目标模式的原生机制）。
@@ -249,12 +249,12 @@ IPC 一路带到 renderer 然后丢掉。六条判决因此固化：
 「我在这个文件夹里点的加号，它却新建了一个文件夹」。现在注册表新增
 `ChatFolderRegistryEntry.memberExecutionBindings`（成员级，写入面唯一权威），folder 级那格降为
 **存量读取源**；解析顺序（成员级优先 → 回落 folder 级）写在
-`apps/desktop/src/shared/chat/folderExecutionBinding.ts`，**主进程路由与 renderer 显示共用这一份**
+`src/shared/chat/folderExecutionBinding.ts`，**主进程路由与 renderer 显示共用这一份**
 （两处各写一遍就会出现「界面显示归 Claude、主进程路由给 Velar」）。不做落盘迁移：老数据按老语义
 读得对。配套三条：成员跨 folder 拖动时绑定**跟着成员走**；新绑定的 `workspaceRoot` 校验从「只看新
 folder」改成「看本次新出现的每一条绑定」；存量 folder 级绑定的 folder 仍拒收别的工作区（那时的
 语义就是全员共用）。侧边栏 folder「+」弹层同批改成**每行最多 3 个的网格**，取值域换成
-「注册表 + 运行门」筛出的可新建集合——game 与外部 agent 开了门就出现在里面。
+「注册表 + 运行门」筛出的可新建集合——自定义空间与外部 agent 开了门就出现在里面。
 
 **审批档改成「按需 / 完全访问」（2026-08-07，用户签字放开危险档）**：安全轴
 `EngineSandboxProfileId` 从 `default | unattended` 改成 `default | full-access`。`full-access`
@@ -506,7 +506,7 @@ Codex / Claude Code。组件库侧新增 `renderAgentIcon` 端口（与 `renderB
 ## 六、执行链路
 
 ```
-ChatService.handleSend（apps/desktop/src/main/chat/Service.ts:292）
+ChatService.handleSend（src/main/chat/Service.ts:292）
  ├─ hook 记录 / turn-context commit / 记忆召回 / 记忆证据采集   ← 四件事对 engine 会话全保留
  └─ 按会话执行体绑定分流：
       engine 会话 → EngineExecutionCoordinator.run（新，ExecutionCoordinator 的同级兄弟）
@@ -514,7 +514,7 @@ ChatService.handleSend（apps/desktop/src/main/chat/Service.ts:292）
 ```
 
 - **分流键 = 主进程从 `folders.json` 权威读取的会话执行体绑定（folder 声明）**，空间和发送
-  payload 均不参与路由、renderer 无法据此伪造——这一条使 workbench/game 多宿主免费。执行路由
+  payload 均不参与路由、renderer 无法据此伪造——这一条使 workbench/自定义空间多宿主免费。执行路由
   使用严格读：文件存在却不可读/损坏、任一 entry 的 `executionBinding` 存在却非法、同一 member
   重复归属时一律 fail-closed，禁止把权威源失效降级成「没有绑定」后误进 Solo。非权威 UI 恢复读
   可以跳过坏 entry；它不得参与路由。
@@ -545,7 +545,7 @@ ChatService.handleSend（apps/desktop/src/main/chat/Service.ts:292）
 
 ## 八、空间 spine（engine 第五空间）与治理边界
 
-descriptor 定调（单源 `apps/desktop/src/shared/capabilities/DesktopCapabilityScopeDescriptors.ts`）：
+descriptor 定调（单源 `src/shared/capabilities/DesktopCapabilityScopeDescriptors.ts`）：
 `binding:'root'`（绑项目根）/ `toolScope:'engine'` **专属新档且类别为空集**（= Velar 工具零注入的
 机械表达）/ `memoryScope:'project-root'`（复用）/ turnContextSourceIds 最小集（实现者定）。
 
@@ -569,7 +569,7 @@ descriptor 定调（单源 `apps/desktop/src/shared/capabilities/DesktopCapabili
 分派点清单（照 §16.2 裁决五的五点，对 engine 逐一复核，多两条存储/契约）：
 ① `DesktopCapabilityScopes.ts` 的 `WorkspaceSpaceKind` 扩值 + descriptor 单源 + `SpaceToolScope` 扩 `'engine'`；
 ② `DesktopToolSpacePolicy.ts` 映射加行；
-③ `DesktopAgentRuntimePolicy.ts` 的硬分派点（game 批已改 `binding==='root'` 查表的，engine 自动继承；未改的补）；
+③ `DesktopAgentRuntimePolicy.ts` 的硬分派点（已按 `binding==='root'` 查表的分支由 engine 自动继承；未改的补）；
 ④ 空间切换器三项硬编码数组 + action 闭集扩第五段（**受启用门控，未启用不可见**）；
 ⑤ `ChatWorkspaceStageChrome.tsx` 舞台挂载（engine v1 舞台 = 会话面板为主，中央可放探针/引导卡）；
 ⑥ `PathService` member 分区加 `engine/`（WAL 与映射落盘）；
@@ -579,7 +579,7 @@ descriptor 定调（单源 `apps/desktop/src/shared/capabilities/DesktopCapabili
 **不扩并留一行注释说明为什么**。据此 `DesktopCapabilityScope` 已扩 `'engine'`（它与
 `WorkspaceSpaceKind` 逐字同底，`desktopChatContracts` / `desktopScheduledTaskContracts` /
 `desktopFlaggedTaskContracts` 经别名自动跟随）；hook 的 `create_scheduled_task.space` 与
-`pet_create_scheduled_task.space` **不扩**（定时任务由 Velar 自己的无人值守 runner 执行，
+其它定时任务 hook 的 `space` **不扩**（定时任务由 Velar 自己的无人值守 runner 执行，
 engine 的执行体是外部进程）；`WebConversationWorkspaceSpace` **不扩**（网页 agent 桥的执行体是
 远端 provider，与本机引擎是两个主体，不能绑同一条会话）。
 

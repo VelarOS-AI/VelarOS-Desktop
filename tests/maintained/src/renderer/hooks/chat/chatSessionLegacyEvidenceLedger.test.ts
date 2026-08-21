@@ -5,12 +5,12 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import type { StoredChatSession } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/runtime/models/chatTypes'
-import { createSession } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionFactories'
+import type { StoredChatSession } from '../../../../../../src/renderer/src/hooks/chat/runtime/models/chatTypes'
+import { createSession } from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
   restoreSessionFromDisk,
   serializeSessionForDisk,
-} from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
+} from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
 
 /**
  * 下线前的落盘形状：`runtime.evidenceLedger` 带一条形状完整的记录。

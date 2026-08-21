@@ -4,7 +4,7 @@ import { describe, test } from 'node:test'
 import {
   DesktopProjectAuthorization,
   type DesktopProjectAuthorizationRootPort,
-} from '../../../../../apps/desktop/src/main/workspace/domain/ProjectAuthorization'
+} from '@mods/project/main/domain/ProjectAuthorization'
 
 function createRootPort(input: {
   activeRoot: Nullable<string>

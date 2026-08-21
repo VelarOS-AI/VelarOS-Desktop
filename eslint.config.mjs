@@ -195,7 +195,7 @@ export default [
       'scripts/**',
       '**/*.config.cjs',
       'bun.lock',
-      'apps/desktop/src/renderer/public/**',
+      'src/renderer/public/**',
       // agent-lab 跑分运行档案（含被测 agent 生成的临时工作区源码）
       'artifacts/**',
       // dev userData / 退役测试层 / electron-vite 编译配置残留
@@ -300,21 +300,6 @@ export default [
     },
   },
   {
-    files: [
-      'scratchpad/game-engine-phaser4-spike/**/*.ts',
-      'scratchpad/game-runtime-phaser-projection-spike/**/*.ts',
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: [
-          './scratchpad/game-engine-phaser4-spike/tsconfig.json',
-          './scratchpad/game-runtime-phaser-projection-spike/tsconfig.json',
-        ],
-        tsconfigRootDir: rootDir,
-      },
-    },
-  },
-  {
     files: ['**/*.d.ts'],
     languageOptions: {
       parser: tsParser,
@@ -339,7 +324,7 @@ export default [
   {
     files: [
       'scripts/**/*.{js,mjs,cjs}',
-      'apps/desktop/src/renderer/src/utils/debug/**/*.{ts,tsx}',
+      'src/renderer/src/utils/debug/**/*.{ts,tsx}',
     ],
     rules: {
       'no-console': 'off',
@@ -347,7 +332,7 @@ export default [
   },
   {
     files: ['**/*.{ts,tsx}'],
-    ignores: ['apps/desktop/src/main/index.ts', 'apps/desktop/src/renderer/src/main.tsx'],
+    ignores: ['src/main/index.ts', 'src/renderer/src/main.tsx'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -356,7 +341,7 @@ export default [
             {
               name: '@velaros-ai/core/extensions',
               message:
-                '原型扩展由各进程入口统一装载（apps/desktop/src/main/index.ts、apps/desktop/src/renderer/src/main.tsx）；业务与库包勿 side-effect 导入。',
+                '原型扩展由各进程入口统一装载（src/main/index.ts、src/renderer/src/main.tsx）；业务与库包勿 side-effect 导入。',
             },
           ],
         },

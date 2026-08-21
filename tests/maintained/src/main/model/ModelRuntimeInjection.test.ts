@@ -3,15 +3,23 @@ import { test } from 'node:test'
 
 import type { ProviderScriptRegistryPort } from '@velaros-ai/model'
 
+import type { WebSearchRuntimeConfig } from '../../../../../src/mods/web-search/contracts'
 import {
   tavilyExtract,
   tavilySearch,
-} from '../../../../../apps/desktop/src/main/tools/collections/richOutput/WebTavily'
+} from '../../../../../src/mods/web-search/main/tools/WebTavily'
 
-function createProviderScriptRegistry(
-  label: string,
-  calls: string[]
-): ProviderScriptRegistryPort {
+const ProviderScriptConfig: WebSearchRuntimeConfig = {
+  provider: 'provider-script',
+  providerId: '',
+  baseUrl: 'https://api.tavily.com',
+  searchDepth: 'auto',
+  maxResults: 5,
+  includeAnswer: true,
+  requestTimeoutMs: 15_000,
+}
+
+function createProviderScriptRegistry(label: string, calls: string[]): ProviderScriptRegistryPort {
   return {
     supportsProvider: () => true,
     listProviderManifests: () => [
@@ -43,27 +51,16 @@ function createProviderScriptRegistry(
 }
 
 void test('Tavily helpers use only the explicitly injected provider registry', async () => {
-  const previousTransport = process.env.VELAROS_WEB_SEARCH_PROVIDER
-  process.env.VELAROS_WEB_SEARCH_PROVIDER = 'provider-script'
   const calls: string[] = []
   const registryA = createProviderScriptRegistry('a', calls)
   const registryB = createProviderScriptRegistry('b', calls)
 
-  try {
-    const searchA = await tavilySearch(registryA, 'query', 'basic', 3)
-    const searchB = await tavilySearch(registryB, 'query', 'basic', 3)
-    const extractA = await tavilyExtract(registryA, 'https://example.test')
+  const searchA = await tavilySearch(registryA, ProviderScriptConfig, 'query', 'basic', 3)
+  const searchB = await tavilySearch(registryB, ProviderScriptConfig, 'query', 'basic', 3)
+  const extractA = await tavilyExtract(registryA, ProviderScriptConfig, 'https://example.test')
 
-    assert.equal(searchA.query, 'a')
-    assert.equal(searchB.query, 'b')
-    assert.equal(extractA, 'a article')
-    assert.deepEqual(calls, [
-      'a:/api/tavily/search',
-      'b:/api/tavily/search',
-      'a:/api/tavily/extract',
-    ])
-  } finally {
-    if (previousTransport === undefined) delete process.env.VELAROS_WEB_SEARCH_PROVIDER
-    else process.env.VELAROS_WEB_SEARCH_PROVIDER = previousTransport
-  }
+  assert.equal(searchA.query, 'a')
+  assert.equal(searchB.query, 'b')
+  assert.equal(extractA, 'a article')
+  assert.deepEqual(calls, ['a:/api/tavily/search', 'b:/api/tavily/search', 'a:/api/tavily/extract'])
 })

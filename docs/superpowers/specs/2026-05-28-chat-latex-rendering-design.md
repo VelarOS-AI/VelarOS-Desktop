@@ -6,7 +6,7 @@ Enable LaTeX rendering only in chat message Markdown. Other Markdown surfaces, i
 
 ## Architecture
 
-Chat messages already render through `ReactMarkdown` in `MessageMarkdownBlocks.tsx`. The integration will mirror AirJelly: add `remark-math` to the chat remark plugin list, add `rehype-katex` to the chat rehype plugin list, and import KaTeX CSS through the renderer global CSS entry.
+Chat messages already render through `ReactMarkdown` in `MessageMarkdownBlocks.tsx`. The integration adds `remark-math` to the chat remark plugin list, adds `rehype-katex` to the chat rehype plugin list, and imports KaTeX CSS through the renderer global CSS entry.
 
 To keep the rendering component focused and testable, the Markdown plugin arrays live in a small chat-only module. `MessageMarkdownBlocks.tsx` consumes those arrays for both complete messages and streaming chunks.
 

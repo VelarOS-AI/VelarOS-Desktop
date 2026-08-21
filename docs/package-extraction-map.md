@@ -18,7 +18,7 @@
 | --- | --- | --- |
 | Kernel 库 | `@velaros-ai/kernel`（`./contracts`、`./runtime`、`./client`、`./serve`） | `Platform/packages/kernel` |
 | Agent 主干 | `@velaros-ai/agent`（`./protocol` `./chat-stream`） | `Platform/packages/agent` |
-| 能力 mod | `@velaros-ai/browser`、`@velaros-ai/computer`、`@velaros-ai/model`、`@velaros-ai/memory`、`@velaros-ai/game`、`@velaros-ai/html-artifacts` | `Platform/packages/<name>` |
+| 能力 mod | `@velaros-ai/browser`、`@velaros-ai/computer`、`@velaros-ai/model`、`@velaros-ai/memory`、`@velaros-ai/html-artifacts` | `Platform/packages/<name>` |
 | 能力 mod | `@velaros-ai/project`、`@velaros-ai/system`、`@velaros-ai/office`、`@velaros-ai/cli` | `Platform/packages/<name>` |
 | UI | `@velaros-ai/ui`（`./primitives` `./product` `./conversation` `./styles` `./i18n`） | `Platform/packages/ui` |
 
@@ -41,9 +41,9 @@ Desktop 中维护**。
 - Agent loop / 上下文治理 / 会话权威 / 九轴注册机 → `@velaros-ai/agent`。
 - 文件与项目事务、Project Mod 与可选 Agent 工具适配 → `@velaros-ai/project`；
   Agent 适配从 `/agent` 子路径导入。
-- Browser / Computer / System / Office / CLI / Game → 对应能力包的 `/tools`、`/runtime` 分区。
+- Browser / Computer / System / Office / CLI → 对应能力包的 `/tools`、`/runtime` 分区。
 - Provider 与模型请求 → `@velaros-ai/model`。
-- Electron 或产品交互装配 → 本仓 `apps/desktop/**`。
+- Electron 或产品交互装配 → 本仓 `src/**`。
 
 **能力进入产品只有一条路**：Agent 主干的注册机与 seams（§15 原则二，不存在绕过主干的注入路）。
 跨界新增代码必须先定义端口或 module descriptor 再由产品装配；禁止复制源码、深路径 import

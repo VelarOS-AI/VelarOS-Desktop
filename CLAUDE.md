@@ -64,7 +64,7 @@ bun run agent-lab clean --apply          # 清理测试会话垃圾(需先停 ap
 ```
 
 能力住在 Platform 独立包 `@velaros-ai/agent-lab`(真实任务记录/审计/案例协议 + runner/归档),
-本仓只留薄接入 `dev/agent-lab/`(真实会话采集、验收、单案例复跑、Driver)与零模型契约门 `bun scripts/agent-lab/check.mjs`(已进 `bun run check`)。
+本仓只留薄接入 `src/devtools/agent-lab/`(真实会话采集、验收、单案例复跑、Driver)与零模型契约门 `bun scripts/agent-lab/check.mjs`(已进 `bun run check`)。
 `tools/agent-lab/` 已于 2026-08-01 整体删除,别再找它。
 
 `audit` / `feedback` / `promote` 不需要 app 运行且不调用模型;`replay` / `probe` 才要求 app 正在运行。
@@ -94,7 +94,7 @@ bun run agent-lab clean --apply          # 清理测试会话垃圾(需先停 ap
 
 ## 重生后的裁决依据(关键词:内核边界 / 分簇 / 提交纪律)
 
-代码分两半:Electron 宿主壳 `apps/desktop/src/**`(旧 `src/` 批 0b 平移而来,路径示例一律用 `apps/desktop/src/...`)与 host 无关的能力包——**全部住 `../VelarOS-Platform/packages/**` 单仓**(本仓 `packages/` 下只剩 `ipc` 与 `arch-guard-velaros`)。九大装配件 + tool-library 的 18 个通用工具实体已吸收进 `@velaros-ai/agent`(loop / 执行三件套 / dispatch / tool-library)。
+代码分两半:Electron 宿主壳 `src/**`(旧 `src/` 批 0b 平移而来,路径示例一律用 `src/...`)与 host 无关的能力包——**全部住 `../VelarOS-Platform/packages/**` 单仓**(本仓 `packages/` 下只剩 `ipc` 与 `arch-guard-velaros`)。九大装配件 + tool-library 的 18 个通用工具实体已吸收进 `@velaros-ai/agent`(loop / 执行三件套 / dispatch / tool-library)。
 
 > **平台包组织**：每个领域只发布一个主包，内部职责走子路径：`agent/protocol`、`browser/{core,runtime,tools,composition}`、`computer/{runtime,tools}`、`memory/{knowledge,adapter-kernel}`、`ui/conversation`、`kernel/{contracts,runtime,client,serve}`。全表见 [docs/ecosystem-repo-topology.md](docs/ecosystem-repo-topology.md)。
 

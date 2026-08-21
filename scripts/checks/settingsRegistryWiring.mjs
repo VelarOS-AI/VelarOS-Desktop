@@ -6,8 +6,9 @@
 // 覆盖点（对齐 docs/mod-architecture-blueprint.md §3.5 的 2026-07-29 实施细则修订）：
 //  ① 注册表收集：builtin 与 mod 分区经**同一个** defineSettingsContribution 出口；
 //     领域分组 + 稳定排序（order → id）；id 重复 / 未知领域 / 非豁免领域零分区一律拒绝；
-//  ② builtin 注册 ↔ 渲染清单等价：真实 builtin 注册文件覆盖了全部非豁免领域，
-//     「扩展」聚合页恒有 builtin 总览分区，已重定向的旧 tab（插件/CLI/技能）则不得再有 builtin 注册；
+//  ② builtin 注册 ↔ 渲染清单等价：真实 builtin 注册文件覆盖了全部非豁免领域；
+//     「插件」保持独立顶层 tab 并注册资源插件市场，「扩展」保留其它扩展分区；
+//     只有 SettingsTabRouteRedirects 中的旧 tab（CLI/技能/Agents/Mods）不得再有 builtin 注册；
 //  ③ mod 声明物化：激活态才出分区、来源标注跟随、停用即消失（装了才出现）；
 //  ④ 分片存储：patchModSettings 只碰一个 mod 的命名空间，别的 mod 与孤儿键原样保留；
 //  ⑤ 宽容解析：形态宽容（坏形状降级不拒载）× 语义零宽容（缺 key / 未知 type 丢弃 + 可读诊断）；
@@ -15,30 +16,31 @@
 //  ⑦ 权威层默认翻转的存量语义（§九 9.6/9.7）：新装落文件后端、存量按**磁盘数据事实**钉回
 //     记忆树、非出厂值一字不动、幂等、只碰 storeBackends 一格。
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { MemoryStoreAuthorityConfigMigration } from '../../apps/desktop/src/main/config/migrations/ConfigMigration002MemoryStoreAuthority.ts'
-import { RemoteHostOwnershipConfigMigration } from '../../apps/desktop/src/main/config/migrations/ConfigMigration004RemoteHostOwnership.ts'
-import { runConfigMigrations, LatestConfigSchemaVersion } from '../../apps/desktop/src/main/config/migrations/index.ts'
-import { ConfigService } from '../../apps/desktop/src/main/config/Service.ts'
-import { DefaultSystemConfig } from '../../apps/desktop/src/shared/constants/config.ts'
-import { parseModUiSettings } from '../../apps/desktop/src/main/kernel/ModUiSettings.ts'
+import { MemoryStoreAuthorityConfigMigration } from '../../src/main/config/migrations/ConfigMigration002MemoryStoreAuthority.ts'
+import { RemoteHostOwnershipConfigMigration } from '../../src/main/config/migrations/ConfigMigration004RemoteHostOwnership.ts'
+import { runConfigMigrations, LatestConfigSchemaVersion } from '../../src/main/config/migrations/index.ts'
+import { ConfigService } from '../../src/main/config/Service.ts'
+import { DefaultSystemConfig } from '../../src/shared/constants/config.ts'
+import { parseModUiSettings } from '../../src/main/kernel/ModUiSettings.ts'
 import {
   collectModSettingsGroupBindings,
   hasModSettingsGroups,
   resolveModSettingValue,
-} from '../../apps/desktop/src/renderer/src/components/settings/registry/modSettingsModel.ts'
+} from '../../src/renderer/src/components/settings/registry/modSettingsModel.ts'
 import {
   buildSettingsContributionIndex,
   defineSettingsContribution,
-} from '../../apps/desktop/src/renderer/src/components/settings/registry/settingsContributionRegistry.ts'
+} from '../../src/renderer/src/components/settings/registry/settingsContributionRegistry.ts'
 import {
   ConditionalSettingsDomains,
   RedirectedSettingsDomains,
   SettingsDomainOrder,
   SettingsDomainsAllowedEmpty,
-} from '../../apps/desktop/src/renderer/src/pages/registry/settingsRouteContract.ts'
+} from '../../src/renderer/src/pages/registry/settingsRouteContract.ts'
 
 let assertions = 0
 function step(name, fn) {
@@ -139,31 +141,17 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
     )
   })
 
-  step('① 已重定向或按激活态物化的领域零分区合法', () => {
+  step('① 已重定向的领域零分区合法', () => {
     const index = buildFull()
     assert.ok(SettingsDomainsAllowedEmpty.length > 0, '豁免集合不该是空的')
     for (const domain of SettingsDomainsAllowedEmpty) {
       assert.equal(index.has(domain), false, `豁免领域「${domain}」不该被占位`)
     }
-    assert.deepEqual(ConditionalSettingsDomains, ['pet'])
-    // 扩展区不再豁免：聚合页恒有总览分区，空白即漏接。
+    assert.deepEqual(ConditionalSettingsDomains, [])
+    // 扩展区不再豁免：它恒有真实分区，空白即漏接。
     assert.ok(!SettingsDomainsAllowedEmpty.includes('extensions'))
   })
 
-  step('① Pet Mod 停用时允许零分区，激活后恢复真实分区', () => {
-    const inactiveIndex = buildFull()
-    assert.equal(inactiveIndex.has('pet'), false)
-
-    const activeIndex = buildFull([
-      contribution('mod.velaros.pet.product-settings', 'pet', {
-        source: { modId: 'velaros.pet', modName: '桌面宠物' },
-      }),
-    ])
-    assert.deepEqual(
-      activeIndex.get('pet').map((entry) => entry.id),
-      ['mod.velaros.pet.product-settings']
-    )
-  })
 }
 
 // ─── ②：builtin 注册 ↔ 渲染清单等价 ───────────────────────────────────────────
@@ -172,24 +160,30 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
   // 核对声明的领域集合——它回答的正是「注册清单是否覆盖了渲染清单」这一个问题。
   const builtinSourcePath = fileURLToPath(
     new URL(
-      '../../apps/desktop/src/renderer/src/components/settings/registry/builtinSettingsContributions.tsx',
+      '../../src/renderer/src/components/settings/registry/builtinSettingsContributions.tsx',
       import.meta.url
     )
   )
   const builtinSource = readFileSync(builtinSourcePath, 'utf8')
-  const conditionalContributionStart = builtinSource.indexOf(
-    'export function materializePetModSettingsContribution'
-  )
-  assert.ok(conditionalContributionStart > 0, 'Pet 条件分区物化器必须存在')
-  const builtinListSource = builtinSource.slice(0, conditionalContributionStart)
-  const declaredDomains = [...builtinListSource.matchAll(/domain:\s*'([^']+)'/gu)].map(
-    (match) => match[1]
+  const repositoryRoot = fileURLToPath(new URL('../..', import.meta.url))
+  const modsRoot = resolve(repositoryRoot, 'src/mods')
+  const modRendererContributionSources = readdirSync(modsRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .flatMap((entry) => [
+      resolve(modsRoot, entry.name, 'renderer/contribution.ts'),
+      resolve(modsRoot, entry.name, 'renderer/contribution.tsx'),
+    ])
+    .filter((filePath) => existsSync(filePath))
+    .map((filePath) => readFileSync(filePath, 'utf8'))
+  const registeredSources = [builtinSource, ...modRendererContributionSources]
+  const declaredDomains = registeredSources.flatMap((source) =>
+    [...source.matchAll(/domain:\s*'([^']+)'/gu)].map((match) => match[1])
   )
   const allowedEmpty = new Set(SettingsDomainsAllowedEmpty)
 
   const tabsSource = readFileSync(
     fileURLToPath(
-      new URL('../../apps/desktop/src/renderer/src/pages/registry/settingsPageTabs.tsx', import.meta.url)
+      new URL('../../src/renderer/src/pages/registry/settingsPageTabs.tsx', import.meta.url)
     ),
     'utf8'
   )
@@ -209,7 +203,7 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
     )
   })
 
-  step('② 每个非豁免领域都有 builtin 注册（不会渲染出空白 tab）', () => {
+  step('② 每个非豁免领域都有 builtin 或官方 Mod 注册（不会渲染空白 tab）', () => {
     const declared = new Set(declaredDomains)
     for (const domain of SettingsDomainOrder) {
       if (allowedEmpty.has(domain)) continue
@@ -217,10 +211,15 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
     }
   })
 
-  step('② 扩展聚合页有 builtin 分区，重定向 tab 不再有 builtin 注册', () => {
+  step('② 插件独立 tab 与扩展分区同时存在，重定向 tab 不再有 builtin 注册', () => {
+    assert.ok(declaredDomains.includes('plugins'), '「插件」顶层 tab 必须有 builtin 市场分区')
+    assert.ok(
+      !RedirectedSettingsDomains.includes('plugins'),
+      '「插件」不得重定向到「扩展」，否则设置里会消失独立入口'
+    )
     assert.ok(
       declaredDomains.includes('extensions'),
-      '「扩展」聚合页必须有 builtin 总览分区，否则装了东西也没有单一入口'
+      '「扩展」页必须有 builtin 功能分区，否则会渲染空白 tab'
     )
     for (const domain of RedirectedSettingsDomains) {
       assert.ok(
@@ -230,15 +229,7 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
     }
   })
 
-  step('② Pet 只由条件物化器注册，不混回常驻 builtin 清单', () => {
-    assert.ok(!declaredDomains.includes('pet'))
-    assert.match(
-      builtinSource.slice(conditionalContributionStart),
-      /materializePetModSettingsContribution[\s\S]*domain:\s*'pet'/u
-    )
-  })
-
-  step('② builtin 声明的领域全在闭集内', () => {
+  step('② builtin 与官方 Mod 声明的领域全在闭集内', () => {
     const known = new Set(SettingsDomainOrder)
     for (const domain of declaredDomains) {
       assert.ok(known.has(domain), `builtin 声明了闭集外的领域：${domain}`)

@@ -21,7 +21,7 @@ override 只服务插件生命周期，并保持可逆栈。
 - 必要的提示词、技能、子 Agent、回合上下文、执行模式与 hooks。
 
 Agent Mod Loader 生成一份原子的 `AgentModSurfaceSnapshot`。同一 generation 同时投影工具、类别、
-空间配方与其余贡献轴；空间可以继承另一空间，Game 当前继承 Project。Desktop 只消费这份快照，
+空间配方与其余贡献轴；自定义空间可以继承基础空间。Desktop 只消费这份快照，
 不得维护另一份 Project/System/Browser 工具白名单。
 
 主要职责包：
@@ -33,11 +33,19 @@ Agent Mod Loader 生成一份原子的 `AgentModSurfaceSnapshot`。同一 genera
 | System 文件/执行/进程/桌面 | `@velaros-ai/system` | `system:*` 十一工具 |
 | Browser 会话与自动化 | `@velaros-ai/browser` | `browser:*` |
 | Office 文档语义 | `@velaros-ai/office` | `office:*` |
+| Computer Use | `@velaros-ai/computer` | `computer:*` |
+| 联网检索 | `src/mods/web-search/main/tools/**` | `web:search` / `web:read` |
 | Memory / Knowledge | `@velaros-ai/memory` | `memory:*` / `knowledge:*` |
+| Scheduled Tasks | `src/mods/scheduled-tasks/main/tools/**` | `schedule:*` |
 | Agent 机制 | `@velaros-ai/agent` | `agent:*`、`plan:*`、`goal:*`、`job:*`、`directive:*`、`tooling:*`、`context:*` |
 
-Desktop 仅保留无法由跨产品包实现的宿主能力，例如交互卡、提案、渲染制品、Web 服务、计划任务、
-宠物状态和系统通知。Git/CLI connector 等可由简单命令稳定完成的重复工具已经删除。
+Desktop 仅保留无法由跨产品包实现的宿主能力，例如交互卡、提案、渲染制品、Web 服务、计划任务
+和系统通知。Git/CLI connector 等可由简单命令稳定完成的重复工具已经删除。
+
+当前具体组合的唯一注册面：Memory、Web Search 与 Scheduled Tasks 在各自
+`manifest.ts` 声明 tools / toolCategories / skills，并在同 Mod `bindings` 绑定实体；
+Office 与 Computer Use 也从各自 Mod 声明工具、类别和权限。Computer Use 的资源插件
+只下载平台 runtime，不拥有或复制 `computer:*` 注册面。
 
 ## 注册与执行
 

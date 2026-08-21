@@ -9,7 +9,7 @@ The target is VelarOS as an Agent OS Kernel. The first absorption scope is:
 - OpenCode: durable session/execution, context epochs, system context registry, tool output storage, provider protocol isolation.
 - Reasonix: transport-agnostic controller, pure permission policy, cache-first prompt discipline, small interface boundaries.
 
-AirJelly and cc-haha are intentionally out of scope for this phase. AirJelly remains a reference product direction, and cc-haha remains a UX and quality-gate reference only.
+Private product experiments and cc-haha are intentionally out of scope for this phase. Private experiments belong in VelarOS-Labs, and cc-haha remains a UX and quality-gate reference only.
 
 ## Current VelarOS Fit
 
@@ -27,7 +27,7 @@ The gap is not a missing feature list. The gap is that some core decisions still
 ## Non-Goals
 
 - Do not import OpenCode or Reasonix source code.
-- Do not redesign AirJelly or cc-haha in this phase.
+- Do not redesign private product experiments or cc-haha in this phase.
 - Do not replace the current Electron desktop product.
 - Do not rename existing user-facing tools in the first migration.
 - Do not rewrite `SoloLoop` or `ExecutionService` wholesale.
@@ -421,7 +421,7 @@ Control: every borrowed concept must map to a VelarOS package and remove an exis
 
 ## Explicitly Deferred
 
-- AirJelly proactive product flows.
+- Private experimental product flows.
 - cc-haha IM adapters, desktop UX, and release workflow patterns.
 - Public SDK surface.
 - Plugin marketplace.

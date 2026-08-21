@@ -6,7 +6,7 @@ import type { MemoryRecallItem } from '@velaros-ai/memory'
 import {
   resolveChatSuggestionMemoryScope,
   selectEligibleSuggestionMemories,
-} from '../../../../../apps/desktop/src/main/chat/ChatSuggestions'
+} from '../../../../../src/main/chat/ChatSuggestions'
 
 function memory(scopeId: string, claimId: string): MemoryRecallItem {
   return {

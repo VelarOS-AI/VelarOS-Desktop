@@ -15,7 +15,7 @@ import { test } from 'node:test'
 import {
   DesktopModPermissionGrantStore,
   ModPermissionGrantFileName as FileName,
-} from '../../../../../apps/desktop/src/main/storage/kernel/ModPermissionGrantStore'
+} from '../../../../../src/main/storage/kernel/ModPermissionGrantStore'
 
 async function withTempRoot(run: (root: string) => Promise<void>): Promise<void> {
   const root = await mkdtemp(join(tmpdir(), 'velaros-mod-permissions-'))

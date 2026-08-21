@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { resolveSidebarEditionLabel } from '../../../../../../../apps/desktop/src/renderer/src/components/shell/sidebar/sidebarEditionLabel.pure'
+import { resolveSidebarEditionLabel } from '../../../../../../../src/renderer/src/components/shell/sidebar/sidebarEditionLabel.pure'
 
 void describe('sidebar edition label', () => {
   void test('development mode wins over the embedded release channel', () => {

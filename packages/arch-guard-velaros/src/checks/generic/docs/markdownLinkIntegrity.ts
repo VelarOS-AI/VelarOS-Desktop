@@ -11,6 +11,7 @@ import { isAbsoluteLikePath, toRelativePosix } from '@velaros-ai/arch-guard/plug
  * options:
  *   - `docsDirs`: 待扫描的文档目录列表，默认 `["docs"]`。
  *   - `markdownExtensions`: 文件后缀，默认 `[".md"]`。
+ *   - `allowedMissingTargets`: 历史冻结文档中允许保留的旧拓扑链接，格式为 `文档::原始目标`。
  */
 const markdownLinkIntegrity = defineCheck({
   id: 'docs/markdown-link-integrity',
@@ -27,6 +28,9 @@ const markdownLinkIntegrity = defineCheck({
     const docsDirs = (context.options.docsDirs as readonly string[] | undefined) ?? ['docs']
     const extensions = new Set(
       (context.options.markdownExtensions as readonly string[] | undefined) ?? ['.md']
+    )
+    const allowedMissingTargets = new Set(
+      (context.options.allowedMissingTargets as readonly string[] | undefined) ?? []
     )
     const section = report.section('Docs links')
 
@@ -46,6 +50,7 @@ const markdownLinkIntegrity = defineCheck({
             continue
           }
           const relFile = toRelativePosix(context.rootDir, file)
+          if (allowedMissingTargets.has(`${relFile}::${rawTarget}`)) continue
           if (isAbsoluteLikePath(targetPath)) {
             section.add({
               ruleId: 'absolute-path',

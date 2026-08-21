@@ -9,7 +9,7 @@ import { AgentCapabilityExecutionEventType } from '@velaros-ai/agent/protocol/ag
 
 import {
   DesktopAgentCapabilityRuntime,
-} from '../../../../../apps/desktop/src/main/kernel/AgentCapabilityRuntime'
+} from '../../../../../src/main/kernel/AgentCapabilityRuntime'
 
 function deferred(): {
   promise: Promise<void>

@@ -2,15 +2,25 @@
 
 ## 模块范围
 
-- 代码目录：`apps/desktop/src/main/bootstrap/**`
-- 入口：`apps/desktop/src/main/index.ts`
+- 代码目录：`src/main/bootstrap/**`
+- 入口：`src/main/index.ts`
 
 ## 职责
 
 - 创建主进程长生命周期对象图。
-- 统一装配 service、runtime、storage、tool registry、agent runner 和 package providers。
+- 从 `src/mods/identityCatalog.ts` 读取跨进程纯身份闭集，由 main 侧 `src/mods/catalog.ts`
+  选择 bundled pack / release 工厂，再通过各 Mod `main/index.ts` 导出的
+  `main/contribution.ts` 装配其
+  service、runtime、storage adapter 与 tool-context contribution。
+- 统一装配 Host service、runtime、tool registry、agent runner 和 package providers。
 - 负责 warmup、IPC adapter 注册和 dispose。
 - 维护 Electron 主进程启动时的全局生命周期。
+- 按发行清单装配 Browser 等随包 Mod；Scheduled Tasks 作为官方可安装 Mod 在正式发行默认不携带，
+  未安装/未激活时不得注册其 main contribution。
+- 从同一 catalog 选择 System、Project、Browser、Development、Memory、Web Search、
+  Office、Computer Use、Agent Engines、Web Agent Bridge 与 Scheduled Tasks；main 与 renderer
+  main/renderer contribution catalog 必须与 `identityCatalog.ts` 同构；renderer 不得为了
+  同构校验导入会物化 manifest/bindings 的 `catalog.ts`。
 
 ## 不负责
 
@@ -18,6 +28,7 @@
 - 不写工具 schema。
 - 不直接实现 SQL、文件读写、模型调用。
 - 不把 feature runtime 反向导出成隐藏全局单例。
+- 不在 `src/main` 重建已经归属 `src/mods/<id>/main` 的业务目录。
 
 ## 入口文件
 
@@ -31,10 +42,13 @@
 ## 主流程
 
 ```text
-apps/desktop/src/main/index.ts
+src/main/index.ts
   -> Bootstrap.start()
   -> Composition.createServiceBundle()
-  -> createWorkspaceRuntime() / createSystemRuntime() / createExecutionRuntime()
+  -> src/mods/identityCatalog.ts
+  -> src/mods/catalog.ts（main/bundled pack + release）
+  -> src/mods/<id>/main/index.ts -> main/contribution.ts（允许显式空贡献）
+  -> Host createExecutionRuntime() / composition adapters
   -> Services.warmup()
   -> Services.registerHandlers()
   -> Services.dispose()
@@ -42,9 +56,13 @@ apps/desktop/src/main/index.ts
 
 ## 扩展点
 
-- 新增长期 runtime：在对应 feature 的 `Runtime.ts` 中装配，并把类型接入 `RuntimeTypes.ts`。
-- 新增 service：在 `Composition.createServiceBundle()` 中创建。
-- 新增 IPC adapter：在 `IpcAdapters.ts` 配置表中加入。
+- 新增官方业务 runtime/service：放入 `src/mods/<id>/main/**`，从该 Mod 的 `main/index.ts` 暴露窄端口，
+  再由 `Composition.createServiceBundle()` 装配。
+- 所有官方 Mod 都必须提供 `main/contribution.ts` 与 `main/index.ts`；没有 main 能力时注册空贡献，
+  不得缺入口，也不得为内置 Mod 直连一条特殊启动路径。
+- 新增纯 Host runtime/service：放入对应 `src/main` 宿主域，并在 Composition 接线。
+- 新增官方 Mod IPC adapter：先在该 Mod `main/contribution.ts` 声明，由
+  `IpcAdapters.ts` 统一物化；只有 Host IPC 才直接留在 Host 配置。
 
 ## 验证锚点
 

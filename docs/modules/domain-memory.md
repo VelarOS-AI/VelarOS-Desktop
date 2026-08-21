@@ -15,9 +15,10 @@
 
 - 记忆树内核：`packages/memory/src/memory-tree/**`
 - 记忆工具：`packages/memory/src/tools/memory/**`
-- Desktop 接入：`apps/desktop/src/main/memory/**`
+- Desktop Mod 接入：`src/mods/memory/main/**`
+- Desktop 设置贡献：`src/mods/memory/renderer/**`
 - 数据 schema：`packages/memory/src/memory-tree/schema/MemoryTreeSchema.ts`（由 v1 存储基线通过公开包导出引用）
-- Knowledge：`packages/memory/src/knowledge/**` 与 `apps/desktop/src/main/knowledge/**`
+- Knowledge：`packages/memory/src/knowledge/**` 与 `src/main/knowledge/**`
 - Kernel 接线：`packages/memory/src/adapter-kernel/**`
 
 记忆与 Knowledge 共用宿主数据库，但领域模型彼此独立。Knowledge 继续使用 `knowledgeEmbedding` 配置检索工作区文档、代码和配置；记忆第一版只使用 SQLite FTS 与树路径召回，不再依赖 embedding，也不再复用旧的扁平 `MemoryRecord`、memory vector store 或 curation pipeline。
@@ -72,6 +73,9 @@ Chat / Execution / Workspace / Computer Use / memory tool
 - `TurnRecallCoordinator` 在新一轮执行前召回相关 Claim，并写入当前轮次上下文。
 - 自动召回只进入模型 mid-run 上下文，不进入 renderer composer chip、聊天卡片或会话持久化数据。
 - `memory:save` 写 Evidence，`memory:search` 返回树路径召回，`memory:get` 读取 Claim 与证据，`memory:archive` 执行自然忘记。
+- `memory:*` / `knowledge:*` 工具、工具分类与两个内置 Skill 以
+  `src/mods/memory/manifest.ts` + `bindings` 为唯一注册源；Host 不再静态拼一份 Memory
+  工具清单。
 - 前端不再拥有旧 Memory CRUD IPC、记忆页、文件夹记忆、记忆会话或聊天记忆卡片；只保留设置页读取诊断和手动触发 Dream 的治理 IPC，后续可视化必须基于新内核重新设计。
 
 ## 设置
@@ -109,7 +113,8 @@ Chat / Execution / Workspace / Computer Use / memory tool
 - `packages/memory/src/knowledge/Runtime.ts`
 - `packages/memory/src/adapter-kernel/mount.ts`（三端口组装入口 `mountMemoryAdapter`）
 - `packages/memory/src/adapter-kernel/{EvidenceBridge,DreamScheduler,TurnRecallCoordinator,Service}.ts`
-- `apps/desktop/src/main/memory/HostIdleSignal.ts`（Electron 空闲信号端口实现，宿主胶水）
+- `src/mods/memory/main/HostIdleSignal.ts`（Electron 空闲信号端口实现，Memory Mod 的 Desktop adapter）
+- `src/mods/memory/manifest.ts`（Memory / Knowledge 工具、分类与 Skill 声明/绑定单源）
 
 ## 验证锚点
 

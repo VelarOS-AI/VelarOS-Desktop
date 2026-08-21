@@ -6,11 +6,11 @@ import type { AgentModSurfaceSnapshot } from '@velaros-ai/agent'
 import {
   expandDesktopAgentSurfaceAllowedCategories,
   filterDesktopAgentSurfaceCategories,
-} from '../../../../../apps/desktop/src/main/agent/DesktopAgentSurfaceCategories'
-import { resolveDesktopToolResidency } from '../../../../../apps/desktop/src/main/agent/DesktopToolResidency'
-import { resolveUnattendedRunToolPolicy } from '../../../../../apps/desktop/src/main/agent/unattended/UnattendedTaskToolPolicy'
-import { DesktopWorkspacePromptContributor } from '../../../../../apps/desktop/src/main/agent/DesktopWorkspacePromptContributor'
-import { DesktopWorkspaceIntentClassifier } from '../../../../../apps/desktop/src/main/agent/DesktopWorkspaceIntentClassifier'
+} from '../../../../../src/main/agent/DesktopAgentSurfaceCategories'
+import { resolveDesktopToolResidency } from '../../../../../src/main/agent/DesktopToolResidency'
+import { resolveUnattendedRunToolPolicy } from '../../../../../src/main/agent/unattended/UnattendedTaskToolPolicy'
+import { DesktopWorkspacePromptContributor } from '../../../../../src/main/agent/DesktopWorkspacePromptContributor'
+import { DesktopWorkspaceIntentClassifier } from '../../../../../src/main/agent/DesktopWorkspaceIntentClassifier'
 
 function modSurface(): AgentModSurfaceSnapshot {
   return {
@@ -121,14 +121,6 @@ void describe('Desktop agent tool residency', () => {
       },
     ])
     assert.deepEqual(classifier.classify('运行测试。', { scopeId: 'engine' }), [])
-    assert.deepEqual(classifier.classify('修改游戏源码并运行测试。', { scopeId: 'game' })[0], {
-      domainId: 'project',
-      categoryIds: ['project-changes', 'project-execution', 'development-code'],
-      requiresDiscovery: true,
-      requiresEvidence: true,
-      requiresMutation: true,
-      requiresValidation: true,
-    })
     assert.deepEqual(
       classifier.classify(
         '系统文件能力的路径仅以授权目录为边界，内部 logPath 属于受管续取能力。用户要删除定时任务“临时巡检”。',
@@ -180,7 +172,6 @@ void describe('Desktop agent tool residency', () => {
   void test('keeps available mod tools pageable instead of excluding or pinning them', () => {
     const residency = resolveDesktopToolResidency({
       scope: 'project',
-      isGameModActive: false,
       modSurface: modSurface(),
       getToolNamesForCategories: (categoryIds) =>
         categoryIds.flatMap((categoryId) =>
@@ -219,7 +210,6 @@ void describe('Desktop agent tool residency', () => {
         categories: ['system'],
         scope: 'system',
         allowedCategories: ['agent-control', 'system'],
-        isGameModActive: false,
       }),
       ['system-files', 'system-execution', 'system-processes', 'system-desktop']
     )

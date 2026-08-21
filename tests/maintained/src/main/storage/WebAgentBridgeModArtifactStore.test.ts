@@ -4,9 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 
-import {
-  WebAgentBridgeModArtifactStore,
-} from '../../../../../apps/desktop/src/main/storage/resources/WebAgentBridgeModArtifactStore'
+import { WebAgentBridgeModArtifactStore } from '@mods/web-agent-bridge/main/WebAgentBridgeModArtifactStore'
 
 void describe('WebAgentBridgeModArtifactStore', () => {
   void test('accepts only the bundled Mod envelope with a matching MV3 extension', async () => {

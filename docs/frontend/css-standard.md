@@ -2,7 +2,7 @@
 
 > **决策记录（2026-05-31）**  
 > 1. **Token 权威源**：`@velaros-ai/ui` 的 `src/styles/tokens/design-tokens.css`——该包住 **VelarOS-Platform 单仓**
->    （`../VelarOS-Platform/packages/ui/src/styles/tokens/design-tokens.css`）。`apps/desktop/src/renderer/src/index.css`
+>    （`../VelarOS-Platform/packages/ui/src/styles/tokens/design-tokens.css`）。`src/renderer/src/index.css`
 >    只做入口聚合，不再作为 token 定义处。arch-guard 已同时校验两处。
 > 2. **Workbench 视觉域**：保留 `--workbench-*` IDE 域与现有观感；迁移时只把裸 px/hex 映射到 token 或 scoped workbench 变量，不引入新视觉语言。  
 > 3. **IPC 注入**：hooks 层以 `*/ipc/**` effects 模块为边界；展示组件用 capabilities context 注入（见 `ChatToolRenderCapabilitiesProvider`）。  

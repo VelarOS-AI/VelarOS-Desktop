@@ -7,11 +7,11 @@ import {
   deriveSessionTitle,
   resolveLatestMessageRunScope,
   resolveNewUserMessageConversationKind,
-} from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionMessageState'
+} from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionMessageState'
 import {
   projectProductConversationMessageForUi,
   restoreConversationMessageForProduct,
-} from '../../../../../../apps/desktop/src/renderer/src/runtime/conversation/projectProductConversationForUi'
+} from '../../../../../../src/renderer/src/runtime/conversation/projectProductConversationForUi'
 
 function message(
   id: string,

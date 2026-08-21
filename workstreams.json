@@ -10,7 +10,7 @@
     "rootLevelFilesAreShared": true,
     "globs": [
       "docs/**",
-      "release-notes/**",
+      "resources/release-notes/**",
       ".arch-guard/**",
       "scratchpad/**",
       ".vscode/**",
@@ -49,15 +49,15 @@
       "globs": []
     },
     "desktop": {
-      "description": "终局根仓残余 = velaros-desktop 参考产品：Electron renderer 壳 + main 宿主（窗口 / 托盘 / safeStorage / updater / pet / onboarding）+ webview 内嵌浏览引擎 + IPC 传输层 + 打包资产 + 内嵌构建配置。批 0b 之后源码全在 apps/desktop/src/（根 src/ 已不存在）。",
+      "description": "终局根仓残余 = velaros-desktop 参考产品：Electron renderer 壳 + main 宿主（窗口 / 托盘 / safeStorage / updater / onboarding）+ webview 内嵌浏览引擎 + IPC 传输层 + 打包资产 + 内嵌构建配置。产品源码统一位于根 src/。",
       "futureRepo": "velaros-apps",
       "owner": "",
       "globs": [
-        "apps/desktop/**",
+        "src/**",
         "packages/ipc/**",
-        "dev/**",
-        "build/**",
-        "skills-market/**",
+        "resources/mods/**",
+        "resources/packaging/**",
+        "resources/skills/**",
         "tests/**"
       ]
     },
@@ -67,7 +67,6 @@
       "owner": "",
       "globs": [
         "scripts/**",
-        "tools/**",
         "packages/arch-guard/**",
         "packages/arch-guard-velaros/**",
         ".github/**",

@@ -1,0 +1,93 @@
+import type { JourneySpec } from '@velaros-ai/agent-lab/protocol'
+import { parseJourneySpec } from '@velaros-ai/agent-lab/protocol'
+import type { RealTaskCase } from '@velaros-ai/agent-lab/workload'
+
+import { realTaskAcceptanceRevision } from './RealTaskAcceptance'
+import { taskWorkspaceIsolation } from './SessionTopology'
+
+const VisionTestProvider = 'test-provider'
+const VisionTestModel = 'vision-model'
+
+export function replayJourney(taskCase: RealTaskCase): JourneySpec {
+  const workspaceIsolation = taskWorkspaceIsolation(taskCase)
+  const originDescription =
+    taskCase.origin.kind === 'observed'
+      ? `真实任务 ${taskCase.origin.recordId}`
+      : '经公开基准方法审阅的定制真题'
+  return parseJourneySpec({
+    id: taskCase.id,
+    version: taskCase.version,
+    title: taskCase.title,
+    description: `显式复跑${originDescription}`,
+    tags: ['real-task-replay'],
+    space: taskCase.surface,
+    budget: {
+      toolCalls: null,
+      workingMs: null,
+      wallClockMs: 7_200_000,
+      tokens: null,
+      legs: 1,
+    },
+    setup: {
+      adapter: taskCase.workspace.adapter,
+      parameters: {
+        ...taskCase.workspace.parameters,
+        reference: taskCase.workspace.reference,
+        digest: taskCase.workspace.digest,
+      },
+      hygiene: [
+        'continuous-conversation',
+        workspaceIsolation === 'isolated' ? 'isolated-workspace' : 'shared-workspace',
+        'no-credentials',
+        'explicit-replay',
+      ],
+    },
+    gatingDetectorIds: [
+      'stuck-streaming-block',
+      'stuck-running-tool',
+      'placeholder-leak',
+      'tool-retry-loop',
+    ],
+    legs: [
+      {
+        id: 'real-task',
+        title: taskCase.title,
+        prompt: taskCase.prompt,
+        weight: 1,
+        blocking: true,
+        budget: null,
+        continueOn: [],
+        driverParameters:
+          taskCase.coverage.modelRequirement === 'vision'
+            ? { config: { provider: VisionTestProvider, model: VisionTestModel } }
+            : {},
+        criteria: [
+          {
+            id: 'native-execution-terminal',
+            verifierId: 'desktop-execution-terminal',
+            parameters: {},
+            weight: 1,
+            gate: true,
+          },
+          {
+            id: 'real-task-acceptance',
+            verifierId: 'desktop-real-task-acceptance',
+            parameters: {
+              contracts: taskCase.acceptance,
+              revision: realTaskAcceptanceRevision(taskCase.acceptance),
+            },
+            weight: 1,
+            gate: true,
+          },
+          {
+            id: 'storage-integrity',
+            verifierId: 'desktop-storage-integrity',
+            parameters: {},
+            weight: 1,
+            gate: true,
+          },
+        ],
+      },
+    ],
+  })
+}

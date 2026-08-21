@@ -26,10 +26,7 @@ const browserCompositionBoundary = defineCheck({
   defaultSeverity: 'error',
   run({ context, report }) {
     const section = report.section('Browser composition boundary')
-    const packageDir = resolve(
-      context.rootDir,
-      'node_modules/@velaros-ai/browser'
-    )
+    const packageDir = resolve(context.rootDir, 'node_modules/@velaros-ai/browser')
     const distributionDir = resolve(packageDir, 'dist/composition')
 
     if (!existsSync(resolve(packageDir, 'package.json'))) {
@@ -62,11 +59,11 @@ const browserCompositionBoundary = defineCheck({
 
     const desktopAdapterFile = resolve(
       context.rootDir,
-      'apps/desktop/src/renderer/src/runtime/browser/desktopBrowserCompositionAdapter.ts'
+      'src/mods/browser/renderer/runtime/browser/desktopBrowserCompositionAdapter.ts'
     )
     if (!existsSync(desktopAdapterFile)) {
       section.add(
-        'apps/desktop/src/renderer/src/runtime/browser/desktopBrowserCompositionAdapter.ts: Desktop 必须提供受控浏览器 renderer 适配器。'
+        'src/mods/browser/renderer/runtime/browser/desktopBrowserCompositionAdapter.ts: Browser Mod 必须提供受控浏览器 renderer 适配器。'
       )
     }
   },

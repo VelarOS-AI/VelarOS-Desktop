@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { DefaultRendererPreferences } from '../../../../../../apps/desktop/src/shared/constants/config'
+import { DefaultRendererPreferences } from '../../../../../../src/shared/constants/config'
 import {
   DEFAULT_PRIMARY_COLOR,
   normalizePrimaryColor,
-} from '../../../../../../apps/desktop/src/renderer/src/utils/style/primaryColorTheme'
+} from '../../../../../../src/renderer/src/utils/style/primaryColorTheme'
 
 void describe('primary color normalization', () => {
   void test('uses the former onboarding blue preset as the default', () => {

@@ -1,0 +1,20 @@
+@reference "@/index.css";
+
+.selectControl {
+  width: min(100%, 212px);
+}
+
+.icon {
+  display: block;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  object-fit: contain;
+}
+
+@media (max-width: 960px) {
+  .selectControl {
+    width: 100%;
+  }
+}

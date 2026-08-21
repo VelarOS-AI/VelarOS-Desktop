@@ -209,7 +209,7 @@ v1 刻意不自建 TLS/PKI:局域网自签证书的分发与 pinning 是长期�
 | `packages/system`、`packages/project` | 两份命令策略都补了 Windows 危险命令与只读命令词表 |
 | `packages/remote-host/src/mcp` + bin `velaros-remote-mcp` | agent 面 MCP 适配器（Codex / Claude Code 走这条） |
 | `packages/remote-host/src/composition` | Remote Host 领域服务；不再定义 Mod 身份 |
-| `apps/desktop`（薄壳） | safeStorage 凭据端口、`system.remoteHost` 原生配置、连接生命周期、动态工具面 sink 与 shared / on-demand 类别 |
+| `src`（Desktop 薄壳） | safeStorage 凭据端口、`system.remoteHost` 原生配置、连接生命周期、动态工具面 sink 与 shared / on-demand 类别 |
 
 **没做完，别当它已经好了**
 
@@ -230,7 +230,7 @@ v1 刻意不自建 TLS/PKI:局域网自签证书的分发与 pinning 是长期�
 
 同一条判决（§15 原则四）也适用于扩展桥，但它**不是一批能搬完的**，先记清体量再排期：
 
-- 散在 Desktop 的 **22 个文件**（`grep -rl ExternalAgent apps/desktop/src`）。
+- 散在 Desktop 的 **22 个文件**（`grep -rl ExternalAgent src`）。
 - `assembleExternalAgent` 吃 **9 个运行时依赖**：execution / tool / config / memory / knowledge /
   system / workspace / cloudAccount / 网页桥准入谓词。
 

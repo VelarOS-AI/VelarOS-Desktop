@@ -18,19 +18,19 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-import { parseModShellContributions } from '../../apps/desktop/src/main/kernel/ModShellContributions.ts'
+import { parseModShellContributions } from '../../src/main/kernel/ModShellContributions.ts'
 import {
   buildChatSpaceDockContributions,
   buildProjectStageActionContributions,
   WorkspaceStageActionContributionIds,
-} from '../../apps/desktop/src/renderer/src/features/shell/contributions/builtinShellContributions.ts'
+} from '../../src/renderer/src/features/shell/contributions/builtinShellContributions.ts'
 import {
   collectModShellContributionBindings,
   materializeModShellActionContributions,
   materializeModShellDockContributions,
   materializeModShellSidePanelContributions,
-} from '../../apps/desktop/src/renderer/src/features/shell/contributions/modShellContributionModel.ts'
-import { executeShellCommand } from '../../apps/desktop/src/renderer/src/features/shell/contributions/shellContributionIntents.ts'
+} from '../../src/renderer/src/features/shell/contributions/modShellContributionModel.ts'
+import { executeShellCommand } from '../../src/renderer/src/features/shell/contributions/shellContributionIntents.ts'
 import {
   buildShellContributionIndex,
   defineShellActionContribution,
@@ -38,7 +38,7 @@ import {
   defineShellSidePanelContribution,
   evaluateShellContributionWhen,
   resolveVisibleShellContributions,
-} from '../../apps/desktop/src/renderer/src/features/shell/contributions/shellContributionRegistry.ts'
+} from '../../src/renderer/src/features/shell/contributions/shellContributionRegistry.ts'
 
 let assertions = 0
 function step(name, fn) {
@@ -360,10 +360,10 @@ console.log('shellContributionWiring: 壳 UI 三轴贡献构造级探针')
 // ─── ④：绞杀者验收（内置面走同一注册表，专有路径物理删除） ──────────────────
 {
   const chromeSource = readSource(
-    'apps/desktop/src/renderer/src/features/chat/surfaces/ChatWorkspaceStageChrome.tsx'
+    'src/renderer/src/features/chat/surfaces/ChatWorkspaceStageChrome.tsx'
   )
   const switcherSource = readSource(
-    'apps/desktop/src/renderer/src/features/chat/surfaces/ChatSpaceSwitcher.tsx'
+    'src/renderer/src/features/chat/surfaces/ChatSpaceSwitcher.tsx'
   )
 
   step('④ 舞台按钮的手写 topBarControls 常量已物理删除（注释里的历史说明不算）', () => {
@@ -463,7 +463,7 @@ console.log('shellContributionWiring: 壳 UI 三轴贡献构造级探针')
   // 这一格钉的是「别再往舞台注册项里塞回去」——塞回去就会每种舞台各出一个扳手。
   step('④ 调试面板开关已移出舞台注册项，收在顶栏溢出菜单里', () => {
     const builtinSource = readSource(
-      'apps/desktop/src/renderer/src/features/shell/contributions/builtinShellContributions.ts'
+      'src/renderer/src/features/shell/contributions/builtinShellContributions.ts'
     )
     assert.ok(
       !/debugPane\s*:/u.test(builtinSource),
@@ -475,7 +475,7 @@ console.log('shellContributionWiring: 壳 UI 三轴贡献构造级探针')
     )
 
     const overflowSource = readSource(
-      'apps/desktop/src/renderer/src/features/chat/surfaces/ChatTopBarOverflowMenu.tsx'
+      'src/renderer/src/features/chat/surfaces/ChatTopBarOverflowMenu.tsx'
     )
     assert.ok(
       overflowSource.includes('onToggleDebugPane') && overflowSource.includes('debug.panelLabel'),

@@ -11,8 +11,8 @@ import {
 
 const SourceExtensions = new Set(['.js', '.jsx', '.mjs', '.mts', '.ts', '.tsx'])
 const RendererFacingSourceDirectories = Object.freeze([
-  'apps/desktop/src/renderer',
-  'apps/desktop/src/shared',
+  'src/renderer',
+  'src/shared',
   'packages/ipc/src',
 ])
 const PortablePackageEntries: ReadonlyMap<string, string> = new Map([

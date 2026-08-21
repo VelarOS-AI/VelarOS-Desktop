@@ -24,31 +24,42 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join, relative, sep } from 'node:path'
+import { homedir, tmpdir } from 'node:os'
+import { join, relative, resolve, sep } from 'node:path'
 
 import JSZip from 'jszip'
 
-import { ModSkillProvider } from '../../apps/desktop/src/main/agent/skills/ModSkillProvider.ts'
-import { DesktopAgentModRuntime } from '../../apps/desktop/src/main/kernel/AgentModRuntime.ts'
-import { ModMarketClient } from '../../apps/desktop/src/main/kernel/ModMarketClient.ts'
+import { ModSkillProvider } from '../../src/main/agent/skills/ModSkillProvider.ts'
+import { DesktopAgentModRuntime } from '../../src/main/kernel/AgentModRuntime.ts'
+import { ModMarketClient } from '../../src/main/kernel/ModMarketClient.ts'
 import {
   createDesktopAgentModPackReader,
   DesktopAgentModPackStore,
-} from '../../apps/desktop/src/main/storage/kernel/AgentModPackStore.ts'
-import { stageModMarketPack } from '../../apps/desktop/src/main/storage/kernel/ModMarketStaging.ts'
+} from '../../src/main/storage/kernel/AgentModPackStore.ts'
+import { stageModMarketPack } from '../../src/main/storage/kernel/ModMarketStaging.ts'
 import {
   canonicalizeModSignaturePayload,
   computeModArtifactDigest,
   ModSignatureFileName,
-} from '../../apps/desktop/src/main/storage/kernel/ModSignature.ts'
-import { VelarModArchiveImporter } from '../../apps/desktop/src/main/storage/kernel/VelarModArchive.ts'
+} from '../../src/main/storage/kernel/ModSignature.ts'
+import { VelarModArchiveImporter } from '../../src/main/storage/kernel/VelarModArchive.ts'
 import {
   AppResourcePluginIdList,
   isAppResourcePluginId,
-} from '../../apps/desktop/src/shared/constants/appResourcePlugins.ts'
+} from '../../src/shared/constants/appResourcePlugins.ts'
 
-const SIGNING_KEY_PATH = join(import.meta.dir, '..', 'tools', '.invite-signing-key.pem')
+const SIGNING_KEY_PATH = resolve(
+  process.env.VELAROS_MOD_SIGNING_KEY_PATH ??
+    join(
+      homedir(),
+      'Library',
+      'Application Support',
+      'VelarOS Developer',
+      'Desktop',
+      'keys',
+      'invite-signing-key.pem'
+    )
+)
 const KEY_ID = 'velaros-mod-signing-v1'
 
 let assertions = 0
@@ -416,8 +427,7 @@ step('远端 4 个外置开源插件全部可解析（闭集成员）', () => {
 step('cloakbrowser 不在资源插件闭集里（已内置，不是可装插件）', () => {
   assert.ok(!isAppResourcePluginId('cloakbrowser'))
 })
-step('AirJelly 本地插件与网页桥 Mod 都不在远端插件闭集', () => {
-  assert.ok(!isAppResourcePluginId('airjelly-injector'))
+step('网页桥 Mod 不在远端资源插件闭集', () => {
   assert.ok(!isAppResourcePluginId('web-agent-bridge'))
   assert.ok(!isAppResourcePluginId('velaros.web-agent-bridge'))
 })

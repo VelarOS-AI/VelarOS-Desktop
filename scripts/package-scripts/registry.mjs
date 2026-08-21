@@ -170,7 +170,7 @@ const ROOT_SCRIPT_METADATA = {
   'skills:archive': {
     category: CATEGORY_LABELS.packaging,
     audience: AUDIENCE_LABELS.release,
-    summary: '把 skills-market 内容打包成应用内技能市场分发产物。',
+    summary: '把 resources/skills 内容打包成应用内技能市场分发产物。',
   },
   'scripts:help': {
     category: CATEGORY_LABELS.docs,

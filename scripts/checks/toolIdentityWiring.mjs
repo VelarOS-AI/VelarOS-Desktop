@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createToolTransportProjection } from '@velaros-ai/agent'
-import { parseCustomAgentToolCategories } from '../../apps/desktop/src/main/agent/custom-agents/CustomAgentToolCategories.ts'
+import { parseCustomAgentToolCategories } from '../../src/main/agent/custom-agents/CustomAgentToolCategories.ts'
 
 let assertions = 0
 function step(name, run) {
@@ -28,7 +28,7 @@ step('① transport plan 从完整注册目录编译，可见工具只做稳定�
   )
 
   const registrySource = readFileSync(
-    new URL('../../apps/desktop/src/main/tools/ToolRegistry.ts', import.meta.url),
+    new URL('../../src/main/tools/ToolRegistry.ts', import.meta.url),
     'utf8'
   )
   assert.ok(registrySource.includes('createToolTransportProjection('))

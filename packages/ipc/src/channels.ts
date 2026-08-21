@@ -52,24 +52,8 @@ export enum IpcChannel {
   Chat_HookResolveConfirmation = 'chat:hook-resolve-confirmation',
   Chat_HookArmHandoff = 'chat:hook-arm-handoff',
   Chat_HookResolveHandoff = 'chat:hook-resolve-handoff',
-  App_OpenPetWindow = 'app:open-pet-window',
-  Pet_SetAuthenticationReady = 'pet:set-authentication-ready',
-  Pet_Dismiss = 'pet:dismiss',
-  Pet_OpenContextMenu = 'pet:open-context-menu',
-  Pet_GetState = 'pet:get-state',
-  Pet_SetExpanded = 'pet:set-expanded',
-  Pet_Move = 'pet:move',
-  Pet_SetMousePassthrough = 'pet:set-mouse-passthrough',
-  Pet_Chat = 'pet:chat',
-  Pet_ChatReply = 'pet:chat-reply',
-  Pet_ShowVoiceGuideFeature = 'pet:show-voice-guide-feature',
-  Pet_ControlOnboardingTour = 'pet:control-onboarding-tour',
-  Pet_GetOnboardingTourContext = 'pet:get-onboarding-tour-context',
   Onboarding_GuideCommand = 'onboarding:guide-command',
   Onboarding_GuideResult = 'onboarding:guide-result',
-  Onboarding_VoiceGuideFeature = 'onboarding:voice-guide-feature',
-  Onboarding_VoiceTourCommand = 'onboarding:voice-tour-command',
-  Onboarding_SetVoiceTourContext = 'onboarding:set-voice-tour-context',
   Chat_Abort = 'chat:abort',
   Chat_TranslateThinking = 'chat:translate-thinking',
   Chat_SummarizeForHandoff = 'chat:summarize-for-handoff',
@@ -183,6 +167,9 @@ export enum IpcChannel {
   // 免得两个 mod 的写入互相覆盖（chat/system 那种整块替换在这里会丢别人的值）。
   Config_GetModSettings = 'config:get-mod-settings',
   Config_PatchModSettings = 'config:patch-mod-settings',
+  // 联网搜索 Mod 的安全凭据面；普通参数仍走 config:*-mod-settings 单源。
+  WebSearch_GetCredentialStatus = 'web-search:get-credential-status',
+  WebSearch_SetApiKey = 'web-search:set-api-key',
   /**
    * 主进程侧改了配置后的失效通知（renderer 收到即重读）。
    *
@@ -191,12 +178,6 @@ export enum IpcChannel {
    * 就会用陈旧快照把补丁覆盖回去——补丁静默回滚，且没有任何报错。
    */
   Config_ChangedExternally = 'config:changed-externally',
-
-  // 哈基米 OpenAI Realtime 语音（长期 Key 只在主进程）
-  RealtimeAudio_GetSettings = 'realtime-audio:get-settings',
-  RealtimeAudio_UpdateSettings = 'realtime-audio:update-settings',
-  RealtimeAudio_CreateClientSecret = 'realtime-audio:create-client-secret',
-  RealtimeAudio_CreateWebRtcCall = 'realtime-audio:create-webrtc-call',
 
   // Scheduler（定时任务）
   Scheduler_ListTasks = 'scheduler:list-tasks',
@@ -247,19 +228,6 @@ export enum IpcChannel {
   // Models
   Model_ListProviderModels = 'model:list-provider-models',
   Model_ValidateProviderRuntime = 'model:validate-provider-runtime',
-
-  // AI Game Engine
-  Game_GetRuntimeState = 'game:get-runtime-state',
-  Game_AttachRuntimePage = 'game:attach-runtime-page',
-  Game_DetachRuntimePage = 'game:detach-runtime-page',
-  Game_ReloadRuntimePage = 'game:reload-runtime-page',
-  Game_RuntimeStateChanged = 'game:runtime-state-changed',
-  Game_GetStageSnapshot = 'game:get-stage-snapshot',
-  Game_RunRuntime = 'game:run-runtime',
-  Game_StopRuntime = 'game:stop-runtime',
-  Game_CaptureScreenshot = 'game:capture-screenshot',
-  Game_ReadDebugSnapshot = 'game:read-debug-snapshot',
-  Game_SetOverlayVisible = 'game:set-overlay-visible',
 
   // Desktop aggregate
   Desktop_GetSpaceOverview = 'desktop:get-space-overview',

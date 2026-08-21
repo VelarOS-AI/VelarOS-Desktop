@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import type { AppResourcePluginRecord } from '@velaros/ipc'
+import { SettingsTabRouteRedirects, type AppResourcePluginRecord } from '@velaros/ipc'
 
-import { getMarketplacePluginRecords } from '../../../../../../apps/desktop/src/renderer/src/hooks/settings/appResourcePluginMarketplace.pure'
+import { getMarketplacePluginRecords } from '../../../../../../src/renderer/src/hooks/settings/appResourcePluginMarketplace.pure'
 
 const missingPlugin: AppResourcePluginRecord = {
   id: 'computeruse',
@@ -22,6 +22,10 @@ const missingPlugin: AppResourcePluginRecord = {
 }
 
 void describe('plugin marketplace records', () => {
+  void test('keeps the Plugins tab as a direct route for Computer Use discovery', () => {
+    assert.equal(Object.hasOwn(SettingsTabRouteRedirects, 'plugins'), false)
+  })
+
   void test('keeps an uninstalled supported plugin visible', () => {
     const plugins = getMarketplacePluginRecords({ generatedAt: 123, plugins: [missingPlugin] })
 

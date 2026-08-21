@@ -14,28 +14,23 @@ const WorkbenchPackageImportPattern =
 const ForbiddenDesktopWorkbenchRoots = [
   'apps/workbench',
   'packages/workbench',
-  'apps/desktop/src/main/workspace/workbench',
-  'apps/desktop/src/renderer/src/features/workbench',
-  'apps/desktop/src/renderer/src/runtime/workbench',
+  'src/main/workspace/workbench',
+  'src/renderer/src/features/workbench',
+  'src/renderer/src/runtime/workbench',
 ] as const
 const ForbiddenLiveWorkbenchArtifacts = [
   {
-    path: 'apps/desktop/src/renderer/src/pages/registry/pageDefinitions.tsx',
+    path: 'src/renderer/src/pages/registry/pageDefinitions.tsx',
     pattern: /(?:id|path)\s*:\s*['"]\/?workbench['"]/u,
     message: 'Desktop 页面注册表不得恢复 Workbench 页面或路由。',
   },
   {
-    path: 'apps/desktop/src/renderer/src/pages/registry/pageTypes.ts',
+    path: 'src/renderer/src/pages/registry/pageTypes.ts',
     pattern: /['"]workbench['"]/u,
     message: 'Desktop 页面类型不得恢复 Workbench page id。',
   },
   {
-    path: 'apps/desktop/src/main/pet/ProductManual.ts',
-    pattern: /(?:id|page)\s*:\s*['"]workbench['"]|sidebar-nav-workbench/u,
-    message: 'Desktop 产品手册不得宣称存在 Workbench 页面或导航入口。',
-  },
-  {
-    path: 'apps/desktop/src/main/realtimeAudio/Service.ts',
+    path: 'src/main/realtimeAudio/Service.ts',
     pattern: /enum\s*:\s*\[[^\]]*['"]workbench['"]/u,
     message: 'Desktop 实时语音工具不得把 Workbench 当作可打开页面或本地功能。',
   },
@@ -45,7 +40,7 @@ const ForbiddenLiveWorkbenchArtifacts = [
     message: 'Desktop Hooks CLI 不得伪装成 Workbench 启动器。',
   },
   {
-    path: 'apps/desktop/src/main/workspace/domain/signals/Coordinator.ts',
+    path: 'src/mods/project/main/domain/signals/Coordinator.ts',
     pattern: /recordFromWorkbench|WorkbenchReportAgentWorkspaceSignalsRequest/u,
     message: 'Desktop 工作区信号协调器不得保留无调用方的内嵌 Workbench 编辑器桥。',
   },
@@ -96,7 +91,7 @@ const workbenchProductBoundary = defineCheck({
 
     const sessionHandlersPath = resolve(
       context.rootDir,
-      'apps/desktop/src/main/hooks/DesktopHookSessionHandlers.ts'
+      'src/main/hooks/DesktopHookSessionHandlers.ts'
     )
     if (
       existsSync(sessionHandlersPath) &&
@@ -105,14 +100,11 @@ const workbenchProductBoundary = defineCheck({
       )
     ) {
       section.add(
-        'apps/desktop/src/main/hooks/DesktopHookSessionHandlers.ts: Desktop 不得把 Workbench 启动协议映射为聊天会话。'
+        'src/main/hooks/DesktopHookSessionHandlers.ts: Desktop 不得把 Workbench 启动协议映射为聊天会话。'
       )
     }
 
-    const hookGatewayPath = resolve(
-      context.rootDir,
-      'apps/desktop/src/main/hooks/VelarHookCommandGateway.ts'
-    )
+    const hookGatewayPath = resolve(context.rootDir, 'src/main/hooks/VelarHookCommandGateway.ts')
     if (existsSync(hookGatewayPath)) {
       const source = stripCodeComments(context.cache.readSource(hookGatewayPath))
       if (
@@ -121,12 +113,12 @@ const workbenchProductBoundary = defineCheck({
         )
       ) {
         section.add(
-          'apps/desktop/src/main/hooks/VelarHookCommandGateway.ts: 旧 start_workbench_session 协议必须明确返回 UNSUPPORTED_PRODUCT。'
+          'src/main/hooks/VelarHookCommandGateway.ts: 旧 start_workbench_session 协议必须明确返回 UNSUPPORTED_PRODUCT。'
         )
       }
     }
 
-    const desktopSourceDir = resolve(context.rootDir, 'apps/desktop/src')
+    const desktopSourceDir = resolve(context.rootDir, 'src')
     if (existsSync(desktopSourceDir)) {
       for (const file of collectFiles(desktopSourceDir, SourceExtensions)) {
         const source = stripCodeComments(context.cache.readSource(file))
@@ -139,24 +131,21 @@ const workbenchProductBoundary = defineCheck({
     }
 
     for (const requiredPath of [
-      'apps/desktop/src/main/workspace/project/Service.ts',
-      'apps/desktop/src/renderer/src/features/chat/surfaces/ChatProjectWorkspaceStage.tsx',
-      'apps/desktop/src/renderer/src/features/codeViewer/CodeViewerFileTree.tsx',
+      'src/mods/project/main/project/Service.ts',
+      'src/mods/project/renderer/features/chat/ChatProjectWorkspaceStage.tsx',
+      'src/renderer/src/features/codeViewer/CodeViewerFileTree.tsx',
     ]) {
       if (!existsSync(resolve(context.rootDir, requiredPath))) {
         section.add(`${requiredPath}: Desktop 聊天页轻量项目表面不可缺失。`)
       }
     }
 
-    const projectServicePath = resolve(
-      context.rootDir,
-      'apps/desktop/src/main/workspace/project/Service.ts'
-    )
+    const projectServicePath = resolve(context.rootDir, 'src/mods/project/main/project/Service.ts')
     if (existsSync(projectServicePath)) {
       const source = stripCodeComments(context.cache.readSource(projectServicePath))
       if (/\b(?:save|write|delete|rename|move|restore)File\s*\(/u.test(source)) {
         section.add(
-          'apps/desktop/src/main/workspace/project/Service.ts: 轻量项目表面不得重新引入文件写能力。'
+          'src/mods/project/main/project/Service.ts: 轻量项目表面不得重新引入文件写能力。'
         )
       }
     }

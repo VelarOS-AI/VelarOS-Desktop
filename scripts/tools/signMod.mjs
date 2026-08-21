@@ -1,22 +1,34 @@
 #!/usr/bin/env node
 // 用途：用 Ed25519 私钥给一个 mod pack 目录签名，产出 velaros.mod.sig.json（marketplace-signed 的安全门凭证）。
 //
-// 与桌面端验签器 apps/desktop/src/main/storage/kernel/ModSignature.ts 同一套算法：
+// 与桌面端验签器 src/main/storage/kernel/ModSignature.ts 同一套算法：
 //   产物摘要 = 对「除签名文件外」每个文件按 POSIX 相对路径排序，逐行 `<path>\n<sha256(bytes) b64url>`，
 //             拼接后再 sha256/base64url。
 //   载荷 {modId, version, artifactDigest} 规范化(键排序) 后 Ed25519 单发签名(base64url)。
 //
 // 用法：
 //   node scripts/tools/signMod.mjs <packDir> [--key <pem>] [--key-id <id>]
-// 默认私钥 = scripts/tools/.invite-signing-key.pem（与邀请码同一把密码学基建），
+// 默认私钥住仓库外的 VelarOS Developer 配置目录；VELAROS_MOD_SIGNING_KEY_PATH 可覆盖，
 // 默认 keyId = velaros-mod-signing-v1（必须与 ModSignature.TrustedModSigningKeys 里的条目一致）。
 import { createHash, createPrivateKey, createPublicKey, sign as signBytes } from 'node:crypto'
 import { readdir, readFile, writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
-const DEFAULT_KEY_PATH = resolve(SCRIPT_DIR, '.invite-signing-key.pem')
+const DEFAULT_KEY_PATH = resolve(
+  process.env.VELAROS_MOD_SIGNING_KEY_PATH ??
+    join(
+      homedir(),
+      'Library',
+      'Application Support',
+      'VelarOS Developer',
+      'Desktop',
+      'keys',
+      'invite-signing-key.pem'
+    )
+)
 const DEFAULT_KEY_ID = 'velaros-mod-signing-v1'
 const MANIFEST_FILE = 'velaros.mod.json'
 const SIGNATURE_FILE = 'velaros.mod.sig.json'

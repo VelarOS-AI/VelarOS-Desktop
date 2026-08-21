@@ -121,7 +121,7 @@
 上一版要整条退役该机制。驳回一半：删它要动 `appSettingsWindowRoute.ts` 三件套 + `settingsRouteContract.ts` 的 `debugOnly` 位 + `settingsPageTabs.tsx` 过滤分支 + 主进程 `DesktopHookControlPlaneHandlers` 的打包版拒绝分支 + 文档，而「按调试档隐藏东西」这件事并未消失（判决 6 的档 3 就是它）。保留机制、数组置空并加一句注释说明「刻意为空，新增 debugOnly tab 时往这里加」，成本三行。
 
 **判决 6 — `visibility` 由壳派生，`internal` 的 mod 在非 debug 档**完全不渲染**。**
-派生规则：`kind === 'system' && defaultEnabled === true` → `internal`，其余 → `user`。含义：随包且默认开 = 基础设施（用户没有决策要做）；随包但默认关 = 可选功能（必须露出来让用户开）。按此 system/project/development/browser → internal，**game / remote-host → user**，正好修掉它们在打包版没有任何启用入口的现存 bug。
+派生规则：`kind === 'system' && defaultEnabled === true` → `internal`，其余 → `user`。含义：随包且默认开 = 基础设施（用户没有决策要做）；随包但默认关 = 可选功能（必须露出来让用户开）。按此 system/project/development/browser → internal，remote-host 或外置可选能力 → user，正好修掉可选能力在打包版没有任何启用入口的现存 bug。
 上一版把 internal 折叠成左栏一行「▸ 系统内部模块 (4)」并宣称「无需 debug 档」，那不是「不对外展示」，是「展示了但收起来了」。本稿改为：**非 debug 档下这一行都不出现**。排障通道由两条契约保证兜住（见 §6.2），不靠界面可见性。永不给 mod 自己声明 visibility（恶意 mod 会自称 internal 藏起来）。
 
 **判决 7 — 入口恒显、内容分级：两个正交旋钮。**
@@ -135,7 +135,7 @@ Mods 页入口不加任何门控。付费插件的管理面若藏在 debug 档�
 正解：`KernelPermissionRequest` 加第一等字段 `readonly callerModuleId?: string`，`KernelModuleHost` 与 `ModCapabilityBroker` 各自显式填；broker 键取 `callerModuleId ?? moduleId`。通用路径回落 provider 粒度（与今天等价、不退化），mod 路径拿到真 modId。旧记录整体丢弃不写迁移器（旧键是 provider 粒度，无法反推是哪个 mod 授的，猜测式迁移会**放大**授权面）。**已知代价**：升级后所有 mod 授权归零，下次能力调用时弹一次原生模态重授。今天实际在用的权限位只有 `agent:execute` 与 `browser:control` 两个，代价可控。
 
 **判决 10 — 计数三律，全仓一个 selector。**
-① 计声明不计运行态（停用照计，状态由 pill 表达）；② 只在自己层级计一次、不跨层求和；③ 未生效**只在总计行**用 `N 项 · M 项未生效` 表达，轴行不重复第二个数字（改用 warning pill）。今天 `contributionCount` 只数 `activeAxes`，game 声明 11 条只显示 8 条，是静默丢失。
+① 计声明不计运行态（停用照计，状态由 pill 表达）；② 只在自己层级计一次、不跨层求和；③ 未生效**只在总计行**用 `N 项 · M 项未生效` 表达，轴行不重复第二个数字（改用 warning pill）。`contributionCount` 只数 `activeAxes` 会让某个声明 11 条的示例 Mod 只显示 8 条，这是静默丢失。
 
 ---
 
@@ -163,7 +163,7 @@ Mods 页入口不加任何门控。付费插件的管理面若藏在 debug 档�
 - `axes[].entries[]` —— 线框只显示到「分类 + 计数」，条目明细是档 3 视图；为它每次 `System_ListMods` 多传 browser 一家 48 条不划算。档 3 明细走「复制诊断报告」与 headless `modOp`，那两条本来就是全量的。
 - `homepage` —— manifest 的 `agent` 节今天没有，加了就是恒 null 字段配恒不渲染按钮。
 
-三条硬规范：**描述不进列表行**（velaros.game 四行诊断把行撑高、开关挤到垂直居中，根因就是把变长文本塞进定高行）；**状态词进 pill、事实词进灰字 meta，两者不混排进同一条 `·` 串**（副行只拼事实词：`v0.2.6 · VelarOS · [已签名]`）；**结构恒定优先于省空间**（详情六区顺序固定、空区保留区头）。
+三条硬规范：**描述不进列表行**（曾有示例 Mod 的四行诊断把行撑高、开关挤到垂直居中，根因就是把变长文本塞进定高行）；**状态词进 pill、事实词进灰字 meta，两者不混排进同一条 `·` 串**（副行只拼事实词：`v0.2.6 · VelarOS · [已签名]`）；**结构恒定优先于省空间**（详情六区顺序固定、空区保留区头）。
 
 ### 2.2 ASCII 线框
 
@@ -205,7 +205,7 @@ Mods 页入口不加任何门控。付费插件的管理面若藏在 debug 档�
 partial 态：
 
 ```
-│ VelarOS AI Game Engine                    [ 部分加载 ]   │
+│ Example Workspace Mod                     [ 部分加载 ]   │
 │ 贡献                              11 项 · 3 项未生效      │
 │  工具                                             6 项   │
 │  工具分类                                         1 项   │
@@ -271,7 +271,7 @@ definePage({
 │ ┌──────────────────┬──────────────────────────────┐ │
 │ │ 🔍 搜索…          │  VelarOS Browser             │ │
 │ │ 已安装        3  │  让 AI 直接操作浏览器…         │ │
-│ │ ● AirJelly Auto  │  v0.2.6 · VelarOS  [ 已加载 ] │ │
+│ │ ● Example Tools  │  v0.2.6 · VelarOS  [ 已加载 ] │ │
 │ │   12 项贡献       │  ────────────────────────────│ │
 │ │ ○ DeepResearch   │  贡献                  48 项  │ │
 │ │ ● VelarOS Browser│   工具               40 项    │ │
@@ -316,7 +316,7 @@ definePage({
 | `extensions` | 扩展 | 插件市场 / 技能 / CLI 连接器 / *声明了 domain 的 mod 设置* | 删 `InstalledExtensionsOverviewSection`，顶部保留一行入口 |
 | `permissions` | 隐私与权限 | 系统权限（OS 4 项）/ 工具确认策略（自 system 迁入）/ **扩展授权（权威可写）** | 扩容；顺带修 `CapabilityAutoApprovalNoticeCard` 那条跳过来找不到控件的死链 |
 
-**tab id 一个不改**（驳回改成 `general`/`privacy`）：`ProductManual.ts` 的 `settingsTab?: string` 是弱类型，改 id 不会编译红、只会让桌宠带用户去一块空地；tour 锚点与文档也全写死字符串。改文案零风险、改 id 零收益。
+**tab id 一个不改**（驳回改成 `general`/`privacy`）：`ProductManual.ts` 的 `settingsTab?: string` 是弱类型，改 id 不会编译红、只会让旧深链指向空位置；tour 锚点与文档也全写死字符串。改文案零风险、改 id 零收益。
 
 **工具目录并入 agents 的诚实版本**：上一版的合并理由自相矛盾——合并并没有省掉「122 条裸工具名不该直推普通用户」那笔整改，只是换了个 tab 标题。本稿改为：**合并 + 页内默认只渲染常驻集（44 项），「全部 122」这个分段选项由 `debugFeaturesEnabled` 门控**。`ToolCatalogPanel` 已有该分段控件，改的是默认值与选项可见性，成本一处。列入 §11-5 供用户改判。
 
@@ -586,15 +586,15 @@ export const ModSettingsDomains = [
 | `Platform/packages/kernel/src/runtime/host/KernelModuleHost.ts` | 透传 `callerModuleId` | 非破坏 |
 | `Platform/packages/kernel/src/contracts/protocol/mods.ts` | **不改**（展示元数据是壳的关注点；`module` 节是 strictObject，多一字段整包拒载） | — |
 | `Platform/packages/agent/src/mods/AgentModLoader.ts` | `AgentModActivationState` 三字段（**已在工作树**） | 非破坏 |
-| `apps/desktop/src/main/storage/kernel/AgentModPackStore.ts` | `list()` 内算 `visibility` 写进记录 | 非破坏 |
-| `apps/desktop/src/main/kernel/ModService.ts` | 视图扩 `visibility`/`axes`/`diagnostics`；分桶时**保真 code**（今天只取 message）；权限读取键改 modId | 破坏（视图形状） |
-| `apps/desktop/src/main/kernel/AgentModRuntime.ts` | `unroutedAxes` 并入 `axes[].effective` | 非破坏 |
-| `apps/desktop/src/main/kernel/ModPermissionBroker.ts` | 键取 `callerModuleId ?? moduleId`；`load()` 识别旧键格式则整体丢弃 + 落诊断 | **破坏（授权重置）** |
-| `apps/desktop/src/main/kernel/{ModUiSettings,ModShellContributions}.ts` | 诊断改带粗粒度 code | 非破坏 |
-| `apps/desktop/src/main/hooks/VelarHookCommandGateway.ts` | `validPages` 改从 IPC 常量派生（删第二份硬编码清单） | 非破坏 |
-| `apps/desktop/src/main/hooks/DesktopHookControlPlaneHandlers.ts` | 导航入口先问 `resolveSettingsTabExternalRoute`；`resolved` 回报 `{page:'mods'}` | 非破坏 |
-| `apps/desktop/src/main/pet/ProductManual.ts` | tab 正文措辞（系统→通用、权限条目指向修正） | 非破坏 |
-| `apps/desktop/src/main/tools/collections/builtin/PetButler.tool.ts` | page 枚举加 `mods`（注意 `.catch('chat')` 会静默兜底） | 非破坏 |
+| `src/main/storage/kernel/AgentModPackStore.ts` | `list()` 内算 `visibility` 写进记录 | 非破坏 |
+| `src/main/kernel/ModService.ts` | 视图扩 `visibility`/`axes`/`diagnostics`；分桶时**保真 code**（今天只取 message）；权限读取键改 modId | 破坏（视图形状） |
+| `src/main/kernel/AgentModRuntime.ts` | `unroutedAxes` 并入 `axes[].effective` | 非破坏 |
+| `src/main/kernel/ModPermissionBroker.ts` | 键取 `callerModuleId ?? moduleId`；`load()` 识别旧键格式则整体丢弃 + 落诊断 | **破坏（授权重置）** |
+| `src/main/kernel/{ModUiSettings,ModShellContributions}.ts` | 诊断改带粗粒度 code | 非破坏 |
+| `src/main/hooks/VelarHookCommandGateway.ts` | `validPages` 改从 IPC 常量派生（删第二份硬编码清单） | 非破坏 |
+| `src/main/hooks/DesktopHookControlPlaneHandlers.ts` | 导航入口先问 `resolveSettingsTabExternalRoute`；`resolved` 回报 `{page:'mods'}` | 非破坏 |
+| `src/main/manual/ProductManual.ts` | tab 正文措辞（系统→通用、权限条目指向修正） | 非破坏 |
+| `src/main/tools/collections/builtin/PetButler.tool.ts` | page 枚举加 `mods`（注意 `.catch('chat')` 会静默兜底） | 非破坏 |
 | `Platform/packages/ui/src/product/layout/Settings.tsx` | `SettingsSection` 加 `level?: 1 \| 2`（零 className，不新增 form-closure 指纹）。`SettingsControlWidth` / `SettingsStatus` **已在工作树** | 非破坏 |
 | `Platform/.../styles/{tokens,components/product.css,forms/select.css}` | 补 `--ui-font-size-heading-xs/body-lg`、`--ui-settings-measure`、`--ui-mods-rail-width`；`.velar-settings-row-control` 加 `max-width`；`.velar-select-trigger-content` 加 ellipsis | 非破坏 |
 | 渲染层 | 新增 `pages/ModsPage.tsx` + `pageDefinitions/pageTypes`；`SidebarAccountMenu` 加条目；`ModsSettingsSection.tsx` **整删**；`InstalledExtensionsOverviewSection` + `useInstalledExtensionsOverview` **整删**；`SettingsEntityCard` 抽取；`settingsPageTabs` 删 `featureAccess`；`settingsRouteContract` 只改 6 条文案 | 破坏（tab 消失） |
@@ -632,13 +632,13 @@ export const ModSettingsDomains = [
 验收：Base URL 不截断、附加提示词整宽 6 行、端口 148px。可独立回滚。
 
 **批 3 · IPC 契约与主进程（Platform 一笔 + desktop 两笔）** — 3a：提交工作树里已完成的 description/publisher 贯通（Platform `AgentModLoader` 一笔 + Desktop 一笔）。3b：`visibility` + `axes[]` + `diagnostics{code,message}` + 诊断 code 保真。3c（**单独一笔，安全语义变更单独可回滚**）：`callerModuleId` + 权限账本键。
-验收：`modOp list` 返回的六个内置 mod 每个都有真名真描述真作者；`Σ axes[].declared` 对 browser = 48、对 game = **11**（不是今天的 8）；`visibility` 对 game/remote-host 判 `user`。3b 分三跳：先加 optional 字段渲染层 fallback → 切显示 → 删旧字段。
+验收：`modOp list` 返回的内置 mod 每个都有真名真描述真作者；`Σ axes[].declared` 对 browser = 48、对示例可选 Mod = **11**（不是旧实现的 8）；`visibility` 对可选 Mod/remote-host 判 `user`。3b 分三跳：先加 optional 字段渲染层 fallback → 切显示 → 删旧字段。
 
 **批 4 · Mods 页（desktop 簇）** — 新页 + 账户菜单 + `SettingsEntityCard` 抽取 + 四份重复 CSS 与五份 meta 拼串收敛 + i18n 双语。
 验收：账户菜单可进；四类实体卡视觉一致；`navigate --page mods --mod velaros.browser` 可达并截图自证。
 
 **批 5 · 设置页 IA 重组（desktop 簇）** — tab 6 格、hook 四处闭集、`resolveSettingsTabExternalRoute` 双侧接线、section 改名、tab 条重排、`ModsSettingsSection` 与 overview section 删除、工具目录默认常驻、tour 锚点 `settings-tab-plugins/skills` 重指 `extensions` 并改对应 tour 步（今天这两个锚点已死——`SettingsTabsFrame` 只给可见 tab 产出 `data-tour-id`，而这三格零贡献被滤掉，6 步高亮框已降级居中）、四处文档 + `ProductManual` 正文。
-验收：冷启动 `/settings?tab=mods` 落 `/mods`；`--tab tools` 落 agents；`--tab skills/plugins/connectors` 落 extensions；6 tab 全有内容、无装配期 throw；桌宠「去设置 → 通用」话术与界面一致。
+验收：冷启动 `/settings?tab=mods` 落 `/mods`；`--tab tools` 落 agents；`--tab skills/plugins/connectors` 落 extensions；6 tab 全有内容、无装配期 throw；旧设置深链与界面一致。
 
 **批 6 · 机械门（infra 簇，单独提交）** — **必须排在批 5 之前**改探针⑤（否则批 5 一合并当场红在 infra 簇，而 infra 与 desktop 不能同笔提交），门 2/3 可在批 5 之后。
 验收：故意退化一处（加回 `[data-slot=` 的 width 补丁）能被红。
@@ -699,7 +699,10 @@ export const ModSettingsDomains = [
 - **安全等级与产品分类正交**。签名、信任级、Ring 0 权限、沙箱和代码准入继续按实际能力执法，不能再拿这些安全事实反推界面上该叫插件还是 Mod。
 - **内置基础设施 Mod**（如 `velaros.system` / `project` / `browser` / `development`）仍为 `internal`，不在 Mods 页展示。官方可选 Mod 才进入 Mods 页。
 
-现有外置插件闭集是 CodeGraph、MarkItDown、Computer Use 与本地 Whisper。AirJelly Injector 也是插件，但只由 AirJelly 在本机自行安装，不进入 VelarOS 的服务器目录；网页 Agent 桥是随 Desktop 交付的内置 Mod。CLI 连接器继续表示“探测并接入用户本机已有 CLI”，不伪装成插件或 Mod 安装。
+现有外置资源插件闭集是 CodeGraph、MarkItDown、Computer Use runtime 与本地 Whisper。
+Computer Use 同时有一个隐藏官方 Mod：Mod 拥有工具、类别与权限组合，资源插件只负责
+下载平台 runtime；两层不在 Mods 页重复展示。网页 Agent 桥是随 Desktop 交付的内置 Mod。
+CLI 连接器继续表示“探测并接入用户本机已有 CLI”，不伪装成插件或 Mod 安装。
 
 ---
 
@@ -718,21 +721,20 @@ export const ModSettingsDomains = [
 4. 待处置清单：`CustomAgentSettingsPanel` / `SkillSettingsPanel` / `useCustomAgentSettings` / `useSkillMarketplaceSettings` 及其 CSS、`builtin.agents` / `builtin.skills` 两条注册、tour 锚点 `skill-settings-options`、i18n。
 5. **必须等 #8 批①（在飞）落地后再动**——同一批文件（builtinSettingsContributions / i18n / 扩展页），并行必踩踏。
 
-> 官方可选能力包（当前 `velaros.game`）留在 Mods 页：官方也可以做 Mod。随包官方 Mod 不提供卸载，只能停用；社区/用户 Mod 卸载仍保留数据（`clearData` 恒 false）。
->
-> **§12 再修订（2026-08-15，用户裁决）**：上一段只继续适用于 `velaros.game`。
+> 官方可选能力包留在 Mods 页：官方也可以做 Mod。随包官方 Mod 不提供卸载，只能停用；社区/用户 Mod 卸载仍保留数据（`clearData` 恒 false）。
+> 个人实验不属于 Desktop 官方可选能力，统一在私有 `VelarOS-Labs` 中按标准 Mod 维护和安装。
 > `velaros.remote-host` 已删除 Mod 身份，迁为宿主原生 Remote Host 连接与 shared / on-demand
 > 工具类别；旧 Mod 配置只承担一次性迁移来源，不再作为运行时门控或展示身份。
 
 ---
 
-## 十四、AirJelly 与网页 Agent 桥落位（2026-08-15 用户拍板）
+## 十四、网页 Agent 桥与 Browser 落位（2026-08-21 边界修订）
 
-1. **AirJelly Injector 保持插件身份，但退出 VelarOS 插件目录。** 产物只由 AirJelly 在本机安装；Desktop 只扫描本地插件目录，Cloud/Release Catalog 不得展示或下载它。官方账号在线能力只用于解锁已经存在于本机的密文产物。
-2. **网页 Agent 桥改为内置 Mod。** Mod id 为 `velaros.web-agent-bridge`，随 Desktop 打包，默认激活且作为内部基础设施不出现在设置或 Mods 页；运行时不读取插件安装态。
-3. **网页桥对所有用户开放。** 不读取 Cloud 账号 entitlement，不设管理员授权、有效期或设置开关；Cloud 的 `/v1/plugins/web-agent-bridge/access` 与对应账号 feature 已退役。这里的“开放”不取消本机配对、会话绑定、Kernel 权限与审计边界。
-4. **发布链分开。** 远端插件候选只包含外置开源插件；网页桥扩展以校验过的 Extension 制品封装进 Desktop 的 Mod 资源，跟随 Desktop 候选身份；AirJelly 的本地构建脚本不得进入 `plugins:archive` 或远端 Release 工作流。
-5. CloakBrowser 已随应用内置并由 `velaros.browser` Mod 持有生命周期；它不回到插件目录。Remote Host 已退出 Mod，归宿主原生连接能力。
+1. **网页 Agent 桥是内置 Mod。** Mod id 为 `velaros.web-agent-bridge`，随 Desktop 打包，默认激活且作为内部基础设施不出现在设置或 Mods 页；运行时不读取插件安装态。
+2. **网页桥对所有用户开放。** 不读取 Cloud 账号 entitlement，不设管理员授权、有效期或设置开关；这里的“开放”不取消本机配对、会话绑定、Kernel 权限与审计边界。
+3. **发布链独立。** 远端插件候选只包含外置开源插件；网页桥扩展以校验过的 Extension 制品封装进 Desktop 的 Mod 资源，跟随 Desktop 候选身份。
+4. **Browser 是隐藏、受信的内置 Mod。** System、Project 与 Browser 的 Host 无关核心归公开 Platform；Desktop 只持有 Electron、WebView、窗口、产品 UI 与本机策略适配。
+5. **个人实验只进私有 Labs。** `VelarOS-Labs` 通过公开 Platform 契约产出标准 Mod；Platform 与 Desktop 不得反向依赖 Labs。
 
 ---
 
@@ -760,7 +762,7 @@ export const ModSettingsDomains = [
 
 ### 15.2 执法点
 
-单一常量表与判据函数：`apps/desktop/src/main/kernel/ModPermissionBroker.ts`
+单一常量表与判据函数：`src/main/kernel/ModPermissionBroker.ts`
 （`CommunityRequestablePermissions` / `OfficialOnlyPermissions` / `isOfficialOnlyPermission`）。
 执法在 `DesktopModPermissionBroker.request` 内，位置有两处讲究：
 
@@ -784,3 +786,21 @@ mod 自称 `bundled-official`。宿主持有、模块无法命名的只有 `call
 三种社区信任级恒 denied 且 **prompt 端口零调用**、表外未知位从严、存量旧授权救不了社区档、
 官方档仍须过授权面（分档没架空默认 deny）、社区档机制不变、broker 不读 `details` 取信任级且
 执法排在查账本之前、装配层信任级单一来源。
+
+---
+
+## 十六、当前 Desktop 注册与设置基线（2026-08-21，覆盖本文早期实施口径）
+
+1. **插件页签已恢复为独立顶层 tab。** `plugins` 不在 `SettingsTabRouteRedirects`
+   里，`builtin.plugins` 直接注册 `AppResourcePluginMarketplacePanel`。因此系统设置中
+   应该能直接看到「插件」；不得再把它并入「扩展」后只留深链重定向。
+2. **Mods 与资源插件是两个管理面。** Mods 管理 `.velarmod` 身份、贡献、权限和
+   启停；「插件」tab 管理 CodeGraph、MarkItDown、Computer Use runtime 与 Whisper
+   等需下载的外部项目。Computer Use Mod 隐藏且随产品交付，不代替插件页的 runtime
+   安装状态。
+3. **官方 Mod 闭集必须同构。** `identityCatalog.ts` 只存环境中立 id/version；
+   `catalog.ts` 是 main/构建侧 bundled pack + release 工厂目录；main 与 renderer 贡献目录
+   均对纯身份目录做同构校验，renderer 不导入 manifest/bindings。
+4. **组合能力不再有 Host 静态副本。** Memory / Web Search / Scheduled Tasks 的
+   tools + toolCategories + skills 来自各自 manifest/bindings；Office 的文档预览来自
+   `codeViewerPreviewRenderers`；Computer Use 的工具与权限组合来自其 Mod。

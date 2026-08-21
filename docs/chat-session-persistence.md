@@ -5,19 +5,19 @@
 > [storage-schema.md](./storage-schema.md)。
 >
 > 前三节（盘上布局 / 写路径 / 读路径）**2026-07-30 按代码逐条重写**，事实来源：
-> `apps/desktop/src/main/storage/chat/{StateStore,PayloadStore,FolderRegistryStore,ActiveContextStore}.ts`、
-> `apps/desktop/src/main/storage/core/PathService.ts`、
-> `apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChatPersistence.ts`。
+> `src/main/storage/chat/{StateStore,PayloadStore,FolderRegistryStore,ActiveContextStore}.ts`、
+> `src/main/storage/core/PathService.ts`、
+> `src/renderer/src/hooks/chat/runtime/hooks/useChatPersistence.ts`。
 >
 > 包位置提醒：`@velaros-ai/core`、`@velaros-ai/agent` 住 **VelarOS-Platform 单仓**
 > （`../VelarOS-Platform/packages/{core,agent}`）；下文 `packages/**` 路径指该仓内结构，
-> `apps/desktop/**` 指本仓。
+> `src/**` 指本仓 Desktop 产品源码。
 
 ## 盘上布局：三分区与 folders.json 注册表
 
 **主进程磁盘是唯一权威**，Chromium 存储不承担整份会话列表。布局（`storagePathService`，
-`apps/desktop/src/main/storage/core/PathService.ts`；目录名常量在
-`apps/desktop/src/shared/constants/storage.ts` 的 `StoragePaths`）：
+`src/main/storage/core/PathService.ts`；目录名常量在
+`src/shared/constants/storage.ts` 的 `StoragePaths`）：
 
 ```text
 storage/chat/
@@ -127,14 +127,14 @@ append 句柄——句柄还开着时删文件，下一次 append 会把它在�
 
 分工一句话：**`ChatStateStore` 存可见 transcript 与会话元数据，`ChatPayloadStore` 存超大/可重放的
 payload**。哪些字段会被卸载由 renderer 侧
-`apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionWorkspacePayloads.ts` 决定，
+`src/renderer/src/hooks/chat/state/session/chatSessionWorkspacePayloads.ts` 决定，
 盘上形状以 `PayloadStore.ts` 为准。
 
 ## 写路径：写队列、并发写序与落盘时机
 
 ### renderer 侧：唯一写盘路径 + 四个独立时机
 
-`apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChatPersistence.ts` 是 renderer 侧
+`src/renderer/src/hooks/chat/runtime/hooks/useChatPersistence.ts` 是 renderer 侧
 **唯一写盘路径**（会话 / folder 注册表 / payload 三样都从这里出去）。它**订阅 zustand store，不写在
 React effect 里**：流式结束这类关键落点必须在状态变更那一刻判定，等到下一次渲染提交才判会漏掉「组件此刻
 没挂载」的后台会话——并发跑多个会话时「跑完但从没被看过的会话答案不落盘」就是这么来的。
@@ -205,7 +205,7 @@ React effect 里**：流式结束这类关键落点必须在状态变更那一�
 1. **每会话完整状态以主进程落盘的 `manifest.json` + chunks 为准**；renderer 与 Chromium 存储都不是权威。
 2. **folder 结构与会话内容分表**：`folders.json` 是 folder 的唯一真值，成员 manifest 不复制它的字段。
 3. **大字段走存档区 payload blob**（`archive/payloads/{messages/user,messages/assistant,tools,artifacts/widgets}`，
-   由 `apps/desktop/src/main/storage/chat/PayloadStore.ts` 独占管理），减轻内存与序列化体积；
+   由 `src/main/storage/chat/PayloadStore.ts` 独占管理），减轻内存与序列化体积；
    **隔离靠物理落点，不靠可见性规则**。
 4. **原始巨型 tool `result` 不做常规持久化**，保留 `serializedResult` / `displayResult` 等待办契约。
 
@@ -214,7 +214,7 @@ React effect 里**：流式结束这类关键落点必须在状态变更那一�
 > 权威仍是上文的 `manifest.json` + chunks；本节的账本是**旁路观察者**，为 WS2 会话权威搬迁（宪章 §14
 > WS2「影子双跑 diff 一致才切写」）铺路，**不切读路径、不改 renderer、不动三 store 写路径**。
 
-- **落点**：`ChatLedgerMirror`（`apps/desktop/src/main/chat/ledger/`）是主进程纯观察者。会话变更到达 main
+- **落点**：`ChatLedgerMirror`（`src/main/chat/ledger/`）是主进程纯观察者。会话变更到达 main
   的两条路——renderer 快照保存（`Chat_SaveSessionState` 一族 → `ChatService.handleSaveSessionState[Sync]`）
   与 main 侧压缩产物（`ContextViewCompactionService` 生成压缩视图）——各加影子钩子，投影成 `SessionStore`
   树形账本 entry 追加。账本落在**数据根隔离分区 `storage/chat/ledger/<sessionId>.jsonl`**，与 `sessions/`
@@ -244,10 +244,10 @@ React effect 里**：流式结束这类关键落点必须在状态变更那一�
 - **压缩摘要入账本**：`ContextViewCompactionService` 生成压缩视图时，经 `ChatCompactionLedgerSink` 端口把
   summary 文本 + 被折叠的源消息交给镜像，写成 `CompactionEntry`（§6「治理产物即会话数据」）——堵上「压缩
   摘要文本不持久化」的历史缺口；旧 `contextView` 机制一字不动（双轨）。
-- **投影权威单源**：磁盘转换器（`tools/session-ledger-lab/legacy-converter.mjs`）与影子镜像共用同一套
+- **投影权威单源**：磁盘转换器（`scripts/harness/session-ledger/legacy-converter.mjs`）与影子镜像共用同一套
   归位规则 `chatSessionLedgerProjection.ts`（§12.7 两个表示之间最多一个转换器）。
-- **对账**：`bun tools/session-ledger-lab/run.mjs reconcile` 逐会话「账本重建投影（经影子代码路径）vs 现存
-  快照直投」逐字节对账 + harness 级驱动影子模式代码路径（见 `tools/session-ledger-lab/README.md`）。
+- **对账**：`bun scripts/harness/session-ledger/run.mjs reconcile` 逐会话「账本重建投影（经影子代码路径）vs 现存
+  快照直投」逐字节对账 + harness 级驱动影子模式代码路径（见 `scripts/harness/session-ledger/README.md`）。
 
 ## WS2 阶段 C：读路径切换（读时保险，零 E2E 安全切法）
 
@@ -255,7 +255,7 @@ React effect 里**：流式结束这类关键落点必须在状态变更那一�
 > 与现存快照逐字节对比，**任何 drift / 异常自动无感回落快照（旧权威）**。**renderer 一行不动、写权威不切、
 > 不删任何旧路径**；数据完整性唯一不可妥协。
 
-- **读装配器**（`SessionLedgerReadAssembler`，`apps/desktop/src/main/chat/ledger/`）：`ChatService` 的会话加载
+- **读装配器**（`SessionLedgerReadAssembler`，`src/main/chat/ledger/`）：`ChatService` 的会话加载
   入口——`handleLoadAllSessionStates`（后台全量扫描，PERF GUARD 已把重活归此）与
   `handleLoadStartupSessionState`（首屏活跃会话）——各挂一次**fire-and-forget** 读对照（`scheduleLedgerReadVerification`），
   **绝不阻塞、绝不改动 serve 的负载**。对照 = 读账本 → 按 **entry 分类单源**（`classifySessionEntry` / `isSnapshotComparableEntry`，
@@ -279,7 +279,7 @@ React effect 里**：流式结束这类关键落点必须在状态变更那一�
   经 `ChatService.handleLoadSessionDebug` 的 `ledgerRead` 字段进 `get_debug` 可见面（正式 span 归 #37）。
 - **backfill**：`SessionLedgerReadAssembler` 的读对照只覆盖有账本的会话；存量老会话经**投影权威补写账本**
   （幂等：账本已有非空 entry 即跳过）见 `session-ledger-lab` 的 `readpath` 门。
-- **验证**：`bun tools/session-ledger-lab/run.mjs readpath` 驱动 **真实装配器 verify 模式代码路径**——一致
+- **验证**：`bun scripts/harness/session-ledger/run.mjs readpath` 驱动 **真实装配器 verify 模式代码路径**——一致
   serve / **人工注入 drift 自动回落** / **缺席账本回退不算 drift** / off 零读 / 尾窗对齐 / 遥测计数 / drift
   必 `Log.error` + **backfill 幂等**（合成 + 真实会话两遍字节一致）。
 
@@ -298,6 +298,6 @@ React effect 里**：流式结束这类关键落点必须在状态变更那一�
 - **timeline key 兜底单源（P3-11）**：`activeBranchId` 缺席回落分歧（renderer `'main'` / StateStore `'active'` / 镜像 `'active'`）
   收敛到 `@velaros-ai/core` 的 `DEFAULT_ACTIVE_BRANCH_ID`（= `'main'`，与落盘前缀 `main-<createdAt>` 兼容）+ `branchTimelineKey`；
   StateStore / 镜像 / 读装配器一律派生（renderer 层因 `en flight` 未改，其内联 `'main'` 已与本常量同值，收敛为待办）。
-- **跨实例重启验证（阶段 D）**：`bun tools/session-ledger-lab/run.mjs restart` 真文件驱动——进程 A 镜像 60 条 → 关 → 进程 B
+- **跨实例重启验证（阶段 D）**：`bun scripts/harness/session-ledger/run.mjs restart` 真文件驱动——进程 A 镜像 60 条 → 关 → 进程 B
   重开同快照零重复追加、mid-run 半成品终态演化不丢工具结果、分页乱序盲区不追加、crash residue 截回、sidecar 缺失迁移、
   `ftruncate` 多字节尾行字节级修复。既有 `verify` 95/95 + `reconcile` + `readpath` 全绿。

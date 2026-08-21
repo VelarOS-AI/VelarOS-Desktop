@@ -5,7 +5,6 @@
   "@velaros-ai/core",
   "@velaros-ai/kernel",
   "@velaros-ai/development",
-  "@velaros-ai/game",
   "@velaros-ai/memory",
   "@velaros-ai/model",
   "@velaros-ai/office",

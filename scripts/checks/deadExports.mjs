@@ -1,16 +1,13 @@
 #!/usr/bin/env bun
-// 用途：死导出（只在本文件内用却 export 的类型 / 常量 / 函数）的清单式棘轮，只准缩小不准增长。
+// 用途：死导出（只在本文件内用却 export 的类型 / 常量 / 函数）零容忍硬门。
 //
-// 为什么做成棘轮而不是一次删干净：存量近 800 条，逐个删收益低且与并行实例频繁撞车；
-// 但「新写的代码不许再多一个死导出」这条是零成本的，机械拦住就行。
+// 2026-08-21 已把历史存量清零并删除名单基线；从此任何新死导出直接报错。
 //
 // 判定：某个 export 名字在**除自身文件外的任何仓内源码**里都不出现（标识符级全文索引），
 // 即视为死导出。方向是保守的——只要别处出现过同名标识符就算活的，宁可漏判不可误伤。
 // 覆盖 renderer + main 两个扫描面；使用面索引覆盖全仓（含 packages / scripts 探针 / tools）。
 //
-// 坑（2026-08-01 踩过）：使用面索引是**不剥注释**的裸标识符全文匹配。在任何仓内源码的注释里
-// 提一次某个死导出的名字，它就会被判成活的，检测集缩水、棘轮报「基线里有已经消失的死导出」。
-// 这种红的修法是把注释里的裸标识符改掉，**不是** `--update` 收紧基线——那会把幻影焊进基线。
+// 使用面索引刻意不剥注释，方向保持保守：注释里提到同名标识符只会漏报，不会误删公开面。
 //
 // 逃生门：确有理由对外暴露（预留给下一批接线、被非源码消费等）就在导出行或其上一行写
 // `// check:dead-export-ok <原因>`，与 arch-guard:silent-catch-ok 同形。
@@ -18,17 +15,15 @@
 // 覆盖点：
 //  ① 导出名采集：function / class / const|let|var / type|interface / enum / `export { a as b }`；
 //  ② 使用面索引：全仓 .ts/.tsx/.mjs/.js/.cjs 标识符表，自身文件不计；
-//  ③ 棘轮：与 baselines/dead-exports.json 逐文件名单比对——新增即红，减少也红（要求刷基线），
-//     `--update` 刷新基线。
+//  ③ 零基线硬门：发现任意条目即红；`--fix` 可去掉探针已证明多余的命名 export。
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { extname, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const SCRIPT_DIR = resolve(fileURLToPath(import.meta.url), '..')
 const ROOT_DIR = resolve(SCRIPT_DIR, '../..')
-const BASELINE_PATH = resolve(SCRIPT_DIR, 'baselines/dead-exports.json')
 
-const ScanRoots = ['apps/desktop/src/renderer/src', 'apps/desktop/src/main']
+const ScanRoots = ['src/renderer/src', 'src/main']
 const ScanExtensions = new Set(['.ts', '.tsx'])
 const UsageExtensions = new Set(['.ts', '.tsx', '.mjs', '.js', '.cjs'])
 const SkipDirectoryNames = new Set([
@@ -47,7 +42,15 @@ const SkipDirectoryNames = new Set([
 ])
 const ExemptionMarker = 'check:dead-export-ok'
 
-const shouldUpdate = process.argv.includes('--update')
+const shouldFix = process.argv.includes('--fix')
+const scopePrefixArgumentIndex = process.argv.indexOf('--scope-prefix')
+const fixScopePrefix =
+  scopePrefixArgumentIndex >= 0 ? process.argv[scopePrefixArgumentIndex + 1] : undefined
+
+if (process.argv.includes('--update')) {
+  console.error('deadExports 已清零并删除基线；--update 不再可用。请直接修复新死导出。')
+  process.exit(1)
+}
 
 function toPosix(filePath) {
   return relative(ROOT_DIR, filePath).split(sep).join('/')
@@ -79,7 +82,7 @@ function collectFiles(directory, extensions, results = []) {
 }
 
 const DeclarationExportPatterns = [
-  /^export\s+(?:declare\s+)?(?:default\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)/gmu,
+  /^export\s+(?:declare\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)/gmu,
   /^export\s+(?:declare\s+)?(?:abstract\s+)?class\s+([A-Za-z_$][\w$]*)/gmu,
   /^export\s+(?:declare\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)/gmu,
   /^export\s+(?:declare\s+)?(?:type|interface)\s+([A-Za-z_$][\w$]*)/gmu,
@@ -88,6 +91,89 @@ const DeclarationExportPatterns = [
 // `export { a, b as c }`（不带 from：带 from 的再导出说明有下游门面在消费，不算本文件私有）
 const BracedExportPattern = /^export\s+(?:type\s+)?\{([^}]*)\}(?!\s*from)/gmu
 const IdentifierPattern = /[A-Za-z_$][\w$]*/gu
+
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+}
+
+/**
+ * 机械修复当前探针已经证明只在本文件出现的命名导出。
+ *
+ * 默认导出刻意不进入检测与修复：调用方可以用任意本地名字导入，标识符全文索引无法证明它未被
+ * 使用。命名导出则不同，即便调用方 `import { Foo as Bar }`，源文本仍会出现公开名 Foo。
+ */
+function fixDeadExports(entries, scopePrefix) {
+  let fixedNames = 0
+  let fixedFiles = 0
+  const unresolved = []
+
+  for (const [file, names] of Object.entries(entries)) {
+    if (scopePrefix && !file.startsWith(scopePrefix)) continue
+
+    const absolutePath = resolve(ROOT_DIR, file)
+    let source = readFileSync(absolutePath, 'utf8')
+    const pending = new Set(names)
+
+    for (const name of names) {
+      const escapedName = escapeRegExp(name)
+      const declarationPattern = new RegExp(
+        `^(?<indent>[\\t ]*)export\\s+(?<declaration>` +
+          `(?:declare\\s+)?(?:` +
+          `(?:async\\s+)?function\\s*\\*?\\s*${escapedName}\\b|` +
+          `(?:abstract\\s+)?class\\s+${escapedName}\\b|` +
+          `(?:const|let|var)\\s+${escapedName}\\b|` +
+          `(?:type|interface)\\s+${escapedName}\\b|` +
+          `(?:const\\s+)?enum\\s+${escapedName}\\b` +
+          `))`,
+        'mu'
+      )
+      if (!declarationPattern.test(source)) continue
+      source = source.replace(declarationPattern, '$<indent>$<declaration>')
+      pending.delete(name)
+      fixedNames += 1
+    }
+
+    source = source.replace(
+      /^export\s+(?<typeKeyword>type\s+)?\{(?<body>[^}]*)\}(?!\s*from)/gmu,
+      (statement, _typeKeyword, _body, _offset, _source, groups) => {
+        const isTypeOnly = !!groups?.typeKeyword
+        const exportEntries = String(groups?.body ?? '')
+          .split(',')
+          .map((entry) => entry.trim())
+          .filter(Boolean)
+        const kept = []
+        let removedAny = false
+
+        for (const entry of exportEntries) {
+          const publicName = entry.split(/\s+as\s+/u).at(-1)?.trim() ?? ''
+          if (pending.has(publicName)) {
+            pending.delete(publicName)
+            fixedNames += 1
+            removedAny = true
+          } else {
+            kept.push(entry)
+          }
+        }
+
+        if (!removedAny) return statement
+        if (kept.length === 0) return ''
+        return `export ${isTypeOnly ? 'type ' : ''}{ ${kept.join(', ')} }`
+      }
+    )
+
+    if (pending.size > 0) {
+      for (const name of pending) unresolved.push(`${file} :: ${name}`)
+      continue
+    }
+    writeFileSync(absolutePath, source, 'utf8')
+    fixedFiles += 1
+  }
+
+  if (unresolved.length > 0) {
+    throw new Error(`deadExports --fix 无法安全定位以下命名导出：\n${unresolved.join('\n')}`)
+  }
+  return { fixedFiles, fixedNames }
+}
 
 /** 采集导出名 → 声明所在行号（用于就近豁免注释）。 */
 function collectExportedNames(source) {
@@ -184,64 +270,26 @@ for (const scanRoot of ScanRoots) {
   }
 }
 
-function loadBaseline() {
-  try {
-    return JSON.parse(readFileSync(BASELINE_PATH, 'utf8'))
-  } catch (error) {
-    if (error.code === 'ENOENT') return {}
-    throw new Error(`基线文件解析失败：${toPosix(BASELINE_PATH)}`, { cause: error })
-  }
-}
-
-function saveBaseline(entries) {
-  const ordered = Object.fromEntries(Object.entries(entries).sort(([a], [b]) => a.localeCompare(b)))
-  writeFileSync(BASELINE_PATH, `${JSON.stringify(ordered, null, 2)}\n`, 'utf8')
-}
-
 const total = Object.values(found).reduce((sum, names) => sum + names.length, 0)
 
-if (shouldUpdate) {
-  saveBaseline(found)
-  console.log(`已刷新基线：${toPosix(BASELINE_PATH)}（${Object.keys(found).length} 个文件 / ${total} 条）。`)
+if (shouldFix) {
+  const result = fixDeadExports(found, fixScopePrefix)
+  console.log(
+    `deadExports: 已去掉 ${result.fixedFiles} 个文件中的 ${result.fixedNames} 个多余命名 export。`
+  )
   process.exit(0)
 }
 
-const baseline = loadBaseline()
-const added = []
-const removed = []
-
-for (const [file, names] of Object.entries(found).sort(([a], [b]) => a.localeCompare(b))) {
-  const allowed = new Set(baseline[file] ?? [])
-  for (const name of names) {
-    if (!allowed.has(name)) added.push(`${file} :: ${name}`)
-  }
-}
-
-for (const [file, names] of Object.entries(baseline).sort(([a], [b]) => a.localeCompare(b))) {
-  const current = new Set(found[file] ?? [])
-  for (const name of names) {
-    if (!current.has(name)) removed.push(`${file} :: ${name}`)
-  }
-}
-
-if (added.length > 0) {
+if (total > 0) {
   console.error(
-    'deadExports 探针失败：新增了只在本文件内用却 export 的名字。' +
-      `请去掉 export（或让它真的被别处消费）；确有理由对外暴露就写 \`// ${ExemptionMarker} <原因>\`。`
+    'deadExports 探针失败：存在只在本文件内使用却 export 的名字。' +
+      `请运行 \`bun scripts/checks/deadExports.mjs --fix\` 或让它真的被别处消费；` +
+      `确有理由对外暴露就写 \`// ${ExemptionMarker} <原因>\`。`
   )
-  for (const item of added) console.error(`  - ${item}`)
+  for (const [file, names] of Object.entries(found).sort(([a], [b]) => a.localeCompare(b))) {
+    for (const name of names) console.error(`  - ${file} :: ${name}`)
+  }
+  process.exit(1)
 }
 
-if (removed.length > 0) {
-  console.error(
-    'deadExports 探针失败：基线里有已经消失的死导出（棘轮只准缩小，清完必须收紧基线）。' +
-      '请跑 `bun scripts/checks/deadExports.mjs --update`。'
-  )
-  for (const item of removed) console.error(`  - ${item}`)
-}
-
-if (added.length > 0 || removed.length > 0) process.exit(1)
-
-console.log(
-  `OK: deadExports 棘轮绿——存量 ${total} 条 / ${Object.keys(found).length} 个文件，与基线一致。`
-)
+console.log('OK: deadExports 零基线硬门通过——main / renderer 死导出 0 条。')

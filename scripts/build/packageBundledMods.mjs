@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { createBuiltinAgentModPackage } from '@velaros-ai/agent'
 import JSZip from 'jszip'
 
-import { createDesktopBundledAgentModSelection } from '../../apps/desktop/src/main/bootstrap/DesktopBundledAgentMods.ts'
+import { createDesktopBundledAgentModSelection } from '../../src/mods/catalog.ts'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const outputRoot = join(repoRoot, 'out', 'internal-mods')
@@ -79,7 +79,7 @@ for (const mod of bundledMods.sort((left, right) => left.id.localeCompare(right.
   )
 
   // 网页桥的浏览器扩展由它自己的外部项目构建；这里把已经校验过的资源并入同一个标准包。
-  if (mod.id === 'velaros.web-agent-bridge') {
+  if (mod.id === selection.serviceModIds.webAgentBridge) {
     const resourceRoot = join(repoRoot, 'out', 'mods', mod.id)
     for (const entry of await readTree(resourceRoot)) {
       if (entry.path === 'velaros.mod.json') continue

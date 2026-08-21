@@ -1,8 +1,0 @@
-{
-  "schemaVersion": 1,
-  "mods": {
-    "velaros.browser": true,
-    "velaros.game": false,
-    "velaros.pet": false
-  }
-}

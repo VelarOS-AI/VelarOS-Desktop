@@ -1,1 +1,1 @@
-/// <reference path="../../../types/velaros-globals.d.ts" />
+/// <reference path="../../../src/types/velaros-globals.d.ts" />

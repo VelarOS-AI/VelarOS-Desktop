@@ -5,12 +5,12 @@ import { describe, test } from 'node:test'
 
 import { AppError } from '@velaros-ai/core/error'
 
-import { CloudAccountService } from '../../../../../apps/desktop/src/main/account/CloudAccountService'
-import { CloudSessionAccess } from '../../../../../apps/desktop/src/main/account/CloudSessionAccess'
+import { CloudAccountService } from '../../../../../src/main/account/CloudAccountService'
+import { CloudSessionAccess } from '../../../../../src/main/account/CloudSessionAccess'
 import type {
   HttpClient,
   JsonRequestOptions,
-} from '../../../../../apps/desktop/src/main/storage/core/HttpClient'
+} from '../../../../../src/main/storage/core/HttpClient'
 
 const Session: CloudPasswordSession = {
   account: {

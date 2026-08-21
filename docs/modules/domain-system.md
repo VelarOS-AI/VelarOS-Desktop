@@ -3,8 +3,8 @@
 ## 模块范围
 
 - Platform 聚合包：`../VelarOS-Platform/packages/system/**`
-- Desktop 系统宿主：`apps/desktop/src/main/system/**`
-- Desktop 系统上下文适配：`apps/desktop/src/main/agent/context/SystemTools.ts`
+- Desktop 系统宿主：`src/main/system/**`
+- Desktop 系统上下文适配：`src/main/agent/context/SystemTools.ts`
 
 `@velaros-ai/system` 通过 `files`、`execution`、`processes`、`desktop`、`contracts` 与
 `composition` 子路径组织单一职责。它拥有系统级任意路径、Shell/进程、桌面应用和环境刷新，

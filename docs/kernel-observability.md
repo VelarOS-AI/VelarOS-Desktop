@@ -33,7 +33,7 @@ agent 执行的可观测数据从 **散落的多条通道**（renderer 会话记
 | # | 通道 | 产出方 | 落哪 / 生命周期 | 消费方 | 裁决 |
 |---|------|--------|---------------|--------|------|
 | C1 | turn-context 调试载荷 `StreamTurnContextPayload`（角色/系统提示词/片段/可见工具/遥测/`controlPlaneLedger`；**无 token/cost**） | `SoloLoop` + `SoloLoopTelemetryBuilder` + `run-context/TurnPayload` | `turn-context` 事件 → renderer `session.turnContexts` **环形≤24**（durable 旧权威） | debug 面板、`chatContextUsage.utils` | **收敛** → turn/model/policy span + prompt 审计（阶段 C 侧信道） |
-| C2 | usage 遥测 `StreamUsageTelemetryPayload`（in/out/cached/reasoning token、costUsd、finishReasons、source、confidence） | **两处**：`QueryTurn`（`turn:null`）+ `stream/Consumer`（真 `turn`） | `runtime` 事件 → `session.runtime.usageTelemetry` **环形≤200** | `tokenUsagePage.model`、`messageCostEstimate`（客户端重算）、`pet/petRealtimeUsage` | **收敛** → model span 的 metrics（D5：消 `turn:null` 双产出） |
+| C2 | usage 遥测 `StreamUsageTelemetryPayload`（in/out/cached/reasoning token、costUsd、finishReasons、source、confidence） | **两处**：`QueryTurn`（`turn:null`）+ `stream/Consumer`（真 `turn`） | `runtime` 事件 → `session.runtime.usageTelemetry` **环形≤200** | `tokenUsagePage.model`、`messageCostEstimate`（客户端重算） | **收敛** → model span 的 metrics（D5：消 `turn:null` 双产出） |
 | C3 | 压缩/用量估算 `context-compaction` / `context-usage-estimate` | `RuntimeEvents` / `ProviderTurnRequestHelper` | `runtime` 事件 → `session.runtime.*`（last-wins） | debug 面板、上下文窗指示器 | 压缩产物已进会话账本 `CompactionEntry`；估算 → turn span metric（阶段 C） |
 | C4 | control-plane run-plan ledger `ControlPlaneLedgerEntry{source,action,reason}` | `AgentRunPlanner` / `AgentRunPlanLedger` | **纯内存/每回合**；搭 C1 载荷出核 | get_debug full 投影、debug 下载包 | **收敛** → policy span（source/action/reason 一一映射） |
 | C5 | 注意力 replay `ContextAttentionReplayRecord{routeId,mode,budget,fingerprint,decisions[]}` | `ProviderRequestCompiler` | 磁盘 JSONL `<root>/context-replays/<sess>.jsonl`，2MB/24 文件上限 | 离线 CLI `context:replay` / `context:benchmark` | model span 子 span/attributes；离线 CLI 改读账本投影（阶段 C） |
@@ -164,7 +164,7 @@ kernel wire 面当初立快照锁就是这个理由，agent 面同理。
    遥测通道（`QueryTurn` 的 `turn:null` 是子 Agent 无界面轮次轴的既有语义）**不动**——C2 的结构性修复是新观测层
    提供了双通道所缺的「确定 turn 的单一 usage 之家」，legacy 通道随会话权威搬迁在阶段 C 退役。
 
-4. **宿主挂载**：`apps/desktop/src/main/execution/Runtime.ts`（`createExecutionRuntime`）装配
+4. **宿主挂载**：`src/main/execution/Runtime.ts`（`createExecutionRuntime`）装配
    `LedgerExecutionSpanScopeFactory`（`resolveLedgerPath` = `storagePathService.getExecutionSpanLedgerPath`，
    数据根下 `storage/chat/execution-spans/` 与会话账本 `ledger/` 平行分区），注入 `SoloStreamLoop`；dispose 时
    `close()` 排空句柄。`ChatLedgerMirror` 不动。

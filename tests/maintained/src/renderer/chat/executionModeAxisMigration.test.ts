@@ -13,11 +13,11 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import type { StoredChatSession } from '../../../../../apps/desktop/src/renderer/src/hooks/chat/runtime/models/chatTypes'
+import type { StoredChatSession } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatTypes'
 import {
   restoreSessionFromDisk,
   serializeSessionForDisk,
-} from '../../../../../apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
+} from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
 
 function storedSession(overrides: Partial<StoredChatSession>): StoredChatSession {
   return {

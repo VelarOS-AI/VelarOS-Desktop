@@ -16,7 +16,8 @@ const trailingSourceMapDirective =
 const requiredMacWebAuthnKeychainAccessGroup =
   'BQLV66VD9C.com.velaros.desktop.webauthn'
 const requiredMacApplicationIdentifier = 'BQLV66VD9C.com.velaros.desktop'
-const requiredMacProvisioningProfilePath = 'build/VelarOS_Developer_ID.provisionprofile'
+const requiredMacProvisioningProfilePath =
+  'resources/packaging/VelarOS_Developer_ID.provisionprofile'
 const macProvisioningProfileMinimumValidityMs = 30 * 24 * 60 * 60 * 1000
 const requiredFuseValues = new Map([
   [0, 48], // RunAsNode: disabled
@@ -217,7 +218,10 @@ async function verifyProductionBuild(root = repoRoot) {
     }
   }
 
-  const macEntitlements = await readFile(join(root, 'build', 'entitlements.mac.plist'), 'utf8')
+  const macEntitlements = await readFile(
+    join(root, 'resources', 'packaging', 'entitlements.mac.plist'),
+    'utf8'
+  )
   if (!macEntitlements.includes(requiredMacWebAuthnKeychainAccessGroup)) {
     throw new Error(
       `macOS 正式包缺少 WebAuthn keychain access group：${requiredMacWebAuthnKeychainAccessGroup}`
@@ -244,12 +248,12 @@ async function verifyProductionBuild(root = repoRoot) {
     assertMacWebAuthnProvisioningProfile(localProvisioningProfile)
   }
 
-  const windowManager = await readFile(join(root, 'apps/desktop/src/main/bootstrap/WindowManager.ts'), 'utf8')
+  const windowManager = await readFile(join(root, 'src/main/bootstrap/WindowManager.ts'), 'utf8')
   if (!windowManager.includes('devTools: is.dev')) {
     throw new Error('生产 BrowserWindow 必须通过 devTools: is.dev 关闭调试能力')
   }
   const preferencesProvider = await readFile(
-    join(root, 'apps/desktop/src/renderer/src/hooks/app/provider/AppConfigProvider.tsx'),
+    join(root, 'src/renderer/src/hooks/app/provider/AppConfigProvider.tsx'),
     'utf8'
   )
   if (
@@ -261,7 +265,7 @@ async function verifyProductionBuild(root = repoRoot) {
     throw new Error('生产 renderer 必须把调试能力强制归一为关闭')
   }
   const systemSettings = await readFile(
-    join(root, 'apps/desktop/src/renderer/src/components/settings/sections/SystemSettingsSection.tsx'),
+    join(root, 'src/renderer/src/components/settings/sections/SystemSettingsSection.tsx'),
     'utf8'
   )
   if (!systemSettings.includes('{import.meta.env.DEV && (')) {
@@ -404,7 +408,7 @@ async function signBundledBrowserRuntime(context) {
       '--options',
       'runtime',
       '--entitlements',
-      join(repoRoot, 'build', 'entitlements.mac.inherit.plist'),
+      join(repoRoot, 'resources', 'packaging', 'entitlements.mac.inherit.plist'),
       bundle,
     ])
   }

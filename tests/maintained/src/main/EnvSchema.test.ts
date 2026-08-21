@@ -4,7 +4,7 @@ import { describe, test } from 'node:test'
 import {
   env,
   readAgentExecutionLimitOverrides,
-} from '../../../../apps/desktop/src/main/EnvSchema'
+} from '../../../../src/main/EnvSchema'
 
 const AgentExecutionEnvKeys = [
   'VELAROS_AGENT_EXECUTION_WALL_CLOCK_TIMEOUT_MS',

@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { describeMemoryBackendCapabilities } from '../../../../../apps/desktop/src/renderer/src/components/settings/sections/memoryBackendCapabilities.pure'
+import { describeMemoryBackendCapabilities } from '../../../../../src/renderer/src/components/settings/sections/memoryBackendCapabilities.pure'
 
 void describe('memory backend capability projection', () => {
   void test('文件后端（四必备）只展示召回与归档', () => {

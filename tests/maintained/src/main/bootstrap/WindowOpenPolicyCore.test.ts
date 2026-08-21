@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { resolveInternalPopoutWindowKind } from '../../../../../apps/desktop/src/main/bootstrap/WindowOpenPolicyCore'
+import { resolveInternalPopoutWindowKind } from '../../../../../src/main/bootstrap/WindowOpenPolicyCore'
 import {
   BrowserChatPopoutWindowFrameName,
   ChatCommandConsoleWindowFrameName,
-} from '../../../../../apps/desktop/src/shared/constants/windows'
+} from '../../../../../src/shared/constants/windows'
 
 void describe('internal popout window policy', () => {
   void test('allows only the two named about:blank portal windows', () => {

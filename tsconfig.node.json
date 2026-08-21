@@ -4,6 +4,9 @@
     "composite": false,
     "module": "ESNext",
     "moduleResolution": "bundler",
+    // 本地联调会把 Platform 包链入 node_modules；保留逻辑路径，保证它们的 peer 类型
+    // 与 Desktop 使用同一份依赖实例，避免 realpath 落回 sibling 仓的 Bun store。
+    "preserveSymlinks": true,
     "target": "ESNext",
     "lib": ["ESNext"],
     "outDir": "./out",
@@ -26,20 +29,23 @@
       "@velaros-ai/core/*": ["./node_modules/@velaros-ai/core/dist/*"],
       "@velaros-ai/kernel": ["./node_modules/@velaros-ai/kernel/dist/index.d.ts"],
       "@velaros-ai/kernel/*": ["./node_modules/@velaros-ai/kernel/dist/*"],
-      "@shared/*": ["./apps/desktop/src/shared/*"]
+      "@main/*": ["./src/main/*"],
+      "@mods/*": ["./src/mods/*"],
+      "@shared/*": ["./src/shared/*"]
     }
   },
   "include": [
-    "types/velaros-globals.d.ts",
-    "types/bun-sqlite.d.ts",
-    "apps/desktop/src/main/**/*.ts",
-    "apps/desktop/src/preload/**/*.ts",
-    "apps/desktop/src/preload/**/*.d.ts",
-    "apps/desktop/src/shared/**/*.ts",
-    "apps/desktop/src/shared/**/*.d.ts",
+    "src/types/velaros-globals.d.ts",
+    "src/types/bun-sqlite.d.ts",
+    "src/main/**/*.ts",
+    "src/mods/**/*.ts",
+    "src/preload/**/*.ts",
+    "src/preload/**/*.d.ts",
+    "src/shared/**/*.ts",
+    "src/shared/**/*.d.ts",
     "tests/maintained/src/**/*.ts",
     "tests/maintained/setup.ts",
-    "dev/**/*.ts",
+    "src/devtools/**/*.ts",
     "electron.vite.config.ts"
   ],
   "exclude": [
@@ -47,7 +53,8 @@
     // 的文件拽进本(node)项目——别名不在本配置,renderer 任何重构都可能炸 node typecheck
     // (2026-07-16 messageBubbleRenderModel 事故)。renderer 源码只归 tsconfig.web.json 检查。
     "tests/maintained/src/renderer/**",
+    "src/mods/**/renderer/**",
     // Agent Lab 真题的初始工作区必须保留可编译/可测试的真实缺陷，不能混入产品自身类型门禁。
-    "dev/agent-lab/tasks/**/workspace/**"
+    "src/devtools/agent-lab/tasks/**/workspace/**"
   ]
 }

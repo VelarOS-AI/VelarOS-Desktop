@@ -24,7 +24,7 @@ test('boolean send flags do not consume the task message', () => {
   )
 })
 
-test('boolean pet flags do not consume the spoken message', () => {
+test('boolean command flags do not consume the positional message', () => {
   assert.deepEqual(parseHookFlags(['say', '--no-repeat', 'hello from Codex']), {
     flags: { 'no-repeat': true },
     rest: ['say', 'hello from Codex'],

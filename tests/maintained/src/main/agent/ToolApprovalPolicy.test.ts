@@ -13,8 +13,8 @@ import { test } from 'node:test'
 
 import { AppError } from '@velaros-ai/core/error'
 
-import { shouldAutoApproveToolConfirmation } from '../../../../../apps/desktop/src/main/agent/context/ToolConfirmationPolicy'
-import { assertUnattendedShellCommandAllowed } from '../../../../../apps/desktop/src/main/agent/context/UnattendedToolPolicy'
+import { shouldAutoApproveToolConfirmation } from '../../../../../src/main/agent/context/ToolConfirmationPolicy'
+import { assertUnattendedShellCommandAllowed } from '../../../../../src/main/agent/context/UnattendedToolPolicy'
 
 const dangerous = { approvalRisk: 'high', riskScope: 'system-command:dangerous' } as const
 const ordinary = { approvalRisk: 'high', riskScope: 'system-command:mutating' } as const

@@ -32,10 +32,10 @@ VelarOS Workbench ─ Kernel SDK / Local RPC ───┘
 
 Desktop 只保留聊天页里的轻量项目侧边栏及其必要 backend：
 
-- `apps/desktop/src/renderer/src/features/codeViewer/**`：文件树、只读文件查看、搜索及预览扩展；
-- `apps/desktop/src/renderer/src/features/chat/surfaces/ChatProjectWorkspaceStage.tsx`：聊天页项目侧栏装配；
-- `apps/desktop/src/renderer/src/features/chat/surfaces/ChatCommandConsoleSurface.tsx`：聊天页一次性命令控制台；
-- `apps/desktop/src/main/workspace/project/**`：目录读取、只读文件读取、搜索、一次性命令运行与
+- `src/renderer/src/features/codeViewer/**`：文件树、只读文件查看、搜索及预览扩展；
+- `src/renderer/src/features/chat/surfaces/ChatProjectWorkspaceStage.tsx`：聊天页项目侧栏装配；
+- `src/renderer/src/features/chat/surfaces/ChatCommandConsoleSurface.tsx`：聊天页一次性命令控制台；
+- `src/main/workspace/project/**`：目录读取、只读文件读取、搜索、一次性命令运行与
   既有 CodeGraph 同步；
 - `Project_*` IPC：所有请求都携带 `sessionId + projectRoot`，main 侧用已知用户根校验
   会话与项目绑定。

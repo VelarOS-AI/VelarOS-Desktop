@@ -86,7 +86,7 @@
 ### `styles/**` 子目录的 `@reference` 路径
 
 - **现象**：`Can't resolve '../index.css'` 构建报错
-- **根因**：CSS Modules 已按 `components`、`features`、`pages`、`ui` 分目录归档，`@reference` 必须按文件深度回到 `apps/desktop/src/renderer/src/index.css`
+- **根因**：CSS Modules 已按 `components`、`features`、`pages`、`ui` 分目录归档，`@reference` 必须按文件深度回到 `src/renderer/src/index.css`
 - **解决**：移动样式文件时同步更新首行 `@reference`，例如 `styles/ui/*.module.css` 用 `../../index.css`，`styles/components/chat/conversation/*.module.css` 用 `../../../../index.css`
 
 ---
@@ -122,9 +122,9 @@
 
 - **现象（历史）**：在 `scripts/*.mjs` 里调用 `.unique()`、`.isEmpty` 之类的原型扩展会直接报错
 - **根因（历史）**：这些扩展只在主进程/渲染进程显式 `import '@shared/extensions'` 后生效，独立脚本没有加载
-- **现状**：`apps/desktop/src/shared/extensions.ts` 与 `@velaros-ai/core/extensions` **均已不存在**
+- **现状**：`src/shared/extensions.ts` 与 `@velaros-ai/core/extensions` **均已不存在**
   （全局原型污染入口按 kernel-contract §11 处决清单拔除）。运行时原语一律具名 import 自
-  `@velaros-ai/core`；`types/velaros-globals.d.ts` 只剩纯类型别名。守门脚本仍旧只用原生 JS 写法
+  `@velaros-ai/core`；`src/types/velaros-globals.d.ts` 只剩纯类型别名。守门脚本仍旧只用原生 JS 写法
   （门：`check:scripts`）。
 
 ### `@lancedb/lancedb` 需要显式安装 `apache-arrow`

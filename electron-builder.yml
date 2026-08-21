@@ -7,7 +7,7 @@ copyright: Copyright © 2026 VelarOS
 # electron-vite 产物在 out/；主进程入口是 package.json 的 main。
 directories:
   output: release
-  buildResources: build
+  buildResources: resources/packaging
 
 # normal 相比 maximum 几乎不增加安装包体积，但明显减少压缩耗时。
 compression: normal
@@ -41,12 +41,12 @@ files:
   - out/**
   - package.json
   # 随包内置技能（工具契约的 usageSkillId / 提示词里的 skill:<id> 指向这里）。
-  # 必须进 asar，且相对路径与仓库里一致：运行时按 app.getAppPath() + 'skills-market' 解析
-  # （apps/desktop/src/main/agent/skills/BundledSkillProvider.ts），开发与打包共用一个表达式。
+  # 必须进 asar，且相对路径与仓库里一致：运行时按 app.getAppPath() + 'resources/skills' 解析
+  # （src/main/agent/skills/BundledSkillProvider.ts），开发与打包共用一个表达式。
   # 落在 asar 内而不是 extraResources 是刻意的：这些文本会进系统提示，放进受完整性校验的
   # 归档里比放在用户可改写的目录更合适。删掉这一行 = 打包版所有内置技能 404，
   # scripts/checks/toolDescriptionBudget.mjs 第⑤步会机械报红。
-  - skills-market/**
+  - resources/skills/**
   # out/resources、out/mods 与相应缓存目录不进 asar。
   # 注意 cloakbrowser 是例外：它已内置，但走下面的 extraResources 落在 asar **外**
   # （resolver 按 process.resourcesPath 拼路径找它，进了 asar 反而找不到）。
@@ -87,8 +87,7 @@ files:
   - '!node_modules/katex/**'
 
 # 外置开源插件与 Desktop 主体分离：codegraph / markitdown / computer-use / whisper 不进应用包，
-# 由独立插件构建上传。网页 Agent 桥属于随包 Mod，对全部用户开放；AirJelly Injector 只允许
-# AirJelly 在本机自行安装，二者都不进入远端插件发布链。
+# 由独立插件构建上传。网页 Agent 桥属于随包 Mod，对全部用户开放，也不进入远端插件发布链。
 #
 # **cloakbrowser 是唯一例外，已改为真内置**（用户拍板：直接内置使用）。理由与代价都写在
 # docs/packaging.md 的「CloakBrowser 内置」一节：后台浏览器代理是浏览器工作区的核心能力，
@@ -140,8 +139,8 @@ mac:
   identity: 'zhenglian zhang (BQLV66VD9C)'
   forceCodeSigning: true
   hardenedRuntime: true
-  entitlements: build/entitlements.mac.plist
-  entitlementsInherit: build/entitlements.mac.inherit.plist
+  entitlements: resources/packaging/entitlements.mac.plist
+  entitlementsInherit: resources/packaging/entitlements.mac.inherit.plist
   # 内置浏览器运行时（CloakBrowser 的 Chromium.app）从 electron-builder 的签名走查里排除，
   # 改由 afterPack 按 **bundle 整体**签一次（scripts/build/releaseSecurity.mjs）。
   # 不排除会怎样（实测）：这棵树里几千个 .pak 数据文件被**逐个** codesign，每个还带
@@ -152,7 +151,7 @@ mac:
   # Touch ID WebAuthn 使用受限 keychain-access-groups entitlement；Apple 要求
   # Developer ID 直分发包嵌入与 App ID/Team ID 匹配的 distribution profile。
   # 文件只保存在发布机本地并由发布门禁校验，不提交到仓库。
-  provisioningProfile: build/VelarOS_Developer_ID.provisionprofile
+  provisioningProfile: resources/packaging/VelarOS_Developer_ID.provisionprofile
   # 凭据只从 APPLE_* 环境变量或 notarytool 钥匙串 profile 读取，绝不写入仓库。
   notarize: true
   gatekeeperAssess: false

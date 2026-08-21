@@ -7,7 +7,7 @@
 > Phase 4-6 未执行）。逐条修实的成本高于价值，故整体降级为设计史，登记见
 > [archive/readme.md](./archive/readme.md)。**接线一律以代码为准**：
 > `../VelarOS-Platform/packages/agent/src/agent/runner/AgentSurfaceProfile.ts`（契约）+
-> `apps/desktop/src/main/agent/DesktopAgentRuntimePolicy.ts`（Desktop 实现）。
+> `src/main/agent/DesktopAgentRuntimePolicy.ts`（Desktop 实现）。
 >
 > ## 仍成立的部分
 >
@@ -19,16 +19,16 @@
 >   `hiddenToolNames`）。
 > - **产品红线**：「不给模型真实删除记忆的工具，模型侧删除一律映射为归档」仍然有效。
 > - **前端复用原则**：「复用消息流 / composer / 工具卡片等展示原子，但不复用聊天页整套页面 hook」——
->   `apps/desktop/src/renderer/src/features/agentSurface/` 就是这个形状。
+>   `src/renderer/src/features/agentSurface/` 就是这个形状。
 >
 > ## 已被取代的部分（逐条，附现行落点）
 >
 > | 正文内容                                                                                                                                                            | 现状                                                                                                                                           | 现行落点                                                                                                                                           |
 > | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 > | 「request 逐步从 `developerContext` 迁到 `agentSurfaceId`」的迁移叙事                                                                                               | **迁移已完成**，无剩余分支                                                                                                                     | `AgentDeveloperContext = never`（`../VelarOS-Platform/packages/core/src/types/agent.ts`，注释：「迁移期字段已清空；新场景只使用 AgentSurfaceId」） |
-> | `AgentSurfaceId` 五枚举（`chat`/`memory-manager`/`workbench-ai`/`dev-workbench`/`browser-control`）                                                                 | 类型已是 opaque `string`；Desktop 实际只注册 **三个** profile：`chat` / `browser-control` / `scheduled-task`（正文从未提过后者）               | `DesktopSurfaceProfiles`（`apps/desktop/src/main/agent/DesktopAgentRuntimePolicy.ts`）                                                             |
+> | `AgentSurfaceId` 五枚举（`chat`/`memory-manager`/`workbench-ai`/`dev-workbench`/`browser-control`）                                                                 | 类型已是 opaque `string`；Desktop 实际只注册 **三个** profile：`chat` / `browser-control` / `scheduled-task`（正文从未提过后者）               | `DesktopSurfaceProfiles`（`src/main/agent/DesktopAgentRuntimePolicy.ts`）                                                             |
 > | 八字段 `AgentSurfaceProfile`（`sessionNamespace` / `defaultPromptProfile` / `contextPolicy` / `memoryPolicy` / `modelPolicy` / `uiPolicy` / `unsupportedBehavior`） | 实际是**三字段** `{ id, toolPolicy, allowSubAgents }`；上下文 / 记忆 / 模型 / UI 策略没有进 profile，仍归各自 owner                            | `../VelarOS-Platform/packages/agent/src/agent/runner/AgentSurfaceProfile.ts`                                                                       |
-> | `AgentSurfaceRegistry` 作为运行时内建注册表                                                                                                                         | **判决反转**：runtime 明确不发注册表、不发内建 profile、不发兜底 surface，改由产品实现 `AgentSurfaceProfileProvider`。本仓同名导出只是转发垫片 | 同上（`AgentSurfaceProfileProvider`）+ `apps/desktop/src/main/agent/AgentSurfaceProfile.ts`（垫片）                                                |
+> | `AgentSurfaceRegistry` 作为运行时内建注册表                                                                                                                         | **判决反转**：runtime 明确不发注册表、不发内建 profile、不发兜底 surface，改由产品实现 `AgentSurfaceProfileProvider`。本仓同名导出只是转发垫片 | 同上（`AgentSurfaceProfileProvider`）+ `src/main/agent/AgentSurfaceProfile.ts`（垫片）                                                |
 > | 「预置 Profile」章的 **Memory Manager** 一节                                                                                                                        | 从未落地，全仓零 `memory-manager` 命中                                                                                                         | 记忆链路见 [memory-product.md](./memory-product.md)                                                                                                |
 > | 「预置 Profile」章的 **Workbench AI** 一节                                                                                                                          | 无 profile 条目；`workbench-ai` 只作为一个 surface id 字符串出现在工作区根判定里                                                               | [workbench-product-architecture.md](./workbench-product-architecture.md)（Workbench 已住独立仓）                                                   |
 > | 「预置 Profile」章的 **Dev Console** 一节 + 所有 `dev-workbench` / `developerContext='dev-workbench'` / `dev-workbench-run` collector                               | **整条产品能力已移除**（平级页、后端账本、worktree、dev 会话 kind、`features/devWorkbench` 全删；`/workbench` IDE 与聊天页内嵌编辑器保留）     | 无承接（能力不存在）                                                                                                                               |

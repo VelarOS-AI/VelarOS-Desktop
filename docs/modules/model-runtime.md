@@ -6,10 +6,10 @@
 > 下文 `packages/model/**` 路径指该仓内结构，本仓 `packages/` 下不含其源码。
 
 - Platform 包：`packages/model/src/**`
-- Main façade：`apps/desktop/src/main/model/Service.ts`、`apps/desktop/src/main/model/Ipc.ts`
+- Main façade：`src/main/model/Service.ts`、`src/main/model/Ipc.ts`
 - Backend auxiliary request boundary：`packages/model/src/ModelRequestService.ts`
 - AI SDK transport：`packages/model/src/AiSdkModelRequestTransport.ts`
-- Main bridge：`apps/desktop/src/main/agent/ModelRuntime.ts`
+- Main bridge：`src/main/agent/ModelRuntime.ts`
 - 上游：`AgentRunner`、`TeamModelRouter`、memory/system 等需要模型能力的服务
 - 下游：AI SDK provider、注入式 provider script、第三方模型 API
 
@@ -40,7 +40,7 @@
 - `packages/model/src/ModelRequestService.ts`：后端辅助模型请求的服务层入口。外部只能调用具体方法，例如 `translateThinkingText`、`generateGitCommitMessage`、`createChatQaMemoryDraft`、`curateMemoryDrafts`、`planSubAgentGuidanceRelay`、`requestToolAllocatorAdvice`、`summarizeContextSemantics`、`openAgentStreamTurn`、`openAgentQueryTurn`。
 - `packages/model/src/AiSdkModelRequestTransport.ts`：唯一直接适配 AI SDK `generateText` / `streamText` / structured output 的传输层。
 - `packages/model/src/*ModelAdapter.ts`
-- `apps/desktop/src/main/model/Service.ts`：配置校验和 IPC 调用 façade。
+- `src/main/model/Service.ts`：配置校验和 IPC 调用 façade。
 
 ## 主流程
 

@@ -567,7 +567,7 @@ function checkPackageSourceImports(packageContext, report) {
 
   for (const filePath of agentRuntimeSystemFiles) {
     sourceSection.add(
-      `${normalizePathSeparators(relative(ROOT_DIR, filePath))}: system-domain logic belongs in apps/desktop/src/main/system or a dedicated system package, not @velaros-ai/agent.`
+      `${normalizePathSeparators(relative(ROOT_DIR, filePath))}: system-domain logic belongs in src/main/system or a dedicated system package, not @velaros-ai/agent.`
     )
   }
 
@@ -589,7 +589,7 @@ function checkPackageSourceImports(packageContext, report) {
         relativeAgentRuntimePath === 'chat/snapshots.ts'
       ) {
         sourceSection.add(
-          `${file}: Desktop chat stream transport/cache belongs in apps/desktop/src/main/chat, not @velaros-ai/agent.`
+          `${file}: Desktop chat stream transport/cache belongs in src/main/chat, not @velaros-ai/agent.`
         )
       }
 
@@ -598,7 +598,7 @@ function checkPackageSourceImports(packageContext, report) {
         relativeAgentRuntimePath === 'config.ts'
       ) {
         sourceSection.add(
-          `${file}: Desktop settings schema/normalization belongs in apps/desktop/src/main/config, not @velaros-ai/agent.`
+          `${file}: Desktop settings schema/normalization belongs in src/main/config, not @velaros-ai/agent.`
         )
       }
 
@@ -709,7 +709,7 @@ function checkPublishedPackageArtifacts(packageContext, report) {
   for (const filePath of coreIpcSourceFiles) {
     if (existsSync(filePath)) {
       distSection.add(
-        `${normalizePathSeparators(relative(ROOT_DIR, filePath))}: Desktop IPC contracts must live in apps/desktop/src/shared, not @velaros-ai/core.`
+        `${normalizePathSeparators(relative(ROOT_DIR, filePath))}: Desktop IPC contracts must live in src/shared, not @velaros-ai/core.`
       )
     }
   }
@@ -717,7 +717,7 @@ function checkPublishedPackageArtifacts(packageContext, report) {
   for (const filePath of coreAppPrivateSourceFiles) {
     if (existsSync(filePath)) {
       distSection.add(
-        `${normalizePathSeparators(relative(ROOT_DIR, filePath))}: Desktop app assets must live in apps/desktop/src/shared or renderer assets, not @velaros-ai/core.`
+        `${normalizePathSeparators(relative(ROOT_DIR, filePath))}: Desktop app assets must live in src/shared or renderer assets, not @velaros-ai/core.`
       )
     }
   }

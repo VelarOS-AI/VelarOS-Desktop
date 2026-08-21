@@ -115,20 +115,10 @@ import type {
 import type {
   AppBrowserPreviewWindowMoveRequest,
   AppBrowserPreviewWindowRequest,
-  AppOpenPetWindowRequest,
   AppOpenSettingsWindowRequest,
   CustomAgentIdRequest,
   CustomAgentSaveRequest,
   DesktopUpdateState,
-  PetChatReplyEvent,
-  PetChatSendRequest,
-  PetChatSendResult,
-  PetOnboardingTourCommandRequest,
-  PetOnboardingTourContext,
-  PetOpenContextMenuRequest,
-  PetVoiceGuideFeatureRequest,
-  PetWindowMoveRequest,
-  PetWindowResizeResult,
   SkillIdRequest,
   SystemInstallAppResourcePluginRequest,
   SystemInstallCliConnectorRequest,
@@ -210,12 +200,6 @@ import type {
   ModSettingsPatchRequest,
   ModSettingsValuesByMod,
   OnboardingGuideCommandEvent,
-  RealtimeAudioClientSecret,
-  RealtimeAudioClientSecretRequest,
-  RealtimeAudioSettingsSnapshot,
-  RealtimeAudioSettingsUpdateRequest,
-  RealtimeAudioWebRtcCallRequest,
-  RealtimeAudioWebRtcCallResponse,
   ScheduledTask,
   ScheduledTaskCreateInput,
   ScheduledTaskRun,
@@ -244,19 +228,6 @@ import type {
   VelarHookGuideBubbleResult,
   VelarHookSnapshot,
 } from './desktopContracts'
-import type {
-  GameRuntimePagePresentationRequest,
-  GameRuntimeSessionRequest,
-  GameRuntimeState,
-  GameRuntimeStateChangedEvent,
-  GameStageDebugSnapshot,
-  GameStageOverlayRequest,
-  GameStageProjectRequest,
-  GameStageRunRequest,
-  GameStageScreenshotResult,
-  GameStageSnapshot,
-  GameStageStopRequest,
-} from './desktopGameContracts'
 import type { DesktopProjectRescanResult } from './desktopProjectDiscoveryContracts'
 import type {
   SystemInstallModResult,
@@ -302,6 +273,7 @@ import type {
   WorkspaceProjectSearchEntriesRequest,
   WorkspaceProjectSearchEntriesResult,
 } from './projectWorkspace'
+import type { WebSearchCredentialStatus, WebSearchSetApiKeyRequest } from './webSearchContracts'
 
 export interface RendererIpcMethodTable {
   probeAgentEngine: (engineId: AgentEngineId) => Promise<Result<AgentEngineProbeReport>>
@@ -329,28 +301,6 @@ export interface RendererIpcMethodTable {
   openChatWindow: () => Promise<void>
   focusCommandConsoleWindow: () => Promise<boolean>
   openSettingsWindow: (request?: AppOpenSettingsWindowRequest) => Promise<void>
-  openPetWindow: (request?: AppOpenPetWindowRequest) => Promise<void>
-  petSetAuthenticationReady: (ready: boolean) => Promise<void>
-  petDismiss: () => Promise<void>
-  petOpenContextMenu: (request: PetOpenContextMenuRequest) => Promise<void>
-  getPetState: () => Promise<{ enabled: boolean }>
-  petSetExpanded: (expanded: boolean) => Promise<PetWindowResizeResult>
-  petMove: (position: PetWindowMoveRequest) => void
-  petSetMousePassthrough: (passthrough: boolean) => void
-  petChat: (request: PetChatSendRequest) => Promise<PetChatSendResult>
-  onPetChatReply: (listener: (event: PetChatReplyEvent) => void) => () => void
-  petShowVoiceGuideFeature: (
-    request: PetVoiceGuideFeatureRequest
-  ) => Promise<{ dispatched: boolean }>
-  onPetVoiceGuideFeature: (listener: (event: PetVoiceGuideFeatureRequest) => void) => () => void
-  petControlOnboardingTour: (
-    request: PetOnboardingTourCommandRequest
-  ) => Promise<{ dispatched: boolean }>
-  onPetVoiceTourCommand: (listener: (event: PetOnboardingTourCommandRequest) => void) => () => void
-  petGetOnboardingTourContext: () => Promise<Nullable<PetOnboardingTourContext>>
-  setPetOnboardingTourContext: (
-    context: Nullable<PetOnboardingTourContext>
-  ) => Promise<{ updated: boolean }>
   toggleBrowserPreviewWindow: (request: AppBrowserPreviewWindowRequest) => Promise<boolean>
   getBrowserPreviewWindows: () => Promise<AppBrowserPreviewWindowIdentity[]>
   closeBrowserPreviewWindow: () => Promise<void>
@@ -375,24 +325,6 @@ export interface RendererIpcMethodTable {
   onCloudAccountSessionInvalidated: (
     listener: (event: { readonly reason: 'session-replaced' | 'device-revoked' }) => void
   ) => () => void
-
-  getGameRuntimeState: (request: GameRuntimeSessionRequest) => Promise<Result<GameRuntimeState>>
-  attachGameRuntimePage: (
-    request: GameRuntimePagePresentationRequest
-  ) => Promise<Result<GameRuntimeState>>
-  detachGameRuntimePage: (request: GameRuntimeSessionRequest) => Promise<Result<GameRuntimeState>>
-  reloadGameRuntimePage: (request: GameStageProjectRequest) => Promise<Result<GameStageSnapshot>>
-  onGameRuntimeStateChanged: (listener: (event: GameRuntimeStateChangedEvent) => void) => () => void
-  getGameStageSnapshot: (request: GameStageProjectRequest) => Promise<Result<GameStageSnapshot>>
-  runGameRuntime: (request: GameStageRunRequest) => Promise<Result<GameStageSnapshot>>
-  stopGameRuntime: (request: GameStageStopRequest) => Promise<Result<GameStageSnapshot>>
-  captureGameScreenshot: (
-    request: GameStageProjectRequest
-  ) => Promise<Result<GameStageScreenshotResult>>
-  readGameDebugSnapshot: (
-    request: GameRuntimeSessionRequest
-  ) => Promise<Result<GameStageDebugSnapshot>>
-  setGameOverlayVisible: (request: GameStageOverlayRequest) => Promise<Result<void>>
 
   // Chat
   sendChat: (request: DesktopChatSendRequest) => Promise<void>
@@ -549,16 +481,8 @@ export interface RendererIpcMethodTable {
   getModSettings: () => Promise<Result<ModSettingsValuesByMod>>
   /** 只合并进一个 mod 的分片，回写后的全量视图当返回值，免二次拉取。 */
   patchModSettings: (request: ModSettingsPatchRequest) => Promise<Result<ModSettingsValuesByMod>>
-  getRealtimeAudioSettings: () => Promise<Result<RealtimeAudioSettingsSnapshot>>
-  updateRealtimeAudioSettings: (
-    request: RealtimeAudioSettingsUpdateRequest
-  ) => Promise<Result<RealtimeAudioSettingsSnapshot>>
-  createRealtimeAudioClientSecret: (
-    request?: RealtimeAudioClientSecretRequest
-  ) => Promise<Result<RealtimeAudioClientSecret>>
-  createRealtimeAudioWebRtcCall: (
-    request: RealtimeAudioWebRtcCallRequest
-  ) => Promise<Result<RealtimeAudioWebRtcCallResponse>>
+  getWebSearchCredentialStatus: () => Promise<Result<WebSearchCredentialStatus>>
+  setWebSearchApiKey: (request: WebSearchSetApiKeyRequest) => Promise<Result<void>>
 
   // Scheduler（定时任务）
   listScheduledTasks: () => Promise<Result<ScheduledTask[]>>
@@ -907,22 +831,6 @@ export interface RendererIpcApi {
     | 'openChatWindow'
     | 'focusCommandConsoleWindow'
     | 'openSettingsWindow'
-    | 'openPetWindow'
-    | 'petSetAuthenticationReady'
-    | 'petDismiss'
-    | 'petOpenContextMenu'
-    | 'getPetState'
-    | 'petSetExpanded'
-    | 'petMove'
-    | 'petSetMousePassthrough'
-    | 'petChat'
-    | 'onPetChatReply'
-    | 'petShowVoiceGuideFeature'
-    | 'onPetVoiceGuideFeature'
-    | 'petControlOnboardingTour'
-    | 'onPetVoiceTourCommand'
-    | 'petGetOnboardingTourContext'
-    | 'setPetOnboardingTourContext'
     | 'toggleBrowserPreviewWindow'
     | 'getBrowserPreviewWindows'
     | 'closeBrowserPreviewWindow'
@@ -1083,19 +991,6 @@ export interface RendererIpcApi {
     | 'switchProjectGitBranch'
     | 'generateProjectGitCommitMessage'
   >
-  game: RendererIpcMethodPick<
-    | 'getGameRuntimeState'
-    | 'attachGameRuntimePage'
-    | 'detachGameRuntimePage'
-    | 'reloadGameRuntimePage'
-    | 'onGameRuntimeStateChanged'
-    | 'getGameStageSnapshot'
-    | 'runGameRuntime'
-    | 'stopGameRuntime'
-    | 'captureGameScreenshot'
-    | 'readGameDebugSnapshot'
-    | 'setGameOverlayVisible'
-  >
   browser: RendererIpcMethodPick<
     | 'attachBrowserPage'
     | 'launchExternalBrowserPage'
@@ -1125,10 +1020,8 @@ export interface RendererIpcApi {
     | 'setChatConfig'
     | 'getModSettings'
     | 'patchModSettings'
-    | 'getRealtimeAudioSettings'
-    | 'updateRealtimeAudioSettings'
-    | 'createRealtimeAudioClientSecret'
-    | 'createRealtimeAudioWebRtcCall'
+    | 'getWebSearchCredentialStatus'
+    | 'setWebSearchApiKey'
     | 'getToolOverview'
     | 'listAppResourcePlugins'
     | 'listMods'

@@ -15,7 +15,7 @@ import {
   resolveAutoCollapseMs,
   resolveEffectiveTimeoutMs,
   shouldSettleCardTimeout,
-} from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/messages/userActionCardViewModel.pure'
+} from '../../../../../../src/renderer/src/hooks/chat/messages/userActionCardViewModel.pure'
 
 const blockingCard = { blocking: true, timeoutMs: undefined }
 const nonBlockingCard = { blocking: false, timeoutMs: undefined }

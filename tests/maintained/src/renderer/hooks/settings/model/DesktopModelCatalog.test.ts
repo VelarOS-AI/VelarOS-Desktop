@@ -10,7 +10,7 @@ import {
   getDesktopModelProviderPreset,
   listDesktopModelProviderPresets,
   resolveDesktopProviderModel,
-} from '../../../../../../../apps/desktop/src/shared/model/DesktopModelCatalog'
+} from '../../../../../../../src/shared/model/DesktopModelCatalog'
 
 function createInjectedRuntime(id: string, model: string): AgentProviderRuntimeConfig {
   const provider = id as ChatProviderId

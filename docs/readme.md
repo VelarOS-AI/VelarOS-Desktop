@@ -33,10 +33,10 @@
 
 | 文档                                                                             | 什么时候该读它                                                                                                                                                                                                                                                                                                            |
 | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [kernel-contract.md](./kernel-contract.md)                                       | **内核宪章**。判决冲突的最终裁决面：四环分层 / §12 九条法（一包一义·组合式装配·门面收口）/ §11 处决清单 / **§15 进程拓扑判决**（库优先·Core/Kernel 分离·唯一主干·单一 mod 轴）/ §15.7 记忆后端 mod 化 / §15.8 壳 UI 轴 / §16 游戏能力域与 game 空间 / **§17 外部 agent 引擎**（executor 绑定·engine 空间·单 driver 铁律） |
+| [kernel-contract.md](./kernel-contract.md)                                       | **内核宪章**。判决冲突的最终裁决面：四环分层 / §12 九条法（一包一义·组合式装配·门面收口）/ §11 处决清单 / **§15 进程拓扑判决**（库优先·Core/Kernel 分离·唯一主干·单一 mod 轴）/ §15.7 记忆后端 mod 化 / §15.8 壳 UI 轴 / §16 私有实验边界 / **§17 外部 agent 引擎**（executor 绑定·engine 空间·单 driver 铁律） |
 | [mod-architecture-blueprint.md](./mod-architecture-blueprint.md)                 | 要加扩展点、加 mod 轴、动插件市场或设置页时。蓝图 v6：单 mod 轴 / 分节 manifest（`module`·`agent`·`ui` 各 owner 只读各节）/ §3.5 设置页 mod 化 / §八 进程拓扑修订 / §九 记忆后端三档 / §十 壳 UI 贡献轴族与三档渲染信任梯                                                                                                 |
 | [agent-engines-blueprint.md](./agent-engines-blueprint.md)                       | 要接入/修改外部 agent 引擎（Claude Code / Codex，pi 留口）时：分层与文件地图 / 契约形状 / 引擎事实清单 / 执行链路与审批桥 / engine 空间 spine / 分批分工。判决在 kernel-contract §17，本文是实施蓝图                                                                                                                      |
-| [mod-registry-settings-organization.md](./mod-registry-settings-organization.md) | 要动 Mods 管理页、设置页 tab/分区、mod 设置落点、内部模块可见性，或分不清「插件 vs Mod」时。§12 定义外置成熟开源插件与灵活 Mod 的产品边界；§14 记录 AirJelly 本地插件与网页桥内置 Mod 的落位。                                                                                                                            |
+| [mod-registry-settings-organization.md](./mod-registry-settings-organization.md) | 要动 Mods 管理页、设置页 tab/分区、mod 设置落点、内部模块可见性，或分不清「插件 vs Mod」时。§12 定义外置成熟开源插件与灵活 Mod 的产品边界；§14 记录网页桥内置 Mod 的落位。                                                                                                                                            |
 | [ecosystem-repo-topology.md](./ecosystem-repo-topology.md)                       | **写任何跨包路径之前**：Platform 内部包身份、subpath 边界与发布纪律                                                                                                                                                                                                                                                       |
 | [package-extraction-map.md](./package-extraction-map.md)                         | 新写的代码不知道该落哪个包时（归属判据 + intake 门）                                                                                                                                                                                                                                                                      |
 | [kernel-evolution-plan.md](./kernel-evolution-plan.md)                           | 想看纵向长期路线（阶段目标的内容定义）时。**它是方向，不是现状**——与 kernel-contract 冲突按契约                                                                                                                                                                                                                           |
@@ -178,24 +178,12 @@
 | [provider-scripts.md](./provider-scripts.md)               | 要在不改应用本体的前提下注入自定义模型 provider（`.velaros/dev.json`）时 |
 | [mcp-integration-config.md](./mcp-integration-config.md)   | 接外部 MCP 工具服务器时：config schema、适配器与审批                     |
 
-### 5.4 游戏能力域（第三产品）
-
-| 文档                                                                                   | 什么时候该读它                                                                                                                                                                                                                            |
-| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [game-engine-phase1-blueprint.md](./game-engine-phase1-blueprint.md)                   | **开工入口**：定位 / 13 条定案 / 包簇架构 / game 空间接入机械清单 / 聊天定制通道 / V0-V2 实施序                                                                                                                                           |
-| [game-scene-manifest-v0.md](./game-scene-manifest-v0.md)                               | 定场景清单格式时：LLM diff 友好 / 渲染器无关边界 / 补丁继承 / 宽容解析                                                                                                                                                                    |
-| [game-tools-v0.md](./game-tools-v0.md)                                                 | 定 `game:*` 工具族时：六件套 / 断言机制 / turn-context 三源 / 与 browser 族边界                                                                                                                                                           |
-| [game-space-inspection-2026-08.md](./game-space-inspection-2026-08.md)                 | 要接 game 空间欠账时（2026-08 首次真机巡检 + agent 首跑：19 条分级问题、六件套覆盖表、两条 P0 的根因定位到行、处置排序）                                                                                                                  |
-| [../skills-market/game-behavior-scripts.md](../skills-market/game-behavior-scripts.md) | **改玩法脚本运行时之前**：喂给模型的玩法脚本契约单源（`(context) => { update(delta) }` 单参契约、`context` 十个成员全表、坐标系与锚点、`input.actions` 声明格式与失效键、静默陷阱清单）。改了 `@velaros-ai/game` 的脚本装配面就要同步改它 |
-
-### 5.5 产品体验
+### 5.4 产品体验
 
 | 文档                                                       | 什么时候该读它                                                         |
 | ---------------------------------------------------------- | ---------------------------------------------------------------------- |
 | [ai-guide-control-plane.md](./ai-guide-control-plane.md)   | 要让 AI 操控应用、或做 AI 驱动引导时（hooks 升格正式能力层的架构单源） |
 | [onboarding-tour.md](./onboarding-tour.md)                 | 动新手引导（静态 tour + AI 动态气泡基元）时                            |
-| [pet-butler.md](./pet-butler.md)                           | 动桌宠管家「哈基米」（headless agent + 临时对话窗 + 记忆沉淀）时       |
-| [pet-proactive-companion.md](./pet-proactive-companion.md) | 动桌宠主动陪伴（打扰判断 / 观察边界 / 主动行动）时                     |
 
 ---
 

@@ -6,12 +6,12 @@
 
 ## 单源结构（改后现状，2026-07-24 会师批落地）
 
-- **权威**：`apps/desktop/src/shared/capabilities/DesktopCapabilityScopeDescriptors.ts` —— `SpaceDescriptor`
+- **权威**：`src/shared/capabilities/DesktopCapabilityScopeDescriptors.ts` —— `SpaceDescriptor`
   七字段（id / text 三件套 / iconName / binding / toolScope / memoryScope / turnContextSourceIds）+
   `DesktopCapabilityScopeRegistry`（get/list/resolve）+ `buildWorkspaceSpaceRecord`。三预制
   （system/project/browser）是唯一的空间差异面声明。空间是**产品词表**，故权威留在 Desktop 仓，
   host 无关的 `packages/**` 只消费 descriptor 派生出的能力位/语义名，不认识空间枚举。
-- **renderer 视图层**：`apps/desktop/src/renderer/src/components/business/workspace/workspaceSpaceDescriptors.ts`
+- **renderer 视图层**：`src/renderer/src/components/business/workspace/workspaceSpaceDescriptors.ts`
   从 core 注册表**派生**（不再平行手写文案表）：
   - `labelKey/hintKey/startTitleKey` = core `descriptor.text` 三件套（`MessageKey` 信任边界单点 cast）；
   - `WORKSPACE_SPACE_ORDER` = `spaceRegistry.list()` 顺序；
@@ -31,7 +31,7 @@
 
 ## 空间判定单源化（ToolContext 双脑拆解，行为修正）
 
-病灶（velar-browser-space-unbound-deadlock）：`apps/desktop/src/main/agent/context/ToolContext.ts` 的
+病灶（velar-browser-space-unbound-deadlock）：`src/main/agent/context/ToolContext.ts` 的
 `isBrowserModeActive = 声明===Browser ∧ 站点已绑定`。浏览器空间未绑站点的起始页被该合取判成
 「非 browser 身份」→ browser 工具族对身份消费方隐身、且无法自举（绑站点本身需要 browser 工具）。
 

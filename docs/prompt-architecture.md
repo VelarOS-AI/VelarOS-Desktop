@@ -12,7 +12,7 @@ VelarOS 的 system prompt 由 Platform Agent 负责通用装配，Desktop 只贡
 - `packages/agent/src/prompts/segments/`（`runtime.ts` / `shared.ts` / `task.ts`）：标准 prompt segment 工厂。
 - `packages/agent/src/agent/ContextBuilder.ts`：组合稳定段和动态段；段 ID、来源、优先级与裁剪原因只进入 trace，模型只看到语义清晰的 `<instructions>` / `<current_context>` 分区。
 - `packages/agent/src/agent/PromptState.ts`：运行态 facts、工具索引提示、browser/plan/widget hints、recent tool failure 摘要。
-- `apps/desktop/src/main/agent/DesktopWorkspacePromptContributor.ts`：按当前 Desktop 工作区贡献一段职责契约。
+- `src/main/agent/DesktopWorkspacePromptContributor.ts`：按当前 Desktop 工作区贡献一段职责契约。
 - `packages/agent/src/agent/run-context/RunContext.ts`：统一汇总内置段、能力贡献段与用户附加段。
 
 ## 行为知识三层（2026-08-06 结构化）
@@ -67,13 +67,13 @@ VelarOS 的 system prompt 由 Platform Agent 负责通用装配，Desktop 只贡
 
 ## Prompt Feature Manifest
 
-Prompt Feature 的规范源头是 `apps/desktop/src/shared/capabilities/DesktopPromptFeatures.ts`。它定义 feature 顺序、菜单文案 key、Office 子 feature、feature 到工具分类的映射，以及由工具分类反推默认 feature 的逻辑。
+Prompt Feature 的规范源头是 `src/shared/capabilities/DesktopPromptFeatures.ts`。它定义 feature 顺序、菜单文案 key、Office 子 feature、feature 到工具分类的映射，以及由工具分类反推默认 feature 的逻辑。
 
 运行时边界：
 
 - `packages/agent/src/protocol/constants/promptFeatures.ts` 只把 feature id 当**不透明 id** 归一化（去重 + 丢空白），不认识任何具体 feature 语义。
 - `packages/agent` 只保留可注入的 `RuntimePromptFeaturePolicy` 合同，不直接拥有 Desktop 的 feature manifest。
-- `apps/desktop/src/main/agent/PromptFeaturePolicy.ts` 把 Desktop manifest 适配成该合同注入 Agent 主干。
+- `src/main/agent/PromptFeaturePolicy.ts` 把 Desktop manifest 适配成该合同注入 Agent 主干。
 - renderer 与 main 共用 `@shared/capabilities/DesktopPromptFeatures` 这一份清单，不能再维护第二份数组。组件库侧另有一份 `packages/ui/src/conversation/internal/promptFeatures.ts`（宿主无关的菜单目录），两份的**内容必须同步**：包不能反向依赖 Desktop 的 shared。
 - 单工具的 prompt feature gate 也由 `DesktopPromptFeatures.ts`（`getDesktopRequiredPromptFeatureForTool`）维护；不要在 prompt 片段、renderer 菜单或 Agent 主干里硬编码工具名白名单。
 

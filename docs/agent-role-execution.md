@@ -7,7 +7,7 @@
 >
 > **包位置提醒**：`@velaros-ai/agent`、`@velaros-ai/core` 住 **VelarOS-Platform 单仓**
 > （`../VelarOS-Platform/packages/{agent,core}`）；下文 `packages/**` 路径指该仓内结构，
-> `apps/desktop/**` 指本仓。
+> `src/**` 指本仓 Desktop 产品源码。
 
 ## 一句话现状
 
@@ -22,7 +22,7 @@
 
 - 身份恒为 `primary-agent`（`AgentRoleId` 在这里只是**提示词段 / 技能仓库的键**，不是路由目标）。
 - 工具面 = 当前 surface 实际注册的全量工具，按空间 / browser mode / hidden 集收窄
-  （现行实现见 `apps/desktop/src/main/agent/DesktopAgentRuntimePolicy.ts` 的 `DesktopSurfaceProfiles`；
+  （现行实现见 `src/main/agent/DesktopAgentRuntimePolicy.ts` 的 `DesktopSurfaceProfiles`；
   设计由来见已归档的 [agent-surface-profiles.md](./agent-surface-profiles.md)，**是设计史不是现状**）。
 - 提示词段 = 技能仓库按 `primary-agent` 键合并的技能 Markdown。
 
@@ -53,7 +53,7 @@
 「一个内置子 agent 类型是什么」只有一张表：Agent 主干只定义 `SubAgentTypeDescriptor` 形状与
 `SubAgentTypeProvider` 端口（`packages/agent/src/sub-agent/SubAgentTypeRegistry.ts`，主干自身无内置
 worker 分类学），**内置目录由宿主注入**——Desktop 的那张表是
-`apps/desktop/src/main/agent/DesktopAgentRuntimePolicy.ts` 的 `DesktopSubAgentDescriptors`
+`src/main/agent/DesktopAgentRuntimePolicy.ts` 的 `DesktopSubAgentDescriptors`
 （经 `DesktopSubAgentTypeProvider.getDescriptor(id)` 查询；mod 贡献的类型由
 `CompositeSubAgentTypeProvider` 与内置目录并列）。每个内置类型一份描述符：
 

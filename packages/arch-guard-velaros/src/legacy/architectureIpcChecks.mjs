@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { relative } from 'node:path'
+import { relative, resolve } from 'node:path'
 
 import {
   collectFilesIfExists,
@@ -47,7 +47,7 @@ function checkMainIpcRegistrationShape(context, report) {
 
       if (mainPathSegments.length > 2 && mainPathSegments[1] === 'ipc') {
         registrationSection.add(
-          `${file}: module IPC registration must stay in apps/desktop/src/main/<module>/Ipc.ts; move helper logic to apps/desktop/src/main/<module>/IpcHelpers.ts.`
+          `${file}: module IPC registration must stay in src/main/<module>/Ipc.ts; move helper logic to src/main/<module>/IpcHelpers.ts.`
         )
       }
     }
@@ -67,7 +67,7 @@ function checkMainIpcRegistrationShape(context, report) {
       file !== MAIN_IPC_BASE_FILE
     ) {
       registrationSection.add(
-        `${file}: ipcMain.on must be registered through typed sync helpers in apps/desktop/src/main/ipc/Base.ts.`
+        `${file}: ipcMain.on must be registered through typed sync helpers in src/main/ipc/Base.ts.`
       )
     }
 
@@ -125,7 +125,11 @@ function checkIpcContractCoverage(report) {
 function checkIpcChannelCoverage(ipcMembers, report) {
   const coverageSection = report.section('IPC channel wiring coverage')
   const rendererIpcSource = stripCodeComments(readFileSync(RENDERER_IPC_FILE, 'utf-8'))
-  const ipcProducerSource = [...collectFilesIfExists(MAIN_SOURCE_DIR, SOURCE_EXTENSIONS)]
+  const modsSourceDir = resolve(ROOT_DIR, 'src/mods')
+  const ipcProducerSource = [
+    ...collectFilesIfExists(MAIN_SOURCE_DIR, SOURCE_EXTENSIONS),
+    ...collectFilesIfExists(modsSourceDir, SOURCE_EXTENSIONS),
+  ]
     .map((filePath) => stripCodeComments(readFileSync(filePath, 'utf-8')))
     .join('\n')
 
@@ -133,9 +137,7 @@ function checkIpcChannelCoverage(ipcMembers, report) {
     const memberReference = `IpcChannel.${name}`
 
     if (!MAIN_ONLY_IPC_CHANNELS.has(name) && !rendererIpcSource.includes(memberReference)) {
-      coverageSection.add(
-        `${name}: missing from apps/desktop/src/renderer/src/ipc/index.ts API wiring.`
-      )
+      coverageSection.add(`${name}: missing from src/renderer/src/ipc/index.ts API wiring.`)
     }
 
     if (!ipcProducerSource.includes(memberReference)) {
@@ -156,7 +158,7 @@ function checkMainIpcBaseBindings(report) {
     !mainTypedIpcSource.includes('new IpcEmitter<IpcToolkitRendererEvents>')
   ) {
     bindingSection.add(
-      'apps/desktop/src/main/ipc/TypedIpc.ts must create the canonical @electron-toolkit/typed-ipc listener/emitter table.'
+      'src/main/ipc/TypedIpc.ts must create the canonical @electron-toolkit/typed-ipc listener/emitter table.'
     )
   }
 
@@ -171,19 +173,19 @@ function checkMainIpcBaseBindings(report) {
     !mainIpcBaseSource.includes('handleSyncResult<C extends IpcRequestChannel>')
   ) {
     bindingSection.add(
-      'apps/desktop/src/main/ipc/Base.ts must derive handler args/responses from app-private IPC contracts.'
+      'src/main/ipc/Base.ts must derive handler args/responses from app-private IPC contracts.'
     )
   }
 
   if (/(?:\bipcMain|\belectron\.ipcMain)\.(?:handle|on)\s*\(/.test(mainIpcBaseSource)) {
     bindingSection.add(
-      'apps/desktop/src/main/ipc/Base.ts must register through typedIpc.main from @electron-toolkit/typed-ipc, not raw ipcMain.'
+      'src/main/ipc/Base.ts must register through typedIpc.main from @electron-toolkit/typed-ipc, not raw ipcMain.'
     )
   }
 
   if (/handle(?:Raw|Result)\s*<\s*Args\s+extends\s+unknown\[\]/.test(mainIpcBaseSource)) {
     bindingSection.add(
-      'apps/desktop/src/main/ipc/Base.ts must not use free Args generics for IPC handlers; bind them from channel contracts.'
+      'src/main/ipc/Base.ts must not use free Args generics for IPC handlers; bind them from channel contracts.'
     )
   }
 
@@ -193,7 +195,7 @@ function checkMainIpcBaseBindings(report) {
     !mainIpcRegistrarSource.includes('IpcResponse<C>')
   ) {
     bindingSection.add(
-      'apps/desktop/src/main/ipc/Registrar.ts must expose typed route registration from app-private IPC contracts.'
+      'src/main/ipc/Registrar.ts must expose typed route registration from app-private IPC contracts.'
     )
   }
 }
@@ -220,7 +222,7 @@ function checkRendererIpcBindings(report) {
     /\bapi\s*:/.test(preloadTypesSource)
   ) {
     preloadSection.add(
-      'apps/desktop/src/preload/index.d.ts must bind Window.electron.ipcRenderer to the local narrow RendererIpcBridge.'
+      'src/preload/index.d.ts must bind Window.electron.ipcRenderer to the local narrow RendererIpcBridge.'
     )
   }
 
@@ -233,7 +235,7 @@ function checkRendererIpcBindings(report) {
     preloadApiSource.includes("from '@electron-toolkit/preload'")
   ) {
     preloadSection.add(
-      'apps/desktop/src/preload/index.ts must expose only the local narrow IPC bridge as Window.electron.ipcRenderer.'
+      'src/preload/index.ts must expose only the local narrow IPC bridge as Window.electron.ipcRenderer.'
     )
   }
 
@@ -246,7 +248,7 @@ function checkRendererIpcBindings(report) {
     /\bexposeInMainWorld\s*\(/.test(preloadBridgeSource)
   ) {
     preloadSection.add(
-      'apps/desktop/src/preload/IpcBridge.ts must own the narrow runtime IpcChannel whitelist and must not expose globals directly.'
+      'src/preload/IpcBridge.ts must own the narrow runtime IpcChannel whitelist and must not expose globals directly.'
     )
   }
 
@@ -261,19 +263,19 @@ function checkRendererIpcBindings(report) {
     !rendererIpcSource.includes('satisfies RendererIpcApi')
   ) {
     preloadSection.add(
-      'apps/desktop/src/renderer/src/ipc/index.ts must route IPC calls through @electron-toolkit/typed-ipc renderer helpers and RendererIpcApi.'
+      'src/renderer/src/ipc/index.ts must route IPC calls through @electron-toolkit/typed-ipc renderer helpers and RendererIpcApi.'
     )
   }
 
   if (/export\s+const\s+rendererIpc\s*=\s*\{[\s\S]*\n\s{2}\.\.\./.test(rendererIpcSource)) {
     preloadSection.add(
-      'apps/desktop/src/renderer/src/ipc/index.ts must not spread the flat IPC method table into rendererIpc; export grouped business domains only.'
+      'src/renderer/src/ipc/index.ts must not spread the flat IPC method table into rendererIpc; export grouped business domains only.'
     )
   }
 
   if (/\bconst\s+ipcMethods\s*=/.test(rendererIpcSource)) {
     preloadSection.add(
-      'apps/desktop/src/renderer/src/ipc/index.ts must not maintain a separate flat ipcMethods table; bind channels directly inside rendererIpc.<domain>.'
+      'src/renderer/src/ipc/index.ts must not maintain a separate flat ipcMethods table; bind channels directly inside rendererIpc.<domain>.'
     )
   }
 
@@ -283,7 +285,6 @@ function checkRendererIpcBindings(report) {
     'chat',
     'customAgent',
     'desktop',
-    'game',
     'hooks',
     'project',
     'settings',
@@ -295,7 +296,7 @@ function checkRendererIpcBindings(report) {
       !rendererIpcSource.includes(`  ${groupName}: {`)
     ) {
       preloadSection.add(
-        `apps/desktop/src/renderer/src/ipc/index.ts must expose rendererIpc.${groupName} as a typed business domain.`
+        `src/renderer/src/ipc/index.ts must expose rendererIpc.${groupName} as a typed business domain.`
       )
     }
   }

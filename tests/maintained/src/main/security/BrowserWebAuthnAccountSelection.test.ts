@@ -6,7 +6,7 @@ import type { BrowserWebAuthnAccountSelectionRequest } from '@velaros-ai/browser
 import {
   type BrowserWebAuthnAccountDialogOptions,
   selectBrowserWebAuthnAccount,
-} from '../../../../../apps/desktop/src/main/security/BrowserWebAuthnAccountSelection'
+} from '@mods/browser/main/security/BrowserWebAuthnAccountSelection'
 
 const request: BrowserWebAuthnAccountSelectionRequest = {
   relyingPartyId: 'accounts.example.com',

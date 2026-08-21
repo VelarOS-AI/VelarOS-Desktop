@@ -22,7 +22,7 @@ VelarOS Desktop 当前使用的是一套结构化日志运行时（`@velaros-ai/
 ### 1. 具名导入 `Log`
 
 `Log` 是 `@velaros-ai/core` 的**具名导出**（`export { Log } from './logger'`），调用点显式 import。
-它**不是**全局注入——运行时全局注入已随 `core/extensions` 一并处决，`types/velaros-globals.d.ts`
+它**不是**全局注入——运行时全局注入已随 `core/extensions` 一并处决，`src/types/velaros-globals.d.ts`
 现在只剩纯类型别名（`Nullable` / `LooseOptional` / `Nullish` / `PlainObject`）。
 
 默认写法：
@@ -136,7 +136,7 @@ log.event('memory_upserted', { memoryId, chunkCount })
 
 ### 主进程
 
-主进程在 [apps/desktop/src/main/index.ts](../apps/desktop/src/main/index.ts) 中调用：
+主进程在 [src/main/index.ts](../src/main/index.ts) 中调用：
 
 - `Log.configure(...)`
 - `Log.tryAddTransport(...)`
@@ -144,7 +144,7 @@ log.event('memory_upserted', { memoryId, chunkCount })
 
 当前主进程默认挂了一个文件 transport：
 
-- 文件实现：[apps/desktop/src/main/bootstrap/FileLog.ts](../apps/desktop/src/main/bootstrap/FileLog.ts)（`createFileLogTransport`）
+- 文件实现：[src/main/bootstrap/FileLog.ts](../src/main/bootstrap/FileLog.ts)（`createFileLogTransport`）
 - 文件只持久化消息日志，不写入事件流水；开发环境从 `trace` 起写入，生产环境从 `warn` 起写入
 - 文件按本地日期拆分：基础路径 `main.log` 会写成 `main-YYYY-MM-DD.log`
 - 开发环境输出文件：项目根目录 `.data/logs/main-YYYY-MM-DD.log`
@@ -153,7 +153,7 @@ log.event('memory_upserted', { memoryId, chunkCount })
 
 ### 渲染进程
 
-渲染进程在 [apps/desktop/src/renderer/src/main.tsx](../apps/desktop/src/renderer/src/main.tsx) 中调用：
+渲染进程在 [src/renderer/src/main.tsx](../src/renderer/src/main.tsx) 中调用：
 
 - `Log.configure(...)`
 

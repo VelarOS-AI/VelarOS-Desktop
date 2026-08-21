@@ -1,6 +1,6 @@
 # 新手引导（Onboarding Tour）
 
-> 静态气泡引导 + AI 动态引导的展示基元。代码在 `apps/desktop/src/renderer/src/features/onboarding/`。
+> 静态气泡引导 + AI 动态引导的展示基元。代码在 `src/renderer/src/features/onboarding/`。
 > AI 动态引导的整体架构见 [ai-guide-control-plane.md](./ai-guide-control-plane.md)。
 
 ## 结构
@@ -59,21 +59,6 @@ features/onboarding/
 - **不接管窗体**（2026-07-16 裁决）：舞台只在当前窗口内铺开，不 maximize 也不进
   系统全屏（曾实现 `Tour_SetStageFullscreen` 全屏接管后整体撤除——IPC 通道/
   WindowManager handler/标志位已删干净，别再加回）。
-- **桌面宠物 Mod「哈基米」**（`velaros.pet`，`features/pet/PetWindowPage.tsx`，窗口 `WindowManager.openPetWindow`）：
-  独立透明置顶小窗（路由 `/pet` 走 RootRuntime 短路分支 + StaticI18nProvider +
-  RenderErrorBoundary 可见兜底）。形象 = **开源 oneko 雪碧图**（`features/pet/assets/
-oneko.gif`，来源 adryd325/oneko.js，经用户批准引入；256×128 = 8×4 帧 32px），
-  **原版配色不染色**（用户裁决）。
-  帧引擎 200ms 一拍按状态机切帧：idle / 拖拽 alert / 瞌睡（先 tired 后 sleeping 双帧）/
-  闲时 26s 挠痒 / VelarOS 干活时 scratchSelf。**操控 VelarOS 走 hooks 控制面**：探索芯片
-  → navigate_page + guide_op show 主窗聚光讲解；自由输入 → send_task 建会话开跑 →
-  wait_for_idle 盯到干完回报「搞定」+挠痒庆祝。**跨启动常驻**：`storage/mod-data/velaros.pet/window-state.json`
-  （PetWindowStateStore：enabled/introduced/位置/locale），主窗口确认账号登录就绪且 Mod 激活后才恢复，登录页绝不创建宠物窗；拖拽结束与关窗
-  存位置；「收回」走 Pet_Dismiss（置 enabled=false）。入口：Mods 页面启用 Mod；激活后设置→桌面宠物可召唤/收回。
-  Hook `pet_op` 与实时语音也服从同一 Mod 激活门：
-  启用并安全保存 OpenAI API Key 后，可从宠物气泡开启 WebRTC 实时对话；说话字幕同步出现在
-  气泡中，页面跳转、聚焦教学和正式任务仍统一走 hooks 控制面。坑：透明窗 html/body/#root 三层透明；
-  语泡不能 backdrop-filter；透明无边框窗 ready-to-show 不可靠须 loadURL 后 showInactive()。
 - 聚光环、边缘呼吸光和文字仍使用引导层固定中性黑；CTA、安装按钮、选项卡的交互描边与选中态
   跟随当前应用主题色，按钮文字样式不变。
 - 所有聚光框里的真实界面都可直接操作；scrim 的 clip-path path() 结构固定（同段数）
@@ -98,10 +83,6 @@ oneko.gif`，来源 adryd325/oneko.js，经用户批准引入；256×128 = 8×4 
 所有步骤只由用户点击按钮前进，不创建会话、不真实发送、不等待回答，也不要求首次启动时已经
 配置 API。任务、模型、开关和插件的锚点缺失时会降级为居中说明，不阻塞完成。Widget、HTML 实时
 预览、Office 等已过时或过细的链路不再进入首次引导，旧实现只保留在暂时退役的 version 43 中。
-
-哈吉米桌宠与语音是 `velaros.pet` Mod 的可选能力：引导只说明“安装并启用后才可用”的条件，不会
-召唤桌宠或发起语音；只有 Mod 已激活且请求确实来自宠物窗口时，主进程才会把受限动作转发给
-`TourHost`。
 
 ### 暂时退役的 version 43 长链路
 
@@ -141,9 +122,9 @@ oneko.gif`，来源 adryd325/oneko.js，经用户批准引入；256×128 = 8×4 
   ②视觉规范摘要冗余进提示词（卡片布局/主题变量取色/克制配色/轻交互），模型跳过技能也有底线；
   ③一次性完成纪律（"不要只发骨架/只返回源码/半成品"，针对弱模型骨架即收笔的实测失效模式）。
   清单话题底稿加内容锚点（4 项可代劳+3 项亲自，各配一句说明）——内容结构固定，产出质量不再
-  依赖模型即兴发挥。真机验收（airjelly/deepseek，历史上最不稳的组合）：Artifact 版=品牌色勾选
+  依赖模型即兴发挥。真机验收（自定义 provider / OpenAI 兼容端点组合）：Artifact 版=品牌色勾选
   卡+分类计数+完成划线；Widget 版=8018 字符纯净片段（无包裹、样式脚本齐全、勾选联动进度盘）。
-  改任一话题/展示指令后，要用「底稿+增强」拼合后的完整文本对 airjelly 真机回归一次。
+  改任一话题/展示指令后，要用「底稿+增强」拼合后的完整文本对受支持的自定义 provider 真机回归一次。
 - **单工作区演示结束后**：先进入侧边栏页面导航枢纽。此时点击「工作台」「任务」或「设置」，
   引导会跟随真实路由进入对应的独立教学板块；每个板块结束后返回同一导航枢纽，用户可以继续
   选择其他页面，也可以点击「页面看完，继续会话栏」进入公共主线。点击「对话」等同于直接进入
@@ -202,13 +183,11 @@ oneko.gif`，来源 adryd325/oneko.js，经用户批准引入；256×128 = 8×4 
   模型配置详解（服务商/默认模型/辅助模型）和权限确认模式（锚 `data-settings-advanced-runtime`）完成后，
   普通用户会真实进入插件页并高亮可用选项。收尾先让用户点击左下角账户入口，
   再在同一条主引导内高亮真实「新手引导」菜单项。点击该菜单项会替换当前收尾运行态并立即
-  从第一步重新开始，不会因“已有引导正在运行”的门控卡住。核心引导不宣传、不召唤也不主动收回桌面宠物；
-  桌宠的启用入口只在 Mods 页面。用户首次启用 `velaros.pet` 后，宠物窗自己展示一次介绍与收回/停用路径。
-  已激活宠物仍可主动发起语音陪同，但那是 Mod 能力，不是核心 onboarding 的依赖。
-  插件教学只介绍成熟外置开源项目的下载入口，不展示 AirJelly 或网页 Agent 桥。内容版本为 43，旧展示记录自动失效并展示一次。
+  从第一步重新开始，不会因“已有引导正在运行”的门控卡住。
+  插件教学只介绍成熟外置开源项目的下载入口，不展示网页 Agent 桥。内容版本为 43，旧展示记录自动失效并展示一次。
 - **开放范围**：自动开播与账号菜单「重新观看」对官方、管理员和普通用户全部开放；
   账号差异只用于过滤插件内容。正常走到收尾时会连续展开左下角账户面板并聚焦真实的
-  「新手引导」菜单项；完成、手动关闭或跳过都不会改变桌宠 Mod 的启用或窗口状态。
+  「新手引导」菜单项；完成、手动关闭或跳过都不会改变任何 Mod 的启用状态。
 - **不可卡死设计**：锚点等待超时按步骤声明 skip/降级居中；event 源缺失跳步；
   位置强制在锚点等待期间周期性补触发。需要真实交互的步骤若定位失败并降级为居中说明，
   会额外显示「下一步」作为兜底；涉及运行时分支时同时写入安全默认分支，避免后续分支全部展开。
@@ -243,7 +222,6 @@ oneko.gif`，来源 adryd325/oneko.js，经用户批准引入；256×128 = 8×4 
   `navigate`/等待，观察结果后再出下一个气泡。
 - `config patch` 改配置后已开窗口的 renderer 不会自动感知 chat 配置变化（无推送通道）；
   引导链路里靠轮询（例如 `chat-demo-sent` 事件源）。
-- hooks 会话窗口解析（`getVelarHookTargetWindow`）必须排除工具窗（`/pet`、`/light`、
-  `/file-history`）：宠物窗常驻置顶且可能先于主窗创建，曾把 screenshot/send/focus
-  劫持到宠物窗（2026-07-16 修，`isAuxiliaryUtilityWindow`）。
+- hooks 会话窗口解析（`getVelarHookTargetWindow`）必须排除工具窗（`/light`、
+  `/file-history`），避免 screenshot/send/focus 被辅助窗口劫持（`isAuxiliaryUtilityWindow`）。
 - 真机验证依赖登录态；headless 驱动见 skill `.claude/skills/velaros-control/SKILL.md`。

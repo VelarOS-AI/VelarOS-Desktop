@@ -5,7 +5,7 @@ import type { CloudManagedModelConfig } from '@velaros/ipc'
 import {
   buildVelarManagedModelOptions,
   getVelarManagedModelSelectionValue,
-} from '../../../../../../apps/desktop/src/renderer/src/utils/model/modelOptions.utils'
+} from '../../../../../../src/renderer/src/utils/model/modelOptions.utils'
 
 const ManagedModel: CloudManagedModelConfig = {
   enabled: true,

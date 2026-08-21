@@ -43,8 +43,8 @@ const PlatformPackageScope = '@velaros-ai/'
  * 是另一道尚未机械化的缝，别在这里顺手一起判。
  */
 const MainBundleSourceDirectories = Object.freeze([
-  'apps/desktop/src/main',
-  'apps/desktop/src/shared',
+  'src/main',
+  'src/shared',
   'packages/ipc/src',
 ])
 

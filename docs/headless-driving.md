@@ -29,18 +29,15 @@
 | system  | `send --session <新id> <消息>`（什么都不给就是它）                                                |
 | project | `send --session <新id> --workspace-root <目录> <消息>`                                            |
 | browser | `send --session <新id> --browser-site <URL> <消息>`                                               |
-| game    | `send --session <新id> --space game --workspace-root <目录> <消息>`                               |
 | engine  | `send --session <新id> --space engine --engine codex\|claude-code --workspace-root <目录> <消息>` |
 
-- **空间合法值不在 CLI 里写死**:传错时网关的错误信息会把宿主注册表的全表列出来。gated 空间（game/engine）在 CLI 侧同样合法——「默认不出现在产品入口」与「是不是合法空间值」是两件事。
+- **空间合法值不在 CLI 里写死**:传错时网关的错误信息会把宿主注册表的全表列出来。受门控空间在 CLI 侧同样合法——「默认不出现在产品入口」与「是不是合法空间值」是两件事。
 - **不给 `--space` 时空间是推断出来的**:给了 `--workspace-root` 即 project、给了 `--browser-site` 即 browser、都没给即 system(两个都给时**站点优先**)。这条规则单源在空间注册表(`inferWorkspaceSpaceFromBindings`),网关的门、send 回执的 `space`、渲染层真正建出来的会话读的是同一份——此前网关那份只认显式 `--space`、其余一律回落 system,于是最常用的隐式 project 路径回执报 `space:'system'`,而下面「判返回体」的表正教你拿它当结论。
-- **显式 `--space` 时绑定参数必须配齐**:`binding='root'` 的空间(project / game / engine)必须带 `--workspace-root`,`binding='site'` 的空间(browser)必须带 `--browser-site`,否则判 `INVALID_WORKSPACE_ROOT` / `INVALID_BROWSER_SITE`。缺根不是"稍后再绑"——Project 的 `project:*` 与 Development 的 `development:query-code` 整族不会进入工具清单，调用方必须先通过产品或 hook 绑定项目根，不能让模型写入隐蔽的会话临时目录。
-- **合法 ≠ 此刻能干活**:受门控的空间还有一道**运行期**门(game=随包 mod 未激活 / engine=`agentEnginesEnabled` 开关关着)。门关着时 `send` 直接回 `ok:false` + `SPACE_UNAVAILABLE`,错误信息带**可执行补救**,`data.spaceAvailability` 是同一结论的机读版(`reasonCode` / `remedy.command` / `remedy.settingsCommand`)。这道门读的是空间 descriptor 的 `runtimeGate` 声明,不是网关里抄的空间闭集——新增受门控空间只要在注册表里声明归谁管就自动被罩住。
-  - 修的是这个:出厂 game mod `defaultEnabled:false`、engine 开关默认关,而上一轮网关只校验参数形状——于是 `send --space game` 在全新机器上回 ok:true、`wait` 正常跑完、transcript 是一段"看起来像在干活"的自然语言,但 allowedTools 里一个 game 工具都没有;engine 更狠,folder 落了盘却被 renderer 整个滤出侧边栏,每试一次多一个不可见的孤儿。
-  - **`remedy.settingsPath` / `settingsCommand` 可能是 `null`**——那表示这道门**没有出厂可达的界面入口**,`remedy.command` 就是唯一路径。game mod 就是这一格:开它的界面在 `设置 → Mods`,而那个 tab 声明 `debugOnly`、它的可见性开关只在 DEV 构建里渲染,打包版根本走不到;所以补救只给 `mod enable velaros.game`(与设置页同一条激活链路,且不受 tab 可见性影响)。指一条死路比不指路更坏,故宁可缺席。
+- **显式 `--space` 时绑定参数必须配齐**:`binding='root'` 的空间(project / engine)必须带 `--workspace-root`,`binding='site'` 的空间(browser)必须带 `--browser-site`,否则判 `INVALID_WORKSPACE_ROOT` / `INVALID_BROWSER_SITE`。缺根不是"稍后再绑"——Project 的 `project:*` 与 Development 的 `development:query-code` 整族不会进入工具清单，调用方必须先通过产品或 hook 绑定项目根，不能让模型写入隐蔽的会话临时目录。
+- **合法 ≠ 此刻能干活**:受门控空间还有一道**运行期**门。门关着时 `send` 直接回 `ok:false` + `SPACE_UNAVAILABLE`,错误信息带**可执行补救**,`data.spaceAvailability` 是同一结论的机读版(`reasonCode` / `remedy.command` / `remedy.settingsCommand`)。这道门读的是空间 descriptor 的 `runtimeGate` 声明,不是网关里抄的空间闭集；新增受门控空间只要在注册表里声明归谁管就自动被罩住。`remedy.settingsPath` / `settingsCommand` 可以是 `null`，此时 `remedy.command` 是唯一可达路径，不能伪造一个不存在的设置入口。
 - **engine 空间还要给 `--engine`**:engine 空间的 Velar 工具注入是**空集**,执行体只能来自 folder 的 `executionBinding`。缺引擎 id 建出来的会话是零工具 + 无引擎的空壳,发什么都不动——所以网关直接判非法而不是让它静默变砖。engine 成员也不能用 `--folder` 塞进已存在对话(绑定是 folder 级且不可变)。
 - 引擎会话的 `guide` / `input` 会被判 UNAVAILABLE（外部 agent 有自己的审批与会话账本）；`list` 的 `executionBinding` 就是用来提前看出这件事的。
-- **定时任务只支持 system / project / browser**:`schedule-create --space game|engine` 判 `SPACE_UNSUPPORTED`。这不是"门没挂上",是**结构性不支持**——`ScheduledTask` 契约里没有 engineId 这一栏(触发时跑的是 SoloExecution),而 game 工具需要一个用户在场授权的活运行时;两者的定时任务工具档都是空表,该次运行只有 `web:search`/`web:read`,**与 mod 开没开无关**。判据落在服务层(hook / renderer IPC / 提案卡三条入口共用),所以换个入口也绕不过去。
+- **定时任务只支持 system / project / browser**:`schedule-create --space engine` 判 `SPACE_UNSUPPORTED`。这不是"门没挂上",是**结构性不支持**——`ScheduledTask` 契约里没有 engineId 这一栏（触发时跑的是 SoloExecution）。判据落在服务层（hook / renderer IPC / 提案卡三条入口共用），所以换个入口也绕不过去。
   - `schedule-create` 不给 `--space` 时同样走上面那条推断规则，带 `--workspace-root` 的任务会得到 Project Mod 工具面。
 
 ## 产品行为契约(依赖这些行为的测试/脚本注意)
@@ -49,7 +46,7 @@
 - **会话选中跟随**(2026-07-17 补齐):所有 hook 可见性操作(`focus`/`send`/`screenshot`/`approve` 等,凡走 `resolveAndFocusHookWindow` 的)在窗口前置后会发 `Chat_HookFocusSession` 通知 renderer 把目标会话切成界面当前选中(等价侧边栏点击:选中+版本 bump+积压回放+工作区同步),主窗口若停在设置/归档等页面会被拉回聊天页。此前 `focus` 只做 OS 级窗口聚焦、`send` 只在**新建**会话分支激活 folder——对已存在会话界面永远不切换(所有历史自驱测试都新建会话,掩盖了这个缺口)。**例外**:目标 folder 已归档时静默不切(与 UI 点击同策略),命令仍返回 focused:true,以 `sessionFound` 与截图为准。
 - **确认链路**:hook 的 `approve` 走专用 IPC(`Chat_HookResolveConfirmation`)让 renderer 正确 re-prime 流——早期版本 hook 批准后会话尾段不落盘,已修;如果观察到"批准后 transcript 冻结在确认点",先怀疑这条链路回归。
 - **发送即冻结 turn-context**:hook 发送与 UI 发送同样携带环境上下文冻结(项目根 anchors 等);纯文本 hook 消息也会构造 serialized。
-- **模型解析链**:每次发送实际使用的 provider/model = `send --provider/--model`(显式发送配置) > 会话粘性(该会话 composer 上次手选) > **全局 chat 配置**(设置页默认)。hook 无中生有创建的会话没有粘性值,一律落到全局默认——如果你平时只在自己会话里手选过模型(如 AirJelly/Auto),全局默认可能还是出厂 velar,hook 会话就会跑在 Velar 上。要 headless 会话稳定用某模型:发送时带 `--provider airjelly --model auto`,或 `config patch --key chat --json '{"provider":"airjelly","model":"auto"}'` 改全局默认(**chat 与 system 两个 key 的补丁都会广播给渲染层重读**,见下面「坑」)。
+- **模型解析链**:每次发送实际使用的 provider/model = `send --provider/--model`(显式发送配置) > 会话粘性(该会话 composer 上次手选) > **全局 chat 配置**(设置页默认)。hook 无中生有创建的会话没有粘性值,一律落到全局默认。要让 headless 会话稳定使用某个模型，可发送时带 `--provider custom-provider --model model-id`，或用 `config patch --key chat --json '{"provider":"custom-provider","model":"model-id"}'` 改全局默认（chat 与 system 两个 key 的补丁都会广播给渲染层重读）。
 - **配置补丁是深合并**:`config patch` 对**嵌套对象递归合并**、数组与标量整块替换。所以改一个深层键只写那一个键即可——`config patch --key system --json '{"advancedRuntime":{"agentEnginesEnabled":true}}'` 不会把同块的 `runProfileOverride` / `permissionConfirmationMode` 打回默认值(顶层浅合并的年代会,因为缺席子键随后被 Normalizer 按默认值回填)。
 - **截图与页面导航是两条路**:`screenshot --session ID` 走窗口先行(前置+选中目标会话),而窗口先行会把主窗口**拉回聊天页**。所以 `navigate --page settings` 之后要自证界面,必须用**不带 `--session`** 的 `screenshot`(拍当前界面,不聚焦不选会话)。**两条路都有落定屏障**:一次桥往返 + 一小段帧预算,避免拍到切换前那一帧;`navigate` 自己也在返回前做一次(它内部只 await 到 `location.hash` 赋值返回,React 提交与绘制都在后面)。屏障覆盖不到的一格:**首次**进设置页要现下载懒 chunk,那是磁盘/网络往返——真拍到 loading 就再拍一张。
 - **批准卡片**:`approve` / `reject` 不带卡片结果时,主进程按**当前挂起卡的真实动作面**补一条同向的无载荷动作。这修的是「headless 说批准、产品听成拒绝」——`proposal_review` / 定时任务提案卡这类「读卡结果决定语义」的卡,只给 `approved` 布尔会被判成退回。
@@ -79,12 +76,12 @@
 
 ## 坑
 
-- **桥依赖 renderer 存活**:renderer HMR(任何并行实例保存前端文件)会杀桥,症状=send accepted 但会话从不落地。自愈:`touch apps/desktop/src/renderer/index.html` 触发整页重载,或重启 app。agent-lab 的 `ensureBridgeAlive` 封装了探测+自愈。
+- **桥依赖 renderer 存活**:renderer HMR(任何并行实例保存前端文件)会杀桥,症状=send accepted 但会话从不落地。自愈:`touch src/renderer/index.html` 触发整页重载,或重启 app。agent-lab 的 `ensureBridgeAlive` 封装了探测+自愈。
 - **探针会话**:桥健康探测使用固定单例会话 `bridge-probe`(不要改成动态 id——历史上时间戳 id 把用户侧边栏刷出 173 个心跳会话)。
 - **测试会话是真会话**:会进侧边栏与存储；批量评测后用 `bun run agent-lab clean --apply`(需停 app)清理，隔离工作目录策略见 [agent-lab.md](./agent-lab.md)。
 - **app 重启流程**(main 进程改动不热载):`pkill -f "bun run dev"` → `nohup bun run dev &` → 轮询 `list` 到桥活 → `osascript activate`(不激活窗口时 send 被接受但不执行)。
 - **主进程改配置要通知 renderer(已修)**:renderer 只在挂载时读一次配置,之后每次设置写入都用**手上那份**整块回写。`config patch` 只写主进程磁盘的年代,随后任意一次设置写入(甚至只是装插件触发的 provider 同步)都会用陈旧快照把补丁覆盖回去,而且一声不吭。现在 hook 的 `config_op patch` 会广播 `Config_ChangedExternally`,渲染层收到即重读——**chat 与 system 两个 key 各有一个订阅点**(`useChatConfigState` / `useSystemConfigState`)。此前只有 system 那半边接线,于是 `config patch --key chat` 钉模型写盘成功、渲染层却还拿着补丁前的整份 chat 配置,下一次 composer 改思考力度(或归一化的 silent 回写)就把它推回去了。再见到"改完过一会儿自己变回去"先怀疑这条链路,并确认改的那个 key 有接收端。
-- **插件 provider 曾被冷启动重置(已修)**:provider-script 动态 provider(如 airjelly)注册晚于配置首读,旧版 ConfigNormalizer 会把 `chat.provider` 判非法→重置回 velar 并**写回磁盘**,表现为"过几天全局默认自己变回 Velar Free"。2026-07-16 修复:归一化以磁盘 providerRuntimeConfigs 里带 providerScript 清单的行为存在证据,原样保留动态 provider 的 chat 配置与运行配置行(apps/desktop/src/main/config/Normalizer.ts)。再见到这个症状先怀疑这条链路回归。
+- **插件 provider 曾被冷启动重置(已修)**:provider-script 动态 provider 注册晚于配置首读,旧版 ConfigNormalizer 会把 `chat.provider` 判非法→重置回 velar 并**写回磁盘**,表现为"过几天全局默认自己变回 Velar Free"。2026-07-16 修复:归一化以磁盘 providerRuntimeConfigs 里带 providerScript 清单的行为存在证据,原样保留动态 provider 的 chat 配置与运行配置行(src/main/config/Normalizer.ts)。再见到这个症状先怀疑这条链路回归。
 
 ## 相关
 

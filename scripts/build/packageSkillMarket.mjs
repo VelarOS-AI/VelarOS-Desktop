@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// 用途：把 skills-market 内容打包成应用内技能市场分发产物。
-// 把 skills-market/ 下的技能 md 打成可分发市场：
+// 用途：把 resources/skills 内容打包成应用内技能市场分发产物。
+// 把 resources/skills/ 下的技能 md 打成可分发市场：
 //   dist-skills/<id>.md + skills-manifest.json（name/description/version/sha256）
 //
 // 供应用内技能市场运行时下载：
@@ -12,7 +12,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const sourceRoot = join(repoRoot, 'skills-market')
+const sourceRoot = join(repoRoot, 'resources/skills')
 const outputRoot = join(repoRoot, 'dist-skills')
 
 /** 与主进程 SkillFileStore.parseFrontmatter 同规则的简化解析。 */
@@ -44,7 +44,7 @@ function parseFrontmatterList(value) {
     .filter(Boolean)
 }
 
-const DesktopSkillSpaces = new Set(['system', 'project', 'browser', 'game', 'engine'])
+const DesktopSkillSpaces = new Set(['system', 'project', 'browser', 'engine'])
 
 await mkdir(outputRoot, { recursive: true })
 

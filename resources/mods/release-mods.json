@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "mods": {
+    "velaros.browser": true,
+    "velaros.scheduled-tasks": false
+  }
+}

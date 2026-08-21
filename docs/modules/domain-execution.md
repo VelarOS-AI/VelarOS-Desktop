@@ -6,9 +6,9 @@
 > 下文 `packages/agent/**` 路径指该仓内结构，本仓 `packages/` 下不含其源码。
 
 - Execution service / runtime / event bus（执行三件套本体，已入包）：`packages/agent/src/kernel/execution/**`（`ExecutionService.ts`、`SoloExecutionService.ts`、`ManagedExecutionRunner.ts`、`ExecutionEventBus.ts`）
-- Main execution 宿主装配：`apps/desktop/src/main/execution/Runtime.ts`、`sandbox/**`
+- Main execution 宿主装配：`src/main/execution/Runtime.ts`、`sandbox/**`
 - Node Host 工具契约门面：`@velaros-ai/agent/node` 的 `ToolContractExecutionFacade`
-- Sub-agent dispatch host：`apps/desktop/src/main/agent/SubAgentDispatcher.ts`
+- Sub-agent dispatch host：`src/main/agent/SubAgentDispatcher.ts`
 - 通用 execution helpers：`packages/agent/src/execution/**`
 - 通用 team routing helpers：`packages/agent/src/team/**`
 
@@ -31,7 +31,7 @@
 
 - `packages/agent/src/kernel/execution/ExecutionService.ts`
 - `packages/agent/src/kernel/execution/ExecutionEventBus.ts`
-- `apps/desktop/src/main/execution/Runtime.ts`
+- `src/main/execution/Runtime.ts`
 - `packages/agent/src/kernel/execution/SoloExecutionService.ts`
 - `packages/agent/src/kernel/execution/ExecutionInteractionFacade.ts`
 - `packages/agent/src/kernel/execution/ToolExecutionApiFactory.ts`

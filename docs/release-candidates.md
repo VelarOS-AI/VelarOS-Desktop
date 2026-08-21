@@ -42,7 +42,7 @@ Cloud 原位更新同版本记录并保留当前版本状态。未传该参数�
 
 这个命令先检查版本、clean tree、upstream、Apple Silicon 宿主、`gh auth`、Apple 公证 profile、Actions variable、远端发布 secret 和目标仓库私有性。然后它把 macOS Desktop 与变化插件分别 staged，再按需触发两条互不混跑的工作流：`Release Desktop` 只处理 Windows/Linux 主程序，`Release Plugins` 只处理逐个版本检查后仍需构建的插件 ID。各平台直接上传自己的 staged 资产；汇总 job 校验三个 staged 清单的 SHA-256、大小和 source commit 后才写最终 `candidate-*.json` 并部署 Cloud catalog。
 
-每次 Desktop 发布还必须先在 [`release-notes/desktop.json`](../release-notes/desktop.json) 为当前版本补齐中英文更新说明。上传器会把说明写入 staged manifest、最终候选 manifest 和 Cloud catalog，并纳入 Ed25519 签名；当前版本缺少说明、同一版本重复、或中英文条目不对应时，发布会在上传前失败。Cloud 管理员正式启用该版本后，更新说明才会出现在官网历史页。
+每次 Desktop 发布还必须先在 [`resources/release-notes/desktop.json`](../resources/release-notes/desktop.json) 为当前版本补齐中英文更新说明。上传器会把说明写入 staged manifest、最终候选 manifest 和 Cloud catalog，并纳入 Ed25519 签名；当前版本缺少说明、同一版本重复、或中英文条目不对应时，发布会在上传前失败。Cloud 管理员正式启用该版本后，更新说明才会出现在官网历史页。
 
 它不会自动改版本、提交或 push。可以用 `--check-only` 只预检；`--dry-run` 会在本机验证 macOS、在 Actions 验证 Windows/Linux，但不会访问或修改目标 Release 仓库。中途中断后重跑会复用同一 commit 已上传的 macOS staged 资产，不会重复等待 Apple 公证。
 
@@ -88,7 +88,7 @@ bun run scripts:run release:candidates --dry-run \
   `--replace-existing` 的 Desktop 故障修复流程可以删除并重传远端资产。
 - 本机先上传不代表完成的 `staged-*-darwin-arm64.json`，内容绑定 source commit、平台资产 SHA-256 和大小。远端最后上传带 channel 的确定性 `candidate-*-<channel>.json`；只有它才是完整候选标记。最后上传可让中途失败的 Release 在重跑时补齐，而不会把只有 macOS 的候选误认为完整。
 
-主程序不携带 codegraph、markitdown、computer-use 或 whisper；它们由 `plugins:build [ids...]` 独立构建，再由 `plugins:archive [ids...]` 归档。AirJelly Injector 只允许 AirJelly 在本机安装，不得出现在候选 catalog、GitHub 插件 Release 或 Cloud 下载中。网页 Agent 桥作为 `velaros.web-agent-bridge` 内置 Mod 随 Desktop 候选交付，其版本与扩展制品校验属于 Desktop 构建门禁；同一 Desktop 候选身份不得因桥制品已上传或目录变化而重建。
+主程序不携带 codegraph、markitdown、computer-use 或 whisper；它们由 `plugins:build [ids...]` 独立构建，再由 `plugins:archive [ids...]` 归档。网页 Agent 桥作为 `velaros.web-agent-bridge` 内置 Mod 随 Desktop 候选交付，其版本与扩展制品校验属于 Desktop 构建门禁；同一 Desktop 候选身份不得因桥制品已上传或目录变化而重建。
 
 软件资产全部保留，为后续自动更新预留数据：
 

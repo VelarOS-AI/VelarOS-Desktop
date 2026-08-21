@@ -19,22 +19,22 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-import { invokeModCapability } from '../../apps/desktop/src/main/kernel/ModCapabilityBroker.ts'
+import { invokeModCapability } from '../../src/main/kernel/ModCapabilityBroker.ts'
 import {
   CommunityRequestablePermissions,
   DesktopModPermissionBroker,
   isKnownModPermission,
   ModPermissionCatalog,
-} from '../../apps/desktop/src/main/kernel/ModPermissionBroker.ts'
-import { parseModShellContributions } from '../../apps/desktop/src/main/kernel/ModShellContributions.ts'
-import { resolveModShellSlotContributions } from '../../apps/desktop/src/renderer/src/features/shell/contributions/modShellContributionModel.ts'
+} from '../../src/main/kernel/ModPermissionBroker.ts'
+import { parseModShellContributions } from '../../src/main/kernel/ModShellContributions.ts'
+import { resolveModShellSlotContributions } from '../../src/renderer/src/features/shell/contributions/modShellContributionModel.ts'
 import {
   isShellSlotMounted,
   readShellSlotComponent,
   readShellSlotOwner,
   ShellSlotHostMounts,
   syncShellSlotRegistrations,
-} from '../../apps/desktop/src/renderer/src/features/shell/contributions/shellSlotRegistry.ts'
+} from '../../src/renderer/src/features/shell/contributions/shellSlotRegistry.ts'
 import {
   ModShellSlotContractVersion,
   ModShellSlotIds,
@@ -213,14 +213,14 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
     assert.ok(readShellSlotOwner('message.markdown'))
     assert.equal(readShellSlotComponent('message.markdown'), null)
     const registrySource = readSource(
-      'apps/desktop/src/renderer/src/features/shell/contributions/shellSlotRegistry.ts'
+      'src/renderer/src/features/shell/contributions/shellSlotRegistry.ts'
     )
     assert.ok(
       /slotComponents\.clear\(\)/u.test(registrySource),
       '全量重建必须连同步组件表一起清，否则停用的 mod 还在替换正文'
     )
     const slotsSource = readSource(
-      'apps/desktop/src/renderer/src/runtime/conversation/desktopConversationRenderSlots.tsx'
+      'src/renderer/src/runtime/conversation/desktopConversationRenderSlots.tsx'
     )
     assert.ok(
       /Replacement \? <Replacement \{\.\.\.props\} \/> : null/u.test(slotsSource),
@@ -243,10 +243,10 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
 // ─── ③：槽位解析点（崩溃回落官方 / 禁 monkey-patch / 版本化） ────────────────
 {
   const outletSource = readSource(
-    'apps/desktop/src/renderer/src/features/shell/contributions/ShellSlotOutlet.tsx'
+    'src/renderer/src/features/shell/contributions/ShellSlotOutlet.tsx'
   )
   const registrySource = readSource(
-    'apps/desktop/src/renderer/src/features/shell/contributions/shellSlotRegistry.ts'
+    'src/renderer/src/features/shell/contributions/shellSlotRegistry.ts'
   )
 
   step('③ 没人替换 → 直接渲染官方件（零包装）', () => {
@@ -511,7 +511,7 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
 {
   step('⑦ 渲染侧只有 IPC 一条出口：无本地直连、无「先跑起来」的降级', () => {
     const portsSource = readSource(
-      'apps/desktop/src/renderer/src/features/shell/contributions/useShellContributions.ts'
+      'src/renderer/src/features/shell/contributions/useShellContributions.ts'
     )
     assert.ok(
       /rendererIpc\.settings\.invokeModCapability\(/u.test(portsSource),
@@ -525,7 +525,7 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
   })
 
   step('⑦ 主进程判定链只有一处，IPC 边界不复述权限语义', () => {
-    const ipcSource = readSource('apps/desktop/src/main/desktop/Ipc.ts')
+    const ipcSource = readSource('src/main/desktop/Ipc.ts')
     assert.ok(/invokeModCapability\(request, this\.modCapabilityBroker\)/u.test(ipcSource))
     const handlerBlock = ipcSource.slice(
       ipcSource.indexOf('System_InvokeModCapability'),
@@ -538,7 +538,7 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
   })
 
   step('⑦ Desktop 只连 Ring 0 公开出口，不复制或覆盖权限策略', () => {
-    const compositionSource = readSource('apps/desktop/src/main/bootstrap/Composition.ts')
+    const compositionSource = readSource('src/main/bootstrap/Composition.ts')
     const kernelConstruction = compositionSource.slice(
       compositionSource.indexOf('new Kernel({'),
       compositionSource.indexOf('new Kernel({') + 700
@@ -565,20 +565,20 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
     // broker 的代码它还是对的。所以钉在这里：三处只要有一处把参数丢了，本条即红。
     assert.ok(
       /\{ callerModuleId: modId \}/u.test(
-        readSource('apps/desktop/src/main/kernel/ModCapabilityBroker.ts')
+        readSource('src/main/kernel/ModCapabilityBroker.ts')
       ),
       'ModCapabilityBroker 必须把回查过的发起方 modId 作为 callerModuleId 传给 Ring 0，否则授权记在能力提供方头上'
     )
     assert.ok(
       /request\.callerModuleId \?\? request\.moduleId/u.test(
-        readSource('apps/desktop/src/main/kernel/ModPermissionBroker.ts')
+        readSource('src/main/kernel/ModPermissionBroker.ts')
       ),
       '授权账本必须按调用方记账（callerModuleId 优先），只有内核内部调用才回落提供方'
     )
   })
 
   step('⑦ 注入的 broker 保留默认 deny：没有任何「先放行」的分支', () => {
-    const brokerSource = readSource('apps/desktop/src/main/kernel/ModPermissionBroker.ts')
+    const brokerSource = readSource('src/main/kernel/ModPermissionBroker.ts')
     const code = brokerSource.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/\/\/.*$/gmu, '')
     // granted 只有两条来源：已落盘授权命中，或本次用户当场批准。多一条就是"临时放行"。
     const grantedReturns = code.match(/status: 'granted'/gu) ?? []
@@ -598,7 +598,7 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
   })
 
   step('⑦ 授权粒度是 per-mod × per-权限位，且渲染层只有撤销没有授予', () => {
-    const brokerSource = readSource('apps/desktop/src/main/kernel/ModPermissionBroker.ts')
+    const brokerSource = readSource('src/main/kernel/ModPermissionBroker.ts')
     assert.ok(
       /isGranted\(modId, permission\)/u.test(brokerSource) &&
         /grant\(modId, permission\)/u.test(brokerSource),
@@ -702,7 +702,7 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
   })
 
   step('⑧ 公开目录检查排在账本与弹框之前', () => {
-    const brokerSource = readSource('apps/desktop/src/main/kernel/ModPermissionBroker.ts')
+    const brokerSource = readSource('src/main/kernel/ModPermissionBroker.ts')
     const code = brokerSource.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/\/\/.*$/gmu, '')
     assert.ok(
       code.indexOf('isKnownModPermission(') < code.indexOf('this.ports.grants.isGranted('),

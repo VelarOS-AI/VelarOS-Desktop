@@ -23,7 +23,7 @@ const SourceExtensions = new Set(['.ts', '.tsx'])
 
 // 扫描根（对齐 arch-guard.config 的 roots）。逐 package 的 src 扫，避开 dist/out/node_modules 与
 // arch-guard 自身（本文件的正则字面量不是产品调用）。
-const ScanRoots = ['apps/desktop/src', 'packages'] as const
+const ScanRoots = ['src', 'packages'] as const
 
 const SkipPathFragments = ['/node_modules/', '/dist/', '/out/', '/build/', '/arch-guard']
 

@@ -2,7 +2,7 @@
  * 空间运行门的两条判决，机械锁住：
  *
  * 1. **入口按注册表算**（G2）：`listEnterableSpaces` 只读 descriptor 的 `availability` +
- *    `runtimeGate`，不认识 game / engine。调用点抄一份空间闭集正是上一版反复踩的病根。
+ *    `runtimeGate`，不认识任何具体的可选空间。调用点抄一份空间闭集正是上一版反复踩的病根。
  * 2. **门不许当数据可见性开关**（G1）：门关着时该空间的存量成员照常出现在列表投影里，
  *    `runtimeGate` 只盖在对应工作区成员上，不能污染同 folder 的标题或其他成员。
  */
@@ -10,9 +10,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
 import { BrowserModId } from '@velaros-ai/browser/core/contracts'
-import { GameModId } from '@velaros-ai/game/contracts'
 
-import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
   listEnterableSpaces,
@@ -20,19 +18,18 @@ import {
   type SpaceRuntimeGateProbes,
 } from '@shared/capabilities/DesktopSpaceRuntimeGates'
 
-import type { ChatState } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/runtime/models/chatTypes'
-import { toSidebarFolderGroups } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
+import type { ChatState } from '../../../../../../src/renderer/src/hooks/chat/runtime/models/chatTypes'
+import { toSidebarFolderGroups } from '../../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
 import {
   createFolder,
   createSession,
-} from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionFactories'
+} from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 
 function createProbes(
-  open: { browser?: boolean; game?: boolean; engines?: boolean } = {}
+  open: { browser?: boolean; engines?: boolean } = {}
 ): SpaceRuntimeGateProbes {
   return {
-    isAgentModActive: (modId) =>
-      (modId === BrowserModId && open.browser !== false) || (modId === GameModId && !!open.game),
+    isAgentModActive: (modId) => modId === BrowserModId && open.browser !== false,
     isAdvancedRuntimeFlagEnabled: (flag) => flag === 'agentEnginesEnabled' && !!open.engines,
   }
 }
@@ -87,16 +84,6 @@ void describe('space runtime gate — product entries', () => {
       WorkspaceSpaceKind.Browser,
       WorkspaceSpaceKind.Engine,
     ])
-    assert.deepEqual(listEnterableIds(createProbes({ game: true })), [
-      WorkspaceSpaceKind.System,
-      WorkspaceSpaceKind.Project,
-      WorkspaceSpaceKind.Browser,
-      WorkspaceSpaceKind.Game,
-    ])
-    assert.deepEqual(
-      listEnterableIds(createProbes({ engines: true, game: true })),
-      spaceRegistry.list().map((descriptor) => descriptor.id)
-    )
   })
 
   void test('closed gates carry the declared settings path, or none when the page is unreachable', () => {
@@ -106,8 +93,6 @@ void describe('space runtime gate — product entries', () => {
       resolveClosedSpaceRuntimeGate(WorkspaceSpaceKind.Engine, probes)?.settingsPath,
       'Settings → System → Advanced runtime'
     )
-    // mod 门的界面轴刻意缺席（打包版没有入口）：指一条死路比不指路更坏。
-    assert.equal(resolveClosedSpaceRuntimeGate(WorkspaceSpaceKind.Game, probes)?.settingsPath, null)
     assert.equal(
       resolveClosedSpaceRuntimeGate(WorkspaceSpaceKind.Engine, createProbes({ engines: true })),
       null

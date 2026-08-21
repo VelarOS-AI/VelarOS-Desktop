@@ -15,7 +15,7 @@
 >
 > **归宿枚举（5 值）**：`conversation-ui`（→ `@velaros-ai/ui/conversation` 渲染门面）· `ui-product`（→ `@velaros-ai/ui` business 面，
 > 复用能力层 + 域外貌卡）· `ui-primitives`（→ `@velaros-ai/ui` foundation/overlays/forms 基元面）· `stay-coupled`（解耦后有归宿的工单，
-> 见 §四）· `stay-provisional`（无归宿，随 apps/desktop 壳退场，零 intake，见 §五）。
+> 见 §四）· `stay-provisional`（无归宿，随 Desktop 壳退场，零 intake，见 §五）。
 >
 > **包位置提醒**：UI 域只对外提供 `@velaros-ai/ui`，会话渲染门面为
 > `@velaros-ai/ui/conversation`，源码位于 `../VelarOS-Platform/packages/ui`
@@ -58,7 +58,7 @@ ui-product 1（ChatInteractionNotice）+ conversation-ui 6 纯原子（cards / a
 
 ## 二、按归宿分节清单
 
-> 列义：**件** = 组件/原子组；**来源** = 仓相对路径（canonical 路径已迁 `apps/desktop/src/renderer/src/`）；
+> 列义：**件** = 组件/原子组；**来源** = 仓相对路径（canonical 路径已迁 `src/renderer/src/`）；
 > **纯 props** = 纯展示 / 需注入端口 / store-耦合；**形态纪律** = §12.9 体检（closed-variants 达标 / has-escape-hatch 违规待关）；
 > **复用证据** = 真实消费者与跨域面。
 
@@ -129,7 +129,7 @@ ui-product 1（ChatInteractionNotice）+ conversation-ui 6 纯原子（cards / a
 ## 四、stay-coupled 解耦工单清单
 
 > 每张工单标：**归宿**（解耦后升哪个包）· **解耦动作**（要移植/注入的端口）· **随迁子件**（跟家族走，不独立收割）· **领地**。
-> 端口本体留 apps/desktop 胶水（package-map §四.A「rendererIpc 绑定本体 / store→props 投影装配器」），包只声明端口。
+> 端口本体留 Desktop src 胶水（package-map §四.A「rendererIpc 绑定本体 / store→props 投影装配器」），包只声明端口。
 
 ### T1 · git 家族 → ui-product
 
@@ -168,7 +168,7 @@ ui-product 1（ChatInteractionNotice）+ conversation-ui 6 纯原子（cards / a
   （package-map §三债务热区点名 = 抽包硬阻塞）。
 - **第二注入点**：`ModelPricingContext` + `ChatThinkingVisibilityContext`（AssistantMessageFooter/Segments 读 `@/runtime/pricing` + `@hooks/chat`）→ **render-slot/provider 端口**，host 留实现。
 
-### 壳残 · 无归宿（不升包，随 apps/desktop 退场 / inline / 删；仅列卫生动作）
+### 壳残 · 无归宿（不升包，随 Desktop 退场 / inline / 删；仅列卫生动作）
 
 > 这些 census 标 stay-coupled 是「当前 store/IPC/hook 耦合」态，但 disposition = package-map §四.A 胶水 / §四.B-2 壳残，**零 intake**。
 
@@ -183,7 +183,7 @@ ui-product 1（ChatInteractionNotice）+ conversation-ui 6 纯原子（cards / a
 
 ## 五、stay-provisional：「不抽随壳退场」名单
 
-> disposition = 无归宿、零 intake、随 apps/desktop 参考产品整体退场（package-map §四.B-2）。**注意两处勘误**：
+> disposition = 无归宿、零 intake、随 Desktop 参考产品整体退场（package-map §四.B-2）。**注意两处勘误**：
 > P-0 家族随迁**不是退场**（跟 T1/T2 迁 ui-product）；P-2 归 @velaros-ai/workbench **不是退场**（迁工作台产品包）。
 
 - **P-0 家族随迁（勘误，非退场）**：WorkspaceGitBranchMenu · WorkspaceGitCreateBranchDialog · GitChangeStats · WorkspaceSessionFlyout ·
@@ -198,9 +198,9 @@ ui-product 1（ChatInteractionNotice）+ conversation-ui 6 纯原子（cards / a
   —— 均为 @velaros-ai/ui/product/layout/Settings kit + 域 hook 的单面组合，parent 接线 store，太域专用 + 单用。
 - **P-4 chat/task 域临时卡（随 chat 壳退场）**：GoalDockCard（goal 域，1 消费 Pane）· ProjectAutoApprovalNoticeCard（1 真实消费 + showcase，子件 router-coupled）·
   ScheduledTaskList（tasks 页单用）· ScheduledTaskComposerDialog（956L 域 composer）—— 见跨区裁决（取单真实消费者 + 域语义 → 退场）。
-- **P-5 sidebar/onboarding/pet 壳件**：SidebarNavigation · SidebarSessionHeader（sidebar 家族单用）· DynamicGuideOverlay（onboarding 域，§12.2 待
-  非-onboarding 消费者出现前 hold；共享 `bubbleGeometry.ts` 纯几何是未来 coach-mark 能力层候选）· PetWindowPage（pet 页容器）。
-- **P-6 §四.B-2 污染区黑名单（零 intake，随 apps/desktop 退场，6 组覆盖 100+ 文件）**：
+- **P-5 sidebar/onboarding 壳件**：SidebarNavigation · SidebarSessionHeader（sidebar 家族单用）· DynamicGuideOverlay（onboarding 域，§12.2 待
+  非-onboarding 消费者出现前 hold；共享 `bubbleGeometry.ts` 纯几何是未来 coach-mark 能力层候选）。
+- **P-6 §四.B-2 污染区黑名单（零 intake，随 Desktop 退场，6 组覆盖 100+ 文件）**：
   - `components/chat/composer/*` 全族（**35 文件，输入域非渲染域**，重 chatStore/draft-queue/IPC）。
   - `components/chat/browser/*`（chrome header 控件 / panels / workspace stage，绑 browser-runtime + rendererIpc）。
   - `features/chat/surfaces/**`（~4000 行 host 编排：ChatConversationSurface / ChatSpaceSwitcher / ChatWorkspaceStageChrome / ChatTopBarControls；

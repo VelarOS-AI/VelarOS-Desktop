@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { CloudAuthenticatedRuntimeController } from '../../../../../apps/desktop/src/main/account/CloudAuthenticatedRuntimeController'
-import { CloudSessionAccess } from '../../../../../apps/desktop/src/main/account/CloudSessionAccess'
+import { CloudAuthenticatedRuntimeController } from '../../../../../src/main/account/CloudAuthenticatedRuntimeController'
+import { CloudSessionAccess } from '../../../../../src/main/account/CloudSessionAccess'
 
 void test('interrupts authenticated work synchronously before completing session lock cleanup', async () => {
   const calls: string[] = []

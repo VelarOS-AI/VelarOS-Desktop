@@ -18,7 +18,7 @@ import {
   type ModPermissionGrantLedger,
   type ModPermissionPrompt,
   type ModPermissionPromptRequest,
-} from '../../../../../apps/desktop/src/main/kernel/ModPermissionBroker'
+} from '../../../../../src/main/kernel/ModPermissionBroker'
 
 class MemoryGrantLedger implements ModPermissionGrantLedger {
   private readonly grants = new Map<string, Set<string>>()

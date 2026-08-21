@@ -1,9 +1,10 @@
 // 用途：从品牌 SVG 单一真源渲染出生产打包图标和带 DEV 标记的开发图标。
 //
-// 输入：apps/desktop/src/renderer/public/velaros-icon.svg（与 brandIcon.ts 的 VelarSailIconSvg 同一帆标）
-// 输出：build/icon.png（1024×1024，透明圆角）——electron-builder 以 buildResources(build/)
+// 输入：src/renderer/public/velaros-icon.svg（与 brandIcon.ts 的 VelarSailIconSvg 同一帆标）
+// 输出：resources/packaging/icon.png（1024×1024，透明圆角）——electron-builder 以
+//       buildResources(resources/packaging/)
 //       下的 icon.png 为源，自动生成 mac 的 .icns 与 win 的 .ico；
-//       apps/desktop/src/renderer/public/velaros-icon-dev.png（512×512）供未打包开发进程使用。
+//       src/renderer/public/velaros-icon-dev.png（512×512）供未打包开发进程使用。
 //
 // 用 @napi-rs/canvas（已是依赖）光栅化，无需额外的 SVG 渲染器。
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -13,11 +14,11 @@ import { fileURLToPath } from 'node:url'
 import { createCanvas, loadImage } from '@napi-rs/canvas'
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const SVG_SOURCE = join(repoRoot, 'apps/desktop/src', 'renderer', 'public', 'velaros-icon.svg')
-const PACKAGED_OUTPUT = join(repoRoot, 'build', 'icon.png')
+const SVG_SOURCE = join(repoRoot, 'src', 'renderer', 'public', 'velaros-icon.svg')
+const PACKAGED_OUTPUT = join(repoRoot, 'resources', 'packaging', 'icon.png')
 const DEVELOPMENT_OUTPUT = join(
   repoRoot,
-  'apps/desktop/src',
+  'src',
   'renderer',
   'public',
   'velaros-icon-dev.png'
@@ -74,7 +75,7 @@ await Promise.all([
 ])
 
 console.log(
-  `✓ 应用图标已生成: build/icon.png (${PACKAGED_ICON_SIZE}×${PACKAGED_ICON_SIZE})、` +
-    `apps/desktop/src/renderer/public/velaros-icon-dev.png (${DEVELOPMENT_ICON_SIZE}×${DEVELOPMENT_ICON_SIZE})，` +
-    '源: apps/desktop/src/renderer/public/velaros-icon.svg'
+  `✓ 应用图标已生成: resources/packaging/icon.png (${PACKAGED_ICON_SIZE}×${PACKAGED_ICON_SIZE})、` +
+    `src/renderer/public/velaros-icon-dev.png (${DEVELOPMENT_ICON_SIZE}×${DEVELOPMENT_ICON_SIZE})，` +
+    '源: src/renderer/public/velaros-icon.svg'
 )

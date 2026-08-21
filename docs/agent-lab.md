@@ -5,7 +5,8 @@ VelarOS Desktop 中执行的真实任务；评测本身不调用模型，只读�
 用户反馈。只有值得长期复现的问题，才由人补齐验收契约并固化为单任务案例。
 
 Platform 的 `@velaros-ai/agent-lab` 拥有版本化记录、确定性审计、案例协议、本地报告和 runner；
-Desktop 的 `dev/agent-lab/` 负责读取真实存储、执行产品验收、隔离快照和 hooks 驱动。
+Desktop 的 `src/devtools/agent-lab/` 负责读取真实存储、执行产品验收、隔离快照和 hooks 驱动；
+`scripts/agent-lab/check.mjs` 只保留零模型契约门入口。
 
 ## 日常入口
 
@@ -25,7 +26,7 @@ bun run agent-lab promote --record <record.json> --acceptance acceptance.json \
   --case-id <case-id> --source-path <repo-or-snapshot> --reference <commit-or-snapshot-id>
 
 # 只有显式命令才会再次调用模型；单题入口默认一次、串行
-bun run agent-lab replay --case dev/agent-lab/cases/<case-id>.json --executor velar-internal
+bun run agent-lab replay --case artifacts/agent-lab/cases/<case-id>.json --executor velar-internal
 
 # 从 100 题覆盖库中按信息增益选择最小下一批；先看计划，不调用模型
 bun run agent-lab campaign --surface system --limit 12 --plan
@@ -122,7 +123,7 @@ System、Project、Browser 各自维护 100 个覆盖单元。这 100 题是候�
   同一语义的改写题只保留一个，不增加覆盖率。
 - 代码、题目、工作区引用、执行体和环境指纹都未变化时，已通过证据直接复用。
 - 每批默认最多 12 题，优先未覆盖维度、历史失败和修复后的证明题；普通文本走 Auto，只有明确需要
-  图片输入题切到当前实际解析为 Claude 的 AirJelly Ultra；普通题继续走 Auto。档位只负责测试路由，最终仍由运行时按具体模型的输入能力 fail-closed 校验。
+  图片输入题切到当前实际解析为视觉模型的测试档；普通题继续走 Auto。档位只负责测试路由，最终仍由运行时按具体模型的输入能力 fail-closed 校验。
 - 第一个失败默认立即停止。`void` 单列为环境损耗：保留在本轮证据中并触发早停，但不进入能力错题本，
   也不能算模型或系统失败；其他失败先以证据生成临时根因簇，人工或修复 Agent 必须进一步判定是
   evaluation design、prompt、工具设计、工具契约、参数校验、运行时、workspace adapter、模型还是环境问题。

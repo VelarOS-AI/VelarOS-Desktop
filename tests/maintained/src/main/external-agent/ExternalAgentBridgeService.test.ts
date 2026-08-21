@@ -10,11 +10,11 @@ import {
   type WebWireToolCatalogSnapshot,
 } from '@velaros/ipc'
 
-import { ExternalAgentBridgeService } from '../../../../../apps/desktop/src/main/external-agent/ExternalAgentBridgeService'
+import { ExternalAgentBridgeService } from '@mods/web-agent-bridge/main/runtime/ExternalAgentBridgeService'
 import type {
   ExternalAgentBridgeCredential,
   ExternalAgentBridgeCredentialStoreLike,
-} from '../../../../../apps/desktop/src/main/storage/external-agent/ExternalAgentBridgeCredentialStore'
+} from '@mods/web-agent-bridge/main/storage/ExternalAgentBridgeCredentialStore'
 
 const ExtensionOrigin = 'chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 

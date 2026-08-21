@@ -1,14 +1,15 @@
 # 工程组织说明
 
-> 本文说明当前代码归属。重生批次后，代码分成两半：Electron 宿主壳 `apps/desktop/src/**`（批 0b 由旧 `src/` 平移而来）与 host 无关的 `@velaros-ai/*` 包簇——后者已于 2026-07-29 全部并入 **VelarOS-Platform 单仓**（`../VelarOS-Platform/packages/**`，单版本火车），本仓 `packages/` 下只剩 `ipc` 与 `arch-guard-velaros`。旧的 `services/domain/infrastructure` 大目录早已收敛为按能力聚合的 `apps/desktop/src/main/*`，九大装配件 + generic 工具实体已吸收进 `@velaros-ai/agent`。簇边界与并行防踩踏所有权见 [`workstreams.json`](../workstreams.json)（`git diff --cached --name-only` 机械门）。
+> 本文说明当前代码归属。重生批次后，代码分成两半：Electron 宿主壳 `src/**`（批 0b 由旧 `src/` 平移而来）与 host 无关的 `@velaros-ai/*` 包簇——后者已于 2026-07-29 全部并入 **VelarOS-Platform 单仓**（`../VelarOS-Platform/packages/**`，单版本火车），本仓 `packages/` 下只剩 `ipc` 与 `arch-guard-velaros`。旧的 `services/domain/infrastructure` 大目录早已收敛为按能力聚合的 `src/main/*`，九大装配件 + generic 工具实体已吸收进 `@velaros-ai/agent`。簇边界与并行防踩踏所有权见 [`workstreams.json`](../workstreams.json)（`git diff --cached --name-only` 机械门）。
 
 ## 总原则
 
-- `apps/desktop/src/main/bootstrap/**` 只做对象图装配和生命周期（`Composition.ts` 顶层编排器 + `composition/<domain>.ts` 每域一装配文件）。
-- `apps/desktop/src/main/{chat,config,knowledge,memory,model,system,tools,workspace}/**` 放 Electron main 侧应用 façade、IPC、runtime glue 和宿主上下文。
-- `dev/agent-lab/**` 是真实任务审计与显式单案例复跑在本仓的薄接入（能力在 Platform 的 `@velaros-ai/agent-lab` 包里）；`apps/desktop/src/main/hooks/**` 与 `scripts/tools/velar-hooks.mjs` 提供受控的 headless 驱动入口。它们是验证与控制面，不属于产品 Workbench 编辑器实现。
+- `src/main/bootstrap/**` 只做对象图装配和生命周期（`Composition.ts` 顶层编排器 + `composition/<domain>.ts` 每域一装配文件）。
+- `src/main/**` 只保留 Electron Host 侧的 Agent/Kernel/chat/execution/security/storage、通用资源插件
+  安装器、Mod Loader 与跨 Mod 组合；官方业务在 `src/mods/<id>/**`。
+- `src/devtools/agent-lab/**` 是真实任务审计与显式单案例复跑在本仓的薄接入（能力在 Platform 的 `@velaros-ai/agent-lab` 包里）；`src/main/hooks/**` 与 `scripts/tools/velar-hooks.mjs` 提供受控的 headless 驱动入口。它们是验证与控制面，不属于产品 Workbench 编辑器实现。
 - 通用能力优先进入 Platform 的 `packages/*` 包簇（跟单版本火车发布，npm 发布只在里程碑、服务对象是外部 mod 开发者）；抽取即清扫（跨界过 [kernel-contract.md](./kernel-contract.md) §12 九条法），包外残留 = 污染区随壳整体摘除。
-- `apps/desktop/src/main/agent/**` 保留宿主装配、角色、skills、ToolContext bridge；通用 loop、history、tool executor、prompt、team helper、dispatch、执行三件套放 `@velaros-ai/agent`（`../VelarOS-Platform/packages/agent`）。
+- `src/main/agent/**` 保留宿主装配、角色、skills、ToolContext bridge；通用 loop、history、tool executor、prompt、team helper、dispatch、执行三件套放 `@velaros-ai/agent`（`../VelarOS-Platform/packages/agent`）。
 - 工具集合按真实能力来源聚合：generic 工具实体在 `@velaros-ai/agent` 的 `src/tool-library/**`，main collection 只留装配壳与宿主专属工具。
 
 ## Bootstrap
@@ -24,26 +25,27 @@
 ## IPC
 
 - IPC channel 只在 `packages/ipc/src/channels.ts` 定义，并通过 `@velaros/ipc` 引用。
-- 单一空间 IPC 就地放在 `apps/desktop/src/main/*/Ipc.ts`；跨空间桌面编排统一收口在 `apps/desktop/src/main/desktop/Ipc.ts`。
-- 通用基类是 `apps/desktop/src/main/ipc/Base.ts`，底层注册使用 `@electron-toolkit/typed-ipc`。
-- preload 侧走手写窄桥 `apps/desktop/src/preload/IpcBridge.ts`，不用 `@electron-toolkit/preload`（其通用 `electronAPI` 暴露裸 `ipcRenderer`，绕过 channel 白名单；`architectureIpcChecks.mjs` 拦回潮）。
+- 单一空间 IPC 就地放在 `src/main/*/Ipc.ts`；跨空间桌面编排统一收口在 `src/main/desktop/Ipc.ts`。
+- 通用基类是 `src/main/ipc/Base.ts`，底层注册使用 `@electron-toolkit/typed-ipc`。
+- preload 侧走手写窄桥 `src/preload/IpcBridge.ts`，不用 `@electron-toolkit/preload`（其通用 `electronAPI` 暴露裸 `ipcRenderer`，绕过 channel 白名单；`architectureIpcChecks.mjs` 拦回潮）。
 - 新增 IPC handler 不写进 service；service 只暴露可单测方法。
 - preload 只做安全桥接，不承载业务规则。
 
 ## Main Feature Façade
 
-按能力就地组织（全部在 `apps/desktop/src/main/` 下）：
+按能力就地组织（全部在 `src/main/` 下）：
 
 ```text
-apps/desktop/src/main/chat/
-apps/desktop/src/main/config/
-apps/desktop/src/main/execution/
-apps/desktop/src/main/knowledge/
-apps/desktop/src/main/memory/
-apps/desktop/src/main/model/
-apps/desktop/src/main/system/
-apps/desktop/src/main/tools/
-apps/desktop/src/main/workspace/
+src/main/chat/
+src/main/config/
+src/main/execution/
+src/main/knowledge/
+src/main/model/
+src/main/tools/
+src/main/security/
+src/main/storage/
+src/main/kernel/
+src/mods/<id>/
 ```
 
 适合：Electron/main 依赖注入、请求级编排、与 storage/runtime/package 组合。
@@ -53,15 +55,15 @@ apps/desktop/src/main/workspace/
 Agent 验证与 headless 控制：
 
 ```text
-dev/agent-lab/
+src/devtools/agent-lab/
 scripts/agent-lab/check.mjs
-apps/desktop/src/main/hooks/
+src/main/hooks/
 scripts/tools/velar-hooks.mjs
 ```
 
 Agent Lab 负责真实任务记录、确定性审计、问题固化与显式复跑（协议、审计、runner、归档在 `@velaros-ai/agent-lab`，本仓只做真实存储采集、执行体 Driver、隔离快照与验收，入口 `bun run agent-lab`）；Hooks 负责在明确会话、权限和 Cloud 登录边界内驱动真实产品链路。
 Workbench 产品代码已迁至 sibling 仓 `../VelarOS-Workbench`；Desktop 只在
-`apps/desktop/src/main/workspace/project/**` 与聊天页 `features/codeViewer/**` 保留轻量项目面。
+`src/main/workspace/project/**` 与聊天页 `features/codeViewer/**` 保留轻量项目面。
 
 ## Packages
 
@@ -78,7 +80,7 @@ Workbench 产品代码已迁至 sibling 仓 `../VelarOS-Workbench`；Desktop 只
 | `@velaros-ai/project`               | `packages/project`                                                              | workspace 独立包；`/contracts` 浏览器契约 + 根能力 + `/agent` 可选适配                      |
 | `@velaros-ai/system`                | `packages/system`                                                               | system tools；`/contracts` 与 `/platform-compatibility` 可供 browser 使用                   |
 | `@velaros-ai/office`                | `packages/office`                                                               | office/document tools                                                                       |
-| `@velaros-ai/computer/tools`        | `packages/computer/src/tools`                                                   | 桌面控制（computer-use）工具（插件式，运行态门控）                                          |
+| `@velaros-ai/computer/tools`        | `packages/computer/src/tools`                                                   | 桌面控制工具实体；Desktop 由 Computer Use Mod 注册，资源插件只下载 runtime            |
 | `@velaros-ai/computer/runtime`      | `packages/computer/src/runtime`                                                 | 桌面控制运行时                                                                              |
 | `@velaros-ai/cli`                   | `packages/cli`                                                                  | CLI 入口                                                                                    |
 | `@velaros-ai/core`                  | `packages/core`                                                                 | 无领域语义的断言、错误、日志、类型守卫与通用 primitives                                    |
@@ -89,7 +91,6 @@ Workbench 产品代码已迁至 sibling 仓 `../VelarOS-Workbench`；Desktop 只
 | `@velaros-ai/browser/core`          | `packages/browser/src/core`                                                     | `/contracts` 浏览器契约与纯 helper + Node 侧 CDP runtime、脚本 builder 族                   |
 | `@velaros-ai/browser/tools`         | `packages/browser/src/tools`                                                    | browser LLM tools                                                                           |
 | `@velaros-ai/browser/composition`   | `packages/browser/src/composition`                                              | renderer 无关的浏览器组合协议                                                               |
-| `@velaros-ai/game`                  | `packages/game`（`./core` `./runtime` `./tools` `./composition` 分区）          | 游戏能力域（场景清单 schema / Phaser 4 投影 + debug overlay / `game:*` 工具族 / 装配门面）  |
 | `@velaros-ai/ui`                    | `packages/ui`                                                                   | 统一可组合组件库（双色种子 + 形态封闭零件）                                                 |
 | `@velaros-ai/ui/conversation`       | `packages/ui/src/conversation`                                                  | 会话渲染门面（tool-render / stream / status / render-slots / i18n）                         |
 | `@velaros-ai/workbench`             | **不在 Platform**：sibling 独立仓 `../VelarOS-Workbench`（终局归 velaros-apps） | 独立 IDE 产品（编辑器 / git / 运行控制台 / AI 补全 / 行内评论 / 语言服务）                  |
@@ -118,7 +119,7 @@ Model 的 renderer/browser 面由 `@velaros-ai/model/contracts` 与
 `@velaros-ai/model/node`。默认门禁会把两个 browser 子入口一起真实打包，并拒绝
 任何 `node:*` 传递依赖，以及 renderer 对根入口或其他子路径的导入。
 
-Capabilities 包采用显式的跨环境入口。renderer、`apps/desktop/src/shared` 与 renderer IPC
+Capabilities 包采用显式的跨环境入口。renderer、`src/shared` 与 renderer IPC
 必须从 `@velaros-ai/project/contracts`、`@velaros-ai/browser/core/contracts`、
 `@velaros-ai/system/contracts` 读取类型和纯 helper；系统路径兼容逻辑使用
 `@velaros-ai/system/platform-compatibility`。这些区域不得导入三个包的 Node-capable
@@ -130,7 +131,7 @@ IPC 不得依赖会加载存储、向量库或 Node 内建模块的根入口。
 
 ## Tools
 
-`apps/desktop/src/main/tools/ToolCollections.ts` 维护 Desktop 已知类别与产品专属工具。Project、Development、System、Browser、Game 等能力包通过 Mod Loader 的同一份 surface snapshot 贡献工具和类别；Desktop 不复制它们的实现或白名单。generic 工具实体位于 `@velaros-ai/agent` 的 `src/tool-library/**`，只有 richOutput、widget、通知、桌宠等宿主专属能力定义在 main collection。新增工具时：
+`src/main/tools/ToolCollections.ts` 维护 Desktop 已知类别与产品专属工具。Project、Development、System、Browser 与外置能力包通过 Mod Loader 的同一份 surface snapshot 贡献工具和类别；Desktop 不复制它们的实现或白名单。generic 工具实体位于 `@velaros-ai/agent` 的 `src/tool-library/**`，只有 richOutput、widget、通知等宿主专属能力定义在 main collection。新增工具时：
 
 1. 在拥有该职责的能力包实现工具，并从对应 Mod manifest 贡献；仅产品专属能力进入 main collection。
 2. 新类别加入 `ToolCollectionsByCategory`，工具名由 Mod surface 自动投影。
@@ -151,8 +152,8 @@ IPC 不得依赖会加载存储、向量库或 Node 内建模块的根入口。
 
 ## Storage
 
-`apps/desktop/src/main/storage/core/**` 只放数据库、路径、HTTP、shell env、singleton 等基础设施。Feature storage 跟随 feature 或 package 归属：workspace storage 在 `apps/desktop/src/main/workspace/storage/**`，memory/knowledge storage 由已发布的 `@velaros-ai/memory` 与 `@velaros-ai/memory/knowledge` 包提供；Desktop 只保留宿主接线。
+`src/main/storage/core/**` 只放数据库、路径、HTTP、shell env、singleton 等基础设施。Feature storage 跟随 feature 或 package 归属：workspace storage 在 `src/main/workspace/storage/**`，memory/knowledge storage 由已发布的 `@velaros-ai/memory` 与 `@velaros-ai/memory/knowledge` 包提供；Desktop 只保留宿主接线。
 
 ## Shared
 
-`apps/desktop/src/shared/**` 和 `@velaros-ai/core`（Platform `packages/core/**`）只放跨端/跨包共享的类型、常量、错误、日志和纯工具，不能依赖 main、renderer 或 Electron。
+`src/shared/**` 和 `@velaros-ai/core`（Platform `packages/core/**`）只放跨端/跨包共享的类型、常量、错误、日志和纯工具，不能依赖 main、renderer 或 Electron。

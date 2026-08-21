@@ -139,7 +139,7 @@
 
 工具完成时，渲染层会立刻把模型回放串写到 block 上：
 
-- `apps/desktop/src/renderer/src/hooks/chat/state/stream/chatStreamToolState.ts`
+- `src/renderer/src/hooks/chat/state/stream/chatStreamToolState.ts`
 
 写入字段：
 
@@ -152,7 +152,7 @@
 
 历史消息序列化走：
 
-- `apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionMessageState.ts`
+- `src/renderer/src/hooks/chat/state/session/chatSessionMessageState.ts`
 
 规则：
 

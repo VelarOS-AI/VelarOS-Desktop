@@ -1,7 +1,7 @@
 # Agent Lab 训练场 v2：从被动归档到主动实验台
 
 > **2026-08-01 现状**：本文描述的 `tools/agent-lab/` 已整体删除，练习场重做为 Platform 独立包
-> `@velaros-ai/agent-lab` + 本仓薄接入 `dev/agent-lab/`。运行手册看 [agent-lab.md](./agent-lab.md)；
+> `@velaros-ai/agent-lab` + 本仓薄接入 `src/devtools/agent-lab/`。运行手册看 [agent-lab.md](./agent-lab.md)；
 > 本文保留为当时的动机、踩坑与判决记录，路径与命令不再修实。
 >
 > **地位声明（写作当时）**：本文是 `tools/agent-lab/` 的形态判决——它当前是「跑完再归档、人去翻」的被动记录器，
@@ -46,7 +46,7 @@
 **三处真缺口**（v2 要补的就是这三处，其余不动）：
 
 1. ~~**探测器只在跑完后才看**~~ **（已补，2026-08-01）**。`toolmap-read-loop` 早就能识别「反复搜同一个
-   工具无进展」，但它是事后分析——真机 e2e 里模型在 game 空间连搜 8 次 `tooling:map` 绕了 59 秒，
+   工具无进展」，但它是事后分析——真机 e2e 里模型曾在一个可选能力空间连搜 8 次 `tooling:map` 绕了 59 秒，
    没有任何东西掐断它。**探测能力有，掐断权没有。**
 2. ~~**`report.json` 没有 run 级元数据**~~ **（已补，2026-08-01）**：哪条电池、哪个引擎/模型、
    哪个空间、代码 SHA、配置快照。没有这层，横向对比与回归都无从下手。
@@ -81,7 +81,7 @@
 ```
 battery, suiteId, startedAt, finishedAt, exitReason
 engine:    { kind: 'velar' | 'codex' | 'claude-code', model, reasoningOrThinking }
-space:     'system' | 'project' | 'browser' | 'game' | 'engine'
+space:     'system' | 'project' | 'browser' | 'engine' | string
 workspace: { rootPath, gitSha }            // 被测项目的代码身份
 harness:   { desktopGitSha, platformGitSha } // 产品自身的代码身份——回归要靠它对齐
 config:    治理臂 / runProfile / 权限档 的快照
@@ -114,7 +114,7 @@ config:    治理臂 / runProfile / 权限档 的快照
 
 ```
 执行体轴：velar(内部, DeepSeek V4) | codex | claude-code
-空间轴：  system | project | browser | game
+空间轴：  system | project | browser | 自定义 Mod 空间
 ```
 
 **归一化很关键**：不同执行体的 token 计费与工具面都不同，直接比 `totalTokens` 没意义。

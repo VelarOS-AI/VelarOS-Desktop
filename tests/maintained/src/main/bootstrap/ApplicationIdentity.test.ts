@@ -5,7 +5,7 @@ import {
   resolveAppDisplayName,
   resolveApplicationEdition,
   resolveApplicationIconVariant,
-} from '../../../../../apps/desktop/src/main/bootstrap/ApplicationIdentity'
+} from '../../../../../src/main/bootstrap/ApplicationIdentity'
 
 void describe('application identity', () => {
   void test('isolates development Safe Storage from the packaged application', () => {

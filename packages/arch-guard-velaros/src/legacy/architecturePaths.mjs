@@ -12,7 +12,7 @@ const IPC_CHANNEL_FILE = resolve(IPC_SOURCE_DIR, 'channels.ts')
 const IPC_CONTRACTS_FILE = resolve(IPC_SOURCE_DIR, 'contracts.ts')
 const RENDERER_IPC_CONTRACT_FILE = resolve(IPC_SOURCE_DIR, 'rendererIpcContract.ts')
 const SCRIPTS_DIR = resolve(ROOT_DIR, 'scripts')
-const SRC_DIR = resolve(ROOT_DIR, 'apps/desktop/src')
+const SRC_DIR = resolve(ROOT_DIR, 'src')
 const DOCS_DIR = resolve(ROOT_DIR, 'docs')
 const ELECTRON_VITE_CONFIG_FILE = resolve(ROOT_DIR, 'electron.vite.config.ts')
 
@@ -51,7 +51,7 @@ const AGENT_RUNTIME_DECOUPLED_PACKAGE_SOURCE_DIRS = [
   resolve(ROOT_DIR, 'node_modules', '@velaros-ai', packageDistPath)
 )
 
-const RENDERER_ALIAS_DIR = resolve(ROOT_DIR, 'apps/desktop/src/renderer/src')
+const RENDERER_ALIAS_DIR = resolve(ROOT_DIR, 'src/renderer/src')
 const RENDERER_IPC_DIR = resolve(RENDERER_ALIAS_DIR, 'ipc')
 const RENDERER_IPC_FILE = resolve(RENDERER_IPC_DIR, 'index.ts')
 const RENDERER_I18N_MESSAGES_DIR = resolve(RENDERER_ALIAS_DIR, 'i18n/messages')
@@ -153,7 +153,7 @@ const RENDERER_CHAT_SESSION_ACTIONS_FILE = resolve(
   'hooks/chat/runtime/hooks/useChatSessionActions.ts'
 )
 
-const SHARED_ALIAS_DIR = resolve(ROOT_DIR, 'apps/desktop/src/shared')
+const SHARED_ALIAS_DIR = resolve(ROOT_DIR, 'src/shared')
 
 const CORE_CHAT_FILE = resolve(ROOT_DIR, 'node_modules/@velaros-ai/core/dist/constants/chat.js')
 const CORE_PACKAGE_JSON_FILE = resolve(ROOT_DIR, 'node_modules/@velaros-ai/core/package.json')
@@ -168,7 +168,7 @@ const MODEL_ADAPTER_REGISTRY_FILE = resolve(
 )
 const MAIN_MODEL_SERVICE_FILE = resolve(SRC_DIR, 'main/model/Service.ts')
 
-const RENDERER_STYLES_DIR = resolve(ROOT_DIR, 'apps/desktop/src/renderer/src/styles')
+const RENDERER_STYLES_DIR = resolve(ROOT_DIR, 'src/renderer/src/styles')
 const RENDERER_INDEX_CSS_FILE = resolve(RENDERER_ALIAS_DIR, 'index.css')
 const UI_FOUNDATION_DESIGN_TOKENS_FILE = resolve(
   ROOT_DIR,

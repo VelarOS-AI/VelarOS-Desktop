@@ -82,7 +82,7 @@ async function createFixture() {
 
   const tailwindEntry = join(
     repositoryRoot,
-    'apps/desktop/src/renderer/src/styles/entry/tailwind.css'
+    'src/renderer/src/styles/entry/tailwind.css'
   )
   const uiManifest = join(repositoryRoot, 'node_modules/@velaros-ai/ui/package.json')
   await Promise.all([

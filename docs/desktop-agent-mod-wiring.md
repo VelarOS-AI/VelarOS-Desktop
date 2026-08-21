@@ -362,8 +362,9 @@ customAgentFileStore                   // 来源③：storage/agents/*.md（用�
   storage 层职责）。密码学基建挪用 `main/account/CloudOfflineRuntime.ts` 那份：`node:crypto` 的 Ed25519
   单发验签、规范化 JSON 载荷、SPKI 公钥。
 - **信任锚是内置公钥闭集**（`TrustedModSigningKeys`）：与租约的 TOFU 不同，mod 签名密钥不在闭集里一律拒
-  ——「谁能给 marketplace-signed 背书」必须随包钉死，不能由产物自证。私钥住签发侧
-  `scripts/tools/.invite-signing-key.pem`（与邀请码同一把）；签名脚本 `scripts/tools/signMod.mjs`。
+  ——「谁能给 marketplace-signed 背书」必须随包钉死，不能由产物自证。私钥只住仓外签发环境；
+  默认从操作系统应用支持目录下的 `VelarOS Developer/Desktop/keys/invite-signing-key.pem` 读取，
+  可用 `VELAROS_MOD_SIGNING_KEY_PATH` 显式覆盖。源码仓不得保存私钥；签名脚本只接收路径或环境配置。
 - **签名 sidecar** `velaros.mod.sig.json`：`{ payload:{modId,version,artifactDigest}, attestation:{algorithm,keyId,publicKeySpki,signature} }`。
   产物摘要 = 对除 sidecar 外每个文件按 POSIX 相对路径排序逐行 `<path>\n<sha256 b64url>`，拼接再 sha256
   ——签名钉在「这个 mod / 这个版本 / 这份产物」三元组上，防跨包与降版本重放。
@@ -382,7 +383,7 @@ managed 安装的盘上结构从 latest-only 的 `mods/<id>/` 改为 `mods/<id>/
 
 ### 10.4 外置插件闭集（AppResourcePluginId）
 
-`AppResourcePluginId` 是 CodeGraph、MarkItDown、Computer Use 与 Whisper 四个成熟外置开源项目的闭集；描述符、目录、文案与安装器保持穷举。AirJelly 使用独立本地安装身份，网页 Agent 桥使用 `velaros.web-agent-bridge` Mod 身份，二者都不进入远端插件闭集。
+`AppResourcePluginId` 是 CodeGraph、MarkItDown、Computer Use runtime 与 Whisper 四个成熟外置开源项目的闭集；描述符、目录、文案与安装器保持穷举。Computer Use 的工具和权限身份属于 `velaros.computer-use` Mod，资源插件只下载平台 runtime。网页 Agent 桥使用 `velaros.web-agent-bridge` Mod 身份，不进入远端插件闭集。
 
 ### 10.5 三旧通道的处置（各自去留）
 

@@ -65,7 +65,6 @@ const RENDERER_IPC_GROUP_NAMES = new Set([
   'chat',
   'customAgent',
   'desktop',
-  'game',
   'hooks',
   'project',
   'scheduler',
@@ -77,10 +76,7 @@ const FILE_PERSISTENCE_HELPER_FILE = resolve(ROOT_DIR, 'packages/core/src/utils/
 const FILE_PERSISTENCE_SPECIALIZED_ALLOWED_FILES = new Set([
   // WS3-S1 的 keyring 代际协议需要 file fsync + rename + parent-dir fsync，并在每一步注入
   // 崩溃；通用 FilePersistence 只保证可见性原子，不提供持久性顺序与步骤钩子，不能替代。
-  resolve(
-    ROOT_DIR,
-    'node_modules/@velaros-ai/memory/dist/memory-tree/v2/storage/AtomicFile.js'
-  ),
+  resolve(ROOT_DIR, 'node_modules/@velaros-ai/memory/dist/memory-tree/v2/storage/AtomicFile.js'),
 ])
 // 私有架构插件不能反向依赖 @velaros-ai/core，因此维护一份等价 helper。
 // 这些前缀与 _shared.ts 中 `PortableLibraryPrefixes` 保持一致。
@@ -92,38 +88,40 @@ const RENDERER_BARREL_ONLY_IMPORTS = new Map([
   ['@/i18n/messages', '@/i18n'],
 ])
 const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_PREFIXES = [
-  'apps/desktop/src/main/storage/',
-  'apps/desktop/src/main/system/domain/',
-  'apps/desktop/src/main/system/storage/',
-  'apps/desktop/src/main/workspace/domain/',
-  'apps/desktop/src/main/workspace/project/',
-  'apps/desktop/src/main/workspace/storage/',
+  'src/main/storage/',
+  // Desktop Host 的命令适配器是受控 OS 边界，不是领域持久化；路径仍由工作区会话约束。
+  'src/main/host/commands/',
+  'src/main/system/domain/',
+  'src/main/system/storage/',
+  'src/main/workspace/domain/',
+  'src/main/workspace/project/',
+  'src/main/workspace/storage/',
 ]
 const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
-  'apps/desktop/src/main/bootstrap/FileLog.ts',
-  'apps/desktop/src/main/BrowserWorkspaceFileAccess.ts',
+  'src/main/bootstrap/FileLog.ts',
+  'src/main/host/workspaces/WorkspaceBindingService.ts',
   // 驻留迁移事件日志：每会话一个 JSONL，有界追加 + 滚动上限，路径全部由 storage 层的
   // PathService 推导（本文件只做 append/prune，不自行拼数据根）。
-  'apps/desktop/src/main/agent/context/ContextGovernanceWiring.ts',
-  'apps/desktop/src/main/agent/custom-agents/CustomAgentFileStore.ts',
-  // 随包内置技能：**只读**枚举应用包自带的 skills-market/（开发下是仓库根、打包后在 asar 内）。
+  'src/main/agent/context/ContextGovernanceWiring.ts',
+  'src/main/agent/custom-agents/CustomAgentFileStore.ts',
+  // 随包内置技能：**只读**枚举应用包自带的 resources/skills/（开发下是仓库根、打包后在 asar 内）。
   // 不落地、不写盘、不碰数据根，因此不属于「持久化文件访问」——把它塞进 storage/ 反而会让
   // 「storage 层 = 用户数据」这条边界失真。扫描器刻意与 electron 解耦（BundledSkillCatalog），
   // 好让 check:tool-budget 用同一个枚举器验可达性。
-  'apps/desktop/src/main/agent/skills/BundledSkillCatalog.ts',
-  'apps/desktop/src/main/agent/skills/BundledSkillProvider.ts',
-  'apps/desktop/src/main/agent/skills/LegacySkillMigration.ts',
-  'apps/desktop/src/main/codeIntelligence/codegraph/CodeGraphBinaryResolver.ts',
-  'apps/desktop/src/main/codeIntelligence/codegraph/ProjectSourceReader.ts',
-  'apps/desktop/src/main/config/Store.ts',
-  'apps/desktop/src/main/resources/AppResourcePluginInstaller.ts',
-  'apps/desktop/src/main/resources/LanguageGrammarInstaller.ts',
-  'apps/desktop/src/main/resources/languageGrammarProtocol.ts',
-  'apps/desktop/src/main/desktop/DesktopSpaceService.ts',
-  'apps/desktop/src/main/tools/collections/richOutput/Artifacts.ts',
-  'apps/desktop/src/main/tools/collections/richOutput/Artifacts.tool.ts',
-  'apps/desktop/src/main/workspace/Runtime.ts',
-  'apps/desktop/src/main/workspace/RuntimeWorkspaceStore.ts',
+  'src/main/agent/skills/BundledSkillCatalog.ts',
+  'src/main/agent/skills/BundledSkillProvider.ts',
+  'src/main/agent/skills/LegacySkillMigration.ts',
+  'src/main/codeIntelligence/codegraph/CodeGraphBinaryResolver.ts',
+  'src/main/codeIntelligence/codegraph/ProjectSourceReader.ts',
+  'src/main/config/Store.ts',
+  'src/main/resources/AppResourcePluginInstaller.ts',
+  'src/main/resources/LanguageGrammarInstaller.ts',
+  'src/main/resources/languageGrammarProtocol.ts',
+  'src/main/desktop/DesktopSpaceService.ts',
+  'src/main/tools/collections/richOutput/Artifacts.ts',
+  'src/main/tools/collections/richOutput/Artifacts.tool.ts',
+  'src/main/workspace/Runtime.ts',
+  'src/main/workspace/RuntimeWorkspaceStore.ts',
 ])
 const NODE_FILE_SYSTEM_IMPORTS = new Set(['fs', 'fs/promises', 'node:fs', 'node:fs/promises'])
 
@@ -154,6 +152,9 @@ function checkNonIndexReExportShims(file, source, report) {
   if (isIndexSourceFile(file)) return
 
   const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
+  // Mod identity 是 renderer/main 都可消费的环境中立窄入口；部分能力身份直接由 Platform
+  // composition 拥有，因此这里允许动态枚举出的任意 Mod 使用纯 re-export，而不是逐个加白名单。
+  if (/^src\/mods\/[^/]+\/identity\.ts$/.test(relativeFile)) return
   if (ALLOWED_NON_INDEX_REEXPORT_SHIMS.has(relativeFile)) return
 
   if (!isPureReExportSource(source)) return
@@ -175,6 +176,7 @@ function checkInlineImportTypeReferences(file, source, report) {
       if (reportedIndexes.has(match.index)) {
         continue
       }
+      if (isTypedCreateRequireAssertion(sourceText, match)) continue
 
       reportedIndexes.add(match.index)
       section.add(
@@ -182,6 +184,15 @@ function checkInlineImportTypeReferences(file, source, report) {
       )
     }
   }
+}
+
+/** `createRequire` 的可选运行时边界可同步延迟加载，同时用同包 `typeof import()` 保留精确类型。 */
+function isTypedCreateRequireAssertion(source, match) {
+  const importedSpecifier = match[0].match(/\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/)?.[1]
+  if (!importedSpecifier) return false
+  const prefix = source.slice(Math.max(0, match.index - 160), match.index)
+  const requiredSpecifier = prefix.match(/\brequire\s*\(\s*['"]([^'"]+)['"]\s*\)\s+as\s*$/)?.[1]
+  return requiredSpecifier === importedSpecifier
 }
 
 function checkJsxTitleFalsyUndefinedFallback(file, source, report) {
@@ -265,10 +276,9 @@ function checkRendererCanonicalImports(file, source, imports, sourceLayer, repor
     if (
       !isInsideDirectory(file, RENDERER_CHAT_PAGE_SURFACE_DIR) &&
       !relativeFile.startsWith(
-        'apps/desktop/src/renderer/src/features/chat/hooks/useChatPageComposerSurface/'
+        'src/renderer/src/features/chat/hooks/useChatPageComposerSurface/'
       ) &&
-      relativeFile !==
-        'apps/desktop/src/renderer/src/features/agentSurface/hooks/useAgentSurfaceComposer.ts' &&
+      relativeFile !== 'src/renderer/src/features/agentSurface/hooks/useAgentSurfaceComposer.ts' &&
       specifier === '@/features/chat/hooks/useChatPageComposerSurface' &&
       /import\s*{[^}]*\buseChatPageComposerSurface\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageComposerSurface['"]/.test(
         source
@@ -282,7 +292,7 @@ function checkRendererCanonicalImports(file, source, imports, sourceLayer, repor
     if (
       !isInsideDirectory(file, RENDERER_CHAT_PAGE_SURFACE_DIR) &&
       relativeFile !==
-        'apps/desktop/src/renderer/src/features/agentSurface/hooks/useAgentSurfaceWorkspaceBrowser.ts' &&
+        'src/renderer/src/features/agentSurface/hooks/useAgentSurfaceWorkspaceBrowser.ts' &&
       specifier === '@/features/chat/hooks/useChatPageSurface' &&
       /import\s*{[^}]*\buseChatPageWorkspaceBrowserSlice\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageSurface['"]/.test(
         source
@@ -362,7 +372,7 @@ function allowsMainDirectFileSystemImport(relativeFile) {
 
 function checkMainDirectFileSystemBoundary(file, imports, report) {
   const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
-  if (!relativeFile.startsWith('apps/desktop/src/main/')) return
+  if (!relativeFile.startsWith('src/main/')) return
 
   const directFileSystemImports = imports.filter((specifier) =>
     NODE_FILE_SYSTEM_IMPORTS.has(specifier)
@@ -372,7 +382,7 @@ function checkMainDirectFileSystemBoundary(file, imports, report) {
   report
     .section('主进程直接文件系统边界')
     .add(
-      `${relativeFile}: 这里直接导入了 ${directFileSystemImports.join(', ')}；持久化文件访问必须放在 apps/desktop/src/main/storage/ 下，特殊有界读取需登记到白名单。`
+      `${relativeFile}: 这里直接导入了 ${directFileSystemImports.join(', ')}；持久化文件访问必须放在 src/main/storage/ 下，特殊有界读取需登记到白名单。`
     )
 }
 
@@ -478,14 +488,14 @@ function checkRendererIpcFacadeBoundary(file, source, sourceLayer, report) {
   for (const [memberName, count] of memberCounts) {
     if (count > 0) {
       ipcSection.add(
-        `${relativeFile}: window.api.${memberName} is forbidden; use the grouped apps/desktop/src/renderer/src/ipc rendererIpc object table.`
+        `${relativeFile}: window.api.${memberName} is forbidden; use the grouped src/renderer/src/ipc rendererIpc object table.`
       )
     }
   }
 
   if (RENDERER_DIRECT_ELECTRON_API_PATTERN.test(sourceText)) {
     ipcSection.add(
-      `${relativeFile}: window.electron access must stay inside apps/desktop/src/renderer/src/ipc; use grouped rendererIpc domains.`
+      `${relativeFile}: window.electron access must stay inside src/renderer/src/ipc; use grouped rendererIpc domains.`
     )
   }
 

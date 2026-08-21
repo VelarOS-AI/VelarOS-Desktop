@@ -2,7 +2,7 @@
 
 ## 模块范围
 
-- 代码目录：`apps/desktop/src/shared/**`
+- 代码目录：`src/shared/**`
 - 上游/下游：main、preload、renderer 都可依赖
 
 ## 职责
@@ -31,7 +31,7 @@
 
 ## 类型组织
 
-- 按 feature 拆分到 `apps/desktop/src/shared/types/*.ts`。
+- 按 feature 拆分到 `src/shared/types/*.ts`。
 - `types/index.ts` 是兼容聚合出口，但新增代码优先从具体 feature 类型文件导入。
 - 大型类型文件应继续拆分，当前重点是 `system.ts`。
 

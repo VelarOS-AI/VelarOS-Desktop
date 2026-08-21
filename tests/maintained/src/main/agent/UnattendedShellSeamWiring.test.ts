@@ -14,8 +14,8 @@ import { test } from 'node:test'
 
 import { AppError } from '@velaros-ai/core/error'
 
-import { ProjectToolContextBuilder } from '../../../../../apps/desktop/src/main/agent/context/ProjectTools'
-import { SystemToolContext } from '../../../../../apps/desktop/src/main/agent/context/SystemTools'
+import { ProjectToolContextBuilder } from '@mods/project/main/context/ProjectTools'
+import { SystemToolContext } from '@mods/system/main/context/SystemTools'
 
 const MutatingCommand = 'git push --force'
 const ReadOnlyCommand = 'git status'

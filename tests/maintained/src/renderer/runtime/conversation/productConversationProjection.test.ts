@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { projectProductConversationNotice } from '../../../../../../apps/desktop/src/renderer/src/runtime/conversation/projectProductConversationNotice'
+import { projectProductConversationNotice } from '../../../../../../src/renderer/src/runtime/conversation/projectProductConversationNotice'
 
 void describe('Desktop product conversation projection', () => {
   void test('projects the four Desktop-owned product notices', () => {

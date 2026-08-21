@@ -3,9 +3,9 @@
 ## 模块范围
 
 - Workbench 产品：sibling 仓 `../VelarOS-Workbench/**`
-- Desktop 项目侧栏 backend：`apps/desktop/src/main/workspace/project/**`
-- Desktop IPC：`apps/desktop/src/main/workspace/Ipc.ts`
-- Desktop renderer：`apps/desktop/src/renderer/src/features/codeViewer/**` 与聊天页项目 surface
+- Desktop 项目侧栏 backend：`src/main/workspace/project/**`
+- Desktop IPC：`src/main/workspace/Ipc.ts`
+- Desktop renderer：`src/renderer/src/features/codeViewer/**` 与聊天页项目 surface
 
 Workbench 的完整产品边界见
 [Workbench 产品边界](../workbench-product-architecture.md)。
@@ -33,15 +33,15 @@ Desktop 不包含 Workbench 产品或 IDE 页面。聊天页只保留轻量项�
 
 ## 入口文件
 
-- `apps/desktop/src/main/workspace/project/Service.ts`
-- `apps/desktop/src/main/workspace/project/Parts.ts`
-- `apps/desktop/src/main/workspace/project/PathResolver.ts`
-- `apps/desktop/src/main/workspace/project/DirectoryListing.ts`
-- `apps/desktop/src/main/workspace/project/FileReader.ts`
-- `apps/desktop/src/main/workspace/project/SearchIndex.ts`
-- `apps/desktop/src/main/workspace/project/CommandRunner.ts`
-- `apps/desktop/src/main/workspace/project/TypeScriptProjectHost.ts`（agent 链）
-- `apps/desktop/src/main/workspace/project/LocalHistoryStore.ts`（agent 编辑快照）
+- `src/main/workspace/project/Service.ts`
+- `src/main/workspace/project/Parts.ts`
+- `src/main/workspace/project/PathResolver.ts`
+- `src/main/workspace/project/DirectoryListing.ts`
+- `src/main/workspace/project/FileReader.ts`
+- `src/main/workspace/project/SearchIndex.ts`
+- `src/main/workspace/project/CommandRunner.ts`
+- `src/main/workspace/project/TypeScriptProjectHost.ts`（agent 链）
+- `src/main/workspace/project/LocalHistoryStore.ts`（agent 编辑快照）
 
 ## 主流程
 

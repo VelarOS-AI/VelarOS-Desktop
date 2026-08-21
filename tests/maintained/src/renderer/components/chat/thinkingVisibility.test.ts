@@ -4,7 +4,7 @@ import { describe, test } from 'node:test'
 import type { ChatMessage } from '@velaros-ai/agent/protocol'
 
 import { getVisibleMessageBlocks } from '@velaros-ai/ui/conversation'
-import { normalizeChatComposerThinkingPreference } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/composer/chatComposerThinkingPreference.pure'
+import { normalizeChatComposerThinkingPreference } from '../../../../../../src/renderer/src/hooks/chat/composer/chatComposerThinkingPreference.pure'
 
 const message: ChatMessage = {
   id: 'assistant-with-thinking',

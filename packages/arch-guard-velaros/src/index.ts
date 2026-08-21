@@ -172,7 +172,7 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
         aliases: VelarosAliases,
         layers: VelarosLayers,
         rules: VelarosLayerRules,
-        include: ['apps/desktop/src/**/*.{ts,tsx}', 'packages/*/src/**/*.{ts,tsx}'],
+        include: ['src/**/*.{ts,tsx}', 'packages/*/src/**/*.{ts,tsx}'],
       },
       'packages/exports-contract': {
         packagesDir: VelarosPaths.packagesDir,
@@ -198,6 +198,8 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
       },
       'docs/markdown-link-integrity': {
         docsDirs: [VelarosPaths.docsDir],
+        // 该文档显式冻结 Coding Agent V1 当时的目录拓扑；迁移后的活文档另行维护。
+        allowedMissingTargets: ['docs/coding-agent-v1-baseline.md::../src/main/memory'],
       },
       'docs/markdown-path-lowercase': {
         docsDirs: [VelarosPaths.docsDir],
@@ -210,10 +212,10 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
       // 本仓走「公开包 code-style/* 通用族 + 本插件 velaros/code-style/* 专属族」的组合。
       'comments/responsibility-comment-drift': {
         rules: VelarosResponsibilityCommentDriftRules,
-        roots: ['apps/desktop/src', 'packages'],
+        roots: ['src', 'packages'],
       },
       'duplication/cross-file': {
-        roots: ['apps/desktop/src', 'packages'],
+        roots: ['src', 'packages'],
         // 旧 legacy duplication 使用 24 行窗口；保持一致以避免误差过大。
         windowSize: 24,
         minLineLength: 30,
@@ -221,10 +223,10 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
           '**/*.test.ts',
           '**/__tests__/**',
           '**/*.d.ts',
-          'apps/desktop/src/preload/**',
-          'apps/desktop/src/renderer/src/i18n/messages/**',
+          'src/preload/**',
+          'src/renderer/src/i18n/messages/**',
           'packages/ipc/src/contracts.ts',
-          'apps/desktop/src/main/**/Ipc.ts',
+          'src/main/**/Ipc.ts',
         ],
       },
     },

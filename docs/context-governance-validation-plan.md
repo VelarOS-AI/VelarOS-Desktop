@@ -44,7 +44,7 @@ LLM 参与总图：**压缩摘要=主模型（默认）→ 候选优化点；转
 
 ## 3. 现有测量能力 vs 缺口
 
-已有（练习场重做后住在 `@velaros-ai/agent-lab` + 本仓 `dev/agent-lab/`，见 [agent-lab.md](./agent-lab.md)）：
+已有（练习场重做后住在 `@velaros-ai/agent-lab` + 本仓 `src/devtools/agent-lab/`，见 [agent-lab.md](./agent-lab.md)）：
 
 - `desktop-context-boundary` 连续旅程：截断诚实 / 召回分页 / 堆料压缩 / 压缩后单针 / 转交布防。
 - 包内 detector 库的异常探测器（compaction-stuck/failed、context-estimate-sanity、tool-retry-loop…），由 `desktop-storage-integrity` 判据在末 leg 消费。

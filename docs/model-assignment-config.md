@@ -27,8 +27,8 @@ server host 复用同一 config 机制的说明。
 - 生产环境:`<userData>/config/settings.json`
 - 开发环境:`<cwd>/.data/config/settings.json`
 
-数据根解析见 `apps/desktop/src/main/storage/core/PathService.ts`(`getConfigDir()`);
-读写封装见 `apps/desktop/src/main/config/Store.ts`。文件顶层形状:
+数据根解析见 `src/main/storage/core/PathService.ts`(`getConfigDir()`);
+读写封装见 `src/main/config/Store.ts`。文件顶层形状:
 
 ```jsonc
 {
@@ -37,8 +37,8 @@ server host 复用同一 config 机制的说明。
 }
 ```
 
-schema 权威源:`apps/desktop/src/main/config/Schema.ts`(`PersistedSystemConfigSchema`),
-归一化(补默认 + 保留显式值 + follow-main 缺省)在 `apps/desktop/src/main/config/Normalizer.ts`。
+schema 权威源:`src/main/config/Schema.ts`(`PersistedSystemConfigSchema`),
+归一化(补默认 + 保留显式值 + follow-main 缺省)在 `src/main/config/Normalizer.ts`。
 `system` 用 `looseObject`,未知/历史字段留在文件里不报错,使用时由 Normalizer 过滤。
 
 ## 模型分配字段 schema
@@ -47,14 +47,14 @@ schema 权威源:`apps/desktop/src/main/config/Schema.ts`(`PersistedSystemConfig
 
 - `"chat-config"` —— 跟随主聊天模型(provider + 密钥 + baseURL 全部复用主配置)。**这是辅助
   任务的缺省语义**,也是省略该字段时归一化后的值。
-- 具体 provider id(如 `"openai"` / `"anthropic"` / `"openrouter"` / 插件注入的 `"airjelly"`)
+- 具体 provider id(如 `"openai"` / `"anthropic"` / `"openrouter"` / 插件注入的 `"custom-provider"`)
   —— 用该 provider 单独解析;不可用时运行期自动 fallback 回主聊天模型,不阻断主工作流。
 
 ### `system.auxiliaryModels`
 
 按任务 id 索引的后台辅助模型配置。任务 id 见 `AuxiliaryModelTaskId`
 (`packages/core/src/types/system.ts`)。默认全部 `provider: "chat-config"`
-(`apps/desktop/src/shared/constants/config.ts` 的 `createDefaultAuxiliaryModelConfigs`)。
+(`src/shared/constants/config.ts` 的 `createDefaultAuxiliaryModelConfigs`)。
 
 ```jsonc
 "auxiliaryModels": {
@@ -73,7 +73,7 @@ schema 权威源:`apps/desktop/src/main/config/Schema.ts`(`PersistedSystemConfig
   主模型)。指定 provider 时可填一个更快/更便宜的小模型(如 `"gpt-4o-mini"`)。
 - `enabled`:可选的任务级功能开关。目前 `chatSuggestions` 用它做「启用聊天建议」;
   `editorTabCompletion` 的启用状态由工作台偏好 `aiCompletionEnabled` 控制,不在此字段。
-- 消费方:`apps/desktop/src/main/model/AuxiliaryModelRuntime.ts`——`provider` 缺省或
+- 消费方:`src/main/model/AuxiliaryModelRuntime.ts`——`provider` 缺省或
   `"chat-config"` 时走主聊天模型解析,指定 provider 不可用时回退主模型。
 
 ### `system.contextSummarizer`
@@ -103,7 +103,7 @@ schema 权威源:`apps/desktop/src/main/config/Schema.ts`(`PersistedSystemConfig
 ### `system.teamModelMatrix`
 
 子 Agent(团队 worker)按思考档位(`fast`/`balanced`/`deep`)× worker 类型的模型路由。
-默认矩阵见 `apps/desktop/src/shared/constants/team.ts`(`createDefaultTeamModelMatrix`):`fast`
+默认矩阵见 `src/shared/constants/team.ts`(`createDefaultTeamModelMatrix`):`fast`
 档全部 `"chat-config"`,`balanced`/`deep` 档部分 worker 用 `"auto"`(由派发器按能力自动选)。
 这是子 Agent 的路由语义,不属于「辅助任务 follow main」范畴,默认值维持不动。
 
@@ -120,7 +120,7 @@ schema 权威源:`apps/desktop/src/main/config/Schema.ts`(`PersistedSystemConfig
 ## 改文件即生效
 
 - config 在**每次读取时**从磁盘重新加载并归一化:`ConfigService`
-  (`apps/desktop/src/main/config/Service.ts`)的 `systemConfig`/`chatConfig` getter 每次都走
+  (`src/main/config/Service.ts`)的 `systemConfig`/`chatConfig` getter 每次都走
   `ConfigStore.store`,底层 electron-store/conf 的 `store` getter 每次都读盘(`fs.readFileSync`)。
   因此手工编辑 `settings.json` 后,**下一次配置读取**(下一轮 agent 运行 / 下一次取配置)即生效,
   无需重新构建;重启也生效。

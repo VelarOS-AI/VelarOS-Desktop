@@ -1,6 +1,3 @@
-import { existsSync, readdirSync, statSync } from 'node:fs'
-import { extname, resolve } from 'node:path'
-
 import { type Check, defineCheck } from '@velaros-ai/arch-guard'
 
 /**
@@ -51,63 +48,28 @@ interface LegacyCheckSpec {
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx'])
 
 /** 为剩余 legacy check 构造它们期望的 context 形态（allSourceFiles / allTypeScriptFiles / sourceFiles）。 */
-function buildLegacyArchitectureContext(rootDir: string): LegacyArchitectureContext {
-  const srcDir = resolve(rootDir, 'apps/desktop/src')
-  const packagesDir = resolve(rootDir, 'packages')
-
-  const sourceFiles = walkDir(srcDir, SOURCE_EXTENSIONS)
-  const packageSourceFiles = collectPackageSourceFiles(packagesDir)
+function buildLegacyArchitectureContext(
+  rootDir: string,
+  files: { collect(roots: readonly string[], extensions: ReadonlySet<string>): string[] }
+): LegacyArchitectureContext {
+  const scopedFiles = files.collect(['src', 'packages'], SOURCE_EXTENSIONS)
+  const normalizedRoot = rootDir.replaceAll('\\', '/')
+  const relativeFiles = scopedFiles.map((file) => ({
+    file,
+    relative: file.replaceAll('\\', '/').slice(normalizedRoot.length + 1),
+  }))
+  const sourceFiles = relativeFiles
+    .filter(({ relative }) => relative.startsWith('src/'))
+    .map(({ file }) => file)
+  const packageSourceFiles = relativeFiles
+    .filter(({ relative }) => /^packages\/[^/]+\/src\//.test(relative))
+    .map(({ file }) => file)
   const allTypeScriptFiles = [...sourceFiles, ...packageSourceFiles]
 
   return {
     allSourceFiles: allTypeScriptFiles,
     allTypeScriptFiles,
     sourceFiles,
-  }
-}
-
-function collectPackageSourceFiles(packagesDir: string): string[] {
-  if (!existsSync(packagesDir)) return []
-  const entries = readdirSync(packagesDir, { withFileTypes: true })
-  const collected: string[] = []
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue
-    const packageSrc = resolve(packagesDir, entry.name, 'src')
-    collected.push(...walkDir(packageSrc, SOURCE_EXTENSIONS))
-  }
-  return collected
-}
-
-function walkDir(dir: string, extensions: ReadonlySet<string>): string[] {
-  if (!existsSync(dir)) return []
-  const out: string[] = []
-  walkDirInto(dir, extensions, out)
-  return out
-}
-
-const ExcludedDirNames = new Set(['node_modules', '.git', 'dist', 'build', 'out', 'coverage'])
-
-function walkDirInto(dir: string, extensions: ReadonlySet<string>, out: string[]): void {
-  let entries: string[]
-  try {
-    entries = readdirSync(dir)
-  } catch {
-    return
-  }
-  for (const entry of entries) {
-    if (ExcludedDirNames.has(entry)) continue
-    const full = resolve(dir, entry)
-    let stat
-    try {
-      stat = statSync(full)
-    } catch {
-      continue
-    }
-    if (stat.isDirectory()) {
-      walkDirInto(full, extensions, out)
-      continue
-    }
-    if (extensions.has(extname(full))) out.push(full)
   }
 }
 
@@ -131,7 +93,7 @@ function adaptLegacyCheck(spec: LegacyCheckSpec): Check {
       }
 
       const legacyContext = context.cache.memo('velaros:legacy-architecture-context', () =>
-        buildLegacyArchitectureContext(context.rootDir)
+        buildLegacyArchitectureContext(context.rootDir, context.files)
       )
       const legacyReport: LegacyArchitectureReport = {
         section(title) {
@@ -196,7 +158,7 @@ const LEGACY_VELAROS_CHECK_SPECS: readonly LegacyCheckSpec[] = [
       'renderer 是否仍通过规范入口导入 i18n、chat feature surface 和 core contracts。',
       '全局 source 下非 index 文件是否退化成纯 re-export shim。',
       'business/settings/chat 组件是否直接调用 preload IPC 或越过 facade。',
-      'renderer IPC 是否只通过 apps/desktop/src/renderer/src/ipc 分组对象表访问 preload。',
+      'renderer IPC 是否只通过 src/renderer/src/ipc 分组对象表访问 preload。',
       '源码是否绕过 AppError、显式探测全局 undefined，或在 renderer 使用 globalThis 访问浏览器全局。',
       'main 应用 façade 是否把直接 node:fs 文件访问下沉到 storage/infrastructure 或明确的 bounded reader。',
       '运行时代码是否绕过 @velaros-ai/core/utils/FilePersistence 手写 tmp + writeFile + rename 原子持久化。',
@@ -229,7 +191,7 @@ const LEGACY_VELAROS_CHECK_SPECS: readonly LegacyCheckSpec[] = [
       'Desktop IPC 必须由 app-private contract 驱动，main/preload/channel 注册互相覆盖。',
     verifies: [
       'ipcMain.handle/on 是否只通过 typed IPC 基座或允许的 bootstrap 位置注册。',
-      'apps/desktop/src/main/<module>/Ipc.ts 是否是模块 IPC 注册入口，helper 逻辑是否留在 IpcHelpers.ts。',
+      'src/main/<module>/Ipc.ts 是否是模块 IPC 注册入口，helper 逻辑是否留在 IpcHelpers.ts。',
       'IpcChannel、@velaros/ipc contracts、main producer 和 renderer IPC object table 是否互相覆盖。',
       'main IPC Base/Registrar 是否从 @velaros/ipc 派生 handler args/responses。',
       'renderer IPC 是否用 RendererIpcApi 与 @electron-toolkit/typed-ipc renderer helper 绑定 contract。',

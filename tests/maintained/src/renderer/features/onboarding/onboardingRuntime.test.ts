@@ -4,13 +4,13 @@ import { describe, test } from 'node:test'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
-import { unionSpotlightRects } from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/model/bubbleGeometry'
-import { resolveHookEventAfterSequence } from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/model/hookEventCursor'
+import { unionSpotlightRects } from '../../../../../../src/renderer/src/features/onboarding/model/bubbleGeometry'
+import { resolveHookEventAfterSequence } from '../../../../../../src/renderer/src/features/onboarding/model/hookEventCursor'
 import {
   selectCurrentAssistantResultLink,
   selectTourScrollTargetElement,
-} from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/model/tourAnchors'
-import type { OnboardingOptionalFeature } from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/model/onboardingOptionalFeatures'
+} from '../../../../../../src/renderer/src/features/onboarding/model/tourAnchors'
+import type { OnboardingOptionalFeature } from '../../../../../../src/renderer/src/features/onboarding/model/onboardingOptionalFeatures'
 import {
   activateTourVoiceGuidance,
   clearTourStartRequest,
@@ -23,33 +23,33 @@ import {
   shouldAutoStartTour,
   startTour,
   tourStore,
-} from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/model/tourController'
+} from '../../../../../../src/renderer/src/features/onboarding/model/tourController'
 import {
   hasTourBeenShown,
   markTourShown,
-} from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/model/tourProgressStore'
+} from '../../../../../../src/renderer/src/features/onboarding/model/tourProgressStore'
 import {
   resolveTourTopicChoices,
   resolveTourTopicPromptEnhancement,
-} from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/model/tourTopicPrompt'
+} from '../../../../../../src/renderer/src/features/onboarding/model/tourTopicPrompt'
 import type {
   TourDefinition,
   TourStepDefinition,
-} from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/model/tourTypes'
+} from '../../../../../../src/renderer/src/features/onboarding/model/tourTypes'
 import {
   normalizeTourDisplayName,
   resolveTourWelcomeTitle,
-} from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/model/tourWelcome'
-import { createDesktopUpdateTour } from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/tours/desktopUpdateTour'
+} from '../../../../../../src/renderer/src/features/onboarding/model/tourWelcome'
+import { createDesktopUpdateTour } from '../../../../../../src/renderer/src/features/onboarding/tours/desktopUpdateTour'
 import {
   NewUserTour as SimplifiedNewUserTour,
   // 暂时保留旧链路的回归覆盖，避免参考实现静默腐化；产品运行只注册上面的新版定义。
   TemporarilyRetiredNewUserTour as NewUserTour,
-} from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/tours/newUserTour'
+} from '../../../../../../src/renderer/src/features/onboarding/tours/newUserTour'
 import {
   ActivateChatPromptFeatureEventName,
   requestActivateChatPromptFeature,
-} from '../../../../../../apps/desktop/src/renderer/src/utils/chat/chatPromptFeatureActivation.utils'
+} from '../../../../../../src/renderer/src/utils/chat/chatPromptFeatureActivation.utils'
 import {
   consumeOnboardingBrowserStartPageDraft,
   dispatchOnboardingBrowserPageChoiceSelected,
@@ -69,7 +69,7 @@ import {
   readOnboardingProjectSelection,
   readOnboardingSidebarDemoFolderId,
   resetOnboardingInteractionState,
-} from '../../../../../../apps/desktop/src/renderer/src/utils/onboarding/onboardingInteractionEvents'
+} from '../../../../../../src/renderer/src/utils/onboarding/onboardingInteractionEvents'
 
 const steps: readonly TourStepDefinition[] = [
   {
@@ -257,28 +257,28 @@ void describe('onboarding runtime', () => {
   void test('keeps guided interaction chrome usable while the tour is active', () => {
     const overlaySource = readFileSync(
       new URL(
-        '../../../../../../apps/desktop/src/renderer/src/features/onboarding/components/TourOverlay.tsx',
+        '../../../../../../src/renderer/src/features/onboarding/components/TourOverlay.tsx',
         import.meta.url
       ),
       'utf8'
     )
     const overlayStyles = readFileSync(
       new URL(
-        '../../../../../../apps/desktop/src/renderer/src/styles/features/onboarding/TourOverlay.module.css',
+        '../../../../../../src/renderer/src/styles/features/onboarding/TourOverlay.module.css',
         import.meta.url
       ),
       'utf8'
     )
     const searchDialogSource = readFileSync(
       new URL(
-        '../../../../../../apps/desktop/src/renderer/src/components/shell/sidebar/SidebarSessionSearchDialog.tsx',
+        '../../../../../../src/renderer/src/components/shell/sidebar/SidebarSessionSearchDialog.tsx',
         import.meta.url
       ),
       'utf8'
     )
     const sessionHeaderSource = readFileSync(
       new URL(
-        '../../../../../../apps/desktop/src/renderer/src/components/shell/sidebar/SidebarSessionHeader.tsx',
+        '../../../../../../src/renderer/src/components/shell/sidebar/SidebarSessionHeader.tsx',
         import.meta.url
       ),
       'utf8'
@@ -307,14 +307,14 @@ void describe('onboarding runtime', () => {
   void test('shows the temporary workspace recommendation on the right launcher only', () => {
     const sidebarSource = readFileSync(
       new URL(
-        '../../../../../../apps/desktop/src/renderer/src/components/shell/sidebar/SidebarSessionList.tsx',
+        '../../../../../../src/renderer/src/components/shell/sidebar/SidebarSessionList.tsx',
         import.meta.url
       ),
       'utf8'
     )
     const launcherSource = readFileSync(
       new URL(
-        '../../../../../../apps/desktop/src/renderer/src/features/chat/surfaces/ChatEmptyPlaceholder.tsx',
+        '../../../../../../src/renderer/src/features/chat/surfaces/ChatEmptyPlaceholder.tsx',
         import.meta.url
       ),
       'utf8'
@@ -358,7 +358,7 @@ void describe('onboarding runtime', () => {
     const chooseFolder = NewUserTour.steps.find((step) => step.id === 'project-choose-folder')
     const setupSource = readFileSync(
       new URL(
-        '../../../../../../apps/desktop/src/renderer/src/features/chat/surfaces/ProjectWorkspaceSetupPlaceholder.tsx',
+        '../../../../../../src/mods/project/renderer/features/chat/ProjectWorkspaceSetupPlaceholder.tsx',
         import.meta.url
       ),
       'utf8'
@@ -698,169 +698,30 @@ void describe('onboarding runtime', () => {
     assert.equal(finish?.retreatTargetStepId, 'finish-open-account')
     assert.equal(finish?.ctaKey, undefined)
     assert.equal(NewUserTour.steps[0]?.voiceGuideCtaKey, undefined)
-    assert.equal(
-      NewUserTour.steps.some((step) => step.id === 'pet-dismiss-help'),
-      false
-    )
     assert.equal(NewUserTour.steps.at(-1)?.id, 'finish')
   })
 
-  void test('keeps core onboarding independent while preserving active-pet voice control', () => {
-    const hostSource = readFileSync(
-      new URL(
-        '../../../../../../apps/desktop/src/renderer/src/features/onboarding/components/TourHost.tsx',
-        import.meta.url
-      ),
-      'utf8'
-    )
-    const windowManagerSource = readFileSync(
-      new URL(
-        '../../../../../../apps/desktop/src/main/bootstrap/WindowManager.ts',
-        import.meta.url
-      ),
-      'utf8'
-    )
-    const rootRuntimeSource = readFileSync(
-      new URL(
-        '../../../../../../apps/desktop/src/renderer/src/runtime/RootRuntime.tsx',
-        import.meta.url
-      ),
-      'utf8'
-    )
-    const petWindowSource = readFileSync(
-      new URL(
-        '../../../../../../apps/desktop/src/renderer/src/features/pet/PetWindowPage.tsx',
-        import.meta.url
-      ),
-      'utf8'
-    )
-    const petRealtimeVoiceSource = readFileSync(
-      new URL(
-        '../../../../../../apps/desktop/src/renderer/src/features/pet/usePetRealtimeVoice.ts',
-        import.meta.url
-      ),
-      'utf8'
-    )
-    const hookControlPlaneSource = readFileSync(
-      new URL(
-        '../../../../../../apps/desktop/src/main/hooks/DesktopHookControlPlaneHandlers.ts',
-        import.meta.url
-      ),
-      'utf8'
-    )
-    const hookCliSource = readFileSync(
-      new URL('../../../../../../scripts/tools/velar-hooks.mjs', import.meta.url),
-      'utf8'
-    )
-    const overlaySource = readFileSync(
-      new URL(
-        '../../../../../../apps/desktop/src/renderer/src/features/onboarding/components/TourOverlay.tsx',
-        import.meta.url
-      ),
-      'utf8'
-    )
-
-    assert.doesNotMatch(hostSource, /petDismiss\(\)/)
-    assert.doesNotMatch(hostSource, /currentStep\?\.id === 'finish'/)
-    assert.match(hostSource, /currentStep\?\.id !== 'welcome'[\s\S]*?startRealtimeOnboarding: true/)
-    assert.match(hostSource, /onPetVoiceGuideFeature[\s\S]*?showPetVoiceGuideFeature/)
-    assert.equal((hostSource.match(/openPetWindow\(/g) ?? []).length, 1)
-    const voiceGuideHandler = hostSource.slice(
-      hostSource.indexOf('const handleStartVoiceGuide'),
-      hostSource.indexOf('const handleRetreat')
-    )
-    assert.match(
-      voiceGuideHandler,
-      /startRealtimeOnboarding: true[\s\S]*?activateTourVoiceGuidance\(\)/
-    )
-    assert.doesNotMatch(voiceGuideHandler, /advanceTour\(|skipTour\(/)
-    assert.doesNotMatch(voiceGuideHandler, /petTourGreeting|greeting:/)
-    assert.match(hostSource, /visibleOptions[\s\S]*?setPetOnboardingTourContext/)
-    assert.match(hostSource, /selectedOptions[\s\S]*?setPetOnboardingTourContext/)
-    assert.match(
-      hostSource,
-      /case 'choose':[\s\S]*?!isVoiceTourOptionSelected\(option\)[\s\S]*?clickVoiceTourTarget\(option\)/
-    )
-    assert.match(hostSource, /!isEmpty\(visibleOptions\)[\s\S]*?add\('choose'\)/)
-    assert.match(hostSource, /onPetVoiceTourCommand[\s\S]*?handlePetVoiceTourCommand/)
-    assert.match(
-      hostSource,
-      /command\.action === 'open'[\s\S]*?requestTourStart\(NewUserTour\.id, 'voice'\)/
-    )
-    assert.match(hostSource, /command\.action === 'exit'[\s\S]*?handleSkipTour\(\)/)
-    assert.match(hostSource, /runtime\.guidanceMode !== 'voice'/)
-    assert.match(overlaySource, /data-tour-voice-action="next"/)
-    assert.match(overlaySource, /data-tour-voice-option=/)
-    assert.match(overlaySource, /voiceStartingRef/)
-    assert.match(windowManagerSource, /petRouteParams\.set\('greeting', request\.greeting\)/)
-    assert.match(windowManagerSource, /petRouteParams\.set\('startRealtimeOnboarding', 'true'\)/)
-    assert.match(windowManagerSource, /petRouteParams\.set\('modIntroduction', 'true'\)/)
-    assert.match(windowManagerSource, /if \(!this\.petModActive\)/)
-    assert.match(windowManagerSource, /handlePetGetOnboardingTourContext/)
-    assert.match(windowManagerSource, /event\.sender !== mainWindow\.webContents/)
-    assert.match(
-      windowManagerSource,
-      /onCreated: \(created\) => \{[\s\S]*?this\.petWindow = created/
-    )
-    assert.match(
-      rootRuntimeSource,
-      /<PetWindowPage[\s\S]*?initialGreeting=\{petWindowConfig\.greeting\}[\s\S]*?initialRealtimeOnboarding=[\s\S]*?initialModIntroduction=/
-    )
-    assert.match(
-      petWindowSource,
-      /initialModIntroduction[\s\S]*?tour\.petTourGreeting[\s\S]*?toNullable\(resolvedInitialGreeting\?\.text\)/
-    )
-    assert.match(petWindowSource, /'tour\.petRealtimeOpeningLine'/)
-    assert.match(petWindowSource, /'tour\.petRealtimeContinuationPrompt'/)
-    assert.match(petWindowSource, /'tour\.petRealtimeOnboardingOpeningLine'/)
-    assert.match(petWindowSource, /'tour\.petRealtimeOnboardingContinuationPrompt'/)
-    assert.match(
-      petWindowSource,
-      /event\.kind === 'debug-realtime-input'[\s\S]*?realtimeVoice\.injectDebugTurn/
-    )
-    assert.match(petRealtimeVoiceSource, /petGetOnboardingTourContext/)
-    assert.match(petRealtimeVoiceSource, /petControlOnboardingTour/)
-    assert.match(petRealtimeVoiceSource, /case 'open_velaros_onboarding'/)
-    assert.match(petRealtimeVoiceSource, /case 'close_velaros_onboarding'/)
-    assert.match(
-      petRealtimeVoiceSource,
-      /buildPetDebugSimulatedUserPrompt[\s\S]*?Codex 给我的指令是/
-    )
-    assert.match(petRealtimeVoiceSource, /不要说“我会先复述你的话”/)
-    assert.match(
-      hookControlPlaneSource,
-      /command\.op === 'say'[\s\S]*?kind: 'debug-realtime-input'/
-    )
-    assert.match(hookControlPlaneSource, /!modService\.isModActive\(PetModId\)/)
-    assert.match(hookCliSource, /pet open \[--locale en-US\] \[--onboarding\]/)
-    assert.match(hookCliSource, /pet say \[--no-repeat\] <message>/)
-    const openingLineCommit = petRealtimeVoiceSource.indexOf('setTranscript(immediateOpeningLine)')
-    const credentialRequest = petRealtimeVoiceSource.indexOf('createRealtimeAudioClientSecret')
-    assert.notEqual(openingLineCommit, -1)
-    assert.notEqual(credentialRequest, -1)
-    assert.ok(openingLineCommit < credentialRequest)
-  })
 
   void test('queues the once-per-version update guide behind onboarding and anchors it to visible progress', () => {
     const first = createDesktopUpdateTour('1.2.3')
     const second = createDesktopUpdateTour('1.2.4')
     const hostSource = readFileSync(
       new URL(
-        '../../../../../../apps/desktop/src/renderer/src/features/onboarding/components/TourHost.tsx',
+        '../../../../../../src/renderer/src/features/onboarding/components/TourHost.tsx',
         import.meta.url
       ),
       'utf8'
     )
     const updateButtonSource = readFileSync(
       new URL(
-        '../../../../../../apps/desktop/src/renderer/src/components/shell/sidebar/SidebarAccountMenu.tsx',
+        '../../../../../../src/renderer/src/components/shell/sidebar/SidebarAccountMenu.tsx',
         import.meta.url
       ),
       'utf8'
     )
     const updateButtonStyles = readFileSync(
       new URL(
-        '../../../../../../apps/desktop/src/renderer/src/styles/components/shell/SidebarAccountMenu.module.css',
+        '../../../../../../src/renderer/src/styles/components/shell/SidebarAccountMenu.module.css',
         import.meta.url
       ),
       'utf8'
@@ -911,7 +772,7 @@ void describe('onboarding runtime', () => {
     resetTourStore()
   })
 
-  void test('requests Hajimi-opened onboarding in voice guidance mode', () => {
+  void test('requests voice-opened onboarding in voice guidance mode', () => {
     resetTourStore()
 
     requestTourStart(NewUserTour.id, 'voice')
@@ -1201,14 +1062,14 @@ void describe('onboarding runtime', () => {
   void test('anchors every page teaching module to its real page controls', () => {
     const tasksPageSource = readFileSync(
       new URL(
-        '../../../../../../apps/desktop/src/renderer/src/features/tasks/TasksPagePresentation.tsx',
+        '../../../../../../src/mods/scheduled-tasks/renderer/features/tasks/TasksPagePresentation.tsx',
         import.meta.url
       ),
       'utf8'
     )
     const settingsFrameSource = readFileSync(
       new URL(
-        '../../../../../../apps/desktop/src/renderer/src/components/settings/layout/SettingsTabsFrame.tsx',
+        '../../../../../../src/renderer/src/components/settings/layout/SettingsTabsFrame.tsx',
         import.meta.url
       ),
       'utf8'
@@ -1424,7 +1285,7 @@ void describe('onboarding runtime', () => {
     )
     assert.deepEqual(SimplifiedNewUserTour.steps.find((step) => step.id === 'plugins')?.location, {
       page: 'settings',
-      settingsTab: 'extensions',
+      settingsTab: 'plugins',
     })
     assert.equal(NewUserTour.version, 43)
   })

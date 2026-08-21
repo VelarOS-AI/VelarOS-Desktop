@@ -71,8 +71,8 @@
    被测体"的知识都在 Desktop。
 2. **不是电池内容**。包里不认识 `system` / `project` / `browser` 这些**具体**空间、不认识 `project:edit`
    这些具体工具名、不认识 velar 的提示词。`SpaceId` 在包里是 `string`（Desktop 侧才是闭集）。
-3. **不是产品运行时依赖**。`apps/desktop/src/**` **禁止** import 它——只有 `tools/agent-lab/**` 与
-   CI 脚本能 import。这条做成 arch-guard 检查（§1.5）。理由：测量工具进了产品依赖树，就会有人开始
+3. **不是产品运行时依赖**。产品运行树 `src/{main,renderer,preload,shared,mods}/**` **禁止** import
+   它——只有隔离的 `src/devtools/agent-lab/**` 与 CI 脚本能 import。这条做成 arch-guard 检查（§1.5）。理由：测量工具进了产品依赖树，就会有人开始
    在产品代码里"顺手调用一下探测器"，然后探测器的演化被产品兼容性绑架。
 4. **不是服务**。它不常驻、不监听端口、不属于 `kernel/serve`。将来 `velaros serve` 若要暴露跑分端点，
    那是 `serve-host` 侧的一个 adapter 消费本包，不是本包长出网络面。
@@ -114,7 +114,7 @@
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **纯区零 IO**          | `/protocol` `/detect` `/report` 三区禁 import 任何 `node:*`（含 `node:fs`）。理由：这三区是「同一份产物 → 同一份结论」铁律的实施域，一旦能读盘就能读到时钟、环境变量、别的文件 |
 | **全包禁网络与子进程** | 全包禁 `fetch` / `node:http(s)` / `node:net` / `node:child_process` / `execFile*` / `spawn*`。`/archive` 是唯一允许 `node:fs` + `node:path` 的分区                             |
-| **产品不许消费**       | Desktop 侧：`apps/desktop/src/**` 禁 import `@velaros-ai/agent-lab*`（§1.3 第 3 条的机械表达）                                                                                 |
+| **产品不许消费**       | Desktop 侧：`src/**` 禁 import `@velaros-ai/agent-lab*`（§1.3 第 3 条的机械表达）                                                                                 |
 
 **这三道门是本包的身份证明**。没有它们，半年后 lab 里会长出一个"顺手 fetch 一下 hook"的函数，
 然后 host 无关就只剩文档里的一句话。

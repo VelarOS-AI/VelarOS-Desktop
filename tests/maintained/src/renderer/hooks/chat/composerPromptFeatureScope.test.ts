@@ -6,7 +6,7 @@ import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes
 import {
   DesktopPluginPromptFeatures,
   getUnavailableDesktopPromptFeaturesForScope,
-} from '../../../../../../apps/desktop/src/renderer/src/runtime/conversation/desktopPromptFeaturePolicy'
+} from '../../../../../../src/renderer/src/runtime/conversation/desktopPromptFeaturePolicy'
 
 function getAvailablePluginIds(workspaceSpace: WorkspaceSpaceKind): string[] {
   const unavailable = new Set(getUnavailableDesktopPromptFeaturesForScope(workspaceSpace))

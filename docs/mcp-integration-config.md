@@ -37,9 +37,9 @@
 }
 ```
 
-schema 权威源：`apps/desktop/src/main/config/Schema.ts`（`PersistedMcpServerConfigSchema`）；
+schema 权威源：`src/main/config/Schema.ts`（`PersistedMcpServerConfigSchema`）；
 运行时类型：`packages/ipc/src/desktopConfigContracts.ts`（`McpServerConfig`，`SystemConfig.mcpServers`）；
-归一化：`apps/desktop/src/main/config/Normalizer.ts`（`normalizeMcpServerConfigs`）。
+归一化：`src/main/config/Normalizer.ts`（`normalizeMcpServerConfigs`）。
 
 ## `system.mcpServers` 字段 schema
 
@@ -91,7 +91,7 @@ schema 权威源：`apps/desktop/src/main/config/Schema.ts`（`PersistedMcpServe
 | 层 | 位置 | 职责 |
 | --- | --- | --- |
 | 适配器（host 无关） | `packages/agent/src/tool-library/mcp/` | 连接（`McpClientConnection`，stdio）、翻译（`translateMcpTool`：inputSchema→zod、名字前缀、审批 + 调用 + 结果翻译）、结果信封（`mcpCallResult`） |
-| 装配（desktop） | `apps/desktop/src/main/tools/mcp/` | `McpToolProvider`（`ToolProvider` kind:`'mcp'`）、`McpServerManager`（读 config → 连接 → 注册 → 生命周期）；由 `ToolService` 持有并在 warmup/dispose 驱动 |
+| 装配（desktop） | `src/main/tools/mcp/` | `McpToolProvider`（`ToolProvider` kind:`'mcp'`）、`McpServerManager`（读 config → 连接 → 注册 → 生命周期）；由 `ToolService` 持有并在 warmup/dispose 驱动 |
 
 翻译要点：
 
@@ -101,7 +101,7 @@ schema 权威源：`apps/desktop/src/main/config/Schema.ts`（`PersistedMcpServe
   校验**（`ToolRegistry.ts` 仅 `kind==='builtin'` 才断言），故外部工具无需产出中文七段式描述。
 - 类别：MCP 工具默认归 `agent-control`（shared / resident，跨空间可见），**不新增封闭轴枚举**；
   宿主可在 `translateMcpTool` 传 `categoryId` 显式覆盖。2026-08-05 前默认值是 `general`，
-  该分类已随「运行时工具分类拆细」退役（拆成 agent-control / context / planning / interaction / pet）。
+  该分类已随「运行时工具分类拆细」退役（拆成 agent-control / context / planning / interaction / auxiliary）。
   未来若要在工具面单独分组，再评估新增专用 `ToolCategoryId`（属封闭轴官方演进）。
 
 ## 传输
@@ -111,7 +111,7 @@ schema 权威源：`apps/desktop/src/main/config/Schema.ts`（`PersistedMcpServe
 
 ## 工程级验证（harness）
 
-`tools/mcp-harness/`（`bun tools/mcp-harness/run.mjs`，无需 app 运行）：脚本自带一个最小 stdio echo
+`scripts/harness/mcp/`（`bun scripts/harness/mcp/run.mjs`，无需 app 运行）：脚本自带一个最小 stdio echo
 MCP server（`echo-server.mjs`，两个工具覆盖只读 / 写两种 riskClass），跑通「连接 → 列表 → 翻译 →
 注册进真实 `ToolRegistry` → 经与 `ToolExecutor` 同一调用点执行 → 断言结果信封 + 审批三场景（白名单
 自动放行 / 确认放行 + riskScope / 拒绝 skipped）→ 卸载」。当前 20/20 通过。

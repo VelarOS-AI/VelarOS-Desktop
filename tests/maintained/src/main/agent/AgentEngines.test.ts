@@ -15,23 +15,23 @@ import type { BrowserWindow } from 'electron'
 import {
   CLAUDE_CODE_ENGINE,
   CODEX_ENGINE,
-} from '../../../../../apps/desktop/src/main/agent/engines/descriptors'
-import type { EngineDriver } from '../../../../../apps/desktop/src/main/agent/engines/EngineDriver'
+} from '@mods/agent-engines/main/runtime/descriptors'
+import type { EngineDriver } from '@mods/agent-engines/main/runtime/EngineDriver'
 import {
   EngineSessionLedger,
   type EngineTurnWalStore,
-} from '../../../../../apps/desktop/src/main/agent/engines/EngineSessionLedger'
-import { EngineSessionService } from '../../../../../apps/desktop/src/main/agent/engines/EngineSessionService'
+} from '@mods/agent-engines/main/runtime/EngineSessionLedger'
+import { EngineSessionService } from '@mods/agent-engines/main/runtime/EngineSessionService'
 import type {
   EngineStreamItem,
   EngineTurnRequest,
-} from '../../../../../apps/desktop/src/main/agent/engines/types'
+} from '@mods/agent-engines/main/runtime/types'
 import {
   convergeDisabledEngineRuntime,
   EngineExecutionCoordinator,
   type EngineStreamBridge,
-} from '../../../../../apps/desktop/src/main/chat/EngineExecutionCoordinator'
-import { ChatFolderRegistryStore } from '../../../../../apps/desktop/src/main/storage/chat/FolderRegistryStore'
+} from '@mods/agent-engines/main/chat/EngineExecutionCoordinator'
+import { ChatFolderRegistryStore } from '../../../../../src/main/storage/chat/FolderRegistryStore'
 
 class MemoryWalStore implements EngineTurnWalStore {
   public readonly lines = new Map<string, string[]>()

@@ -50,7 +50,6 @@ export type VelarHookCommandKind =
   | 'navigate_page'
   | 'config_op'
   | 'guide_op'
-  | 'pet_op'
   | 'bridge_ping'
 
 export interface VelarHookEvent {
@@ -134,7 +133,7 @@ export interface VelarHookSendTaskCommand extends VelarHookBaseCommand {
   kind: 'send_task'
   message: string
   workspaceRoot?: string
-  /** 新建成员的显式产品空间；game 与 project 共用项目根绑定语义。 */
+  /** 新建成员的显式产品空间；具体绑定语义由空间 descriptor 声明。 */
   space?: DesktopCapabilityScope
   /**
    * 目标 folder（对话）id。存在时把本次 sessionId 作为**新成员**追加；不存在时以该 id
@@ -604,27 +603,6 @@ export type OnboardingGuideCommandEvent =
   { kind: 'show'; bubbleId: string; bubble: VelarHookGuideBubbleInput } | { kind: 'hide' }
 
 /**
- * 桌面宠物调试命令：open 召唤（幂等，已开则前置）、close 收回、say 向实时语音会话
- * 注入一条模拟用户话语。无需 sessionId。内测门控：official/administrator 账号。
- */
-export interface VelarHookPetOpCommand {
-  kind: 'pet_op'
-  id?: string
-  source?: string
-  sessionId?: string
-  metadata?: Record<string, unknown>
-  op: 'open' | 'close' | 'say'
-  /** open 时宠物窗界面语言；省略 zh-CN。 */
-  locale?: 'zh-CN' | 'en-US'
-  /** open 时直接启动新手引导语音会话，便于先播放完整开场再逐轮注入。 */
-  onboarding?: boolean
-  /** say 时作为模拟用户语音发送给哈基米的文字。 */
-  message?: string
-  /** say 时要求哈基米用“Codex 给我的指令是”交代模拟指令来源；调试命令默认 true。 */
-  repeat?: boolean
-}
-
-/**
  * 探测 renderer hook 桥是否真在消费事件（main→renderer ping / renderer→main pong 往返）。
  * 与 list/runtime 等 main 侧命令的区别：HMR/整页重载可能让 renderer 监听静默断掉，
  * main 侧命令照常 completed 而 send_task 事件被丢弃——只有 renderer 往返能抓到这种假活。
@@ -666,7 +644,6 @@ export type VelarHookCommand =
   | VelarHookNavigatePageCommand
   | VelarHookConfigOpCommand
   | VelarHookGuideOpCommand
-  | VelarHookPetOpCommand
   | VelarHookBridgePingCommand
 
 export interface VelarHookCommandResult {

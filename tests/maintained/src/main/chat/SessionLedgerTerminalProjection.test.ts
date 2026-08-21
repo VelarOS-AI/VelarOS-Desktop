@@ -5,13 +5,13 @@ import type { SessionEntry } from '@velaros-ai/agent/protocol'
 
 import {
   SessionLedgerReadAssembler,
-} from '../../../../../apps/desktop/src/main/chat/ledger/SessionLedgerReadAssembler'
+} from '../../../../../src/main/chat/ledger/SessionLedgerReadAssembler'
 import {
   terminalChatSnapshotProjectionSource,
-} from '../../../../../apps/desktop/src/main/chat/ledger/ChatLedgerMirror'
+} from '../../../../../src/main/chat/ledger/ChatLedgerMirror'
 import {
   projectChatMessageToDrafts,
-} from '../../../../../apps/desktop/src/main/chat/ledger/chatSessionLedgerProjection'
+} from '../../../../../src/main/chat/ledger/chatSessionLedgerProjection'
 
 void describe('session ledger terminal projection', () => {
   void test('defers comparison while the session is still executing', async () => {

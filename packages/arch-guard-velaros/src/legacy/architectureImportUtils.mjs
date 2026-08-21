@@ -130,17 +130,17 @@ function findPackageNameForPath(filePath, packageRoots) {
 
 function detectLayer(filePath) {
   const normalizedPath = normalizePathSeparators(filePath)
-  if (normalizedPath.includes('/apps/desktop/src/shared/')) return 'shared'
-  if (normalizedPath.includes('/apps/desktop/src/renderer/src/')) return 'renderer'
-  if (normalizedPath.includes('/apps/desktop/src/preload/')) return 'preload'
-  if (normalizedPath.includes('/apps/desktop/src/main/domain/')) return 'main-domain'
-  if (normalizedPath.includes('/apps/desktop/src/main/services/')) return 'main-services'
-  if (normalizedPath.includes('/apps/desktop/src/main/tools/')) return 'main-tools'
-  if (normalizedPath.includes('/apps/desktop/src/main/storage/')) return 'main-storage'
-  if (normalizedPath.includes('/apps/desktop/src/main/agent/')) return 'main-agent'
-  if (normalizedPath.includes('/apps/desktop/src/main/interface/')) return 'main-interface'
-  if (normalizedPath.includes('/apps/desktop/src/main/infrastructure/')) return 'main-infrastructure'
-  if (normalizedPath.includes('/apps/desktop/src/main/')) return 'main-other'
+  if (normalizedPath.includes('/src/shared/')) return 'shared'
+  if (normalizedPath.includes('/src/renderer/src/')) return 'renderer'
+  if (normalizedPath.includes('/src/preload/')) return 'preload'
+  if (normalizedPath.includes('/src/main/domain/')) return 'main-domain'
+  if (normalizedPath.includes('/src/main/services/')) return 'main-services'
+  if (normalizedPath.includes('/src/main/tools/')) return 'main-tools'
+  if (normalizedPath.includes('/src/main/storage/')) return 'main-storage'
+  if (normalizedPath.includes('/src/main/agent/')) return 'main-agent'
+  if (normalizedPath.includes('/src/main/interface/')) return 'main-interface'
+  if (normalizedPath.includes('/src/main/infrastructure/')) return 'main-infrastructure'
+  if (normalizedPath.includes('/src/main/')) return 'main-other'
   return 'unknown'
 }
 

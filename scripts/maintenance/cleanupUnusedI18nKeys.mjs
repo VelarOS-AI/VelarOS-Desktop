@@ -10,8 +10,8 @@ import ts from 'typescript'
 
 const ScriptDir = dirname(fileURLToPath(import.meta.url))
 const RepoRoot = resolve(ScriptDir, '../..')
-const MessagesDir = resolve(RepoRoot, 'apps/desktop/src/renderer/src/i18n/messages')
-const SourceRoots = [resolve(RepoRoot, 'apps/desktop/src'), resolve(RepoRoot, 'packages')]
+const MessagesDir = resolve(RepoRoot, 'src/renderer/src/i18n/messages')
+const SourceRoots = [resolve(RepoRoot, 'src'), resolve(RepoRoot, 'packages')]
 const SourceExtensions = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'])
 const IgnoredDirectoryNames = new Set([
   '.git',
@@ -27,7 +27,7 @@ const IgnoredDirectoryNames = new Set([
 function printHelp() {
   console.log(`用法: node scripts/maintenance/cleanupUnusedI18nKeys.mjs [options]
 
-清理 apps/desktop/src/renderer/src/i18n/messages/*.ts 中未使用的叶子 key。
+清理 src/renderer/src/i18n/messages/*.ts 中未使用的叶子 key。
 默认只做 dry-run；确认结果后再使用 --write 写入。
 
 Options:

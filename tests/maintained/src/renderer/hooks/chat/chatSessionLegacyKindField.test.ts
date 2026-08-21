@@ -8,13 +8,13 @@ import { describe, test } from 'node:test'
 
 import type { ChatFolderRegistrySnapshot } from '@velaros-ai/agent/protocol'
 
-import type { StoredChatSession } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/runtime/models/chatTypes'
-import { createSession } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionFactories'
+import type { StoredChatSession } from '../../../../../../src/renderer/src/hooks/chat/runtime/models/chatTypes'
+import { createSession } from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
   restoreFoldersFromRegistry,
   restoreSessionFromDisk,
   serializeSessionForDisk,
-} from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
+} from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
 
 /** 旧版落盘形状：folder 上带 `kind`（当年区分 chat/dev，现在只可能是 'chat')。 */
 function createLegacyFolderSnapshot(): ChatFolderRegistrySnapshot {

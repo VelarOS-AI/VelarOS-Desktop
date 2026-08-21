@@ -6,7 +6,7 @@ import { describe, test } from 'node:test'
 
 import { VelarosModManifestFileName } from '@velaros-ai/agent/protocol'
 
-import { stageModMarketPack } from '../../../../../apps/desktop/src/main/storage/kernel/ModMarketStaging'
+import { stageModMarketPack } from '../../../../../src/main/storage/kernel/ModMarketStaging'
 
 void describe('市场 Skill 必填空间声明', () => {
   void test('缺 spaces 拒绝暂存；合法声明原样进入 Mod manifest', async () => {

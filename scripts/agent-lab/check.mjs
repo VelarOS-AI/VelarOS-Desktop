@@ -7,17 +7,17 @@ import { join, resolve } from 'node:path'
 
 import { parseJourneySpec } from '@velaros-ai/agent-lab/protocol'
 
-import { DesktopJourneyCatalog, DesktopSuites } from '../../dev/agent-lab/Catalog.ts'
-import { DesktopExecutorIds } from '../../dev/agent-lab/Driver.ts'
-import { prepareFixture } from '../../dev/agent-lab/Fixtures.ts'
+import { DesktopJourneyCatalog, DesktopSuites } from '../../src/devtools/agent-lab/Catalog.ts'
+import { DesktopExecutorIds } from '../../src/devtools/agent-lab/Driver.ts'
+import { prepareFixture } from '../../src/devtools/agent-lab/Fixtures.ts'
 import {
   createAgentLabConversationId,
   sessionTargetForTask,
   taskWorkspaceIsolation,
-} from '../../dev/agent-lab/SessionTopology.ts'
-import { DesktopRealTaskCatalog } from '../../dev/agent-lab/TaskCatalog.ts'
-import { createDesktopVerifierRegistry } from '../../dev/agent-lab/Verifier.ts'
-import { DesktopCorpusTaskCatalog } from '../../dev/agent-lab/corpus/index.ts'
+} from '../../src/devtools/agent-lab/SessionTopology.ts'
+import { DesktopRealTaskCatalog } from '../../src/devtools/agent-lab/TaskCatalog.ts'
+import { createDesktopVerifierRegistry } from '../../src/devtools/agent-lab/Verifier.ts'
+import { DesktopCorpusTaskCatalog } from '../../src/devtools/agent-lab/corpus/index.ts'
 
 const root = resolve(import.meta.dirname, '../..')
 const fail = (message) => {
@@ -78,7 +78,7 @@ for (const task of DesktopRealTaskCatalog) {
     const sourcePath = task.workspace.parameters.sourcePath
     if (
       typeof sourcePath !== 'string' ||
-      !sourcePath.startsWith(resolve(root, 'dev/agent-lab/tasks'))
+      !sourcePath.startsWith(resolve(root, 'src/devtools/agent-lab/tasks'))
     ) {
       fail(`${task.id} workspace escapes the owned task fixture root`)
     }
@@ -262,7 +262,7 @@ if (
 }
 
 for (const argument of ['--help', '-h', 'help']) {
-  const result = spawnSync(process.execPath, [resolve(root, 'dev/agent-lab/cli.ts'), argument], {
+  const result = spawnSync(process.execPath, [resolve(root, 'src/devtools/agent-lab/cli.ts'), argument], {
     encoding: 'utf8',
   })
   if (result.status !== 0 || !result.stdout.includes('VelarOS Desktop Agent Lab')) {
@@ -285,7 +285,7 @@ for (const argument of ['--help', '-h', 'help']) {
   }
 }
 
-const cleanPreview = spawnSync(process.execPath, [resolve(root, 'dev/agent-lab/cli.ts'), 'clean'], {
+const cleanPreview = spawnSync(process.execPath, [resolve(root, 'src/devtools/agent-lab/cli.ts'), 'clean'], {
   encoding: 'utf8',
   env: {
     ...process.env,

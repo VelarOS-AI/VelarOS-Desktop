@@ -42,10 +42,10 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['skills:archive', 'node scripts/build/packageSkillMarket.mjs'],
   ['scripts:help', 'node scripts/package-scripts/help.mjs'],
   ['scripts:run', 'node scripts/package-scripts/run.mjs'],
-  ['agent-lab', 'bun dev/agent-lab/cli.ts'],
+  ['agent-lab', 'bun src/devtools/agent-lab/cli.ts'],
   ['test', 'node scripts/checks/runMaintained.mjs'],
   ['analyze:tools', 'bun --conditions=source scripts/tools/analyzeToolUsage.mjs'],
-  ['session-ledger-lab', 'bun --conditions=source tools/session-ledger-lab/run.mjs'],
+  ['session-ledger-lab', 'bun --conditions=source scripts/harness/session-ledger/run.mjs'],
   ['hooks', 'node scripts/tools/velar-hooks.mjs'],
   [
     // 平台 schema、协议快照与 UI 契约门由 VelarOS-Platform 各 owner 包自持。

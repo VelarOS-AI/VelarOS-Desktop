@@ -113,16 +113,16 @@ const APP_SHARED_IMPLEMENTATION_ALLOWLIST = new Set([
 const ALLOWED_NON_INDEX_REEXPORT_SHIMS = new Set([
   // SubAgentDispatcher 域已迁入 @velaros-ai/agent/kernel/dispatch；本文件是绞杀者兼容 shim，
   // 消费者与 execution/Runtime.ts 接线不动，待指挥官合流时统一 rewire 后即可移除。
-  'apps/desktop/src/main/agent/SubAgentDispatcher.ts',
+  'src/main/agent/SubAgentDispatcher.ts',
   // 工作区沙箱契约（ProjectSandbox/Writeback*）已迁入 @velaros-ai/project；本文件是宿主侧稳定
   // re-export 缝（Service/Git/WritebackCoordinator 接线不动，结构化满足契约），合流后可整体 rewire。
-  'apps/desktop/src/main/workspace/sandbox/Types.ts',
-  'apps/desktop/src/renderer/src/features/chat/hooks/useChatPageSurface.ts',
-  'apps/desktop/src/renderer/src/hooks/ahooks.ts',
-  'apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionState.ts',
-  'apps/desktop/src/renderer/src/hooks/chat/state/stream/chatStreamMessageState.ts',
-  'apps/desktop/src/renderer/src/hooks/chat/state/stream/chatStreamState.ts',
-  'apps/desktop/src/renderer/src/hooks/workspace/sessionWorkspacePersistence.ts',
+  'src/main/workspace/sandbox/Types.ts',
+  'src/renderer/src/features/chat/hooks/useChatPageSurface.ts',
+  'src/renderer/src/hooks/ahooks.ts',
+  'src/renderer/src/hooks/chat/state/session/chatSessionState.ts',
+  'src/renderer/src/hooks/chat/state/stream/chatStreamMessageState.ts',
+  'src/renderer/src/hooks/chat/state/stream/chatStreamState.ts',
+  'src/renderer/src/hooks/workspace/sessionWorkspacePersistence.ts',
 ])
 
 const STABLE_MESSAGING_HOOK_NAMES = [

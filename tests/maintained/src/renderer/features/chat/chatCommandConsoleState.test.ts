@@ -4,7 +4,7 @@ import { describe, test } from 'node:test'
 import {
   type ChatCommandConsoleEntry,
   ChatCommandConsoleStateStore,
-} from '../../../../../../apps/desktop/src/renderer/src/features/chat/surfaces/ChatCommandConsoleState'
+} from '../../../../../../src/renderer/src/features/chat/surfaces/ChatCommandConsoleState'
 
 function createRunningEntry(runId: string, command: string): ChatCommandConsoleEntry {
   return {

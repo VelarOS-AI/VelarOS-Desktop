@@ -3,10 +3,10 @@
 ## 模块范围
 
 - Platform 聚合包：`../VelarOS-Platform/packages/project/**`
-- Desktop 项目宿主：`apps/desktop/src/main/workspace/domain/**`
-- 项目存储与 Git：`apps/desktop/src/main/workspace/storage/**`
-- 聊天页项目服务：`apps/desktop/src/main/workspace/project/**`
-- 代码理解适配：`apps/desktop/src/main/tools/collections/development/**`
+- Desktop 项目宿主：`src/main/workspace/domain/**`
+- 项目存储与 Git：`src/main/workspace/storage/**`
+- 聊天页项目服务：`src/main/workspace/project/**`
+- 代码理解适配：`src/main/tools/collections/development/**`
 
 `@velaros-ai/project` 是品牌作用域下的 Project 聚合包。公开职责按子路径拆分为
 `files`、`changes`、`execution`、`agent`、`composition`、`contracts` 与 `kernel`；

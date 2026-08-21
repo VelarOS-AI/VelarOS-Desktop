@@ -76,4 +76,4 @@ cp /path/to/example-provider.js ~/.velaros/provider-scripts/
 
 装好后重启应用（或触发 provider 脚本 reload），脚本 manifest 声明的 provider 才会进入配置和模型选择面。移除脚本后，旧持久化配置会在归一化阶段被丢弃，不会继续展示。
 
-> 这套机制仅用于本地开发和受信调试，不经过应用内插件市场，也不会随 `package:bundle` 分发。AirJelly 的正式接入使用由 AirJelly 在本机自行安装的密文插件：它不进入 VelarOS 服务器目录，官方账号在线确认只负责在主进程内存中解锁本地产物。
+> 这套机制仅用于本地开发和受信调试，不经过应用内插件市场，也不会随 `package:bundle` 分发。正式第三方 provider 必须通过标准 Mod、密钥 broker 与导入授权流程接入。

@@ -6,7 +6,7 @@
  * ## 为什么落在 Desktop 的构建期检查，而不是运行时注册断言
  *
  * 两条判据：
- *  1. **技能目录是宿主产物**。`usageSkillId` 指向 `skills-market/<id>.md`，Platform 包在定义期
+ *  1. **技能目录是宿主产物**。`usageSkillId` 指向 `resources/skills/<id>.md`，Platform 包在定义期
  *     看不到它，只能由宿主侧回答「这个 id 有没有对应技能」。
  *  2. **运行时 fail-closed 会砖化工具面**。在 `ToolRegistry.register` 里因为「技能不存在」拒绝注册，
  *     等于让一条指路信息把工具本体一起干掉——按拦截三分法这不是「不可逆安全边界」，不该走运行时
@@ -14,12 +14,12 @@
  *
  * ## 这道门验的是「可达」，不是「文件在」（2026-08-08 修）
  *
- * 上一版判据是 `existsSync(skills-market/<id>.md)`。那时随包技能根本没有送达通道——目录既不打进
+ * 上一版判据是 `existsSync(resources/skills/<id>.md)`。那时随包技能根本没有送达通道——目录既不打进
  * 应用包也不播种，运行时只扫 `<userData>/storage/skills`——于是门全绿而默认路径上每个指针都 404。
  * **门给了错误的安全感**：它验的是仓库里有没有这份文书，模型问的是运行时拿不拿得到。
  *
  * 现在改成走**运行时同一个枚举器**：直接 import 随包技能供应方的纯扫描函数
- * （`apps/desktop/src/main/agent/skills/BundledSkillCatalog.ts`，刻意不 import electron，
+ * （`src/main/agent/skills/BundledSkillCatalog.ts`，刻意不 import electron，
  * 因此 bun 能直接跑），问它「这个 id 会不会出现在随包目录的枚举结果里」。文件被挪走/改名、
  * frontmatter 掉了 `name`（枚举器与打包器都会跳过）、目录整个不见——三种断法都让它变红。
  * 再加第⑤步核对打包纳入：`electron-builder.yml` 少了那一行，开发版仍然能跑但打包版全 404，
@@ -34,12 +34,12 @@
  * `usageSkillId` 是**契约字段**，第②步查得到它。但同一条指路信息还有两个**内嵌**出口——
  * 提示词段正文（`能力已开启，先读取 skill:x`）和工具描述正文（`复杂 widget 先读取 skill:x`）——
  * 它们只是普通字符串，契约层看不见。真实事故：`skill:html-artifact-output` 与
- * `skill:widget-visual-output` 被这两个出口引用了很久，`skills-market/` 里却根本没有对应文书，
+ * `skill:widget-visual-output` 被这两个出口引用了很久，`resources/skills/` 里却根本没有对应文书，
  * 模型照着提示词去 `tooling:read` 稳定拿 404。第②步全绿，因为这两个指针一个 `usageSkillId`
  * 都没占。**指针写在哪不改变它是指针这件事**，所以门按「模型能看到的文本」扫，不按字段扫。
  *
  * 只认 `skill:<kebab-id>` 这一种形态；`skill:<scope>:<id>`（如 `skill:global:coding-style`）是
- * 工具面技能页 id 的另一套命名空间，不指向 `skills-market/`，按前瞻的冒号排除掉。
+ * 工具面技能页 id 的另一套命名空间，不指向 `resources/skills/`，按前瞻的冒号排除掉。
  */
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -48,7 +48,8 @@ import { fileURLToPath } from 'node:url'
 import {
   BundledSkillsDirectoryName,
   scanBundledSkills,
-} from '../../apps/desktop/src/main/agent/skills/BundledSkillCatalog.ts'
+} from '../../src/main/agent/skills/BundledSkillCatalog.ts'
+import { DesktopBundledModCatalog } from '../../src/mods/catalog.ts'
 
 const ScriptDirectory = dirname(fileURLToPath(import.meta.url))
 const RootDirectory = resolve(ScriptDirectory, '../..')
@@ -68,17 +69,15 @@ const ToolCollectionSources = [
   ['@velaros-ai/browser/tools', ['browserTools']],
   ['@velaros-ai/computer/tools', ['computerTools']],
   ['@velaros-ai/development', ['developmentTools']],
-  ['@velaros-ai/game/tools', ['gameTools']],
   ['@velaros-ai/memory', ['memoryTools']],
   ['@velaros-ai/memory/knowledge', ['knowledgeTools']],
   ['@velaros-ai/office/tools', ['officeTools']],
   ['@velaros-ai/project/agent', ['projectFileTools', 'projectChangeTools', 'projectExecutionTools']],
   ['@velaros-ai/system', ['systemFileTools', 'systemExecutionTools', 'systemProcessTools', 'systemDesktopTools']],
-  ['../../apps/desktop/src/main/tools/collections/builtin/Collection.ts', ['interactionTools', 'planningTools']],
-  ['../../apps/desktop/src/main/tools/collections/builtin/PetButler.tool.ts', ['petButlerTools']],
-  ['../../apps/desktop/src/main/tools/collections/builtin/ScheduledTask.tool.ts', ['scheduledTaskProposalTools', 'scheduledTaskManagementTools']],
-  ['../../apps/desktop/src/main/tools/collections/richOutput/Collection.ts', ['richOutputTools']],
-  ['../../apps/desktop/src/main/tools/collections/Widget.tool.ts', ['widgetTools']],
+  ['../../src/main/tools/collections/builtin/Collection.ts', ['interactionTools', 'planningTools']],
+  ['../../src/mods/scheduled-tasks/main/tools/ScheduledTask.tool.ts', ['scheduledTaskProposalTools', 'scheduledTaskManagementTools']],
+  ['../../src/main/tools/collections/richOutput/Collection.ts', ['richOutputTools']],
+  ['../../src/main/tools/collections/Widget.tool.ts', ['widgetTools']],
 ]
 
 console.log('toolDescriptionBudget: 模型面工具描述软预算与 companion skill 探针')
@@ -115,6 +114,11 @@ console.log(`  ok - ① ${tools.size} 个模型面描述全部通过定义期预
  */
 const bundledScan = scanBundledSkills(SkillMarketDirectory)
 const bundledSkillIds = new Set(bundledScan.records.map((record) => record.id))
+const officialModSkillIds = new Set(
+  DesktopBundledModCatalog.flatMap(({ createDefinition }) =>
+    Object.keys(createDefinition().bindings.skills ?? {})
+  )
+)
 const bundledDefectByFile = new Map(
   bundledScan.defects.map((defect) => [defect.file, defect.reason])
 )
@@ -126,13 +130,13 @@ const bundledDefectByFile = new Map(
  * 文件名对不上、frontmatter 缺 `name`（枚举器与市场打包器都跳过）——在这里是同一种红。
  */
 function resolveSkillDocumentDefect(skillId) {
-  if (bundledSkillIds.has(skillId)) return null
+  if (bundledSkillIds.has(skillId) || officialModSkillIds.has(skillId)) return null
 
   const skipped = bundledDefectByFile.get(`${skillId}.md`)
   if (skipped) return `随包技能枚举跳过了 ${BundledSkillsDirectoryName}/${skillId}.md：${skipped}`
 
   return (
-    `随包技能供应方在 ${BundledSkillsDirectoryName}/ 里枚举不到 ${skillId}`
+    `随包技能供应方在 ${BundledSkillsDirectoryName}/ 与官方 Mod bindings 中都枚举不到 ${skillId}`
     + `（默认路径上模型 tooling:read 会拿 404）`
   )
 }
@@ -198,7 +202,7 @@ for (const [name, tool] of tools)
   collectEmbeddedSkillPointers(tool.description, `工具 ${name} 描述`, embeddedPointers)
 // 第三个内嵌源：**技能正文自己**。技能之间互相指路（「写 update 之前先读 skill:x」）与工具描述
 // 指路是同一件事——都是模型会照着去 tooling:read 的文本。漏掉这一源的代价刚被实测过：
-// `skill:game-behavior-scripts` 只被另一份技能的正文引用，把文件挪走时门纹丝不动地报绿。
+// 技能间引用只被另一份技能正文消费时，把目标文件挪走也必须让门禁报错。
 for (const record of bundledScan.records)
   collectEmbeddedSkillPointers(record.markdown, `技能 ${record.id} 正文`, embeddedPointers)
 

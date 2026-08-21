@@ -23,7 +23,7 @@ Desktop 是 VelarOS Kernel 的第一款验证产品和 reference product，也�
 
 文件：
 
-- `apps/desktop/src/main/workspace/domain/Roots.ts`
+- `src/main/workspace/domain/Roots.ts`
 
 职责：
 
@@ -41,13 +41,13 @@ Desktop 是 VelarOS Kernel 的第一款验证产品和 reference product，也�
 
 文件：
 
-- `apps/desktop/src/main/system/domain/Service.ts`
-- `apps/desktop/src/main/system/storage/integrations/Registry.ts`
-- `apps/desktop/src/main/system/storage/integrations/BuiltIn.ts`
-- `apps/desktop/src/main/system/storage/commands/Runner.ts`
-- `apps/desktop/src/main/system/storage/commands/ProcessRunner.ts`
-- `apps/desktop/src/main/system/storage/commands/BackgroundTasks.ts`
-- `apps/desktop/src/main/system/storage/process/ProcessIdentity.ts`
+- `src/main/system/domain/Service.ts`
+- `src/main/system/storage/integrations/Registry.ts`
+- `src/main/system/storage/integrations/BuiltIn.ts`
+- `src/main/system/storage/commands/Runner.ts`
+- `src/main/system/storage/commands/ProcessRunner.ts`
+- `src/main/system/storage/commands/BackgroundTasks.ts`
+- `src/main/system/storage/process/ProcessIdentity.ts`
 
 职责：
 
@@ -117,8 +117,8 @@ Desktop 是 VelarOS Kernel 的第一款验证产品和 reference product，也�
 
 文件：
 
-- `apps/desktop/src/main/workspace/domain`
-- `apps/desktop/src/main/workspace/storage`
+- `src/main/workspace/domain`
+- `src/main/workspace/storage`
 - `../VelarOS-Platform/packages/project`
 - `../VelarOS-Platform/packages/development`
 
@@ -157,7 +157,7 @@ Desktop 是 VelarOS Kernel 的第一款验证产品和 reference product，也�
 
 ## 当前组合边界
 
-Project、Development、System、Browser 与 Game 通过各自 Mod manifest 贡献工具；Agent Mod Loader
+Project、Development、System、Browser 与外置能力通过各自 Mod manifest 贡献工具；Agent Mod Loader
 为每个回合生成原子 surface snapshot，Desktop 不维护平行的能力清单。空间作用域、工具类别、
 权限决策、审批回执与审计仍由各自 owner 提供窄合同，再汇入共同执行管线。
 

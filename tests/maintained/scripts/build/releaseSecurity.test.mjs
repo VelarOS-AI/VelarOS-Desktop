@@ -94,7 +94,10 @@ test('keeps browser-process-specific V8 snapshot loading disabled', async () => 
 })
 
 test('keeps the signed macOS WebAuthn keychain access group in release entitlements', async () => {
-  const entitlements = await readFile(join(repoRoot, 'build/entitlements.mac.plist'), 'utf8')
+  const entitlements = await readFile(
+    join(repoRoot, 'resources/packaging/entitlements.mac.plist'),
+    'utf8'
+  )
   assert.match(
     entitlements,
     /<string>BQLV66VD9C\.com\.velaros\.desktop\.webauthn<\/string>/u
@@ -105,7 +108,7 @@ test('requires a Developer ID provisioning profile for the WebAuthn keychain gro
   const builderConfig = await readFile(join(repoRoot, 'electron-builder.yml'), 'utf8')
   assert.match(
     builderConfig,
-    /^\s*provisioningProfile:\s*build\/VelarOS_Developer_ID\.provisionprofile\s*$/mu
+    /^\s*provisioningProfile:\s*resources\/packaging\/VelarOS_Developer_ID\.provisionprofile\s*$/mu
   )
   assert.doesNotThrow(() =>
     assertMacWebAuthnProvisioningProfile(`

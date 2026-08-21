@@ -2,19 +2,19 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import type { StoredChatSession } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/runtime/models/chatTypes'
-import { createSession } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionFactories'
+import type { StoredChatSession } from '../../../../../../src/renderer/src/hooks/chat/runtime/models/chatTypes'
+import { createSession } from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
   restoreSessionFromDisk,
   serializeSessionForDisk,
-} from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
-import { buildImmediateChatSessionPersistenceFingerprint } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionPersistencePolicy.pure'
+} from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
+import { buildImmediateChatSessionPersistenceFingerprint } from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistencePolicy.pure'
 import {
   buildNextStepSuggestionCacheKey,
   createNextStepSuggestionCache,
   normalizeStoredNextStepSuggestionCache,
   resolveNextStepSuggestionCache,
-} from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionSuggestionCache.pure'
+} from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionSuggestionCache.pure'
 
 const Suggestions = [
   {

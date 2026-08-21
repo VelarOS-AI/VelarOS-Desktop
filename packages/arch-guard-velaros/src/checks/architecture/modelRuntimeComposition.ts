@@ -32,7 +32,7 @@ const modelRuntimeComposition = defineCheck({
   defaultSeverity: 'error',
   run({ context, report }) {
     const section = report.section('Desktop model runtime composition')
-    const mainDir = resolve(context.rootDir, 'apps/desktop/src/main')
+    const mainDir = resolve(context.rootDir, 'src/main')
     if (!existsSync(mainDir)) return
 
     const compositionCallers: string[] = []
@@ -59,7 +59,7 @@ const modelRuntimeComposition = defineCheck({
       for (let index = 0; index < callCount; index += 1) compositionCallers.push(relativePath)
     }
 
-    const expectedCaller = 'apps/desktop/src/main/bootstrap/Bootstrap.ts'
+    const expectedCaller = 'src/main/bootstrap/Bootstrap.ts'
     if (compositionCallers.length !== 1 || compositionCallers[0] !== expectedCaller) {
       section.add(
         `createModelRuntimeComposition 必须且只能在 ${expectedCaller} 调用一次；当前调用：${

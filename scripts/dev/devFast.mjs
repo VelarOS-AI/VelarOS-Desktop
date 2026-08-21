@@ -52,7 +52,7 @@ const MainBundledPlatformPackages = require('../build/mainBundledPlatformPackage
 // 不再积累单项别名。
 const DesktopSourceAliases = {
   '@velaros/ipc': './packages/ipc/src',
-  '@shared': './apps/desktop/src/shared',
+  '@shared': './src/shared',
 }
 
 const FastDevFallbackArgs = ['node_modules/.bin/electron-vite', 'dev']
@@ -330,9 +330,9 @@ function createAliasMap(root) {
 
 function createElectronChangeRoots(root) {
   const changeRoots = new Set([
-    resolve(root, 'apps/desktop/src/main'),
-    resolve(root, 'apps/desktop/src/preload'),
-    resolve(root, 'apps/desktop/src/shared'),
+    resolve(root, 'src/main'),
+    resolve(root, 'src/preload'),
+    resolve(root, 'src/shared'),
     ...Object.values(DesktopSourceAliases).map((path) => resolve(root, path)),
   ])
 
@@ -347,9 +347,9 @@ function createElectronChangeRoots(root) {
 
 function createElectronWatchRoots(root) {
   const watchRoots = new Set([
-    resolve(root, 'apps/desktop/src/main'),
-    resolve(root, 'apps/desktop/src/preload'),
-    resolve(root, 'apps/desktop/src/shared'),
+    resolve(root, 'src/main'),
+    resolve(root, 'src/preload'),
+    resolve(root, 'src/shared'),
     ...Object.values(DesktopSourceAliases).map((path) => resolve(root, path)),
   ])
 
@@ -469,13 +469,13 @@ async function buildElectronEntrypoints(options) {
   await Promise.all([
     esbuild({
       ...common,
-      entryPoints: ['apps/desktop/src/main/index.ts'],
+      entryPoints: ['src/main/index.ts'],
       outfile: join(outDir, 'main/index.js'),
       plugins: [createAssetPlugin(outDir)],
     }),
     esbuild({
       ...common,
-      entryPoints: ['apps/desktop/src/preload/index.ts'],
+      entryPoints: ['src/preload/index.ts'],
       outfile: join(outDir, 'preload/index.js'),
     }),
   ])

@@ -34,7 +34,7 @@
 
 - [x] Add `find-skills`, `skill-vetter`, and `scheduled-task-creator`.
 - [x] Write scheduled-task creator content for VelarOS `propose_scheduled_task`.
-- [x] Assert scheduled-task creator does not use AirJelly-only widget flow.
+- [x] Assert scheduled-task creator does not use a provider-specific widget flow.
 
 ### Task 3: Runtime And UI Wiring
 
@@ -80,7 +80,7 @@
 
 - [x] Add VelarOS-native system runbook skills for tool routing, workspace changes, bug debugging, existing scheduled task management, browser workspace operation, Office artifacts, and Computer Use.
 - [x] Keep each skill concise, Chinese, and specific to VelarOS system tools rather than third-party agent platforms.
-- [x] Assert the expanded catalog contains stable ids and no AirJelly-only flow strings.
+- [x] Assert the expanded catalog contains stable ids and no provider-specific flow strings.
 
 ### Task 6: Prompt Feature Skill Injection
 
@@ -145,7 +145,7 @@
 - [x] `bun test src/test/main/agent/skills/AgentSkillRepository.test.ts src/test/main/agent/skills/BundledSkillProvider.test.ts`
 - [x] `bun test src/test/main/agent/skills/BundledSkillCatalog.test.ts src/test/main/agent/skills/BundledSkillProvider.test.ts src/test/main/agent/skills/AgentSkillRepository.test.ts src/test/main/agent/skills/SkillFileStore.test.ts src/test/main/agent/skills/SkillMarketClient.test.ts src/test/renderer/components/SkillSettingsPanelLayout.test.ts src/test/renderer/hooks/composerSlashSkillMenu.pure.test.ts`
 - [x] `bun run scripts:run typecheck:node`
-- [x] `rg "AirJelly|scheduled_task_create_form|create_scheduled_task|show_widget" src/main/agent/skills/bundled src/main/agent/skills/BundledSkillCatalog.ts` (no matches)
+- [x] Search bundled skills for provider-specific flow strings and scheduled-task widget shortcuts (no matches).
 - [x] `bun run scripts:run typecheck:web` (ran; blocked by unrelated `TasksPagePresentation.tsx` missing `getScheduledTaskModelSummary`)
 - [x] `git diff --check` (ran; blocked by unrelated blank line at EOF in `src/test/main/agent/CodingContextPolicy.test.ts`)
 - [x] `bun run scripts:run check:architecture:changed` (ran; blocked by existing dirty-tree architecture violations outside the new skill scope)

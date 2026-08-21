@@ -3,10 +3,10 @@
 用户点用户消息气泡上的时钟图标 →「回到这轮之前」。这份文档是回溯的**判据与边界单源**：谁能回、
 回什么、回不了的部分怎么向用户和模型交代。改回溯链路前先读这里。
 
-落点：判据 [`chatHistoryRewind.utils.ts`](../apps/desktop/src/renderer/src/utils/chat/chatHistoryRewind.utils.ts)、
-说明文本 [`chatRewindNotice.utils.ts`](../apps/desktop/src/renderer/src/utils/chat/chatRewindNotice.utils.ts)、
-编排 [`useChatExecutionStopRewind.ts`](../apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChatExecutionActions/useChatExecutionStopRewind.ts)、
-状态裁剪 [`chatSessionMessageState.ts`](../apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionMessageState.ts)、
+落点：判据 [`chatHistoryRewind.utils.ts`](../src/renderer/src/utils/chat/chatHistoryRewind.utils.ts)、
+说明文本 [`chatRewindNotice.utils.ts`](../src/renderer/src/utils/chat/chatRewindNotice.utils.ts)、
+编排 [`useChatExecutionStopRewind.ts`](../src/renderer/src/hooks/chat/runtime/hooks/useChatExecutionActions/useChatExecutionStopRewind.ts)、
+状态裁剪 [`chatSessionMessageState.ts`](../src/renderer/src/hooks/chat/state/session/chatSessionMessageState.ts)、
 弹窗 `VelarOS-Platform/packages/ui/src/conversation/blocks/MessageBubbleActions.tsx`。
 
 ## 1. 一句话模型

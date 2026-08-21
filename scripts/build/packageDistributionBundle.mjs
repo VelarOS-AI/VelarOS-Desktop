@@ -91,8 +91,6 @@ VelarOS 的 resolver 会扫描该目录，重启后能力即点亮；缺失时�
 1. 打开 \`/Applications/${APP_NAME}\`，能正常启动 = 本体 OK。
 2. 应用内插件面板中 ${SIDELOAD_PLUGINS.join(' / ')} 显示为已安装（非 \`missing\`）。
 
-AirJelly Injector 不包含在点对点侧载包或 VelarOS 插件市场中；它只允许 AirJelly 在本机自行安装，并保持密文落盘。VelarOS Cloud 只负责为已验证官方账号解锁已经存在的本地产物。
-
 如资源插件加载失败，确认第 2 步的 \`xattr -cr\` 已对 plugins 执行；应用本体若被 Gatekeeper 拒绝，应停止分发并重新检查签名与公证状态。
 `
 }

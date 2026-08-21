@@ -11,8 +11,8 @@ const BrowserAgentRuntimeSpecifiers = new Set([
   '@velaros-ai/agent/chat-stream',
 ])
 const RendererFacingSourceDirectories = Object.freeze([
-  'apps/desktop/src/renderer',
-  'apps/desktop/src/shared',
+  'src/renderer',
+  'src/shared',
   'packages/ipc/src',
 ])
 const SourceExtensions = new Set(['.js', '.jsx', '.mjs', '.mts', '.ts', '.tsx'])

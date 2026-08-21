@@ -1,0 +1,37 @@
+import type { ToolProvider, ToolRegistration } from './Provider'
+import { AllToolCollections } from './ToolCollections'
+
+/**
+ * 内置工具 provider。
+ *
+ * ToolBootstrap 只认识 provider；这个类负责把 ToolCollections 中的内置工具
+ * 展平成注册记录，让未来插件 provider 可以复用同一套注册流程。
+ */
+class BuiltinProvider implements ToolProvider {
+  /** provider 唯一 id；Registry 用它展示来源和按 provider 卸载。 */
+  readonly id = 'builtin'
+  /** provider 类型，供 UI 区分内置、插件或其他来源。 */
+  readonly kind: ToolProvider['kind'] = 'builtin'
+  /** 展示给设置页/诊断页的名称。 */
+  readonly label = 'Built-in tools'
+
+  /** 生成所有内置工具注册记录；集合声明就是类别权威。 */
+  public listTools(): ToolRegistration[] {
+    const registrations: ToolRegistration[] = []
+
+    // 按类别遍历工具集合，逐个转成 Registry 能理解的 { name, tool, categoryId }。
+    for (const { categoryId, tools } of AllToolCollections) {
+      for (const [name, tool] of Object.entries(tools)) {
+        registrations.push({
+          name,
+          tool,
+          categoryId,
+        })
+      }
+    }
+
+    return registrations
+  }
+}
+
+export { BuiltinProvider }

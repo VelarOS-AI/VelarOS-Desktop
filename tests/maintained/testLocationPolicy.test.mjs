@@ -6,7 +6,7 @@ import { resolve } from 'node:path'
 import { test } from 'node:test'
 
 const TEST_FILE_PATTERN = /(?:^|\/)(?:test\/|[^/]+\.(?:test|spec)\.[^/]+$)/u
-const TEST_FIXTURE_ROOTS = ['dev/agent-lab/tasks/']
+const TEST_FIXTURE_ROOTS = ['src/devtools/agent-lab/tasks/']
 const repoRoot = new URL('../..', import.meta.url)
 
 test('tracked tests live only under tests/maintained', () => {

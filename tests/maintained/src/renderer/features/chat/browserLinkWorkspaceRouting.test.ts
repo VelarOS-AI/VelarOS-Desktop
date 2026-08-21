@@ -7,12 +7,12 @@ import {
   createFreshFolder,
   getActiveSession,
   selectOrCreateFolderMemberSession,
-} from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionState'
+} from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionState'
 import {
   resolveBrowserLinkWorkspaceAction,
   shouldOpenBrowserSideChatInitially,
-} from '../../../../../../apps/desktop/src/renderer/src/features/chat/models/browserLinkWorkspaceRouting'
-import { shouldPresentBrowserWorkspaceStage } from '../../../../../../apps/desktop/src/renderer/src/features/chat/models/browserWorkspacePresentation'
+} from '../../../../../../src/mods/browser/renderer/features/chat/browserLinkWorkspaceRouting'
+import { shouldPresentBrowserWorkspaceStage } from '../../../../../../src/mods/browser/renderer/features/chat/browserWorkspacePresentation'
 
 void describe('browser link workspace routing', () => {
   void test('restores the browser stage from the persisted member space alone', () => {

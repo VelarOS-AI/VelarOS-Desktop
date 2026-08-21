@@ -4,7 +4,7 @@ import { describe, test } from 'node:test'
 import {
   isCloudAccountAuthenticated,
   resolveCloudAuthenticationGateMode,
-} from '../../../../../../apps/desktop/src/renderer/src/runtime/account/cloudAuthenticationGate.pure'
+} from '../../../../../../src/renderer/src/runtime/account/cloudAuthenticationGate.pure'
 
 void describe('resolveCloudAuthenticationGateMode', () => {
   void test('only an authenticated account snapshot can enter the application', () => {

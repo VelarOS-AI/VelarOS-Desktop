@@ -31,16 +31,16 @@ import { scopeTypeForScopeId, SYSTEM_MEMORY_SCOPE } from '@velaros-ai/memory'
 import { createModelKernelModule, ModelCapability } from '@velaros-ai/model'
 import { Kernel } from '@velaros-ai/kernel/runtime'
 
-import { ChatTurnContextFanIn } from '../../apps/desktop/src/main/chat/turncontext/FanIn.ts'
-import { resolveDesktopMemoryScope } from '../../apps/desktop/src/main/memory/DesktopMemoryScope.ts'
-import { createDesktopMemoryFilesScopeRoots } from '../../apps/desktop/src/main/memory/FilesScopeRoots.ts'
+import { ChatTurnContextFanIn } from '../../src/main/chat/turncontext/FanIn.ts'
+import { resolveDesktopMemoryScope } from '../../src/mods/memory/main/DesktopMemoryScope.ts'
+import { createDesktopMemoryFilesScopeRoots } from '../../src/mods/memory/main/FilesScopeRoots.ts'
 import {
   createDesktopMemoryStoreRegistry,
   createResolvedMemoryStorePort,
-} from '../../apps/desktop/src/main/memory/StoreRegistry.ts'
-import { spaceRegistry } from '../../apps/desktop/src/shared/capabilities/DesktopCapabilityScopeDescriptors.ts'
-import { WorkspaceSpaceKind as Scope } from '../../apps/desktop/src/shared/capabilities/DesktopCapabilityScopes.ts'
-import { resolveTurnContextSourceScopes } from '../../apps/desktop/src/shared/capabilities/DesktopTurnContextPolicy.ts'
+} from '../../src/mods/memory/main/StoreRegistry.ts'
+import { spaceRegistry } from '../../src/shared/capabilities/DesktopCapabilityScopeDescriptors.ts'
+import { WorkspaceSpaceKind as Scope } from '../../src/shared/capabilities/DesktopCapabilityScopes.ts'
+import { resolveTurnContextSourceScopes } from '../../src/shared/capabilities/DesktopTurnContextPolicy.ts'
 
 let assertions = 0
 function step(name, fn) {
@@ -52,7 +52,7 @@ function step(name, fn) {
 console.log('kernelAssembly: Desktop 进程内 Kernel 组装探针')
 
 const desktopMainRoot = fileURLToPath(
-  new URL('../../apps/desktop/src/main/', import.meta.url)
+  new URL('../../src/main/', import.meta.url)
 )
 const legacyRuntimePath = join(desktopMainRoot, 'kernel', 'Runtime.ts')
 

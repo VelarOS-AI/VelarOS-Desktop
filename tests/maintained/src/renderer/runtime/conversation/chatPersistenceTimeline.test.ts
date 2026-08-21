@@ -4,12 +4,12 @@ import { describe, test } from 'node:test'
 import { isArray } from '@velaros-ai/core'
 import { isChatPersistedMessageEnvelope } from '@velaros/ipc'
 
-import { projectPersistedMessageForKernelRetrieval } from '../../../../../../apps/desktop/src/main/storage/chat/RetrievalStateStoreAdapter'
+import { projectPersistedMessageForKernelRetrieval } from '../../../../../../src/main/storage/chat/RetrievalStateStoreAdapter'
 import {
   createDesktopChatTimelineSnapshot,
   restoreDesktopConversationMessages,
-} from '../../../../../../apps/desktop/src/shared/conversation/DesktopChatPersistenceAdapter'
-import type { ProductConversationMessage } from '../../../../../../apps/desktop/src/shared/conversation/ProductConversation'
+} from '../../../../../../src/shared/conversation/DesktopChatPersistenceAdapter'
+import type { ProductConversationMessage } from '../../../../../../src/shared/conversation/ProductConversation'
 
 const productMessage: ProductConversationMessage = {
   id: 'message-1',

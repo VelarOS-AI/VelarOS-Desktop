@@ -29,21 +29,21 @@ import {
   MaxModShellAssetBytes,
   resolveModPackAssetPath,
   resolveModShellContributionAssets,
-} from '../../apps/desktop/src/main/kernel/ModShellAssets.ts'
-import { parseModShellContributions } from '../../apps/desktop/src/main/kernel/ModShellContributions.ts'
+} from '../../src/main/kernel/ModShellAssets.ts'
+import { parseModShellContributions } from '../../src/main/kernel/ModShellContributions.ts'
 import {
   buildShellNativeModuleCacheKey,
   resolveShellNativeModuleExport,
-} from '../../apps/desktop/src/renderer/src/features/shell/contributions/modNativeModuleLoader.ts'
+} from '../../src/renderer/src/features/shell/contributions/modNativeModuleLoader.ts'
 import {
   materializeModToolCardContributions,
   toShellCommand,
-} from '../../apps/desktop/src/renderer/src/features/shell/contributions/modShellContributionModel.ts'
+} from '../../src/renderer/src/features/shell/contributions/modShellContributionModel.ts'
 import {
   resolveModT1CardTone,
   resolveModT1Text,
-} from '../../apps/desktop/src/renderer/src/features/shell/contributions/modT1CardBinding.ts'
-import { executeShellCommand } from '../../apps/desktop/src/renderer/src/features/shell/contributions/shellContributionIntents.ts'
+} from '../../src/renderer/src/features/shell/contributions/modT1CardBinding.ts'
+import { executeShellCommand } from '../../src/renderer/src/features/shell/contributions/shellContributionIntents.ts'
 
 let assertions = 0
 function step(name, fn) {
@@ -602,7 +602,7 @@ console.log(
 
   step('⑥ 未注册 / 模板缺席回落 ToolCallBlock 原语义（空注册表 = 视同没注册过）', () => {
     const channelSource = readSource(
-      'apps/desktop/src/renderer/src/features/shell/contributions/modToolCardChannel.tsx'
+      'src/renderer/src/features/shell/contributions/modToolCardChannel.tsx'
     )
     assert.ok(
       channelSource.includes('new ToolRendererRegistry()'),
@@ -630,7 +630,7 @@ console.log(
 // ─── ⑦：词表 ↔ 渲染器 ↔ CardKit 的映射表等价 ────────────────────────────────
 {
   const rendererSource = readSource(
-    'apps/desktop/src/renderer/src/features/shell/contributions/T1CardRenderer.tsx'
+    'src/renderer/src/features/shell/contributions/T1CardRenderer.tsx'
   )
 
   step('⑦ 每个词条都有渲染分支，且未知词条有降级分支（不多不少）', () => {
@@ -697,7 +697,7 @@ console.log(
       'T1 渲染器必须是纯映射：不得自带揭示层 / 本地状态（屏显节奏唯一权威是 ChatStreamPacer）'
     )
     const sandboxSource = readSource(
-      'apps/desktop/src/renderer/src/features/shell/contributions/ModSandboxFrame.tsx'
+      'src/renderer/src/features/shell/contributions/ModSandboxFrame.tsx'
     )
     assert.ok(
       !/^import \{[^}]*HtmlPreviewFrame/mu.test(sandboxSource),
@@ -864,7 +864,7 @@ console.log(
 
   step('⑧ 装载机制红线：不 eval 字符串、Blob 动态 import、URL 用完即撤', () => {
     const loaderSource = readSource(
-      'apps/desktop/src/renderer/src/features/shell/contributions/modNativeModuleLoader.ts'
+      'src/renderer/src/features/shell/contributions/modNativeModuleLoader.ts'
     )
     const loaderCode = loaderSource.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/\/\/.*$/gmu, '')
     assert.ok(
@@ -878,7 +878,7 @@ console.log(
     assert.ok(/URL\.revokeObjectURL\(/u.test(loaderCode), 'Blob URL 用完必须撤销，不给壳留泄漏')
 
     const contentSource = readSource(
-      'apps/desktop/src/renderer/src/features/shell/contributions/ModNativeContent.tsx'
+      'src/renderer/src/features/shell/contributions/ModNativeContent.tsx'
     )
     assert.ok(/lazy\(async \(\) =>/u.test(contentSource), 'T3 必须 lazy（重件必 lazy，10.1 铁律②）')
     assert.ok(

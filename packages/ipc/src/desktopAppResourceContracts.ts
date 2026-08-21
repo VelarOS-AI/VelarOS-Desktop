@@ -4,8 +4,7 @@
  * 可从 VelarOS 插件源下载的外置开源项目闭集。
  *
  * 插件是成熟外置项目，VelarOS 只提供接入与下载安装能力；灵活的社区/官方自定义扩展属于
- * Mod。AirJelly Injector 是 AirJelly 在本机自行安装的私有插件，不进入远端目录；网页 Agent
- * 桥属于随包 Mod，也不进入这里。
+ * Mod。网页 Agent 桥属于随包 Mod，也不进入这里。
  */
 export type AppResourcePluginId =
   | 'codegraph'

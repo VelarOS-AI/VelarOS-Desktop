@@ -3,7 +3,7 @@ import { describe, test } from 'node:test'
 
 import { IpcChannel } from '@velaros/ipc'
 
-import { validateIpcRequestArgs } from '../../../../../apps/desktop/src/main/ipc/RequestValidation'
+import { validateIpcRequestArgs } from '../../../../../src/main/ipc/RequestValidation'
 
 const SessionId = 'active-directive-session'
 

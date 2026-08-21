@@ -69,10 +69,10 @@ worker/background-job 事件治理。
 
 ```text
 agent:run_workflow tool
-  -> AgentWorkflowCoordinator             apps/desktop/src/main/agent
+  -> AgentWorkflowCoordinator             src/main/agent
       -> AgentWorkflowRuntime              packages/agent/src/workflow
           -> dispatch port
-              -> SubAgentDispatcher        apps/desktop/src/main/agent
+              -> SubAgentDispatcher        src/main/agent
                   -> AgentRunner.query
                       -> QueryLoop
                           -> schema validate / repair
@@ -352,7 +352,7 @@ Workflow 真机回归继续放在同一条 Project 连续旅程，不增加 `tes
   `fail=0 warn=0 info=0`。没有重跑 J6b、Project 全旅程或 friction 全电池。
 - 稳定性锁改动后的 `check:scripts`、`check:migrations`、`check:schemas`、全仓 lint、Node/Web
   typecheck 均通过。总 `bun run check` 在 architecture 被并行开发新建且不属于本任务的
-  `apps/desktop/src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts` 唯一 error
+  `src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts` 唯一 error
   （renderer 禁止 `globalThis.*`）挡住；该未跟踪文件未被本任务修改或带走。9.4 记录的完整
   check 全绿发生在该并行 WIP 出现之前。
 

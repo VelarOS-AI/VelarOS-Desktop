@@ -8,19 +8,19 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { WorkspaceSpaceKind } from '../../../../../apps/desktop/src/shared/capabilities/DesktopCapabilityScopes'
+import { WorkspaceSpaceKind } from '../../../../../src/shared/capabilities/DesktopCapabilityScopes'
 import {
   DesktopPluginPromptFeatures,
   filterDesktopPromptFeaturesForScope,
   normalizeDesktopPromptFeatures,
   shouldDescribeDesktopPromptFeatureAsSelected,
-} from '../../../../../apps/desktop/src/shared/capabilities/DesktopPromptFeatures'
-import type { ProductConversationMessage } from '../../../../../apps/desktop/src/shared/conversation/ProductConversation'
+} from '../../../../../src/shared/capabilities/DesktopPromptFeatures'
+import type { ProductConversationMessage } from '../../../../../src/shared/conversation/ProductConversation'
 import {
   projectProductConversationMessageForUi,
   projectPromptFeaturesForConversationUi,
   restoreConversationMessageForProduct,
-} from '../../../../../apps/desktop/src/renderer/src/runtime/conversation/projectProductConversationForUi'
+} from '../../../../../src/renderer/src/runtime/conversation/projectProductConversationForUi'
 
 void describe('retired proposal prompt feature is stripped from stored state', () => {
   void test('normalizer drops the retired id and keeps live features', () => {

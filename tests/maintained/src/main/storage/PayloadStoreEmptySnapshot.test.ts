@@ -21,8 +21,8 @@ import type { ChatSessionPayloadSnapshot } from '@velaros-ai/agent/protocol'
 import {
   ChatPayloadStore,
   PayloadRootDirectoryName,
-} from '../../../../../apps/desktop/src/main/storage/chat/PayloadStore'
-import { storagePathService } from '../../../../../apps/desktop/src/main/storage/core/PathService'
+} from '../../../../../src/main/storage/chat/PayloadStore'
+import { storagePathService } from '../../../../../src/main/storage/core/PathService'
 
 const SessionId = 'session-payload-empty'
 const UserBlobKey = `ctx-user-payload:${SessionId}:hash-1`

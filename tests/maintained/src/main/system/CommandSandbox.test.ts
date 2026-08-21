@@ -3,7 +3,7 @@ import { test } from 'node:test'
 
 import { AppError } from '@velaros-ai/core/error'
 
-import { buildCommandSandboxSpawnSpec } from '../../../../../apps/desktop/src/main/system/storage/commands/CommandSandbox'
+import { buildCommandSandboxSpawnSpec } from '@main/host/commands/CommandSandbox'
 
 const ShellSpec = { file: '/bin/sh', args: ['-lc', 'pwd'] }
 

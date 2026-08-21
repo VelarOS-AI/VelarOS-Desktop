@@ -12,7 +12,7 @@ import { describe, test } from 'node:test'
 
 import { resolveExecutionModes } from '@velaros-ai/agent/chat'
 
-import { resolveHookExecutionModes } from '../../../../../apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChat/hookExecutionModeAxis.pure'
+import { resolveHookExecutionModes } from '../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChat/hookExecutionModeAxis.pure'
 
 /** 会话粘性基线：计划模式开着（plan 是会话粘滞模式），目标模式关着。 */
 const stickyPlanSession = { goalMode: false, planMode: true }

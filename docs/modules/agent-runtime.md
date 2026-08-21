@@ -5,10 +5,10 @@
 > 包位置提醒：`@velaros-ai/agent` 住 **VelarOS-Platform 单仓**（`../VelarOS-Platform/packages/agent`）；
 > 下文 `packages/agent/**` 路径指该仓内结构，本仓 `packages/` 下不含其源码。
 
-- Main 宿主装配：`apps/desktop/src/main/agent/**`
+- Main 宿主装配：`src/main/agent/**`
 - Platform 包：`packages/agent/src/**`
-- 上游：`apps/desktop/src/main/execution/**`、`apps/desktop/src/main/chat/**`
-- 下游：`packages/model`、`apps/desktop/src/main/tools`、各 domain/runtime facade
+- 上游：`src/main/execution/**`、`src/main/chat/**`
+- 下游：`packages/model`、`src/main/tools`、各 domain/runtime facade
 
 ## 职责
 
@@ -27,12 +27,12 @@
 
 ## 入口文件
 
-- `apps/desktop/src/main/agent/AgentRunner.ts`：main 侧 agent 执行入口和宿主上下文装配。
-- `apps/desktop/src/main/agent/context/ToolContext.ts`：构建工具可见的 main facade。
+- `src/main/agent/AgentRunner.ts`：main 侧 agent 执行入口和宿主上下文装配。
+- `src/main/agent/context/ToolContext.ts`：构建工具可见的 main facade。
 - `packages/agent/src/agent/run-context/RunContext.ts`：准备 system prompt、turn context 和 coding signals。
-- `apps/desktop/src/main/agent/ModelRuntime.ts`：组合 `@velaros-ai/model` 与 `@velaros-ai/agent` event helper 的 main bridge。
-- `apps/desktop/src/main/agent/CodingSessionTracker.ts`：给包内 tracker 注入 main 工具分类和 workspace path 规则。
-- `packages/agent/src/agent/RoleRegistry.ts`：内置角色、工具白名单和 role prompt（角色引擎已入包）；main 侧 role 桥接在 `apps/desktop/src/main/agent/AgentRoleEngine.ts`。
+- `src/main/agent/ModelRuntime.ts`：组合 `@velaros-ai/model` 与 `@velaros-ai/agent` event helper 的 main bridge。
+- `src/main/agent/CodingSessionTracker.ts`：给包内 tracker 注入 main 工具分类和 workspace path 规则。
+- `packages/agent/src/agent/RoleRegistry.ts`：内置角色、工具白名单和 role prompt（角色引擎已入包）；main 侧 role 桥接在 `src/main/agent/AgentRoleEngine.ts`。
 - `packages/agent/src/agent/SoloLoop.ts`：solo stream loop。
 - `packages/agent/src/agent/SoloRunPlanPreparer.ts`：把 `AgentRunPlan` 应用到 solo turn，集中处理工具暴露、bootstrap state 和 before-model reminders。
 - `packages/agent/src/agent/control-plane/**`：`AgentRunPlan`、intent/context/capability/recovery/prompt/verification planner 和 backend-only ledger。
@@ -86,7 +86,7 @@ ExecutionService / SubAgentDispatcher
 - **目标模式生命周期**：目标模式不再只是 prompt 文案或墙钟放宽。模型必须通过 `goal:get` / `goal:create` / `goal:update` 维护当前 session 的活动目标；目标存入 active-context 的 session requirement artifact（`metadata.goal=true`），因此能随 active context 注入与历史压缩保留。`goal:update({status:"complete"})` 或模型确认存在真实阻碍后自主调用 `goal:update({status:"blocked"})` 成功时，Solo 收尾门才允许本次执行进入 completed；受阻不再要求多轮审计。若目标缺失或仍是 active，`SoloFinishingGate` 注入内部 follow-up 并继续下一轮。
 - **最终硬熔断**是整次执行墙钟：普通执行使用 `DefaultExecutionWallClockDeadlineMs`（20 分钟），目标模式使用 `GoalExecutionWallClockDeadlineMs`（60 分钟），超时 abort 整条链路，含所有子 Agent。目标模式会启用上述目标生命周期门，并放宽墙钟，但不关闭隐藏步数熔断、子 Agent 软期限或子 Agent 轮次上限。
 - **人类只控制父线程**：用户点停止 → 父 `abortSignal` 触发 → 沿 `parentCtx.abortSignal` 级联结束所有在跑的子 Agent。子 Agent 不再被 dispatcher 单独定时强杀。
-- 相关上限定义在 `packages/agent/src/agent/ExecutionLimits.ts`（`DefaultAgentExecutionLimits` / `resolveAgentExecutionLimits`，Desktop 侧可由 `apps/desktop/src/main/EnvSchema.ts` 的环境变量覆盖）与 `packages/agent/src/agent/LoopSurface.ts`（`AgentTurnCapWindDownMargin`）。本节文字里的具体分钟数/轮数是旧口径，以这两个文件的当前默认值为准。
+- 相关上限定义在 `packages/agent/src/agent/ExecutionLimits.ts`（`DefaultAgentExecutionLimits` / `resolveAgentExecutionLimits`，Desktop 侧可由 `src/main/EnvSchema.ts` 的环境变量覆盖）与 `packages/agent/src/agent/LoopSurface.ts`（`AgentTurnCapWindDownMargin`）。本节文字里的具体分钟数/轮数是旧口径，以这两个文件的当前默认值为准。
 
 ### 连接重试策略
 
@@ -156,7 +156,7 @@ ExecutionService / SubAgentDispatcher
 - 新增 prompt 段：改 `packages/agent/src/prompts/**`。
 - 新增 runtime prompt facts：改 `packages/agent/src/agent/PromptState.ts`。
 - 新增工具能力：走 `ToolRegistry`、`ToolCollections` 和对应 tool package。
-- 新增工具上下文能力：改 `apps/desktop/src/main/agent/context/*Tools.ts` 或 `ToolContext.ts`。
+- 新增工具上下文能力：改 `src/main/agent/context/*Tools.ts` 或 `ToolContext.ts`。
 - 新增动态提醒：改 `packages/agent/src/reminders/**` 加 producer，loop 入口不需要再改。
 - 调整 reminder 触发矩阵：改 `tickLoopReminders` 内部 phase → trigger 映射，loop 体保持单点调用。
 - 新增或收紧 solo coding 阶段编排：以 Platform `packages/agent/src/agent/**`、`src/tools/**` 和当前执行契约为权威，不再恢复旧阶段化 orchestrator。

@@ -4,15 +4,15 @@
 
 旧 services 目录模型已退场。当前 service/façade 按能力就地放置：
 
-- Chat：`apps/desktop/src/main/chat/Service.ts`、`ExecutionCoordinator.ts`
-- Config：`apps/desktop/src/main/config/Service.ts`
-- Knowledge：`../VelarOS-Platform/packages/memory/src/knowledge/**`（产品域）、`apps/desktop/src/main/knowledge/{Service,Runtime}.ts`（宿主接入）
-- Memory：`../VelarOS-Platform/packages/memory/src/**`（产品域）、`apps/desktop/src/main/memory/Runtime.ts`（宿主接入）
-- Model：`apps/desktop/src/main/model/Service.ts`、`packages/model/src/ModelRequestService.ts`、`packages/model/src/AiSdkModelRequestTransport.ts`（`@velaros-ai/model` 住 VelarOS-Platform 单仓 `../VelarOS-Platform/packages/model`）
-- System：`apps/desktop/src/main/system/service/**`
-- Tools：`apps/desktop/src/main/tools/Service.ts`
-- 聊天页项目面：`apps/desktop/src/main/workspace/project/Service.ts`
-- Solo/sub-agent execution：`packages/agent/src/kernel/execution/{SoloExecutionService,ExecutionService}.ts`（`@velaros-ai/agent` 住 VelarOS-Platform 单仓 `../VelarOS-Platform/packages/agent`）、`apps/desktop/src/main/agent/SubAgentDispatcher.ts`
+- Chat：`src/main/chat/Service.ts`、`ExecutionCoordinator.ts`
+- Config：`src/main/config/Service.ts`
+- Knowledge：`../VelarOS-Platform/packages/memory/src/knowledge/**`（产品域）、`src/main/knowledge/{Service,Runtime}.ts`（宿主接入）
+- Memory：`../VelarOS-Platform/packages/memory/src/**`（产品域）、`src/mods/memory/main/Runtime.ts`（Memory Mod 的 Desktop 接入）
+- Model：`src/main/model/Service.ts`、`packages/model/src/ModelRequestService.ts`、`packages/model/src/AiSdkModelRequestTransport.ts`（`@velaros-ai/model` 住 VelarOS-Platform 单仓 `../VelarOS-Platform/packages/model`）
+- System：`src/mods/system/main/**`
+- Tools：`src/main/tools/Service.ts`
+- 聊天页项目面：`src/mods/project/main/project/Service.ts`
+- Solo/sub-agent execution：`packages/agent/src/kernel/execution/{SoloExecutionService,ExecutionService}.ts`（`@velaros-ai/agent` 住 VelarOS-Platform 单仓 `../VelarOS-Platform/packages/agent`）、`src/main/agent/SubAgentDispatcher.ts`
 
 ## 职责
 

@@ -41,8 +41,8 @@ export const RequiredUiStyleImports = Object.freeze([
 export class NoSiblingSourceDependencyCheck {
   constructor({
     repositoryRoot,
-    sourceDirectories = ['apps', 'packages', 'scripts'],
-    tailwindEntry = 'apps/desktop/src/renderer/src/styles/entry/tailwind.css',
+    sourceDirectories = ['src', 'packages', 'scripts'],
+    tailwindEntry = 'src/renderer/src/styles/entry/tailwind.css',
     uiPackageManifest = 'node_modules/@velaros-ai/ui/package.json',
   }) {
     this.repositoryRoot = repositoryRoot

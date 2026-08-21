@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import type { ChatState } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/runtime/models/chatTypes'
-import { toSidebarFolderGroups } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
-import { serializeFolderRegistry } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionDiskIO'
+import type { ChatState } from '../../../../../../src/renderer/src/hooks/chat/runtime/models/chatTypes'
+import { toSidebarFolderGroups } from '../../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
+import { serializeFolderRegistry } from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionDiskIO'
 import {
   createFolder,
   createSession,
-} from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionFactories'
+} from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
   archiveFolderMemberInChatState,
   archiveFolderInChatState,
@@ -16,7 +16,7 @@ import {
   restoreFoldersFromRegistry,
   unarchiveFolderMemberInChatState,
   unarchiveFolderInChatState,
-} from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
+} from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
 
 function createTwoWorkspaceState(): ChatState {
   const system = createSession({

@@ -8,7 +8,7 @@ import {
   type CloudRoutingManifestPayload,
   type CloudRoutingManifestStore,
   type SignedCloudRoutingManifest,
-} from '../../../../../apps/desktop/src/main/account/CloudEndpointResolver'
+} from '../../../../../src/main/account/CloudEndpointResolver'
 
 void describe('CloudEndpointResolver', () => {
   void test('accepts a signed market manifest and orders an extensible origin list', async () => {

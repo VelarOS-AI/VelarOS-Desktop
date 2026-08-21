@@ -4,10 +4,10 @@ import { readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 // 两条 migration 车道：介质不同（sqlite 表 vs settings.json），编号纪律完全一致。
-// 配置车道见 apps/desktop/src/main/config/migrations/MigrationTypes.ts（游标是 configSchemaVersion）。
+// 配置车道见 src/main/config/migrations/MigrationTypes.ts（游标是 configSchemaVersion）。
 const migrationLanes = [
-  { label: 'storage', directory: 'apps/desktop/src/main/storage/migrations', prefix: 'Migration' },
-  { label: 'config', directory: 'apps/desktop/src/main/config/migrations', prefix: 'ConfigMigration' },
+  { label: 'storage', directory: 'src/main/storage/migrations', prefix: 'Migration' },
+  { label: 'config', directory: 'src/main/config/migrations', prefix: 'ConfigMigration' },
 ]
 
 let total = 0

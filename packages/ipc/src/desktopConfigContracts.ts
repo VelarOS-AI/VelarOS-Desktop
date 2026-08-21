@@ -275,82 +275,6 @@ export interface SystemMemoryConfig {
    */
   derivedIndexBackends: string[]
 }
-export interface SystemProactiveCompanionConfig {
-  enabled: boolean
-  voiceEnabled: boolean
-  observeMemory: boolean
-  quietHoursEnabled: boolean
-  quietHoursStart: number
-  quietHoursEnd: number
-  dailyInterruptionLimit: number
-  globalCooldownMinutes: number
-  topicCooldownMinutes: number
-  upcomingTaskLeadMinutes: number
-}
-export type SystemOpenAIRealtimeAudioVoice =
-  | 'alloy'
-  | 'ash'
-  | 'ballad'
-  | 'coral'
-  | 'echo'
-  | 'sage'
-  | 'shimmer'
-  | 'verse'
-  | 'marin'
-  | 'cedar'
-export type SystemRealtimeAudioReasoningEffort = 'low' | 'medium' | 'high'
-export type SystemRealtimeAudioProviderId = 'velar' | 'openai' | 'google'
-export type SystemDirectRealtimeAudioProviderId = Exclude<SystemRealtimeAudioProviderId, 'velar'>
-export type SystemRealtimeAudioTransport =
-  | 'openai-webrtc'
-  | 'velar-openai-webrtc'
-  | 'gemini-live-websocket'
-export interface SystemRealtimeAudioProviderConfig {
-  baseURL: string
-  model: string
-  voice: string
-  reasoningEffort: SystemRealtimeAudioReasoningEffort
-}
-export type SystemRealtimeAudioProviderConfigs = Record<
-  SystemDirectRealtimeAudioProviderId,
-  SystemRealtimeAudioProviderConfig
->
-export interface SystemRealtimeAudioConfig {
-  enabled: boolean
-  provider: SystemRealtimeAudioProviderId
-  providers: SystemRealtimeAudioProviderConfigs
-}
-export interface RealtimeAudioSettingsSnapshot extends SystemRealtimeAudioConfig {
-  apiKeyConfigured: Record<SystemDirectRealtimeAudioProviderId, boolean>
-}
-export interface RealtimeAudioSettingsUpdateRequest {
-  config: SystemRealtimeAudioConfig
-  apiKey?: string
-  apiKeyProvider?: SystemDirectRealtimeAudioProviderId
-  clearApiKey?: boolean
-}
-export interface RealtimeAudioClientSecretRequest {
-  safetyIdentifier?: string
-}
-export interface RealtimeAudioClientSecret {
-  provider: SystemRealtimeAudioProviderId
-  transport: SystemRealtimeAudioTransport
-  value: string
-  expiresAt: number
-  realtimeEndpoint: string
-  model: string
-  voice: string
-  reasoningEffort: SystemRealtimeAudioReasoningEffort
-  accountId?: string
-  companionContext?: string
-}
-export interface RealtimeAudioWebRtcCallRequest {
-  sdp: string
-  safetyIdentifier?: string
-}
-export interface RealtimeAudioWebRtcCallResponse {
-  sdp: string
-}
 export type DesktopUpdateChannel = 'stable' | 'canary'
 export type DesktopUpdatePolicy = 'optional' | 'required'
 export interface McpServerConfig {
@@ -375,9 +299,7 @@ export interface SystemConfig {
   contextSummarizer: ContextSummarizerConfig
   auxiliaryModels: AuxiliaryModelConfigs
   appResourcePlugins: SystemAppResourcePluginConfig
-  realtimeAudio: SystemRealtimeAudioConfig
   memory: SystemMemoryConfig
-  proactiveCompanion: SystemProactiveCompanionConfig
   advancedRuntime: SystemAdvancedRuntimeConfig
   contextGovernance: SystemContextGovernanceConfig
   mcpServers: McpServerConfig[]

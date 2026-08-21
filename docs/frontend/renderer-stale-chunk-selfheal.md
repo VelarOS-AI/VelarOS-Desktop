@@ -24,7 +24,7 @@
 
 | 层 | 位置 | 作用 |
 | --- | --- | --- |
-| ① 预构建固化 | `electron.vite.config.ts` renderer `optimizeDeps.entries`（全源码扫描，glob 相对 `apps/desktop/src/renderer`） | 依赖集启动时一次定死：不再有中途 re-optimization；依赖集相同时重复预构建**逐字节一致**，并行覆写变无害 |
+| ① 预构建固化 | `electron.vite.config.ts` renderer `optimizeDeps.entries`（全源码扫描，glob 相对 `src/renderer`） | 依赖集启动时一次定死：不再有中途 re-optimization；依赖集相同时重复预构建**逐字节一致**，并行覆写变无害 |
 | ② 缓存隔离 | `scripts/dev/devComponentLibraryBrowser.mjs` 独立 `cacheDir`（`node_modules/.vite-component-library`，绝对路径） | 消灭唯一的必然覆写者 |
 | ③ 启动清毒 | `ProcessEnvironment.clearDevHttpCache()`（仅 dev） | 每次启动清 default session HTTP 缓存，历史毒化条目无法跨启动存活；嵌入式浏览器走独立 partition 不受影响 |
 | ④ 运行期自愈 | `staleModuleRecovery.ts` + `RenderErrorBoundary` + `App_ReloadWindowIgnoringCache` IPC + 入口 `vite:preloadError` 监听 | 撞上即按错误签名识别 → 自动**硬刷新**（`webContents.reloadIgnoringCache()`，绕 immutable 缓存）；60s sessionStorage 环路保护；被保护拦下时降级为手动「重新加载」卡（绕缓存版）；陈旧类错误跳过 `resetKeys` 自动重试杜绝风暴 |

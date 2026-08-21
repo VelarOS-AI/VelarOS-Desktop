@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { resolveScheduledTaskRunOutcome } from '../../../../../apps/desktop/src/main/scheduler/ScheduledTaskRunOutcome'
+import { resolveScheduledTaskRunOutcome } from '@mods/scheduled-tasks/main/runtime/ScheduledTaskRunOutcome'
 
 void describe('scheduled task run outcome', () => {
   void test('accepts only the unattended success acknowledgement', () => {

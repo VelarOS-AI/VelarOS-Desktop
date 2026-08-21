@@ -6,7 +6,7 @@ import {
   desktopModReleaseProfile,
   listPublishedDesktopOptionalModIds,
   parseDesktopModReleaseProfile,
-} from '../../../../apps/desktop/src/shared/mods/DesktopModReleaseProfile'
+} from '../../../../src/shared/mods/DesktopModReleaseProfile'
 
 void describe('Desktop Mod release profile', () => {
   void test('keeps the committed profile explicit for every configurable official Mod', () => {
@@ -21,9 +21,9 @@ void describe('Desktop Mod release profile', () => {
       () =>
         parseDesktopModReleaseProfile({
           schemaVersion: 1,
-          mods: { 'velaros.browser': true, 'velaros.game': false },
+          mods: {},
         }),
-      /缺失：velaros\.pet/u
+      /缺失：velaros\.browser/u
     )
     assert.throws(
       () =>
@@ -31,8 +31,7 @@ void describe('Desktop Mod release profile', () => {
           schemaVersion: 1,
           mods: {
             'velaros.browser': true,
-            'velaros.game': false,
-            'velaros.pet': false,
+            'velaros.scheduled-tasks': false,
             'velaros.unknown': true,
           },
         }),
@@ -43,12 +42,11 @@ void describe('Desktop Mod release profile', () => {
         parseDesktopModReleaseProfile({
           schemaVersion: 1,
           mods: {
-            'velaros.browser': true,
-            'velaros.game': 'false',
-            'velaros.pet': false,
+            'velaros.browser': 'false',
+            'velaros.scheduled-tasks': false,
           },
         }),
-      /velaros\.game 必须是 boolean/u
+      /velaros\.browser 必须是 boolean/u
     )
   })
 })

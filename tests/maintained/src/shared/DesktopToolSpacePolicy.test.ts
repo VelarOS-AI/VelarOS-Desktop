@@ -3,19 +3,18 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { WorkspaceSpaceKind } from '../../../../apps/desktop/src/shared/capabilities/DesktopCapabilityScopes'
+import { WorkspaceSpaceKind } from '../../../../src/shared/capabilities/DesktopCapabilityScopes'
 import {
   BrowserBundleMemberIds,
   canUseToolCategoryInSpace,
   getDefaultToolCategoriesForSpace,
   isToolCategoryHiddenByWorkspaceIsolation,
-} from '../../../../apps/desktop/src/shared/capabilities/DesktopToolSpacePolicy'
+} from '../../../../src/shared/capabilities/DesktopToolSpacePolicy'
 
 const inProject = { activeSpace: WorkspaceSpaceKind.Project, hasProjectWorkspace: true }
 const inProjectWithoutRoot = { activeSpace: WorkspaceSpaceKind.Project, hasProjectWorkspace: false }
 const inSystem = { activeSpace: WorkspaceSpaceKind.System, hasProjectWorkspace: false }
 const inBrowser = { activeSpace: WorkspaceSpaceKind.Browser, hasProjectWorkspace: false }
-const inGame = { activeSpace: WorkspaceSpaceKind.Game, hasProjectWorkspace: true }
 
 void describe('浏览器类别在绑根空间的客居档', () => {
   void test('项目空间可用但不默认（模型按名换入，不进每轮 schema）', () => {
@@ -32,12 +31,6 @@ void describe('浏览器类别在绑根空间的客居档', () => {
         false,
         `${categoryId} 不该进项目空间默认档`
       )
-    }
-  })
-
-  void test('游戏空间同样绑根，因此同样客居', () => {
-    for (const categoryId of BrowserBundleMemberIds) {
-      assert.equal(canUseToolCategoryInSpace(categoryId, inGame).allowed, true)
     }
   })
 
@@ -59,7 +52,7 @@ void describe('浏览器类别在绑根空间的客居档', () => {
   })
 
   void test('「能不能用」与「看不看得见」对同一前提给同一答案', () => {
-    for (const state of [inProject, inProjectWithoutRoot, inSystem, inBrowser, inGame]) {
+    for (const state of [inProject, inProjectWithoutRoot, inSystem, inBrowser]) {
       for (const categoryId of BrowserBundleMemberIds) {
         assert.equal(
           isToolCategoryHiddenByWorkspaceIsolation(categoryId, state),

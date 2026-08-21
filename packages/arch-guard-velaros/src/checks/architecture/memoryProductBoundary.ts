@@ -8,7 +8,7 @@
  *   2. sibling `@velaros-ai/memory` 与 `@velaros-ai/memory/knowledge` 必须 host 无关且互不反向混入；
  *      可以消费 Agent 的纯协议子入口，但不得依赖 Agent 根运行时。
  *   3. sibling `@velaros-ai/memory/adapter-kernel`（唯一合法粘合点）本体 host 无关：禁 import electron /
- *      Desktop 传输 / renderer/main / apps/desktop——Electron 空闲信号实现由宿主经端口注入。
+ *      Desktop 传输 / renderer/main / 根 src 宿主路径——Electron 空闲信号实现由宿主经端口注入。
  *
  * 适配器是唯一被允许 import `@velaros-ai/memory` 的 kernel 侧包（它不在棘轮 1 的扫描集内），
  * 记忆域与 kernel 域因此只经它一处粘合。仿 kernelClusterBoundary 模板。
@@ -22,10 +22,10 @@ import { collectFiles, normalizePathSeparators, stripCodeComments } from '@velar
 
 const SourceExtensions = new Set(['.ts', '.tsx'])
 
-// electron 值/类型导入、Desktop 传输 @velaros/ipc、Desktop renderer/main 别名、apps/desktop 深路径。
+// electron 值/类型导入、Desktop 传输 @velaros/ipc、Desktop renderer/main 别名、根 src 宿主路径。
 // 每分支以闭合引号收尾，避免误伤 electron-store 之类前缀同形包名。
 const ForbiddenHostImportPattern =
-  /(?:from\s+|import\s*\(|require\()\s*['"](?:electron(?:\/[^'"]*)?|@electron\/[^'"]*|@velaros\/ipc(?:\/[^'"]*)?|@(?:components|features|hooks|pages|styles|shared)\/[^'"]*|@\/[^'"]*|@preload|@main\/[^'"]*|(?:\.\.\/)*apps\/desktop\/[^'"]*)['"]/
+  /(?:from\s+|import\s*\(|require\()\s*['"](?:electron(?:\/[^'"]*)?|@electron\/[^'"]*|@velaros\/ipc(?:\/[^'"]*)?|@(?:components|features|hooks|pages|styles|shared)\/[^'"]*|@\/[^'"]*|@preload|@main\/[^'"]*|(?:\.\.\/)*src\/(?:main|renderer|shared)\/[^'"]*)['"]/
 
 // 仅适配器域（`@velaros-ai/memory/adapter-kernel`）。用于 memory 禁反向依赖适配器。
 const ForbiddenAdapterImportPattern =
@@ -91,7 +91,7 @@ const memoryProductBoundary = defineCheck({
   verifies: [
     '@velaros-ai/kernel 与 @velaros-ai/agent 是否 import @velaros-ai/memory。',
     '@velaros-ai/memory 与 @velaros-ai/memory/knowledge 是否保持宿主无关和双域分立。',
-    '@velaros-ai/memory/adapter-kernel 是否 import electron / Desktop 传输 / renderer/main / apps/desktop。',
+    '@velaros-ai/memory/adapter-kernel 是否 import electron / Desktop 传输 / renderer/main / 根 src 宿主路径。',
   ],
   tags: ['velaros', 'memory', 'boundary'],
   defaultSeverity: 'error',
@@ -117,7 +117,7 @@ const memoryProductBoundary = defineCheck({
       {
         pattern: ForbiddenHostImportPattern,
         message:
-          '@velaros-ai/memory 必须 host 无关：禁 import electron/@electron、Desktop 传输（@velaros/ipc）或 renderer/main/apps/desktop 路径（宿主注入数据库/嵌入/存储路径端口）。',
+          '@velaros-ai/memory 必须 host 无关：禁 import electron/@electron、Desktop 传输（@velaros/ipc）或 renderer/main/根 src 宿主路径（宿主注入数据库/嵌入/存储路径端口）。',
       },
       {
         pattern: ForbiddenKernelImportPattern,
@@ -166,7 +166,7 @@ const memoryProductBoundary = defineCheck({
       {
         pattern: ForbiddenHostImportPattern,
         message:
-          '@velaros-ai/memory/adapter-kernel 必须 host 无关：禁 import electron/@electron、Desktop 传输（@velaros/ipc）或 renderer/main/apps/desktop 路径（HostIdleSignalPort 的 Electron 实现留在 apps/desktop 胶水）。',
+          '@velaros-ai/memory/adapter-kernel 必须 host 无关：禁 import electron/@electron、Desktop 传输（@velaros/ipc）或 renderer/main/根 src 宿主路径（HostIdleSignalPort 的 Electron 实现留在 Desktop src 胶水）。',
       },
     ])
   },

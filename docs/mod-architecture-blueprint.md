@@ -30,6 +30,18 @@
 > Development、Computer、System、Office、Browser、Memory 是可注入模块，Desktop/Workbench
 > 只做产品装配。模块 Host 不拥有领域 manifest 或 extension API。
 
+> **【2026-08-21 Desktop 实施基线】**：官方 Mod 源码闭集是 `system`、`project`、`browser`、
+> `development`、`memory`、`web-search`、`office`、`computer-use`、`agent-engines`、
+> `web-agent-bridge`、`scheduled-tasks`。每个目录都强制持有 identity / manifest / main / renderer
+> 三个注册点，空轴也明确注册，不以特殊 import 替代。Memory、Web Search 与 Scheduled
+> Tasks 的 tools / toolCategories / skills 由 manifest 声明并由 bindings 绑定；Office 同时
+> 贡献 tools 与 `codeViewerPreviewRenderers`；Computer Use Mod 负责工具和权限组合，
+> 其平台 runtime 由资源插件单独下载。Kernel/Agent loop/chat/execution/security/storage、
+> 资源插件安装器与 Mod Loader 仍是 Host 地基，不下放给业务 Mod。
+> `identityCatalog.ts` 是 renderer/main 可共读的纯身份闭集；`catalog.ts` 会物化 bundled
+> manifest/bindings 与发行策略，只属于 main/构建侧。renderer 经后者做同构校验会把
+> Node 工具实体拖入 Web 构建，属于进程边界违规。
+
 ---
 
 ## 零、两轮评审结论摘要(为什么定稿长这样)
@@ -144,8 +156,8 @@ Agent 模块、能力模块和产品壳。旧 ModManifest 必须迁移为
 - **M5 前不开放「外部代码 mod」**:v1-v4 外部只能出现在设计里,真正落地的全是 bundled。这把大部分沙箱难题诚实推迟,但**必须在文档写明「外部代码执行是 M5 的立项前提,不是既成能力」**,而非埋在待裁决。
   - **【v4 修订:第一个外部能力包早于「外部代码 mod」到来】** 需区分两类外部性:**外部代码 mod**(任意第三方 JS handler,仍 M5)与**官方外部能力包**(浏览器包这种官方作者、独立仓、独立分发、Ed25519 签名的能力单元)。后者在拆浏览器仓时就落地,它带来的是「版本兼容 + 签名验签 + 回滚」需求(裁决 4 的 engines enforcement 提前 + 下方签名底线提前),**不带来「任意不可信 JS」问题**(作者仍是官方)。故 M5「不开放外部代码 mod」的判断不变,但签名/版本基建在拆浏览器仓时先行落地。
 - **prompt injection 防护(净新建,随 M5)**:**【v3 修正:无既有缝可复用】** 代码取证澄清:所谓「复用既有历史结构修复/来源标注机制」落空——history/validate.ts 的 stripOrphanToolResultParts 是 tool-call↔result 配对修复(防 provider prefill 报错),与信任边界零关系;「来源标注机制」在 agent-runtime 全域不存在;memory-tree Sanitizer.redactSecrets 是出站密钥脱敏,不是入站隔权。故 mod 贡献文本(提示词段/工具描述/skill 正文)的注入隔离(标注来源信任级 + 非 bundled 文本不与系统指令同权)**是净新建能力,随 M5 与外部代码 mod 一同兑现**,不宣称复用。因裁决 8 第二条「M5 前不落地外部代码 mod」,此注入面在 v1 非 load-bearing。
-- **provider 注入**:对外开放的 provider 必须走 secret broker(呼应 kernel-evolution-plan Phase 4),mod 不直接持有长期密钥;airjelly 的 fail-closed 只护官方源码机密,对外部 provider 无效,需独立密钥托管。
-- **签名最小底线**:AppResourcePluginInstaller 现状只有 sha256 自校验(防传输损坏),**不是作者认证**。`marketplace-signed` 需要:发布方私钥签名 / App 内置公钥验签 / 吊销名单。验签的 Ed25519 惯例可参考 `apps/desktop/src/main/account/CloudOfflineRuntime.ts`(verifyLease)与 CloudEndpointResolver.ts(**注:原邀请码门 InviteGate 已不在源码,别再指它**);**【v4 补注】** 邀请码签发脚本 `invite-code.mjs`(私钥签发 + App 内置公钥 WebCrypto 验签)是可挪用的现成 Ed25519 密码学底子。v1 只需把这条底线**写清并预留接口**;**【v4 修订】** 其实现从「随 M5」提前到**拆浏览器仓时**(浏览器包独立分发即需作者认证,见裁决 4)。
+- **provider 注入**:对外开放的 provider 必须走 secret broker(呼应 kernel-evolution-plan Phase 4),mod 不直接持有长期密钥；源码机密保护不能替代外部 provider 的独立密钥托管。
+- **签名最小底线**:AppResourcePluginInstaller 现状只有 sha256 自校验(防传输损坏),**不是作者认证**。`marketplace-signed` 需要:发布方私钥签名 / App 内置公钥验签 / 吊销名单。验签的 Ed25519 惯例可参考 `src/main/account/CloudOfflineRuntime.ts`(verifyLease)与 CloudEndpointResolver.ts(**注:原邀请码门 InviteGate 已不在源码,别再指它**);**【v4 补注】** 邀请码签发脚本 `invite-code.mjs`(私钥签发 + App 内置公钥 WebCrypto 验签)是可挪用的现成 Ed25519 密码学底子。v1 只需把这条底线**写清并预留接口**;**【v4 修订】** 其实现从「随 M5」提前到**拆浏览器仓时**(浏览器包独立分发即需作者认证,见裁决 4)。
 
 ### 裁决 9【v4 新增】— 贡献机制是三件套,不止「声明贡献点」
 **来源:pi(badlogic/pi-mono → earendil-works)极简 agent 内核蒸馏。** v3 的贡献机制只有一层:VS Code 式**声明贡献点**(manifest 枚举工具/命令/descriptor/资源路径,平台索引/展示/惰性加载)。第三轮实证 pi 用约 15 个生命周期钩子 + 一对开放数据通道撑起了 60k+ star 的生态,补齐了 v3 缺的两层。**三者分工判据(必须写清,避免把「改行为」的需求硬塞进「声明贡献点」)**:
@@ -170,7 +182,22 @@ runtime 分离。明确不照搬 giant `ExtensionContext`、同进程无沙箱�
 
 安全模型与产品分类正交：签名、T3 原生档、Ring 0 权限、沙箱和供应链门继续按产物实际能力执法。随包基础设施 Mod 使用 `internal` 可见性恒不展示，官方可选 Mod 才进入 Mods 页。
 
-具体落位见 [mod-registry-settings-organization.md](./mod-registry-settings-organization.md) §12/§14：AirJelly 是只在本机自安装、服务器不分发的插件；网页 Agent 桥是随 Desktop 交付、全用户开放且不受设置/账号限制的内置 Mod。
+具体落位见 [mod-registry-settings-organization.md](./mod-registry-settings-organization.md) §12/§14：网页 Agent 桥与 Browser 都是随 Desktop 交付、对用户隐藏的受信内置 Mod；System、Project、Browser 的 Host 无关核心归 Platform。个人实验在私有 `VelarOS-Labs` 中按同一规范开发，Platform 与 Desktop 不得反向依赖 Labs。
+
+**【2026-08-21 Desktop 多注册点产品壳裁决】** Desktop 官方 Mod 的源码单元统一住
+`src/mods/<id>/`，但会按进程边界接入多个注册点：`manifest.ts` 进入 Agent 主干 Loader；
+`main/contribution.ts` 声明主进程贡献并由 `main/index.ts` 公开；`renderer/contribution.ts(x)` 声明
+renderer 贡献并由 `renderer/index.ts` 公开；根 `index.ts` 提供环境无关入口。上述入口对每个官方 Mod
+都是强制骨架；没有某类能力也要显式导出空贡献，不能用缺目录表达语义。多注册点是**同一个 Mod 在
+不同进程的统一注册机制**，不是多套 Mod 系统，也不改变 Loader 对安装、信任、启停和声明式贡献的
+唯一生命周期权威。内置与外部 Mod 不存在特殊装载旁路，只能因信任级和当前宿主可用贡献轴不同而
+获得不同能力；受信原生 main/renderer 轴不可用时必须拒载或 partial activation，不能绕过 Loader
+直接启动代码。Browser 是随正式产品交付、对普通用户隐藏的内置 Mod；Scheduled Tasks 是官方可安装
+Mod，正式发行默认不携带，只有通过统一发布/安装链进入当前产品时才注册其能力与界面。
+Memory、Web Search、Office 与 Computer Use 当前作为隐藏必需能力 Mod 随产品装配：
+用户调整它们的功能设置或资源可用性，不通过 Mods 页停用 Agent 主链所依赖的
+标准能力包。Computer Use 的资源插件只交付平台 runtime，不拥有 Mod 的工具声明、
+权限身份或 renderer 注册面。
 
 ---
 
@@ -269,7 +296,7 @@ SpaceContribution {
 > **【v4 修订:spaces 轴细化 —— 声明式优先,运行态推断退为派生视图】** 三轮评审点名了一条铁律,补进本节:
 > - **kernel 空间原语只有两样**:① 会话上的**声明式 `spaceId`(一等字段)**——空间归属由会话自己声明,不是从运行态猜;② **空间 descriptor 注册轴**(即上面的 SpaceContribution 进 `contributes.spaces`)。
 > - **browser 空间由浏览器能力包贡献 descriptor**(不是内核硬编码枚举)——这是 v4 采纳的、与拆浏览器仓直接相关的一点。
-> - **运行态推断(`isBrowserModeActive` 等)仅为派生视图,不得参与可见性/scope 合取。** 现行雷点名:`apps/desktop/src/main/agent/context/ToolContext.ts:416` 的 `isBrowserModeActive()` 被合取进工具可见性判定——这正是 browser 空间起始页工具全隐身死锁的病灶。在 headless / web 桥这类**没有 Electron webview 运行态**的宿主下,该推断永远返回 false,「声明了 browser 空间却推断不出 browser 态」的双脑分裂从边缘 bug 变成**必然复现**。修复方向:可见性/scope 判定单源读会话声明的 `spaceId`,`isBrowserModeActive` 降级为纯展示派生量,退出所有合取门(与 P3 死锁病灶收敛、M0 gate1+gate2 单源化同一工程)。
+> - **运行态推断(`isBrowserModeActive` 等)仅为派生视图,不得参与可见性/scope 合取。** 现行雷点名:`src/main/agent/context/ToolContext.ts:416` 的 `isBrowserModeActive()` 被合取进工具可见性判定——这正是 browser 空间起始页工具全隐身死锁的病灶。在 headless / web 桥这类**没有 Electron webview 运行态**的宿主下,该推断永远返回 false,「声明了 browser 空间却推断不出 browser 态」的双脑分裂从边缘 bug 变成**必然复现**。修复方向:可见性/scope 判定单源读会话声明的 `spaceId`,`isBrowserModeActive` 降级为纯展示派生量,退出所有合取门(与 P3 死锁病灶收敛、M0 gate1+gate2 单源化同一工程)。
 
 **前置欠账**:把结构性 `WorkspaceSpaceKind` 消费者(成员身份、切换器按 ORDER 迭代、scheduler 空间元数据、turn-context **两道门 gate1+gate2**、真正的空间判定 ToolContext)改为读 SpaceContribution(P/M0,此时 space 声明还是内部常量);memoryScope 派生的收编推迟到 M2c(排序裁决,见上);长尾分派点随各系统 mod 化逐步消化(M2)。
 
@@ -288,6 +315,10 @@ Kernel 生命周期：`register → activate → ready → suspend → dispose`�
 - **activate**：Kernel Host 只激活 module descriptor 与 services；ready 后由 owner module 分发
   tools/spaces/turn-context 等领域轴，产品壳分发 pages/surfaces 等 UI 轴。壳级贡献(React)用错误
   边界包裹，单贡献渲染崩溃不拖垮壳。
+  - **【2026-08-21 Desktop 落位】** 产品壳分发不是把业务实现放回 `src/main` / `src/renderer/src`：
+    Desktop 从同一 `src/mods/<id>` 分别消费 `main/contribution.ts` 与 `renderer/contribution.ts(x)`
+    的公开入口，宿主目录只保留 composition、registry、IPC/安全边界与公共壳。无能力的注册点必须
+    返回空贡献；入口本身不得缺席，也不得为内置 Mod 建立绕过统一 Loader/registry 的直连路径。
 - **【v2 新增 3.7 数据生命周期,C2】** deactivate/uninstall/migrate 见 3.7。
 
 > **【v5 修订:partial-activation 语义】** 同一个 module 会面对能力不齐的产品装配：
@@ -419,7 +450,7 @@ mod 壳级/descriptor 文案不能全走编译期闭集 MessageKey。manifest �
 | 2a | 执行模式 promptFeatures | 最近(已 manifest) | 收编 goalMode + preflight 钩子;整表变 mod 贡献(与 M1 合并) |
 | 2a | 新手引导 tours | 很近(TourDefinition 声明式) | TourHost 硬编码引用→注册表收集(壳级不透明信封轴) |
 | 2b | 设置页 | 中 | 3.5:拆 config 分片 + settings 注册表 + 迁移器;命名口径已在 M0 定 |
-| 2b | scheduler/桌宠工具面 | 近(VelaTool + ctx.scheduling) | 工具集+能力接口+存储命名空间入 manifest |
+| 2b | scheduler/辅助工具面 | 近(VelaTool + ctx.scheduling) | 工具集+能力接口+存储命名空间入 manifest |
 | 2c | 三工作区 | 中(SpaceContribution) | 每空间一官方 mod;**并入 memoryScope 收编**(M0 推迟至此,前提=记忆重构已 landing);验收=裁决6空间轴双条件(棘轮归零 + 影子第四空间实验用非持久化/复用 system 分区) |
 | 2c | skills/connectors/插件闭集 | 近 | 三 registry 归一 manifest 轴;AppResourcePlugin 闭集→开放注册表(**签名/版本化寻址/回滚在拆浏览器仓时落地【v4】**) |
 | 2d | hooks 能力层 | 最深(union+adapters+switch 三处) | 每命令一贡献点(kind+schema+handler+gate);此步定义 mod RPC 贡献协议 |
@@ -737,10 +768,10 @@ lockfile 格式 + 官方默认整合包(= 当前完整产品形态,最好的自�
   `memory:archive` 原先直连树领域服务。默认翻转后若不改,自动采集写文件、工具写树,两条道**各自
   自洽却互不可见**——一个看起来在工作的分裂产品。四个动词因此收窄到窄端口(`captureBatch` /
   `recall` / `getItem` / `erase`),树档自己的治理面(树状态 / 完整性 / Dream / 证据可用性)仍直连 domain。
-- **未收窄的读者(已知欠账,不在本批)**:桌宠灵魂上下文、主动陪伴待办观测、聊天建议卡三处仍
-  `memoryDomain.recall` 直连树。它们都是**同步**调用点,而叠加体是异步的,收窄要连带把三处改成
-  异步——跨簇改动,单独一批。**后果如实记录**:files-only 的新用户在这三个次级界面上召不到记忆
-  (不丢数据,只是这三处读不到)。
+- **未收窄的读者(已知欠账,不在本批)**:主动提醒与聊天建议卡等次级界面仍
+  `memoryDomain.recall` 直连树。它们存在**同步**调用点,而叠加体是异步的,收窄要连带改成
+  异步——跨簇改动,单独一批。**后果如实记录**:files-only 的新用户在这些次级界面上召不到记忆
+  (不丢数据,只是次级界面暂时读不到)。
 
 ---
 
@@ -817,7 +848,7 @@ T1 的 DSL **不发明新视觉语汇**,它是既有零件盒的**数据化投�
   `--action-card-accent-soft`(定义在 `packages/ui/src/styles/components/product.css`)取色。
   **为什么**:主题/明暗/对比度是壳的责任;放开颜色 = 放开无障碍与暗色模式的责任。
 - **样板消费者**(实施时照抄的形状):`FlaggedTaskSuggestionCard.tsx`
-  (`apps/desktop/src/renderer/src/components/chat/conversation/tools/`)——其文件头注释已写死
+  (`src/renderer/src/components/chat/conversation/tools/`)——其文件头注释已写死
   「卡片形态全部由 CardKit 零件组合」。
 - **词表演进通道**:新词条 = 官方演进(壳 API 版本 + `engines.shell` 兼容轴,§3.2/3.4),**不是 mod
   能力**。mod 觉得词表不够用 → 走 T2,不走「加个自定义词条」。
@@ -909,7 +940,7 @@ T1 的 DSL **不发明新视觉语汇**,它是既有零件盒的**数据化投�
 **已经是注册表的先例(不需要新造槽位,照抄形状即可):**
 - `ToolRenderRegistry`(`packages/ui/src/conversation/tool-render/`):`ToolRendererRegistry` 类 +
   `ToolRenderRegistration { toolNames, component }`,未注册工具回落默认 `ToolCallBlock`。
-- `CodeViewerPreviewRendererRegistry`(`apps/desktop/src/renderer/src/features/codeViewer/`):
+- `CodeViewerPreviewRendererRegistry`(`src/renderer/src/features/codeViewer/`):
   `defineCodeViewerPreviewRenderer({ id, extensions, matchesMediaType?, maxBytes?, component })`,
   由 `CodeViewerPreviewPane` 以 **Suspense + 错误边界**托管,未命中走既有降级链。
 - `ConversationRenderSlots` / `desktopConversationRenderSlots`:其源码注释已写死

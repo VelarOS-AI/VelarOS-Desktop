@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 
-import { ChatFolderRegistryStore } from '../../../../../../apps/desktop/src/main/storage/chat/FolderRegistryStore'
+import { ChatFolderRegistryStore } from '../../../../../../src/main/storage/chat/FolderRegistryStore'
 
 /** 旧版落盘形状：folder 上带 surfaceScope（含更旧的 `projectRoot` 拼写）。 */
 const legacyRegistryJson = JSON.stringify({

@@ -45,12 +45,12 @@
 
 ## 原语与脚本规则
 
-- **原型扩展机制已处决**：`apps/desktop/src/shared/extensions.ts` 与 `@velaros-ai/core/extensions`
+- **原型扩展机制已处决**：`src/shared/extensions.ts` 与 `@velaros-ai/core/extensions`
   **已不存在**（全局原型污染入口按 [kernel-contract.md](./kernel-contract.md) §11 处决清单拔除）。
 - 运行时原语（`AppError` / `Log` / `guard` / `toNullable` / `toOptional` / `isPresent` / `isString` …）
   一律**具名 import** 自 `@velaros-ai/core`（或其 `/error`、`/logger` 等子路径）。
 - **只有纯类型别名是 ambient 全局**：`Nullable<T>` / `LooseOptional<T>` / `Nullish` / `PlainObject`
-  （`types/velaros-globals.d.ts`），零 import 直接用。
+  （`src/types/velaros-globals.d.ts`），零 import 直接用。
 - 独立脚本（`scripts/**`）不接入任何 VelarOS 原语或 `globalThis` helper，优先原生 JS 写法
   （门：`check:scripts`）。
 
@@ -75,7 +75,7 @@
 
 ## 规则分流
 
-- 修改 `apps/desktop/src/main/**`、`apps/desktop/src/preload/**`、IPC、共享协议或后端运行时前，继续阅读 [service-rules.md](./service-rules.md)
-- 修改 `apps/desktop/src/renderer/**` 前，继续阅读 [renderer-rules.md](./renderer-rules.md)
+- 修改 `src/main/**`、`src/preload/**`、IPC、共享协议或后端运行时前，继续阅读 [service-rules.md](./service-rules.md)
+- 修改 `src/renderer/**` 前，继续阅读 [renderer-rules.md](./renderer-rules.md)
 - 修改某个长期模块前，继续阅读对应的 `docs/modules/*.md`
 - 不确定文档更新位置时，阅读 [harness/documentation-sync.md](./harness/documentation-sync.md)

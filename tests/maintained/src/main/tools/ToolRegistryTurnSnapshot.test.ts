@@ -3,9 +3,9 @@ import { describe, test } from 'node:test'
 
 import { z } from 'zod'
 
-import type { ToolProvider } from '../../../../../apps/desktop/src/main/tools/Provider'
-import { ToolRegistry } from '../../../../../apps/desktop/src/main/tools/ToolRegistry'
-import type { VelaTool } from '../../../../../apps/desktop/src/main/tools/ToolTypes'
+import type { ToolProvider } from '../../../../../src/main/tools/Provider'
+import { ToolRegistry } from '../../../../../src/main/tools/ToolRegistry'
+import type { VelaTool } from '../../../../../src/main/tools/ToolTypes'
 
 function createTool(version: string, name = 'fixture:tool'): VelaTool {
   return {

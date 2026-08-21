@@ -49,7 +49,6 @@ process layers）拍平成单体仓：仓根**没有 `apps/`、没有 `packages/
 | --- | --- | --- | --- |
 | P1 | 物理归属写的 `apps/workbench/**` 与 `packages/workbench/**` 两个目录都不存在 | `docs/workbench-product-architecture.md:25-26` | 改为 `../VelarOS-Workbench/src/**` 单体形态 |
 | P1 | 同样引用 `../VelarOS-Workbench/apps/workbench` | `docs/kernel-contract.md:183` | 同上 |
-| P1 | 给出的对照参考是死路径 | `docs/game-engine-phase1-blueprint.md:428`（真身已移到 `src/renderer/src/models/actions/workbenchCommentHandoff.ts`） | 修实路径 |
 | P1 | 把 `@velaros-ai/workbench` 当成实际存在的包 | `docs/engineering.md:95` | 改为「Workbench 是单体应用仓，不发布产品包」 |
 
 `docs/component-harvest-map.md` 也有大量旧路径，但它 `:26-27` 自带考古声明，**判为已知历史语境，不计**。
@@ -169,7 +168,7 @@ WB 声明 **164** 个 CSS 自定义属性（Platform 共 240），其中 **74 �
 | P1 | 右键菜单自写一套（定位/翻转/键盘导航/滚轮拦截全手搓），且 WB 别处已在用 `BusinessCascadingMenu` | `src/renderer/src/components/chrome/WorkbenchContextMenu.tsx:34-` vs Platform `packages/ui/src/primitives/overlays/CascadingMenu.tsx:135` | 迁到 `CascadingMenu` |
 | P1 | Git 分支切换用原生 `<select>`，同文件旁边就是 ui 的 `Input`/`Button` | `src/renderer/src/components/git/WorkbenchGitToolPanel.tsx:239` | 换 ui `Select` |
 | P1 | `WorkbenchSettingsPill` 复刻 `SettingsStatus`（同 §4.1） | `WorkbenchSettingsDialog.tsx:137` | 同上 |
-| P1 | **toast 是 ui 包的缺口而非 WB 的复刻** —— `@velaros-ai/ui` 不提供 toast，于是两产品各写一份 sonner 包装、六动词 API 同形却不同源，通知长相不一致 | WB `src/renderer/src/runtime/workbenchMessageHost.tsx:1-70`（裸 Toaster 无样式层）vs Desktop `apps/desktop/src/renderer/src/contexts/GlobalMessageContext.tsx:18` + `globalMessageToasterLayout.ts` + `styles/contexts/GlobalMessage.css`（有去重/位置解析/样式） | **把 toast 提进 `@velaros-ai/ui`**（这条是 Platform 的活，不是 WB 的） |
+| P1 | **toast 是 ui 包的缺口而非 WB 的复刻** —— `@velaros-ai/ui` 不提供 toast，于是两产品各写一份 sonner 包装、六动词 API 同形却不同源，通知长相不一致 | WB `src/renderer/src/runtime/workbenchMessageHost.tsx:1-70`（裸 Toaster 无样式层）vs Desktop `src/renderer/src/contexts/GlobalMessageContext.tsx:18` + `globalMessageToasterLayout.ts` + `styles/contexts/GlobalMessage.css`（有去重/位置解析/样式） | **把 toast 提进 `@velaros-ai/ui`**（这条是 Platform 的活，不是 WB 的） |
 | P2 | 设置 dialog 外壳复刻（同 §4.1 末条） | — | — |
 | P2 | 快捷键捕获按钮/主题色块/导航项用原生 `<button>`（全仓 32 处）、range 滑块同理 | `WorkbenchSettingsDialog.tsx:381,595,878` | **ui 确无对位组件，不算复刻**；仅失去统一 focus/disabled 语义，可选补 |
 
@@ -186,7 +185,7 @@ WB 声明 **164** 个 CSS 自定义属性（Platform 共 240），其中 **74 �
 
 ## 5. 维度 3 —— 产品口径对齐
 
-**六组全部零问题**：付费商业 0 / 官方社区分类 0 / 技能与 Agent 独立面板 0 / 「哈基米」残留 0 /
+**六组全部零问题**：付费商业 0 / 官方社区分类 0 / 技能与 Agent 独立面板 0 / 私有实验残留 0 /
 卸载清数据 0 / 文档口径 0。
 
 **但结论必须写准：这是「结构性不适用」，不是「已对齐」。** 根因是那些展示面在 WB 里还没实现：
@@ -197,13 +196,13 @@ WB 声明 **164** 个 CSS 自定义属性（Platform 共 240），其中 **74 �
 - `find src -iname '*skill*' -o -iname '*subagent*' -o -iname '*customagent*'` **零命中** ——
   不存在独立技能/Agent 面板文件。`docs/agent-mod-trunk.md:86` 把 `skills`/`subAgentTypes` 明确记为
   **mod 贡献轴**，正是 §13 要求的正确模型。
-- WB 不含桌宠功能，`哈基米/hajimi/桌宠/CloakBrowser` 全仓零命中。
+- WB 不承载任何私有 Labs 实验，产品能力只通过公开 Platform 契约或标准 Mod 接入。
 
 | 严重度 | 问题 | 证据 | 处置 |
 | --- | --- | --- | --- |
 | P2 | 「远端插件市场」/「规划中」两个 i18n key 已定义但**零引用**（死 key），且措辞早于 §14「API 暂未开放」口径 | `src/renderer/src/i18n/messages/zh-CN.ts:674-675`、`en-US.ts:684-685` | 删除；将来真做市场入口时按 §14 口径重写 |
 
-**必须挂账**：一旦 WB 补齐 mod 市场 / 启停 UI / 引入 pet 概念，要按 §12–§14 同一份口径**重新复查一次**。
+**必须挂账**：一旦 WB 补齐 mod 市场 / 启停 UI / 新增私有实验接入，要按 §12–§14 同一份口径**重新复查一次**。
 本次的"零问题"不构成未来的豁免。
 
 > 判为合规、**不要误伤**：`agentModRuntimeProbe.ts:29` 的 `trust: 'bundled-official'` 与
@@ -267,9 +266,9 @@ release 的 prepare job。
 
 | 严重度 | 问题 | WB 实现 | 权威位 | 处置 |
 | --- | --- | --- | --- | --- |
-| P0 | **破坏性命令安全门本地分叉且已发散**：WB 1225 行零 import，Platform 权威源 164 行，Desktop 已消费 Platform。两产品跑着两套不同的危险命令判定规则 | `src/main/workspace/CommandExecutionPolicy.ts:1-1225`（+ `CommandParsingHelper.ts`） | Platform `packages/project/src/command-execution-policy.ts`；Desktop 消费点 `apps/desktop/src/main/workspace/storage/commands/Helpers.ts:10` | WB 多出的规则先**反向并入 Platform**，再删本地文件改 `import @velaros-ai/project/execution` |
+| P0 | **破坏性命令安全门本地分叉且已发散**：WB 1225 行零 import，Platform 权威源 164 行，Desktop 已消费 Platform。两产品跑着两套不同的危险命令判定规则 | `src/main/workspace/CommandExecutionPolicy.ts:1-1225`（+ `CommandParsingHelper.ts`） | Platform `packages/project/src/command-execution-policy.ts`；Desktop 消费点 `src/main/workspace/storage/commands/Helpers.ts:10` | WB 多出的规则先**反向并入 Platform**，再删本地文件改 `import @velaros-ai/project/execution` |
 | P0 | **聊天会话权威第三份，且零消费 `@velaros-ai/ui/conversation`**：模块级 `Map` + localStorage 即唯一真相，主进程零参与 | `src/renderer/src/runtime/standaloneWorkbenchChatAdapter.tsx:19-27,39,60-77,106-127`；渲染面 `:328-340` 手写 `<article>/<p>`，工具卡/markdown/流式全丢 | Platform `packages/ui/src/conversation/**`（Desktop 在 75 个文件里 import，**WB 0 次**） | 会话快照契约收进 Platform；聊天面改挂 `@velaros-ai/ui/conversation`；localStorage 退成 persistence adapter |
-| P0 | **mod pack 清单/启停/安装三份实现**，字段集逐项相同，各自持久化 | `src/main/kernel/WorkbenchAgentModPackStore.ts:26-42`（自述「逐项同形」于 `:21-22`）+ `WorkbenchModService.ts` | Platform `packages/kernel/src/serve/daemon/mod-store.ts:18-39`；Desktop `apps/desktop/src/main/storage/kernel/AgentModPackStore.ts:94-119` | 把 `KernelModStore` 从 `kernel/serve/daemon` 提到可复用 subpath，两宿主只注入各自 `dataRoot` |
+| P0 | **mod pack 清单/启停/安装三份实现**，字段集逐项相同，各自持久化 | `src/main/kernel/WorkbenchAgentModPackStore.ts:26-42`（自述「逐项同形」于 `:21-22`）+ `WorkbenchModService.ts` | Platform `packages/kernel/src/serve/daemon/mod-store.ts:18-39`；Desktop `src/main/storage/kernel/AgentModPackStore.ts:94-119` | 把 `KernelModStore` 从 `kernel/serve/daemon` 提到可复用 subpath，两宿主只注入各自 `dataRoot` |
 | P1 | **项目文件访问簇整簇照搬**（8 个自述照搬文件），而 Desktop 早已改吃 `@velaros-ai/project`；唯一实质差异就是 WB 把已收口的 **root 越界防线**又叉回本地 | `src/main/workspace/{PathResolver,FileEntries,TextFile,CommandRunner,CommandHelper,FileOperations,GitNewFileTracker,Parts}.ts`；关键佐证 `PathContainmentHelper.ts`（68 行本地副本） | Platform `packages/project/src/path-containment.ts`；Desktop `PathResolver.ts:9-11` 已 import | 先删 `PathContainmentHelper.ts` 改 import Platform（安全防线优先），其余按 Desktop 已走路径逐个换 |
 | P2 | **第二条工具注册面**：`SoloStreamLoop` 的 registry 是鸭子类型端口，两宿主各实现一份，契约漂移无门可拦 | `src/main/agent/WorkbenchAgentToolRegistry.ts:31-148` | **Platform 尚无** —— `@velaros-ai/agent` 不导出 ToolRegistry，消费端只按结构类型吃 | 在 `@velaros-ai/agent` 显式化端口（导出 `ToolRegistryPort` + 默认实现），WB 先吃默认实现 |
 

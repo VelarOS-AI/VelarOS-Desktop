@@ -5,17 +5,17 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'electron-vite'
 import type { Plugin } from 'vite'
 
-import { createRendererBuildCspPlugin, rendererDevCsp } from './dev/electron-vite/rendererCsp'
-import {
-  createDevBindDataComponentVitePlugin,
-  createDevScopedName,
-} from './dev/electron-vite/rendererDevSupport'
-import { createRendererResolveAliases } from './dev/electron-vite/rendererResolveAliases'
 import {
   isLinkedPackageDistPath,
   listLinkedVelarosPackageRoots,
 } from './scripts/build/linkedWorkspacePackages.mjs'
 import mainBundledPlatformPackages from './scripts/build/mainBundledPlatformPackages.json'
+import { createRendererBuildCspPlugin, rendererDevCsp } from './src/devtools/vite/rendererCsp'
+import {
+  createDevBindDataComponentVitePlugin,
+  createDevScopedName,
+} from './src/devtools/vite/rendererDevSupport'
+import { createRendererResolveAliases } from './src/devtools/vite/rendererResolveAliases'
 
 function isEnabledEnv(value: string | undefined): boolean {
   return value === '1' || value?.toLowerCase() === 'true'
@@ -28,7 +28,7 @@ function resolveDesktopUpdateChannel(value: string | undefined): 'stable' | 'can
 }
 
 const DesktopUpdateChannelModulePath = resolve(
-  'apps/desktop/src/main/updates/EmbeddedUpdateChannel.ts'
+  'src/main/updates/EmbeddedUpdateChannel.ts'
 )
 
 function createDesktopUpdateChannelPlugin(channel: 'stable' | 'canary'): Plugin {
@@ -69,7 +69,7 @@ export default defineConfig(({ mode }) => {
         reportCompressedSize: !isProduction,
         rollupOptions: {
           input: {
-            index: resolve('apps/desktop/src/main/index.ts'),
+            index: resolve('src/main/index.ts'),
           },
           treeshake: mode === 'development' ? false : undefined,
           // @napi-rs/canvas is optional/native — keep it external
@@ -85,7 +85,9 @@ export default defineConfig(({ mode }) => {
         extensions: ['.ts', '.tsx', '.mts', '.js', '.mjs', '.json'],
         alias: {
           '@velaros/ipc': resolve('packages/ipc/src'),
-          '@shared': resolve('apps/desktop/src/shared'),
+          '@main': resolve('src/main'),
+          '@mods': resolve('src/mods'),
+          '@shared': resolve('src/shared'),
         },
       },
     },
@@ -97,31 +99,29 @@ export default defineConfig(({ mode }) => {
         sourcemap: enableSourceMaps,
         minify: isProduction,
         reportCompressedSize: !isProduction,
-        // src → apps/desktop/src 平移后，electron-vite 默认的 <root>/src/preload/index.ts 约定
-        // 已失效，必须显式指定入口。
+        // 显式固定根 src/preload 入口，避免构建工具默认值变化时漂移。
         rollupOptions: {
-          input: resolve('apps/desktop/src/preload/index.ts'),
+          input: resolve('src/preload/index.ts'),
         },
       },
       resolve: {
         extensions: ['.ts', '.tsx', '.mts', '.js', '.mjs', '.json'],
         alias: {
           '@velaros/ipc': resolve('packages/ipc/src'),
-          '@shared': resolve('apps/desktop/src/shared'),
+          '@shared': resolve('src/shared'),
         },
       },
     },
     renderer: {
-      // src → apps/desktop/src 平移后，renderer 的 vite root 与入口不再命中 electron-vite
-      // 默认的 <root>/src/renderer 约定，必须显式指定 root 与 index.html 入口。
-      root: resolve('apps/desktop/src/renderer'),
+      // 显式固定根 src/renderer 与 index.html，别让 renderer 工作目录依赖工具隐式默认值。
+      root: resolve('src/renderer'),
       build: {
         // Renderer 任何模式都不输出 map；主进程/预加载仅允许显式 dev:sourcemap 调试。
         sourcemap: false,
         minify: isProduction,
         reportCompressedSize: !isProduction,
         rollupOptions: {
-          input: resolve('apps/desktop/src/renderer/index.html'),
+          input: resolve('src/renderer/index.html'),
         },
       },
       // STABILITY GUARD: 扫描全部 renderer 源码（含 React.lazy 的字面量动态 import）,

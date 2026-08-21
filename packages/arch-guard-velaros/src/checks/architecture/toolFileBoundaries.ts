@@ -20,7 +20,7 @@ const toolFileBoundaries = defineCheck({
   defaultSeverity: 'error',
   run({ context, report }) {
     const files = collectSourceFilesForCheck(context, {
-      roots: ['apps/desktop/src', 'packages'],
+      roots: ['src', 'packages'],
       extensions: ['.ts'],
     })
     const section = report.section('Tool file boundaries')
@@ -50,7 +50,7 @@ const toolFileBoundaries = defineCheck({
         })
       }
 
-      if (!analysis.hasToolDefinition) {
+      if (!analysis.hasToolFileContent) {
         section.add({
           ruleId: 'reserved-tool-suffix',
           file: relativePath,
@@ -72,6 +72,7 @@ const toolFileBoundaries = defineCheck({
 
 interface ToolFileAnalysis {
   hasToolDefinition: boolean
+  hasToolFileContent: boolean
   boundaryViolations: Array<{ line: number; message: string }>
 }
 
@@ -89,6 +90,9 @@ function analyzeToolFile(sourceFile: ts.SourceFile, source: string): ToolFileAna
       if (isVelaToolDeclaration(declaration, sourceFile)) {
         toolConstNames.add(declaration.name.text)
       }
+      if (isFrozenToolCollectionDeclaration(declaration)) {
+        aggregateConstNames.add(declaration.name.text)
+      }
     }
   }
 
@@ -104,7 +108,8 @@ function analyzeToolFile(sourceFile: ts.SourceFile, source: string): ToolFileAna
 
       const allAggregateConsts = declarations.every((declaration) =>
         isAggregateToolMapDeclaration(declaration, toolConstNames) ||
-        isAgentToolSpecArrayDeclaration(declaration, sourceFile)
+        isAgentToolSpecArrayDeclaration(declaration, sourceFile) ||
+        isFrozenToolCollectionDeclaration(declaration)
       )
       if (allAggregateConsts) {
         for (const declaration of declarations) {
@@ -163,6 +168,7 @@ function analyzeToolFile(sourceFile: ts.SourceFile, source: string): ToolFileAna
 
   return {
     hasToolDefinition,
+    hasToolFileContent: hasToolDefinition || aggregateConstNames.size > 0,
     boundaryViolations,
   }
 }
@@ -206,6 +212,24 @@ function isToolFactoryCallExpression(expression: ts.Expression): boolean {
   const call = unwrapToolFactoryCall(expression)
   if (!call) return false
   return ts.isIdentifier(call.expression) && /^define[A-Z]\w*Tool$/.test(call.expression.text)
+}
+
+/**
+ * Mod 可以在 `.tool.ts` 里给 Platform 工具集包一层运行态可用性或绑定，而不复制每个 VelaTool
+ * 定义。此时稳定的 `*Tools = Object.freeze(...)` 聚合本身就是该 Mod 的工具定义出口。
+ */
+function isFrozenToolCollectionDeclaration(declaration: ts.VariableDeclaration): boolean {
+  if (!ts.isIdentifier(declaration.name) || !declaration.name.text.endsWith('Tools')) return false
+  if (!declaration.initializer) return false
+  const initializer = declaration.initializer
+  if (!ts.isCallExpression(initializer) || !ts.isPropertyAccessExpression(initializer.expression))
+    return false
+  return (
+    ts.isIdentifier(initializer.expression.expression) &&
+    initializer.expression.expression.text === 'Object' &&
+    initializer.expression.name.text === 'freeze' &&
+    initializer.arguments.length > 0
+  )
 }
 
 function unwrapToolFactoryCall(expression: ts.Expression): ts.CallExpression | null {

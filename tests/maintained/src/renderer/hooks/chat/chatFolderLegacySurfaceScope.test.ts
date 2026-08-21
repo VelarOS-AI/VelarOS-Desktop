@@ -6,8 +6,8 @@ import { describe, test } from 'node:test'
 
 import type { ChatFolderRegistrySnapshot } from '@velaros-ai/agent/protocol'
 
-import { createSession } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionFactories'
-import { restoreFoldersFromRegistry } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
+import { createSession } from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
+import { restoreFoldersFromRegistry } from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
 
 /** 旧版落盘形状：folder 上带 surfaceScope（含更旧的 `projectRoot` 拼写）。 */
 function createLegacySnapshot(): ChatFolderRegistrySnapshot {

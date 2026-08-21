@@ -29,11 +29,11 @@ import {
   listExecutionModes,
 } from '@velaros-ai/agent'
 
-import { ModSkillProvider } from '../../apps/desktop/src/main/agent/skills/ModSkillProvider.ts'
-import { CompositeSubAgentTypeProvider } from '../../apps/desktop/src/main/agent/sub-agents/CompositeSubAgentTypeProvider.ts'
-import { ModSubAgentTypeProvider } from '../../apps/desktop/src/main/agent/sub-agents/ModSubAgentTypeProvider.ts'
-import { DesktopAgentModRuntime } from '../../apps/desktop/src/main/kernel/AgentModRuntime.ts'
-import { DesktopModService } from '../../apps/desktop/src/main/kernel/ModService.ts'
+import { ModSkillProvider } from '../../src/main/agent/skills/ModSkillProvider.ts'
+import { CompositeSubAgentTypeProvider } from '../../src/main/agent/sub-agents/CompositeSubAgentTypeProvider.ts'
+import { ModSubAgentTypeProvider } from '../../src/main/agent/sub-agents/ModSubAgentTypeProvider.ts'
+import { DesktopAgentModRuntime } from '../../src/main/kernel/AgentModRuntime.ts'
+import { DesktopModService } from '../../src/main/kernel/ModService.ts'
 
 let assertions = 0
 function step(name, fn) {

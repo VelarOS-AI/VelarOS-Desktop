@@ -221,7 +221,7 @@ function declaredVelarosPackageRoots() {
 function electronInputFingerprint(packageDirectories) {
   const sourceTrees = [
     'apps',
-    'dev/electron-vite',
+    'src/devtools/vite',
     'resources',
     'scripts/provider-scripts',
   ]

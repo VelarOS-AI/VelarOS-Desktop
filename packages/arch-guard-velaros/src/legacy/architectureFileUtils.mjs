@@ -7,7 +7,7 @@ function findProjectRoot(startDir) {
   let currentDir = startDir
 
   while (true) {
-    if (existsSync(resolve(currentDir, 'bun.lock')) && existsSync(resolve(currentDir, 'apps/desktop/src'))) return currentDir
+    if (existsSync(resolve(currentDir, 'bun.lock')) && existsSync(resolve(currentDir, 'src'))) return currentDir
 
     const parentDir = dirname(currentDir)
     if (parentDir === currentDir) {

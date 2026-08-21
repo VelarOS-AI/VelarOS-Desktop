@@ -4,10 +4,11 @@
 
 | 仓库 | 职责 |
 | --- | --- |
-| `VelarOS-Platform` | Host 无关的 Core、Kernel、Agent、Model、能力、Memory、UI 与协议包 |
-| `VelarOS-Desktop` | Electron 产品壳、桌面组合根、窗口与本机产品服务 |
+| `VelarOS-Platform` | 公开的 Host 无关 Core、Kernel、Agent、Model、Memory、UI、System、Project 与 Browser 核心包 |
+| `VelarOS-Desktop` | 私有 Electron 产品壳、桌面组合根、窗口与本机产品服务 |
 | `VelarOS-Workbench` | 独立 IDE 产品及其组合根 |
 | `VelarOS-Terminal` | 独立终端原生产品、TUI、Host 组合、远程能力节点与三平台发布链 |
+| `VelarOS-Labs` | 私有个人实验及其标准 Mod；不得反向进入 Platform 或 Desktop 产品内建能力 |
 | `VelarOS-Extension` | 浏览器扩展与外部 Agent bridge |
 | `VelarOS-Cloud` | 账号、授权、托管模型与云端控制面 |
 | `VelarOS-Website` | 官网与 Web 产品面 |
@@ -30,11 +31,16 @@ Desktop 不拥有平台包源码，也不通过深路径读取 sibling 源码。
 | Memory | `@velaros-ai/memory/{knowledge,adapter-kernel}` |
 | UI | `@velaros-ai/ui`、`@velaros-ai/ui/conversation` |
 | Project | `@velaros-ai/project` 及其文件、变更、执行子路径 |
-| 其它能力 | `@velaros-ai/system`、`office`、`development`、`game`、`cli` |
+| 其它能力 | `@velaros-ai/system`、`office`、`development`、`cli` |
 | Surface 协议 | `@velaros-ai/surface-protocol` |
 
 Workspace 工具协议执行 clean break：不存在旧 identity 别名或双注册。Project、System、
 Development 与 Browser 使用各自的 `namespace:tool` identity，由 Mod Loader 按空间组合。
+
+System、Project 与 Browser 的 Host 无关核心归 Platform；Desktop 只保留 Electron、WebView、窗口、
+产品 UI 与本机策略适配。Browser 在 Desktop 中作为隐藏、受信的内置 Mod 装配，不出现在用户 Mod 列表。
+个人实验仅在私有 `VelarOS-Labs` 维护，通过公开契约按标准 Mod 接入，公开 Platform 与 Desktop 都不得
+反向依赖 Labs。
 
 `@velaros-ai/serve-host` 与 `@velaros-ai/remote-host` 已随 Host 产品组合迁入
 `VelarOS-Terminal`。依赖方向固定为 `Terminal → Platform`；Platform 不得重新导入 Terminal 产品源码。

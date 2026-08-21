@@ -10,7 +10,7 @@
 - `46` 个 CSS 文件包含 `@apply`
 - `603` 处 `@apply`
 
-WebStorm 日志显示，它曾多次把几十个 `.module.css` 文件识别为 Tailwind project/config，并同时处理其它已打开项目，例如 `/Users/mac/vela` 和 `/Users/mac/Airjelly`。高峰时 macOS 进程创建能力被打满，WebStorm 连 `/usr/bin/git`、`/bin/ps` 都无法启动。
+WebStorm 日志显示，它曾多次把几十个 `.module.css` 文件识别为 Tailwind project/config，并同时处理其它已打开的 sibling 项目。高峰时 macOS 进程创建能力被打满，WebStorm 连 `/usr/bin/git`、`/bin/ps` 都无法启动。
 
 ## 现象
 
@@ -60,7 +60,7 @@ WebStorm 官方文档说明：Tailwind CSS 4 下，Tailwind CSS Language Server 
 本项目的真实 Tailwind 入口是：
 
 ```text
-apps/desktop/src/renderer/src/index.css
+src/renderer/src/index.css
 ```
 
 ### 2. CSS Modules 会逐文件处理
@@ -119,8 +119,8 @@ Settings -> Languages & Frameworks -> Style Sheets -> Tailwind CSS
 
 含义：
 
-- 只把 `apps/desktop/src/renderer/src/index.css` 作为 Tailwind v4 CSS 入口
-- 只服务 `apps/desktop/src/renderer/src/**`
+- 只把 `src/renderer/src/index.css` 作为 Tailwind v4 CSS 入口
+- 只服务 `src/renderer/src/**`
 - 避免 WebStorm 自动扫描出几十个 Tailwind project
 
 配置后重启 Tailwind Language Server：

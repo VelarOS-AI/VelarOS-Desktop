@@ -10,10 +10,12 @@
 | `checks/`            | 不属于 `@velaros/arch-guard` 的轻量仓库检查。                |
 | `context/`           | context attention replay / benchmark 命令。                  |
 | `dev/`               | 本地 Electron、Vite、启动分析和 dev smoke runner。           |
+| `agent-lab/`         | Desktop 的 Agent Lab 接入、任务夹具与验收驱动。              |
+| `harness/`           | MCP、会话账本等隔离验证工具。                                |
 | `maintenance/`       | 清理、本机进程监控和低频维护工具。                           |
 | `package-scripts/`   | root script 注册表、帮助输出和脚本运行器。                   |
 | `provider-scripts/`  | 本地 provider 注入脚本和示例配置；用途不明确时先确认再删除。 |
-| `tools/`             | Agent / tool 审计 CLI 和 Velar hooks 工具(需 VelarOS 全局扩展的测试驱动在仓库根 `tools/`,不在此目录)。 |
+| `tools/`             | Agent / tool 审计 CLI 和 Velar hooks 工具。                  |
 
 ## 脚本格式规范
 
