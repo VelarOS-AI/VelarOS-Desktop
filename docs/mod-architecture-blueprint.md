@@ -32,12 +32,14 @@
 
 > **【2026-08-21 Desktop 实施基线】**：官方 Mod 源码闭集是 `system`、`project`、`browser`、
 > `development`、`memory`、`web-search`、`office`、`computer-use`、`agent-engines`、
-> `web-agent-bridge`、`scheduled-tasks`。每个目录都强制持有 identity / manifest / main / renderer
+> `web-agent-bridge`、`scheduled-tasks`、`flagged-tasks`、`cli-connectors`。每个目录都强制持有 identity / manifest / main / renderer
 > 三个注册点，空轴也明确注册，不以特殊 import 替代。Memory、Web Search 与 Scheduled
 > Tasks 的 tools / toolCategories / skills 由 manifest 声明并由 bindings 绑定；Office 同时
 > 贡献 tools 与 `codeViewerPreviewRenderers`；Computer Use Mod 负责工具和权限组合，
-> 其平台 runtime 由资源插件单独下载。Kernel/Agent loop/chat/execution/security/storage、
-> 资源插件安装器与 Mod Loader 仍是 Host 地基，不下放给业务 Mod。
+> 其平台 runtime 由资源插件单独下载。Flagged Tasks 拥有 `task:flag`、问题账本服务、IPC
+> 与 `flaggedTaskSuggestion` 对话建议卡（不是待办/定时任务）；CLI Connectors 拥有 connector registry、tools、settings 与 IPC。
+> Kernel/Agent loop/chat/execution/security/storage、资源插件安装器、Mod Loader 与共享 CLI
+> process port 仍是 Host 地基，不下放给业务 Mod。
 > `identityCatalog.ts` 是 renderer/main 可共读的纯身份闭集；`catalog.ts` 会物化 bundled
 > manifest/bindings 与发行策略，只属于 main/构建侧。renderer 经后者做同构校验会把
 > Node 工具实体拖入 Web 构建，属于进程边界违规。
@@ -197,7 +199,12 @@ Mod，正式发行默认不携带，只有通过统一发布/安装链进入当�
 Memory、Web Search、Office 与 Computer Use 当前作为隐藏必需能力 Mod 随产品装配：
 用户调整它们的功能设置或资源可用性，不通过 Mods 页停用 Agent 主链所依赖的
 标准能力包。Computer Use 的资源插件只交付平台 runtime，不拥有 Mod 的工具声明、
-权限身份或 renderer 注册面。
+权限身份或 renderer 注册面。Flagged Tasks 与 CLI Connectors 当前同样是隐藏的必需官方 Mod。
+Flagged Tasks 的 `task:flag`、账本 runtime/storage、Flagged Task IPC 与 renderer
+`flaggedTaskSuggestion` 对话卡必须由 `velaros.flagged-tasks` 同一身份注册；CLI Connectors 的 registry、
+工具、设置 renderer 与连接器 IPC 必须由 `velaros.cli-connectors` 同一身份注册。两者只能消费
+Host 已有的 Agent/Kernel/chat 主链及 `src/main/ports/cli/**` 共享 CLI 进程端口，不能各自复制
+执行循环、会话权威或 spawn/probe 基建。
 
 ---
 
@@ -408,7 +415,7 @@ mod 壳级/descriptor 文案不能全走编译期闭集 MessageKey。manifest �
 - **校验在 Cloud + marketplace,不在 kernel**:资格核验、结算、吊销全部住在云账户与市场层;kernel/mod-loader 只在 activate 时**读取云侧下发的资格结论**决定功能入口是否点亮,自身不算钱、不判付费。这是 §13「kernel 零商业判定」在加载器层的落地,与「BYOK 免登录全功能核心」既有裁决不冲突(免费本体不带 entitlement)。
 - **与信任级正交**:entitlement 回答「谁付了钱」,trust(bundled/signed/local-dev,裁决 8)回答「代码可信到什么程度」——两轴独立。付费插件仍须先过 trust/签名门,再过 entitlement 门。
 - **失效语义复用 3.7 孤儿契约**:资格离线/失效按「资格待核验」处理,由 Cloud 复核;**不因一次离线就把已购资格判没、不静默删数据**,数据保全走 3.7 生命周期契约。
-- **v1 非 load-bearing,实现随 mod-loader 批**:M5 前只有 bundled 免费官方 mod,无付费插件消费者,故 entitlement 轴与外部代码 mod 同期兑现——落在市场链路/签名验签就绪的同一档(见 3.4/M5;基建随「拆浏览器仓」的签名 + 版本化寻址先行)。用户可见语义(市场卡片如何呈现付费/未解锁/待核验)见 [free-model-website-checklist.md](./free-model-website-checklist.md) 第二节。
+- **v1 非 load-bearing,实现随 mod-loader 批**:M5 前只有 bundled 免费官方 mod,无付费插件消费者,故 entitlement 轴与外部代码 mod 同期兑现——落在市场链路/签名验签就绪的同一档(见 3.4/M5;基建随「拆浏览器仓」的签名 + 版本化寻址先行)。早期市场呈现清单已归档为 [free-model-website-checklist.md](./archive/plans/free-model-website-checklist.md)，现行产品语义由市场 owner 文档与代码决定。
 
 ---
 
@@ -737,7 +744,7 @@ lockfile 格式 + 官方默认整合包(= 当前完整产品形态,最好的自�
 | 被取代表述 | 出处 | 现判决 |
 | --- | --- | --- |
 | 「记忆库**本体 = 嵌入式记忆树引擎**」(memory-tree 即记忆后端本身) | kernel-contract §8「形态:双态一核」 | memory-tree = **未来后端档**;默认后端 = `memory-files`(§15.7 裁决四 / 9.1) |
-| 「记忆检索以 **SQLite + LanceDB 为底座**」(向量层是记忆地基) | kernel-evolution-plan §当前基础;coding-agent-v1-baseline §3(已冻结基线,不改只登记) | 向量层 = **可选派生索引**,住 `memory-vector` mod;不装则零嵌入依赖全功能(§15.7 裁决三) |
+| 「记忆检索以 **SQLite + LanceDB 为底座**」(向量层是记忆地基) | kernel-evolution-plan §当前基础;[coding-agent-v1-baseline](./archive/baselines/coding-agent-v1-baseline.md) §3(已冻结基线,不改只登记) | 向量层 = **可选派生索引**,住 `memory-vector` mod;不装则零嵌入依赖全功能(§15.7 裁决三) |
 | 「记忆域向量层是**产品内部件**(随记忆产品发行)」 | §8 knowledge 降级一条在记忆域的外推 | 记忆域向量层 = **独立可选 mod**;knowledge 自身向量层不在本判决范围(§15.7 裁决三) |
 
 ### 9.9 存量数据语义(2026-07-30 批三收官判决,改判 9.7 批三行)
@@ -847,7 +854,7 @@ T1 的 DSL **不发明新视觉语汇**,它是既有零件盒的**数据化投�
 - **配色不给自由度**:`tone` 是封闭五值,经 CSS 变量 `--action-card-accent` /
   `--action-card-accent-soft`(定义在 `packages/ui/src/styles/components/product.css`)取色。
   **为什么**:主题/明暗/对比度是壳的责任;放开颜色 = 放开无障碍与暗色模式的责任。
-- **样板消费者**(实施时照抄的形状):`FlaggedTaskSuggestionCard.tsx`
+- **样板消费者**(实施时照抄的形状):`src/mods/flagged-tasks/renderer/components/FlaggedTaskSuggestionCard.tsx`
   (`src/renderer/src/components/chat/conversation/tools/`)——其文件头注释已写死
   「卡片形态全部由 CardKit 零件组合」。
 - **词表演进通道**:新词条 = 官方演进(壳 API 版本 + `engines.shell` 兼容轴,§3.2/3.4),**不是 mod

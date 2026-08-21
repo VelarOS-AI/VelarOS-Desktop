@@ -14,7 +14,6 @@ import {
 
 import { structureToolDescriptionsForCategory } from '../../ToolDescription'
 
-import { flagTaskTools } from './FlagTask.tool'
 import { proposalTools } from './Proposals.tool'
 import { userActionCardTools } from './UserActionCard.tool'
 
@@ -60,13 +59,12 @@ const planningTools = structureToolDescriptionsForCategory(
   'planning'
 )
 
-/** 面向用户的交互与产出：确认、提问、动作卡、通知、任务标记。 */
+/** 面向用户的交互与产出：确认、提问、动作卡与通知。建议任务由 Flagged Tasks Mod 注入。 */
 const interactionTools = structureToolDescriptionsForCategory(
   {
     ...confirmationTools,
     ...userActionCardTools,
     ...systemNotificationTools,
-    ...flagTaskTools,
   },
   'interaction'
 )

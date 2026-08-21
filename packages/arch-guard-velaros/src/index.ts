@@ -198,8 +198,8 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
       },
       'docs/markdown-link-integrity': {
         docsDirs: [VelarosPaths.docsDir],
-        // 该文档显式冻结 Coding Agent V1 当时的目录拓扑；迁移后的活文档另行维护。
-        allowedMissingTargets: ['docs/coding-agent-v1-baseline.md::../src/main/memory'],
+        // 历史材料保留当时的路径和判断，不反向修成今天的拓扑。
+        excludedPathPrefixes: ['docs/archive/'],
       },
       'docs/markdown-path-lowercase': {
         docsDirs: [VelarosPaths.docsDir],

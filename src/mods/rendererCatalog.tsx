@@ -29,8 +29,10 @@ import type { PageDefinition } from '@/pages/registry/pageTypes'
 import { AgentEnginesRendererContribution } from './agent-engines/renderer/contribution'
 import { BrowserRendererContribution } from './browser/renderer/contribution'
 import type { ChatBrowserStageEntryPoint } from './browser/renderer/features/chat/ChatBrowserStageEntryPoint'
+import { CliConnectorsRendererContribution } from './cli-connectors/renderer/contribution'
 import { ComputerUseRendererContribution } from './computer-use/renderer/contribution'
 import { DevelopmentRendererContribution } from './development/renderer/contribution'
+import { FlaggedTasksRendererContribution } from './flagged-tasks/renderer/contribution'
 import { MemoryRendererContribution } from './memory/renderer/contribution'
 import { OfficeRendererContribution } from './office/renderer/contribution'
 import { ProjectRendererContribution } from './project/renderer/contribution'
@@ -184,9 +186,11 @@ export const DesktopOfficialRendererModContributions: readonly DesktopRendererMo
     ProjectRendererContribution,
     BrowserRendererContribution,
     DevelopmentRendererContribution,
+    FlaggedTasksRendererContribution,
     MemoryRendererContribution,
     OfficeRendererContribution,
     ComputerUseRendererContribution,
+    CliConnectorsRendererContribution,
     WebSearchRendererContribution,
     AgentEnginesRendererContribution,
     WebAgentBridgeRendererContribution,

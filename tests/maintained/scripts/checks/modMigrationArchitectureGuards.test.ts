@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path'
 import { definePlugin, runArchGuard, type Check } from '@velaros-ai/arch-guard'
 
 import { toolFileBoundaries } from '../../../../packages/arch-guard-velaros/src/checks/architecture/toolFileBoundaries'
+import { capabilityOwnershipBoundary } from '../../../../packages/arch-guard-velaros/src/checks/architecture/capabilityOwnershipBoundary'
 import { markdownLinkIntegrity } from '../../../../packages/arch-guard-velaros/src/checks/generic/docs/markdownLinkIntegrity'
 import { checkSourceBoundaries } from '../../../../packages/arch-guard-velaros/src/legacy/architectureSourceChecks.mjs'
 
@@ -46,22 +47,39 @@ describe('Mod migration architecture guard adaptations', () => {
   test('limits the historical-link exception to its exact document and target', async () => {
     await withFixture(
       {
-        'docs/coding-agent-v1-baseline.md':
-          '[retired memory](../src/main/memory)\n[other missing](./missing.md)\n',
+        'docs/frozen-baseline.md':
+          '[retired owner](../src/retired-owner)\n[other missing](./missing.md)\n',
       },
       async (repositoryRoot) => {
         expect(
           await runChecks(repositoryRoot, [markdownLinkIntegrity], {
             'docs/markdown-link-integrity': {
               docsDirs: ['docs'],
-              allowedMissingTargets: [
-                'docs/coding-agent-v1-baseline.md::../src/main/memory',
-              ],
+              allowedMissingTargets: ['docs/frozen-baseline.md::../src/retired-owner'],
             },
           })
         ).toEqual([
-          'docs/coding-agent-v1-baseline.md -> ./missing.md: target does not exist.',
+          'docs/frozen-baseline.md -> ./missing.md: target does not exist.',
         ])
+      }
+    )
+  })
+
+  test('excludes archived documents without weakening active document checks', async () => {
+    await withFixture(
+      {
+        'docs/archive/designs/frozen.md': '[old topology](../../missing.md)\n',
+        'docs/current.md': '[missing](./missing.md)\n',
+      },
+      async (repositoryRoot) => {
+        expect(
+          await runChecks(repositoryRoot, [markdownLinkIntegrity], {
+            'docs/markdown-link-integrity': {
+              docsDirs: ['docs'],
+              excludedPathPrefixes: ['docs/archive/'],
+            },
+          })
+        ).toEqual(['docs/current.md -> ./missing.md: target does not exist.'])
       }
     )
   })
@@ -108,6 +126,46 @@ describe('Mod migration architecture guard adaptations', () => {
       expect(source).not.toContain('/runtime')
       expect(source).not.toContain('/tools')
     }
+  })
+
+  test('rejects CLI connector service and settings implementations returning to Host', async () => {
+    await withFixture(
+      {
+        'src/main/desktop/Ipc.ts': 'const service = new CliConnectorService()\n',
+        'src/renderer/src/hooks/settings/useCliConnectorSettings.ts':
+          'export function useCliConnectorSettings() {}\n',
+      },
+      async (repositoryRoot) => {
+        const messages = await runChecks(repositoryRoot, [capabilityOwnershipBoundary])
+        expect(messages).toContainEqual(
+          expect.stringContaining('registry/service/marketplace runtime 已归 velaros.cli-connectors Mod')
+        )
+        expect(messages).toContainEqual(
+          expect.stringContaining('CLI Connectors renderer 已迁入官方 Mod')
+        )
+      }
+    )
+  })
+
+  test('rejects Flagged Tasks service, tool and conversation card returning to Host', async () => {
+    await withFixture(
+      {
+        'src/main/agent/FlaggedTaskService.ts': 'export class FlaggedTaskService {}\n',
+        'src/main/tools/collections/builtin/FlagTask.tool.ts':
+          "const tool = { name: 'task:flag' }\n",
+        'src/renderer/src/components/chat/conversation/tools/FlaggedTaskSuggestionCard.tsx':
+          'export function FlaggedTaskSuggestionCard() { return null }\n',
+      },
+      async (repositoryRoot) => {
+        const messages = await runChecks(repositoryRoot, [capabilityOwnershipBoundary])
+        expect(messages).toContainEqual(
+          expect.stringContaining('已归 velaros.flagged-tasks Mod')
+        )
+        expect(messages).toContainEqual(
+          expect.stringContaining('建议任务对话卡与状态镜像已迁入官方 Mod')
+        )
+      }
+    )
   })
 })
 

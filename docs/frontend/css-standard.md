@@ -57,4 +57,4 @@ features/memory/
 
 - [renderer-rules.md](../renderer-rules.md)
 - [frontend-development.md](../frontend-development.md)
-- [refactor/frontend-refactor-plan.md](../refactor/frontend-refactor-plan.md)
+- [modules/renderer.md](../modules/renderer.md)

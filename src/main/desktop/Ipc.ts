@@ -12,7 +12,6 @@ import type {
   BrowserViewportResult,
   BrowserWorkspaceArtifactsOverview,
 } from '@velaros-ai/browser/core'
-import type { CliConnectorCatalog } from '@velaros-ai/cli'
 import { isArray, isBlank, isString, isTrue, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ProjectReadFileResult } from '@velaros-ai/project'
@@ -100,7 +99,6 @@ import { IpcChannel } from '@velaros/ipc'
 
 import { isAppResourcePluginId } from '@shared/constants/appResourcePlugins'
 
-import { getCliConnectorService } from '../agent/connectors/cli'
 import type { ConfigService } from '../config/Service'
 import { IpcEndpoint } from '../ipc/Base'
 import { typedIpc } from '../ipc/TypedIpc'
@@ -143,12 +141,9 @@ class DesktopIpc extends IpcEndpoint {
     super()
   }
 
-  private readonly cliConnectorService = getCliConnectorService()
-
   protected registerHandlers(): void {
     this.registerAppResourcePluginIpc()
     this.registerModIpc()
-    this.registerCliConnectorIpc()
     this.registerBackgroundTaskPushEvents()
     this.registerOverviewIpc()
     this.registerBrowserIpc()
@@ -274,38 +269,6 @@ class DesktopIpc extends IpcEndpoint {
       }
       return invokeModCapability(request, this.modCapabilityBroker)
     })
-  }
-
-  /**
-   * 外部 CLI 连接器：列目录 + 引导安装。
-   *
-   * 列目录同步秒回（基于探针缓存）：首次或 refresh 时后台逐个探测，
-   * 每探完一个经 System_CliConnectorsChanged 推送。install 同理走后台推送。
-   */
-  private registerCliConnectorIpc(): void {
-    this.cliConnectorService.subscribe(() => this.broadcastCliConnectorsChanged())
-
-    this.handleResult(IpcChannel.System_ListCliConnectors, (_event, request): CliConnectorCatalog =>
-      this.cliConnectorService.getCatalog({ refresh: request?.refresh })
-    )
-
-    this.handleResult(IpcChannel.System_InstallCliConnector, (_event, request) => {
-      const id = request?.id
-      if (!isString(id) || isBlank(id)) {
-        throw new AppError('VALIDATION', `未知 CLI 连接器：${String(id)}`)
-      }
-
-      // 后台执行；进度与结果随 subscribe 推送。
-      void this.cliConnectorService.installConnector(id)
-      return this.cliConnectorService.buildCatalog()
-    })
-  }
-
-  private broadcastCliConnectorsChanged(): void {
-    typedIpc.renderer.broadcast(
-      IpcChannel.System_CliConnectorsChanged,
-      this.cliConnectorService.buildCatalog()
-    )
   }
 
   private registerBackgroundTaskPushEvents(): void {

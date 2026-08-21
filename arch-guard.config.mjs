@@ -51,7 +51,7 @@ export default defineConfig({
     'comments/responsibility-comment-drift': { severity: 'warning' },
     'code-style/prefer-boolean-data-attributes': { severity: 'error' },
     'code-style/prefer-conditional-jsx-and': { severity: 'error' },
-    // —— 存量债务棘轮门（docs/debt-census-2026-07.md §6）——
+    // —— 存量债务棘轮门（历史盘点见 docs/archive/audits/debt-census-2026-07.md §6）——
     // 这些门要拦净新违规，须为 error（plugin 会把 code-style 默认降一级，此处显式钉回）。
     // 存量由 .arch-guard/baseline.json 逐条豁免，只降不升；新增即红。
     'code-style/forbid-double-cast-bridge': { severity: 'error' },

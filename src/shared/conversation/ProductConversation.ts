@@ -13,7 +13,7 @@ import type { WorkspaceSpaceKind } from '../capabilities/DesktopCapabilityScopes
 /**
  * Desktop 自持的产品会话块。
  *
- * Kernel 只负责传输通用 notice 信封，不拥有 Desktop 的定时任务、问题库、系统工具安装或
+ * Kernel 只负责传输通用 notice 信封，不拥有 Desktop 的定时任务、建议任务、系统工具安装或
  * 工作区授权 UI。renderer 在组合边界把 notice payload 投影为这些数据对象，再交给
  * conversation-ui 的具名 slot；依赖方向始终是 Agent/Kernel -> Desktop -> UI。
  */

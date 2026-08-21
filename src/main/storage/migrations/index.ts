@@ -1,5 +1,6 @@
+import { FlaggedTasksMigration } from '@mods/flagged-tasks/main/storage/Migration002FlaggedTasks'
+
 import { InitialStorageMigration } from './Migration001Initial'
-import { FlaggedTasksMigration } from './Migration002FlaggedTasks'
 import { EmbeddingProfileIsolationMigration } from './Migration003EmbeddingProfileIsolation'
 import type { StorageMigration } from './MigrationTypes'
 

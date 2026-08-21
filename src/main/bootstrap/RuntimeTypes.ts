@@ -1,4 +1,5 @@
 import type { EngineSessionLedger, EngineSessionService } from '@mods/agent-engines/main/runtime'
+import type { FlaggedTaskService } from '@mods/flagged-tasks/main'
 import type { SessionMemoryCaptureStore } from '@mods/memory/main/storage/SessionMemoryCaptureStore'
 import type {
   ProjectKernelRegistry,
@@ -37,7 +38,6 @@ import type { DesktopModMainContribution } from '../../mods/mainRegistry'
 import type { CloudAccountService } from '../account/CloudAccountService'
 import type { ToolContextBuilder } from '../agent/context/ToolContext'
 import type { CustomAgentFileStore } from '../agent/custom-agents/CustomAgentFileStore'
-import type { FlaggedTaskService } from '../agent/FlaggedTaskService'
 import type { ModelRuntime } from '../agent/ModelRuntime'
 import type { BundledSkillProvider } from '../agent/skills/BundledSkillProvider'
 import type { ModSkillProvider } from '../agent/skills/ModSkillProvider'
@@ -124,7 +124,7 @@ interface ServiceBundle {
   modelService: ModelService
   /** 定时任务 CRUD、调度 tick 和立即运行。 */
   scheduledTaskService: Nullable<ScheduledTaskService>
-  /** 建议任务卡账本与采纳执行（flag_task 工具的服务端）。 */
+  /** 建议任务卡账本与采纳执行（task:flag 工具的服务端 Host 端口）。 */
   flaggedTaskService: FlaggedTaskService
   /** 工具注册、目录和启用状态。 */
   toolService: ToolService

@@ -21,6 +21,7 @@
 import { createWorkspaceRuntime } from '@main/host/composition/createWorkspaceRuntime'
 import { ProjectMemoryLifecycle } from '@mods/development/main/project/ProjectCodeIndexLifecycle'
 import { codeIntelligenceService } from '@mods/development/main/Runtime'
+import { assembleFlaggedTasksMod } from '@mods/flagged-tasks/main'
 import {
   createDesktopMemoryVectorBackend,
   createMemoryRuntime,
@@ -83,7 +84,6 @@ import {
   createBridgeHostIdentityPort,
   createProviderWorkspacePort,
 } from './composition/externalAgentPorts'
-import { assembleFlaggedTask } from './composition/flaggedTask'
 import { assembleHooks } from './composition/hooks'
 import { assembleMemoryAdapter } from './composition/memory'
 import { assembleModPermissions } from './composition/modPermissions'
@@ -384,8 +384,8 @@ class MainComposition {
         }).scheduledTaskService
       : null
 
-    // Phase 9：建议任务卡（flag_task 账本与采纳执行）。
-    const { flaggedTaskService } = assembleFlaggedTask({
+    // Phase 9：建议任务 Mod（task:flag 账本与采纳执行）。
+    const { flaggedTaskService } = assembleFlaggedTasksMod({
       executionRuntime,
       configService,
       workspaceRuntime,

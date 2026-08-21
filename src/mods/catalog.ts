@@ -9,8 +9,16 @@ import {
 
 import { AgentEnginesModId, createAgentEnginesBundledModDefinition } from './agent-engines'
 import { BrowserModId, createBrowserBundledModDefinition } from './browser'
+import {
+  CliConnectorsModId,
+  createCliConnectorsBundledModDefinition,
+} from './cli-connectors'
 import { ComputerUseModId, createComputerUseBundledModDefinition } from './computer-use'
 import { createDevelopmentBundledModDefinition, DevelopmentModId } from './development'
+import {
+  createFlaggedTasksBundledModDefinition,
+  FlaggedTasksModId,
+} from './flagged-tasks'
 import { DesktopOfficialModIds } from './identityCatalog'
 import { createMemoryBundledModDefinition, MemoryModId } from './memory'
 import { createOfficeBundledModDefinition, OfficeModId } from './office'
@@ -57,6 +65,13 @@ const RequiredBundledModCatalog = Object.freeze([
     userVisibility: 'hidden',
   },
   {
+    id: FlaggedTasksModId,
+    createDefinition: createFlaggedTasksBundledModDefinition,
+    releasePolicy: 'required',
+    // 建议任务是 Agent 控制面的标准问题收集能力；用户无需把主链能力整体卸载。
+    userVisibility: 'hidden',
+  },
+  {
     id: MemoryModId,
     createDefinition: createMemoryBundledModDefinition,
     releasePolicy: 'required',
@@ -82,6 +97,13 @@ const RequiredBundledModCatalog = Object.freeze([
     createDefinition: createWebSearchBundledModDefinition,
     releasePolicy: 'required',
     // 联网能力可在设置里选 provider/端点；当前作为 Agent 基础能力包随产品统一交付。
+    userVisibility: 'hidden',
+  },
+  {
+    id: CliConnectorsModId,
+    createDefinition: createCliConnectorsBundledModDefinition,
+    releasePolicy: 'required',
+    // 设置页管理探针与安装引导；Mod 本体是标准工具能力包，不在 Mods 页重复露出。
     userVisibility: 'hidden',
   },
   {

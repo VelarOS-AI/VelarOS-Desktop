@@ -209,8 +209,8 @@ Cloud 不应吸收本地编辑器、浏览器运行时、文件执行或本地�
 ## 相关文档
 
 - [kernel-evolution-plan.md](./kernel-evolution-plan.md)：VelarOS Kernel 与生态演进主路线。
-- [desktop-runtime.md](./desktop-runtime.md)：首款 Desktop reference product 与系统能力边界。
 - [history.md](./history.md)：产品与技术发展历史。
 - [architecture-map.md](./architecture-map.md)：当前真实运行路径。
+- [workbench-product-architecture.md](./workbench-product-architecture.md)：Workbench 与 Desktop 的产品边界。
 - [brand.md](./brand.md)：名称、语气和官网表达。
 - [design-principles.md](./design-principles.md)：机制收敛原则。

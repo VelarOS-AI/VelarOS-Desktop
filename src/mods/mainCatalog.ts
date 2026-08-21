@@ -2,8 +2,10 @@ import { AppError } from '@velaros-ai/core/error'
 
 import { AgentEnginesModMainContribution } from './agent-engines/main'
 import { BrowserModMainContribution } from './browser/main'
+import { CliConnectorsModMainContribution } from './cli-connectors/main'
 import { ComputerUseModMainContribution } from './computer-use/main'
 import { DevelopmentModMainContribution } from './development/main'
+import { FlaggedTasksModMainContribution } from './flagged-tasks/main'
 import { MemoryModMainContribution } from './memory/main'
 import { OfficeModMainContribution } from './office/main'
 import { ProjectModMainContribution } from './project/main'
@@ -20,9 +22,11 @@ export const DesktopBundledModMainContributions: readonly DesktopModMainContribu
     SystemModMainContribution,
     ProjectModMainContribution,
     DevelopmentModMainContribution,
+    FlaggedTasksModMainContribution,
     MemoryModMainContribution,
     OfficeModMainContribution,
     ComputerUseModMainContribution,
+    CliConnectorsModMainContribution,
     WebSearchModMainContribution,
     AgentEnginesModMainContribution,
     WebAgentBridgeModMainContribution,

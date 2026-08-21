@@ -1,7 +1,7 @@
 # 上下文治理 v2：驻留账本设计（Residency Ledger）
 
 > 2026-07-30 定稿。取代 v1 机制堆（审计底账见
-> [context-governance-validation-plan.md](./context-governance-validation-plan.md)）。
+> [context-governance-validation-plan.md](./archive/plans/context-governance-validation-plan.md)）。
 > 用户裁决：单一实现不留双链；对照组=本引擎的退化配置；只认生产可用+实际数据。
 > 设计依据：v1 八路代码审计 + 六路 2025-2026 文献/生产实践调研（来源清单见 §10）。
 

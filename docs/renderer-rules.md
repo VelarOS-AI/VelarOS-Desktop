@@ -125,7 +125,7 @@
 - 渲染层只通过 preload 暴露的 API 与主进程通信
 - 跨端共享类型、常量和纯工具统一从 `src/shared/` 获取
 - 页面组件不直接承载 IPC 协议细节和后端错误归一化逻辑
-- 前端重构不得静默改变 shared DTO、renderer IPC contract、IPC channel 或 stream event 语义；需要变更时按 [refactor/thread contract](./refactor/refactor-thread-contract.md) 走共享合同
+- 前端重构不得静默改变 shared DTO、renderer IPC contract、IPC channel 或 stream event 语义；需要变更时同步修改共享合同、owner 文档和对应验证
 - 后端合同尚未稳定时，renderer 先用 view model 或 adapter 隔离临时字段，不把临时协议扩散进组件树
 
 ## 文档同步
@@ -134,7 +134,7 @@
 - 修改前端命令、路径别名、持久化摘要或与 `check:architecture` 对齐的说明时，同步 [frontend-development.md](./frontend-development.md)
 - 修改 chat persistence、聊天页内嵌编辑器等专题体验时，同步对应专题文档（独立的 Workbench IDE 已迁出本仓，见 workstreams.json）
 - 修改跨端协议时，同时同步 [modules/ipc.md](./modules/ipc.md) 和 [modules/shared-contracts.md](./modules/shared-contracts.md)
-- 修改前端重构方向、组件库策略、视觉域策略或前后端并行边界时，同步 [refactor/frontend-refactor-plan.md](./refactor/frontend-refactor-plan.md) 和 [refactor/refactor-thread-contract.md](./refactor/refactor-thread-contract.md)
+- 修改组件库策略、视觉域策略或跨进程边界时，同步 [frontend/css-standard.md](./frontend/css-standard.md)、[modules/renderer.md](./modules/renderer.md) 和 [modules/shared-contracts.md](./modules/shared-contracts.md)
 
 ## 交互与可维护性
 

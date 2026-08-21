@@ -351,7 +351,7 @@ definePage({
 - `packages/ipc/src/desktopHookContracts.ts:512-513` `VelarHookNavigatePageId` 6 值 → 改成 `VelarHookNavigatePageIds as const` 并加 `'mods'`；`VelarHookNavigatePageCommand`（`:520-529`）加 `modId?: string`。
 - `VelarHookCommandGateway.ts:338` 的**硬编码 `validPages` 数组**（第二份清单）→ 改为从上述常量派生，不再抄。
 - `DesktopHookControlPlaneHandlers` 的 `navigatePagePathById`。
-- `scripts/tools/velar-hooks.mjs` 加 `--mod`；`PetButler.tool.ts` 的 `z.enum([...]).catch('chat')`（**会静默兜底成 chat**，不报错）。
+- `scripts/tools/velar-hooks.mjs` 支持 `navigate --page mods`；所有调用面都以 IPC 页面契约为准，非法值由网关显式报错，禁止私有页面枚举或静默回退到 chat。
 
 同批同步四处文档 + `ProductManual.ts` 的**正文措辞**（不只是 `settingsTab` 值）：「设置 → 系统」要改成「设置 → 通用」，「权限」条目今天就在说谎（确认策略实际住 `SystemSettingsSection`），本批迁移控件恰好修好它。
 
@@ -594,7 +594,7 @@ export const ModSettingsDomains = [
 | `src/main/hooks/VelarHookCommandGateway.ts` | `validPages` 改从 IPC 常量派生（删第二份硬编码清单） | 非破坏 |
 | `src/main/hooks/DesktopHookControlPlaneHandlers.ts` | 导航入口先问 `resolveSettingsTabExternalRoute`；`resolved` 回报 `{page:'mods'}` | 非破坏 |
 | `src/main/manual/ProductManual.ts` | tab 正文措辞（系统→通用、权限条目指向修正） | 非破坏 |
-| `src/main/tools/collections/builtin/PetButler.tool.ts` | page 枚举加 `mods`（注意 `.catch('chat')` 会静默兜底） | 非破坏 |
+| `scripts/tools/velar-hooks.mjs` | `navigate --page mods` 接入 IPC 页面契约；非法页面由网关显式拒绝 | 非破坏 |
 | `Platform/packages/ui/src/product/layout/Settings.tsx` | `SettingsSection` 加 `level?: 1 \| 2`（零 className，不新增 form-closure 指纹）。`SettingsControlWidth` / `SettingsStatus` **已在工作树** | 非破坏 |
 | `Platform/.../styles/{tokens,components/product.css,forms/select.css}` | 补 `--ui-font-size-heading-xs/body-lg`、`--ui-settings-measure`、`--ui-mods-rail-width`；`.velar-settings-row-control` 加 `max-width`；`.velar-select-trigger-content` 加 ellipsis | 非破坏 |
 | 渲染层 | 新增 `pages/ModsPage.tsx` + `pageDefinitions/pageTypes`；`SidebarAccountMenu` 加条目；`ModsSettingsSection.tsx` **整删**；`InstalledExtensionsOverviewSection` + `useInstalledExtensionsOverview` **整删**；`SettingsEntityCard` 抽取；`settingsPageTabs` 删 `featureAccess`；`settingsRouteContract` 只改 6 条文案 | 破坏（tab 消失） |
@@ -652,7 +652,7 @@ export const ModSettingsDomains = [
 1. **不让 mod 建设置页 tab。** 理由改为诚实版：产品判断（导航一致性、200 mod 时顶栏噪音、VS Code 先例），不是技术不可能。列入 §11-1。
 2. **不加 `declaredPermissions` 与「授权」按钮。** 交付即恒空（`AgentModPackStore` 给随包 mod 硬写 `permissions: []`，reader 不取 `module.permissions`），且无 grant IPC。恒空字段配恒不渲染的按钮，会让下一个读契约的人以为链路已通。
 3. **不加 `homepage`。** 同上：manifest 今天没有这个字段。
-4. **不把 App 资源插件与 CLI 连接器归并成 mod。** 插件产物是二进制/venv/浏览器运行时，而 mod pack 的 `loadBindings` 只读文本不执行代码，装不下；连接器则相反——我们根本没装任何东西，硬塞进 mod 生命周期等于给不存在的产物发明 enable/uninstall/回滚语义。统一的是展示骨架、计数口径与状态语言，不是安装器。
+4. **不把 App 资源插件归并成 mod；CLI 连接器能力归 `velaros.cli-connectors`。** 插件产物是二进制/venv/浏览器运行时，仍由资源插件安装器管理。CLI Connectors Mod 管理的是 connector registry、工具、设置与 IPC，不把用户本机 CLI 冒充成 `.velarmod` 产物，也不接管 CLI 自身的安装/卸载生命周期；实际 spawn/probe 继续复用 Host `src/main/ports/cli/**` 窄端口。
 5. **不在 Mods 页之外再列一份 mod 清单。** 扩展 tab 顶部保留**一行**入口（`Mods · 已安装 N 个 →`），数字由唯一 selector 出。一行不是镜像，是入口。
 6. **不给 mod 文案加 i18n 映射（v1）。** 要改协议层 + 解析器 + 探针三处，而今天真声明 `ui.settings` 的 mod 只有 remote-host 一个、4 个字段。v2 用宽容原语 `label: string | Record<AppLocale, string>` 一次性解决。
 7. **不写 `docs/mod-diagnostics.md` 逐 code 一节（v1）。** 上游过半诊断今天没有 code（两个宽容解析器是手写中文句子），v1 只给两个粗粒度 code，逐条归档等有第三方作者时再做。
@@ -702,7 +702,9 @@ export const ModSettingsDomains = [
 现有外置资源插件闭集是 CodeGraph、MarkItDown、Computer Use runtime 与本地 Whisper。
 Computer Use 同时有一个隐藏官方 Mod：Mod 拥有工具、类别与权限组合，资源插件只负责
 下载平台 runtime；两层不在 Mods 页重复展示。网页 Agent 桥是随 Desktop 交付的内置 Mod。
-CLI 连接器继续表示“探测并接入用户本机已有 CLI”，不伪装成插件或 Mod 安装。
+CLI 连接器继续表示“探测并接入用户本机已有 CLI”，现在由标准官方 Mod
+`velaros.cli-connectors` 注册 connector registry、tools、settings 与 IPC；这不意味着把
+被探测的外部 CLI 伪装成插件或 Mod 安装。共享 CLI process port 仍属于 Host。
 
 ---
 

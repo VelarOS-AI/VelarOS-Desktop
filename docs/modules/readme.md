@@ -38,6 +38,8 @@
 | Web Search         | `src/mods/web-search/{main,renderer}/**`                                                                                                                                                | [../mod-architecture-blueprint.md](../mod-architecture-blueprint.md) |
 | Office             | `src/mods/office/{main,renderer}/**`、`../VelarOS-Platform/packages/office/src/**`                                                                                                  | [renderer.md](./renderer.md)                                |
 | Computer Use       | `src/mods/computer-use/{main,renderer}/**`、`../VelarOS-Platform/packages/computer/src/**`；资源插件只交付 runtime                                       | [tools.md](./tools.md)                                      |
+| Flagged Tasks      | `src/mods/flagged-tasks/{main,renderer}/**`；拥有 `task:flag`、问题账本、IPC 与 `flaggedTaskSuggestion` 对话建议卡                                      | [tools.md](./tools.md)                                      |
+| CLI Connectors     | `src/mods/cli-connectors/{main,renderer}/**`；拥有 connector registry、工具、设置与 IPC                                      | [../mod-architecture-blueprint.md](../mod-architecture-blueprint.md) |
 | System             | `src/mods/system/{main,renderer}/**`、`packages/system/src/**`                                                                                                      | [domain-system.md](./domain-system.md)                      |
 | Browser runtime    | `src/mods/browser/{main,renderer}/**`、`packages/browser/src/{runtime,core,tools,composition}/**`                                                                   | [infrastructure-browser.md](./infrastructure-browser.md)    |
 | Storage            | `src/main/storage/**`、feature storage 子目录                                                                                                                                        | [storage.md](./storage.md)                                  |
@@ -56,9 +58,13 @@
 - 新增官方业务先建立完整 `src/mods/<id>` 骨架；空 main/renderer 轴也必须显式导出空 contribution，
   禁止内置专用装载旁路。当前官方闭集为 System / Project / Browser / Development /
   Memory / Web Search / Office / Computer Use / Agent Engines / Web Agent Bridge /
-  Scheduled Tasks。Browser 固定为隐藏内置 Mod，Scheduled Tasks 是正式发行默认不携带
-  的官方可安装 Mod，不能因源码存在而自动进入发行包。
-- Memory / Web Search / Scheduled Tasks 的工具与 Skill 、Office 的文件预览渲染器
-  及 Computer Use 的工具/权限组合都以各自 manifest + bindings/contribution 为唯一注册源。
+  Scheduled Tasks / Flagged Tasks / CLI Connectors。Browser 固定为隐藏内置 Mod，Scheduled Tasks 是正式发行默认不携带
+  的官方可安装 Mod，不能因源码存在而自动进入发行包；Flagged Tasks 与 CLI Connectors
+  是随产品交付但不在 Mods 页重复展示的必需官方 Mod。
+- Memory / Web Search / Scheduled Tasks 的工具与 Skill、Office 的文件预览渲染器、
+  Computer Use 的工具/权限组合、Flagged Tasks 的 `task:flag`/账本/IPC/`flaggedTaskSuggestion` 对话卡，以及
+  CLI Connectors 的 registry/tools/settings/IPC，都以各自 manifest + bindings/contribution
+  为唯一注册源。Agent / Kernel / chat 主链与 `src/main/ports/cli/**` 的共享 CLI process port
+  仍是 Host，不得借 Mod 化复制或下放。
 - 新增长期模块时复制 [../harness/module-doc-template.md](../harness/module-doc-template.md)。
 - 代码改变模块入口、职责、主流程、协议或验证要求时，同步更新对应文档。

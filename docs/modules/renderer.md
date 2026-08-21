@@ -145,4 +145,4 @@ page/component
 ## 文档同步触发点
 
 修改页面结构、核心 hook、stream state、chat 交互或 renderer 架构时，同步本文档、[../renderer-rules.md](../renderer-rules.md) 和对应专题文档。
-修改组件库、视觉域、token 分层或前后端并行边界时，同时同步 [../refactor/frontend-refactor-plan.md](../refactor/frontend-refactor-plan.md) 和 [../refactor/refactor-thread-contract.md](../refactor/refactor-thread-contract.md)。
+修改组件库、视觉域、token 分层或跨进程边界时，同时同步 [../frontend/css-standard.md](../frontend/css-standard.md)、[../renderer-rules.md](../renderer-rules.md) 和 [shared-contracts.md](./shared-contracts.md)。

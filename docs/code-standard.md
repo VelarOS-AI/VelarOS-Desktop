@@ -1,7 +1,7 @@
 # VelarOS 代码写法标准
 
 > **性质**：判决书 + 可执行清单双层。上层给**判据**（为什么这么写、否决了什么），下层给**可核对
-> 的条目**（现行/新立、有门/无门、error/warning）。它不是新规则的发明地，是把散落在 CLAUDE.md、
+> 的条目**（现行/新立、有门/无门、error/warning）。它不是新规则的发明地，是把散落在
 > kernel-contract §12/§15、rules.md、js-ts-code-style.md、service-rules.md、renderer-rules.md、
 > agent-execution-hardening.md、mod-architecture-blueprint §10.10–10.12 与近百条 commit 判决里的
 > **既有 house rules 编成一部**，并把「哪些还没有门」明码标出来（附录 A）。
@@ -601,7 +601,7 @@ asRecord/readRecord 克隆，单源 unknownJsonRecord.ts）` → 附录 A A-8（
 
 > **规则**：注释描述的若是**长期规则、限制、坑、平台差异或后续删除路径**，必须同步到对应文档；
 > 只解释局部实现细节的不用。
-> **判据**：rules.md + CLAUDE.md 文档约定——`.claude` 私有记忆互不相通，**别人可能需要的结论必须
+> **判据**：rules.md + 本文的文档约定——编辑器私有记忆互不相通，**别人可能需要的结论必须
 > 落仓库文档，否则等于没写**。
 > `现行`
 
@@ -682,7 +682,8 @@ asRecord/readRecord 克隆，单源 unknownJsonRecord.ts）` → 附录 A A-8（
 
 ### 6.4 基线只减不增（棘轮）
 
-> **规则**：存量违规冻结进 `.arch-guard/baseline.json` / `docs/debt-census-2026-07.md` §6 数字看板；
+> **规则**：存量违规冻结进 `.arch-guard/baseline.json`；历史盘点见
+> [debt-census-2026-07.md](./archive/audits/debt-census-2026-07.md)，当前结果以机械门为准；
 > **数值只准降**。每完成一波清扫，把该面的裸门补成棘轮。
 > **判据**：棘轮让"新代码免疫"与"存量偿还"解耦——不必等清完存量才立门。
 > **配套铁律**：新增豁免不是清扫的合法出口；往 baseline 追加条目要在 commit message 说明理由。
@@ -704,7 +705,7 @@ asRecord/readRecord 克隆，单源 unknownJsonRecord.ts）` → 附录 A A-8（
 > `bun run agent-lab audit --session <id>` 审计已有真实任务；发现问题先修工具或系统 owner，再用一个
 > 不同的新真实任务验证。只有补齐确定性验收和隔离快照后，才可 `replay` 单案例一次。
 > `quick/friction/full` 固定产品电池已退役，不得恢复为常驻门或自动重复任务。
-> `现行`（CLAUDE.md / [agent-lab.md](./agent-lab.md)）
+> `现行`（[agent-lab.md](./agent-lab.md)）
 
 ---
 
@@ -876,13 +877,13 @@ arch-guard 侧现共 **71 条**注册检查（`bun run check:architecture:list` 
 
 | 本文章节        | 主要来源                                                                                                                                                  |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| §0 总纲         | CLAUDE.md（质量门两层 / 文档约定 / 簇纪律）、kernel-contract §12·§15、design-principles.md                                                                |
+| §0 总纲         | rules.md、engineering.md、kernel-contract §12·§15、design-principles.md                                                                                   |
 | §1 TypeScript   | kernel-contract §12.4/§12.5/§12.6/§12.7、js-ts-code-style.md、rules.md、`src/types/velaros-globals.d.ts` 实况、mod-blueprint §10.10①·§10.11①              |
 | §2 错误与失败   | js-ts-code-style.md（错误处理）、kernel-contract §4 ApprovalPort·§13、mod-blueprint §10.11②·§10.12①⑤⑥、arch-guard silent-catch 惯例                       |
 | §3 函数与模块   | kernel-contract §12.1/§12.5/§12.7/§15.4 裁决四、rules.md（命名）、service-rules.md、design-principles.md                                                  |
 | §4 React/渲染层 | renderer-rules.md、frontend/chat-stream-serial-rendering.md、frontend/css-standard.md、mod-blueprint §10.1 跨档三铁律、kernel-contract §12.8·§15.1 原则三 |
-| §5 注释与文档   | rules.md（注释要求）、CLAUDE.md 文档约定、agent-execution-hardening §2（单源警示注释）、`responsibility-comment-drift` 门                                 |
-| §6 测试与门     | CLAUDE.md 质量门两层、agent-execution-hardening §3、desktop-agent-mod-wiring §探针、debt-census §7 免疫声明                                               |
+| §5 注释与文档   | rules.md（注释要求）、agent-execution-hardening §2（单源警示注释）、`responsibility-comment-drift` 门                                                     |
+| §6 测试与门     | package-scripts.md、agent-execution-hardening §3、desktop-agent-mod-wiring §探针、归档 debt-census §7 免疫声明                                            |
 | §7 提交与协作   | rules.md（Git 规则）、workstreams.json、agent-execution-hardening §5（并行实例坑）                                                                        |
 
 ### B.2 优先级与冲突裁定

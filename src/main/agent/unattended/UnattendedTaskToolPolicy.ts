@@ -17,11 +17,11 @@ import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityS
  *
  * 谁在用它（都跑 `never-ask` + `unattended:true` 的无头 agent）：
  *  - 定时任务（`scheduler/AgentTaskRunner`）；
- *  - 问题库修复（`agent/FlaggedTaskService`）。
+ *  - 建议任务修复（Flagged Tasks Mod 的 `FlaggedTaskService`）。
  *
  * 它曾经叫 `scheduler/ScheduledTaskToolPolicy`（2026-08-06 正名并搬家）：往
- * `ScheduledTaskProjectToolNames` 加一行的人同时静默改变了问题库修复 agent 的能力面，而他读到
- * 的每一处注释都只谈定时任务；反过来，想给问题库修复放开权限的人得去改一个叫「ScheduledTask」
+ * `ScheduledTaskProjectToolNames` 加一行的人同时静默改变了建议任务修复 Agent 的能力面，而他读到
+ * 的每一处注释都只谈定时任务；反过来，想给建议任务修复放开权限的人得去改一个叫「ScheduledTask」
  * 的文件。名字说 X 代码做 Y —— 现在名字与住址都按真语义收在 `main/agent/unattended/`。
  * **改这张表前先想清楚上面三个消费者都会跟着变。**
  *

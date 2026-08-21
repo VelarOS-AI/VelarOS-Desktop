@@ -1,262 +1,111 @@
-# VelarOS 文档中心
+# VelarOS Desktop 文档中心
 
-> 本目录是 VelarOS、VelarOS Kernel 与首款产品 VelarOS Desktop 的长期知识库。
-> **本页是唯一可信入口**：每行给一句「什么时候该读它」。不在索引里的文档 = 没人找得到。
->
-> **阅读纪律**：活文档必须与代码同步；已完成的迁移过程不留在活文档里。
-> 架构事实以机械门和当前代码为准。
->
-> **当前仓库事实**：
->
-> 1. `@velaros-ai/*` 只由 `../VelarOS-Platform/packages/**` 提供，同域子职责用 subpath 组织。
-> 2. Core 只保留纯共享 primitives；Kernel 以单包提供 contracts/runtime/client/serve。
-> 3. **只有纯类型别名是 ambient 全局**（`Nullable` / `LooseOptional` / `Nullish` / `PlainObject`）；
->    运行时原语（`AppError` / `Log` / `guard` / `toNullable` / `isPresent`…）一律**具名 import**
->    自 `@velaros-ai/core`。`shared/extensions.ts` 与 `core/extensions` **已不存在**。
+> 本页只索引当前仍承担职责的文档。当前事实按“代码与机械门 → owner 文档 → 方向文档”的顺序裁决；
+> 历史设计、审计、计划和迁移记录统一进入 [archive/readme.md](./archive/readme.md)。
 
----
+## 先读这六份
 
-## 一、第一次阅读
+| 顺序 | 文档 | 用途 |
+| --- | --- | --- |
+| 1 | [product.md](./product.md) | 产品定位、用户与对外边界 |
+| 2 | [architecture-map.md](./architecture-map.md) | 当前启动、执行、工具、Workspace 与 Mod 的真实路径 |
+| 3 | [modules/readme.md](./modules/readme.md) | 按代码 owner 找入口、依赖和验证方式 |
+| 4 | [kernel-contract.md](./kernel-contract.md) | Kernel、Platform、Desktop 与产品能力的最终边界 |
+| 5 | [code-standard.md](./code-standard.md) | 写代码前的统一判据与机械门 |
+| 6 | [rules.md](./rules.md) | 仓库硬规则速查 |
 
-| 顺序 | 文档                                         | 什么时候该读它                                                             |
-| ---- | -------------------------------------------- | -------------------------------------------------------------------------- |
-| 1    | [product.md](./product.md)                   | 想知道 VelarOS 是什么、服务谁、哪些能力可以对外表达时                      |
-| 2    | [architecture-map.md](./architecture-map.md) | 想知道启动 / 聊天 / Agent / 工具 / Workspace 的真实运行路径与代码 owner 时 |
-| 3    | [modules/readme.md](./modules/readme.md)     | 手上有个具体模块要改，需要先找到入口、职责与验证要求时                     |
-| 4    | [code-standard.md](./code-standard.md)       | **动笔写第一行代码前**：三条不可协商 + 八章判决 + 附录 A 可机械化清单      |
-| 5    | [rules.md](./rules.md)                       | 需要一页速查的全仓库硬规则（命名 / 提交 / AI 行为约束）时                  |
-| 6    | [kernel-contract.md](./kernel-contract.md)   | 拿不准"这该进内核还是产品""这接口能不能动"时——**边界唯一裁决依据**         |
+## 架构与扩展契约
 
----
+| 文档 | 当前职责 |
+| --- | --- |
+| [engineering.md](./engineering.md) | 目录、依赖与代码归属 |
+| [ecosystem-repo-topology.md](./ecosystem-repo-topology.md) | Desktop、Platform、Workbench 等仓库边界 |
+| [package-extraction-map.md](./package-extraction-map.md) | 通用能力进入 Platform 的归属与 intake 门 |
+| [design-principles.md](./design-principles.md) | 新增机制前的收敛判据 |
+| [kernel-evolution-plan.md](./kernel-evolution-plan.md) | Kernel 长期演进方向，不覆盖当前契约 |
+| [mod-architecture-blueprint.md](./mod-architecture-blueprint.md) | Mod manifest、权限、加载、注册点与安全边界 |
+| [desktop-agent-mod-wiring.md](./desktop-agent-mod-wiring.md) | Desktop Host 如何装配 Mod |
+| [mod-registry-settings-organization.md](./mod-registry-settings-organization.md) | Mods 管理页、设置贡献与内部模块可见性 |
+| [agent-engines-blueprint.md](./agent-engines-blueprint.md) | 外部 Agent 引擎的 driver 契约与装配方式 |
+| [workbench-product-architecture.md](./workbench-product-architecture.md) | 独立 Workbench 与 Desktop 的产品边界 |
 
-## 二、契约与判决（拿不准时以这些为准）
+## Agent、上下文与状态
 
-| 文档                                                                             | 什么时候该读它                                                                                                                                                                                                                                                                                                            |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [kernel-contract.md](./kernel-contract.md)                                       | **内核宪章**。判决冲突的最终裁决面：四环分层 / §12 九条法（一包一义·组合式装配·门面收口）/ §11 处决清单 / **§15 进程拓扑判决**（库优先·Core/Kernel 分离·唯一主干·单一 mod 轴）/ §15.7 记忆后端 mod 化 / §15.8 壳 UI 轴 / §16 私有实验边界 / **§17 外部 agent 引擎**（executor 绑定·engine 空间·单 driver 铁律） |
-| [mod-architecture-blueprint.md](./mod-architecture-blueprint.md)                 | 要加扩展点、加 mod 轴、动插件市场或设置页时。蓝图 v6：单 mod 轴 / 分节 manifest（`module`·`agent`·`ui` 各 owner 只读各节）/ §3.5 设置页 mod 化 / §八 进程拓扑修订 / §九 记忆后端三档 / §十 壳 UI 贡献轴族与三档渲染信任梯                                                                                                 |
-| [agent-engines-blueprint.md](./agent-engines-blueprint.md)                       | 要接入/修改外部 agent 引擎（Claude Code / Codex，pi 留口）时：分层与文件地图 / 契约形状 / 引擎事实清单 / 执行链路与审批桥 / engine 空间 spine / 分批分工。判决在 kernel-contract §17，本文是实施蓝图                                                                                                                      |
-| [mod-registry-settings-organization.md](./mod-registry-settings-organization.md) | 要动 Mods 管理页、设置页 tab/分区、mod 设置落点、内部模块可见性，或分不清「插件 vs Mod」时。§12 定义外置成熟开源插件与灵活 Mod 的产品边界；§14 记录网页桥内置 Mod 的落位。                                                                                                                                            |
-| [ecosystem-repo-topology.md](./ecosystem-repo-topology.md)                       | **写任何跨包路径之前**：Platform 内部包身份、subpath 边界与发布纪律                                                                                                                                                                                                                                                       |
-| [package-extraction-map.md](./package-extraction-map.md)                         | 新写的代码不知道该落哪个包时（归属判据 + intake 门）                                                                                                                                                                                                                                                                      |
-| [kernel-evolution-plan.md](./kernel-evolution-plan.md)                           | 想看纵向长期路线（阶段目标的内容定义）时。**它是方向，不是现状**——与 kernel-contract 冲突按契约                                                                                                                                                                                                                           |
-| [design-principles.md](./design-principles.md)                                   | 想新增一套机制 / 协调器 / 会话参数之前，先证明现有机制表达不了同一意图                                                                                                                                                                                                                                                    |
-| [product.md](./product.md)                                                       | 对外表达、产品层级与 Desktop 真实边界                                                                                                                                                                                                                                                                                     |
-| [brand.md](./brand.md)                                                           | 改官网、写对外文案、定语气与视觉时                                                                                                                                                                                                                                                                                        |
-| [archive/readme.md](./archive/readme.md)                                         | 想知道某份旧文档为什么不再算数、以及它的现行替代是谁时                                                                                                                                                                                                                                                                    |
+| 文档 | 当前职责 |
+| --- | --- |
+| [agent-role-execution.md](./agent-role-execution.md) | 主 Agent 与子 Agent 的身份和执行链 |
+| [agent-execution-hardening.md](./agent-execution-hardening.md) | Agent 链路、工具和提示词的宽容性铁律 |
+| [agent-lab.md](./agent-lab.md) | Agent 行为审计与验证入口 |
+| [prompt-architecture.md](./prompt-architecture.md) | 系统提示词组成与 owner |
+| [run-profiles.md](./run-profiles.md) | 运行预算和执行策略 |
+| [workflow-orchestration.md](./workflow-orchestration.md) | 声明式多 Agent Workflow |
+| [kernel-observability.md](./kernel-observability.md) | 执行 span、时间线与可观测性 |
+| [context-management-architecture.md](./context-management-architecture.md) | 上下文治理全景 |
+| [context-governance-v2-design.md](./context-governance-v2-design.md) | 驻留账本与唯一治理器 |
+| [context-compaction.md](./context-compaction.md) | 长历史压缩与保护区 |
+| [tool-result-compaction.md](./tool-result-compaction.md) | 工具结果折叠与召回 |
+| [tool-result-truncation-root-cure.md](./tool-result-truncation-root-cure.md) | 工具结果保全与续读契约 |
+| [memory-product.md](./memory-product.md) | Memory 产品与记忆后端边界 |
+| [chat-session-persistence.md](./chat-session-persistence.md) | 会话写入、恢复和生命周期 |
+| [chat-rewind.md](./chat-rewind.md) | 会话回溯与文件保真度 |
+| [storage-schema.md](./storage-schema.md) | 盘上数据形状和版本化迁移 |
+| [workspace-collaboration-coordinator.md](./workspace-collaboration-coordinator.md) | 工作区并发、presence 与写租约 |
 
----
+## 产品面与能力接入
 
-## 三、架构与模块（当前实现长什么样）
+| 文档 | 当前职责 |
+| --- | --- |
+| [spaces-composable-dispatch.md](./spaces-composable-dispatch.md) | 空间分派与唯一判定源 |
+| [mcp-integration-config.md](./mcp-integration-config.md) | MCP 配置和运行边界 |
+| [model-assignment-config.md](./model-assignment-config.md) | 模型任务分配 |
+| [provider-scripts.md](./provider-scripts.md) | Provider 脚本接入 |
+| [web-agent-bridge.md](./web-agent-bridge.md) | 网页与 Agent 的桥接边界 |
+| [headless-driving.md](./headless-driving.md) | Headless 驱动入口 |
+| [ai-guide-control-plane.md](./ai-guide-control-plane.md) | 产品引导控制面 |
+| [onboarding-tour.md](./onboarding-tour.md) | 首次使用引导 |
+| [brand.md](./brand.md) | 品牌、文案与视觉口径 |
+| [history.md](./history.md) | 产品与技术发展史入口 |
 
-### 3.1 全景与归属
+## 工程规范与前端
 
-| 文档                                                   | 什么时候该读它                                                         |
-| ------------------------------------------------------ | ---------------------------------------------------------------------- |
-| [architecture-map.md](./architecture-map.md)           | 追一条请求从入口到落盘的完整路径、或确认某能力的 owner 时              |
-| [engineering.md](./engineering.md)                     | 想知道目录 / package / 簇怎么分、代码该归谁时                          |
-| [modules/readme.md](./modules/readme.md)               | **模块文档总索引**（改模块必须同步对应 `docs/modules/*.md`，有机械门） |
-| [debt-census-2026-07.md](./debt-census-2026-07.md)     | 做卫生波、想知道存量债务在哪、数字看板只准降时                         |
-| [component-harvest-map.md](./component-harvest-map.md) | 要把某个 renderer 组件抽进包、或判断它该不该抽时                       |
+| 文档 | 当前职责 |
+| --- | --- |
+| [js-ts-code-style.md](./js-ts-code-style.md) | TypeScript 表达、缺席值与错误处理 |
+| [service-rules.md](./service-rules.md) | main、preload、IPC 与 service 边界 |
+| [renderer-rules.md](./renderer-rules.md) | Renderer 组件、hooks 与状态边界 |
+| [frontend-development.md](./frontend-development.md) | 前端开发入口 |
+| [hooks.md](./hooks.md) | Renderer hooks 选型 |
+| [frontend/css-standard.md](./frontend/css-standard.md) | CSS、token 与布局规范 |
+| [frontend/chat-stream-serial-rendering.md](./frontend/chat-stream-serial-rendering.md) | 聊天流式串行渲染 |
+| [frontend/html-artifact-streaming.md](./frontend/html-artifact-streaming.md) | HTML 制品流式渲染 |
+| [frontend/renderer-stale-chunk-selfheal.md](./frontend/renderer-stale-chunk-selfheal.md) | Renderer 旧 chunk 自愈 |
+| [ui-velar-surfaces.md](./ui-velar-surfaces.md) | 业务表面组件规范 |
+| [ui-color-seeds.md](./ui-color-seeds.md) | 主题色种子与语义令牌 |
+| [modules/readme.md](./modules/readme.md) | 所有 `docs/modules/*.md` 的唯一索引 |
 
-### 3.2 Agent 执行链路
+## 构建、发布与排障
 
-| 文档                                                             | 什么时候该读它                                                                                                            |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| [agent-role-execution.md](./agent-role-execution.md)             | 动角色、执行边界或子 agent 派发时                                                                                         |
-| [agent-execution-hardening.md](./agent-execution-hardening.md)   | **写新工具、动 agent 链路、或想合并"看起来重复"的代码之前**：八条宽容铁律 + 单源契约清单 + 否决判决存档 + 坑清单          |
-| [prompt-architecture.md](./prompt-architecture.md)               | 要改系统提示词的组成、段优先级或 owner 时                                                                                 |
-| [spaces-composable-dispatch.md](./spaces-composable-dispatch.md) | 加新空间、或发现空间判定有第二个脑子时（分派点查表化 + 判定单源）                                                         |
-| [run-profiles.md](./run-profiles.md)                             | 要调 Run Profile（聊天页 `+` 菜单总开关）的预算与运行策略时                                                               |
-| [workflow-orchestration.md](./workflow-orchestration.md)         | 要动声明式 IR 多 Agent Workflow 编排与其安全边界时                                                                        |
-| [desktop-agent-mod-wiring.md](./desktop-agent-mod-wiring.md)     | **Desktop 侧怎么接 mod**：宿主自述 / 投影落点 / 降级 / `ui.settings` 设置分区注册表 / 唯一安装器与市场入口 / MCP 轴化判决 |
-| [kernel-observability.md](./kernel-observability.md)             | 要加执行 span、时间线或旁账本时（可观测性收敛判决）                                                                       |
+| 文档 | 当前职责 |
+| --- | --- |
+| [package-scripts.md](./package-scripts.md) | 根脚本与检查命令 |
+| [packaging.md](./packaging.md) | 桌面打包、签名和公证 |
+| [release-candidates.md](./release-candidates.md) | 候选产物身份与续传纪律 |
+| [dev-startup-performance.md](./dev-startup-performance.md) | 开发启动性能 |
+| [logging.md](./logging.md) | 日志入口与字段 |
+| [gotchas.md](./gotchas.md) | 仍有防回归价值的故障经验 |
+| [webstorm-tailwind-process-storm.md](./webstorm-tailwind-process-storm.md) | WebStorm/Tailwind 进程风暴排查 |
+| [harness/readme.md](./harness/readme.md) | AI 接手任务的定位、约束、执行、同步流程 |
 
-### 3.3 上下文治理
+## 常用阅读路径
 
-| 文档                                                                             | 什么时候该读它                                                                          |
-| -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| [context-management-architecture.md](./context-management-architecture.md)       | 想理解上下文治理的整体架构与器官分工时                                                  |
-| [context-governance-v2-design.md](./context-governance-v2-design.md)             | **v2 权威蓝图**：驻留账本 / epoch 批处理 / 三档器械 / 生死簿 / 实验臂——动治理链路先读它 |
-| [context-governance-validation-plan.md](./context-governance-validation-plan.md) | 需要 v1 审计底账（v2 生死簿依据）与度量设计 M1-M6 时                                    |
-| [context-compaction.md](./context-compaction.md)                                 | 处理长历史压缩、保护区与水位触发时                                                      |
-| [tool-result-compaction.md](./tool-result-compaction.md)                         | 处理工具结果折叠与召回句柄时                                                            |
-| [tool-result-truncation-root-cure.md](./tool-result-truncation-root-cure.md)     | 工具结果被截断/丢失时：预算体系、数据保全与续读契约                                     |
-
-### 3.4 会话、存储与工作区
-
-| 文档                                                                               | 什么时候该读它                                                           |
-| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| [chat-session-persistence.md](./chat-session-persistence.md)                       | 动会话写入、恢复或生命周期时                                             |
-| [chat-rewind.md](./chat-rewind.md)                                                 | 动「回到这轮之前」时——保真度三档 / 文件能力档 / 非幂等回溯给模型留的说明 |
-| [storage-schema.md](./storage-schema.md)                                           | 要改盘上数据形状时——**正式存储基线与版本化迁移规则**                     |
-| [workspace-collaboration-coordinator.md](./workspace-collaboration-coordinator.md) | 处理工作区并发、presence 与写租约时                                      |
-
-### 3.5 Workbench 与编辑器
-
-| 文档                                                                           | 什么时候该读它                                                                                                                             |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| [workbench-product-architecture.md](./workbench-product-architecture.md)       | 想确认 Workbench 与 Desktop 的产品边界（Workbench 住独立仓 `../VelarOS-Workbench`）时                                                      |
-| [workbench-editor.md](./workbench-editor.md)                                   | 动工作台编辑器结构、交互或语法资源时                                                                                                       |
-| [workbench-alignment-audit-2026-08.md](./workbench-alignment-audit-2026-08.md) | 要收 Workbench 与 Desktop/Platform 的对齐欠账时（2026-08 只读巡检快照：UI 体系 / 包依赖 / 产品口径 / 构建健康 / 重复实现五维，含处置排序） |
-
----
-
-## 四、工程规范
-
-### 4.1 写码尺子
-
-| 文档                                                 | 什么时候该读它                                                                                                                                                                            |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [code-standard.md](./code-standard.md)               | **总纲**：三条不可协商 + TS/错误/函数/React/注释/门/提交八章判决；附录 A = 门扩展路线图，附录 B = 与既有文档的冲突裁定（缺席值分档 / `any` 不是禁令 / `!` 是 house style / 不设行数硬闸） |
-| [rules.md](./rules.md)                               | 全仓库硬规则速查                                                                                                                                                                          |
-| [js-ts-code-style.md](./js-ts-code-style.md)         | 写 TS 时的缺席值、数据重组与错误处理细则                                                                                                                                                  |
-| [service-rules.md](./service-rules.md)               | 改 main / preload / IPC / shared 边界前                                                                                                                                                   |
-| [renderer-rules.md](./renderer-rules.md)             | 改 renderer 组件、hooks 与样式前                                                                                                                                                          |
-| [frontend-development.md](./frontend-development.md) | 前端命令与分层速查                                                                                                                                                                        |
-| [hooks.md](./hooks.md)                               | 要挑一个 renderer hook（ahooks / 项目专有）时                                                                                                                                             |
-
-### 4.2 前端专项
-
-| 文档                                                                                     | 什么时候该读它                                                    |
-| ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| [frontend/css-standard.md](./frontend/css-standard.md)                                   | 写样式、动 token 或布局时                                         |
-| [frontend/chat-stream-serial-rendering.md](./frontend/chat-stream-serial-rendering.md)   | **动聊天流式渲染前必读**：单一起搏权威，禁再加揭示层              |
-| [frontend/renderer-stale-chunk-selfheal.md](./frontend/renderer-stale-chunk-selfheal.md) | 消息渲染失败 / 白屏 / 懒加载 chunk 失效时：四层防御               |
-| [frontend/html-artifact-streaming.md](./frontend/html-artifact-streaming.md)             | HTML 制品流式渲染出问题时：协议解析开关的权威来源是会话级 feature |
-| [ui-velar-surfaces.md](./ui-velar-surfaces.md)                                           | 做设置页 / 业务弹窗 / 只读详情等浅色业务表面时                    |
-| [ui-color-seeds.md](./ui-color-seeds.md)                                                 | 动主题色、双色种子或派生语义令牌时                                |
-
-### 4.3 流程与工具链
-
-| 文档                                                               | 什么时候该读它                                                                       |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| [harness/readme.md](./harness/readme.md)                           | AI 接手任务的第一站：定位 → 约束 → 执行 → 同步四步协议                               |
-| [harness/ai-change-protocol.md](./harness/ai-change-protocol.md)   | 上下文不足或中途接手，需要按边界速查表恢复上下文时                                   |
-| [harness/documentation-sync.md](./harness/documentation-sync.md)   | 代码改完了，不确定要更新哪份文档时                                                   |
-| [harness/module-doc-template.md](./harness/module-doc-template.md) | 新增长期模块，要写模块文档时                                                         |
-| [package-scripts.md](./package-scripts.md)                         | 找命令：根命令表与 package scripts 登记规范                                          |
-| [logging.md](./logging.md)                                         | 加日志、找日志文件、或要加 transport 时                                              |
-| [packaging.md](./packaging.md)                                     | 打包、签名、资源与分发出问题时                                                       |
-| [release-candidates.md](./release-candidates.md)                   | 走私有 Release 候选链路（主程序 + 资源插件两条产物线）时                             |
-| [headless-driving.md](./headless-driving.md)                       | 要用 `velar-hooks` 从命令行驱动**正在运行的** app（发任务/批准/截图/压缩/转交）时    |
-| [agent-lab.md](./agent-lab.md)                                     | 要审计真实 Agent 任务、记录用户结论、固化问题或显式复跑单案例时                      |
-| [agent-lab-harness-v2.md](./agent-lab-harness-v2.md)               | 追溯已经退役的 `tools/agent-lab` v2 动机、踩坑与历史判决时；不再是运行手册           |
-| [agent-lab-package-blueprint.md](./agent-lab-package-blueprint.md) | 追溯 Platform 独立包立项前的同行评审材料和否决理由时；最终契约以 Platform 包文档为准 |
-
-### 4.4 排障与运维
-
-| 文档                                                                       | 什么时候该读它                                           |
-| -------------------------------------------------------------------------- | -------------------------------------------------------- |
-| [gotchas.md](./gotchas.md)                                                 | 撞到反直觉的问题时——**已复现、已解释、可防回归**的工程坑 |
-| [dev-startup-performance.md](./dev-startup-performance.md)                 | 开发启动变慢时                                           |
-| [webstorm-tailwind-process-storm.md](./webstorm-tailwind-process-storm.md) | WebStorm 进程风暴 / CPU 打满时                           |
-
----
-
-## 五、领域专题
-
-### 5.1 记忆
-
-| 文档                                     | 什么时候该读它                                                                                                                           |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| [memory-product.md](./memory-product.md) | 动记忆链路前：Platform 侧包边界、冻结规范入口、**后端 mod 化三档**（files 权威层 / vector 可选派生索引 / tree 未来档）、Desktop 宿主职责 |
-
-### 5.2 浏览器与设备能力
-
-| 文档                                                                     | 什么时候该读它                                                                            |
-| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| [modules/infrastructure-browser.md](./modules/infrastructure-browser.md) | 动浏览器运行时、engine 或工具时                                                           |
-| [web-agent-bridge.md](./web-agent-bridge.md)                             | 接入官网模型 / 外部 web agent 桥时（provider-owned 单一形态）                             |
-| [remote-capability-node.md](./remote-capability-node.md)                 | 要让本机 Agent 去操作另一台机器时（跨机能力节点：isolation 轴 / 配对认证 / Windows 欠账） |
-
-### 5.3 模型与外部接入
-
-| 文档                                                       | 什么时候该读它                                                           |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------ |
-| [model-assignment-config.md](./model-assignment-config.md) | 要给某个辅助任务单独指模型时（缺省 = 跟随主模型，改文件即生效）          |
-| [provider-scripts.md](./provider-scripts.md)               | 要在不改应用本体的前提下注入自定义模型 provider（`.velaros/dev.json`）时 |
-| [mcp-integration-config.md](./mcp-integration-config.md)   | 接外部 MCP 工具服务器时：config schema、适配器与审批                     |
-
-### 5.4 产品体验
-
-| 文档                                                       | 什么时候该读它                                                         |
-| ---------------------------------------------------------- | ---------------------------------------------------------------------- |
-| [ai-guide-control-plane.md](./ai-guide-control-plane.md)   | 要让 AI 操控应用、或做 AI 驱动引导时（hooks 升格正式能力层的架构单源） |
-| [onboarding-tour.md](./onboarding-tour.md)                 | 动新手引导（静态 tour + AI 动态气泡基元）时                            |
-
----
-
-## 六、历史档（**不要当作当前实现**）
-
-[archive/readme.md](./archive/readme.md) 是历史档注册表：记录归档范围、归档原因、现行替代文档，以及
-已物理删除文档的去向。
-
-**默认按历史材料阅读的目录**（整目录归档，正文与路径均不修实）：
-
-- `docs/superpowers/plans/` —— 特定日期的实施步骤，完成后不代表当前 owner；
-- `docs/superpowers/specs/` —— 设计时的候选方案与裁决；
-- `docs/maintenance/` —— 一次性维护任务与日期化修复；
-- `docs/refactor/` —— 特定阶段的前后端重构目标与线程契约。
-
-**点状归档文档**只保留仍有解释价值且不会误导现役合同的材料。旧 Workspace CLI、分阶段编辑、
-反射调用、工具批处理与旧控制面设计已物理删除；需要考古时使用 Git 历史，不再让它们出现在
-现役文档树。剩余归档项见注册表。
-
-**保留但不归档的历史型文档**（仍承担现行职责）：
-
-| 文档                                                   | 什么时候该读它                                     |
-| ------------------------------------------------------ | -------------------------------------------------- |
-| [history.md](./history.md)                             | 想知道产品和技术怎么演进到今天时——统一发展历史入口 |
-| [gotchas.md](./gotchas.md)                             | 历史坑只有仍有防回归价值时才留在这里               |
-| [storage-schema.md](./storage-schema.md)               | 发布基线与正式迁移规则                             |
-| [memory-product.md](./memory-product.md)               | 记忆域裁决链入口                                   |
-| [kernel-evolution-plan.md](./kernel-evolution-plan.md) | 明确标注为方向，不作为现状                         |
-
----
-
-## 按任务阅读
-
-### 改产品或官网
-
-[product.md](./product.md) → [brand.md](./brand.md) → 目标页面和真实客户端界面
-
-### 改主进程、IPC 或存储
-
-[architecture-map.md](./architecture-map.md) → [service-rules.md](./service-rules.md) →
-[modules/readme.md](./modules/readme.md) 中对应模块 → [storage-schema.md](./storage-schema.md)
-
-### 改 Agent、模型或工具
-
-[agent-execution-hardening.md](./agent-execution-hardening.md)（**先读铁律**）→
-[modules/agent-runtime.md](./modules/agent-runtime.md) → [modules/tools.md](./modules/tools.md) →
-[modules/model-runtime.md](./modules/model-runtime.md) → [agent-role-execution.md](./agent-role-execution.md)
-→ 改完先审计已有真实任务；需要模型验证时只跑一个不同的新真实任务，问题固化后才显式复跑单案例
-
-### 改 Renderer 或 Workbench
-
-[frontend-development.md](./frontend-development.md) → [renderer-rules.md](./renderer-rules.md) →
-[frontend/css-standard.md](./frontend/css-standard.md) →
-[modules/renderer.md](./modules/renderer.md) 或 [modules/workbench.md](./modules/workbench.md)
-
-### 加扩展点 / mod / 插件 / 设置项
-
-[kernel-contract.md §15](./kernel-contract.md) → [mod-architecture-blueprint.md](./mod-architecture-blueprint.md)
-→ [desktop-agent-mod-wiring.md](./desktop-agent-mod-wiring.md)
-
-### 处理故障
-
-[gotchas.md](./gotchas.md) → [logging.md](./logging.md) → 对应模块文档和最窄验证入口
-
----
+- 改运行链路：`architecture-map` → `modules/readme` → 对应模块文档 → `code-standard`。
+- 加 Mod 或注册点：`kernel-contract` → `mod-architecture-blueprint` → `desktop-agent-mod-wiring`。
+- 改 Agent：`agent-execution-hardening` → `modules/agent-runtime` → `modules/tools` → `agent-lab`。
+- 改 Renderer：`frontend-development` → `renderer-rules` → `frontend/css-standard` → `modules/renderer`。
+- 处理故障：`gotchas` → `logging` → 对应 owner 文档和最窄验证入口。
 
 ## 文档生命周期
 
-- **现行**：描述当前真实产品、代码或流程；代码变化时必须同步。
-- **专题规格**：已确认需求或设计，但不代表全部发布。
-- **方向**：长期演进判断，不能覆盖当前事实。
-- **历史**：一次性计划、审计、评审、迁移记录或已被替代的基线——**正文不修实**。
-- **废弃**：确认无引用、无历史价值且无合规要求后才能删除，删除须在 `archive/readme.md` 登记去向。
-
-新增文档前先判断能否更新现有 owner 文档。**能合并就不要再建第二份真相**；确定要新建，
-必须同时挂进本页索引。
+- 活跃文档必须描述当前代码或已确认契约，改代码时同步更新。
+- 一次性计划、日期化审计、被替代设计和迁移记录进入 [archive](./archive/readme.md)，不参与当前架构裁决。
+- 新文档必须有唯一 owner，并在本页或子目录索引中登记；能更新现有文档时不新建第二份真相。

@@ -6,7 +6,7 @@ import type { ScheduledTaskTranscriptBlock } from './desktopScheduledTaskContrac
 /**
  * Agent 干活时顺手发现的界外问题，沉淀成的建议任务（项目问题库条目）。
  *
- * 由 `flag_task` 工具产出（主 agent 与子 agent 均可），按 workspaceRoot 归入
+ * 由 `task:flag` 工具产出（主 Agent 与子 Agent 均可），按 workspaceRoot 归入
  * 项目维度问题库（SQLite），在 workbench「问题」面板集中管理；聊天流内只落
  * 一张只读记录卡。用户在面板中可多选/全选并行修复：文件集不相交的并行执行，
  * 相交的自动串行，处理完成的状态与执行过程回放都在面板中查看。

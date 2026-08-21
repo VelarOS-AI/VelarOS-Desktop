@@ -3,7 +3,6 @@ import { SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
 
 import { ModelSettingsSection } from '../model/ModelSettingsSection'
 import { AppResourcePluginMarketplacePanel } from '../sections/AppResourcePluginMarketplacePanel'
-import { CliConnectorMarketplacePanel } from '../sections/CliConnectorMarketplacePanel'
 import { PermissionsSettingsSection } from '../sections/PermissionsSettingsSection'
 import { PreferencesSettingsSection } from '../sections/PreferencesSettingsSection'
 import { ToolSettingsPanel } from '../sections/ToolSettingsPanel'
@@ -53,25 +52,6 @@ export const BuiltinSettingsContributions: readonly SettingsContribution[] = [
     id: 'builtin.plugins',
     domain: 'plugins',
     render: () => <AppResourcePluginMarketplacePanel />,
-  }),
-  /*
-   * 「扩展」页 = 其余扩展来源的详情分区，order 决定页内顺序。
-   * CLI / 技能 / Agents 等旧 tab 因此变成零贡献（路由重定向到这里，见 SettingsTabRouteRedirects）。
-   *
-   * **总览分区已删**：它把已装的插件 / CLI 列一遍，紧接着下面几块又各列一遍同样的东西
-   * ——同一页两份清单，且下面那份还带完整操作，总览只多出一个计数。Mods 那一组更是第三份，
-   * 而注册表已经搬去独立页面了。聚合层没有第二个消费者时就不该存在。
-   *
-   * **技能与自定义 Agent 的独立分区已删**（§13 判决）：它们是 mod 的两根既有贡献轴
-   * （`skills` / `subAgentTypes`），不再是独立扩展类别——注册面单源在 mod 轴，管理入口是
-   * Mods 页的社区/用户 pack；本地文件档（storage/skills/*.md、agents 目录）保留为
-   * local-dev 便利来源，只是不再有自己的设置面板。
-   */
-  defineSettingsContribution({
-    id: 'builtin.connectors',
-    domain: 'extensions',
-    order: 120,
-    render: () => <CliConnectorMarketplacePanel />,
   }),
   defineSettingsContribution({
     id: 'builtin.tools',

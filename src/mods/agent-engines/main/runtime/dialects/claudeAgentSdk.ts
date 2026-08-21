@@ -13,6 +13,7 @@ import {
   type SDKMessage,
   type ThinkingConfig,
 } from '@anthropic-ai/claude-agent-sdk'
+import { getCliSpawnEnv } from '@main/ports/cli'
 import {
   isArray,
   isEmpty,
@@ -26,7 +27,6 @@ import {
 } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
-import { getCliSpawnEnv } from '../../../../../main/agent/connectors/cli'
 import {
   EngineLocalizedAppError,
   resolveEngineErrorText,

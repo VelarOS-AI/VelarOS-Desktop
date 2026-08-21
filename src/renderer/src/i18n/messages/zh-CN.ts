@@ -588,7 +588,7 @@ export const zhCNMessages = {
     modelTierDisabledByAdministrator: '该 Velar 模型档位已由管理员关闭',
     flaggedTaskShowPrompt: '查看完整任务描述',
     flaggedTaskFileCount: '涉及 {count} 个文件',
-    flaggedTaskStatusPending: 'Agent 顺手发现，已登记到项目问题库',
+    flaggedTaskStatusPending: 'Agent 顺手发现，已登记为建议任务',
     flaggedTaskStatusQueued: '已排队等待修复',
     flaggedTaskStatusRunning: '独立 agent 正在后台修复…',
     flaggedTaskStatusCompleted: '修复完成',

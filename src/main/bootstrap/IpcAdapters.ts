@@ -4,7 +4,6 @@ import {
 } from '../../mods/mainRegistry'
 import { CloudAccountIpc } from '../account/Ipc'
 import { CustomAgentIpc } from '../agent/custom-agents/Ipc'
-import { FlaggedTaskIpc } from '../agent/FlaggedTaskIpc'
 import { SkillIpc } from '../agent/skills/Ipc'
 import { ChatIpc } from '../chat/Ipc'
 import { ConfigIpc } from '../config/Ipc'
@@ -83,10 +82,6 @@ const IpcDefinitions = [
   {
     id: 'model',
     create: (services): IpcAdapter => new ModelIpc(services.modelService),
-  },
-  {
-    id: 'flagged-task',
-    create: (services): IpcAdapter => new FlaggedTaskIpc(services.flaggedTaskService),
   },
   {
     id: 'tool',

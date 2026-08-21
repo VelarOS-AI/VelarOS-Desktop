@@ -25,6 +25,7 @@ const KernelWorkspaceCrewImportPattern =
 
 /** 已迁入官方 Mod 的业务闭包不得在 Host 主进程下重新长出第二份。 */
 const RetiredMainBusinessDirectories = [
+  'src/main/agent/connectors/cli',
   'src/main/agent/engines',
   'src/main/browser',
   'src/main/codeIntelligence',
@@ -36,6 +37,17 @@ const RetiredMainBusinessDirectories = [
   'src/main/system',
   'src/main/workspace',
 ] as const
+
+const RetiredRendererBusinessFiles = [
+  'src/renderer/src/components/settings/sections/CliConnectorMarketplacePanel.tsx',
+  'src/renderer/src/hooks/settings/useCliConnectorSettings.ts',
+  'src/renderer/src/styles/components/settings/CliConnectorMarketplacePanel.module.css',
+] as const
+
+const CliConnectorsHostImplementationPattern =
+  /\b(?:DEFAULT_CLI_CONNECTORS|CliConnectorService|CliConnectorRegistry|registerCliConnectorIpc)\b/u
+const CliConnectorsRendererImplementationPattern =
+  /\b(?:CliConnectorMarketplacePanel|useCliConnectorSettings)\b/u
 
 /** Renderer 壳只做公共组合；这些旧目录的业务实现已经归各自 Mod renderer。 */
 const RetiredRendererBusinessDirectories = [
@@ -51,7 +63,22 @@ const RetiredRendererBusinessDirectories = [
   'src/renderer/src/utils/browser',
 ] as const
 
-const RetiredMainBusinessFiles = ['src/main/tools/computerUseReadiness.ts'] as const
+const RetiredMainBusinessFiles = [
+  'src/main/agent/FlaggedTaskIpc.ts',
+  'src/main/agent/FlaggedTaskService.ts',
+  'src/main/bootstrap/composition/flaggedTask.ts',
+  'src/main/storage/agent/FlaggedTaskRepository.ts',
+  'src/main/storage/migrations/Migration002FlaggedTasks.ts',
+  'src/main/tools/collections/builtin/FlagTask.tool.ts',
+  'src/main/tools/computerUseReadiness.ts',
+] as const
+const RetiredFlaggedTasksRendererFiles = [
+  'src/renderer/src/components/chat/conversation/tools/FlaggedTaskSuggestionCard.module.css',
+  'src/renderer/src/components/chat/conversation/tools/FlaggedTaskSuggestionCard.tsx',
+  'src/renderer/src/utils/chat/flaggedTaskStore.ts',
+] as const
+const FlaggedTasksHostImplementationPattern =
+  /\bclass\s+FlaggedTask(?:Ipc|Repository|Service)\b|\bname\s*:\s*['"]task:flag['"]/u
 const RetiredRichOutputWebFilePattern =
   /^src\/main\/tools\/collections\/richOutput\/Web[^/]*\.(?:ts|tsx)$/u
 
@@ -129,6 +156,31 @@ const capabilityOwnershipBoundary = defineCheck({
       for (const file of collectFiles(sourceDir, SourceExtensions)) {
         const source = stripCodeComments(context.cache.readSource(file))
         const relativePath = normalizePathSeparators(relative(context.rootDir, file))
+        if (
+          relativePath.startsWith('src/main/') &&
+          !relativePath.startsWith('src/main/ports/cli/') &&
+          CliConnectorsHostImplementationPattern.test(source)
+        ) {
+          section.add(
+            `${relativePath}: CLI connector registry/service/marketplace runtime 已归 velaros.cli-connectors Mod；Host 只能保留 src/main/ports/cli 公共进程端口。`
+          )
+        }
+        if (
+          relativePath.startsWith('src/renderer/') &&
+          CliConnectorsRendererImplementationPattern.test(source)
+        ) {
+          section.add(
+            `${relativePath}: CLI Connectors 设置实现只能位于 src/mods/cli-connectors/renderer，由 rendererCatalog 注册。`
+          )
+        }
+        if (
+          relativePath.startsWith('src/main/') &&
+          FlaggedTasksHostImplementationPattern.test(source)
+        ) {
+          section.add(
+            `${relativePath}: 建议任务工具、账本服务与 IPC 已归 velaros.flagged-tasks Mod；Host 只保留组合端口。`
+          )
+        }
         if (RetiredRichOutputWebFilePattern.test(relativePath)) {
           section.add(
             `${relativePath}: 旧 Web rich-output 实现已迁入 Mod，不得回流 main tools。`
@@ -220,6 +272,18 @@ const capabilityOwnershipBoundary = defineCheck({
     for (const retiredFile of RetiredMainBusinessFiles) {
       if (!existsSync(resolve(context.rootDir, retiredFile))) continue
       section.add(`${retiredFile}: 该实现已迁入独立 Mod，不得在 Desktop main Host 中重建。`)
+    }
+
+    for (const retiredFile of RetiredRendererBusinessFiles) {
+      if (!existsSync(resolve(context.rootDir, retiredFile))) continue
+      section.add(`${retiredFile}: CLI Connectors renderer 已迁入官方 Mod，不得在 Host 中重建。`)
+    }
+
+    for (const retiredFile of RetiredFlaggedTasksRendererFiles) {
+      if (!existsSync(resolve(context.rootDir, retiredFile))) continue
+      section.add(
+        `${retiredFile}: 建议任务对话卡与状态镜像已迁入官方 Mod，不得在 renderer Host 中重建。`
+      )
     }
 
     const modsDirectory = resolve(context.rootDir, 'src/mods')

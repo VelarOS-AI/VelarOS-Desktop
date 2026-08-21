@@ -1,5 +1,5 @@
 /**
- * **无人值守运行**的 transcript 累加器（定时任务 / 问题库修复共用；曾叫
+ * **无人值守运行**的 transcript 累加器（定时任务 / 建议任务修复共用；曾叫
  * `scheduler/ScheduledTaskTranscriptRecorder`，2026-08-06 正名并搬家到 `agent/unattended/`）。
  *
  * 区块形状仍复用 `ScheduledTaskTranscriptBlock` 契约——那是 renderer 侧回放面的既有形状，

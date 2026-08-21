@@ -36,8 +36,12 @@
 
 当前官方 Mod：`system`、`project`、`browser`、`development`、`memory`、
 `web-search`、`office`、`computer-use`、`agent-engines`、`web-agent-bridge`、
-`scheduled-tasks`。其中 Browser 是隐藏的可信内置实验；Scheduled Tasks 是开发期
+`scheduled-tasks`、`flagged-tasks`、`cli-connectors`。其中 Browser 是隐藏的可信内置实验；Scheduled Tasks 是开发期
 可安装 Mod，正式发行默认不携带。Memory、Web Search、Office 与 Computer Use
 当前都是随产品交付但不在 Mods 页重复展示的标准能力 Mod：Memory/Web Search
 各自贡献设置，Office 贡献文档工具与预览渲染器，Computer Use 贡献工具与权限
-组合；Computer Use 依赖的平台 runtime 仍由设置里的资源插件独立下载。
+组合；Computer Use 依赖的平台 runtime 仍由设置里的资源插件独立下载。Flagged Tasks 与
+CLI Connectors 也作为隐藏的必需官方 Mod 随产品交付：前者拥有 `task:flag`、问题账本服务、
+Flagged Task IPC 与 `flaggedTaskSuggestion` 对话卡（语义是建议另行处理的项目问题，不是待办/定时任务）；后者拥有
+连接器 registry、连接器工具、设置区与连接器 IPC。Agent / Kernel / chat 执行主链和
+`src/main/ports/cli/**` 的共享 CLI 进程端口仍属于 Host，不因两项能力 Mod 化而下放。

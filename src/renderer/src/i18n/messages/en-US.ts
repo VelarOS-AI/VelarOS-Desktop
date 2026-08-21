@@ -606,7 +606,7 @@ export const enUSMessages = {
     modelTierDisabledByAdministrator: 'This Velar model tier has been disabled by an administrator',
     flaggedTaskShowPrompt: 'Show full task description',
     flaggedTaskFileCount: '{count} file(s)',
-    flaggedTaskStatusPending: 'Spotted in passing — filed to the project issue inbox',
+    flaggedTaskStatusPending: 'Spotted while working — saved as a suggested task',
     flaggedTaskStatusQueued: 'Queued for fixing',
     flaggedTaskStatusRunning: 'A dedicated agent is fixing this in the background…',
     flaggedTaskStatusCompleted: 'Fix completed',

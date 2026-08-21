@@ -280,7 +280,7 @@ const ChatProfile: AgentSurfaceProfile = {
  * 真正按调用方分档的三件事。manifest 侧的 `surfaceProfileId: 'browser-control'` 同批删除。
  */
 /**
- * 无人值守运行档（定时任务 / 问题库修复等后台流程共用）。
+ * 无人值守运行档（定时任务 / 建议任务修复等后台流程共用）。
  *
  * id 曾是 `'scheduled-task'`（2026-08-06 正名）：多个消费者里只有一类是定时任务，其他流程借壳，
  * 于是所有按 surface 分流的观测/提示词/策略都把它们统计成定时任务。surface 答的是「谁在调用」，

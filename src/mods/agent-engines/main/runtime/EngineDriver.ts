@@ -10,9 +10,13 @@
  * 探针、真实产流、审批、中止与 reattach 都经方言适配器；driver 只持有同一条会话的
  * CLI/SDK 进程生命周期。Claude Code 现有稳定的 `auth status`，因此探针可区分未登录与就绪。
  */
+import {
+  type CliProbeResult,
+  type CliRunner,
+  probeCliConnector,
+  runCliCommand,
+} from '@main/ports/cli'
 import { toNullable } from '@velaros-ai/core'
-
-import { type CliProbeResult, type CliRunner, probeCliConnector, runCliCommand } from '../../../../main/agent/connectors/cli'
 
 import { createEngineDialectAdapter } from './dialects'
 import { EngineLocalizedAppError } from './engineLocalizedText'

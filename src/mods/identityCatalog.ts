@@ -1,7 +1,9 @@
 import { AgentEnginesModId } from './agent-engines/identity'
 import { BrowserModId } from './browser/identity'
+import { CliConnectorsModId } from './cli-connectors/identity'
 import { ComputerUseModId } from './computer-use/identity'
 import { DevelopmentModId } from './development/identity'
+import { FlaggedTasksModId } from './flagged-tasks/identity'
 import { MemoryModId } from './memory/identity'
 import { OfficeModId } from './office/identity'
 import { ProjectModId } from './project/identity'
@@ -20,7 +22,9 @@ export const DesktopOfficialModIds = Object.freeze([
   SystemModId,
   ProjectModId,
   BrowserModId,
+  CliConnectorsModId,
   DevelopmentModId,
+  FlaggedTasksModId,
   MemoryModId,
   OfficeModId,
   ComputerUseModId,

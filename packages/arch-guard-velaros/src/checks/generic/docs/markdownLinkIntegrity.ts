@@ -11,6 +11,7 @@ import { isAbsoluteLikePath, toRelativePosix } from '@velaros-ai/arch-guard/plug
  * options:
  *   - `docsDirs`: 待扫描的文档目录列表，默认 `["docs"]`。
  *   - `markdownExtensions`: 文件后缀，默认 `[".md"]`。
+ *   - `excludedPathPrefixes`: 不参与现行链接契约的仓库相对路径前缀。
  *   - `allowedMissingTargets`: 历史冻结文档中允许保留的旧拓扑链接，格式为 `文档::原始目标`。
  */
 const markdownLinkIntegrity = defineCheck({
@@ -32,11 +33,15 @@ const markdownLinkIntegrity = defineCheck({
     const allowedMissingTargets = new Set(
       (context.options.allowedMissingTargets as readonly string[] | undefined) ?? []
     )
+    const excludedPathPrefixes =
+      (context.options.excludedPathPrefixes as readonly string[] | undefined) ?? []
     const section = report.section('Docs links')
 
     for (const dir of docsDirs) {
       const absoluteDir = resolve(context.rootDir, dir)
       for (const file of collectFiles(absoluteDir, extensions)) {
+        const relFile = toRelativePosix(context.rootDir, file)
+        if (excludedPathPrefixes.some((prefix) => relFile.startsWith(prefix))) continue
         const source = readFileSync(file, 'utf-8')
         for (const match of source.matchAll(/\[[^\]]+\]\(([^)]+)\)/g)) {
           const rawTarget = match[1]!.trim()
@@ -49,7 +54,6 @@ const markdownLinkIntegrity = defineCheck({
           ) {
             continue
           }
-          const relFile = toRelativePosix(context.rootDir, file)
           if (allowedMissingTargets.has(`${relFile}::${rawTarget}`)) continue
           if (isAbsoluteLikePath(targetPath)) {
             section.add({

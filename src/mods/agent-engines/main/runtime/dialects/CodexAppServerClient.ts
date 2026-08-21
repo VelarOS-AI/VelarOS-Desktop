@@ -6,7 +6,8 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 
-import { getCliSpawnEnv } from '../../../../../main/agent/connectors/cli'
+import { getCliSpawnEnv } from '@main/ports/cli'
+
 import { EngineLocalizedAppError } from '../engineLocalizedText'
 import type { EngineDescriptor } from '../types'
 

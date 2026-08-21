@@ -75,6 +75,7 @@ const ToolCollectionSources = [
   ['@velaros-ai/project/agent', ['projectFileTools', 'projectChangeTools', 'projectExecutionTools']],
   ['@velaros-ai/system', ['systemFileTools', 'systemExecutionTools', 'systemProcessTools', 'systemDesktopTools']],
   ['../../src/main/tools/collections/builtin/Collection.ts', ['interactionTools', 'planningTools']],
+  ['../../src/mods/flagged-tasks/main/tools/FlagTask.tool.ts', ['flagTaskTools']],
   ['../../src/mods/scheduled-tasks/main/tools/ScheduledTask.tool.ts', ['scheduledTaskProposalTools', 'scheduledTaskManagementTools']],
   ['../../src/main/tools/collections/richOutput/Collection.ts', ['richOutputTools']],
   ['../../src/main/tools/collections/Widget.tool.ts', ['widgetTools']],

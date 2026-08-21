@@ -4,12 +4,6 @@ import {
   type AgentSkillRepository,
 } from '@velaros-ai/agent'
 
-import {
-  agentControlTools,
-  contextControlTools,
-  interactionTools,
-  planningTools,
-} from '../tools/collections/builtin/Collection'
 import { getToolCategoryId, getToolNamesForCategories } from '../tools/ToolCollections'
 
 import { DesktopAgentRoleProvider } from './DesktopAgentRoles'
@@ -18,17 +12,16 @@ import { DesktopAgentRoleProvider } from './DesktopAgentRoles'
  * Desktop 装配点提供的角色工具集绑定。
  *
  * 内核角色引擎只认 {@link AgentRoleToolBindings} 端口；这里把桌面内置工具集
- * （四页控制面工具名 + 类别映射）注入进去，宿主专属工具族不外溢到内核。
+ * （四页控制面工具名 + 类别映射）注入进去；工具名从动态类别目录读取，Host 不持有 Mod 工具。
  */
 const desktopRoleToolBindings: AgentRoleToolBindings = {
   getToolCategoryId,
   getToolNamesForCategories,
-  conversationToolNames: [
-    ...Object.keys(agentControlTools),
-    ...Object.keys(contextControlTools),
-    ...Object.keys(planningTools),
-    ...Object.keys(interactionTools),
-  ],
+  // Mod Surface 在 ExecutionRuntime 构造后、首次会话前装载。用 getter 从四个控制面类别现取，
+  // 让 task:flag 等官方 Mod 工具进入默认会话，同时不把具体 Mod 身份硬编码回 Host。
+  get conversationToolNames() {
+    return getToolNamesForCategories(['agent-control', 'context', 'planning', 'interaction'])
+  },
 }
 
 /**

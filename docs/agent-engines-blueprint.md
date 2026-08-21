@@ -26,13 +26,13 @@ Desktop 工具委托）。
 | 层名     | **`agent-engines`**；`ExternalAgent*` 前缀已被浏览器扩展桥占用（externalAgentContracts.ts），禁止复用                                                      |
 | 引擎 id  | `'claude-code'` \| `'codex'`（`'pi'` 预留，只留枚举口不预写代码）                                                                                          |
 | 空间     | 第五预制空间 **`engine`**（外部引擎空间），主场 surface；多宿主见 §八                                                                                      |
-| 代码归属 | v1 = Desktop wing `src/main/agent/engines/`；**抽取判据 = 独立消费者成真**（Workbench / `kernel/serve` headless）时按抽取地图升 Platform 包 |
-| 复用     | 探针/安装引导/ShellEnv 整层复用 `src/main/agent/connectors/cli/`（`CliConnectorDefinition` 的 probe/setup 原样吃进 descriptor）               |
+| 代码归属 | v1 = 官方 Mod `src/mods/agent-engines/`；**抽取判据 = 独立消费者成真**（Workbench / `kernel/serve` headless）时按抽取地图升 Platform 包 |
+| 复用     | CLI spawn/env/probe 原语复用 Host `src/main/ports/cli/`；连接器 registry/tools/settings/IPC 则只属于 `velaros.cli-connectors`，Agent Engines 不反向依赖该 Mod |
 
 ## 三、分层与文件地图
 
 ```
-src/main/agent/engines/          ← surface 中立核心（不知道谁在消费它）
+src/mods/agent-engines/main/     ← surface 中立核心（不知道谁在消费它）
 ├─ types.ts                    契约单源：EngineId/EngineDescriptor/能力位图/
 │                              EngineDialectAdapter/EngineDriver/WAL 记录/挂起审批
 ├─ descriptors.ts              两引擎声明式描述符（纯数据：连接器+调用模板+沙箱档+能力位图）

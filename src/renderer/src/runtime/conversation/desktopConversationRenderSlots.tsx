@@ -20,7 +20,6 @@ import { GoalDockCard } from '@components/business/session'
 import { ChatRunningRuntimeMark } from '@components/chat/conversation/ChatRunningRuntimeMark'
 import { AskUserCarousel } from '@components/chat/conversation/tools/AskUserCarousel'
 import { CapabilityAutoApprovalNoticeCard } from '@components/chat/conversation/tools/CapabilityAutoApprovalNoticeCard'
-import { FlaggedTaskSuggestionCard } from '@components/chat/conversation/tools/FlaggedTaskSuggestionCard'
 import { UserActionCard } from '@components/chat/conversation/tools/UserActionCard'
 import { shouldRenderUserActionCard } from '@components/chat/conversation/tools/userActionCardVisibility'
 import {
@@ -87,9 +86,8 @@ const _ConversationSlotPropsAlignedWithModContract: readonly [
 export const desktopConversationRenderSlots: ConversationRenderSlots = {
   capabilityAutoApprovalNotice: ({ block }) => <CapabilityAutoApprovalNoticeCard block={block} />,
   scheduledTaskProposal: () => null,
-  flaggedTaskSuggestion: ({ block, sessionId }) => (
-    <FlaggedTaskSuggestionCard block={block} sessionId={sessionId} />
-  ),
+  // 由 Flagged Tasks Mod 注册；缺席时保持安全的空渲染。
+  flaggedTaskSuggestion: () => null,
   browserScreenshotGroup: () => null,
   workerThreadPanel: ({ threads, sessionId, variant, selectedThreadId, onOpenThread }) => (
     <Suspense fallback={null}>
