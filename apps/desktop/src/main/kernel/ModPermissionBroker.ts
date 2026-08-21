@@ -40,48 +40,120 @@ import type {
  */
 
 /**
- * Ring 0 权限位分档表（判决见 `docs/mod-registry-settings-organization.md` §15）。
+ * Ring 0 权限公开目录。
  *
- * ## 为什么要分档
- * 「默认 deny + 用户当场授权」对**所有**权限位一视同仁，等于把「要不要让一个社区 mod 执行
- * 任意进程」这种问题原样丢给用户，靠一句对话框文案兜供应链风险。§12 的分界（会不会执行代码）
- * 已经判过：能执行代码的扩展只有官方能发。分档就是把那条判决落到权限位粒度上——
- * 逃逸面最大的几位（起进程 / 写盘 / 驱动 agent）根本不进授权面，社区档连问都问不到。
- *
- * ## 两档
- *  - **社区可申请**：现状机制原样不动（默认 deny → 弹框 → 记住 → 可撤销）。
- *  - **官方专属**：调用方信任级不是 {@link BundledOfficialTrust} 时**直接 denied，不弹授权框**。
- *    不弹框是判决的一部分而非优化：弹了框就等于告诉用户「你可以点同意」，而这里没有同意这条路。
- *
- * ## 表外未知位从严
- * {@link isOfficialOnlyPermission} 的判据是「**不在**社区白名单里」，不是「在官方黑名单里」。
- * 新权限位（今天已经有一个 `process:exec:unsafe`）默认落官方档，要放开必须显式改这张表——
- * 反过来写成黑名单的话，任何新增位都会静默掉进社区档，而没人会记得回来补。
+ * 用户选择的是“是否批准”，风险级只负责把后果讲清楚：外部 Mod 也可以申请高级能力。
+ * 安全下限来自四道门：manifest 显式声明、目录内已知权限、导入/运行期用户批准、broker 审计。
+ * 目录外新增位没有稳定语义与文案，一律 fail-closed，直到宿主显式补进目录。
  */
 
-/** 社区 mod 可申请的权限位：默认 deny + 用户授权，机制与分档前完全一致。 */
-export const CommunityRequestablePermissions: readonly string[] = ['fs:read', 'browser:control']
+type ModPermissionRisk = 'standard' | 'sensitive' | 'high'
+
+export interface ModPermissionDescriptor {
+  readonly id: string
+  readonly label: string
+  readonly description: string
+  readonly risk: ModPermissionRisk
+}
 
 /**
- * 已判档的官方专属位。
+ * Desktop v1 对外权限目录。
  *
- * **这张表不是执法依据**（执法看 {@link isOfficialOnlyPermission}，判据是社区白名单的补集），
- * 只是把判决里点过名的三位写下来备查，并让机械门能钉住它们确实落在官方档。
+ * 目录内的权限都允许外部 Mod **声明并请求用户批准**，包括执行进程、控制输入等高级能力；
+ * 风险由导入确认页分级展示，而不是替用户把能力永久封死。目录外权限仍默认拒绝——新增宿主能力
+ * 必须先补描述、风险级和审计语义，不能因为名字碰巧存在就自动成为公开 API。
  */
-export const OfficialOnlyPermissions: readonly string[] = [
-  'process:exec',
-  'fs:write',
-  'agent:execute',
-]
+export const ModPermissionCatalog: readonly ModPermissionDescriptor[] = [
+  {
+    id: 'fs:read',
+    label: '读取文件',
+    description: '读取用户已授权工作区或选择范围内的文件。',
+    risk: 'standard',
+  },
+  {
+    id: 'browser:control',
+    label: '控制浏览器',
+    description: '查看并操作 VelarOS 管理的浏览器页面与会话。',
+    risk: 'standard',
+  },
+  {
+    id: 'network',
+    label: '访问网络',
+    description: '向互联网或局域网服务发起请求。',
+    risk: 'sensitive',
+  },
+  {
+    id: 'memory:read',
+    label: '读取记忆',
+    description: '读取与当前任务相关的 VelarOS 记忆内容。',
+    risk: 'sensitive',
+  },
+  {
+    id: 'system:open',
+    label: '打开系统资源',
+    description: '使用系统默认应用打开文件、目录或链接。',
+    risk: 'sensitive',
+  },
+  {
+    id: 'screen:capture',
+    label: '捕获屏幕',
+    description: '读取窗口或屏幕画面，可能包含敏感信息。',
+    risk: 'sensitive',
+  },
+  {
+    id: 'fs:write',
+    label: '修改文件',
+    description: '创建、修改或删除用户已授权范围内的文件。',
+    risk: 'high',
+  },
+  {
+    id: 'memory:write',
+    label: '写入记忆',
+    description: '新增或修改 VelarOS 的长期记忆内容。',
+    risk: 'high',
+  },
+  {
+    id: 'input:control',
+    label: '控制键盘与鼠标',
+    description: '模拟键盘或鼠标输入并操作其他应用。',
+    risk: 'high',
+  },
+  {
+    id: 'process:exec',
+    label: '运行本地命令',
+    description: '在受宿主管理的执行环境中启动本地进程。',
+    risk: 'high',
+  },
+  {
+    id: 'agent:execute',
+    label: '执行 AI Agent',
+    description: '发起可使用模型、工具和工作区能力的 Agent 执行。',
+    risk: 'high',
+  },
+  {
+    id: 'process:exec:unsafe',
+    label: '不受限地运行命令',
+    description: '绕过常规执行限制启动本地进程，可能影响整个系统。',
+    risk: 'high',
+  },
+] as const
 
-/** 随包官方件的信任级字面量——只有它够格碰官方专属位。 */
-export const BundledOfficialTrust = 'bundled-official'
+const ModPermissionById = new Map(
+  ModPermissionCatalog.map((permission) => [permission.id, permission])
+)
 
-const CommunityRequestablePermissionSet = new Set(CommunityRequestablePermissions)
+export const CommunityRequestablePermissions: readonly string[] = ModPermissionCatalog.map(
+  (permission) => permission.id
+)
 
-/** 这一位是否官方专属。判据 = 不在社区白名单里（表外未知位因此从严落官方档）。 */
-export function isOfficialOnlyPermission(permission: string): boolean {
-  return !CommunityRequestablePermissionSet.has(permission)
+export function getModPermissionDescriptor(
+  permission: string
+): ModPermissionDescriptor | undefined {
+  return ModPermissionById.get(permission.trim())
+}
+
+export function isKnownModPermission(permission: string): boolean {
+  return !!getModPermissionDescriptor(permission)
 }
 
 /** 一次授权询问的入参；实现方负责把它渲染成用户看得懂的一句话。 */
@@ -113,17 +185,6 @@ export interface ModPermissionGrantLedger {
 interface ModPermissionBrokerPorts {
   grants: ModPermissionGrantLedger
   prompt: ModPermissionPrompt
-  /**
-   * 调用方信任级的**激活态回查**（`DesktopModService.resolveShellCapabilityOrigin` 的 trust）。
-   *
-   * 为什么不读 `request.details.trust`：`details` 属于 `KernelModulePermissionRequest`，是
-   * **调用方自己填的**字段（能力调用可经 `permissionContext.details` 原样透传），拿它判档等于
-   * 让社区 mod 自称 `bundled-official`。真正宿主持有、模块无法命名的只有 `callerModuleId`
-   * （ABI 把它刻意排除在模块侧请求类型之外），所以这里拿**身份**去回查信任级，而不是收信任级。
-   *
-   * 查不到（未装载 / 已停用 / 不在激活报告里）回 `null`：未知信任级按非官方处理，方向 fail-closed。
-   */
-  resolveTrust: (modId: string) => Nullable<string>
   /** 每条判定都留痕：granted 与 denied 各一条，「哪些副作用可能发生」必须可枚举。 */
   audit?: (entry: ModPermissionAuditEntry) => void
 }
@@ -132,8 +193,8 @@ interface ModPermissionAuditEntry {
   modId: string
   permission: string
   decision: KernelPermissionDecision['status']
-  /** 判定的来源：分档执法 / 已落盘的授权 / 本次用户批准 / 用户拒绝。 */
-  source: 'official-only-tier' | 'stored-grant' | 'user-approved' | 'user-denied'
+  /** 判定的来源：未知位拒绝 / 已落盘授权 / 本次用户批准 / 用户拒绝。 */
+  source: 'unknown-permission' | 'stored-grant' | 'user-approved' | 'user-denied'
 }
 
 function normalize(value: string): string {
@@ -164,21 +225,15 @@ export class DesktopModPermissionBroker implements KernelPermissionBroker {
     const permission = normalize(request.permission)
     // 身份或权限位缺席时没有可记忆化的二元组——记不住的批准等于每次都问，
     // 而"每次都问"对一个连自己是谁都说不清的请求方是错的答案。直接拒。
-    if (isEmpty(modId) || isEmpty(permission)) return { status: 'denied', reason: 'Permission request is missing a module id or permission' }
+    if (isEmpty(modId) || isEmpty(permission))
+      return { status: 'denied', reason: 'Permission request is missing a module id or permission' }
 
-    // 分档执法（§15）。位置有两处讲究：
-    //  ① 在 prompt **之前**——官方专属位对社区档没有「同意」这条路，弹框就是在骗用户；
-    //  ② 在查已落盘授权**之前**——分档规则上线前社区 mod 可能已经攥着一张 `fs:write` 的旧批准，
-    //     若放在 isGranted 之后，那些历史授权会原样存活，新规则对存量恰好失效。放在前面
-    //     等于让旧账本条目当场变成死条目（撤销入口仍在，用户可以清掉）。
-    if (isOfficialOnlyPermission(permission)) {
-      const trust = this.ports.resolveTrust(modId)
-      if (trust !== BundledOfficialTrust) {
-        this.ports.audit?.({ modId, permission, decision: 'denied', source: 'official-only-tier' })
-        return {
-          status: 'denied',
-          reason: `此权限位仅官方扩展可用：mod「${modId}」（信任级 ${trust ?? '未知'}）不能使用权限「${permission}」。`,
-        }
+    // 目录外权限没有稳定的文案、风险级和宿主承诺，不能进入授权面。新增权限必须先扩目录。
+    if (!isKnownModPermission(permission)) {
+      this.ports.audit?.({ modId, permission, decision: 'denied', source: 'unknown-permission' })
+      return {
+        status: 'denied',
+        reason: `mod「${modId}」请求了宿主未公开的权限「${permission}」。未知权限默认拒绝。`,
       }
     }
 

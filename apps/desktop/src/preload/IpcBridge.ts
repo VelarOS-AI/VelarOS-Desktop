@@ -1,5 +1,5 @@
 import { AppError } from '@velaros-ai/core/error'
-import type { IpcRendererEvent } from 'electron'
+import { type IpcRendererEvent, webUtils } from 'electron'
 
 import type {
   IpcEventChannel,
@@ -27,6 +27,8 @@ interface NarrowIpcRenderer {
 }
 
 export interface RendererIpcBridge {
+  /** Electron 32+ 的安全 File→本地路径桥；仅用于用户拖拽导入的文件。 */
+  getPathForFile(file: File): string
   invoke<C extends IpcRequestChannel>(
     channel: C,
     ...args: IpcRequestArgs<C>
@@ -45,6 +47,7 @@ function assertKnownRendererIpcChannel(channel: string): void {
 
 export function createRendererIpcBridge(ipcRenderer: NarrowIpcRenderer): RendererIpcBridge {
   return {
+    getPathForFile: (file: File): string => webUtils.getPathForFile(file),
     invoke: async <C extends IpcRequestChannel>(
       channel: C,
       ...args: IpcRequestArgs<C>
@@ -57,7 +60,10 @@ export function createRendererIpcBridge(ipcRenderer: NarrowIpcRenderer): Rendere
       assertKnownRendererIpcChannel(channel)
       ipcRenderer.send(channel, ...args)
     },
-    sendSync: <C extends IpcRequestChannel>(channel: C, ...args: IpcRequestArgs<C>): IpcResponse<C> => {
+    sendSync: <C extends IpcRequestChannel>(
+      channel: C,
+      ...args: IpcRequestArgs<C>
+    ): IpcResponse<C> => {
       assertKnownRendererIpcChannel(channel)
 
       return ipcRenderer.sendSync(channel, ...args) as IpcResponse<C>

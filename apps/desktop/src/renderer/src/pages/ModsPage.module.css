@@ -33,6 +33,27 @@
   gap: var(--ui-space-2);
 }
 
+.dropZone {
+  @apply flex cursor-pointer items-center justify-center rounded-xl border border-dashed border-border text-muted-foreground;
+  min-height: 72px;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-4);
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.dropZone:hover,
+.dropZoneActive {
+  @apply border-primary/60 bg-primary/5 text-foreground;
+}
+
+.dropZone small {
+  @apply text-muted-foreground;
+  font-size: var(--ui-font-caption);
+}
+
 /* 一个 mod 一张卡。 */
 .modList {
   @apply flex flex-col;
@@ -59,5 +80,95 @@
 
 .stateText {
   @apply m-0 text-muted-foreground;
+  font-size: var(--ui-font-body-sm);
+}
+
+.importDialog {
+  width: min(720px, calc(100vw - 32px));
+  max-height: min(820px, calc(100vh - 40px));
+}
+
+.importBody {
+  @apply flex min-h-0 flex-col overflow-y-auto;
+  gap: var(--ui-space-4);
+  padding-block: var(--ui-space-2);
+}
+
+.importMeta {
+  @apply flex flex-wrap items-center text-muted-foreground;
+  gap: var(--ui-space-2);
+  font-size: var(--ui-font-caption);
+}
+
+.findingList {
+  @apply flex flex-col rounded-lg bg-muted/40;
+  gap: 6px;
+  padding: var(--ui-space-3);
+}
+
+.finding,
+.blockingFinding {
+  @apply m-0 text-muted-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-compact);
+}
+
+.blockingFinding {
+  color: var(--status-danger-foreground, var(--destructive));
+}
+
+.permissionHeader {
+  @apply flex items-end justify-between gap-4;
+}
+
+.permissionHeader h3,
+.permissionHeader p {
+  @apply m-0;
+}
+
+.permissionHeader h3 {
+  font-size: var(--ui-font-body);
+  font-weight: 650;
+}
+
+.permissionHeader p,
+.permissionEmpty {
+  @apply text-muted-foreground;
+  margin-top: 3px;
+  font-size: var(--ui-font-caption);
+}
+
+.permissionList {
+  @apply flex flex-col overflow-hidden rounded-xl border border-border;
+}
+
+.permissionRow {
+  @apply flex cursor-pointer items-start gap-3 border-b border-border last:border-b-0;
+  padding: var(--ui-space-3);
+}
+
+.permissionCopy {
+  @apply flex min-w-0 flex-1 flex-col text-muted-foreground;
+  gap: 3px;
+  font-size: var(--ui-font-caption);
+}
+
+.permissionTitle {
+  @apply flex flex-wrap items-center text-foreground;
+  gap: 6px;
+  font-size: var(--ui-font-body-sm);
+  font-weight: 600;
+}
+
+.permissionCopy code {
+  @apply text-muted-foreground;
+  font-size: 11px;
+}
+
+.trustRow {
+  @apply flex cursor-pointer items-start gap-3 rounded-lg border;
+  border-color: color-mix(in srgb, var(--warning, #d97706) 30%, transparent);
+  background: color-mix(in srgb, var(--warning, #d97706) 7%, transparent);
+  padding: var(--ui-space-3);
   font-size: var(--ui-font-body-sm);
 }

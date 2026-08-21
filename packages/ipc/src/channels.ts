@@ -267,7 +267,8 @@ export enum IpcChannel {
   // System
   System_ListMods = 'system:list-mods',
   System_SetModEnabled = 'system:set-mod-enabled',
-  System_InstallModFromDirectory = 'system:install-mod-from-directory',
+  System_ScanModArchive = 'system:scan-mod-archive',
+  System_InstallScannedModArchive = 'system:install-scanned-mod-archive',
   System_UninstallMod = 'system:uninstall-mod',
   System_RollbackMod = 'system:rollback-mod',
   /** 撤销一个 mod 的一位 Ring 0 权限（授权的反向操作，同粒度）。 */

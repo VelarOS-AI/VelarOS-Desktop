@@ -21,11 +21,10 @@ import { fileURLToPath } from 'node:url'
 
 import { invokeModCapability } from '../../apps/desktop/src/main/kernel/ModCapabilityBroker.ts'
 import {
-  BundledOfficialTrust,
   CommunityRequestablePermissions,
   DesktopModPermissionBroker,
-  isOfficialOnlyPermission,
-  OfficialOnlyPermissions,
+  isKnownModPermission,
+  ModPermissionCatalog,
 } from '../../apps/desktop/src/main/kernel/ModPermissionBroker.ts'
 import { parseModShellContributions } from '../../apps/desktop/src/main/kernel/ModShellContributions.ts'
 import { resolveModShellSlotContributions } from '../../apps/desktop/src/renderer/src/features/shell/contributions/modShellContributionModel.ts'
@@ -125,7 +124,10 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
   })
 
   step('① 信任级门：槽位与 t3 渲染档同一道门，不给槽位第二套信任语义', () => {
-    const passed = declare({ 'message.codeBlock': { tier: 't3', ...slotModule() } }, 'marketplace-signed')
+    const passed = declare(
+      { 'message.codeBlock': { tier: 't3', ...slotModule() } },
+      'marketplace-signed'
+    )
     assert.deepEqual(passed.declaration.slots[0].module, {
       moduleId: 'acme.code',
       entry: 'slots/code.js',
@@ -136,9 +138,15 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
   })
 
   step('① 形态宽容：ui.slots 非对象按空处理，不拒整个 mod', () => {
-    const parsed = parseUi({ slots: 'nope', actions: [{ id: 'a', tooltip: 'A', command: { kind: 'open-url', url: 'https://a.example' } }] })
+    const parsed = parseUi({
+      slots: 'nope',
+      actions: [{ id: 'a', tooltip: 'A', command: { kind: 'open-url', url: 'https://a.example' } }],
+    })
     assert.deepEqual(parsed.declaration.slots, [])
-    assert.deepEqual(parsed.declaration.actions.map((item) => item.id), ['a'])
+    assert.deepEqual(
+      parsed.declaration.actions.map((item) => item.id),
+      ['a']
+    )
     assert.ok(parsed.diagnostics.some((line) => line.includes('ui.slots')))
   })
 }
@@ -294,7 +302,7 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
 {
   const invocation = {
     capabilityId: 'velaros.browser',
-    operation: 'open_page',
+    operation: 'close_session',
     contributionId: 'mod.acme.open',
     modId: 'acme',
     input: { sessionId: 's1' },
@@ -308,7 +316,7 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
     const ports = {
       resolveCapability: () => ({
         getOperationMetadata: (operation) =>
-          operation === 'open_page' ? { permissions: [] } : undefined,
+          operation === 'close_session' ? { permissions: [] } : undefined,
         invoke: (operation, scope, input) => {
           invoked.push([operation, input])
           return { opened: true }
@@ -318,7 +326,12 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
         permissionRequests.push([capabilityId, request.permission])
         return Promise.resolve({ status: 'granted' })
       },
-      resolveOrigin: () => Promise.resolve({ active: true, trust: 'bundled-official' }),
+      resolveOrigin: () =>
+        Promise.resolve({
+          active: true,
+          trust: 'bundled-official',
+          declaredPermissions: ['browser:control', 'a:read', 'a:write', 'a:admin'],
+        }),
       audit: (entry) => audit.push(entry),
       ...overrides,
     }
@@ -334,35 +347,46 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
     assert.equal(audit[0].decision, 'unavailable')
   })
 
-  await asyncStep('④ 未知操作 → unavailable（在申请权限之前就拒，不让权限门替我们猜语义）', async () => {
-    const { ports, permissionRequests, invoked } = createPorts()
-    const result = await invokeModCapability({ ...invocation, operation: 'delete_everything' }, ports)
-    assert.equal(result.status, 'unavailable')
-    assert.deepEqual(permissionRequests, [])
-    assert.deepEqual(invoked, [])
-  })
+  await asyncStep(
+    '④ 未知操作 → unavailable（在申请权限之前就拒，不让权限门替我们猜语义）',
+    async () => {
+      const { ports, permissionRequests, invoked } = createPorts()
+      const result = await invokeModCapability(
+        { ...invocation, operation: 'delete_everything' },
+        ports
+      )
+      assert.equal(result.status, 'unavailable')
+      assert.deepEqual(permissionRequests, [])
+      assert.deepEqual(invoked, [])
+    }
+  )
 
-  await asyncStep('④ 非激活 mod / 缺身份 / 坏 input → denied（渲染层身份只是线索，主进程重判）', async () => {
-    const inactive = createPorts({ resolveOrigin: () => Promise.resolve({ active: false, trust: 'bundled-official' }) })
-    assert.equal((await invokeModCapability(invocation, inactive.ports)).status, 'denied')
-    assert.deepEqual(inactive.invoked, [])
+  await asyncStep(
+    '④ 非激活 mod / 缺身份 / 坏 input → denied（渲染层身份只是线索，主进程重判）',
+    async () => {
+      const inactive = createPorts({
+        resolveOrigin: () => Promise.resolve({ active: false, trust: 'bundled-official' }),
+      })
+      assert.equal((await invokeModCapability(invocation, inactive.ports)).status, 'denied')
+      assert.deepEqual(inactive.invoked, [])
 
-    const unknown = createPorts({ resolveOrigin: () => Promise.resolve(null) })
-    assert.equal((await invokeModCapability(invocation, unknown.ports)).status, 'denied')
+      const unknown = createPorts({ resolveOrigin: () => Promise.resolve(null) })
+      assert.equal((await invokeModCapability(invocation, unknown.ports)).status, 'denied')
 
-    const anonymous = createPorts()
-    assert.equal(
-      (await invokeModCapability({ ...invocation, modId: '  ' }, anonymous.ports)).status,
-      'denied'
-    )
+      const anonymous = createPorts()
+      assert.equal(
+        (await invokeModCapability({ ...invocation, modId: '  ' }, anonymous.ports)).status,
+        'denied'
+      )
 
-    const badInput = createPorts()
-    assert.equal(
-      (await invokeModCapability({ ...invocation, input: 'nope' }, badInput.ports)).status,
-      'denied'
-    )
-    assert.deepEqual(badInput.invoked, [])
-  })
+      const badInput = createPorts()
+      assert.equal(
+        (await invokeModCapability({ ...invocation, input: 'nope' }, badInput.ports)).status,
+        'denied'
+      )
+      assert.deepEqual(badInput.invoked, [])
+    }
+  )
 
   await asyncStep('④ 空 capabilityId / 空 operation → denied（不猜默认操作）', async () => {
     const { ports, invoked } = createPorts()
@@ -370,25 +394,54 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
       (await invokeModCapability({ ...invocation, capabilityId: '  ' }, ports)).status,
       'denied'
     )
-    assert.equal((await invokeModCapability({ ...invocation, operation: '' }, ports)).status, 'denied')
+    assert.equal(
+      (await invokeModCapability({ ...invocation, operation: '' }, ports)).status,
+      'denied'
+    )
     assert.deepEqual(invoked, [])
   })
 
-  await asyncStep('⑤ 默认 deny：声明了权限位的操作在无策略宿主上恒被拒，且不到 invoke', async () => {
-    const { ports, invoked, audit } = createPorts({
+  await asyncStep('⑤ manifest 未声明的权限在申请用户批准之前就拒绝', async () => {
+    const { ports, permissionRequests, invoked } = createPorts({
       resolveCapability: () => ({
-        getOperationMetadata: () => ({ permissions: ['browser:control'] }),
-        invoke: () => assert.fail('被拒的操作不该到达 invoke'),
+        getOperationMetadata: () => ({ permissions: ['fs:write'] }),
+        invoke: () => assert.fail('未声明权限的操作不该进入 invoke'),
       }),
-      requestPermission: () =>
-        Promise.resolve({ status: 'denied', reason: 'Permission "browser:control" is denied by the host default' }),
+      resolveOrigin: () =>
+        Promise.resolve({
+          active: true,
+          trust: 'local-dev',
+          declaredPermissions: [],
+        }),
     })
     const result = await invokeModCapability(invocation, ports)
     assert.equal(result.status, 'denied')
-    assert.match(result.reason, /host default/)
+    assert.match(result.reason, /manifest|未.*声明/u)
+    assert.deepEqual(permissionRequests, [])
     assert.deepEqual(invoked, [])
-    assert.deepEqual(audit[0].permissions, ['browser:control'])
   })
+
+  await asyncStep(
+    '⑤ 默认 deny：声明了权限位的操作在无策略宿主上恒被拒，且不到 invoke',
+    async () => {
+      const { ports, invoked, audit } = createPorts({
+        resolveCapability: () => ({
+          getOperationMetadata: () => ({ permissions: ['browser:control'] }),
+          invoke: () => assert.fail('被拒的操作不该到达 invoke'),
+        }),
+        requestPermission: () =>
+          Promise.resolve({
+            status: 'denied',
+            reason: 'Permission "browser:control" is denied by the host default',
+          }),
+      })
+      const result = await invokeModCapability(invocation, ports)
+      assert.equal(result.status, 'denied')
+      assert.match(result.reason, /host default/)
+      assert.deepEqual(invoked, [])
+      assert.deepEqual(audit[0].permissions, ['browser:control'])
+    }
+  )
 
   await asyncStep('⑤ 逐权限位申请：多权限操作里任一被拒即整体拒（拒了就不再往下问）', async () => {
     const asked = []
@@ -415,7 +468,7 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
     const { ports, invoked, audit } = createPorts()
     const result = await invokeModCapability(invocation, ports)
     assert.deepEqual(result, { status: 'ok', result: { opened: true } })
-    assert.deepEqual(invoked, [['open_page', { sessionId: 's1' }]])
+    assert.deepEqual(invoked, [['close_session', { sessionId: 's1' }]])
     assert.equal(audit[0].decision, 'ok')
   })
 
@@ -439,7 +492,7 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
     assert.equal(audit.length, 1)
     assert.deepEqual(audit[0], {
       capabilityId: 'velaros.browser',
-      operation: 'open_page',
+      operation: 'close_session',
       modId: 'acme',
       contributionId: 'mod.acme.open',
       decision: 'ok',
@@ -563,13 +616,10 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
   })
 }
 
-// ─── ⑧：§15 Ring 0 权限位分档执法 ──────────────────────────────────────────
-//
-// 判决：官方专属位（`process:exec` / `fs:write` / `agent:execute` + 一切表外未知位）对非
-// `bundled-official` 调用方**直接 denied，且不弹授权框**——弹框等于告诉用户「你可以点同意」，
-// 而这一档没有同意这条路。社区可申请位（`fs:read` / `browser:control`）机制原样不动。
+// ─── ⑧：Ring 0 公开权限目录 + 风险分级 ─────────────────────────────────────
+// 已知权限都允许外部 Mod 声明并请求批准；未知位没有稳定说明与风险级，默认拒绝。
 {
-  const createBroker = (trust, { storedGrant = false } = {}) => {
+  const createBroker = ({ storedGrant = false, approve = true } = {}) => {
     const prompts = []
     const audit = []
     const written = []
@@ -583,112 +633,80 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
       prompt: {
         requestGrant: async (request) => {
           prompts.push(request)
-          return true
+          return approve
         },
       },
-      resolveTrust: () => trust,
       audit: (entry) => audit.push(entry),
     })
     return { broker, prompts, audit, written }
   }
   const ask = (broker, permission, modId = 'acme.demo') =>
     broker.request({ moduleId: modId, generation: 1, permission })
-  // 社区档的三种真实取值：签名市场件、本地开发件、以及回查不到（未装载 / 已停用）。
-  const communityTrusts = ['marketplace-signed', 'local-dev', null]
-
-  step('⑧ 分档表自洽：官方档表内位确实落官方档，社区白名单位确实不落', () => {
-    for (const permission of OfficialOnlyPermissions)
-      assert.ok(isOfficialOnlyPermission(permission), `${permission} 必须是官方专属档`)
-    for (const permission of CommunityRequestablePermissions)
-      assert.ok(!isOfficialOnlyPermission(permission), `${permission} 必须留在社区可申请档`)
+  step('⑧ 公开目录自洽：id 唯一、风险级完整、全部可申请', () => {
+    assert.deepEqual(
+      CommunityRequestablePermissions,
+      ModPermissionCatalog.map((permission) => permission.id)
+    )
+    assert.equal(
+      new Set(CommunityRequestablePermissions).size,
+      CommunityRequestablePermissions.length
+    )
+    for (const permission of ModPermissionCatalog) {
+      assert.ok(isKnownModPermission(permission.id))
+      assert.ok(['standard', 'sensitive', 'high'].includes(permission.risk))
+      assert.ok(permission.label.length > 0 && permission.description.length > 0)
+    }
   })
 
-  await asyncStep('⑧ 官方专属位 × 社区信任级 → 恒 denied，且 prompt 端口零调用', async () => {
-    for (const trust of communityTrusts)
-      for (const permission of OfficialOnlyPermissions) {
-        const { broker, prompts, audit, written } = createBroker(trust)
-        const decision = await ask(broker, permission)
-        assert.equal(decision.status, 'denied', `${permission} @ ${trust} 必须被拒`)
-        assert.match(decision.reason, /仅官方扩展可用/u, '拒绝文案必须说清这是分档，不是用户拒了')
-        assert.deepEqual(prompts, [], `${permission} @ ${trust} 不该弹授权框`)
-        assert.deepEqual(written, [], '被分档拒掉的位不许落进授权账本')
-        assert.deepEqual(audit.map((entry) => entry.source), ['official-only-tier'])
-      }
-  })
-
-  await asyncStep('⑧ 表外未知位从严：没进社区白名单的一律按官方档拒（fail-closed）', async () => {
-    // `process:exec:unsafe` 今天就在 i18n 权限表里，是这条规则的现役用例，不是假想。
-    for (const permission of ['process:exec:unsafe', 'wildcard:brand-new-bit', 'fs:*']) {
-      const { broker, prompts } = createBroker('marketplace-signed')
+  await asyncStep('⑧ 目录外未知位从严拒绝，且不弹没有风险说明的通用授权框', async () => {
+    for (const permission of ['wildcard:brand-new-bit', 'fs:*']) {
+      const { broker, prompts, audit } = createBroker()
       assert.equal((await ask(broker, permission)).status, 'denied', `${permission} 必须从严`)
       assert.deepEqual(prompts, [])
+      assert.deepEqual(
+        audit.map((entry) => entry.source),
+        ['unknown-permission']
+      )
     }
   })
 
-  await asyncStep('⑧ 分档在查账本之前：存量旧授权救不了社区档的官方专属位', async () => {
-    const { broker, prompts, audit } = createBroker('marketplace-signed', { storedGrant: true })
-    const decision = await broker.request({ moduleId: 'acme.demo', generation: 1, permission: 'fs:write' })
-    assert.equal(decision.status, 'denied', '分档规则上线前落盘的批准必须当场失效')
+  await asyncStep('⑧ 未知位检查在查账本之前：历史脏授权不能让未来权限生效', async () => {
+    const { broker, prompts, audit } = createBroker({ storedGrant: true })
+    const decision = await ask(broker, 'future:unknown')
+    assert.equal(decision.status, 'denied')
     assert.deepEqual(prompts, [])
-    assert.equal(audit[0].source, 'official-only-tier', '来源不能记成 stored-grant')
+    assert.equal(audit[0].source, 'unknown-permission')
   })
 
-  await asyncStep('⑧ 官方档放行到授权面，不是自动 granted（默认 deny 铁律没被分档架空）', async () => {
-    for (const permission of OfficialOnlyPermissions) {
-      const { broker, prompts, written } = createBroker(BundledOfficialTrust)
+  await asyncStep('⑧ 高级能力与常规能力同样可申请，但都不是自动 granted', async () => {
+    for (const permission of CommunityRequestablePermissions) {
+      const { broker, prompts, written } = createBroker()
       assert.equal((await ask(broker, permission)).status, 'granted')
-      assert.equal(prompts.length, 1, `${permission} 对官方件仍须过一次用户授权`)
+      assert.equal(prompts.length, 1, `${permission} 必须过一次用户授权`)
       assert.deepEqual(written, [['acme.demo', permission]])
     }
-    // 官方件被用户点了「拒绝」照样是 denied：分档只决定「能不能问」，不决定答案。
-    const refusing = new DesktopModPermissionBroker({
-      grants: { isGranted: () => false, grant: async () => {} },
-      prompt: { requestGrant: async () => false },
-      resolveTrust: () => BundledOfficialTrust,
-    })
-    assert.equal((await ask(refusing, 'fs:write')).status, 'denied')
   })
 
-  await asyncStep('⑧ 社区可申请位机制不动：仍是默认 deny → 弹框 → 记住', async () => {
-    for (const trust of communityTrusts)
-      for (const permission of CommunityRequestablePermissions) {
-        const { broker, prompts, written } = createBroker(trust)
-        assert.equal((await ask(broker, permission)).status, 'granted')
-        assert.equal(prompts.length, 1, `${permission} @ ${trust} 必须照旧问用户`)
-        assert.deepEqual(written, [['acme.demo', permission]])
-      }
+  await asyncStep('⑧ 用户拒绝高级能力仍是 denied，且不落账', async () => {
+    const { broker, prompts, written } = createBroker({ approve: false })
+    assert.equal((await ask(broker, 'process:exec:unsafe')).status, 'denied')
+    assert.equal(prompts.length, 1)
+    assert.deepEqual(written, [])
   })
 
-  step('⑧ 信任级只从激活态回查取，不读调用方自填的 details', () => {
+  await asyncStep('⑧ 已落盘的已知授权直接复用，不重复弹框', async () => {
+    const { broker, prompts, audit } = createBroker({ storedGrant: true })
+    assert.equal((await ask(broker, 'fs:write')).status, 'granted')
+    assert.deepEqual(prompts, [])
+    assert.equal(audit[0].source, 'stored-grant')
+  })
+
+  step('⑧ 公开目录检查排在账本与弹框之前', () => {
     const brokerSource = readSource('apps/desktop/src/main/kernel/ModPermissionBroker.ts')
     const code = brokerSource.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/\/\/.*$/gmu, '')
     assert.ok(
-      /this\.ports\.resolveTrust\(modId\)/u.test(code),
-      '分档必须拿宿主认定的调用方身份去回查信任级'
-    )
-    // `details` 属于 KernelModulePermissionRequest —— 模块侧可原样透传。读它判档 =
-    // 社区 mod 自称 bundled-official 就能拿到 process:exec。
-    assert.ok(
-      !/details[\s\S]{0,20}\.trust|trust[^\n]*details/u.test(code),
-      'broker 不许从 details 里取信任级：那是调用方自己填的字段，可伪造'
-    )
-    assert.ok(
-      code.indexOf('isOfficialOnlyPermission(') < code.indexOf('this.ports.grants.isGranted('),
-      '分档执法必须排在查账本与弹框之前'
-    )
-  })
-
-  step('⑧ 装配层把信任级绑到激活态报告，不给第二个信任级来源', () => {
-    const compositionSource = readSource('apps/desktop/src/main/bootstrap/Composition.ts')
-    assert.ok(
-      /resolveTrust: \(modId\) =>\s*modServiceRef\?\.resolveShellCapabilityOrigin\(modId\)\?\.trust \?\? null,/u.test(
-        compositionSource
-      ),
-      '装配层必须把 resolveTrust 绑到 modService 的激活态回查'
-    )
-    assert.ok(
-      /modServiceRef = modService/u.test(compositionSource),
-      '延迟解引用的闭包必须真的被赋值，否则信任级永远是 null'
+      code.indexOf('isKnownModPermission(') < code.indexOf('this.ports.grants.isGranted('),
+      '未知位拒绝必须排在查账本与弹框之前'
     )
   })
 }

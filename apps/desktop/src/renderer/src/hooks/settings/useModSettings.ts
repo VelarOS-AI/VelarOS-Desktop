@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 
-import type { SystemModOverview } from '@velaros/ipc'
+import type { SystemModArchiveScanReport, SystemModOverview } from '@velaros/ipc'
 
 import { useMemoizedFn } from '@hooks/generic'
 import { notifyShellModContributionsChanged } from '@utils/shell/shellContributionEvents'
@@ -12,8 +12,11 @@ export interface ModSettingsViewModel {
   overview: Nullable<SystemModOverview>
   busy: boolean
   message: Nullable<string>
+  pendingImport: Nullable<SystemModArchiveScanReport>
   refresh: () => void
-  installFromDirectory: () => void
+  scanArchive: (path?: string) => void
+  cancelImport: () => void
+  installPendingImport: (grantedPermissions: readonly string[], trustConfirmed: boolean) => void
   setEnabled: (id: string, enabled: boolean) => void
   /** 两段式卸载第二段（§3.7）：clearData=false 保留数据，=true 清数据。 */
   uninstall: (id: string, clearData: boolean) => void
@@ -22,8 +25,7 @@ export interface ModSettingsViewModel {
   /**
    * 撤销该 mod 的一位 Ring 0 权限。
    *
-   * 只有撤销、没有授予：授予只在主进程 broker 的原生授权模态里发生（用户当场看着文案点同意）。
-   * 渲染层多一个「授予」按钮就等于多一条绕过 Ring 0 的授权面。
+   * 安装完成后的常规管理只有撤销；初始授予只在绑定扫描摘要的导入确认事务里发生。
    */
   revokePermission: (modId: string, permission: string) => void
 }
@@ -39,6 +41,7 @@ export function useModSettings(): ModSettingsViewModel {
   const [overview, setOverview] = useState<Nullable<SystemModOverview>>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<Nullable<string>>(null)
+  const [pendingImport, setPendingImport] = useState<Nullable<SystemModArchiveScanReport>>(null)
 
   const load = useCallback(async () => {
     const result = await rendererIpc.settings.listMods()
@@ -60,25 +63,53 @@ export function useModSettings(): ModSettingsViewModel {
     void load()
   })
 
-  const installFromDirectory = useMemoizedFn((): void => {
+  const scanArchive = useMemoizedFn((path?: string): void => {
     setBusy(true)
+    setMessage(null)
     void rendererIpc.settings
-      .installModFromDirectory()
-      .then(async (result) => {
+      .scanModArchive(path ? { path } : undefined)
+      .then((result) => {
         if (!result.ok) {
           setMessage(result.error.message)
           return
         }
-        const installed = t('settings.modsInstalled', { id: result.data.packId })
-        setMessage(
-          result.data.reloadRequired
-            ? `${installed} ${t('settings.modsReloadRequired')}`
-            : installed
-        )
-        await load()
+        setPendingImport(result.data)
       })
       .finally(() => setBusy(false))
   })
+
+  const cancelImport = useMemoizedFn((): void => setPendingImport(null))
+
+  const installPendingImport = useMemoizedFn(
+    (grantedPermissions: readonly string[], trustConfirmed: boolean): void => {
+      const scan = pendingImport
+      if (!scan) return
+      setBusy(true)
+      void rendererIpc.settings
+        .installScannedModArchive({
+          scanId: scan.scanId,
+          digest: scan.digest,
+          trustConfirmed,
+          grantedPermissions,
+          enable: true,
+        })
+        .then(async (result) => {
+          if (!result.ok) {
+            setMessage(result.error.message)
+            return
+          }
+          setPendingImport(null)
+          const installed = t('settings.modsInstalled', { id: result.data.packId })
+          setMessage(
+            result.data.reloadRequired
+              ? `${installed} ${t('settings.modsReloadRequired')}`
+              : installed
+          )
+          await load()
+        })
+        .finally(() => setBusy(false))
+    }
+  )
 
   const setEnabled = useMemoizedFn((id: string, enabled: boolean): void => {
     setBusy(true)
@@ -153,8 +184,11 @@ export function useModSettings(): ModSettingsViewModel {
     overview,
     busy,
     message,
+    pendingImport,
     refresh,
-    installFromDirectory,
+    scanArchive,
+    cancelImport,
+    installPendingImport,
     setEnabled,
     uninstall,
     rollback,

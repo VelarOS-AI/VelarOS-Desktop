@@ -1,6 +1,9 @@
 /** Desktop System IPC contracts. */
 
-import type { SystemBackgroundTaskTerminateResult, SystemDefaultEditorId } from '@velaros-ai/system/contracts'
+import type {
+  SystemBackgroundTaskTerminateResult,
+  SystemDefaultEditorId,
+} from '@velaros-ai/system/contracts'
 
 import type { ModSettingsDeclaration } from './desktopModSettingsContracts'
 import type { ModShellContributionDeclaration } from './desktopModShellContracts'
@@ -95,11 +98,11 @@ export type SystemModStatus = 'active' | 'partial' | 'rejected' | 'inactive'
  *
  * `internal` = 随包且未被壳标为可选，即基础设施：用户没有决策要做，注册表里不该占版面
  * （用户原话「系统内部的这些模块不要对外进行展示」）。`user` = 用户装的，或随包但被壳
- * 显式标为**可选能力**的（browser / game 这类）——必须露出来，否则打包版里
+ * 显式标为**可选能力**的（game / pet 这类）——必须露出来，否则打包版里
  * 根本没有启停入口。
  *
- * 判据是壳的**显式可选位**，不是「出厂默认开不开」：browser 默认必须开着又必须可停，
- * 拿默认态反推可选性会把它整个藏掉（§14 实现修正）。可选位的落点在 Desktop 随包注册侧
+ * 判据是壳的**显式可选位**，不是「出厂默认开不开」。Browser 虽由发布清单决定是否随包，
+ * 但作为内置实验工作区明确归 internal；可选位的落点在 Desktop 随包注册侧
  * （`Composition` 的 `OptionalBundledModIds`）。
  *
  * 永不让 mod 自报：恶意 mod 会自称 internal 把自己藏起来。
@@ -207,9 +210,62 @@ export interface SystemSetModEnabledResult {
   reloadRequired: boolean
 }
 
-export interface SystemInstallModFromDirectoryRequest {
-  /** 缺省时由主进程弹目录选择器。 */
-  directory?: string
+export type SystemModPermissionRisk = 'standard' | 'sensitive' | 'high'
+
+export interface SystemModPermissionRequestDescriptor {
+  id: string
+  label: string
+  description: string
+  risk: SystemModPermissionRisk
+}
+
+export interface SystemModArchiveFinding {
+  severity: 'info' | 'warning' | 'blocking'
+  code: string
+  message: string
+}
+
+export interface SystemScanModArchiveRequest {
+  /** 拖拽由 preload 解析成本地绝对路径；缺省时主进程弹 `.velarmod` 文件选择器。 */
+  path?: string
+}
+
+/** `.velarmod` 扫描完成后的只读信任确认快照。 */
+export interface SystemModArchiveScanReport {
+  scanId: string
+  digest: string
+  fileName: string
+  archiveBytes: number
+  expandedBytes: number
+  fileCount: number
+  mod: {
+    id: string
+    version: string
+    displayName: string
+    description: string
+    publisher: string
+  }
+  trust: {
+    kind: 'marketplace-signed' | 'user-imported'
+    label: string
+    signatureKeyId: Nullable<string>
+  }
+  permissions: readonly SystemModPermissionRequestDescriptor[]
+  contributions: Readonly<Record<string, number>>
+  findings: readonly SystemModArchiveFinding[]
+  installable: boolean
+}
+
+export interface SystemInstallScannedModArchiveRequest {
+  scanId: string
+  /** 绑定用户看到的那一份实物；文件在弹窗期间被替换时安装必须失败。 */
+  digest: string
+  /** 未签名外部包必须为 true；主进程不信任界面禁用态代替用户确认。 */
+  trustConfirmed: boolean
+  /** 只允许为扫描报告列出的权限子集；主进程会再次复核。 */
+  grantedPermissions: readonly string[]
+  /** 缺省 true；允许导入但暂不启用。 */
+  enable?: boolean
 }
 
 export interface SystemInstallModResult {

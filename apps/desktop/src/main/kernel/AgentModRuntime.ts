@@ -181,6 +181,8 @@ interface DesktopAgentModPackSummary {
   origin: string
   source: 'bundled' | 'pack'
   trust: string
+  /** 装载时由信封 `module.permissions` 盖章的申报权限。 */
+  permissions: readonly string[]
   status: AgentModActivationStatus | 'rejected'
   /** 已落地的贡献轴。 */
   activeAxes: readonly AgentModContributionAxisName[]
@@ -406,6 +408,7 @@ class DesktopAgentModRuntime {
       origin: state.origin,
       source: state.source,
       trust: state.trust,
+      permissions: state.permissions,
       status: state.status,
       activeAxes: state.activeAxes,
       absentAxes: state.absentAxes,
@@ -425,6 +428,7 @@ class DesktopAgentModRuntime {
         origin: rejection.origin,
         source: 'pack',
         trust: '',
+        permissions: [],
         status: 'rejected',
         activeAxes: [],
         absentAxes: [],

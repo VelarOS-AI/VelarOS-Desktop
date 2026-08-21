@@ -1,12 +1,19 @@
 import { Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 
-import type { ModSettingsDeclaration, ModShellContributionDeclaration } from '@velaros/ipc'
+import type {
+  ModSettingsDeclaration,
+  ModShellContributionDeclaration,
+  SystemInstallScannedModArchiveRequest,
+  SystemModArchiveScanReport,
+} from '@velaros/ipc'
 
 import type {
   DesktopAgentModPackRecord,
   DesktopAgentModPackStore,
   DesktopAgentModUninstallResult,
 } from '../storage/kernel/AgentModPackStore'
+import { VelarModArchiveImporter } from '../storage/kernel/VelarModArchive'
 
 import type {
   DesktopAgentModOverview,
@@ -23,13 +30,14 @@ type DesktopModPack = DesktopAgentModPackRecord
 /**
  * mod 门面看到的授权账本切面。
  *
- * **刻意没有 `grant`**：授予只能发生在 Ring 0 broker 里（用户当场看着原生模态点同意）。
- * 门面上开一个 grant 口，就等于给渲染层/IPC 一条绕过 broker 的授权面——那正是裁决 9
- * 说的「临时放行的替代实现」。
+ * 运行期临时授权只发生在 Ring 0 broker；唯一例外是 `.velarmod` 导入事务的
+ * `replaceGrantsForMod`：它只能消费主进程复扫票据确认过的 manifest 权限子集，并把用户在
+ * 导入对话框里的勾选作为该版本完整授权集落盘，不是通用 grant IPC。
  */
 interface ModServicePermissionGrantPort {
   listGrantsForMod(modId: string): readonly string[]
   revoke(modId: string, permission: string): Promise<boolean>
+  replaceGrantsForMod(modId: string, permissions: readonly string[]): Promise<void>
 }
 
 /** 一个 pack 在设置页的四态：加载 / 部分加载 / 拒载 / 未装载（含被停用）。 */
@@ -106,10 +114,9 @@ interface DesktopModOverview {
  *
  * 判据只有一条：随包件（`kind==='system'`）里，**壳显式标了可选位的**露面，其余是基础设施。
  *
- * 旧版拿 `defaultEnabled` 反推可选性（随包且默认开 → internal）。那条推断把两件事焊成了
- * 一件：浏览器工作区 mod 默认必须开着，按旧规则就被判成基础设施彻底藏起来，用户永远关不掉；
- * 反过来若为了露出它而把默认态改成关，浏览器就要用户先手动开一次才能用。默认态与可选性
- * 从此各占一位（§14 实现修正），可选位由随包注册侧显式给（`OptionalBundledModIds`），
+ * 旧版拿 `defaultEnabled` 反推可选性（随包且默认开 → internal），把默认态与产品露面焊成一件。
+ * 现在两者各占一位：Browser 明确是隐藏的内置实验工作区，Game / Pet 明确是用户可见官方 Mod；
+ * 可选位由随包注册侧显式给（`OptionalBundledModIds`），
  * mod 仍不能自报——否则恶意 mod 自称基础设施就能把自己藏进注册表看不见的地方。
  */
 function deriveModVisibility(
@@ -236,11 +243,12 @@ async function toPackView(
  */
 class DesktopModService {
   private readonly log = Log.tag('DesktopModService')
+  private readonly archiveImporter = new VelarModArchiveImporter()
 
   public constructor(
     private readonly packStore: DesktopAgentModPackStore,
     private readonly agentModRuntime: DesktopAgentModRuntime,
-    /** Ring 0 授权账本的只读 + 撤销面（授予只发生在主进程 broker 里，这里没有授予口）。 */
+    /** Ring 0 授权账本；导入确认是安装事务的一部分，运行期临时授权仍只走 broker。 */
     private readonly permissionGrants: ModServicePermissionGrantPort,
     private readonly lifecycle: {
       /** 增量启用成功后的运行态接线；拒载时不调用。 */
@@ -383,13 +391,37 @@ class DesktopModService {
     await this.packStore.migrateLegacyBundledActivation(migrationId, modId, legacyEnabled)
   }
 
-  public async installFromDirectory(
-    directory: string
+  /** 外部导入第一阶段：只读扫描并签发绑定文件摘要的短期确认票据。 */
+  public scanArchive(path: string): Promise<SystemModArchiveScanReport> {
+    return this.archiveImporter.scan(path)
+  }
+
+  /**
+   * 外部导入第二阶段：复扫同一实物 → 安装 → 用勾选结果替换授权集 → 按用户选择激活。
+   * renderer 传来的权限数组只能是扫描声明的子集，校验由 importer 在主进程执行。
+   */
+  public async installScannedArchive(
+    request: SystemInstallScannedModArchiveRequest
   ): Promise<{ pack: DesktopModPack; reloadRequired: boolean }> {
-    const pack = await this.packStore.installFromDirectory(directory)
-    if (!pack.enabled) return { pack, reloadRequired: false }
-    const activated = await this.agentModRuntime.activatePack(pack)
-    return { pack, reloadRequired: !activated }
+    const prepared = await this.archiveImporter.prepareInstall(request)
+    try {
+      const pack = await this.packStore.installStagedPack(prepared.stagingDirectory)
+      if (pack.id !== prepared.report.mod.id) {
+        throw new AppError('SECURITY', '安装阶段的 Mod 身份与扫描结果不一致。')
+      }
+
+      // 更新同 id 包时，取消勾选意味着明确收回上一版权限，不保留历史扩大面。
+      await this.permissionGrants.replaceGrantsForMod(pack.id, prepared.grantedPermissions)
+      if (request.enable === false) {
+        await this.packStore.setEnabled(pack.id, false)
+        return { pack: { ...pack, enabled: false }, reloadRequired: false }
+      }
+      const activated = await this.agentModRuntime.activatePack(pack)
+      if (activated) await this.lifecycle.onActivated?.(pack.id)
+      return { pack, reloadRequired: !activated }
+    } finally {
+      await prepared.cleanup()
+    }
   }
 
   /**
@@ -438,7 +470,9 @@ class DesktopModService {
    * 只认**领域 Loader 的激活报告**：停用 / 卸载后 mod 就从报告里消失，残留界面派发的意图
    * 因此当场失去调用资格。同步查（进程内报告），不读盘——权限判定路径上不该有 IO 抖动。
    */
-  public resolveShellCapabilityOrigin(modId: string): Nullable<{ active: boolean; trust: string }> {
+  public resolveShellCapabilityOrigin(
+    modId: string
+  ): Nullable<{ active: boolean; trust: string; declaredPermissions: readonly string[] }> {
     const summary = this.agentModRuntime
       .getOverview()
       .mods.find((candidate) => candidate.modId === modId)
@@ -447,6 +481,7 @@ class DesktopModService {
     return {
       active: summary.status === 'active' || summary.status === 'partial',
       trust: summary.trust,
+      declaredPermissions: summary.permissions,
     }
   }
 

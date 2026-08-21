@@ -6,6 +6,7 @@ import type {
   AgentModPackDescriptorLike,
   AgentModPackReader,
 } from '@velaros-ai/agent'
+import { BuiltinAgentModId } from '@velaros-ai/agent'
 import {
   AgentModPackProvidesId,
   parseVelarosModEnvelope,
@@ -189,6 +190,8 @@ export interface DesktopBundledAgentModDefinition {
     readonly publisher?: string
   }
   readonly bindings: AgentModBindings
+  /** 与外部包 `module.permissions` 同一语义；缺省为空。 */
+  readonly permissions?: readonly string[]
   /**
    * 产品壳自己解析的 `ui` 节（设置分组 / dock / 侧栏…）。
    *
@@ -264,7 +267,7 @@ function createDesktopAgentModPackReader(
             provides: [bundled.id, AgentModPackProvidesId],
             requires: [],
             optionalRequires: [],
-            permissions: [],
+            permissions: bundled.permissions ?? [],
             isolation: 'in-process',
           },
           agent: bundled.manifest,
@@ -716,9 +719,13 @@ class DesktopAgentModPackStore {
   }
 
   private assertPublishedBundledModId(id: string): void {
-    if (!this.unpublishedBundledModIds.has(id)) return
+    const bundled = this.bundledPacks.some((pack) => pack.id === id)
+    if (!bundled && !this.unpublishedBundledModIds.has(id) && id !== BuiltinAgentModId) return
 
-    throw new AppError('NOT_FOUND', `当前 Desktop 发行版未发布官方 Mod「${id}」`)
+    throw new AppError(
+      'CONFLICT',
+      `Mod id「${id}」由当前 Desktop 的内置 Mod 保留，外部包不能覆盖。`
+    )
   }
 
   private async readManifest(packDirectory: string): Promise<unknown> {

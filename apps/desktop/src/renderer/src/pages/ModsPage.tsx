@@ -1,12 +1,26 @@
-import { type ReactElement, useMemo } from 'react'
+import { type DragEvent, type ReactElement, useEffect, useMemo, useState } from 'react'
 import { ArrowClockwiseIcon, DownloadSimpleIcon } from '@phosphor-icons/react'
 import { isEmpty } from '@velaros-ai/core'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
+import { Checkbox } from '@velaros-ai/ui/primitives/forms/Checkbox'
 import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@velaros-ai/ui/primitives/overlays/Dialog'
 import { SettingsCard, SettingsRow, SettingsStatus } from '@velaros-ai/ui/product/layout/Settings'
 
-import type { ModSettingValue, SystemModPackDescriptor } from '@velaros/ipc'
+import type {
+  ModSettingValue,
+  SystemModArchiveScanReport,
+  SystemModPackDescriptor,
+  SystemModPermissionRisk,
+} from '@velaros/ipc'
 
 import { ModSettingsGroupSection } from '@components/settings/registry/ModSettingsGroupSection'
 import { useModSettings } from '@hooks/settings/useModSettings'
@@ -14,10 +28,191 @@ import { useModSettingValues } from '@hooks/settings/useModSettingValues'
 import { ModStatusLabelKey, ModStatusTone } from '@utils/settings/modPackPresentation'
 import type { MessageKey, TranslateParams } from '@/i18n'
 import { useI18n } from '@/i18n'
+import { resolveDroppedFilePath } from '@/ipc'
 
 import styles from './ModsPage.module.css'
 
 type Translate = (key: MessageKey, params?: TranslateParams) => string
+
+const PermissionRiskTone: Record<SystemModPermissionRisk, 'info' | 'warning' | 'danger'> = {
+  standard: 'info',
+  sensitive: 'warning',
+  high: 'danger',
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}
+
+function ModImportDialog({
+  scan,
+  busy,
+  t,
+  onCancel,
+  onInstall,
+}: {
+  scan: Nullable<SystemModArchiveScanReport>
+  busy: boolean
+  t: Translate
+  onCancel: () => void
+  onInstall: (permissions: readonly string[], trustConfirmed: boolean) => void
+}): ReactElement {
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [trusted, setTrusted] = useState(false)
+
+  useEffect(() => {
+    setSelected(new Set())
+    setTrusted(false)
+  }, [scan?.scanId])
+
+  const selectAll = (): void => {
+    setSelected(new Set(scan?.permissions.map((permission) => permission.id) ?? []))
+  }
+  const canInstall = !!scan?.installable && (scan.trust.kind !== 'user-imported' || trusted)
+
+  return (
+    <Dialog open={!!scan} onOpenChange={(open) => !open && !busy && onCancel()}>
+      <DialogContent className={styles.importDialog} showClose={!busy}>
+        <DialogHeader>
+          <DialogTitle>
+            {t('modsPage.importTitle', { name: scan?.mod.displayName ?? '' })}
+          </DialogTitle>
+          <DialogDescription>
+            {t('modsPage.importDescription', {
+              id: scan?.mod.id ?? '',
+              version: scan?.mod.version ?? '',
+            })}
+          </DialogDescription>
+        </DialogHeader>
+
+        {!!scan && (
+          <div className={styles.importBody}>
+            <div className={styles.importMeta}>
+              <SettingsStatus
+                tone={scan.trust.kind === 'marketplace-signed' ? 'success' : 'warning'}
+              >
+                {scan.trust.label}
+              </SettingsStatus>
+              <span>{scan.fileName}</span>
+              <span>{formatBytes(scan.archiveBytes)}</span>
+              <span>{t('modsPage.importFiles', { count: scan.fileCount })}</span>
+            </div>
+
+            {scan.findings.length > 0 && (
+              <div className={styles.findingList}>
+                {scan.findings.map((finding) => (
+                  <p
+                    key={`${finding.code}:${finding.message}`}
+                    className={
+                      finding.severity === 'blocking' ? styles.blockingFinding : styles.finding
+                    }
+                  >
+                    {finding.message}
+                  </p>
+                ))}
+              </div>
+            )}
+
+            <div className={styles.permissionHeader}>
+              <div>
+                <h3>{t('modsPage.importPermissions')}</h3>
+                <p>{t('modsPage.importPermissionsHint')}</p>
+              </div>
+              <div className={styles.pills}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => setSelected(new Set())}
+                >
+                  {t('modsPage.approveNone')}
+                </Button>
+                <Button variant="outline" size="sm" disabled={busy} onClick={selectAll}>
+                  {t('modsPage.approveAll')}
+                </Button>
+              </div>
+            </div>
+
+            {scan.permissions.length === 0 ? (
+              <p className={styles.permissionEmpty}>{t('modsPage.noPermissionsRequested')}</p>
+            ) : (
+              <div className={styles.permissionList}>
+                {scan.permissions.map((permission) => (
+                  <label key={permission.id} className={styles.permissionRow}>
+                    <Checkbox
+                      checked={selected.has(permission.id)}
+                      disabled={busy}
+                      size="sm"
+                      onCheckedChange={(checked) => {
+                        setSelected((current) => {
+                          const next = new Set(current)
+                          if (checked) next.add(permission.id)
+                          else next.delete(permission.id)
+                          return next
+                        })
+                      }}
+                    />
+                    <span className={styles.permissionCopy}>
+                      <span className={styles.permissionTitle}>
+                        {permission.label}
+                        <SettingsStatus tone={PermissionRiskTone[permission.risk]}>
+                          {t(`modsPage.permissionRisk.${permission.risk}`)}
+                        </SettingsStatus>
+                      </span>
+                      <span>{permission.description}</span>
+                      <code>{permission.id}</code>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            )}
+
+            {scan.trust.kind === 'user-imported' && (
+              <label className={styles.trustRow}>
+                <Checkbox
+                  checked={trusted}
+                  disabled={busy}
+                  size="sm"
+                  onCheckedChange={setTrusted}
+                />
+                <span>{t('modsPage.trustExternalSource')}</span>
+              </label>
+            )}
+          </div>
+        )}
+
+        <DialogFooter>
+          <Button variant="outline" size="sm" disabled={busy} onClick={onCancel}>
+            {t('common.cancel')}
+          </Button>
+          <Button
+            size="sm"
+            disabled={busy || !canInstall}
+            onClick={() => onInstall([...selected], trusted)}
+          >
+            {t('modsPage.installSelected', { count: selected.size })}
+          </Button>
+          {!!scan?.permissions.length && (
+            <Button
+              size="sm"
+              disabled={busy || !canInstall}
+              onClick={() =>
+                onInstall(
+                  scan.permissions.map((permission) => permission.id),
+                  trusted
+                )
+              }
+            >
+              {t('modsPage.approveAllAndInstall')}
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
 
 /**
  * Mods 管理页 —— 注册表**不再住设置页**，列出灵活的社区、用户与官方可选扩展。
@@ -130,7 +325,6 @@ function ModCard({
             </Button>
           </SettingsRow>
         ))}
-
       </SettingsCard>
 
       {/*
@@ -159,13 +353,26 @@ export default function ModsPage(): ReactElement {
     overview,
     busy,
     message,
+    pendingImport,
     refresh,
-    installFromDirectory,
+    scanArchive,
+    cancelImport,
+    installPendingImport,
     setEnabled,
     uninstall,
     revokePermission,
   } = useModSettings()
   const settingValues = useModSettingValues()
+  const [dragging, setDragging] = useState(false)
+
+  const acceptArchiveDrop = (event: DragEvent<HTMLDivElement>): void => {
+    event.preventDefault()
+    setDragging(false)
+    const file = event.dataTransfer.files[0]
+    if (!file) return
+    const path = resolveDroppedFilePath(file)
+    if (path) scanArchive(path)
+  }
 
   /**
    * internal（随包且出厂默认启用的基础设施）不渲染；**官方可选能力包照列**。
@@ -205,12 +412,35 @@ export default function ModsPage(): ReactElement {
               variant="ghost"
               size="icon-sm"
               disabled={busy}
-              onClick={installFromDirectory}
+              onClick={() => scanArchive()}
             >
               <DownloadSimpleIcon size={17} />
             </IconButton>
           </div>
         </header>
+
+        <div
+          className={`${styles.dropZone} ${dragging ? styles.dropZoneActive : ''}`}
+          onClick={() => !busy && scanArchive()}
+          onDragEnter={(event) => {
+            event.preventDefault()
+            setDragging(true)
+          }}
+          onDragOver={(event) => event.preventDefault()}
+          onDragLeave={(event) => {
+            if (event.currentTarget === event.target) setDragging(false)
+          }}
+          onDrop={acceptArchiveDrop}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') scanArchive()
+          }}
+        >
+          <DownloadSimpleIcon size={20} />
+          <span>{t('modsPage.dropArchive')}</span>
+          <small>{t('modsPage.archiveFormatHint')}</small>
+        </div>
 
         <div className={styles.summaryCounts}>
           <SettingsStatus>
@@ -256,6 +486,13 @@ export default function ModsPage(): ReactElement {
           ))}
         </div>
       </div>
+      <ModImportDialog
+        scan={pendingImport}
+        busy={busy}
+        t={t}
+        onCancel={cancelImport}
+        onInstall={installPendingImport}
+      />
     </div>
   )
 }

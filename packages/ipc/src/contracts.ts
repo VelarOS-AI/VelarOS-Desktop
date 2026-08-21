@@ -227,14 +227,15 @@ import type {
   SessionMemoryCaptureState,
   SystemBackgroundTasksChangedEvent,
   SystemDefaultEditorOption,
-  SystemInstallModFromDirectoryRequest,
   SystemInstallModResult,
+  SystemInstallScannedModArchiveRequest,
   SystemLocalAttachmentFileRequest,
   SystemLocalAttachmentFileResult,
   SystemLocalAttachmentFileWriteRequest,
   SystemLocalAttachmentFileWriteResult,
   SystemLocalSpeechTranscriptionRequest,
   SystemLocalSpeechTranscriptionResult,
+  SystemModArchiveScanReport,
   SystemModOverview,
   SystemNotificationPermissionStatus,
   SystemPathActionRequest,
@@ -242,6 +243,7 @@ import type {
   SystemRevokeModPermissionRequest,
   SystemRevokeModPermissionResult,
   SystemRollbackModRequest,
+  SystemScanModArchiveRequest,
   SystemSessionBackgroundTasksTerminateRequest,
   SystemSessionBackgroundTasksTerminateResult,
   SystemSetModEnabledRequest,
@@ -936,8 +938,12 @@ export type IpcRequestContracts = {
     SystemSetModEnabledRequest,
     Result<SystemSetModEnabledResult>
   >
-  [IpcChannel.System_InstallModFromDirectory]: IpcRequestContract<
-    SystemInstallModFromDirectoryRequest,
+  [IpcChannel.System_ScanModArchive]: IpcRequestContract<
+    SystemScanModArchiveRequest,
+    Result<SystemModArchiveScanReport>
+  >
+  [IpcChannel.System_InstallScannedModArchive]: IpcRequestContract<
+    SystemInstallScannedModArchiveRequest,
     Result<SystemInstallModResult>
   >
   [IpcChannel.System_UninstallMod]: IpcRequestContract<

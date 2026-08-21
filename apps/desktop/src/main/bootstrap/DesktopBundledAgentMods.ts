@@ -15,6 +15,7 @@ import {
 } from '@shared/mods/DesktopModReleaseProfile'
 import { PetModId } from '@shared/pet/PetMod'
 
+import { createAgentEnginesBundledModDefinition } from '../agent/engines/AgentEnginesMod'
 import { createWebAgentBridgeBundledModDefinition } from '../external-agent/WebAgentBridgeMod'
 import { createPetBundledModDefinition } from '../pet/PetMod'
 import type { DesktopBundledAgentModDefinition } from '../storage/kernel/AgentModPackStore'
@@ -25,6 +26,7 @@ const RequiredBundledModFactories: readonly BundledModFactory[] = [
   createSystemBundledModDefinition,
   createProjectBundledModDefinition,
   createDevelopmentBundledModDefinition,
+  createAgentEnginesBundledModDefinition,
   createWebAgentBridgeBundledModDefinition,
 ]
 
@@ -36,6 +38,14 @@ const OptionalBundledModFactories: Record<DesktopConfigurableBundledModId, Bundl
   [GameModId]: createGameBundledModDefinition,
   [PetModId]: createPetBundledModDefinition,
 }
+
+/**
+ * 随发行版交付但允许普通用户在 Mods 页启停的官方 Mod。
+ *
+ * Browser 是内置实验工作区：仍由 release-mods.json 控制是否进入产物、仍走同一 Mod 装载链，
+ * 但不在 Mods 页露出。Game / Pet 才是用户可见的官方可选能力。
+ */
+const DesktopUserControllableBundledModIds: ReadonlySet<string> = new Set([GameModId, PetModId])
 
 interface DesktopBundledAgentModSelection {
   readonly bundledPacks: readonly DesktopBundledAgentModDefinition[]
@@ -66,7 +76,9 @@ export function createDesktopBundledAgentModSelection(options: {
       ...RequiredBundledModFactories.map((createDefinition) => createDefinition()),
       ...includedOptionalIds.map((id) => OptionalBundledModFactories[id]()),
     ],
-    optionalBundledModIds: new Set(includedOptionalIds),
+    optionalBundledModIds: new Set(
+      includedOptionalIds.filter((id) => DesktopUserControllableBundledModIds.has(id))
+    ),
     unpublishedBundledModIds: new Set(unpublishedIds),
   }
 }

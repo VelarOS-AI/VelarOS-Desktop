@@ -15,9 +15,19 @@
 //      穿越 id 与缺 description 的条目一律拒装（不留「装了却看不见」的坑）。
 import assert from 'node:assert/strict'
 import { createPrivateKey, createPublicKey, sign as signBytes } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative, sep } from 'node:path'
+
+import JSZip from 'jszip'
 
 import { ModSkillProvider } from '../../apps/desktop/src/main/agent/skills/ModSkillProvider.ts'
 import { DesktopAgentModRuntime } from '../../apps/desktop/src/main/kernel/AgentModRuntime.ts'
@@ -32,6 +42,7 @@ import {
   computeModArtifactDigest,
   ModSignatureFileName,
 } from '../../apps/desktop/src/main/storage/kernel/ModSignature.ts'
+import { VelarModArchiveImporter } from '../../apps/desktop/src/main/storage/kernel/VelarModArchive.ts'
 import {
   AppResourcePluginIdList,
   isAppResourcePluginId,
@@ -71,14 +82,20 @@ function makeStore() {
 }
 
 /** 写一份最小 velaros.mod.json（module 节 + agent 节只需 trust；store 不解析全九轴）。 */
-function writePack(dir, { id, version, trust, extraFile }) {
+function writePack(dir, { id, version, trust, permissions = [], extraFile }) {
   mkdirSync(dir, { recursive: true })
   const envelope = {
-    module: { id, version, apiVersion: 1 },
-    agent: { id, version, manifestSchemaVersion: 1, engines: { velaros: '*' }, trust },
+    module: { id, version, apiVersion: 1, permissions },
+    agent: { id, version, manifestSchemaVersion: 1, engines: { velaros: '*' }, trust, permissions },
   }
   writeFileSync(join(dir, 'velaros.mod.json'), JSON.stringify(envelope, null, 2))
   if (extraFile) writeFileSync(join(dir, extraFile.name), extraFile.content)
+}
+
+async function archiveDirectory(dir, output) {
+  const zip = new JSZip()
+  for (const entry of readEntries(dir)) zip.file(entry.path, entry.bytes)
+  writeFileSync(output, await zip.generateAsync({ type: 'nodebuffer' }))
 }
 
 /** 递归读 pack 文件（相对 POSIX 路径 + 字节），供摘要计算——与 store/signMod 同一算法。 */
@@ -88,7 +105,8 @@ function readEntries(dir) {
     for (const dirent of readdirSync(current, { withFileTypes: true })) {
       const abs = join(current, dirent.name)
       if (dirent.isDirectory()) walk(abs)
-      else if (dirent.isFile()) entries.push({ path: relative(dir, abs).split(sep).join('/'), bytes: readFileSync(abs) })
+      else if (dirent.isFile())
+        entries.push({ path: relative(dir, abs).split(sep).join('/'), bytes: readFileSync(abs) })
     }
   }
   walk(dir)
@@ -96,16 +114,26 @@ function readEntries(dir) {
 }
 
 const privateKey = createPrivateKey(readFileSync(SIGNING_KEY_PATH, 'utf8'))
-const publicKeySpki = createPublicKey(privateKey).export({ format: 'der', type: 'spki' }).toString('base64')
+const publicKeySpki = createPublicKey(privateKey)
+  .export({ format: 'der', type: 'spki' })
+  .toString('base64')
 
 /** 用可信私钥给 pack 目录签名（写 sidecar）。 */
 function signPack(dir, { id, version }) {
   const digest = computeModArtifactDigest(readEntries(dir))
   const payload = { modId: id, version, artifactDigest: digest }
-  const signature = signBytes(null, Buffer.from(canonicalizeModSignaturePayload(payload), 'utf8'), privateKey).toString('base64url')
+  const signature = signBytes(
+    null,
+    Buffer.from(canonicalizeModSignaturePayload(payload), 'utf8'),
+    privateKey
+  ).toString('base64url')
   writeFileSync(
     join(dir, ModSignatureFileName),
-    JSON.stringify({ payload, attestation: { algorithm: 'ed25519', keyId: KEY_ID, publicKeySpki, signature } }, null, 2)
+    JSON.stringify(
+      { payload, attestation: { algorithm: 'ed25519', keyId: KEY_ID, publicKeySpki, signature } },
+      null,
+      2
+    )
   )
 }
 
@@ -126,7 +154,10 @@ console.log('modInstaller: 唯一 mod 安装器构造级探针')
     assert.equal(record.trust, 'marketplace-signed')
   })
   step('装后进得了清单且无隔离', () => {
-    assert.ok(list.find((entry) => entry.id === 'probe.signed'), '签名 pack 应出现在清单')
+    assert.ok(
+      list.find((entry) => entry.id === 'probe.signed'),
+      '签名 pack 应出现在清单'
+    )
     assert.equal(quarantineSize, 0, '有效签名不应被隔离')
   })
   rmSync(root, { recursive: true, force: true })
@@ -154,7 +185,12 @@ console.log('modInstaller: 唯一 mod 安装器构造级探针')
 {
   const { root, store } = makeStore()
   const staging = join(root, 'staging-tamper')
-  writePack(staging, { id: 'probe.tamper', version: '1.0.0', trust: 'marketplace-signed', extraFile: { name: 'payload.txt', content: 'original' } })
+  writePack(staging, {
+    id: 'probe.tamper',
+    version: '1.0.0',
+    trust: 'marketplace-signed',
+    extraFile: { name: 'payload.txt', content: 'original' },
+  })
   signPack(staging, { id: 'probe.tamper', version: '1.0.0' })
   const record = await store.installStagedPack(staging)
   writeFileSync(join(record.specifier, 'payload.txt'), 'tampered')
@@ -248,6 +284,119 @@ console.log('modInstaller: 唯一 mod 安装器构造级探针')
 // 但机制一格没动：目录仍是写死的 7 条 descriptor + 逐个注入的 resolver，没有 descriptor 的 id
 // 过了门也只会在 `PluginDescriptors[id]` 拿到 undefined 后炸在 describePlugin 里——放进来的
 // 不是新插件，是一个必然失败的调用。真开放化连着注册式 descriptor/resolver 一起做（M2c）。
+// ── ⑧ `.velarmod` 扫描票据 + 高级权限确认边界 ────────────────────────────────
+{
+  const root = mkdtempSync(join(tmpdir(), 'velarmod-import-probe-'))
+  const source = join(root, 'source')
+  const archive = join(root, 'probe.velarmod')
+  writePack(source, {
+    id: 'probe.archive',
+    version: '1.0.0',
+    trust: 'local-dev',
+    permissions: ['fs:read', 'process:exec:unsafe'],
+  })
+  await archiveDirectory(source, archive)
+  const importer = new VelarModArchiveImporter()
+  const report = await importer.scan(archive)
+  step('外部 `.velarmod` 先扫描，完整列出常规与高风险权限', () => {
+    assert.equal(report.installable, true)
+    assert.equal(report.trust.kind, 'user-imported')
+    assert.deepEqual(
+      report.permissions.map((permission) => permission.id),
+      ['fs:read', 'process:exec:unsafe']
+    )
+    assert.equal(report.permissions[1].risk, 'high')
+  })
+
+  await step_async('未签名外部 Mod 的信任确认由主进程强制', async () => {
+    await assert.rejects(
+      importer.prepareInstall({
+        scanId: report.scanId,
+        digest: report.digest,
+        trustConfirmed: false,
+        grantedPermissions: [],
+      }),
+      /信任其来源/u
+    )
+  })
+
+  await step_async('安装票据只接受 manifest 声明权限的子集', async () => {
+    await assert.rejects(
+      importer.prepareInstall({
+        scanId: report.scanId,
+        digest: report.digest,
+        trustConfirmed: true,
+        grantedPermissions: ['fs:write'],
+      }),
+      /未声明|批准列表/u
+    )
+  })
+
+  await step_async('信任确认后只解压已扫描实物，并由宿主盖 local-dev 章', async () => {
+    const prepared = await importer.prepareInstall({
+      scanId: report.scanId,
+      digest: report.digest,
+      trustConfirmed: true,
+      grantedPermissions: ['fs:read'],
+    })
+    try {
+      const staged = JSON.parse(
+        readFileSync(join(prepared.stagingDirectory, 'velaros.mod.json'), 'utf8')
+      )
+      assert.equal(staged.agent.trust, 'local-dev')
+      assert.deepEqual(prepared.grantedPermissions, ['fs:read'])
+    } finally {
+      await prepared.cleanup()
+    }
+  })
+
+  const replacementReport = await importer.scan(archive)
+
+  const changed = join(root, 'changed')
+  writePack(changed, {
+    id: 'probe.archive',
+    version: '1.0.0',
+    trust: 'local-dev',
+    permissions: ['fs:read'],
+    extraFile: { name: 'changed.txt', content: 'changed after user review' },
+  })
+  await archiveDirectory(changed, archive)
+  await step_async('用户确认期间包被替换 → 摘要复核拒绝安装', async () => {
+    await assert.rejects(
+      importer.prepareInstall({
+        scanId: replacementReport.scanId,
+        digest: replacementReport.digest,
+        trustConfirmed: true,
+        grantedPermissions: ['fs:read'],
+      }),
+      /发生变化|重新扫描/u
+    )
+  })
+
+  const traversalArchive = join(root, 'traversal.velarmod')
+  const traversalZip = new JSZip()
+  traversalZip.file('../escape.txt', 'escape')
+  traversalZip.file(
+    'velaros.mod.json',
+    JSON.stringify({
+      module: { id: 'probe.traversal', version: '1.0.0', apiVersion: 1 },
+      agent: {
+        id: 'probe.traversal',
+        version: '1.0.0',
+        manifestSchemaVersion: 1,
+        engines: { velaros: '*' },
+        trust: 'local-dev',
+      },
+    })
+  )
+  writeFileSync(traversalArchive, await traversalZip.generateAsync({ type: 'nodebuffer' }))
+  await step_async('ZIP 路径穿越在解压前被扫描器拒绝', async () => {
+    await assert.rejects(importer.scan(traversalArchive), /不安全路径|路径越界/u)
+  })
+  rmSync(root, { recursive: true, force: true })
+}
+
+// ── ⑨ 远端资源插件 id 闭集 ───────────────────────────────────────────────────
 step('闭集外的 id 一律拒（形态合法也不行：目录里根本没有它）', () => {
   assert.ok(!isAppResourcePluginId('some-new-marketplace-plugin'))
   assert.ok(!isAppResourcePluginId('vendor_tool2'))
@@ -288,8 +437,20 @@ step('AirJelly 本地插件与网页桥 Mod 都不在远端插件闭集', () => 
         name === 'skills-manifest.json'
           ? JSON.stringify({
               skills: [
-                { id: 'probe-skill', name: '探针技能', description: '探针用', version: '1.0.0', file: 'probe-skill.md' },
-                { id: '../evil', name: '穿越', description: '穿越', version: '1.0.0', file: 'evil.md' },
+                {
+                  id: 'probe-skill',
+                  name: '探针技能',
+                  description: '探针用',
+                  version: '1.0.0',
+                  file: 'probe-skill.md',
+                },
+                {
+                  id: '../evil',
+                  name: '穿越',
+                  description: '穿越',
+                  version: '1.0.0',
+                  file: 'evil.md',
+                },
               ],
             })
           : name === 'probe-skill.md'
@@ -308,10 +469,15 @@ step('AirJelly 本地插件与网页桥 Mod 都不在远端插件闭集', () => 
   const modId = 'market.skill.probe-skill'
   step('市场裸 md 产物经唯一安装器落盘（版本化寻址目录 + 正文按约定放）', () => {
     assert.ok(existsSync(join(modsDir, modId, '1.0.0', 'velaros.mod.json')), '应版本化寻址落盘')
-    assert.ok(existsSync(join(modsDir, modId, '1.0.0', 'skills', 'probe-skill.md')), '正文应按轴约定落盘')
+    assert.ok(
+      existsSync(join(modsDir, modId, '1.0.0', 'skills', 'probe-skill.md')),
+      '正文应按轴约定落盘'
+    )
   })
   step('未签名产物声明 local-dev，不冒充 marketplace-signed', () => {
-    const manifest = JSON.parse(readFileSync(join(modsDir, modId, '1.0.0', 'velaros.mod.json'), 'utf8'))
+    const manifest = JSON.parse(
+      readFileSync(join(modsDir, modId, '1.0.0', 'velaros.mod.json'), 'utf8')
+    )
     assert.equal(manifest.agent.trust, 'local-dev')
     assert.equal(entry.trust, 'local-dev')
   })
@@ -325,7 +491,10 @@ step('AirJelly 本地插件与网页桥 Mod 都不在远端插件闭集', () => 
 
   const reader = createDesktopAgentModPackReader()
   const packDirectory = join(modsDir, modId, '1.0.0')
-  const manifest = await reader.readManifest({ packDirectory, manifestFileName: 'velaros.mod.json' })
+  const manifest = await reader.readManifest({
+    packDirectory,
+    manifestFileName: 'velaros.mod.json',
+  })
   const bindings = await reader.loadBindings({ packDirectory, manifest })
   step('正文按约定读回成运行态绑定（frontmatter 已剥，技能因此真能进库）', () => {
     assert.equal(bindings.skills['probe-skill'].markdown, '技能正文第一行。')
@@ -363,7 +532,15 @@ step('AirJelly 本地插件与网页桥 Mod 都不在远端插件闭集', () => 
       const payload =
         name === 'skills-manifest.json'
           ? JSON.stringify({
-              skills: [{ id: 'e2e-skill', name: '端到端技能', description: '端到端', version: '1.0.0', file: 'e2e-skill.md' }],
+              skills: [
+                {
+                  id: 'e2e-skill',
+                  name: '端到端技能',
+                  description: '端到端',
+                  version: '1.0.0',
+                  file: 'e2e-skill.md',
+                },
+              ],
             })
           : name === 'e2e-skill.md'
             ? '---\nname: 端到端技能\nspaces: [system]\n---\n\n端到端正文。'
@@ -414,8 +591,20 @@ step('AirJelly 本地插件与网页桥 Mod 都不在远端插件闭集', () => 
         name === 'agents-manifest.json'
           ? JSON.stringify({
               agents: [
-                { id: 'probe-agent', name: '探针 agent', description: '何时该派它', version: '2.1', file: 'probe-agent.md' },
-                { id: 'no-desc', name: '缺描述', description: '', version: '1.0.0', file: 'no-desc.md' },
+                {
+                  id: 'probe-agent',
+                  name: '探针 agent',
+                  description: '何时该派它',
+                  version: '2.1',
+                  file: 'probe-agent.md',
+                },
+                {
+                  id: 'no-desc',
+                  name: '缺描述',
+                  description: '',
+                  version: '1.0.0',
+                  file: 'no-desc.md',
+                },
               ],
             })
           : name === 'probe-agent.md'
@@ -439,7 +628,10 @@ step('AirJelly 本地插件与网页桥 Mod 都不在远端插件闭集', () => 
     assert.equal(agentEntry.installedVersion, '2.1.0')
   })
   const reader = createDesktopAgentModPackReader()
-  const manifest = await reader.readManifest({ packDirectory, manifestFileName: 'velaros.mod.json' })
+  const manifest = await reader.readManifest({
+    packDirectory,
+    manifestFileName: 'velaros.mod.json',
+  })
   const bindings = await reader.loadBindings({ packDirectory, manifest })
   step('agent 正文按约定读回 promptAppend（绑定只出正文，路由面归宿主）', () => {
     assert.equal(bindings.subAgentTypes['probe-agent'].promptAppend, '子 agent 提示词正文。')
@@ -468,10 +660,13 @@ step('AirJelly 本地插件与网页桥 Mod 都不在远端插件闭集', () => 
       body: '---\nspaces: [system]\n---\n\n正文',
     })
 
-  await step_async('穿越 modId 在动盘之前被拒（暂存首步是递归删除，不能靠调用方巧合保底）', async () => {
-    await assert.rejects(() => stage('../escape'), /不是合法路径段/)
-    await assert.rejects(() => stage('a/b'), /不是合法路径段/)
-  })
+  await step_async(
+    '穿越 modId 在动盘之前被拒（暂存首步是递归删除，不能靠调用方巧合保底）',
+    async () => {
+      await assert.rejects(() => stage('../escape'), /不是合法路径段/)
+      await assert.rejects(() => stage('a/b'), /不是合法路径段/)
+    }
+  )
   await step_async('合法 modId 仍照常合成暂存 pack', async () => {
     const dir = await stage('market.skill.probe')
     assert.ok(existsSync(join(dir, 'velaros.mod.json')))
@@ -483,7 +678,9 @@ step('AirJelly 本地插件与网页桥 Mod 都不在远端插件闭集', () => 
 // ── 产物摘要的编码无歧义（签名可转移防线） ─────────────────────────────────────
 {
   const digestOf = (paths) =>
-    computeModArtifactDigest(paths.map(([path, text]) => ({ path, bytes: Buffer.from(text, 'utf8') })))
+    computeModArtifactDigest(
+      paths.map(([path, text]) => ({ path, bytes: Buffer.from(text, 'utf8') }))
+    )
 
   step('路径含换行即拒算摘要（挡「文件名伪装成条目边界」的签名转移）', () => {
     assert.throws(
@@ -495,8 +692,14 @@ step('AirJelly 本地插件与网页桥 Mod 都不在远端插件闭集', () => 
 
   step('合法产物摘要与路径顺序无关、与内容有关（排序确定 + 抗改）', () => {
     assert.equal(
-      digestOf([['a.txt', 'A'], ['b/c.txt', 'C']]),
-      digestOf([['b/c.txt', 'C'], ['a.txt', 'A']])
+      digestOf([
+        ['a.txt', 'A'],
+        ['b/c.txt', 'C'],
+      ]),
+      digestOf([
+        ['b/c.txt', 'C'],
+        ['a.txt', 'A'],
+      ])
     )
     assert.notEqual(digestOf([['a.txt', 'A']]), digestOf([['a.txt', 'B']]))
   })
@@ -504,7 +707,10 @@ step('AirJelly 本地插件与网页桥 Mod 都不在远端插件闭集', () => 
   step('签名 sidecar 自身不进摘要（否则「签名覆盖自身」自相矛盾）', () => {
     assert.equal(
       digestOf([['a.txt', 'A']]),
-      digestOf([['a.txt', 'A'], [ModSignatureFileName, '{"whatever":1}']])
+      digestOf([
+        ['a.txt', 'A'],
+        [ModSignatureFileName, '{"whatever":1}'],
+      ])
     )
   })
 }

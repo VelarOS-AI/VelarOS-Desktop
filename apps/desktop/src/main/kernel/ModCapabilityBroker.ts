@@ -41,6 +41,8 @@ export interface ModCapabilityOriginFacts {
   /** 该 mod 当前是否处于激活态（active / partial）。 */
   active: boolean
   trust: string
+  /** 导入或内置信封中 `module.permissions` 的宿主盖章投影。 */
+  declaredPermissions: readonly string[]
 }
 
 export interface ModCapabilityBrokerPorts {
@@ -71,6 +73,23 @@ export interface ModCapabilityBrokerPorts {
 
 /** 单次调用的墙钟上限：能力实现挂住不许把渲染层的按钮永远吊在那里。 */
 const ModCapabilityInvocationTimeoutMs = 30_000
+
+/**
+ * Desktop v1 明确承诺给 Mod 壳贡献调用的 capability/operation 闭集。
+ *
+ * Kernel 内部注册表会继续增长；若直接把“当前能 resolve 的一切”都视为 Mod API，新模块一注册就会
+ * 被外部 Mod 自动发现。新增公开操作必须在这里显式登记并补权限、输入与审计测试。
+ */
+const DesktopPublicModCapabilityOperations: Readonly<Record<string, readonly string[]>> =
+  Object.freeze({
+    'velaros.model': Object.freeze(['supports_provider']),
+    'velaros.browser': Object.freeze(['close_session', 'close_all_sessions']),
+    'velaros.agent': Object.freeze(['health', 'execute']),
+  })
+
+function isDesktopPublicModCapabilityOperation(capabilityId: string, operation: string): boolean {
+  return DesktopPublicModCapabilityOperations[capabilityId]?.includes(operation) ?? false
+}
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -110,38 +129,61 @@ export async function invokeModCapability(
     return result
   }
 
-  if (capabilityId.length === 0 || operation.length === 0) return finish({
+  if (capabilityId.length === 0 || operation.length === 0)
+    return finish({
       status: 'denied',
       reason: 'invoke-capability 缺少 capabilityId / operation',
     })
   // 壳自身的内置贡献走 builtin-callback，不经这条总线；没有 mod 身份就没有可审计的发起方。
   if (modId.length === 0) return finish({ status: 'denied', reason: '能力调用必须带发起 mod 身份' })
-  if (request.input !== undefined && !isPlainRecord(request.input)) return finish({
+  if (request.input !== undefined && !isPlainRecord(request.input))
+    return finish({
       status: 'denied',
       reason: 'invoke-capability 的 input 必须是对象',
     })
 
   const origin = await ports.resolveOrigin(modId)
   // 停用 / 卸载后残留的界面仍可能派发意图——激活态是调用资格的一部分，不只是渲染条件。
-  if (!origin?.active) return finish({
+  if (!origin?.active)
+    return finish({
       status: 'denied',
       reason: `mod「${modId}」不在激活列表内，能力调用已拒绝`,
     })
 
+  if (!isDesktopPublicModCapabilityOperation(capabilityId, operation))
+    return finish({
+      status: 'unavailable',
+      reason: `能力操作「${capabilityId}.${operation}」不是 Desktop v1 公开的 Mod API`,
+    })
+
   const capability = ports.resolveCapability(capabilityId)
-  if (!capability) return finish({
+  if (!capability)
+    return finish({
       status: 'unavailable',
       reason: `能力「${capabilityId}」在当前宿主没有活跃提供者`,
     })
 
   // 未知操作在**申请权限之前**就拒：让权限门去判一个不存在的操作，等于让它替我们猜语义。
   const metadata = capability.getOperationMetadata(operation)
-  if (!metadata) return finish({
+  if (!metadata)
+    return finish({
       status: 'unavailable',
       reason: `能力「${capabilityId}」没有操作「${operation}」`,
     })
 
   const permissions = metadata.permissions
+  const declaredPermissions = new Set(origin.declaredPermissions)
+  const undeclaredPermissions = permissions.filter(
+    (permission) => !declaredPermissions.has(permission)
+  )
+  if (undeclaredPermissions.length > 0)
+    return finish(
+      {
+        status: 'denied',
+        reason: `mod「${modId}」未在 manifest 声明权限「${undeclaredPermissions.join(', ')}」`,
+      },
+      permissions
+    )
   for (const permission of permissions) {
     const decision = await ports.requestPermission(
       capabilityId,
@@ -153,7 +195,8 @@ export async function invokeModCapability(
       // `modId` 到这一步已过 `resolveOrigin` 的激活态回查，是主进程认定的身份，不是渲染层自报值。
       { callerModuleId: modId }
     )
-    if (decision.status === 'denied') return finish({ status: 'denied', reason: decision.reason }, permissions)
+    if (decision.status === 'denied')
+      return finish({ status: 'denied', reason: decision.reason }, permissions)
   }
 
   const controller = new AbortController()

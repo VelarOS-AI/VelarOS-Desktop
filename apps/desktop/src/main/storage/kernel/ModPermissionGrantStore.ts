@@ -54,7 +54,9 @@ class DesktopModPermissionGrantStore {
       if (isPlainObject(record)) {
         for (const [modId, permissions] of Object.entries(record)) {
           if (!isArray(permissions)) continue
-          const clean = permissions.filter((value): value is string => isString(value) && !isEmpty(value))
+          const clean = permissions.filter(
+            (value): value is string => isString(value) && !isEmpty(value)
+          )
           if (!isEmpty(clean)) this.grants.set(modId, new Set(clean))
         }
       }
@@ -85,6 +87,33 @@ class DesktopModPermissionGrantStore {
     if (existing.has(permission)) return
     existing.add(permission)
     this.grants.set(modId, existing)
+    await this.persist()
+  }
+
+  /** 导入确认页的一次批准原子写入；不会把未勾选权限混进账本。 */
+  public async grantMany(modId: string, permissions: readonly string[]): Promise<void> {
+    const existing = this.grants.get(modId) ?? new Set<string>()
+    let changed = false
+    for (const permission of permissions) {
+      const normalized = permission.trim()
+      if (isEmpty(normalized) || existing.has(normalized)) continue
+      existing.add(normalized)
+      changed = true
+    }
+    if (!changed) return
+    this.grants.set(modId, existing)
+    await this.persist()
+  }
+
+  /** 导入/更新确认页的完整裁决：未勾选的旧授权也会被收回。 */
+  public async replaceGrantsForMod(modId: string, permissions: readonly string[]): Promise<void> {
+    const normalized = new Set(
+      permissions
+        .map((permission) => permission.trim())
+        .filter((permission) => !isEmpty(permission))
+    )
+    if (normalized.size === 0) this.grants.delete(modId)
+    else this.grants.set(modId, normalized)
     await this.persist()
   }
 

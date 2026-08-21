@@ -3505,7 +3505,27 @@ export const enUSMessages = {
     title: 'Mods',
     description:
       'Mods are the flexible customization layer: community-maintained extensions and playful official Mods share one system. Skills, prompts, settings, spaces, and capability composition can all travel as Mods; integrations for mature external open-source projects live under Settings · Extensions as plugins.',
-    install: 'Install from folder',
+    install: 'Import Mod package',
+    dropArchive: 'Drop a .velarmod here, or click to choose a file',
+    archiveFormatHint: 'Every Mod must be a VelarOS package archive',
+    importTitle: 'Import “{name}”',
+    importDescription: '{id} · v{version}. Review its source and permissions before importing.',
+    importFiles: '{count} files',
+    importPermissions: 'Requested permissions',
+    importPermissionsHint:
+      'Approve only the capabilities you want to grant. Each can be revoked later.',
+    approveNone: 'Clear all',
+    approveAll: 'Approve all',
+    noPermissionsRequested: 'This Mod does not request host permissions.',
+    trustExternalSource:
+      'I trust the source of this external Mod and understand the risk of unsigned content.',
+    installSelected: 'Import with selected ({count})',
+    approveAllAndInstall: 'Approve all and import',
+    permissionRisk: {
+      standard: 'Standard',
+      sensitive: 'Sensitive',
+      high: 'High risk',
+    },
     refresh: 'Reload',
     loading: 'Reading mod activation results…',
     empty: 'No mods installed yet.',

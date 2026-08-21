@@ -276,6 +276,20 @@ async function pickDirectory(log: DesktopIpcLog): Promise<Nullable<string>> {
   return selectedPath
 }
 
+async function pickVelarModArchive(log: DesktopIpcLog): Promise<Nullable<string>> {
+  const result = await dialog.showOpenDialog({
+    title: '导入 VelarOS Mod',
+    properties: ['openFile'],
+    filters: [{ name: 'VelarOS Mod', extensions: ['velarmod'] }],
+  })
+  const selectedPath = result.canceled ? null : toNullable(result.filePaths[0])
+  log.info('mod archive picker completed', {
+    canceled: result.canceled,
+    selectedPath,
+  })
+  return selectedPath
+}
+
 const DefaultProjectDirectoryName = 'VelarOSProjects'
 const InvalidProjectNameCharacters = new Set('<>:"/\\|?*')
 
@@ -323,6 +337,7 @@ export {
   normalizeDesktopBrowserScreenshotRequest,
   openMicrophoneSettings,
   pickDirectory,
+  pickVelarModArchive,
   relaunchDevelopmentApp,
   requestAccessibilityPermission,
   requestMicrophonePermission,

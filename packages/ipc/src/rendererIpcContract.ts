@@ -259,12 +259,14 @@ import type {
 } from './desktopGameContracts'
 import type { DesktopProjectRescanResult } from './desktopProjectDiscoveryContracts'
 import type {
-  SystemInstallModFromDirectoryRequest,
   SystemInstallModResult,
+  SystemInstallScannedModArchiveRequest,
+  SystemModArchiveScanReport,
   SystemModOverview,
   SystemRevokeModPermissionRequest,
   SystemRevokeModPermissionResult,
   SystemRollbackModRequest,
+  SystemScanModArchiveRequest,
   SystemSetModEnabledRequest,
   SystemSetModEnabledResult,
   SystemUninstallModRequest,
@@ -612,8 +614,11 @@ export interface RendererIpcMethodTable {
   listAppResourcePlugins: () => Promise<Result<AppResourcePluginCatalog>>
   listMods: () => Promise<Result<SystemModOverview>>
   setModEnabled: (request: SystemSetModEnabledRequest) => Promise<Result<SystemSetModEnabledResult>>
-  installModFromDirectory: (
-    request?: SystemInstallModFromDirectoryRequest
+  scanModArchive: (
+    request?: SystemScanModArchiveRequest
+  ) => Promise<Result<SystemModArchiveScanReport>>
+  installScannedModArchive: (
+    request: SystemInstallScannedModArchiveRequest
   ) => Promise<Result<SystemInstallModResult>>
   /** 两段式卸载第二段（§3.7）：clearData=false 保留产物、=true 删除。 */
   uninstallMod: (request: SystemUninstallModRequest) => Promise<Result<SystemUninstallModResult>>
@@ -622,8 +627,8 @@ export interface RendererIpcMethodTable {
   /**
    * 撤销一个 mod 的一位 Ring 0 权限。
    *
-   * 授权只在主进程发生（原生模态），渲染层这一侧只有**撤销**——给用户一条把批准收回来的路，
-   * 不给渲染层任何「授予」的入口（那会成为绕过 Ring 0 的第二条授权面）。
+   * 常规管理只有**撤销**。初始授权只能随 `installScannedModArchive` 提交，并由主进程验证为
+   * 扫描 manifest 权限的子集；不存在脱离安装事务的通用 grant 入口。
    */
   revokeModPermission: (
     request: SystemRevokeModPermissionRequest
@@ -1128,7 +1133,8 @@ export interface RendererIpcApi {
     | 'listAppResourcePlugins'
     | 'listMods'
     | 'setModEnabled'
-    | 'installModFromDirectory'
+    | 'scanModArchive'
+    | 'installScannedModArchive'
     | 'uninstallMod'
     | 'rollbackMod'
     | 'revokeModPermission'

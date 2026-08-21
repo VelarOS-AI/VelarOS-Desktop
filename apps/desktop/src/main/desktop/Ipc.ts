@@ -13,7 +13,7 @@ import type {
   BrowserWorkspaceArtifactsOverview,
 } from '@velaros-ai/browser/core'
 import type { CliConnectorCatalog } from '@velaros-ai/cli'
-import { isBlank, isString, isTrue, Log } from '@velaros-ai/core'
+import { isArray, isBlank, isString, isTrue, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ProjectReadFileResult } from '@velaros-ai/project'
 import type {
@@ -121,6 +121,7 @@ import {
   normalizeDesktopBrowserScreenshotRequest,
   openMicrophoneSettings,
   pickDirectory,
+  pickVelarModArchive,
   relaunchDevelopmentApp,
   requestAccessibilityPermission,
   requestMicrophonePermission,
@@ -209,15 +210,31 @@ class DesktopIpc extends IpcEndpoint {
       }
       return this.modService.setEnabled(request.id, isTrue(request.enabled))
     })
-    this.handleResult(IpcChannel.System_InstallModFromDirectory, async (_event, request) => {
-      const directory =
-        isString(request?.directory) && !isBlank(request.directory)
-          ? request.directory
-          : await pickDirectory(log)
-      if (!directory) {
-        throw new AppError('VALIDATION', 'Mod install directory selection cancelled')
+    this.handleResult(IpcChannel.System_ScanModArchive, async (_event, request) => {
+      const archivePath =
+        isString(request?.path) && !isBlank(request.path)
+          ? request.path
+          : await pickVelarModArchive(log)
+      if (!archivePath) throw new AppError('VALIDATION', '已取消选择 Mod 安装包')
+      return this.modService.scanArchive(archivePath)
+    })
+    this.handleResult(IpcChannel.System_InstallScannedModArchive, async (_event, request) => {
+      if (!isString(request?.scanId) || isBlank(request.scanId)) {
+        throw new AppError('VALIDATION', 'Mod scan id is required')
       }
-      const result = await this.modService.installFromDirectory(directory)
+      if (!isString(request.digest) || isBlank(request.digest)) {
+        throw new AppError('VALIDATION', 'Mod archive digest is required')
+      }
+      if (!isArray(request.grantedPermissions) || !request.grantedPermissions.every(isString)) {
+        throw new AppError('VALIDATION', 'Granted Mod permissions must be a string array')
+      }
+      const result = await this.modService.installScannedArchive({
+        scanId: request.scanId,
+        digest: request.digest,
+        trustConfirmed: isTrue(request.trustConfirmed),
+        grantedPermissions: request.grantedPermissions,
+        enable: request.enable !== false,
+      })
       return { packId: result.pack.id, reloadRequired: result.reloadRequired }
     })
     this.handleResult(IpcChannel.System_UninstallMod, async (_event, request) => {
@@ -234,8 +251,8 @@ class DesktopIpc extends IpcEndpoint {
       const result = await this.modService.rollback(request.id)
       return { packId: result.pack.id, reloadRequired: result.reloadRequired }
     })
-    // Ring 0 授权的**撤销**面。授予不在这条路上——授予只发生在主进程 broker 的原生模态里，
-    // IPC 上开一个「授予」口就是绕过 Ring 0 的第二条授权面（裁决 9 的「临时放行」）。
+    // Ring 0 授权的常规**撤销**面。导入时的初始授权只存在于上面的扫描票据事务中；这里仍不提供
+    // 一个脱离 manifest/摘要/安装动作的通用 grant 口。
     this.handleResult(IpcChannel.System_RevokeModPermission, (_event, request) => {
       if (!isString(request?.modId) || isBlank(request.modId)) {
         throw new AppError('VALIDATION', 'Mod id is required')

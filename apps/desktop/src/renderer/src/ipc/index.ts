@@ -65,6 +65,11 @@ function onIpc<C extends IpcEventChannel>(
   return packageOn(channel, (_event, payload) => listener(payload as IpcEventPayload<C>))
 }
 
+/** 统一门面内的拖拽文件路径解析；业务页不直接触达 preload 全局。 */
+export function resolveDroppedFilePath(file: File): string {
+  return window.electron.ipcRenderer.getPathForFile(file)
+}
+
 export const rendererIpc = {
   app: {
     getVersion: () => invokeIpc(IpcChannel.App_GetVersion),
@@ -367,8 +372,9 @@ export const rendererIpc = {
     listAppResourcePlugins: () => invokeIpc(IpcChannel.System_ListAppResourcePlugins),
     listMods: () => invokeIpc(IpcChannel.System_ListMods),
     setModEnabled: (request) => invokeIpc(IpcChannel.System_SetModEnabled, request),
-    installModFromDirectory: (request?) =>
-      invokeIpc(IpcChannel.System_InstallModFromDirectory, request ?? {}),
+    scanModArchive: (request?) => invokeIpc(IpcChannel.System_ScanModArchive, request ?? {}),
+    installScannedModArchive: (request) =>
+      invokeIpc(IpcChannel.System_InstallScannedModArchive, request),
     uninstallMod: (request) => invokeIpc(IpcChannel.System_UninstallMod, request),
     rollbackMod: (request) => invokeIpc(IpcChannel.System_RollbackMod, request),
     revokeModPermission: (request) => invokeIpc(IpcChannel.System_RevokeModPermission, request),
