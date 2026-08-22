@@ -202,7 +202,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
   const dismissStickyDockItem = useMemoizedFn((itemId: string) => {
     const session = getActiveSession(getChatState())
-    // 转交建议卡被「X」关闭等同于「暂不」：置 snoozed，让降级看门冷却后仍可重弹，避免卡死在 armed。
+    // 转交建议卡被「X」关闭等同于「暂不」：置 snoozed，本会话不再重弹。
     // 身份读坞项自己的 kind（声明式闭集），不从 id 上嗅前缀。
     const isHandoffCard = session.runtime.stickyDockItems.some(
       (item) => item.id === itemId && item.kind === 'handoff-suggestion'

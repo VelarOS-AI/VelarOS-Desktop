@@ -1,20 +1,12 @@
 /**
- * 会话转交（handoff）布防判定 + 续跑简报稿。
+ * 会话转交（handoff）的续跑简报稿。
  *
- * ## 判定信号的权威已经搬家（上下文治理 v2）
- * v1 在渲染层自己采样"压缩 runway 是否在收缩"来猜降级——那是把治理决策放在 React effect 里，
- * 且瞬时用量会被各条泄压路径持续拉低，"压不下去"几乎永远不成立。v2 的判据由 main 进程的治理器
- * 给出（连续 N 次 epoch 节省率不足且 post-epoch 占用仍高），随流事件的 `governance.handoffArmed`
- * 逐轮到达。本模块因此**只剩布防节奏**（去重 / snooze 冷却），不再自己算信号。
- *
- * 卡片 id / 布防节奏 / 简报稿三件仍在这里：它们属于卡 UI 与续跑链路，与判据换源无关。
+ * 自动布防判定已移除：上下文治理压力只做诊断，不再转化为用户卡。
+ * 卡片只能由 `context:handoff` 或开发调试入口显式布防，批准/拒绝仍走同一解析端口。
  * 解析回传已搬到 `handoffSuggestionResolvePort`（模块级端口，替掉旧的 window CustomEvent）。
  */
-import {
-  resolveChatMessageConversationKind,
-  type StreamContextGovernanceState,
-} from '@velaros-ai/agent/protocol'
-import { isBlank, isNumber } from '@velaros-ai/core'
+import { resolveChatMessageConversationKind } from '@velaros-ai/agent/protocol'
+import { isBlank } from '@velaros-ai/core'
 
 import type {
   ChatMessage,
@@ -29,11 +21,20 @@ import type {
  */
 export const HandoffSuggestionCardIdPrefix = 'handoff-suggestion:'
 
-/** 拒绝后再过这么多个治理 epoch 且治理器仍说该转交，才重新布防卡片。 */
-const HandoffReArmEpochDelta = 1
-
 /** 续跑简报总结输入的默认最大字符数（与主进程 HandoffBriefMaxChars 对齐留余量）。 */
 const HandoffTranscriptMaxChars = 150_000
+
+export type ExplicitHandoffArmDecision = 'arm' | 'reuse' | 'reject'
+
+/** 显式交接的去重/拒绝门：拒绝不会被后续压力或重复工具调用覆盖。 */
+export function decideExplicitHandoffArm(
+  handoff: ChatSessionHandoffSuggestionState,
+  hasCurrentCard: boolean
+): ExplicitHandoffArmDecision {
+  if (handoff.status === 'snoozed' || handoff.status === 'handed-off') return 'reject'
+  if (handoff.status === 'armed' && handoff.armedCardId && hasCurrentCard) return 'reuse'
+  return 'arm'
+}
 
 function extractMessagePlainText(message: ChatMessage): string {
   return message.blocks
@@ -80,29 +81,4 @@ export function buildHandoffTranscript(
 
   // 续跑最关心近况：超长时保留尾部。
   return transcript.slice(transcript.length - maxChars)
-}
-
-/**
- * 此刻是否应「布防」转交卡。
- *
- * 判据本身不在这里算——`governance.handoffArmed` 是 main 进程治理器的判决，渲染层只决定节奏：
- * - 治理状态缺席 → 不布防。缺席是"这轮没信号"（会话还没跑过 / 编译器当时没持有治理会话），
- *   不是"治理器说别布防"；上游因此宁可让它 undefined 也不伪造 `handoffArmed:false`，
- *   两者在这里同样不布防，但缺席永远不会被当成一条权威的否定信号缓存下来。
- * - armed / handed-off → 不重复布防；
- * - snoozed → 需再过 {@link HandoffReArmEpochDelta} 个 epoch 且治理器仍坚持，才重弹。
- */
-export function shouldArmHandoffSuggestion(
-  handoff: ChatSessionHandoffSuggestionState,
-  governance: LooseOptional<StreamContextGovernanceState>
-): boolean {
-  if (!governance?.handoffArmed) return false
-  if (handoff.status === 'armed' || handoff.status === 'handed-off') return false
-
-  if (handoff.status === 'snoozed') {
-    if (!isNumber(handoff.snoozedAtEpoch)) return true
-    return governance.epoch - handoff.snoozedAtEpoch >= HandoffReArmEpochDelta
-  }
-
-  return true
 }

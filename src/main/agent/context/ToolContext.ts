@@ -53,12 +53,14 @@ import type { MemoryDomain, MemoryScopeId } from '@velaros-ai/memory'
 import type { MemoryStoreBackend } from '@velaros-ai/memory/backend'
 import type { KnowledgeDomain, KnowledgeSearchResult } from '@velaros-ai/memory/knowledge'
 import type { OfficeHostApi } from '@velaros-ai/office/contracts'
+import { BrowserWindow } from 'electron'
 
-import { type PermissionConfirmationMode } from '@velaros/ipc'
+import { IpcChannel, type PermissionConfirmationMode } from '@velaros/ipc'
 
 import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { resolveWorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
+import { typedIpc } from '../../ipc/TypedIpc'
 import type { ActiveContextStore } from '../../storage/chat/ActiveContextStore'
 import { ChatContextPayloadStoreAdapter } from '../../storage/chat/ContextPayloadStoreAdapter'
 import type { ChatPayloadStore } from '../../storage/chat/PayloadStore'
@@ -645,6 +647,22 @@ class ToolContextBuilder {
         this.activeContextStore.assessGovernance(sessionId, withActiveContextResourceId(options)),
     } satisfies ToolContext['activeContext']
     const conversation = {
+      requestHandoff: async (input) => {
+        const reason = input.reason.trim()
+        const windowId = args.config.windowId ?? 0
+        const window = BrowserWindow.fromId(windowId)
+        if (!window || window.isDestroyed() || window.webContents.isDestroyed()) return {
+          requested: false,
+          sessionId,
+          reason,
+          unavailableReason: '当前会话窗口不可用，无法展示交接批准卡。',
+        }
+
+        // 与 hook/debug 入口复用同一个 renderer 布防端口；批准/拒绝最终都进入
+        // handoffSuggestionResolvePort，不在工具侧复制建会话与简报逻辑。
+        typedIpc.renderer.send(window.webContents, IpcChannel.Chat_HookArmHandoff, { sessionId })
+        return { requested: true, sessionId, reason }
+      },
       searchConversationHistory: (input) => {
         const service = getConversationService()
         return service.searchConversationHistory({

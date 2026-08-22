@@ -503,12 +503,12 @@ export function useChatGatewayBridges({
     }
   )
 
-  /** hook arm_handoff：绕过降级判定直接布防转交建议卡（测试驱动，走正常批准/拒绝链路）。 */
+  /** 显式转交入口：`context:handoff` 与开发 hook 共用，批准/拒绝走同一链路。 */
   const handleHookArmHandoff = useMemoizedFn((event: ChatHookArmHandoffEvent): void => {
     const sessionId = event.sessionId.trim()
     if (!sessionId) return
     const armed = forceArmHandoffSuggestionForSession(sessionId, locale)
-    if (!armed) log.warn('hook arm handoff: target session not found', { sessionId })
+    if (!armed) log.debug('explicit handoff request ignored: target is unavailable or settled', { sessionId })
   })
 
   /** hook resolve_handoff：等价点击当前布防卡的「开新会话续跑/暂不」——复用卡片同一解析端口。 */

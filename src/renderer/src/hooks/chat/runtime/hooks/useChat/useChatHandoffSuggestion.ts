@@ -2,20 +2,18 @@
  * 会话转交（handoff）建议控制器（从 useChat 拆出）。
  *
  * 职责：
- *  1. 布防看门 effect：只在会话空闲（run 结束）时读 main 进程治理器推来的转交信号
- *     （流事件 `governance.handoffArmed`），满足则布防一张渲染层自有的 UserActionCard 到
- *     stickyDockItems（不进消息流、不触发模型）。判据不在这里算——渲染层只决定布防节奏。
- *  2. 解析端口：卡片经 `handoffSuggestionResolvePort`（typed kind + onResolve 正路）回传批准/拒绝——
+ * 常规治理完全静默：main 进程可以继续记录 `governance.handoffArmed` 供诊断，但不再自动向用户
+ * 插入转交卡。只有模型显式调用 `context:handoff`（或开发调试入口）才会布防：
+ *  1. 卡片经 `handoffSuggestionResolvePort`（typed kind + onResolve 正路）回传批准/拒绝——
  *     - 批准：辅助模型生成续跑简报 → 最佳努力写记忆 → 在同空间新建 folder+成员会话 →
  *       写转交种子（autorun）→ 旧会话标记 handed-off；
- *     - 拒绝：置 snoozed，冷却后（再累积若干代压缩且仍降级）才重弹。
+ *     - 拒绝：置 snoozed，本会话不再重弹。
  *
- * 触发时机严格遵循「不在执行中，只在收尾/空闲时」：看门跳过一切 busy 会话。
+ * 这样上下文压力由后台驻留、召回和升温闭环消化，不把治理责任推给用户。
  */
 import { useEffect } from 'react'
 import type {
   AppLocale,
-  StreamContextGovernanceState,
   UserActionCard,
 } from '@velaros-ai/agent/protocol'
 import { isConversationTurnInputMessage } from '@velaros-ai/agent/protocol'
@@ -27,11 +25,9 @@ import { resolveMemberExecutionBinding } from '@shared/chat/folderExecutionBindi
 import { isRootBoundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import type { UseChatSessionActionsReturn } from '@hooks/chat/runtime/hooks/useChatSessionActions'
-import { isChatSessionBusy } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import {
   getChatState,
   updateChatSession,
-  useChatStore,
 } from '@hooks/chat/runtime/models/chatStore'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import { getActiveSession } from '@hooks/chat/state/session/chatSessionState'
@@ -41,8 +37,8 @@ import { rendererIpc } from '@/ipc'
 
 import {
   buildHandoffTranscript,
+  decideExplicitHandoffArm,
   HandoffSuggestionCardIdPrefix,
-  shouldArmHandoffSuggestion,
 } from './handoffSuggestion.pure'
 import {
   handoffSuggestionResolvePort,
@@ -62,18 +58,6 @@ interface UseChatHandoffSuggestionOptions {
   locale: AppLocale
   sessionActions: UseChatSessionActionsReturn
   ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
-}
-
-/**
- * 本会话最近一次流事件带来的治理状态。
- *
- * 缺席（会话还没跑过、或编译器当时没持有治理会话）返回 undefined，而不是伪造一个
- * `handoffArmed:false`——布防看门必须能分清"没信号"和"信号说别布防"。
- */
-function readGovernanceState(
-  session: ChatSession
-): LooseOptional<StreamContextGovernanceState> {
-  return session.runtime.lastContextUsageEstimate?.governance
 }
 
 function buildHandoffSuggestionCard(locale: AppLocale, cardId: string): UserActionCard {
@@ -104,7 +88,7 @@ function buildHandoffSuggestionCard(locale: AppLocale, cardId: string): UserActi
 }
 
 /**
- * 调试入口：绕过降级判定，直接在当前活跃会话布防一张转交建议卡（走正常批准/拒绝链路）。
+ * 调试入口：直接在当前活跃会话布防一张转交建议卡（走正常批准/拒绝链路）。
  * 供调试面板按钮调用，方便在不真实压缩多代的情况下验证整条转交流程。返回是否成功布防。
  */
 export function forceArmHandoffSuggestionForActiveSession(locale: AppLocale): boolean {
@@ -113,12 +97,25 @@ export function forceArmHandoffSuggestionForActiveSession(locale: AppLocale): bo
   return forceArmHandoffSuggestionForSession(session.id, locale)
 }
 
-/** 按 sessionId 的 forceArm 变体：供 hook arm_handoff 驱动（目标会话不必是当前活跃会话）。 */
+/**
+ * 按 sessionId 显式布防：`context:handoff` 和开发 hook 共用此入口。
+ * 已布防时幂等返回；用户拒绝或已交接后不再打扰该会话。
+ */
 export function forceArmHandoffSuggestionForSession(sessionId: string, locale: AppLocale): boolean {
   const session = toNullable(getChatState().sessions.find((entry) => entry.id === sessionId))
   if (!session || isEngineSession(session)) return false
 
-  const cardId = `${HandoffSuggestionCardIdPrefix}${session.id}:debug-${Date.now()}`
+  const handoff = session.runtime.handoffSuggestion
+  const decision = decideExplicitHandoffArm(
+    handoff,
+    session.runtime.stickyDockItems.some(
+      (item) => item.kind === 'handoff-suggestion' && item.id === handoff.armedCardId
+    )
+  )
+  if (decision === 'reject') return false
+  if (decision === 'reuse') return true
+
+  const cardId = `${HandoffSuggestionCardIdPrefix}${session.id}:explicit-${Date.now()}`
   const card = buildHandoffSuggestionCard(locale, cardId)
   updateChatSession(session.id, (current) => ({
     ...current,
@@ -180,47 +177,6 @@ export function useChatHandoffSuggestion({
   const chatConfigRef = useLatest(chatConfig)
   const localeRef = useLatest(locale)
   const sessionActionsRef = useLatest(sessionActions)
-  const sessions = useChatStore((state) => state.chat.sessions)
-
-  // 降级看门：仅评估空闲、压缩已结算的会话；满足条件则布防一张 sticky 卡片。
-  useEffect(() => {
-    for (const session of sessions) {
-      // 外部引擎自管上下文与压缩；即使调试态残留了治理信号也禁止进入 Solo handoff。
-      if (isEngineSession(session)) continue
-      if (isChatSessionBusy(session)) continue
-      if (session.runtime.status === 'running') continue
-
-      const handoff = session.runtime.handoffSuggestion
-      const governance = readGovernanceState(session)
-      if (!shouldArmHandoffSuggestion(handoff, governance)) continue
-
-      // 卡 id 带 epoch 号：同一代治理只弹一张，换代才是新卡（去重与"重弹"同一把尺子）。
-      const cardId = `${HandoffSuggestionCardIdPrefix}${session.id}:${governance!.epoch}`
-      if (handoff.armedCardId === cardId) continue
-
-      const card = buildHandoffSuggestionCard(localeRef.current, cardId)
-      updateChatSession(session.id, (current) => {
-        if (current.runtime.stickyDockItems.some((item) => item.id === cardId)) return current
-        return {
-          ...current,
-          runtime: {
-            ...current.runtime,
-            handoffSuggestion: {
-              ...current.runtime.handoffSuggestion,
-              status: 'armed',
-              governanceEpoch: governance!.epoch,
-              armedCardId: cardId,
-              updatedAt: Date.now(),
-            },
-            stickyDockItems: [
-              ...current.runtime.stickyDockItems,
-              { kind: 'handoff-suggestion', id: cardId, createdAt: card.createdAt, card },
-            ],
-          },
-        }
-      })
-    }
-  }, [localeRef, sessions])
 
   const removeHandoffStickyItem = useMemoizedFn((sessionId: string, cardId: string): void => {
     updateChatSession(sessionId, (current) => ({

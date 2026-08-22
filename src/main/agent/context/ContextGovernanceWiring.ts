@@ -163,6 +163,14 @@ const BrowserSnapshotToolNames = new Set([
  * 会把 edit 前后的对照证据吞掉。可重取给 I0 一个便宜的逐出候选，这就够了。
  */
 const FileReadToolNames = new Set(['project:read', 'system:read'])
+/** 召回结果已经证明当前阶段需要原文；短期重新驻留，避免下一轮再次缺页。 */
+const ContextRecallToolName = 'context:recall'
+/** 权限与确认结论属于治理证据，不能由内容密度或年龄推断为可丢弃。 */
+const GovernanceDecisionToolNames = new Set([
+  'interaction:confirm',
+  'browser:handle_permission',
+  'context:handoff',
+])
 
 /**
  * 浏览器快照族的去重目标：当前页 + **该次调用问的是页面的哪一面**。
@@ -188,8 +196,8 @@ function resolveBrowserSnapshotTarget(input: ContextClassificationInput): string
 /**
  * Desktop 领域语义分类器：agent 包不认工具名单（B0 裁决），领域语义由宿主注入。
  *
- * 分类器返回 nullish = "我不表态"，回落 agent 包的结构默认（带资源定位符的工具结果即可重取），
- * 所以名单短不等于覆盖差——它只在结构信号不够用、或结构信号会**误判**的地方发言。
+ * 分类器返回 nullish = "我不表态"。agent 包对未知工具保守判为不可重取；只有宿主明确知道读取操作
+ * 无副作用时才允许重跑。已有 payloadRef 的结果仍可直接 page-out，不需要重跑外部工具。
  */
 export function createDesktopContextRecordClassifier(): ContextRecordClassifier {
   return {
@@ -197,6 +205,8 @@ export function createDesktopContextRecordClassifier(): ContextRecordClassifier 
       if (!input.toolName) return undefined
       // 蒸馏便签是压缩的产物本身，没有"再跑一次就能拿回来"这回事（下面还会把它钉住）。
       if (input.toolName === ContextEpochRequestToolName) return false
+      if (input.toolName === ContextRecallToolName) return false
+      if (GovernanceDecisionToolNames.has(input.toolName)) return false
       if (BrowserSnapshotToolNames.has(input.toolName)) return true
       if (FileReadToolNames.has(input.toolName)) return true
 
@@ -211,8 +221,10 @@ export function createDesktopContextRecordClassifier(): ContextRecordClassifier 
       // 前一页被当"过时快照"折掉；改文件前后各读一次同样只剩后一次（审计 U42/U24）。
       if (FileReadToolNames.has(input.toolName)) return ContextDedupeVetoTarget
       if (input.toolName === ContextEpochRequestToolName) return ContextDedupeVetoTarget
+      if (input.toolName === ContextRecallToolName) return ContextDedupeVetoTarget
+      if (GovernanceDecisionToolNames.has(input.toolName)) return ContextDedupeVetoTarget
 
-      // 其余一律不表态，交回结构信号（参数里的 url/path 定位符）。
+      // 其余一律不表态；未知工具不会因 args 里恰好有 url/path 就被判成安全可重跑。
       return undefined
     },
     isPinned: (input: ContextClassificationInput): LooseOptional<boolean> => {
@@ -223,7 +235,13 @@ export function createDesktopContextRecordClassifier(): ContextRecordClassifier 
       // 集的直接迁移的第二道保险（审计 R7：此处曾写成"可以变薄"，与实现不符）。
       // 便签本来就短，占住的预算可以忽略；真正的代价在超长记录上，那类记录不该走 pinned。
       if (input.toolName === ContextEpochRequestToolName) return true
+      if (input.toolName && GovernanceDecisionToolNames.has(input.toolName)) return true
 
+      return undefined
+    },
+    resolveWarmLeaseTurns: (input: ContextClassificationInput): LooseOptional<number> => {
+      // 召回是最直接的需求信号：结果至少跨过一个多步执行阶段，原记录本身还会由 fault 租约保护。
+      if (input.toolName === ContextRecallToolName) return 16
       return undefined
     },
   }

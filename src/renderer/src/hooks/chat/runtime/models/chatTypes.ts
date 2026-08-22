@@ -104,9 +104,9 @@ export interface ChatRuntimeContextUsageEstimate {
   /**
    * 治理状态投影(上下文治理 v2):main 进程的治理器是唯一权威,这里是它推给渲染层的**只读**投影。
    *
-   * 渲染层因此不再自己判断"该压了吗/该转交了吗"——v1 把 80% 水位监视放在 React effect 里的
-   * 那条路已随治理回内核一并下线。转交卡的布防信号就是 `governance.handoffArmed`。
-   * 编译器未持有治理会话时缺席(而非伪造 armed:false):布防看门必须能分清"没信号"和"说别布防"。
+   * 渲染层不再自己判断"该压了吗/该转交了吗"——v1 把 80% 水位监视放在 React effect 里的
+   * 那条路已下线。`governance.handoffArmed` 仅是诊断信号，不会再自动布防转交卡；
+   * 交接只能由显式 `context:handoff` 工具调用请求。
    */
   governance?: LooseOptional<StreamContextGovernanceState>
   timestamp: number
@@ -115,12 +115,10 @@ export interface ChatRuntimeContextUsageEstimate {
 type ChatHandoffSuggestionStatus = 'idle' | 'armed' | 'snoozed' | 'handed-off'
 
 /**
- * 会话转交建议运行态：跟踪治理器的转交信号并驱动「建议开新会话续跑」卡片。
+ * 会话转交建议运行态：跟踪显式 `context:handoff` 卡片的批准/拒绝生命周期。
  *
- * - governanceEpoch：最近见到的治理 epoch 代数（= 缓存被重建过几次），main 进程治理器权威。
- *   v1 的 compactionGenerations / runwaySamples / lastCompactionAfterPercent 一族随渲染层
- *   水位采样一并下线——判据现在整条来自流事件的 `governance`。
- * - snoozedAt*：用户拒绝时的 epoch 代数/消息位点，供冷却重弹判定。
+ * - governanceEpoch：最近见到的治理 epoch 代数，仅供诊断/审计。
+ * - snoozedAt*：用户拒绝时的 epoch 代数/消息位点，供审计；本会话不自动重弹。
  * - armedCardId：当前布防中的卡片 id（去重、解析用）。
  * - handedOffToFolderId：已转交时的新会话 folder id。
  */
