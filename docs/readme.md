@@ -24,6 +24,7 @@
 | [design-principles.md](./design-principles.md) | 新增机制前的收敛判据 |
 | [kernel-evolution-plan.md](./kernel-evolution-plan.md) | Kernel 长期演进方向，不覆盖当前契约 |
 | [mod-architecture-blueprint.md](./mod-architecture-blueprint.md) | Mod manifest、权限、加载、注册点与安全边界 |
+| [mod-integration-guide.md](./mod-integration-guide.md) | 当前有哪些 Mod 接口、内外部怎样接入、能力到什么程度 |
 | [desktop-agent-mod-wiring.md](./desktop-agent-mod-wiring.md) | Desktop Host 如何装配 Mod |
 | [mod-registry-settings-organization.md](./mod-registry-settings-organization.md) | Mods 管理页、设置贡献与内部模块可见性 |
 | [agent-engines-blueprint.md](./agent-engines-blueprint.md) | 外部 Agent 引擎的 driver 契约与装配方式 |
@@ -99,7 +100,8 @@
 ## 常用阅读路径
 
 - 改运行链路：`architecture-map` → `modules/readme` → 对应模块文档 → `code-standard`。
-- 加 Mod 或注册点：`kernel-contract` → `mod-architecture-blueprint` → `desktop-agent-mod-wiring`。
+- 加 Mod 或注册点：`mod-integration-guide` → `kernel-contract` → `mod-architecture-blueprint` →
+  `desktop-agent-mod-wiring`。
 - 改 Agent：`agent-execution-hardening` → `modules/agent-runtime` → `modules/tools` → `agent-lab`。
 - 改 Renderer：`frontend-development` → `renderer-rules` → `frontend/css-standard` → `modules/renderer`。
 - 处理故障：`gotchas` → `logging` → 对应 owner 文档和最窄验证入口。

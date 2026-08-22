@@ -27,6 +27,7 @@ import {
   RENDERER_TOOL_CALL_BLOCK_FILE,
   RENDERER_TOOL_RENDER_REGISTRATIONS_DIR,
   RENDERER_TOOL_RENDERS_DIR,
+  SRC_DIR,
 } from './architecturePaths.mjs'
 
 function checkToolRenderRegistry(context, report) {
@@ -133,6 +134,19 @@ function checkRendererPageRegistry(report) {
   const rendererPageDefinitionsSource = existsSync(rendererPageDefinitionsFile)
     ? readFileSync(rendererPageDefinitionsFile, 'utf-8')
     : ''
+  const rendererModCatalogSource = readFileSync(
+    resolve(SRC_DIR, 'mods/rendererCatalog.tsx'),
+    'utf-8'
+  )
+  const scheduledTasksPageContributionSource = readFileSync(
+    resolve(SRC_DIR, 'mods/scheduled-tasks/renderer/contribution.tsx'),
+    'utf-8'
+  )
+  const scheduledTasksPageSource = readFileSync(
+    resolve(SRC_DIR, 'mods/scheduled-tasks/renderer/features/tasks/TasksPagePresentation.tsx'),
+    'utf-8'
+  )
+  const hostTasksPageSource = readFileSync(resolve(RENDERER_PAGES_DIR, 'TasksPage.tsx'), 'utf-8')
   const rendererPageRegistrationFiles = collectFilesIfExists(RENDERER_PAGES_DIR, new Set(['.tsx']))
     .filter((file) => file.endsWith('.page.tsx'))
     .sort()
@@ -145,6 +159,42 @@ function checkRendererPageRegistry(report) {
   ) {
     pageSection.add(
       'pages/registry/pageRegistry.tsx 必须消费 pages/registry/pageDefinitions.tsx，并暴露路由与侧栏辅助方法。'
+    )
+  }
+
+  if (
+    !rendererPageTypesSource.includes('ownerModId') ||
+    !rendererPageTypesSource.includes('activeModIds') ||
+    !rendererPageTypesSource.includes('modActivationReady') ||
+    !rendererPageTypesSource.includes('isPageGatePending') ||
+    !rendererModCatalogSource.includes('pages.map((page) => ({ ...page, ownerModId: modId }))')
+  ) {
+    pageSection.add(
+      'Mod 页面必须由 renderer catalog 自动注入 ownerModId，并由统一页面门禁按运行态快照控制；侧边栏与路由不得各自维护 Mod 特判。'
+    )
+  }
+
+  if (
+    !rendererPageDefinitionsSource.includes("id: 'tasks'") ||
+    !rendererPageDefinitionsSource.includes("path: '/tasks'") ||
+    !hostTasksPageSource.includes('useBackgroundTasksPageModel') ||
+    hostTasksPageSource.includes('ScheduledTask')
+  ) {
+    pageSection.add(
+      'Host 必须固定注册只承载后台任务的 /tasks 页面；定时任务实现不得混回系统任务页。'
+    )
+  }
+
+  if (
+    !scheduledTasksPageContributionSource.includes("id: 'scheduled-tasks'") ||
+    !scheduledTasksPageContributionSource.includes("path: '/scheduled-tasks'") ||
+    scheduledTasksPageContributionSource.includes("id: 'tasks'") ||
+    /SystemBackgroundTaskRecord|BackgroundTaskList|useBackgroundTasks/u.test(
+      scheduledTasksPageSource
+    )
+  ) {
+    pageSection.add(
+      'scheduled-tasks Mod 必须通过标准 pages 轴独立注册 /scheduled-tasks，不得占用 Host 的 /tasks。'
     )
   }
 
@@ -192,9 +242,7 @@ function checkRendererPageRegistry(report) {
     /<Route\s+path=\{getPagePath\(['"](chat|memory|settings|devWorkbench)['"]\)\}/.test(
       rendererAppSource
     ) ||
-    /from\s+['"]\.\/pages\/(?:ChatPage|SettingsPage|DevWorkbenchPage)['"]/.test(
-      rendererAppSource
-    )
+    /from\s+['"]\.\/pages\/(?:ChatPage|SettingsPage|DevWorkbenchPage)['"]/.test(rendererAppSource)
   ) {
     pageSection.add(
       'App.tsx must render main page routes from PageDefinitions instead of binding individual page components.'
@@ -273,7 +321,10 @@ function checkSettingsPageRegistry(report) {
     rendererSettingsRouteGuardsSource.includes("from '@/pages/registry/settingsPageTabs'") ||
     rendererSettingsRouteGuardsSource.includes("from '@/pages/registry/settingsRouteContract'")
 
-  if (/value\s*===\s*['"]/.test(rendererSettingsRouteGuardsSource) || !settingsRouteGuardsUseRouteRegistry) {
+  if (
+    /value\s*===\s*['"]/.test(rendererSettingsRouteGuardsSource) ||
+    !settingsRouteGuardsUseRouteRegistry
+  ) {
     settingsSection.add(
       'settingsRouteGuards 必须从 pages/registry/settingsPageTabs.tsx 或纯 settingsRouteContract 转出守卫，不得重复 tab/focus 字面量。'
     )

@@ -131,6 +131,18 @@ export const ModPermissionCatalog: readonly ModPermissionDescriptor[] = [
     risk: 'high',
   },
   {
+    id: 'agent:hooks',
+    label: '订阅 Agent 事件',
+    description: '读取 Hook 声明匹配的 Agent 事件，并在允许的节点拦截或改写数据。',
+    risk: 'high',
+  },
+  {
+    id: 'agent:tools',
+    label: '扩展 Agent 工具',
+    description: '向 Agent 注册外部工具并在被调用时启动其受控 command handler。',
+    risk: 'high',
+  },
+  {
     id: 'process:exec:unsafe',
     label: '不受限地运行命令',
     description: '绕过常规执行限制启动本地进程，可能影响整个系统。',
@@ -260,7 +272,7 @@ export class DesktopModPermissionBroker implements KernelPermissionBroker {
     permission: string,
     request: KernelPermissionRequest
   ): Promise<boolean> {
-    const key = `${modId} ${permission}`
+    const key = `${modId}\u0000${permission}`
     const pending = this.inFlight.get(key)
     if (pending) return pending
 

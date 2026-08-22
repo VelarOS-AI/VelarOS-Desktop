@@ -701,7 +701,6 @@ void describe('onboarding runtime', () => {
     assert.equal(NewUserTour.steps.at(-1)?.id, 'finish')
   })
 
-
   void test('queues the once-per-version update guide behind onboarding and anchors it to visible progress', () => {
     const first = createDesktopUpdateTour('1.2.3')
     const second = createDesktopUpdateTour('1.2.4')
@@ -1026,6 +1025,18 @@ void describe('onboarding runtime', () => {
 
       assert.equal(
         tourStore.getState().steps[tourStore.getState().stepIndex]?.id,
+        'tasks-background'
+      )
+      resetTourStore()
+
+      startTour(NewUserTour, NewUserTour.steps)
+      goToTourStep('sidebar-pages')
+      const scheduledCleanup = NewUserTour.eventSources?.['sidebar-page-selected']?.(() => {})
+      dispatchOnboardingSidebarPageSelected('scheduled-tasks')
+      scheduledCleanup?.()
+
+      assert.equal(
+        tourStore.getState().steps[tourStore.getState().stepIndex]?.id,
         'tasks-page-overview'
       )
       resetTourStore()
@@ -1061,6 +1072,10 @@ void describe('onboarding runtime', () => {
 
   void test('anchors every page teaching module to its real page controls', () => {
     const tasksPageSource = readFileSync(
+      new URL('../../../../../../src/renderer/src/pages/TasksPage.tsx', import.meta.url),
+      'utf8'
+    )
+    const scheduledTasksPageSource = readFileSync(
       new URL(
         '../../../../../../src/mods/scheduled-tasks/renderer/features/tasks/TasksPagePresentation.tsx',
         import.meta.url
@@ -1075,13 +1090,9 @@ void describe('onboarding runtime', () => {
       'utf8'
     )
 
-    for (const anchor of [
-      'scheduled-task-options',
-      'scheduled-task-create',
-      'scheduled-task-list',
-      'background-task-list',
-    ])
-      assert.match(tasksPageSource, new RegExp(`data-tour-id="${anchor}"`))
+    for (const anchor of ['scheduled-task-options', 'scheduled-task-create', 'scheduled-task-list'])
+      assert.match(scheduledTasksPageSource, new RegExp(`data-tour-id="${anchor}"`))
+    assert.match(tasksPageSource, /data-tour-id="background-task-list"/)
     assert.match(settingsFrameSource, /data-tour-id="settings-navigation"/)
   })
 

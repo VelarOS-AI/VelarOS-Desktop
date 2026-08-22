@@ -13,7 +13,6 @@ import { resolveScheduledTaskSelection } from '@mods/scheduled-tasks/renderer/mo
 import { formatTimestamp } from '@mods/scheduled-tasks/renderer/models/scheduleFormat'
 import { transcriptToReplayWorkerThread } from '@mods/scheduled-tasks/renderer/models/transcriptReplay'
 import {
-  ArrowClockwiseIcon,
   PauseIcon,
   PencilSimpleIcon,
   PlayIcon,
@@ -25,7 +24,6 @@ import {
 import { isExecutionModeActive, resolveExecutionModes } from '@velaros-ai/agent/chat'
 import { type ReasoningLevel, type SerializedMessage } from '@velaros-ai/agent/protocol'
 import { isEmpty, isPresent } from '@velaros-ai/core'
-import type { SystemBackgroundTaskRecord } from '@velaros-ai/system/contracts'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
@@ -50,21 +48,19 @@ import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { type MessageKey, useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
-import { BackgroundTaskList } from './components/BackgroundTaskList'
-import type { TasksPageModel } from './hooks/useTasksPageModel'
+import type { ScheduledTasksPageModel } from './hooks/useTasksPageModel'
 
 import styles from '../../styles/TasksPage.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 type FormState = ScheduledTaskComposerState
 
-export function TasksPagePresentation({ scheduled, background }: TasksPageModel): ReactElement {
+export function ScheduledTasksPagePresentation(scheduled: ScheduledTasksPageModel): ReactElement {
   const { t } = useI18n()
   const globalMessage = useGlobalMessage()
   const [formState, setFormState] = useState<FormState>({ mode: 'closed' })
   const [submitting, setSubmitting] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<Nullable<ScheduledTask>>(null)
-  const [terminateTarget, setTerminateTarget] = useState<Nullable<SystemBackgroundTaskRecord>>(null)
   const [selectedTaskId, setSelectedTaskId] = useState<Nullable<string>>(null)
   const [selectedRunId, setSelectedRunId] = useState<Nullable<string>>(null)
   const [scheduledRunThreadsById, setScheduledRunThreadsById] = useState<
@@ -148,14 +144,6 @@ export function TasksPagePresentation({ scheduled, background }: TasksPageModel)
     }
   }
 
-  const confirmTerminate = async (): Promise<void> => {
-    if (!terminateTarget) return
-    setSubmitting(true)
-    const ok = await background.terminate(terminateTarget)
-    setSubmitting(false)
-    if (ok) setTerminateTarget(null)
-  }
-
   const handleOpenRunReplay = useCallback(
     async (run: ScheduledTaskRun): Promise<void> => {
       const liveThread = scheduledRunThreadsById[run.id]
@@ -204,7 +192,26 @@ export function TasksPagePresentation({ scheduled, background }: TasksPageModel)
           <div className={cx('scrollArea')}>
             <div className={cx('content')}>
               <div className={cx('pageHeader')}>
-                <Title level={2}>{t('tasksPage.taskTitle')}</Title>
+                <div className={cx('sectionHeading')}>
+                  <Title level={2}>{t('tasksPage.scheduledTitle')}</Title>
+                  <span className={cx('sectionDescription')}>
+                    {t('tasksPage.scheduledDescription')}
+                  </span>
+                </div>
+                <div className={cx('sectionActions')}>
+                  <IconButton
+                    data-tour-id="scheduled-task-create"
+                    size="icon-sm"
+                    shape="round"
+                    className={cx('scheduledCreateButton')}
+                    label={t('tasksPage.newTask')}
+                    title={t('tasksPage.newTask')}
+                    onClick={() => setFormState({ mode: 'create' })}
+                    disabled={formState.mode !== 'closed'}
+                  >
+                    <PlusIcon />
+                  </IconButton>
+                </div>
               </div>
 
               <section
@@ -212,29 +219,6 @@ export function TasksPagePresentation({ scheduled, background }: TasksPageModel)
                 aria-label={t('tasksPage.scheduledTitle')}
                 data-tour-id="scheduled-task-options"
               >
-                <div className={cx('sectionHeader')}>
-                  <div className={cx('sectionHeading')}>
-                    <Title level={3}>{t('tasksPage.scheduledTitle')}</Title>
-                    <span className={cx('sectionDescription')}>
-                      {t('tasksPage.scheduledDescription')}
-                    </span>
-                  </div>
-                  <div className={cx('sectionActions')}>
-                    <IconButton
-                      data-tour-id="scheduled-task-create"
-                      size="icon-sm"
-                      shape="round"
-                      className={cx('scheduledCreateButton')}
-                      label={t('tasksPage.newTask')}
-                      title={t('tasksPage.newTask')}
-                      onClick={() => setFormState({ mode: 'create' })}
-                      disabled={formState.mode !== 'closed'}
-                    >
-                      <PlusIcon />
-                    </IconButton>
-                  </div>
-                </div>
-
                 <div data-tour-id="scheduled-task-list">
                   {scheduled.loading ? (
                     <div className={cx('loadingRow')}>
@@ -263,46 +247,6 @@ export function TasksPagePresentation({ scheduled, background }: TasksPageModel)
                     />
                   )}
                 </div>
-              </section>
-
-              <section
-                className={cx('section', 'backgroundTaskSection')}
-                data-tour-id="background-task-list"
-              >
-                <div className={cx('sectionHeader')}>
-                  <div className={cx('sectionHeading')}>
-                    <Title level={3}>{t('tasksPage.backgroundTitle')}</Title>
-                    <span className={cx('sectionDescription')}>
-                      {t('tasksPage.backgroundDescription')}
-                    </span>
-                  </div>
-                  <div className={cx('sectionActions')}>
-                    <IconButton
-                      size="icon-sm"
-                      variant="ghost"
-                      shape="round"
-                      label={t('common.refresh')}
-                      onClick={() => {
-                        void background.refresh()
-                      }}
-                    >
-                      <ArrowClockwiseIcon size={17} />
-                    </IconButton>
-                  </div>
-                </div>
-
-                {background.loading ? (
-                  <div className={cx('loadingRow')}>
-                    <Spin spinning />
-                  </div>
-                ) : isEmpty(background.tasks) ? (
-                  <div className={cx('emptyState')}>{t('tasksPage.backgroundEmpty')}</div>
-                ) : (
-                  <BackgroundTaskList
-                    tasks={background.tasks}
-                    onTerminate={(task) => setTerminateTarget(task)}
-                  />
-                )}
               </section>
             </div>
           </div>
@@ -400,41 +344,6 @@ export function TasksPagePresentation({ scheduled, background }: TasksPageModel)
               }}
             >
               {t('common.delete')}
-            </Button>
-          </>
-        }
-      >
-        {null}
-      </SettingsPanelDialog>
-
-      <SettingsPanelDialog
-        open={isPresent(terminateTarget)}
-        onOpenChange={(open) => {
-          if (!open) setTerminateTarget(null)
-        }}
-        title={t('tasksPage.terminateDialogTitle')}
-        description={t('tasksPage.terminateDialogDescription')}
-        chroming="soft"
-        size="md"
-        footer={
-          <>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={submitting}
-              onClick={() => setTerminateTarget(null)}
-            >
-              {t('common.cancel')}
-            </Button>
-            <Button
-              variant="destructive"
-              size="sm"
-              disabled={submitting}
-              onClick={() => {
-                void confirmTerminate()
-              }}
-            >
-              {t('tasksPage.terminate')}
             </Button>
           </>
         }

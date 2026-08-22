@@ -182,13 +182,20 @@ void test('known high-risk bits can be approved, while unknown bits never reach 
   const prompt = new ScriptedPrompt(() => true)
   const broker = new DesktopModPermissionBroker({ grants, prompt })
 
-  for (const permission of ['process:exec', 'fs:write', 'agent:execute', 'process:exec:unsafe']) {
+  for (const permission of [
+    'process:exec',
+    'fs:write',
+    'agent:execute',
+    'agent:hooks',
+    'agent:tools',
+    'process:exec:unsafe',
+  ]) {
     const decision = await broker.request(requestFor('mod-a', permission))
     assert.equal(decision.status, 'granted', `${permission} 应可由用户明确批准`)
   }
-  assert.equal(prompt.asked.length, 4)
+  assert.equal(prompt.asked.length, 6)
   const unknown = await broker.request(requestFor('mod-a', 'future:unknown'))
   assert.equal(unknown.status, 'denied')
   assert.match(unknown.reason!, /未公开|未知权限/u)
-  assert.equal(prompt.asked.length, 4)
+  assert.equal(prompt.asked.length, 6)
 })

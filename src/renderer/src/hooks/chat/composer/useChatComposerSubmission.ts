@@ -50,6 +50,7 @@ interface SubmitComposerDraftInput {
   selectedSkillIds: readonly string[]
   virtualPasteReferences: readonly ChatVirtualPasteReference[]
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
+  surfaceContextBlock?: LooseOptional<string>
   developerContext?: LooseOptional<AgentDeveloperContext>
 }
 
@@ -188,6 +189,7 @@ export function useChatComposerSubmission({
       selectedSkillIds,
       virtualPasteReferences,
       agentSurfaceId,
+      surfaceContextBlock,
       developerContext,
     }: SubmitComposerDraftInput): Promise<boolean> => {
       const violation = getChatComposerDraftLimitViolation({
@@ -226,9 +228,11 @@ export function useChatComposerSubmission({
         ),
         serialized: {
           ...baseSubmission.serialized,
-          textBlocks: browserElementContext
-            ? [...baseSubmission.serialized.textBlocks, browserElementContext]
-            : baseSubmission.serialized.textBlocks,
+          textBlocks: [
+            ...baseSubmission.serialized.textBlocks,
+            ...(browserElementContext ? [browserElementContext] : []),
+            ...(surfaceContextBlock?.trim() ? [surfaceContextBlock.trim()] : []),
+          ],
         },
         runProfile,
         thinkingDepth,

@@ -202,7 +202,11 @@ class MainServices {
     await this.services.executionService.disposeAsync()
     await this.services.toolService.disposeAsync()
     await this.modMainServiceInitializers.dispose()
-    await this.services.kernelRuntime.dispose()
+    try {
+      await this.services.kernelRuntime.dispose()
+    } finally {
+      this.services.kernelStateBackend.close()
+    }
     this.dispose()
   }
 
@@ -215,9 +219,12 @@ class MainServices {
     void this.modMainServiceInitializers.dispose().catch((error) => {
       this.log.warn('Failed to dispose Desktop Mod main services', error)
     })
-    void this.services.kernelRuntime.dispose().catch((error) => {
-      this.log.warn('Failed to dispose Kernel runtime', error)
-    })
+    void this.services.kernelRuntime
+      .dispose()
+      .catch((error) => {
+        this.log.warn('Failed to dispose Kernel runtime', error)
+      })
+      .finally(() => this.services.kernelStateBackend.close())
     this.services.executionRuntime.dispose()
     this.services.knowledgeService.close()
     this.services.memoryService.close()

@@ -116,10 +116,7 @@ class MainWindowManager {
       IpcChannel.App_ActivateBrowserPreviewWindow,
       this.handleActivateBrowserPreviewWindow
     )
-    typedIpc.main.on(
-      IpcChannel.App_MoveBrowserPreviewWindow,
-      this.handleMoveBrowserPreviewWindow
-    )
+    typedIpc.main.on(IpcChannel.App_MoveBrowserPreviewWindow, this.handleMoveBrowserPreviewWindow)
   }
 
   /** 注册 app 级窗口事件：快捷键安装与 macOS Dock 激活补窗。 */
@@ -616,7 +613,7 @@ class MainWindowManager {
     window.focus()
   }
 
-  /** 控制新窗口打开策略：只允许两个固定的内部 portal 弹窗，其余 URL 交给系统浏览器。 */
+  /** 控制新窗口打开策略：只允许受限的内部 portal 弹窗，其余 URL 交给系统浏览器。 */
   private configureExternalNavigation(window: BrowserWindow): void {
     window.webContents.on('did-create-window', (childWindow, details) => {
       if (resolveInternalPopoutWindowKind(details) !== 'command-console') return
@@ -832,9 +829,7 @@ class MainWindowManager {
     this.getBrowserPreviewWindowIdentities()
 
   /** 关闭请求只接受来自已登记观察窗自身的 webContents，避免误关主窗口。 */
-  private readonly handleCloseBrowserPreviewWindow = (
-    event: Electron.IpcMainInvokeEvent
-  ): void => {
+  private readonly handleCloseBrowserPreviewWindow = (event: Electron.IpcMainInvokeEvent): void => {
     const record = this.findBrowserPreviewWindowByWebContents(event.sender)
     if (record && !record.window.isDestroyed()) record.window.close()
   }
@@ -871,9 +866,7 @@ class MainWindowManager {
   }
 
   /** 整窗手动拖拽开始时显式激活，确保多个画中画按最后点击顺序叠放。 */
-  private readonly handleActivateBrowserPreviewWindow = (
-    event: Electron.IpcMainEvent
-  ): void => {
+  private readonly handleActivateBrowserPreviewWindow = (event: Electron.IpcMainEvent): void => {
     const record = this.findBrowserPreviewWindowByWebContents(event.sender)
     if (!record || record.window.isDestroyed()) return
     record.window.focus()

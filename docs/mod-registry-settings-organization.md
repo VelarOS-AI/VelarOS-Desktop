@@ -622,7 +622,7 @@ export const ModSettingsDomains = [
 
 ## 九、落地分批
 
-> 跨仓构建铁律：`@velaros-ai/ui` 在 Desktop 经 symlink 解析到 `dist/`，每笔 Platform 改动必须先 build 才在 Desktop 生效。顺序永远是：改 Platform → Platform `bun run check`（form-closure / color-literal / package-contracts / 图鉴四门）→ build → Desktop `rm -rf node_modules/.vite` → Desktop `bun run check` → 真机截图。
+> 跨仓构建铁律：`@velaros-ai/ui` 在 Desktop 从 GitHub Packages 解析到发布版 `dist/`。顺序是：改 Platform → Platform `bun run check`（form-closure / color-literal / package-contracts / 图鉴四门）→ 发布 → 合并 Desktop 自动升级 PR → Desktop `bun run check` → 真机截图。
 > **`packages/ipc` 同理**：其 exports 只指向 `./dist`，没有 src 条件。凡改 `packages/ipc/src/**`（批 3 与批 5 都改）**必须在跑 check 前重建 ipc**，否则构造级探针会拿陈旧 dist 核对新源码，红绿都不可信。
 
 **批 1 · Platform 视觉基座收口（Platform 仓）** — 提交工作树里已改好的 `Settings.tsx` + `product.css`，补 `SettingsSection level`、两个字号梯级、`--ui-settings-measure`、控件槽 `max-width`、select ellipsis；重生成图鉴 `componentApi.generated.ts`（`SettingsStatus` 是新导出组件，`SettingsRow` 新增 `control`/`SettingsSection` 新增 `level`）。

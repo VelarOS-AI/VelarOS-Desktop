@@ -1,10 +1,10 @@
 import type {
   AgentModActivationStatus,
+  AgentModHookDispatcher,
   AgentModHostProfile,
   AgentModPackDescriptorLike,
   AgentModPackReader,
   AgentModRegistrySnapshot,
-  AgentModSeamDispatcher,
   AgentModSurfaceSnapshot,
   PromptSegmentDefinition,
 } from '@velaros-ai/agent'
@@ -319,9 +319,14 @@ class DesktopAgentModRuntime {
     this.sinks = sinks
   }
 
-  /** 拦截 seam 派发器：构造期即可注入 ContextBuilder / ExecutionService。 */
-  public get seams(): AgentModSeamDispatcher {
-    return this.loader.seams
+  /** 标准 Hook 派发器：构造期即可注入 ContextBuilder / ExecutionService。 */
+  public get hooks(): AgentModHookDispatcher {
+    return this.loader.hooks
+  }
+
+  /** @deprecated 新装配使用 `hooks`。 */
+  public get seams(): AgentModHookDispatcher {
+    return this.hooks
   }
 
   /** Synchronous activation truth for policy, context and shell gates. */

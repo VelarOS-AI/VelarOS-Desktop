@@ -53,6 +53,8 @@ export const StoragePaths = {
   MODS_DIR: 'mods',
   /** Mod 自有用户数据；与可删除/替换的安装产物目录物理分离。 */
   MOD_DATA_DIR: 'mod-data',
+  /** Kernel module 的宿主管理状态；每个 module 一库，绝不并入全局记忆或业务表。 */
+  KERNEL_MODULE_STATE_DIR: 'kernel-state',
   MOD_REGISTRY_FILE: 'mod-registry.json',
   /** mod 安装暂存目录（点前缀：安装器的 legacy 平铺扫描跳过 dot-prefixed 目录）。 */
   MOD_STAGING_DIR: '.staging',

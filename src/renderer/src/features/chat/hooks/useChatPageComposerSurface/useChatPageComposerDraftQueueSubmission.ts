@@ -17,6 +17,7 @@ import type {
   UserActionCardResult,
 } from '@velaros-ai/agent/protocol'
 import { normalizePromptFeatures } from '@velaros-ai/agent/protocol'
+import { mergeAgentSurfaceSkillSelection } from '@velaros-ai/agent/protocol'
 import { isPresent, optionalWhen, toNullable } from '@velaros-ai/core'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
@@ -100,6 +101,8 @@ export function useChatPageComposerDraftQueueSubmission(
     runtime,
     sendMessage,
     agentSurfaceId = null,
+    productSkillIds = [],
+    surfaceContextBlock,
     developerContext = null,
     setSessionGoalMode,
     setSessionPureChatMode,
@@ -154,6 +157,11 @@ export function useChatPageComposerDraftQueueSubmission(
   })
   const composerDraftLatest = useLatest(composerDraft)
   const { draft } = composerDraft
+  const resolveSelectedSkillIds = useMemoizedFn((skillIds: readonly string[]): string[] =>
+    currentSession.pureChatMode
+      ? []
+      : mergeAgentSurfaceSkillSelection(skillIds, productSkillIds)
+  )
   const activeWorkspaceSpace = composerWorkspaceSpace ?? currentSession.space
   const resolveScopedPromptFeatures = useMemoizedFn(
     (promptFeatures: readonly ChatPromptFeatureId[]): ChatPromptFeatureId[] =>
@@ -211,12 +219,16 @@ export function useChatPageComposerDraftQueueSubmission(
   })
   // 排队草稿退回输入框时保留其 Agent 表面与开发上下文。
   const [pendingAgentSurfaceId, setPendingAgentSurfaceId] = useState<Nullable<AgentSurfaceId>>(null)
+  const [pendingSurfaceContextBlock, setPendingSurfaceContextBlock] =
+    useState<Nullable<string>>(null)
   const [pendingDeveloperContext, setPendingDeveloperContext] =
     useState<Nullable<AgentDeveloperContext>>(null)
   const queuedDraftContextBridge = {
     pendingAgentSurfaceId,
+    pendingSurfaceContextBlock,
     pendingDeveloperContext,
     setPendingAgentSurfaceId,
+    setPendingSurfaceContextBlock,
     setPendingDeveloperContext,
   }
 
@@ -339,8 +351,9 @@ export function useChatPageComposerDraftQueueSubmission(
         planMode: draft.planMode,
         // 目标续跑也是引擎会话的一轮：漏带覆盖项就等于这一轮悄悄回落到引擎缺省模型与推理档。
         engineOverrides: resolveEngineTurnOverrides(true),
-        selectedSkillIds: draft.selectedSkillIds,
+        selectedSkillIds: resolveSelectedSkillIds(draft.selectedSkillIds),
         agentSurfaceId: toNullable(agentSurfaceId),
+        surfaceContextBlock,
         developerContext,
       })
     } finally {
@@ -377,6 +390,7 @@ export function useChatPageComposerDraftQueueSubmission(
       selectedSkillIds: item.selectedSkillIds,
       virtualPasteReferences: item.virtualPasteReferences,
       agentSurfaceId: item.agentSurfaceId,
+      surfaceContextBlock: item.surfaceContextBlock,
       developerContext: item.developerContext,
     })
   )
@@ -400,9 +414,10 @@ export function useChatPageComposerDraftQueueSubmission(
       goalMode: draft.goalMode,
       planMode: draft.planMode,
       engineOverrides: resolveEngineTurnOverrides(draft.goalMode),
-      selectedSkillIds: draft.selectedSkillIds,
+      selectedSkillIds: resolveSelectedSkillIds(draft.selectedSkillIds),
       virtualPasteReferences: [],
       agentSurfaceId,
+      surfaceContextBlock,
       developerContext,
     })
   )
@@ -419,10 +434,12 @@ export function useChatPageComposerDraftQueueSubmission(
       draft,
       canQueueComposerDraft,
       composerDraftLatest,
+      surfaceContextBlock,
       developerContext,
       agentSurfaceId,
       queuedComposerDrafts,
       resolvePromptFeatures: resolveScopedPromptFeatures,
+      resolveSelectedSkillIds,
       resolveEngineTurnOverrides,
       submitComposerDraft,
       queuedDraftContextBridge,

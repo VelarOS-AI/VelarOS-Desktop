@@ -5,16 +5,24 @@ import { resolveInternalPopoutWindowKind } from '../../../../../src/main/bootstr
 import {
   BrowserChatPopoutWindowFrameName,
   ChatCommandConsoleWindowFrameName,
+  createLinkedChatPopoutWindowFrameName,
 } from '../../../../../src/shared/constants/windows'
 
 void describe('internal popout window policy', () => {
-  void test('allows only the two named about:blank portal windows', () => {
+  void test('allows bounded linked-chat names and the command console on about:blank', () => {
     assert.equal(
       resolveInternalPopoutWindowKind({
         frameName: BrowserChatPopoutWindowFrameName,
         url: 'about:blank',
       }),
-      'browser-chat'
+      'linked-chat'
+    )
+    assert.equal(
+      resolveInternalPopoutWindowKind({
+        frameName: createLinkedChatPopoutWindowFrameName('labs.fiction'),
+        url: 'about:blank',
+      }),
+      'linked-chat'
     )
     assert.equal(
       resolveInternalPopoutWindowKind({
@@ -33,6 +41,20 @@ void describe('internal popout window policy', () => {
     assert.equal(
       resolveInternalPopoutWindowKind({
         frameName: ChatCommandConsoleWindowFrameName,
+        url: 'https://example.com',
+      }),
+      null
+    )
+    assert.equal(
+      resolveInternalPopoutWindowKind({
+        frameName: 'velaros-linked-chat-popout:../../escape',
+        url: 'about:blank',
+      }),
+      null
+    )
+    assert.equal(
+      resolveInternalPopoutWindowKind({
+        frameName: createLinkedChatPopoutWindowFrameName('labs.fiction'),
         url: 'https://example.com',
       }),
       null

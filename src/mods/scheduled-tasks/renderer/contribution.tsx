@@ -1,10 +1,10 @@
 import { lazy, Suspense } from 'react'
-import { ListChecksIcon } from '@phosphor-icons/react'
+import { CalendarCheckIcon } from '@phosphor-icons/react'
 
 import type { DesktopRendererModContribution } from '../../rendererCatalog'
 import { ScheduledTasksModId } from '../identity'
 
-const LazyTasksPage = lazy(() => import('./pages/TasksPage'))
+const LazyScheduledTasksPage = lazy(() => import('./pages/ScheduledTasksPage'))
 const LazyScheduledTaskProposalCard = lazy(async () =>
   import('./components/chat/ScheduledTaskProposalCard').then((module) => ({
     default: module.ScheduledTaskProposalCard,
@@ -15,15 +15,15 @@ export const ScheduledTasksRendererContribution = {
   modId: ScheduledTasksModId,
   pages: [
     {
-      id: 'tasks',
-      path: '/tasks',
-      labelKey: 'common.tasks',
-      icon: ListChecksIcon,
+      id: 'scheduled-tasks',
+      path: '/scheduled-tasks',
+      labelKey: 'tasksPage.scheduledTitle',
+      icon: CalendarCheckIcon,
       order: 25,
       showInSidebar: true,
       render: () => (
         <Suspense fallback={null}>
-          <LazyTasksPage />
+          <LazyScheduledTasksPage />
         </Suspense>
       ),
     },

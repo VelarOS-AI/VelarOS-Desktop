@@ -12,7 +12,7 @@
  * i18n：v1 的 `label` / `tooltip` / `title` 一律是**字面量**，不是 MessageKey——运行时 locale
  * 合并链按蓝图 §3.8 随 M5 落地。壳侧自有文案仍走编译期 MessageKey。
  *
- * 本文件分四段：**轴**（dock / actions / sidePanels / toolCards，画在哪）、**渲染档**
+ * 本文件分四段：**轴**（dock / actions / sidePanels / pages / toolCards，画在哪）、**渲染档**
  * （T1 词表 / T2 沙箱 / T3 原生模块，怎么画）、**具名可替换槽位**（换掉哪个内置件，10.5）、
  * **能力调用总线**（副作用怎么出去，10.4）。轴与档正交，任一轴的内容渲染器都可以取任一档。
  *
@@ -157,6 +157,25 @@ export interface ModShellSidePanelItem extends ModShellContributionBase {
 }
 
 /**
+ * 外部 Mod 的独立页面声明。
+ *
+ * 这里刻意没有 `path` / 全局 `pageId`：包只能给自己命名空间里的局部 `id`，Host 再派生
+ * `mod-page:<encoded-mod-id>:<local-id>` 与 `/mods/<encoded-mod-id>/<local-id>`。这样外部包既不能
+ * 抢占 `/settings` 等内置路径，也不能伪造一个内置 PageId；路由所有权始终留在产品壳。
+ */
+export interface ModShellPageItem {
+  /** Mod 命名空间内的局部 id；主进程已校验为小写 slug。 */
+  id: string
+  /** v1 为字面量；运行时 locale 合并链落地后可扩展为资源键。 */
+  label: string
+  iconId?: string
+  order: number
+  /** 是否进入主侧边栏；false 的页面仍可由受控入口或深链打开。 */
+  showInSidebar: boolean
+  renderer: ModShellRenderer
+}
+
+/**
  * 自定义工具结果卡（10.7 开放数据面的**渲染**那一半）。
  *
  * 分工写死：**数据形状**归 agent 节（mod 的工具产出什么，走 Agent protocol 的开放数据面）；
@@ -238,11 +257,15 @@ export interface ModShellSlotItem {
   module: ModShellNativeModule
 }
 
-/** 一个 mod 的 `ui.dock` / `ui.actions` / `ui.sidePanels` / `ui.toolCards` / `ui.slots` 解析结果。 */
+/**
+ * 一个 mod 的 `ui.dock` / `ui.actions` / `ui.sidePanels` / `ui.pages` / `ui.toolCards` /
+ * `ui.slots` 解析结果。
+ */
 export interface ModShellContributionDeclaration {
   dock: readonly ModShellDockItem[]
   actions: readonly ModShellActionItem[]
   sidePanels: readonly ModShellSidePanelItem[]
+  pages: readonly ModShellPageItem[]
   toolCards: readonly ModShellToolCardItem[]
   slots: readonly ModShellSlotItem[]
 }

@@ -44,6 +44,7 @@ import { createDesktopBundledAgentModSelection } from '../../mods'
 import { selectDesktopBundledModMainContributions } from '../../mods/mainCatalog'
 import {
   BundledDesktopModMainTrustPolicy,
+  createDesktopModContributedPublicCapabilityResolver,
   createDesktopModMainLifecycleDispatcher,
   type DesktopModMainLifecycleDispatcher,
 } from '../../mods/mainRegistry'
@@ -70,6 +71,7 @@ import {
   createDesktopAgentModPackReader,
   DesktopAgentModPackStore,
 } from '../storage/kernel/AgentModPackStore'
+import { DesktopKernelStateBackend } from '../storage/kernel/DesktopKernelStateBackend'
 import { WhisperTranscriptionService } from '../storage/speech/WhisperTranscriptionService'
 import { ModToolProvider } from '../tools/ModToolProvider'
 import { ToolService } from '../tools/Service'
@@ -247,8 +249,12 @@ class MainComposition {
     // 查 per-mod 已授权集 → 未授权则弹原生授权模态 → 批准记忆化 → 设置页可撤销。
     // **这不是「临时放行」**：每一位仍需用户显式 grant，可审计、可撤销、不跨 mod 泛化。
     const { modPermissionGrantStore, modPermissionBroker } = assembleModPermissions()
+    const kernelStateBackend = new DesktopKernelStateBackend((moduleId) =>
+      storagePathService.getKernelModuleStateDatabasePath(moduleId)
+    )
     const kernelRuntime = new Kernel({
       permissionBroker: modPermissionBroker,
+      stateBackend: kernelStateBackend,
       lifecycleFailureMode: 'degrade',
       onLifecycleFailure: ({ phase, error }) => {
         Log.tag('DesktopKernel').warn(`kernel.${phase}_failed`, {
@@ -270,6 +276,14 @@ class MainComposition {
       includeUnpublishedOptionalMods: !app.isPackaged,
     })
     const { bundledPacks, optionalBundledModIds, unpublishedBundledModIds } = bundledModSelection
+    const modMainContributions = selectDesktopBundledModMainContributions(
+      bundledModSelection.bundledModIds
+    )
+    const resolveContributedPublicOperation =
+      createDesktopModContributedPublicCapabilityResolver({
+        contributions: modMainContributions,
+        trustPolicy: BundledDesktopModMainTrustPolicy,
+      })
     const scheduledTasksDelivered = bundledPacks.some(
       (pack) => pack.id === bundledModSelection.serviceModIds.scheduledTasks
     )
@@ -288,8 +302,12 @@ class MainComposition {
       },
       // 信任级由安装器盖章（验签通过才是 marketplace-signed），Loader 读到的 manifest 里
       // 那一栏因此是宿主的判定而不是 pack 作者的自述——T3 原生档的门这才关得住。
-      reader: createDesktopAgentModPackReader(bundledPacks, (packDirectory) =>
-        agentModPackStore.resolveDiskTrust(packDirectory)
+      reader: createDesktopAgentModPackReader(
+        bundledPacks,
+        (packDirectory) => agentModPackStore.resolveDiskTrust(packDirectory),
+        {
+          broker: modPermissionBroker,
+        }
       ),
       // `ui.settings` 的下半身：声明 → 控件 → 落盘这条链早就通了，缺的是运行态读回来这一跳。
       // 落点经此端口按 mod 现取分片，值因此真的能改变行为，而不是一个面向第三方作者开放的死旋钮。
@@ -316,7 +334,7 @@ class MainComposition {
       this.modelRuntime,
       // 通知服务唯一注入点：runtime 工厂内部自行 attach 到 contextHelper。
       systemNotificationService,
-      agentModRuntime.seams,
+      agentModRuntime.hooks,
       () => agentModRuntime.getSurfaceSnapshot()
     )
     // mod 投影落点：工具注册表与提示词段注册表。内置轴 mod 的贡献 Desktop 已直连消费，
@@ -503,6 +521,7 @@ class MainComposition {
       requestPermission: (capabilityId, request, attribution) =>
         kernelRuntime.requestCapabilityPermission(capabilityId, request, attribution),
       resolveOrigin: async (modId) => modService.resolveShellCapabilityOrigin(modId),
+      resolveContributedPublicOperation,
       audit: (entry) => {
         Log.tag('ModCapabilityBroker').info('mod.capability_invocation', { ...entry })
       },
@@ -511,9 +530,8 @@ class MainComposition {
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。
     const services: ServiceBundle = {
       kernelRuntime,
-      modMainContributions: selectDesktopBundledModMainContributions(
-        bundledModSelection.bundledModIds
-      ),
+      kernelStateBackend,
+      modMainContributions,
       agentModRuntime,
       modService,
       modCapabilityBroker,

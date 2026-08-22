@@ -59,6 +59,7 @@ import type { ExecutionChatConfigResolver } from '../model/ExecutionChatConfig'
 import type { ModelService } from '../model/Service'
 import type { AppResourcePluginInstaller } from '../resources/AppResourcePluginInstaller'
 import type { AppResourcePluginService } from '../resources/AppResourcePluginService'
+import type { DesktopKernelStateBackend } from '../storage/kernel/DesktopKernelStateBackend'
 import type { DesktopModPermissionGrantStore } from '../storage/kernel/ModPermissionGrantStore'
 import type { WhisperTranscriptionService } from '../storage/speech/WhisperTranscriptionService'
 import type { ToolService } from '../tools/Service'
@@ -74,6 +75,8 @@ interface ServiceBundle {
     start(): Promise<void>
     dispose(): Promise<void>
   }
+  /** Kernel module 私有状态的 Desktop 持久化适配；必须在 Kernel 停止后关闭连接。 */
+  kernelStateBackend: DesktopKernelStateBackend
   /** 本次发行实际交付的官方 Mod main 注册面；与 pack selection 同源裁剪。 */
   modMainContributions: readonly DesktopModMainContribution[]
   /** mod 门面：本地 pack 管理 + Agent 轴装载报告。 */

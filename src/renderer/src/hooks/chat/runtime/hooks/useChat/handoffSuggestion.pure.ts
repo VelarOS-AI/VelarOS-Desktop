@@ -24,7 +24,7 @@ export const HandoffSuggestionCardIdPrefix = 'handoff-suggestion:'
 /** 续跑简报总结输入的默认最大字符数（与主进程 HandoffBriefMaxChars 对齐留余量）。 */
 const HandoffTranscriptMaxChars = 150_000
 
-export type ExplicitHandoffArmDecision = 'arm' | 'reuse' | 'reject'
+type ExplicitHandoffArmDecision = 'arm' | 'reuse' | 'reject'
 
 /** 显式交接的去重/拒绝门：拒绝不会被后续压力或重复工具调用覆盖。 */
 export function decideExplicitHandoffArm(

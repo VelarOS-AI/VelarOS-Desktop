@@ -24,6 +24,7 @@ export interface QueuedComposerDraft extends ChatInputQueuedDraft {
   selectedSkillIds: string[]
   virtualPasteReferences: ChatVirtualPasteReference[]
   agentSurfaceId: Nullable<AgentSurfaceId>
+  surfaceContextBlock: Nullable<string>
   developerContext: Nullable<AgentDeveloperContext>
   createdAt: number
 }
@@ -40,6 +41,7 @@ interface EnqueueQueuedComposerDraftInput {
   selectedSkillIds: readonly string[]
   virtualPasteReferences: readonly ChatVirtualPasteReference[]
   agentSurfaceId: Nullable<AgentSurfaceId>
+  surfaceContextBlock: Nullable<string>
   developerContext: Nullable<AgentDeveloperContext>
 }
 

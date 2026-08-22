@@ -26,6 +26,8 @@ import {
 import type { CodeViewerAuxiliaryTab } from '@/features/codeViewer/codeViewerTypes'
 import type { PageDefinition } from '@/pages/registry/pageTypes'
 
+import { DesktopBuildTimeRendererContributions } from '../composition/buildTimeMods/renderer'
+
 import { AgentEnginesRendererContribution } from './agent-engines/renderer/contribution'
 import { BrowserRendererContribution } from './browser/renderer/contribution'
 import type { ChatBrowserStageEntryPoint } from './browser/renderer/features/chat/ChatBrowserStageEntryPoint'
@@ -158,7 +160,8 @@ export interface DesktopRendererNavigationEffectContribution {
  */
 export interface DesktopRendererModContribution {
   readonly modId: string
-  readonly pages: readonly PageDefinition[]
+  /** owner 由 catalog 按 modId 注入，贡献方只声明页面本身。 */
+  readonly pages: ReadonlyArray<Omit<PageDefinition, 'ownerModId'>>
   readonly settingsSections: readonly SettingsContribution[]
   readonly sidebarSlots: readonly DesktopRendererSidebarSlotContribution[]
   readonly conversationRenderSlots: Readonly<Partial<ConversationRenderSlots>>
@@ -220,7 +223,10 @@ function isRendererContributionDelivered(contribution: DesktopRendererModContrib
 
 /** 当前构建实际携带的 renderer 贡献；可配置 Mod 与主进程共用 release-mods.json 裁剪。 */
 export const DesktopRendererModContributions: readonly DesktopRendererModContribution[] =
-  Object.freeze(DesktopOfficialRendererModContributions.filter(isRendererContributionDelivered))
+  Object.freeze([
+    ...DesktopOfficialRendererModContributions.filter(isRendererContributionDelivered),
+    ...DesktopBuildTimeRendererContributions,
+  ])
 
 function assertUniqueIds(axis: string, entries: ReadonlyArray<{ readonly id: string }>): void {
   const seen = new Set<string>()
@@ -233,7 +239,9 @@ function assertUniqueIds(axis: string, entries: ReadonlyArray<{ readonly id: str
 }
 
 export const DesktopModPages = Object.freeze(
-  DesktopRendererModContributions.flatMap(({ pages }) => pages)
+  DesktopRendererModContributions.flatMap(({ modId, pages }) =>
+    pages.map((page) => ({ ...page, ownerModId: modId }))
+  )
 )
 export const DesktopModSettingsSections = Object.freeze(
   DesktopRendererModContributions.flatMap(({ settingsSections }) => settingsSections)

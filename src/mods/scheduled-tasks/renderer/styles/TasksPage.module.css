@@ -48,16 +48,13 @@
   @apply flex flex-col gap-1;
 }
 
-.taskUnifiedCard,
-.backgroundTaskCard {
+.taskUnifiedCard {
   @apply rounded-[var(--shell-sidebar-item-radius)] transition-colors;
   background: transparent;
 }
 
 .taskUnifiedCard:hover,
-.taskUnifiedCard:focus-visible,
-.backgroundTaskCard:hover,
-.backgroundTaskCard:focus-within {
+.taskUnifiedCard:focus-visible {
   background: var(--shell-sidebar-hover-bg);
 }
 
@@ -149,23 +146,6 @@
 
 .taskActionButtonDanger:global(.velar-button) {
   color: var(--destructive);
-}
-
-.taskMetaItem {
-  @apply flex items-center gap-1;
-}
-
-.backgroundTaskCard {
-  @apply grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-2;
-  min-height: var(--shell-sidebar-item-height);
-}
-
-.backgroundTaskContent {
-  @apply flex min-w-0 flex-col gap-1.5;
-}
-
-.backgroundTaskLine {
-  @apply min-w-0;
 }
 
 .enabledControl {
@@ -765,22 +745,6 @@
 
 .emptyState {
   @apply rounded-[var(--ui-radius-panel)] border border-dashed border-border p-6 text-center text-sm text-muted-foreground;
-}
-
-.bgTaskCommand {
-  @apply block min-w-0 truncate font-mono text-sm text-foreground;
-}
-
-.bgTaskMeta {
-  @apply flex min-w-0 flex-nowrap items-center gap-x-3 overflow-hidden text-xs text-muted-foreground;
-}
-
-.bgTaskMeta .taskMetaItem {
-  @apply min-w-0 flex-shrink-0;
-}
-
-.bgTaskMeta .taskMetaItem:first-child {
-  @apply flex-shrink truncate;
 }
 
 .loadingRow {

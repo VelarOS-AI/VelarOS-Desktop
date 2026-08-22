@@ -6,6 +6,7 @@ import type {
   ModShellContributionDeclaration,
   ModShellDockItem,
   ModShellNativeModule,
+  ModShellPageItem,
   ModShellRenderer,
   ModShellSidePanelItem,
   ModShellSlotId,
@@ -220,6 +221,63 @@ export function materializeModShellSidePanelContributions(
   return collectModShellContributionBindings(overview).flatMap((binding) =>
     binding.declaration.sidePanels.map((item) => materializeSidePanelItem(binding, item))
   )
+}
+
+/** Host 派生的外部页面全局 id；manifest 里不存在这一个字段。 */
+type ModShellPageContributionId = `mod-page:${string}:${string}`
+
+/** Host 派生的外部页面路径；所有外部页面都被约束在 `/mods/` 命名空间内。 */
+type ModShellPageContributionPath = `/mods/${string}/${string}`
+
+export interface ModShellPageContribution {
+  id: ModShellPageContributionId
+  localId: string
+  path: ModShellPageContributionPath
+  label: string
+  iconId: string
+  order: number
+  showInSidebar: boolean
+  source: ShellContributionSource
+  renderer: ShellRendererDescriptor
+}
+
+function materializePageItem(
+  binding: ModShellContributionBinding,
+  item: ModShellPageItem
+): ModShellPageContribution {
+  const encodedModId = encodeURIComponent(binding.modId)
+  return {
+    id: `mod-page:${encodedModId}:${item.id}`,
+    localId: item.id,
+    path: `/mods/${encodedModId}/${item.id}`,
+    label: item.label,
+    iconId: item.iconId ?? FallbackShellContributionIconId,
+    order: item.order,
+    showInSidebar: item.showInSidebar,
+    source: toShellSource(binding),
+    renderer: toShellRendererDescriptor(item.renderer),
+  }
+}
+
+/**
+ * 外部页面跟随同一份 Mod overview 生命周期：启用出现、停用消失。
+ *
+ * 相同全局 id / 路径的 claim 全部丢弃，而不是按扫描顺序挑一个赢家。正常包经主进程解析后
+ * 不会产生冲突；这里仍防御 IPC 测试桩或未来第二类动态页面来源，确保冲突失败方向恒为“不注册”。
+ */
+export function materializeModShellPageContributions(
+  overview: Nullable<SystemModOverview>
+): readonly ModShellPageContribution[] {
+  const claims: ModShellPageContribution[] = collectModShellContributionBindings(overview).flatMap(
+    (binding) => (binding.declaration.pages ?? []).map((item) => materializePageItem(binding, item))
+  )
+  const idCounts = new Map<string, number>()
+  const pathCounts = new Map<string, number>()
+  for (const claim of claims) {
+    idCounts.set(claim.id, (idCounts.get(claim.id) ?? 0) + 1)
+    pathCounts.set(claim.path, (pathCounts.get(claim.path) ?? 0) + 1)
+  }
+  return claims.filter((claim) => idCounts.get(claim.id) === 1 && pathCounts.get(claim.path) === 1)
 }
 
 /**

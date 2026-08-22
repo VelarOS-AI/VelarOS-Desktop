@@ -9,6 +9,7 @@ import {
   type ModShellDockItem,
   ModShellNativeCommandKind,
   ModShellNativeTierTrustLevels,
+  type ModShellPageItem,
   type ModShellSidePanelItem,
   type ModShellSlotId,
   ModShellSlotIds,
@@ -25,10 +26,11 @@ import {
 } from '@velaros/ipc'
 
 /**
- * `velaros.mod.json` 的 **`ui.dock` / `ui.actions` / `ui.sidePanels` / `ui.toolCards` /
+ * `velaros.mod.json` 的 **`ui.dock` / `ui.actions` / `ui.sidePanels` / `ui.pages` / `ui.toolCards` /
  * `ui.slots`** 解析器 —— 产品壳自有，kernel / agent 不参与（蓝图 §十 10.3 / 10.5 / 10.7）。
  *
- * 前三根是**轴**（画在哪），`toolCards` 是聊天流里的自定义工具结果卡（10.7 缝合的渲染那一半），
+ * dock/actions/sidePanels/pages 是壳轴（画在哪），`toolCards` 是聊天流里的自定义工具结果卡
+ * （10.7 缝合的渲染那一半），
  * `slots` 是具名可替换槽位（换掉哪个内置件，10.5）；它们的内容都走同一把**渲染档梯子**
  * （T1 词表 / T2 沙箱 / T3 原生模块），本文件同时解析这几段。
  *
@@ -95,6 +97,10 @@ type ModShellSidePanelItemDraft = Omit<ModShellSidePanelItem, 'renderer'> & {
   renderer: ModShellRendererDraft
 }
 
+type ModShellPageItemDraft = Omit<ModShellPageItem, 'renderer'> & {
+  renderer: ModShellRendererDraft
+}
+
 interface ModShellToolCardItemDraft {
   toolName: string
   renderer: ModShellRendererDraft
@@ -109,6 +115,7 @@ export interface ModShellContributionDeclarationDraft {
   dock: readonly ModShellDockItemDraft[]
   actions: readonly ModShellActionItemDraft[]
   sidePanels: readonly ModShellSidePanelItemDraft[]
+  pages: readonly ModShellPageItemDraft[]
   toolCards: readonly ModShellToolCardItemDraft[]
   slots: readonly ModShellSlotItemDraft[]
 }
@@ -670,6 +677,56 @@ function parseSidePanelItem(
 }
 
 /**
+ * 页面局部 id 的公开词法：短、小写、可安全落进 Host 派生的 URL 段。
+ * 不接受斜杠、点段、百分号或 Unicode 变体，避免编码前后出现路由别名。
+ */
+const ModShellPageLocalIdPattern = /^[a-z][a-z0-9-]{0,63}$/u
+
+function parsePageItem(
+  raw: unknown,
+  index: number,
+  gate: ModShellNativeGate,
+  diagnostics: string[]
+): Nullable<ModShellPageItemDraft> {
+  const where = `ui.pages[${index}]`
+  if (!isPlainRecord(raw)) {
+    diagnostics.push(`${where} 不是对象，已跳过。`)
+    return null
+  }
+
+  // 页面路径与全局 PageId 只归 Host。显式声明这些字段是试图越过页面注册边界，不按普通未知
+  // 元数据 strip：整条页面拒载并留下诊断，避免作者误以为声明已经生效。
+  if ('path' in raw || 'pageId' in raw || 'globalId' in raw) {
+    diagnostics.push(
+      `${where} 不得声明 path / pageId / globalId；页面路径与全局 id 由 Host 派生，已跳过。`
+    )
+    return null
+  }
+
+  const id = parseRequiredText(raw.id, 'id', where, diagnostics)
+  if (!id) return null
+  if (!ModShellPageLocalIdPattern.test(id)) {
+    diagnostics.push(`${where} 的 id「${id}」不是合法小写 slug，已跳过。`)
+    return null
+  }
+
+  const itemWhere = `ui.pages[${id}]`
+  const label = parseRequiredText(raw.label, 'label', itemWhere, diagnostics)
+  if (!label) return null
+  const renderer = parseRenderer(raw.renderer, itemWhere, diagnostics, gate)
+  if (!renderer) return null
+
+  return {
+    id,
+    label,
+    iconId: toOptional(parseOptionalText(raw.iconId)),
+    order: parseOrder(raw.order),
+    showInSidebar: raw.showInSidebar !== false,
+    renderer,
+  }
+}
+
+/**
  * 工具卡：`toolName` 是它的身份（不走 `id`）。
  *
  * 工具卡不进三轴注册表，也没有 `order` / `when` —— 它的显示位置由消息流里那次工具调用决定，
@@ -772,7 +829,7 @@ function parseAxis<TItem>(
 const byId = (item: { id: string }): string => item.id
 
 /**
- * 从 manifest 的 `ui` 节解析壳 UI 贡献（三轴 + 工具卡 + 槽位）。
+ * 从 manifest 的 `ui` 节解析壳 UI 贡献（三轴 + 页面 + 工具卡 + 槽位）。
  *
  * 入参是**原始未校验**的 `ui` 值（loader 从不碰它）；返回 `declaration: null` 表示这个 mod
  * 没有壳 UI 贡献——与「解析失败」不做区分是刻意的：从用户视角两者都是「界面上看不到这个 mod」，
@@ -814,6 +871,13 @@ export function parseModShellContributions(
     byId,
     diagnostics
   )
+  const pages = parseAxis(
+    rawUiSection,
+    'pages',
+    (raw, index, itemDiagnostics) => parsePageItem(raw, index, gate, itemDiagnostics),
+    byId,
+    diagnostics
+  )
   const toolCards = parseAxis(
     rawUiSection,
     'toolCards',
@@ -827,9 +891,10 @@ export function parseModShellContributions(
     dock.length === 0 &&
     actions.length === 0 &&
     sidePanels.length === 0 &&
+    pages.length === 0 &&
     toolCards.length === 0 &&
     slots.length === 0
   )
     return { declaration: null, diagnostics }
-  return { declaration: { dock, actions, sidePanels, toolCards, slots }, diagnostics }
+  return { declaration: { dock, actions, sidePanels, pages, toolCards, slots }, diagnostics }
 }

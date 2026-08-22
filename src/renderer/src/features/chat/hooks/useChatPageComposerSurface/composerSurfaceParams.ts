@@ -47,6 +47,10 @@ export interface UseChatPageComposerSurfaceParams {
   sendMessage: (submission: ChatComposerSubmission) => Promise<void>
   startNewChat?: (options?: StartNewChatOptions) => string
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
+  /** 产品表面强制选中的 capability Skill；仅对非纯聊天轮次生效。 */
+  productSkillIds?: readonly string[]
+  /** 已格式化并受预算约束的产品数据快照，作为独立 serialized text block 发送。 */
+  surfaceContextBlock?: string
   developerContext?: LooseOptional<AgentDeveloperContext>
   setSessionModelSelection: (
     provider: ChatProviderId,

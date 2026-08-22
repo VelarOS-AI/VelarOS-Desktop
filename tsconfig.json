@@ -19,8 +19,8 @@
       "@velaros/ipc": ["./packages/ipc/src/index.ts"],
       "@velaros/ipc/*": ["./packages/ipc/src/*"],
       // @velaros-ai/*（core / agent / browser / memory / model / ui 及各能力包）由 VelarOS-Platform
-      // 单版本火车统一发版，默认从 GitHub Packages 按火车版本安装，走 node_modules dist+types 解析；
-      // 源码联调需显式运行 `bun run link:local` 链到 ../VelarOS-Platform/packages/**。
+      // 单版本火车统一发版，只从 GitHub Packages 安装，走 node_modules dist+types 解析；
+      // Desktop 不把这些入口切换到 sibling Platform 源码。
       // @velaros-ai/core 全量钉到本仓 node_modules 单实例：Platform 各包的 dist d.ts 经 realpath
       // 会把 @velaros-ai/core 解析进各自 .bun store 快照,品牌类型(unique symbol)identity 分裂
       // 炸 typecheck,paths 全局钉单源。

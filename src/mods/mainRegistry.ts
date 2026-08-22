@@ -2,6 +2,7 @@ import { AppError } from '@velaros-ai/core/error'
 import type {
   KernelCallableCapabilityService,
   KernelModuleDefinition,
+  KernelStateStore,
 } from '@velaros-ai/kernel/contracts/abi'
 import {
   createCapabilityToken,
@@ -51,12 +52,30 @@ export interface DesktopModMainKernelModuleRegistration {
 }
 
 /** 壳公开 capability 的显式工厂；最终注册与权限判定仍走 Kernel capability broker。 */
+export interface DesktopModCapabilityFactoryContext {
+  /** capability 所属 Mod，由宿主 catalog 盖章。 */
+  readonly modId: string
+  /** 实际 Kernel module id；状态 namespace 与生命周期都绑定到它。 */
+  readonly moduleId: string
+  readonly state: KernelStateStore
+  readonly signal: AbortSignal
+}
+
 export interface DesktopModMainCapabilityRegistration {
   readonly id: string
   readonly version: string
   /** 该 capability 所有 operation 可能申请的权限上界；Kernel module manifest 会据此 fail-closed。 */
   readonly permissions: readonly string[]
-  readonly create: (services: ServiceBundle) => KernelCallableCapabilityService
+  /**
+   * 允许本 Mod 自己的原生 renderer 页面调用的 operation 闭集。
+   *
+   * 缺省为空；声明不会把能力公开给其他 Mod，也不会跳过 operation metadata 与权限判定。
+   */
+  readonly rendererOperations?: readonly string[]
+  readonly create: (
+    services: ServiceBundle,
+    context: DesktopModCapabilityFactoryContext
+  ) => KernelCallableCapabilityService
 }
 
 /**
@@ -147,6 +166,15 @@ export function defineDesktopModMainContribution<T extends DesktopModMainContrib
       throw new AppError(
         'VALIDATION',
         `Desktop Mod ${contribution.modId} 的 main.capabilities.${capability.id} 权限声明非法。`
+      )
+    const rendererOperations = capability.rendererOperations ?? []
+    if (
+      rendererOperations.some((operation) => !operation.trim()) ||
+      new Set(rendererOperations).size !== rendererOperations.length
+    )
+      throw new AppError(
+        'VALIDATION',
+        `Desktop Mod ${contribution.modId} 的 main.capabilities.${capability.id} rendererOperations 声明非法。`
       )
   }
   return contribution
@@ -268,6 +296,7 @@ export function createDesktopModMainCapabilities(input: {
   )) {
     for (const registration of contribution.capabilities) {
       claimRegistrationId(owners, 'capabilities', registration.id, contribution.modId)
+      const moduleId = `${contribution.modId}.capability.${registration.id}`
       const token = createCapabilityToken<KernelCallableCapabilityService>(
         registration.id,
         registration.version
@@ -275,7 +304,7 @@ export function createDesktopModMainCapabilities(input: {
       modules.push(
         defineKernelModule({
           manifest: {
-            id: `${contribution.modId}.capability.${registration.id}`,
+            id: moduleId,
             version: registration.version,
             apiVersion: KernelModuleApiVersion,
             provides: [token],
@@ -285,13 +314,59 @@ export function createDesktopModMainCapabilities(input: {
             isolation: 'in-process',
           },
           activate: (context) => {
-            context.registerService(token, registration.create(input.services))
+            context.registerService(
+              token,
+              registration.create(input.services, {
+                modId: contribution.modId,
+                moduleId,
+                state: context.state,
+                signal: context.signal,
+              })
+            )
           },
         })
       )
     }
   }
   return modules
+}
+
+export interface DesktopModContributedPublicCapabilityOperation {
+  /** 非空：只有同一个 owner Mod 的页面可以走这条 renderer 操作。 */
+  readonly ownerModId: string
+}
+
+/**
+ * 从可信编译期 main contribution 生成 renderer 能力闭集。
+ *
+ * 这只是“可寻址”声明；调用时仍须经过激活态、能力元数据、manifest 权限、Ring 0 与审计。
+ */
+export function createDesktopModContributedPublicCapabilityResolver(input: {
+  readonly contributions: readonly DesktopModMainContribution[]
+  readonly trustPolicy: DesktopModMainTrustPolicy
+}): (
+  capabilityId: string,
+  operation: string
+) => Nullable<DesktopModContributedPublicCapabilityOperation> {
+  const operations = new Map<string, DesktopModContributedPublicCapabilityOperation>()
+  for (const contribution of selectTrustedMainContributions(
+    input.contributions,
+    input.trustPolicy
+  )) {
+    for (const capability of contribution.capabilities) {
+      for (const operation of capability.rendererOperations ?? []) {
+        const key = `${capability.id}\u0000${operation}`
+        if (operations.has(key))
+          throw new AppError(
+            'VALIDATION',
+            `Desktop Mod renderer capability operation 重复登记：${capability.id}.${operation}`
+          )
+        operations.set(key, Object.freeze({ ownerModId: contribution.modId }))
+      }
+    }
+  }
+  return (capabilityId, operation) =>
+    operations.get(`${capabilityId}\u0000${operation}`) ?? null
 }
 
 /**

@@ -33,10 +33,9 @@ export const OnboardingSidebarDemoFolderRestoredEventName =
   'velaros:onboarding-sidebar-demo-folder-restored'
 export const OnboardingSidebarPageSelectedEventName = 'velaros:onboarding-sidebar-page-selected'
 
-type OnboardingSidebarPage = 'chat' | 'tasks' | 'settings'
-
 interface SidebarPageSelectedDetail {
-  page: OnboardingSidebarPage
+  /** 页面注册表 id；Mod 页面同样通过这条事件进入按需教学。 */
+  page: string
 }
 
 interface WorkspaceDemoSelectedDetail {
@@ -102,11 +101,13 @@ export function dispatchOnboardingSidebarDemoFolderRestored(folderId: string): v
 }
 
 export function dispatchOnboardingSidebarPageSelected(page: string): void {
-  if (page !== 'chat' && page !== 'tasks' && page !== 'settings') return
+  const normalizedPage = page.trim()
+  if (!normalizedPage) return
 
   window.dispatchEvent(
     new CustomEvent<SidebarPageSelectedDetail>(OnboardingSidebarPageSelectedEventName, {
-      detail: { page },
+      // 页面来自注册表；这里不得再维护一份 Host 页面闭集，否则 Mod 页面永远发不出选择事件。
+      detail: { page: normalizedPage },
     })
   )
 }

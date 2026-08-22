@@ -10,6 +10,11 @@ import {
   listLinkedVelarosPackageRoots,
 } from './scripts/build/linkedWorkspacePackages.mjs'
 import mainBundledPlatformPackages from './scripts/build/mainBundledPlatformPackages.json'
+import {
+  createDesktopBuildTimeModCompositionPlugin,
+  DesktopBuildTimeModCompositionEnv,
+  resolveDesktopBuildTimeModComposition,
+} from './src/devtools/vite/desktopBuildTimeModComposition'
 import { createRendererBuildCspPlugin, rendererDevCsp } from './src/devtools/vite/rendererCsp'
 import {
   createDevBindDataComponentVitePlugin,
@@ -27,9 +32,7 @@ function resolveDesktopUpdateChannel(value: string | undefined): 'stable' | 'can
   throw new Error(`VELAROS_DESKTOP_UPDATE_CHANNEL 只支持 stable / canary，收到 ${channel}`)
 }
 
-const DesktopUpdateChannelModulePath = resolve(
-  'src/main/updates/EmbeddedUpdateChannel.ts'
-)
+const DesktopUpdateChannelModulePath = resolve('src/main/updates/EmbeddedUpdateChannel.ts')
 
 function createDesktopUpdateChannelPlugin(channel: 'stable' | 'canary'): Plugin {
   return {
@@ -51,12 +54,22 @@ export default defineConfig(({ mode }) => {
   const enableSourceMaps = mode !== 'production' && (mode !== 'development' || enableDevSourceMaps)
   const enableDevBindDataComponent =
     mode === 'development' && isEnabledEnv(process.env.VELAROS_DEV_BIND_DATA_COMPONENT)
+  const buildTimeModComposition = resolveDesktopBuildTimeModComposition(
+    process.env[DesktopBuildTimeModCompositionEnv]
+  )
   const linkedWorkspacePackages =
     mode === 'development' ? listLinkedVelarosPackageRoots(resolve('.')) : []
 
   return {
     main: {
-      plugins: [createDesktopUpdateChannelPlugin(desktopUpdateChannel)],
+      plugins: [
+        createDesktopUpdateChannelPlugin(desktopUpdateChannel),
+        createDesktopBuildTimeModCompositionPlugin({
+          kind: 'main',
+          defaultModulePath: resolve('src/composition/buildTimeMods/main.ts'),
+          composition: buildTimeModComposition,
+        }),
+      ],
       build: {
         // Exclude internal ESM workspaces from externalization so Vite bundles
         // them as CJS-compatible code for Electron's main-process require.
@@ -139,7 +152,7 @@ export default defineConfig(({ mode }) => {
           'Content-Security-Policy': rendererDevCsp,
         },
         fs: {
-          allow: [resolve('.')],
+          allow: [resolve('.'), ...(buildTimeModComposition?.sourceRoots ?? [])],
         },
         port: 5200,
         // 本地链接包的 build 会先清空 dist。逐文件 HMR 会在这段事务窗口读取半成品并制造
@@ -164,6 +177,8 @@ export default defineConfig(({ mode }) => {
       resolve: {
         extensions: ['.ts', '.tsx', '.mts', '.js', '.mjs', '.json'],
         alias: createRendererResolveAliases(),
+        // 仓外编译期 Mod 也必须复用 Host 的单一 React runtime，避免跨仓 node_modules 产生双实例。
+        dedupe: ['react', 'react-dom'],
       },
       css: {
         modules: {
@@ -172,6 +187,11 @@ export default defineConfig(({ mode }) => {
         },
       },
       plugins: [
+        createDesktopBuildTimeModCompositionPlugin({
+          kind: 'renderer',
+          defaultModulePath: resolve('src/composition/buildTimeMods/renderer.tsx'),
+          composition: buildTimeModComposition,
+        }),
         createRendererBuildCspPlugin(),
         ...(enableDevBindDataComponent ? [createDevBindDataComponentVitePlugin()] : []),
         react(),

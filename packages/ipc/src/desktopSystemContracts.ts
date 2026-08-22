@@ -170,11 +170,11 @@ export interface SystemModPackDescriptor {
    */
   settings: Nullable<ModSettingsDeclaration>
   /**
-   * 该 mod 声明的壳 UI 贡献（`ui.dock` / `ui.actions` / `ui.sidePanels`，见
+   * 该 mod 声明的壳 UI 贡献（`ui.dock` / `ui.actions` / `ui.sidePanels` / `ui.pages`，见
    * desktopModShellContracts）。
    *
    * 与 {@link SystemModPackDescriptor.settings} 同一条「装了才出现」语义：只有 `active` /
-   * `partial` 的 mod 才带声明，停用 / 拒载恒为 null——三轴注册项随激活态增删。
+   * `partial` 的 mod 才带声明，停用 / 拒载恒为 null——壳注册项随激活态增删。
    */
   shellContributions: Nullable<ModShellContributionDeclaration>
   /**

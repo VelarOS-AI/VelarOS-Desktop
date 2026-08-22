@@ -242,6 +242,28 @@ class StoragePathService extends Singleton {
     )
   }
 
+  /**
+   * Kernel module 私有状态库路径。
+   *
+   * module id 只参与宿主生成的可读段与摘要，调用方不能提供任意路径。摘要始终存在，避免
+   * `a:b` 与 `a-b` 这类清洗后同名的 module 误用同一份状态。
+   */
+  public getKernelModuleStateDatabasePath(moduleId: string): string {
+    const normalized = moduleId.trim()
+    if (!normalized) throw new AppError('VALIDATION', 'Kernel module id 不能为空')
+    const digest = createHash('sha256').update(normalized).digest('hex').slice(0, 16)
+    const readable = this.getSafeStorageSegment(normalized, 'module').slice(0, 64)
+    const directory = this.ensureDir(
+      join(
+        this.getRootDir(),
+        StoragePaths.MOD_DATA_DIR,
+        StoragePaths.KERNEL_MODULE_STATE_DIR,
+        `${readable}-${digest}`
+      )
+    )
+    return join(directory, 'state.sqlite')
+  }
+
   /** mod 注册表状态文件（启停位 + 外部 pack 目录登记）。 */
   public getModRegistryPath(): string {
     return join(this.getModPacksDir(), StoragePaths.MOD_REGISTRY_FILE)

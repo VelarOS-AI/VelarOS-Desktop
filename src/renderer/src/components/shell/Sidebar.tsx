@@ -11,7 +11,6 @@ import {
   isRootBoundSpace,
   isSiteBoundSpace,
 } from '@components/business/workspace/workspaceSpaceDescriptors'
-import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useChatSessionList } from '@hooks/chat/runtime/hooks/useChat'
 import { terminateSessionBackgroundTasks } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import { useSidebarSessionState } from '@hooks/useSidebarSessionState'
@@ -26,6 +25,7 @@ import {
   getPageDefinitionForSessionKind,
   getVisibleNavigationPageDefinitions,
   isPageVisible,
+  type PageDefinition,
   type PageGateContext,
   type PageId,
   type PageSessionKind,
@@ -45,11 +45,13 @@ import styles from '@/styles/components/shell/Sidebar.module.css'
 
 interface SidebarProps {
   control: SidebarControl
+  pageGateContext: PageGateContext
+  pageDefinitions: readonly PageDefinition[]
 }
 
 const cx = StyleUtils.bindCx(styles)
 
-export function Sidebar({ control }: SidebarProps): ReactElement {
+export function Sidebar({ control, pageGateContext, pageDefinitions }: SidebarProps): ReactElement {
   const {
     activePageId,
     onNavigate,
@@ -58,9 +60,10 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     onShowBrowserStartPage,
     onRequestEngineWorkspace,
   } = control
-  const { debugFeaturesEnabled } = useRendererPreferences()
-  const pageGateContext: PageGateContext = { debugFeaturesEnabled }
-  const visibleNavigationPages = getVisibleNavigationPageDefinitions(pageGateContext)
+  const visibleNavigationPages = getVisibleNavigationPageDefinitions(
+    pageGateContext,
+    pageDefinitions
+  )
   const chatSessionList = useChatSessionList()
   const {
     editingSessionId,
@@ -81,7 +84,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     onNavigate(DefaultPageId)
   }
   const routeToSessionKind = (kind: PageSessionKind): void => {
-    const sessionPageDefinition = getPageDefinitionForSessionKind(kind)
+    const sessionPageDefinition = getPageDefinitionForSessionKind(kind, pageDefinitions)
     if (sessionPageDefinition && isPageVisible(sessionPageDefinition, pageGateContext)) {
       onNavigate(sessionPageDefinition.id)
       return
@@ -91,7 +94,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
   }
   const navigateToPage = (pageId: PageId): void => {
     notifyDesktopModsLeavingCustomSession()
-    const pageDefinition = getPageDefinition(pageId)
+    const pageDefinition = getPageDefinition(pageId, pageDefinitions)
 
     if (!isPageVisible(pageDefinition, pageGateContext)) {
       routeToDefaultPage()
@@ -108,7 +111,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     editingItemId,
     editingTitle,
   }
-  const activePageDefinition = getPageDefinition(activePageId)
+  const activePageDefinition = getPageDefinition(activePageId, pageDefinitions)
   const sessionPane = resolveSidebarSessionPane({
     activePageDefinition,
     pageGateContext,

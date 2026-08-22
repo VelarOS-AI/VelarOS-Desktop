@@ -266,9 +266,9 @@ Desktop `ToolRegistry.toAiTools` 工具序需 B1b 核验。
 
 ## 12. B1b 落地纪要（2026-07-30，Desktop 壳接线）
 
-**依赖形态**：Desktop 的 `node_modules/@velaros-ai/*` 是指向 VelarOS-Platform 工作树的 symlink，
-包 exports 指向 `dist`——所以 Platform 侧改动要到达 Desktop，必须 `bun run --cwd packages/<pkg> build`
-重建 dist（改 src 不够）。无镜像同步脚本，无需发版。
+**依赖形态（现行）**：Desktop 的 `node_modules/@velaros-ai/*` 来自 GitHub Packages，包 exports
+指向发布版 `dist`。Platform 侧改动必须先发布，再由自动升级 PR 更新 Desktop；本地工作树不再
+通过 symlink 注入。
 
 **注册表换心**：`ContextAttentionSessionRegistry` → `ContextGovernanceSessionRegistry`，同一注入位
 （`bootstrap/composition/config.ts`），三处消费同一实例：`TurnRunner`（编译期治理）、

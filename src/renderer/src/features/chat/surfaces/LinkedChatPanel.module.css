@@ -1,0 +1,49 @@
+@reference "../../../index.css";
+
+.panel {
+  @apply flex h-full min-h-0 min-w-0 flex-1 flex-col bg-card;
+}
+
+.header {
+  @apply flex h-10 shrink-0 items-center justify-between gap-2 border-b px-3;
+  border-color: var(--input);
+}
+
+.title {
+  @apply inline-flex min-w-0 flex-1 items-center gap-2 text-[12px] font-medium text-foreground;
+}
+
+.title svg {
+  @apply shrink-0 text-muted-foreground;
+}
+
+.title span {
+  @apply min-w-0 truncate;
+}
+
+.actions {
+  @apply flex shrink-0 items-center gap-0.5;
+}
+
+.action {
+  @apply shrink-0 text-muted-foreground;
+}
+
+.body {
+  @apply flex min-h-0 min-w-0 flex-1 overflow-hidden;
+}
+
+.popoutWindow {
+  @apply flex h-full min-h-0 w-full flex-col overflow-hidden bg-card;
+}
+
+.popoutDragSafeArea {
+  @apply h-9 shrink-0 bg-card;
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.popoutBody {
+  @apply flex min-h-0 min-w-0 flex-1 overflow-hidden;
+  -webkit-app-region: no-drag;
+}

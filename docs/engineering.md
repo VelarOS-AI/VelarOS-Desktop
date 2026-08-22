@@ -103,16 +103,16 @@ Memory / UI 七个过渡仓**已全部并入 VelarOS-Platform 并 bundle 归档*
 `memory-adapter-kernel` → `@velaros-ai/memory` 的 subpath、`kernel-protocol` →
 `@velaros-ai/kernel/contracts/protocol`；全表见 [ecosystem-repo-topology.md](./ecosystem-repo-topology.md) §2）。
 **这些包不再各自发版，走 Platform 单版本火车**：一次架构判决常同时改契约、主干与能力包，逐包 semver
-只会把它变成跨仓版本编舞。本仓（Desktop，未并入，终局归 velaros-apps）默认从 VelarOS-AI 组织的私有
-GitHub Packages 按火车版本安装；`bun run link:local` 只用于显式的跨仓源码联调（链到
-`../VelarOS-Platform`）。本仓 `packages/` 下只剩 `ipc` 与 `arch-guard-velaros`。
+只会把它变成跨仓版本编舞。本仓（Desktop，未并入，终局归 velaros-apps）从 VelarOS-AI 组织的
+GitHub Packages 按火车版本安装，不支持 sibling 源码链接。本仓 `packages/` 下只剩 `ipc` 与
+`arch-guard-velaros`。
 
 [`workstreams.json`](../workstreams.json) 的簇名（kernel / memory / browser / ui / workbench /
 desktop / infra）**只用于本仓提交纪律**：前五簇在本仓 glob 为空（零源码），实际拦截的是 `desktop`
 与 `infra` 两簇；跨簇即红的机械门不变。
 
-默认开发、测试与构建均消费版本化 dist；跨包消费禁止 src 深路径 import。需要同时改 Desktop 与 Platform 时，
-先在 Platform 构建，再运行 `bun run link:local` 显式切换为本地链接。
+默认开发、测试与构建均消费版本化 dist；跨包消费禁止 src 深路径 import。需要同时改 Desktop 与
+Platform 时，先发布 Platform，再由升级 PR 更新 Desktop，避免验证尚未发布的组合。
 
 Model 的 renderer/browser 面由 `@velaros-ai/model/contracts` 与
 `@velaros-ai/model/catalog` 显式组成；Electron main 才能使用

@@ -3,6 +3,7 @@ import { describe, test } from 'node:test'
 
 import {
   BundledDesktopModMainTrustPolicy,
+  createDesktopModContributedPublicCapabilityResolver,
   createDesktopModMainCapabilities,
   createDesktopModMainIpcAdapters,
   defineDesktopModMainContribution,
@@ -95,5 +96,37 @@ void describe('Desktop Mod main registry', () => {
     assert.equal(modules[0]?.manifest.id, 'velaros.capability-test.capability.velaros.test.echo')
     assert.deepEqual(modules[0]?.manifest.provides, [{ id: 'velaros.test.echo', version: '1.0.0' }])
     assert.deepEqual(modules[0]?.manifest.permissions, ['test:echo'])
+  })
+
+  void test('publishes only explicitly declared renderer operations to the owning Mod', () => {
+    const contribution = defineDesktopModMainContribution({
+      modId: 'velaros.owner',
+      trust: 'bundled-official',
+      services: [],
+      ipc: [],
+      lifecycle: [],
+      kernelModules: [],
+      capabilities: [
+        {
+          id: 'velaros.owner.store',
+          version: '1.0.0',
+          permissions: [],
+          rendererOperations: ['load', 'save'],
+          create: () => ({
+            getOperationMetadata: () => ({ permissions: [] }),
+            invoke: () => null,
+          }),
+        },
+      ],
+    })
+    const resolve = createDesktopModContributedPublicCapabilityResolver({
+      contributions: [contribution],
+      trustPolicy: BundledDesktopModMainTrustPolicy,
+    })
+
+    assert.deepEqual(resolve('velaros.owner.store', 'load'), { ownerModId: 'velaros.owner' })
+    assert.deepEqual(resolve('velaros.owner.store', 'save'), { ownerModId: 'velaros.owner' })
+    assert.equal(resolve('velaros.owner.store', 'delete'), null)
+    assert.equal(resolve('velaros.other', 'load'), null)
   })
 })

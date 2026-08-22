@@ -1,5 +1,6 @@
 import { AppError } from '@velaros-ai/core/error'
 
+import { DesktopBuildTimeBundledModCatalogEntries } from '../composition/buildTimeMods/main'
 import type { DesktopBundledAgentModDefinition } from '../main/storage/kernel/AgentModPackStore'
 import {
   type DesktopConfigurableBundledModId,
@@ -9,16 +10,10 @@ import {
 
 import { AgentEnginesModId, createAgentEnginesBundledModDefinition } from './agent-engines'
 import { BrowserModId, createBrowserBundledModDefinition } from './browser'
-import {
-  CliConnectorsModId,
-  createCliConnectorsBundledModDefinition,
-} from './cli-connectors'
+import { CliConnectorsModId, createCliConnectorsBundledModDefinition } from './cli-connectors'
 import { ComputerUseModId, createComputerUseBundledModDefinition } from './computer-use'
 import { createDevelopmentBundledModDefinition, DevelopmentModId } from './development'
-import {
-  createFlaggedTasksBundledModDefinition,
-  FlaggedTasksModId,
-} from './flagged-tasks'
+import { createFlaggedTasksBundledModDefinition, FlaggedTasksModId } from './flagged-tasks'
 import { DesktopOfficialModIds } from './identityCatalog'
 import { createMemoryBundledModDefinition, MemoryModId } from './memory'
 import { createOfficeBundledModDefinition, OfficeModId } from './office'
@@ -138,21 +133,26 @@ const ConfigurableBundledModCatalog = Object.freeze({
   },
 } satisfies Record<DesktopConfigurableBundledModId, DesktopBundledModCatalogEntry>)
 
-/** Desktop 内置 Mod 的唯一具体名单；宿主的其余层只消费由本目录导出的 selection。 */
-export const DesktopBundledModCatalog: readonly DesktopBundledModCatalogEntry[] = Object.freeze([
+/** 正式 Desktop 内置 Mod 的唯一具体名单。 */
+const DesktopOfficialBundledModCatalog: readonly DesktopBundledModCatalogEntry[] = Object.freeze([
   ...RequiredBundledModCatalog,
   ...DesktopConfigurableBundledModIds.map((id) => ConfigurableBundledModCatalog[id]),
 ])
 
-const bundledCatalogIds = new Set(DesktopBundledModCatalog.map(({ id }) => id))
+const bundledCatalogIds = new Set(DesktopOfficialBundledModCatalog.map(({ id }) => id))
 if (
   bundledCatalogIds.size !== DesktopOfficialModIds.length ||
   DesktopOfficialModIds.some((id) => !bundledCatalogIds.has(id))
 )
-  throw new AppError(
-    'VALIDATION',
-    'Desktop 官方 Mod 的纯身份目录与 bundled pack catalog 不同构。'
-  )
+  throw new AppError('VALIDATION', 'Desktop 官方 Mod 的纯身份目录与 bundled pack catalog 不同构。')
+
+/**
+ * 当前构建真正携带的 Mod。私有 composition 只在显式构建配置存在时注入；正式空实现不改变发行图。
+ */
+export const DesktopBundledModCatalog: readonly DesktopBundledModCatalogEntry[] = Object.freeze([
+  ...DesktopOfficialBundledModCatalog,
+  ...DesktopBuildTimeBundledModCatalogEntries,
+])
 
 export interface DesktopBundledAgentModSelection {
   readonly bundledPacks: readonly DesktopBundledAgentModDefinition[]

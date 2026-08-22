@@ -82,10 +82,26 @@ export function isAgentModActiveInOverview(
   return (
     overview?.packs.some(
       (pack) =>
-        pack.id === modId &&
-        pack.enabled &&
-        (pack.status === 'active' || pack.status === 'partial')
+        pack.id === modId && pack.enabled && (pack.status === 'active' || pack.status === 'partial')
     ) ?? false
+  )
+}
+
+/**
+ * 页面/导航等壳注册点共享的激活集合。
+ *
+ * 可启停 pack 与恒加载 bundled 都纳入同一份集合；快照未到达时返回空集，让所有 Mod 页面
+ * fail closed。调用方不需要知道 ModService 为什么把两类描述符分栏展示。
+ */
+export function getActiveAgentModIdsInOverview(
+  overview: LooseOptional<SystemModOverview>
+): ReadonlySet<string> {
+  if (!overview) return new Set()
+
+  return new Set(
+    [...overview.packs, ...overview.bundled]
+      .filter((pack) => pack.enabled && (pack.status === 'active' || pack.status === 'partial'))
+      .map((pack) => pack.id)
   )
 }
 

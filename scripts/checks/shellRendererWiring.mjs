@@ -76,6 +76,17 @@ function parsePanelRenderer(renderer, trust) {
   }
 }
 
+function parsePageRenderer(renderer, trust) {
+  const result = parseUi(
+    { pages: [{ id: 'library', label: '资料库', renderer }] },
+    trust
+  )
+  return {
+    renderer: result.declaration?.pages[0]?.renderer ?? null,
+    diagnostics: result.diagnostics,
+  }
+}
+
 function parseCard(card) {
   return parsePanelRenderer({ tier: 't1', card })
 }
@@ -443,6 +454,56 @@ console.log(
     assert.ok(resolved.diagnostics.some((line) => line.includes('越出了 pack 目录')))
   })
 
+  await asyncStep('⑤ 页面 T2 复用同一条有界 HTML 资产解析链', async () => {
+    const resolved = await resolveModShellContributionAssets(
+      parseUi({
+        pages: [
+          {
+            id: 'library',
+            label: '资料库',
+            renderer: { tier: 't2', entry: 'panels/library.html' },
+          },
+        ],
+      }).declaration,
+      {
+        packDirectory: packRoot,
+        readAsset: async (path) => {
+          assert.equal(path, `${packRoot}/panels/library.html`)
+          return '<p>library</p>'
+        },
+      }
+    )
+    assert.deepEqual(resolved.declaration.pages[0].renderer, {
+      tier: 't2',
+      html: '<p>library</p>',
+    })
+  })
+
+  await asyncStep('⑤ 页面 T2 entry 越界与体积超限都整页拒载', async () => {
+    const buildPage = (entry) => ({
+      pages: [{ id: 'library', label: '资料库', renderer: { tier: 't2', entry } }],
+    })
+    const escaped = await resolveModShellContributionAssets(
+      parseUi(buildPage('../../secrets.html')).declaration,
+      {
+        packDirectory: packRoot,
+        readAsset: async () => assert.fail('越界路径不应触发读取'),
+      }
+    )
+    assert.equal(escaped.declaration, null)
+    assert.ok(escaped.diagnostics.some((line) => line.includes('越出了 pack 目录')))
+
+    const oversize = await resolveModShellContributionAssets(
+      parseUi(buildPage('panels/library.html')).declaration,
+      {
+        packDirectory: packRoot,
+        readAsset: async () => 'x'.repeat(MaxModShellAssetBytes + 1),
+      }
+    )
+    assert.equal(oversize.declaration, null)
+    assert.ok(oversize.diagnostics.some((line) => line.includes('字节上限')))
+  })
+
   await asyncStep('⑤ 体积上限 / 空文件 / 读失败一律丢弃该贡献（不出空面板）', async () => {
     const build = (entry) => ({
       sidePanels: [{ id: 'p', title: 'P', renderer: { tier: 't2', entry } }],
@@ -744,6 +805,17 @@ console.log(
     }
   })
 
+  step('⑧ 页面 T3 同样只走既有信任门：未签名载荷在主进程解析期即丢弃', () => {
+    const signed = parsePageRenderer(nativeRenderer, 'marketplace-signed')
+    assert.equal(signed.renderer.tier, 't3')
+
+    for (const trust of ['local-dev', 'unsigned', '']) {
+      const rejected = parsePageRenderer(nativeRenderer, trust)
+      assert.equal(rejected.renderer, null)
+      assert.ok(rejected.diagnostics.some((line) => line.includes('T3 原生档')))
+    }
+  })
+
   step('⑧ 信任级门同样管 code-handler（handler 与 t3 是同一道门）', () => {
     const command = { kind: 'code-handler', moduleId: 'acme.actions', entry: 'actions.js' }
     const passed = parseUi({ actions: [{ id: 'a', tooltip: 'A', command }] }, 'marketplace-signed')
@@ -889,6 +961,15 @@ console.log(
       !/RenderErrorBoundary/u.test(contentSource),
       '挂载点不自带错误边界：降级目标是调用点的语义（空 / 官方件）'
     )
+
+    const pageSource = readSource(
+      'src/renderer/src/pages/registry/ExternalModPageSurface.tsx'
+    )
+    assert.ok(
+      /ShellRendererTierContent/u.test(pageSource),
+      '外部页面必须复用三档唯一分派，不得另造页面渲染器'
+    )
+    assert.ok(!/<iframe|eval\(|new Function\(/u.test(pageSource), '页面层不得自建 iframe 或执行字符串代码')
   })
 }
 

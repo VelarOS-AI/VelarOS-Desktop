@@ -1,9 +1,4 @@
-/**
- * useBackgroundTasks — 任务页后台任务列表 hook。
- *
- * 复用既有 system IPC：按任务页传入的侧边栏会话范围拉取正在运行的后台任务，
- * 订阅 System_BackgroundTasksChanged 实时刷新，并支持按 taskId 终止。
- */
+/** 系统任务页的后台进程投影；只复用 Host system IPC，不依赖任何可选 Mod。 */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isEmpty } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
@@ -47,11 +42,8 @@ export function useBackgroundTasks({
       onlyRunning: true,
     })
     if (!mounted.current) return
-    if (result.ok) {
-      setTasks(result.data)
-    } else {
-      onErrorRef.current(AppError.getMessage(result.error))
-    }
+    if (result.ok) setTasks(result.data)
+    else onErrorRef.current(AppError.getMessage(result.error))
     setLoading(false)
   }, [sessionIds])
 

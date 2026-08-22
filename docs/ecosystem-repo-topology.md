@@ -13,8 +13,8 @@
 | `VelarOS-Cloud` | 账号、授权、托管模型与云端控制面 |
 | `VelarOS-Website` | 官网与 Web 产品面 |
 
-Desktop 不拥有平台包源码，也不通过深路径读取 sibling 源码。本地开发由 `bun run link:local`
-把 Platform 的已构建包链接到 `node_modules`；生产始终消费发布包。
+Desktop 不拥有平台包源码，也不通过深路径读取 sibling 源码。本地开发与生产都从
+GitHub Packages 安装 Platform 发布包，锁文件不得出现本地路径解析。
 
 ## Platform 包结构
 

@@ -867,13 +867,14 @@ T1 的 DSL **不发明新视觉语汇**,它是既有零件盒的**数据化投�
 **为什么复用而不是新建**:沙箱的安全面**只能有一份**——第二份沙箱意味着第二组逃逸面,且两份里
 最弱的那份决定实际水位(§8.4 收敛铁律在渲染层的同一句话)。
 
-### 10.3 裁决二 —— 三根新壳轴(全声明式,住 `ui` 节)
+### 10.3 裁决二 —— 壳 UI 轴(全声明式,住 `ui` 节)
 
 | 轴 | 贡献什么 | 描述符(v1 形状) | 内容渲染 |
 | --- | --- | --- | --- |
 | **`ui.dock`** | **应用头部 Dock 项** | `id` / `iconId` / `label`(i18n key) / `command`(意图,10.4) / `badge?` / `order?` / `when?`(可见性条件) | 无(Dock 项只有图标+标签+徽标) |
 | **`ui.actions`** | **右侧按钮区图标按钮** | `id` / `iconId` / `tooltip` / `command` / `order?` / `when?`(空间 / 舞台态 / 调试档等闭集条件) | 无 |
 | **`ui.sidePanels`** | **右侧栏选项卡** | `id` / `title` / `iconId` / `order?` / `when?` / **`renderer`**(取 T1/T2/T3 之一) | **走三档梯** |
+| **`ui.pages`** | **独立页面 + 可选主侧边栏入口** | **局部** `id` / `label` / `iconId?` / `order?` / `showInSidebar?` / **`renderer`**；**无** `path` / 全局 `pageId` | **走三档梯**；Host 派生路由与全局 key |
 
 - **`iconId` 不是组件引用**:沿用 §3.3 对 `SpaceContribution.iconId` 的同一条修正(icon 须 data
   化,打进 bundled 图标注册表)。**为什么**:组件引用一进 manifest,声明式就破了,`ui` 节也就不再是
@@ -896,8 +897,9 @@ T1 的 DSL **不发明新视觉语汇**,它是既有零件盒的**数据化投�
 > 「右侧按钮区」**今天不是一个组件**,是一段内联 JSX + 一个 portal 宿主 div。三轴的第一份工作是
 > **把这三处硬编码变成注册表**(10.6),不是在既有注册表上加字段——注册表还不存在。
 
-- **为什么恰好是这三根**:它们是聊天页**唯一三处「壳愿意让别人放东西」的常驻表面**(头部 / 右侧
-  动作 / 右栏)。少一根,mod 就得靠塞进消息流冒充 UI;多一根,就开始把壳的布局权让渡出去。
+- **为什么页面单列一根**:头部 / 右侧动作 / 右栏仍是聊天页三处常驻表面；独立页面是产品壳
+  已经存在的注册点，不是任意挂载点。它只开放受控 descriptor，并固定收进 `/mods/` 命名空间，
+  因而不会把任意布局洞或路由所有权让给 mod。
 - **为什么不开「任意挂载点」轴**:那等于 Eclipse 式运行时插件(裁决 1 反对的路线)——挂载点一旦
   开放,壳的每一次布局重构都变成生态破坏性变更。
 
@@ -1041,6 +1043,21 @@ W1 已知未迁面(非欠账,10.6 范围外):BrowserHeaderControls 独立簇(与
 7. **槽位替换件必 t3**;props 契约由真实组件收窄并版本化(ModShellSlotContractVersion),不透传内核类型。
 8. **ShellSlotHostMounts 是宿主真实挂载表,不许虚挂**;现为空——待 Platform ui 开导出面(推荐:ConversationRenderSlots 增 messageMarkdown/messageCodeBlock 两具名 slot),开面后 Desktop 挂载即成,注册表零改动。
 9. **W3 残余登记**:T3 源码随 listMods 快照下发(多 T3 mod 时改按需拉取,仍须主进程读完再下发);真机自证建议=一个 bundled 样板 mod(t3 面板+code-handler+零权限能力调用),归 QE。
+
+### 10.13 `ui.pages` 实现级判决补记（2026-08-22）
+
+1. **外部包没有路由所有权**：只收局部小写 slug `id`；声明 `path` / `pageId` / `globalId` 的页面
+   整条拒载并留诊断。Host 唯一派生 `mod-page:<encoded-mod-id>:<local-id>` 与
+   `/mods/<encoded-mod-id>/<local-id>`，所以外部包不能抢占内置 PageId 或 `/settings` 等路径。
+2. **一份运行时 page registry**：官方编译期页面与外部动态页面进入同一页表、侧边栏与路由装配；
+   动态 id/path 冲突时不选扫描顺序赢家，冲突项全部不注册。静态 Host 页仍必须满足 `PageIds` 与
+   `RequiredHostPageIds`，外部页不能放宽这条闭集。
+3. **生命周期与深链同源**：外部页面只从 active/partial 的 `SystemModOverview` 快照物化；启用出现、
+   停用消失。首次快照前 `/mods/<mod>/<page>` 保持 pending，快照确认页面缺席后才重定向默认页，
+   既避免启动竞态，也不把失效深链误当 `/mods` 注册表页继续渲染。
+4. **不长第四种渲染机制**：页面内容复用 `ShellRendererTierContent`。T2 继续是既有
+   `HtmlPreviewFrame` sandbox iframe；T3 继续走解析期信任门与既有 Blob module loader。未签名
+   `local-dev` 的 T3 页面载荷在主进程解析期即不存在，页面层没有补放行或直接执行原生 React 的入口。
 
 ---
 

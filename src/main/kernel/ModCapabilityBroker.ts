@@ -68,6 +68,11 @@ export interface ModCapabilityBrokerPorts {
   ): Promise<KernelPermissionDecision>
   /** 发起 mod 的激活态回查。 */
   resolveOrigin(modId: string): Promise<Nullable<ModCapabilityOriginFacts>>
+  /** 可信编译期 Mod 显式声明给自己 renderer 的 operation；缺省无动态公开面。 */
+  resolveContributedPublicOperation?: (
+    capabilityId: string,
+    operation: string
+  ) => Nullable<{ readonly ownerModId: string }>
   audit(entry: ModCapabilityAuditEntry): void
 }
 
@@ -87,8 +92,14 @@ const DesktopPublicModCapabilityOperations: Readonly<Record<string, readonly str
     'velaros.agent': Object.freeze(['health', 'execute']),
   })
 
-function isDesktopPublicModCapabilityOperation(capabilityId: string, operation: string): boolean {
-  return DesktopPublicModCapabilityOperations[capabilityId]?.includes(operation) ?? false
+function resolveDesktopPublicModCapabilityOperation(
+  capabilityId: string,
+  operation: string,
+  ports: ModCapabilityBrokerPorts
+): Nullable<{ readonly ownerModId: Nullable<string> }> {
+  if (DesktopPublicModCapabilityOperations[capabilityId]?.includes(operation))
+    return { ownerModId: null }
+  return ports.resolveContributedPublicOperation?.(capabilityId, operation) ?? null
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -150,10 +161,16 @@ export async function invokeModCapability(
       reason: `mod「${modId}」不在激活列表内，能力调用已拒绝`,
     })
 
-  if (!isDesktopPublicModCapabilityOperation(capabilityId, operation))
+  const publicOperation = resolveDesktopPublicModCapabilityOperation(capabilityId, operation, ports)
+  if (!publicOperation)
     return finish({
       status: 'unavailable',
       reason: `能力操作「${capabilityId}.${operation}」不是 Desktop v1 公开的 Mod API`,
+    })
+  if (publicOperation.ownerModId && publicOperation.ownerModId !== modId)
+    return finish({
+      status: 'unavailable',
+      reason: `能力操作「${capabilityId}.${operation}」不对 mod「${modId}」公开`,
     })
 
   const capability = ports.resolveCapability(capabilityId)

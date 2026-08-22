@@ -1,0 +1,77 @@
+@reference "@/index.css";
+
+.root {
+  @apply flex h-full min-h-0 w-full flex-col overflow-hidden;
+}
+
+.scrollArea {
+  @apply min-h-0 flex-1 overflow-y-auto;
+}
+
+.content {
+  @apply mx-auto flex w-full max-w-[92rem] flex-col gap-8 p-6;
+}
+
+.pageHeader,
+.sectionHeader {
+  @apply flex items-center justify-between gap-3;
+}
+
+.section {
+  @apply flex flex-col gap-4;
+}
+
+.sectionHeading {
+  @apply flex flex-col gap-1;
+}
+
+.sectionDescription {
+  @apply text-sm text-muted-foreground;
+}
+
+.taskList {
+  @apply flex flex-col gap-1;
+}
+
+.backgroundTaskCard {
+  @apply grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[var(--shell-sidebar-item-radius)] px-3 py-2 transition-colors;
+  min-height: var(--shell-sidebar-item-height);
+  background: transparent;
+}
+
+.backgroundTaskCard:hover,
+.backgroundTaskCard:focus-within {
+  background: var(--shell-sidebar-hover-bg);
+}
+
+.backgroundTaskContent {
+  @apply flex min-w-0 flex-col gap-1.5;
+}
+
+.backgroundTaskLine {
+  @apply min-w-0;
+}
+
+.bgTaskCommand {
+  @apply block min-w-0 truncate font-mono text-sm text-foreground;
+}
+
+.bgTaskMeta {
+  @apply flex min-w-0 flex-nowrap items-center gap-x-3 overflow-hidden text-xs text-muted-foreground;
+}
+
+.taskMetaItem {
+  @apply flex min-w-0 flex-shrink-0 items-center gap-1;
+}
+
+.bgTaskMeta .taskMetaItem:first-child {
+  @apply flex-shrink truncate;
+}
+
+.emptyState {
+  @apply rounded-[var(--ui-radius-panel)] border border-dashed border-border p-6 text-center text-sm text-muted-foreground;
+}
+
+.loadingRow {
+  @apply flex items-center justify-center p-6;
+}

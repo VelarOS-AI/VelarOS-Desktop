@@ -1,2 +1,2 @@
-export { type TasksPageModel, useTasksPageModel } from './hooks/useTasksPageModel'
-export { TasksPagePresentation } from './TasksPagePresentation'
+export { type ScheduledTasksPageModel, useScheduledTasksPageModel } from './hooks/useTasksPageModel'
+export { ScheduledTasksPagePresentation } from './TasksPagePresentation'

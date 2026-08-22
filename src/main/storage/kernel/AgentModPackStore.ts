@@ -15,6 +15,11 @@ import {
 import { isArray, isPlainObject, isString, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
+import type { ExternalModCommandPermissionPort } from '../../kernel/ExternalModCommandRuntime'
+import {
+  loadExternalModHookBindings,
+} from '../../kernel/ExternalModHookBindings'
+import { loadExternalModToolBindings } from '../../kernel/ExternalModToolBindings'
 import { storagePathService } from '../core/PathService'
 
 import { loadModPackTextBindings } from './ModPackTextAssets'
@@ -240,9 +245,9 @@ function readManifestIdentity(raw: unknown, packDirectory: string): DesktopAgent
 /**
  * Agent mod pack 的磁盘读取端口。有界读取：只读那一个 manifest 文件名 + 按约定的正文资产。
  *
- * `loadBindings` **只读文本、不执行代码**（约定与安全边界见 `ModPackTextAssets.ts`）：装一个技能
- * 不该被迫等于装一段代码，因此纯数据 pack 的正文走「按轴放 markdown」这条通道，
- * 而不是让市场产物携带 JS 入口。
+ * `loadBindings` 有两条显式载体：纯数据贡献只读 markdown（`ModPackTextAssets.ts`）；
+ * 显式声明 command handler 的 Hook / Tool 经共用 command runtime 转为受权限门、进程约束、
+ * 中止和输出上限保护的 binding。磁盘 JS 始终不 import 进 Electron 主进程。
  */
 function createDesktopAgentModPackReader(
   bundledPacks: readonly DesktopBundledAgentModDefinition[] = [],
@@ -251,7 +256,8 @@ function createDesktopAgentModPackReader(
    * 没接上验签能力的宿主不该有能力发放 marketplace-signed，fail-closed 而不是 fail-open。
    */
   resolveDiskTrust: (packDirectory: string) => Promise<DesktopDiskModTrust> = async () =>
-    'local-dev'
+    'local-dev',
+  externalCommandPermissions?: ExternalModCommandPermissionPort
 ): AgentModPackReader {
   const log = Log.tag('DesktopAgentModPackReader')
   const bundledBySpecifier = new Map(bundledPacks.map((pack) => [pack.specifier, pack]))
@@ -282,7 +288,7 @@ function createDesktopAgentModPackReader(
       }
       return stampDiskManifestTrust(raw, trust)
     },
-    loadBindings: ({ packDirectory, manifest }) => {
+    loadBindings: async ({ packDirectory, manifest }) => {
       const bundled = bundledBySpecifier.get(packDirectory)
       if (bundled) {
         /*
@@ -291,7 +297,30 @@ function createDesktopAgentModPackReader(
          */
         return bundled.bindings
       }
-      return loadModPackTextBindings({ packDirectory, envelope: manifest })
+      const textBindings =
+        (await loadModPackTextBindings({ packDirectory, envelope: manifest })) ?? {}
+      if (!externalCommandPermissions) return textBindings
+      const toolBindings = await loadExternalModToolBindings({
+        packDirectory,
+        envelope: manifest,
+        permissions: externalCommandPermissions,
+      })
+      const hookBindings = await loadExternalModHookBindings({
+        packDirectory,
+        envelope: manifest,
+        permissions: externalCommandPermissions,
+      })
+      return {
+        ...textBindings,
+        ...toolBindings,
+        ...hookBindings,
+        ...(textBindings.tools || toolBindings.tools
+          ? { tools: { ...textBindings.tools, ...toolBindings.tools } }
+          : {}),
+        ...(textBindings.hooks || hookBindings.hooks
+          ? { hooks: { ...textBindings.hooks, ...hookBindings.hooks } }
+          : {}),
+      }
     },
   }
 }
@@ -409,11 +438,15 @@ class DesktopAgentModPackStore {
   }
 
   public async setEnabled(id: string, enabled: boolean): Promise<boolean> {
-    this.assertPublishedBundledModId(id)
+    const bundled = this.bundledPacks.find((pack) => pack.id === id)
+    if (bundled && !this.optionalBundledModIds.has(id)) {
+      throw new AppError('CONFLICT', `内置基础 Mod「${id}」不支持由用户启停。`)
+    }
+    // 这道保留身份门只拦磁盘 pack / 未发布官方 id；已交付的可选随包 Mod 正是本方法要启停的对象。
+    if (!bundled) this.assertPublishedBundledModId(id)
     const registry = await this.readRegistry()
     const explicitlyEnabled = new Set(registry.enabled ?? [])
     const disabled = new Set(registry.disabled ?? [])
-    const bundled = this.bundledPacks.find((pack) => pack.id === id)
     if (bundled?.defaultEnabled === false) {
       if (enabled) explicitlyEnabled.add(id)
       else explicitlyEnabled.delete(id)

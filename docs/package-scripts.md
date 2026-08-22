@@ -57,7 +57,7 @@ Agent 制品观测走 Platform CLI；独立 Host 运维归 VelarOS Terminal。�
 | ----------------------- | ------------------------------------------------ | ---------------------------------------- |
 | 查看 Agent CLI manifest | `velaros agent manifest --json`                  | 查看内置 Agent CLI 门面的稳定命令清单。  |
 | 查看 Agent 任务状态     | `velaros agent status --workspace-root . --json` | 读取 workspace 中最近一次任务 artifact。 |
-| 刷新本地 CLI 链接       | `bun run link:local`                             | 链接 Platform 包并同步刷新 `velaros` bin。 |
+| 更新 Platform CLI       | 合并 Platform 发布后生成的升级 PR               | 从 GitHub Packages 更新 `velaros` bin 与锁文件。 |
 | 启动 Terminal TUI       | `velar --project-root .`                         | 启动独立终端产品，不启动 Desktop。        |
 | 查看 Terminal 状态      | `velar status --json`                            | 通过本机 IPC 读取 Terminal 进程状态。     |
 | 启动确定性无头模式      | `velar --headless --project-root .`              | 保留适合脚本与 CI 的 ANSI-free 输出。     |

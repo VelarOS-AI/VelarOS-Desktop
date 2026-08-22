@@ -108,9 +108,8 @@
 
 - `z.toJSONSchema` 遇到带 transform 的 schema 必须传 `{ io: 'input' }`,否则抛错并让工具**静默退化成零参数兜底**(模型看到没有参数的工具)。
 - `export type { X } from '...'` **不把名字带进本地作用域**;本文件还要用的,import 和 export 分开写。
-- `@velaros-ai/core` 的正式消费必须先在 **Platform 单仓**通过门禁并随火车发版；跨仓源码联调时运行
-  `bun run link:local`（`scripts/dev/link-local-packages.mjs`，权威源写死 `VelarOS-Platform`）后
-  **仍需先构建本地包**，避免陈旧 dist 进入验证。
+- `@velaros-ai/core` 的正式消费必须先在 **Platform 单仓**通过门禁并随火车发版；Desktop
+  只安装 GitHub Packages 发布物，不能用 sibling 源码或陈旧本地 dist 代替发布验证。
 - 并行开发的另一实例(codex)会把 WIP **暂存进 git index**:提交前必查 `git diff --cached --name-only`,pre-commit 钩子还会整文件重暂存,共改文件用 hunk 级过滤 + `--no-verify`。
 - renderer 的 HMR 会杀 hook 桥:headless 电池跑一半 fired=0 多半是并行实例在编辑 renderer,不是产品 bug。
 - 子 agent 的系统提示词**不进会话归档**(worker-thread-details 只存生命周期);断言提示词内容一律走段渲染层单测,别跟异步归档赛跑。

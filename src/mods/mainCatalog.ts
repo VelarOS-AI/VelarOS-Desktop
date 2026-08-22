@@ -1,5 +1,7 @@
 import { AppError } from '@velaros-ai/core/error'
 
+import { DesktopBuildTimeMainContributions } from '../composition/buildTimeMods/main'
+
 import { AgentEnginesModMainContribution } from './agent-engines/main'
 import { BrowserModMainContribution } from './browser/main'
 import { CliConnectorsModMainContribution } from './cli-connectors/main'
@@ -32,6 +34,7 @@ export const DesktopBundledModMainContributions: readonly DesktopModMainContribu
     WebAgentBridgeModMainContribution,
     BrowserModMainContribution,
     ScheduledTasksModMainContribution,
+    ...DesktopBuildTimeMainContributions,
   ])
 
 const MainContributionByModId = new Map(

@@ -5,6 +5,7 @@ import {
   ChartLineUpIcon,
   ChatCircleTextIcon,
   GearSixIcon,
+  ListChecksIcon,
   PuzzlePieceIcon,
   UserCircleIcon,
 } from '@phosphor-icons/react'
@@ -13,6 +14,7 @@ import { ChatConversationSkeleton } from '@velaros-ai/ui/conversation'
 import { definePage, type PageDefinition } from './pageTypes'
 
 const LazyChatPage = lazy(() => import('../ChatPage'))
+const LazyTasksPage = lazy(() => import('../TasksPage'))
 const LazyProfilePage = lazy(() => import('../ProfilePage'))
 const LazyTokenUsagePage = lazy(() => import('../TokenUsagePage'))
 const LazyArchivePage = lazy(() => import('../ArchivePage'))
@@ -40,6 +42,19 @@ export const PageDefinitionList = [
           onDebugOpenChange={chat.onDebugOpenChange}
           onOpenBrowserStartPage={chat.onOpenBrowserStartPage}
         />
+      </Suspense>
+    ),
+  }),
+  definePage({
+    id: 'tasks',
+    path: '/tasks',
+    labelKey: 'common.tasks',
+    icon: ListChecksIcon,
+    order: 20,
+    showInSidebar: true,
+    render: () => (
+      <Suspense fallback={null}>
+        <LazyTasksPage />
       </Suspense>
     ),
   }),

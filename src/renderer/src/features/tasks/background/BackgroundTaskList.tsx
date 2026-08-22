@@ -1,5 +1,4 @@
 import { type ReactElement, useState } from 'react'
-import { formatTimestamp } from '@mods/scheduled-tasks/renderer/models/scheduleFormat'
 import { StopIcon } from '@phosphor-icons/react'
 import { isEmpty, optionalWhenLazy } from '@velaros-ai/core'
 import type { SystemBackgroundTaskRecord } from '@velaros-ai/system/contracts'
@@ -9,9 +8,12 @@ import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { useInterval } from '@hooks/generic'
 import { useI18n } from '@/i18n'
 
-import { formatBackgroundTaskDuration } from '../models/backgroundTaskPresentation'
+import {
+  formatBackgroundTaskDuration,
+  formatBackgroundTaskTimestamp,
+} from './backgroundTaskPresentation'
 
-import styles from '../../../styles/TasksPage.module.css'
+import styles from '@/pages/TasksPage.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 
@@ -25,9 +27,7 @@ export function BackgroundTaskList({ tasks, onTerminate }: BackgroundTaskListPro
   const [now, setNow] = useState(() => Date.now())
 
   useInterval(
-    () => {
-      setNow(Date.now())
-    },
+    () => setNow(Date.now()),
     optionalWhenLazy(!isEmpty(tasks), () => 1000),
     { immediate: true }
   )
@@ -52,7 +52,7 @@ export function BackgroundTaskList({ tasks, onTerminate }: BackgroundTaskListPro
                 {t('tasksPage.bgDuration')}: {formatBackgroundTaskDuration(task.startedAt, now, t)}
               </span>
               <span className={cx('taskMetaItem')}>
-                {t('tasksPage.bgStarted')}: {formatTimestamp(task.startedAt)}
+                {t('tasksPage.bgStarted')}: {formatBackgroundTaskTimestamp(task.startedAt)}
               </span>
             </div>
           </div>

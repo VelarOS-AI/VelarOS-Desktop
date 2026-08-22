@@ -24,6 +24,8 @@ interface AgentSurfaceConversationWorkspace {
 
 export interface UseAgentSurfaceSessionParams {
   agentSurfaceId: AgentSurfaceId
+  productSkillIds?: readonly string[]
+  surfaceContextBlock?: string
   developerContext?: LooseOptional<AgentDeveloperContext>
   composerPlaceholder?: string
   composerWorkspaceSpace?: WorkspaceSpaceKind
@@ -47,6 +49,8 @@ export interface UseAgentSurfaceSessionResult {
 interface UseAgentSurfaceSessionFromRuntimeContextParams {
   runtimeContext: UseAgentSurfaceRuntimeContextResult
   agentSurfaceId: AgentSurfaceId
+  productSkillIds?: readonly string[]
+  surfaceContextBlock?: string
   developerContext?: LooseOptional<AgentDeveloperContext>
   composerPlaceholder?: string
   composerWorkspaceSpace?: WorkspaceSpaceKind
@@ -56,6 +60,8 @@ interface UseAgentSurfaceSessionFromRuntimeContextParams {
 export function useAgentSurfaceSessionFromRuntimeContext({
   runtimeContext: chat,
   agentSurfaceId,
+  productSkillIds,
+  surfaceContextBlock,
   developerContext = null,
   composerPlaceholder,
   composerWorkspaceSpace,
@@ -77,6 +83,8 @@ export function useAgentSurfaceSessionFromRuntimeContext({
     runtime: chat.chatRuntime.runtime,
     sendMessage: chat.chatRuntime.sendMessage,
     agentSurfaceId,
+    productSkillIds,
+    surfaceContextBlock,
     developerContext,
     setSessionModelSelection: chat.chatRuntime.setSessionModelSelection,
     setSessionGoalMode: chat.chatRuntime.setSessionGoalMode,
@@ -131,6 +139,8 @@ export function useAgentSurfaceSessionFromRuntimeContext({
 
 export function useAgentSurfaceSession({
   agentSurfaceId,
+  productSkillIds,
+  surfaceContextBlock,
   developerContext = null,
   composerPlaceholder,
   composerWorkspaceSpace,
@@ -142,6 +152,8 @@ export function useAgentSurfaceSession({
   return useAgentSurfaceSessionFromRuntimeContext({
     runtimeContext,
     agentSurfaceId,
+    productSkillIds,
+    surfaceContextBlock,
     developerContext,
     composerPlaceholder,
     composerWorkspaceSpace,

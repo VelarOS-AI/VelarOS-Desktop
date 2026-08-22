@@ -220,7 +220,7 @@
 ### `bun test` 曾静默加载 stale `dist/`，绕过 src 改动
 
 - **现象**：改完 `packages/agent/src/...` 后 typecheck / `bun run dev` 都正常生效，运行时也确认行为已变；但 `bun test` 跑出来的"行为锁"完全不感知改动——某个明知会失败的硬期断言（如 `assert.equal(getRetryDelayMs(1), 3000)` 在指数退避+jitter 后理应失败）依然 pass。
-- **根因**：`@velaros-ai/agent` 在 workspace 内通过 `node_modules/@velaros-ai/agent` 这个 symlink 暴露给消费者，bun 解析这个模块名时走 `package.json` 的 `main: "./dist/index.js"`。若根 `tsconfig.json` 的 `paths` **没有**为该包挂 alias 到 `packages/<pkg>/src/index.ts`，bun:test 就回退到 `dist/`——而 dist 通常不会随 src 改动重建（gitignored、只在 `bun run --cwd packages/<pkg> build` 时刷新）。结果是 typecheck 看 src（来自 `tsconfig.node.json` 自有 paths）、Electron build 看 src（来自 `electron.vite.config.ts` 的 `resolve.alias`），唯独 bun:test 看 dist。三方语义不对齐却没有任何报错。
+- **历史根因（本地 Platform 链接现已退役）**：`@velaros-ai/agent` 曾在 workspace 内通过 `node_modules/@velaros-ai/agent` 这个 symlink 暴露给消费者，bun 解析这个模块名时走 `package.json` 的 `main: "./dist/index.js"`。若根 `tsconfig.json` 的 `paths` **没有**为该包挂 alias 到 `packages/<pkg>/src/index.ts`，bun:test 就回退到 `dist/`——而 dist 通常不会随 src 改动重建（gitignored、只在 `bun run --cwd packages/<pkg> build` 时刷新）。结果是 typecheck 看 src（来自 `tsconfig.node.json` 自有 paths）、Electron build 看 src（来自 `electron.vite.config.ts` 的 `resolve.alias`），唯独 bun:test 看 dist。三方语义不对齐却没有任何报错。现行 Desktop 只消费 GitHub Packages 发布物，避免重新引入这种验证分叉。
 - **错误排查方向**：不要先按"测试用例本身写错了"、"`assert` 行为有特殊语义"或"bun:test 缺陷"来排。先确认 bun 实际加载的是哪一份代码。
 - **解决**：根 `tsconfig.json` 的 `paths` 必须为每个 workspace 包都加 alias 指向其 `src/index.ts`；当前验证以 `bun run typecheck` 和 `bun run scripts:run check:architecture` 为主。
 - **冒烟办法**：写一个最小测试 `import * as Mod from '@velaros/<pkg>'` 后 `console.log('keys:', Object.keys(Mod).length, 'has X:', Mod.X !== undefined)`，X 是你刚加的新导出名。如果 `has X: false` 就说明 bun 在跑 dist。

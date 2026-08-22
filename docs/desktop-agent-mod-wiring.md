@@ -1,5 +1,8 @@
 # Desktop 侧 Agent mod 接线（两级注册机的宿主面）
 
+> 实际开发接入先读 [mod-integration-guide.md](./mod-integration-guide.md)；本文保留 Desktop Host
+> 装配、投影和诊断的深入实现说明。
+
 > 上游权威：[mod-architecture-blueprint.md](./mod-architecture-blueprint.md)（裁决 9 / §3.4 两级注册机 / §3.5 设置页即注册表 / §3.7 数据生命周期）；
 > 领域主干落地形态见 Platform 仓 `../VelarOS-Platform/docs/agent/agent-mod-trunk.md`；
 > 外部 mod 开发者面见 `../VelarOS-Platform/docs/mod-dev/`。本文只记 **Desktop 这一侧怎么接**。
@@ -136,10 +139,16 @@ pack 目录里必须有 `velaros.mod.json`（分节信封：`module` / `agent` /
 | `list()`                            | 安装根 `storage/mods/<pack>/` 逐目录扫描 ∪ 注册表登记的外部目录；身份与版本现读 manifest 不缓存 |
 | `setEnabled(id, enabled)`           | 只写 `storage/mods/mod-registry.json` 的停用位（默认启用）                                      |
 | `installFromDirectory(dir)`         | 校验有可读 manifest 后**原地登记**（不复制文件）                                                |
-| `createDesktopAgentModPackReader()` | Loader 的有界 manifest 读取端口：不遍历、不写入、不加载第三方代码                               |
+| `createDesktopAgentModPackReader()` | Loader 的有界 manifest/binding 端口：文本贡献直读，command Hook/Tool 转受控子进程 binding         |
 
-**v1 不加载第三方代码绑定**：`tools` / `hooks` 是必需运行态载荷的轴，纯数据 pack 声明它们会被
-Loader 拒载并给可读诊断（这是设计行为，不是 bug）。
+`tools` 与 `hooks` 都只有一套 Loader 语义：官方编译期给函数/`VelaTool` binding，外部
+`.velarmod` 由 `handler.type="command"` 在 reader 边界物化同形 binding。磁盘代码不 import 进
+Electron main；包内真实路径、固定 Node argv、只读进程沙箱、权限 broker、输入/输出上限与中止进程树
+由 `ExternalModCommandRuntime` 共用。Tool 的声明权限与 handler 权限并集保留在
+`VelaTool.permissions`，继续经过 ToolExecutor / Approval；启动器另外要求 `agent:tools + process:exec`。
+同一 reader 也会把外部 `toolCategories` 物化为标准类别载荷：类别域固定为 `mod:<modId>`、缺省状态
+`loadable`，与工具一起进入 Loader，避免 Platform 投影因缺 payload 丢弃类别。
+`module.isolation` 不表达逐调用 command handler 的执行方式，本路径不读取它。
 
 ## 六、设置页四态（蓝图 §3.5）
 

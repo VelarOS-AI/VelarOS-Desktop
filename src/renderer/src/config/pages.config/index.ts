@@ -4,6 +4,7 @@ export type {
   PageGateContext,
   PageId,
   PagePath,
+  PageRouteHostContext,
   PageRouteRenderContext,
   PageRuntimeSessionKind,
   PageSessionKind,

@@ -1,4 +1,5 @@
-import { isBlank } from '@velaros-ai/core'
+import { isBlank, isPresent } from '@velaros-ai/core'
+
 type BackgroundTaskDurationTranslate = (
   key: 'status.elapsedSeconds' | 'status.elapsedMinutesSeconds' | 'status.elapsedHoursMinutes',
   params: Record<string, string | number>
@@ -51,5 +52,16 @@ export function formatBackgroundTaskDuration(
   return t('status.elapsedHoursMinutes', {
     hours: Math.floor(elapsedMinutes / 60),
     minutes: elapsedMinutes % 60,
+  })
+}
+
+export function formatBackgroundTaskTimestamp(timestamp: LooseOptional<number>): string {
+  if (!isPresent(timestamp) || !Number.isFinite(timestamp)) return '—'
+
+  return new Date(timestamp).toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
   })
 }

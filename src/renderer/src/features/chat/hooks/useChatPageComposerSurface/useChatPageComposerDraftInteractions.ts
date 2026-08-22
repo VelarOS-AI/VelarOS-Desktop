@@ -31,8 +31,10 @@ interface ComposerDraftSlice {
 
 interface QueuedDraftContextBridge {
   pendingAgentSurfaceId: Nullable<AgentSurfaceId>
+  pendingSurfaceContextBlock: Nullable<string>
   pendingDeveloperContext: Nullable<AgentDeveloperContext>
   setPendingAgentSurfaceId: (id: Nullable<AgentSurfaceId>) => void
+  setPendingSurfaceContextBlock: (value: Nullable<string>) => void
   setPendingDeveloperContext: (ctx: Nullable<AgentDeveloperContext>) => void
 }
 
@@ -49,6 +51,7 @@ interface QueuedComposerDraftsLike {
     selectedSkillIds: readonly string[]
     virtualPasteReferences: readonly ChatVirtualPasteReference[]
     agentSurfaceId: Nullable<AgentSurfaceId>
+    surfaceContextBlock: Nullable<string>
     developerContext: Nullable<AgentDeveloperContext>
   }) => void
   takeDraftToInput: (id: string) => Nullable<QueuedComposerDraft>
@@ -75,6 +78,7 @@ interface SubmitComposerDraftFn {
     selectedSkillIds: readonly string[]
     virtualPasteReferences: readonly ChatVirtualPasteReference[]
     agentSurfaceId?: LooseOptional<AgentSurfaceId>
+    surfaceContextBlock?: LooseOptional<string>
     developerContext?: LooseOptional<AgentDeveloperContext>
   }): Promise<boolean>
 }
@@ -84,9 +88,11 @@ interface UseChatPageComposerDraftInteractionsParams {
   canQueueComposerDraft: boolean
   composerDraftLatest: { current: ComposerDraftMutableLike }
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
+  surfaceContextBlock?: LooseOptional<string>
   developerContext?: LooseOptional<AgentDeveloperContext>
   queuedComposerDrafts: QueuedComposerDraftsLike
   resolvePromptFeatures: (features: readonly ChatPromptFeatureId[]) => ChatPromptFeatureId[]
+  resolveSelectedSkillIds: (skillIds: readonly string[]) => string[]
   /**
    * 本轮引擎覆盖项。**由装配层按引擎目录钳制后给出**，这里不碰草稿里的原始选择——
    * 交互层不该知道「哪些格是引擎的、取值域是什么」，否则钳制逻辑会在这里长出第二份。
@@ -104,9 +110,11 @@ export function useChatPageComposerDraftInteractions({
   canQueueComposerDraft,
   composerDraftLatest,
   agentSurfaceId = null,
+  surfaceContextBlock = null,
   developerContext = null,
   queuedComposerDrafts,
   resolvePromptFeatures,
+  resolveSelectedSkillIds,
   resolveEngineTurnOverrides,
   submitComposerDraft,
   queuedDraftContextBridge,
@@ -152,13 +160,16 @@ export function useChatPageComposerDraftInteractions({
           promptFeatures: resolvePromptFeatures(draft.promptFeatures),
           goalMode: draft.goalMode,
           planMode: draft.planMode,
-          selectedSkillIds: draft.selectedSkillIds,
+          selectedSkillIds: resolveSelectedSkillIds(draft.selectedSkillIds),
           agentSurfaceId:
             queuedDraftContextBridge.pendingAgentSurfaceId ?? toNullable(agentSurfaceId),
+          surfaceContextBlock:
+            queuedDraftContextBridge.pendingSurfaceContextBlock ?? surfaceContextBlock,
           developerContext: queuedDraftContextBridge.pendingDeveloperContext ?? developerContext,
         })
         composerDraftLatest.current.clearMessageDraft()
         queuedDraftContextBridge.setPendingAgentSurfaceId(null)
+        queuedDraftContextBridge.setPendingSurfaceContextBlock(null)
         queuedDraftContextBridge.setPendingDeveloperContext(null)
         return
       }
@@ -183,9 +194,11 @@ export function useChatPageComposerDraftInteractions({
           // 本条消息的档。目标模式还会过一次 preflight，最终生效值在 sendMessage 侧统一覆盖，
           // 因此这里带的是草稿值（见 useChatExecutionSendMessage 的 engineOverrides 装配）。
           engineOverrides: resolveEngineTurnOverrides(draft.goalMode),
-          selectedSkillIds: draft.selectedSkillIds,
+          selectedSkillIds: resolveSelectedSkillIds(draft.selectedSkillIds),
           agentSurfaceId:
             queuedDraftContextBridge.pendingAgentSurfaceId ?? toNullable(agentSurfaceId),
+          surfaceContextBlock:
+            queuedDraftContextBridge.pendingSurfaceContextBlock ?? surfaceContextBlock,
           developerContext: queuedDraftContextBridge.pendingDeveloperContext ?? developerContext,
         })
       } finally {
@@ -195,6 +208,7 @@ export function useChatPageComposerDraftInteractions({
       if (!sent) return
 
       queuedDraftContextBridge.setPendingAgentSurfaceId(null)
+      queuedDraftContextBridge.setPendingSurfaceContextBlock(null)
       queuedDraftContextBridge.setPendingDeveloperContext(null)
     }
   )
@@ -209,6 +223,7 @@ export function useChatPageComposerDraftInteractions({
     }
     composerDraftLatest.current.mergeQueuedDraftToInput(resolvedItem)
     queuedDraftContextBridge.setPendingAgentSurfaceId(item.agentSurfaceId)
+    queuedDraftContextBridge.setPendingSurfaceContextBlock(item.surfaceContextBlock)
     queuedDraftContextBridge.setPendingDeveloperContext(item.developerContext)
   })
 
@@ -230,6 +245,7 @@ export function useChatPageComposerDraftInteractions({
       engineOverrides: resolveEngineTurnOverrides(item.goalMode),
       selectedSkillIds: item.selectedSkillIds,
       agentSurfaceId: item.agentSurfaceId,
+      surfaceContextBlock: item.surfaceContextBlock,
       developerContext: item.developerContext,
     })
 
@@ -247,6 +263,7 @@ export function useChatPageComposerDraftInteractions({
       planMode: item.planMode,
       selectedSkillIds: item.selectedSkillIds,
       agentSurfaceId: item.agentSurfaceId,
+      surfaceContextBlock: item.surfaceContextBlock,
       developerContext: item.developerContext,
     })
   })

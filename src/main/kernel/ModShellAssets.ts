@@ -4,6 +4,7 @@ import type {
   ModShellCommand,
   ModShellContributionDeclaration,
   ModShellNativeModule,
+  ModShellPageItem,
   ModShellRenderer,
   ModShellSidePanelItem,
   ModShellSlotItem,
@@ -261,6 +262,17 @@ export async function resolveModShellContributionAssets(
     if (renderer) sidePanels.push({ ...panel, renderer })
   }
 
+  const pages: ModShellPageItem[] = []
+  for (const page of draft.pages) {
+    const renderer = await resolveRenderer(
+      page.renderer,
+      `ui.pages[${page.id}]`,
+      context,
+      diagnostics
+    )
+    if (renderer) pages.push({ ...page, renderer })
+  }
+
   const toolCards: ModShellToolCardItem[] = []
   for (const card of draft.toolCards) {
     const renderer = await resolveRenderer(
@@ -287,10 +299,11 @@ export async function resolveModShellContributionAssets(
     dock.length === 0 &&
     actions.length === 0 &&
     sidePanels.length === 0 &&
+    pages.length === 0 &&
     toolCards.length === 0 &&
     slots.length === 0
   )
     return { declaration: null, diagnostics }
 
-  return { declaration: { dock, actions, sidePanels, toolCards, slots }, diagnostics }
+  return { declaration: { dock, actions, sidePanels, pages, toolCards, slots }, diagnostics }
 }

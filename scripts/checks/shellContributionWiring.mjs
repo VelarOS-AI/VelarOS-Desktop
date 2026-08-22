@@ -28,6 +28,7 @@ import {
   collectModShellContributionBindings,
   materializeModShellActionContributions,
   materializeModShellDockContributions,
+  materializeModShellPageContributions,
   materializeModShellSidePanelContributions,
 } from '../../src/renderer/src/features/shell/contributions/modShellContributionModel.ts'
 import { executeShellCommand } from '../../src/renderer/src/features/shell/contributions/shellContributionIntents.ts'
@@ -540,6 +541,15 @@ console.log('shellContributionWiring: 壳 UI 三轴贡献构造级探针')
     sidePanels: [
       { id: 'board', order: 1000, title: '看板', renderer: { tier: 't2', html: '<p>hi</p>' } },
     ],
+    pages: [
+      {
+        id: 'library',
+        label: '资料库',
+        order: 1010,
+        showInSidebar: true,
+        renderer: { tier: 't2', html: '<p>library</p>' },
+      },
+    ],
   }
   const activePack = {
     id: 'acme.notes',
@@ -584,6 +594,22 @@ console.log('shellContributionWiring: 壳 UI 三轴贡献构造级探针')
 
   step('⑤ 停用态即便带着声明也不物化（两侧同判，任一侧回归都挡得住）', () => {
     assert.ok(!collectModShellContributionBindings(overview).some((binding) => binding.modId === 'acme.leak'))
+  })
+
+  step('⑤ 外部页面由 Host 派生全局 id/path，且随 active/partial 启用出现、停用消失', () => {
+    const pages = materializeModShellPageContributions(overview)
+    assert.deepEqual(
+      pages.map((entry) => [entry.id, entry.path]),
+      [
+        ['mod-page:acme.notes:library', '/mods/acme.notes/library'],
+        ['mod-page:acme.partial:library', '/mods/acme.partial/library'],
+      ]
+    )
+    assert.equal(pages[0].source.modId, 'acme.notes')
+    assert.deepEqual(
+      materializeModShellPageContributions({ ...overview, packs: [{ ...activePack, status: 'inactive' }] }),
+      []
+    )
   })
 
   step('⑤ 三轴各自物化：id 落进 mod 命名空间、来源标注跟随 displayName', () => {
@@ -723,6 +749,22 @@ console.log('shellContributionWiring: 壳 UI 三轴贡献构造级探针')
     })
     assert.equal(result.declaration.actions.length, 1)
     assert.equal(result.declaration.actions[0].tooltip, '一')
+    assert.ok(result.diagnostics.some((line) => line.includes('重复')))
+  })
+
+  step('⑥ 页面只收局部 slug：任意 path / 全局 PageId / 非法路径段全部拒载', () => {
+    const result = parseUi({
+      pages: [
+        { id: 'library', label: '资料库', renderer: { tier: 't2', html: '<p>ok</p>' } },
+        { id: 'library', label: '重复资料库', renderer: { tier: 't2', html: '<p>duplicate</p>' } },
+        { id: 'settings', pageId: 'settings', label: '假设置', renderer: { tier: 't2', html: '<p>x</p>' } },
+        { id: 'escape', path: '/settings', label: '越界', renderer: { tier: 't2', html: '<p>x</p>' } },
+        { id: '../evil', label: '坏段', renderer: { tier: 't2', html: '<p>x</p>' } },
+      ],
+    })
+    assert.deepEqual(result.declaration.pages.map((page) => page.id), ['library'])
+    assert.ok(result.diagnostics.some((line) => line.includes('Host 派生')))
+    assert.ok(result.diagnostics.some((line) => line.includes('小写 slug')))
     assert.ok(result.diagnostics.some((line) => line.includes('重复')))
   })
 

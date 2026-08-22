@@ -45,7 +45,7 @@
 > **仓拓扑（写路径前必读）**：`@velaros-ai/*` 的唯一权威源是
 > **`../VelarOS-Platform/packages/*`**。平台包按 Agent、Kernel、Model、Memory、Browser、
 > Computer、Project、System、Office、UI 等领域归拢，子职责用 package subpath 暴露，
-> 不再拆成顶层平铺包。`link:local` 只从 Platform 与明确独立的 Arch Guard 仓解析。
+> 不再拆成顶层平铺包。Desktop 只消费 Platform 的 GitHub Packages 发布物；
 > 代码侧禁引 sibling 源码（`门：check:sibling-sources`）。
 
 ### 0.3 优先级（冲突怎么办）

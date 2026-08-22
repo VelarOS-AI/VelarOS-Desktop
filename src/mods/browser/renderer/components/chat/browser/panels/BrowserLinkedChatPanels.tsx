@@ -1,17 +1,8 @@
-import { ArrowSquareOutIcon, ChatCircleIcon, ListMagnifyingGlassIcon } from '@phosphor-icons/react'
-import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
-import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import type { ReactElement, ReactNode } from 'react'
 
-import {
-  toggleSideChatScrollNavigator,
-  useSideChatScrollNavigatorHidden,
-} from '@/features/chat/surfaces/chatScrollNavigatorStore'
+import { BrowserChatPopoutWindowFrameName } from '@shared/constants/windows'
+import { LinkedChatPanel, LinkedChatPopout } from '@/features/chat/surfaces/LinkedChatPanel'
 import { useI18n } from '@/i18n'
-
-import { BrowserChatPopoutWindow } from './BrowserChatPopoutWindow'
-
-import styles from '@/styles/components/chat/ChatWindow.module.css'
 
 interface BrowserLinkedChatPaneProps {
   chatPane: ReactNode
@@ -31,42 +22,17 @@ export function BrowserLinkedChatPane({
   onOpenPopout,
 }: BrowserLinkedChatPaneProps): Nullable<ReactElement> {
   const { t } = useI18n()
-  const navigatorHidden = useSideChatScrollNavigatorHidden()
 
   if (!isVisible) return null
 
   return (
-    <section className={styles.browserSideChatPanel} aria-label={t('browser.linkedChat')}>
-      <header className={styles.browserSideChatHeader}>
-        <div className={styles.browserSideChatTitle}>
-          <ChatCircleIcon size={14} />
-          <Text>{t('browser.linkedChat')}</Text>
-        </div>
-        {/* 滚动导航栏的显隐归这条头部——它是「属于这段对话」的那一条。 */}
-        <IconButton
-          label={t('chat.toggleScrollNavigator')}
-          title={t('chat.toggleScrollNavigator')}
-          size="icon-sm"
-          variant="ghost"
-          className={styles.browserSideChatAction}
-          aria-pressed={!navigatorHidden}
-          data-active={!navigatorHidden}
-          onClick={toggleSideChatScrollNavigator}
-        >
-          <ListMagnifyingGlassIcon size={14} />
-        </IconButton>
-        <IconButton
-          label={t('browser.openLinkedChatWindow')}
-          size="icon-sm"
-          variant="ghost"
-          className={styles.browserSideChatAction}
-          onClick={onOpenPopout}
-        >
-          <ArrowSquareOutIcon size={14} />
-        </IconButton>
-      </header>
-      <div className={styles.browserSideChatBody}>{chatPane}</div>
-    </section>
+    <LinkedChatPanel
+      title={t('browser.linkedChat')}
+      chatPane={chatPane}
+      toggleNavigatorLabel={t('chat.toggleScrollNavigator')}
+      openPopoutLabel={t('browser.openLinkedChatWindow')}
+      onOpenPopout={onOpenPopout}
+    />
   )
 }
 
@@ -80,15 +46,12 @@ export function BrowserLinkedChatPopout({
   if (!isOpen) return null
 
   return (
-    <BrowserChatPopoutWindow title={t('browser.linkedChatWindow')} onClose={onClose}>
-      <section
-        className={styles.browserChatPopoutWindow}
-        role="dialog"
-        aria-label={t('browser.linkedChatWindow')}
-      >
-        <div className={styles.browserChatPopoutDragSafeArea} aria-hidden="true" />
-        <div className={styles.browserChatPopoutBody}>{chatPane}</div>
-      </section>
-    </BrowserChatPopoutWindow>
+    <LinkedChatPopout
+      title={t('browser.linkedChatWindow')}
+      windowName={BrowserChatPopoutWindowFrameName}
+      chatPane={chatPane}
+      isOpen
+      onClose={onClose}
+    />
   )
 }

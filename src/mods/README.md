@@ -1,5 +1,8 @@
 # Desktop Mod 源码边界
 
+当前可用接口、官方/外部接入步骤与能力边界见
+[`docs/mod-integration-guide.md`](../../docs/mod-integration-guide.md)。本文件只规定源码物理边界。
+
 `src/mods/<mod-id>/` 是 Desktop 官方 Mod 的唯一业务实现目录。这里不是 manifest 挂名层；
 一个 Mod 必须拥有自己的声明、主进程实现和产品界面，宿主只通过公开入口装配。
 

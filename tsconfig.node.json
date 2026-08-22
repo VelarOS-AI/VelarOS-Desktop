@@ -4,8 +4,8 @@
     "composite": false,
     "module": "ESNext",
     "moduleResolution": "bundler",
-    // 本地联调会把 Platform 包链入 node_modules；保留逻辑路径，保证它们的 peer 类型
-    // 与 Desktop 使用同一份依赖实例，避免 realpath 落回 sibling 仓的 Bun store。
+    // Bun 的包存储会通过链接装入 node_modules；保留逻辑路径，保证 Platform 包的 peer 类型
+    // 与 Desktop 使用同一份依赖实例，避免 realpath 落入独立的 Bun store 快照。
     "preserveSymlinks": true,
     "target": "ESNext",
     "lib": ["ESNext"],
@@ -17,9 +17,8 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "paths": {
-      // @velaros-ai/* 由 VelarOS-Platform 单版本火车统一发版，默认从 GitHub Packages 按火车版本
-      // 安装，走 node_modules dist+types 解析；源码联调需显式运行 `bun run link:local`
-      // 链到 ../VelarOS-Platform/packages/**。
+      // @velaros-ai/* 由 VelarOS-Platform 单版本火车统一发版，只从 GitHub Packages 安装，
+      // 走 node_modules dist+types 解析，不切换到 sibling Platform 源码。
       "@velaros/ipc": ["./packages/ipc/src/index.ts"],
       "@velaros/ipc/*": ["./packages/ipc/src/*"],
       // @velaros-ai/core 全量钉到本仓 node_modules 单实例：Platform 各包的 dist d.ts 经 realpath

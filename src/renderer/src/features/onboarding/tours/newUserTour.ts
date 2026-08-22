@@ -431,12 +431,14 @@ export const TemporarilyRetiredNewUserTour: TourDefinition = {
         const detail = event.detail as { page?: unknown }
         const targetStepId =
           detail.page === 'tasks'
-            ? 'tasks-page-overview'
-            : detail.page === 'settings'
-              ? 'settings-page-overview'
-              : detail.page === 'chat'
-                ? 'sidebar-sessions-overview'
-                : null
+            ? 'tasks-background'
+            : detail.page === 'scheduled-tasks'
+              ? 'tasks-page-overview'
+              : detail.page === 'settings'
+                ? 'settings-page-overview'
+                : detail.page === 'chat'
+                  ? 'sidebar-sessions-overview'
+                  : null
         if (targetStepId) goToTourStep(targetStepId)
       }
       window.addEventListener(OnboardingSidebarPageSelectedEventName, handlePageSelected)
@@ -874,7 +876,7 @@ export const TemporarilyRetiredNewUserTour: TourDefinition = {
       anchorId: 'scheduled-task-options',
       titleKey: 'tour.tasksPageTitle',
       bodyKey: 'tour.tasksPageBody',
-      location: { page: 'tasks' },
+      location: { page: 'scheduled-tasks' },
       placement: 'right',
       missingAnchor: 'center',
       retreatTargetStepId: 'sidebar-pages',
@@ -885,7 +887,7 @@ export const TemporarilyRetiredNewUserTour: TourDefinition = {
       anchorId: 'scheduled-task-create',
       titleKey: 'tour.tasksCreateTitle',
       bodyKey: 'tour.tasksCreateBody',
-      location: { page: 'tasks' },
+      location: { page: 'scheduled-tasks' },
       placement: 'left',
       missingAnchor: 'center',
       retreatTargetStepId: 'tasks-page-overview',
@@ -896,10 +898,11 @@ export const TemporarilyRetiredNewUserTour: TourDefinition = {
       anchorId: 'scheduled-task-list',
       titleKey: 'tour.tasksManageTitle',
       bodyKey: 'tour.tasksManageBody',
-      location: { page: 'tasks' },
+      location: { page: 'scheduled-tasks' },
       placement: 'right',
       missingAnchor: 'center',
       retreatTargetStepId: 'tasks-create',
+      advanceTargetStepId: 'sidebar-pages',
       advance: { kind: 'next' },
     },
     {
@@ -911,7 +914,7 @@ export const TemporarilyRetiredNewUserTour: TourDefinition = {
       location: { page: 'tasks' },
       placement: 'right',
       missingAnchor: 'center',
-      retreatTargetStepId: 'tasks-manage',
+      retreatTargetStepId: 'sidebar-pages',
       advanceTargetStepId: 'sidebar-pages',
       advance: { kind: 'next' },
     },
@@ -1224,7 +1227,7 @@ export const NewUserTour: TourDefinition = {
       id: 'background-work',
       titleKey: 'tour.quickTasksTitle',
       bodyKey: 'tour.quickTasksBody',
-      anchorId: 'scheduled-task-options',
+      anchorId: 'background-task-list',
       location: { page: 'tasks' },
       placement: 'right',
       missingAnchor: 'center',

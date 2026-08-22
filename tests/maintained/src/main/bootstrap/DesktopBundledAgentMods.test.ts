@@ -55,6 +55,31 @@ void describe('Desktop bundled Agent Mod selection', () => {
     )
   })
 
+  void test('an optional bundled Mod can be enabled through the shared Mod command path', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'velaros-optional-bundled-mod-'))
+    const selection = createDesktopBundledAgentModSelection({
+      includeUnpublishedOptionalMods: true,
+    })
+    const optionalModId = [...selection.optionalBundledModIds][0]
+    assert.ok(optionalModId)
+
+    try {
+      const store = new DesktopAgentModPackStore(
+        join(root, 'mods'),
+        join(root, 'registry.json'),
+        selection.bundledPacks,
+        selection.optionalBundledModIds,
+        selection.unpublishedBundledModIds
+      )
+
+      assert.equal((await store.list()).find((pack) => pack.id === optionalModId)?.enabled, false)
+      await store.setEnabled(optionalModId, true)
+      assert.equal((await store.list()).find((pack) => pack.id === optionalModId)?.enabled, true)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
   void test('an unpublished official identity cannot be enabled through the Mod command path', async () => {
     const store = new DesktopAgentModPackStore(
       undefined,

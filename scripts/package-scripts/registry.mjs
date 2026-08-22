@@ -21,8 +21,7 @@ const AUDIENCE_LABELS = {
   rare: 'rare',
 }
 
-// `@velaros-ai/*` 平台包由 VelarOS-Platform 统一维护，Desktop 默认消费正式版本；
-// `link:local` 是显式源码联调入口。本注册表只描述 Desktop 本仓包。
+// `@velaros-ai/*` 平台包由 VelarOS-Platform 统一维护，Desktop 只消费云端正式版本。
 const PACKAGE_ROLE_HINTS = {
   'velaros-desktop': 'Electron 桌面应用根包。日常开发、构建和通用检查优先走这里的根命令。',
   '@velaros/arch-guard-velaros': 'VelarOS 项目专属 arch-guard 插件。',
@@ -79,11 +78,6 @@ const ROOT_SCRIPT_METADATA = {
     category: CATEGORY_LABELS.dev,
     audience: AUDIENCE_LABELS.rare,
     summary: '启动 Vite main 进程开发路径。',
-  },
-  'link:local': {
-    category: CATEGORY_LABELS.install,
-    audience: AUDIENCE_LABELS.packageMaintainer,
-    summary: '把 @velaros-ai/* 依赖临时指向相邻 VelarOS-Platform 源码，用于跨仓联调。',
   },
   build: {
     category: CATEGORY_LABELS.build,
