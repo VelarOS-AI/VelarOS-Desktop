@@ -27,9 +27,8 @@ import {
 
 const require = createRequire(import.meta.url)
 
-// 独立包统一从当前仓 node_modules 的已构建 dist 打进 Electron CJS 主进程。
-// `bun run link:local` 可把这些目录显式切到 sibling checkout，但生产清单和默认安装
-// 始终只依赖私有 registry，不再要求固定的兄弟仓目录结构。
+// 独立包统一从当前仓 node_modules 的 GitHub Packages dist 打进 Electron CJS 主进程；
+// 开发与生产使用同一种来源，不要求也不探测固定的兄弟仓目录结构。
 //
 // ## 这份名单是什么、不是什么（2026-08 定案，动它之前读完）
 // 它**不是**「全部 @velaros 依赖」，是「**Electron 主进程内联打包**的那一份」——esbuild 那边
