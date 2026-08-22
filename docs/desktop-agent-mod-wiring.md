@@ -1,4 +1,4 @@
-# Desktop 侧 Agent mod 接线（两级注册机的宿主面）
+# Desktop Mod 单入口与 Agent 领域接线
 
 > 实际开发接入先读 [mod-integration-guide.md](./mod-integration-guide.md)；本文保留 Desktop Host
 > 装配、投影和诊断的深入实现说明。
@@ -17,9 +17,8 @@
 > 3. **Kernel ModStore 的 `mods.*` RPC**：pack 发现 / 启停 / 安装 **收归本地 pack store**（单 owner）。
 > 4. **「需要代码的能力走 Kernel sidecar + HostBridge」**：随 1/3 一并取代。
 >
-> 仍待后续批次的一项：`velaros.agent.mod.json` 折叠进**分节单文件 `velaros.mod.json`** 的 `agent` 节。
->
-> 未点名部分（宿主自述九轴、未接线轴诊断、builtin 投影同一性探针、设置页四态）**继续有效**。
+> 所有来源现在只交一份分节单文件 `velaros.mod.json`；Host 统一解析后按 section 路由。
+> `module.provides` 只表示真实 capability，不再作为 Agent 路由标记。
 
 ## 一、装配链（P3b 单进程形态）
 
@@ -40,7 +39,7 @@ Composition.createServiceBundle
 
 MainServices.warmup
   ├ kernelRuntime.start()            // 三个能力模块 activate → ready（失败只降级，不 brick）
-  └ modService.assembleAgentAxis()   // packStore.list() → assembleAgentMods(loader 复用同一个)
+  └ modService.assemble()            // 唯一 Host 入口；内部按 section 路由给领域 owner
 ```
 
 三条要点：

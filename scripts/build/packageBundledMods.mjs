@@ -53,7 +53,7 @@ for (const mod of bundledMods.sort((left, right) => left.id.localeCompare(right.
       id: mod.id,
       version: mod.manifest.version,
       apiVersion: 1,
-      provides: [mod.id, 'velaros.agent'],
+      provides: mod.provides ?? [],
       requires: [],
       optionalRequires: [],
       permissions: mod.permissions ?? [],

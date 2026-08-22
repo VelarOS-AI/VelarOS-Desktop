@@ -5,11 +5,13 @@ import { basename, extname, join, posix } from 'node:path'
 
 import {
   parseAgentModManifest,
-  parseVelarosModEnvelope,
-  VelarosModManifestFileName,
 } from '@velaros-ai/agent/protocol'
 import { isArray, isPlainObject, isString } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
+import {
+  parseVelarosModEnvelope,
+  VelarosModManifestFileName,
+} from '@velaros-ai/kernel/contracts/protocol'
 import JSZip, { type JSZipObject } from 'jszip'
 
 import type {

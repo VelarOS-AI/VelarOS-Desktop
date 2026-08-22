@@ -128,8 +128,6 @@ export interface SystemModPackDescriptor {
   enabled: boolean
   provides: readonly string[]
   specifier: string
-  /** provides 含 `velaros.agent`，即该 pack 走 Agent 领域 Loader。 */
-  agentAxis: boolean
   /**
    * 信任级（领域 Loader 判定：`bundled-official` / `marketplace-signed` / `local-dev` …）。
    *

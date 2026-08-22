@@ -6,9 +6,10 @@ import type {
   AgentModHookOutcomeMap,
 } from '@velaros-ai/agent'
 import type { AgentModHookEvent } from '@velaros-ai/agent/protocol'
-import { parseAgentModManifest, parseVelarosModEnvelope } from '@velaros-ai/agent/protocol'
+import { parseAgentModManifest } from '@velaros-ai/agent/protocol'
 import { isArray, isEmpty, isNumber, isPlainObject, isString, isUndefined } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
+import { parseVelarosModEnvelope } from '@velaros-ai/kernel/contracts/protocol'
 
 import {
   assertExternalModCommandPermissions,

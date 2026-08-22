@@ -20,7 +20,6 @@ import type {
   DesktopAgentModPackSummary,
   DesktopAgentModRuntime,
 } from './AgentModRuntime'
-import { DesktopAgentModPackProvidesId } from './AgentModRuntime'
 import { type ModShellAssetReader, resolveModShellContributionAssets } from './ModShellAssets'
 import { parseModShellContributions } from './ModShellContributions'
 import { parseModUiSettings } from './ModUiSettings'
@@ -57,8 +56,6 @@ interface DesktopModPackView {
   enabled: boolean
   provides: readonly string[]
   specifier: string
-  /** 该 pack 是否属 Agent 轴（provides 含 `velaros.agent`）。 */
-  agentAxis: boolean
   /** 领域 Loader 判定的信任级；未激活为空串（T3 原生档的放行判据）。 */
   trust: string
   status: DesktopModStatus
@@ -137,9 +134,8 @@ function toBundledView(summary: DesktopAgentModPackSummary): DesktopModPackView 
     publisher: summary.publisher,
     version: summary.version,
     enabled: true,
-    provides: [DesktopAgentModPackProvidesId],
+    provides: [],
     specifier: summary.origin,
-    agentAxis: true,
     trust: summary.trust,
     status: summary.status === 'rejected' ? 'rejected' : summary.status,
     activeAxes: summary.activeAxes,
@@ -163,7 +159,6 @@ async function toPackView(
   modDiagnostics: readonly string[],
   grantedPermissions: readonly string[]
 ): Promise<DesktopModPackView> {
-  const agentAxis = pack.provides.includes(DesktopAgentModPackProvidesId)
   const base = {
     id: pack.id,
     kind: pack.kind,
@@ -176,7 +171,6 @@ async function toPackView(
     enabled: pack.enabled,
     provides: pack.provides,
     specifier: pack.specifier,
-    agentAxis,
     trust: summary?.trust ?? '',
     grantedPermissions,
   }
@@ -339,9 +333,8 @@ class DesktopModService {
       publisher: '',
       version: '',
       enabled: false,
-      provides: [DesktopAgentModPackProvidesId],
+      provides: [],
       specifier: '',
-      agentAxis: true,
       trust: 'marketplace-signed',
       status: 'rejected' as const,
       activeAxes: [],
@@ -500,7 +493,8 @@ class DesktopModService {
   }
 
   /** 启动后的一次性装载：本地 pack 清单 → Agent 领域 Loader。 */
-  public async assembleAgentAxis(): Promise<DesktopAgentModOverview> {
+  /** Host 启动时唯一的 Mod 装载入口；内部再按 section 路由给各领域 owner。 */
+  public async assemble(): Promise<DesktopAgentModOverview> {
     const { packs, error } = await this.listPacks()
     if (error !== null) return this.agentModRuntime.assembleDegraded(error)
     return this.agentModRuntime.assemble({ packs })

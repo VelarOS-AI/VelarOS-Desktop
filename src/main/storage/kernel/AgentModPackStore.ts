@@ -7,13 +7,12 @@ import type {
   AgentModPackReader,
 } from '@velaros-ai/agent'
 import { BuiltinAgentModId } from '@velaros-ai/agent'
-import {
-  AgentModPackProvidesId,
-  parseVelarosModEnvelope,
-  VelarosModManifestFileName,
-} from '@velaros-ai/agent/protocol'
 import { isArray, isPlainObject, isString, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
+import {
+  parseVelarosModEnvelope,
+  VelarosModManifestFileName,
+} from '@velaros-ai/kernel/contracts/protocol'
 
 import type { ExternalModCommandPermissionPort } from '../../kernel/ExternalModCommandRuntime'
 import {
@@ -127,6 +126,8 @@ interface DesktopAgentModPackRecord extends AgentModPackDescriptorLike {
    */
   readonly optional: boolean
   readonly provides: readonly string[]
+  /** 领域路由只看 section 是否存在，不再借用 capability id 充当标记。 */
+  readonly hasAgentSection: boolean
   /** pack 目录绝对路径（Loader 据此读 manifest）。 */
   readonly specifier: string
   /**
@@ -179,6 +180,8 @@ interface DesktopAgentModPackManifest {
   description?: string
   publisher?: string
   trust?: string
+  provides: readonly string[]
+  hasAgentSection: boolean
   ui?: unknown
 }
 
@@ -197,6 +200,8 @@ export interface DesktopBundledAgentModDefinition {
   readonly bindings: AgentModBindings
   /** 与外部包 `module.permissions` 同一语义；缺省为空。 */
   readonly permissions?: readonly string[]
+  /** 真实 Kernel capability ids；Agent 贡献不属于 capability，缺省为空。 */
+  readonly provides?: readonly string[]
   /**
    * 产品壳自己解析的 `ui` 节（设置分组 / dock / 侧栏…）。
    *
@@ -237,6 +242,8 @@ function readManifestIdentity(raw: unknown, packDirectory: string): DesktopAgent
       : {}),
     ...(isString(publisher) && publisher.trim().length > 0 ? { publisher: publisher.trim() } : {}),
     ...(isString(trust) ? { trust } : {}),
+    provides: module.provides.map((token) => token.id),
+    hasAgentSection: agentSection !== undefined,
     // `ui` 是信封的兄弟节，不在 module 节内——从 raw 顶层取，原样透传。
     ui,
   }
@@ -270,7 +277,7 @@ function createDesktopAgentModPackReader(
             id: bundled.id,
             version: bundled.manifest.version,
             apiVersion: 1,
-            provides: [bundled.id, AgentModPackProvidesId],
+            provides: bundled.provides ?? [],
             requires: [],
             optionalRequires: [],
             permissions: bundled.permissions ?? [],
@@ -378,7 +385,8 @@ class DesktopAgentModPackStore {
         defaultEnabled: pack.defaultEnabled,
         optional: this.optionalBundledModIds.has(pack.id),
         enabled: pack.defaultEnabled ? !disabled.has(pack.id) : enabled.has(pack.id),
-        provides: [AgentModPackProvidesId],
+        provides: pack.provides ?? [],
+        hasAgentSection: true,
         specifier: pack.specifier,
         trust: 'bundled-official',
         ui: pack.ui ?? null,
@@ -532,7 +540,8 @@ class DesktopAgentModPackStore {
       // 非随包件的可见性由 kind 决定，可选位对它们没有意义（恒可见、恒可卸）。
       optional: false,
       enabled: !disabled.has(identity.id),
-      provides: [AgentModPackProvidesId],
+      provides: identity.provides,
+      hasAgentSection: identity.hasAgentSection,
       specifier: packDirectory,
       trust,
       ui: identity.ui,
@@ -591,7 +600,8 @@ class DesktopAgentModPackStore {
       defaultEnabled: true,
       optional: false,
       enabled: !disabled.has(id),
-      provides: [AgentModPackProvidesId],
+      provides: identity.provides,
+      hasAgentSection: identity.hasAgentSection,
       specifier: targetDir,
       trust,
       ...(installed[id].previousVersion ? { previousVersion: installed[id].previousVersion } : {}),
@@ -717,7 +727,8 @@ class DesktopAgentModPackStore {
         defaultEnabled: true,
         optional: false,
         enabled: !disabled.has(identity.id),
-        provides: [AgentModPackProvidesId],
+        provides: identity.provides,
+        hasAgentSection: identity.hasAgentSection,
         specifier: packDirectory,
         trust: this.stampRecordTrust(identity, packDirectory, signatureVerified),
         ...(previousVersion ? { previousVersion } : {}),

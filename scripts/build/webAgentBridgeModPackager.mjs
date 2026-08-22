@@ -94,7 +94,7 @@ export class WebAgentBridgeModPackager {
             id: this.mod.id,
             version: this.mod.version,
             apiVersion: 1,
-            provides: [this.mod.id, 'velaros.agent'],
+            provides: [this.mod.id],
             requires: [],
             optionalRequires: [],
             permissions: [],

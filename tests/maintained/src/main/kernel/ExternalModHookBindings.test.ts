@@ -36,7 +36,7 @@ function createEnvelope(options: {
       id: 'test.external-hooks',
       version: '1.0.0',
       apiVersion: 1,
-      provides: ['velaros.agent'],
+      provides: [],
       requires: [],
       optionalRequires: [],
       permissions: options.permissions ?? ['agent:hooks', 'process:exec', 'process:exec:unsafe'],

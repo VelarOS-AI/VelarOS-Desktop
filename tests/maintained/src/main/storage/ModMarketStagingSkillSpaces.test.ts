@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 
-import { VelarosModManifestFileName } from '@velaros-ai/agent/protocol'
+import { VelarosModManifestFileName } from '@velaros-ai/kernel/contracts/protocol'
 
 import { stageModMarketPack } from '../../../../../src/main/storage/kernel/ModMarketStaging'
 

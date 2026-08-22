@@ -47,7 +47,7 @@ function createEnvelope(
       id: 'test.external-tools',
       version: '1.0.0',
       apiVersion: 1,
-      provides: ['velaros.agent'],
+      provides: [],
       requires: [],
       optionalRequires: [],
       permissions: options.modulePermissions ?? [
@@ -143,7 +143,7 @@ describe('external Mod Tool bindings', () => {
         id: 'test.external-tools',
         version: '1.0.0',
         enabled: true,
-        provides: ['velaros.agent'],
+        provides: [],
         specifier: directory,
       },
     })

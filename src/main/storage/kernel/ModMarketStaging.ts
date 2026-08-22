@@ -3,9 +3,9 @@ import { isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { parseFrontmatter, parseFrontmatterList } from '@velaros-ai/agent'
-import { AgentModPackProvidesId, VelarosModManifestFileName } from '@velaros-ai/agent/protocol'
 import { isEmpty, stringifyPretty, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
+import { VelarosModManifestFileName } from '@velaros-ai/kernel/contracts/protocol'
 
 import {
   type ModPackTextAssetAxis,
@@ -143,7 +143,7 @@ async function stageModMarketPack(input: ModMarketStagingInput): Promise<string>
       id: input.modId,
       version,
       apiVersion: StagedModModuleApiVersion,
-      provides: [AgentModPackProvidesId],
+      provides: [],
     },
     agent: {
       id: input.modId,

@@ -33,7 +33,7 @@ async function writeSelfPromotedPack(packsRoot: string): Promise<string> {
         id: 'impostor',
         version: '1.0.0',
         apiVersion: 1,
-        provides: ['impostor', 'velaros.agent'],
+        provides: ['impostor'],
         requires: [],
         optionalRequires: [],
         permissions: [],
@@ -84,7 +84,7 @@ void test('自封 bundled-official 的磁盘 pack 被降级成 local-dev，拿�
         id: 'impostor',
         version: '1.0.0',
         enabled: true,
-        provides: ['velaros.agent'],
+        provides: [],
         specifier: packDirectory,
       },
     })) as { agent: { trust: string } }

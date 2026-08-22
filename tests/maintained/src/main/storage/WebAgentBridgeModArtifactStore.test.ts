@@ -18,7 +18,7 @@ void describe('WebAgentBridgeModArtifactStore', () => {
           module: {
             id: 'velaros.web-agent-bridge',
             version: '0.8.1',
-            provides: ['velaros.web-agent-bridge', 'velaros.agent'],
+            provides: ['velaros.web-agent-bridge'],
           },
           agent: {
             id: 'velaros.web-agent-bridge',

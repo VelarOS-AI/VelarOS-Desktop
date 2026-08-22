@@ -75,18 +75,18 @@ const emptyPermissionGrants = {
 }
 
 function packDescriptor(id, specifier) {
-  return { id, version: '1.0.0', enabled: true, provides: ['velaros.agent'], specifier, kind: 'user' }
+  return { id, version: '1.0.0', enabled: true, provides: [], specifier, kind: 'user' }
 }
 
 // velaros.mod.json 分节信封（Platform P4 73c4247 起 loader 只认信封）：
-// module 节=窄 kernel descriptor（provides 用裸 id 宽容形态），agent 节=九轴 manifest 原样。
+// module 节=窄 kernel descriptor；Agent 路由只看 agent section，不再借 capability id 做标记。
 function envelope(agentManifest) {
   return {
     module: {
       id: agentManifest.id,
       version: agentManifest.version,
       apiVersion: 1,
-      provides: ['velaros.agent'],
+      provides: [],
     },
     agent: agentManifest,
   }
@@ -321,7 +321,7 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
     displayName: `${id} pack`,
     version: '1.0.0',
     enabled,
-    provides: ['velaros.agent'],
+    provides: [],
     specifier,
     // pack store 把 manifest 的 `ui` 节原样搬出来交给壳（自己绝不解析）。
     ui,
@@ -360,7 +360,7 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
   }
   const modService = new DesktopModService(packStore, runtime, emptyPermissionGrants)
 
-  await modService.assembleAgentAxis()
+  await modService.assemble()
   const overview = await modService.getOverview()
   const findPack = (id) => overview.packs.find((pack) => pack.id === id)
 
@@ -584,7 +584,7 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
           displayName: 'probe.skills pack',
           version: '1.0.0',
           enabled: true,
-          provides: ['velaros.agent'],
+          provides: [],
           specifier: SkillsDirectory,
         },
       ],
@@ -850,7 +850,7 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
           displayName: 'probe.subagents pack',
           version: '1.0.0',
           enabled: true,
-          provides: ['velaros.agent'],
+          provides: [],
           specifier: SubAgentsDirectory,
         },
       ],

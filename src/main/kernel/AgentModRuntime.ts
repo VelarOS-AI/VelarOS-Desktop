@@ -85,9 +85,6 @@ const DesktopAgentModUnroutedAxisSet: ReadonlySet<AgentModContributionAxisName> 
   DesktopAgentModUnroutedAxes
 )
 
-/** Agent 轴 pack 的 provides 令牌（与 `AgentCapability` 同值）。 */
-const DesktopAgentModPackProvidesId = 'velaros.agent'
-
 interface DesktopAgentModHostVersions {
   /** 对 `engines.velaros`：Kernel module API 兼容轴。 */
   velarosVersion: string
@@ -347,9 +344,7 @@ class DesktopAgentModRuntime {
   public async assemble(
     input: { packs?: readonly AgentModPackDescriptorLike[] } = {}
   ): Promise<DesktopAgentModOverview> {
-    const packs = (input.packs ?? []).filter((pack) =>
-      pack.provides.includes(DesktopAgentModPackProvidesId)
-    )
+    const packs = input.packs ?? []
     await assembleAgentMods({
       host: this.host,
       loader: this.loader,
@@ -374,7 +369,6 @@ class DesktopAgentModRuntime {
    * 由调用方回落「重启后生效」提示。
    */
   public async activatePack(pack: AgentModPackDescriptorLike): Promise<boolean> {
-    if (!pack.provides.includes(DesktopAgentModPackProvidesId)) return false
     await assembleAgentMods({
       host: this.host,
       loader: this.loader,
@@ -534,7 +528,7 @@ class DesktopAgentModRuntime {
   }
 }
 
-export { DesktopAgentModPackProvidesId, DesktopAgentModRuntime }
+export { DesktopAgentModRuntime }
 export type {
   DesktopAgentModLandingContext,
   DesktopAgentModOverview,

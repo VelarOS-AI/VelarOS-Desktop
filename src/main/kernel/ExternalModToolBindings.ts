@@ -6,10 +6,11 @@ import type {
   ToolCategoryDefinition,
   ToolCategoryId,
 } from '@velaros-ai/agent/protocol'
-import { parseAgentModManifest, parseVelarosModEnvelope } from '@velaros-ai/agent/protocol'
+import { parseAgentModManifest } from '@velaros-ai/agent/protocol'
 import { schemaToInputSchema } from '@velaros-ai/agent/tool-contract'
 import { isEmpty, isPlainObject } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
+import { parseVelarosModEnvelope } from '@velaros-ai/kernel/contracts/protocol'
 import { z } from 'zod'
 
 import {

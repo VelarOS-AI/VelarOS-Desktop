@@ -140,7 +140,7 @@ class MainServices {
     await this.services.kernelRuntime.start()
     // 两级注册机第二级：本地 pack 清单 → Agent 领域 Loader。
     // 清单读不动或零 pack 时只装随包内置轴 mod，装配链照常起，绝不 brick 启动。
-    await this.assembleAgentMods()
+    await this.assembleMods()
     // 必须在创建主窗口前完成钥匙串授权；用户拒绝时立即退出，下次启动重新申请。
     await this.services.cloudAccountService.ensureSecureStorageAccess()
     // Hook localhost 入口常驻以返回清晰登录提示；调度和操作能力仍只在认证后恢复。
@@ -160,10 +160,10 @@ class MainServices {
   }
 
   /** 装载 Agent 领域 mod；任何失败都降级为「只装内置轴」，不阻断启动。 */
-  private async assembleAgentMods(): Promise<void> {
+  private async assembleMods(): Promise<void> {
     try {
-      const overview = await this.services.modService.assembleAgentAxis()
-      this.log.info('Agent mods assembled', {
+      const overview = await this.services.modService.assemble()
+      this.log.info('Mods assembled', {
         generation: overview.generation,
         activated: overview.mods.filter((mod) => mod.status !== 'rejected').length,
         rejected: overview.mods.filter((mod) => mod.status === 'rejected').length,

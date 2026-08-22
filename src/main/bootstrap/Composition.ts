@@ -241,7 +241,7 @@ class MainComposition {
     //
     // Loader 构造在执行 runtime **之前**：拦截 seam 派发器必须先就位才能注入
     // ContextBuilder / ExecutionService；真正的 pack 装载（IO）留到 MainServices.warmup
-    // 调 `modService.assembleAgentAxis()` 触发（pack 清单 owner 是本地 pack store）。
+    // 调 `modService.assemble()` 触发唯一 Mod 入口（pack 清单 owner 是本地 pack store）。
     //
     // Ring 0 权限 broker 在这里注入（裁决 9 的另一半）。缺省的 `DenyAllKernelPermissionBroker`
     // 对**任何**声明了权限位的能力操作恒 deny，而产品里此前不存在把它变成 granted 的任何路径

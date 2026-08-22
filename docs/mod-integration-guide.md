@@ -4,14 +4,16 @@
 >
 > 当前事实版本：VelarOS Desktop `0.1.25`，Platform generation `0.6`。本文是 Desktop
 > 宿主兼容说明；通用 manifest、Loader 与 `.velarmod` 格式的公开契约仍由
-> `../VelarOS-Platform/docs/mod-dev/` 和 `@velaros-ai/agent` 的版本化 schema 拥有。
+> `../VelarOS-Platform/docs/mod-dev/`、`@velaros-ai/kernel/contracts/protocol` 的统一信封
+> schema 与 `@velaros-ai/agent` 的领域 schema 拥有。
 > 代码与本文冲突时，以代码和机械检查为准，并在同一改动中修正文档。
 
 ## 先看结论
 
-Desktop 当前有两条 Mod 接入车道，不能混用：
+Desktop 对开发者只有一个 Mod 入口：一份 `velaros.mod.json`，经同一个安装、信任、启停与
+生命周期门进入宿主。下面两档只是**入口内部按信任级选择的载荷执行方式**，不是两套注册协议：
 
-| 车道                 | 适合谁                                   | 代码在哪里运行                                                                          | 当前能力上限                                                                                         |
+| 载荷档               | 适合谁                                   | 代码在哪里运行                                                                          | 当前能力上限                                                                                         |
 | -------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | **官方编译期 Mod**   | Desktop 自带能力、可信实验、产品级工作台 | 随 Desktop 编译，可进入 main 与 renderer                                                | 工具、Skill、页面、设置、IPC、服务、生命周期、Kernel module、能力、工作区和产品壳注册点              |
 | **外部 `.velarmod`** | 独立项目、用户拖拽导入、市场包           | 数据贡献直接读取；Hook/Tool command 在受控子进程；T2 在 iframe；签名 T3 才能进 renderer | 提示词、Skill、子 Agent、Hook、Tool、空间配方、设置、页面、Dock/操作按钮、右侧面板、工具卡和有限槽位 |
@@ -59,6 +61,10 @@ my-mod.velarmod
 
 官方 Mod 使用相同的 manifest/bindings 语义，但由 Desktop 构建图静态导入，不从用户压缩包动态加载
 main/renderer 代码。**同一模型不等于同一信任级，也不等于第三方自动拥有官方代码接口。**
+
+领域路由只看 section：有 `agent` 就交给 Agent owner，有 `ui` 就交给 Desktop Shell，有可执行
+module 才交给 Kernel module host。`module.provides` 只列真实 callable capability，不再承担
+“这是 Agent Mod”的标记职责。
 
 ## 2. 当前接口总表
 
@@ -534,11 +540,11 @@ bun run test
     "id": "acme.writing",
     "version": "1.0.0",
     "apiVersion": 1,
-    "provides": [{ "id": "velaros.agent", "version": "1.0.0" }],
+    "provides": [],
     "requires": [],
     "optionalRequires": [],
     "permissions": [],
-    "isolation": "worker"
+    "isolation": "in-process"
   },
   "agent": {
     "id": "acme.writing",
@@ -721,7 +727,8 @@ managed 安装按 `<modId>/<version>/` 版本化寻址，保留一档 previous v
 
 | 事实                     | 当前 owner                                                                                                      |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| Platform manifest/Loader | `../VelarOS-Platform/packages/agent/src/protocol/mods.ts`、`src/mods/**`                                        |
+| Platform 单一信封        | `../VelarOS-Platform/packages/kernel/src/contracts/protocol/mod-manifest.ts`                                   |
+| Agent 领域 Loader        | `../VelarOS-Platform/packages/agent/src/protocol/mods.ts`、`src/mods/**`                                       |
 | 官方 Mod 源码边界        | `src/mods/README.md`、`src/mods/<id>/**`                                                                        |
 | bundled/release 目录     | `src/mods/catalog.ts`、`resources/mods/release-mods.json`                                                       |
 | main 注册接口            | `src/mods/mainRegistry.ts`、`src/mods/mainCatalog.ts`                                                           |
