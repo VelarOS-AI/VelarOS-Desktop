@@ -1,0 +1,1 @@
+export { ImageGenerationModMainContribution } from './contribution'

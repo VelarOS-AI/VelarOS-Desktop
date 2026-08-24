@@ -7,8 +7,8 @@
 //  ① 注册表收集：builtin 与 mod 分区经**同一个** defineSettingsContribution 出口；
 //     领域分组 + 稳定排序（order → id）；id 重复 / 未知领域 / 非豁免领域零分区一律拒绝；
 //  ② builtin 注册 ↔ 渲染清单等价：真实 builtin 注册文件覆盖了全部非豁免领域；
-//     「插件」保持独立顶层 tab 并注册资源插件市场，「扩展」保留其它扩展分区；
-//     只有 SettingsTabRouteRedirects 中的旧 tab（CLI/技能/Agents/Mods）不得再有 builtin 注册；
+//     「插件」保持独立顶层 tab；CLI 只由 CLI Connectors Mod 贡献并跟随激活态；
+//     只有 SettingsTabRouteRedirects 中的旧 tab（技能/Agents/Mods）不得再有 builtin 注册；
 //  ③ mod 声明物化：激活态才出分区、来源标注跟随、停用即消失（装了才出现）；
 //  ④ 分片存储：patchModSettings 只碰一个 mod 的命名空间，别的 mod 与孤儿键原样保留；
 //  ⑤ 宽容解析：形态宽容（坏形状降级不拒载）× 语义零宽容（缺 key / 未知 type 丢弃 + 可读诊断）；
@@ -22,12 +22,16 @@ import { fileURLToPath } from 'node:url'
 
 import { MemoryStoreAuthorityConfigMigration } from '../../src/main/config/migrations/ConfigMigration002MemoryStoreAuthority.ts'
 import { RemoteHostOwnershipConfigMigration } from '../../src/main/config/migrations/ConfigMigration004RemoteHostOwnership.ts'
-import { runConfigMigrations, LatestConfigSchemaVersion } from '../../src/main/config/migrations/index.ts'
+import {
+  runConfigMigrations,
+  LatestConfigSchemaVersion,
+} from '../../src/main/config/migrations/index.ts'
 import { ConfigService } from '../../src/main/config/Service.ts'
 import { DefaultSystemConfig } from '../../src/shared/constants/config.ts'
 import { parseModUiSettings } from '../../src/main/kernel/ModUiSettings.ts'
 import {
   collectModSettingsGroupBindings,
+  filterActiveModSettingsContributions,
   hasModSettingsGroups,
   resolveModSettingValue,
 } from '../../src/renderer/src/components/settings/registry/modSettingsModel.ts'
@@ -116,17 +120,11 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
   })
 
   step('① id 重复 → 拒绝（后者胜会让界面取决于注册顺序，不可复现）', () => {
-    assert.throws(
-      () => buildFull([contribution('builtin.system', 'system')]),
-      /设置分区 id 重复/
-    )
+    assert.throws(() => buildFull([contribution('builtin.system', 'system')]), /设置分区 id 重复/)
   })
 
   step('① 未知领域 → 拒绝（不静默丢弃）', () => {
-    assert.throws(
-      () => buildFull([contribution('mod.acme.x', 'no-such-domain')]),
-      /未知领域/
-    )
+    assert.throws(() => buildFull([contribution('mod.acme.x', 'no-such-domain')]), /未知领域/)
   })
 
   step('① 非豁免领域零分区 → 拒绝（空白 tab 是装配漏接，不是合法状态）', () => {
@@ -141,17 +139,16 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
     )
   })
 
-  step('① 已重定向的领域零分区合法', () => {
+  step('① 已重定向与条件领域零分区合法', () => {
     const index = buildFull()
     assert.ok(SettingsDomainsAllowedEmpty.length > 0, '豁免集合不该是空的')
     for (const domain of SettingsDomainsAllowedEmpty) {
       assert.equal(index.has(domain), false, `豁免领域「${domain}」不该被占位`)
     }
-    assert.deepEqual(ConditionalSettingsDomains, [])
-    // 扩展区不再豁免：它恒有真实分区，空白即漏接。
-    assert.ok(!SettingsDomainsAllowedEmpty.includes('extensions'))
+    assert.deepEqual(ConditionalSettingsDomains, ['connectors', 'extensions'])
+    assert.ok(SettingsDomainsAllowedEmpty.includes('connectors'))
+    assert.ok(SettingsDomainsAllowedEmpty.includes('extensions'))
   })
-
 }
 
 // ─── ②：builtin 注册 ↔ 渲染清单等价 ───────────────────────────────────────────
@@ -191,8 +188,14 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
   step('② 穷举 map 已物理删除（绞杀者验收：不留双脑，注释里的历史说明不算）', () => {
     // 只认**声明**，不认提及——文件头注释写清「这里曾经住着什么」是必要的团队知识。
     const declarationPattern = /(?:const|let|var|function)\s+SettingsTabRenderers\b/u
-    assert.ok(!declarationPattern.test(tabsSource), 'settingsPageTabs 不该再声明 SettingsTabRenderers')
-    assert.ok(!declarationPattern.test(builtinSource), 'builtin 注册文件不该声明 SettingsTabRenderers')
+    assert.ok(
+      !declarationPattern.test(tabsSource),
+      'settingsPageTabs 不该再声明 SettingsTabRenderers'
+    )
+    assert.ok(
+      !declarationPattern.test(builtinSource),
+      'builtin 注册文件不该声明 SettingsTabRenderers'
+    )
     assert.ok(
       !/satisfies\s+Record<\s*SettingsTab\s*,/u.test(tabsSource),
       '不该再有 Record<SettingsTab, Renderer> 穷举约束（它锁死一 tab 一渲染器）'
@@ -211,15 +214,20 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
     }
   })
 
-  step('② 插件独立 tab 与扩展分区同时存在，重定向 tab 不再有 builtin 注册', () => {
+  step('② 插件与 CLI 独立成页，通用扩展允许按需出现，重定向 tab 不再注册', () => {
     assert.ok(declaredDomains.includes('plugins'), '「插件」顶层 tab 必须有 builtin 市场分区')
     assert.ok(
       !RedirectedSettingsDomains.includes('plugins'),
       '「插件」不得重定向到「扩展」，否则设置里会消失独立入口'
     )
+    assert.ok(declaredDomains.includes('connectors'), 'CLI Connectors Mod 必须贡献「CLI」领域')
     assert.ok(
-      declaredDomains.includes('extensions'),
-      '「扩展」页必须有 builtin 功能分区，否则会渲染空白 tab'
+      !RedirectedSettingsDomains.includes('connectors'),
+      'CLI 已恢复独立页签，不得再重定向到通用「扩展」'
+    )
+    assert.ok(
+      !declaredDomains.includes('extensions'),
+      '通用「扩展」只按激活 Mod 的设置声明出现，不得保留 CLI 空壳分区'
     )
     for (const domain of RedirectedSettingsDomains) {
       assert.ok(
@@ -283,15 +291,36 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
 
   step('③ 只有 active / partial 的 mod 物化出设置分区（装了才出现）', () => {
     const bindings = collectModSettingsGroupBindings(overview)
-    assert.deepEqual(
-      bindings.map((binding) => binding.modId).sort(),
-      ['acme.notes', 'acme.partial']
-    )
+    assert.deepEqual(bindings.map((binding) => binding.modId).sort(), [
+      'acme.notes',
+      'acme.partial',
+    ])
   })
 
   step('③ 停用态即便带着声明也不物化（两侧同判，任一侧回归都挡得住）', () => {
     const bindings = collectModSettingsGroupBindings(overview)
     assert.ok(!bindings.some((binding) => binding.modId === 'acme.leak'))
+  })
+
+  step('③ 编译期 Mod 设置贡献同样按激活报告裁剪，快照未知时 fail closed', () => {
+    const builtin = contribution('builtin.preferences', 'preferences')
+    const active = contribution('mod.acme.notes.official', 'connectors', {
+      source: { modId: 'acme.notes', modName: 'Acme Notes' },
+    })
+    const inactive = contribution('mod.acme.off.official', 'connectors', {
+      source: { modId: 'acme.off', modName: 'Acme Off' },
+    })
+
+    assert.deepEqual(
+      filterActiveModSettingsContributions([builtin, active, inactive], overview).map(
+        (entry) => entry.id
+      ),
+      ['builtin.preferences', 'mod.acme.notes.official']
+    )
+    assert.deepEqual(
+      filterActiveModSettingsContributions([builtin, active], null).map((entry) => entry.id),
+      ['builtin.preferences']
+    )
   })
 
   step('③ 来源标注跟随 displayName（缺省回落 id）', () => {
@@ -474,7 +503,11 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
     const empty = parseModUiSettings({
       settings: {
         groups: [
-          { id: 'g1', title: 'G1', fields: [{ type: 'select', key: 's', label: 'S', options: [] }] },
+          {
+            id: 'g1',
+            title: 'G1',
+            fields: [{ type: 'select', key: 's', label: 'S', options: [] }],
+          },
         ],
       },
     })

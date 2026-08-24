@@ -144,6 +144,8 @@ import type {
   CloudAccountSignInRequest,
   CloudAccountSnapshot,
   CloudFeedbackSubmission,
+  CloudManagedModelConfig,
+  CloudManagedModelTier,
   CloudWebsitePageTarget,
   DesktopBrowserPageLaunchRequest,
   DesktopBrowserPageNavigationRequest,
@@ -258,6 +260,11 @@ import type {
   ExternalAgentBridgeSessionRequest,
   ExternalAgentBridgeStatus,
 } from './externalAgentContracts'
+import type {
+  MediaGenerationCredentialStatus,
+  MediaGenerationCredentialStatusRequest,
+  MediaGenerationSetApiKeyRequest,
+} from './mediaGenerationContracts'
 import type {
   DesktopProjectCheckpointCaptureRequest,
   DesktopProjectCheckpointCaptureResult,
@@ -418,6 +425,10 @@ export type IpcRequestContracts = {
   [IpcChannel.Account_GetPublicModelCostCatalog]: IpcRequestContract<
     void,
     Result<ModelPricingCatalog>
+  >
+  [IpcChannel.Account_UpdateManagedModelTier]: IpcRequestContract<
+    CloudManagedModelTier,
+    Result<CloudManagedModelConfig>
   >
   [IpcChannel.Account_SubmitFeedback]: IpcRequestContract<
     CloudFeedbackSubmission,
@@ -617,6 +628,14 @@ export type IpcRequestContracts = {
     Result<WebSearchCredentialStatus>
   >
   [IpcChannel.WebSearch_SetApiKey]: IpcRequestContract<WebSearchSetApiKeyRequest, Result<void>>
+  [IpcChannel.MediaGeneration_GetCredentialStatus]: IpcRequestContract<
+    MediaGenerationCredentialStatusRequest,
+    Result<MediaGenerationCredentialStatus>
+  >
+  [IpcChannel.MediaGeneration_SetApiKey]: IpcRequestContract<
+    MediaGenerationSetApiKeyRequest,
+    Result<void>
+  >
   [IpcChannel.Skill_List]: IpcRequestContract<
     LooseOptional<SkillListRequest>,
     Result<DesktopSkillSummary[]>

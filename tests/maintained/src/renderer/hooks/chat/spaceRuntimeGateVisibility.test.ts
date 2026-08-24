@@ -11,6 +11,7 @@ import { describe, test } from 'node:test'
 
 import { BrowserModId } from '@velaros-ai/browser/core/contracts'
 
+import { AgentEnginesModId } from '@mods/agent-engines/identity'
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
   listEnterableSpaces,
@@ -29,8 +30,10 @@ function createProbes(
   open: { browser?: boolean; engines?: boolean } = {}
 ): SpaceRuntimeGateProbes {
   return {
-    isAgentModActive: (modId) => modId === BrowserModId && open.browser !== false,
-    isAdvancedRuntimeFlagEnabled: (flag) => flag === 'agentEnginesEnabled' && !!open.engines,
+    isAgentModActive: (modId) =>
+      (modId === BrowserModId && open.browser !== false) ||
+      (modId === AgentEnginesModId && !!open.engines),
+    isAdvancedRuntimeFlagEnabled: () => false,
   }
 }
 
@@ -86,12 +89,12 @@ void describe('space runtime gate — product entries', () => {
     ])
   })
 
-  void test('closed gates carry the declared settings path, or none when the page is unreachable', () => {
+  void test('the engine gate points to its user-visible Mod instead of the retired runtime toggle', () => {
     const probes = createProbes()
-    // 引擎门的界面轴有值：补救文案直接引用它，不在界面侧另编一句路径。
+    // 引擎门的界面轴有值：补救文案直接引用 Mods 页，不再指向已删除的系统设置开关。
     assert.equal(
       resolveClosedSpaceRuntimeGate(WorkspaceSpaceKind.Engine, probes)?.settingsPath,
-      'Settings → System → Advanced runtime'
+      'Mods → 开发引擎'
     )
     assert.equal(
       resolveClosedSpaceRuntimeGate(WorkspaceSpaceKind.Engine, createProbes({ engines: true })),
@@ -116,7 +119,7 @@ void describe('space runtime gate — existing data stays visible', () => {
       ['engine-member']
     )
     assert.equal(groups[0].members[0]?.runtimeGate?.space, WorkspaceSpaceKind.Engine)
-    assert.equal(groups[0].members[0]?.runtimeGate?.reasonCode, 'runtime-flag-disabled')
+    assert.equal(groups[0].members[0]?.runtimeGate?.reasonCode, 'mod-disabled')
   })
 
   void test('drops the member disabled state once the gate opens, without touching the rows', () => {

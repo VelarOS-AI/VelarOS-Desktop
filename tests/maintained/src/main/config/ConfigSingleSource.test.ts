@@ -45,10 +45,20 @@ void describe('辅助任务 enabled 轴：思考翻译开关迁移', () => {
     assert.equal(normalized.system.auxiliaryModels.thinkingTranslation.enabled, false)
   })
 
-  void test('两处都缺席时落出厂值（关闭）', () => {
+  void test('两处都缺席时，可切换辅助功能均落出厂值（关闭）', () => {
     const normalized = normalize({})
 
     assert.equal(normalized.system.auxiliaryModels.thinkingTranslation.enabled, false)
+    assert.equal(normalized.system.auxiliaryModels.chatSuggestions.enabled, false)
+  })
+
+  void test('下一步建议已显式开启时保留用户选择', () => {
+    const normalized = normalize({
+      system: {
+        auxiliaryModels: { chatSuggestions: { model: '', enabled: true } },
+      },
+    })
+
     assert.equal(normalized.system.auxiliaryModels.chatSuggestions.enabled, true)
   })
 

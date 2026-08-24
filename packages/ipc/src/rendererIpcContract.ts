@@ -149,6 +149,8 @@ import type {
   CloudAccountSignInRequest,
   CloudAccountSnapshot,
   CloudFeedbackSubmission,
+  CloudManagedModelConfig,
+  CloudManagedModelTier,
   CloudWebsitePageTarget,
   DesktopBrowserConfig,
   DesktopBrowserPageLaunchRequest,
@@ -250,6 +252,11 @@ import type {
   ExternalAgentBridgeStatus,
 } from './externalAgentContracts'
 import type {
+  MediaGenerationCredentialStatus,
+  MediaGenerationCredentialStatusRequest,
+  MediaGenerationSetApiKeyRequest,
+} from './mediaGenerationContracts'
+import type {
   DesktopProjectCheckpointCaptureRequest,
   DesktopProjectCheckpointCaptureResult,
   DesktopProjectCheckpointDeleteRequest,
@@ -319,6 +326,9 @@ export interface RendererIpcMethodTable {
   signOutCloudAccount: () => Promise<Result<void>>
   getCloudAccountSnapshot: () => Promise<Result<CloudAccountSnapshot>>
   getPublicModelCostCatalog: () => Promise<Result<ModelPricingCatalog>>
+  updateCloudManagedModelTier: (
+    tier: CloudManagedModelTier
+  ) => Promise<Result<CloudManagedModelConfig>>
   submitCloudAccountFeedback: (input: CloudFeedbackSubmission) => Promise<Result<{ id: string }>>
   openCloudWebsitePage: (target: CloudWebsitePageTarget) => Promise<Result<void>>
   openCloudAccountPage: (target: CloudAccountPageTarget) => Promise<Result<void>>
@@ -483,6 +493,10 @@ export interface RendererIpcMethodTable {
   patchModSettings: (request: ModSettingsPatchRequest) => Promise<Result<ModSettingsValuesByMod>>
   getWebSearchCredentialStatus: () => Promise<Result<WebSearchCredentialStatus>>
   setWebSearchApiKey: (request: WebSearchSetApiKeyRequest) => Promise<Result<void>>
+  getMediaGenerationCredentialStatus: (
+    request: MediaGenerationCredentialStatusRequest
+  ) => Promise<Result<MediaGenerationCredentialStatus>>
+  setMediaGenerationApiKey: (request: MediaGenerationSetApiKeyRequest) => Promise<Result<void>>
 
   // Scheduler（定时任务）
   listScheduledTasks: () => Promise<Result<ScheduledTask[]>>
@@ -846,6 +860,7 @@ export interface RendererIpcApi {
       | 'signOutCloudAccount'
       | 'getCloudAccountSnapshot'
       | 'getPublicModelCostCatalog'
+      | 'updateCloudManagedModelTier'
       | 'submitCloudAccountFeedback'
       | 'openCloudWebsitePage'
       | 'openCloudAccountPage'
@@ -1022,6 +1037,8 @@ export interface RendererIpcApi {
     | 'patchModSettings'
     | 'getWebSearchCredentialStatus'
     | 'setWebSearchApiKey'
+    | 'getMediaGenerationCredentialStatus'
+    | 'setMediaGenerationApiKey'
     | 'getToolOverview'
     | 'listAppResourcePlugins'
     | 'listMods'

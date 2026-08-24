@@ -25,7 +25,6 @@ import type {
 import { ModSettingsGroupSection } from '@components/settings/registry/ModSettingsGroupSection'
 import { useModSettings } from '@hooks/settings/useModSettings'
 import { useModSettingValues } from '@hooks/settings/useModSettingValues'
-import { ModStatusLabelKey, ModStatusTone } from '@utils/settings/modPackPresentation'
 import type { MessageKey, TranslateParams } from '@/i18n'
 import { useI18n } from '@/i18n'
 import { resolveDroppedFilePath } from '@/ipc'
@@ -219,7 +218,7 @@ function ModImportDialog({
  *
  * 设置页回答「这个功能怎么调」，本页回答「我装了什么、开着没」。
  *
- * 页面刻意只有一层：**一个 mod 一张卡**，卡上只有身份、状态、开关、它自己的设置，
+ * 页面刻意只有一层：**一个 mod 一张卡**，卡上只有身份、版本、来源、开关、它自己的设置，
  * 以及已授权的 Ring 0 权限。逐轴贡献计数与装载诊断都已删除——那是给 mod 作者和排障用的
  * 内部账目，不是用户要在这一页读的东西（要看走 headless 与调试面板）。
  *
@@ -274,9 +273,6 @@ function ModCard({
           action={
             <span className={styles.pills}>
               <SettingsStatus>{`v${pack.version || '—'}`}</SettingsStatus>
-              <SettingsStatus tone={ModStatusTone[pack.status]}>
-                {t(ModStatusLabelKey[pack.status])}
-              </SettingsStatus>
               {!!unsigned && (
                 <SettingsStatus tone="warning">{t('modsPage.unsignedSource')}</SettingsStatus>
               )}
@@ -385,10 +381,6 @@ export default function ModsPage(): ReactElement {
     return all.filter((pack) => pack.visibility !== 'internal')
   }, [overview])
 
-  const issueCount = userPacks.filter(
-    (pack) => pack.status === 'rejected' || pack.status === 'partial'
-  ).length
-
   return (
     <div className={styles.root}>
       <div className={styles.content}>
@@ -406,15 +398,6 @@ export default function ModsPage(): ReactElement {
               onClick={refresh}
             >
               <ArrowClockwiseIcon size={17} />
-            </IconButton>
-            <IconButton
-              label={t('modsPage.install')}
-              variant="ghost"
-              size="icon-sm"
-              disabled={busy}
-              onClick={() => scanArchive()}
-            >
-              <DownloadSimpleIcon size={17} />
             </IconButton>
           </div>
         </header>
@@ -440,22 +423,6 @@ export default function ModsPage(): ReactElement {
           <DownloadSimpleIcon size={20} />
           <span>{t('modsPage.dropArchive')}</span>
           <small>{t('modsPage.archiveFormatHint')}</small>
-        </div>
-
-        <div className={styles.summaryCounts}>
-          <SettingsStatus>
-            {t('modsPage.summaryInstalled', { count: String(userPacks.length) })}
-          </SettingsStatus>
-          <SettingsStatus tone="success">
-            {t('modsPage.summaryEnabled', {
-              count: String(userPacks.filter((pack) => pack.enabled).length),
-            })}
-          </SettingsStatus>
-          {issueCount > 0 && (
-            <SettingsStatus tone="warning">
-              {t('modsPage.summaryIssues', { count: String(issueCount) })}
-            </SettingsStatus>
-          )}
         </div>
 
         {overview === null && <p className={styles.stateText}>{t('modsPage.loading')}</p>}

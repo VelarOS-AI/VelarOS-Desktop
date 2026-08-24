@@ -95,7 +95,15 @@ function identity(executorId: DesktopExecutorId, trial: TrialSpec): ExecutorIden
 
 function hookParameters(leg: LegSpec): JsonObject {
   const config = leg.driverParameters.config
-  return isRecord(config) ? { config } : {}
+  const baseConfig = isRecord(config) ? config : {}
+  const provider = typeof baseConfig.provider === 'string' ? baseConfig.provider.trim() : ''
+  const model = typeof baseConfig.model === 'string' ? baseConfig.model.trim() : ''
+  if (!provider || !model) {
+    throw new Error(
+      'Desktop Agent Lab model selection is required; specify both --provider and --model'
+    )
+  }
+  return { config: { ...baseConfig, provider, model, requireExactModel: true } }
 }
 
 function externalExecutorUnavailable(transcript: readonly TranscriptBlock[]): string | null {
@@ -491,7 +499,7 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
           ...projected,
           id: `${leg.id}-shadow`,
           prompt,
-          driverParameters: {},
+          driverParameters: { config: projected.driverParameters.config },
         })
       }
       await base.send(session, projected)
@@ -512,7 +520,7 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
           ...projected,
           id: `${leg.id}-followup`,
           prompt: followup,
-          driverParameters: {},
+          driverParameters: { config: projected.driverParameters.config },
         })
       }
       if (action === 'abort-after-send') {

@@ -25,6 +25,7 @@ export enum IpcChannel {
   Account_SignOut = 'account:sign-out',
   Account_GetSnapshot = 'account:get-snapshot',
   Account_GetPublicModelCostCatalog = 'account:get-public-model-cost-catalog',
+  Account_UpdateManagedModelTier = 'account:update-managed-model-tier',
   Account_SubmitFeedback = 'account:submit-feedback',
   Account_OpenWebsitePage = 'account:open-website-page',
   Account_OpenAccountPage = 'account:open-account-page',
@@ -170,6 +171,9 @@ export enum IpcChannel {
   // 联网搜索 Mod 的安全凭据面；普通参数仍走 config:*-mod-settings 单源。
   WebSearch_GetCredentialStatus = 'web-search:get-credential-status',
   WebSearch_SetApiKey = 'web-search:set-api-key',
+  // 图片/视频生成 Mod 共用一条窄凭据面；kind + 固定 provider 闭集由主进程交叉校验。
+  MediaGeneration_GetCredentialStatus = 'media-generation:get-credential-status',
+  MediaGeneration_SetApiKey = 'media-generation:set-api-key',
   /**
    * 主进程侧改了配置后的失效通知（renderer 收到即重读）。
    *

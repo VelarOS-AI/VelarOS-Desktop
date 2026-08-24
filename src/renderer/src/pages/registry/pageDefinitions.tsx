@@ -5,8 +5,8 @@ import {
   ChartLineUpIcon,
   ChatCircleTextIcon,
   GearSixIcon,
-  ListChecksIcon,
   PuzzlePieceIcon,
+  QueueIcon,
   UserCircleIcon,
 } from '@phosphor-icons/react'
 import { ChatConversationSkeleton } from '@velaros-ai/ui/conversation'
@@ -48,8 +48,8 @@ export const PageDefinitionList = [
   definePage({
     id: 'tasks',
     path: '/tasks',
-    labelKey: 'common.tasks',
-    icon: ListChecksIcon,
+    labelKey: 'tasksPage.backgroundTitle',
+    icon: QueueIcon,
     order: 20,
     showInSidebar: true,
     render: () => (

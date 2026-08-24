@@ -11,7 +11,7 @@ export class WebSearchSettingsIpc extends IpcEndpoint {
       getWebSearchCredentialStatus()
     )
     this.handleResult(IpcChannel.WebSearch_SetApiKey, (_event, request): void => {
-      saveWebSearchApiKey(request.apiKey)
+      saveWebSearchApiKey(request.provider, request.apiKey)
     })
   }
 }

@@ -11,6 +11,7 @@ import { type SystemConfig } from '@velaros/ipc'
 interface ExecutionModelSelection {
   provider?: ChatProviderId
   model?: LooseOptional<string>
+  requireExactModel?: boolean
 }
 
 export type ExecutionChatConfigResolver = (
@@ -36,11 +37,70 @@ function resolveExecutionChatConfig(
   const requestProvider = selection.provider
   const requestModel = selection.model?.trim() ?? ''
 
-  if (!requestProvider || requestProvider === chatConfig.provider)
+  if (!requestProvider) {
+    if (selection.requireExactModel) {
+      throw new AppError(
+        'VALIDATION',
+        '精确模型执行必须同时指定 provider 和 model。'
+      )
+    }
     return {
       ...chatConfig,
       model: requestModel || chatConfig.model,
     }
+  }
+
+  if (selection.requireExactModel) {
+    if (!requestModel) {
+      throw new AppError(
+        'VALIDATION',
+        '精确模型执行必须同时指定 provider 和 model。'
+      )
+    }
+    const resolution = providerCollection.resolveModelSelection(requestProvider, requestModel)
+    const declaredScriptModel = providerCollection
+      .requireOperationalManifest(requestProvider)
+      .providerScript?.models.find((model) => model.id === requestModel)
+    if (
+      resolution.didFallback ||
+      resolution.model !== requestModel ||
+      declaredScriptModel?.available === false
+    ) {
+      throw new AppError(
+        'VALIDATION',
+        `指定模型 ${requestProvider}/${requestModel} 不可用。`
+      )
+    }
+  }
+
+  if (requestProvider === chatConfig.provider) {
+    if (selection.requireExactModel) {
+      const providerRuntimeConfigs = systemConfig.providerRuntimeConfigs ?? []
+      const runtimeConfig =
+        providerRuntimeConfigs.find((item) => item.provider === requestProvider) ??
+        providerCollection.getDefaultRuntimeConfig(requestProvider)
+      if (
+        !runtimeConfig.enabled ||
+        !providerCollection.isRuntimeConfigured({
+          runtimeConfig,
+          providerRuntimeConfigs,
+          apiKeyOverride: chatConfig.apiKey,
+          env: process.env,
+          supportsProvider: (provider) => modelAdapterRegistry.supportsProvider(provider),
+        })
+      ) {
+        const providerLabel = providerCollection.requireOperationalManifest(requestProvider).label
+        throw new AppError(
+          'VALIDATION',
+          `${providerLabel} 运行配置不可用，不能执行指定模型。`
+        )
+      }
+    }
+    return {
+      ...chatConfig,
+      model: requestModel || chatConfig.model,
+    }
+  }
 
   const providerRuntimeConfigs = systemConfig.providerRuntimeConfigs ?? []
   const runtimeConfig =

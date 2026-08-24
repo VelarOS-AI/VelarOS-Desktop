@@ -1,0 +1,1 @@
+export { VideoGenerationModMainContribution } from './contribution'

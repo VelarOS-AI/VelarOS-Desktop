@@ -287,8 +287,12 @@ export default function ProfilePage(): ReactElement {
           </div>
           <div>
             <strong>
-              {snapshot.account.official || snapshot.account.administrator
-                ? 'Velar Auto'
+              {snapshot.managedModel?.enabled
+                ? `Velar ${
+                    snapshot.managedModel.routePolicy.tiers.find(
+                      (tier) => tier.tier === snapshot.managedModel?.routePolicy.selectedTier
+                    )?.displayName ?? ''
+                  }`.trim()
                 : 'BYOK / Local'}
             </strong>
             <span>{t('account.profileModelAccess')}</span>

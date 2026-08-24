@@ -4,7 +4,7 @@ import { z } from 'zod'
 
 import { renderParameterDescription as parameterDescription } from '../../../../main/tools/ToolDescription'
 import { defineVelaTool } from '../../../../main/tools/ToolTypes'
-import { readWebSearchRuntimeConfig, requireWebSearchProviderScriptRegistry } from '../runtime'
+import { readWebSearchRuntimeConfig } from '../runtime'
 
 import {
   getCachedSource,
@@ -13,6 +13,7 @@ import {
   saveCachedSource,
   upsertCachedSource,
 } from './WebCache'
+import { searchWeb, webSearchProviderSupportsDepth } from './WebProviders'
 import { loadFullSourceContent } from './WebRead'
 import type { WebReadInput, WebSearchInput } from './WebSearch'
 import {
@@ -21,7 +22,6 @@ import {
   WebSearchAnswerMaxChars,
   WebSearchMaxResultsHardLimit,
 } from './WebSearch'
-import { tavilySearch } from './WebTavily'
 import { normalizeSnippet, truncateText } from './WebText'
 
 function createWebTools() {
@@ -66,7 +66,6 @@ function createWebTools() {
 
       const autoCount = decideSearchResultCount(query)
       const config = readWebSearchRuntimeConfig()
-      const providerScriptRegistry = requireWebSearchProviderScriptRegistry()
       const hintedCount = isNumber(max_results)
         ? Math.max(1, Math.floor(max_results))
         : Math.min(autoCount, config.maxResults)
@@ -74,23 +73,13 @@ function createWebTools() {
 
       try {
         const firstDepth = config.searchDepth === 'advanced' ? 'advanced' : 'basic'
-        let payload = await tavilySearch(
-          providerScriptRegistry,
-          config,
-          query,
-          firstDepth,
-          limit,
-          ctx.abortSignal
-        )
-        if (config.searchDepth === 'auto' && isEmpty(payload.results)) {
-          payload = await tavilySearch(
-            providerScriptRegistry,
-            config,
-            query,
-            'advanced',
-            limit,
-            ctx.abortSignal
-          )
+        let payload = await searchWeb(config, query, firstDepth, limit, ctx.abortSignal)
+        if (
+          config.searchDepth === 'auto' &&
+          isEmpty(payload.results) &&
+          webSearchProviderSupportsDepth(config.provider)
+        ) {
+          payload = await searchWeb(config, query, 'advanced', limit, ctx.abortSignal)
         }
 
         const sanitized = sanitizeSearchResults(payload.results, limit)
@@ -190,7 +179,6 @@ function createWebTools() {
     execute: async ({ source_id, url }, ctx) => {
       ctx.abortSignal.throwIfAborted()
       const config = readWebSearchRuntimeConfig()
-      const providerScriptRegistry = requireWebSearchProviderScriptRegistry()
       // web:read 也清理缓存，避免只读场景保持过期 source。
       pruneSourceCache()
 
@@ -216,7 +204,7 @@ function createWebTools() {
         }
 
       // 第一次读取时会尝试抓取完整正文，并生成 chunks。
-      await loadFullSourceContent(providerScriptRegistry, config, cached, ctx.abortSignal)
+      await loadFullSourceContent(config, cached, ctx.abortSignal)
       const chunks = cached.chunks ?? []
       if (chunks.length === 0) {
         // 直传 URL 抓取失败没有搜索 snippet 可兜底,必须显式报错而非静默返回空内容。

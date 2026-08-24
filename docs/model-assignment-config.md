@@ -11,7 +11,7 @@ server host 复用同一 config 机制的说明。
 ## 一句话政策
 
 - **缺省 = follow main**：没有显式配置时，所有辅助模型任务(tab 补全 / web 桥派发 / 上下文
-  摘要 / 转交简报 / 聊天建议 / Git 文案 / 子 Agent 指导转发等)一律跟随主聊天模型
+  摘要 / 转交简报 / 下一步建议 / Git 文案 / 子 Agent 指导转发等)一律跟随主聊天模型
   (BYOK provider + 密钥)解析。
 - **设置 UI 只留功能启用开关**：Desktop 设置页删除了辅助任务的模型下拉/输入，只保留功能的
   启用开关(见下)。BYOK 主模型选择器保留(product.md 的模型选择权承诺)。
@@ -62,7 +62,7 @@ schema 权威源:`src/main/config/Schema.ts`(`PersistedSystemConfigSchema`),
   "gitCommitMessage":      { "provider": "chat-config", "model": "" },
   "subAgentGuidanceRelay": { "provider": "chat-config", "model": "" },
   "sessionHandoffBrief":   { "provider": "chat-config", "model": "" },
-  "chatSuggestions":       { "provider": "chat-config", "model": "", "enabled": true },
+  "chatSuggestions":       { "provider": "chat-config", "model": "", "enabled": false },
   "webAgentDispatch":      { "provider": "chat-config", "model": "" },
   "editorTabCompletion":   { "provider": "chat-config", "model": "" }
 }
@@ -71,8 +71,8 @@ schema 权威源:`src/main/config/Schema.ts`(`PersistedSystemConfigSchema`),
 - `provider`:见上。省略或 `"chat-config"` → follow main。
 - `model`:留空 = 用所选 provider 的默认模型;`provider="chat-config"` 时忽略此字段(直接跟随
   主模型)。指定 provider 时可填一个更快/更便宜的小模型(如 `"gpt-4o-mini"`)。
-- `enabled`:可选的任务级功能开关。目前 `chatSuggestions` 用它做「启用聊天建议」;
-  `editorTabCompletion` 的启用状态由工作台偏好 `aiCompletionEnabled` 控制,不在此字段。
+- `enabled`:可选的任务级功能开关。目前 `chatSuggestions` 用它做「启用下一步建议」，出厂
+  关闭;`editorTabCompletion` 的启用状态由工作台偏好 `aiCompletionEnabled` 控制,不在此字段。
 - 消费方:`src/main/model/AuxiliaryModelRuntime.ts`——`provider` 缺省或
   `"chat-config"` 时走主聊天模型解析,指定 provider 不可用时回退主模型。
 
@@ -99,6 +99,8 @@ schema 权威源:`src/main/config/Schema.ts`(`PersistedSystemConfigSchema`),
 
 - `provider`:`"auto"`(缺省,自动挑) / `"chat-config"`(归一化等价于 `"auto"`) / 具体 provider id。
 - `model`:留空且 `provider="auto"` 时自动选择;指定 provider 时可填具体 embedding 模型 id。
+- 选择 Velar 时还必须有 Cloud 下发的逐账号授权；`embedding` 是自动接入的内部能力，不进入任何用户模型选择器。
+- 没有可用向量模型时，知识查询跳过语义向量并回退到文字检索；记忆的向量派生索引自动停止工作，但权威记忆层、保存和读取不受影响。
 
 ### `system.teamModelMatrix`
 
@@ -146,8 +148,8 @@ schema 权威源:`src/main/config/Schema.ts`(`PersistedSystemConfigSchema`),
 - **实时语音**(`RealtimeAudioSettingsCard`)——独立的语音能力(velar/openai/google),有自己的
   provider 选择,不属于「跟随主模型的文本辅助任务」,保留。
 - **辅助模型功能开关**(`AuxiliaryModelSettingsCard`)——只剩功能启用开关:自动翻译思考
-  (`autoTranslateThinking`)、启用聊天建议(`chatSuggestions.enabled`)。不再有任何辅助任务的
-  provider 下拉或 model 输入。
+  (`autoTranslateThinking`)、启用下一步建议(`chatSuggestions.enabled`)。二者均出厂关闭。不再有
+  任何辅助任务的 provider 下拉或 model 输入。
 
 工作台设置(`WorkbenchSettingsDialog` 的「编辑器」区)只保留 **AI Tab 补全启用开关**
 (`aiCompletionEnabled`),删除了补全的 provider/model 选择器;补全模型跟随主模型(或经 config

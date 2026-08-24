@@ -2,13 +2,18 @@ import type { JourneySpec } from '@velaros-ai/agent-lab/protocol'
 import { parseJourneySpec } from '@velaros-ai/agent-lab/protocol'
 import type { RealTaskCase } from '@velaros-ai/agent-lab/workload'
 
+import type { DesktopAgentLabModelSelection } from './ModelSelection'
 import { realTaskAcceptanceRevision } from './RealTaskAcceptance'
 import { taskWorkspaceIsolation } from './SessionTopology'
 
-const VisionTestProvider = 'test-provider'
-const VisionTestModel = 'vision-model'
+interface ReplayJourneyOptions {
+  readonly modelSelection?: DesktopAgentLabModelSelection | null
+}
 
-export function replayJourney(taskCase: RealTaskCase): JourneySpec {
+export function replayJourney(
+  taskCase: RealTaskCase,
+  options: ReplayJourneyOptions = {}
+): JourneySpec {
   const workspaceIsolation = taskWorkspaceIsolation(taskCase)
   const originDescription =
     taskCase.origin.kind === 'observed'
@@ -57,10 +62,14 @@ export function replayJourney(taskCase: RealTaskCase): JourneySpec {
         blocking: true,
         budget: null,
         continueOn: [],
-        driverParameters:
-          taskCase.coverage.modelRequirement === 'vision'
-            ? { config: { provider: VisionTestProvider, model: VisionTestModel } }
-            : {},
+        driverParameters: options.modelSelection
+          ? {
+              config: {
+                provider: options.modelSelection.provider,
+                model: options.modelSelection.model,
+              },
+            }
+          : {},
         criteria: [
           {
             id: 'native-execution-terminal',

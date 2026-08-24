@@ -1,3 +1,18 @@
+.popover {
+  box-sizing: border-box;
+  width: calc(var(--shell-sidebar-expanded-width) - var(--ui-space-5));
+  max-width: calc(100vw - var(--ui-space-5));
+}
+
+.card {
+  display: grid;
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  gap: var(--ui-space-3);
+  padding: var(--ui-space-1);
+}
+
 .spinner {
   animation: global-external-agent-bridge-spin 0.8s linear infinite;
   transform-origin: center;

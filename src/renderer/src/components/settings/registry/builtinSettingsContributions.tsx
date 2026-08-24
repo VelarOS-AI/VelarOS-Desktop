@@ -64,7 +64,7 @@ export const BuiltinSettingsContributions: readonly SettingsContribution[] = [
     ),
   }),
   // 注册表已整体搬出设置页（`/mods` 独立页面，左下角账户菜单进）。`mods` 领域因此零分区，
-  // 由 `SettingsTabRouteRedirects` 把旧深链折到「扩展」——不能只删这一条而不加重定向，
+  // 由 `SettingsTabRouteRedirects` 把旧深链折到通用「扩展」——不能只删这一条而不加重定向，
   // 那会让 `?tab=mods` 落进一个没有任何分区的领域，`buildSettingsContributionIndex` 当场抛错，
   // 而 `App.tsx` 的 RenderErrorBoundary 不覆盖 `useSettingsPageModel` 的 memo：白屏的是整个应用。
 ]

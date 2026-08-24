@@ -8,11 +8,13 @@ import { CliConnectorsModMainContribution } from './cli-connectors/main'
 import { ComputerUseModMainContribution } from './computer-use/main'
 import { DevelopmentModMainContribution } from './development/main'
 import { FlaggedTasksModMainContribution } from './flagged-tasks/main'
+import { ImageGenerationModMainContribution } from './image-generation/main'
 import { MemoryModMainContribution } from './memory/main'
 import { OfficeModMainContribution } from './office/main'
 import { ProjectModMainContribution } from './project/main'
 import { ScheduledTasksModMainContribution } from './scheduled-tasks/main'
 import { SystemModMainContribution } from './system/main'
+import { VideoGenerationModMainContribution } from './video-generation/main'
 import { WebAgentBridgeModMainContribution } from './web-agent-bridge/main'
 import { WebSearchModMainContribution } from './web-search/main'
 import { DesktopBundledModCatalog } from './catalog'
@@ -30,6 +32,8 @@ export const DesktopBundledModMainContributions: readonly DesktopModMainContribu
     ComputerUseModMainContribution,
     CliConnectorsModMainContribution,
     WebSearchModMainContribution,
+    ImageGenerationModMainContribution,
+    VideoGenerationModMainContribution,
     AgentEnginesModMainContribution,
     WebAgentBridgeModMainContribution,
     BrowserModMainContribution,

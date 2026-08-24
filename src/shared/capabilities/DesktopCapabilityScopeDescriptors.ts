@@ -1,5 +1,6 @@
 // 走 core/contracts（浏览器安全档）而不是 composition/mod：本文件 renderer 也读，
 // 从装配侧取常量会把 CloakBrowser 启动器等 Node 侧依赖拖进渲染层 bundle。
+import { AgentEnginesModId } from '@mods/agent-engines/identity'
 import { BrowserModId } from '@velaros-ai/browser/core/contracts'
 import { AppError } from '@velaros-ai/core/error'
 
@@ -51,7 +52,13 @@ type AdvancedRuntimeFlagId = {
  */
 export type SpaceRuntimeGate =
   /** Agent 领域 mod 未激活 → 该空间的工具类别整档缺席（DesktopAgentRuntimePolicy 判 `mod-disabled`）。 */
-  | { kind: 'agent-mod'; modId: string }
+  | {
+      kind: 'agent-mod'
+      modId: string
+      /** 普通用户有界面入口时给出；隐藏的内置 Mod 不得指向一条不可达路径。 */
+      settingsPath?: string
+      settingsCommand?: string
+    }
   /** 高级运行时开关关着 → 会话建得出来，但执行体在 main 侧被拒（EngineExecutionCoordinator 抛 UNAVAILABLE）。 */
   | { kind: 'advanced-runtime-flag'; flag: AdvancedRuntimeFlagId }
 
@@ -163,13 +170,17 @@ const descriptors: readonly SpaceDescriptor[] = [
     // 最小集 = 跨空间共有的两源。项目根/文件触碰两源刻意不给：引擎自己在同一个根上跑工具，
     // 它比 Velar 的 watcher 更早知道自己改了什么，再拼一份 chips 只会自相矛盾。
     turnContextSourceIds: ['task.lifecycle', 'memory.recall'],
-    // 判决口径「默认不出现」：开关没开时它不进任何「用户可新建」入口。
+    // 判决口径「默认不出现」：Agent Engines Mod 没激活时不进任何「用户可新建」入口。
     availability: 'gated',
-    // 出厂 `agentEnginesEnabled: false`。开关关着时**新建入口整档缺席**（headless 网关按本门
-    // 拦截并给出补救命令），存量会话则照常可见可读——只是 main 侧执行体抛 UNAVAILABLE、
-    // 输入区当场禁用并指向开关。曾经 renderer 还会把带 executionBinding 的 folder 整个滤出
-    // 侧边栏与归档页，那条已删（见 docs/chat-session-persistence.md「门关着不等于数据消失」）。
-    runtimeGate: { kind: 'advanced-runtime-flag', flag: 'agentEnginesEnabled' },
+    // 用户在 Mods 页启停的就是这一个 Mod；入口、IPC 与真实执行体必须读取同一激活态。旧版这里
+    // 另读 `advancedRuntime.agentEnginesEnabled`，于是 Mods 页显示已开启，选择器却仍不出现。
+    // Mod 关着时新建入口整档缺席，存量会话仍可见可读，只把执行禁用并指向 Mods 页。
+    runtimeGate: {
+      kind: 'agent-mod',
+      modId: AgentEnginesModId,
+      settingsPath: 'Mods → 开发引擎',
+      settingsCommand: 'node scripts/tools/velar-hooks.mjs navigate --page mods',
+    },
   },
 ]
 

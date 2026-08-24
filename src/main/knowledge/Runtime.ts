@@ -31,12 +31,13 @@ function createKnowledgeRuntime(
   configStore: ConfigStore,
   httpClient: HttpClient,
   modelAdapterRegistry: ModelAdapterRegistryPort,
-  providerCollection: ModelProviderCollection
+  providerCollection: ModelProviderCollection,
+  options: KnowledgeEmbeddingAvailability = {}
 ): KnowledgeRuntime {
   return createKnowledgePackageRuntime({
     embeddingConfig: {
       resolveEmbeddingRuntime: () =>
-        resolveKnowledgeEmbeddingRuntime(configStore, providerCollection),
+        resolveKnowledgeEmbeddingRuntime(configStore, providerCollection, options),
       isManualEmbeddingAllowed: () => embeddingChatProviderContext.isManualEmbeddingAllowed(),
       isAnswerEmbeddingAllowed: () => embeddingChatProviderContext.isAnswerEmbeddingAllowed(),
     },
@@ -48,6 +49,11 @@ function createKnowledgeRuntime(
   })
 }
 
+interface KnowledgeEmbeddingAvailability {
+  /** Velar 向量能力跟随 Cloud 的逐账号授权；未授权时按“未配置”处理。 */
+  isManagedModelAvailable?: () => boolean
+}
+
 /**
  * 宿主唯一的**嵌入运行时解析**（provider / model / 凭据 / 是否可用）。
  *
@@ -56,7 +62,8 @@ function createKnowledgeRuntime(
  */
 function resolveKnowledgeEmbeddingRuntime(
   configStore: ConfigStore,
-  providerCollection: ModelProviderCollection
+  providerCollection: ModelProviderCollection,
+  options: KnowledgeEmbeddingAvailability = {}
 ): KnowledgeEmbeddingRuntime {
   const store = configStore.store
   const target = store.system.knowledgeEmbedding.provider
@@ -84,7 +91,8 @@ function resolveKnowledgeEmbeddingRuntime(
         providerRuntimeConfigs: store.system.providerRuntimeConfigs,
         env: process.env,
       }) &&
-      credentialMatchesProvider(provider, runtime.apiKey, runtime.baseURL),
+      credentialMatchesProvider(provider, runtime.apiKey, runtime.baseURL) &&
+      (provider !== 'velar' || options.isManagedModelAvailable?.() === true),
     providerLabel: providerCollection.requireOperationalManifest(provider).label,
   }
 }

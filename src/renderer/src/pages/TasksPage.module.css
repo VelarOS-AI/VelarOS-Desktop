@@ -12,21 +12,20 @@
   @apply mx-auto flex w-full max-w-[92rem] flex-col gap-8 p-6;
 }
 
-.pageHeader,
-.sectionHeader {
+.pageHeader {
   @apply flex items-center justify-between gap-3;
+}
+
+.pageHeading {
+  @apply flex flex-col gap-1;
+}
+
+.pageDescription {
+  @apply text-sm text-muted-foreground;
 }
 
 .section {
   @apply flex flex-col gap-4;
-}
-
-.sectionHeading {
-  @apply flex flex-col gap-1;
-}
-
-.sectionDescription {
-  @apply text-sm text-muted-foreground;
 }
 
 .taskList {

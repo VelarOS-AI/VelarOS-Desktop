@@ -12,6 +12,7 @@ import type {
   ConversationStickyDockContent,
   FileChangeSummaryListEntry,
 } from '@velaros-ai/ui/conversation'
+import type { ToolRenderRegistration } from '@velaros-ai/ui/conversation/tool-render'
 
 import type { AgentEngineId } from '@velaros/ipc'
 
@@ -35,11 +36,13 @@ import { CliConnectorsRendererContribution } from './cli-connectors/renderer/con
 import { ComputerUseRendererContribution } from './computer-use/renderer/contribution'
 import { DevelopmentRendererContribution } from './development/renderer/contribution'
 import { FlaggedTasksRendererContribution } from './flagged-tasks/renderer/contribution'
+import { ImageGenerationRendererContribution } from './image-generation/renderer/contribution'
 import { MemoryRendererContribution } from './memory/renderer/contribution'
 import { OfficeRendererContribution } from './office/renderer/contribution'
 import { ProjectRendererContribution } from './project/renderer/contribution'
 import { ScheduledTasksRendererContribution } from './scheduled-tasks/renderer/contribution'
 import { SystemRendererContribution } from './system/renderer/contribution'
+import { VideoGenerationRendererContribution } from './video-generation/renderer/contribution'
 import { WebAgentBridgeRendererContribution } from './web-agent-bridge/renderer/contribution'
 import { WebSearchRendererContribution } from './web-search/renderer/contribution'
 import { DesktopOfficialModIds } from './identityCatalog'
@@ -163,6 +166,8 @@ export interface DesktopRendererModContribution {
   /** owner 由 catalog 按 modId 注入，贡献方只声明页面本身。 */
   readonly pages: ReadonlyArray<Omit<PageDefinition, 'ownerModId'>>
   readonly settingsSections: readonly SettingsContribution[]
+  /** 官方 Mod 自有工具的原生结果卡；历史消息在 Mod 停用后仍保持可读。 */
+  readonly toolRenderers?: readonly ToolRenderRegistration[]
   readonly sidebarSlots: readonly DesktopRendererSidebarSlotContribution[]
   readonly conversationRenderSlots: Readonly<Partial<ConversationRenderSlots>>
   readonly runtimeProviders: readonly DesktopRendererRuntimeProviderContribution[]
@@ -195,6 +200,8 @@ export const DesktopOfficialRendererModContributions: readonly DesktopRendererMo
     ComputerUseRendererContribution,
     CliConnectorsRendererContribution,
     WebSearchRendererContribution,
+    ImageGenerationRendererContribution,
+    VideoGenerationRendererContribution,
     AgentEnginesRendererContribution,
     WebAgentBridgeRendererContribution,
     ScheduledTasksRendererContribution,
@@ -245,6 +252,9 @@ export const DesktopModPages = Object.freeze(
 )
 export const DesktopModSettingsSections = Object.freeze(
   DesktopRendererModContributions.flatMap(({ settingsSections }) => settingsSections)
+)
+export const DesktopModToolRenderers = Object.freeze(
+  DesktopRendererModContributions.flatMap(({ toolRenderers }) => toolRenderers ?? [])
 )
 const DesktopModSidebarSlots = Object.freeze(
   DesktopRendererModContributions.flatMap(({ sidebarSlots }) => sidebarSlots)

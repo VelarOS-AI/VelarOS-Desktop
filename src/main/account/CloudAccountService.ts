@@ -12,6 +12,8 @@ import {
   type CloudFeedbackSubmission,
   type CloudGoogleDesktopSession,
   type CloudGoogleDesktopStart,
+  type CloudManagedModelConfig,
+  type CloudManagedModelTier,
   type CloudPasswordSession,
   type CloudSoftwareFeatureAccessSnapshot,
   type CloudWebsitePageTarget,
@@ -328,6 +330,15 @@ export class CloudAccountService {
       if (this.#publicModelCostCatalogCache) return this.#publicModelCostCatalogCache.catalog
       throw error
     }
+  }
+
+  public async updateManagedModelTier(
+    tier: CloudManagedModelTier
+  ): Promise<CloudManagedModelConfig> {
+    return this.#authorizedJson<CloudManagedModelConfig>('/v1/model/config', {
+      method: 'PATCH',
+      body: { tier },
+    })
   }
 
   public async submitFeedback(input: CloudFeedbackSubmission): Promise<{ id: string }> {

@@ -28,11 +28,6 @@
   line-height: var(--ui-line-compact);
 }
 
-.summaryCounts {
-  @apply flex flex-wrap items-center;
-  gap: var(--ui-space-2);
-}
-
 .dropZone {
   @apply flex cursor-pointer items-center justify-center rounded-xl border border-dashed border-border text-muted-foreground;
   min-height: 72px;

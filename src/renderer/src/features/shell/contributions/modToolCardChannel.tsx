@@ -1,4 +1,5 @@
 import { type ReactElement, Suspense, useEffect } from 'react'
+import { DesktopModToolRenderers } from '@mods/rendererCatalog'
 import { Log } from '@velaros-ai/core'
 import type { ToolCallBlock as ConversationToolCallBlock } from '@velaros-ai/ui/conversation/contracts'
 import {
@@ -54,6 +55,24 @@ const modToolCardTemplates = new Map<string, ModToolCardContribution>()
 
 /** 本模块登记过的工具名（用于判定「这个名字是不是我们占的」）。 */
 const registeredModToolNames = new Set<string>()
+let bundledToolRenderersRegistered = false
+
+/**
+ * 编译期官方 Mod 的富媒体卡只登记一次。停用 Mod 会立刻移除工具本身，但历史消息必须继续可读，
+ * 因此这里不随启停撤掉 renderer；这与可再次执行能力是两条不同的生命周期。
+ */
+function registerBundledModToolRenderers(): void {
+  if (bundledToolRenderersRegistered) return
+  bundledToolRenderersRegistered = true
+  for (const registration of DesktopModToolRenderers) {
+    const conflicts = registration.toolNames.filter((toolName) => ToolRenderRegistry.has(toolName))
+    if (conflicts.length > 0) {
+      log.warn('bundled_mod_tool_renderer_conflict', { toolNames: conflicts })
+      continue
+    }
+    ToolRenderRegistry.registerRegistration(registration)
+  }
+}
 
 /**
  * 空注册表：调度组件回落时用它去驱动 `ToolCallBlock`。
@@ -98,6 +117,7 @@ function syncModToolCardRegistrations(overview: Nullable<SystemModOverview>): vo
 
 /** 免重启：mod 启停 / 安装刷新快照，工具卡模板随之增删。 */
 export function useModToolCardRegistrations(overview: Nullable<SystemModOverview>): void {
+  registerBundledModToolRenderers()
   useEffect(() => {
     syncModToolCardRegistrations(overview)
   }, [overview])

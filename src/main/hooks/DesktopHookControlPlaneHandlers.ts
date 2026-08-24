@@ -215,7 +215,7 @@ function createDesktopHookControlPlaneAdapters(
         )
       }
 
-      // 已并入「扩展」聚合页的旧 tab（插件 / CLI / 技能）在这里就折到落点：路由与回报同一个值，
+      // 已并入通用「扩展」页的旧 tab（技能 / Agents）在这里就折到落点：路由与回报同一个值，
       // 否则命令回的是 `plugins`、界面停在 `extensions`，自证截图与返回体对不上。
       const resolvedSettingsTab = isSettingsTabRouteId(settingsTab)
         ? resolveSettingsTabRoute(settingsTab)

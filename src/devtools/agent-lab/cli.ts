@@ -51,6 +51,7 @@ import { DesktopJourneyCatalog } from './Catalog'
 import { getSystemCertificationTasks } from './CertificationTasks'
 import { applyCleanup, describePlan, desktopAppRunning, planCleanup } from './Cleanup'
 import { type DesktopExecutorId, DesktopExecutorIds } from './Driver'
+import type { DesktopAgentLabModelSelection } from './ModelSelection'
 import { resolvePlatformWorkspaceRoot } from './PlatformWorkspace'
 import { captureRealTaskRecord, defaultRealTaskOutput } from './RealTaskCapture'
 import { replayJourney } from './ReplayJourney'
@@ -279,6 +280,36 @@ function executor(arguments_: Arguments): DesktopExecutorId {
   return id as DesktopExecutorId
 }
 
+function modelSelection(arguments_: Arguments): DesktopAgentLabModelSelection {
+  const provider = requiredFlag(arguments_, 'provider')
+  const model = requiredFlag(arguments_, 'model')
+  return { provider, model }
+}
+
+function modelSelectionSuffix(selection: DesktopAgentLabModelSelection): string {
+  return `-${safeSegment(selection.provider)}-${safeSegment(selection.model)}`
+}
+
+function modelSelectionDigest(selection: DesktopAgentLabModelSelection): string {
+  return JSON.stringify(selection)
+}
+
+function pinJourneyModel(
+  journey: JourneySpec,
+  selection: DesktopAgentLabModelSelection
+): JourneySpec {
+  return {
+    ...journey,
+    legs: journey.legs.map((leg) => ({
+      ...leg,
+      driverParameters: {
+        ...leg.driverParameters,
+        config: { provider: selection.provider, model: selection.model },
+      },
+    })),
+  }
+}
+
 function jobFor(
   journey: JourneySpec,
   executorId: DesktopExecutorId,
@@ -336,8 +367,16 @@ async function execute(
   return archives
 }
 
+function summarizeExecution(archives: readonly RunArchive[]) {
+  const outcomes = archives.map((archive) => classifyRunArchiveOutcome(archive))
+  const passed = outcomes.length > 0 && outcomes.every((outcome) => outcome.outcome === 'pass')
+  if (!passed) process.exitCode = 1
+  return { runs: archives.length, passed, outcomes }
+}
+
 async function probe(arguments_: Arguments): Promise<void> {
-  const journey = DesktopJourneyCatalog[0]!
+  const selection = modelSelection(arguments_)
+  const journey = pinJourneyModel(DesktopJourneyCatalog[0]!, selection)
   const output = resolve(
     optionalFlag(arguments_, 'output') ??
       join(
@@ -348,16 +387,17 @@ async function probe(arguments_: Arguments): Promise<void> {
   )
   const job = jobFor(journey, executor(arguments_), 'driver-probe', output)
   if (booleanFlag(arguments_, 'plan')) {
-    process.stdout.write(`${JSON.stringify(job, null, 2)}\n`)
+    process.stdout.write(`${JSON.stringify({ job, journey, modelSelection: selection }, null, 2)}\n`)
     return
   }
   const archives = await execute(job, journey)
-  process.stdout.write(`${JSON.stringify({ runs: archives.length, output }, null, 2)}\n`)
+  process.stdout.write(`${JSON.stringify({ ...summarizeExecution(archives), output }, null, 2)}\n`)
 }
 
 async function replay(arguments_: Arguments): Promise<void> {
   const taskCase = await readRealTaskCase(requiredFlag(arguments_, 'case'))
-  const journey = replayJourney(taskCase)
+  const selection = modelSelection(arguments_)
+  const journey = replayJourney(taskCase, { modelSelection: selection })
   const executorId = executor(arguments_)
   const output = resolve(
     optionalFlag(arguments_, 'output') ??
@@ -366,16 +406,19 @@ async function replay(arguments_: Arguments): Promise<void> {
   const job = jobFor(journey, executorId, 'real-task-replay', output)
   const conversationId = createAgentLabConversationId(executorId)
   if (booleanFlag(arguments_, 'plan')) {
-    process.stdout.write(`${JSON.stringify({ job, journey, conversationId }, null, 2)}\n`)
+    process.stdout.write(
+      `${JSON.stringify({ job, journey, conversationId, modelSelection: selection }, null, 2)}\n`
+    )
     return
   }
   const archives = await execute(job, journey, sessionTargetForTask(conversationId, taskCase))
-  process.stdout.write(`${JSON.stringify({ runs: archives.length, output }, null, 2)}\n`)
+  process.stdout.write(`${JSON.stringify({ ...summarizeExecution(archives), output }, null, 2)}\n`)
 }
 
 async function runCuratedTask(arguments_: Arguments): Promise<void> {
   const taskCase = getDesktopRealTask(requiredFlag(arguments_, 'task'))
-  const journey = replayJourney(taskCase)
+  const selection = modelSelection(arguments_)
+  const journey = replayJourney(taskCase, { modelSelection: selection })
   const executorId = executor(arguments_)
   const output = resolve(
     optionalFlag(arguments_, 'output') ??
@@ -385,13 +428,13 @@ async function runCuratedTask(arguments_: Arguments): Promise<void> {
   const conversationId = createAgentLabConversationId(executorId)
   if (booleanFlag(arguments_, 'plan')) {
     process.stdout.write(
-      `${JSON.stringify({ job, journey, origin: taskCase.origin, conversationId }, null, 2)}\n`
+      `${JSON.stringify({ job, journey, origin: taskCase.origin, conversationId, modelSelection: selection }, null, 2)}\n`
     )
     return
   }
   const archives = await execute(job, journey, sessionTargetForTask(conversationId, taskCase))
   process.stdout.write(
-    `${JSON.stringify({ runs: archives.length, task: taskCase.id, output }, null, 2)}\n`
+    `${JSON.stringify({ ...summarizeExecution(archives), task: taskCase.id, output }, null, 2)}\n`
   )
 }
 
@@ -423,6 +466,7 @@ const DesktopRuntimeDigestPaths = Object.freeze([
   'src/devtools/agent-lab/AttemptRecovery.ts',
   'src/devtools/agent-lab/Driver.ts',
   'src/devtools/agent-lab/Fixtures.ts',
+  'src/devtools/agent-lab/ModelSelection.ts',
   'src/devtools/agent-lab/RealTaskAcceptance.ts',
   'src/devtools/agent-lab/ReplayJourney.ts',
   'src/devtools/agent-lab/Runtime.ts',
@@ -524,9 +568,14 @@ async function currentRuntimeDigest(extra = ''): Promise<string> {
 
 function defaultNotebookPath(
   surface: RealTaskCase['surface'],
-  executorId: DesktopExecutorId
+  executorId: DesktopExecutorId,
+  selection: DesktopAgentLabModelSelection | null = null
 ): string {
-  return join(DesktopRoot, 'artifacts/agent-lab/mistakes', `${surface}-${executorId}.json`)
+  return join(
+    DesktopRoot,
+    'artifacts/agent-lab/mistakes',
+    `${surface}-${executorId}${selection ? modelSelectionSuffix(selection) : ''}.json`
+  )
 }
 
 async function readStandaloneMistakeNotebook(path: string): Promise<MistakeNotebook> {
@@ -638,17 +687,22 @@ async function campaign(arguments_: Arguments): Promise<void> {
     throw new Error('--surface must be system, project, or browser')
   }
   const executorId = executor(arguments_)
+  const selection = modelSelection(arguments_)
   const runtimeDigest = await currentRuntimeDigest(
-    optionalFlag(arguments_, 'environment-digest') ?? ''
+    `${optionalFlag(arguments_, 'environment-digest') ?? ''}\u0000${modelSelectionDigest(selection)}`
   )
   const directory = resolve(
     optionalFlag(arguments_, 'resume') ??
       optionalFlag(arguments_, 'output') ??
-      join(DesktopRoot, 'artifacts/agent-lab/campaigns', `${surface}-${executorId}`)
+      join(
+        DesktopRoot,
+        'artifacts/agent-lab/campaigns',
+        `${surface}-${executorId}${modelSelectionSuffix(selection)}`
+      )
   )
   const ledgerPath = join(directory, 'campaign.json')
   const notebookPath = resolve(
-    optionalFlag(arguments_, 'notebook') ?? defaultNotebookPath(surface, executorId)
+    optionalFlag(arguments_, 'notebook') ?? defaultNotebookPath(surface, executorId, selection)
   )
   const run = async (): Promise<void> => {
     const cases = DesktopRealTaskCatalog.filter(
@@ -686,6 +740,7 @@ async function campaign(arguments_: Arguments): Promise<void> {
           {
             surface,
             executorId,
+            modelSelection: selection,
             runtimeDigest,
             directory,
             notebookPath,
@@ -724,7 +779,7 @@ async function campaign(arguments_: Arguments): Promise<void> {
       let provider: string | null = null
       let model: string | null = null
       try {
-        const journey = replayJourney(taskCase)
+        const journey = replayJourney(taskCase, { modelSelection: selection })
         const archives = await execute(
           jobFor(journey, executorId, `${surface}-adaptive-campaign`, taskOutput),
           journey,
@@ -787,6 +842,7 @@ async function campaign(arguments_: Arguments): Promise<void> {
         2
       )}\n`
     )
+    if (failuresSeen > 0) process.exitCode = 1
   }
 
   if (booleanFlag(arguments_, 'plan')) return run()
@@ -935,15 +991,20 @@ async function certify(arguments_: Arguments): Promise<void> {
     throw new Error('--level must be acceptance or marathon')
   }
   const executorId = executor(arguments_)
+  const selection = modelSelection(arguments_)
   const runtimeDigest = await currentRuntimeDigest(
-    optionalFlag(arguments_, 'environment-digest') ?? ''
+    `${optionalFlag(arguments_, 'environment-digest') ?? ''}\u0000${modelSelectionDigest(selection)}`
   )
   const directory = resolve(
     optionalFlag(arguments_, 'output') ??
-      join(DesktopRoot, 'artifacts/agent-lab/certifications', `${level}-${Date.now()}`)
+      join(
+        DesktopRoot,
+        'artifacts/agent-lab/certifications',
+        `${level}${modelSelectionSuffix(selection)}-${Date.now()}`
+      )
   )
   const notebookPath = resolve(
-    optionalFlag(arguments_, 'notebook') ?? defaultNotebookPath('system', executorId)
+    optionalFlag(arguments_, 'notebook') ?? defaultNotebookPath('system', executorId, selection)
   )
   const lease = await acquireCampaignStateLease(directory, notebookPath)
   try {
@@ -962,6 +1023,7 @@ async function certify(arguments_: Arguments): Promise<void> {
           {
             level,
             executorId,
+            modelSelection: selection,
             directory,
             notebookPath,
             blockedFailureKeys: unresolved.map((failure) => failure.key),
@@ -996,7 +1058,7 @@ async function certify(arguments_: Arguments): Promise<void> {
       let provider: string | null = null
       let model: string | null = null
       try {
-        const journey = replayJourney(taskCase)
+        const journey = replayJourney(taskCase, { modelSelection: selection })
         const archives = await execute(
           jobFor(journey, executorId, `system-${level}-certification`, taskOutput),
           journey,
@@ -1037,6 +1099,7 @@ async function certify(arguments_: Arguments): Promise<void> {
     const result = {
       schema: 'velaros/agent-lab-certification@1',
       level,
+      modelSelection: selection,
       required: tasks.length,
       passed,
       outcome: passed === tasks.length ? 'pass' : 'fail',
@@ -1082,14 +1145,14 @@ Commands:
   audit    --session ID [--run ID] [--acceptance FILE] [--feedback FILE] [--include-content] [--output DIR]
   feedback --session ID --run ID --verdict accepted|rejected [--detail TEXT]
   promote  --record FILE --acceptance FILE --case-id ID --source-path DIR --reference REF --capability ID --objective TEXT [--prompt-file FILE]
-  run      --task ID [--executor velar-internal|codex|claude-code] [--plan] [--output DIR]
-  replay   --case FILE [--executor velar-internal|codex|claude-code] [--plan] [--output DIR]
-  campaign --surface system|project|browser [--executor ...] [--resume DIR] [--ids task-a,task-b] [--limit N] [--failure-budget N] [--notebook FILE] [--plan]
+  run      --task ID --provider ID --model ID [--executor velar-internal|codex|claude-code] [--plan] [--output DIR]
+  replay   --case FILE --provider ID --model ID [--executor velar-internal|codex|claude-code] [--plan] [--output DIR]
+  campaign --surface system|project|browser --provider ID --model ID [--executor ...] [--resume DIR] [--ids task-a,task-b] [--limit N] [--failure-budget N] [--notebook FILE] [--plan]
   rebase-campaign --campaign FILE --reason TEXT [--drop task-a,task-b] [--notebook FILE]
   mistake  --notebook FILE --key KEY --state diagnosed|fixed [--class CLASS] [--root-cause TEXT] [--fix-reference REF] [--proof task-a,task-b]
-  certify  --level acceptance|marathon [--executor ...] [--notebook FILE] [--plan] [--output DIR]
+  certify  --level acceptance|marathon --provider ID --model ID [--executor ...] [--notebook FILE] [--plan] [--output DIR]
   coverage [--surface system|project|browser] [--campaign DIR/campaign.json]
-  probe    [--executor ...] [--plan] [--output DIR]  仅诊断驱动链，不是产品回归门
+  probe    --provider ID --model ID [--executor ...] [--plan] [--output DIR]  仅诊断驱动链，不是产品回归门
   list
   clean    [--ids a,b] [--apply]
 `)

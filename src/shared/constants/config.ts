@@ -20,8 +20,8 @@ import {
 /**
  * 辅助任务表出厂值。
  *
- * `enabled` 只在可切换任务上存在（契约 `ToggleableAuxiliaryModelTaskIds`）。思考翻译出厂关闭
- * ——它是"每条思考多花一次模型调用"的事后翻译，默认开会静默烧额度。
+ * `enabled` 只在可切换任务上存在（契约 `ToggleableAuxiliaryModelTaskIds`）。思考翻译和下一步
+ * 建议均出厂关闭：前者会为每条思考追加一次模型调用，后者应由用户按需主动开启。
  */
 function createDefaultAuxiliaryModelConfigs(): SystemConfig['auxiliaryModels'] {
   return {
@@ -29,13 +29,14 @@ function createDefaultAuxiliaryModelConfigs(): SystemConfig['auxiliaryModels'] {
     gitCommitMessage: { provider: 'chat-config', model: '' },
     subAgentGuidanceRelay: { provider: 'chat-config', model: '' },
     sessionHandoffBrief: { provider: 'chat-config', model: '' },
-    chatSuggestions: { provider: 'chat-config', model: '', enabled: true },
+    chatSuggestions: { provider: 'chat-config', model: '', enabled: false },
     webAgentDispatch: { provider: 'chat-config', model: '' },
     editorTabCompletion: { provider: 'chat-config', model: '' },
   }
 }
 
-const DefaultChatProviderId = 'velar' as const
+// Velar 需要 Cloud 逐账号授权，不能作为尚未登录/尚未授权安装的静态出厂选择。
+const DefaultChatProviderId = 'openrouter' as const
 const DefaultChatProvider = getDesktopModelProviderPreset(DefaultChatProviderId)
 
 export const DefaultChatConfig: ChatConfig = {

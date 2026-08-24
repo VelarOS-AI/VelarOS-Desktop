@@ -2,12 +2,11 @@ import { assertSafeHttpFetchUrl, safeFetch } from '@velaros-ai/agent'
 import { isEmpty, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
-import type { ProviderScriptRegistryPort } from '@velaros-ai/model'
 
 import type { WebSearchRuntimeConfig } from '../runtime'
 
 import { type CachedSource, saveCachedSource } from './WebCache'
-import { tavilyExtract } from './WebTavily'
+import { extractWebPage } from './WebProviders'
 import { normalizeSnippet, truncateText } from './WebText'
 
 const WebReadMaxSourceChars = 80_000
@@ -108,7 +107,6 @@ async function fetchUrlPlainText(
 
 /** 确保缓存 source 已加载完整正文和 chunk。 */
 export async function loadFullSourceContent(
-  providerScriptRegistry: ProviderScriptRegistryPort,
   config: WebSearchRuntimeConfig,
   cached: CachedSource,
   signal?: AbortSignal
@@ -122,8 +120,9 @@ export async function loadFullSourceContent(
 
   let fullText = ''
   try {
-    // 优先通过 Tavily extract 获取正文；它比直接抓 HTML 更适合新闻、搜索结果等页面。
-    fullText = await tavilyExtract(providerScriptRegistry, config, cached.url, signal)
+    // 优先使用当前固定服务的正文提取能力；没有提取端口时返回空串并落到安全直抓。
+    fullText = await extractWebPage(config, cached.url, signal)
+    if (!fullText) throw new AppError('UNAVAILABLE', '当前搜索服务不提供正文提取。')
   } catch (error) {
     if (isAbortError(error) || signal?.aborted) {
       throw error
@@ -132,7 +131,7 @@ export async function loadFullSourceContent(
     try {
       fullText = await fetchUrlPlainText(cached.url, config.requestTimeoutMs, signal)
     } catch (fetchError) {
-      log.debug('Tavily 提取失败后拉取网页来源文本失败', {
+      log.debug('搜索服务提取失败后拉取网页来源文本失败', {
         url: cached.url,
         extractError: error,
         fetchError,

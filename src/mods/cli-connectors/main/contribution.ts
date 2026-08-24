@@ -11,7 +11,10 @@ export const CliConnectorsModMainContribution = defineDesktopModMainContribution
   ipc: [
     {
       id: 'cli-connectors.runtime',
-      create: () => new CliConnectorsIpc(getCliConnectorService()),
+      create: (services) =>
+        new CliConnectorsIpc(getCliConnectorService(), () =>
+          services.modService.isModActive(CliConnectorsModId)
+        ),
     },
   ],
   lifecycle: [],

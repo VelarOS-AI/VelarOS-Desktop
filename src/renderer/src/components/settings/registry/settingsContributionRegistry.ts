@@ -1,3 +1,4 @@
+import { toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ReactElement, RefObject } from 'react'
 
@@ -53,6 +54,8 @@ export interface SettingsContribution {
   /** 同领域内升序；相同 order 按 id 字典序，保证渲染顺序可复现。 */
   order: number
   source: Nullable<SettingsContributionSource>
+  /** 官方编译期 Mod 自建 tab 可提供本地化标签；外部 Mod 继续使用 manifest 展示名。 */
+  tabLabelKey: Nullable<MessageKey>
   render: (context: SettingsContributionRenderContext) => ReactElement
 }
 
@@ -61,6 +64,7 @@ interface SettingsContributionInput {
   domain: SettingsDomain
   order?: number
   source?: SettingsContributionSource
+  tabLabelKey?: MessageKey
   render: (context: SettingsContributionRenderContext) => ReactElement
 }
 
@@ -85,7 +89,8 @@ export function defineSettingsContribution(input: SettingsContributionInput): Se
     id: input.id,
     domain: input.domain,
     order: input.order ?? DefaultBuiltinContributionOrder,
-    source: input.source ?? null,
+    source: toNullable(input.source),
+    tabLabelKey: toNullable(input.tabLabelKey),
     render: input.render,
   }
 }

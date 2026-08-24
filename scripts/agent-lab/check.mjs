@@ -285,6 +285,53 @@ for (const argument of ['--help', '-h', 'help']) {
   }
 }
 
+const missingModelSelection = spawnSync(
+  process.execPath,
+  [
+    resolve(root, 'src/devtools/agent-lab/cli.ts'),
+    'run',
+    '--task',
+    'project-001-update-service-timeout',
+    '--plan',
+  ],
+  { encoding: 'utf8' }
+)
+if (
+  missingModelSelection.status === 0 ||
+  !`${missingModelSelection.stderr}${missingModelSelection.stdout}`.includes('--provider is required')
+) {
+  fail('model-calling commands still accept an inherited/default provider')
+}
+
+const explicitModelSelection = spawnSync(
+  process.execPath,
+  [
+    resolve(root, 'src/devtools/agent-lab/cli.ts'),
+    'run',
+    '--task',
+    'project-001-update-service-timeout',
+    '--provider',
+    'example-provider',
+    '--model',
+    'example/model-v2',
+    '--plan',
+  ],
+  { encoding: 'utf8' }
+)
+if (explicitModelSelection.status !== 0) {
+  fail(`explicit provider/model plan failed: ${explicitModelSelection.stderr}`)
+}
+const explicitPlan = JSON.parse(explicitModelSelection.stdout)
+const plannedConfig = explicitPlan.journey?.legs?.[0]?.driverParameters?.config
+if (
+  explicitPlan.modelSelection?.provider !== 'example-provider' ||
+  explicitPlan.modelSelection?.model !== 'example/model-v2' ||
+  plannedConfig?.provider !== 'example-provider' ||
+  plannedConfig?.model !== 'example/model-v2'
+) {
+  fail('explicit arbitrary provider/model did not reach the journey plan')
+}
+
 const cleanPreview = spawnSync(process.execPath, [resolve(root, 'src/devtools/agent-lab/cli.ts'), 'clean'], {
   encoding: 'utf8',
   env: {

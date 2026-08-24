@@ -43,6 +43,7 @@ import type { DesktopMemoryAdapter } from './memory'
 export function assembleChat(deps: {
   executionRuntime: ExecutionRuntime
   configService: ConfigService
+  isEngineRuntimeEnabled: () => boolean
   workspaceRuntime: WorkspaceRuntime
   velarHookRuntime: VelarHookRuntime
   memoryAdapter: DesktopMemoryAdapter
@@ -57,6 +58,7 @@ export function assembleChat(deps: {
   const {
     executionRuntime,
     configService,
+    isEngineRuntimeEnabled,
     workspaceRuntime,
     velarHookRuntime,
     memoryAdapter,
@@ -147,7 +149,7 @@ export function assembleChat(deps: {
   const engineSessionService = getEngineSessionService()
   const engineExecutionCoordinator = new EngineExecutionCoordinator(
     engineSessionService,
-    () => configService.systemConfig.advancedRuntime.agentEnginesEnabled,
+    isEngineRuntimeEnabled,
     // 引擎流桥外面套一层 hook 事件记账：不套的话 events/stream/follow 对引擎会话整体失明
     //（流只经引擎协调器，从不路过 Solo 协调器那条唯一的记账点）。
     (window, sourceSessionId) =>
@@ -175,6 +177,7 @@ export function assembleChat(deps: {
       turnContextFanIn,
       memoryTurnRecall: memoryAdapter.turnRecall,
       engineExecutionCoordinator,
+      isEngineRuntimeEnabled,
       memoryEvidenceBridge: memoryAdapter.evidenceBridge,
       memorySuggestionSource: memoryRuntime.memoryDomainService,
       chatLedgerMirror,

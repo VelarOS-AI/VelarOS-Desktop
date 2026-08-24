@@ -25,6 +25,8 @@ export interface ChatSendRequest extends Omit<
   workspaceRoot?: LooseOptional<string>
   space?: DesktopCapabilityScope
   provider?: ChatProviderId
+  /** Hook/Agent Lab 专用：禁止对显式 provider/model 做默认回退。 */
+  requireExactModel?: boolean
   /**
    * 外部引擎会话的本轮覆盖项（模型 / 推理档 / 语气 / 目标模式）。
    *

@@ -168,7 +168,7 @@ export interface SystemAppResourcePluginConfig {
 export interface SystemAdvancedRuntimeConfig {
   runProfileOverride: RunProfileSelectionId
   maxConcurrentSubAgents: number
-  /** 外部 Claude Code / Codex 会话总门；默认关闭。 */
+  /** @deprecated 历史配置兼容位；开发引擎的唯一启停源已改为 velaros.agent-engines Mod。 */
   agentEnginesEnabled: boolean
   workspaceSandboxEnabled: boolean
   systemNotificationsEnabled: boolean

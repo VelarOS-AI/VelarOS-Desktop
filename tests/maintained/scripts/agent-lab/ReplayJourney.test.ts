@@ -11,7 +11,7 @@ import {
   getDesktopRealTask,
 } from '../../../../src/devtools/agent-lab/TaskCatalog'
 
-void test('routes only vision-required real tasks to the configured vision test model', () => {
+void test('keeps real-task templates model-neutral instead of inheriting a default model', () => {
   const visionTasks = DesktopRealTaskCatalog.filter(
     (task) => task.coverage.modelRequirement === 'vision'
   )
@@ -23,14 +23,24 @@ void test('routes only vision-required real tasks to the configured vision test 
   ])
   assert.ok(textTask)
 
-  for (const visionTask of visionTasks) {
-    assert.deepEqual(
-      replayJourney(visionTask).legs[0]?.driverParameters,
-      { config: { provider: 'test-provider', model: 'vision-model' } },
-      visionTask.id
-    )
-  }
+  for (const visionTask of visionTasks)
+    assert.deepEqual(replayJourney(visionTask).legs[0]?.driverParameters, {}, visionTask.id)
   assert.deepEqual(replayJourney(textTask).legs[0]?.driverParameters, {})
+})
+
+void test('pins an arbitrary explicit provider and model for both text and vision tasks', () => {
+  const selection = { provider: 'example-provider', model: 'example/model-v2' }
+  const textTask = getDesktopRealTask('project-001-update-service-timeout')
+  const visionTask = DesktopRealTaskCatalog.find(
+    (task) => task.coverage.modelRequirement === 'vision'
+  )
+  assert.ok(selection && textTask && visionTask)
+
+  for (const task of [textTask, visionTask]) {
+    assert.deepEqual(replayJourney(task, { modelSelection: selection }).legs[0]?.driverParameters, {
+      config: selection,
+    })
+  }
 })
 
 void test('uses one durable conversation and one shared workspace across real-task commands and surfaces', () => {

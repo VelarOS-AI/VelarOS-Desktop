@@ -1,4 +1,4 @@
-import { type ReactElement, useCallback, useEffect, useState } from 'react'
+import { type ReactElement, useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import { NumberInput } from '@velaros-ai/ui/primitives/forms/NumberInput'
@@ -11,6 +11,7 @@ import {
   SettingsStatus,
 } from '@velaros-ai/ui/product/layout/Settings'
 
+import { useTimerScope } from '@hooks/generic'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
@@ -23,18 +24,21 @@ import { WebSearchModId } from '../../identity'
 
 interface WebSearchSettingsForm {
   provider: WebSearchProviderMode
-  providerId: string
-  baseUrl: string
   searchDepth: WebSearchDepth
   maxResults: number
   includeAnswer: boolean
   requestTimeoutMs: number
 }
 
+const ProviderLabels = Object.freeze({
+  tavily: 'Tavily',
+  exa: 'Exa',
+  brave: 'Brave Search',
+  firecrawl: 'Firecrawl',
+} satisfies Record<WebSearchProviderMode, string>)
+
 const DefaultForm: WebSearchSettingsForm = {
-  provider: 'provider-script',
-  providerId: '',
-  baseUrl: 'https://api.tavily.com',
+  provider: 'tavily',
   searchDepth: 'auto',
   maxResults: 5,
   includeAnswer: true,
@@ -49,13 +53,15 @@ function readNumber(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback
 }
 
+function isWebSearchProvider(value: string): value is WebSearchProviderMode {
+  return value === 'tavily' || value === 'exa' || value === 'brave' || value === 'firecrawl'
+}
+
 function hydrateForm(values: Readonly<Record<string, unknown>>): WebSearchSettingsForm {
-  const provider = readString(values[WebSearchSettingKeys.provider], DefaultForm.provider)
+  const providerValue = readString(values[WebSearchSettingKeys.provider], DefaultForm.provider)
   const depth = readString(values[WebSearchSettingKeys.searchDepth], DefaultForm.searchDepth)
   return {
-    provider: provider === 'tavily' ? 'tavily' : 'provider-script',
-    providerId: readString(values[WebSearchSettingKeys.providerId], DefaultForm.providerId),
-    baseUrl: readString(values[WebSearchSettingKeys.baseUrl], DefaultForm.baseUrl),
+    provider: isWebSearchProvider(providerValue) ? providerValue : DefaultForm.provider,
     searchDepth: depth === 'basic' || depth === 'advanced' ? depth : 'auto',
     maxResults: Math.min(
       8,
@@ -69,14 +75,47 @@ function hydrateForm(values: Readonly<Record<string, unknown>>): WebSearchSettin
   }
 }
 
+function serializeForm(form: WebSearchSettingsForm): string {
+  return JSON.stringify(form)
+}
+
 export function WebSearchSettingsSection(): ReactElement {
   const { t } = useI18n()
   const [form, setForm] = useState(DefaultForm)
   const [apiKey, setApiKey] = useState('')
-  const [credentialConfigured, setCredentialConfigured] = useState(false)
+  const [configuredProviders, setConfiguredProviders] = useState<
+    readonly WebSearchProviderMode[]
+  >([])
   const [encryptionAvailable, setEncryptionAvailable] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [status, setStatus] = useState<Nullable<{ tone: 'success' | 'danger'; text: string }>>(null)
+  const [status, setStatus] = useState<
+    Nullable<{ tone: 'info' | 'success' | 'danger'; text: string }>
+  >(null)
+  const hydratedRef = useRef(false)
+  const mountedRef = useRef(true)
+  const lastSavedFormRef = useRef(serializeForm(DefaultForm))
+  const settingsRevisionRef = useRef(0)
+  const credentialRevisionRef = useRef(0)
+  const pendingSaveCountRef = useRef(0)
+  const saveQueueRef = useRef(Promise.resolve())
+  const timers = useTimerScope('WebSearchSettingsSection')
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
+  const beginSaving = useCallback(() => {
+    pendingSaveCountRef.current += 1
+    if (mountedRef.current) setSaving(true)
+  }, [])
+
+  const finishSaving = useCallback(() => {
+    pendingSaveCountRef.current = Math.max(0, pendingSaveCountRef.current - 1)
+    if (mountedRef.current) setSaving(pendingSaveCountRef.current > 0)
+  }, [])
 
   const load = useCallback(async (): Promise<void> => {
     const [settingsResult, credentialResult] = await Promise.all([
@@ -87,68 +126,144 @@ export function WebSearchSettingsSection(): ReactElement {
       setStatus({ tone: 'danger', text: settingsResult.error.message })
       return
     }
-    setForm(hydrateForm(settingsResult.data[WebSearchModId] ?? {}))
+    const nextForm = hydrateForm(settingsResult.data[WebSearchModId] ?? {})
+    lastSavedFormRef.current = serializeForm(nextForm)
+    setForm(nextForm)
     if (!credentialResult.ok) {
       setStatus({ tone: 'danger', text: credentialResult.error.message })
+      hydratedRef.current = true
       return
     }
-    setCredentialConfigured(credentialResult.data.configured)
+    setConfiguredProviders(credentialResult.data.configuredProviders)
     setEncryptionAvailable(credentialResult.data.encryptionAvailable)
+    hydratedRef.current = true
   }, [])
 
   useEffect(() => {
     void load()
   }, [load])
 
-  const save = async (): Promise<void> => {
-    setSaving(true)
-    setStatus(null)
-    try {
-      const settingsResult = await rendererIpc.settings.patchModSettings({
-        modId: WebSearchModId,
-        values: {
-          [WebSearchSettingKeys.provider]: form.provider,
-          [WebSearchSettingKeys.providerId]: form.providerId.trim(),
-          [WebSearchSettingKeys.baseUrl]: form.baseUrl.trim(),
-          [WebSearchSettingKeys.searchDepth]: form.searchDepth,
-          [WebSearchSettingKeys.maxResults]: form.maxResults,
-          [WebSearchSettingKeys.includeAnswer]: form.includeAnswer,
-          [WebSearchSettingKeys.requestTimeoutMs]: form.requestTimeoutMs,
-        },
+  /** 普通参数 450ms 防抖，并串行写入，保证较慢的旧请求不会覆盖较新的值。 */
+  useEffect(() => {
+    const signature = serializeForm(form)
+    const revision = ++settingsRevisionRef.current
+    if (!hydratedRef.current) return
+    // 若另一次写已在途，即便当前值等于上次落盘值，也要排到旧写之后把最终 UI 值写回。
+    if (signature === lastSavedFormRef.current && pendingSaveCountRef.current === 0) return
+    const lease = timers.after(450, () => {
+      beginSaving()
+      if (mountedRef.current)
+        setStatus({ tone: 'info', text: t('settings.webSearchAutoSaving') })
+      saveQueueRef.current = saveQueueRef.current.then(async () => {
+        try {
+          const result = await rendererIpc.settings.patchModSettings({
+            modId: WebSearchModId,
+            values: {
+              [WebSearchSettingKeys.provider]: form.provider,
+              [WebSearchSettingKeys.searchDepth]: form.searchDepth,
+              [WebSearchSettingKeys.maxResults]: form.maxResults,
+              [WebSearchSettingKeys.includeAnswer]: form.includeAnswer,
+              [WebSearchSettingKeys.requestTimeoutMs]: form.requestTimeoutMs,
+            },
+          })
+          if (!result.ok) {
+            if (mountedRef.current && revision === settingsRevisionRef.current)
+              setStatus({ tone: 'danger', text: result.error.message })
+            return
+          }
+          lastSavedFormRef.current = signature
+          if (mountedRef.current && revision === settingsRevisionRef.current)
+            setStatus({ tone: 'success', text: t('settings.webSearchAutoSaved') })
+        } catch (error) {
+          if (mountedRef.current && revision === settingsRevisionRef.current)
+            setStatus({
+              tone: 'danger',
+              text: error instanceof Error ? error.message : String(error),
+            })
+        } finally {
+          finishSaving()
+        }
       })
-      if (!settingsResult.ok) {
-        setStatus({ tone: 'danger', text: settingsResult.error.message })
+    })
+    return () => {
+      lease.cancel()
+    }
+  }, [beginSaving, finishSaving, form, t, timers])
+
+  /** 密钥在停止输入后自动加密保存；每个服务单独占一位，不会相互覆盖。 */
+  useEffect(() => {
+    const revision = ++credentialRevisionRef.current
+    const trimmed = apiKey.trim()
+    if (!hydratedRef.current || !trimmed) return
+    const provider = form.provider
+    const lease = timers.after(700, () => {
+      beginSaving()
+      if (mountedRef.current)
+        setStatus({ tone: 'info', text: t('settings.webSearchAutoSaving') })
+      saveQueueRef.current = saveQueueRef.current.then(async () => {
+        try {
+          const result = await rendererIpc.settings.setWebSearchApiKey({
+            provider,
+            apiKey: trimmed,
+          })
+          if (!result.ok) {
+            if (mountedRef.current && revision === credentialRevisionRef.current)
+              setStatus({ tone: 'danger', text: result.error.message })
+            return
+          }
+          if (mountedRef.current) {
+            setConfiguredProviders((current) =>
+              current.includes(provider) ? current : [...current, provider]
+            )
+            setApiKey((current) => (current.trim() === trimmed ? '' : current))
+            if (revision === credentialRevisionRef.current)
+              setStatus({
+                tone: 'success',
+                text: t('settings.webSearchApiKeySaved', { provider: ProviderLabels[provider] }),
+              })
+          }
+        } catch (error) {
+          if (mountedRef.current && revision === credentialRevisionRef.current)
+            setStatus({
+              tone: 'danger',
+              text: error instanceof Error ? error.message : String(error),
+            })
+        } finally {
+          finishSaving()
+        }
+      })
+    })
+    return () => {
+      lease.cancel()
+    }
+  }, [apiKey, beginSaving, finishSaving, form.provider, t, timers])
+
+  const clearCredential = async (): Promise<void> => {
+    const provider = form.provider
+    beginSaving()
+    try {
+      const result = await rendererIpc.settings.setWebSearchApiKey({ provider, apiKey: '' })
+      if (!result.ok) {
+        setStatus({ tone: 'danger', text: result.error.message })
         return
       }
-      if (apiKey.trim()) {
-        const credentialResult = await rendererIpc.settings.setWebSearchApiKey({ apiKey })
-        if (!credentialResult.ok) {
-          setStatus({ tone: 'danger', text: credentialResult.error.message })
-          return
-        }
-        setApiKey('')
-        setCredentialConfigured(true)
-      }
-      setStatus({ tone: 'success', text: t('settings.webSearchSaved') })
+      setApiKey('')
+      setConfiguredProviders((current) => current.filter((item) => item !== provider))
+      setStatus({
+        tone: 'success',
+        text: t('settings.webSearchApiKeyCleared', { provider: ProviderLabels[provider] }),
+      })
     } catch (error) {
-      setStatus({ tone: 'danger', text: error instanceof Error ? error.message : String(error) })
+      setStatus({
+        tone: 'danger',
+        text: error instanceof Error ? error.message : String(error),
+      })
     } finally {
-      setSaving(false)
+      finishSaving()
     }
   }
 
-  const clearCredential = async (): Promise<void> => {
-    setSaving(true)
-    const result = await rendererIpc.settings.setWebSearchApiKey({ apiKey: '' })
-    setSaving(false)
-    if (!result.ok) {
-      setStatus({ tone: 'danger', text: result.error.message })
-      return
-    }
-    setApiKey('')
-    setCredentialConfigured(false)
-    setStatus({ tone: 'success', text: t('settings.webSearchApiKeyCleared') })
-  }
+  const credentialConfigured = configuredProviders.includes(form.provider)
 
   return (
     <SettingsSection
@@ -163,96 +278,76 @@ export function WebSearchSettingsSection(): ReactElement {
         >
           <Select<WebSearchProviderMode>
             value={form.provider}
-            options={[
-              { value: 'provider-script', label: 'Provider Script' },
-              { value: 'tavily', label: 'Tavily API' },
-            ]}
-            onChange={(provider) => setForm((current) => ({ ...current, provider }))}
+            options={Object.entries(ProviderLabels).map(([value, label]) => ({
+              value: value as WebSearchProviderMode,
+              label,
+            }))}
+            onChange={(provider) => {
+              setApiKey('')
+              setForm((current) => ({ ...current, provider }))
+            }}
           />
         </SettingsRow>
-
-        {form.provider === 'provider-script' ? (
-          <SettingsRow
-            title="Provider ID"
-            description={t('settings.webSearchProviderIdDescription')}
-            control="lg"
-          >
-            <Input
-              value={form.providerId}
-              placeholder={t('settings.webSearchProviderIdPlaceholder')}
-              onChange={(event) =>
-                setForm((current) => ({ ...current, providerId: event.target.value }))
-              }
-            />
-          </SettingsRow>
-        ) : (
-          <>
-            <SettingsRow
-              title={t('settings.webSearchEndpointTitle')}
-              description={t('settings.webSearchEndpointDescription')}
-              control="lg"
-            >
-              <Input
-                value={form.baseUrl}
-                placeholder="https://api.tavily.com"
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, baseUrl: event.target.value }))
-                }
-              />
-            </SettingsRow>
-            <SettingsRow
-              title="API key"
-              description={
-                credentialConfigured
-                  ? t('settings.webSearchApiKeyConfiguredDescription')
-                  : t('settings.webSearchApiKeyDescription')
-              }
-              action={
-                credentialConfigured ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={saving}
-                    onClick={() => void clearCredential()}
-                  >
-                    {t('settings.webSearchClearAction')}
-                  </Button>
-                ) : null
-              }
-              control="lg"
-            >
-              <Input
-                type="password"
-                value={apiKey}
-                autoComplete="off"
-                disabled={!encryptionAvailable}
-                placeholder={
-                  encryptionAvailable
-                    ? credentialConfigured
-                      ? t('settings.webSearchApiKeyConfiguredPlaceholder')
-                      : t('settings.webSearchApiKeyPlaceholder')
-                    : t('settings.webSearchSecureStorageUnavailable')
-                }
-                onChange={(event) => setApiKey(event.target.value)}
-              />
-            </SettingsRow>
-          </>
-        )}
 
         <SettingsRow
-          title={t('settings.webSearchDepthTitle')}
-          description={t('settings.webSearchDepthDescription')}
+          title="API key"
+          description={
+            credentialConfigured
+              ? t('settings.webSearchApiKeyConfiguredDescription', {
+                  provider: ProviderLabels[form.provider],
+                })
+              : t('settings.webSearchApiKeyDescription', {
+                  provider: ProviderLabels[form.provider],
+                })
+          }
+          action={
+            credentialConfigured ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={saving || !!apiKey.trim()}
+                onClick={() => void clearCredential()}
+              >
+                {t('settings.webSearchClearAction')}
+              </Button>
+            ) : null
+          }
+          control="lg"
         >
-          <Select<WebSearchDepth>
-            value={form.searchDepth}
-            options={[
-              { value: 'auto', label: t('settings.webSearchDepthAuto') },
-              { value: 'basic', label: 'Basic' },
-              { value: 'advanced', label: 'Advanced' },
-            ]}
-            onChange={(searchDepth) => setForm((current) => ({ ...current, searchDepth }))}
+          <Input
+            type="password"
+            value={apiKey}
+            autoComplete="off"
+            disabled={!encryptionAvailable}
+            placeholder={
+              encryptionAvailable
+                ? credentialConfigured
+                  ? t('settings.webSearchApiKeyConfiguredPlaceholder')
+                  : t('settings.webSearchApiKeyPlaceholder', {
+                      provider: ProviderLabels[form.provider],
+                    })
+                : t('settings.webSearchSecureStorageUnavailable')
+            }
+            onChange={(event) => setApiKey(event.target.value)}
           />
         </SettingsRow>
+
+        {(form.provider === 'tavily' || form.provider === 'exa') && (
+          <SettingsRow
+            title={t('settings.webSearchDepthTitle')}
+            description={t('settings.webSearchDepthDescription')}
+          >
+            <Select<WebSearchDepth>
+              value={form.searchDepth}
+              options={[
+                { value: 'auto', label: t('settings.webSearchDepthAuto') },
+                { value: 'basic', label: 'Basic' },
+                { value: 'advanced', label: 'Advanced' },
+              ]}
+              onChange={(searchDepth) => setForm((current) => ({ ...current, searchDepth }))}
+            />
+          </SettingsRow>
+        )}
         <SettingsRow
           title={t('settings.webSearchMaxResultsTitle')}
           description={t('settings.webSearchMaxResultsDescription')}
@@ -278,25 +373,19 @@ export function WebSearchSettingsSection(): ReactElement {
             }
           />
         </SettingsRow>
-        <SettingsRow
-          title={t('settings.webSearchIncludeAnswerTitle')}
-          description={t('settings.webSearchIncludeAnswerDescription')}
-        >
-          <Switch
-            checked={form.includeAnswer}
-            onCheckedChange={(includeAnswer) =>
-              setForm((current) => ({ ...current, includeAnswer }))
-            }
-          />
-        </SettingsRow>
-        <SettingsRow
-          title={t('settings.webSearchSaveTitle')}
-          description={t('settings.webSearchSaveDescription')}
-        >
-          <Button size="sm" disabled={saving} onClick={() => void save()}>
-            {saving ? t('settings.webSearchSavingAction') : t('settings.webSearchSaveAction')}
-          </Button>
-        </SettingsRow>
+        {form.provider === 'tavily' && (
+          <SettingsRow
+            title={t('settings.webSearchIncludeAnswerTitle')}
+            description={t('settings.webSearchIncludeAnswerDescription')}
+          >
+            <Switch
+              checked={form.includeAnswer}
+              onCheckedChange={(includeAnswer) =>
+                setForm((current) => ({ ...current, includeAnswer }))
+              }
+            />
+          </SettingsRow>
+        )}
       </SettingsCard>
     </SettingsSection>
   )

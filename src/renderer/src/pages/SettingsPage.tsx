@@ -10,17 +10,18 @@ import { TabsContent } from '@velaros-ai/ui/primitives/layout/Tabs'
 
 import {
   BuiltinSettingsContributions,
+  filterActiveModSettingsContributions,
   materializeModSettingsContributions,
   SettingsTabsFrame,
 } from '@components/settings'
 import { RenderErrorBoundary, renderErrorSelfHealPort } from '@components/shell/RenderErrorBoundary'
-import { useModSettings } from '@hooks/settings/useModSettings'
 import { useModSettingValues } from '@hooks/settings/useModSettingValues'
 import {
   type SettingsFocusTarget,
   type SettingsTab,
   useSettingsPageModel,
 } from '@hooks/settings/useSettingsPageModel'
+import { useShellModOverview } from '@/features/shell/contributions/useShellContributions'
 import { useI18n } from '@/i18n'
 import { getVisibleSettingsTabDefinitions } from '@/pages/registry/settingsPageTabs'
 
@@ -40,13 +41,18 @@ function SettingsPage({
   const { t } = useI18n()
   // 注册清单的合成落在页面层：`hooks/settings` 不得 import `components/settings`，而
   // `components/settings` 必须保持 render-only——两侧目录边界夹出来的唯一合法落点就是这里。
-  const { overview } = useModSettings()
+  // 与页面/侧栏等 Mod 表面共用同一份运行态快照；启停通知到达时 CLI 页签当场增删。
+  const overview = useShellModOverview()
   const { values, setValue } = useModSettingValues()
   const contributions = useMemo(
-    () => [
-      ...BuiltinSettingsContributions,
-      ...materializeModSettingsContributions(overview, values, setValue),
-    ],
+    () =>
+      filterActiveModSettingsContributions(
+        [
+          ...BuiltinSettingsContributions,
+          ...materializeModSettingsContributions(overview, values, setValue),
+        ],
+        overview
+      ),
     [overview, setValue, values]
   )
   const model = useSettingsPageModel({

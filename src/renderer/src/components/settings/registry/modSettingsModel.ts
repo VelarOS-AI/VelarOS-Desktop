@@ -7,6 +7,8 @@ import type {
   SystemModPackDescriptor,
 } from '@velaros/ipc'
 
+import type { SettingsContribution } from './settingsContributionRegistry'
+
 /**
  * mod 设置的纯模型层：**声明 × 落盘值 → 可渲染取值**，零 React。
  *
@@ -23,7 +25,28 @@ interface ModSettingsGroupBinding {
 
 /** 激活态：只有这两态的 mod 会渲染设置区（蓝图 §3.5 修订第 2 条「装了才出现」）。 */
 function isActivePack(pack: SystemModPackDescriptor): boolean {
-  return pack.status === 'active' || pack.status === 'partial'
+  return pack.enabled && (pack.status === 'active' || pack.status === 'partial')
+}
+
+/**
+ * 用主进程 Mod 激活报告裁剪所有带来源标记的设置贡献。
+ *
+ * 官方编译期 Mod 与外部 Mod 在注册表里都只靠 `source.modId` 表明归属，因此这里不认识任何具体
+ * Mod。快照未到时只保留 Host 自有分区；停用、拒载或启用但未成功激活的 Mod 都没有界面残留。
+ */
+export function filterActiveModSettingsContributions(
+  contributions: readonly SettingsContribution[],
+  overview: Nullable<SystemModOverview>
+): readonly SettingsContribution[] {
+  const activeModIds = new Set(
+    [...(overview?.packs ?? []), ...(overview?.bundled ?? [])]
+      .filter(isActivePack)
+      .map((pack) => pack.id)
+  )
+
+  return contributions.filter(
+    (contribution) => contribution.source === null || activeModIds.has(contribution.source.modId)
+  )
 }
 
 /**

@@ -15,11 +15,19 @@ import { ComputerUseModId, createComputerUseBundledModDefinition } from './compu
 import { createDevelopmentBundledModDefinition, DevelopmentModId } from './development'
 import { createFlaggedTasksBundledModDefinition, FlaggedTasksModId } from './flagged-tasks'
 import { DesktopOfficialModIds } from './identityCatalog'
+import {
+  createImageGenerationBundledModDefinition,
+  ImageGenerationModId,
+} from './image-generation'
 import { createMemoryBundledModDefinition, MemoryModId } from './memory'
 import { createOfficeBundledModDefinition, OfficeModId } from './office'
 import { createProjectBundledModDefinition, ProjectModId } from './project'
 import { createScheduledTasksBundledModDefinition, ScheduledTasksModId } from './scheduled-tasks'
 import { createSystemBundledModDefinition, SystemModId } from './system'
+import {
+  createVideoGenerationBundledModDefinition,
+  VideoGenerationModId,
+} from './video-generation'
 import { createWebAgentBridgeBundledModDefinition, WebAgentBridgeModId } from './web-agent-bridge'
 import { createWebSearchBundledModDefinition, WebSearchModId } from './web-search'
 
@@ -91,27 +99,43 @@ const RequiredBundledModCatalog = Object.freeze([
     id: WebSearchModId,
     createDefinition: createWebSearchBundledModDefinition,
     releasePolicy: 'required',
-    // 联网能力可在设置里选 provider/端点；当前作为 Agent 基础能力包随产品统一交付。
-    userVisibility: 'hidden',
+    // 联网搜索依赖用户选择第三方服务并配置密钥，是明确的用户级能力 Mod，不是宿主基础设施。
+    userVisibility: 'mods-page',
+  },
+  {
+    id: ImageGenerationModId,
+    createDefinition: createImageGenerationBundledModDefinition,
+    releasePolicy: 'required',
+    // 第三方图像服务与用户密钥都由用户管理；能力默认开，但必须在 Mods 页可见可停。
+    userVisibility: 'mods-page',
+  },
+  {
+    id: VideoGenerationModId,
+    createDefinition: createVideoGenerationBundledModDefinition,
+    releasePolicy: 'required',
+    // 视频生成同样是外部计费服务，不属于宿主内部基础设施。
+    userVisibility: 'mods-page',
   },
   {
     id: CliConnectorsModId,
     createDefinition: createCliConnectorsBundledModDefinition,
     releasePolicy: 'required',
-    // 设置页管理探针与安装引导；Mod 本体是标准工具能力包，不在 Mods 页重复露出。
-    userVisibility: 'hidden',
+    // 第三方 CLI 的发现、安装与授权由用户决定；标准工具装配仍走 Mod，但必须可见可停。
+    userVisibility: 'mods-page',
   },
   {
     id: AgentEnginesModId,
     createDefinition: createAgentEnginesBundledModDefinition,
     releasePolicy: 'required',
-    userVisibility: 'hidden',
+    // Claude Code / Codex 是外部执行引擎接入，不属于 Desktop 内部运行基础设施。
+    userVisibility: 'mods-page',
   },
   {
     id: WebAgentBridgeModId,
     createDefinition: createWebAgentBridgeBundledModDefinition,
     releasePolicy: 'required',
-    userVisibility: 'hidden',
+    // 网页会话桥接依赖外部浏览器扩展与显式配对，是用户管理的外部接入能力。
+    userVisibility: 'mods-page',
   },
 ] satisfies readonly DesktopBundledModCatalogEntry[])
 
