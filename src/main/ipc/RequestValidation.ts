@@ -43,10 +43,7 @@ const MediaGenerationCredentialStatusRequestSchema = z.object({
 const MediaGenerationSetApiKeyRequestSchema = z
   .object({
     kind: z.enum(MediaGenerationKinds),
-    provider: z.union([
-      z.enum(ImageGenerationProviderIds),
-      z.enum(VideoGenerationProviderIds),
-    ]),
+    provider: z.union([z.enum(ImageGenerationProviderIds), z.enum(VideoGenerationProviderIds)]),
     apiKey: z.string().max(8_192),
   })
   .superRefine((value, context) => {
@@ -389,15 +386,18 @@ const CloudFeedbackSubmissionSchema = z.looseObject({
   message: z.string().trim().min(1).max(10_000),
   appVersion: z.string().trim().min(1).max(100),
   platform: z.string().trim().min(1).max(200),
-  images: z
-    .array(
-      z.looseObject({
-        name: z.string().min(1).max(255),
-        mediaType: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/gif']),
-        bytes: z.instanceof(Uint8Array),
-      })
-    )
-    .max(4),
+  evidencePackage: z.looseObject({
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(255)
+      .regex(/\.zip$/iu),
+    mediaType: z.literal('application/zip'),
+    bytes: z
+      .instanceof(Uint8Array)
+      .refine((bytes) => bytes.byteLength > 0 && bytes.byteLength <= 60 * 1_024 * 1_024),
+  }),
 })
 
 const IpcRequestArgSchemas = {

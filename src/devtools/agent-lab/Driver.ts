@@ -1,5 +1,7 @@
 // 用途：把内部 Agent、Codex、Claude Code 的原生会话生命周期接到同一连续旅程协议。
 import { randomUUID } from 'node:crypto'
+import { readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
 import { createVelarHooksDriver, VelarHooksClient } from '@velaros-ai/agent-lab/drivers'
@@ -15,10 +17,12 @@ import type {
   SessionHandle,
   TranscriptBlock,
   TrialSpec,
+  WatchSample,
 } from '@velaros-ai/agent-lab/protocol'
 import { ObservationFaces } from '@velaros-ai/agent-lab/protocol'
 
 import { DesktopCorpusRuntimeManager } from './corpus/CorpusRuntime'
+import type { ScenarioUserEvent } from './scenarios/Definition'
 import {
   type CampaignAttemptRecord,
   isMatchingCampaignAttempt,
@@ -36,6 +40,105 @@ export type DesktopExecutorId = (typeof DesktopExecutorIds)[number]
 
 function isRecord(value: JsonValue | undefined): value is JsonObject {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+interface ScenarioEventRecord {
+  readonly id: string
+  readonly trigger: ScenarioUserEvent['trigger']
+  readonly message: string
+  readonly deliveredAt: number
+  readonly delivery: 'running-guidance' | 'checkpoint-followup'
+}
+
+interface ScenarioExecutionState {
+  readonly startedAt: number
+  readonly events: readonly ScenarioUserEvent[]
+  readonly delivered: Map<string, ScenarioEventRecord>
+  lastWatchSignature: string | null
+  lastWatchAt: number
+}
+
+function scenarioEvents(leg: LegSpec): readonly ScenarioUserEvent[] {
+  if (!Array.isArray(leg.driverParameters.scenarioEvents)) return []
+  return leg.driverParameters.scenarioEvents.flatMap((value) => {
+    if (!isRecord(value) || typeof value.id !== 'string' || typeof value.message !== 'string') return []
+    const trigger = value.trigger
+    if (!isRecord(trigger) || typeof trigger.kind !== 'string') return []
+    if (trigger.kind === 'first-tool-error') return [{ id: value.id, message: value.message, trigger: { kind: trigger.kind } }]
+    if (
+      (trigger.kind === 'elapsed-ms' ||
+        trigger.kind === 'tool-calls' ||
+        trigger.kind === 'context-percent') &&
+      typeof trigger.atLeast === 'number' &&
+      Number.isFinite(trigger.atLeast) &&
+      trigger.atLeast >= 0
+    ) return [
+        {
+          id: value.id,
+          message: value.message,
+          trigger: { kind: trigger.kind, atLeast: trigger.atLeast },
+        } as ScenarioUserEvent,
+      ]
+    return []
+  })
+}
+
+function scenarioToolCalls(sample: WatchSample) {
+  return sample.observation.turns.flatMap((turn) => turn.toolCalls)
+}
+
+function eventIsDue(
+  event: ScenarioUserEvent,
+  state: ScenarioExecutionState,
+  sample: WatchSample
+): boolean {
+  if (event.trigger.kind === 'elapsed-ms') return Date.now() - state.startedAt >= event.trigger.atLeast
+  const calls = scenarioToolCalls(sample)
+  if (event.trigger.kind === 'tool-calls') return calls.length >= event.trigger.atLeast
+  if (event.trigger.kind === 'first-tool-error') return calls.some((call) => call.isError === true)
+  return (sample.observation.runtime?.contextPercent ?? 0) >= event.trigger.atLeast
+}
+
+function scenarioTracePath(session: SessionHandle): string | null {
+  const root = session.metadata.workspaceRoot
+  return typeof root === 'string' ? join(root, '.agent-lab-scenario-events.json') : null
+}
+
+async function readDeliveredScenarioEvents(session: SessionHandle): Promise<ScenarioEventRecord[]> {
+  const path = scenarioTracePath(session)
+  if (!path) return []
+  const value = await readFile(path, 'utf8').then(JSON.parse).catch(() => null)
+  if (!value || typeof value !== 'object' || !Array.isArray(value.events)) return []
+  return value.events.filter(
+    (event: unknown): event is ScenarioEventRecord =>
+      !!event &&
+      typeof event === 'object' &&
+      typeof (event as ScenarioEventRecord).id === 'string' &&
+      typeof (event as ScenarioEventRecord).deliveredAt === 'number'
+  )
+}
+
+async function persistScenarioEvents(
+  session: SessionHandle,
+  state: ScenarioExecutionState
+): Promise<void> {
+  const path = scenarioTracePath(session)
+  if (!path) return
+  await writeFile(
+    path,
+    `${JSON.stringify(
+      {
+        schema: 'velaros/agent-lab-scenario-events@1',
+        sessionId: session.externalId ?? session.id,
+        startedAt: state.startedAt,
+        updatedAt: Date.now(),
+        events: [...state.delivered.values()],
+      },
+      null,
+      2
+    )}\n`,
+    'utf8'
+  )
 }
 
 function requireSuccess(
@@ -212,6 +315,7 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
       retryMs: 1_000,
     })
   const corpusRuntime = new DesktopCorpusRuntimeManager()
+  const scenarioStates = new Map<string, ScenarioExecutionState>()
   const attempts = new Map<
     string,
     {
@@ -246,7 +350,7 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
       }
     },
     classifyUnavailable: external ? externalExecutorUnavailable : modelInputUnavailable,
-    observationScope: 'leg',
+    observationScope: options.journey.tags.includes('real-scenario') ? 'session' : 'leg',
     prepare: async (session, setup) => {
       if (options.trial.arm) {
         const response = await client.command({
@@ -462,6 +566,17 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
         (prompt) => corpusRuntime.renderPrompt(session, prompt),
         attempt ? desktopWorkTurnContract(attempt.record, attempt.workspaceState) : undefined
       )
+      const events = scenarioEvents(projected)
+      if (events.length > 0 && !scenarioStates.has(session.id)) {
+        const previous = await readDeliveredScenarioEvents(session)
+        scenarioStates.set(session.id, {
+          startedAt: Date.now(),
+          events,
+          delivered: new Map(previous.map((event) => [event.id, event])),
+          lastWatchSignature: null,
+          lastWatchAt: 0,
+        })
+      }
       if (attempt?.recovered) {
         const projectedDigest = promptDigest(projected.prompt)
         if (attempt.record.promptDigest !== projectedDigest) {
@@ -538,14 +653,114 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
           reason: 'Desktop Agent Lab intentionally interrupted this leg',
         }
       const recoveredAttempt = attempts.get(session.id)
+      const scenarioState = scenarioStates.get(session.id)
+      const watchedRequest = scenarioState
+        ? {
+            ...request,
+            onSample: async (sample: WatchSample) => {
+              const calls = scenarioToolCalls(sample)
+              const toolErrors = calls.filter((call) => call.isError === true).length
+              const contextPercent = sample.observation.runtime?.contextPercent ?? null
+              const signature = `${calls.length}:${toolErrors}:${contextPercent ?? 'unknown'}:${sample.observation.contextResidency.length}`
+              if (
+                signature !== scenarioState.lastWatchSignature ||
+                Date.now() - scenarioState.lastWatchAt >= 30_000
+              ) {
+                scenarioState.lastWatchSignature = signature
+                scenarioState.lastWatchAt = Date.now()
+                process.stdout.write(
+                  `${JSON.stringify({
+                    kind: 'agent-lab-watch',
+                    at: scenarioState.lastWatchAt,
+                    sessionId: session.externalId ?? session.id,
+                    journeyId: options.journey.id,
+                    toolCalls: calls.length,
+                    toolErrors,
+                    contextPercent,
+                    contextEpochs: sample.observation.contextResidency.length,
+                    running: sample.observation.runtime?.running ?? null,
+                  })}\n`
+                )
+              }
+              const event = scenarioState.events.find(
+                (candidate) =>
+                  !scenarioState.delivered.has(candidate.id) &&
+                  eventIsDue(candidate, scenarioState, sample)
+              )
+              if (event) {
+                const response = await client.command({
+                  kind: 'provide_guidance',
+                  sessionId: session.externalId ?? session.id,
+                  message: event.message,
+                })
+                requireSuccess(`provide_guidance ${event.id}`, response)
+                scenarioState.delivered.set(event.id, {
+                  ...event,
+                  deliveredAt: Date.now(),
+                  delivery: 'running-guidance',
+                })
+                await persistScenarioEvents(session, scenarioState)
+                process.stdout.write(
+                  `${JSON.stringify({
+                    kind: 'agent-lab-user-event',
+                    at: Date.now(),
+                    sessionId: session.externalId ?? session.id,
+                    journeyId: options.journey.id,
+                    eventId: event.id,
+                    delivery: 'running-guidance',
+                  })}\n`
+                )
+              }
+              return request.onSample(sample)
+            },
+          }
+        : request
       let outcome =
         recoveredAttempt?.recovered && recoveredAttempt.alreadyIdle
           ? { kind: 'settled' as const }
-          : await base.waitSettled(session, request)
+          : await base.waitSettled(session, watchedRequest)
       while (outcome.kind === 'awaiting-input') {
         const resolved = await corpusRuntime.resolvePendingInteraction(session, client)
         if (!resolved) break
-        outcome = await base.waitSettled(session, request)
+        outcome = await base.waitSettled(session, watchedRequest)
+      }
+      while (outcome.kind === 'settled' && scenarioState) {
+        const pending = scenarioState.events.find(
+          (candidate) => !scenarioState.delivered.has(candidate.id)
+        )
+        if (!pending) break
+        const followup: LegSpec = {
+          ...options.journey.legs[0]!,
+          id: `${options.journey.legs[0]!.id}-${pending.id}`,
+          title: `User update: ${pending.id}`,
+          prompt: pending.message,
+          driverParameters: {
+            config: options.journey.legs[0]!.driverParameters.config ?? {},
+          },
+        }
+        await base.send(session, followup)
+        scenarioState.delivered.set(pending.id, {
+          ...pending,
+          deliveredAt: Date.now(),
+          delivery: 'checkpoint-followup',
+        })
+        await persistScenarioEvents(session, scenarioState)
+        process.stdout.write(
+          `${JSON.stringify({
+            kind: 'agent-lab-user-event',
+            at: Date.now(),
+            sessionId: session.externalId ?? session.id,
+            journeyId: options.journey.id,
+            eventId: pending.id,
+            delivery: 'checkpoint-followup',
+          })}\n`
+        )
+        outcome = await base.waitSettled(session, watchedRequest)
+        while (outcome.kind === 'awaiting-input') {
+          const resolved = await corpusRuntime.resolvePendingInteraction(session, client)
+          if (!resolved) break
+          outcome = await base.waitSettled(session, watchedRequest)
+        }
       }
       if (!external && outcome.kind === 'settled') {
         const execution = await readDesktopExecutionEvidence(session.externalId ?? session.id)
@@ -615,6 +830,7 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
       } finally {
         await corpusRuntime.close(session)
         attempts.delete(session.id)
+        scenarioStates.delete(session.id)
         if (options.trial.arm) {
           const response = await client.command({ kind: 'governance_op', op: 'reset' })
           requireSuccess('governance_op reset', response)

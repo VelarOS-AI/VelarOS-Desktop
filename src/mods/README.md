@@ -37,11 +37,12 @@
 8. `codeViewerPreviewRenderers` 等 renderer 扩展也必须由 Mod contribution 注册。文件
    查看器只消费注册表，不得静态识别 Office 或其他具体格式实现。
 
-当前官方 Mod：`system`、`project`、`browser`、`development`、`memory`、
+当前官方 Mod：`system`、`project`、`browser`、`development`、`memory`、`feedback`、
 `web-search`、`image-generation`、`video-generation`、`office`、`computer-use`、`agent-engines`、`web-agent-bridge`、
 `scheduled-tasks`、`flagged-tasks`、`cli-connectors`。其中 Browser 是隐藏的可信内置实验；Scheduled Tasks 是开发期
 可安装 Mod，正式发行默认不携带。Memory、Office 与 Computer Use
-当前都是随产品交付但不在 Mods 页重复展示的标准能力 Mod。Web Search、图片生成与视频生成
+当前都是随产品交付但不在 Mods 页重复展示的标准能力 Mod。Feedback 贡献官方问题反馈 Skill 与
+`feedback:submit` 工具，并在用户确认后上传本机脱敏的诊断 ZIP。Web Search、图片生成与视频生成
 依赖用户选择第三方服务并配置密钥，会在 Mods 页显示并各自拥有独立设置页；Office 贡献文档工具与预览渲染器，Computer Use 贡献工具与权限
 组合；Computer Use 依赖的平台 runtime 仍由设置里的资源插件独立下载。Flagged Tasks 与
 CLI Connectors 也作为隐藏的必需官方 Mod 随产品交付：前者拥有 `task:flag`、问题账本服务、

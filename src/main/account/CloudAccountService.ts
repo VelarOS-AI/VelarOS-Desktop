@@ -19,6 +19,10 @@ import {
   type CloudWebsitePageTarget,
 } from '@velaros/ipc'
 
+import {
+  sanitizeFeedbackEvidencePackage,
+  sanitizeFeedbackSensitiveText,
+} from '../feedback/FeedbackEvidencePackage'
 import type { HttpClient, JsonRequestOptions } from '../storage/core/HttpClient'
 import type {
   CurrentSoftwareReleaseCatalog,
@@ -343,13 +347,18 @@ export class CloudAccountService {
 
   public async submitFeedback(input: CloudFeedbackSubmission): Promise<{ id: string }> {
     const lease = await this.#requireSession()
+    const message = sanitizeFeedbackSensitiveText(input.message).text.trim()
+    if (!message) throw new AppError('VALIDATION', '反馈内容不能为空。')
+    const evidencePackage = await sanitizeFeedbackEvidencePackage(input.evidencePackage)
     const form = new FormData()
-    form.set('message', input.message)
+    form.set('message', message)
     form.set('appVersion', input.appVersion)
     form.set('platform', input.platform)
-    for (const image of input.images) {
-      form.append('images', new Blob([image.bytes], { type: image.mediaType }), image.name)
-    }
+    form.set(
+      'evidencePackage',
+      new Blob([evidencePackage.bytes], { type: evidencePackage.mediaType }),
+      evidencePackage.name
+    )
     const response = await this.#fetch(`${this.#endpoints.currentBaseUrl()}/v1/feedback`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${lease.session.accessToken}` },

@@ -137,15 +137,15 @@ export interface CloudAccountSignInRequest {
 
 export type CloudAccountGoogleSignInRequest = Record<string, never>
 
-export interface CloudFeedbackImageInput {
+export interface CloudFeedbackEvidencePackageInput {
   name: string
-  mediaType: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'
+  mediaType: 'application/zip'
   bytes: Uint8Array
 }
 
 export interface CloudFeedbackSubmission {
   message: string
-  images: CloudFeedbackImageInput[]
+  evidencePackage: CloudFeedbackEvidencePackageInput
   appVersion: string
   platform: string
 }

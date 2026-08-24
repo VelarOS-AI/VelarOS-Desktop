@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import os from 'node:os'
 import { CloudAccountSnapshot, CloudPasswordSession } from '@velaros/ipc'
 import { describe, test } from 'node:test'
+import JSZip from 'jszip'
 
 import { AppError } from '@velaros-ai/core/error'
 
@@ -185,7 +186,7 @@ void describe('CloudAccountService startup request sharing', () => {
     assert.deepEqual(opened, ['https://velaros.example.com/account/devices'])
   })
 
-  void test('submits product feedback with client context and images', async () => {
+  void test('submits product feedback with client context and a sanitized ZIP', async () => {
     let request: { url: string; authorization: Nullable<string>; form: FormData } | undefined
     const service = createService(
       async () => Session,
@@ -201,16 +202,17 @@ void describe('CloudAccountService startup request sharing', () => {
       }) as typeof fetch
     )
 
+    const zip = new JSZip()
+    zip.file('issue.log', 'The model selector is unclear.')
+    const evidenceBytes = await zip.generateAsync({ type: 'uint8array' })
     assert.deepEqual(
       await service.submitFeedback({
         message: 'The model selector is unclear.',
-        images: [
-          {
-            name: 'selector.png',
-            mediaType: 'image/png',
-            bytes: new Uint8Array([1, 2, 3]),
-          },
-        ],
+        evidencePackage: {
+          name: 'evidence.zip',
+          mediaType: 'application/zip',
+          bytes: evidenceBytes,
+        },
         appVersion: '1.2.3',
         platform: 'macOS',
       }),
@@ -221,7 +223,10 @@ void describe('CloudAccountService startup request sharing', () => {
     assert.equal(request?.form.get('message'), 'The model selector is unclear.')
     assert.equal(request?.form.get('appVersion'), '1.2.3')
     assert.equal(request?.form.get('platform'), 'macOS')
-    assert.equal((request?.form.get('images') as File).name, 'selector.png')
+    assert.equal(
+      (request?.form.get('evidencePackage') as File).name,
+      'velaros-feedback-evidence.zip'
+    )
   })
 
   void test('clears a same-device replaced session and preserves its reason for the next account check', async () => {
@@ -250,7 +255,16 @@ void describe('CloudAccountService startup request sharing', () => {
     await assert.rejects(service.getSnapshot(), { code: 'SESSION_REPLACED' })
     assert.equal(clearCount, 1)
     assert.deepEqual(invalidated, ['session-replaced'])
-    const feedback = { message: 'test', images: [], appVersion: 'test', platform: 'test' }
+    const feedback = {
+      message: 'test',
+      evidencePackage: {
+        name: 'test.zip',
+        mediaType: 'application/zip' as const,
+        bytes: new Uint8Array([0x50, 0x4b, 0x03, 0x04]),
+      },
+      appVersion: 'test',
+      platform: 'test',
+    }
     await assert.rejects(service.submitFeedback(feedback), { code: 'SESSION_REPLACED' })
     await assert.rejects(service.submitFeedback(feedback), { code: 'AUTH' })
   })
@@ -281,7 +295,16 @@ void describe('CloudAccountService startup request sharing', () => {
     await assert.rejects(service.getSnapshot(), { code: 'DEVICE_REVOKED' })
     assert.equal(clearCount, 1)
     assert.deepEqual(invalidated, ['device-revoked'])
-    const feedback = { message: 'test', images: [], appVersion: 'test', platform: 'test' }
+    const feedback = {
+      message: 'test',
+      evidencePackage: {
+        name: 'test.zip',
+        mediaType: 'application/zip' as const,
+        bytes: new Uint8Array([0x50, 0x4b, 0x03, 0x04]),
+      },
+      appVersion: 'test',
+      platform: 'test',
+    }
     await assert.rejects(service.submitFeedback(feedback), { code: 'DEVICE_REVOKED' })
     await assert.rejects(service.submitFeedback(feedback), { code: 'AUTH' })
   })

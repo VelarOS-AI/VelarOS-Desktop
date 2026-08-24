@@ -25,6 +25,7 @@ import {
   type CloudAccountState,
   type CloudFeatureAccessSnapshot,
   type FeedbackSubmission,
+  isVelarModelServiceAuthorized,
   type ManagedModelConfig,
   type ManagedModelTier,
   StandardCloudFeatureAccess,
@@ -86,7 +87,10 @@ export function readCloudAccountBridge(): CloudAccountBridge | undefined {
       unwrap(
         rendererIpc.app.account.submitCloudAccountFeedback({
           ...input,
-          images: input.images.map((image) => ({ ...image, bytes: image.bytes.slice() })),
+          evidencePackage: {
+            ...input.evidencePackage,
+            bytes: input.evidencePackage.bytes.slice(),
+          },
         })
       ),
     openWebsitePage: (target) => unwrap(rendererIpc.app.account.openCloudWebsitePage(target)),
@@ -387,8 +391,8 @@ export function useCloudFeatureAccess(): CloudFeatureAccess {
             experimentalFeatures:
               !!state.snapshot.account.official || !!state.snapshot.account.administrator,
             managedModel:
-              state.snapshot.managedModel?.enabled === true &&
-              state.snapshot.managedModel.models.length === 1,
+              isVelarModelServiceAuthorized(state.snapshot) &&
+              state.snapshot.managedModel?.models.length === 1,
             resolved: true,
           }
         : {
@@ -404,7 +408,7 @@ export function useCloudManagedModelConfig(): ManagedModelConfig | undefined {
   const { state } = useCloudAccount()
   if (state.status !== 'ready') return undefined
   const managedModel = state.snapshot.managedModel
-  return managedModel?.enabled === true && managedModel.models.length === 1
+  return isVelarModelServiceAuthorized(state.snapshot) && managedModel?.models.length === 1
     ? managedModel
     : undefined
 }

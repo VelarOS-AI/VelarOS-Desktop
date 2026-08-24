@@ -126,11 +126,11 @@ void describe('Desktop adaptive campaign', () => {
     }
   })
 
-  void test('keeps ten unique acceptance tasks and one separate marathon', () => {
-    assert.equal(SystemAcceptanceTaskIds.length, 10)
-    assert.equal(new Set(SystemAcceptanceTaskIds).size, 10)
+  void test('keeps three unique acceptance scenarios and one separate marathon', () => {
+    assert.equal(SystemAcceptanceTaskIds.length, 3)
+    assert.equal(new Set(SystemAcceptanceTaskIds).size, 3)
     assert.equal(SystemAcceptanceTaskIds.includes(SystemMarathonTaskId), false)
-    assert.equal(SystemMarathonTaskId, 'system-101-night-operations-marathon')
+    assert.equal(SystemMarathonTaskId, 'scenario-system-meeting-pack')
   })
 
   void test('stops after recording a failure and reuses an unchanged pass', () => {

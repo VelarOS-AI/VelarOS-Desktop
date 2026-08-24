@@ -96,7 +96,7 @@ interface UseChatSessionActionsOptions {
 export interface UseChatSessionActionsReturn {
   startNewChat: (options?: StartNewChatOptions) => string
   startNewEngineFolder: (engineId: AgentEngineId, workspaceRoot: string) => Promise<string>
-  startNewFolder: () => string
+  startNewFolder: (options?: { readonly title?: string }) => string
   clearActiveSessionSelection: () => void
   ensureSessionKind: () => void
   selectSession: (sessionId: string, memberSessionId?: LooseOptional<string>) => void
@@ -278,10 +278,10 @@ export function useChatSessionActions({
   )
 
   const startNewFolder = useCallback(
-    (): string => {
+    (options: { readonly title?: string } = {}): string => {
       let folderId = ''
       setChatState((prev) => {
-        const result = createEmptyFolderInChatState(prev)
+        const result = createEmptyFolderInChatState(prev, options)
         folderId = result.folder.id
         return result.state
       })
@@ -298,49 +298,46 @@ export function useChatSessionActions({
     bumpConversationVersion()
   }, [bumpConversationVersion])
 
-  const ensureSessionKind = useCallback(
-    (): void => {
-      const currentState = getChatState()
-      const selection = resolveGlobalSessionKindSelection(currentState)
-      if (selection) {
-        const activeSession = toNullable(getActiveSession(currentState))
-        if (
-          currentState.activeFolderId === selection.folderId &&
-          activeSession?.id === selection.memberSessionId
-        )
-          return
-
-        // 切换回聊天会话时：后台 execution 继续运行（不 abort），切回时选中目标
-        // folder 的活跃成员，并 flush 其积压事件，不能沿用之前的活跃成员。
-        setChatState((prev) => selectFolderMemberSession(prev, selection.memberSessionId))
-        bumpConversationVersion()
-        flushSessionCache(selection.memberSessionId)
+  const ensureSessionKind = useCallback((): void => {
+    const currentState = getChatState()
+    const selection = resolveGlobalSessionKindSelection(currentState)
+    if (selection) {
+      const activeSession = toNullable(getActiveSession(currentState))
+      if (
+        currentState.activeFolderId === selection.folderId &&
+        activeSession?.id === selection.memberSessionId
+      )
         return
-      }
 
-      // 成员（工作区）保留自己的身份名（系统工作区）；对话名由 folder 层按消息派生（空→新会话）。
-      const { folder, session } = createFreshFolder({
-        title: resolveWorkspaceBaseTitle(WorkspaceSpaceKind.System),
-      })
-      let selectedMemberSessionId = session.id
-      setChatState((prev) => {
-        const inStateSelection = resolveGlobalSessionKindSelection(prev)
-        if (inStateSelection) {
-          selectedMemberSessionId = inStateSelection.memberSessionId
-          return selectFolderMemberSession(prev, inStateSelection.memberSessionId)
-        }
-        return {
-          ...prev,
-          folders: [folder, ...prev.folders],
-          sessions: sortSessions([session, ...prev.sessions]),
-          activeFolderId: folder.id,
-        }
-      })
+      // 切换回聊天会话时：后台 execution 继续运行（不 abort），切回时选中目标
+      // folder 的活跃成员，并 flush 其积压事件，不能沿用之前的活跃成员。
+      setChatState((prev) => selectFolderMemberSession(prev, selection.memberSessionId))
       bumpConversationVersion()
-      flushSessionCache(selectedMemberSessionId)
-    },
-    [bumpConversationVersion, flushSessionCache, resolveWorkspaceBaseTitle]
-  )
+      flushSessionCache(selection.memberSessionId)
+      return
+    }
+
+    // 成员（工作区）保留自己的身份名（系统工作区）；对话名由 folder 层按消息派生（空→新会话）。
+    const { folder, session } = createFreshFolder({
+      title: resolveWorkspaceBaseTitle(WorkspaceSpaceKind.System),
+    })
+    let selectedMemberSessionId = session.id
+    setChatState((prev) => {
+      const inStateSelection = resolveGlobalSessionKindSelection(prev)
+      if (inStateSelection) {
+        selectedMemberSessionId = inStateSelection.memberSessionId
+        return selectFolderMemberSession(prev, inStateSelection.memberSessionId)
+      }
+      return {
+        ...prev,
+        folders: [folder, ...prev.folders],
+        sessions: sortSessions([session, ...prev.sessions]),
+        activeFolderId: folder.id,
+      }
+    })
+    bumpConversationVersion()
+    flushSessionCache(selectedMemberSessionId)
+  }, [bumpConversationVersion, flushSessionCache, resolveWorkspaceBaseTitle])
 
   // sessionId 现在是 folder id；memberSessionId 是成员会话 id（成员即工作区）。
   const selectSession = useCallback(

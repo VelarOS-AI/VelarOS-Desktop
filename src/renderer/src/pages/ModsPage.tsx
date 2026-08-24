@@ -1,4 +1,4 @@
-import { type DragEvent, type ReactElement, useEffect, useMemo, useState } from 'react'
+import { type DragEvent, type ReactElement, useEffect, useState } from 'react'
 import { ArrowClockwiseIcon, DownloadSimpleIcon } from '@phosphor-icons/react'
 import { isEmpty } from '@velaros-ai/core'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
@@ -214,7 +214,7 @@ function ModImportDialog({
 }
 
 /**
- * Mods 管理页 —— 注册表**不再住设置页**，列出灵活的社区、用户与官方可选扩展。
+ * Mods 管理页 —— 注册表**不再住设置页**，列出完整的官方、社区与用户 Mod 清单。
  *
  * 设置页回答「这个功能怎么调」，本页回答「我装了什么、开着没」。
  *
@@ -222,8 +222,8 @@ function ModImportDialog({
  * 以及已授权的 Ring 0 权限。逐轴贡献计数与装载诊断都已删除——那是给 mod 作者和排障用的
  * 内部账目，不是用户要在这一页读的东西（要看走 headless 与调试面板）。
  *
- * **随包官方件里只藏「基础设施」那一档**（`visibility: 'internal'`，不是折叠、也不是调试档可见，
- * 是不渲染）。出厂默认关且确实走 Mod 装载链的官方可选能力仍列在本页。
+ * 随包官方基础 Mod（`visibility: 'internal'`）也在这里展示，让用户能看见完整的 Mod 组成；
+ * 它们的启停由产品负责，因此卡片保留开启状态但禁用开关。官方可选能力与外部 Mod 仍可启停。
  */
 
 /**
@@ -285,7 +285,7 @@ function ModCard({
             orphaned-but-preserved——盘上产物留着，下次装回来接着用。
             「卸载并清除数据」这条不可逆的路已从界面移除。
           */}
-          {/* 随包官方项只能停用，不能卸载。 */}
+          {/* 随包官方项不能卸载；internal 基础 Mod 的启停开关也在下方锁定。 */}
           {pack.kind !== 'system' && (
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => onUninstall(pack.id)}>
               {t('modsPage.uninstall')}
@@ -294,7 +294,7 @@ function ModCard({
           <Switch
             size="sm"
             checked={pack.enabled}
-            disabled={busy}
+            disabled={busy || pack.visibility === 'internal'}
             aria-label={pack.displayName || pack.id}
             onCheckedChange={(enabled) => onSetEnabled(pack.id, enabled)}
           />
@@ -371,15 +371,10 @@ export default function ModsPage(): ReactElement {
   }
 
   /**
-   * internal（随包且出厂默认启用的基础设施）不渲染；**官方可选能力包照列**。
-   *
-   * 官方可选能力走的就是 mod 装载链（贡献轴 / partial 激活 / 注册表），按扩展形态归类应住这里。
-   * Mod 是灵活自定义层，来源可以是社区、用户或官方；成熟外置项目的下载接入才属于插件。
+   * 完整展示 pack 清单。`internal` 只表达“用户不可停用”，不再表达“从管理页隐藏”。
+   * `overview.bundled` 是不经过 pack 注册表的 Loader 内核包，不属于 Desktop 的用户 Mod 管理面。
    */
-  const userPacks = useMemo(() => {
-    const all = [...(overview?.packs ?? []), ...(overview?.bundled ?? [])]
-    return all.filter((pack) => pack.visibility !== 'internal')
-  }, [overview])
+  const displayedPacks = overview?.packs ?? []
 
   return (
     <div className={styles.root}>
@@ -433,12 +428,12 @@ export default function ModsPage(): ReactElement {
         )}
         {!!message && <p className={styles.stateText}>{message}</p>}
 
-        {overview !== null && isEmpty(userPacks) && (
+        {overview !== null && isEmpty(displayedPacks) && (
           <p className={styles.stateText}>{t('modsPage.empty')}</p>
         )}
 
         <div className={styles.modList}>
-          {userPacks.map((pack) => (
+          {displayedPacks.map((pack) => (
             <ModCard
               key={pack.id}
               pack={pack}

@@ -18,7 +18,6 @@
 .identityMeta,
 .sectionHeader,
 .sectionHeader button,
-.featureStatus,
 .accountActions {
   @apply flex items-center;
 }
@@ -56,7 +55,7 @@
 }
 
 .identityMeta {
-  @apply mt-2 justify-center gap-2 text-sm text-muted-foreground;
+  @apply mt-2 justify-center text-sm text-muted-foreground;
 }
 
 .identityMeta > span:first-child {
@@ -93,6 +92,14 @@
 
 .summary span {
   @apply mt-1 text-xs text-muted-foreground;
+}
+
+.summary > div[data-model-authorized='true'] strong {
+  @apply text-primary;
+}
+
+.summary > div[data-model-authorized='false'] strong {
+  @apply text-muted-foreground;
 }
 
 .updateCheckIcon[data-spinning='true'] {
@@ -168,32 +175,28 @@
   @apply mb-0 mt-3 text-xs text-muted-foreground;
 }
 
-.featureList {
-  @apply mt-3 border-t border-border;
+.softwareCard {
+  @apply mt-3 flex gap-3.5 rounded-[14px] border border-border bg-card px-4 py-4;
 }
 
-.featureRow {
-  @apply flex min-h-12 items-center justify-between gap-4 border-b border-border py-2.5;
+.softwareIcon {
+  @apply flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary;
 }
 
-.featureRow strong {
-  @apply min-w-0 truncate text-[13px] font-medium text-foreground;
+.softwareCard strong {
+  @apply block text-[13px] font-semibold text-foreground;
 }
 
-.featureStatus {
-  @apply shrink-0 gap-1 text-xs text-muted-foreground;
-}
-
-.featureStatus[data-enabled='true'] {
-  @apply text-primary;
+.softwareCard p {
+  @apply mb-0 mt-1 text-xs leading-5 text-muted-foreground;
 }
 
 .accountActions {
-  @apply mt-4 grid grid-cols-2 gap-2;
+  @apply mt-4 gap-2;
 }
 
 .accountActions button {
-  @apply min-w-0 flex-1;
+  @apply w-full min-w-0;
 }
 
 .statePage {
@@ -280,14 +283,6 @@
   .headerActions,
   .accountActions {
     @apply w-full;
-  }
-
-  .identityMeta {
-    @apply flex-col gap-1;
-  }
-
-  .identityMeta > span[aria-hidden='true'] {
-    display: none;
   }
 
   .summary {

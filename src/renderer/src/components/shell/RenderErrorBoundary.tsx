@@ -16,6 +16,7 @@ import { Log } from '@velaros-ai/core'
 import { type RenderErrorSelfHealPort } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Result } from '@velaros-ai/ui/primitives/display/Result'
+import JSZip from 'jszip'
 
 import {
   isStaleModuleLoadError,
@@ -122,9 +123,16 @@ export function ChatMessageRenderFailureAlert({
 
     setFeedbackStatus('sending')
     try {
+      const message = createRenderErrorFeedbackMessage(error)
+      const archive = new JSZip()
+      archive.file('render-error.txt', message)
       await submitFeedback({
-        message: createRenderErrorFeedbackMessage(error),
-        images: [],
+        message,
+        evidencePackage: {
+          name: 'render-error.zip',
+          mediaType: 'application/zip',
+          bytes: await archive.generateAsync({ type: 'uint8array' }),
+        },
         appVersion: import.meta.env.DEV ? 'development' : 'unknown',
         platform: getFeedbackPlatform(),
       })

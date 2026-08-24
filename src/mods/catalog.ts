@@ -13,21 +13,16 @@ import { BrowserModId, createBrowserBundledModDefinition } from './browser'
 import { CliConnectorsModId, createCliConnectorsBundledModDefinition } from './cli-connectors'
 import { ComputerUseModId, createComputerUseBundledModDefinition } from './computer-use'
 import { createDevelopmentBundledModDefinition, DevelopmentModId } from './development'
+import { createFeedbackBundledModDefinition, FeedbackModId } from './feedback'
 import { createFlaggedTasksBundledModDefinition, FlaggedTasksModId } from './flagged-tasks'
 import { DesktopOfficialModIds } from './identityCatalog'
-import {
-  createImageGenerationBundledModDefinition,
-  ImageGenerationModId,
-} from './image-generation'
+import { createImageGenerationBundledModDefinition, ImageGenerationModId } from './image-generation'
 import { createMemoryBundledModDefinition, MemoryModId } from './memory'
 import { createOfficeBundledModDefinition, OfficeModId } from './office'
 import { createProjectBundledModDefinition, ProjectModId } from './project'
 import { createScheduledTasksBundledModDefinition, ScheduledTasksModId } from './scheduled-tasks'
 import { createSystemBundledModDefinition, SystemModId } from './system'
-import {
-  createVideoGenerationBundledModDefinition,
-  VideoGenerationModId,
-} from './video-generation'
+import { createVideoGenerationBundledModDefinition, VideoGenerationModId } from './video-generation'
 import { createWebAgentBridgeBundledModDefinition, WebAgentBridgeModId } from './web-agent-bridge'
 import { createWebSearchBundledModDefinition, WebSearchModId } from './web-search'
 
@@ -72,6 +67,13 @@ const RequiredBundledModCatalog = Object.freeze([
     createDefinition: createFlaggedTasksBundledModDefinition,
     releasePolicy: 'required',
     // 建议任务是 Agent 控制面的标准问题收集能力；用户无需把主链能力整体卸载。
+    userVisibility: 'hidden',
+  },
+  {
+    id: FeedbackModId,
+    createDefinition: createFeedbackBundledModDefinition,
+    releasePolicy: 'required',
+    // 官方反馈入口是产品内建支持能力；提交仍由每次人工确认门控制。
     userVisibility: 'hidden',
   },
   {

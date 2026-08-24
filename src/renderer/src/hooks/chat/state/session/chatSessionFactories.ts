@@ -315,19 +315,22 @@ function createWorkspaceContext({
 export function createFolder({
   id = genSessionId(),
   createdAt = Date.now(),
+  title = '',
   executionBinding = null,
   memberExecutionBindings = [],
 }: {
   id?: string
   createdAt?: number
+  title?: string
   /** @deprecated 绑定已下沉到成员；这一格只为读存量数据保留，新建 folder 不要传。 */
   executionBinding?: LooseOptional<ChatFolderExecutionBinding>
   memberExecutionBindings?: ChatFolderMemberExecutionBinding[]
 } = {}): ChatFolder {
+  const normalizedTitle = title.trim()
   return {
     id,
-    title: '',
-    titleManuallyEdited: false,
+    title: normalizedTitle,
+    titleManuallyEdited: !!normalizedTitle,
     isPinned: false,
     sidebarOrder: null,
     archivedAt: null,

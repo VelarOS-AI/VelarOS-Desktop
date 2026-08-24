@@ -20,6 +20,7 @@
 import { BrowserAutoSnapshotService } from '@mods/browser/main/BrowserSnapshot'
 import { BrowserUserScriptService } from '@mods/browser/main/BrowserUserScriptService'
 import { selectBrowserWebAuthnAccount } from '@mods/browser/main/security/BrowserWebAuthnAccountSelection'
+import type { ToolFeedbackApi } from '@mods/feedback/main/context/FeedbackContextTypes'
 import {
   normalizeWorkspaceRelativePath,
   ProjectKernelExternalTouchCooldownMs,
@@ -168,6 +169,7 @@ function createExecutionRuntime(
   contextGovernanceSessions: ContextGovernanceSessionRegistry,
   turnContextAppendHub: TurnContextAppendHub,
   modelRuntime: ModelRuntimeComposition,
+  feedbackApi: ToolFeedbackApi,
   systemNotificationService?: Pick<SystemNotificationService, 'send'>,
   /**
    * Agent mod 拦截 seam 派发器（机制②）。
@@ -196,19 +198,18 @@ function createExecutionRuntime(
     activeContextStore,
     chatPayloadStore,
     contextRetrievalService,
-    skillRepository
+    skillRepository,
+    feedbackApi
   )
-  const removeSessionDeleteListener = desktopSpaceSessions.addDeleteListener(
-    async (sessionId) => {
-      // 会话没了，它的治理账本也没有存在意义：整本账本持有全部 ModelMessage 引用，不显式失效
-      // 就要等 128 个会话的 LRU 才被挤掉；同一 id 万一被复用，转交卡还会拿上一段对话的信号
-      // 误布防（审计 U16）。失效是幂等的，删除路径上多调一次没有代价。
-      contextGovernanceSessions.invalidateSession(sessionId)
-      // 检索索引与治理账本同处境：缓存判据只有源指纹，同一 id 被复用（或目录被恢复到旧 mtime）
-      // 时进程内会继续供上一段对话的索引，且 LRU 槽位让它活很久（审计 R8）。两个一起清。
-      contextRetrievalService.invalidateSession(sessionId)
-    }
-  )
+  const removeSessionDeleteListener = desktopSpaceSessions.addDeleteListener(async (sessionId) => {
+    // 会话没了，它的治理账本也没有存在意义：整本账本持有全部 ModelMessage 引用，不显式失效
+    // 就要等 128 个会话的 LRU 才被挤掉；同一 id 万一被复用，转交卡还会拿上一段对话的信号
+    // 误布防（审计 U16）。失效是幂等的，删除路径上多调一次没有代价。
+    contextGovernanceSessions.invalidateSession(sessionId)
+    // 检索索引与治理账本同处境：缓存判据只有源指纹，同一 id 被复用（或目录被恢复到旧 mtime）
+    // 时进程内会继续供上一段对话的索引，且 LRU 槽位让它活很久（审计 R8）。两个一起清。
+    contextRetrievalService.invalidateSession(sessionId)
+  })
   // 通知服务单一注入点：随参数进来就地 attach，装配方不再额外调用 setter（收掉双注入）。
   if (systemNotificationService) {
     contextHelper.attachSystemNotificationService(systemNotificationService)
@@ -280,13 +281,15 @@ function createExecutionRuntime(
   // `hasBrowserContext` 恒假，内嵌 WebView 永不挂载，之后每个浏览器工具都在 `waitForSession`
   // 上 5 秒超时。挂到 service 的变更通知上之后，**所有**入口（agent 工具 / renderer IPC /
   // 外部 agent 端口 / 运行时回调）自动同一条路，不再依赖各调用点自觉。
-  workspaceRuntime.workspaceRootService.addBrowserSiteListener(({ sessionId, navigationHistory }) => {
-    emitBrowserSiteChanged({
-      sessionId,
-      overview: desktopSpaceSessions.getOverview(sessionId),
-      navigationHistory,
-    })
-  })
+  workspaceRuntime.workspaceRootService.addBrowserSiteListener(
+    ({ sessionId, navigationHistory }) => {
+      emitBrowserSiteChanged({
+        sessionId,
+        overview: desktopSpaceSessions.getOverview(sessionId),
+        navigationHistory,
+      })
+    }
+  )
   browserRuntime.setOptions({
     onSessionSiteChange: (sessionId, url, navigationHistory) => {
       // 广播由上面的监听器统一发出；这里只负责把导航历史一并带过去。

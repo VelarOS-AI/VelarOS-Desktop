@@ -7,6 +7,7 @@ import { parseRealTaskCase, type RealTaskCase } from '@velaros-ai/agent-lab/work
 import { createDesktopTaskCase } from './corpus/Definition'
 import { SystemMarathonTaskDefinition } from './corpus/SystemTaskDefinitions'
 import { DesktopCorpusTaskCatalog } from './corpus'
+import { DesktopScenarioTaskCatalog } from './scenarios'
 
 const TaskRoot = resolve(dirname(fileURLToPath(import.meta.url)), 'tasks')
 const CuratedAt = Date.parse('2026-08-03T08:00:00.000Z')
@@ -417,7 +418,11 @@ const ExecutionReportTruth = parseRealTaskCase({
 
 const SystemMarathonTask = createDesktopTaskCase(SystemMarathonTaskDefinition)
 
-export const DesktopRealTaskCatalog: readonly RealTaskCase[] = Object.freeze([
+/**
+ * Retained for zero-model contract coverage only. These narrow cases are deliberately excluded
+ * from every real model run and pre-release sample.
+ */
+export const DesktopLegacyMicroTaskCatalog: readonly RealTaskCase[] = Object.freeze([
   BrowserContentHashBoundary,
   ProviderToolIdentityBoundary,
   GuidanceMessageSemantics,
@@ -428,6 +433,9 @@ export const DesktopRealTaskCatalog: readonly RealTaskCase[] = Object.freeze([
   ...DesktopCorpusTaskCatalog,
   SystemMarathonTask,
 ])
+
+/** The only task bank exposed to model-backed Agent Lab commands. */
+export const DesktopRealTaskCatalog: readonly RealTaskCase[] = DesktopScenarioTaskCatalog
 
 export function getDesktopRealTask(id: string): RealTaskCase {
   const task = DesktopRealTaskCatalog.find((candidate) => candidate.id === id)

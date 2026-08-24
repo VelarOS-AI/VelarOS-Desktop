@@ -243,6 +243,8 @@ class ToolContextBuilder {
     private readonly contextRetrievalService: ChatContextRetrievalService,
     /** 技能仓库；未注入时技能按需读取能力为空，保持测试/轻量运行时兼容。 */
     private readonly skillRepository?: AgentSkillRepository,
+    /** 官方问题反馈端口；由 Desktop 装配根注入，测试/裁剪运行时可缺席。 */
+    private readonly feedbackApi?: ToolContext['feedback'],
     /** Project 工具上下文构建器。 */
     private readonly projectContextBuilder = new ProjectToolContextBuilder(),
     /** 浏览器工具上下文构建辅助。 */
@@ -651,12 +653,13 @@ class ToolContextBuilder {
         const reason = input.reason.trim()
         const windowId = args.config.windowId ?? 0
         const window = BrowserWindow.fromId(windowId)
-        if (!window || window.isDestroyed() || window.webContents.isDestroyed()) return {
-          requested: false,
-          sessionId,
-          reason,
-          unavailableReason: '当前会话窗口不可用，无法展示交接批准卡。',
-        }
+        if (!window || window.isDestroyed() || window.webContents.isDestroyed())
+          return {
+            requested: false,
+            sessionId,
+            reason,
+            unavailableReason: '当前会话窗口不可用，无法展示交接批准卡。',
+          }
 
         // 与 hook/debug 入口复用同一个 renderer 布防端口；批准/拒绝最终都进入
         // handoffSuggestionResolvePort，不在工具侧复制建会话与简报逻辑。
@@ -880,6 +883,7 @@ class ToolContextBuilder {
       codingSession: args.codingSession,
       memory,
       knowledge,
+      feedback: this.feedbackApi,
       skills,
       project,
       development: desktopDevelopmentToolApi,

@@ -730,7 +730,8 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
   const renderFolderGroup = (group: (typeof folderGroups)[number]): ReactElement => {
     const folderCollapsed = collapsedFolderIds.has(group.folderId)
-    const folderTitle = group.title.trim() || t('sidebar.newConversationTitle')
+    const folderTitle =
+      group.folderTitle.trim() || group.title.trim() || t('sidebar.newConversationTitle')
     const folderHasActiveMember = group.folderId === activeSessionId
     const isOnboardingDemoFolder = readOnboardingSidebarDemoFolderId() === group.folderId
 

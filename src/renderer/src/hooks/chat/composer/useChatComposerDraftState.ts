@@ -153,6 +153,27 @@ function createEmptyComposerDraftState(
   }
 }
 
+/** 在目标工作区首次挂载 composer 前预置 Skill 选择；个人页等壳页面无需先渲染 ChatPage。 */
+export function preloadChatComposerSkillSelection(
+  scopeId: string,
+  skillIds: readonly string[]
+): void {
+  const normalizedScopeId = scopeId.trim()
+  const normalizedSkillIds = skillIds.map((id) => id.trim()).filter((id) => !!id)
+  if (!normalizedScopeId || normalizedSkillIds.length === 0) return
+
+  const previous = normalizeComposerDraftState(
+    composerDraftsByScopeCache[normalizedScopeId] ?? createEmptyComposerDraftState()
+  )
+  composerDraftsByScopeCache = {
+    ...composerDraftsByScopeCache,
+    [normalizedScopeId]: {
+      ...previous,
+      selectedSkillIds: uniqueValues([...previous.selectedSkillIds, ...normalizedSkillIds]),
+    },
+  }
+}
+
 function normalizeComposerDraftSelection(
   selection: Nullable<ChatInputSelectionRange>,
   inputLength: number

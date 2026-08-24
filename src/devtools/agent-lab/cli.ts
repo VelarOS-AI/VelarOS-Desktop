@@ -31,6 +31,12 @@ import {
   transitionCampaignFailure,
 } from '@velaros-ai/agent-lab/workload'
 
+import {
+  createScenarioDiagnostics,
+  renderScenarioDiagnosticsReport,
+  type ScenarioDiagnostics,
+} from './scenarios/Diagnostics'
+import { sampleScenarios } from './scenarios/Sampler'
 import { readCampaignAttempt } from './AttemptRecovery'
 import {
   acquireCampaignStateLease,
@@ -51,6 +57,14 @@ import { DesktopJourneyCatalog } from './Catalog'
 import { getSystemCertificationTasks } from './CertificationTasks'
 import { applyCleanup, describePlan, desktopAppRunning, planCleanup } from './Cleanup'
 import { type DesktopExecutorId, DesktopExecutorIds } from './Driver'
+import {
+  abortObservedAgentLabSession,
+  type ActiveScenarioRun,
+  observeAgentLab,
+  readActiveScenarioRun,
+  writeActiveScenarioRun,
+} from './ExternalObservation'
+import { resolveFixtureRoot } from './Fixtures'
 import type { DesktopAgentLabModelSelection } from './ModelSelection'
 import { resolvePlatformWorkspaceRoot } from './PlatformWorkspace'
 import { captureRealTaskRecord, defaultRealTaskOutput } from './RealTaskCapture'
@@ -108,6 +122,16 @@ function integerFlag(arguments_: Arguments, name: string, fallback: number): num
   const parsed = Number(value)
   if (!Number.isInteger(parsed) || parsed < 0)
     throw new Error(`--${name} must be a non-negative integer`)
+  return parsed
+}
+
+function optionalIntegerFlag(arguments_: Arguments, name: string): number | undefined {
+  const value = optionalFlag(arguments_, name)
+  if (!value) return undefined
+  const parsed = Number(value)
+  if (!Number.isInteger(parsed) || parsed < 0 || parsed > 0x7fff_ffff) {
+    throw new Error(`--${name} must be an integer between 0 and 2147483647`)
+  }
   return parsed
 }
 
@@ -438,6 +462,237 @@ async function runCuratedTask(arguments_: Arguments): Promise<void> {
   )
 }
 
+async function scenarioEventTrace(workspaceRoot: string): Promise<unknown> {
+  return readFile(join(workspaceRoot, '.agent-lab-scenario-events.json'), 'utf8')
+    .then(JSON.parse)
+    .catch(() => null)
+}
+
+async function writeScenarioReports(
+  directory: string,
+  seed: number,
+  diagnostics: readonly ScenarioDiagnostics[]
+): Promise<void> {
+  await Promise.all([
+    writeJson(join(directory, 'scenario-diagnostics.json'), {
+      schema: 'velaros/agent-lab-scenario-sample@1',
+      seed,
+      generatedAt: Date.now(),
+      scenarios: diagnostics,
+    }),
+    writeFile(
+      join(directory, 'scenario-report.html'),
+      renderScenarioDiagnosticsReport(diagnostics, { seed, generatedAt: Date.now() }),
+      'utf8'
+    ),
+  ])
+}
+
+async function sample(arguments_: Arguments): Promise<void> {
+  const selection = modelSelection(arguments_)
+  const executorId = executor(arguments_)
+  const ids = (optionalFlag(arguments_, 'ids') ?? '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean)
+  const sampled = sampleScenarios({
+    catalog: DesktopRealTaskCatalog,
+    count: integerFlag(arguments_, 'count', 3),
+    seed: optionalIntegerFlag(arguments_, 'seed'),
+    ids,
+  })
+  const sampleId = `sample-${sampled.seed}-${Date.now()}`
+  const directory = resolve(
+    optionalFlag(arguments_, 'output') ??
+      join(
+        DesktopRoot,
+        'artifacts/agent-lab/scenario-samples',
+        `${sampleId}${modelSelectionSuffix(selection)}`
+      )
+  )
+  const activePath = resolve(optionalFlag(arguments_, 'active') ?? join(directory, 'active-run.json'))
+  const conversationId = createAgentLabConversationId(executorId)
+  const planned = sampled.tasks.map((task) => ({
+    id: task.id,
+    title: task.title,
+    surface: task.surface,
+    modelRequirement: task.coverage.modelRequirement,
+  }))
+  if (booleanFlag(arguments_, 'plan')) {
+    process.stdout.write(
+      `${JSON.stringify(
+        {
+          sampleId,
+          seed: sampled.seed,
+          modelSelection: selection,
+          executorId,
+          output: directory,
+          activePath,
+          tasks: planned,
+        },
+        null,
+        2
+      )}\n`
+    )
+    return
+  }
+
+  const startedAt = Date.now()
+  const baseState = {
+    schema: 'velaros/agent-lab-active-scenario@1',
+    pid: process.pid,
+    sampleId,
+    seed: sampled.seed,
+    output: directory,
+    startedAt,
+    total: sampled.tasks.length,
+  } as const
+  const updateActive = async (
+    value: Omit<ActiveScenarioRun, keyof typeof baseState | 'updatedAt'>
+  ): Promise<void> =>
+    writeActiveScenarioRun(activePath, { ...baseState, ...value, updatedAt: Date.now() })
+
+  await updateActive({
+    taskId: null,
+    sessionId: null,
+    workspaceRoot: null,
+    status: 'starting',
+    completed: 0,
+  })
+  const diagnostics: ScenarioDiagnostics[] = []
+  let passed = 0
+  try {
+    for (const [index, taskCase] of sampled.tasks.entries()) {
+      const journey = replayJourney(taskCase, { modelSelection: selection })
+      const taskOutput = join(
+        directory,
+        'runs',
+        `${String(index + 1).padStart(2, '0')}-${taskCase.id}`
+      )
+      const job = jobFor(journey, executorId, 'real-scenario-sample', taskOutput)
+      const target = sessionTargetForTask(conversationId, taskCase)
+      const trial = job.trials[0]!
+      const workspaceRoot = resolveFixtureRoot(
+        { trial, journey, workspaceRoot: null },
+        target.workspaceKey
+      )
+      await updateActive({
+        taskId: taskCase.id,
+        sessionId: target.memberSessionId,
+        workspaceRoot,
+        status: 'running',
+        completed: index,
+      })
+      process.stdout.write(
+        `${JSON.stringify({
+          kind: 'agent-lab-scenario-start',
+          sampleId,
+          seed: sampled.seed,
+          index: index + 1,
+          total: sampled.tasks.length,
+          taskId: taskCase.id,
+          sessionId: target.memberSessionId,
+          workspaceRoot,
+          output: taskOutput,
+        })}\n`
+      )
+      const archives = await execute(job, journey, target)
+      const archive = archives[0]
+      if (!archive) throw new Error(`Scenario ${taskCase.id} produced no run archive`)
+      const diagnostic = createScenarioDiagnostics(
+        archive,
+        await scenarioEventTrace(workspaceRoot)
+      )
+      diagnostics.push(diagnostic)
+      await writeJson(join(taskOutput, 'scenario-diagnostics.json'), diagnostic)
+      await writeScenarioReports(directory, sampled.seed, diagnostics)
+      if (diagnostic.outcome === 'pass') passed += 1
+      process.stdout.write(
+        `${JSON.stringify({
+          kind: 'agent-lab-scenario-finish',
+          sampleId,
+          taskId: taskCase.id,
+          outcome: diagnostic.outcome,
+          durationMs: diagnostic.durationMs,
+          qualityScore: diagnostic.qualityScore,
+          toolCalls: diagnostic.toolCalls,
+          toolErrors: diagnostic.toolErrors,
+          contextCompactions: diagnostic.contextCompactions,
+          jitterEvents: diagnostic.jitterEvents,
+          userEvents: `${diagnostic.userEventsDelivered}/${diagnostic.userEventsExpected}`,
+        })}\n`
+      )
+      if (archive.manifest.exitReason === 'agent-unavailable') {
+        throw new Error(`Selected model is unavailable: ${diagnostic.outcomeDetail}`)
+      }
+    }
+    const success = passed === sampled.tasks.length
+    await updateActive({
+      taskId: null,
+      sessionId: null,
+      workspaceRoot: null,
+      status: success ? 'finished' : 'failed',
+      completed: sampled.tasks.length,
+    })
+    process.stdout.write(
+      `${JSON.stringify(
+        {
+          schema: 'velaros/agent-lab-scenario-sample-result@1',
+          sampleId,
+          seed: sampled.seed,
+          modelSelection: selection,
+          required: sampled.tasks.length,
+          passed,
+          outcome: success ? 'pass' : 'fail',
+          output: directory,
+          activePath,
+          tasks: planned,
+        },
+        null,
+        2
+      )}\n`
+    )
+    if (!success) process.exitCode = 1
+  } catch (error) {
+    await updateActive({
+      taskId: null,
+      sessionId: null,
+      workspaceRoot: null,
+      status: 'failed',
+      completed: diagnostics.length,
+    }).catch(() => undefined)
+    throw error
+  }
+}
+
+async function observe(arguments_: Arguments): Promise<void> {
+  const sessionId = optionalFlag(arguments_, 'session')
+  const activePath = optionalFlag(arguments_, 'active')
+  if (!sessionId && !activePath) throw new Error('observe requires --session or --active')
+  const output = resolve(
+    optionalFlag(arguments_, 'output') ??
+      join(DesktopRoot, 'artifacts/agent-lab/observations', String(Date.now()))
+  )
+  await observeAgentLab({
+    sessionId,
+    activePath: activePath ? resolve(activePath) : undefined,
+    output,
+    follow: booleanFlag(arguments_, 'follow'),
+    intervalMs: integerFlag(arguments_, 'interval-ms', 5_000),
+  })
+  process.stdout.write(`${JSON.stringify({ output }, null, 2)}\n`)
+}
+
+async function abortObserved(arguments_: Arguments): Promise<void> {
+  const activePath = optionalFlag(arguments_, 'active')
+  const active = activePath ? await readActiveScenarioRun(activePath) : null
+  const sessionId = optionalFlag(arguments_, 'session') ?? active?.sessionId ?? null
+  if (!sessionId) throw new Error('abort requires --session or an active --active file')
+  const reason = requiredFlag(arguments_, 'reason')
+  await abortObservedAgentLabSession({ sessionId, reason })
+  process.stdout.write(`${JSON.stringify({ sessionId, aborted: true, reason }, null, 2)}\n`)
+}
+
 async function writeJson(path: string, value: unknown): Promise<void> {
   await mkdir(dirname(path), { recursive: true })
   const temporaryPath = `${path}.${process.pid}.${randomUUID()}.tmp`
@@ -463,6 +718,7 @@ const DesktopRuntimeDigestPaths = Object.freeze([
   'scripts/provider-scripts',
   '.velaros/provider-scripts',
   'src/devtools/agent-lab/DesktopExecutionEvidence.ts',
+  'src/devtools/agent-lab/ExternalObservation.ts',
   'src/devtools/agent-lab/AttemptRecovery.ts',
   'src/devtools/agent-lab/Driver.ts',
   'src/devtools/agent-lab/Fixtures.ts',
@@ -474,6 +730,7 @@ const DesktopRuntimeDigestPaths = Object.freeze([
   'src/devtools/agent-lab/Verifier.ts',
   'src/devtools/agent-lab/corpus/CorpusRuntime.ts',
   'src/devtools/agent-lab/corpus/FixtureMaterializer.ts',
+  'src/devtools/agent-lab/scenarios',
   'src/devtools/agent-lab/tasks',
 ])
 
@@ -1132,7 +1389,7 @@ function list(): void {
     (task) => `  ${task.id}@${task.version}  ${task.title}`
   ).join('\n')
   process.stdout.write(
-    `VelarOS Desktop Agent Lab\n\n默认评测来源：真实用户任务、计划任务和 hook 任务。\n定制真题（仅显式运行）：\n${tasks}\n基础设施探针：desktop-driver-probe（仅显式运行）。\n执行体：${DesktopExecutorIds.join(
+    `VelarOS Desktop Agent Lab\n\n模型评测题库：独立、目标驱动的真实长任务。窄粒度覆盖题只参加零模型代码检查。\n真实场景：\n${tasks}\n基础设施探针：desktop-driver-probe（仅显式运行）。\n执行体：${DesktopExecutorIds.join(
       ', '
     )}\n`
   )
@@ -1146,6 +1403,7 @@ Commands:
   feedback --session ID --run ID --verdict accepted|rejected [--detail TEXT]
   promote  --record FILE --acceptance FILE --case-id ID --source-path DIR --reference REF --capability ID --objective TEXT [--prompt-file FILE]
   run      --task ID --provider ID --model ID [--executor velar-internal|codex|claude-code] [--plan] [--output DIR]
+  sample   --provider ID --model ID [--count 3] [--seed N] [--ids task-a,task-b] [--executor ...] [--plan] [--output DIR] [--active FILE]
   replay   --case FILE --provider ID --model ID [--executor velar-internal|codex|claude-code] [--plan] [--output DIR]
   campaign --surface system|project|browser --provider ID --model ID [--executor ...] [--resume DIR] [--ids task-a,task-b] [--limit N] [--failure-budget N] [--notebook FILE] [--plan]
   rebase-campaign --campaign FILE --reason TEXT [--drop task-a,task-b] [--notebook FILE]
@@ -1153,6 +1411,8 @@ Commands:
   certify  --level acceptance|marathon --provider ID --model ID [--executor ...] [--notebook FILE] [--plan] [--output DIR]
   coverage [--surface system|project|browser] [--campaign DIR/campaign.json]
   probe    --provider ID --model ID [--executor ...] [--plan] [--output DIR]  仅诊断驱动链，不是产品回归门
+  observe  (--session ID | --active FILE) [--follow] [--interval-ms 5000] [--output DIR]
+  abort    (--session ID | --active FILE) --reason TEXT
   list
   clean    [--ids a,b] [--apply]
 `)
@@ -1171,6 +1431,7 @@ async function main(): Promise<void> {
   if (arguments_.command === 'feedback') return feedback(arguments_)
   if (arguments_.command === 'promote') return promote(arguments_)
   if (arguments_.command === 'run') return runCuratedTask(arguments_)
+  if (arguments_.command === 'sample') return sample(arguments_)
   if (arguments_.command === 'replay') return replay(arguments_)
   if (arguments_.command === 'campaign') return campaign(arguments_)
   if (arguments_.command === 'rebase-campaign') return rebaseCampaign(arguments_)
@@ -1178,6 +1439,8 @@ async function main(): Promise<void> {
   if (arguments_.command === 'certify') return certify(arguments_)
   if (arguments_.command === 'coverage') return coverage(arguments_)
   if (arguments_.command === 'probe') return probe(arguments_)
+  if (arguments_.command === 'observe') return observe(arguments_)
+  if (arguments_.command === 'abort') return abortObserved(arguments_)
   if (arguments_.command === 'clean') return clean(arguments_)
   throw new Error(`Unknown command: ${arguments_.command}`)
 }

@@ -54,6 +54,7 @@ import { DesktopSpaceSessions } from '../desktop/DesktopSpaceSessions'
 import type { VelarOSDeploymentConfiguration } from '../EnvSchema'
 import { readVelarOSDeploymentConfiguration } from '../EnvSchema'
 import { createExecutionRuntime } from '../execution/Runtime'
+import { AgentFeedbackService } from '../feedback/AgentFeedbackService'
 import { VelarHookRuntime } from '../hooks/VelarHookRuntime'
 import {
   createDesktopAgentExecutionScope,
@@ -152,6 +153,10 @@ class MainComposition {
       configService,
       deploymentConfiguration,
       velarCloudRuntime: this.modelRuntime.velarCloudRuntime,
+    })
+    const agentFeedbackService = new AgentFeedbackService(account.cloudAccountService, {
+      appVersion: app.getVersion() || 'development',
+      logDirectory: storagePathService.getLogsDir(),
     })
 
     // Phase 2：技能 / 自定义子智能体仓库（市场客户端要等唯一安装器就位，见 Phase 12 之后）。
@@ -338,6 +343,7 @@ class MainComposition {
       contextGovernanceSessions,
       turnContextAppendHub,
       this.modelRuntime,
+      agentFeedbackService,
       // 通知服务唯一注入点：runtime 工厂内部自行 attach 到 contextHelper。
       systemNotificationService,
       agentModRuntime.hooks,

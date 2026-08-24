@@ -3,6 +3,7 @@ import { BrowserModId } from './browser/identity'
 import { CliConnectorsModId } from './cli-connectors/identity'
 import { ComputerUseModId } from './computer-use/identity'
 import { DevelopmentModId } from './development/identity'
+import { FeedbackModId } from './feedback/identity'
 import { FlaggedTasksModId } from './flagged-tasks/identity'
 import { ImageGenerationModId } from './image-generation/identity'
 import { MemoryModId } from './memory/identity'
@@ -27,6 +28,7 @@ export const DesktopOfficialModIds = Object.freeze([
   CliConnectorsModId,
   DevelopmentModId,
   FlaggedTasksModId,
+  FeedbackModId,
   MemoryModId,
   OfficeModId,
   ComputerUseModId,

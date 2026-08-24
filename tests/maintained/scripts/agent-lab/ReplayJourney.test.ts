@@ -10,46 +10,37 @@ import {
   DesktopRealTaskCatalog,
   getDesktopRealTask,
 } from '../../../../src/devtools/agent-lab/TaskCatalog'
+import { scenarioProfile } from '../../../../src/devtools/agent-lab/scenarios/Definition'
 
-void test('keeps real-task templates model-neutral instead of inheriting a default model', () => {
-  const visionTasks = DesktopRealTaskCatalog.filter(
-    (task) => task.coverage.modelRequirement === 'vision'
-  )
-  const textTask = getDesktopRealTask('browser-001-read-service-component')
-  assert.ok(visionTasks.length > 0)
-  assert.deepEqual([...new Set(visionTasks.map((task) => task.surface))].sort(), [
-    'browser',
-    'system',
-  ])
-  assert.ok(textTask)
-
-  for (const visionTask of visionTasks)
-    assert.deepEqual(replayJourney(visionTask).legs[0]?.driverParameters, {}, visionTask.id)
-  assert.deepEqual(replayJourney(textTask).legs[0]?.driverParameters, {})
+void test('keeps long-running scenario templates model-neutral by default', () => {
+  assert.ok(DesktopRealTaskCatalog.length > 0)
+  assert.ok(DesktopRealTaskCatalog.every((task) => task.labels.includes('real-scenario')))
+  for (const task of DesktopRealTaskCatalog)
+    assert.deepEqual(replayJourney(task).legs[0]?.driverParameters, {}, task.id)
 })
 
-void test('pins an arbitrary explicit provider and model for both text and vision tasks', () => {
+void test('pins an explicit provider, model, execution mode, and user events', () => {
   const selection = { provider: 'example-provider', model: 'example/model-v2' }
-  const textTask = getDesktopRealTask('project-001-update-service-timeout')
-  const visionTask = DesktopRealTaskCatalog.find(
-    (task) => task.coverage.modelRequirement === 'vision'
-  )
-  assert.ok(selection && textTask && visionTask)
+  const goalTask = getDesktopRealTask('scenario-project-snake-game')
+  const reviewedTask = getDesktopRealTask('scenario-system-meeting-pack')
 
-  for (const task of [textTask, visionTask]) {
+  for (const [task, executionMode] of [
+    [goalTask, 'goal'],
+    [reviewedTask, 'plan'],
+  ] as const) {
     assert.deepEqual(replayJourney(task, { modelSelection: selection }).legs[0]?.driverParameters, {
-      config: selection,
+      config: { ...selection, executionModes: [executionMode] },
+      scenarioEvents: scenarioProfile(task).userEvents,
     })
   }
 })
 
-void test('uses one durable conversation and one shared workspace across real-task commands and surfaces', () => {
+void test('uses one durable conversation with an isolated member and workspace per scenario', () => {
   const folderId = createAgentLabConversationId('velar-internal')
-  const systemA = getDesktopRealTask('system-001-log-error-window')
-  const systemB = getDesktopRealTask('system-002-config-difference-report')
-  const project = getDesktopRealTask('project-001-update-service-timeout')
-  const browser = getDesktopRealTask('browser-001-read-service-component')
-  assert.ok(systemA && systemB && project && browser)
+  const systemA = getDesktopRealTask('scenario-system-operations-delivery-pack')
+  const systemB = getDesktopRealTask('scenario-system-invoice-organizer')
+  const project = getDesktopRealTask('scenario-project-snake-game')
+  const browser = getDesktopRealTask('scenario-browser-support-triage')
 
   const systemATarget = sessionTargetForTask(folderId, systemA)
   const systemBTarget = sessionTargetForTask(folderId, systemB)
@@ -57,9 +48,15 @@ void test('uses one durable conversation and one shared workspace across real-ta
   const browserTarget = sessionTargetForTask(folderId, browser)
 
   assert.equal(systemATarget.folderId, folderId)
-  assert.equal(systemATarget.memberSessionId, systemBTarget.memberSessionId)
-  assert.notEqual(systemATarget.memberSessionId, projectTarget.memberSessionId)
-  assert.notEqual(systemATarget.memberSessionId, browserTarget.memberSessionId)
+  assert.equal(
+    new Set([
+      systemATarget.memberSessionId,
+      systemBTarget.memberSessionId,
+      projectTarget.memberSessionId,
+      browserTarget.memberSessionId,
+    ]).size,
+    4
+  )
   assert.equal(
     new Set([
       systemATarget.workspaceKey,
@@ -67,17 +64,15 @@ void test('uses one durable conversation and one shared workspace across real-ta
       projectTarget.workspaceKey,
       browserTarget.workspaceKey,
     ]).size,
-    1
+    4
   )
   assert.ok(replayJourney(systemA).setup?.hygiene.includes('continuous-conversation'))
-  assert.ok(replayJourney(systemA).setup?.hygiene.includes('shared-workspace'))
+  assert.ok(replayJourney(systemA).setup?.hygiene.includes('isolated-workspace'))
 })
 
 void test('does not fork the conversation or workspace when task, runtime, or retry generation changes', () => {
   const folderId = createAgentLabConversationId('velar-internal')
-  const taskA = getDesktopRealTask('system-001-log-error-window')
-  const taskB = getDesktopRealTask('system-002-config-difference-report')
-  assert.ok(taskA && taskB)
+  const task = getDesktopRealTask('scenario-system-operations-delivery-pack')
 
   const attempt = (taskId: string, taskDigest: string, runtimeDigest: string, generation = 1) => ({
     path: `/tmp/${taskId}.json`,
@@ -85,11 +80,10 @@ void test('does not fork the conversation or workspace when task, runtime, or re
     generation,
   })
   const targets = [
-    sessionTargetForTask(folderId, taskA, attempt(taskA.id, 'task-a', 'runtime-1')),
-    sessionTargetForTask(folderId, taskB, attempt(taskB.id, 'task-b', 'runtime-1')),
-    sessionTargetForTask(folderId, taskA, attempt(taskA.id, 'task-a-edited', 'runtime-1')),
-    sessionTargetForTask(folderId, taskA, attempt(taskA.id, 'task-a', 'runtime-2')),
-    sessionTargetForTask(folderId, taskA, attempt(taskA.id, 'task-a', 'runtime-1', 2)),
+    sessionTargetForTask(folderId, task, attempt(task.id, 'task-a', 'runtime-1')),
+    sessionTargetForTask(folderId, task, attempt(task.id, 'task-a-edited', 'runtime-1')),
+    sessionTargetForTask(folderId, task, attempt(task.id, 'task-a', 'runtime-2')),
+    sessionTargetForTask(folderId, task, attempt(task.id, 'task-a', 'runtime-1', 2)),
   ]
 
   assert.equal(new Set(targets.map((target) => target.folderId)).size, 1)
@@ -97,23 +91,23 @@ void test('does not fork the conversation or workspace when task, runtime, or re
   assert.equal(new Set(targets.map((target) => target.workspaceKey)).size, 1)
 })
 
-void test('adds a separate member only for a task that explicitly requires workspace isolation', () => {
+void test('keeps scenario isolation explicit while shared tasks reuse the surface member', () => {
   const folderId = createAgentLabConversationId('velar-internal')
-  const shared = getDesktopRealTask('system-001-log-error-window')
-  assert.ok(shared)
-  const isolated = {
-    ...shared,
-    id: 'system-explicitly-isolated',
+  const isolated = getDesktopRealTask('scenario-system-operations-delivery-pack')
+  const shared = {
+    ...isolated,
+    id: 'system-explicitly-shared',
     workspace: {
-      ...shared.workspace,
-      parameters: { ...shared.workspace.parameters, isolation: 'isolated' },
+      ...isolated.workspace,
+      parameters: { ...isolated.workspace.parameters, isolation: 'shared' },
     },
   }
 
-  const sharedTarget = sessionTargetForTask(folderId, shared)
   const isolatedTarget = sessionTargetForTask(folderId, isolated)
+  const sharedTarget = sessionTargetForTask(folderId, shared)
   assert.equal(isolatedTarget.folderId, folderId)
   assert.notEqual(isolatedTarget.memberSessionId, sharedTarget.memberSessionId)
   assert.notEqual(isolatedTarget.workspaceKey, sharedTarget.workspaceKey)
   assert.ok(replayJourney(isolated).setup?.hygiene.includes('isolated-workspace'))
+  assert.ok(replayJourney(shared).setup?.hygiene.includes('shared-workspace'))
 })

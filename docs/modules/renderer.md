@@ -14,7 +14,7 @@
 
 - 展示桌面产品 UI。
 - 管理 chat、settings、tasks、archive、profile 等页面状态。
-- 展示账户、设备、永久免费状态与本地 Token 用量；未获后台授权的用户只使用自带密钥或本地模型，获授权用户的 Velar 选择器只展示五个档位。
+- 展示账户、设备、软件永久免费状态、Velar 模型服务授权状态与本地 Token 用量；未获后台授权的用户只使用自带密钥或本地模型，获授权用户的 Velar 选择器只展示五个档位。
 - 消费 main 进程 stream event 和 IPC result。
 - 维护 renderer-only UI 状态、组件和 hooks。
 - 通过 renderer 注册表组合当前已交付 Mod 的页面、surface、组件与 hook adapter。

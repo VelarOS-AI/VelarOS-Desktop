@@ -7,6 +7,7 @@ import { BrowserModMainContribution } from './browser/main'
 import { CliConnectorsModMainContribution } from './cli-connectors/main'
 import { ComputerUseModMainContribution } from './computer-use/main'
 import { DevelopmentModMainContribution } from './development/main'
+import { FeedbackModMainContribution } from './feedback/main'
 import { FlaggedTasksModMainContribution } from './flagged-tasks/main'
 import { ImageGenerationModMainContribution } from './image-generation/main'
 import { MemoryModMainContribution } from './memory/main'
@@ -27,6 +28,7 @@ export const DesktopBundledModMainContributions: readonly DesktopModMainContribu
     ProjectModMainContribution,
     DevelopmentModMainContribution,
     FlaggedTasksModMainContribution,
+    FeedbackModMainContribution,
     MemoryModMainContribution,
     OfficeModMainContribution,
     ComputerUseModMainContribution,

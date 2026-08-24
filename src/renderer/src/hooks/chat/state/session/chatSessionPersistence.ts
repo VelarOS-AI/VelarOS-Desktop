@@ -177,8 +177,11 @@ interface CreateEmptyFolderInChatStateResult {
   folder: ChatFolder
 }
 
-export function createEmptyFolderInChatState(state: ChatState): CreateEmptyFolderInChatStateResult {
-  const folder = createFolder({})
+export function createEmptyFolderInChatState(
+  state: ChatState,
+  options: { readonly title?: string } = {}
+): CreateEmptyFolderInChatStateResult {
+  const folder = createFolder({ title: options.title })
   return {
     folder,
     state: {

@@ -2,6 +2,7 @@ import type { JourneySpec } from '@velaros-ai/agent-lab/protocol'
 import { parseJourneySpec } from '@velaros-ai/agent-lab/protocol'
 import type { RealTaskCase } from '@velaros-ai/agent-lab/workload'
 
+import { scenarioProfile } from './scenarios/Definition'
 import type { DesktopAgentLabModelSelection } from './ModelSelection'
 import { realTaskAcceptanceRevision } from './RealTaskAcceptance'
 import { taskWorkspaceIsolation } from './SessionTopology'
@@ -15,6 +16,7 @@ export function replayJourney(
   options: ReplayJourneyOptions = {}
 ): JourneySpec {
   const workspaceIsolation = taskWorkspaceIsolation(taskCase)
+  const scenario = taskCase.labels.includes('real-scenario') ? scenarioProfile(taskCase) : null
   const originDescription =
     taskCase.origin.kind === 'observed'
       ? `真实任务 ${taskCase.origin.recordId}`
@@ -23,13 +25,15 @@ export function replayJourney(
     id: taskCase.id,
     version: taskCase.version,
     title: taskCase.title,
-    description: `显式复跑${originDescription}`,
-    tags: ['real-task-replay'],
+    description: scenario
+      ? `目标驱动的独立真实长任务：${originDescription}`
+      : `显式复跑${originDescription}`,
+    tags: scenario ? ['real-task-replay', 'real-scenario', 'long-running'] : ['real-task-replay'],
     space: taskCase.surface,
     budget: {
       toolCalls: null,
       workingMs: null,
-      wallClockMs: 7_200_000,
+      wallClockMs: scenario ? 5_400_000 : 7_200_000,
       tokens: null,
       legs: 1,
     },
@@ -67,7 +71,15 @@ export function replayJourney(
               config: {
                 provider: options.modelSelection.provider,
                 model: options.modelSelection.model,
+                ...(scenario
+                  ? {
+                      executionModes: [
+                        scenario.executionMode === 'plan-reviewed' ? 'plan' : 'goal',
+                      ],
+                    }
+                  : {}),
               },
+              ...(scenario ? { scenarioEvents: scenario.userEvents } : {}),
             }
           : {},
         criteria: [

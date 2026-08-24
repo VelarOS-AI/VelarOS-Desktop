@@ -1,0 +1,1 @@
+export { FeedbackModMainContribution } from './contribution'

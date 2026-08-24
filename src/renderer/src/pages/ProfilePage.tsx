@@ -1,29 +1,38 @@
 import { type CSSProperties, type ReactElement, useMemo, useState } from 'react'
+import { ProblemFeedbackSkillId } from '@mods/feedback/identity'
 import {
   ArrowsClockwiseIcon,
   ChartLineUpIcon,
   ChatCircleTextIcon,
   CheckCircleIcon,
   DownloadSimpleIcon,
+  RobotIcon,
   UserCircleIcon,
-  XCircleIcon,
 } from '@phosphor-icons/react'
 import { isEmpty, Log } from '@velaros-ai/core'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Badge } from '@velaros-ai/ui/primitives/display/Badge'
 import { useNavigate } from 'react-router-dom'
 
+import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { FeedbackDialog } from '@components/account/FeedbackDialog'
 import {
   checkDesktopUpdates,
   downloadDesktopUpdate,
   useDesktopUpdateState,
 } from '@hooks/app/useDesktopUpdate'
+import { preloadChatComposerSkillSelection } from '@hooks/chat/composer/useChatComposerDraftState'
+import { useChatSessionList } from '@hooks/chat/runtime/hooks/useChat'
 import { useChatStore } from '@hooks/chat/runtime/models/chatStore'
+import { getChatState } from '@hooks/chat/runtime/models/chatStore'
+import { getActiveSessionOrNull } from '@hooks/chat/state/session/chatSessionState'
 import { getPagePath } from '@utils/app/layout.utils'
 import { useI18n } from '@/i18n'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
-import { formatAccountDate } from '@/runtime/account/cloudAccountModel'
+import {
+  formatAccountDate,
+  isVelarModelServiceAuthorized,
+} from '@/runtime/account/cloudAccountModel'
 import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'
 
 import { buildTokenUsageOverview, formatLocalDateInput } from './tokenUsagePage.model'
@@ -53,9 +62,11 @@ export default function ProfilePage(): ReactElement {
   const { state, refresh, openAccountPage } = useCloudAccount()
   const { catalog: pricingCatalog } = useModelPricing()
   const sessions = useChatStore((store) => store.chat.sessions)
+  const chatSessionList = useChatSessionList()
   const hydrated = useChatStore((store) => store.diskSessionHydrated)
   const [now] = useState(Date.now)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [openingAgentFeedback, setOpeningAgentFeedback] = useState(false)
   const [manualUpdateCheck, setManualUpdateCheck] = useState<'idle' | 'current' | 'error'>('idle')
   const desktopUpdate = useDesktopUpdateState()
 
@@ -115,6 +126,30 @@ export default function ProfilePage(): ReactElement {
     void downloadDesktopUpdate().catch((error) => {
       Log.tag('ProfilePage').caught('manual Desktop update download failed', error)
     })
+  }
+
+  const openAgentFeedback = async (): Promise<void> => {
+    if (openingAgentFeedback) return
+    setOpeningAgentFeedback(true)
+    try {
+      const folderId = chatSessionList.startNewFolder({
+        title: t('account.feedbackAgentFolder'),
+      })
+      const created = await chatSessionList.addWorkspaceToFolder(
+        folderId,
+        WorkspaceSpaceKind.System,
+        { forceNew: true }
+      )
+      const session = getActiveSessionOrNull(getChatState())
+      if (!created || !session || session.folderId !== folderId)
+        throw new Error('问题反馈工作区创建失败。')
+      preloadChatComposerSkillSelection(session.id, [ProblemFeedbackSkillId])
+      await navigate(getPagePath('chat'))
+    } catch (error) {
+      Log.tag('ProfilePage').caught('open Agent feedback workspace failed', error)
+    } finally {
+      setOpeningAgentFeedback(false)
+    }
   }
 
   const snapshot = state.status === 'ready' ? state.snapshot : null
@@ -201,6 +236,7 @@ export default function ProfilePage(): ReactElement {
     )
 
   const registeredAt = snapshot.account.registeredAt
+  const managedModelAuthorized = isVelarModelServiceAuthorized(snapshot)
   const maximumBucketTokens = Math.max(0, ...overview.buckets.map((bucket) => bucket.totalTokens))
   const activityBuckets = isEmpty(overview.buckets)
     ? []
@@ -209,23 +245,6 @@ export default function ProfilePage(): ReactElement {
         overview.buckets[Math.floor((overview.buckets.length - 1) / 2)],
         overview.buckets.at(-1) ?? overview.buckets[0],
       ]
-  const featureRows = [
-    {
-      key: 'desktop',
-      enabled: true,
-      label: t('account.profileFreeForever'),
-    },
-    {
-      key: 'plugins',
-      enabled: true,
-      label: t('account.profilePluginMarketplace'),
-    },
-    {
-      key: 'experimental',
-      enabled: !!snapshot.account.official || !!snapshot.account.administrator,
-      label: t('account.profileExperimental'),
-    },
-  ]
   return (
     <main className={styles.root}>
       <div className={styles.inner}>
@@ -275,27 +294,21 @@ export default function ProfilePage(): ReactElement {
           <h2>{snapshot.account.displayName}</h2>
           <div className={styles.identityMeta}>
             <span>{snapshot.account.email}</span>
-            <span aria-hidden="true">·</span>
-            <Badge variant="secondary">{t('account.profileFreeForever')}</Badge>
           </div>
         </section>
 
         <section className={styles.summary} aria-label={t('account.profileSummary')}>
           <div>
-            <strong>{t('account.profileFreeForever')}</strong>
+            <strong>{t('account.profileSoftwareActivated')}</strong>
             <span>{t('account.profileSoftwareAccess')}</span>
           </div>
-          <div>
+          <div data-model-authorized={managedModelAuthorized}>
             <strong>
-              {snapshot.managedModel?.enabled
-                ? `Velar ${
-                    snapshot.managedModel.routePolicy.tiers.find(
-                      (tier) => tier.tier === snapshot.managedModel?.routePolicy.selectedTier
-                    )?.displayName ?? ''
-                  }`.trim()
-                : 'BYOK / Local'}
+              {managedModelAuthorized
+                ? t('account.profileModelAuthorized')
+                : t('account.profileModelUnauthorized')}
             </strong>
-            <span>{t('account.profileModelAccess')}</span>
+            <span>{t('account.profileVelarModelAccess')}</span>
           </div>
           <div>
             <strong>{registeredAt ? formatAccountDate(locale, registeredAt) : '—'}</strong>
@@ -369,25 +382,32 @@ export default function ProfilePage(): ReactElement {
 
           <section>
             <div className={styles.sectionHeader}>
-              <h3>{t('account.profileFeatures')}</h3>
+              <h3>{t('account.profileSoftwareBenefits')}</h3>
             </div>
-            <div className={styles.featureList}>
-              {featureRows.map((feature) => (
-                <div key={feature.key} className={styles.featureRow}>
-                  <strong>{feature.label}</strong>
-                  <span className={styles.featureStatus} data-enabled={feature.enabled}>
-                    {feature.enabled ? <CheckCircleIcon size={14} /> : <XCircleIcon size={14} />}
-                    {feature.enabled
-                      ? t('account.profileEnabled')
-                      : t('account.profileUnavailable')}
-                  </span>
-                </div>
-              ))}
+            <div className={styles.softwareCard}>
+              <span className={styles.softwareIcon} aria-hidden="true">
+                <CheckCircleIcon size={22} weight="fill" />
+              </span>
+              <div>
+                <strong>{t('account.profileSoftwareOpen')}</strong>
+                <p>{t('account.profileSoftwareOpenDescription')}</p>
+              </div>
             </div>
             <div className={styles.accountActions}>
               <Button variant="outline" size="sm" onClick={() => setFeedbackOpen(true)}>
                 <ChatCircleTextIcon size={15} />
                 {t('account.menuFeedback')}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={openingAgentFeedback}
+                onClick={() => void openAgentFeedback()}
+              >
+                <RobotIcon size={15} />
+                {openingAgentFeedback
+                  ? t('account.feedbackAgentOpening')
+                  : t('account.feedbackAgent')}
               </Button>
             </div>
           </section>

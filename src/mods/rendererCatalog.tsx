@@ -35,6 +35,7 @@ import type { ChatBrowserStageEntryPoint } from './browser/renderer/features/cha
 import { CliConnectorsRendererContribution } from './cli-connectors/renderer/contribution'
 import { ComputerUseRendererContribution } from './computer-use/renderer/contribution'
 import { DevelopmentRendererContribution } from './development/renderer/contribution'
+import { FeedbackRendererContribution } from './feedback/renderer/contribution'
 import { FlaggedTasksRendererContribution } from './flagged-tasks/renderer/contribution'
 import { ImageGenerationRendererContribution } from './image-generation/renderer/contribution'
 import { MemoryRendererContribution } from './memory/renderer/contribution'
@@ -195,6 +196,7 @@ export const DesktopOfficialRendererModContributions: readonly DesktopRendererMo
     BrowserRendererContribution,
     DevelopmentRendererContribution,
     FlaggedTasksRendererContribution,
+    FeedbackRendererContribution,
     MemoryRendererContribution,
     OfficeRendererContribution,
     ComputerUseRendererContribution,

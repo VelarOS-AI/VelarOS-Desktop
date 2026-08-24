@@ -70,17 +70,15 @@ export type CloudAccountState =
       readonly isPreview: boolean
     }
 
-export type FeedbackImageMediaType = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'
-
-interface FeedbackImageInput {
+interface FeedbackEvidencePackageInput {
   readonly name: string
-  readonly mediaType: FeedbackImageMediaType
+  readonly mediaType: 'application/zip'
   readonly bytes: Uint8Array
 }
 
 export interface FeedbackSubmission {
   readonly message: string
-  readonly images: readonly FeedbackImageInput[]
+  readonly evidencePackage: FeedbackEvidencePackageInput
   readonly appVersion: string
   readonly platform: string
 }
@@ -112,6 +110,15 @@ export const CloudAccountPreviewSnapshot: CloudAccountSnapshot = {
   },
   features: StandardCloudFeatureAccess,
   updatedAt: '2026-08-15T00:00:00.000Z',
+}
+
+/** Velar 模型服务的授权真值只来自 Cloud 返回的托管模型配置。 */
+export function isVelarModelServiceAuthorized(snapshot: CloudAccountSnapshot): boolean {
+  return (
+    snapshot.managedModel?.enabled === true ||
+    snapshot.managedModel?.unavailableReason === 'disabled' ||
+    snapshot.managedModel?.unavailableReason === 'not-configured'
+  )
 }
 
 export function formatAccountDate(locale: string, value: string): string {

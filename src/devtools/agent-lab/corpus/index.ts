@@ -1,5 +1,7 @@
 import type { RealTaskCase } from '@velaros-ai/agent-lab/workload'
 
+import { DesktopScenarioDefinitions } from '../scenarios/ScenarioDefinitions'
+
 import { BrowserTaskDefinitions } from './BrowserTaskDefinitions'
 import { createDesktopTaskCase, indexTaskDefinitions } from './Definition'
 import { ProjectTaskDefinitions } from './ProjectTaskDefinitions'
@@ -17,6 +19,7 @@ export const DesktopCorpusTaskDefinitions = Object.freeze([
 const DefinitionsById = indexTaskDefinitions([
   ...DesktopCorpusTaskDefinitions,
   SystemMarathonTaskDefinition,
+  ...DesktopScenarioDefinitions,
 ])
 
 export const DesktopCorpusTaskCatalog: readonly RealTaskCase[] = Object.freeze(

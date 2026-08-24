@@ -82,7 +82,7 @@ export interface UseChatReturn {
   ) => Promise<Nullable<ChatMessage>>
   startNewChat: (options?: StartNewChatOptions) => string
   startNewEngineFolder: (engineId: AgentEngineId, workspaceRoot: string) => Promise<string>
-  startNewFolder: () => string
+  startNewFolder: (options?: { readonly title?: string }) => string
   clearActiveSessionSelection: () => void
   ensureSessionKind: () => void
   selectSession: (sessionId: string, memberSessionId?: LooseOptional<string>) => void
