@@ -11,7 +11,12 @@ import ts from 'typescript'
 const ScriptDir = dirname(fileURLToPath(import.meta.url))
 const RepoRoot = resolve(ScriptDir, '../..')
 const MessagesDir = resolve(RepoRoot, 'src/renderer/src/i18n/messages')
-const SourceRoots = [resolve(RepoRoot, 'src'), resolve(RepoRoot, 'packages')]
+const SourceRoots = [
+  resolve(RepoRoot, 'src'),
+  resolve(RepoRoot, 'packages'),
+  // 跨包 UI 的宿主翻译契约由 maintained test 固定；测试引用也是必须保留的真实消费面。
+  resolve(RepoRoot, 'tests/maintained/src'),
+]
 const SourceExtensions = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'])
 const IgnoredDirectoryNames = new Set([
   '.git',

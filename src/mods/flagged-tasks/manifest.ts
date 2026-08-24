@@ -10,7 +10,7 @@ const FlaggedTasksAgentModManifest = Object.freeze({
   id: FlaggedTasksModId,
   version: FlaggedTasksModVersion,
   publisher: 'VelarOS',
-  displayName: '建议任务',
+  displayName: '改进项',
   description: '收集 Agent 在当前工作边界外发现的项目问题，交由用户决定是否另行修复。',
   manifestSchemaVersion: 1,
   engines: { velaros: '*', agent: '*' },

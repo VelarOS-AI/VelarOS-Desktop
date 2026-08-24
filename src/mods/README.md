@@ -37,7 +37,7 @@
 8. `codeViewerPreviewRenderers` 等 renderer 扩展也必须由 Mod contribution 注册。文件
    查看器只消费注册表，不得静态识别 Office 或其他具体格式实现。
 
-当前官方 Mod：`system`、`project`、`browser`、`development`、`memory`、`feedback`、
+当前官方 Mod：`system`、`project`、`browser`、`memory`、`feedback`、
 `web-search`、`image-generation`、`video-generation`、`office`、`computer-use`、`agent-engines`、`web-agent-bridge`、
 `scheduled-tasks`、`flagged-tasks`、`cli-connectors`。其中 Browser 是隐藏的可信内置实验；Scheduled Tasks 是开发期
 可安装 Mod，正式发行默认不携带。Memory、Office 与 Computer Use

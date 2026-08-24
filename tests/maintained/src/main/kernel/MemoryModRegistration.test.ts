@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 
 import { parseAgentModManifest } from '@velaros-ai/agent/protocol'
@@ -26,6 +27,26 @@ void describe('Memory Mod registration', () => {
     assert.deepEqual(
       definition.manifest.contributes.toolCategories.map(({ id }) => id).sort(),
       Object.keys(definition.bindings.toolCategories).sort()
+    )
+  })
+
+  void test('gates automatic capture and recall with the same active Mod identity', () => {
+    const memoryAssemblySource = readFileSync(
+      new URL('../../../../../src/main/bootstrap/composition/memory.ts', import.meta.url),
+      'utf8'
+    )
+    const compositionSource = readFileSync(
+      new URL('../../../../../src/main/bootstrap/Composition.ts', import.meta.url),
+      'utf8'
+    )
+
+    assert.match(
+      memoryAssemblySource,
+      /isEnabled:\s*\(\) => deps\.isModActive\(\) && configService\.systemConfig\.memory\.enabled/u
+    )
+    assert.match(
+      compositionSource,
+      /isModActive:\s*\(\) =>\s*agentModRuntimeRef\.current\?\.isModActive\(MemoryModId\) === true/u
     )
   })
 })

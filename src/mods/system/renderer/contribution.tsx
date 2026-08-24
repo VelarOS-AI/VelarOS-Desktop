@@ -25,6 +25,7 @@ export const SystemRendererContribution = {
     defineSettingsContribution({
       id: 'builtin.system',
       domain: 'system',
+      source: { modId: SystemModId, modName: '系统' },
       render: () => (
         <Suspense fallback={null}>
           <LazySystemSettingsSection />

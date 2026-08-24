@@ -15,11 +15,13 @@ import { createHash } from 'node:crypto'
 
 import type { SoloExecutionService } from '@velaros-ai/agent'
 import { ExecutionEventBus } from '@velaros-ai/agent'
+import type { StreamWorkerThreadPayload } from '@velaros-ai/agent/protocol'
+import { ChatRuntimeEvents } from '@velaros-ai/agent/protocol'
 import { isEmpty, isString, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ModelMessage } from 'ai'
 
-import type { FlaggedTaskDetail } from '@velaros/ipc'
+import { type FlaggedTaskDetail, FlaggedTaskSessionPrefix } from '@velaros/ipc'
 import {
   type FlaggedTaskRecord,
   type FlaggedTaskStatus,
@@ -35,6 +37,7 @@ import {
   hasDesktopAgentModelSelection,
 } from '../../../../main/agent/DesktopAgentConfig'
 import { UnattendedRunTranscriptRecorder } from '../../../../main/agent/unattended/UnattendedRunTranscriptRecorder'
+import type { UnattendedTaskChatStreamSink } from '../../../../main/agent/unattended/UnattendedTaskChatStream'
 import { resolveUnattendedRunToolPolicy } from '../../../../main/agent/unattended/UnattendedTaskToolPolicy'
 import type { ConfigService } from '../../../../main/config/Service'
 import { typedIpc } from '../../../../main/ipc/TypedIpc'
@@ -49,13 +52,6 @@ const MaxPendingSuggestionsPerSession = 6
 const MaxConcurrentFixes = 4
 /** 执行结论摘要的展示上限。 */
 const MaxSummaryChars = 600
-/**
- * 会话 id 前缀。形状与定时任务的 `ScheduledTaskSessionPrefix`（`'scheduled-task:'`）对齐——
- * 两条无人值守链路的会话 id 曾是 `'flagged-task-'` 与 `'scheduled-task:'` 两种形状，读的人以为
- * 是两套约定。没有任何过滤器依赖旧形状（全仓只有本文件用它）。
- */
-const FlaggedTaskSessionPrefix = 'flagged-task:'
-
 interface FlaggedTaskWorkspaceRuntime {
   getActiveRootPath(sessionId: string): Nullable<string>
   runWithRootOverride?(
@@ -100,7 +96,8 @@ export class FlaggedTaskService {
     private readonly configService: ConfigService,
     private readonly workspaceRuntime: FlaggedTaskWorkspaceRuntime,
     private readonly resolveExecutionChatConfig: ExecutionChatConfigResolver,
-    private readonly repository: FlaggedTaskRepository = new FlaggedTaskRepository()
+    private readonly repository: FlaggedTaskRepository = new FlaggedTaskRepository(),
+    private readonly stream?: UnattendedTaskChatStreamSink
   ) {}
 
   /** agent 沉淀一个发现；指纹重复合并计数，超未决上限温和拒绝。 */
@@ -116,7 +113,7 @@ export class FlaggedTaskService {
       return {
         accepted: false,
         duplicateOf: existing.suggestion,
-        reason: `同一问题已登记为建议任务（「${existing.suggestion.title}」，已被发现 ${
+        reason: `同一问题已登记为改进项（「${existing.suggestion.title}」，已被发现 ${
           (bumped ?? existing).duplicateCount + 1
         } 次），本次不再重复登记。继续当前任务。`,
       }
@@ -157,6 +154,11 @@ export class FlaggedTaskService {
     return this.repository.listBySourceSession(sessionId)
   }
 
+  public async listAll(): Promise<FlaggedTaskRecord[]> {
+    this.#recoverInterruptedRuns()
+    return this.repository.listAll()
+  }
+
   public async listByWorkspaceRoot(workspaceRoot: Nullable<string>): Promise<FlaggedTaskRecord[]> {
     this.#recoverInterruptedRuns()
     return this.repository.listByWorkspaceRoot(workspaceRoot ?? null)
@@ -164,21 +166,28 @@ export class FlaggedTaskService {
 
   public async getDetail(taskId: string): Promise<FlaggedTaskDetail> {
     const record = this.repository.get(taskId)
-    if (!record) throw new AppError('NOT_FOUND', '建议任务不存在或已被清理。')
+    if (!record) throw new AppError('NOT_FOUND', '改进项不存在或已被清理。')
     return { record, transcript: this.repository.getTranscript(taskId) }
   }
 
   public async dismiss(taskId: string): Promise<FlaggedTaskRecord> {
     const record = this.repository.get(taskId)
-    if (!record) throw new AppError('NOT_FOUND', '建议任务不存在或已被清理。')
+    if (!record) throw new AppError('NOT_FOUND', '改进项不存在或已被清理。')
     if (record.status !== 'pending') return record
     return this.#transition(taskId, 'dismissed', null)
+  }
+
+  public async restore(taskId: string): Promise<FlaggedTaskRecord> {
+    const record = this.repository.get(taskId)
+    if (!record) throw new AppError('NOT_FOUND', '改进项不存在或已被清理。')
+    if (record.status !== 'dismissed') return record
+    return this.#transition(taskId, 'pending', null)
   }
 
   public async accept(taskId: string): Promise<FlaggedTaskRecord> {
     const records = await this.acceptMany([taskId])
     const record = records[0]
-    if (!record) throw new AppError('NOT_FOUND', '建议任务不存在或已被清理。')
+    if (!record) throw new AppError('NOT_FOUND', '改进项不存在或已被清理。')
     return record
   }
 
@@ -304,8 +313,22 @@ export class FlaggedTaskService {
     const sourceSessionId = `${FlaggedTaskSessionPrefix}${suggestion.id}`
     const recorder = new UnattendedRunTranscriptRecorder()
     const summaryRecorder = createSummaryRecorder()
-    const events = new ExecutionEventBus({
-      agent: (event) => {
+    this.stream?.start(sourceSessionId)
+    this.#emitWorkerLifecycle(record, sourceSessionId, 'started', 'running', Date.now(), null)
+    const streamBus = this.stream
+      ? new ExecutionEventBus({
+          agent: (event) => this.stream?.emitAgent(sourceSessionId, event),
+          state: (event) => this.stream?.emitRuntime(sourceSessionId, event),
+        })
+      : ExecutionEventBus.noop()
+    const events = streamBus
+      .forWorkerExecution({
+        threadId: suggestion.id,
+        activationId: suggestion.id,
+        taskId: suggestion.id,
+        title: suggestion.title,
+      })
+      .withAgentTap((event) => {
         // transcript 与摘要都是旁路记录，绝不让记录失败打断执行。
         try {
           recorder.handle(event)
@@ -313,8 +336,7 @@ export class FlaggedTaskService {
         } catch (tapError) {
           log.warn('建议任务 transcript 记录失败', { error: AppError.getMessage(tapError) })
         }
-      },
-    })
+      })
     const messages: ModelMessage[] = [{ role: 'user', content: this.#buildTaskPrompt(suggestion) }]
 
     try {
@@ -337,16 +359,62 @@ export class FlaggedTaskService {
         await runAction()
       }
       this.repository.saveTranscript(suggestion.id, recorder.getBlocks())
-      this.#transition(
+      const completed = this.#transition(
         suggestion.id,
         'completed',
         summaryRecorder.read() ?? '执行完成，但 agent 未产出文字结论。'
       )
+      this.#emitWorkerLifecycle(
+        completed,
+        sourceSessionId,
+        'completed',
+        'completed',
+        Date.now(),
+        completed.summary
+      )
+      this.stream?.emitRuntime(sourceSessionId, ChatRuntimeEvents.done())
     } catch (error) {
       // arch-guard:silent-catch-ok 错误已落 transcript 并转 failed 状态（带 AppError 消息），非静默
       this.repository.saveTranscript(suggestion.id, recorder.getBlocks())
-      this.#transition(suggestion.id, 'failed', AppError.getMessage(error))
+      const message = AppError.getMessage(error)
+      const failed = this.#transition(suggestion.id, 'failed', message)
+      this.#emitWorkerLifecycle(failed, sourceSessionId, 'failed', 'failed', Date.now(), message)
+      this.stream?.emitRuntime(sourceSessionId, ChatRuntimeEvents.error(message))
     }
+  }
+
+  #emitWorkerLifecycle(
+    record: FlaggedTaskRecord,
+    sourceSessionId: string,
+    event: Extract<StreamWorkerThreadPayload['event'], 'started' | 'completed' | 'failed'>,
+    status: NonNullable<StreamWorkerThreadPayload['status']>,
+    timestamp: number,
+    detail: Nullable<string>
+  ): void {
+    this.stream?.emitAgent(sourceSessionId, {
+      type: 'worker-thread',
+      payload: {
+        kind: 'worker-thread',
+        event,
+        threadId: record.suggestion.id,
+        activationId: record.suggestion.id,
+        taskId: record.suggestion.id,
+        nodeId: null,
+        title: record.suggestion.title,
+        agentName: null,
+        roleId: null,
+        phase: null,
+        status,
+        capabilityTarget: null,
+        dag: null,
+        timestamp,
+        input: event === 'started' ? record.suggestion.prompt : undefined,
+        summary: detail,
+        error: status === 'failed' || status === 'aborted' ? detail : null,
+        model: null,
+        mode: 'async',
+      },
+    })
   }
 
   /** 无人值守运行配方：精确工具白名单（`UnattendedTaskToolPolicy`）、never-ask、unattended surface。 */
@@ -379,7 +447,7 @@ export class FlaggedTaskService {
 
   #buildTaskPrompt(suggestion: FlaggedTaskSuggestion): string {
     return [
-      '当前运行上下文：VelarOS 建议任务修复（用户采纳了一条 Agent 顺手发现的项目问题）。',
+      '当前运行上下文：VelarOS 改进项处理（用户启动了一条 Agent 顺手发现的项目问题）。',
       '这不是普通聊天；请按无人值守任务执行，不要向用户提问。',
       `任务标题：${suggestion.title}`,
       suggestion.workspaceRoot ? `关联工作区目录：${suggestion.workspaceRoot}` : null,
@@ -393,7 +461,7 @@ export class FlaggedTaskService {
       '硬要求：',
       '1. 改动保持最小，只做任务描述里的事。',
       '2. 修复完成后必须验证（类型检查/构建/或任务描述给出的完成判据），验证不过不要宣称完成。',
-      '3. 最后一段话给出简短结论：做了什么改动、验证结果如何。这段话会展示在建议任务卡上。',
+      '3. 最后一段话给出简短结论：做了什么改动、验证结果如何。这段话会展示在改进项上。',
     ]
       .filter((line): line is string => line !== null)
       .join('\n')

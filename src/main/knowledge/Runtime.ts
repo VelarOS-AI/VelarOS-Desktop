@@ -1,5 +1,5 @@
-import { codeIntelligenceService } from '@mods/development/main/Runtime'
 import { embeddingChatProviderContext } from '@mods/memory/main/EmbeddingChatProviderContext'
+import { codeIntelligenceService } from '@mods/project/main/code/Runtime'
 import {
   createKnowledgeRuntime as createKnowledgePackageRuntime,
   type EmbeddingRequestFactory,

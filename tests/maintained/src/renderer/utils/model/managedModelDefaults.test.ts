@@ -5,27 +5,47 @@ import { DefaultChatConfig } from '@shared/constants/config'
 
 import {
   buildAvailableProviderModelOptions,
-  buildVelarManagedTierOptions,
-  getVelarManagedTierSelectionValue,
+  buildVelarManagedModelOptions,
+  getVelarManagedModelSelectionValue,
 } from '../../../../../../src/renderer/src/utils/model/modelOptions.utils'
 
 const ManagedModel: CloudManagedModelConfig = {
   enabled: true,
   access: 'admin-authorized',
   providerId: 'velar',
-  displayName: 'Velar',
+  displayName: 'VelarOS',
   managed: true,
   protocol: 'openai-chat-completions',
   endpointPath: '/v1/model',
   defaultModel: 'velar/auto',
   routePolicy: {
     selectedTier: 'balance',
+    selectedModel: 'VelarOS/openai/gpt-5.6-terra',
     tiers: [
       { tier: 'free', displayName: 'Free', status: 'available' },
       { tier: 'lite', displayName: 'Lite', status: 'available' },
       { tier: 'balance', displayName: 'Balance', status: 'available' },
       { tier: 'pro', displayName: 'Pro', status: 'available' },
       { tier: 'extra', displayName: 'Extra', status: 'available' },
+    ],
+    models: [
+      {
+        id: 'VelarOS/openai/gpt-5.6-luna',
+        label: 'VelarOS/openai/gpt-5.6-luna',
+        status: 'available',
+        pricing: {
+          currency: 'USD',
+          inputUsdPerMillion: 0.2,
+          outputUsdPerMillion: 1.2,
+          source: 'openrouter',
+          updatedAt: '2026-08-24T00:00:00.000Z',
+        },
+      },
+      {
+        id: 'VelarOS/openai/gpt-5.6-terra',
+        label: 'VelarOS/openai/gpt-5.6-terra',
+        status: 'available',
+      },
     ],
   },
   models: [{ id: 'velar/auto', label: 'Velar Auto', task: 'auto' }],
@@ -38,16 +58,26 @@ describe('Velar managed model defaults', () => {
     expect(DefaultChatConfig.provider).not.toBe('velar')
   })
 
-  test('exposes five tiers to an explicitly authorized account', () => {
-    expect(buildVelarManagedTierOptions(ManagedModel, translate)).toEqual(
-      ManagedModel.routePolicy.tiers.map((tier) => ({
-        value: `velar-tier:${tier.tier}`,
-        label: tier.displayName,
+  test('exposes concrete VelarOS models with OpenRouter reference pricing', () => {
+    expect(buildVelarManagedModelOptions(ManagedModel, translate)).toEqual([
+      {
+        value: 'velar-model:VelarOS/openai/gpt-5.6-luna',
+        label: 'VelarOS/openai/gpt-5.6-luna',
+        meta: 'chat.modelOpenRouterPriceMeta',
         disabled: false,
-        description: undefined,
-      }))
+        description: 'VelarOS/openai/gpt-5.6-luna · chat.modelOpenRouterPrice',
+      },
+      {
+        value: 'velar-model:VelarOS/openai/gpt-5.6-terra',
+        label: 'VelarOS/openai/gpt-5.6-terra',
+        meta: undefined,
+        disabled: false,
+        description: 'VelarOS/openai/gpt-5.6-terra',
+      },
+    ])
+    expect(getVelarManagedModelSelectionValue(ManagedModel)).toBe(
+      'velar-model:VelarOS/openai/gpt-5.6-terra'
     )
-    expect(getVelarManagedTierSelectionValue(ManagedModel)).toBe('velar-tier:balance')
   })
 
   test('never falls back to shared Velar auto or embedding options without authorization', () => {

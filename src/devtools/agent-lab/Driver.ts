@@ -64,7 +64,8 @@ function scenarioEvents(leg: LegSpec): readonly ScenarioUserEvent[] {
     if (!isRecord(value) || typeof value.id !== 'string' || typeof value.message !== 'string') return []
     const trigger = value.trigger
     if (!isRecord(trigger) || typeof trigger.kind !== 'string') return []
-    if (trigger.kind === 'first-tool-error') return [{ id: value.id, message: value.message, trigger: { kind: trigger.kind } }]
+    if (trigger.kind === 'first-tool-error' || trigger.kind === 'after-first-settle')
+      return [{ id: value.id, message: value.message, trigger: { kind: trigger.kind } }]
     if (
       (trigger.kind === 'elapsed-ms' ||
         trigger.kind === 'tool-calls' ||
@@ -96,6 +97,7 @@ function eventIsDue(
   const calls = scenarioToolCalls(sample)
   if (event.trigger.kind === 'tool-calls') return calls.length >= event.trigger.atLeast
   if (event.trigger.kind === 'first-tool-error') return calls.some((call) => call.isError === true)
+  if (event.trigger.kind === 'after-first-settle') return false
   return (sample.observation.runtime?.contextPercent ?? 0) >= event.trigger.atLeast
 }
 

@@ -12,6 +12,7 @@
  *   // desktop 装配点注册（renderers/index.ts）,stage 消费:
  *   const renderer = CodeViewerPreviewRendererRegistry.resolve(path, mediaType)
  */
+import { toNullable } from '@velaros-ai/core'
 import type { ComponentType } from 'react'
 
 import type { CodeViewerPreviewFile } from './codeViewerTypes'
@@ -28,6 +29,8 @@ export interface CodeViewerPreviewRendererRegistration {
   extensions: readonly string[]
   /** 扩展名未命中时的 mediaType 兜底判定（可选）。 */
   matchesMediaType?: (mediaType: string) => boolean
+  /** owner Mod 停用时即时从 resolver 退场，已有文件回落默认预览链。 */
+  isAvailable?: () => boolean
   /** 内嵌渲染的字节上限,超过走降级链（系统默认应用打开）;缺省不设限。 */
   maxBytes?: number
   /** 渲染组件（建议 lazy,由 CodeViewerPreviewPane 以 Suspense + 错误边界托管）。 */
@@ -64,6 +67,7 @@ class CodeViewerPreviewRendererRegistryClass {
     const normalizedMediaType = mediaType.trim().toLowerCase()
 
     for (const registration of this.renderers.values()) {
+      if (registration.isAvailable?.() === false) continue
       if (extension && registration.extensions.includes(extension)) return registration
       if (normalizedMediaType && registration.matchesMediaType?.(normalizedMediaType))
         return registration
@@ -74,7 +78,8 @@ class CodeViewerPreviewRendererRegistryClass {
 
   /** 按 id 取回注册器（预览选项卡渲染时用）。 */
   public get(id: string): Nullable<CodeViewerPreviewRendererRegistration> {
-    return this.renderers.get(id) ?? null
+    const registration = this.renderers.get(id)
+    return registration?.isAvailable?.() === false ? null : toNullable(registration)
   }
 }
 

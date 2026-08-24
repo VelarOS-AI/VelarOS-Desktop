@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto'
 import type { ContextResidencyEvent, JsonValue, RunArchive, ToolCallRecord } from '@velaros-ai/agent-lab/protocol'
 import { classifyRunArchiveOutcome } from '@velaros-ai/agent-lab/workload'
 
+import type { DesktopExecutionIssueSummary } from '../DesktopExecutionEvidence'
+
 interface DeliveredScenarioEvent {
   readonly id: string
   readonly deliveredAt: number
@@ -22,6 +24,12 @@ export interface ScenarioDiagnostics {
   readonly toolErrors: number
   readonly toolErrorRate: number
   readonly recoveredToolErrors: number
+  readonly nativeRuns: number
+  readonly nativeRunErrors: number
+  readonly modelRequests: number
+  readonly modelRequestErrors: number
+  readonly modelStreamStalls: number
+  readonly executionErrorCodes: Readonly<Record<string, number>>
   readonly repeatedCalls: number
   readonly repeatedReads: number
   readonly pingPongTransitions: number
@@ -29,6 +37,13 @@ export interface ScenarioDiagnostics {
   readonly p95ToolLatencyMs: number | null
   readonly peakContextTokens: number | null
   readonly contextWindow: number | null
+  readonly peakObservedContextPercent: number | null
+  readonly contextEpochs: number
+  readonly contextCoverage:
+    | 'compaction-observed'
+    | 'pressure-without-compaction'
+    | 'not-exercised'
+    | 'unknown'
   readonly contextCompactions: number
   readonly contextTokensSaved: number
   readonly compressionTargetMisses: number
@@ -113,18 +128,52 @@ function eventRecords(value: unknown): DeliveredScenarioEvent[] {
   )
 }
 
+export function classifyScenarioContextCoverage(input: {
+  readonly peakContextPercent: number | null
+  readonly contextCompactions: number
+}): ScenarioDiagnostics['contextCoverage'] {
+  if (input.contextCompactions > 0) return 'compaction-observed'
+  if (input.peakContextPercent === null) return 'unknown'
+  return input.peakContextPercent >= 70
+    ? 'pressure-without-compaction'
+    : 'not-exercised'
+}
+
 export function createScenarioDiagnostics(
   archive: RunArchive,
-  scenarioEventTrace: unknown = null
+  scenarioEventTrace: unknown = null,
+  executionIssues: DesktopExecutionIssueSummary = {
+    nativeRuns: 0,
+    nativeRunErrors: 0,
+    modelRequests: 0,
+    modelRequestErrors: 0,
+    modelStreamStalls: 0,
+    toolExecutions: 0,
+    toolExecutionErrors: 0,
+    errorCodes: {},
+  },
+  externalObservation: {
+    readonly peakContextPercent: number | null
+    readonly contextEpochs: number
+    readonly contextCompactions: number
+    readonly contextTokensSaved: number
+  } = {
+    peakContextPercent: null,
+    contextEpochs: 0,
+    contextCompactions: 0,
+    contextTokensSaved: 0,
+  }
 ): ScenarioDiagnostics {
   const calls = uniqueCalls(archive)
   const signatures = calls.map(callSignature)
   const repeatedCalls = signatures.filter(
-    (signature, index) => signatures.indexOf(signature) !== index
+    (signature, index) => index > 0 && signatures[index - 1] === signature
   ).length
   const readCounts = new Map<string, number>()
   for (const call of calls) {
     if (!/(read|open|inspect|get|list|search|find)/iu.test(call.name)) continue
+    if (call.name.startsWith('browser:')) continue
+    if (canonicalJson(call.input) === '{}') continue
     const signature = callSignature(call)
     readCounts.set(signature, (readCounts.get(signature) ?? 0) + 1)
   }
@@ -135,9 +184,9 @@ export function createScenarioDiagnostics(
   let pingPongTransitions = 0
   for (let index = 3; index < calls.length; index += 1) {
     if (
-      calls[index]!.name === calls[index - 2]!.name &&
-      calls[index - 1]!.name === calls[index - 3]!.name &&
-      calls[index]!.name !== calls[index - 1]!.name
+      signatures[index] === signatures[index - 2] &&
+      signatures[index - 1] === signatures[index - 3] &&
+      signatures[index] !== signatures[index - 1]
     ) {
       pingPongTransitions += 1
     }
@@ -161,7 +210,33 @@ export function createScenarioDiagnostics(
     const value = leg.driverParameters.scenarioEvents
     return sum + (Array.isArray(value) ? value.length : 0)
   }, 0)
-  const toolErrors = calls.filter((call) => call.isError === true).length
+  const toolCalls = Math.max(calls.length, executionIssues.toolExecutions)
+  const toolErrors = Math.max(
+    calls.filter((call) => call.isError === true).length,
+    executionIssues.toolExecutionErrors
+  )
+  const contextCompactions = Math.max(
+    context.contextCompactions,
+    externalObservation.contextCompactions
+  )
+  const contextTokensSaved = Math.max(
+    context.contextTokensSaved,
+    externalObservation.contextTokensSaved
+  )
+  const archivePeakContextPercent =
+    archive.context?.peakTokens !== null &&
+    archive.context?.peakTokens !== undefined &&
+    archive.context?.windowLimit !== null &&
+    archive.context?.windowLimit !== undefined &&
+    archive.context.windowLimit > 0
+      ? (archive.context.peakTokens / archive.context.windowLimit) * 100
+      : null
+  const peakObservedContextPercent =
+    externalObservation.peakContextPercent ?? archivePeakContextPercent
+  const contextCoverage = classifyScenarioContextCoverage({
+    peakContextPercent: peakObservedContextPercent,
+    contextCompactions,
+  })
   return {
     schema: 'velaros/agent-lab-scenario-diagnostics@1',
     taskId: archive.journey.id,
@@ -172,10 +247,16 @@ export function createScenarioDiagnostics(
     qualityScore:
       scores.length > 0 ? scores.reduce((sum, score) => sum + score, 0) / scores.length : null,
     durationMs: archive.manifest.finishedAt - archive.manifest.startedAt,
-    toolCalls: calls.length,
+    toolCalls,
     toolErrors,
-    toolErrorRate: calls.length > 0 ? toolErrors / calls.length : 0,
+    toolErrorRate: toolCalls > 0 ? toolErrors / toolCalls : 0,
     recoveredToolErrors,
+    nativeRuns: executionIssues.nativeRuns,
+    nativeRunErrors: executionIssues.nativeRunErrors,
+    modelRequests: executionIssues.modelRequests,
+    modelRequestErrors: executionIssues.modelRequestErrors,
+    modelStreamStalls: executionIssues.modelStreamStalls,
+    executionErrorCodes: executionIssues.errorCodes,
     repeatedCalls,
     repeatedReads,
     pingPongTransitions,
@@ -183,7 +264,12 @@ export function createScenarioDiagnostics(
     p95ToolLatencyMs: percentile95(toolLatencies(calls)),
     peakContextTokens: archive.context?.peakTokens ?? null,
     contextWindow: archive.context?.windowLimit ?? null,
-    ...context,
+    peakObservedContextPercent,
+    contextEpochs: externalObservation.contextEpochs,
+    contextCoverage,
+    contextCompactions,
+    contextTokensSaved,
+    compressionTargetMisses: context.compressionTargetMisses,
     userEventsExpected: expectedEvents,
     userEventsDelivered: events.length,
     userEvents: events,
@@ -205,8 +291,8 @@ export function renderScenarioDiagnosticsReport(
 ): string {
   const rows = diagnostics
     .map(
-      (item) => `<tr><td>${escapeHtml(item.taskId)}</td><td>${escapeHtml(item.outcome)}</td><td>${item.qualityScore === null ? '—' : `${(item.qualityScore * 100).toFixed(1)}%`}</td><td>${(item.durationMs / 60_000).toFixed(1)} min</td><td>${item.toolErrors}/${item.toolCalls}</td><td>${item.contextCompactions}</td><td>${item.jitterEvents}</td><td>${item.userEventsDelivered}/${item.userEventsExpected}</td></tr>`
+      (item) => `<tr><td>${escapeHtml(item.taskId)}</td><td>${escapeHtml(item.outcome)}</td><td>${item.qualityScore === null ? '—' : `${(item.qualityScore * 100).toFixed(1)}%`}</td><td>${(item.durationMs / 60_000).toFixed(1)} min</td><td>${item.toolErrors}/${item.toolCalls}</td><td>${item.modelRequestErrors}/${item.modelRequests}（停滞 ${item.modelStreamStalls}）</td><td>${item.peakObservedContextPercent === null ? '—' : `${item.peakObservedContextPercent.toFixed(1)}%`} / ${item.contextCompactions}</td><td>${item.jitterEvents}</td><td>${item.userEventsDelivered}/${item.userEventsExpected}</td></tr>`
     )
     .join('')
-  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>Agent Lab 真实长任务报告</title><style>body{font:14px system-ui;margin:32px;color:#18202a}table{width:100%;border-collapse:collapse}th,td{padding:10px;border:1px solid #d7dde5;text-align:left}th{background:#f4f6f8}code{background:#f4f6f8;padding:2px 5px}</style></head><body><h1>Agent Lab 真实长任务报告</h1><p>seed <code>${metadata.seed}</code> · ${new Date(metadata.generatedAt).toISOString()}</p><table><thead><tr><th>任务</th><th>结果</th><th>质量</th><th>耗时</th><th>工具错误</th><th>压缩</th><th>抖动事件</th><th>用户变化</th></tr></thead><tbody>${rows}</tbody></table><h2>诊断明细</h2><pre>${escapeHtml(JSON.stringify(diagnostics, null, 2))}</pre></body></html>`
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>Agent Lab 真实长任务报告</title><style>body{font:14px system-ui;margin:32px;color:#18202a}table{width:100%;border-collapse:collapse}th,td{padding:10px;border:1px solid #d7dde5;text-align:left}th{background:#f4f6f8}code{background:#f4f6f8;padding:2px 5px}</style></head><body><h1>Agent Lab 真实长任务报告</h1><p>seed <code>${metadata.seed}</code> · ${new Date(metadata.generatedAt).toISOString()}</p><table><thead><tr><th>任务</th><th>结果</th><th>质量</th><th>耗时</th><th>工具错误</th><th>模型错误</th><th>上下文峰值 / 压缩</th><th>抖动事件</th><th>用户变化</th></tr></thead><tbody>${rows}</tbody></table><h2>诊断明细</h2><pre>${escapeHtml(JSON.stringify(diagnostics, null, 2))}</pre></body></html>`
 }

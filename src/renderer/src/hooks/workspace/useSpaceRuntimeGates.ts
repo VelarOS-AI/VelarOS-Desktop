@@ -52,9 +52,7 @@ function useSpaceRuntimeGateProbes(): SpaceRuntimeGateProbes {
 }
 
 /** 单个空间此刻的完整裁决（含补救文案），供输入区/舞台这类「能不能干活」的判断消费。 */
-export function useSpaceRuntimeAvailability(
-  space: WorkspaceSpaceKind
-): SpaceRuntimeAvailability {
+export function useSpaceRuntimeAvailability(space: WorkspaceSpaceKind): SpaceRuntimeAvailability {
   const probes = useSpaceRuntimeGateProbes()
   return useMemo(() => resolveSpaceRuntimeAvailability(space, probes), [probes, space])
 }
@@ -75,16 +73,4 @@ export function useClosedSpaceRuntimeGateResolver(): (
 ) => Nullable<ClosedSpaceRuntimeGate> {
   const probes = useSpaceRuntimeGateProbes()
   return useMemo(() => (space) => resolveClosedSpaceRuntimeGate(space, probes), [probes])
-}
-
-/** 入口里**受门控**的那一档（切换器的 `enabledGatedSpaces` 入参）。 */
-export function useEnabledGatedWorkspaceSpaces(): readonly WorkspaceSpaceKind[] {
-  const probes = useSpaceRuntimeGateProbes()
-  return useMemo(
-    () =>
-      listEnterableSpaces(probes)
-        .filter((descriptor) => descriptor.availability === 'gated')
-        .map((descriptor) => descriptor.id),
-    [probes]
-  )
 }

@@ -20,8 +20,8 @@ export class CloudAccountIpc extends IpcEndpoint {
     this.handleResult(IpcChannel.Account_GetPublicModelCostCatalog, () =>
       this.service.getPublicModelCostCatalog()
     )
-    this.handleResult(IpcChannel.Account_UpdateManagedModelTier, (_event, tier) =>
-      this.service.updateManagedModelTier(tier)
+    this.handleResult(IpcChannel.Account_UpdateManagedModelSelection, (_event, model) =>
+      this.service.updateManagedModelSelection(model)
     )
     this.handleResult(IpcChannel.Account_SubmitFeedback, (_event, input) =>
       this.service.submitFeedback(input)

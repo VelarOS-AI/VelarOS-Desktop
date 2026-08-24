@@ -35,7 +35,7 @@ const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new Set([
   IpcChannel.Account_SignOut,
   IpcChannel.Account_GetSnapshot,
   IpcChannel.Account_GetPublicModelCostCatalog,
-  IpcChannel.Account_UpdateManagedModelTier,
+  IpcChannel.Account_UpdateManagedModelSelection,
   IpcChannel.Account_SubmitFeedback,
   IpcChannel.Account_OpenWebsitePage,
   IpcChannel.Account_OpenAccountPage,

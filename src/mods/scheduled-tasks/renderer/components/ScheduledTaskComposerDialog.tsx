@@ -72,9 +72,9 @@ import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
 import { formatChatComposerLimitViolation } from '@utils/chat/chatComposerLimits'
 import {
   buildAvailableProviderModelOptions,
-  parseVelarManagedTierOptionValue,
+  getVelarManagedModelSelectionValue,
+  parseVelarManagedModelOptionValue,
   resolveEffectiveProviderModelSelection,
-  toVelarManagedTierOptionValue,
 } from '@utils/model/modelOptions.utils'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useI18n } from '@/i18n'
@@ -809,7 +809,7 @@ function useScheduledTaskModelControls({
   thinkingDepth: ChatInputThinkingDepthControl
 } {
   const { t } = useI18n()
-  const { updateManagedModelTier } = useCloudAccount()
+  const { updateManagedModelSelection } = useCloudAccount()
   const { config, isSaving } = useChatConfig()
   const { modelProvider } = useAppConfig()
   const managedModel = useCloudManagedModelConfig()
@@ -854,18 +854,19 @@ function useScheduledTaskModelControls({
       provider: effectiveSelection.provider,
       model:
         effectiveSelection.provider === 'velar' && managedModel
-          ? toVelarManagedTierOptionValue(managedModel.routePolicy.selectedTier)
+          ? getVelarManagedModelSelectionValue(managedModel)
           : effectiveSelection.model,
       providers: providerModelOptions,
       disabled: disabled || isSaving,
       onChange: (nextProvider, nextModel) => {
         const provider = nextProvider as ChatProviderId
-        const tier = provider === 'velar' ? parseVelarManagedTierOptionValue(nextModel) : undefined
-        if (tier && managedModel) {
-          // 定时任务持久化稳定的内部 alias；档位是账号级偏好，不写入任务记录。
+        const managedSelection =
+          provider === 'velar' ? parseVelarManagedModelOptionValue(nextModel) : undefined
+        if (managedSelection && managedModel) {
+          // 定时任务持久化稳定的内部 alias；具体模型是账号级偏好，不写入任务记录。
           onModelSelectionChange(provider, managedModel.defaultModel)
-          void updateManagedModelTier(tier).catch((error) => {
-            Log.tag('cloud-account').warn('Failed to update the managed model tier', error)
+          void updateManagedModelSelection(managedSelection).catch((error) => {
+            Log.tag('cloud-account').warn('Failed to update the managed model selection', error)
           })
           return
         }
@@ -881,7 +882,7 @@ function useScheduledTaskModelControls({
     onModelSelectionChange,
     providerModelOptions,
     t,
-    updateManagedModelTier,
+    updateManagedModelSelection,
   ])
 
   return {

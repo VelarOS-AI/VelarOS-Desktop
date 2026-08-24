@@ -150,7 +150,6 @@ import type {
   CloudAccountSnapshot,
   CloudFeedbackSubmission,
   CloudManagedModelConfig,
-  CloudManagedModelTier,
   CloudWebsitePageTarget,
   DesktopBrowserConfig,
   DesktopBrowserPageLaunchRequest,
@@ -326,8 +325,8 @@ export interface RendererIpcMethodTable {
   signOutCloudAccount: () => Promise<Result<void>>
   getCloudAccountSnapshot: () => Promise<Result<CloudAccountSnapshot>>
   getPublicModelCostCatalog: () => Promise<Result<ModelPricingCatalog>>
-  updateCloudManagedModelTier: (
-    tier: CloudManagedModelTier
+  updateCloudManagedModelSelection: (
+    model: string
   ) => Promise<Result<CloudManagedModelConfig>>
   submitCloudAccountFeedback: (input: CloudFeedbackSubmission) => Promise<Result<{ id: string }>>
   openCloudWebsitePage: (target: CloudWebsitePageTarget) => Promise<Result<void>>
@@ -353,11 +352,13 @@ export interface RendererIpcMethodTable {
   ) => Promise<Nullable<DesktopTurnContextPeekSnapshot>>
   onTurnContextChanged: (cb: (event: ChatTurnContextChangedEvent) => void) => () => void
   listFlaggedTasks: (sessionId: string) => Promise<Result<FlaggedTaskRecord[]>>
+  listAllFlaggedTasks: () => Promise<Result<FlaggedTaskRecord[]>>
   listFlaggedTasksByRoot: (workspaceRoot: Nullable<string>) => Promise<Result<FlaggedTaskRecord[]>>
   getFlaggedTaskDetail: (taskId: string) => Promise<Result<FlaggedTaskDetail>>
   acceptFlaggedTask: (taskId: string) => Promise<Result<FlaggedTaskRecord>>
   acceptFlaggedTasks: (taskIds: string[]) => Promise<Result<FlaggedTaskRecord[]>>
   dismissFlaggedTask: (taskId: string) => Promise<Result<FlaggedTaskRecord>>
+  restoreFlaggedTask: (taskId: string) => Promise<Result<FlaggedTaskRecord>>
   onFlaggedTaskChanged: (cb: (event: FlaggedTaskChangedEvent) => void) => () => void
   saveSessionState: (request: ChatSaveSessionStateRequest) => Promise<Result<void>>
   deleteSessionState: (sessionId: string) => Promise<Result<void>>
@@ -860,7 +861,7 @@ export interface RendererIpcApi {
       | 'signOutCloudAccount'
       | 'getCloudAccountSnapshot'
       | 'getPublicModelCostCatalog'
-      | 'updateCloudManagedModelTier'
+      | 'updateCloudManagedModelSelection'
       | 'submitCloudAccountFeedback'
       | 'openCloudWebsitePage'
       | 'openCloudAccountPage'
@@ -876,11 +877,13 @@ export interface RendererIpcApi {
     | 'turnContextPeek'
     | 'onTurnContextChanged'
     | 'listFlaggedTasks'
+    | 'listAllFlaggedTasks'
     | 'listFlaggedTasksByRoot'
     | 'getFlaggedTaskDetail'
     | 'acceptFlaggedTask'
     | 'acceptFlaggedTasks'
     | 'dismissFlaggedTask'
+    | 'restoreFlaggedTask'
     | 'onFlaggedTaskChanged'
     | 'saveSessionState'
     | 'deleteSessionState'

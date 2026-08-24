@@ -1,5 +1,6 @@
 import { type CSSProperties, type ReactElement, useMemo, useState } from 'react'
-import { ProblemFeedbackSkillId } from '@mods/feedback/identity'
+import { FeedbackModId, ProblemFeedbackSkillId } from '@mods/feedback/identity'
+import { SystemModId } from '@mods/system/identity'
 import {
   ArrowsClockwiseIcon,
   ChartLineUpIcon,
@@ -27,6 +28,10 @@ import { useChatStore } from '@hooks/chat/runtime/models/chatStore'
 import { getChatState } from '@hooks/chat/runtime/models/chatStore'
 import { getActiveSessionOrNull } from '@hooks/chat/state/session/chatSessionState'
 import { getPagePath } from '@utils/app/layout.utils'
+import {
+  isAgentModActiveInOverview,
+  useShellModOverview,
+} from '@/features/shell/contributions/useShellContributions'
 import { useI18n } from '@/i18n'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 import {
@@ -61,6 +66,9 @@ export default function ProfilePage(): ReactElement {
   const { locale, t } = useI18n()
   const { state, refresh, openAccountPage } = useCloudAccount()
   const { catalog: pricingCatalog } = useModelPricing()
+  const modOverview = useShellModOverview()
+  const feedbackModActive = isAgentModActiveInOverview(modOverview, FeedbackModId)
+  const systemModActive = isAgentModActiveInOverview(modOverview, SystemModId)
   const sessions = useChatStore((store) => store.chat.sessions)
   const chatSessionList = useChatSessionList()
   const hydrated = useChatStore((store) => store.diskSessionHydrated)
@@ -393,28 +401,32 @@ export default function ProfilePage(): ReactElement {
                 <p>{t('account.profileSoftwareOpenDescription')}</p>
               </div>
             </div>
-            <div className={styles.accountActions}>
-              <Button variant="outline" size="sm" onClick={() => setFeedbackOpen(true)}>
-                <ChatCircleTextIcon size={15} />
-                {t('account.menuFeedback')}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={openingAgentFeedback}
-                onClick={() => void openAgentFeedback()}
-              >
-                <RobotIcon size={15} />
-                {openingAgentFeedback
-                  ? t('account.feedbackAgentOpening')
-                  : t('account.feedbackAgent')}
-              </Button>
-            </div>
+            {feedbackModActive && (
+              <div className={styles.accountActions}>
+                <Button variant="outline" size="sm" onClick={() => setFeedbackOpen(true)}>
+                  <ChatCircleTextIcon size={15} />
+                  {t('account.menuFeedback')}
+                </Button>
+                {systemModActive && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={openingAgentFeedback}
+                    onClick={() => void openAgentFeedback()}
+                  >
+                    <RobotIcon size={15} />
+                    {openingAgentFeedback
+                      ? t('account.feedbackAgentOpening')
+                      : t('account.feedbackAgent')}
+                  </Button>
+                )}
+              </div>
+            )}
           </section>
         </div>
       </div>
 
-      <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
+      {feedbackModActive && <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />}
     </main>
   )
 }

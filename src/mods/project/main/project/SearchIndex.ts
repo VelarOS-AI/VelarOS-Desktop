@@ -1,11 +1,6 @@
 import { readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
-import type {
-  ProjectIndexedTextFile,
-  ProjectIndexRequest,
-  ProjectIndexResult,
-} from '@mods/development/main/project/ProjectIndexContracts'
 import { isPresent } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
@@ -17,6 +12,12 @@ import type {
   WorkspaceProjectSearchEntriesRequest,
   WorkspaceProjectSearchEntriesResult,
 } from '@velaros/ipc'
+
+import type {
+  ProjectIndexedTextFile,
+  ProjectIndexRequest,
+  ProjectIndexResult,
+} from '../code/indexing/ProjectIndexContracts'
 
 import type { DirectoryEntries } from './FileEntries'
 import type { PathResolver } from './PathResolver'

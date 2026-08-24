@@ -40,7 +40,7 @@ step('② 自定义 Agent 的未知分类直接丢弃，不继承默认工具面
   assert.equal(parseCustomAgentToolCategories(undefined), null)
 })
 
-step('③ production 与 dev-fast main bundle 都内联 Development mod', () => {
+step('③ production 与 dev-fast main bundle 都内联 Project 代码理解运行时', () => {
   const bundledPackages = JSON.parse(
     readFileSync(
       new URL('../build/mainBundledPlatformPackages.json', import.meta.url),

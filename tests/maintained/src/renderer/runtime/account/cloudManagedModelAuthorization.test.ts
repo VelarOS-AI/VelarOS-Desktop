@@ -10,19 +10,27 @@ const AuthorizedManagedModel: ManagedModelConfig = {
   enabled: true,
   access: 'admin-authorized',
   providerId: 'velar',
-  displayName: 'Velar',
+  displayName: 'VelarOS',
   managed: true,
   protocol: 'openai-chat-completions',
   endpointPath: '/v1/model',
   defaultModel: 'velar/auto',
   routePolicy: {
     selectedTier: 'balance',
+    selectedModel: 'VelarOS/openai/gpt-5.6-terra',
     tiers: [
       { tier: 'free', displayName: 'Free', status: 'available' },
       { tier: 'lite', displayName: 'Lite', status: 'available' },
       { tier: 'balance', displayName: 'Balance', status: 'available' },
       { tier: 'pro', displayName: 'Pro', status: 'available' },
       { tier: 'extra', displayName: 'Extra', status: 'available' },
+    ],
+    models: [
+      {
+        id: 'VelarOS/openai/gpt-5.6-terra',
+        label: 'VelarOS/openai/gpt-5.6-terra',
+        status: 'available',
+      },
     ],
   },
   models: [{ id: 'velar/auto', label: 'Velar Auto', task: 'auto' }],

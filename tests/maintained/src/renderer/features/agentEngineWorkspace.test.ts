@@ -34,6 +34,11 @@ void describe('external agent engine workspace gate', () => {
     const baseInput = {
       t: (key: string) => key,
       workspace: BaseWorkspace,
+      enterableSpaces: [
+        WorkspaceSpaceKind.System,
+        WorkspaceSpaceKind.Project,
+        WorkspaceSpaceKind.Browser,
+      ],
     }
     assert.deepEqual(
       resolveChatSpaceSwitcherItems(baseInput).map((item) => item.space),
@@ -42,7 +47,7 @@ void describe('external agent engine workspace gate', () => {
 
     const enabledInput = {
       ...baseInput,
-      enabledGatedSpaces: [WorkspaceSpaceKind.Engine],
+      enterableSpaces: [...baseInput.enterableSpaces, WorkspaceSpaceKind.Engine],
     }
     assert.deepEqual(
       resolveChatSpaceSwitcherItems(enabledInput).map((item) => item.space),
@@ -56,10 +61,26 @@ void describe('external agent engine workspace gate', () => {
     const engineActions = resolveChatSpaceSwitcherMenuActions(enabledInput).filter(
       (action) => action.space === WorkspaceSpaceKind.Engine
     )
-    assert.deepEqual(engineActions.map((action) => action.kind), ['add-engine'])
-    assert.equal(
-      getWorkspaceSpaceDescriptor(WorkspaceSpaceKind.Engine).supportsGoalMode,
-      false
+    assert.deepEqual(
+      engineActions.map((action) => action.kind),
+      ['add-engine']
+    )
+    assert.equal(getWorkspaceSpaceDescriptor(WorkspaceSpaceKind.Engine).supportsGoalMode, false)
+  })
+
+  void test('removes base workspace segments and add actions when their Mods are inactive', () => {
+    const input = {
+      t: (key: string) => key,
+      workspace: BaseWorkspace,
+      enterableSpaces: [WorkspaceSpaceKind.Project],
+    }
+    assert.deepEqual(
+      resolveChatSpaceSwitcherItems(input).map((item) => item.space),
+      [WorkspaceSpaceKind.Project]
+    )
+    assert.deepEqual(
+      resolveChatSpaceSwitcherMenuActions(input).map((action) => action.kind),
+      ['add-project']
     )
   })
 })

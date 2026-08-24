@@ -3,6 +3,13 @@
 import type { DesktopCapabilityScope as WorkspaceSpaceKind } from './desktopCapabilityContracts'
 import type { ScheduledTaskTranscriptBlock } from './desktopScheduledTaskContracts'
 
+/** 建议任务无头执行 session 的统一命名空间；主进程和 renderer 共用。 */
+export const FlaggedTaskSessionPrefix = 'flagged-task:' as const
+
+export function isFlaggedTaskSessionId(sessionId: string): boolean {
+  return sessionId.startsWith(FlaggedTaskSessionPrefix)
+}
+
 /**
  * Agent 干活时顺手发现的界外问题，沉淀成的建议任务（项目问题库条目）。
  *
@@ -32,12 +39,7 @@ export interface FlaggedTaskSuggestion {
 }
 
 export type FlaggedTaskStatus =
-  | 'pending'
-  | 'dismissed'
-  | 'queued'
-  | 'running'
-  | 'completed'
-  | 'failed'
+  'pending' | 'dismissed' | 'queued' | 'running' | 'completed' | 'failed'
 
 /** 问题库条目的权威记录（主进程持有，渲染层订阅）。 */
 export interface FlaggedTaskRecord {

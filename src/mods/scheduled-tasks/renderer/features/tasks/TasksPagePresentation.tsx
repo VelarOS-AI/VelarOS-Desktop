@@ -30,6 +30,21 @@ import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Spin } from '@velaros-ai/ui/primitives/display/Spin'
 import { Title } from '@velaros-ai/ui/primitives/display/Title'
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
+import {
+  TaskDetail,
+  TaskDetailActionGroup,
+  TaskDetailActions,
+  TaskDetailHeader,
+  TaskDetailRow,
+  TaskDetailSection,
+  TaskDetailSections,
+  TaskReplay,
+  TaskReplayBody,
+  TaskReplayHeader,
+  TaskWorkspace,
+  TaskWorkspacePane,
+  TaskWorkspaceRail,
+} from '@velaros-ai/ui/product/layout/TaskWorkspace'
 
 import {
   type ScheduledTask,
@@ -187,8 +202,8 @@ export function ScheduledTasksPagePresentation(scheduled: ScheduledTasksPageMode
 
   return (
     <main className={cx('root')}>
-      <div className={cx('taskWorkspaceContent')} data-task-detail-open={isPresent(selectedTask)}>
-        <div className={cx('taskRail')}>
+      <TaskWorkspace detailOpen={isPresent(selectedTask)}>
+        <TaskWorkspaceRail>
           <div className={cx('scrollArea')}>
             <div className={cx('content')}>
               <div className={cx('pageHeader')}>
@@ -250,14 +265,10 @@ export function ScheduledTasksPagePresentation(scheduled: ScheduledTasksPageMode
               </section>
             </div>
           </div>
-        </div>
+        </TaskWorkspaceRail>
 
         {!!selectedTask && (
-          <aside
-            className={cx('taskStagePane', 'taskDetailSidebar')}
-            data-tasks-detail-side-panel="true"
-            aria-label={selectedTask.name}
-          >
+          <TaskWorkspacePane ariaLabel={selectedTask.name}>
             <ScheduledTaskDetailPanel
               task={selectedTask}
               listRuns={scheduled.listRuns}
@@ -279,14 +290,13 @@ export function ScheduledTasksPagePresentation(scheduled: ScheduledTasksPageMode
                 setSelectedRunId(null)
               }}
             />
-          </aside>
+          </TaskWorkspacePane>
         )}
 
         {!!(selectedTask && selectedRunThread) && (
-          <aside
-            className={cx('taskStagePane', 'taskReplaySidebar')}
-            data-tasks-replay-side-panel="true"
-            aria-label={t('tasksPage.runReplayTitle')}
+          <TaskWorkspacePane
+            size="replay"
+            ariaLabel={t('tasksPage.runReplayTitle')}
           >
             <ScheduledTaskRunReplayPanel
               task={selectedTask}
@@ -298,9 +308,9 @@ export function ScheduledTasksPagePresentation(scheduled: ScheduledTasksPageMode
               }}
               onSendGuidance={handleSendScheduledTaskGuidance}
             />
-          </aside>
+          </TaskWorkspacePane>
         )}
-      </div>
+      </TaskWorkspace>
 
       {formState.mode !== 'closed' && (
         <ScheduledTaskComposerDialog
@@ -383,8 +393,8 @@ function ScheduledTaskDetailPanel({
   const space = getScheduledTaskSpace(task)
 
   return (
-    <div className={cx('taskDetail')}>
-      <div className={cx('taskDetailActions')}>
+    <TaskDetail>
+      <TaskDetailActions>
         <IconButton
           size="icon-sm"
           shape="round"
@@ -395,7 +405,7 @@ function ScheduledTaskDetailPanel({
         >
           <XIcon />
         </IconButton>
-        <div className={cx('taskDetailActionGroup')}>
+        <TaskDetailActionGroup>
           {task.running === true ? (
             <Button
               size="sm"
@@ -443,18 +453,18 @@ function ScheduledTaskDetailPanel({
               </Button>
             </>
           )}
-        </div>
-      </div>
+        </TaskDetailActionGroup>
+      </TaskDetailActions>
 
-      <header className={cx('taskDetailHeader')}>
+      <TaskDetailHeader>
         <Title level={1} className={cx('taskDetailTitle')}>
           {task.name}
         </Title>
         <p className={cx('taskDetailPrompt')}>{task.prompt}</p>
-      </header>
+      </TaskDetailHeader>
 
-      <div className={cx('taskDetailSections')}>
-        <div className={cx('taskDetailSection')}>
+      <TaskDetailSections>
+        <TaskDetailSection>
           <TaskDetailRow
             label={t('tasksPage.taskStatus')}
             value={
@@ -466,9 +476,9 @@ function ScheduledTaskDetailPanel({
           />
           <TaskDetailRow label={t('tasksPage.nextRun')} value={formatTimestamp(task.nextRunAt)} />
           <TaskDetailRow label={t('tasksPage.lastRun')} value={formatTimestamp(task.lastRunAt)} />
-        </div>
+        </TaskDetailSection>
 
-        <div className={cx('taskDetailSection')}>
+        <TaskDetailSection>
           <span className={cx('taskDetailSectionTitle')}>{t('tasksPage.taskDetailDetails')}</span>
           <TaskDetailRow label={t('tasksPage.fieldSpace')} value={t(getSpaceLabelKey(space))} />
           <TaskDetailRow
@@ -497,9 +507,9 @@ function ScheduledTaskDetailPanel({
             label={t('tasksPage.taskReasoning')}
             value={t(getReasoningLabelKey(task.reasoningLevel))}
           />
-        </div>
+        </TaskDetailSection>
 
-        <div className={cx('taskDetailSection')}>
+        <TaskDetailSection>
           <span className={cx('taskDetailSectionTitle')}>{t('tasksPage.runHistory')}</span>
           <ScheduledTaskRunHistory
             taskId={task.id}
@@ -507,9 +517,9 @@ function ScheduledTaskDetailPanel({
             selectedRunId={selectedRunId}
             onOpenReplay={onOpenReplay}
           />
-        </div>
-      </div>
-    </div>
+        </TaskDetailSection>
+      </TaskDetailSections>
+    </TaskDetail>
   )
 }
 
@@ -534,8 +544,8 @@ function ScheduledTaskRunReplayPanel({
   const replayTitle = `${formatTimestamp(thread.startedAt)} ${t('tasksPage.runReplayTitle')}`
 
   return (
-    <div className={cx('taskReplayPanel')}>
-      <div className={cx('taskReplayHeader')}>
+    <TaskReplay>
+      <TaskReplayHeader>
         <IconButton
           size="icon-sm"
           shape="round"
@@ -561,9 +571,9 @@ function ScheduledTaskRunReplayPanel({
             </Button>
           )}
         </div>
-      </div>
+      </TaskReplayHeader>
 
-      <div className={cx('taskReplayBody')}>
+      <TaskReplayBody>
         <WorkerThreadThreadBody
           sessionId={sessionId}
           thread={thread}
@@ -574,22 +584,8 @@ function ScheduledTaskRunReplayPanel({
           onSendGuidance={onSendGuidance}
           t={t}
         />
-      </div>
-    </div>
-  )
-}
-
-interface TaskDetailRowProps {
-  label: string
-  value: ReactElement | string
-}
-
-function TaskDetailRow({ label, value }: TaskDetailRowProps): ReactElement {
-  return (
-    <div className={cx('taskDetailRow')}>
-      <span className={cx('taskDetailLabel')}>{label}</span>
-      <span className={cx('taskDetailValue')}>{value}</span>
-    </div>
+      </TaskReplayBody>
+    </TaskReplay>
   )
 }
 

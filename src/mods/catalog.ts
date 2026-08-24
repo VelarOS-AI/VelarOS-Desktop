@@ -12,7 +12,6 @@ import { AgentEnginesModId, createAgentEnginesBundledModDefinition } from './age
 import { BrowserModId, createBrowserBundledModDefinition } from './browser'
 import { CliConnectorsModId, createCliConnectorsBundledModDefinition } from './cli-connectors'
 import { ComputerUseModId, createComputerUseBundledModDefinition } from './computer-use'
-import { createDevelopmentBundledModDefinition, DevelopmentModId } from './development'
 import { createFeedbackBundledModDefinition, FeedbackModId } from './feedback'
 import { createFlaggedTasksBundledModDefinition, FlaggedTasksModId } from './flagged-tasks'
 import { DesktopOfficialModIds } from './identityCatalog'
@@ -39,7 +38,7 @@ export interface DesktopBundledModCatalogEntry {
   readonly createDefinition: BundledModFactory
   /** required 不受发行清单裁剪；release-configurable 必须在 release-mods.json 显式决定。 */
   readonly releasePolicy: DesktopBundledModReleasePolicy
-  /** hidden 仍走标准 Mod 装载链，但不出现在普通用户的 Mods 启停列表。 */
+  /** hidden 仅留给宿主/私有构建基础件；正式官方 Mod 均在 Mods 页可单独启停。 */
   readonly userVisibility: DesktopBundledModUserVisibility
 }
 
@@ -48,54 +47,48 @@ const RequiredBundledModCatalog = Object.freeze([
     id: SystemModId,
     createDefinition: createSystemBundledModDefinition,
     releasePolicy: 'required',
-    userVisibility: 'hidden',
+    userVisibility: 'mods-page',
   },
   {
     id: ProjectModId,
     createDefinition: createProjectBundledModDefinition,
     releasePolicy: 'required',
-    userVisibility: 'hidden',
-  },
-  {
-    id: DevelopmentModId,
-    createDefinition: createDevelopmentBundledModDefinition,
-    releasePolicy: 'required',
-    userVisibility: 'hidden',
+    userVisibility: 'mods-page',
   },
   {
     id: FlaggedTasksModId,
     createDefinition: createFlaggedTasksBundledModDefinition,
     releasePolicy: 'required',
-    // 建议任务是 Agent 控制面的标准问题收集能力；用户无需把主链能力整体卸载。
-    userVisibility: 'hidden',
+    // 停用后建议任务工具与结果卡一起退场。
+    userVisibility: 'mods-page',
   },
   {
     id: FeedbackModId,
     createDefinition: createFeedbackBundledModDefinition,
     releasePolicy: 'required',
-    // 官方反馈入口是产品内建支持能力；提交仍由每次人工确认门控制。
-    userVisibility: 'hidden',
+    // 停用后账户页的反馈入口与 Agent 反馈能力一起退场。
+    userVisibility: 'mods-page',
   },
   {
     id: MemoryModId,
     createDefinition: createMemoryBundledModDefinition,
     releasePolicy: 'required',
-    // 记忆是 Agent 主链的标准能力包；采集和后端由设置控制，不把运行时基础件整体卸载。
-    userVisibility: 'hidden',
+    // 停用后不再向 Agent 与设置页暴露记忆能力，已存数据保留。
+    userVisibility: 'mods-page',
   },
   {
     id: OfficeModId,
     createDefinition: createOfficeBundledModDefinition,
     releasePolicy: 'required',
-    // 能力开关住会话 composer；Mod 负责标准工具和预览注册，不重复再造一个用户开关。
-    userVisibility: 'hidden',
+    // 停用后 Office 输入栏入口、工具与文档预览贡献一起退场。
+    userVisibility: 'mods-page',
   },
   {
     id: ComputerUseModId,
     createDefinition: createComputerUseBundledModDefinition,
     releasePolicy: 'required',
-    // Mod 交付工具声明，资源插件页交付平台运行时；两层生命周期分离且不重复展示。
-    userVisibility: 'hidden',
+    // 停用后 Computer Use 输入栏入口与工具退场；平台资源仍独立管理。
+    userVisibility: 'mods-page',
   },
   {
     id: WebSearchModId,
@@ -147,8 +140,8 @@ const ConfigurableBundledModCatalog = Object.freeze({
     id: BrowserModId,
     createDefinition: createBrowserBundledModDefinition,
     releasePolicy: 'release-configurable',
-    // Browser 是可信内置实验工作区：交付可裁剪，但不在普通 Mods 页面露出。
-    userVisibility: 'hidden',
+    // Browser 是可裁剪的官方工作区 Mod；当前构建交付时必须可见可停。
+    userVisibility: 'mods-page',
   },
   [ScheduledTasksModId]: {
     id: ScheduledTasksModId,
@@ -184,7 +177,7 @@ export interface DesktopBundledAgentModSelection {
   readonly bundledPacks: readonly DesktopBundledAgentModDefinition[]
   /** 与 bundledPacks 同序的环境中立身份；main/renderer 各自据此选择本环境贡献。 */
   readonly bundledModIds: readonly string[]
-  /** 只有 userVisibility=mods-page 的已交付 Mod 才能被普通用户启停。 */
+  /** userVisibility=mods-page 的已交付 Mod 可被普通用户启停；官方 Mod 均属此类。 */
   readonly optionalBundledModIds: ReadonlySet<string>
   /** 正式版保留身份但不交付的官方 Mod；安装器不得用同 id 的磁盘 pack 绕回。 */
   readonly unpublishedBundledModIds: ReadonlySet<string>

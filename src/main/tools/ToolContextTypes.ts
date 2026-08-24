@@ -9,7 +9,6 @@ import type { ToolFeedbackApi } from '@mods/feedback/main/context/FeedbackContex
 import type { ToolSchedulingApi } from '@mods/scheduled-tasks/main/tools/SchedulingContextTypes'
 import type { ToolSystemApi } from '@mods/system/main/context/SystemContextTypes'
 import type { KernelToolContext, ToolCodingSessionApi } from '@velaros-ai/agent'
-import type { DevelopmentToolApi } from '@velaros-ai/development'
 import type { OfficeHostApi } from '@velaros-ai/office/contracts'
 import type { ProjectReadFileResult, ProjectSandboxPort } from '@velaros-ai/project'
 import type { ProjectToolApi } from '@velaros-ai/project/agent'
@@ -134,8 +133,6 @@ interface DesktopToolContextExtensions {
   feedback?: ToolFeedbackApi
   /** 浏览器 API。 */
   browser: ToolBrowserApi
-  /** 代码理解职责包的 Desktop 运行时实现。 */
-  development: DevelopmentToolApi
   /** Office 只通过这组窄宿主端口组合 Project 与 System 能力。 */
   office: OfficeHostApi
   /** 定时任务管理 API；后台/测试上下文未注入 scheduler 时为空。 */

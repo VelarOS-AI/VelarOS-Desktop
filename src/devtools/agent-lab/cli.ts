@@ -56,6 +56,10 @@ import {
 import { DesktopJourneyCatalog } from './Catalog'
 import { getSystemCertificationTasks } from './CertificationTasks'
 import { applyCleanup, describePlan, desktopAppRunning, planCleanup } from './Cleanup'
+import {
+  readDesktopExecutionEvidence,
+  readDesktopExecutionIssueSummary,
+} from './DesktopExecutionEvidence'
 import { type DesktopExecutorId, DesktopExecutorIds } from './Driver'
 import {
   abortObservedAgentLabSession,
@@ -67,6 +71,7 @@ import {
 import { resolveFixtureRoot } from './Fixtures'
 import type { DesktopAgentLabModelSelection } from './ModelSelection'
 import { resolvePlatformWorkspaceRoot } from './PlatformWorkspace'
+import { evaluateAcceptance } from './RealTaskAcceptance'
 import { captureRealTaskRecord, defaultRealTaskOutput } from './RealTaskCapture'
 import { replayJourney } from './ReplayJourney'
 import { createAgentLabRuntime } from './Runtime'
@@ -576,6 +581,16 @@ async function sample(arguments_: Arguments): Promise<void> {
         { trial, journey, workspaceRoot: null },
         target.workspaceKey
       )
+      await writeJson(join(taskOutput, 'scenario-run.json'), {
+        schema: 'velaros/agent-lab-scenario-run@1',
+        sampleId,
+        seed: sampled.seed,
+        taskId: taskCase.id,
+        sessionId: target.memberSessionId,
+        workspaceRoot,
+        output: taskOutput,
+        modelSelection: selection,
+      })
       await updateActive({
         taskId: taskCase.id,
         sessionId: target.memberSessionId,
@@ -601,7 +616,8 @@ async function sample(arguments_: Arguments): Promise<void> {
       if (!archive) throw new Error(`Scenario ${taskCase.id} produced no run archive`)
       const diagnostic = createScenarioDiagnostics(
         archive,
-        await scenarioEventTrace(workspaceRoot)
+        await scenarioEventTrace(workspaceRoot),
+        await readDesktopExecutionIssueSummary(target.memberSessionId)
       )
       diagnostics.push(diagnostic)
       await writeJson(join(taskOutput, 'scenario-diagnostics.json'), diagnostic)
@@ -679,6 +695,7 @@ async function observe(arguments_: Arguments): Promise<void> {
     output,
     follow: booleanFlag(arguments_, 'follow'),
     intervalMs: integerFlag(arguments_, 'interval-ms', 5_000),
+    warnAfterMs: integerFlag(arguments_, 'warn-after-ms', 120_000),
   })
   process.stdout.write(`${JSON.stringify({ output }, null, 2)}\n`)
 }
@@ -691,6 +708,178 @@ async function abortObserved(arguments_: Arguments): Promise<void> {
   const reason = requiredFlag(arguments_, 'reason')
   await abortObservedAgentLabSession({ sessionId, reason })
   process.stdout.write(`${JSON.stringify({ sessionId, aborted: true, reason }, null, 2)}\n`)
+}
+
+async function completedScenarioArchives(directory: string): Promise<Array<{
+  readonly taskOutput: string
+  readonly archive: RunArchive
+}>> {
+  const runsRoot = join(directory, 'runs')
+  const taskDirectories = await readdir(runsRoot, { withFileTypes: true })
+  const archives: Array<{ taskOutput: string; archive: RunArchive }> = []
+  for (const taskDirectory of taskDirectories.filter((entry) => entry.isDirectory())) {
+    const taskOutput = join(runsRoot, taskDirectory.name)
+    const entries = await readdir(taskOutput, { withFileTypes: true })
+    for (const entry of entries.filter((candidate) => candidate.isDirectory())) {
+      const value = await readFile(join(taskOutput, entry.name, 'report.json'), 'utf8')
+        .then(JSON.parse)
+        .catch(() => null)
+      if (value?.manifest?.schema === 'agent-lab/run@3') {
+        archives.push({ taskOutput, archive: value as RunArchive })
+        break
+      }
+    }
+  }
+  return archives.sort((left, right) =>
+    left.archive.manifest.startedAt - right.archive.manifest.startedAt
+  )
+}
+
+async function observedScenarioSummary(
+  roots: readonly string[],
+  sessionId: string
+): Promise<{
+  peakContextPercent: number | null
+  contextEpochs: number
+  contextCompactions: number
+  contextTokensSaved: number
+}> {
+  const summaries = await Promise.all(
+    roots.map((root) =>
+      readFile(join(root, sessionId, 'analysis.json'), 'utf8').then(JSON.parse).catch(() => null)
+    )
+  )
+  const peaks = summaries.flatMap((value) =>
+    typeof value?.peakContextPercent === 'number'
+      ? [value.peakContextPercent]
+      : typeof value?.contextPercent === 'number'
+        ? [value.contextPercent]
+        : []
+  )
+  return {
+    peakContextPercent: peaks.length > 0 ? Math.max(...peaks) : null,
+    contextEpochs: summaries.reduce(
+      (maximum, value) =>
+        Math.max(maximum, typeof value?.contextEpochs === 'number' ? value.contextEpochs : 0),
+      0
+    ),
+    contextCompactions: summaries.reduce(
+      (maximum, value) =>
+        Math.max(
+          maximum,
+          typeof value?.contextCompactions === 'number' ? value.contextCompactions : 0
+        ),
+      0
+    ),
+    contextTokensSaved: summaries.reduce(
+      (maximum, value) =>
+        Math.max(
+          maximum,
+          typeof value?.contextTokensSaved === 'number' ? value.contextTokensSaved : 0
+        ),
+      0
+    ),
+  }
+}
+
+function supervisorReportHtml(value: unknown): string {
+  const source = JSON.stringify(value, null, 2)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>Agent Lab 外部监督分析</title><style>body{font:14px system-ui;margin:32px;color:#18202a;line-height:1.5}pre{white-space:pre-wrap;background:#f4f6f8;border:1px solid #d7dde5;padding:18px;border-radius:8px}</style></head><body><h1>Agent Lab 外部监督分析</h1><p>保留原始判决，同时用完整执行旁账、外部上下文观测和修订后的公平契约做事后校准。</p><pre>${source}</pre></body></html>`
+}
+
+async function analyzeSample(arguments_: Arguments): Promise<void> {
+  const directory = resolve(requiredFlag(arguments_, 'input'))
+  const observationRoots = (optionalFlag(arguments_, 'observations') ?? '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .map((value) => resolve(value))
+  const rootDiagnostics = await readFile(join(directory, 'scenario-diagnostics.json'), 'utf8')
+    .then(JSON.parse)
+    .catch(() => null)
+  const seed =
+    typeof rootDiagnostics?.seed === 'number' ? rootDiagnostics.seed : integerFlag(arguments_, 'seed', 0)
+  const scenarios = []
+  for (const { taskOutput, archive } of await completedScenarioArchives(directory)) {
+    const taskCase = getDesktopRealTask(archive.journey.id)
+    const executorId = archive.manifest.executor.executorId
+    if (!DesktopExecutorIds.includes(executorId as DesktopExecutorId)) {
+      throw new Error(`Unsupported executor in archive: ${executorId}`)
+    }
+    const target = sessionTargetForTask(
+      createAgentLabConversationId(executorId as DesktopExecutorId),
+      taskCase
+    )
+    const workspaceRoot = resolveFixtureRoot(
+      { trial: archive.manifest.trial, journey: archive.journey, workspaceRoot: null },
+      target.workspaceKey
+    )
+    const previousDiagnostic = await readFile(join(taskOutput, 'scenario-diagnostics.json'), 'utf8')
+      .then(JSON.parse)
+      .catch(() => null)
+    const executionIssues = await readDesktopExecutionIssueSummary(target.memberSessionId)
+    const observation = await observedScenarioSummary(observationRoots, target.memberSessionId)
+    const diagnostics = createScenarioDiagnostics(
+      archive,
+      { events: previousDiagnostic?.userEvents ?? [] },
+      executionIssues,
+      observation
+    )
+    const execution = await readDesktopExecutionEvidence(target.memberSessionId)
+    const assertions = await evaluateAcceptance(taskCase.acceptance, {
+      sessionId: target.memberSessionId,
+      workspaceRoot,
+      finalAnswer: null,
+      terminalStatus: execution?.status ?? 'unknown',
+      userFeedback: null,
+      spans: [],
+      toolCalls: [],
+      storageRoot: resolve(
+        process.env.VELAR_AGENT_LAB_STORAGE_ROOT ?? join(DesktopRoot, '.data/storage')
+      ),
+    })
+    const revisedContractOutcome = assertions.some((item) => item.outcome === 'fail')
+      ? 'fail'
+      : assertions.some((item) => item.outcome === 'unknown')
+        ? 'unknown'
+        : 'pass'
+    scenarios.push({
+      taskId: taskCase.id,
+      workspaceRoot,
+      diagnostics,
+      revisedContractPostCheck: {
+        outcome: revisedContractOutcome,
+        note: '事后使用修订契约复核；不改写原始运行判决。',
+        assertions,
+      },
+    })
+  }
+  const result = {
+    schema: 'velaros/agent-lab-supervisor-analysis@1',
+    generatedAt: Date.now(),
+    seed,
+    source: directory,
+    observations: observationRoots,
+    scenarios,
+  }
+  await Promise.all([
+    writeJson(join(directory, 'supervisor-analysis.json'), result),
+    writeFile(join(directory, 'supervisor-report.html'), supervisorReportHtml(result), 'utf8'),
+  ])
+  process.stdout.write(
+    `${JSON.stringify({
+      output: join(directory, 'supervisor-analysis.json'),
+      report: join(directory, 'supervisor-report.html'),
+      scenarios: scenarios.map((scenario) => ({
+        taskId: scenario.taskId,
+        rawOutcome: scenario.diagnostics.outcome,
+        revisedContractOutcome: scenario.revisedContractPostCheck.outcome,
+      })),
+    }, null, 2)}\n`
+  )
 }
 
 async function writeJson(path: string, value: unknown): Promise<void> {
@@ -1411,8 +1600,9 @@ Commands:
   certify  --level acceptance|marathon --provider ID --model ID [--executor ...] [--notebook FILE] [--plan] [--output DIR]
   coverage [--surface system|project|browser] [--campaign DIR/campaign.json]
   probe    --provider ID --model ID [--executor ...] [--plan] [--output DIR]  仅诊断驱动链，不是产品回归门
-  observe  (--session ID | --active FILE) [--follow] [--interval-ms 5000] [--output DIR]
+  observe  (--session ID | --active FILE) [--follow] [--interval-ms 5000] [--warn-after-ms 120000] [--output DIR]
   abort    (--session ID | --active FILE) --reason TEXT
+  analyze-sample --input DIR [--observations DIR,DIR]
   list
   clean    [--ids a,b] [--apply]
 `)
@@ -1441,6 +1631,7 @@ async function main(): Promise<void> {
   if (arguments_.command === 'probe') return probe(arguments_)
   if (arguments_.command === 'observe') return observe(arguments_)
   if (arguments_.command === 'abort') return abortObserved(arguments_)
+  if (arguments_.command === 'analyze-sample') return analyzeSample(arguments_)
   if (arguments_.command === 'clean') return clean(arguments_)
   throw new Error(`Unknown command: ${arguments_.command}`)
 }

@@ -31,7 +31,7 @@ const flagTask = defineVelaTool<{
   name: 'task:flag',
   role: 'control',
   category: 'interaction',
-  summary: '把当前任务边界外的可靠发现登记为建议任务，留一张记录卡供用户决策。',
+  summary: '把当前任务边界外的可靠发现登记为改进项，留一张记录卡供用户决策。',
   suitable: [
     '干活路过时撞见与当前任务无关、但有明确证据的真问题（死代码、失效配置、文档过期、缺失校验）。',
     '发现值得修但现在修会让当前改动范围失控（scope creep）的问题。',
@@ -58,7 +58,7 @@ const flagTask = defineVelaTool<{
         '在 /path/to/repo 中，src/styles/pages.css 有 7 处使用 var(--accent-blue)（如 .subscription-heading p），但该变量在整个仓库都没有定义……（证据、修法选项、验证方式）',
     },
   ],
-  notes: ['每会话同时未决的建议卡有上限；超限时会被拒绝并提示，届时不要重试，继续当前任务即可。'],
+  notes: ['每会话同时未决的改进项有上限；超限时会被拒绝并提示，届时不要重试，继续当前任务即可。'],
   schema: z
     .object({
       title: z.string().describe(
@@ -104,7 +104,7 @@ const flagTask = defineVelaTool<{
         message: 'title 或 prompt 为空，未沉淀建议卡。补全后重试，或直接继续当前任务。',
       }
     if (!flaggedTaskService)
-      return { flagged: false, message: '建议任务服务未就绪，跳过沉淀，继续当前任务。' }
+      return { flagged: false, message: '改进项服务未就绪，跳过沉淀，继续当前任务。' }
     const files = (input.files ?? [])
       .map((file) => file.trim())
       .filter((file) => !!file)
@@ -116,13 +116,13 @@ const flagTask = defineVelaTool<{
       files,
     })
     if (!outcome.accepted || !outcome.suggestion)
-      return { flagged: false, message: outcome.reason ?? '建议卡未被接受。' }
+      return { flagged: false, message: outcome.reason ?? '改进项未被接受。' }
     return {
       flagged: true,
       // notice 提取层据此字段名生成 flagged-task 通知，落成会话内只读记录卡。
       flaggedTaskSuggestion: outcome.suggestion,
       message:
-        '发现已登记为建议任务，会话中已留一张记录卡；用户会基于记录卡自行决策。继续你当前的任务，不要等待。',
+        '发现已登记为改进项，会话中已留一张记录卡；用户会基于记录卡自行决策。继续你当前的任务，不要等待。',
     }
   },
 })

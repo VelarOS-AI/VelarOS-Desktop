@@ -1,3 +1,5 @@
+import { ComputerUseModId } from '@mods/computer-use/identity'
+import { OfficeModId } from '@mods/office/identity'
 import type { ChatPromptFeatureId, ToolCategoryId } from '@velaros-ai/agent/protocol'
 import { normalizePromptFeatures as normalizeOpaquePromptFeatures } from '@velaros-ai/agent/protocol'
 
@@ -12,6 +14,8 @@ interface DesktopPromptFeatureDefinition {
   builtIn?: boolean
   plugin?: boolean
   office?: boolean
+  /** 关闭对应 Mod 时，输入栏必须把该能力入口与已选态一起移除。 */
+  ownerModId?: string
   allowedScopes?: readonly WorkspaceSpaceKind[]
 }
 
@@ -38,6 +42,7 @@ const DesktopPromptFeatureDefinitions: readonly DesktopPromptFeatureDefinition[]
     defaultForCategory: true,
     plugin: true,
     office: true,
+    ownerModId: OfficeModId,
     allowedScopes: SystemOnly,
   },
   {
@@ -46,6 +51,7 @@ const DesktopPromptFeatureDefinitions: readonly DesktopPromptFeatureDefinition[]
     categoryIds: ['office'],
     plugin: true,
     office: true,
+    ownerModId: OfficeModId,
     allowedScopes: SystemOnly,
   },
   {
@@ -54,6 +60,7 @@ const DesktopPromptFeatureDefinitions: readonly DesktopPromptFeatureDefinition[]
     categoryIds: ['office'],
     plugin: true,
     office: true,
+    ownerModId: OfficeModId,
     allowedScopes: SystemOnly,
   },
   {
@@ -62,6 +69,7 @@ const DesktopPromptFeatureDefinitions: readonly DesktopPromptFeatureDefinition[]
     categoryIds: ['office'],
     plugin: true,
     office: true,
+    ownerModId: OfficeModId,
     allowedScopes: SystemOnly,
   },
   {
@@ -70,6 +78,7 @@ const DesktopPromptFeatureDefinitions: readonly DesktopPromptFeatureDefinition[]
     categoryIds: ['office'],
     plugin: true,
     office: true,
+    ownerModId: OfficeModId,
     allowedScopes: SystemOnly,
   },
   {
@@ -78,6 +87,7 @@ const DesktopPromptFeatureDefinitions: readonly DesktopPromptFeatureDefinition[]
     categoryIds: ['office'],
     plugin: true,
     office: true,
+    ownerModId: OfficeModId,
     allowedScopes: SystemOnly,
   },
   {
@@ -86,6 +96,7 @@ const DesktopPromptFeatureDefinitions: readonly DesktopPromptFeatureDefinition[]
     categoryIds: ['office'],
     plugin: true,
     office: true,
+    ownerModId: OfficeModId,
     allowedScopes: SystemOnly,
   },
   {
@@ -94,6 +105,7 @@ const DesktopPromptFeatureDefinitions: readonly DesktopPromptFeatureDefinition[]
     categoryIds: ['computer-control'],
     defaultForCategory: true,
     plugin: true,
+    ownerModId: ComputerUseModId,
     allowedScopes: SystemOnly,
   },
   {
@@ -133,6 +145,15 @@ const OfficeToolFeatureByName: Readonly<Record<string, ChatPromptFeatureId>> = {
 export const DesktopPluginPromptFeatures = DesktopPromptFeatureDefinitions.filter(
   (definition) => definition.plugin
 ).map((definition) => definition.id)
+
+/** 返回当前 Mod 激活集合下必须从 composer 退场的能力。 */
+export function getDesktopPromptFeaturesUnavailableForActiveMods(
+  activeModIds: ReadonlySet<string>
+): ChatPromptFeatureId[] {
+  return DesktopPromptFeatureDefinitions.filter(
+    (definition) => definition.ownerModId && !activeModIds.has(definition.ownerModId)
+  ).map((definition) => definition.id)
+}
 
 /**
  * Desktop 侧 prompt-feature 归一：去重 + **剥除不在本目录里的 id**。

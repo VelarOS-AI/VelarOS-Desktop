@@ -131,7 +131,7 @@ IPC 不得依赖会加载存储、向量库或 Node 内建模块的根入口。
 
 ## Tools
 
-`src/main/tools/ToolCollections.ts` 维护 Desktop 已知类别与产品专属工具。Project、Development、System、Browser 与外置能力包通过 Mod Loader 的同一份 surface snapshot 贡献工具和类别；Desktop 不复制它们的实现或白名单。generic 工具实体位于 `@velaros-ai/agent` 的 `src/tool-library/**`，只有 richOutput、widget、通知等宿主专属能力定义在 main collection。新增工具时：
+`src/main/tools/ToolCollections.ts` 维护 Desktop 已知类别与产品专属工具。Project（含代码理解）、System、Browser 与外置能力包通过 Mod Loader 的同一份 surface snapshot 贡献工具和类别；Desktop 不复制它们的实现或白名单。generic 工具实体位于 `@velaros-ai/agent` 的 `src/tool-library/**`，只有 richOutput、widget、通知等宿主专属能力定义在 main collection。新增工具时：
 
 1. 在拥有该职责的能力包实现工具，并从对应 Mod manifest 贡献；仅产品专属能力进入 main collection。
 2. 新类别加入 `ToolCollectionsByCategory`，工具名由 Mod surface 自动投影。

@@ -18,6 +18,7 @@ import type { SettingsFocusTarget, SettingsTab } from './settingsRouteContract'
 export const PageIds = [
   'chat',
   'tasks',
+  'flagged-tasks',
   'scheduled-tasks',
   'archive',
   'profile',
@@ -91,8 +92,7 @@ export interface PageOwnedModCapabilityInvoker {
 
 // check:dead-export-ok trusted build-time Mod compositions consume this public page port structurally.
 export type PageOwnedModSettingsResult =
-  | { status: 'ok'; values: Readonly<Record<string, unknown>> }
-  | { status: 'failed'; reason: string }
+  { status: 'ok'; values: Readonly<Record<string, unknown>> } | { status: 'failed'; reason: string }
 
 /** Mod page settings are permanently bound to the page owner namespace. */
 // check:dead-export-ok trusted build-time Mod compositions consume this public page port structurally.
@@ -110,7 +110,9 @@ export interface PageRouteRenderContext extends PageRouteSharedContext {
 
 /** App → route registry 的宿主上下文；registry 会移除原始口并按页面 owner 生成窄口。 */
 export interface PageRouteHostContext extends PageRouteSharedContext {
-  invokeModCapability(request: ModCapabilityInvocationRequest): Promise<ModCapabilityInvocationResult>
+  invokeModCapability(
+    request: ModCapabilityInvocationRequest
+  ): Promise<ModCapabilityInvocationResult>
   readModSettings(modId: string): Promise<PageOwnedModSettingsResult>
   patchModSettings(
     modId: string,

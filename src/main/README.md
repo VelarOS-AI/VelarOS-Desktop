@@ -1,8 +1,8 @@
 # src/main 目录地图
 
 `src/main` 是 Electron 主进程宿主层，也是各 package 与官方 Mod 的装配层。它只拥有启动、
-窗口、通用执行、IPC/权限、安全、存储原语和跨 Mod Host；System、Project、Browser、
-Development、Agent Engines、Web Agent Bridge、Scheduled Tasks 的业务实现统一位于
+窗口、通用执行、IPC/权限、安全、存储原语和跨 Mod Host；System、Project（含代码理解）、Browser、
+Agent Engines、Web Agent Bridge、Scheduled Tasks 的业务实现统一位于
 `src/mods/<id>/main`。
 
 ## 启动主线

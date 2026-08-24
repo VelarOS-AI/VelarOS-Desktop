@@ -76,17 +76,17 @@ export function useProviderPreflightValidation(): {
             description: t('chat.modelTierDisabledByAdministrator'),
           },
         }
-      const selectedTier = managedModel.routePolicy.tiers.find(
-        (tier) => tier.tier === managedModel.routePolicy.selectedTier
+      const selectedManagedModel = managedModel.routePolicy.models.find(
+        (model) => model.id === managedModel.routePolicy.selectedModel
       )
-      if (!selectedTier || selectedTier.status !== 'available')
+      if (!selectedManagedModel || selectedManagedModel.status !== 'available')
         return {
           focus: 'provider',
           notice: {
             tone: 'error',
             title: t('chat.preflightProviderTitle'),
             description:
-              selectedTier?.status === 'disabled'
+              selectedManagedModel?.status === 'disabled'
                 ? t('chat.modelTierDisabledByAdministrator')
                 : t('chat.modelTierNotConfigured'),
           },

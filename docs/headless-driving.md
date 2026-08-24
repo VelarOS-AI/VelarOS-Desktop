@@ -33,7 +33,7 @@
 
 - **空间合法值不在 CLI 里写死**:传错时网关的错误信息会把宿主注册表的全表列出来。受门控空间在 CLI 侧同样合法——「默认不出现在产品入口」与「是不是合法空间值」是两件事。
 - **不给 `--space` 时空间是推断出来的**:给了 `--workspace-root` 即 project、给了 `--browser-site` 即 browser、都没给即 system(两个都给时**站点优先**)。这条规则单源在空间注册表(`inferWorkspaceSpaceFromBindings`),网关的门、send 回执的 `space`、渲染层真正建出来的会话读的是同一份——此前网关那份只认显式 `--space`、其余一律回落 system,于是最常用的隐式 project 路径回执报 `space:'system'`,而下面「判返回体」的表正教你拿它当结论。
-- **显式 `--space` 时绑定参数必须配齐**:`binding='root'` 的空间(project / engine)必须带 `--workspace-root`,`binding='site'` 的空间(browser)必须带 `--browser-site`,否则判 `INVALID_WORKSPACE_ROOT` / `INVALID_BROWSER_SITE`。缺根不是"稍后再绑"——Project 的 `project:*` 与 Development 的 `development:query-code` 整族不会进入工具清单，调用方必须先通过产品或 hook 绑定项目根，不能让模型写入隐蔽的会话临时目录。
+- **显式 `--space` 时绑定参数必须配齐**:`binding='root'` 的空间(project / engine)必须带 `--workspace-root`,`binding='site'` 的空间(browser)必须带 `--browser-site`,否则判 `INVALID_WORKSPACE_ROOT` / `INVALID_BROWSER_SITE`。缺根不是"稍后再绑"——Project 的 `project:*`（含 `project:query-code`）不会进入工具清单，调用方必须先通过产品或 hook 绑定项目根，不能让模型写入隐蔽的会话临时目录。
 - **合法 ≠ 此刻能干活**:受门控空间还有一道**运行期**门。门关着时 `send` 直接回 `ok:false` + `SPACE_UNAVAILABLE`,错误信息带**可执行补救**,`data.spaceAvailability` 是同一结论的机读版(`reasonCode` / `remedy.command` / `remedy.settingsCommand`)。这道门读的是空间 descriptor 的 `runtimeGate` 声明,不是网关里抄的空间闭集；新增受门控空间只要在注册表里声明归谁管就自动被罩住。`remedy.settingsPath` / `settingsCommand` 可以是 `null`，此时 `remedy.command` 是唯一可达路径，不能伪造一个不存在的设置入口。
 - **engine 空间还要给 `--engine`**:engine 空间的 Velar 工具注入是**空集**,执行体只能来自 folder 的 `executionBinding`。缺引擎 id 建出来的会话是零工具 + 无引擎的空壳,发什么都不动——所以网关直接判非法而不是让它静默变砖。engine 成员也不能用 `--folder` 塞进已存在对话(绑定是 folder 级且不可变)。
 - 引擎会话的 `guide` / `input` 会被判 UNAVAILABLE（外部 agent 有自己的审批与会话账本）；`list` 的 `executionBinding` 就是用来提前看出这件事的。

@@ -6,7 +6,6 @@ import { AgentEnginesModMainContribution } from './agent-engines/main'
 import { BrowserModMainContribution } from './browser/main'
 import { CliConnectorsModMainContribution } from './cli-connectors/main'
 import { ComputerUseModMainContribution } from './computer-use/main'
-import { DevelopmentModMainContribution } from './development/main'
 import { FeedbackModMainContribution } from './feedback/main'
 import { FlaggedTasksModMainContribution } from './flagged-tasks/main'
 import { ImageGenerationModMainContribution } from './image-generation/main'
@@ -26,7 +25,6 @@ export const DesktopBundledModMainContributions: readonly DesktopModMainContribu
   Object.freeze([
     SystemModMainContribution,
     ProjectModMainContribution,
-    DevelopmentModMainContribution,
     FlaggedTasksModMainContribution,
     FeedbackModMainContribution,
     MemoryModMainContribution,

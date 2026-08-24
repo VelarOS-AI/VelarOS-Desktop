@@ -3,7 +3,7 @@ import { join, normalize, sep } from 'node:path'
 import {
   codeGraphBinaryResolver,
   type CodeGraphLaunchSpec,
-} from '@mods/development/main/codegraph/CodeGraphBinaryResolver'
+} from '@mods/project/main/code/codegraph/CodeGraphBinaryResolver'
 import { type ComputerHelperLaunchSpec, computerHelperResolver } from '@velaros-ai/computer/runtime'
 import { isBlank, isPresent, optionalWhen } from '@velaros-ai/core'
 import { markItDownBinaryResolver, type MarkItDownLaunchSpec } from '@velaros-ai/office/runtime'
@@ -44,6 +44,8 @@ interface AppResourcePluginServiceDependencies {
   installState?: (id: AppResourcePluginId) => Nullable<AppResourcePluginInstallState>
   /** 用户安装根，用于把 installSource 标成 user-data。 */
   userInstallRoot?: () => string
+  /** 新版共享根与旧版产品根可以同时识别为用户安装；优先于 userInstallRoot。 */
+  userInstallRoots?: () => readonly string[]
   now?: () => number
   /** 启停唯一持久化写路径：落盘启停位并返回最新停用集（由 ConfigService 提供）。 */
   persistPluginEnabled: (
@@ -78,7 +80,7 @@ const PluginDescriptors: Record<AppResourcePluginId, AppResourcePluginDescriptor
     category: 'development-code',
     upstreamUrl: 'https://github.com/colbymchenry/codegraph',
     publisher: 'CodeGraph',
-    enhancedCapabilities: ['workbench-code-graph', 'development-code-tool'],
+    enhancedCapabilities: ['workbench-code-graph', 'project-codegraph-actions'],
     fallbackCapability: 'language-service-fallback',
     fallbackReason: 'built-in-language-services',
     missingReason: 'codegraph-resource-missing',
@@ -129,7 +131,7 @@ class AppResourcePluginService {
   private readonly installState: (
     id: AppResourcePluginId
   ) => Nullable<AppResourcePluginInstallState>
-  private readonly userInstallRoot: () => string
+  private readonly userInstallRoots: () => readonly string[]
   private readonly now: () => number
   private readonly persistPluginEnabled: AppResourcePluginServiceDependencies['persistPluginEnabled']
   private readonly synchronizePluginRuntime: AppResourcePluginServiceDependencies['synchronizePluginRuntime']
@@ -142,8 +144,13 @@ class AppResourcePluginService {
     this.whisperResolver = dependencies.whisperResolver ?? whisperRuntimeResolver
     this.disabledPlugins = dependencies.disabledPlugins ?? (() => [])
     this.installState = dependencies.installState ?? (() => null)
-    this.userInstallRoot =
-      dependencies.userInstallRoot ?? (() => storagePathService.getPluginResourcesDir())
+    this.userInstallRoots = dependencies.userInstallRoots
+      ?? (dependencies.userInstallRoot
+        ? () => [dependencies.userInstallRoot?.() ?? '']
+        : () => [
+            storagePathService.getVelarOSSharedResourcesDir(),
+            storagePathService.getPluginResourcesDir(),
+          ])
     this.now = dependencies.now ?? Date.now
     this.persistPluginEnabled = dependencies.persistPluginEnabled
     this.synchronizePluginRuntime = dependencies.synchronizePluginRuntime
@@ -252,7 +259,10 @@ class AppResourcePluginService {
 
   private detectInstallSource(packageRoot: string): AppResourcePluginInstallSource {
     const normalized = normalize(packageRoot)
-    if (normalized.startsWith(normalize(this.userInstallRoot()))) return 'user-data'
+    if (this.userInstallRoots().some((root) => {
+      const candidate = root.trim()
+      return !!candidate && normalized.startsWith(normalize(candidate))
+    })) return 'user-data'
 
     const resourceMarkers = [
       join('out', 'resources'),

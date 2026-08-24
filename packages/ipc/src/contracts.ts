@@ -145,7 +145,6 @@ import type {
   CloudAccountSnapshot,
   CloudFeedbackSubmission,
   CloudManagedModelConfig,
-  CloudManagedModelTier,
   CloudWebsitePageTarget,
   DesktopBrowserPageLaunchRequest,
   DesktopBrowserPageNavigationRequest,
@@ -426,8 +425,8 @@ export type IpcRequestContracts = {
     void,
     Result<ModelPricingCatalog>
   >
-  [IpcChannel.Account_UpdateManagedModelTier]: IpcRequestContract<
-    CloudManagedModelTier,
+  [IpcChannel.Account_UpdateManagedModelSelection]: IpcRequestContract<
+    string,
     Result<CloudManagedModelConfig>
   >
   [IpcChannel.Account_SubmitFeedback]: IpcRequestContract<
@@ -461,6 +460,7 @@ export type IpcRequestContracts = {
     { sessionId: string },
     Result<FlaggedTaskRecord[]>
   >
+  [IpcChannel.Chat_FlaggedTaskListAll]: IpcRequestContract<void, Result<FlaggedTaskRecord[]>>
   [IpcChannel.Chat_FlaggedTaskListByRoot]: IpcRequestContract<
     { workspaceRoot: Nullable<string> },
     Result<FlaggedTaskRecord[]>
@@ -478,6 +478,10 @@ export type IpcRequestContracts = {
     Result<FlaggedTaskRecord[]>
   >
   [IpcChannel.Chat_FlaggedTaskDismiss]: IpcRequestContract<
+    { taskId: string },
+    Result<FlaggedTaskRecord>
+  >
+  [IpcChannel.Chat_FlaggedTaskRestore]: IpcRequestContract<
     { taskId: string },
     Result<FlaggedTaskRecord>
   >

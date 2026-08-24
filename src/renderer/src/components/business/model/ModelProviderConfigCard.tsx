@@ -29,6 +29,8 @@ const cx = StyleUtils.bindCx(styles)
 interface ModelProviderConfigCardModelOption {
   value: string
   label: string
+  description?: string
+  meta?: string
   disabled?: boolean
 }
 

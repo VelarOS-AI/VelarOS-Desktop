@@ -26,8 +26,7 @@ void describe('Desktop bundled Agent Mod selection', () => {
       [...selection.optionalBundledModIds],
       DesktopBundledModCatalog.filter(
         ({ id, releasePolicy, userVisibility }) =>
-          userVisibility === 'mods-page' &&
-          (releasePolicy === 'required' || publishedIdSet.has(id))
+          userVisibility === 'mods-page' && (releasePolicy === 'required' || publishedIdSet.has(id))
       ).map(({ id }) => id)
     )
     assert.deepEqual([...selection.unpublishedBundledModIds], excludedIds)
@@ -51,21 +50,18 @@ void describe('Desktop bundled Agent Mod selection', () => {
       )
     )
     assert.deepEqual([...selection.unpublishedBundledModIds], [])
+    assert.deepEqual([...selection.optionalBundledModIds], selection.bundledModIds)
     assert.deepEqual(
       selection.bundledModIds,
       selection.bundledPacks.map(({ id }) => id)
     )
   })
 
-  void test('a user-visible bundled Mod can be toggled through the shared Mod command path', async () => {
+  void test('every delivered official Mod can be toggled through the shared Mod command path', async () => {
     const root = await mkdtemp(join(tmpdir(), 'velaros-optional-bundled-mod-'))
     const selection = createDesktopBundledAgentModSelection({
       includeUnpublishedOptionalMods: true,
     })
-    const optionalModId = [...selection.optionalBundledModIds][0]
-    assert.ok(optionalModId)
-    const optionalPack = selection.bundledPacks.find((pack) => pack.id === optionalModId)
-    assert.ok(optionalPack)
 
     try {
       const store = new DesktopAgentModPackStore(
@@ -76,15 +72,18 @@ void describe('Desktop bundled Agent Mod selection', () => {
         selection.unpublishedBundledModIds
       )
 
-      assert.equal(
-        (await store.list()).find((pack) => pack.id === optionalModId)?.enabled,
-        optionalPack.defaultEnabled
-      )
-      await store.setEnabled(optionalModId, !optionalPack.defaultEnabled)
-      assert.equal(
-        (await store.list()).find((pack) => pack.id === optionalModId)?.enabled,
-        !optionalPack.defaultEnabled
-      )
+      for (const pack of selection.bundledPacks) {
+        assert.equal(selection.optionalBundledModIds.has(pack.id), true)
+        assert.equal(
+          (await store.list()).find((candidate) => candidate.id === pack.id)?.enabled,
+          pack.defaultEnabled
+        )
+        await store.setEnabled(pack.id, !pack.defaultEnabled)
+        assert.equal(
+          (await store.list()).find((candidate) => candidate.id === pack.id)?.enabled,
+          !pack.defaultEnabled
+        )
+      }
     } finally {
       await rm(root, { recursive: true, force: true })
     }

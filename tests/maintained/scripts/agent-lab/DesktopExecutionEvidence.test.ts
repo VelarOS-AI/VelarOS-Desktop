@@ -4,7 +4,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, test } from 'node:test'
 
-import { readDesktopExecutionEvidence } from '../../../../src/devtools/agent-lab/DesktopExecutionEvidence'
+import {
+  readDesktopExecutionEvidence,
+  readDesktopExecutionIssueSummary,
+} from '../../../../src/devtools/agent-lab/DesktopExecutionEvidence'
 
 const temporaryRoots: string[] = []
 
@@ -72,6 +75,51 @@ describe('Desktop execution evidence', () => {
       errorMessage: null,
       startedAt: 1,
       endedAt: 3,
+    })
+  })
+
+  test('keeps failures from earlier native runs visible after a recovery run', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'velaros-agent-lab-evidence-'))
+    temporaryRoots.push(root)
+    const spanRoot = join(root, 'execution-spans')
+    await mkdir(spanRoot, { recursive: true })
+    await writeFile(
+      join(spanRoot, 'session-recovery.jsonl'),
+      [
+        {
+          category: 'model',
+          runId: 'first',
+          status: 'error',
+          errorCode: 'MODEL_STREAM_STALLED',
+        },
+        { category: 'run', runId: 'first', status: 'error' },
+        { category: 'model', runId: 'recovery', status: 'ok' },
+        { category: 'model', runId: 'recovery', status: 'error', errorCode: 'RATE_LIMITED' },
+        { category: 'tool', runId: 'recovery', status: 'ok' },
+        {
+          category: 'tool',
+          runId: 'recovery',
+          status: 'error',
+          errorCode: 'tool_execution_failed',
+        },
+        { category: 'run', runId: 'recovery', status: 'ok' },
+      ].map((value) => JSON.stringify(value)).join('\n'),
+      'utf8'
+    )
+
+    assert.deepEqual(await readDesktopExecutionIssueSummary('session-recovery', root), {
+      nativeRuns: 2,
+      nativeRunErrors: 1,
+      modelRequests: 3,
+      modelRequestErrors: 2,
+      modelStreamStalls: 1,
+      toolExecutions: 2,
+      toolExecutionErrors: 1,
+      errorCodes: {
+        MODEL_STREAM_STALLED: 1,
+        RATE_LIMITED: 1,
+        tool_execution_failed: 1,
+      },
     })
   })
 })

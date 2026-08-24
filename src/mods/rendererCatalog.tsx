@@ -14,7 +14,7 @@ import type {
 } from '@velaros-ai/ui/conversation'
 import type { ToolRenderRegistration } from '@velaros-ai/ui/conversation/tool-render'
 
-import type { AgentEngineId } from '@velaros/ipc'
+import type { AgentEngineId, SystemModOverview } from '@velaros/ipc'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { desktopModReleaseProfile } from '@shared/mods/DesktopModReleaseProfile'
@@ -25,6 +25,11 @@ import {
   CodeViewerPreviewRendererRegistry,
 } from '@/features/codeViewer/codeViewerPreviewRegistry'
 import type { CodeViewerAuxiliaryTab } from '@/features/codeViewer/codeViewerTypes'
+import {
+  isAgentModActiveInOverview,
+  readShellModOverviewSnapshot,
+  useShellModOverview,
+} from '@/features/shell/contributions/useShellContributions'
 import type { PageDefinition } from '@/pages/registry/pageTypes'
 
 import { DesktopBuildTimeRendererContributions } from '../composition/buildTimeMods/renderer'
@@ -34,7 +39,6 @@ import { BrowserRendererContribution } from './browser/renderer/contribution'
 import type { ChatBrowserStageEntryPoint } from './browser/renderer/features/chat/ChatBrowserStageEntryPoint'
 import { CliConnectorsRendererContribution } from './cli-connectors/renderer/contribution'
 import { ComputerUseRendererContribution } from './computer-use/renderer/contribution'
-import { DevelopmentRendererContribution } from './development/renderer/contribution'
 import { FeedbackRendererContribution } from './feedback/renderer/contribution'
 import { FlaggedTasksRendererContribution } from './flagged-tasks/renderer/contribution'
 import { ImageGenerationRendererContribution } from './image-generation/renderer/contribution'
@@ -194,7 +198,6 @@ export const DesktopOfficialRendererModContributions: readonly DesktopRendererMo
     SystemRendererContribution,
     ProjectRendererContribution,
     BrowserRendererContribution,
-    DevelopmentRendererContribution,
     FlaggedTasksRendererContribution,
     FeedbackRendererContribution,
     MemoryRendererContribution,
@@ -253,55 +256,86 @@ export const DesktopModPages = Object.freeze(
   )
 )
 export const DesktopModSettingsSections = Object.freeze(
-  DesktopRendererModContributions.flatMap(({ settingsSections }) => settingsSections)
+  DesktopRendererModContributions.flatMap(({ modId, settingsSections }) =>
+    settingsSections.map((section) =>
+      section.source === null ? { ...section, source: { modId, modName: modId } } : section
+    )
+  )
 )
 export const DesktopModToolRenderers = Object.freeze(
   DesktopRendererModContributions.flatMap(({ toolRenderers }) => toolRenderers ?? [])
 )
 const DesktopModSidebarSlots = Object.freeze(
-  DesktopRendererModContributions.flatMap(({ sidebarSlots }) => sidebarSlots)
+  DesktopRendererModContributions.flatMap(({ modId, sidebarSlots }) =>
+    sidebarSlots.map((slot) => ({ ...slot, ownerModId: modId }))
+  )
 )
 const DesktopModRuntimeProviderContributions = Object.freeze(
-  DesktopRendererModContributions.flatMap(({ runtimeProviders }) => runtimeProviders)
+  DesktopRendererModContributions.flatMap(({ modId, runtimeProviders }) =>
+    runtimeProviders.map((provider) => ({ ...provider, ownerModId: modId }))
+  )
 )
 const DesktopModSpecialWindows = Object.freeze(
-  DesktopRendererModContributions.flatMap(({ specialWindows }) => specialWindows)
+  DesktopRendererModContributions.flatMap(({ modId, specialWindows }) =>
+    specialWindows.map((window) => ({ ...window, ownerModId: modId }))
+  )
 )
 const DesktopModBrandContributions = Object.freeze(
-  DesktopRendererModContributions.flatMap(({ brand }) => brand)
+  DesktopRendererModContributions.flatMap(({ modId, brand }) =>
+    brand.map((contribution) => ({ ...contribution, ownerModId: modId }))
+  )
 )
 const DesktopModWorkspaceStages = Object.freeze(
-  DesktopRendererModContributions.flatMap(({ workspaceStages }) => workspaceStages)
+  DesktopRendererModContributions.flatMap(({ modId, workspaceStages }) =>
+    workspaceStages.map((stage) => ({ ...stage, ownerModId: modId }))
+  )
 )
 const DesktopModChatSessionBoundaryContributions = Object.freeze(
-  DesktopRendererModContributions.flatMap(({ chatSessionBoundaries }) => chatSessionBoundaries)
+  DesktopRendererModContributions.flatMap(({ modId, chatSessionBoundaries }) =>
+    chatSessionBoundaries.map((boundary) => ({ ...boundary, ownerModId: modId }))
+  )
 )
 const DesktopModTopBarStatusContributions = Object.freeze(
-  DesktopRendererModContributions.flatMap(({ topBarStatus }) => topBarStatus)
+  DesktopRendererModContributions.flatMap(({ modId, topBarStatus }) =>
+    topBarStatus.map((status) => ({ ...status, ownerModId: modId }))
+  )
 )
 const DesktopModWorkspaceCreationDialogs = Object.freeze(
-  DesktopRendererModContributions.flatMap(
-    ({ workspaceCreationDialogs }) => workspaceCreationDialogs
+  DesktopRendererModContributions.flatMap(({ modId, workspaceCreationDialogs }) =>
+    workspaceCreationDialogs.map((dialog) => ({ ...dialog, ownerModId: modId }))
   )
 )
 const DesktopModWorkspaceSetupPlaceholders = Object.freeze(
-  DesktopRendererModContributions.flatMap(
-    ({ workspaceSetupPlaceholders }) => workspaceSetupPlaceholders
+  DesktopRendererModContributions.flatMap(({ modId, workspaceSetupPlaceholders }) =>
+    workspaceSetupPlaceholders.map((placeholder) => ({ ...placeholder, ownerModId: modId }))
   )
 )
 const DesktopModBrowserWorkspaceSurfaces = Object.freeze(
-  DesktopRendererModContributions.flatMap(
-    ({ browserWorkspaceSurfaces }) => browserWorkspaceSurfaces
+  DesktopRendererModContributions.flatMap(({ modId, browserWorkspaceSurfaces }) =>
+    browserWorkspaceSurfaces.map((surface) => ({ ...surface, ownerModId: modId }))
   )
 )
 const DesktopModNavigationEffects = Object.freeze(
-  DesktopRendererModContributions.flatMap(({ navigationEffects }) => navigationEffects)
-)
-const DesktopModCodeViewerPreviewRenderers = Object.freeze(
-  DesktopRendererModContributions.flatMap(({ codeViewerPreviewRenderers }) =>
-    codeViewerPreviewRenderers.map((renderer) => ({ id: renderer.id, renderer }))
+  DesktopRendererModContributions.flatMap(({ modId, navigationEffects }) =>
+    navigationEffects.map((effect) => ({ ...effect, ownerModId: modId }))
   )
 )
+const DesktopModCodeViewerPreviewRenderers = Object.freeze(
+  DesktopRendererModContributions.flatMap(({ modId, codeViewerPreviewRenderers }) =>
+    codeViewerPreviewRenderers.map((renderer) => ({
+      id: renderer.id,
+      ownerModId: modId,
+      renderer: {
+        ...renderer,
+        isAvailable: () => isDesktopRendererModActive(modId),
+      },
+    }))
+  )
+)
+
+function isDesktopRendererModActive(modId: string): boolean {
+  return isAgentModActiveInOverview(readShellModOverviewSnapshot(), modId)
+}
 
 assertUniqueIds('page', DesktopModPages)
 assertUniqueIds('settings', DesktopModSettingsSections)
@@ -337,7 +371,10 @@ function collectDesktopModConversationRenderSlots(): Readonly<Partial<Conversati
         )
       }
       owners.set(slot, contribution.modId)
-      slots[slot] = renderer
+      slots[slot] = (...args: unknown[]) =>
+        isDesktopRendererModActive(contribution.modId)
+          ? (renderer as (...rendererArgs: unknown[]) => unknown)(...args)
+          : null
     }
   }
 
@@ -347,16 +384,17 @@ function collectDesktopModConversationRenderSlots(): Readonly<Partial<Conversati
 export const DesktopModConversationRenderSlots = collectDesktopModConversationRenderSlots()
 
 const DesktopModStickyDockItemRenderers = DesktopRendererModContributions.flatMap(
-  ({ conversationRenderSlots }) => {
+  ({ modId, conversationRenderSlots }) => {
     const render = conversationRenderSlots.stickyDockItemContent
-    return render ? [render] : []
+    return render ? [{ ownerModId: modId, render }] : []
   }
 )
 
 export function renderDesktopModStickyDockItem(
   content: ConversationStickyDockContent
 ): Nullable<ReactElement> {
-  for (const render of DesktopModStickyDockItemRenderers) {
+  for (const { ownerModId, render } of DesktopModStickyDockItemRenderers) {
+    if (!isDesktopRendererModActive(ownerModId)) continue
     const rendered = render(content)
     if (rendered) return rendered
   }
@@ -368,8 +406,12 @@ export function DesktopModRuntimeProviders({
 }: {
   readonly children: ReactNode
 }): ReactElement {
+  const overview = useShellModOverview()
   let content = children
-  for (const { Provider } of [...DesktopModRuntimeProviderContributions].reverse()) {
+  const providers = DesktopModRuntimeProviderContributions.filter(({ ownerModId }) =>
+    isAgentModActiveInOverview(overview, ownerModId)
+  )
+  for (const { Provider } of [...providers].reverse()) {
     content = <Provider>{content}</Provider>
   }
   return <>{content}</>
@@ -381,8 +423,11 @@ export interface DesktopResolvedModSpecialWindow {
   readonly element: ReactElement
 }
 
-export function resolveDesktopModSpecialWindow(): Nullable<DesktopResolvedModSpecialWindow> {
+export function resolveDesktopModSpecialWindow(
+  overview: LooseOptional<SystemModOverview>
+): Nullable<DesktopResolvedModSpecialWindow> {
   const matches = DesktopModSpecialWindows.flatMap((contribution) => {
+    if (!isAgentModActiveInOverview(overview, contribution.ownerModId)) return []
     const match = contribution.match(globalThis.location)
     return match ? [{ contribution, match }] : []
   })
@@ -404,11 +449,13 @@ export function resolveDesktopModSpecialWindow(): Nullable<DesktopResolvedModSpe
 }
 
 export function DesktopModSidebarAccountFooterSlots(): ReactElement {
+  const overview = useShellModOverview()
   const slots = DesktopModSidebarSlots.filter(
     (
       slot
-    ): slot is Extract<DesktopRendererSidebarSlotContribution, { location: 'account-footer' }> =>
-      slot.location === 'account-footer'
+    ): slot is Extract<DesktopRendererSidebarSlotContribution, { location: 'account-footer' }> & {
+      readonly ownerModId: string
+    } => slot.location === 'account-footer' && isAgentModActiveInOverview(overview, slot.ownerModId)
   )
   return (
     <>
@@ -424,13 +471,16 @@ export function DesktopModSidebarSessionListBeforeSlots({
 }: {
   readonly onNavigateChat: () => void
 }): ReactElement {
+  const overview = useShellModOverview()
   const slots = DesktopModSidebarSlots.filter(
     (
       slot
     ): slot is Extract<
       DesktopRendererSidebarSlotContribution,
       { location: 'session-list-before' }
-    > => slot.location === 'session-list-before'
+    > & { readonly ownerModId: string } =>
+      slot.location === 'session-list-before' &&
+      isAgentModActiveInOverview(overview, slot.ownerModId)
   )
   return (
     <>
@@ -445,6 +495,7 @@ export function renderDesktopModBrandIcon(
   request: DesktopRendererBrandIconRequest
 ): Nullable<ReactElement> {
   for (const contribution of DesktopModBrandContributions) {
+    if (!isDesktopRendererModActive(contribution.ownerModId)) continue
     const icon = contribution.renderIcon(request)
     if (icon) return icon
   }
@@ -454,7 +505,9 @@ export function renderDesktopModBrandIcon(
 export function renderDesktopModWorkspaceStage(
   context: DesktopRendererWorkspaceStageRenderContext
 ): Nullable<ReactElement> {
-  const stages = DesktopModWorkspaceStages.filter(({ kind }) => kind === context.kind)
+  const stages = DesktopModWorkspaceStages.filter(
+    ({ kind, ownerModId }) => kind === context.kind && isDesktopRendererModActive(ownerModId)
+  )
   if (stages.length > 1) {
     throw new AppError(
       'VALIDATION',
@@ -469,8 +522,12 @@ export function DesktopModChatSessionBoundaries({
 }: {
   readonly children: ReactNode
 }): ReactElement {
+  const overview = useShellModOverview()
   let content = children
-  for (const { Boundary } of [...DesktopModChatSessionBoundaryContributions].reverse()) {
+  const boundaries = DesktopModChatSessionBoundaryContributions.filter(({ ownerModId }) =>
+    isAgentModActiveInOverview(overview, ownerModId)
+  )
+  for (const { Boundary } of [...boundaries].reverse()) {
     content = <Boundary>{content}</Boundary>
   }
   return <>{content}</>
@@ -481,6 +538,7 @@ export function renderDesktopModTopBarStatus(context: {
   readonly space: WorkspaceSpaceKind
 }): Nullable<ReactElement> {
   const rendered = DesktopModTopBarStatusContributions.flatMap((contribution) => {
+    if (!isDesktopRendererModActive(contribution.ownerModId)) return []
     const status = contribution.render(context)
     return status ? [status] : []
   })
@@ -493,7 +551,9 @@ export function renderDesktopModWorkspaceCreationDialog(context: {
   readonly onOpenChange: (open: boolean) => void
   readonly onConfirm: (engineId: AgentEngineId, workspaceRoot: string) => Promise<void>
 }): Nullable<ReactElement> {
-  const dialogs = DesktopModWorkspaceCreationDialogs.filter(({ kind }) => kind === context.kind)
+  const dialogs = DesktopModWorkspaceCreationDialogs.filter(
+    ({ kind, ownerModId }) => kind === context.kind && isDesktopRendererModActive(ownerModId)
+  )
   if (dialogs.length > 1) {
     throw new AppError(
       'VALIDATION',
@@ -509,7 +569,7 @@ export function renderDesktopModWorkspaceSetupPlaceholder(context: {
   readonly onOpenFolder: () => Promise<void>
 }): Nullable<ReactElement> {
   const placeholders = DesktopModWorkspaceSetupPlaceholders.filter(
-    ({ kind }) => kind === context.kind
+    ({ kind, ownerModId }) => kind === context.kind && isDesktopRendererModActive(ownerModId)
   )
   if (placeholders.length > 1) {
     throw new AppError(
@@ -523,7 +583,10 @@ export function renderDesktopModWorkspaceSetupPlaceholder(context: {
 export function DesktopModBrowserWorkspaceSurface(
   props: ComponentProps<typeof ChatBrowserStageEntryPoint>
 ): Nullable<ReactElement> {
-  const surfaces = DesktopModBrowserWorkspaceSurfaces.filter(({ kind }) => kind === 'browser')
+  const overview = useShellModOverview()
+  const surfaces = DesktopModBrowserWorkspaceSurfaces.filter(
+    ({ kind, ownerModId }) => kind === 'browser' && isAgentModActiveInOverview(overview, ownerModId)
+  )
   if (surfaces.length > 1) {
     throw new AppError('VALIDATION', '多个 renderer Mod 同时接管 browser workspace surface')
   }
@@ -532,5 +595,6 @@ export function DesktopModBrowserWorkspaceSurface(
 }
 
 export function notifyDesktopModsLeavingCustomSession(): void {
+  // 离开/停用时的清理钩必须即使 owner 刚被关闭也能收尾，它不是可见 UI 贡献。
   for (const effect of DesktopModNavigationEffects) effect.onLeaveCustomSession()
 }

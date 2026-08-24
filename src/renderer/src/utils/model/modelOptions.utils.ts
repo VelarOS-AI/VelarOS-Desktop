@@ -9,7 +9,7 @@ import {
 } from '@velaros-ai/model/catalog'
 import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model/contracts'
 
-import type { CloudManagedModelConfig, CloudManagedModelTier } from '@velaros/ipc'
+import type { CloudManagedModelConfig } from '@velaros/ipc'
 import type { ChatConfig } from '@velaros/ipc'
 
 import {
@@ -51,43 +51,61 @@ interface BuildComposerModelOptionsArgs {
 }
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
-const VelarManagedTierOptionPrefix = 'velar-tier:'
+const VelarManagedModelOptionPrefix = 'velar-model:'
 
-export function toVelarManagedTierOptionValue(tier: CloudManagedModelTier): string {
-  return `${VelarManagedTierOptionPrefix}${tier}`
+export function toVelarManagedModelOptionValue(model: string): string {
+  return `${VelarManagedModelOptionPrefix}${model}`
 }
 
-export function getVelarManagedTierSelectionValue(managedModel: CloudManagedModelConfig): string {
-  return toVelarManagedTierOptionValue(managedModel.routePolicy.selectedTier)
+export function getVelarManagedModelSelectionValue(managedModel: CloudManagedModelConfig): string {
+  const selectedModel = managedModel.routePolicy.selectedModel
+  return selectedModel ? toVelarManagedModelOptionValue(selectedModel) : managedModel.defaultModel
 }
 
-export function parseVelarManagedTierOptionValue(value: string): CloudManagedModelTier | undefined {
-  if (!value.startsWith(VelarManagedTierOptionPrefix)) return undefined
-  const tier = value.slice(VelarManagedTierOptionPrefix.length)
-  return tier === 'free' ||
-    tier === 'lite' ||
-    tier === 'balance' ||
-    tier === 'pro' ||
-    tier === 'extra'
-    ? tier
-    : undefined
+export function parseVelarManagedModelOptionValue(value: string): string | undefined {
+  if (!value.startsWith(VelarManagedModelOptionPrefix)) return undefined
+  const model = value.slice(VelarManagedModelOptionPrefix.length).trim()
+  return model || undefined
 }
 
-export function buildVelarManagedTierOptions(
+function formatManagedModelPrice(value: number): string {
+  return new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: value < 1 ? 2 : 0,
+    maximumFractionDigits: value < 1 ? 4 : 2,
+  }).format(value)
+}
+
+export function buildVelarManagedModelOptions(
   managedModel: CloudManagedModelConfig,
   t: Translate
 ): ModelSelectOption[] {
-  return managedModel.routePolicy.tiers.map((tier) => ({
-    value: toVelarManagedTierOptionValue(tier.tier),
-    label: tier.displayName,
-    disabled: tier.status !== 'available',
-    description:
-      tier.status === 'disabled'
-        ? t('chat.modelTierDisabledByAdministrator')
-        : tier.status === 'not-configured'
-          ? t('chat.modelTierNotConfigured')
+  return managedModel.routePolicy.models.map((model) => {
+    const inputPrice = model.pricing
+      ? formatManagedModelPrice(model.pricing.inputUsdPerMillion)
+      : undefined
+    const outputPrice = model.pricing
+      ? formatManagedModelPrice(model.pricing.outputUsdPerMillion)
+      : undefined
+    const pricingDescription =
+      inputPrice && outputPrice
+        ? t('chat.modelOpenRouterPrice', { input: inputPrice, output: outputPrice })
+        : undefined
+    return {
+      value: toVelarManagedModelOptionValue(model.id),
+      label: model.label,
+      meta:
+        inputPrice && outputPrice
+          ? t('chat.modelOpenRouterPriceMeta', { input: inputPrice, output: outputPrice })
           : undefined,
-  }))
+      disabled: model.status !== 'available',
+      description:
+        model.status === 'disabled'
+        ? t('chat.modelTierDisabledByAdministrator')
+          : model.status === 'not-configured'
+          ? t('chat.modelTierNotConfigured')
+            : [model.id, pricingDescription].filter(Boolean).join(' · '),
+    }
+  })
 }
 
 export function createModelSelectOption(
@@ -309,7 +327,7 @@ export function buildAvailableProviderModelOptions({
             ].filter((model, index, list) => !isBlank(model) && list.indexOf(model) === index)
       const baseOptions =
         preset.id === 'velar' && managedModel
-          ? buildVelarManagedTierOptions(managedModel, t)
+          ? buildVelarManagedModelOptions(managedModel, t)
           : modelValues.map((model) =>
               createModelSelectOption(preset.id, model, t, providerRuntimeConfigs)
             )
@@ -330,7 +348,7 @@ export function buildAvailableProviderModelOptions({
           description: preset.description,
           defaultModel:
             preset.id === 'velar' && managedModel
-              ? getVelarManagedTierSelectionValue(managedModel)
+              ? getVelarManagedModelSelectionValue(managedModel)
               : defaultModel,
           models,
         },

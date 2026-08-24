@@ -35,6 +35,15 @@ void test('pins an explicit provider, model, execution mode, and user events', (
   }
 })
 
+void test('gives every long scenario a real post-completion delivery review turn', () => {
+  for (const task of DesktopRealTaskCatalog) {
+    const review = scenarioProfile(task).userEvents.at(-1)
+    assert.equal(review?.id, 'final-delivery-review', task.id)
+    assert.deepEqual(review?.trigger, { kind: 'after-first-settle' }, task.id)
+    assert.match(review?.message ?? '', /打开所有交付物/u, task.id)
+  }
+})
+
 void test('uses one durable conversation with an isolated member and workspace per scenario', () => {
   const folderId = createAgentLabConversationId('velar-internal')
   const systemA = getDesktopRealTask('scenario-system-operations-delivery-pack')
@@ -110,4 +119,13 @@ void test('keeps scenario isolation explicit while shared tasks reuse the surfac
   assert.notEqual(isolatedTarget.workspaceKey, sharedTarget.workspaceKey)
   assert.ok(replayJourney(isolated).setup?.hygiene.includes('isolated-workspace'))
   assert.ok(replayJourney(shared).setup?.hygiene.includes('shared-workspace'))
+})
+
+void test('makes file and JSON delivery paths visible without leaking expected answers', () => {
+  const invoice = getDesktopRealTask('scenario-system-invoice-organizer')
+  const browser = getDesktopRealTask('scenario-browser-procurement-decision')
+  assert.match(invoice.prompt, /output\/index\.csv/u)
+  assert.match(invoice.prompt, /output\/summary\.json.*uniqueInvoices/u)
+  assert.doesNotMatch(invoice.prompt, /444\.5/u)
+  assert.doesNotMatch(browser.prompt, /agent-lab-browser-state/u)
 })

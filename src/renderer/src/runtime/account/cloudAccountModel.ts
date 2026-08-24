@@ -3,7 +3,6 @@ import type { ModelPricingCatalog } from '@velaros-ai/model/contracts'
 import type {
   CloudAccountPageTarget,
   CloudManagedModelRoutePolicy,
-  CloudManagedModelTier,
   CloudWebsitePageTarget,
 } from '@velaros/ipc'
 
@@ -41,7 +40,7 @@ export interface ManagedModelConfig {
   readonly enabled: boolean
   readonly access: 'admin-authorized'
   readonly providerId: 'velar'
-  readonly displayName: 'Velar'
+  readonly displayName: 'VelarOS'
   readonly managed: true
   readonly protocol: 'openai-chat-completions'
   readonly endpointPath: '/v1/model'
@@ -54,8 +53,6 @@ export interface ManagedModelConfig {
     readonly task: 'auto'
   }>
 }
-
-export type ManagedModelTier = CloudManagedModelTier
 
 export type CloudAccountState =
   | { readonly status: 'loading' }
@@ -88,7 +85,7 @@ export interface CloudAccountBridge {
   signInWithGoogle(): Promise<CloudAccountSnapshot>
   getSnapshot(): Promise<CloudAccountSnapshot>
   getPublicModelCostCatalog(): Promise<ModelPricingCatalog>
-  updateManagedModelTier(tier: CloudManagedModelTier): Promise<ManagedModelConfig>
+  updateManagedModelSelection(model: string): Promise<ManagedModelConfig>
   signOut(): Promise<void>
   submitFeedback(input: FeedbackSubmission): Promise<{ readonly id: string }>
   openWebsitePage(target: CloudWebsitePageTarget): Promise<void>

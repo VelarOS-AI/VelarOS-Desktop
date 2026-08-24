@@ -12,6 +12,8 @@ import { describe, test } from 'node:test'
 import { BrowserModId } from '@velaros-ai/browser/core/contracts'
 
 import { AgentEnginesModId } from '@mods/agent-engines/identity'
+import { ProjectModId } from '@mods/project/identity'
+import { SystemModId } from '@mods/system/identity'
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
   listEnterableSpaces,
@@ -27,10 +29,12 @@ import {
 } from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 
 function createProbes(
-  open: { browser?: boolean; engines?: boolean } = {}
+  open: { system?: boolean; project?: boolean; browser?: boolean; engines?: boolean } = {}
 ): SpaceRuntimeGateProbes {
   return {
     isAgentModActive: (modId) =>
+      (modId === SystemModId && open.system !== false) ||
+      (modId === ProjectModId && open.project !== false) ||
       (modId === BrowserModId && open.browser !== false) ||
       (modId === AgentEnginesModId && !!open.engines),
     isAdvancedRuntimeFlagEnabled: () => false,
@@ -89,6 +93,21 @@ void describe('space runtime gate — product entries', () => {
     ])
   })
 
+  void test('removes each official workspace entry when its owning Mod closes', () => {
+    assert.deepEqual(listEnterableIds(createProbes({ system: false })), [
+      WorkspaceSpaceKind.Project,
+      WorkspaceSpaceKind.Browser,
+    ])
+    assert.deepEqual(listEnterableIds(createProbes({ project: false })), [
+      WorkspaceSpaceKind.System,
+      WorkspaceSpaceKind.Browser,
+    ])
+    assert.deepEqual(listEnterableIds(createProbes({ browser: false })), [
+      WorkspaceSpaceKind.System,
+      WorkspaceSpaceKind.Project,
+    ])
+  })
+
   void test('the engine gate points to its user-visible Mod instead of the retired runtime toggle', () => {
     const probes = createProbes()
     // 引擎门的界面轴有值：补救文案直接引用 Mods 页，不再指向已删除的系统设置开关。
@@ -132,7 +151,7 @@ void describe('space runtime gate — existing data stays visible', () => {
     assert.equal(groups[0].members[0]?.runtimeGate, null)
   })
 
-  void test('leaves ungated workspace members unstamped', () => {
+  void test('leaves a workspace member unstamped while its owner Mod is active', () => {
     const member = createSession({
       id: 'system-member',
       folderId: 'plain-folder',

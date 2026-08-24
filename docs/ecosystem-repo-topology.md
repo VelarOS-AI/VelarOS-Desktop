@@ -34,8 +34,9 @@ GitHub Packages 安装 Platform 发布包，锁文件不得出现本地路径解
 | 其它能力 | `@velaros-ai/system`、`office`、`development`、`cli` |
 | Surface 协议 | `@velaros-ai/surface-protocol` |
 
-Workspace 工具协议执行 clean break：不存在旧 identity 别名或双注册。Project、System、
-Development 与 Browser 使用各自的 `namespace:tool` identity，由 Mod Loader 按空间组合。
+Workspace 工具协议执行 clean break：不存在旧 identity 别名或双注册。Project、System 与
+Browser 使用各自的 `namespace:tool` identity，由 Mod Loader 按空间组合；
+`@velaros-ai/development` 只保留 Project 代码理解复用的语言服务运行时，不拥有 Mod 或工具 identity。
 
 System、Project 与 Browser 的 Host 无关核心归 Platform；Desktop 只保留 Electron、WebView、窗口、
 产品 UI 与本机策略适配。Browser 在 Desktop 中作为隐藏、受信的内置 Mod 装配，不出现在用户 Mod 列表。

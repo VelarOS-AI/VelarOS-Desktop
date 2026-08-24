@@ -13,7 +13,6 @@ import {
   type CloudGoogleDesktopSession,
   type CloudGoogleDesktopStart,
   type CloudManagedModelConfig,
-  type CloudManagedModelTier,
   type CloudPasswordSession,
   type CloudSoftwareFeatureAccessSnapshot,
   type CloudWebsitePageTarget,
@@ -336,12 +335,10 @@ export class CloudAccountService {
     }
   }
 
-  public async updateManagedModelTier(
-    tier: CloudManagedModelTier
-  ): Promise<CloudManagedModelConfig> {
+  public async updateManagedModelSelection(model: string): Promise<CloudManagedModelConfig> {
     return this.#authorizedJson<CloudManagedModelConfig>('/v1/model/config', {
       method: 'PATCH',
-      body: { tier },
+      body: { model },
     })
   }
 

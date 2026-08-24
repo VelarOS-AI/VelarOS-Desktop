@@ -27,17 +27,19 @@
 
 > **当前边界**：Kernel 以库形态提供通用 module host/lifecycle、protocol、capability registry、
 > permission broker、event stream、namespaced state 与不透明引用。Agent、Model、Project、
-> Development、Computer、System、Office、Browser、Memory 是可注入模块，Desktop/Workbench
+> Project、Computer、System、Office、Browser、Memory 是可注入模块，Desktop/Workbench
 > 只做产品装配。模块 Host 不拥有领域 manifest 或 extension API。
 
-> **【2026-08-21 Desktop 实施基线】**：官方 Mod 源码闭集是 `system`、`project`、`browser`、
-> `development`、`memory`、`web-search`、`office`、`computer-use`、`agent-engines`、
+> **【2026-08-24 Desktop 实施基线】**：官方 Mod 源码闭集是 `system`、`project`、`browser`、
+> `memory`、`web-search`、`office`、`computer-use`、`agent-engines`、
 > `web-agent-bridge`、`scheduled-tasks`、`flagged-tasks`、`cli-connectors`。每个目录都强制持有 identity / manifest / main / renderer
 > 三个注册点，空轴也明确注册，不以特殊 import 替代。Memory、Web Search 与 Scheduled
 > Tasks 的 tools / toolCategories / skills 由 manifest 声明并由 bindings 绑定；Office 同时
 > 贡献 tools 与 `codeViewerPreviewRenderers`；Computer Use Mod 负责工具和权限组合，
 > 其平台 runtime 由资源插件单独下载。Flagged Tasks 拥有 `task:flag`、问题账本服务、IPC
 > 与 `flaggedTaskSuggestion` 对话建议卡（不是待办/定时任务）；CLI Connectors 拥有 connector registry、tools、settings 与 IPC。
+> 代码理解是 Project Mod 的内置能力；`@velaros-ai/development` 仅保留可复用语言服务运行时，
+> CodeGraph 安装后增强同一个 `project:query-code` 工具，不形成第二个 Mod 或工具身份。
 > Kernel/Agent loop/chat/execution/security/storage、资源插件安装器、Mod Loader 与共享 CLI
 > process port 仍是 Host 地基，不下放给业务 Mod。
 > `identityCatalog.ts` 是 renderer/main 可共读的纯身份闭集；`catalog.ts` 会物化 bundled

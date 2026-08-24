@@ -17,6 +17,7 @@ import { env } from '../../EnvSchema'
 
 import { resolveDataRoot } from './DataRootResolver'
 import { Singleton } from './Singleton'
+import { resolveVelarOSSharedResourcesRoot } from './VelarOSSharedResourceStore'
 
 const { app } = electron
 
@@ -210,9 +211,16 @@ class StoragePathService extends Singleton {
     )
   }
 
-  /** 用户下载安装的资源插件根目录（resolver 额外扫描根，结构 <tool>/<pkg>）。 */
+  /**
+   * Desktop 旧版资源插件根。只保留兼容扫描；新安装统一进入 VelarOS 组织级共享资源根。
+   */
   public getPluginResourcesDir(): string {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.PLUGIN_RESOURCES_DIR))
+  }
+
+  /** 当前系统用户下供全部 VelarOS 产品复用的资源安装根（结构 <resource-id>/<pkg>）。 */
+  public getVelarOSSharedResourcesDir(): string {
+    return this.ensureDir(resolveVelarOSSharedResourcesRoot())
   }
 
   /** 用户按需下载的 workbench 语法插件根目录（结构 <id>/index.js，由 velaros-grammar:// 协议读取）。 */

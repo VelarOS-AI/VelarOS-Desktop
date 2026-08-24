@@ -1,13 +1,13 @@
 import { createHash } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
-import { mkdir, readFile, rename, rm, stat } from 'node:fs/promises'
+import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web'
 import { fileURLToPath } from 'node:url'
 
-import { isNull, Log, toNullable } from '@velaros-ai/core'
+import { isNull, Log, stringifyPretty, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
 import * as tar from 'tar'
@@ -76,7 +76,7 @@ class AppResourcePluginInstaller {
 
   constructor(dependencies: AppResourcePluginInstallerDependencies) {
     this.installRoot =
-      dependencies.installRoot ?? (() => storagePathService.getPluginResourcesDir())
+      dependencies.installRoot ?? (() => storagePathService.getVelarOSSharedResourcesDir())
     this.artifactBase = dependencies.artifactBase
     this.fetchImpl = dependencies.fetchImpl
     this.now = dependencies.now ?? Date.now
@@ -148,6 +148,21 @@ class AppResourcePluginInstaller {
       await mkdir(extractDir, { recursive: true })
       await tar.x({ file: archivePath, cwd: extractDir })
 
+      await writeFile(
+        join(extractDir, '.velaros-resource.json'),
+        `${stringifyPretty({
+          schemaVersion: 1,
+          resourceId: id,
+          version: artifact.version,
+          platform: process.platform,
+          arch: process.arch,
+          artifact: artifact.file,
+          sha256: artifact.sha256,
+          installedAt: this.now(),
+        })}\n`,
+        'utf8'
+      )
+
       const toolDir = join(root, PluginToolDirs[id])
       await rm(toolDir, { recursive: true, force: true })
       await rename(extractDir, toolDir)
@@ -164,7 +179,7 @@ class AppResourcePluginInstaller {
   /** 拉取 manifest 并定位当前平台产物。 */
   private async resolveArtifact(
     id: AppResourcePluginId
-  ): Promise<{ file: string; sha256: string; size: number; url: URL }> {
+  ): Promise<{ file: string; sha256: string; size: number; version: string; url: URL }> {
     const base = this.normalizedBase()
     const manifest = await this.fetchManifest(new URL('manifest.json', base))
     const entry = manifest[id]
@@ -178,7 +193,7 @@ class AppResourcePluginInstaller {
       throw new AppError('VALIDATION', 'artifact-unavailable-for-platform')
     }
 
-    return { ...artifact, url: new URL(artifact.file, base) }
+    return { ...artifact, version: entry.version, url: new URL(artifact.file, base) }
   }
 
   private normalizedBase(): string {

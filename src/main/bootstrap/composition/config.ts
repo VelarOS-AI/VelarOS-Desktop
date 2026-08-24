@@ -16,6 +16,7 @@ import { ConfigService } from '../../config/Service'
 import { ConfigStore } from '../../config/Store'
 import { appResourceRuntime } from '../../resources/AppResourceRuntime'
 import { storagePathService } from '../../storage/core/PathService'
+import { migrateLegacyVelarOSResources } from '../../storage/core/VelarOSSharedResourceStore'
 import { getVelarHookTargetWindow } from '../WindowIdentity'
 
 function createSystemNotificationService(configService: ConfigService): SystemNotificationService {
@@ -81,7 +82,14 @@ export function assembleConfigFoundation(
   const turnContextAppendHub = new TurnContextAppendHub()
   // 资源插件运行时状态先于任何 resolver 使用方注册：
   // 用户安装根参与扫描、持久化的停用集立即生效（消费方走各 resolver 的 resolve() 收口）。
-  appResourceRuntime.registerExtraResourceRoots([storagePathService.getPluginResourcesDir()])
+  const sharedResourcesRoot = storagePathService.getVelarOSSharedResourcesDir()
+  const legacyResourcesRoot = storagePathService.getPluginResourcesDir()
+  migrateLegacyVelarOSResources(legacyResourcesRoot, sharedResourcesRoot)
+  appResourceRuntime.registerExtraResourceRoots([
+    sharedResourcesRoot,
+    // 旧版 Desktop 安装只做兼容读取；所有新安装都写入上面的组织级共享根。
+    legacyResourcesRoot,
+  ])
   appResourceRuntime.setDisabledPlugins(configService.getDisabledAppResourcePlugins())
   return {
     configStore,

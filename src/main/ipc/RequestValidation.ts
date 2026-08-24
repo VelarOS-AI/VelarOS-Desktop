@@ -410,8 +410,8 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Account_SignOut]: EmptyArgsSchema,
   [IpcChannel.Account_GetSnapshot]: EmptyArgsSchema,
   [IpcChannel.Account_GetPublicModelCostCatalog]: EmptyArgsSchema,
-  [IpcChannel.Account_UpdateManagedModelTier]: single(
-    z.enum(['free', 'lite', 'balance', 'pro', 'extra'])
+  [IpcChannel.Account_UpdateManagedModelSelection]: single(
+    z.string().trim().min(1).max(200).regex(/^[A-Za-z0-9][A-Za-z0-9._~:/-]*$/u)
   ),
   [IpcChannel.Account_SubmitFeedback]: single(CloudFeedbackSubmissionSchema),
   [IpcChannel.Account_OpenWebsitePage]: single(z.literal('register')),
@@ -434,6 +434,7 @@ const IpcRequestArgSchemas = {
   [IpcChannel.ExternalAgent_StartPairing]: single(ExternalAgentDeviceRequestSchema),
   [IpcChannel.ExternalAgent_Disconnect]: single(ExternalAgentDeviceRequestSchema),
   [IpcChannel.Chat_FlaggedTaskList]: single(SessionRequestSchema),
+  [IpcChannel.Chat_FlaggedTaskListAll]: EmptyArgsSchema,
   [IpcChannel.Chat_FlaggedTaskListByRoot]: single(
     z.looseObject({ workspaceRoot: OptionalStringSchema })
   ),
@@ -443,6 +444,7 @@ const IpcRequestArgSchemas = {
     z.looseObject({ taskIds: z.array(RequiredStringSchema).max(200) })
   ),
   [IpcChannel.Chat_FlaggedTaskDismiss]: single(z.looseObject({ taskId: RequiredStringSchema })),
+  [IpcChannel.Chat_FlaggedTaskRestore]: single(z.looseObject({ taskId: RequiredStringSchema })),
   [IpcChannel.Chat_GenerateSuggestions]: single(ChatGenerateSuggestionsRequestSchema),
   [IpcChannel.Chat_SaveSessionState]: single(ChatSaveSessionStateRequestSchema),
   [IpcChannel.Chat_DeleteSessionState]: single(SessionRequestSchema),

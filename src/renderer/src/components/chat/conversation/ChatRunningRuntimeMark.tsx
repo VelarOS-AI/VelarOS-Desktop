@@ -12,12 +12,12 @@ import styles from './ChatRunningRuntimeMark.module.css'
  * 画的是**谁在跑**，所以身份读绑定的唯一权威源 {@link useSessionEngineBinding}（分组注册表），
  * 不看运行态、不从会话字段猜：
  *  - 绑了认得出的外部引擎 → 那家自己的品牌标（与侧边栏/顶栏同一份图形，用户不必读文字辨会话归谁）；
- *  - 没绑（Velar 自己跑）→ 动态帆标；
+ *  - 没绑（Velar 自己跑）→ 帆面持续轻摆、船体不跳动也不闪烁的帆标；
  *  - 绑了但没有图形 → 回 `null`，组件库回落官方旋转指示器。**不在这里编一个 logo**：
  *    「不知道是谁」画成另一家的标是假断言，转圈对谁都成立。
  *
  * 帆标外面那两层 `<span>` 不是装饰：它们把 28px 的品牌尺寸与写死的品牌墨色降到这一行的尺度，
- * 同时不碰帆标 root 的 transform（呼吸动画写在那上面）。判据见同名 CSS，组件库的品牌默认值一字不动。
+ * 同时在这个小尺寸挂载点锁住船体位置与不透明度，只保留帆面形变。判据见同名 CSS，组件库的品牌默认值一字不动。
  */
 export function ChatRunningRuntimeMark({
   sessionId,
@@ -38,7 +38,13 @@ export function ChatRunningRuntimeMark({
   return (
     <span className={styles.sailMark}>
       <span className={styles.sailMarkScale}>
-        <VelarSailMark decorative motion="intro" showWindLines={false} size="tiny" />
+        <VelarSailMark
+          className={styles.animatedSailMark}
+          decorative
+          motion="still"
+          showWindLines={false}
+          size="tiny"
+        />
       </span>
     </span>
   )

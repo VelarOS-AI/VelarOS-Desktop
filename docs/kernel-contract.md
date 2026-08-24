@@ -276,7 +276,7 @@ Ring 1 与 Ring 2 的区别是发布和部署生命周期，不是“能不能�
 - **瘦客户端**（Extension / Web / 移动）：不装栈，经远程协议连一个完整宿主。这是架构里**唯一
   必然的跨进程点**。
 
-产品可以选择不同的 Agent/Project/Development/Browser 组合，但不能自行复制 module host、权限门或共享状态
+产品可以选择不同的 Agent/Project/Browser 组合，但不能自行复制 module host、权限门或共享状态
 成为第二真相，也不得开第二条绕过 Agent 主干的能力注入路（§15 原则二）。
 
 ---

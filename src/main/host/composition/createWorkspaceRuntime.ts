@@ -1,6 +1,6 @@
 import { CommandHelper } from '@main/host/commands/CommandHelper'
 import { CommandVerification } from '@main/host/commands/CommandVerification'
-import { codeIntelligenceService } from '@mods/development/main/Runtime'
+import { codeIntelligenceService } from '@mods/project/main/code/Runtime'
 import { WorkspaceCollaborationCoordinator } from '@mods/project/main/collaboration'
 import {
   ProjectKernelRegistry,

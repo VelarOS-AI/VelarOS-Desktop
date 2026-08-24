@@ -1,4 +1,7 @@
 import { type ReactElement, useState } from 'react'
+import { MemoryModId } from '@mods/memory/identity'
+import { OfficeModId } from '@mods/office/identity'
+import { ScheduledTasksModId } from '@mods/scheduled-tasks/identity'
 import { CheckIcon } from '@phosphor-icons/react'
 import { HexColorInput, HexColorPicker } from 'react-colorful'
 
@@ -9,7 +12,12 @@ import {
 import { getWorkspaceSpaceDescriptor } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
+import { useEnterableWorkspaceSpaces } from '@hooks/workspace/useSpaceRuntimeGates'
 import { normalizePrimaryColor } from '@utils/style/primaryColorTheme'
+import {
+  isAgentModActiveInOverview,
+  useShellModOverview,
+} from '@/features/shell/contributions/useShellContributions'
 import type { MessageKey } from '@/i18n'
 import { useI18n } from '@/i18n'
 
@@ -58,12 +66,17 @@ const InterestOptions = [
  * 这四项都不能继续出现在新用户复选框里；落盘归一会从存量档案中剥除旧的渲染选项。
  */
 const OptionalFeatureOptions = [
-  { value: 'scheduled-tasks', labelKey: 'tour.profileFeatureScheduledTasks' },
-  { value: 'memory', labelKey: 'tour.profileFeatureMemory' },
-  { value: 'office', labelKey: 'tour.profileFeatureOffice' },
+  {
+    value: 'scheduled-tasks',
+    labelKey: 'tour.profileFeatureScheduledTasks',
+    ownerModId: ScheduledTasksModId,
+  },
+  { value: 'memory', labelKey: 'tour.profileFeatureMemory', ownerModId: MemoryModId },
+  { value: 'office', labelKey: 'tour.profileFeatureOffice', ownerModId: OfficeModId },
 ] as const satisfies ReadonlyArray<{
   value: OnboardingOptionalFeature
   labelKey: MessageKey
+  ownerModId: string
 }>
 
 export function TourThemeChoice(): ReactElement {
@@ -146,6 +159,8 @@ export function TourOnboardingProfile({
   onComplete: (profile: OnboardingProfile) => void
 }): ReactElement {
   const { t } = useI18n()
+  const enterableSpaces = useEnterableWorkspaceSpaces()
+  const modOverview = useShellModOverview()
   const existing = readOnboardingProfile()
   const [role, setRole] = useState<Nullable<OnboardingRole>>(existing?.role ?? null)
   const [experience, setExperience] = useState<OnboardingExperience>(existing?.experience ?? 'new')
@@ -155,7 +170,12 @@ export function TourOnboardingProfile({
   const [featureInterests, setFeatureInterests] = useState<OnboardingOptionalFeature[]>(
     existing?.featureInterests ?? []
   )
-  const canContinue = !!role && !!primaryInterest
+  const visibleInterestOptions = InterestOptions.filter((space) => enterableSpaces.includes(space))
+  const visibleInterestOptionSet = new Set<WorkspaceSpaceKindValue>(visibleInterestOptions)
+  const visibleOptionalFeatureOptions = OptionalFeatureOptions.filter(({ ownerModId }) =>
+    isAgentModActiveInOverview(modOverview, ownerModId)
+  )
+  const canContinue = !!role && !!primaryInterest && visibleInterestOptionSet.has(primaryInterest)
 
   const toggleFeatureInterest = (feature: OnboardingOptionalFeature): void => {
     setFeatureInterests((current) =>
@@ -166,8 +186,18 @@ export function TourOnboardingProfile({
   }
 
   const finish = (): void => {
-    if (!role || !primaryInterest) return
-    onComplete(saveOnboardingProfile({ role, experience, primaryInterest, featureInterests }))
+    if (!role || !primaryInterest || !visibleInterestOptionSet.has(primaryInterest)) return
+    const visibleFeatureIds = new Set<OnboardingOptionalFeature>(
+      visibleOptionalFeatureOptions.map(({ value }) => value)
+    )
+    onComplete(
+      saveOnboardingProfile({
+        role,
+        experience,
+        primaryInterest,
+        featureInterests: featureInterests.filter((feature) => visibleFeatureIds.has(feature)),
+      })
+    )
   }
 
   return (
@@ -194,7 +224,7 @@ export function TourOnboardingProfile({
       <div className={styles.preferenceGroup}>
         <div className={styles.preferenceLabel}>{t('tour.profileInterestLabel')}</div>
         <div className={styles.interestOptions}>
-          {InterestOptions.map((space) => (
+          {visibleInterestOptions.map((space) => (
             <button
               key={space}
               type="button"
@@ -230,30 +260,32 @@ export function TourOnboardingProfile({
         </div>
       </div>
 
-      <div className={styles.preferenceGroup}>
-        <div className={styles.preferenceLabel}>{t('tour.profileFeatureInterestLabel')}</div>
-        <div className={styles.preferenceHint}>{t('tour.profileFeatureInterestHint')}</div>
-        <div className={styles.preferenceOptions}>
-          {OptionalFeatureOptions.map((option) => {
-            const selected = featureInterests.includes(option.value)
-            return (
-              <button
-                key={option.value}
-                type="button"
-                className={styles.preferenceOption}
-                data-tour-voice-option={t(option.labelKey)}
-                data-selected={selected}
-                aria-pressed={selected}
-                onClick={() => toggleFeatureInterest(option.value)}
-              >
-                {t(option.labelKey)}
-              </button>
-            )
-          })}
+      {visibleOptionalFeatureOptions.length > 0 && (
+        <div className={styles.preferenceGroup}>
+          <div className={styles.preferenceLabel}>{t('tour.profileFeatureInterestLabel')}</div>
+          <div className={styles.preferenceHint}>{t('tour.profileFeatureInterestHint')}</div>
+          <div className={styles.preferenceOptions}>
+            {visibleOptionalFeatureOptions.map((option) => {
+              const selected = featureInterests.includes(option.value)
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  className={styles.preferenceOption}
+                  data-tour-voice-option={t(option.labelKey)}
+                  data-selected={selected}
+                  aria-pressed={selected}
+                  onClick={() => toggleFeatureInterest(option.value)}
+                >
+                  {t(option.labelKey)}
+                </button>
+              )
+            })}
+          </div>
+          {/* 「视觉呈现」那一组（Widget / HTML Live Preview）已删：两者是宿主内置呈现方式，
+              由模型按场景选择，不再是用户开关——留着勾选框等于制造一层不存在的授权语义。 */}
         </div>
-        {/* 「视觉呈现」那一组（Widget / HTML Live Preview）已删：两者是宿主内置呈现方式，
-            由模型按场景选择，不再是用户开关——留着勾选框等于制造一层不存在的授权语义。 */}
-      </div>
+      )}
 
       <button
         type="button"

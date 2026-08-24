@@ -1,3 +1,4 @@
+import { unattendedTaskChatStream } from '../../../../main/agent/unattended/UnattendedTaskChatStream'
 import type { ExecutionRuntime, WorkspaceRuntime } from '../../../../main/bootstrap/RuntimeTypes'
 import type { ConfigService } from '../../../../main/config/Service'
 import { FlaggedTaskService } from '../runtime/FlaggedTaskService'
@@ -22,7 +23,9 @@ export function assembleFlaggedTasksMod(deps: {
       runWithRootOverride: (sessionId, rootPath, action) =>
         workspaceRuntime.workspaceRootService.runWithRootOverride(sessionId, rootPath, action),
     },
-    executionRuntime.resolveExecutionChatConfig
+    executionRuntime.resolveExecutionChatConfig,
+    undefined,
+    unattendedTaskChatStream
   )
   bindFlaggedTaskService(flaggedTaskService)
   return { flaggedTaskService }

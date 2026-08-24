@@ -167,6 +167,31 @@ describe('real task external truth acceptance', () => {
     assert.equal(missingFact?.outcome, 'fail')
   })
 
+  test('checks semantic JSON properties without requiring canned prose', async () => {
+    const root = await temporaryRoot()
+    await writeFile(
+      join(root, 'state.json'),
+      JSON.stringify({
+        choice: 'Alpha',
+        annual_cost: '1440',
+        reason: 'Meets SSO and data export within the revised 1800 budget.',
+        risk: 'Support is limited to business hours.',
+      })
+    )
+    const [result] = await evaluate(root, [
+      contract('json', {
+        path: 'state.json',
+        properties: {
+          choice: { equals: 'Alpha' },
+          annual_cost: { anyOf: ['1440', 1440] },
+          reason: { requiredPatterns: ['SSO', 'export', '1800'] },
+          risk: { requiredPatterns: ['business[ -]hours'] },
+        },
+      }),
+    ])
+    assert.equal(result?.outcome, 'pass')
+  })
+
   test('accepts fallback metrics with labels or in the task-specified bare value order', async () => {
     const root = await temporaryRoot()
     await mkdir(join(root, 'output'), { recursive: true })

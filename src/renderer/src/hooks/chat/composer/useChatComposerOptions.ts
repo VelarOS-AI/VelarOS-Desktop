@@ -11,8 +11,8 @@ import type { ChatConfig } from '@velaros/ipc'
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
   buildAvailableProviderModelOptions,
-  getVelarManagedTierSelectionValue,
-  parseVelarManagedTierOptionValue,
+  getVelarManagedModelSelectionValue,
+  parseVelarManagedModelOptionValue,
   resolveEffectiveProviderModelSelection,
 } from '@utils/model/modelOptions.utils'
 import { useI18n } from '@/i18n'
@@ -53,7 +53,7 @@ export function useChatComposerOptions({
   workspaceSpace,
 }: UseChatComposerOptionsInput): UseChatComposerOptionsReturn {
   const { t } = useI18n()
-  const { updateManagedModelTier } = useCloudAccount()
+  const { updateManagedModelSelection } = useCloudAccount()
   const managedModel = useCloudManagedModelConfig()
   const { availableSkillOptions, enabledSkillIds } = useMemo(
     () => buildUserSelectableSkillOptions(skills, workspaceSpace),
@@ -84,21 +84,22 @@ export function useChatComposerOptions({
   const execution: ChatInputExecutionControl = {}
   const visibleModel =
     effectiveSelection.provider === 'velar' && managedModel
-      ? getVelarManagedTierSelectionValue(managedModel)
+      ? getVelarManagedModelSelectionValue(managedModel)
       : effectiveSelection.model
   const handleModelSelectionChange = useCallback(
     (provider: ChatProviderId, model: string): void => {
-      const tier = provider === 'velar' ? parseVelarManagedTierOptionValue(model) : undefined
-      if (tier && managedModel) {
+      const managedSelection =
+        provider === 'velar' ? parseVelarManagedModelOptionValue(model) : undefined
+      if (managedSelection && managedModel) {
         onModelSelectionChange(provider, managedModel.defaultModel)
-        void updateManagedModelTier(tier).catch((error) => {
-          Log.tag('cloud-account').warn('Failed to update the managed model tier', error)
+        void updateManagedModelSelection(managedSelection).catch((error) => {
+          Log.tag('cloud-account').warn('Failed to update the managed model selection', error)
         })
         return
       }
       onModelSelectionChange(provider, model)
     },
-    [managedModel, onModelSelectionChange, updateManagedModelTier]
+    [managedModel, onModelSelectionChange, updateManagedModelSelection]
   )
   const modelSelector = useMemo((): ChatComposerModelSelectorControl | undefined => {
     if (isEmpty(providerModelOptions)) return undefined

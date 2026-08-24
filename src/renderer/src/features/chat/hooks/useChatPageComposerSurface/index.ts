@@ -19,12 +19,17 @@ import { isPresent, toNullable, toOptional } from '@velaros-ai/core'
 import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
 
+import { getDesktopPromptFeaturesUnavailableForActiveMods } from '@shared/capabilities/DesktopPromptFeatures'
 import { useAppResourcePluginAvailabilitySnapshot } from '@hooks/app/useAppResourcePluginAvailability'
 import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'
 import type { ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
 import { useChatTurnContext } from '@hooks/chat/turncontext/useChatTurnContext'
 import { useMemoizedFn } from '@hooks/generic'
 import { useSpaceRuntimeAvailability } from '@hooks/workspace/useSpaceRuntimeGates'
+import {
+  getActiveAgentModIdsInOverview,
+  useShellModOverview,
+} from '@/features/shell/contributions/useShellContributions'
 import { translateMessage } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 import { getUnavailableDesktopPromptFeaturesForScope } from '@/runtime/conversation/desktopPromptFeaturePolicy'
@@ -124,15 +129,21 @@ export function useChatPageComposerSurface(
 
   const composerWorkspaceSpace = params.composerWorkspaceSpace ?? params.currentSession.space
   // 提示特性可用性收敛到装配层单源（pass-5：ChatInput 不再自读插件快照/空间枚举）：空间不支持的特性
-  // ∪ 未装 computeruse 的 computer-use；连同 whisper 可用性 / 解析态一并算好，经 features 能力位传入包件壳。
+  // ∪ owner Mod 未激活 ∪ 未装 computeruse 的 computer-use；连同 whisper 可用性 /
+  // 解析态一并算好，经 features 能力位传入包件壳。
   const appResourcePlugins = useAppResourcePluginAvailabilitySnapshot()
+  const modOverview = useShellModOverview()
   const unavailablePromptFeatures = useMemo(() => {
     const unavailable = new Set<ChatPromptFeatureId>(
       getUnavailableDesktopPromptFeaturesForScope(composerWorkspaceSpace)
     )
+    for (const feature of getDesktopPromptFeaturesUnavailableForActiveMods(
+      getActiveAgentModIdsInOverview(modOverview)
+    ))
+      unavailable.add(feature)
     if (!appResourcePlugins.availableIds.has('computeruse')) unavailable.add('computer-use')
     return [...unavailable]
-  }, [appResourcePlugins.availableIds, composerWorkspaceSpace])
+  }, [appResourcePlugins.availableIds, composerWorkspaceSpace, modOverview])
   const suggestions = useChatSuggestions({
     currentSession: params.currentSession,
     locale: params.locale,
@@ -179,7 +190,7 @@ export function useChatPageComposerSurface(
     turnContextDeltas,
     promptFeatureAvailability: {
       unavailablePromptFeatures,
-      resourceAvailabilityResolved: appResourcePlugins.resolved,
+      resourceAvailabilityResolved: appResourcePlugins.resolved && modOverview !== null,
       localWhisperAvailable: appResourcePlugins.availableIds.has('whisper'),
     },
     wiring,

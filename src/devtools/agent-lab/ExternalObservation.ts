@@ -7,6 +7,11 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { VelarHooksClient } from '@velaros-ai/agent-lab/drivers'
 import type { JsonValue } from '@velaros-ai/agent-lab/protocol'
 
+import {
+  type DesktopExecutionIssueSummary,
+  readDesktopExecutionIssueSummary,
+} from './DesktopExecutionEvidence'
+
 export type ActiveScenarioStatus = 'starting' | 'running' | 'passed' | 'failed' | 'finished'
 
 export interface ActiveScenarioRun {
@@ -33,12 +38,29 @@ interface ObservationAnalysis {
   readonly toolCalls: number
   readonly toolErrors: number
   readonly repeatedCalls: number
+  readonly nativeRuns: number
+  readonly nativeRunErrors: number
+  readonly modelRequests: number
+  readonly modelRequestErrors: number
+  readonly modelStreamStalls: number
+  readonly executionErrorCodes: Readonly<Record<string, number>>
   readonly contextEpochs: number
+  readonly contextCompactions: number
+  readonly contextTokensSaved: number
   readonly contextPercent: number | null
+  readonly peakContextPercent: number | null
+  readonly noProgressMs: number
+  readonly supervisorRecommendation: 'continue' | 'inspect' | 'consider-abort'
+  readonly supervisorReasons: readonly string[]
   readonly running: boolean | null
   readonly awaitingInput: boolean
   readonly awaitingConfirmation: boolean
   readonly finishReasons: readonly string[]
+}
+
+interface ObservationProgress {
+  readonly signature: string
+  readonly at: number
 }
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -107,10 +129,7 @@ function toolParts(turn: Record<string, unknown>): Array<Record<string, unknown>
 }
 
 function turnId(turn: Record<string, unknown>, index: number): string {
-  return (
-    string(turn.id) ??
-    `turn-${index}-${createHash('sha256').update(JSON.stringify(turn)).digest('hex').slice(0, 12)}`
-  )
+  return string(turn.id) ?? `turn-${index}`
 }
 
 function toolCallSignature(part: Record<string, unknown>): string | null {
@@ -123,7 +142,15 @@ function partIsError(part: Record<string, unknown>): boolean {
   if (part.type !== 'tool-result') return false
   if (part.isError === true) return true
   const output = record(part.output ?? part.result)
-  return output?.isError === true || output?.type === 'error' || output?.type === 'error-text'
+  if (output?.isError === true || output?.type === 'error' || output?.type === 'error-text') return true
+  const value = string(output?.value)
+  if (!value) return false
+  try {
+    const parsed = record(JSON.parse(value))
+    return parsed?.error !== undefined || parsed?.isError === true
+  } catch {
+    return false
+  }
 }
 
 function finishReasons(turns: ReadonlyArray<Record<string, unknown>>): string[] {
@@ -137,42 +164,119 @@ function finishReasons(turns: ReadonlyArray<Record<string, unknown>>): string[] 
   )
 }
 
+export function summarizeObservedContextCompactions(residency: readonly unknown[]): {
+  contextCompactions: number
+  contextTokensSaved: number
+} {
+  const compactions = residency.flatMap((value) => {
+    const event = record(value)
+    if (!event) return []
+    const cause = string(event.cause)?.toLocaleLowerCase('en-US') ?? ''
+    const before = number(event.beforeTokens)
+    const after = number(event.afterTokens)
+    return cause.includes('compact') || cause.includes('distill') ||
+      (before !== null && after !== null && after < before)
+      ? [{ before, after }]
+      : []
+  })
+  return {
+    contextCompactions: compactions.length,
+    contextTokensSaved: compactions.reduce(
+      (sum, event) => sum + Math.max(0, (event.before ?? 0) - (event.after ?? event.before ?? 0)),
+      0
+    ),
+  }
+}
+
+export function recommendExternalObservationAction(
+  analysis: Pick<
+    ObservationAnalysis,
+    'running' | 'noProgressMs' | 'toolErrors' | 'repeatedCalls' | 'modelRequestErrors' | 'modelStreamStalls'
+  >,
+  warnAfterMs: number
+): Pick<ObservationAnalysis, 'supervisorRecommendation' | 'supervisorReasons'> {
+  const reasons: string[] = []
+  if (analysis.running === true && analysis.noProgressMs >= warnAfterMs * 2) {
+    reasons.push(`执行已连续 ${analysis.noProgressMs}ms 没有可观测进展`)
+  }
+  if (analysis.repeatedCalls >= 4) reasons.push(`检测到 ${analysis.repeatedCalls} 次相邻重复工具调用`)
+  if (reasons.length > 0)
+    return { supervisorRecommendation: 'consider-abort', supervisorReasons: reasons }
+  if (analysis.running === true && analysis.noProgressMs >= warnAfterMs) {
+    reasons.push(`执行已连续 ${analysis.noProgressMs}ms 没有可观测进展`)
+  }
+  if (analysis.modelStreamStalls > 0) reasons.push(`模型流停滞 ${analysis.modelStreamStalls} 次`)
+  if (analysis.modelRequestErrors > 0) reasons.push(`模型请求错误 ${analysis.modelRequestErrors} 次`)
+  if (analysis.toolErrors > 0) reasons.push(`工具错误 ${analysis.toolErrors} 次`)
+  return {
+    supervisorRecommendation: reasons.length > 0 ? 'inspect' : 'continue',
+    supervisorReasons: reasons,
+  }
+}
+
 function analyzeObservation(
   sessionId: string,
   status: unknown,
-  debug: unknown
+  debug: unknown,
+  executionIssues: DesktopExecutionIssueSummary
 ): ObservationAnalysis {
   const runtime = record(status)
   const turns = debugTurns(debug)
-  const parts = turns.flatMap(toolParts)
-  const signatures = parts.flatMap((part) => {
+  const parts = toolParts(turns.at(-1) ?? {})
+  const calls = new Map<string, Record<string, unknown>>()
+  const results = new Map<string, Record<string, unknown>>()
+  for (const [index, part] of parts.entries()) {
+    const id = string(part.toolCallId) ?? `${String(part.type)}-${index}`
+    if (part.type === 'tool-call') calls.set(id, part)
+    if (part.type === 'tool-result') results.set(id, part)
+  }
+  const signatures = [...calls.values()].flatMap((part) => {
     const signature = toolCallSignature(part)
     return signature ? [signature] : []
   })
   const context = record(record(debug)?.context)
   const residency = values(context?.residencyLedger)
+  const compaction = summarizeObservedContextCompactions(residency)
+  const contextUsage = record(context?.lastContextUsageEstimate)
+  const governance = record(context?.governance)
   const contextTokens = number(runtime?.contextTokens)
   const contextWindow = number(runtime?.contextWindow)
+  const contextPercent =
+    number(runtime?.contextPercent) ??
+    number(contextUsage?.percent) ??
+    (contextTokens !== null && contextWindow !== null && contextWindow > 0
+      ? (contextTokens / contextWindow) * 100
+      : null)
   return {
     schema: 'velaros/agent-lab-external-observation@1',
     sessionId,
     capturedAt: Date.now(),
     turns: turns.length,
-    toolCalls: signatures.length,
-    toolErrors: parts.filter(partIsError).length,
+    toolCalls: Math.max(signatures.length, executionIssues.toolExecutions),
+    toolErrors: Math.max(
+      [...results.values()].filter(partIsError).length,
+      executionIssues.toolExecutionErrors
+    ),
     repeatedCalls: signatures.filter(
-      (signature, index) => signatures.indexOf(signature) !== index
+      (signature, index) => index > 0 && signatures[index - 1] === signature
     ).length,
-    contextEpochs: residency.length,
-    contextPercent:
-      number(runtime?.contextPercent) ??
-      (contextTokens !== null && contextWindow !== null && contextWindow > 0
-        ? (contextTokens / contextWindow) * 100
-        : null),
+    nativeRuns: executionIssues.nativeRuns,
+    nativeRunErrors: executionIssues.nativeRunErrors,
+    modelRequests: executionIssues.modelRequests,
+    modelRequestErrors: executionIssues.modelRequestErrors,
+    modelStreamStalls: executionIssues.modelStreamStalls,
+    executionErrorCodes: executionIssues.errorCodes,
+    contextEpochs: Math.max(residency.length, number(governance?.epoch) ?? 0),
+    ...compaction,
+    contextPercent,
+    peakContextPercent: contextPercent,
+    noProgressMs: 0,
+    supervisorRecommendation: 'continue',
+    supervisorReasons: [],
     running: boolean(runtime?.running),
     awaitingInput: runtime?.hasPendingInput === true,
     awaitingConfirmation: runtime?.hasPendingConfirmation === true,
-    finishReasons: finishReasons(turns),
+    finishReasons: finishReasons(turns.slice(-1)),
   }
 }
 
@@ -189,7 +293,7 @@ async function captureSession(input: {
   readonly client: VelarHooksClient
   readonly sessionId: string
   readonly output: string
-  readonly seenTurns: Set<string>
+  readonly turnRevisions: Map<string, string>
 }): Promise<ObservationAnalysis> {
   const [status, transcript, debug] = await Promise.all([
     hookData(input.client, { kind: 'get_runtime_status', sessionId: input.sessionId }),
@@ -211,24 +315,38 @@ async function captureSession(input: {
   const context = record(record(debug)?.context)
   for (const [index, turn] of turns.entries()) {
     const id = turnId(turn, index)
-    if (input.seenTurns.has(id)) continue
-    input.seenTurns.add(id)
+    const isLatestTurn = index === turns.length - 1
+    // debug.turns 是累计数组；全局 context 每次变化时不能把所有历史 turn 再复制一遍。
+    // 只有当前可变 turn 绑定捕获时上下文，历史 turn 以自身内容稳定归档。
+    const turnContext = isLatestTurn ? context : null
+    const revision = createHash('sha256')
+      .update(JSON.stringify({ context: turnContext, turn }))
+      .digest('hex')
+    if (input.turnRevisions.get(id) === revision) continue
+    input.turnRevisions.set(id, revision)
     const captured = {
       schema: 'velaros/agent-lab-observed-turn@1',
       sessionId: input.sessionId,
       capturedAt: Date.now(),
       turnIndex: index,
       turnId: id,
-      context,
+      revision,
+      context: turnContext,
+      contextScope: isLatestTurn ? 'capture-time-latest' : 'historical-stable',
       turn,
     }
     await writeJsonAtomic(
-      join(sessionRoot, 'turns', `${String(index + 1).padStart(4, '0')}-${safeSegment(id)}.json`),
+      join(
+        sessionRoot,
+        'turns',
+        `${String(index + 1).padStart(4, '0')}-${safeSegment(id)}-${revision.slice(0, 12)}.json`
+      ),
       captured
     )
     await appendFile(join(input.output, 'timeline.ndjson'), `${JSON.stringify(captured)}\n`, 'utf8')
   }
-  const analysis = analyzeObservation(input.sessionId, status, debug)
+  const executionIssues = await readDesktopExecutionIssueSummary(input.sessionId)
+  const analysis = analyzeObservation(input.sessionId, status, debug, executionIssues)
   await writeJsonAtomic(join(sessionRoot, 'analysis.json'), analysis)
   return analysis
 }
@@ -239,6 +357,7 @@ export async function observeAgentLab(input: {
   readonly output: string
   readonly follow: boolean
   readonly intervalMs?: number
+  readonly warnAfterMs?: number
   readonly client?: VelarHooksClient
 }): Promise<void> {
   if (!input.sessionId && !input.activePath) {
@@ -247,18 +366,107 @@ export async function observeAgentLab(input: {
   const output = resolve(input.output)
   await mkdir(output, { recursive: true })
   const client = input.client ?? new VelarHooksClient({ source: 'agent-lab-external-observer' })
-  const seenBySession = new Map<string, Set<string>>()
+  const revisionsBySession = new Map<string, Map<string, string>>()
+  const cumulativeBySession = new Map<string, ObservationAnalysis>()
+  const progressBySession = new Map<string, ObservationProgress>()
   let previousSignature = ''
+  let previousActiveSignature = ''
   for (;;) {
     const active = input.activePath ? await readActiveScenarioRun(input.activePath) : null
+    if (active) {
+      await writeJsonAtomic(join(output, 'active-run.json'), active)
+      const activeSignature = JSON.stringify({
+        taskId: active.taskId,
+        sessionId: active.sessionId,
+        workspaceRoot: active.workspaceRoot,
+        status: active.status,
+        completed: active.completed,
+      })
+      if (activeSignature !== previousActiveSignature) {
+        await appendFile(join(output, 'active-timeline.ndjson'), `${JSON.stringify(active)}\n`, 'utf8')
+        previousActiveSignature = activeSignature
+      }
+    }
     const sessionId = input.sessionId ?? active?.sessionId ?? null
     if (sessionId) {
-      const seenTurns = seenBySession.get(sessionId) ?? new Set<string>()
-      seenBySession.set(sessionId, seenTurns)
-      const analysis = await captureSession({ client, sessionId, output, seenTurns })
-      const signature = JSON.stringify({ ...analysis, capturedAt: 0 })
+      const turnRevisions = revisionsBySession.get(sessionId) ?? new Map<string, string>()
+      revisionsBySession.set(sessionId, turnRevisions)
+      const current = await captureSession({ client, sessionId, output, turnRevisions })
+      const previous = cumulativeBySession.get(sessionId)
+      const analysis: ObservationAnalysis = previous
+        ? {
+            ...current,
+            turns: Math.max(previous.turns, current.turns),
+            toolCalls: Math.max(previous.toolCalls, current.toolCalls),
+            toolErrors: Math.max(previous.toolErrors, current.toolErrors),
+            repeatedCalls: Math.max(previous.repeatedCalls, current.repeatedCalls),
+            nativeRuns: Math.max(previous.nativeRuns, current.nativeRuns),
+            nativeRunErrors: Math.max(previous.nativeRunErrors, current.nativeRunErrors),
+            modelRequests: Math.max(previous.modelRequests, current.modelRequests),
+            modelRequestErrors: Math.max(previous.modelRequestErrors, current.modelRequestErrors),
+            modelStreamStalls: Math.max(previous.modelStreamStalls, current.modelStreamStalls),
+            executionErrorCodes: Object.fromEntries(
+              [...new Set([
+                ...Object.keys(previous.executionErrorCodes),
+                ...Object.keys(current.executionErrorCodes),
+              ])].map((code) => [
+                code,
+                Math.max(
+                  previous.executionErrorCodes[code] ?? 0,
+                  current.executionErrorCodes[code] ?? 0
+                ),
+              ])),
+            contextEpochs: Math.max(previous.contextEpochs, current.contextEpochs),
+            contextCompactions: Math.max(
+              previous.contextCompactions,
+              current.contextCompactions
+            ),
+            contextTokensSaved: Math.max(
+              previous.contextTokensSaved,
+              current.contextTokensSaved
+            ),
+            peakContextPercent:
+              previous.peakContextPercent === null
+                ? current.peakContextPercent
+                : current.peakContextPercent === null
+                  ? previous.peakContextPercent
+                  : Math.max(previous.peakContextPercent, current.peakContextPercent),
+          }
+        : current
+      const progressSignature = JSON.stringify({
+        turns: analysis.turns,
+        toolCalls: analysis.toolCalls,
+        toolErrors: analysis.toolErrors,
+        modelRequests: analysis.modelRequests,
+        modelRequestErrors: analysis.modelRequestErrors,
+        contextEpochs: analysis.contextEpochs,
+        contextPercent: analysis.contextPercent,
+        running: analysis.running,
+      })
+      const previousProgress = progressBySession.get(sessionId)
+      const progress =
+        previousProgress?.signature === progressSignature
+          ? previousProgress
+          : { signature: progressSignature, at: Date.now() }
+      progressBySession.set(sessionId, progress)
+      const noProgressMs = Math.max(0, Date.now() - progress.at)
+      const recommendation = recommendExternalObservationAction(
+        { ...analysis, noProgressMs },
+        Math.max(1_000, input.warnAfterMs ?? 120_000)
+      )
+      const supervisedAnalysis: ObservationAnalysis = {
+        ...analysis,
+        noProgressMs,
+        ...recommendation,
+      }
+      cumulativeBySession.set(sessionId, supervisedAnalysis)
+      await writeJsonAtomic(
+        join(output, safeSegment(sessionId), 'analysis.json'),
+        supervisedAnalysis
+      )
+      const signature = JSON.stringify({ ...supervisedAnalysis, capturedAt: 0 })
       if (signature !== previousSignature) {
-        process.stdout.write(`${JSON.stringify({ kind: 'external-observation', ...analysis })}\n`)
+        process.stdout.write(`${JSON.stringify({ kind: 'external-observation', ...supervisedAnalysis })}\n`)
         previousSignature = signature
       }
     }

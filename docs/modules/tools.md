@@ -28,8 +28,7 @@ Agent Mod Loader 生成一份原子的 `AgentModSurfaceSnapshot`。同一 genera
 
 | 空间或职责 | 包 | 模型表面 |
 | --- | --- | --- |
-| Project 文件/变更/执行 | `@velaros-ai/project` | `project:*` 六工具 |
-| 代码理解 | `@velaros-ai/development` | `development:query-code` |
+| Project 文件/代码理解/变更/执行 | `@velaros-ai/project` | `project:*` 八工具（含 `project:query-code`） |
 | System 文件/执行/进程/桌面 | `@velaros-ai/system` | `system:*` 十一工具 |
 | Browser 会话与自动化 | `@velaros-ai/browser` | `browser:*` |
 | Office 文档语义 | `@velaros-ai/office` | `office:*` |
@@ -41,7 +40,9 @@ Agent Mod Loader 生成一份原子的 `AgentModSurfaceSnapshot`。同一 genera
 | CLI Connectors | `src/mods/cli-connectors/main/tools/**` | `cli.github:run` / `cli.lark:run` / `cli.gmail:run` |
 | Agent 机制 | `@velaros-ai/agent` | `agent:*`、`plan:*`、`goal:*`、`job:*`、`directive:*`、`tooling:*`、`context:*` |
 
-Desktop Host 仅保留真正跨 Mod 的工具装配、交互协议、渲染制品等产品壳能力。Flagged Tasks
+`@velaros-ai/development` 仅是 `project:query-code` 的内置语言服务实现库，不再拥有 Mod 或工具身份；
+CodeGraph 作为资源插件覆盖同一工具的增强 action。Desktop Host 仅保留真正跨 Mod 的工具装配、
+交互协议、渲染制品等产品壳能力。Flagged Tasks
 的交互卡/问题账本与 CLI connector 工具都归对应官方 Mod，不以“产品专属”为由留在 Host；
 CLI spawn/env/probe 这种被 Agent Engines 与 CLI Connectors 共同消费的进程原语则留在
 `src/main/ports/cli/**` 窄端口。

@@ -105,6 +105,16 @@ export function getActiveAgentModIdsInOverview(
   )
 }
 
+/**
+ * 同步 renderer resolver 读取的只读快照。
+ *
+ * React 表面仍必须用 {@link useShellModOverview} 订阅变化；本函数只让 catalog
+ * 中的同步 render/resolve 回调读到与页面门控同一份真值。
+ */
+export function readShellModOverviewSnapshot(): Nullable<SystemModOverview> {
+  return sharedModOverview
+}
+
 export function useShellModOverview(): Nullable<SystemModOverview> {
   const overview = useSyncExternalStore(
     useCallback((onStoreChange: () => void) => {
@@ -121,9 +131,9 @@ export function useShellModOverview(): Nullable<SystemModOverview> {
   useEventListener(ShellModContributionsChangedEventName, () => {
     refreshSharedModOverview(true)
   })
-  // The local hook control plane can toggle a mod through the same main-process ModService while
-  // Settings is not mounted. Window focus is the external-control rendezvous: refresh once so the
-  // Product space/stage/card gates observe official activation without adding a second loader.
+  // 本机 Hook 控制面可能在设置页未挂载时经同一个主进程 ModService 切换 Mod。
+  // 窗口重新获得焦点就是外部控制的汇合点：刷新一次，让空间、舞台和卡片门控
+  // 观察同一份官方激活态，不另造第二个 Loader。
   useEventListener('focus', () => {
     refreshSharedModOverview(true)
   })

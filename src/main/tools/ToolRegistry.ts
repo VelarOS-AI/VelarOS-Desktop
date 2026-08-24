@@ -333,7 +333,7 @@ class ToolRegistry {
       this.helper.listAvailableEntries(this.registry, ctx, allowList, 'enabled'),
       allowList
     )
-    // 并列空间隔离：归属其他空间的工具（System、Project/Development、Browser）
+    // 并列空间隔离：归属其他空间的工具（System、Project、Browser）
     // 不暴露为可调用工具。逃生门与共享能力
     // （web/memory/knowledge）不受影响。
     // 空间判定声明优先：浏览器工作区未绑定站点时（起始页）运行态推断会误判成 System，

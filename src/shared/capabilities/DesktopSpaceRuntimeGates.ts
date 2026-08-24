@@ -66,8 +66,8 @@ function describeClosedGate(gate: SpaceRuntimeGate): {
       reason: `agent mod "${gate.modId}" is not active, so this space gets zero tools.`,
       remedy: {
         command: `${HookCli} mod enable ${gate.modId}`,
-        // 是否有普通用户可达的页面由 descriptor 声明：Browser 这类隐藏内置 Mod 留空，
-        // Agent Engines 这类用户管理 Mod 则直接指向 Mods 页，不能一概编一条死路或一概不指路。
+        // 是否有普通用户可达的页面由 descriptor 声明。官方 Mod 指向 Mods 页；
+        // 宿主私有基础件留空，不能一概编一条死路或一概不指路。
         settingsPath: toNullable(gate.settingsPath),
         settingsCommand: toNullable(gate.settingsCommand),
       },
@@ -152,7 +152,7 @@ export function resolveClosedSpaceRuntimeGate(
  *
  * 判据是两条声明的合取，不是一条：`availability` 答「默认出不出现在入口」（静态档），
  * `runtimeGate` 答「此刻它到底跑不跑得起来」（动态态）。四种组合都要有定论：
- *  - `default` 且无门 → 恒列（system / project / browser）；
+ *  - `default` 且无门 → 恒列（宿主自有空间）；
  *  - `default` 但门关着 → 不列：一个建出来就跑不了的入口比没有入口更坏；
  *  - `gated` 且门开着 → 列（「启用才可见」）；
  *  - `gated` 且**没写门** → 不列：声明说它不默认出现，却没有任何开关能打开它，那是注册错误，
@@ -161,9 +161,7 @@ export function resolveClosedSpaceRuntimeGate(
  * **入口 ≠ 数据面**：本函数只答「能不能新建」。已存在会话的可见性一律走 {@link spaceRegistry.list}
  * 全集——启用门是可用性门，关门只该拒绝「跑」，不该让存量 folder 从界面上蒸发。
  */
-export function listEnterableSpaces(
-  probes: SpaceRuntimeGateProbes
-): readonly SpaceDescriptor[] {
+export function listEnterableSpaces(probes: SpaceRuntimeGateProbes): readonly SpaceDescriptor[] {
   return spaceRegistry
     .list()
     .filter(

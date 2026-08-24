@@ -8,7 +8,8 @@ export * from '../desktopCodeIntelligenceContracts'
 // 值导出（辅助任务开关的闭集常量与守卫），故非 `export type *`。
 export * from '../desktopConfigContracts'
 export type * from '../desktopCustomAgentContracts'
-export type * from '../desktopFlaggedTaskContracts'
+// 值导出（建议任务无人值守 session 前缀与守卫），故非 `export type *`。
+export * from '../desktopFlaggedTaskContracts'
 export type * from '../desktopHookContracts'
 export type * from '../desktopMemoryContracts'
 export type * from '../desktopModMarketContracts'

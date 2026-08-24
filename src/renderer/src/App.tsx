@@ -130,6 +130,7 @@ function MainApp(): ReactElement {
   // 「此刻能新建哪些空间」的唯一来源：注册表暴露档 + descriptor.runtimeGate 探针。
   // 外壳因此不再内联读任何一个运行开关，也不认识任何具体门控空间。
   const enterableSpaces = useEnterableWorkspaceSpaces()
+  const browserWorkspaceAvailable = enterableSpaces.includes(WorkspaceSpaceKind.Browser)
   const canCreateEngineWorkspace = enterableSpaces.some((space) =>
     hasWorkspaceSpaceToolScope(space, 'engine')
   )
@@ -179,9 +180,9 @@ function MainApp(): ReactElement {
   const [pageTransitionKey, setPageTransitionKey] = useState(0)
   // 浏览器起始页只属于当前浏览器成员。切到/新建 system 或 project 成员时，即使全局开关
   // 还保留着上一个浏览器成员的恢复意图，也不能继续把浏览器舞台投影到新成员上。
-  const isCurrentBrowserWorkspace = shouldPresentBrowserWorkspaceStage(
-    chatShellSession.currentSessionSpace
-  )
+  const isCurrentBrowserWorkspace =
+    browserWorkspaceAvailable &&
+    shouldPresentBrowserWorkspaceStage(chatShellSession.currentSessionSpace)
   const effectiveBrowserStartPageActive =
     isBrowserLayoutCapablePage &&
     isCurrentBrowserWorkspace &&
@@ -550,9 +551,7 @@ function MainApp(): ReactElement {
     },
     invokeModCapability: async (request) => {
       const result = await rendererIpc.settings.invokeModCapability(request)
-      return result.ok
-        ? result.data
-        : { status: 'failed', reason: result.error.message }
+      return result.ok ? result.data : { status: 'failed', reason: result.error.message }
     },
     readModSettings: async (modId) => {
       const result = await rendererIpc.settings.getModSettings()

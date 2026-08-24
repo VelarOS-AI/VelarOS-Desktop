@@ -45,4 +45,27 @@ void describe('Flagged Tasks Mod registration', () => {
     assert.doesNotMatch(conversationSlots, /import .*FlaggedTaskSuggestionCard/u)
     assert.match(conversationSlots, /flaggedTaskSuggestion:\s*\(\)\s*=>\s*null/u)
   })
+
+  void test('keeps dismissed-item restore state-gated inside the Mod service and IPC adapter', () => {
+    const service = readFileSync(
+      new URL(
+        '../../../../../src/mods/flagged-tasks/main/runtime/FlaggedTaskService.ts',
+        import.meta.url
+      ),
+      'utf8'
+    )
+    const ipc = readFileSync(
+      new URL(
+        '../../../../../src/mods/flagged-tasks/main/runtime/FlaggedTaskIpc.ts',
+        import.meta.url
+      ),
+      'utf8'
+    )
+
+    assert.match(service, /public async restore\(taskId: string\)/u)
+    assert.match(service, /record\.status !== 'dismissed'/u)
+    assert.match(service, /#transition\(taskId, 'pending', null\)/u)
+    assert.match(ipc, /Chat_FlaggedTaskRestore/u)
+    assert.match(ipc, /flaggedTaskService\.restore\(request\.taskId\)/u)
+  })
 })

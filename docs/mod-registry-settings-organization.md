@@ -121,7 +121,7 @@
 上一版要整条退役该机制。驳回一半：删它要动 `appSettingsWindowRoute.ts` 三件套 + `settingsRouteContract.ts` 的 `debugOnly` 位 + `settingsPageTabs.tsx` 过滤分支 + 主进程 `DesktopHookControlPlaneHandlers` 的打包版拒绝分支 + 文档，而「按调试档隐藏东西」这件事并未消失（判决 6 的档 3 就是它）。保留机制、数组置空并加一句注释说明「刻意为空，新增 debugOnly tab 时往这里加」，成本三行。
 
 **判决 6 — `visibility` 由壳派生，`internal` 的 mod 在非 debug 档**完全不渲染**。**
-派生规则：`kind === 'system' && defaultEnabled === true` → `internal`，其余 → `user`。含义：随包且默认开 = 基础设施（用户没有决策要做）；随包但默认关 = 可选功能（必须露出来让用户开）。按此 system/project/development/browser → internal，remote-host 或外置可选能力 → user，正好修掉可选能力在打包版没有任何启用入口的现存 bug。
+派生规则：`kind === 'system' && defaultEnabled === true` → `internal`，其余 → `user`。含义：随包且默认开 = 基础设施（用户没有决策要做）；随包但默认关 = 可选功能（必须露出来让用户开）。按此 system/project/browser → internal，remote-host 或外置可选能力 → user，正好修掉可选能力在打包版没有任何启用入口的现存 bug。代码理解归 Project，不再另列 Development Mod。
 上一版把 internal 折叠成左栏一行「▸ 系统内部模块 (4)」并宣称「无需 debug 档」，那不是「不对外展示」，是「展示了但收起来了」。本稿改为：**非 debug 档下这一行都不出现**。排障通道由两条契约保证兜住（见 §6.2），不靠界面可见性。永不给 mod 自己声明 visibility（恶意 mod 会自称 internal 藏起来）。
 
 **判决 7 — 入口恒显、内容分级：两个正交旋钮。**
@@ -697,9 +697,11 @@ export const ModSettingsDomains = [
 - **插件**是已经比较成熟、具备完整独立功能、需要单独下载的外置开源项目。VelarOS 官方负责提供稳定的插入能力、安装契约和运行时适配，但插件仍保留自己的项目边界；插件页只管理这类外置项目。
 - **Mod**是面向 VelarOS 的灵活自定义扩展，可贡献技能、提示词、设置、空间、UI 或既有能力编排。社区可以维护 Mod，VelarOS 官方也会制作有意思的 Mod；“官方制作”不等于插件。
 - **安全等级与产品分类正交**。签名、信任级、Ring 0 权限、沙箱和代码准入继续按实际能力执法，不能再拿这些安全事实反推界面上该叫插件还是 Mod。
-- **内置基础设施 Mod**（如 `velaros.system` / `project` / `browser` / `development`）仍为 `internal`，不在 Mods 页展示。官方可选 Mod 才进入 Mods 页。
+- **内置基础设施 Mod**（如 `velaros.system` / `project` / `browser`）仍为 `internal`，不在 Mods 页展示。代码理解已归入 Project Mod，不再保留独立 Development Mod。官方可选 Mod 才进入 Mods 页。
 
 现有外置资源插件闭集是 CodeGraph、MarkItDown、Computer Use runtime 与本地 Whisper。
+它们的新安装产物统一进入 VelarOS 组织级共享资源根；每个产品保留自己的启停配置与缓存，
+但 Desktop 与 Workbench 不各自复制一份 CodeGraph。
 Computer Use 同时有一个隐藏官方 Mod：Mod 拥有工具、类别与权限组合，资源插件只负责
 下载平台 runtime；两层不在 Mods 页重复展示。网页 Agent 桥是随 Desktop 交付的内置 Mod。
 CLI 连接器继续表示“探测并接入用户本机已有 CLI”，现在由标准官方 Mod

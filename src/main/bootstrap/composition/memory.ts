@@ -62,6 +62,8 @@ export function assembleMemoryAdapter(deps: {
   memoryRuntime: MemoryRuntime
   configService: ConfigService
   workspaceRuntime: WorkspaceRuntime
+  /** Memory Mod 未激活时，自动采集、回忆注入与 Dream 调度整体停摆。 */
+  isModActive: () => boolean
   /** 宿主自备的派生索引（如 BYOK 向量索引）；嵌入未配置时为空 = 派生层缺席。 */
   derivedIndexBackends?: readonly MemoryDerivedIndexBackend[]
   /** 逐会话的「自动记忆」覆盖账本；与四个类别开关求合取。 */
@@ -80,7 +82,7 @@ export function assembleMemoryAdapter(deps: {
     idleSignal: createDesktopMemoryHostIdleSignal(),
     store: storeAssembly.port,
     config: {
-      isEnabled: () => configService.systemConfig.memory.enabled,
+      isEnabled: () => deps.isModActive() && configService.systemConfig.memory.enabled,
       isBackgroundGrowthEnabled: () => configService.systemConfig.memory.backgroundGrowthEnabled,
       allowBatteryGrowth: () => configService.systemConfig.memory.allowBatteryGrowth,
       isAutomaticDeepRecallEnabled: () =>

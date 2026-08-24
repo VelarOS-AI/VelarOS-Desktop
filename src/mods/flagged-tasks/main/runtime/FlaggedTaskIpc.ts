@@ -20,6 +20,7 @@ class FlaggedTaskIpc extends IpcEndpoint {
     this.handleResult(IpcChannel.Chat_FlaggedTaskList, (_event, request) =>
       this.flaggedTaskService.listBySourceSession(request.sessionId)
     )
+    this.handleResult(IpcChannel.Chat_FlaggedTaskListAll, () => this.flaggedTaskService.listAll())
     this.handleResult(IpcChannel.Chat_FlaggedTaskListByRoot, (_event, request) =>
       this.flaggedTaskService.listByWorkspaceRoot(request.workspaceRoot ?? null)
     )
@@ -34,6 +35,9 @@ class FlaggedTaskIpc extends IpcEndpoint {
     )
     this.handleResult(IpcChannel.Chat_FlaggedTaskDismiss, (_event, request) =>
       this.flaggedTaskService.dismiss(request.taskId)
+    )
+    this.handleResult(IpcChannel.Chat_FlaggedTaskRestore, (_event, request) =>
+      this.flaggedTaskService.restore(request.taskId)
     )
   }
 }

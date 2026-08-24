@@ -40,85 +40,6 @@
   @apply size-8 rounded-full;
 }
 
-.taskListScrollArea {
-  @apply max-h-[min(52vh,28rem)] overflow-y-auto pr-1;
-}
-
-.taskList {
-  @apply flex flex-col gap-1;
-}
-
-.taskUnifiedCard {
-  @apply rounded-[var(--shell-sidebar-item-radius)] transition-colors;
-  background: transparent;
-}
-
-.taskUnifiedCard:hover,
-.taskUnifiedCard:focus-visible {
-  background: var(--shell-sidebar-hover-bg);
-}
-
-.taskListRow {
-  @apply relative min-w-0;
-  min-height: var(--shell-sidebar-item-height);
-}
-
-.taskListRowActive,
-.taskListRowActive:hover,
-.taskListRowActive:focus-visible {
-  background: var(--shell-sidebar-active-bg);
-}
-
-.taskListRowPaused {
-  @apply text-muted-foreground;
-}
-
-.taskRowSelectButton {
-  @apply grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-[inherit] px-3 py-2 text-left;
-  min-height: var(--shell-sidebar-item-height);
-}
-
-.taskRowMain {
-  @apply flex min-w-0 items-center gap-2;
-}
-
-.taskTitleRow {
-  @apply flex min-w-0 flex-row items-baseline gap-2;
-}
-
-.taskName {
-  @apply truncate text-sm font-semibold text-foreground;
-}
-
-.taskWorkspace {
-  @apply truncate text-sm font-medium text-muted-foreground;
-}
-
-.taskSchedule {
-  @apply max-w-36 truncate text-sm font-medium text-muted-foreground;
-}
-
-.taskRowActions {
-  @apply absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity;
-  pointer-events: none;
-}
-
-.taskListRow:hover .taskRowActions,
-.taskListRow:focus-within .taskRowActions {
-  @apply opacity-100;
-  pointer-events: auto;
-}
-
-.taskRowActionsFixed {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.taskListRow:hover .taskSchedule,
-.taskListRow:focus-within .taskSchedule {
-  @apply opacity-0;
-}
-
 .taskActionButton:global(.velar-button) {
   transform: none;
   background: transparent;
@@ -152,48 +73,8 @@
   @apply flex items-center gap-2;
 }
 
-.taskWorkspaceContent {
-  @apply relative flex min-h-0 min-w-0 flex-1 overflow-hidden;
-}
-
-.taskRail {
-  @apply flex min-h-0 min-w-0 flex-1 overflow-hidden;
-}
-
-.taskWorkspaceContent[data-task-detail-open='true'] .taskRail {
-  flex: 1 1 auto;
-}
-
 .taskListPane {
   @apply min-w-0;
-}
-
-.taskStagePane {
-  @apply flex h-full min-h-0 min-w-0 shrink-0 overflow-hidden border-l px-6 py-6;
-  width: min(30rem, 38vw);
-  border-color: color-mix(in srgb, var(--border) 72%, transparent);
-  animation: task-detail-pane-enter 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.taskDetailSidebar {
-  @apply min-w-0;
-}
-
-.taskReplaySidebar {
-  @apply min-w-0;
-  width: min(34rem, 40vw);
-}
-
-.taskDetail {
-  @apply flex min-h-0 min-w-0 flex-1 flex-col gap-7 overflow-y-auto pr-1;
-}
-
-.taskReplayPanel {
-  @apply flex min-h-0 min-w-0 flex-1 flex-col gap-6;
-}
-
-.taskReplayHeader {
-  @apply flex min-w-0 items-center justify-between gap-3;
 }
 
 .taskReplayHeaderRight {
@@ -202,26 +83,6 @@
 
 .taskReplayTitle {
   @apply min-w-0 truncate text-right text-sm font-semibold text-foreground;
-}
-
-.taskReplayBody {
-  @apply flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden;
-}
-
-.taskDetailHeader {
-  @apply flex min-w-0 flex-col gap-3;
-}
-
-.taskDetailSections {
-  @apply flex min-w-0 flex-col gap-7;
-}
-
-.taskDetailActions {
-  @apply flex min-w-0 items-center justify-between gap-3;
-}
-
-.taskDetailActionGroup {
-  @apply flex min-w-0 flex-wrap items-center justify-end gap-1.5;
 }
 
 .taskRunNowButton:global(.velar-button) {
@@ -236,24 +97,8 @@
   @apply min-w-0 whitespace-pre-wrap break-words text-sm font-medium leading-6 text-foreground;
 }
 
-.taskDetailSection {
-  @apply flex min-w-0 flex-col gap-3;
-}
-
 .taskDetailSectionTitle {
   @apply text-sm font-medium text-muted-foreground;
-}
-
-.taskDetailRow {
-  @apply grid grid-cols-[minmax(6rem,1fr)_minmax(0,auto)] items-center gap-4 text-sm;
-}
-
-.taskDetailLabel {
-  @apply text-muted-foreground;
-}
-
-.taskDetailValue {
-  @apply min-w-0 justify-self-end truncate text-right font-medium text-foreground;
 }
 
 .taskStatusPill {
@@ -279,37 +124,6 @@
 
 .runRowActive {
   background: var(--shell-sidebar-active-bg);
-}
-
-@media (max-width: 960px) {
-  .taskWorkspaceContent {
-    @apply flex-col;
-  }
-
-  .taskStagePane {
-    @apply h-auto w-full border-l-0 border-t px-6;
-    max-height: min(52vh, 34rem);
-  }
-
-  .taskDetailActions {
-    @apply justify-start;
-  }
-
-  .taskDetailActionGroup {
-    @apply justify-start;
-  }
-}
-
-@keyframes task-detail-pane-enter {
-  from {
-    opacity: 0;
-    transform: translateX(18px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
 }
 
 .formCard {

@@ -1,4 +1,3 @@
-import type { ProjectMemoryLifecycle } from '@mods/development/main/project/ProjectCodeIndexLifecycle'
 import { AppError } from '@velaros-ai/core/error'
 
 import type {
@@ -17,6 +16,7 @@ import type {
   WorkspaceProjectSearchEntriesResult,
 } from '@velaros/ipc'
 
+import type { ProjectCodeIndexLifecycle } from '../code/indexing/ProjectCodeIndexLifecycle'
 import type { WorkspaceRootService } from '../domain'
 
 import type { ProjectSurfaceParts } from './Parts'
@@ -32,7 +32,7 @@ class ProjectSurfaceService {
   private readonly parts: ProjectSurfaceParts = createProjectSurfaceParts()
 
   constructor(
-    private readonly projectMemoryLifecycle: ProjectMemoryLifecycle,
+    private readonly projectCodeIndexLifecycle: ProjectCodeIndexLifecycle,
     private readonly workspaceRootService: WorkspaceRootService
   ) {}
 
@@ -79,14 +79,19 @@ class ProjectSurfaceService {
     request: WorkspaceProjectCodeGraphSyncRequest
   ): Promise<WorkspaceProjectCodeGraphSyncResult> {
     this.assertAuthorizedProject(request)
-    const status = await this.projectMemoryLifecycle.getProjectAiIndexStatus(request.projectRoot)
+    const status = await this.projectCodeIndexLifecycle.getProjectAiIndexStatus(request.projectRoot)
     const scheduled = status.status === 'ready' && !!status.codeIndex?.initialized
-    if (scheduled) this.projectMemoryLifecycle.scheduleProjectCodeGraphSync(status.projectRoot)
+    if (scheduled) this.projectCodeIndexLifecycle.scheduleProjectCodeGraphSync(status.projectRoot)
 
     return {
       projectRoot: status.projectRoot,
       scheduled,
     }
+  }
+
+  /** Project Mod 生命周期的 CodeGraph 收尾端口。 */
+  public deactivateCodeIntelligence(): Promise<void> {
+    return this.projectCodeIndexLifecycle.deactivate()
   }
 
   private assertAuthorizedProject(request: { sessionId: string; projectRoot: string }): void {

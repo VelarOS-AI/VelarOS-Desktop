@@ -6,26 +6,27 @@
 - Desktop 项目宿主：`src/main/workspace/domain/**`
 - 项目存储与 Git：`src/main/workspace/storage/**`
 - 聊天页项目服务：`src/main/workspace/project/**`
-- 代码理解适配：`src/main/tools/collections/development/**`
+- 代码理解与 CodeGraph 适配：`src/mods/project/main/code/**`
 
 `@velaros-ai/project` 是品牌作用域下的 Project 聚合包。公开职责按子路径拆分为
-`files`、`changes`、`execution`、`agent`、`composition`、`contracts` 与 `kernel`；
-`@velaros-ai/development` 是独立的代码理解职责包，由 Mod Loader 拼入 Project 空间。
+`files`、`changes`、`execution`、`agent`、`composition`、`contracts` 与 `kernel`。代码理解工具
+直接由 Project Mod 贡献；`@velaros-ai/development` 只保留可复用的内置语言服务运行时。
 Desktop 的 `workspace/` 目录是多种产品空间共用的宿主基础设施，不再代表模型工具包名称。
 
 ## 模型工具合同
 
-Project 空间只暴露六个 canonical 工具：
+Project 空间暴露八个 canonical 工具：
 
-- `project:read`、`project:list`、`project:search`
-- `project:edit`、`project:rollback`
+- `project:read`、`project:list`、`project:search`、`project:query-code`
+- `project:write`、`project:edit`、`project:rollback`
 - `project:run`
 
 `project:edit` 在包内完成事务准备、整份 staged transaction 校验、应用与失败丢弃；校验失败不写盘，
 高风险事务缺少宿主审批端口时 fail-closed。结果直接返回 diff、changedLines 与 risk，模型不再参与
 prepare/commit/validate 或独立 diff 等分阶段协议。
-`development:query-code` 负责符号、关系、依赖、诊断和影响面查询；普通文本搜索仍归
-`project:search`。Git 与简单 CLI 操作不复制为模型工具。
+`project:query-code` 默认由内置语言服务提供符号、引用与诊断；CodeGraph 安装并启用后覆盖同一
+工具的图谱、依赖、调用链和索引 action。普通文本搜索仍归 `project:search`。Git 与简单 CLI
+操作不复制为模型工具。
 
 ## 职责
 
@@ -33,7 +34,7 @@ prepare/commit/validate 或独立 diff 等分阶段协议。
 - 提供项目文件读取、列举、搜索、原子编辑、回滚和受治理命令执行。
 - 维护 revision、transaction、文件锁与外部变更检测。
 - 为 renderer、worker、Kernel RPC 和测试提供可移植合同。
-- 把 Project、Development 等职责包经 Mod Loader 组合为同一 Project 空间。
+- 由 Project Mod 一次性声明文件、代码理解、变更与执行能力。
 
 ## 不负责
 
@@ -49,7 +50,7 @@ Project Mod manifest
   -> Agent Mod Loader surface snapshot
   -> Desktop ToolRegistry
   -> ProjectToolContext
-  -> ProjectKernelRegistry / project storage
+  -> built-in language runtime / optional CodeGraph / ProjectKernelRegistry / project storage
   -> filesystem / git-backed transaction / governed command runner
 ```
 

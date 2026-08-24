@@ -62,7 +62,7 @@ const ToolCollectionsByCategory = {
   'computer-control': {},
   // 定时任务工具由可选 scheduled-tasks Mod 贡献；宿主只保留类别身份。
   scheduling: {},
-  /** 虚拟 bundle：由 Space recipe 展开为 Project 的三个职责包。 */
+  /** 虚拟 bundle：由 Space recipe 展开为 Project 的文件、代码理解、变更和执行职责。 */
   project: {},
   'project-files': {},
   'project-changes': {},

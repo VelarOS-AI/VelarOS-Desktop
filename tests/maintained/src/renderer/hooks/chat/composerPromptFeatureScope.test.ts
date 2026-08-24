@@ -2,11 +2,14 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-
 import {
   DesktopPluginPromptFeatures,
-  getUnavailableDesktopPromptFeaturesForScope,
-} from '../../../../../../src/renderer/src/runtime/conversation/desktopPromptFeaturePolicy'
+  getDesktopPromptFeaturesUnavailableForActiveMods,
+} from '@shared/capabilities/DesktopPromptFeatures'
+import { ComputerUseModId } from '@mods/computer-use/identity'
+import { OfficeModId } from '@mods/office/identity'
+
+import { getUnavailableDesktopPromptFeaturesForScope } from '../../../../../../src/renderer/src/runtime/conversation/desktopPromptFeaturePolicy'
 
 function getAvailablePluginIds(workspaceSpace: WorkspaceSpaceKind): string[] {
   const unavailable = new Set(getUnavailableDesktopPromptFeaturesForScope(workspaceSpace))
@@ -32,5 +35,25 @@ void describe('composer prompt feature workspace scope', () => {
       assert.equal(pluginIds.includes('office-document'), false)
       assert.equal(pluginIds.includes('computer-use'), false)
     }
+  })
+
+  void test('removes Office and Computer Use menu entries with their owning Mods', () => {
+    const officeFeatures = DesktopPluginPromptFeatures.filter((feature) =>
+      feature.startsWith('office')
+    )
+    const noneActive = getDesktopPromptFeaturesUnavailableForActiveMods(new Set())
+    assert.deepEqual(noneActive, DesktopPluginPromptFeatures)
+
+    assert.deepEqual(getDesktopPromptFeaturesUnavailableForActiveMods(new Set([OfficeModId])), [
+      'computer-use',
+    ])
+    assert.deepEqual(
+      getDesktopPromptFeaturesUnavailableForActiveMods(new Set([ComputerUseModId])),
+      officeFeatures
+    )
+    assert.deepEqual(
+      getDesktopPromptFeaturesUnavailableForActiveMods(new Set([OfficeModId, ComputerUseModId])),
+      []
+    )
   })
 })

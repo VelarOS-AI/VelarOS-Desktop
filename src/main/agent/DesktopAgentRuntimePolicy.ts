@@ -87,7 +87,7 @@ const DesktopToolCategories: readonly ToolCategoryDefinition[] = [
   category('project-files', 'Project files', '有界读取、列举和正文搜索。', 'project'),
   category('project-changes', 'Project changes', '原子项目编辑和回滚。', 'project'),
   category('project-execution', 'Project execution', '受治理的项目命令执行。', 'project'),
-  category('development-code', 'Code intelligence', '结构化代码查询。', 'development'),
+  category('development-code', 'Code intelligence', '结构化代码查询。', 'project'),
 ]
 
 /** 跨空间控制面 + 联网这一份 capability 扩展带的类别集合（`velaros.desktop.general`）。 */

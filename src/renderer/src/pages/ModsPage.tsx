@@ -29,6 +29,8 @@ import type { MessageKey, TranslateParams } from '@/i18n'
 import { useI18n } from '@/i18n'
 import { resolveDroppedFilePath } from '@/ipc'
 
+import { resolveModPresentation } from './officialModPresentation'
+
 import styles from './ModsPage.module.css'
 
 type Translate = (key: MessageKey, params?: TranslateParams) => string
@@ -222,8 +224,8 @@ function ModImportDialog({
  * 以及已授权的 Ring 0 权限。逐轴贡献计数与装载诊断都已删除——那是给 mod 作者和排障用的
  * 内部账目，不是用户要在这一页读的东西（要看走 headless 与调试面板）。
  *
- * 随包官方基础 Mod（`visibility: 'internal'`）也在这里展示，让用户能看见完整的 Mod 组成；
- * 它们的启停由产品负责，因此卡片保留开启状态但禁用开关。官方可选能力与外部 Mod 仍可启停。
+ * 当前交付的官方 Mod 都是用户可启停项；`internal` 仅保留给未来可能注入的宿主私有基础件，
+ * 不能再用来锁住任何正式官方 Mod。
  */
 
 /**
@@ -263,13 +265,14 @@ function ModCard({
   // 停用态的 pack trust 为空串——官方随包件（kind==='system'）停用时不能因此被打成「未签名来源」。
   const unsigned = pack.kind !== 'system' && !SignedModTrustLevels.has(pack.trust)
   const settingsGroups = pack.settings?.groups ?? []
+  const presentation = resolveModPresentation(pack, t)
 
   return (
     <>
       <SettingsCard>
         <SettingsRow
-          title={pack.displayName || pack.id}
-          description={pack.description || undefined}
+          title={presentation.title}
+          description={presentation.description}
           action={
             <span className={styles.pills}>
               <SettingsStatus>{`v${pack.version || '—'}`}</SettingsStatus>
@@ -285,7 +288,7 @@ function ModCard({
             orphaned-but-preserved——盘上产物留着，下次装回来接着用。
             「卸载并清除数据」这条不可逆的路已从界面移除。
           */}
-          {/* 随包官方项不能卸载；internal 基础 Mod 的启停开关也在下方锁定。 */}
+          {/* 随包官方项不能卸载；当前交付的每个官方 Mod 都必须走可操作的启停开关。 */}
           {pack.kind !== 'system' && (
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => onUninstall(pack.id)}>
               {t('modsPage.uninstall')}
@@ -295,7 +298,7 @@ function ModCard({
             size="sm"
             checked={pack.enabled}
             disabled={busy || pack.visibility === 'internal'}
-            aria-label={pack.displayName || pack.id}
+            aria-label={presentation.title}
             onCheckedChange={(enabled) => onSetEnabled(pack.id, enabled)}
           />
         </SettingsRow>
@@ -332,7 +335,7 @@ function ModCard({
         <ModSettingsGroupSection
           key={`${pack.id}:${group.id}`}
           modId={pack.id}
-          modName={pack.displayName || pack.id}
+          modName={presentation.title}
           group={group}
           values={settingValues}
           onChange={onSettingChange}
@@ -371,7 +374,7 @@ export default function ModsPage(): ReactElement {
   }
 
   /**
-   * 完整展示 pack 清单。`internal` 只表达“用户不可停用”，不再表达“从管理页隐藏”。
+   * 完整展示 pack 清单。当前官方 pack 全部是 user；internal 只可能来自宿主私有构建注入。
    * `overview.bundled` 是不经过 pack 注册表的 Loader 内核包，不属于 Desktop 的用户 Mod 管理面。
    */
   const displayedPacks = overview?.packs ?? []

@@ -13,7 +13,12 @@ export const ProjectModMainContribution = defineDesktopModMainContribution({
       create: (services) => new ProjectSurfaceIpc(services.projectSurfaceService),
     },
   ],
-  lifecycle: [],
+  lifecycle: [
+    {
+      id: 'project.code-intelligence',
+      onDisabled: (services) => services.projectSurfaceService.deactivateCodeIntelligence(),
+    },
+  ],
   kernelModules: [],
   capabilities: [],
 })

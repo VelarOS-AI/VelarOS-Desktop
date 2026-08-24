@@ -20,14 +20,16 @@
 //  - **进程内装栈**（kernel-contract §15：完整宿主不经 client 子路径、不拉 daemon）。
 import { createWorkspaceRuntime } from '@main/host/composition/createWorkspaceRuntime'
 import { AgentEnginesModId } from '@mods/agent-engines/identity'
-import { ProjectMemoryLifecycle } from '@mods/development/main/project/ProjectCodeIndexLifecycle'
-import { codeIntelligenceService } from '@mods/development/main/Runtime'
 import { assembleFlaggedTasksMod } from '@mods/flagged-tasks/main'
+import { MemoryModId } from '@mods/memory/identity'
 import {
   createDesktopMemoryVectorBackend,
   createMemoryRuntime,
   SessionMemoryCaptureStore,
 } from '@mods/memory/main'
+import { ProjectModId } from '@mods/project/identity'
+import { ProjectCodeIndexLifecycle } from '@mods/project/main/code/indexing/ProjectCodeIndexLifecycle'
+import { codeIntelligenceService } from '@mods/project/main/code/Runtime'
 import { ProjectSurfaceService } from '@mods/project/main/project/Service'
 import { assembleScheduledTasksMod } from '@mods/scheduled-tasks/main'
 import { createSystemRuntime, type SystemRuntimeDesktopActions } from '@mods/system/main/Runtime'
@@ -172,11 +174,15 @@ class MainComposition {
     const { toolRegistry, toolBootstrap } = assembleTools(this.modelRuntime.providerScriptRegistry)
 
     // Phase 4：领域 runtime 工厂按领域拆分，便于阅读每个子系统的存储和领域服务组合。
-    const projectMemoryLifecycle = new ProjectMemoryLifecycle(codeIntelligenceService)
+    // 这些领域对象早于 Agent Mod Loader 构造，惰性引用让它们在真正运行时问同一份激活真值。
+    const agentModRuntimeRef: { current: Nullable<DesktopAgentModRuntime> } = { current: null }
+    const projectCodeIndexLifecycle = new ProjectCodeIndexLifecycle(codeIntelligenceService, {
+      isEnabled: () => agentModRuntimeRef.current?.isModActive(ProjectModId) === true,
+    })
     const workspaceRuntime = createWorkspaceRuntime(configStore, {
       onProjectFilesChanged: (event) => {
         if (event.source === 'file-change-transaction') {
-          projectMemoryLifecycle.scheduleProjectCodeGraphSync(event.rootPath)
+          projectCodeIndexLifecycle.scheduleProjectCodeGraphSync(event.rootPath)
         }
       },
       turnContextAppendHub,
@@ -234,10 +240,13 @@ class MainComposition {
     const sessionMemoryCaptureStore = new SessionMemoryCaptureStore(
       storagePathService.getSessionMemoryCapturePath()
     )
+    // 记忆适配器也复用这份惰性引用；采集/回忆发生在 warmup 完成后，
+    // 届时 current 已绑到唯一 Loader。
     const { memoryAdapter, memoryStore } = assembleMemoryAdapter({
       memoryRuntime,
       configService,
       workspaceRuntime,
+      isModActive: () => agentModRuntimeRef.current?.isModActive(MemoryModId) === true,
       derivedIndexBackends: memoryVectorIndex ? [memoryVectorIndex] : [],
       sessionCaptureStore: sessionMemoryCaptureStore,
     })
@@ -327,6 +336,7 @@ class MainComposition {
         patch: (modId, values) => void configService.patchModSettings(modId, values),
       },
     })
+    agentModRuntimeRef.current = agentModRuntime
 
     // TODO[主链路-04]: 构建 Agent 执行 runtime；里面会 new AgentRunner、ExecutionService、SoloExecutionService，是模型一轮执行的核心对象池。
     const executionRuntime = createExecutionRuntime(
@@ -575,7 +585,7 @@ class MainComposition {
         velarHookRuntime
       ),
       projectSurfaceService: new ProjectSurfaceService(
-        projectMemoryLifecycle,
+        projectCodeIndexLifecycle,
         workspaceRuntime.workspaceRootService
       ),
       knowledgeService,

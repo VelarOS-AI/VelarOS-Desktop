@@ -1,12 +1,11 @@
-import { DevelopmentToolNames } from '@velaros-ai/development/contracts'
-
 import type {
   AppResourcePluginCatalog,
   AppResourcePluginId,
 } from '@velaros/ipc'
 
 const ResourceToolNamesByPlugin = {
-  codegraph: [DevelopmentToolNames.queryCode],
+  // project:query-code 始终由 Project Mod 提供；CodeGraph 只增强同一工具，不能控制其可见性。
+  codegraph: [],
   markitdown: ['office:convert_document_to_markdown'],
   computeruse: [
     'computer:screenshot',

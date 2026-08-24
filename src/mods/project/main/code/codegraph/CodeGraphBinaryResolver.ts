@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path'
 import { Log } from '@velaros-ai/core'
 import { asRecord, readString } from '@velaros-ai/core/utils/unknownJsonRecord'
 
-import { appResourceRuntime } from '../../../../main/resources/AppResourceRuntime'
+import { appResourceRuntime } from '../../../../../main/resources/AppResourceRuntime'
 
 export interface CodeGraphLaunchSpec {
   command: string
@@ -106,17 +106,21 @@ class CodeGraphBinaryResolver {
   }
 
   private resolvePlatformPackageRoot(packageName: string): Nullable<string> {
+    // 组织级共享安装优先；node_modules 仅作为源码开发回退，避免产品各自形成运行副本。
+    const resourcePackageRoot = this.resolveBundledPackageRoot(packageName)
+    if (resourcePackageRoot) return resourcePackageRoot
+
     const packageJsonPath = this.packageResolver(`${packageName}/package.json`)
     if (packageJsonPath) return join(packageJsonPath, '..')
 
     const hostPackageJsonPath = this.packageResolver('@colbymchenry/codegraph/package.json')
-    if (!hostPackageJsonPath) return this.resolveBundledPackageRoot(packageName)
+    if (!hostPackageJsonPath) return null
 
     const hostRequire = createRequire(hostPackageJsonPath)
     const nestedPackageJsonPath = this.resolvePackageJson(packageName, hostRequire)
     if (nestedPackageJsonPath) return join(nestedPackageJsonPath, '..')
 
-    return this.resolveBundledPackageRoot(packageName)
+    return null
   }
 
   private effectiveResourceRoots(): string[] {

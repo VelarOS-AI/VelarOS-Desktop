@@ -33,7 +33,7 @@ Platform Agent 运维使用 `velaros`，独立 VelarOS Terminal 使用 `velar`�
 | 一键发布三平台   | `bun run release`                 | 本机签名、公证并分通道上传 macOS，GitHub 独立构建 Windows/Linux；Desktop 与插件互不影响。 |
 | 使用统一 CLI     | `velaros help`                    | `@velaros-ai/cli` 提供的正式命令行门面。                                                     |
 | 查看脚本说明     | `bun run scripts:help`            | 默认只看常用命令；加 `-- --full` 查看完整命令表。                                         |
-| 上线前 Agent 场景 | `bun run agent-lab sample --provider <id> --model <id> --count 3` | 从大型独立场景中做可复现分层随机抽样；外部监督用 `observe` / `abort`。 |
+| 上线前 Agent 场景 | `bun run agent-lab sample --provider <id> --model <id> --count 3` | 从大型独立场景中做可复现分层随机抽样；外部监督用 `observe` / `abort`，事后用 `analyze-sample` 汇总。 |
 | 审计 Agent 任务  | `bun run agent-lab audit --session <id>` | 零模型调用审计真实任务；复现问题用显式 `promote` / `replay`。                       |
 
 ## 完整命令表

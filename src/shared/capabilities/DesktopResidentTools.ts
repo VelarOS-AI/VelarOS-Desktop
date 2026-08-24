@@ -29,7 +29,8 @@ export const ResidentControlToolNames = [
  * 与上面的控制面分开列,是因为两者的入选理由不同:控制面是 agent 运行自身需要的机制,
  * 这里是**高频领域动作**。判据只有一条——「常用到不值得为它先跑一轮 tooling:map」。
  * 够不上这条的一律不进:排障工具、单模式专用工具(goal/plan 由模式激活时另行保护)、
- * 特化产出工具(office / schedule / ui:show_widget / development:query-code)都从工具地图按名换入。
+ * 特化产出工具(office / schedule / ui:show_widget)都从工具地图按名换入；Project 自己决定
+ * `project:query-code` 是否常驻项目空间。
  */
 export const ResidentCommonToolNames = [
   'web:search',

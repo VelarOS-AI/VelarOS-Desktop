@@ -3,15 +3,6 @@ import { existsSync } from 'node:fs'
 import { realpath, stat } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 
-import type {
-  ProjectCodeGraphRequest,
-  ProjectCodeGraphResult,
-  ProjectCodeIndexDiagnostics,
-  ProjectIndexedTextFile,
-  ProjectIndexResult,
-  ProjectKnowledgeIndexPhase,
-  ProjectKnowledgeIndexStatus,
-} from '@mods/development/main/project/ProjectIndexContracts'
 import {
   AppError,
   isEmpty,
@@ -30,7 +21,17 @@ import { type CodeIndexStatus } from '@velaros/ipc'
 import { isCodeIntelligenceError } from '../errors'
 import type { CodeIntelligenceService } from '../Service'
 
-const log = Log.tag('ProjectMemoryLifecycle')
+import type {
+  ProjectCodeGraphRequest,
+  ProjectCodeGraphResult,
+  ProjectCodeIndexDiagnostics,
+  ProjectIndexedTextFile,
+  ProjectIndexResult,
+  ProjectKnowledgeIndexPhase,
+  ProjectKnowledgeIndexStatus,
+} from './ProjectIndexContracts'
+
+const log = Log.tag('ProjectCodeIndexLifecycle')
 const DefaultCodeGraphSyncDebounceMs = 750
 
 interface ProjectIdentity {
@@ -60,11 +61,12 @@ interface ProjectMemoryIndexOptions {
   forceCodeGraph?: boolean
 }
 
-interface ProjectMemoryLifecycleOptions {
+interface ProjectCodeIndexLifecycleOptions {
   codeGraphSyncDebounceMs?: number
+  isEnabled?: () => boolean
 }
 
-type ProjectMemoryLifecycleStatusListener = (status: ProjectKnowledgeIndexStatus) => void
+type ProjectCodeIndexLifecycleStatusListener = (status: ProjectKnowledgeIndexStatus) => void
 
 interface ProjectMemoryIndexProgress {
   phase: ProjectKnowledgeIndexPhase
@@ -89,29 +91,31 @@ type CodeGraphWarmupOutcome = 'built' | 'unavailable' | 'failed'
  * 项目预热入口只负责 CodeGraph/代码智能索引。
  * 项目记忆写入由记忆审批、手动保存或回答生成链路负责，避免打开项目时隐式写入长期记忆。
  */
-class ProjectMemoryLifecycle {
+class ProjectCodeIndexLifecycle {
   private readonly inFlightProjectRoots = new Map<string, ProjectMemoryIndexProgress>()
   private readonly lastFailuresByWorkspaceRoot = new Map<string, ProjectMemoryIndexProgress>()
-  private readonly statusListeners = new Set<ProjectMemoryLifecycleStatusListener>()
+  private readonly statusListeners = new Set<ProjectCodeIndexLifecycleStatusListener>()
   private readonly codeIndexSnapshots = new Map<string, ProjectCodeIndexSnapshot>()
-  private readonly timers = new TimerScope({ name: 'ProjectMemoryLifecycle' })
+  private readonly timers = new TimerScope({ name: 'ProjectCodeIndexLifecycle' })
   private readonly codeGraphSyncTimers = new Map<string, TimerLease>()
   private readonly inFlightCodeGraphSyncRoots = new Set<string>()
   private readonly pendingCodeGraphSyncRoots = new Set<string>()
   private readonly restoredProjectOpenSyncRoots = new Set<string>()
   private readonly codeGraphSyncDebounceMs: number
+  private readonly isEnabled: () => boolean
 
   constructor(
     private readonly codeIntelligenceService?: CodeIntelligenceService,
-    options: ProjectMemoryLifecycleOptions = {}
+    options: ProjectCodeIndexLifecycleOptions = {}
   ) {
     this.codeGraphSyncDebounceMs = Math.max(
       0,
       Math.round(options.codeGraphSyncDebounceMs ?? DefaultCodeGraphSyncDebounceMs)
     )
+    this.isEnabled = options.isEnabled ?? (() => true)
   }
 
-  public addStatusListener(listener: ProjectMemoryLifecycleStatusListener): () => void {
+  public addStatusListener(listener: ProjectCodeIndexLifecycleStatusListener): () => void {
     this.statusListeners.add(listener)
     return () => this.statusListeners.delete(listener)
   }
@@ -120,6 +124,7 @@ class ProjectMemoryLifecycle {
     result: ProjectIndexResult,
     options: ProjectMemoryIndexOptions = {}
   ): void {
+    if (!this.isEnabled()) return
     const workspaceRoot = result.projectRoot
     const current = this.inFlightProjectRoots.get(workspaceRoot)
     if (current && current.phase !== 'scanning-project') return
@@ -158,6 +163,7 @@ class ProjectMemoryLifecycle {
   }
 
   public scheduleProjectCodeGraphSync(projectRoot: string): void {
+    if (!this.isEnabled()) return
     void this.resolveProjectIdentity(projectRoot)
       .then((identity) => {
         const workspaceRoot = identity.workspaceRoot
@@ -180,6 +186,8 @@ class ProjectMemoryLifecycle {
   }
 
   public async beginProjectIndex(projectRoot: string): Promise<ProjectKnowledgeIndexStatus> {
+    if (!this.isEnabled())
+      throw new AppError('UNAVAILABLE', 'Project Mod 未启用，代码索引不可用。')
     const identity = await this.resolveProjectIdentity(projectRoot)
     this.lastFailuresByWorkspaceRoot.delete(identity.workspaceRoot)
     this.setProgress(identity.workspaceRoot, {
@@ -214,6 +222,7 @@ class ProjectMemoryLifecycle {
   }
 
   public async syncProjectCodeGraph(projectRoot: string): Promise<void> {
+    if (!this.isEnabled()) return
     const identity = await this.resolveProjectIdentity(projectRoot)
     const workspaceRoot = identity.workspaceRoot
     if (!this.shouldSyncCodeGraph(workspaceRoot)) return
@@ -252,7 +261,12 @@ class ProjectMemoryLifecycle {
     const identity = await this.resolveProjectIdentity(projectRoot)
     const progress = this.inFlightProjectRoots.get(identity.workspaceRoot)
     const failure = this.lastFailuresByWorkspaceRoot.get(identity.workspaceRoot)
-    if (!progress && !failure && !this.codeIndexSnapshots.has(identity.workspaceRoot)) {
+    if (
+      this.isEnabled() &&
+      !progress &&
+      !failure &&
+      !this.codeIndexSnapshots.has(identity.workspaceRoot)
+    ) {
       await this.restoreExistingCodeGraphIndex(identity)
     }
 
@@ -308,6 +322,7 @@ class ProjectMemoryLifecycle {
       edges: [],
       truncated: false,
     }
+    if (!this.isEnabled()) return empty
 
     const service = this.codeIntelligenceService
     const canUseCodeGraph =
@@ -343,6 +358,14 @@ class ProjectMemoryLifecycle {
   }
 
   private readonly codeIndexCache = new Map<string, ProjectCodeIndexDiagnostics>()
+
+  /** 停用 Project Mod 时取消待同步任务并关闭已启动的 CodeGraph 会话。 */
+  public async deactivate(): Promise<void> {
+    for (const timer of this.codeGraphSyncTimers.values()) timer.cancel()
+    this.codeGraphSyncTimers.clear()
+    this.pendingCodeGraphSyncRoots.clear()
+    await this.codeIntelligenceService?.closeAll()
+  }
 
   private async ensureProjectIndexed(
     result: ProjectIndexResult,
@@ -833,4 +856,4 @@ class ProjectMemoryLifecycle {
   }
 }
 
-export { ProjectMemoryLifecycle }
+export { ProjectCodeIndexLifecycle }

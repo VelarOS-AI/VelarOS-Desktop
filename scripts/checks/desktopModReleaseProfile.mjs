@@ -10,13 +10,8 @@ import {
 
 import { AgentEnginesModId } from '../../src/mods/agent-engines/index.ts'
 import { BrowserModId } from '../../src/mods/browser/index.ts'
-import { CliConnectorsModId } from '../../src/mods/cli-connectors/index.ts'
 import { createDesktopBundledAgentModSelection } from '../../src/mods/catalog.ts'
 import { DesktopOfficialModIds } from '../../src/mods/identityCatalog.ts'
-import { WebAgentBridgeModId } from '../../src/mods/web-agent-bridge/index.ts'
-import { WebSearchModId } from '../../src/mods/web-search/index.ts'
-import { ImageGenerationModId } from '../../src/mods/image-generation/index.ts'
-import { VideoGenerationModId } from '../../src/mods/video-generation/index.ts'
 
 const publishedIds = listPublishedDesktopOptionalModIds(desktopModReleaseProfile)
 const excludedIds = DesktopConfigurableBundledModIds.filter((id) => !publishedIds.includes(id))
@@ -38,20 +33,9 @@ if (
 if (!bundledIds.has(BrowserModId) || !bundledIds.has(AgentEnginesModId)) {
   throw new Error('Browser 与外部 Agent 引擎必须作为内置 Mod 进入构建图')
 }
-if (developmentSelection.optionalBundledModIds.has(BrowserModId)) {
-  throw new Error('Browser 是隐藏的内置实验 Mod，不能在 Mods 页成为用户可选项')
-}
-const userManagedRequiredModIds = [
-  WebSearchModId,
-  ImageGenerationModId,
-  VideoGenerationModId,
-  CliConnectorsModId,
-  AgentEnginesModId,
-  WebAgentBridgeModId,
-]
-for (const modId of userManagedRequiredModIds) {
+for (const modId of DesktopOfficialModIds) {
   if (!developmentSelection.optionalBundledModIds.has(modId)) {
-    throw new Error(`${modId} 是用户级外部接入能力，必须在 Mods 页可见可停`)
+    throw new Error(`${modId} 是官方 Mod，当前构建交付时必须在 Mods 页可见可停`)
   }
 }
 
@@ -71,7 +55,9 @@ const rendererCatalogSource = readFileSync(
   'utf8'
 )
 if (/from\s+['"]\.\/catalog['"]/u.test(rendererCatalogSource)) {
-  throw new Error('rendererCatalog 不得导入 bundled catalog，否则会把 manifest/main bindings 拖入 Web 构建')
+  throw new Error(
+    'rendererCatalog 不得导入 bundled catalog，否则会把 manifest/main bindings 拖入 Web 构建'
+  )
 }
 if (!rendererCatalogSource.includes("from './identityCatalog'")) {
   throw new Error('rendererCatalog 必须从 identityCatalog 读取环境中立官方身份')
@@ -79,6 +65,4 @@ if (!rendererCatalogSource.includes("from './identityCatalog'")) {
 
 console.log(`  同构：${DesktopOfficialModIds.length} 个官方 Mod 的 identity / bundled catalog 一致`)
 console.log('  隔离：renderer 只经 identityCatalog 校验身份，不导入 bundled catalog')
-console.log(
-  `  露面：Browser 保持内部；用户级外部接入 Mod 可管理（${userManagedRequiredModIds.join(', ')}）`
-)
+console.log(`  露面：当前构建交付的官方 Mod 全部可单独启停（${DesktopOfficialModIds.join(', ')}）`)

@@ -90,7 +90,6 @@ export function DesktopModAgentChatPanel({
       <ChatSessionPaneSurface
         capabilities={{ composer, execution }}
         composerControl={composer.control}
-        composerDensity="compact"
         conversation={conversation.conversationState}
         conversationRefreshKey={`${session.id}:${session.workspaceVersion}`}
         followLocked={conversation.followLocked}

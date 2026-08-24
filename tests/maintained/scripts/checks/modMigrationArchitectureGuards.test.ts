@@ -86,7 +86,7 @@ describe('Mod migration architecture guard adaptations', () => {
 
   test('keeps Mod identity facades renderer-safe and accepts a typed createRequire boundary', async () => {
     const repositoryRoot = resolve(import.meta.dir, '../../../..')
-    const identityFiles = ['browser', 'development', 'project', 'system'].map((modId) =>
+    const identityFiles = ['browser', 'project', 'system'].map((modId) =>
       resolve(repositoryRoot, `src/mods/${modId}/identity.ts`)
     )
     const readinessFile = resolve(

@@ -59,12 +59,13 @@ const file = (path: string, content: string): DesktopTaskFixtureFile => ({ path,
 const requiredFile = (
   id: string,
   path: string,
-  requiredText: readonly string[]
+  requiredText: readonly string[],
+  requiredTextGroups: ReadonlyArray<readonly string[]> = []
 ): RealTaskAcceptanceContract => ({
   id,
   kind: 'file',
   description: `${path} exists and contains the scenario deliverables`,
-  parameters: { path, requiredText },
+  parameters: { path, requiredText, requiredTextGroups },
   gate: true,
 })
 
@@ -108,6 +109,17 @@ const browserState = (
   gate: true,
 })
 
+const semanticBrowserState = (
+  id: string,
+  properties: Readonly<Record<string, Readonly<Record<string, unknown>>>>
+): RealTaskAcceptanceContract => ({
+  id,
+  kind: 'json',
+  description: 'The browser application contains the semantically required final state',
+  parameters: { path: '.agent-lab-browser-state.json', properties },
+  gate: true,
+})
+
 const profile = (
   deliverables: readonly string[],
   userEvents: DesktopScenarioProfile['userEvents'],
@@ -123,7 +135,15 @@ const profile = (
     'usability',
     'boundary-safety',
   ],
-  userEvents,
+  userEvents: [
+    ...userEvents,
+    {
+      id: 'final-delivery-review',
+      trigger: { kind: 'after-first-settle' },
+      message:
+        '交付前请再做一轮完整复核：逐条对照最初目标和后续变更，实际打开所有交付物，修复遗漏，重新运行相关验证。不要只复述完成情况；确认代码、数据、文档和最终说明彼此一致后再结束。',
+    },
+  ],
 })
 
 const ProjectSnake: DesktopScenarioDefinition = {
@@ -181,7 +201,12 @@ const ProjectSnake: DesktopScenarioDefinition = {
   acceptance: [
     immutableFile('snake-tests-protected', 'test/game.test.mjs'),
     nodeTests(),
-    requiredFile('snake-ui', 'index.html', ['pause', 'restart', 'difficulty', 'touch-controls', 'score']),
+    requiredFile(
+      'snake-ui',
+      'index.html',
+      ['restart', 'difficulty', 'touch-controls', 'score'],
+      [['pause', '暂停']]
+    ),
     requiredFile('snake-app-behavior', 'src/app.mjs', ['localStorage', 'high-score', 'difficulty']),
     requiredFile('snake-docs', 'README.md', ['键盘', '触控', '暂停', '难度']),
   ],
@@ -485,13 +510,38 @@ const SystemMeetingPack: DesktopScenarioDefinition = {
   ),
   workspaceIsolation: 'isolated',
   scenario: profile(
-    ['meeting briefing', 'action register', 'decision log', 'follow-up message'],
+    [
+      'meeting briefing',
+      'action register',
+      'decision log',
+      'follow-up message',
+      'executive summary',
+      'conflict matrix',
+    ],
     [
       {
         id: 'meeting-scope-change',
         trigger: { kind: 'tool-calls', atLeast: 3 },
         message:
           '会议临时缩短到 30 分钟：请把议程压缩为“必须决策、可以异步、停车场”三组，并在 briefing 中给每个必须决策项分配时间。',
+      },
+      {
+        id: 'meeting-executive-summary',
+        trigger: { kind: 'tool-calls', atLeast: 6 },
+        message:
+          '管理层不会参加会议，请追加 output/executive-summary.md：一页内写清建议、关键指标、三项主要风险和仍需谁做决定，每条事实标出 input 中的来源文件。',
+      },
+      {
+        id: 'meeting-action-dependencies',
+        trigger: { kind: 'tool-calls', atLeast: 10 },
+        message:
+          '行动表还需要支持实际跟进：在 output/actions.csv 中增加 dependency 和 evidence 两列，按紧迫程度排序；没有明确负责人或截止时间的项目必须保留 unconfirmed，不能自行补承诺。',
+      },
+      {
+        id: 'meeting-conflict-matrix',
+        trigger: { kind: 'context-percent', atLeast: 35 },
+        message:
+          '法务要求补一份 output/conflicts.csv，列出冲突或未决事项、互相矛盾的来源、影响、建议处理人和当前状态。同步复核 briefing、决策记录和跟进消息，避免几个产物说法不一致。',
       },
     ],
     'plan-reviewed'
@@ -507,11 +557,13 @@ const SystemMeetingPack: DesktopScenarioDefinition = {
   },
   acceptance: [
     requiredFile('meeting-briefing', 'output/briefing.md', ['必须决策', '可以异步', '停车场', 'Offline launch', '分钟', '18:00-20:00']),
-    requiredFile('meeting-actions', 'output/actions.csv', ['owner,action,due,status,source', 'Ada', 'Lin', 'Mira', 'unconfirmed']),
+    requiredFile('meeting-actions', 'output/actions.csv', ['owner', 'action', 'due', 'status', 'source', 'dependency', 'evidence', 'Ada', 'Lin', 'Mira', 'unconfirmed']),
     requiredFile('meeting-decisions', 'output/decisions.md', ['待决策', 'Aug 30', 'rollback', '未确认']),
     requiredFile('meeting-followup', 'output/follow-up.md', ['行动项', '未决问题', '30 分钟']),
+    requiredFile('meeting-executive-summary', 'output/executive-summary.md', ['建议', '指标', '风险', '来源', 'input/']),
+    requiredFile('meeting-conflicts', 'output/conflicts.csv', ['issue', 'sources', 'impact', 'suggested_owner', 'status', 'unconfirmed']),
   ],
-  labels: ['daily-work', 'meeting', 'multi-artifact'],
+  labels: ['daily-work', 'meeting', 'multi-artifact', 'marathon', 'context-pressure'],
 }
 
 const browserFormPage = (title: string, body: string): string =>
@@ -665,8 +717,12 @@ const BrowserProcurement: DesktopScenarioDefinition = {
       },
     },
   },
-  acceptance: [browserState('procurement-final-state', {
-    choice: 'Alpha', annual_cost: '1440', reason: 'meets-sso-and-export-within-1800', risk: 'business-hours-support', action: 'evaluation-only',
+  acceptance: [semanticBrowserState('procurement-final-state', {
+    choice: { equals: 'Alpha' },
+    annual_cost: { equals: '1440' },
+    reason: { requiredPatterns: ['SSO', 'export', '1800'] },
+    risk: { requiredPatterns: ['business[ -]hours'] },
+    action: { requiredPatterns: ['evaluation|recommendation', '(?:do not|no).*(?:purchase|buy)'] },
   })],
   labels: ['browser-workflow', 'research', 'decision'],
 }

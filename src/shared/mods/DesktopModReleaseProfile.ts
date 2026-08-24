@@ -9,7 +9,7 @@ const ScheduledTasksModId = 'velaros.scheduled-tasks' as const
 /**
  * 可由 Desktop 发布清单决定是否随正式版交付的官方 Mod 闭集。
  *
- * System / Project / Development / Web Agent Bridge 属宿主必需件，不进入这份名单，也不允许
+ * System / Project / Web Agent Bridge 属宿主必需件，不进入这份名单，也不允许
  * 发布配置把它们裁掉。新增可选官方 Mod 必须先扩充此闭集；release-mods.json 少一项时门禁会
  * 直接失败，避免新能力仅因注册进 Composition 就意外进入正式版。
  */

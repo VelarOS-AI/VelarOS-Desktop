@@ -112,8 +112,8 @@ interface DesktopModOverview {
  * 判据只有一条：随包件（`kind==='system'`）里，**壳显式标了可选位的**露面，其余是基础设施。
  *
  * 旧版拿 `defaultEnabled` 反推可选性（随包且默认开 → internal），把默认态与产品露面焊成一件。
- * 现在两者各占一位：Browser 明确是隐藏的可信内置工作区，外部安装的 Mod 明确对用户可见；
- * 可选位由随包注册侧显式给（`OptionalBundledModIds`），
+ * 现在两者各占一位：当前交付的官方 Mod 均明确对用户可见可停，外部安装的 Mod 也对用户可见；
+ * 可选位由随包注册侧显式给（`optionalBundledModIds`），
  * mod 仍不能自报——否则恶意 mod 自称基础设施就能把自己藏进注册表看不见的地方。
  */
 function deriveModVisibility(

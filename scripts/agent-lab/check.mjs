@@ -115,10 +115,23 @@ for (const task of DesktopRealTaskCatalog) {
   if (!Array.isArray(parameters?.scenarioEvents) || parameters.scenarioEvents.length < 1) {
     fail(`${task.id} did not project user events into its continuous journey`)
   }
+  const finalReview = parameters.scenarioEvents.find(
+    (event) => event?.id === 'final-delivery-review'
+  )
+  if (finalReview?.trigger?.kind !== 'after-first-settle') {
+    fail(`${task.id} lacks a post-completion delivery review turn`)
+  }
   const expectedMode = profile.executionMode === 'plan-reviewed' ? 'plan' : 'goal'
   if (parameters.config?.executionModes?.[0] !== expectedMode) {
     fail(`${task.id} did not project its goal/plan execution mode`)
   }
+}
+
+const contextMarathon = DesktopRealTaskCatalog.find(
+  (task) => task.labels.includes('marathon') && task.labels.includes('context-pressure')
+)
+if (!contextMarathon || scenarioProfile(contextMarathon).userEvents.length < 5) {
+  fail('scenario bank lacks a multi-phase context-pressure marathon')
 }
 
 if (
@@ -208,9 +221,13 @@ for (const argument of ['--help', '-h', 'help']) {
     'probe',
     'observe',
     'abort',
+    'analyze-sample',
     'clean',
   ]) {
     if (!result.stdout.includes(command)) fail(`CLI ${argument} no longer documents ${command}`)
+  }
+  if (!result.stdout.includes('--warn-after-ms')) {
+    fail(`CLI ${argument} no longer documents the external no-progress threshold`)
   }
 }
 

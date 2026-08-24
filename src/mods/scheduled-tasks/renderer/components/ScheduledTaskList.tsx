@@ -3,6 +3,7 @@ import { PauseIcon, PencilSimpleIcon, PlayIcon, StopIcon, TrashIcon } from '@pho
 import { isBlank, last } from '@velaros-ai/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
+import { TaskList, TaskListRow } from '@velaros-ai/ui/product/layout/TaskWorkspace'
 
 import type { ScheduledTask } from '@velaros/ipc'
 
@@ -45,52 +46,30 @@ export function ScheduledTaskList({
   const { t } = useI18n()
 
   return (
-    <div className={cx('taskListScrollArea')}>
-      <div className={cx('taskList')}>
-        {tasks.map((task) => {
-          const selected = selectedTaskId === task.id
-          const workspaceLabel = getScheduledTaskWorkspaceLabel(task)
-          const taskNeedsRelease = task.running === true || !task.enabled
+    <TaskList>
+      {tasks.map((task) => {
+        const selected = selectedTaskId === task.id
+        const workspaceLabel = getScheduledTaskWorkspaceLabel(task)
+        const taskNeedsRelease = task.running === true || !task.enabled
 
-          return (
-            <div
-              key={task.id}
-              className={cx(
-                'taskListRow',
-                'taskUnifiedCard',
-                selected && 'taskListRowActive',
-                !task.enabled && 'taskListRowPaused'
-              )}
-              aria-current={selected ? 'page' : undefined}
-            >
-              <button
-                type="button"
-                className={cx('taskRowSelectButton')}
-                onClick={() => onSelect(task)}
-              >
-                <WorkspaceSpaceStatusIcon
-                  space={getScheduledTaskSpace(task)}
-                  tone={task.running === true ? 'running' : !task.enabled ? 'paused' : 'default'}
-                />
-                <span className={cx('taskRowMain')}>
-                  <span className={cx('taskTitleRow')}>
-                    <span className={cx('taskName')}>{task.name}</span>
-                    {!!workspaceLabel && (
-                      <span className={cx('taskWorkspace')}>{workspaceLabel}</span>
-                    )}
-                  </span>
-                </span>
-                {!taskNeedsRelease && (
-                  <span className={cx('taskSchedule')}>
-                    {getScheduledTaskScheduleSummary(task, t)}
-                  </span>
-                )}
-              </button>
-
-              <div
-                className={cx('taskRowActions', taskNeedsRelease && 'taskRowActionsFixed')}
-                aria-label={t('tasksPage.taskActions')}
-              >
+        return (
+          <TaskListRow
+            key={task.id}
+            selected={selected}
+            subdued={!task.enabled}
+            forceActionsVisible={taskNeedsRelease}
+            leading={
+              <WorkspaceSpaceStatusIcon
+                space={getScheduledTaskSpace(task)}
+                tone={task.running === true ? 'running' : !task.enabled ? 'paused' : 'default'}
+              />
+            }
+            title={task.name}
+            metadata={workspaceLabel || undefined}
+            trailing={taskNeedsRelease ? undefined : getScheduledTaskScheduleSummary(task, t)}
+            onSelect={() => onSelect(task)}
+            actions={
+              <div aria-label={t('tasksPage.taskActions')}>
                 {task.running === true ? (
                   !!onTerminateRun && (
                     <IconButton
@@ -177,11 +156,11 @@ export function ScheduledTaskList({
                   </>
                 )}
               </div>
-            </div>
-          )
-        })}
-      </div>
-    </div>
+            }
+          />
+        )
+      })}
+    </TaskList>
   )
 }
 

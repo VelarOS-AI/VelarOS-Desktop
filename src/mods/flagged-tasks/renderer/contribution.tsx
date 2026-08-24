@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react'
+import { FlagPennantIcon } from '@phosphor-icons/react'
 
 import type { DesktopRendererModContribution } from '../../rendererCatalog'
 import { FlaggedTasksModId } from '../identity'
@@ -8,10 +9,25 @@ const LazyFlaggedTaskSuggestionCard = lazy(async () =>
     default: module.FlaggedTaskSuggestionCard,
   }))
 )
+const LazyFlaggedTasksPage = lazy(() => import('./pages/FlaggedTasksPage'))
 
 export const FlaggedTasksRendererContribution = {
   modId: FlaggedTasksModId,
-  pages: [],
+  pages: [
+    {
+      id: 'flagged-tasks',
+      path: '/flagged-tasks',
+      labelKey: 'flaggedTasksPage.title',
+      icon: FlagPennantIcon,
+      order: 23,
+      showInSidebar: true,
+      render: () => (
+        <Suspense fallback={null}>
+          <LazyFlaggedTasksPage />
+        </Suspense>
+      ),
+    },
+  ],
   settingsSections: [],
   sidebarSlots: [],
   conversationRenderSlots: {

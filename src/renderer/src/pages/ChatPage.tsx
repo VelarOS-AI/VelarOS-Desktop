@@ -21,6 +21,7 @@ import type { ChatInputSkillOption } from '@velaros-ai/ui/conversation/composer'
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { ChatWindow } from '@components/chat/ChatWindow'
 import { useMemoizedFn } from '@hooks/generic'
+import { useSpaceRuntimeAvailability } from '@hooks/workspace/useSpaceRuntimeGates'
 import { findWorkspaceRootForPath } from '@utils/workspace/workspacePath.utils'
 import { useChatPageSurface } from '@/features/chat/hooks/useChatPageSurface'
 import { ChatCommandConsoleEntryPoint } from '@/features/chat/surfaces/ChatCommandConsoleEntryPoint'
@@ -120,7 +121,9 @@ function LocalChatPage({
     leaveBrowserSite,
     persistedWorkspace,
   } = browser
-  const isBrowserLayoutActive = shouldPresentBrowserWorkspaceStage(session.space)
+  const browserModAvailable = useSpaceRuntimeAvailability(WorkspaceSpaceKind.Browser).available
+  const isBrowserLayoutActive =
+    browserModAvailable && shouldPresentBrowserWorkspaceStage(session.space)
   const modShellOverview = useShellModOverview()
   // Mod 工具卡渲染器注册在页面层，与具体布局外壳解耦。
   useModToolCardRegistrations(modShellOverview)
@@ -141,6 +144,10 @@ function LocalChatPage({
       targetUrl: url,
     })
     if (action.kind === 'ignore' || browserLinkOpenInFlightRef.current === action.url) return
+    if (!browserModAvailable) {
+      window.open(action.url, '_blank', 'noopener,noreferrer')
+      return
+    }
 
     browserLinkOpenInFlightRef.current = action.url
     try {
@@ -296,9 +303,6 @@ function LocalChatPage({
     <ChatSessionPaneSurface
       capabilities={{ composer, execution }}
       composerControl={composer.control}
-      composerDensity={
-        variant === 'side' && chromeState.browserChatPopoutOpen ? 'compact' : 'default'
-      }
       conversation={conversation.conversationState}
       conversationRefreshKey={scopedConversationRefreshKey}
       followLocked={conversation.followLocked}
@@ -325,34 +329,33 @@ function LocalChatPage({
   )
   const chatPane = renderChatPane()
   const fullChatPane = renderChatPane(EmptyChatWorkspaceStageFileActions, 'default')
-  const workspaceChromeChatPane =
-    isBrowserLayoutActive ? (
-      chatPane
-    ) : (
-      <Suspense fallback={chatPane}>
-        <LazyChatWorkspaceStageChrome
-          activeWorkspaceSpace={session.space}
-          debugOpen={debug.open}
-          isSystemWorkspaceActive={workspace.isSystemWorkspaceActive}
-          messages={session.messages}
-          requestedWorkspacePath={activeRequestedWorkspacePath}
-          requestedSystemWorkspacePath={requestedSystemWorkspacePath}
-          requestedSkillPreview={requestedSkillPreview}
-          sessionId={session.id}
-          selectedWorkerThreadId={selectedWorkerThreadId}
-          workerThreadOpenRequestKey={workerThreadOpenRequestKey}
-          workerThreads={session.workerThreads}
-          projectRoots={workspace.projectRoots}
-          workspaceRootPath={workspace.activeProjectRootPath}
-          onOpenBrowserLink={openBrowserLink}
-          onSelectedWorkerThreadIdChange={setSelectedWorkerThreadId}
-          onRequestedSystemWorkspacePathConsumed={clearRequestedSystemWorkspacePath}
-          onRequestedWorkspacePathConsumed={clearRequestedWorkspacePath}
-        >
-          {(workspaceStageActions) => renderChatPane(workspaceStageActions)}
-        </LazyChatWorkspaceStageChrome>
-      </Suspense>
-    )
+  const workspaceChromeChatPane = isBrowserLayoutActive ? (
+    chatPane
+  ) : (
+    <Suspense fallback={chatPane}>
+      <LazyChatWorkspaceStageChrome
+        activeWorkspaceSpace={session.space}
+        debugOpen={debug.open}
+        isSystemWorkspaceActive={workspace.isSystemWorkspaceActive}
+        messages={session.messages}
+        requestedWorkspacePath={activeRequestedWorkspacePath}
+        requestedSystemWorkspacePath={requestedSystemWorkspacePath}
+        requestedSkillPreview={requestedSkillPreview}
+        sessionId={session.id}
+        selectedWorkerThreadId={selectedWorkerThreadId}
+        workerThreadOpenRequestKey={workerThreadOpenRequestKey}
+        workerThreads={session.workerThreads}
+        projectRoots={workspace.projectRoots}
+        workspaceRootPath={workspace.activeProjectRootPath}
+        onOpenBrowserLink={openBrowserLink}
+        onSelectedWorkerThreadIdChange={setSelectedWorkerThreadId}
+        onRequestedSystemWorkspacePathConsumed={clearRequestedSystemWorkspacePath}
+        onRequestedWorkspacePathConsumed={clearRequestedWorkspacePath}
+      >
+        {(workspaceStageActions) => renderChatPane(workspaceStageActions)}
+      </LazyChatWorkspaceStageChrome>
+    </Suspense>
+  )
   const [debugPanelWidthExpanded, setDebugPanelWidthExpanded] = useState(false)
   const debugPane = optionalWhenLazy(debug.open, () => (
     <Suspense fallback={null}>

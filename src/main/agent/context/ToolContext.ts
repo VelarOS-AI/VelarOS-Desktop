@@ -1,5 +1,4 @@
 import { BrowserToolContext } from '@mods/browser/main/context/BrowserTools'
-import { desktopDevelopmentToolApi } from '@mods/development/main/tools/CodeIntelligence'
 import { requireMemoryBackendVerb } from '@mods/memory/main/BackendVerbs'
 import { resolveDesktopMemoryScope } from '@mods/memory/main/DesktopMemoryScope'
 import { ProjectToolContextBuilder } from '@mods/project/main/context/ProjectTools'
@@ -886,7 +885,6 @@ class ToolContextBuilder {
       feedback: this.feedbackApi,
       skills,
       project,
-      development: desktopDevelopmentToolApi,
       office,
       workspaceSandbox: args.workspaceSandbox,
       hostSandbox: args.hostSandbox,

@@ -17,7 +17,7 @@
 - 维护 Electron 主进程启动时的全局生命周期。
 - 按发行清单装配 Browser 等随包 Mod；Scheduled Tasks 作为官方可安装 Mod 在正式发行默认不携带，
   未安装/未激活时不得注册其 main contribution。
-- 从同一 catalog 选择 System、Project、Browser、Development、Memory、Web Search、
+- 从同一 catalog 选择 System、Project、Browser、Memory、Web Search、
   Office、Computer Use、Agent Engines、Web Agent Bridge 与 Scheduled Tasks；main 与 renderer
   main/renderer contribution catalog 必须与 `identityCatalog.ts` 同构；renderer 不得为了
   同构校验导入会物化 manifest/bindings 的 `catalog.ts`。

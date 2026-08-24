@@ -2,10 +2,7 @@
  * 根运行时：Hash 路由、启动引导序列，以及主应用分包的按需加载。
  */
 import { type ReactElement, Suspense } from 'react'
-import {
-  DesktopModRuntimeProviders,
-  resolveDesktopModSpecialWindow,
-} from '@mods/rendererCatalog'
+import { DesktopModRuntimeProviders, resolveDesktopModSpecialWindow } from '@mods/rendererCatalog'
 import { HashRouter } from 'react-router-dom'
 
 import {
@@ -13,6 +10,7 @@ import {
   RenderErrorBoundary,
   renderErrorSelfHealPort,
 } from '@components/shell/RenderErrorBoundary'
+import { useShellModOverview } from '@/features/shell/contributions/useShellContributions'
 import { I18nProvider, StaticI18nProvider } from '@/i18n/provider'
 
 import { AppConfigProvider } from '../hooks/app/provider/AppConfigProvider'
@@ -23,7 +21,8 @@ import { ModelPricingProvider } from './pricing/ModelPricingContext'
 import { StartupSequence } from './StartupSequence'
 
 function RootRuntime(): ReactElement {
-  const specialWindow = resolveDesktopModSpecialWindow()
+  const modOverview = useShellModOverview()
+  const specialWindow = resolveDesktopModSpecialWindow(modOverview)
 
   if (specialWindow)
     return (

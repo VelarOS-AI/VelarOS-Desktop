@@ -56,7 +56,7 @@
 
 - 修改模块前先读对应文档的职责、入口和验证要求。
 - 新增官方业务先建立完整 `src/mods/<id>` 骨架；空 main/renderer 轴也必须显式导出空 contribution，
-  禁止内置专用装载旁路。当前官方闭集为 System / Project / Browser / Development /
+  禁止内置专用装载旁路。当前官方闭集为 System / Project / Browser /
   Memory / Web Search / Office / Computer Use / Agent Engines / Web Agent Bridge /
   Scheduled Tasks / Flagged Tasks / CLI Connectors。Browser 固定为隐藏内置 Mod，Scheduled Tasks 是正式发行默认不携带
   的官方可安装 Mod，不能因源码存在而自动进入发行包；Flagged Tasks 与 CLI Connectors

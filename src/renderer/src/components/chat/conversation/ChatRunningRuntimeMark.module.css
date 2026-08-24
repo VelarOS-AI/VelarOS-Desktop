@@ -7,11 +7,12 @@
 /*
  * 帆标是**品牌件**：固定 28px、墨色写死 `--velar-brand-ink: #181818`（为落地页白底调的）。
  * 这一行是 12px 正文旁的行首标记，只在挂载点降尺寸，保留品牌件原本的
- * 黑色墨色与帆船动画。
+ * 黑色墨色，并在挂载点只给帆面加连续形变：不改位置、不改透明度，所以不会上下跳或闪烁。
  *
  * 所以是两层壳 + 一条高一级的覆盖：
- *  - `.sailMarkScale` 自己承担缩放定位——**帆标 root 的 transform 一个字都不能碰**，
- *    它的进场循环动画就写在 root 的 transform 上，覆盖等于关掉动画；
+ *  - `.sailMarkScale` 自己承担缩放定位；
+ *  - 帆标使用 still 基态，避免组件库 intro/steady 的位移与透明度动画；
+ *  - `.animatedSailMark` 只让 SVG 的帆面与帆线平滑鼓动，持续表达运行状态；
  *  - `svg`（0,1,1）压 `.tinySvg`（0,1,0）：去掉按 28px 调的投影，缩到这个尺度只剩一圈脏。
  */
 .sailMark {
@@ -30,6 +31,23 @@
 
 .sailMark svg {
   filter: none;
+}
+
+.animatedSailMark svg path:nth-of-type(2),
+.animatedSailMark svg path:nth-of-type(3) {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: chat-running-sail-billow 2.4s ease-in-out infinite;
+}
+
+@keyframes chat-running-sail-billow {
+  0%,
+  100% {
+    transform: scaleX(0.98) skewY(0deg);
+  }
+  50% {
+    transform: scaleX(1.06) skewY(-3deg);
+  }
 }
 
 @keyframes chat-running-runtime-mark-breathe {

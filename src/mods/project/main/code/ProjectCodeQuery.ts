@@ -1,16 +1,16 @@
 /**
- * `development:query-code` 的 Desktop action 实现。
+ * `project:query-code` 的 Desktop CodeGraph 增强 action 实现。
  */
 import { toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import {
-  createDevelopmentToolApi,
-  type DevelopmentCodeIndexApi,
-  type DevelopmentIndexQuery,
+  createProjectCodeQuery,
+  type ProjectCodeIndexApi,
+  type ProjectCodeIndexQuery,
 } from '@velaros-ai/development/runtime'
 import type { ProjectToolContext } from '@velaros-ai/project/agent'
 
-import { codeIntelligenceService } from '../Runtime'
+import { codeIntelligenceService } from './Runtime'
 
 /** provider 侧符号种类的闭集类型（真身在 Platform，这里按调用签名反查，不另抄一份类型）。 */
 type CodeNodeKind = NonNullable<Parameters<typeof codeIntelligenceService.searchNodes>[0]['kind']>
@@ -277,8 +277,8 @@ async function codeIndexStatus(_input: Record<string, never>, ctx: ProjectToolCo
   }
 }
 
-async function executeDevelopmentIndexQuery(
-  input: DevelopmentIndexQuery,
+async function executeProjectCodeIndexQuery(
+  input: ProjectCodeIndexQuery,
   ctx: ProjectToolContext
 ): Promise<unknown> {
   const parsed = input
@@ -345,15 +345,15 @@ async function executeDevelopmentIndexQuery(
     }
     default:
       parsed satisfies never
-      throw new AppError('VALIDATION', 'Unsupported development:query-code action.')
+      throw new AppError('VALIDATION', 'Unsupported project:query-code CodeGraph action.')
   }
 }
 
-const desktopDevelopmentCodeIndexApi: DevelopmentCodeIndexApi = {
+const desktopProjectCodeIndexApi: ProjectCodeIndexApi = {
   isAvailable: () => codeIntelligenceService.available,
-  query: executeDevelopmentIndexQuery,
+  query: executeProjectCodeIndexQuery,
 }
 
-const desktopDevelopmentToolApi = createDevelopmentToolApi(desktopDevelopmentCodeIndexApi)
+const desktopProjectCodeQuery = createProjectCodeQuery(desktopProjectCodeIndexApi)
 
-export { desktopDevelopmentToolApi }
+export { desktopProjectCodeQuery }

@@ -24,18 +24,14 @@ import {
 } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
-import { useEnabledGatedWorkspaceSpaces } from '@hooks/workspace/useSpaceRuntimeGates'
+import { useEnterableWorkspaceSpaces } from '@hooks/workspace/useSpaceRuntimeGates'
 import { useWorkspaceSessionControlViewModel } from '@hooks/workspace/useWorkspaceSessionControlViewModel'
 import { OnboardingCloseWorkspaceDockMenusEventName } from '@utils/onboarding/onboardingInteractionEvents'
 import { buildChatSpaceDockContributions } from '@/features/shell/contributions/builtinShellContributions'
 import { materializeModShellDockContributions } from '@/features/shell/contributions/modShellContributionModel'
 import { getShellContributionSpaceIconId } from '@/features/shell/contributions/shellContributionIcons'
-import {
-  resolveVisibleShellContributions,
-} from '@/features/shell/contributions/shellContributionRegistry'
-import {
-  ShellDockContributionCell,
-} from '@/features/shell/contributions/ShellContributionSurfaces'
+import { resolveVisibleShellContributions } from '@/features/shell/contributions/shellContributionRegistry'
+import { ShellDockContributionCell } from '@/features/shell/contributions/ShellContributionSurfaces'
 import {
   useShellIntentPorts,
   useShellModOverview,
@@ -97,9 +93,9 @@ export function ChatSpaceSwitcher({
   const { debugFeaturesEnabled } = useRendererPreferences()
   const shellIntentPorts = useShellIntentPorts()
   const modShellOverview = useShellModOverview()
-  // 门控空间的可见性一律走注册表 + 运行门探针：切换器不再认识具体空间，也不再各自
-  // 内联读一次「外部引擎」开关。新增 gated 空间只要在注册表写清 runtimeGate，这里自动罩住。
-  const enabledGatedSpaces = useEnabledGatedWorkspaceSpaces()
+  // 分类段与「添加工作区」入口都读同一份实时可新建集合。default 空间也可以有
+  // Mod 运行门，因此不能只传「gated 那一档」，否则 System/Project/Browser 关闭后仍会留入口。
+  const enterableSpaces = useEnterableWorkspaceSpaces()
 
   useEffect(() => {
     const closeWorkspaceMenus = (): void => {
@@ -129,7 +125,7 @@ export function ChatSpaceSwitcher({
       isBrowserStartPageActive: browserStartPageActive,
     },
     t,
-    enabledGatedSpaces,
+    enterableSpaces,
   })
   const menuActions = resolveChatSpaceSwitcherMenuActions({
     currentSession,
@@ -138,7 +134,7 @@ export function ChatSpaceSwitcher({
       isBrowserStartPageActive: browserStartPageActive,
     },
     t,
-    enabledGatedSpaces,
+    enterableSpaces,
   })
   const menuActionsForSpace = (space: WorkspaceSpaceKind): ChatSpaceSwitcherMenuAction[] =>
     menuActions.filter((action) => action.space === space)

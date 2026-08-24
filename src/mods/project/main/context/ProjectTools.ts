@@ -3,6 +3,7 @@ import { withProjectApproval } from '@velaros-ai/project/composition'
 
 import { assertUnattendedShellCommandAllowed } from '../../../../main/agent/context/UnattendedToolPolicy'
 import type { DesktopToolProjectApi } from '../../../../main/tools/ToolTypes'
+import { desktopProjectCodeQuery } from '../code/ProjectCodeQuery'
 import type {
   DesktopProjectAuthorizationArgs,
   ProjectKernelRegistry,
@@ -68,6 +69,7 @@ class ProjectToolContextBuilder {
           abortSignal ?? args.abortSignal
         )
       },
+      queryCode: desktopProjectCodeQuery,
     }
   }
 }

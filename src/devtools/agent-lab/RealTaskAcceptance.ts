@@ -41,6 +41,7 @@ export interface AcceptanceContext {
 
 const AcceptanceFeatureRevisions: Readonly<Record<string, number>> = Object.freeze({
   'kind:filesystem-state+parameter:allowMissingFinalLineEnding': 2,
+  'kind:json+parameter:properties': 2,
   'parameter:maxReadLinesPerCall': 1,
   'parameter:requireBoundedReadsFor': 2,
   'parameter:requiredTextGroups': 2,
@@ -544,6 +545,7 @@ async function evaluateJson(
   try {
     const value = JSON.parse(await readFile(safeWorkspacePath(context.workspaceRoot, path), 'utf8'))
     const actual = property ? readJsonPath(value, property) : value
+    const hasExpected = Object.prototype.hasOwnProperty.call(contract.parameters, 'equals')
     const expected = contract.parameters.equals
     const propertyLabel = property ? `:${property}` : ''
     const expectedRootKeys = stringArrayParameter(contract, 'rootKeyOrder')
@@ -553,18 +555,52 @@ async function evaluateJson(
         typeof value === 'object' &&
         !Array.isArray(value) &&
         JSON.stringify(Object.keys(value)) === JSON.stringify(expectedRootKeys))
-    const valueMatches =
-      typeof expected === 'object'
+    const valueMatches = !hasExpected
+      ? true
+      : typeof expected === 'object'
         ? canonicalJsonStringify(actual) === canonicalJsonStringify(expected)
         : Object.is(actual, expected)
-    return valueMatches && rootKeyOrderMatches
+    const propertyFailures = Object.entries(recordParameter(contract, 'properties')).flatMap(
+      ([jsonPath, expectationValue]) => {
+        if (!expectationValue || typeof expectationValue !== 'object' || Array.isArray(expectationValue)) return [`${jsonPath} has an invalid expectation`]
+        const expectation = expectationValue as Readonly<Record<string, unknown>>
+        const propertyActual = readJsonPath(value, jsonPath)
+        const failures: string[] = []
+        if (
+          Object.prototype.hasOwnProperty.call(expectation, 'equals') &&
+          canonicalJsonStringify(propertyActual) !== canonicalJsonStringify(expectation.equals)
+        ) {
+          failures.push(`${jsonPath} expected ${JSON.stringify(expectation.equals)}`)
+        }
+        const anyOf = Array.isArray(expectation.anyOf) ? expectation.anyOf : []
+        if (
+          anyOf.length > 0 &&
+          !anyOf.some(
+            (candidate) => canonicalJsonStringify(propertyActual) === canonicalJsonStringify(candidate)
+          )
+        ) {
+          failures.push(`${jsonPath} expected one of ${JSON.stringify(anyOf)}`)
+        }
+        const text = String(propertyActual ?? '')
+        const missingPatterns = Array.isArray(expectation.requiredPatterns)
+          ? expectation.requiredPatterns
+              .filter((pattern): pattern is string => typeof pattern === 'string')
+              .filter((pattern) => !new RegExp(pattern, 'iu').test(text))
+          : []
+        if (missingPatterns.length > 0) {
+          failures.push(`${jsonPath} missing patterns ${missingPatterns.join(', ')}`)
+        }
+        return failures
+      }
+    )
+    return valueMatches && rootKeyOrderMatches && propertyFailures.length === 0
       ? assertion(contract, 'pass', `${path}${propertyLabel} matches`, [
           `json:${path}${propertyLabel}`,
         ])
       : assertion(
           contract,
           'fail',
-          `${path}${propertyLabel} expected ${JSON.stringify(expected)}, received ${JSON.stringify(actual)}`,
+          `${path}${propertyLabel} expected ${hasExpected ? JSON.stringify(expected) : 'semantic properties'}, received ${JSON.stringify(actual)}${propertyFailures.length > 0 ? `; ${propertyFailures.join('; ')}` : ''}`,
           [`json:${path}${propertyLabel}`]
         )
   } catch (error) {

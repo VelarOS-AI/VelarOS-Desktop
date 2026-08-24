@@ -104,9 +104,8 @@ export class FlaggedTaskRepository {
   }
 
   public get(taskId: string): Nullable<FlaggedTaskRecord> {
-    const row = this.db
-      .prepare('SELECT * FROM flagged_tasks WHERE id = ? LIMIT 1')
-      .get(taskId) as FlaggedTaskRow | undefined
+    const row = this.db.prepare('SELECT * FROM flagged_tasks WHERE id = ? LIMIT 1').get(taskId) as
+      FlaggedTaskRow | undefined
     return row ? this.mapRecord(row) : null
   }
 
@@ -129,14 +128,25 @@ export class FlaggedTaskRepository {
     return rows.map((row) => this.mapRecord(row))
   }
 
+  public listAll(): FlaggedTaskRecord[] {
+    const rows = this.db
+      .prepare('SELECT * FROM flagged_tasks ORDER BY updated_at DESC')
+      .all() as FlaggedTaskRow[]
+    return rows.map((row) => this.mapRecord(row))
+  }
+
   public listByWorkspaceRoot(workspaceRoot: Nullable<string>): FlaggedTaskRecord[] {
     const rows = (
       workspaceRoot
         ? this.db
-            .prepare('SELECT * FROM flagged_tasks WHERE workspace_root = ? ORDER BY updated_at DESC')
+            .prepare(
+              'SELECT * FROM flagged_tasks WHERE workspace_root = ? ORDER BY updated_at DESC'
+            )
             .all(workspaceRoot)
         : this.db
-            .prepare('SELECT * FROM flagged_tasks WHERE workspace_root IS NULL ORDER BY updated_at DESC')
+            .prepare(
+              'SELECT * FROM flagged_tasks WHERE workspace_root IS NULL ORDER BY updated_at DESC'
+            )
             .all()
     ) as FlaggedTaskRow[]
     return rows.map((row) => this.mapRecord(row))
@@ -162,13 +172,13 @@ export class FlaggedTaskRepository {
         `UPDATE flagged_tasks
          SET status = @status,
              summary = COALESCE(@summary, summary),
-             updated_at = @updated_at
+             updated_at = MAX(@updated_at, updated_at + 1)
          WHERE id = @id`
       )
       .run({ id: taskId, status, summary, updated_at: updatedAt })
-    if (result.changes !== 1) throw new AppError('NOT_FOUND', '建议任务不存在或已被清理。')
+    if (result.changes !== 1) throw new AppError('NOT_FOUND', '改进项不存在或已被清理。')
     const record = this.get(taskId)
-    if (!record) throw new AppError('NOT_FOUND', '建议任务不存在或已被清理。')
+    if (!record) throw new AppError('NOT_FOUND', '改进项不存在或已被清理。')
     return record
   }
 

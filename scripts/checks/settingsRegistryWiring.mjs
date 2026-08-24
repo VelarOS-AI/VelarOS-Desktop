@@ -95,6 +95,7 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
 
   step('① 领域分组：同领域多条分区共存（builtin + mod 同构，非一 tab 一渲染器）', () => {
     const index = buildFull([
+      contribution('builtin.system', 'system'),
       contribution('mod.acme.system', 'system', {
         order: 500,
         source: { modId: 'acme', modName: 'Acme' },
@@ -110,6 +111,7 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
 
   step('① 排序稳定：先 order 升序，同 order 按 id 字典序', () => {
     const index = buildFull([
+      contribution('builtin.system', 'system'),
       contribution('mod.zzz.a', 'system', { order: 5, source: { modId: 'zzz', modName: 'Z' } }),
       contribution('mod.aaa.a', 'system', { order: 5, source: { modId: 'aaa', modName: 'A' } }),
     ])
@@ -120,7 +122,14 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
   })
 
   step('① id 重复 → 拒绝（后者胜会让界面取决于注册顺序，不可复现）', () => {
-    assert.throws(() => buildFull([contribution('builtin.system', 'system')]), /设置分区 id 重复/)
+    assert.throws(
+      () =>
+        buildFull([
+          contribution('builtin.system', 'system'),
+          contribution('builtin.system', 'system'),
+        ]),
+      /设置分区 id 重复/
+    )
   })
 
   step('① 未知领域 → 拒绝（不静默丢弃）', () => {
@@ -145,7 +154,9 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
     for (const domain of SettingsDomainsAllowedEmpty) {
       assert.equal(index.has(domain), false, `豁免领域「${domain}」不该被占位`)
     }
-    assert.deepEqual(ConditionalSettingsDomains, ['connectors', 'extensions'])
+    assert.deepEqual(ConditionalSettingsDomains, ['system', 'memory', 'connectors', 'extensions'])
+    assert.ok(SettingsDomainsAllowedEmpty.includes('system'))
+    assert.ok(SettingsDomainsAllowedEmpty.includes('memory'))
     assert.ok(SettingsDomainsAllowedEmpty.includes('connectors'))
     assert.ok(SettingsDomainsAllowedEmpty.includes('extensions'))
   })
@@ -336,6 +347,7 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
   step('③ 分区归入声明的功能领域区，并可与 builtin 分区同域共存', () => {
     const bindings = collectModSettingsGroupBindings({ ...overview, packs: [activePack] })
     const index = buildFull([
+      contribution('builtin.memory', 'memory'),
       contribution(`mod.${bindings[0].modId}.${bindings[0].group.id}`, bindings[0].group.domain, {
         order: bindings[0].group.order,
         source: { modId: bindings[0].modId, modName: bindings[0].modName },

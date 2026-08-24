@@ -27,7 +27,7 @@ bun run scripts:run package:linux
 
 官方可选 Mod 是否随 Desktop 正式版交付，由版本库内的
 [`resources/mods/release-mods.json`](../resources/mods/release-mods.json) 唯一决定。System、Project、
-Development、Memory、Web Search、Office、Computer Use、Agent Engines 与 Web Agent Bridge 是
+Memory、Web Search、Office、Computer Use、Agent Engines 与 Web Agent Bridge 是
 隐藏的必要内置 Mod，不受这份可选清单裁剪。Browser 是隐藏、
 受信的内置实验 Mod：普通用户看不到它，但发行构建可通过该清单决定是否随包交付；当前清单启用。
 
@@ -50,7 +50,7 @@ macOS 已接入 Developer ID 签名与 Apple notarization；Windows 暂无代码
 - 正式包强制关闭并隐藏“调试能力”设置，所有业务 `BrowserWindow` 禁用 DevTools，同时移除远程调试和 Node inspect 命令行入口。
 - Electron Fuses 关闭 `RunAsNode`、`NODE_OPTIONS` 和 Node CLI inspect，开启 ASAR 完整性校验并只允许从 `app.asar` 加载应用代码。
 - `app.asar.unpacked` 只允许原生二进制和数据；JS loader 留在受完整性保护的 ASAR 内。签名后还会校验 Developer ID、hardened runtime、公证票据与 Fuse 状态。
-- 资源插件与 Desktop 主程序分离，不进入安装包（**CloakBrowser 除外，见下方「CloakBrowser 内置」**）。Chromium locale 只保留中英文，压缩等级使用 `normal`，避免 `maximum` 带来的高耗时低收益。
+- 资源插件与 Desktop 主程序分离，不进入安装包（**CloakBrowser 除外，见下方「CloakBrowser 内置」**）。按需安装产物进入当前系统用户的 VelarOS 组织级共享资源根；Desktop、Workbench 等产品解析同一份，不在各自 `userData` 重复安装。Chromium locale 只保留中英文，压缩等级使用 `normal`，避免 `maximum` 带来的高耗时低收益。
 
 这些措施会显著提高篡改和直接阅读成本，但客户端代码无法做到绝对不可逆；真正的密钥和发布权限不能放进 Desktop。
 

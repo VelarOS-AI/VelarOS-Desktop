@@ -1,4 +1,3 @@
-import type { CodeIntelligenceService } from '@mods/development/main/Service'
 import { isEmpty, isFalse, isPresent, optionalWhenLazy } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { Logger } from '@velaros-ai/core/logger'
@@ -17,6 +16,7 @@ import { currentSystemPlatform as platformCompatibility } from '@velaros-ai/syst
 
 import type { DesktopProjectFilesChangedEvent } from '@velaros/ipc'
 
+import type { CodeIntelligenceService } from '../code/Service'
 import type { WorkspacePaths } from '../Paths'
 import type { CommandRunner } from '../storage/commands/Runner'
 

@@ -101,8 +101,8 @@ export const rendererIpc = {
       signOutCloudAccount: () => invokeIpc(IpcChannel.Account_SignOut),
       getCloudAccountSnapshot: () => invokeIpc(IpcChannel.Account_GetSnapshot),
       getPublicModelCostCatalog: () => invokeIpc(IpcChannel.Account_GetPublicModelCostCatalog),
-      updateCloudManagedModelTier: (tier) =>
-        invokeIpc(IpcChannel.Account_UpdateManagedModelTier, tier),
+      updateCloudManagedModelSelection: (model) =>
+        invokeIpc(IpcChannel.Account_UpdateManagedModelSelection, model),
       submitCloudAccountFeedback: (input) => invokeIpc(IpcChannel.Account_SubmitFeedback, input),
       openCloudWebsitePage: (target) => invokeIpc(IpcChannel.Account_OpenWebsitePage, target),
       openCloudAccountPage: (target) => invokeIpc(IpcChannel.Account_OpenAccountPage, target),
@@ -202,12 +202,14 @@ export const rendererIpc = {
     turnContextPeek: (request) => invokeIpc(IpcChannel.Chat_TurnContextPeek, request),
     onTurnContextChanged: (listener) => onIpc(IpcChannel.Chat_TurnContextChanged, listener),
     listFlaggedTasks: (sessionId) => invokeIpc(IpcChannel.Chat_FlaggedTaskList, { sessionId }),
+    listAllFlaggedTasks: () => invokeIpc(IpcChannel.Chat_FlaggedTaskListAll),
     listFlaggedTasksByRoot: (workspaceRoot) =>
       invokeIpc(IpcChannel.Chat_FlaggedTaskListByRoot, { workspaceRoot }),
     getFlaggedTaskDetail: (taskId) => invokeIpc(IpcChannel.Chat_FlaggedTaskDetail, { taskId }),
     acceptFlaggedTask: (taskId) => invokeIpc(IpcChannel.Chat_FlaggedTaskAccept, { taskId }),
     acceptFlaggedTasks: (taskIds) => invokeIpc(IpcChannel.Chat_FlaggedTaskAcceptMany, { taskIds }),
     dismissFlaggedTask: (taskId) => invokeIpc(IpcChannel.Chat_FlaggedTaskDismiss, { taskId }),
+    restoreFlaggedTask: (taskId) => invokeIpc(IpcChannel.Chat_FlaggedTaskRestore, { taskId }),
     onFlaggedTaskChanged: (listener) => onIpc(IpcChannel.Chat_FlaggedTaskChanged, listener),
     saveSessionState: (request) => invokeIpc(IpcChannel.Chat_SaveSessionState, request),
     deleteSessionState: (sessionId) => invokeIpc(IpcChannel.Chat_DeleteSessionState, { sessionId }),
@@ -349,8 +351,7 @@ export const rendererIpc = {
     setWebSearchApiKey: (request) => invokeIpc(IpcChannel.WebSearch_SetApiKey, request),
     getMediaGenerationCredentialStatus: (request) =>
       invokeIpc(IpcChannel.MediaGeneration_GetCredentialStatus, request),
-    setMediaGenerationApiKey: (request) =>
-      invokeIpc(IpcChannel.MediaGeneration_SetApiKey, request),
+    setMediaGenerationApiKey: (request) => invokeIpc(IpcChannel.MediaGeneration_SetApiKey, request),
     getToolOverview: () => invokeIpc(IpcChannel.Tool_GetOverview),
     listAppResourcePlugins: () => invokeIpc(IpcChannel.System_ListAppResourcePlugins),
     listMods: () => invokeIpc(IpcChannel.System_ListMods),

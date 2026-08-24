@@ -27,7 +27,6 @@ import {
   type FeedbackSubmission,
   isVelarModelServiceAuthorized,
   type ManagedModelConfig,
-  type ManagedModelTier,
   StandardCloudFeatureAccess,
 } from './cloudAccountModel'
 interface CloudFeatureAccess extends CloudFeatureAccessSnapshot {
@@ -42,7 +41,7 @@ interface CloudAccountContextValue {
   readonly signInWithGoogle: () => Promise<void>
   readonly signOut: () => Promise<void>
   readonly submitFeedback: (input: FeedbackSubmission) => Promise<{ readonly id: string }>
-  readonly updateManagedModelTier: (tier: ManagedModelTier) => Promise<void>
+  readonly updateManagedModelSelection: (model: string) => Promise<void>
   readonly openWebsitePage: (target: CloudWebsitePageTarget) => Promise<void>
   readonly openAccountPage: (target: CloudAccountPageTarget) => Promise<void>
 }
@@ -80,8 +79,8 @@ export function readCloudAccountBridge(): CloudAccountBridge | undefined {
     signInWithGoogle: () => unwrap(rendererIpc.app.account.signInCloudAccountWithGoogle({})),
     getSnapshot: () => unwrap(rendererIpc.app.account.getCloudAccountSnapshot()),
     getPublicModelCostCatalog: () => unwrap(rendererIpc.app.account.getPublicModelCostCatalog()),
-    updateManagedModelTier: (tier) =>
-      unwrap(rendererIpc.app.account.updateCloudManagedModelTier(tier)),
+    updateManagedModelSelection: (model) =>
+      unwrap(rendererIpc.app.account.updateCloudManagedModelSelection(model)),
     signOut: () => unwrap(rendererIpc.app.account.signOutCloudAccount()),
     submitFeedback: (input) =>
       unwrap(
@@ -209,8 +208,8 @@ export function CloudAccountProvider({
     [invokeAuthenticated, previewEnabled]
   )
 
-  const updateManagedModelTier = useCallback(
-    async (tier: ManagedModelTier): Promise<void> => {
+  const updateManagedModelSelection = useCallback(
+    async (model: string): Promise<void> => {
       if (previewEnabled) {
         setState((current) =>
           current.status === 'ready' && current.snapshot.managedModel
@@ -222,7 +221,7 @@ export function CloudAccountProvider({
                     ...current.snapshot.managedModel,
                     routePolicy: {
                       ...current.snapshot.managedModel.routePolicy,
-                      selectedTier: tier,
+                      selectedModel: model,
                     },
                   },
                 },
@@ -233,7 +232,9 @@ export function CloudAccountProvider({
       }
       const bridge = readCloudAccountBridge()
       if (!bridge) throw new AppError('NETWORK', '请先登录 VelarOS。')
-      const managedModel = await invokeAuthenticated(() => bridge.updateManagedModelTier(tier))
+      const managedModel = await invokeAuthenticated(() =>
+        bridge.updateManagedModelSelection(model)
+      )
       setState((current) =>
         current.status === 'ready'
           ? { ...current, snapshot: { ...current.snapshot, managedModel } }
@@ -364,7 +365,7 @@ export function CloudAccountProvider({
     signInWithGoogle,
     signOut,
     submitFeedback,
-    updateManagedModelTier,
+    updateManagedModelSelection,
     openWebsitePage,
     openAccountPage,
   }

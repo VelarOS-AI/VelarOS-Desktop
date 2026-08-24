@@ -72,7 +72,7 @@ export interface CloudManagedModelConfig {
   enabled: boolean
   access: 'admin-authorized'
   providerId: 'velar'
-  displayName: 'Velar'
+  displayName: 'VelarOS'
   managed: true
   protocol: 'openai-chat-completions'
   endpointPath: '/v1/model'
@@ -90,10 +90,23 @@ export type CloudManagedModelTier = 'free' | 'lite' | 'balance' | 'pro' | 'extra
 
 export interface CloudManagedModelRoutePolicy {
   selectedTier: CloudManagedModelTier
+  selectedModel?: string
   tiers: ReadonlyArray<{
     tier: CloudManagedModelTier
     displayName: string
     status: 'available' | 'disabled' | 'not-configured'
+  }>
+  models: ReadonlyArray<{
+    id: string
+    label: string
+    status: 'available' | 'disabled' | 'not-configured'
+    pricing?: {
+      currency: 'USD'
+      inputUsdPerMillion: number
+      outputUsdPerMillion: number
+      source: 'openrouter'
+      updatedAt: string
+    }
   }>
 }
 

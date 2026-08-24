@@ -20,6 +20,17 @@ export interface DesktopExecutionEvidence {
   readonly endedAt: number
 }
 
+export interface DesktopExecutionIssueSummary {
+  readonly nativeRuns: number
+  readonly nativeRunErrors: number
+  readonly modelRequests: number
+  readonly modelRequestErrors: number
+  readonly modelStreamStalls: number
+  readonly toolExecutions: number
+  readonly toolExecutionErrors: number
+  readonly errorCodes: Readonly<Record<string, number>>
+}
+
 function record(value: unknown): LedgerRecord | null {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as LedgerRecord)
@@ -55,19 +66,18 @@ function chatStorageRoot(override?: string): string {
   )
 }
 
-export async function readDesktopExecutionEvidence(
+async function readLedgerValues(
   sessionId: string,
   storageRoot?: string
-): Promise<DesktopExecutionEvidence | null> {
+): Promise<LedgerRecord[]> {
   const path = join(
     chatStorageRoot(storageRoot),
     'execution-spans',
     `${storageSessionDirectoryName(sessionId)}.jsonl`
   )
   const source = await readFile(path, 'utf8').catch(() => '')
-  if (!source) return null
-
-  const values = source
+  if (!source) return []
+  return source
     .split('\n')
     .filter((line) => line.trim())
     .flatMap((line) => {
@@ -78,6 +88,14 @@ export async function readDesktopExecutionEvidence(
         return []
       }
     })
+}
+
+export async function readDesktopExecutionEvidence(
+  sessionId: string,
+  storageRoot?: string
+): Promise<DesktopExecutionEvidence | null> {
+  const values = await readLedgerValues(sessionId, storageRoot)
+  if (values.length === 0) return null
   const run = values
     .filter((value) => value.category === 'run' && string(value.runId))
     .sort((left, right) => number(right.endedAt) - number(left.endedAt))[0]
@@ -98,5 +116,36 @@ export async function readDesktopExecutionEvidence(
     errorMessage: string(model?.errorMessage),
     startedAt: number(run.startedAt),
     endedAt: number(run.endedAt),
+  }
+}
+
+export async function readDesktopExecutionIssueSummary(
+  sessionId: string,
+  storageRoot?: string
+): Promise<DesktopExecutionIssueSummary> {
+  const values = await readLedgerValues(sessionId, storageRoot)
+  const runs = values.filter((value) => value.category === 'run')
+  const models = values.filter((value) => value.category === 'model')
+  const toolExecutions = values.filter((value) => value.category === 'tool')
+  const errorCodes = [...runs, ...models, ...toolExecutions].reduce<Record<string, number>>((counts, value) => {
+    const code = string(value.errorCode)
+    if (code) counts[code] = (counts[code] ?? 0) + 1
+    return counts
+  }, {})
+  return {
+    nativeRuns: runs.length,
+    nativeRunErrors: runs.filter((value) => value.status === 'error' || value.status === 'aborted')
+      .length,
+    modelRequests: models.length,
+    modelRequestErrors: models.filter(
+      (value) => value.status === 'error' || value.status === 'aborted'
+    ).length,
+    modelStreamStalls: models.filter((value) => value.errorCode === 'MODEL_STREAM_STALLED')
+      .length,
+    toolExecutions: toolExecutions.length,
+    toolExecutionErrors: toolExecutions.filter(
+      (value) => value.status === 'error' || value.status === 'aborted'
+    ).length,
+    errorCodes,
   }
 }

@@ -1,6 +1,8 @@
 // 走 core/contracts（浏览器安全档）而不是 composition/mod：本文件 renderer 也读，
 // 从装配侧取常量会把 CloakBrowser 启动器等 Node 侧依赖拖进渲染层 bundle。
 import { AgentEnginesModId } from '@mods/agent-engines/identity'
+import { ProjectModId } from '@mods/project/identity'
+import { SystemModId } from '@mods/system/identity'
 import { BrowserModId } from '@velaros-ai/browser/core/contracts'
 import { AppError } from '@velaros-ai/core/error'
 
@@ -55,7 +57,7 @@ export type SpaceRuntimeGate =
   | {
       kind: 'agent-mod'
       modId: string
-      /** 普通用户有界面入口时给出；隐藏的内置 Mod 不得指向一条不可达路径。 */
+      /** 普通用户有界面入口时给出；宿主私有基础件不得指向一条不可达路径。 */
       settingsPath?: string
       settingsCommand?: string
     }
@@ -102,7 +104,12 @@ const descriptors: readonly SpaceDescriptor[] = [
       '当前是系统工作区：处理本机文件、进程、桌面、Office 与计划任务。以当前系统状态为准，并用可验证结果收口。',
     turnContextSourceIds: ['task.lifecycle', 'memory.recall'],
     availability: 'default',
-    runtimeGate: null,
+    runtimeGate: {
+      kind: 'agent-mod',
+      modId: SystemModId,
+      settingsPath: 'Mods → 系统',
+      settingsCommand: 'node scripts/tools/velar-hooks.mjs navigate --page mods',
+    },
   },
   {
     id: Scope.Project,
@@ -124,7 +131,12 @@ const descriptors: readonly SpaceDescriptor[] = [
       'memory.recall',
     ],
     availability: 'default',
-    runtimeGate: null,
+    runtimeGate: {
+      kind: 'agent-mod',
+      modId: ProjectModId,
+      settingsPath: 'Mods → 项目',
+      settingsCommand: 'node scripts/tools/velar-hooks.mjs navigate --page mods',
+    },
   },
   {
     id: Scope.Browser,
@@ -151,7 +163,12 @@ const descriptors: readonly SpaceDescriptor[] = [
     // （见 listEnterableSpaces 的「入口 ≠ 数据面」）。没有这道门，停用只会让空间照常建得出来
     // 却一个浏览器工具都没有——那才是真的 brick。
     availability: 'default',
-    runtimeGate: { kind: 'agent-mod', modId: BrowserModId },
+    runtimeGate: {
+      kind: 'agent-mod',
+      modId: BrowserModId,
+      settingsPath: 'Mods → 浏览器',
+      settingsCommand: 'node scripts/tools/velar-hooks.mjs navigate --page mods',
+    },
   },
   {
     id: Scope.Engine,

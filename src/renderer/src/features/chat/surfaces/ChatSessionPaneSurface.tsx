@@ -32,7 +32,10 @@ import type {
 } from '@velaros-ai/ui/conversation'
 import { ChatToolRenderCapabilitiesProvider } from '@velaros-ai/ui/conversation'
 import { ChatThinkingVisibilityProvider } from '@velaros-ai/ui/conversation'
-import { ChatComposer, type ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
+import {
+  type ChatComposerControl,
+  ChatSurfaceComposer,
+} from '@velaros-ai/ui/conversation/composer'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { WorkspaceSessionControlProps } from '@components/business/workspace/workspaceSessionControl.shared'
@@ -83,7 +86,6 @@ interface ChatSessionPaneSurfaceProps {
   browserScreenshotDisplayMode?: BrowserScreenshotDisplayMode
   capabilities: ChatSessionPaneCapabilities
   composerControl: ChatComposerControl
-  composerDensity?: 'default' | 'compact'
   conversation: ConversationView
   followLocked: boolean
   isLanding: boolean
@@ -120,7 +122,6 @@ export function ChatSessionPaneSurface({
   browserScreenshotDisplayMode = 'original',
   capabilities,
   composerControl,
-  composerDensity = 'default',
   conversation,
   followLocked,
   isLanding,
@@ -168,7 +169,7 @@ export function ChatSessionPaneSurface({
       )),
     },
   }
-  const composer = <ChatComposer control={composerControlWithChrome} density={composerDensity} />
+  const composer = <ChatSurfaceComposer control={composerControlWithChrome} variant={variant} />
   const showThinkingProcess = composerControl.input.thinkingVisibility?.value ?? true
 
   return (
