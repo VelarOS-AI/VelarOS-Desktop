@@ -1,156 +1,144 @@
-# Agent Lab：真实任务评测
+# Agent Lab：真实长任务评测
 
-Agent Lab 不再把预写的产品旅程当默认回归门。产品能力评测来自用户、计划任务和 hook 已经在
-VelarOS Desktop 中执行的真实任务；评测本身不调用模型，只读取会话、执行 span、产物、确定性验收和
-用户反馈。只有值得长期复现的问题，才由人补齐验收契约并固化为单任务案例。
+Agent Lab 的上线前模型评测只运行独立、目标驱动的真实长任务。旧的窄粒度覆盖题保留在零模型代码检查中，
+不再进入模型题库、随机抽样或上线质量结论。
 
-Platform 的 `@velaros-ai/agent-lab` 拥有版本化记录、确定性审计、案例协议、本地报告和 runner；
-Desktop 的 `src/devtools/agent-lab/` 负责读取真实存储、执行产品验收、隔离快照和 hooks 驱动；
-`scripts/agent-lab/check.mjs` 只保留零模型契约门入口。
+Platform 的 `@velaros-ai/agent-lab` 提供 runner、归档、检测器和报告协议；Desktop 的
+`src/devtools/agent-lab/` 提供真实场景、隔离工作区、运行中用户变化、确定性验收、外部观察面和模型接线。
 
-## 日常入口
+## 上线前随机抽样
+
+每次运行都必须显式指定厂商和模型。缺少参数或模型不可用时直接失败。
 
 ```bash
-# 零模型调用：审计一次已经完成的真实任务；缺省不写入 prompt/answer
+# 只看本次会抽到什么，不调用模型
+bun run agent-lab sample \
+  --provider <provider> --model <model> \
+  --count 3 --seed 20260824 --plan
+
+# 串行执行三个独立场景，并公布外部观察状态文件
+bun run agent-lab sample \
+  --provider <provider> --model <model> \
+  --count 3 --seed 20260824 \
+  --output artifacts/agent-lab/preflight \
+  --active artifacts/agent-lab/preflight/active-run.json
+
+# 复现指定场景
+bun run agent-lab sample \
+  --provider <provider> --model <model> \
+  --ids scenario-project-snake-game,scenario-browser-support-triage
+```
+
+默认抽取三个任务，并保证 Project、System、Browser 各一个。抽样使用记录在报告里的种子；相同题库和种子
+得到相同任务顺序。`--ids` 只用于问题复现。任务默认串行，避免并发资源竞争污染耗时和工具稳定性数据。
+
+## 外部监督与逐轮观察
+
+监督者不运行在被测 Agent 内部，也不增加第二个模型。测试命令把当前任务、会话、工作区、进度和进程号写入
+`active-run.json`；外部观察命令通过 hooks 持续抓取完整调试面。
+
+```bash
+# 在另一个终端持续观察整批任务；任务切换时自动跟随新会话
+bun run agent-lab observe \
+  --active artifacts/agent-lab/preflight/active-run.json \
+  --follow \
+  --output artifacts/agent-lab/preflight/external-observation
+
+# 只抓取某个会话当前状态
+bun run agent-lab observe --session <session-id> --output <directory>
+
+# 外部监督者确认需要终止时执行；reason 会进入 hook 事件账
+bun run agent-lab abort \
+  --active artifacts/agent-lab/preflight/active-run.json \
+  --reason "持续重复同一失败调用，停止保留现场"
+```
+
+观察目录包含：
+
+- `latest-status.json`：运行、排队、待输入、待确认和上下文占用；
+- `latest-transcript.json`：可见对话、工具调用和工具结果；
+- `latest-debug.json`：完整 turn、上下文、提示段、允许工具、用量和 residency 账；
+- `turns/*.json`：每个新 turn 的完整上下文快照和原始决策链；
+- `analysis.json`：工具调用、错误、重复调用、上下文 epoch 和 finish reason 汇总；
+- `timeline.ndjson`：跨任务、按发生顺序追加的逐轮证据。
+
+被测进程自身只输出紧凑心跳，包括工具数、工具错误、上下文百分比、压缩 epoch 和运行中用户事件；完整内容只
+写本地观察目录，避免终端输出淹没监督者。
+
+## 场景题库
+
+首批题库共 12 个任务，Project、System、Browser 各四个：
+
+- Project：贪吃蛇游戏、离线任务看板、支出分析仪表盘、事故状态台；
+- System：夜间运营交付包、发票整理、发布准备、会议准备；
+- Browser：客服分诊、多区域发布配置、内容目录审核、采购评估。
+
+每个场景必须满足：
+
+- 独立会话和独立工作区，不继承其他题目的文件或上下文；
+- 以最终目标和约束描述任务，不规定逐步工具路径；
+- 至少四类交付或质量维度，并由最终文件、命令、JSON、浏览器状态等外部真值验收；
+- 使用 Goal 或 Plan 执行模式；
+- 至少一次运行中用户变化，例如追加需求、改变优先级或修正业务规则；
+- 目标时长为 20–60 分钟，单题墙钟预算为 90 分钟。目标时长只描述复杂度，不要求 Agent 故意拖延。
+
+运行中用户变化优先通过 `provide_guidance` 注入正在工作的 Agent；如果 Agent 在触发条件前到达自然检查点，
+则作为同一持久会话的后续用户消息送达。事件投递记录在工作区的
+`.agent-lab-scenario-events.json`，最终验收覆盖追加后的要求。
+
+## 报告与判断
+
+每题仍生成标准 `report.html` 和 run archive；整批另生成：
+
+- `scenario-diagnostics.json`：机器可读长任务诊断；
+- `scenario-report.html`：结果、质量、耗时、工具错误、上下文压缩、抖动和用户变化摘要；
+- 每题 `scenario-diagnostics.json`：单题完整诊断。
+
+报告不把所有内容压成一个总分，分别观察：
+
+- 最终结果：外部验收、质量分、原始及追加要求是否完成；
+- 时间：总耗时和每题耗时；
+- 工具健康：调用数、错误数、错误率、同参失败后的恢复、重复调用和 P95 延迟；
+- 上下文：峰值、窗口、压缩次数、节省 token、未达到压缩目标的次数；
+- 抖动：重复调用、同一读取反复发生、工具 A/B 往返；
+- 用户变化：预期与实际投递数、投递方式和时间；
+- 问题：runner 检测到的工具失败、循环、超时、上下文治理和验证失败。
+
+工具调用数和执行时间是观测指标，不是通过门槛；高效完成不会被惩罚。最终目标、确定性验收和边界安全才是
+通过条件。
+
+## 其他入口
+
+```bash
+# 零模型调用：审计已经完成的真实用户任务
 bun run agent-lab audit --session <session-id> [--run <run-id>]
 
-# 用任务自己的真实验收条件判定结果
-bun run agent-lab audit --session <session-id> --acceptance acceptance.json
+# 显式复跑一个外部案例文件
+bun run agent-lab replay --case <case.json> --provider <provider> --model <model>
 
-# 用户确认是独立证据；写完后再 audit 同一 run
-bun run agent-lab feedback --session <session-id> --run <run-id> \
-  --verdict accepted --detail "结果符合预期"
+# 运行题库中的一个大型场景
+bun run agent-lab run --task scenario-project-snake-game \
+  --provider <provider> --model <model>
 
-# 把有价值的问题固化成单案例；reference 必须明确，不能猜当前工作区状态
-bun run agent-lab promote --record <record.json> --acceptance acceptance.json \
-  --case-id <case-id> --source-path <repo-or-snapshot> --reference <commit-or-snapshot-id>
+# 只诊断 hooks/driver/存储链，不计入产品能力分
+bun run agent-lab probe --provider <provider> --model <model>
 
-# 只有显式命令才会再次调用模型；单题入口默认一次、串行
-bun run agent-lab replay --case artifacts/agent-lab/cases/<case-id>.json \
-  --executor velar-internal --provider airjelly --model lite
+# 零模型契约门
+bun run check:agent-lab
 
-# 所有真实调用都必须锁定厂商/模型；不可用时直接失败，不回退到聊天默认模型
-bun run agent-lab run --task project-001-update-service-timeout \
-  --executor velar-internal --provider airjelly --model lite
-
-# 从 100 题覆盖库中按信息增益选择最小下一批；先看计划，不调用模型
-bun run agent-lab campaign --surface system --limit 12 \
-  --provider airjelly --model lite --plan
-
-# 真机运行默认遇到第一个失败就停，并写入持久错题本
-bun run agent-lab campaign --surface system --limit 12 --failure-budget 1 \
-  --provider airjelly --model lite
-
-# 根因确认后登记；fixed 必须给出修复引用和至少两道独立证明题
-bun run agent-lab mistake --notebook <mistakes.json> --key <failure-key> \
-  --state diagnosed --class tool-contract --root-cause "canonical 与 provider 名称混在同一层"
-bun run agent-lab mistake --notebook <mistakes.json> --key <failure-key> \
-  --state fixed --fix-reference "worktree:tool-identity-boundary" --proof task-a,task-b
-
-# 错题清零后才允许最终 10 题验收和 1 题马拉松
-bun run agent-lab certify --level acceptance --provider airjelly --model lite --plan
-bun run agent-lab certify --level marathon --provider airjelly --model lite --plan
-
-# 只诊断 hooks/driver/存储链，不能当产品能力分数；探针也不继承默认模型
-bun run agent-lab probe --provider airjelly --model lite --plan
-bun run agent-lab probe --executor velar-internal --provider airjelly --model lite
-
-bun run scripts:run check:agent-lab
-bun run agent-lab clean            # 只读预览
-bun run agent-lab clean --apply    # app 停止后清理测试会话
+# 测试会话清理：先预览；apply 前必须停止 app
+bun run agent-lab clean
+bun run agent-lab clean --apply
 ```
 
-## 一条记录怎样判
-
-`record.json` 是事实，`assessment.json` 是可重算结论，`report.html` 是不包含 prompt、回答和绝对
-路径的本地摘要。三个维度不能混成总分：
-
-- `outcome`：只由命令、文件、JSON、浏览器状态、运行态或用户确认等独立验收决定；没有验收就是
-  `unknown`，不能因为 Agent 说“完成了”而通过。
-- `health`：由真实 span 判断工具错误、顺序重试、并行冗余、错误终态、未验收副作用和观测缺口；
-  结果正确但过程异常是 `verified-pass-with-issues`。
-- `promotionRecommended`：任务失败、执行崩坏、顺序重试或用户拒绝时建议固化；它只是建议，不会
-  自动把隐私内容或真实目录写进仓库。
-
-验收文件是数组，或 `{ "acceptance": [...] }`。常用契约：
-
-```json
-{
-  "acceptance": [
-    {
-      "id": "checks",
-      "kind": "command",
-      "description": "仓库已有检查通过",
-      "parameters": { "argv": ["bun", "run", "typecheck"], "timeoutMs": 120000 },
-      "gate": true
-    },
-    {
-      "id": "result-file",
-      "kind": "file",
-      "description": "目标文件包含稳定标记",
-      "parameters": { "path": "result.md", "contains": "EXPECTED" },
-      "gate": true
-    }
-  ]
-}
-```
-
-命令以 argv 直启，`shell=false`；文件路径不得逃出任务工作区。`browser-state` 等当前宿主没有可靠
-读取面的契约返回 `unknown`，禁止降级成关键词猜测。
-
-## 捕获与隐私
-
-生产执行统一追加到 `.data/storage/chat/execution-spans/<session>.jsonl`。内置 Agent 与 Codex /
-Claude Code 外部引擎都写 `run → turn → tool`，内置模型另有真实 provider/model/token/cost span；
-`rootInputId` 关联触发本轮的用户消息。外部引擎未上报模型用量时明确记观测缺口，不估算。
-
-审计默认 `local-only`，保留工作区定位供本机验收，但不把 prompt/answer 放进记录。只有排障确实需要时
-才显式加 `--include-content`；固化案例必须人工审阅 prompt、验收与快照引用。报告从不嵌入 prompt、
-回答、绝对路径或产物正文。
-
-## 为什么废除旧电池
-
-旧 `quick` / `friction` / `full` 等套件把固定提示词、脆弱网页和“调用过某工具”当产品能力代理，
-持续消耗模型额度，却很少覆盖真实任务分布。现行方法吸收公开评测中更可靠的部分：
-
-- [WebArena-Verified](https://github.com/ServiceNow/webarena-verified) 的确定性验证与减少脆弱判据；
-- [Terminal-Bench 2](https://github.com/harbor-framework/terminal-bench-2) 的真实环境任务与可复现验收；
-- [OSWorld V2](https://github.com/xlang-ai/OSWorld-V2) 的真实计算机交互覆盖；
-- [tau-bench](https://github.com/sierra-research/tau2-bench) 的状态化多轮任务；
-- [BrowseComp](https://openai.com/index/browsecomp/) 的高难度检索思路。
-
-这些来源的成熟任务结构、隔离方法和验证方法可以直接复用；题目内容必须落到 VelarOS 的真实工具、
-权限、工作区和产物合同上。公开题只在能测到同一系统边界时改造成定制真题，不能为了题量机械换皮。
-
-## 自适应真题 campaign
-
-System、Project、Browser 各自维护 100 个覆盖单元。这 100 题是候选题库，不是每次都跑满的固定套件：
-
-- 题目按 capability、objective、数据形态、风险、生命周期、边界路径、交互和模型要求生成语义签名；
-  同一语义的改写题只保留一个，不增加覆盖率。
-- 代码、题目、工作区引用、执行体和环境指纹都未变化时，已通过证据直接复用。
-- 每批默认最多 12 题，优先未覆盖维度、历史失败和修复后的证明题；普通文本走 Auto，只有明确需要
-  图片输入题切到当前实际解析为视觉模型的测试档；普通题继续走 Auto。档位只负责测试路由，最终仍由运行时按具体模型的输入能力 fail-closed 校验。
-- 第一个失败默认立即停止。`void` 单列为环境损耗：保留在本轮证据中并触发早停，但不进入能力错题本，
-  也不能算模型或系统失败；其他失败先以证据生成临时根因簇，人工或修复 Agent 必须进一步判定是
-  evaluation design、prompt、工具设计、工具契约、参数校验、运行时、workspace adapter、模型还是环境问题。
-- 产物验收默认忽略大小写，并允许显式声明语言或标签等价组；事实值仍逐项校验。工具轨迹只约束不可替代的
-  能力和安全边界，不把某一条实现路径当成唯一正确答案。
-- 结构性问题优先修 owner seam。只有证据确认“工具和运行时都提供了正确事实，但模型收到的任务合同
-  缺失或矛盾”时，才归类为 prompt 缺陷并改提示词。
-
-错题状态是 `open → diagnosed → fixed → proving → closed`。复发会从 `closed` 重新打开；不能手工跳过
-证明直接关闭。确定性问题至少通过原边界和一个未见变体，运行时或模型波动类至少需要三个独立证明。
-存在任何未关闭错题时，campaign 停止扩题，最终验收也拒绝启动。
-
-最终 10 题不是第四套普通题库，而是跨安全边界、文件、进程、Office、调度、交互、图片和跨能力的
-精选新鲜验收；要求 10/10。其后只跑一题长时间马拉松，覆盖大输入、有界读取、多来源真值、Office
-多产物、归档、确认式外部副作用、恢复与最终外部验收。
+`campaign`、`coverage`、`mistake` 和 `certify` 继续用于历史证据和定向问题管理，但不再是默认上线评测入口，
+也只能从大型场景题库选择模型任务。
 
 ## 维护边界
 
-- `bun run check:agent-lab` 只验证 schema、CLI、verifier、隔离夹具和单个驱动探针定义，零模型调用。
-- `Catalog.ts` 只允许保留 `desktop-driver-probe`；100 题只存在于真实任务覆盖库，不回流成默认产品门。
-- 新问题先审计现有任务；能从现有证据定位就不重跑。确需复现时，一次只跑一个案例、一个执行体；
-  对比执行体必须由人明确要求。
-- 工具或系统错误优先修复 owning seam，再按错题本选择最小独立证明集；不要原样重复失败任务。
+- `DesktopRealTaskCatalog` 只能导出大型场景；窄题只能留在 `DesktopLegacyMicroTaskCatalog` 和零模型检查里。
+- `scripts/agent-lab/check.mjs` 验证 12 题规模、4/4/4 分层、独立工作区、Goal/Plan、用户变化、随机可复现和
+  显式模型选择，整个检查不调用模型。
+- 场景验收检查最终状态，不把某个工具名或实现步骤当唯一答案。
+- 公网不稳定内容不作为默认夹具；Browser 场景使用本地可复现站点。
+- 外部观察工具只读取本机测试会话并写本地制品。是否记录问题或终止任务由外部监督者决定。

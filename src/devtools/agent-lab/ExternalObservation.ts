@@ -256,7 +256,7 @@ export async function observeAgentLab(input: {
       const seenTurns = seenBySession.get(sessionId) ?? new Set<string>()
       seenBySession.set(sessionId, seenTurns)
       const analysis = await captureSession({ client, sessionId, output, seenTurns })
-      const signature = JSON.stringify(analysis)
+      const signature = JSON.stringify({ ...analysis, capturedAt: 0 })
       if (signature !== previousSignature) {
         process.stdout.write(`${JSON.stringify({ kind: 'external-observation', ...analysis })}\n`)
         previousSignature = signature
