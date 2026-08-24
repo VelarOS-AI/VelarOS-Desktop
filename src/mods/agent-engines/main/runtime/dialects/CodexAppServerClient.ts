@@ -7,6 +7,7 @@ import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 
 import { getCliSpawnEnv } from '@main/ports/cli'
+import { shouldDetachCliProcess, terminateCliProcessTree } from '@main/ports/cli/CliProcessLifecycle'
 
 import { EngineLocalizedAppError } from '../engineLocalizedText'
 import type { EngineDescriptor } from '../types'
@@ -72,6 +73,7 @@ export class CodexAppServerClient {
   public static async create(descriptor: EngineDescriptor): Promise<CodexAppServerClient> {
     const env = await getCliSpawnEnv()
     const child = spawn(descriptor.connector.executable, [...descriptor.invocation.dialectArgs], {
+      detached: shouldDetachCliProcess(),
       env,
       stdio: ['pipe', 'pipe', 'pipe'],
     })
@@ -121,7 +123,7 @@ export class CodexAppServerClient {
   public close(): void {
     if (this.closed) return
     this.closed = true
-    this.child.kill()
+    terminateCliProcessTree(this.child.pid, 'SIGKILL')
     this.failAll(new EngineLocalizedAppError('EXECUTION_ABORTED', ClosedText))
   }
 

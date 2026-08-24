@@ -4,11 +4,13 @@ import { shellEnvService } from '@main/storage/core/ShellEnv'
 import { isPresent } from '@velaros-ai/core'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
+import { shouldDetachCliProcess, terminateCliProcessTree } from './CliProcessLifecycle'
 import { CliExecutionError, formatCliError } from './errors'
 import type { CliCommandRequest, CliCommandResult, CliRunner } from './types'
 
 /** 单个 CLI 命令的默认硬超时。 */
 const DEFAULT_CLI_TIMEOUT_MS = 60_000
+const CLI_FORCE_KILL_DELAY_MS = 1_000
 
 /**
  * 合并 spawn 环境变量。
@@ -66,12 +68,20 @@ export const runCliCommand: CliRunner = async (
 
     const child = spawn(request.executable, args, {
       cwd: request.cwd,
+      detached: shouldDetachCliProcess(),
       env,
       stdio: ['pipe', 'pipe', 'pipe'],
     })
 
     const killChild = () => {
-      if (!child.killed) child.kill()
+      terminateCliProcessTree(child.pid, 'SIGTERM')
+      timers.after(
+        CLI_FORCE_KILL_DELAY_MS,
+        () => {
+          if (!settled) terminateCliProcessTree(child.pid, 'SIGKILL')
+        },
+        { label: 'cli-force-kill', unref: true }
+      )
     }
 
     const onAbort = () => {
