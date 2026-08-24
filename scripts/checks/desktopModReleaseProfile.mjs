@@ -10,8 +10,13 @@ import {
 
 import { AgentEnginesModId } from '../../src/mods/agent-engines/index.ts'
 import { BrowserModId } from '../../src/mods/browser/index.ts'
+import { CliConnectorsModId } from '../../src/mods/cli-connectors/index.ts'
 import { createDesktopBundledAgentModSelection } from '../../src/mods/catalog.ts'
 import { DesktopOfficialModIds } from '../../src/mods/identityCatalog.ts'
+import { WebAgentBridgeModId } from '../../src/mods/web-agent-bridge/index.ts'
+import { WebSearchModId } from '../../src/mods/web-search/index.ts'
+import { ImageGenerationModId } from '../../src/mods/image-generation/index.ts'
+import { VideoGenerationModId } from '../../src/mods/video-generation/index.ts'
 
 const publishedIds = listPublishedDesktopOptionalModIds(desktopModReleaseProfile)
 const excludedIds = DesktopConfigurableBundledModIds.filter((id) => !publishedIds.includes(id))
@@ -35,6 +40,19 @@ if (!bundledIds.has(BrowserModId) || !bundledIds.has(AgentEnginesModId)) {
 }
 if (developmentSelection.optionalBundledModIds.has(BrowserModId)) {
   throw new Error('Browser 是隐藏的内置实验 Mod，不能在 Mods 页成为用户可选项')
+}
+const userManagedRequiredModIds = [
+  WebSearchModId,
+  ImageGenerationModId,
+  VideoGenerationModId,
+  CliConnectorsModId,
+  AgentEnginesModId,
+  WebAgentBridgeModId,
+]
+for (const modId of userManagedRequiredModIds) {
+  if (!developmentSelection.optionalBundledModIds.has(modId)) {
+    throw new Error(`${modId} 是用户级外部接入能力，必须在 Mods 页可见可停`)
+  }
 }
 
 const identityCatalogSource = readFileSync(
@@ -61,4 +79,6 @@ if (!rendererCatalogSource.includes("from './identityCatalog'")) {
 
 console.log(`  同构：${DesktopOfficialModIds.length} 个官方 Mod 的 identity / bundled catalog 一致`)
 console.log('  隔离：renderer 只经 identityCatalog 校验身份，不导入 bundled catalog')
-console.log('  露面：Browser 与 Agent Engines 均作为可信内置能力隐藏交付')
+console.log(
+  `  露面：Browser 保持内部；用户级外部接入 Mod 可管理（${userManagedRequiredModIds.join(', ')}）`
+)

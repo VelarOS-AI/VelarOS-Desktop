@@ -1,3 +1,5 @@
+import { toNullable } from '@velaros-ai/core'
+
 import {
   getSpaceDescriptor,
   type SpaceDescriptor,
@@ -64,11 +66,10 @@ function describeClosedGate(gate: SpaceRuntimeGate): {
       reason: `agent mod "${gate.modId}" is not active, so this space gets zero tools.`,
       remedy: {
         command: `${HookCli} mod enable ${gate.modId}`,
-        // 界面轴故意留空：mod 注册表页（Settings → Mods）声明 `debugOnly`，而打开调试档的开关
-        // 只在 DEV 构建里渲染——打包版**没有任何入口**能走到那一页。指过去等于给一条死路，
-        // 而 `mod enable` 走的是与设置页同一条激活链路，且不受 tab 可见性影响。
-        settingsPath: null,
-        settingsCommand: null,
+        // 是否有普通用户可达的页面由 descriptor 声明：Browser 这类隐藏内置 Mod 留空，
+        // Agent Engines 这类用户管理 Mod 则直接指向 Mods 页，不能一概编一条死路或一概不指路。
+        settingsPath: toNullable(gate.settingsPath),
+        settingsCommand: toNullable(gate.settingsCommand),
       },
     }
 

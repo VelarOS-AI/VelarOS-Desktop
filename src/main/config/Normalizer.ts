@@ -29,6 +29,7 @@ import {
   resolveOllamaBaseURL,
   resolveOllamaChatModel,
 } from '@velaros-ai/model'
+import { resolveModelProfileCredential } from '@velaros-ai/model/profiles'
 
 import type {
   DesktopBrowserConfig,
@@ -893,11 +894,13 @@ class ConfigNormalizer {
 
   /** API Key 优先使用配置，其次使用 provider 对应环境变量，最后使用 preset 默认值。 */
   private resolveApiKey(provider: ChatProviderId, apiKey: string): string {
-    if (!isBlank(apiKey)) return apiKey
-
     const preset = this.providerCollection.requireOperationalManifest(provider)
     const envName = this.providerCollection.getApiKeyEnvironmentName(provider)
-    return envName ? process.env[envName] || preset.defaultApiKey || '' : preset.defaultApiKey || ''
+    return resolveModelProfileCredential({
+      configuredCredential: apiKey,
+      environmentName: envName ?? null,
+      environment: process.env,
+    }) || preset.defaultApiKey || ''
   }
 }
 

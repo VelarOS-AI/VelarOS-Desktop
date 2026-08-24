@@ -177,6 +177,9 @@ class MainServices {
           this.log.warn('Bundled agent mod assembly failed', fallbackError)
         })
     }
+    // ChatService 构造早于 Mod Loader 装配，只有走到这里才拿得到真实激活态。若引擎 Mod 没有
+    // 激活，启动期必须再次收敛遗留 WAL/审批；已激活则保留可恢复会话。
+    await this.services.chatService.reconcileEngineRuntimeAvailability()
   }
 
   /** 注册所有 ipcMain.handle；每个 Adapter 只负责协议入口，业务仍在 Service。 */

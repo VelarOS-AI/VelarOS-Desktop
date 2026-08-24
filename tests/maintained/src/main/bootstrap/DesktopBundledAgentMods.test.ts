@@ -25,7 +25,9 @@ void describe('Desktop bundled Agent Mod selection', () => {
     assert.deepEqual(
       [...selection.optionalBundledModIds],
       DesktopBundledModCatalog.filter(
-        ({ id, userVisibility }) => userVisibility === 'mods-page' && publishedIdSet.has(id)
+        ({ id, releasePolicy, userVisibility }) =>
+          userVisibility === 'mods-page' &&
+          (releasePolicy === 'required' || publishedIdSet.has(id))
       ).map(({ id }) => id)
     )
     assert.deepEqual([...selection.unpublishedBundledModIds], excludedIds)
@@ -55,13 +57,15 @@ void describe('Desktop bundled Agent Mod selection', () => {
     )
   })
 
-  void test('an optional bundled Mod can be enabled through the shared Mod command path', async () => {
+  void test('a user-visible bundled Mod can be toggled through the shared Mod command path', async () => {
     const root = await mkdtemp(join(tmpdir(), 'velaros-optional-bundled-mod-'))
     const selection = createDesktopBundledAgentModSelection({
       includeUnpublishedOptionalMods: true,
     })
     const optionalModId = [...selection.optionalBundledModIds][0]
     assert.ok(optionalModId)
+    const optionalPack = selection.bundledPacks.find((pack) => pack.id === optionalModId)
+    assert.ok(optionalPack)
 
     try {
       const store = new DesktopAgentModPackStore(
@@ -72,9 +76,15 @@ void describe('Desktop bundled Agent Mod selection', () => {
         selection.unpublishedBundledModIds
       )
 
-      assert.equal((await store.list()).find((pack) => pack.id === optionalModId)?.enabled, false)
-      await store.setEnabled(optionalModId, true)
-      assert.equal((await store.list()).find((pack) => pack.id === optionalModId)?.enabled, true)
+      assert.equal(
+        (await store.list()).find((pack) => pack.id === optionalModId)?.enabled,
+        optionalPack.defaultEnabled
+      )
+      await store.setEnabled(optionalModId, !optionalPack.defaultEnabled)
+      assert.equal(
+        (await store.list()).find((pack) => pack.id === optionalModId)?.enabled,
+        !optionalPack.defaultEnabled
+      )
     } finally {
       await rm(root, { recursive: true, force: true })
     }

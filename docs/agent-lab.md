@@ -26,13 +26,20 @@ bun run agent-lab promote --record <record.json> --acceptance acceptance.json \
   --case-id <case-id> --source-path <repo-or-snapshot> --reference <commit-or-snapshot-id>
 
 # 只有显式命令才会再次调用模型；单题入口默认一次、串行
-bun run agent-lab replay --case artifacts/agent-lab/cases/<case-id>.json --executor velar-internal
+bun run agent-lab replay --case artifacts/agent-lab/cases/<case-id>.json \
+  --executor velar-internal --provider airjelly --model lite
+
+# 所有真实调用都必须锁定厂商/模型；不可用时直接失败，不回退到聊天默认模型
+bun run agent-lab run --task project-001-update-service-timeout \
+  --executor velar-internal --provider airjelly --model lite
 
 # 从 100 题覆盖库中按信息增益选择最小下一批；先看计划，不调用模型
-bun run agent-lab campaign --surface system --limit 12 --plan
+bun run agent-lab campaign --surface system --limit 12 \
+  --provider airjelly --model lite --plan
 
 # 真机运行默认遇到第一个失败就停，并写入持久错题本
-bun run agent-lab campaign --surface system --limit 12 --failure-budget 1
+bun run agent-lab campaign --surface system --limit 12 --failure-budget 1 \
+  --provider airjelly --model lite
 
 # 根因确认后登记；fixed 必须给出修复引用和至少两道独立证明题
 bun run agent-lab mistake --notebook <mistakes.json> --key <failure-key> \
@@ -41,12 +48,12 @@ bun run agent-lab mistake --notebook <mistakes.json> --key <failure-key> \
   --state fixed --fix-reference "worktree:tool-identity-boundary" --proof task-a,task-b
 
 # 错题清零后才允许最终 10 题验收和 1 题马拉松
-bun run agent-lab certify --level acceptance --plan
-bun run agent-lab certify --level marathon --plan
+bun run agent-lab certify --level acceptance --provider airjelly --model lite --plan
+bun run agent-lab certify --level marathon --provider airjelly --model lite --plan
 
-# 只诊断 hooks/driver/存储链，不能当产品能力分数
-bun run agent-lab probe --plan
-bun run agent-lab probe --executor velar-internal
+# 只诊断 hooks/driver/存储链，不能当产品能力分数；探针也不继承默认模型
+bun run agent-lab probe --provider airjelly --model lite --plan
+bun run agent-lab probe --executor velar-internal --provider airjelly --model lite
 
 bun run scripts:run check:agent-lab
 bun run agent-lab clean            # 只读预览

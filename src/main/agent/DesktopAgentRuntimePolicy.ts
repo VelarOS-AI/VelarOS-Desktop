@@ -172,6 +172,17 @@ function createDesktopAgentCapabilityPorts(
   return {
     get extensions() {
       const surface = getModSurface()
+      const modCategoryIds = new Set(Object.keys(surface?.toolCategories ?? {}))
+      const hostExtensions = extensions.map((extension) => ({
+        ...extension,
+        descriptor: {
+          ...extension.descriptor,
+          // Mod 类别已是当前运行面的权威定义；宿主只保留未被 Mod 接管的兼容目录。
+          categories: (extension.descriptor.categories ?? []).filter(
+            (category) => !modCategoryIds.has(category.id)
+          ),
+        },
+      }))
       const modExtensions = (surface?.spaces ?? []).map((space) => ({
         descriptor: {
           id: space.boundCapabilityIds?.[0] ?? `velaros.space.${space.id}`,
@@ -182,7 +193,9 @@ function createDesktopAgentCapabilityPorts(
           }),
         },
       }))
-      const merged = new Map(extensions.map((extension) => [extension.descriptor.id, extension]))
+      const merged = new Map(
+        hostExtensions.map((extension) => [extension.descriptor.id, extension])
+      )
       for (const extension of modExtensions) merged.set(extension.descriptor.id, extension)
       return [...merged.values()]
     },

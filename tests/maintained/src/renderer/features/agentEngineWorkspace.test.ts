@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
 import { WorkspaceSpaceKind } from '../../../../../src/shared/capabilities/DesktopCapabilityScopes'
+import { AgentEnginesModId } from '../../../../../src/mods/agent-engines/identity'
+import { getSpaceDescriptor } from '../../../../../src/shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { getWorkspaceSpaceDescriptor } from '../../../../../src/renderer/src/components/business/workspace/workspaceSpaceDescriptors'
 import {
   resolveChatSpaceSwitcherItems,
@@ -19,6 +21,15 @@ const BaseWorkspace = {
 }
 
 void describe('external agent engine workspace gate', () => {
+  void test('uses the Agent Engines Mod as its only entry gate', () => {
+    assert.deepEqual(getSpaceDescriptor(WorkspaceSpaceKind.Engine).runtimeGate, {
+      kind: 'agent-mod',
+      modId: AgentEnginesModId,
+      settingsPath: 'Mods → 开发引擎',
+      settingsCommand: 'node scripts/tools/velar-hooks.mjs navigate --page mods',
+    })
+  })
+
   void test('keeps the fifth segment absent by default and adds it with one creation action', () => {
     const baseInput = {
       t: (key: string) => key,

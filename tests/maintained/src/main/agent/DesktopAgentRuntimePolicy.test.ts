@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import type { AgentModSurfaceSnapshot } from '@velaros-ai/agent'
+import {
+  type AgentModSurfaceSnapshot,
+  resolveCapabilityCategoryDefinitions,
+} from '@velaros-ai/agent'
+import type { ToolCategoryDefinition } from '@velaros-ai/agent/protocol'
 
 import {
   expandDesktopAgentSurfaceAllowedCategories,
@@ -11,6 +15,7 @@ import { resolveDesktopToolResidency } from '../../../../../src/main/agent/Deskt
 import { resolveUnattendedRunToolPolicy } from '../../../../../src/main/agent/unattended/UnattendedTaskToolPolicy'
 import { DesktopWorkspacePromptContributor } from '../../../../../src/main/agent/DesktopWorkspacePromptContributor'
 import { DesktopWorkspaceIntentClassifier } from '../../../../../src/main/agent/DesktopWorkspaceIntentClassifier'
+import { createDesktopAgentCapabilityPorts } from '../../../../../src/main/agent/DesktopAgentRuntimePolicy'
 
 function modSurface(): AgentModSurfaceSnapshot {
   return {
@@ -214,4 +219,29 @@ void describe('Desktop agent tool residency', () => {
       ['system-files', 'system-execution', 'system-processes', 'system-desktop']
     )
   })
+})
+
+void test('uses the active Mod definition when a legacy host category has the same id', () => {
+  const web = {
+    id: 'web',
+    label: '联网搜索',
+    description: '由当前 Web Mod 提供。',
+    toolOs: { domain: 'network', defaultState: 'resident' },
+  } satisfies ToolCategoryDefinition
+  const surface = {
+    toolCategories: { web },
+    spaces: [
+      {
+        id: 'project',
+        boundCapabilityIds: ['velaros.project'],
+        toolCategoryIds: ['web'],
+        residentToolNames: [],
+      },
+    ],
+  } as unknown as AgentModSurfaceSnapshot
+
+  const definitions = resolveCapabilityCategoryDefinitions(
+    createDesktopAgentCapabilityPorts(() => surface)
+  )
+  assert.deepEqual(definitions.web, web)
 })

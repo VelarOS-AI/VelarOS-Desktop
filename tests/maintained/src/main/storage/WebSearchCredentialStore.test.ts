@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { WebSearchSettingKeys } from '../../../../../src/mods/web-search/contracts'
+import {
+  WebSearchCredentialSettingKeys,
+  WebSearchSettingKeys,
+} from '../../../../../src/mods/web-search/contracts'
 import { WebSearchCredentialStore } from '../../../../../src/mods/web-search/main/runtime/WebSearchCredentialStore'
 
 interface MemoryModSettings {
@@ -33,25 +36,49 @@ void describe('WebSearchCredentialStore', () => {
     const config = createConfigService()
     const store = new WebSearchCredentialStore(config.service, AvailableSecureStorage)
 
-    store.save('  tavily-secret  ')
+    store.save('tavily', '  tavily-secret  ')
 
-    const persisted = config.readSettings()[WebSearchSettingKeys.encryptedApiKey]
+    const persisted = config.readSettings()[WebSearchCredentialSettingKeys.tavily]
     assert.equal(typeof persisted, 'string')
     assert.notEqual(persisted, 'tavily-secret')
-    assert.equal(store.read(), 'tavily-secret')
-    assert.deepEqual(store.status(), { configured: true, encryptionAvailable: true })
+    assert.equal(store.read('tavily'), 'tavily-secret')
+    assert.deepEqual(store.status(), {
+      configuredProviders: ['tavily'],
+      encryptionAvailable: true,
+    })
   })
 
-  void it('clears the encrypted credential without exposing its old value', () => {
+  void it('keeps provider credentials isolated and clears only the selected provider', () => {
     const config = createConfigService()
     const store = new WebSearchCredentialStore(config.service, AvailableSecureStorage)
-    store.save('tavily-secret')
+    store.save('tavily', 'tavily-secret')
+    store.save('exa', 'exa-secret')
 
-    store.save('')
+    store.save('tavily', '')
 
-    assert.equal(config.readSettings()[WebSearchSettingKeys.encryptedApiKey], '')
-    assert.equal(store.read(), '')
-    assert.deepEqual(store.status(), { configured: false, encryptionAvailable: true })
+    assert.equal(config.readSettings()[WebSearchCredentialSettingKeys.tavily], '')
+    assert.equal(store.read('tavily'), '')
+    assert.equal(store.read('exa'), 'exa-secret')
+    assert.deepEqual(store.status(), {
+      configuredProviders: ['exa'],
+      encryptionAvailable: true,
+    })
+  })
+
+  void it('reads and clears the legacy single Tavily credential', () => {
+    const config = createConfigService()
+    config.service.patchModSettings('velaros.web-search', {
+      [WebSearchSettingKeys.legacyEncryptedApiKey]: Buffer.from(
+        'encrypted:legacy-tavily',
+        'utf8'
+      ).toString('base64'),
+    })
+    const store = new WebSearchCredentialStore(config.service, AvailableSecureStorage)
+
+    assert.equal(store.read('tavily'), 'legacy-tavily')
+    store.save('tavily', '')
+    assert.equal(store.read('tavily'), '')
+    assert.equal(config.readSettings()[WebSearchSettingKeys.legacyEncryptedApiKey], '')
   })
 
   void it('fails closed when secure storage is unavailable', () => {
@@ -61,8 +88,11 @@ void describe('WebSearchCredentialStore', () => {
       isEncryptionAvailable: () => false,
     })
 
-    assert.throws(() => store.save('tavily-secret'), /安全存储不可用/u)
-    assert.equal(store.read(), '')
-    assert.deepEqual(store.status(), { configured: false, encryptionAvailable: false })
+    assert.throws(() => store.save('tavily', 'tavily-secret'), /安全存储不可用/u)
+    assert.equal(store.read('tavily'), '')
+    assert.deepEqual(store.status(), {
+      configuredProviders: [],
+      encryptionAvailable: false,
+    })
   })
 })

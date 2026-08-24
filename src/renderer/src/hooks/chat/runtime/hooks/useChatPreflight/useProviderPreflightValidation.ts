@@ -76,6 +76,21 @@ export function useProviderPreflightValidation(): {
             description: t('chat.modelTierDisabledByAdministrator'),
           },
         }
+      const selectedTier = managedModel.routePolicy.tiers.find(
+        (tier) => tier.tier === managedModel.routePolicy.selectedTier
+      )
+      if (!selectedTier || selectedTier.status !== 'available')
+        return {
+          focus: 'provider',
+          notice: {
+            tone: 'error',
+            title: t('chat.preflightProviderTitle'),
+            description:
+              selectedTier?.status === 'disabled'
+                ? t('chat.modelTierDisabledByAdministrator')
+                : t('chat.modelTierNotConfigured'),
+          },
+        }
     }
 
     if (isBlank(effectiveApiKey) && !providerPreset.apiKeyOptional)

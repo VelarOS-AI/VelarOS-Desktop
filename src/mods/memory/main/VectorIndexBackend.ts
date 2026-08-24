@@ -41,6 +41,7 @@ interface DesktopMemoryVectorBackendDeps {
   providerCollection: ModelProviderCollection
   modelAdapterRegistry: ModelAdapterRegistryPort
   httpClient: HttpClient
+  isManagedModelAvailable?: () => boolean
 }
 
 export function createDesktopMemoryVectorBackend(
@@ -62,8 +63,12 @@ function createDesktopMemoryEmbedder(
   io: MemoryFilesIo,
   directory: string
 ): Nullable<MemoryEmbedder> {
-  const runtime = readEmbeddingRuntime(deps)
-  if (!runtime) return null
+  // 先只确定向量空间身份；实际调用前会重新读取账号授权。这样登录态可以动态变化，
+  // 未授权时不会发请求，派生索引按 best-effort 自动退回权威记忆层。
+  const runtime = resolveKnowledgeEmbeddingRuntime(deps.configStore, deps.providerCollection, {
+    isManagedModelAvailable: () => true,
+  })
+  if (!runtime.configured || runtime.model.trim().length === 0) return null
 
   const selection = `${runtime.provider}:${runtime.model}`
   const stampPath = io.join(directory, EmbedderStampFileName)
@@ -115,7 +120,9 @@ function createDesktopMemoryEmbedder(
 function readEmbeddingRuntime(
   deps: DesktopMemoryVectorBackendDeps
 ): Nullable<KnowledgeEmbeddingRuntime> {
-  const runtime = resolveKnowledgeEmbeddingRuntime(deps.configStore, deps.providerCollection)
+  const runtime = resolveKnowledgeEmbeddingRuntime(deps.configStore, deps.providerCollection, {
+    isManagedModelAvailable: deps.isManagedModelAvailable,
+  })
   if (!runtime.configured || runtime.model.trim().length === 0) {
     log.info('memory_vector_embedding_unconfigured', {
       provider: runtime.provider,

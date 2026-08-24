@@ -609,6 +609,7 @@ export const enUSMessages = {
     running: 'Running…',
     selectModel: 'Select model',
     modelTierDisabledByAdministrator: 'This Velar model tier has been disabled by an administrator',
+    modelTierNotConfigured: 'This Velar model tier does not have an available route',
     flaggedTaskShowPrompt: 'Show full task description',
     flaggedTaskFileCount: '{count} file(s)',
     flaggedTaskStatusPending: 'Spotted while working — saved as a suggested task',
@@ -1393,28 +1394,23 @@ export const enUSMessages = {
     advancedRuntimeLabel: 'Advanced runtime',
     webSearchTitle: 'Web Search',
     webSearchDescription:
-      'Registered by the velaros.web-search Mod. Regular options use the Mod settings store; API keys are encrypted by system secure storage and are never returned to this page.',
+      'A user-managed Mod for web search and source reading. Changes save automatically; each provider key is encrypted separately and never returned to this page.',
     webSearchProviderTitle: 'Search provider',
     webSearchProviderDescription:
-      'Uses the injected Provider Script by default, or connects directly to Tavily.',
-    webSearchProviderIdDescription:
-      'Leave empty to use the first available Provider Script that supports web search.',
-    webSearchProviderIdPlaceholder: 'Select automatically',
-    webSearchEndpointTitle: 'Custom API endpoint',
-    webSearchEndpointDescription:
-      'Root URL of a Tavily-compatible service; requests append /search or /extract.',
+      'Choose a supported service. Endpoints are fixed to the official APIs; custom providers are not accepted.',
     webSearchApiKeyConfiguredDescription:
-      'Stored securely. Saving with this field empty keeps the existing value.',
+      '{provider} key is stored securely. Enter a replacement to update it automatically.',
     webSearchApiKeyDescription:
-      'Encrypted in the main process before storage; status requests only report whether it is configured.',
+      '{provider} key is encrypted in the main process and saved automatically after you stop typing.',
     webSearchApiKeyConfiguredPlaceholder: '•••••••• (configured)',
-    webSearchApiKeyPlaceholder: 'Enter a Tavily API key',
+    webSearchApiKeyPlaceholder: 'Enter a {provider} API key',
     webSearchSecureStorageUnavailable: 'System secure storage is unavailable',
     webSearchClearAction: 'Clear',
-    webSearchApiKeyCleared: 'Tavily API key cleared.',
+    webSearchApiKeySaved: '{provider} API key saved securely.',
+    webSearchApiKeyCleared: '{provider} API key cleared.',
     webSearchDepthTitle: 'Search depth',
     webSearchDepthDescription:
-      'Automatic mode upgrades from basic to advanced when no results are returned.',
+      'For Tavily and Exa, Automatic retries with the deeper mode when the fast mode returns no results.',
     webSearchDepthAuto: 'Automatic',
     webSearchMaxResultsTitle: 'Default result count',
     webSearchMaxResultsDescription:
@@ -1425,14 +1421,46 @@ export const enUSMessages = {
     webSearchIncludeAnswerTitle: 'Generate answer summary',
     webSearchIncludeAnswerDescription:
       'Ask Tavily to return a concise answer derived from the search results.',
-    webSearchSaveTitle: 'Save configuration',
-    webSearchSaveDescription:
-      'The next web:search or web:read call immediately reads the new values.',
-    webSearchSaveAction: 'Save',
-    webSearchSavingAction: 'Saving…',
-    webSearchSaved: 'Web Search configuration saved.',
-    agentEnginesEnabledLabel: 'Coding engines',
-    agentEnginesEnabledHint: 'Allow project sessions that are owned by Claude or ChatGPT.',
+    webSearchAutoSaving: 'Saving automatically…',
+    webSearchAutoSaved: 'Saved automatically',
+    imageGenerationTitle: 'Image Generation',
+    imageGenerationDescription:
+      'A user-managed image generation Mod for OpenAI, Google Gemini, Runway, and Stability AI. Parameters and keys save automatically.',
+    videoGenerationTitle: 'Video Generation',
+    videoGenerationDescription:
+      'A user-managed short-video Mod for Google Veo and Runway. Completed videos open in the system player from chat.',
+    mediaGenerationProviderTitle: 'Generation provider',
+    mediaGenerationProviderDescription:
+      'Only listed official service endpoints are used. Custom URLs and arbitrary model IDs are not accepted.',
+    mediaGenerationApiKeyConfigured:
+      '{provider} key is stored securely. Enter a replacement to update it automatically.',
+    mediaGenerationApiKeyDescription:
+      '{provider} key is encrypted in the main process and saved after you stop typing.',
+    mediaGenerationApiKeyConfiguredPlaceholder: '•••••••• (configured)',
+    mediaGenerationApiKeyPlaceholder: 'Enter a {provider} API key',
+    mediaGenerationSecureStorageUnavailable: 'System secure storage is unavailable',
+    mediaGenerationClearAction: 'Clear',
+    mediaGenerationApiKeySaved: 'API key saved securely.',
+    mediaGenerationApiKeyCleared: 'API key cleared.',
+    mediaGenerationAspectRatioTitle: 'Default aspect ratio',
+    mediaGenerationAspectRatioDescription:
+      'Used when the tool omits a ratio and mapped to a provider-supported safe size.',
+    imageGenerationQualityTitle: 'Default quality',
+    imageGenerationQualityDescription:
+      'Higher quality usually takes longer and may increase provider cost.',
+    imageGenerationQualityStandard: 'Standard',
+    imageGenerationQualityHigh: 'High',
+    videoGenerationDurationTitle: 'Default duration',
+    videoGenerationDurationDescription:
+      'Only stable short-video durations supported by the selected provider are shown.',
+    videoGenerationResolutionTitle: 'Default resolution',
+    videoGenerationResolutionDescription:
+      'Higher resolution usually takes longer; actual availability still depends on the provider account.',
+    mediaGenerationTimeoutTitle: 'Generation timeout',
+    mediaGenerationTimeoutDescription:
+      'Maximum milliseconds for provider queueing, generation, and download combined.',
+    mediaGenerationAutoSaving: 'Saving automatically…',
+    mediaGenerationAutoSaved: 'Saved automatically',
     memoryTitle: 'Memory',
     memoryDescription:
       'Memory has no visual page yet, but capture, durable storage, and model recall continue to work internally.',
@@ -1564,9 +1592,9 @@ export const enUSMessages = {
         hint: 'Summarizes a long conversation into a continuation brief when handing off to a new session.',
       },
       chatSuggestions: {
-        label: 'Chat suggestions',
+        label: 'Next-step suggestions',
         hint: 'Generates memory-based starters and likely next-step prompts after a completed turn.',
-        enabledLabel: 'Enable chat suggestions',
+        enabledLabel: 'Enable next-step suggestions',
       },
       webAgentDispatch: {
         label: 'Web workspace sub-agent',

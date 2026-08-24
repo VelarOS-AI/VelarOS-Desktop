@@ -70,18 +70,30 @@ export interface CloudAccountRuntimeResponse {
 
 export interface CloudManagedModelConfig {
   enabled: boolean
-  access: 'official-only'
+  access: 'admin-authorized'
   providerId: 'velar'
-  displayName: 'Velar Auto'
+  displayName: 'Velar'
   managed: true
   protocol: 'openai-chat-completions'
   endpointPath: '/v1/model'
   defaultModel: 'velar/auto'
-  unavailableReason?: 'official-only' | 'disabled' | 'not-configured'
+  routePolicy: CloudManagedModelRoutePolicy
+  unavailableReason?: 'not-authorized' | 'disabled' | 'not-configured'
   models: ReadonlyArray<{
     id: 'velar/auto'
     label: 'Velar Auto'
     task: 'auto'
+  }>
+}
+
+export type CloudManagedModelTier = 'free' | 'lite' | 'balance' | 'pro' | 'extra'
+
+export interface CloudManagedModelRoutePolicy {
+  selectedTier: CloudManagedModelTier
+  tiers: ReadonlyArray<{
+    tier: CloudManagedModelTier
+    displayName: string
+    status: 'available' | 'disabled' | 'not-configured'
   }>
 }
 

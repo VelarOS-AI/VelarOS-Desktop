@@ -1,5 +1,7 @@
 import { lazy, Suspense } from 'react'
 
+import { buildModOwnedSettingsTabId } from '@velaros/ipc'
+
 import { defineSettingsContribution } from '@/components/settings/registry/settingsContributionRegistry'
 
 import type { DesktopRendererModContribution } from '../../rendererCatalog'
@@ -17,9 +19,10 @@ export const WebSearchRendererContribution = {
   settingsSections: [
     defineSettingsContribution({
       id: 'mod.velaros.web-search.settings',
-      domain: 'extensions',
+      domain: buildModOwnedSettingsTabId(WebSearchModId),
       order: 80,
       source: { modId: WebSearchModId, modName: 'Web Search' },
+      tabLabelKey: 'settings.webSearchTitle',
       render: () => (
         <Suspense fallback={null}>
           <LazyWebSearchSettingsSection />

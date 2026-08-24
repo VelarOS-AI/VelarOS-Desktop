@@ -1,7 +1,13 @@
 import { AppError } from '@velaros-ai/core/error'
 
+import { type WebSearchProviderId,WebSearchProviderIds } from '@velaros/ipc'
+
 import type { SecureStorageAdapter } from '../../../../main/storage/core/SecureStorage'
-import { WebSearchModId, WebSearchSettingKeys } from '../../contracts'
+import {
+  WebSearchCredentialSettingKeys,
+  WebSearchModId,
+  WebSearchSettingKeys,
+} from '../../contracts'
 
 /** Web Search 对宿主配置的最小需求；不把 ConfigService 的完整返回模型泄漏进 Mod。 */
 export interface WebSearchModSettingsPort {
@@ -9,8 +15,14 @@ export interface WebSearchModSettingsPort {
   patchModSettings(modId: string, values: Readonly<Record<string, boolean | number | string>>): void
 }
 
-function readEncryptedValue(configService: WebSearchModSettingsPort): string {
-  const value = configService.readModSettings(WebSearchModId)[WebSearchSettingKeys.encryptedApiKey]
+function readEncryptedValue(
+  configService: WebSearchModSettingsPort,
+  provider: WebSearchProviderId
+): string {
+  const values = configService.readModSettings(WebSearchModId)
+  const value =
+    values[WebSearchCredentialSettingKeys[provider]] ??
+    (provider === 'tavily' ? values[WebSearchSettingKeys.legacyEncryptedApiKey] : undefined)
   return typeof value === 'string' ? value.trim() : ''
 }
 
@@ -26,8 +38,8 @@ export class WebSearchCredentialStore {
     private readonly secureStorage: SecureStorageAdapter
   ) {}
 
-  public read(): string {
-    const encrypted = readEncryptedValue(this.configService)
+  public read(provider: WebSearchProviderId): string {
+    const encrypted = readEncryptedValue(this.configService, provider)
     if (!encrypted || !this.secureStorage.isEncryptionAvailable()) return ''
     try {
       return this.secureStorage.decryptString(Buffer.from(encrypted, 'base64')).trim()
@@ -37,19 +49,31 @@ export class WebSearchCredentialStore {
     }
   }
 
-  public status(): { readonly configured: boolean; readonly encryptionAvailable: boolean } {
+  public status(): {
+    readonly configuredProviders: readonly WebSearchProviderId[]
+    readonly encryptionAvailable: boolean
+  } {
     const encryptionAvailable = this.secureStorage.isEncryptionAvailable()
-    return { configured: encryptionAvailable && this.read().length > 0, encryptionAvailable }
+    return {
+      configuredProviders: encryptionAvailable
+        ? WebSearchProviderIds.filter((provider) => this.read(provider).length > 0)
+        : [],
+      encryptionAvailable,
+    }
   }
 
-  public save(apiKey: string): void {
+  public save(provider: WebSearchProviderId, apiKey: string): void {
     if (!this.secureStorage.isEncryptionAvailable())
       throw new AppError('UNAVAILABLE', '当前系统安全存储不可用，无法保存联网搜索 API key。')
 
     const trimmed = apiKey.trim()
     const encrypted = trimmed ? this.secureStorage.encryptString(trimmed).toString('base64') : ''
     this.configService.patchModSettings(WebSearchModId, {
-      [WebSearchSettingKeys.encryptedApiKey]: encrypted,
+      [WebSearchCredentialSettingKeys[provider]]: encrypted,
+      // 旧版只有 Tavily 一位密钥；清除 Tavily 时必须连旧位一起清，避免回读时复活。
+      ...(provider === 'tavily' && !trimmed
+        ? { [WebSearchSettingKeys.legacyEncryptedApiKey]: '' }
+        : {}),
     })
   }
 }

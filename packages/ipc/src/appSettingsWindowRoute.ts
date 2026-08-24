@@ -23,9 +23,9 @@ export const SettingsTabRouteIds = [
   'skills',
   'agents',
   'plugins',
+  // CLI 连接器由 velaros.cli-connectors Mod 独占贡献；Mod 停用时这一格随贡献一起消失。
   'connectors',
-  // 「扩展」聚合页：一切「我装的东西」（资源插件 / CLI 连接器 / Mods / 技能）按来源分组的单一入口，
-  // 也是 mod 设置声明没给领域提示（或给了闭集外的值）时的落点。
+  // 「扩展」是通用 Mod 设置声明没给领域提示（或给了闭集外的值）时的落点，不承载 CLI 专属能力。
   'extensions',
   'tools',
   // mod 注册表按蓝图 §3.5 走开发者视图：普通设置页不给用户强加 mod 心智。
@@ -46,11 +46,11 @@ export const DebugOnlySettingsTabRouteIds = [] as const satisfies readonly Setti
 /**
  * 已并入「扩展」聚合页的旧 tab —— **路由仍然认，落点重定向**。
  *
- * CLI / Mods / 技能等管理入口此前各占一格，展示层收成聚合页后不再有自己的 tab，但
+ * Mods / 技能等管理入口此前各占一格，展示层收成聚合页后不再有自己的 tab，但
  * **不能从闭集里删掉**：深链（新手引导、历史控制面、hook 的 `navigate --tab`）与用户书签里
  * 存着它们，删掉的表现是"命令说成功、界面没动"——正是本闭集当初住进 IPC 契约要防的那件事。
- * 资源插件是例外：它包含下载安装、校验、启停与平台运行态，保留独立 tab 以保证 Computer Use
- * 等能力的安装入口可发现。
+ * 资源插件与 CLI 是例外：前者包含下载安装、校验、启停与平台运行态；后者由 CLI Connectors
+ * Mod 独占贡献并随其启停，二者都保留独立 tab，避免生命周期重新混回通用「扩展」。
  *
  * `mods` 也在此列，但理由不同：它不是「并进聚合页」，而是**整体搬出了设置页**——注册表答的是
  * 「我装了什么、开着没、带来了什么」，与设置页答的「这个功能怎么调」是两件事，现在住
@@ -63,7 +63,6 @@ export const DebugOnlySettingsTabRouteIds = [] as const satisfies readonly Setti
  * `--page mods`（见 `VelarHookCommandGateway`），直接落到新页面。
  */
 export const SettingsTabRouteRedirects = {
-  connectors: 'extensions',
   skills: 'extensions',
   // 技能与自定义 Agent 并入 mod 规范后，两个独立面板一并退役（§13 判决）：它们是 mod 的
   // 两根既有贡献轴，不再是独立扩展类别。`agents` 与 `skills` 同理落「扩展」聚合页——
@@ -77,10 +76,7 @@ export type RedirectedSettingsTabRouteId = keyof typeof SettingsTabRouteRedirect
 const debugOnlySettingsTabRouteIdSet: ReadonlySet<string> = new Set(DebugOnlySettingsTabRouteIds)
 
 export function isSettingsTabRouteId(value: unknown): value is SettingsTabRouteId {
-  return (
-    typeof value === 'string' &&
-    (SettingsTabRouteIds as readonly string[]).includes(value)
-  )
+  return typeof value === 'string' && (SettingsTabRouteIds as readonly string[]).includes(value)
 }
 
 export function isDebugOnlySettingsTabRoute(value: SettingsTabRouteId): boolean {
@@ -107,9 +103,7 @@ function appendSearchParam(params: URLSearchParams, key: string, value: unknown)
   }
 }
 
-export function buildMainSettingsWindowRoute(
-  request: AppOpenSettingsWindowRequest = {}
-): string {
+export function buildMainSettingsWindowRoute(request: AppOpenSettingsWindowRequest = {}): string {
   const params = new URLSearchParams()
 
   appendSearchParam(params, 'tab', request.tab)

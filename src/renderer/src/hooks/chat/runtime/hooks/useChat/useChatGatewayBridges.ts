@@ -438,6 +438,7 @@ export function useChatGatewayBridges({
           : effectiveExecutionModes,
         provider: config.provider || sessionForSend.selectedProvider || undefined,
         model: config.model?.trim() || sessionForSend.selectedModel || undefined,
+        requireExactModel: config.requireExactModel === true,
         runProfile: config.runProfile,
         reasoningLevel: config.reasoningLevel,
         promptFeatures: effectivePromptFeatures,

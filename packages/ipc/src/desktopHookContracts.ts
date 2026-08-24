@@ -101,6 +101,8 @@ export interface VelarHookSendTaskConfig {
   provider?: ChatProviderId
   /** 指定模型（不指定用上下文已选模型）。 */
   model?: string
+  /** 严格按 provider/model 执行；未配置或解析成其他模型时直接失败。 */
+  requireExactModel?: boolean
   /** 能力开关（**只含能力**）；省略时回落会话上次生效值。 */
   promptFeatures?: ChatPromptFeatureId[]
   /**
@@ -530,7 +532,7 @@ export interface VelarHookNavigatePageCommand {
 /**
  * 配置读写命令（AI 操控应用的基础动作之一）。get 返回整段配置；patch 做 read-merge-write：
  * **嵌套对象递归合并、数组与标量整块替换**，所以改一个深层键（如
- * `{"advancedRuntime":{"agentEnginesEnabled":true}}`）不会把同块兄弟键打回默认值。
+ * `{"advancedRuntime":{"maxConcurrentSubAgents":6}}`）不会把同块兄弟键打回默认值。
  * 写入走 ConfigService 既有 normalizer 兜底。无需 sessionId。内测门控：official/administrator 账号。
  */
 export interface VelarHookConfigOpCommand {

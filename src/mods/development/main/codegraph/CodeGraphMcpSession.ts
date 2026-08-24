@@ -1,8 +1,6 @@
 import { resolve } from 'node:path'
 
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
-import { ErrorCode } from '@modelcontextprotocol/sdk/types.js'
+import { McpClientConnection } from '@velaros-ai/agent/mcp'
 import { isArray, isEmpty, isPresent } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { asRecord, readString } from '@velaros-ai/core/utils/unknownJsonRecord'
@@ -16,8 +14,7 @@ const CodeGraphMcpCallTimeoutMs = 120_000
 
 interface CodeGraphMcpSessionEntry {
   projectRoot: string
-  client: Client
-  transport: StdioClientTransport
+  connection: McpClientConnection
   watching: boolean
 }
 
@@ -35,32 +32,31 @@ class CodeGraphMcpSessionRegistry {
     const existing = this.sessions.get(key)
     if (existing) return existing
 
-    const transport = new StdioClientTransport({
+    const connection = new McpClientConnection('velaros-codegraph', {
+      transport: 'stdio',
       command: launch.command,
       args: [...launch.args, 'serve', '--mcp'],
       cwd: key,
       env: launch.env,
-      stderr: 'pipe',
+      client: { name: 'velaros-codegraph', version: '1.0.0' },
+    }, {
+      connectTimeoutMs: CodeGraphMcpConnectTimeoutMs,
+      callTimeoutMs: CodeGraphMcpCallTimeoutMs,
     })
-
-    const client = new Client({ name: 'velaros-codegraph', version: '1.0.0' })
     try {
-      await client.connect(transport, { timeout: CodeGraphMcpConnectTimeoutMs })
+      await connection.connect()
     } catch (error) {
-      await this.closeTransportQuietly(transport)
+      await connection.close()
       throw codeIntelligenceError(
         'backend-failure',
-        this.isMcpTimeoutError(error)
-          ? `CodeGraph MCP 连接超时（${CodeGraphMcpConnectTimeoutMs}ms）。`
-          : `CodeGraph MCP 连接失败：${AppError.getMessage(error)}`,
-        error
+        `CodeGraph MCP 连接失败：${AppError.getMessage(error)}`,
+        error,
       )
     }
 
     const entry: CodeGraphMcpSessionEntry = {
       projectRoot: key,
-      client,
-      transport,
+      connection,
       watching: true,
     }
     this.sessions.set(key, entry)
@@ -74,27 +70,16 @@ class CodeGraphMcpSessionRegistry {
     args: Record<string, unknown>
   ): Promise<{ text: string; raw: unknown }> {
     const session = await this.getOrCreate(projectRoot, launch)
-    let result: Awaited<ReturnType<Client['callTool']>>
+    let result: Record<string, unknown>
     try {
-      result = await session.client.callTool(
-        {
-          name: toolName,
-          arguments: args,
-        },
-        undefined,
-        {
-          timeout: CodeGraphMcpCallTimeoutMs,
-          resetTimeoutOnProgress: true,
-          onprogress: () => undefined,
-        }
-      )
+      result = await session.connection.callTool(toolName, args)
     } catch (error) {
-      if (this.isMcpTimeoutError(error)) {
+      if (error instanceof AppError && error.code === 'TIMEOUT') {
         await this.closeProject(projectRoot)
         throw codeIntelligenceError(
           'backend-failure',
           `CodeGraph MCP 工具调用超时：${toolName}（${CodeGraphMcpCallTimeoutMs}ms）。`,
-          error
+          error,
         )
       }
       throw error
@@ -114,10 +99,10 @@ class CodeGraphMcpSessionRegistry {
       textParts.push(JSON.stringify(structuredContent))
     }
 
-    if (result.isError) {
+    if (result.isError === true) {
       throw codeIntelligenceError(
         'backend-failure',
-        textParts.join('\n').trim() || `CodeGraph MCP tool failed: ${toolName}`
+        textParts.join('\n').trim() || `CodeGraph MCP tool failed: ${toolName}`,
       )
     }
 
@@ -133,7 +118,7 @@ class CodeGraphMcpSessionRegistry {
     if (!session) return
     this.sessions.delete(key)
     try {
-      await session.client.close()
+      await session.connection.close()
     } catch {
       // arch-guard:silent-catch-ok MCP 关闭失败时仍释放会话映射。
     }
@@ -148,22 +133,6 @@ class CodeGraphMcpSessionRegistry {
     return this.sessions.has(resolve(projectRoot))
   }
 
-  private isMcpTimeoutError(error: unknown): boolean {
-    const record = error as { code?: unknown; name?: unknown }
-    return (
-      record.code === ErrorCode.RequestTimeout ||
-      record.name === 'TimeoutError' ||
-      record.name === 'AbortError'
-    )
-  }
-
-  private async closeTransportQuietly(transport: StdioClientTransport): Promise<void> {
-    try {
-      await transport.close()
-    } catch {
-      // arch-guard:silent-catch-ok MCP 连接失败后的 transport 释放不覆盖原始连接错误。
-    }
-  }
 }
 
 export const codeGraphMcpSessionRegistry = new CodeGraphMcpSessionRegistry()

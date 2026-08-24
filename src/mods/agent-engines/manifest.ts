@@ -8,7 +8,7 @@ const AgentEnginesAgentModManifest = Object.freeze({
   id: AgentEnginesModId,
   version: AgentEnginesModVersion,
   publisher: 'VelarOS',
-  displayName: '外部 Agent 引擎',
+  displayName: '开发引擎',
   description: '以统一会话、审批、互斥和 WAL 恢复规则接入 Claude Code 与 Codex。',
   manifestSchemaVersion: 1,
   engines: { velaros: '*', agent: '*' },

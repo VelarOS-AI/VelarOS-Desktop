@@ -36,28 +36,22 @@ export default function TasksPage(): ReactElement {
       <div className={cx('scrollArea')}>
         <div className={cx('content')}>
           <div className={cx('pageHeader')}>
-            <Title level={2}>{t('tasksPage.taskTitle')}</Title>
+            <div className={cx('pageHeading')}>
+              <Title level={2}>{t('tasksPage.backgroundTitle')}</Title>
+              <span className={cx('pageDescription')}>{t('tasksPage.backgroundDescription')}</span>
+            </div>
+            <IconButton
+              size="icon-sm"
+              variant="ghost"
+              shape="round"
+              label={t('common.refresh')}
+              onClick={() => void background.refresh()}
+            >
+              <ArrowClockwiseIcon size={17} />
+            </IconButton>
           </div>
 
           <section className={cx('section')} data-tour-id="background-task-list">
-            <div className={cx('sectionHeader')}>
-              <div className={cx('sectionHeading')}>
-                <Title level={3}>{t('tasksPage.backgroundTitle')}</Title>
-                <span className={cx('sectionDescription')}>
-                  {t('tasksPage.backgroundDescription')}
-                </span>
-              </div>
-              <IconButton
-                size="icon-sm"
-                variant="ghost"
-                shape="round"
-                label={t('common.refresh')}
-                onClick={() => void background.refresh()}
-              >
-                <ArrowClockwiseIcon size={17} />
-              </IconButton>
-            </div>
-
             {background.loading ? (
               <div className={cx('loadingRow')}>
                 <Spin spinning />

@@ -14,21 +14,26 @@ import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitive
 import type { ExternalAgentBridgeStatus } from '@velaros/ipc'
 
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
+import { useShellModOverview } from '@/features/shell/contributions/useShellContributions'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
+
+import { isWebAgentBridgeUiVisible } from '../webAgentBridgeUiVisibility.pure'
 
 import styles from '../styles/GlobalExternalAgentBridgeButton.module.css'
 
 const GlobalBridgeStatusSessionId = 'velaros:global-web-agent-bridge'
 
-const cardStyle = {
-  display: 'grid',
-  gap: 12,
-  width: 300,
-  padding: 4,
-} as const
-
 export function GlobalExternalAgentBridgeButton(): Nullable<ReactElement> {
+  const modOverview = useShellModOverview()
+
+  // 入口与 Mod 的运行态同生共灭：快照未到、停用或拒载时都不挂载按钮及其浮层。
+  if (!isWebAgentBridgeUiVisible(modOverview)) return null
+
+  return <ActiveGlobalExternalAgentBridgeButton />
+}
+
+function ActiveGlobalExternalAgentBridgeButton(): ReactElement {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const [status, setStatus] = useState<Nullable<ExternalAgentBridgeStatus>>(null)
@@ -135,8 +140,15 @@ export function GlobalExternalAgentBridgeButton(): Nullable<ReactElement> {
           )}
         </IconButton>
       </PopoverAnchor>
-      <PopoverContent align="end" side="top" sideOffset={8} widthStrategy="content">
-        <div style={cardStyle}>
+      <PopoverContent
+        align="end"
+        side="top"
+        sideOffset={8}
+        viewportPadding={10}
+        widthStrategy="content"
+        className={styles.popover}
+      >
+        <div className={styles.card}>
           <strong>{t('chat.externalAgentBridgeTitle')}</strong>
 
           {status?.extensionRoot && !paired && (

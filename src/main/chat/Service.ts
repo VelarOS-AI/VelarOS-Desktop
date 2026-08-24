@@ -242,6 +242,8 @@ interface ChatServiceOptions {
   /** 回合开始记忆自动召回：send accept 后异步触发，投递走 turn-context 协议。 */
   memoryTurnRecall?: Pick<MemoryTurnRecallCoordinator, 'notifyUserMessage' | 'recallUserMessage'>
   engineExecutionCoordinator?: EngineExecutionCoordinator
+  /** 开发引擎唯一启用真值；Desktop 装配接 Agent Engines Mod 的实时激活态。 */
+  isEngineRuntimeEnabled?: () => boolean
   /** 主进程 Evidence 采集桥；替代 renderer 自动记忆。 */
   memoryEvidenceBridge?: Pick<
     MemoryEvidenceBridge,
@@ -291,7 +293,8 @@ class ChatService {
     Pick<MemoryTurnRecallCoordinator, 'notifyUserMessage' | 'recallUserMessage'>
   >
   private readonly engineExecutionCoordinator: EngineExecutionCoordinator
-  private readonly engineStartupCleanup: Promise<void>
+  private readonly isEngineRuntimeEnabled: () => boolean
+  private engineStartupCleanup: Promise<void> = Promise.resolve()
   /** 启动期孤儿旁分区清理（best-effort，失败只记账）；退出前的 flush 会一并等它。 */
   private readonly sidePartitionStartupPurge: Promise<void>
   private readonly memoryEvidenceBridge: Nullable<
@@ -347,23 +350,14 @@ class ChatService {
     this.velarHookRuntime = toNullable(options.velarHookRuntime)
     this.turnContextFanIn = toNullable(options.turnContextFanIn)
     this.memoryTurnRecall = toNullable(options.memoryTurnRecall)
+    this.isEngineRuntimeEnabled = options.isEngineRuntimeEnabled ?? (() => false)
     this.engineExecutionCoordinator =
       options.engineExecutionCoordinator ??
       new EngineExecutionCoordinator(
         undefined,
-        () => this.configService.systemConfig.advancedRuntime.agentEnginesEnabled,
+        this.isEngineRuntimeEnabled,
         (window, sourceSessionId) => new ChatStreamBridge({ window, sourceSessionId })
       )
-    // 上次关门后若应用在异步清场完成前退出，启动时仍要把孤儿 turn/审批收敛；默认关门也不留僵尸。
-    this.engineStartupCleanup = this.configService.systemConfig.advancedRuntime.agentEnginesEnabled
-      ? Promise.resolve()
-      : this.disableEngineRuntime().catch((error) => {
-          this.log.error('外部引擎启动清场失败', AppError.from(error))
-        })
-    this.configService.onSystemConfigChanged((previous, next) => {
-      if (previous.advancedRuntime.agentEnginesEnabled && !next.advancedRuntime.agentEnginesEnabled)
-        return this.disableEngineRuntime()
-    })
     this.memoryEvidenceBridge = toNullable(options.memoryEvidenceBridge)
     this.chatLedgerMirror = toNullable(options.chatLedgerMirror)
     this.sessionLedgerReadAssembler = toNullable(options.sessionLedgerReadAssembler)
@@ -606,7 +600,7 @@ class ChatService {
   ): Promise<ExecutionHasPendingInteractionResult> {
     const engineBinding = await this.folderRegistryStore.resolveExecutionBinding(payload.sessionId)
     if (engineBinding) {
-      if (window && this.configService.systemConfig.advancedRuntime.agentEnginesEnabled)
+      if (window && this.isEngineRuntimeEnabled())
         await this.engineExecutionCoordinator.ensureReattached(
           window,
           payload.sessionId,
@@ -1058,6 +1052,21 @@ class ChatService {
   /** 主进程退出前让外部引擎逐条走完 aborted 终态并释放子进程。 */
   public disposeEngineRuntime(): Promise<void> {
     return this.disableEngineRuntime()
+  }
+
+  /**
+   * Mod 初次装载完成后的启动收敛点。
+   *
+   * ChatService 构造时 Loader 还没有装配任何 Mod，不能把那一瞬间的 false 当成用户选择；等
+   * ModService 完成 assemble 后再读一次真实激活态。停用中的实时清理由 Mod lifecycle 负责。
+   */
+  public reconcileEngineRuntimeAvailability(): Promise<void> {
+    this.engineStartupCleanup = this.isEngineRuntimeEnabled()
+      ? Promise.resolve()
+      : this.disableEngineRuntime().catch((error) => {
+          this.log.error('开发引擎启动清场失败', AppError.from(error))
+        })
+    return this.engineStartupCleanup
   }
 
   private async disableEngineRuntime(): Promise<void> {

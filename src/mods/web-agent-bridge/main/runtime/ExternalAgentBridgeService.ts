@@ -1,6 +1,13 @@
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto'
-import { createServer, type Server } from 'node:http'
 
+import {
+  ExternalAgentBridgeCommandQueue,
+  ExternalAgentBridgeEventWindow,
+  ExternalAgentBridgeLoopbackServer,
+  ExternalAgentBridgePairingLifetimeMs,
+  ExternalAgentBridgePairingThrottle,
+  externalAgentBridgeTokensEqual,
+} from '@velaros-ai/agent/bridge'
 import {
   ExternalAgentBridgeProtocolDescriptor,
   ExternalAgentBridgeProtocolVersion,
@@ -16,7 +23,7 @@ import {
 } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
-import { type RawData, WebSocket, WebSocketServer } from 'ws'
+import { type RawData, WebSocket } from 'ws'
 
 import type {
   ExternalAgentBridgeAppEdition,
@@ -50,13 +57,7 @@ import type {
 import type { ProviderWorkspaceTarget } from './ProviderWorkspaceCatalog'
 import { normalizeWebWireToolCallEnvelope } from './WebConversationProtocol'
 
-const BridgeHost = '127.0.0.1'
-const BridgePortStart = 43_137
-const BridgePortEnd = 43_147
 const BridgeTransportProtocolVersion = ExternalAgentBridgeProtocolVersion
-const PairingLifetimeMs = 5 * 60_000
-const MaxSocketPayloadBytes = 32 * 1_024 * 1_024
-const SocketPath = ExternalAgentBridgeProtocolDescriptor.socketPath
 const ToolContractRenewAfterMs = 10 * 60_000
 const ToolContractRenewAfterTurns = 6
 const MaxProviderOwnedSurfaces = 32
@@ -75,23 +76,18 @@ interface BridgeDeviceRuntime {
   public: ExternalAgentBridgeBinding
   token: string
   socket: Nullable<WebSocket>
-  commandSequence: number
-  commands: BridgeCommand[]
-  processedEventIds: Set<string>
+  commandQueue: ExternalAgentBridgeCommandQueue<BridgeCommandType>
+  eventWindow: ExternalAgentBridgeEventWindow
   /** 官网可见、Desktop 无界面的 Kernel 执行会话。 */
   providerOwnedSurfaces: Map<string, ProviderOwnedSurfaceRuntime>
   lastError: Nullable<string>
 }
 
-interface BridgeCommand {
-  sequence: number
-  type:
-    | 'provider_surface_contract'
-    | 'provider_surface_tool_progress'
-    | 'provider_surface_tool_result'
-    | 'provider_workspace_catalog'
-  payload: Record<string, unknown>
-}
+type BridgeCommandType =
+  | 'provider_surface_contract'
+  | 'provider_surface_tool_progress'
+  | 'provider_surface_tool_result'
+  | 'provider_workspace_catalog'
 
 interface ProviderOwnedSurfaceRuntime {
   surfaceId: string
@@ -140,10 +136,6 @@ interface ExtensionEvent {
 }
 
 type BridgeEventListener = (event: ExternalAgentBridgeEvent) => void
-
-function isChromeExtensionOrigin(origin: unknown): origin is string {
-  return isString(origin) && /^chrome-extension:\/\/[a-p]{32}$/u.test(origin)
-}
 
 function requireRecord(value: unknown): Record<string, unknown> {
   if (!isPlainObject(value)) {
@@ -213,12 +205,10 @@ export class ExternalAgentBridgeService {
   private readonly additionalProviderWorkspaceTargets = new Map<string, ProviderWorkspaceTarget>()
   private device: Nullable<BridgeDeviceRuntime> = null
   private pairing: Nullable<PendingPairing> = null
-  private server: Nullable<Server> = null
-  private webSocketServer: Nullable<WebSocketServer> = null
+  private loopbackServer: Nullable<ExternalAgentBridgeLoopbackServer> = null
   private endpoint: Nullable<string> = null
   private initialization: Nullable<Promise<void>> = null
-  private pairingFailureCount = 0
-  private pairingBlockedUntil = 0
+  private readonly pairingThrottle = new ExternalAgentBridgePairingThrottle()
   constructor(
     private readonly options: {
       isAvailable?: () => boolean
@@ -343,7 +333,7 @@ export class ExternalAgentBridgeService {
     do code = String(randomInt(100_000, 1_000_000))
     while (this.pairing?.code === code)
     this.clearPairing()
-    const pairingLifetimeMs = this.options.pairingLifetimeMs ?? PairingLifetimeMs
+    const pairingLifetimeMs = this.options.pairingLifetimeMs ?? ExternalAgentBridgePairingLifetimeMs
     const pairing: PendingPairing = {
       code,
       expiresAt: Date.now() + pairingLifetimeMs,
@@ -376,10 +366,8 @@ export class ExternalAgentBridgeService {
   public dispose(): void {
     this.clearPairing()
     if (this.device) this.clearDeviceRuntime(this.device, '网页模型桥已关闭。')
-    this.webSocketServer?.close()
-    this.webSocketServer = null
-    this.server?.close()
-    this.server = null
+    this.loopbackServer?.close()
+    this.loopbackServer = null
     this.endpoint = null
     this.initialization = null
     this.options.disposeWebConversationTools?.()
@@ -396,9 +384,8 @@ export class ExternalAgentBridgeService {
       },
       token: credential.token,
       socket: null,
-      commandSequence: 0,
-      commands: [],
-      processedEventIds: new Set(),
+      commandQueue: new ExternalAgentBridgeCommandQueue<BridgeCommandType>(),
+      eventWindow: new ExternalAgentBridgeEventWindow(),
       providerOwnedSurfaces: new Map(),
       lastError: null,
     }
@@ -446,70 +433,19 @@ export class ExternalAgentBridgeService {
   }
 
   private async ensureServer(): Promise<void> {
-    if (this.server && this.endpoint) return
-    for (let port = BridgePortStart; port <= BridgePortEnd; port += 1) {
-      const server = createServer((_request, response) => {
-        response.statusCode = 404
-        response.end()
-      })
-      const webSocketServer = new WebSocketServer({
-        noServer: true,
-        maxPayload: MaxSocketPayloadBytes,
-      })
-      server.on('clientError', (error, socket) => {
-        this.log.debug('local bridge client disconnected during HTTP negotiation', error)
-        if (!socket.destroyed) socket.destroy()
-      })
-      server.on('upgrade', (request, socket, head) => {
-        // 浏览器扩展、开发探针或休眠恢复都可能在 Upgrade 过程中直接断开。
-        // raw socket 在交给 `ws` 之前必须先有 error listener，否则 ECONNRESET 会升级为
-        // Electron 主进程的 uncaught exception。
-        socket.on('error', (error) =>
-          this.log.debug('local bridge client disconnected during WebSocket upgrade', error)
-        )
-        const requestPath = request.url?.split('?', 1)[0] ?? '/'
-        if (requestPath !== SocketPath || !isChromeExtensionOrigin(request.headers.origin)) {
-          socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n')
-          return
-        }
-        webSocketServer.handleUpgrade(request, socket, head, (webSocket) => {
-          webSocketServer.emit('connection', webSocket, request)
-        })
-      })
-      webSocketServer.on('error', (error) =>
-        this.log.debug('local bridge WebSocket server error', error)
-      )
-      webSocketServer.on('connection', (socket) => this.acceptWebSocket(socket))
-      const listening = await new Promise<boolean>((resolve) => {
-        const onError = (error: NodeJS.ErrnoException) => {
-          server.off('listening', onListening)
-          if (error.code !== 'EADDRINUSE')
-            this.log.debug('loopback bridge port unavailable', { port, error })
-          resolve(false)
-        }
-        const onListening = () => {
-          server.off('error', onError)
-          resolve(true)
-        }
-        server.once('error', onError)
-        server.once('listening', onListening)
-        server.listen(port, BridgeHost)
-      })
-      if (!listening) {
-        webSocketServer.close()
-        server.close()
-        continue
-      }
-      this.server = server
-      this.webSocketServer = webSocketServer
-      this.endpoint = `ws://${BridgeHost}:${port}${SocketPath}`
+    if (this.loopbackServer && this.endpoint) return
+    const server = new ExternalAgentBridgeLoopbackServer({
+      onConnection: (socket) => this.acceptWebSocket(socket),
+      onError: (error) => this.log.debug('local extension bridge transport error', error),
+    })
+    try {
+      this.endpoint = await server.start()
+      this.loopbackServer = server
       this.log.info('local extension bridge listening', { endpoint: this.endpoint })
-      return
+    } catch (error) {
+      server.close()
+      throw new AppError('NETWORK', '无法启动本地网页 Agent 桥。', error)
     }
-    throw new AppError(
-      'NETWORK',
-      `无法在 ${BridgePortStart}-${BridgePortEnd} 启动本地网页 Agent 桥。`
-    )
   }
 
   private acceptWebSocket(socket: WebSocket): void {
@@ -586,7 +522,7 @@ export class ExternalAgentBridgeService {
       if (
         !device ||
         !isNonBlankString(message.token) ||
-        device.token !== message.token.trim() ||
+        !externalAgentBridgeTokensEqual(device.token, message.token.trim()) ||
         device.public.id !== message.deviceId
       ) {
         throw new AppError('PERMISSION', '设备桥恢复令牌无效。')
@@ -600,7 +536,7 @@ export class ExternalAgentBridgeService {
       }
       // Desktop 重启后内存中的命令序号从 0 开始；扩展保存的上一进程 ACK
       // 不能阻止设备令牌恢复，也不能让新进程的低序号命令被当成重复消息。
-      const after = Math.min(requestedAfter, device.commandSequence)
+      const after = Math.min(requestedAfter, device.commandQueue.sequence)
       this.attachSocket(device, socket)
       this.sendSocket(socket, {
         version: BridgeTransportProtocolVersion,
@@ -642,16 +578,15 @@ export class ExternalAgentBridgeService {
     }
     if (message.type === 'ack') {
       const sequence = message.sequence
-      if (sequence < 0 || sequence > currentDevice.commandSequence) {
-        throw new AppError('VALIDATION', 'WebSocket ACK 序号超出当前命令范围。')
+      try {
+        currentDevice.commandQueue.acknowledge(sequence)
+      } catch (error) {
+        throw new AppError('VALIDATION', 'WebSocket ACK 序号超出当前命令范围。', error)
       }
-      currentDevice.commands = currentDevice.commands.filter(
-        (command) => command.sequence > sequence
-      )
       return currentDevice
     }
     if (message.type === 'event') {
-      if (currentDevice.processedEventIds.has(message.eventId)) {
+      if (!currentDevice.eventWindow.accept(message.eventId)) {
         this.sendSocket(socket, {
           version: BridgeTransportProtocolVersion,
           type: 'event_ack',
@@ -660,11 +595,6 @@ export class ExternalAgentBridgeService {
         return currentDevice
       }
       await this.handleExtensionEvent(currentDevice, requireRecord(message.event))
-      currentDevice.processedEventIds.add(message.eventId)
-      if (currentDevice.processedEventIds.size > 256) {
-        const oldest = currentDevice.processedEventIds.values().next().value
-        if (oldest) currentDevice.processedEventIds.delete(oldest)
-      }
       this.sendSocket(socket, {
         version: BridgeTransportProtocolVersion,
         type: 'event_ack',
@@ -695,14 +625,12 @@ export class ExternalAgentBridgeService {
   }
 
   private replayCommands(device: BridgeDeviceRuntime, after: number): void {
-    for (const command of device.commands) {
-      if (command.sequence > after) {
-        this.sendSocket(device.socket, {
-          version: BridgeTransportProtocolVersion,
-          type: 'command',
-          command,
-        })
-      }
+    for (const command of device.commandQueue.after(after)) {
+      this.sendSocket(device.socket, {
+        version: BridgeTransportProtocolVersion,
+        type: 'command',
+        command,
+      })
     }
   }
 
@@ -715,15 +643,11 @@ export class ExternalAgentBridgeService {
       throw new AppError('UNAVAILABLE', '网页 Agent 桥 Mod 产物缺失或尚未激活。')
     }
     const request: ExtensionPairRequest = body
-    if (this.pairingBlockedUntil > Date.now()) {
+    if (this.pairingThrottle.isBlocked) {
       throw new AppError('PERMISSION', '配对尝试过于频繁，请稍后再试。')
     }
     if (!this.pairing || !isString(request.code) || request.code.trim() !== this.pairing.code) {
-      this.pairingFailureCount += 1
-      if (this.pairingFailureCount >= 5) {
-        this.pairingFailureCount = 0
-        this.pairingBlockedUntil = Date.now() + 30_000
-      }
+      this.pairingThrottle.reject()
       throw new AppError('PERMISSION', '配对码不正确。')
     }
     if (
@@ -764,8 +688,7 @@ export class ExternalAgentBridgeService {
     this.device = this.createDeviceRuntime({ schemaVersion: 1, token, binding })
     await this.options.credentialStore?.save({ schemaVersion: 1, token, binding })
     this.clearPairing()
-    this.pairingFailureCount = 0
-    this.pairingBlockedUntil = 0
+    this.pairingThrottle.reset()
     this.emitDeviceStatus()
     return { token, binding }
   }
@@ -777,11 +700,10 @@ export class ExternalAgentBridgeService {
 
   private enqueueCommand(
     device: BridgeDeviceRuntime,
-    type: BridgeCommand['type'],
+    type: BridgeCommandType,
     payload: Record<string, unknown>
   ): void {
-    const command = { sequence: ++device.commandSequence, type, payload }
-    device.commands = [...device.commands, command].slice(-100)
+    const command = device.commandQueue.enqueue(type, payload)
     this.sendSocket(device.socket, {
       version: BridgeTransportProtocolVersion,
       type: 'command',

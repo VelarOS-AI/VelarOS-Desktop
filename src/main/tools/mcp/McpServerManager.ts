@@ -10,7 +10,7 @@ import {
   type McpConnectionSpec,
   type TranslatedMcpTool,
   translateMcpTool,
-} from '@velaros-ai/agent'
+} from '@velaros-ai/agent/mcp'
 import { isEmpty, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 

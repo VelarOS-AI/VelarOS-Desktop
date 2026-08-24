@@ -1,4 +1,4 @@
-import { isString } from '@velaros-ai/core'
+import { isString, toNullable } from '@velaros-ai/core'
 
 // 只引注册表的**纯核心**（零组件、零 JSX）：本文件因此不把设置组件图拽进
 // 路由/守卫这一侧的依赖树（App.tsx 与 onboarding 走 settingsRouteGuards 的既有接缝）。
@@ -88,8 +88,8 @@ export function buildSettingsTabContributionIndex(
 /**
  * 可见 tab = 调试档 × **是否有分区**。
  *
- * 第二条是 mod 化带来的门：一个领域没有任何分区就整格不出现。已重定向的旧 tab
- * （CLI / 技能）正是靠它从 tab 条上消失——它们的分区都搬进「扩展」聚合页了。
+ * 第二条是 mod 化带来的门：一个领域没有任何分区就整格不出现。已重定向的技能/Agents
+ * 靠它从 tab 条上消失；CLI 则反过来只在 CLI Connectors Mod 真正激活时出现。
  *
  * 云端资格这里不判，别处也不判了：插件市场曾有一道 `pluginMarketplace` 计划门（先挂 tab 可见性、
  * 后挪进分区自渲染）。软件完全免费之后该门恒开，已整条删除——插件市场对所有人可见。
@@ -117,7 +117,7 @@ export function getVisibleSettingsTabDefinitions(
     if (!isModOwnedSettingsTabId(domain) || contributions.length === 0) continue
     modTabs.push({
       value: domain,
-      labelKey: null,
+      labelKey: toNullable(contributions[0]?.tabLabelKey),
       label: contributions[0]?.source?.modName ?? domain,
       debugOnly: false,
       contributions,

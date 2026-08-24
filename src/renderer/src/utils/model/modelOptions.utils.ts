@@ -9,7 +9,7 @@ import {
 } from '@velaros-ai/model/catalog'
 import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model/contracts'
 
-import type { CloudManagedModelConfig } from '@velaros/ipc'
+import type { CloudManagedModelConfig, CloudManagedModelTier } from '@velaros/ipc'
 import type { ChatConfig } from '@velaros/ipc'
 
 import {
@@ -51,17 +51,42 @@ interface BuildComposerModelOptionsArgs {
 }
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
-export function getVelarManagedModelSelectionValue(managedModel: CloudManagedModelConfig): string {
-  return managedModel.defaultModel
+const VelarManagedTierOptionPrefix = 'velar-tier:'
+
+export function toVelarManagedTierOptionValue(tier: CloudManagedModelTier): string {
+  return `${VelarManagedTierOptionPrefix}${tier}`
 }
 
-export function buildVelarManagedModelOptions(
+export function getVelarManagedTierSelectionValue(managedModel: CloudManagedModelConfig): string {
+  return toVelarManagedTierOptionValue(managedModel.routePolicy.selectedTier)
+}
+
+export function parseVelarManagedTierOptionValue(value: string): CloudManagedModelTier | undefined {
+  if (!value.startsWith(VelarManagedTierOptionPrefix)) return undefined
+  const tier = value.slice(VelarManagedTierOptionPrefix.length)
+  return tier === 'free' ||
+    tier === 'lite' ||
+    tier === 'balance' ||
+    tier === 'pro' ||
+    tier === 'extra'
+    ? tier
+    : undefined
+}
+
+export function buildVelarManagedTierOptions(
   managedModel: CloudManagedModelConfig,
-  _t: Translate
+  t: Translate
 ): ModelSelectOption[] {
-  return managedModel.models.map((model) => ({
-    value: model.id,
-    label: model.label,
+  return managedModel.routePolicy.tiers.map((tier) => ({
+    value: toVelarManagedTierOptionValue(tier.tier),
+    label: tier.displayName,
+    disabled: tier.status !== 'available',
+    description:
+      tier.status === 'disabled'
+        ? t('chat.modelTierDisabledByAdministrator')
+        : tier.status === 'not-configured'
+          ? t('chat.modelTierNotConfigured')
+          : undefined,
   }))
 }
 
@@ -252,6 +277,9 @@ export function buildAvailableProviderModelOptions({
 
   return listDesktopModelProviderPresets(providerRuntimeConfigs).flatMap(
     (preset): ProviderModelSelectOption[] => {
+      // Velar 是后台授权能力。没有 Cloud 下发的有效配置时必须彻底隐藏，不能回退到
+      // Platform 共享目录，否则会把内部 auto / embedding 别名暴露成用户选项。
+      if (preset.id === 'velar' && (!managedModel || !managedModel.enabled)) return []
       const runtimeConfig = resolveRuntimeConfig(preset.id, config, providerRuntimeConfigs)
       const isEffectiveSelectionProvider = effectiveSelection.provider === preset.id
       if (
@@ -281,7 +309,7 @@ export function buildAvailableProviderModelOptions({
             ].filter((model, index, list) => !isBlank(model) && list.indexOf(model) === index)
       const baseOptions =
         preset.id === 'velar' && managedModel
-          ? buildVelarManagedModelOptions(managedModel, t)
+          ? buildVelarManagedTierOptions(managedModel, t)
           : modelValues.map((model) =>
               createModelSelectOption(preset.id, model, t, providerRuntimeConfigs)
             )
@@ -302,7 +330,7 @@ export function buildAvailableProviderModelOptions({
           description: preset.description,
           defaultModel:
             preset.id === 'velar' && managedModel
-              ? getVelarManagedModelSelectionValue(managedModel)
+              ? getVelarManagedTierSelectionValue(managedModel)
               : defaultModel,
           models,
         },

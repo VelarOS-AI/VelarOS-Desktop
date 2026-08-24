@@ -4,7 +4,13 @@ import { AppError } from '@velaros-ai/core/error'
 import { z } from 'zod'
 
 import type { IpcRequestArgs, IpcRequestChannel } from '@velaros/ipc'
-import { ConfigKey } from '@velaros/ipc'
+import {
+  ConfigKey,
+  ImageGenerationProviderIds,
+  MediaGenerationKinds,
+  VideoGenerationProviderIds,
+  WebSearchProviderIds,
+} from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
 
 import { WorkspaceSpaceKindValues } from '@shared/capabilities/DesktopCapabilityScopes'
@@ -28,8 +34,33 @@ const ModSettingsPatchRequestSchema = z.object({
   values: z.record(z.string().min(1), ModSettingValueSchema),
 })
 const WebSearchSetApiKeyRequestSchema = z.object({
+  provider: z.enum(WebSearchProviderIds),
   apiKey: z.string().max(8_192),
 })
+const MediaGenerationCredentialStatusRequestSchema = z.object({
+  kind: z.enum(MediaGenerationKinds),
+})
+const MediaGenerationSetApiKeyRequestSchema = z
+  .object({
+    kind: z.enum(MediaGenerationKinds),
+    provider: z.union([
+      z.enum(ImageGenerationProviderIds),
+      z.enum(VideoGenerationProviderIds),
+    ]),
+    apiKey: z.string().max(8_192),
+  })
+  .superRefine((value, context) => {
+    const allowed =
+      value.kind === 'image'
+        ? (ImageGenerationProviderIds as readonly string[])
+        : (VideoGenerationProviderIds as readonly string[])
+    if (!allowed.includes(value.provider))
+      context.addIssue({
+        code: 'custom',
+        path: ['provider'],
+        message: `Provider ${value.provider} does not support ${value.kind} generation.`,
+      })
+  })
 const RequiredStringSchema = z.string().min(1)
 const OptionalStringSchema = z.string().nullish()
 const OptionalNumberSchema = z.number().finite().nullish()
@@ -379,6 +410,9 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Account_SignOut]: EmptyArgsSchema,
   [IpcChannel.Account_GetSnapshot]: EmptyArgsSchema,
   [IpcChannel.Account_GetPublicModelCostCatalog]: EmptyArgsSchema,
+  [IpcChannel.Account_UpdateManagedModelTier]: single(
+    z.enum(['free', 'lite', 'balance', 'pro', 'extra'])
+  ),
   [IpcChannel.Account_SubmitFeedback]: single(CloudFeedbackSubmissionSchema),
   [IpcChannel.Account_OpenWebsitePage]: single(z.literal('register')),
   [IpcChannel.Account_OpenAccountPage]: single(z.literal('manageDevices')),
@@ -420,6 +454,10 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Config_PatchModSettings]: single(ModSettingsPatchRequestSchema),
   [IpcChannel.WebSearch_GetCredentialStatus]: EmptyArgsSchema,
   [IpcChannel.WebSearch_SetApiKey]: single(WebSearchSetApiKeyRequestSchema),
+  [IpcChannel.MediaGeneration_GetCredentialStatus]: single(
+    MediaGenerationCredentialStatusRequestSchema
+  ),
+  [IpcChannel.MediaGeneration_SetApiKey]: single(MediaGenerationSetApiKeyRequestSchema),
   [IpcChannel.Execution_AbortSubAgentWorker]: single(ExecutionAbortSubAgentWorkerRequestSchema),
   [IpcChannel.Execution_ProvideGuidance]: single(ExecutionProvideGuidanceRequestSchema),
   [IpcChannel.Execution_ProvideInput]: single(ExecutionProvideInputRequestSchema),

@@ -791,7 +791,7 @@ mod 自称 `bundled-official`。宿主持有、模块无法命名的只有 `call
 
 ---
 
-## 十六、当前 Desktop 注册与设置基线（2026-08-21，覆盖本文早期实施口径）
+## 十六、当前 Desktop 注册与设置基线（2026-08-24，覆盖本文早期实施口径）
 
 1. **插件页签已恢复为独立顶层 tab。** `plugins` 不在 `SettingsTabRouteRedirects`
    里，`builtin.plugins` 直接注册 `AppResourcePluginMarketplacePanel`。因此系统设置中
@@ -806,3 +806,7 @@ mod 自称 `bundled-official`。宿主持有、模块无法命名的只有 `call
 4. **组合能力不再有 Host 静态副本。** Memory / Web Search / Scheduled Tasks 的
    tools + toolCategories + skills 来自各自 manifest/bindings；Office 的文档预览来自
    `codeViewerPreviewRenderers`；Computer Use 的工具与权限组合来自其 Mod。
+5. **CLI 页签与 CLI Connectors Mod 是同一个生命周期。** `connectors` 已恢复为独立的
+   「CLI」tab，不再重定向到通用「扩展」；设置贡献按主进程激活报告物化，Mod 停用、拒载或
+   激活快照未知时页面入口与内容都消失。工具由 Agent Mod Loader 摘除，常驻 IPC 即使被陈旧
+   renderer 调到也会再次回查 `velaros.cli-connectors` 激活态并 fail closed。

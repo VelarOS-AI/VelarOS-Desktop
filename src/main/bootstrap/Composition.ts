@@ -19,6 +19,7 @@
 //  - 后段：进程内 Kernel（能力模块注册 → mod 服务 → IPC 面）。
 //  - **进程内装栈**（kernel-contract §15：完整宿主不经 client 子路径、不拉 daemon）。
 import { createWorkspaceRuntime } from '@main/host/composition/createWorkspaceRuntime'
+import { AgentEnginesModId } from '@mods/agent-engines/identity'
 import { ProjectMemoryLifecycle } from '@mods/development/main/project/ProjectCodeIndexLifecycle'
 import { codeIntelligenceService } from '@mods/development/main/Runtime'
 import { assembleFlaggedTasksMod } from '@mods/flagged-tasks/main'
@@ -185,7 +186,11 @@ class MainComposition {
       configStore,
       httpClient,
       this.modelRuntime.modelAdapterRegistry,
-      this.modelRuntime.providerCollection
+      this.modelRuntime.providerCollection,
+      {
+        isManagedModelAvailable: () =>
+          account.getCurrentCloudAccountSnapshot()?.managedModel?.enabled === true,
+      }
     )
     const knowledgeService = new KnowledgeService(knowledgeRuntime.knowledgeDomainService)
     // 项目打开即建一次索引：知识检索在没人先同步过的工作区里恒为空，而在这条线接上之前，
@@ -217,6 +222,8 @@ class MainComposition {
           providerCollection: this.modelRuntime.providerCollection,
           modelAdapterRegistry: this.modelRuntime.modelAdapterRegistry,
           httpClient,
+          isManagedModelAvailable: () =>
+            account.getCurrentCloudAccountSnapshot()?.managedModel?.enabled === true,
         })
       : null
     const sessionMemoryCaptureStore = new SessionMemoryCaptureStore(
@@ -279,11 +286,10 @@ class MainComposition {
     const modMainContributions = selectDesktopBundledModMainContributions(
       bundledModSelection.bundledModIds
     )
-    const resolveContributedPublicOperation =
-      createDesktopModContributedPublicCapabilityResolver({
-        contributions: modMainContributions,
-        trustPolicy: BundledDesktopModMainTrustPolicy,
-      })
+    const resolveContributedPublicOperation = createDesktopModContributedPublicCapabilityResolver({
+      contributions: modMainContributions,
+      trustPolicy: BundledDesktopModMainTrustPolicy,
+    })
     const scheduledTasksDelivered = bundledPacks.some(
       (pack) => pack.id === bundledModSelection.serviceModIds.scheduledTasks
     )
@@ -414,6 +420,7 @@ class MainComposition {
       assembleChat({
         executionRuntime,
         configService,
+        isEngineRuntimeEnabled: () => agentModRuntime.isModActive(AgentEnginesModId),
         workspaceRuntime,
         velarHookRuntime,
         memoryAdapter,

@@ -45,6 +45,7 @@ function resolveChatRunPlan(
   const modelSelection = {
     provider: request.provider,
     model: request.model,
+    requireExactModel: request.requireExactModel,
   }
   const effectiveChatConfig = resolveExecutionChatConfig(chatConfig, systemConfig, modelSelection)
   const kernelRequestOptions = resolveChatSendRequestOptions({

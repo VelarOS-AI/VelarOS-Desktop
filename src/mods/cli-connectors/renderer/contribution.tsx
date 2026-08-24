@@ -17,9 +17,10 @@ export const CliConnectorsRendererContribution = {
   settingsSections: [
     defineSettingsContribution({
       id: 'mod.velaros.cli-connectors.settings',
-      domain: 'extensions',
+      domain: 'connectors',
       order: 120,
       source: { modId: CliConnectorsModId, modName: 'CLI Connectors' },
+      tabLabelKey: 'settings.tabConnectors',
       render: () => (
         <Suspense fallback={null}>
           <LazyCliConnectorMarketplacePanel />

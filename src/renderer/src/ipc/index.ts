@@ -101,6 +101,8 @@ export const rendererIpc = {
       signOutCloudAccount: () => invokeIpc(IpcChannel.Account_SignOut),
       getCloudAccountSnapshot: () => invokeIpc(IpcChannel.Account_GetSnapshot),
       getPublicModelCostCatalog: () => invokeIpc(IpcChannel.Account_GetPublicModelCostCatalog),
+      updateCloudManagedModelTier: (tier) =>
+        invokeIpc(IpcChannel.Account_UpdateManagedModelTier, tier),
       submitCloudAccountFeedback: (input) => invokeIpc(IpcChannel.Account_SubmitFeedback, input),
       openCloudWebsitePage: (target) => invokeIpc(IpcChannel.Account_OpenWebsitePage, target),
       openCloudAccountPage: (target) => invokeIpc(IpcChannel.Account_OpenAccountPage, target),
@@ -345,6 +347,10 @@ export const rendererIpc = {
     patchModSettings: (request) => invokeIpc(IpcChannel.Config_PatchModSettings, request),
     getWebSearchCredentialStatus: () => invokeIpc(IpcChannel.WebSearch_GetCredentialStatus),
     setWebSearchApiKey: (request) => invokeIpc(IpcChannel.WebSearch_SetApiKey, request),
+    getMediaGenerationCredentialStatus: (request) =>
+      invokeIpc(IpcChannel.MediaGeneration_GetCredentialStatus, request),
+    setMediaGenerationApiKey: (request) =>
+      invokeIpc(IpcChannel.MediaGeneration_SetApiKey, request),
     getToolOverview: () => invokeIpc(IpcChannel.Tool_GetOverview),
     listAppResourcePlugins: () => invokeIpc(IpcChannel.System_ListAppResourcePlugins),
     listMods: () => invokeIpc(IpcChannel.System_ListMods),

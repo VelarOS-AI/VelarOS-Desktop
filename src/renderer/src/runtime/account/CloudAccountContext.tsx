@@ -26,6 +26,7 @@ import {
   type CloudFeatureAccessSnapshot,
   type FeedbackSubmission,
   type ManagedModelConfig,
+  type ManagedModelTier,
   StandardCloudFeatureAccess,
 } from './cloudAccountModel'
 interface CloudFeatureAccess extends CloudFeatureAccessSnapshot {
@@ -40,6 +41,7 @@ interface CloudAccountContextValue {
   readonly signInWithGoogle: () => Promise<void>
   readonly signOut: () => Promise<void>
   readonly submitFeedback: (input: FeedbackSubmission) => Promise<{ readonly id: string }>
+  readonly updateManagedModelTier: (tier: ManagedModelTier) => Promise<void>
   readonly openWebsitePage: (target: CloudWebsitePageTarget) => Promise<void>
   readonly openAccountPage: (target: CloudAccountPageTarget) => Promise<void>
 }
@@ -77,6 +79,8 @@ export function readCloudAccountBridge(): CloudAccountBridge | undefined {
     signInWithGoogle: () => unwrap(rendererIpc.app.account.signInCloudAccountWithGoogle({})),
     getSnapshot: () => unwrap(rendererIpc.app.account.getCloudAccountSnapshot()),
     getPublicModelCostCatalog: () => unwrap(rendererIpc.app.account.getPublicModelCostCatalog()),
+    updateManagedModelTier: (tier) =>
+      unwrap(rendererIpc.app.account.updateCloudManagedModelTier(tier)),
     signOut: () => unwrap(rendererIpc.app.account.signOutCloudAccount()),
     submitFeedback: (input) =>
       unwrap(
@@ -197,6 +201,40 @@ export function CloudAccountProvider({
         throw new AppError('NETWORK', '请先登录 VelarOS，再提交反馈。')
       }
       return invokeAuthenticated(() => bridge.submitFeedback(input))
+    },
+    [invokeAuthenticated, previewEnabled]
+  )
+
+  const updateManagedModelTier = useCallback(
+    async (tier: ManagedModelTier): Promise<void> => {
+      if (previewEnabled) {
+        setState((current) =>
+          current.status === 'ready' && current.snapshot.managedModel
+            ? {
+                ...current,
+                snapshot: {
+                  ...current.snapshot,
+                  managedModel: {
+                    ...current.snapshot.managedModel,
+                    routePolicy: {
+                      ...current.snapshot.managedModel.routePolicy,
+                      selectedTier: tier,
+                    },
+                  },
+                },
+              }
+            : current
+        )
+        return
+      }
+      const bridge = readCloudAccountBridge()
+      if (!bridge) throw new AppError('NETWORK', '请先登录 VelarOS。')
+      const managedModel = await invokeAuthenticated(() => bridge.updateManagedModelTier(tier))
+      setState((current) =>
+        current.status === 'ready'
+          ? { ...current, snapshot: { ...current.snapshot, managedModel } }
+          : current
+      )
     },
     [invokeAuthenticated, previewEnabled]
   )
@@ -322,6 +360,7 @@ export function CloudAccountProvider({
     signInWithGoogle,
     signOut,
     submitFeedback,
+    updateManagedModelTier,
     openWebsitePage,
     openAccountPage,
   }
@@ -348,7 +387,6 @@ export function useCloudFeatureAccess(): CloudFeatureAccess {
             experimentalFeatures:
               !!state.snapshot.account.official || !!state.snapshot.account.administrator,
             managedModel:
-              (!!state.snapshot.account.official || !!state.snapshot.account.administrator) &&
               state.snapshot.managedModel?.enabled === true &&
               state.snapshot.managedModel.models.length === 1,
             resolved: true,
@@ -365,7 +403,6 @@ export function useCloudFeatureAccess(): CloudFeatureAccess {
 export function useCloudManagedModelConfig(): ManagedModelConfig | undefined {
   const { state } = useCloudAccount()
   if (state.status !== 'ready') return undefined
-  if (!state.snapshot.account.official && !state.snapshot.account.administrator) return undefined
   const managedModel = state.snapshot.managedModel
   return managedModel?.enabled === true && managedModel.models.length === 1
     ? managedModel
