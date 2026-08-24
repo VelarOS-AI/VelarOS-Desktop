@@ -155,7 +155,7 @@ export function FeedbackDialog({
               onChange={(event) => void selectPackage(event)}
             />
           </div>
-          {evidencePackage ? (
+          {!!evidencePackage && (
             <div className={styles.packageFile}>
               <FileZipIcon size={20} />
               <div>
@@ -171,7 +171,7 @@ export function FeedbackDialog({
                 <XIcon size={14} />
               </button>
             </div>
-          ) : null}
+          )}
           {!!error && <p className={styles.error}>{error}</p>}
           <footer>
             <Button variant="outline" disabled={submitting} onClick={() => handleOpenChange(false)}>

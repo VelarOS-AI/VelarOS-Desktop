@@ -12,6 +12,7 @@ import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityS
 import {
   buildAvailableProviderModelOptions,
   getVelarManagedModelSelectionValue,
+  getVelarManagedModelUseCase,
   parseVelarManagedModelOptionValue,
   resolveEffectiveProviderModelSelection,
 } from '@utils/model/modelOptions.utils'
@@ -67,9 +68,18 @@ export function useChatComposerOptions({
         selectedProvider,
         selectedModel,
         managedModel,
+        workspaceSpace,
         t,
       }),
-    [config, managedModel, providerRuntimeConfigs, selectedModel, selectedProvider, t]
+    [
+      config,
+      managedModel,
+      providerRuntimeConfigs,
+      selectedModel,
+      selectedProvider,
+      t,
+      workspaceSpace,
+    ]
   )
   const effectiveSelection = useMemo(
     () =>
@@ -84,14 +94,18 @@ export function useChatComposerOptions({
   const execution: ChatInputExecutionControl = {}
   const visibleModel =
     effectiveSelection.provider === 'velar' && managedModel
-      ? getVelarManagedModelSelectionValue(managedModel)
+      ? getVelarManagedModelSelectionValue(
+          managedModel,
+          getVelarManagedModelUseCase(workspaceSpace),
+          selectedModel
+        )
       : effectiveSelection.model
   const handleModelSelectionChange = useCallback(
     (provider: ChatProviderId, model: string): void => {
       const managedSelection =
         provider === 'velar' ? parseVelarManagedModelOptionValue(model) : undefined
       if (managedSelection && managedModel) {
-        onModelSelectionChange(provider, managedModel.defaultModel)
+        onModelSelectionChange(provider, managedSelection)
         void updateManagedModelSelection(managedSelection).catch((error) => {
           Log.tag('cloud-account').warn('Failed to update the managed model selection', error)
         })

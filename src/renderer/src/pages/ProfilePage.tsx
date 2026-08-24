@@ -11,6 +11,7 @@ import {
   UserCircleIcon,
 } from '@phosphor-icons/react'
 import { isEmpty, Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Badge } from '@velaros-ai/ui/primitives/display/Badge'
 import { useNavigate } from 'react-router-dom'
@@ -150,7 +151,7 @@ export default function ProfilePage(): ReactElement {
       )
       const session = getActiveSessionOrNull(getChatState())
       if (!created || !session || session.folderId !== folderId)
-        throw new Error('问题反馈工作区创建失败。')
+        throw new AppError('INVARIANT', '问题反馈工作区创建失败。')
       preloadChatComposerSkillSelection(session.id, [ProblemFeedbackSkillId])
       await navigate(getPagePath('chat'))
     } catch (error) {

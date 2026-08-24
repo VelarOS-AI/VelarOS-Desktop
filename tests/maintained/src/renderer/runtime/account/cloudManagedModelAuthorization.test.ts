@@ -18,6 +18,7 @@ const AuthorizedManagedModel: ManagedModelConfig = {
   routePolicy: {
     selectedTier: 'balance',
     selectedModel: 'VelarOS/openai/gpt-5.6-terra',
+    defaults: { project: 'VelarOS/openai/gpt-5.6-terra' },
     tiers: [
       { tier: 'free', displayName: 'Free', status: 'available' },
       { tier: 'lite', displayName: 'Lite', status: 'available' },
@@ -29,6 +30,8 @@ const AuthorizedManagedModel: ManagedModelConfig = {
       {
         id: 'VelarOS/openai/gpt-5.6-terra',
         label: 'VelarOS/openai/gpt-5.6-terra',
+        rank: 1,
+        useCases: ['project'],
         status: 'available',
       },
     ],

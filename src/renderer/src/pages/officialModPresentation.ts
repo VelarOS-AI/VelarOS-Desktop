@@ -94,7 +94,7 @@ function isDesktopOfficialModId(id: string): id is DesktopOfficialModId {
   return DesktopOfficialModIdSet.has(id)
 }
 
-export interface ModPresentation {
+interface ModPresentation {
   readonly title: string
   readonly description: string | undefined
 }

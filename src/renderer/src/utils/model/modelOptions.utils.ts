@@ -9,9 +9,11 @@ import {
 } from '@velaros-ai/model/catalog'
 import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model/contracts'
 
-import type { CloudManagedModelConfig } from '@velaros/ipc'
+import type { CloudManagedModelConfig, CloudManagedModelUseCase } from '@velaros/ipc'
 import type { ChatConfig } from '@velaros/ipc'
 
+import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
+import type { WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
   getDesktopDefaultProviderRuntimeConfig,
   getDesktopModelProviderPreset,
@@ -32,6 +34,8 @@ interface ModelSelectOption {
   description?: string
   /** 面向选择列表的简短元数据，例如上下文容量；不要放长说明。 */
   meta?: string
+  /** 右侧问号展示的完整模型说明。 */
+  help?: string
   disabled?: boolean
 }
 
@@ -53,12 +57,37 @@ interface BuildComposerModelOptionsArgs {
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 const VelarManagedModelOptionPrefix = 'velar-model:'
 
-export function toVelarManagedModelOptionValue(model: string): string {
+function toVelarManagedModelOptionValue(model: string): string {
   return `${VelarManagedModelOptionPrefix}${model}`
 }
 
-export function getVelarManagedModelSelectionValue(managedModel: CloudManagedModelConfig): string {
-  const selectedModel = managedModel.routePolicy.selectedModel
+export function getVelarManagedModelUseCase(
+  workspaceSpace: WorkspaceSpaceKindValue
+): CloudManagedModelUseCase {
+  const toolScope = getSpaceDescriptor(workspaceSpace).toolScope
+  if (toolScope === 'browser') return 'browser'
+  if (toolScope === 'project' || toolScope === 'engine') return 'project'
+  return 'daily'
+}
+
+export function getVelarManagedModelSelectionValue(
+  managedModel: CloudManagedModelConfig,
+  useCase?: CloudManagedModelUseCase,
+  sessionModel?: string
+): string {
+  const choices = useCase
+    ? managedModel.routePolicy.models.filter((model) => model.useCases.includes(useCase))
+    : managedModel.routePolicy.models
+  const candidates = [
+    sessionModel,
+    managedModel.routePolicy.selectedModel,
+    useCase ? managedModel.routePolicy.defaults?.[useCase] : undefined,
+    choices[0]?.id,
+  ]
+  const selectedModel = candidates.find(
+    (candidate): candidate is string =>
+      !!candidate && choices.some((model) => model.id === candidate)
+  )
   return selectedModel ? toVelarManagedModelOptionValue(selectedModel) : managedModel.defaultModel
 }
 
@@ -75,37 +104,78 @@ function formatManagedModelPrice(value: number): string {
   }).format(value)
 }
 
+function buildManagedModelCapabilityLabels(
+  model: CloudManagedModelConfig['routePolicy']['models'][number],
+  t: Translate
+): string[] {
+  const modalities = new Set(model.inputModalities ?? [])
+  const parameters = new Set(model.supportedParameters ?? [])
+  return [
+    modalities.has('image') ? t('chat.modelCapabilityImage') : '',
+    modalities.has('file') ? t('chat.modelCapabilityFile') : '',
+    modalities.has('audio') ? t('chat.modelCapabilityAudio') : '',
+    modalities.has('video') ? t('chat.modelCapabilityVideo') : '',
+    parameters.has('tools') ? t('chat.modelCapabilityTools') : '',
+    parameters.has('reasoning') || parameters.has('include_reasoning')
+      ? t('chat.modelCapabilityReasoning')
+      : '',
+    parameters.has('structured_outputs') || parameters.has('response_format')
+      ? t('chat.modelCapabilityStructuredOutput')
+      : '',
+  ].filter(Boolean)
+}
+
+function buildManagedModelHelp(
+  model: CloudManagedModelConfig['routePolicy']['models'][number],
+  pricingDescription: string | undefined,
+  t: Translate
+): string | undefined {
+  const capabilities = buildManagedModelCapabilityLabels(model, t)
+  const context = model.contextLength
+    ? t('chat.modelOpenRouterContext', {
+        tokens: new Intl.NumberFormat('en-US').format(model.contextLength),
+      })
+    : undefined
+  const strengths =
+    capabilities.length > 0
+      ? t('chat.modelOpenRouterStrengths', { capabilities: capabilities.join(' · ') })
+      : undefined
+  const details = [model.description, strengths, context, pricingDescription].filter(Boolean)
+  return details.length > 0 ? details.join('\n') : undefined
+}
+
 export function buildVelarManagedModelOptions(
   managedModel: CloudManagedModelConfig,
-  t: Translate
+  t: Translate,
+  useCase?: CloudManagedModelUseCase
 ): ModelSelectOption[] {
-  return managedModel.routePolicy.models.map((model) => {
-    const inputPrice = model.pricing
-      ? formatManagedModelPrice(model.pricing.inputUsdPerMillion)
-      : undefined
-    const outputPrice = model.pricing
-      ? formatManagedModelPrice(model.pricing.outputUsdPerMillion)
-      : undefined
-    const pricingDescription =
-      inputPrice && outputPrice
-        ? t('chat.modelOpenRouterPrice', { input: inputPrice, output: outputPrice })
+  return managedModel.routePolicy.models
+    .filter((model) => !useCase || model.useCases.includes(useCase))
+    .sort((left, right) => left.rank - right.rank)
+    .map((model) => {
+      const inputPrice = model.pricing
+        ? formatManagedModelPrice(model.pricing.inputUsdPerMillion)
         : undefined
-    return {
-      value: toVelarManagedModelOptionValue(model.id),
-      label: model.label,
-      meta:
+      const outputPrice = model.pricing
+        ? formatManagedModelPrice(model.pricing.outputUsdPerMillion)
+        : undefined
+      const pricingDescription =
         inputPrice && outputPrice
-          ? t('chat.modelOpenRouterPriceMeta', { input: inputPrice, output: outputPrice })
-          : undefined,
-      disabled: model.status !== 'available',
-      description:
-        model.status === 'disabled'
-        ? t('chat.modelTierDisabledByAdministrator')
-          : model.status === 'not-configured'
-          ? t('chat.modelTierNotConfigured')
-            : [model.id, pricingDescription].filter(Boolean).join(' · '),
-    }
-  })
+          ? t('chat.modelOpenRouterPrice', { input: inputPrice, output: outputPrice })
+          : undefined
+      return {
+        value: toVelarManagedModelOptionValue(model.id),
+        label: model.label,
+        help: buildManagedModelHelp(model, pricingDescription, t),
+        disabled: model.status !== 'available',
+        description:
+          model.status === 'disabled'
+            ? t('chat.modelTierDisabledByAdministrator')
+            : model.status === 'not-configured'
+              ? t('chat.modelTierNotConfigured')
+              : model.upstreamName,
+      }
+    })
 }
 
 export function createModelSelectOption(
@@ -277,6 +347,7 @@ export function buildAvailableProviderModelOptions({
   selectedProvider,
   selectedModel,
   managedModel,
+  workspaceSpace,
   t,
 }: {
   config: ChatConfig
@@ -284,6 +355,7 @@ export function buildAvailableProviderModelOptions({
   selectedProvider: Nullable<ChatProviderId>
   selectedModel: string
   managedModel?: CloudManagedModelConfig
+  workspaceSpace?: WorkspaceSpaceKindValue
   t: Translate
 }): ProviderModelSelectOption[] {
   const effectiveSelection = resolveEffectiveProviderModelSelection({
@@ -327,7 +399,11 @@ export function buildAvailableProviderModelOptions({
             ].filter((model, index, list) => !isBlank(model) && list.indexOf(model) === index)
       const baseOptions =
         preset.id === 'velar' && managedModel
-          ? buildVelarManagedModelOptions(managedModel, t)
+          ? buildVelarManagedModelOptions(
+              managedModel,
+              t,
+              workspaceSpace ? getVelarManagedModelUseCase(workspaceSpace) : undefined
+            )
           : modelValues.map((model) =>
               createModelSelectOption(preset.id, model, t, providerRuntimeConfigs)
             )
@@ -348,7 +424,11 @@ export function buildAvailableProviderModelOptions({
           description: preset.description,
           defaultModel:
             preset.id === 'velar' && managedModel
-              ? getVelarManagedModelSelectionValue(managedModel)
+              ? getVelarManagedModelSelectionValue(
+                  managedModel,
+                  workspaceSpace ? getVelarManagedModelUseCase(workspaceSpace) : undefined,
+                  selectedModel
+                )
               : defaultModel,
           models,
         },

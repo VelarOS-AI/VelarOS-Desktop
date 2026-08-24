@@ -73,6 +73,7 @@ import { formatChatComposerLimitViolation } from '@utils/chat/chatComposerLimits
 import {
   buildAvailableProviderModelOptions,
   getVelarManagedModelSelectionValue,
+  getVelarManagedModelUseCase,
   parseVelarManagedModelOptionValue,
   resolveEffectiveProviderModelSelection,
 } from '@utils/model/modelOptions.utils'
@@ -390,6 +391,7 @@ export function ScheduledTaskComposerBody({
   const browserUrlInputId =
     idPrefix === 'scheduled-task' ? 'scheduled-task-browser-url' : `${idPrefix}-browser-url`
   const modelControls = useScheduledTaskModelControls({
+    space,
     provider,
     model,
     reasoningLevel,
@@ -791,6 +793,7 @@ export function isScheduledTaskExecutionTargetSubmittable(
 }
 
 function useScheduledTaskModelControls({
+  space,
   provider,
   model,
   reasoningLevel,
@@ -798,6 +801,7 @@ function useScheduledTaskModelControls({
   onModelSelectionChange,
   onReasoningLevelChange,
 }: {
+  space: WorkspaceSpaceKind
   provider: Nullable<ChatProviderId>
   model: string
   reasoningLevel: ReasoningLevel
@@ -821,9 +825,10 @@ function useScheduledTaskModelControls({
         selectedProvider: provider,
         selectedModel: model,
         managedModel,
+        workspaceSpace: space,
         t,
       }),
-    [config, managedModel, model, modelProvider.providerRuntimeConfigs, provider, t]
+    [config, managedModel, model, modelProvider.providerRuntimeConfigs, provider, space, t]
   )
   const effectiveSelection = useMemo(
     () =>
@@ -854,7 +859,11 @@ function useScheduledTaskModelControls({
       provider: effectiveSelection.provider,
       model:
         effectiveSelection.provider === 'velar' && managedModel
-          ? getVelarManagedModelSelectionValue(managedModel)
+          ? getVelarManagedModelSelectionValue(
+              managedModel,
+              getVelarManagedModelUseCase(space),
+              model
+            )
           : effectiveSelection.model,
       providers: providerModelOptions,
       disabled: disabled || isSaving,
@@ -863,8 +872,8 @@ function useScheduledTaskModelControls({
         const managedSelection =
           provider === 'velar' ? parseVelarManagedModelOptionValue(nextModel) : undefined
         if (managedSelection && managedModel) {
-          // 定时任务持久化稳定的内部 alias；具体模型是账号级偏好，不写入任务记录。
-          onModelSelectionChange(provider, managedModel.defaultModel)
+          // 具体 VelarOS 模型写入任务，保证不同工作区按各自擅长方向稳定执行。
+          onModelSelectionChange(provider, managedSelection)
           void updateManagedModelSelection(managedSelection).catch((error) => {
             Log.tag('cloud-account').warn('Failed to update the managed model selection', error)
           })
@@ -881,6 +890,7 @@ function useScheduledTaskModelControls({
     managedModel,
     onModelSelectionChange,
     providerModelOptions,
+    space,
     t,
     updateManagedModelSelection,
   ])

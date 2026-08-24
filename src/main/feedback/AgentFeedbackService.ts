@@ -1,25 +1,22 @@
 import { randomUUID } from 'node:crypto'
-import { open, readdir, stat } from 'node:fs/promises'
 import os from 'node:os'
-import { join } from 'node:path'
 
 import type {
   ToolFeedbackApi,
   ToolFeedbackPreparedPackage,
 } from '@mods/feedback/main/context/FeedbackContextTypes'
+import { AppError } from '@velaros-ai/core/error'
 
 import type { CloudFeedbackSubmission } from '@velaros/ipc'
 
 import type { CloudAccountService } from '../account/CloudAccountService'
+import { collectRecentFeedbackLogEntries } from '../storage/feedback/FeedbackLogEvidenceReader'
 
 import {
   createFeedbackEvidencePackage,
-  type FeedbackEvidenceTextEntry,
   sanitizeFeedbackSensitiveText,
 } from './FeedbackEvidencePackage'
 
-const RecentLogFileLimit = 3
-const RecentLogTailBytes = 1 * 1_024 * 1_024
 const PreparedPackageLifetimeMs = 10 * 60_000
 const PreparedPackageCacheLimit = 4
 
@@ -27,61 +24,6 @@ interface CachedPreparedPackage {
   readonly prepared: ToolFeedbackPreparedPackage
   readonly submission: CloudFeedbackSubmission
   readonly expiresAt: number
-}
-
-async function readFileTail(path: string, size: number): Promise<string> {
-  const handle = await open(path, 'r')
-  try {
-    const length = Math.min(size, RecentLogTailBytes)
-    const buffer = Buffer.alloc(length)
-    const { bytesRead } = await handle.read(buffer, 0, length, Math.max(0, size - length))
-    return buffer.subarray(0, bytesRead).toString('utf8')
-  } finally {
-    await handle.close()
-  }
-}
-
-async function collectRecentLogEntries(logDirectory: string): Promise<FeedbackEvidenceTextEntry[]> {
-  let names: string[]
-  try {
-    names = (await readdir(logDirectory, { withFileTypes: true }))
-      .filter((entry) => entry.isFile() && /\.log(?:\.|$)/iu.test(entry.name))
-      .map((entry) => entry.name)
-  } catch {
-    // arch-guard:silent-catch-ok 日志证据是可选项；诊断清单仍会明确记录未收集到日志。
-    return []
-  }
-
-  const candidates = (
-    await Promise.all(
-      names.map(async (name) => {
-        const path = join(logDirectory, name)
-        try {
-          const metadata = await stat(path)
-          return metadata.isFile() ? { path, size: metadata.size, mtimeMs: metadata.mtimeMs } : null
-        } catch {
-          // arch-guard:silent-catch-ok 日志轮转可能在目录读取后移走文件，跳过该条即可。
-          return null
-        }
-      })
-    )
-  )
-    .filter((entry): entry is NonNullable<typeof entry> => !!entry)
-    .sort((left, right) => right.mtimeMs - left.mtimeMs)
-    .slice(0, RecentLogFileLimit)
-
-  const entries: FeedbackEvidenceTextEntry[] = []
-  for (const [index, candidate] of candidates.entries()) {
-    try {
-      entries.push({
-        path: `logs/recent-${index + 1}.log`,
-        content: await readFileTail(candidate.path, candidate.size),
-      })
-    } catch {
-      // arch-guard:silent-catch-ok 单个日志读失败不阻断反馈；文件清单不会宣称它已被纳入。
-    }
-  }
-  return entries
 }
 
 export class AgentFeedbackService implements ToolFeedbackApi {
@@ -109,9 +51,9 @@ export class AgentFeedbackService implements ToolFeedbackApi {
 
   public async prepare(message: string): Promise<ToolFeedbackPreparedPackage> {
     const sanitizedMessage = sanitizeFeedbackSensitiveText(message.trim()).text
-    if (!sanitizedMessage) throw new Error('问题描述不能为空。')
+    if (!sanitizedMessage) throw new AppError('VALIDATION', '问题描述不能为空。')
 
-    const logEntries = await collectRecentLogEntries(this.options.logDirectory)
+    const logEntries = await collectRecentFeedbackLogEntries(this.options.logDirectory)
     const diagnostics = {
       schemaVersion: 1,
       collectedAt: new Date().toISOString(),
@@ -173,7 +115,8 @@ export class AgentFeedbackService implements ToolFeedbackApi {
   public async submit(preparedPackageId: string): Promise<{ readonly id: string }> {
     this.prunePreparedPackages()
     const cached = this.preparedPackages.get(preparedPackageId)
-    if (!cached) throw new Error('已准备的反馈证据包不存在或已过期，请重新收集。')
+    if (!cached)
+      throw new AppError('NOT_FOUND', '已准备的反馈证据包不存在或已过期，请重新收集。')
     const result = await this.cloudAccountService.submitFeedback(cached.submission)
     this.preparedPackages.delete(preparedPackageId)
     return result

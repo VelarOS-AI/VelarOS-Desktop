@@ -31,6 +31,7 @@ interface ModelProviderConfigCardModelOption {
   label: string
   description?: string
   meta?: string
+  help?: string
   disabled?: boolean
 }
 

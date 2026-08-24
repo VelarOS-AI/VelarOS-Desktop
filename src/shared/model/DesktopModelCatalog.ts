@@ -107,10 +107,11 @@ export function resolveDesktopProviderModel(
   runtimeConfigs: readonly AgentProviderRuntimeConfig[] = []
 ): string {
   const preset = getDesktopModelProviderPreset(provider, runtimeConfigs)
+  const requested = currentModel?.trim() ?? ''
+  if (preset.managedByCloud && requested.startsWith('VelarOS/')) return requested
   if (preset.adapterKind !== 'provider-script')
     return getResolvedProviderModel(provider, currentModel)
 
-  const requested = currentModel?.trim() ?? ''
   return requested && preset.modelSuggestions.includes(requested) ? requested : preset.defaultModel
 }
 

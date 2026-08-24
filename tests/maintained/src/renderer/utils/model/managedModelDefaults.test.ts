@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import type { ChatConfig, CloudManagedModelConfig } from '@velaros/ipc'
 import { DefaultChatConfig } from '@shared/constants/config'
+import { resolveDesktopProviderModel } from '@shared/model/DesktopModelCatalog'
 
 import {
   buildAvailableProviderModelOptions,
@@ -21,6 +22,10 @@ const ManagedModel: CloudManagedModelConfig = {
   routePolicy: {
     selectedTier: 'balance',
     selectedModel: 'VelarOS/openai/gpt-5.6-terra',
+    defaults: {
+      daily: 'VelarOS/openai/gpt-5.6-luna',
+      project: 'VelarOS/openai/gpt-5.6-terra',
+    },
     tiers: [
       { tier: 'free', displayName: 'Free', status: 'available' },
       { tier: 'lite', displayName: 'Lite', status: 'available' },
@@ -32,7 +37,15 @@ const ManagedModel: CloudManagedModelConfig = {
       {
         id: 'VelarOS/openai/gpt-5.6-luna',
         label: 'VelarOS/openai/gpt-5.6-luna',
+        rank: 1,
+        useCases: ['daily'],
         status: 'available',
+        upstreamName: 'OpenAI: GPT-5.6 Luna',
+        description: 'Fast daily assistant.',
+        contextLength: 1_050_000,
+        inputModalities: ['text', 'image'],
+        outputModalities: ['text'],
+        supportedParameters: ['reasoning', 'tools', 'structured_outputs'],
         pricing: {
           currency: 'USD',
           inputUsdPerMillion: 0.2,
@@ -44,6 +57,8 @@ const ManagedModel: CloudManagedModelConfig = {
       {
         id: 'VelarOS/openai/gpt-5.6-terra',
         label: 'VelarOS/openai/gpt-5.6-terra',
+        rank: 2,
+        useCases: ['project'],
         status: 'available',
       },
     ],
@@ -63,20 +78,24 @@ describe('Velar managed model defaults', () => {
       {
         value: 'velar-model:VelarOS/openai/gpt-5.6-luna',
         label: 'VelarOS/openai/gpt-5.6-luna',
-        meta: 'chat.modelOpenRouterPriceMeta',
+        help: 'Fast daily assistant.\nchat.modelOpenRouterStrengths\nchat.modelOpenRouterContext\nchat.modelOpenRouterPrice',
         disabled: false,
-        description: 'VelarOS/openai/gpt-5.6-luna · chat.modelOpenRouterPrice',
+        description: 'OpenAI: GPT-5.6 Luna',
       },
       {
         value: 'velar-model:VelarOS/openai/gpt-5.6-terra',
         label: 'VelarOS/openai/gpt-5.6-terra',
-        meta: undefined,
+        help: undefined,
         disabled: false,
-        description: 'VelarOS/openai/gpt-5.6-terra',
+        description: undefined,
       },
     ])
+    expect(buildVelarManagedModelOptions(ManagedModel, translate, 'daily')).toHaveLength(1)
     expect(getVelarManagedModelSelectionValue(ManagedModel)).toBe(
       'velar-model:VelarOS/openai/gpt-5.6-terra'
+    )
+    expect(resolveDesktopProviderModel('velar', 'VelarOS/openai/gpt-5.6-terra')).toBe(
+      'VelarOS/openai/gpt-5.6-terra'
     )
   })
 

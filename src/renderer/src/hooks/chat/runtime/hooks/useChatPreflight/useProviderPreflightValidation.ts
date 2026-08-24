@@ -15,6 +15,11 @@ import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import {
+  getVelarManagedModelSelectionValue,
+  getVelarManagedModelUseCase,
+  parseVelarManagedModelOptionValue,
+} from '@utils/model/modelOptions.utils'
+import {
   getCachedProviderValidation,
   getProviderValidationSignature,
   rememberProviderValidation,
@@ -76,8 +81,15 @@ export function useProviderPreflightValidation(): {
             description: t('chat.modelTierDisabledByAdministrator'),
           },
         }
+      const selectedManagedModelId = parseVelarManagedModelOptionValue(
+        getVelarManagedModelSelectionValue(
+          managedModel,
+          getVelarManagedModelUseCase(currentSession.space),
+          currentSession.selectedModel
+        )
+      )
       const selectedManagedModel = managedModel.routePolicy.models.find(
-        (model) => model.id === managedModel.routePolicy.selectedModel
+        (model) => model.id === selectedManagedModelId
       )
       if (!selectedManagedModel || selectedManagedModel.status !== 'available')
         return {
@@ -170,6 +182,7 @@ export function useProviderPreflightValidation(): {
     config.provider,
     currentSession.selectedModel,
     currentSession.selectedProvider,
+    currentSession.space,
     managedModel,
     providerRuntimeConfigs,
     t,

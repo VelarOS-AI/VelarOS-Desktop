@@ -1,5 +1,6 @@
 import { basename, extname } from 'node:path'
 
+import { AppError } from '@velaros-ai/core/error'
 import JSZip, { type JSZipObject } from 'jszip'
 
 const FeedbackEvidencePackageLimits = Object.freeze({
@@ -25,7 +26,7 @@ const AllowedTextExtensions = new Set([
 const ReservedReportPath = 'redaction-report.json'
 const TextDecoderUtf8 = new TextDecoder('utf-8', { fatal: false })
 
-export interface FeedbackEvidenceTextEntry {
+interface FeedbackEvidenceTextEntry {
   readonly path: string
   readonly content: string
 }
@@ -108,7 +109,7 @@ function normalizeEntryPath(path: string): string {
     normalized.includes('\0') ||
     normalized.split('/').includes('..')
   )
-    throw new Error('ZIP 包含不安全的文件路径。')
+    throw new AppError('VALIDATION', 'ZIP 包含不安全的文件路径。')
   return normalized
 }
 
@@ -130,10 +131,12 @@ function hasUnsafeOriginalPath(entry: JSZipObject): boolean {
 }
 
 function readDeclaredEntryBytes(entry: JSZipObject): number {
-  const internal = entry as unknown as { readonly _data?: { readonly uncompressedSize?: unknown } }
-  const size = internal._data?.uncompressedSize
+  const data = Reflect.get(entry, '_data')
+  const size = typeof data === 'object' && data !== null
+    ? Reflect.get(data, 'uncompressedSize')
+    : undefined
   if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0)
-    throw new Error('无法确认 ZIP 文件的解压大小。')
+    throw new AppError('VALIDATION', '无法确认 ZIP 文件的解压大小。')
   return size
 }
 
@@ -165,9 +168,13 @@ async function generatePackage(
   entries: readonly FeedbackEvidenceTextEntry[],
   excludedFileCount: number
 ): Promise<SanitizedFeedbackEvidencePackage> {
-  if (entries.length === 0) throw new Error('证据包中没有可上传的文本文件。')
+  if (entries.length === 0)
+    throw new AppError('VALIDATION', '证据包中没有可上传的文本文件。')
   if (entries.length > FeedbackEvidencePackageLimits.maximumEntries)
-    throw new Error(`证据包最多包含 ${FeedbackEvidencePackageLimits.maximumEntries} 个文件。`)
+    throw new AppError(
+      'VALIDATION',
+      `证据包最多包含 ${FeedbackEvidencePackageLimits.maximumEntries} 个文件。`
+    )
 
   const zip = new JSZip()
   const files: Array<{ path: string; sizeBytes: number }> = []
@@ -179,10 +186,10 @@ async function generatePackage(
     const sanitized = sanitizeFeedbackSensitiveText(entry.content)
     const bytes = new TextEncoder().encode(sanitized.text)
     if (bytes.byteLength > FeedbackEvidencePackageLimits.maximumEntryBytes)
-      throw new Error(`证据文件 ${path} 超过 5 MB。`)
+      throw new AppError('VALIDATION', `证据文件 ${path} 超过 5 MB。`)
     expandedBytes += bytes.byteLength
     if (expandedBytes > FeedbackEvidencePackageLimits.maximumExpandedBytes)
-      throw new Error('证据文件解压后的总大小不能超过 25 MB。')
+      throw new AppError('VALIDATION', '证据文件解压后的总大小不能超过 25 MB。')
     redactionCount += sanitized.count
     zip.file(path, bytes, { binary: true })
     files.push({ path, sizeBytes: bytes.byteLength })
@@ -196,7 +203,7 @@ async function generatePackage(
   zip.file(ReservedReportPath, encodeRedactionReport(report))
   const bytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' })
   if (bytes.byteLength > FeedbackEvidencePackageLimits.maximumArchiveBytes)
-    throw new Error('脱敏后的证据包不能超过 60 MB。')
+    throw new AppError('VALIDATION', '脱敏后的证据包不能超过 60 MB。')
   return {
     name: 'velaros-feedback-evidence.zip',
     mediaType: 'application/zip',
@@ -219,33 +226,38 @@ export async function sanitizeFeedbackEvidencePackage(input: {
     input.bytes.byteLength === 0 ||
     input.bytes.byteLength > FeedbackEvidencePackageLimits.maximumArchiveBytes
   )
-    throw new Error('ZIP 证据包需要在 1 字节到 60 MB 之间。')
+    throw new AppError('VALIDATION', 'ZIP 证据包需要在 1 字节到 60 MB 之间。')
 
   let archive: JSZip
   try {
     archive = await JSZip.loadAsync(input.bytes, { checkCRC32: true, createFolders: false })
   } catch (error) {
-    throw new Error('ZIP 证据包损坏或无法读取。', { cause: error })
+    throw new AppError('VALIDATION', 'ZIP 证据包损坏或无法读取。', error)
   }
 
   const archiveEntries = Object.values(archive.files)
   if (archiveEntries.length > FeedbackEvidencePackageLimits.maximumEntries)
-    throw new Error(`ZIP 证据包最多包含 ${FeedbackEvidencePackageLimits.maximumEntries} 个条目。`)
+    throw new AppError(
+      'VALIDATION',
+      `ZIP 证据包最多包含 ${FeedbackEvidencePackageLimits.maximumEntries} 个条目。`
+    )
 
   const entries: FeedbackEvidenceTextEntry[] = []
   let excludedFileCount = 0
   let declaredExpandedBytes = 0
   for (const archiveEntry of archiveEntries) {
     const path = normalizeEntryPath(archiveEntry.name)
-    if (hasUnsafeOriginalPath(archiveEntry)) throw new Error('ZIP 证据包包含目录穿越路径。')
-    if (isSymbolicLink(archiveEntry)) throw new Error('ZIP 证据包不能包含符号链接。')
+    if (hasUnsafeOriginalPath(archiveEntry))
+      throw new AppError('VALIDATION', 'ZIP 证据包包含目录穿越路径。')
+    if (isSymbolicLink(archiveEntry))
+      throw new AppError('VALIDATION', 'ZIP 证据包不能包含符号链接。')
     if (archiveEntry.dir) continue
     const declaredBytes = readDeclaredEntryBytes(archiveEntry)
     if (declaredBytes > FeedbackEvidencePackageLimits.maximumEntryBytes)
-      throw new Error(`ZIP 内文件 ${path} 解压后超过 5 MB。`)
+      throw new AppError('VALIDATION', `ZIP 内文件 ${path} 解压后超过 5 MB。`)
     declaredExpandedBytes += declaredBytes
     if (declaredExpandedBytes > FeedbackEvidencePackageLimits.maximumExpandedBytes)
-      throw new Error('ZIP 内文件解压后的总大小不能超过 25 MB。')
+      throw new AppError('VALIDATION', 'ZIP 内文件解压后的总大小不能超过 25 MB。')
 
     const extension = extname(path).toLowerCase()
     if (!AllowedTextExtensions.has(extension) || path === ReservedReportPath) {

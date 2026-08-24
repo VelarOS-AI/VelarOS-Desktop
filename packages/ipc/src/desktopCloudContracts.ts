@@ -87,10 +87,12 @@ export interface CloudManagedModelConfig {
 }
 
 export type CloudManagedModelTier = 'free' | 'lite' | 'balance' | 'pro' | 'extra'
+export type CloudManagedModelUseCase = 'daily' | 'project' | 'browser'
 
 export interface CloudManagedModelRoutePolicy {
   selectedTier: CloudManagedModelTier
   selectedModel?: string
+  defaults?: Readonly<Partial<Record<CloudManagedModelUseCase, string>>>
   tiers: ReadonlyArray<{
     tier: CloudManagedModelTier
     displayName: string
@@ -99,7 +101,15 @@ export interface CloudManagedModelRoutePolicy {
   models: ReadonlyArray<{
     id: string
     label: string
+    rank: number
+    useCases: readonly CloudManagedModelUseCase[]
     status: 'available' | 'disabled' | 'not-configured'
+    upstreamName?: string
+    description?: string
+    contextLength?: number
+    inputModalities?: readonly string[]
+    outputModalities?: readonly string[]
+    supportedParameters?: readonly string[]
     pricing?: {
       currency: 'USD'
       inputUsdPerMillion: number

@@ -7,6 +7,11 @@ import {
   getDesktopVisibleProviderModels,
 } from '@shared/model/DesktopModelCatalog'
 import { setChatState } from '@hooks/chat/runtime/models/chatStore'
+import {
+  getVelarManagedModelSelectionValue,
+  getVelarManagedModelUseCase,
+  parseVelarManagedModelOptionValue,
+} from '@utils/model/modelOptions.utils'
 import { useCloudManagedModelConfig } from '@/runtime/account/CloudAccountContext'
 
 export function useChatSupportedModelsGateEffect(params: {
@@ -34,12 +39,23 @@ export function useChatSupportedModelsGateEffect(params: {
         const provider = session.selectedProvider ?? chatProvider
         if (provider === 'velar' && managedModel) {
           const selectedModel = session.selectedModel || (chatProvider === 'velar' ? chatModel : '')
-          if (selectedModel === managedModel.defaultModel) return session
+          const useCase = getVelarManagedModelUseCase(session.space)
+          const allowedModels = new Set(
+            managedModel.routePolicy.models
+              .filter((model) => model.useCases.includes(useCase))
+              .map((model) => model.id)
+          )
+          if (allowedModels.has(selectedModel)) return session
+
+          const nextSelectedModel = parseVelarManagedModelOptionValue(
+            getVelarManagedModelSelectionValue(managedModel, useCase, selectedModel)
+          )
+          if (!nextSelectedModel || nextSelectedModel === selectedModel) return session
 
           didChange = true
           return {
             ...session,
-            selectedModel: managedModel.defaultModel,
+            selectedModel: nextSelectedModel,
             contextView: null,
             contextViewStore: {
               ...session.contextViewStore,

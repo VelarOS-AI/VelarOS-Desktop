@@ -88,10 +88,4 @@ function migrateLegacyVelarOSResources(
   return { moved, retained }
 }
 
-export {
-  migrateLegacyVelarOSResources,
-  resolveVelarOSSharedDataRoot,
-  resolveVelarOSSharedResourcesRoot,
-  VelarOSSharedResourceDirectoryNames,
-  type VelarOSSharedResourceStoreOptions,
-}
+export { migrateLegacyVelarOSResources, resolveVelarOSSharedDataRoot, resolveVelarOSSharedResourcesRoot, type VelarOSSharedResourceStoreOptions }
