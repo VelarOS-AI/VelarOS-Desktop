@@ -36,11 +36,11 @@ import {
 } from '@phosphor-icons/react'
 import { isPresent } from '@velaros-ai/core'
 import { StyleUtils } from '@velaros-ai/ui'
+import { AutoScrollSuspendEventName } from '@velaros-ai/ui/conversation'
 
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { requestInsertChatDraft } from '@utils/chat/chatDraftInsertion.utils'
 import { requestActivateChatPromptFeature } from '@utils/chat/chatPromptFeatureActivation.utils'
-import { AutoScrollSuspendEventName } from '@utils/dom/scrollBehavior.utils'
 import {
   dispatchOnboardingBrowserPageChoiceSelected,
   dispatchOnboardingCloseComposerMenus,

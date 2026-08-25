@@ -19,13 +19,15 @@ import {
   readStringScalar as readString,
 } from '@velaros-ai/core/utils/unknownJsonRecord'
 import { StyleUtils } from '@velaros-ai/ui'
-import { useChatToolRenderCapabilities } from '@velaros-ai/ui/conversation'
+import {
+  AutoScrollSuspendEventName,
+  useChatToolRenderCapabilities,
+} from '@velaros-ai/ui/conversation'
 import { ImagePreviewDialog } from '@velaros-ai/ui/primitives/overlays/ImagePreviewDialog'
 
 import type { ProductConversationContentBlock as ContentBlock } from '@shared/conversation/ProductConversation'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
 import { useImagePreviewDialogMessages } from '@hooks/ui/useImagePreviewDialogMessages'
-import { AutoScrollSuspendEventName } from '@utils/dom/scrollBehavior.utils'
 import { useI18n } from '@/i18n'
 
 import styles from '@velaros-ai/ui/conversation/blocks/MessageBubble.module.css'

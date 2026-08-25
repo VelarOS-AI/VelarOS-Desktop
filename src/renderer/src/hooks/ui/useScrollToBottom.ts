@@ -1,8 +1,6 @@
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { isPresent } from '@velaros-ai/core'
 import type { TimerLease } from '@velaros-ai/core/utils/TimerScope'
-
-import { useEventListener, useTimerScope } from '@hooks/generic'
 import {
   AutoScrollSuspendEventName,
   resolveAutoScrollPinnedAfterReset,
@@ -12,7 +10,9 @@ import {
   shouldAutoScrollAfterContentResize,
   shouldCommitScheduledAutoScroll,
   shouldStartImmediateAutoScroll,
-} from '@utils/dom/scrollBehavior.utils'
+} from '@velaros-ai/ui/conversation'
+
+import { useEventListener, useTimerScope } from '@hooks/generic'
 
 const AutoScrollThresholdPx = 24
 // 「真正贴底」的判定阈值（远严于 near-bottom 的 24px）：用于「已解除跟随」后判断用户是否回到底部，
