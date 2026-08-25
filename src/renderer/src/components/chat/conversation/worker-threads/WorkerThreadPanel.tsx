@@ -301,7 +301,7 @@ export function WorkerThreadPanel({
 
       {groupIsProcessed && (
         <ToolActivityDisclosure
-          autoCollapseOnMount
+          autoCollapseAfterPaint
           isRunning={false}
           label={t('chat.workerThreadsProcessedGroupLabel', {
             count: threads.length,

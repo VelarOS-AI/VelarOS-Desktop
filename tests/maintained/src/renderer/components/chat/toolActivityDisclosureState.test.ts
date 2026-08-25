@@ -7,7 +7,7 @@ void describe('tool activity disclosure state', () => {
   void test('starts running activity expanded without making runtime state a permanent lock', () => {
     assert.equal(
       shouldInitiallyExpandToolActivityDisclosure({
-        autoCollapseOnMount: false,
+        autoCollapseAfterPaint: false,
         defaultExpanded: false,
         hasRunningTool: true,
       }),
@@ -18,7 +18,7 @@ void describe('tool activity disclosure state', () => {
   void test('keeps idle activity collapsed unless the caller explicitly opens it', () => {
     assert.equal(
       shouldInitiallyExpandToolActivityDisclosure({
-        autoCollapseOnMount: false,
+        autoCollapseAfterPaint: false,
         defaultExpanded: false,
         hasRunningTool: false,
       }),
@@ -26,7 +26,7 @@ void describe('tool activity disclosure state', () => {
     )
     assert.equal(
       shouldInitiallyExpandToolActivityDisclosure({
-        autoCollapseOnMount: false,
+        autoCollapseAfterPaint: false,
         defaultExpanded: true,
         hasRunningTool: false,
       }),
@@ -37,7 +37,7 @@ void describe('tool activity disclosure state', () => {
   void test('mounts processed activity expanded first so its collapse animation still runs', () => {
     assert.equal(
       shouldInitiallyExpandToolActivityDisclosure({
-        autoCollapseOnMount: true,
+        autoCollapseAfterPaint: true,
         defaultExpanded: false,
         hasRunningTool: false,
       }),
