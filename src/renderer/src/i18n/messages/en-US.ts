@@ -724,6 +724,8 @@ export const enUSMessages = {
     stopStreaming: 'Stop generation',
     codeBlockExpand: 'Expand code',
     codeBlockCollapse: 'Collapse code',
+    codeBlockShowSource: 'Show source',
+    codeBlockShowPreview: 'Show preview',
     codeBlockRenderHtml: 'Render as webpage',
     codeBlockCopied: 'Copied',
     commandCopy: 'Copy command',

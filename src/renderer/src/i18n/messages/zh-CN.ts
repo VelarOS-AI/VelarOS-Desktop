@@ -692,6 +692,8 @@ export const zhCNMessages = {
     stopStreaming: '停止生成',
     codeBlockExpand: '展开代码',
     codeBlockCollapse: '收起代码',
+    codeBlockShowSource: '显示源码',
+    codeBlockShowPreview: '显示预览',
     codeBlockRenderHtml: '渲染为网页',
     codeBlockCopied: '已复制',
     commandCopy: '复制命令',
