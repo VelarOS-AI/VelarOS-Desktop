@@ -4,9 +4,8 @@
  * 底部运行状态在模型思考时默认只显示一个静态「思考中」。为了让用户看到思考推进到哪一步，
  * 这里从**当前思考块**的文本里抽出首句 / 小标题当阶段名（纯文本提取，不调模型）。
  *
- * 粒度 = 一个思考块一个阶段：思考块内首行稳定不闪；模型走完一次工具、开出新的思考块时，
- * 新块的首行就是下一个阶段名，状态随之推进。取「首行」而非「最新行」是为了避免流式过程中
- * 阶段名逐字抖动。
+ * 粒度 = 一个思考块一个阶段：只有首句结束、首行结束或达到固定截断长度后才提交阶段名。
+ * 流式到达的半句话继续显示已有 trace 状态，避免运行状态随每个 token 逐字抖动。
  */
 
 /** 阶段名最长展示长度，超出截断加省略号。 */
@@ -26,7 +25,7 @@ function stripInlineMarkdown(line: string): string {
 }
 
 /** 截到第一句：遇到最靠前的句子终止符即断，末尾终止符与冒号一并去掉。 */
-function clampToFirstSentence(text: string): string {
+function firstSentenceBoundary(text: string): number {
   let cutIndex = -1
   for (const terminator of SentenceTerminators) {
     const index = text.indexOf(terminator)
@@ -34,9 +33,7 @@ function clampToFirstSentence(text: string): string {
       cutIndex = index
     }
   }
-
-  const sentence = cutIndex === -1 ? text : text.slice(0, cutIndex)
-  return sentence.replace(/[:：\s]+$/u, '').trim()
+  return cutIndex
 }
 
 function truncateStageLabel(text: string): string {
@@ -51,16 +48,26 @@ export function getThinkingStageLabel(thinkingText: string): Nullable<string> {
   if (!thinkingText) return null
 
   let firstLine = ''
-  for (const line of thinkingText.split('\n')) {
+  let firstLineComplete = false
+  const lines = thinkingText.split('\n')
+  for (const [lineIndex, line] of lines.entries()) {
     const trimmed = line.trim()
     if (trimmed) {
       firstLine = trimmed
+      firstLineComplete = lineIndex < lines.length - 1
       break
     }
   }
   if (!firstLine) return null
 
-  const sentence = clampToFirstSentence(stripInlineMarkdown(firstLine))
+  const normalized = stripInlineMarkdown(firstLine)
+  const sentenceBoundary = firstSentenceBoundary(normalized)
+  const hasStableBoundary = sentenceBoundary >= 0 || firstLineComplete
+  if (!hasStableBoundary && normalized.length < MaxStageLabelLength) return null
+
+  const sentence = (sentenceBoundary >= 0 ? normalized.slice(0, sentenceBoundary) : normalized)
+    .replace(/[:：\s]+$/u, '')
+    .trim()
   if (sentence.length < 2) return null
 
   return truncateStageLabel(sentence)

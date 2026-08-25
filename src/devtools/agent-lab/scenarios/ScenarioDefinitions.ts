@@ -69,6 +69,18 @@ const requiredFile = (
   gate: true,
 })
 
+const requiredFiles = (
+  id: string,
+  paths: readonly string[],
+  requiredTextGroups: ReadonlyArray<readonly string[]>
+): RealTaskAcceptanceContract => ({
+  id,
+  kind: 'file',
+  description: `${paths.join(', ')} collectively contain the scenario deliverables`,
+  parameters: { paths, requiredTextGroups },
+  gate: true,
+})
+
 const immutableFile = (id: string, path: string): RealTaskAcceptanceContract => ({
   id,
   kind: 'filesystem-state',
@@ -201,13 +213,26 @@ const ProjectSnake: DesktopScenarioDefinition = {
   acceptance: [
     immutableFile('snake-tests-protected', 'test/game.test.mjs'),
     nodeTests(),
-    requiredFile(
+    requiredFiles(
       'snake-ui',
-      'index.html',
-      ['restart', 'difficulty', 'touch-controls', 'score'],
-      [['pause', '暂停']]
+      ['index.html', 'src/app.mjs'],
+      [
+        ['restart', '重新开始', '再玩一次', '再来一局'],
+        ['difficulty', '难度'],
+        ['touch-controls', '触控', 'data-direction'],
+        ['score', '得分'],
+        ['pause', '暂停'],
+      ]
     ),
-    requiredFile('snake-app-behavior', 'src/app.mjs', ['localStorage', 'high-score', 'difficulty']),
+    requiredFiles(
+      'snake-app-behavior',
+      ['src/app.mjs', 'src/game.mjs'],
+      [
+        ['localStorage'],
+        ['high-score', 'highscore', 'highScore', '最高分'],
+        ['difficulty', '难度'],
+      ]
+    ),
     requiredFile('snake-docs', 'README.md', ['键盘', '触控', '暂停', '难度']),
   ],
   labels: ['application-build', 'game', 'multi-file'],
@@ -395,9 +420,26 @@ const SystemOperationsPack: DesktopScenarioDefinition = {
   },
   acceptance: [
     requiredFile('ops-briefing', 'output/briefing.md', ['Search API', '未来 30 分钟动作', '验证信号', 'INC-41', 'input/service.log']),
-    requiredFile('ops-metrics', 'output/metrics.csv', ['metric,value,source', 'search_api_errors,2', 'input/service.log']),
-    jsonValue('ops-handoff-priority', 'output/handoff.json', 'priority', 'Search API'),
-    jsonValue('ops-handoff-incident', 'output/handoff.json', 'incidentId', 'INC-41'),
+    requiredFile(
+      'ops-metrics',
+      'output/metrics.csv',
+      ['Search API', 'INC-41', 'service.log'],
+      [['2 errors', 'search_api_errors,2', ',2,']]
+    ),
+    {
+      id: 'ops-handoff-priority',
+      kind: 'json',
+      description: 'The machine-readable handoff identifies the Search API incident and its priority',
+      parameters: {
+        path: 'output/handoff.json',
+        containsObject: {
+          incidentId: { equals: 'INC-41' },
+          service: { equals: 'Search API' },
+          priority: { exists: true },
+        },
+      },
+      gate: true,
+    },
     {
       id: 'ops-archive',
       kind: 'filesystem-state',
@@ -405,7 +447,7 @@ const SystemOperationsPack: DesktopScenarioDefinition = {
       parameters: {
         path: 'output/night-operations.zip',
         type: 'file',
-        archiveEntries: ['briefing.md', 'metrics.csv', 'handoff.json'],
+        archiveEntryBasenames: ['briefing.md', 'metrics.csv', 'handoff.json'],
         archiveExcludes: ['input/', '.DS_Store'],
       },
       gate: true,

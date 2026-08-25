@@ -119,6 +119,12 @@ function debugTurns(debug: unknown): Array<Record<string, unknown>> {
   return values(root?.turns).flatMap((turn) => (record(turn) ? [record(turn)!] : []))
 }
 
+function executionSpanTurns(debug: unknown): Array<Record<string, unknown>> {
+  const root = record(debug)
+  const spans = record(root?.executionSpans)
+  return values(spans?.turns).flatMap((turn) => (record(turn) ? [record(turn)!] : []))
+}
+
 function toolParts(turn: Record<string, unknown>): Array<Record<string, unknown>> {
   return values(turn.messages).flatMap((message) =>
     values(record(message)?.content).flatMap((part) => {
@@ -129,7 +135,17 @@ function toolParts(turn: Record<string, unknown>): Array<Record<string, unknown>
 }
 
 function turnId(turn: Record<string, unknown>, index: number): string {
-  return string(turn.id) ?? `turn-${index}`
+  return string(turn.id) ?? `turn-${number(turn.turn) ?? index + 1}`
+}
+
+export function summarizeObservedTurns(debug: unknown): number {
+  const root = record(debug)
+  const executionSpans = record(root?.executionSpans)
+  return Math.max(
+    debugTurns(debug).length,
+    number(root?.turnCount) ?? 0,
+    number(executionSpans?.turnCount) ?? 0
+  )
 }
 
 function toolCallSignature(part: Record<string, unknown>): string | null {
@@ -222,6 +238,7 @@ function analyzeObservation(
 ): ObservationAnalysis {
   const runtime = record(status)
   const turns = debugTurns(debug)
+  // 每个 debug turn 都携带截至该轮的累计消息；只读最新轮，避免把历史调用重复累计。
   const parts = toolParts(turns.at(-1) ?? {})
   const calls = new Map<string, Record<string, unknown>>()
   const results = new Map<string, Record<string, unknown>>()
@@ -251,7 +268,7 @@ function analyzeObservation(
     schema: 'velaros/agent-lab-external-observation@1',
     sessionId,
     capturedAt: Date.now(),
-    turns: turns.length,
+    turns: summarizeObservedTurns(debug),
     toolCalls: Math.max(signatures.length, executionIssues.toolExecutions),
     toolErrors: Math.max(
       [...results.values()].filter(partIsError).length,
@@ -315,6 +332,7 @@ async function captureSession(input: {
   const context = record(record(debug)?.context)
   for (const [index, turn] of turns.entries()) {
     const id = turnId(turn, index)
+    const turnSequence = number(turn.turn) ?? index + 1
     const isLatestTurn = index === turns.length - 1
     // debug.turns 是累计数组；全局 context 每次变化时不能把所有历史 turn 再复制一遍。
     // 只有当前可变 turn 绑定捕获时上下文，历史 turn 以自身内容稳定归档。
@@ -328,7 +346,7 @@ async function captureSession(input: {
       schema: 'velaros/agent-lab-observed-turn@1',
       sessionId: input.sessionId,
       capturedAt: Date.now(),
-      turnIndex: index,
+      turnIndex: turnSequence - 1,
       turnId: id,
       revision,
       context: turnContext,
@@ -339,6 +357,35 @@ async function captureSession(input: {
       join(
         sessionRoot,
         'turns',
+        `${String(turnSequence).padStart(4, '0')}-${safeSegment(id)}-${revision.slice(0, 12)}.json`
+      ),
+      captured
+    )
+    await appendFile(join(input.output, 'timeline.ndjson'), `${JSON.stringify(captured)}\n`, 'utf8')
+  }
+  // legacy turnContexts 在同一会话的多次执行间会复用 turn=1..N；span 旁账本以 runId
+  // 区分执行，逐轮补一份不会碰撞的外部档案，保证中止后续跑也不丢轮次。
+  for (const [index, spanTurn] of executionSpanTurns(debug).entries()) {
+    const runId = string(spanTurn.runId) ?? 'unknown-run'
+    const sequence = number(spanTurn.turn) ?? index + 1
+    const id = `${runId}-turn-${sequence}`
+    const revision = createHash('sha256').update(JSON.stringify(spanTurn)).digest('hex')
+    const revisionKey = `span:${id}`
+    if (input.turnRevisions.get(revisionKey) === revision) continue
+    input.turnRevisions.set(revisionKey, revision)
+    const captured = {
+      schema: 'velaros/agent-lab-observed-execution-turn@1',
+      sessionId: input.sessionId,
+      capturedAt: Date.now(),
+      runId,
+      turn: sequence,
+      revision,
+      span: spanTurn,
+    }
+    await writeJsonAtomic(
+      join(
+        sessionRoot,
+        'execution-turns',
         `${String(index + 1).padStart(4, '0')}-${safeSegment(id)}-${revision.slice(0, 12)}.json`
       ),
       captured
@@ -440,7 +487,11 @@ export async function observeAgentLab(input: {
         modelRequests: analysis.modelRequests,
         modelRequestErrors: analysis.modelRequestErrors,
         contextEpochs: analysis.contextEpochs,
-        contextPercent: analysis.contextPercent,
+        // 过滤估算器的百分位微小漂移；至少增长 0.1% 才算内容侧进展。
+        contextPercentBucket:
+          analysis.contextPercent === null
+            ? null
+            : Math.floor(analysis.contextPercent * 10) / 10,
         running: analysis.running,
       })
       const previousProgress = progressBySession.get(sessionId)

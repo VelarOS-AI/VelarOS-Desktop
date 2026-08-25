@@ -38,6 +38,13 @@ import type { DesktopAgentLabSessionTarget } from './SessionTopology'
 export const DesktopExecutorIds = ['velar-internal', 'codex', 'claude-code'] as const
 export type DesktopExecutorId = (typeof DesktopExecutorIds)[number]
 
+/**
+ * Agent Lab conversations are durable, but every sampled task owns an independent evidence window.
+ * Reusing the whole session trace makes an old tool count fire a new scenario event before the new
+ * native execution has even entered running state.
+ */
+export const DesktopAgentLabObservationScope = 'leg' as const
+
 function isRecord(value: JsonValue | undefined): value is JsonObject {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
@@ -352,7 +359,7 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
       }
     },
     classifyUnavailable: external ? externalExecutorUnavailable : modelInputUnavailable,
-    observationScope: options.journey.tags.includes('real-scenario') ? 'session' : 'leg',
+    observationScope: DesktopAgentLabObservationScope,
     prepare: async (session, setup) => {
       if (options.trial.arm) {
         const response = await client.command({

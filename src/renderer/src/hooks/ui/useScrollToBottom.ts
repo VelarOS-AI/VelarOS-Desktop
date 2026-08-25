@@ -198,10 +198,11 @@ export function useScrollToBottom<T extends HTMLElement>(
       if (!decision.shouldSuspendAutoScroll) return
 
       // wheel 会先于 scroll 到达。流式内容可能在两者之间触发布局贴底，所以要在用户
-      // 表达上滑意图时立即停掉跟随，不能等 scrollTop 已经变化后再判断。
-      suspendAutoScroll()
+      // 表达上滑意图时立即广播停跟随，让滚动钉底与转录窗口在默认滚动发生前同步停下。
+      // 本钩子的 suspend 监听器也消费同一事件，跟随判定仍只有这一份权威。
+      ref.current?.dispatchEvent(new Event(AutoScrollSuspendEventName, { bubbles: true }))
     },
-    [suspendAutoScroll]
+    []
   )
 
   const updatePinnedState = useCallback((): void => {

@@ -3,6 +3,7 @@ import { test } from 'node:test'
 
 import {
   recommendExternalObservationAction,
+  summarizeObservedTurns,
   summarizeObservedContextCompactions,
 } from '../../../../src/devtools/agent-lab/ExternalObservation'
 import { classifyScenarioContextCoverage } from '../../../../src/devtools/agent-lab/scenarios/Diagnostics'
@@ -71,5 +72,16 @@ void test('reports whether a long task actually exercised context pressure', () 
   assert.equal(
     classifyScenarioContextCoverage({ peakContextPercent: 45, contextCompactions: 1 }),
     'compaction-observed'
+  )
+})
+
+void test('uses the cumulative runtime turn count when the debug window has rolled over', () => {
+  assert.equal(
+    summarizeObservedTurns({
+      turnCount: 34,
+      turns: Array.from({ length: 24 }, (_, index) => ({ turn: index + 11 })),
+      executionSpans: { turnCount: 36 },
+    }),
+    36
   )
 })

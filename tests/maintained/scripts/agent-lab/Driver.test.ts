@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
 import {
+  DesktopAgentLabObservationScope,
   agentLabHookRetryOverride,
   campaignAttemptWorkspaceState,
   desktopWorkTurnContract,
@@ -54,5 +55,9 @@ void describe('Desktop Agent Lab workspace contract', () => {
     assert.deepEqual(agentLabHookRetryOverride('invalid'), {})
     assert.deepEqual(agentLabHookRetryOverride('0'), { retries: 0 })
     assert.deepEqual(agentLabHookRetryOverride('7'), { retries: 7 })
+  })
+
+  void test('isolates every sampled task from historical events in its durable conversation', () => {
+    assert.equal(DesktopAgentLabObservationScope, 'leg')
   })
 })

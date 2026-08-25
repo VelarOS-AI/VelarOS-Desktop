@@ -100,16 +100,18 @@ export function useChatMessageActionViewModel({
     [notifyOpenError, onOpenProjectPath, resolveMessagePath, sessionId]
   )
   // Light 独立文件窗随内嵌 workbench 摘除退场（Light 归 workbench 独立产品）：
-  // 契约名保留给 conversation-ui 投影,行为改为「工作区舞台优先,否则按默认打开路径」。
+  // 契约名保留给 conversation-ui 投影；有工作区舞台时只在舞台打开，无舞台宿主才走默认应用。
   const openPathInLight = useCallback(
     async (path: string): Promise<void> => {
       const resolvedPath = resolveMessagePath(path)
-      if (onOpenProjectPath) {
-        const workspacePathHandled = await onOpenProjectPath(resolvedPath)
-        if (!isFalse(workspacePathHandled)) return
-      }
-
       try {
+        // 消息正文里的文件链接是工作区导航。宿主提供侧栏打开能力时，无论目标能否
+        // 在当前工作区解析，都不能再降级给系统默认应用或浏览器。
+        if (onOpenProjectPath) {
+          await onOpenProjectPath(resolvedPath)
+          return
+        }
+
         Result.unwrap(await rendererIpc.system.openPath(sessionId, resolvedPath))
       } catch (error) {
         log.debug('打开消息文件失败', { error, path: resolvedPath })

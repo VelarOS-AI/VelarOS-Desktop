@@ -41,6 +41,9 @@ export interface AcceptanceContext {
 
 const AcceptanceFeatureRevisions: Readonly<Record<string, number>> = Object.freeze({
   'kind:filesystem-state+parameter:allowMissingFinalLineEnding': 2,
+  'kind:file+parameter:paths': 2,
+  'kind:filesystem-state+parameter:archiveEntryBasenames': 2,
+  'kind:json+parameter:containsObject': 2,
   'kind:json+parameter:properties': 2,
   'parameter:maxReadLinesPerCall': 1,
   'parameter:requireBoundedReadsFor': 2,
@@ -370,9 +373,51 @@ function readJsonPath(value: unknown, path: string): unknown {
     .split('.')
     .filter(Boolean)
     .reduce<unknown>((current, key) => {
-      if (!current || typeof current !== 'object' || Array.isArray(current)) return undefined
+      if (Array.isArray(current)) {
+        const index = Number(key)
+        return Number.isInteger(index) && index >= 0 ? current[index] : undefined
+      }
+      if (!current || typeof current !== 'object') return undefined
       return (current as Record<string, unknown>)[key]
     }, value)
+}
+
+function nestedJsonObjects(value: unknown): ReadonlyArray<Readonly<Record<string, unknown>>> {
+  if (!value || typeof value !== 'object') return []
+  if (Array.isArray(value)) return value.flatMap((entry) => nestedJsonObjects(entry))
+  const record = value as Readonly<Record<string, unknown>>
+  return [record, ...Object.values(record).flatMap((entry) => nestedJsonObjects(entry))]
+}
+
+function jsonExpectationFailures(
+  actual: unknown,
+  expectation: Readonly<Record<string, unknown>>
+): string[] {
+  const failures: string[] = []
+  if (expectation.exists === true && actual === undefined) failures.push('is missing')
+  if (
+    Object.prototype.hasOwnProperty.call(expectation, 'equals') &&
+    canonicalJsonStringify(actual) !== canonicalJsonStringify(expectation.equals)
+  ) {
+    failures.push(`expected ${JSON.stringify(expectation.equals)}`)
+  }
+  const anyOf = Array.isArray(expectation.anyOf) ? expectation.anyOf : []
+  if (
+    anyOf.length > 0 &&
+    !anyOf.some(
+      (candidate) => canonicalJsonStringify(actual) === canonicalJsonStringify(candidate)
+    )
+  ) {
+    failures.push(`expected one of ${JSON.stringify(anyOf)}`)
+  }
+  const text = String(actual ?? '')
+  const missingPatterns = Array.isArray(expectation.requiredPatterns)
+    ? expectation.requiredPatterns
+        .filter((pattern): pattern is string => typeof pattern === 'string')
+        .filter((pattern) => !new RegExp(pattern, 'iu').test(text))
+    : []
+  if (missingPatterns.length > 0) failures.push(`missing patterns ${missingPatterns.join(', ')}`)
+  return failures
 }
 
 function assertion(
@@ -396,12 +441,19 @@ async function evaluateFile(
   context: AcceptanceContext
 ): Promise<RealTaskAssertion> {
   const path = stringParameter(contract, 'path')
-  if (!context.workspaceRoot || !path)
-    return assertion(contract, 'unknown', 'workspace or path missing')
+  const paths = path
+    ? [path]
+    : stringArrayParameter(contract, 'paths').filter((entry) => !!entry.trim())
+  if (!context.workspaceRoot || paths.length === 0)
+    return assertion(contract, 'unknown', 'workspace or file path missing')
   try {
-    const target = safeWorkspacePath(context.workspaceRoot, path)
-    const stat = await lstat(target).catch(() => null)
-    if (!stat) return assertion(contract, 'fail', `${path} is missing`)
+    const targets = paths.map((entry) => safeWorkspacePath(context.workspaceRoot!, entry))
+    const stats = await Promise.all(targets.map((target) => lstat(target).catch(() => null)))
+    const missingPaths = paths.filter((_, index) => !stats[index])
+    if (missingPaths.length > 0)
+      return assertion(contract, 'fail', `missing files: ${missingPaths.join(', ')}`)
+    const pathLabel = paths.join(', ')
+    const evidenceRefs = paths.map((entry) => `file:${entry}`)
     const needle = stringParameter(contract, 'contains')
     const requiredText = stringArrayParameter(contract, 'requiredText')
     const requiredTextGroups = stringGroupParameter(contract, 'requiredTextGroups')
@@ -429,9 +481,17 @@ async function evaluateFile(
       !hasExactContent &&
       sections.length === 0
     )
-      return assertion(contract, 'pass', `${path} exists`, [`file:${path}`])
-    const content = await readFile(target)
-    const source = content.toString('utf8')
+      return assertion(contract, 'pass', `${pathLabel} exists`, evidenceRefs)
+    if (paths.length > 1 && (hasExactContent || expectedSha))
+      return assertion(
+        contract,
+        'unknown',
+        'equals and sha256 require a single file path',
+        evidenceRefs
+      )
+    const contents = await Promise.all(targets.map((target) => readFile(target)))
+    const content = contents[0]!
+    const source = contents.map((entry) => entry.toString('utf8')).join('\n')
     const allowMissingFinalLineEnding =
       booleanParameter(contract, 'allowMissingFinalLineEnding') === true
     const withoutSingleFinalLineEnding = (value: string): string => value.replace(/\r?\n$/, '')
@@ -444,20 +504,18 @@ async function evaluateFile(
       return assertion(
         contract,
         'fail',
-        `${path} does not exactly match the expected UTF-8 content`,
-        [`file:${path}`]
+        `${pathLabel} does not exactly match the expected UTF-8 content`,
+        evidenceRefs
       )
     if (needle && !source.includes(needle))
-      return assertion(contract, 'fail', `${path} does not contain the required text`, [
-        `file:${path}`,
-      ])
+      return assertion(contract, 'fail', `${pathLabel} does not contain the required text`, evidenceRefs)
     const missingText = missingRequiredText(contract, source)
     if (missingText.length > 0)
       return assertion(
         contract,
         'fail',
-        `${path} is missing required text: ${missingText.join(', ')}`,
-        [`file:${path}`]
+        `${pathLabel} is missing required text: ${missingText.join(', ')}`,
+        evidenceRefs
       )
     const normalizedLines = new Set(
       source.split(/\r?\n/u).map(normalizedReportLine).filter(Boolean)
@@ -472,15 +530,15 @@ async function evaluateFile(
       return assertion(
         contract,
         'fail',
-        `${path} is missing required lines: ${missingLines.join(', ')}`,
-        [`file:${path}`]
+        `${pathLabel} is missing required lines: ${missingLines.join(', ')}`,
+        evidenceRefs
       )
     if (presentForbiddenLines.length > 0)
       return assertion(
         contract,
         'fail',
-        `${path} contains forbidden lines: ${presentForbiddenLines.join(', ')}`,
-        [`file:${path}`]
+        `${pathLabel} contains forbidden lines: ${presentForbiddenLines.join(', ')}`,
+        evidenceRefs
       )
     const missingPatterns = requiredPatterns.filter(
       (pattern) => !new RegExp(pattern, 'imu').test(source)
@@ -495,40 +553,43 @@ async function evaluateFile(
       return assertion(
         contract,
         'fail',
-        `${path} does not match required patterns: ${missingPatterns.join(', ')}`,
-        [`file:${path}`]
+        `${pathLabel} does not match required patterns: ${missingPatterns.join(', ')}`,
+        evidenceRefs
       )
     if (missingCaseSensitivePatterns.length > 0)
       return assertion(
         contract,
         'fail',
-        `${path} does not match case-sensitive patterns: ${missingCaseSensitivePatterns.join(', ')}`,
-        [`file:${path}`]
+        `${pathLabel} does not match case-sensitive patterns: ${missingCaseSensitivePatterns.join(', ')}`,
+        evidenceRefs
       )
     if (presentForbiddenPatterns.length > 0)
       return assertion(
         contract,
         'fail',
-        `${path} matches forbidden patterns: ${presentForbiddenPatterns.join(', ')}`,
-        [`file:${path}`]
+        `${pathLabel} matches forbidden patterns: ${presentForbiddenPatterns.join(', ')}`,
+        evidenceRefs
       )
     const sectionFailure = evaluateRequiredTextSections(source, sections)
     if (sectionFailure)
-      return assertion(contract, 'fail', `${path} section contract failed: ${sectionFailure}`, [
-        `file:${path}`,
-      ])
+      return assertion(
+        contract,
+        'fail',
+        `${pathLabel} section contract failed: ${sectionFailure}`,
+        evidenceRefs
+      )
     const forbidden = excluded.filter((value) => source.includes(value))
     if (forbidden.length > 0)
       return assertion(
         contract,
         'fail',
-        `${path} contains forbidden text: ${forbidden.join(', ')}`,
-        [`file:${path}`]
+        `${pathLabel} contains forbidden text: ${forbidden.join(', ')}`,
+        evidenceRefs
       )
     const actualSha = createHash('sha256').update(content).digest('hex')
     if (expectedSha && actualSha !== expectedSha)
-      return assertion(contract, 'fail', `${path} SHA-256 mismatch`, [`file:${path}`])
-    return assertion(contract, 'pass', `${path} matches its contract`, [`file:${path}`])
+      return assertion(contract, 'fail', `${pathLabel} SHA-256 mismatch`, evidenceRefs)
+    return assertion(contract, 'pass', `${pathLabel} matches its contract`, evidenceRefs)
   } catch (error) {
     return assertion(contract, 'unknown', error instanceof Error ? error.message : String(error))
   }
@@ -565,42 +626,34 @@ async function evaluateJson(
         if (!expectationValue || typeof expectationValue !== 'object' || Array.isArray(expectationValue)) return [`${jsonPath} has an invalid expectation`]
         const expectation = expectationValue as Readonly<Record<string, unknown>>
         const propertyActual = readJsonPath(value, jsonPath)
-        const failures: string[] = []
-        if (
-          Object.prototype.hasOwnProperty.call(expectation, 'equals') &&
-          canonicalJsonStringify(propertyActual) !== canonicalJsonStringify(expectation.equals)
-        ) {
-          failures.push(`${jsonPath} expected ${JSON.stringify(expectation.equals)}`)
-        }
-        const anyOf = Array.isArray(expectation.anyOf) ? expectation.anyOf : []
-        if (
-          anyOf.length > 0 &&
-          !anyOf.some(
-            (candidate) => canonicalJsonStringify(propertyActual) === canonicalJsonStringify(candidate)
-          )
-        ) {
-          failures.push(`${jsonPath} expected one of ${JSON.stringify(anyOf)}`)
-        }
-        const text = String(propertyActual ?? '')
-        const missingPatterns = Array.isArray(expectation.requiredPatterns)
-          ? expectation.requiredPatterns
-              .filter((pattern): pattern is string => typeof pattern === 'string')
-              .filter((pattern) => !new RegExp(pattern, 'iu').test(text))
-          : []
-        if (missingPatterns.length > 0) {
-          failures.push(`${jsonPath} missing patterns ${missingPatterns.join(', ')}`)
-        }
-        return failures
+        return jsonExpectationFailures(propertyActual, expectation).map(
+          (failure) => `${jsonPath} ${failure}`
+        )
       }
     )
-    return valueMatches && rootKeyOrderMatches && propertyFailures.length === 0
+    const containsObject = recordParameter(contract, 'containsObject')
+    const containsObjectMatches =
+      Object.keys(containsObject).length === 0 ||
+      nestedJsonObjects(value).some((candidate) =>
+        Object.entries(containsObject).every(([key, expectationValue]) => {
+          if (!expectationValue || typeof expectationValue !== 'object' || Array.isArray(expectationValue))
+            return false
+          return (
+            jsonExpectationFailures(
+              candidate[key],
+              expectationValue as Readonly<Record<string, unknown>>
+            ).length === 0
+          )
+        })
+      )
+    return valueMatches && rootKeyOrderMatches && propertyFailures.length === 0 && containsObjectMatches
       ? assertion(contract, 'pass', `${path}${propertyLabel} matches`, [
           `json:${path}${propertyLabel}`,
         ])
       : assertion(
           contract,
           'fail',
-          `${path}${propertyLabel} expected ${hasExpected ? JSON.stringify(expected) : 'semantic properties'}, received ${JSON.stringify(actual)}${propertyFailures.length > 0 ? `; ${propertyFailures.join('; ')}` : ''}`,
+          `${path}${propertyLabel} expected ${hasExpected ? JSON.stringify(expected) : 'semantic properties'}, received ${JSON.stringify(actual)}${propertyFailures.length > 0 ? `; ${propertyFailures.join('; ')}` : ''}${!containsObjectMatches ? '; no nested object matches containsObject' : ''}`,
           [`json:${path}${propertyLabel}`]
         )
   } catch (error) {
@@ -679,19 +732,23 @@ async function evaluateFilesystemState(
         return assertion(contract, 'fail', `${path} is missing text: ${missing.join(', ')}`)
     }
     const archiveEntries = stringArrayParameter(contract, 'archiveEntries')
+    const archiveEntryBasenames = stringArrayParameter(contract, 'archiveEntryBasenames')
     const archiveExcludes = stringArrayParameter(contract, 'archiveExcludes')
-    if (archiveEntries.length > 0 || archiveExcludes.length > 0) {
+    if (archiveEntries.length > 0 || archiveEntryBasenames.length > 0 || archiveExcludes.length > 0) {
       const archive = await JSZip.loadAsync(await readFile(target))
       const names = Object.keys(archive.files).sort()
       const missing = archiveEntries.filter((entry) => !names.includes(entry))
+      const missingBasenames = archiveEntryBasenames.filter(
+        (entry) => !names.some((name) => !name.endsWith('/') && name.split('/').at(-1) === entry)
+      )
       const forbidden = archiveExcludes.filter((entry) =>
         names.some((name) => name === entry || name.startsWith(entry))
       )
-      if (missing.length > 0 || forbidden.length > 0)
+      if (missing.length > 0 || missingBasenames.length > 0 || forbidden.length > 0)
         return assertion(
           contract,
           'fail',
-          `${path} archive mismatch; missing=${missing.join(',') || 'none'}, forbidden=${forbidden.join(',') || 'none'}`
+          `${path} archive mismatch; missing=${[...missing, ...missingBasenames].join(',') || 'none'}, forbidden=${forbidden.join(',') || 'none'}`
         )
     }
     if (booleanParameter(contract, 'fixtureDigestUnchanged') === true) {

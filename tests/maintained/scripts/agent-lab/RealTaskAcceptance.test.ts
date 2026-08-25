@@ -167,6 +167,32 @@ describe('real task external truth acceptance', () => {
     assert.equal(missingFact?.outcome, 'fail')
   })
 
+  test('checks one semantic capability across multiple delivery files', async () => {
+    const root = await temporaryRoot()
+    await mkdir(join(root, 'src'), { recursive: true })
+    await writeFile(join(root, 'index.html'), '<main id="app"></main>\n')
+    await writeFile(
+      join(root, 'src/app.mjs'),
+      "app.innerHTML = '<button>暂停</button><div class=touch-controls>得分</div>'\n"
+    )
+    const acceptance = contract('file', {
+      paths: ['index.html', 'src/app.mjs'],
+      requiredTextGroups: [
+        ['pause', '暂停'],
+        ['touch-controls', '触控'],
+        ['score', '得分'],
+      ],
+    })
+
+    const [complete] = await evaluate(root, [acceptance])
+    assert.equal(complete?.outcome, 'pass')
+    assert.deepEqual(complete?.evidenceRefs, ['file:index.html', 'file:src/app.mjs'])
+
+    await writeFile(join(root, 'src/app.mjs'), "app.innerHTML = '<button>暂停</button>'\n")
+    const [missing] = await evaluate(root, [acceptance])
+    assert.equal(missing?.outcome, 'fail')
+  })
+
   test('checks semantic JSON properties without requiring canned prose', async () => {
     const root = await temporaryRoot()
     await writeFile(
@@ -190,6 +216,42 @@ describe('real task external truth acceptance', () => {
       }),
     ])
     assert.equal(result?.outcome, 'pass')
+  })
+
+  test('finds semantic fields in nested JSON objects and reads array paths', async () => {
+    const root = await temporaryRoot()
+    await writeFile(
+      join(root, 'handoff.json'),
+      JSON.stringify({
+        items: [
+          { incidentId: 'INC-41', service: 'Search API', priority: 'P0' },
+          { incidentId: 'INC-42', service: 'Sync', priority: 'P2' },
+        ],
+      })
+    )
+    const [result] = await evaluate(root, [
+      contract('json', {
+        path: 'handoff.json',
+        properties: { 'items.0.incidentId': { equals: 'INC-41' } },
+        containsObject: {
+          incidentId: { equals: 'INC-41' },
+          service: { equals: 'Search API' },
+          priority: { exists: true },
+        },
+      }),
+    ])
+    assert.equal(result?.outcome, 'pass')
+
+    const [mismatch] = await evaluate(root, [
+      contract('json', {
+        path: 'handoff.json',
+        containsObject: {
+          incidentId: { equals: 'INC-41' },
+          service: { equals: 'Sync' },
+        },
+      }),
+    ])
+    assert.equal(mismatch?.outcome, 'fail')
   })
 
   test('accepts fallback metrics with labels or in the task-specified bare value order', async () => {
@@ -348,6 +410,14 @@ describe('real task external truth acceptance', () => {
       }),
     ])
     assert.equal(result?.outcome, 'pass')
+
+    const [basenames] = await evaluate(root, [
+      contract('filesystem-state', {
+        path: 'output/project.zip',
+        archiveEntryBasenames: ['README.md', 'app.txt'],
+      }),
+    ])
+    assert.equal(basenames?.outcome, 'pass')
   })
 
   test('parses DOCX, XLSX, PDF, and PNG fixtures independently', async () => {
