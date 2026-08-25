@@ -142,18 +142,11 @@ export interface ChatSessionNextStepSuggestionCache {
   generatedAt: number
 }
 
-interface StickyDockProjectAutoApprovalItem {
+interface ConversationCardProjectAutoApprovalItem {
   kind: 'project-auto-approval'
   id: string
   createdAt: number
   notice: ProductConversationProjectAutoApprovalNotice
-}
-
-interface StickyDockUserActionCardItem {
-  kind: 'user-action-card'
-  id: string
-  createdAt: number
-  card: UserActionCard
 }
 
 /**
@@ -163,15 +156,16 @@ interface StickyDockUserActionCardItem {
  * 上一版两者共用 `user-action-card`，靠 `id.startsWith('handoff-suggestion:')` 把它认出来，
  * 于是"叫什么"决定了"是什么"——模型产出一张同前缀 id 的卡就能触发建会话。
  */
-interface StickyDockHandoffSuggestionItem {
+interface ConversationCardHandoffSuggestionItem {
   kind: 'handoff-suggestion'
   id: string
   createdAt: number
   card: UserActionCard
 }
 
-export type StickyDockItem =
-  StickyDockProjectAutoApprovalItem | StickyDockUserActionCardItem | StickyDockHandoffSuggestionItem
+export type ConversationCardItem =
+  | ConversationCardProjectAutoApprovalItem
+  | ConversationCardHandoffSuggestionItem
 
 export interface ChatRuntimeState {
   status: ChatRunStatus
@@ -196,10 +190,8 @@ export interface ChatRuntimeState {
   awaitingConfirmationUserActionCards: UserActionCard[]
   awaitingInputExecutionId: Nullable<string>
   awaitingInputQuestion: Nullable<string>
-  /**
-   * 会话顶栏提醒队列（工作区全局批准、计划更新等），不进入消息流。
-   */
-  stickyDockItems: StickyDockItem[]
+  /** 会话正文里的宿主卡片；停靠位置不属于这份数据契约。 */
+  conversationCards: ConversationCardItem[]
 }
 
 export type ChatTraceEventKind =

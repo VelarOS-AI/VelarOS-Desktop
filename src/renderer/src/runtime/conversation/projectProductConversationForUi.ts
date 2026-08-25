@@ -734,7 +734,12 @@ export function restoreConversationWorkerThreadForProduct(
 export function projectConversationRuntimeForUi(
   runtime: ChatRuntimeState
 ): ConversationRuntimeView {
-  return {
+  const conversationCards = runtime.conversationCards.map((item) =>
+    item.kind === 'handoff-suggestion'
+      ? { ...item, card: projectUserActionCardForConversationUi(item.card) }
+      : item
+  )
+  const runtimeView = {
     status: runtime.status,
     teamPhase:
       runtime.teamPhase && isConversationTeamExecutionPhase(runtime.teamPhase)
@@ -748,11 +753,9 @@ export function projectConversationRuntimeForUi(
     lastRunStartedAt: runtime.lastRunStartedAt,
     awaitingConfirmationMessage: runtime.awaitingConfirmationMessage,
     awaitingInputQuestion: runtime.awaitingInputQuestion,
-    stickyDockItems: runtime.stickyDockItems.map((item) =>
-      item.kind === 'user-action-card' || item.kind === 'handoff-suggestion'
-        ? { ...item, card: projectUserActionCardForConversationUi(item.card) }
-        : item
-    ),
+    conversationCards,
+    // 已发布的 UI 0.2.8 启动时仍读取此字段；内容只镜像正文卡数据，不恢复位置所有权。
+    stickyDockItems: conversationCards,
     awaitingConfirmationUserActionCards: runtime.awaitingConfirmationUserActionCards.map(
       projectUserActionCardForConversationUi
     ),
@@ -762,6 +765,8 @@ export function projectConversationRuntimeForUi(
     lastRunFinishedAt: runtime.lastRunFinishedAt,
     usageTelemetry: runtime.usageTelemetry.map(projectUsageTelemetryForConversationUi),
   }
+
+  return runtimeView
 }
 
 export function projectUsageTelemetryForConversationUi(

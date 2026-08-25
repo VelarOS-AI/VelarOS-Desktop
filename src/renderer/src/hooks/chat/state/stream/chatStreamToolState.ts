@@ -398,15 +398,15 @@ export function applyNoticeToSession(
     switch (productBlock.type) {
       case 'project-auto-approval': {
         const { notice } = productBlock
-        if (session.runtime.stickyDockItems.some((item) => item.kind === productBlock.type))
+        if (session.runtime.conversationCards.some((item) => item.kind === productBlock.type))
           return session
         return {
           ...session,
           updatedAt: Date.now(),
           runtime: {
             ...session.runtime,
-            stickyDockItems: [
-              ...session.runtime.stickyDockItems,
+            conversationCards: [
+              ...session.runtime.conversationCards,
               {
                 kind: 'project-auto-approval',
                 id: `project-auto-approval:${notice.id}`,
@@ -485,35 +485,6 @@ export function applyNoticeToSession(
     case 'user-action-card': {
       const card = event.payload as UserActionCard
       if (!card?.id) return session
-      if (!card.blocking) {
-        const dockId = `user-action-card:${card.id}`
-        const sessionWithMessage = hasShownUserActionCard(session, card)
-          ? session
-          : appendAssistantBlock(session, {
-              type: 'user-action-card',
-              card,
-            })
-        if (sessionWithMessage.runtime.stickyDockItems.some((item) => item.id === dockId))
-          return sessionWithMessage
-
-        return {
-          ...sessionWithMessage,
-          updatedAt: Date.now(),
-          runtime: {
-            ...sessionWithMessage.runtime,
-            stickyDockItems: [
-              ...sessionWithMessage.runtime.stickyDockItems,
-              {
-                kind: 'user-action-card',
-                id: dockId,
-                createdAt: card.createdAt,
-                card,
-              },
-            ],
-          },
-        }
-      }
-
       if (hasShownUserActionCard(session, card)) return session
       return appendAssistantBlock(session, {
         type: 'user-action-card',

@@ -16,7 +16,7 @@ import type {
 /**
  * 转交建议卡片 id 前缀——**只用来构造可读 id，不再当身份判据**。
  *
- * 身份走坞项自己的 `kind: 'handoff-suggestion'`（声明式闭集）。旧实现靠 `startsWith` 嗅探前缀，
+ * 身份走会话卡自己的 `kind: 'handoff-suggestion'`（声明式闭集）。旧实现靠 `startsWith` 嗅探前缀，
  * 那等于让"叫什么"决定"是什么"：模型只要产出一张同前缀 id 的卡就能冒充转交卡触发建新会话。
  */
 export const HandoffSuggestionCardIdPrefix = 'handoff-suggestion:'

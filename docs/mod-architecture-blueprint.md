@@ -884,8 +884,8 @@ T1 的 DSL **不发明新视觉语汇**,它是既有零件盒的**数据化投�
 - **`when?` 是闭集条件表达式,不是谓词函数**:v1 只认已登记的条件键(如 `space` / `stageVisible` /
   `debugFeatures`)。**为什么**:函数进 manifest = 代码钩子越过 §3.2 的四处白名单。
 - **命名去歧义(重要)**:本轴的 **Dock = 应用头部 Dock**(`App.tsx` 里 `TopBar` 的兄弟层),
-  **不是**会话内的 `SessionStickyDock`(投影类型 `ConversationStickyDockItem`,内容经 render slot
-  `stickyDockItemContent` 注入)。两个「dock」今天同时存在于代码里,文档与实施必须始终带限定词。
+  **不是**会话内只承载 Plan / Goal 状态卡的 `SessionStickyDock`。其他会话卡通过
+  `conversationCardContent` 渲染到页面正文。两个「dock」今天同时存在于代码里,文档与实施必须始终带限定词。
 
 **今天的真实形态(迁移起点,逐条对照):**
 

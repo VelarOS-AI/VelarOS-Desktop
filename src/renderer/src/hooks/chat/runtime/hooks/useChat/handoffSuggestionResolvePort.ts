@@ -7,7 +7,7 @@
  *  - 身份走字符串前缀 ⇒ 任何一张 id 以该前缀开头的卡都能冒充转交卡触发"建新会话"；
  *  - 回传走全局事件 ⇒ 谁都能派发，`window` 上还会越挂越多 `velaros:*-resolve`。
  *
- * 现在身份走坞项自己的 `kind: 'handoff-suggestion'`（声明式，闭集），回传走本端口
+ * 现在身份走会话卡自己的 `kind: 'handoff-suggestion'`（声明式，闭集），回传走本端口
  * （模块级、单注册者，与 `renderErrorSelfHealPort` 同式）。没有注册者时是 no-op：
  * 卡还没接线就点它，最坏是"没反应"，而不是替用户建一个新会话。
  */

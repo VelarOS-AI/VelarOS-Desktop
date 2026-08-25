@@ -3,6 +3,8 @@ import { describe, test } from 'node:test'
 
 import type { ChatSessionHandoffSuggestionState } from '../../../../../../src/renderer/src/hooks/chat/runtime/models/chatTypes'
 import { decideExplicitHandoffArm } from '../../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChat/handoffSuggestion.pure'
+import { enUSMessages } from '../../../../../../src/renderer/src/i18n/messages/en-US'
+import { zhCNMessages } from '../../../../../../src/renderer/src/i18n/messages/zh-CN'
 
 function handoffState(
   overrides: Partial<ChatSessionHandoffSuggestionState> = {}
@@ -34,5 +36,12 @@ describe('explicit handoff approval-card lifecycle', () => {
   test('honors rejection and completed handoff without rearming the session', () => {
     assert.equal(decideExplicitHandoffArm(handoffState({ status: 'snoozed' }), false), 'reject')
     assert.equal(decideExplicitHandoffArm(handoffState({ status: 'handed-off' }), false), 'reject')
+  })
+
+  test('uses only approve and reject action labels for the handoff card', () => {
+    assert.equal(zhCNMessages.chat.handoffSuggestionApprove, '批准')
+    assert.equal(zhCNMessages.chat.handoffSuggestionReject, '拒绝')
+    assert.equal(enUSMessages.chat.handoffSuggestionApprove, 'Approve')
+    assert.equal(enUSMessages.chat.handoffSuggestionReject, 'Reject')
   })
 })

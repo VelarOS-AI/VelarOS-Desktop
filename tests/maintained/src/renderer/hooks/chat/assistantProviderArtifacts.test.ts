@@ -98,6 +98,33 @@ void describe('assistant provider artifacts', () => {
     )
   })
 
+  void test('keeps non-blocking custom cards in the conversation transcript', () => {
+    const session = applyNoticeToSession(createSession({ id: 'inline-action-card' }), {
+      type: 'notice',
+      kind: 'user-action-card',
+      payload: {
+        id: 'action-card-1',
+        title: '确认',
+        description: '继续吗？',
+        tone: 'warning',
+        icon: 'warning',
+        blocking: false,
+        actions: [{ kind: 'acknowledge', label: '批准' }],
+        createdAt: 1,
+      },
+    })
+
+    assert.equal(session.runtime.conversationCards.length, 0)
+    assert.equal(
+      session.messages.some((message) =>
+        message.blocks.some(
+          (block) => block.type === 'user-action-card' && block.card.id === 'action-card-1'
+        )
+      ),
+      true
+    )
+  })
+
   void test('renders only hydrated images and safe HTTP sources', () => {
     assert.equal(
       hasVisibleAssistantProviderArtifacts([

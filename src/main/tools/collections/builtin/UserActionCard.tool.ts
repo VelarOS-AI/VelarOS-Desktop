@@ -59,7 +59,7 @@ const showUserActionCards = defineVelaTool<ShowUserActionCardsInput>({
   name: 'interaction:show_action_cards',
   role: 'control',
   category: 'interaction',
-  summary: '展示用户动作卡片：确认、开启插件、收集表单输入或展示可选操作。',
+  summary: '在会话正文展示用户动作卡片：确认、开启插件、收集表单输入或展示可选操作。',
   suitable: ['请求确认、开启插件、收集输入或展示可选操作。'],
   forbidden: ['无决策价值不调用；纯选项拍板用 interaction:ask_user。'],
   protocol: ['首次展示较复杂的卡/自定义表单前，先调用 interaction:read_me 获取完整用法。'],
@@ -80,7 +80,7 @@ const showUserActionCards = defineVelaTool<ShowUserActionCardsInput>({
       ],
     },
   ],
-  notes: ['blocking 卡会等待用户；细节见 interaction:read_me。'],
+  notes: ['展示位置固定为会话正文；blocking 卡会等待用户；细节见 interaction:read_me。'],
   schema: userActionCardsSchema,
   surfaces: {
     preset: {

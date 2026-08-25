@@ -5,7 +5,10 @@ import type { ChatMessageRunMarker } from '@hooks/chat/runtime/models/chatTypes'
 import { MessageFileChangeSummary } from '@/components/chat/conversation/files/MessageFileChangeSummary'
 import { restoreConversationMessageForProduct } from '@/runtime/conversation/projectProductConversationForUi'
 
-import type { DesktopRendererModContribution } from '../../rendererCatalog'
+import type {
+  DesktopConversationRenderSlots,
+  DesktopRendererModContribution,
+} from '../../rendererCatalog'
 import { ProjectModId } from '../identity'
 
 import { ProjectAutoApprovalNoticeCard } from './components/business/session/ProjectAutoApprovalNoticeCard'
@@ -16,6 +19,13 @@ const LazyChatProjectWorkspaceStage = lazy(async () =>
     default: module.ChatProjectWorkspaceStage,
   }))
 )
+
+const renderProjectConversationCard: NonNullable<
+  DesktopConversationRenderSlots['conversationCardContent']
+> = (content) =>
+  content.kind === 'project-auto-approval' ? (
+    <ProjectAutoApprovalNoticeCard notice={content.notice} onDismiss={content.onDismiss} />
+  ) : null
 
 export const ProjectRendererContribution = {
   modId: ProjectModId,
@@ -30,10 +40,8 @@ export const ProjectRendererContribution = {
         runMarker={runMarker as Nullable<ChatMessageRunMarker>}
       />
     ),
-    stickyDockItemContent: (content) =>
-      content.kind === 'project-auto-approval' ? (
-        <ProjectAutoApprovalNoticeCard notice={content.notice} onDismiss={content.onDismiss} />
-      ) : null,
+    conversationCardContent: renderProjectConversationCard,
+    stickyDockItemContent: renderProjectConversationCard,
   },
   runtimeProviders: [],
   specialWindows: [],

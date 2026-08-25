@@ -75,7 +75,7 @@ interface ChatConversationSurfaceProps {
     blockIndex: number
     text: string
   }) => Promise<void>
-  onDismissStickyDockItem?: (itemId: string) => void
+  onDismissConversationCard?: (itemId: string) => void
   onFollowLockedChange: (locked: boolean) => void
   onResolvePreflightUserActionCard?: (result: UserActionCardResult) => void
   onSelectLandingSuggestion?: (id: string) => void
@@ -112,7 +112,7 @@ export function ChatConversationSurface({
   onRewindToMessage,
   getRewindPlan,
   onTranslateThinkingBlock,
-  onDismissStickyDockItem,
+  onDismissConversationCard,
   onFollowLockedChange,
   onResolvePreflightUserActionCard,
   onSelectLandingSuggestion,
@@ -178,7 +178,7 @@ export function ChatConversationSurface({
       onRewindToMessage={onRewindToMessage}
       getRewindPlan={getRewindPlan}
       onTranslateThinkingBlock={onTranslateThinkingBlock}
-      onDismissStickyDockItem={onDismissStickyDockItem}
+      onDismissStickyDockItem={onDismissConversationCard}
       onFollowLockedChange={onFollowLockedChange}
       onResolvePreflightUserActionCard={onResolvePreflightUserActionCard}
     />

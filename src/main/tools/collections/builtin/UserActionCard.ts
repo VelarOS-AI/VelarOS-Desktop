@@ -362,6 +362,7 @@ const userActionCardSchema = z
         })
       ),
   })
+  .strict()
   .superRefine((value, ctx) => {
     if (value.blocking && isEmpty(value.actions)) {
       ctx.addIssue({
@@ -394,17 +395,19 @@ const userActionCardSchema = z
     }
   })
 
-export const userActionCardsSchema = z.object({
-  cards: z
-    .array(userActionCardSchema)
-    .min(1)
-    .max(6)
-    .describe(
-      parameterDescription({
-        description: '一次展示的一组用户动作卡片。',
-      })
-    ),
-})
+export const userActionCardsSchema = z
+  .object({
+    cards: z
+      .array(userActionCardSchema)
+      .min(1)
+      .max(6)
+      .describe(
+        parameterDescription({
+          description: '一次展示的一组用户动作卡片。',
+        })
+      ),
+  })
+  .strict()
 
 export type ShowUserActionCardsInput = z.infer<typeof userActionCardsSchema>
 
@@ -500,6 +503,7 @@ const guidedUserActionCardSchema = z
         })
       ),
   })
+  .strict()
   .superRefine((value, ctx) => {
     if (value.blocking && isEmpty(value.actions)) {
       ctx.addIssue({
@@ -525,9 +529,11 @@ const guidedUserActionCardSchema = z
     }
   })
 
-export const guidedUserActionCardsSchema = z.object({
-  cards: z.array(guidedUserActionCardSchema).min(1).max(6),
-})
+export const guidedUserActionCardsSchema = z
+  .object({
+    cards: z.array(guidedUserActionCardSchema).min(1).max(6),
+  })
+  .strict()
 
 const presetUserActionCardSchema = z
   .object({
@@ -560,6 +566,7 @@ const presetUserActionCardSchema = z
         })
       ),
   })
+  .strict()
   .superRefine((value, ctx) => {
     if (value.kind === 'form' && !value.formPreset) {
       ctx.addIssue({
@@ -577,9 +584,11 @@ const presetUserActionCardSchema = z
     }
   })
 
-export const presetUserActionCardsSchema = z.object({
-  cards: z.array(presetUserActionCardSchema).min(1).max(6),
-})
+export const presetUserActionCardsSchema = z
+  .object({
+    cards: z.array(presetUserActionCardSchema).min(1).max(6),
+  })
+  .strict()
 
 type PresetShowUserActionCardsInput = z.infer<typeof presetUserActionCardsSchema>
 

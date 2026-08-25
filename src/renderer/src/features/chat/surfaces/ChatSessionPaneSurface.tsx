@@ -64,7 +64,7 @@ interface ChatSessionPaneComposerCapabilities {
 }
 
 interface ChatSessionPaneExecutionCapabilities {
-  dismissStickyDockItem: (itemId: string) => void
+  dismissConversationCard: (itemId: string) => void
   resolveConfirmation: (...args: ResolveConfirmationArgs) => void | Promise<void>
   buildRewindPlanForMessage: (
     messageId: string,
@@ -226,9 +226,9 @@ export function ChatSessionPaneSurface({
               !conversationReadOnly,
               capabilities.execution.translateThinkingBlock
             )}
-            onDismissStickyDockItem={optionalWhen(
+            onDismissConversationCard={optionalWhen(
               !conversationReadOnly,
-              capabilities.execution.dismissStickyDockItem
+              capabilities.execution.dismissConversationCard
             )}
             onFollowLockedChange={onFollowLockedChange}
             onResolvePreflightUserActionCard={optionalWhen(

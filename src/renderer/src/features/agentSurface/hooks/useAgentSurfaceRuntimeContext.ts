@@ -42,7 +42,7 @@ type ChatRuntimePick = Pick<
   | 'buildRewindPlanForMessage'
   | 'rewindToMessage'
   | 'translateThinkingBlock'
-  | 'dismissStickyDockItem'
+  | 'dismissConversationCard'
 >
 
 export interface UseAgentSurfaceRuntimeContextResult {

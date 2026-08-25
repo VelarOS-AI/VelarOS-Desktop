@@ -42,7 +42,7 @@ export interface UseAgentSurfaceSessionResult {
     buildRewindPlanForMessage: ReturnType<typeof useChat>['buildRewindPlanForMessage']
     rewindToMessage: ReturnType<typeof useChat>['rewindToMessage']
     translateThinkingBlock: ReturnType<typeof useChat>['translateThinkingBlock']
-    dismissStickyDockItem: ReturnType<typeof useChat>['dismissStickyDockItem']
+    dismissConversationCard: ReturnType<typeof useChat>['dismissConversationCard']
   }
 }
 
@@ -132,7 +132,7 @@ export function useAgentSurfaceSessionFromRuntimeContext({
       buildRewindPlanForMessage: chat.chatRuntime.buildRewindPlanForMessage,
       rewindToMessage: chat.chatRuntime.rewindToMessage,
       translateThinkingBlock: chat.chatRuntime.translateThinkingBlock,
-      dismissStickyDockItem: chat.chatRuntime.dismissStickyDockItem,
+      dismissConversationCard: chat.chatRuntime.dismissConversationCard,
     },
   }
 }

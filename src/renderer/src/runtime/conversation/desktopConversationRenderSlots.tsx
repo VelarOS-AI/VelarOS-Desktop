@@ -1,12 +1,13 @@
 import { lazy, type ReactElement, Suspense } from 'react'
 import {
   DesktopModConversationRenderSlots,
-  renderDesktopModStickyDockItem,
+  renderDesktopModConversationCard,
 } from '@mods/rendererCatalog'
 import type {
   ConversationCodeBlockSlotProps,
   ConversationMarkdownSlotProps,
   ConversationRenderSlots,
+  ConversationStickyDockContent,
 } from '@velaros-ai/ui/conversation'
 
 import type {
@@ -78,12 +79,58 @@ const _ConversationSlotPropsAlignedWithModContract: readonly [
   MutuallyAssignable<ConversationCodeBlockSlotProps, ModShellCodeBlockSlotProps>,
 ] = [true, true]
 
+const renderConversationCardContent = (
+  content: ConversationStickyDockContent
+): Nullable<ReactElement> => {
+  const modContent = renderDesktopModConversationCard(content)
+  if (modContent) return modContent
+
+  switch (content.kind) {
+    // 转交建议卡是渲染层自有卡（非模型产出）：typed kind 声明身份，onResolve 定向回传。
+    case 'handoff-suggestion':
+      return (
+        <UserActionCard
+          block={{ type: 'user-action-card', card: content.card }}
+          sessionId={content.sessionId}
+          onActionComplete={content.onResolve}
+          onOpenArtifact={content.onOpenArtifact}
+        />
+      )
+    case 'preflight-action':
+      return (
+        <UserActionCard
+          block={{ type: 'user-action-card', card: content.card }}
+          sessionId={content.sessionId}
+          onActionComplete={content.onResolve}
+          onOpenArtifact={content.onOpenArtifact}
+        />
+      )
+    case 'goal-lifecycle':
+      return (
+        <GoalDockCard
+          model={content.model}
+          busy={content.busy}
+          onAction={content.onAction}
+          onContinue={content.onContinue}
+        />
+      )
+    default:
+      return null
+  }
+}
+
+type CompatibleConversationRenderSlots = ConversationRenderSlots &
+  Readonly<{
+    conversationCardContent: typeof renderConversationCardContent
+    stickyDockItemContent: typeof renderConversationCardContent
+  }>
+
 /**
  * desktop 侧的会话 render-slot 实现：把 conversation-ui 管线的注入面绑到宿主专属黑名单卡件 + viewmodel 容器。
  * 在 `I18nProvider` 处经 `ConversationRenderSlotsProvider` 注入，包内分发器（`MessageContentBlock` /
  * `AssistantMessageBubble` / `ChatConversationPane`）因此不再硬 import 这些宿主件。
  */
-export const desktopConversationRenderSlots: ConversationRenderSlots = {
+const desktopConversationRenderSlotsImplementation: CompatibleConversationRenderSlots = {
   capabilityAutoApprovalNotice: ({ block }) => <CapabilityAutoApprovalNoticeCard block={block} />,
   scheduledTaskProposal: () => null,
   // 由 Flagged Tasks Mod 注册；缺席时保持安全的空渲染。
@@ -114,11 +161,10 @@ export const desktopConversationRenderSlots: ConversationRenderSlots = {
     block,
     sessionId,
     disabled,
-    activeUserActionCardIds,
     onActionComplete,
     onOpenArtifact,
   }) =>
-    shouldRenderUserActionCard(block, activeUserActionCardIds) ? (
+    shouldRenderUserActionCard(block) ? (
       <UserActionCard
         block={block}
         sessionId={sessionId}
@@ -127,66 +173,10 @@ export const desktopConversationRenderSlots: ConversationRenderSlots = {
         onOpenArtifact={onOpenArtifact}
       />
     ) : null,
-  // 顶栏坞项内容（pass-4 収口）：宿主渲染专属卡并在此处理其宿主耦合（wizard 分发 /
-  // 权限页导航 useNavigate / i18n）。身份一律读 `content.kind`，不再从坞项 id 上嗅前缀。
-  stickyDockItemContent: (content) => {
-    const modContent = renderDesktopModStickyDockItem(content)
-    if (modContent) return modContent
-
-    switch (content.kind) {
-      case 'user-action-card': {
-        const dockBlock = { type: 'user-action-card' as const, card: content.card }
-        if (content.card.form?.presentation === 'wizard')
-          return (
-            <AskUserCarousel
-              block={dockBlock}
-              sessionId={content.sessionId}
-              onDismiss={content.onDismiss}
-            />
-          )
-
-        return (
-          <UserActionCard
-            block={dockBlock}
-            sessionId={content.sessionId}
-            onDismiss={content.onDismiss}
-            onOpenArtifact={content.onOpenArtifact}
-          />
-        )
-      }
-      // 转交建议卡是渲染层自有卡（非模型产出）：typed kind 声明身份，onResolve 定向回传。
-      case 'handoff-suggestion':
-        return (
-          <UserActionCard
-            block={{ type: 'user-action-card', card: content.card }}
-            sessionId={content.sessionId}
-            onActionComplete={content.onResolve}
-            onDismiss={content.onDismiss}
-            onOpenArtifact={content.onOpenArtifact}
-          />
-        )
-      case 'preflight-action':
-        return (
-          <UserActionCard
-            block={{ type: 'user-action-card', card: content.card }}
-            sessionId={content.sessionId}
-            onActionComplete={content.onResolve}
-            onOpenArtifact={content.onOpenArtifact}
-          />
-        )
-      case 'goal-lifecycle':
-        return (
-          <GoalDockCard
-            model={content.model}
-            busy={content.busy}
-            onAction={content.onAction}
-            onContinue={content.onContinue}
-          />
-        )
-      default:
-        return null
-    }
-  },
+  // 会话卡片内容：宿主渲染专属卡并处理回传、导航与 i18n；身份一律读 `content.kind`。
+  conversationCardContent: renderConversationCardContent,
+  // 已发布 UI 0.2.8 仍从旧槽名读取；与新槽共用同一渲染器，避免版本交界期启动崩溃。
+  stickyDockItemContent: renderConversationCardContent,
   // 单消息渲染错误边界（含 staleModuleRecovery 自愈耦合，留宿主）。
   renderMessageBoundary: ({ message, children }) => (
     <RenderErrorBoundary
@@ -206,3 +196,6 @@ export const desktopConversationRenderSlots: ConversationRenderSlots = {
   messageCodeBlock: (props) => renderShellSlotReplacement('message.codeBlock', props),
   ...DesktopModConversationRenderSlots,
 }
+
+export const desktopConversationRenderSlots: ConversationRenderSlots =
+  desktopConversationRenderSlotsImplementation

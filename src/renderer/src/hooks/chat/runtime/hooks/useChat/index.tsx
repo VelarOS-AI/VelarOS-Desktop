@@ -200,11 +200,11 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     ensureSessionWorkspacePayloadsHydrated,
   })
 
-  const dismissStickyDockItem = useMemoizedFn((itemId: string) => {
+  const dismissConversationCard = useMemoizedFn((itemId: string) => {
     const session = getActiveSession(getChatState())
     // 转交建议卡被「X」关闭等同于「暂不」：置 snoozed，本会话不再重弹。
-    // 身份读坞项自己的 kind（声明式闭集），不从 id 上嗅前缀。
-    const isHandoffCard = session.runtime.stickyDockItems.some(
+    // 身份读会话卡自己的 kind（声明式闭集），不从 id 上嗅前缀。
+    const isHandoffCard = session.runtime.conversationCards.some(
       (item) => item.id === itemId && item.kind === 'handoff-suggestion'
     )
     updateChatSession(session.id, (current) => ({
@@ -221,7 +221,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
               updatedAt: Date.now(),
             }
           : current.runtime.handoffSuggestion,
-        stickyDockItems: current.runtime.stickyDockItems.filter((item) => item.id !== itemId),
+        conversationCards: current.runtime.conversationCards.filter((item) => item.id !== itemId),
       },
     }))
   })
@@ -280,7 +280,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       translateThinkingBlock,
       buildRewindPlanForMessage,
       rewindToMessage,
-      dismissStickyDockItem,
+      dismissConversationCard,
       startNewChat: sessionActions.startNewChat,
       startNewEngineFolder: sessionActions.startNewEngineFolder,
       startNewFolder: sessionActions.startNewFolder,
@@ -319,7 +319,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     }),
     [
       buildRewindPlanForMessage,
-      dismissStickyDockItem,
+      dismissConversationCard,
       isLoadingOlderMessages,
       loadOlderMessages,
       resolveConfirmation,

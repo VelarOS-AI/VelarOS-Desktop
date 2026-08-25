@@ -172,7 +172,7 @@ export const createRuntimeState = (): ChatRuntimeState => ({
   ...createRuntimeConnectionFields(),
   ...createRuntimeRunFields(),
   ...createRuntimeAwaitingFields(),
-  stickyDockItems: [],
+  conversationCards: [],
 })
 
 type WorkspaceContextRuntimeFields = Omit<

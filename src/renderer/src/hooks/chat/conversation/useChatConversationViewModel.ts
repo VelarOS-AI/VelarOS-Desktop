@@ -90,7 +90,7 @@ function findLastUserMessage(messages: readonly ChatMessage[]): Nullable<ChatMes
  *
  * ## 两个 key 是滚动行为的全部判据（改它们等于改滚动手感）
  *  - `scrollKey`：**"内容长高了"的指纹**。它把每一处会引起高度变化的量（消息数、最后一块的
- *    类型与长度、排队消息、坞项、等待交互文案、子 agent 线程…）拼成一个字符串；变了就意味着
+ *    类型与长度、排队消息、正文卡片、等待交互文案、子 agent 线程…）拼成一个字符串；变了就意味着
  *    "如果用户正跟随底部，应当继续跟到底"。少拼一项 = 那类内容更新时不自动跟随（表现为流式
  *    输出跑到视窗外）；拼进易变但不影响高度的量 = 每帧都判定一次跟随，滚动被抢。
  *  - `autoScrollResetKey`：**"用户开始了新一轮"的指纹**（最后一条外发消息）。只有它变化才
@@ -123,7 +123,7 @@ export function useChatConversationViewModel({
   const lastBlock = last(lastMessage?.blocks ?? [])
   const lastQueuedMessage = last(queuedMessages)
   const lastOutboundMessage = findLastUserMessage(queuedMessages) ?? findLastUserMessage(messages)
-  const lastStickyDockItem = last(runtime.stickyDockItems)
+  const lastConversationCard = last(runtime.conversationCards)
   const lastAwaitingConfirmationUserActionCard = last(runtime.awaitingConfirmationUserActionCards)
   const scrollScopeKey = currentSession.id
   const scrollKey = [
@@ -138,9 +138,9 @@ export function useChatConversationViewModel({
     queuedComposerDrafts.length,
     queuedComposerDrafts[0]?.id ?? '',
     preflightUserActionCardId ?? '',
-    runtime.stickyDockItems.length,
-    lastStickyDockItem?.id ?? '',
-    lastStickyDockItem?.createdAt ?? '',
+    runtime.conversationCards.length,
+    lastConversationCard?.id ?? '',
+    lastConversationCard?.createdAt ?? '',
     runtime.awaitingConfirmationUserActionCards.length,
     lastAwaitingConfirmationUserActionCard?.id ?? '',
     lastAwaitingConfirmationUserActionCard?.createdAt ?? '',

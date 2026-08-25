@@ -108,7 +108,7 @@ export function forceArmHandoffSuggestionForSession(sessionId: string, locale: A
   const handoff = session.runtime.handoffSuggestion
   const decision = decideExplicitHandoffArm(
     handoff,
-    session.runtime.stickyDockItems.some(
+    session.runtime.conversationCards.some(
       (item) => item.kind === 'handoff-suggestion' && item.id === handoff.armedCardId
     )
   )
@@ -128,8 +128,8 @@ export function forceArmHandoffSuggestionForSession(sessionId: string, locale: A
         updatedAt: Date.now(),
       },
       // 去掉可能残留的旧转交卡，避免堆叠。身份读 kind，不嗅 id 前缀。
-      stickyDockItems: [
-        ...current.runtime.stickyDockItems.filter((item) => item.kind !== 'handoff-suggestion'),
+      conversationCards: [
+        ...current.runtime.conversationCards.filter((item) => item.kind !== 'handoff-suggestion'),
         { kind: 'handoff-suggestion', id: cardId, createdAt: card.createdAt, card },
       ],
     },
@@ -178,12 +178,12 @@ export function useChatHandoffSuggestion({
   const localeRef = useLatest(locale)
   const sessionActionsRef = useLatest(sessionActions)
 
-  const removeHandoffStickyItem = useMemoizedFn((sessionId: string, cardId: string): void => {
+  const removeHandoffConversationCard = useMemoizedFn((sessionId: string, cardId: string): void => {
     updateChatSession(sessionId, (current) => ({
       ...current,
       runtime: {
         ...current.runtime,
-        stickyDockItems: current.runtime.stickyDockItems.filter((item) => item.id !== cardId),
+        conversationCards: current.runtime.conversationCards.filter((item) => item.id !== cardId),
       },
     }))
   })
@@ -201,7 +201,7 @@ export function useChatHandoffSuggestion({
           snoozedAtMessageCount: current.messages.length,
           updatedAt: Date.now(),
         },
-        stickyDockItems: current.runtime.stickyDockItems.filter((item) => item.id !== cardId),
+        conversationCards: current.runtime.conversationCards.filter((item) => item.id !== cardId),
       },
     }))
   })
@@ -273,7 +273,7 @@ export function useChatHandoffSuggestion({
           handedOffToFolderId: folderId,
           updatedAt: Date.now(),
         },
-        stickyDockItems: current.runtime.stickyDockItems.filter(
+        conversationCards: current.runtime.conversationCards.filter(
           (item) => item.kind !== 'handoff-suggestion'
         ),
       },
@@ -288,7 +288,7 @@ export function useChatHandoffSuggestion({
       return
     }
 
-    removeHandoffStickyItem(request.sessionId, request.cardId)
+    removeHandoffConversationCard(request.sessionId, request.cardId)
     void approveHandoff(request.sessionId)
   })
 

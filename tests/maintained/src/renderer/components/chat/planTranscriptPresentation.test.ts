@@ -38,9 +38,10 @@ function activitySegment(block: ToolCallBlock): MessageRenderSegment {
 }
 
 void describe('plan transcript presentation', () => {
-  void test('keeps an already landed plan visible while only hiding the active dock snapshot', () => {
+  void test('keeps Plan and Goal tool calls visible in the transcript', () => {
     const landedPlan = toolBlock('plan-landed', 'plan:update')
     const activePlan = toolBlock('plan-active', 'plan:update')
+    const activeGoal = toolBlock('goal-active', 'goal:update')
     const historicalMessage: ChatMessage = {
       id: 'historical-plan-message',
       role: 'assistant',
@@ -51,21 +52,15 @@ void describe('plan transcript presentation', () => {
       id: 'current-plan-message',
       role: 'assistant',
       timestamp: 2,
-      blocks: [landedPlan, activePlan],
+      blocks: [landedPlan, activePlan, activeGoal],
     }
 
-    assert.deepEqual(
-      getVisibleMessageBlocks(historicalMessage, true, {
-        hiddenPlanToolCallId: activePlan.toolCallId,
-      }),
-      [landedPlan]
-    )
-    assert.deepEqual(
-      getVisibleMessageBlocks(currentMessage, true, {
-        hiddenPlanToolCallId: activePlan.toolCallId,
-      }),
-      [landedPlan]
-    )
+    assert.deepEqual(getVisibleMessageBlocks(historicalMessage, true), [landedPlan])
+    assert.deepEqual(getVisibleMessageBlocks(currentMessage, true), [
+      landedPlan,
+      activePlan,
+      activeGoal,
+    ])
     assert.equal(getLatestPlanToolCallId(currentMessage.blocks), activePlan.toolCallId)
     assert.equal(getLatestPlanToolCallId(historicalMessage.blocks), landedPlan.toolCallId)
   })

@@ -159,6 +159,17 @@ export interface DesktopRendererNavigationEffectContribution {
   readonly onLeaveCustomSession: () => void
 }
 
+type DesktopConversationCardRenderer = (
+  content: ConversationStickyDockContent
+) => Nullable<ReactElement>
+
+export type DesktopConversationRenderSlots = Readonly<
+  Omit<Partial<ConversationRenderSlots>, 'conversationCardContent' | 'stickyDockItemContent'> & {
+    conversationCardContent?: DesktopConversationCardRenderer
+    stickyDockItemContent?: DesktopConversationCardRenderer
+  }
+>
+
 /**
  * 官方 Mod 的 renderer 贡献闭包。
  *
@@ -174,7 +185,7 @@ export interface DesktopRendererModContribution {
   /** 官方 Mod 自有工具的原生结果卡；历史消息在 Mod 停用后仍保持可读。 */
   readonly toolRenderers?: readonly ToolRenderRegistration[]
   readonly sidebarSlots: readonly DesktopRendererSidebarSlotContribution[]
-  readonly conversationRenderSlots: Readonly<Partial<ConversationRenderSlots>>
+  readonly conversationRenderSlots: DesktopConversationRenderSlots
   readonly runtimeProviders: readonly DesktopRendererRuntimeProviderContribution[]
   readonly specialWindows: readonly DesktopRendererSpecialWindowContribution[]
   readonly brand: readonly DesktopRendererBrandContribution[]
@@ -361,8 +372,13 @@ function collectDesktopModConversationRenderSlots(): Readonly<Partial<Conversati
 
   for (const contribution of DesktopRendererModContributions) {
     for (const [slot, renderer] of Object.entries(contribution.conversationRenderSlots)) {
-      // sticky dock 是按 typed content.kind 竞争的多实现 resolver；其他具名槽只能有一个 owner。
-      if (slot === 'stickyDockItemContent' || !renderer) continue
+      // 会话卡片按 typed content.kind 竞争多实现 resolver；其他具名槽只能有一个 owner。
+      if (
+        slot === 'conversationCardContent' ||
+        slot === 'stickyDockItemContent' ||
+        !renderer
+      )
+        continue
       const previousOwner = owners.get(slot)
       if (previousOwner) {
         throw new AppError(
@@ -383,17 +399,19 @@ function collectDesktopModConversationRenderSlots(): Readonly<Partial<Conversati
 
 export const DesktopModConversationRenderSlots = collectDesktopModConversationRenderSlots()
 
-const DesktopModStickyDockItemRenderers = DesktopRendererModContributions.flatMap(
+const DesktopModConversationCardRenderers = DesktopRendererModContributions.flatMap(
   ({ modId, conversationRenderSlots }) => {
-    const render = conversationRenderSlots.stickyDockItemContent
+    const render =
+      conversationRenderSlots.conversationCardContent ??
+      conversationRenderSlots.stickyDockItemContent
     return render ? [{ ownerModId: modId, render }] : []
   }
 )
 
-export function renderDesktopModStickyDockItem(
+export function renderDesktopModConversationCard(
   content: ConversationStickyDockContent
 ): Nullable<ReactElement> {
-  for (const { ownerModId, render } of DesktopModStickyDockItemRenderers) {
+  for (const { ownerModId, render } of DesktopModConversationCardRenderers) {
     if (!isDesktopRendererModActive(ownerModId)) continue
     const rendered = render(content)
     if (rendered) return rendered

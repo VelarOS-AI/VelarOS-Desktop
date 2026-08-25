@@ -145,7 +145,7 @@ export interface UseChatReturn {
   hasOlderMessages: boolean
   isLoadingOlderMessages: boolean
   loadOlderMessages: () => Promise<void>
-  dismissStickyDockItem: (itemId: string) => void
+  dismissConversationCard: (itemId: string) => void
 }
 
 export interface ChatSessionListItem {
@@ -188,7 +188,7 @@ type ChatContextActionSlice = Pick<
   | 'translateThinkingBlock'
   | 'buildRewindPlanForMessage'
   | 'rewindToMessage'
-  | 'dismissStickyDockItem'
+  | 'dismissConversationCard'
 >
 
 type ChatContextSessionActionSlice = Pick<

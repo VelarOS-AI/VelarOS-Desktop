@@ -60,7 +60,7 @@ export interface UseChatPageSurfaceResult {
     rewindToMessage: ReturnType<typeof useChat>['rewindToMessage']
     translateThinkingBlock: ReturnType<typeof useChat>['translateThinkingBlock']
     isWorkspaceMutating: boolean
-    dismissStickyDockItem: ReturnType<typeof useChat>['dismissStickyDockItem']
+    dismissConversationCard: ReturnType<typeof useChat>['dismissConversationCard']
   }
   debug: {
     open: boolean
@@ -144,7 +144,7 @@ export function useChatPageSurface({
       rewindToMessage: chatContext.chatRuntime.rewindToMessage,
       translateThinkingBlock: chatContext.chatRuntime.translateThinkingBlock,
       isWorkspaceMutating: workspaceBrowser.isWorkspaceMutating,
-      dismissStickyDockItem: chatContext.chatRuntime.dismissStickyDockItem,
+      dismissConversationCard: chatContext.chatRuntime.dismissConversationCard,
     },
     debug: {
       open: debugOpen,

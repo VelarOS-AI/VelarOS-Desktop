@@ -234,7 +234,7 @@ function projectHookSessionContextState(
       ? (runtime.lastContextUsageEstimate as Record<string, unknown>).governance
       : undefined,
     handoffSuggestion: runtime.handoffSuggestion,
-    stickyDockItems: deepTruncateHookValue(runtime.stickyDockItems, 400),
+    conversationCards: deepTruncateHookValue(runtime.conversationCards, 400),
     // 供应方真值 token（含 `cacheReadInputTokens` / `cacheWriteInputTokens`——**全栈唯一**能观测
     // 缓存命中的地方，见 §RQ2）。默认只给近 12 条控体积；`full` 请求给到整个保留窗口，因为
     // 一轮多工具的回合轻易超过 12 次模型请求，按 12 条采样会漏掉整轮的缓存账。

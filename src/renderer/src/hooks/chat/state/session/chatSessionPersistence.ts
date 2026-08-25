@@ -65,9 +65,9 @@ import type {
   ChatSession,
   ChatState,
   ChatWorkerThread,
+  ConversationCardItem,
   ConversationCheckpoint,
   ConversationCheckpointTimeline,
-  StickyDockItem,
   StoredChatSession,
 } from '../../runtime/models/chatTypes'
 
@@ -279,6 +279,7 @@ function restoreConversationBackend(stored: StoredChatSession): {
 
 type LegacyRuntimeSource = {
   workspaceAutoApprovalNotice?: LooseOptional<ProjectAutoApprovalNotice>
+  conversationCards?: unknown
   stickyDockItems?: unknown
   /**
    * 2026-08-06 evidence 流协议链下线前的运行态账本。存量存档里可能有这个键（值恒为 `[]`
@@ -287,10 +288,10 @@ type LegacyRuntimeSource = {
   evidenceLedger?: unknown
 }
 
-function sanitizeStickyDockItems(raw: unknown): StickyDockItem[] {
+function sanitizeConversationCards(raw: unknown): ConversationCardItem[] {
   if (!isArray(raw)) return []
 
-  const next: StickyDockItem[] = []
+  const next: ConversationCardItem[] = []
   for (const item of raw) {
     if (!item || !isObject(item)) {
       continue
@@ -308,11 +309,7 @@ function sanitizeStickyDockItems(raw: unknown): StickyDockItem[] {
       }
       continue
     }
-    if (
-      (rec.kind === 'user-action-card' || rec.kind === 'handoff-suggestion') &&
-      isString(rec.id) &&
-      rec.card
-    ) {
+    if (rec.kind === 'handoff-suggestion' && isString(rec.id) && rec.card) {
       const card = rec.card as UserActionCard
       if (isString(card.id) && isString(card.title)) {
         next.push({
@@ -327,8 +324,11 @@ function sanitizeStickyDockItems(raw: unknown): StickyDockItem[] {
   return next
 }
 
-function mergeStickyDockFromLegacySource(raw: LegacyRuntimeSource): StickyDockItem[] {
-  let items = sanitizeStickyDockItems(raw.stickyDockItems)
+function restoreConversationCards(raw: LegacyRuntimeSource): ConversationCardItem[] {
+  let items = sanitizeConversationCards(raw.conversationCards)
+  for (const legacyItem of sanitizeConversationCards(raw.stickyDockItems)) {
+    if (!items.some((item) => item.id === legacyItem.id)) items.push(legacyItem)
+  }
   const legacy = raw.workspaceAutoApprovalNotice
   if (
     legacy &&
@@ -586,17 +586,18 @@ function normalizeRestoredRuntime(
   const defaultRuntime = createRuntimeState()
   const {
     workspaceAutoApprovalNotice: _legacy,
+    stickyDockItems: _legacyStickyDockItems,
     evidenceLedger: _legacyEvidenceLedger,
     ...runtimeSpread
   } = rawRuntime as LegacyRuntimeSource & Record<string, unknown>
-  const stickyDockItems = mergeStickyDockFromLegacySource(rawRuntime)
+  const conversationCards = restoreConversationCards(rawRuntime)
   const restoredPendingInteraction = resolveRestoredPendingInteraction(rawRuntime)
   const isRunningEphemeral = rawRuntime.status === 'running' || session.isStreaming
 
   return {
     ...defaultRuntime,
     ...(runtimeSpread as Partial<ChatSession['runtime']>),
-    stickyDockItems,
+    conversationCards,
     usageTelemetry: isArray(rawRuntime.usageTelemetry) ? rawRuntime.usageTelemetry : [],
     handoffSuggestion: normalizeRestoredHandoffSuggestion(
       rawRuntime.handoffSuggestion,
@@ -911,7 +912,7 @@ function extractFirstProjectAutoApprovalNotice(
 }
 
 /**
- * 历史会话可能把 auto-approval 存在 assistant blocks 中；统一到 runtime 顶栏队列，并剥离消息。
+ * 历史会话可能把 auto-approval 存在 assistant blocks 中；统一到正文卡片队列，并剥离消息。
  */
 function liftProjectAutoApprovalNoticeFromMessages(session: ChatSession): ChatSession {
   const lifted = extractFirstProjectAutoApprovalNotice(session.messages)
@@ -920,11 +921,11 @@ function liftProjectAutoApprovalNoticeFromMessages(session: ChatSession): ChatSe
     blocks: message.blocks.filter((block) => block.type !== 'project-auto-approval'),
   }))
 
-  const hasWorkspaceDock = session.runtime.stickyDockItems.some(
+  const hasWorkspaceCard = session.runtime.conversationCards.some(
     (item) => item.kind === 'project-auto-approval'
   )
 
-  if (hasWorkspaceDock)
+  if (hasWorkspaceCard)
     return nextMessages === session.messages ? session : { ...session, messages: nextMessages }
 
   if (!lifted)
@@ -937,8 +938,8 @@ function liftProjectAutoApprovalNoticeFromMessages(session: ChatSession): ChatSe
     messages: nextMessages,
     runtime: {
       ...session.runtime,
-      stickyDockItems: [
-        ...session.runtime.stickyDockItems,
+      conversationCards: [
+        ...session.runtime.conversationCards,
         {
           kind: 'project-auto-approval',
           id: `project-auto-approval:${notice.id}`,
