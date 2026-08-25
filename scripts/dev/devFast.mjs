@@ -1033,10 +1033,10 @@ async function main() {
 
   if (options.buildOnly) return
 
-  // 未发布的最新 Skill 还不在远端 Release 清单里。开发实例每次启动都从源码重新
-  // 打包本地市场，保证设置页与新手引导看到的就是当前工作树，而不是旧版远端目录。
+  // 开发实例复用内容一致的本地 Skill 市场；源码增删改或产物缺失时按内容指纹重新生成。
   if (!process.env.VELAROS_SKILL_MARKET_BASE?.trim()) {
-    await import('../build/packageSkillMarket.mjs')
+    const { packageSkillMarket } = await import('../build/packageSkillMarket.mjs')
+    await packageSkillMarket({ onlyIfChanged: true })
     process.env.VELAROS_SKILL_MARKET_BASE = pathToFileURL(join(options.root, 'dist-skills')).href
   }
 

@@ -859,7 +859,12 @@ export class CloudAccountService {
       })
     } catch (error) {
       // 离线退出仍应立即清除本机凭据；Cloud 端设备占用会在离线授权到期后自动释放。
-      Log.tag('cloud-account').warn('Cloud 端离线授权占用释放失败', error)
+      const log = Log.tag('cloud-account')
+      if (isSessionAuthenticationError(error)) {
+        log.warn(`Cloud 端离线授权占用释放失败：${error.message}`)
+        return
+      }
+      log.warn('Cloud 端离线授权占用释放失败', error)
     }
   }
 

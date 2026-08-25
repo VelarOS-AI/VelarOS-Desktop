@@ -4,7 +4,9 @@ import { CloudAccountSnapshot, CloudPasswordSession } from '@velaros/ipc'
 import { describe, test } from 'node:test'
 import JSZip from 'jszip'
 
+import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
+import { createMemoryTransport } from '@velaros-ai/core/logger'
 
 import { CloudAccountService } from '../../../../../src/main/account/CloudAccountService'
 import { CloudSessionAccess } from '../../../../../src/main/account/CloudSessionAccess'
@@ -163,6 +165,47 @@ void describe('CloudAccountService startup request sharing', () => {
     assert.equal(signOut?.headers?.['X-VelarOS-Device-Id'], '11111111-1111-4111-8111-111111111111')
     assert.equal(signOut?.headers?.Authorization, `Bearer ${Session.accessToken}`)
     assert.deepEqual(signOut?.body, { refreshToken: Session.refreshToken })
+  })
+
+  void test('logs expected session release failures as text without an error stack', async () => {
+    const transport = createMemoryTransport({
+      id: 'cloud-account-session-release-test',
+      accepts: (record) =>
+        record.kind === 'message' &&
+        record.scope === 'cloud-account' &&
+        record.message.startsWith('Cloud 端离线授权占用释放失败'),
+    })
+    Log.addTransport(transport)
+    try {
+      const service = createService(
+        async () => null,
+        async (options) => {
+          const path = new URL(options.url).pathname.replace(/^\/api/u, '')
+          if (path === '/v1/auth/password/session') return Session
+          if (path === '/v1/account/usage') return Snapshot
+          if (path === '/v1/auth/session/logout') {
+            throw new AppError('SESSION_REPLACED', '此设备的登录会话已被替换。')
+          }
+          throw new Error(`unexpected request: ${path}`)
+        }
+      )
+
+      await service.signIn('user@velaros.cn', 'password')
+      await service.signOut()
+
+      assert.equal(transport.records.length, 1)
+      const [record] = transport.records
+      assert.equal(record?.kind, 'message')
+      if (record?.kind !== 'message') assert.fail('expected a message log record')
+      assert.equal(
+        record.message,
+        'Cloud 端离线授权占用释放失败：此设备的登录会话已被替换。'
+      )
+      assert.deepEqual(record.args, [])
+      assert.equal(record.error, undefined)
+    } finally {
+      Log.removeTransport(transport.id)
+    }
   })
 
   void test('opens website device management without requiring a local session', async () => {

@@ -11,7 +11,8 @@ import { copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+const scriptPath = fileURLToPath(import.meta.url)
+const repoRoot = resolve(dirname(scriptPath), '../..')
 const sourceRoot = join(repoRoot, 'resources/skills')
 const outputRoot = join(repoRoot, 'dist-skills')
 
@@ -46,41 +47,79 @@ function parseFrontmatterList(value) {
 
 const DesktopSkillSpaces = new Set(['system', 'project', 'browser', 'engine'])
 
-await mkdir(outputRoot, { recursive: true })
-
-const skills = []
-for (const entry of (await readdir(sourceRoot)).filter((name) => name.endsWith('.md'))) {
-  const sourcePath = join(sourceRoot, entry)
-  const content = await readFile(sourcePath, 'utf8')
-  const frontmatter = parseFrontmatter(content)
-  if (!frontmatter.name) {
-    console.warn(`skip ${entry}: frontmatter missing "name"`)
-    continue
-  }
-  const spaces = parseFrontmatterList(frontmatter.spaces)
-  if (spaces.length === 0) {
-    throw new Error(`${entry}: frontmatter "spaces" must be present and non-empty`)
-  }
-  const unknownSpaces = spaces.filter((space) => !DesktopSkillSpaces.has(space))
-  if (unknownSpaces.length > 0) {
-    throw new Error(`${entry}: frontmatter contains unknown spaces: ${unknownSpaces.join(', ')}`)
-  }
-
-  const id = basename(entry, '.md')
-  await copyFile(sourcePath, join(outputRoot, entry))
-  skills.push({
-    id,
-    name: frontmatter.name,
-    description: frontmatter.description ?? '',
-    version: frontmatter.version ?? '0.0.0',
-    file: entry,
-    sha256: createHash('sha256').update(content, 'utf8').digest('hex'),
-  })
-  console.log(`packaged skill: ${id} (${frontmatter.version ?? '0.0.0'})`)
+function sha256(content) {
+  return createHash('sha256').update(content, 'utf8').digest('hex')
 }
 
-await writeFile(
-  join(outputRoot, 'skills-manifest.json'),
-  `${JSON.stringify({ generatedAt: Date.now(), skills }, null, 2)}\n`
-)
-console.log(`manifest written: ${join(outputRoot, 'skills-manifest.json')}`)
+async function collectSkills() {
+  const skills = []
+  const entries = (await readdir(sourceRoot))
+    .filter((name) => name.endsWith('.md'))
+    .sort((left, right) => left.localeCompare(right, 'en'))
+  for (const entry of entries) {
+    const sourcePath = join(sourceRoot, entry)
+    const content = await readFile(sourcePath, 'utf8')
+    const frontmatter = parseFrontmatter(content)
+    if (!frontmatter.name) {
+      console.warn(`skip ${entry}: frontmatter missing "name"`)
+      continue
+    }
+    const spaces = parseFrontmatterList(frontmatter.spaces)
+    if (spaces.length === 0) {
+      throw new Error(`${entry}: frontmatter "spaces" must be present and non-empty`)
+    }
+    const unknownSpaces = spaces.filter((space) => !DesktopSkillSpaces.has(space))
+    if (unknownSpaces.length > 0) {
+      throw new Error(`${entry}: frontmatter contains unknown spaces: ${unknownSpaces.join(', ')}`)
+    }
+
+    skills.push({
+      id: basename(entry, '.md'),
+      name: frontmatter.name,
+      description: frontmatter.description ?? '',
+      version: frontmatter.version ?? '0.0.0',
+      file: entry,
+      sha256: sha256(content),
+      sourcePath,
+    })
+  }
+  return skills
+}
+
+async function isCurrent(skills) {
+  try {
+    const manifest = JSON.parse(await readFile(join(outputRoot, 'skills-manifest.json'), 'utf8'))
+    const manifestSkills = Array.isArray(manifest.skills) ? manifest.skills : []
+    const expectedSkills = skills.map(({ sourcePath: _sourcePath, ...skill }) => skill)
+    if (JSON.stringify(manifestSkills) !== JSON.stringify(expectedSkills)) return false
+
+    for (const skill of skills) {
+      if (sha256(await readFile(join(outputRoot, skill.file), 'utf8')) !== skill.sha256) return false
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+
+export async function packageSkillMarket({ onlyIfChanged = false } = {}) {
+  const skills = await collectSkills()
+  if (onlyIfChanged && (await isCurrent(skills))) return false
+
+  await mkdir(outputRoot, { recursive: true })
+  for (const skill of skills) {
+    await copyFile(skill.sourcePath, join(outputRoot, skill.file))
+    console.log(`packaged skill: ${skill.id} (${skill.version})`)
+  }
+
+  const manifestSkills = skills.map(({ sourcePath: _sourcePath, ...skill }) => skill)
+  const manifestPath = join(outputRoot, 'skills-manifest.json')
+  await writeFile(
+    manifestPath,
+    `${JSON.stringify({ generatedAt: Date.now(), skills: manifestSkills }, null, 2)}\n`
+  )
+  console.log(`manifest written: ${manifestPath}`)
+  return true
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === scriptPath) await packageSkillMarket()

@@ -326,13 +326,6 @@ class MainWindowManager {
     window.setBackgroundColor('#00000000')
     window.setWindowButtonVisibility(true)
     window.setVibrancy('sidebar', { animationDuration: 0 })
-    this.log.info('macOS sidebar material enabled', {
-      backgroundColor: '#00000000',
-      transparent: true,
-      vibrancy: 'sidebar',
-      visualEffectState: 'active',
-      webContentsTransparent: true,
-    })
   }
 
   /**
