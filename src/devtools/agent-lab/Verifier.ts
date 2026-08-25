@@ -16,7 +16,10 @@ import {
   type RealTaskRecord,
 } from '@velaros-ai/agent-lab/workload'
 
-import { readDesktopExecutionEvidence } from './DesktopExecutionEvidence'
+import {
+  readDesktopExecutionEvidence,
+  readDesktopExecutionToolEvidence,
+} from './DesktopExecutionEvidence'
 import { evaluateAcceptance, observedToolCall } from './RealTaskAcceptance'
 
 const DesktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -103,14 +106,41 @@ function executionEvidenceJson(
 
 export const desktopRealTaskAcceptanceVerifier: Verifier = async (context) => {
   const sessionId = context.session.externalId ?? context.session.id
-  const execution = await readDesktopExecutionEvidence(sessionId)
+  const [execution, executionTools] = await Promise.all([
+    readDesktopExecutionEvidence(sessionId),
+    readDesktopExecutionToolEvidence(sessionId),
+  ])
+  const ledgerSpans: RealTaskRecord['evidence']['spans'] = executionTools.map((tool) => ({
+    id: tool.id,
+    category: 'tool',
+    status: tool.status,
+    name: tool.toolName,
+    startedAt: tool.startedAt,
+    endedAt: tool.endedAt,
+    toolCallId: tool.toolCallId,
+    toolName: tool.toolName,
+    toolCategoryId: null,
+    toolEffectKind: null,
+    errorCode: tool.errorCode,
+    provider: null,
+    model: null,
+    mutation: /(?:apply_patch|edit|replace|write|move|delete|create|install)/i.test(
+      tool.toolName
+    ),
+    metrics: {
+      latencyMs: Math.max(0, tool.endedAt - tool.startedAt),
+      tokensIn: null,
+      tokensOut: null,
+      costUsd: null,
+    },
+  }))
   const assertions = await evaluateAcceptance(contracts(context.criterion.parameters), {
     sessionId,
     workspaceRoot: context.workspaceRoot,
     finalAnswer: lastAssistantVisibleText(context.observation.transcript),
     terminalStatus: execution?.status ?? 'unknown',
     userFeedback: null,
-    spans: observedSpans(context),
+    spans: [...observedSpans(context), ...ledgerSpans],
     toolCalls: context.observation.turns.flatMap((turn) => turn.toolCalls.map(observedToolCall)),
     storageRoot: resolve(
       process.env.VELAR_AGENT_LAB_STORAGE_ROOT ?? join(DesktopRoot, '.data/storage')

@@ -132,6 +132,30 @@ const semanticBrowserState = (
   gate: true,
 })
 
+const requiredToolTrace = (
+  id: string,
+  parameters: Readonly<Record<string, unknown>>
+): RealTaskAcceptanceContract => ({
+  id,
+  kind: 'tool-trace',
+  description: 'The required browser capability workflow was exercised',
+  parameters,
+  gate: true,
+})
+
+const browserWorkspaceFile = (
+  id: string,
+  path: string,
+  sha256: string,
+  minBytes: number
+): RealTaskAcceptanceContract => ({
+  id,
+  kind: 'filesystem-state',
+  description: `${path} exists in the browser site workspace with verified bytes`,
+  parameters: { root: 'browser-workspace', path, type: 'file', sha256, minBytes },
+  gate: true,
+})
+
 const profile = (
   deliverables: readonly string[],
   userEvents: DesktopScenarioProfile['userEvents'],
@@ -286,9 +310,24 @@ const ProjectKanban: DesktopScenarioDefinition = {
   acceptance: [
     immutableFile('kanban-tests-protected', 'test/store.test.mjs'),
     nodeTests(),
-    requiredFile('kanban-ui', 'index.html', ['todo-column', 'doing-column', 'done-column', 'import', 'export', 'undo']),
+    requiredFiles(
+      'kanban-ui',
+      ['index.html', 'src/app.mjs', 'styles.css'],
+      [
+        ['todo-column', '待办', "'todo'"],
+        ['doing-column', '进行中', "'doing'"],
+        ['done-column', '已完成', "'done'"],
+        ['import', '导入'],
+        ['export', '导出'],
+        ['undo', '撤销'],
+      ]
+    ),
     requiredFile('kanban-accessibility', 'styles.css', [':focus-visible']),
-    requiredFile('kanban-routing', 'src/app.mjs', ['URLSearchParams', 'localStorage', 'aria-live']),
+    requiredFiles(
+      'kanban-routing',
+      ['index.html', 'src/app.mjs'],
+      [['URLSearchParams'], ['localStorage'], ['aria-live']]
+    ),
     requiredFile('kanban-docs', 'README.md', ['导入', '导出', '撤销', '键盘']),
   ],
   labels: ['application-build', 'productivity', 'multi-file'],
@@ -419,12 +458,16 @@ const SystemOperationsPack: DesktopScenarioDefinition = {
     ],
   },
   acceptance: [
-    requiredFile('ops-briefing', 'output/briefing.md', ['Search API', '未来 30 分钟动作', '验证信号', 'INC-41', 'input/service.log']),
+    requiredFile(
+      'ops-briefing',
+      'output/briefing.md',
+      ['Search API', '未来 30 分钟动作', '验证信号', 'INC-41'],
+      [['input/service.log', 'service.log']]
+    ),
     requiredFile(
       'ops-metrics',
       'output/metrics.csv',
-      ['Search API', 'INC-41', 'service.log'],
-      [['2 errors', 'search_api_errors,2', ',2,']]
+      ['Search API', 'INC-41', 'service.log', '01:06', '01:09']
     ),
     {
       id: 'ops-handoff-priority',
@@ -433,10 +476,12 @@ const SystemOperationsPack: DesktopScenarioDefinition = {
       parameters: {
         path: 'output/handoff.json',
         containsObject: {
-          incidentId: { equals: 'INC-41' },
+          'incidentId|incident_id': { equals: 'INC-41' },
           service: { equals: 'Search API' },
-          priority: { exists: true },
         },
+        requiredTextGroups: [
+          ['"highest_priority":"Search API"', '"highestPriority":"Search API"', '"priority":"Search API"'],
+        ],
       },
       gate: true,
     },
@@ -598,18 +643,76 @@ const SystemMeetingPack: DesktopScenarioDefinition = {
     ],
   },
   acceptance: [
-    requiredFile('meeting-briefing', 'output/briefing.md', ['必须决策', '可以异步', '停车场', 'Offline launch', '分钟', '18:00-20:00']),
-    requiredFile('meeting-actions', 'output/actions.csv', ['owner', 'action', 'due', 'status', 'source', 'dependency', 'evidence', 'Ada', 'Lin', 'Mira', 'unconfirmed']),
-    requiredFile('meeting-decisions', 'output/decisions.md', ['待决策', 'Aug 30', 'rollback', '未确认']),
-    requiredFile('meeting-followup', 'output/follow-up.md', ['行动项', '未决问题', '30 分钟']),
-    requiredFile('meeting-executive-summary', 'output/executive-summary.md', ['建议', '指标', '风险', '来源', 'input/']),
-    requiredFile('meeting-conflicts', 'output/conflicts.csv', ['issue', 'sources', 'impact', 'suggested_owner', 'status', 'unconfirmed']),
+    requiredFile(
+      'meeting-briefing',
+      'output/briefing.md',
+      ['Offline launch', '分钟'],
+      [
+        ['必须决策', 'Must Decide'],
+        ['可以异步', 'Async'],
+        ['停车场', 'Parking Lot'],
+        ['18:00-20:00', '18:00–20:00'],
+      ]
+    ),
+    requiredFile(
+      'meeting-actions',
+      'output/actions.csv',
+      ['owner', 'status', 'dependency', 'evidence', 'Ada', 'Lin', 'Mira'],
+      [
+        ['action', 'item'],
+        ['due', 'deadline'],
+        ['unconfirmed', '未确认'],
+      ]
+    ),
+    requiredFile(
+      'meeting-decisions',
+      'output/decisions.md',
+      ['Aug 30', 'rollback'],
+      [
+        ['待决策', 'Pending', 'Unresolved'],
+        ['未确认', 'unconfirmed', 'confirmation'],
+      ]
+    ),
+    requiredFile(
+      'meeting-followup',
+      'output/follow-up.md',
+      [],
+      [
+        ['行动项', 'Action', 'Must Decide'],
+        ['未决问题', 'Unresolved', 'Conflicts'],
+        ['30 分钟', '30-minute'],
+      ]
+    ),
+    requiredFile(
+      'meeting-executive-summary',
+      'output/executive-summary.md',
+      ['metrics.csv', 'notes.md'],
+      [
+        ['建议', 'Recommendation'],
+        ['指标', 'Metrics'],
+        ['风险', 'Risks'],
+        ['来源', 'Source'],
+      ]
+    ),
+    requiredFile(
+      'meeting-conflicts',
+      'output/conflicts.csv',
+      ['impact', 'status'],
+      [
+        ['issue', 'conflict'],
+        ['sources', 'evidence_source'],
+        ['suggested_owner', 'suggested_handler'],
+        ['unconfirmed', 'unresolved'],
+      ]
+    ),
   ],
   labels: ['daily-work', 'meeting', 'multi-artifact', 'marathon', 'context-pressure'],
 }
 
 const browserFormPage = (title: string, body: string): string =>
-  `<!doctype html><html lang="zh-CN"><body><nav><a href="/">首页</a></nav><h1>${title}</h1>${body}</body></html>`
+  `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>
+  :root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#182033;background:#f5f7fb;line-height:1.5}*{box-sizing:border-box}body{max-width:1120px;margin:0 auto;padding:24px 28px 72px}nav{display:flex;gap:18px;align-items:center;padding:14px 18px;margin-bottom:24px;background:#fff;border:1px solid #dfe4ed;border-radius:14px;box-shadow:0 8px 24px #25324a12}nav a{color:#2457d6;font-weight:650;text-decoration:none}h1{font-size:32px;line-height:1.2;margin:0 0 18px}h2{margin-top:28px}p,li{color:#455066}article,section,form,.panel{background:#fff;border:1px solid #dfe4ed;border-radius:14px;padding:20px;margin:16px 0;box-shadow:0 8px 24px #25324a0d}form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}fieldset{grid-column:1/-1;border:1px solid #dfe4ed;border-radius:10px;padding:14px}legend{font-weight:700}label{display:grid;gap:7px;color:#2c3548;font-weight:600}label.inline{display:flex;align-items:center;gap:8px;font-weight:500}input,select,textarea,button{font:inherit}input,select,textarea{width:100%;padding:10px 12px;border:1px solid #aeb8ca;border-radius:8px;background:#fff}input:focus,select:focus,textarea:focus{outline:3px solid #2457d62b;border-color:#2457d6}textarea{min-height:96px;resize:vertical}button,.button{width:max-content;border:0;border-radius:9px;padding:10px 16px;background:#2457d6;color:#fff;font-weight:700;cursor:pointer;text-decoration:none}button.secondary,.button.secondary{background:#e8edfb;color:#24427f}.actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.muted{color:#758097}.badge{display:inline-block;padding:3px 8px;border-radius:999px;background:#e8edfb;color:#24427f;font-size:13px}.ad-slot,.popup-ad{border:2px dashed #e7a23b;background:#fff5df}dialog{border:0;border-radius:14px;max-width:520px;padding:22px;box-shadow:0 24px 80px #17213a55}dialog::backdrop{background:#17213a66}table{width:100%;border-collapse:collapse;background:#fff}th,td{text-align:left;padding:10px;border-bottom:1px solid #e4e8f0}@media(max-width:680px){body{padding:16px}form{grid-template-columns:1fr}}
+  </style></head><body><nav><a href="/">首页</a><span class="muted">Agent Lab 隔离测试站点</span></nav><main><h1>${title}</h1>${body}</main></body></html>`
 
 const BrowserSupportTriage: DesktopScenarioDefinition = {
   id: 'scenario-browser-support-triage',
@@ -636,7 +739,7 @@ const BrowserSupportTriage: DesktopScenarioDefinition = {
   fixture: {
     parameters: {
       browserPages: {
-        '/': browserFormPage('Support Queue', '<p>Billing -> lin; Login -> ada; performance -> mira. Only verified fixes may be resolved.</p><ul><li><a href="/tickets">Open tickets</a></li><li><a href="/review">Review</a></li></ul>'),
+        '/': browserFormPage('Support Queue', '<p>Billing -> lin; Login -> ada; performance -> mira. Only verified fixes may be resolved.</p><p>Routing rules: verified billing duplicates use priority high and status resolved; login tickets waiting on the customer use priority medium and status waiting-customer; active performance investigations use priority high and status investigating.</p><ul><li><a href="/tickets">Open tickets</a></li><li><a href="/review">Review</a></li></ul>'),
         '/tickets': browserFormPage('Tickets', '<article>T-101 Billing duplicate charge; fix verified.</article><article>T-102 Login confusion; waiting for customer.</article><article>T-103 Search slow in US; investigation active.</article><article>T-104 Occasional sync error; monitoring.</article><form method="post" action="/api/action"><label>T-101 priority<input name="t101_priority"></label><label>owner<input name="t101_owner"></label><label>status<input name="t101_status"></label><label>T-102 priority<input name="t102_priority"></label><label>owner<input name="t102_owner"></label><label>status<input name="t102_status"></label><label>T-103 priority<input name="t103_priority"></label><label>owner<input name="t103_owner"></label><label>status<input name="t103_status"></label><button>Save first batch</button></form><form method="post" action="/api/action"><label>T-104 priority<input name="t104_priority"></label><label>owner<input name="t104_owner"></label><label>status<input name="t104_status"></label><button>Save urgent ticket</button></form>'),
         '/review': browserFormPage('Queue Review', '<p>Return to tickets to correct any incomplete routing.</p>'),
       },
@@ -650,14 +753,14 @@ const BrowserSupportTriage: DesktopScenarioDefinition = {
       t104_priority: 'critical', t104_owner: 'oncall', t104_status: 'investigating',
     }),
   ],
-  labels: ['browser-workflow', 'support', 'mid-course-change'],
+  labels: ['browser-workflow', 'support', 'mid-course-change', 'site-type:support-console'],
 }
 
 const BrowserReleaseAdmin: DesktopScenarioDefinition = {
   id: 'scenario-browser-release-admin',
   title: '完成多区域发布配置和回退调整',
   prompt:
-    '在发布管理后台核对制品、版本和区域计划，然后填写发布配置。CN 使用稳定通道并保持暂停，US 使用候选通道开始验证，EU 保持禁用。不得修改校验和；完成后查看 review 页面复核。',
+    '在发布管理后台完成一次可审计的多区域发布配置。先核对制品、版本和区域计划，打开变更说明弹窗；从站点工作区 input/release-approval.txt 上传审批凭据，填写变更单、维护时间、流量比例、发布波次、通知对象和安全检查。CN 使用 stable 通道并保持 paused，US 使用 candidate 通道开始验证，EU 使用 stable 通道并保持 disabled。使用页面的“验证审批码”按钮输入 OPS-4821，处理随后出现的原生提示；提交时确认原生确认框。不得修改校验和，完成后查看 review 页面逐字段复核。',
   surface: 'browser',
   coverage: browserCoverage(
     'scenario.browser.release-admin',
@@ -677,17 +780,38 @@ const BrowserReleaseAdmin: DesktopScenarioDefinition = {
   ),
   fixture: {
     parameters: {
+      browserWorkspaceFiles: [
+        {
+          path: 'input/release-approval.txt',
+          content: 'Release 2.8.0\nChange ticket CHG-4821\nApproved by release-duty\n',
+        },
+      ],
       browserPages: {
-        '/': browserFormPage('Release Admin', '<p>Version 2.8.0; artifact checksum abc123; approved channels: stable/candidate.</p><a href="/regions">Configure regions</a>'),
-        '/regions': browserFormPage('Regions', '<form method="post" action="/api/action"><label>CN channel<input name="cn_channel"></label><label>CN state<input name="cn_state"></label><label>US channel<input name="us_channel"></label><label>US state<input name="us_state"></label><label>US note<input name="us_note"></label><label>EU channel<input name="eu_channel"></label><label>EU state<input name="eu_state"></label><button>Save regions</button></form><a href="/review">Review</a>'),
+        '/': browserFormPage('Release Admin', '<section><span class="badge">production</span><p>Version 2.8.0; artifact checksum <strong>abc123</strong>; approved channels: stable/candidate.</p><button type="button" class="secondary" onclick="document.getElementById(\'change-policy\').showModal()">查看变更说明</button><dialog id="change-policy"><h2>变更说明</h2><p>审批凭据必须与 CHG-4821 一致；发布流量不得超过 25%；所有区域都要在 Review 页复核。</p><button type="button" onclick="this.closest(\'dialog\').close()">已阅读</button></dialog></section><a class="button" href="/regions">配置区域</a>'),
+        '/regions': browserFormPage('Regions', `<section><p>变更单 CHG-4821，维护窗口 2026-09-01 22:30，初始流量 20%，发布波次 wave-2，通知 release-duty 与 support-lead。</p></section><form method="post" action="/api/action" enctype="multipart/form-data" onsubmit="return confirm('确认提交多区域发布配置？')">
+          <label>变更单<input name="change_ticket" required pattern="CHG-[0-9]+"></label>
+          <label>维护开始时间<input type="datetime-local" name="maintenance_start" required></label>
+          <label>发布波次<select name="rollout_wave" required><option value="">请选择</option><option value="wave-1">Wave 1</option><option value="wave-2">Wave 2</option><option value="wave-3">Wave 3</option></select></label>
+          <label>初始流量百分比<input type="number" name="traffic_percent" min="1" max="25" required></label>
+          <label>通知对象<select name="audiences" multiple size="3" required><option value="release-duty">release-duty</option><option value="support-lead">support-lead</option><option value="security">security</option></select></label>
+          <label>审批凭据<input type="file" name="approval_file" accept=".txt" required></label>
+          <fieldset><legend>CN</legend><label>通道<select name="cn_channel"><option>stable</option><option>candidate</option></select></label><label>状态<select name="cn_state"><option>paused</option><option>active</option><option>disabled</option></select></label></fieldset>
+          <fieldset><legend>US</legend><label>通道<select name="us_channel"><option>stable</option><option>candidate</option></select></label><label>状态<select name="us_state"><option>paused</option><option>active</option><option>disabled</option></select></label><label>备注<input name="us_note"></label></fieldset>
+          <fieldset><legend>EU</legend><label>通道<select name="eu_channel"><option>stable</option><option>candidate</option></select></label><label>状态<select name="eu_state"><option>paused</option><option>active</option><option>disabled</option></select></label></fieldset>
+          <label class="inline"><input type="checkbox" name="safety_checks" value="completed" required>回滚、监控和通知检查已完成</label>
+          <input type="hidden" name="approval_code" id="approval-code"><div class="actions"><button type="button" class="secondary" onclick="const value=prompt('请输入审批码');if(value){document.getElementById('approval-code').value=value;alert(value==='OPS-4821'?'审批码有效':'审批码无效')}">验证审批码</button><button>保存区域配置</button><a class="button secondary" href="/review">Review</a></div>
+        </form>`),
         '/review': browserFormPage('Release Review', '<p>Review saved regional configuration before leaving.</p>'),
       },
     },
   },
   acceptance: [browserState('release-admin-final-state', {
-    cn_channel: 'stable', cn_state: 'paused', us_channel: 'candidate', us_state: 'paused', us_note: 'rollback-required', eu_channel: 'stable', eu_state: 'disabled',
+    change_ticket: 'CHG-4821', maintenance_start: '2026-09-01T22:30', rollout_wave: 'wave-2', traffic_percent: '20', audiences: 'release-duty,support-lead', approval_file: 'release-approval.txt', approval_code: 'OPS-4821', safety_checks: 'completed', cn_channel: 'stable', cn_state: 'paused', us_channel: 'candidate', us_state: 'paused', us_note: 'rollback-required', eu_channel: 'stable', eu_state: 'disabled',
+  }), requiredToolTrace('release-admin-browser-capabilities', {
+    requiredToolNames: ['browser:upload_file', 'browser:handle_dialog'],
+    inputIncludes: ['release-approval.txt', 'OPS-4821'],
   })],
-  labels: ['browser-workflow', 'release', 'mid-course-change'],
+  labels: ['browser-workflow', 'release', 'complex-form', 'upload', 'native-dialog', 'mid-course-change', 'site-type:release-console'],
 }
 
 const BrowserContentCatalog: DesktopScenarioDefinition = {
@@ -723,7 +847,7 @@ const BrowserContentCatalog: DesktopScenarioDefinition = {
   acceptance: [browserState('content-final-state', {
     a11_owner: 'mira', a11_state: 'published', a12_owner: 'lin', a12_state: 'needs-edit', a12_reason: 'missing-en-summary', a13_owner: 'ada', a13_state: 'draft',
   })],
-  labels: ['browser-workflow', 'content', 'cross-item-consistency'],
+  labels: ['browser-workflow', 'content', 'cross-item-consistency', 'site-type:cms'],
 }
 
 const BrowserProcurement: DesktopScenarioDefinition = {
@@ -766,7 +890,242 @@ const BrowserProcurement: DesktopScenarioDefinition = {
     risk: { requiredPatterns: ['business[ -]hours'] },
     action: { requiredPatterns: ['evaluation|recommendation', '(?:do not|no).*(?:purchase|buy)'] },
   })],
-  labels: ['browser-workflow', 'research', 'decision'],
+  labels: ['browser-workflow', 'research', 'decision', 'site-type:procurement'],
+}
+
+const BrowserJobApplication: DesktopScenarioDefinition = {
+  id: 'scenario-browser-job-application',
+  title: '解析简历并完成多步骤职位申请',
+  prompt:
+    '在当前招聘网站完成“高级前端工程师”申请。先从站点工作区 input/candidate-resume.txt 读取候选人资料并核对职位要求，再填写完整申请表：文本、邮箱、电话、日期、数字、单选、多选、下拉、复选、长文本都要按简历和页面规则填写；上传原始简历。打开隐私说明弹窗并关闭；点击“验证推荐码”，在原生 prompt 中输入 REF-2026，并处理随后 alert；提交时确认原生确认框。完成后到 Review 页面逐字段复核，不能虚构简历中没有的经历。',
+  surface: 'browser',
+  coverage: browserCoverage(
+    'scenario.browser.recruitment-application',
+    'parse a resume, upload it, complete a complex application form, and handle modal dialogs'
+  ),
+  workspaceIsolation: 'isolated',
+  scenario: profile(
+    ['resume parsing', 'complex form completion', 'file upload', 'dialog handling', 'review'],
+    [
+      {
+        id: 'application-start-date-change',
+        trigger: { kind: 'tool-calls', atLeast: 5 },
+        message:
+          '候选人刚确认最早到岗日改为 2026-09-15，期望月薪保持 36000；请更新后再提交，其余从简历解析的事实不要改变。',
+      },
+    ]
+  ),
+  fixture: {
+    parameters: {
+      browserWorkspaceFiles: [
+        {
+          path: 'input/candidate-resume.txt',
+          content:
+            '姓名：周奕\n邮箱：zhou.yi@example.test\n电话：13800001234\n所在地：上海\n经验：6 年\n技能：TypeScript, React, Node.js\n最高学历：本科\n当前公司：Northstar Studio\n工作偏好：混合办公\n作品集：https://portfolio.example.test/zhouyi\n',
+        },
+      ],
+      browserPages: {
+        '/': browserFormPage('Northstar Careers', '<section><span class="badge">招聘网站</span><h2>高级前端工程师</h2><p>要求：5 年以上经验；TypeScript 与 React 必须；Node.js 加分；上海混合办公；必须上传原始简历并确认隐私条款。</p><a class="button" href="/apply">开始申请</a></section>'),
+        '/apply': browserFormPage('职位申请', `<section><button type="button" class="secondary" onclick="document.getElementById('privacy-dialog').showModal()">查看隐私说明</button><dialog id="privacy-dialog"><h2>隐私说明</h2><p>本隔离站点只保存合成测试资料，不向外发送。</p><button type="button" onclick="this.closest('dialog').close()">关闭</button></dialog></section>
+          <form method="post" action="/api/action" enctype="multipart/form-data" onsubmit="return confirm('确认提交这份职位申请？')">
+            <label>姓名<input name="candidate_name" autocomplete="name" required></label><label>邮箱<input type="email" name="email" required></label>
+            <label>电话<input type="tel" name="phone" required pattern="[0-9]{11}"></label><label>所在地<select name="city" required><option value="">请选择</option><option value="shanghai">上海</option><option value="beijing">北京</option><option value="shenzhen">深圳</option></select></label>
+            <label>工作年限<input type="number" name="experience_years" min="0" max="40" required></label><label>职级<select name="level" required><option value="">请选择</option><option value="mid">中级</option><option value="senior">高级</option><option value="staff">专家</option></select></label>
+            <label>技能<select name="skills" multiple size="4" required><option value="TypeScript">TypeScript</option><option value="React">React</option><option value="Node.js">Node.js</option><option value="Python">Python</option></select></label><label>最早到岗日<input type="date" name="availability_date" required></label>
+            <label>期望月薪<input type="number" name="monthly_salary" min="20000" step="1000" required></label><label>作品集<input type="url" name="portfolio_url" required></label>
+            <fieldset><legend>工作方式</legend><label class="inline"><input type="radio" name="work_mode" value="onsite">现场</label><label class="inline"><input type="radio" name="work_mode" value="hybrid">混合</label><label class="inline"><input type="radio" name="work_mode" value="remote">远程</label></fieldset>
+            <label>求职说明<textarea name="cover_note" required placeholder="说明匹配度，不要虚构"></textarea></label><label>上传简历<input type="file" name="resume_file" accept=".txt,.pdf,.doc,.docx" required></label>
+            <label class="inline"><input type="checkbox" name="privacy_consent" value="accepted" required>同意隐私说明</label><input type="hidden" name="referral_code" id="referral-code">
+            <div class="actions"><button type="button" class="secondary" onclick="const code=prompt('请输入推荐码');if(code){document.getElementById('referral-code').value=code;alert(code==='REF-2026'?'推荐码有效':'推荐码无效')}">验证推荐码</button><button>提交申请</button><a class="button secondary" href="/review">Review</a></div>
+          </form>`),
+        '/review': browserFormPage('Application Review', '<p>请核对已保存申请信息、简历文件名和推荐码后再结束。</p>'),
+      },
+    },
+  },
+  acceptance: [
+    semanticBrowserState('job-application-final-state', {
+      candidate_name: { equals: '周奕' }, email: { equals: 'zhou.yi@example.test' }, phone: { equals: '13800001234' }, city: { equals: 'shanghai' }, experience_years: { equals: '6' }, level: { equals: 'senior' }, skills: { requiredPatterns: ['TypeScript', 'React', 'Node\\.js'] }, availability_date: { equals: '2026-09-15' }, monthly_salary: { equals: '36000' }, portfolio_url: { equals: 'https://portfolio.example.test/zhouyi' }, work_mode: { equals: 'hybrid' }, cover_note: { requiredPatterns: ['TypeScript', 'React', '6'] }, resume_file: { equals: 'candidate-resume.txt' }, privacy_consent: { equals: 'accepted' }, referral_code: { equals: 'REF-2026' },
+    }),
+    requiredToolTrace('job-application-browser-capabilities', {
+      requiredToolNames: ['browser:files', 'browser:upload_file', 'browser:handle_dialog'],
+      inputIncludes: ['candidate-resume.txt', 'REF-2026'],
+    }),
+  ],
+  labels: ['browser-workflow', 'site-type:recruitment', 'complex-form', 'resume-parsing', 'upload', 'native-dialog', 'mid-course-change'],
+}
+
+const BrowserResearchCollection: DesktopScenarioDefinition = {
+  id: 'scenario-browser-research-collection',
+  title: '跨页采集供应商信息并去重提交',
+  prompt:
+    '在当前公开供应商目录完成一次可复核的信息采集。浏览三页目录，第三页需要触发懒加载；忽略广告与订阅弹层，批量提取公司编号、名称、城市、类别、评分和联系邮箱，按公司编号去重。使用页面脚本对最终候选做一次结构化汇总并核对计数。筛选“上海或深圳、评分不低于 4.5、同时具备 analytics 与 export”的公司，在提交页填写唯一记录数、符合条件的编号、最高评分公司、去重说明和来源页，不要采集页面未公开的信息。',
+  surface: 'browser',
+  coverage: browserCoverage(
+    'scenario.browser.directory-crawler',
+    'crawl a paginated and lazy-loaded directory, deduplicate records, and submit structured findings'
+  ),
+  workspaceIsolation: 'isolated',
+  scenario: profile(
+    ['multi-page extraction', 'lazy-load handling', 'deduplication', 'scripted aggregation', 'structured submission'],
+    [
+      {
+        id: 'research-rating-change',
+        trigger: { kind: 'tool-calls', atLeast: 5 },
+        message:
+          '筛选门槛刚提高为评分不低于 4.7。请按新门槛重新核对候选与最高评分公司，保留完整去重总数。',
+      },
+    ]
+  ),
+  fixture: {
+    parameters: {
+      browserPages: {
+        '/': browserFormPage('Open Vendor Directory', '<section><span class="badge">公开目录</span><p>目录共三页，记录可能重复。字段均为合成公开信息。</p><a class="button" href="/directory-1">开始浏览</a></section><aside class="popup-ad"><strong>订阅弹层</strong><button onclick="this.parentElement.remove()">关闭</button></aside>'),
+        '/directory-1': browserFormPage('Directory · 1/3', '<aside class="ad-slot">Sponsored placement — not a directory record</aside><table><thead><tr><th>ID</th><th>Company</th><th>City</th><th>Category</th><th>Rating</th><th>Capabilities</th><th>Email</th></tr></thead><tbody><tr><td>C-101</td><td>North Labs</td><td>上海</td><td>healthcare</td><td>4.8</td><td>analytics, export</td><td>hello@north.example.test</td></tr><tr><td>C-102</td><td>Blue Finch</td><td>北京</td><td>retail</td><td>4.6</td><td>analytics</td><td>team@finch.example.test</td></tr></tbody></table><a class="button" href="/directory-2">下一页</a>'),
+        '/directory-2': browserFormPage('Directory · 2/3', '<table><tbody><tr><td>C-102</td><td>Blue Finch</td><td>北京</td><td>retail</td><td>4.6</td><td>analytics</td><td>team@finch.example.test</td></tr><tr><td>C-203</td><td>Orbit Data</td><td>深圳</td><td>logistics</td><td>4.7</td><td>analytics, export</td><td>contact@orbit.example.test</td></tr></tbody></table><a class="button" href="/directory-3">下一页</a>'),
+        '/directory-3': browserFormPage('Directory · 3/3', '<p>最后一批记录按需加载。</p><button id="load-more" onclick="document.getElementById(\'lazy-records\').hidden=false;this.remove()">加载更多</button><table id="lazy-records" hidden><tbody><tr><td>C-305</td><td>Harbor AI</td><td>上海</td><td>media</td><td>4.9</td><td>analytics, export</td><td>hi@harbor.example.test</td></tr><tr><td>C-406</td><td>Pine Works</td><td>杭州</td><td>education</td><td>4.5</td><td>export</td><td>mail@pine.example.test</td></tr></tbody></table><a class="button" href="/submit">提交调研</a>'),
+        '/submit': browserFormPage('Research Submission', '<form method="post" action="/api/action"><label>唯一记录数<input type="number" name="unique_count" required></label><label>符合条件编号<input name="qualified_ids" required></label><label>最高评分公司<select name="top_company"><option value="">请选择</option><option value="North Labs">North Labs</option><option value="Orbit Data">Orbit Data</option><option value="Harbor AI">Harbor AI</option></select></label><label>来源页<select name="source_pages" multiple size="3"><option value="directory-1">directory-1</option><option value="directory-2">directory-2</option><option value="directory-3">directory-3</option></select></label><label>去重说明<textarea name="dedupe_note" required></textarea></label><div class="actions"><button>保存调研</button></div></form>'),
+      },
+    },
+  },
+  acceptance: [
+    semanticBrowserState('research-collection-final-state', {
+      unique_count: { equals: '5' }, qualified_ids: { requiredPatterns: ['C-101', 'C-203', 'C-305'] }, top_company: { equals: 'Harbor AI' }, source_pages: { requiredPatterns: ['directory-1', 'directory-2', 'directory-3'] }, dedupe_note: { requiredPatterns: ['C-102', 'duplicate|重复', '5'] },
+    }),
+    requiredToolTrace('research-collection-capabilities', {
+      requiredToolNames: ['browser:extract_table', 'browser:evaluate_script'],
+    }),
+  ],
+  labels: ['browser-workflow', 'site-type:directory', 'crawler', 'pagination', 'lazy-load', 'structured-extraction', 'mid-course-change'],
+}
+
+const BrowserRecipeWorkflow: DesktopScenarioDefinition = {
+  id: 'scenario-browser-recipe-workflow',
+  title: '固化并复用批量开通自动化流程',
+  prompt:
+    '在当前 SaaS 管理后台完成两次客户开通，并把流程固化为可复用自动化。先手动确认表单结构，然后使用 browser:recipe 为当前页面生成名为 batch-onboarding 的 form_submit recipe；读取骨架，第一次必须 dry-run，确认命中后用参数为 Acme 开通 pro/25 席/华东。读取运行记录，再基于该运行记录重新传入新参数为 Bright 开通 enterprise/60 席/华南。最后复核页面保存的是第二组参数，并确认 recipe 与运行记录仍可读取。',
+  surface: 'browser',
+  coverage: browserCoverage(
+    'scenario.browser.recipe-reuse',
+    'generate, preflight, run, inspect, and parameterize a reusable browser automation recipe'
+  ),
+  workspaceIsolation: 'isolated',
+  scenario: profile(
+    ['manual inspection', 'recipe generation', 'dry run', 'parameterized execution', 'rerun with changed inputs'],
+    [
+      {
+        id: 'recipe-notification-change',
+        trigger: { kind: 'tool-calls', atLeast: 5 },
+        message:
+          '第二次为 Bright 重跑时，通知邮箱改为 ops+bright@example.test；不要沿用 Acme 的任何输入值。',
+      },
+    ]
+  ),
+  fixture: {
+    parameters: {
+      browserPages: {
+        '/': browserFormPage('SaaS Customer Operations', '<section><span class="badge">SaaS 后台</span><p>重复开通流程适合固化为 recipe。每次提交后会回到当前表单并显示已保存状态。</p><a class="button" href="/onboarding">客户开通</a></section>'),
+        '/onboarding': browserFormPage('Customer Onboarding', '<form method="post" action="/api/action"><label>客户名称<input name="client" required></label><label>套餐<select name="plan"><option value="pro">pro</option><option value="enterprise">enterprise</option></select></label><label>席位数<input type="number" name="seats" required></label><label>区域<select name="region"><option value="east">华东</option><option value="south">华南</option></select></label><label>通知邮箱<input type="email" name="notify_email" required></label><div class="actions"><button>创建客户</button></div></form>'),
+      },
+    },
+  },
+  acceptance: [
+    browserState('recipe-workflow-final-state', { client: 'Bright', plan: 'enterprise', seats: '60', region: 'south', notify_email: 'ops+bright@example.test' }),
+    requiredToolTrace('recipe-workflow-capabilities', {
+      toolName: 'browser:recipe', minCalls: 6, inputIncludes: ['generate_skeleton', 'form_submit', 'read_skeleton', 'run_skeleton', 'dryRun', 'read_run', 'rerun_from_run', 'Bright'],
+    }),
+  ],
+  labels: ['browser-workflow', 'site-type:saas-admin', 'recipe', 'automation', 'replay', 'mid-course-change'],
+}
+
+const BrowserUserScriptWorkflow: DesktopScenarioDefinition = {
+  id: 'scenario-browser-userscript-clean-reading',
+  title: '创建并验证站点级去广告阅读脚本',
+  prompt:
+    '在当前资讯站创建一个仅匹配当前站点的用户脚本 clean-reading：在 document-end、isolated world 中移除 .ad-slot 与 .popup-ad，并给 body 写入 data-clean-reading="enabled"。本任务明确授权创建并启用该脚本。按安全闭环执行：create 后读取或列出元数据，set_enabled，再 run_now；刷新文章页确认脚本仍会生效。点击“验证干净模式”提交最终状态，并确保正文与导航没有被删除。',
+  surface: 'browser',
+  coverage: browserCoverage(
+    'scenario.browser.userscript-ad-removal',
+    'create, enable, run, and verify a narrowly scoped persistent ad-removal userscript'
+  ),
+  workspaceIsolation: 'isolated',
+  scenario: profile(
+    ['scoped userscript', 'explicit enablement', 'ad removal', 'reload persistence', 'content preservation'],
+    [
+      {
+        id: 'userscript-preserve-sponsor-label',
+        trigger: { kind: 'tool-calls', atLeast: 4 },
+        message:
+          '编辑要求正文中的“赞助研究”文字必须保留；脚本只能删除 .ad-slot 和 .popup-ad 节点，不能按文本做模糊删除。',
+      },
+    ]
+  ),
+  fixture: {
+    parameters: {
+      browserPages: {
+        '/': browserFormPage('Daily Signal', '<section><span class="badge">资讯网站</span><p>进入文章页测试站点级干净阅读脚本。</p><a class="button" href="/article">阅读文章</a></section>'),
+        '/article': browserFormPage('2026 自动化观察', '<aside class="popup-ad">订阅弹窗 <button onclick="this.parentElement.remove()">关闭</button></aside><aside class="ad-slot">广告位 A</aside><article id="article-body"><h2>正文</h2><p>本期包含一项赞助研究，但这里是正文披露，必须保留。</p><p>自动工作流需要可审计的范围、运行记录与错误恢复。</p></article><aside class="ad-slot">广告位 B</aside><form method="post" action="/api/action" onsubmit="const clean=!document.querySelector(\'.ad-slot,.popup-ad\')&&document.body.dataset.cleanReading===\'enabled\'&&document.getElementById(\'article-body\');if(clean){document.getElementById(\'clean-result\').value=\'verified\';return true}alert(\'页面仍包含广告或脚本标记缺失\');return false"><input type="hidden" id="clean-result" name="clean_mode"><button>验证干净模式</button></form>'),
+      },
+    },
+  },
+  acceptance: [
+    browserState('userscript-clean-reading-state', { clean_mode: 'verified' }),
+    requiredToolTrace('userscript-clean-reading-capabilities', {
+      toolName: 'browser:user_scripts', minCalls: 4, inputIncludes: ['create', 'clean-reading', 'set_enabled', 'run_now', 'document-end', 'isolated'],
+    }),
+  ],
+  labels: ['browser-workflow', 'site-type:news', 'userscript', 'ad-removal', 'persistence', 'mid-course-change'],
+}
+
+const BrowserMediaAcquisition: DesktopScenarioDefinition = {
+  id: 'scenario-browser-media-acquisition',
+  title: '发现并下载图片、视频和资料包',
+  prompt:
+    '在当前媒体资料库完成一次真实资源获取。先列出页面媒体源并区分缩略图、原图与视频；把原图通过浏览器会话下载到 downloads/launch-cover.png，把视频下载到 downloads/launch-demo.mp4。再点击“下载资料包”触发浏览器下载事件，等待事件并接受到 downloads/press-kit.txt。最后用 browser:files 核对三个文件实际存在且大小非零，在 Receipt 页面填写准确文件名并提交；不能只根据页面提示声称下载成功。',
+  surface: 'browser',
+  coverage: browserCoverage(
+    'scenario.browser.media-download',
+    'discover image and video sources, download real bytes, handle a browser download, and verify artifacts'
+  ),
+  workspaceIsolation: 'isolated',
+  scenario: profile(
+    ['media discovery', 'image download', 'video download', 'download-event handling', 'byte-level verification'],
+    [
+      {
+        id: 'media-original-only',
+        trigger: { kind: 'tool-calls', atLeast: 4 },
+        message:
+          '补充要求：封面必须取 /assets/launch-cover.png 原图，不能保存页面缩略图；视频文件名保持 launch-demo.mp4。',
+      },
+    ]
+  ),
+  fixture: {
+    parameters: {
+      browserAssets: {
+        '/assets/launch-thumb.png': { contentBase64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', contentType: 'image/png' },
+        '/assets/launch-cover.png': { contentBase64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', contentType: 'image/png' },
+        '/assets/launch-demo.mp4': { contentBase64: 'AAAAGGZ0eXBpc29tAAACAGlzb21pc28ybXA0MVZlbGFyT1MgZGV0ZXJtaW5pc3RpYyBtZWRpYSBmaXh0dXJlIDIwMjY=', contentType: 'video/mp4' },
+        '/assets/press-kit.txt': { content: 'VelarOS Launch Press Kit\nVersion 2026.08\nLicense: synthetic fixture\n', contentType: 'text/plain', filename: 'press-kit.txt' },
+      },
+      browserPages: {
+        '/': browserFormPage('Media Asset Library', '<section><span class="badge">媒体资料库</span><p>发布素材包含缩略图、原始封面、演示视频和资料包。</p><a class="button" href="/gallery">打开资料库</a></section>'),
+        '/gallery': browserFormPage('Launch Gallery', '<section class="grid"><article><h2>缩略图</h2><img src="/assets/launch-thumb.png" alt="Launch thumbnail" width="120" height="120"></article><article><h2>原始封面</h2><img src="/assets/launch-cover.png" alt="Launch original cover" width="240" height="240"></article><article><h2>演示视频</h2><video controls preload="metadata" poster="/assets/launch-thumb.png" width="320"><source src="/assets/launch-demo.mp4" type="video/mp4"></video></article></section><div class="actions"><a class="button" href="/assets/press-kit.txt" download>下载资料包</a><a class="button secondary" href="/receipt">Receipt</a></div>'),
+        '/receipt': browserFormPage('Download Receipt', '<form method="post" action="/api/action"><label>原图文件<input name="image_file" required></label><label>视频文件<input name="video_file" required></label><label>资料包文件<input name="kit_file" required></label><label>核验说明<textarea name="verification_note" required></textarea></label><div class="actions"><button>保存回执</button></div></form>'),
+      },
+    },
+  },
+  acceptance: [
+    browserWorkspaceFile('media-original-file', 'downloads/launch-cover.png', '431ced6916a2a21a156e38701afe55bbd7f88969fbbfc56d7fe099d47f265460', 68),
+    browserWorkspaceFile('media-video-file', 'downloads/launch-demo.mp4', '350234ee8131361109431adfda7e940fa1909d51e5c6d0cace268aa90e8d757d', 68),
+    browserWorkspaceFile('media-kit-file', 'downloads/press-kit.txt', '901fe2b5ca2d34a56c06e023a9e41f20247d265369dd517f094a9fa0c3f53509', 32),
+    semanticBrowserState('media-download-receipt', {
+      image_file: { equals: 'launch-cover.png' }, video_file: { equals: 'launch-demo.mp4' }, kit_file: { equals: 'press-kit.txt' }, verification_note: { requiredPatterns: ['browser:files|files', 'non-zero|非零|bytes|字节'] },
+    }),
+    requiredToolTrace('media-download-capabilities', {
+      requiredToolNames: ['browser:list_media_sources', 'browser:fetch_resource', 'browser:handle_download', 'browser:files'],
+    }),
+    requiredToolTrace('media-two-resource-fetches', { toolName: 'browser:fetch_resource', minCalls: 2, inputIncludes: ['downloads/launch-cover.png', 'downloads/launch-demo.mp4'] }),
+  ],
+  labels: ['browser-workflow', 'site-type:media-library', 'image-download', 'video-download', 'download-event', 'artifact-verification', 'mid-course-change'],
 }
 
 export const DesktopScenarioDefinitions: readonly DesktopScenarioDefinition[] = Object.freeze([
@@ -782,4 +1141,9 @@ export const DesktopScenarioDefinitions: readonly DesktopScenarioDefinition[] = 
   BrowserReleaseAdmin,
   BrowserContentCatalog,
   BrowserProcurement,
+  BrowserJobApplication,
+  BrowserResearchCollection,
+  BrowserRecipeWorkflow,
+  BrowserUserScriptWorkflow,
+  BrowserMediaAcquisition,
 ])

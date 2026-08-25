@@ -293,6 +293,17 @@ export function campaignAttemptWorkspaceState(
   return generation > 1 ? 'preserved' : 'reset'
 }
 
+/**
+ * Desktop execution receipts are session-scoped and may outlive the sampled task. Only a receipt
+ * created inside the current scenario window may stop checkpoint follow-ups.
+ */
+export function nativeExecutionBelongsToScenarioWindow(
+  executionStartedAt: number,
+  scenarioStartedAt: number
+): boolean {
+  return executionStartedAt >= scenarioStartedAt - 5_000
+}
+
 export interface DesktopDriverOptions {
   readonly trial: TrialSpec
   readonly journey: JourneySpec
@@ -733,6 +744,55 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
         if (!resolved) break
         outcome = await base.waitSettled(session, watchedRequest)
       }
+
+      /**
+       * The hook driver's settle signal is coordinator-idle, so a native run that ended with an
+       * error is idle too. Project that receipt before emitting any checkpoint follow-up; doing it
+       * afterwards amplifies one provider/quota failure into every queued user update.
+       */
+      const projectNativeExecutionOutcome = async (
+        settledOutcome: typeof outcome
+      ): Promise<typeof outcome> => {
+        if (external || settledOutcome.kind !== 'settled') return settledOutcome
+        const execution = await readDesktopExecutionEvidence(session.externalId ?? session.id)
+        if (!execution) return settledOutcome
+
+        currentIdentity = {
+          ...currentIdentity,
+          provider: execution.provider ?? currentIdentity.provider,
+          model: execution.model ?? currentIdentity.model,
+          configuration: {
+            ...currentIdentity.configuration,
+            nativeRunId: execution.runId,
+            nativeTerminalStatus: execution.status,
+          },
+        }
+
+        const attempt = attempts.get(session.id)
+        const observationStartedAt = scenarioState?.startedAt ?? attempt?.record.dispatchedAt ?? null
+        const belongsToCurrentRun =
+          observationStartedAt !== null &&
+          nativeExecutionBelongsToScenarioWindow(execution.startedAt, observationStartedAt)
+        if (!belongsToCurrentRun || (execution.status !== 'aborted' && execution.status !== 'error'))
+          return settledOutcome
+
+        if (attempt && options.sessionTarget?.attempt) {
+          const interruptedRecord: CampaignAttemptRecord = {
+            ...attempt.record,
+            state: 'interrupted',
+            updatedAt: Date.now(),
+          }
+          await writeCampaignAttempt(options.sessionTarget.attempt.path, interruptedRecord)
+          attempts.set(session.id, { ...attempt, record: interruptedRecord })
+        }
+        return {
+          kind: 'unavailable',
+          cause: execution.status === 'aborted' ? 'interrupted' : 'agent-unavailable',
+          detail: nativeExecutionFailureDetail(execution),
+        }
+      }
+
+      outcome = await projectNativeExecutionOutcome(outcome)
       while (outcome.kind === 'settled' && scenarioState) {
         const pending = scenarioState.events.find(
           (candidate) => !scenarioState.delivered.has(candidate.id)
@@ -770,45 +830,7 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
           if (!resolved) break
           outcome = await base.waitSettled(session, watchedRequest)
         }
-      }
-      if (!external && outcome.kind === 'settled') {
-        const execution = await readDesktopExecutionEvidence(session.externalId ?? session.id)
-        if (execution) {
-          currentIdentity = {
-            ...currentIdentity,
-            provider: execution.provider ?? currentIdentity.provider,
-            model: execution.model ?? currentIdentity.model,
-            configuration: {
-              ...currentIdentity.configuration,
-              nativeRunId: execution.runId,
-              nativeTerminalStatus: execution.status,
-            },
-          }
-          const attempt = attempts.get(session.id)
-          const belongsToAttempt =
-            attempt?.record.dispatchedAt !== null &&
-            attempt?.record.dispatchedAt !== undefined &&
-            execution.startedAt >= attempt.record.dispatchedAt - 5_000
-          if (
-            belongsToAttempt &&
-            (execution.status === 'aborted' || execution.status === 'error')
-          ) {
-            outcome = {
-              kind: 'unavailable',
-              cause: execution.status === 'aborted' ? 'interrupted' : 'agent-unavailable',
-              detail: nativeExecutionFailureDetail(execution),
-            }
-            if (attempt && options.sessionTarget?.attempt) {
-              const interruptedRecord: CampaignAttemptRecord = {
-                ...attempt.record,
-                state: 'interrupted',
-                updatedAt: Date.now(),
-              }
-              await writeCampaignAttempt(options.sessionTarget.attempt.path, interruptedRecord)
-              attempts.set(session.id, { ...attempt, record: interruptedRecord })
-            }
-          }
-        }
+        outcome = await projectNativeExecutionOutcome(outcome)
       }
       if (outcome.kind === 'settled') {
         if (attempts.get(session.id)?.record.state !== 'settled') {

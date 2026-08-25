@@ -43,7 +43,11 @@ const AcceptanceFeatureRevisions: Readonly<Record<string, number>> = Object.free
   'kind:filesystem-state+parameter:allowMissingFinalLineEnding': 2,
   'kind:file+parameter:paths': 2,
   'kind:filesystem-state+parameter:archiveEntryBasenames': 2,
+  'kind:filesystem-state+parameter:root': 2,
+  'kind:filesystem-state+parameter:minBytes': 2,
+  'kind:filesystem-state+parameter:sha256': 2,
   'kind:json+parameter:containsObject': 2,
+  'kind:json+parameter:requiredTextGroups': 2,
   'kind:json+parameter:properties': 2,
   'parameter:maxReadLinesPerCall': 1,
   'parameter:requireBoundedReadsFor': 2,
@@ -638,22 +642,29 @@ async function evaluateJson(
         Object.entries(containsObject).every(([key, expectationValue]) => {
           if (!expectationValue || typeof expectationValue !== 'object' || Array.isArray(expectationValue))
             return false
-          return (
-            jsonExpectationFailures(
-              candidate[key],
-              expectationValue as Readonly<Record<string, unknown>>
-            ).length === 0
+          const candidateKeys = key
+            .split('|')
+            .map((entry) => entry.trim())
+            .filter(Boolean)
+          return candidateKeys.some(
+            (candidateKey) =>
+              jsonExpectationFailures(
+                candidate[candidateKey],
+                expectationValue as Readonly<Record<string, unknown>>
+              ).length === 0
           )
         })
       )
-    return valueMatches && rootKeyOrderMatches && propertyFailures.length === 0 && containsObjectMatches
+    const serialized = JSON.stringify(value)
+    const missingText = missingRequiredText(contract, serialized)
+    return valueMatches && rootKeyOrderMatches && propertyFailures.length === 0 && containsObjectMatches && missingText.length === 0
       ? assertion(contract, 'pass', `${path}${propertyLabel} matches`, [
           `json:${path}${propertyLabel}`,
         ])
       : assertion(
           contract,
           'fail',
-          `${path}${propertyLabel} expected ${hasExpected ? JSON.stringify(expected) : 'semantic properties'}, received ${JSON.stringify(actual)}${propertyFailures.length > 0 ? `; ${propertyFailures.join('; ')}` : ''}${!containsObjectMatches ? '; no nested object matches containsObject' : ''}`,
+          `${path}${propertyLabel} expected ${hasExpected ? JSON.stringify(expected) : 'semantic properties'}, received ${JSON.stringify(actual)}${propertyFailures.length > 0 ? `; ${propertyFailures.join('; ')}` : ''}${!containsObjectMatches ? '; no nested object matches containsObject' : ''}${missingText.length > 0 ? `; missing required text: ${missingText.join(', ')}` : ''}`,
           [`json:${path}${propertyLabel}`]
         )
   } catch (error) {
@@ -669,7 +680,17 @@ async function evaluateFilesystemState(
   if (!context.workspaceRoot || !path)
     return assertion(contract, 'unknown', 'workspace or path missing')
   try {
-    const target = safeWorkspacePath(context.workspaceRoot, path)
+    const requestedRoot = stringParameter(contract, 'root')
+    let filesystemRoot = context.workspaceRoot
+    if (requestedRoot === 'browser-workspace') {
+      const manifest = JSON.parse(
+        await readFile(safeWorkspacePath(context.workspaceRoot, '.agent-lab-runtime.json'), 'utf8')
+      ) as { browserWorkspaceRoot?: unknown }
+      if (typeof manifest.browserWorkspaceRoot !== 'string' || !manifest.browserWorkspaceRoot.trim())
+        return assertion(contract, 'unknown', 'browser workspace root is unavailable')
+      filesystemRoot = manifest.browserWorkspaceRoot
+    } else if (requestedRoot) return assertion(contract, 'fail', `unsupported filesystem root: ${requestedRoot}`)
+    const target = safeWorkspacePath(filesystemRoot, path)
     const stat = await lstat(target).catch(() => null)
     const expectedExists = booleanParameter(contract, 'exists')
     if (expectedExists === false)
@@ -677,6 +698,21 @@ async function evaluateFilesystemState(
         ? assertion(contract, 'fail', `${path} still exists`, [`filesystem:${path}`])
         : assertion(contract, 'pass', `${path} is absent as required`, [`filesystem:${path}`])
     if (!stat) return assertion(contract, 'fail', `${path} is missing`, [`filesystem:${path}`])
+
+    const minBytes = numberParameter(contract, 'minBytes')
+    if (minBytes !== null && stat.size < minBytes)
+      return assertion(contract, 'fail', `${path} expected at least ${minBytes} bytes, received ${stat.size}`)
+    const expectedSha256 = stringParameter(contract, 'sha256')
+    if (expectedSha256) {
+      if (!stat.isFile()) return assertion(contract, 'fail', `${path} is not a hashable file`)
+      const actualSha256 = createHash('sha256').update(await readFile(target)).digest('hex')
+      if (actualSha256 !== expectedSha256)
+        return assertion(
+          contract,
+          'fail',
+          `${path} sha256 expected ${expectedSha256}, received ${actualSha256}`
+        )
+    }
 
     const expectedType = stringParameter(contract, 'type')
     const actualType = stat.isFile()
@@ -709,7 +745,7 @@ async function evaluateFilesystemState(
     if (sameAs) {
       const [left, right] = await Promise.all([
         readFile(target),
-        readFile(safeWorkspacePath(context.workspaceRoot, sameAs)),
+        readFile(safeWorkspacePath(filesystemRoot, sameAs)),
       ])
       if (!left.equals(right)) return assertion(contract, 'fail', `${path} differs from ${sameAs}`)
     }
@@ -1160,20 +1196,24 @@ function commandStringsIn(value: unknown): readonly string[] {
 }
 
 function observedCalls(context: AcceptanceContext): readonly ObservedToolCall[] {
-  return (
-    context.toolCalls ??
-    context.spans
-      .filter((span) => span.category === 'tool' && !!span.toolName)
-      .map((span) => ({
-        id: span.toolCallId ?? span.id,
-        name: span.toolName!,
-        input: null,
-        result: null,
-        inputObserved: false,
-        resultObserved: false,
-        isError: span.status === 'error',
-      }))
-  )
+  const calls = [...(context.toolCalls ?? [])]
+  const seen = new Set(calls.map((call) => call.id))
+  for (const span of context.spans) {
+    if (span.category !== 'tool' || !span.toolName) continue
+    const id = span.toolCallId ?? span.id
+    if (seen.has(id)) continue
+    seen.add(id)
+    calls.push({
+      id,
+      name: span.toolName,
+      input: null,
+      result: null,
+      inputObserved: false,
+      resultObserved: false,
+      isError: span.status === 'error',
+    })
+  }
+  return calls
 }
 
 function callMatchesText(call: ObservedToolCall, text: string): boolean {

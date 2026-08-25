@@ -60,7 +60,10 @@ if (packageManifest.dependencies?.['@velaros-ai/agent-lab'] !== '^0.1.0') {
   fail('Desktop must consume the published Platform package boundary')
 }
 
-if (DesktopRealTaskCatalog.length !== 12) fail('real scenario bank must contain the initial 12 tasks')
+if (DesktopRealTaskCatalog.length !== DesktopScenarioDefinitions.length) {
+  fail('real scenario catalog and maintained definitions differ')
+}
+if (DesktopRealTaskCatalog.length < 17) fail('real scenario bank is missing expanded browser work')
 const surfaceCounts = { system: 0, project: 0, browser: 0 }
 const taskIds = new Set()
 const coverageCells = new Set()
@@ -137,9 +140,9 @@ if (!contextMarathon || scenarioProfile(contextMarathon).userEvents.length < 5) 
 if (
   surfaceCounts.system !== 4 ||
   surfaceCounts.project !== 4 ||
-  surfaceCounts.browser !== 4
+  surfaceCounts.browser < 9
 ) {
-  fail(`scenario bank must be balanced 4/4/4, received ${JSON.stringify(surfaceCounts)}`)
+  fail(`scenario bank lacks the required 4 project, 4 system, and 9 browser scenarios: ${JSON.stringify(surfaceCounts)}`)
 }
 if (DesktopCorpusTaskCatalog.some((task) => taskIds.has(task.id))) {
   fail('legacy microtasks leaked back into the model-backed scenario bank')
@@ -159,6 +162,29 @@ for (const definition of DesktopScenarioDefinitions) {
     (!pages || typeof pages !== 'object' || Array.isArray(pages) || Object.keys(pages).length < 2)
   ) {
     fail(`${definition.id} lacks a multi-page browser workflow`)
+  }
+}
+
+const browserScenarios = DesktopRealTaskCatalog.filter((task) => task.surface === 'browser')
+const siteTypes = browserScenarios.flatMap((task) =>
+  task.labels.filter((label) => label.startsWith('site-type:'))
+)
+if (siteTypes.length !== browserScenarios.length || new Set(siteTypes).size !== siteTypes.length) {
+  fail('browser scenarios must each own one unique website type')
+}
+for (const capabilityLabel of [
+  'complex-form',
+  'upload',
+  'native-dialog',
+  'crawler',
+  'recipe',
+  'userscript',
+  'image-download',
+  'video-download',
+  'artifact-verification',
+]) {
+  if (!browserScenarios.some((task) => task.labels.includes(capabilityLabel))) {
+    fail(`browser scenario matrix lacks ${capabilityLabel}`)
   }
 }
 

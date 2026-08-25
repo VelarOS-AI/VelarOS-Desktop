@@ -154,16 +154,23 @@ function toolCallSignature(part: Record<string, unknown>): string | null {
   return `${name}:${JSON.stringify(part.input ?? part.args ?? null)}`
 }
 
-function partIsError(part: Record<string, unknown>): boolean {
+function meaningfulError(value: unknown): boolean {
+  if (value === null || value === undefined || value === false || value === 0) return false
+  return typeof value !== 'string' || value.trim().length > 0
+}
+
+export function observedToolResultIsError(value: unknown): boolean {
+  const part = record(value)
+  if (!part) return false
   if (part.type !== 'tool-result') return false
   if (part.isError === true) return true
   const output = record(part.output ?? part.result)
   if (output?.isError === true || output?.type === 'error' || output?.type === 'error-text') return true
-  const value = string(output?.value)
-  if (!value) return false
+  const serialized = string(output?.value)
+  if (!serialized) return false
   try {
-    const parsed = record(JSON.parse(value))
-    return parsed?.error !== undefined || parsed?.isError === true
+    const parsed = record(JSON.parse(serialized))
+    return parsed?.isError === true || meaningfulError(parsed?.error)
   } catch {
     return false
   }
@@ -215,7 +222,12 @@ export function recommendExternalObservationAction(
   if (analysis.running === true && analysis.noProgressMs >= warnAfterMs * 2) {
     reasons.push(`执行已连续 ${analysis.noProgressMs}ms 没有可观测进展`)
   }
-  if (analysis.repeatedCalls >= 4) reasons.push(`检测到 ${analysis.repeatedCalls} 次相邻重复工具调用`)
+  if (analysis.running === true && analysis.toolErrors >= 5) {
+    reasons.push(`工具错误已累计 ${analysis.toolErrors} 次，超过监督终止阈值`)
+  }
+  if (analysis.running === true && analysis.repeatedCalls >= 3) {
+    reasons.push(`检测到 ${analysis.repeatedCalls} 次相邻重复工具调用`)
+  }
   if (reasons.length > 0)
     return { supervisorRecommendation: 'consider-abort', supervisorReasons: reasons }
   if (analysis.running === true && analysis.noProgressMs >= warnAfterMs) {
@@ -271,7 +283,7 @@ function analyzeObservation(
     turns: summarizeObservedTurns(debug),
     toolCalls: Math.max(signatures.length, executionIssues.toolExecutions),
     toolErrors: Math.max(
-      [...results.values()].filter(partIsError).length,
+      [...results.values()].filter(observedToolResultIsError).length,
       executionIssues.toolExecutionErrors
     ),
     repeatedCalls: signatures.filter(
@@ -539,4 +551,33 @@ export async function abortObservedAgentLabSession(input: {
     reason: input.reason,
   })
   if (!response.ok) throw new Error(`Failed to abort observed session: ${JSON.stringify(response.error)}`)
+}
+
+/**
+ * Resolve a supervised abort target without racing a sample handoff.
+ *
+ * An active-file target can change between observation and the abort command, so callers must
+ * carry the session id they actually inspected. A direct session abort remains unambiguous.
+ */
+export function resolveObservedAbortSession(input: {
+  readonly sessionId?: string | null
+  readonly activeSessionId?: string | null
+  readonly activePathProvided: boolean
+}): string {
+  const sessionId = input.sessionId?.trim() || null
+  const activeSessionId = input.activeSessionId?.trim() || null
+  if (!input.activePathProvided) {
+    if (!sessionId) throw new Error('abort requires --session or an active --active file')
+    return sessionId
+  }
+  if (!sessionId) {
+    throw new Error('abort with --active also requires --session as the observed-session guard')
+  }
+  if (!activeSessionId) throw new Error('active scenario file does not contain a sessionId')
+  if (activeSessionId !== sessionId) {
+    throw new Error(
+      `active session changed before abort: expected ${sessionId}, current ${activeSessionId}`
+    )
+  }
+  return sessionId
 }

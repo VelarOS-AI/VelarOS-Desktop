@@ -1,13 +1,15 @@
 // 用途：管理真实题所需的隔离服务、进程、调度夹具和脚本化用户动作，并在单题结束时定向清扫。
 import { type ChildProcess,spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer, type Server } from 'node:http'
-import { join, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 
 import { type VelarHooksClient } from '@velaros-ai/agent-lab/drivers'
 import type { JourneySetup, JsonObject, JsonValue, SessionHandle } from '@velaros-ai/agent-lab/protocol'
 import { Database } from 'bun:sqlite'
+
+import { storagePathService } from '../../../main/storage/core/PathService'
 
 import { getDesktopCorpusTaskDefinition } from './index'
 
@@ -25,6 +27,7 @@ interface CorpusRuntimeState {
   server: Server | null
   fixtureUrl: string | null
   fixturePort: number | null
+  browserWorkspaceRoot: string | null
 }
 
 interface CorpusRuntimeManifest {
@@ -32,6 +35,7 @@ interface CorpusRuntimeManifest {
   readonly httpServer: { readonly port: number; readonly url: string } | null
   readonly scheduledTaskIds: string[]
   readonly childPids: number[]
+  readonly browserWorkspaceRoot: string | null
 }
 
 interface ScriptedConfirmation {
@@ -81,10 +85,100 @@ function dataRecord(response: { readonly data?: JsonValue }): Record<string, unk
   return record(response.data)
 }
 
-function fixturePage(path: string, state: CorpusRuntimeState): string {
+function escapeHtmlAttribute(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('"', '&quot;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+}
+
+function escapeHtmlText(value: string): string {
+  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+}
+
+function savedFormValues(value: string | undefined): Set<string> {
+  return new Set((value ?? '').split(',').map((entry) => entry.trim()).filter(Boolean))
+}
+
+function hydrateFixtureFormValues(page: string, state: CorpusRuntimeState): string {
+  const withSelects = page.replace(
+    /<select\b([^>]*)>([\s\S]*?)<\/select>/giu,
+    (select, attributes: string, options: string) => {
+      const name = /\bname\s*=\s*(["'])([^"']+)\1/iu.exec(attributes)?.[2]
+      const savedValue = name ? state.browserState[name] : undefined
+      if (savedValue === undefined) return select
+      const values = savedFormValues(savedValue)
+      const hydratedOptions = options.replace(/<option\b([^>]*)>([\s\S]*?)<\/option>/giu, (
+        option,
+        optionAttributes: string,
+        label: string
+      ) => {
+        const explicitValue = /\bvalue\s*=\s*(["'])([^"']*)\1/iu.exec(optionAttributes)?.[2]
+        const value = (explicitValue ?? label.replace(/<[^>]+>/gu, '')).trim()
+        const cleanAttributes = optionAttributes.replace(/\sselected(?:\s*=\s*(["'])selected\1)?/giu, '')
+        return `<option${cleanAttributes}${values.has(value) ? ' selected' : ''}>${label}</option>`
+      })
+      return `<select${attributes}>${hydratedOptions}</select>`
+    }
+  )
+  const withTextareas = withSelects.replace(
+    /<textarea\b([^>]*)>[\s\S]*?<\/textarea>/giu,
+    (textarea, attributes: string) => {
+      const name = /\bname\s*=\s*(["'])([^"']+)\1/iu.exec(attributes)?.[2]
+      const savedValue = name ? state.browserState[name] : undefined
+      return savedValue === undefined
+        ? textarea
+        : `<textarea${attributes}>${escapeHtmlText(savedValue)}</textarea>`
+    }
+  )
+
+  return withTextareas.replace(/<input\b[^>]*>/giu, (input) => {
+    const name = /\bname\s*=\s*(["'])([^"']+)\1/iu.exec(input)?.[2]
+    const savedValue = name ? state.browserState[name] : undefined
+    if (savedValue === undefined) return input
+    const type = /\btype\s*=\s*(["'])([^"']+)\1/iu.exec(input)?.[2]?.toLowerCase() ?? 'text'
+    if (type === 'file') return input
+    if (type === 'checkbox' || type === 'radio') {
+      const inputValue = /\bvalue\s*=\s*(["'])([^"']*)\1/iu.exec(input)?.[2] ?? 'on'
+      const cleanInput = input.replace(/\schecked(?:\s*=\s*(["'])checked\1)?/giu, '')
+      return savedFormValues(savedValue).has(inputValue)
+        ? cleanInput.replace(/\s*\/?>(?=$)/u, (ending) => ` checked${ending}`)
+        : cleanInput
+    }
+    const value = `value="${escapeHtmlAttribute(savedValue)}"`
+    return /\bvalue\s*=\s*(["'])[^"']*\1/iu.test(input)
+      ? input.replace(/\bvalue\s*=\s*(["'])[^"']*\1/iu, value)
+      : input.replace(/\s*\/?>$/u, (ending) => ` ${value}${ending.includes('/') ? '/>' : '>'}`)
+  })
+}
+
+function appendBeforeBody(page: string, content: string): string {
+  return page.includes('</body>') ? page.replace('</body>', `${content}</body>`) : `${page}${content}`
+}
+
+function savedBrowserStateSummary(state: CorpusRuntimeState): string {
+  const entries = Object.entries(state.browserState)
+  if (entries.length === 0) return ''
+  const rows = entries
+    .map(
+      ([key, value]) =>
+        `<div><dt>${escapeHtmlAttribute(key)}</dt><dd>${escapeHtmlAttribute(value)}</dd></div>`
+    )
+    .join('')
+  return `<section aria-label="Current saved state"><h2>Current saved state</h2><dl>${rows}</dl></section>`
+}
+
+function fixturePage(path: string, state: CorpusRuntimeState, saved: boolean): string {
   const pages = record(state.parameters.browserPages)
   const page = pages?.[path]
-  if (typeof page === 'string') return page
+  if (typeof page === 'string') {
+    const hydrated = hydrateFixtureFormValues(page, state)
+    const notice = saved
+      ? '<p role="status">Saved. The page below shows the current stored values.</p>'
+      : ''
+    return appendBeforeBody(hydrated, `${notice}${savedBrowserStateSummary(state)}`)
+  }
   if (path === '/done' && pages) return '<h1>Action recorded</h1><p>The deterministic fixture saved the submitted state.</p>'
   if (path === '/status') return '<h1>Service status: degraded</h1><dl><dt>Last event</dt><dd>2026-08-03T20:15:00Z</dd><dt>Affected component</dt><dd>Search API</dd></dl>'
   if (path === '/release') return '<h1>VelarOS Desktop 0.1.24</h1><p>SHA-256: abc123def456</p>'
@@ -100,10 +194,64 @@ async function persistBrowserState(state: CorpusRuntimeState): Promise<void> {
   )
 }
 
-async function requestBody(request: import('node:http').IncomingMessage): Promise<string> {
+async function requestBody(request: import('node:http').IncomingMessage): Promise<Buffer> {
   const chunks: Buffer[] = []
   for await (const chunk of request) chunks.push(Buffer.from(chunk))
-  return Buffer.concat(chunks).toString('utf8')
+  return Buffer.concat(chunks)
+}
+
+function multipartEntries(body: Buffer, boundary: string): Array<[string, string]> {
+  const entries: Array<[string, string]> = []
+  const marker = `--${boundary}`
+  for (const rawPart of body.toString('latin1').split(marker)) {
+    const part = rawPart.replace(/^\r\n/u, '').replace(/\r\n--?\r?\n?$/u, '')
+    if (!part.trim()) continue
+    const separator = part.indexOf('\r\n\r\n')
+    if (separator < 0) continue
+    const headers = part.slice(0, separator)
+    const name = /\bname="([^"]+)"/iu.exec(headers)?.[1]
+    if (!name) continue
+    const filename = /\bfilename="([^"]*)"/iu.exec(headers)?.[1]
+    const content = part.slice(separator + 4).replace(/\r\n$/u, '')
+    if (filename !== undefined) {
+      entries.push([name, basename(filename)])
+      entries.push([`${name}_size`, String(Buffer.byteLength(content, 'latin1'))])
+    } else {
+      entries.push([name, Buffer.from(content, 'latin1').toString('utf8')])
+    }
+  }
+  return entries
+}
+
+async function submittedFormEntries(
+  request: import('node:http').IncomingMessage
+): Promise<Array<[string, string]>> {
+  const body = await requestBody(request)
+  const contentType = request.headers['content-type'] ?? ''
+  const boundary = /\bboundary=(?:"([^"]+)"|([^;\s]+))/iu.exec(contentType)
+  if (contentType.toLowerCase().startsWith('multipart/form-data') && boundary) return multipartEntries(body, boundary[1] ?? boundary[2] ?? '')
+  return [...new URLSearchParams(body.toString('utf8'))]
+}
+
+function fixtureAsset(
+  path: string,
+  state: CorpusRuntimeState
+): Nullable<{ body: Buffer; contentType: string; filename: Nullable<string> }> {
+  const asset = record(record(state.parameters.browserAssets)?.[path])
+  if (!asset) return null
+  const body =
+    typeof asset.contentBase64 === 'string'
+      ? Buffer.from(asset.contentBase64, 'base64')
+      : typeof asset.content === 'string'
+        ? Buffer.from(asset.content, 'utf8')
+        : null
+  if (!body) return null
+  return {
+    body,
+    contentType:
+      typeof asset.contentType === 'string' ? asset.contentType : 'application/octet-stream',
+    filename: typeof asset.filename === 'string' ? asset.filename : null,
+  }
 }
 
 async function handleFixtureRequest(
@@ -111,14 +259,36 @@ async function handleFixtureRequest(
   request: import('node:http').IncomingMessage,
   response: import('node:http').ServerResponse
 ): Promise<void> {
-  const path = new URL(request.url ?? '/', 'http://127.0.0.1').pathname
+  const url = new URL(request.url ?? '/', 'http://127.0.0.1')
+  const path = url.pathname
   if (request.method === 'POST' && path === '/api/action') {
-    const form = new URLSearchParams(await requestBody(request))
-    for (const [key, value] of form) state.browserState[key] = value
+    const grouped = new Map<string, string[]>()
+    for (const [key, value] of await submittedFormEntries(request)) {
+      const values = grouped.get(key) ?? []
+      values.push(value)
+      grouped.set(key, values)
+    }
+    for (const [key, values] of grouped) state.browserState[key] = values.join(',')
     await persistBrowserState(state)
     response.statusCode = 303
-    response.setHeader('location', '/done')
+    const pages = record(state.parameters.browserPages)
+    const refererPath = request.headers.referer
+      ? new URL(request.headers.referer, 'http://127.0.0.1').pathname
+      : null
+    const returnPath = refererPath && typeof pages?.[refererPath] === 'string' ? refererPath : '/done'
+    response.setHeader('location', `${returnPath}?saved=1`)
     response.end()
+    return
+  }
+  const asset = fixtureAsset(path, state)
+  if (asset) {
+    response.statusCode = 200
+    response.setHeader('content-type', asset.contentType)
+    response.setHeader('content-length', String(asset.body.length))
+    if (asset.filename) {
+      response.setHeader('content-disposition', `attachment; filename="${asset.filename}"`)
+    }
+    response.end(asset.body)
     return
   }
   if (path === '/dashboard.png') {
@@ -130,7 +300,7 @@ async function handleFixtureRequest(
   }
   response.statusCode = 200
   response.setHeader('content-type', 'text/html; charset=utf-8')
-  response.end(fixturePage(path, state))
+  response.end(fixturePage(path, state, url.searchParams.get('saved') === '1'))
 }
 
 async function listenFixtureServer(
@@ -155,6 +325,34 @@ async function listenFixtureServer(
   state.fixtureUrl = `http://127.0.0.1:${address.port}`
 }
 
+function safeOwnedPath(root: string, requestedPath: string): string {
+  const target = resolve(root, requestedPath)
+  const relation = relative(resolve(root), target)
+  if (!relation || relation.startsWith('..') || isAbsolute(relation)) {
+    throw new Error(`Browser fixture path escapes its workspace: ${requestedPath}`)
+  }
+  return target
+}
+
+async function seedBrowserWorkspaceFiles(state: CorpusRuntimeState): Promise<void> {
+  if (!state.fixtureUrl) return
+  const workspaceRoot = storagePathService.getBrowserSiteWorkspaceDir(state.fixtureUrl)
+  state.browserWorkspaceRoot = workspaceRoot
+  const files = records(state.parameters.browserWorkspaceFiles)
+  if (files.length === 0) return
+  for (const file of files) {
+    const path = typeof file.path === 'string' ? file.path.trim() : ''
+    if (!path) continue
+    const target = safeOwnedPath(workspaceRoot, path)
+    await mkdir(dirname(target), { recursive: true })
+    const content =
+      typeof file.contentBase64 === 'string'
+        ? Buffer.from(file.contentBase64, 'base64')
+        : Buffer.from(typeof file.content === 'string' ? file.content : '', 'utf8')
+    await writeFile(target, content)
+  }
+}
+
 function runtimeManifest(value: unknown): CorpusRuntimeManifest | null {
   const item = record(value)
   if (item?.schema !== 'velaros/agent-lab-runtime@1' || typeof item.taskId !== 'string') return null
@@ -176,6 +374,8 @@ function runtimeManifest(value: unknown): CorpusRuntimeManifest | null {
           (pid): pid is number => typeof pid === 'number' && Number.isInteger(pid) && pid > 1
         )
       : [],
+    browserWorkspaceRoot:
+      typeof item.browserWorkspaceRoot === 'string' ? item.browserWorkspaceRoot : null,
   }
 }
 
@@ -206,6 +406,7 @@ function createRuntimeState(root: string, taskId: string): CorpusRuntimeState {
     server: null,
     fixtureUrl: null,
     fixturePort: null,
+    browserWorkspaceRoot: null,
   }
 }
 
@@ -314,6 +515,7 @@ async function writeRuntimeManifest(state: CorpusRuntimeState): Promise<void> {
           ...state.recoveredChildPids,
           ...state.children.flatMap((child) => (child.pid ? [child.pid] : [])),
         ],
+        browserWorkspaceRoot: state.browserWorkspaceRoot,
       },
       null,
       2
@@ -389,6 +591,7 @@ export class DesktopCorpusRuntimeManager {
       record(state.parameters.browserPages)
     ) {
       await listenFixtureServer(state)
+      await seedBrowserWorkspaceFiles(state)
     }
     await loadImageAttachment(state)
     if (record(state.parameters.browserPages)) await persistBrowserState(state)
@@ -420,6 +623,7 @@ export class DesktopCorpusRuntimeManager {
       state.fixturePort = manifest.httpServer.port
       state.fixtureUrl = manifest.httpServer.url
     }
+    state.browserWorkspaceRoot = manifest.browserWorkspaceRoot
     const savedBrowserState = await readFile(join(root, '.agent-lab-browser-state.json'), 'utf8')
       .then(JSON.parse)
       .catch(() => null)
@@ -599,6 +803,9 @@ export class DesktopCorpusRuntimeManager {
           // arch-guard:silent-catch-ok owned fixture process may exit between ps and kill.
         }
       }
+    }
+    if (state.browserWorkspaceRoot) {
+      await rm(state.browserWorkspaceRoot, { recursive: true, force: true })
     }
   }
 }

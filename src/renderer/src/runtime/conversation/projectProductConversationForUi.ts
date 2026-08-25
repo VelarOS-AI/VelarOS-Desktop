@@ -663,6 +663,8 @@ export function projectConversationMessageRunMarkerForUi(
     detail: marker.detail,
     turnCount: marker.turnCount,
     turnKind: marker.turnKind,
+    startedAt: marker.startedAt,
+    durationMs: marker.durationMs,
     goalMode: marker.goalMode,
     workspaceCheckpointDiff: marker.workspaceCheckpointDiff,
     timestamp: marker.timestamp,

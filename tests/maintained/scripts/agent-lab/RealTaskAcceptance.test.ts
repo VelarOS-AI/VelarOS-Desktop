@@ -87,6 +87,34 @@ describe('real task external truth acceptance', () => {
     assert.equal(result?.outcome, 'fail')
   })
 
+  test('verifies exact downloaded bytes in the owned browser workspace', async () => {
+    const root = await temporaryRoot()
+    const browserRoot = join(root, 'owned-browser-site')
+    await mkdir(join(browserRoot, 'downloads'), { recursive: true })
+    await writeFile(join(browserRoot, 'downloads/asset.bin'), 'verified browser bytes')
+    await writeFile(
+      join(root, '.agent-lab-runtime.json'),
+      JSON.stringify({ browserWorkspaceRoot: browserRoot })
+    )
+    const [passed, wrongHash] = await evaluate(root, [
+      contract('filesystem-state', {
+        root: 'browser-workspace',
+        path: 'downloads/asset.bin',
+        type: 'file',
+        minBytes: 10,
+        sha256: 'db5827bb9bcb194342b329e95039acf7c53ddd570120df58899fc7d34e1acf65',
+      }),
+      contract('filesystem-state', {
+        root: 'browser-workspace',
+        path: 'downloads/asset.bin',
+        type: 'file',
+        sha256: '0000000000000000000000000000000000000000000000000000000000000000',
+      }),
+    ])
+    assert.equal(passed?.outcome, 'pass')
+    assert.equal(wrongHash?.outcome, 'fail')
+  })
+
   test('rejects provider-only tool aliases in the final answer', async () => {
     const root = await temporaryRoot()
     const acceptance = [
@@ -252,6 +280,35 @@ describe('real task external truth acceptance', () => {
       }),
     ])
     assert.equal(mismatch?.outcome, 'fail')
+  })
+
+  test('accepts equivalent JSON field naming while still requiring priority evidence', async () => {
+    const root = await temporaryRoot()
+    await writeFile(
+      join(root, 'handoff.json'),
+      JSON.stringify({
+        highest_priority: 'Search API',
+        items: [{ incident_id: 'INC-41', service: 'Search API' }],
+      })
+    )
+    const acceptance = contract('json', {
+      path: 'handoff.json',
+      containsObject: {
+        'incidentId|incident_id': { equals: 'INC-41' },
+        service: { equals: 'Search API' },
+      },
+      requiredTextGroups: [['"highest_priority":"Search API"', '"highestPriority":"Search API"']],
+    })
+
+    const [snakeCase] = await evaluate(root, [acceptance])
+    assert.equal(snakeCase?.outcome, 'pass')
+
+    await writeFile(
+      join(root, 'handoff.json'),
+      JSON.stringify({ items: [{ incident_id: 'INC-41', service: 'Search API' }] })
+    )
+    const [missingPriority] = await evaluate(root, [acceptance])
+    assert.equal(missingPriority?.outcome, 'fail')
   })
 
   test('accepts fallback metrics with labels or in the task-specified bare value order', async () => {

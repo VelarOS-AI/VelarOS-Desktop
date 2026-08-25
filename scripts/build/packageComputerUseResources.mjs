@@ -16,7 +16,11 @@ import { ResourcePlugins } from './resourcePluginCatalog.mjs'
 
 const ComputerUseVersion = ResourcePlugins.find(({ id }) => id === 'computeruse').version
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const runtimeSourceDir = join(repoRoot, 'packages', 'computer-runtime', 'runtime')
+// Computer Use 的运行时源已归 Platform package 所有。从当前实际安装的 package export
+// 定位 runtime，才能保证开发、发行候选与用户安装都打包同一份已锁定版本；
+// 继续指向 Desktop 内已移除的 packages/computer-runtime 会让 Mod 启用但资源永远 missing。
+const computerRuntimeEntry = import.meta.resolve('@velaros-ai/computer/runtime')
+const runtimeSourceDir = fileURLToPath(new URL('../../runtime/', computerRuntimeEntry))
 const outputRoot = join(repoRoot, 'out', 'resources', 'computer-use')
 const packageName = `computeruse-${process.platform}-${process.arch}`
 const outputPackageRoot = join(outputRoot, packageName)

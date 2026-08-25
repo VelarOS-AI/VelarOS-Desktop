@@ -153,6 +153,14 @@ export function setLastAssistantMessageRunMarker(
   if (!lastAssistantMessage) return session
 
   const normalizedDetail = readStringScalar(detail)
+  const timestamp = isFiniteNumber(session.runtime.lastRunFinishedAt)
+    ? session.runtime.lastRunFinishedAt
+    : Date.now()
+  const startedAt =
+    isFiniteNumber(session.runtime.lastRunStartedAt) &&
+    session.runtime.lastRunStartedAt <= timestamp
+      ? session.runtime.lastRunStartedAt
+      : undefined
   const nextMarker = {
     messageId: lastAssistantMessage.id,
     status,
@@ -161,8 +169,10 @@ export function setLastAssistantMessageRunMarker(
         ? turnMeta.turnCount
         : null,
     turnKind: (toNullable(turnMeta.turnKind)),
+    startedAt,
+    durationMs: isFiniteNumber(startedAt) ? timestamp - startedAt : undefined,
     goalMode: isTrue(session.goalMode),
-    timestamp: Date.now(),
+    timestamp,
   }
   const existingIndex = session.messageRunMarkers.findIndex(
     (marker) => marker.messageId === lastAssistantMessage.id
@@ -178,6 +188,8 @@ export function setLastAssistantMessageRunMarker(
       currentMarker.detail === nextMarker.detail &&
       currentMarker.turnCount === nextMarker.turnCount &&
       currentMarker.turnKind === nextMarker.turnKind &&
+      currentMarker.startedAt === nextMarker.startedAt &&
+      currentMarker.durationMs === nextMarker.durationMs &&
       currentMarker.goalMode === nextMarker.goalMode
     ) return session
 

@@ -1,9 +1,10 @@
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
-import { CursorIcon, XIcon } from '@phosphor-icons/react'
+import { XIcon } from '@phosphor-icons/react'
 import type {
   BrowserPagePreviewFrame,
   BrowserPagePreviewPointerEvent,
 } from '@velaros-ai/browser/core/contracts'
+import { BrowserFallbackVirtualPointer } from '@velaros-ai/browser/core/contracts'
 import { isNotNull, isNull, Log, toNullable, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
@@ -78,6 +79,7 @@ function BrowserPreviewWindowPage(): ReactElement {
   const dragFrameRef = useRef<Nullable<number>>(null)
   const [frame, setFrame] = useState<Nullable<BrowserPagePreviewFrame>>(null)
   const [pointer, setPointer] = useState<Nullable<BrowserPagePreviewPointerEvent>>(null)
+  const [pointerIdle, setPointerIdle] = useState(false)
   const [streamStatus, setStreamStatus] = useState<BrowserPreviewStreamStatus>({ kind: 'waiting' })
   const target = useMemo<Nullable<BrowserPreviewTarget>>(() => {
     const sessionId = searchParams.get('sessionId')?.trim()
@@ -97,6 +99,18 @@ function BrowserPreviewWindowPage(): ReactElement {
     },
     []
   )
+
+  useEffect(() => {
+    setPointerIdle(false)
+    if (!pointer) return
+
+    const idleTimer = timers.after(3_400, () => setPointerIdle(true), {
+      label: 'browserPreview.pointerIdle',
+    })
+    return () => {
+      idleTimer.cancel()
+    }
+  }, [pointer, timers])
 
   const flushWindowPosition = (): void => {
     dragFrameRef.current = null
@@ -392,17 +406,34 @@ function BrowserPreviewWindowPage(): ReactElement {
       >
         <canvas ref={canvasRef} className={styles.previewCanvas} data-visible={!!frame} />
         {pointer && (
-          <CursorIcon
+          <span
             className={styles.agentPointer}
-            data-pressed={pointer.phase === 'down'}
-            size={18}
-            weight="fill"
+            data-action={pointer.action}
+            data-phase={pointer.phase}
+            data-idle={pointerIdle}
             style={{
               left: `${pointer.xRatio * 100}%`,
               top: `${pointer.yRatio * 100}%`,
+              width: `${BrowserFallbackVirtualPointer.width}px`,
+              height: `${BrowserFallbackVirtualPointer.height}px`,
             }}
             aria-hidden="true"
-          />
+          >
+            <svg
+              className={styles.agentPointerGlyph}
+              viewBox={BrowserFallbackVirtualPointer.viewBox}
+              focusable="false"
+              style={{ filter: BrowserFallbackVirtualPointer.filter }}
+            >
+              <path
+                d={BrowserFallbackVirtualPointer.path}
+                fill={BrowserFallbackVirtualPointer.fill}
+                stroke={BrowserFallbackVirtualPointer.stroke}
+                strokeWidth={BrowserFallbackVirtualPointer.strokeWidth}
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
         )}
         {!frame && (
           <div

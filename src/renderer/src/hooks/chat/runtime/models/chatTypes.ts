@@ -80,6 +80,8 @@ export interface ChatMessageRunMarker {
   detail: Nullable<string>
   turnCount: Nullable<number>
   turnKind: Nullable<ChatMessageRunMarkerTurnKind>
+  startedAt?: number
+  durationMs?: number
   goalMode?: boolean
   workspaceCheckpointDiff?: ChatMessageProjectCheckpointDiff
   timestamp: number

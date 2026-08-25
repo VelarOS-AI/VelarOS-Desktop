@@ -7,6 +7,7 @@ import {
   campaignAttemptWorkspaceState,
   desktopWorkTurnContract,
   desktopWorkspaceContract,
+  nativeExecutionBelongsToScenarioWindow,
 } from '../../../../src/devtools/agent-lab/Driver'
 
 void describe('Desktop Agent Lab workspace contract', () => {
@@ -55,6 +56,13 @@ void describe('Desktop Agent Lab workspace contract', () => {
     assert.deepEqual(agentLabHookRetryOverride('invalid'), {})
     assert.deepEqual(agentLabHookRetryOverride('0'), { retries: 0 })
     assert.deepEqual(agentLabHookRetryOverride('7'), { retries: 7 })
+  })
+
+  void test('does not let a stale native receipt terminate a new scenario window', () => {
+    const scenarioStartedAt = 100_000
+    assert.equal(nativeExecutionBelongsToScenarioWindow(95_000, scenarioStartedAt), true)
+    assert.equal(nativeExecutionBelongsToScenarioWindow(94_999, scenarioStartedAt), false)
+    assert.equal(nativeExecutionBelongsToScenarioWindow(100_100, scenarioStartedAt), true)
   })
 
   void test('isolates every sampled task from historical events in its durable conversation', () => {

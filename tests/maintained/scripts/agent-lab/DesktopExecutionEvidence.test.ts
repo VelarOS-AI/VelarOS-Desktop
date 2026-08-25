@@ -7,6 +7,7 @@ import { afterEach, describe, test } from 'node:test'
 import {
   readDesktopExecutionEvidence,
   readDesktopExecutionIssueSummary,
+  readDesktopExecutionToolEvidence,
 } from '../../../../src/devtools/agent-lab/DesktopExecutionEvidence'
 
 const temporaryRoots: string[] = []
@@ -95,10 +96,18 @@ describe('Desktop execution evidence', () => {
         { category: 'run', runId: 'first', status: 'error' },
         { category: 'model', runId: 'recovery', status: 'ok' },
         { category: 'model', runId: 'recovery', status: 'error', errorCode: 'RATE_LIMITED' },
-        { category: 'tool', runId: 'recovery', status: 'ok' },
         {
           category: 'tool',
           runId: 'recovery',
+          toolCallId: 'tool-a',
+          toolName: 'browser:files',
+          status: 'ok',
+        },
+        {
+          category: 'tool',
+          runId: 'recovery',
+          toolCallId: 'tool-b',
+          toolName: 'browser:upload_file',
           status: 'error',
           errorCode: 'tool_execution_failed',
         },
@@ -121,5 +130,27 @@ describe('Desktop execution evidence', () => {
         tool_execution_failed: 1,
       },
     })
+    assert.deepEqual(await readDesktopExecutionToolEvidence('session-recovery', root), [
+      {
+        id: 'recovery:tool-a',
+        runId: 'recovery',
+        toolCallId: 'tool-a',
+        toolName: 'browser:files',
+        status: 'ok',
+        errorCode: null,
+        startedAt: 0,
+        endedAt: 0,
+      },
+      {
+        id: 'recovery:tool-b',
+        runId: 'recovery',
+        toolCallId: 'tool-b',
+        toolName: 'browser:upload_file',
+        status: 'error',
+        errorCode: 'tool_execution_failed',
+        startedAt: 0,
+        endedAt: 0,
+      },
+    ])
   })
 })

@@ -31,6 +31,17 @@ export interface DesktopExecutionIssueSummary {
   readonly errorCodes: Readonly<Record<string, number>>
 }
 
+export interface DesktopExecutionToolEvidence {
+  readonly id: string
+  readonly runId: string
+  readonly toolCallId: string
+  readonly toolName: string
+  readonly status: 'ok' | 'error' | 'aborted' | 'unknown'
+  readonly errorCode: string | null
+  readonly startedAt: number
+  readonly endedAt: number
+}
+
 function record(value: unknown): LedgerRecord | null {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as LedgerRecord)
@@ -148,4 +159,31 @@ export async function readDesktopExecutionIssueSummary(
     ).length,
     errorCodes,
   }
+}
+
+export async function readDesktopExecutionToolEvidence(
+  sessionId: string,
+  storageRoot?: string
+): Promise<DesktopExecutionToolEvidence[]> {
+  const values = await readLedgerValues(sessionId, storageRoot)
+  const tools = values.filter((value) => value.category === 'tool')
+  const unique = new Map<string, DesktopExecutionToolEvidence>()
+  for (const [index, value] of tools.entries()) {
+    const runId = string(value.runId) ?? 'unknown-run'
+    const toolCallId = string(value.toolCallId) ?? string(value.spanId) ?? `tool-${index + 1}`
+    const toolName = string(value.toolName) ?? string(value.name)
+    if (!toolName) continue
+    const id = `${runId}:${toolCallId}`
+    unique.set(id, {
+      id,
+      runId,
+      toolCallId,
+      toolName,
+      status: status(value.status),
+      errorCode: string(value.errorCode),
+      startedAt: number(value.startedAt),
+      endedAt: number(value.endedAt),
+    })
+  }
+  return [...unique.values()]
 }

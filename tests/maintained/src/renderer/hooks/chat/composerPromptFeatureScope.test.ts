@@ -5,6 +5,7 @@ import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes
 import {
   DesktopPluginPromptFeatures,
   getDesktopPromptFeaturesUnavailableForActiveMods,
+  normalizeDesktopPromptFeatures,
 } from '@shared/capabilities/DesktopPromptFeatures'
 import { ComputerUseModId } from '@mods/computer-use/identity'
 import { OfficeModId } from '@mods/office/identity'
@@ -55,5 +56,14 @@ void describe('composer prompt feature workspace scope', () => {
       getDesktopPromptFeaturesUnavailableForActiveMods(new Set([OfficeModId, ComputerUseModId])),
       []
     )
+  })
+
+  void test('registers Computer Use as an explicit unselected composer plugin', () => {
+    const unavailable = new Set(
+      getDesktopPromptFeaturesUnavailableForActiveMods(new Set([ComputerUseModId]))
+    )
+    assert.equal(unavailable.has('computer-use'), false)
+    assert.equal(DesktopPluginPromptFeatures.includes('computer-use'), true)
+    assert.equal(normalizeDesktopPromptFeatures([]).includes('computer-use'), false)
   })
 })

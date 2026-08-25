@@ -59,6 +59,7 @@ import { applyCleanup, describePlan, desktopAppRunning, planCleanup } from './Cl
 import {
   readDesktopExecutionEvidence,
   readDesktopExecutionIssueSummary,
+  readDesktopExecutionToolEvidence,
 } from './DesktopExecutionEvidence'
 import { type DesktopExecutorId, DesktopExecutorIds } from './Driver'
 import {
@@ -66,12 +67,13 @@ import {
   type ActiveScenarioRun,
   observeAgentLab,
   readActiveScenarioRun,
+  resolveObservedAbortSession,
   writeActiveScenarioRun,
 } from './ExternalObservation'
 import { resolveFixtureRoot } from './Fixtures'
 import type { DesktopAgentLabModelSelection } from './ModelSelection'
 import { resolvePlatformWorkspaceRoot } from './PlatformWorkspace'
-import { evaluateAcceptance } from './RealTaskAcceptance'
+import { evaluateAcceptance, observedToolCall } from './RealTaskAcceptance'
 import { captureRealTaskRecord, defaultRealTaskOutput } from './RealTaskCapture'
 import { replayJourney } from './ReplayJourney'
 import { createAgentLabRuntime } from './Runtime'
@@ -703,8 +705,11 @@ async function observe(arguments_: Arguments): Promise<void> {
 async function abortObserved(arguments_: Arguments): Promise<void> {
   const activePath = optionalFlag(arguments_, 'active')
   const active = activePath ? await readActiveScenarioRun(activePath) : null
-  const sessionId = optionalFlag(arguments_, 'session') ?? active?.sessionId ?? null
-  if (!sessionId) throw new Error('abort requires --session or an active --active file')
+  const sessionId = resolveObservedAbortSession({
+    sessionId: optionalFlag(arguments_, 'session'),
+    activeSessionId: active?.sessionId,
+    activePathProvided: Boolean(activePath),
+  })
   const reason = requiredFlag(arguments_, 'reason')
   await abortObservedAgentLabSession({ sessionId, reason })
   process.stdout.write(`${JSON.stringify({ sessionId, aborted: true, reason }, null, 2)}\n`)
@@ -828,15 +833,41 @@ async function analyzeSample(arguments_: Arguments): Promise<void> {
       executionIssues,
       observation
     )
-    const execution = await readDesktopExecutionEvidence(target.memberSessionId)
+    const [execution, executionTools] = await Promise.all([
+      readDesktopExecutionEvidence(target.memberSessionId),
+      readDesktopExecutionToolEvidence(target.memberSessionId),
+    ])
     const assertions = await evaluateAcceptance(taskCase.acceptance, {
       sessionId: target.memberSessionId,
       workspaceRoot,
       finalAnswer: null,
       terminalStatus: execution?.status ?? 'unknown',
       userFeedback: null,
-      spans: [],
-      toolCalls: [],
+      spans: executionTools.map((tool) => ({
+        id: tool.id,
+        category: 'tool' as const,
+        status: tool.status,
+        name: tool.toolName,
+        startedAt: tool.startedAt,
+        endedAt: tool.endedAt,
+        toolCallId: tool.toolCallId,
+        toolName: tool.toolName,
+        toolCategoryId: null,
+        toolEffectKind: null,
+        errorCode: tool.errorCode,
+        provider: null,
+        model: null,
+        mutation: false,
+        metrics: {
+          latencyMs: Math.max(0, tool.endedAt - tool.startedAt),
+          tokensIn: null,
+          tokensOut: null,
+          costUsd: null,
+        },
+      })),
+      toolCalls: archive.legs.flatMap((leg) =>
+        leg.observation.turns.flatMap((turn) => turn.toolCalls.map(observedToolCall))
+      ),
       storageRoot: resolve(
         process.env.VELAR_AGENT_LAB_STORAGE_ROOT ?? join(DesktopRoot, '.data/storage')
       ),
@@ -1601,7 +1632,7 @@ Commands:
   coverage [--surface system|project|browser] [--campaign DIR/campaign.json]
   probe    --provider ID --model ID [--executor ...] [--plan] [--output DIR]  仅诊断驱动链，不是产品回归门
   observe  (--session ID | --active FILE) [--follow] [--interval-ms 5000] [--warn-after-ms 120000] [--output DIR]
-  abort    (--session ID | --active FILE) --reason TEXT
+  abort    --session ID [--active FILE] --reason TEXT
   analyze-sample --input DIR [--observations DIR,DIR]
   list
   clean    [--ids a,b] [--apply]

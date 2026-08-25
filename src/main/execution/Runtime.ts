@@ -253,7 +253,28 @@ function createExecutionRuntime(
   // Desktop composition owns one Computer singleton. Agent tool contexts and
   // the injected Kernel capability both receive this same runtime instance.
   const computerRuntime = new ComputerSidecarManager()
-  const browserRuntime = new ElectronBrowserRuntime(undefined, turnContextAppendHub)
+  let systemPointerAvailability = { available: false, checkedAt: 0 }
+  const browserRuntime = new ElectronBrowserRuntime({
+    systemPointerDriver: {
+      move: async ({ x, y, durationMs }) => {
+        const now = Date.now()
+        if (now - systemPointerAvailability.checkedAt >= 10_000) {
+          const availability = await computerRuntime.ensureAvailable()
+          systemPointerAvailability = { available: availability.available, checkedAt: now }
+        }
+        if (!systemPointerAvailability.available) return false
+
+        try {
+          await computerRuntime.mouseMove(x, y, { durationMs })
+          return true
+        } catch {
+          // arch-guard:silent-catch-ok 浏览器动作继续使用合成输入和统一兜底光标。
+          systemPointerAvailability = { available: false, checkedAt: Date.now() }
+          return false
+        }
+      },
+    },
+  }, turnContextAppendHub)
   const rendererIpcTrustedOrigins = resolveTrustedRendererIpcOrigins()
   const browserAutoSnapshotService = new BrowserAutoSnapshotService(
     workspaceRuntime.workspaceRootService,

@@ -129,8 +129,9 @@ export function useChatPageComposerSurface(
 
   const composerWorkspaceSpace = params.composerWorkspaceSpace ?? params.currentSession.space
   // 提示特性可用性收敛到装配层单源（pass-5：ChatInput 不再自读插件快照/空间枚举）：空间不支持的特性
-  // ∪ owner Mod 未激活 ∪ 未装 computeruse 的 computer-use；连同 whisper 可用性 /
-  // 解析态一并算好，经 features 能力位传入包件壳。
+  // ∪ owner Mod 未激活。Computer Use 的 composer 注册面由 Mod 激活态决定；资源插件与
+  // 系统权限是真正执行时的 fail-closed 门，不能把“还没安装运行时”偷换成“Mod 没有贡献过选项”。
+  // 否则 Mod 明明已启用，用户却无法在「插件」菜单中显式选择 Computer Use。
   const appResourcePlugins = useAppResourcePluginAvailabilitySnapshot()
   const modOverview = useShellModOverview()
   const unavailablePromptFeatures = useMemo(() => {
@@ -141,9 +142,8 @@ export function useChatPageComposerSurface(
       getActiveAgentModIdsInOverview(modOverview)
     ))
       unavailable.add(feature)
-    if (!appResourcePlugins.availableIds.has('computeruse')) unavailable.add('computer-use')
     return [...unavailable]
-  }, [appResourcePlugins.availableIds, composerWorkspaceSpace, modOverview])
+  }, [composerWorkspaceSpace, modOverview])
   const suggestions = useChatSuggestions({
     currentSession: params.currentSession,
     locale: params.locale,
@@ -190,7 +190,8 @@ export function useChatPageComposerSurface(
     turnContextDeltas,
     promptFeatureAvailability: {
       unavailablePromptFeatures,
-      resourceAvailabilityResolved: appResourcePlugins.resolved && modOverview !== null,
+      // 能力目录只等 Mod overview；资源市场查询失败不应让 composer 卡在未解析态。
+      resourceAvailabilityResolved: modOverview !== null,
       localWhisperAvailable: appResourcePlugins.availableIds.has('whisper'),
     },
     wiring,
