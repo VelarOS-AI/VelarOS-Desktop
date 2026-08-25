@@ -156,25 +156,9 @@ export function getDesktopPromptFeaturesUnavailableForActiveMods(
 }
 
 /**
- * Desktop 侧 prompt-feature 归一：去重 + **剥除不在本目录里的 id**。
- *
- * 目录是封闭集（mod 不贡献 feature 轴），因此「不在目录里」只可能来自两种来源：存量会话
- * 粘着的已退役 id（如 2026-08-05 处决的 `proposal`），或模型可影响的工具结果乱写。两者都
- * 必须在归一处一刀剥掉——留着会让输入区显示一个点不亮的芯片，或让会话粘性把死 id 一路
- * 传给内核。剥除是幂等的，用户手动重新开启的合法 feature 不受影响。
- */
-/**
- * **内置呈现协议**：不再是用户开关，模型/技能判断该出就出（2026-08-21 产品裁决）。
- *
- * `widget` 与 `html-artifact` 曾是「+」菜单里「渲染」那层子菜单的两个勾。判决：制品该由技能
- * 自动触发——要先翻两层菜单打勾，模型才被告知能出一张图/一个小组件，等于把能力藏在用户
- * 记不住的地方。菜单那一层已整块删除（组件库侧 `filterComposerMenuPluginOptions`），
- * 这里把它们**钉成内置协议**，否则删掉开关等于把渲染链路一起删了。Widget 在系统、项目、
- * 浏览器工作区常驻；HTML Live Preview 只在系统工作区常驻。它们不进入
- * {@link DesktopPluginPromptFeatures}，也不会出现在“本轮已选能力”里。
- *
- * 放在归一函数里而不是各调用点各加一次：会话工厂、持久化回读、能力回调三条路都过这里，
- * 加在别处必然有一条漏掉（漏掉的表现是「某些会话出不了制品」，而且看不出为什么）。
+ * Desktop prompt feature 单源：目录成员去重后与按工作区常驻的内置协议合并。
+ * Widget 覆盖系统、项目和浏览器工作区；HTML Live Preview 覆盖系统工作区。
+ * 会话创建、持久化回读和能力回调统一经过此处。
  */
 const BuiltInDesktopPromptFeatures = DesktopPromptFeatureDefinitions.filter(
   (definition) => definition.builtIn

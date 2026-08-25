@@ -15,22 +15,13 @@ Desktop 必须消费公开仓库的**固定提交或正式版本**，不得重�
 交互的修改则只落 Desktop。`components/htmlPreview` 是私有宿主适配层，HTML Artifact 与 Widget
 是它的两个并列消费者；公开 runtime 不导入、不命名、也不依赖 Widget。
 
-## 开关已废除：两格常开、技能自动触发（2026-08-07 产品裁决）
+## 内置呈现协议
 
-`widget` 与 `html-artifact` 不再是用户开关。「+」菜单里那层「渲染」子菜单**整块删除**
-（组件库：槽位、子菜单、`renderingOptions` / `showRenderingSubmenu` 两个 props、
-`ComposerSubmenuId` 的 `'rendering'` 取值、导览锁全部摘干净），芯片行也不再画这两格
-（`filterComposerMenuPluginOptions`）。
+`DesktopPromptFeatures.normalizeDesktopPromptFeatures` 按工作区注入 `widget` 与
+`html-artifact`。会话创建、持久化回读和能力回调统一经过这一个归一入口；
+`hasHtmlArtifactPromptFeature(effectivePromptFeatures)` 据此驱动流式协议解析。
 
-删开关的同时必须把能力钉成常开，否则等于把能力一起删了：落点是
-`DesktopPromptFeatures.normalizeDesktopPromptFeatures`——**会话工厂、持久化回读、能力回调三条路
-都过这个归一函数**，所以只在这里加一次（`AlwaysOnDesktopPromptFeatures`）。本文下面那条
-「流式解析开关 = `hasHtmlArtifactPromptFeature(effectivePromptFeatures)`」的判决因此照旧成立，
-只是那个数组现在恒含 `html-artifact`。
-
-顺带清理：新手导览里驱动该子菜单的三步（`system-rendering-menu-open` / `system-widget` /
-`system-html-artifact`）已删除，插件那步的 `skipTargetStepId` 改指模型菜单；引导设置页的
-「视觉呈现」两个勾选框也删了——常开能力给一个勾了不生效的选项就是骗人。
+Composer 菜单和芯片行展示用户可选能力，模型按任务内容与对应 Skill 选择内置呈现方式。
 
 ## 现象与根因
 
