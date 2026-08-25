@@ -31,8 +31,8 @@
     "prepack": "node ../../scripts/build/buildPackageTopology.mjs --for @velaros/ipc"
   },
   "dependencies": {
-    "@velaros-ai/agent": "^0.6.2",
-    "@velaros-ai/browser": "^0.2.9",
+    "@velaros-ai/agent": "^0.6.3",
+    "@velaros-ai/browser": "^0.2.10",
     "@velaros-ai/cli": "^0.2.13",
     "@velaros-ai/core": "^0.4.0",
     "@velaros-ai/memory": "^0.3.6",

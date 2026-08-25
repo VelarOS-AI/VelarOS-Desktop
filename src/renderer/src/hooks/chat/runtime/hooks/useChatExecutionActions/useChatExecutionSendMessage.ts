@@ -69,6 +69,7 @@ import {
   resolveLatestMessageRunScope,
   resolveNewUserMessageConversationKind,
   serializeMessages,
+  shouldContinueInterruptedConversation,
 } from '../../../state/session/chatSessionState'
 import {
   appendCheckpoint,
@@ -82,12 +83,16 @@ function createUserMessage(
   normalizedText: string,
   guidanceStatus?: ChatMessage['guidanceStatus'],
   scope: Pick<ChatMessage, 'runId' | 'turnId'> = {},
-  id: string = genId()
+  id: string = genId(),
+  continuesInterruptedRun = false
 ): ChatMessage {
   return {
     id,
     role: 'user',
-    conversationKind: resolveNewUserMessageConversationKind(!!submission.isGuidance),
+    conversationKind: resolveNewUserMessageConversationKind(
+      !!submission.isGuidance,
+      continuesInterruptedRun
+    ),
     runId: scope.runId,
     turnId: scope.turnId,
     blocks: isBlank(normalizedText) ? [] : [makeTextBlock(normalizedText)],
@@ -102,10 +107,13 @@ function createUserMessage(
   }
 }
 
-function createRunScope(runId = genRunId()): Pick<ChatMessage, 'runId' | 'turnId'> {
+function createRunScope(
+  runId = genRunId(),
+  continuedTurnId?: LooseOptional<string>
+): Pick<ChatMessage, 'runId' | 'turnId'> {
   return {
     runId,
-    turnId: runId,
+    turnId: continuedTurnId?.trim() || runId,
   }
 }
 
@@ -318,6 +326,13 @@ export function useChatExecutionSendMessage({
 
       if (!shouldAppendUserMessage) return
 
+      const continuesInterruptedRun = shouldContinueInterruptedConversation(
+        sessionForStreamingChecks
+      )
+      const continuedRunScope = resolveLatestMessageRunScope(
+        sessionForStreamingChecks.messages
+      )
+
       // 环境回合上下文冻结：同步读内存快照（发送路径零 IO），排除用户删掉的 delta，
       // anchors 六条件判定后把最终文本追加进 serialized.textBlocks，receipt 随消息持久化。
       const userMessageId = genId()
@@ -333,9 +348,13 @@ export function useChatExecutionSendMessage({
         createUserMessage(
           submission,
           normalizedText,
-          optionalWhenLazy(submission.isGuidance, () => 'sent'),
-          createRunScope(),
-          userMessageId
+          optionalWhenLazy(submission.isGuidance || continuesInterruptedRun, () => 'sent'),
+          createRunScope(
+            genRunId(),
+            continuesInterruptedRun ? continuedRunScope.turnId : undefined
+          ),
+          userMessageId,
+          continuesInterruptedRun
         ),
         turnContextFreeze
       )

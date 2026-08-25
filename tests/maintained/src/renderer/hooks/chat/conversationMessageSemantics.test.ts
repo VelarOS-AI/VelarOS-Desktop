@@ -7,6 +7,8 @@ import {
   deriveSessionTitle,
   resolveLatestMessageRunScope,
   resolveNewUserMessageConversationKind,
+  serializeMessages,
+  shouldContinueInterruptedConversation,
 } from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionMessageState'
 import {
   projectProductConversationMessageForUi,
@@ -45,10 +47,43 @@ void describe('desktop conversation message semantics', () => {
 
     assert.equal(resolveNewUserMessageConversationKind(true), 'run-guidance')
     assert.equal(resolveNewUserMessageConversationKind(false), 'turn-input')
+    assert.equal(resolveNewUserMessageConversationKind(false, true), 'run-guidance')
     assert.deepEqual(resolveLatestMessageRunScope(messages), {
       runId: 'run-1',
       turnId: 'turn-1',
     })
+  })
+
+  void test('failed or aborted execution keeps the next user message in the current conversation', () => {
+    const runtime = { status: 'idle' as const }
+    const interrupted = (status: 'failed' | 'aborted' | 'completed') => ({
+      runtime,
+      messageRunMarkers: [
+        {
+          messageId: 'assistant-1',
+          status,
+          detail: null,
+          turnCount: 1,
+          turnKind: 'turn' as const,
+          timestamp: 2,
+        },
+      ],
+    })
+
+    assert.equal(shouldContinueInterruptedConversation(interrupted('failed')), true)
+    assert.equal(shouldContinueInterruptedConversation(interrupted('aborted')), true)
+    assert.equal(shouldContinueInterruptedConversation(interrupted('completed')), false)
+  })
+
+  void test('serialized guidance preserves its conversation kind across IPC', () => {
+    const guidance = message('message-1', 'user', '继续当前任务', {
+      conversationKind: 'run-guidance',
+      guidanceStatus: 'sent',
+      runId: 'run-2',
+      turnId: 'turn-1',
+    })
+
+    assert.equal(serializeMessages([guidance])[0]?.conversationKind, 'run-guidance')
   })
 
   void test('internal user-role messages do not own the session title', () => {

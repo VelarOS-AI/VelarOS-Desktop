@@ -9,7 +9,10 @@ import type {
   TextBlock,
   ToolCallBlock,
 } from '@velaros-ai/agent/protocol'
-import { isConversationTurnInputMessage, isSystemNoticeMessage } from '@velaros-ai/agent/protocol'
+import {
+  isConversationTurnInputMessage,
+  resolveChatMessageConversationKind,
+} from '@velaros-ai/agent/protocol'
 import { isBlank, isEmpty, isNonBlankString, isNumber, isPresent, isString, last, toNullable,truncate } from '@velaros-ai/core'
 import { type AppError } from '@velaros-ai/core/error'
 
@@ -59,9 +62,10 @@ function withRuntimeMessageMetadata(
   message: ChatMessage
 ): SerializedMessage {
   const next: SerializedMessage = { ...serialized }
-  // 主进程只有 role 可看；不带上产品语义，宿主写的系统通知会被当成一轮真实用户诉求
-  // （轮边界、尾保护窗口、记忆信任级别）。
-  if (isSystemNoticeMessage(message)) next.conversationKind = 'system-notice'
+  // user role 同时承载新任务、运行内引导、交互回复和系统通知；跨 IPC 必须保留产品语义，
+  // 否则续接执行到了主进程会重新退化成一轮新任务。
+  if (message.role === 'user')
+    next.conversationKind = resolveChatMessageConversationKind(message)
   if (isPresent(message.id)) next.messageId = message.id
   if (isPresent(message.runId)) next.runId = message.runId
   if (isPresent(message.turnId)) next.turnId = message.turnId
@@ -84,9 +88,19 @@ export function resolveLatestMessageRunScope(
 }
 
 export function resolveNewUserMessageConversationKind(
-  isGuidance: boolean
+  isGuidance: boolean,
+  continuesInterruptedRun = false
 ): ChatMessageConversationKind {
-  return isGuidance ? 'run-guidance' : 'turn-input'
+  return isGuidance || continuesInterruptedRun ? 'run-guidance' : 'turn-input'
+}
+
+/** 只有正常完成才结束一轮；失败或中止后的下一条用户消息继续当前轮。 */
+export function shouldContinueInterruptedConversation(
+  session: Pick<ChatSession, 'messageRunMarkers' | 'runtime'>
+): boolean {
+  const latestMarker = last(session.messageRunMarkers)
+  const status = latestMarker?.status ?? session.runtime.status
+  return status === 'failed' || status === 'aborted'
 }
 
 function collapseRepeatedSequence<T>(values: T[], isEqual: (left: T, right: T) => boolean): T[] {

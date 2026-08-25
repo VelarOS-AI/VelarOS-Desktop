@@ -26,6 +26,7 @@ export {
   resolveNewUserMessageConversationKind,
   rewindSessionBeforeMessage,
   serializeMessages,
+  shouldContinueInterruptedConversation,
 } from './chatSessionMessageState'
 export type {
   SidebarFolderMemberMovePlacement,
