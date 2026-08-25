@@ -12,10 +12,12 @@ import '@/runtime/conversation/createDesktopConversationLocalization'
  * @velaros-ai/ui 的 conversation 门面故意把 key 类型收成 string，宿主必须自行持有翻译目录。
  * 版本升级必须复核这份清单，避免包内新增 key 再次以裸路径出现在产品界面。
  */
-const CONVERSATION_UI_I18N_CONTRACT_VERSION = '0.2.4'
+const CONVERSATION_UI_I18N_CONTRACT_VERSION = '0.2.13'
 const CONVERSATION_UI_HOST_MESSAGE_KEYS = [
   'browser.elementPickerSteps',
   'browser.modelImageGroup',
+  'chat.codeBlockShowPreview',
+  'chat.codeBlockShowSource',
   'commandTool.backgroundPorts',
   'commandTool.backgroundStarted',
   'commandTool.exitCodeDuration',
