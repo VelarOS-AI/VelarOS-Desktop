@@ -195,7 +195,7 @@ export type AgentEngineComposerControlDeclaration =
   | AgentEngineComposerChoiceControl
 
 /** 目标模式的原生机制标签；与 main 的 `EngineGoalModeMechanism` 同批修改。 */
-export type AgentEngineGoalModeMechanism = 'thread-goal'
+export type AgentEngineGoalModeMechanism = 'thread-goal' | 'prompt-guidance'
 
 export interface AgentEngineGoalModeDeclaration {
   mechanism: AgentEngineGoalModeMechanism
@@ -298,4 +298,5 @@ export interface AgentEngineTurnOverrides {
   approvalProfile?: 'default' | 'full-access'
   goalMode?: boolean
   goalObjective?: string
+  planMode?: boolean
 }

@@ -340,17 +340,12 @@ export type EngineComposerControlDeclaration =
   | EngineComposerChoiceControl
 
 /**
- * 目标模式在该引擎的**原生**落法。
- *
- * 存机制标签而不是布尔：每家的原生落法不同，方言按标签分派。
- *  - `thread-goal`：Codex 原生 `thread/goal/set`（带 objective 的线程级目标）。
- * `null` = 该引擎没有原生对应物，目标模式在它的会话里整格隐藏（不给一个按了没反应的开关）。
- *
- * 曾有一档 `permission-mode-plan`（Claude Code 的 `permissionMode:'plan'`，2026-08-06 删）：
- * 那是**只读规划**，不是目标模式——同一个开关在本机引擎上照常动手、在它上面一个字节都写不了。
- * 拆轴后 claude 侧声明 `composer.goalMode: null`，这一档随之没有任何生产者。
+ * 目标模式在该引擎的落法。
+ *  - `thread-goal`：引擎有原生线程目标 RPC。
+ *  - `prompt-guidance`：方言注入 VelarOS 持续目标语义。
+ * 两种机制都只表达任务姿态，不改变沙箱与审批边界。
  */
-export type EngineGoalModeMechanism = 'thread-goal'
+export type EngineGoalModeMechanism = 'thread-goal' | 'prompt-guidance'
 
 export interface EngineGoalModeDeclaration {
   mechanism: EngineGoalModeMechanism
@@ -472,6 +467,20 @@ export interface EngineApprovalRequestItem {
   approval: EnginePendingApproval
 }
 
+/** 引擎在一轮中等待的结构化提问；渲染仍走 Platform 现有 awaiting-input 卡。 */
+export interface EnginePendingInput {
+  inputId: string
+  turnSeq: number
+  question: string
+  requestedAt: number
+}
+
+export interface EngineInputRequestItem {
+  seq: number
+  kind: 'input-request'
+  input: EnginePendingInput
+}
+
 /**
  * 归一化流条目 = `AgentEvent` 子集 + 单调 seq，外加审批请求。
  *
@@ -484,6 +493,7 @@ export interface EngineApprovalRequestItem {
 export type EngineStreamItem =
   | ({ seq: number } & EngineStreamAgentEvent)
   | EngineApprovalRequestItem
+  | EngineInputRequestItem
 
 /** turn 的生命周期状态。`orphaned` = 进程没了但 WAL 还停在 running（重启扫描时判定）。 */
 export type EngineTurnState = 'running' | 'completed' | 'aborted' | 'failed' | 'orphaned'
@@ -599,6 +609,11 @@ export interface EngineTurnOverrides {
   goalMode?: boolean
   /** 目标模式的目标正文（`thread-goal` 机制用它当 objective）。 */
   goalObjective?: string
+  /**
+   * VelarOS 计划模式。它是“边实施边维护计划”，不是只读沙箱。
+   * 外部引擎通过方言提示词读取，安全边界仍只由 approvalProfile 决定。
+   */
+  planMode?: boolean
 }
 
 /** 单轮请求。prompt 已由上游拼好（turn-context chips 与记忆召回是纯文本前缀，引擎无感知）。 */
@@ -643,6 +658,8 @@ export interface EngineDialectAdapter {
   startTurn(request: EngineTurnRequest): AsyncIterable<EngineStreamItem>
   reattach(request: EngineReattachRequest): AsyncIterable<EngineStreamItem>
   approve(approvalId: string, verdict: EngineApprovalVerdict): Promise<void>
+  listPendingInputs(): readonly EnginePendingInput[]
+  provideInput(inputId: string, answer: string): Promise<void>
   cancel(): Promise<void>
   close(): Promise<void>
   /**

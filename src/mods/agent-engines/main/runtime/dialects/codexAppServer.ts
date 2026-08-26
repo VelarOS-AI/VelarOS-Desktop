@@ -17,8 +17,15 @@ import {
   asRecord,
   readRawString as readString,
 } from '@velaros-ai/core/utils/unknownJsonRecord'
+import { shell } from 'electron'
 
-import { EngineLocalizedAppError, resolveEngineErrorText } from '../engineLocalizedText'
+import { desktopAgentExtensionTools } from '../AgentEngineExtensionTools'
+import {
+  EngineLocalizedAppError,
+  resolveEngineErrorText,
+  sameEngineText,
+} from '../engineLocalizedText'
+import { withEngineModeInstructions } from '../engineModeInstructions'
 import type {
   EngineApprovalKind,
   EngineApprovalVerdict,
@@ -29,6 +36,7 @@ import type {
   EngineModelCatalog,
   EngineModelOption,
   EnginePendingApproval,
+  EnginePendingInput,
   EngineReasoningEffortOption,
   EngineReattachRequest,
   EngineStreamItem,
@@ -44,7 +52,119 @@ import {
 
 interface PendingRpcApproval {
   rpcId: CodexRpcId
-  legacy: boolean
+  kind: 'decision' | 'legacy' | 'permissions' | 'mcp-url'
+  permissions?: Readonly<Record<string, unknown>>
+  url?: string
+}
+
+interface CodexQuestion {
+  id: string
+  question: string
+  options: readonly string[]
+}
+
+interface PendingRpcInput {
+  rpcId: CodexRpcId
+  input: EnginePendingInput
+  questions: readonly CodexQuestion[]
+  responseKind: 'answers' | 'mcp'
+  schema?: Readonly<Record<string, unknown>>
+}
+
+function normalizeCodexQuestions(value: unknown): CodexQuestion[] {
+  const questions = asArray(value).flatMap((candidate, index) => {
+    const question = asRecord(candidate)
+    const text = question ? readString(question, 'question') : null
+    if (!question || !text) return []
+    const options = asArray(question.options).flatMap((candidateOption) => {
+      const option = asRecord(candidateOption)
+      const label = option ? readString(option, 'label') : null
+      return label ? [label] : []
+    })
+    return [{ id: readString(question, 'id') ?? `q${index}`, question: text, options }]
+  })
+  return questions.length > 0
+    ? questions
+    : [{ id: 'q0', question: 'Codex 需要你的补充信息。', options: [] }]
+}
+
+function formatCodexQuestions(questions: readonly CodexQuestion[]): string {
+  return questions
+    .map((question, index) =>
+      [
+        questions.length > 1 ? `${index + 1}. ${question.question}` : question.question,
+        ...question.options.map(
+          (option, optionIndex) => `${String.fromCharCode(65 + optionIndex)}. ${option}`
+        ),
+      ].join('\n')
+    )
+    .join('\n\n')
+}
+
+function codexAnswers(
+  questions: readonly CodexQuestion[],
+  rawAnswer: string
+): Record<string, { answers: string[] }> {
+  const lines = rawAnswer
+    .trim()
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .filter(Boolean)
+  return Object.fromEntries(
+    questions.map((question, index) => {
+      const value = (questions.length === 1 ? rawAnswer.trim() : (lines[index] ?? rawAnswer.trim()))
+        .replace(/^\d+[.)]\s*/u, '')
+      const values = value
+        .split(/[,，]/u)
+        .map((answer) => answer.trim())
+        .filter(Boolean)
+        .map((answer) => {
+          const optionIndex = /^[A-Z]$/iu.test(answer)
+            ? answer.toUpperCase().charCodeAt(0) - 65
+            : -1
+          return question.options[optionIndex] ?? answer
+        })
+      return [question.id, { answers: values.length > 0 ? values : [''] }]
+    })
+  )
+}
+
+function normalizeMcpQuestions(
+  message: string,
+  schema: Readonly<Record<string, unknown>>
+): CodexQuestion[] {
+  const properties = asRecord(schema.properties)
+  if (!properties) return [{ id: 'value', question: message, options: [] }]
+  const questions = Object.entries(properties).flatMap(([id, raw]) => {
+    const property = asRecord(raw)
+    if (!property) return []
+    const options = asArray(property.enum).flatMap((option) =>
+      isString(option) ? [option] : []
+    )
+    return [
+      {
+        id,
+        question:
+          readString(property, 'description') ?? readString(property, 'title') ?? `${message} (${id})`,
+        options,
+      },
+    ]
+  })
+  return questions.length > 0 ? questions : [{ id: 'value', question: message, options: [] }]
+}
+
+function mcpAnswerContent(
+  schema: Readonly<Record<string, unknown>>,
+  answers: Record<string, { answers: string[] }>
+): Record<string, unknown> {
+  const properties = asRecord(schema.properties)
+  return Object.fromEntries(
+    Object.entries(answers).map(([id, value]) => {
+      const property = properties ? asRecord(properties[id]) : null
+      const expectsArray = property?.type === 'array'
+      return [id, expectsArray ? value.answers : (value.answers[0] ?? '')]
+    })
+  )
 }
 
 interface TerminalWaiter {
@@ -129,9 +249,7 @@ function toEngineModelOption(record: Record<string, unknown>): Nullable<EngineMo
  * `full-access` = 原生 `danger-full-access` + `never`：沙箱边界撤掉、一次都不问
  * （2026-08-07 用户签字放开，判据见 `EngineSandboxProfileId` 与 descriptors 文件头）。
  *
- * 这里曾有一个 `readOnlySandboxPolicy()`，目标模式打开时把本轮沙箱降到只读（2026-08-06 删）：
- * 「目标模式」= 把这条消息当目标交给引擎推进，**不含**沙箱降级。目标模式现在只映射
- * 原生 `thread/goal/set`，沙箱只由审批档决定。
+ * 目标与计划模式只改变任务姿态，沙箱恒只由审批档决定。
  */
 function resolveCodexSandbox(
   sandboxProfile: EngineTurnRequest['sandboxProfile'],
@@ -208,10 +326,12 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
   private output: Nullable<AsyncPushQueue<EngineStreamItem>> = null
   private terminalWaiter: Nullable<TerminalWaiter> = null
   private readonly pendingApprovals = new Map<string, PendingRpcApproval>()
+  private readonly pendingInputs = new Map<string, PendingRpcInput>()
   private activeThreadId: Nullable<string> = null
   private activeTurnId: Nullable<string> = null
   private activeVelarTurnSeq = 0
   private activeSignal: Nullable<AbortSignal> = null
+  private activeWorkspaceRoot: Nullable<string> = null
   private seq = 0
 
   constructor(private readonly descriptor: EngineDescriptor) {}
@@ -237,7 +357,33 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
         approvalId,
       })
     this.pendingApprovals.delete(approvalId)
-    if (pending.legacy) {
+    if (pending.kind === 'permissions') {
+      this.client.respond(
+        pending.rpcId,
+        verdict.approved
+          ? {
+              permissions: pending.permissions ?? {},
+              scope: 'turn',
+              strictAutoReview: true,
+            }
+          : {
+              permissions: { fileSystem: null, network: null },
+              scope: 'turn',
+              strictAutoReview: true,
+            }
+      )
+      return
+    }
+    if (pending.kind === 'mcp-url') {
+      if (verdict.approved && pending.url) {
+        await shell.openExternal(pending.url)
+        this.client.respond(pending.rpcId, { action: 'accept' })
+      } else {
+        this.client.respond(pending.rpcId, { action: 'decline' })
+      }
+      return
+    }
+    if (pending.kind === 'legacy') {
       this.client.respond(
         pending.rpcId,
         verdict.approved
@@ -251,10 +397,36 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
     })
   }
 
+  public listPendingInputs(): readonly EnginePendingInput[] {
+    return [...this.pendingInputs.values()].map((pending) => pending.input)
+  }
+
+  public async provideInput(inputId: string, answer: string): Promise<void> {
+    const pending = this.pendingInputs.get(inputId)
+    if (!pending || !this.client)
+      throw new AppError('NOT_FOUND', 'Codex 的提问已失效或 app-server 已断开。', undefined, {
+        inputId,
+      })
+    this.pendingInputs.delete(inputId)
+    const answers = codexAnswers(pending.questions, answer)
+    this.client.respond(
+      pending.rpcId,
+      pending.responseKind === 'mcp'
+        ? { action: 'accept', content: mcpAnswerContent(pending.schema ?? {}, answers) }
+        : { answers }
+    )
+  }
+
   public async cancel(): Promise<void> {
     const client = this.client
     // resolver 随 turn 一起失效；原生 interrupt/传输关闭负责解除 app-server 的等待。
     this.pendingApprovals.clear()
+    for (const pending of this.pendingInputs.values())
+      client?.respond(
+        pending.rpcId,
+        pending.responseKind === 'mcp' ? { action: 'cancel' } : { answers: {} }
+      )
+    this.pendingInputs.clear()
 
     if (!client) {
       this.terminalWaiter?.resolve('aborted')
@@ -328,6 +500,7 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
     this.client?.close()
     this.client = null
     this.pendingApprovals.clear()
+    this.pendingInputs.clear()
   }
 
   private async runTurn(
@@ -336,6 +509,7 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
   ): Promise<void> {
     this.output = output
     this.activeSignal = request.signal
+    this.activeWorkspaceRoot = request.workspaceRoot
     this.activeVelarTurnSeq = request.turnSeq
     const onAbort = () => {
       void this.cancel()
@@ -371,6 +545,7 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
               approvalsReviewer: 'user',
               sandbox,
               ephemeral: false,
+              dynamicTools: desktopAgentExtensionTools.codexSpecs(),
               model: toOptional(request.overrides.model),
               personality: toOptional(request.overrides.personality),
             })
@@ -390,7 +565,7 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
       const turn = turnFromResult(
         await client.request('turn/start', {
           threadId,
-          input: [{ type: 'text', text: request.prompt, text_elements: [] }],
+          input: [{ type: 'text', text: withEngineModeInstructions(request), text_elements: [] }],
           cwd: request.workspaceRoot,
           approvalPolicy,
           approvalsReviewer: 'user',
@@ -439,7 +614,21 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
       const objective = isNonBlankString(request.overrides.goalObjective)
         ? request.overrides.goalObjective
         : request.prompt
+      const toolCallId = `${threadId}:goal`
+      this.output?.push({
+        seq: this.nextSeq(),
+        type: 'tool-start',
+        toolCallId,
+        toolName: 'goal:create',
+        args: { objective },
+      })
       await client.request('thread/goal/set', { threadId, objective, status: 'active' })
+      this.output?.push({
+        seq: this.nextSeq(),
+        type: 'tool-done',
+        toolCallId,
+        result: { goal: { objective, status: 'active' } },
+      })
     } catch (error) {
       this.output?.push({
         seq: this.nextSeq(),
@@ -460,6 +649,7 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
   ): Promise<void> {
     this.output = output
     this.activeSignal = request.signal
+    this.activeWorkspaceRoot = request.workspaceRoot
     this.activeVelarTurnSeq = request.turnSeq
     const onAbort = () => {
       void this.cancel()
@@ -535,6 +725,26 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
       return
     }
 
+    if (envelope.id !== undefined && method === 'item/permissions/requestApproval') {
+      this.handlePermissionsRequest(envelope.id, params)
+      return
+    }
+
+    if (envelope.id !== undefined && method === 'item/tool/requestUserInput') {
+      this.handleInputRequest(envelope.id, params)
+      return
+    }
+
+    if (envelope.id !== undefined && method === 'mcpServer/elicitation/request') {
+      this.handleMcpElicitation(envelope.id, params)
+      return
+    }
+
+    if (envelope.id !== undefined && method === 'item/tool/call') {
+      void this.handleDynamicToolCall(envelope.id, params)
+      return
+    }
+
     if (!this.output) return
     if (method === 'item/agentMessage/delta') {
       const delta = readString(params, 'delta')
@@ -580,6 +790,10 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
     if (method === 'turn/started') {
       const turn = asRecord(params.turn)
       this.activeTurnId = turn ? readString(turn, 'id') : this.activeTurnId
+      return
+    }
+    if (method === 'turn/plan/updated') {
+      this.translatePlanUpdate(params)
       return
     }
     if (method === 'turn/completed') {
@@ -634,7 +848,10 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
     const approvalId = stableApprovalId(method, params)
     this.pendingApprovals.set(approvalId, {
       rpcId,
-      legacy: method === 'applyPatchApproval' || method === 'execCommandApproval',
+      kind:
+        method === 'applyPatchApproval' || method === 'execCommandApproval'
+          ? 'legacy'
+          : 'decision',
     })
     const approval: EnginePendingApproval = {
       approvalId,
@@ -652,6 +869,138 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
     })
   }
 
+  private handlePermissionsRequest(rpcId: CodexRpcId, params: Record<string, unknown>): void {
+    if (!this.output || this.activeSignal?.aborted) {
+      this.client?.respond(rpcId, {
+        permissions: { fileSystem: null, network: null },
+        scope: 'turn',
+        strictAutoReview: true,
+      })
+      return
+    }
+    const approvalId = `codex:${String(params.threadId)}:${String(params.turnId)}:permissions`
+    const permissions = asRecord(params.permissions) ?? {}
+    this.pendingApprovals.set(approvalId, { rpcId, kind: 'permissions', permissions })
+    this.output.push({
+      seq: this.nextSeq(),
+      kind: 'approval-request',
+      approval: {
+        approvalId,
+        turnSeq: this.activeVelarTurnSeq,
+        kind: 'command-exec',
+        title: {
+          'zh-CN': 'Codex 请求本轮使用额外权限',
+          'en-US': 'Codex requests additional permissions for this turn',
+        },
+        detail: approvalDetail(params),
+        payload: { method: 'item/permissions/requestApproval', ...params },
+        requestedAt: Date.now(),
+      },
+    })
+  }
+
+  private handleInputRequest(rpcId: CodexRpcId, params: Record<string, unknown>): void {
+    if (!this.output || this.activeSignal?.aborted) {
+      this.client?.respond(rpcId, { answers: {} })
+      return
+    }
+    const questions = normalizeCodexQuestions(params.questions)
+    const inputId = `codex-input:${this.activeVelarTurnSeq}:${String(params.itemId ?? rpcId)}`
+    const pendingInput: EnginePendingInput = {
+      inputId,
+      turnSeq: this.activeVelarTurnSeq,
+      question: formatCodexQuestions(questions),
+      requestedAt: Date.now(),
+    }
+    this.pendingInputs.set(inputId, {
+      rpcId,
+      input: pendingInput,
+      questions,
+      responseKind: 'answers',
+    })
+    this.output.push({ seq: this.nextSeq(), kind: 'input-request', input: pendingInput })
+  }
+
+  private handleMcpElicitation(rpcId: CodexRpcId, params: Record<string, unknown>): void {
+    if (!this.output || this.activeSignal?.aborted) {
+      this.client?.respond(rpcId, { action: 'cancel' })
+      return
+    }
+    const message = readString(params, 'message') ?? '外部工具需要补充信息。'
+    const mode = readString(params, 'mode')
+    if (mode === 'url') {
+      const url = readString(params, 'url')
+      if (!url) {
+        this.client?.respond(rpcId, { action: 'decline' })
+        return
+      }
+      const approvalId = `codex:${String(params.threadId)}:${String(params.turnId)}:mcp-url`
+      this.pendingApprovals.set(approvalId, { rpcId, kind: 'mcp-url', url })
+      this.output.push({
+        seq: this.nextSeq(),
+        kind: 'approval-request',
+        approval: {
+          approvalId,
+          turnSeq: this.activeVelarTurnSeq,
+          kind: 'tool-use',
+          title: {
+            'zh-CN': '外部工具请求打开网页',
+            'en-US': 'An external tool wants to open a web page',
+          },
+          detail: sameEngineText(`${message}\n${url}`),
+          payload: { method: 'mcpServer/elicitation/request', ...params },
+          requestedAt: Date.now(),
+        },
+      })
+      return
+    }
+    const schema = asRecord(params.requestedSchema) ?? {}
+    const questions = normalizeMcpQuestions(message, schema)
+    const inputId = `codex-input:${this.activeVelarTurnSeq}:mcp:${String(params.itemId ?? rpcId)}`
+    const pendingInput: EnginePendingInput = {
+      inputId,
+      turnSeq: this.activeVelarTurnSeq,
+      question: formatCodexQuestions(questions),
+      requestedAt: Date.now(),
+    }
+    this.pendingInputs.set(inputId, {
+      rpcId,
+      input: pendingInput,
+      questions,
+      responseKind: 'mcp',
+      schema,
+    })
+    this.output.push({ seq: this.nextSeq(), kind: 'input-request', input: pendingInput })
+  }
+
+  private async handleDynamicToolCall(
+    rpcId: CodexRpcId,
+    params: Record<string, unknown>
+  ): Promise<void> {
+    const client = this.client
+    const projectRoot = this.activeWorkspaceRoot
+    const toolName = readString(params, 'tool') ?? ''
+    if (!client || !projectRoot || !desktopAgentExtensionTools.matches(toolName)) {
+      client?.respond(rpcId, {
+        success: false,
+        contentItems: [{ type: 'inputText', text: '未知扩展工具或引擎会话已结束。' }],
+      })
+      return
+    }
+    try {
+      const result = await desktopAgentExtensionTools.execute(projectRoot, toolName, params.arguments)
+      client.respond(rpcId, {
+        success: true,
+        contentItems: [{ type: 'inputText', text: JSON.stringify(result) }],
+      })
+    } catch (error) {
+      client.respond(rpcId, {
+        success: false,
+        contentItems: [{ type: 'inputText', text: AppError.from(error).message }],
+      })
+    }
+  }
+
   private translateItemStart(item: Record<string, unknown>): void {
     if (!this.output) return
     const itemId = readString(item, 'id')
@@ -663,7 +1012,7 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
         seq: this.nextSeq(),
         type: 'tool-start',
         toolCallId: itemId,
-        toolName: 'command_execution',
+        toolName: 'project:run',
         args: {
           command: item.command,
           cwd: item.cwd,
@@ -674,7 +1023,7 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
         seq: this.nextSeq(),
         type: 'tool-start',
         toolCallId: itemId,
-        toolName: 'apply_patch',
+        toolName: 'project:edit',
         args: { changes: item.changes },
       })
     } else if (type === 'mcpToolCall' || type === 'dynamicToolCall') {
@@ -685,7 +1034,9 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
         toolName:
           type === 'mcpToolCall'
             ? `mcp:${String(item.server)}/${String(item.tool)}`
-            : `dynamic:${String(item.tool)}`,
+            : desktopAgentExtensionTools.matches(String(item.tool))
+              ? desktopAgentExtensionTools.identity
+              : `dynamic:${String(item.tool)}`,
         args: asRecord(item.arguments) ?? {},
       })
     }
@@ -717,6 +1068,40 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
     })
   }
 
+  private translatePlanUpdate(params: Record<string, unknown>): void {
+    if (!this.output) return
+    const turnId = readString(params, 'turnId') ?? this.activeTurnId ?? 'current'
+    const toolCallId = `${turnId}:plan`
+    const plan = asArray(params.plan).flatMap((candidate) => {
+      const step = asRecord(candidate)
+      const title = step ? readString(step, 'step') : null
+      if (!step || !title) return []
+      return [
+        {
+          step: title,
+          status: step.status === 'inProgress' ? 'in_progress' : step.status,
+        },
+      ]
+    })
+    const args = {
+      explanation: readString(params, 'explanation') ?? undefined,
+      plan,
+    }
+    this.output.push({
+      seq: this.nextSeq(),
+      type: 'tool-start',
+      toolCallId,
+      toolName: 'plan:update',
+      args,
+    })
+    this.output.push({
+      seq: this.nextSeq(),
+      type: 'tool-done',
+      toolCallId,
+      result: args,
+    })
+  }
+
   private isApprovalMethod(method: string): boolean {
     return (
       method === 'item/commandExecution/requestApproval' ||
@@ -736,6 +1121,7 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
     if (this.output === output) this.output = null
     this.terminalWaiter = null
     this.activeSignal = null
+    this.activeWorkspaceRoot = null
     this.activeTurnId = null
     this.activeVelarTurnSeq = 0
   }

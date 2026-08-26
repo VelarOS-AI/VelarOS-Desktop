@@ -21,7 +21,7 @@ const AgentEnginesAgentModManifest = Object.freeze({
 interface AgentEnginesBundledModDefinition {
   readonly id: typeof AgentEnginesModId
   readonly specifier: string
-  readonly defaultEnabled: true
+  readonly defaultEnabled: false
   readonly permissions: typeof AgentEnginesModPermissions
   readonly manifest: typeof AgentEnginesAgentModManifest
   readonly bindings: Readonly<Record<string, never>>
@@ -29,13 +29,14 @@ interface AgentEnginesBundledModDefinition {
 
 /**
  * 引擎 Mod 只持有标准身份、权限声明和生命周期边界；driver / 单驱动互斥 / WAL-first / 审批恢复
- * 继续留在 `agent/engines` 自己的源码域，不复制进 Mod 注册器。
+ * 继续留在 `agent/engines` 自己的源码域，不复制进 Mod 注册器。外部执行引擎必须由用户
+ * 在 Mod 页手动开启，新安装不默认激活。
  */
 export function createAgentEnginesBundledModDefinition(): AgentEnginesBundledModDefinition {
   return Object.freeze({
     id: AgentEnginesModId,
     specifier: `bundled:${AgentEnginesModId}`,
-    defaultEnabled: true,
+    defaultEnabled: false,
     permissions: AgentEnginesModPermissions,
     manifest: AgentEnginesAgentModManifest,
     bindings: Object.freeze({}),

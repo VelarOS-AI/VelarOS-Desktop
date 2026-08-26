@@ -541,8 +541,10 @@ class ChatService {
    * 按 sessionId 定位当前活跃 execution。
    */
   public async handleProvideInput(payload: ExecutionProvideInputRequest): Promise<void> {
-    if (await this.folderRegistryStore.resolveExecutionBinding(payload.sessionId))
-      throw new AppError('UNAVAILABLE', '外部引擎会话不支持 Velar 输入表单；请中止后重新发送。')
+    if (await this.folderRegistryStore.resolveExecutionBinding(payload.sessionId)) {
+      await this.engineExecutionCoordinator.provideInput(payload)
+      return
+    }
     await this.kernelSessionBridge.answer(payload)
   }
 

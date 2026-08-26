@@ -501,6 +501,7 @@ export function useChatExecutionSendMessage({
         engineOverrides: optionalWhen(isPresent(submission.engineOverrides), {
           ...submission.engineOverrides,
           goalMode: effectiveGoalMode,
+          planMode: effectivePlanMode,
         }),
         turnContextReceipt: toNullable(turnContextFreeze?.turnContext.receipt),
       }).catch((error) => {

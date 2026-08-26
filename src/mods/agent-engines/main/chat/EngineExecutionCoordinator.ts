@@ -14,6 +14,7 @@ import type {
   AppLocale,
   ChatFolderRegistryEntry,
   ExecutionHasPendingInteractionResult,
+  ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
 } from '@velaros-ai/agent/protocol'
 import { ChatRuntimeEvents } from '@velaros-ai/agent/protocol'
@@ -45,8 +46,8 @@ type EngineStreamBridgeFactory = (
 ) => EngineStreamBridge
 
 function externalToolCategory(toolName: string): Nullable<string> {
-  if (toolName === 'apply_patch') return 'project-changes'
-  if (toolName === 'command_execution') return 'project-execution'
+  if (toolName === 'apply_patch' || toolName === 'project:edit') return 'project-changes'
+  if (toolName === 'command_execution' || toolName === 'project:run') return 'project-execution'
   return null
 }
 
@@ -295,11 +296,29 @@ export class EngineExecutionCoordinator {
     active?.bridge.handleExecutionState(ChatRuntimeEvents.phase('executing'))
   }
 
+  public async provideInput(payload: ExecutionProvideInputRequest): Promise<void> {
+    await this.service.provideInput(payload.sessionId, payload.answer)
+    this.activeRuns
+      .get(payload.sessionId)
+      ?.bridge.handleExecutionState(ChatRuntimeEvents.phase('executing'))
+  }
+
   public async pendingInteraction(
     sessionId: string,
     kind: 'confirmation' | 'input'
   ): Promise<ExecutionHasPendingInteractionResult> {
-    if (kind === 'input') return { available: false }
+    if (kind === 'input') {
+      const pending = this.service.listPendingInputs(sessionId)
+      if (pending.length === 0) return { available: false }
+      return {
+        available: true,
+        interaction: {
+          kind: 'input',
+          executionId: sessionId,
+          question: pending[0]!.question,
+        },
+      }
+    }
     const pending = await this.service.listPendingApprovals(sessionId)
     if (pending.length === 0) return { available: false }
     const approval = pending[0]
@@ -326,13 +345,14 @@ export class EngineExecutionCoordinator {
   }> {
     const active = this.activeRuns.get(sessionId)
     const hasPendingConfirmation = (await this.service.listPendingApprovals(sessionId)).length > 0
+    const hasPendingInput = this.service.listPendingInputs(sessionId).length > 0
     const running = !!active || this.service.isRunning(sessionId)
     const cancelRequested = !!active?.abortController.signal.aborted
     return {
       hasPendingConfirmation,
-      hasPendingInput: false,
+      hasPendingInput,
       running,
-      pendingPrompt: hasPendingConfirmation,
+      pendingPrompt: hasPendingConfirmation || hasPendingInput,
       cancelRequested,
       cancellable: running || hasPendingConfirmation,
       queuedInputs: 0,
@@ -508,11 +528,13 @@ export class EngineExecutionCoordinator {
   private bridgeItem(bridge: EngineStreamBridge, sessionId: string, item: EngineStreamItem): void {
     if (!('type' in item)) {
       bridge.handleExecutionState(
-        ChatRuntimeEvents.awaitingConfirmation(
-          sessionId,
-          this.approvalMessage(sessionId, item.approval.title, item.approval.detail)
+        item.kind === 'input-request'
+          ? ChatRuntimeEvents.awaitingInput(sessionId, item.input.question)
+          : ChatRuntimeEvents.awaitingConfirmation(
+              sessionId,
+              this.approvalMessage(sessionId, item.approval.title, item.approval.detail)
+            )
         )
-      )
       return
     }
     const { seq: _seq, ...event } = item

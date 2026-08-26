@@ -27,11 +27,13 @@ import {
 } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
+import { desktopAgentExtensionTools } from '../AgentEngineExtensionTools'
 import {
   EngineLocalizedAppError,
   resolveEngineErrorText,
   sameEngineText,
 } from '../engineLocalizedText'
+import { withEngineModeInstructions } from '../engineModeInstructions'
 import type {
   EngineApprovalKind,
   EngineApprovalVerdict,
@@ -41,6 +43,7 @@ import type {
   EngineModelCatalog,
   EngineModelOption,
   EnginePendingApproval,
+  EnginePendingInput,
   EngineReattachRequest,
   EngineStreamItem,
   EngineTurnOverrides,
@@ -51,6 +54,81 @@ import { AsyncPushQueue } from './AsyncPushQueue'
 
 interface PendingPermission {
   resolve(result: PermissionResult): void
+}
+
+interface ClaudeQuestion {
+  id: string
+  question: string
+  options: readonly string[]
+  multiple: boolean
+}
+
+interface PendingClaudeInput {
+  input: EnginePendingInput
+  originalInput: Readonly<Record<string, unknown>>
+  questions: readonly ClaudeQuestion[]
+  resolve(result: PermissionResult): void
+}
+
+function normalizeClaudeQuestions(input: Readonly<Record<string, unknown>>): ClaudeQuestion[] {
+  const rawQuestions = isArray(input.questions) ? input.questions : []
+  const questions = rawQuestions.flatMap((candidate, index) => {
+    if (!isPlainObject(candidate) || !isNonBlankString(candidate.question)) return []
+    const options = (isArray(candidate.options) ? candidate.options : []).flatMap((option) =>
+      isPlainObject(option) && isNonBlankString(option.label) ? [option.label] : []
+    )
+    return [
+      {
+        id: `q${index}`,
+        question: candidate.question,
+        options,
+        multiple: candidate.multiSelect === true,
+      },
+    ]
+  })
+  return questions.length > 0
+    ? questions
+    : [{ id: 'q0', question: 'Claude 需要你的补充信息。', options: [], multiple: false }]
+}
+
+function formatQuestions(questions: readonly ClaudeQuestion[]): string {
+  return questions
+    .map((question, index) => {
+      const options = question.options.map(
+        (option, optionIndex) => `${String.fromCharCode(65 + optionIndex)}. ${option}`
+      )
+      return [
+        questions.length > 1 ? `${index + 1}. ${question.question}` : question.question,
+        ...options,
+      ].join('\n')
+    })
+    .join('\n\n')
+}
+
+function parseQuestionAnswers(
+  questions: readonly ClaudeQuestion[],
+  rawAnswer: string
+): Record<string, string[]> {
+  const lines = rawAnswer
+    .trim()
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .filter(Boolean)
+  return Object.fromEntries(
+    questions.map((question, index) => {
+      const source = questions.length === 1 ? rawAnswer.trim() : (lines[index] ?? rawAnswer.trim())
+      const requested = source
+        .replace(/^\d+[.)]\s*/u, '')
+        .split(/[,，]/u)
+        .map((part) => part.trim())
+        .filter(Boolean)
+      const values = (question.multiple ? requested : requested.slice(0, 1)).map((value) => {
+        const optionIndex = /^[A-Z]$/iu.test(value) ? value.toUpperCase().charCodeAt(0) - 65 : -1
+        return question.options[optionIndex] ?? value
+      })
+      return [question.id, values.length > 0 ? values : ['']]
+    })
+  )
 }
 
 function approvalKind(toolName: string): EngineApprovalKind {
@@ -67,6 +145,42 @@ function stringifyDetail(value: unknown): Nullable<string> {
   } catch {
     return null
   }
+}
+
+function presentClaudeTool(
+  name: string,
+  input: Readonly<Record<string, unknown>>
+): { name: string; input: Readonly<Record<string, unknown>> } {
+  if (desktopAgentExtensionTools.matches(name)) return { name: desktopAgentExtensionTools.identity, input }
+  if (name === 'Bash') return { name: 'project:run', input }
+  if (name === 'Read') return { name: 'project:read', input }
+  if (name === 'Glob') return { name: 'project:list', input }
+  if (name === 'Grep') return { name: 'project:search', input }
+  if (['Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(name)) {
+    const path = input.file_path ?? input.notebook_path
+    return { name: 'project:edit', input: { ...input, ...(path ? { path } : {}) } }
+  }
+  if (name === 'WebSearch') return { name: 'web:search', input }
+  if (name === 'WebFetch') return { name: 'web:read', input }
+  if (name === 'Agent' || name === 'Task') return { name: 'agent:dispatch', input }
+  if (name === 'TodoWrite') {
+    const todos = isArray(input.todos) ? input.todos : []
+    return {
+      name: 'plan:update',
+      input: {
+        plan: todos.flatMap((candidate) => {
+          if (!isPlainObject(candidate)) return []
+          const step = isNonBlankString(candidate.content)
+            ? candidate.content
+            : isNonBlankString(candidate.activeForm)
+              ? candidate.activeForm
+              : null
+          return step ? [{ step, status: candidate.status }] : []
+        }),
+      },
+    }
+  }
+  return { name, input }
 }
 
 /**
@@ -198,16 +312,8 @@ function toEngineModelOptions(models: readonly ModelInfo[]): EngineModelOption[]
  * 两家现在行为一致，但 descriptor 的文案仍分开写（各自放开的是什么不一样）——**改这里的映射
  * 必须同批改那份文案**，否则又变成「同一标签两个引擎行为相反」。
  *
- * ## 这里曾经有一条 `if (overrides.goalMode) return 'plan'`（2026-08-06 删）
- * 「目标模式」在本机是**照常动手直到目标达成**，在这里却被映射成 SDK 的 plan 档 = 一个字节都写
- * 不了的只读规划轮。用户在 composer 里只看到一个开关：切到本机引擎打开它 = AI 一路改文件；切到
- * Claude Code 打开同一个开关 = AI 一个文件都不许改。同一个标签两个相反的产品承诺，而「先出方案
- * 不落盘」正是已判死降的方案模式概念——等于把一个正在废除的概念绑在另一个概念的名字上。
- *
- * 判决（拆轴）：目标模式只保留「把这条消息当目标推进」这一层语义，不含沙箱降级；Claude Code 的
- * SDK 没有等价机制（`permissionMode` 是一格枚举，plan 档必然只读），因此 descriptor 如实声明
- * `composer.goalMode: null`——整格隐藏，不给一个换个引擎就反过来的开关。审批档因此在 claude 侧
- * **恒定生效**，那条 `inactiveWhen: 'goal-mode'` 互斥声明也随之删除。
+ * 目标模式与计划模式由提示词语义层处理；本函数恒只翻译安全轴。
+ * 因此开启任一执行模式都不会把 Claude 降级为只读，写盘边界只由 sandboxProfile 决定。
  */
 function resolvePermissionMode(
   sandboxProfile: EngineTurnRequest['sandboxProfile']
@@ -243,6 +349,7 @@ export class ClaudeAgentSdkDialect implements EngineDialectAdapter {
   public readonly dialect = 'claude-agent-sdk' as const
 
   private readonly pendingPermissions = new Map<string, PendingPermission>()
+  private readonly pendingInputs = new Map<string, PendingClaudeInput>()
   private activeQuery: Nullable<Query> = null
   private activeAbortController: Nullable<AbortController> = null
   private readonly toolUseIdsByStreamBlock = new Map<string, string>()
@@ -311,6 +418,32 @@ export class ClaudeAgentSdkDialect implements EngineDialectAdapter {
     )
   }
 
+  public listPendingInputs(): readonly EnginePendingInput[] {
+    return [...this.pendingInputs.values()].map((pending) => pending.input)
+  }
+
+  public async provideInput(inputId: string, answer: string): Promise<void> {
+    const pending = this.pendingInputs.get(inputId)
+    if (!pending)
+      throw new AppError('NOT_FOUND', 'Claude Code 的提问已失效或不属于当前进程。', undefined, {
+        inputId,
+      })
+    this.pendingInputs.delete(inputId)
+    const answers = parseQuestionAnswers(pending.questions, answer)
+    pending.resolve({
+      behavior: 'allow',
+      updatedInput: {
+        ...pending.originalInput,
+        answers: Object.fromEntries(
+          pending.questions.map((question) => [
+            question.question,
+            (answers[question.id] ?? []).join(', '),
+          ])
+        ),
+      },
+    })
+  }
+
   public async cancel(): Promise<void> {
     this.activeAbortController?.abort()
     this.activeQuery?.close()
@@ -320,6 +453,10 @@ export class ClaudeAgentSdkDialect implements EngineDialectAdapter {
         message: '运行已中止。',
       })
       this.pendingPermissions.delete(approvalId)
+    }
+    for (const [inputId, pending] of this.pendingInputs) {
+      pending.resolve({ behavior: 'deny', message: '运行已中止。' })
+      this.pendingInputs.delete(inputId)
     }
   }
 
@@ -387,12 +524,60 @@ export class ClaudeAgentSdkDialect implements EngineDialectAdapter {
 
     try {
       const env = await getCliSpawnEnv()
+      if (request.overrides.goalMode) {
+        const objective = isNonBlankString(request.overrides.goalObjective)
+          ? request.overrides.goalObjective
+          : request.prompt
+        const toolCallId = `claude:${request.turnSeq}:goal`
+        output.push({
+          seq: this.nextSeq(),
+          type: 'tool-start',
+          toolCallId,
+          toolName: 'goal:create',
+          args: { objective },
+        })
+        output.push({
+          seq: this.nextSeq(),
+          type: 'tool-done',
+          toolCallId,
+          result: { goal: { objective, status: 'active' } },
+        })
+      }
       const sdkQuery = query({
-        prompt: request.prompt,
+        prompt: withEngineModeInstructions(request),
         options: {
           abortController,
           additionalDirectories: [request.workspaceRoot],
           canUseTool: async (toolName, input, options) => {
+            if (desktopAgentExtensionTools.matches(toolName)) return { behavior: 'allow' }
+            if (toolName === 'AskUserQuestion') {
+              const questions = normalizeClaudeQuestions(isPlainObject(input) ? input : {})
+              const inputId = `claude-input:${request.turnSeq}:${options.toolUseID}`
+              const pendingInput: EnginePendingInput = {
+                inputId,
+                turnSeq: request.turnSeq,
+                question: formatQuestions(questions),
+                requestedAt: Date.now(),
+              }
+              output.push({
+                seq: this.nextSeq(),
+                kind: 'input-request',
+                input: pendingInput,
+              })
+              return new Promise<PermissionResult>((resolve) => {
+                this.pendingInputs.set(inputId, {
+                  input: pendingInput,
+                  originalInput: isPlainObject(input) ? input : {},
+                  questions,
+                  resolve,
+                })
+                const denyOnAbort = () => {
+                  if (!this.pendingInputs.delete(inputId)) return
+                  resolve({ behavior: 'deny', message: '运行已中止。' })
+                }
+                options.signal.addEventListener('abort', denyOnAbort, { once: true })
+              })
+            }
             const approvalId = `claude:${options.requestId}:${options.toolUseID}`
             const approval: EnginePendingApproval = {
               approvalId,
@@ -430,10 +615,12 @@ export class ClaudeAgentSdkDialect implements EngineDialectAdapter {
           effort: toOptional(resolveEffortLevel(request.overrides)),
           env,
           includePartialMessages: true,
+          mcpServers: {
+            'velaros-desktop': desktopAgentExtensionTools.claudeServer(request.workspaceRoot),
+          },
           model: toOptional(request.overrides.model),
           pathToClaudeCodeExecutable: this.descriptor.connector.executable,
-          // `planModeInstructions` 随 plan 档一起删（2026-08-06）：这一格只在 `permissionMode:'plan'`
-          // 下有意义，而 claude 侧不再有任何路径进 plan 档（见 resolvePermissionMode 的判词）。
+          // 执行模式只经 withEngineModeInstructions 表达；这一格恒专注安全轴。
           permissionMode: resolvePermissionMode(request.sandboxProfile),
           // SDK 硬要求：`bypassPermissions` 不配这一格会被拒。跟着档位走，不常开。
           allowDangerouslySkipPermissions: request.sandboxProfile === 'full-access',
@@ -489,12 +676,16 @@ export class ClaudeAgentSdkDialect implements EngineDialectAdapter {
           `${message.uuid}:${event.index}`,
           event.content_block.id
         )
+        const presented = presentClaudeTool(
+          event.content_block.name,
+          isPlainObject(event.content_block.input) ? event.content_block.input : {}
+        )
         output.push({
           seq: this.nextSeq(),
           type: 'tool-start',
           toolCallId: event.content_block.id,
-          toolName: event.content_block.name,
-          args: isPlainObject(event.content_block.input) ? event.content_block.input : {},
+          toolName: presented.name,
+          args: presented.input,
         })
       }
       return

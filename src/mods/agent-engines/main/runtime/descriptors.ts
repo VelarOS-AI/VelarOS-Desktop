@@ -90,12 +90,8 @@ const ClaudeApprovalProfileControl: EngineComposerControlDeclaration = {
   // 可以 follow，缺席就等于「由方言的沙箱档决定」——那正是上一版「界面上没有开关、默认自动批准
   // 落盘」的形态。fail-closed 要求初始态是显式的。
   initial: { kind: 'explicit', value: 'default' },
-  // 这一格曾声明 `inactiveWhen: 'goal-mode'`：目标模式打开时 claude 走 SDK 的 plan 档，
-  // `permissionMode` 只有一格，审批档必然到不了 SDK，所以如实声明互斥、界面禁用。互斥的**前提**
-  // 已随目标模式拆轴消失（claude 侧没有目标模式的等价机制，`composer.goalMode: null`，plan 档
-  // 也没有任何进入路径了）——审批档因此恒定生效。`inactiveWhen` 声明通道本身已随之整体删除
-  // （2026-08-06，零生产者的全链管道；下一个有真互斥的控件要用时再加回来）。
-  // 审批档是 Velar 自己的沙箱轴，与所选模型无关：问不到模型目录也照常渲染。
+  // 审批档是 Velar 自己的沙箱轴，与目标/计划模式及所选模型无关；
+  // 即使问不到模型目录也照常渲染并生效。
   modelScoped: false,
 }
 
@@ -358,20 +354,14 @@ export const CLAUDE_CODE_ENGINE: EngineDescriptor = {
   },
   composer: {
     controls: [ClaudeModelControl, ClaudeReasoningControl, ClaudeApprovalProfileControl],
-    /**
-     * 目标模式在 Claude Code 上**没有等价机制**，因此整格不提供（2026-08-06 判决）。
-     *
-     * 曾经这一格映射 `permissionMode: 'plan'`，label 也如实写着「方案模式（只读）」——问题不在
-     * 文案，在**概念**：用户在 composer 里看到的是同一个「目标模式」开关，本机引擎打开它 = AI
-     * 咬住目标一路改文件直到达成，claude 打开它 = AI 一个文件都不许改。同一个开关换个引擎行为
-     * 反过来。而「先出方案不落盘」正是 Velar 已判死降的方案模式概念，把它绑在目标模式的名字上
-     * 等于让一个正在废除的概念借另一个概念的壳活着。
-     *
-     * 中立布尔的前提是各家机制语义等价；这里不等价，所以 claude 侧如实声明 `null`（整格隐藏，
-     * 不给一个按了行为相反的开关），codex 侧只留原生 `thread/goal/set`（不降沙箱）。
-     * SDK 侧对应删除：`resolvePermissionMode` 的 plan 分支与 `planModeInstructions`。
-     */
-    goalMode: null,
+    goalMode: {
+      mechanism: 'prompt-guidance',
+      label: { 'zh-CN': '目标模式', 'en-US': 'Goal mode' },
+      hint: {
+        'zh-CN': '把这条消息作为持续目标交给 Claude，保持推进直到真正完成。它不会改变写盘与审批边界。',
+        'en-US': 'Treats this message as a persistent objective for Claude to advance until it is genuinely complete. It does not change write or approval boundaries.',
+      },
+    },
   },
   sessionHome: '.claude/projects',
 }

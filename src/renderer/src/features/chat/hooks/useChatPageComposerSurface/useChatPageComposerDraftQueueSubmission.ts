@@ -192,7 +192,7 @@ export function useChatPageComposerDraftQueueSubmission(
   // `goalMode` 只喂给 `buildEngineTurnOverrides` 自己那格（发送 payload 的逐条消息档），
   // 不再参与 `resolveEngineComposerSelection` 的解析——三个发送入口的 goalMode 各不相同
   // （直发用 draft.goalMode、排队草稿用它自己那条的、目标续跑恒 true），因此仍按参数传入而不缓存。
-  const resolveEngineTurnOverrides = useMemoizedFn((goalMode: boolean) =>
+  const resolveEngineTurnOverrides = useMemoizedFn((goalMode: boolean, planMode: boolean) =>
     buildEngineTurnOverrides({
       active: engineSession.active,
       selection:
@@ -200,6 +200,7 @@ export function useChatPageComposerDraftQueueSubmission(
           ? resolveEngineComposerSelection(engineSession.capabilities, draft.engineOverrides)
           : null,
       goalMode,
+      planMode,
     })
   )
 
@@ -350,7 +351,7 @@ export function useChatPageComposerDraftQueueSubmission(
         goalMode: true,
         planMode: draft.planMode,
         // 目标续跑也是引擎会话的一轮：漏带覆盖项就等于这一轮悄悄回落到引擎缺省模型与推理档。
-        engineOverrides: resolveEngineTurnOverrides(true),
+        engineOverrides: resolveEngineTurnOverrides(true, draft.planMode),
         selectedSkillIds: resolveSelectedSkillIds(draft.selectedSkillIds),
         agentSurfaceId: toNullable(agentSurfaceId),
         surfaceContextBlock,
@@ -386,7 +387,7 @@ export function useChatPageComposerDraftQueueSubmission(
       planMode: item.planMode,
       // 模型 / 推理档 / 闭集档是会话级设置，取**当前**生效选择（队列条目不复制它们）；
       // 目标模式随条目走。
-      engineOverrides: resolveEngineTurnOverrides(item.goalMode),
+      engineOverrides: resolveEngineTurnOverrides(item.goalMode, item.planMode),
       selectedSkillIds: item.selectedSkillIds,
       virtualPasteReferences: item.virtualPasteReferences,
       agentSurfaceId: item.agentSurfaceId,
@@ -413,7 +414,7 @@ export function useChatPageComposerDraftQueueSubmission(
       promptFeatures: resolveScopedPromptFeatures(draft.promptFeatures),
       goalMode: draft.goalMode,
       planMode: draft.planMode,
-      engineOverrides: resolveEngineTurnOverrides(draft.goalMode),
+      engineOverrides: resolveEngineTurnOverrides(draft.goalMode, draft.planMode),
       selectedSkillIds: resolveSelectedSkillIds(draft.selectedSkillIds),
       virtualPasteReferences: [],
       agentSurfaceId,

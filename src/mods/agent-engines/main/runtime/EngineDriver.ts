@@ -25,6 +25,7 @@ import type {
   EngineDescriptor,
   EngineDialectAdapter,
   EngineModelCatalog,
+  EnginePendingInput,
   EngineProbeReport,
   EngineReattachRequest,
   EngineSetupGuidance,
@@ -161,6 +162,14 @@ export class EngineDriver {
   /** 把用户的审批结论转发回引擎。 */
   public approve(approvalId: string, verdict: EngineApprovalVerdict): Promise<void> {
     return this.dialect.approve(approvalId, verdict)
+  }
+
+  public listPendingInputs(): readonly EnginePendingInput[] {
+    return this.dialect.listPendingInputs()
+  }
+
+  public provideInput(inputId: string, answer: string): Promise<void> {
+    return this.dialect.provideInput(inputId, answer)
   }
 
   /** 中止当前轮。中止后仍须由调用方走完终态帧（协调器不变量三）。 */

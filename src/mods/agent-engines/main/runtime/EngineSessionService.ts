@@ -30,6 +30,7 @@ import type {
   EngineApprovalVerdict,
   EngineId,
   EnginePendingApproval,
+  EnginePendingInput,
   EngineProbeReport,
   EngineSandboxProfileId,
   EngineStreamItem,
@@ -235,6 +236,29 @@ export class EngineSessionService {
 
     await driver.approve(approvalId, verdict)
     await this.ledger.resolvePendingApproval(velarSessionId, turnSeq, approvalId)
+  }
+
+  public listPendingInputs(velarSessionId: string): readonly EnginePendingInput[] {
+    return this.drivers.get(velarSessionId)?.listPendingInputs() ?? []
+  }
+
+  public async provideInput(velarSessionId: string, answer: string): Promise<void> {
+    const driver = this.drivers.get(velarSessionId)
+    if (!driver)
+      throw new AppError('NOT_FOUND', '引擎会话没有活跃 driver，无法回传输入。', undefined, {
+        velarSessionId,
+      })
+    const pending = driver.listPendingInputs()
+    if (pending.length !== 1)
+      throw new AppError(
+        'CONFLICT',
+        pending.length === 0
+          ? '该引擎会话没有等待回答的问题。'
+          : '该引擎会话同时有多个问题，拒绝猜测回答目标。',
+        undefined,
+        { velarSessionId, pendingCount: pending.length }
+      )
+    await driver.provideInput(pending[0]!.inputId, answer)
   }
 
   /** 中止当前轮。driver 不在（已经跑完/还没跑）时只纠正账本，不炸调用方。 */

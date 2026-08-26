@@ -103,13 +103,11 @@ const EngineSessionChatComposerCapabilities: ChatComposerCapabilities = {
   promptFeatures: false,
   skills: false,
   manualTests: false,
-  // 目标模式由声明的 goalMode 决定（有原生对应物才给这一格：codex 的 thread goal；
-  // claude 声明 null，因为它没有等价机制——plan 档是只读规划，不是目标模式）。
+  // 目标模式由声明的 goalMode 决定：Codex 用 thread goal，Claude 用持续目标指导。
   // 声明还没到时按 fail-closed 关着——宁可晚一帧出现，也不先给一个可能按了没反应的开关。
   goalMode: false,
-  // 计划模式是 Velar 执行链的姿态（本轮保护计划工具 + 提示词计划段），外部引擎不读；
-  // 与其余 Velar 专属控件同档 fail-closed。
-  planMode: false,
+  // 计划模式经中立 overrides 交给两家方言，语义是边实施边维护计划，不降级为只读。
+  planMode: true,
   runProfile: false,
   thinkingDepth: false,
   pureChat: false,
@@ -987,7 +985,12 @@ export function buildEngineTurnOverrides(input: {
   active: boolean
   selection: Nullable<EngineComposerSelection>
   goalMode: boolean
+  planMode: boolean
 }): AgentEngineTurnOverrides | undefined {
   if (!input.active) return undefined
-  return { ...(input.selection?.overrides ?? {}), goalMode: input.goalMode }
+  return {
+    ...(input.selection?.overrides ?? {}),
+    goalMode: input.goalMode,
+    planMode: input.planMode,
+  }
 }
