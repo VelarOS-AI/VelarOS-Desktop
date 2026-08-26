@@ -2,11 +2,16 @@ import { spawn } from 'node:child_process'
 import { closeSync, openSync } from 'node:fs'
 
 import type { CommandHelper } from '@main/host/commands/CommandHelper'
-import { buildCommandSandboxSpawnSpec, type CommandSandboxSpec } from '@main/host/commands/CommandSandbox'
-import { isPresent, Log, toNullable } from '@velaros-ai/core'
+import {
+  buildCommandSandboxSpawnSpec,
+  type CommandSandboxSpawnSpecResult,
+  type CommandSandboxSpec,
+  FailClosedCommandSandboxSpec,
+} from '@main/host/commands/CommandSandbox'
+import { isPresent, Log, toNullable, truncate } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
-import type { SystemProcessConfinementEvidence } from '@velaros-ai/system'
+import type { CommandSpec, SystemProcessConfinementEvidence } from '@velaros-ai/system'
 
 type CommandOutputBuffer = ReturnType<CommandHelper['createOutputBuffer']>
 type CommandOutputLog = ReturnType<CommandHelper['createOutputLog']>
@@ -23,7 +28,13 @@ interface BaseCommandProcessOptions {
   shellPath: string
   maxOutputChars?: number
   startedAt?: number
-  sandbox?: CommandSandboxSpec
+  /**
+   * 必填：本次执行的沙箱档位由调用方显式声明。
+   *
+   * 这里不给默认值，是为了让「忘记声明」在编译期就炸，而不是悄悄退化成裸进程；
+   * 真要放宽（system 空间那种全放开）也必须写在调用点上，连同理由一起可审计。
+   */
+  sandbox: CommandSandboxSpec
 }
 
 interface CommandForegroundRunOptions extends BaseCommandProcessOptions {
@@ -73,7 +84,7 @@ class CommandProcessRunner {
       options.command,
       options.shellPath || undefined
     )
-    const spawnSpec = buildCommandSandboxSpawnSpec(shellSpec, options.sandbox ?? { mode: 'off' })
+    const spawnSpec = this.resolveSpawnSpec(shellSpec, options)
     const outputBuffers = this.createOutputBuffers(options.maxOutputChars)
     const outputLog = this.commandHelper.createOutputLog(
       options.outputLogPrefix,
@@ -205,7 +216,7 @@ class CommandProcessRunner {
       options.command,
       options.shellPath || undefined
     )
-    const spawnSpec = buildCommandSandboxSpawnSpec(shellSpec, options.sandbox ?? { mode: 'off' })
+    const spawnSpec = this.resolveSpawnSpec(shellSpec, options)
     const outputBuffers = this.createOutputBuffers(options.maxOutputChars)
 
     return new Promise<CommandBackgroundLaunchResult>((resolve) => {
@@ -283,6 +294,32 @@ class CommandProcessRunner {
         })
       })
     })
+  }
+
+  /**
+   * 解析本次执行的沙箱档位。
+   *
+   * 两层 fail-closed：类型层要求调用方显式声明；万一从非 TypeScript 路径进来缺了声明，
+   * 运行期兜底成最严档而不是裸进程。裸进程只可能来自调用方显式的 mode: 'off'，
+   * 这种情况必须留下一条可审计的告警——没有沙箱可以是产品选择，但不能是无声的。
+   */
+  private resolveSpawnSpec(
+    shellSpec: CommandSpec,
+    options: BaseCommandProcessOptions
+  ): CommandSandboxSpawnSpecResult {
+    const spawnSpec = buildCommandSandboxSpawnSpec(
+      shellSpec,
+      options.sandbox ?? FailClosedCommandSandboxSpec
+    )
+    if (spawnSpec.evidence.enforcement === 'none') {
+      Log.tag('CommandProcessRunner').warn('command runs without process confinement', {
+        command: truncate(options.command, 120),
+        cwd: options.cwd,
+        mode: spawnSpec.evidence.mode,
+        reason: spawnSpec.evidence.reason,
+      })
+    }
+    return spawnSpec
   }
 
   private createOutputBuffers(maxOutputChars?: number): CommandOutputBuffers {

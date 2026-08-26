@@ -116,6 +116,15 @@ function toDesktopResult(
 }
 
 /**
+ * 缺省安全水位：默认只读，写盘必须显式放宽。
+ *
+ * 沙箱的实际覆盖率由默认值决定，而不是由能力决定：默认最宽档时，「调用点忘记传沙箱参数」
+ * 的后果是整条命令没有约束；默认最严档时，后果只是命令跑不起来。所以放宽（更大的写根、
+ * 乃至 mode: 'off'）必须由调用方显式声明，并在调用点写清楚为什么。
+ */
+const FailClosedCommandSandboxSpec: CommandSandboxSpec = { mode: 'read-only' }
+
+/**
  * Desktop 薄适配：策略仍由 Desktop 决定，argv 包装与 fail-closed 语义只由 Platform/System 实现。
  */
 function buildCommandSandboxSpawnSpec(
@@ -142,4 +151,5 @@ export {
   type CommandSandboxMode,
   type CommandSandboxSpawnSpecResult,
   type CommandSandboxSpec,
+  FailClosedCommandSandboxSpec,
 }

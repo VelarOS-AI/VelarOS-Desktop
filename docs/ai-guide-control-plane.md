@@ -55,7 +55,7 @@
 
 ## 外部 agent skill
 
-`velaros-control` skill：endpoint 发现（tmpdir/velaros-hooks-endpoint.json）→ op 参考 →
+`velaros-control` skill：endpoint 发现（userData/velaros-hooks-endpoint.json）→ op 参考 →
 常用配方（发现会话→发任务→wait→读 transcript；引导气泡序列）→ 安全规则（破坏性操作先 confirm）。
 扔给任意 agent 即可操控 VelarOS。
 

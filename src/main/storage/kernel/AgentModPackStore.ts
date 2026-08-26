@@ -1,4 +1,4 @@
-import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readdir, readFile, realpath, rm } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 import type {
@@ -9,6 +9,7 @@ import type {
 import { BuiltinAgentModId } from '@velaros-ai/agent'
 import { isArray, isPlainObject, isString, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
+import { writeJsonFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
 import {
   parseVelarosModEnvelope,
   VelarosModManifestFileName,
@@ -809,28 +810,56 @@ class DesktopAgentModPackStore {
     }
     const signature = parseModSignatureFile(signatureRaw)
     if (!signature) return { ok: false, reason: `${ModSignatureFileName} 形态非法` }
-    const entries = await this.readPackEntries(packDirectory)
+    let artifactDigest: string
+    try {
+      artifactDigest = computeModArtifactDigest(await this.readPackEntries(packDirectory))
+    } catch (error) {
+      // 产物本身不可无歧义摘要（符号链接 / 非常规文件 / 路径含控制字符）：按验签不通过处理，
+      // 原因照原样带出去走隔离，而不是上抛成「目录读不动」把诊断丢掉。
+      return { ok: false, reason: error instanceof Error ? error.message : String(error) }
+    }
     const verdict = verifyModSignature({
       signature,
       expectedModId: identity.id,
       expectedVersion: identity.version ?? '0.0.0',
-      artifactDigest: computeModArtifactDigest(entries),
+      artifactDigest,
     })
     return verdict.ok ? { ok: true, keyId: verdict.keyId } : { ok: false, reason: verdict.reason }
   }
 
-  /** 递归读出 pack 目录内全部文件（相对 POSIX 路径 + 字节），供产物摘要计算。 */
+  /**
+   * 递归读出 pack 目录内全部文件（相对 POSIX 路径 + 字节），供产物摘要计算。
+   *
+   * **符号链接（以及 fifo / socket / 设备等非常规文件）一律拒绝。** `readdir` 不跟随链接，
+   * 链接既不会被遍历也不会进摘要——放行等于「摘要不覆盖全部内容」，而摘要覆盖全部内容正是签名
+   * 这套机制的价值前提：一个已验签的官方包只要本地补一条软链，摘要不变、验签照过，装载时读到的
+   * 内容却变了（签名可绕 + 顺带一条任意文件读）。
+   *
+   * 与挡控制字符同一个判断：选**拒绝**而不是「把链接目标纳入摘要」——合法 pack 从不含符号链接，
+   * 拒绝对真实产物零影响；纳入摘要只堵得住篡改，堵不住越界读那条路。
+   */
   private async readPackEntries(packDirectory: string): Promise<readonly ModArtifactEntry[]> {
     const entries: ModArtifactEntry[] = []
     const walk = async (dir: string): Promise<void> => {
       const dirents = await readdir(dir, { withFileTypes: true })
       for (const dirent of dirents) {
         const abs = join(dir, dirent.name)
+        const rel = relative(packDirectory, abs).split(sep).join('/')
+        if (dirent.isSymbolicLink()) {
+          throw new AppError(
+            'SECURITY',
+            `mod 产物「${rel}」是符号链接，不允许出现在待签名的 pack 目录内。`
+          )
+        }
         if (dirent.isDirectory()) {
           await walk(abs)
         } else if (dirent.isFile()) {
-          const rel = relative(packDirectory, abs).split(sep).join('/')
           entries.push({ path: rel, bytes: await readFile(abs) })
+        } else {
+          throw new AppError(
+            'SECURITY',
+            `mod 产物「${rel}」不是常规文件或目录，无法无歧义地纳入签名摘要。`
+          )
         }
       }
     }
@@ -849,10 +878,26 @@ class DesktopAgentModPackStore {
   }
 
   /**
-   * 单个资产文件的**有界读取**（`ui` 节 T2 渲染档的 `entry` 用）。路径合法性归 kernel 层纯解析器。
+   * 单个资产文件的**有界读取**（`ui` 节 T2 / T3 渲染档的 `entry` 用）。
+   *
+   * 词法层的越界判定归 kernel 层纯解析器（`resolveModPackAssetPath`），但纯函数看不见文件系统，
+   * 挡不住「包内一个名为 `panel.js`、实指 `~/.ssh/id_rsa` 的软链」——真实路径的包含校验只能落在
+   * 这一层，所以 `packDirectory` 是**必传**参数，不给调用方留「忘了校验」的口子（同 storage 边界的
+   * `resolveExternalModCommandEntry` 一个写法）。
    */
-  public async readPackAsset(absolutePath: string): Promise<string> {
-    return readFile(absolutePath, 'utf8')
+  public async readPackAsset(packDirectory: string, absolutePath: string): Promise<string> {
+    const canonicalRoot = await realpath(packDirectory)
+    const canonicalTarget = await realpath(absolutePath)
+    const inside = relative(canonicalRoot, canonicalTarget)
+    if (inside.length === 0 || inside.startsWith('..') || isAbsolute(inside)) {
+      throw new AppError(
+        'SECURITY',
+        'mod 资产入口的真实路径越出了 pack 目录（符号链接逃逸）。',
+        undefined,
+        { packDirectory, absolutePath }
+      )
+    }
+    return readFile(canonicalTarget, 'utf8')
   }
 
   /**
@@ -876,31 +921,68 @@ class DesktopAgentModPackStore {
     }
   }
 
+  /**
+   * 注册表读取：**只有「文件不存在」才允许回落空表**，其余一律 fail-closed。
+   *
+   * 这里是安装态（installed/enabled/disabled/external）的唯一权威源。旧实现把整段
+   * try 的 catch 写成 `return {}`，于是「首次启动没有文件」（正确）和「文件损坏 / 读不动」
+   * （灾难）共用同一个出口：半截 JSON 会被当成空表，用户装过的全部 Mod、启停设置、
+   * 外部登记目录一次清空，且没有任何日志。参照 {@link ChatFolderRegistryStore} 的权威读：
+   * 不能把「权威源失效」降级成「本来就是空的」。
+   */
   private async readRegistry(): Promise<DesktopAgentModRegistryFile> {
+    let raw: string
     try {
-      const raw = await readFile(this.registryPath, 'utf8')
-      const record: unknown = JSON.parse(raw)
-      if (!isPlainObject(record)) return {}
-      return {
-        ...(isArray(record.migrations)
-          ? { migrations: record.migrations.filter((id): id is string => isString(id)) }
-          : {}),
-        ...(isArray(record.enabled)
-          ? { enabled: record.enabled.filter((id): id is string => isString(id)) }
-          : {}),
-        ...(isArray(record.disabled)
-          ? { disabled: record.disabled.filter((id): id is string => isString(id)) }
-          : {}),
-        ...(isArray(record.external)
-          ? { external: record.external.filter((path): path is string => isString(path)) }
-          : {}),
-        // registry v1 无 installed 节：宽容读，回落空表（一次性平滑，不需要迁移器改盘）。
-        ...(isPlainObject(record.installed)
-          ? { installed: this.normalizeInstalled(record.installed) }
-          : {}),
-      }
-    } catch {
-      return {}
+      raw = await readFile(this.registryPath, 'utf8')
+    } catch (error) {
+      // 首次启动尚未落盘 —— 唯一允许回落空表的分支。
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {}
+      this.log.error('mods.registry_unreadable', { error, registryPath: this.registryPath })
+      throw new AppError(
+        'STORAGE',
+        `无法读取 mod 注册表，已拒绝以空表继续（否则会清空全部安装态）。请备份并修复 ${this.registryPath} 后重启 VelarOS。`,
+        error
+      )
+    }
+
+    let record: unknown
+    try {
+      record = JSON.parse(raw)
+    } catch (error) {
+      this.log.error('mods.registry_corrupted', { error, registryPath: this.registryPath })
+      throw new AppError(
+        'STORAGE',
+        `mod 注册表 JSON 已损坏，已拒绝以空表继续（否则会清空全部安装态）。请备份并修复 ${this.registryPath} 后重启 VelarOS。`,
+        error
+      )
+    }
+
+    if (!isPlainObject(record)) {
+      this.log.error('mods.registry_corrupted', { registryPath: this.registryPath })
+      throw new AppError(
+        'STORAGE',
+        `mod 注册表顶层不是对象，已拒绝以空表继续（否则会清空全部安装态）。请备份并修复 ${this.registryPath} 后重启 VelarOS。`
+      )
+    }
+
+    // 顶层结构合法后，各节缺失/类型不对仍走宽容读：那是版本演进，不是损坏。
+    return {
+      ...(isArray(record.migrations)
+        ? { migrations: record.migrations.filter((id): id is string => isString(id)) }
+        : {}),
+      ...(isArray(record.enabled)
+        ? { enabled: record.enabled.filter((id): id is string => isString(id)) }
+        : {}),
+      ...(isArray(record.disabled)
+        ? { disabled: record.disabled.filter((id): id is string => isString(id)) }
+        : {}),
+      ...(isArray(record.external)
+        ? { external: record.external.filter((path): path is string => isString(path)) }
+        : {}),
+      // registry v1 无 installed 节：宽容读，回落空表（一次性平滑，不需要迁移器改盘）。
+      ...(isPlainObject(record.installed)
+        ? { installed: this.normalizeInstalled(record.installed) }
+        : {}),
     }
   }
 
@@ -935,7 +1017,9 @@ class DesktopAgentModPackStore {
         ? { installed: registry.installed }
         : {}),
     }
-    await writeFile(this.registryPath, `${JSON.stringify(clean, null, 2)}\n`, 'utf8')
+    // 必须原子写（临时文件 + rename）：直写会在进程被杀时留下半截 JSON，
+    // 而注册表是安装态的唯一权威源，半截 JSON 等于全部安装态不可读。
+    await writeJsonFileAtomically(this.registryPath, clean, { space: 2, trailingNewline: true })
   }
 }
 

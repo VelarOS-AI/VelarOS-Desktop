@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo, Socket } from 'node:net'
 
@@ -52,6 +53,16 @@ const StreamNoiseRuntimeKinds = new Set([
 ])
 
 const MaxRequestBodyBytes = 1024 * 1024
+
+/**
+ * 定长比较：两边各自 SHA-256 后再 timingSafeEqual。
+ * 直接用 `===` 比字符串是逐字节短路的，长度差本身也会泄漏；先摘要成定长再比可以把这两条一起堵掉。
+ */
+function matchesSecret(candidate: string, expected: string): boolean {
+  const left = createHash('sha256').update(candidate, 'utf8').digest()
+  const right = createHash('sha256').update(expected, 'utf8').digest()
+  return timingSafeEqual(left, right)
+}
 
 class VelarHookHttpServer {
   private server: Nullable<Server> = null
@@ -153,13 +164,21 @@ class VelarHookHttpServer {
   private async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     try {
       const url = new URL(request.url ?? '/', 'http://127.0.0.1')
-      if (request.method === 'GET' && url.pathname === '/v1/hooks/health') {
-        this.writeJson(response, 200, { ok: true })
+      // 本机来源门禁必须最先跑：它挡的是浏览器，而不是网络。
+      if (!this.isLocalOriginRequest(request)) {
+        this.writeJson(response, 403, { ok: false, error: 'forbidden_origin' })
         return
       }
 
       if (!this.isAuthorized(request)) {
         this.writeJson(response, 401, { ok: false, error: 'unauthorized' })
+        return
+      }
+
+      // 健康检查同样要 token：本地服务不需要匿名探活，唯一消费者是手里有 token 的自家 CLI；
+      // 匿名 /health 等于给任意网页一个"这台机器装了 VelarOS"的探针。
+      if (request.method === 'GET' && url.pathname === '/v1/hooks/health') {
+        this.writeJson(response, 200, { ok: true })
         return
       }
 
@@ -328,11 +347,55 @@ class VelarHookHttpServer {
     return kinds.length > 0 ? kinds : undefined
   }
 
+  /**
+   * 本机来源门禁（挡 DNS rebinding 与一切浏览器发起的请求）。
+   *
+   * - `Host` 必须是本服务实际监听的回环地址+端口：攻击者把 `evil.com` 重绑到 127.0.0.1 之后，
+   *   页面请求仍然带着 `Host: evil.com:<port>`，在这里被拒；
+   * - 带 `Origin` / `Sec-Fetch-Site` 的请求一律拒绝：浏览器一定会带其中之一，本地 CLI 一个都不带，
+   *   所以这条零误伤地把整个浏览器面挡在外面。
+   */
+  private isLocalOriginRequest(request: IncomingMessage): boolean {
+    if (request.headers.origin !== undefined) return false
+    if (request.headers['sec-fetch-site'] !== undefined) return false
+
+    const host = request.headers.host?.trim().toLowerCase()
+    if (!host) return false
+    return this.getAllowedHosts().has(host)
+  }
+
+  /** 允许的 `Host` 取值：实际监听地址 + 回环别名，端口以实际绑定端口为准（port 0 时是内核分配值）。 */
+  private getAllowedHosts(): Set<string> {
+    const endpoint = this.endpoint
+    if (!endpoint) return new Set()
+
+    const port = endpoint.port
+    const listenHost = endpoint.host.includes(':') ? `[${endpoint.host}]` : endpoint.host
+    return new Set(
+      [`${listenHost}:${port}`, `127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`].map(
+        (item) => item.toLowerCase()
+      )
+    )
+  }
+
+  /**
+   * Bearer 或 `x-velar-hook-token` 任一命中即通过；两个候选都走定长比较，
+   * 不再用 `===` 逐字节短路比较 token。
+   */
   private isAuthorized(request: IncomingMessage): boolean {
-    const auth = request.headers.authorization
-    const token = request.headers['x-velar-hook-token']
-    if (auth === `Bearer ${this.options.token}`) return true
-    return token === this.options.token
+    const authorization = request.headers.authorization
+    const bearer = authorization?.startsWith('Bearer ')
+      ? authorization.slice('Bearer '.length)
+      : null
+    const headerToken = request.headers['x-velar-hook-token']
+    const candidates = [bearer, typeof headerToken === 'string' ? headerToken : null]
+
+    let authorized = false
+    for (const candidate of candidates) {
+      if (candidate === null) continue
+      if (matchesSecret(candidate, this.options.token)) authorized = true
+    }
+    return authorized
   }
 
   private trackAuthenticatedSocket(socket: Socket): void {

@@ -1,11 +1,14 @@
-import { spawn } from 'node:child_process'
+import { type ChildProcess, spawn } from 'node:child_process'
 
 import { buildCommandSandboxSpawnSpec } from '@main/host/commands/CommandSandbox'
-import { isEmpty, Log } from '@velaros-ai/core'
+import { isEmpty, isNotNull, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type { KernelPermissionBroker } from '@velaros-ai/kernel/contracts/abi'
-import { SystemPlatformCompatibility } from '@velaros-ai/system'
+import {
+  currentSystemPlatform as platformCompatibility,
+  SystemPlatformCompatibility,
+} from '@velaros-ai/system'
 
 const ExternalModCommandProtocolVersion = 1 as const
 const MaximumExternalModCommandInputBytes = 512 * 1024
@@ -147,36 +150,85 @@ function buildExternalModProcessTreeTerminationPlan(
   }
 }
 
-function executeProcessTreeTermination(plan: ExternalModProcessTreeTerminationPlan): void {
+/**
+ * 复查子进程句柄是否仍指向本进程亲手拉起的那个活进程。
+ *
+ * Node 会回收自己的子进程并写入 exitCode/signalCode；一旦写入，原 pid 就可能已被
+ * 系统回收给不相干的进程。POSIX 上终止的又是整个进程组，误杀面是一整组无关进程，
+ * 所以每次发信号前都要重新确认属主，而不是只信最初记下的 pid。
+ */
+function isOwnedChildStillRunning(child: ChildProcess): boolean {
+  if (isNotNull(child.exitCode) || isNotNull(child.signalCode)) return false
+  const pid = child.pid
+  if (!pid) return false
   try {
-    if (plan.kind === 'command') {
-      const terminator = spawn(plan.file, plan.args, {
-        detached: true,
-        stdio: 'ignore',
-        windowsHide: true,
-      })
-      terminator.unref()
-      return
-    }
-    try {
-      process.kill(plan.pid, plan.signal)
-    } catch (error) {
-      if (!plan.fallbackPid) throw error
-      process.kill(plan.fallbackPid, plan.signal)
-    }
-  } catch {
-    // arch-guard:silent-catch-ok 进程可能已在 abort 前退出；无二次状态可清理。
+    // 信号 0 只做存活探测不投递信号；按单 pid 探测，避免探测动作本身触到进程组。
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    // 非 ESRCH（例如 EPERM）说明进程还在，只是当前权限签不动，仍按存活处理。
+    return !platformCompatibility.isProcessMissingError(error)
   }
 }
 
-function terminateProcessTreeWithEscalation(pid?: number): () => void {
+/**
+ * 执行一次终止动作。
+ *
+ * Windows 走 taskkill /T 子进程：用异步 spawn 且 await 其退出，既保住「杀干净再往下走」
+ * 的顺序，又不像 execFileSync 那样把 Electron 主进程冻在原地。
+ */
+async function executeProcessTreeTermination(
+  plan: ExternalModProcessTreeTerminationPlan
+): Promise<void> {
+  if (plan.kind === 'command') {
+    await new Promise<void>((resolveTermination) => {
+      const terminator = spawn(plan.file, plan.args, {
+        stdio: 'ignore',
+        windowsHide: true,
+      })
+      terminator.once('error', (error: Error) => {
+        log.warn('external_mod_command.terminator_spawn_failed', { file: plan.file, error })
+        resolveTermination()
+      })
+      terminator.once('close', () => resolveTermination())
+    })
+    return
+  }
+  // 先打进程组，组已经不在时再回退到单 pid：杀错一个进程也远好过杀错一整组。
+  const killTargets = plan.fallbackPid ? [plan.pid, plan.fallbackPid] : [plan.pid]
+  for (const target of killTargets) {
+    try {
+      process.kill(target, plan.signal)
+      return
+    } catch (error) {
+      // 按 errno 分流：ESRCH 说明进程本来就没了，属于正常竞态；
+      // 其余（EPERM、命令不存在等）是真故障，必须留痕，不能和正常路径共用静默出口。
+      if (!platformCompatibility.isProcessMissingError(error)) {
+        log.warn('external_mod_command.terminate_failed', {
+          pid: target,
+          signal: plan.signal,
+          error,
+        })
+      }
+    }
+  }
+}
+
+function terminateProcessTreeWithEscalation(child: ChildProcess): () => void {
+  const pid = child.pid
   if (!pid) return () => {}
-  executeProcessTreeTermination(buildExternalModProcessTreeTerminationPlan(pid, 'SIGTERM'))
+  if (!isOwnedChildStillRunning(child)) return () => {}
+  void executeProcessTreeTermination(buildExternalModProcessTreeTerminationPlan(pid, 'SIGTERM'))
   const timers = new TimerScope({ name: 'ExternalModCommandRuntime.forceKill' })
   timers.after(
     ExternalModCommandForceKillDelayMs,
     () => {
-      executeProcessTreeTermination(buildExternalModProcessTreeTerminationPlan(pid, 'SIGKILL'))
+      // SIGTERM 与 SIGKILL 之间进程可能已自然退出并被回收，升级前必须再确认一次属主。
+      if (isOwnedChildStillRunning(child)) {
+        void executeProcessTreeTermination(
+          buildExternalModProcessTreeTerminationPlan(pid, 'SIGKILL')
+        )
+      }
       timers.dispose()
     },
     { label: 'external-mod-command-force-kill', unref: true }
@@ -202,8 +254,16 @@ async function runExternalModCommand(
     let stdout = ''
     let stderr = ''
     let settled = false
+    let terminationRequested = false
     let cancelTerminationEscalation = (): void => {}
 
+    // 终止只请求一次：输出超限后每个后续 chunk 都会再次触发，重复调度会覆盖掉前一个
+    // 取消句柄，留下取消不掉的强杀定时器——那等于把 pid 复用误杀风险放大 N 倍。
+    const requestProcessTreeTermination = (): void => {
+      if (terminationRequested) return
+      terminationRequested = true
+      cancelTerminationEscalation = terminateProcessTreeWithEscalation(child)
+    }
     const settleError = (error: Error): void => {
       if (settled) return
       settled = true
@@ -211,14 +271,14 @@ async function runExternalModCommand(
       rejectProcess(error)
     }
     const onAbort = (): void => {
-      cancelTerminationEscalation = terminateProcessTreeWithEscalation(child.pid)
+      requestProcessTreeTermination()
       settleError(new AppError('PERMISSION', `外部 Mod ${command.kind} 已超时或被中止。`))
     }
     const appendOutput = (current: string, otherStream: string, chunk: Buffer | string): string => {
       const next = current + String(chunk)
       if (byteLength(next) + byteLength(otherStream) <= MaximumExternalModCommandOutputBytes)
         return next
-      cancelTerminationEscalation = terminateProcessTreeWithEscalation(child.pid)
+      requestProcessTreeTermination()
       settleError(new AppError('VALIDATION', `外部 Mod ${command.kind} 输出超过 64KiB 上限。`))
       return current
     }

@@ -115,6 +115,11 @@ interface ToolHostSandboxApi {
  * 定时任务 / 桌面控制 / 委派治理（宿主产品域）、host 命令沙盒（host-coupled）、以及覆盖 system 追加
  * Electron 宿主专属能力（sendNotification）。desktop-product 工具绑定完整 `ToolContext`；memory / browser
  * 各自包的工具本就绑自己的上下文切片，不受本分层影响。
+ *
+ * **本接口的每个域槽位都是受权限约束的能力，不是白拿的字段**：工具运行期拿到的是
+ * `ToolContextProjection` 按其声明（权限 + 注册类别）投影出的收窄版本，未授予的槽位访问即抛
+ * `PERMISSION`。**新增槽位必须同步登记进 `ToolCapabilitySlotNames`**，否则它默认对所有工具敞开，
+ * 等于给整套权限声明再开一个后门。
  */
 interface DesktopToolContextExtensions {
   /** Project 能力由 Desktop 组装根注入，不属于 Kernel 核心上下文。 */

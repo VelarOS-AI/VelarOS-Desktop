@@ -8,7 +8,7 @@ version: 1.0.0
 # 操控 VelarOS（velar-hooks）
 
 这项技能用于控制**当前用户正在运行的 VelarOS 桌面应用**。它不是远程控制服务：端点只监听
-`127.0.0.1`，Bearer token 保存在当前用户的临时目录中，并在应用每次启动时轮换。
+`127.0.0.1`，Bearer token 保存在当前用户私有的应用数据目录（userData）中，并在应用每次启动时轮换。
 
 ## 前置条件
 
@@ -18,8 +18,14 @@ version: 1.0.0
 
 ## 连接方式
 
-端点文件是系统临时目录下的 `velaros-hooks-endpoint.json`，内容为 `{ "url", "token" }`，文件权限为
-`0600`。不要输出、记录或传走 token，也不要把端点转发到局域网或公网。
+端点文件是应用 userData 目录下的 `velaros-hooks-endpoint.json`（macOS
+`~/Library/Application Support/VelarOS Desktop/`、Windows `%APPDATA%\VelarOS Desktop\`、Linux
+`~/.config/VelarOS Desktop/`；开发态被隔离到源码仓的 `.data/electron/`，也可用
+`VELAR_HOOKS_ENDPOINT_FILE` 覆盖），内容为 `{ "url", "token" }`，文件权限为 `0600`。
+不要输出、记录或传走 token，也不要把端点转发到局域网或公网。
+
+请求必须来自本机 CLI：服务端会校验 `Host` 为回环地址，并拒绝任何带 `Origin` / `Sec-Fetch-Site`
+的请求（浏览器发起的请求一律进不来），`/v1/hooks/health` 同样需要 token。
 
 如果当前目录是 VelarOS-Desktop 源码仓库，优先使用自带 CLI：
 
@@ -32,7 +38,7 @@ node scripts/tools/velar-hooks.mjs list
 跨平台模板；将最后一个参数替换为需要的命令 JSON：
 
 ```bash
-node -e "const fs=require('node:fs'),os=require('node:os'),p=require('node:path');const e=JSON.parse(fs.readFileSync(p.join(os.tmpdir(),'velaros-hooks-endpoint.json'),'utf8'));fetch(e.url+'/v1/hooks/commands',{method:'POST',headers:{authorization:'Bearer '+e.token,'content-type':'application/json'},body:process.argv[1]}).then(async r=>{const t=await r.text();if(!r.ok)throw new Error(r.status+' '+t);console.log(t)}).catch(e=>{console.error(e.message);process.exit(1)})" '{"kind":"list_sessions","source":"external-agent"}'
+node -e "const fs=require('node:fs'),os=require('node:os'),p=require('node:path');const n='velaros-hooks-endpoint.json';const root=process.platform==='darwin'?p.join(os.homedir(),'Library','Application Support','VelarOS Desktop'):process.platform==='win32'?p.join(process.env.APPDATA||p.join(os.homedir(),'AppData','Roaming'),'VelarOS Desktop'):p.join(process.env.XDG_CONFIG_HOME||p.join(os.homedir(),'.config'),'VelarOS Desktop');const f=[process.env.VELAR_HOOKS_ENDPOINT_FILE,p.join(root,n)].find(x=>x&&fs.existsSync(x));const e=JSON.parse(fs.readFileSync(f,'utf8'));fetch(e.url+'/v1/hooks/commands',{method:'POST',headers:{authorization:'Bearer '+e.token,'content-type':'application/json'},body:process.argv[1]}).then(async r=>{const t=await r.text();if(!r.ok)throw new Error(r.status+' '+t);console.log(t)}).catch(e=>{console.error(e.message);process.exit(1)})" '{"kind":"list_sessions","source":"external-agent"}'
 ```
 
 HTTP `423 LOGIN_REQUIRED` 表示需要先让用户打开并登录 VelarOS；`FEATURE_GATED` 表示账号没有对应的内测控制面权限。

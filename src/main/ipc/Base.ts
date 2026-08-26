@@ -1,3 +1,4 @@
+import { logRuntime } from '@velaros-ai/core/logger'
 import { Result, type Result as ResultValue } from '@velaros-ai/core/result'
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron'
 
@@ -6,6 +7,8 @@ import type { IpcRequestArgs, IpcRequestChannel, IpcResponse } from '@velaros/ip
 import { validateIpcRequestArgs } from './RequestValidation'
 import { assertTrustedIpcSender } from './SenderSecurity'
 import { typedIpc } from './TypedIpc'
+
+const log = logRuntime.tag('IpcEndpoint')
 
 type Awaitable<T> = T | Promise<T>
 type IpcRawHandler<C extends IpcRequestChannel> = (
@@ -101,12 +104,26 @@ abstract class IpcEndpoint implements IpcAdapter {
     })
   }
 
-  /** 注册同步 sendSync handler，返回值不额外包 Result。 */
+  /**
+   * 注册同步 sendSync handler，返回值不额外包 Result。
+   *
+   * `sendSync` 会**阻塞 renderer** 直到 `event.returnValue` 被赋值，因此这里的每一条
+   * 控制流都必须落到赋值上：来源校验或参数校验抛出时若不回填返回值，渲染进程会卡在
+   * `beforeunload` 的同步落盘调用上（这几条通道恰恰全在退出前落盘路径上），
+   * 最坏情况是窗口关不掉。失败按「不落盘」处理并打 error 日志，但绝不静默挂起。
+   */
   protected handleSync<C extends IpcRequestChannel>(channel: C, handler: IpcSyncHandler<C>): void {
     typedIpc.main.on(channel, (event, ...args: IpcRequestArgs<C>) => {
-      assertTrustedIpcSender(channel, event)
-      const validatedArgs = validateIpcRequestArgs(channel, args)
-      event.returnValue = handler(event, ...validatedArgs)
+      try {
+        assertTrustedIpcSender(channel, event)
+        const validatedArgs = validateIpcRequestArgs(channel, args)
+        event.returnValue = handler(event, ...validatedArgs)
+      } catch (error) {
+        event.returnValue = undefined
+        log.caught('同步 IPC handler 失败，已回填 returnValue 解除 renderer 阻塞', error, {
+          channel,
+        })
+      }
     })
   }
 

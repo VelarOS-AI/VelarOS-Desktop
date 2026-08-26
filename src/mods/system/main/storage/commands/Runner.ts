@@ -5,6 +5,7 @@ import { join } from 'node:path'
 
 import { systemBackgroundTaskStore } from '@main/host/commands/BackgroundTasks'
 import type { CommandHelper } from '@main/host/commands/CommandHelper'
+import type { CommandSandboxSpec } from '@main/host/commands/CommandSandbox'
 import type { CommandVerification } from '@main/host/commands/CommandVerification'
 import { systemCommandJournalStore } from '@main/host/commands/Journal'
 import { CommandProcessRunner } from '@main/host/commands/ProcessRunner'
@@ -99,6 +100,7 @@ class SystemCommands {
       timerName: 'SystemCommands.runCommand',
       startedAt,
       abortSignal,
+      sandbox: this.resolveSystemCommandSandbox(),
     })
 
     if (processResult.spawnError) {
@@ -186,6 +188,7 @@ class SystemCommands {
       logPath,
       startedAt,
       unsupportedMessage: '当前平台暂不支持以后台方式启动系统命令。',
+      sandbox: this.resolveSystemCommandSandbox(),
     })
 
     if (processResult.spawnError) {
@@ -269,6 +272,21 @@ class SystemCommands {
     })
 
     return result
+  }
+
+  /**
+   * 系统空间的沙箱档位：显式声明为全放开，而不是靠执行器默认值兜底。
+   *
+   * 系统空间的产品定位就是桌面助理——装工具、改全局配置、拉起应用天然要写工作区之外的
+   * 路径，也没有一个可界定的 writeRoot，受约束档在语义上不成立（Windows 更是还没有沙箱
+   * 后端，收紧会让该平台整条系统命令能力直接不可用）。所以放宽写在这里、连同理由一起
+   * 可审计；每次裸进程执行都会由 CommandProcessRunner 记一条约束告警。
+   *
+   * 后续要收窄，正确方向是给系统空间定一份真实可写根集合（userData、临时目录、用户一次性
+   * 授权过的路径），把越界写入变成一次可见、可撤销的授权决策，而不是把默认值改回最宽档。
+   */
+  private resolveSystemCommandSandbox(): CommandSandboxSpec {
+    return { mode: 'off' }
   }
 
   /** 把 spawn 层失败转换成统一的命令结果结构。 */

@@ -10,6 +10,11 @@ import { DEFAULT_HTML_PREVIEW_HEIGHT } from '@velaros-ai/ui/conversation/html-pr
  * **为什么不新建**：沙箱的安全面只能有一份——第二份意味着第二组逃逸面，且两份里最弱的那份
  * 决定实际水位（§8.4 收敛铁律在渲染层的同一句话）。
  *
+ * 但沙箱只管住「读」：不透明源读不到宿主 DOM / 存储 / IPC 桥。**「写」（出网＝把上下文外传）
+ * 由 CSP 管**——blob: 文档继承壳文档的 CSP，所以水位定在 `src/devtools/vite/rendererCsp.ts`：
+ * 生产态 `connect-src 'self'`（制品不能直连任何外部 origin），远程脚本/样式/图片只认具名 CDN
+ * 白名单。要放宽某个制品的出网，走显式授权（复用 mod 权限模型），不要回头去放开壳的 CSP。
+ *
  * 送 prompt 回传同理走既有通道：沙箱内 `postMessage(HTML_PREVIEW_MSG_SEND_PROMPT)` → 帧派发
  * `HTML_PREVIEW_PROMPT_EVENT` → `useWidgetPromptBridge` 落到 composer。W1 的 `send-prompt`
  * 意图用的也是这条路（10.10 判决五：发送边界唯一）。

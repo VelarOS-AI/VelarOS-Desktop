@@ -298,7 +298,8 @@ class DesktopModService {
         toPackView(
           pack,
           summaries.get(pack.id),
-          (path) => this.packStore.readPackAsset(path),
+          // pack 目录一并交给 storage 层：真实路径的包含校验（挡符号链接逃逸）在那一层做。
+          (path) => this.packStore.readPackAsset(pack.specifier, path),
           diagnosticsByMod.get(pack.id) ?? [],
           this.permissionGrants.listGrantsForMod(pack.id)
         )

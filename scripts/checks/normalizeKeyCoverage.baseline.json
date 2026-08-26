@@ -1,0 +1,5 @@
+{
+  "violations": [
+    "src/mods/system/main/notifications/SystemNotificationService.ts:89: normalizeRequest 返回的对象漏了 CreateSystemNotificationInput 的字段 onClick"
+  ]
+}

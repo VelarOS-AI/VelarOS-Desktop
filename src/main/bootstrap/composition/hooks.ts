@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import type { ScheduledTaskService } from '@mods/scheduled-tasks/main/runtime/ScheduledTaskService'
 import type { SystemRuntimeDesktopActions } from '@mods/system/main/Runtime'
 import type { ContextGovernanceSessionRegistry } from '@velaros-ai/agent'
 import { isNonBlankString } from '@velaros-ai/core'
+import { app } from 'electron'
 
 import type { ChatService } from '../../chat/Service'
 import type { ConfigService } from '../../config/Service'
@@ -32,10 +32,18 @@ function resolveVelarHookHttpPort(): number {
   return Number.isInteger(value) && value >= 0 && value <= 65_535 ? value : 48741
 }
 
+/**
+ * Hook endpoint 文件路径。
+ *
+ * 这个文件里除了地址还有 token，**它是凭据文件而不是发现文件**，所以住 userData 而不是
+ * `tmpdir()`：Linux 上 tmpdir 是 `/tmp` 这种多用户共享的粘滞位目录，固定文件名在共享目录里
+ * 是符号链接攻击的经典靶子；崩溃/强杀后残留的陈旧凭据也会一直躺在那儿。
+ * userData 是当前用户私有目录（开发态还会被隔离到 `.data/electron`），文件本身仍是 0600。
+ */
 export function resolveVelarHookEndpointFilePath(): string {
   return (
     normalizeEnvText(process.env['VELAR_HOOKS_ENDPOINT_FILE']) ??
-    join(tmpdir(), 'velaros-hooks-endpoint.json')
+    join(app.getPath('userData'), 'velaros-hooks-endpoint.json')
   )
 }
 

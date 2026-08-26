@@ -1,0 +1,326 @@
+{
+  "note": "静默吞错逃生口的逐文件棘轮基线。任何一格只准降不准升；清理后跑 `bun run scripts:run check:silent-catch:update` 收紧。",
+  "totals": {
+    "escapeComment": 119,
+    "catchToEmptyValue": 97,
+    "emptyCatchBlock": 4
+  },
+  "files": {
+    "src/devtools/agent-lab/AttemptRecovery.ts": {
+      "catchToEmptyValue": 1
+    },
+    "src/devtools/agent-lab/Campaign.ts": {
+      "catchToEmptyValue": 1
+    },
+    "src/devtools/agent-lab/Cleanup.ts": {
+      "catchToEmptyValue": 5
+    },
+    "src/devtools/agent-lab/Driver.ts": {
+      "catchToEmptyValue": 2
+    },
+    "src/devtools/agent-lab/ExternalObservation.ts": {
+      "catchToEmptyValue": 2
+    },
+    "src/devtools/agent-lab/RealTaskAcceptance.ts": {
+      "catchToEmptyValue": 4
+    },
+    "src/devtools/agent-lab/RealTaskCapture.ts": {
+      "catchToEmptyValue": 4
+    },
+    "src/devtools/agent-lab/Runtime.ts": {
+      "catchToEmptyValue": 1
+    },
+    "src/devtools/agent-lab/Verifier.ts": {
+      "catchToEmptyValue": 1
+    },
+    "src/devtools/agent-lab/cli.ts": {
+      "catchToEmptyValue": 12
+    },
+    "src/devtools/agent-lab/corpus/CorpusRuntime.ts": {
+      "escapeComment": 2,
+      "catchToEmptyValue": 3
+    },
+    "src/main/account/CloudAccountService.ts": {
+      "escapeComment": 3
+    },
+    "src/main/account/CloudAuthenticatedRuntimeController.ts": {
+      "escapeComment": 1
+    },
+    "src/main/agent/context/ContextGovernanceWiring.ts": {
+      "escapeComment": 3
+    },
+    "src/main/agent/custom-agents/Ipc.ts": {
+      "catchToEmptyValue": 1
+    },
+    "src/main/agent/skills/BundledSkillProvider.ts": {
+      "escapeComment": 1
+    },
+    "src/main/agent/skills/Ipc.ts": {
+      "catchToEmptyValue": 1
+    },
+    "src/main/agent/skills/LegacySkillMigration.ts": {
+      "escapeComment": 1
+    },
+    "src/main/agent/unattended/UnattendedRunTranscriptRecorder.ts": {
+      "escapeComment": 1
+    },
+    "src/main/bootstrap/FileLog.ts": {
+      "escapeComment": 1
+    },
+    "src/main/bootstrap/composition/externalAgentPorts.ts": {
+      "escapeComment": 1
+    },
+    "src/main/chat/Ipc.ts": {
+      "escapeComment": 1
+    },
+    "src/main/chat/Service.ts": {
+      "escapeComment": 2
+    },
+    "src/main/chat/hookProjections.ts": {
+      "escapeComment": 1
+    },
+    "src/main/chat/ledger/mirrorSidecar.ts": {
+      "escapeComment": 1
+    },
+    "src/main/desktop/IpcHelpers.ts": {
+      "escapeComment": 5
+    },
+    "src/main/execution/Runtime.ts": {
+      "escapeComment": 1
+    },
+    "src/main/hooks/VelarHookRuntime.ts": {
+      "escapeComment": 1
+    },
+    "src/main/host/commands/BackgroundTasks.ts": {
+      "catchToEmptyValue": 2
+    },
+    "src/main/host/commands/CommandHelper.ts": {
+      "escapeComment": 1
+    },
+    "src/main/ipc/TypedIpc.ts": {
+      "escapeComment": 1
+    },
+    "src/main/kernel/ModMarketClient.ts": {
+      "catchToEmptyValue": 2
+    },
+    "src/main/resources/AppResourcePluginInstaller.ts": {
+      "escapeComment": 1,
+      "catchToEmptyValue": 3
+    },
+    "src/main/storage/account/CloudAccountTokenStore.ts": {
+      "escapeComment": 1
+    },
+    "src/main/storage/chat/ActiveContextStore.ts": {
+      "escapeComment": 2
+    },
+    "src/main/storage/chat/ContextRetrievalIndexStore.ts": {
+      "catchToEmptyValue": 7
+    },
+    "src/main/storage/chat/FolderRegistryStore.ts": {
+      "catchToEmptyValue": 1
+    },
+    "src/main/storage/chat/PayloadStore.ts": {
+      "escapeComment": 3,
+      "catchToEmptyValue": 6
+    },
+    "src/main/storage/chat/StateStore.ts": {
+      "catchToEmptyValue": 7
+    },
+    "src/main/storage/core/DataRootLock.ts": {
+      "escapeComment": 2
+    },
+    "src/main/storage/core/DataRootSchemaGuard.ts": {
+      "escapeComment": 1
+    },
+    "src/main/storage/core/SerialQueue.ts": {
+      "escapeComment": 2
+    },
+    "src/main/storage/core/TempScratch.ts": {
+      "escapeComment": 1
+    },
+    "src/main/storage/feedback/FeedbackLogEvidenceReader.ts": {
+      "escapeComment": 3
+    },
+    "src/main/storage/kernel/AgentModPackStore.ts": {
+      "escapeComment": 1
+    },
+    "src/main/storage/kernel/ModPackTextAssets.ts": {
+      "catchToEmptyValue": 1
+    },
+    "src/main/storage/kernel/ModPermissionGrantStore.ts": {
+      "escapeComment": 1
+    },
+    "src/mods/agent-engines/main/runtime/EngineSessionLedger.ts": {
+      "escapeComment": 1
+    },
+    "src/mods/browser/main/BrowserUserScriptService.ts": {
+      "escapeComment": 1
+    },
+    "src/mods/browser/renderer/hooks/chat/browser/useBrowserPageStageActions.ts": {
+      "emptyCatchBlock": 4
+    },
+    "src/mods/browser/renderer/hooks/chat/browser/useBrowserUserScriptsPanel.ts": {
+      "escapeComment": 1
+    },
+    "src/mods/browser/renderer/utils/browser/browserAddress.utils.ts": {
+      "escapeComment": 4
+    },
+    "src/mods/computer-use/main/runtime/ComputerUseReadiness.ts": {
+      "escapeComment": 1
+    },
+    "src/mods/flagged-tasks/main/runtime/FlaggedTaskService.ts": {
+      "escapeComment": 1
+    },
+    "src/mods/flagged-tasks/main/storage/FlaggedTaskRepository.ts": {
+      "escapeComment": 1
+    },
+    "src/mods/image-generation/shared/main/MediaCredentialStore.ts": {
+      "escapeComment": 1
+    },
+    "src/mods/image-generation/shared/main/MediaFiles.ts": {
+      "escapeComment": 1
+    },
+    "src/mods/image-generation/shared/main/MediaProviders.ts": {
+      "escapeComment": 1
+    },
+    "src/mods/image-generation/shared/renderer/MediaGenerationSettingsSection.tsx": {
+      "catchToEmptyValue": 2
+    },
+    "src/mods/memory/main/FilesScopeRoots.ts": {
+      "escapeComment": 1
+    },
+    "src/mods/memory/main/LegacyTreeDataProbe.ts": {
+      "escapeComment": 1
+    },
+    "src/mods/memory/main/VectorIndexBackend.ts": {
+      "escapeComment": 1
+    },
+    "src/mods/memory/main/storage/SessionMemoryCaptureStore.ts": {
+      "escapeComment": 1
+    },
+    "src/mods/project/main/code/codegraph/CodeGraphBinaryResolver.ts": {
+      "escapeComment": 2
+    },
+    "src/mods/project/main/code/codegraph/CodeGraphMcpSession.ts": {
+      "escapeComment": 1
+    },
+    "src/mods/project/main/code/codegraph/CodeGraphProvider.ts": {
+      "catchToEmptyValue": 1
+    },
+    "src/mods/project/main/code/indexing/ProjectCodeIndexLifecycle.ts": {
+      "escapeComment": 1,
+      "catchToEmptyValue": 1
+    },
+    "src/mods/project/main/domain/KernelRegistry.ts": {
+      "escapeComment": 1
+    },
+    "src/mods/project/main/domain/PathContainment.ts": {
+      "escapeComment": 1
+    },
+    "src/mods/project/main/domain/ProjectMetadata.ts": {
+      "escapeComment": 2
+    },
+    "src/mods/project/main/project/DirectoryListing.ts": {
+      "catchToEmptyValue": 3
+    },
+    "src/mods/project/main/project/FileEntries.ts": {
+      "catchToEmptyValue": 2
+    },
+    "src/mods/project/main/project/ProjectDiscoveryStore.ts": {
+      "catchToEmptyValue": 3
+    },
+    "src/mods/project/main/project/ProjectGitAuthentication.ts": {
+      "escapeComment": 1
+    },
+    "src/mods/project/main/project/SearchIndex.ts": {
+      "catchToEmptyValue": 10
+    },
+    "src/mods/project/main/storage/git/NewFileTracker.ts": {
+      "catchToEmptyValue": 1
+    },
+    "src/mods/project/main/storage/git/Store.ts": {
+      "escapeComment": 1
+    },
+    "src/mods/project/renderer/features/chat/ChatProjectWorkspaceStage.tsx": {
+      "escapeComment": 1
+    },
+    "src/mods/scheduled-tasks/main/runtime/ScheduleComputation.ts": {
+      "escapeComment": 2
+    },
+    "src/mods/scheduled-tasks/main/runtime/ScheduleRuleGenerator.ts": {
+      "escapeComment": 1
+    },
+    "src/mods/scheduled-tasks/main/runtime/ScheduledTaskRepository.ts": {
+      "escapeComment": 4
+    },
+    "src/mods/scheduled-tasks/main/runtime/ScheduledTaskService.ts": {
+      "escapeComment": 1
+    },
+    "src/mods/scheduled-tasks/main/storage/ScheduledTaskTranscriptStore.ts": {
+      "escapeComment": 1
+    },
+    "src/mods/scheduled-tasks/main/tools/ScheduledTask.tool.ts": {
+      "escapeComment": 3
+    },
+    "src/mods/scheduled-tasks/renderer/components/ScheduledTaskList.tsx": {
+      "escapeComment": 1
+    },
+    "src/mods/scheduled-tasks/renderer/models/scheduleFormat.ts": {
+      "escapeComment": 2
+    },
+    "src/mods/system/main/storage/SearchStore.ts": {
+      "catchToEmptyValue": 7
+    },
+    "src/mods/web-agent-bridge/main/runtime/ExternalAgentBridgeService.ts": {
+      "escapeComment": 1
+    },
+    "src/mods/web-agent-bridge/main/runtime/ProviderWorkspaceCatalog.ts": {
+      "escapeComment": 1
+    },
+    "src/mods/web-agent-bridge/main/storage/ExternalAgentBridgeCredentialStore.ts": {
+      "escapeComment": 2
+    },
+    "src/mods/web-search/main/runtime/WebSearchCredentialStore.ts": {
+      "escapeComment": 1
+    },
+    "src/renderer/src/components/debug/panel/DebugNetworkRow.tsx": {
+      "escapeComment": 1
+    },
+    "src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts": {
+      "escapeComment": 5
+    },
+    "src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatGatewayBridges.ts": {
+      "escapeComment": 3
+    },
+    "src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatHandoffSuggestion.ts": {
+      "escapeComment": 1
+    },
+    "src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts": {
+      "escapeComment": 4
+    },
+    "src/renderer/src/hooks/chat/turncontext/useChatTurnContext.ts": {
+      "escapeComment": 1
+    },
+    "src/renderer/src/hooks/debug/debugLogBridge.ts": {
+      "escapeComment": 1
+    },
+    "src/renderer/src/hooks/debug/debugNetworkBody.utils.ts": {
+      "escapeComment": 2
+    },
+    "src/renderer/src/hooks/debug/debugPanelStore.ts": {
+      "escapeComment": 2
+    },
+    "src/renderer/src/hooks/debug/debugPreview.utils.ts": {
+      "escapeComment": 1
+    },
+    "src/renderer/src/pages/ArchivePage.tsx": {
+      "escapeComment": 1
+    },
+    "src/renderer/src/utils/app/staleModuleRecovery.ts": {
+      "escapeComment": 2
+    },
+    "src/renderer/src/utils/debug/runtimeInspectionBuffer.ts": {
+      "escapeComment": 1
+    }
+  }
+}

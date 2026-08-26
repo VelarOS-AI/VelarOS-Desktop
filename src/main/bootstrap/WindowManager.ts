@@ -29,6 +29,7 @@ import developmentAppIconPath from '../../renderer/public/velaros-icon-dev.png?a
 import { typedIpc } from '../ipc/TypedIpc'
 
 import { resolveApplicationIconVariant } from './ApplicationIdentity'
+import { resolveAllowedExternalUrl } from './ExternalOpenPolicyCore'
 import { tagVelarWindow } from './WindowIdentity'
 import {
   type InternalPopoutWindowKind,
@@ -632,7 +633,10 @@ class MainWindowManager {
           ),
         }
 
-      void shell.openExternal(details.url)
+      // 交给系统打开之前必须过协议白名单：openExternal 会唤起任意已注册 scheme。
+      const externalUrl = resolveAllowedExternalUrl(details.url)
+      if (externalUrl) void shell.openExternal(externalUrl)
+      else this.log.warn('blocked external open with disallowed protocol', { url: details.url })
       return { action: 'deny' }
     })
   }

@@ -28,8 +28,12 @@ import {
   resolveMemberExecutionBinding,
 } from '../../../shared/chat/folderExecutionBinding'
 import { storagePathService } from '../core/PathService'
+import { KeyedSerialQueue } from '../core/SerialQueue'
 
 const FolderRegistrySchemaVersion = 1
+
+/** folders.json 是单文件全局资源，没有天然的分片键，写队列取常量键。 */
+const FolderRegistryWriteKey = 'folders'
 
 /**
  * folder 注册表存储（storage/chat/folders.json）。
@@ -41,23 +45,39 @@ const FolderRegistrySchemaVersion = 1
 class ChatFolderRegistryStore {
   private readonly log = Log.tag('ChatFolderRegistryStore')
 
+  /**
+   * 写串行队列：`save()` 是标准的读-改-写，中间那个 `await`（不可变性校验的权威读）就是竞态窗口。
+   * 并发两次 save 时后写方读到的是前写方落盘**之前**的快照——绑定不可变校验在它眼里无事发生
+   * （安全不变量被绕过），落盘又把前写方的文件夹结构整体覆盖（lost update）。
+   */
+  private readonly writes = new KeyedSerialQueue()
+
   constructor(
     private readonly resolveRegistryPath: () => string = () =>
       storagePathService.getChatFoldersRegistryPath()
   ) {}
 
   public async save(snapshot: ChatFolderRegistrySnapshot): Promise<void> {
-    const normalized = this.normalizeSnapshot(snapshot, { strictExecutionBindings: true })
-    if (!normalized)
-      throw new AppError('VALIDATION', 'folder 注册表快照无效，已拒绝写入 folders.json。')
-    this.assertUniqueMemberOwnership(normalized)
-    this.assertExecutionBindingsImmutable(await this.loadAuthoritativeSnapshot(), normalized)
-    await writeJsonFileAtomically(this.resolveRegistryPath(), normalized, {
-      trailingNewline: true,
+    await this.writes.run(FolderRegistryWriteKey, async () => {
+      const normalized = this.normalizeSnapshot(snapshot, { strictExecutionBindings: true })
+      if (!normalized)
+        throw new AppError('VALIDATION', 'folder 注册表快照无效，已拒绝写入 folders.json。')
+      this.assertUniqueMemberOwnership(normalized)
+      this.assertExecutionBindingsImmutable(await this.loadAuthoritativeSnapshot(), normalized)
+      await writeJsonFileAtomically(this.resolveRegistryPath(), normalized, {
+        trailingNewline: true,
+      })
     })
   }
 
-  /** beforeunload 同步保存。 */
+  /**
+   * beforeunload 同步保存。
+   *
+   * 同步方法进不了 Promise 队列，所以它与 `save()` 之间仍有一条窄窗口：异步写已完成权威读、
+   * 尚未落盘时，本方法写下的内容会被随后落地的异步写覆盖。本方法自身的读-改-写是原子的
+   * （同步 IO 期间事件循环不推进），窗口只存在于「同步保存与在途异步保存交叠」这一种情形。
+   * 根治要么让写队列可同步排空，要么按判决让同步 IPC 落盘整体退役。
+   */
   public saveSync(snapshot: ChatFolderRegistrySnapshot): void {
     const normalized = this.normalizeSnapshot(snapshot, { strictExecutionBindings: true })
     if (!normalized)
@@ -211,6 +231,13 @@ class ChatFolderRegistryStore {
       ? record.memberSessionIds.filter((memberId): memberId is string => isNonBlankString(memberId))
       : []
     const memberSessionIdSet = new Set(memberSessionIds)
+    const memberExecutionBindings = this.normalizeMemberExecutionBindings(
+      record.memberExecutionBindings,
+      { folderId: id, memberSessionIdSet, strict: !!options.strictExecutionBindings }
+    )
+    // 绑定本体非法 = 权威源坏了，与 folder 级同款 fail-closed（见上）：宽容读到这里就得停，
+    // 否则「读不懂的绑定」会被降级成「没有绑定」，等于把外部引擎会话悄悄路由回 Solo 运行时。
+    if (!memberExecutionBindings) return null
     const archivedMemberIds = new Set<string>()
     const archivedMembers = isArray(record.archivedMembers)
       ? record.archivedMembers.flatMap((value) => {
@@ -228,6 +255,9 @@ class ChatFolderRegistryStore {
         })
       : []
 
+    // `satisfies` 把返回键集钉死在类型定义上：归一化器是反腐层，**它必须对字段集穷举负责**。
+    // 上游 ChatFolderRegistryEntry 新增字段（哪怕是可选字段）而这里忘了跟进，是编译期红灯，
+    // 不再是 `memberExecutionBindings` 那样「每存一次盘悄悄抹一次」的静默数据丢失。
     return {
       id,
       title: isString(record.title) ? record.title : '',
@@ -239,13 +269,53 @@ class ChatFolderRegistryStore {
       // 归一化只写回本对象列出的字段，旧字段读进来即消失，下一次落盘自然不再出现。
       archivedMembers,
       executionBinding,
+      memberExecutionBindings,
       createdAt: isNumber(record.createdAt) ? record.createdAt : Date.now(),
       updatedAt: isNumber(record.updatedAt) ? record.updatedAt : Date.now(),
       memberSessionIds,
       activeMemberSessionId: isString(record.activeMemberSessionId)
         ? record.activeMemberSessionId
         : (memberSessionIds[0] ?? ''),
+    } satisfies Record<keyof ChatFolderRegistryEntry, unknown>
+  }
+
+  /**
+   * 成员级执行体绑定的归一化（**写入面唯一权威**，见 shared/chat/folderExecutionBinding）。
+   *
+   * 绑定本体按 folder 级同款规则逐条校验；非法时返回 null 让调用方走 fail-closed 分支。
+   * 孤儿绑定（指不到本 folder 成员）与重复成员静默丢弃：与 `archivedMembers` 同款，
+   * 它们影响不到路由——路由是先按成员归属找 folder，再在 folder 内查表。
+   */
+  private normalizeMemberExecutionBindings(
+    value: unknown,
+    context: { folderId: string; memberSessionIdSet: Set<string>; strict: boolean }
+  ): Nullable<NonNullable<ChatFolderRegistryEntry['memberExecutionBindings']>> {
+    const bindings: NonNullable<ChatFolderRegistryEntry['memberExecutionBindings']> = []
+    const boundMemberIds = new Set<string>()
+    for (const item of isArray(value) ? value : []) {
+      const entry = asRecord(item)
+      const memberSessionId = trimmedStringOrEmpty(entry?.memberSessionId)
+      if (
+        !memberSessionId ||
+        !context.memberSessionIdSet.has(memberSessionId) ||
+        boundMemberIds.has(memberSessionId)
+      )
+        continue
+      const binding = this.normalizeExecutionBinding(entry)
+      if (!binding) {
+        if (context.strict)
+          throw new AppError(
+            'INVARIANT',
+            'folders.json 含有非法 memberExecutionBindings，已拒绝执行体路由。',
+            undefined,
+            { folderId: context.folderId, memberSessionId }
+          )
+        return null
+      }
+      boundMemberIds.add(memberSessionId)
+      bindings.push({ memberSessionId, ...binding })
     }
+    return bindings
   }
 
   private normalizeExecutionBinding(value: unknown): ChatFolderRegistryEntry['executionBinding'] {

@@ -1,13 +1,11 @@
-/**
- * 浏览器 webview 的共享登录态 partition。
- *
- * 登录态全局化：所有会话共用一个持久 profile（像真实浏览器的默认 profile），
- * 登录一次全会话可用；文件产物仍按「会话 + 站点」隔离在成员目录 browser/ 分区。
- * 旧的按会话 partition（persist:velaros-chat-session-<id>）已废弃，
- * 遗留数据由主进程启动时 GC（cleanupLegacyBrowserPartitions）。
- */
-const SharedBrowserWebviewPartition = 'persist:velaros-browser'
+import { SharedBrowserWebviewPartition } from '../../../shared/browserWebviewPartition'
 
+/**
+ * 浏览器 webview 的分区解析入口。
+ *
+ * 分区名统一由 `shared/browserWebviewPartition` 登记：主进程按同一份清单给每个分区
+ * 安装 fail-closed 权限基线，渲染层不再自持字面量，杜绝「新建分区没人配策略」。
+ */
 export function createChatSessionWebviewPartition(_sessionId: string): string {
   return SharedBrowserWebviewPartition
 }

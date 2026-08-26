@@ -14,6 +14,7 @@ import {
   shouldAdmitRendererIpcPermission,
 } from '../security/RendererIpcAdmission'
 import { defaultRendererPermissionRequestGateway } from '../security/RendererPermissionRequestGateway'
+import { installBrowserWebviewPartitionPermissionPolicies } from '../security/WebviewPartitionPermissionPolicy'
 import { storagePathService } from '../storage/core/PathService'
 
 import { backendLogNotificationTransport, mainFileLog } from './FileLog'
@@ -67,6 +68,7 @@ class MainProcessEnvironment {
     this.configureWebAuthn()
     this.configureModelRuntimeHost()
     this.configureRendererPermissions()
+    this.configureBrowserWebviewPartitionPermissions()
     this.registerAppIpcHandlers()
     this.cleanupLegacyBrowserPartitions()
     this.clearDevHttpCache()
@@ -191,6 +193,27 @@ class MainProcessEnvironment {
         )
       }
     )
+    // 壳自己的会话不需要 USB / HID / 串口，默认会话上也一并关死。
+    session.defaultSession.setDevicePermissionHandler(() => false)
+  }
+
+  /**
+   * 浏览器空间的 webview 分区权限基线。
+   *
+   * 分区是独立的安全域：默认会话上装的权限门对它一概无效，而 Electron 对没装处理器的
+   * 会话按 Chromium 默认策略放行。浏览器空间的页面是 agent 自动导航过去的，用户对
+   * 「我现在在哪个站上」没有直觉，静默放行摄像头/麦克风/地理位置的可感知度接近零。
+   *
+   * 所以这里在 app ready、webview 挂载之前，按登记清单给每个分区装齐 fail-closed 基线，
+   * 而不是等浏览器运行时 attach 会话时才顺带补上。
+   */
+  private configureBrowserWebviewPartitionPermissions(): void {
+    const configuredPartitions = installBrowserWebviewPartitionPermissionPolicies((partition) =>
+      session.fromPartition(partition)
+    )
+    this.log.info('installed webview partition permission policy', {
+      partitions: configuredPartitions,
+    })
   }
 
   private registerAppIpcHandlers(): void {

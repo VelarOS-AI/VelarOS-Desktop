@@ -1,14 +1,43 @@
 #!/usr/bin/env node
 // 用途：通过本机 Velar hooks endpoint 调试对话、工作区成员和运行态。
 import { randomUUID } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { basename, extname, join, resolve } from 'node:path'
 
 import { parseHookFlags } from './velar-hooks-args.mjs'
 
-const DefaultEndpointFile = join(tmpdir(), 'velaros-hooks-endpoint.json')
+const EndpointFileName = 'velaros-hooks-endpoint.json'
+/** 旧版本把 endpoint（含 token）写在共享临时目录；只作为兜底候选保留。 */
+const LegacyEndpointFile = join(tmpdir(), EndpointFileName)
+
+/**
+ * 主进程把 endpoint 凭据写在 Electron userData 下（开发态被隔离到 `<cwd>/.data/electron`），
+ * 这里按同一规则反推候选路径，取第一个存在的文件。
+ */
+function resolveDefaultEndpointFiles() {
+  const devDataRoot = process.env.VELAROS_DATA_ROOT || join(process.cwd(), '.data')
+  const packagedUserDataRoot =
+    process.platform === 'darwin'
+      ? join(homedir(), 'Library', 'Application Support')
+      : process.platform === 'win32'
+        ? process.env.APPDATA || join(homedir(), 'AppData', 'Roaming')
+        : process.env.XDG_CONFIG_HOME || join(homedir(), '.config')
+
+  return [
+    join(devDataRoot, 'electron', EndpointFileName),
+    join(packagedUserDataRoot, 'VelarOS Desktop', EndpointFileName),
+    LegacyEndpointFile,
+  ]
+}
+
+function resolveDefaultEndpointFile() {
+  const candidates = resolveDefaultEndpointFiles()
+  return candidates.find((candidate) => existsSync(candidate)) || candidates[0]
+}
+
+const DefaultEndpointFile = resolveDefaultEndpointFiles()[0]
 const HooksLoginRequiredMessage = 'VelarOS Hooks 暂不可用，请先打开客户端并登录。'
 
 function printUsage() {
@@ -100,7 +129,7 @@ async function resolveEndpoint() {
     }
   }
 
-  const endpointFile = process.env.VELAR_HOOKS_ENDPOINT_FILE || DefaultEndpointFile
+  const endpointFile = process.env.VELAR_HOOKS_ENDPOINT_FILE || resolveDefaultEndpointFile()
   const raw = await readFile(endpointFile, 'utf8').catch((error) => {
     throw createHookClientError(
       'HOOKS_UNAVAILABLE',

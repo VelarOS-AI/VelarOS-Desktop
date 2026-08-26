@@ -31,7 +31,8 @@ import type {
  *
  * 三条防线（越界即拒载，不降级、不静默）：
  *  ① **相对路径**：绝对路径 / 盘符路径一律拒——mod 声明的是「我包里的文件」，不是「机器上的文件」；
- *  ② **目录包含**：解析后必须仍在 pack 目录内（`..` 逃逸、符号链接式写法一并挡掉）；
+ *  ② **目录包含**：解析后必须仍在 pack 目录内（`..` 逃逸、`./` 绕写一并挡掉）。这一层是**纯词法**的，
+ *     挡不住符号链接——真实路径的包含校验由注入的 reader 在 storage 边界做（见 {@link ModShellAssetReader}）；
  *  ③ **扩展名白名单 + 体积上限**：按载荷种类取白名单（`.html`/`.htm` 或 `.js`/`.mjs`），且有字节上限。
  *
  * **为什么不给渲染进程一条读 mod 文件的 IPC**：那会开出一条「渲染层可读任意 pack 文件」的通道，
@@ -92,7 +93,14 @@ export function resolveModPackAssetPath(
   return { ok: true, path: target }
 }
 
-/** 有界读取端口：由 ModService 注入真实 `readFile`，探针注入假读。 */
+/**
+ * 有界读取端口：由 ModService 注入真实读盘（`AgentModPackStore.readPackAsset`），探针注入假读。
+ *
+ * **符号链接那一半防线落在这里**：本模块是纯函数（只依赖 `node:path`，架构守卫禁止 kernel 层直连
+ * `node:fs`），词法校验挡不住「包内一个名为 `panel.js`、实指 `~/.ssh/id_rsa` 的软链」。真实路径的
+ * 包含校验只能由持有 pack 目录的 reader 在读之前做——两层各测各的：词法越界脱离文件系统单测，
+ * realpath 越界在 storage 边界单测。
+ */
 export type ModShellAssetReader = (absolutePath: string) => Promise<string>
 
 interface ModShellAssetResolutionContext {

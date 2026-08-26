@@ -32,6 +32,8 @@ import { DesktopPromptFeaturePolicy } from '../agent/PromptFeaturePolicy'
 
 import type { ToolProvider, ToolRegistration } from './Provider'
 import { describeProvider } from './Provider'
+import type { ProjectedToolIdentity } from './ToolContextProjection'
+import { projectToolContext } from './ToolContextProjection'
 import { isStructuredToolDescription } from './ToolDescription'
 import { ToolSurfaceCatalog } from './ToolSurfaceCatalog'
 import type { ToolCategoryId, ToolContext, ToolPermission, VelaTool } from './ToolTypes'
@@ -125,7 +127,8 @@ class ToolRegistry {
     this.registry.set(name, {
       descriptorId: name,
       registrationSignature: this.nextRegistrationSignature(name, provider),
-      tool: t,
+      // 注册即收窄：入表的是按声明投影过能力的工具，注册表本身不再持有 ambient authority 的那份。
+      tool: this.withCapabilityProjection(name, t, categoryId),
       categoryId,
       providerId: provider?.id,
       providerKind: provider?.kind,
@@ -318,7 +321,10 @@ class ToolRegistry {
    *   1. 允许列表：只暴露指定名称的工具（子智能体场景用于限制工具集）。
    *   2. 权限集合：工具声明的权限必须全部在已授权权限内才能使用。
    *      没有通过权限检查的工具不会出现在模型工具列表里，而不是运行时报错。
-   *      这是"工具即能力边界"原则的执行点。
+   *
+   * **这里管的是可见性，不是权柄**——别再把这段注释当成「工具即能力边界」的全部执行点。
+   * 权柄那一半在注册期：{@link withCapabilityProjection} 按声明投影上下文，未声明的能力槽位
+   * 工具的代码根本碰不到。两处缺一个，权限就退回成设置页上的标签。
    */
   public toAiTools(
     ctx: ToolContext,
@@ -617,6 +623,88 @@ class ToolRegistry {
       total += this.surfaceCatalog.estimateForProfile(name, entry.tool, profile)
     }
     return total
+  }
+
+  /**
+   * 把工具包成「只看得见自己声明过的能力槽位」的版本。
+   *
+   * 收窄发生在**注册期**而不是取用期，理由是接触 `ToolContext` 的入口不止 `execute` 一个：
+   * `isAvailable` / `unavailableReason` 每轮都被可见性过滤调用，surface 的 `normalize` 在参数
+   * 解析阶段被调用——它们同样是工具作者写的代码。只包 `execute` 等于把门锁在正门、后窗大开。
+   * 包一次入表，后续所有消费方（可见性过滤、执行策略、schema 派生）自动拿到收窄后的那份。
+   *
+   * 描述、schema、权限、capabilities 等元信息原样透传：投影只改「拿得到什么」，不改「长什么样」。
+   *
+   * **可见性谓词的越权按「这一个工具不可用」收场，不往外抛**：`listAvailableEntries` 对全量工具
+   * 逐个调 `isAvailable` 且不设兜底，让它抛出去等于一个工具声明缺失就打掉整轮工具面。fail-closed
+   * 的正确形状在这里是「隐藏这个工具」，不是「让所有工具消失」。执行期越权仍然照抛。
+   */
+  private withCapabilityProjection(
+    name: string,
+    toolDefinition: AnyVelaTool,
+    categoryId: ToolCategoryId
+  ): AnyVelaTool {
+    const identity: ProjectedToolIdentity = {
+      toolName: name,
+      categoryId,
+      permissions: toolDefinition.permissions ?? [],
+    }
+    const project = (ctx: ToolContext): ToolContext => projectToolContext(ctx, identity)
+    const surfaces = toolDefinition.surfaces
+    const { isAvailable, unavailableReason } = toolDefinition
+
+    return {
+      ...toolDefinition,
+      ...(isAvailable
+        ? {
+            isAvailable: (ctx: ToolContext) => {
+              try {
+                return isAvailable(project(ctx))
+              } catch (error) {
+                this.logCapabilityProjectionDenial(name, 'isAvailable', error)
+                return false
+              }
+            },
+          }
+        : {}),
+      ...(unavailableReason
+        ? {
+            unavailableReason: (ctx: ToolContext) => {
+              try {
+                return unavailableReason(project(ctx))
+              } catch (error) {
+                this.logCapabilityProjectionDenial(name, 'unavailableReason', error)
+                return '工具访问了未声明的能力，已被权限投影拦下；请检查其权限声明。'
+              }
+            },
+          }
+        : {}),
+      ...(surfaces
+        ? {
+            surfaces: Object.fromEntries(
+              Object.entries(surfaces).map(([profileId, surface]) => [
+                profileId,
+                surface?.normalize
+                  ? {
+                      ...surface,
+                      normalize: (input: any, ctx: ToolContext) =>
+                        surface.normalize!(input, project(ctx)),
+                    }
+                  : surface,
+              ])
+            ) as AnyVelaTool['surfaces'],
+          }
+        : {}),
+      execute: (input, ctx: ToolContext) => toolDefinition.execute(input, project(ctx)),
+    }
+  }
+
+  private logCapabilityProjectionDenial(name: string, stage: string, error: unknown): void {
+    this.log.warn('tool hidden by capability projection', {
+      name,
+      stage,
+      message: AppError.getMessage(error),
+    })
   }
 
   private structureDescription(categoryId: ToolCategoryId, description: string): string {

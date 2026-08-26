@@ -363,6 +363,39 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.rare,
     summary: '清理完死导出后收紧 dead-exports 基线。',
   },
+  'check:normalize-keys': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary:
+      '棘轮：normalize* 函数返回的对象必须穷举其声明返回类型的字段集，漏字段即红（豁免写 `// normalize-drop: <字段> -- <原因>`）。',
+  },
+  'check:normalize-keys:update': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.rare,
+    summary: '补齐归一化器字段后收紧 normalize-keys 基线。',
+  },
+  'check:ipc-risk': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary:
+      '安全边界门：每条 renderer request 通道必须显式分级（高危名单或带理由的低危登记表），高危通道必须有 zod 参数 schema。',
+  },
+  'check:ipc-risk:update': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.rare,
+    summary: '裁决完低危通道或删掉通道后收紧 IPC 低危登记表。',
+  },
+  'check:silent-catch': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary:
+      '棘轮：静默吞错逃生口（silent-catch-ok 注释 / .catch(() => 空值) / 空 catch 块）逐文件冻结，只准降不准升。',
+  },
+  'check:silent-catch:update': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.rare,
+    summary: '清理完静默吞错后收紧逃生口基线。',
+  },
   'check:integration:memory': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.packageMaintainer,
