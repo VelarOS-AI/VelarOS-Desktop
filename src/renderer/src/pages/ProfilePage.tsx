@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactElement, useMemo, useState } from 'react'
+import { type CSSProperties, type ReactElement, useEffect, useMemo, useState } from 'react'
 import { FeedbackModId, ProblemFeedbackSkillId } from '@mods/feedback/identity'
 import { SystemModId } from '@mods/system/identity'
 import {
@@ -6,15 +6,20 @@ import {
   ChartLineUpIcon,
   ChatCircleTextIcon,
   CheckCircleIcon,
+  CoinsIcon,
+  CopyIcon,
   DownloadSimpleIcon,
   RobotIcon,
   UserCircleIcon,
+  UsersThreeIcon,
 } from '@phosphor-icons/react'
 import { isEmpty, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Badge } from '@velaros-ai/ui/primitives/display/Badge'
 import { useNavigate } from 'react-router-dom'
+
+import type { CloudAccountRewardsSnapshot } from '@velaros/ipc'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { FeedbackDialog } from '@components/account/FeedbackDialog'
@@ -65,7 +70,7 @@ function formatEstimatedUsd(value: number): string {
 export default function ProfilePage(): ReactElement {
   const navigate = useNavigate()
   const { locale, t } = useI18n()
-  const { state, refresh, openAccountPage } = useCloudAccount()
+  const { state, refresh, getRewards, openAccountPage } = useCloudAccount()
   const { catalog: pricingCatalog } = useModelPricing()
   const modOverview = useShellModOverview()
   const feedbackModActive = isAgentModActiveInOverview(modOverview, FeedbackModId)
@@ -75,9 +80,29 @@ export default function ProfilePage(): ReactElement {
   const hydrated = useChatStore((store) => store.diskSessionHydrated)
   const [now] = useState(Date.now)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [rewards, setRewards] = useState<Nullable<CloudAccountRewardsSnapshot>>(null)
   const [openingAgentFeedback, setOpeningAgentFeedback] = useState(false)
   const [manualUpdateCheck, setManualUpdateCheck] = useState<'idle' | 'current' | 'error'>('idle')
   const desktopUpdate = useDesktopUpdateState()
+  const accountId = state.status === 'ready' ? state.snapshot.account.id : undefined
+
+  useEffect(() => {
+    if (!accountId) {
+      setRewards(null)
+      return
+    }
+    let active = true
+    void getRewards()
+      .then((snapshot) => {
+        if (active) setRewards(snapshot)
+      })
+      .catch((error) => {
+        Log.tag('ProfilePage').caught('load account rewards failed', error)
+      })
+    return () => {
+      active = false
+    }
+  }, [accountId, getRewards])
 
   const updateChannelLabel = import.meta.env.DEV
     ? t('account.profileUpdateChannelDevelopment')
@@ -328,6 +353,86 @@ export default function ProfilePage(): ReactElement {
             <span>{t('account.profileDesktopVersion')}</span>
           </div>
         </section>
+
+        {rewards && (
+          <section className={styles.rewardsGrid}>
+            <article className={styles.rewardCard}>
+              <div className={styles.rewardCardHeader}>
+                <UsersThreeIcon size={20} />
+                <span>{t('account.profileReferral')}</span>
+              </div>
+              <strong>{t('account.profileInviteFriends')}</strong>
+              <p>
+                {t('account.profileReferralDescription', {
+                  credits: rewards.referral.rewardCreditsPerRegistration,
+                })}
+              </p>
+              <div className={styles.inviteLink}>
+                <code>{rewards.referral.inviteUrl}</code>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void navigator.clipboard.writeText(rewards.referral.inviteUrl)}
+                >
+                  <CopyIcon size={14} />
+                  {t('account.profileCopyInvite')}
+                </Button>
+              </div>
+              <small>
+                {t('account.profileReferralProgress', {
+                  count: rewards.referral.registeredCount,
+                  credits: rewards.referral.rewardedCredits,
+                })}
+              </small>
+            </article>
+
+            <article className={styles.rewardCard}>
+              <div className={styles.rewardCardHeader}>
+                <CoinsIcon size={20} />
+                <span>{t('account.profileCredits')}</span>
+              </div>
+              <strong className={styles.creditBalance}>
+                {rewards.credits.balance.toLocaleString(locale)}
+              </strong>
+              <p>{t('account.profileCreditsPromise')}</p>
+              <div className={styles.creditTotals}>
+                <span>
+                  {t('account.profileCreditsEarned')}
+                  <strong>{rewards.credits.totalEarned.toLocaleString(locale)}</strong>
+                </span>
+                <span>
+                  {t('account.profileCreditsUsed')}
+                  <strong>{rewards.credits.totalUsed.toLocaleString(locale)}</strong>
+                </span>
+              </div>
+            </article>
+
+            <article className={`${styles.rewardCard} ${styles.rewardActivityCard}`}>
+              <div className={styles.rewardCardHeader}>
+                <ChartLineUpIcon size={20} />
+                <span>{t('account.profileCreditActivity')}</span>
+              </div>
+              <div className={styles.creditActivity}>
+                {rewards.credits.activity.length > 0 ? (
+                  rewards.credits.activity.map((item) => (
+                    <div key={item.id}>
+                      <span>
+                        <strong>{item.label}</strong>
+                        <small>{formatAccountDate(locale, item.createdAt)}</small>
+                      </span>
+                      <b data-kind={item.kind}>
+                        {item.kind === 'earned' ? '+' : '-'}
+                        {item.credits.toLocaleString(locale)}
+                      </b>
+                    </div>
+                  ))
+                ) : (
+                  <p>{t('account.profileNoCreditActivity')}</p>
+                )}
+              </div>
+            </article>
+          </section>
+        )}
 
         <div className={styles.contentGrid}>
           <section className={styles.usageSection}>

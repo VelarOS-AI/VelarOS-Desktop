@@ -141,6 +141,7 @@ import type {
   AppResourcePluginId,
   CloudAccountGoogleSignInRequest,
   CloudAccountPageTarget,
+  CloudAccountRewardsSnapshot,
   CloudAccountSignInRequest,
   CloudAccountSnapshot,
   CloudFeedbackSubmission,
@@ -421,6 +422,10 @@ export type IpcRequestContracts = {
   >
   [IpcChannel.Account_SignOut]: IpcRequestContract<void, Result<void>>
   [IpcChannel.Account_GetSnapshot]: IpcRequestContract<void, Result<CloudAccountSnapshot>>
+  [IpcChannel.Account_GetRewards]: IpcRequestContract<
+    void,
+    Result<CloudAccountRewardsSnapshot>
+  >
   [IpcChannel.Account_GetPublicModelCostCatalog]: IpcRequestContract<
     void,
     Result<ModelPricingCatalog>

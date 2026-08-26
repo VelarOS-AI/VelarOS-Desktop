@@ -409,6 +409,7 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Account_SignInGoogle]: single(CloudAccountGoogleSignInRequestSchema),
   [IpcChannel.Account_SignOut]: EmptyArgsSchema,
   [IpcChannel.Account_GetSnapshot]: EmptyArgsSchema,
+  [IpcChannel.Account_GetRewards]: EmptyArgsSchema,
   [IpcChannel.Account_GetPublicModelCostCatalog]: EmptyArgsSchema,
   [IpcChannel.Account_UpdateManagedModelSelection]: single(
     z.string().trim().min(1).max(200).regex(/^[A-Za-z0-9][A-Za-z0-9._~:/-]*$/u)

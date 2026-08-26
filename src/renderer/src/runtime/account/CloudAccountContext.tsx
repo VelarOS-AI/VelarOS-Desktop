@@ -11,7 +11,7 @@ import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { useLocation } from 'react-router-dom'
 
-import type { CloudAccountPageTarget } from '@velaros/ipc'
+import type { CloudAccountPageTarget, CloudAccountRewardsSnapshot } from '@velaros/ipc'
 import type { CloudWebsitePageTarget } from '@velaros/ipc'
 
 import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
@@ -21,6 +21,7 @@ import { rendererIpc, rendererIpcAvailable } from '@/ipc'
 import {
   type CloudAccountBridge,
   CloudAccountPreviewQueryKey,
+  CloudAccountPreviewRewards,
   CloudAccountPreviewSnapshot,
   type CloudAccountState,
   type CloudFeatureAccessSnapshot,
@@ -41,6 +42,7 @@ interface CloudAccountContextValue {
   readonly signInWithGoogle: () => Promise<void>
   readonly signOut: () => Promise<void>
   readonly submitFeedback: (input: FeedbackSubmission) => Promise<{ readonly id: string }>
+  readonly getRewards: () => Promise<CloudAccountRewardsSnapshot>
   readonly updateManagedModelSelection: (model: string) => Promise<void>
   readonly openWebsitePage: (target: CloudWebsitePageTarget) => Promise<void>
   readonly openAccountPage: (target: CloudAccountPageTarget) => Promise<void>
@@ -78,6 +80,7 @@ export function readCloudAccountBridge(): CloudAccountBridge | undefined {
       ),
     signInWithGoogle: () => unwrap(rendererIpc.app.account.signInCloudAccountWithGoogle({})),
     getSnapshot: () => unwrap(rendererIpc.app.account.getCloudAccountSnapshot()),
+    getRewards: () => unwrap(rendererIpc.app.account.getCloudAccountRewards()),
     getPublicModelCostCatalog: () => unwrap(rendererIpc.app.account.getPublicModelCostCatalog()),
     updateManagedModelSelection: (model) =>
       unwrap(rendererIpc.app.account.updateCloudManagedModelSelection(model)),
@@ -207,6 +210,13 @@ export function CloudAccountProvider({
     },
     [invokeAuthenticated, previewEnabled]
   )
+
+  const getRewards = useCallback(async (): Promise<CloudAccountRewardsSnapshot> => {
+    if (previewEnabled) return CloudAccountPreviewRewards
+    const bridge = readCloudAccountBridge()
+    if (!bridge) throw new AppError('NETWORK', '请先登录 VelarOS。')
+    return invokeAuthenticated(() => bridge.getRewards())
+  }, [invokeAuthenticated, previewEnabled])
 
   const updateManagedModelSelection = useCallback(
     async (model: string): Promise<void> => {
@@ -365,6 +375,7 @@ export function CloudAccountProvider({
     signInWithGoogle,
     signOut,
     submitFeedback,
+    getRewards,
     updateManagedModelSelection,
     openWebsitePage,
     openAccountPage,

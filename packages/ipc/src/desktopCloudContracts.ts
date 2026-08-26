@@ -29,6 +29,35 @@ export interface CloudAccountSnapshot {
   runtime?: CloudAccountRuntimeStatus
 }
 
+export interface CloudAccountRewardActivity {
+  id: string
+  kind: 'earned' | 'spent'
+  credits: number
+  label: string
+  status: 'completed' | 'pending' | 'failed'
+  createdAt: string
+}
+
+export interface CloudAccountRewardsSnapshot {
+  referral: {
+    code: string
+    inviteUrl: string
+    registeredCount: number
+    rewardedCredits: number
+    rewardCreditsPerRegistration: number
+    maxRewardedInvites: number
+    remainingRewardSlots: number
+  }
+  credits: {
+    balance: number
+    totalEarned: number
+    totalUsed: number
+    availableAfterServiceLaunch: true
+    activity: readonly CloudAccountRewardActivity[]
+  }
+  updatedAt: string
+}
+
 export interface CloudAccountRuntimeStatus {
   connection: 'online' | 'offline-grace'
   endpoint?: string

@@ -17,6 +17,7 @@ export class CloudAccountIpc extends IpcEndpoint {
     this.handleResult(IpcChannel.Account_SignInGoogle, () => this.service.signInWithGoogle())
     this.handleResult(IpcChannel.Account_SignOut, () => this.service.signOut())
     this.handleResult(IpcChannel.Account_GetSnapshot, () => this.service.getSnapshot())
+    this.handleResult(IpcChannel.Account_GetRewards, () => this.service.getRewards())
     this.handleResult(IpcChannel.Account_GetPublicModelCostCatalog, () =>
       this.service.getPublicModelCostCatalog()
     )

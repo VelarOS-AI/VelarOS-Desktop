@@ -102,6 +102,84 @@
   @apply text-muted-foreground;
 }
 
+.rewardsGrid {
+  @apply mt-7 grid gap-3;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.rewardCard {
+  @apply min-w-0 rounded-[15px] border border-border bg-card p-5;
+}
+
+.rewardCardHeader {
+  @apply mb-4 flex items-center gap-2 text-xs text-muted-foreground;
+}
+
+.rewardCard > strong {
+  @apply block text-lg font-semibold tracking-tight text-foreground;
+}
+
+.rewardCard > p {
+  @apply mb-0 mt-2 text-xs leading-5 text-muted-foreground;
+}
+
+.inviteLink {
+  @apply mt-4 flex items-center gap-2;
+}
+
+.inviteLink code {
+  @apply min-w-0 flex-1 truncate rounded-lg bg-muted px-3 py-2 text-[11px] text-muted-foreground;
+}
+
+.rewardCard > small {
+  @apply mt-3 block text-[11px] text-muted-foreground;
+}
+
+.creditBalance {
+  font-size: 30px;
+}
+
+.creditTotals {
+  @apply mt-4 grid grid-cols-2 gap-2;
+}
+
+.creditTotals > span {
+  @apply rounded-lg bg-muted px-3 py-2 text-[11px] text-muted-foreground;
+}
+
+.creditTotals strong {
+  @apply mt-1 block text-sm text-foreground;
+}
+
+.rewardActivityCard {
+  grid-column: 1 / -1;
+}
+
+.creditActivity {
+  @apply grid;
+}
+
+.creditActivity > div {
+  @apply flex items-center justify-between gap-4 border-t border-border py-3;
+}
+
+.creditActivity > div:first-child {
+  @apply border-t-0;
+}
+
+.creditActivity span,
+.creditActivity small {
+  @apply block;
+}
+
+.creditActivity small {
+  @apply mt-1 text-[11px] text-muted-foreground;
+}
+
+.creditActivity b[data-kind='earned'] {
+  @apply text-primary;
+}
+
 .updateCheckIcon[data-spinning='true'] {
   animation: profile-spin 1s linear infinite;
 }
@@ -272,6 +350,14 @@
 
   .summary > div:nth-child(n + 3) {
     @apply border-t border-border;
+  }
+
+  .rewardsGrid {
+    @apply grid-cols-1;
+  }
+
+  .rewardActivityCard {
+    grid-column: auto;
   }
 }
 

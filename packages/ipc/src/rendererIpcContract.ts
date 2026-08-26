@@ -146,6 +146,7 @@ import type {
   ChatConfig,
   CloudAccountGoogleSignInRequest,
   CloudAccountPageTarget,
+  CloudAccountRewardsSnapshot,
   CloudAccountSignInRequest,
   CloudAccountSnapshot,
   CloudFeedbackSubmission,
@@ -324,6 +325,7 @@ export interface RendererIpcMethodTable {
   ) => Promise<Result<CloudAccountSnapshot>>
   signOutCloudAccount: () => Promise<Result<void>>
   getCloudAccountSnapshot: () => Promise<Result<CloudAccountSnapshot>>
+  getCloudAccountRewards: () => Promise<Result<CloudAccountRewardsSnapshot>>
   getPublicModelCostCatalog: () => Promise<Result<ModelPricingCatalog>>
   updateCloudManagedModelSelection: (
     model: string
@@ -860,6 +862,7 @@ export interface RendererIpcApi {
       | 'signInCloudAccountWithGoogle'
       | 'signOutCloudAccount'
       | 'getCloudAccountSnapshot'
+      | 'getCloudAccountRewards'
       | 'getPublicModelCostCatalog'
       | 'updateCloudManagedModelSelection'
       | 'submitCloudAccountFeedback'

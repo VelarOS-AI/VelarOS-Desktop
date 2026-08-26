@@ -42,6 +42,7 @@ export const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new S
   IpcChannel.Account_SignInGoogle,
   IpcChannel.Account_SignOut,
   IpcChannel.Account_GetSnapshot,
+  IpcChannel.Account_GetRewards,
   IpcChannel.Account_GetPublicModelCostCatalog,
   IpcChannel.Account_UpdateManagedModelSelection,
   IpcChannel.Account_SubmitFeedback,

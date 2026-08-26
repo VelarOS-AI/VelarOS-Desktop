@@ -6,7 +6,6 @@ import {
   DownloadSimpleIcon,
   MapTrifoldIcon,
   PuzzlePieceIcon,
-  SealCheckIcon,
   ShieldCheckIcon,
   SignInIcon,
   SignOutIcon,
@@ -140,11 +139,6 @@ export function SidebarAccountMenu({
                 <span className={styles.administratorBadge}>
                   <ShieldCheckIcon size={12} weight="fill" />
                   {t('account.administratorAccount')}
-                </span>
-              ) : snapshot?.account.official ? (
-                <span className={styles.officialBadge}>
-                  <SealCheckIcon size={12} weight="fill" />
-                  {t('account.officialAccount')}
                 </span>
               ) : null}
             </div>

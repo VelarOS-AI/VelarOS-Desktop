@@ -100,6 +100,7 @@ export const rendererIpc = {
         invokeIpc(IpcChannel.Account_SignInGoogle, request ?? {}),
       signOutCloudAccount: () => invokeIpc(IpcChannel.Account_SignOut),
       getCloudAccountSnapshot: () => invokeIpc(IpcChannel.Account_GetSnapshot),
+      getCloudAccountRewards: () => invokeIpc(IpcChannel.Account_GetRewards),
       getPublicModelCostCatalog: () => invokeIpc(IpcChannel.Account_GetPublicModelCostCatalog),
       updateCloudManagedModelSelection: (model) =>
         invokeIpc(IpcChannel.Account_UpdateManagedModelSelection, model),

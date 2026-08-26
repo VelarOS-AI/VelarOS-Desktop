@@ -71,6 +71,18 @@ export const enUSMessages = {
     profileSoftwareOpen: 'Core software capabilities are free',
     profileSoftwareOpenDescription:
       'VelarOS Desktop, Mods, and plugins are free to use, with no subscription or paywall.',
+    profileReferral: 'Referral rewards',
+    profileInviteFriends: 'Invite friends to VelarOS',
+    profileReferralDescription: 'Earn {credits} credits for each completed registration.',
+    profileCopyInvite: 'Copy link',
+    profileReferralProgress: '{count} registrations · {credits} credits earned',
+    profileCredits: 'VelarOS Credits',
+    profileCreditsPromise:
+      'Credits are recorded now and can be used when VelarOS services launch.',
+    profileCreditsEarned: 'Earned',
+    profileCreditsUsed: 'Used',
+    profileCreditActivity: 'Credit activity',
+    profileNoCreditActivity: 'No credit activity yet.',
     profileDesktopVersion: 'VelarOS Desktop',
     profileUpdateChannelStable: 'Stable',
     profileUpdateChannelCanary: 'Preview',

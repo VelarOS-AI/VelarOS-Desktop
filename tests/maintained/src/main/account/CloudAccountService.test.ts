@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import os from 'node:os'
-import { CloudAccountSnapshot, CloudPasswordSession } from '@velaros/ipc'
+import {
+  CloudAccountRewardsSnapshot,
+  CloudAccountSnapshot,
+  CloudPasswordSession,
+} from '@velaros/ipc'
 import { describe, test } from 'node:test'
 import JSZip from 'jszip'
 
@@ -39,6 +43,26 @@ const Snapshot: CloudAccountSnapshot = {
     experimentalFeatures: false,
   },
   updatedAt: '2026-07-15T00:00:00.000Z',
+}
+
+const Rewards: CloudAccountRewardsSnapshot = {
+  referral: {
+    code: 'VELAR2026',
+    inviteUrl: 'https://velaros.example.com/register?ref=VELAR2026',
+    registeredCount: 1,
+    rewardedCredits: 100,
+    rewardCreditsPerRegistration: 100,
+    maxRewardedInvites: 10,
+    remainingRewardSlots: 9,
+  },
+  credits: {
+    balance: 100,
+    totalEarned: 100,
+    totalUsed: 0,
+    availableAfterServiceLaunch: true,
+    activity: [],
+  },
+  updatedAt: '2026-08-26T00:00:00.000Z',
 }
 
 function deferred<T>(): {
@@ -165,6 +189,21 @@ void describe('CloudAccountService startup request sharing', () => {
     assert.equal(signOut?.headers?.['X-VelarOS-Device-Id'], '11111111-1111-4111-8111-111111111111')
     assert.equal(signOut?.headers?.Authorization, `Bearer ${Session.accessToken}`)
     assert.deepEqual(signOut?.body, { refreshToken: Session.refreshToken })
+  })
+
+  void test('loads referral rewards with the current Desktop session', async () => {
+    let request: JsonRequestOptions | undefined
+    const service = createService(
+      async () => Session,
+      async (options) => {
+        request = options
+        return Rewards
+      }
+    )
+
+    assert.deepEqual(await service.getRewards(), Rewards)
+    assert.equal(request?.url, 'https://cloud.example.com/api/v1/account/rewards')
+    assert.equal(request?.headers?.Authorization, `Bearer ${Session.accessToken}`)
   })
 
   void test('logs expected session release failures as text without an error stack', async () => {

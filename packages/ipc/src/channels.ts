@@ -24,6 +24,7 @@ export enum IpcChannel {
   Account_SignInGoogle = 'account:sign-in-google',
   Account_SignOut = 'account:sign-out',
   Account_GetSnapshot = 'account:get-snapshot',
+  Account_GetRewards = 'account:get-rewards',
   Account_GetPublicModelCostCatalog = 'account:get-public-model-cost-catalog',
   Account_UpdateManagedModelSelection = 'account:update-managed-model-selection',
   Account_SubmitFeedback = 'account:submit-feedback',

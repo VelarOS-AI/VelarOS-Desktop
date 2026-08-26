@@ -7,6 +7,7 @@ import type { ModelPricingCatalog } from '@velaros-ai/model/contracts'
 
 import {
   type CloudAccountPageTarget,
+  type CloudAccountRewardsSnapshot,
   type CloudAccountRuntimeResponse,
   type CloudAccountSnapshot,
   type CloudFeedbackSubmission,
@@ -253,6 +254,12 @@ export class CloudAccountService {
     })
     this.#snapshotRequest = { revision, promise: shared }
     return shared
+  }
+
+  public getRewards(): Promise<CloudAccountRewardsSnapshot> {
+    return this.#authorizedJson<CloudAccountRewardsSnapshot>(
+      '/v1/account/rewards'
+    )
   }
 
   async #loadSnapshot(): Promise<CloudAccountSnapshot> {

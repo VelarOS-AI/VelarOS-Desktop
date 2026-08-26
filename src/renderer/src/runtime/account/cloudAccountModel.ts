@@ -2,6 +2,7 @@ import type { ModelPricingCatalog } from '@velaros-ai/model/contracts'
 
 import type {
   CloudAccountPageTarget,
+  CloudAccountRewardsSnapshot,
   CloudManagedModelRoutePolicy,
   CloudWebsitePageTarget,
 } from '@velaros/ipc'
@@ -84,6 +85,7 @@ export interface CloudAccountBridge {
   signIn(email: string, password: string): Promise<CloudAccountSnapshot>
   signInWithGoogle(): Promise<CloudAccountSnapshot>
   getSnapshot(): Promise<CloudAccountSnapshot>
+  getRewards(): Promise<CloudAccountRewardsSnapshot>
   getPublicModelCostCatalog(): Promise<ModelPricingCatalog>
   updateManagedModelSelection(model: string): Promise<ManagedModelConfig>
   signOut(): Promise<void>
@@ -107,6 +109,43 @@ export const CloudAccountPreviewSnapshot: CloudAccountSnapshot = {
   },
   features: StandardCloudFeatureAccess,
   updatedAt: '2026-08-15T00:00:00.000Z',
+}
+
+export const CloudAccountPreviewRewards: CloudAccountRewardsSnapshot = {
+  referral: {
+    code: 'VELAR2026',
+    inviteUrl: 'https://velaros.cn/register?ref=VELAR2026',
+    registeredCount: 3,
+    rewardedCredits: 300,
+    rewardCreditsPerRegistration: 100,
+    maxRewardedInvites: 10,
+    remainingRewardSlots: 7,
+  },
+  credits: {
+    balance: 260,
+    totalEarned: 300,
+    totalUsed: 40,
+    availableAfterServiceLaunch: true,
+    activity: [
+      {
+        id: 'preview-reward',
+        kind: 'earned',
+        credits: 100,
+        label: '邀请奖励',
+        status: 'completed',
+        createdAt: '2026-08-20T08:00:00.000Z',
+      },
+      {
+        id: 'preview-usage',
+        kind: 'spent',
+        credits: 40,
+        label: 'VelarOS 服务',
+        status: 'completed',
+        createdAt: '2026-08-21T08:00:00.000Z',
+      },
+    ],
+  },
+  updatedAt: '2026-08-21T08:00:00.000Z',
 }
 
 /** Velar 模型服务的授权真值只来自 Cloud 返回的托管模型配置。 */
