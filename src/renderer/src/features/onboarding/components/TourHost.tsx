@@ -99,8 +99,6 @@ export function TourHost(): Nullable<ReactElement> {
           plugins: catalogResult.ok ? catalogResult.data.plugins : [],
           chatProvider: chatConfigResult.ok ? chatConfigResult.data.provider : null,
           featureAccess,
-          officialAccount:
-            cloudAccountState.status === 'ready' && !!cloudAccountState.snapshot.account.official,
         }
         eligibleSteps = eligibleSteps.filter((step) => !step.when || step.when(context))
       }

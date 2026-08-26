@@ -36,6 +36,7 @@ const Snapshot: CloudAccountSnapshot = {
   account: {
     ...Session.account,
     initials: 'VU',
+    membershipLevel: 'none',
   },
   features: {
     workbenchEditor: true,

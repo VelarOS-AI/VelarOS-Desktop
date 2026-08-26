@@ -20,6 +20,7 @@ const Snapshot: CloudAccountSnapshot = {
     displayName: 'Velar User',
     email: 'user@velaros.cn',
     initials: 'VU',
+    membershipLevel: 'ultra',
   },
   features: {
     workbenchEditor: true,

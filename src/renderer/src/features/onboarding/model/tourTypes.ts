@@ -73,8 +73,6 @@ export interface TourEligibilityContext {
   /** 当前 chat 配置选中的服务商 id；读取失败为 null。 */
   chatProvider: Nullable<string>
   featureAccess: CloudFeatureAccessSnapshot
-  /** 仅 Cloud 账号明确标记 official 时为 true，管理员不自动等同官方成员。 */
-  officialAccount: boolean
 }
 
 export interface TourStepDefinition {

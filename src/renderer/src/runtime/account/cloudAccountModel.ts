@@ -14,7 +14,7 @@ interface CloudAccountIdentity {
   readonly initials: string
   readonly market?: 'cn' | 'en'
   readonly registeredAt?: string
-  readonly official?: boolean
+  readonly membershipLevel: 'none' | 'plus' | 'pro' | 'ultra'
   readonly administrator?: boolean
 }
 
@@ -105,6 +105,7 @@ export const CloudAccountPreviewSnapshot: CloudAccountSnapshot = {
     displayName: 'VelarOS User',
     email: 'user@example.com',
     initials: 'VU',
+    membershipLevel: 'none',
     registeredAt: '2026-08-15T00:00:00.000Z',
   },
   features: StandardCloudFeatureAccess,

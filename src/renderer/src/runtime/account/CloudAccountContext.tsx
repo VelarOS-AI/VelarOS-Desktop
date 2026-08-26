@@ -348,7 +348,7 @@ export function CloudAccountProvider({
   useEffect((): void => {
     if (
       state.status !== 'ready' ||
-      !!state.snapshot.account.official ||
+      state.snapshot.account.membershipLevel === 'ultra' ||
       !!state.snapshot.account.administrator
     )
       return
@@ -401,7 +401,8 @@ export function useCloudFeatureAccess(): CloudFeatureAccess {
             workbenchEditor: true,
             pluginMarketplace: true,
             experimentalFeatures:
-              !!state.snapshot.account.official || !!state.snapshot.account.administrator,
+              state.snapshot.account.membershipLevel === 'ultra' ||
+              !!state.snapshot.account.administrator,
             managedModel:
               isVelarModelServiceAuthorized(state.snapshot) &&
               state.snapshot.managedModel?.models.length === 1,

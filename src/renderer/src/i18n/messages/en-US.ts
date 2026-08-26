@@ -50,7 +50,6 @@ export const enUSMessages = {
     tokenUnit: 'tokens',
   },
   account: {
-    officialAccount: 'Official',
     administratorAccount: 'Administrator',
     accountMenu: 'Account menu',
     profileTitle: 'Profile',

@@ -83,7 +83,8 @@ export function assembleAccount(deps: {
       powerMonitor.getSystemIdleTime() < 5 * 60,
     (snapshot) => {
       currentCloudAccountSnapshot = snapshot
-      officialPluginAccess = !!snapshot?.account.official || !!snapshot?.account.administrator
+      officialPluginAccess =
+        snapshot?.account.membershipLevel === 'ultra' || !!snapshot?.account.administrator
     }
   )
   const desktopUpdateService = new DesktopUpdateService(cloudAccountService, autoUpdater, {

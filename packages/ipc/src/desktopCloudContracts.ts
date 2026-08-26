@@ -10,7 +10,7 @@ export interface CloudAccountIdentitySnapshot {
   initials: string
   market?: 'cn' | 'en'
   registeredAt?: string
-  official?: boolean
+  membershipLevel: 'none' | 'plus' | 'pro' | 'ultra'
   administrator?: boolean
 }
 

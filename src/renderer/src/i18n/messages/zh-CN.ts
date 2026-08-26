@@ -49,7 +49,6 @@ export const zhCNMessages = {
     tokenUnit: 'Token',
   },
   account: {
-    officialAccount: '官方账号',
     administratorAccount: '管理员',
     accountMenu: '账户菜单',
     profileTitle: '个人中心',
