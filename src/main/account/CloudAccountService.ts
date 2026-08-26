@@ -156,6 +156,7 @@ export class CloudAccountService {
   #pendingSessionInvalidation: Nullable<CloudAccountSessionInvalidatedReason> = null
   readonly #sessionInvalidatedListeners = new Set<CloudAccountSessionInvalidatedListener>()
   #lastActiveSampleAt = Date.now()
+  #lastActivityWarningAt = 0
 
   constructor(
     endpoint: string | CloudEndpointProvider,
@@ -943,9 +944,30 @@ export class CloudAccountService {
 
   async #recordActiveUse(): Promise<void> {
     const now = Date.now()
-    const elapsedSeconds = Math.min(90, Math.max(0, (now - this.#lastActiveSampleAt) / 1_000))
+    const elapsedSeconds = Math.floor(
+      Math.min(90, Math.max(0, (now - this.#lastActiveSampleAt) / 1_000))
+    )
     this.#lastActiveSampleAt = now
-    if (!this.#isActivelyUsed() || !this.#tokens.consumeOfflineActiveSeconds) return
-    await this.#tokens.consumeOfflineActiveSeconds(elapsedSeconds)
+    if (!this.#isActivelyUsed() || elapsedSeconds < 1) return
+    if (this.#tokens.consumeOfflineActiveSeconds) {
+      await this.#tokens.consumeOfflineActiveSeconds(elapsedSeconds)
+    }
+    try {
+      await this.#authorizedJson<{ readonly recorded: true }>('/v1/account/activity', {
+        method: 'POST',
+        body: {
+          eventId: crypto.randomUUID(),
+          occurredAt: new Date(now).toISOString(),
+          activeSeconds: elapsedSeconds,
+        },
+      })
+    } catch (error) {
+      if (now - this.#lastActivityWarningAt >= 15 * 60 * 1_000) {
+        this.#lastActivityWarningAt = now
+        Log.tag('cloud-account').warn(
+          `Desktop 使用状态暂未同步：${AppError.getMessage(error)}`
+        )
+      }
+    }
   }
 }
