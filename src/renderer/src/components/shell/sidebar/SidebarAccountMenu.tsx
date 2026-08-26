@@ -135,12 +135,12 @@ export function SidebarAccountMenu({
           <div className={styles.profileText}>
             <div className={styles.profileName}>
               <strong>{displayName}</strong>
-              {snapshot?.account.administrator ? (
+              {!!snapshot?.account.administrator && (
                 <span className={styles.administratorBadge}>
                   <ShieldCheckIcon size={12} weight="fill" />
                   {t('account.administratorAccount')}
                 </span>
-              ) : null}
+              )}
             </div>
           </div>
         </button>

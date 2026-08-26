@@ -5,7 +5,17 @@ import { z } from 'zod'
 
 import type { ToolProvider } from '../../../../../src/main/tools/Provider'
 import { ToolRegistry } from '../../../../../src/main/tools/ToolRegistry'
-import type { VelaTool } from '../../../../../src/main/tools/ToolTypes'
+import type { ToolContext, VelaTool } from '../../../../../src/main/tools/ToolTypes'
+
+/**
+ * 注册期能力投影（`ToolRegistry.withCapabilityProjection`）让注册表持有的是**投影后的包装
+ * 对象**，而不是调用方传进去的那一份，所以「实现身份」不能再用对象同一性来断言。改成跑一次
+ * `execute` 读回它的版本串：断的还是同一条不变量——快照指向的是捕获那一刻的实现。
+ */
+async function runVersion(tool: ReturnType<ToolRegistry['get']>): Promise<unknown> {
+  assert.ok(tool, 'expected the snapshot to still resolve the tool')
+  return await tool.execute({}, {} as ToolContext)
+}
 
 function createTool(version: string, name = 'fixture:tool'): VelaTool {
   return {
@@ -20,7 +30,7 @@ function createTool(version: string, name = 'fixture:tool'): VelaTool {
 }
 
 void describe('ToolRegistry turn capability snapshot', () => {
-  void test('keeps descriptors and implementation identity frozen while validating the live source', () => {
+  void test('keeps descriptors and implementation identity frozen while validating the live source', async () => {
     const registry = new ToolRegistry()
     const oldTool = createTool('old')
     const newTool = createTool('new')
@@ -32,7 +42,8 @@ void describe('ToolRegistry turn capability snapshot', () => {
     registry.register('fixture:tool', newTool, 'general', undefined, { override: true })
     registry.register('fixture:next_turn_only', createTool('next', 'fixture:next_turn_only'), 'general')
 
-    assert.equal(snapshot.get('fixture:tool'), oldTool)
+    assert.equal(await runVersion(snapshot.get('fixture:tool')), 'old')
+    assert.equal(await runVersion(registry.get('fixture:tool')), 'new')
     assert.equal(snapshot.getRegistrationSignature('fixture:tool'), oldSignature)
     assert.equal(
       snapshot.getCurrentRegistrationSignature('fixture:tool'),
@@ -52,7 +63,7 @@ void describe('ToolRegistry turn capability snapshot', () => {
     )
   })
 
-  void test('keeps an unregistered provider tool in the current snapshot but reports a stale live claim', () => {
+  void test('keeps an unregistered provider tool in the current snapshot but reports a stale live claim', async () => {
     const registry = new ToolRegistry()
     const providerTool = createTool('provider', 'provider:tool')
     const provider: ToolProvider = {
@@ -73,7 +84,8 @@ void describe('ToolRegistry turn capability snapshot', () => {
 
     registry.unregisterProvider(provider.id)
 
-    assert.equal(snapshot.get('provider:tool'), providerTool)
+    assert.equal(await runVersion(snapshot.get('provider:tool')), 'provider')
+    assert.equal(registry.get('provider:tool'), undefined)
     assert.equal(snapshot.getRegistrationSignature('provider:tool'), advertisedSignature)
     assert.equal(snapshot.getCurrentRegistrationSignature('provider:tool'), null)
   })
