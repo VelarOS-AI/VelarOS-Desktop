@@ -4,7 +4,7 @@ import type { SystemModArchiveScanReport, SystemModOverview } from '@velaros/ipc
 
 import { useMemoizedFn } from '@hooks/generic'
 import { notifyShellModContributionsChanged } from '@utils/shell/shellContributionEvents'
-import { useI18n } from '@/i18n'
+import { translateAppErrorMessage, useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
 interface ModSettingsViewModel {
@@ -37,7 +37,7 @@ interface ModSettingsViewModel {
  * 只有装载没接住才回 reloadRequired，此时转成用户可见的重启提示。
  */
 export function useModSettings(): ModSettingsViewModel {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
   const [overview, setOverview] = useState<Nullable<SystemModOverview>>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<Nullable<string>>(null)
@@ -46,14 +46,14 @@ export function useModSettings(): ModSettingsViewModel {
   const load = useCallback(async () => {
     const result = await rendererIpc.settings.listMods()
     if (!result.ok) {
-      setMessage(result.error.message)
+      setMessage(translateAppErrorMessage(locale, result.error))
       return
     }
     setOverview(result.data)
     // 壳三轴（Dock / 右侧按钮 / 右侧栏）也吃这份快照：启停 mod 后界面上的注册项当场增删，
     // 不用重启，也不用第二条通知链（蓝图 §10.6「装了才出现」在壳轴上的落法）。
     notifyShellModContributionsChanged()
-  }, [])
+  }, [locale])
 
   useEffect(() => {
     void load()
@@ -70,7 +70,7 @@ export function useModSettings(): ModSettingsViewModel {
       .scanModArchive(path ? { path } : undefined)
       .then((result) => {
         if (!result.ok) {
-          setMessage(result.error.message)
+          setMessage(translateAppErrorMessage(locale, result.error))
           return
         }
         setPendingImport(result.data)
@@ -95,7 +95,7 @@ export function useModSettings(): ModSettingsViewModel {
         })
         .then(async (result) => {
           if (!result.ok) {
-            setMessage(result.error.message)
+            setMessage(translateAppErrorMessage(locale, result.error))
             return
           }
           setPendingImport(null)
@@ -117,7 +117,7 @@ export function useModSettings(): ModSettingsViewModel {
       .setModEnabled({ id, enabled })
       .then(async (result) => {
         if (!result.ok) {
-          setMessage(result.error.message)
+          setMessage(translateAppErrorMessage(locale, result.error))
           return
         }
         if (result.data.reloadRequired) setMessage(t('settings.modsReloadRequired'))
@@ -132,7 +132,7 @@ export function useModSettings(): ModSettingsViewModel {
       .uninstallMod({ id, clearData })
       .then(async (result) => {
         if (!result.ok) {
-          setMessage(result.error.message)
+          setMessage(translateAppErrorMessage(locale, result.error))
           return
         }
         setMessage(
@@ -151,7 +151,7 @@ export function useModSettings(): ModSettingsViewModel {
       .rollbackMod({ id })
       .then(async (result) => {
         if (!result.ok) {
-          setMessage(result.error.message)
+          setMessage(translateAppErrorMessage(locale, result.error))
           return
         }
         const rolledBack = t('settings.modsRolledBack', { id })
@@ -171,7 +171,7 @@ export function useModSettings(): ModSettingsViewModel {
       .revokeModPermission({ modId, permission })
       .then(async (result) => {
         if (!result.ok) {
-          setMessage(result.error.message)
+          setMessage(translateAppErrorMessage(locale, result.error))
           return
         }
         setMessage(t('settings.modsPermissionRevoked', { permission, id: modId }))

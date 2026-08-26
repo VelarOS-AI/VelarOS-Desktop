@@ -16,7 +16,7 @@ import {
 import { isBlank, isEmpty, isNonBlankString, isNumber, isPresent, isString, last, toNullable,truncate } from '@velaros-ai/core'
 import { type AppError } from '@velaros-ai/core/error'
 
-import { translateMessage } from '@/i18n'
+import { translateAppErrorMessage, translateMessage } from '@/i18n'
 
 import type {
   ChatMessage,
@@ -189,7 +189,9 @@ export function formatChatErrorMessage(
   locale: AppLocale,
   options: FormatChatErrorMessageOptions = {}
 ): string {
-  const message = error.message.trim()
+  // 主进程按 `userFacingError(...)` 挂了 i18n key 的错误在这里直接翻译；没挂 key 的照旧
+  // 回落原始 message，再走下面那串「按文本特征认领」的存量兜底。
+  const message = translateAppErrorMessage(locale, error).trim()
 
   if (
     message.includes('Incorrect API key provided') ||

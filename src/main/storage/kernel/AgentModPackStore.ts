@@ -15,6 +15,8 @@ import {
   VelarosModManifestFileName,
 } from '@velaros-ai/kernel/contracts/protocol'
 
+import { userFacingError } from '@shared/errors/UserFacingError'
+
 import type { ExternalModCommandPermissionPort } from '../../kernel/ExternalModCommandRuntime'
 import {
   loadExternalModHookBindings,
@@ -449,7 +451,10 @@ class DesktopAgentModPackStore {
   public async setEnabled(id: string, enabled: boolean): Promise<boolean> {
     const bundled = this.bundledPacks.find((pack) => pack.id === id)
     if (bundled && !this.optionalBundledModIds.has(id)) {
-      throw new AppError('CONFLICT', `内置基础 Mod「${id}」不支持由用户启停。`)
+      throw userFacingError('CONFLICT', `内置基础 Mod「${id}」不支持由用户启停。`, {
+        key: 'errors.mod.bundledCannotToggle',
+        params: { id },
+      })
     }
     // 这道保留身份门只拦磁盘 pack / 未发布官方 id；已交付的可选随包 Mod 正是本方法要启停的对象。
     if (!bundled) this.assertPublishedBundledModId(id)
@@ -619,7 +624,10 @@ class DesktopAgentModPackStore {
     const installed = { ...(registry.installed ?? {}) }
     const entry = installed[id]
     if (!entry || !entry.previousVersion) {
-      throw new AppError('UNAVAILABLE', `mod「${id}」没有可回滚的前一版本`)
+      throw userFacingError('UNAVAILABLE', `mod「${id}」没有可回滚的前一版本`, {
+        key: 'errors.mod.noRollbackTarget',
+        params: { id },
+      })
     }
     const target = entry.previousVersion
     // 顺序铁律：**先验证回滚目标可用，再动注册表**。反过来写的话，目标目录缺失或（对
@@ -629,7 +637,10 @@ class DesktopAgentModPackStore {
     const disabled = new Set(registry.disabled ?? [])
     const record = await this.readPackRecord(directory, 'user', disabled, entry.activeVersion)
     if (!record) {
-      throw new AppError('UNAVAILABLE', `回滚目标版本 ${target} 的产物目录已缺失`)
+      throw userFacingError('UNAVAILABLE', `回滚目标版本 ${target} 的产物目录已缺失`, {
+        key: 'errors.mod.rollbackArtifactMissing',
+        params: { id, version: target },
+      })
     }
 
     installed[id] = {
@@ -656,7 +667,10 @@ class DesktopAgentModPackStore {
     options: { clearData?: boolean } = {}
   ): Promise<DesktopAgentModUninstallResult> {
     if (this.bundledPacks.some((pack) => pack.id === id)) {
-      throw new AppError('VALIDATION', `随包官方 mod「${id}」只能停用，不能卸载`)
+      throw userFacingError('VALIDATION', `随包官方 mod「${id}」只能停用，不能卸载`, {
+        key: 'errors.mod.bundledCannotUninstall',
+        params: { id },
+      })
     }
     const clearData = !!options.clearData
     const registry = await this.readRegistry()
@@ -938,10 +952,11 @@ class DesktopAgentModPackStore {
       // 首次启动尚未落盘 —— 唯一允许回落空表的分支。
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {}
       this.log.error('mods.registry_unreadable', { error, registryPath: this.registryPath })
-      throw new AppError(
+      throw userFacingError(
         'STORAGE',
         `无法读取 mod 注册表，已拒绝以空表继续（否则会清空全部安装态）。请备份并修复 ${this.registryPath} 后重启 VelarOS。`,
-        error
+        { key: 'errors.mod.registryUnreadable', params: { path: this.registryPath } },
+        { cause: error }
       )
     }
 
@@ -950,18 +965,20 @@ class DesktopAgentModPackStore {
       record = JSON.parse(raw)
     } catch (error) {
       this.log.error('mods.registry_corrupted', { error, registryPath: this.registryPath })
-      throw new AppError(
+      throw userFacingError(
         'STORAGE',
         `mod 注册表 JSON 已损坏，已拒绝以空表继续（否则会清空全部安装态）。请备份并修复 ${this.registryPath} 后重启 VelarOS。`,
-        error
+        { key: 'errors.mod.registryCorrupted', params: { path: this.registryPath } },
+        { cause: error }
       )
     }
 
     if (!isPlainObject(record)) {
       this.log.error('mods.registry_corrupted', { registryPath: this.registryPath })
-      throw new AppError(
+      throw userFacingError(
         'STORAGE',
-        `mod 注册表顶层不是对象，已拒绝以空表继续（否则会清空全部安装态）。请备份并修复 ${this.registryPath} 后重启 VelarOS。`
+        `mod 注册表顶层不是对象，已拒绝以空表继续（否则会清空全部安装态）。请备份并修复 ${this.registryPath} 后重启 VelarOS。`,
+        { key: 'errors.mod.registryShapeInvalid', params: { path: this.registryPath } }
       )
     }
 

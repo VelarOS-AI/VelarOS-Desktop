@@ -1,4 +1,5 @@
 /** 国际化 Provider 与 hooks 的导出入口。 */
+export { translateAppErrorMessage } from './core/errorMessage'
 export type { I18nContextValue, TranslateParams } from './core/i18n.shared'
 export {
   interpolate,

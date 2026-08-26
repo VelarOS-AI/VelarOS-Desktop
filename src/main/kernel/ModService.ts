@@ -1,5 +1,4 @@
 import { Log } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
 
 import type {
   ModSettingsDeclaration,
@@ -7,6 +6,8 @@ import type {
   SystemInstallScannedModArchiveRequest,
   SystemModArchiveScanReport,
 } from '@velaros/ipc'
+
+import { userFacingError } from '@shared/errors/UserFacingError'
 
 import type {
   DesktopAgentModPackRecord,
@@ -401,7 +402,9 @@ class DesktopModService {
     try {
       const pack = await this.packStore.installStagedPack(prepared.stagingDirectory)
       if (pack.id !== prepared.report.mod.id) {
-        throw new AppError('SECURITY', '安装阶段的 Mod 身份与扫描结果不一致。')
+        throw userFacingError('SECURITY', '安装阶段的 Mod 身份与扫描结果不一致。', {
+          key: 'errors.mod.installIdentityMismatch',
+        })
       }
 
       // 更新同 id 包时，取消勾选意味着明确收回上一版权限，不保留历史扩大面。

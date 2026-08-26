@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { ModSettingsValuesByMod, ModSettingValue } from '@velaros/ipc'
 
 import { useMemoizedFn } from '@hooks/generic'
+import { translateAppErrorMessage, useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
 interface ModSettingValuesViewModel {
@@ -21,17 +22,18 @@ interface ModSettingValuesViewModel {
  * 乐观更新是刻意的：控件必须立刻响应，失败再回滚——设置开关卡半秒是很糟的手感。
  */
 export function useModSettingValues(): ModSettingValuesViewModel {
+  const { locale } = useI18n()
   const [values, setValues] = useState<ModSettingsValuesByMod>({})
   const [error, setError] = useState<Nullable<string>>(null)
 
   const load = useCallback(async () => {
     const result = await rendererIpc.settings.getModSettings()
     if (!result.ok) {
-      setError(result.error.message)
+      setError(translateAppErrorMessage(locale, result.error))
       return
     }
     setValues(result.data)
-  }, [])
+  }, [locale])
 
   useEffect(() => {
     void load()
@@ -46,7 +48,7 @@ export function useModSettingValues(): ModSettingValuesViewModel {
         if (!result.ok) {
           // 回滚到写入前的快照：留一个「看起来生效了其实没落盘」的界面比报错糟得多。
           setValues(previous)
-          setError(result.error.message)
+          setError(translateAppErrorMessage(locale, result.error))
           return
         }
         setError(null)

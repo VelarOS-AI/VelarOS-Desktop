@@ -98,6 +98,7 @@ import type { AppResourcePluginCatalog } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
 
 import { isAppResourcePluginId } from '@shared/constants/appResourcePlugins'
+import { userFacingError } from '@shared/errors/UserFacingError'
 
 import type { ConfigService } from '../config/Service'
 import { IpcEndpoint } from '../ipc/Base'
@@ -210,7 +211,10 @@ class DesktopIpc extends IpcEndpoint {
         isString(request?.path) && !isBlank(request.path)
           ? request.path
           : await pickVelarModArchive(log)
-      if (!archivePath) throw new AppError('VALIDATION', '已取消选择 Mod 安装包')
+      if (!archivePath)
+        throw userFacingError('VALIDATION', '已取消选择 Mod 安装包', {
+          key: 'errors.mod.archivePickCancelled',
+        })
       return this.modService.scanArchive(archivePath)
     })
     this.handleResult(IpcChannel.System_InstallScannedModArchive, async (_event, request) => {

@@ -125,6 +125,10 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   // 正式版可选官方 Mod 闭集同时约束主进程装配与渲染层展示，属于 Desktop 发布策略。
   'mods/DesktopModReleaseProfile.ts',
   'constants/windows.ts',
+  // 主进程错误的「用户可见文案」通道：约定 `AppError.context.userMessage` 承载 i18n key，
+  // 主进程挂 key、渲染层翻译，两侧必须共用同一个约定与读取口，所以住 shared。
+  // 语义是 Desktop 私有的（key 指向 app 自己的 i18n 目录），core 无对应物。
+  'errors/UserFacingError.ts',
   'extensions.ts',
   'model/DesktopModelCatalog.ts',
   'types/globals.d.ts',

@@ -31,6 +31,7 @@ import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import { flushDebugTracePersistenceNow } from '@hooks/debug/debugTracePersistence'
 import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { translateAppErrorMessage, useI18n } from '@/i18n'
 
 import {
   saveFolderRegistryToDisk,
@@ -293,11 +294,15 @@ function persistAllChatSessionsSync(onFolderRegistryWriteError: (error: unknown)
 export function useChatPersistence(flushPendingStreamText?: () => void): void {
   const flushPendingStreamTextLatest = useLatest(flushPendingStreamText)
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const { locale } = useI18n()
   const reportFolderRegistryWriteError = useMemoizedFn((error: unknown): void => {
     messageLatest.current.error({
       title: tLatest.current('workspace.folderRegistrySaveFailed'),
+      // 主进程挂了 i18n key 的写盘失败在这里翻译；没挂 key 的照旧回落原始 message。
       description:
-        AppError.getMessage(error) || tLatest.current('workspace.folderRegistrySaveFailedHint'),
+        translateAppErrorMessage(locale, error) ||
+        AppError.getMessage(error) ||
+        tLatest.current('workspace.folderRegistrySaveFailedHint'),
     })
   })
 

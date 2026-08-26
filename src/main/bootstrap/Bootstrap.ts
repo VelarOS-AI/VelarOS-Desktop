@@ -14,6 +14,10 @@ import { MainProcessEnvironment } from './ProcessEnvironment'
 import { MainProcessLifecycle } from './ProcessLifecycle'
 import { MainServices } from './Services'
 import { SingleInstanceGuard } from './SingleInstanceGuard'
+import {
+  buildDataRootLockedDialog,
+  buildSchemaGenerationBlockedDialog,
+} from './StartupDialogCopy'
 import { MainWindowManager } from './WindowManager'
 
 const APP_DISPLAY_NAME = resolveAppDisplayName(app.isPackaged)
@@ -80,16 +84,9 @@ class MainBootstrap {
     const lockAcquisition = dataRootLock.acquire()
     if (!lockAcquisition.acquired) {
       const { heldBy } = lockAcquisition
-      dialog.showErrorBox(
-        '数据目录已被占用',
-        [
-          '另一个 VelarOS 进程正在使用同一数据目录，为避免数据损坏，本次启动已取消。',
-          '',
-          `占用进程 PID：${heldBy.pid}`,
-          `版本：${heldBy.version}`,
-          `启动时间：${heldBy.startedAt}`,
-        ].join('\n')
-      )
+      // 主窗口尚未存在 → renderer i18n 用不上，文案由主进程双语表按系统 locale 出。
+      const copy = buildDataRootLockedDialog(heldBy)
+      dialog.showErrorBox(copy.title, copy.detail)
       app.exit(1)
       return
     }
@@ -101,23 +98,8 @@ class MainBootstrap {
     // → 拒写并弹原生对话框退出，防旧版本进程打碎更新版本写下的数据格式。
     const schemaAssessment = dataRootSchemaGuard.evaluate()
     if (schemaAssessment.blocked) {
-      const detail =
-        schemaAssessment.reason === 'ahead'
-          ? [
-              '此数据目录由更新版本的 VelarOS 写入，当前版本无法安全读写，已取消启动以防数据损坏。',
-              '',
-              `数据格式代际：${schemaAssessment.rootGeneration}`,
-              `本版本支持代际：${schemaAssessment.supportedGeneration}`,
-              `写入方版本：${schemaAssessment.writerVersion}`,
-              '',
-              '请升级到最新版本的 VelarOS，或改用其他数据目录（VELAROS_DATA_ROOT / --data-root）。',
-            ]
-          : [
-              '数据目录的格式标记文件已损坏，无法确认数据格式版本，已取消启动以防数据损坏。',
-              '',
-              '请升级到最新版本的 VelarOS，或改用其他数据目录（VELAROS_DATA_ROOT / --data-root）。',
-            ]
-      dialog.showErrorBox('数据格式版本不兼容', detail.join('\n'))
+      const copy = buildSchemaGenerationBlockedDialog(schemaAssessment)
+      dialog.showErrorBox(copy.title, copy.detail)
       app.exit(1)
       return
     }

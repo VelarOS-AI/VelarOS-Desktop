@@ -27,6 +27,7 @@ import {
   listFolderEngineMemberSessionIds,
   resolveMemberExecutionBinding,
 } from '../../../shared/chat/folderExecutionBinding'
+import { userFacingError } from '../../../shared/errors/UserFacingError'
 import { storagePathService } from '../core/PathService'
 import { KeyedSerialQueue } from '../core/SerialQueue'
 
@@ -61,7 +62,9 @@ class ChatFolderRegistryStore {
     await this.writes.run(FolderRegistryWriteKey, async () => {
       const normalized = this.normalizeSnapshot(snapshot, { strictExecutionBindings: true })
       if (!normalized)
-        throw new AppError('VALIDATION', 'folder 注册表快照无效，已拒绝写入 folders.json。')
+        throw userFacingError('VALIDATION', 'folder 注册表快照无效，已拒绝写入 folders.json。', {
+          key: 'errors.chatFolder.snapshotInvalid',
+        })
       this.assertUniqueMemberOwnership(normalized)
       this.assertExecutionBindingsImmutable(await this.loadAuthoritativeSnapshot(), normalized)
       await writeJsonFileAtomically(this.resolveRegistryPath(), normalized, {
@@ -81,7 +84,9 @@ class ChatFolderRegistryStore {
   public saveSync(snapshot: ChatFolderRegistrySnapshot): void {
     const normalized = this.normalizeSnapshot(snapshot, { strictExecutionBindings: true })
     if (!normalized)
-      throw new AppError('VALIDATION', 'folder 注册表快照无效，已拒绝写入 folders.json。')
+      throw userFacingError('VALIDATION', 'folder 注册表快照无效，已拒绝写入 folders.json。', {
+        key: 'errors.chatFolder.snapshotInvalid',
+      })
     this.assertUniqueMemberOwnership(normalized)
     this.assertExecutionBindingsImmutable(this.loadAuthoritativeSnapshotSync(), normalized)
     writeJsonFileAtomicallySync(this.resolveRegistryPath(), normalized, {
@@ -345,11 +350,11 @@ class ChatFolderRegistryStore {
       const beforeBinding = JSON.stringify(before.executionBinding ?? null)
       const nextBinding = JSON.stringify(folder.executionBinding ?? null)
       if (beforeBinding !== nextBinding)
-        throw new AppError(
+        throw userFacingError(
           'VALIDATION',
           'folder 执行体绑定创建后不可变；切换 Solo/引擎或更换引擎必须新建 folder。',
-          undefined,
-          { folderId: folder.id }
+          { key: 'errors.chatFolder.folderBindingImmutable' },
+          { context: { folderId: folder.id } }
         )
     }
 
@@ -361,11 +366,11 @@ class ChatFolderRegistryStore {
       if (!nextMemberBindings.has(memberSessionId)) continue
       const nextBinding = nextMemberBindings.get(memberSessionId)
       if (JSON.stringify(beforeBinding) !== JSON.stringify(nextBinding))
-        throw new AppError(
+        throw userFacingError(
           'VALIDATION',
           '既有会话不能跨 Solo/引擎边界或更换引擎绑定；请新建 folder。',
-          undefined,
-          { memberSessionId }
+          { key: 'errors.chatFolder.memberBindingImmutable' },
+          { context: { memberSessionId } }
         )
     }
   }
@@ -399,31 +404,30 @@ class ChatFolderRegistryStore {
       try {
         const stats = statSync(workspaceRoot)
         if (!stats.isDirectory())
-          throw new AppError(
+          throw userFacingError(
             'VALIDATION',
             '外部引擎 workspaceRoot 必须是已存在的目录。',
-            undefined,
-            {
-              folderId,
-              workspaceRoot,
-            }
+            { key: 'errors.chatFolder.workspaceRootNotDirectory', params: { workspaceRoot } },
+            { context: { folderId, workspaceRoot } }
           )
         canonicalRoot = realpathSync(workspaceRoot)
       } catch (error) {
         if (error instanceof AppError) throw error
-        throw new AppError('VALIDATION', '外部引擎 workspaceRoot 不存在或不可访问。', error, {
-          folderId,
-          workspaceRoot,
-        })
+        throw userFacingError(
+          'VALIDATION',
+          '外部引擎 workspaceRoot 不存在或不可访问。',
+          { key: 'errors.chatFolder.workspaceRootUnreachable', params: { workspaceRoot } },
+          { cause: error, context: { folderId, workspaceRoot } }
+        )
       }
 
       const canonicalHome = realpathSync(homedir())
       if (canonicalRoot === parse(canonicalRoot).root || canonicalRoot === canonicalHome)
-        throw new AppError(
+        throw userFacingError(
           'VALIDATION',
           '外部引擎 workspaceRoot 不能是文件系统根目录或用户主目录；请选择具体项目目录。',
-          undefined,
-          { folderId, workspaceRoot: canonicalRoot }
+          { key: 'errors.chatFolder.workspaceRootTooBroad', params: { workspaceRoot: canonicalRoot } },
+          { context: { folderId, workspaceRoot: canonicalRoot } }
         )
     }
   }
@@ -434,11 +438,14 @@ class ChatFolderRegistryStore {
       for (const memberSessionId of folder.memberSessionIds) {
         const owner = ownerByMember.get(memberSessionId)
         if (owner)
-          throw new AppError(
+          throw userFacingError(
             'VALIDATION',
             `同一成员会话只能属于一个 folder。请备份并修复 ${this.resolveRegistryPath()}：从重复的 folder 中移除该成员 id 后重启 VelarOS。`,
-            undefined,
-            { memberSessionId, folderIds: [owner, folder.id] }
+            {
+              key: 'errors.chatFolder.duplicateMembership',
+              params: { path: this.resolveRegistryPath() },
+            },
+            { context: { memberSessionId, folderIds: [owner, folder.id] } }
           )
         ownerByMember.set(memberSessionId, folder.id)
       }

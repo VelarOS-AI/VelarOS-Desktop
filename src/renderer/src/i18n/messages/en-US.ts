@@ -2437,4 +2437,37 @@ export const enUSMessages = {
         'Cross-space general tools: paging the tool surface, dispatching sub-agents, governing context and plans, user interaction and artifacts, and web lookups.',
     },
   },
+  errors: {
+    mod: {
+      archivePickCancelled: 'Mod package selection was cancelled.',
+      bundledCannotToggle: 'Built-in core mod "{id}" cannot be enabled or disabled.',
+      bundledCannotUninstall: 'Bundled official mod "{id}" can only be disabled, not uninstalled.',
+      noRollbackTarget: 'Mod "{id}" has no previous version to roll back to.',
+      rollbackArtifactMissing:
+        'The artifact directory for mod "{id}" version {version} is missing, so it cannot be rolled back.',
+      installIdentityMismatch:
+        'The mod identity at install time does not match the scan result. Installation was aborted.',
+      registryUnreadable:
+        'The mod registry could not be read. Continuing with an empty registry was refused because it would wipe every installed mod. Please back up and repair {path}, then restart VelarOS.',
+      registryCorrupted:
+        'The mod registry JSON is corrupted. Continuing with an empty registry was refused because it would wipe every installed mod. Please back up and repair {path}, then restart VelarOS.',
+      registryShapeInvalid:
+        'The mod registry has an invalid shape. Continuing with an empty registry was refused because it would wipe every installed mod. Please back up and repair {path}, then restart VelarOS.',
+    },
+    chatFolder: {
+      snapshotInvalid: 'The folder data is invalid, so writing folders.json was refused.',
+      folderBindingImmutable:
+        "A folder's execution target cannot be changed after creation. Create a new folder to switch between Solo and an engine.",
+      memberBindingImmutable:
+        'An existing session cannot cross the Solo/engine boundary or switch engines. Create a new folder instead.',
+      workspaceRootNotDirectory:
+        'The external engine workspace must be an existing directory: {workspaceRoot}',
+      workspaceRootUnreachable:
+        'The external engine workspace does not exist or is not accessible: {workspaceRoot}',
+      workspaceRootTooBroad:
+        'The external engine workspace cannot be the filesystem root or your home directory. Please pick a specific project directory: {workspaceRoot}',
+      duplicateMembership:
+        'A session can belong to only one folder. Please back up and repair {path}: remove the duplicated session from the extra folder, then restart VelarOS.',
+    },
+  },
 } as const

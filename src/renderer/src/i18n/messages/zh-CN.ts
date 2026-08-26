@@ -2310,4 +2310,38 @@ export const zhCNMessages = {
         '跨空间通用工具：工具面换入、子 Agent 调度、上下文与计划治理、用户交互与产出、联网检索。',
     },
   },
+  /**
+   * 主进程错误的用户可见文案（见 `@shared/errors/UserFacingError`）。
+   *
+   * 只放**真的会冒到界面上**的那些：主进程用 `userFacingError(...)` 挂 key，
+   * 渲染层用 `translateAppErrorMessage(locale, error)` 翻译，查不到 key 时回落原始 message。
+   * 只进日志的技术文案不进这张表。
+   */
+  errors: {
+    mod: {
+      archivePickCancelled: '已取消选择 Mod 安装包。',
+      bundledCannotToggle: '内置基础 Mod「{id}」不支持启用或停用。',
+      bundledCannotUninstall: '随包官方 Mod「{id}」只能停用，不能卸载。',
+      noRollbackTarget: 'Mod「{id}」没有可回滚的前一版本。',
+      rollbackArtifactMissing: 'Mod「{id}」回滚目标版本 {version} 的产物目录已缺失，无法回滚。',
+      installIdentityMismatch: '安装阶段的 Mod 身份与扫描结果不一致，已中止安装。',
+      registryUnreadable:
+        '无法读取 Mod 注册表，已拒绝以空表继续（否则会清空全部安装态）。请备份并修复 {path} 后重启 VelarOS。',
+      registryCorrupted:
+        'Mod 注册表 JSON 已损坏，已拒绝以空表继续（否则会清空全部安装态）。请备份并修复 {path} 后重启 VelarOS。',
+      registryShapeInvalid:
+        'Mod 注册表格式不合法，已拒绝以空表继续（否则会清空全部安装态）。请备份并修复 {path} 后重启 VelarOS。',
+    },
+    chatFolder: {
+      snapshotInvalid: '文件夹数据无效，已拒绝写入 folders.json。',
+      folderBindingImmutable: '文件夹的执行体创建后不可更改；切换 Solo/引擎请新建文件夹。',
+      memberBindingImmutable: '既有会话不能跨 Solo/引擎边界或更换引擎；请新建文件夹。',
+      workspaceRootNotDirectory: '外部引擎工作区必须是已存在的目录：{workspaceRoot}',
+      workspaceRootUnreachable: '外部引擎工作区不存在或不可访问：{workspaceRoot}',
+      workspaceRootTooBroad:
+        '外部引擎工作区不能是文件系统根目录或用户主目录，请选择具体的项目目录：{workspaceRoot}',
+      duplicateMembership:
+        '同一会话只能属于一个文件夹。请备份并修复 {path}：从重复的文件夹中移除该会话后重启 VelarOS。',
+    },
+  },
 } as const
