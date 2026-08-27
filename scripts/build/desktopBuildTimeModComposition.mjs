@@ -1,3 +1,4 @@
+// 用途：解析并校验 VELAROS_DESKTOP_MOD_COMPOSITION 声明的编译期 Mod composition（配置与入口路径），供 electron-vite 与 devFast 共用。
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, isAbsolute, relative, resolve } from 'node:path'
 

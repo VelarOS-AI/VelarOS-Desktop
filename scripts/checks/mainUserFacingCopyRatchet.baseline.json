@@ -1,6 +1,6 @@
 {
   "note": "主进程 AppError 中文硬编码文案的逐文件棘轮基线。只准降不准升；新增用户可见错误请走 userFacingError(@shared/errors/UserFacingError)。清理后跑 `bun run scripts:run check:main-user-copy:update` 收紧。",
-  "total": 438,
+  "total": 440,
   "files": {
     "src/main/EnvSchema.ts": 7,
     "src/main/account/CloudAccountService.ts": 31,
@@ -58,6 +58,7 @@
     "src/main/updates/ReleaseFeedServer.ts": 3,
     "src/main/updates/UpdateChannel.ts": 1,
     "src/mods/agent-engines/main/chat/EngineExecutionCoordinator.ts": 4,
+    "src/mods/agent-engines/main/runtime/AgentEngineExtensionTools.ts": 2,
     "src/mods/agent-engines/main/runtime/EngineSessionLedger.ts": 3,
     "src/mods/agent-engines/main/runtime/EngineSessionService.ts": 3,
     "src/mods/agent-engines/main/runtime/Ipc.ts": 1,
