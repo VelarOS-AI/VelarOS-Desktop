@@ -38,6 +38,8 @@
     "src/types/bun-sqlite.d.ts",
     "src/main/**/*.ts",
     "src/mods/**/*.ts",
+    // headless sidecar-host：复用 src/main 的服务层源码，与 main 归同一套 Node 侧类型检查。
+    "src/sidecar-host/**/*.ts",
     "src/preload/**/*.ts",
     "src/preload/**/*.d.ts",
     "src/shared/**/*.ts",

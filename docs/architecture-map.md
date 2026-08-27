@@ -56,6 +56,7 @@ src/renderer/src + src/main + preload = Desktop 产品壳；shared contracts 被
 | 目录 / 包                                                                                                 | 人类入口                                                                | 职责                                                                                              | 不该承担                                             |
 | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
 | `src/main/bootstrap/`                                                                        | `Composition.ts` + `composition/<domain>.ts`                            | 主进程对象图、runtime/service/store/provider 装配（拆成每域一装配文件）                           | 业务规则、工具 schema                                |
+| `src/sidecar-host/`                                                                          | `index.ts`、`SidecarComposition.ts`、`transport.ts`                     | headless 组合根：裸 Node 上跑同一套服务层，WebSocket 传输 + 逐通道 zod（分域点亮）                | 第二份服务实现、窗口域、未点亮域的静默兜底           |
 | `src/mods/<id>/`                                                                             | `identity.ts`、`manifest.ts`、`main/contribution.ts`、`renderer/contribution.ts(x)` | Desktop 官方 Mod 的纯身份、bundled manifest/bindings、主进程与 renderer 贡献 | Host 基础设施、特殊装载旁路                          |
 | `src/mods/memory/`                                                                           | `manifest.ts`、`main/Runtime.ts`、`renderer/contribution.tsx`          | 长期记忆/Knowledge 工具与 Skill 绑定、Desktop adapter、记忆设置贡献                 | Agent loop、通用存储引擎                         |
 | `src/mods/web-search/`                                                                       | `manifest.ts`、`main/runtime/**`、`renderer/contribution.tsx`          | `web:search` / `web:read`、联网研究 Skill 与 provider/endpoint/key 设置                    | Host 网络政策、通用密钥基建                      |
@@ -105,6 +106,33 @@ src/main/index.ts
 renderer 是它在不同 owner 中的注册点，
 不是三份身份或三套生命周期。内置与外部 Mod 走同一 Loader/registry；差异只能来自信任级与当前宿主
 可用轴，不能以源码随包为由增加直连旁路。
+
+## 第二个宿主：headless sidecar-host
+
+`src/sidecar-host/` 是同一套服务层的**第二个组合根**，不是第二份实现。Electron 组合根照旧发版；
+sidecar 组合根把 `src/main/**` 原样跑在裸 Node 上，供 VelarScript 壳（VelarOS-Desktop-Vel）
+以语言 L3 服务进程的形态消费。
+
+```text
+src/sidecar-host/index.ts
+  -> SidecarEnvironment.ts（VELAROS_DATA_ROOT / VELAR_SERVICE_ENDPOINT / VELAR_SERVICE_TOKEN，零缺省）
+  -> storage/core/DataRootLock + DataRootSchemaGuard（与 Bootstrap 同一次序，失败出口换成 stderr + 非零退出）
+  -> SidecarComposition.ts（分域点亮：storage/config + chat 只读）
+  -> transport.ts（WebSocket：语言 hello/ready 握手 → 产品信封 {id, channel, payload}）
+  -> SidecarChannelRouter.ts（通道名 = 既有 IpcChannel 原样，逐通道 zod 校验）
+```
+
+两条不许越过的线：
+
+- **Electron 符号不改调用点，只换模块实现**。`build:sidecar` 把 `electron` 与 `electron-store`
+  别名到 `src/sidecar-host/adapters/`：前者是默认拒绝的替身（只放行 `app.getVersion` /
+  `app.isPackaged`，其余具名报错），后者是与 `conf` 逐字节同形的纯 Node JSON 存储。
+  改 `src/main/**` 去适配 headless 就是在改正在发版的产品。
+- **分域点亮**。本波次只有 storage/config 与 chat 只读；agent 执行、kernel mods、account 云、
+  browser 要的 Electron 替身尚未补齐，未点亮的通道一律具名拒绝，不静默透传。
+
+产物 `bun run build:sidecar` → `dist/sidecar-host/main.js`（自包含 ESM，跑在裸 Node 上；
+构建脚本机械断言 bundle 内不可达 `electron` / `electron-store` / `better-sqlite3`）。
 
 ## 聊天执行主路径
 
