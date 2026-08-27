@@ -207,6 +207,55 @@ void describe('CloudAccountService startup request sharing', () => {
     assert.equal(request?.headers?.Authorization, `Bearer ${Session.accessToken}`)
   })
 
+  void test('flushes one coarse anonymous foreground-usage sample', async () => {
+    const originalNow = Date.now
+    let now = originalNow()
+    Date.now = () => now
+    try {
+      const requests: JsonRequestOptions[] = []
+      const service = new CloudAccountService(
+        'https://cloud.example.com/api',
+        'https://velaros.example.com',
+        createHttp(async (options) => {
+          requests.push(options)
+          return { recorded: true }
+        }),
+        createTokenStore(async () => null),
+        async () => undefined,
+        fetch,
+        () => undefined,
+        new CloudSessionAccess(),
+        () => true,
+        () => undefined,
+        { appVersion: '1.2.3', platform: 'darwin', arch: 'arm64' }
+      )
+
+      now += 90_000
+      await service.flushProductAnalytics()
+
+      assert.equal(requests.length, 1)
+      assert.equal(requests[0]?.url, 'https://cloud.example.com/api/v1/analytics/activity')
+      assert.equal(requests[0]?.headers?.Authorization, undefined)
+      assert.equal(
+        requests[0]?.headers?.['X-VelarOS-Device-Id'],
+        '11111111-1111-4111-8111-111111111111'
+      )
+      assert.deepEqual(requests[0]?.body, {
+        eventId: (requests[0]?.body as { readonly eventId: string }).eventId,
+        sessionId: (requests[0]?.body as { readonly sessionId: string }).sessionId,
+        installationId: '11111111-1111-4111-8111-111111111111',
+        product: 'desktop',
+        occurredAt: new Date(now).toISOString(),
+        activeSeconds: 90,
+        appVersion: '1.2.3',
+        platform: 'darwin',
+        arch: 'arm64',
+      })
+    } finally {
+      Date.now = originalNow
+    }
+  })
+
   void test('logs expected session release failures as text without an error stack', async () => {
     const transport = createMemoryTransport({
       id: 'cloud-account-session-release-test',

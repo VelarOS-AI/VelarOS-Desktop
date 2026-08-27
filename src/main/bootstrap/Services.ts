@@ -198,6 +198,7 @@ class MainServices {
   /** 应用退出时 flush 挂起写入、再释放所有长期资源。 */
   public async disposeAsync(): Promise<void> {
     this.cloudSessionHeartbeatTimers.dispose()
+    await this.services.cloudAccountService.flushProductAnalytics()
     await this.services.desktopUpdateService.dispose()
     await this.cloudAuthenticatedRuntime.disposeAsync()
     await this.services.chatService.disposeEngineRuntime()
@@ -218,6 +219,7 @@ class MainServices {
     this.cloudUpdateUnsubscribe?.()
     this.cloudUpdateUnsubscribe = null
     this.cloudSessionHeartbeatTimers.dispose()
+    void this.services.cloudAccountService.flushProductAnalytics()
     this.cloudAuthenticatedRuntime.dispose()
     void this.modMainServiceInitializers.dispose().catch((error) => {
       this.log.warn('Failed to dispose Desktop Mod main services', error)

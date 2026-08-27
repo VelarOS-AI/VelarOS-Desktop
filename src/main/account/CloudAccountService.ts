@@ -42,6 +42,8 @@ const RefreshBeforeExpiryMs = 60_000
 const GoogleSignInWaitMaxMs = 3 * 60_000
 const PublicModelCostCatalogCacheMs = 15 * 60_000
 const DesktopDeviceIdHeader = 'X-VelarOS-Device-Id'
+const ProductAnalyticsUploadIntervalMs = 10 * 60_000
+const MaximumProductAnalyticsSampleSeconds = 1_800
 
 function isTrustedReleaseRedirect(value: string): boolean {
   try {
@@ -113,6 +115,12 @@ interface AuthorizedJsonOptions<T> {
   readonly onSuccess?: (value: T) => void
 }
 
+interface DesktopProductAnalyticsMetadata {
+  readonly appVersion: string
+  readonly platform: 'darwin' | 'win32' | 'linux' | 'other'
+  readonly arch: string
+}
+
 function isSessionAuthenticationError(error: unknown): error is AppError {
   return (
     error instanceof AppError &&
@@ -142,6 +150,7 @@ export class CloudAccountService {
   readonly #sessionAccess: CloudSessionAccess
   readonly #isActivelyUsed: () => boolean
   readonly #onAccountSnapshot: (snapshot: Nullable<CloudAccountSnapshot>) => void
+  readonly #productAnalytics: DesktopProductAnalyticsMetadata
   #session: Nullable<CloudPasswordSession> = null
   #sessionRevision = 0
   #sessionMutationTail: Promise<void> = Promise.resolve()
@@ -156,7 +165,10 @@ export class CloudAccountService {
   }> = null
   #pendingSessionInvalidation: Nullable<CloudAccountSessionInvalidatedReason> = null
   readonly #sessionInvalidatedListeners = new Set<CloudAccountSessionInvalidatedListener>()
+  readonly #productAnalyticsSessionId = crypto.randomUUID()
   #lastActiveSampleAt = Date.now()
+  #lastProductAnalyticsAttemptAt = Date.now()
+  #pendingProductActiveSeconds = 0
   #lastActivityWarningAt = 0
 
   constructor(
@@ -170,7 +182,14 @@ export class CloudAccountService {
       undefined,
     sessionAccess: CloudSessionAccess = cloudSessionAccess,
     isActivelyUsed: () => boolean = () => true,
-    onAccountSnapshot: (snapshot: Nullable<CloudAccountSnapshot>) => void = () => undefined
+    onAccountSnapshot: (snapshot: Nullable<CloudAccountSnapshot>) => void = () => undefined,
+    productAnalytics: DesktopProductAnalyticsMetadata = {
+      appVersion: 'development',
+      platform: process.platform === 'darwin' || process.platform === 'win32' || process.platform === 'linux'
+        ? process.platform
+        : 'other',
+      arch: process.arch,
+    }
   ) {
     this.#endpoints = isString(endpoint) ? new StaticCloudEndpointProvider(endpoint) : endpoint
     this.#websiteOrigin = this.#normalizeWebsiteOrigin(websiteOrigin)
@@ -182,6 +201,7 @@ export class CloudAccountService {
     this.#sessionAccess = sessionAccess
     this.#isActivelyUsed = isActivelyUsed
     this.#onAccountSnapshot = onAccountSnapshot
+    this.#productAnalytics = productAnalytics
   }
 
   public async signIn(email: string, password: string): Promise<CloudAccountSnapshot> {
@@ -950,25 +970,57 @@ export class CloudAccountService {
     }
   }
 
-  async #recordActiveUse(): Promise<void> {
+  public flushProductAnalytics(): Promise<void> {
+    return this.#recordActiveUse(true)
+  }
+
+  async #recordActiveUse(forceUpload = false): Promise<void> {
     const now = Date.now()
     const elapsedSeconds = Math.floor(
       Math.min(90, Math.max(0, (now - this.#lastActiveSampleAt) / 1_000))
     )
     this.#lastActiveSampleAt = now
-    if (!this.#isActivelyUsed() || elapsedSeconds < 1) return
-    if (this.#tokens.consumeOfflineActiveSeconds) {
-      await this.#tokens.consumeOfflineActiveSeconds(elapsedSeconds)
+    if (this.#isActivelyUsed() && elapsedSeconds >= 1) {
+      this.#pendingProductActiveSeconds = Math.min(
+        MaximumProductAnalyticsSampleSeconds,
+        this.#pendingProductActiveSeconds + elapsedSeconds
+      )
+      if (this.#tokens.consumeOfflineActiveSeconds) {
+        await this.#tokens.consumeOfflineActiveSeconds(elapsedSeconds)
+      }
     }
+    if (this.#pendingProductActiveSeconds < 1) return
+    if (
+      !forceUpload &&
+      now - this.#lastProductAnalyticsAttemptAt < ProductAnalyticsUploadIntervalMs
+    ) return
+    this.#lastProductAnalyticsAttemptAt = now
+    const activeSeconds = this.#pendingProductActiveSeconds
     try {
-      await this.#authorizedJson<{ readonly recorded: true }>('/v1/account/activity', {
+      const installationId = await this.#tokens.getDeviceId()
+      const accessToken = this.#session?.accessToken
+      await this.#requestJsonAcrossEndpoints<{ readonly recorded: true }>('/v1/analytics/activity', {
         method: 'POST',
+        headers: {
+          [DesktopDeviceIdHeader]: installationId,
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        },
         body: {
           eventId: crypto.randomUUID(),
+          sessionId: this.#productAnalyticsSessionId,
+          installationId,
+          product: 'desktop',
           occurredAt: new Date(now).toISOString(),
-          activeSeconds: elapsedSeconds,
+          activeSeconds,
+          appVersion: this.#productAnalytics.appVersion,
+          platform: this.#productAnalytics.platform,
+          arch: this.#productAnalytics.arch,
         },
       })
+      this.#pendingProductActiveSeconds = Math.max(
+        0,
+        this.#pendingProductActiveSeconds - activeSeconds
+      )
     } catch (error) {
       if (now - this.#lastActivityWarningAt >= 15 * 60 * 1_000) {
         this.#lastActivityWarningAt = now

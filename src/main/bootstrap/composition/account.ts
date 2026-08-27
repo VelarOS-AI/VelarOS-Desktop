@@ -85,6 +85,14 @@ export function assembleAccount(deps: {
       currentCloudAccountSnapshot = snapshot
       officialPluginAccess =
         snapshot?.account.membershipLevel === 'ultra' || !!snapshot?.account.administrator
+    },
+    {
+      appVersion: app.getVersion(),
+      platform:
+        process.platform === 'darwin' || process.platform === 'win32' || process.platform === 'linux'
+          ? process.platform
+          : 'other',
+      arch: process.arch,
     }
   )
   const desktopUpdateService = new DesktopUpdateService(cloudAccountService, autoUpdater, {
