@@ -422,6 +422,8 @@ VELAROS_DESKTOP_MOD_COMPOSITION=/absolute/path/velaros.desktop-composition.json 
   `DesktopBuildTimeMainContributions`；
 - `renderer` 导出 `DesktopBuildTimeRendererContributions`；
 - `main/renderer` 入口必须位于配置目录或显式 `sourceRoots` 中，越界 fail closed；
+- 快速开发与标准构建读取同一份配置；主进程会内联 composition 自有的 workspace 包，页面与能力不会
+  出现单边注入；
 - 正式构建未设置环境变量时使用空 composition，发布图不发生变化；
 - 注入的 Mod 仍经过 bundled pack、启停、owner page gate、main trust policy 和贡献 id 冲突检查，
   不能绕开现有 Loader/Registry。
@@ -706,9 +708,9 @@ managed 安装按 `<modId>/<version>/` 版本化寻址，保留一档 previous v
 | 启停、卸载、回滚、诊断四态              | **可用**                       | 进程内即时投影，数据与启停分离                                                  |
 | 官方工具/Skill/生命周期 Mod             | **可用**                       | System、Project、Browser、Memory、Web Search、Office、Computer Use 等已走此路径 |
 | 官方动态页面                            | **可用**                       | 页面 owner 自动门控；Scheduled Tasks 已验证独立侧边栏页                         |
-| 官方产品 Agent 表面                    | **可用**                       | Platform 定义 surface/Skill/context 语义，Desktop 复用现有会话、执行和确认链 |
-| module-private 持久状态                  | **可用**                       | Kernel 绑定 namespace，Desktop 每 module 独立 SQLite，只暴露 JSON KV 动词              |
-| owner-bound 页面能力/设置              | **可用**                       | 页面不能填写其他 modId；能力调用仍经激活、权限、超时和审计链              |
+| 官方产品 Agent 表面                     | **可用**                       | Platform 定义 surface/Skill/context 语义，Desktop 复用现有会话、执行和确认链    |
+| module-private 持久状态                 | **可用**                       | Kernel 绑定 namespace，Desktop 每 module 独立 SQLite，只暴露 JSON KV 动词       |
+| owner-bound 页面能力/设置               | **可用**                       | 页面不能填写其他 modId；能力调用仍经激活、权限、超时和审计链                    |
 | 外部提示词/Skill/子 Agent 文本          | **可用**                       | 纯文本绑定，不执行外部 main 代码                                                |
 | 外部设置与壳 UI                         | **可用**                       | `settings/dock/actions/sidePanels/pages/toolCards/slots` 已有解析、注册和检查   |
 | 外部 T2 自定义界面                      | **可用**                       | iframe 沙箱，仍需遵守入口体积和资源策略                                         |
@@ -725,21 +727,21 @@ managed 安装按 `<modId>/<version>/` 版本化寻址，保留一档 previous v
 
 ## 8. 代码入口与机械门
 
-| 事实                     | 当前 owner                                                                                                      |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| Platform 单一信封        | `../VelarOS-Platform/packages/kernel/src/contracts/protocol/mod-manifest.ts`                                   |
-| Agent 领域 Loader        | `../VelarOS-Platform/packages/agent/src/protocol/mods.ts`、`src/mods/**`                                       |
-| 官方 Mod 源码边界        | `src/mods/README.md`、`src/mods/<id>/**`                                                                        |
-| bundled/release 目录     | `src/mods/catalog.ts`、`resources/mods/release-mods.json`                                                       |
-| main 注册接口            | `src/mods/mainRegistry.ts`、`src/mods/mainCatalog.ts`                                                           |
-| renderer 注册接口        | `src/mods/rendererCatalog.tsx`                                                                                  |
-| Agent 轴宿主落点         | `src/main/kernel/AgentModRuntime.ts`                                                                            |
-| 外部 pack/签名/回滚      | `src/main/storage/kernel/AgentModPackStore.ts`、`VelarModArchive.ts`、`ModSignature.ts`                         |
-| UI 设置 DSL              | `src/main/kernel/ModUiSettings.ts`、`packages/ipc/src/desktopModSettingsContracts.ts`                           |
-| UI 壳 DSL                | `src/main/kernel/ModShellContributions.ts`、`ModShellAssets.ts`、`packages/ipc/src/desktopModShellContracts.ts` |
-| capability/权限          | `src/main/kernel/ModCapabilityBroker.ts`、`ModPermissionBroker.ts`                                              |
-| 外部 command 运行时      | `src/main/kernel/ExternalModCommandRuntime.ts`、`ExternalModHookBindings.ts`、`ExternalModToolBindings.ts`      |
-| 页面注册与激活门         | `src/renderer/src/pages/registry/**`、`src/mods/rendererCatalog.tsx`                                            |
+| 事实                 | 当前 owner                                                                                                      |
+| -------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Platform 单一信封    | `../VelarOS-Platform/packages/kernel/src/contracts/protocol/mod-manifest.ts`                                    |
+| Agent 领域 Loader    | `../VelarOS-Platform/packages/agent/src/protocol/mods.ts`、`src/mods/**`                                        |
+| 官方 Mod 源码边界    | `src/mods/README.md`、`src/mods/<id>/**`                                                                        |
+| bundled/release 目录 | `src/mods/catalog.ts`、`resources/mods/release-mods.json`                                                       |
+| main 注册接口        | `src/mods/mainRegistry.ts`、`src/mods/mainCatalog.ts`                                                           |
+| renderer 注册接口    | `src/mods/rendererCatalog.tsx`                                                                                  |
+| Agent 轴宿主落点     | `src/main/kernel/AgentModRuntime.ts`                                                                            |
+| 外部 pack/签名/回滚  | `src/main/storage/kernel/AgentModPackStore.ts`、`VelarModArchive.ts`、`ModSignature.ts`                         |
+| UI 设置 DSL          | `src/main/kernel/ModUiSettings.ts`、`packages/ipc/src/desktopModSettingsContracts.ts`                           |
+| UI 壳 DSL            | `src/main/kernel/ModShellContributions.ts`、`ModShellAssets.ts`、`packages/ipc/src/desktopModShellContracts.ts` |
+| capability/权限      | `src/main/kernel/ModCapabilityBroker.ts`、`ModPermissionBroker.ts`                                              |
+| 外部 command 运行时  | `src/main/kernel/ExternalModCommandRuntime.ts`、`ExternalModHookBindings.ts`、`ExternalModToolBindings.ts`      |
+| 页面注册与激活门     | `src/renderer/src/pages/registry/**`、`src/mods/rendererCatalog.tsx`                                            |
 
 更深的装配原理见 [desktop-agent-mod-wiring.md](./desktop-agent-mod-wiring.md)；设计判据和长期边界见
 [mod-architecture-blueprint.md](./mod-architecture-blueprint.md) 与

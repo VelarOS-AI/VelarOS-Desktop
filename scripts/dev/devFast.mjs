@@ -24,6 +24,10 @@ import {
   linkedPackageExportsReady,
   listLinkedVelarosPackageRoots,
 } from '../build/linkedWorkspacePackages.mjs'
+import {
+  DesktopBuildTimeModCompositionEnv,
+  resolveDesktopBuildTimeModComposition,
+} from '../build/desktopBuildTimeModComposition.mjs'
 
 const require = createRequire(import.meta.url)
 
@@ -327,6 +331,17 @@ function createAliasMap(root) {
   )
 }
 
+function resolveBuildTimeModComposition(root) {
+  return resolveDesktopBuildTimeModComposition(process.env[DesktopBuildTimeModCompositionEnv], root)
+}
+
+function addBuildTimeModCompositionRoots(paths, composition) {
+  if (!composition) return
+
+  paths.add(composition.configPath)
+  for (const sourceRoot of composition.sourceRoots) addPathIdentity(paths, sourceRoot)
+}
+
 function createElectronChangeRoots(root) {
   const changeRoots = new Set([
     resolve(root, 'src/main'),
@@ -340,6 +355,8 @@ function createElectronChangeRoots(root) {
     addPathIdentity(changeRoots, resolve(packageRoot, 'dist'))
     addPathIdentity(changeRoots, resolvePackageRealRoot(packageRoot, 'dist'))
   }
+
+  addBuildTimeModCompositionRoots(changeRoots, resolveBuildTimeModComposition(root))
 
   return [...changeRoots]
 }
@@ -360,6 +377,8 @@ function createElectronWatchRoots(root) {
     addPathIdentity(watchRoots, packageRoot)
     addPathIdentity(watchRoots, resolvePackageRealRoot(packageRoot))
   }
+
+  addBuildTimeModCompositionRoots(watchRoots, resolveBuildTimeModComposition(root))
 
   return [...watchRoots]
 }
@@ -436,6 +455,91 @@ function createAssetPlugin(outDir) {
   }
 }
 
+function parsePackageSpecifier(specifier) {
+  if (
+    !specifier ||
+    specifier.startsWith('.') ||
+    specifier.startsWith('/') ||
+    specifier.includes(':')
+  )
+    return undefined
+
+  const segments = specifier.split('/')
+  const packageName = specifier.startsWith('@') ? segments.slice(0, 2).join('/') : segments[0]
+  if (!packageName || (specifier.startsWith('@') && segments.length < 2)) return undefined
+
+  return {
+    packageName,
+    subpath: segments.slice(specifier.startsWith('@') ? 2 : 1).join('/'),
+  }
+}
+
+function resolveCompositionWorkspacePackage(specifier, importer, composition) {
+  const parsed = parsePackageSpecifier(specifier)
+  if (!parsed || !importer) return undefined
+  if (!composition.sourceRoots.some((root) => isPathInside(importer, root))) return undefined
+
+  let directory = dirname(importer)
+  while (true) {
+    const logicalPackageRoot = resolve(directory, 'node_modules', parsed.packageName)
+    if (existsSync(logicalPackageRoot)) {
+      const packageRoot = realpathSync(logicalPackageRoot)
+      const belongsToComposition = composition.sourceRoots.some(
+        (root) =>
+          isPathInside(packageRoot, root) && !packageRoot.includes(`${sep}node_modules${sep}`)
+      )
+      if (!belongsToComposition) return undefined
+
+      const manifest = require(resolve(packageRoot, 'package.json'))
+      const exportKey = parsed.subpath ? `./${parsed.subpath}` : '.'
+      const exportMap = manifest.exports
+      const hasSubpathMap =
+        exportMap &&
+        typeof exportMap === 'object' &&
+        !Array.isArray(exportMap) &&
+        Object.keys(exportMap).some((key) => key.startsWith('.'))
+      const exported = parsed.subpath || hasSubpathMap ? exportMap?.[exportKey] : exportMap
+      const target =
+        resolveImportExportTarget(exported) ??
+        (!parsed.subpath ? (manifest.module ?? manifest.main) : undefined)
+      if (typeof target !== 'string') return undefined
+
+      const entryPath = resolve(packageRoot, target)
+      return existsSync(entryPath) ? entryPath : undefined
+    }
+
+    const parent = dirname(directory)
+    if (parent === directory) return undefined
+    directory = parent
+  }
+}
+
+function createBuildTimeModCompositionPlugin(root) {
+  const composition = resolveBuildTimeModComposition(root)
+  const defaultModulePath = resolve(root, 'src/composition/buildTimeMods/main.ts')
+
+  return {
+    name: 'velaros-desktop-build-time-mod-composition-main',
+    setup(build) {
+      build.onResolve({ filter: /^[^./]/ }, (args) => {
+        if (!composition) return undefined
+        const entryPath = resolveCompositionWorkspacePackage(args.path, args.importer, composition)
+        return entryPath ? { path: entryPath } : undefined
+      })
+
+      build.onLoad({ filter: /[\\/]composition[\\/]buildTimeMods[\\/]main\.ts$/ }, (args) => {
+        if (!composition || resolve(args.path) !== defaultModulePath) return undefined
+
+        return {
+          contents: `export * from ${JSON.stringify(composition.mainEntryPath)}`,
+          loader: 'ts',
+          resolveDir: root,
+        }
+      })
+    },
+  }
+}
+
 async function buildElectronEntrypoints(options) {
   const root = options.root
   const outDir = resolve(root, options.outDir ?? 'out')
@@ -470,7 +574,7 @@ async function buildElectronEntrypoints(options) {
       ...common,
       entryPoints: ['src/main/index.ts'],
       outfile: join(outDir, 'main/index.js'),
-      plugins: [createAssetPlugin(outDir)],
+      plugins: [createAssetPlugin(outDir), createBuildTimeModCompositionPlugin(root)],
     }),
     esbuild({
       ...common,
