@@ -75,6 +75,11 @@ export const DefaultSystemConfig: SystemConfig = {
   advancedRuntime: {
     runProfileOverride: 'auto',
     maxConcurrentSubAgents: 4,
+    productAnalyticsEnabled: true,
+    productAnalyticsNoticeRequired: false,
+    productAnalyticsNoticeResolved: false,
+    productAnalyticsConsentDecision: 'unresolved',
+    productAnalyticsConsentReceiptRecorded: false,
     agentEnginesEnabled: false,
     workspaceSandboxEnabled: false,
     systemNotificationsEnabled: false,

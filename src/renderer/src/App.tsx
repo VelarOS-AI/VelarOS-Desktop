@@ -32,6 +32,7 @@ import {
   hasWorkspaceSpaceToolScope,
   isRootBoundSpace,
 } from '@components/business/workspace/workspaceSpaceDescriptors'
+import { ProductAnalyticsNoticeDialog } from '@components/settings/ProductAnalyticsNoticeDialog'
 import { RenderErrorBoundary, renderErrorSelfHealPort } from '@components/shell/RenderErrorBoundary'
 import { Sidebar } from '@components/shell/Sidebar'
 import { TopBar } from '@components/shell/TopBar'
@@ -627,6 +628,7 @@ function MainApp(): ReactElement {
           )}
         </div>
       </AppShell>
+      <ProductAnalyticsNoticeDialog />
       {/* 引导子树独立降级：引导层任何渲染异常只让引导消失，不许砸主界面。 */}
       <RenderErrorBoundary
         scope="onboarding-tour"

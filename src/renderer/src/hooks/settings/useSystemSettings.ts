@@ -31,7 +31,7 @@ import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { rendererIpc } from '@/ipc'
-import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
+import { useCloudAccount, useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
 
 import { readNotificationPermission } from './notificationPermission'
 
@@ -169,6 +169,14 @@ interface UseSystemSettingsReturn {
     hint: string
     value: string
     onChange: (value: string) => void
+  }
+  productAnalytics: {
+    label: string
+    hint: string
+    detailsLabel: string
+    value: boolean
+    onChange: (value: boolean) => void
+    openDetails: () => void
   }
   advancedRuntime: {
     title: string
@@ -361,6 +369,7 @@ export function useGitSettings(): UseGitSettingsReturn {
 
 export function useSystemSettings(): UseSystemSettingsReturn {
   const featureAccess = useCloudFeatureAccess()
+  const { openWebsitePage } = useCloudAccount()
   const { locale, setLocale, t, messageLatest } = useStableGlobalMessageTranslate()
   const {
     debugFeaturesEnabled,
@@ -551,6 +560,28 @@ export function useSystemSettings(): UseSystemSettingsReturn {
       value: primaryColor,
       onChange: (color) => {
         void setPrimaryColor(color)
+      },
+    },
+    productAnalytics: {
+      label: t('settings.productAnalyticsLabel'),
+      hint: t('settings.productAnalyticsHint'),
+      detailsLabel: t('settings.productAnalyticsDetails'),
+      value: advancedRuntime.productAnalyticsEnabled,
+      onChange: (productAnalyticsEnabled) => {
+        updateAdvancedRuntimeConfig({
+          productAnalyticsEnabled,
+          ...(advancedRuntime.productAnalyticsNoticeResolved
+            ? {
+                productAnalyticsConsentDecision: productAnalyticsEnabled
+                  ? ('allowed' as const)
+                  : ('declined' as const),
+                productAnalyticsConsentReceiptRecorded: false,
+              }
+            : {}),
+        })
+      },
+      openDetails: () => {
+        void openWebsitePage('privacy-product-improvement')
       },
     },
     advancedRuntime: {

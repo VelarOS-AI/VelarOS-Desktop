@@ -118,24 +118,13 @@ export interface DesktopBrowserConfig {
 }
 export type PermissionConfirmationMode = 'standard-open' | 'never-ask' | 'ask-every-time'
 export type SystemNotificationSource =
-  | 'tool'
-  | 'scheduled-task'
-  | 'execution'
-  | 'background-execution'
+  'tool' | 'scheduled-task' | 'execution' | 'background-execution'
 export type SystemNotificationUrgency = 'normal' | 'attention'
 export type SystemNotificationPermissionStatus = 'granted' | 'denied' | 'unknown'
 export type MicrophonePermissionStatus =
-  | 'granted'
-  | 'denied'
-  | 'not-determined'
-  | 'restricted'
-  | 'unknown'
+  'granted' | 'denied' | 'not-determined' | 'restricted' | 'unknown'
 export type ScreenRecordingPermissionStatus =
-  | 'granted'
-  | 'denied'
-  | 'not-determined'
-  | 'restricted'
-  | 'unknown'
+  'granted' | 'denied' | 'not-determined' | 'restricted' | 'unknown'
 export interface SystemLocalSpeechTranscriptionRequest {
   audioBase64: string
   locale: string
@@ -168,6 +157,11 @@ export interface SystemAppResourcePluginConfig {
 export interface SystemAdvancedRuntimeConfig {
   runProfileOverride: RunProfileSelectionId
   maxConcurrentSubAgents: number
+  productAnalyticsEnabled: boolean
+  productAnalyticsNoticeRequired: boolean
+  productAnalyticsNoticeResolved: boolean
+  productAnalyticsConsentDecision: 'unresolved' | 'allowed' | 'declined'
+  productAnalyticsConsentReceiptRecorded: boolean
   /** @deprecated 历史配置兼容位；开发引擎的唯一启停源已改为 velaros.agent-engines Mod。 */
   agentEnginesEnabled: boolean
   workspaceSandboxEnabled: boolean

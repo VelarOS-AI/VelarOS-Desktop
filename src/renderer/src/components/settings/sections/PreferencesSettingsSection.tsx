@@ -1,5 +1,11 @@
-import { DefaultEditorSelectRow, SystemPromptAppendField } from '@mods/system/renderer/components/business/system'
+import {
+  DefaultEditorSelectRow,
+  SystemPromptAppendField,
+} from '@mods/system/renderer/components/business/system'
+import { ArrowSquareOutIcon } from '@phosphor-icons/react'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Select } from '@velaros-ai/ui/primitives/forms/Select'
+import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
 import { SettingsCard, SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
 import { SettingsRow } from '@velaros-ai/ui/product/layout/Settings'
 import type { ReactElement } from 'react'
@@ -50,6 +56,26 @@ export function PreferencesSettingsSection(): ReactElement {
             options={settings.browserSearchEngine.options}
             onChange={settings.browserSearchEngine.onChange}
           />
+        </SettingsRow>
+
+        <SettingsRow
+          title={settings.productAnalytics.label}
+          description={settings.productAnalytics.hint}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <IconButton
+              label={settings.productAnalytics.detailsLabel}
+              size="icon-sm"
+              variant="ghost"
+              onClick={settings.productAnalytics.openDetails}
+            >
+              <ArrowSquareOutIcon size={16} />
+            </IconButton>
+            <Switch
+              checked={settings.productAnalytics.value}
+              onCheckedChange={settings.productAnalytics.onChange}
+            />
+          </div>
         </SettingsRow>
 
         <DefaultEditorSelectRow

@@ -76,8 +76,7 @@ export const enUSMessages = {
     profileCopyInvite: 'Copy link',
     profileReferralProgress: '{count} registrations · {credits} credits earned',
     profileCredits: 'VelarOS Credits',
-    profileCreditsPromise:
-      'Credits are recorded now and can be used when VelarOS services launch.',
+    profileCreditsPromise: 'Credits are recorded now and can be used when VelarOS services launch.',
     profileCreditsEarned: 'Earned',
     profileCreditsUsed: 'Used',
     profileCreditActivity: 'Credit activity',
@@ -1607,6 +1606,13 @@ export const enUSMessages = {
     browserAutomationModeExternalLabel: 'External browser (CDP)',
     primaryColorLabel: 'Primary color',
     primaryColorHint: 'Choose any system UI accent color. The editor keeps its own color system.',
+    productAnalyticsLabel: 'Help improve VelarOS',
+    productAnalyticsHint: 'Share non-private data from normal software use.',
+    productAnalyticsDetails: 'View product improvement data details',
+    productAnalyticsNoticeDescription:
+      'Share non-private data from normal software use. You can turn this off in Settings > Preferences.',
+    productAnalyticsNoticeDecline: 'Decline',
+    productAnalyticsNoticeAllow: 'Allow',
     advancedRuntimeLabel: 'Advanced runtime',
     webSearchTitle: 'Web Search',
     webSearchDescription:

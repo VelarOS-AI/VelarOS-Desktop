@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import os from 'node:os'
 
 import { isString, Log } from '@velaros-ai/core'
@@ -19,6 +20,7 @@ import {
   type CloudWebsitePageTarget,
 } from '@velaros/ipc'
 
+import { desktopProductAnalyticsMetrics } from '../analytics/DesktopProductAnalyticsMetrics'
 import {
   sanitizeFeedbackEvidencePackage,
   sanitizeFeedbackSensitiveText,
@@ -44,6 +46,7 @@ const PublicModelCostCatalogCacheMs = 15 * 60_000
 const DesktopDeviceIdHeader = 'X-VelarOS-Device-Id'
 const ProductAnalyticsUploadIntervalMs = 10 * 60_000
 const MaximumProductAnalyticsSampleSeconds = 1_800
+const FirstProductAnalyticsReportSeconds = 1_800
 
 function isTrustedReleaseRedirect(value: string): boolean {
   try {
@@ -137,6 +140,7 @@ type CloudAccountSessionInvalidatedListener = (event: CloudAccountSessionInvalid
 
 const WebsitePagePaths: Readonly<Record<CloudWebsitePageTarget, string>> = {
   register: '/register',
+  'privacy-product-improvement': '/privacy#product-improvement-data',
 }
 
 export class CloudAccountService {
@@ -149,6 +153,9 @@ export class CloudAccountService {
   readonly #onFeatureAccess: (features: Nullable<CloudSoftwareFeatureAccessSnapshot>) => void
   readonly #sessionAccess: CloudSessionAccess
   readonly #isActivelyUsed: () => boolean
+  readonly #isProductAnalyticsEnabled: () => boolean
+  readonly #isProductAnalyticsReady: () => boolean
+  readonly #onProductAnalyticsNoticeRequired: () => void
   readonly #onAccountSnapshot: (snapshot: Nullable<CloudAccountSnapshot>) => void
   readonly #productAnalytics: DesktopProductAnalyticsMetadata
   #session: Nullable<CloudPasswordSession> = null
@@ -185,11 +192,17 @@ export class CloudAccountService {
     onAccountSnapshot: (snapshot: Nullable<CloudAccountSnapshot>) => void = () => undefined,
     productAnalytics: DesktopProductAnalyticsMetadata = {
       appVersion: 'development',
-      platform: process.platform === 'darwin' || process.platform === 'win32' || process.platform === 'linux'
-        ? process.platform
-        : 'other',
+      platform:
+        process.platform === 'darwin' ||
+        process.platform === 'win32' ||
+        process.platform === 'linux'
+          ? process.platform
+          : 'other',
       arch: process.arch,
-    }
+    },
+    isProductAnalyticsEnabled: () => boolean = () => true,
+    isProductAnalyticsReady: () => boolean = () => true,
+    onProductAnalyticsNoticeRequired: () => void = () => undefined
   ) {
     this.#endpoints = isString(endpoint) ? new StaticCloudEndpointProvider(endpoint) : endpoint
     this.#websiteOrigin = this.#normalizeWebsiteOrigin(websiteOrigin)
@@ -202,6 +215,9 @@ export class CloudAccountService {
     this.#isActivelyUsed = isActivelyUsed
     this.#onAccountSnapshot = onAccountSnapshot
     this.#productAnalytics = productAnalytics
+    this.#isProductAnalyticsEnabled = isProductAnalyticsEnabled
+    this.#isProductAnalyticsReady = isProductAnalyticsReady
+    this.#onProductAnalyticsNoticeRequired = onProductAnalyticsNoticeRequired
   }
 
   public async signIn(email: string, password: string): Promise<CloudAccountSnapshot> {
@@ -277,9 +293,7 @@ export class CloudAccountService {
   }
 
   public getRewards(): Promise<CloudAccountRewardsSnapshot> {
-    return this.#authorizedJson<CloudAccountRewardsSnapshot>(
-      '/v1/account/rewards'
-    )
+    return this.#authorizedJson<CloudAccountRewardsSnapshot>('/v1/account/rewards')
   }
 
   async #loadSnapshot(): Promise<CloudAccountSnapshot> {
@@ -974,6 +988,27 @@ export class CloudAccountService {
     return this.#recordActiveUse(true)
   }
 
+  public async recordProductAnalyticsConsent(decision: 'allowed' | 'declined'): Promise<void> {
+    const installationId = await this.#tokens.getDeviceId()
+    const accessToken = this.#session?.accessToken
+    await this.#requestJsonAcrossEndpoints<{ readonly recorded: true }>('/v1/analytics/consent', {
+      method: 'POST',
+      headers: {
+        [DesktopDeviceIdHeader]: installationId,
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      },
+      body: {
+        eventId: crypto.randomUUID(),
+        installationId,
+        product: 'desktop',
+        decision,
+        noticeVersion: 1,
+        occurredAt: new Date().toISOString(),
+      },
+      errorContext: '记录产品改进选择',
+    })
+  }
+
   async #recordActiveUse(forceUpload = false): Promise<void> {
     const now = Date.now()
     const elapsedSeconds = Math.floor(
@@ -981,52 +1016,94 @@ export class CloudAccountService {
     )
     this.#lastActiveSampleAt = now
     if (this.#isActivelyUsed() && elapsedSeconds >= 1) {
-      this.#pendingProductActiveSeconds = Math.min(
-        MaximumProductAnalyticsSampleSeconds,
-        this.#pendingProductActiveSeconds + elapsedSeconds
-      )
       if (this.#tokens.consumeOfflineActiveSeconds) {
         await this.#tokens.consumeOfflineActiveSeconds(elapsedSeconds)
       }
+      if (this.#isProductAnalyticsEnabled()) {
+        this.#pendingProductActiveSeconds = Math.min(
+          MaximumProductAnalyticsSampleSeconds,
+          this.#pendingProductActiveSeconds + elapsedSeconds
+        )
+        desktopProductAnalyticsMetrics.recordActiveSeconds(elapsedSeconds)
+      }
+    }
+    if (!this.#isProductAnalyticsEnabled()) {
+      this.#pendingProductActiveSeconds = 0
+      desktopProductAnalyticsMetrics.discardPending()
+      return
+    }
+    if (!this.#isProductAnalyticsReady()) {
+      if (this.#pendingProductActiveSeconds >= FirstProductAnalyticsReportSeconds) {
+        this.#onProductAnalyticsNoticeRequired()
+      }
+      return
     }
     if (this.#pendingProductActiveSeconds < 1) return
     if (
       !forceUpload &&
       now - this.#lastProductAnalyticsAttemptAt < ProductAnalyticsUploadIntervalMs
-    ) return
+    )
+      return
     this.#lastProductAnalyticsAttemptAt = now
     const activeSeconds = this.#pendingProductActiveSeconds
+    const metrics = desktopProductAnalyticsMetrics.capture()
     try {
       const installationId = await this.#tokens.getDeviceId()
       const accessToken = this.#session?.accessToken
-      await this.#requestJsonAcrossEndpoints<{ readonly recorded: true }>('/v1/analytics/activity', {
-        method: 'POST',
-        headers: {
-          [DesktopDeviceIdHeader]: installationId,
-          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-        },
-        body: {
-          eventId: crypto.randomUUID(),
-          sessionId: this.#productAnalyticsSessionId,
-          installationId,
-          product: 'desktop',
-          occurredAt: new Date(now).toISOString(),
-          activeSeconds,
-          appVersion: this.#productAnalytics.appVersion,
-          platform: this.#productAnalytics.platform,
-          arch: this.#productAnalytics.arch,
-        },
+      const workspaceRows = [...metrics.workspaces.entries()]
+        .slice(0, 32)
+        .map(([workspacePath, workspace]) => ({
+          workspaceId: createHash('sha256')
+            .update(`${installationId}\0${workspacePath}`)
+            .digest('hex'),
+          ...workspace,
+        }))
+      let remainingWorkspaceSeconds = activeSeconds
+      const workspaces = workspaceRows.map((workspace) => {
+        const workspaceSeconds = Math.min(workspace.activeSeconds, remainingWorkspaceSeconds)
+        remainingWorkspaceSeconds -= workspaceSeconds
+        return { ...workspace, activeSeconds: workspaceSeconds }
       })
+      await this.#requestJsonAcrossEndpoints<{ readonly recorded: true }>(
+        '/v1/analytics/activity',
+        {
+          method: 'POST',
+          headers: {
+            [DesktopDeviceIdHeader]: installationId,
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          },
+          body: {
+            eventId: crypto.randomUUID(),
+            sessionId: this.#productAnalyticsSessionId,
+            installationId,
+            product: 'desktop',
+            occurredAt: new Date(now).toISOString(),
+            activeSeconds,
+            appVersion: this.#productAnalytics.appVersion,
+            platform: this.#productAnalytics.platform,
+            arch: this.#productAnalytics.arch,
+            conversationCount: metrics.conversationCount,
+            toolCallCount: metrics.toolCallCount,
+            toolSuccessCount: metrics.toolSuccessCount,
+            toolFailureCount: metrics.toolFailureCount,
+            inputTokens: metrics.inputTokens,
+            outputTokens: metrics.outputTokens,
+            peakContextWindowPercent: metrics.peakContextWindowPercent,
+            workspaces,
+            models: [...metrics.models.values()].slice(0, 32),
+            counters: [...metrics.counters].slice(0, 32).map(([name, count]) => ({ name, count })),
+          },
+        }
+      )
       this.#pendingProductActiveSeconds = Math.max(
         0,
         this.#pendingProductActiveSeconds - activeSeconds
       )
+      desktopProductAnalyticsMetrics.commit(metrics)
     } catch (error) {
       if (now - this.#lastActivityWarningAt >= 15 * 60 * 1_000) {
         this.#lastActivityWarningAt = now
-        Log.tag('cloud-account').warn(
-          `Desktop 使用状态暂未同步：${AppError.getMessage(error)}`
-        )
+        Log.tag('cloud-account').warn(`Desktop 使用状态暂未同步：${AppError.getMessage(error)}`)
       }
     }
   }

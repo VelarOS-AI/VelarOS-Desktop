@@ -1,7 +1,4 @@
-import {
-  assertThinkingDepth,
-  resolveRunProfileSelectionId,
-} from '@velaros-ai/agent/protocol'
+import { assertThinkingDepth, resolveRunProfileSelectionId } from '@velaros-ai/agent/protocol'
 import { isCanonicalToolId } from '@velaros-ai/agent/tool-contract'
 import {
   resolveBrowserAutomationMode,
@@ -790,6 +787,25 @@ class ConfigNormalizer {
         'system.advancedRuntime.runProfileOverride'
       ),
       maxConcurrentSubAgents: this.resolveMaxConcurrentSubAgents(input?.maxConcurrentSubAgents),
+      productAnalyticsEnabled: isBoolean(input?.productAnalyticsEnabled)
+        ? input.productAnalyticsEnabled
+        : DefaultSystemConfig.advancedRuntime.productAnalyticsEnabled,
+      productAnalyticsNoticeRequired: isBoolean(input?.productAnalyticsNoticeRequired)
+        ? input.productAnalyticsNoticeRequired
+        : DefaultSystemConfig.advancedRuntime.productAnalyticsNoticeRequired,
+      productAnalyticsNoticeResolved: isBoolean(input?.productAnalyticsNoticeResolved)
+        ? input.productAnalyticsNoticeResolved
+        : DefaultSystemConfig.advancedRuntime.productAnalyticsNoticeResolved,
+      productAnalyticsConsentDecision:
+        input?.productAnalyticsConsentDecision === 'allowed' ||
+        input?.productAnalyticsConsentDecision === 'declined'
+          ? input.productAnalyticsConsentDecision
+          : DefaultSystemConfig.advancedRuntime.productAnalyticsConsentDecision,
+      productAnalyticsConsentReceiptRecorded: isBoolean(
+        input?.productAnalyticsConsentReceiptRecorded
+      )
+        ? input.productAnalyticsConsentReceiptRecorded
+        : DefaultSystemConfig.advancedRuntime.productAnalyticsConsentReceiptRecorded,
       agentEnginesEnabled: isBoolean(input?.agentEnginesEnabled)
         ? input.agentEnginesEnabled
         : DefaultSystemConfig.advancedRuntime.agentEnginesEnabled,
@@ -896,11 +912,15 @@ class ConfigNormalizer {
   private resolveApiKey(provider: ChatProviderId, apiKey: string): string {
     const preset = this.providerCollection.requireOperationalManifest(provider)
     const envName = this.providerCollection.getApiKeyEnvironmentName(provider)
-    return resolveModelProfileCredential({
-      configuredCredential: apiKey,
-      environmentName: envName ?? null,
-      environment: process.env,
-    }) || preset.defaultApiKey || ''
+    return (
+      resolveModelProfileCredential({
+        configuredCredential: apiKey,
+        environmentName: envName ?? null,
+        environment: process.env,
+      }) ||
+      preset.defaultApiKey ||
+      ''
+    )
   }
 }
 

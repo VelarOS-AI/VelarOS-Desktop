@@ -250,7 +250,65 @@ void describe('CloudAccountService startup request sharing', () => {
         appVersion: '1.2.3',
         platform: 'darwin',
         arch: 'arm64',
+        conversationCount: 0,
+        toolCallCount: 0,
+        toolSuccessCount: 0,
+        toolFailureCount: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        peakContextWindowPercent: 0,
+        workspaces: [],
+        models: [],
+        counters: [],
       })
+    } finally {
+      Date.now = originalNow
+    }
+  })
+
+  void test('waits for thirty active minutes and an explicit choice before first upload', async () => {
+    const originalNow = Date.now
+    let now = originalNow()
+    let reportingReady = false
+    let noticeCount = 0
+    Date.now = () => now
+    try {
+      const requests: JsonRequestOptions[] = []
+      const service = new CloudAccountService(
+        'https://cloud.example.com/api',
+        'https://velaros.example.com',
+        createHttp(async (options) => {
+          requests.push(options)
+          return { recorded: true }
+        }),
+        createTokenStore(async () => null),
+        async () => undefined,
+        fetch,
+        () => undefined,
+        new CloudSessionAccess(),
+        () => true,
+        () => undefined,
+        { appVersion: '1.2.3', platform: 'darwin', arch: 'arm64' },
+        () => true,
+        () => reportingReady,
+        () => {
+          noticeCount += 1
+        }
+      )
+
+      for (let index = 0; index < 20; index += 1) {
+        now += 90_000
+        await service.flushProductAnalytics()
+      }
+
+      assert.equal(requests.length, 0)
+      assert.equal(noticeCount, 1)
+
+      reportingReady = true
+      await service.flushProductAnalytics()
+      assert.equal(requests.length, 1)
+      assert.equal(requests[0]?.url, 'https://cloud.example.com/api/v1/analytics/activity')
+      assert.equal((requests[0]?.body as { readonly activeSeconds: number }).activeSeconds, 1_800)
     } finally {
       Date.now = originalNow
     }
@@ -286,10 +344,7 @@ void describe('CloudAccountService startup request sharing', () => {
       const [record] = transport.records
       assert.equal(record?.kind, 'message')
       if (record?.kind !== 'message') assert.fail('expected a message log record')
-      assert.equal(
-        record.message,
-        'Cloud 端离线授权占用释放失败：此设备的登录会话已被替换。'
-      )
+      assert.equal(record.message, 'Cloud 端离线授权占用释放失败：此设备的登录会话已被替换。')
       assert.deepEqual(record.args, [])
       assert.equal(record.error, undefined)
     } finally {

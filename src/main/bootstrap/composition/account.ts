@@ -89,12 +89,103 @@ export function assembleAccount(deps: {
     {
       appVersion: app.getVersion(),
       platform:
-        process.platform === 'darwin' || process.platform === 'win32' || process.platform === 'linux'
+        process.platform === 'darwin' ||
+        process.platform === 'win32' ||
+        process.platform === 'linux'
           ? process.platform
           : 'other',
       arch: process.arch,
+    },
+    () => configService.systemConfig.advancedRuntime.productAnalyticsEnabled,
+    () => {
+      const analytics = configService.systemConfig.advancedRuntime
+      return (
+        analytics.productAnalyticsEnabled &&
+        analytics.productAnalyticsNoticeResolved &&
+        analytics.productAnalyticsConsentDecision === 'allowed' &&
+        analytics.productAnalyticsConsentReceiptRecorded
+      )
+    },
+    () => {
+      const system = configService.systemConfig
+      const analytics = system.advancedRuntime
+      if (
+        !analytics.productAnalyticsEnabled ||
+        analytics.productAnalyticsNoticeResolved ||
+        analytics.productAnalyticsNoticeRequired
+      )
+        return
+      configService.systemConfig = {
+        ...system,
+        advancedRuntime: {
+          ...analytics,
+          productAnalyticsNoticeRequired: true,
+        },
+      }
+      typedIpc.renderer.broadcast(IpcChannel.Config_ChangedExternally, { key: 'system' })
     }
   )
+  let consentReceiptInFlight: Promise<void> | null = null
+  const synchronizeConsentReceipt = (): Promise<void> => {
+    const analytics = configService.systemConfig.advancedRuntime
+    if (
+      !analytics.productAnalyticsNoticeResolved ||
+      analytics.productAnalyticsConsentDecision === 'unresolved' ||
+      analytics.productAnalyticsConsentReceiptRecorded
+    )
+      return Promise.resolve()
+    if (consentReceiptInFlight) return consentReceiptInFlight
+    const decision = analytics.productAnalyticsConsentDecision
+    consentReceiptInFlight = cloudAccountService
+      .recordProductAnalyticsConsent(decision)
+      .then(async () => {
+        const current = configService.systemConfig
+        if (
+          current.advancedRuntime.productAnalyticsConsentReceiptRecorded ||
+          current.advancedRuntime.productAnalyticsConsentDecision !== decision
+        )
+          return
+        configService.systemConfig = {
+          ...current,
+          advancedRuntime: {
+            ...current.advancedRuntime,
+            productAnalyticsConsentReceiptRecorded: true,
+          },
+        }
+        typedIpc.renderer.broadcast(IpcChannel.Config_ChangedExternally, { key: 'system' })
+        if (current.advancedRuntime.productAnalyticsConsentDecision === 'allowed') {
+          await cloudAccountService.flushProductAnalytics()
+        }
+      })
+      .catch((error) => {
+        Log.tag('product-analytics').warn(`产品改进选择暂未同步：${String(error)}`)
+      })
+      .finally(() => {
+        consentReceiptInFlight = null
+        const current = configService.systemConfig.advancedRuntime
+        if (
+          current.productAnalyticsNoticeResolved &&
+          current.productAnalyticsConsentDecision !== 'unresolved' &&
+          current.productAnalyticsConsentDecision !== decision &&
+          !current.productAnalyticsConsentReceiptRecorded
+        )
+          void synchronizeConsentReceipt()
+      })
+    return consentReceiptInFlight
+  }
+  configService.onSystemConfigChanged((_previous, next) => {
+    const analytics = next.advancedRuntime
+    if (
+      analytics.productAnalyticsNoticeResolved &&
+      analytics.productAnalyticsConsentDecision !== 'unresolved' &&
+      !analytics.productAnalyticsConsentReceiptRecorded
+    )
+      void synchronizeConsentReceipt()
+  })
+  void synchronizeConsentReceipt()
+  const consentReceiptRetryTimer = setInterval(() => void synchronizeConsentReceipt(), 10 * 60_000)
+  consentReceiptRetryTimer.unref?.()
+  app.once('will-quit', () => clearInterval(consentReceiptRetryTimer))
   const desktopUpdateService = new DesktopUpdateService(cloudAccountService, autoUpdater, {
     channel: InstalledDesktopUpdateChannel,
     currentVersion: app.getVersion(),

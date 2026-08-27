@@ -1,6 +1,6 @@
 /** Desktop 云服务产品契约。VelarOS Desktop 永久免费，Cloud 只持有账户、官方模型与反馈能力。 */
 
-export type CloudWebsitePageTarget = 'register'
+export type CloudWebsitePageTarget = 'register' | 'privacy-product-improvement'
 export type CloudAccountPageTarget = 'manageDevices'
 
 export interface CloudAccountIdentitySnapshot {

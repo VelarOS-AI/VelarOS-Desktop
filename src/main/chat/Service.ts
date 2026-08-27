@@ -108,6 +108,7 @@ import { IpcChannel } from '@velaros/ipc'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
+import { desktopProductAnalyticsMetrics } from '../analytics/DesktopProductAnalyticsMetrics'
 import type { ConfigService } from '../config/Service'
 import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'
 import { typedIpc } from '../ipc/TypedIpc'
@@ -909,6 +910,7 @@ class ChatService {
     snapshot: NonNullable<ChatSaveSessionStateRequest['snapshot']>
   ): void {
     const known = this.knownHookSessionIds.has(sessionId)
+    desktopProductAnalyticsMetrics.recordSessionSnapshot(sessionId, snapshot, !known)
     this.knownHookSessionIds.add(sessionId)
     const summary = this.summarizeSessionSaveSnapshot(snapshot)
     this.recordHookEvent(known ? 'session.saved' : 'session.created', sessionId, {
@@ -921,6 +923,7 @@ class ChatService {
     entry: ChatSessionStateDiskEntry,
     loadSource: 'load-all' | 'startup'
   ): void {
+    desktopProductAnalyticsMetrics.markSessionLoaded(entry.sessionId)
     this.knownHookSessionIds.add(entry.sessionId)
     const summary = this.summarizeSessionDiskEntry(entry)
     this.recordHookEvent('session.loaded', entry.sessionId, {
