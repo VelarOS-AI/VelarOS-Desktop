@@ -12,6 +12,8 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['dev:vite-main', 'node scripts/dev/devFast.mjs --vite-main'],
   ['build', 'bun run check && electron-vite build'],
   ['build:incremental', 'node scripts/build/buildIncremental.mjs'],
+  // headless sidecar-host 的自包含产物（dist/sidecar-host/）；跑在裸 Node 上，不进 Electron 打包链。
+  ['build:sidecar', 'bun scripts/build/buildSidecarHost.mjs'],
   ['build:icon', 'node scripts/build/generateAppIcon.mjs'],
   ['build:packages', 'node scripts/build/buildPackageTopology.mjs'],
   [
@@ -170,6 +172,7 @@ const ROOT_PACKAGE_DIRECT_SCRIPT_NAMES = new Set([
   'dev',
   'build',
   'build:incremental',
+  'build:sidecar',
   'release',
   'check',
   'check:agent-lab',
