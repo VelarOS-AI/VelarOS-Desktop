@@ -317,4 +317,4 @@ function createProjectedToolContext(
 }
 
 export { projectToolContext, ToolCapabilitySlotNames }
-export type { ProjectedToolIdentity, ToolCapabilitySlotName }
+export type { ProjectedToolIdentity }

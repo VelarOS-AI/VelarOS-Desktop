@@ -39,7 +39,7 @@ interface SessionSummary {
   counters: Map<CounterName, number>
 }
 
-export interface DesktopProductAnalyticsMetricsSnapshot {
+interface DesktopProductAnalyticsMetricsSnapshot {
   conversationCount: number
   toolCallCount: number
   toolSuccessCount: number
