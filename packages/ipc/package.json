@@ -18,6 +18,10 @@
     "./contracts": {
       "types": "./dist/contracts.d.ts",
       "import": "./dist/contracts.js"
+    },
+    "./sidecarChannelSchemas": {
+      "types": "./dist/sidecarChannelSchemas.d.ts",
+      "import": "./dist/sidecarChannelSchemas.js"
     }
   },
   "files": [
@@ -38,7 +42,8 @@
     "@velaros-ai/memory": "^0.3.6",
     "@velaros-ai/model": "^0.4.8",
     "@velaros-ai/system": "^1.1.0",
-    "@velaros-ai/project": "^2.0.3"
+    "@velaros-ai/project": "^2.0.3",
+    "zod": "^4.3.6"
   },
   "devDependencies": {
     "@types/node": "^22.19.17",
