@@ -4,6 +4,7 @@ type SoftwareReleaseSignatureStatus = 'unsigned' | 'signed' | 'notarized' | 'ver
 
 export interface CurrentSoftwareReleaseArtifact {
   readonly id: string
+  readonly softwareProduct: 'desktop'
   readonly artifactRole: SoftwareReleaseArtifactRole
   readonly format: string
   readonly version: string
@@ -20,6 +21,7 @@ export interface CurrentSoftwareReleaseArtifact {
 }
 
 export interface CurrentSoftwareReleaseCatalog {
+  readonly product: 'desktop'
   readonly channel: string
   readonly updatePolicy: DesktopUpdatePolicy
   readonly artifacts: readonly CurrentSoftwareReleaseArtifact[]

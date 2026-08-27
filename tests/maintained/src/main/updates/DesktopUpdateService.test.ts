@@ -87,6 +87,7 @@ function artifact(
 ): CurrentSoftwareReleaseArtifact {
   return {
     id: input.fileName,
+    softwareProduct: 'desktop',
     artifactRole: input.artifactRole,
     format: input.format,
     version: '0.1.9',
@@ -151,7 +152,12 @@ function createReleaseSource(
   ].map((entry) => (options.unattested ? { ...entry, attestationVerified: false } : entry))
   const catalog = {
     baseUrl: 'https://updates.example.com/api',
-    catalog: { channel, updatePolicy: options.updatePolicy ?? 'optional', artifacts },
+    catalog: {
+      product: 'desktop',
+      channel,
+      updatePolicy: options.updatePolicy ?? 'optional',
+      artifacts,
+    },
   } satisfies ResolvedSoftwareReleaseCatalog
   const bodies = new Map([
     [metadataArtifact.downloadPath, metadata],

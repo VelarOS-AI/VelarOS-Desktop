@@ -211,6 +211,7 @@ export class DesktopUpdateService {
     const expected = expectedUpdateFiles(this.#platform)
     if (
       !expected ||
+      releases.catalog.product !== 'desktop' ||
       releases.catalog.channel !== this.#channel ||
       (releases.catalog.updatePolicy !== 'optional' && releases.catalog.updatePolicy !== 'required')
     ) {
@@ -224,6 +225,7 @@ export class DesktopUpdateService {
         artifact.platform !== this.#platform ||
         artifact.arch !== this.#arch ||
         !artifact.isCurrent ||
+        artifact.softwareProduct !== 'desktop' ||
         (this.#channel === 'stable' &&
           (!artifact.attestationVerified || artifact.signatureStatus === 'unsigned')) ||
         !/^[A-Za-z0-9][A-Za-z0-9._-]{0,255}$/u.test(artifact.fileName) ||

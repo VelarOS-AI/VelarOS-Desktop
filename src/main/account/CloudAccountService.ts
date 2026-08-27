@@ -415,6 +415,7 @@ export class CloudAccountService {
     readonly arch: string
   }): Promise<ResolvedSoftwareReleaseCatalog> {
     const search = new URLSearchParams({
+      product: 'desktop',
       channel: input.channel,
       platform: input.platform,
       arch: input.arch,
