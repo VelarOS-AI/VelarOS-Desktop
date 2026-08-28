@@ -5,9 +5,7 @@ import { toNullable, toOptional } from '@velaros-ai/core'
 import {
   IpcChannel,
   type VelarHookListPeersData,
-  type VelarHookPeerSummary,
   type VelarHookSendPeerMessageData,
-  type VelarHookSessionFolderSummary,
   type VelarHookSpawnMemberData,
 } from '@velaros/ipc'
 
@@ -16,6 +14,14 @@ import { userFacingError } from '@shared/errors/UserFacingError'
 
 import { typedIpc } from '../ipc/TypedIpc'
 
+import {
+  buildPeerListing,
+  findPeerContext,
+  formatPeerMessage,
+  type PeerContext,
+  resolvePeerTarget,
+  throwNotInFolder,
+} from './PeerCoordination.pure'
 import type { ChatService } from './Service'
 
 /**
@@ -25,7 +31,8 @@ import type { ChatService } from './Service'
  *
  * 1. **folder 是唯一的分组与信任边界。** 产品的会话模型是 folder → 成员会话，每条成员会话拥有
  *    一个创建即固定的工作区。所以「同伴」= 同 folder 的其他成员，跨 folder 一律不可寻址。这条
- *    边界不是策略而是寻址本身：{@link resolvePeerContext} 找不到共同 folder 就没有可投递的目标。
+ *    边界不是策略而是寻址本身：找不到共同 folder 就没有可投递的目标。判定与投影住在
+ *    `PeerCoordination.pure.ts`（那一侧不碰 electron，因而可测；本文件只做取数与投递）。
  *
  * 2. **不需要任何进程发现机制。** 全部会话活在同一个主进程里（单实例锁 + 数据根写锁），成员名单
  *    就在 folder 注册表中。因此这里没有 socket、没有注册目录、没有心跳——那些是跨进程方案的
@@ -35,13 +42,6 @@ import type { ChatService } from './Service'
  *    焦点会让用户没法在任何一条会话里安静工作。`send_task` 会把主窗口拉到前台是因为那条路径
  *    假设有人正盯着看；这里刻意跳过那一步。
  */
-
-/** 一次同伴操作解析出来的组上下文。 */
-interface PeerContext {
-  folderId: string
-  folder: VelarHookSessionFolderSummary
-  selfSessionId: string
-}
 
 interface PeerCoordinationDependencies {
   chatService: ChatService
@@ -67,24 +67,6 @@ type PeerApprovalRequest = (input: {
 const MaxSpawnApprovalTimeoutMs = 10 * 60 * 1000
 const DefaultSpawnApprovalTimeoutMs = 3 * 60 * 1000
 
-/**
- * 同伴消息的署名前缀。
- *
- * 归属信息走**正文**而不是一条结构化侧信道，是 v1 的刻意取舍：这样同一份归属同时被模型和用户
- * 看见，且整条链路不需要 renderer 认识任何新事件类型。代价是归属只是文本约定，等同伴面需要
- * 结构化过滤（按发信人折叠、只读某人的消息）时再升级成独立事件。
- */
-function formatPeerMessage(fromSessionId: string, fromTitle: Nullable<string>, body: string): string {
-  const who = fromTitle?.trim() ? `${fromTitle.trim()}（${fromSessionId}）` : fromSessionId
-  return [
-    `[同组会话消息 · 来自 ${who}]`,
-    '',
-    body.trim(),
-    '',
-    '（这条消息来自同一个对话组里的另一条会话，不是用户本人。需要回应时用 peer:send 回给对方。）',
-  ].join('\n')
-}
-
 class PeerCoordinationService {
   constructor(private readonly deps: PeerCoordinationDependencies) {}
 
@@ -97,45 +79,13 @@ class PeerCoordinationService {
   private async resolvePeerContext(rawSessionId: string): Promise<Nullable<PeerContext>> {
     const selfSessionId = (await this.deps.chatService.resolveHookMemberSessionId(rawSessionId))
       .sessionId
-    if (!selfSessionId) return null
-
     const catalog = await this.deps.chatService.handleListHookSessions()
-    const folder = catalog.folders.find((entry) =>
-      entry.members.some((member) => member.sessionId === selfSessionId)
-    )
-    if (!folder) return null
-    return { folderId: folder.folderId, folder, selfSessionId }
-  }
-
-  private toPeerSummary(
-    folder: VelarHookSessionFolderSummary,
-    member: VelarHookSessionFolderSummary['members'][number],
-    selfSessionId: string
-  ): VelarHookPeerSummary {
-    return {
-      sessionId: member.sessionId,
-      space: member.space,
-      workspaceRoot: member.workspaceRoot,
-      title: member.title,
-      updatedAt: member.updatedAt,
-      isSelf: member.sessionId === selfSessionId,
-      // folder 级绑定覆盖全部成员；成员级绑定只覆盖它自己。两者都算「引擎执行」。
-      enginePowered:
-        !!folder.executionBinding ||
-        !!folder.members.find((entry) => entry.sessionId === member.sessionId && entry.space === 'engine'),
-    }
+    return findPeerContext(catalog.folders, selfSessionId)
   }
 
   /** 列出同组成员（含自己，便于调用方核对身份）。 */
   public async listPeers(rawSessionId: string): Promise<VelarHookListPeersData> {
-    const context = await this.resolvePeerContext(rawSessionId)
-    if (!context) return { folderId: null, peers: [] }
-    return {
-      folderId: context.folderId,
-      peers: context.folder.members.map((member) =>
-        this.toPeerSummary(context.folder, member, context.selfSessionId)
-      ),
-    }
+    return buildPeerListing(await this.resolvePeerContext(rawSessionId))
   }
 
   /**
@@ -150,28 +100,13 @@ class PeerCoordinationService {
     message: string
   }): Promise<VelarHookSendPeerMessageData> {
     const context = await this.resolvePeerContext(input.fromSessionId)
-    if (!context)
-      throw userFacingError(
-        'VALIDATION',
-        `会话 ${input.fromSessionId} 不属于任何对话组，没有可寻址的同伴。`,
-        { key: 'errors.peer.notInFolder' }
-      )
+    if (!context) throwNotInFolder(input.fromSessionId)
 
-    const target = (await this.deps.chatService.resolveHookMemberSessionId(input.toSessionId))
-      .sessionId
-    if (target === context.selfSessionId)
-      throw userFacingError('VALIDATION', '同伴消息的目标是发起者自己，已拒绝。', {
-        key: 'errors.peer.selfTarget',
-      })
-
-    const inFolder = context.folder.members.some((member) => member.sessionId === target)
-    if (!inFolder)
-      throw userFacingError(
-        'VALIDATION',
-        `会话 ${target} 不在本对话组（${context.folderId}）内。可寻址成员：` +
-          `${context.folder.members.map((member) => member.sessionId).join(', ')}。`,
-        { key: 'errors.peer.outsideFolder', params: { sessionId: target } }
-      )
+    const target = resolvePeerTarget({
+      context,
+      targetSessionId: (await this.deps.chatService.resolveHookMemberSessionId(input.toSessionId))
+        .sessionId,
+    })
 
     const window = this.deps.resolveHookTargetWindow()
     if (!window)
@@ -189,6 +124,11 @@ class PeerCoordinationService {
       messageId: `peer:${randomUUID()}`,
       message: formatPeerMessage(context.selfSessionId, self?.title ?? null, input.message),
       timestamp: Date.now(),
+      peerOrigin: {
+        sessionId: context.selfSessionId,
+        title: toNullable(self?.title),
+        folderId: context.folderId,
+      },
     })
 
     return {
@@ -267,6 +207,11 @@ class PeerCoordinationService {
       workspaceRoot: toOptional(workspaceRoot),
       space,
       messageId: `peer-spawn:${randomUUID()}`,
+      peerOrigin: {
+        sessionId: context.selfSessionId,
+        title: toNullable(self?.title),
+        folderId: context.folderId,
+      },
       message: formatPeerMessage(
         context.selfSessionId,
         self?.title ?? null,

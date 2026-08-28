@@ -301,6 +301,11 @@ export function useChatGatewayBridges({
       runId,
       turnId: runId,
       blocks: [makeTextBlock(messageText)],
+      // 同伴消息：role 只能是 user（协议就两种），但它不是用户说的。这个标记原样落盘，
+      // 下游按它判信任级别——记忆证据桥少了它就会把机器写的协调消息当用户原话入库。
+      // `conversationKind` 保持 turn-input：同伴消息**确实**起一轮真实执行，不能被排除出
+      // 分页 / 回卷 / 「最近一次用户请求」这些按 turn-input 判定的语义。
+      ...(event.peerOrigin ? { peerOrigin: event.peerOrigin } : {}),
       ...(hookImages.length
         ? {
             attachments: hookImages.map((image) => ({

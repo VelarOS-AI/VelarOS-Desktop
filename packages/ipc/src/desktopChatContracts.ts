@@ -92,4 +92,11 @@ export interface ChatHookSendTaskEvent extends Omit<
   /** engine 空间新建成员的外部引擎 id；renderer 据此给新 folder 落 executionBinding。 */
   engineId?: LooseOptional<AgentEngineId>
   config?: VelarHookSendTaskConfig
+  /**
+   * 非空 = 这条 send 是同组另一条会话投来的同伴消息，不是外部驱动派的任务。
+   *
+   * renderer 原样落到消息上，下游据此判断「这段 user role 文本不是用户说的」——最要紧的
+   * 消费者是记忆证据桥（按 role 判信任级别，不看这个字段就会把机器写的协调消息当用户原话入库）。
+   */
+  peerOrigin?: LooseOptional<{ sessionId: string; title: Nullable<string>; folderId: string }>
 }

@@ -107,6 +107,7 @@ import {
 import { IpcChannel } from '@velaros/ipc'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import { isPeerOriginMessage } from '@shared/conversation/ProductConversation'
 
 import { desktopProductAnalyticsMetrics } from '../analytics/DesktopProductAnalyticsMetrics'
 import type { ConfigService } from '../config/Service'
@@ -514,6 +515,10 @@ class ChatService {
           // 之后还会被 memory.recall 自动注回上下文。持久化信封对产品字段不透明，这里按原样读。
           if (isSystemNoticeMessage(message as { role?: unknown; conversationKind?: unknown }))
             return []
+          // 同组同伴投来的消息同理：它也是 role='user'、也是机器写的、也带祈使句（"我要动这个
+          // 文件，你别碰"），把它当用户原话入库同样会污染长期记忆。判据是独立字段而不是
+          // conversationKind——同伴消息会起一轮真实执行，不能被排除出 turn-input 语义。
+          if (isPeerOriginMessage(message as { peerOrigin?: unknown })) return []
           return [
             {
               id: message.id,
