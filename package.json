@@ -98,7 +98,7 @@
     "@velaros-ai/html-artifacts": "^0.1.4",
     "@velaros-ai/kernel": "^0.2.1",
     "@velaros-ai/memory": "^0.3.6",
-    "@velaros-ai/model": "^0.4.8",
+    "@velaros-ai/model": "^0.4.9",
     "@velaros-ai/office": "^1.1.0",
     "@velaros-ai/surface-protocol": "^0.1.0",
     "@velaros-ai/system": "^1.1.0",

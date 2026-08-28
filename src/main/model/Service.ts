@@ -1,12 +1,7 @@
 import {
-  isArray,
   isBlank,
-  isEmpty,
-  isObject,
   isPresent,
-  isString,
   Log,
-  optionalWhen,
   optionalWhenLazy,
 } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
@@ -16,19 +11,14 @@ import type {
   ListProviderModelsRequest,
   ModelAdapterRegistryPort,
   ProviderModelCatalog,
-  ProviderModelCatalogEntry,
   ProviderScriptRegistryPort,
   ValidateProviderRuntimeRequest,
 } from '@velaros-ai/model'
 import {
-  filterEmbeddingModelCandidates,
   type ModelProviderCollection,
   type ModelProviderPreset,
   type ModelProviderValidationKind,
-  OllamaProviderId,
-  resolveDefaultEmbeddingModelForProvider,
-  resolveModelContextWindow,
-  resolveOllamaContextWindow,
+  ProviderModelCatalogService,
 } from '@velaros-ai/model'
 
 interface ModelServiceOptions {
@@ -65,6 +55,7 @@ class ModelService {
   private readonly providerValidationTimeoutMs: number
   private readonly websiteOrigin: string
   private readonly modelAdapterRegistry: ModelAdapterRegistryPort
+  private readonly providerModelCatalogService: ProviderModelCatalogService
   private readonly providerCollection: ModelProviderCollection
   private readonly providerScriptRegistry: ProviderScriptRegistryPort
 
@@ -77,60 +68,22 @@ class ModelService {
       1,
       options.providerValidationTimeoutMs ?? DefaultProviderValidationTimeoutMs
     )
+    this.providerModelCatalogService = new ProviderModelCatalogService({
+      providerCollection: options.providerCollection,
+      providerScriptRegistry: options.providerScriptRegistry,
+      timeoutMs: this.providerValidationTimeoutMs,
+      attribution: {
+        referer: this.websiteOrigin,
+        title: 'VelarOS Desktop',
+      },
+    })
   }
 
   /** 返回 provider 可见模型目录；支持的 provider 会优先读取当前 runtime 的远端 /models。 */
   public async listProviderModels(
     request: ListProviderModelsRequest
   ): Promise<ProviderModelCatalog> {
-    const fetchedAt = Date.now()
-    const { provider } = request
-
-    const manifest = this.getProviderPreset(provider)
-    if (manifest.validationKind === 'provider-script')
-      return this.listProviderScriptModels(request, fetchedAt)
-
-    if (this.canListRemoteProviderModels(manifest.validationKind)) {
-      const baseURL = this.providerCollection.resolveBaseURL({
-        provider,
-        baseURL: request.baseURL,
-      })
-
-      if (!isBlank(request.apiKey) || manifest.apiKeyOptional) {
-        try {
-          const models = await this.listRemoteProviderModels(
-            request,
-            baseURL,
-            manifest.validationKind
-          )
-
-          if (!isEmpty(models)) {
-            this.log.info('provider models resolved from remote catalog', {
-              provider,
-              count: models.length,
-            })
-            return {
-              provider,
-              source: 'remote',
-              models: this.filterModelsForPurpose(request.purpose, models),
-              fetchedAt,
-            }
-          }
-        } catch (error) {
-          this.log.warn('provider remote model catalog unavailable', {
-            provider,
-            error: AppError.getMessage(error),
-          })
-          return this.createEmptyRemoteProviderModelCatalog(
-            provider,
-            fetchedAt,
-            AppError.getMessage(error)
-          )
-        }
-      }
-    }
-
-    return this.createEmptyRemoteProviderModelCatalog(provider, fetchedAt)
+    return this.providerModelCatalogService.listProviderModels(request)
   }
 
   private getProviderPreset(provider: ChatProviderId): ModelProviderPreset {
@@ -140,24 +93,6 @@ class ModelService {
     if (preset) return preset
     this.providerCollection.requireOperationalManifest(provider)
     throw new AppError('VALIDATION', `未知模型 provider：${provider}`)
-  }
-
-  private createEmptyRemoteProviderModelCatalog(
-    provider: ChatProviderId,
-    fetchedAt: number,
-    error?: LooseOptional<string>
-  ): ProviderModelCatalog {
-    this.log.info('provider remote model catalog unavailable; returning empty model list', {
-      provider,
-      error,
-    })
-    return {
-      provider,
-      source: 'remote',
-      models: [],
-      fetchedAt,
-      error,
-    }
   }
 
   /** 校验 provider baseURL/apiKey 是否可用。 */
@@ -239,197 +174,6 @@ class ModelService {
       ok: false,
       message: this.normalizeValidationErrorMessage(request.provider, response.status, text),
     }
-  }
-
-  /** 读取本地 provider script 的模型列表；未注入或脚本失败时返回空目录，避免泄漏内部档位。 */
-  private async listProviderScriptModels(
-    request: ListProviderModelsRequest,
-    fetchedAt: number
-  ): Promise<ProviderModelCatalog> {
-    if (!this.providerScriptRegistry.supportsProvider(request.provider))
-      return this.createEmptyRemoteProviderModelCatalog(
-        request.provider,
-        fetchedAt,
-        `${request.provider} provider script 未注入。`
-      )
-
-    const baseURL = this.providerCollection.resolveBaseURL({
-      provider: request.provider,
-      baseURL: request.baseURL,
-    })
-    try {
-      const models = await this.providerScriptRegistry.listProviderModels({
-        ...request,
-        baseURL,
-      })
-      if (isEmpty(models))
-        return this.createPresetProviderModelCatalog(request.provider, fetchedAt, request.purpose)
-
-      this.log.info('provider script models resolved from local script', {
-        provider: request.provider,
-        count: models.length,
-      })
-      return {
-        provider: request.provider,
-        source: 'remote',
-        models: this.filterModelsForPurpose(request.purpose, models),
-        fetchedAt,
-      }
-    } catch (error) {
-      this.log.warn('provider script model catalog unavailable', {
-        provider: request.provider,
-        error: AppError.getMessage(error),
-      })
-      return this.createEmptyRemoteProviderModelCatalog(
-        request.provider,
-        fetchedAt,
-        AppError.getMessage(error)
-      )
-    }
-  }
-
-  private createPresetProviderModelCatalog(
-    provider: ChatProviderId,
-    fetchedAt: number,
-    purpose: ListProviderModelsRequest['purpose'] = 'chat'
-  ): ProviderModelCatalog {
-    const manifest = this.getProviderPreset(provider)
-    const modelSuggestions =
-      purpose === 'embedding'
-        ? [
-            resolveDefaultEmbeddingModelForProvider(this.providerCollection, provider),
-            ...manifest.modelSuggestions,
-          ]
-        : manifest.modelSuggestions
-
-    return {
-      provider,
-      source: 'preset',
-      models: this.filterModelsForPurpose(
-        purpose,
-        this.normalizeModels(provider, modelSuggestions)
-      ),
-      fetchedAt,
-    }
-  }
-
-  private filterModelsForPurpose(
-    purpose: ListProviderModelsRequest['purpose'],
-    models: ProviderModelCatalogEntry[]
-  ): ProviderModelCatalogEntry[] {
-    if (purpose !== 'embedding') return models
-
-    const embeddingModelIds = new Set(
-      filterEmbeddingModelCandidates(models.map((model) => model.id))
-    )
-    return models.filter((model) => embeddingModelIds.has(model.id))
-  }
-
-  private canListRemoteProviderModels(validationKind: ModelProviderValidationKind): boolean {
-    return (
-      validationKind === 'openai-compatible-models' ||
-      validationKind === 'anthropic-models' ||
-      validationKind === 'google-models'
-    )
-  }
-
-  private async listRemoteProviderModels(
-    request: ListProviderModelsRequest,
-    baseURL: string,
-    validationKind: ModelProviderValidationKind
-  ): Promise<ProviderModelCatalogEntry[]> {
-    const listRequest = this.createProviderValidationRequest(request, baseURL, validationKind)
-    const timers = new TimerScope({ name: 'ModelService.listRemoteProviderModels' })
-    let response: Response
-
-    try {
-      response = await timers.withTimeout(
-        this.providerValidationTimeoutMs,
-        (signal) =>
-          fetch(listRequest.url, {
-            method: 'GET',
-            headers: listRequest.headers,
-            signal,
-          }),
-        {
-          label: `model.provider.models:${request.provider}`,
-          timeoutMessage: `${this.getProviderPreset(request.provider).label} 模型列表请求超时`,
-        }
-      )
-    } catch (error) {
-      if (this.isTimeoutOrAbortError(error)) {
-        throw new AppError(
-          'TIMEOUT',
-          `${this.getProviderPreset(request.provider).label} 模型列表请求超时`
-        )
-      }
-
-      throw error
-    } finally {
-      timers.dispose()
-    }
-
-    if (!response.ok) {
-      const text = (await response.text()).trim()
-      throw new AppError(
-        'NETWORK',
-        this.normalizeValidationErrorMessage(request.provider, response.status, text)
-      )
-    }
-
-    return this.parseRemoteProviderModels(request.provider, validationKind, await response.json())
-  }
-
-  private parseRemoteProviderModels(
-    provider: ChatProviderId,
-    validationKind: ModelProviderValidationKind,
-    payload: unknown
-  ): ProviderModelCatalogEntry[] {
-    const entries = this.readRemoteModelEntries(validationKind, payload)
-    return this.normalizeModels(
-      provider,
-      entries.map((entry) => entry.id)
-    ).map((model) => {
-      const remoteEntry = entries.find((entry) => entry.id === model.id)
-      return {
-        ...model,
-        label: remoteEntry?.label || model.label,
-      }
-    })
-  }
-
-  private readRemoteModelEntries(
-    validationKind: ModelProviderValidationKind,
-    payload: unknown
-  ): Array<{ id: string; label?: string }> {
-    if (!isObject(payload)) return []
-    const record = payload as Record<string, unknown>
-
-    if (validationKind === 'google-models') {
-      const models = isArray(record.models) ? record.models : []
-      return models.flatMap((item): Array<{ id: string; label?: string }> => {
-        if (!isObject(item)) return []
-        const modelRecord = item as Record<string, unknown>
-        const rawName = isString(modelRecord.name) ? modelRecord.name : ''
-        const id = rawName.startsWith('models/') ? rawName.slice('models/'.length) : rawName
-        const label = optionalWhen(
-          isString(modelRecord.displayName),
-          modelRecord.displayName as string
-        )
-        return isBlank(id) ? [] : [{ id, label }]
-      })
-    }
-
-    const data = isArray(record.data) ? record.data : []
-    return data.flatMap((item): Array<{ id: string; label?: string }> => {
-      if (!isObject(item)) return []
-      const modelRecord = item as Record<string, unknown>
-      const id = isString(modelRecord.id) ? modelRecord.id : ''
-      const label = isString(modelRecord.display_name)
-        ? modelRecord.display_name
-        : optionalWhen(isString(modelRecord.displayName), modelRecord.displayName as string)
-      return isBlank(id) ? [] : [{ id, label }]
-    })
   }
 
   /** 按 provider 差异构造校验请求。 */
@@ -546,31 +290,6 @@ class ModelService {
     }
   }
 
-  /** 去重模型名并补齐 UI 需要的 label/contextWindow。 */
-  private normalizeModels(provider: ChatProviderId, values: string[]) {
-    const normalizedValues: string[] = []
-    const seen = new Set<string>()
-
-    values.forEach((value) => {
-      const trimmed = value.trim()
-      if (!trimmed || seen.has(trimmed)) return
-
-      seen.add(trimmed)
-      normalizedValues.push(trimmed)
-    })
-
-    return normalizedValues.map((value) => ({
-      id: value,
-      label:
-        this.getProviderPreset(provider).providerScript?.models.find((entry) => entry.id === value)
-          ?.label ?? value,
-      contextWindow:
-        provider === OllamaProviderId
-          ? (resolveOllamaContextWindow(resolveModelContextWindow(value)) ??
-            resolveModelContextWindow(value))
-          : resolveModelContextWindow(value),
-    }))
-  }
 }
 
 export { ModelService }
