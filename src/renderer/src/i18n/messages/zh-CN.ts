@@ -748,6 +748,7 @@ export const zhCNMessages = {
     awaitingUserDecision: '等待用户决策',
     guidedConversation: '已引导',
     guidingConversation: '正在引导',
+    peerMessageFrom: '来自同组会话 {name}',
     copyPrompt: '复制问题',
     copyAnswer: '复制回答',
     rewindToBeforeMessage: '回到这轮之前',

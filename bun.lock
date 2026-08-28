@@ -43,7 +43,7 @@
         "@velaros-ai/project": "^2.0.3",
         "@velaros-ai/surface-protocol": "^0.1.0",
         "@velaros-ai/system": "^1.1.0",
-        "@velaros-ai/ui": "^0.2.13",
+        "@velaros-ai/ui": "^0.2.15",
         "@velaros/ipc": "workspace:*",
         "ahooks": "^3.9.7",
         "ai": "^6.0.168",
@@ -137,6 +137,7 @@
         "@velaros-ai/model": "^0.4.8",
         "@velaros-ai/project": "^2.0.3",
         "@velaros-ai/system": "^1.1.0",
+        "zod": "^4.3.6",
       },
       "devDependencies": {
         "@types/node": "^22.19.17",
@@ -876,7 +877,7 @@
 
     "@velaros-ai/system": ["@velaros-ai/system@1.1.0", "https://npm.pkg.github.com/download/@velaros-ai/system/1.1.0/bfe0bae287548a885dcba6879883d45799770336", { "dependencies": { "@velaros-ai/agent": "0.6.0", "@velaros-ai/core": "0.4.0", "@velaros-ai/kernel": "0.2.0", "zod": "^4.3.6" } }, "sha512-MI5tCjTiTBWt13KRQKOo+XErYmBiAUIk45jOMHr8QzLs7JfvCyG4jMN2vN6bE41e1/aQEchBx0cyDL5dGq6izg=="],
 
-    "@velaros-ai/ui": ["@velaros-ai/ui@0.2.13", "https://npm.pkg.github.com/download/@velaros-ai/ui/0.2.13/3d256dffdd5f21a9ba73efe481a18fa9be2bf9c6", { "dependencies": { "@phosphor-icons/react": "^2.1.10", "@radix-ui/react-dialog": "^1.1.15", "@radix-ui/react-label": "^2.1.8", "@radix-ui/react-select": "^2.2.6", "@radix-ui/react-separator": "^1.1.8", "@radix-ui/react-slot": "^1.2.4", "@radix-ui/react-switch": "^1.2.6", "@radix-ui/react-tabs": "^1.1.13", "@radix-ui/react-tooltip": "^1.2.8", "@streamdown/cjk": "^1.0.3", "@streamdown/code": "^1.1.1", "@streamdown/math": "^1.0.2", "@streamdown/mermaid": "^1.0.2", "@velaros-ai/html-artifacts": "0.1.4", "ahooks": "^3.9.7", "class-variance-authority": "^0.7.1", "clsx": "^2.1.1", "react-day-picker": "^9.14.0", "streamdown": "^2.5.0", "tailwind-merge": "^3.5.0", "type-fest": "^4.41.0" }, "peerDependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" } }, "sha512-IF8LbE5KyGJRDSRqrVkZFYNNHLGvgJs3u4HToc/7q2QiRku/JwqBpTysKQs7VPDjDi5MtMrKvt/IZZlNgxtjqg=="],
+    "@velaros-ai/ui": ["@velaros-ai/ui@0.2.15", "https://npm.pkg.github.com/download/@velaros-ai/ui/0.2.15/acb304a8462522a23b74e8ca43e2b9093969f5de", { "dependencies": { "@phosphor-icons/react": "^2.1.10", "@radix-ui/react-dialog": "^1.1.15", "@radix-ui/react-label": "^2.1.8", "@radix-ui/react-select": "^2.2.6", "@radix-ui/react-separator": "^1.1.8", "@radix-ui/react-slot": "^1.2.4", "@radix-ui/react-switch": "^1.2.6", "@radix-ui/react-tabs": "^1.1.13", "@radix-ui/react-tooltip": "^1.2.8", "@streamdown/cjk": "^1.0.3", "@streamdown/code": "^1.1.1", "@streamdown/math": "^1.0.2", "@streamdown/mermaid": "^1.0.2", "@velaros-ai/html-artifacts": "0.1.4", "ahooks": "^3.9.7", "class-variance-authority": "^0.7.1", "clsx": "^2.1.1", "react-day-picker": "^9.14.0", "streamdown": "^2.5.0", "tailwind-merge": "^3.5.0", "type-fest": "^4.41.0" }, "peerDependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" } }, "sha512-b1rJFhezlCKCfeUSV3AvNUqMPJAqBAgy74paZkjN+o9XP82u4E3lm4qSNT4RHzIfSdMPNkaGWcBGzSYrzVIsBw=="],
 
     "@velaros/arch-guard-velaros": ["@velaros/arch-guard-velaros@workspace:packages/arch-guard-velaros"],
 

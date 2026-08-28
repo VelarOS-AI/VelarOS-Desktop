@@ -780,6 +780,7 @@ export const enUSMessages = {
     awaitingUserDecision: 'Waiting for your decision',
     guidedConversation: 'Guided',
     guidingConversation: 'Guiding',
+    peerMessageFrom: 'From peer session {name}',
     copyPrompt: 'Copy prompt',
     copyAnswer: 'Copy answer',
     rewindToBeforeMessage: 'Rewind to before this turn',

@@ -102,7 +102,7 @@
     "@velaros-ai/office": "^1.1.0",
     "@velaros-ai/surface-protocol": "^0.1.0",
     "@velaros-ai/system": "^1.1.0",
-    "@velaros-ai/ui": "^0.2.13",
+    "@velaros-ai/ui": "^0.2.15",
     "@velaros-ai/project": "^2.0.3",
     "@velaros/ipc": "workspace:*",
     "ahooks": "^3.9.7",
