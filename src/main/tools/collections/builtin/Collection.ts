@@ -14,6 +14,7 @@ import {
 
 import { structureToolDescriptionsForCategory } from '../../ToolDescription'
 
+import { peerTools } from './Peers.tool'
 import { proposalTools } from './Proposals.tool'
 import { userActionCardTools } from './UserActionCard.tool'
 
@@ -28,13 +29,19 @@ import { userActionCardTools } from './UserActionCard.tool'
  * `directive:*` 是上下文约束所以跟 `context:*` 同页。
  */
 
-/** 工具面换入、子 Agent 派发与后台作业收束——agent 运行自身的控制回路。 */
+/**
+ * 工具面换入、子 Agent 派发、后台作业收束、同组会话协调——agent 运行自身的控制回路。
+ *
+ * 同伴面（`peer:*`）与子 agent 派发同页是刻意的：模型在这里做的正是「这活我自己干、派个子
+ * agent 去查、还是申请开一条并行会话」这一个决策，三个选项摆在同一页上才比得出来。
+ */
 const agentControlTools = structureToolDescriptionsForCategory(
   {
     ...categoriesTools,
     ...dispatchAgentTools,
     ...agentWorkflowTools,
     ...backgroundJobTools,
+    ...peerTools,
   },
   'agent-control'
 )

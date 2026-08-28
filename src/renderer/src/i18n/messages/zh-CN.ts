@@ -2324,6 +2324,13 @@ export const zhCNMessages = {
    * 只进日志的技术文案不进这张表。
    */
   errors: {
+    peer: {
+      notInFolder: '当前会话不属于任何对话组，没有可以通信的同组会话。',
+      selfTarget: '不能给自己发同组消息，请选择对话组里的另一条会话。',
+      outsideFolder: '会话 {sessionId} 不在当前对话组里。同组通信只能发给同一个对话里的会话。',
+      noWindow: '主窗口不可用，同组消息暂时无法送达。',
+      serviceUnavailable: '同组会话协调服务尚未就绪，请稍后重试。',
+    },
     mod: {
       archivePickCancelled: '已取消选择 Mod 安装包。',
       bundledCannotToggle: '内置基础 Mod「{id}」不支持启用或停用。',

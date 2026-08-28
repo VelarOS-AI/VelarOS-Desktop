@@ -19,6 +19,7 @@ import {
   type SpaceRuntimeGateProbes,
 } from '@shared/capabilities/DesktopSpaceRuntimeGates'
 
+import type { PeerCoordinationService } from '../chat/PeerCoordination'
 import type { ChatService } from '../chat/Service'
 import { typedIpc } from '../ipc/TypedIpc'
 import { writeWindowCaptureArtifact } from '../storage/hooks/WindowCaptureArtifactStore'
@@ -36,6 +37,7 @@ import {
 } from './DesktopHookWindowRouting'
 import { velarHookBridgePing } from './VelarHookBridgeReady'
 import type { VelarHookCommandAdapters, VelarHookSendTargetInput } from './VelarHookCommandGateway'
+import type { VelarHookGuideRelay } from './VelarHookGuideRelay'
 import type { VelarHookRuntime } from './VelarHookRuntime'
 
 /** `compact_session` 回传多少条历史 epoch 摘要（B3 只需要近况，全量在迁移事件 JSONL 里）。 */
@@ -205,6 +207,10 @@ interface DesktopHookSessionHandlerDependencies {
   resolveHookTargetWindow: () => Nullable<BrowserWindow>
   /** 空间运行期门的真值来源（mod 装载报告 / 系统配置开关），装配层注入。 */
   spaceRuntimeGateProbes: SpaceRuntimeGateProbes
+  /** 同组会话横向协调（组内消息 / 申请多开会话）。 */
+  peerCoordination: PeerCoordinationService
+  /** 引导气泡通道：HTTP 路径唯一可用的「问用户一句并等回答」机制，用作 spawn 的批准门。 */
+  guideRelay: VelarHookGuideRelay
 }
 
 type DesktopHookSessionAdapters = Omit<
@@ -235,8 +241,51 @@ function createDesktopHookSessionAdapters(
     desktopActions,
     resolveHookTargetWindow,
     spaceRuntimeGateProbes,
+    peerCoordination,
+    guideRelay,
   } = deps
   const resolveAndFocusHookWindow = windowRouter.resolveAndFocusHookWindow.bind(windowRouter)
+
+  /**
+   * HTTP 路径的 spawn 批准门：推一张带「批准 / 不用」两个选项的引导气泡，挂起等应答。
+   *
+   * 为什么不是确认卡：确认卡（`ctx.approval`）绑在一次**工具执行**上，而走到这里的调用方是
+   * 外部引擎成员——它没有 Velar 工具，也就没有那个上下文。引导气泡是这条路径上唯一能「问用户
+   * 一句并等回答」的机制。Velar 原生成员走工具路径，用的是正式确认卡（见 Peers.tool.ts）。
+   *
+   * 超时按**未批准**收尾：新开一条会话是持久副作用，"没人应答"绝不能等价于"可以开"。
+   */
+  const requestSpawnApprovalViaGuide = async (input: {
+    title: string
+    body: string
+    timeoutMs: number
+  }): Promise<{ approved: boolean; reason: Nullable<string> }> => {
+    const window = resolveHookTargetWindow()
+    if (!window) return { approved: false, reason: '主窗口不可用，无法向用户征求批准。' }
+
+    const bubbleId = `peer-spawn-approval:${randomUUID()}`
+    guideRelay.register(bubbleId)
+    typedIpc.renderer.send(window.webContents, IpcChannel.Onboarding_GuideCommand, {
+      kind: 'show',
+      bubbleId,
+      bubble: {
+        title: input.title,
+        body: input.body,
+        options: [
+          { id: 'approve', label: '批准，新开一条' },
+          { id: 'decline', label: '不用' },
+        ],
+      },
+    })
+
+    const result = await guideRelay.waitForResult(bubbleId, input.timeoutMs)
+    guideRelay.clear()
+    typedIpc.renderer.send(window.webContents, IpcChannel.Onboarding_GuideCommand, { kind: 'hide' })
+
+    if (!result) return { approved: false, reason: '等待用户批准超时。' }
+    if (result.optionId === 'approve') return { approved: true, reason: null }
+    return { approved: false, reason: '用户拒绝了新开会话。' }
+  }
 
   /**
    * 这条 send 最终落在哪个空间、那个空间此刻能不能干活。
@@ -661,6 +710,32 @@ function createDesktopHookSessionAdapters(
         roundTripMs: alive ? Date.now() - startedAt : null,
         timeoutMs,
       }
+    },
+    // ── 同伴面：同组会话之间的横向协调 ──────────────────────────────────────
+    // 三条命令都**不聚焦窗口**：同伴协调是会话之间的事，一次协调抢一次焦点会让用户
+    // 没法在任何一条会话里安静工作（`send_task` 会聚焦，是因为那条路径假设有人正盯着看）。
+    listPeers: async (command) => ({
+      ...(await peerCoordination.listPeers(command.sessionId.trim())),
+    }),
+    sendPeerMessage: async (command, authorization) => {
+      const data = await peerCoordination.sendPeerMessage({
+        fromSessionId: command.sessionId.trim(),
+        toSessionId: command.toSessionId.trim(),
+        message: command.message.trim(),
+      })
+      authorization.assertCurrent()
+      return { ...data }
+    },
+    spawnMember: async (command, authorization) => {
+      const data = await peerCoordination.spawnMember({
+        fromSessionId: command.sessionId.trim(),
+        purpose: command.purpose.trim(),
+        initialTask: command.initialTask.trim(),
+        timeoutMs: command.timeoutMs,
+        requestApproval: requestSpawnApprovalViaGuide,
+      })
+      authorization.assertCurrent()
+      return { ...data }
     },
   }
 }

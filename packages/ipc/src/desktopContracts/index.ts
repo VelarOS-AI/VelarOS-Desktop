@@ -10,7 +10,8 @@ export * from '../desktopConfigContracts'
 export type * from '../desktopCustomAgentContracts'
 // 值导出（建议任务无人值守 session 前缀与守卫），故非 `export type *`。
 export * from '../desktopFlaggedTaskContracts'
-export type * from '../desktopHookContracts'
+// 值导出（同伴面免登录命令的闭集常量与守卫），故非 `export type *`。
+export * from '../desktopHookContracts'
 export type * from '../desktopMemoryContracts'
 export type * from '../desktopModMarketContracts'
 // 值导出（领域闭集常量），故非 `export type *`。

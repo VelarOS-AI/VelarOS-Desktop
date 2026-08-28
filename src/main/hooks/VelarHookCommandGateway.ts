@@ -7,6 +7,7 @@ import { AppError } from '@velaros-ai/core/error'
 import type { VelarHookCommand } from '@velaros/ipc'
 import {
   isSettingsTabRouteId,
+  isVelarHookLocalCommandKind,
   SettingsTabRouteIds,
   type VelarHookCommandResult,
   type VelarHookEventKind,
@@ -61,6 +62,9 @@ interface VelarHookCommandAdapters {
   configOp: VelarHookCommandAdapter<'config_op'>
   guideOp: VelarHookCommandAdapter<'guide_op'>
   bridgePing: VelarHookCommandAdapter<'bridge_ping'>
+  listPeers: VelarHookCommandAdapter<'list_peers'>
+  sendPeerMessage: VelarHookCommandAdapter<'send_peer_message'>
+  spawnMember: VelarHookCommandAdapter<'spawn_member'>
   /** 把传入 id（可能是 folder 或成员 id）解析到「成员（工作区）会话 id」，统一 send/读/控的寻址。 */
   resolveSessionId: (rawSessionId: string) => Promise<{ sessionId: string; found: boolean }>
   /**
@@ -82,10 +86,27 @@ class VelarHookCommandGateway {
     private readonly sessionAccess: Pick<CloudSessionAccess, 'createLease'> = cloudSessionAccess
   ) {}
 
+  /**
+   * 纯本地命令的空票据。
+   *
+   * 同伴面（组内消息 / 申请多开会话）不出网也不碰云端资源，不该因为未登录或断网而失联——
+   * 那正是同组会话最需要互相打招呼的时候。豁免闭集单源在契约里（`VelarHookLocalCommandKinds`），
+   * 网关不自己抄一份：抄出来的名单不会跟着契约长，而漏抄的表现是「登录后能用、登出就静默失联」。
+   */
+  private static readonly LocalLease: CloudSessionLease = Object.freeze({
+    assertCurrent: (): void => {},
+  })
+
+  private resolveAuthorization(command: VelarHookCommand): CloudSessionLease {
+    if (isVelarHookLocalCommandKind(command.kind)) return VelarHookCommandGateway.LocalLease
+    return this.sessionAccess.createLease()
+  }
+
   public async execute(
     command: VelarHookCommand,
-    authorization: CloudSessionLease = this.sessionAccess.createLease()
+    explicitAuthorization?: CloudSessionLease
   ): Promise<VelarHookCommandResult> {
+    const authorization = explicitAuthorization ?? this.resolveAuthorization(command)
     authorization.assertCurrent()
     const commandId = this.normalizeCommandId(command.id)
     const validationError = this.validateCommand(command)
@@ -303,6 +324,12 @@ class VelarHookCommandGateway {
         return this.adapters.guideOp(command, authorization)
       case 'bridge_ping':
         return this.adapters.bridgePing(command, authorization)
+      case 'list_peers':
+        return this.adapters.listPeers(command, authorization)
+      case 'send_peer_message':
+        return this.adapters.sendPeerMessage(command, authorization)
+      case 'spawn_member':
+        return this.adapters.spawnMember(command, authorization)
     }
   }
 
@@ -428,6 +455,32 @@ class VelarHookCommandGateway {
         if (!this.isNonBlank(command.message))
           return { code: 'INVALID_MESSAGE', message: 'message is required.' }
         if (command.kind === 'send_task') return this.validateSendTaskExecutionTarget(command)
+        return null
+      case 'send_peer_message':
+        if (!this.isNonBlank(command.toSessionId))
+          return { code: 'INVALID_PEER', message: 'toSessionId is required.' }
+        if (!this.isNonBlank(command.message))
+          return { code: 'INVALID_MESSAGE', message: 'message is required.' }
+        // 「投给自己」在这里就判掉：它不是寻址失败而是调用方搞错了自己是谁，
+        // 而下游拿到的现场（目标存在、同组、投递成功）会让这个错误看起来像成功。
+        if (command.toSessionId.trim() === command.sessionId.trim())
+          return {
+            code: 'INVALID_PEER',
+            message: 'toSessionId must differ from sessionId: a session cannot message itself.',
+          }
+        return null
+      case 'spawn_member':
+        if (!this.isNonBlank(command.purpose))
+          return {
+            code: 'INVALID_PURPOSE',
+            message:
+              'purpose is required: it is what the approval dialog shows the user, so an empty ' +
+              'one asks them to approve a session with no stated reason.',
+          }
+        if (!this.isNonBlank(command.initialTask))
+          return { code: 'INVALID_TASK', message: 'initialTask is required.' }
+        return null
+      case 'list_peers':
         return null
       case 'provide_input':
         if (!this.isNonBlank(command.answer))

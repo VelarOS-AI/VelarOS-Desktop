@@ -5,6 +5,7 @@ import type { BrowserWindow } from 'electron'
 
 import type { SpaceRuntimeGateProbes } from '@shared/capabilities/DesktopSpaceRuntimeGates'
 
+import type { PeerCoordinationService } from '../chat/PeerCoordination'
 import type { ChatService } from '../chat/Service'
 import type { ConfigService } from '../config/Service'
 import type { DesktopModService } from '../kernel/ModService'
@@ -33,6 +34,8 @@ interface DesktopHookCommandGatewayDependencies {
   desktopActions: SystemRuntimeDesktopActions
   /** hook 目标窗口窄查询（WindowIdentity 标签判定，装配层注入）。 */
   resolveHookTargetWindow: () => Nullable<BrowserWindow>
+  /** 同组会话横向协调；装配根建好后同时交给本网关与 `peer:*` 工具，两边共用一个实例。 */
+  peerCoordination: PeerCoordinationService
 }
 
 /**
@@ -69,6 +72,8 @@ function createDesktopHookCommandGateway(
       desktopActions: deps.desktopActions,
       resolveHookTargetWindow: deps.resolveHookTargetWindow,
       spaceRuntimeGateProbes,
+      peerCoordination: deps.peerCoordination,
+      guideRelay: deps.guideRelay,
     }),
     ...createDesktopHookControlPlaneAdapters({
       appResourcePluginService: deps.appResourcePluginService,

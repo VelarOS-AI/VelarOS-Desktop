@@ -1,5 +1,5 @@
 import type { VelarHookCommand, VelarHookEventQuery, VelarHookGuideBubbleResult } from '@velaros/ipc'
-import { IpcChannel } from '@velaros/ipc'
+import { IpcChannel, isVelarHookLocalCommandKind } from '@velaros/ipc'
 
 import type { CloudSessionAccess } from '../account/CloudSessionAccess'
 import { cloudSessionAccess } from '../account/CloudSessionAccess'
@@ -31,7 +31,9 @@ class VelarHooksIpc extends IpcEndpoint {
     this.handleResult(
       IpcChannel.VelarHooks_InvokeCommand,
       (_event, command: VelarHookCommand) => {
-        this.sessionAccess.assertAuthenticated()
+        // 同伴面命令免登录（与 HTTP 命令路径同一条判决）：它们不出网也不碰云端资源，
+        // 断网/登出时同组会话不该彼此失联。豁免闭集单源在契约里。
+        if (!isVelarHookLocalCommandKind(command.kind)) this.sessionAccess.assertAuthenticated()
         return this.commandGateway.execute(command)
       }
     )

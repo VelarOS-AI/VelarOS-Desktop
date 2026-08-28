@@ -51,6 +51,9 @@ export type VelarHookCommandKind =
   | 'config_op'
   | 'guide_op'
   | 'bridge_ping'
+  | 'list_peers'
+  | 'send_peer_message'
+  | 'spawn_member'
 
 export interface VelarHookEvent {
   id: string
@@ -620,6 +623,90 @@ export interface VelarHookBridgePingCommand {
   timeoutMs?: number
 }
 
+/**
+ * 同组同伴：与调用方**同一个 folder** 里的另一条成员会话。
+ *
+ * folder 是产品里唯一的会话分组边界（`FolderRegistryStore` 的「虚拟文件夹/会话组」），因此
+ * 它也是同伴通信的**信任边界**：跨 folder 不可寻址。这条判决让同伴面不需要任何机器级发现——
+ * 组名单本来就在注册表里，进程也只有一个（`SingleInstanceGuard` + `DataRootLock`）。
+ */
+export interface VelarHookPeerSummary {
+  sessionId: string
+  /** 该同伴的产品空间；注册表里有、manifest 还没落盘时为 null。 */
+  space: Nullable<string>
+  workspaceRoot: Nullable<string>
+  title: Nullable<string>
+  updatedAt: number
+  /** 是否为本次调用方自己（同伴表含自己，便于调用方核对身份）。 */
+  isSelf: boolean
+  /** 该成员是否由外部 agent 引擎执行（引擎成员不吃 Velar 的运行中干预）。 */
+  enginePowered: boolean
+}
+
+/** 列出与 `sessionId` 同组的成员会话。只读、无副作用、不聚焦窗口。 */
+export interface VelarHookListPeersCommand extends VelarHookBaseCommand {
+  kind: 'list_peers'
+}
+
+export interface VelarHookListPeersData extends Record<string, unknown> {
+  folderId: Nullable<string>
+  peers: VelarHookPeerSummary[]
+}
+
+/**
+ * 给同组同伴投一条**署名的、不抢焦点的**消息。
+ *
+ * 与 `send_task` 的分工是这条命令存在的全部理由：`send_task` 是「外部驱动派任务」——它会把
+ * 主窗口拉到前台并聚焦目标会话，因为那条路径假设有人正盯着看。同伴消息是**会话之间**的横向
+ * 协调，一次协调抢一次焦点会让用户没法在任何一条会话里安静工作，所以这里刻意不聚焦。
+ *
+ * 消息带发信人署名落进目标会话，用户与模型看到的是同一份归属信息。
+ */
+export interface VelarHookSendPeerMessageCommand extends VelarHookBaseCommand {
+  kind: 'send_peer_message'
+  /** 目标同伴的成员会话 id；必须与 `sessionId` 同组，否则判 PEER_NOT_IN_FOLDER。 */
+  toSessionId: string
+  message: string
+}
+
+export interface VelarHookSendPeerMessageData extends Record<string, unknown> {
+  delivered: boolean
+  fromSessionId: string
+  toSessionId: string
+  folderId: string
+}
+
+/**
+ * 请求在**同一个 folder** 里新开一条成员会话来分担任务，需用户批准。
+ *
+ * 与派子 agent 的分工（产品判决，别合并）：子 agent 绑在发起者的一轮里、用户看不见过程、
+ * 只能返回一个值就消失；新成员会话是**一等公民**——有自己的界面位置、能被用户随时接手打字、
+ * 生命周期独立于发起者、并且可以双向持续通信。所以它消耗的是用户要负责的资源（一条会话、
+ * 一份上下文预算、事后要自己管的东西），必须过批准门，而派子 agent 不必。
+ *
+ * 绑定沿用发起者的 `workspaceRoot` 与空间：成员会话的工作区**创建即固定**，所以这件事只能在
+ * 创建时定；同根意味着新成员天然与发起者在同一个协作租约域（`WorkspaceCollaborationCoordinator`）
+ * 里，文件冲突由既有租约机制兜，而不是靠新开一套隔离。
+ */
+export interface VelarHookSpawnMemberCommand extends VelarHookBaseCommand {
+  kind: 'spawn_member'
+  /** 给用户看的一句话：为什么需要多开一条会话。批准弹窗直接显示它。 */
+  purpose: string
+  /** 新成员开工的第一条消息。 */
+  initialTask: string
+  /** 等待用户批准的最长时间（ms）；服务端 clamp 到安全上限。 */
+  timeoutMs?: number
+}
+
+export interface VelarHookSpawnMemberData extends Record<string, unknown> {
+  approved: boolean
+  /** 批准后新成员的会话 id；未批准为 null。 */
+  sessionId: Nullable<string>
+  folderId: Nullable<string>
+  /** 未批准时的原因：用户拒绝、等待超时，或调用方自己不在任何 folder 里。 */
+  reason: Nullable<string>
+}
+
 export type VelarHookCommand =
   | VelarHookSendTaskCommand
   | VelarHookStartWorkbenchSessionCommand
@@ -647,6 +734,28 @@ export type VelarHookCommand =
   | VelarHookConfigOpCommand
   | VelarHookGuideOpCommand
   | VelarHookBridgePingCommand
+  | VelarHookListPeersCommand
+  | VelarHookSendPeerMessageCommand
+  | VelarHookSpawnMemberCommand
+
+/**
+ * 不需要云端登录的**纯本地**命令。
+ *
+ * 判决（2026-08-28）：同伴面是同一个进程内、同一个 folder 内的会话横向协调，既不消耗云端资源
+ * 也不出网。让它继承 hook 网关的登录门，意味着断网或未登录时同组会话之间彼此失联——而那正是
+ * 最需要它们互相打招呼的时候。其余命令一律照旧过 `cloudSessionAccess.createLease()`。
+ *
+ * 闭集刻意写在契约里而不是网关里：豁免名单是安全面，读契约的人必须看得见它。
+ */
+export const VelarHookLocalCommandKinds = [
+  'list_peers',
+  'send_peer_message',
+  'spawn_member',
+] as const satisfies readonly VelarHookCommandKind[]
+
+export function isVelarHookLocalCommandKind(kind: VelarHookCommandKind): boolean {
+  return (VelarHookLocalCommandKinds as readonly string[]).includes(kind)
+}
 
 export interface VelarHookCommandResult {
   ok: boolean

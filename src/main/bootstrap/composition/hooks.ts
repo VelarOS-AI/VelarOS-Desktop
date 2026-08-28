@@ -7,6 +7,7 @@ import type { ContextGovernanceSessionRegistry } from '@velaros-ai/agent'
 import { isNonBlankString } from '@velaros-ai/core'
 import { app } from 'electron'
 
+import { PeerCoordinationService } from '../../chat/PeerCoordination'
 import type { ChatService } from '../../chat/Service'
 import type { ConfigService } from '../../config/Service'
 import { createDesktopHookCommandGateway } from '../../hooks/DesktopHookCommandHandlers'
@@ -17,6 +18,7 @@ import type { DesktopModService } from '../../kernel/ModService'
 import type { AppResourcePluginInstaller } from '../../resources/AppResourcePluginInstaller'
 import type { AppResourcePluginService } from '../../resources/AppResourcePluginService'
 import { VelarHookEndpointStore } from '../../storage/hooks/VelarHookEndpointStore'
+import { setPeerCoordinationService } from '../../tools/collections/builtin/Peers.tool'
 import { getVelarHookTargetWindow } from '../WindowIdentity'
 
 function normalizeEnvText(value: unknown): Nullable<string> {
@@ -65,7 +67,16 @@ export function assembleHooks(deps: {
   desktopActions: SystemRuntimeDesktopActions
 }) {
   const velarHookGuideRelay = new VelarHookGuideRelay()
+  // 同伴面服务在装配根成型，因为它有**两个**消费者：hook 网关（外部引擎成员走 HTTP）
+  // 与 `peer:*` 工具（Velar 原生成员走工具）。两边必须是同一个实例，否则"同组"这件事
+  // 会因为两份会话目录视图而给出不一致的答案。
+  const peerCoordination = new PeerCoordinationService({
+    chatService: deps.chatService,
+    resolveHookTargetWindow: getVelarHookTargetWindow,
+  })
+  setPeerCoordinationService(peerCoordination)
   const velarHookCommandGateway = createDesktopHookCommandGateway({
+    peerCoordination,
     velarHookRuntime: deps.velarHookRuntime,
     contextGovernanceSessions: deps.contextGovernanceSessions,
     chatService: deps.chatService,

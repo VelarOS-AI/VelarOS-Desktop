@@ -2444,6 +2444,14 @@ export const enUSMessages = {
     },
   },
   errors: {
+    peer: {
+      notInFolder: 'This session is not part of any conversation, so it has no peer sessions.',
+      selfTarget: 'A session cannot message itself. Pick another session in this conversation.',
+      outsideFolder:
+        'Session {sessionId} is not in this conversation. Peer messages stay within one conversation.',
+      noWindow: 'The main window is unavailable, so the peer message could not be delivered.',
+      serviceUnavailable: 'Peer coordination is not ready yet. Please try again shortly.',
+    },
     mod: {
       archivePickCancelled: 'Mod package selection was cancelled.',
       bundledCannotToggle: 'Built-in core mod "{id}" cannot be enabled or disabled.',

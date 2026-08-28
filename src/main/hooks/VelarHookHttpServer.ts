@@ -182,7 +182,24 @@ class VelarHookHttpServer {
         return
       }
 
-      // Cloud 登录门禁必须早于 query/session 解析和命令体读取，外部操作码不会穿透到内部。
+      /**
+       * 命令路径：**云端**登录门下沉到网关，按命令 kind 判（同伴面免登录，闭集在契约里）。
+       *
+       * 这里放宽的只是云端**权益**门，安全边界一寸没动：本机来源门（挡浏览器）与 Bearer token
+       * 门都在上面跑过了，能走到这一行的调用方必然持有本机凭据文件里的 token。读命令体因此不是
+       * 「让未认证的操作码穿透到内部」——它已经过了认证，只是还没过计费/权益判定。
+       *
+       * 反过来说，同伴面要是继承云端登录门，断网或登出时同组会话就彼此失联，而那正是它们最需要
+       * 互相打招呼的时候。
+       */
+      if (request.method === 'POST' && url.pathname === '/v1/hooks/commands') {
+        this.trackAuthenticatedSocket(request.socket)
+        const command = (await this.readJson(request)) as VelarHookCommand
+        this.writeJson(response, 200, await this.options.gateway.execute(command))
+        return
+      }
+
+      // 其余路径：Cloud 登录门禁必须早于 query/session 解析，外部操作码不会穿透到内部。
       const authorization = this.sessionAccess.createLease()
       this.trackAuthenticatedSocket(request.socket)
 
@@ -196,13 +213,6 @@ class VelarHookHttpServer {
 
       if (request.method === 'GET' && url.pathname === '/v1/hooks/stream') {
         await this.handleStream(request, response, url, authorization)
-        return
-      }
-
-      if (request.method === 'POST' && url.pathname === '/v1/hooks/commands') {
-        const command = (await this.readJson(request)) as VelarHookCommand
-        authorization.assertCurrent()
-        this.writeJson(response, 200, await this.options.gateway.execute(command, authorization))
         return
       }
 
