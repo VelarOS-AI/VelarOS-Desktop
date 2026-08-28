@@ -23,6 +23,26 @@ const ModuleSubstitutions = new Map([
   ['electron-store', resolve(RootDirectory, 'src/sidecar-host/adapters/HeadlessSettingsStore.ts')],
 ])
 
+/**
+ * 按**解析后的绝对路径**替换的本仓模块（0002 规格 §2 替身表的 typed-ipc 一行）。
+ *
+ * 上面那张表按 specifier 匹配，对 `src/main/ipc/TypedIpc` 不管用：它的消费方
+ * （`ChatStreamBridge` 等）写的是相对路径，同一个文件在不同 importer 下 specifier 各不相同。
+ * 所以这里改成「先按末段筛，再核对解析出来的绝对路径」——两道都对才替换，同名文件误伤不了。
+ *
+ * 替的仍然是模块而不是调用点：`ChatStreamBridge` 里那两行 `typedIpc.renderer.send(...)`
+ * 一个字不动，Electron 组合根照旧走 `@electron-toolkit/typed-ipc`。
+ */
+const PathModuleSubstitutions = new Map([
+  [
+    resolve(RootDirectory, 'src/main/ipc/TypedIpc.ts'),
+    resolve(RootDirectory, 'src/sidecar-host/adapters/HeadlessTypedIpc.ts'),
+  ],
+])
+
+/** `PathModuleSubstitutions` 的 specifier 末段过滤器（先便宜地筛一道，再做路径解析）。 */
+const PathSubstitutionPattern = /(?:^|\/)ipc\/TypedIpc$/u
+
 /** tsconfig paths 的等价物；打包器不读 tsconfig，别名在这里显式钉死。 */
 const PathAliasPrefixes = [
   ['@velaros/ipc/', resolve(RootDirectory, 'packages/ipc/src') + '/'],
@@ -46,7 +66,14 @@ const ExternalModules = ['bufferutil', 'utf-8-validate']
  * 这是 W2 验收「Electron 产品行为零变化 + sidecar 跑在裸 Node」里可机械化的那一半：
  * 只要 bundle 里还剩一处对 `electron` 的运行期解析，它在没有 Electron 的 Node 上就会当场炸。
  */
-const ForbiddenRuntimeSpecifiers = ['electron', 'electron-store', 'better-sqlite3']
+const ForbiddenRuntimeSpecifiers = [
+  'electron',
+  'electron-store',
+  'better-sqlite3',
+  // typed-ipc 的 main 入口在模块顶层就 `import { ipcMain } from 'electron'`。它出现在
+  // bundle 里 = `src/main/ipc/TypedIpc` 的替换漏了（P2a-1 起 chat 流桥会引到它）。
+  '@electron-toolkit/typed-ipc/main',
+]
 
 function readRootPackageVersion() {
   const packageJson = JSON.parse(readFileSync(resolve(RootDirectory, 'package.json'), 'utf8'))
@@ -96,7 +123,21 @@ function createResolutionPlugin() {
         const resolved = resolveSourceFile(aliased)
         if (!resolved)
           throw new Error(`别名 ${args.path} 指向的文件不存在（尝试过 ${aliased} 及其扩展名）。`)
-        return { path: resolved }
+        // 别名也可能指向被路径替换的模块（`@main/ipc/TypedIpc`），所以替换判定放在
+        // 解析之后：无论 specifier 写成哪种形态，同一个文件只有一种去向。
+        return { path: PathModuleSubstitutions.get(resolved) ?? resolved }
+      })
+
+      // 相对路径引到的本仓替身（`../ipc/TypedIpc`）。窄 filter + 解析后核对绝对路径，
+      // 两道都对才接管；不匹配就返回 undefined 让原路解析继续。
+      build.onResolve({ filter: PathSubstitutionPattern }, (args) => {
+        if (!args.importer) return undefined
+
+        const resolved = resolveSourceFile(resolve(dirname(args.importer), args.path))
+        if (!resolved) return undefined
+
+        const substitution = PathModuleSubstitutions.get(resolved)
+        return substitution ? { path: substitution } : undefined
       })
     },
   }
