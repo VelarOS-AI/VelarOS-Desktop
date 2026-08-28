@@ -323,10 +323,41 @@ const ChatStreamSnapshotSchema: z.ZodType<ChatStreamSnapshot> = z.object({
   items: z.array(ChatStreamSnapshotItemSchema),
 })
 
+/**
+ * `stream-gap` 提示帧的载荷（P2a-3）。
+ *
+ * 服务端的推送有界：一条连接积压超限就停推并记账，排空后先发一帧 `stream-gap` 再恢复
+ * （`src/sidecar-host/transport.ts` 的背压一节）。这一帧的 `channel` 是
+ * `chat:get-stream-snapshots`——**通道名就是解法**：收到它的壳按自己手上的 cursor 调那条通道
+ * 补齐。所以它不需要额外的语义约定，只需要一份形状权威。
+ *
+ * ## 为什么它必须有 schema
+ * 它是**壳必须据以动作**的一帧（丢帧后按它补重放），却曾是全流程里唯一由构造点就地拼出、
+ * 没有 schema 兜底的形状：改一个字段名，服务端与壳两边都不会红，症状是「重放悄悄不发生」。
+ *
+ * ## 这一支的单源方向与本文件其余部分相反
+ * 别处是 TS 协议类型约束 zod（`z.ZodType<T>`）；这一帧在 `@velaros-ai/agent/protocol` 里没有
+ * 对应类型——它是传输层自己的背压语义，权威**生在这里**。所以 TS 形态由 zod 推导
+ * （{@link ChatStreamGapNotice}），构造点按推导出来的类型写，两边仍然只有一份真值。
+ *
+ * 两格的取值范围都写进 schema：
+ *  - `droppedFrames` 至少是 1——丢了零帧就不是缺口，那样的一帧发出去只会让壳白跑一次重放；
+ *  - `sourceSessionIds` 可以是空数组，那是「点不了名，请全量补」（推送载荷里读不出会话 id 时
+ *    的退化路径），不是「什么都不用补」。
+ */
+const ChatStreamGapNoticeSchema = z.object({
+  droppedFrames: z.number().int().min(1),
+  sourceSessionIds: z.array(z.string().min(1)),
+})
+
+/** `stream-gap` 载荷的 TS 形态，由上面的 schema 推导；构造点按它写，改名两边一起红。 */
+type ChatStreamGapNotice = z.infer<typeof ChatStreamGapNoticeSchema>
+
 export {
   ChatStreamDeltaEnvelopeSchema,
   ChatStreamEventEnvelopeSchema,
   ChatStreamEventSchema,
+  ChatStreamGapNoticeSchema,
   ChatStreamSnapshotCursorSchema,
   ChatStreamSnapshotItemSchema,
   ChatStreamSnapshotRequestSchema,
@@ -342,3 +373,4 @@ export {
   StreamToolResultPayloadSchema,
   StreamWorkerThreadPayloadSchema,
 }
+export type { ChatStreamGapNotice }

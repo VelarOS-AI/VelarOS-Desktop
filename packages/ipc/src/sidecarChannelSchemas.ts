@@ -18,6 +18,7 @@ import type {
 import {
   ChatStreamDeltaEnvelopeSchema,
   ChatStreamEventEnvelopeSchema,
+  ChatStreamGapNoticeSchema,
   ChatStreamSnapshotCursorSchema,
   ChatStreamSnapshotSchema,
 } from './chatStreamEventSchemas'
@@ -363,10 +364,15 @@ const SidecarChannelSchemas = {
  * 「服务端可以主动发什么」。混成一张表会让传输层没法回答「这条通道该用哪个方向校验」。
  *
  * 推送帧的信封是 `{event, channel, payload}`（0002 §3）；这里校验的是 `payload` 那一格。
+ *
+ * **一个通道名可以同时在两张表里，各说各的方向**：`chat:get-stream-snapshots` 在请求表里是
+ * 「壳来要重放」，在推送表里是「服务端说你缺了东西、去要重放」（P2a-3 的 `stream-gap`）。
+ * 两条形状互不相干，正因为两张表是按方向分的，这里才写得下来。
  */
 const SidecarPushSchemas = {
   [IpcChannel.Chat_StreamDelta]: ChatStreamDeltaEnvelopeSchema,
   [IpcChannel.Chat_StreamEvent]: ChatStreamEventEnvelopeSchema,
+  [IpcChannel.Chat_GetStreamSnapshots]: ChatStreamGapNoticeSchema,
 } as const satisfies Readonly<Record<string, z.ZodType>>
 
 /** 已点亮的 sidecar 请求通道名闭集。 */
@@ -422,6 +428,9 @@ export {
   SidecarChannelSchemas,
   SidecarPushSchemas,
 }
+// 推送载荷的 TS 形态随推送表一起转出：传输层只认这一个模块当 wire 权威的入口，
+// 让它为了一个类型再去认第二个模块，等于把「权威住在哪」变成两个答案。
+export type { ChatStreamGapNotice } from './chatStreamEventSchemas'
 export type {
   SidecarChannel,
   SidecarChannelSchema,

@@ -6,6 +6,7 @@ import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import { type RawData, type WebSocket, WebSocketServer } from 'ws'
 
 import { IpcChannel } from '@velaros/ipc'
+import type { ChatStreamGapNotice } from '@velaros/ipc/sidecarChannelSchemas'
 import { isSidecarPushChannel, SidecarPushSchemas } from '@velaros/ipc/sidecarChannelSchemas'
 
 import type { SidecarChannelRouter } from './SidecarChannelRouter'
@@ -82,6 +83,12 @@ interface PushConnectionState {
   droppedSessionIds: Set<string>
 }
 
+/** 一帧已过校验的推送：发出去的文本，以及校验后的载荷（背压记账还要读它）。 */
+interface SerializedPush {
+  readonly text: string
+  readonly payload: unknown
+}
+
 interface SidecarTransportOptions {
   readonly environment: SidecarEnvironment
   readonly router: SidecarChannelRouter
@@ -153,6 +160,20 @@ class SidecarTransport {
    * 对「无界内存」。反过来若在这里阻塞等排空，一个不读的壳就能把整台执行卡死。
    */
   public push(frame: SidecarPushFrame): void {
+    const { text, payload } = this.serializePush(frame)
+    const sessionId = readPushSessionId(payload)
+    for (const [socket, state] of this.readyConnections) {
+      this.pushToConnection(socket, state, text, sessionId)
+    }
+  }
+
+  /**
+   * 校验一帧推送并折成线上文本。
+   *
+   * 广播与「只发给这一条连接」的提示帧走的是同一段校验（P2a-3）：**出方向的纪律不看收件人**。
+   * 返回已校验的载荷是因为调用方还要读它（背压记账要点名会话）。
+   */
+  private serializePush(frame: SidecarPushFrame): SerializedPush {
     if (!isSidecarPushChannel(frame.channel))
       throw new AppError(
         'NOT_FOUND',
@@ -170,11 +191,7 @@ class SidecarTransport {
         { channel: frame.channel }
       )
 
-    const text = JSON.stringify({ ...frame, payload: validated.data })
-    const sessionId = readPushSessionId(validated.data)
-    for (const [socket, state] of this.readyConnections) {
-      this.pushToConnection(socket, state, text, sessionId)
-    }
+    return { text: JSON.stringify({ ...frame, payload: validated.data }), payload: validated.data }
   }
 
   /** 单连接推送：先处理背压态，再决定发还是丢。 */
@@ -202,16 +219,11 @@ class SidecarTransport {
         droppedFrames: state.droppedFrames,
         sessions: state.droppedSessionIds.size,
       })
-      socket.send(
-        JSON.stringify({
-          event: StreamGapEvent,
-          channel: IpcChannel.Chat_GetStreamSnapshots,
-          payload: {
-            droppedFrames: state.droppedFrames,
-            sourceSessionIds: [...state.droppedSessionIds],
-          },
-        })
-      )
+      // 先校验再发再清账：提示帧是壳补重放的唯一触发，把它拼错了发出去等于静默丢数据，
+      // 所以它和流事件走同一段出方向校验（P2a-3）。清账放在发之后，万一校验抛了，
+      // 这条连接仍然记着「还欠一次提示」，下一帧再试。
+      const gap = this.serializePush(streamGapFrame(state.droppedFrames, state.droppedSessionIds))
+      socket.send(gap.text)
       state.backpressured = false
       state.droppedFrames = 0
       state.droppedSessionIds.clear()
@@ -339,6 +351,23 @@ class SidecarTransport {
   }
 }
 
+/**
+ * 背压排空后的重放提示帧（P2a-3）。
+ *
+ * 载荷按 `ChatStreamGapNotice` 写死在类型上——那个类型由 `SidecarPushSchemas` 登记的 zod 推导，
+ * 所以 wire 权威改一个字段名，这里当场编译失败，而不是等到某天壳收到一帧读不懂的提示。
+ */
+function streamGapFrame(
+  droppedFrames: number,
+  sourceSessionIds: ReadonlySet<string>
+): SidecarPushFrame {
+  const payload: ChatStreamGapNotice = {
+    droppedFrames,
+    sourceSessionIds: [...sourceSessionIds],
+  }
+  return { event: StreamGapEvent, channel: IpcChannel.Chat_GetStreamSnapshots, payload }
+}
+
 /** 缺 `channel` 段的请求。 */
 function channelMissingError(): AppError {
   return new AppError('VALIDATION', '请求信封缺少 channel 段。')
@@ -395,5 +424,6 @@ export {
   ServiceReadyFrame,
   SidecarTransport,
   StreamGapEvent,
+  streamGapFrame,
 }
 export type { SidecarPushFrame, SidecarTransportOptions }
