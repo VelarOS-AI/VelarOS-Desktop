@@ -8,16 +8,25 @@ import { createModelRuntimeComposition } from '@velaros-ai/model/node'
 import { LatestConfigSchemaVersion } from '../main/config/migrations'
 import { ConfigService } from '../main/config/Service'
 import { ConfigStore } from '../main/config/Store'
+import { readVelarOSDeploymentConfiguration } from '../main/EnvSchema'
+import { ModelService } from '../main/model/Service'
 import { ChatFolderRegistryStore } from '../main/storage/chat/FolderRegistryStore'
 import { ChatStateStore } from '../main/storage/chat/StateStore'
 import { storagePathService } from '../main/storage/core/PathService'
 
+import {
+  composeSidecarChatExecution,
+  type SidecarChatExecutionDomain,
+} from './SidecarChatExecution'
+
 /**
  * sidecar-host 的组合根（分域点亮，见 0002 规格 §4）。
  *
- * 本波次（P1-W2）只组合两个域：
- *  - **storage/config**：`ConfigStore` + `ConfigService`，读写同一份 `settings.json`；
- *  - **chat 只读**：`ChatStateStore` + `ChatFolderRegistryStore`，读会话目录与 folders.json。
+ * 已点亮的域：
+ *  - **storage/config**（P1-W2）：`ConfigStore` + `ConfigService`，读写同一份 `settings.json`；
+ *  - **chat 只读**（P1-W2）：`ChatStateStore` + `ChatFolderRegistryStore`，读会话目录与 folders.json；
+ *  - **chat 执行**（P2a-1，0003 裁决 1）：见 {@link composeSidecarChatExecution}；
+ *  - **model provider 配置**（P2a-1）：`ModelService`，本地 API-key 形态的目录与校验面。
  *
  * 用的是 Electron 组合根用的**同一批类**，不是同形的第二实现——两套实现意味着两条会在
  * 下一次会话格式变更时分头漂移的读路径。`assembleChatStores` / `assembleConfigFoundation`
@@ -25,7 +34,7 @@ import { storagePathService } from '../main/storage/core/PathService'
  * （检索服务与治理注册处；`BrowserWindow` / `Notification` 的系统通知服务），
  * 把它们拆开会改到正在发版的 Electron 路径——那是判决线另一侧的事。
  *
- * agent 执行、kernel mods、account 云、browser 一概不在这里出现：它们要的 Electron 替身
+ * kernel mods、account 云、browser、记忆一概不在这里出现：它们要的 Electron 替身
  * 超出 §2 的 W2 集合，点亮它们的正确时机是补齐替身的那一波。
  */
 
@@ -38,26 +47,41 @@ interface SidecarDomains {
   readonly configService: ConfigService
   readonly chatStateStore: ChatStateStore
   readonly folderRegistryStore: ChatFolderRegistryStore
+  readonly chatExecution: SidecarChatExecutionDomain
+  readonly modelService: ModelService
 }
 
 /**
  * 装配本波次点亮的域。
  *
  * 必须在数据根锁与代际门之后调用：`ConfigStore` 的构造即读盘，读路径还会做归一化写回。
+ *
+ * 次序有一条硬约束：模型运行时 → 配置 → chat 执行。`ConfigStore` 的构造要 provider 目录
+ * 才能归一化 provider 相关配置；chat 执行域要已归一化的 `ConfigService` 才能解析本轮模型。
  */
 function composeSidecarDomains(): SidecarDomains {
   assertConfigMigrationsAreSatisfiable()
 
-  const { providerCollection } = createModelRuntimeComposition()
+  const modelRuntime = createModelRuntimeComposition()
+  const { providerCollection } = modelRuntime
   const configStore = new ConfigStore(providerCollection, {
     hasLegacyMemoryTreeData: probeLegacyMemoryTreeData,
   })
   const configService = new ConfigService(configStore, providerCollection)
 
   return {
+    chatExecution: composeSidecarChatExecution({ configService, modelRuntime }),
     chatStateStore: new ChatStateStore(),
     configService,
     folderRegistryStore: new ChatFolderRegistryStore(),
+    // 部署快照全部有内置默认值（`VELAROS_WEBSITE_URL` 缺席即用内置站点），因此 sidecar
+    // 不必新增一条环境变量契约；`ModelService` 只拿它拼「去哪里申请密钥」这类跳转 URL。
+    modelService: new ModelService({
+      modelAdapterRegistry: modelRuntime.modelAdapterRegistry,
+      providerCollection,
+      providerScriptRegistry: modelRuntime.providerScriptRegistry,
+      websiteOrigin: readVelarOSDeploymentConfiguration().websiteOrigin,
+    }),
   }
 }
 

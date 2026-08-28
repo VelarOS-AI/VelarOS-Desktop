@@ -3,6 +3,7 @@ import { AppError } from '@velaros-ai/core/error'
 import { dataRootLock } from '../main/storage/core/DataRootLock'
 import { dataRootSchemaGuard } from '../main/storage/core/DataRootSchemaGuard'
 
+import { attachHeadlessPushSink, detachHeadlessPushSink } from './adapters/HeadlessTypedIpc'
 import { SidecarChannelRouter } from './SidecarChannelRouter'
 import { composeSidecarDomains } from './SidecarComposition'
 import { readSidecarEnvironment } from './SidecarEnvironment'
@@ -73,6 +74,11 @@ async function startSidecarHost(): Promise<SidecarTransport> {
   })
   await transport.listen()
 
+  // 流事件出口后装：组合期（`ChatStreamBridge` 由协调器按次 new）早于 transport 起听，
+  // 而流桥经 headless typed-ipc 发帧（0002 §2 的 typed-ipc 替身）。装在起听之后，
+  // 是为了让「能推送」与「有人能收」这两件事同时成立。
+  attachHeadlessPushSink((frame) => transport.push(frame))
+
   // 迁移已在组合期（ConfigStore 首读）跑完：落定数据根代际标记。
   dataRootSchemaGuard.commit()
   return transport
@@ -84,6 +90,9 @@ function bindConvergence(transport: SidecarTransport): void {
   const converge = (signal: NodeJS.Signals): void => {
     if (converging) return
     converging = true
+    // 先摘出口再关连接：在途执行的流桥仍可能发帧，而 transport 关掉后往已关的连接写
+    // 只会变成一串无意义的 warn。摘掉之后那些帧按「出口未装」记账丢弃。
+    detachHeadlessPushSink()
     void transport
       .close()
       .catch((error: unknown) => {

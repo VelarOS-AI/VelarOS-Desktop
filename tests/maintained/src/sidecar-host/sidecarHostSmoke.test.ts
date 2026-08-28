@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
-import { type ChildProcess, execFileSync, spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { createServer } from 'node:net'
-import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
 import { test } from 'node:test'
+
+import { spawn } from 'node:child_process'
 
 import { WebSocket } from 'ws'
 
@@ -14,6 +13,19 @@ import {
   ConfigGetResponseSchema,
 } from '../../../../packages/ipc/src/sidecarChannelSchemas'
 
+import {
+  bootSidecar,
+  BootTimeoutMs,
+  buildSidecarBundle,
+  BundlePath,
+  FakeToken,
+  NodeExecutable,
+  RepositoryRoot,
+  RequestTimeoutMs,
+  SidecarClient,
+  terminate,
+} from './sidecarProcessHarness'
+
 /**
  * headless sidecar-host 的进程级冒烟（0002 规格 §5 W2a 的验收项）。
  *
@@ -22,194 +34,27 @@ import {
  * 所以这个文件全程 spawn 子进程，不 stub 任何一层。
  *
  * 用一次性临时数据根，因此本测试与开发机上正在跑的 Desktop 抢不到同一把数据根锁。
- */
-
-const RepositoryRoot = resolve(import.meta.dirname, '../../../..')
-const BundlePath = resolve(RepositoryRoot, 'dist/sidecar-host/main.js')
-const BuildScript = resolve(RepositoryRoot, 'scripts/build/buildSidecarHost.mjs')
-/**
- * 必须是**裸 Node**，不能是 `process.execPath`。
  *
- * 本文件在 bun 下跑（`runMaintained.mjs` 按扩展名选 runner），`process.execPath` 因此指向
- * bun；用它起子进程，「产物跑得起来」这句话就退化成「bun 跑得起来」，而 W2 的承诺是裸 Node。
+ * chat 执行域（P2a-1）的端到端在 `sidecarChatExecution.test.ts`；本文件只管**基座**：
+ * 产物能在裸 Node 上加载、握手对不上就关、只读通道答得出东西、SIGTERM 干净收敛。
  */
-const NodeExecutable = 'node'
-/** 32 个十六进制字符，与语言宿主颁发的 128 位 token 同形。 */
-const FakeToken = 'a1b2c3d4e5f60718293a4b5c6d7e8f90'
-/** 进程启动 + 组合 + 起听的宽限；模型运行时装配是这里最慢的一段。 */
-const BootTimeoutMs = 60_000
-/** 单次请求往返上限。 */
-const RequestTimeoutMs = 15_000
 
-/** 构建产物；每次跑都重建，免得测的是上一次的 bundle。 */
-function buildSidecarBundle(): void {
-  execFileSync('bun', [BuildScript], { cwd: RepositoryRoot, encoding: 'utf8', stdio: 'pipe' })
-}
+/** 禁用模块清单；与 `buildSidecarHost.mjs` 的 `ForbiddenRuntimeSpecifiers` 同集。 */
+const ForbiddenRuntimeSpecifiers = [
+  'electron',
+  'electron-store',
+  'better-sqlite3',
+  '@electron-toolkit/typed-ipc/main',
+]
 
-/** 借一个当前空闲的回环端口。 */
-function reserveLoopbackPort(): Promise<number> {
-  return new Promise((resolvePort, rejectPort) => {
-    const probe = createServer()
-    probe.once('error', rejectPort)
-    probe.listen(0, '127.0.0.1', () => {
-      const address = probe.address()
-      if (address === null || typeof address === 'string') {
-        probe.close()
-        rejectPort(new Error('无法从探针 server 读出端口。'))
-        return
-      }
-      const { port } = address
-      probe.close(() => resolvePort(port))
-    })
-  })
-}
-
-interface BootedSidecar {
-  readonly child: ChildProcess
-  readonly dataRoot: string
-  readonly port: number
-  readonly output: () => string
-}
-
-/** 起一个跑在裸 Node 上的 sidecar 子进程，等到端口可连。 */
-async function bootSidecar(): Promise<BootedSidecar> {
-  const dataRoot = mkdtempSync(join(tmpdir(), 'velaros-sidecar-smoke-'))
-  const port = await reserveLoopbackPort()
-  const collected: string[] = []
-
-  const child = spawn(NodeExecutable, [BundlePath], {
-    cwd: RepositoryRoot,
-    env: {
-      ...process.env,
-      VELAROS_DATA_ROOT: dataRoot,
-      VELAR_SERVICE_ENDPOINT: `127.0.0.1:${port}`,
-      VELAR_SERVICE_TOKEN: FakeToken,
-    },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
-  child.stdout?.on('data', (chunk: Buffer) => collected.push(chunk.toString()))
-  child.stderr?.on('data', (chunk: Buffer) => collected.push(chunk.toString()))
-
-  const output = (): string => collected.join('')
-  await waitForPort(port, child, output)
-  return { child, dataRoot, output, port }
-}
-
-/** 轮询端口直到可连；子进程中途死掉就把它的输出带进断言消息。 */
-async function waitForPort(port: number, child: ChildProcess, output: () => string): Promise<void> {
-  const deadline = Date.now() + BootTimeoutMs
-  while (Date.now() < deadline) {
-    if (child.exitCode !== null)
-      throw new Error(`sidecar 子进程在起听前退出（code ${child.exitCode}）：\n${output()}`)
-    const connected = await tryConnect(port)
-    if (connected) return
-    await delay(200)
-  }
-  throw new Error(`sidecar 在 ${BootTimeoutMs}ms 内没有起听：\n${output()}`)
-}
-
-function tryConnect(port: number): Promise<boolean> {
-  return new Promise((resolveTry) => {
-    const client = new WebSocket(`ws://127.0.0.1:${port}`)
-    // 常驻的错误吸收器：探针连接在端口还没起来时必然 ECONNREFUSED，而 ws 的 'error' 一旦
-    // 没有监听者就会被当成未捕获异常炸掉整个测试进程。它必须活过 settle。
-    client.on('error', () => undefined)
-    const settle = (value: boolean): void => {
-      client.close()
-      resolveTry(value)
-    }
-    client.once('open', () => settle(true))
-    client.once('error', () => settle(false))
-  })
-}
-
-function delay(milliseconds: number): Promise<void> {
-  return new Promise((resolveDelay) => {
-    const timer = setTimeout(resolveDelay, milliseconds)
-    timer.unref()
-  })
-}
-
-/** 一条已完成语言握手的连接。 */
-class SidecarClient {
-  private readonly socket: WebSocket
-  private readonly pending = new Map<string, (frame: Record<string, unknown>) => void>()
-
-  private constructor(socket: WebSocket) {
-    this.socket = socket
-  }
-
-  /** 连接并走完 hello / ready 两帧；token 不对时 reject。 */
-  public static connect(port: number, token: string): Promise<SidecarClient> {
-    return new Promise((resolveConnect, rejectConnect) => {
-      const socket = new WebSocket(`ws://127.0.0.1:${port}`)
-      const timer = setTimeout(() => {
-        socket.close()
-        rejectConnect(new Error('握手超时。'))
-      }, RequestTimeoutMs)
-      timer.unref()
-
-      socket.once('open', () => socket.send(JSON.stringify({ velar: 'service-hello', token })))
-      socket.once('close', () => {
-        clearTimeout(timer)
-        rejectConnect(new Error('服务端在应答前关闭了连接。'))
-      })
-      socket.once('message', (raw: Buffer) => {
-        clearTimeout(timer)
-        const frame: unknown = JSON.parse(raw.toString())
-        if (
-          typeof frame !== 'object' ||
-          frame === null ||
-          (frame as Record<string, unknown>).velar !== 'service-ready'
-        ) {
-          socket.close()
-          rejectConnect(new Error(`首帧应答不是 service-ready：${raw.toString()}`))
-          return
-        }
-        socket.removeAllListeners('close')
-        const client = new SidecarClient(socket)
-        client.bindResponses()
-        resolveConnect(client)
-      })
-    })
-  }
-
-  private bindResponses(): void {
-    this.socket.on('message', (raw: Buffer) => {
-      const frame: unknown = JSON.parse(raw.toString())
-      if (typeof frame !== 'object' || frame === null) return
-      const record = frame as Record<string, unknown>
-      const id = record.id
-      if (typeof id !== 'string') return
-      const settle = this.pending.get(id)
-      if (!settle) return
-      this.pending.delete(id)
-      settle(record)
-    })
-  }
-
-  /** 发一条产品信封并等它的响应。 */
-  public request(id: string, channel: string, payload?: unknown): Promise<Record<string, unknown>> {
-    return new Promise((resolveRequest, rejectRequest) => {
-      const timer = setTimeout(() => {
-        this.pending.delete(id)
-        rejectRequest(new Error(`通道 ${channel} 在 ${RequestTimeoutMs}ms 内没有响应。`))
-      }, RequestTimeoutMs)
-      timer.unref()
-
-      this.pending.set(id, (frame) => {
-        clearTimeout(timer)
-        resolveRequest(frame)
-      })
-      this.socket.send(JSON.stringify({ id, channel, payload }))
-    })
-  }
-
-  public close(): void {
-    this.socket.removeAllListeners()
-    this.socket.close()
-  }
-}
+/**
+ * 一条**确定没被点亮**的通道。
+ *
+ * 曾经用的是 `chat:send`，它在 P2a-1 已经点亮。这里换成跨会话搜索：它要
+ * `SessionSearchService` 与检索索引，属于后续波次；一旦哪天它也点亮了，这条断言会红，
+ * 而红的修法就是再换一条——那正是「未点亮通道具名拒绝」这条性质该有的维护方式。
+ */
+const UnlitChannel = 'chat:search-sessions'
 
 /** 用错 token 连一次；服务端必须不作答直接关。 */
 function expectTokenRefusal(port: number): Promise<void> {
@@ -236,29 +81,25 @@ function expectTokenRefusal(port: number): Promise<void> {
   })
 }
 
-/** 送 SIGTERM 并等进程真正退出。 */
-function terminate(child: ChildProcess): Promise<Nullable<number>> {
-  return new Promise((resolveExit) => {
-    child.once('exit', (code) => resolveExit(code))
-    child.kill('SIGTERM')
-  })
-}
-
 test('sidecar bundle 在裸 Node 上加载完整模块图并具名拒绝缺失环境变量', { timeout: BootTimeoutMs }, () => {
   buildSidecarBundle()
   assert.ok(existsSync(BundlePath), 'build:sidecar 必须产出 dist/sidecar-host/main.js')
 
   const bundleSource = readFileSync(BundlePath, 'utf8')
-  for (const forbidden of ['electron', 'electron-store', 'better-sqlite3']) {
+  for (const forbidden of ForbiddenRuntimeSpecifiers) {
+    // 转义集与 `buildSidecarHost.mjs` 的同一份：只转义正则元字符。`@` 与 `-` 不是元字符，
+    // 在 `u` 模式下反而不能转义（`\@` 是非法身份转义）。
+    const quoted = forbidden.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
     assert.doesNotMatch(
       bundleSource,
-      new RegExp(`(?:from\\s*|require\\s*\\(\\s*|import\\s*\\(\\s*)['"]${forbidden}['"]`, 'u'),
+      new RegExp(`(?:from\\s*|require\\s*\\(\\s*|import\\s*\\(\\s*)['"]${quoted}['"]`, 'u'),
       `bundle 里仍有对 ${forbidden} 的运行期解析，它在裸 Node 上跑不起来`
     )
   }
 
   // 真正的证明是「跑一次」：环境变量校验在入口最前面，能走到它就说明整张模块图
-  // （storage / config / chat 只读域全在内）已经在没有 Electron 的 Node 上加载完毕。
+  // （storage / config / chat 只读 / chat 执行 / model 配置面全在内）已经在没有
+  // Electron 的 Node 上加载完毕。
   const started = spawn(NodeExecutable, [BundlePath], {
     cwd: RepositoryRoot,
     env: { ...process.env, VELAROS_DATA_ROOT: '', VELAR_SERVICE_ENDPOINT: '', VELAR_SERVICE_TOKEN: '' },
@@ -278,7 +119,7 @@ test('sidecar bundle 在裸 Node 上加载完整模块图并具名拒绝缺失�
   })
 })
 
-test('sidecar 走完语言握手、服务 seed 通道、拒绝错误 token 并干净收敛', { timeout: BootTimeoutMs }, async () => {
+test('sidecar 走完语言握手、服务只读通道、拒绝错误 token 并干净收敛', { timeout: BootTimeoutMs }, async () => {
   buildSidecarBundle()
   const sidecar = await bootSidecar()
 
@@ -306,9 +147,9 @@ test('sidecar 走完语言握手、服务 seed 通道、拒绝错误 token 并�
       assert.equal(ChatLoadFolderRegistryResponseSchema.safeParse(folders.result).success, true)
 
       // 未点亮的通道必须点名拒绝，不静默透传。
-      const refused = await client.request('smoke-unknown', 'chat:send', {})
+      const refused = await client.request('smoke-unknown', UnlitChannel, {})
       assert.equal(refused.ok, false)
-      assert.match(JSON.stringify(refused.error), /chat:send/u)
+      assert.match(JSON.stringify(refused.error), new RegExp(UnlitChannel, 'u'))
 
       // settings.json 与 Electron 侧 electron-store 逐字节同形（制表符缩进、无尾换行）。
       const settingsPath = join(sidecar.dataRoot, 'config/settings.json')

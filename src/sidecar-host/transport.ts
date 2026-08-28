@@ -5,6 +5,9 @@ import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import { type RawData, type WebSocket, WebSocketServer } from 'ws'
 
+import { IpcChannel } from '@velaros/ipc'
+import { isSidecarPushChannel, SidecarPushSchemas } from '@velaros/ipc/sidecarChannelSchemas'
+
 import type { SidecarChannelRouter } from './SidecarChannelRouter'
 import type { SidecarEnvironment } from './SidecarEnvironment'
 
@@ -45,12 +48,38 @@ const HandshakeDeadlineMs = 30_000
 /** 单帧文本上限：回环通道上的请求载荷不该有兆级别的，超限即拒。 */
 const MaxFrameBytes = 8 * 1024 * 1024
 
+/**
+ * 单条连接的**推送积压上限**（`ws` 的 `bufferedAmount`，字节）。
+ *
+ * 见 {@link SidecarTransport.push} 的背压一节。8 MB 与单帧上限同数量级：一条连接积到这个
+ * 量级，说明对端已经不在读了（回环上正常的流事件是 KB 级、微秒级排空）。
+ */
+const MaxBufferedPushBytes = 8 * 1024 * 1024
+
 /** 已完成握手的连接可以收到的服务端主动推送。 */
 interface SidecarPushFrame {
-  /** 事件名（当前波次未使用；接口先在，避免下一波再改一次信封）。 */
+  /** 事件名：`stream` = 流事件推送，`stream-gap` = 背压丢帧后的重放提示。 */
   readonly event: string
   readonly channel: string
   readonly payload: unknown
+}
+
+/**
+ * 背压丢帧后发给对端的重放提示帧的事件名。
+ *
+ * 它的 `channel` 是 `chat:get-stream-snapshots`——**通道名就是解法**：收到它的壳应当按
+ * 自己手上的 cursor 调那条通道补齐。这样这枚帧不需要额外的语义约定。
+ */
+const StreamGapEvent = 'stream-gap'
+
+/** 一条连接的推送状态（背压记账）。 */
+interface PushConnectionState {
+  /** 当前是否处于「积压超限、暂停推送」态。 */
+  backpressured: boolean
+  /** 本次背压期间丢掉的帧数；排空后随提示帧一起交出。 */
+  droppedFrames: number
+  /** 本次背压期间被丢帧波及的会话（壳按它们补重放）。 */
+  droppedSessionIds: Set<string>
 }
 
 interface SidecarTransportOptions {
@@ -63,8 +92,8 @@ class SidecarTransport {
   private readonly router: SidecarChannelRouter
   private readonly environment: SidecarEnvironment
   private readonly server: WebSocketServer
-  /** 已完成握手的连接；推送与收敛都按这张表走。 */
-  private readonly readyConnections = new Set<WebSocket>()
+  /** 已完成握手的连接；推送与收敛都按这张表走。值是该连接的背压记账。 */
+  private readonly readyConnections = new Map<WebSocket, PushConnectionState>()
   /** 握手期限计时；进程收敛时随作用域一起释放。 */
   private readonly handshakeTimers = new TimerScope({ name: 'SidecarTransport.handshake' })
 
@@ -100,10 +129,95 @@ class SidecarTransport {
     })
   }
 
-  /** 向所有已握手连接广播一帧推送。 */
+  /**
+   * 向所有已握手连接广播一帧推送。
+   *
+   * ## 出方向也校验
+   * 与请求响应同一条判据：推送是产品对壳的契约面。载荷不合 `SidecarPushSchemas` 时**当场
+   * 抛错**而不是照发——发出去的话，形状错误会在壳侧变成一次难查的渲染异常，而这里能点名
+   * 是哪条通道的哪一格。未登记的推送通道同样拒绝（不静默透传）。
+   *
+   * ## 背压：有界，且丢帧可恢复
+   * WebSocket 的 `send` 在对端不读时会**无界地攒在内核与 `ws` 的发送队列里**——一个卡住的
+   * 壳能把 sidecar 的内存吃到 OOM，而流事件恰恰是全链路最高频的下行。所以每条连接都有一个
+   * `bufferedAmount` 上限（{@link MaxBufferedPushBytes}）：
+   *
+   *  1. 超限 → **停止向这条连接推送**并记账（帧数 + 波及的会话 id）。其余连接不受影响。
+   *  2. 排空到限下 → 先发一帧 `stream-gap`（channel = `chat:get-stream-snapshots`），
+   *     再恢复推送。
+   *
+   * 丢帧之所以可以接受，是因为**推送不是唯一真值**：每一条 delta / event 在推送之前已经
+   * 写进了 `ChatStreamSessionLog`（带单调 `sequence`），壳按 cursor 调 `chat:get-stream-snapshots`
+   * 就能把缺口补齐——这正是快照通道存在的理由（断线重连与 HMR 走的是同一条路）。
+   * 所以这里的选择不是「丢数据」和「不丢数据」，而是「有界内存 + 一条已有的补齐路」
+   * 对「无界内存」。反过来若在这里阻塞等排空，一个不读的壳就能把整台执行卡死。
+   */
   public push(frame: SidecarPushFrame): void {
-    const text = JSON.stringify(frame)
-    for (const socket of this.readyConnections) socket.send(text)
+    if (!isSidecarPushChannel(frame.channel))
+      throw new AppError(
+        'NOT_FOUND',
+        `推送通道 ${frame.channel} 未在 sidecar-host 登记 zod；未登记的通道不下行。`,
+        undefined,
+        { channel: frame.channel }
+      )
+
+    const validated = SidecarPushSchemas[frame.channel].safeParse(frame.payload)
+    if (!validated.success)
+      throw new AppError(
+        'VALIDATION',
+        `推送通道 ${frame.channel} 的载荷不合契约。`,
+        validated.error,
+        { channel: frame.channel }
+      )
+
+    const text = JSON.stringify({ ...frame, payload: validated.data })
+    const sessionId = readPushSessionId(validated.data)
+    for (const [socket, state] of this.readyConnections) {
+      this.pushToConnection(socket, state, text, sessionId)
+    }
+  }
+
+  /** 单连接推送：先处理背压态，再决定发还是丢。 */
+  private pushToConnection(
+    socket: WebSocket,
+    state: PushConnectionState,
+    text: string,
+    sessionId: Nullable<string>
+  ): void {
+    if (socket.bufferedAmount > MaxBufferedPushBytes) {
+      if (!state.backpressured) {
+        state.backpressured = true
+        this.log.warn('push backpressure engaged; dropping frames until the peer drains', {
+          bufferedAmount: socket.bufferedAmount,
+          limit: MaxBufferedPushBytes,
+        })
+      }
+      state.droppedFrames += 1
+      if (sessionId) state.droppedSessionIds.add(sessionId)
+      return
+    }
+
+    if (state.backpressured) {
+      this.log.warn('push backpressure released; asking the peer to replay from snapshots', {
+        droppedFrames: state.droppedFrames,
+        sessions: state.droppedSessionIds.size,
+      })
+      socket.send(
+        JSON.stringify({
+          event: StreamGapEvent,
+          channel: IpcChannel.Chat_GetStreamSnapshots,
+          payload: {
+            droppedFrames: state.droppedFrames,
+            sourceSessionIds: [...state.droppedSessionIds],
+          },
+        })
+      )
+      state.backpressured = false
+      state.droppedFrames = 0
+      state.droppedSessionIds.clear()
+    }
+
+    socket.send(text)
   }
 
   /**
@@ -114,7 +228,8 @@ class SidecarTransport {
    */
   public close(): Promise<void> {
     this.handshakeTimers.dispose()
-    for (const socket of this.readyConnections) socket.close(1001, 'sidecar-host shutting down')
+    for (const socket of this.readyConnections.keys())
+      socket.close(1001, 'sidecar-host shutting down')
     this.readyConnections.clear()
 
     return new Promise((resolveClose) => {
@@ -151,7 +266,11 @@ class SidecarTransport {
       if (!this.completeHandshake(socket, raw)) return
       handshakeCompleted = true
       deadline.cancel()
-      this.readyConnections.add(socket)
+      this.readyConnections.set(socket, {
+        backpressured: false,
+        droppedFrames: 0,
+        droppedSessionIds: new Set(),
+      })
     })
   }
 
@@ -226,6 +345,18 @@ function channelMissingError(): AppError {
 }
 
 /**
+ * 从已校验的推送载荷里读会话 id（两条流通道的信封都带 `sourceSessionId`）。
+ *
+ * 只用于背压丢帧的记账——「补哪几个会话的重放」。读不出来时答 null：那条帧照丢，
+ * 提示帧照发，只是没法点名会话；壳退化成全量重放，仍然收敛。
+ */
+function readPushSessionId(payload: unknown): Nullable<string> {
+  if (!isPlainRecord(payload)) return null
+  const sessionId = payload.sourceSessionId
+  return typeof sessionId === 'string' && sessionId.length > 0 ? sessionId : null
+}
+
+/**
  * 载荷归一：`undefined`（信封里干脆没这个键）与 `null` 都是「无载荷」。
  *
  * JSON 里表达不出 `undefined`，所以无载荷通道的 zod schema 钉的是 `null`；这里把两种写法
@@ -257,5 +388,12 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-export { HandshakeDeadlineMs, ServiceHelloFrame, ServiceReadyFrame, SidecarTransport }
+export {
+  HandshakeDeadlineMs,
+  MaxBufferedPushBytes,
+  ServiceHelloFrame,
+  ServiceReadyFrame,
+  SidecarTransport,
+  StreamGapEvent,
+}
 export type { SidecarPushFrame, SidecarTransportOptions }
