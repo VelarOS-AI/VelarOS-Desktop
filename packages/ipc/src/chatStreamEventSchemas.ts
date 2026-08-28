@@ -149,59 +149,107 @@ const StreamDebugPayloadSchema: z.ZodType<StreamDebugPayload> = kindPinnedPayloa
 )
 
 /**
- * `StreamStatePayload`（= `ChatRuntimeEvent`）的 12-case 判别联合。
+ * 走第 2 档的三支 state kind：载荷是治理 / 记账 / 确认卡投影，P2a 的壳一格都不读。
  *
- * 这一支是**第 1 档里最要紧的**：`done` / `aborted` / `error` 是流的终态，壳靠它们收敛
+ * `usage-telemetry` 与 `context-usage-estimate` 深处是 `ContextUsageEstimate` +
+ * `StreamContextGovernanceState` + 逐条 ledger；`awaiting-confirmation` 深处是
+ * `ConfirmationRequestDetail` 与 `UserActionCard[]`。三者都在 `@velaros-ai/agent/protocol`
+ * 有权威定义，在这里深写一遍只会制造一份必然漂移的副本。
+ *
+ * 抽成具名类型是为了让下面那句 `Exclude` 有话可说：**第 1 档 = 十二支减去这三支**。
+ */
+type StreamStateOpaqueKind = 'usage-telemetry' | 'context-usage-estimate' | 'awaiting-confirmation'
+
+/** 第 1 档的九支：逐字段校验，也正是能写成 zod 判别联合的那九支。 */
+type StreamStateCheckedPayload = Exclude<StreamStatePayload, { kind: StreamStateOpaqueKind }>
+
+/**
+ * `StreamStatePayload` 里**能判别的九支**（P2a-1 裁决 a）。
+ *
+ * 这九支是**第 1 档里最要紧的**：`done` / `aborted` / `error` 是流的终态，壳靠它们收敛
  * 「执行中」态并停掉 Pacer；`phase` / `turn-*` 驱动进度显示。三个终态 kind 与协议的
  * `TERMINAL_STREAM_RUNTIME_STATE_KINDS` 同集（协议改了这里就编译失败）。
  *
- * 两支例外走第 2 档：`usage-telemetry` 与 `context-usage-estimate` 的载荷是治理/记账投影
- * （`ContextUsageEstimate` + `StreamContextGovernanceState` + 逐条 ledger），P2a 的壳不读，
- * 深写一遍只会制造一份必然漂移的副本。
+ * ## 为什么它是独立的一份导出，而不是就地写在下面那个 union 里
+ * zod 的 `discriminatedUnion` 只收对象分支，而十二支里有三支必须是 `z.custom`（上面那条），
+ * 所以整支 `StreamStatePayload` 只能是 `z.union`——**而 `z.union` 的记录联合没有判别字段，
+ * L4 生成器对它无从下手**，`state` 事件的 payload 因此落成 `unknown`（P2a-1）。把能判别的九支
+ * 单独立成一份导出之后，生成器在这条路径上看到的是一个货真价实的判别联合，于是壳侧拿到的是
+ * 九支带 tag 枚举的判别联合，而不是一个手抄的读取类型。
+ *
+ * 顺带把 sidecar 侧的失败消息也修好了：`z.union` 只会把十二份错误堆在一起，
+ * `discriminatedUnion` 按 `kind` 挑中唯一一支，点名「是这一支的哪一格不合」。
  */
-const StreamStatePayloadSchema: z.ZodType<StreamStatePayload> = z.union([
-  // teamPhase 是能力包登记的开放标量，不发明闭集。
-  z.object({ kind: z.literal('phase'), teamPhase: z.string() }),
+const StreamStateCheckedPayloadSchema: z.ZodType<StreamStateCheckedPayload> = z.discriminatedUnion(
+  'kind',
+  [
+    // teamPhase 是能力包登记的开放标量，不发明闭集。
+    z.object({ kind: z.literal('phase'), teamPhase: z.string() }),
+    z.object({ kind: z.literal('turn-start'), turn: z.number() }),
+    z.object({ kind: z.literal('turn-end'), turn: z.number() }),
+    z.object({
+      kind: z.literal('reconnecting'),
+      attempt: z.number(),
+      maxAttempts: z.number().nullish(),
+      message: z.string().nullish(),
+    }),
+    z.object({
+      kind: z.literal('retrying-turn'),
+      turn: z.number(),
+      attempt: z.number(),
+      maxAttempts: z.number().nullish(),
+      message: z.string().nullish(),
+    }),
+    z.object({ kind: z.literal('done'), message: z.string().optional() }),
+    z.object({
+      kind: z.literal('aborted'),
+      message: z.string(),
+      executionId: z.string().optional(),
+      code: z.string().optional(),
+    }),
+    z.object({
+      kind: z.literal('error'),
+      message: z.string(),
+      code: z.string().optional(),
+      context: z.record(z.string(), z.unknown()).optional(),
+    }),
+    z.object({
+      kind: z.literal('awaiting-input'),
+      executionId: z.string(),
+      question: z.string(),
+    }),
+  ]
+)
+
+/**
+ * 走第 2 档的那三支，合成一支。
+ *
+ * **不导出**是有意的：它是 `z.custom`，生成器对它只能是一条 `unknownDegrade`，导出一份只会
+ * 让消费方的 manifest 多写一条豁免，换不来任何可读的类型。它在这里的职责只有一个——让
+ * `StreamStatePayloadSchema` 的运行期受理面与协议的十二支**一格不差**。
+ */
+const StreamStateOpaquePayloadSchema: z.ZodType<
+  Extract<StreamStatePayload, { kind: StreamStateOpaqueKind }>
+> = z.union([
   kindPinnedPayload<Extract<StreamStatePayload, { kind: 'usage-telemetry' }>>(['usage-telemetry']),
   kindPinnedPayload<Extract<StreamStatePayload, { kind: 'context-usage-estimate' }>>([
     'context-usage-estimate',
   ]),
-  z.object({ kind: z.literal('turn-start'), turn: z.number() }),
-  z.object({ kind: z.literal('turn-end'), turn: z.number() }),
-  z.object({
-    kind: z.literal('reconnecting'),
-    attempt: z.number(),
-    maxAttempts: z.number().nullish(),
-    message: z.string().nullish(),
-  }),
-  z.object({
-    kind: z.literal('retrying-turn'),
-    turn: z.number(),
-    attempt: z.number(),
-    maxAttempts: z.number().nullish(),
-    message: z.string().nullish(),
-  }),
-  z.object({ kind: z.literal('done'), message: z.string().optional() }),
-  z.object({
-    kind: z.literal('aborted'),
-    message: z.string(),
-    executionId: z.string().optional(),
-    code: z.string().optional(),
-  }),
-  z.object({
-    kind: z.literal('error'),
-    message: z.string(),
-    code: z.string().optional(),
-    context: z.record(z.string(), z.unknown()).optional(),
-  }),
   kindPinnedPayload<Extract<StreamStatePayload, { kind: 'awaiting-confirmation' }>>([
     'awaiting-confirmation',
   ]),
-  z.object({
-    kind: z.literal('awaiting-input'),
-    executionId: z.string(),
-    question: z.string(),
-  }),
+])
+
+/**
+ * `StreamStatePayload`（= `ChatRuntimeEvent`）的十二支：九支判别 + 三支 kind-pinned。
+ *
+ * 受理面与拆分前逐值相同——这是本次改动的**唯一**不变量，`StreamStateCheckedPayloadSchema`
+ * 的九支与 `StreamStateOpaquePayloadSchema` 的三支加起来就是协议的十二支（契约测试按
+ * `ALL_STREAM_RUNTIME_STATE_KINDS` 逐支跑一遍）。
+ */
+const StreamStatePayloadSchema: z.ZodType<StreamStatePayload> = z.union([
+  StreamStateCheckedPayloadSchema,
+  StreamStateOpaquePayloadSchema,
 ])
 
 /**
@@ -286,6 +334,7 @@ export {
   SerializedErrorSchema,
   StreamDebugPayloadSchema,
   StreamReasoningPayloadSchema,
+  StreamStateCheckedPayloadSchema,
   StreamStatePayloadSchema,
   StreamToolCallPayloadSchema,
   StreamToolMetadataPayloadSchema,
