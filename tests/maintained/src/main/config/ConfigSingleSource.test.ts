@@ -140,6 +140,56 @@ void describe('偏好配置当前形状', () => {
   })
 })
 
+void describe('OpenAI-compatible Gateway provider identity', () => {
+  void test('历史内部 id 只在读取边界迁移，运行态统一使用产品 provider id', () => {
+    const normalized = normalize({
+      chat: {
+        provider: 'freellmapi',
+        apiKey: 'gateway-key',
+        baseURL: 'https://gateway.example/v1',
+        model: 'gateway-model',
+      },
+      system: {
+        providerRuntimeConfigs: [
+          {
+            provider: 'freellmapi',
+            enabled: true,
+            apiKey: 'gateway-key',
+            baseURL: 'https://gateway.example/v1',
+            defaultModel: 'gateway-model',
+          },
+        ],
+      },
+    })
+
+    assert.equal(normalized.chat.provider, 'openai-compatible-gateway')
+    assert.equal(normalized.chat.apiKey, 'gateway-key')
+    assert.equal(normalized.chat.baseURL, 'https://gateway.example/v1')
+    assert.equal(normalized.chat.model, 'gateway-model')
+    assert.deepEqual(
+      normalized.system.providerRuntimeConfigs.filter(
+        ({ provider }) => provider === 'openai-compatible-gateway'
+      ),
+      [
+        {
+          provider: 'openai-compatible-gateway',
+          enabled: true,
+          apiKey: 'gateway-key',
+          baseURL: 'https://gateway.example/v1',
+          defaultModel: 'gateway-model',
+          providerScript: undefined,
+        },
+      ]
+    )
+    assert.equal(
+      normalized.system.providerRuntimeConfigs.some(
+        ({ provider }) => provider === ('freellmapi' as never)
+      ),
+      false
+    )
+  })
+})
+
 void describe('reasoningLanguage 已从配置面删除', () => {
   void test('出厂系统配置里没有这个字段', () => {
     assert.equal('reasoningLanguage' in DefaultSystemConfig, false)

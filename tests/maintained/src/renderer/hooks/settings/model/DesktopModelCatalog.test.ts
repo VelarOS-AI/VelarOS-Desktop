@@ -19,13 +19,16 @@ void test('Desktop built-ins omit arbitrary JS adapters and use concise gateway 
     false
   )
   assert.equal(
-    getDesktopModelProviderPreset('freellmapi').description,
+    getDesktopModelProviderPreset('openai-compatible-gateway').description,
     '连接任意 OpenAI-compatible 聚合网关或本地服务。'
   )
-  assert.equal(getDesktopModelProviderPreset('freellmapi').defaultModel, '')
-  assert.deepEqual(getDesktopModelProviderPreset('freellmapi').modelSuggestions, [])
-  assert.equal(resolveDesktopProviderModel('freellmapi', 'auto'), '')
-  assert.equal(resolveDesktopProviderModel('freellmapi', 'gpt-5.6-sol'), 'gpt-5.6-sol')
+  assert.equal(getDesktopModelProviderPreset('openai-compatible-gateway').defaultModel, '')
+  assert.deepEqual(getDesktopModelProviderPreset('openai-compatible-gateway').modelSuggestions, [])
+  assert.equal(resolveDesktopProviderModel('openai-compatible-gateway', 'auto'), '')
+  assert.equal(
+    resolveDesktopProviderModel('openai-compatible-gateway', 'gpt-5.6-sol'),
+    'gpt-5.6-sol'
+  )
 })
 
 function createInjectedRuntime(id: string, model: string): AgentProviderRuntimeConfig {

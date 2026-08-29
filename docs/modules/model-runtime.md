@@ -68,7 +68,7 @@ AgentRunner / TeamModelRouter / MemoryService
 ## 配置校验
 
 - `ModelService.validateProviderRuntime` 是 provider 运行时校验的 main 边界；renderer 只负责收集配置并发起 IPC。
-- OpenAI-compatible Gateway 使用 `http://localhost:3001/v1` 作为示例默认 Base URL，校验走通用 OpenAI-compatible `/models` 探测；用户可替换为 FreeLLMAPI、团队代理或自建兼容网关地址，API Key 可在设置里填写，也可通过 `OPENAI_COMPATIBLE_GATEWAY_API_KEY` 注入。
+- OpenAI-compatible Gateway 使用 `http://localhost:3001/v1` 作为示例默认 Base URL，校验走通用 OpenAI-compatible `/models` 探测；用户可替换为团队代理或自建兼容网关地址，API Key 可在设置里填写，也可通过 `OPENAI_COMPATIBLE_GATEWAY_API_KEY` 注入。
 - `validationKind: 'custom-adapter-source'` 不能只判断 JS 源码非空，必须把 adapter source 一并传到 main，由 `modelAdapterRegistry.createLanguageModelFactory` 实际编译/初始化 factory，再探测一个模型名。
 - renderer 侧 provider validation cache key 只能存轻量签名，custom adapter source 使用稳定 hash 纳入签名，避免源码变化后复用旧校验结果，也避免把源码塞进 localStorage key。
 - custom adapter 仍是本地可信扩展边界，不是 OS 沙箱；后续若支持第三方远端 adapter，需要另立隔离策略。

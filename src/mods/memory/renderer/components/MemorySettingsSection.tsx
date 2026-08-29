@@ -113,7 +113,7 @@ export function MemorySettingsSection(): ReactElement {
                   description: t('settings.memoryEmbeddingProviderAutoHint'),
                 },
                 ...memory.embedding.providerOptions.map((option) =>
-                  option.value === 'freellmapi'
+                  option.value === 'openai-compatible-gateway'
                     ? { ...option, label: t('settings.memoryEmbeddingProviderCustom') }
                     : option
                 ),

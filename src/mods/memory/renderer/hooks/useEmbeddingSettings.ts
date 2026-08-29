@@ -24,7 +24,7 @@ const BuiltInEmbeddingProviderIds = new Set<ChatProviderId>([
   'zhipu',
   'mistral',
   'ollama',
-  'freellmapi',
+  'openai-compatible-gateway',
 ])
 
 type ProviderDrafts = Partial<Record<ChatProviderId, string>>

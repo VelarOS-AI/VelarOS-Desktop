@@ -122,14 +122,14 @@ describe('Velar managed model defaults', () => {
 
   test('uses the chat-fetched gateway catalog and removes the auto placeholder', () => {
     const config: ChatConfig = {
-      provider: 'freellmapi',
+      provider: 'openai-compatible-gateway',
       apiKey: 'test-key',
       baseURL: 'https://gateway.example/v1',
       model: 'auto',
     }
     const providerRuntimeConfigs = [
       {
-        provider: 'freellmapi' as const,
+        provider: 'openai-compatible-gateway' as const,
         enabled: true,
         apiKey: config.apiKey,
         baseURL: config.baseURL,
@@ -139,11 +139,11 @@ describe('Velar managed model defaults', () => {
     const providers = buildAvailableProviderModelOptions({
       config,
       providerRuntimeConfigs,
-      selectedProvider: 'freellmapi',
+      selectedProvider: 'openai-compatible-gateway',
       selectedModel: 'auto',
       providerCatalogs: {
-        freellmapi: {
-          provider: 'freellmapi',
+        'openai-compatible-gateway': {
+          provider: 'openai-compatible-gateway',
           source: 'remote',
           fetchedAt: Date.now(),
           models: [
@@ -155,7 +155,9 @@ describe('Velar managed model defaults', () => {
       t: translate,
     })
 
-    const gateway = providers.find((provider) => provider.value === 'freellmapi')
+    const gateway = providers.find(
+      (provider) => provider.value === 'openai-compatible-gateway'
+    )
     expect(gateway?.defaultModel).toBe('gpt-5.6-sol')
     expect(gateway?.models.map((model) => model.value)).toEqual(['gpt-5.6-sol'])
   })

@@ -38,18 +38,18 @@ export const BuiltInDesktopModelProviderPresets: readonly ModelProviderPreset[] 
     (manifest) => {
       const sharedSuggestions = getSharedProviderSuggestedModels(manifest.id)
       const modelSuggestions =
-        manifest.id === 'freellmapi'
+        manifest.id === 'openai-compatible-gateway'
           ? sharedSuggestions.filter((model) => model.trim().toLowerCase() !== 'auto')
           : sharedSuggestions
       return {
         ...manifest,
         description:
-          manifest.id === 'freellmapi'
+          manifest.id === 'openai-compatible-gateway'
             ? '连接任意 OpenAI-compatible 聚合网关或本地服务。'
             : manifest.description,
         modelSuggestions,
         defaultModel:
-          manifest.id === 'freellmapi'
+          manifest.id === 'openai-compatible-gateway'
             ? ''
             : getResolvedProviderModel(
                 manifest.id,
@@ -131,7 +131,8 @@ export function resolveDesktopProviderModel(
 ): string {
   const preset = getDesktopModelProviderPreset(provider, runtimeConfigs)
   const requested = currentModel?.trim() ?? ''
-  if (provider === 'freellmapi') return requested.toLowerCase() === 'auto' ? '' : requested
+  if (provider === 'openai-compatible-gateway')
+    return requested.toLowerCase() === 'auto' ? '' : requested
   if (preset.managedByCloud && requested.startsWith('VelarOS/')) return requested
   if (preset.adapterKind !== 'provider-script')
     return getResolvedProviderModel(provider, currentModel)
