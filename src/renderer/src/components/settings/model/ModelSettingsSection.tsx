@@ -9,7 +9,6 @@ import {
 import { useModelSettings } from '@hooks/settings/model/useModelSettings'
 import { useI18n } from '@/i18n'
 
-
 interface ModelSettingsSectionProps {
   providerCardRef?: RefObject<Nullable<HTMLDivElement>>
 }
@@ -29,8 +28,6 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
           apiKeyLabel: t('settings.apiKeyLabel'),
           baseUrlLabel: t('settings.baseUrlLabel'),
           baseUrlHint: t('settings.baseUrlHint'),
-          modelLabel: t('settings.modelLabel'),
-          modelHint: t('settings.modelHint'),
           validationValidLabel: t('settings.providerValidationValid'),
           validationInvalidLabel: t('settings.providerValidationInvalid'),
         }}

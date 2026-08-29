@@ -35,18 +35,28 @@ function createInjectedPreset(manifest: ProviderScriptManifest): ModelProviderPr
 
 export const BuiltInDesktopModelProviderPresets: readonly ModelProviderPreset[] =
   ModelProviderOperationalManifests.filter(isDesktopModelProviderPresetSupported).map(
-    (manifest) => ({
-      ...manifest,
-      description:
+    (manifest) => {
+      const sharedSuggestions = getSharedProviderSuggestedModels(manifest.id)
+      const modelSuggestions =
         manifest.id === 'freellmapi'
-          ? '连接任意 OpenAI-compatible 聚合网关或本地服务。'
-          : manifest.description,
-      modelSuggestions: getSharedProviderSuggestedModels(manifest.id),
-      defaultModel: getResolvedProviderModel(
-        manifest.id,
-        DefaultProviderModels[manifest.id] ?? first(getSharedProviderSuggestedModels(manifest.id))
-      ),
-    })
+          ? sharedSuggestions.filter((model) => model.trim().toLowerCase() !== 'auto')
+          : sharedSuggestions
+      return {
+        ...manifest,
+        description:
+          manifest.id === 'freellmapi'
+            ? '连接任意 OpenAI-compatible 聚合网关或本地服务。'
+            : manifest.description,
+        modelSuggestions,
+        defaultModel:
+          manifest.id === 'freellmapi'
+            ? ''
+            : getResolvedProviderModel(
+                manifest.id,
+                DefaultProviderModels[manifest.id] ?? first(modelSuggestions)
+              ),
+      }
+    }
   )
 
 /** Desktop 不提供任意 JS 模型适配器入口。 */
@@ -121,6 +131,7 @@ export function resolveDesktopProviderModel(
 ): string {
   const preset = getDesktopModelProviderPreset(provider, runtimeConfigs)
   const requested = currentModel?.trim() ?? ''
+  if (provider === 'freellmapi') return requested.toLowerCase() === 'auto' ? '' : requested
   if (preset.managedByCloud && requested.startsWith('VelarOS/')) return requested
   if (preset.adapterKind !== 'provider-script')
     return getResolvedProviderModel(provider, currentModel)
@@ -157,7 +168,8 @@ export function getDesktopVisibleProviderModels(
   runtimeConfigs: readonly AgentProviderRuntimeConfig[] = []
 ): string[] {
   const preset = getDesktopModelProviderPreset(provider, runtimeConfigs)
-  if (preset.adapterKind === 'provider-script') return [...new Set(models.map((model) => model.trim()).filter((model) => !isBlank(model)))]
+  if (preset.adapterKind === 'provider-script')
+    return [...new Set(models.map((model) => model.trim()).filter((model) => !isBlank(model)))]
   return getVisibleProviderModels(provider, models)
 }
 

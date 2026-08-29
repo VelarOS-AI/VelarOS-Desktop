@@ -7,7 +7,11 @@ import {
   resolveOllamaChatModel,
   resolveOllamaVisibleChatModels,
 } from '@velaros-ai/model/catalog'
-import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model/contracts'
+import type {
+  AgentProviderRuntimeConfig,
+  ChatProviderId,
+  ProviderModelCatalog,
+} from '@velaros-ai/model/contracts'
 
 import type { CloudManagedModelConfig, CloudManagedModelUseCase } from '@velaros/ipc'
 import type { ChatConfig } from '@velaros/ipc'
@@ -178,7 +182,7 @@ export function buildVelarManagedModelOptions(
     })
 }
 
-export function createModelSelectOption(
+function createModelSelectOption(
   provider: ChatProviderId,
   model: string,
   t: Translate,
@@ -222,6 +226,11 @@ function shouldIncludeRuntimeDefaultModel(provider: ChatProviderId, model: strin
     CustomModelProviderIds.includes(provider as (typeof CustomModelProviderIds)[number]) &&
     !isBlank(model)
   )
+}
+
+function isChatModelOptionVisible(model: string): boolean {
+  const normalized = model.trim().toLowerCase()
+  return !isBlank(normalized) && normalized !== 'auto'
 }
 
 function isProviderRuntimeSelectableInChat(
@@ -345,6 +354,7 @@ export function buildAvailableProviderModelOptions({
   selectedProvider,
   selectedModel,
   managedModel,
+  providerCatalogs = {},
   workspaceSpace,
   t,
 }: {
@@ -353,6 +363,7 @@ export function buildAvailableProviderModelOptions({
   selectedProvider: Nullable<ChatProviderId>
   selectedModel: string
   managedModel?: CloudManagedModelConfig
+  providerCatalogs?: Partial<Record<ChatProviderId, ProviderModelCatalog>>
   workspaceSpace?: WorkspaceSpaceKindValue
   t: Translate
 }): ProviderModelSelectOption[] {
@@ -384,6 +395,7 @@ export function buildAvailableProviderModelOptions({
       )
       const selectedProviderModel =
         effectiveSelection.provider === preset.id ? effectiveSelection.model : ''
+      const providerCatalog = providerCatalogs[preset.id]
       const modelValues =
         preset.id === OllamaProviderId
           ? resolveOllamaVisibleChatModels(defaultModel, selectedProviderModel)
@@ -394,7 +406,10 @@ export function buildAvailableProviderModelOptions({
                 preset.modelSuggestions,
                 providerRuntimeConfigs
               ),
-            ].filter((model, index, list) => !isBlank(model) && list.indexOf(model) === index)
+            ].filter(
+              (model, index, list) =>
+                isChatModelOptionVisible(model) && list.indexOf(model) === index
+            )
       const baseOptions =
         preset.id === 'velar' && managedModel
           ? buildVelarManagedModelOptions(
@@ -402,9 +417,17 @@ export function buildAvailableProviderModelOptions({
               t,
               workspaceSpace ? getVelarManagedModelUseCase(workspaceSpace) : undefined
             )
-          : modelValues.map((model) =>
-              createModelSelectOption(preset.id, model, t, providerRuntimeConfigs)
-            )
+          : providerCatalog?.provider === preset.id && providerCatalog.models.length > 0
+            ? providerCatalog.models
+                .filter((entry) => isChatModelOptionVisible(entry.id))
+                .map((entry) => ({
+                  value: entry.id,
+                  label: entry.label || entry.id,
+                  disabled: entry.available === false,
+                }))
+            : modelValues.map((model) =>
+                createModelSelectOption(preset.id, model, t, providerRuntimeConfigs)
+              )
       const models = buildComposerModelOptions({
         provider: preset.id,
         defaultModel,
@@ -427,7 +450,9 @@ export function buildAvailableProviderModelOptions({
                   workspaceSpace ? getVelarManagedModelUseCase(workspaceSpace) : undefined,
                   selectedModel
                 )
-              : defaultModel,
+              : isChatModelOptionVisible(defaultModel)
+                ? defaultModel
+                : (models.find((model) => !model.disabled)?.value ?? ''),
           models,
         },
       ]

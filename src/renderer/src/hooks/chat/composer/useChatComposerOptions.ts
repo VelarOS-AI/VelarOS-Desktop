@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import type { SkillSummary } from '@velaros-ai/agent/protocol'
 import { isEmpty, Log } from '@velaros-ai/core'
 import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model/contracts'
@@ -20,6 +20,7 @@ import { useI18n } from '@/i18n'
 import { useCloudAccount, useCloudManagedModelConfig } from '@/runtime/account/CloudAccountContext'
 
 import { buildUserSelectableSkillOptions } from './skillWorkspaceScope'
+import { useChatProviderModelCatalog } from './useChatProviderModelCatalog'
 
 interface UseChatComposerOptionsInput {
   config: ChatConfig
@@ -60,27 +61,6 @@ export function useChatComposerOptions({
     () => buildUserSelectableSkillOptions(skills, workspaceSpace),
     [skills, workspaceSpace]
   )
-  const providerModelOptions = useMemo(
-    () =>
-      buildAvailableProviderModelOptions({
-        config,
-        providerRuntimeConfigs,
-        selectedProvider,
-        selectedModel,
-        managedModel,
-        workspaceSpace,
-        t,
-      }),
-    [
-      config,
-      managedModel,
-      providerRuntimeConfigs,
-      selectedModel,
-      selectedProvider,
-      t,
-      workspaceSpace,
-    ]
-  )
   const effectiveSelection = useMemo(
     () =>
       resolveEffectiveProviderModelSelection({
@@ -90,6 +70,35 @@ export function useChatComposerOptions({
         selectedModel,
       }),
     [config, providerRuntimeConfigs, selectedModel, selectedProvider]
+  )
+  const providerCatalog = useChatProviderModelCatalog({
+    config,
+    provider: effectiveSelection.provider,
+    providerRuntimeConfigs,
+  })
+  const providerModelOptions = useMemo(
+    () =>
+      buildAvailableProviderModelOptions({
+        config,
+        providerRuntimeConfigs,
+        selectedProvider,
+        selectedModel,
+        managedModel,
+        providerCatalogs: providerCatalog ? { [effectiveSelection.provider]: providerCatalog } : {},
+        workspaceSpace,
+        t,
+      }),
+    [
+      config,
+      effectiveSelection.provider,
+      managedModel,
+      providerCatalog,
+      providerRuntimeConfigs,
+      selectedModel,
+      selectedProvider,
+      t,
+      workspaceSpace,
+    ]
   )
   const execution: ChatInputExecutionControl = {}
   const visibleModel =
@@ -115,6 +124,23 @@ export function useChatComposerOptions({
     },
     [managedModel, onModelSelectionChange, updateManagedModelSelection]
   )
+  useEffect(() => {
+    if (effectiveSelection.provider === 'velar' || !providerCatalog) return
+    if (visibleModel.trim() && visibleModel.trim().toLowerCase() !== 'auto') return
+
+    const providerOptions = providerModelOptions.find(
+      (entry) => entry.value === effectiveSelection.provider
+    )
+    const firstConcreteModel = providerOptions?.models.find((model) => !model.disabled)?.value
+    if (firstConcreteModel)
+      handleModelSelectionChange(effectiveSelection.provider, firstConcreteModel)
+  }, [
+    effectiveSelection.provider,
+    handleModelSelectionChange,
+    providerCatalog,
+    providerModelOptions,
+    visibleModel,
+  ])
   const modelSelector = useMemo((): ChatComposerModelSelectorControl | undefined => {
     if (isEmpty(providerModelOptions)) return undefined
 

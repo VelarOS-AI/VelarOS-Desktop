@@ -6,21 +6,11 @@ import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import { type SelectOption } from '@velaros-ai/ui/primitives/forms/Select'
 import { Select } from '@velaros-ai/ui/primitives/forms/Select'
-import { TextSelect } from '@velaros-ai/ui/primitives/forms/TextSelect'
 import { SettingsCard, SettingsRow } from '@velaros-ai/ui/product/layout/Settings'
 
 import styles from '@/styles/components/business/model/ModelProviderConfigCard.module.css'
 
 const cx = StyleUtils.bindCx(styles)
-
-interface ModelProviderConfigCardModelOption {
-  value: string
-  label: string
-  description?: string
-  meta?: string
-  help?: string
-  disabled?: boolean
-}
 
 interface ModelProviderValidationState {
   status: 'idle' | 'checking' | 'valid' | 'invalid'
@@ -33,8 +23,6 @@ interface ModelProviderConfigCardCopy {
   apiKeyLabel: string
   baseUrlLabel: string
   baseUrlHint: string
-  modelLabel: string
-  modelHint: string
   validationValidLabel: string
   validationInvalidLabel: string
 }
@@ -61,15 +49,6 @@ export interface ModelProviderConfigCardControl {
     value: string
     visible: boolean
     onChange: (value: string) => void
-  }
-  model: {
-    value: string
-    options: ModelProviderConfigCardModelOption[]
-    disabled?: boolean
-    loading: boolean
-    onOpen: () => void
-    onChange: (value: string) => void
-    onCommit: (value?: string) => void
   }
 }
 
@@ -105,18 +84,6 @@ function ModelProviderConfigCardImpl({
           onChange={provider.onChange}
         />
       </SettingsRow>
-
-      {control.managedByCloud && (
-        <SettingsRow title={copy.modelLabel} description={copy.modelHint} control="md">
-          <Select
-            size="sm"
-            value={control.model.value}
-            options={control.model.options}
-            disabled={control.model.disabled}
-            onChange={control.model.onChange}
-          />
-        </SettingsRow>
-      )}
 
       {!control.managedByCloud && (
         <>
@@ -188,19 +155,6 @@ function ModelProviderConfigCardImpl({
               />
             </SettingsRow>
           )}
-
-          <SettingsRow title={copy.modelLabel} description={copy.modelHint} control="md">
-            <TextSelect
-              label={copy.modelLabel}
-              value={control.model.value}
-              options={control.model.options}
-              disabled={control.model.disabled}
-              loading={control.model.loading}
-              onOpen={control.model.onOpen}
-              onChange={control.model.onChange}
-              onCommit={control.model.onCommit}
-            />
-          </SettingsRow>
         </>
       )}
     </SettingsCard>

@@ -26,12 +26,15 @@ export function useChatSupportedModelsGateEffect(params: {
   useEffect(() => {
     if (!isChatConfigReady) return
 
+    const chatProviderPreset = getDesktopModelProviderPreset(chatProvider, providerRuntimeConfigs)
     const supportedModels = new Set(
-      getDesktopVisibleProviderModels(
-        chatProvider,
-        getDesktopModelProviderPreset(chatProvider, providerRuntimeConfigs).modelSuggestions,
-        providerRuntimeConfigs
-      )
+      chatProviderPreset.adapterKind === 'provider-script'
+        ? getDesktopVisibleProviderModels(
+            chatProvider,
+            chatProviderPreset.modelSuggestions,
+            providerRuntimeConfigs
+          )
+        : []
     )
     setChatState((prev) => {
       let didChange = false
@@ -67,6 +70,7 @@ export function useChatSupportedModelsGateEffect(params: {
         if (
           isBlank(session.selectedModel) ||
           provider !== chatProvider ||
+          chatProviderPreset.adapterKind !== 'provider-script' ||
           supportedModels.has(session.selectedModel)
         )
           return session

@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AppError, isBlank, isEmpty, isObject, isPresent, toNullable } from '@velaros-ai/core'
+import { isBlank } from '@velaros-ai/core'
 import type { Result } from '@velaros-ai/core/result'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
   ModelProviderPreset,
-  ProviderModelCatalog,
 } from '@velaros-ai/model/contracts'
 
 import {
@@ -20,13 +19,7 @@ import {
 } from '@hooks/settings/model/useProviderValidation'
 import { isProviderAvailableForModelSelection } from '@utils/model/modelOptions.utils'
 import { getProviderValidationSignature } from '@utils/model/providerValidation.utils'
-import {
-  buildProviderSuggestedModelOptions,
-  type ProviderSuggestedModelOption,
-} from '@utils/model/providerSuggestedModelOptions.utils'
-import { createLocalStorageJsonStore } from '@utils/storage'
 import type { MessageKey } from '@/i18n'
-import { rendererIpc } from '@/ipc'
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 
@@ -64,16 +57,6 @@ interface UseProviderModelSettingsReturn {
     actionDisabled: boolean
     handleAction: () => void
   }
-  model: {
-    draft: string
-    options: ProviderSuggestedModelOption[]
-    catalogStatus: ProviderModelCatalogStatus
-    catalogError: Nullable<string>
-    disabled: boolean
-    updateDraft: (nextModel: string) => void
-    commitDraft: (nextModelDraft?: string) => Nullable<string>
-    loadSuggestions: () => void
-  }
 }
 
 interface ProviderPresetChatConfigPatch {
@@ -83,33 +66,7 @@ interface ProviderPresetChatConfigPatch {
   model: string
 }
 
-type ProviderModelCatalogStatus = 'idle' | 'loading' | 'loaded' | 'error'
-
-interface ProviderModelCatalogState {
-  provider: ChatProviderId
-  signature: string
-  status: ProviderModelCatalogStatus
-  catalog: Nullable<ProviderModelCatalog>
-  error: Nullable<string>
-}
-
-interface ProviderModelCatalogCacheEntry {
-  signature: string
-  catalog: ProviderModelCatalog
-  cachedAt: number
-}
-
-type ProviderModelCatalogCache = Record<string, ProviderModelCatalogCacheEntry>
 type ProviderInputDrafts = Partial<Record<ChatProviderId, string>>
-
-const ProviderModelCatalogCacheTtlMs = 24 * 60 * 60 * 1000
-
-const ProviderModelCatalogCacheStorageKey = 'velaros.provider-model-catalog-cache.v1'
-const providerModelCatalogCacheStore = createLocalStorageJsonStore<ProviderModelCatalogCache>({
-  key: ProviderModelCatalogCacheStorageKey,
-  fallback: {},
-  normalize: (value) => (value && isObject(value) ? (value as ProviderModelCatalogCache) : {}),
-})
 
 function resolveRuntimeConfig(
   provider: ChatProviderId,
@@ -163,113 +120,6 @@ function resolveRuntimeDefaultModel(
     provider,
     runtimeConfig.defaultModel || undefined,
     providerRuntimeConfigs
-  )
-}
-
-function hashModelCatalogSignaturePart(value: string): string {
-  let hash = 2166136261
-  for (let index = 0; index < value.length; index += 1) {
-    hash ^= value.charCodeAt(index)
-    hash = Math.imul(hash, 16777619)
-  }
-  return (hash >>> 0).toString(16).padStart(8, '0')
-}
-
-function shouldDisableProviderModelSelection({
-  apiKey,
-  apiKeyOptional,
-}: {
-  apiKey: string
-  apiKeyOptional?: boolean
-}): boolean {
-  return !apiKeyOptional && isBlank(apiKey.trim())
-}
-
-function createProviderModelCatalogSignature({
-  provider,
-  apiKey,
-  baseURL,
-}: Pick<AgentProviderRuntimeConfig, 'provider' | 'apiKey' | 'baseURL'>): string {
-  return JSON.stringify({
-    provider,
-    apiKeyHash: hashModelCatalogSignaturePart(apiKey.trim()),
-    baseURL: baseURL.trim(),
-  })
-}
-
-function getCachedProviderModelCatalog({
-  cache,
-  provider,
-  signature,
-  now,
-}: {
-  cache: ProviderModelCatalogCache
-  provider: ChatProviderId
-  signature: string
-  now: number
-}): Nullable<ProviderModelCatalog> {
-  const entry = cache[provider]
-  if (!entry) return null
-  if (entry.signature !== signature) return null
-  if (entry.catalog.provider !== provider) return null
-  if (entry.catalog.source !== 'remote') return null
-  if (isEmpty(entry.catalog.models) || isPresent(entry.catalog.error)) return null
-  if (now - entry.cachedAt >= ProviderModelCatalogCacheTtlMs) return null
-
-  return entry.catalog
-}
-
-function writeProviderModelCatalogCacheEntry({
-  cache,
-  provider,
-  signature,
-  catalog,
-  now,
-}: {
-  cache: ProviderModelCatalogCache
-  provider: ChatProviderId
-  signature: string
-  catalog: ProviderModelCatalog
-  now: number
-}): ProviderModelCatalogCache {
-  return {
-    ...cache,
-    [provider]: {
-      signature,
-      catalog,
-      cachedAt: now,
-    },
-  }
-}
-
-function readCachedProviderModelCatalog(
-  provider: ChatProviderId,
-  signature: string
-): Nullable<ProviderModelCatalog> {
-  return getCachedProviderModelCatalog({
-    cache: providerModelCatalogCacheStore.read(),
-    provider,
-    signature,
-    now: Date.now(),
-  })
-}
-
-function rememberProviderModelCatalog(
-  provider: ChatProviderId,
-  signature: string,
-  catalog: ProviderModelCatalog
-): void {
-  if (catalog.source !== 'remote') return
-  if (isEmpty(catalog.models) || isPresent(catalog.error)) return
-
-  providerModelCatalogCacheStore.update((cache) =>
-    writeProviderModelCatalogCacheEntry({
-      cache,
-      provider,
-      signature,
-      catalog,
-      now: Date.now(),
-    })
   )
 }
 
@@ -369,26 +219,6 @@ export function useProviderModelSettings({
     runtimeConfig,
     providerRuntimeConfigs
   )
-  const modelInputDisabled = shouldDisableProviderModelSelection({
-    apiKey: apiKeyValue,
-    apiKeyOptional: providerPreset.apiKeyOptional,
-  })
-  const [modelDraft, setModelDraft] = useState(() =>
-    resolveRuntimeDefaultModel(
-      initialProvider,
-      resolveRuntimeConfig(initialProvider, providerRuntimeConfigs),
-      providerRuntimeConfigs
-    )
-  )
-  const [modelCatalogState, setModelCatalogState] = useState<ProviderModelCatalogState>({
-    provider: selectedProvider,
-    signature: '',
-    status: 'idle',
-    catalog: null,
-    error: null,
-  })
-  const modelCatalogStateRef = useRef(modelCatalogState)
-  const didRunInitialModelCatalogLoadRef = useRef(false)
   const handledProviderValidationSignatureRef = useRef<Nullable<string>>(null)
 
   const providerOptions = buildProviderSettingsOptions({
@@ -402,19 +232,6 @@ export function useProviderModelSettings({
   useEffect(() => {
     setSelectedProvider(initialProvider)
   }, [initialProvider])
-
-  useEffect(() => {
-    setModelDraft(defaultModel)
-  }, [defaultModel])
-
-  useEffect(() => {
-    modelCatalogStateRef.current = modelCatalogState
-  }, [modelCatalogState])
-
-  const applyModelCatalogState = useCallback((nextState: ProviderModelCatalogState): void => {
-    modelCatalogStateRef.current = nextState
-    setModelCatalogState(nextState)
-  }, [])
 
   useEffect(() => {
     if (handledProviderValidationSignatureRef.current === currentProviderValidationSignature) return
@@ -432,143 +249,6 @@ export function useProviderModelSettings({
     selectedProvider,
     shouldUsePassiveProviderValidation,
   ])
-
-  const currentModelCatalogSignature = useMemo(
-    () =>
-      createProviderModelCatalogSignature({
-        provider: selectedProvider,
-        apiKey: apiKeyValue,
-        baseURL: baseURLValue,
-      }),
-    [apiKeyValue, baseURLValue, selectedProvider]
-  )
-  const activeModelCatalog =
-    modelCatalogState.provider === selectedProvider &&
-    modelCatalogState.signature === currentModelCatalogSignature
-      ? modelCatalogState.catalog
-      : null
-  const modelCatalogStatus =
-    modelCatalogState.provider === selectedProvider &&
-    modelCatalogState.signature === currentModelCatalogSignature
-      ? modelCatalogState.status
-      : 'idle'
-  const modelCatalogError =
-    modelCatalogState.provider === selectedProvider &&
-    modelCatalogState.signature === currentModelCatalogSignature
-      ? modelCatalogState.error
-      : null
-  const modelOptions = useMemo(
-    () =>
-      buildProviderSuggestedModelOptions({
-        provider: selectedProvider,
-        currentModel: modelDraft,
-        catalog: activeModelCatalog,
-        providerRuntimeConfigs,
-      }),
-    [activeModelCatalog, modelDraft, providerRuntimeConfigs, selectedProvider]
-  )
-
-  const loadModelSuggestions = useCallback(
-    (options: { force?: boolean } = {}): void => {
-      if (modelInputDisabled) {
-        applyModelCatalogState({
-          provider: selectedProvider,
-          signature: currentModelCatalogSignature,
-          status: 'idle',
-          catalog: null,
-          error: null,
-        })
-        return
-      }
-
-      const currentState = modelCatalogStateRef.current
-      if (
-        !options.force &&
-        currentState.provider === selectedProvider &&
-        currentState.signature === currentModelCatalogSignature &&
-        (currentState.status === 'loading' || currentState.status === 'loaded')
-      )
-        return
-
-      const cachedCatalog = readCachedProviderModelCatalog(
-        selectedProvider,
-        currentModelCatalogSignature
-      )
-      if (cachedCatalog) {
-        applyModelCatalogState({
-          provider: selectedProvider,
-          signature: currentModelCatalogSignature,
-          status: 'loaded',
-          catalog: cachedCatalog,
-          error: toNullable(cachedCatalog.error),
-        })
-        return
-      }
-
-      applyModelCatalogState({
-        provider: selectedProvider,
-        signature: currentModelCatalogSignature,
-        status: 'loading',
-        catalog: activeModelCatalog,
-        error: null,
-      })
-
-      void rendererIpc.settings
-        .listProviderModels({
-          provider: selectedProvider,
-          apiKey: apiKeyValue,
-          baseURL: baseURLValue,
-          defaultModel,
-        })
-        .then((result) => {
-          if (!result.ok) {
-            applyModelCatalogState({
-              provider: selectedProvider,
-              signature: currentModelCatalogSignature,
-              status: 'error',
-              catalog: null,
-              error: result.error.message,
-            })
-            return
-          }
-
-          applyModelCatalogState({
-            provider: selectedProvider,
-            signature: currentModelCatalogSignature,
-            status: result.data.error ? 'error' : 'loaded',
-            catalog: result.data,
-            error: toNullable(result.data.error),
-          })
-          rememberProviderModelCatalog(selectedProvider, currentModelCatalogSignature, result.data)
-        })
-        .catch((error) => {
-          applyModelCatalogState({
-            provider: selectedProvider,
-            signature: currentModelCatalogSignature,
-            status: 'error',
-            catalog: null,
-            error: AppError.getMessage(error),
-          })
-        })
-    },
-    [
-      activeModelCatalog,
-      applyModelCatalogState,
-      apiKeyValue,
-      baseURLValue,
-      currentModelCatalogSignature,
-      defaultModel,
-      modelInputDisabled,
-      selectedProvider,
-    ]
-  )
-
-  useEffect(() => {
-    if (didRunInitialModelCatalogLoadRef.current) return
-
-    didRunInitialModelCatalogLoadRef.current = true
-    loadModelSuggestions({ force: true })
-  }, [loadModelSuggestions])
 
   const applyProviderPreset = useCallback(
     (provider: ChatProviderId): ProviderPresetChatConfigPatch => {
@@ -692,33 +372,6 @@ export function useProviderModelSettings({
     [apiKeyValue, applyProviderValidationState, persistCurrentRuntimeConfig, selectedProvider]
   )
 
-  const updateModelDraft = useCallback((nextModel: string): void => {
-    setModelDraft(nextModel)
-  }, [])
-
-  const commitModelDraft = useCallback(
-    (nextModelDraft?: string): Nullable<string> => {
-      const nextModel =
-        (nextModelDraft ?? modelDraft).trim() ||
-        resolveDesktopProviderModel(selectedProvider, undefined, providerRuntimeConfigs)
-      if (nextModel === defaultModel) {
-        setModelDraft(nextModel)
-        return null
-      }
-
-      setModelDraft(nextModel)
-      persistCurrentRuntimeConfig({ defaultModel: nextModel })
-      return nextModel
-    },
-    [
-      defaultModel,
-      modelDraft,
-      persistCurrentRuntimeConfig,
-      providerRuntimeConfigs,
-      selectedProvider,
-    ]
-  )
-
   const handleApiKeyBlur = useCallback((): void => {
     if (
       providerPreset.apiKeyOptional ||
@@ -766,16 +419,6 @@ export function useProviderModelSettings({
       actionLabel: providerValidationActionLabel,
       actionDisabled: providerValidationActionDisabled,
       handleAction: handleProviderValidationAction,
-    },
-    model: {
-      draft: modelDraft,
-      options: modelOptions,
-      catalogStatus: modelCatalogStatus,
-      catalogError: modelCatalogError,
-      disabled: modelInputDisabled,
-      updateDraft: updateModelDraft,
-      commitDraft: commitModelDraft,
-      loadSuggestions: loadModelSuggestions,
     },
   }
 }

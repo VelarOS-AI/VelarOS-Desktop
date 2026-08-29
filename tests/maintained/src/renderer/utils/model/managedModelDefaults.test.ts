@@ -119,4 +119,44 @@ describe('Velar managed model defaults', () => {
       providers.flatMap((provider) => provider.models).map((model) => model.value)
     ).not.toContain('velar/embedding')
   })
+
+  test('uses the chat-fetched gateway catalog and removes the auto placeholder', () => {
+    const config: ChatConfig = {
+      provider: 'freellmapi',
+      apiKey: 'test-key',
+      baseURL: 'https://gateway.example/v1',
+      model: 'auto',
+    }
+    const providerRuntimeConfigs = [
+      {
+        provider: 'freellmapi' as const,
+        enabled: true,
+        apiKey: config.apiKey,
+        baseURL: config.baseURL,
+        defaultModel: config.model,
+      },
+    ]
+    const providers = buildAvailableProviderModelOptions({
+      config,
+      providerRuntimeConfigs,
+      selectedProvider: 'freellmapi',
+      selectedModel: 'auto',
+      providerCatalogs: {
+        freellmapi: {
+          provider: 'freellmapi',
+          source: 'remote',
+          fetchedAt: Date.now(),
+          models: [
+            { id: 'auto', label: 'auto' },
+            { id: 'gpt-5.6-sol', label: 'GPT-5.6 Sol' },
+          ],
+        },
+      },
+      t: translate,
+    })
+
+    const gateway = providers.find((provider) => provider.value === 'freellmapi')
+    expect(gateway?.defaultModel).toBe('gpt-5.6-sol')
+    expect(gateway?.models.map((model) => model.value)).toEqual(['gpt-5.6-sol'])
+  })
 })

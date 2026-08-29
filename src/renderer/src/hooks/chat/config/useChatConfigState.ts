@@ -1,24 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { isBlank } from '@velaros-ai/core'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import {
-  CustomModelProviderIds,
-  isOpenRouterCompatibleProvider,
-  OpenRouterFreeModelId,
-} from '@velaros-ai/model/catalog'
+import { isOpenRouterCompatibleProvider, OpenRouterFreeModelId } from '@velaros-ai/model/catalog'
 
 import type { ChatConfig } from '@velaros/ipc'
 
 import { DefaultChatConfig } from '@shared/constants/config'
-import {
-  getDesktopModelProviderPreset,
-  getDesktopVisibleProviderModels,
-} from '@shared/model/DesktopModelCatalog'
 import { useChatConfigPersistence } from '@hooks/chat/config/useChatConfigPersistence'
 import { useChatConfigProviderSync } from '@hooks/chat/config/useChatConfigProviderSync'
 import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
-import { createModelSelectOption } from '@utils/model/modelOptions.utils'
 import { rendererIpc, rendererIpcAvailable } from '@/ipc'
 
 import {
@@ -172,24 +162,6 @@ export function useChatConfigState({
     })
   }, [refresh])
 
-  const modelOptions = useMemo(() => {
-    const preset = getDesktopModelProviderPreset(config.provider, providerRuntimeConfigs)
-    const values = [
-      CustomModelProviderIds.includes(config.provider as (typeof CustomModelProviderIds)[number])
-        ? config.model
-        : '',
-      ...getDesktopVisibleProviderModels(
-        config.provider,
-        preset.modelSuggestions,
-        providerRuntimeConfigs
-      ),
-    ].filter((model, index, list) => !isBlank(model) && list.indexOf(model) === index)
-
-    return values.map((model) =>
-      createModelSelectOption(config.provider, model, t, providerRuntimeConfigs)
-    )
-  }, [config.model, config.provider, providerRuntimeConfigs, t])
-
   const updateModel = useCallback(
     async (model: string): Promise<void> => {
       if (configRef.current.model === model) return
@@ -201,7 +173,6 @@ export function useChatConfigState({
 
   return {
     config,
-    modelOptions,
     isReady,
     isLoading,
     isSaving,

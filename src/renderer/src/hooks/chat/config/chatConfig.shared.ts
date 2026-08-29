@@ -14,7 +14,6 @@ export interface ChatConfigSaveState {
 
 export interface UseChatConfigReturn {
   config: ChatConfig
-  modelOptions: Array<{ value: string; label: string; description?: string }>
   isReady: boolean
   isLoading: boolean
   isSaving: boolean
