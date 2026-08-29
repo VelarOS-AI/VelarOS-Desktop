@@ -1,21 +1,19 @@
 import { ProjectDiscoveryRootsPanel } from '@mods/system/renderer/components/business/system'
-import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import { Select } from '@velaros-ai/ui/primitives/forms/Select'
 import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
 import { SettingsCard, SettingsRow, SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
 import type { ReactElement } from 'react'
 
-import { useGitSettings, useSystemSettings } from '@hooks/settings/useSystemSettings'
+import { useSystemSettings } from '@hooks/settings/useSystemSettings'
 
 /**
  * 系统 —— **这台机器怎么跑**。
  *
  * 与「偏好」分家（见 `PreferencesSettingsSection`）：那边是这个人想怎么用，本页是本机的运行
- * 方式与凭证——浏览器怎么承载、哪些目录参与项目发现、运行时的几个高风险开关、Git 凭证。
+ * 方式——浏览器怎么承载、哪些目录参与项目发现、运行时的几个高风险开关。
  */
 export function SystemSettingsSection(): ReactElement {
   const settings = useSystemSettings()
-  const gitSettings = useGitSettings()
 
   return (
     <SettingsSection title={settings.title}>
@@ -85,37 +83,6 @@ export function SystemSettingsSection(): ReactElement {
               />
             </SettingsRow>
           )}
-        </SettingsCard>
-      </SettingsSection>
-
-      <SettingsSection title={gitSettings.title}>
-        <SettingsCard>
-          <SettingsRow
-            title={gitSettings.githubToken.label}
-            description={gitSettings.githubToken.hint}
-            control="md"
-          >
-            <Input
-              size="sm"
-              type="password"
-              value={gitSettings.githubToken.value}
-              placeholder={gitSettings.githubToken.placeholder}
-              onChange={(event) => gitSettings.githubToken.onChange(event.target.value)}
-            />
-          </SettingsRow>
-
-          <SettingsRow
-            title={gitSettings.privateKeyPath.label}
-            description={gitSettings.privateKeyPath.hint}
-            control="md"
-          >
-            <Input
-              size="sm"
-              value={gitSettings.privateKeyPath.value}
-              placeholder={gitSettings.privateKeyPath.placeholder}
-              onChange={(event) => gitSettings.privateKeyPath.onChange(event.target.value)}
-            />
-          </SettingsRow>
         </SettingsCard>
       </SettingsSection>
     </SettingsSection>

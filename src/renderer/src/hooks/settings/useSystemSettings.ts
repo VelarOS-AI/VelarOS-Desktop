@@ -236,24 +236,6 @@ interface UseDefaultEditorSettingsReturn {
   onChange: (value: SystemDefaultEditorId) => void
 }
 
-interface UseGitSettingsReturn {
-  title: string
-  githubToken: {
-    label: string
-    hint: string
-    placeholder: string
-    value: string
-    onChange: (value: string) => void
-  }
-  privateKeyPath: {
-    label: string
-    hint: string
-    placeholder: string
-    value: string
-    onChange: (value: string) => void
-  }
-}
-
 export function useDefaultEditorSettings(): UseDefaultEditorSettingsReturn {
   const { t } = useStableGlobalMessageTranslate()
   const {
@@ -334,35 +316,6 @@ export function useDefaultEditorSettings(): UseDefaultEditorSettingsReturn {
     options: defaultEditorOptions,
     onChange: (value) => {
       void setDefaultEditor(value)
-    },
-  }
-}
-
-export function useGitSettings(): UseGitSettingsReturn {
-  const { t } = useStableGlobalMessageTranslate()
-  const {
-    git: { config, setConfig },
-  } = useAppConfig()
-
-  return {
-    title: t('settings.gitSettingsTitle'),
-    githubToken: {
-      label: t('settings.gitGithubTokenLabel'),
-      hint: t('settings.gitGithubTokenHint'),
-      placeholder: t('settings.gitGithubTokenPlaceholder'),
-      value: config.githubToken,
-      onChange: (githubToken) => {
-        void setConfig({ githubToken })
-      },
-    },
-    privateKeyPath: {
-      label: t('settings.gitPrivateKeyPathLabel'),
-      hint: t('settings.gitPrivateKeyPathHint'),
-      placeholder: t('settings.gitPrivateKeyPathPlaceholder'),
-      value: config.privateKeyPath || config.sshKeyPath,
-      onChange: (privateKeyPath) => {
-        void setConfig({ privateKeyPath, sshKeyPath: privateKeyPath })
-      },
     },
   }
 }

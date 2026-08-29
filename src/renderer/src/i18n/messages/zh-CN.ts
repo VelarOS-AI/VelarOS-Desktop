@@ -1649,15 +1649,6 @@ export const zhCNMessages = {
     systemNotificationsPermissionHint: '允许本应用发送系统通知。',
     defaultEditorLabel: '默认编辑器',
     defaultEditorHint: '聊天里打开文件、路径或审查变更时，优先使用所选编辑器。',
-    gitSettingsTitle: 'Git',
-    gitGithubTokenLabel: 'GitHub 个人访问令牌',
-    gitGithubTokenHint:
-      '用于 GitHub HTTPS 仓库拉取和上传的 Personal Access Token，例如 ghp_xxx；SSH 仓库仍使用系统 Git 配置。',
-    gitGithubTokenPlaceholder: 'ghp_xxxxxxxxxxxxxxxxxxxx',
-    gitPrivateKeyPathLabel: 'SSH 私钥路径',
-    gitPrivateKeyPathHint:
-      '用于 Git SSH 仓库拉取和上传的私钥路径，例如 ~/.ssh/id_ed25519；HTTPS 仓库请使用上方 Access Token。',
-    gitPrivateKeyPathPlaceholder: '~/.ssh/id_ed25519',
     providerValidationChecking: '正在验证 API Key…',
     providerValidationValid: 'API Key 可用',
     providerValidationInvalid: 'API Key 不可用',

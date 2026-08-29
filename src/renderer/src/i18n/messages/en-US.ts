@@ -1740,15 +1740,6 @@ export const enUSMessages = {
     defaultEditorLabel: 'Default editor',
     defaultEditorHint:
       'Use the selected editor first when opening files, paths, or reviewing changes from chat.',
-    gitSettingsTitle: 'Git',
-    gitGithubTokenLabel: 'GitHub personal access token',
-    gitGithubTokenHint:
-      'Personal Access Token for GitHub HTTPS repositories, such as ghp_xxx. SSH repositories still use system Git configuration.',
-    gitGithubTokenPlaceholder: 'ghp_xxxxxxxxxxxxxxxxxxxx',
-    gitPrivateKeyPathLabel: 'SSH private key path',
-    gitPrivateKeyPathHint:
-      'Private key path for Git SSH repositories, such as ~/.ssh/id_ed25519. Use the Access Token above for HTTPS repositories.',
-    gitPrivateKeyPathPlaceholder: '~/.ssh/id_ed25519',
     providerValidationChecking: 'Validating API key…',
     providerValidationValid: 'API key is valid',
     providerValidationInvalid: 'API key is invalid',
