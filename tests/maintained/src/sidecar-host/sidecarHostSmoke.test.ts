@@ -11,6 +11,7 @@ import {
   ChatLoadAllSessionStatesResponseSchema,
   ChatLoadFolderRegistryResponseSchema,
   ConfigGetResponseSchema,
+  DesktopSpaceOverviewSchema,
 } from '../../../../packages/ipc/src/sidecarChannelSchemas'
 
 import {
@@ -35,8 +36,9 @@ import {
  *
  * 用一次性临时数据根，因此本测试与开发机上正在跑的 Desktop 抢不到同一把数据根锁。
  *
- * chat 执行域（P2a-1）的端到端在 `sidecarChatExecution.test.ts`；本文件只管**基座**：
- * 产物能在裸 Node 上加载、握手对不上就关、只读通道答得出东西、SIGTERM 干净收敛。
+ * chat 执行域（P2a-1）的端到端在 `sidecarChatExecution.test.ts`，project 只读域（P3a-1）的
+ * 在 `sidecarProjectRead.test.ts`；本文件只管**基座**：产物能在裸 Node 上加载、握手对不上
+ * 就关、只读通道答得出东西、每个已点亮的域都在通道表里、SIGTERM 干净收敛。
  */
 
 /** 禁用模块清单；与 `buildSidecarHost.mjs` 的 `ForbiddenRuntimeSpecifiers` 同集。 */
@@ -145,6 +147,28 @@ test('sidecar 走完语言握手、服务只读通道、拒绝错误 token 并�
       const folders = await client.request('smoke-folders', 'chat:load-folder-registry')
       assert.equal(folders.ok, true, `folder 注册表失败：${JSON.stringify(folders)}`)
       assert.equal(ChatLoadFolderRegistryResponseSchema.safeParse(folders.result).success, true)
+
+      // project 只读域（P3a-1）在基座上的两条：全新会话的空间快照答得出、且一个没绑过
+      // 项目的会话读不到任何目录。真项目上的树/读/搜往返在 `sidecarProjectRead.test.ts`；
+      // 这里只证明这个域**在通道表里而且是 fail-closed 的**——它是壳打开项目的第一跳。
+      const overview = await client.request('smoke-overview', 'desktop:get-space-overview', {
+        sessionId: 'smoke-session',
+      })
+      assert.equal(overview.ok, true, `空间快照失败：${JSON.stringify(overview)}`)
+      const parsedOverview = DesktopSpaceOverviewSchema.safeParse(overview.result)
+      assert.equal(parsedOverview.success, true)
+      assert.deepEqual(
+        parsedOverview.data?.projectRoots,
+        [],
+        '全新数据根上会话还没绑过任何项目根'
+      )
+
+      const unboundListing = await client.request('smoke-unbound', 'project:list-directory', {
+        projectRoot: RepositoryRoot,
+        sessionId: 'smoke-session',
+      })
+      assert.equal(unboundListing.ok, false, '未绑定的会话必须读不到项目目录')
+      assert.match(JSON.stringify(unboundListing.error), /PERMISSION/u)
 
       // 未点亮的通道必须点名拒绝，不静默透传。
       const refused = await client.request('smoke-unknown', UnlitChannel, {})

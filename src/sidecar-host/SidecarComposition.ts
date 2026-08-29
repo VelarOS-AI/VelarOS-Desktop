@@ -18,6 +18,7 @@ import {
   composeSidecarChatExecution,
   type SidecarChatExecutionDomain,
 } from './SidecarChatExecution'
+import { composeSidecarProjectRead, type SidecarProjectReadDomain } from './SidecarProjectRead'
 
 /**
  * sidecar-host 的组合根（分域点亮，见 0002 规格 §4）。
@@ -26,7 +27,8 @@ import {
  *  - **storage/config**（P1-W2）：`ConfigStore` + `ConfigService`，读写同一份 `settings.json`；
  *  - **chat 只读**（P1-W2）：`ChatStateStore` + `ChatFolderRegistryStore`，读会话目录与 folders.json；
  *  - **chat 执行**（P2a-1，0003 裁决 1）：见 {@link composeSidecarChatExecution}；
- *  - **model provider 配置**（P2a-1）：`ModelService`，本地 API-key 形态的目录与校验面。
+ *  - **model provider 配置**（P2a-1）：`ModelService`，本地 API-key 形态的目录与校验面；
+ *  - **project 只读**（P3a-1，0005 裁决 1）：见 {@link composeSidecarProjectRead}。
  *
  * 用的是 Electron 组合根用的**同一批类**，不是同形的第二实现——两套实现意味着两条会在
  * 下一次会话格式变更时分头漂移的读路径。`assembleChatStores` / `assembleConfigFoundation`
@@ -49,6 +51,7 @@ interface SidecarDomains {
   readonly folderRegistryStore: ChatFolderRegistryStore
   readonly chatExecution: SidecarChatExecutionDomain
   readonly modelService: ModelService
+  readonly projectRead: SidecarProjectReadDomain
 }
 
 /**
@@ -56,8 +59,9 @@ interface SidecarDomains {
  *
  * 必须在数据根锁与代际门之后调用：`ConfigStore` 的构造即读盘，读路径还会做归一化写回。
  *
- * 次序有一条硬约束：模型运行时 → 配置 → chat 执行。`ConfigStore` 的构造要 provider 目录
- * 才能归一化 provider 相关配置；chat 执行域要已归一化的 `ConfigService` 才能解析本轮模型。
+ * 次序有一条硬约束：模型运行时 → 配置 → chat 执行 / project 只读。`ConfigStore` 的构造要
+ * provider 目录才能归一化 provider 相关配置；chat 执行域要已归一化的 `ConfigService` 才能
+ * 解析本轮模型，project 只读域要它才能读浏览器搜索引擎。
  */
 function composeSidecarDomains(): SidecarDomains {
   assertConfigMigrationsAreSatisfiable()
@@ -82,6 +86,7 @@ function composeSidecarDomains(): SidecarDomains {
       providerScriptRegistry: modelRuntime.providerScriptRegistry,
       websiteOrigin: readVelarOSDeploymentConfiguration().websiteOrigin,
     }),
+    projectRead: composeSidecarProjectRead({ configService }),
   }
 }
 

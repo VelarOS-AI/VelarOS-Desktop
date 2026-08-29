@@ -1,4 +1,5 @@
 import type { ChatStreamSnapshotRequest, SerializedMessage } from '@velaros-ai/agent/protocol'
+import type { BrowserSiteContext } from '@velaros-ai/browser/core/contracts'
 // 走 `/contracts` 而不是根入口：`@velaros/ipc` 是 browser-facing 包，根入口是 Node-capable 的
 // （它带着 provider script 的 `runInThisContext` 那条链）。这里只要类型。
 import type {
@@ -7,6 +8,7 @@ import type {
   ProviderModelCatalog,
   ValidateProviderRuntimeRequest,
 } from '@velaros-ai/model/contracts'
+import type { ProjectRootEntry } from '@velaros-ai/project/contracts'
 import { z } from 'zod'
 
 import { IpcChannel } from './channels'
@@ -23,6 +25,24 @@ import {
   ChatStreamSnapshotSchema,
 } from './chatStreamEventSchemas'
 import type { ChatSendRequest } from './desktopChatContracts'
+import type { DesktopProjectRootMutationRequest } from './desktopProjectContracts'
+import type {
+  DesktopIntegrationDescriptor,
+  DesktopSessionRequest,
+  DesktopSpaceOverview,
+} from './desktopSpaceContracts'
+import type {
+  WorkspaceProjectContentSearchMatch,
+  WorkspaceProjectDirectoryEntry,
+  WorkspaceProjectListDirectoryRequest,
+  WorkspaceProjectListDirectoryResult,
+  WorkspaceProjectReadFileRequest,
+  WorkspaceProjectReadFileResult,
+  WorkspaceProjectSearchContentRequest,
+  WorkspaceProjectSearchContentResult,
+  WorkspaceProjectSearchEntriesRequest,
+  WorkspaceProjectSearchEntriesResult,
+} from './projectWorkspace'
 
 /**
  * sidecar 服务通道的 zod 校验表。
@@ -40,7 +60,8 @@ import type { ChatSendRequest } from './desktopChatContracts'
  *     schema 是 `src/main/config/Schema.ts` 与 `Normalizer.ts`；这里再写一遍等于第二份
  *     真值，两份默认值迟早漂移。所以配置类响应停在「是一个对象」这一层。
  *  3. **按域逐波补齐**。W2 点亮 storage/config 与 chat 只读域（4 条）；P2a-1 点亮 chat
- *     执行域与 model provider 配置面（请求 8 条 + 推送 2 条）。供 L4 生成器消费。
+ *     执行域与 model provider 配置面（请求 8 条 + 推送 2 条）；P3a-1 点亮 project 只读域
+ *     与会话↔项目根绑定面（请求 8 条）。供 L4 生成器消费。
  *
  * `ChatStreamEvent` 那一族不在本文件里：它是**壳侧要生成 11-case 判别联合**的那份权威，
  * 单独住 `chatStreamEventSchemas.ts`（0003 裁决 2），本文件只引用。
@@ -295,6 +316,219 @@ const ModelValidateProviderRuntimeResponseSchema = z.object({
   message: z.string().nullable(),
 })
 
+/* ------------------------------------------------------------------------- *
+ * project 只读域（P3a-1；0005 规格裁决 1 —— 树 / 有界读 / 搜索，写入面后置）
+ * ------------------------------------------------------------------------- */
+
+/**
+ * 会话寻址的项目请求：会话 id + 项目根。
+ *
+ * **两格都必填，且 `sessionId` 不接受空串**——这是本域与 Electron 侧唯一的形态差，也是它
+ * 唯一诚实的形态。Electron 侧 `withResolvedDesktopSession` 在 `sessionId` 缺席时回落到
+ * `window:{发送窗口 id}`，那条回落的前提是「请求来自一个窗口」；sidecar 没有窗口，回落只能
+ * 编出一个 `window:0` 之类的假会话，而会话正是授权判据本身（`hasKnownUserRoot`）。
+ * 所以这里把它钉成必填：壳必须说清楚这次读是**谁**的。
+ */
+const WorkspaceProjectRequestFields = {
+  sessionId: z.string().min(1),
+  projectRoot: z.string().min(1),
+}
+
+/**
+ * 一条目录条目。
+ *
+ * `size` / `modifiedAt` 可为 null 是产品语义而非缺省兜底：树的热路径不为每个普通子项
+ * 逐个 stat（见 `DirectoryListing.toDirectoryEntry` 的注释），精确 metadata 在文件被真正
+ * 打开时由 `project:read-file` 给出。
+ */
+const WorkspaceProjectDirectoryEntrySchema: z.ZodType<WorkspaceProjectDirectoryEntry> = z.object({
+  name: z.string(),
+  path: z.string(),
+  type: z.union([z.literal('directory'), z.literal('file')]),
+  size: z.number().nullable(),
+  modifiedAt: z.number().nullable(),
+  hasChildren: z.boolean(),
+  gitIgnored: z.boolean().optional(),
+})
+
+/**
+ * `project:list-directory` 请求：列一层目录。
+ *
+ * 有界轴全部可选，**边界值本身不在 wire 上**：`limit` 缺省 1000、上限 5000，归一化在
+ * `DirectoryListing.normalizeLimit` 里。把这两个数字抄进 zod 会造出第二份边界——产品调宽
+ * 上限那天，sidecar 会把一个合法请求拒掉，而红的地方在传输层，看上去像壳发错了。
+ * 这里只钉「是个正数」，越界交回产品的归一化夹取（与 Electron 侧
+ * `WorkspaceProjectListDirectoryRequestSchema` 逐格同形）。
+ */
+const ProjectListDirectoryRequestSchema: z.ZodType<WorkspaceProjectListDirectoryRequest> = z.object(
+  {
+    ...WorkspaceProjectRequestFields,
+    path: z.string().optional(),
+    includeHidden: z.boolean().optional(),
+    limit: z.number().positive().optional(),
+  }
+)
+
+/** `project:list-directory` 响应：`truncated` 即「被 limit 截过」。 */
+const ProjectListDirectoryResponseSchema: z.ZodType<WorkspaceProjectListDirectoryResult> = z.object(
+  {
+    projectRoot: z.string(),
+    path: z.string(),
+    entries: z.array(WorkspaceProjectDirectoryEntrySchema),
+    truncated: z.boolean(),
+  }
+)
+
+/**
+ * `project:read-file` 请求：有界读一个文本文件。
+ *
+ * `maxChars` 同上只钉正数；缺省 300k 字符、上限 1.5M 的夹取在
+ * `ProjectFileReader.normalizeReadMaxChars`。
+ */
+const ProjectReadFileRequestSchema: z.ZodType<WorkspaceProjectReadFileRequest> = z.object({
+  ...WorkspaceProjectRequestFields,
+  path: z.string().min(1),
+  maxChars: z.number().positive().optional(),
+})
+
+/**
+ * `project:read-file` 响应。
+ *
+ * `size` / `totalLines` 描述的是**整个文件**，`content` 只是它的前 `maxChars` 个字符；
+ * `truncated` 为真时两者对不上正是预期——壳据此显示「还有更多」而不是以为文件就这么长。
+ */
+const ProjectReadFileResponseSchema: z.ZodType<WorkspaceProjectReadFileResult> = z.object({
+  projectRoot: z.string(),
+  path: z.string(),
+  content: z.string(),
+  size: z.number(),
+  modifiedAt: z.number(),
+  totalLines: z.number(),
+  truncated: z.boolean(),
+})
+
+/** `project:search-entries` 请求：按名字/路径找条目。 */
+const ProjectSearchEntriesRequestSchema: z.ZodType<WorkspaceProjectSearchEntriesRequest> = z.object({
+  ...WorkspaceProjectRequestFields,
+  query: z.string(),
+  path: z.string().optional(),
+  includeHidden: z.boolean().optional(),
+  limit: z.number().positive().optional(),
+  maxDepth: z.number().nonnegative().optional(),
+})
+
+/**
+ * `project:search-entries` 响应。
+ *
+ * `query` 回吐的是**归一化后**的串（trim + 折叠空白）；空查询答空结果集而不是报错——
+ * 「还没输入」不是失败。
+ */
+const ProjectSearchEntriesResponseSchema: z.ZodType<WorkspaceProjectSearchEntriesResult> = z.object(
+  {
+    projectRoot: z.string(),
+    query: z.string(),
+    entries: z.array(WorkspaceProjectDirectoryEntrySchema),
+    truncated: z.boolean(),
+  }
+)
+
+/** `project:search-content` 请求：全文找匹配行。 */
+const ProjectSearchContentRequestSchema: z.ZodType<WorkspaceProjectSearchContentRequest> = z.object({
+  ...WorkspaceProjectRequestFields,
+  query: z.string(),
+  path: z.string().optional(),
+  includeHidden: z.boolean().optional(),
+  limit: z.number().positive().optional(),
+  maxDepth: z.number().nonnegative().optional(),
+  maxResultsPerFile: z.number().positive().optional(),
+})
+
+/** 一条内容匹配；`line` / `column` 都是 1 起。 */
+const WorkspaceProjectContentSearchMatchSchema: z.ZodType<WorkspaceProjectContentSearchMatch> =
+  z.object({
+    path: z.string(),
+    line: z.number(),
+    column: z.number(),
+    excerpt: z.string(),
+  })
+
+/** `project:search-content` 响应。 */
+const ProjectSearchContentResponseSchema: z.ZodType<WorkspaceProjectSearchContentResult> = z.object({
+  projectRoot: z.string(),
+  query: z.string(),
+  matches: z.array(WorkspaceProjectContentSearchMatchSchema),
+  truncated: z.boolean(),
+})
+
+/* ------------------------------------------------------------------------- *
+ * 会话 ↔ 项目根的绑定面（P3a-1；0005 §1「会话与工作区的关联」）
+ * ------------------------------------------------------------------------- */
+
+/** 一条已登记的项目根。`source` 的闭集当前只有 `'project'` 一支（`ProjectRootSource`）。 */
+const ProjectRootEntrySchema: z.ZodType<ProjectRootEntry> = z.object({
+  path: z.string(),
+  active: z.boolean(),
+  exists: z.boolean(),
+  removable: z.boolean(),
+  source: z.literal('project'),
+})
+
+/**
+ * 一个桌面集成能力描述符。
+ *
+ * headless 宿主答的永远是空数组——「打开路径 / 在访达里显示 / 唤起外部应用」这三件事都要一台
+ * 有图形会话的机器。形状仍然照钉：壳读的是同一个 `DesktopSpaceOverview`，空数组是**这台宿主
+ * 没有集成**，不是「这一格不存在」。
+ */
+const DesktopIntegrationDescriptorSchema: z.ZodType<DesktopIntegrationDescriptor> = z.object({
+  id: z.string(),
+  label: z.string(),
+  description: z.string(),
+  capabilities: z.array(
+    z.union([z.literal('open-path'), z.literal('reveal-path'), z.literal('open-application')])
+  ),
+})
+
+/** 会话当前绑定的浏览器站点上下文；browser 域未点亮时恒 null。 */
+const BrowserSiteContextSchema: z.ZodType<BrowserSiteContext> = z.object({
+  url: z.string(),
+  workspaceRoot: z.string(),
+  legacyWorkspaceRoots: z.array(z.string()).readonly().optional(),
+})
+
+/**
+ * `desktop:get-space-overview` / 三条 root 变更通道共用的响应：一个会话的空间快照。
+ *
+ * `activeProjectRoot` 与 `projectRoots` 里 `active: true` 那条**可以不一致**：只有当活动根
+ * 确实是 project 类（不是隐藏系统工作区、不是浏览器站点工作区）时前者才非空。壳要开项目
+ * 看的是前者。
+ */
+const DesktopSpaceOverviewSchema: z.ZodType<DesktopSpaceOverview> = z.object({
+  providers: z.array(DesktopIntegrationDescriptorSchema),
+  projectRoots: z.array(ProjectRootEntrySchema),
+  activeProjectRoot: z.string().nullable(),
+  browserSiteContext: BrowserSiteContextSchema.nullable(),
+})
+
+/** `desktop:get-space-overview` 请求：只寻址会话（sessionId 必填，理由同上）。 */
+const DesktopGetSpaceOverviewRequestSchema: z.ZodType<DesktopSessionRequest> = z.object({
+  sessionId: z.string().min(1),
+})
+
+/**
+ * `project:add-root` / `project:remove-root` / `project:set-active-root` 的共用请求。
+ *
+ * `scope` 的闭集当前只有 `'project'`；`activate` 只对 add 有意义（缺省 true = 加完即激活，
+ * 恢复持久化 roots 时才关掉，免得抢占当前活动工作区）。
+ */
+const DesktopProjectRootMutationRequestSchema: z.ZodType<DesktopProjectRootMutationRequest> =
+  z.object({
+    sessionId: z.string().min(1),
+    path: z.string().min(1),
+    scope: z.literal('project').optional(),
+    activate: z.boolean().optional(),
+  })
+
 /** 一条 sidecar 通道的请求 / 响应 zod 对。 */
 interface SidecarChannelSchema {
   readonly request: z.ZodType
@@ -354,6 +588,38 @@ const SidecarChannelSchemas = {
   [IpcChannel.Model_ValidateProviderRuntime]: {
     request: ModelValidateProviderRuntimeRequestSchema,
     response: ModelValidateProviderRuntimeResponseSchema,
+  },
+  [IpcChannel.Project_ListDirectory]: {
+    request: ProjectListDirectoryRequestSchema,
+    response: ProjectListDirectoryResponseSchema,
+  },
+  [IpcChannel.Project_ReadFile]: {
+    request: ProjectReadFileRequestSchema,
+    response: ProjectReadFileResponseSchema,
+  },
+  [IpcChannel.Project_SearchEntries]: {
+    request: ProjectSearchEntriesRequestSchema,
+    response: ProjectSearchEntriesResponseSchema,
+  },
+  [IpcChannel.Project_SearchContent]: {
+    request: ProjectSearchContentRequestSchema,
+    response: ProjectSearchContentResponseSchema,
+  },
+  [IpcChannel.Desktop_GetSpaceOverview]: {
+    request: DesktopGetSpaceOverviewRequestSchema,
+    response: DesktopSpaceOverviewSchema,
+  },
+  [IpcChannel.Project_AddRoot]: {
+    request: DesktopProjectRootMutationRequestSchema,
+    response: DesktopSpaceOverviewSchema,
+  },
+  [IpcChannel.Project_RemoveRoot]: {
+    request: DesktopProjectRootMutationRequestSchema,
+    response: DesktopSpaceOverviewSchema,
+  },
+  [IpcChannel.Project_SetActiveRoot]: {
+    request: DesktopProjectRootMutationRequestSchema,
+    response: DesktopSpaceOverviewSchema,
   },
 } as const satisfies Readonly<Record<string, SidecarChannelSchema>>
 
@@ -417,16 +683,28 @@ export {
   ConfigGetResponseSchema,
   ConfigSetRequestSchema,
   ConfigSetResponseSchema,
+  DesktopGetSpaceOverviewRequestSchema,
+  DesktopProjectRootMutationRequestSchema,
+  DesktopSpaceOverviewSchema,
   isSidecarChannel,
   isSidecarPushChannel,
   ModelListProviderModelsRequestSchema,
   ModelListProviderModelsResponseSchema,
   ModelValidateProviderRuntimeRequestSchema,
   ModelValidateProviderRuntimeResponseSchema,
+  ProjectListDirectoryRequestSchema,
+  ProjectListDirectoryResponseSchema,
+  ProjectReadFileRequestSchema,
+  ProjectReadFileResponseSchema,
+  ProjectSearchContentRequestSchema,
+  ProjectSearchContentResponseSchema,
+  ProjectSearchEntriesRequestSchema,
+  ProjectSearchEntriesResponseSchema,
   ProviderIdSchema,
   SerializedMessageSchema,
   SidecarChannelSchemas,
   SidecarPushSchemas,
+  WorkspaceProjectDirectoryEntrySchema,
 }
 // 推送载荷的 TS 形态随推送表一起转出：传输层只认这一个模块当 wire 权威的入口，
 // 让它为了一个类型再去认第二个模块，等于把「权威住在哪」变成两个答案。
