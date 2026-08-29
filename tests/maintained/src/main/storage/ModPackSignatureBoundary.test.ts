@@ -62,7 +62,14 @@ async function writeSignedClaimingPack(packDirectory: string, modId: string): Pr
   await writeFile(
     join(packDirectory, ModSignatureFileName),
     JSON.stringify({
-      payload: { modId, version: '1.0.0', artifactDigest: 'not-the-real-digest' },
+      payload: {
+        modId,
+        version: '1.0.0',
+        artifactDigest: 'not-the-real-digest',
+        serial: `invalid-${modId}`,
+        notBefore: '2026-01-01T00:00:00.000Z',
+        notAfter: '2030-01-01T00:00:00.000Z',
+      },
       attestation: {
         algorithm: 'ed25519',
         keyId: 'velaros-mod-signing-v1',
@@ -139,9 +146,9 @@ function makeSignedFile(payload: {
   modId: string
   version: string
   artifactDigest: string
-  serial?: string
-  notBefore?: string
-  notAfter?: string
+  serial: string
+  notBefore: string
+  notAfter: string
 }): { file: ReturnType<typeof parseModSignatureFile>; publicKeySpki: string } {
   const { privateKey, publicKey } = generateKeyPairSync('ed25519')
   const publicKeySpki = publicKey.export({ format: 'der', type: 'spki' }).toString('base64')
@@ -165,6 +172,7 @@ void test('签名密钥可吊销 / 可设有效期，单张签名可按序列号
     version: '1.0.0',
     artifactDigest: 'digest',
     serial: 'sig-0001',
+    notBefore: '2026-01-01T00:00:00.000Z',
     notAfter: '2030-01-01T00:00:00.000Z',
   }
   const { file, publicKeySpki } = makeSignedFile(base)
@@ -184,7 +192,12 @@ void test('签名密钥可吊销 / 可设有效期，单张签名可按序列号
       ...(revocations === undefined ? {} : { revocations }),
     })
 
-  const liveKey = { keyId: 'probe-v1', publicKeySpki }
+  const liveKey: TrustedModSigningKey = {
+    keyId: 'probe-v1',
+    publicKeySpki,
+    notBefore: '2026-01-01T00:00:00.000Z',
+    notAfter: '2030-01-01T00:00:00.000Z',
+  }
 
   // 基线：密钥在闭集内、未吊销、都在有效期内 → 放行。
   assert.deepEqual(verifyAt('2027-01-01T00:00:00.000Z', [liveKey]), {
@@ -217,28 +230,23 @@ void test('签名密钥可吊销 / 可设有效期，单张签名可按序列号
 
   // ⑤ 密钥自己的有效期：轮换时给旧条目补 notAfter，到期后旧签名自然失效。
   const keyExpired = verifyAt('2027-01-01T00:00:00.000Z', [
-    { ...liveKey, notAfter: '2026-01-01T00:00:00.000Z' },
+    { ...liveKey, notAfter: '2026-06-01T00:00:00.000Z' },
   ])
   assert.equal(keyExpired.ok, false)
 })
 
-void test('不带序列号 / 有效期的存量签名照旧可验（S14 向后兼容）', () => {
-  const { file, publicKeySpki } = makeSignedFile({
-    modId: 'probe',
-    version: '1.0.0',
-    artifactDigest: 'digest',
-  })
-  assert.ok(file)
-  assert.deepEqual(
-    verifyModSignature({
-      signature: file,
-      expectedModId: 'probe',
-      expectedVersion: '1.0.0',
-      artifactDigest: 'digest',
-      trustedKeys: [{ keyId: 'probe-v1', publicKeySpki }],
-      now: new Date('2099-01-01T00:00:00.000Z'),
+void test('签名缺少序列号或有效期时拒绝解析', () => {
+  assert.equal(
+    parseModSignatureFile({
+      payload: { modId: 'probe', version: '1.0.0', artifactDigest: 'digest' },
+      attestation: {
+        algorithm: 'ed25519',
+        keyId: 'probe-v1',
+        publicKeySpki: 'unused',
+        signature: 'unused',
+      },
     }),
-    { ok: true, keyId: 'probe-v1' }
+    null
   )
 })
 

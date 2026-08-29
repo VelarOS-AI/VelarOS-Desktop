@@ -44,8 +44,6 @@ interface AppResourcePluginServiceDependencies {
   installState?: (id: AppResourcePluginId) => Nullable<AppResourcePluginInstallState>
   /** 用户安装根，用于把 installSource 标成 user-data。 */
   userInstallRoot?: () => string
-  /** 新版共享根与旧版产品根可以同时识别为用户安装；优先于 userInstallRoot。 */
-  userInstallRoots?: () => readonly string[]
   now?: () => number
   /** 启停唯一持久化写路径：落盘启停位并返回最新停用集（由 ConfigService 提供）。 */
   persistPluginEnabled: (
@@ -131,7 +129,7 @@ class AppResourcePluginService {
   private readonly installState: (
     id: AppResourcePluginId
   ) => Nullable<AppResourcePluginInstallState>
-  private readonly userInstallRoots: () => readonly string[]
+  private readonly userInstallRoot: () => string
   private readonly now: () => number
   private readonly persistPluginEnabled: AppResourcePluginServiceDependencies['persistPluginEnabled']
   private readonly synchronizePluginRuntime: AppResourcePluginServiceDependencies['synchronizePluginRuntime']
@@ -144,13 +142,8 @@ class AppResourcePluginService {
     this.whisperResolver = dependencies.whisperResolver ?? whisperRuntimeResolver
     this.disabledPlugins = dependencies.disabledPlugins ?? (() => [])
     this.installState = dependencies.installState ?? (() => null)
-    this.userInstallRoots = dependencies.userInstallRoots
-      ?? (dependencies.userInstallRoot
-        ? () => [dependencies.userInstallRoot?.() ?? '']
-        : () => [
-            storagePathService.getVelarOSSharedResourcesDir(),
-            storagePathService.getPluginResourcesDir(),
-          ])
+    this.userInstallRoot =
+      dependencies.userInstallRoot ?? (() => storagePathService.getVelarOSSharedResourcesDir())
     this.now = dependencies.now ?? Date.now
     this.persistPluginEnabled = dependencies.persistPluginEnabled
     this.synchronizePluginRuntime = dependencies.synchronizePluginRuntime
@@ -259,10 +252,8 @@ class AppResourcePluginService {
 
   private detectInstallSource(packageRoot: string): AppResourcePluginInstallSource {
     const normalized = normalize(packageRoot)
-    if (this.userInstallRoots().some((root) => {
-      const candidate = root.trim()
-      return !!candidate && normalized.startsWith(normalize(candidate))
-    })) return 'user-data'
+    const userInstallRoot = this.userInstallRoot().trim()
+    if (userInstallRoot && normalized.startsWith(normalize(userInstallRoot))) return 'user-data'
 
     const resourceMarkers = [
       join('out', 'resources'),

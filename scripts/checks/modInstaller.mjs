@@ -132,7 +132,14 @@ const publicKeySpki = createPublicKey(privateKey)
 /** 用可信私钥给 pack 目录签名（写 sidecar）。 */
 function signPack(dir, { id, version }) {
   const digest = computeModArtifactDigest(readEntries(dir))
-  const payload = { modId: id, version, artifactDigest: digest }
+  const payload = {
+    modId: id,
+    version,
+    artifactDigest: digest,
+    serial: `probe-${id}-${version}`,
+    notBefore: '2026-01-01T00:00:00.000Z',
+    notAfter: '2030-01-01T00:00:00.000Z',
+  }
   const signature = signBytes(
     null,
     Buffer.from(canonicalizeModSignaturePayload(payload), 'utf8'),

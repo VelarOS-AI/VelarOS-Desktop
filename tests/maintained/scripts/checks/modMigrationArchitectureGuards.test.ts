@@ -2,13 +2,14 @@ import { describe, expect, test } from 'bun:test'
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { definePlugin, runArchGuard, type Check } from '@velaros-ai/arch-guard'
 
 import { toolFileBoundaries } from '../../../../packages/arch-guard-velaros/src/checks/architecture/toolFileBoundaries'
 import { capabilityOwnershipBoundary } from '../../../../packages/arch-guard-velaros/src/checks/architecture/capabilityOwnershipBoundary'
 import { markdownLinkIntegrity } from '../../../../packages/arch-guard-velaros/src/checks/generic/docs/markdownLinkIntegrity'
-import { checkSourceBoundaries } from '../../../../packages/arch-guard-velaros/src/legacy/architectureSourceChecks.mjs'
+import { checkSourceBoundaries } from '../../../../packages/arch-guard-velaros/src/project/architectureSourceChecks.mjs'
 
 describe('Mod migration architecture guard adaptations', () => {
   test('accepts frozen Mod tool collections while retaining the reserved suffix', async () => {
@@ -58,9 +59,7 @@ describe('Mod migration architecture guard adaptations', () => {
               allowedMissingTargets: ['docs/frozen-baseline.md::../src/retired-owner'],
             },
           })
-        ).toEqual([
-          'docs/frozen-baseline.md -> ./missing.md: target does not exist.',
-        ])
+        ).toEqual(['docs/frozen-baseline.md -> ./missing.md: target does not exist.'])
       }
     )
   })
@@ -85,7 +84,7 @@ describe('Mod migration architecture guard adaptations', () => {
   })
 
   test('keeps Mod identity facades renderer-safe and accepts a typed createRequire boundary', async () => {
-    const repositoryRoot = resolve(import.meta.dir, '../../../..')
+    const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
     const identityFiles = ['browser', 'project', 'system'].map((modId) =>
       resolve(repositoryRoot, `src/mods/${modId}/identity.ts`)
     )
@@ -176,10 +175,7 @@ describe('Mod migration architecture guard adaptations', () => {
         ].join('\n'),
       },
       async (repositoryRoot) => {
-        const sourceFile = resolve(
-          repositoryRoot,
-          'src/renderer/src/features/example.ts'
-        )
+        const sourceFile = resolve(repositoryRoot, 'src/renderer/src/features/example.ts')
         const messages: string[] = []
         const report = {
           add(message: string) {
@@ -219,10 +215,8 @@ describe('Mod migration architecture guard adaptations', () => {
   test('rejects renderer runtime cycles even when they avoid root barrels', async () => {
     await withFixture(
       {
-        'src/renderer/src/features/a.ts':
-          "import { b } from './b'\nexport const a = b + 1\n",
-        'src/renderer/src/features/b.ts':
-          "import { a } from './a'\nexport const b = a + 1\n",
+        'src/renderer/src/features/a.ts': "import { b } from './b'\nexport const a = b + 1\n",
+        'src/renderer/src/features/b.ts': "import { a } from './a'\nexport const b = a + 1\n",
       },
       async (repositoryRoot) => {
         const sourceFiles = ['a', 'b'].map((name) =>
@@ -254,9 +248,7 @@ describe('Mod migration architecture guard adaptations', () => {
           report
         )
 
-        expect(messages).toContainEqual(
-          expect.stringContaining('renderer runtime import cycle')
-        )
+        expect(messages).toContainEqual(expect.stringContaining('renderer runtime import cycle'))
       }
     )
   })
@@ -271,7 +263,9 @@ describe('Mod migration architecture guard adaptations', () => {
       async (repositoryRoot) => {
         const messages = await runChecks(repositoryRoot, [capabilityOwnershipBoundary])
         expect(messages).toContainEqual(
-          expect.stringContaining('registry/service/marketplace runtime 已归 velaros.cli-connectors Mod')
+          expect.stringContaining(
+            'registry/service/marketplace runtime 已归 velaros.cli-connectors Mod'
+          )
         )
         expect(messages).toContainEqual(
           expect.stringContaining('CLI Connectors renderer 已迁入官方 Mod')
@@ -291,9 +285,7 @@ describe('Mod migration architecture guard adaptations', () => {
       },
       async (repositoryRoot) => {
         const messages = await runChecks(repositoryRoot, [capabilityOwnershipBoundary])
-        expect(messages).toContainEqual(
-          expect.stringContaining('已归 velaros.flagged-tasks Mod')
-        )
+        expect(messages).toContainEqual(expect.stringContaining('已归 velaros.flagged-tasks Mod'))
         expect(messages).toContainEqual(
           expect.stringContaining('建议任务对话卡与状态镜像已迁入官方 Mod')
         )

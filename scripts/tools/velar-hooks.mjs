@@ -3,15 +3,12 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { homedir, tmpdir } from 'node:os'
+import { homedir } from 'node:os'
 import { basename, extname, join, resolve } from 'node:path'
 
 import { parseHookFlags } from './velar-hooks-args.mjs'
 
 const EndpointFileName = 'velaros-hooks-endpoint.json'
-/** 旧版本把 endpoint（含 token）写在共享临时目录；只作为兜底候选保留。 */
-const LegacyEndpointFile = join(tmpdir(), EndpointFileName)
-
 /**
  * 主进程把 endpoint 凭据写在 Electron userData 下（开发态被隔离到 `<cwd>/.data/electron`），
  * 这里按同一规则反推候选路径，取第一个存在的文件。
@@ -28,7 +25,6 @@ function resolveDefaultEndpointFiles() {
   return [
     join(devDataRoot, 'electron', EndpointFileName),
     join(packagedUserDataRoot, 'VelarOS Desktop', EndpointFileName),
-    LegacyEndpointFile,
   ]
 }
 

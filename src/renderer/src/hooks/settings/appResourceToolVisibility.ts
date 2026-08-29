@@ -1,7 +1,4 @@
-import type {
-  AppResourcePluginCatalog,
-  AppResourcePluginId,
-} from '@velaros/ipc'
+import type { AppResourcePluginCatalog, AppResourcePluginId } from '@velaros/ipc'
 
 const ResourceToolNamesByPlugin = {
   // project:query-code 始终由 Project Mod 提供；CodeGraph 只增强同一工具，不能控制其可见性。
@@ -18,7 +15,8 @@ const ResourceToolNamesByPlugin = {
   whisper: [],
 } as const satisfies Record<AppResourcePluginId, readonly string[]>
 
-export const AllAppResourceToolNames = Object.values(ResourceToolNamesByPlugin).flat()
+export const AllAppResourceToolNames: readonly string[] =
+  Object.values(ResourceToolNamesByPlugin).flat()
 
 export function buildAppResourceHiddenToolNames(
   catalog: AppResourcePluginCatalog

@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.web.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "incremental": true,
+    "tsBuildInfoFile": "../../.velaros-workspace/typecheck/web-app.tsbuildinfo"
+  },
+  "files": [
+    "../../src/types/velaros-globals.d.ts",
+    "../../src/shared/types/globals.d.ts",
+    "../../src/renderer/src/env.d.ts",
+    "../../src/preload/index.d.ts",
+    "../../src/renderer/src/main.tsx",
+    "../../src/composition/buildTimeMods/renderer.tsx"
+  ]
+}

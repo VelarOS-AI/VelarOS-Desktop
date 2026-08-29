@@ -165,7 +165,6 @@ bun run scripts:run dev:auto
 | `bun run scripts:run dev:auto`                | 普通本地开发，main/preload 改动后自动重启             |
 | `bun run scripts:run dev:sourcemap`           | 调试 main/preload sourcemap                           |
 | `bun run scripts:run dev:bind-data-component` | 低频调试 DOM 与组件来源，开启 `data-component`        |
-| `bun run scripts:run dev:vite-main`           | 回退旧 Electron Vite main/preload 构建链路            |
 | `bun run scripts:run dev:main-build`          | 只构建 main/preload，用于测速                         |
 | `bun run scripts:run dev:smoke`               | 跑 Electron dev smoke                                 |
 | `bun run scripts:run dev:startup-profile`     | 采样 renderer 首屏、开屏动画退场和关键资源加载时序    |
@@ -180,32 +179,8 @@ bun run build
 
 生产仍然走 `electron-vite build`，因此 release 产物不吃 fast dev launcher 的风险。
 
-同时保留旧链路兜底：
-
-```bash
-bun run scripts:run dev:vite-main
-```
-
-如果怀疑某个问题只出现在 fast path，可以用旧链路对比定位。
-
-## 验证记录
-
-本次改动后已验证：
-
-```bash
-bun run scripts:run dev:main-build
-bun run dev
-bun run scripts:run dev:smoke
-bun run scripts:run typecheck:node
-bun run scripts:run typecheck:web
-bunx eslint ...
-bun run scripts:run check:architecture
-```
-
-`check:architecture` 为 0 failing checks；剩余 info/warn 是仓库既有风格提示，不阻塞。
-
 ## 对外表述
 
 可以这样讲：
 
-> 我们把 Electron dev 启动前的主进程构建从 Vite/Rollup 全量 SSR bundle，改成了 esbuild fast path。第三方依赖不再在 dev 阶段被卷入主进程 bundle，sourcemap 和调试插桩也改为按需开启。结果是 main/preload 预构建从 8.71 秒降到约 0.05-0.11 秒，同时保留生产构建链路不变，并提供旧链路一键回退。
+> Electron 开发启动使用 esbuild fast path。第三方依赖不卷入开发期主进程 bundle，sourcemap 与调试插桩按需开启；生产产物仍由 `electron-vite build` 生成。

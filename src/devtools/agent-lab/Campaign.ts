@@ -103,11 +103,14 @@ async function acquireWriteLease(
       }
       const current = await readCampaignLeaseOwner(path)
       if (!current) {
-        throw new Error(`Agent Lab write lease is being acquired or is unreadable: ${path}`)
+        throw new Error(`Agent Lab write lease is being acquired or is unreadable: ${path}`, {
+          cause: error,
+        })
       }
       if (isProcessAlive(current.pid)) {
         throw new Error(
-          `Agent Lab resource already has an active writer (pid ${current.pid}, since ${new Date(current.startedAt).toISOString()}): ${resource}`
+          `Agent Lab resource already has an active writer (pid ${current.pid}, since ${new Date(current.startedAt).toISOString()}): ${resource}`,
+          { cause: error }
         )
       }
       await rm(path, { recursive: true, force: true })

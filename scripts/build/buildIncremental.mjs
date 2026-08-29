@@ -221,6 +221,7 @@ function declaredVelarosPackageRoots() {
 function electronInputFingerprint(packageDirectories) {
   const sourceTrees = [
     'apps',
+    'tsconfig/typecheck',
     'src/devtools/vite',
     'resources',
     'scripts/provider-scripts',

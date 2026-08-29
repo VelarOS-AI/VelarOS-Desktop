@@ -244,7 +244,7 @@ React effect 里**：流式结束这类关键落点必须在状态变更那一�
 - **压缩摘要入账本**：`ContextViewCompactionService` 生成压缩视图时，经 `ChatCompactionLedgerSink` 端口把
   summary 文本 + 被折叠的源消息交给镜像，写成 `CompactionEntry`（§6「治理产物即会话数据」）——堵上「压缩
   摘要文本不持久化」的历史缺口；旧 `contextView` 机制一字不动（双轨）。
-- **投影权威单源**：磁盘转换器（`scripts/harness/session-ledger/legacy-converter.mjs`）与影子镜像共用同一套
+- **投影权威单源**：会话存档读取器（`scripts/harness/session-ledger/session-archive-reader.mjs`）与影子镜像共用同一套
   归位规则 `chatSessionLedgerProjection.ts`（§12.7 两个表示之间最多一个转换器）。
 - **对账**：`bun scripts/harness/session-ledger/run.mjs reconcile` 逐会话「账本重建投影（经影子代码路径）vs 现存
   快照直投」逐字节对账 + harness 级驱动影子模式代码路径（见 `scripts/harness/session-ledger/README.md`）。

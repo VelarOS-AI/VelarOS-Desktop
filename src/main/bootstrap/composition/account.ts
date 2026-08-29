@@ -62,8 +62,8 @@ export function assembleAccount(deps: {
     manifestStore: new DesktopRoutingManifestStore(cloudMarket),
   })
   const cloudAccountStore = new CloudAccountTokenStore({
-    onSecureStorageAccessRejected: (error) => {
-      Log.tag('cloud-account').warn('钥匙串访问被拒绝，退出应用并在下次启动时重新申请', error)
+    onCredentialStorageUnavailable: (error) => {
+      Log.tag('cloud-account').warn('本地凭据存储不可用，退出应用', error)
       app.quit()
     },
   })

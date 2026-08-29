@@ -417,7 +417,7 @@ mod 壳级/descriptor 文案不能全走编译期闭集 MessageKey。manifest �
 - **校验在 Cloud + marketplace,不在 kernel**:资格核验、结算、吊销全部住在云账户与市场层;kernel/mod-loader 只在 activate 时**读取云侧下发的资格结论**决定功能入口是否点亮,自身不算钱、不判付费。这是 §13「kernel 零商业判定」在加载器层的落地,与「BYOK 免登录全功能核心」既有裁决不冲突(免费本体不带 entitlement)。
 - **与信任级正交**:entitlement 回答「谁付了钱」,trust(bundled/signed/local-dev,裁决 8)回答「代码可信到什么程度」——两轴独立。付费插件仍须先过 trust/签名门,再过 entitlement 门。
 - **失效语义复用 3.7 孤儿契约**:资格离线/失效按「资格待核验」处理,由 Cloud 复核;**不因一次离线就把已购资格判没、不静默删数据**,数据保全走 3.7 生命周期契约。
-- **v1 非 load-bearing,实现随 mod-loader 批**:M5 前只有 bundled 免费官方 mod,无付费插件消费者,故 entitlement 轴与外部代码 mod 同期兑现——落在市场链路/签名验签就绪的同一档(见 3.4/M5;基建随「拆浏览器仓」的签名 + 版本化寻址先行)。早期市场呈现清单已归档为 [free-model-website-checklist.md](./archive/plans/free-model-website-checklist.md)，现行产品语义由市场 owner 文档与代码决定。
+- **v1 非 load-bearing,实现随 mod-loader 批**:M5 前只有 bundled 免费官方 mod,无付费插件消费者,故 entitlement 轴与外部代码 mod 同期兑现——落在市场链路/签名验签就绪的同一档(见 3.4/M5;基建随「拆浏览器仓」的签名 + 版本化寻址先行)。现行产品语义由市场 owner 文档与代码决定。
 
 ---
 
@@ -430,7 +430,7 @@ mod 壳级/descriptor 文案不能全走编译期闭集 MessageKey。manifest �
 **【v3 结构修正:拆掉 M0 巨型单闸】** 第二轮实锤:原 M0 打包 8 项跨包深水区又加硬闸「M0 未过不进 M1」,会让整条路线图串死在一个数月级单点后。其中三项与 mod 架构**正交**——是既有技术债,做不做 mod 都该修,不该挟持 mod 主线。剥离为独立前置,各自单独立项、单独交付、可与 mod 主线并行:
 - **P1 — risk gate 单闸**:破坏性风险判定收敛(现散在 Execute.tool 的 dangerousReason 与 commitGating.ts:195 两套独立计算)→ 统一 risk gate。纯既有债。
 - **P2 — ChatSession 双形状统一**:core 规范 `StoredChatSession` 与 renderer 运行态 `ChatSession` 双形状统一到单一派生源。会话持久化清洁,与 mod 无直接因果。
-- **P3 — 死锁病灶收敛**:真正的空间判定单源化——`resolveActiveWorkspaceSpace` 在 AgentSurfaceProfile.ts:272 / access-policy.ts:40 / ToolContext(**isBrowserModeActive,ToolContext.ts:416**)三处同构推断(browser 空间工具隐身死锁的真机已知 bug)收敛单源。这一项**是 M0 空间单源化的前置**(空间判定得先单源,空间声明才有唯一读取点)。
+- **P3 — 死锁病灶收敛**:真正的空间判定单源化——`resolveActiveWorkspaceSpace` 在 `DesktopAgentRuntimePolicy.ts` / access policy / `ToolContext` 三处同构推断(browser 空间工具隐身死锁的真机已知 bug)收敛单源。这一项**是 M0 空间单源化的前置**(空间判定得先单源,空间声明才有唯一读取点)。
    P1-P3 各自验收:check 全绿 + 相关 friction 门 + 各自的复现测试转绿(P3 死锁复现转绿)。
 
 ### M0 — 空间声明单源化 + 契约冻结 + 命名(mod 主线真正的前置,已瘦身)
@@ -549,7 +549,7 @@ lockfile 格式 + 官方默认整合包(= 当前完整产品形态,最好的自�
 【第二步:P1-P3 独立前置(三者可并行,与 mod 主线正交,各自单独交付)】
 - P1 risk gate 单闸:把破坏性风险判定从 Execute.tool 的 dangerousReason 与 commitGating.ts:195 两套独立计算收敛为单一 risk gate。验收=check 绿 + 破坏性命令 friction 场景仍硬门拦截。
 - P2 ChatSession 双形状统一:core `StoredChatSession` 与 renderer `ChatSession` 统一到单一派生源(消除靠注释同步的隐患)。验收=typecheck 绿 + 会话持久化往返无回归。
-- P3 死锁病灶收敛(**这是 M0 的前置**):`resolveActiveWorkspaceSpace` 在 AgentSurfaceProfile.ts:272 / access-policy.ts:40 / ToolContext(isBrowserModeActive,ToolContext.ts:416)三处同构推断收敛单源。验收=browser 空间起始页工具隐身死锁复现测试转绿 + friction 门。
+- P3 死锁病灶收敛(**这是 M0 的前置**):`resolveActiveWorkspaceSpace` 在 `DesktopAgentRuntimePolicy.ts` / access policy / `ToolContext` 三处同构推断收敛单源。验收=browser 空间起始页工具隐身死锁复现测试转绿 + friction 门。
 
 【第三步:M0 空间声明单源化(依赖 P3 完成)】
 - 抽出 SpaceContribution 内部常量(暂不是 mod,先是一份声明数据):id/descriptor/iconId(icon 必须 data 化成 icon-id 打进 bundled 图标注册表,不是 React 组件引用)/identityStrategy 闭集('ordinal'|'path'|'origin')/surfaceProfile/boundRuntimeCapabilities/toolCategoryIds/residentToolNames/turnContextSourceIds/promptSegments。
@@ -746,7 +746,7 @@ lockfile 格式 + 官方默认整合包(= 当前完整产品形态,最好的自�
 | 被取代表述 | 出处 | 现判决 |
 | --- | --- | --- |
 | 「记忆库**本体 = 嵌入式记忆树引擎**」(memory-tree 即记忆后端本身) | kernel-contract §8「形态:双态一核」 | memory-tree = **未来后端档**;默认后端 = `memory-files`(§15.7 裁决四 / 9.1) |
-| 「记忆检索以 **SQLite + LanceDB 为底座**」(向量层是记忆地基) | kernel-evolution-plan §当前基础;[coding-agent-v1-baseline](./archive/baselines/coding-agent-v1-baseline.md) §3(已冻结基线,不改只登记) | 向量层 = **可选派生索引**,住 `memory-vector` mod;不装则零嵌入依赖全功能(§15.7 裁决三) |
+| 「记忆检索以 **SQLite + LanceDB 为底座**」(向量层是记忆地基) | kernel-evolution-plan §当前基础 | 向量层 = **可选派生索引**,住 `memory-vector` mod;不装则零嵌入依赖全功能(§15.7 裁决三) |
 | 「记忆域向量层是**产品内部件**(随记忆产品发行)」 | §8 knowledge 降级一条在记忆域的外推 | 记忆域向量层 = **独立可选 mod**;knowledge 自身向量层不在本判决范围(§15.7 裁决三) |
 
 ### 9.9 存量数据语义(2026-07-30 批三收官判决,改判 9.7 批三行)

@@ -37,8 +37,7 @@
 | 专题功能行为变化 | 对应专题文档，例如 `chat-session-persistence.md` |
 | **新建了一份文档** | 必须同时挂进 `docs/readme.md` 索引，并写清"什么时候该读它" |
 
-> **不要往历史档里写新内容**：`docs/refactor/**`、`docs/superpowers/**`、`docs/maintenance/**` 与
-> `docs/archive/readme.md` 登记的点状归档文档都是**历史材料**，只解释过去，不承接新判决。
+> 文档只记录当前契约；一次性过程材料不要进入正式文档树。
 
 ## 不需要同步的情况
 

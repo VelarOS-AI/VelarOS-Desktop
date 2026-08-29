@@ -10,6 +10,7 @@ import {
   serializeMessages,
   shouldContinueInterruptedConversation,
 } from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionMessageState'
+import { createRuntimeState } from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
   projectProductConversationMessageForUi,
   restoreConversationMessageForProduct,
@@ -55,7 +56,7 @@ void describe('desktop conversation message semantics', () => {
   })
 
   void test('failed or aborted execution keeps the next user message in the current conversation', () => {
-    const runtime = { status: 'idle' as const }
+    const runtime = createRuntimeState()
     const interrupted = (status: 'failed' | 'aborted' | 'completed') => ({
       runtime,
       messageRunMarkers: [

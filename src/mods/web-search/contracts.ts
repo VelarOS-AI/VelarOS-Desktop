@@ -7,11 +7,12 @@ export const WebSearchSettingKeys = Object.freeze({
   searchDepth: 'searchDepth',
   maxResults: 'maxResults',
   includeAnswer: 'includeAnswer',
-  requestTimeoutMs: 'requestTimeoutMs',
-  legacyEncryptedApiKey: '$credential.apiKey',
 })
 
-/** 每个固定服务各住一位密文；旧 Tavily 单密钥键只用于兼容读取。 */
+/** 搜索、深度检索与正文提取共用的固定长超时。 */
+export const WebSearchRequestTimeoutMs = 60 * 60 * 1_000
+
+/** 每个固定服务各住一位密文。 */
 export const WebSearchCredentialSettingKeys = Object.freeze({
   tavily: '$credential.apiKey.tavily',
   exa: '$credential.apiKey.exa',

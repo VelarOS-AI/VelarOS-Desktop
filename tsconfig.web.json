@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "composite": true,
+    "composite": false,
     "module": "ESNext",
     "moduleResolution": "bundler",
     // 与 node 项目一致：本地 Platform 链接必须复用 Desktop 的 React/SDK 类型实例。
@@ -10,12 +10,15 @@
     "jsx": "react-jsx",
     "outDir": "./out",
     "rootDir": ".",
-    "baseUrl": ".",
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "paths": {
+      "ai": ["./node_modules/ai/dist/index.d.ts"],
+      "zod": ["./node_modules/zod/index.d.cts"],
+      "@ai-sdk/provider": ["./node_modules/@ai-sdk/provider/dist/index.d.ts"],
+      "@ai-sdk/provider-utils": ["./node_modules/@ai-sdk/provider-utils/dist/index.d.ts"],
       "react": ["./node_modules/@types/react"],
       "react/*": ["./node_modules/@types/react/*"],
       "@business": ["./src/renderer/src/components/business/index.ts"],
@@ -44,21 +47,5 @@
       "@velaros/ipc/*": ["./packages/ipc/src/*"]
     }
   },
-  "include": [
-    "src/types/velaros-globals.d.ts",
-    "src/renderer/src/**/*.ts",
-    "src/renderer/src/**/*.tsx",
-    "src/mods/**/renderer/**/*.ts",
-    "src/mods/**/renderer/**/*.tsx",
-    "src/mods/rendererCatalog.tsx",
-    "src/composition/buildTimeMods/renderer.tsx",
-    "src/mods/identityCatalog.ts",
-    "src/mods/**/identity.ts",
-    "src/mods/web-search/contracts.ts",
-    "packages/ipc/src/**/*.ts",
-    "src/preload/index.d.ts",
-    "src/shared/**/*.ts",
-    "src/shared/**/*.d.ts",
-    "resources/mods/release-mods.json"
-  ]
+  "files": []
 }

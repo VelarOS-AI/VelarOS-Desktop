@@ -79,8 +79,7 @@ export function useProviderValidation(
       const signature = getProviderValidationSignature(
         runtimeConfig.provider,
         runtimeConfig.apiKey,
-        runtimeConfig.baseURL,
-        runtimeConfig.adapter
+        runtimeConfig.baseURL
       )
 
       if (
@@ -108,23 +107,25 @@ export function useProviderValidation(
       }))
 
       try {
-        const result = await validateProviderRuntimeConfig(runtimeConfig, {
-          customAdapterMissing: tLatest.current('settings.adapterFileMissingValidation'),
-        })
+        const result = await validateProviderRuntimeConfig(runtimeConfig)
         const nextStatus = result.ok ? 'valid' : 'invalid'
         const nextMessage = result.ok
           ? tLatest.current('settings.providerValidationValid')
           : result.message || tLatest.current('settings.providerValidationInvalid')
 
         rememberProviderValidation(signature, nextStatus, nextMessage)
-        setProviderValidationStates((previous) => ({
-          ...previous,
-          [runtimeConfig.provider]: {
-            status: nextStatus,
-            message: nextMessage,
-            signature,
-          },
-        }))
+        setProviderValidationStates((previous) => {
+          if (previous[runtimeConfig.provider]?.signature !== signature) return previous
+
+          return {
+            ...previous,
+            [runtimeConfig.provider]: {
+              status: nextStatus,
+              message: nextMessage,
+              signature,
+            },
+          }
+        })
 
         if (!result.ok) {
           globalMessageLatest.current.error({
@@ -139,14 +140,18 @@ export function useProviderValidation(
           : message
 
         rememberProviderValidation(signature, 'invalid', nextMessage)
-        setProviderValidationStates((previous) => ({
-          ...previous,
-          [runtimeConfig.provider]: {
-            status: 'invalid',
-            message: nextMessage,
-            signature,
-          },
-        }))
+        setProviderValidationStates((previous) => {
+          if (previous[runtimeConfig.provider]?.signature !== signature) return previous
+
+          return {
+            ...previous,
+            [runtimeConfig.provider]: {
+              status: 'invalid',
+              message: nextMessage,
+              signature,
+            },
+          }
+        })
 
         globalMessageLatest.current.error({
           title: tLatest.current('settings.providerValidationInvalid'),

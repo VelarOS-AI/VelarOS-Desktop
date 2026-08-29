@@ -1,10 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import os from 'node:os'
 
-import type {
-  ToolFeedbackApi,
-  ToolFeedbackPreparedPackage,
-} from '@mods/feedback/main/context/FeedbackContextTypes'
 import { AppError } from '@velaros-ai/core/error'
 
 import type { CloudFeedbackSubmission } from '@velaros/ipc'
@@ -12,6 +8,7 @@ import type { CloudFeedbackSubmission } from '@velaros/ipc'
 import type { CloudAccountService } from '../account/CloudAccountService'
 import { collectRecentFeedbackLogEntries } from '../storage/feedback/FeedbackLogEvidenceReader'
 
+import type { ToolFeedbackApi, ToolFeedbackPreparedPackage } from './FeedbackContextTypes'
 import {
   createFeedbackEvidencePackage,
   sanitizeFeedbackSensitiveText,
@@ -115,8 +112,7 @@ export class AgentFeedbackService implements ToolFeedbackApi {
   public async submit(preparedPackageId: string): Promise<{ readonly id: string }> {
     this.prunePreparedPackages()
     const cached = this.preparedPackages.get(preparedPackageId)
-    if (!cached)
-      throw new AppError('NOT_FOUND', '已准备的反馈证据包不存在或已过期，请重新收集。')
+    if (!cached) throw new AppError('NOT_FOUND', '已准备的反馈证据包不存在或已过期，请重新收集。')
     const result = await this.cloudAccountService.submitFeedback(cached.submission)
     this.preparedPackages.delete(preparedPackageId)
     return result

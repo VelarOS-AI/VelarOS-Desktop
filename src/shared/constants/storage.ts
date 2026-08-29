@@ -46,7 +46,6 @@ export const StoragePaths = {
   SANDBOX_WORKTREE_DIR: 'sandbox-worktrees',
   SCHEDULED_TASK_RUNS_DIR: 'scheduled-task-runs',
   SCHEDULED_TASK_LEDGERS_DIR: 'scheduled-task-ledgers',
-  PLUGIN_RESOURCES_DIR: 'plugin-resources',
   LANGUAGE_GRAMMARS_DIR: 'language-grammars',
   SKILLS_DIR: 'skills',
   AGENTS_DIR: 'agents',
@@ -56,7 +55,7 @@ export const StoragePaths = {
   /** Kernel module 的宿主管理状态；每个 module 一库，绝不并入全局记忆或业务表。 */
   KERNEL_MODULE_STATE_DIR: 'kernel-state',
   MOD_REGISTRY_FILE: 'mod-registry.json',
-  /** mod 安装暂存目录（点前缀：安装器的 legacy 平铺扫描跳过 dot-prefixed 目录）。 */
+  /** mod 安装暂存目录。 */
   MOD_STAGING_DIR: '.staging',
   /**
    * 记忆权威层（`memory-files`）的全局面根目录。

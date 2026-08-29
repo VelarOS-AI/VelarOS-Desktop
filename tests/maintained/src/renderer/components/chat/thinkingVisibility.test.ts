@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import type { ChatMessage } from '@velaros-ai/agent/protocol'
-
 import { getVisibleMessageBlocks } from '@velaros-ai/ui/conversation'
-import { normalizeChatComposerThinkingPreference } from '../../../../../../src/renderer/src/hooks/chat/composer/chatComposerThinkingPreference.pure'
+import type { ChatMessage } from '@velaros-ai/ui/conversation/contracts'
 
 const message: ChatMessage = {
   id: 'assistant-with-thinking',
@@ -17,23 +15,6 @@ const message: ChatMessage = {
 }
 
 void describe('chat thinking visibility', () => {
-  void test('migrates legacy off to hidden display without disabling reasoning', () => {
-    assert.deepEqual(normalizeChatComposerThinkingPreference({ thinkingDepth: 'off' }), {
-      thinkingDepth: 'medium',
-      showThinkingProcess: false,
-    })
-  })
-
-  void test('keeps display visibility independent from the selected reasoning depth', () => {
-    assert.deepEqual(
-      normalizeChatComposerThinkingPreference({
-        thinkingDepth: 'ultra',
-        showThinkingProcess: false,
-      }),
-      { thinkingDepth: 'ultra', showThinkingProcess: false }
-    )
-  })
-
   void test('hides thinking blocks without removing them from the stored message', () => {
     const visibleBlocks = getVisibleMessageBlocks(message, true, {
       showThinkingProcess: false,

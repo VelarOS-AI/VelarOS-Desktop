@@ -34,14 +34,27 @@ function createInjectedPreset(manifest: ProviderScriptManifest): ModelProviderPr
 }
 
 export const BuiltInDesktopModelProviderPresets: readonly ModelProviderPreset[] =
-  ModelProviderOperationalManifests.map((manifest) => ({
-    ...manifest,
-    modelSuggestions: getSharedProviderSuggestedModels(manifest.id),
-    defaultModel: getResolvedProviderModel(
-      manifest.id,
-      DefaultProviderModels[manifest.id] ?? first(getSharedProviderSuggestedModels(manifest.id))
-    ),
-  }))
+  ModelProviderOperationalManifests.filter(isDesktopModelProviderPresetSupported).map(
+    (manifest) => ({
+      ...manifest,
+      description:
+        manifest.id === 'freellmapi'
+          ? '连接任意 OpenAI-compatible 聚合网关或本地服务。'
+          : manifest.description,
+      modelSuggestions: getSharedProviderSuggestedModels(manifest.id),
+      defaultModel: getResolvedProviderModel(
+        manifest.id,
+        DefaultProviderModels[manifest.id] ?? first(getSharedProviderSuggestedModels(manifest.id))
+      ),
+    })
+  )
+
+/** Desktop 不提供任意 JS 模型适配器入口。 */
+export function isDesktopModelProviderPresetSupported(
+  preset: Pick<ModelProviderPreset, 'adapterKind'>
+): boolean {
+  return preset.adapterKind !== 'custom-js'
+}
 
 /**
  * 将 Model 内置清单与 Desktop SystemConfig 序列化的 provider script 投影为浏览器安全目录。
@@ -169,7 +182,6 @@ export function isDesktopProviderRuntimeConfigured(input: {
     providerRuntimeConfigs.find((entry) => entry.provider === runtimeConfig.provider) ??
     runtimeConfig
   const preset = getDesktopModelProviderPreset(runtimeConfig.provider, providerRuntimeConfigs)
-  if (preset.adapterKind === 'custom-js') return !isBlank(config.adapter?.source ?? runtimeConfig.adapter?.source ?? '')
   if (preset.apiKeyOptional) return true
   if (!isBlank(apiKeyOverride ?? '')) return true
   if (!isBlank(runtimeConfig.apiKey) || !isBlank(config.apiKey)) return true

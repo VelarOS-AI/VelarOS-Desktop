@@ -19,10 +19,7 @@ interface ProjectGitActions {
   initializeRepository: () => Promise<DesktopProjectGitInitializeRepositoryResult>
   performRemoteAction: (
     action: DesktopProjectGitRemoteActionRequest['action'],
-    options?: Pick<
-      DesktopProjectGitRemoteActionRequest,
-      'githubToken' | 'privateKeyPath' | 'sshKeyPath'
-    >
+    options?: Pick<DesktopProjectGitRemoteActionRequest, 'githubToken' | 'privateKeyPath'>
   ) => Promise<DesktopProjectGitRemoteActionResult>
   switchBranch: (
     targetBranch: string,
@@ -54,10 +51,7 @@ export function useProjectGitActions(sessionId: string): ProjectGitActions {
   const performRemoteAction = useCallback(
     async (
       action: DesktopProjectGitRemoteActionRequest['action'],
-      options?: Pick<
-        DesktopProjectGitRemoteActionRequest,
-        'githubToken' | 'privateKeyPath' | 'sshKeyPath'
-      >
+      options?: Pick<DesktopProjectGitRemoteActionRequest, 'githubToken' | 'privateKeyPath'>
     ): Promise<DesktopProjectGitRemoteActionResult> =>
       Result.unwrap(
         await rendererIpc.project.performProjectGitRemoteAction(sessionId, action, options)

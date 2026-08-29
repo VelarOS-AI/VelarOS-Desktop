@@ -7,6 +7,7 @@
  */
 import { memo, type ReactElement, useMemo, useState } from 'react'
 import {
+  buildScheduledTaskExecutionModes,
   buildScheduledTaskAttachmentPayload,
   isScheduledTaskExecutionTargetSubmittable,
   ScheduledTaskComposerBody,
@@ -20,7 +21,7 @@ import {
 import { CalendarCheckIcon, CheckCircleIcon } from '@phosphor-icons/react'
 import type { ChatPromptFeatureId, ReasoningLevel } from '@velaros-ai/agent/protocol'
 import { normalizePromptFeatures } from '@velaros-ai/agent/protocol'
-import { isBlank, isPresent,toNullable } from '@velaros-ai/core'
+import { isBlank, isPresent, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 import { InteractionSuggestionCard, StyleUtils } from '@velaros-ai/ui'
@@ -66,16 +67,14 @@ function ScheduledTaskProposalCardInner({
   const [reasoningLevel, setReasoningLevel] = useState<ReasoningLevel>(
     proposal.reasoningLevel ?? DefaultReasoningLevel
   )
-  const [promptFeatures, setPromptFeatures] = useState<ChatPromptFeatureId[]>(
-    normalizePromptFeatures(proposal.promptFeatures ?? [])
-  )
-  const [goalMode, setGoalMode] = useState(!!proposal.goalMode)
+  const [promptFeatures, setPromptFeatures] = useState<ChatPromptFeatureId[]>([])
+  const [planMode, setPlanMode] = useState(false)
+  const [goalMode, setGoalMode] = useState(false)
   const [files, setFiles] = useState<File[]>([])
   const [draft, setDraft] = useState<ScheduleFormDraft>(seeded.draft)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<Nullable<string>>(null)
-  // 「已创建」的唯一权威是 block 上的结算记录（随会话存档落盘）。上一版是组件外一个 useState，
-  // messageId 一变就清空——刷新或切走再回来，历史提案卡整张恢复可编辑可提交。
+  // 「已创建」的唯一权威是 block 上的结算记录（随会话存档落盘）。
   const created = !!block.resolution
 
   const updateDraft = (patch: Partial<ScheduleFormDraft>): void => {
@@ -95,7 +94,11 @@ function ScheduledTaskProposalCardInner({
     setSubmitting(true)
     setError(null)
     try {
-      const attachmentPayload = await buildScheduledTaskAttachmentPayload(prompt.trim(), files, locale)
+      const attachmentPayload = await buildScheduledTaskAttachmentPayload(
+        prompt.trim(),
+        files,
+        locale
+      )
       const result = await rendererIpc.scheduler.createScheduledTask({
         // 幂等键 = 提案 id：同一张提案卡无论被点几次（重载复活、并发双击、跨窗口），
         // 调度器都只会有一条任务。没有它时"建了两个定时任务"的根因会被一路怀疑到调度器上。
@@ -110,7 +113,7 @@ function ScheduledTaskProposalCardInner({
         model: model.trim() || null,
         reasoningLevel,
         promptFeatures: normalizePromptFeatures(promptFeatures),
-        goalMode,
+        executionModes: buildScheduledTaskExecutionModes(planMode, goalMode),
         ...attachmentPayload,
       })
       if (!result.ok) {
@@ -138,9 +141,11 @@ function ScheduledTaskProposalCardInner({
       layout="stack"
       tone={created ? 'success' : 'info'}
       icon={
-        created
-          ? <CheckCircleIcon size={17} weight="duotone" />
-          : <CalendarCheckIcon size={17} weight="duotone" />
+        created ? (
+          <CheckCircleIcon size={17} weight="duotone" />
+        ) : (
+          <CalendarCheckIcon size={17} weight="duotone" />
+        )
       }
       title={created ? t('chat.scheduledTaskCardCreatedTitle') : t('chat.scheduledTaskCardTitle')}
       description={
@@ -163,6 +168,7 @@ function ScheduledTaskProposalCardInner({
           model={model}
           reasoningLevel={reasoningLevel}
           promptFeatures={promptFeatures}
+          planMode={planMode}
           goalMode={goalMode}
           files={files}
           disabled={interactionDisabled}
@@ -188,23 +194,19 @@ function ScheduledTaskProposalCardInner({
           }}
           onReasoningLevelChange={setReasoningLevel}
           onPromptFeaturesChange={setPromptFeatures}
+          onPlanModeChange={setPlanMode}
           onGoalModeChange={setGoalMode}
           onFilesChange={setFiles}
         />
 
-        {isPresent(error) && (
-          <span className={cx('rruleHint', 'rruleHintWarning')}>{error}</span>
-        )}
+        {isPresent(error) && <span className={cx('rruleHint', 'rruleHintWarning')}>{error}</span>}
       </div>
     </InteractionSuggestionCard>
   )
 }
 
 function inferProposalSpace(
-  proposal: Pick<
-    ProductConversationScheduledTaskProposal,
-    'browserUrl' | 'space' | 'workspaceRoot'
-  >
+  proposal: Pick<ProductConversationScheduledTaskProposal, 'browserUrl' | 'space' | 'workspaceRoot'>
 ): WorkspaceSpaceKind {
   return (
     proposal.space ??

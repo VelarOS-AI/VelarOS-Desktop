@@ -3,7 +3,7 @@
 > 状态：现行产品与生态基线。本文同时定义 VelarOS 的终局、VelarOS Kernel 的角色，
 > 以及当前首款产品 VelarOS Desktop 的真实边界。技术实现见
 > [architecture-map.md](./architecture-map.md)，内核演进路线见
-> [kernel-evolution-plan.md](./kernel-evolution-plan.md)，发展过程见 [history.md](./history.md)。
+> [kernel-evolution-plan.md](./kernel-evolution-plan.md)。
 
 ## 核心定位
 
@@ -210,7 +210,6 @@ Cloud 不应吸收本地编辑器、浏览器运行时、文件执行或本地�
 ## 相关文档
 
 - [kernel-evolution-plan.md](./kernel-evolution-plan.md)：VelarOS Kernel 与生态演进主路线。
-- [history.md](./history.md)：产品与技术发展历史。
 - [architecture-map.md](./architecture-map.md)：当前真实运行路径。
 - [workbench-product-architecture.md](./workbench-product-architecture.md)：Workbench 与 Desktop 的产品边界。
 - [brand.md](./brand.md)：名称、语气和官网表达。

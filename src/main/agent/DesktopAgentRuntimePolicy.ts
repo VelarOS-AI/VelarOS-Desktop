@@ -67,10 +67,22 @@ function category(
 }
 
 const DesktopToolCategories: readonly ToolCategoryDefinition[] = [
-  category('agent-control', 'Agent control', '工具面换入、子 Agent 派发与后台作业收束。', 'agent', 'resident'),
+  category(
+    'agent-control',
+    'Agent control',
+    '工具面换入、子 Agent 派发与后台作业收束。',
+    'agent',
+    'resident'
+  ),
   category('context', 'Context', '上下文召回、蒸馏与长期约束管理。', 'agent', 'resident'),
   category('planning', 'Planning', '目标、计划与方案评审。', 'agent', 'resident'),
-  category('interaction', 'Interaction', '用户确认、提问、动作卡、通知与产物导出。', 'agent', 'resident'),
+  category(
+    'interaction',
+    'Interaction',
+    '用户确认、提问、动作卡、通知与产物导出。',
+    'agent',
+    'resident'
+  ),
   category('web', 'Web', '公开网页搜索与读取。', 'network'),
   category('browser', 'Browser', '浏览器能力集合。', 'browser'),
   category('memory', 'Memory', '长期记忆检索与管理。', 'memory'),
@@ -151,13 +163,7 @@ function createDesktopAgentCapabilityPorts(
         ),
       },
     },
-    ...([
-      'memory',
-      'knowledge',
-      'office',
-      'computer-control',
-      'scheduling',
-    ] as const).map(
+    ...(['memory', 'knowledge', 'office', 'computer-control', 'scheduling'] as const).map(
       (categoryId) => ({
         descriptor: {
           id: `velaros.${categoryId}`,
@@ -177,7 +183,7 @@ function createDesktopAgentCapabilityPorts(
         ...extension,
         descriptor: {
           ...extension.descriptor,
-          // Mod 类别已是当前运行面的权威定义；宿主只保留未被 Mod 接管的兼容目录。
+          // Mod 类别是当前运行面的权威定义；宿主只补充未被 Mod 接管的内置目录。
           categories: (extension.descriptor.categories ?? []).filter(
             (category) => !modCategoryIds.has(category.id)
           ),
@@ -357,11 +363,7 @@ class DesktopAgentSurfaceProfileProvider implements AgentSurfaceProfileProvider 
       : []
     const defaultCategories = getDefaultToolCategoriesForSpace(activeSpace)
     const restoredApprovedCategories = input.profile.toolPolicy.restoreApprovedCategories
-      ? filterCategoriesForScope(
-          input.previousApprovedCategories,
-          activeSpace,
-          allowedCategories
-        )
+      ? filterCategoriesForScope(input.previousApprovedCategories, activeSpace, allowedCategories)
       : []
     const initialToolCategories = uniqueCategories(
       filterCategoriesForScope(

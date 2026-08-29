@@ -7,8 +7,6 @@ import { getWorkspaceSpaceDescriptor, WorkspaceSpaceIcon } from '@components/bus
 import { useEnterableWorkspaceSpaces } from '@hooks/workspace/useSpaceRuntimeGates'
 import { dispatchOnboardingWorkspaceDemoSelected } from '@utils/onboarding/onboardingInteractionEvents'
 import { ChatLaunchUsageSummary } from '@/features/chat/components/ChatLaunchUsageSummary'
-import { readOnboardingProfile } from '@/features/onboarding/model/onboardingProfileStore'
-import { useTourStore } from '@/features/onboarding/model/tourController'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/chat/ChatEmptyPlaceholder.module.css'
@@ -29,10 +27,6 @@ export function ChatEmptyPlaceholder({
   const { t } = useI18n()
   const [launchingSpace, setLaunchingSpace] = useState<Nullable<WorkspaceSpaceKindValue>>(null)
   const [launchFailed, setLaunchFailed] = useState(false)
-  const recommendedWorkspaceSpace = useTourStore((state) =>
-    state.status === 'running' ? readOnboardingProfile()?.primaryInterest : null
-  )
-
   // 启动页列表 = 注册表按「暴露档 + 运行门」筛出来的可新建集合（顺序即注册表顺序）。
   // 这里不再拼「常设三档 + 引擎特判」：那份拼装认不出后来新注册的 gated 空间。
   const visibleSpaces = useEnterableWorkspaceSpaces()
@@ -72,7 +66,6 @@ export function ChatEmptyPlaceholder({
             {visibleSpaces.map((space) => {
               const descriptor = getWorkspaceSpaceDescriptor(space)
               const isLaunching = launchingSpace === space
-              const recommended = recommendedWorkspaceSpace === space
               return (
                 <button
                   key={space}
@@ -81,7 +74,6 @@ export function ChatEmptyPlaceholder({
                   data-space={space}
                   data-tour-voice-option={t(descriptor.labelKey)}
                   data-launching={isLaunching}
-                  data-recommended={recommended}
                   aria-busy={isLaunching}
                   disabled={!!launchingSpace}
                   onClick={() => {
@@ -96,13 +88,7 @@ export function ChatEmptyPlaceholder({
                     <span className={styles.workspaceHint}>{t(descriptor.hintKey)}</span>
                   </span>
                   <span className={styles.workspaceArrow} aria-hidden="true">
-                    {isLaunching ? (
-                      <SpinnerGapIcon size={15} className={styles.spinner} />
-                    ) : recommended ? (
-                      <span className={styles.workspaceRecommendation}>
-                        {t('tour.profileRecommended')}
-                      </span>
-                    ) : null}
+                    {isLaunching && <SpinnerGapIcon size={15} className={styles.spinner} />}
                   </span>
                 </button>
               )

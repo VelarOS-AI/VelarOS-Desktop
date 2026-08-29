@@ -203,7 +203,7 @@ SoloStreamLoop (main agent)
   -> ExecutionEventBus.forWorkerExecution()            worker-thread UI
 ```
 
-通用子 Agent 派发在 `packages/agent/src/kernel/dispatch/**`，类型路由在 `packages/agent/src/sub-agent/**`，模型选择与写租约在 `packages/agent/src/team/**`；主进程 `src/main/agent/SubAgentDispatcher.ts` 负责并发上界与宿主上下文。
+通用子 Agent 派发在 `packages/agent/src/kernel/dispatch/**`，类型路由在 `packages/agent/src/sub-agent/**`，模型选择与写租约在 `packages/agent/src/team/**`；Desktop 在 `src/main/execution/Runtime.ts` 注入宿主上下文并装配派发器。
 
 ## 工具系统
 

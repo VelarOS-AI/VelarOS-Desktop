@@ -326,12 +326,9 @@ export function useChatExecutionSendMessage({
 
       if (!shouldAppendUserMessage) return
 
-      const continuesInterruptedRun = shouldContinueInterruptedConversation(
-        sessionForStreamingChecks
-      )
-      const continuedRunScope = resolveLatestMessageRunScope(
-        sessionForStreamingChecks.messages
-      )
+      const continuesInterruptedRun =
+        shouldContinueInterruptedConversation(sessionForStreamingChecks)
+      const continuedRunScope = resolveLatestMessageRunScope(sessionForStreamingChecks.messages)
 
       // 环境回合上下文冻结：同步读内存快照（发送路径零 IO），排除用户删掉的 delta，
       // anchors 六条件判定后把最终文本追加进 serialized.textBlocks，receipt 随消息持久化。
@@ -476,9 +473,7 @@ export function useChatExecutionSendMessage({
         }),
         locale,
         provider: toOptionalProvider(currentSession.selectedProvider),
-        goalMode: effectiveGoalMode,
         // 执行模式轴出线形态：renderer 的两个布尔在这里投影成内核规范数组。
-        // 只有这一个投影点——`goalMode` 仍随行是给尚未改读新轴的旧路径兜底（内核取并集，幂等）。
         executionModes: normalizeExecutionModes([
           ...(effectiveGoalMode ? ['goal'] : []),
           ...(effectivePlanMode ? ['plan'] : []),

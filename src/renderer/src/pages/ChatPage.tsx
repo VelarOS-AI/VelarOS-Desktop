@@ -54,7 +54,7 @@ interface ChatPageProps {
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
   composerPlaceholder?: string
-  onOpenSettingsLocation?: (tab: 'system' | 'model' | 'tools', focus: 'provider') => void
+  onOpenSettingsLocation?: (tab: 'model' | 'tools', focus: 'provider') => void
   onBrowserLayoutActiveChange?: (active: boolean) => void
   onCloseBrowserStartPage?: () => void
   onOpenBrowserStartPage?: () => void

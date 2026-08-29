@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { type PackageSnapshot,planIncrementalBuild } from '../src/buildPlanner'
+import { type PackageSnapshot, planIncrementalBuild } from '../src/buildPlanner'
 
 function snapshot(
   id: string,
@@ -49,11 +49,13 @@ describe('incremental build invalidation', () => {
   })
 
   test('skips a fully unchanged graph', () => {
-    expect(planIncrementalBuild([
-      snapshot('core', []),
-      snapshot('agent', ['core']),
-      snapshot('desktop', ['agent']),
-    ])).toEqual([])
+    expect(
+      planIncrementalBuild([
+        snapshot('core', []),
+        snapshot('agent', ['core']),
+        snapshot('desktop', ['agent']),
+      ])
+    ).toEqual([])
   })
 
   test('fails closed for missing dependencies and cycles', () => {
@@ -61,10 +63,7 @@ describe('incremental build invalidation', () => {
       'Unknown dependency missing required by desktop'
     )
     expect(() =>
-      planIncrementalBuild([
-        snapshot('agent', ['core']),
-        snapshot('core', ['agent']),
-      ])
+      planIncrementalBuild([snapshot('agent', ['core']), snapshot('core', ['agent'])])
     ).toThrow('Dependency cycle')
   })
 })

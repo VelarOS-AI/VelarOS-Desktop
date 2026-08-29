@@ -8,7 +8,7 @@ import {
 } from '../../../../../src/main/bootstrap/ApplicationIdentity'
 
 void describe('application identity', () => {
-  void test('isolates development Safe Storage from the packaged application', () => {
+  void test('distinguishes development from the packaged application', () => {
     assert.equal(resolveAppDisplayName(true), 'VelarOS Desktop')
     assert.equal(resolveAppDisplayName(false), 'VelarOS Desktop Dev')
   })

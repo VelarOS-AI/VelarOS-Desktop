@@ -222,7 +222,6 @@ import type {
   ScreenRecordingPermissionStatus,
   SessionMemoryCaptureState,
   SystemBackgroundTasksChangedEvent,
-  SystemDefaultEditorOption,
   SystemInstallModResult,
   SystemInstallScannedModArchiveRequest,
   SystemLocalAttachmentFileRequest,
@@ -830,10 +829,6 @@ export type IpcRequestContracts = {
   [IpcChannel.System_InstallCliConnector]: IpcRequestContract<
     SystemInstallCliConnectorRequest,
     Result<CliConnectorCatalog>
-  >
-  [IpcChannel.System_ListDefaultEditors]: IpcRequestContract<
-    void,
-    Result<SystemDefaultEditorOption[]>
   >
   [IpcChannel.Browser_GetWorkspaceArtifacts]: IpcRequestContract<
     DesktopBrowserWorkspaceArtifactsRequest,

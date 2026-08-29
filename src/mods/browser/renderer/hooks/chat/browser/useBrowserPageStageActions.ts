@@ -106,11 +106,8 @@ function buildBrowserPageZoomInputBridgeScript(): string {
 
   return `(() => {
   const bridgeKey = '__velarosPageZoomInputBridge';
-  const legacyBridgeKey = '__velarosPageZoomWheelBridge';
-  for (const key of [bridgeKey, legacyBridgeKey]) {
-    if (window[key]?.dispose) {
-      try { window[key].dispose(); } catch {}
-    }
+  if (window[bridgeKey]?.dispose) {
+    try { window[bridgeKey].dispose(); } catch {}
   }
 
   const wheelZoomThreshold = ${BrowserPageZoomWheelThreshold};

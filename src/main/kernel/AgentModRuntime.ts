@@ -321,11 +321,6 @@ class DesktopAgentModRuntime {
     return this.loader.hooks
   }
 
-  /** @deprecated 新装配使用 `hooks`。 */
-  public get seams(): AgentModHookDispatcher {
-    return this.hooks
-  }
-
   /** Synchronous activation truth for policy, context and shell gates. */
   public isModActive(modId: string): boolean {
     return this.loader

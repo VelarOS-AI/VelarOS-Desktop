@@ -527,19 +527,6 @@ function runtimeDomainDefaultOption(
   input: EngineComposerSurfaceInput,
   initial: AgentEngineComposerRuntimeDomainInitialValue
 ): { value: string; label: string; description: string } {
-  // 类型收窄只在**编译期**成立：这份 `initial` 来自 IPC 载荷，而载荷的另一端可能是
-  // 旧版本的 main、或将来某个 mod 提供的描述符。真拿到 `explicit`（它没有 label/description
-  // 两格）时，直接解引用会让 `resolveEngineText` 读 `undefined['zh-CN']` 而**炸掉整个渲染**。
-  // 同文件另外三处对同一份载荷都是「编译期穷尽 + 运行期可见降级」（`const unknown: never`），
-  // 这里也照办：失败方向必须是降级，不是崩。
-  if (initial.kind !== 'engine-default') {
-    const unknownInitialKind: never = initial.kind
-    return {
-      value: AGENT_ENGINE_DEFAULT_CONTROL_VALUE,
-      label: String(unknownInitialKind),
-      description: '',
-    }
-  }
   return {
     value: AGENT_ENGINE_DEFAULT_CONTROL_VALUE,
     label: resolveEngineText(input.locale, initial.label),
@@ -869,8 +856,7 @@ function buildPendingModelRunSummary(
 ): ChatComposerModelRunSummary {
   const state = input.state
   // 引擎名要等声明；声明没到就退到 engineId（判据见 `EngineComposerSurfaceInput.engineId`）。
-  const primaryLabel =
-    state.status === 'ready' ? state.capabilities.engineName : input.engineId
+  const primaryLabel = state.status === 'ready' ? state.capabilities.engineName : input.engineId
   const secondaryKey = ((): MessageKey => {
     switch (state.status) {
       case 'idle':
@@ -917,13 +903,13 @@ function buildSelectedModelRunSummary(
 ): ChatComposerModelRunSummary {
   const engineName = input.ready.capabilities.engineName
   const models =
-    modelSelector.providers.find((provider) => provider.value === modelSelector.provider)
-      ?.models ?? []
+    modelSelector.providers.find((provider) => provider.value === modelSelector.provider)?.models ??
+    []
   const labelOf = (value: string): LooseOptional<string> =>
     models.find((model) => model.value === value)?.label
   const selected = input.selection.model.resolved
   const modelLabel =
-    selected.kind === 'send' ? labelOf(selected.value) ?? selected.value : undefined
+    selected.kind === 'send' ? (labelOf(selected.value) ?? selected.value) : undefined
   // 运行档那一格说的是「本轮跑哪个推理档」。推理档轴不存在（所选模型没有档位）时它无话可说，
   // 整格缺席（组件库据此不渲染）——原先那条「退回去说模型轴的跟随态」已随「跟随」档一起删除。
   const runLabel = reasoning

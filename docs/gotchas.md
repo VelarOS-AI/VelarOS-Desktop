@@ -1,7 +1,6 @@
 # AI 踩坑记录
 
 > 状态：现行防回归手册。这里只保留已经复现、根因明确、仍可能回归的问题。
-> 一次性审计和已完成实施计划见 [archive/readme.md](./archive/readme.md)，产品与技术阶段演进见 [history.md](./history.md)。
 
 记录新坑时必须写清“现象 / 根因 / 解决 / 防回归”。只有症状、没有 owner 和证据的条目不进入本文。
 
@@ -172,7 +171,7 @@
 
 ### 模型反复验证、迟迟不结束任务（工具噪声焦虑）
 
-- **现象**：Agent 在 coding 任务中表现出"焦虑"行为——每次 edit 后立即跑 `typecheck`/`lint`，同一轮改动被验证三到四次，用 `git diff` 或 `read_file` 反复确认已成功的写入，任务逻辑上已完成但模型迟迟不结束。
+- **现象**：Agent 在 coding 任务中表现出"焦虑"行为——每次 edit 后立即跑完整检查，同一轮改动被验证三到四次，用 `git diff` 或 `read_file` 反复确认已成功的写入，任务逻辑上已完成但模型迟迟不结束。
 - **根因**：系统同时存在五个互相叠加的焦虑信号：
   1. **`postToolCodingReminder` 注入时机错误**：`QueryLoop` 在每次 edit 完成后立即注入 reminder，而不是等到模型停止调用工具时（收尾轮）才注入。`SoloStreamLoop` 已经是正确的（只在 `!hasToolUse` 时注入），但子 agent 的 `QueryLoop` 逻辑是反的，导致每次 edit 额外触发一轮 LLM 调用。
   2. **`devEnvironmentContext` 每轮自动注入 system prompt**：`PromptStateBuilder` 每轮都调用 `summarizeCurrentDevEnvironment` 并注入开发环境摘要（活跃项目、git 状态、端口、后台任务、最近失败命令、运行时风险），单条看都有用，叠在一起相当于每轮都在说"环境有变量，去检查"。

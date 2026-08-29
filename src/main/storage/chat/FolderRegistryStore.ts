@@ -3,7 +3,10 @@ import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { isAbsolute, parse, resolve } from 'node:path'
 
-import type { ChatFolderRegistryEntry, ChatFolderRegistrySnapshot } from '@velaros-ai/agent/protocol'
+import type {
+  ChatFolderRegistryEntry,
+  ChatFolderRegistrySnapshot,
+} from '@velaros-ai/agent/protocol'
 import {
   isArray,
   isNonBlankString,
@@ -24,6 +27,7 @@ import {
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
 
 import {
+  type ChatFolderExecutionBindingRecord,
   listFolderEngineMemberSessionIds,
   resolveMemberExecutionBinding,
 } from '../../../shared/chat/folderExecutionBinding'
@@ -107,7 +111,7 @@ class ChatFolderRegistryStore {
    */
   public async resolveExecutionBinding(
     memberSessionId: string
-  ): Promise<Nullable<NonNullable<ChatFolderRegistryEntry['executionBinding']>>> {
+  ): Promise<Nullable<ChatFolderExecutionBindingRecord>> {
     const snapshot = await this.loadAuthoritativeSnapshot()
     const matches = snapshot?.folders.filter((entry) =>
       entry.memberSessionIds.includes(memberSessionId)
@@ -203,9 +207,7 @@ class ChatFolderRegistryStore {
 
     return {
       version: FolderRegistrySchemaVersion,
-      activeFolderId: folders.some((folder) => folder.id === activeFolderId)
-        ? activeFolderId
-        : '',
+      activeFolderId: folders.some((folder) => folder.id === activeFolderId) ? activeFolderId : '',
       folders,
       updatedAt: isNumber(record.updatedAt) ? record.updatedAt : Date.now(),
     }
@@ -217,21 +219,15 @@ class ChatFolderRegistryStore {
   ): Nullable<ChatFolderRegistryEntry> {
     const record = asRecord(value)
     if (!record) return null
+    if (
+      Object.hasOwn(record, 'kind') ||
+      Object.hasOwn(record, 'surfaceScope') ||
+      Object.hasOwn(record, 'executionBinding')
+    )
+      return null
 
     const id = trimmedStringOrEmpty(record.id)
     if (!id) return null
-    const executionBinding = this.normalizeExecutionBinding(record.executionBinding)
-    if (isPresent(record.executionBinding) && !executionBinding) {
-      if (options.strictExecutionBindings)
-        throw new AppError(
-          'INVARIANT',
-          'folders.json 含有非法 executionBinding，已拒绝执行体路由。',
-          undefined,
-          { folderId: id }
-        )
-      return null
-    }
-
     const memberSessionIds = isArray(record.memberSessionIds)
       ? record.memberSessionIds.filter((memberId): memberId is string => isNonBlankString(memberId))
       : []
@@ -240,7 +236,7 @@ class ChatFolderRegistryStore {
       record.memberExecutionBindings,
       { folderId: id, memberSessionIdSet, strict: !!options.strictExecutionBindings }
     )
-    // 绑定本体非法 = 权威源坏了，与 folder 级同款 fail-closed（见上）：宽容读到这里就得停，
+    // 绑定本体非法 = 权威源坏了；宽容读到这里也必须停止，
     // 否则「读不懂的绑定」会被降级成「没有绑定」，等于把外部引擎会话悄悄路由回 Solo 运行时。
     if (!memberExecutionBindings) return null
     const archivedMemberIds = new Set<string>()
@@ -270,10 +266,7 @@ class ChatFolderRegistryStore {
       isPinned: !!record.isPinned,
       sidebarOrder: numberOrNull(record.sidebarOrder),
       archivedAt: numberOrNull(record.archivedAt),
-      // 注：存量 folders.json 里的 `surfaceScope`/`kind` 死轴在这里被**读时丢弃**（不迁移文件）：
-      // 归一化只写回本对象列出的字段，旧字段读进来即消失，下一次落盘自然不再出现。
       archivedMembers,
-      executionBinding,
       memberExecutionBindings,
       createdAt: isNumber(record.createdAt) ? record.createdAt : Date.now(),
       updatedAt: isNumber(record.updatedAt) ? record.updatedAt : Date.now(),
@@ -281,13 +274,13 @@ class ChatFolderRegistryStore {
       activeMemberSessionId: isString(record.activeMemberSessionId)
         ? record.activeMemberSessionId
         : (memberSessionIds[0] ?? ''),
-    } satisfies Record<keyof ChatFolderRegistryEntry, unknown>
+    } satisfies ChatFolderRegistryEntry
   }
 
   /**
    * 成员级执行体绑定的归一化（**写入面唯一权威**，见 shared/chat/folderExecutionBinding）。
    *
-   * 绑定本体按 folder 级同款规则逐条校验；非法时返回 null 让调用方走 fail-closed 分支。
+   * 绑定本体逐条校验；非法时返回 null 让调用方走 fail-closed 分支。
    * 孤儿绑定（指不到本 folder 成员）与重复成员静默丢弃：与 `archivedMembers` 同款，
    * 它们影响不到路由——路由是先按成员归属找 folder，再在 folder 内查表。
    */
@@ -323,7 +316,9 @@ class ChatFolderRegistryStore {
     return bindings
   }
 
-  private normalizeExecutionBinding(value: unknown): ChatFolderRegistryEntry['executionBinding'] {
+  private normalizeExecutionBinding(
+    value: unknown
+  ): LooseOptional<ChatFolderExecutionBindingRecord> {
     const record = asRecord(value)
     if (!record || record.kind !== 'engine') return undefined
     if (record.engineId !== 'claude-code' && record.engineId !== 'codex') return undefined
@@ -343,23 +338,7 @@ class ChatFolderRegistryStore {
     this.assertNewExecutionBindingProjectRoots(previous, next)
     if (!previous) return
     this.assertUniqueMemberOwnership(previous)
-    const previousById = new Map(previous.folders.map((folder) => [folder.id, folder]))
-    for (const folder of next.folders) {
-      const before = previousById.get(folder.id)
-      if (!before) continue
-      const beforeBinding = JSON.stringify(before.executionBinding ?? null)
-      const nextBinding = JSON.stringify(folder.executionBinding ?? null)
-      if (beforeBinding !== nextBinding)
-        throw userFacingError(
-          'VALIDATION',
-          'folder 执行体绑定创建后不可变；切换 Solo/引擎或更换引擎必须新建 folder。',
-          { key: 'errors.chatFolder.folderBindingImmutable' },
-          { context: { folderId: folder.id } }
-        )
-    }
-
-    // 只锁 folder 还不够：renderer 若把一个既有 Solo 成员挪进 engine folder，仍能间接换执行体。
-    // 因此同一成员只要在前后快照都存在，它看到的执行体绑定也必须逐字不变。
+    // 同一成员只要在前后快照都存在，它的执行体绑定就必须逐字不变。
     const previousMemberBindings = this.memberExecutionBindings(previous)
     const nextMemberBindings = this.memberExecutionBindings(next)
     for (const [memberSessionId, beforeBinding] of previousMemberBindings) {
@@ -382,19 +361,12 @@ class ChatFolderRegistryStore {
     const previousMembers = new Set(
       previous?.folders.flatMap((folder) => folder.memberSessionIds) ?? []
     )
-    const previousFolderIds = new Set(previous?.folders.map((folder) => folder.id) ?? [])
-    // 校验对象 = **本次新出现的每一条绑定**：folder 级看新 folder，成员级看新成员。
-    // 只看新 folder 会漏掉「在既有 folder 里新建一个外部 agent 工作区」这条路径——
-    // 那正是绑定下沉之后的主路径。
+    // 校验本次新出现的每一条成员绑定。
     const pendingRoots: Array<{ folderId: string; workspaceRoot: string }> = next.folders.flatMap(
-      (folder) => [
-        ...(folder.executionBinding && !previousFolderIds.has(folder.id)
-          ? [{ folderId: folder.id, workspaceRoot: folder.executionBinding.workspaceRoot }]
-          : []),
-        ...(folder.memberExecutionBindings ?? [])
+      (folder) =>
+        (folder.memberExecutionBindings ?? [])
           .filter((entry) => !previousMembers.has(entry.memberSessionId))
-          .map((entry) => ({ folderId: folder.id, workspaceRoot: entry.workspaceRoot })),
-      ]
+          .map((entry) => ({ folderId: folder.id, workspaceRoot: entry.workspaceRoot }))
     )
     for (const pending of pendingRoots) {
       const { folderId, workspaceRoot } = pending
@@ -426,7 +398,10 @@ class ChatFolderRegistryStore {
         throw userFacingError(
           'VALIDATION',
           '外部引擎 workspaceRoot 不能是文件系统根目录或用户主目录；请选择具体项目目录。',
-          { key: 'errors.chatFolder.workspaceRootTooBroad', params: { workspaceRoot: canonicalRoot } },
+          {
+            key: 'errors.chatFolder.workspaceRootTooBroad',
+            params: { workspaceRoot: canonicalRoot },
+          },
           { context: { folderId, workspaceRoot: canonicalRoot } }
         )
     }
@@ -452,17 +427,17 @@ class ChatFolderRegistryStore {
     }
   }
 
-  /**
-   * 逐成员的**生效**绑定（成员级优先、回落 folder 级）。不可变性校验按它比对：
-   * 成员挪去别的 folder、或有人给既有成员补一条绑定，都会在这里被抓住。
-   */
+  /** 逐成员的生效绑定；不可变性校验按它比对。 */
   private memberExecutionBindings(
     snapshot: ChatFolderRegistrySnapshot
-  ): Map<string, ChatFolderRegistryEntry['executionBinding']> {
-    const bindings = new Map<string, ChatFolderRegistryEntry['executionBinding']>()
+  ): Map<string, LooseOptional<ChatFolderExecutionBindingRecord>> {
+    const bindings = new Map<string, LooseOptional<ChatFolderExecutionBindingRecord>>()
     for (const folder of snapshot.folders)
       for (const memberSessionId of folder.memberSessionIds)
-        bindings.set(memberSessionId, toOptional(resolveMemberExecutionBinding(folder, memberSessionId)))
+        bindings.set(
+          memberSessionId,
+          toOptional(resolveMemberExecutionBinding(folder, memberSessionId))
+        )
     return bindings
   }
 

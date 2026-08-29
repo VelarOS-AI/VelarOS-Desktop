@@ -1,22 +1,10 @@
 /** Desktop System IPC contracts. */
 
-import type {
-  SystemBackgroundTaskTerminateResult,
-  SystemDefaultEditorId,
-} from '@velaros-ai/system/contracts'
+import type { SystemBackgroundTaskTerminateResult } from '@velaros-ai/system/contracts'
 
 import type { ModSettingsDeclaration } from './desktopModSettingsContracts'
 import type { ModShellContributionDeclaration } from './desktopModShellContracts'
 import type { DesktopSessionRequest } from './desktopSpaceContracts'
-
-export interface SystemDefaultEditorOption {
-  id: SystemDefaultEditorId
-  label: string
-  available: boolean
-  applicationPath: Nullable<string>
-  commandPath: Nullable<string>
-  iconDataUrl: Nullable<string>
-}
 
 export type SystemBackgroundTasksChangedKind = 'recorded' | 'terminated'
 
@@ -41,7 +29,6 @@ export interface SystemRelaunchAppRequest {
 
 export interface SystemPathActionRequest extends DesktopSessionRequest {
   path: string
-  editor?: SystemDefaultEditorId
 }
 
 export interface SystemLocalAttachmentFileRequest extends DesktopSessionRequest {
@@ -72,10 +59,6 @@ export interface SystemLocalAttachmentFileWriteResult {
   path: string
   size: number
   lastModified: number
-}
-
-export interface SystemOpenPathOptions {
-  editor?: SystemDefaultEditorId
 }
 
 export interface SystemSessionBackgroundTasksTerminateRequest {

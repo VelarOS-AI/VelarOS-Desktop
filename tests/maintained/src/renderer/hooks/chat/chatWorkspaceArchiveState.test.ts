@@ -122,11 +122,7 @@ void describe('workspace-level archive state', () => {
   void test('folder restore stays whole after a member-level round trip inside it', () => {
     const folderArchived = archiveFolderInChatState(createTwoWorkspaceState(), 'folder-1', 110)
     // 归档 folder 内单独归档一个成员是合法组合（正交），且不影响 folder 级恢复的完整性。
-    const memberArchived = archiveFolderMemberInChatState(
-      folderArchived,
-      'system-workspace',
-      120
-    )
+    const memberArchived = archiveFolderMemberInChatState(folderArchived, 'system-workspace', 120)
     assert.equal(memberArchived.folders[0].archivedAt, 110)
     assert.deepEqual(memberArchived.folders[0].archivedMembers, [
       { memberSessionId: 'system-workspace', archivedAt: 120 },
@@ -157,9 +153,7 @@ void describe('workspace-level archive state', () => {
     assert.equal(unarchiveFolderInChatState(archived, 'folder-1').folders[0].isPinned, true)
   })
 
-  // 上一版降解产物（folder 未归档 + 其余成员散成独立归档）仍是新模型下的合法形状：
-  // 读回来不炸、不迁移文件，就落在「对话内的工作区」那一档，逐个恢复即可。
-  void test('reads the legacy degraded shape as plain member-level archives', () => {
+  void test('reads member-level archives independently from the folder archive state', () => {
     const state = createTwoWorkspaceState()
     const folders = restoreFoldersFromRegistry(
       {
@@ -178,10 +172,7 @@ void describe('workspace-level archive state', () => {
     )
 
     assert.equal(folders[0].archivedAt, null)
-    const restored = unarchiveFolderMemberInChatState(
-      { ...state, folders },
-      'project-workspace'
-    )
+    const restored = unarchiveFolderMemberInChatState({ ...state, folders }, 'project-workspace')
     assert.deepEqual(restored.folders[0].archivedMembers, [])
   })
 

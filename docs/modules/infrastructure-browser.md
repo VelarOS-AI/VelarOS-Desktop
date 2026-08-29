@@ -52,7 +52,7 @@
 - **浏览器工具在绑根空间客居**：七页 browser 分类对 `binding === 'root'` 的空间（project，以及继承 project 配方的标准 Mod 空间）声明为**可用但不常驻**（mod 贡献里只写 `availableInSpaces`，不写 `residentInSpaces`）。目的是让「起服务，打开 localhost:3000 看看渲染对不对」这件前端最高频的事在项目空间里做得成——`browser:enter_site` 没有 `isAvailable` 门，可自举，其余工具随后可用。常驻档仍只属于浏览器空间。
 - 提供 browser 工具 schema 和执行入口。
 - 将页面 ready 后的 snapshot/recipe artifact 写入 browser workspace。
-- **站点工作区按站点分格，不按会话**（`<userData>/browser-sites/<site>`，与登录态全局 partition、站点记忆按 origin 分格同轴，兑现空间 manifest 的 `identityStrategy: 'origin'`）。旧的会话内路径（`<session>/browser/<site>`）作为只读历史根挂在 `BrowserSiteContext.legacyWorkspaceRoots` 上：**写只写新位置，读不到才回退**，列目录取并集且同名以新位置为准。刻意不做一次性搬迁脚本——搬迁要在启动路径上遍历用户全部会话目录，搬到一半失败比不搬更糟。用户脚本随之升格成 `<userData>/browser-sites/_user-scripts`（跨会话共享）。
+- **站点工作区按站点分格，不按会话**（`<userData>/browser-sites/<site>`，与登录态全局 partition、站点记忆按 origin 分格同轴，兑现空间 manifest 的 `identityStrategy: 'origin'`）。用户脚本放在 `<userData>/browser-sites/_user-scripts`，跨会话共享。
 - **制品面板的「干跑 recipe」走 IPC 直调**（`Browser_DryRunRecipe` → `DesktopBrowserService.dryRunRecipe` → `runBrowserRecipeDryRun`），与模型走的 `browser:recipe action=run_skeleton dryRun=true` 共用同一个执行器，结果落在面板自己的预览区。UI 动作不许往输入框塞一句点名工具的提示词：那段字符串与工具契约没有任何机械联系，工具收门面之后没有门拦得住它。
 - `@velaros-ai/browser/composition` 只把受控页面投影为 renderer-neutral 的 active、activation token、
   page 元数据和宿主 render boundary；它不拥有 Electron、WebView、CDP、IPC 或 Chat。

@@ -13,13 +13,7 @@ import {
 } from '@velaros-ai/system'
 import { shell } from 'electron'
 
-import type { DesktopIntegrationDescriptor, SystemOpenPathOptions } from '@velaros/ipc'
-
-import {
-  getSystemDefaultEditorDefinition,
-  SystemDefaultEditorLightId,
-  SystemDefaultEditorSystemId,
-} from '@shared/constants/defaultEditor'
+import type { DesktopIntegrationDescriptor } from '@velaros/ipc'
 
 import { shellEnvService } from '../../../../../main/storage/core/ShellEnv'
 import type { SystemPaths } from '../Path'
@@ -45,32 +39,10 @@ class BuiltInIntegration implements SystemIntegration {
   /**
    * 打开路径。
    *
-   * editor 为 system 时走 Electron shell.openPath；否则使用配置里的编辑器命令/应用打开。
+   * 使用 Electron shell.openPath 交给系统处理。
    */
-  public async openPath(
-    path: string,
-    options: SystemOpenPathOptions = {}
-  ): Promise<SystemOpenPathResult> {
+  public async openPath(path: string): Promise<SystemOpenPathResult> {
     const resolvedPath = this.systemPaths.resolvePath(path)
-    const editor = options.editor ?? SystemDefaultEditorSystemId
-
-    // Light 独立文件窗随内嵌 workbench 摘除退场（desktop 项目区终形,Light 归 workbench）:
-    // 历史配置里的 velaros-light 默认编辑器一律回落系统默认打开,不再拉起 /light 窗口。
-    if (editor === SystemDefaultEditorLightId) return this.openPathWithSystemDefault(resolvedPath)
-
-    if (editor !== SystemDefaultEditorSystemId) {
-      const definition = getSystemDefaultEditorDefinition(editor)
-
-      await this.openPathWithEditor(resolvedPath, definition)
-
-      return {
-        path: resolvedPath,
-        opened: true,
-        editor,
-        application: definition.label,
-      }
-    }
-
     return this.openPathWithSystemDefault(resolvedPath)
   }
 
@@ -83,7 +55,7 @@ class BuiltInIntegration implements SystemIntegration {
     return {
       path: resolvedPath,
       opened: true,
-      editor: SystemDefaultEditorSystemId,
+      editor: 'system',
       application: undefined,
     }
   }
@@ -147,20 +119,6 @@ class BuiltInIntegration implements SystemIntegration {
         resolve()
       })
     })
-  }
-
-  /** 使用指定编辑器打开路径。 */
-  private async openPathWithEditor(
-    path: string,
-    editor: { label: string; darwinApplication?: string; command?: string }
-  ): Promise<void> {
-    const commandSpec = platformCompatibility.getOpenPathWithEditorCommandSpec(path, editor)
-    if (commandSpec) {
-      await this.spawnCommand(commandSpec.file, commandSpec.args)
-      return
-    }
-
-    throw new AppError('PLATFORM', `当前平台不支持使用 ${editor.label} 打开路径。`)
   }
 }
 

@@ -16,7 +16,6 @@ import {
   IpcChannel,
   isDebugOnlySettingsTabRoute,
   isSettingsTabRouteId,
-  resolveSettingsTabRoute,
   type SystemContextGovernanceConfig,
 } from '@velaros/ipc'
 
@@ -215,22 +214,12 @@ function createDesktopHookControlPlaneAdapters(
         )
       }
 
-      // 已并入通用「扩展」页的旧 tab（技能 / Agents）在这里就折到落点：路由与回报同一个值，
-      // 否则命令回的是 `plugins`、界面停在 `extensions`，自证截图与返回体对不上。
-      const resolvedSettingsTab = isSettingsTabRouteId(settingsTab)
-        ? resolveSettingsTabRoute(settingsTab)
-        : settingsTab
-      // `--tab mods` 走得比重定向更准：注册表已是独立页面，直接落 `/mods`。
-      //
-      // 通用重定向把它折到「扩展」（那里也列已装 mod，深链/书签不会掉进空白页），但 headless
-      // 与 AI 引导要的是**目标页面本身**——折到聚合页等于让自证截图拍到一个近似的地方。
-      // 回报体里的 page 一并改写，否则命令说 `settings`、界面停在 `/mods`，又是一处对不上。
       const navigatedPage =
         command.page === 'settings' && settingsTab === 'mods' ? 'mods' : command.page
       const route =
         navigatedPage === 'settings'
           ? buildMainSettingsWindowRoute({
-              tab: toOptional(resolvedSettingsTab),
+              tab: toOptional(settingsTab),
               focus: toOptional(normalizeHookText(command.settingsFocus)),
               request: Date.now(),
             })
@@ -249,7 +238,7 @@ function createDesktopHookControlPlaneAdapters(
         navigated: true,
         page: navigatedPage,
         route,
-        settingsTab: navigatedPage === 'settings' ? toNullable(resolvedSettingsTab) : null,
+        settingsTab: navigatedPage === 'settings' ? toNullable(settingsTab) : null,
       }
     },
     configOp: async (command, authorization) => {

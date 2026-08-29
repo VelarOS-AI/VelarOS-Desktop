@@ -299,7 +299,8 @@ async function promote(arguments_: Arguments): Promise<void> {
       .filter(Boolean),
   })
   const output = resolve(
-    optionalFlag(arguments_, 'output') ?? join(DesktopRoot, 'artifacts/agent-lab/cases', `${id}.json`)
+    optionalFlag(arguments_, 'output') ??
+      join(DesktopRoot, 'artifacts/agent-lab/cases', `${id}.json`)
   )
   process.stdout.write(`${await writeRealTaskCase(output, taskCase)}\n`)
 }
@@ -418,7 +419,9 @@ async function probe(arguments_: Arguments): Promise<void> {
   )
   const job = jobFor(journey, executor(arguments_), 'driver-probe', output)
   if (booleanFlag(arguments_, 'plan')) {
-    process.stdout.write(`${JSON.stringify({ job, journey, modelSelection: selection }, null, 2)}\n`)
+    process.stdout.write(
+      `${JSON.stringify({ job, journey, modelSelection: selection }, null, 2)}\n`
+    )
     return
   }
   const archives = await execute(job, journey)
@@ -517,7 +520,9 @@ async function sample(arguments_: Arguments): Promise<void> {
         `${sampleId}${modelSelectionSuffix(selection)}`
       )
   )
-  const activePath = resolve(optionalFlag(arguments_, 'active') ?? join(directory, 'active-run.json'))
+  const activePath = resolve(
+    optionalFlag(arguments_, 'active') ?? join(directory, 'active-run.json')
+  )
   const conversationId = createAgentLabConversationId(executorId)
   const planned = sampled.tasks.map((task) => ({
     id: task.id,
@@ -715,10 +720,12 @@ async function abortObserved(arguments_: Arguments): Promise<void> {
   process.stdout.write(`${JSON.stringify({ sessionId, aborted: true, reason }, null, 2)}\n`)
 }
 
-async function completedScenarioArchives(directory: string): Promise<Array<{
-  readonly taskOutput: string
-  readonly archive: RunArchive
-}>> {
+async function completedScenarioArchives(directory: string): Promise<
+  Array<{
+    readonly taskOutput: string
+    readonly archive: RunArchive
+  }>
+> {
   const runsRoot = join(directory, 'runs')
   const taskDirectories = await readdir(runsRoot, { withFileTypes: true })
   const archives: Array<{ taskOutput: string; archive: RunArchive }> = []
@@ -735,8 +742,8 @@ async function completedScenarioArchives(directory: string): Promise<Array<{
       }
     }
   }
-  return archives.sort((left, right) =>
-    left.archive.manifest.startedAt - right.archive.manifest.startedAt
+  return archives.sort(
+    (left, right) => left.archive.manifest.startedAt - right.archive.manifest.startedAt
   )
 }
 
@@ -751,7 +758,9 @@ async function observedScenarioSummary(
 }> {
   const summaries = await Promise.all(
     roots.map((root) =>
-      readFile(join(root, sessionId, 'analysis.json'), 'utf8').then(JSON.parse).catch(() => null)
+      readFile(join(root, sessionId, 'analysis.json'), 'utf8')
+        .then(JSON.parse)
+        .catch(() => null)
     )
   )
   const peaks = summaries.flatMap((value) =>
@@ -806,7 +815,9 @@ async function analyzeSample(arguments_: Arguments): Promise<void> {
     .then(JSON.parse)
     .catch(() => null)
   const seed =
-    typeof rootDiagnostics?.seed === 'number' ? rootDiagnostics.seed : integerFlag(arguments_, 'seed', 0)
+    typeof rootDiagnostics?.seed === 'number'
+      ? rootDiagnostics.seed
+      : integerFlag(arguments_, 'seed', 0)
   const scenarios = []
   for (const { taskOutput, archive } of await completedScenarioArchives(directory)) {
     const taskCase = getDesktopRealTask(archive.journey.id)
@@ -901,15 +912,19 @@ async function analyzeSample(arguments_: Arguments): Promise<void> {
     writeFile(join(directory, 'supervisor-report.html'), supervisorReportHtml(result), 'utf8'),
   ])
   process.stdout.write(
-    `${JSON.stringify({
-      output: join(directory, 'supervisor-analysis.json'),
-      report: join(directory, 'supervisor-report.html'),
-      scenarios: scenarios.map((scenario) => ({
-        taskId: scenario.taskId,
-        rawOutcome: scenario.diagnostics.outcome,
-        revisedContractOutcome: scenario.revisedContractPostCheck.outcome,
-      })),
-    }, null, 2)}\n`
+    `${JSON.stringify(
+      {
+        output: join(directory, 'supervisor-analysis.json'),
+        report: join(directory, 'supervisor-report.html'),
+        scenarios: scenarios.map((scenario) => ({
+          taskId: scenario.taskId,
+          rawOutcome: scenario.diagnostics.outcome,
+          revisedContractOutcome: scenario.revisedContractPostCheck.outcome,
+        })),
+      },
+      null,
+      2
+    )}\n`
   )
 }
 
@@ -985,12 +1000,11 @@ async function platformRuntimeDigestPaths(root: string): Promise<readonly string
   return [
     'package.json',
     'bun.lock',
-    ...packageNames
-      .filter((entry) => entry.isDirectory())
-      .flatMap((entry) => [
-        join('packages', entry.name, 'package.json'),
-        join('packages', entry.name, 'src'),
-      ]),
+    ...packageNames.flatMap((entry) =>
+      entry.isDirectory()
+        ? [join('packages', entry.name, 'package.json'), join('packages', entry.name, 'src')]
+        : []
+    ),
   ]
 }
 

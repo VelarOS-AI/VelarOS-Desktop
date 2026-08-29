@@ -58,7 +58,6 @@ const DesktopSourceAliases = {
   '@shared': './src/shared',
 }
 
-const FastDevFallbackArgs = ['node_modules/.bin/electron-vite', 'dev']
 const ElectronStopTimeoutMs = 5_000
 const ElectronKillTimeoutMs = 1_000
 const DevFastElectronPidFile = join(process.cwd(), 'node_modules/.cache/velaros-dev/electron.pid')
@@ -88,11 +87,6 @@ function parseArgs(argv) {
 
     if (arg === '--build-only') {
       options.buildOnly = true
-      continue
-    }
-
-    if (arg === '--vite-main') {
-      options.useViteMain = true
       continue
     }
 
@@ -153,10 +147,7 @@ function parseArgs(argv) {
       continue
     }
 
-    if (arg.startsWith('-')) {
-      options.useViteMain = true
-      continue
-    }
+    if (arg.startsWith('-')) throw new Error(`未知开发参数：${arg}`)
 
     options.root = resolve(arg)
   }
@@ -213,8 +204,7 @@ function parseValueOption(argv, index, arg) {
 
 function applyValueOption(options, name, value) {
   if (value === undefined) {
-    options.useViteMain = true
-    return
+    throw new Error(`开发参数 --${name} 缺少值`)
   }
 
   switch (name) {
@@ -252,7 +242,7 @@ function applyValueOption(options, name, value) {
       options.sourcemap = parseBooleanOption(value)
       break
     default:
-      options.useViteMain = true
+      throw new Error(`未知开发参数：--${name}`)
   }
 }
 
@@ -839,7 +829,7 @@ async function startRendererAndElectron(options) {
 
   if (options.watchElectron) {
     watchElectronEntrypoints(options, server, electronRuntime)
-    setupManualElectronRestart(server, electronRuntime)
+    setupManualElectronRestart(options, server, electronRuntime)
   }
   const disposeLinkedWorkspaceWatch = watchLinkedWorkspacePackages(options, server, electronRuntime)
 
@@ -1053,19 +1043,33 @@ function watchElectronEntrypoints(options, server, electronRuntime) {
   server.watcher.on('unlink', scheduleRebuild)
 }
 
-function setupManualElectronRestart(server, electronRuntime) {
+function setupManualElectronRestart(options, server, electronRuntime) {
   if (!process.stdin.isTTY) return
 
   server.config.logger.info(
     'main/preload changes rebuild without killing the app; type "r" + Enter to restart Electron.\n'
   )
+  let manualRestartChain = Promise.resolve()
   process.stdin.setEncoding('utf8')
   process.stdin.resume()
   process.stdin.on('data', (chunk) => {
     const command = chunk.trim().toLowerCase()
     if (command !== 'r' && command !== 'rs' && command !== 'restart') return
 
-    void electronRuntime.restart()
+    manualRestartChain = manualRestartChain
+      .catch(() => undefined)
+      .then(async () => {
+        const elapsedMs = await buildElectronEntrypoints(options)
+        server.config.logger.info(
+          `electron main/preload refreshed before restart in ${elapsedMs}ms`
+        )
+        await electronRuntime.restart()
+      })
+      .catch((error) => {
+        server.config.logger.error(
+          `error refreshing electron main/preload before restart:\n${error.stack ?? error.message}`
+        )
+      })
   })
 }
 
@@ -1100,36 +1104,9 @@ async function restartElectron(options, server, electronRuntime) {
   }
 }
 
-function runViteMainFallback(argv) {
-  const child = spawn(process.execPath, [...FastDevFallbackArgs, ...toViteMainFallbackArgs(argv)], {
-    cwd: process.cwd(),
-    stdio: 'inherit',
-  })
-  child.on('close', (code) => process.exit(code ?? 0))
-}
-
-function toViteMainFallbackArgs(argv) {
-  const fastOnlyFlags = new Set([
-    '--auto-restart-main',
-    '--build-only',
-    '--bind-data-component',
-    '--no-auto-restart-main',
-    '--no-bind-data-component',
-    '--no-main-watch',
-    '--vite-main',
-  ])
-
-  return argv.filter((arg) => !fastOnlyFlags.has(arg))
-}
-
 async function main() {
   const argv = process.argv.slice(2)
   const options = parseArgs(argv)
-
-  if (options.useViteMain || isEnabledEnv(process.env.VELAROS_DEV_USE_VITE_MAIN)) {
-    runViteMainFallback(argv)
-    return
-  }
 
   const logger = createLogger(options.logLevel)
   const elapsedMs = await buildElectronEntrypoints(options)

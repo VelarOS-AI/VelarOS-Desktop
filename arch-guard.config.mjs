@@ -20,7 +20,7 @@ import velaros from '@velaros/arch-guard-velaros'
  *   bun run check:architecture:changed:fix # 只修当前 git diff + 未跟踪文件
  *   bun run check:architecture:verify     # CI / AI agent 友好的一行总结
  *   bun run check:architecture -- src/main/foo.ts packages/core/src/bar.ts
- *                                          # 像 eslint 一样按指定文件 / 目录 / glob 跑
+ *                                          # 按指定文件 / 目录 / glob 跑
  *   bun run check:architecture:list       # 列出所有已注册 check
  *   bun run check:architecture:baseline   # 跑一遍并把所有违规写入 .arch-guard/baseline.json
  *
@@ -34,9 +34,9 @@ import velaros from '@velaros/arch-guard-velaros'
  *   },
  *
  * 需要整体关闭项目专属架构规则时：
- *   plugins: [velaros({ includeProjectArchitectureChecks: false, includeLegacyVelarosChecks: false })],
+ *   plugins: [velaros({ includeProjectArchitectureChecks: false })],
  *
- * 还想临时屏蔽某条 monolithic legacy check 内的一段时（剩余 5 条 legacy）：
+ * 还想临时屏蔽某条项目检查内的一段时：
  *   rules: {
  *     'velaros/source-layer-boundaries': {
  *       suppressSections: ['Renderer IPC discipline'],
@@ -51,7 +51,7 @@ export default defineConfig({
     'comments/responsibility-comment-drift': { severity: 'warning' },
     'code-style/prefer-boolean-data-attributes': { severity: 'error' },
     'code-style/prefer-conditional-jsx-and': { severity: 'error' },
-    // —— 存量债务棘轮门（历史盘点见 docs/archive/audits/debt-census-2026-07.md §6）——
+    // —— 存量债务棘轮门 ——
     // 这些门要拦净新违规，须为 error（plugin 会把 code-style 默认降一级，此处显式钉回）。
     // 存量由 .arch-guard/baseline.json 逐条豁免，只降不升；新增即红。
     'code-style/forbid-double-cast-bridge': { severity: 'error' },

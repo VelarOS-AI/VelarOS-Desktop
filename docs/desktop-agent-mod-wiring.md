@@ -56,14 +56,14 @@ MainServices.warmup
 
 ## 二、宿主自述（AgentModHostProfile）
 
-| 字段                 | 取值                                           | 来源                                |
-| -------------------- | ---------------------------------------------- | ----------------------------------- |
-| `hostId` / `shellId` | `desktop`                                      | 常量                                |
-| `velarosVersion`     | `Kernel.version`（Kernel module API 轴）        | `@velaros-ai/kernel/runtime`        |
-| `agentApiVersion`    | `AgentCapabilityApiVersion`                    | `@velaros-ai/agent/protocol/agent-capability` |
-| `shellVersion`       | `app.getVersion()`                             | Electron                            |
-| `supportedAxes`      | **由落点表派生**（七轴）                        | 见下                                |
-| `allowedTrustLevels` | `bundled-official` / `marketplace-signed` / `local-dev` | 签名门的实处在安装器（ModSignature） |
+| 字段                 | 取值                                                    | 来源                                          |
+| -------------------- | ------------------------------------------------------- | --------------------------------------------- |
+| `hostId` / `shellId` | `desktop`                                               | 常量                                          |
+| `velarosVersion`     | `Kernel.version`（Kernel module API 轴）                | `@velaros-ai/kernel/runtime`                  |
+| `agentApiVersion`    | `AgentCapabilityApiVersion`                             | `@velaros-ai/agent/protocol/agent-capability` |
+| `shellVersion`       | `app.getVersion()`                                      | Electron                                      |
+| `supportedAxes`      | **由落点表派生**（七轴）                                | 见下                                          |
+| `allowedTrustLevels` | `bundled-official` / `marketplace-signed` / `local-dev` | 签名门的实处在安装器（ModSignature）          |
 
 **支持名单由落点派生，不手写**：`DesktopAgentModAxisSinkNames`（`kernel/AgentModRuntime.ts`）
 把每条轴映到它的落点（`DesktopAgentModSinks` 的字段名，或 `loader-seams`），`supportedAxes` 与
@@ -136,9 +136,9 @@ pack 目录里必须有 `velaros.mod.json`（分节信封：`module` / `agent` /
 | 面                                  | 语义                                                                                            |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `list()`                            | 安装根 `storage/mods/<pack>/` 逐目录扫描 ∪ 注册表登记的外部目录；身份与版本现读 manifest 不缓存 |
-| `setEnabled(id, enabled)`           | 只写 `storage/mods/mod-registry.json` 的停用位（默认启用）                                      |
+| `setEnabled(id, enabled)`           | 只写 `storage/mods/mod-registry.json` 的显式启用/停用覆盖位                                     |
 | `installFromDirectory(dir)`         | 校验有可读 manifest 后**原地登记**（不复制文件）                                                |
-| `createDesktopAgentModPackReader()` | Loader 的有界 manifest/binding 端口：文本贡献直读，command Hook/Tool 转受控子进程 binding         |
+| `createDesktopAgentModPackReader()` | Loader 的有界 manifest/binding 端口：文本贡献直读，command Hook/Tool 转受控子进程 binding       |
 
 `tools` 与 `hooks` 都只有一套 Loader 语义：官方编译期给函数/`VelaTool` binding，外部
 `.velarmod` 由 `handler.type="command"` 在 reader 边界物化同形 binding。磁盘代码不 import 进
@@ -355,14 +355,14 @@ customAgentFileStore                   // 来源③：storage/agents/*.md（用�
 
 ### 10.1 生命周期（discover → validate → resolve → install → uninstall/rollback）
 
-| 面            | 落法                                                                                                                                                                                                                                                 |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **discover**  | `list()` 合成三源：① **managed 安装**（版本化寻址 `storage/mods/<id>/<version>/`，活跃版本住注册表）② **legacy 平铺**（`<id>/velaros.mod.json`，registry v1 遗留照读）③ **external 登记**（local-dev 原地目录）。bundled 走构建图不经安装器（§三）。 |
-| **validate**  | 信封身份（module 节 id/version）+ **签名门**（见 10.2）；engines / 工具名唯一 / 冲突拒载归领域 Loader（`assembleAgentMods`），安装器只做落盘前的身份与签名校验。                                                                                     |
-| **resolve**   | 平铺 + 冲突拒载归 Loader；安装器侧对同 id 让位给 external（用户手写的赢，与技能/agent 轴一字不差）。                                                                                                                                                 |
-| **install**   | `installStagedPack(dir)`：读身份 → 签名门 → 复制到 `<id>/<version>/` → 注册表记活跃版本（前一版本进 `previousVersion` 供回滚，更早版本清掉只留一档窗口）。**下载不在本层**：市场客户端把「下载→解压好的暂存目录」交进来，storage 层只管落盘。        |
-| **uninstall** | 两段式（§3.7）：第一段停用（`setEnabled(id,false)`，摘贡献、数据孤儿保全）；第二段 `uninstall(id,{clearData})`——`false` 解除登记但**保留盘上产物**，`true` 才删。**永不静默硬删**。                                                                  |
-| **rollback**  | `rollback(id)`：活跃版本切回 `previousVersion`（目录已保留），当前版本降为可再回滚档。                                                                                                                                                               |
+| 面            | 落法                                                                                                                                                                                                                                          |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **discover**  | `list()` 合成三源：① **managed 安装**（版本化寻址 `storage/mods/<id>/<version>/`，活跃版本住注册表）② **external 登记**（local-dev 原地目录）③ **bundled 官方包**（随构建图注入）。                                                           |
+| **validate**  | 信封身份（module 节 id/version）+ **签名门**（见 10.2）；engines / 工具名唯一 / 冲突拒载归领域 Loader（`assembleAgentMods`），安装器只做落盘前的身份与签名校验。                                                                              |
+| **resolve**   | 冲突拒载归 Loader；安装器侧对同 id 让位给 external（用户手写的赢，与技能/agent 轴一字不差）。                                                                                                                                                 |
+| **install**   | `installStagedPack(dir)`：读身份 → 签名门 → 复制到 `<id>/<version>/` → 注册表记活跃版本（前一版本进 `previousVersion` 供回滚，更早版本清掉只留一档窗口）。**下载不在本层**：市场客户端把「下载→解压好的暂存目录」交进来，storage 层只管落盘。 |
+| **uninstall** | 两段式（§3.7）：第一段停用（`setEnabled(id,false)`，摘贡献、数据孤儿保全）；第二段 `uninstall(id,{clearData})`——`false` 解除登记但**保留盘上产物**，`true` 才删。**永不静默硬删**。                                                           |
+| **rollback**  | `rollback(id)`：活跃版本切回 `previousVersion`（目录已保留），当前版本降为可再回滚档。                                                                                                                                                        |
 
 ### 10.2 签名是安全门（Ed25519，挪用邀请码密码学基建）
 
@@ -385,9 +385,8 @@ customAgentFileStore                   // 来源③：storage/agents/*.md（用�
 
 ### 10.3 版本化寻址与回滚落盘
 
-managed 安装的盘上结构从 latest-only 的 `mods/<id>/` 改为 `mods/<id>/<version>/`；活跃版本由注册表
-（v2）的 `installed[id].activeVersion` 寻址，`previousVersion` 保留一档回滚窗口。注册表 v2
-（`{ disabled, external, installed }`）对 v1（`{ disabled, external }`）**宽容读回落空 installed**，不需要迁移器改盘。
+managed 安装使用 `mods/<id>/<version>/`；活跃版本由注册表的 `installed[id].activeVersion` 寻址，
+`previousVersion` 保留一档回滚窗口。首次启动没有注册表时使用空安装态。
 
 ### 10.4 外置插件闭集（AppResourcePluginId）
 
@@ -450,9 +449,8 @@ kernel/ModMarketClient.ts            // area='skill' | 'agent' 两个实例
 | mod pack id | `market.skill.<id>` / `market.agent.<id>` | 市场产物不该和第三方 mod 抢 id 空间；前缀让「这是市场装来的」在注册表页一眼可见                |
 | 轴条目主键  | `<id>`（原样）                            | 它是**用户面 id**：技能 id / 子 agent 类型 id 是派发与 `tooling:read` 的键，改了等于换了个技能 |
 
-版本号形态宽容补齐成 `x.y.z`（清单里常见 `1` / `1.2`），因为寻址与回滚都以版本为键；解析不出数字
-回落 `0.0.0`（装得进，版本比较退化为「装了就是最新」）。语义层不宽容——穿越 id（`../evil`）
-一律拒绝落盘。
+市场暂存阶段把版本号规范为 `x.y.z`；安装器要求 manifest 提供非空 `module.version`，版本缺失、
+路径穿越 id（`../evil`）或非法版本路径段一律拒绝落盘。
 
 ### 11.3 正文怎么进轴：纯数据 pack 的文本资产约定
 

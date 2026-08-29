@@ -231,8 +231,6 @@ function isProviderRuntimeSelectableInChat(
   if (!runtimeConfig.enabled) return false
 
   const manifest = getDesktopModelProviderPreset(runtimeConfig.provider, providerRuntimeConfigs)
-  if (manifest.adapterKind === 'custom-js') return !isBlank(runtimeConfig.adapter?.source ?? '')
-
   if (runtimeConfig.provider === OllamaProviderId && manifest.apiKeyOptional) {
     const configuredModel = resolveOllamaChatModel() || runtimeConfig.defaultModel.trim()
     return (

@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, test } from 'node:test'
 
 import { CodeGraphBinaryResolver } from '../../../../../src/mods/project/main/code/codegraph/CodeGraphBinaryResolver'
 import {
-  migrateLegacyVelarOSResources,
   resolveVelarOSSharedDataRoot,
   resolveVelarOSSharedResourcesRoot,
 } from '../../../../../src/main/storage/core/VelarOSSharedResourceStore'
@@ -70,21 +69,6 @@ void describe('VelarOS shared resource store', () => {
     const launch = resolver.resolveIgnoringDisabled()
     assert.equal(launch?.packageRoot, sharedPackageRoot)
     assert.equal(launch?.version, 'shared-version')
-  })
-
-  void test('adopts a legacy product resource without leaving a second copy', () => {
-    const root = mkdtempSync(join(tmpdir(), 'velaros-resource-adoption-'))
-    temporaryRoots.push(root)
-    const legacyRoot = join(root, 'desktop', 'plugin-resources')
-    const sharedRoot = join(root, 'velaros', 'shared', 'resources')
-    mkdirSync(join(legacyRoot, 'codegraph'), { recursive: true })
-    writeFileSync(join(legacyRoot, 'codegraph', 'marker'), 'legacy')
-
-    const result = migrateLegacyVelarOSResources(legacyRoot, sharedRoot)
-
-    assert.deepEqual(result, { moved: ['codegraph'], retained: [] })
-    assert.equal(existsSync(join(legacyRoot, 'codegraph')), false)
-    assert.equal(existsSync(join(sharedRoot, 'codegraph', 'marker')), true)
   })
 })
 

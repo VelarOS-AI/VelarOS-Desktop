@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect } from 'react'
+import React, { useCallback } from 'react'
 
 import { useRendererPreferencesState } from '@hooks/app/preferences/useRendererPreferencesState'
 import type {
@@ -29,14 +29,6 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
   const debugFeaturesAvailable = import.meta.env.DEV
   usePrimaryColorTheme(rendererPreferences.primaryColor)
 
-  // 正式包不只是隐藏开关：即使旧版本 localStorage 曾经开启，也立即回写为关闭。
-  useEffect(() => {
-    if (debugFeaturesAvailable || !rendererPreferences.debugFeaturesEnabled) return
-    void updateRendererPreferences((current) => ({
-      ...current,
-      debugFeaturesEnabled: false,
-    }))
-  }, [debugFeaturesAvailable, rendererPreferences.debugFeaturesEnabled, updateRendererPreferences])
   const setLocale = useCallback(
     async (locale: RendererPreferencesContextValue['locale']): Promise<void> => {
       await updateRendererPreferences((current) => ({
@@ -82,7 +74,7 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
 
   const rendererPreferencesValue: RendererPreferencesContextValue = {
     locale: rendererPreferences.locale,
-    // 生产构建同步强制 false，避免首帧在旧持久化值清理前短暂暴露调试入口。
+    // 生产构建同步强制 false，不暴露调试入口。
     debugFeaturesEnabled: debugFeaturesAvailable && rendererPreferences.debugFeaturesEnabled,
     showTranslationKeys: rendererPreferences.showTranslationKeys,
     primaryColor: rendererPreferences.primaryColor,
@@ -94,9 +86,7 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
   const appConfigValue: AppConfigContextValue = {
     execution: {
       defaultRunStrategy: runtimeConfig.thinkingDepth,
-      defaultEditor: runtimeConfig.defaultEditor,
       setDefaultRunStrategy: appConfigActions.setDefaultRunStrategy,
-      setDefaultEditor: appConfigActions.setDefaultEditor,
     },
     projectDiscovery: {
       config: projectConfig.discovery,

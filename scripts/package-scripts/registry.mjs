@@ -74,11 +74,6 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.rare,
     summary: '启动开发环境，并开启 sourcemap 诊断。',
   },
-  'dev:vite-main': {
-    category: CATEGORY_LABELS.dev,
-    audience: AUDIENCE_LABELS.rare,
-    summary: '启动 Vite main 进程开发路径。',
-  },
   build: {
     category: CATEGORY_LABELS.build,
     audience: AUDIENCE_LABELS.release,
@@ -205,7 +200,7 @@ const ROOT_SCRIPT_METADATA = {
   check: {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.release,
-    summary: '运行 Desktop 独立仓库门禁：架构、脚本、migration、包边界、lint 和 typecheck。',
+    summary: '运行 Desktop 独立仓库门禁：架构、脚本、migration、包边界和 typecheck。',
   },
   'release:1.0': {
     category: CATEGORY_LABELS.quality,
@@ -341,17 +336,6 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.ai,
     summary: '真实打包 Model 浏览器入口，阻止 renderer 引入 Node 专属子路径或内建模块。',
   },
-  'check:hook-deps': {
-    category: CATEGORY_LABELS.quality,
-    audience: AUDIENCE_LABELS.ai,
-    summary:
-      '棘轮：react-hooks/exhaustive-deps 存量违规逐文件比对基线，只准缩小；兼守 lint --quiet 的未登记 warn 规则。',
-  },
-  'check:hook-deps:update': {
-    category: CATEGORY_LABELS.quality,
-    audience: AUDIENCE_LABELS.rare,
-    summary: '清理完依赖表违规后收紧 react-hooks/exhaustive-deps 基线。',
-  },
   'check:dead-exports': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
@@ -402,30 +386,30 @@ const ROOT_SCRIPT_METADATA = {
     summary:
       '显式指定 VelarOS-Platform checkout 后运行其记忆域自持的完整门禁；不属于 Desktop 默认检查。',
   },
-  lint: {
+  'check:typecheck-partitions': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
-    summary: '运行全仓库 ESLint。',
-  },
-  'lint:fix': {
-    category: CATEGORY_LABELS.quality,
-    audience: AUDIENCE_LABELS.packageMaintainer,
-    summary: '以自动修复模式运行 ESLint。',
+    summary: '禁止整仓单 Program 类型检查，并验证分区增量缓存契约。',
   },
   'typecheck:node': {
     category: CATEGORY_LABELS.typecheck,
     audience: AUDIENCE_LABELS.ai,
-    summary: '检查 Node、Electron main、preload 和 packages 代码类型。',
+    summary: '分区检查 Node、Electron main、preload、测试和开发工具类型。',
   },
   'typecheck:web': {
     category: CATEGORY_LABELS.typecheck,
     audience: AUDIENCE_LABELS.ai,
-    summary: '检查 renderer 代码类型。',
+    summary: '分区检查 renderer 应用与 renderer 测试类型。',
+  },
+  'typecheck:all': {
+    category: CATEGORY_LABELS.typecheck,
+    audience: AUDIENCE_LABELS.release,
+    summary: '发布时顺序运行全部独立增量类型分区。',
   },
   typecheck: {
     category: CATEGORY_LABELS.typecheck,
     audience: AUDIENCE_LABELS.ai,
-    summary: '同时运行 Node 和 renderer 类型检查。',
+    summary: '低优先级检查当前改动命中的增量类型分区，每区有内存与时间上限。',
   },
   'rebuild:native': {
     category: CATEGORY_LABELS.install,
@@ -500,10 +484,10 @@ const COMMON_PACKAGE_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.rare,
     summary: '创建本地 package tarball，用于手动安装验证。',
   },
-  'copy:legacy': {
+  'copy:project-checks': {
     category: CATEGORY_LABELS.packaging,
     audience: AUDIENCE_LABELS.release,
-    summary: '构建后把旧入口兼容文件复制到 dist。',
+    summary: '构建后把项目架构检查模块复制到 dist。',
   },
 }
 
@@ -514,7 +498,7 @@ const PACKAGE_SCRIPT_OVERRIDES = {
     build: {
       category: CATEGORY_LABELS.build,
       audience: AUDIENCE_LABELS.release,
-      summary: '编译 VelarOS arch-guard 插件，修正 ESM 扩展名并复制旧入口兼容文件。',
+      summary: '编译 VelarOS arch-guard 插件，修正 ESM 扩展名并复制项目检查模块。',
     },
   },
 }

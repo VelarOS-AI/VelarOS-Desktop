@@ -1,6 +1,6 @@
 // 域：把 renderer 聊天会话快照（ChatMessage 时间线）投影成 SessionStore 树形账本 draft 序列
 //     （宪章 §6 会话树 entry 类型学）。WS2 阶段 B 影子镜像 + 对账工具的**唯一投影权威**——主进程
-//     旁路观察者（ChatLedgerMirror）与磁盘只读转换器（scripts/harness/session-ledger/legacy-converter.mjs）
+//     旁路观察者（ChatLedgerMirror）与磁盘只读读取器（scripts/harness/session-ledger/session-archive-reader.mjs）
 //     共用同一套归位规则，杜绝双投影漂移（§12.7 两个表示之间最多一个转换器）。
 //
 // 归位规则（宪章 §6）：
@@ -117,7 +117,10 @@ class ShapeGapCollector {
 
 /** 会话级缺口（多 timeline / 无压缩来源 / runtime marker）——每会话最多各登记一次。 */
 export function collectSessionLevelGaps(
-  source: Pick<ChatLedgerProjectionSource, 'activeTimelineKey' | 'timelineKeys' | 'hasRuntimeMarkers'>
+  source: Pick<
+    ChatLedgerProjectionSource,
+    'activeTimelineKey' | 'timelineKeys' | 'hasRuntimeMarkers'
+  >
 ): LedgerShapeGap[] {
   const collector = new ShapeGapCollector()
   const otherTimelines = source.timelineKeys.filter(
@@ -144,7 +147,11 @@ export function projectChatMessageToDrafts(
 
   if (!isWireRole(role)) {
     collector.bump('message:unknown-role', GapDetail.unknownRole(role))
-    drafts.push({ type: 'custom', customType: `legacy-message:${String(role)}`, data: message })
+    drafts.push({
+      type: 'custom',
+      customType: `unsupported-message:${String(role)}`,
+      data: message,
+    })
     return { drafts, gaps: collector.toArray() }
   }
 
@@ -204,7 +211,7 @@ function projectBlock(
 ): void {
   if (!isRecord(block)) {
     collector.bump('block:unknown', GapDetail.blockUnknown(block))
-    trailing.push({ type: 'custom', customType: 'legacy-block:unnamed', data: block })
+    trailing.push({ type: 'custom', customType: 'unsupported-block:unnamed', data: block })
     return
   }
   const type = block.type
@@ -218,7 +225,7 @@ function projectBlock(
         collector.bump('tool-call:invalid-identity', GapDetail.invalidToolIdentity)
         trailing.push({
           type: 'custom',
-          customType: 'legacy-block:invalid-tool-call',
+          customType: 'unsupported-block:invalid-tool-call',
           data: block,
         })
         return
@@ -247,14 +254,14 @@ function projectBlock(
     case 'html-artifact':
     case 'user-action-card': {
       collector.bump(`block:${type}`, GapDetail.block(type))
-      trailing.push({ type: 'custom', customType: `legacy-block:${type}`, data: block })
+      trailing.push({ type: 'custom', customType: `unsupported-block:${type}`, data: block })
       return
     }
     default: {
       collector.bump('block:unknown', GapDetail.blockUnknown(type))
       trailing.push({
         type: 'custom',
-        customType: `legacy-block:${isString(type) ? type : 'unnamed'}`,
+        customType: `unsupported-block:${isString(type) ? type : 'unnamed'}`,
         data: block,
       })
     }
@@ -280,7 +287,11 @@ function resolveToolResult(
     collector.bump('tool-result:serialized-hydrated', GapDetail.toolResultSerialized)
     return { present: true, output: block.serializedResult }
   }
-  const ref = firstStringRef(block.serializedResultRef, block.resultRef, block.resultStoredInWorkspace)
+  const ref = firstStringRef(
+    block.serializedResultRef,
+    block.resultRef,
+    block.resultStoredInWorkspace
+  )
   if (isString(ref) && options.resolveOffloadedToolResult) {
     const blob = options.resolveOffloadedToolResult(ref)
     if (blob.found) {

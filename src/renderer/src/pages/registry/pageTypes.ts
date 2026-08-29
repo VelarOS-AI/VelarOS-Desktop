@@ -137,7 +137,7 @@ export interface PageHostAgentChatPanelProps {
       prompt: string
     }>
   }
-  onOpenSettingsLocation?: (tab: 'system' | 'model' | 'tools', focus: 'provider') => void
+  onOpenSettingsLocation?: (tab: 'model' | 'tools', focus: 'provider') => void
 }
 
 export interface PageDefinition {

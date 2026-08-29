@@ -29,21 +29,21 @@ void describe('processed activity trailing thinking fallback', () => {
     assert.equal(
       shouldUseProcessedActivitySummaryBoundary({
         isStreaming: true,
-        runMarker: { status: 'completed', turnKind: 'assistant' },
+        runMarker: { status: 'completed', turnKind: 'turn' },
       }),
       false
     )
     assert.equal(
       shouldUseProcessedActivitySummaryBoundary({
         isStreaming: false,
-        runMarker: { status: 'running', turnKind: 'assistant' },
+        runMarker: { status: 'awaiting-input', turnKind: 'turn' },
       }),
       false
     )
     assert.equal(
       shouldUseProcessedActivitySummaryBoundary({
         isStreaming: false,
-        runMarker: { status: 'completed', turnKind: 'assistant' },
+        runMarker: { status: 'completed', turnKind: 'turn' },
       }),
       true
     )

@@ -10,7 +10,7 @@ import {
 } from '../../../state/session/chatFolderArchiveState.pure'
 import { deriveSessionTitle } from '../../../state/session/chatSessionMessageState'
 import { resolveChatSessionInteractionState } from '../../models/chatRuntimeLifecycle'
-import type { ChatFolder, ChatSession, ChatWorkspaceContext } from '../../models/chatTypes'
+import type { ChatFolder, ChatSession } from '../../models/chatTypes'
 
 import type { ChatSessionListItem } from './chatContext'
 
@@ -18,11 +18,11 @@ function resolveChatSessionListItemId(folderId: string, memberSessionId: string)
   return `${folderId}:member:${memberSessionId}`
 }
 
-function hasWorkspaceContextMessages(context: ChatWorkspaceContext): boolean {
+function hasWorkspaceContextMessages(context: ChatSession): boolean {
   return !isEmpty(context.messages) || (context.messagePaging?.totalCount ?? 0) > 0
 }
 
-function resolveWorkspaceContextUpdatedAt(context: ChatWorkspaceContext): number {
+function resolveWorkspaceContextUpdatedAt(context: ChatSession): number {
   if (!context.isStreaming) return context.updatedAt
 
   return context.runtime.lastRunStartedAt ?? context.updatedAt

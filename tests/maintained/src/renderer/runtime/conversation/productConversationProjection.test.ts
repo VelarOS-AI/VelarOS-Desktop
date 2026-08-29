@@ -42,8 +42,6 @@ void describe('Desktop product conversation projection', () => {
         provider: 'openai',
         model: 'gpt-5',
         reasoningLevel: 'high',
-        promptFeatures: ['plan'],
-        goalMode: true,
         createdAt: 11,
       }),
       {
@@ -61,8 +59,6 @@ void describe('Desktop product conversation projection', () => {
           provider: 'openai',
           model: 'gpt-5',
           reasoningLevel: 'high',
-          promptFeatures: ['plan'],
-          goalMode: true,
           createdAt: 11,
         },
       }
@@ -126,8 +122,8 @@ void describe('Desktop product conversation projection', () => {
       projectProductConversationNotice('scheduled-task-proposal', {
         id: 'schedule-1',
         name: 'Invalid',
-        prompt: 'Invalid prompt feature.',
-        promptFeatures: ['not-a-feature'],
+        prompt: 'Invalid reasoning level.',
+        reasoningLevel: 'extreme',
         createdAt: 1,
       }),
       null

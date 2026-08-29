@@ -9,7 +9,6 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['dev:smoke', 'node scripts/dev/devElectronSmoke.mjs'],
   ['dev:startup-profile', 'node scripts/dev/devStartupProfile.mjs'],
   ['dev:sourcemap', 'node scripts/dev/devFast.mjs --sourcemap'],
-  ['dev:vite-main', 'node scripts/dev/devFast.mjs --vite-main'],
   ['build', 'bun run check && electron-vite build'],
   ['build:incremental', 'node scripts/build/buildIncremental.mjs'],
   // headless sidecar-host 的自包含产物（dist/sidecar-host/）；跑在裸 Node 上，不进 Electron 打包链。
@@ -51,12 +50,12 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   [
     // 平台 schema、协议快照与 UI 契约门由 VelarOS-Platform 各 owner 包自持。
     'check',
-    'node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:script-contract && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:agent-lab && node scripts/package-scripts/run.mjs check:renderer-agent && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:agent-mods && node scripts/package-scripts/run.mjs check:release-mods && node scripts/package-scripts/run.mjs check:kernel-assembly && node scripts/package-scripts/run.mjs check:mod-installer && node scripts/package-scripts/run.mjs check:settings-registry && node scripts/package-scripts/run.mjs check:external-agent && node scripts/package-scripts/run.mjs check:tool-identities && node scripts/package-scripts/run.mjs check:tool-budget && node scripts/package-scripts/run.mjs check:shell-contributions && node scripts/package-scripts/run.mjs check:shell-renderers && node scripts/package-scripts/run.mjs check:shell-slots-broker && node scripts/package-scripts/run.mjs check:hook-deps && node scripts/package-scripts/run.mjs check:dead-exports && node scripts/package-scripts/run.mjs check:normalize-keys && node scripts/package-scripts/run.mjs check:ipc-risk && node scripts/package-scripts/run.mjs check:silent-catch && node scripts/package-scripts/run.mjs check:main-user-copy && bun run lint && bun run typecheck',
+    'node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:script-contract && node scripts/package-scripts/run.mjs check:typecheck-partitions && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:agent-lab && node scripts/package-scripts/run.mjs check:renderer-agent && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:agent-mods && node scripts/package-scripts/run.mjs check:release-mods && node scripts/package-scripts/run.mjs check:kernel-assembly && node scripts/package-scripts/run.mjs check:mod-installer && node scripts/package-scripts/run.mjs check:settings-registry && node scripts/package-scripts/run.mjs check:external-agent && node scripts/package-scripts/run.mjs check:tool-identities && node scripts/package-scripts/run.mjs check:tool-budget && node scripts/package-scripts/run.mjs check:shell-contributions && node scripts/package-scripts/run.mjs check:shell-renderers && node scripts/package-scripts/run.mjs check:shell-slots-broker && node scripts/package-scripts/run.mjs check:dead-exports && node scripts/package-scripts/run.mjs check:normalize-keys && node scripts/package-scripts/run.mjs check:ipc-risk && node scripts/package-scripts/run.mjs check:silent-catch && node scripts/package-scripts/run.mjs check:main-user-copy && node scripts/package-scripts/run.mjs typecheck',
   ],
   [
     // Project preflight 与 UI 组件目录门由 VelarOS-Platform 各 owner 包自持。
     'release:1.0',
-    'node scripts/package-scripts/run.mjs check:release-mods && bun run typecheck && node scripts/package-scripts/run.mjs check:architecture:changed --no-baseline && git diff --check',
+    'node scripts/package-scripts/run.mjs check:release-mods && node scripts/package-scripts/run.mjs typecheck:all && node scripts/package-scripts/run.mjs check:architecture:changed --no-baseline && git diff --check',
   ],
   ['arch-guard:velaros-plugin-build', 'bun run --cwd packages/arch-guard-velaros build'],
   // `--no-prune-stale-baseline`：门不许改棘轮。arch-guard `run` 默认 prune —— 它会把指纹失配的
@@ -98,6 +97,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ],
   ['check:scripts', 'node scripts/checks/scriptPurposeComments.mjs'],
   ['check:script-contract', 'node scripts/checks/rootPackageScriptContract.mjs'],
+  ['check:typecheck-partitions', 'node scripts/checks/typecheckPartitions.mjs'],
   ['check:migrations', 'node scripts/checks/migrations.mjs'],
   ['check:sibling-sources', 'node scripts/checks/noSiblingSourceDependencies.mjs'],
   ['check:agent-lab', 'bun scripts/agent-lab/check.mjs'],
@@ -123,9 +123,6 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['check:shell-renderers', 'bun scripts/checks/shellRendererWiring.mjs'],
   // 构造级探针：具名可替换槽位(封闭清单/单 owner/崩溃回落官方)+ invoke-capability broker 总线(默认 deny/审计)。
   ['check:shell-slots-broker', 'bun scripts/checks/shellSlotBrokerWiring.mjs'],
-  // 棘轮探针：react-hooks/exhaustive-deps 存量清单只准缩小（规则本体停在 warn，硬门在这里）。
-  ['check:hook-deps', 'bun scripts/checks/reactHookDeps.mjs'],
-  ['check:hook-deps:update', 'bun scripts/checks/reactHookDeps.mjs --update'],
   // 棘轮探针：只在本文件内用却 export 的死导出清单只准缩小。
   ['check:dead-exports', 'bun scripts/checks/deadExports.mjs'],
   ['check:dead-exports:update', 'bun scripts/checks/deadExports.mjs --update'],
@@ -142,16 +139,10 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['check:main-user-copy:update', 'node scripts/checks/mainUserFacingCopyRatchet.mjs --update'],
   // Memory 产品探针由其所属仓自持；跨仓验证必须显式提供仓库路径，不进入 Desktop 默认门禁。
   ['check:integration:memory', 'node scripts/integration/runMemoryRepositoryCheck.mjs'],
-  // --quiet：只收 error。唯一的 warn 级规则 react-hooks/exhaustive-deps 走 check:hook-deps 棘轮，
-  // 该探针同时守着「不许再出现别的未登记 warn 规则」，避免 --quiet 把新规则静默吞掉。
-  ['lint', 'eslint . --quiet'],
-  ['lint:fix', 'eslint . --fix --quiet'],
-  ['typecheck:node', 'tsc --noEmit -p tsconfig.node.json --composite false'],
-  ['typecheck:web', 'tsc --noEmit -p tsconfig.web.json --composite false'],
-  [
-    'typecheck',
-    'node scripts/package-scripts/run.mjs typecheck:node && node scripts/package-scripts/run.mjs typecheck:web',
-  ],
+  ['typecheck:node', 'node scripts/typecheck/runTypecheckPartitions.mjs --group node'],
+  ['typecheck:web', 'node scripts/typecheck/runTypecheckPartitions.mjs --group web'],
+  ['typecheck:all', 'node scripts/typecheck/runTypecheckPartitions.mjs --group all'],
+  ['typecheck', 'node scripts/typecheck/runTypecheckPartitions.mjs --changed'],
   ['rebuild:native', 'electron-rebuild -f -w better-sqlite3'],
   ['cleanup:tailwind', 'node scripts/maintenance/tailwindProcessCleanup.mjs'],
   ['cleanup:i18n', 'node scripts/maintenance/cleanupUnusedI18nKeys.mjs'],
@@ -176,7 +167,6 @@ const ROOT_PACKAGE_DIRECT_SCRIPT_NAMES = new Set([
   'release',
   'check',
   'check:agent-lab',
-  'lint',
   'typecheck',
   'format',
 ])

@@ -11,8 +11,6 @@ import type {
   OpenRouterRoutingConfig,
   ThinkingDepth,
 } from '@velaros-ai/model/contracts'
-import type { SystemDefaultEditorId } from '@velaros-ai/system/contracts'
-
 import type { AppResourcePluginId } from './desktopAppResourceContracts'
 
 export interface ChatConfig {
@@ -20,7 +18,6 @@ export interface ChatConfig {
   apiKey: string
   baseURL: string
   model: string
-  systemPromptAppend: string
 }
 
 export type EmbeddingProviderTarget = 'auto' | 'chat-config' | ChatProviderId
@@ -94,8 +91,6 @@ export interface SystemPromptConfig {
 export interface DesktopProjectGitConfig {
   githubToken: string
   privateKeyPath: string
-  /** @deprecated Use privateKeyPath. */
-  sshKeyPath: string
 }
 export interface DesktopProjectConfig {
   discovery: DesktopProjectDiscoveryConfig
@@ -162,8 +157,6 @@ export interface SystemAdvancedRuntimeConfig {
   productAnalyticsNoticeResolved: boolean
   productAnalyticsConsentDecision: 'unresolved' | 'allowed' | 'declined'
   productAnalyticsConsentReceiptRecorded: boolean
-  /** @deprecated 历史配置兼容位；开发引擎的唯一启停源已改为 velaros.agent-engines Mod。 */
-  agentEnginesEnabled: boolean
   workspaceSandboxEnabled: boolean
   systemNotificationsEnabled: boolean
   systemNotificationsPermissionStatus: SystemNotificationPermissionStatus
@@ -283,7 +276,6 @@ export interface McpServerConfig {
 export type SessionLedgerReadMode = 'off' | 'verify'
 export interface SystemConfig {
   thinkingDepth: ThinkingDepth
-  defaultEditor: SystemDefaultEditorId
   sessionLedgerRead: SessionLedgerReadMode
   disabledToolNames: string[]
   prompt: SystemPromptConfig

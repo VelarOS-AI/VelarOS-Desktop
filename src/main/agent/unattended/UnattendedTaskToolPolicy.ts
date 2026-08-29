@@ -1,4 +1,4 @@
-import { isExecutionModeActive, resolveExecutionModes } from '@velaros-ai/agent'
+import { isExecutionModeActive, normalizeExecutionModes } from '@velaros-ai/agent'
 import type { ChatPromptFeatureId } from '@velaros-ai/agent/protocol'
 import { normalizePromptFeatures } from '@velaros-ai/agent/protocol'
 import type { BrowserActionPolicyConfig } from '@velaros-ai/browser/core'
@@ -213,13 +213,12 @@ export interface UnattendedRunResolvedToolPolicy {
 export function resolveUnattendedRunToolPolicy(input: {
   space: WorkspaceSpaceKind
   promptFeatures: ScheduledTask['promptFeatures']
-  goalMode: boolean
+  executionModes: ScheduledTask['executionModes']
 }): UnattendedRunResolvedToolPolicy {
   const promptFeatures = normalizePromptFeatures(input.promptFeatures ?? []).filter((feature) =>
     UnattendedRunSupportedPromptFeatureSet.has(feature)
   )
-  // 任务表仍是「promptFeatures + goalMode」两格；模式在读取侧折算，不需要给任务表加列。
-  const executionModes = resolveExecutionModes(input)
+  const executionModes = normalizeExecutionModes(input.executionModes)
   const tools = new Set<string>(UnattendedRunSharedToolNames)
 
   const spaceToolScope = getSpaceDescriptor(input.space).toolScope
@@ -242,6 +241,3 @@ export function resolveUnattendedRunToolPolicy(input: {
       : {}),
   }
 }
-
-// 这里曾有一个把五张工具名表整体 re-export 的块（2026-08-06 随正名删）：全仓没有第二个消费者，
-// 它们只是本文件内部的分档数据。要给某个消费者开放某一张表时再单独 export 那一张。

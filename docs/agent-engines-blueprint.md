@@ -602,7 +602,7 @@ folder。renderer 的拖动/合并原语对 engine↔solo、不同 engine 或不
   「执行中」僵尸。关门从 `folders.json` 枚举全部 engine member，连尚未创建 driver 的 orphaned
   turn 也改成 aborted 并清空失效审批；应用以关闭态启动时重跑同一清场事务，覆盖上次退出发生在
   异步关门尚未收敛的窗口。后续空间注册轴成熟时可迁 bundled-official mod pack，不改变行为合同。
-- **验收口径（本阶段）**：`bun run typecheck` 触碰文件口径（跨仓中间态已知红，勿代修）+ lint +
+- **验收口径（本阶段）**：`bun run typecheck` 触碰文件口径（跨仓中间态已知红，勿代修）+
   相关 check；**不跑 agent-lab 电池**（用户明令）；真机冒烟由实现者自证（截图/转录）。
 - **后续验收**：journey-engines 独立套件 + 四引擎对比套件（论文对照），**不并入 friction 默认门**。
 
@@ -610,7 +610,7 @@ folder。renderer 的拖动/合并原语对 engine↔solo、不同 engine 或不
 
 | 批                 | 谁   | 内容                                                                                                                                                                                                                                 |
 | ------------------ | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 地基（**已完成**） | Opus | engines/ wing 骨架与契约（types/descriptors/Ledger 实现/Service 与 dialect 编译期骨架）+ 空间 spine 的 main 侧机械件（①②③⑥⑦，**不做 renderer UI**）；触碰文件 typecheck+lint 绿；未提交                                              |
+| 地基（**已完成**） | Opus | engines/ wing 骨架与契约（types/descriptors/Ledger 实现/Service 与 dialect 编译期骨架）+ 空间 spine 的 main 侧机械件（①②③⑥⑦，**不做 renderer UI**）；触碰文件 typecheck 绿；未提交                                                   |
 | 大块（**已完成**） | GPT  | 两方言实装、EngineExecutionCoordinator、handleSend 分流、审批桥 + `Chat_Provide*` 路由、WAL reattach + 节流检查点、空间 UI（④⑤ + folder 创建 + 探针引导卡）、启用门、i18n、**装配根注册 EngineSessionLedger / EngineSessionService** |
 | 审查               | F5   | GPT 完工后代码审查（对照本文与 §17 不变量）                                                                                                                                                                                          |
 | 后续               | 另批 | workbench 宿主绑定、MCP 能力外挂（Velar 手借外脑）、派工工具、agent-lab 对比套件、pi 方言                                                                                                                                            |

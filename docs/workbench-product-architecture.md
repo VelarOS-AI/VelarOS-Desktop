@@ -62,7 +62,7 @@ Desktop 的 `workbench-product-boundary` 检查必须持续保证：
 3. 聊天页轻量项目面仍有项目侧栏、文件树和 main `workspace/project` service；
 4. `ProjectSurfaceService` 不暴露写文件、重命名、删除、格式化、补全或 IDE 终端类方法。
 
-Workbench 独立仓必须独立完成 typecheck、lint、产品边界测试、构建、语法资源打包及 Electron
+Workbench 独立仓必须独立完成 typecheck、产品边界测试、构建、语法资源打包及 Electron
 unpacked smoke；其发布、签名、公证和版本线不再由 Desktop 仓承担。
 
 ## 下一阶段

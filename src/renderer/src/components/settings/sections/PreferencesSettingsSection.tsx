@@ -1,7 +1,3 @@
-import {
-  DefaultEditorSelectRow,
-  SystemPromptAppendField,
-} from '@mods/system/renderer/components/business/system'
 import { ArrowSquareOutIcon } from '@phosphor-icons/react'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Select } from '@velaros-ai/ui/primitives/forms/Select'
@@ -10,21 +6,17 @@ import { SettingsCard, SettingsSection } from '@velaros-ai/ui/product/layout/Set
 import { SettingsRow } from '@velaros-ai/ui/product/layout/Settings'
 import type { ReactElement } from 'react'
 
-import { useDefaultEditorSettings, useSystemSettings } from '@hooks/settings/useSystemSettings'
+import { usePreferencesSettings } from '@hooks/settings/usePreferencesSettings'
 
 import { PrimaryColorPicker } from './PrimaryColorPicker'
 
 /**
- * 偏好 —— **我想怎么用**。
+ * 偏好 —— 用户可直接理解和调整的产品表现。
  *
- * 与「系统」分家的判据：本页每一项都只影响这个人看到/用到的样子（语言、主色、用哪个编辑器
- * 打开文件、给 AI 的长期规则），换台机器也该跟着走；「系统」那边是这台机器怎么跑
- * （浏览器承载方式、常用目录、运行时开关、Git 凭证）。
- * 此前两类挤在同一个 tab 里，一屏之内既有「界面语言」又有「工作区沙箱」，读不出区别。
+ * 具体 Mod 可以把自己的偏好分区贡献到同一页；宿主分区只保留跨 Mod 的基础偏好。
  */
 export function PreferencesSettingsSection(): ReactElement {
-  const settings = useSystemSettings()
-  const defaultEditor = useDefaultEditorSettings()
+  const settings = usePreferencesSettings()
 
   return (
     <SettingsSection title={settings.title}>
@@ -47,18 +39,6 @@ export function PreferencesSettingsSection(): ReactElement {
         </SettingsRow>
 
         <SettingsRow
-          title={settings.browserSearchEngine.label}
-          description={settings.browserSearchEngine.hint}
-        >
-          <Select
-            size="sm"
-            value={settings.browserSearchEngine.value}
-            options={settings.browserSearchEngine.options}
-            onChange={settings.browserSearchEngine.onChange}
-          />
-        </SettingsRow>
-
-        <SettingsRow
           title={settings.productAnalytics.label}
           description={settings.productAnalytics.hint}
         >
@@ -77,24 +57,60 @@ export function PreferencesSettingsSection(): ReactElement {
             />
           </div>
         </SettingsRow>
-
-        <DefaultEditorSelectRow
-          title={defaultEditor.label}
-          description={defaultEditor.hint}
-          value={defaultEditor.value}
-          options={defaultEditor.options}
-          onChange={defaultEditor.onChange}
-        />
-
-        <SystemPromptAppendField
-          title={settings.systemPromptAppend.label}
-          description={settings.systemPromptAppend.hint}
-          value={settings.systemPromptAppend.value}
-          rows={2}
-          placeholder={settings.systemPromptAppend.placeholder}
-          onChange={settings.systemPromptAppend.onChange}
-        />
       </SettingsCard>
+
+      <SettingsSection title={settings.advancedRuntime.title} data-settings-advanced-runtime>
+        <SettingsCard aria-label={settings.advancedRuntime.title}>
+          <SettingsRow
+            title={settings.advancedRuntime.permissionConfirmationMode.label}
+            description={settings.advancedRuntime.permissionConfirmationMode.hint}
+          >
+            <Select
+              size="sm"
+              value={settings.advancedRuntime.permissionConfirmationMode.value}
+              options={settings.advancedRuntime.permissionConfirmationMode.options}
+              onChange={settings.advancedRuntime.permissionConfirmationMode.onChange}
+            />
+          </SettingsRow>
+
+          <SettingsRow
+            title={settings.advancedRuntime.workspaceSandboxEnabled.label}
+            description={settings.advancedRuntime.workspaceSandboxEnabled.hint}
+          >
+            <Switch
+              size="sm"
+              checked={settings.advancedRuntime.workspaceSandboxEnabled.value}
+              disabled={settings.advancedRuntime.workspaceSandboxEnabled.disabled}
+              onCheckedChange={settings.advancedRuntime.workspaceSandboxEnabled.onChange}
+            />
+          </SettingsRow>
+
+          <SettingsRow
+            title={settings.advancedRuntime.systemNotificationsEnabled.label}
+            description={settings.advancedRuntime.systemNotificationsEnabled.hint}
+          >
+            <Switch
+              size="sm"
+              checked={settings.advancedRuntime.systemNotificationsEnabled.value}
+              disabled={settings.advancedRuntime.systemNotificationsEnabled.disabled}
+              onCheckedChange={settings.advancedRuntime.systemNotificationsEnabled.onChange}
+            />
+          </SettingsRow>
+
+          {import.meta.env.DEV && (
+            <SettingsRow
+              title={settings.advancedRuntime.debugFeaturesEnabled.label}
+              description={settings.advancedRuntime.debugFeaturesEnabled.hint}
+            >
+              <Switch
+                size="sm"
+                checked={settings.advancedRuntime.debugFeaturesEnabled.value}
+                onCheckedChange={settings.advancedRuntime.debugFeaturesEnabled.onChange}
+              />
+            </SettingsRow>
+          )}
+        </SettingsCard>
+      </SettingsSection>
     </SettingsSection>
   )
 }

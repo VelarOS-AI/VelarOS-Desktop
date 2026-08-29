@@ -25,7 +25,7 @@ import { isArray, isNonBlankString, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 import type { SessionLedgerReadMode } from '@velaros/ipc'
-import { type ChatSessionStateSaveSnapshot,isChatPersistedMessageEnvelope } from '@velaros/ipc'
+import { type ChatSessionStateSaveSnapshot, isChatPersistedMessageEnvelope } from '@velaros/ipc'
 
 import { terminalChatSnapshotProjectionSource } from './ChatLedgerMirror'
 import { projectChatSessionToLedgerDrafts } from './chatSessionLedgerProjection'
@@ -167,9 +167,8 @@ export class SessionLedgerReadAssembler {
       return this.record(base(sessionId, mode, 'disabled', 'none', false, [], false, null))
     if (!isNonBlankString(sessionId) || !snapshot)
       return this.record(base(sessionId, mode, 'no-ledger', 'none', false, [], false, null))
-    if (options.executionBusy === true) return this.record(
-        base(sessionId, mode, 'deferred-active', 'none', false, [], false, null)
-      )
+    if (options.executionBusy === true)
+      return this.record(base(sessionId, mode, 'deferred-active', 'none', false, [], false, null))
 
     try {
       // P1-6：读对照前排空该会话在途镜像 op，避免读到半写账本出假 drift（缺省 host 无此端口时直接读）。
@@ -177,9 +176,7 @@ export class SessionLedgerReadAssembler {
       const ledger = await this.source.read(sessionId)
       if (!ledger.present) {
         // 缺席账本（镜像只覆盖新写入）→ 直接快照路径，不算 drift。
-        return this.record(
-          base(sessionId, mode, 'no-ledger', 'none', false, [], false, null)
-        )
+        return this.record(base(sessionId, mode, 'no-ledger', 'none', false, [], false, null))
       }
 
       const entries = [...ledger.entries]
@@ -201,9 +198,7 @@ export class SessionLedgerReadAssembler {
         sessionId,
         detail,
       })
-      return this.record(
-        base(sessionId, mode, 'error-fallback', 'error', true, [], false, detail)
-      )
+      return this.record(base(sessionId, mode, 'error-fallback', 'error', true, [], false, detail))
     }
   }
 

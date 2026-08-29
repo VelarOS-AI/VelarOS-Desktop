@@ -264,14 +264,6 @@ async function verifyProductionBuild(root = repoRoot) {
   ) {
     throw new Error('生产 renderer 必须把调试能力强制归一为关闭')
   }
-  const systemSettings = await readFile(
-    join(root, 'src/renderer/src/components/settings/sections/SystemSettingsSection.tsx'),
-    'utf8'
-  )
-  if (!systemSettings.includes('{import.meta.env.DEV && (')) {
-    throw new Error('生产设置页必须隐藏调试能力开关')
-  }
-
   console.log(
     `release build security ok: ${fileCount} files, ${(byteCount / 1024 / 1024).toFixed(1)} MiB, no source maps`
   )

@@ -4,8 +4,6 @@ import type {
   AgentProviderRuntimeConfig,
   OpenRouterRoutingConfig,
 } from '@velaros-ai/model/contracts'
-import type { SystemDefaultEditorId } from '@velaros-ai/system/contracts'
-
 import type {
   AuxiliaryModelConfig,
   AuxiliaryModelConfigs,
@@ -34,9 +32,7 @@ export interface RendererPreferencesContextValue {
 
 interface AppConfigExecutionContextValue {
   defaultRunStrategy: ThinkingDepth
-  defaultEditor: SystemDefaultEditorId
   setDefaultRunStrategy: (strategy: ThinkingDepth) => Promise<Result<void>>
-  setDefaultEditor: (editor: SystemDefaultEditorId) => Promise<Result<void>>
 }
 
 interface AppConfigProjectDiscoveryContextValue {

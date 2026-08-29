@@ -26,15 +26,24 @@ function getComponentNameFromFunctionPath(path: any): string | null {
 
   const parent = path.parentPath
 
-  if (parent?.isVariableDeclarator?.() && isPascalCaseName(parent.node.id?.name)) return parent.node.id.name
+  if (parent?.isVariableDeclarator?.() && isPascalCaseName(parent.node.id?.name))
+    return parent.node.id.name
 
   if (!parent?.isCallExpression?.()) return null
 
   const immediateDeclarator = parent.parentPath
-  if (immediateDeclarator?.isVariableDeclarator?.() && isPascalCaseName(immediateDeclarator.node.id?.name)) return immediateDeclarator.node.id.name
+  if (
+    immediateDeclarator?.isVariableDeclarator?.() &&
+    isPascalCaseName(immediateDeclarator.node.id?.name)
+  )
+    return immediateDeclarator.node.id.name
 
   const wrappedDeclarator = parent.parentPath?.parentPath
-  if (wrappedDeclarator?.isVariableDeclarator?.() && isPascalCaseName(wrappedDeclarator.node.id?.name)) return wrappedDeclarator.node.id.name
+  if (
+    wrappedDeclarator?.isVariableDeclarator?.() &&
+    isPascalCaseName(wrappedDeclarator.node.id?.name)
+  )
+    return wrappedDeclarator.node.id.name
 
   return null
 }
@@ -54,7 +63,8 @@ function hasJsxAttribute(openingElement: any, attributeName: string): boolean {
 function addComponentAttributeToJsxElement(path: any, componentName: string, t: any): void {
   const openingElement = path.node.openingElement
 
-  if (!isHostJsxName(openingElement.name) || hasJsxAttribute(openingElement, 'data-component')) return
+  if (!isHostJsxName(openingElement.name) || hasJsxAttribute(openingElement, 'data-component'))
+    return
 
   openingElement.attributes.push(
     t.jsxAttribute(t.jsxIdentifier('data-component'), t.stringLiteral(componentName))
@@ -95,10 +105,10 @@ function annotateReturnedExpression(path: any, componentName: string, t: any): v
   }
 
   if (
-    path.isTSAsExpression?.()
-    || path.isTSSatisfiesExpression?.()
-    || path.isTSNonNullExpression?.()
-    || path.isTypeCastExpression?.()
+    path.isTSAsExpression?.() ||
+    path.isTSSatisfiesExpression?.() ||
+    path.isTSNonNullExpression?.() ||
+    path.isTypeCastExpression?.()
   ) {
     annotateReturnedExpression(path.get('expression'), componentName, t)
   }
@@ -188,7 +198,16 @@ export function createDevBindDataComponentVitePlugin(): Plugin {
 
       return {
         code: result.code,
-        map: result.map ?? null,
+        map: result.map
+          ? {
+              ...result.map,
+              names: [...result.map.names],
+              sources: [...result.map.sources],
+              sourcesContent: result.map.sourcesContent
+                ? [...result.map.sourcesContent]
+                : undefined,
+            }
+          : null,
       }
     },
   }

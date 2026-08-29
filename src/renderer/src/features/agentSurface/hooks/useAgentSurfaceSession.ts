@@ -30,7 +30,7 @@ export interface UseAgentSurfaceSessionParams {
   composerPlaceholder?: string
   composerWorkspaceSpace?: WorkspaceSpaceKind
   conversationWorkspace?: AgentSurfaceConversationWorkspace
-  onOpenSettingsLocation?: (tab: 'system' | 'model' | 'tools', focus: 'provider') => void
+  onOpenSettingsLocation?: (tab: 'model' | 'tools', focus: 'provider') => void
 }
 
 export interface UseAgentSurfaceSessionResult {
@@ -113,7 +113,7 @@ export function useAgentSurfaceSessionFromRuntimeContext({
     messages: chat.chatRuntime.messages,
     queuedComposerDrafts: composer.queuedDrafts,
     queuedMessages: conversationQueuedMessages,
-    preflightUserActionCardId: toNullable(composer.planModePreflightCard?.id),
+    preflightUserActionCardId: toNullable(composer.preflightUserActionCard?.id),
     runningLabel: chat.i18n.t('chat.running'),
     runtime: chat.chatRuntime.runtime,
     trace: chat.chatRuntime.trace,

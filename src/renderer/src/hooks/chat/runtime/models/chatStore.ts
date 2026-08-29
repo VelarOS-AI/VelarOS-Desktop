@@ -20,7 +20,7 @@
  * `reconcilePlaceholder` 亦然。上游据此用引用比较做订阅裁剪——破坏它不会有功能错，
  * 但会让每条 delta 触发全树重渲染。
  */
-import { isEmpty,isFunction } from '@velaros-ai/core'
+import { isEmpty, isFunction } from '@velaros-ai/core'
 import type { Dispatch, SetStateAction } from 'react'
 import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
@@ -34,12 +34,7 @@ import {
   sortSessions,
 } from '../../state/session/chatSessionState'
 
-import type {
-  ChatFolder,
-  ChatSession,
-  ChatState,
-  QueuedChatSubmission,
-} from './chatTypes'
+import type { ChatFolder, ChatSession, ChatState, QueuedChatSubmission } from './chatTypes'
 
 interface PlaceholderConversation {
   folder: ChatFolder

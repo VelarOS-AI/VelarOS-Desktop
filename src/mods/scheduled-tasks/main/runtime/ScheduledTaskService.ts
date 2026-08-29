@@ -1,22 +1,42 @@
 import { randomUUID } from 'node:crypto'
 
-import type { ChatPromptFeatureId, ReasoningLevel } from '@velaros-ai/agent/protocol'
+import { normalizeExecutionModes } from '@velaros-ai/agent/chat'
+import type {
+  ChatPromptFeatureId,
+  ExecutionModeId,
+  ReasoningLevel,
+} from '@velaros-ai/agent/protocol'
 import { normalizePromptFeatures } from '@velaros-ai/agent/protocol'
-import {
-  assertChatPromptFeatureIds, assertReasoningLevel, } from '@velaros-ai/agent/protocol'
+import { assertChatPromptFeatureIds, assertReasoningLevel } from '@velaros-ai/agent/protocol'
 import { isBlank, isPresent, isString, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type { ChatProviderId } from '@velaros-ai/model'
 
-import type { ScheduledTask, ScheduledTaskAttachment, ScheduledTaskCreateInput, ScheduledTaskRun, ScheduledTaskRunner, ScheduledTaskRunStatus, ScheduledTaskRunTranscript, ScheduledTaskSchedule, ScheduledTaskSerializedImageAttachment, ScheduledTaskUpdateInput, SystemNotificationRequest, SystemNotificationResult } from '@velaros/ipc'
+import type {
+  ScheduledTask,
+  ScheduledTaskAttachment,
+  ScheduledTaskCreateInput,
+  ScheduledTaskRun,
+  ScheduledTaskRunner,
+  ScheduledTaskRunStatus,
+  ScheduledTaskRunTranscript,
+  ScheduledTaskSchedule,
+  ScheduledTaskSerializedImageAttachment,
+  ScheduledTaskUpdateInput,
+  SystemNotificationRequest,
+  SystemNotificationResult,
+} from '@velaros/ipc'
 
 import {
   getSpaceDescriptor,
   inferWorkspaceSpaceFromBindings,
 } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import {
-  assertWorkspaceSpaceKind, type WorkspaceSpaceKind, } from '@shared/capabilities/DesktopCapabilityScopes'
+  assertWorkspaceSpaceKind,
+  type WorkspaceSpaceKind,
+} from '@shared/capabilities/DesktopCapabilityScopes'
+import { userFacingError } from '@shared/errors/UserFacingError'
 
 import type { CloudSessionAccess } from '../../../../main/account/CloudSessionAccess'
 import { cloudSessionAccess } from '../../../../main/account/CloudSessionAccess'
@@ -50,7 +70,7 @@ interface ScheduledTaskExecutionMetadata {
   model: Nullable<string>
   reasoningLevel: Nullable<ReasoningLevel>
   promptFeatures: ChatPromptFeatureId[]
-  goalMode: boolean
+  executionModes: ExecutionModeId[]
   attachments: ScheduledTaskAttachment[]
   serializedImageAttachments: ScheduledTaskSerializedImageAttachment[]
 }
@@ -90,9 +110,9 @@ export class ScheduledTaskService {
   private readonly inFlightControllers = new Map<string, AbortController>()
   private readonly transcriptStore: Nullable<ScheduledTaskTranscriptStore>
   private readonly ledgerStore: Nullable<Pick<ScheduledTaskLedgerStore, 'delete'>>
-  private readonly systemNotificationService: Nullable<NonNullable<
-    ScheduledTaskServiceOptions['systemNotificationService']
-  >>
+  private readonly systemNotificationService: Nullable<
+    NonNullable<ScheduledTaskServiceOptions['systemNotificationService']>
+  >
   private readonly sessionAccess: Pick<CloudSessionAccess, 'authenticated' | 'assertAuthenticated'>
   private tickLease: Nullable<TimerLease> = null
   private ticking = false
@@ -189,7 +209,7 @@ export class ScheduledTaskService {
       model: execution.model,
       reasoningLevel: execution.reasoningLevel,
       promptFeatures: execution.promptFeatures,
-      goalMode: execution.goalMode,
+      executionModes: execution.executionModes,
       attachments: execution.attachments,
       serializedImageAttachments: execution.serializedImageAttachments,
       enabled,
@@ -215,8 +235,7 @@ export class ScheduledTaskService {
     const schedule = input.schedule ?? existing.schedule
     const enabled = input.enabled ?? existing.enabled
     const scheduleChanged =
-      JSON.stringify(schedule) !== JSON.stringify(existing.schedule) ||
-      enabled !== existing.enabled
+      JSON.stringify(schedule) !== JSON.stringify(existing.schedule) || enabled !== existing.enabled
     const now = this.now()
     const execution = this.normalizeExecutionMetadata(input, existing)
     // 只在**显式改空间**时判：存量里可能已经躺着当年漏拦建出来的不支持空间任务，无条件判会把
@@ -235,7 +254,7 @@ export class ScheduledTaskService {
       model: execution.model,
       reasoningLevel: execution.reasoningLevel,
       promptFeatures: execution.promptFeatures,
-      goalMode: execution.goalMode,
+      executionModes: execution.executionModes,
       attachments: execution.attachments,
       serializedImageAttachments: execution.serializedImageAttachments,
       enabled,
@@ -506,7 +525,7 @@ export class ScheduledTaskService {
   ): ScheduledTaskExecutionMetadata {
     const workspaceRoot =
       input.workspaceRoot === undefined
-        ? existing?.workspaceRoot ?? null
+        ? (existing?.workspaceRoot ?? null)
         : input.workspaceRoot?.trim() || null
     // 反推规则（有站点即浏览器 / 有根即项目 / 都没有即系统）走空间注册表单源；此前这里、hook
     // 网关、renderer 各抄了一份，抄本之间已经分家过一次（网关那份只认显式 space）。
@@ -528,7 +547,7 @@ export class ScheduledTaskService {
         : assertWorkspaceSpaceKind(input.space)
     const browserUrl = this.normalizeBrowserUrl(
       space,
-      input.browserUrl === undefined ? existing?.browserUrl ?? null : input.browserUrl
+      input.browserUrl === undefined ? (existing?.browserUrl ?? null) : input.browserUrl
     )
 
     return {
@@ -539,7 +558,7 @@ export class ScheduledTaskService {
       model: this.normalizeStringSetting(input.model, existing?.model),
       reasoningLevel: this.normalizeReasoningLevel(input.reasoningLevel, existing?.reasoningLevel),
       promptFeatures: this.normalizePromptFeatures(input.promptFeatures, existing?.promptFeatures),
-      goalMode: input.goalMode === undefined ? (!!existing?.goalMode) : input.goalMode,
+      executionModes: this.normalizeExecutionModes(input.executionModes, existing?.executionModes),
       attachments: this.normalizeAttachments(input.attachments, existing?.attachments),
       serializedImageAttachments: this.normalizeImageAttachments(
         input.serializedImageAttachments,
@@ -597,8 +616,24 @@ export class ScheduledTaskService {
     value: LooseOptional<ChatPromptFeatureId[]>,
     fallback: LooseOptional<ChatPromptFeatureId[]>
   ): ChatPromptFeatureId[] {
-    if (value === undefined) return normalizePromptFeatures(fallback ?? [])
-    return normalizePromptFeatures(assertChatPromptFeatureIds(value, 'promptFeatures'))
+    const features = normalizePromptFeatures(
+      value === undefined ? (fallback ?? []) : assertChatPromptFeatureIds(value, 'promptFeatures')
+    )
+    if (features.includes('plan')) {
+      throw userFacingError(
+        'VALIDATION',
+        'promptFeatures 不能包含执行模式，请使用 executionModes。',
+        { key: 'errors.scheduledTask.executionModeInPromptFeatures' }
+      )
+    }
+    return features
+  }
+
+  private normalizeExecutionModes(
+    value: LooseOptional<ExecutionModeId[]>,
+    fallback: LooseOptional<ExecutionModeId[]>
+  ): ExecutionModeId[] {
+    return normalizeExecutionModes(value ?? fallback ?? [])
   }
 
   private normalizeAttachments(
@@ -606,9 +641,8 @@ export class ScheduledTaskService {
     fallback: LooseOptional<ScheduledTaskAttachment[]>
   ): ScheduledTaskAttachment[] {
     return (value ?? fallback ?? []).flatMap((attachment): ScheduledTaskAttachment[] => {
-      const kind = attachment.kind === 'image' || attachment.kind === 'file'
-        ? attachment.kind
-        : null
+      const kind =
+        attachment.kind === 'image' || attachment.kind === 'file' ? attachment.kind : null
       const id = attachment.id?.trim()
       const name = attachment.name?.trim()
       if (!kind || !id || !name) return []
@@ -657,6 +691,7 @@ export class ScheduledTaskService {
 
 function getAbortDetail(signal: AbortSignal): string {
   if (isString(signal.reason) && !isBlank(signal.reason.trim())) return signal.reason
-  if (signal.reason instanceof Error && !isBlank(signal.reason.message.trim())) return signal.reason.message
+  if (signal.reason instanceof Error && !isBlank(signal.reason.message.trim()))
+    return signal.reason.message
   return TerminatedRunDetail
 }

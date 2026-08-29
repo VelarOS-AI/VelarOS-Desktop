@@ -7,7 +7,6 @@ export {
   createAssistantTextMessage,
   createFolder,
   createFreshFolder,
-  createFreshSession,
   createRuntimeState,
   createSession,
   genId,

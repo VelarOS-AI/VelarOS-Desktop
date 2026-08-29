@@ -11,13 +11,11 @@ AI 应用提供可复用的执行、能力、记忆、权限、上下文、状�
 - 文档中心：[docs/readme.md](./docs/readme.md)
 - 产品说明：[docs/product.md](./docs/product.md)
 - Kernel 与生态路线：[docs/kernel-evolution-plan.md](./docs/kernel-evolution-plan.md)
-- 发展历史：[docs/history.md](./docs/history.md)
 - 当前架构：[docs/architecture-map.md](./docs/architecture-map.md)
 - 模块索引：[docs/modules/readme.md](./docs/modules/readme.md)
 - 存储基线与迁移：[docs/storage-schema.md](./docs/storage-schema.md)
 - 工程规范：[docs/engineering.md](./docs/engineering.md)
 - 问题与踩坑：[docs/gotchas.md](./docs/gotchas.md)
-- 历史档案：[docs/archive/readme.md](./docs/archive/readme.md)
 
 开始改代码前，至少先读：
 
@@ -43,7 +41,7 @@ AI 应用提供可复用的执行、能力、记忆、权限、上下文、状�
 - `src/preload`: Electron preload 与 IPC 暴露
 - `src/renderer`: 首款 Desktop 产品的页面、组件、hooks、配置
 - `src/shared`: 跨端共享类型、常量、纯工具
-- `docs`: 产品、架构、历史、规范、问题复盘与历史档案
+- `docs`: 产品、架构、规范与问题复盘
 
 ## CLI 入口
 

@@ -58,9 +58,6 @@
     "src/main/agent/skills/Ipc.ts": {
       "catchToEmptyValue": 1
     },
-    "src/main/agent/skills/LegacySkillMigration.ts": {
-      "escapeComment": 1
-    },
     "src/main/agent/unattended/UnattendedRunTranscriptRecorder.ts": {
       "escapeComment": 1
     },
@@ -187,9 +184,6 @@
       "catchToEmptyValue": 2
     },
     "src/mods/memory/main/FilesScopeRoots.ts": {
-      "escapeComment": 1
-    },
-    "src/mods/memory/main/LegacyTreeDataProbe.ts": {
       "escapeComment": 1
     },
     "src/mods/memory/main/VectorIndexBackend.ts": {

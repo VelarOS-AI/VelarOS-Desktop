@@ -1,0 +1,30 @@
+{
+  "extends": "../../tsconfig.node.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "incremental": true,
+    "allowJs": true,
+    "checkJs": false,
+    "tsBuildInfoFile": "../../.velaros-workspace/typecheck/node-tests-runtime.tsbuildinfo"
+  },
+  "files": ["../../node_modules/bun-types/test.d.ts"],
+  "include": [
+    "../../src/types/velaros-globals.d.ts",
+    "../../src/types/bun-sqlite.d.ts",
+    "../../tests/maintained/setup.ts",
+    "../../tests/maintained/src/main/agent/**/*.ts",
+    "../../tests/maintained/src/main/bootstrap/**/*.ts",
+    "../../tests/maintained/src/main/browser/**/*.ts",
+    "../../tests/maintained/src/main/chat/**/*.ts",
+    "../../tests/maintained/src/main/external-agent/**/*.ts",
+    "../../tests/maintained/src/main/hooks/**/*.ts",
+    "../../tests/maintained/src/main/ipc/**/*.ts",
+    "../../tests/maintained/src/main/kernel/**/*.ts",
+    "../../tests/maintained/src/main/ports/**/*.ts",
+    "../../tests/maintained/src/main/scheduler/**/*.ts",
+    "../../tests/maintained/src/main/system/**/*.ts",
+    "../../tests/maintained/src/main/tools/**/*.ts",
+    "../../tests/maintained/src/main/workspace/**/*.ts",
+    "../../tests/maintained/scripts/**/*.ts"
+  ]
+}

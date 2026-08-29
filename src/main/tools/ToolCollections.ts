@@ -10,6 +10,7 @@ import {
   interactionTools,
   planningTools,
 } from './collections/builtin/Collection'
+import { feedbackTools } from './collections/builtin/ProblemFeedback.tool'
 import { richOutputTools } from './collections/richOutput/Collection'
 import { widgetTools } from './collections/Widget.tool'
 import type { VelaTool } from './ToolTypes'
@@ -33,6 +34,7 @@ const ToolCollectionsByCategory = {
   /** 用户交互与结构化产出。 */
   interaction: {
     ...interactionTools,
+    ...feedbackTools,
     ...widgetTools,
     ...richOutputTools,
   },
@@ -130,10 +132,11 @@ function setAgentModToolCatalog(surface: AgentModSurfaceSnapshot): void {
 }
 
 /** provider 注册内置工具时使用的扁平集合列表。 */
-const AllToolCollections = Object.entries(ToolCollectionsByCategory).map(([categoryId, tools]) => ({
-  categoryId: categoryId as ToolCategoryId,
-  tools,
-}))
+const AllToolCollections: Array<{ categoryId: ToolCategoryId; tools: ToolCollection }> =
+  Object.entries(ToolCollectionsByCategory).map(([categoryId, tools]) => ({
+    categoryId: categoryId as ToolCategoryId,
+    tools,
+  }))
 
 /** 获取工具类别；如果映射缺失直接抛错，提醒开发者更新 ToolCollectionsByCategory。 */
 function getToolCategoryId(toolName: string): ToolCategoryId {

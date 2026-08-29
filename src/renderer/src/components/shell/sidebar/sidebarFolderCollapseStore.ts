@@ -1,4 +1,4 @@
-import { isArray, isBlank, isFiniteNumber,isObject, isString } from '@velaros-ai/core'
+import { isArray, isBlank, isFiniteNumber, isObject, isString } from '@velaros-ai/core'
 
 import { createLocalStorageJsonStore, type StorageLike } from '@utils/storage'
 
@@ -24,20 +24,19 @@ function normalizeFolderIds(value: unknown): string[] {
 }
 
 function normalizeState(value: unknown): SidebarFolderCollapseState {
-  if (!isObject(value)) return {
-    version: 1,
-    collapsedFolderIds: [],
-    updatedAt: 0,
-  }
+  if (!isObject(value))
+    return {
+      version: 1,
+      collapsedFolderIds: [],
+      updatedAt: 0,
+    }
 
   const record = value as Partial<SidebarFolderCollapseState>
 
   return {
     version: 1,
     collapsedFolderIds: normalizeFolderIds(record.collapsedFolderIds),
-    updatedAt: isFiniteNumber(record.updatedAt)
-      ? Math.max(0, Math.floor(record.updatedAt))
-      : 0,
+    updatedAt: isFiniteNumber(record.updatedAt) ? Math.max(0, Math.floor(record.updatedAt)) : 0,
   }
 }
 

@@ -9,11 +9,11 @@ import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type {
   ChatProviderId,
   ListProviderModelsRequest,
-  ModelAdapterRegistryPort,
   ProviderModelCatalog,
   ProviderScriptRegistryPort,
   ValidateProviderRuntimeRequest,
 } from '@velaros-ai/model'
+import { isDesktopModelProviderPresetSupported } from '@shared/model/DesktopModelCatalog'
 import {
   type ModelProviderCollection,
   type ModelProviderPreset,
@@ -23,7 +23,6 @@ import {
 
 interface ModelServiceOptions {
   websiteOrigin: string
-  modelAdapterRegistry: ModelAdapterRegistryPort
   providerCollection: ModelProviderCollection
   providerScriptRegistry: ProviderScriptRegistryPort
   providerValidationTimeoutMs?: number
@@ -54,14 +53,12 @@ class ModelService {
   private readonly log = Log.tag('ModelService')
   private readonly providerValidationTimeoutMs: number
   private readonly websiteOrigin: string
-  private readonly modelAdapterRegistry: ModelAdapterRegistryPort
   private readonly providerModelCatalogService: ProviderModelCatalogService
   private readonly providerCollection: ModelProviderCollection
   private readonly providerScriptRegistry: ProviderScriptRegistryPort
 
   constructor(options: ModelServiceOptions) {
     this.websiteOrigin = new URL(options.websiteOrigin).origin
-    this.modelAdapterRegistry = options.modelAdapterRegistry
     this.providerCollection = options.providerCollection
     this.providerScriptRegistry = options.providerScriptRegistry
     this.providerValidationTimeoutMs = Math.max(
@@ -89,9 +86,11 @@ class ModelService {
   private getProviderPreset(provider: ChatProviderId): ModelProviderPreset {
     const preset = this.providerCollection
       .listPresets()
-      .find((candidate) => candidate.id === provider)
+      .find(
+        (candidate) =>
+          candidate.id === provider && isDesktopModelProviderPresetSupported(candidate)
+      )
     if (preset) return preset
-    this.providerCollection.requireOperationalManifest(provider)
     throw new AppError('VALIDATION', `未知模型 provider：${provider}`)
   }
 
@@ -107,24 +106,6 @@ class ModelService {
       provider: request.provider,
       baseURL: request.baseURL,
     })
-
-    if (manifest.validationKind === 'custom-adapter-source') {
-      if (isBlank(request.adapter?.source ?? ''))
-        return { ok: false, message: '请先上传 Custom Adapter JS 文件。' }
-
-      try {
-        const factory = this.modelAdapterRegistry.createLanguageModelFactory({
-          provider: request.provider,
-          apiKey: request.apiKey,
-          baseURL,
-          adapter: request.adapter,
-        })
-        factory(request.defaultModel?.trim() || 'custom-model-validation')
-        return { ok: true, message: null }
-      } catch (error) {
-        return { ok: false, message: AppError.getMessage(error) }
-      }
-    }
 
     if (manifest.validationKind === 'provider-script')
       return this.providerScriptRegistry.validateProviderRuntime({

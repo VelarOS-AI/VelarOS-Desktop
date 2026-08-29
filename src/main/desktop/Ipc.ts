@@ -71,7 +71,6 @@ import type {
   DesktopSessionRequest,
   MicrophonePermissionStatus,
   ScreenRecordingPermissionStatus,
-  SystemDefaultEditorOption,
   SystemLocalAttachmentFileRequest,
   SystemLocalAttachmentFileResult,
   SystemLocalAttachmentFileWriteRequest,
@@ -286,11 +285,6 @@ class DesktopIpc extends IpcEndpoint {
       IpcChannel.Desktop_GetSpaceOverview,
       (event, request?: DesktopSessionRequest): DesktopSpaceOverview =>
         this.desktopSpaceService.getOverview(withResolvedDesktopSession(event, request).sessionId)
-    )
-
-    this.handleResult(
-      IpcChannel.System_ListDefaultEditors,
-      (): Promise<SystemDefaultEditorOption[]> => this.desktopSpaceService.listDefaultEditors()
     )
 
     this.handleResult(IpcChannel.System_ListAppResourcePlugins, (): AppResourcePluginCatalog =>
@@ -861,7 +855,6 @@ class DesktopIpc extends IpcEndpoint {
           {
             githubToken: normalized.githubToken,
             privateKeyPath: normalized.privateKeyPath,
-            sshKeyPath: normalized.sshKeyPath,
           }
         )
       }

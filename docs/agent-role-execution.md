@@ -1,9 +1,6 @@
 # 角色面与子 Agent 类型表
 
-> 类型：现行文档。子 agent 类型已经表化，角色路由死枝已经删除。
-> 本文旧版描述的 Intent Router / TaskClassifier / orchestrated 协作模式 / `spawn_agent` /
-> 角色升级路由图 / 角色 `modelPreferences` 全部是已死系统（多数从未上线），叙述已删除；
-> 需要考古看 git 历史。
+> 类型：现行文档。子 agent 类型由描述符表统一定义。
 >
 > **包位置提醒**：`@velaros-ai/agent`、`@velaros-ai/core` 住 **VelarOS-Platform 单仓**
 > （`../VelarOS-Platform/packages/{agent,core}`）；下文 `packages/**` 路径指该仓内结构，
@@ -12,7 +9,7 @@
 ## 一句话现状
 
 **主 surface 没有角色路由**；角色面唯一的活路径是**子 Agent 派发时的锁定角色解析**。
-「子 agent 是什么」由 `SubAgentTypeDescriptor` 单表回答（B4 收敛，旧三重分类学已删）。
+「子 agent 是什么」由 `SubAgentTypeDescriptor` 单表回答。
 
 ## 两条执行身份链
 
@@ -22,8 +19,7 @@
 
 - 身份恒为 `primary-agent`（`AgentRoleId` 在这里只是**提示词段 / 技能仓库的键**，不是路由目标）。
 - 工具面 = 当前 surface 实际注册的全量工具，按空间 / browser mode / hidden 集收窄
-  （现行实现见 `src/main/agent/DesktopAgentRuntimePolicy.ts` 的 `DesktopSurfaceProfiles`；
-  设计由来见已归档的 [agent-surface-profiles.md](./archive/designs/agent-surface-profiles.md)，**是设计史不是现状**）。
+  （现行实现见 `src/main/agent/DesktopAgentRuntimePolicy.ts` 的 `DesktopSurfaceProfiles`）。
 - 提示词段 = 技能仓库按 `primary-agent` 键合并的技能 Markdown。
 
 实现：`packages/agent/src/agent/PrimaryAgentProfile.ts`。
@@ -40,9 +36,6 @@
   默认工具面 + 职责文案 + workflow 类型 + 技能提示词段。
 - 锁定解析：`packages/agent/src/agent/RoleRouter.ts` 的
   `resolveLockedAgentRole`——查 roleMap、返回角色 + 主 workflow + routeNote，仅此而已。
-  B4 已删除从不触发的死分支：「未锁定 → 初始角色」「工作区策略不满足 → 保守回退」
-  （无任何角色声明 `workspacePolicy: 'require'`，策略检查恒真；`lockedRoleId` 恒有值恒命中）。
-  `AgentRolePolicy.matchesWorkspacePolicy` 随之删除（零调用者）。
 - 解析产物 `AgentRoleResolution`：角色提示词段（skillMarkdown）、按环境收窄的 allowedTools /
   分类、workflowType、routeNote，供子 Agent 系统提示词与工具上下文共用。
   `nextAllowedRoles` 仍作为快照字段随上下文投影，但**不驱动任何路由**（升级路由图随
@@ -69,10 +62,7 @@ worker 分类学），**内置目录由宿主注入**——Desktop 的那张表�
 | `readonlyDefault`              | 未显式指定 readonly 时的默认                                                      | 只读模式解析                                  |
 | `promptAppend`                 | 类型专属提示词追加段                                                              | 派发指令拼装                                  |
 
-被它取代的旧「三重分类学」（同一问题三套映射，加一种类型改三处）**已删除**：
-`SubAgentTypeToWorkerType` 映射表、`mapTeamWorkerRole` / `mapTeamWorkerRouteCategory` 两个
-switch 中转、`mapSubAgentWorkerPhase` switch，以及散落的只读默认 / 写租约 / 提示词面小表。
-新增内置类型 = 在描述符表加一份声明，零分派点代码改动（参照 `SpaceDescriptor` 先例）。
+新增内置类型只在描述符表增加一份声明，不允许另建平行映射表或类型 switch。
 
 **自定义 agent（文件式）机制不变**：`storage/agents/<slug>.md` 声明 `base`（内置类型之一），
 路由 / 角色 / 相位 / 写租约全部沿用 base 描述符，只覆盖工具分类与只读默认，正文提示词追加在
@@ -82,9 +72,8 @@ base `promptAppend` 之后（安全边界文案先行）。解析器：
 
 ## 执行生命周期（指针）
 
-复杂执行仍走独立 execution 状态机（pending / awaiting_confirmation / running / awaiting_input /
-completed / failed），root task + plan 面是活的；delegated-task 委派执行图是死骨架、判删
-派发防滥用（并发闸 / 熔断 / 发现黑板）与 resume / relay 由当前 Agent 执行合同直接约束。
+复杂执行走独立 execution 状态机（pending / awaiting_confirmation / running / awaiting_input /
+completed / failed）。派发防滥用（并发闸 / 熔断 / 发现黑板）与 resume / relay 由当前 Agent 执行合同约束。
 
 ## 后续裁决点（B5，本批不做）
 

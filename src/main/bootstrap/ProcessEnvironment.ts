@@ -1,5 +1,4 @@
 import { electronApp, is } from '@electron-toolkit/utils'
-import { cleanupLegacyBrowserPartitions } from '@mods/browser/main/storage/BrowserPartitionMaintenance'
 import { isNonBlankString, isObject, Log } from '@velaros-ai/core'
 import type { ProviderScriptRegistry } from '@velaros-ai/model/node'
 import { currentSystemPlatform as platformCompatibility } from '@velaros-ai/system'
@@ -70,7 +69,6 @@ class MainProcessEnvironment {
     this.configureRendererPermissions()
     this.configureBrowserWebviewPartitionPermissions()
     this.registerAppIpcHandlers()
-    this.cleanupLegacyBrowserPartitions()
     this.clearDevHttpCache()
   }
 
@@ -89,18 +87,6 @@ class MainProcessEnvironment {
     void session.defaultSession.clearCache().catch((error) => {
       this.log.warn('failed to clear dev http cache', { error })
     })
-  }
-
-  /** 登录态已全局化：启动时 GC 旧的按会话浏览器 partition（必须在 webview 挂载前）。 */
-  private cleanupLegacyBrowserPartitions(): void {
-    try {
-      const cleanedCount = cleanupLegacyBrowserPartitions(app.getPath('userData'))
-      if (cleanedCount > 0) {
-        this.log.info('cleaned legacy per-session browser partitions', { count: cleanedCount })
-      }
-    } catch (error) {
-      this.log.warn('legacy browser partition cleanup failed', { error })
-    }
   }
 
   private configureLogging(): void {

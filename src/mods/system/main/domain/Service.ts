@@ -32,16 +32,12 @@ import type {
 import type {
   DesktopIntegrationDescriptor,
   SystemBackgroundTasksChangedEvent,
-  SystemDefaultEditorOption,
-  SystemOpenPathOptions,
   SystemSessionBackgroundTasksTerminateRequest,
   SystemSessionBackgroundTasksTerminateResult,
 } from '@velaros/ipc'
 
-import type { ConfigStore } from '../../../../main/config/Store'
 import type { ShellEnvService } from '../../../../main/storage/core/ShellEnv'
 import type { SystemCommands } from '../storage/commands/Runner'
-import type { DefaultEditorStore } from '../storage/integrations/DefaultEditor'
 import type { IntegrationRegistry } from '../storage/integrations/Registry'
 import type { ProcessMetrics } from '../storage/process/Metrics'
 import type { PortStore } from '../storage/process/Ports'
@@ -77,20 +73,13 @@ class SystemDomainService {
     ports: PortStore,
     metrics: ProcessMetrics,
     systemSearchStore: SystemSearchStore,
-    configStore: ConfigStore,
     shellEnvService: ShellEnvService,
     systemBackgroundTaskStore: BackgroundTasks,
     systemCommandJournalStore: CommandJournal,
-    defaultEditor: DefaultEditorStore,
     desktopPointerDriver?: DesktopPointerDriver
   ) {
     // 构造函数只做依赖组合，把具体业务规则下沉到各个专门对象。
-    this.desktopOperator = new DesktopOperator(
-      integrations,
-      configStore,
-      defaultEditor,
-      desktopPointerDriver
-    )
+    this.desktopOperator = new DesktopOperator(integrations, desktopPointerDriver)
     this.environmentAnalyzer = new EnvironmentAnalyzer(shellEnvService, systemCommands)
     this.searchAnalyzer = new GlobalSearchAnalyzer(workspaceRootService, systemSearchStore)
     this.runtimeResources = new RuntimeResources(
@@ -107,17 +96,9 @@ class SystemDomainService {
     return this.desktopOperator.listIntegrationDescriptors()
   }
 
-  /** 列出可作为默认编辑器的应用。 */
-  public async listDefaultEditors(): Promise<SystemDefaultEditorOption[]> {
-    return this.desktopOperator.listDefaultEditors()
-  }
-
   /** 用系统默认方式打开路径。 */
-  public async openPath(
-    path: string,
-    options: SystemOpenPathOptions = {}
-  ): Promise<SystemOpenPathResult> {
-    return this.desktopOperator.openPath(path, options)
+  public async openPath(path: string): Promise<SystemOpenPathResult> {
+    return this.desktopOperator.openPath(path)
   }
 
   /** 在文件管理器中定位路径。 */

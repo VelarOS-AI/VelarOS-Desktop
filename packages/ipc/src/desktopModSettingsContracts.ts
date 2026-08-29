@@ -61,10 +61,7 @@ export interface ModSettingsNumberField extends ModSettingsFieldBase {
 }
 
 export type ModSettingsField =
-  | ModSettingsToggleField
-  | ModSettingsSelectField
-  | ModSettingsTextField
-  | ModSettingsNumberField
+  ModSettingsToggleField | ModSettingsSelectField | ModSettingsTextField | ModSettingsNumberField
 
 /**
  * mod 设置可以落进哪些功能领域区（闭集）。
@@ -79,7 +76,6 @@ export type ModSettingsField =
  */
 export const ModSettingsDomains = [
   'preferences',
-  'system',
   'permissions',
   'model',
   'memory',

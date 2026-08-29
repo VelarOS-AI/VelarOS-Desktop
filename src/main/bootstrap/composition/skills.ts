@@ -1,6 +1,5 @@
 import { customAgentFileStore } from '../../agent/custom-agents/CustomAgentFileStore'
 import { bundledSkillProvider, modSkillProvider, skillFileStore } from '../../agent/skills'
-import { migrateLegacyConfigSkills } from '../../agent/skills/LegacySkillMigration'
 import { modSubAgentTypeProvider } from '../../agent/sub-agents'
 import { ModMarketClient, type ModMarketInstallerPort } from '../../kernel/ModMarketClient'
 import { storagePathService } from '../../storage/core/PathService'
@@ -15,8 +14,6 @@ import { storagePathService } from '../../storage/core/PathService'
  * 市场装来的产物走 mod pack 形态（见 {@link assembleModMarkets}）。
  */
 export function assembleSkillCatalog() {
-  // 旧配置式 skill → 技能文件（marker 保证只跑一次）。
-  migrateLegacyConfigSkills(skillFileStore)
   return {
     skillFileStore,
     modSkillProvider,

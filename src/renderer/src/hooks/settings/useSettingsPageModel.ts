@@ -7,9 +7,7 @@ import {
   DefaultSettingsTab,
   getSettingsFocusElement,
   getSettingsTabForFocusTarget,
-  isSettingsTab,
   isSettingsTabVisible,
-  resolveSettingsTabRoute,
   type SettingsContribution,
   type SettingsDomain,
   type SettingsFocusTarget,
@@ -49,13 +47,7 @@ export function useSettingsPageModel({
 }: UseSettingsPageModelInput): SettingsPageModel {
   const { debugFeaturesEnabled } = useRendererPreferences()
   const featureAccess = useCloudFeatureAccess()
-  const [rawActiveTab, setActiveTab] = useState<SettingsDomain>(DefaultSettingsTab)
-  // 旧 tab 一律折到它现在的落点：路由认得它们（深链 / 书签 / 历史控制面），但页面上没有它们
-  // 的格子。折在**读**这一侧而不是写：写侧再包一层就多一个不稳定的函数身份，effect 依赖表跟着脏。
-  // 重定向表只管产品自有 tab；mod 自建 tab（`mod.<id>`）不在表里，原样通过。
-  const activeTab: SettingsDomain = isSettingsTab(rawActiveTab)
-    ? resolveSettingsTabRoute(rawActiveTab)
-    : rawActiveTab
+  const [activeTab, setActiveTab] = useState<SettingsDomain>(DefaultSettingsTab)
   const providerCardRef = useRef<LooseOptional<HTMLDivElement>>(null)
 
   const visibility = useMemo<SettingsTabVisibilityContext>(
@@ -75,7 +67,7 @@ export function useSettingsPageModel({
   useEffect(() => {
     const requested =
       requestedTab ?? (requestedFocus ? getSettingsTabForFocusTarget(requestedFocus) : null)
-    const nextTab = requested ? resolveSettingsTabRoute(requested) : null
+    const nextTab = requested ?? null
 
     if (!nextTab || !isSettingsTabVisible(nextTab, visibility)) return
 

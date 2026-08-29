@@ -1,4 +1,4 @@
-import { isFunction,isRecord, isString, Log } from '@velaros-ai/core'
+import { isFunction, isRecord, isString, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 import { getActiveDebugChatRequestScope } from './debugChatRequestScope'
@@ -16,16 +16,21 @@ const log = Log.tag('debug-network-trace')
 let installed = false
 let originalFetch: Nullable<typeof window.fetch> = null
 
-function summarizeRequestInput(input: RequestInfo | URL, init?: RequestInit): {
+function summarizeRequestInput(
+  input: RequestInfo | URL,
+  init?: RequestInit
+): {
   method: string
   url: string
 } {
-  if (isString(input)) return {
+  if (isString(input))
+    return {
       method: init?.method ?? 'GET',
       url: input,
     }
 
-  if (input instanceof URL) return {
+  if (input instanceof URL)
+    return {
       method: init?.method ?? 'GET',
       url: input.toString(),
     }

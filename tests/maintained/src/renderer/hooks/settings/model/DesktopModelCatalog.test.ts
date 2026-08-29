@@ -7,10 +7,22 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import {
+  BuiltInDesktopModelProviderPresets,
   getDesktopModelProviderPreset,
   listDesktopModelProviderPresets,
   resolveDesktopProviderModel,
 } from '../../../../../../../src/shared/model/DesktopModelCatalog'
+
+void test('Desktop built-ins omit arbitrary JS adapters and use concise gateway copy', () => {
+  assert.equal(
+    BuiltInDesktopModelProviderPresets.some((preset) => preset.adapterKind === 'custom-js'),
+    false
+  )
+  assert.equal(
+    getDesktopModelProviderPreset('freellmapi').description,
+    '连接任意 OpenAI-compatible 聚合网关或本地服务。'
+  )
+})
 
 function createInjectedRuntime(id: string, model: string): AgentProviderRuntimeConfig {
   const provider = id as ChatProviderId

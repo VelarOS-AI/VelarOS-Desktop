@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import type { ChatMessage, ToolCallBlock } from '@velaros-ai/agent/protocol'
 import {
   getVisibleMessageBlocks,
   getLatestPlanToolCallId,
   partitionProcessedActivitySummarySegments,
   type MessageRenderSegment,
 } from '@velaros-ai/ui/conversation'
+import type { ChatMessage, ToolCallBlock } from '@velaros-ai/ui/conversation/contracts'
 
 function toolBlock(toolCallId: string, toolName: string): ToolCallBlock {
   return {

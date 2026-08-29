@@ -7,7 +7,7 @@ import {
   SpinnerGapIcon,
   TrashIcon,
 } from '@phosphor-icons/react'
-import { isEmpty,isPresent } from '@velaros-ai/core'
+import { isEmpty, isPresent } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
@@ -144,9 +144,7 @@ export default function ArchivePage(): ReactElement {
         const members = visibleMembers.map((member): ArchivedFolderMemberView => ({
           member,
           archivedAt:
-            memberArchivedAtById.get(member.memberSessionId) ??
-            group.archivedAt ??
-            group.updatedAt,
+            memberArchivedAtById.get(member.memberSessionId) ?? group.archivedAt ?? group.updatedAt,
         }))
         return {
           group,

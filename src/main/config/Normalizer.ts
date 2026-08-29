@@ -8,17 +8,13 @@ import {
   isArray,
   isBlank,
   isBoolean,
-  isFalse,
   isFiniteNumber,
   isNotUndefined,
   isPlainObject,
   isPresent,
   isString,
-  isTrue,
-  toNullable,
 } from '@velaros-ai/core'
 import {
-  type AgentProviderAdapterConfig,
   type AgentProviderRuntimeConfig,
   type ChatProviderId,
   type ModelProviderCollection,
@@ -45,11 +41,7 @@ import {
   DefaultProjectConfig,
   DefaultSystemConfig,
 } from '@shared/constants/config'
-import {
-  isSystemDefaultEditorId,
-  SystemDefaultEditorSystemId,
-} from '@shared/constants/defaultEditor'
-
+import { isDesktopModelProviderPresetSupported } from '@shared/model/DesktopModelCatalog'
 import { LatestConfigSchemaVersion } from './migrations'
 import { type PersistedConfigStoreInput, PersistedConfigStoreSchema } from './Schema'
 
@@ -80,9 +72,7 @@ type PersistedMcpServersConfigInput = NonNullable<PersistedSystemConfigInput>['m
 /**
  * WS2 阶段 C 账本读开关两态守卫（非法/缺省交由调用方回落默认 verify）。
  *
- * `authoritative` 档已删（2026-08-06）：一致时只把 decision 标成 `served-ledger` 而不改变实际
- * serve 的负载（读路径恒 fire-and-forget，snapshot 才是真权威），是个改了也没行为的空头档。
- * 存量磁盘配置里的 `authoritative` 在这里天然落空 → 回落默认 `verify`，无需专门迁移分支。
+ * 只接受当前 `off` / `verify` 两态。
  */
 function isSessionLedgerReadMode(value: unknown): value is SystemConfig['sessionLedgerRead'] {
   return value === 'off' || value === 'verify'
@@ -236,13 +226,16 @@ class ConfigNormalizer {
     // 重启永久删掉用户的模型选择。插件注入器只在内存注册、
     // 不持久化 providerScript 行，所以不能依赖 persistedDynamicProviderIds 作为唯一证据。
     // 真正失效（provider 拼写错误/插件永久卸载）由发送前 preflight 校验提示，此处不做裁决。
-    if (!isBlank(rawProvider) && !this.normalizeProviderId(rawProvider))
+    if (
+      !isBlank(rawProvider) &&
+      !this.normalizeProviderId(rawProvider) &&
+      !this.isKnownUnsupportedProviderId(rawProvider)
+    )
       return {
         provider: rawProvider as ChatProviderId,
         apiKey: input?.apiKey ?? DefaultChatConfig.apiKey,
         baseURL: input?.baseURL ?? '',
         model: input?.model ?? '',
-        systemPromptAppend: input?.systemPromptAppend ?? DefaultChatConfig.systemPromptAppend,
       }
 
     const inputProvider = this.normalizeProviderId(input?.provider)
@@ -267,7 +260,6 @@ class ConfigNormalizer {
           ? input?.model || providerDefaults.defaultModel
           : providerDefaults.defaultModel
       ),
-      systemPromptAppend: input?.systemPromptAppend ?? DefaultChatConfig.systemPromptAppend,
     }
   }
 
@@ -281,11 +273,6 @@ class ConfigNormalizer {
       thinkingDepth: isNotUndefined(input?.thinkingDepth)
         ? assertThinkingDepth(input.thinkingDepth, 'system.thinkingDepth')
         : DefaultSystemConfig.thinkingDepth,
-      defaultEditor:
-        isSystemDefaultEditorId(input?.defaultEditor) &&
-        input.defaultEditor !== SystemDefaultEditorSystemId
-          ? input.defaultEditor
-          : DefaultSystemConfig.defaultEditor,
       // WS2 阶段 C：宽容回落 verify（缺省/非法都进默认，生产先积累对比遥测）。
       sessionLedgerRead: isSessionLedgerReadMode(input?.sessionLedgerRead)
         ? input.sessionLedgerRead
@@ -302,12 +289,9 @@ class ConfigNormalizer {
       openRouter: this.normalizeOpenRouterConfig(input?.openRouter),
       knowledgeEmbedding: this.normalizeKnowledgeEmbeddingConfig(input?.knowledgeEmbedding),
       contextSummarizer: this.normalizeContextSummarizerConfig(input?.contextSummarizer),
-      auxiliaryModels: this.normalizeAuxiliaryModelConfigs(
-        input?.auxiliaryModels,
-        input?.autoTranslateThinking
-      ),
+      auxiliaryModels: this.normalizeAuxiliaryModelConfigs(input?.auxiliaryModels),
       appResourcePlugins: this.normalizeAppResourcePluginConfig(input?.appResourcePlugins),
-      memory: this.normalizeMemoryConfig(input?.memory, input?.advancedRuntime?.autoMemoryEnabled),
+      memory: this.normalizeMemoryConfig(input?.memory),
       advancedRuntime: this.normalizeAdvancedRuntimeConfig(input?.advancedRuntime),
       contextGovernance: this.normalizeContextGovernanceConfig(input?.contextGovernance),
       mcpServers: this.normalizeMcpServerConfigs(input?.mcpServers),
@@ -379,6 +363,12 @@ class ConfigNormalizer {
   private get defaultProviderRuntimeConfigs(): AgentProviderRuntimeConfig[] {
     return this.providerCollection
       .normalizeRuntimeConfigs([])
+      .filter((config) => {
+        const preset = this.providerCollection
+          .listPresets()
+          .find((candidate) => candidate.id === config.provider)
+        return !!preset && isDesktopModelProviderPresetSupported(preset)
+      })
       .map((config) => this.applyApiKeyFallback(this.applyProviderEnvFallback(config)))
   }
 
@@ -430,7 +420,6 @@ class ConfigNormalizer {
       defaultModel: input.defaultModel,
       providerScript: (input.providerScript ??
         null) as AgentProviderRuntimeConfig['providerScript'],
-      adapter: this.normalizeProviderAdapterConfig(input.adapter),
     }
   }
 
@@ -469,7 +458,6 @@ class ConfigNormalizer {
         input?.defaultModel || this.applyProviderEnvFallback(fallback).defaultModel
       ),
       providerScript: fallback.providerScript,
-      adapter: this.normalizeProviderAdapterConfig(input?.adapter),
     })
     const envAwareBaseConfig = this.applyProviderEnvFallback(baseConfig)
 
@@ -484,39 +472,30 @@ class ConfigNormalizer {
         envAwareBaseConfig.provider,
         chatConfig.model || envAwareBaseConfig.defaultModel
       ),
-      adapter: toNullable(envAwareBaseConfig.adapter),
     })
-  }
-
-  /** 归一化用户上传的 JS adapter 配置。 */
-  private normalizeProviderAdapterConfig(
-    input: LooseOptional<{
-      kind?: string
-      providerId?: string
-      filename?: string
-      source?: string
-    }>
-  ): Nullable<AgentProviderAdapterConfig> {
-    if (!input || input.kind !== 'js') return null
-
-    const source = input.source?.trim() ?? ''
-    if (isBlank(source)) return null
-
-    return {
-      kind: 'js',
-      providerId: input.providerId?.trim() ?? '',
-      filename: input.filename?.trim() ?? '',
-      source,
-    }
   }
 
   /** 只接受已知 provider id。 */
   private normalizeProviderId(providerId?: LooseOptional<string>): Nullable<ChatProviderId> {
     if (!isString(providerId) || isBlank(providerId)) return null
 
-    return this.providerCollection.listPresets().some((preset) => preset.id === providerId)
+    return this.providerCollection
+      .listPresets()
+      .some(
+        (preset) =>
+          preset.id === providerId && isDesktopModelProviderPresetSupported(preset)
+      )
       ? (providerId as ChatProviderId)
       : null
+  }
+
+  private isKnownUnsupportedProviderId(providerId: string): boolean {
+    return this.providerCollection
+      .listPresets()
+      .some(
+        (preset) =>
+          preset.id === providerId && !isDesktopModelProviderPresetSupported(preset)
+      )
   }
 
   /** 根据 provider 规则修正 baseURL。 */
@@ -540,15 +519,9 @@ class ConfigNormalizer {
 
   /** 归一化 Git 全局配置。 */
   private normalizeGitConfig(input: PersistedGitConfigInput): DesktopProjectConfig['git'] {
-    const privateKeyPath =
-      input?.privateKeyPath?.trim() ||
-      input?.sshKeyPath?.trim() ||
-      DefaultProjectConfig.git.privateKeyPath
-
     return {
       githubToken: input?.githubToken?.trim() || DefaultProjectConfig.git.githubToken,
-      privateKeyPath,
-      sshKeyPath: input?.sshKeyPath?.trim() || privateKeyPath,
+      privateKeyPath: input?.privateKeyPath?.trim() || DefaultProjectConfig.git.privateKeyPath,
     }
   }
 
@@ -618,19 +591,9 @@ class ConfigNormalizer {
     return { provider: fallback, model }
   }
 
-  /**
-   * 归一化后台辅助任务模型配置。
-   *
-   * `enabled` 是**结构性**的轴：只有 `ToggleableAuxiliaryModelTaskIds` 里的任务带它，其余任务
-   * 即使盘上写了 `enabled` 也在这里被丢掉——不留"写下去毫无作用"的诱饵字段。
-   *
-   * 思考翻译的旧开关住在 `system.autoTranslateThinking`（顶层 boolean），是同一件事的第二个
-   * 权威。迁移语义：新位置有显式布尔就用新的，否则搬旧值，最后才落默认。写只写新位置——
-   * 旧字段在 looseObject 里原样留在盘上（回退旧版本还认），但从此不再被任何人读。
-   */
+  /** 归一化后台辅助任务模型配置。 */
   private normalizeAuxiliaryModelConfigs(
-    input: PersistedAuxiliaryModelConfigsInput,
-    legacyAutoTranslateThinking: unknown
+    input: PersistedAuxiliaryModelConfigsInput
   ): SystemConfig['auxiliaryModels'] {
     const defaults = DefaultSystemConfig.auxiliaryModels
     const entries = Object.entries(defaults).map(([taskId, defaultConfig]) => {
@@ -639,11 +602,11 @@ class ConfigNormalizer {
       const model = rawInput?.model?.trim() ?? defaultConfig.model
       const enabledPatch = isToggleableAuxiliaryModelTaskId(taskId)
         ? {
-            enabled: this.resolveAuxiliaryTaskEnabled(
-              rawInput?.enabled,
-              taskId === 'thinkingTranslation' ? legacyAutoTranslateThinking : undefined,
-              'enabled' in defaultConfig ? defaultConfig.enabled : true
-            ),
+            enabled: isBoolean(rawInput?.enabled)
+              ? rawInput.enabled
+              : 'enabled' in defaultConfig
+                ? defaultConfig.enabled
+                : true,
           }
         : {}
       if (!rawProvider || rawProvider === 'chat-config')
@@ -656,17 +619,6 @@ class ConfigNormalizer {
     })
 
     return Object.fromEntries(entries) as SystemConfig['auxiliaryModels']
-  }
-
-  /** 新位置 → 旧字段 → 出厂值，三级回落。 */
-  private resolveAuxiliaryTaskEnabled(
-    persisted: unknown,
-    legacy: unknown,
-    fallback: boolean
-  ): boolean {
-    if (isBoolean(persisted)) return persisted
-    if (isBoolean(legacy)) return legacy
-    return fallback
   }
 
   /**
@@ -697,19 +649,11 @@ class ConfigNormalizer {
     }
   }
 
-  /** 记忆配置是唯一运行权威；旧 advancedRuntime 开关只在首次归一化时迁入。 */
-  private normalizeMemoryConfig(
-    input: PersistedMemoryConfigInput,
-    legacyEnabled: unknown
-  ): SystemConfig['memory'] {
+  /** 归一化记忆配置。 */
+  private normalizeMemoryConfig(input: PersistedMemoryConfigInput): SystemConfig['memory'] {
     const defaults = DefaultSystemConfig.memory
-    const enabled = isBoolean(input?.enabled)
-      ? input.enabled
-      : isBoolean(legacyEnabled)
-        ? legacyEnabled
-        : defaults.enabled
     return {
-      enabled,
+      enabled: isBoolean(input?.enabled) ? input.enabled : defaults.enabled,
       backgroundGrowthEnabled: isBoolean(input?.backgroundGrowthEnabled)
         ? input.backgroundGrowthEnabled
         : defaults.backgroundGrowthEnabled,
@@ -806,9 +750,6 @@ class ConfigNormalizer {
       )
         ? input.productAnalyticsConsentReceiptRecorded
         : DefaultSystemConfig.advancedRuntime.productAnalyticsConsentReceiptRecorded,
-      agentEnginesEnabled: isBoolean(input?.agentEnginesEnabled)
-        ? input.agentEnginesEnabled
-        : DefaultSystemConfig.advancedRuntime.agentEnginesEnabled,
       workspaceSandboxEnabled: isBoolean(input?.workspaceSandboxEnabled)
         ? input.workspaceSandboxEnabled
         : DefaultSystemConfig.advancedRuntime.workspaceSandboxEnabled,
@@ -833,15 +774,6 @@ class ConfigNormalizer {
       case 'never-ask':
       case 'ask-every-time':
         return input.permissionConfirmationMode
-      default:
-        break
-    }
-
-    switch (true) {
-      case isTrue(input?.cautiousPermissionMode):
-        return 'ask-every-time'
-      case isFalse(input?.cautiousPermissionMode):
-        return 'standard-open'
       default:
         break
     }

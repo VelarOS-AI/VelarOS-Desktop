@@ -1,7 +1,5 @@
 import type { ToolCategoryId } from '@velaros-ai/agent/protocol'
 
-import type { MessageKey } from '@/i18n'
-
 /**
  * 设置页工具目录的**展示布局**：哪些运行时分类拼成一张卡、卡内怎么分组、组叫什么。
  *
@@ -26,13 +24,10 @@ import type { MessageKey } from '@/i18n'
 type ToolCatalogCardLayout = { kind: 'flat' } | { kind: 'by-category' }
 
 interface ToolCatalogCardSpec {
-  /** 卡身份，同时是卡片文案的查表 id（走既有 `tools.categoryLabels` / `categoryDescriptions`）。 */
+  /** 卡身份，同时是卡片文案的查表 id。 */
   id: ToolCategoryId
   /** 参与这张卡的运行时分类；顺序即组顺序，也是组内工具的排布顺序。 */
   categoryIds: readonly ToolCategoryId[]
-  /** 合并后语义已经不等于任何单个运行时分类时，用它覆盖卡标题。 */
-  titleKey?: MessageKey
-  descriptionKey?: MessageKey
   layout: ToolCatalogCardLayout
 }
 
@@ -49,11 +44,9 @@ interface ToolCatalogCardSpec {
  */
 const ToolCatalogCardSpecs: readonly ToolCatalogCardSpec[] = [
   {
-    // 卡身份借控制面第一页；语义是六页之和，故标题/描述走 bundle 文案覆盖。
+    // 卡身份借控制面第一页；与其他卡一样直接显示分类名称。
     id: 'agent-control',
     categoryIds: ['agent-control', 'context', 'planning', 'interaction', 'web'],
-    titleKey: 'tools.bundleLabels.controlPlane',
-    descriptionKey: 'tools.bundleDescriptions.controlPlane',
     layout: { kind: 'by-category' },
   },
   {
@@ -91,8 +84,6 @@ const ToolCatalogCardSpecs: readonly ToolCatalogCardSpec[] = [
   {
     id: 'memory',
     categoryIds: ['memory', 'knowledge'],
-    titleKey: 'tools.bundleLabels.memoryKnowledge',
-    descriptionKey: 'tools.bundleDescriptions.memoryKnowledge',
     layout: { kind: 'by-category' },
   },
   { id: 'office', categoryIds: ['office'], layout: { kind: 'flat' } },

@@ -66,7 +66,7 @@ void describe('Desktop agent tool residency', () => {
     const policy = resolveUnattendedRunToolPolicy({
       space: 'system',
       promptFeatures: ['widget', 'html-artifact'],
-      goalMode: false,
+      executionModes: [],
     })
 
     assert.deepEqual(policy.promptFeatures, [])
@@ -221,7 +221,7 @@ void describe('Desktop agent tool residency', () => {
   })
 })
 
-void test('uses the active Mod definition when a legacy host category has the same id', () => {
+void test('uses the active Mod definition when a built-in host category has the same id', () => {
   const web = {
     id: 'web',
     label: '联网搜索',

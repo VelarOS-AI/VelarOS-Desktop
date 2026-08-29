@@ -31,13 +31,6 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
           baseUrlHint: t('settings.baseUrlHint'),
           modelLabel: t('settings.modelLabel'),
           modelHint: t('settings.modelHint'),
-          adapterProviderIdLabel: t('settings.adapterProviderIdLabel'),
-          adapterProviderIdHint: t('settings.adapterProviderIdHint'),
-          adapterFileLabel: t('settings.adapterFileLabel'),
-          adapterFileHint: t('settings.adapterFileHint'),
-          adapterUploadLabel: t('settings.adapterUploadLabel'),
-          adapterDownloadTemplateLabel: t('settings.adapterDownloadTemplateLabel'),
-          adapterFileMissingLabel: t('settings.adapterFileMissingLabel'),
           validationValidLabel: t('settings.providerValidationValid'),
           validationInvalidLabel: t('settings.providerValidationInvalid'),
         }}

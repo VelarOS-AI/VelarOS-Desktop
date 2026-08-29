@@ -12,7 +12,6 @@ import { AgentEnginesModId, createAgentEnginesBundledModDefinition } from './age
 import { BrowserModId, createBrowserBundledModDefinition } from './browser'
 import { CliConnectorsModId, createCliConnectorsBundledModDefinition } from './cli-connectors'
 import { ComputerUseModId, createComputerUseBundledModDefinition } from './computer-use'
-import { createFeedbackBundledModDefinition, FeedbackModId } from './feedback'
 import { createFlaggedTasksBundledModDefinition, FlaggedTasksModId } from './flagged-tasks'
 import { DesktopOfficialModIds } from './identityCatalog'
 import { createImageGenerationBundledModDefinition, ImageGenerationModId } from './image-generation'
@@ -29,6 +28,22 @@ export { DesktopConfigurableBundledModIds, listPublishedDesktopOptionalModIds }
 export type { DesktopConfigurableBundledModId }
 
 type BundledModFactory = () => DesktopBundledAgentModDefinition
+
+/**
+ * Desktop 首次使用只展示日常核心能力。
+ *
+ * 这是产品壳策略，不下放给各 Mod 自己决定：Mod 工厂只描述能力包，是否进入新用户的初始展示面
+ * 由 Desktop 统一收口。新增官方 Mod 默认不会进入这里，必须经过产品层明确选择。
+ */
+export const DesktopFirstUseEnabledModIds = Object.freeze([
+  SystemModId,
+  ProjectModId,
+  MemoryModId,
+  BrowserModId,
+] as const)
+
+const DesktopOfficialModIdSet: ReadonlySet<string> = new Set(DesktopOfficialModIds)
+const DesktopFirstUseEnabledModIdSet: ReadonlySet<string> = new Set(DesktopFirstUseEnabledModIds)
 
 export type DesktopBundledModReleasePolicy = 'required' | 'release-configurable'
 export type DesktopBundledModUserVisibility = 'hidden' | 'mods-page'
@@ -63,13 +78,6 @@ const RequiredBundledModCatalog = Object.freeze([
     userVisibility: 'mods-page',
   },
   {
-    id: FeedbackModId,
-    createDefinition: createFeedbackBundledModDefinition,
-    releasePolicy: 'required',
-    // 停用后账户页的反馈入口与 Agent 反馈能力一起退场。
-    userVisibility: 'mods-page',
-  },
-  {
     id: MemoryModId,
     createDefinition: createMemoryBundledModDefinition,
     releasePolicy: 'required',
@@ -101,7 +109,7 @@ const RequiredBundledModCatalog = Object.freeze([
     id: ImageGenerationModId,
     createDefinition: createImageGenerationBundledModDefinition,
     releasePolicy: 'required',
-    // 第三方图像服务与用户密钥都由用户管理；能力默认开，但必须在 Mods 页可见可停。
+    // 第三方图像服务与用户密钥都由用户管理；需要时由用户从 Mods 页开启。
     userVisibility: 'mods-page',
   },
   {
@@ -207,7 +215,14 @@ export function createDesktopBundledAgentModSelection(options: {
     : DesktopConfigurableBundledModIds.filter((id) => !publishedIds.has(id))
 
   return Object.freeze({
-    bundledPacks: includedEntries.map(({ createDefinition }) => createDefinition()),
+    bundledPacks: includedEntries.map(({ id, createDefinition }) => {
+      const definition = createDefinition()
+      // 私有构建贡献沿用自己的声明；官方产品面只认上方的最小 allow-list。
+      const defaultEnabled = DesktopOfficialModIdSet.has(id)
+        ? DesktopFirstUseEnabledModIdSet.has(id)
+        : definition.defaultEnabled
+      return Object.freeze({ ...definition, defaultEnabled })
+    }),
     bundledModIds: includedEntries.map(({ id }) => id),
     optionalBundledModIds: new Set(
       includedEntries

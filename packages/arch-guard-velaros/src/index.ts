@@ -15,7 +15,6 @@ import {
 import { i18nChecks, localeKeyParity } from './checks/generic/i18n'
 import { importsChecks } from './checks/generic/imports'
 import { dependencyVersionConsistency, packagesChecks } from './checks/generic/packages'
-import { legacyVelarosChecks } from './legacy-bridge'
 import { VelarosPaths } from './paths'
 import {
   VelarosAliases,
@@ -32,18 +31,13 @@ import {
   VelarosPackageReadmeRequiredSections,
   VelarosResponsibilityCommentDriftRules,
 } from './policies'
+import { velarosProjectChecks } from './project-checks'
 
 interface VelarosPluginOptions {
   /**
-   * 是否注册已拆成原生 defineCheck 的 VelarOS 项目架构检查。
-   * 默认跟随 includeLegacyVelarosChecks；这样旧配置里把 legacy 关掉时，不会突然留下迁出的同源规则。
+   * 是否注册 VelarOS 项目架构检查。默认 true。
    */
   includeProjectArchitectureChecks?: boolean
-  /**
-   * 是否注册 VelarOS 剩余的历史架构检查（IPC / renderer registries / object assembly 等）。
-   * 默认 true。关掉后只剩 VelarOS-hosted policy pack + 新版 code-style 拆分。
-   */
-  includeLegacyVelarosChecks?: boolean
   /**
    * 是否注册 code-style 规则集（公开包通用族 + 本插件专属族）。
    * 默认 true。这些 check 替代了旧的 `velaros/code-style-guardrails` 单体。
@@ -51,13 +45,13 @@ interface VelarosPluginOptions {
   includeVelarosCodeStyleChecks?: boolean
   /**
    * 是否把 VelarOS-hosted policy check pack 全部一并注册到 plugin.checks。
-   * 默认 false——多数 policy pack 与历史检查覆盖面重叠，同时启用会重复报告。
+   * 默认 false——多数 policy pack 与项目检查覆盖面重叠，同时启用会重复报告。
    * 若你只想启用部分 policy check，请用下方的精细化开关。
    */
   bundleBuiltinChecks?: boolean
   /**
    * 是否注册 packages/dependency-version-consistency check。默认 true。
-   * 这条 policy check 与 legacy 检查不重叠，直接享受其价值。
+   * 这条 policy check 与项目检查不重叠，直接享受其价值。
    */
   enableDependencyVersionConsistency?: boolean
 }
@@ -89,8 +83,7 @@ function buildCodeStyleSeverities(checks: readonly Check[]): Record<string, Seve
  * 该 plugin 的核心任务：
  *  1. 把项目坐标、forbidden imports、layer 规则、注释漂移规则等"配置"注入到 VelarOS-hosted policy checks 的 defaults
  *     （供未来开启完整 policy pack 时使用）。
- *  2. 注册 VelarOS 项目架构检查。已拆出的原生 checks 直接位于 src/checks/architecture；
- *     尚未拆完的历史检查通过 legacy-bridge 适配 src/legacy/architecture*.mjs。
+ *  2. 注册 VelarOS 项目架构检查。
  *
  * 用户在 arch-guard.config 中:
  *   ```ts
@@ -99,21 +92,15 @@ function buildCodeStyleSeverities(checks: readonly Check[]): Record<string, Seve
  *   ```
  */
 function velarosPlugin(options: VelarosPluginOptions = {}) {
-  const includeLegacyChecks = options.includeLegacyVelarosChecks !== false
-  const includeProjectArchitecture = options.includeProjectArchitectureChecks ?? includeLegacyChecks
+  const includeProjectArchitecture = options.includeProjectArchitectureChecks !== false
   const includeVelarosCodeStyle = options.includeVelarosCodeStyleChecks !== false
   const bundleBuiltins = options.bundleBuiltinChecks === true
   const enableDepVersions = options.enableDependencyVersionConsistency !== false
 
   const projectChecks = [
     ...(includeProjectArchitecture ? architectureChecks : []),
-    ...(includeLegacyChecks ? legacyVelarosChecks : []),
+    ...(includeProjectArchitecture ? velarosProjectChecks : []),
     ...(includeVelarosCodeStyle ? velarosCodeStyleChecks : []),
-    // 这些 policy checks 与 VelarOS 旧 legacy 检查行为等价，已正式迁移过来取代之：
-    //  - 旧 velaros/docs-harness   → docs/* 三件套
-    //  - 旧 velaros/renderer-i18n-parity → i18n/locale-key-parity
-    //  - 旧 velaros/responsibility-comment-drift → comments/responsibility-comment-drift
-    //  - 旧 velaros/code-duplication → duplication/cross-file
     // 项目坐标和规则数据都在下方 defaults 中一并注入。
     markdownLinkIntegrity,
     markdownPathLowercase,
@@ -136,7 +123,7 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
       ].filter((check) => !projectCheckIds.has(check.id))
     : []
 
-  // 即使不开 bundleBuiltinChecks，也可以单独启用与 legacy 不重叠的高价值 policy check。
+  // 即使不开 bundleBuiltinChecks，也可以单独启用依赖版本一致性检查。
   const standaloneChecks =
     !bundleBuiltins && enableDepVersions ? [dependencyVersionConsistency] : []
 
@@ -198,8 +185,7 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
       },
       'docs/markdown-link-integrity': {
         docsDirs: [VelarosPaths.docsDir],
-        // 历史材料保留当时的路径和判断，不反向修成今天的拓扑。
-        excludedPathPrefixes: ['docs/archive/'],
+        excludedPathPrefixes: [],
       },
       'docs/markdown-path-lowercase': {
         docsDirs: [VelarosPaths.docsDir],
@@ -216,7 +202,7 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
       },
       'duplication/cross-file': {
         roots: ['src', 'packages'],
-        // 旧 legacy duplication 使用 24 行窗口；保持一致以避免误差过大。
+        // 项目级重复检测使用 24 行窗口。
         windowSize: 24,
         minLineLength: 30,
         exclude: [

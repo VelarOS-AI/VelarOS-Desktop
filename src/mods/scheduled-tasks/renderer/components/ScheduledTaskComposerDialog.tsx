@@ -20,8 +20,8 @@ import {
   FolderOpenIcon,
   PuzzlePieceIcon,
 } from '@phosphor-icons/react'
-import { isExecutionModeActive, resolveExecutionModes } from '@velaros-ai/agent/chat'
-import type { ChatPromptFeatureId } from '@velaros-ai/agent/protocol'
+import { normalizeExecutionModes } from '@velaros-ai/agent/chat'
+import type { ChatPromptFeatureId, ExecutionModeId } from '@velaros-ai/agent/protocol'
 import type { ReasoningLevel } from '@velaros-ai/agent/protocol'
 import { normalizePromptFeatures } from '@velaros-ai/agent/protocol'
 import { ReasoningLevelValues } from '@velaros-ai/agent/protocol'
@@ -106,6 +106,13 @@ const EmptyScheduledTaskSelectedSkillIds = new Set<string>()
 const EmptyScheduledTaskFiles: File[] = []
 const noopScheduledTaskComposerMenuAction = (): void => undefined
 
+export function buildScheduledTaskExecutionModes(
+  planMode: boolean,
+  goalMode: boolean
+): ExecutionModeId[] {
+  return normalizeExecutionModes([...(planMode ? ['plan'] : []), ...(goalMode ? ['goal'] : [])])
+}
+
 interface ScheduledTaskAttachmentPayload {
   attachments: NonNullable<ScheduledTaskCreateInput['attachments']>
   serializedImageAttachments: NonNullable<ScheduledTaskCreateInput['serializedImageAttachments']>
@@ -148,6 +155,7 @@ interface ScheduledTaskComposerBodyProps {
   model: string
   reasoningLevel: ReasoningLevel
   promptFeatures: ChatPromptFeatureId[]
+  planMode: boolean
   goalMode: boolean
   files?: File[]
   disabled?: boolean
@@ -164,6 +172,7 @@ interface ScheduledTaskComposerBodyProps {
   onModelSelectionChange: (provider: ChatProviderId, model: string) => void
   onReasoningLevelChange: (value: ReasoningLevel) => void
   onPromptFeaturesChange: (value: ChatPromptFeatureId[]) => void
+  onPlanModeChange: (value: boolean) => void
   onGoalModeChange: (value: boolean) => void
   onFilesChange?: (value: File[]) => void
 }
@@ -189,6 +198,7 @@ export function ScheduledTaskComposerDialog({
   const [model, setModel] = useState('')
   const [reasoningLevel, setReasoningLevel] = useState<ReasoningLevel>(DefaultReasoningLevel)
   const [promptFeatures, setPromptFeatures] = useState<ChatPromptFeatureId[]>([])
+  const [planMode, setPlanMode] = useState(false)
   const [goalMode, setGoalMode] = useState(false)
   const [files, setFiles] = useState<File[]>([])
   const [draft, setDraft] = useState<ScheduleFormDraft>(defaultScheduleFormDraft())
@@ -205,7 +215,9 @@ export function ScheduledTaskComposerDialog({
     setModel(task?.model ?? '')
     setReasoningLevel(task?.reasoningLevel ?? DefaultReasoningLevel)
     setPromptFeatures(normalizePromptFeatures(task?.promptFeatures ?? []))
-    setGoalMode(task?.goalMode === true)
+    const executionModes = normalizeExecutionModes(task?.executionModes)
+    setPlanMode(executionModes.includes('plan'))
+    setGoalMode(executionModes.includes('goal'))
     setFiles([])
     setDraft(task ? scheduleToFormDraft(task.schedule) : defaultScheduleFormDraft())
   }, [isOpen, task])
@@ -251,7 +263,7 @@ export function ScheduledTaskComposerDialog({
         model: normalizedModel,
         reasoningLevel,
         promptFeatures: normalizePromptFeatures(promptFeatures),
-        goalMode,
+        executionModes: buildScheduledTaskExecutionModes(planMode, goalMode),
         ...attachmentPayload,
       })
     } else {
@@ -266,7 +278,7 @@ export function ScheduledTaskComposerDialog({
         model: normalizedModel,
         reasoningLevel,
         promptFeatures: normalizePromptFeatures(promptFeatures),
-        goalMode,
+        executionModes: buildScheduledTaskExecutionModes(planMode, goalMode),
         ...attachmentPayload,
       })
     }
@@ -307,6 +319,7 @@ export function ScheduledTaskComposerDialog({
         model={model}
         reasoningLevel={reasoningLevel}
         promptFeatures={promptFeatures}
+        planMode={planMode}
         goalMode={goalMode}
         files={files}
         disabled={submitting}
@@ -333,6 +346,7 @@ export function ScheduledTaskComposerDialog({
         }}
         onReasoningLevelChange={setReasoningLevel}
         onPromptFeaturesChange={setPromptFeatures}
+        onPlanModeChange={setPlanMode}
         onGoalModeChange={setGoalMode}
         onFilesChange={setFiles}
       />
@@ -352,6 +366,7 @@ export function ScheduledTaskComposerBody({
   model,
   reasoningLevel,
   promptFeatures,
+  planMode,
   goalMode,
   files = EmptyScheduledTaskFiles,
   disabled = false,
@@ -368,6 +383,7 @@ export function ScheduledTaskComposerBody({
   onModelSelectionChange,
   onReasoningLevelChange,
   onPromptFeaturesChange,
+  onPlanModeChange,
   onGoalModeChange,
   onFilesChange,
 }: ScheduledTaskComposerBodyProps): ReactElement {
@@ -399,12 +415,6 @@ export function ScheduledTaskComposerBody({
     onModelSelectionChange,
     onReasoningLevelChange,
   })
-  // 执行模式读取点：一律经 resolveExecutionModes 折算（新轴 ∪ 旧形态），不许自己 includes('plan')。
-  // 定时任务的持久形态没有模式列（见下方 updatePlanMode 的判决注释），折算源就是这两格编辑态。
-  const planModeActive = isExecutionModeActive(
-    'plan',
-    resolveExecutionModes({ promptFeatures, goalMode })
-  )
   const selectedPromptFeatures = useMemo(
     () =>
       new Set<ConversationPromptFeatureId>(projectPromptFeaturesForConversationUi(promptFeatures)),
@@ -475,18 +485,6 @@ export function ScheduledTaskComposerBody({
       setPreviewOpenIndex(imageSourceFiles.length ? imageSourceFiles.length - 1 : null)
     }
   }, [imageSourceFiles.length, previewOpenIndex])
-
-  // 定时任务的模式**持久形态**仍是「promptFeatures 里的 plan + goalMode 布尔」——任务表没有
-  // 模式列，2026-08-06 拆轴刻意没给它加列/跑迁移，改由读取侧 `resolveExecutionModes` 折算
-  // （见 AgentTaskRunner / UnattendedTaskToolPolicy）。所以这里写的是任务自己的存储形态，
-  // 不是会话的能力轴：别顺手把它改成 normalizeDesktopPromptFeatures（那会把 plan 剥掉）。
-  const updatePlanMode = (enabled: boolean): void => {
-    onPromptFeaturesChange(
-      enabled
-        ? normalizePromptFeatures([...promptFeatures, 'plan'])
-        : promptFeatures.filter((feature) => feature !== 'plan')
-    )
-  }
 
   const handleImportSkillPrompt = async (skillId: string): Promise<void> => {
     const result = await rendererIpc.settings.readSkill({ id: skillId })
@@ -591,8 +589,8 @@ export function ScheduledTaskComposerBody({
               showQuickPromptsSubmenu: false,
               showPluginsSubmenu: false,
               canTogglePlanFeature: true,
-              planModeActive,
-              updatePlanMode,
+              planModeActive: planMode,
+              updatePlanMode: onPlanModeChange,
               canToggleGoalMode: true,
               goalModeActive: goalMode,
               updateGoalMode: onGoalModeChange,

@@ -56,11 +56,7 @@ function resolveDesktopToolResidency(
 
   return {
     residentToolNames: [
-      ...new Set([
-        ...ResidentControlToolNames,
-        ...ResidentCommonToolNames,
-        ...residentModTools,
-      ]),
+      ...new Set([...ResidentControlToolNames, ...ResidentCommonToolNames, ...residentModTools]),
     ],
     excludedToolNames: [
       ...input.getToolNamesForCategories(

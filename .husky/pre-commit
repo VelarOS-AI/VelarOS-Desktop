@@ -1,4 +1,0 @@
-#!/usr/bin/env sh
-set -eu
-
-node scripts/maintenance/preCommitFix.mjs

@@ -29,16 +29,16 @@
   ],
   "scripts": {
     "clean": "rm -rf dist",
-    "build": "bun run clean && tsc -p tsconfig.build.json && node ../../scripts/build/fixEsmExtensions.mjs dist && bun run copy:legacy",
-    "copy:legacy": "mkdir -p dist/legacy && cp src/legacy/*.mjs dist/legacy/",
+    "build": "bun run clean && tsc -p tsconfig.build.json && node ../../scripts/build/fixEsmExtensions.mjs dist && bun run copy:project-checks",
+    "copy:project-checks": "mkdir -p dist/project && cp src/project/*.mjs dist/project/",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "prepack": "node ../../scripts/build/buildPackageTopology.mjs --for @velaros/arch-guard-velaros"
   },
   "dependencies": {
-    "@velaros-ai/arch-guard": "^0.2.0"
+    "@velaros-ai/arch-guard": "^0.3.0"
   },
   "devDependencies": {
-    "@types/node": "^22.19.17",
+    "@types/node": "^26.4.0",
     "typescript": "^5.7.0"
   }
 }

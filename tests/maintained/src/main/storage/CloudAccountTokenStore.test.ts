@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
@@ -37,14 +37,11 @@ class CountingSecureStorage implements SecureStorageAdapter {
   }
 }
 
-async function withStorePaths(
-  run: (paths: { statePath: string; legacyIdentityPath: string }) => Promise<void>
-): Promise<void> {
+async function withStorePaths(run: (paths: { statePath: string }) => Promise<void>): Promise<void> {
   const root = await mkdtemp(join(tmpdir(), 'velaros-cloud-account-store-'))
   try {
     await run({
       statePath: join(root, 'cloud-account-session.bin'),
-      legacyIdentityPath: join(root, 'cloud-installation-identity.bin'),
     })
   } finally {
     await rm(root, { recursive: true, force: true })
@@ -53,13 +50,12 @@ async function withStorePaths(
 
 void describe('CloudAccountTokenStore secure-state envelope', () => {
   void test('shares one secure-state read across device, session, and offline runtime restores', async () => {
-    await withStorePaths(async ({ statePath, legacyIdentityPath }) => {
+    await withStorePaths(async ({ statePath }) => {
       const secureStorage = new CountingSecureStorage()
       const createStore = (): CloudAccountTokenStore =>
         new CloudAccountTokenStore({
           secureStorage,
           statePath,
-          legacyInstallationIdentityPath: legacyIdentityPath,
         })
 
       const first = createStore()
@@ -101,58 +97,20 @@ void describe('CloudAccountTokenStore secure-state envelope', () => {
     })
   })
 
-  void test('migrates the v2 session and installation identity into one encrypted envelope', async () => {
-    await withStorePaths(async ({ statePath, legacyIdentityPath }) => {
-      const secureStorage = new CountingSecureStorage()
-      const deviceId = 'd9dc3c29-1ced-47d5-9b96-4bad914aaf91'
-      await writeFile(
-        statePath,
-        secureStorage.encryptString(
-          JSON.stringify({ schemaVersion: 2, session: null, offlineRuntime: null })
-        )
-      )
-      await writeFile(legacyIdentityPath, secureStorage.encryptString(deviceId))
-      secureStorage.resetCounts()
-
-      const migrated = new CloudAccountTokenStore({
-        secureStorage,
-        statePath,
-        legacyInstallationIdentityPath: legacyIdentityPath,
-      })
-      assert.equal(await migrated.getDeviceId(), deviceId)
-      assert.equal(await migrated.load(), null)
-      assert.equal(secureStorage.decryptCount, 2)
-      assert.equal(secureStorage.encryptCount, 1)
-      await assert.rejects(readFile(legacyIdentityPath), { code: 'ENOENT' })
-
-      secureStorage.resetCounts()
-      const restored = new CloudAccountTokenStore({
-        secureStorage,
-        statePath,
-        legacyInstallationIdentityPath: legacyIdentityPath,
-      })
-      assert.equal(await restored.getDeviceId(), deviceId)
-      assert.equal(await restored.load(), null)
-      assert.equal(secureStorage.decryptCount, 1)
-      assert.equal(secureStorage.encryptCount, 0)
-    })
-  })
-
-  void test('does not cache a rejected secure-storage request', async () => {
-    await withStorePaths(async ({ statePath, legacyIdentityPath }) => {
+  void test('does not cache an unavailable credential-storage request', async () => {
+    await withStorePaths(async ({ statePath }) => {
       const secureStorage = new CountingSecureStorage(false)
       let rejectionCount = 0
       const store = new CloudAccountTokenStore({
         secureStorage,
         statePath,
-        legacyInstallationIdentityPath: legacyIdentityPath,
-        onSecureStorageAccessRejected: () => {
+        onCredentialStorageUnavailable: () => {
           rejectionCount += 1
         },
       })
 
       const rejected = (error: unknown): boolean =>
-        error instanceof AppError && error.code === 'SECURE_STORAGE_ACCESS_REJECTED'
+        error instanceof AppError && error.code === 'STORAGE'
       await assert.rejects(store.getDeviceId(), rejected)
       await assert.rejects(store.getDeviceId(), rejected)
       assert.equal(rejectionCount, 2)

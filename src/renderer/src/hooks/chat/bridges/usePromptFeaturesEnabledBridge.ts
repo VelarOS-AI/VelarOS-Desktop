@@ -1,6 +1,6 @@
 import type { ChatPromptFeatureId } from '@velaros-ai/agent/protocol'
 import { normalizePromptFeatures } from '@velaros-ai/agent/protocol'
-import { isArray, isEmpty,isFunction, isString } from '@velaros-ai/core'
+import { isArray, isEmpty, isFunction, isString } from '@velaros-ai/core'
 
 import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
 
@@ -32,8 +32,8 @@ export function usePromptFeaturesEnabledBridge({
 
     const promptFeatures = normalizePromptFeatures(
       isArray(event.detail?.promptFeatures)
-        ? event.detail.promptFeatures.filter(
-            (feature: any): feature is ChatPromptFeatureId => isString(feature)
+        ? event.detail.promptFeatures.filter((feature: any): feature is ChatPromptFeatureId =>
+            isString(feature)
           )
         : []
     )
@@ -43,9 +43,7 @@ export function usePromptFeaturesEnabledBridge({
       return
     }
 
-    void Promise.resolve(
-      onPromptFeaturesEnabledLatest.current(promptFeatures)
-    ).then(
+    void Promise.resolve(onPromptFeaturesEnabledLatest.current(promptFeatures)).then(
       () => settle?.({ ok: true }),
       () => settle?.({ ok: false })
     )

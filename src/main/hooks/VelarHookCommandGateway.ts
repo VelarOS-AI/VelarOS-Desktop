@@ -566,7 +566,7 @@ class VelarHookCommandGateway {
    *    建目录**，授权层又因 executionRoot 覆盖判 alreadyAuthorized 放行写入，净效果是模型以为在
    *    改项目文件、实际在改一个隐藏临时目录。**「假装干完了」比报错坏得多**（§2.4 失败方向）。
    * 3. **执行体给全**：Velar 工具注入为空集的空间（`isVelarToolFreeSpace`，当前唯一成员 engine）
-   *    只能靠 folder 的 `executionBinding` 干活，缺 engineId 建出来的是零工具 + 无引擎的空壳。
+   *    只能靠成员执行体绑定干活，缺 engineId 建出来的是零工具 + 无引擎的空壳。
    *
    * 只在**显式给了 `--space`** 时判：不给 `--space` 时空间由绑定参数反推（有根即 project、有站点
    * 即 browser、都没有即 system），推断出来的空间天然满足自己的绑定。已存在会话按自己的空间跑、

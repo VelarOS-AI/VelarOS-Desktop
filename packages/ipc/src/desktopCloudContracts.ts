@@ -1,7 +1,7 @@
 /** Desktop 云服务产品契约。VelarOS Desktop 永久免费，Cloud 只持有账户、官方模型与反馈能力。 */
 
 export type CloudWebsitePageTarget = 'register' | 'privacy-product-improvement'
-export type CloudAccountPageTarget = 'manageDevices'
+export type CloudAccountPageTarget = 'manageDevices' | 'credits'
 
 export interface CloudAccountIdentitySnapshot {
   id: string
@@ -155,8 +155,7 @@ export interface CloudPasswordSession {
     displayName: string
     email: string
   }
-  /** 当前 Cloud 会话会返回该字段；旧版加密会话需刷新后才会补齐。 */
-  sessionFamilyId?: string
+  sessionFamilyId: string
   accessToken: string
   accessExpiresAt: string
   refreshToken: string

@@ -1,7 +1,4 @@
-import {
-  compactToolInputForModel,
-  serializeToolResultForRecall,
-} from '@velaros-ai/agent/chat'
+import { compactToolInputForModel, serializeToolResultForRecall } from '@velaros-ai/agent/chat'
 import type {
   AppLocale,
   ChatMessageConversationKind,
@@ -13,7 +10,17 @@ import {
   isConversationTurnInputMessage,
   resolveChatMessageConversationKind,
 } from '@velaros-ai/agent/protocol'
-import { isBlank, isEmpty, isNonBlankString, isNumber, isPresent, isString, last, toNullable,truncate } from '@velaros-ai/core'
+import {
+  isBlank,
+  isEmpty,
+  isNonBlankString,
+  isNumber,
+  isPresent,
+  isString,
+  last,
+  toNullable,
+  truncate,
+} from '@velaros-ai/core'
 import { type AppError } from '@velaros-ai/core/error'
 
 import { translateAppErrorMessage, translateMessage } from '@/i18n'
@@ -25,10 +32,7 @@ import type {
 } from '../../runtime/models/chatTypes'
 
 import { createAssistantTextMessage, createRuntimeState } from './chatSessionFactories'
-import {
-  resolveAbsoluteMessageIndex,
-  resolveCheckpointCaptureBoundary,
-} from './conversationCheckpoints.pure'
+import { resolveAbsoluteMessageIndex } from './conversationCheckpoints.pure'
 
 export interface RewindSessionBeforeMessageResult {
   session: ChatSession
@@ -64,8 +68,7 @@ function withRuntimeMessageMetadata(
   const next: SerializedMessage = { ...serialized }
   // user role 同时承载新任务、运行内引导、交互回复和系统通知；跨 IPC 必须保留产品语义，
   // 否则续接执行到了主进程会重新退化成一轮新任务。
-  if (message.role === 'user')
-    next.conversationKind = resolveChatMessageConversationKind(message)
+  if (message.role === 'user') next.conversationKind = resolveChatMessageConversationKind(message)
   if (isPresent(message.id)) next.messageId = message.id
   if (isPresent(message.runId)) next.runId = message.runId
   if (isPresent(message.turnId)) next.turnId = message.turnId
@@ -189,26 +192,27 @@ export function formatChatErrorMessage(
   locale: AppLocale,
   options: FormatChatErrorMessageOptions = {}
 ): string {
-  // 主进程按 `userFacingError(...)` 挂了 i18n key 的错误在这里直接翻译；没挂 key 的照旧
-  // 回落原始 message，再走下面那串「按文本特征认领」的存量兜底。
+  // 主进程按 `userFacingError(...)` 挂了 i18n key 的错误在这里直接翻译；供应商返回的原始错误
+  // 再按稳定文本特征归一成用户可读提示。
   const message = translateAppErrorMessage(locale, error).trim()
 
   if (
     message.includes('Incorrect API key provided') ||
     message.includes('API Key 未配置') ||
     message.includes('API key not valid')
-  ) return translateMessage(locale, 'chat.apiKeyInvalid')
+  )
+    return translateMessage(locale, 'chat.apiKeyInvalid')
 
   if (error.code === 'EXECUTION_ABORTED') return translateMessage(locale, 'chat.runTerminated')
 
-  if (
-    error.code === 'NOT_FOUND' &&
-    (message.includes('等待确认') || message.includes('等待输入'))
-  ) return translateMessage(locale, 'chat.stalePendingInteraction')
+  if (error.code === 'NOT_FOUND' && (message.includes('等待确认') || message.includes('等待输入')))
+    return translateMessage(locale, 'chat.stalePendingInteraction')
 
-  if (isContextCapacityError(error, message)) return translateMessage(locale, 'chat.contextCapacityExceeded')
+  if (isContextCapacityError(error, message))
+    return translateMessage(locale, 'chat.contextCapacityExceeded')
 
-  if (isConnectionInterruptedError(error, message)) return translateMessage(
+  if (isConnectionInterruptedError(error, message))
+    return translateMessage(
       locale,
       options.didRetry ? 'chat.connectionInterruptedAfterRetry' : 'chat.connectionInterrupted'
     )
@@ -272,7 +276,8 @@ export function deriveSessionTitle(messages: ChatMessage[]): string {
 
 export function serializeMessages(messages: ChatMessage[]): SerializedMessage[] {
   return messages.map((message): SerializedMessage => {
-    if (message.role === 'user' && message.serialized?.role === 'user') return withRuntimeMessageMetadata(message.serialized, message)
+    if (message.role === 'user' && message.serialized?.role === 'user')
+      return withRuntimeMessageMetadata(message.serialized, message)
 
     const textBlocks = normalizeTextBlocks(
       message.blocks
@@ -296,8 +301,7 @@ export function serializeMessages(messages: ChatMessage[]): SerializedMessage[] 
           toolName: block.toolName,
           args: compactToolInputForModel(block.args),
           // 回放走全保真档:超模型预算的部分由 main 侧 sanitize 统一重裁,存储层不预裁。
-          serializedResult:
-            block.serializedResult ?? serializeToolResultForRecall(block.result),
+          serializedResult: block.serializedResult ?? serializeToolResultForRecall(block.result),
         }))
     )
 
@@ -334,25 +338,21 @@ export function rewindSessionBeforeMessage(
   // 检查点边界记的是**绝对**下标，而 targetIndex 是内存尾窗内的相对下标：分页会话里两者直接
   // 相比会一个检查点都选不中（无声地不还原文件），同时把全部检查点判成「未来的」并删掉 ref。
   const absoluteTargetIndex = resolveAbsoluteMessageIndex(session.messagePaging, targetIndex)
-  // 边界不可信的检查点（旧数据 + 分页会话）两头都不碰：既不拿来还原文件（会还原到错误的时点），
-  // 也不当成「未来的」去删它的 git ref（删错就永久没了）。宁可这次回退不带文件。
-  const boundaries = new Map<string, Nullable<number>>(
+  const boundaries = new Map<string, number>(
     session.checkpoints.checkpoints.map((checkpoint) => [
       checkpoint.id,
-      resolveCheckpointCaptureBoundary(checkpoint, session.messagePaging),
+      checkpoint.captureMessageCount,
     ])
   )
   const isAfterTarget = (checkpoint: ConversationCheckpoint): boolean => {
     const boundary = boundaries.get(checkpoint.id)
-    return isPresent(boundary) && boundary > absoluteTargetIndex
+    return isNumber(boundary) && boundary > absoluteTargetIndex
   }
   const keptCheckpoints = session.checkpoints.checkpoints.filter(
     (checkpoint) => !isAfterTarget(checkpoint)
   )
   const evictedCheckpoints = session.checkpoints.checkpoints.filter(isAfterTarget)
-  const workspaceCheckpoint = toNullable(
-    last(keptCheckpoints.filter((checkpoint) => isPresent(boundaries.get(checkpoint.id))))
-  )
+  const workspaceCheckpoint = toNullable(last(keptCheckpoints))
 
   return {
     session: {
@@ -377,7 +377,6 @@ export function rewindSessionBeforeMessage(
       turnContexts: session.turnContexts.filter((context) => context.timestamp < cutoffTimestamp),
       checkpoints: {
         checkpoints: keptCheckpoints,
-        activeCheckpointId: null,
       },
       executionGraph: null,
       workerThreads: [],

@@ -8,8 +8,6 @@ import type { ChatInputSelectionRange } from '@velaros-ai/ui/conversation/compos
 import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
 import type { ChatVirtualPasteReference } from '@utils/chat/chatVirtualPasteReferences'
 
-import { normalizeChatComposerThinkingPreference } from './chatComposerThinkingPreference.pure'
-
 /**
  * 外部引擎会话的输入区选择（模型 / 推理档 / 语气 / 审批档）。
  *
@@ -188,20 +186,11 @@ function normalizeComposerDraftSelection(
 
 function normalizeComposerDraftState(draft: ComposerDraftState): ComposerDraftState {
   const input = clampChatComposerInput(draft.input).value
-  const thinkingPreference = normalizeChatComposerThinkingPreference(draft)
 
   return {
     ...draft,
     input,
-    ...thinkingPreference,
     browserElementSelections: normalizeBrowserElementSelections(draft.browserElementSelections),
-    dismissedTurnContextDeltaIds: draft.dismissedTurnContextDeltaIds ?? [],
-    // 老草稿缓存里没有这一格、或只有旧版本的部分键（模块级缓存跨 HMR 存活），因此按空壳
-    // **逐键**补齐——否则读它的地方会拿到 undefined 并在展开时把整格删掉。
-    engineOverrides: { ...createEmptyComposerEngineOverrides(), ...draft.engineOverrides },
-    // 同上：`planMode` 是 2026-08-06 新增的格，跨 HMR 存活的老草稿缓存里没有它。
-    planMode: isTrue(draft.planMode),
-    virtualPasteReferences: draft.virtualPasteReferences ?? [],
     selection: normalizeComposerDraftSelection(draft.selection, input.length),
   }
 }

@@ -17,7 +17,7 @@ interface UseChatPreflightNoticeToastOptions {
   notice?: ChatNoticeMeta
   noticeFocus: 'provider'
   noticeKey: number
-  onOpenSettingsLocation?: (tab: 'system' | 'model' | 'tools', focus: 'provider') => void
+  onOpenSettingsLocation?: (tab: 'model' | 'tools', focus: 'provider') => void
 }
 
 export function useChatPreflightNoticeToast({

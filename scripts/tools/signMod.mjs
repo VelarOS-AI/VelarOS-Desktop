@@ -10,7 +10,13 @@
 //   node scripts/tools/signMod.mjs <packDir> [--key <pem>] [--key-id <id>]
 // 默认私钥住仓库外的 VelarOS Developer 配置目录；VELAROS_MOD_SIGNING_KEY_PATH 可覆盖，
 // 默认 keyId = velaros-mod-signing-v1（必须与 ModSignature.TrustedModSigningKeys 里的条目一致）。
-import { createHash, createPrivateKey, createPublicKey, sign as signBytes } from 'node:crypto'
+import {
+  createHash,
+  createPrivateKey,
+  createPublicKey,
+  randomUUID,
+  sign as signBytes,
+} from 'node:crypto'
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join, relative, resolve, sep } from 'node:path'
@@ -64,7 +70,9 @@ function computeArtifactDigest(entries) {
   const lines = entries
     .filter((entry) => entry.path !== SIGNATURE_FILE)
     .sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0))
-    .map((entry) => `${entry.path}\n${createHash('sha256').update(entry.bytes).digest('base64url')}`)
+    .map(
+      (entry) => `${entry.path}\n${createHash('sha256').update(entry.bytes).digest('base64url')}`
+    )
   return createHash('sha256').update(lines.join('\n'), 'utf8').digest('base64url')
 }
 
@@ -96,11 +104,27 @@ async function main() {
 
   const entries = await collectEntries(options.packDir)
   const artifactDigest = computeArtifactDigest(entries)
-  const payload = { modId, version, artifactDigest }
+  const issuedAt = new Date()
+  const expiresAt = new Date(issuedAt)
+  expiresAt.setUTCFullYear(expiresAt.getUTCFullYear() + 1)
+  const payload = {
+    modId,
+    version,
+    artifactDigest,
+    serial: randomUUID(),
+    notBefore: issuedAt.toISOString(),
+    notAfter: expiresAt.toISOString(),
+  }
 
   const privateKey = createPrivateKey(await readFile(options.keyPath, 'utf8'))
-  const publicKeySpki = createPublicKey(privateKey).export({ format: 'der', type: 'spki' }).toString('base64')
-  const signature = signBytes(null, Buffer.from(canonicalPayload(payload), 'utf8'), privateKey).toString('base64url')
+  const publicKeySpki = createPublicKey(privateKey)
+    .export({ format: 'der', type: 'spki' })
+    .toString('base64')
+  const signature = signBytes(
+    null,
+    Buffer.from(canonicalPayload(payload), 'utf8'),
+    privateKey
+  ).toString('base64url')
 
   const signatureFile = {
     payload,

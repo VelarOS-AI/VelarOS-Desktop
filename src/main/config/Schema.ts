@@ -1,16 +1,6 @@
 import { BrowserAutomationModes, BrowserSearchEngineIds } from '@velaros-ai/browser/core/contracts'
 import { z } from 'zod'
 
-import { SystemDefaultEditorDefinitions } from '@shared/constants/defaultEditor'
-
-/** 持久化 provider runtime 配置。 */
-const PersistedProviderAdapterConfigSchema = z.object({
-  kind: z.literal('js').default('js'),
-  providerId: z.string().trim().default(''),
-  filename: z.string().default(''),
-  source: z.string().default(''),
-})
-
 const PersistedProviderScriptManifestSchema = z.object({
   id: z.string().trim(),
   label: z.string().trim(),
@@ -42,7 +32,6 @@ const PersistedProviderRuntimeConfigSchema = z.object({
   baseURL: z.string().default(''),
   defaultModel: z.string().default(''),
   providerScript: PersistedProviderScriptManifestSchema.nullable().optional(),
-  adapter: PersistedProviderAdapterConfigSchema.nullable().optional(),
 })
 
 /** OpenRouter 路由配置。 */
@@ -72,36 +61,20 @@ const PersistedAuxiliaryModelConfigSchema = z.object({
 /** 高级运行时控制。 */
 const PersistedAdvancedRuntimeConfigSchema = z
   .object({
-    // 退役档（如旧的 'tiny'）落到 undefined，等价回退 auto，不让历史配置卡住加载。
     runProfileOverride: z
       .enum(['auto', 'compact', 'balanced', 'expanded'])
       .optional()
       .catch(undefined),
-    /** 旧配置迁移入口；当前权威字段是 system.memory.enabled。 */
-    autoMemoryEnabled: z.boolean().optional(),
     maxConcurrentSubAgents: z.number().int().min(1).max(16).optional(),
     productAnalyticsEnabled: z.boolean().optional(),
     productAnalyticsNoticeRequired: z.boolean().optional(),
     productAnalyticsNoticeResolved: z.boolean().optional(),
     productAnalyticsConsentDecision: z.enum(['unresolved', 'allowed', 'declined']).optional(),
     productAnalyticsConsentReceiptRecorded: z.boolean().optional(),
-    agentEnginesEnabled: z.boolean().optional(),
     workspaceSandboxEnabled: z.boolean().optional(),
     systemNotificationsEnabled: z.boolean().optional(),
     systemNotificationsPermissionStatus: z.enum(['granted', 'denied', 'unknown']).optional(),
     permissionConfirmationMode: z.enum(['standard-open', 'never-ask', 'ask-every-time']).optional(),
-    /** 旧版 boolean，仅用于 ConfigNormalizer 迁移历史持久化配置。 */
-    cautiousPermissionMode: z.boolean().optional(),
-  })
-  .partial()
-
-/** 已退役的 Remote Host 配置，只为历史迁移 004 保留读取形状，不进入当前运行时配置。 */
-const PersistedRemoteHostConfigSchema = z
-  .object({
-    enabled: z.boolean().optional(),
-    label: z.string().optional(),
-    url: z.string().optional(),
-    pairingCode: z.string().optional(),
   })
   .partial()
 
@@ -225,7 +198,6 @@ const PersistedProjectGitConfigSchema = z
   .object({
     githubToken: z.string().optional(),
     privateKeyPath: z.string().optional(),
-    sshKeyPath: z.string().optional(),
   })
   .partial()
 
@@ -272,33 +244,15 @@ const PersistedChatConfigSchema = z.object({
   apiKey: z.string().default(''),
   baseURL: z.string().default(''),
   model: z.string().default(''),
-  systemPromptAppend: z.string().default(''),
 })
 
-/**
- * 系统配置持久化 schema。
- *
- * looseObject 允许旧版本/未来版本字段留在文件里，真正使用时由 ConfigNormalizer 过滤。
- */
+/** 系统配置持久化 schema；未知字段由归一化器过滤。 */
 const PersistedSystemConfigSchema = z.looseObject({
   thinkingDepth: z.enum(['fast', 'balanced', 'deep']).optional(),
-  /**
-   * 旧版思考翻译开关；**只读入口**，当前权威是 `auxiliaryModels.thinkingTranslation.enabled`。
-   * 保留声明是为了 Normalizer 能在新位置缺席时把它搬过去（搬完不回写、不删盘上那份）。
-   */
-  autoTranslateThinking: z.boolean().optional(),
   // WS2 阶段 C 会话账本读路径开关；宽容：非法值（含已删的旧档 authoritative）落 undefined 由
   // Normalizer 回落 verify，不卡配置加载。
   sessionLedgerRead: z.enum(['off', 'verify']).optional().catch(undefined),
-  defaultEditor: z
-    .enum(
-      SystemDefaultEditorDefinitions.map((definition) => definition.id) as [string, ...string[]]
-    )
-    .optional(),
   disabledToolNames: z.array(z.string()).optional(),
-  // 迁移 003 的只读入口；当前配置写入 project 顶层域。
-  projectDiscovery: PersistedProjectDiscoveryConfigSchema.optional(),
-  git: PersistedProjectGitConfigSchema.optional(),
   prompt: z
     .object({
       segmentOverrides: z.array(PersistedPromptSegmentOverrideSchema).optional(),
@@ -310,18 +264,9 @@ const PersistedSystemConfigSchema = z.looseObject({
   knowledgeEmbedding: PersistedKnowledgeEmbeddingConfigSchema.optional(),
   contextSummarizer: PersistedContextSummarizerConfigSchema.optional(),
   auxiliaryModels: z.record(z.string(), PersistedAuxiliaryModelConfigSchema).optional(),
-  browser: PersistedBrowserConfigSchema.optional(),
   appResourcePlugins: PersistedAppResourcePluginConfigSchema.optional(),
-  // 仅兼容读取旧客户端写入的字段；当前安装包通道由构建产物固定，不再进入 SystemConfig。
-  softwareUpdates: z
-    .object({
-      channel: z.enum(['stable', 'beta', 'canary']).optional(),
-    })
-    .partial()
-    .optional(),
   memory: PersistedMemoryConfigSchema.optional(),
   advancedRuntime: PersistedAdvancedRuntimeConfigSchema.optional(),
-  remoteHost: PersistedRemoteHostConfigSchema.optional(),
   contextGovernance: PersistedContextGovernanceConfigSchema.optional(),
   // 一个坏条目不打碎整份配置：数组整体解析失败时回落到未提供（由 Normalizer 落空）。
   mcpServers: z.array(PersistedMcpServerConfigSchema).optional().catch(undefined),

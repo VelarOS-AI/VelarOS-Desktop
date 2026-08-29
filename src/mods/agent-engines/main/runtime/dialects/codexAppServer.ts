@@ -13,11 +13,7 @@ import {
   toOptional,
 } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import {
-  asRecord,
-  readRawString as readString,
-} from '@velaros-ai/core/utils/unknownJsonRecord'
-import { shell } from 'electron'
+import { asRecord, readRawString as readString } from '@velaros-ai/core/utils/unknownJsonRecord'
 
 import { desktopAgentExtensionTools } from '../AgentEngineExtensionTools'
 import {
@@ -52,7 +48,7 @@ import {
 
 interface PendingRpcApproval {
   rpcId: CodexRpcId
-  kind: 'decision' | 'legacy' | 'permissions' | 'mcp-url'
+  kind: 'command' | 'decision' | 'permissions' | 'mcp-url'
   permissions?: Readonly<Record<string, unknown>>
   url?: string
 }
@@ -112,8 +108,9 @@ function codexAnswers(
     .filter(Boolean)
   return Object.fromEntries(
     questions.map((question, index) => {
-      const value = (questions.length === 1 ? rawAnswer.trim() : (lines[index] ?? rawAnswer.trim()))
-        .replace(/^\d+[.)]\s*/u, '')
+      const value = (
+        questions.length === 1 ? rawAnswer.trim() : (lines[index] ?? rawAnswer.trim())
+      ).replace(/^\d+[.)]\s*/u, '')
       const values = value
         .split(/[,，]/u)
         .map((answer) => answer.trim())
@@ -138,14 +135,14 @@ function normalizeMcpQuestions(
   const questions = Object.entries(properties).flatMap(([id, raw]) => {
     const property = asRecord(raw)
     if (!property) return []
-    const options = asArray(property.enum).flatMap((option) =>
-      isString(option) ? [option] : []
-    )
+    const options = asArray(property.enum).flatMap((option) => (isString(option) ? [option] : []))
     return [
       {
         id,
         question:
-          readString(property, 'description') ?? readString(property, 'title') ?? `${message} (${id})`,
+          readString(property, 'description') ??
+          readString(property, 'title') ??
+          `${message} (${id})`,
         options,
       },
     ]
@@ -254,7 +251,11 @@ function toEngineModelOption(record: Record<string, unknown>): Nullable<EngineMo
 function resolveCodexSandbox(
   sandboxProfile: EngineTurnRequest['sandboxProfile'],
   workspaceRoot: string
-): { approvalPolicy: 'never' | 'on-request'; sandbox: string; sandboxPolicy: Record<string, unknown> } {
+): {
+  approvalPolicy: 'never' | 'on-request'
+  sandbox: string
+  sandboxPolicy: Record<string, unknown>
+} {
   if (sandboxProfile === 'full-access')
     return {
       approvalPolicy: 'never',
@@ -376,6 +377,7 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
     }
     if (pending.kind === 'mcp-url') {
       if (verdict.approved && pending.url) {
+        const { shell } = await import('electron')
         await shell.openExternal(pending.url)
         this.client.respond(pending.rpcId, { action: 'accept' })
       } else {
@@ -383,7 +385,7 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
       }
       return
     }
-    if (pending.kind === 'legacy') {
+    if (pending.kind === 'command') {
       this.client.respond(
         pending.rpcId,
         verdict.approved
@@ -850,7 +852,7 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
       rpcId,
       kind:
         method === 'applyPatchApproval' || method === 'execCommandApproval'
-          ? 'legacy'
+          ? 'command'
           : 'decision',
     })
     const approval: EnginePendingApproval = {
@@ -988,7 +990,11 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
       return
     }
     try {
-      const result = await desktopAgentExtensionTools.execute(projectRoot, toolName, params.arguments)
+      const result = await desktopAgentExtensionTools.execute(
+        projectRoot,
+        toolName,
+        params.arguments
+      )
       client.respond(rpcId, {
         success: true,
         contentItems: [{ type: 'inputText', text: JSON.stringify(result) }],

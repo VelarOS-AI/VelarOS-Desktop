@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { SettingsTabRouteRedirects, type AppResourcePluginRecord } from '@velaros/ipc'
+import { type AppResourcePluginRecord, SettingsTabRouteIds } from '@velaros/ipc'
 
 import { getMarketplacePluginRecords } from '../../../../../../src/renderer/src/hooks/settings/appResourcePluginMarketplace.pure'
 
@@ -15,7 +15,6 @@ const missingPlugin: AppResourcePluginRecord = {
   canInstall: true,
   fallbackAvailable: false,
   missingReason: 'computeruse-resource-missing',
-  audience: 'public',
   publisher: 'PyAutoGUI',
   upstreamUrl: 'https://github.com/asweigart/pyautogui',
   capabilities: [{ id: 'desktop-control', status: 'disabled' }],
@@ -23,7 +22,7 @@ const missingPlugin: AppResourcePluginRecord = {
 
 void describe('plugin marketplace records', () => {
   void test('keeps the Plugins tab as a direct route for Computer Use discovery', () => {
-    assert.equal(Object.hasOwn(SettingsTabRouteRedirects, 'plugins'), false)
+    assert.ok(SettingsTabRouteIds.includes('plugins'))
   })
 
   void test('keeps an uninstalled supported plugin visible', () => {

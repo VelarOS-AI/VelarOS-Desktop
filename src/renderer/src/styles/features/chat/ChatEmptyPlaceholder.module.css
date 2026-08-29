@@ -90,11 +90,6 @@
     background-color var(--ui-transition-fast);
 }
 
-.workspaceButton[data-recommended='true'] {
-  border-color: color-mix(in srgb, var(--primary) 32%, var(--border));
-  background: color-mix(in srgb, var(--primary) 5%, var(--card));
-}
-
 .workspaceButton:hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--foreground) 24%, var(--border));
   background: var(--background-muted);
@@ -155,17 +150,6 @@
   align-items: center;
   justify-content: center;
   color: var(--foreground-tertiary);
-}
-
-.workspaceRecommendation {
-  border-radius: 999px;
-  padding: 3px 7px;
-  background: color-mix(in srgb, var(--primary) 10%, transparent);
-  color: var(--primary);
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 1.2;
-  white-space: nowrap;
 }
 
 .spinner {

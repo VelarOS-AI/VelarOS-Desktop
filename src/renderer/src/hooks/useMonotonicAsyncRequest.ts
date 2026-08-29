@@ -1,4 +1,4 @@
-import { type MutableRefObject,useRef } from 'react'
+import { type MutableRefObject, useRef } from 'react'
 
 import { useMemoizedFn } from '@hooks/ahooks'
 
@@ -35,15 +35,15 @@ export function useMonotonicAsyncRequest(): UseMonotonicAsyncRequestResult {
     return nextGeneration
   })
 
-  const isActive = useMemoizedFn((generation: number): boolean => generationRef.current === generation)
-
-  const completeIfActive = useMemoizedFn(
-    (generation: number, finalize?: () => void): void => {
-      if (generationRef.current !== generation) return
-      inFlightRef.current = false
-      finalize?.()
-    },
+  const isActive = useMemoizedFn(
+    (generation: number): boolean => generationRef.current === generation
   )
+
+  const completeIfActive = useMemoizedFn((generation: number, finalize?: () => void): void => {
+    if (generationRef.current !== generation) return
+    inFlightRef.current = false
+    finalize?.()
+  })
 
   const abandonInFlightRequests = useMemoizedFn((): void => {
     generationRef.current += 1

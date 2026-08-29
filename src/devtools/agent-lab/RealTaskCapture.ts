@@ -81,7 +81,8 @@ async function jsonLines(path: string): Promise<readonly RecordValue[]> {
         return value
       } catch (error) {
         throw new Error(
-          `Invalid execution span at ${path}:${index + 1}: ${error instanceof Error ? error.message : String(error)}`
+          `Invalid execution span at ${path}:${index + 1}: ${error instanceof Error ? error.message : String(error)}`,
+          { cause: error }
         )
       }
     })
@@ -224,7 +225,12 @@ async function resolveExecutor(
     const folder = record(folderValue)
     const members = Array.isArray(folder?.memberSessionIds) ? folder.memberSessionIds : []
     if (!members.includes(sessionId)) continue
-    const binding = record(folder?.executionBinding)
+    const bindings = Array.isArray(folder?.memberExecutionBindings)
+      ? folder.memberExecutionBindings
+      : []
+    const binding = record(
+      bindings.find((value) => text(record(value)?.memberSessionId) === sessionId)
+    )
     const engineId = text(binding?.engineId)
     if (engineId)
       return {

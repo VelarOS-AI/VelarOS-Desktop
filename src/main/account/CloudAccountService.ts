@@ -239,8 +239,8 @@ export class CloudAccountService {
     return this.getSnapshot()
   }
 
-  /** 启动窗口前触发钥匙串授权；拒绝时由主进程退出，下次启动重新申请。 */
-  public async ensureSecureStorageAccess(): Promise<void> {
+  /** 启动窗口前确认应用私有凭据目录可读写。 */
+  public async ensureCredentialStorageAccess(): Promise<void> {
     await this.#tokens.getDeviceId()
   }
 
@@ -393,9 +393,11 @@ export class CloudAccountService {
     form.set('message', message)
     form.set('appVersion', input.appVersion)
     form.set('platform', input.platform)
+    const evidenceBytes = new Uint8Array(evidencePackage.bytes.byteLength)
+    evidenceBytes.set(evidencePackage.bytes)
     form.set(
       'evidencePackage',
-      new Blob([evidencePackage.bytes], { type: evidencePackage.mediaType }),
+      new Blob([evidenceBytes], { type: evidencePackage.mediaType }),
       evidencePackage.name
     )
     const response = await this.#fetch(`${this.#endpoints.currentBaseUrl()}/v1/feedback`, {
@@ -424,10 +426,15 @@ export class CloudAccountService {
    * renderer 不传 URL；main 使用前按当前官网配置精确校验 origin。
    */
   public async openAccountPage(target: CloudAccountPageTarget): Promise<void> {
-    if (target !== 'manageDevices') throw new AppError('VALIDATION', '未知账户页面。')
+    const accountPagePaths: Readonly<Record<CloudAccountPageTarget, string>> = {
+      manageDevices: '/account/devices',
+      credits: '/account',
+    }
+    const accountPagePath = accountPagePaths[target]
+    if (!accountPagePath) throw new AppError('VALIDATION', '未知账户页面。')
     const websiteOrigin = this.#endpoints.currentWebsiteOrigin(this.#websiteOrigin)
     const url = this.#requireTrustedWebsiteUrl(
-      new URL('/account/devices', `${websiteOrigin}/`).toString()
+      new URL(accountPagePath, `${websiteOrigin}/`).toString()
     )
     await this.#openExternal(url.toString())
   }

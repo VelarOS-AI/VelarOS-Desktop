@@ -259,7 +259,6 @@ class ChatExecutionCoordinator {
             promptFeatures: resolved.promptFeatures,
             executionIsolationEnabled: resolved.workspaceSandboxEnabled,
             executionModes: resolved.executionModes,
-            goalMode: resolved.goalMode,
             scope: resolved.space,
             reasoningLevel: resolved.reasoningLevel,
             thinkingDepth: resolved.reasoningLevel

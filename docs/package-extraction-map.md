@@ -52,7 +52,7 @@ Desktop 中维护**。
 ## 4. Intake 与发布门
 
 每个包必须满足一包一义、host 中立、显式依赖、无本地链接、边界输入一次解析、状态单一所有者，
-并通过 build、typecheck、lint、架构门与 Platform 全量 `check`。
+并通过 build、typecheck、架构门与 Platform 全量 `check`。
 
 **发布节奏已改判**：Platform 是**单版本火车**（内部包不各自发版，整体按里程碑打一个版本），
 npm 发布只在里程碑发生、服务对象是外部 mod 开发者的 SDK；内部跨包走 workspace 直连，

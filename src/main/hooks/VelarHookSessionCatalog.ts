@@ -1,4 +1,7 @@
-import type { ChatFolderRegistryEntry, ChatFolderRegistrySnapshot } from '@velaros-ai/agent/protocol'
+import type {
+  ChatFolderRegistryEntry,
+  ChatFolderRegistrySnapshot,
+} from '@velaros-ai/agent/protocol'
 import { isArray, isNumber, Log, toNullable } from '@velaros-ai/core'
 import { asRecord, readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 
@@ -28,8 +31,12 @@ function readMessageCount(session: Record<string, unknown>): number {
 
 function createMemberSummary(
   entry: ChatSessionStateDiskEntry,
-  session: Record<string, unknown>
+  session: Record<string, unknown>,
+  folder: LooseOptional<ChatFolderRegistryEntry>
 ): VelarHookSessionMemberSummary {
+  const executionBinding = folder?.memberExecutionBindings?.find(
+    (binding) => binding.memberSessionId === entry.sessionId
+  )
   return {
     sessionId: entry.sessionId,
     space: readStringScalar(session.space),
@@ -38,6 +45,13 @@ function createMemberSummary(
     title: readStringScalar(session.title),
     messageCount: readMessageCount(session),
     updatedAt: isNumber(session.updatedAt) ? session.updatedAt : 0,
+    executionBinding: executionBinding
+      ? {
+          kind: executionBinding.kind,
+          engineId: executionBinding.engineId,
+          workspaceRoot: executionBinding.workspaceRoot,
+        }
+      : null,
   }
 }
 
@@ -53,6 +67,9 @@ function createRegistryOnlyMember(
     title: null,
     messageCount: 0,
     updatedAt: folder.updatedAt,
+    executionBinding: toNullable(
+      folder.memberExecutionBindings?.find((binding) => binding.memberSessionId === sessionId)
+    ),
   }
 }
 
@@ -77,11 +94,7 @@ function createFolderSummary(
     title: toNullable(readStringScalar(registryFolder?.title)),
     activeMemberSessionId,
     updatedAt: Math.max(registryFolder?.updatedAt ?? 0, orderedMembers[0]?.updatedAt ?? 0),
-    // 归档态与执行体绑定必须出现在发现面：前者决定 focus/send 会不会被静默忽略（命令仍报
-    // 成功），后者决定这条对话吃不吃 Velar 的 guide/input（引擎会话一律 UNAVAILABLE）。
-    // 少了这两格，驱动方只能靠踩雷去发现，而两种雷的现场都长得像"命令成功但什么也没发生"。
     archivedAt: toNullable(registryFolder?.archivedAt),
-    executionBinding: toNullable(registryFolder?.executionBinding),
     members: orderedMembers,
   }
 }
@@ -101,7 +114,7 @@ export function buildVelarHookSessionCatalog(
     if (!session) continue
     const folderId = readStringScalar(session.folderId) ?? entry.sessionId
     const members = membersByFolder.get(folderId) ?? []
-    members.push(createMemberSummary(entry, session))
+    members.push(createMemberSummary(entry, session, registryFolders.get(folderId)))
     membersByFolder.set(folderId, members)
   }
 

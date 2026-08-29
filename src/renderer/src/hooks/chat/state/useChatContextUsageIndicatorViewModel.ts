@@ -42,7 +42,6 @@ export function useChatContextUsageIndicatorViewModel(
         turnContexts: currentSession.turnContexts,
         lastRuntimeEstimate: currentSession.runtime.lastContextUsageEstimate,
         selectedModel,
-        systemPromptAppend: config.systemPromptAppend,
         includeEmpty: variant === 'icon',
       }),
     [
@@ -51,7 +50,6 @@ export function useChatContextUsageIndicatorViewModel(
       currentSession.turnContexts,
       currentSession.runtime.lastContextUsageEstimate,
       selectedModel,
-      config.systemPromptAppend,
     ]
   )
   const isIconOnly = variant === 'icon'

@@ -5,7 +5,6 @@
 // 委派治理（宿主产品域）、host 命令沙盒（host-coupled）、以及覆盖 system 追加 Electron 通知能力——
 // 并为存量消费者从 tools 面稳定 re-export 核心面契约。
 
-import type { ToolFeedbackApi } from '@mods/feedback/main/context/FeedbackContextTypes'
 import type { ToolSchedulingApi } from '@mods/scheduled-tasks/main/tools/SchedulingContextTypes'
 import type { ToolSystemApi } from '@mods/system/main/context/SystemContextTypes'
 import type { KernelToolContext, ToolCodingSessionApi } from '@velaros-ai/agent'
@@ -14,6 +13,7 @@ import type { ProjectReadFileResult, ProjectSandboxPort } from '@velaros-ai/proj
 import type { ProjectToolApi } from '@velaros-ai/project/agent'
 
 import type { HostExecutionSandbox } from '../execution/sandbox'
+import type { ToolFeedbackApi } from '../feedback/FeedbackContextTypes'
 
 import type { ToolComputerApi } from './context/ComputerContextTypes'
 import type { ToolGovernanceApi } from './context/GovernanceContextTypes'

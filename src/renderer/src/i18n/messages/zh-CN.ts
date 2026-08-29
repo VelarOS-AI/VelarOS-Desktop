@@ -79,6 +79,7 @@ export const zhCNMessages = {
     profileCreditsUsed: '累计消耗',
     profileCreditActivity: '积分记录',
     profileNoCreditActivity: '暂无积分记录。',
+    profileViewCreditsOnWebsite: '官网查看',
     profileDesktopVersion: 'VelarOS Desktop',
     profileUpdateChannelStable: '稳定版',
     profileUpdateChannelCanary: '预览版',
@@ -161,7 +162,7 @@ export const zhCNMessages = {
     feedbackSubmitFailed: '发送失败，请检查 ZIP 内容或网络后重试。',
     feedbackSuccessTitle: '反馈已收到',
     feedbackSuccessDescription: '谢谢你的认真反馈，我们会在管理后台及时查看。',
-    feedbackAgent: '让 Agent 反馈',
+    feedbackAgent: '让 Agent 反馈问题',
     feedbackAgentOpening: '正在打开…',
     feedbackAgentFolder: '问题反馈',
     signedOutLabel: '账户未登录',
@@ -1447,8 +1448,7 @@ export const zhCNMessages = {
   },
   settings: {
     title: '设置',
-    tabPreferences: '偏好',
-    tabSystem: '系统',
+    tabPreferences: '系统',
     tabPermissions: '权限',
     tabModel: 'AI 模型',
     tabMemory: '记忆',
@@ -1531,6 +1531,7 @@ export const zhCNMessages = {
     cliConnectorVersion: '版本 {version}',
     languageLabel: '界面语言',
     languageHint: '切换桌面端界面显示语言。',
+    browserPreferencesTitle: '浏览器',
     browserSearchEngineLabel: '浏览器搜索引擎',
     browserSearchEngineHint: '地址栏输入关键词时使用；Google 搜索加载失败会自动回退到 Bing。',
     browserSearchEngineGoogleLabel: 'Google',
@@ -1558,7 +1559,7 @@ export const zhCNMessages = {
     webSearchApiKeyDescription: '{provider} 密钥仅在主进程加密，停止输入后自动保存。',
     webSearchApiKeyConfiguredPlaceholder: '••••••••（已配置）',
     webSearchApiKeyPlaceholder: '输入 {provider} API key',
-    webSearchSecureStorageUnavailable: '系统安全存储不可用',
+    webSearchSecureStorageUnavailable: '本地凭据存储不可用',
     webSearchClearAction: '清除',
     webSearchApiKeySaved: '{provider} API key 已安全保存。',
     webSearchApiKeyCleared: '{provider} API key 已清除。',
@@ -1567,8 +1568,6 @@ export const zhCNMessages = {
     webSearchDepthAuto: '自动',
     webSearchMaxResultsTitle: '默认结果数',
     webSearchMaxResultsDescription: '工具调用未指定 max_results 时使用，范围 1–8。',
-    webSearchTimeoutTitle: '请求超时',
-    webSearchTimeoutDescription: '单次搜索/正文提取的毫秒上限，范围 1000–60000。',
     webSearchIncludeAnswerTitle: '生成回答摘要',
     webSearchIncludeAnswerDescription: '请求 Tavily 同时返回基于搜索结果的简短回答。',
     webSearchAutoSaving: '正在自动保存…',
@@ -1586,7 +1585,7 @@ export const zhCNMessages = {
     mediaGenerationApiKeyDescription: '{provider} 密钥仅在主进程加密，停止输入后自动保存。',
     mediaGenerationApiKeyConfiguredPlaceholder: '••••••••（已配置）',
     mediaGenerationApiKeyPlaceholder: '输入 {provider} API key',
-    mediaGenerationSecureStorageUnavailable: '系统安全存储不可用',
+    mediaGenerationSecureStorageUnavailable: '本地凭据存储不可用',
     mediaGenerationClearAction: '清除',
     mediaGenerationApiKeySaved: 'API key 已安全保存。',
     mediaGenerationApiKeyCleared: 'API key 已清除。',
@@ -1600,8 +1599,6 @@ export const zhCNMessages = {
     videoGenerationDurationDescription: '只显示当前厂商稳定支持的短视频时长。',
     videoGenerationResolutionTitle: '默认清晰度',
     videoGenerationResolutionDescription: '更高清晰度通常耗时更长；实际可用性仍由厂商账户决定。',
-    mediaGenerationTimeoutTitle: '生成超时',
-    mediaGenerationTimeoutDescription: '包含厂商排队、生成和下载的毫秒上限。',
     mediaGenerationAutoSaving: '正在自动保存…',
     mediaGenerationAutoSaved: '已自动保存',
     memoryTitle: '记忆',
@@ -1617,6 +1614,23 @@ export const zhCNMessages = {
     memoryAutomaticDeepRecallLabel: '自动深层回忆',
     memoryAutomaticDeepRecallHint:
       '普通召回无结果时自动扩大范围，找到的内容会标记为可能过时的模糊记忆。',
+    memoryEmbeddingTitle: '语义向量增强',
+    memoryEmbeddingDescription: '可选的 embedding 索引，与知识库共用供应商、凭证和向量模型。',
+    memoryEmbeddingEnabledLabel: '启用向量索引',
+    memoryEmbeddingEnabledHint: '提升语义召回；会产生 embedding 请求，重启应用后生效。',
+    memoryEmbeddingProviderLabel: 'Embedding 供应商',
+    memoryEmbeddingProviderHint: '可选内置供应商，或使用自定义 OpenAI-compatible 接口。',
+    memoryEmbeddingProviderAuto: '自动',
+    memoryEmbeddingProviderAutoHint: '跟随当前聊天供应商并自动选择向量模型。',
+    memoryEmbeddingProviderCustom: '自定义 OpenAI-compatible',
+    memoryEmbeddingApiKeyLabel: 'Embedding API Key',
+    memoryEmbeddingApiKeyHint: '输入该向量供应商的 API Key。',
+    memoryEmbeddingApiKeyOptionalHint: '可留空，适用于本地或无鉴权服务。',
+    memoryEmbeddingBaseURLLabel: 'Embedding Base URL',
+    memoryEmbeddingBaseURLHint: '自定义 OpenAI-compatible embedding API 入口地址。',
+    memoryEmbeddingModelLabel: '向量模型',
+    memoryEmbeddingModelHint: '模型目录只会展示 embedding 模型，也可直接输入模型 ID。',
+    memoryEmbeddingModelAuto: '自动选择向量模型',
     memoryCaptureTitle: '采集来源',
     memoryCaptureDescription: '只保存完成任务所需的最小证据，不保存截图、命令输出或秘密信息。',
     memoryCaptureChatLabel: '对话',
@@ -1640,23 +1654,19 @@ export const zhCNMessages = {
     memoryBackendRebuildCompleted: '派生索引重建完成',
     memoryBackendRebuildCompletedDescription: '共索引 {indexed} 条，清理孤儿 {orphans} 条。',
     memoryBackendRebuildFailed: '派生索引重建失败',
+    systemNotificationsPermissionLabel: '系统通知',
+    systemNotificationsPermissionHint: '允许本应用发送系统通知。',
     workspaceSandboxEnabledLabel: '工作区沙箱',
     workspaceSandboxEnabledHint: '允许主 Agent 在隔离工作区中执行代码变更，再把结果写回当前项目。',
     systemNotificationsEnabledLabel: '系统通知',
     systemNotificationsEnabledHint:
       '开启后，后台工作完成且你正在使用其他应用时会提醒你。未授予系统通知权限时无法开启（去「权限」页申请）。',
-    systemNotificationsPermissionLabel: '系统通知',
-    systemNotificationsPermissionHint: '允许本应用发送系统通知。',
-    defaultEditorLabel: '默认编辑器',
-    defaultEditorHint: '聊天里打开文件、路径或审查变更时，优先使用所选编辑器。',
     providerValidationChecking: '正在验证 API Key…',
     providerValidationValid: 'API Key 可用',
     providerValidationInvalid: 'API Key 不可用',
     providerValidationAction: '验证',
-    providerValidationReset: '重设',
-    openRouterFreeDebugLabel: 'OpenRouter 免费调试',
-    openRouterFreeDebugHint:
-      '开启后，OpenRouter 请求会走 openrouter/free，方便开发调试；关闭后恢复 openrouter/auto 与角色候选模型列表。',
+    providerValidationCheckingAction: '验证中…',
+    providerValidationVerified: '已验证',
     debugFeaturesLabel: '调试能力',
     debugFeaturesHint: '控制调试视图、工具面板和运行细节入口是否对当前界面可见。',
     permissionConfirmationModeLabel: '权限确认策略',
@@ -1665,12 +1675,10 @@ export const zhCNMessages = {
     permissionConfirmationModeStandardOpenLabel: '标准开放',
     permissionConfirmationModeAskEveryTimeLabel: '每次询问',
     permissionConfirmationModeNeverAskLabel: '完全访问',
+    openRouterFreeDebugLabel: 'OpenRouter 免费调试',
+    openRouterFreeDebugHint:
+      '开启后，OpenRouter 请求会走 openrouter/free，方便开发调试；关闭后恢复 openrouter/auto 与角色候选模型列表。',
     languageTranslationKeysOption: '原始 Key',
-    projectDiscoveryRootsLabel: '常用目录',
-    projectDiscoveryRootsHint: '你可以在这里添加需要参与项目发现的常用目录。',
-    projectDiscoveryAddRootAction: '添加目录',
-    projectDiscoveryRemoveRootAction: '移除',
-    projectDiscoveryPickingRoot: '选择中…',
     providerLabel: '配置厂商',
     providerHint: '选择要配置凭证的模型厂商；聊天页会按已验证可用的厂商展示模型。',
     apiKeyLabel: 'API Key',
@@ -1682,14 +1690,6 @@ export const zhCNMessages = {
     baseUrlHint: '自定义或本地 OpenAI-compatible 供应商的 API 入口地址。',
     modelLabel: '默认模型',
     modelHint: '设置默认模型；可以从建议里选择，也可以直接输入供应商最新模型 ID。',
-    adapterProviderIdLabel: 'Adapter Provider ID',
-    adapterProviderIdHint: '传给 JS adapter 的真实供应商标识，例如 acme-ai。',
-    adapterFileLabel: 'JS Adapter',
-    adapterFileHint: '上传 CommonJS 格式的 adapter 文件来创建模型工厂。',
-    adapterUploadLabel: '上传 JS',
-    adapterDownloadTemplateLabel: '下载模板',
-    adapterFileMissingLabel: '尚未上传',
-    adapterFileMissingValidation: '请先上传 Custom Adapter JS 文件。',
     modelGroupAuxiliary: '辅助模型功能',
     modelGroupAuxiliaryHint:
       '这些功能使用后台辅助模型,默认跟随主聊天模型。如需单独指定模型,请编辑数据目录中的配置文件。',
@@ -1725,9 +1725,6 @@ export const zhCNMessages = {
         hint: '独立编辑器产品使用的内联代码补全模型。',
       },
     },
-    systemPromptAppendLabel: '附加提示词',
-    systemPromptAppendHint: '这部分会追加到系统内置提示词之后，用于补充你的长期偏好或规则。',
-    systemPromptAppendPlaceholder: '追加你希望长期生效的额外规则…',
     permissionSystemGroupTitle: '系统权限',
     permissionSystemGroupDescription:
       '本应用需要的系统级权限。点击「发起授权」后，在系统设置里为本应用勾选允许。',
@@ -1751,27 +1748,12 @@ export const zhCNMessages = {
     next: '下一步',
     close: '退出引导',
     skip: '跳过引导',
-    skipStep: '跳过此步',
-    interactionHint: '点击高亮区域继续',
-    waitingHint: '完成后会自动进入下一步',
     anchorUnavailableHint: '暂时没有定位到这个位置，可以直接进入下一步',
     welcomeTitle: '你好，欢迎来到 VelarOS',
     welcomeTitleNamed: '你好，{name}',
-    welcomeBody:
-      '欢迎来到 VelarOS，很高兴见到你。接下来会带你完成基础偏好，并亲手体验系统、项目与浏览器工作区。',
     quickWelcomeBody:
       'VelarOS Desktop 不只是一层聊天界面：AI 可以围绕本地项目、受控浏览器和后台任务持续工作。接下来只介绍这些不同于普通聊天产品的机制。',
     welcomeCta: '开始体验',
-    themeChoiceTitle: '选择你喜欢的主题色',
-    themeChoiceBody: '可以从这些常见颜色中快速选择，也可以点「任意颜色」自由挑选。',
-    themeChoiceCta: '继续',
-    themeIndigo: '靛蓝',
-    themeBlue: '蓝色',
-    themeTeal: '青色',
-    themeGreen: '绿色',
-    themeOrange: '橙色',
-    themeRose: '玫红',
-    themeCustom: '任意颜色',
     quickWorkspaceTitle: '一个目标可以跨多个工作空间',
     quickWorkspaceBody:
       '一个会话组可以组合系统、项目和浏览器工作空间并共享同一目标。项目空间绑定真实本地目录，只提供轻量文件树与代码查看；浏览器空间让你和 AI 共用受控页面，登录、验证码等敏感步骤会停下来交给你。',
@@ -1781,291 +1763,18 @@ export const zhCNMessages = {
     quickModelTitle: '先配置 AI 从哪里来',
     quickModelBody:
       '在这里选择服务商。托管账号直接选择可用模型；自备 API 或本地服务则填写密钥、地址和模型名。默认模型负责日常工作，辅助模型按需配置即可；引导不会验证或要求你现在提供 API。',
-    quickRuntimeTitle: '这些开关会改变执行边界',
-    quickRuntimeBody:
-      '重点留意确认模式、工作区沙箱、浏览器自动化和系统通知；它们决定 AI 何时询问、能在哪执行以及如何提醒你。长期记忆及其采集来源有独立开关，按需要启用。',
     quickPluginTitle: '插件：安装成熟的外部能力',
     quickPluginBody:
       '插件用于接入可独立下载和运行的成熟项目，例如语音识别、文档转换或 Computer Use。它们在「设置 → 插件」中安装、启用或停用，不会因为出现在列表里就自动获得权限。',
     quickModTitle: 'Mods：更灵活的产品扩展层',
     quickModBody:
       'Mods 是独立页面，每个 Mod 都有自己的启用开关、设置和授权，也可以贡献 Skills 或 Agents。导入的 Mod 只有在你明确启用并批准所需权限后才会运行；以后可从账户菜单重看引导。',
-    profileTitle: '告诉我你偏好的使用方式',
-    profileBody:
-      '选择你的角色、最想先体验的 Desktop 工作区和熟悉程度。Skills、插件等生态能力完全可选，只介绍你主动勾选的内容。',
-    profileHint: '选完必选项后继续',
-    profileRoleLabel: '你的角色',
-    profileRoleDeveloper: '开发者',
-    profileRoleProduct: '产品 / 设计',
-    profileRoleOperations: '运营 / 办公',
-    profileRoleStudent: '学生',
-    profileRoleOther: '其他',
-    profileInterestLabel: '最想先体验的工作区',
-    profileExperienceLabel: 'AI 工具使用经验',
-    profileExperienceNew: '刚开始使用',
-    profileExperienceFamiliar: '已经熟悉',
-    profileExperienceAdvanced: '深度用户',
-    profileFeatureInterestLabel: '还想了解哪些进阶功能？',
-    profileFeatureInterestHint: '可多选，也可以一个都不选。未选中的内容不会插入这次引导。',
-    profileFeatureScheduledTasks: '定时任务',
-    profileFeatureMemory: '长期记忆',
-    profileFeatureOffice: 'Office 文档',
-    exploreWidgetLabel: 'Widget 复杂呈现',
-    exploreHtmlArtifactLabel: 'HTML 实时预览',
-    profileContinue: '按我的偏好开始',
-    profileRecommended: '为你推荐',
-    pluginMarketplaceTitle: '插件：接入成熟的外置项目',
-    pluginMarketplaceBody:
-      '这里列出 VelarOS 已提供接入能力的外置开源项目。每张卡片都会说明用途、上游来源和版本，可直接下载、启用或停用；轻量自定义扩展统一在 Mods 中管理。',
-    chatHomeTitle: '对话：一切从这里开始',
-    chatHomeBody:
-      '点击左侧「对话」会进入右侧工作区启动页，再选择日常任务、项目开发或网页办公。已有会话仍可从下方会话列表直接打开。',
-    chatHomeHint: '点击左侧「对话」',
-    workspaceLauncherTitle: '直接选择要开始的工作区',
-    workspaceLauncherBody:
-      '右侧就是新用户的工作区启动页。直接选择日常任务、项目开发或网页办公，VelarOS 会创建真实会话并进入对应页面。',
-    workspaceLauncherHint: '点击右侧任意一个工作区',
-    workspaceSpacesTitle: '顶部 Dock：同一组工作区的快捷入口',
-    workspaceSpacesBody:
-      '顶部 Dock 与侧边栏操作的是同一个会话组：点击已有成员会立即切换，点击下拉底部的新建项也能添加日常任务、项目开发或网页办公。侧边栏适合整理会话组，Dock 适合在当前组内快速切换。',
-    workspaceSpacesCta: '操作好了',
-    topicChoiceBody: '选一个你感兴趣的话题。我会把它放进真实输入框，你可以发送前继续修改。',
-    systemTopicTitle: '你想先让它处理什么？',
-    systemTopicFiles: '看看怎么整理文件',
-    systemTopicFilesPrompt: '先不要修改任何文件。请查看我的下载目录，给出一个安全的整理方案。',
-    systemTopicDocuments: '学习处理一份文档',
-    systemTopicDocumentsPrompt: '介绍一下你能怎样帮我处理电脑上的文档，并给出三个具体例子。',
-    systemTopicPlan: '规划今天要做的事',
-    systemTopicPlanPrompt:
-      '帮我设计一个简单的今日工作清单：4 项可以交给你代劳、3 项需要我亲自处理，每项配一句简短说明。',
-    systemTopicEmail: '起草一封工作邮件',
-    systemTopicEmailPrompt:
-      '请起草一封简洁的工作邮件模板，用于向团队同步今天的进展、风险和下一步，不要发送。',
-    projectTopicTitle: '你想先在项目里做什么？',
-    projectTopicStructure: '快速看懂项目结构',
-    projectTopicStructurePrompt: '先阅读这个项目，简要介绍目录结构和主要模块，不要修改文件。',
-    projectTopicEntry: '找到关键入口文件',
-    projectTopicEntryPrompt: '找出这个项目最值得先看的三个入口文件，并说明原因，不要修改文件。',
-    projectTopicRun: '了解如何启动项目',
-    projectTopicRunPrompt: '请检查这个项目，告诉我本地启动和验证它的正确命令，先不要执行。',
-    projectTopicRisk: '检查潜在风险',
-    projectTopicRiskPrompt:
-      '请只读检查这个项目，指出三个最值得关注的潜在风险或维护问题，并给出依据，不要修改文件。',
-    projectNewTopicGoal: '先明确项目目标',
-    projectNewTopicGoalPrompt:
-      '这是一个刚创建、还没有内容的新项目。请先问我三个最关键的需求问题，暂时不要创建文件。',
-    projectNewTopicScaffold: '搭建最小可运行骨架',
-    projectNewTopicScaffoldPrompt:
-      '这是一个空项目。请先根据项目名判断用途；如果信息不足，先问我一个关键问题，然后搭建保持简洁的最小可运行骨架。',
-    projectNewTopicReadme: '写好 README 和开发约定',
-    projectNewTopicReadmePrompt:
-      '这是一个空项目。请先询问它的目标和技术栈，再生成简洁的 README、目录约定和后续任务清单。',
-    projectNewTopicTooling: '配置开发与验证',
-    projectNewTopicToolingPrompt:
-      '这是一个空项目。请先询问我想用的技术栈，再为它配置最小的启动、格式化和测试链路。',
-    browserPageChoiceTitle: '先打开一个你感兴趣的网页',
-    browserPageChoiceBody:
-      '选择一个演示网页，或使用自己的网址。网址和任务会分开：先把网址放到左侧，由你手动打开并自由浏览；觉得差不多后，再到右侧让 AI 工作。',
-    browserPageCustom: '我自己输入网址',
-    browserPageCustomPrompt:
-      '请浏览当前网页，理解页面内容并完成一次安全、只读的探索，最后总结重要信息和你实际完成的操作。请根据页面状态自主选择最合适的浏览器工具与步骤；不要登录、提交表单、购买或执行其他敏感操作。',
-    browserPageTechNews: '看看科技资讯',
-    browserPageTechNewsPrompt:
-      '请浏览当前 Hacker News 页面，挑出三条值得关注的科技动态，说明理由和来源；可以按需打开相关页面核实信息。请根据当前页面自主选择最合适的浏览方式，不要登录或提交任何内容。',
-    browserPageOpenSource: '浏览热门开源项目',
-    browserPageOpenSourcePrompt:
-      '请浏览当前 GitHub Trending 页面，推荐三个有代表性的项目并概括用途与亮点；可以按需打开项目页面核实信息。请根据当前页面自主选择最合适的浏览方式，不要登录、Star 或修改任何内容。',
-    browserPageTutorial: '找一份网页入门教程',
-    browserPageTutorialPrompt:
-      '请浏览当前 MDN 页面，为新手找到合适的学习起点，按需查阅相关内容，最后整理一条简明学习路径和第一个练习。请根据当前页面自主选择最合适的浏览方式。',
-    browserBrowseLeftTitle: '在左侧打开网页',
-    browserBrowseLeftBody:
-      '演示网址已放进左侧起始页的输入框；如果选择了自定义网址，请先填写。确认后在输入框里按回车打开网页，引导会自动进入顶部工具栏教学，不需要再点右侧按钮。',
-    browserBrowseLeftHint: '在左侧输入框按回车后自动继续',
-    browserAiTaskTitle: '再到右侧让 AI 工作',
-    browserAiTaskBody:
-      '与网址分开的演示任务已经放进右侧输入框。任务只描述目标和安全边界，具体浏览方式由 AI 根据当前页面自主决定；你可以先修改描述，再继续配置并亲手发送。',
-    browserAiTaskCta: '继续配置任务',
-    browserLiveDemoTitle: '同时看网页和 AI 的操作过程',
-    browserLiveDemoBody:
-      '左侧保留真实网页，右侧保留对话与工具过程。留意 AI 如何理解当前页面、按任务自主选择合适的工具和步骤，并在安全边界内完成目标；任务结束后再继续。',
-    browserLiveDemoHint: '正在展示浏览器自动化能力',
-    composerAddOpenTitle: '先看看「+」里有什么',
-    composerAddOpenBody: '点击输入框左下角的「+」，打开任务增强菜单。',
-    composerAddOpenHint: '点击 + 打开菜单',
-    composerAddMenuTitle: '按任务补充能力',
-    composerAddMenuBody:
-      '这里可以附加文件、选择快捷提示词、技能和插件；还能按需开启 Office 文档、Widget 图表/交互可视化与 HTML 实时预览。计划、目标等工作模式也在这里，需要哪个再开。',
-    composerMenuDone: '看完了',
-    modelChoiceOpenTitle: '发送前选模型和档位',
-    modelChoiceOpenBody: '点击当前模型与档位，打开本次任务的运行设置。',
-    modelChoiceOpenHint: '点击模型与档位',
-    modelChoiceTitle: '由你决定这次怎么跑',
-    modelChoiceBody:
-      '档位控制资源投入，思考深度控制推理力度，模型决定由谁来完成。亲手调整到你想要的组合；不确定时保留默认也可以。',
-    modelChoiceDone: '选好了',
-    topicSendTitle: '确认后，亲手发送',
-    topicSendBody: '准备好的任务已经放进输入框。你可以修改文字；准备好后点击发送。',
-    topicSendHint: '点击发送后开始演示',
-    chatOutputTitle: '看它怎样完成回答',
-    chatOutputBody:
-      '这里是聊天输出区。回答生成期间只开放这个区域，工具过程、确认卡和最终结果都会留在这里；完整结束后再让你决定去向。',
-    chatOutputHint: '等待模型完整回答',
-    resultLinkTitle: '回答里的链接可以直接操作',
-    resultLinkBody:
-      '文件链接会在当前项目或工作区中打开对应文件。网页链接会在当前文件夹下新建一个直达该网站的网页工作区并切换过去，首屏默认收起右侧聊天区。现在可以点一下试试，也可以继续。',
-    chatFollowupTitle: '这次回答之后，想怎么继续？',
-    chatFollowupBody: '由你决定继续追问，还是回到引导认识下一个功能。',
-    chatFollowupHint: '选择下一步',
-    chatContinueAsking: '继续追问',
-    chatContinueAskingHint: '高亮聊天区域，持续输入并和 Agent 对话',
-    chatContinueTour: '进入下一步',
-    chatContinueTourHint: '保留当前对话，继续认识其他功能',
-    chatFreeConversationTitle: '继续和 Agent 对话',
-    chatFreeConversationBody:
-      '聊天区域会保持高亮并可直接操作。你可以持续输入、发送和追问；想继续引导时，再点击「进入下一步」。',
-    projectChooseFolderTitle: '新建或打开项目',
-    projectChooseFolderBody:
-      '你可以新建一个项目，也可以从电脑里打开已有项目。完成目录绑定后，这个对话就在该项目里工作。',
-    projectChooseFolderHint: '选择「新建项目」或「打开已有项目」',
-    browserMainPaneTitle: '左侧是受控网页区',
-    browserMainPaneBody:
-      '网页会显示在这里。你可以直接点击和输入，AI 的网页操作也会在同一区域实时呈现。',
-    browserToolbarTitle: '上方工具栏负责网页操作',
-    browserToolbarBody:
-      '左侧是主页、后退、前进和刷新；中间地址栏可搜索或输入网址；右侧保留 PC/H5 和选取元素，页面分辨率、产物、脚本、截图等操作统一收在最右侧的「更多」菜单。',
-    browserElementPickerTitle: '用「选取元素」把网页目标交给 Agent',
-    browserElementPickerBody:
-      '如果左侧已经打开网页，点击光标按钮进入选取模式。如果 Agent 没有打开页面或左侧仍是起始页，可以跳过；也可以在下方输入让 Agent 打开，或使用顶部地址栏手动打开。',
-    browserElementPickerHint: '有网页时点击选取元素；没有就跳过',
-    browserElementPickerPageTitle: '把鼠标移到目标上并点击',
-    browserElementPickerPageBody:
-      '蓝框会跟随鼠标。普通点击会记录元素；macOS 按住 ⌘、Windows/Linux 按住 Ctrl 再点击，可以真实操作网页控件并把连续操作加入步骤链。选好后，再点一次上方的选取元素按钮结束。',
-    browserElementPickerPageHint: '选择一个或多个元素，再点一次按钮完成',
-    browserElementSelectionTitle: '选中的元素已经附加到输入框',
-    browserElementSelectionBody:
-      '元素的选择器、文字、位置和步骤链会随下一条消息发送给 Agent。你可以继续输入要求、移除标签，或直接发送。',
-    browserLayoutControlsTitle: '决定右侧要保留哪些区域',
-    browserLayoutControlsBody:
-      '右上角三个按钮依次控制网页区、辅助面板和当前对话。任选一个点一下，看看布局怎样变化。',
-    browserLayoutControlsHint: '任选一个按钮试一下',
-    sidebarPagesTitle: '侧边栏：页面导航',
-    sidebarPagesBody:
-      '这里不只是一组入口。点击任务或设置，引导会跟着切换页面并讲解对应板块；每个板块结束都会回到这里。想先整理会话，也可以直接继续。',
-    sidebarPagesCta: '页面看完，继续会话栏',
-    returnToPageNavigation: '返回页面导航',
-    tasksPageTitle: '任务：自动化工作集中在这里',
-    tasksPageBody:
-      '任务页把定时任务和正在后台执行的工作分开管理。上半区负责按计划反复运行，下半区用来查看与终止当前后台任务。',
-    tasksCreateTitle: '新建一个定时任务',
-    tasksCreateBody:
-      '右上角的「+」是创建入口。创建面板可以填写任务内容、执行周期、目标工作区、模型与思考深度；保存后系统会按计划自动运行。',
-    tasksManageTitle: '查看、运行和管理计划',
-    tasksManageBody:
-      '任务会列在这里。选择一项时会打开详情与运行历史，也可以暂停、恢复、编辑、立即运行、终止本次运行或删除任务。',
-    tasksBackgroundTitle: '后台任务和定时计划分开查看',
-    tasksBackgroundBody:
-      '这里显示当前由聊天、工作区或系统启动的后台任务。你可以刷新状态或终止异常任务；它们不会被误当成可重复执行的定时计划。',
-    settingsPageTitle: '设置：所有能力配置都在同一板块',
-    settingsPageBody:
-      '顶部标签按系统、权限、模型、记忆、Skills、插件等领域拆分。接下来只在设置页内部切换这些标签，不再把模型或插件当成独立页面。',
-    settingsFinishTitle: '设置板块已经介绍完了',
-    settingsFinishBody:
-      '模型、权限以及你选择的记忆与 Skills 都在设置中管理，插件位于这个板块最后。以后需要调整能力时，直接从侧边栏进入设置即可。',
-    sidebarSessionsOverviewTitle: '接下来认识会话栏',
-    sidebarSessionsOverviewBody:
-      '上面的入口负责切换对话、任务和设置；下面的会话栏负责组织真正的工作。每个文件夹都是一个会话组，可以围绕同一件事保存多个工作区、消息和状态。',
-    sidebarSessionNewFolderTitle: '文件夹会新建一个会话组',
-    sidebarSessionNewFolderBody:
-      '点击会话标题右侧的文件夹按钮会立即创建一个新的会话组。一个组可以围绕同一件事放入日常任务、项目开发和网页办公等多个工作区。',
-    sidebarSessionNewFolderHint: '点击文件夹，新建会话组',
-    sidebarWorkspacesTitle: '会话组里切换工作区',
-    sidebarWorkspacesBody:
-      '下方每个文件夹都是一个会话组，组内成员前的图标表示日常任务、项目开发或网页办公。点击成员会立即切换右侧工作区；文件夹可以折叠、拖动、置顶或归档。',
-    workspaceFolderAddTitle: '给会话组添加工作区',
-    workspaceFolderAddBody:
-      '把鼠标移到任意会话组，点击右侧出现的「+」，就能向这个组添加新的工作区。',
-    workspaceFolderAddHint: '点击会话组右侧的 +',
-    workspacePickTitle: '选择要加入的工作区',
-    workspacePickBody:
-      '这里的日常任务、项目开发和网页办公，和你前面体验的三个工作区完全相同。点击一个会真实创建并切换过去；之后可在这个会话组里点击任意成员快速切换。不想现在创建可以跳过此步。',
-    workspacePickHint: '点击任意工作区创建，或跳过此步',
-    sidebarFolderArchiveTitle: '用刚创建的会话组演示归档',
-    sidebarFolderArchiveBody:
-      '现在把刚创建的演示会话组收起来。归档只会让它从侧边栏隐藏，组内工作区、消息和状态都会完整保留。',
-    sidebarFolderArchiveHint: '点击演示会话组右侧的归档按钮',
-    sidebarFolderArchiveConfirmTitle: '确认归档，完成收纳动作',
-    sidebarFolderArchiveConfirmBody:
-      '点击确认后，这个演示组会从侧边栏消失。等归档真正完成，引导会自动继续。',
-    sidebarFolderArchiveConfirmHint: '点击“归档”并等待完成',
-    sidebarArchiveAccountTitle: '归档内容从左下角管理',
-    sidebarArchiveAccountBody: '会话归档后不会丢失。点击左下角账户入口，里面有统一的“归档”管理页。',
-    sidebarArchiveAccountHint: '点击左下角账户入口',
-    sidebarArchiveEntryTitle: '进入归档管理页',
-    sidebarArchiveEntryBody:
-      '点击“归档”，查看刚才收起的演示会话组，也可以管理其他聊天与旧版项目记录。',
-    sidebarArchiveEntryHint: '点击“归档”',
-    archiveDemoSessionTitle: '归档页保留完整会话组',
-    archiveDemoSessionBody:
-      '刚才的演示组已经来到这里。归档页保留聊天与旧版项目记录，支持搜索；每项都可以恢复，也可以永久删除。',
-    archiveDemoRestoreTitle: '亲手恢复，完成归档闭环',
-    archiveDemoRestoreBody:
-      '点击“恢复”，演示会话组会重新出现在侧边栏并保持原来的工作区和消息。恢复成功后会自动回到会话页。',
-    archiveDemoRestoreHint: '点击“恢复”后自动继续',
-    sidebarSessionSearchTitle: '归档闭环完成后，再认识会话搜索',
-    sidebarSessionSearchBody:
-      '点击会话标题右侧的放大镜，可以按标题或聊天内容搜索所有会话，快速回到以前做过的事情。',
-    sidebarSessionSearchPanelTitle: '搜索面板已经接上了',
-    sidebarSessionSearchPanelBody:
-      '输入框会自动聚焦。输入会话标题或聊天内容即可搜索，结果会保留所属会话组与工作区；点击结果会直接返回对应会话。按 Esc 也可以随时关闭。',
-    optionalMemoryTitle: '长期记忆：由你决定记住什么',
-    optionalMemoryBody:
-      '这里能开启或关闭记忆、控制聊天与工作区等来源，并查看记忆运行状态。所有开关都可以随时调整。',
-    optionalPluginMenuTitle: '进入「插件」找到具体能力',
-    optionalPluginMenuBody: '点击「插件」展开能力列表，下一步会直接聚焦对应的开关。',
-    optionalPluginMenuHint: '点击「插件」继续',
-    optionalOfficeTitle: 'Office：直接交付可编辑文档',
-    optionalOfficeBody:
-      '从输入框左下角「+」进入「插件 → Office」，可以整体开启，也可以只选 Word、Excel、PowerPoint、PDF 或 LaTeX。告诉 AI 内容、数据和保存位置，它会生成可继续编辑的真实文件。',
-    builtInWidgetTitle: 'Widget：复杂说明与交互探索',
-    builtInWidgetBody:
-      'Widget 在系统、项目和浏览器工作区常驻，无需手动开启。普通说明默认使用 Markdown；遇到复杂图表、数据驱动状态、多状态或多步骤交互，或需要继续探索和讲解时，AI 会按需使用 Widget。',
-    builtInHtmlArtifactTitle: 'HTML 实时预览：简单效果即时呈现',
-    builtInHtmlArtifactBody:
-      'HTML 实时预览已内置在系统工作区，无需手动开启。普通说明仍默认使用 Markdown；简单页面、卡片、轻交互或实时 HTML 效果更直观时，AI 会按需使用。',
-    modelDeepTitle: '模型配置：这几项最常用',
-    modelDeepBody:
-      '「服务商」决定 AI 用谁的模型，托管、自带 API Key 和本地服务商都支持；「默认模型」是聊天与项目工作区的主力；下方「辅助模型」可以为翻译、摘要这类小任务单独指定更快的模型，省钱提速。',
-    permissionTitle: '权限确认：AI 动手前问不问你',
-    permissionBody:
-      '这里决定 AI 执行敏感操作（改文件、跑命令）前要不要先征求确认。默认稳妥模式会弹卡片等你批准；熟悉之后可以放宽，让它更自主。旁边还有沙箱和系统通知开关。',
-    finishTitle: '就绪，开始使用吧',
-    finishBody: '最后点击左下角账户入口，确认以后从哪里重新观看这套新手引导。',
-    finishOpenAccountHint: '点击左下角账户入口',
     finishCta: '完成',
-    skipRestartTitle: '点这里可以立即重新开始',
-    skipRestartBody:
-      '左下角账户面板已经打开。点击聚焦的「新手引导」会立即从第一步重新开始；每个版本只会自动展示一次，以后也可以随时从这里手动重看。',
     guideBadge: 'AI 引导',
     guideInputPlaceholder: '想看哪里？告诉我…',
     guideInputSend: '发送',
     guideNext: '继续',
     guideDismiss: '结束引导',
-    exploreMemoryLabel: '记忆系统',
-    exploreMemoryTitle: '记忆：越用越懂你',
-    exploreMemoryBody:
-      '这里管理 AI 的长期记忆：你的偏好、项目背景、常用做法会沉淀下来，跨会话生效。可以查看、编辑或删除任何一条。',
-    exploreTasksLabel: '定时任务',
-    exploreTasksTitle: '任务：让 AI 定时替你干活',
-    exploreTasksBody:
-      '任务页管理定时与后台任务——比如每天早上自动汇总信息、定期巡检项目。也可以直接在聊天里说「每天九点帮我…」。',
-    explorePluginsLabel: '插件',
-    explorePluginsTitle: '插件：接入外置开源项目',
-    explorePluginsBody:
-      'VelarOS 已接入的外置开源项目在这里按需下载：代码图谱、文档转换、桌面控制和本地语音识别。',
-    exploreModelsLabel: '模型配置',
-    exploreModelsTitle: '模型：AI 能力的引擎室',
-    exploreModelsBody: '在这里配置模型服务商与默认模型，还能为补全、翻译等辅助任务分别指定模型。',
   },
   tasksPage: {
     taskTitle: '任务',
@@ -2211,10 +1920,6 @@ export const zhCNMessages = {
         title: '改进项',
         description: '收集 Agent 在当前工作边界外发现的问题，由你决定是否另行处理。',
       },
-      feedback: {
-        title: '问题反馈',
-        description: '收集并脱敏问题描述和诊断证据，经确认后提交给 VelarOS。',
-      },
       memory: {
         title: '记忆',
         description: '提供长期记忆、项目知识检索和用户可控的记忆治理能力。',
@@ -2297,16 +2002,6 @@ export const zhCNMessages = {
     scopeAll: '全部 {count}',
     scopeResident: '仅常驻 {count}',
     noResidentTools: '当前没有常驻工具。',
-    // 合并展示卡的文案：只在「几个运行时分类拼成一张卡、语义已不等于其中任何一个」时才需要。
-    bundleLabels: {
-      memoryKnowledge: '记忆与知识',
-      controlPlane: '通用能力',
-    },
-    bundleDescriptions: {
-      memoryKnowledge: '长期记忆的检索与沉淀，以及工作区知识索引的检索、诊断与同步。',
-      controlPlane:
-        '跨空间通用工具：工具面换入、子 Agent 调度、上下文与计划治理、用户交互与产出、联网检索。',
-    },
   },
   /**
    * 主进程错误的用户可见文案（见 `@shared/errors/UserFacingError`）。
@@ -2347,6 +2042,17 @@ export const zhCNMessages = {
         '外部引擎工作区不能是文件系统根目录或用户主目录，请选择具体的项目目录：{workspaceRoot}',
       duplicateMembership:
         '同一会话只能属于一个文件夹。请备份并修复 {path}：从重复的文件夹中移除该会话后重启 VelarOS。',
+    },
+    model: {
+      unsupportedProvider: '当前版本不支持模型供应商 {provider}。',
+    },
+    storage: {
+      cloudStateVersionInvalid: '本地账号状态版本不受支持，请重新登录。',
+      credentialKeyInvalid: '本地凭据密钥已损坏，请重新配置相关凭据。',
+      credentialPayloadInvalid: '本地凭据数据已损坏，请重新配置相关凭据。',
+    },
+    scheduledTask: {
+      executionModeInPromptFeatures: '定时任务配置无效：执行模式不能作为提示功能保存。',
     },
   },
 } as const

@@ -8,20 +8,16 @@
 //     领域分组 + 稳定排序（order → id）；id 重复 / 未知领域 / 非豁免领域零分区一律拒绝；
 //  ② builtin 注册 ↔ 渲染清单等价：真实 builtin 注册文件覆盖了全部非豁免领域；
 //     「插件」保持独立顶层 tab；CLI 只由 CLI Connectors Mod 贡献并跟随激活态；
-//     只有 SettingsTabRouteRedirects 中的旧 tab（技能/Agents/Mods）不得再有 builtin 注册；
+//     插件保持独立顶层 tab；CLI 只由 CLI Connectors Mod 贡献并跟随激活态；
 //  ③ mod 声明物化：激活态才出分区、来源标注跟随、停用即消失（装了才出现）；
 //  ④ 分片存储：patchModSettings 只碰一个 mod 的命名空间，别的 mod 与孤儿键原样保留；
 //  ⑤ 宽容解析：形态宽容（坏形状降级不拒载）× 语义零宽容（缺 key / 未知 type 丢弃 + 可读诊断）；
-//  ⑥ 一次性迁移器：游标推进、幂等、既有 mods 载荷原样保全；
-//  ⑦ 权威层默认翻转的存量语义（§九 9.6/9.7）：新装落文件后端、存量按**磁盘数据事实**钉回
-//     记忆树、非出厂值一字不动、幂等、只碰 storeBackends 一格。
+//  ⑥ 正式版配置基线：游标推进、幂等、既有 mod 载荷原样保全。
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { MemoryStoreAuthorityConfigMigration } from '../../src/main/config/migrations/ConfigMigration002MemoryStoreAuthority.ts'
-import { RemoteHostOwnershipConfigMigration } from '../../src/main/config/migrations/ConfigMigration004RemoteHostOwnership.ts'
 import {
   runConfigMigrations,
   LatestConfigSchemaVersion,
@@ -41,7 +37,6 @@ import {
 } from '../../src/renderer/src/components/settings/registry/settingsContributionRegistry.ts'
 import {
   ConditionalSettingsDomains,
-  RedirectedSettingsDomains,
   SettingsDomainOrder,
   SettingsDomainsAllowedEmpty,
 } from '../../src/renderer/src/pages/registry/settingsRouteContract.ts'
@@ -82,7 +77,7 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
 // ─── ①：注册表收集语义 ────────────────────────────────────────────────────────
 {
   step('① defineSettingsContribution 归一形状：补默认 order、source 缺省为 null', () => {
-    const builtin = contribution('builtin.system', 'system')
+    const builtin = contribution('builtin.preferences', 'preferences')
     assert.equal(builtin.source, null)
     assert.equal(typeof builtin.order, 'number')
     const modContribution = contribution('mod.acme.general', 'extensions', {
@@ -95,39 +90,39 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
 
   step('① 领域分组：同领域多条分区共存（builtin + mod 同构，非一 tab 一渲染器）', () => {
     const index = buildFull([
-      contribution('builtin.system', 'system'),
-      contribution('mod.acme.system', 'system', {
+      contribution('mod.acme.preferences', 'preferences', {
         order: 500,
         source: { modId: 'acme', modName: 'Acme' },
       }),
     ])
-    const systemBucket = index.get('system')
-    assert.equal(systemBucket.length, 2)
+    const preferencesBucket = index.get('preferences')
+    assert.equal(preferencesBucket.length, 2)
     assert.deepEqual(
-      systemBucket.map((entry) => entry.id),
-      ['builtin.system', 'mod.acme.system']
+      preferencesBucket.map((entry) => entry.id),
+      ['builtin.preferences', 'mod.acme.preferences']
     )
   })
 
   step('① 排序稳定：先 order 升序，同 order 按 id 字典序', () => {
     const index = buildFull([
-      contribution('builtin.system', 'system'),
-      contribution('mod.zzz.a', 'system', { order: 5, source: { modId: 'zzz', modName: 'Z' } }),
-      contribution('mod.aaa.a', 'system', { order: 5, source: { modId: 'aaa', modName: 'A' } }),
+      contribution('mod.zzz.a', 'preferences', {
+        order: 5,
+        source: { modId: 'zzz', modName: 'Z' },
+      }),
+      contribution('mod.aaa.a', 'preferences', {
+        order: 5,
+        source: { modId: 'aaa', modName: 'A' },
+      }),
     ])
     assert.deepEqual(
-      index.get('system').map((entry) => entry.id),
-      ['mod.aaa.a', 'mod.zzz.a', 'builtin.system']
+      index.get('preferences').map((entry) => entry.id),
+      ['mod.aaa.a', 'mod.zzz.a', 'builtin.preferences']
     )
   })
 
   step('① id 重复 → 拒绝（后者胜会让界面取决于注册顺序，不可复现）', () => {
     assert.throws(
-      () =>
-        buildFull([
-          contribution('builtin.system', 'system'),
-          contribution('builtin.system', 'system'),
-        ]),
+      () => buildFull([contribution('builtin.preferences', 'preferences')]),
       /设置分区 id 重复/
     )
   })
@@ -148,14 +143,13 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
     )
   })
 
-  step('① 已重定向与条件领域零分区合法', () => {
+  step('① 条件领域零分区合法', () => {
     const index = buildFull()
     assert.ok(SettingsDomainsAllowedEmpty.length > 0, '豁免集合不该是空的')
     for (const domain of SettingsDomainsAllowedEmpty) {
       assert.equal(index.has(domain), false, `豁免领域「${domain}」不该被占位`)
     }
-    assert.deepEqual(ConditionalSettingsDomains, ['system', 'memory', 'connectors', 'extensions'])
-    assert.ok(SettingsDomainsAllowedEmpty.includes('system'))
+    assert.deepEqual(ConditionalSettingsDomains, ['memory', 'connectors', 'extensions'])
     assert.ok(SettingsDomainsAllowedEmpty.includes('memory'))
     assert.ok(SettingsDomainsAllowedEmpty.includes('connectors'))
     assert.ok(SettingsDomainsAllowedEmpty.includes('extensions'))
@@ -175,6 +169,18 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
   const builtinSource = readFileSync(builtinSourcePath, 'utf8')
   const repositoryRoot = fileURLToPath(new URL('../..', import.meta.url))
   const modsRoot = resolve(repositoryRoot, 'src/mods')
+  const browserContributionSource = readFileSync(
+    resolve(modsRoot, 'browser/renderer/contribution.tsx'),
+    'utf8'
+  )
+  const browserPreferencesSource = readFileSync(
+    resolve(modsRoot, 'browser/renderer/components/settings/BrowserPreferencesSettingsSection.tsx'),
+    'utf8'
+  )
+  const systemContributionSource = readFileSync(
+    resolve(modsRoot, 'system/renderer/contribution.tsx'),
+    'utf8'
+  )
   const modRendererContributionSources = readdirSync(modsRoot, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .flatMap((entry) => [
@@ -225,27 +231,16 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
     }
   })
 
-  step('② 插件与 CLI 独立成页，通用扩展允许按需出现，重定向 tab 不再注册', () => {
+  step('② 插件与 CLI 独立成页，通用扩展允许按需出现', () => {
     assert.ok(declaredDomains.includes('plugins'), '「插件」顶层 tab 必须有 builtin 市场分区')
-    assert.ok(
-      !RedirectedSettingsDomains.includes('plugins'),
-      '「插件」不得重定向到「扩展」，否则设置里会消失独立入口'
-    )
     assert.ok(declaredDomains.includes('connectors'), 'CLI Connectors Mod 必须贡献「CLI」领域')
-    assert.ok(
-      !RedirectedSettingsDomains.includes('connectors'),
-      'CLI 已恢复独立页签，不得再重定向到通用「扩展」'
-    )
     assert.ok(
       !declaredDomains.includes('extensions'),
       '通用「扩展」只按激活 Mod 的设置声明出现，不得保留 CLI 空壳分区'
     )
-    for (const domain of RedirectedSettingsDomains) {
-      assert.ok(
-        !declaredDomains.includes(domain),
-        `已重定向的「${domain}」不该再有 builtin 注册，否则它又会在 tab 条上冒出来`
-      )
-    }
+    assert.ok(!SettingsDomainOrder.includes('skills'))
+    assert.ok(!SettingsDomainOrder.includes('agents'))
+    assert.ok(!SettingsDomainOrder.includes('mods'))
   })
 
   step('② builtin 与官方 Mod 声明的领域全在闭集内', () => {
@@ -253,6 +248,14 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
     for (const domain of declaredDomains) {
       assert.ok(known.has(domain), `builtin 声明了闭集外的领域：${domain}`)
     }
+  })
+
+  step('② 浏览器偏好由 Browser Mod 注入，搜索引擎只在内嵌模式出现', () => {
+    assert.match(browserContributionSource, /id: 'mod\.velaros\.browser\.preferences'/u)
+    assert.match(browserContributionSource, /domain: 'preferences'/u)
+    assert.match(browserContributionSource, /source: \{ modId: BrowserModId/u)
+    assert.match(browserPreferencesSource, /automationMode\.value === 'webview'/u)
+    assert.match(systemContributionSource, /settingsSections: \[\]/u)
   })
 }
 
@@ -380,7 +383,7 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
   // ConfigStore 的内存替身：只实现 ConfigService 用到的 store / writeStore 两件事。
   function createStoreDouble(initialMods) {
     let current = {
-      chat: { provider: 'velar', apiKey: '', baseURL: '', model: '', systemPromptAppend: '' },
+      chat: { provider: 'velar', apiKey: '', baseURL: '', model: '' },
       system: { providerRuntimeConfigs: [] },
       mods: initialMods,
       configSchemaVersion: LatestConfigSchemaVersion,
@@ -581,158 +584,25 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
   })
 }
 
-// ─── ⑥：一次性迁移器 ─────────────────────────────────────────────────────────
+// ─── ⑥：正式版配置基线 ───────────────────────────────────────────────────────
 {
-  /** 干净新装：磁盘上没有任何树记忆（本组不关心这条事实，给一个确定值即可）。 */
-  const freshInstall = { hasLegacyMemoryTreeData: () => false }
-
-  step('⑥ 老配置补建 mods 容器并推进游标', () => {
-    const { store, applied } = runConfigMigrations({ system: {} }, freshInstall)
-    assert.ok(store.mods && typeof store.mods === 'object')
+  step('⑥ 新配置推进到正式版基线游标', () => {
+    const { store, applied } = runConfigMigrations({ system: {} })
     assert.equal(store.configSchemaVersion, LatestConfigSchemaVersion)
-    assert.ok(applied.length > 0)
+    assert.deepEqual(applied, ['stable_config_baseline'])
   })
 
-  step('⑥ 幂等：跑过的迁移不重跑（重跑 = 复活已删数据）', () => {
-    const first = runConfigMigrations({ system: {} }, freshInstall)
-    const second = runConfigMigrations(first.store, freshInstall)
+  step('⑥ 正式版基线只应用一次', () => {
+    const first = runConfigMigrations({ system: {} })
+    const second = runConfigMigrations(first.store)
     assert.deepEqual(second.applied, [])
     assert.deepEqual(second.store, first.store)
   })
 
-  step('⑥ 既有 mods 载荷原样保全（回滚时不许清空不认识的 mod 值）', () => {
+  step('⑥ 基线不改写 mod 配置分片', () => {
     const payload = { 'future.mod': { unknownField: 'keep-me' } }
-    const { store } = runConfigMigrations({ mods: payload }, freshInstall)
+    const { store } = runConfigMigrations({ mods: payload })
     assert.deepEqual(store.mods['future.mod'], payload['future.mod'])
-  })
-
-  step('⑥ Remote Host 配置退出 Mod：搬进宿主配置并只删除已转存的旧分片', () => {
-    const store = RemoteHostOwnershipConfigMigration.migrate(
-      {
-        system: {},
-        mods: {
-          'velaros.remote-host': {
-            'host.enabled': true,
-            'host.label': 'windows-main',
-            'host.url': 'ws://100.64.0.2/v1/remote-node/ws',
-            'host.pairingCode': '123456',
-          },
-          'other.mod': { untouched: 7 },
-        },
-      },
-      freshInstall
-    )
-
-    assert.deepEqual(store.system.remoteHost, {
-      enabled: true,
-      label: 'windows-main',
-      url: 'ws://100.64.0.2/v1/remote-node/ws',
-      pairingCode: '123456',
-    })
-    assert.equal(Object.hasOwn(store.mods, 'velaros.remote-host'), false)
-    assert.deepEqual(store.mods['other.mod'], { untouched: 7 })
-  })
-
-  step('⑥ Remote Host 新宿主配置优先于回滚客户端留下的旧 Mod 副本', () => {
-    const store = RemoteHostOwnershipConfigMigration.migrate(
-      {
-        system: {
-          remoteHost: {
-            enabled: false,
-            label: 'new-host',
-            url: 'ws://new/v1/remote-node/ws',
-            pairingCode: '',
-          },
-        },
-        mods: {
-          'velaros.remote-host': {
-            'host.enabled': true,
-            'host.label': 'stale-host',
-            'host.url': 'ws://stale/v1/remote-node/ws',
-            'host.pairingCode': '654321',
-          },
-        },
-      },
-      freshInstall
-    )
-
-    assert.deepEqual(store.system.remoteHost, {
-      enabled: false,
-      label: 'new-host',
-      url: 'ws://new/v1/remote-node/ws',
-      pairingCode: '',
-    })
-  })
-}
-
-// ─── ⑦：权威层默认翻转的存量语义（002）─────────────────────────────────────────
-//
-// 这一组守的是**默认值一翻就可能把存量用户的记忆整体隐身**那条风险（蓝图 §3.7 / §九 9.7）：
-// 判据必须是磁盘上有没有树数据，而不是配置里写了什么。
-{
-  const freshInstall = { hasLegacyMemoryTreeData: () => false }
-  const legacyInstall = { hasLegacyMemoryTreeData: () => true }
-  const readBackends = (store) => store.system?.memory?.storeBackends
-
-  step('⑦ 新装（无树数据）落在文件权威层', () => {
-    const { store } = runConfigMigrations({ system: {} }, freshInstall)
-    assert.deepEqual(readBackends(store), ['files'])
-    assert.equal(DefaultSystemConfig.memory.storeBackends[0], 'files')
-  })
-
-  step('⑦ 存量（有树数据）当场钉回记忆树——默认翻转伤不到它', () => {
-    const { store } = runConfigMigrations({ system: {} }, legacyInstall)
-    assert.deepEqual(readBackends(store), ['tree'])
-  })
-
-  step('⑦ 老默认值 ["tree"] 视作出厂值，按数据事实接管', () => {
-    const pinned = runConfigMigrations(
-      { system: { memory: { storeBackends: ['tree'] } } },
-      legacyInstall
-    )
-    assert.deepEqual(readBackends(pinned.store), ['tree'])
-    const flipped = runConfigMigrations(
-      { system: { memory: { storeBackends: ['tree'] } } },
-      freshInstall
-    )
-    assert.deepEqual(readBackends(flipped.store), ['files'])
-  })
-
-  step('⑦ 非出厂值一字不动（用户选择 / mod 后端 / 未来版本写下的）', () => {
-    for (const chosen of [['files'], ['vault', 'files'], []]) {
-      const { store } = runConfigMigrations(
-        { system: { memory: { storeBackends: chosen } } },
-        legacyInstall
-      )
-      assert.deepEqual(readBackends(store), chosen)
-    }
-  })
-
-  step('⑦ 幂等：同一事实重跑结果不变（两档各一次）', () => {
-    for (const environment of [freshInstall, legacyInstall]) {
-      const first = MemoryStoreAuthorityConfigMigration.migrate({ system: {} }, environment)
-      const second = MemoryStoreAuthorityConfigMigration.migrate(first, environment)
-      assert.deepEqual(second, first)
-    }
-  })
-
-  step('⑦ 记忆域其余配置零附带改动（只碰 storeBackends 一格）', () => {
-    const before = {
-      system: {
-        memory: { enabled: false, derivedIndexBackends: ['vector'], capture: { chat: false } },
-        disabledToolNames: ['system:run'],
-      },
-    }
-    const { store } = runConfigMigrations(before, legacyInstall)
-    assert.equal(store.system.memory.enabled, false)
-    assert.deepEqual(store.system.memory.derivedIndexBackends, ['vector'])
-    assert.deepEqual(store.system.memory.capture, { chat: false })
-    assert.deepEqual(store.system.disabledToolNames, ['system:run'])
-  })
-
-  step('⑦ 权威层单选：钉的是单元素数组（多元素只是回落序，读起来像两个后端在用）', () => {
-    const { store } = runConfigMigrations({ system: {} }, legacyInstall)
-    assert.equal(readBackends(store).length, 1)
   })
 }
 

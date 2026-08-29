@@ -1,4 +1,4 @@
-import { resolveRunProfilePolicyForRuntime } from '@velaros-ai/agent'
+import { type AgentSurfaceProfile, resolveRunProfilePolicyForRuntime } from '@velaros-ai/agent'
 import {
   resolveChatSendRequestOptions,
   type ResolvedChatSendRequestOptions as KernelResolvedChatSendRequestOptions,
@@ -9,8 +9,10 @@ import type { ChatConfig, ChatSendRequest, SystemConfig } from '@velaros/ipc'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
-import { type AgentSurfaceProfile, AgentSurfaceRegistry } from '../agent/AgentSurfaceProfile'
+import { DesktopAgentSurfaceProfileProvider } from '../agent/DesktopAgentRuntimePolicy'
 import type { ExecutionChatConfigResolver } from '../model/ExecutionChatConfig'
+
+const AgentSurfaceProfiles = new DesktopAgentSurfaceProfileProvider()
 
 interface ResolveChatRunPlanInput {
   request: ChatSendRequest
@@ -38,7 +40,7 @@ function resolveChatRunPlan(
   { request, chatConfig, systemConfig }: ResolveChatRunPlanInput,
   resolveExecutionChatConfig: ExecutionChatConfigResolver
 ): ChatRunPlan {
-  const surfaceProfile = AgentSurfaceRegistry.resolve({
+  const surfaceProfile = AgentSurfaceProfiles.resolve({
     agentSurfaceId: request.agentSurfaceId,
     developerContext: request.developerContext,
   })

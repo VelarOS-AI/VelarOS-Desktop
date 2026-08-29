@@ -1,5 +1,5 @@
 import type { ChatFolderRegistrySnapshot } from '@velaros-ai/agent/protocol'
-import { isBlank, isEmpty,isObject, isString, Log } from '@velaros-ai/core'
+import { isBlank, isEmpty, isObject, isString, Log } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
 
 import { DefaultSystemConfig } from '@shared/constants/config'
@@ -64,7 +64,6 @@ export function serializeFolderRegistry(state: ChatState): ChatFolderRegistrySna
       sidebarOrder: folder.sidebarOrder,
       archivedAt: folder.archivedAt,
       archivedMembers: folder.archivedMembers.map((entry) => ({ ...entry })),
-      executionBinding: folder.executionBinding,
       memberExecutionBindings: folder.memberExecutionBindings.map((entry) => ({ ...entry })),
       createdAt: folder.createdAt,
       updatedAt: folder.updatedAt,
@@ -125,6 +124,16 @@ function restoreSessionDataFromDisk(data: string): Nullable<ChatSession> {
 function isFlatWorkspaceSessionRecord(value: unknown): boolean {
   if (!value || !isObject(value)) return false
   const record = value as Record<string, unknown>
+  if (Object.hasOwn(record, 'kind')) return false
+  if (isObject(record.runtime)) {
+    const runtime = record.runtime as Record<string, unknown>
+    if (
+      Object.hasOwn(runtime, 'evidenceLedger') ||
+      Object.hasOwn(runtime, 'stickyDockItems') ||
+      Object.hasOwn(runtime, 'workspaceAutoApproval')
+    )
+      return false
+  }
   return isString(record.id) && !isBlank(record.id.trim())
 }
 

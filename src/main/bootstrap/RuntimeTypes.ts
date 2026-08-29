@@ -21,9 +21,11 @@ import type {
   PromptRegistry,
   RunContext,
   SkillFileStore,
+  SubAgentDispatcher,
   WriteLeaseCoordinator,
 } from '@velaros-ai/agent'
 import type { ExecutionService } from '@velaros-ai/agent'
+import type { ModelRuntime } from '@velaros-ai/agent'
 import type { SoloExecutionService } from '@velaros-ai/agent'
 import type { ElectronBrowserRuntime } from '@velaros-ai/browser/runtime'
 import type { ComputerSidecarManager } from '@velaros-ai/computer/runtime'
@@ -38,11 +40,9 @@ import type { DesktopModMainContribution } from '../../mods/mainRegistry'
 import type { CloudAccountService } from '../account/CloudAccountService'
 import type { ToolContextBuilder } from '../agent/context/ToolContext'
 import type { CustomAgentFileStore } from '../agent/custom-agents/CustomAgentFileStore'
-import type { ModelRuntime } from '../agent/ModelRuntime'
 import type { BundledSkillProvider } from '../agent/skills/BundledSkillProvider'
 import type { ModSkillProvider } from '../agent/skills/ModSkillProvider'
 import type { ModSubAgentTypeProvider } from '../agent/sub-agents/ModSubAgentTypeProvider'
-import type { SubAgentDispatcher } from '../agent/SubAgentDispatcher'
 import type { ChatService } from '../chat/Service'
 import type { ConfigService } from '../config/Service'
 import type { DesktopSpaceService } from '../desktop/DesktopSpaceService'

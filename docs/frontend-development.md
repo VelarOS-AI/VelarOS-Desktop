@@ -20,11 +20,10 @@
 | `bun run scripts:run dev:auto`                  | 普通本地开发：main/preload 变更后自动重建并重启 Electron                                                                                                                                                      |
 | `bun run scripts:run dev:sourcemap`             | 调试 main/preload sourcemap                                                                                                                                                                                   |
 | `bun run scripts:run dev:bind-data-component`   | 低频调试 DOM 与组件来源：开启 `data-component="..."` 插桩                                                                                                                                                     |
-| `bun run scripts:run dev:vite-main`             | 兼容回退：使用原始 Electron Vite main/preload 构建链路                                                                                                                                                        |
 | `bun run scripts:run dev:main-build`            | 只跑 fast main/preload 构建，用于测速或验证产物                                                                                                                                                               |
 | `bun run scripts:run dev:smoke`                 | 启动 Electron dev smoke，检查 dev app 能否加载                                                                                                                                                                |
 | `bun run --cwd ../VelarOS-Platform dev`              | 启动 Platform 仓唯一的完整组件目录（默认 `http://127.0.0.1:5173/`），不启动 Electron 主窗口                                                                                                                  |
-| `bun run scripts:run typecheck:web`             | Renderer + `@velaros-ai/ui` + 相关 shared（`tsconfig.web.json`）                                                                                                                                      |
+| `bun run scripts:run typecheck:web`             | 顺序检查 renderer 应用与 renderer 测试分区，各分区使用独立增量缓存                                                                                                                         |
 | `bun run scripts:run check:architecture`        | 导入边界、IPC、业务组件 catalog、settings 约束、**样式主文件名唯一**、`--ui-*` / `--workbench-*` 作用域、docs harness 等（走 `@velaros/arch-guard` 引擎，配置在根 `arch-guard.config.mjs`）                   |
 
 全量 `bun run check` 在提交前按需执行。
@@ -32,6 +31,7 @@
 ## TypeScript 与导入
 
 - 路径别名见 `tsconfig.web.json`（与 `electron.vite.config.ts` renderer 对齐）：`@components/*`、`@utils/*`、`@hooks/*`、**`@features/*`、 `@pages/*`、 `@styles/*`**、`@/*`、`@shared/*`、`@velaros-ai/ui`。短前缀与 `@/…` 等价（例如 `@features/chat` 与 `@/features/chat`）。
+- `tsconfig.node.json` 与 `tsconfig.web.json` 只保留编译选项；门禁不允许对它们做整仓单 Program 检查。可执行的分区在 `tsconfig/typecheck/`：`bun run typecheck` 与常规 `check` 只低优先级检查改动命中的分区，发布或 CI 才显式顺序调度全部分区。每个分区限 2GB / 45s，超限直接停止并要求继续拆分。
 - **不要**在 `paths` 里新增「单文件一条」的别名；统一用目录别名指向真实文件。
 - Renderer **不得**依赖 `src/main/**`；与主进程通信只走 preload 暴露的 API。
 
@@ -56,7 +56,7 @@
 
 - 开发模式下 CSS Modules 使用可读类名（`文件名__局部类名`），生产构建仍带 hash。
 - dev 启动性能优化的指标与实现说明见 [dev-startup-performance.md](./dev-startup-performance.md)。
-- 普通 `bun run dev` 使用 fast dev launcher：main/preload 只打包仓库源码、第三方包保持外置，避免启动前走完整 Rollup dev build；运行中修改 main/preload、`src/shared` 或被 main 使用的 `packages/*/src` 会自动重建但不杀掉当前 Electron，终端输入 `r` 回车后再重启生效。需要自动重启时用 `VELAROS_DEV_AUTO_RESTART_MAIN=1 bun run dev` 或 `bun run dev -- --auto-restart-main`；需要回到原始 Electron Vite 主进程构建时使用 `VELAROS_DEV_USE_VITE_MAIN=1 bun run dev` 或 `bun run dev -- --vite-main`。
+- 普通 `bun run dev` 使用 fast dev launcher：main/preload 只打包仓库源码、第三方包保持外置，避免启动前走完整 Rollup dev build；运行中修改 main/preload、`src/shared` 或被 main 使用的 `packages/*/src` 会自动重建但不杀掉当前 Electron，终端输入 `r` 回车后再重启生效。需要自动重启时用 `VELAROS_DEV_AUTO_RESTART_MAIN=1 bun run dev` 或 `bun run dev -- --auto-restart-main`。
 - fast dev 同时只保留一个 VelarOS 开发版：再次执行 `bun run dev` 会先结束已有开发版，再启动新的开发版。该接管逻辑只管理 fast dev 记录的 Electron 进程，不会结束或阻塞正式安装版，因此正式版与开发版可以同时运行。
 - 普通 `bun run dev` 默认不生成 main/preload sourcemap，避免每次启动写出巨大的 `out/main/*.map`；需要调试主进程源码映射时使用 `VELAROS_DEV_SOURCEMAP=1 bun run dev`。
 - 需要在 Elements 面板对照源码时，可用 `VELAROS_DEV_BIND_DATA_COMPONENT=1 bun run dev` 为组件根节点生成 `data-component="..."`；默认关闭该 Babel 插桩以加快普通 dev 启动和 HMR。

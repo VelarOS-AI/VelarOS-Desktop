@@ -556,15 +556,14 @@ class ProjectGitService {
 
     if (await this.gitHubCliAuthProbe()) return {}
 
-    const optionPrivateKeyPath = options.privateKeyPath?.trim() || options.sshKeyPath?.trim() || ''
+    const optionPrivateKeyPath = options.privateKeyPath?.trim() || ''
     if (optionPrivateKeyPath) return { privateKeyPath: optionPrivateKeyPath }
 
     const globalGitConfig = this.configService.projectConfig.git
     const globalGithubToken = globalGitConfig.githubToken?.trim() ?? ''
     if (globalGithubToken) return { githubToken: globalGithubToken }
 
-    const globalPrivateKeyPath =
-      globalGitConfig.privateKeyPath?.trim() || globalGitConfig.sshKeyPath?.trim() || ''
+    const globalPrivateKeyPath = globalGitConfig.privateKeyPath?.trim() || ''
     return globalPrivateKeyPath ? { privateKeyPath: globalPrivateKeyPath } : {}
   }
 

@@ -8,9 +8,9 @@ import ElectronStoreImport from 'electron-store'
 import { dataRootSchemaGuard } from '../storage/core/DataRootSchemaGuard'
 import { storagePathService } from '../storage/core/PathService'
 
-import { type ConfigMigrationEnvironment,runConfigMigrations } from './migrations'
+import { runConfigMigrations } from './migrations'
 import { ConfigStoreNormalizer, type ConfigStoreShape } from './Normalizer'
-import { type PersistedConfigStoreInput,PersistedConfigStoreSchema } from './Schema'
+import { type PersistedConfigStoreInput, PersistedConfigStoreSchema } from './Schema'
 
 const ElectronStoreCtor: typeof ElectronStoreImport =
   (
@@ -31,14 +31,7 @@ class ConfigStore {
   private readonly electronStore: ElectronStoreImport<PersistedConfigStoreInput>
   private readonly normalizer: ConfigStoreNormalizer
 
-  constructor(
-    providerCollection: ModelProviderCollection,
-    /**
-     * 迁移可读的环境事实（磁盘上有没有旧数据之类）。配置层自己不去读数据库：
-     * 那会把「读一次配置」变成「顺手唤醒存储层」，而配置在启动里读得比谁都早。
-     */
-    private readonly migrationEnvironment: ConfigMigrationEnvironment
-  ) {
+  constructor(providerCollection: ModelProviderCollection) {
     this.normalizer = new ConfigStoreNormalizer(providerCollection)
     this.configDir = storagePathService.getConfigDir()
     this.electronStore = new ElectronStoreCtor<PersistedConfigStoreInput>({
@@ -87,7 +80,7 @@ class ConfigStore {
    * （数据根代际门因此照样管得住迁移写入）。
    */
   private runMigrations(parsed: PersistedConfigStoreInput): PersistedConfigStoreInput {
-    const { store, applied } = runConfigMigrations(parsed, this.migrationEnvironment)
+    const { store, applied } = runConfigMigrations(parsed)
     if (applied.length > 0) this.log.info('config migrations applied', { applied })
     return store
   }
@@ -120,9 +113,7 @@ class ConfigStore {
 
   /** 从 electron-store 读取原始配置并用 zod 做基础校验。 */
   private get persistedStore(): PersistedConfigStoreInput {
-    return PersistedConfigStoreSchema.parse(
-      this.normalizer.cloneValue(this.electronStore.store)
-    )
+    return PersistedConfigStoreSchema.parse(this.normalizer.cloneValue(this.electronStore.store))
   }
 }
 

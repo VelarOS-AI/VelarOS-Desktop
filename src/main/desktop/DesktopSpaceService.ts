@@ -76,7 +76,6 @@ import type {
   DesktopProjectRootMutationRequest,
   ProjectGitRemoteActionOptions,
   SystemBackgroundTasksChangedEvent,
-  SystemDefaultEditorOption,
   SystemLocalAttachmentFileRequest,
   SystemLocalAttachmentFileResult,
   SystemLocalAttachmentFileWriteRequest,
@@ -147,10 +146,6 @@ class DesktopSpaceService {
     return this.desktopSpaceSessions.getOverview(sessionId)
   }
 
-  public listDefaultEditors(): Promise<SystemDefaultEditorOption[]> {
-    return this.systemDomainService.listDefaultEditors()
-  }
-
   public attachBrowserPage(
     request: DesktopBrowserPagePresentationRequest
   ): Promise<BrowserPageWindowState> {
@@ -198,7 +193,7 @@ class DesktopSpaceService {
   public openPath(request: SystemPathActionRequest): Promise<SystemOpenPathResult> {
     // 路径类操作必须包在 session context 中，SystemDomain 才知道当前工作区边界。
     return this.workspaceRootService.runWithSessionContext(request.sessionId, async () =>
-      this.systemDomainService.openPath(request.path, { editor: request.editor })
+      this.systemDomainService.openPath(request.path)
     )
   }
 

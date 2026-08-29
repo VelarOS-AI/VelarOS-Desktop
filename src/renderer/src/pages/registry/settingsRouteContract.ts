@@ -3,10 +3,8 @@ import { isString } from '@velaros-ai/core'
 import {
   isDebugOnlySettingsTabRoute,
   isSettingsTabRouteId,
-  resolveSettingsTabRoute,
   type SettingsTabRouteId,
   SettingsTabRouteIds,
-  SettingsTabRouteRedirects,
 } from '@velaros/ipc'
 
 import type { MessageKey } from '@/i18n'
@@ -28,17 +26,13 @@ interface SettingsTabRouteDefinitionBase {
  */
 const SettingsTabLabelKeys = {
   preferences: 'settings.tabPreferences',
-  system: 'settings.tabSystem',
   permissions: 'settings.tabPermissions',
   model: 'settings.tabModel',
   memory: 'settings.tabMemory',
-  skills: 'settings.tabSkills',
-  agents: 'settings.tabAgents',
   plugins: 'settings.tabPlugins',
   connectors: 'settings.tabConnectors',
   extensions: 'settings.tabExtensions',
   tools: 'settings.tabTools',
-  mods: 'settings.tabMods',
 } as const satisfies Record<SettingsTab, MessageKey>
 
 export const SettingsTabRouteDefinitions: readonly SettingsTabRouteDefinitionBase[] =
@@ -58,31 +52,18 @@ export const SettingsDomainOrder = SettingsTabRouteDefinitions.map(
 /**
  * 允许零注册分区的领域。
  *
- * 三类领域可以合法为空：
- *  - 已重定向的旧 tab：分区已经搬进「扩展」聚合页，路由只为深链 / 书签兼容而保留；
- *  - 官方 Mod 领域：只有对应 Mod 激活后才物化分区，停用时必须连 tab 一起消失；
- *  - 通用扩展领域：只有激活 Mod 把设置声明投到这里时才出现，不保留空壳页签。
+ * 官方 Mod 领域只有对应 Mod 激活后才物化分区，通用扩展领域也只在激活
+ * Mod 投入设置声明时出现，不保留空壳页签。
  *
  * 其余领域为空即 builtin 分区漏注册，注册表仍会当场抛错而不是渲染一个空白 tab。
  */
-export const RedirectedSettingsDomains = Object.keys(
-  SettingsTabRouteRedirects
-) as readonly SettingsTab[]
-
 export const ConditionalSettingsDomains = [
-  'system',
   'memory',
   'connectors',
   'extensions',
 ] as const satisfies readonly SettingsTab[]
 
-export const SettingsDomainsAllowedEmpty: readonly SettingsTab[] = [
-  ...RedirectedSettingsDomains,
-  ...ConditionalSettingsDomains,
-]
-
-/** 旧 tab → 现落点（通用「扩展」页）。CLI 已恢复独立路由，不再经过重定向。 */
-export { resolveSettingsTabRoute }
+export const SettingsDomainsAllowedEmpty: readonly SettingsTab[] = ConditionalSettingsDomains
 
 interface SettingsFocusTargetDefinitionBase {
   value: string

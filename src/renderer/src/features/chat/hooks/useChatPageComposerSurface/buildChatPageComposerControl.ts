@@ -158,7 +158,7 @@ interface BuildChatPageComposerControlArgs {
     | 'handleSend'
     | 'isAwaitingInput'
     | 'isAwaitingInteraction'
-    | 'isPlanModePreflightPending'
+    | 'isPreflightPending'
     | 'isStreaming'
     | 'queuedComposerDrafts'
     | 'guideQueuedComposerDraft'
@@ -234,7 +234,7 @@ export function buildChatPageComposerControl({
         disabled:
           isPresent(engineGateClosedNotice) ||
           wiring.isAwaitingInteraction ||
-          wiring.isPlanModePreflightPending,
+          wiring.isPreflightPending,
         onValueChange: wiring.composerDraft.setInput,
         onSelectionChange: wiring.composerDraft.setSelection,
         virtualPasteReferences: draft.virtualPasteReferences,
@@ -245,8 +245,7 @@ export function buildChatPageComposerControl({
         files: draft.files,
         onOpenFile: optionalWhen(capabilities.attachFiles, onOpenFile),
         onFilesChange: optionalWhen(
-          capabilities.attachFiles &&
-            !(wiring.isAwaitingInput || wiring.isPlanModePreflightPending),
+          capabilities.attachFiles && !(wiring.isAwaitingInput || wiring.isPreflightPending),
           wiring.composerDraft.setFiles
         ),
       },
@@ -279,14 +278,12 @@ export function buildChatPageComposerControl({
       },
       runProfile: optionalWhen(capabilities.runProfile, {
         value: draft.runProfile,
-        disabled:
-          wiring.isStreaming || wiring.isAwaitingInteraction || wiring.isPlanModePreflightPending,
+        disabled: wiring.isStreaming || wiring.isAwaitingInteraction || wiring.isPreflightPending,
         onChange: wiring.composerDraft.setRunProfile,
       }),
       thinkingDepth: optionalWhen(capabilities.thinkingDepth, {
         value: draft.thinkingDepth,
-        disabled:
-          wiring.isStreaming || wiring.isAwaitingInteraction || wiring.isPlanModePreflightPending,
+        disabled: wiring.isStreaming || wiring.isAwaitingInteraction || wiring.isPreflightPending,
         onChange: wiring.composerDraft.setThinkingDepth,
       }),
       thinkingVisibility: {
@@ -299,8 +296,7 @@ export function buildChatPageComposerControl({
         capabilities.pureChat && isPresent(wiring.composerModeControls.setPureChatMode),
         {
           value: wiring.composerModeControls.pureChatMode,
-          disabled:
-            wiring.isStreaming || wiring.isAwaitingInteraction || wiring.isPlanModePreflightPending,
+          disabled: wiring.isStreaming || wiring.isAwaitingInteraction || wiring.isPreflightPending,
           onChange: wiring.composerModeControls.setPureChatMode!,
         }
       ),

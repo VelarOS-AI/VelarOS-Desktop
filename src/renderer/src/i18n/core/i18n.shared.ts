@@ -1,7 +1,7 @@
 import type { AppLocale } from '@velaros-ai/agent/protocol'
-import { isEmpty, isObject,isString } from '@velaros-ai/core'
+import { isEmpty, isObject, isString } from '@velaros-ai/core'
 
-import { type MessageKey,messages } from '../messages'
+import { type MessageKey, messages } from '../messages'
 
 export interface TranslateParams {
   [key: string]: string | number
@@ -28,13 +28,11 @@ export function readMessage(locale: AppLocale, key: MessageKey): string {
 
   if (showTranslationKeys) return key
 
-  const value = key
-    .split('.')
-    .reduce<unknown>((current, segment) => {
-      if (!current || !isObject(current)) return null
+  const value = key.split('.').reduce<unknown>((current, segment) => {
+    if (!current || !isObject(current)) return null
 
-      return (current as Record<string, unknown>)[segment]
-    }, messages[locale])
+    return (current as Record<string, unknown>)[segment]
+  }, messages[locale])
 
   return isString(value) ? value : key
 }
@@ -48,13 +46,11 @@ export function readMessageOrNull(locale: AppLocale, key: MessageKey): Nullable<
 
   if (showTranslationKeys) return key
 
-  const value = key
-    .split('.')
-    .reduce<unknown>((current, segment) => {
-      if (!current || !isObject(current)) return null
+  const value = key.split('.').reduce<unknown>((current, segment) => {
+    if (!current || !isObject(current)) return null
 
-      return (current as Record<string, unknown>)[segment]
-    }, messages[locale])
+    return (current as Record<string, unknown>)[segment]
+  }, messages[locale])
 
   return isString(value) ? value : null
 }

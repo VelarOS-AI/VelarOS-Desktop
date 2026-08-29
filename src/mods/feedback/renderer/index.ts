@@ -1,1 +1,0 @@
-export { FeedbackRendererContribution } from './contribution'

@@ -34,7 +34,7 @@ bun scripts/harness/session-ledger/run.mjs restart          # 阶段 D 跨实例
 ## 做什么
 
 1. **真实数据往返**:从 `.data/` 拷贝每个带 `archive/manifest.json` 的会话到 gitignored 的
-   `scripts/harness/session-ledger/runs/<runId>/`,经 `legacy-converter.mjs` **只读**投影成 entry draft 序列,
+   `scripts/harness/session-ledger/runs/<runId>/`,经 `session-archive-reader.mjs` **只读**投影成 entry draft 序列,
    写进账本 → 关闭 → 重开 → `buildContextEntries`,与转换前投影**逐字节对比**(全量 entry 保真 + 上下文语义
    两条)。
 2. **属性电池**(合成账本、确定性端口):
@@ -55,7 +55,7 @@ runId/turnId 元数据、多 timeline 分支、无持久化压缩摘要等)时,*
 
 ## 阶段 B：影子双写对账（`reconcile`）做什么
 
-投影权威单源化:磁盘转换器 `legacy-converter.mjs` 只做 **disk → 归一化输入** 薄壳,归位规则(§6 entry 类型学)
+投影权威单源化:磁盘读取器 `session-archive-reader.mjs` 只做 **disk → 归一化输入** 薄壳,归位规则(§6 entry 类型学)
 住在主进程与影子镜像**共用的唯一投影权威** `src/main/chat/ledger/chatSessionLedgerProjection.ts`。
 镜像与转换器共用同一套规则,杜绝双投影漂移。
 

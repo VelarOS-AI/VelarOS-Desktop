@@ -15,12 +15,7 @@ import { isBlank, isEmpty, isPresent, isString } from '@velaros-ai/core'
 
 import type { ProductConversationContentBlock } from '@shared/conversation/ProductConversation'
 
-import type {
-  ChatMessage,
-  ChatSession,
-  ChatTraceEvent,
-  ChatWorkspaceContext,
-} from '../../runtime/models/chatTypes'
+import type { ChatMessage, ChatSession, ChatTraceEvent } from '../../runtime/models/chatTypes'
 
 type ContentBlock = ProductConversationContentBlock
 
@@ -72,7 +67,7 @@ function getMessageText(message: ChatMessage): string {
 }
 
 function shouldStoreSerializedInWorkspace(message: ChatMessage): boolean {
-  if (message.serializedStoredExternally || message.serializedStoredInWorkspace) return true
+  if (message.serializedStoredExternally) return true
 
   if (!message.serialized) return false
 
@@ -178,7 +173,7 @@ function buildStoredToolResult(
 }
 
 function collectToolResults(
-  scope: Pick<ChatSession | ChatWorkspaceContext, 'messages' | 'trace'>
+  scope: Pick<ChatSession, 'messages' | 'trace'>
 ): Record<string, ChatSessionToolResultPayload> {
   const toolResults: Record<string, ChatSessionToolResultPayload> = {}
 
@@ -202,7 +197,7 @@ function collectToolResults(
 }
 
 function collectGeneratedFiles(
-  scope: Pick<ChatSession | ChatWorkspaceContext, 'messages'>
+  scope: Pick<ChatSession, 'messages'>
 ): NonNullable<ChatSessionPayloadSnapshot['generatedFiles']> {
   const generatedFiles: NonNullable<ChatSessionPayloadSnapshot['generatedFiles']> = {}
 
@@ -223,7 +218,7 @@ function collectGeneratedFiles(
 }
 
 function collectUserMessages(
-  scope: Pick<ChatSession | ChatWorkspaceContext, 'messages'>
+  scope: Pick<ChatSession, 'messages'>
 ): Record<string, SerializedMessage> {
   return Object.fromEntries(
     scope.messages.flatMap((message) =>
@@ -235,7 +230,7 @@ function collectUserMessages(
 }
 
 function collectAssistantMessages(
-  scope: Pick<ChatSession | ChatWorkspaceContext, 'messages'>
+  scope: Pick<ChatSession, 'messages'>
 ): Record<string, SerializedMessage> {
   return Object.fromEntries(
     scope.messages.flatMap((message) =>
@@ -250,7 +245,7 @@ function collectAssistantMessages(
 
 function listWorkspacePayloadScopes(
   session: ChatSession
-): Array<Pick<ChatSession | ChatWorkspaceContext, 'messages' | 'trace'>> {
+): Array<Pick<ChatSession, 'messages' | 'trace'>> {
   // 成员即工作区：单个成员会话就是唯一的 payload scope。
   return [session]
 }
@@ -259,7 +254,7 @@ function collectWidgetArtifacts(
   session: ChatSession
 ): Record<string, ChatSessionWidgetArtifactVersion> {
   const artifacts: Record<string, ChatSessionWidgetArtifactVersion> = {}
-  const collectScope = (scope: Pick<ChatSession | ChatWorkspaceContext, 'messages'>): void => {
+  const collectScope = (scope: Pick<ChatSession, 'messages'>): void => {
     scope.messages.forEach((message) => {
       message.blocks.forEach((block) => {
         if (block.type !== 'tool-call') return
@@ -285,7 +280,7 @@ function collectWidgetArtifacts(
 
 function collectWidgetArtifactKeys(session: ChatSession): string[] {
   const keys = new Set<string>()
-  const collectScope = (scope: Pick<ChatSession | ChatWorkspaceContext, 'messages'>): void => {
+  const collectScope = (scope: Pick<ChatSession, 'messages'>): void => {
     scope.messages.forEach((message) => {
       message.blocks.forEach((block) => {
         if (block.type !== 'tool-call') return
@@ -321,8 +316,7 @@ export function sessionNeedsWorkspacePayloadHydration(session: ChatSession): boo
     (scope) =>
       scope.messages.some(
         (message) =>
-          ((message.serializedStoredExternally || message.serializedStoredInWorkspace) &&
-            !message.serialized) ||
+          (message.serializedStoredExternally && !message.serialized) ||
           message.blocks.some((block) => {
             if (block.type === 'assistant-generated-file')
               return !!block.storedExternally && !block.data
@@ -386,18 +380,13 @@ export function applyWorkspacePayloadSnapshotToSession(
 ): ChatSession {
   let didChange = false
 
-  const hydrateScope = <
-    TScope extends Pick<ChatSession | ChatWorkspaceContext, 'messages' | 'trace'>,
-  >(
+  const hydrateScope = <TScope extends Pick<ChatSession, 'messages' | 'trace'>>(
     scope: TScope
   ): TScope => {
     const messages = scope.messages.map((message) => {
       let nextMessage = message
 
-      if (
-        (message.serializedStoredExternally || message.serializedStoredInWorkspace) &&
-        !message.serialized
-      ) {
+      if (message.serializedStoredExternally && !message.serialized) {
         // 按 role 从对应存储桶恢复 serialized
         const serialized =
           message.role === 'assistant'
@@ -407,17 +396,12 @@ export function applyWorkspacePayloadSnapshotToSession(
           ...nextMessage,
           serialized,
           serializedStoredExternally: undefined,
-          serializedStoredInWorkspace: undefined,
         }
         didChange = true
-      } else if (
-        (message.serializedStoredExternally || message.serializedStoredInWorkspace) &&
-        message.serialized
-      ) {
+      } else if (message.serializedStoredExternally && message.serialized) {
         nextMessage = {
           ...nextMessage,
           serializedStoredExternally: undefined,
-          serializedStoredInWorkspace: undefined,
         }
         didChange = true
       }

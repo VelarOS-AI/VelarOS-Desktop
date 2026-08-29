@@ -22,9 +22,7 @@ import { storagePathService } from '../storage/core/PathService'
 import {
   type ChatHookTranscriptData,
   coerceChatHookSessionRecord,
-  compactHookDebugTurn,
   compactHookTranscriptMessage,
-  fullHookDebugTurn,
   parseChatHookSessionRecord,
   projectHookSessionContextState,
 } from './hookProjections'
@@ -45,10 +43,8 @@ type ChatHookDebugData = {
   error?: 'session_data_parse_failed'
   space?: unknown
   turnCount?: number
-  turns?: Array<Record<string, unknown>>
+  turns?: ExecutionSpanDebugProjection['turns']
   context?: Record<string, unknown>
-  /** 执行观测段数据源：'spans'=读到 span 旁账本；'legacy'=账本缺失回落旧通道。 */
-  source?: 'spans' | 'legacy'
   executionSpans?: Nullable<ExecutionSpanDebugProjection & { truncatedTail: boolean }>
   ledgerRead?: Nullable<SessionLedgerReadTelemetry>
 }
@@ -180,9 +176,7 @@ class ChatHookInspectionService {
   }
 
   /**
-   * 读取会话调试包（外部调试 hook 用）：等价于调试面板「下载」按钮里的 providerTurns。
-   * 从磁盘权威源取出 turnContexts，每轮压缩为 rawRequest(发给模型的 provider messages +
-   * systemPrompt 概要) + rawResponse(assistantResponse) + 工具/分类遥测，长字符串截断控体积。
+   * 读取会话调试包（外部调试 hook 用）：从执行 span 账本投影逐轮观测与提示审计。
    */
   public async handleLoadSessionDebug(payload: {
     sessionId: string
@@ -197,12 +191,6 @@ class ChatHookInspectionService {
     const session = parseChatHookSessionRecord(entry.data)
     if (!session) return { found: false, sessionId, error: 'session_data_parse_failed' }
 
-    // member=session：会话即工作区，turnContexts 直接落在 session 顶层。
-    const turns = session.turnContexts
-    const limit = payload.limit && payload.limit > 0 ? payload.limit : turns.length
-    const project = payload.full ? fullHookDebugTurn : compactHookDebugTurn
-    // 执行观测段重定向（#37 阶段 C 片 1）：优先读执行 span 旁账本投影；账本缺失/空/损坏则回落
-    // legacy turnContexts 通道（本片绝不删旧家，退役随 WS2）。数据源标注供真机双源核对。
     const spanProjection = await this.loadExecutionSpanDebugProjection(sessionId, {
       full: !!payload.full,
       limit: payload.limit,
@@ -211,17 +199,13 @@ class ChatHookInspectionService {
       found: true,
       sessionId,
       space: session.space,
-      turnCount: turns.length,
-      // legacy 转录权威：turnContexts 未随会话落盘则为空——此时 hook 如实返回 0。
-      // 执行指标/结构改由 executionSpans（span 账本）承载，转录内容仍靠此段（D3 prompt 审计侧信道前）。
-      turns: turns.slice(-limit).map((turn) => project(turn)),
+      turnCount: spanProjection?.turnCount ?? 0,
+      turns: spanProjection?.turns ?? [],
       // full=true 是"把这一轮的全部可观测性交出来"的既有语义，用量遥测同样按它放宽窗口
       // （运行态最多保留 200 条，取满即等于全量）。
       context: projectHookSessionContextState(session, {
         usageTelemetryLimit: payload.full ? 200 : 12,
       }),
-      // 执行观测段数据源：'spans'=读到 span 旁账本；'legacy'=账本缺失回落旧通道。
-      source: spanProjection ? 'spans' : 'legacy',
       executionSpans: toNullable(spanProjection),
       // 阶段 C 会话账本读对照遥测（drift 计数/分类可见面；正式 span 归 #37）。
       ledgerRead: this.deps.readSessionLedgerTelemetry(),
@@ -293,8 +277,7 @@ class ChatHookInspectionService {
 
   /**
    * 读取并投影本会话的执行 span 旁账本（#37 阶段 C 片 1 的 get_debug 重定向核心）。
-   * 账本不存在/空/损坏一律返回 null（get_debug 是只读调试面，绝不因观测账本异常而崩），
-   * 调用方据此回落 legacy 通道并标注数据源。
+   * 账本不存在或为空时返回 null；损坏会记录诊断并返回 null。
    */
   private async loadExecutionSpanDebugProjection(
     sessionId: string,
@@ -313,7 +296,7 @@ class ChatHookInspectionService {
       })
       return { ...projection, truncatedTail: read.truncatedTail }
     } catch (error) {
-      this.log.warn('execution span debug projection failed; falling back to legacy', {
+      this.log.warn('execution span debug projection failed', {
         sessionId,
         error: AppError.getMessage(error),
       })

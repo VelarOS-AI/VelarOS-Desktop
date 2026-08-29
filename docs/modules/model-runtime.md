@@ -9,7 +9,7 @@
 - Main façade：`src/main/model/Service.ts`、`src/main/model/Ipc.ts`
 - Backend auxiliary request boundary：`packages/model/src/ModelRequestService.ts`
 - AI SDK transport：`packages/model/src/AiSdkModelRequestTransport.ts`
-- Main bridge：`src/main/agent/ModelRuntime.ts`
+- Main composition：`src/main/bootstrap/Bootstrap.ts` 创建 `ModelRuntimeComposition`，`src/main/execution/Runtime.ts` 注入 agent runtime
 - 上游：`AgentRunner`、`TeamModelRouter`、memory/system 等需要模型能力的服务
 - 下游：AI SDK provider、注入式 provider script、第三方模型 API
 

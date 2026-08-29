@@ -11,12 +11,19 @@
     "lib": ["ESNext"],
     "outDir": "./out",
     "rootDir": ".",
-    "baseUrl": ".",
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "paths": {
+      // Desktop 与 Platform 运行包必须共享同一套 AI SDK / Zod 类型实例；Bun 的隔离链接
+      // 不能让同版本依赖在声明文件中形成第二份品牌类型。
+      "ai": ["./node_modules/ai/dist/index.d.ts"],
+      "zod": ["./node_modules/zod/index.d.cts"],
+      "@ai-sdk/provider": ["./node_modules/@ai-sdk/provider/dist/index.d.ts"],
+      "@ai-sdk/provider-utils": ["./node_modules/@ai-sdk/provider-utils/dist/index.d.ts"],
+      "@velaros-ai/arch-guard": ["./node_modules/@velaros-ai/arch-guard/dist/index.d.ts"],
+      "@velaros-ai/arch-guard/*": ["./node_modules/@velaros-ai/arch-guard/dist/*"],
       // @velaros-ai/* 由 VelarOS-Platform 单版本火车统一发版，只从 GitHub Packages 安装，
       // 走 node_modules dist+types 解析，不切换到 sibling Platform 源码。
       "@velaros/ipc": ["./packages/ipc/src/index.ts"],
@@ -33,29 +40,5 @@
       "@shared/*": ["./src/shared/*"]
     }
   },
-  "include": [
-    "src/types/velaros-globals.d.ts",
-    "src/types/bun-sqlite.d.ts",
-    "src/main/**/*.ts",
-    "src/mods/**/*.ts",
-    // headless sidecar-host：复用 src/main 的服务层源码，与 main 归同一套 Node 侧类型检查。
-    "src/sidecar-host/**/*.ts",
-    "src/preload/**/*.ts",
-    "src/preload/**/*.d.ts",
-    "src/shared/**/*.ts",
-    "src/shared/**/*.d.ts",
-    "tests/maintained/src/**/*.ts",
-    "tests/maintained/setup.ts",
-    "src/devtools/**/*.ts",
-    "electron.vite.config.ts"
-  ],
-  "exclude": [
-    // 退役测试层里的 renderer 测试用相对路径引 renderer 源码,会把带 @utils/@hooks/@/ 别名
-    // 的文件拽进本(node)项目——别名不在本配置,renderer 任何重构都可能炸 node typecheck
-    // (2026-07-16 messageBubbleRenderModel 事故)。renderer 源码只归 tsconfig.web.json 检查。
-    "tests/maintained/src/renderer/**",
-    "src/mods/**/renderer/**",
-    // Agent Lab 真题的初始工作区必须保留可编译/可测试的真实缺陷，不能混入产品自身类型门禁。
-    "src/devtools/agent-lab/tasks/**/workspace/**"
-  ]
+  "files": []
 }

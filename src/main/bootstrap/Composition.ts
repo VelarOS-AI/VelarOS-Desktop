@@ -4,7 +4,7 @@
 // 就是静默失效（不报错、不崩溃，只是某条链从此不工作）。新增装配时先读这四条。
 //
 // ## 四条顺序约束（改了会破什么）
-//  1. **seam 派发器早于执行栈**：`agentModRuntime.seams` 必须在 `createExecutionRuntime` 之前
+//  1. **hook 派发器早于执行栈**：`agentModRuntime.hooks` 必须在 `createExecutionRuntime` 之前
 //     就位——ContextBuilder 与 loop 在构造期就把它捕获；晚到 = mod 的上下文/会话钩子静默失效。
 //  2. **mod 注册表在 Composition 期，不在 kernel host start 期**：`KernelModuleHost` 的服务只在
 //     `start()` 的 activate 里注册，而 start 在 warmup、晚于记忆适配器装配。把后端注册表挂到
@@ -187,7 +187,7 @@ class MainComposition {
       },
       turnContextAppendHub,
     })
-    const systemRuntime = createSystemRuntime(workspaceRuntime, configStore, this.desktopActions)
+    const systemRuntime = createSystemRuntime(workspaceRuntime, this.desktopActions)
     const desktopSpaceSessions = new DesktopSpaceSessions(
       workspaceRuntime.workspaceRootService,
       () => systemRuntime.systemDomainService.listIntegrationDescriptors()
@@ -594,7 +594,6 @@ class MainComposition {
       sessionMemoryCaptureStore,
       modelService: new ModelService({
         websiteOrigin: deploymentConfiguration.websiteOrigin,
-        modelAdapterRegistry: this.modelRuntime.modelAdapterRegistry,
         providerCollection: this.modelRuntime.providerCollection,
         providerScriptRegistry: this.modelRuntime.providerScriptRegistry,
       }),

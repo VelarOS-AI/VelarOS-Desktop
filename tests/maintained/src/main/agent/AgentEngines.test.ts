@@ -12,20 +12,14 @@ import type {
 } from '@velaros-ai/agent/protocol'
 import type { BrowserWindow } from 'electron'
 
-import {
-  CLAUDE_CODE_ENGINE,
-  CODEX_ENGINE,
-} from '@mods/agent-engines/main/runtime/descriptors'
+import { CLAUDE_CODE_ENGINE, CODEX_ENGINE } from '@mods/agent-engines/main/runtime/descriptors'
 import type { EngineDriver } from '@mods/agent-engines/main/runtime/EngineDriver'
 import {
   EngineSessionLedger,
   type EngineTurnWalStore,
 } from '@mods/agent-engines/main/runtime/EngineSessionLedger'
 import { EngineSessionService } from '@mods/agent-engines/main/runtime/EngineSessionService'
-import type {
-  EngineStreamItem,
-  EngineTurnRequest,
-} from '@mods/agent-engines/main/runtime/types'
+import type { EngineStreamItem, EngineTurnRequest } from '@mods/agent-engines/main/runtime/types'
 import {
   convergeDisabledEngineRuntime,
   EngineExecutionCoordinator,
@@ -45,7 +39,10 @@ class MemoryWalStore implements EngineTurnWalStore {
   }
 
   public async replaceLines(sessionId: string, lines: readonly string[]): Promise<void> {
-    this.lines.set(sessionId, lines.map((line) => line.trim()))
+    this.lines.set(
+      sessionId,
+      lines.map((line) => line.trim())
+    )
   }
 
   public async remove(sessionId: string): Promise<void> {
@@ -115,9 +112,7 @@ void describe('external agent engine contracts', () => {
       'never',
     ])
     assert.equal(
-      CLAUDE_CODE_ENGINE.sandboxProfiles['full-access'].includes(
-        '--dangerously-skip-permissions'
-      ),
+      CLAUDE_CODE_ENGINE.sandboxProfiles['full-access'].includes('--dangerously-skip-permissions'),
       true
     )
 
@@ -217,20 +212,17 @@ void describe('external agent engine contracts', () => {
       pendingApprovals: [],
     })
     assert.deepEqual(await ledger.listPendingApprovals(sessionId), [])
-    assert.deepEqual(
-      await ledger.getTurn(sessionId, 1),
-      {
-        velarSessionId: sessionId,
-        engineId: 'codex',
-        engineSessionId: 'thread-1',
-        turnSeq: 1,
-        lastEventSeq: 9,
-        deliveredTextChars: 42,
-        pendingApprovals: [],
-        startedAt: 1,
-        state: 'aborted',
-      }
-    )
+    assert.deepEqual(await ledger.getTurn(sessionId, 1), {
+      velarSessionId: sessionId,
+      engineId: 'codex',
+      engineSessionId: 'thread-1',
+      turnSeq: 1,
+      lastEventSeq: 9,
+      deliveredTextChars: 42,
+      pendingApprovals: [],
+      startedAt: 1,
+      state: 'aborted',
+    })
   })
 
   void test('converges orphaned WAL and stale approvals when the engine gate closes', async () => {
@@ -269,30 +261,24 @@ void describe('external agent engine contracts', () => {
 
   void test('rejects coordinator runs while the engine gate is disabled', async () => {
     let driverCreated = false
-    const service = new EngineSessionService(
-      new EngineSessionLedger(new MemoryWalStore()),
-      () => {
-        driverCreated = true
-        return createFakeDriver(async function* () {})
-      }
-    )
+    const service = new EngineSessionService(new EngineSessionLedger(new MemoryWalStore()), () => {
+      driverCreated = true
+      return createFakeDriver(async function* () {})
+    })
     const coordinator = new EngineExecutionCoordinator(service, () => false)
 
     await assert.rejects(
-      coordinator.run(
-        { isDestroyed: () => true } as unknown as BrowserWindow,
-        {
-          sessionId: 'disabled-engine-session',
-          binding: {
-            kind: 'engine',
-            engineId: 'codex',
-            workspaceRoot: process.cwd(),
-          },
-          prompt: 'must not run',
-          overrides: {},
-          locale: 'zh-CN',
-        }
-      ),
+      coordinator.run({ isDestroyed: () => true } as unknown as BrowserWindow, {
+        sessionId: 'disabled-engine-session',
+        binding: {
+          kind: 'engine',
+          engineId: 'codex',
+          workspaceRoot: process.cwd(),
+        },
+        prompt: 'must not run',
+        overrides: {},
+        locale: 'zh-CN',
+      }),
       /当前未启用/
     )
     assert.equal(driverCreated, false)
@@ -334,11 +320,14 @@ void describe('external agent engine contracts', () => {
             sidebarOrder: null,
             archivedAt: null,
             archivedMembers: [],
-            executionBinding: {
-              kind: 'engine',
-              engineId: 'codex',
-              workspaceRoot: directory,
-            },
+            memberExecutionBindings: [
+              {
+                memberSessionId: sessionId,
+                kind: 'engine',
+                engineId: 'codex',
+                workspaceRoot: directory,
+              },
+            ],
             createdAt: 1,
             updatedAt: 1,
             memberSessionIds: [sessionId],
@@ -368,11 +357,7 @@ void describe('external agent engine contracts', () => {
       assert.deepEqual(firstTurn?.pendingApprovals, [])
 
       assert.equal(
-        streamEvents.some(
-          (event) =>
-            event.type === 'state' &&
-            event.payload.kind === 'aborted'
-        ),
+        streamEvents.some((event) => event.type === 'state' && event.payload.kind === 'aborted'),
         true
       )
       assert.equal(
@@ -473,7 +458,9 @@ void describe('external agent engine contracts', () => {
       sidebarOrder: null,
       archivedAt: null,
       archivedMembers: [],
-      executionBinding,
+      memberExecutionBindings: executionBinding
+        ? memberSessionIds.map((memberSessionId) => ({ memberSessionId, ...executionBinding }))
+        : [],
       createdAt: 1,
       updatedAt: 1,
       memberSessionIds,
@@ -598,7 +585,7 @@ void describe('external agent engine contracts', () => {
     }
   })
 
-  void test('fails closed when an authoritative folder entry has an invalid execution binding', async () => {
+  void test('fails closed when an authoritative folder entry has an invalid member execution binding', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'velaros-engine-invalid-binding-'))
     const path = join(directory, 'folders.json')
     const store = new ChatFolderRegistryStore(() => path)
@@ -615,7 +602,7 @@ void describe('external agent engine contracts', () => {
           sidebarOrder: null,
           archivedAt: null,
           archivedMembers: [],
-              executionBinding: null,
+          memberExecutionBindings: [],
           createdAt: 1,
           updatedAt: 1,
           memberSessionIds: ['solo-session'],
@@ -634,36 +621,34 @@ void describe('external agent engine contracts', () => {
             {
               ...validSnapshot.folders[0],
               id: 'invalid-engine-folder',
-              executionBinding: {
-                kind: 'engine',
-                engineId: 'unknown-engine',
-                workspaceRoot: directory,
-              },
               memberSessionIds: ['invalid-engine-session'],
               activeMemberSessionId: 'invalid-engine-session',
+              memberExecutionBindings: [
+                {
+                  memberSessionId: 'invalid-engine-session',
+                  kind: 'engine',
+                  engineId: 'unknown-engine',
+                  workspaceRoot: directory,
+                },
+              ],
             },
           ],
         }),
         'utf8'
       )
 
-      assert.deepEqual((await store.load())?.folders.map((folder) => folder.id), [
-        'solo-folder',
-      ])
+      assert.deepEqual(
+        (await store.load())?.folders.map((folder) => folder.id),
+        ['solo-folder']
+      )
       await assert.rejects(
         store.resolveExecutionBinding('solo-session'),
-        /非法 executionBinding/
+        /非法 memberExecutionBindings/
       )
-      assert.throws(
-        () => store.saveSync(validSnapshot),
-        /非法 executionBinding/
-      )
+      assert.throws(() => store.saveSync(validSnapshot), /非法 memberExecutionBindings/)
 
       await writeFile(path, '{"version":1,"folders":', 'utf8')
-      await assert.rejects(
-        store.resolveExecutionBinding('solo-session'),
-        /folders\.json 无效/
-      )
+      await assert.rejects(store.resolveExecutionBinding('solo-session'), /folders\.json 无效/)
     } finally {
       await rm(directory, { recursive: true, force: true })
     }

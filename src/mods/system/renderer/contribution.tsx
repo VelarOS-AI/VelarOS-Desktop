@@ -1,6 +1,4 @@
-import { lazy, Suspense } from 'react'
-
-import { defineSettingsContribution } from '@/components/settings/registry/settingsContributionRegistry'
+import { lazy } from 'react'
 
 import type { DesktopRendererModContribution } from '../../rendererCatalog'
 import { SystemModId } from '../identity'
@@ -12,27 +10,10 @@ const LazyChatSystemWorkspaceStage = lazy(async () =>
     default: module.ChatSystemWorkspaceStage,
   }))
 )
-const LazySystemSettingsSection = lazy(async () =>
-  import('./components/settings/SystemSettingsSection').then((module) => ({
-    default: module.SystemSettingsSection,
-  }))
-)
-
 export const SystemRendererContribution = {
   modId: SystemModId,
   pages: [],
-  settingsSections: [
-    defineSettingsContribution({
-      id: 'builtin.system',
-      domain: 'system',
-      source: { modId: SystemModId, modName: '系统' },
-      render: () => (
-        <Suspense fallback={null}>
-          <LazySystemSettingsSection />
-        </Suspense>
-      ),
-    }),
-  ],
+  settingsSections: [],
   sidebarSlots: [],
   conversationRenderSlots: {
     systemToolInstall: ({ block }) => <SystemToolInstallSuggestionCard block={block} />,

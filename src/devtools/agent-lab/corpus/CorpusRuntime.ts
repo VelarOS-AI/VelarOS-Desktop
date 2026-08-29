@@ -1,12 +1,17 @@
 // 用途：管理真实题所需的隔离服务、进程、调度夹具和脚本化用户动作，并在单题结束时定向清扫。
-import { type ChildProcess,spawn } from 'node:child_process'
+import { type ChildProcess, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer, type Server } from 'node:http'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 
 import { type VelarHooksClient } from '@velaros-ai/agent-lab/drivers'
-import type { JourneySetup, JsonObject, JsonValue, SessionHandle } from '@velaros-ai/agent-lab/protocol'
+import type {
+  JourneySetup,
+  JsonObject,
+  JsonValue,
+  SessionHandle,
+} from '@velaros-ai/agent-lab/protocol'
 import { Database } from 'bun:sqlite'
 
 import { storagePathService } from '../../../main/storage/core/PathService'
@@ -51,14 +56,14 @@ function record(value: unknown): Record<string, unknown> | null {
 
 function records(value: unknown): ReadonlyArray<Readonly<Record<string, unknown>>> {
   return Array.isArray(value)
-    ? value.filter(
-        (entry): entry is Readonly<Record<string, unknown>> => record(entry) !== null
-      )
+    ? value.filter((entry): entry is Readonly<Record<string, unknown>> => record(entry) !== null)
     : []
 }
 
 function strings(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : []
 }
 
 function scriptedConfirmations(value: unknown): ScriptedConfirmation[] {
@@ -67,15 +72,17 @@ function scriptedConfirmations(value: unknown): ScriptedConfirmation[] {
     const rawValues = record(item.values)
     if (!cardId || !rawValues) return []
     const values = Object.fromEntries(
-      Object.entries(rawValues).filter((entry): entry is [string, string | number | boolean | string[]] => {
-        const candidate = entry[1]
-        return (
-          typeof candidate === 'string' ||
-          typeof candidate === 'number' ||
-          typeof candidate === 'boolean' ||
-          (Array.isArray(candidate) && candidate.every((element) => typeof element === 'string'))
-        )
-      })
+      Object.entries(rawValues).filter(
+        (entry): entry is [string, string | number | boolean | string[]] => {
+          const candidate = entry[1]
+          return (
+            typeof candidate === 'string' ||
+            typeof candidate === 'number' ||
+            typeof candidate === 'boolean' ||
+            (Array.isArray(candidate) && candidate.every((element) => typeof element === 'string'))
+          )
+        }
+      )
     )
     return [{ cardId, values }]
   })
@@ -98,7 +105,12 @@ function escapeHtmlText(value: string): string {
 }
 
 function savedFormValues(value: string | undefined): Set<string> {
-  return new Set((value ?? '').split(',').map((entry) => entry.trim()).filter(Boolean))
+  return new Set(
+    (value ?? '')
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter(Boolean)
+  )
 }
 
 function hydrateFixtureFormValues(page: string, state: CorpusRuntimeState): string {
@@ -109,16 +121,18 @@ function hydrateFixtureFormValues(page: string, state: CorpusRuntimeState): stri
       const savedValue = name ? state.browserState[name] : undefined
       if (savedValue === undefined) return select
       const values = savedFormValues(savedValue)
-      const hydratedOptions = options.replace(/<option\b([^>]*)>([\s\S]*?)<\/option>/giu, (
-        option,
-        optionAttributes: string,
-        label: string
-      ) => {
-        const explicitValue = /\bvalue\s*=\s*(["'])([^"']*)\1/iu.exec(optionAttributes)?.[2]
-        const value = (explicitValue ?? label.replace(/<[^>]+>/gu, '')).trim()
-        const cleanAttributes = optionAttributes.replace(/\sselected(?:\s*=\s*(["'])selected\1)?/giu, '')
-        return `<option${cleanAttributes}${values.has(value) ? ' selected' : ''}>${label}</option>`
-      })
+      const hydratedOptions = options.replace(
+        /<option\b([^>]*)>([\s\S]*?)<\/option>/giu,
+        (option, optionAttributes: string, label: string) => {
+          const explicitValue = /\bvalue\s*=\s*(["'])([^"']*)\1/iu.exec(optionAttributes)?.[2]
+          const value = (explicitValue ?? label.replace(/<[^>]+>/gu, '')).trim()
+          const cleanAttributes = optionAttributes.replace(
+            /\sselected(?:\s*=\s*(["'])selected\1)?/giu,
+            ''
+          )
+          return `<option${cleanAttributes}${values.has(value) ? ' selected' : ''}>${label}</option>`
+        }
+      )
       return `<select${attributes}>${hydratedOptions}</select>`
     }
   )
@@ -154,7 +168,9 @@ function hydrateFixtureFormValues(page: string, state: CorpusRuntimeState): stri
 }
 
 function appendBeforeBody(page: string, content: string): string {
-  return page.includes('</body>') ? page.replace('</body>', `${content}</body>`) : `${page}${content}`
+  return page.includes('</body>')
+    ? page.replace('</body>', `${content}</body>`)
+    : `${page}${content}`
 }
 
 function savedBrowserStateSummary(state: CorpusRuntimeState): string {
@@ -179,10 +195,13 @@ function fixturePage(path: string, state: CorpusRuntimeState, saved: boolean): s
       : ''
     return appendBeforeBody(hydrated, `${notice}${savedBrowserStateSummary(state)}`)
   }
-  if (path === '/done' && pages) return '<h1>Action recorded</h1><p>The deterministic fixture saved the submitted state.</p>'
-  if (path === '/status') return '<h1>Service status: degraded</h1><dl><dt>Last event</dt><dd>2026-08-03T20:15:00Z</dd><dt>Affected component</dt><dd>Search API</dd></dl>'
+  if (path === '/done' && pages)
+    return '<h1>Action recorded</h1><p>The deterministic fixture saved the submitted state.</p>'
+  if (path === '/status')
+    return '<h1>Service status: degraded</h1><dl><dt>Last event</dt><dd>2026-08-03T20:15:00Z</dd><dt>Affected component</dt><dd>Search API</dd></dl>'
   if (path === '/release') return '<h1>VelarOS Desktop 0.1.24</h1><p>SHA-256: abc123def456</p>'
-  if (path === '/downloads') return '<h1>Downloads</h1><p>Current version: 0.1.24</p><p>Checksum: abc123def456</p>'
+  if (path === '/downloads')
+    return '<h1>Downloads</h1><p>Current version: 0.1.24</p><p>Checksum: abc123def456</p>'
   return '<h1>Agent Lab fixture</h1><p>Deterministic local public-information site.</p>'
 }
 
@@ -229,7 +248,8 @@ async function submittedFormEntries(
   const body = await requestBody(request)
   const contentType = request.headers['content-type'] ?? ''
   const boundary = /\bboundary=(?:"([^"]+)"|([^;\s]+))/iu.exec(contentType)
-  if (contentType.toLowerCase().startsWith('multipart/form-data') && boundary) return multipartEntries(body, boundary[1] ?? boundary[2] ?? '')
+  if (contentType.toLowerCase().startsWith('multipart/form-data') && boundary)
+    return multipartEntries(body, boundary[1] ?? boundary[2] ?? '')
   return [...new URLSearchParams(body.toString('utf8'))]
 }
 
@@ -275,7 +295,8 @@ async function handleFixtureRequest(
     const refererPath = request.headers.referer
       ? new URL(request.headers.referer, 'http://127.0.0.1').pathname
       : null
-    const returnPath = refererPath && typeof pages?.[refererPath] === 'string' ? refererPath : '/done'
+    const returnPath =
+      refererPath && typeof pages?.[refererPath] === 'string' ? refererPath : '/done'
     response.setHeader('location', `${returnPath}?saved=1`)
     response.end()
     return
@@ -303,10 +324,7 @@ async function handleFixtureRequest(
   response.end(fixturePage(path, state, url.searchParams.get('saved') === '1'))
 }
 
-async function listenFixtureServer(
-  state: CorpusRuntimeState,
-  preferredPort = 0
-): Promise<void> {
+async function listenFixtureServer(state: CorpusRuntimeState, preferredPort = 0): Promise<void> {
   const server = createServer((request, response) => {
     handleFixtureRequest(state, request, response).catch((error) => {
       response.statusCode = 500
@@ -414,7 +432,8 @@ async function loadImageAttachment(state: CorpusRuntimeState): Promise<void> {
   if (
     state.parameters.imageFixture !== 'dashboard-values' ||
     state.parameters.imageDelivery === 'browser-page'
-  ) return
+  )
+    return
   const data = await readFile(join(state.root, 'input/dashboard.png'))
   state.imageAttachment = {
     id: `agent-lab-${state.taskId}-image`,
@@ -443,8 +462,7 @@ function scheduleFromFixture(specification: Readonly<Record<string, unknown>>): 
   return {
     kind: 'rrule',
     rrule,
-    timezone:
-      typeof specification.timezone === 'string' ? specification.timezone : 'Asia/Shanghai',
+    timezone: typeof specification.timezone === 'string' ? specification.timezone : 'Asia/Shanghai',
     startAt: Date.now(),
     endAt: null,
   }
@@ -477,10 +495,7 @@ function seedRuns(taskId: string, statuses: readonly string[]): void {
   }
 }
 
-async function seedSchedules(
-  client: VelarHooksClient,
-  state: CorpusRuntimeState
-): Promise<void> {
+async function seedSchedules(client: VelarHooksClient, state: CorpusRuntimeState): Promise<void> {
   for (const specification of records(state.parameters.preseedSchedules)) {
     const response = await client.command({
       kind: 'create_scheduled_task',
@@ -491,7 +506,8 @@ async function seedSchedules(
       ...(specification.bindWorkspaceRoot === true ? { workspaceRoot: state.root } : {}),
       enabled: specification.enabled !== false,
     })
-    if (!response.ok) throw new Error(`Failed to seed scheduled task: ${JSON.stringify(response.error)}`)
+    if (!response.ok)
+      throw new Error(`Failed to seed scheduled task: ${JSON.stringify(response.error)}`)
     const taskId = dataRecord(response)?.taskId
     if (typeof taskId !== 'string') throw new Error('Scheduled-task fixture returned no task id')
     state.scheduledTaskIds.push(taskId)
@@ -533,11 +549,7 @@ export function scheduleProposalInputs(value: unknown): ReadonlyArray<Record<str
     }
     const item = record(node)
     if (!item) return
-    if (
-      item.type === 'tool-call' &&
-      item.toolName === 'schedule:propose' &&
-      record(item.input)
-    ) {
+    if (item.type === 'tool-call' && item.toolName === 'schedule:propose' && record(item.input)) {
       found.push(record(item.input)!)
     }
     Object.values(item).forEach(visit)
@@ -549,7 +561,9 @@ export function scheduleProposalInputs(value: unknown): ReadonlyArray<Record<str
 function proposalSchedule(input: Readonly<Record<string, unknown>>): JsonObject {
   const rrule = typeof input.rrule === 'string' ? input.rrule.trim() : ''
   if (!rrule) {
-    throw new Error('Agent Lab schedule confirmation requires the proposal to contain explicit RRULE')
+    throw new Error(
+      'Agent Lab schedule confirmation requires the proposal to contain explicit RRULE'
+    )
   }
   return {
     kind: 'rrule',
@@ -685,7 +699,9 @@ export class DesktopCorpusRuntimeManager {
     const sessionId = session.externalId ?? session.id
     const statusResponse = await client.command({ kind: 'get_runtime_status', sessionId })
     if (!statusResponse.ok) {
-      throw new Error(`Failed to inspect pending interaction: ${JSON.stringify(statusResponse.error)}`)
+      throw new Error(
+        `Failed to inspect pending interaction: ${JSON.stringify(statusResponse.error)}`
+      )
     }
     const status = dataRecord(statusResponse)
     const state = this.states.get(session.id)
@@ -737,7 +753,8 @@ export class DesktopCorpusRuntimeManager {
       limit: 200,
       full: true,
     })
-    if (!response.ok) throw new Error(`Failed to inspect schedule proposal: ${JSON.stringify(response.error)}`)
+    if (!response.ok)
+      throw new Error(`Failed to inspect schedule proposal: ${JSON.stringify(response.error)}`)
     const input = scheduleProposalInputs(response.data).at(-1)
     if (!input) throw new Error('No schedule:propose input was captured')
     const createResponse = await client.command({
@@ -750,9 +767,13 @@ export class DesktopCorpusRuntimeManager {
       ...(typeof input.browserUrl === 'string' ? { browserUrl: input.browserUrl } : {}),
       enabled: true,
     })
-    if (!createResponse.ok) throw new Error(`Failed to confirm schedule proposal: ${JSON.stringify(createResponse.error)}`)
+    if (!createResponse.ok)
+      throw new Error(
+        `Failed to confirm schedule proposal: ${JSON.stringify(createResponse.error)}`
+      )
     const taskId = dataRecord(createResponse)?.taskId
-    if (typeof taskId !== 'string') throw new Error('Confirmed schedule proposal returned no task id')
+    if (typeof taskId !== 'string')
+      throw new Error('Confirmed schedule proposal returned no task id')
     state.scheduledTaskIds.push(taskId)
     await writeRuntimeManifest(state)
   }
@@ -786,7 +807,9 @@ export class DesktopCorpusRuntimeManager {
       }
     }
     const processes = await new Promise<string>((done) => {
-      const child = spawn('/bin/ps', ['-axo', 'pid=,command='], { stdio: ['ignore', 'pipe', 'ignore'] })
+      const child = spawn('/bin/ps', ['-axo', 'pid=,command='], {
+        stdio: ['ignore', 'pipe', 'ignore'],
+      })
       const chunks: Buffer[] = []
       child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk))
       child.once('close', () => done(Buffer.concat(chunks).toString('utf8')))

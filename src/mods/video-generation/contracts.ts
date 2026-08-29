@@ -7,8 +7,10 @@ export const VideoGenerationSettingKeys = Object.freeze({
   aspectRatio: 'aspectRatio',
   durationSeconds: 'durationSeconds',
   resolution: 'resolution',
-  requestTimeoutMs: 'requestTimeoutMs',
 })
+
+/** 厂商排队、生成与下载共用的固定长超时。 */
+export const VideoGenerationRequestTimeoutMs = 60 * 60 * 1_000
 
 export const VideoGenerationCredentialSettingKeys = Object.freeze({
   google: '$credential.apiKey.google',

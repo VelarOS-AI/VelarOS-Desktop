@@ -25,9 +25,7 @@ function quoteShellArg(value: string): string {
 }
 
 function resolveGitSshCommand(options: ProjectGitRemoteActionOptions = {}): string {
-  const privateKeyPath = options.privateKeyPath?.trim()
-    ? options.privateKeyPath
-    : options.sshKeyPath
+  const privateKeyPath = options.privateKeyPath
   const normalizedPrivateKeyPath = normalizeGitPrivateKeyPath(privateKeyPath)
   if (!normalizedPrivateKeyPath) return ''
 

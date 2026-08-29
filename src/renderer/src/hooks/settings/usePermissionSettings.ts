@@ -38,7 +38,7 @@ interface UsePermissionSettingsReturn {
 
 /**
  * 权限设置页负责系统权限（麦克风 / 屏幕录制 / 辅助功能 / 通知）的申请与状态展示。
- * 执行确认策略、系统通知、调试开关等已归入「系统」Tab 的高级运行时分类。
+ * 执行确认策略、系统通知开关和调试能力位于「偏好」中的高级运行时分类。
  */
 export function usePermissionSettings(): UsePermissionSettingsReturn {
   const { t } = useStableGlobalMessageTranslate()

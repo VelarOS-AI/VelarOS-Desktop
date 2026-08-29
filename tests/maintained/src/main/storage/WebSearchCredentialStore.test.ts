@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import {
-  WebSearchCredentialSettingKeys,
-  WebSearchSettingKeys,
-} from '../../../../../src/mods/web-search/contracts'
+import { WebSearchCredentialSettingKeys } from '../../../../../src/mods/web-search/contracts'
 import { WebSearchCredentialStore } from '../../../../../src/mods/web-search/main/runtime/WebSearchCredentialStore'
 
 interface MemoryModSettings {
@@ -25,7 +22,7 @@ function createConfigService() {
   }
 }
 
-const AvailableSecureStorage = {
+const AvailableCredentialStorage = {
   isEncryptionAvailable: () => true,
   encryptString: (value: string) => Buffer.from(`encrypted:${value}`, 'utf8'),
   decryptString: (encrypted: Buffer) => encrypted.toString('utf8').replace(/^encrypted:/u, ''),
@@ -34,7 +31,7 @@ const AvailableSecureStorage = {
 void describe('WebSearchCredentialStore', () => {
   void it('stores only ciphertext in the Mod settings shard', () => {
     const config = createConfigService()
-    const store = new WebSearchCredentialStore(config.service, AvailableSecureStorage)
+    const store = new WebSearchCredentialStore(config.service, AvailableCredentialStorage)
 
     store.save('tavily', '  tavily-secret  ')
 
@@ -50,7 +47,7 @@ void describe('WebSearchCredentialStore', () => {
 
   void it('keeps provider credentials isolated and clears only the selected provider', () => {
     const config = createConfigService()
-    const store = new WebSearchCredentialStore(config.service, AvailableSecureStorage)
+    const store = new WebSearchCredentialStore(config.service, AvailableCredentialStorage)
     store.save('tavily', 'tavily-secret')
     store.save('exa', 'exa-secret')
 
@@ -65,30 +62,14 @@ void describe('WebSearchCredentialStore', () => {
     })
   })
 
-  void it('reads and clears the legacy single Tavily credential', () => {
-    const config = createConfigService()
-    config.service.patchModSettings('velaros.web-search', {
-      [WebSearchSettingKeys.legacyEncryptedApiKey]: Buffer.from(
-        'encrypted:legacy-tavily',
-        'utf8'
-      ).toString('base64'),
-    })
-    const store = new WebSearchCredentialStore(config.service, AvailableSecureStorage)
-
-    assert.equal(store.read('tavily'), 'legacy-tavily')
-    store.save('tavily', '')
-    assert.equal(store.read('tavily'), '')
-    assert.equal(config.readSettings()[WebSearchSettingKeys.legacyEncryptedApiKey], '')
-  })
-
-  void it('fails closed when secure storage is unavailable', () => {
+  void it('fails closed when credential storage is unavailable', () => {
     const config = createConfigService()
     const store = new WebSearchCredentialStore(config.service, {
-      ...AvailableSecureStorage,
+      ...AvailableCredentialStorage,
       isEncryptionAvailable: () => false,
     })
 
-    assert.throws(() => store.save('tavily', 'tavily-secret'), /安全存储不可用/u)
+    assert.throws(() => store.save('tavily', 'tavily-secret'), /本地凭据存储不可用/u)
     assert.equal(store.read('tavily'), '')
     assert.deepEqual(store.status(), {
       configuredProviders: [],

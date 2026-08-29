@@ -462,6 +462,10 @@ entitlement 与纯聊天策略过滤；快照是有预算的数据块，不是�
 - 与需要载荷的声明同名的 `bindings`；
 - `defaultEnabled` 和可选 `ui` 声明。
 
+官方 Desktop 的首次启用面由 `src/mods/catalog.ts` 中的
+`DesktopFirstUseEnabledModIds` 统一覆盖；Mod 工厂里的 `defaultEnabled` 仍用于独立复用与私有构建，
+不能凭自身声明进入新用户的默认展示面。
+
 工具、工具分类和 Skill 的声明与 bindings 必须来自这一处。禁止再从 Host 的
 `ToolCollections` 静态塞一份同名工具。
 
@@ -491,6 +495,7 @@ entitlement 与纯聊天策略过滤；快照是有预算的数据块，不是�
 - `hidden`：仍走标准 Mod 生命周期，但不在 Mods 页面重复显示。
 
 “源码存在”“正式版携带”“Mods 页显示”“默认启用”是四件不同的事，不能互相推导。
+当前首次使用只启用 System、Project、Memory 与 Browser；其他官方 Mod 保持可见、可手动开启。
 
 当前正式发行配置携带 Browser，但不携带 Scheduled Tasks；开发环境为了开发会装入可配置官方
 Mod，实际是否运行仍由其启用位决定。

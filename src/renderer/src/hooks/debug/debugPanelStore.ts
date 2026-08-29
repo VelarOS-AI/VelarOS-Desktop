@@ -38,11 +38,6 @@ function isDebugModuleId(value: unknown): value is DebugModuleId {
   return isString(value) && DEBUG_MODULE_IDS.includes(value as DebugModuleId)
 }
 
-/** @deprecated IPC / 后端请求拆分前的旧 tab id。 */
-const LEGACY_DEBUG_MODULE_ALIASES: Record<string, DebugModuleId> = {
-  network: 'requests',
-}
-
 type DebugModuleFilter = 'all' | DebugModuleId
 
 interface DebugPanelStoreState {
@@ -209,8 +204,6 @@ function toggleDebugSectionCollapsed(
 
 function normalizeDebugModuleFilter(moduleFilter: unknown): DebugModuleFilter {
   if (moduleFilter === 'all') return 'all'
-  if (isString(moduleFilter) && moduleFilter in LEGACY_DEBUG_MODULE_ALIASES)
-    return LEGACY_DEBUG_MODULE_ALIASES[moduleFilter]!
   if (isDebugModuleId(moduleFilter)) return moduleFilter
   return 'runtime'
 }

@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
 import { test } from 'node:test'
 
 import type { ToolConfirmationDecisionOptions } from '@velaros-ai/agent/protocol'
 
-import { FeedbackTools } from '@mods/feedback/main/tools/SubmitFeedback.tool'
+import { scanBundledSkills } from '../../../../../src/main/agent/skills/BundledSkillCatalog'
+import { AllToolCollections } from '../../../../../src/main/tools/ToolCollections'
+import { feedbackTools } from '../../../../../src/main/tools/collections/builtin/ProblemFeedback.tool'
+
+const ProblemFeedbackSkillId = 'problem-feedback' as const
 
 const Prepared = {
   id: 'prepared-feedback-1',
@@ -15,8 +20,21 @@ const Prepared = {
   expiresAt: '2099-01-01T00:00:00.000Z',
 }
 
+void test('product shell bundles the Agent feedback skill and submission tool', () => {
+  const interactionTools = AllToolCollections.find(
+    ({ categoryId }) => categoryId === 'interaction'
+  )?.tools
+  assert.equal(interactionTools?.['feedback:submit']?.name, feedbackTools['feedback:submit'].name)
+
+  const scan = scanBundledSkills(resolve(process.cwd(), 'resources/skills'))
+  const skill = scan.records.find(({ id }) => id === ProblemFeedbackSkillId)
+  assert.ok(skill)
+  assert.deepEqual(skill.spaces, ['system', 'project', 'browser'])
+  assert.deepEqual(skill.allowedTools, ['feedback:submit'])
+})
+
 void test('feedback submission prepares locally and discards the package when approval is rejected', async () => {
-  const tool = FeedbackTools['feedback:submit']
+  const tool = feedbackTools['feedback:submit']
   let approvalOptions: ToolConfirmationDecisionOptions | undefined
   let approvalMessage = ''
   let discardedId = ''
@@ -62,7 +80,7 @@ void test('feedback submission prepares locally and discards the package when ap
 })
 
 void test('feedback submission uploads only after explicit approval and returns the server id', async () => {
-  const tool = FeedbackTools['feedback:submit']
+  const tool = feedbackTools['feedback:submit']
   let submittedId = ''
   const result = (await tool.execute({ message: '点击创建工作区后一直加载。' }, {
     abortSignal: new AbortController().signal,

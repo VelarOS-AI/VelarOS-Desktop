@@ -232,15 +232,9 @@ export function useChatGatewayBridges({
         await saveFolderRegistryToDisk(getChatState())
         targetSession = session
       } else {
-        // 外部引擎会话的执行体权威是 folder 的 executionBinding（主进程从 folders.json 读，
-        // 不由 space 或发送载荷决定）。engine 空间的 Velar 工具注入是空集，所以缺绑定建出来的
-        // 就是零工具 + 无引擎的空壳——网关已把 engineId/workspaceRoot 判成必填，这里负责把它
-        // 真的落成绑定。
+        // 外部引擎会话的执行体权威是成员绑定（主进程从 folders.json 读）。
         const executionBinding = buildHookExecutionBinding(event, hookProjectRoot)
-        const folder = createFolder({
-          id: event.folderId?.trim() || undefined,
-          executionBinding,
-        })
+        const folder = createFolder({ id: event.folderId?.trim() || undefined })
         const session = createSession({
           id: event.sessionId,
           folderId: folder.id,
@@ -250,6 +244,9 @@ export function useChatGatewayBridges({
           ...folder,
           memberSessionIds: [session.id],
           activeMemberSessionId: session.id,
+          memberExecutionBindings: executionBinding
+            ? [{ memberSessionId: session.id, ...executionBinding }]
+            : [],
           updatedAt: Date.now(),
         }
         setChatState((prev) =>
@@ -342,15 +339,11 @@ export function useChatGatewayBridges({
     const effectivePromptFeatures = effectivePureChatMode
       ? []
       : (config.promptFeatures ?? sessionForSend.promptFeatures)
-    // 执行模式轴同款回落：hook 三格模式形态全省略时用会话粘性值。**与能力轴分开算**是拆轴
-    // 的要点——拆轴前只想改能力的 hook（只传 promptFeatures）会连模式一起覆盖掉。
-    // 折算规则（整轴声明 vs 逐模式覆盖、旧形态 promptFeatures 并入）见 pure 模块的判决注释。
+    // 执行模式轴单独回落：显式声明覆盖会话粘性，省略则沿用会话当前值。
     const effectiveExecutionModes = effectivePureChatMode
       ? []
       : resolveHookExecutionModes({
           executionModes: config.executionModes,
-          promptFeatures: config.promptFeatures,
-          goalMode: config.goalMode,
           session: sessionForSend,
         })
 
@@ -437,7 +430,6 @@ export function useChatGatewayBridges({
         locale,
         space: sessionForSend.space,
         pureChatMode: effectivePureChatMode,
-        goalMode: isSystemSpace ? false : effectiveExecutionModes.includes('goal'),
         executionModes: isSystemSpace
           ? effectiveExecutionModes.filter((mode) => mode !== 'goal')
           : effectiveExecutionModes,
@@ -514,7 +506,8 @@ export function useChatGatewayBridges({
     const sessionId = event.sessionId.trim()
     if (!sessionId) return
     const armed = forceArmHandoffSuggestionForSession(sessionId, locale)
-    if (!armed) log.debug('explicit handoff request ignored: target is unavailable or settled', { sessionId })
+    if (!armed)
+      log.debug('explicit handoff request ignored: target is unavailable or settled', { sessionId })
   })
 
   /** hook resolve_handoff：等价点击当前布防卡的「开新会话续跑/暂不」——复用卡片同一解析端口。 */

@@ -39,4 +39,4 @@ bun run scripts:run check:scripts
 
 Root package 命令仍然通过 `scripts/package-scripts/full-root-scripts.mjs` 注册，并在 `scripts/package-scripts/registry.mjs` 里写说明。
 
-如果命令暴露在 `package.json`，还必须同步 `packages/arch-guard-velaros/src/legacy/architecturePackageChecks.mjs` 里的 `ROOT_PACKAGE_SCRIPT_CONTRACT`。
+如果命令暴露在 `package.json`，还必须同步 `packages/arch-guard-velaros/src/project/architecturePackageChecks.mjs` 里的 `ROOT_PACKAGE_SCRIPT_CONTRACT`。

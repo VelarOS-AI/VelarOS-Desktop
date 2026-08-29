@@ -11,6 +11,8 @@ import type {
 } from '@velaros/ipc'
 import type { ChatConfig } from '@velaros/ipc'
 import { type AppConfigMap, ConfigKey, type ConfigKeyValue } from '@velaros/ipc'
+import { isDesktopModelProviderPresetSupported } from '@shared/model/DesktopModelCatalog'
+import { userFacingError } from '@shared/errors/UserFacingError'
 
 import type { ConfigStore, ConfigStoreShape } from './Store'
 
@@ -171,6 +173,12 @@ class ConfigService {
    */
   public selectChatProviderDefault(provider: ChatProviderId, model?: string): void {
     const manifest = this.modelProviders.requireOperationalManifest(provider)
+    if (!isDesktopModelProviderPresetSupported(manifest)) {
+      throw userFacingError('VALIDATION', `不支持的模型 provider：${provider}`, {
+        key: 'errors.model.unsupportedProvider',
+        params: { provider },
+      })
+    }
     if (manifest.adapterKind === 'provider-script' && !this.isProviderScriptAvailable(provider)) {
       throw new AppError('UNAVAILABLE', `${manifest.label} provider script 尚未就绪。`)
     }
@@ -300,7 +308,10 @@ class ConfigService {
   }
 
   private applyProviderScriptAvailability(store: ConfigStoreShape): ConfigStoreShape {
-    const knownProviderIds = new Set(this.modelProviders.listPresets().map(({ id }) => id))
+    const supportedPresets = this.modelProviders
+      .listPresets()
+      .filter(isDesktopModelProviderPresetSupported)
+    const knownProviderIds = new Set(supportedPresets.map(({ id }) => id))
     const currentByProvider = new Map(
       store.system.providerRuntimeConfigs
         .filter(({ provider }) => knownProviderIds.has(provider))
@@ -310,6 +321,7 @@ class ConfigService {
       currentByProvider.size !== store.system.providerRuntimeConfigs.length
     const providerRuntimeConfigs = this.modelProviders
       .normalizeRuntimeConfigs([])
+      .filter(({ provider }) => knownProviderIds.has(provider))
       .map((fallback) => {
         const current = currentByProvider.get(fallback.provider)
         const runtimeConfig = current

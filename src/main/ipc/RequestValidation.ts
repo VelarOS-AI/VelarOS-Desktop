@@ -70,6 +70,7 @@ const ConfigKeySchema = z.enum([
 const ScheduledTaskSpaceSchema = z.enum(WorkspaceSpaceKindValues)
 const ReasoningLevelSchema = z.enum(ReasoningLevelValues)
 const PromptFeaturesSchema = z.array(RequiredStringSchema).optional()
+const ExecutionModesSchema = z.array(z.enum(['goal', 'plan'])).optional()
 const ExternalAgentDeviceRequestSchema = z.looseObject({ scope: z.literal('device') })
 const AgentEngineProbeRequestSchema = z.looseObject({
   engineId: z.enum(['claude-code', 'codex']),
@@ -213,7 +214,7 @@ const ScheduledTaskCreateRequestSchema = z.looseObject({
   model: RequiredStringSchema.nullish(),
   reasoningLevel: ReasoningLevelSchema.nullish(),
   promptFeatures: PromptFeaturesSchema,
-  goalMode: z.boolean().optional(),
+  executionModes: ExecutionModesSchema,
   enabled: z.boolean().optional(),
 })
 
@@ -229,7 +230,7 @@ const ScheduledTaskUpdateRequestSchema = z.looseObject({
   model: RequiredStringSchema.nullish(),
   reasoningLevel: ReasoningLevelSchema.nullish(),
   promptFeatures: PromptFeaturesSchema,
-  goalMode: z.boolean().optional(),
+  executionModes: ExecutionModesSchema,
   enabled: z.boolean().optional(),
 })
 
@@ -282,7 +283,6 @@ const WorkspaceProjectRunCommandRequestSchema = withSession({
 
 const SystemPathActionRequestSchema = withSession({
   path: RequiredStringSchema,
-  editor: z.string().optional(),
 })
 
 const DesktopProjectFileChangeRequestSchema = withSession({
@@ -343,7 +343,6 @@ const DesktopProjectGitRemoteActionRequestSchema = withSession({
   action: z.enum(['fetch', 'update', 'upload']),
   githubToken: z.string().optional(),
   privateKeyPath: z.string().optional(),
-  sshKeyPath: z.string().optional(),
 })
 
 const SystemBackgroundTaskTerminateRequestSchema = withSession({
@@ -412,11 +411,16 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Account_GetRewards]: EmptyArgsSchema,
   [IpcChannel.Account_GetPublicModelCostCatalog]: EmptyArgsSchema,
   [IpcChannel.Account_UpdateManagedModelSelection]: single(
-    z.string().trim().min(1).max(200).regex(/^[A-Za-z0-9][A-Za-z0-9._~:/-]*$/u)
+    z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .regex(/^[A-Za-z0-9][A-Za-z0-9._~:/-]*$/u)
   ),
   [IpcChannel.Account_SubmitFeedback]: single(CloudFeedbackSubmissionSchema),
   [IpcChannel.Account_OpenWebsitePage]: single(z.literal('register')),
-  [IpcChannel.Account_OpenAccountPage]: single(z.literal('manageDevices')),
+  [IpcChannel.Account_OpenAccountPage]: single(z.enum(['manageDevices', 'credits'])),
   [IpcChannel.Chat_PersistSessionWorkspacePayloads]: single(
     ChatPersistSessionPayloadsRequestSchema
   ),

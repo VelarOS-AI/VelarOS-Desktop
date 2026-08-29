@@ -1,6 +1,5 @@
 import type {
   ChatMessage as KernelChatMessage,
-  ChatPromptFeatureId,
   ContentBlock as KernelContentBlock,
   ConversationCardResolution,
   ReasoningLevel,
@@ -60,8 +59,6 @@ export interface ProductConversationScheduledTaskProposal {
   provider?: LooseOptional<ChatProviderId>
   model?: LooseOptional<string>
   reasoningLevel?: LooseOptional<ReasoningLevel>
-  promptFeatures?: LooseOptional<ChatPromptFeatureId[]>
-  goalMode?: LooseOptional<boolean>
   createdAt: number
 }
 
@@ -146,8 +143,6 @@ export interface ProductConversationMessage extends Omit<KernelChatMessage, 'blo
   browserElementSelections?: BrowserElementSelection[]
   /** 非空 = 这条 user role 消息来自同组同伴，不是用户本人。 */
   peerOrigin?: ProductConversationPeerOrigin
-  /** @deprecated 旧 renderer 命名；新 Kernel 字段为 serializedStoredExternally。 */
-  serializedStoredInWorkspace?: boolean
 }
 
 /**

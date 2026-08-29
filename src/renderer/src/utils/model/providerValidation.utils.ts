@@ -1,9 +1,5 @@
 import { isBlank, isObject, Log, toNullable } from '@velaros-ai/core'
-import type {
-  AgentProviderAdapterConfig,
-  AgentProviderRuntimeConfig,
-  ChatProviderId,
-} from '@velaros-ai/model/contracts'
+import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model/contracts'
 
 import { getDesktopModelProviderPreset } from '@shared/model/DesktopModelCatalog'
 import { createLocalStorageJsonStore } from '@utils/storage'
@@ -13,10 +9,6 @@ type CachedProviderValidation = {
   status: 'valid' | 'invalid'
   message: Nullable<string>
   validatedAt: number
-}
-
-type ProviderRuntimeValidationMessages = {
-  customAdapterMissing?: string
 }
 
 const ProviderValidationCacheStorageKey = 'velaros.provider-validation-cache.v1'
@@ -38,19 +30,9 @@ function normalizeBaseURL(baseURL: string): string {
 }
 
 export async function validateProviderRuntimeConfig(
-  runtimeConfig: AgentProviderRuntimeConfig,
-  messages: ProviderRuntimeValidationMessages = {}
+  runtimeConfig: AgentProviderRuntimeConfig
 ): Promise<{ ok: boolean; message: Nullable<string> }> {
   const preset = getDesktopModelProviderPreset(runtimeConfig.provider, [runtimeConfig])
-  if (preset.validationKind === 'custom-adapter-source') {
-    const hasAdapterSource = !isBlank(runtimeConfig.adapter?.source ?? '')
-    if (!hasAdapterSource)
-      return {
-        ok: false,
-        message: messages.customAdapterMissing ?? 'Upload the Custom Adapter JS file first.',
-      }
-  }
-
   if (!runtimeConfig.enabled || (isBlank(runtimeConfig.apiKey) && !preset.apiKeyOptional))
     return { ok: false, message: null }
 
@@ -59,7 +41,6 @@ export async function validateProviderRuntimeConfig(
     apiKey: runtimeConfig.apiKey,
     baseURL: normalizeBaseURL(runtimeConfig.baseURL),
     defaultModel: runtimeConfig.defaultModel,
-    adapter: runtimeConfig.adapter,
   })
 
   if (!result.ok)
@@ -74,31 +55,13 @@ export async function validateProviderRuntimeConfig(
 export function getProviderValidationSignature(
   provider: ChatProviderId,
   apiKey: string,
-  baseURL: string,
-  adapter?: LooseOptional<AgentProviderAdapterConfig>
+  baseURL: string
 ): string {
-  const adapterSource = adapter?.source?.trim() ?? ''
   return JSON.stringify({
     provider,
     apiKey: apiKey.trim(),
     baseURL: normalizeBaseURL(baseURL.trim()),
-    adapter: isBlank(adapterSource)
-      ? null
-      : {
-          providerId: adapter?.providerId?.trim() ?? '',
-          filename: adapter?.filename?.trim() ?? '',
-          sourceHash: hashValidationSignatureText(adapterSource),
-        },
   })
-}
-
-function hashValidationSignatureText(value: string): string {
-  let hash = 2166136261
-  for (let index = 0; index < value.length; index += 1) {
-    hash ^= value.charCodeAt(index)
-    hash = Math.imul(hash, 16777619)
-  }
-  return (hash >>> 0).toString(16).padStart(8, '0')
 }
 
 function readProviderValidationCache(): Record<string, CachedProviderValidation> {

@@ -326,7 +326,8 @@ const ToolResidencyLease = parseRealTaskCase({
   surface: 'project',
   coverage: coverage({
     capability: 'project.tool-residency',
-    objective: 'keep explicitly paged-in tools resident without conflating residency and permission',
+    objective:
+      'keep explicitly paged-in tools resident without conflating residency and permission',
     archetype: 'recover',
     dataShapes: ['structured'],
     risk: 'reversible-write',
@@ -418,11 +419,8 @@ const ExecutionReportTruth = parseRealTaskCase({
 
 const SystemMarathonTask = createDesktopTaskCase(SystemMarathonTaskDefinition)
 
-/**
- * Retained for zero-model contract coverage only. These narrow cases are deliberately excluded
- * from every real model run and pre-release sample.
- */
-export const DesktopLegacyMicroTaskCatalog: readonly RealTaskCase[] = Object.freeze([
+/** 供零模型契约测试使用，不进入真实模型运行与发布前抽样。 */
+export const DesktopContractTaskCatalog: readonly RealTaskCase[] = Object.freeze([
   BrowserContentHashBoundary,
   ProviderToolIdentityBoundary,
   GuidanceMessageSemantics,

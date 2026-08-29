@@ -23,10 +23,10 @@ export interface TrustedModSigningKey {
   readonly keyId: string
   /** SPKI DER 的 base64。 */
   readonly publicKeySpki: string
-  /** 生效时间（ISO-8601）；缺省 = 自始生效。 */
-  readonly notBefore?: string
-  /** 失效时间（ISO-8601）；缺省 = 无限期——只留给存量密钥，新签发的密钥一律带。 */
-  readonly notAfter?: string
+  /** 生效时间（ISO-8601）。 */
+  readonly notBefore: string
+  /** 失效时间（ISO-8601）。 */
+  readonly notAfter: string
   /**
    * 就地吊销标记：私钥疑似泄漏时先把这条翻成 true，随下一次发版止血。
    *
@@ -50,7 +50,8 @@ export const TrustedModSigningKeys: readonly TrustedModSigningKey[] = [
   {
     keyId: 'velaros-mod-signing-v1',
     publicKeySpki: 'MCowBQYDK2VwAyEAi0eNwiMhJurnKRf0snil1KooWVyxEV29pI6E+JWFQw8=',
-    // 存量密钥：不带 notAfter（无限期）。轮换出 v2 时给这条补上 notAfter 即可。
+    notBefore: '2026-01-01T00:00:00.000Z',
+    notAfter: '2030-01-01T00:00:00.000Z',
   },
 ]
 
@@ -94,9 +95,8 @@ export function parseModSignatureRevocationList(raw: unknown): ModSignatureRevoc
 /**
  * 被签名的载荷：把签名钉在「这个 mod / 这个版本 / 这份产物」三元组上，防跨包 / 降版本重放。
  *
- * 三个可选字段是**跨时间**那一半——三元组防住了把老版本的签名搬到新版本上，却防不住
- * 「三年前签的包永远有效」。新字段全部可选、缺省 = 无限期且不可单独吊销：存量签名照旧可验
- * （改成必填等于让在架产物一次性作废），但**新签发一律带**。
+ * 三个时间与吊销字段是**跨时间**那一半——三元组防住了把旧版本的签名搬到新版本上，
+ * 序列号和有效期进一步限制单张签名的生命周期。
  * 它们随载荷一起进规范化 JSON，因此天然被签名覆盖，攻击者改不动。
  */
 interface ModSignaturePayload {
@@ -105,11 +105,11 @@ interface ModSignaturePayload {
   /** {@link computeModArtifactDigest} 的输出（sha256/base64url）。 */
   readonly artifactDigest: string
   /** 签名序列号：{@link ModSignatureRevocationList} 以它为粒度作废单张签名。 */
-  readonly serial?: string
-  /** 签名生效时间（ISO-8601）；缺省 = 自始生效。 */
-  readonly notBefore?: string
-  /** 签名失效时间（ISO-8601）；缺省 = 无限期。 */
-  readonly notAfter?: string
+  readonly serial: string
+  /** 签名生效时间（ISO-8601）。 */
+  readonly notBefore: string
+  /** 签名失效时间（ISO-8601）。 */
+  readonly notAfter: string
 }
 
 interface ModAttestation {
@@ -198,11 +198,6 @@ export function computeModArtifactDigest(entries: readonly ModArtifactEntry[]): 
   return createHash('sha256').update(lines.join('\n'), 'utf8').digest('base64url')
 }
 
-/** 可选字段：缺省合法（存量签名没有），但一旦出现就必须是字符串，不许是别的形状。 */
-function isOptionalString(value: unknown): boolean {
-  return value === undefined || isString(value)
-}
-
 function isModSignatureFile(value: unknown): value is ModSignatureFile {
   if (!isPlainObject(value)) return false
   const payload = value.payload
@@ -212,9 +207,9 @@ function isModSignatureFile(value: unknown): value is ModSignatureFile {
     isString(payload.modId) &&
     isString(payload.version) &&
     isString(payload.artifactDigest) &&
-    isOptionalString(payload.serial) &&
-    isOptionalString(payload.notBefore) &&
-    isOptionalString(payload.notAfter) &&
+    isString(payload.serial) &&
+    isString(payload.notBefore) &&
+    isString(payload.notAfter) &&
     attestation.algorithm === 'ed25519' &&
     isString(attestation.keyId) &&
     isString(attestation.publicKeySpki) &&
@@ -232,20 +227,16 @@ export function parseModSignatureFile(raw: unknown): ModSignatureFile | null {
  * 正是签名门最不能有的东西。
  */
 function checkValidityWindow(
-  window: { readonly notBefore?: string; readonly notAfter?: string },
+  window: { readonly notBefore: string; readonly notAfter: string },
   now: number,
   what: string
 ): string | null {
-  if (window.notBefore !== undefined) {
-    const notBefore = Date.parse(window.notBefore)
-    if (Number.isNaN(notBefore)) return `${what}的 notBefore「${window.notBefore}」不是合法时间戳。`
-    if (now < notBefore) return `${what}尚未生效（notBefore=${window.notBefore}）。`
-  }
-  if (window.notAfter !== undefined) {
-    const notAfter = Date.parse(window.notAfter)
-    if (Number.isNaN(notAfter)) return `${what}的 notAfter「${window.notAfter}」不是合法时间戳。`
-    if (now > notAfter) return `${what}已过期（notAfter=${window.notAfter}）。`
-  }
+  const notBefore = Date.parse(window.notBefore)
+  if (Number.isNaN(notBefore)) return `${what}的 notBefore「${window.notBefore}」不是合法时间戳。`
+  if (now < notBefore) return `${what}尚未生效（notBefore=${window.notBefore}）。`
+  const notAfter = Date.parse(window.notAfter)
+  if (Number.isNaN(notAfter)) return `${what}的 notAfter「${window.notAfter}」不是合法时间戳。`
+  if (now > notAfter) return `${what}已过期（notAfter=${window.notAfter}）。`
   return null
 }
 

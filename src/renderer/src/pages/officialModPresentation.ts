@@ -2,7 +2,6 @@ import { AgentEnginesModId } from '@mods/agent-engines/identity'
 import { BrowserModId } from '@mods/browser/identity'
 import { CliConnectorsModId } from '@mods/cli-connectors/identity'
 import { ComputerUseModId } from '@mods/computer-use/identity'
-import { FeedbackModId } from '@mods/feedback/identity'
 import { FlaggedTasksModId } from '@mods/flagged-tasks/identity'
 import { DesktopOfficialModIds } from '@mods/identityCatalog'
 import { ImageGenerationModId } from '@mods/image-generation/identity'
@@ -45,10 +44,6 @@ const OfficialModPresentationKeysById = Object.freeze({
   [FlaggedTasksModId]: {
     title: 'modsPage.officialMods.flaggedTasks.title',
     description: 'modsPage.officialMods.flaggedTasks.description',
-  },
-  [FeedbackModId]: {
-    title: 'modsPage.officialMods.feedback.title',
-    description: 'modsPage.officialMods.feedback.description',
   },
   [MemoryModId]: {
     title: 'modsPage.officialMods.memory.title',

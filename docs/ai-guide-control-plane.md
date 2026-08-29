@@ -111,7 +111,7 @@ workbench 任务链路改判为 **主窗口 chat project 会话通路**（B 退�
 
 1. `AgentSurfaceId` union + `AgentSurfaceProfiles` 加 `guide`（最小上下文收集、禁子 agent、
    禁记忆自治）；落点是 `src/main/agent/DesktopAgentRuntimePolicy.ts` 的
-   `DesktopSurfaceProfiles`（`docs/archive/designs/agent-surface-profiles.md` 已降级为设计史，只解释由来）。
+   `DesktopSurfaceProfiles`。
 2. `AuxiliaryModelTaskId` 加 `guideOrchestrator`（默认 chat-config，跟随当前配置服务商；
    这是「先静态起手、确认模型可用后再 AI 接管」的根本原因）。
 3. 新建 guide 工具族（main 侧 native tools，直调 gateway 适配器，不走 HTTP）：

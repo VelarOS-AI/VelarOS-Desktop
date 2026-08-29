@@ -4,7 +4,10 @@
  * 只负责：规范化后的 {@link PersistedSessionWorkspace} 读写、与 {@link DesktopSpaceOverview} 的投影（toPersisted）。
  * 不涉及主进程 IPC、也不派发 UI 事件；调用方在需要时自行组合 sessionSync / hydration。
  */
-import { getBrowserSiteKey, normalizeBrowserDisplayUrl } from '@mods/browser/renderer/utils/browser/browserAddress.utils'
+import {
+  getBrowserSiteKey,
+  normalizeBrowserDisplayUrl,
+} from '@mods/browser/renderer/utils/browser/browserAddress.utils'
 import type {
   BrowserNavigationHistoryEntry,
   BrowserNavigationHistoryRestore,
@@ -131,18 +134,6 @@ function normalizeBrowserNavigationHistoryIndex(
   return Math.min(Math.max(index as number, 0), entries.length - 1)
 }
 
-function getLegacyBrowserNavigationHistoryUrls(
-  browserSiteUrl: Nullable<string>,
-  browserSiteUrls: string[]
-): string[] {
-  const urls = [...browserSiteUrls].reverse()
-  if (browserSiteUrl && urls[urls.length - 1] !== browserSiteUrl) {
-    urls.push(browserSiteUrl)
-  }
-
-  return urls
-}
-
 function mergeBrowserSiteUrls(previousUrls: string[], nextUrl: string | undefined): string[] {
   const normalizedNextUrl = normalizeBrowserDisplayUrl(nextUrl)
   if (!normalizedNextUrl) return normalizeBrowserSiteUrls(previousUrls)
@@ -213,9 +204,7 @@ function loadPersistedWorkspaceMap(): Record<string, PersistedSessionWorkspace> 
         ...(isArray(workspace?.browserSiteUrls) ? workspace.browserSiteUrls : []),
       ])
       const browserNavigationHistory = normalizeBrowserNavigationHistoryEntries(
-        isArray(workspace?.browserNavigationHistory)
-          ? workspace.browserNavigationHistory
-          : getLegacyBrowserNavigationHistoryUrls(browserSiteUrl, browserSiteUrls)
+        isArray(workspace?.browserNavigationHistory) ? workspace.browserNavigationHistory : []
       )
 
       return [

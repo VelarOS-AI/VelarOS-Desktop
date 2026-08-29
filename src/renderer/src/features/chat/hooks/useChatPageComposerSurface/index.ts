@@ -53,16 +53,16 @@ export interface UseChatPageComposerSurfaceReturn {
   addBrowserElementSelection: (selection: BrowserElementSelection) => void
   clearBrowserElementSelections: () => void
   control: ChatComposerControl
-  planModePreflightCard: ReturnType<
+  preflightUserActionCard: ReturnType<
     typeof useChatPageComposerDraftQueueSubmission
-  >['planModePreflightCard']
+  >['preflightUserActionCard']
   preflightDecisionMessages: ReturnType<
     typeof useChatPageComposerDraftQueueSubmission
   >['preflightDecisionMessages']
   continueGoal: (input: string) => Promise<boolean>
   queuedDrafts: QueuedComposerDraft[]
   restoreMessageToInput: (message: Nullable<ChatMessage>) => Promise<void>
-  resolvePlanModePreflightCard: (result: UserActionCardResult) => void
+  resolvePreflightUserActionCard: (result: UserActionCardResult) => void
   submitAwaitingInput: (answer: string) => Promise<void>
   suggestions: ChatSuggestionsState & {
     applyLandingSuggestion: (id: string) => void
@@ -73,7 +73,7 @@ export function useChatPageComposerSurface(
   params: UseChatPageComposerSurfaceParams
 ): UseChatPageComposerSurfaceReturn {
   // 外部引擎会话：输入区能力全部来自引擎自报声明（`descriptor.composer`），Velar 的
-  // provider/模型/运行档/思考深度整格让位。判定读 folder 的 executionBinding（唯一权威源）。
+  // provider/模型/运行档/思考深度整格让位。判定读取当前成员的执行体绑定。
   //
   // 这两跳**必须在装配之前**：`active` 同步可得，而声明要两跳 IPC。上一版把声明当唯一判据，
   // 于是声明到达前回落完整 Velar 输入区，每次打开/切换引擎会话都先闪一帧「模型选择 + 运行档 +
@@ -200,12 +200,12 @@ export function useChatPageComposerSurface(
     addBrowserElementSelection: wiring.composerDraft.addBrowserElementSelection,
     clearBrowserElementSelections: wiring.composerDraft.clearBrowserElementSelections,
     control,
-    planModePreflightCard: wiring.planModePreflightCard,
+    preflightUserActionCard: wiring.preflightUserActionCard,
     preflightDecisionMessages: wiring.preflightDecisionMessages,
     continueGoal: wiring.continueGoal,
     queuedDrafts: wiring.queuedDrafts,
     restoreMessageToInput: wiring.restoreMessageToInput,
-    resolvePlanModePreflightCard: wiring.resolvePlanModePreflightCard,
+    resolvePreflightUserActionCard: wiring.resolvePreflightUserActionCard,
     submitAwaitingInput: wiring.submitAwaitingInput,
     suggestions: {
       ...suggestions,

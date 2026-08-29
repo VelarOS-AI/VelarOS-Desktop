@@ -11,7 +11,7 @@ void describe('resolveCloudAuthenticationGateMode', () => {
     assert.equal(resolveCloudAuthenticationGateMode('ready'), 'content')
     assert.equal(resolveCloudAuthenticationGateMode('loading'), 'loading')
     assert.equal(resolveCloudAuthenticationGateMode('signed-out'), 'sign-in')
-    // 钥匙串/Safe Storage 拒绝等本地降级不能绕过登录门禁。
+    // 本地凭据目录不可用等降级不能绕过登录门禁。
     assert.equal(resolveCloudAuthenticationGateMode('local-only'), 'unavailable')
   })
 

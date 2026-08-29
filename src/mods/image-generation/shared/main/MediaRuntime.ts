@@ -10,11 +10,12 @@ import {
   VideoGenerationProviderIds,
 } from '@velaros/ipc'
 
-import { electronSecureStorage } from '../../../../main/storage/core/SecureStorage'
+import { appLocalSecureStorage } from '../../../../main/storage/core/SecureStorage'
 import {
   type VideoGenerationAspectRatio,
   VideoGenerationCredentialSettingKeys,
   VideoGenerationModId,
+  VideoGenerationRequestTimeoutMs,
   type VideoGenerationResolution,
   type VideoGenerationRuntimeConfig,
   VideoGenerationSettingKeys,
@@ -25,6 +26,7 @@ import {
   ImageGenerationCredentialSettingKeys,
   ImageGenerationModId,
   type ImageGenerationQuality,
+  ImageGenerationRequestTimeoutMs,
   type ImageGenerationRuntimeConfig,
   ImageGenerationSettingKeys,
 } from '../../contracts'
@@ -49,19 +51,19 @@ export function bindMediaGenerationConfigService(service: MediaModSettingsPort):
   configService = service
   imageCredentials = new MediaCredentialStore(
     service,
-    electronSecureStorage,
+    appLocalSecureStorage,
     ImageGenerationModId,
     ImageGenerationProviderIds,
     ImageGenerationCredentialSettingKeys,
-    '当前系统安全存储不可用，无法保存图片生成 API key。'
+    '当前本地凭据存储不可用，无法保存图片生成 API key。'
   )
   videoCredentials = new MediaCredentialStore(
     service,
-    electronSecureStorage,
+    appLocalSecureStorage,
     VideoGenerationModId,
     VideoGenerationProviderIds,
     VideoGenerationCredentialSettingKeys,
-    '当前系统安全存储不可用，无法保存视频生成 API key。'
+    '当前本地凭据存储不可用，无法保存视频生成 API key。'
   )
 }
 
@@ -110,12 +112,7 @@ export function readImageGenerationRuntimeConfig(): ImageGenerationRuntimeConfig
     provider,
     aspectRatio,
     quality,
-    requestTimeoutMs: readBoundedInteger(
-      values[ImageGenerationSettingKeys.requestTimeoutMs],
-      180_000,
-      30_000,
-      600_000
-    ),
+    requestTimeoutMs: ImageGenerationRequestTimeoutMs,
   })
 }
 
@@ -155,12 +152,7 @@ export function readVideoGenerationRuntimeConfig(): VideoGenerationRuntimeConfig
     aspectRatio,
     durationSeconds,
     resolution,
-    requestTimeoutMs: readBoundedInteger(
-      values[VideoGenerationSettingKeys.requestTimeoutMs],
-      600_000,
-      60_000,
-      1_200_000
-    ),
+    requestTimeoutMs: VideoGenerationRequestTimeoutMs,
   })
 }
 
@@ -171,7 +163,8 @@ export function getMediaGenerationCredentialStatus(
   return {
     kind,
     configuredProviders: status?.configuredProviders ?? [],
-    encryptionAvailable: status?.encryptionAvailable ?? electronSecureStorage.isEncryptionAvailable(),
+    encryptionAvailable:
+      status?.encryptionAvailable ?? appLocalSecureStorage.isEncryptionAvailable(),
   }
 }
 

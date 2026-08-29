@@ -30,7 +30,7 @@
 - `src/main/agent/AgentRunner.ts`：main 侧 agent 执行入口和宿主上下文装配。
 - `src/main/agent/context/ToolContext.ts`：构建工具可见的 main facade。
 - `packages/agent/src/agent/run-context/RunContext.ts`：准备 system prompt、turn context 和 coding signals。
-- `src/main/agent/ModelRuntime.ts`：组合 `@velaros-ai/model` 与 `@velaros-ai/agent` event helper 的 main bridge。
+- `@velaros-ai/agent` 的 `ModelRuntime`：由 `src/main/execution/Runtime.ts` 注入 `ModelRuntimeComposition`。
 - `src/main/agent/CodingSessionTracker.ts`：给包内 tracker 注入 main 工具分类和 workspace path 规则。
 - `packages/agent/src/agent/RoleRegistry.ts`：内置角色、工具白名单和 role prompt（角色引擎已入包）；main 侧 role 桥接在 `src/main/agent/AgentRoleEngine.ts`。
 - `packages/agent/src/agent/SoloLoop.ts`：solo stream loop。

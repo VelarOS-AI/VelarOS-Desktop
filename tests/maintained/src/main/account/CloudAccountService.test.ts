@@ -352,7 +352,7 @@ void describe('CloudAccountService startup request sharing', () => {
     }
   })
 
-  void test('opens website device management without requiring a local session', async () => {
+  void test('opens trusted website account pages without requiring a local session', async () => {
     const opened: string[] = []
     const service = new CloudAccountService(
       'https://cloud.example.com/api',
@@ -370,7 +370,11 @@ void describe('CloudAccountService startup request sharing', () => {
     )
 
     await service.openAccountPage('manageDevices')
-    assert.deepEqual(opened, ['https://velaros.example.com/account/devices'])
+    await service.openAccountPage('credits')
+    assert.deepEqual(opened, [
+      'https://velaros.example.com/account/devices',
+      'https://velaros.example.com/account',
+    ])
   })
 
   void test('submits product feedback with client context and a sanitized ZIP', async () => {

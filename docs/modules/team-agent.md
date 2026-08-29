@@ -5,7 +5,7 @@
 > 包位置提醒：`@velaros-ai/agent`、`@velaros-ai/core` 住 **VelarOS-Platform 单仓**
 > （`../VelarOS-Platform/packages/{agent,core}`）；下文 `packages/**` 路径指该仓内结构，本仓 `packages/` 下不含其源码。
 
-- 派发器：[`src/main/agent/SubAgentDispatcher.ts`](../../src/main/agent/SubAgentDispatcher.ts)
+- 派发器：`@velaros-ai/agent` 的 `SubAgentDispatcher`，由 `src/main/execution/Runtime.ts` 装配
 - 子 Agent 模块：`packages/agent/src/sub-agent/`
 - 工具：`packages/agent/src/tool-library/builtin/DispatchAgent.tool.ts`
 - 类型描述符：Agent 主干不内置 worker 分类学，宿主经 `SubAgentTypeProvider` 注入；契约与解析视图在 `packages/agent/src/sub-agent/SubAgentTypeRegistry.ts`，Desktop 内置单表在 `src/main/agent/DesktopAgentRuntimePolicy.ts` 的 `DesktopSubAgentDescriptors`（mod 贡献走 `src/main/agent/sub-agents/**`）
@@ -83,7 +83,7 @@ ChatExecutionCoordinator
 - `bun run scripts:run check:architecture`
 - `bun run typecheck`
 
-## 遗留 / 后续
+## 后续
 
 旧静态 DAG Team 实现已移除。子 Agent 共享逻辑在 `packages/agent/src/sub-agent/` 与 `packages/agent/src/team/`。
 

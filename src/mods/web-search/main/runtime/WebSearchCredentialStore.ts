@@ -1,13 +1,9 @@
 import { AppError } from '@velaros-ai/core/error'
 
-import { type WebSearchProviderId,WebSearchProviderIds } from '@velaros/ipc'
+import { type WebSearchProviderId, WebSearchProviderIds } from '@velaros/ipc'
 
 import type { SecureStorageAdapter } from '../../../../main/storage/core/SecureStorage'
-import {
-  WebSearchCredentialSettingKeys,
-  WebSearchModId,
-  WebSearchSettingKeys,
-} from '../../contracts'
+import { WebSearchCredentialSettingKeys, WebSearchModId } from '../../contracts'
 
 /** Web Search 对宿主配置的最小需求；不把 ConfigService 的完整返回模型泄漏进 Mod。 */
 export interface WebSearchModSettingsPort {
@@ -20,9 +16,7 @@ function readEncryptedValue(
   provider: WebSearchProviderId
 ): string {
   const values = configService.readModSettings(WebSearchModId)
-  const value =
-    values[WebSearchCredentialSettingKeys[provider]] ??
-    (provider === 'tavily' ? values[WebSearchSettingKeys.legacyEncryptedApiKey] : undefined)
+  const value = values[WebSearchCredentialSettingKeys[provider]]
   return typeof value === 'string' ? value.trim() : ''
 }
 
@@ -64,16 +58,12 @@ export class WebSearchCredentialStore {
 
   public save(provider: WebSearchProviderId, apiKey: string): void {
     if (!this.secureStorage.isEncryptionAvailable())
-      throw new AppError('UNAVAILABLE', '当前系统安全存储不可用，无法保存联网搜索 API key。')
+      throw new AppError('UNAVAILABLE', '当前本地凭据存储不可用，无法保存联网搜索 API key。')
 
     const trimmed = apiKey.trim()
     const encrypted = trimmed ? this.secureStorage.encryptString(trimmed).toString('base64') : ''
     this.configService.patchModSettings(WebSearchModId, {
       [WebSearchCredentialSettingKeys[provider]]: encrypted,
-      // 旧版只有 Tavily 一位密钥；清除 Tavily 时必须连旧位一起清，避免回读时复活。
-      ...(provider === 'tavily' && !trimmed
-        ? { [WebSearchSettingKeys.legacyEncryptedApiKey]: '' }
-        : {}),
     })
   }
 }

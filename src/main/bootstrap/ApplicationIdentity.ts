@@ -6,11 +6,7 @@ const DevelopmentAppDisplayName = 'VelarOS Desktop Dev'
 
 type ApplicationIconVariant = 'production' | 'development'
 
-/**
- * 开发版必须使用独立应用名：Electron 会据此生成 macOS Keychain 的
- * `<app name> Safe Storage` 服务名。若与正式版共用，未签名 Electron.app
- * 创建的固定 cdhash ACL 会让正式签名包在每次读取密钥时触发系统授权弹窗。
- */
+/** 开发版使用独立显示名，便于与正式安装包并行运行时明确区分窗口与进程。 */
 export function resolveAppDisplayName(isPackaged: boolean): string {
   return isPackaged ? PackagedAppDisplayName : DevelopmentAppDisplayName
 }

@@ -39,8 +39,8 @@
 | **VelarOS-Platform**        | 单版本火车 monorepo：kernel / agent / core / model / capabilities / memory / ui / html-artifacts                            | 各域自持域门（`check:<domain>-arch` / `-schemas`，**全量矩阵见 Platform `docs/gate-coverage-matrix.md`**）+ 与本仓同源的 `code-style/*` 写法门（`check:code-style`）；**保留 maintained 测试与 probe** |
 | 三宿主                      | Desktop（Electron）/ Workbench（sibling 仓）/ `velaros serve`（headless）                                                   | 宿主专属能力一律 app 侧 `extends`，不往包接口加必选成员（会 break `LocalSystemKernel`）                                                                                                                |
 
-两仓共用同一套 eslint 本地风格插件（`velaros-style/explicit-public-methods`、
-`velaros-style/no-braced-return-guard`），本文条款默认两仓同效；**只在一仓成立的条款逐条标注**。
+两仓共用 `@velaros-ai/arch-guard/checks/code-style` 的通用写法检查；本文条款默认两仓同效；
+**只在一仓成立的条款逐条标注**。
 
 > **仓拓扑（写路径前必读）**：`@velaros-ai/*` 的唯一权威源是
 > **`../VelarOS-Platform/packages/*`**。平台包按 Agent、Kernel、Model、Memory、Browser、
@@ -85,13 +85,11 @@
 > `现行` `无门（靠评审）`
 
 - 所有函数写返回类型（`现行`，rules.md）。推断能兜住的**局部变量**不写注解。
-- 类方法显式写 `public`（`现行`，`velaros-style/explicit-public-methods` / error，两仓同款）。
+- 类方法显式写 `public`（`现行`，code-style 门，两仓同款）。
 
 ### 1.2 `any`：限，不是禁
 
-**现状差距（必须知道）**：`@typescript-eslint/no-explicit-any` 在两仓都是 `'off'`；本仓
-`src` + `packages` 现存约 **150 处** `any`（`: any` 105 / `<any>` 22 / `any[]` 14 /
-`as any` 9，分布 69 个文件）。所以本文**不写"禁 any"**——那会是一条第一天就被违反的条款。
+本仓允许动态边界使用 `any`，但不把它扩散到业务模型中。
 
 > **规则**：`any` 只用于**动态运行时边界**，范围最小、贴近来源、当场收窄。
 > **判据**：白名单场景 = 第三方事件回调、工具注册表、AST/patch 元数据、`.d.ts` 环境声明、测试
@@ -324,7 +322,7 @@
 > **规则**：一段逻辑里若既有**可能抛/可能失败的动作**（校验、验签、落盘、IPC 广播、跨进程调用），
 > 又有**已产生副作用的动作**（写注册表、占配额、置状态位、发广播），**失败面必须排在副作用之前**。
 > 顺序错了就是"先声明成功、再去验证"。
-> **判据**：typecheck 与 lint **都看不见这类错误**，它只在异常路径上现形，真机电池也未必覆盖——
+> **判据**：静态门**看不见这类错误**，它只在异常路径上现形，真机电池也未必覆盖——
 > 因此只能靠写法纪律与评审。Q5c 一批 8 个 bug 里 **4 个是同一形态**：
 >
 > - `rollback` **先写注册表后验目标目录** → 验不过时注册表已指向装不起来的版本，mod 从清单里消失；
@@ -500,9 +498,8 @@ asRecord/readRecord 克隆，单源 unknownJsonRecord.ts）` → 附录 A A-8（
 ### 4.6 依赖表必须诚实（闭包会持有过期身份）
 
 > **规则**：`useEffect` / `useCallback` / `useMemo` 的依赖表**列全回调体真正用到的外部值**。
-> 要刻意少订阅（只跟某几个字段走）、或目标本来就稳定（ref / store action），**写
-> `// eslint-disable-next-line react-hooks/exhaustive-deps -- <原因>` 显式声明**，不许靠"忘了写"
-> 造成的沉默。
+> 要刻意少订阅（只跟某几个字段走）、或目标本来就稳定（ref / store action），应把稳定性原因写在
+> hook 附近，不许靠"忘了写"造成沉默。
 > **判据**：漏依赖不是性能问题，是**身份问题**——闭包停在上一次渲染，于是拿旧身份去写新数据。
 > 两个真 bug 都是这么来的：
 >
@@ -513,12 +510,12 @@ asRecord/readRecord 克隆，单源 unknownJsonRecord.ts）` → 附录 A A-8（
 >
 > **风险判据**（决定该修还是该棘轮）：依赖项参与**身份判定 / 授权 / 路由 / 落盘 key**的，一律
 > 当 bug 修；纯展示派生值的进棘轮分批清。
-> **假阳性口径**（允许 disable，但必须写原因）：① 目标是 ref（`*Ref`、`*Latest`），它本来就不该
+> **稳定性口径**：① 目标是 ref（`*Ref`、`*Latest`），它本来就不该
 > 触发重跑；② 只挂一次的 mount effect（`[]`）；③ 刻意细粒度订阅 `obj.a`、`obj.b` 而规则要整个
 > `obj`；④ store action / dispatch 等结构上稳定的函数。
 > **反例**：为了消警告把 ref 塞进依赖表——那会让 effect 每帧 detach/attach（浏览器舞台附着链的
 > 已知踩坑）。
-> `现行` `门：check:hook-deps 零告警硬门（规则本体 warn，见附录 A-15）`
+> `现行` `无门（靠评审与 TypeScript）`
 
 ### 4.7 组件规模与拆分判据
 
@@ -651,8 +648,7 @@ asRecord/readRecord 克隆，单源 unknownJsonRecord.ts）` → 附录 A A-8（
 > `check:settings-registry`、`check:shell-contributions`、`check:shell-renderers`、
 > `check:shell-slots-broker`，实现全在 `scripts/checks/*.mjs`）
 > **形状硬约束**：探针本体写 `.mjs`（`scripts/` 下不许放 `.ts`，`门：check:scripts`），但可以 bun
-> 直驱导入 TS 源码；探针不进 eslint 覆盖面（`scripts/**` 被 ignore），所以探针自身的质量靠
-> `check:scripts` 与评审。
+> 直驱导入 TS 源码；探针自身的质量靠 `check:scripts`、TypeScript 与评审。
 
 ### 6.3 门必须机械化，且必须真的挂进链
 
@@ -663,17 +659,14 @@ asRecord/readRecord 克隆，单源 unknownJsonRecord.ts）` → 附录 A A-8（
 >
 > **链路实况（立门前必须知道它跑在哪）**：
 >
-> - `bun run check` = **14 个门 + lint + typecheck**，`&&` 串联、fail-fast：`check:architecture` /
+> - `bun run check` 由架构门、构造级探针和 typecheck 以 `&&` 串联、fail-fast：`check:architecture` /
 >   `check:scripts` / `check:migrations` / `check:sibling-sources` / `check:renderer-model` + 七个
->   构造级探针 + Hook 与死导出零基线硬门（`check:hook-deps` / `check:dead-exports`，附录 A-15/A-16）。
-> - `lint` 自 QG 补门批起是 `eslint . --quiet`（只收 error）——因为唯一的 warn 级规则
->   `react-hooks/exhaustive-deps` 由 `check:hook-deps` 执行零告警纪律。`lint` 保持 `--quiet`，因为
->   规则本体留在 warn 以允许带原因的局部 disable；探针同时断言 eslint 配置里不许出现别的
->   未登记 warn 规则。
+>   构造级探针 + 死导出零基线硬门（`check:dead-exports`，附录 A-16）。
 > - 命令字符串单源 = `scripts/package-scripts/full-root-scripts.mjs`（根 `package.json` 只留少数
 >   入口，经 `scripts/package-scripts/run.mjs` 派发）；中文说明表 = `registry.mjs`。**新门要同时
 >   登记这两处**，否则 `bun run scripts:help` 报"还没有登记中文说明"。
-> - **CI PR 门只跑 `lint` + `check:architecture:verify` + `typecheck`（不是全链）**，全链在 nightly。
+> - **CI PR 门只跑 `check:architecture:verify` + `typecheck`（不是全链）**，全链在 nightly。
+> - root `typecheck` 只调度 `tsconfig/typecheck/` 中的独立增量分区；禁止用 `tsconfig.node.json` / `tsconfig.web.json` 重建整仓单 Program。
 >   所以"只挂 check 不挂 PR 的门"要到夜里才喊红——立门时明确它属于哪一档。
 > - `release:1.0` 用 `--no-baseline` 跑变更面架构检查：**发布不吃存量豁免**。
 >
@@ -682,8 +675,7 @@ asRecord/readRecord 克隆，单源 unknownJsonRecord.ts）` → 附录 A A-8（
 
 ### 6.4 基线只减不增（棘轮）
 
-> **规则**：存量违规冻结进 `.arch-guard/baseline.json`；历史盘点见
-> [debt-census-2026-07.md](./archive/audits/debt-census-2026-07.md)，当前结果以机械门为准；
+> **规则**：存量违规冻结进 `.arch-guard/baseline.json`，当前结果以机械门为准；
 > **数值只准降**。每完成一波清扫，把该面的裸门补成棘轮。
 > **判据**：棘轮让"新代码免疫"与"存量偿还"解耦——不必等清完存量才立门。
 > **配套铁律**：新增豁免不是清扫的合法出口；往 baseline 追加条目要在 commit message 说明理由。
@@ -691,13 +683,13 @@ asRecord/readRecord 克隆，单源 unknownJsonRecord.ts）` → 附录 A A-8（
 >
 > **三种棘轮载体（选哪种看违规的形状）**：
 >
-> | 载体                              | 形态                          | 适用                                 | 实例                                                                         |
-> | --------------------------------- | ----------------------------- | ------------------------------------ | ---------------------------------------------------------------------------- |
-> | `.arch-guard/baseline.json`       | fingerprint 逐条              | arch-guard 能表达的 AST 规则         | `forbid-double-cast-bridge`                                                  |
-> | 软性计数门                        | 无基线，plugin 默认降 warning | 存量大且假阳性风险高、只求"新增可见" | `forbid-swallowed-errors`、`prefer-is-plain-object-over-guarded-record-cast` |
+> | 载体                        | 形态                          | 适用                                 | 实例                                                                         |
+> | --------------------------- | ----------------------------- | ------------------------------------ | ---------------------------------------------------------------------------- |
+> | `.arch-guard/baseline.json` | fingerprint 逐条              | arch-guard 能表达的 AST 规则         | `forbid-double-cast-bridge`                                                  |
+> | 软性计数门                  | 无基线，plugin 默认降 warning | 存量大且假阳性风险高、只求"新增可见" | `forbid-swallowed-errors`、`prefer-is-plain-object-over-guarded-record-cast` |
 >
-> 已清零的规则应删除基线并升级为零容忍硬门；`check:hook-deps` 与 `check:dead-exports`
-> 都已完成该升级，不再接受 `--update`。
+> 已清零的规则应删除基线并升级为零容忍硬门；`check:dead-exports` 已完成该升级，
+> 不再接受 `--update`。
 
 ### 6.5 行为验证 = 真实任务审计 + 按需复跑
 
@@ -748,7 +740,7 @@ asRecord/readRecord 克隆，单源 unknownJsonRecord.ts）` → 附录 A A-8（
 > **判据**：本仓的 commit message 是**判决的第一现场**——Q 系列战役从 commit body 里挖回了大量
 > 未成文判决。message 写清楚，等于给未来的实例留下可检索的判据。
 > `现行` `门：.husky/commit-msg（拒绝 `wip`/`暂存`/`临时`/`update`/`test`/`.`/`-`这类
-无内容 subject；放行`fixup!`/`squash!`）+ .husky/pre-commit（对暂存文件跑 eslint --fix）`
+无内容 subject；放行`fixup!`/`squash!`）`
 > **默认中文**：用户没要求英文时 subject 用中文。
 
 ### 7.4 文档同步义务
@@ -780,7 +772,7 @@ asRecord/readRecord 克隆，单源 unknownJsonRecord.ts）` → 附录 A A-8（
   `.arch-guard/baseline.json`，新增即红；扫描面坐标在 `arch-guard.config.mjs` 一处声明。
   Platform 各域门的全量矩阵见该仓 `docs/gate-coverage-matrix.md`（**门覆盖问题先查那张表**）。
 
-**落点约定**（本仓；Platform 侧对应 `eslint/<domain>.config.mjs` + `scripts/<domain>/check-*.mjs`）：
+**落点约定**（本仓；Platform 侧对应 `arch-guard.config.mjs` + `scripts/<domain>/check-*.mjs`）：
 
 - **语言级通用写法检查** → **公开包** `VelarOS-Arch-Guard/src/checks/code-style/<name>.ts`，注册进
   该目录 `index.ts` 的 `codeStyleChecks`；仓库坐标一律走 options，**不许在规则里硬编码目录名**。
@@ -796,31 +788,29 @@ asRecord/readRecord 克隆，单源 unknownJsonRecord.ts）` → 附录 A A-8（
 
 | #    | 规则                                           | 状态                             | 门 / 落点建议                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ---- | ---------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A-1  | `any` 限白名单边界（§1.2）                     | **可加门**                       | 新增 `code-style/limitAnyToBoundaries`：按目录白名单（`*.d.ts` / 探针 / 注册表 / AST 元数据）+ **fingerprint 棘轮**冻结现存约 150 处；eslint `no-explicit-any` 保持 off（它无法表达白名单）                                                                                                                                                                                                                                                                                                             |
+| A-1  | `any` 限白名单边界（§1.2）                     | **可加门**                       | 新增 `code-style/limitAnyToBoundaries`：按目录白名单（`*.d.ts` / 探针 / 注册表 / AST 元数据）+ **fingerprint 棘轮**冻结存量                                                                                                                                                                                                                                                                                                                                                                             |
 | A-2  | bare `as` 白名单（§1.4）                       | **可加门**                       | 扩 `forbidDoubleCastBridge` 同族新检查：只对**非白名单目录**的 `as` 计数并棘轮；先补基线再收紧（debt-census §1 已有热区排名可当首批基线）                                                                                                                                                                                                                                                                                                                                                               |
 | A-3  | 闭集穷举咬合（§1.7）                           | **部分有门 → 可推广**            | 已有 `velaros/no-enum-dispatch-regression`（`WorkspaceSpaceKind` 硬分派文件集合只准缩小）。推广两条路：① 把该棘轮的"闭集 → 硬分派文件集"参数化，逐个闭集登记；② 构造级探针断言"闭集键集合 == 分派表键集合"，形状照 `kernelAssembly` 探针 ⑥ 段（从白名单反查，不写死枚举）                                                                                                                                                                                                                               |
-| A-4  | 禁裸 `new Error`（§2.1）                       | **可加门（低成本，接近零违规）** | eslint `no-restricted-syntax` 或 code-style 检查；**先清 `WebRead.ts:91` 一处**即可 error 级零豁免落地                                                                                                                                                                                                                                                                                                                                                                                                  |
+| A-4  | 禁裸 `new Error`（§2.1）                       | **可加门（低成本，接近零违规）** | 新增 code-style 检查；**先清 `WebRead.ts:91` 一处**即可 error 级零豁免落地                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | A-5  | 吞异常门缺口（§2.5）                           | **已有门（有缺口）**             | 扩 `forbidSwallowedErrors`：① 覆盖 `.catch()` 链式形态；② 不把"只 log 不处理"当 handled；③ 注入到页面的 JS 模板字符串内的 catch 现为 AST 盲区（`useBrowserPageStageActions.ts` 4 处），需按字符串字面量扫或明确豁免                                                                                                                                                                                                                                                                                     |
 | A-6  | 杂物箱文件（§3.1）                             | **可加门**                       | 检查"单文件导出数 + 顶层主题数"启发式，或简化成**清单式**：把已认定的域契约文件登记白名单，其余 `types.ts`/`utils.ts`/`constants.ts` 命名文件的**新增**一律红                                                                                                                                                                                                                                                                                                                                           |
 | A-7  | 文件规模信号（§3.5）                           | **可加门（限新增）**             | 只对 `git diff` 中**新增文件**设上限（建议 800 行），存量与 i18n locale 表豁免；**不要**对全仓设闸（会当天造 14+ 假违规）                                                                                                                                                                                                                                                                                                                                                                               |
 | A-8  | 转换器单源（§3.7）                             | **可加门**                       | 检查"同一对类型间存在 ≥2 个转换函数"（按函数签名的入/出类型名配对）；debt-census 记 44 个重名转换器可当首批基线                                                                                                                                                                                                                                                                                                                                                                                         |
-| A-9  | TODO 带批次（§5.5）                            | **可加门（零违规可直接 error）** | eslint `no-warning-comments` 定制或 code-style 检查：`TODO` 必须匹配 `TODO\[[^\]]+\]:`，`FIXME` 一律红。实况 7/7 已合规、FIXME 0，落地即零豁免                                                                                                                                                                                                                                                                                                                                                          |
+| A-9  | TODO 带批次（§5.5）                            | **可加门（零违规可直接 error）** | 新增 code-style 检查：`TODO` 必须匹配 `TODO\[[^\]]+\]:`，`FIXME` 一律红。实况 7/7 已合规、FIXME 0，落地即零豁免                                                                                                                                                                                                                                                                                                                                                                                         |
 | A-10 | 引用稳定性（§4.4）                             | **靠评审**                       | 需要跨渲染比较引用，静态不可判；靠 review 与 profiling。（相关但不同的已有门：`prefer-meaningful-use-memo` 拦"返回字面量却挂长依赖表"的假 memo）                                                                                                                                                                                                                                                                                                                                                        |
 | A-11 | 判据类条款（§0.1、§1.1、§3.8、§4.7）           | **靠评审**                       | "类型朴素""职责边界拆分""新增机制先证明"本质是设计判断；机械化会退化成行数/复杂度代理指标，代价高于收益                                                                                                                                                                                                                                                                                                                                                                                                 |
 | A-12 | 门自身的登记完整性（§6.3）                     | **可加门（低成本）**             | `check:scripts` 或新增小检查：断言 `full-root-scripts.mjs` 的 `check:*` 键集合 ⊆ `registry.mjs` 说明表键集合。**当前缺 3 条**（`check:agent-mods` / `check:kernel-assembly` / `check:mod-installer`）——这正是"门骗一层安全感"的同族问题                                                                                                                                                                                                                                                                 |
 | A-13 | 文档链接与索引完整性                           | **已有门**                       | `generic/docs/markdown-link-integrity`（死链）、`docs/markdown-path-lowercase`（文件名小写）、`docs/module-docs-index`（`docs/modules/readme.md` 索引齐）。**本文自身受这三条约束**，改链接后跑 `check:architecture`                                                                                                                                                                                                                                                                                    |
 | A-14 | 复杂核心的导览注释（§5.3b）                    | **靠评审**（弱机械化候选）       | 可机械化的只有**存在性**：为登记在册的「核心文件清单」断言文件头有导览段（≥N 行注释且含不变量/所有权关键词）。**刻意不做强门**：注释质量无法机械判定，硬门只会催生凑字数注释——比没注释更坏（它让读者信任一段没信息的文字）。清单驱动、随 Q 战役各批把自己领地的核心文件登记进去                                                                                                                                                                                                                         |
-| A-15 | 依赖表诚实（§4.6）                             | **已有门（warn + 零容忍探针）**  | `react-hooks/exhaustive-deps` 在 `eslint.config.mjs` 保持 **warn**，便于对稳定 ref / 稳定函数 / 细粒度订阅做带原因的局部裁决；硬门 `check:hook-deps` → `scripts/checks/reactHookDeps.mjs` 独立扫描 renderer，任何未说明告警都直接失败，**没有基线与更新命令**。探针同时守住「eslint 配置里不许出现别的未登记 warn 级规则」，避免 `lint --quiet` 静默吞掉新规则                                                                                                                                          |
-| A-16 | 死导出（只在本文件内用却 export）              | **已有门（零基线硬门）**         | `check:dead-exports` → `scripts/checks/deadExports.mjs`：标识符级全文索引，某个**命名导出**在除自身文件外的全仓源码都不出现即报错；默认导出因可被任意别名消费，不进入该判定。历史存量已于 2026-08-21 清零，基线已删除；`--fix` 可机械去掉已证明多余的命名 export。逃生门 `// check:dead-export-ok <原因>`（形态照 `arch-guard:silent-catch-ok`）                                                                                                                                |
+| A-15 | 依赖表诚实（§4.6）                             | **靠评审**                       | 评审依赖项是否参与身份判定、授权、路由或落盘 key；稳定 ref、store action 与细粒度订阅应在 hook 附近说明原因                                                                                                                                                                                                                                                                                                                                                                                             |
+| A-16 | 死导出（只在本文件内用却 export）              | **已有门（零基线硬门）**         | `check:dead-exports` → `scripts/checks/deadExports.mjs`：标识符级全文索引，某个**命名导出**在除自身文件外的全仓源码都不出现即报错；默认导出因可被任意别名消费，不进入该判定。历史存量已于 2026-08-21 清零，基线已删除；`--fix` 可机械去掉已证明多余的命名 export。逃生门 `// check:dead-export-ok <原因>`（形态照 `arch-guard:silent-catch-ok`）                                                                                                                                                        |
 | A-17 | `isObject` + `as Record` 惯用式（§1.4 / §1.6） | **已有门（软性计数）**           | `velaros/code-style/prefer-is-plain-object-over-guarded-record-cast`：`isObject(x)` 只保证"非 null 的 object"（含数组 / Date / 类实例），所以之后必然还要 `x as Record<string, unknown>` 才能读字段——断言把 TS 踢出这一步。改用 `isPlainObject`（= `isRecord`，core 已有）直接收窄成 `Record<string, unknown>`，断言整条删掉。**不覆盖 `isObject` 的合法用法**（真要接受数组/类实例且之后没有 Record 断言的）。走 plugin 默认降级为 warning（软性计数门，避免误伤"断言目标不是 Record 形态"的边界写法） |
-| A-18 | 副作用排序（§2.9）                             | **可加门（AST，中成本）**        | 检测同一函数体内「注册表 / 计数器 / 状态位写入」与其**后续** `await` 可失败调用的相对位置：写入在前、可失败调用在后 → 报。判据来源 = Q5c 一批 8 个 bug 里 **4 个同形态**（先写后验 ×2、先占后翻 ×1、先播后解析 ×1）。**假阳性面**：确实需要"先占位再校验"的乐观并发写法（应带幂等回滚注释豁免）。**为什么值得做**：这类错误 typecheck 与 lint **全盲**，只在异常路径现形，是本战役发现的最隐蔽形态                                                                                                      |
+| A-18 | 副作用排序（§2.9）                             | **可加门（AST，中成本）**        | 检测同一函数体内「注册表 / 计数器 / 状态位写入」与其**后续** `await` 可失败调用的相对位置：写入在前、可失败调用在后 → 报。判据来源 = Q5c 一批 8 个 bug 里 **4 个同形态**（先写后验 ×2、先占后翻 ×1、先播后解析 ×1）。**假阳性面**：确实需要"先占位再校验"的乐观并发写法（应带幂等回滚注释豁免）。**为什么值得做**：这类错误对现有静态门**全盲**，只在异常路径现形，是本战役发现的最隐蔽形态                                                                                                             |
 
 **已有门（Q 战役扫码时直接引用，勿重复造）**
 
-arch-guard 侧现共 **71 条**注册检查（`bun run check:architecture:list` 为准）：15 条 architecture +
-5 条 bridged legacy + **44 条 `velaros/code-style/*`** + 1 条 prompts + 6 条 generic policy
-（README 写"39 条 code-style"已陈旧）。另有 `scripts/checks/*.mjs` 侧的构造级探针与棘轮（§6.2）。
-下表只列与本文条款直接对应的：
+arch-guard 的实时注册表以 `packages/arch-guard-velaros/src/index.ts` 为准；
+`scripts/checks/*.mjs` 另提供构造级探针与棘轮（§6.2）。下表只列与本文条款直接对应的：
 
 | 本文条款                  | 规则 ID / 门                                                                                                                                                                                                                                                                                                                                                                                                           | severity                                                                          |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
@@ -840,9 +830,9 @@ arch-guard 侧现共 **71 条**注册检查（`bun run check:architecture:list` 
 | §3.6 提示词工具名         | `velaros/prompts/workspace-tool-name-references`                                                                                                                                                                                                                                                                                                                                                                       | error                                                                             |
 | §3.7 转换器/字段抄写      | `forbid-field-remap`（≥8 同名字段）、`canonical-unknown-json-record`                                                                                                                                                                                                                                                                                                                                                   | warning                                                                           |
 | §3.x 显式转换             | `canonical-coercion`（前端 `!!`/`+`、后端 `Boolean()`/`Number()`；禁 `new Boolean/Number/String`）                                                                                                                                                                                                                                                                                                                     | warning                                                                           |
-| §4.1 大对象/扁平总线      | `velaros/object-assembly`（bridged legacy）                                                                                                                                                                                                                                                                                                                                                                            | error                                                                             |
+| §4.1 大对象/扁平总线      | `velaros/object-assembly`                                                                                                                                                                                                                                                                                                                                                                                              | error                                                                             |
 | §4.4 定时器               | `forbid-raw-timers`（须 `TimerScope`/`useTimerScope`）                                                                                                                                                                                                                                                                                                                                                                 | warning                                                                           |
-| §4.6 依赖表诚实           | eslint `react-hooks/exhaustive-deps` + `check:hook-deps` 零告警硬门（A-15）                                                                                                                                                                                                                                                                                                                                            | warn + 探针 error                                                                 |
+| §4.6 依赖表诚实           | 评审与 TypeScript（A-15）                                                                                                                                                                                                                                                                                                                                                                                              | 无门                                                                              |
 | §6.4 死导出棘轮           | `check:dead-exports`（`scripts/checks/deadExports.mjs`，A-16）                                                                                                                                                                                                                                                                                                                                                         | 探针 error                                                                        |
 | §4.x JSX 形态             | `prefer-conditional-jsx-and`、`prefer-boolean-data-attributes`（两条 pin 到 error）、`forbid-class-name-join-arrays`、`prefer-meaningful-use-memo`                                                                                                                                                                                                                                                                     | 前两条 error                                                                      |
 | §4.x renderer 样式/注册表 | `velaros/renderer-styles`、`velaros/renderer-registries`                                                                                                                                                                                                                                                                                                                                                               | error                                                                             |
@@ -851,13 +841,8 @@ arch-guard 侧现共 **71 条**注册检查（`bun run check:architecture:list` 
 | §5.x i18n                 | `generic/i18n/locale-key-parity`（canonical `zh-CN`，**并校验每键 `{param}` 插值集合相等**）、`forbid-iszh-locale-copy-ternary`                                                                                                                                                                                                                                                                                        | error                                                                             |
 | §6.x 迁移/脚本/隔离       | `check:migrations`（版本号唯一且从 001 连续）、`check:scripts`（`// 用途：` 头 + 禁 `.ts`）、`check:sibling-sources`（禁 `../VelarOS-*` 路径引用）、`check:renderer-model`（renderer 不得拉 Node-only 子路径）                                                                                                                                                                                                         | error                                                                             |
 | §7.1 簇所有权             | `velaros/workstream-ownership`                                                                                                                                                                                                                                                                                                                                                                                         | error                                                                             |
-| — eslint（两仓同款）      | `velaros-style/no-braced-return-guard`、`velaros-style/explicit-public-methods`、`@typescript-eslint/no-floating-promises`、`consistent-type-imports`、`return-await(in-try-catch)`、`unused-imports/*`、`simple-import-sort/*`、`no-console`、`eslint-comments/require-description`（**`eslint-disable` 必须带理由**）、`eslint-comments/no-unused-disable`、`no-restricted-imports`（extensions 入口白名单）         | 全 error（`--max-warnings=0`）                                                    |
 
-**两处刻意 `off`，别当成疏漏**：`@typescript-eslint/no-explicit-any`（`any` 由白名单纪律管，见
-§1.2）、`@typescript-eslint/no-non-null-assertion`（`!` 是 house style，另有
-`prefer-tool-context-non-null-assertion` 把 `ctx.execution!` 钉成**推荐**写法）。
-`no-unnecessary-type-assertion` 也是 off——它的 autofix 会破坏
-`optionalWhenLazy(value, () => value!)` 这类回调内的守卫断言。
+`!` 是 house style；`prefer-tool-context-non-null-assertion` 把 `ctx.execution!` 钉成推荐写法。
 
 **两条口径提醒**（写新门前必读）：
 
@@ -898,14 +883,12 @@ arch-guard 侧现共 **71 条**注册检查（`bun run check:architecture:list` 
 
 ### B.3 已知冲突与漂移（本文的裁定）
 
-| 冲突点                            | 各方表述                                                                                                                                                                                                                                                                 | 本文裁定                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 缺席值用 `null` 还是 `undefined`  | kernel-contract §12.6：值的缺席**只用 `null`**（`Nullable<T>`）；rules.md：对外契约用 `LooseOptional<T>`；renderer-rules.md：renderer 内部**优先 `undefined`**；`src/types/velaros-globals.d.ts` 头注释：新代码**优先 `undefined`**，仅 JSON/IPC/DOM ref/序列化用 `null` | **按代码位分档**（§1.5 表）：省略位 = `?`+undefined；值位 = `null`/`Nullable<T>`；renderer 内部缺省态 = undefined；跨界一次归一（`toNullable`/`toOptional`）。三方不是矛盾而是**说的不是同一个位**；唯一真禁令是 `?? undefined` 与来回转换链（有 error 门）。                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| 缺席/守卫原语是"全局"还是具名导入 | rules.md、js-ts-code-style.md、renderer-rules.md 多处写"用**全局** `optionalWhen`/`toOptional`/`isPresent`"、"业务日志默认使用全局 `Log.tag(...)`"；rules.md 另写"运行时代码优先使用 `src/shared/extensions.ts` 提供的原型扩展"                                          | **分两半，以代码为准**：① **纯类型别名确实是 ambient 全局**（`Nullable`/`LooseOptional`/`Nullish`/`PlainObject`，实测 `LooseOptional` 零 import）；② **运行时原语一律具名 import**——实测 195 处 `import { AppError } from '@velaros-ai/core/error'`、243 处从 `@velaros-ai/core` 导入缺席原语与 `Log`；`src/shared/extensions.ts` **已不存在**，`core/extensions` 全局原型污染入口按契约§11 处决清单已拔，Desktop 侧零消费者。故三份文档里"全局运行时原语 / shared/extensions 原型扩展"字样属**文档欠修**（eslint 仍留 5 条 extensions 入口白名单是历史兜底，不代表现行写法），Q 系列顺手修正；`forbid-global-this-velaros-globals` 禁的是 `globalThis.X` 写法，不是要求你改成 import——两件事别混。 |
-| "禁 `any`"                        | 多处口头判决                                                                                                                                                                                                                                                             | **不成立为禁令**：两仓 eslint `no-explicit-any` 均 `off`，存量约 150 处。本文写成"限白名单边界 + 建议加棘轮"（§1.2 / A-1）。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `!` 非空断言                      | 直觉上"应禁"                                                                                                                                                                                                                                                             | **明确许可**：两仓 `no-non-null-assertion` 均 `off`；js-ts-code-style 明写内部不变量优先用局部 `!`，且**不要**为回避 `!` 写一串 guard return。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| 文件行数上限                      | 直觉上"应设"                                                                                                                                                                                                                                                             | **不设全仓硬闸**：全仓无任何行数门，14+ 文件超 1000 行且最大两个是 i18n locale 表。改为 800 行**信号** + 建议只对新增文件设棘轮（§3.5 / A-7）。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| 单测层                            | Desktop"不设单测层" vs Platform 有 `tests/**/maintained` + `probe:*`                                                                                                                                                                                                     | **按仓分档**（§6.1）：Desktop 判决**不外溢** Platform。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| 门覆盖按仓分档                    | 本文附录 A 的门大多以 Desktop 落点书写，易被读成「两仓同覆盖」                                                                                                                                                                                                           | **按仓分档**：语言级 `code-style/*` 37 条**两仓共依公开包**（判据单源，力度可各自钉）；`velaros/*` 架构族**只在 Desktop**；Platform 的域门（`check:*-arch` / `-schemas` / `probe:*`）**只在 Platform**，本仓无对应物。任何「我们有门吗」先查 Platform `docs/gate-coverage-matrix.md` 与本文附录 A 两张表，别按单仓印象推断。                                                                                                                                                                                                                                                                                                                                                                        |
-| `check:schemas`                   | 部分文档仍列在本仓 check 链                                                                                                                                                                                                                                              | **已退役**（2026-07-24 拆仓硬切）：schema 完整性门归 Platform 各域自持（`check:*-schemas`）。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| arch-guard 规则数                 | `packages/arch-guard-velaros/README.md` 写"71 条注册检查"                                                                                                                                                                                                                | **实况（2026-08-07 实测 `bun run check:architecture:list` 自报行）：注册总数 71 条**，其中 code-style 家族 **44 条 = 公开包 `code-style/*` 37 条 + 本仓 `velaros/code-style/*` 7 条**、`docs/*` 3 条（link-integrity / path-lowercase / module-docs-index）、其余为架构与领域边界检查（2026-08-07 新增 `velaros/main-bundle-platform-packages`，架构族 14→15）。`prefer-prototype-extensions` 已改名 `prefer-emptiness-helpers`，`forbid-double-as-any` 是 legacy opt-in **未注册**（现由公开包导出但不入默认数组）。以 `src/index.ts` 注册数组为准。**注意口径**：这 71 是"注册检查数"，不等于 grep 命中数，也不等于会报违规的检查数（一次全量跑只有约 28 个检查产出违规）。                       |
+| 冲突点                            | 各方表述                                                                                                                                                                                                                                                                 | 本文裁定                                                                                                                                                                                                                                                                                                                     |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 缺席值用 `null` 还是 `undefined`  | kernel-contract §12.6：值的缺席**只用 `null`**（`Nullable<T>`）；rules.md：对外契约用 `LooseOptional<T>`；renderer-rules.md：renderer 内部**优先 `undefined`**；`src/types/velaros-globals.d.ts` 头注释：新代码**优先 `undefined`**，仅 JSON/IPC/DOM ref/序列化用 `null` | **按代码位分档**（§1.5 表）：省略位 = `?`+undefined；值位 = `null`/`Nullable<T>`；renderer 内部缺省态 = undefined；跨界一次归一（`toNullable`/`toOptional`）。三方不是矛盾而是**说的不是同一个位**；唯一真禁令是 `?? undefined` 与来回转换链（有 error 门）。                                                                |
+| 缺席/守卫原语是"全局"还是具名导入 | rules.md、js-ts-code-style.md、renderer-rules.md 多处写"用**全局** `optionalWhen`/`toOptional`/`isPresent`"、"业务日志默认使用全局 `Log.tag(...)`"；rules.md 另写"运行时代码优先使用 `src/shared/extensions.ts` 提供的原型扩展"                                          | **分两半，以代码为准**：① **纯类型别名确实是 ambient 全局**（`Nullable`/`LooseOptional`/`Nullish`/`PlainObject`）；② **运行时原语一律具名 import**。`forbid-global-this-velaros-globals` 禁的是 `globalThis.X` 写法，不是要求改成 import。                                                                                   |
+| "禁 `any`"                        | 多处口头判决                                                                                                                                                                                                                                                             | **不成立为禁令**：本文写成"限白名单边界 + 建议加棘轮"（§1.2 / A-1）。                                                                                                                                                                                                                                                        |
+| `!` 非空断言                      | 直觉上"应禁"                                                                                                                                                                                                                                                             | **明确许可**：js-ts-code-style 明写内部不变量优先用局部 `!`，且**不要**为回避 `!` 写一串 guard return。                                                                                                                                                                                                                      |
+| 文件行数上限                      | 直觉上"应设"                                                                                                                                                                                                                                                             | **不设全仓硬闸**：全仓无任何行数门，14+ 文件超 1000 行且最大两个是 i18n locale 表。改为 800 行**信号** + 建议只对新增文件设棘轮（§3.5 / A-7）。                                                                                                                                                                              |
+| 单测层                            | Desktop"不设单测层" vs Platform 有 `tests/**/maintained` + `probe:*`                                                                                                                                                                                                     | **按仓分档**（§6.1）：Desktop 判决**不外溢** Platform。                                                                                                                                                                                                                                                                      |
+| 门覆盖按仓分档                    | 本文附录 A 的门大多以 Desktop 落点书写，易被读成「两仓同覆盖」                                                                                                                                                                                                           | **按仓分档**：语言级 `code-style/*` 37 条**两仓共依公开包**（判据单源，力度可各自钉）；`velaros/*` 架构族**只在 Desktop**；Platform 的域门（`check:*-arch` / `-schemas` / `probe:*`）**只在 Platform**，本仓无对应物。任何「我们有门吗」先查 Platform `docs/gate-coverage-matrix.md` 与本文附录 A 两张表，别按单仓印象推断。 |

@@ -31,7 +31,6 @@ package-lock.json
 Thumbs.db
 
 .vite/
-.eslintcache
 
 .data
 .idea
@@ -44,8 +43,6 @@ Thumbs.db
 .codegraph/
 dist-skills/
 # 临时测试只留在本机；长期回归测试统一跟踪在 tests/maintained。
-/tests/temporary/*
-!/tests/temporary/.gitkeep
 # electron-builder 打包产物
 release/
 

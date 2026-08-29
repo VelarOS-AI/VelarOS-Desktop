@@ -252,12 +252,5 @@ function compactHookTranscriptMessage(message: unknown): Record<string, unknown>
   }
 }
 
-export {
-  coerceChatHookSessionRecord,
-  compactHookDebugTurn,
-  compactHookTranscriptMessage,
-  fullHookDebugTurn,
-  parseChatHookSessionRecord,
-  projectHookSessionContextState,
-}
+export { coerceChatHookSessionRecord, compactHookTranscriptMessage, parseChatHookSessionRecord, projectHookSessionContextState }
 export type { ChatHookTranscriptData }

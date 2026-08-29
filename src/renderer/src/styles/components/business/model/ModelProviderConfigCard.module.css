@@ -1,58 +1,34 @@
 @reference "../../../../index.css";
 
-/*
- * 本卡此前自带一套私有宽度刻度（212px / 420px），与设置页那套一刀切并行存在——
- * 同一个问题两处写法，改一边另一边不动。现在一律引用 `SettingsCard` 暴露的共享刻度
- * （见 `@velaros-ai/ui` product.css 的 `--settings-control-w-*`），本文件不再自定义宽度。
- *
- * 保留这一个变量名只是因为 API Key 的状态图标要按控件宽度定位，需要一个可引用的长度。
- */
 .root {
-  /*
-   * 整卡一个宽度（`md`）：四行全是文本类字段，混档的后果就是一列参差不齐的框。
-   * 不用 `lg`——为了 Base URL 最后几个字符把整列撑到 420px，代价是每一行都变成大方块。
-   */
-  --model-provider-control-width: var(--settings-control-w-md);
+  --model-provider-api-key-action-width: 96px;
 }
 
 .apiKeyRow {
   @apply flex items-center gap-2;
-  position: relative;
-}
-
-.adapterFileRow {
-  @apply flex min-w-0 items-center gap-2;
-}
-
-.hiddenInput {
-  display: none;
-}
-
-.adapterFilename {
-  @apply min-w-0 truncate text-muted-foreground;
-  font-size: var(--ui-font-body-sm);
-  line-height: var(--ui-line-compact);
+  width: 100%;
+  min-width: 0;
 }
 
 .apiKeyInputWrap {
   position: relative;
-  /* 与同卡其它控件同宽：本行是「输入框 + 验证按钮」，输入框吃掉按钮以外的全部宽度。 */
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
 }
 
 .apiKeyInput {
   width: 100%;
+  min-width: 0;
 }
 
 .apiKeyRowWithStatus .apiKeyInput {
-  padding-right: var(--velar-input-padding-inline, 11px);
+  padding-right: 36px;
 }
 
 .apiKeyStatusOverlay {
   position: absolute;
   top: 50%;
-  left: min(calc(var(--model-provider-control-width) - 28px), calc(100% - 28px));
+  right: 11px;
   z-index: 2;
   display: inline-flex;
   width: 18px;
@@ -61,6 +37,12 @@
   justify-content: center;
   pointer-events: none;
   transform: translateY(-50%);
+}
+
+.apiKeyAction {
+  width: var(--model-provider-api-key-action-width);
+  min-width: var(--model-provider-api-key-action-width);
+  flex: 0 0 var(--model-provider-api-key-action-width);
 }
 
 .apiKeyStateIcon {
@@ -99,14 +81,13 @@
     width: 100%;
   }
 
-  .apiKeyRow,
-  .adapterFileRow {
+  .apiKeyRow {
     @apply flex-col items-stretch;
   }
 
-  .apiKeyStatusOverlay {
-    top: calc(var(--ui-control-height-xs) / 2);
-    right: 11px;
-    left: auto;
+  .apiKeyAction {
+    width: 100%;
+    min-width: 0;
+    flex-basis: auto;
   }
 }

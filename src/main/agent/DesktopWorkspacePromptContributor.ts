@@ -6,9 +6,7 @@ import {
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
 
 import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
-import {
-  isWorkspaceSpaceKind,
-} from '@shared/capabilities/DesktopCapabilityScopes'
+import { isWorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
 const DesktopWorkspacePromptContributor: CapabilityPromptContributor = {
   id: 'velaros.desktop.active-workspace',

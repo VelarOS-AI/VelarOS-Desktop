@@ -20,7 +20,6 @@
 import { BrowserAutoSnapshotService } from '@mods/browser/main/BrowserSnapshot'
 import { BrowserUserScriptService } from '@mods/browser/main/BrowserUserScriptService'
 import { selectBrowserWebAuthnAccount } from '@mods/browser/main/security/BrowserWebAuthnAccountSelection'
-import type { ToolFeedbackApi } from '@mods/feedback/main/context/FeedbackContextTypes'
 import {
   normalizeWorkspaceRelativePath,
   ProjectKernelExternalTouchCooldownMs,
@@ -50,6 +49,7 @@ import {
   type RunnerToolContextBuilder,
   SoloExecutionService,
   SoloStreamLoop,
+  SubAgentDispatcher,
   SubAgentGuidanceRelayRegistry,
   TeamModelRouter,
   TurnRunner,
@@ -75,6 +75,7 @@ import { AgentRoleEngine } from '../agent/AgentRoleEngine'
 import { createDesktopContextDistiller } from '../agent/context/ContextDistillerWiring'
 import { type CodingContextSignals, ToolContextBuilder } from '../agent/context/ToolContext'
 import { customAgentFileStore } from '../agent/custom-agents/CustomAgentFileStore'
+import type { ToolFeedbackApi } from '../feedback/FeedbackContextTypes'
 import {
   createDesktopAgentCapabilityPorts,
   createDesktopTeamModelRoutingPort,
@@ -88,7 +89,6 @@ import {
   skillFileStore,
 } from '../agent/skills'
 import { desktopSubAgentTypeProvider, modSubAgentTypeProvider } from '../agent/sub-agents'
-import { SubAgentDispatcher } from '../agent/SubAgentDispatcher'
 import { SubAgentGuidanceRelayService } from '../agent/SubAgentGuidanceRelayService'
 import type {
   ExecutionRuntime,
@@ -254,27 +254,30 @@ function createExecutionRuntime(
   // the injected Kernel capability both receive this same runtime instance.
   const computerRuntime = new ComputerSidecarManager()
   let systemPointerAvailability = { available: false, checkedAt: 0 }
-  const browserRuntime = new ElectronBrowserRuntime({
-    systemPointerDriver: {
-      move: async ({ x, y, durationMs }) => {
-        const now = Date.now()
-        if (now - systemPointerAvailability.checkedAt >= 10_000) {
-          const availability = await computerRuntime.ensureAvailable()
-          systemPointerAvailability = { available: availability.available, checkedAt: now }
-        }
-        if (!systemPointerAvailability.available) return false
+  const browserRuntime = new ElectronBrowserRuntime(
+    {
+      systemPointerDriver: {
+        move: async ({ x, y, durationMs }) => {
+          const now = Date.now()
+          if (now - systemPointerAvailability.checkedAt >= 10_000) {
+            const availability = await computerRuntime.ensureAvailable()
+            systemPointerAvailability = { available: availability.available, checkedAt: now }
+          }
+          if (!systemPointerAvailability.available) return false
 
-        try {
-          await computerRuntime.mouseMove(x, y, { durationMs })
-          return true
-        } catch {
-          // arch-guard:silent-catch-ok 浏览器动作继续使用合成输入和统一兜底光标。
-          systemPointerAvailability = { available: false, checkedAt: Date.now() }
-          return false
-        }
+          try {
+            await computerRuntime.mouseMove(x, y, { durationMs })
+            return true
+          } catch {
+            // arch-guard:silent-catch-ok 浏览器动作继续使用合成输入和统一兜底光标。
+            systemPointerAvailability = { available: false, checkedAt: Date.now() }
+            return false
+          }
+        },
       },
     },
-  }, turnContextAppendHub)
+    turnContextAppendHub
+  )
   const rendererIpcTrustedOrigins = resolveTrustedRendererIpcOrigins()
   const browserAutoSnapshotService = new BrowserAutoSnapshotService(
     workspaceRuntime.workspaceRootService,
@@ -375,7 +378,7 @@ function createExecutionRuntime(
           apiKey: chatConfig.apiKey,
           baseURL: chatConfig.baseURL,
         },
-        systemPromptAppend: chatConfig.systemPromptAppend,
+        systemPromptAppend: '',
       }
     },
     get systemConfig() {

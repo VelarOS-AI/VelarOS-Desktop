@@ -56,5 +56,5 @@ or update one entry in `ChatManualSmokeTestConfig`.
 ## Backend Boundary
 
 These surfaces do not define shared DTOs, preload APIs, IPC channels or stream
-events. When a backend contract changes, keep compatibility in a hook or adapter
-before changing the surface props.
+events. When a backend contract changes, coordinate the hook or adapter boundary before changing
+the surface props.

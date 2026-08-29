@@ -63,10 +63,7 @@ export function useGitCommitPanel(
   sessionId: string,
   refresh: () => Promise<void>,
   onRepositoryChanged?: () => Promise<void> | void,
-  options: Pick<
-    DesktopProjectGitRemoteActionRequest,
-    'githubToken' | 'privateKeyPath' | 'sshKeyPath'
-  > = {}
+  options: Pick<DesktopProjectGitRemoteActionRequest, 'githubToken' | 'privateKeyPath'> = {}
 ): GitCommitPanelState & GitCommitPanelActions {
   const { locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const gitActions = useProjectGitActions(sessionId)

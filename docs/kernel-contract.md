@@ -568,9 +568,6 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
   ApprovalPort 默认 deny 替代事故式拒绝。
 - **`MemoryDatabaseProvider.getInstance()`**（历史 `packages/memory/src/Types.ts`，把 host 的 SQLite
   实例递进记忆库）：换 `dataRoot` 路径 + 产品自开自管的库，这是五物理根落地第一前提。
-- **死文档 + 死代码同清**：`docs/web-agent-bridge.md` 的 desktop-owned 双模式表（代码已死，
-  `WebConversationSurfaceOwner='provider'` 独值）+ 插件端 `@deprecated conversation_message` 回滚保留段。
-
 ---
 
 ## 12. 命名与包组织原则（用户裁决，2026-07-23）
@@ -629,7 +626,7 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
 8. **对象与状态纪律**（2026-07-23）：对象**按域分片，不按时间生长**——给已有 N 字段的扁平对象
    追加字段前必须先归域（进既有分片或立新分片），"加个东西就往里堆"是被 arch-guard
    大对象/扁平解构检查抓的行为（历史盘点见
-   [debt-census-2026-07.md](./archive/audits/debt-census-2026-07.md)，当前结果以机械门为准）。
+   当前结果以机械门为准）。
    状态**单一所有者**：一份
    状态只有一个权威源，组件接收**按域投影**而非整桶透传；穿传超过两层 = 该状态放错了家的
    信号，搬家不加中继。**禁重复状态**：能从权威源推导的一律推导（派生/selector），不复制
@@ -660,7 +657,7 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
   注册工作区 + 开窗聚焦 + ready 握手）；headless / 执行层 host **豁免**（不改变原 mandate 的 Desktop
   范围，只是明确它不外溢到无界面 host）。
 - **BYOK 免登录 + 登录解锁托管面混合制**：纯 BYOK 免登录会掏空托管定价权，故 BYOK 可免登录使用，
-  托管模型额度 / 云能力需登录解锁。BYOK 明文 `settings.json` 从不进 safeStorage（headless 零新增债）。
+  托管模型额度 / 云能力需登录解锁。BYOK 密文留在设置分片，主密钥由 Desktop 应用私有数据目录持有。
 - **破坏性命令硬门化经 ApprovalPort 表达**：不在内核枚举 UI，机制在 Ring 0、策略在 Ring 1、UI 在 Ring 3。
 - **商业模式（2026-07-23 用户裁决）**：**软件本体免费**——kernel 与全部基础功能免费开放；
   收费面只有两个：①云端服务（托管模型 / 同步 / 座位等，用户自愿选择）②**特殊付费插件**
@@ -680,7 +677,7 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
 - 每个平台包由所属领域自治，入包前必须符合 §12 的包边界。
 - 跨包消费只走公开 exports，禁止 sibling 源码与 `src` 深路径 import。
 - Core、Kernel contracts、runtime、client 和 serve 分别通过独立消费者测试，防止声明文件或子路径泄漏实现。
-- Desktop、Workbench 与 Extension 都必须通过自身的类型、lint、契约探针和产品装配验证。
+- Desktop、Workbench 与 Extension 都必须通过自身的类型、契约探针和产品装配验证。
 - 任何合流点都要重跑受影响的完整链路，单包通过不代表组合通过。
 
 ---

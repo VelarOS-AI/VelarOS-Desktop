@@ -4,9 +4,8 @@ import type {
   ChatPromptFeatureId,
   TextBlock,
   ThinkingBlock,
-  ThinkingDepth,
 } from '@velaros-ai/agent/protocol'
-import { isObject, toNullable, toOptional } from '@velaros-ai/core'
+import { toNullable, toOptional } from '@velaros-ai/core'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
 import {
@@ -24,7 +23,6 @@ import type {
   ChatFolderMemberExecutionBinding,
   ChatRuntimeState,
   ChatSession,
-  ChatWorkspaceContext,
 } from '@hooks/chat'
 
 import { createCheckpointTimeline } from './conversationCheckpoints.pure'
@@ -113,11 +111,6 @@ export const createSystemNoticeMessage = (input: {
   id: genId(),
   role: 'user',
   conversationKind: 'system-notice',
-  // 降级标记，给读不懂 'system-notice' 的旧版本用：它们的 resolveChatMessageConversationKind
-  // 在白名单未命中时回落到 `guidanceStatus ? 'run-guidance' : 'turn-input'`——不带这个字段就会
-  // fail **open**（判成 turn-input，通知长出回溯按钮、还成为翻页与分节的轮边界）。
-  // 新版本先查 conversationKind，读到的仍是 'system-notice'，不受影响。
-  guidanceStatus: 'sent',
   blocks: [makeTextBlock(input.summary), makeTextBlock(input.detail)],
   timestamp: input.timestamp ?? Date.now(),
 })
@@ -176,7 +169,7 @@ export const createRuntimeState = (): ChatRuntimeState => ({
 })
 
 type WorkspaceContextRuntimeFields = Omit<
-  ChatWorkspaceContext,
+  ChatSession,
   | 'id'
   | 'folderId'
   | 'title'
@@ -197,7 +190,7 @@ type WorkspaceContextRuntimeFields = Omit<
   | 'updatedAt'
 >
 
-const createEmptyContextViewStore = (): ChatWorkspaceContext['contextViewStore'] => ({
+const createEmptyContextViewStore = (): ChatSession['contextViewStore'] => ({
   activeViewId: null,
   views: [],
   maxViews: 8,
@@ -218,8 +211,6 @@ const createWorkspaceContextRuntimeFields = (createdAt: number): WorkspaceContex
   executionGraph: null,
   workerThreads: [],
   checkpoints: createCheckpointTimeline(),
-  headSnapshot: null,
-  branches: [],
   activeBranchId: `main-${createdAt}`,
   workspaceSourceRoot: null,
   messagePaging: {
@@ -277,7 +268,7 @@ function createWorkspaceContext({
   workspaceVersion = 0,
   createdAt = Date.now(),
   updatedAt = createdAt,
-}: CreateWorkspaceContextOptions = {}): ChatWorkspaceContext {
+}: CreateWorkspaceContextOptions = {}): ChatSession {
   const normalizedRootPath = toNullable(rootPath?.trim())
   // 空间可组装（宪章 §2）：站点 URL/标题派生/目标模式能力位均查空间 descriptor，不再按枚举硬分派。
   const spaceDescriptor = getWorkspaceSpaceDescriptor(space)
@@ -316,14 +307,11 @@ export function createFolder({
   id = genSessionId(),
   createdAt = Date.now(),
   title = '',
-  executionBinding = null,
   memberExecutionBindings = [],
 }: {
   id?: string
   createdAt?: number
   title?: string
-  /** @deprecated 绑定已下沉到成员；这一格只为读存量数据保留，新建 folder 不要传。 */
-  executionBinding?: LooseOptional<ChatFolderExecutionBinding>
   memberExecutionBindings?: ChatFolderMemberExecutionBinding[]
 } = {}): ChatFolder {
   const normalizedTitle = title.trim()
@@ -335,7 +323,6 @@ export function createFolder({
     sidebarOrder: null,
     archivedAt: null,
     archivedMembers: [],
-    executionBinding,
     memberExecutionBindings,
     createdAt,
     updatedAt: createdAt,
@@ -362,50 +349,7 @@ interface CreateSessionOptions {
 }
 
 /** 创建一个工作区固定的成员会话（ChatSession）。 */
-export function createSession(options?: CreateSessionOptions): ChatSession
-/** @deprecated 旧位置参数签名，仅供既有测试夹具调用。 */
-export function createSession(
-  id: string,
-  createdAt?: number,
-  thinkingDepth?: unknown,
-  selectedModel?: string,
-  selectedProvider?: Nullable<ChatProviderId>,
-  toolSurfaceProfile?: unknown,
-  legacyRunProfile?: unknown,
-  legacyAutoMemory?: unknown,
-  goalMode?: boolean,
-  legacyProjectSandbox?: unknown,
-  pureChatMode?: boolean,
-  space?: WorkspaceSpaceKindValue,
-  projectRef?: Nullable<string>
-): ChatSession
-export function createSession(
-  arg?: string | CreateSessionOptions,
-  legacyCreatedAt?: number,
-  _thinkingDepth?: unknown,
-  legacySelectedModel?: string,
-  legacySelectedProvider?: Nullable<ChatProviderId>,
-  _toolSurfaceProfile?: unknown,
-  _legacyRunProfile?: unknown,
-  _legacyAutoMemory?: unknown,
-  legacyGoalMode?: boolean,
-  _legacyProjectSandbox?: unknown,
-  legacyPureChatMode?: boolean,
-  legacySpace?: WorkspaceSpaceKindValue,
-  legacyProjectRef?: Nullable<string>
-): ChatSession {
-  const options: CreateSessionOptions = isObject(arg)
-    ? arg
-    : {
-        id: arg,
-        createdAt: legacyCreatedAt,
-        selectedModel: legacySelectedModel,
-        selectedProvider: legacySelectedProvider,
-        goalMode: legacyGoalMode,
-        pureChatMode: legacyPureChatMode,
-        space: legacySpace,
-        projectRef: legacyProjectRef,
-      }
+export function createSession(options: CreateSessionOptions = {}): ChatSession {
   const id = options.id ?? genSessionId()
   const folderId = toNullable(options.folderId?.trim()) ?? id
   return createWorkspaceContext({
@@ -427,8 +371,6 @@ export function createSession(
 interface CreateFreshSessionOptions {
   id?: string
   createdAt?: number
-  /** @deprecated current sessions derive runtime strategy from runProfile. */
-  thinkingDepth?: ThinkingDepth
   goalMode?: boolean
   pureChatMode?: boolean
   executionBinding?: LooseOptional<ChatFolderExecutionBinding>
@@ -475,12 +417,4 @@ export function createFreshFolder({
     },
     session,
   }
-}
-
-/** @deprecated 用 createFreshFolder。保留薄封装便于逐步迁移调用点。 */
-export function createFreshSession(options: CreateFreshSessionOptions = {}): {
-  folder: ChatFolder
-  session: ChatSession
-} {
-  return createFreshFolder(options)
 }

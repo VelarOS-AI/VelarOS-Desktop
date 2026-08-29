@@ -6,15 +6,11 @@ import type {
   SystemRevealPathResult,
 } from '@velaros-ai/system'
 
-import type {
-  DesktopIntegrationCapabilityId,
-  DesktopIntegrationDescriptor,
-  SystemOpenPathOptions,
-} from '@velaros/ipc'
+import type { DesktopIntegrationCapabilityId, DesktopIntegrationDescriptor } from '@velaros/ipc'
 
 interface SystemIntegration {
   readonly descriptor: DesktopIntegrationDescriptor
-  openPath?: (path: string, options?: SystemOpenPathOptions) => Promise<SystemOpenPathResult>
+  openPath?: (path: string) => Promise<SystemOpenPathResult>
   revealPath?: (path: string) => Promise<SystemRevealPathResult>
   openApplication?: (
     application: string,

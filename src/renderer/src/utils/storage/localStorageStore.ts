@@ -48,8 +48,9 @@ function resolveFallback<T>(fallback: T | (() => T)): T {
   return isFunction(fallback) ? fallback() : cloneFallbackValue(fallback)
 }
 
-function resolveStorage(storage?: StorageLike): StorageLike {
-  return storage ?? window.localStorage
+function resolveStorage(storage?: StorageLike): StorageLike | null {
+  if (storage) return storage
+  return window.localStorage
 }
 
 function logStorageError(
@@ -82,7 +83,9 @@ export function createLocalStorageJsonStore<T>({
 }: LocalStorageJsonStoreOptions<T>): LocalStorageJsonStore<T> {
   const read = (storageOverride?: StorageLike): T => {
     try {
-      const raw = resolveStorage(storageOverride ?? storage).getItem(key)
+      const resolvedStorage = resolveStorage(storageOverride ?? storage)
+      if (!resolvedStorage) return resolveFallback(fallback)
+      const raw = resolvedStorage.getItem(key)
       if (!raw) return resolveFallback(fallback)
 
       const parsed = JSON.parse(raw)
@@ -96,7 +99,9 @@ export function createLocalStorageJsonStore<T>({
 
   const write = (value: T, storageOverride?: StorageLike): void => {
     try {
-      resolveStorage(storageOverride ?? storage).setItem(key, JSON.stringify(value))
+      const resolvedStorage = resolveStorage(storageOverride ?? storage)
+      if (!resolvedStorage) return
+      resolvedStorage.setItem(key, JSON.stringify(value))
     } catch (error) {
       log.warn(writeErrorMessage ?? 'localStorage write failed', { key, error })
       logStorageError(storeLog, writeErrorLevel, writeErrorMessage, key, error)
@@ -111,7 +116,9 @@ export function createLocalStorageJsonStore<T>({
 
   const remove = (storageOverride?: StorageLike): void => {
     try {
-      resolveStorage(storageOverride ?? storage).removeItem(key)
+      const resolvedStorage = resolveStorage(storageOverride ?? storage)
+      if (!resolvedStorage) return
+      resolvedStorage.removeItem(key)
     } catch (error) {
       log.warn(removeErrorMessage ?? 'localStorage remove failed', { key, error })
       logStorageError(storeLog, removeErrorLevel, removeErrorMessage, key, error)

@@ -4,11 +4,7 @@ import { isArray, isPresent, isString, optionalWhenLazy, toOptional } from '@vel
 import type { Result } from '@velaros-ai/core/result'
 
 import type { ChatConfig, DesktopBrowserConfig, DesktopProjectConfig } from '@velaros/ipc'
-import {
-  type DesktopProjectRootAddOptions,
-  type SystemConfig,
-  type SystemOpenPathOptions,
-} from '@velaros/ipc'
+import { type DesktopProjectRootAddOptions, type SystemConfig } from '@velaros/ipc'
 import { ConfigKey } from '@velaros/ipc'
 import {
   IpcChannel,
@@ -402,7 +398,6 @@ export const rendererIpc = {
     listProviderModels: (request) => invokeIpc(IpcChannel.Model_ListProviderModels, request),
     validateProviderRuntime: (request) =>
       invokeIpc(IpcChannel.Model_ValidateProviderRuntime, request),
-    listDefaultEditors: () => invokeIpc(IpcChannel.System_ListDefaultEditors),
     refreshShellEnvironment: () => invokeIpc(IpcChannel.System_RefreshShellEnvironment),
     installSystemTool: (request) => invokeIpc(IpcChannel.System_InstallTool, request),
     openMicrophoneSettings: () => invokeIpc(IpcChannel.System_OpenMicrophoneSettings),
@@ -456,11 +451,10 @@ export const rendererIpc = {
   },
   system: {
     pickDirectory: () => invokeIpc(IpcChannel.System_PickDirectory),
-    openPath: (sessionId, path, options?: SystemOpenPathOptions) =>
+    openPath: (sessionId, path) =>
       invokeIpc(IpcChannel.System_OpenPath, {
         sessionId,
         path,
-        editor: options?.editor,
       }),
     revealPath: (sessionId, path) => invokeIpc(IpcChannel.System_RevealPath, { sessionId, path }),
     setSystemWorkspaceActive: (sessionId) =>
@@ -549,7 +543,6 @@ export const rendererIpc = {
         action,
         githubToken: options?.githubToken,
         privateKeyPath: options?.privateKeyPath,
-        sshKeyPath: options?.sshKeyPath,
       }),
     performProjectGitFileAction: (sessionId, path, action) =>
       invokeIpc(IpcChannel.Project_PerformGitFileAction, {

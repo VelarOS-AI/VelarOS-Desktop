@@ -1,7 +1,7 @@
 # VelarOS Desktop 文档中心
 
 > 本页只索引当前仍承担职责的文档。当前事实按“代码与机械门 → owner 文档 → 方向文档”的顺序裁决；
-> 历史设计、审计、计划和迁移记录统一进入 [archive/readme.md](./archive/readme.md)。
+> 文档只保留当前产品与工程契约。
 
 ## 先读这六份
 
@@ -65,7 +65,6 @@
 | [ai-guide-control-plane.md](./ai-guide-control-plane.md) | 产品引导控制面 |
 | [onboarding-tour.md](./onboarding-tour.md) | 首次使用引导 |
 | [brand.md](./brand.md) | 品牌、文案与视觉口径 |
-| [history.md](./history.md) | 产品与技术发展史入口 |
 
 ## 工程规范与前端
 
@@ -109,5 +108,4 @@
 ## 文档生命周期
 
 - 活跃文档必须描述当前代码或已确认契约，改代码时同步更新。
-- 一次性计划、日期化审计、被替代设计和迁移记录进入 [archive](./archive/readme.md)，不参与当前架构裁决。
 - 新文档必须有唯一 owner，并在本页或子目录索引中登记；能更新现有文档时不新建第二份真相。

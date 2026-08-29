@@ -241,8 +241,7 @@ function buildCategoryGroups(
 /**
  * 按布局规格拼一张卡。
  *
- * 卡片文案默认查规格 id 对应的分类文案表；合并后语义已经不等于任何单个运行时分类时
- * （记忆 + 知识），才用规格上的 `titleKey` / `descriptionKey` 覆盖。
+ * 卡片文案统一查规格 id 对应的分类文案表，与单分类卡保持同一套呈现规则。
  */
 function buildCardCategory(
   spec: ToolCatalogCardSpec,
@@ -255,12 +254,8 @@ function buildCardCategory(
   if (isEmpty(entries)) return null
 
   const selfEntry = entriesById.get(spec.id)
-  const title = spec.titleKey
-    ? args.t(spec.titleKey)
-    : resolveCategoryTitle(spec.id, selfEntry, args.locale)
-  const description = spec.descriptionKey
-    ? args.t(spec.descriptionKey)
-    : resolveCategoryDescription(spec.id, selfEntry, args.locale)
+  const title = resolveCategoryTitle(spec.id, selfEntry, args.locale)
+  const description = resolveCategoryDescription(spec.id, selfEntry, args.locale)
 
   if (spec.layout.kind === 'flat') {
     const tools = entries.flatMap((entry) => buildCategoryToolItems(entry, args))

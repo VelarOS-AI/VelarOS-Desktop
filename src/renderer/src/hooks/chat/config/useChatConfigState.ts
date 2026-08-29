@@ -17,7 +17,7 @@ import {
 } from '@shared/model/DesktopModelCatalog'
 import { useChatConfigPersistence } from '@hooks/chat/config/useChatConfigPersistence'
 import { useChatConfigProviderSync } from '@hooks/chat/config/useChatConfigProviderSync'
-import { useMonotonicAsyncRequest } from '@hooks/generic'
+import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 import { createModelSelectOption } from '@utils/model/modelOptions.utils'
 import { rendererIpc, rendererIpcAvailable } from '@/ipc'
 
@@ -61,6 +61,7 @@ export function useChatConfigState({
     providerRuntimeConfigs,
     setProviderRuntimeConfig,
   })
+  const providerRuntimeConfigsLatest = useLatest(providerRuntimeConfigs)
 
   const replaceConfig = useCallback(
     async (nextConfig: ChatConfig, options?: ChatConfigUpdateOptions): Promise<void> => {
@@ -118,7 +119,7 @@ export function useChatConfigState({
     updateConfig,
   ])
 
-  const refresh = useCallback(async (): Promise<void> => {
+  const refresh = useMemoizedFn(async (): Promise<void> => {
     const generation = startRefreshGeneration()
 
     try {
@@ -128,7 +129,10 @@ export function useChatConfigState({
       const result = await rendererIpc.settings.getChatConfig()
       const data = Result.unwrap(result)
       const loadedConfig = buildLoadedChatConfig(data)
-      const normalizedConfig = normalizeChatConfig(loadedConfig, providerRuntimeConfigs)
+      const normalizedConfig = normalizeChatConfig(
+        loadedConfig,
+        providerRuntimeConfigsLatest.current
+      )
 
       if (!isActive(generation)) return
 
@@ -148,16 +152,7 @@ export function useChatConfigState({
     } finally {
       completeIfActive(generation, () => setIsLoading(false))
     }
-  }, [
-    completeIfActive,
-    isActive,
-    persistConfig,
-    providerRuntimeConfigs,
-    rememberPersistedConfig,
-    scheduleProviderRuntimeSync,
-    setConfigState,
-    startRefreshGeneration,
-  ])
+  })
 
   useEffect(() => {
     void refresh()

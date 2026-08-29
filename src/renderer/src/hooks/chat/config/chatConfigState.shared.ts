@@ -34,6 +34,5 @@ export function buildLoadedChatConfig(data: ChatConfig): ChatConfig {
     apiKey: data.apiKey,
     baseURL: data.baseURL,
     model: data.model,
-    systemPromptAppend: data.systemPromptAppend ?? '',
   }
 }

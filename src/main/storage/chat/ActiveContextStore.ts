@@ -407,12 +407,7 @@ class ActiveContextStore {
 
   /** 校验并构造 ActiveContextArtifact；缺必填字段返回 null。 */
   private normalizeArtifact(
-    artifact: LooseOptional<
-      Partial<ActiveContextArtifact> & {
-        /** 兼容读取迁移前的 Desktop 本地文件；保存时只写 resourceId。 */
-        workspaceRoot?: unknown
-      }
-    >,
+    artifact: LooseOptional<Partial<ActiveContextArtifact>>,
     sessionId: string
   ): Nullable<ActiveContextArtifact> {
     if (!isPlainObject(artifact)) return null
@@ -432,11 +427,7 @@ class ActiveContextStore {
       scope,
       status,
       sessionId,
-      resourceId: isNonBlankString(artifact.resourceId)
-        ? artifact.resourceId.trim()
-        : isNonBlankString(artifact.workspaceRoot)
-          ? artifact.workspaceRoot.trim()
-          : null,
+      resourceId: isNonBlankString(artifact.resourceId) ? artifact.resourceId.trim() : null,
       title,
       content,
       sourceMessageId: isNonBlankString(artifact.sourceMessageId)

@@ -89,7 +89,7 @@ export interface ChatHookSendTaskEvent extends Omit<
   space?: DesktopCapabilityScope
   folderId?: LooseOptional<string>
   browserSiteUrl?: LooseOptional<string>
-  /** engine 空间新建成员的外部引擎 id；renderer 据此给新 folder 落 executionBinding。 */
+  /** engine 空间新建成员的外部引擎 id；renderer 据此给新成员落执行体绑定。 */
   engineId?: LooseOptional<AgentEngineId>
   config?: VelarHookSendTaskConfig
   /**

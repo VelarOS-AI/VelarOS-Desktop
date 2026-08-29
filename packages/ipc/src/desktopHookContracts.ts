@@ -115,8 +115,6 @@ export interface VelarHookSendTaskConfig {
    * 挤在一根轴上时，任何一处只想改能力的调用都会连模式一起覆盖（proposal 模式漏传 footgun）。
    */
   executionModes?: ExecutionModeId[]
-  /** @deprecated 已并入 `executionModes`；旧脚本入口保留。 */
-  goalMode?: boolean
   /** 选中技能 id（等价 composer / 选择）；配合 $ARGUMENTS：消息文本即调用参数。 */
   selectedSkillIds?: string[]
   /** 纯聊天模式（与 space 正交）。 */
@@ -151,7 +149,7 @@ export interface VelarHookSendTaskCommand extends VelarHookBaseCommand {
    * 外部 agent 引擎 id；**engine 空间新建会话必填**（配合 `workspaceRoot`）。
    *
    * 为什么不能省：engine 空间的 Velar 工具注入是空集（`VelarToolFreeSpaceToolScopes`），
-   * 执行体只能来自 folder 的 `executionBinding`。没有它建出来的 engine 会话 = 零工具 + 无引擎
+   * 执行体只能来自成员绑定。没有它建出来的 engine 会话 = 零工具 + 无引擎
    * 的空壳，发什么都跑不动且不报错。所以缺席在网关判非法，而不是让它静默变砖。
    * 只在**新建**成员时使用；打进已存在会话时忽略（绑定不可变，切执行体必须新建 folder）。
    */
@@ -379,6 +377,11 @@ export interface VelarHookSessionMemberSummary {
   title: Nullable<string>
   messageCount: number
   updatedAt: number
+  executionBinding: Nullable<{
+    kind: 'engine'
+    engineId: AgentEngineId
+    workspaceRoot: string
+  }>
 }
 
 export interface VelarHookSessionFolderSummary {
@@ -393,17 +396,6 @@ export interface VelarHookSessionFolderSummary {
    * 返回 `focused:true`——驱动方只有在这里看得见 archivedAt，才能把"界面没动"与"命令失败"分开。
    */
   archivedAt: Nullable<number>
-  /**
-   * folder 级执行体绑定；非 null = 该对话的全部成员由外部 agent 引擎执行。
-   *
-   * 同样是发现面必需：引擎会话的 `guide` / `input` 会被 ChatService 直接判 UNAVAILABLE，
-   * 不透出绑定，驱动方只能靠踩雷才知道这条对话不吃 Velar 的运行中干预。
-   */
-  executionBinding: Nullable<{
-    kind: 'engine'
-    engineId: AgentEngineId
-    workspaceRoot: string
-  }>
   members: VelarHookSessionMemberSummary[]
 }
 

@@ -7,8 +7,6 @@ import type {
   AgentProviderRuntimeConfig,
   OpenRouterRoutingConfig,
 } from '@velaros-ai/model/contracts'
-import type { SystemDefaultEditorId } from '@velaros-ai/system/contracts'
-
 import type {
   AuxiliaryModelTaskId,
   ContextSummarizerConfig,
@@ -44,7 +42,6 @@ interface UseAppConfigActionsReturn {
     taskId: ToggleableAuxiliaryModelTaskId,
     enabled: boolean
   ) => Promise<Result<void>>
-  setDefaultEditor: (editor: SystemDefaultEditorId) => Promise<Result<void>>
   setProjectDiscoveryConfig: (
     patch: Partial<DesktopProjectDiscoveryConfig>
   ) => Promise<Result<void>>
@@ -82,12 +79,7 @@ export function useAppConfigActions({
     [persistConfig]
   )
 
-  /**
-   * 辅助任务开关的**唯一**写路径。
-   *
-   * 思考翻译此前写的是 `system.autoTranslateThinking`（顶层字段），与任务表的 `enabled` 是
-   * 同一件事的两个权威；现在只写任务表这一处，旧字段仅在归一化时被读一次做迁移。
-   */
+  /** 辅助任务开关的唯一写路径。 */
   const setAuxiliaryModelEnabled = useCallback(
     async (taskId: ToggleableAuxiliaryModelTaskId, enabled: boolean): Promise<Result<void>> =>
       persistConfig((current) => ({
@@ -96,15 +88,6 @@ export function useAppConfigActions({
           ...current.auxiliaryModels,
           [taskId]: { ...current.auxiliaryModels[taskId], enabled },
         },
-      })),
-    [persistConfig]
-  )
-
-  const setDefaultEditor = useCallback(
-    async (defaultEditor: SystemDefaultEditorId): Promise<Result<void>> =>
-      persistConfig((current) => ({
-        ...current,
-        defaultEditor,
       })),
     [persistConfig]
   )
@@ -139,7 +122,6 @@ export function useAppConfigActions({
           ...patch,
           githubToken: patch.githubToken?.trim() ?? current.git.githubToken,
           privateKeyPath: patch.privateKeyPath?.trim() ?? current.git.privateKeyPath,
-          sshKeyPath: patch.sshKeyPath?.trim() ?? current.git.sshKeyPath,
         },
       })),
     [persistProjectConfig]
@@ -324,7 +306,6 @@ export function useAppConfigActions({
   return {
     setDefaultRunStrategy,
     setAuxiliaryModelEnabled,
-    setDefaultEditor,
     setGitConfig,
     setProjectDiscoveryConfig,
     setOpenRouterConfig,

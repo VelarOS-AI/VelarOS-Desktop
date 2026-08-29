@@ -6,7 +6,6 @@
  * 步骤定义只允许引用 {@link TourAnchorId}，不允许写裸 CSS 选择器，
  * 这样锚点漂移时只需要改这一处。
  */
-import { isEmpty } from '@velaros-ai/core'
 export const TourAnchorSelectors = {
   /** 侧边栏主导航整块（介绍页面布局用）。 */
   'sidebar-nav': '[data-tour-id="sidebar-nav"]',
@@ -47,8 +46,6 @@ export const TourAnchorSelectors = {
   'memory-settings-options': '[data-tour-id="memory-settings-options"]',
   /** 模型设置的服务商配置卡（复用既有属性）。 */
   'model-provider-card': '[data-business-model-provider-config-card]',
-  /** 系统设置的高级运行时区块（权限确认模式等）。 */
-  'settings-advanced-runtime': '[data-settings-advanced-runtime]',
   /** 聊天输入框根节点（复用既有属性）。 */
   'chat-conversation': '[data-tour-id="chat-conversation"]',
   'chat-composer': '[data-chat-input-root]',
@@ -92,7 +89,7 @@ function hasRenderedBox(element: HTMLElement): boolean {
   })
 }
 
-export function selectCurrentAssistantResultLink(
+function selectCurrentAssistantResultLink(
   outputs: readonly HTMLElement[]
 ): Nullable<HTMLElement> {
   // 同一聊天在全屏/分栏切换时可能短暂保留多个输出区；与滚轮桥接一致，最后挂载且
@@ -110,9 +107,7 @@ export function selectCurrentAssistantResultLink(
 
   return (
     Array.from(
-      currentAssistantMessage.querySelectorAll<HTMLElement>(
-        TourAnchorSelectors['chat-result-link']
-      )
+      currentAssistantMessage.querySelectorAll<HTMLElement>(TourAnchorSelectors['chat-result-link'])
     )
       .filter(hasRenderedBox)
       .at(-1) ?? null
@@ -121,9 +116,7 @@ export function selectCurrentAssistantResultLink(
 
 function findLatestAssistantResultLink(): Nullable<HTMLElement> {
   return selectCurrentAssistantResultLink(
-    Array.from(
-      document.querySelectorAll<HTMLElement>(TourAnchorSelectors['chat-output'])
-    )
+    Array.from(document.querySelectorAll<HTMLElement>(TourAnchorSelectors['chat-output']))
   )
 }
 
@@ -132,31 +125,4 @@ export function findTourAnchorElement(id: TourAnchorId): Nullable<HTMLElement> {
 
   const elements = Array.from(document.querySelectorAll<HTMLElement>(TourAnchorSelectors[id]))
   return elements.find(hasRenderedBox) ?? elements[0] ?? null
-}
-
-/**
- * 滚轮桥接不能沿用普通锚点的“第一个可见元素”策略。同一聊天会在全屏、分栏切换时
- * 短暂保留多个输出区；真正承载当前消息的通常是最后挂载且确实产生溢出的那个。
- */
-export function selectTourScrollTargetElement(
-  elements: readonly HTMLElement[]
-): Nullable<HTMLElement> {
-  const rendered = elements.filter(hasRenderedBox)
-  const candidates = isEmpty(rendered) ? elements : rendered
-
-  for (let index = candidates.length - 1; index >= 0; index -= 1) {
-    const candidate = candidates[index]
-    if (
-      candidate.scrollHeight > candidate.clientHeight + 1 ||
-      candidate.scrollWidth > candidate.clientWidth + 1
-    )
-      return candidate
-  }
-
-  return candidates.at(-1) ?? null
-}
-
-export function findTourScrollTargetElement(id: TourAnchorId): Nullable<HTMLElement> {
-  const elements = Array.from(document.querySelectorAll<HTMLElement>(TourAnchorSelectors[id]))
-  return selectTourScrollTargetElement(elements)
 }

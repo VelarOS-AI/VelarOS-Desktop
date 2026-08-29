@@ -15,6 +15,7 @@ import {
 import { structureToolDescriptionsForCategory } from '../../ToolDescription'
 
 import { peerTools } from './Peers.tool'
+import { feedbackTools } from './ProblemFeedback.tool'
 import { proposalTools } from './Proposals.tool'
 import { userActionCardTools } from './UserActionCard.tool'
 
@@ -70,6 +71,7 @@ const planningTools = structureToolDescriptionsForCategory(
 const interactionTools = structureToolDescriptionsForCategory(
   {
     ...confirmationTools,
+    ...feedbackTools,
     ...userActionCardTools,
     ...systemNotificationTools,
   },

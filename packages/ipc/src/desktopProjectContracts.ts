@@ -58,8 +58,7 @@ export interface DesktopProjectGitCommitMessageRequest extends DesktopSessionReq
   paths?: string[]
 }
 
-export interface DesktopProjectGitDiffRequest
-  extends DesktopSessionRequest, ProjectGitDiffOptions {
+export interface DesktopProjectGitDiffRequest extends DesktopSessionRequest, ProjectGitDiffOptions {
   rootPath?: string
 }
 
@@ -82,8 +81,7 @@ export interface DesktopProjectGitCreateBranchRequest extends DesktopSessionRequ
 
 export interface DesktopProjectGitInitializeRepositoryRequest extends DesktopSessionRequest {}
 
-export interface DesktopProjectGitLogRequest
-  extends DesktopSessionRequest, ProjectGitLogOptions {}
+export interface DesktopProjectGitLogRequest extends DesktopSessionRequest, ProjectGitLogOptions {}
 
 export interface DesktopProjectGitFileActionRequest extends DesktopSessionRequest {
   action: ProjectGitFileAction
@@ -93,14 +91,12 @@ export interface DesktopProjectGitFileActionRequest extends DesktopSessionReques
 export interface ProjectGitRemoteActionOptions {
   githubToken?: string
   privateKeyPath?: string
-  sshKeyPath?: string
 }
 
 export interface DesktopProjectGitRemoteActionRequest extends DesktopSessionRequest {
   action: ProjectGitRemoteAction
   githubToken?: string
   privateKeyPath?: string
-  sshKeyPath?: string
 }
 
 /** 在指定绝对路径（如开发工作台 worktree）下读取 Git 摘要。 */

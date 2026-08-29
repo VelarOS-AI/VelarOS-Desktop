@@ -1,11 +1,7 @@
 /**
  * 「设置/配置单源」修缮批的归一化回归。
  *
- * 三件事各锁一组，全部是纯函数断言（读入旧形状 → 写出新形状）：
- *  ① 思考翻译开关从 `system.autoTranslateThinking` 迁进任务表的 `enabled`，写只写新位置；
- *  ② `enabled` 轴是结构性的——不可切换的任务即使盘上写了也不得出现在归一化结果里；
- *  ③ 浏览器枚举/默认值单源到浏览器包，非法值回落默认而不是被抹成别的合法值。
- * 外加 `reasoningLanguage` 已从配置面整条删除的形状断言（它曾是"只写不读"的死旋钮）。
+ * 锁定辅助任务开关、浏览器配置与当前正式版配置形状。
  */
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
@@ -18,26 +14,20 @@ import {
 import { ToggleableAuxiliaryModelTaskIds } from '../../../../../packages/ipc/src/desktopConfigContracts'
 
 import { ConfigNormalizer } from '../../../../../src/main/config/Normalizer'
-import { DefaultSystemConfig } from '../../../../../src/shared/constants/config'
+import {
+  DefaultChatConfig,
+  DefaultSystemConfig,
+} from '../../../../../src/shared/constants/config'
 import { createTestModelProviderCollection } from '../model/modelProviderFixture'
 
 function normalize(input: Parameters<ConfigNormalizer['normalizeStore']>[0]) {
   return new ConfigNormalizer(createTestModelProviderCollection()).normalizeStore(input)
 }
 
-void describe('辅助任务 enabled 轴：思考翻译开关迁移', () => {
-  void test('旧顶层字段 autoTranslateThinking=true 迁进 thinkingTranslation.enabled', () => {
-    const normalized = normalize({ system: { autoTranslateThinking: true } })
-
-    assert.equal(normalized.system.auxiliaryModels.thinkingTranslation.enabled, true)
-    // 旧字段不再是运行期配置的一部分——只在归一化时被读一次。
-    assert.equal('autoTranslateThinking' in normalized.system, false)
-  })
-
-  void test('新位置显式写了就赢过旧字段（迁移只在缺席时兜底）', () => {
+void describe('辅助任务 enabled 轴', () => {
+  void test('显式开关值原样保留', () => {
     const normalized = normalize({
       system: {
-        autoTranslateThinking: true,
         auxiliaryModels: { thinkingTranslation: { model: '', enabled: false } },
       },
     })
@@ -62,11 +52,12 @@ void describe('辅助任务 enabled 轴：思考翻译开关迁移', () => {
     assert.equal(normalized.system.auxiliaryModels.chatSuggestions.enabled, true)
   })
 
-  void test('旧字段迁移不影响该任务的 provider/model 选择', () => {
+  void test('开关不影响该任务的 provider/model 选择', () => {
     const normalized = normalize({
       system: {
-        autoTranslateThinking: true,
-        auxiliaryModels: { thinkingTranslation: { provider: 'openai', model: 'gpt-5.5-mini' } },
+        auxiliaryModels: {
+          thinkingTranslation: { provider: 'openai', model: 'gpt-5.5-mini', enabled: true },
+        },
       },
     })
 
@@ -132,6 +123,20 @@ void describe('浏览器配置单源', () => {
       searchEngine: DefaultBrowserSearchEngine,
       automationMode: DefaultBrowserAutomationMode,
     })
+  })
+})
+
+void describe('偏好配置当前形状', () => {
+  void test('历史编辑器与提示词字段不会进入运行期配置', () => {
+    const normalized = normalize({
+      chat: { systemPromptAppend: 'legacy prompt' } as never,
+      system: { defaultEditor: 'vscode' } as never,
+    })
+
+    assert.equal('systemPromptAppend' in normalized.chat, false)
+    assert.equal('defaultEditor' in normalized.system, false)
+    assert.equal('systemPromptAppend' in DefaultChatConfig, false)
+    assert.equal('defaultEditor' in DefaultSystemConfig, false)
   })
 })
 

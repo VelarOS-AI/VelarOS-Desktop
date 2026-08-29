@@ -31,6 +31,7 @@ function member(
     title: null,
     messageCount: 0,
     updatedAt: 1,
+    executionBinding: null,
     ...overrides,
   }
 }
@@ -46,7 +47,6 @@ function folder(
     activeMemberSessionId: members[0]?.sessionId ?? '',
     updatedAt: 1,
     archivedAt: null,
-    executionBinding: null,
     members,
     ...overrides,
   }
@@ -83,18 +83,25 @@ describe('buildPeerListing', () => {
     )
   })
 
-  it('folder 级引擎绑定覆盖全部成员', () => {
+  it('成员执行体绑定只覆盖对应成员', () => {
     const context = findPeerContext(
       [
-        folder('f-1', [member('a'), member('b')], {
-          executionBinding: { kind: 'engine', engineId: 'claude-code', workspaceRoot: '/work' },
-        }),
+        folder('f-1', [
+          member('a', {
+            executionBinding: {
+              kind: 'engine',
+              engineId: 'claude-code',
+              workspaceRoot: '/work',
+            },
+          }),
+          member('b'),
+        ]),
       ],
       'a'
     )
     assert.deepEqual(
       buildPeerListing(context).peers.map((peer) => peer.enginePowered),
-      [true, true]
+      [true, false]
     )
   })
 
@@ -126,10 +133,7 @@ describe('resolvePeerTarget', () => {
   })
 
   it('跨组投递被拒：组边界就是信任边界', () => {
-    assert.throws(
-      () => resolvePeerTarget({ context, targetSessionId: 'c' }),
-      /不在本对话组/
-    )
+    assert.throws(() => resolvePeerTarget({ context, targetSessionId: 'c' }), /不在本对话组/)
   })
 
   it('拒绝跨组时把可寻址成员列进错误里，调用方不必再猜', () => {

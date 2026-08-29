@@ -1,18 +1,5 @@
-import {
-  type ChangeEvent,
-  memo,
-  type ReactElement,
-  type RefObject,
-  useCallback,
-  useId,
-  useRef,
-} from 'react'
-import {
-  CheckCircleIcon,
-  DownloadSimpleIcon,
-  UploadSimpleIcon,
-  XCircleIcon,
-} from '@phosphor-icons/react'
+import { memo, type ReactElement, type RefObject } from 'react'
+import { CheckCircleIcon, XCircleIcon } from '@phosphor-icons/react'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
@@ -48,13 +35,6 @@ interface ModelProviderConfigCardCopy {
   baseUrlHint: string
   modelLabel: string
   modelHint: string
-  adapterProviderIdLabel: string
-  adapterProviderIdHint: string
-  adapterFileLabel: string
-  adapterFileHint: string
-  adapterUploadLabel: string
-  adapterDownloadTemplateLabel: string
-  adapterFileMissingLabel: string
   validationValidLabel: string
   validationInvalidLabel: string
 }
@@ -91,13 +71,6 @@ export interface ModelProviderConfigCardControl {
     onChange: (value: string) => void
     onCommit: (value?: string) => void
   }
-  adapter?: {
-    providerId: string
-    filename: string
-    onProviderIdChange: (value: string) => void
-    onFileImport: (file: File) => void
-    onDownloadTemplate: () => void
-  }
 }
 
 interface ModelProviderConfigCardProps {
@@ -113,24 +86,11 @@ function ModelProviderConfigCardImpl({
   copy,
   control,
 }: ModelProviderConfigCardProps): ReactElement {
-  const { provider, apiKey, baseURL, adapter } = control
-  const fileInputRef = useRef<HTMLInputElement>(null)
-  const fileInputId = useId()
+  const { provider, apiKey, baseURL } = control
   const isApiKeyInvalid = apiKey.validationState?.status === 'invalid'
   const apiKeyValidationStatus = apiKey.validationState?.status
   const shouldShowApiKeyStatusIcon =
     apiKeyValidationStatus === 'valid' || apiKeyValidationStatus === 'invalid'
-  const handleAdapterFileChange = useCallback(
-    (event: ChangeEvent<HTMLInputElement>): void => {
-      const file = event.target.files?.[0]
-      if (file && adapter) {
-        adapter.onFileImport(file)
-      }
-      event.target.value = ''
-    },
-    [adapter]
-  )
-
   return (
     <SettingsCard
       ref={cardRef}
@@ -160,48 +120,6 @@ function ModelProviderConfigCardImpl({
 
       {!control.managedByCloud && (
         <>
-          {adapter && (
-            <>
-              <SettingsRow
-                title={copy.adapterProviderIdLabel}
-                description={copy.adapterProviderIdHint}
-                control="md"
-              >
-                <Input
-                  size="sm"
-                  value={adapter.providerId}
-                  placeholder="my-provider"
-                  onChange={(event) => adapter.onProviderIdChange(event.target.value)}
-                />
-              </SettingsRow>
-
-              <SettingsRow title={copy.adapterFileLabel} description={copy.adapterFileHint}>
-                <div className={styles.adapterFileRow}>
-                  <input
-                    id={fileInputId}
-                    ref={fileInputRef}
-                    type="file"
-                    accept=".js,.cjs,text/javascript,application/javascript"
-                    className={styles.hiddenInput}
-                    aria-label={copy.adapterUploadLabel}
-                    onChange={handleAdapterFileChange}
-                  />
-                  <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
-                    <UploadSimpleIcon size={16} />
-                    {copy.adapterUploadLabel}
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={adapter.onDownloadTemplate}>
-                    <DownloadSimpleIcon size={16} />
-                    {copy.adapterDownloadTemplateLabel}
-                  </Button>
-                  <span className={styles.adapterFilename}>
-                    {adapter.filename || copy.adapterFileMissingLabel}
-                  </span>
-                </div>
-              </SettingsRow>
-            </>
-          )}
-
           <SettingsRow title={copy.apiKeyLabel} description={apiKey.hint} control="md">
             <div className={cx('apiKeyRow', shouldShowApiKeyStatusIcon && 'apiKeyRowWithStatus')}>
               <div className={cx('apiKeyInputWrap')}>
@@ -217,36 +135,37 @@ function ModelProviderConfigCardImpl({
                   }}
                   onBlur={apiKey.onBlur}
                 />
+                {apiKeyValidationStatus === 'valid' && (
+                  <span
+                    className={cx('apiKeyStatusOverlay', 'apiKeyStateSuccess')}
+                    role="img"
+                    aria-label={copy.validationValidLabel}
+                  >
+                    <CheckCircleIcon
+                      className={cx('apiKeyStateIcon')}
+                      size={17}
+                      weight="fill"
+                      aria-hidden="true"
+                    />
+                  </span>
+                )}
+                {apiKeyValidationStatus === 'invalid' && (
+                  <span
+                    className={cx('apiKeyStatusOverlay', 'apiKeyStateError')}
+                    role="img"
+                    aria-label={copy.validationInvalidLabel}
+                  >
+                    <XCircleIcon
+                      className={cx('apiKeyStateIcon')}
+                      size={17}
+                      weight="fill"
+                      aria-hidden="true"
+                    />
+                  </span>
+                )}
               </div>
-              {apiKeyValidationStatus === 'valid' && (
-                <span
-                  className={cx('apiKeyStatusOverlay', 'apiKeyStateSuccess')}
-                  role="img"
-                  aria-label={copy.validationValidLabel}
-                >
-                  <CheckCircleIcon
-                    className={cx('apiKeyStateIcon')}
-                    size={17}
-                    weight="fill"
-                    aria-hidden="true"
-                  />
-                </span>
-              )}
-              {apiKeyValidationStatus === 'invalid' && (
-                <span
-                  className={cx('apiKeyStatusOverlay', 'apiKeyStateError')}
-                  role="img"
-                  aria-label={copy.validationInvalidLabel}
-                >
-                  <XCircleIcon
-                    className={cx('apiKeyStateIcon')}
-                    size={17}
-                    weight="fill"
-                    aria-hidden="true"
-                  />
-                </span>
-              )}
               <Button
+                className={cx('apiKeyAction')}
                 size="sm"
                 variant={apiKey.validationState?.status === 'valid' ? 'outline' : 'secondary'}
                 disabled={apiKey.actionDisabled}

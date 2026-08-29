@@ -1,7 +1,6 @@
 import { type CSSProperties, type ReactElement, useEffect, useMemo, useState } from 'react'
-import { FeedbackModId, ProblemFeedbackSkillId } from '@mods/feedback/identity'
-import { SystemModId } from '@mods/system/identity'
 import {
+  ArrowSquareOutIcon,
   ArrowsClockwiseIcon,
   ChartLineUpIcon,
   ChatCircleTextIcon,
@@ -34,10 +33,6 @@ import { useChatStore } from '@hooks/chat/runtime/models/chatStore'
 import { getChatState } from '@hooks/chat/runtime/models/chatStore'
 import { getActiveSessionOrNull } from '@hooks/chat/state/session/chatSessionState'
 import { getPagePath } from '@utils/app/layout.utils'
-import {
-  isAgentModActiveInOverview,
-  useShellModOverview,
-} from '@/features/shell/contributions/useShellContributions'
 import { useI18n } from '@/i18n'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 import {
@@ -49,6 +44,8 @@ import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'
 import { buildTokenUsageOverview, formatLocalDateInput } from './tokenUsagePage.model'
 
 import styles from './ProfilePage.module.css'
+
+const ProblemFeedbackSkillId = 'problem-feedback' as const
 
 function formatCompactNumber(locale: string, value: number): string {
   const unit = value >= 1_000_000 ? 'M' : value >= 1_000 ? 'K' : ''
@@ -72,9 +69,6 @@ export default function ProfilePage(): ReactElement {
   const { locale, t } = useI18n()
   const { state, refresh, getRewards, openAccountPage } = useCloudAccount()
   const { catalog: pricingCatalog } = useModelPricing()
-  const modOverview = useShellModOverview()
-  const feedbackModActive = isAgentModActiveInOverview(modOverview, FeedbackModId)
-  const systemModActive = isAgentModActiveInOverview(modOverview, SystemModId)
   const sessions = useChatStore((store) => store.chat.sessions)
   const chatSessionList = useChatSessionList()
   const hydrated = useChatStore((store) => store.diskSessionHydrated)
@@ -390,6 +384,14 @@ export default function ProfilePage(): ReactElement {
               <div className={styles.rewardCardHeader}>
                 <CoinsIcon size={20} />
                 <span>{t('account.profileCredits')}</span>
+                <button
+                  className={styles.rewardWebsiteLink}
+                  type="button"
+                  onClick={() => void openAccountPage('credits')}
+                >
+                  {t('account.profileViewCreditsOnWebsite')}
+                  <ArrowSquareOutIcon size={13} />
+                </button>
               </div>
               <strong className={styles.creditBalance}>
                 {rewards.credits.balance.toLocaleString(locale)}
@@ -404,31 +406,6 @@ export default function ProfilePage(): ReactElement {
                   {t('account.profileCreditsUsed')}
                   <strong>{rewards.credits.totalUsed.toLocaleString(locale)}</strong>
                 </span>
-              </div>
-            </article>
-
-            <article className={`${styles.rewardCard} ${styles.rewardActivityCard}`}>
-              <div className={styles.rewardCardHeader}>
-                <ChartLineUpIcon size={20} />
-                <span>{t('account.profileCreditActivity')}</span>
-              </div>
-              <div className={styles.creditActivity}>
-                {rewards.credits.activity.length > 0 ? (
-                  rewards.credits.activity.map((item) => (
-                    <div key={item.id}>
-                      <span>
-                        <strong>{item.label}</strong>
-                        <small>{formatAccountDate(locale, item.createdAt)}</small>
-                      </span>
-                      <b data-kind={item.kind}>
-                        {item.kind === 'earned' ? '+' : '-'}
-                        {item.credits.toLocaleString(locale)}
-                      </b>
-                    </div>
-                  ))
-                ) : (
-                  <p>{t('account.profileNoCreditActivity')}</p>
-                )}
               </div>
             </article>
           </section>
@@ -507,32 +484,28 @@ export default function ProfilePage(): ReactElement {
                 <p>{t('account.profileSoftwareOpenDescription')}</p>
               </div>
             </div>
-            {feedbackModActive && (
-              <div className={styles.accountActions}>
-                <Button variant="outline" size="sm" onClick={() => setFeedbackOpen(true)}>
-                  <ChatCircleTextIcon size={15} />
-                  {t('account.menuFeedback')}
-                </Button>
-                {systemModActive && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={openingAgentFeedback}
-                    onClick={() => void openAgentFeedback()}
-                  >
-                    <RobotIcon size={15} />
-                    {openingAgentFeedback
-                      ? t('account.feedbackAgentOpening')
-                      : t('account.feedbackAgent')}
-                  </Button>
-                )}
-              </div>
-            )}
+            <div className={styles.accountActions}>
+              <Button variant="outline" size="sm" onClick={() => setFeedbackOpen(true)}>
+                <ChatCircleTextIcon size={15} />
+                {t('account.menuFeedback')}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={openingAgentFeedback}
+                onClick={() => void openAgentFeedback()}
+              >
+                <RobotIcon size={15} />
+                {openingAgentFeedback
+                  ? t('account.feedbackAgentOpening')
+                  : t('account.feedbackAgent')}
+              </Button>
+            </div>
           </section>
         </div>
       </div>
 
-      {feedbackModActive && <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />}
+      <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
     </main>
   )
 }

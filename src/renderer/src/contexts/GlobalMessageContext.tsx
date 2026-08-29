@@ -1,18 +1,4 @@
-/**
- * 全局轻量通知。
- *
- * 历史实现基于旧通知组件自管单条通知队列和样式模块；
- * 本版本把内核换成 `sonner`，原生支持通知堆叠、滑动、可访问性焦点回归和键盘热键，
- * `GlobalMessageApi` 与 `useGlobalMessage()` 保持 1:1 兼容，60+ 调用点零改动。
- *
- * 兼容性注意：
- *  - `actionNode`（任意 React 节点）历史上类型存在但无任何调用点使用；保留字段以避免类型破坏，
- *    运行时不再渲染；真正需要自定义 JSX 的场景应直接走 `sonner` 的自定义通知。
- *  - `showClose` 全量调用都传 `true`，与新的 `<Toaster closeButton />` 默认一致，因此该字段
- *    现在退化为「显式覆盖关闭按钮」的开关。
- *  - 视觉：关闭 `richColors`，类型语义主要由左侧图标表达；卡片仍使用 sonner 默认中性底/描边/阴影。
- *    短时间（`DEDUPE_WINDOW_MS`）内相同指纹的通知会合并为一次展示。
- */
+/** 全局轻量通知：支持堆叠、滑动、可访问性焦点回归和键盘热键。 */
 import React, { createContext, useContext, useMemo } from 'react'
 import { isPresent, optionalWhen, optionalWhenLazy } from '@velaros-ai/core'
 import { toast, Toaster } from 'sonner'
@@ -35,11 +21,6 @@ interface GlobalMessageOptions {
   tone?: GlobalMessageTone
   duration?: number
   actionLabel?: string
-  /**
-   * 兼容字段：历史接口允许传入任意 React 节点作为 action 槽位；当前实现不再渲染该节点。
-   * 真正需要自定义 JSX，请直接调用 `toast.custom()`。
-   */
-  actionNode?: React.ReactNode
   showClose?: boolean
   onAction?: () => void
   onClose?: () => void

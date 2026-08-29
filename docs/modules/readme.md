@@ -23,7 +23,7 @@
 | Host 应用服务门面   | `src/main/{chat,config,knowledge,model,tools}/**`；Memory Desktop adapter 属于 `src/mods/memory/main/**` | [services.md](./services.md)               |
 | Agent runtime       | `src/main/agent/**`、`packages/agent/src/**`                                                      | [agent-runtime.md](./agent-runtime.md)     |
 | Agent reminders     | `packages/agent/src/reminders/**`                                                                              | [agent-reminders.md](./agent-reminders.md) |
-| Team agent          | `src/main/agent/SubAgentDispatcher.ts`、`packages/agent/src/{kernel/dispatch,sub-agent,team}/**`  | [team-agent.md](./team-agent.md)           |
+| Team agent          | `src/main/execution/Runtime.ts`、`packages/agent/src/{kernel/dispatch,sub-agent,team}/**`          | [team-agent.md](./team-agent.md)           |
 | 工具系统            | `src/main/tools/**`、`packages/agent/src/tool-library/**`、`packages/*-tools/src/**` | [tools.md](./tools.md)                     |
 | 模型运行时          | `src/main/model/**`、`packages/model/src/**`                                                      | [model-runtime.md](./model-runtime.md)     |
 | 事件总线            | `packages/agent/src/kernel/execution/ExecutionEventBus.ts`                                                     | [events.md](./events.md)                   |

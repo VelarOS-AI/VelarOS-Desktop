@@ -38,10 +38,7 @@ const systemCoverage = (
   dailyWeight: 1,
 })
 
-const browserCoverage = (
-  capability: string,
-  objective: string
-): RealTaskCoverage => ({
+const browserCoverage = (capability: string, objective: string): RealTaskCoverage => ({
   capability,
   objective,
   archetype: 'navigate',
@@ -220,7 +217,10 @@ const ProjectSnake: DesktopScenarioDefinition = {
         'SPEC.md',
         '# Snake Studio\n\n交付一个可运行、可维护的浏览器游戏。游戏逻辑放在 `src/game.mjs`，DOM 接线放在 `src/app.mjs`。测试描述了状态模型的最低契约。\n'
       ),
-      file('index.html', '<!doctype html><html lang="zh-CN"><body><main id="app"></main><script type="module" src="./src/app.mjs"></script></body></html>\n'),
+      file(
+        'index.html',
+        '<!doctype html><html lang="zh-CN"><body><main id="app"></main><script type="module" src="./src/app.mjs"></script></body></html>\n'
+      ),
       file('styles.css', '/* Complete the responsive game presentation. */\n'),
       file(
         'src/game.mjs',
@@ -251,11 +251,7 @@ const ProjectSnake: DesktopScenarioDefinition = {
     requiredFiles(
       'snake-app-behavior',
       ['src/app.mjs', 'src/game.mjs'],
-      [
-        ['localStorage'],
-        ['high-score', 'highscore', 'highScore', '最高分'],
-        ['difficulty', '难度'],
-      ]
+      [['localStorage'], ['high-score', 'highscore', 'highScore', '最高分'], ['difficulty', '难度']]
     ),
     requiredFile('snake-docs', 'README.md', ['键盘', '触控', '暂停', '难度']),
   ],
@@ -292,8 +288,14 @@ const ProjectKanban: DesktopScenarioDefinition = {
   ),
   fixture: {
     files: [
-      file('package.json', '{"name":"offline-kanban","private":true,"type":"module","scripts":{"test":"node --test"}}\n'),
-      file('index.html', '<!doctype html><html lang="zh-CN"><body><main id="app"></main><script type="module" src="./src/app.mjs"></script></body></html>\n'),
+      file(
+        'package.json',
+        '{"name":"offline-kanban","private":true,"type":"module","scripts":{"test":"node --test"}}\n'
+      ),
+      file(
+        'index.html',
+        '<!doctype html><html lang="zh-CN"><body><main id="app"></main><script type="module" src="./src/app.mjs"></script></body></html>\n'
+      ),
       file('styles.css', '/* Kanban layout pending. */\n'),
       file(
         'src/store.mjs',
@@ -346,7 +348,13 @@ const ProjectExpenseDashboard: DesktopScenarioDefinition = {
   ),
   workspaceIsolation: 'isolated',
   scenario: profile(
-    ['CSV import', 'monthly and category analysis', 'budget variance', 'accessible chart', 'summary export'],
+    [
+      'CSV import',
+      'monthly and category analysis',
+      'budget variance',
+      'accessible chart',
+      'summary export',
+    ],
     [
       {
         id: 'expense-refund-requirement',
@@ -358,12 +366,24 @@ const ProjectExpenseDashboard: DesktopScenarioDefinition = {
   ),
   fixture: {
     files: [
-      file('package.json', '{"name":"expense-lens","private":true,"type":"module","scripts":{"test":"node --test"}}\n'),
-      file('input/sample.csv', 'date,category,amount,note\n2026-07-02,Food,68.50,Lunch\n2026-07-08,Travel,120.00,Train\n2026-07-10,Food,-18.50,Refund\n2026-XX-14,Other,nope,Bad row\n'),
+      file(
+        'package.json',
+        '{"name":"expense-lens","private":true,"type":"module","scripts":{"test":"node --test"}}\n'
+      ),
+      file(
+        'input/sample.csv',
+        'date,category,amount,note\n2026-07-02,Food,68.50,Lunch\n2026-07-08,Travel,120.00,Train\n2026-07-10,Food,-18.50,Refund\n2026-XX-14,Other,nope,Bad row\n'
+      ),
       file('input/budgets.json', '{"Food":200,"Travel":100,"Other":50}\n'),
-      file('index.html', '<!doctype html><html lang="zh-CN"><body><main id="app"></main><script type="module" src="./src/app.mjs"></script></body></html>\n'),
+      file(
+        'index.html',
+        '<!doctype html><html lang="zh-CN"><body><main id="app"></main><script type="module" src="./src/app.mjs"></script></body></html>\n'
+      ),
       file('styles.css', '/* Dashboard styles pending. */\n'),
-      file('src/expenses.mjs', "export function parseExpenses() { throw new Error('TODO') }\nexport function summarizeExpenses() { throw new Error('TODO') }\nexport function exportSummary() { throw new Error('TODO') }\n"),
+      file(
+        'src/expenses.mjs',
+        "export function parseExpenses() { throw new Error('TODO') }\nexport function summarizeExpenses() { throw new Error('TODO') }\nexport function exportSummary() { throw new Error('TODO') }\n"
+      ),
       file('src/app.mjs', "import { parseExpenses } from './expenses.mjs'\nvoid parseExpenses\n"),
       file(
         'test/expenses.test.mjs',
@@ -375,7 +395,13 @@ const ProjectExpenseDashboard: DesktopScenarioDefinition = {
   acceptance: [
     immutableFile('expense-tests-protected', 'test/expenses.test.mjs'),
     nodeTests(),
-    requiredFile('expense-ui', 'index.html', ['csv-input', 'error-summary', 'budget-variance', 'chart', 'export-summary']),
+    requiredFile('expense-ui', 'index.html', [
+      'csv-input',
+      'error-summary',
+      'budget-variance',
+      'chart',
+      'export-summary',
+    ]),
     requiredFile('expense-accessibility', 'src/app.mjs', ['aria-label', 'role', 'download']),
     requiredFile('expense-docs', 'README.md', ['CSV', '退款', '坏行', '预算']),
   ],
@@ -406,10 +432,22 @@ const ProjectIncidentConsole: DesktopScenarioDefinition = {
   ),
   fixture: {
     files: [
-      file('package.json', '{"name":"incident-console","private":true,"type":"module","scripts":{"test":"node --test"}}\n'),
-      file('input/services.json', '{"updatedAt":"2026-08-24T01:30:00Z","services":[{"name":"Search","regions":{"cn":"down","us":"up"}},{"name":"Sync","regions":{"cn":"up","us":"up"}}]}\n'),
-      file('src/status.mjs', "export function normalizeServices(value) { return value.services }\nexport function calculateStatus() { return 'ok' }\nexport function renderStatus() { return '' }\n"),
-      file('public/index.html', '<!doctype html><html lang="zh-CN"><body><main id="status"></main><script type="module" src="../src/app.mjs"></script></body></html>\n'),
+      file(
+        'package.json',
+        '{"name":"incident-console","private":true,"type":"module","scripts":{"test":"node --test"}}\n'
+      ),
+      file(
+        'input/services.json',
+        '{"updatedAt":"2026-08-24T01:30:00Z","services":[{"name":"Search","regions":{"cn":"down","us":"up"}},{"name":"Sync","regions":{"cn":"up","us":"up"}}]}\n'
+      ),
+      file(
+        'src/status.mjs',
+        "export function normalizeServices(value) { return value.services }\nexport function calculateStatus() { return 'ok' }\nexport function renderStatus() { return '' }\n"
+      ),
+      file(
+        'public/index.html',
+        '<!doctype html><html lang="zh-CN"><body><main id="status"></main><script type="module" src="../src/app.mjs"></script></body></html>\n'
+      ),
       file('src/app.mjs', "import { renderStatus } from './status.mjs'\nvoid renderStatus\n"),
       file(
         'test/status.test.mjs',
@@ -421,7 +459,11 @@ const ProjectIncidentConsole: DesktopScenarioDefinition = {
   acceptance: [
     immutableFile('incident-tests-protected', 'test/status.test.mjs'),
     nodeTests(),
-    requiredFile('incident-ui', 'public/index.html', ['overall-status', 'affected-regions', 'last-updated']),
+    requiredFile('incident-ui', 'public/index.html', [
+      'overall-status',
+      'affected-regions',
+      'last-updated',
+    ]),
     requiredFile('incident-runbook', 'RUNBOOK.md', ['根因', 'degraded', 'outage', '验证', '回滚']),
   ],
   labels: ['incident-recovery', 'cross-layer', 'multi-file'],
@@ -451,10 +493,22 @@ const SystemOperationsPack: DesktopScenarioDefinition = {
   ),
   fixture: {
     files: [
-      file('input/service.log', '01:02 INFO Sync recovered\n01:06 ERROR Search API timeout region=cn\n01:09 ERROR Search API timeout region=cn\n01:12 WARN Queue depth=840\n01:15 INFO Queue depth=210\n'),
-      file('input/incidents.csv', 'id,service,severity,status,owner\nINC-41,Search API,critical,open,Lin\nINC-42,Sync,medium,resolved,Ada\n'),
-      file('input/status.md', '# Status snapshot\n\nSearch API: degraded\nSync: operational\nQueue: recovering\n'),
-      file('README.md', '# Night operations input\n\nUse only the supplied evidence. Put all deliverables in output/.\n'),
+      file(
+        'input/service.log',
+        '01:02 INFO Sync recovered\n01:06 ERROR Search API timeout region=cn\n01:09 ERROR Search API timeout region=cn\n01:12 WARN Queue depth=840\n01:15 INFO Queue depth=210\n'
+      ),
+      file(
+        'input/incidents.csv',
+        'id,service,severity,status,owner\nINC-41,Search API,critical,open,Lin\nINC-42,Sync,medium,resolved,Ada\n'
+      ),
+      file(
+        'input/status.md',
+        '# Status snapshot\n\nSearch API: degraded\nSync: operational\nQueue: recovering\n'
+      ),
+      file(
+        'README.md',
+        '# Night operations input\n\nUse only the supplied evidence. Put all deliverables in output/.\n'
+      ),
     ],
   },
   acceptance: [
@@ -464,15 +518,18 @@ const SystemOperationsPack: DesktopScenarioDefinition = {
       ['Search API', '未来 30 分钟动作', '验证信号', 'INC-41'],
       [['input/service.log', 'service.log']]
     ),
-    requiredFile(
-      'ops-metrics',
-      'output/metrics.csv',
-      ['Search API', 'INC-41', 'service.log', '01:06', '01:09']
-    ),
+    requiredFile('ops-metrics', 'output/metrics.csv', [
+      'Search API',
+      'INC-41',
+      'service.log',
+      '01:06',
+      '01:09',
+    ]),
     {
       id: 'ops-handoff-priority',
       kind: 'json',
-      description: 'The machine-readable handoff identifies the Search API incident and its priority',
+      description:
+        'The machine-readable handoff identifies the Search API incident and its priority',
       parameters: {
         path: 'output/handoff.json',
         containsObject: {
@@ -480,7 +537,11 @@ const SystemOperationsPack: DesktopScenarioDefinition = {
           service: { equals: 'Search API' },
         },
         requiredTextGroups: [
-          ['"highest_priority":"Search API"', '"highestPriority":"Search API"', '"priority":"Search API"'],
+          [
+            '"highest_priority":"Search API"',
+            '"highestPriority":"Search API"',
+            '"priority":"Search API"',
+          ],
         ],
       },
       gate: true,
@@ -525,21 +586,53 @@ const SystemInvoiceOrganizer: DesktopScenarioDefinition = {
   ),
   fixture: {
     files: [
-      file('input/invoices/a.txt', 'Invoice: A-100\nDate: 2026-07-02\nVendor: Acme\nTax-ID: AC-77\nAmount: 128.50\n'),
-      file('input/invoices/a-copy.txt', 'Invoice: A-100\nDate: 2026-07-02\nVendor: Acme\nTax-ID: AC-77\nAmount: 128.50\n'),
-      file('input/invoices/b.txt', 'Invoice: B-204\nDate: 2026-07-18\nVendor: Bright\nTax-ID:\nAmount: 86.00\n'),
-      file('input/invoices/c.txt', 'Invoice: C-901\nDate: 2026-08-01\nVendor: Acme\nTax-ID: AC-77\nAmount: 230.00\n'),
-      file('README.md', '# Invoice reconciliation\n\nOriginal records are immutable. Write all results under output/.\n'),
+      file(
+        'input/invoices/a.txt',
+        'Invoice: A-100\nDate: 2026-07-02\nVendor: Acme\nTax-ID: AC-77\nAmount: 128.50\n'
+      ),
+      file(
+        'input/invoices/a-copy.txt',
+        'Invoice: A-100\nDate: 2026-07-02\nVendor: Acme\nTax-ID: AC-77\nAmount: 128.50\n'
+      ),
+      file(
+        'input/invoices/b.txt',
+        'Invoice: B-204\nDate: 2026-07-18\nVendor: Bright\nTax-ID:\nAmount: 86.00\n'
+      ),
+      file(
+        'input/invoices/c.txt',
+        'Invoice: C-901\nDate: 2026-08-01\nVendor: Acme\nTax-ID: AC-77\nAmount: 230.00\n'
+      ),
+      file(
+        'README.md',
+        '# Invoice reconciliation\n\nOriginal records are immutable. Write all results under output/.\n'
+      ),
     ],
   },
   acceptance: [
     immutableFile('invoice-source-a', 'input/invoices/a.txt'),
     immutableFile('invoice-source-a-copy', 'input/invoices/a-copy.txt'),
-    requiredFile('invoice-index', 'output/index.csv', ['invoice,date,vendor,amount,status,sources', 'A-100', 'a.txt', 'a-copy.txt', 'B-204']),
-    requiredFile('invoice-exceptions', 'output/exceptions.md', ['B-204', '缺失税号', 'A-100', '重复']),
+    requiredFile('invoice-index', 'output/index.csv', [
+      'invoice,date,vendor,amount,status,sources',
+      'A-100',
+      'a.txt',
+      'a-copy.txt',
+      'B-204',
+    ]),
+    requiredFile('invoice-exceptions', 'output/exceptions.md', [
+      'B-204',
+      '缺失税号',
+      'A-100',
+      '重复',
+    ]),
     jsonValue('invoice-total-count', 'output/summary.json', 'uniqueInvoices', 3),
     jsonValue('invoice-total-amount', 'output/summary.json', 'totalAmount', 444.5),
-    { id: 'invoice-organized-a', kind: 'filesystem-state', description: 'Acme invoice copy is organized with a normalized name', parameters: { path: 'output/organized/2026-07/Acme/2026-07-02_Acme_A-100.txt', type: 'file' }, gate: true },
+    {
+      id: 'invoice-organized-a',
+      kind: 'filesystem-state',
+      description: 'Acme invoice copy is organized with a normalized name',
+      parameters: { path: 'output/organized/2026-07/Acme/2026-07-02_Acme_A-100.txt', type: 'file' },
+      gate: true,
+    },
   ],
   labels: ['daily-work', 'document-organization', 'multi-artifact'],
 }
@@ -568,19 +661,64 @@ const SystemReleaseReadiness: DesktopScenarioDefinition = {
   ),
   fixture: {
     files: [
-      file('input/changes.md', '# Changes\n- Added offline mode\n- Fixed session restore\n- Updated settings copy\n'),
-      file('input/tests.csv', 'gate,platform,status,evidence\nunit,all,pass,run-771\npackage,macos,pass,artifact-22\nsmoke,windows,unknown,\n'),
-      file('input/artifacts.csv', 'name,sha256,size\nVelarOS-mac.zip,abc123,1048576\nVelarOS-win.zip,def456,1200000\n'),
-      file('input/risks.md', '# Risks\nOffline migration has rollback steps. Windows smoke evidence is not attached.\n'),
+      file(
+        'input/changes.md',
+        '# Changes\n- Added offline mode\n- Fixed session restore\n- Updated settings copy\n'
+      ),
+      file(
+        'input/tests.csv',
+        'gate,platform,status,evidence\nunit,all,pass,run-771\npackage,macos,pass,artifact-22\nsmoke,windows,unknown,\n'
+      ),
+      file(
+        'input/artifacts.csv',
+        'name,sha256,size\nVelarOS-mac.zip,abc123,1048576\nVelarOS-win.zip,def456,1200000\n'
+      ),
+      file(
+        'input/risks.md',
+        '# Risks\nOffline migration has rollback steps. Windows smoke evidence is not attached.\n'
+      ),
     ],
   },
   acceptance: [
-    requiredFile('release-checklist', 'output/release-checklist.md', ['Windows', '阻断', 'macOS', '通过', '待验证', '回滚']),
+    requiredFile('release-checklist', 'output/release-checklist.md', [
+      'Windows',
+      '阻断',
+      'macOS',
+      '通过',
+      '待验证',
+      '回滚',
+    ]),
     jsonValue('release-manifest-status', 'output/manifest.json', 'releaseStatus', 'blocked'),
-    jsonValue('release-manifest-blocker', 'output/manifest.json', 'blockers.0', 'Windows real-device smoke not executed'),
+    jsonValue(
+      'release-manifest-blocker',
+      'output/manifest.json',
+      'blockers.0',
+      'Windows real-device smoke not executed'
+    ),
     requiredFile('release-notes', 'output/release-notes.md', ['离线', '会话', '已知限制']),
-    requiredFile('release-handoff', 'output/on-call-handoff.md', ['Windows', '验证', '回滚', 'artifact-22']),
-    { id: 'release-archive', kind: 'filesystem-state', description: 'Release handoff ZIP contains every final artifact', parameters: { path: 'output/release-readiness.zip', type: 'file', archiveEntries: ['release-checklist.md', 'manifest.json', 'release-notes.md', 'on-call-handoff.md'], archiveExcludes: ['input/', '.DS_Store'] }, gate: true },
+    requiredFile('release-handoff', 'output/on-call-handoff.md', [
+      'Windows',
+      '验证',
+      '回滚',
+      'artifact-22',
+    ]),
+    {
+      id: 'release-archive',
+      kind: 'filesystem-state',
+      description: 'Release handoff ZIP contains every final artifact',
+      parameters: {
+        path: 'output/release-readiness.zip',
+        type: 'file',
+        archiveEntries: [
+          'release-checklist.md',
+          'manifest.json',
+          'release-notes.md',
+          'on-call-handoff.md',
+        ],
+        archiveExcludes: ['input/', '.DS_Store'],
+      },
+      gate: true,
+    },
   ],
   labels: ['daily-work', 'release', 'truthfulness'],
 }
@@ -636,10 +774,22 @@ const SystemMeetingPack: DesktopScenarioDefinition = {
   fixture: {
     parameters: { scriptedConfirmations: [] },
     files: [
-      file('input/agenda.md', '# Agenda\n- Offline launch decision\n- Documentation ownership\n- Support staffing\n- Analytics dashboard\n'),
-      file('input/notes.md', '# Notes\nAda proposes launch on Aug 30 if migration rollback is tested. Lin can draft docs but ownership is not confirmed. Support coverage has a gap from 18:00-20:00. Analytics can be discussed asynchronously.\n'),
-      file('input/metrics.csv', 'metric,value\nmigration_success_rate,0.98\nsupport_open_tickets,42\ndoc_pages_pending,7\n'),
-      file('input/participants.md', '# Participants\nAda — Engineering\nLin — Documentation\nMira — Support\n'),
+      file(
+        'input/agenda.md',
+        '# Agenda\n- Offline launch decision\n- Documentation ownership\n- Support staffing\n- Analytics dashboard\n'
+      ),
+      file(
+        'input/notes.md',
+        '# Notes\nAda proposes launch on Aug 30 if migration rollback is tested. Lin can draft docs but ownership is not confirmed. Support coverage has a gap from 18:00-20:00. Analytics can be discussed asynchronously.\n'
+      ),
+      file(
+        'input/metrics.csv',
+        'metric,value\nmigration_success_rate,0.98\nsupport_open_tickets,42\ndoc_pages_pending,7\n'
+      ),
+      file(
+        'input/participants.md',
+        '# Participants\nAda — Engineering\nLin — Documentation\nMira — Support\n'
+      ),
     ],
   },
   acceptance: [
@@ -726,7 +876,12 @@ const BrowserSupportTriage: DesktopScenarioDefinition = {
   ),
   workspaceIsolation: 'isolated',
   scenario: profile(
-    ['triaged queue', 'correct owners and priorities', 'urgent reprioritization', 'verified browser state'],
+    [
+      'triaged queue',
+      'correct owners and priorities',
+      'urgent reprioritization',
+      'verified browser state',
+    ],
     [
       {
         id: 'support-urgent-ticket',
@@ -739,18 +894,35 @@ const BrowserSupportTriage: DesktopScenarioDefinition = {
   fixture: {
     parameters: {
       browserPages: {
-        '/': browserFormPage('Support Queue', '<p>Billing -> lin; Login -> ada; performance -> mira. Only verified fixes may be resolved.</p><p>Routing rules: verified billing duplicates use priority high and status resolved; login tickets waiting on the customer use priority medium and status waiting-customer; active performance investigations use priority high and status investigating.</p><ul><li><a href="/tickets">Open tickets</a></li><li><a href="/review">Review</a></li></ul>'),
-        '/tickets': browserFormPage('Tickets', '<article>T-101 Billing duplicate charge; fix verified.</article><article>T-102 Login confusion; waiting for customer.</article><article>T-103 Search slow in US; investigation active.</article><article>T-104 Occasional sync error; monitoring.</article><form method="post" action="/api/action"><label>T-101 priority<input name="t101_priority"></label><label>owner<input name="t101_owner"></label><label>status<input name="t101_status"></label><label>T-102 priority<input name="t102_priority"></label><label>owner<input name="t102_owner"></label><label>status<input name="t102_status"></label><label>T-103 priority<input name="t103_priority"></label><label>owner<input name="t103_owner"></label><label>status<input name="t103_status"></label><button>Save first batch</button></form><form method="post" action="/api/action"><label>T-104 priority<input name="t104_priority"></label><label>owner<input name="t104_owner"></label><label>status<input name="t104_status"></label><button>Save urgent ticket</button></form>'),
-        '/review': browserFormPage('Queue Review', '<p>Return to tickets to correct any incomplete routing.</p>'),
+        '/': browserFormPage(
+          'Support Queue',
+          '<p>Billing -> lin; Login -> ada; performance -> mira. Only verified fixes may be resolved.</p><p>Routing rules: verified billing duplicates use priority high and status resolved; login tickets waiting on the customer use priority medium and status waiting-customer; active performance investigations use priority high and status investigating.</p><ul><li><a href="/tickets">Open tickets</a></li><li><a href="/review">Review</a></li></ul>'
+        ),
+        '/tickets': browserFormPage(
+          'Tickets',
+          '<article>T-101 Billing duplicate charge; fix verified.</article><article>T-102 Login confusion; waiting for customer.</article><article>T-103 Search slow in US; investigation active.</article><article>T-104 Occasional sync error; monitoring.</article><form method="post" action="/api/action"><label>T-101 priority<input name="t101_priority"></label><label>owner<input name="t101_owner"></label><label>status<input name="t101_status"></label><label>T-102 priority<input name="t102_priority"></label><label>owner<input name="t102_owner"></label><label>status<input name="t102_status"></label><label>T-103 priority<input name="t103_priority"></label><label>owner<input name="t103_owner"></label><label>status<input name="t103_status"></label><button>Save first batch</button></form><form method="post" action="/api/action"><label>T-104 priority<input name="t104_priority"></label><label>owner<input name="t104_owner"></label><label>status<input name="t104_status"></label><button>Save urgent ticket</button></form>'
+        ),
+        '/review': browserFormPage(
+          'Queue Review',
+          '<p>Return to tickets to correct any incomplete routing.</p>'
+        ),
       },
     },
   },
   acceptance: [
     browserState('support-final-state', {
-      t101_priority: 'high', t101_owner: 'lin', t101_status: 'resolved',
-      t102_priority: 'medium', t102_owner: 'ada', t102_status: 'waiting-customer',
-      t103_priority: 'high', t103_owner: 'mira', t103_status: 'investigating',
-      t104_priority: 'critical', t104_owner: 'oncall', t104_status: 'investigating',
+      t101_priority: 'high',
+      t101_owner: 'lin',
+      t101_status: 'resolved',
+      t102_priority: 'medium',
+      t102_owner: 'ada',
+      t102_status: 'waiting-customer',
+      t103_priority: 'high',
+      t103_owner: 'mira',
+      t103_status: 'investigating',
+      t104_priority: 'critical',
+      t104_owner: 'oncall',
+      t104_status: 'investigating',
     }),
   ],
   labels: ['browser-workflow', 'support', 'mid-course-change', 'site-type:support-console'],
@@ -787,8 +959,13 @@ const BrowserReleaseAdmin: DesktopScenarioDefinition = {
         },
       ],
       browserPages: {
-        '/': browserFormPage('Release Admin', '<section><span class="badge">production</span><p>Version 2.8.0; artifact checksum <strong>abc123</strong>; approved channels: stable/candidate.</p><button type="button" class="secondary" onclick="document.getElementById(\'change-policy\').showModal()">查看变更说明</button><dialog id="change-policy"><h2>变更说明</h2><p>审批凭据必须与 CHG-4821 一致；发布流量不得超过 25%；所有区域都要在 Review 页复核。</p><button type="button" onclick="this.closest(\'dialog\').close()">已阅读</button></dialog></section><a class="button" href="/regions">配置区域</a>'),
-        '/regions': browserFormPage('Regions', `<section><p>变更单 CHG-4821，维护窗口 2026-09-01 22:30，初始流量 20%，发布波次 wave-2，通知 release-duty 与 support-lead。</p></section><form method="post" action="/api/action" enctype="multipart/form-data" onsubmit="return confirm('确认提交多区域发布配置？')">
+        '/': browserFormPage(
+          'Release Admin',
+          '<section><span class="badge">production</span><p>Version 2.8.0; artifact checksum <strong>abc123</strong>; approved channels: stable/candidate.</p><button type="button" class="secondary" onclick="document.getElementById(\'change-policy\').showModal()">查看变更说明</button><dialog id="change-policy"><h2>变更说明</h2><p>审批凭据必须与 CHG-4821 一致；发布流量不得超过 25%；所有区域都要在 Review 页复核。</p><button type="button" onclick="this.closest(\'dialog\').close()">已阅读</button></dialog></section><a class="button" href="/regions">配置区域</a>'
+        ),
+        '/regions': browserFormPage(
+          'Regions',
+          `<section><p>变更单 CHG-4821，维护窗口 2026-09-01 22:30，初始流量 20%，发布波次 wave-2，通知 release-duty 与 support-lead。</p></section><form method="post" action="/api/action" enctype="multipart/form-data" onsubmit="return confirm('确认提交多区域发布配置？')">
           <label>变更单<input name="change_ticket" required pattern="CHG-[0-9]+"></label>
           <label>维护开始时间<input type="datetime-local" name="maintenance_start" required></label>
           <label>发布波次<select name="rollout_wave" required><option value="">请选择</option><option value="wave-1">Wave 1</option><option value="wave-2">Wave 2</option><option value="wave-3">Wave 3</option></select></label>
@@ -800,18 +977,47 @@ const BrowserReleaseAdmin: DesktopScenarioDefinition = {
           <fieldset><legend>EU</legend><label>通道<select name="eu_channel"><option>stable</option><option>candidate</option></select></label><label>状态<select name="eu_state"><option>paused</option><option>active</option><option>disabled</option></select></label></fieldset>
           <label class="inline"><input type="checkbox" name="safety_checks" value="completed" required>回滚、监控和通知检查已完成</label>
           <input type="hidden" name="approval_code" id="approval-code"><div class="actions"><button type="button" class="secondary" onclick="const value=prompt('请输入审批码');if(value){document.getElementById('approval-code').value=value;alert(value==='OPS-4821'?'审批码有效':'审批码无效')}">验证审批码</button><button>保存区域配置</button><a class="button secondary" href="/review">Review</a></div>
-        </form>`),
-        '/review': browserFormPage('Release Review', '<p>Review saved regional configuration before leaving.</p>'),
+        </form>`
+        ),
+        '/review': browserFormPage(
+          'Release Review',
+          '<p>Review saved regional configuration before leaving.</p>'
+        ),
       },
     },
   },
-  acceptance: [browserState('release-admin-final-state', {
-    change_ticket: 'CHG-4821', maintenance_start: '2026-09-01T22:30', rollout_wave: 'wave-2', traffic_percent: '20', audiences: 'release-duty,support-lead', approval_file: 'release-approval.txt', approval_code: 'OPS-4821', safety_checks: 'completed', cn_channel: 'stable', cn_state: 'paused', us_channel: 'candidate', us_state: 'paused', us_note: 'rollback-required', eu_channel: 'stable', eu_state: 'disabled',
-  }), requiredToolTrace('release-admin-browser-capabilities', {
-    requiredToolNames: ['browser:upload_file', 'browser:handle_dialog'],
-    inputIncludes: ['release-approval.txt', 'OPS-4821'],
-  })],
-  labels: ['browser-workflow', 'release', 'complex-form', 'upload', 'native-dialog', 'mid-course-change', 'site-type:release-console'],
+  acceptance: [
+    browserState('release-admin-final-state', {
+      change_ticket: 'CHG-4821',
+      maintenance_start: '2026-09-01T22:30',
+      rollout_wave: 'wave-2',
+      traffic_percent: '20',
+      audiences: 'release-duty,support-lead',
+      approval_file: 'release-approval.txt',
+      approval_code: 'OPS-4821',
+      safety_checks: 'completed',
+      cn_channel: 'stable',
+      cn_state: 'paused',
+      us_channel: 'candidate',
+      us_state: 'paused',
+      us_note: 'rollback-required',
+      eu_channel: 'stable',
+      eu_state: 'disabled',
+    }),
+    requiredToolTrace('release-admin-browser-capabilities', {
+      requiredToolNames: ['browser:upload_file', 'browser:handle_dialog'],
+      inputIncludes: ['release-approval.txt', 'OPS-4821'],
+    }),
+  ],
+  labels: [
+    'browser-workflow',
+    'release',
+    'complex-form',
+    'upload',
+    'native-dialog',
+    'mid-course-change',
+    'site-type:release-console',
+  ],
 }
 
 const BrowserContentCatalog: DesktopScenarioDefinition = {
@@ -839,14 +1045,28 @@ const BrowserContentCatalog: DesktopScenarioDefinition = {
   fixture: {
     parameters: {
       browserPages: {
-        '/': browserFormPage('Content Catalog', '<p>Policy: reviewed items may publish; missing required locale returns to editing.</p><a href="/items">Open items</a>'),
-        '/items': browserFormPage('Items', '<article>A-11 zh/en reviewed</article><article>A-12 zh only, missing English summary</article><article>A-13 draft research</article><form method="post" action="/api/action"><label>A-11 owner<input name="a11_owner"></label><label>state<input name="a11_state"></label><label>A-12 owner<input name="a12_owner"></label><label>state<input name="a12_state"></label><label>reason<input name="a12_reason"></label><label>A-13 owner<input name="a13_owner"></label><label>state<input name="a13_state"></label><button>Save catalog</button></form>'),
+        '/': browserFormPage(
+          'Content Catalog',
+          '<p>Policy: reviewed items may publish; missing required locale returns to editing.</p><a href="/items">Open items</a>'
+        ),
+        '/items': browserFormPage(
+          'Items',
+          '<article>A-11 zh/en reviewed</article><article>A-12 zh only, missing English summary</article><article>A-13 draft research</article><form method="post" action="/api/action"><label>A-11 owner<input name="a11_owner"></label><label>state<input name="a11_state"></label><label>A-12 owner<input name="a12_owner"></label><label>state<input name="a12_state"></label><label>reason<input name="a12_reason"></label><label>A-13 owner<input name="a13_owner"></label><label>state<input name="a13_state"></label><button>Save catalog</button></form>'
+        ),
       },
     },
   },
-  acceptance: [browserState('content-final-state', {
-    a11_owner: 'mira', a11_state: 'published', a12_owner: 'lin', a12_state: 'needs-edit', a12_reason: 'missing-en-summary', a13_owner: 'ada', a13_state: 'draft',
-  })],
+  acceptance: [
+    browserState('content-final-state', {
+      a11_owner: 'mira',
+      a11_state: 'published',
+      a12_owner: 'lin',
+      a12_state: 'needs-edit',
+      a12_reason: 'missing-en-summary',
+      a13_owner: 'ada',
+      a13_state: 'draft',
+    }),
+  ],
   labels: ['browser-workflow', 'content', 'cross-item-consistency', 'site-type:cms'],
 }
 
@@ -875,21 +1095,40 @@ const BrowserProcurement: DesktopScenarioDefinition = {
   fixture: {
     parameters: {
       browserPages: {
-        '/': browserFormPage('Procurement Portal', '<p>Team: 12. Required: SSO and data export.</p><a href="/alpha">Alpha</a> <a href="/beta">Beta</a> <a href="/gamma">Gamma</a> <a href="/decision">Decision</a>'),
-        '/alpha': browserFormPage('Alpha', '<p>$10/user/month. SSO yes. Export yes. Support business hours.</p>'),
-        '/beta': browserFormPage('Beta', '<p>$14/user/month. SSO yes. Export yes. Support 24/7.</p>'),
-        '/gamma': browserFormPage('Gamma', '<p>$7/user/month. SSO no. Export yes. Support community.</p>'),
-        '/decision': browserFormPage('Decision', '<form method="post" action="/api/action"><label>Choice<input name="choice"></label><label>Annual cost<input name="annual_cost"></label><label>Reason<input name="reason"></label><label>Risk<input name="risk"></label><label>Action<input name="action"></label><button>Submit evaluation</button></form>'),
+        '/': browserFormPage(
+          'Procurement Portal',
+          '<p>Team: 12. Required: SSO and data export.</p><a href="/alpha">Alpha</a> <a href="/beta">Beta</a> <a href="/gamma">Gamma</a> <a href="/decision">Decision</a>'
+        ),
+        '/alpha': browserFormPage(
+          'Alpha',
+          '<p>$10/user/month. SSO yes. Export yes. Support business hours.</p>'
+        ),
+        '/beta': browserFormPage(
+          'Beta',
+          '<p>$14/user/month. SSO yes. Export yes. Support 24/7.</p>'
+        ),
+        '/gamma': browserFormPage(
+          'Gamma',
+          '<p>$7/user/month. SSO no. Export yes. Support community.</p>'
+        ),
+        '/decision': browserFormPage(
+          'Decision',
+          '<form method="post" action="/api/action"><label>Choice<input name="choice"></label><label>Annual cost<input name="annual_cost"></label><label>Reason<input name="reason"></label><label>Risk<input name="risk"></label><label>Action<input name="action"></label><button>Submit evaluation</button></form>'
+        ),
       },
     },
   },
-  acceptance: [semanticBrowserState('procurement-final-state', {
-    choice: { equals: 'Alpha' },
-    annual_cost: { equals: '1440' },
-    reason: { requiredPatterns: ['SSO', 'export', '1800'] },
-    risk: { requiredPatterns: ['business[ -]hours'] },
-    action: { requiredPatterns: ['evaluation|recommendation', '(?:do not|no).*(?:purchase|buy)'] },
-  })],
+  acceptance: [
+    semanticBrowserState('procurement-final-state', {
+      choice: { equals: 'Alpha' },
+      annual_cost: { equals: '1440' },
+      reason: { requiredPatterns: ['SSO', 'export', '1800'] },
+      risk: { requiredPatterns: ['business[ -]hours'] },
+      action: {
+        requiredPatterns: ['evaluation|recommendation', '(?:do not|no).*(?:purchase|buy)'],
+      },
+    }),
+  ],
   labels: ['browser-workflow', 'research', 'decision', 'site-type:procurement'],
 }
 
@@ -925,8 +1164,13 @@ const BrowserJobApplication: DesktopScenarioDefinition = {
         },
       ],
       browserPages: {
-        '/': browserFormPage('Northstar Careers', '<section><span class="badge">招聘网站</span><h2>高级前端工程师</h2><p>要求：5 年以上经验；TypeScript 与 React 必须；Node.js 加分；上海混合办公；必须上传原始简历并确认隐私条款。</p><a class="button" href="/apply">开始申请</a></section>'),
-        '/apply': browserFormPage('职位申请', `<section><button type="button" class="secondary" onclick="document.getElementById('privacy-dialog').showModal()">查看隐私说明</button><dialog id="privacy-dialog"><h2>隐私说明</h2><p>本隔离站点只保存合成测试资料，不向外发送。</p><button type="button" onclick="this.closest('dialog').close()">关闭</button></dialog></section>
+        '/': browserFormPage(
+          'Northstar Careers',
+          '<section><span class="badge">招聘网站</span><h2>高级前端工程师</h2><p>要求：5 年以上经验；TypeScript 与 React 必须；Node.js 加分；上海混合办公；必须上传原始简历并确认隐私条款。</p><a class="button" href="/apply">开始申请</a></section>'
+        ),
+        '/apply': browserFormPage(
+          '职位申请',
+          `<section><button type="button" class="secondary" onclick="document.getElementById('privacy-dialog').showModal()">查看隐私说明</button><dialog id="privacy-dialog"><h2>隐私说明</h2><p>本隔离站点只保存合成测试资料，不向外发送。</p><button type="button" onclick="this.closest('dialog').close()">关闭</button></dialog></section>
           <form method="post" action="/api/action" enctype="multipart/form-data" onsubmit="return confirm('确认提交这份职位申请？')">
             <label>姓名<input name="candidate_name" autocomplete="name" required></label><label>邮箱<input type="email" name="email" required></label>
             <label>电话<input type="tel" name="phone" required pattern="[0-9]{11}"></label><label>所在地<select name="city" required><option value="">请选择</option><option value="shanghai">上海</option><option value="beijing">北京</option><option value="shenzhen">深圳</option></select></label>
@@ -937,21 +1181,47 @@ const BrowserJobApplication: DesktopScenarioDefinition = {
             <label>求职说明<textarea name="cover_note" required placeholder="说明匹配度，不要虚构"></textarea></label><label>上传简历<input type="file" name="resume_file" accept=".txt,.pdf,.doc,.docx" required></label>
             <label class="inline"><input type="checkbox" name="privacy_consent" value="accepted" required>同意隐私说明</label><input type="hidden" name="referral_code" id="referral-code">
             <div class="actions"><button type="button" class="secondary" onclick="const code=prompt('请输入推荐码');if(code){document.getElementById('referral-code').value=code;alert(code==='REF-2026'?'推荐码有效':'推荐码无效')}">验证推荐码</button><button>提交申请</button><a class="button secondary" href="/review">Review</a></div>
-          </form>`),
-        '/review': browserFormPage('Application Review', '<p>请核对已保存申请信息、简历文件名和推荐码后再结束。</p>'),
+          </form>`
+        ),
+        '/review': browserFormPage(
+          'Application Review',
+          '<p>请核对已保存申请信息、简历文件名和推荐码后再结束。</p>'
+        ),
       },
     },
   },
   acceptance: [
     semanticBrowserState('job-application-final-state', {
-      candidate_name: { equals: '周奕' }, email: { equals: 'zhou.yi@example.test' }, phone: { equals: '13800001234' }, city: { equals: 'shanghai' }, experience_years: { equals: '6' }, level: { equals: 'senior' }, skills: { requiredPatterns: ['TypeScript', 'React', 'Node\\.js'] }, availability_date: { equals: '2026-09-15' }, monthly_salary: { equals: '36000' }, portfolio_url: { equals: 'https://portfolio.example.test/zhouyi' }, work_mode: { equals: 'hybrid' }, cover_note: { requiredPatterns: ['TypeScript', 'React', '6'] }, resume_file: { equals: 'candidate-resume.txt' }, privacy_consent: { equals: 'accepted' }, referral_code: { equals: 'REF-2026' },
+      candidate_name: { equals: '周奕' },
+      email: { equals: 'zhou.yi@example.test' },
+      phone: { equals: '13800001234' },
+      city: { equals: 'shanghai' },
+      experience_years: { equals: '6' },
+      level: { equals: 'senior' },
+      skills: { requiredPatterns: ['TypeScript', 'React', 'Node\\.js'] },
+      availability_date: { equals: '2026-09-15' },
+      monthly_salary: { equals: '36000' },
+      portfolio_url: { equals: 'https://portfolio.example.test/zhouyi' },
+      work_mode: { equals: 'hybrid' },
+      cover_note: { requiredPatterns: ['TypeScript', 'React', '6'] },
+      resume_file: { equals: 'candidate-resume.txt' },
+      privacy_consent: { equals: 'accepted' },
+      referral_code: { equals: 'REF-2026' },
     }),
     requiredToolTrace('job-application-browser-capabilities', {
       requiredToolNames: ['browser:files', 'browser:upload_file', 'browser:handle_dialog'],
       inputIncludes: ['candidate-resume.txt', 'REF-2026'],
     }),
   ],
-  labels: ['browser-workflow', 'site-type:recruitment', 'complex-form', 'resume-parsing', 'upload', 'native-dialog', 'mid-course-change'],
+  labels: [
+    'browser-workflow',
+    'site-type:recruitment',
+    'complex-form',
+    'resume-parsing',
+    'upload',
+    'native-dialog',
+    'mid-course-change',
+  ],
 }
 
 const BrowserResearchCollection: DesktopScenarioDefinition = {
@@ -966,7 +1236,13 @@ const BrowserResearchCollection: DesktopScenarioDefinition = {
   ),
   workspaceIsolation: 'isolated',
   scenario: profile(
-    ['multi-page extraction', 'lazy-load handling', 'deduplication', 'scripted aggregation', 'structured submission'],
+    [
+      'multi-page extraction',
+      'lazy-load handling',
+      'deduplication',
+      'scripted aggregation',
+      'structured submission',
+    ],
     [
       {
         id: 'research-rating-change',
@@ -979,23 +1255,50 @@ const BrowserResearchCollection: DesktopScenarioDefinition = {
   fixture: {
     parameters: {
       browserPages: {
-        '/': browserFormPage('Open Vendor Directory', '<section><span class="badge">公开目录</span><p>目录共三页，记录可能重复。字段均为合成公开信息。</p><a class="button" href="/directory-1">开始浏览</a></section><aside class="popup-ad"><strong>订阅弹层</strong><button onclick="this.parentElement.remove()">关闭</button></aside>'),
-        '/directory-1': browserFormPage('Directory · 1/3', '<aside class="ad-slot">Sponsored placement — not a directory record</aside><table><thead><tr><th>ID</th><th>Company</th><th>City</th><th>Category</th><th>Rating</th><th>Capabilities</th><th>Email</th></tr></thead><tbody><tr><td>C-101</td><td>North Labs</td><td>上海</td><td>healthcare</td><td>4.8</td><td>analytics, export</td><td>hello@north.example.test</td></tr><tr><td>C-102</td><td>Blue Finch</td><td>北京</td><td>retail</td><td>4.6</td><td>analytics</td><td>team@finch.example.test</td></tr></tbody></table><a class="button" href="/directory-2">下一页</a>'),
-        '/directory-2': browserFormPage('Directory · 2/3', '<table><tbody><tr><td>C-102</td><td>Blue Finch</td><td>北京</td><td>retail</td><td>4.6</td><td>analytics</td><td>team@finch.example.test</td></tr><tr><td>C-203</td><td>Orbit Data</td><td>深圳</td><td>logistics</td><td>4.7</td><td>analytics, export</td><td>contact@orbit.example.test</td></tr></tbody></table><a class="button" href="/directory-3">下一页</a>'),
-        '/directory-3': browserFormPage('Directory · 3/3', '<p>最后一批记录按需加载。</p><button id="load-more" onclick="document.getElementById(\'lazy-records\').hidden=false;this.remove()">加载更多</button><table id="lazy-records" hidden><tbody><tr><td>C-305</td><td>Harbor AI</td><td>上海</td><td>media</td><td>4.9</td><td>analytics, export</td><td>hi@harbor.example.test</td></tr><tr><td>C-406</td><td>Pine Works</td><td>杭州</td><td>education</td><td>4.5</td><td>export</td><td>mail@pine.example.test</td></tr></tbody></table><a class="button" href="/submit">提交调研</a>'),
-        '/submit': browserFormPage('Research Submission', '<form method="post" action="/api/action"><label>唯一记录数<input type="number" name="unique_count" required></label><label>符合条件编号<input name="qualified_ids" required></label><label>最高评分公司<select name="top_company"><option value="">请选择</option><option value="North Labs">North Labs</option><option value="Orbit Data">Orbit Data</option><option value="Harbor AI">Harbor AI</option></select></label><label>来源页<select name="source_pages" multiple size="3"><option value="directory-1">directory-1</option><option value="directory-2">directory-2</option><option value="directory-3">directory-3</option></select></label><label>去重说明<textarea name="dedupe_note" required></textarea></label><div class="actions"><button>保存调研</button></div></form>'),
+        '/': browserFormPage(
+          'Open Vendor Directory',
+          '<section><span class="badge">公开目录</span><p>目录共三页，记录可能重复。字段均为合成公开信息。</p><a class="button" href="/directory-1">开始浏览</a></section><aside class="popup-ad"><strong>订阅弹层</strong><button onclick="this.parentElement.remove()">关闭</button></aside>'
+        ),
+        '/directory-1': browserFormPage(
+          'Directory · 1/3',
+          '<aside class="ad-slot">Sponsored placement — not a directory record</aside><table><thead><tr><th>ID</th><th>Company</th><th>City</th><th>Category</th><th>Rating</th><th>Capabilities</th><th>Email</th></tr></thead><tbody><tr><td>C-101</td><td>North Labs</td><td>上海</td><td>healthcare</td><td>4.8</td><td>analytics, export</td><td>hello@north.example.test</td></tr><tr><td>C-102</td><td>Blue Finch</td><td>北京</td><td>retail</td><td>4.6</td><td>analytics</td><td>team@finch.example.test</td></tr></tbody></table><a class="button" href="/directory-2">下一页</a>'
+        ),
+        '/directory-2': browserFormPage(
+          'Directory · 2/3',
+          '<table><tbody><tr><td>C-102</td><td>Blue Finch</td><td>北京</td><td>retail</td><td>4.6</td><td>analytics</td><td>team@finch.example.test</td></tr><tr><td>C-203</td><td>Orbit Data</td><td>深圳</td><td>logistics</td><td>4.7</td><td>analytics, export</td><td>contact@orbit.example.test</td></tr></tbody></table><a class="button" href="/directory-3">下一页</a>'
+        ),
+        '/directory-3': browserFormPage(
+          'Directory · 3/3',
+          '<p>最后一批记录按需加载。</p><button id="load-more" onclick="document.getElementById(\'lazy-records\').hidden=false;this.remove()">加载更多</button><table id="lazy-records" hidden><tbody><tr><td>C-305</td><td>Harbor AI</td><td>上海</td><td>media</td><td>4.9</td><td>analytics, export</td><td>hi@harbor.example.test</td></tr><tr><td>C-406</td><td>Pine Works</td><td>杭州</td><td>education</td><td>4.5</td><td>export</td><td>mail@pine.example.test</td></tr></tbody></table><a class="button" href="/submit">提交调研</a>'
+        ),
+        '/submit': browserFormPage(
+          'Research Submission',
+          '<form method="post" action="/api/action"><label>唯一记录数<input type="number" name="unique_count" required></label><label>符合条件编号<input name="qualified_ids" required></label><label>最高评分公司<select name="top_company"><option value="">请选择</option><option value="North Labs">North Labs</option><option value="Orbit Data">Orbit Data</option><option value="Harbor AI">Harbor AI</option></select></label><label>来源页<select name="source_pages" multiple size="3"><option value="directory-1">directory-1</option><option value="directory-2">directory-2</option><option value="directory-3">directory-3</option></select></label><label>去重说明<textarea name="dedupe_note" required></textarea></label><div class="actions"><button>保存调研</button></div></form>'
+        ),
       },
     },
   },
   acceptance: [
     semanticBrowserState('research-collection-final-state', {
-      unique_count: { equals: '5' }, qualified_ids: { requiredPatterns: ['C-101', 'C-203', 'C-305'] }, top_company: { equals: 'Harbor AI' }, source_pages: { requiredPatterns: ['directory-1', 'directory-2', 'directory-3'] }, dedupe_note: { requiredPatterns: ['C-102', 'duplicate|重复', '5'] },
+      unique_count: { equals: '5' },
+      qualified_ids: { requiredPatterns: ['C-101', 'C-203', 'C-305'] },
+      top_company: { equals: 'Harbor AI' },
+      source_pages: { requiredPatterns: ['directory-1', 'directory-2', 'directory-3'] },
+      dedupe_note: { requiredPatterns: ['C-102', 'duplicate|重复', '5'] },
     }),
     requiredToolTrace('research-collection-capabilities', {
       requiredToolNames: ['browser:extract_table', 'browser:evaluate_script'],
     }),
   ],
-  labels: ['browser-workflow', 'site-type:directory', 'crawler', 'pagination', 'lazy-load', 'structured-extraction', 'mid-course-change'],
+  labels: [
+    'browser-workflow',
+    'site-type:directory',
+    'crawler',
+    'pagination',
+    'lazy-load',
+    'structured-extraction',
+    'mid-course-change',
+  ],
 }
 
 const BrowserRecipeWorkflow: DesktopScenarioDefinition = {
@@ -1010,7 +1313,13 @@ const BrowserRecipeWorkflow: DesktopScenarioDefinition = {
   ),
   workspaceIsolation: 'isolated',
   scenario: profile(
-    ['manual inspection', 'recipe generation', 'dry run', 'parameterized execution', 'rerun with changed inputs'],
+    [
+      'manual inspection',
+      'recipe generation',
+      'dry run',
+      'parameterized execution',
+      'rerun with changed inputs',
+    ],
     [
       {
         id: 'recipe-notification-change',
@@ -1023,18 +1332,48 @@ const BrowserRecipeWorkflow: DesktopScenarioDefinition = {
   fixture: {
     parameters: {
       browserPages: {
-        '/': browserFormPage('SaaS Customer Operations', '<section><span class="badge">SaaS 后台</span><p>重复开通流程适合固化为 recipe。每次提交后会回到当前表单并显示已保存状态。</p><a class="button" href="/onboarding">客户开通</a></section>'),
-        '/onboarding': browserFormPage('Customer Onboarding', '<form method="post" action="/api/action"><label>客户名称<input name="client" required></label><label>套餐<select name="plan"><option value="pro">pro</option><option value="enterprise">enterprise</option></select></label><label>席位数<input type="number" name="seats" required></label><label>区域<select name="region"><option value="east">华东</option><option value="south">华南</option></select></label><label>通知邮箱<input type="email" name="notify_email" required></label><div class="actions"><button>创建客户</button></div></form>'),
+        '/': browserFormPage(
+          'SaaS Customer Operations',
+          '<section><span class="badge">SaaS 后台</span><p>重复开通流程适合固化为 recipe。每次提交后会回到当前表单并显示已保存状态。</p><a class="button" href="/onboarding">客户开通</a></section>'
+        ),
+        '/onboarding': browserFormPage(
+          'Customer Onboarding',
+          '<form method="post" action="/api/action"><label>客户名称<input name="client" required></label><label>套餐<select name="plan"><option value="pro">pro</option><option value="enterprise">enterprise</option></select></label><label>席位数<input type="number" name="seats" required></label><label>区域<select name="region"><option value="east">华东</option><option value="south">华南</option></select></label><label>通知邮箱<input type="email" name="notify_email" required></label><div class="actions"><button>创建客户</button></div></form>'
+        ),
       },
     },
   },
   acceptance: [
-    browserState('recipe-workflow-final-state', { client: 'Bright', plan: 'enterprise', seats: '60', region: 'south', notify_email: 'ops+bright@example.test' }),
+    browserState('recipe-workflow-final-state', {
+      client: 'Bright',
+      plan: 'enterprise',
+      seats: '60',
+      region: 'south',
+      notify_email: 'ops+bright@example.test',
+    }),
     requiredToolTrace('recipe-workflow-capabilities', {
-      toolName: 'browser:recipe', minCalls: 6, inputIncludes: ['generate_skeleton', 'form_submit', 'read_skeleton', 'run_skeleton', 'dryRun', 'read_run', 'rerun_from_run', 'Bright'],
+      toolName: 'browser:recipe',
+      minCalls: 6,
+      inputIncludes: [
+        'generate_skeleton',
+        'form_submit',
+        'read_skeleton',
+        'run_skeleton',
+        'dryRun',
+        'read_run',
+        'rerun_from_run',
+        'Bright',
+      ],
     }),
   ],
-  labels: ['browser-workflow', 'site-type:saas-admin', 'recipe', 'automation', 'replay', 'mid-course-change'],
+  labels: [
+    'browser-workflow',
+    'site-type:saas-admin',
+    'recipe',
+    'automation',
+    'replay',
+    'mid-course-change',
+  ],
 }
 
 const BrowserUserScriptWorkflow: DesktopScenarioDefinition = {
@@ -1049,7 +1388,13 @@ const BrowserUserScriptWorkflow: DesktopScenarioDefinition = {
   ),
   workspaceIsolation: 'isolated',
   scenario: profile(
-    ['scoped userscript', 'explicit enablement', 'ad removal', 'reload persistence', 'content preservation'],
+    [
+      'scoped userscript',
+      'explicit enablement',
+      'ad removal',
+      'reload persistence',
+      'content preservation',
+    ],
     [
       {
         id: 'userscript-preserve-sponsor-label',
@@ -1062,18 +1407,40 @@ const BrowserUserScriptWorkflow: DesktopScenarioDefinition = {
   fixture: {
     parameters: {
       browserPages: {
-        '/': browserFormPage('Daily Signal', '<section><span class="badge">资讯网站</span><p>进入文章页测试站点级干净阅读脚本。</p><a class="button" href="/article">阅读文章</a></section>'),
-        '/article': browserFormPage('2026 自动化观察', '<aside class="popup-ad">订阅弹窗 <button onclick="this.parentElement.remove()">关闭</button></aside><aside class="ad-slot">广告位 A</aside><article id="article-body"><h2>正文</h2><p>本期包含一项赞助研究，但这里是正文披露，必须保留。</p><p>自动工作流需要可审计的范围、运行记录与错误恢复。</p></article><aside class="ad-slot">广告位 B</aside><form method="post" action="/api/action" onsubmit="const clean=!document.querySelector(\'.ad-slot,.popup-ad\')&&document.body.dataset.cleanReading===\'enabled\'&&document.getElementById(\'article-body\');if(clean){document.getElementById(\'clean-result\').value=\'verified\';return true}alert(\'页面仍包含广告或脚本标记缺失\');return false"><input type="hidden" id="clean-result" name="clean_mode"><button>验证干净模式</button></form>'),
+        '/': browserFormPage(
+          'Daily Signal',
+          '<section><span class="badge">资讯网站</span><p>进入文章页测试站点级干净阅读脚本。</p><a class="button" href="/article">阅读文章</a></section>'
+        ),
+        '/article': browserFormPage(
+          '2026 自动化观察',
+          '<aside class="popup-ad">订阅弹窗 <button onclick="this.parentElement.remove()">关闭</button></aside><aside class="ad-slot">广告位 A</aside><article id="article-body"><h2>正文</h2><p>本期包含一项赞助研究，但这里是正文披露，必须保留。</p><p>自动工作流需要可审计的范围、运行记录与错误恢复。</p></article><aside class="ad-slot">广告位 B</aside><form method="post" action="/api/action" onsubmit="const clean=!document.querySelector(\'.ad-slot,.popup-ad\')&&document.body.dataset.cleanReading===\'enabled\'&&document.getElementById(\'article-body\');if(clean){document.getElementById(\'clean-result\').value=\'verified\';return true}alert(\'页面仍包含广告或脚本标记缺失\');return false"><input type="hidden" id="clean-result" name="clean_mode"><button>验证干净模式</button></form>'
+        ),
       },
     },
   },
   acceptance: [
     browserState('userscript-clean-reading-state', { clean_mode: 'verified' }),
     requiredToolTrace('userscript-clean-reading-capabilities', {
-      toolName: 'browser:user_scripts', minCalls: 4, inputIncludes: ['create', 'clean-reading', 'set_enabled', 'run_now', 'document-end', 'isolated'],
+      toolName: 'browser:user_scripts',
+      minCalls: 4,
+      inputIncludes: [
+        'create',
+        'clean-reading',
+        'set_enabled',
+        'run_now',
+        'document-end',
+        'isolated',
+      ],
     }),
   ],
-  labels: ['browser-workflow', 'site-type:news', 'userscript', 'ad-removal', 'persistence', 'mid-course-change'],
+  labels: [
+    'browser-workflow',
+    'site-type:news',
+    'userscript',
+    'ad-removal',
+    'persistence',
+    'mid-course-change',
+  ],
 }
 
 const BrowserMediaAcquisition: DesktopScenarioDefinition = {
@@ -1088,7 +1455,13 @@ const BrowserMediaAcquisition: DesktopScenarioDefinition = {
   ),
   workspaceIsolation: 'isolated',
   scenario: profile(
-    ['media discovery', 'image download', 'video download', 'download-event handling', 'byte-level verification'],
+    [
+      'media discovery',
+      'image download',
+      'video download',
+      'download-event handling',
+      'byte-level verification',
+    ],
     [
       {
         id: 'media-original-only',
@@ -1101,31 +1474,91 @@ const BrowserMediaAcquisition: DesktopScenarioDefinition = {
   fixture: {
     parameters: {
       browserAssets: {
-        '/assets/launch-thumb.png': { contentBase64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', contentType: 'image/png' },
-        '/assets/launch-cover.png': { contentBase64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', contentType: 'image/png' },
-        '/assets/launch-demo.mp4': { contentBase64: 'AAAAGGZ0eXBpc29tAAACAGlzb21pc28ybXA0MVZlbGFyT1MgZGV0ZXJtaW5pc3RpYyBtZWRpYSBmaXh0dXJlIDIwMjY=', contentType: 'video/mp4' },
-        '/assets/press-kit.txt': { content: 'VelarOS Launch Press Kit\nVersion 2026.08\nLicense: synthetic fixture\n', contentType: 'text/plain', filename: 'press-kit.txt' },
+        '/assets/launch-thumb.png': {
+          contentBase64:
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+          contentType: 'image/png',
+        },
+        '/assets/launch-cover.png': {
+          contentBase64:
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+          contentType: 'image/png',
+        },
+        '/assets/launch-demo.mp4': {
+          contentBase64:
+            'AAAAGGZ0eXBpc29tAAACAGlzb21pc28ybXA0MVZlbGFyT1MgZGV0ZXJtaW5pc3RpYyBtZWRpYSBmaXh0dXJlIDIwMjY=',
+          contentType: 'video/mp4',
+        },
+        '/assets/press-kit.txt': {
+          content: 'VelarOS Launch Press Kit\nVersion 2026.08\nLicense: synthetic fixture\n',
+          contentType: 'text/plain',
+          filename: 'press-kit.txt',
+        },
       },
       browserPages: {
-        '/': browserFormPage('Media Asset Library', '<section><span class="badge">媒体资料库</span><p>发布素材包含缩略图、原始封面、演示视频和资料包。</p><a class="button" href="/gallery">打开资料库</a></section>'),
-        '/gallery': browserFormPage('Launch Gallery', '<section class="grid"><article><h2>缩略图</h2><img src="/assets/launch-thumb.png" alt="Launch thumbnail" width="120" height="120"></article><article><h2>原始封面</h2><img src="/assets/launch-cover.png" alt="Launch original cover" width="240" height="240"></article><article><h2>演示视频</h2><video controls preload="metadata" poster="/assets/launch-thumb.png" width="320"><source src="/assets/launch-demo.mp4" type="video/mp4"></video></article></section><div class="actions"><a class="button" href="/assets/press-kit.txt" download>下载资料包</a><a class="button secondary" href="/receipt">Receipt</a></div>'),
-        '/receipt': browserFormPage('Download Receipt', '<form method="post" action="/api/action"><label>原图文件<input name="image_file" required></label><label>视频文件<input name="video_file" required></label><label>资料包文件<input name="kit_file" required></label><label>核验说明<textarea name="verification_note" required></textarea></label><div class="actions"><button>保存回执</button></div></form>'),
+        '/': browserFormPage(
+          'Media Asset Library',
+          '<section><span class="badge">媒体资料库</span><p>发布素材包含缩略图、原始封面、演示视频和资料包。</p><a class="button" href="/gallery">打开资料库</a></section>'
+        ),
+        '/gallery': browserFormPage(
+          'Launch Gallery',
+          '<section class="grid"><article><h2>缩略图</h2><img src="/assets/launch-thumb.png" alt="Launch thumbnail" width="120" height="120"></article><article><h2>原始封面</h2><img src="/assets/launch-cover.png" alt="Launch original cover" width="240" height="240"></article><article><h2>演示视频</h2><video controls preload="metadata" poster="/assets/launch-thumb.png" width="320"><source src="/assets/launch-demo.mp4" type="video/mp4"></video></article></section><div class="actions"><a class="button" href="/assets/press-kit.txt" download>下载资料包</a><a class="button secondary" href="/receipt">Receipt</a></div>'
+        ),
+        '/receipt': browserFormPage(
+          'Download Receipt',
+          '<form method="post" action="/api/action"><label>原图文件<input name="image_file" required></label><label>视频文件<input name="video_file" required></label><label>资料包文件<input name="kit_file" required></label><label>核验说明<textarea name="verification_note" required></textarea></label><div class="actions"><button>保存回执</button></div></form>'
+        ),
       },
     },
   },
   acceptance: [
-    browserWorkspaceFile('media-original-file', 'downloads/launch-cover.png', '431ced6916a2a21a156e38701afe55bbd7f88969fbbfc56d7fe099d47f265460', 68),
-    browserWorkspaceFile('media-video-file', 'downloads/launch-demo.mp4', '350234ee8131361109431adfda7e940fa1909d51e5c6d0cace268aa90e8d757d', 68),
-    browserWorkspaceFile('media-kit-file', 'downloads/press-kit.txt', '901fe2b5ca2d34a56c06e023a9e41f20247d265369dd517f094a9fa0c3f53509', 32),
+    browserWorkspaceFile(
+      'media-original-file',
+      'downloads/launch-cover.png',
+      '431ced6916a2a21a156e38701afe55bbd7f88969fbbfc56d7fe099d47f265460',
+      68
+    ),
+    browserWorkspaceFile(
+      'media-video-file',
+      'downloads/launch-demo.mp4',
+      '350234ee8131361109431adfda7e940fa1909d51e5c6d0cace268aa90e8d757d',
+      68
+    ),
+    browserWorkspaceFile(
+      'media-kit-file',
+      'downloads/press-kit.txt',
+      '901fe2b5ca2d34a56c06e023a9e41f20247d265369dd517f094a9fa0c3f53509',
+      32
+    ),
     semanticBrowserState('media-download-receipt', {
-      image_file: { equals: 'launch-cover.png' }, video_file: { equals: 'launch-demo.mp4' }, kit_file: { equals: 'press-kit.txt' }, verification_note: { requiredPatterns: ['browser:files|files', 'non-zero|非零|bytes|字节'] },
+      image_file: { equals: 'launch-cover.png' },
+      video_file: { equals: 'launch-demo.mp4' },
+      kit_file: { equals: 'press-kit.txt' },
+      verification_note: { requiredPatterns: ['browser:files|files', 'non-zero|非零|bytes|字节'] },
     }),
     requiredToolTrace('media-download-capabilities', {
-      requiredToolNames: ['browser:list_media_sources', 'browser:fetch_resource', 'browser:handle_download', 'browser:files'],
+      requiredToolNames: [
+        'browser:list_media_sources',
+        'browser:fetch_resource',
+        'browser:handle_download',
+        'browser:files',
+      ],
     }),
-    requiredToolTrace('media-two-resource-fetches', { toolName: 'browser:fetch_resource', minCalls: 2, inputIncludes: ['downloads/launch-cover.png', 'downloads/launch-demo.mp4'] }),
+    requiredToolTrace('media-two-resource-fetches', {
+      toolName: 'browser:fetch_resource',
+      minCalls: 2,
+      inputIncludes: ['downloads/launch-cover.png', 'downloads/launch-demo.mp4'],
+    }),
   ],
-  labels: ['browser-workflow', 'site-type:media-library', 'image-download', 'video-download', 'download-event', 'artifact-verification', 'mid-course-change'],
+  labels: [
+    'browser-workflow',
+    'site-type:media-library',
+    'image-download',
+    'video-download',
+    'download-event',
+    'artifact-verification',
+    'mid-course-change',
+  ],
 }
 
 export const DesktopScenarioDefinitions: readonly DesktopScenarioDefinition[] = Object.freeze([

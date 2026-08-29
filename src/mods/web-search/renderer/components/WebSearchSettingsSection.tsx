@@ -27,7 +27,6 @@ interface WebSearchSettingsForm {
   searchDepth: WebSearchDepth
   maxResults: number
   includeAnswer: boolean
-  requestTimeoutMs: number
 }
 
 const ProviderLabels = Object.freeze({
@@ -42,7 +41,6 @@ const DefaultForm: WebSearchSettingsForm = {
   searchDepth: 'auto',
   maxResults: 5,
   includeAnswer: true,
-  requestTimeoutMs: 15_000,
 }
 
 function readString(value: unknown, fallback: string): string {
@@ -68,10 +66,6 @@ function hydrateForm(values: Readonly<Record<string, unknown>>): WebSearchSettin
       Math.max(1, Math.round(readNumber(values[WebSearchSettingKeys.maxResults], 5)))
     ),
     includeAnswer: values[WebSearchSettingKeys.includeAnswer] !== false,
-    requestTimeoutMs: Math.min(
-      60_000,
-      Math.max(1_000, Math.round(readNumber(values[WebSearchSettingKeys.requestTimeoutMs], 15_000)))
-    ),
   }
 }
 
@@ -163,7 +157,6 @@ export function WebSearchSettingsSection(): ReactElement {
               [WebSearchSettingKeys.searchDepth]: form.searchDepth,
               [WebSearchSettingKeys.maxResults]: form.maxResults,
               [WebSearchSettingKeys.includeAnswer]: form.includeAnswer,
-              [WebSearchSettingKeys.requestTimeoutMs]: form.requestTimeoutMs,
             },
           })
           if (!result.ok) {
@@ -357,20 +350,6 @@ export function WebSearchSettingsSection(): ReactElement {
             min={1}
             max={8}
             onChange={(maxResults) => setForm((current) => ({ ...current, maxResults }))}
-          />
-        </SettingsRow>
-        <SettingsRow
-          title={t('settings.webSearchTimeoutTitle')}
-          description={t('settings.webSearchTimeoutDescription')}
-        >
-          <NumberInput
-            value={form.requestTimeoutMs}
-            min={1_000}
-            max={60_000}
-            step={1_000}
-            onChange={(requestTimeoutMs) =>
-              setForm((current) => ({ ...current, requestTimeoutMs }))
-            }
           />
         </SettingsRow>
         {form.provider === 'tavily' && (

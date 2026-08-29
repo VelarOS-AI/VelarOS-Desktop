@@ -46,7 +46,6 @@ export function findPeerContext(
 
 /** 单个成员在同伴表里的投影；对外只经 {@link buildPeerListing} 暴露。 */
 function toPeerSummary(
-  folder: VelarHookSessionFolderSummary,
   member: VelarHookSessionFolderSummary['members'][number],
   selfSessionId: string
 ): VelarHookPeerSummary {
@@ -57,8 +56,7 @@ function toPeerSummary(
     title: member.title,
     updatedAt: member.updatedAt,
     isSelf: member.sessionId === selfSessionId,
-    // folder 级绑定覆盖全部成员；成员级 engine 空间只覆盖它自己。两者都算「引擎执行」。
-    enginePowered: !!folder.executionBinding || member.space === 'engine',
+    enginePowered: !!member.executionBinding || member.space === 'engine',
   }
 }
 
@@ -66,9 +64,7 @@ export function buildPeerListing(context: Nullable<PeerContext>): VelarHookListP
   if (!context) return { folderId: null, peers: [] }
   return {
     folderId: context.folderId,
-    peers: context.folder.members.map((member) =>
-      toPeerSummary(context.folder, member, context.selfSessionId)
-    ),
+    peers: context.folder.members.map((member) => toPeerSummary(member, context.selfSessionId)),
   }
 }
 
@@ -102,11 +98,9 @@ export function resolvePeerTarget(input: {
 
 /** 调用方不在任何对话组里——没有可寻址的同伴，连边界都无从谈起。 */
 export function throwNotInFolder(rawSessionId: string): never {
-  throw userFacingError(
-    'VALIDATION',
-    `会话 ${rawSessionId} 不属于任何对话组，没有可寻址的同伴。`,
-    { key: 'errors.peer.notInFolder' }
-  )
+  throw userFacingError('VALIDATION', `会话 ${rawSessionId} 不属于任何对话组，没有可寻址的同伴。`, {
+    key: 'errors.peer.notInFolder',
+  })
 }
 
 /**

@@ -12,7 +12,7 @@ import type { UseAgentSurfacePreflightResult } from './useAgentSurfacePreflight'
 import { useAgentSurfacePreflight } from './useAgentSurfacePreflight'
 
 export interface UseAgentSurfaceRuntimeContextParams {
-  onOpenSettingsLocation?: (tab: 'system' | 'model' | 'tools', focus: 'provider') => void
+  onOpenSettingsLocation?: (tab: 'model' | 'tools', focus: 'provider') => void
 }
 
 type ChatRuntimePick = Pick<

@@ -8,14 +8,6 @@ interface TurnContextChipGroup {
   title: string
 }
 
-function resolveChipGroupLabel(delta: TurnContextDelta): string {
-  if (delta.sourceId !== 'workspace.filesystem-touches') return delta.label
-
-  // 兼容修复前已经进入内存账本的“文件变化 ×N”标签。文件变化的数量由统一分组层负责，
-  // source 只提供稳定标签，否则不同批次会被拆成多枚 chip，并再次追加一个 ×N。
-  return delta.label.replace(/\s+×\d+$/u, '')
-}
-
 /**
  * 环境上下文 chip 的统一展示分组。底层 delta 保持不变，仅合并同来源、同稳定标签的
  * 展示项；composer 删除一组时仍能逐项 dismiss，发送后气泡也复用同一标签。
@@ -25,7 +17,7 @@ export function groupTurnContextChips(deltas: readonly TurnContextDelta[]): Turn
   const groupsBySource = new Map<TurnContextSourceId, Map<string, number>>()
 
   for (const delta of deltas) {
-    const baseLabel = resolveChipGroupLabel(delta)
+    const baseLabel = delta.label
     let groupsByLabel = groupsBySource.get(delta.sourceId)
     if (!groupsByLabel) {
       groupsByLabel = new Map<string, number>()

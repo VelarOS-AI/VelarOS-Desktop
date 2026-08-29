@@ -141,8 +141,8 @@ class MainServices {
     // 两级注册机第二级：本地 pack 清单 → Agent 领域 Loader。
     // 清单读不动或零 pack 时只装随包内置轴 mod，装配链照常起，绝不 brick 启动。
     await this.assembleMods()
-    // 必须在创建主窗口前完成钥匙串授权；用户拒绝时立即退出，下次启动重新申请。
-    await this.services.cloudAccountService.ensureSecureStorageAccess()
+    // 必须在创建主窗口前确认应用私有凭据目录可用，避免带着不可持久化的登录态运行。
+    await this.services.cloudAccountService.ensureCredentialStorageAccess()
     // Hook localhost 入口常驻以返回清晰登录提示；调度和操作能力仍只在认证后恢复。
     await this.cloudAuthenticatedRuntime.start()
     this.cloudSessionHeartbeatTimers.every(CloudSessionHeartbeatMs, () => {

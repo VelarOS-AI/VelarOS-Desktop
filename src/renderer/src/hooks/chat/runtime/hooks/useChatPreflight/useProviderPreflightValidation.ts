@@ -48,7 +48,6 @@ export function useProviderPreflightValidation(): {
     const isCurrentChatProvider = effectiveProvider === config.provider
     const runtimeConfig = providerRuntimeConfigs.find((item) => item.provider === effectiveProvider)
     const providerPreset = getDesktopModelProviderPreset(effectiveProvider, providerRuntimeConfigs)
-    const providerManifest = providerPreset
     const effectiveApiKey =
       (isCurrentChatProvider ? config.apiKey : '') ||
       runtimeConfig?.apiKey ||
@@ -67,8 +66,7 @@ export function useProviderPreflightValidation(): {
     const signature = getProviderValidationSignature(
       effectiveProvider,
       effectiveApiKey,
-      effectiveBaseURL,
-      runtimeConfig?.adapter
+      effectiveBaseURL
     )
 
     if (effectiveProvider === 'velar') {
@@ -115,43 +113,20 @@ export function useProviderPreflightValidation(): {
         },
       }
 
-    if (
-      providerManifest.validationKind === 'custom-adapter-source' &&
-      isBlank(runtimeConfig?.adapter?.source ?? '')
-    )
-      return {
-        focus: 'provider',
-        notice: {
-          tone: 'error',
-          title: t('chat.preflightProviderTitle'),
-          description: t('settings.adapterFileMissingValidation'),
-        },
-      }
-
-    if (
-      providerPreset.apiKeyOptional &&
-      providerManifest.validationKind !== 'custom-adapter-source'
-    )
-      return { focus: 'provider' }
+    if (providerPreset.apiKeyOptional) return { focus: 'provider' }
 
     const cachedValidation = getCachedProviderValidation(signature)
     let providerAvailable = cachedValidation?.status === 'valid'
     let providerMessage = cachedValidation?.message
 
     if (!cachedValidation) {
-      const result = await validateProviderRuntimeConfig(
-        {
-          provider: effectiveProvider,
-          enabled: true,
-          apiKey: effectiveApiKey,
-          baseURL: effectiveBaseURL,
-          defaultModel: effectiveModel,
-          adapter: runtimeConfig?.adapter,
-        },
-        {
-          customAdapterMissing: t('settings.adapterFileMissingValidation'),
-        }
-      )
+      const result = await validateProviderRuntimeConfig({
+        provider: effectiveProvider,
+        enabled: true,
+        apiKey: effectiveApiKey,
+        baseURL: effectiveBaseURL,
+        defaultModel: effectiveModel,
+      })
 
       providerAvailable = result.ok
       providerMessage = result.ok

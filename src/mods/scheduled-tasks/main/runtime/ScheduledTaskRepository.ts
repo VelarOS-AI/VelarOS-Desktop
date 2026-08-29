@@ -1,14 +1,37 @@
-import type { ChatPromptFeatureId, ReasoningLevel } from '@velaros-ai/agent/protocol'
+import { normalizeExecutionModes } from '@velaros-ai/agent/chat'
+import type {
+  ChatPromptFeatureId,
+  ExecutionModeId,
+  ReasoningLevel,
+} from '@velaros-ai/agent/protocol'
 import { normalizePromptFeatures } from '@velaros-ai/agent/protocol'
 import { parseOptionalReasoningLevel } from '@velaros-ai/agent/protocol'
-import { isArray, isBlank, isFiniteNumber, isObject, isString, optionalWhen } from '@velaros-ai/core'
+import {
+  isArray,
+  isBlank,
+  isFiniteNumber,
+  isObject,
+  isString,
+  Log,
+  optionalWhen,
+} from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type { ChatProviderId } from '@velaros-ai/model'
 import type BetterSqlite3 from 'better-sqlite3'
 
-import type { ScheduledTask, ScheduledTaskAttachment, ScheduledTaskRun, ScheduledTaskRunStatus, ScheduledTaskSchedule, ScheduledTaskSerializedImageAttachment } from '@velaros/ipc'
+import type {
+  ScheduledTask,
+  ScheduledTaskAttachment,
+  ScheduledTaskRun,
+  ScheduledTaskRunStatus,
+  ScheduledTaskSchedule,
+  ScheduledTaskSerializedImageAttachment,
+} from '@velaros/ipc'
 
 import {
-  parseOptionalWorkspaceSpaceKind, WorkspaceSpaceKind, } from '@shared/capabilities/DesktopCapabilityScopes'
+  parseOptionalWorkspaceSpaceKind,
+  WorkspaceSpaceKind,
+} from '@shared/capabilities/DesktopCapabilityScopes'
 
 import { databaseManager } from '../../../../main/storage/core/Database'
 
@@ -26,7 +49,7 @@ interface ScheduledTaskRow {
   model: Nullable<string>
   reasoning_level: Nullable<string>
   prompt_features_json: Nullable<string>
-  goal_mode: Nullable<number>
+  execution_modes_json: Nullable<string>
   attachments_json: Nullable<string>
   image_attachments_json: Nullable<string>
   enabled: number
@@ -47,6 +70,7 @@ interface ScheduledTaskRunRow {
 }
 
 const MaxRunsPerTask = 50
+const log = Log.tag('ScheduledTaskRepository')
 
 /**
  * 定时任务存储接口。服务层只依赖它，便于单测用内存假实现替换
@@ -77,9 +101,8 @@ export class ScheduledTaskRepository implements ScheduledTaskStore {
   }
 
   public getTask(id: string): Nullable<ScheduledTask> {
-    const row = this.db
-      .prepare('SELECT * FROM scheduled_tasks WHERE id = ? LIMIT 1')
-      .get(id) as ScheduledTaskRow | undefined
+    const row = this.db.prepare('SELECT * FROM scheduled_tasks WHERE id = ? LIMIT 1').get(id) as
+      ScheduledTaskRow | undefined
     return row ? this.mapTask(row) : null
   }
 
@@ -88,12 +111,12 @@ export class ScheduledTaskRepository implements ScheduledTaskStore {
       .prepare(
         `INSERT INTO scheduled_tasks
            (id, name, prompt, schedule_json, space, workspace_root, browser_url,
-            provider, model, reasoning_level, prompt_features_json, goal_mode,
+            provider, model, reasoning_level, prompt_features_json, execution_modes_json,
             attachments_json, image_attachments_json, enabled,
             next_run_at, last_run_at, last_run_status, created_at, updated_at)
          VALUES
            (@id, @name, @prompt, @schedule_json, @space, @workspace_root, @browser_url,
-            @provider, @model, @reasoning_level, @prompt_features_json, @goal_mode,
+            @provider, @model, @reasoning_level, @prompt_features_json, @execution_modes_json,
             @attachments_json, @image_attachments_json, @enabled,
             @next_run_at, @last_run_at, @last_run_status, @created_at, @updated_at)
          ON CONFLICT(id) DO UPDATE SET
@@ -107,7 +130,7 @@ export class ScheduledTaskRepository implements ScheduledTaskStore {
            model = excluded.model,
            reasoning_level = excluded.reasoning_level,
            prompt_features_json = excluded.prompt_features_json,
-           goal_mode = excluded.goal_mode,
+           execution_modes_json = excluded.execution_modes_json,
            attachments_json = excluded.attachments_json,
            image_attachments_json = excluded.image_attachments_json,
            enabled = excluded.enabled,
@@ -128,7 +151,7 @@ export class ScheduledTaskRepository implements ScheduledTaskStore {
         model: task.model ?? null,
         reasoning_level: task.reasoningLevel ?? null,
         prompt_features_json: JSON.stringify(normalizePromptFeatures(task.promptFeatures ?? [])),
-        goal_mode: task.goalMode ? 1 : 0,
+        execution_modes_json: JSON.stringify(normalizeExecutionModes(task.executionModes)),
         attachments_json: JSON.stringify(task.attachments ?? []),
         image_attachments_json: JSON.stringify(task.serializedImageAttachments ?? []),
         enabled: task.enabled ? 1 : 0,
@@ -204,7 +227,7 @@ export class ScheduledTaskRepository implements ScheduledTaskStore {
       model: row.model?.trim() || null,
       reasoningLevel: this.parseReasoningLevel(row.reasoning_level),
       promptFeatures: this.parsePromptFeatures(row.prompt_features_json),
-      goalMode: row.goal_mode === 1,
+      executionModes: this.parseExecutionModes(row.execution_modes_json),
       attachments: this.parseAttachments(row.attachments_json),
       serializedImageAttachments: this.parseImageAttachments(row.image_attachments_json),
       enabled: row.enabled === 1,
@@ -283,10 +306,27 @@ export class ScheduledTaskRepository implements ScheduledTaskStore {
     try {
       const parsed = JSON.parse(raw) as unknown
       if (!isArray(parsed)) return []
-      const features = parsed.filter((entry): entry is ChatPromptFeatureId => isString(entry) && !isBlank(entry.trim()))
+      const features = parsed.filter(
+        (entry): entry is ChatPromptFeatureId => isString(entry) && !isBlank(entry.trim())
+      )
       return normalizePromptFeatures(features)
-    } catch {
-      // arch-guard:silent-catch-ok 持久化 JSON 损坏按空列表处理，修复交由下次写入覆盖
+    } catch (error) {
+      log.warn('定时任务提示功能数据损坏，已按空列表恢复', {
+        error: AppError.getMessage(error),
+      })
+      return []
+    }
+  }
+
+  private parseExecutionModes(raw: Nullable<string>): ExecutionModeId[] {
+    if (!raw?.trim()) return []
+    try {
+      const parsed = JSON.parse(raw) as unknown
+      return isArray(parsed) ? normalizeExecutionModes(parsed) : []
+    } catch (error) {
+      log.warn('定时任务执行模式数据损坏，已按空列表恢复', {
+        error: AppError.getMessage(error),
+      })
       return []
     }
   }
@@ -297,16 +337,14 @@ export class ScheduledTaskRepository implements ScheduledTaskStore {
       const parsed = JSON.parse(raw) as unknown
       if (!isArray(parsed)) return []
       return parsed.flatMap((entry): ScheduledTaskAttachment[] => {
-        if (!entry || !isObject(entry) ) return []
+        if (!entry || !isObject(entry)) return []
         const record = entry as Record<string, unknown>
         const kind = record.kind === 'image' || record.kind === 'file' ? record.kind : null
         if (!kind) return []
         const id = isString(record.id) ? record.id : ''
         const name = isString(record.name) ? record.name : ''
         const mediaType = isString(record.mediaType) ? record.mediaType : ''
-        const size = isFiniteNumber(record.size)
-          ? record.size
-          : 0
+        const size = isFiniteNumber(record.size) ? record.size : 0
         if (isBlank(id) || isBlank(name)) return []
 
         return [
@@ -317,8 +355,7 @@ export class ScheduledTaskRepository implements ScheduledTaskStore {
             mediaType: mediaType || 'application/octet-stream',
             size,
             path: optionalWhen(isString, record.path),
-            lastModified:
-              optionalWhen(isFiniteNumber, record.lastModified),
+            lastModified: optionalWhen(isFiniteNumber, record.lastModified),
           },
         ]
       })
@@ -334,15 +371,13 @@ export class ScheduledTaskRepository implements ScheduledTaskStore {
       const parsed = JSON.parse(raw) as unknown
       if (!isArray(parsed)) return []
       return parsed.flatMap((entry): ScheduledTaskSerializedImageAttachment[] => {
-        if (!entry || !isObject(entry) ) return []
+        if (!entry || !isObject(entry)) return []
         const record = entry as Record<string, unknown>
         const id = isString(record.id) ? record.id : ''
         const filename = isString(record.filename) ? record.filename : ''
         const mediaType = isString(record.mediaType) ? record.mediaType : ''
         const data = isString(record.data) ? record.data : ''
-        const size = isFiniteNumber(record.size)
-          ? record.size
-          : 0
+        const size = isFiniteNumber(record.size) ? record.size : 0
         if (isBlank(id) || isBlank(filename) || isBlank(data)) return []
 
         return [

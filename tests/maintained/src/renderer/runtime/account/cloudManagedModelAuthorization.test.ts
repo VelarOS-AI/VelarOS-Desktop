@@ -40,12 +40,11 @@ const AuthorizedManagedModel: ManagedModelConfig = {
 }
 
 describe('Velar model service authorization', () => {
-  test('does not infer authorization from official or administrator account roles', () => {
+  test('does not infer authorization from the administrator account role', () => {
     const roleOnlySnapshot: CloudAccountSnapshot = {
       ...CloudAccountPreviewSnapshot,
       account: {
         ...CloudAccountPreviewSnapshot.account,
-        official: true,
         administrator: true,
       },
     }

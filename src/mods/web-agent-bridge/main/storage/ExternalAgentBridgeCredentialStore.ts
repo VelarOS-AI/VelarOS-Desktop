@@ -19,7 +19,10 @@ import {
 } from '@velaros/ipc'
 
 import { storagePathService } from '../../../../main/storage/core/PathService'
-import { electronSecureStorage, type SecureStorageAdapter } from '../../../../main/storage/core/SecureStorage'
+import {
+  appLocalSecureStorage,
+  type SecureStorageAdapter,
+} from '../../../../main/storage/core/SecureStorage'
 
 export interface ExternalAgentBridgeCredential {
   schemaVersion: 1
@@ -45,7 +48,7 @@ const AppEditions = new Set<ExternalAgentBridgeAppEdition>([
   'test',
 ])
 
-/** 浏览器桥设备令牌始终由主进程持有，并以系统安全存储加密落盘。 */
+/** 浏览器桥设备令牌始终由主进程持有，并以应用私有凭据主密钥加密落盘。 */
 export class ExternalAgentBridgeCredentialStore implements ExternalAgentBridgeCredentialStoreLike {
   readonly #path: string
   readonly #secureStorage: SecureStorageAdapter
@@ -54,7 +57,7 @@ export class ExternalAgentBridgeCredentialStore implements ExternalAgentBridgeCr
 
   constructor(options: ExternalAgentBridgeCredentialStoreOptions = {}) {
     this.#path = options.statePath ?? storagePathService.getExternalAgentBridgeCredentialPath()
-    this.#secureStorage = options.secureStorage ?? electronSecureStorage
+    this.#secureStorage = options.secureStorage ?? appLocalSecureStorage
   }
 
   public async load(): Promise<Nullable<ExternalAgentBridgeCredential>> {
@@ -157,7 +160,7 @@ export class ExternalAgentBridgeCredentialStore implements ExternalAgentBridgeCr
     try {
       return this.#secureStorage.decryptString(encrypted)
     } catch (error) {
-      throw new AppError('SECURE_STORAGE_ACCESS_REJECTED', '无法解锁网页 Agent 桥凭据。', error)
+      throw new AppError('STORAGE', '无法读取网页 Agent 桥凭据。', error)
     }
   }
 
@@ -166,13 +169,13 @@ export class ExternalAgentBridgeCredentialStore implements ExternalAgentBridgeCr
     try {
       return this.#secureStorage.encryptString(value)
     } catch (error) {
-      throw new AppError('SECURE_STORAGE_ACCESS_REJECTED', '无法安全保存网页 Agent 桥凭据。', error)
+      throw new AppError('STORAGE', '无法保存网页 Agent 桥凭据。', error)
     }
   }
 
   #assertEncryptionAvailable(): void {
     if (!this.#secureStorage.isEncryptionAvailable()) {
-      throw new AppError('SECURE_STORAGE_ACCESS_REJECTED', '当前系统安全存储不可用。')
+      throw new AppError('STORAGE', '当前本地凭据存储不可用。')
     }
   }
 }

@@ -7,14 +7,12 @@ import type { BrowserWindow } from 'electron'
 import type { AppBrowserPreviewWindowRequest } from '@velaros/ipc'
 
 import type { SystemRuntime, WorkspaceRuntime } from '../../../main/bootstrap/RuntimeTypes'
-import type { ConfigStore } from '../../../main/config/Store'
 import { shellEnvService } from '../../../main/storage/core/ShellEnv'
 
 import type { DesktopPointerDriver } from './domain/DesktopPointer'
 import { SystemDomainService } from './domain/Service'
 import { SystemCommands } from './storage/commands/Runner'
 import { BuiltInIntegration } from './storage/integrations/BuiltIn'
-import { DefaultEditorStore } from './storage/integrations/DefaultEditor'
 import { IntegrationRegistry } from './storage/integrations/Registry'
 import { SystemPaths } from './storage/Path'
 import { ProcessMetrics } from './storage/process/Metrics'
@@ -23,7 +21,6 @@ import { ProcessStore } from './storage/process/Processes'
 import { SystemSearchStore } from './storage/SearchStore'
 
 interface SystemRuntimeDesktopActions {
-  openLightPath?: (path: string) => Promise<void>
   /** hook 控制面 navigate_page：把主窗口导航到指定 hash 路由并聚焦。 */
   focusMainWindowAtPagePath?: (pagePath: string) => Promise<void>
   desktopPointerDriver?: DesktopPointerDriver
@@ -45,12 +42,11 @@ interface SystemRuntimeDesktopActions {
  * 创建系统 runtime。
  *
  * 系统层处理的是“工作区外”的桌面能力：进程、端口、日志、shell 环境、
- * 默认编辑器和系统级命令。这里仍然依赖 workspaceRootService，
+ * 路径打开和系统级命令。这里仍然依赖 workspaceRootService，
  * 因为很多系统操作需要知道当前 session 的活动项目。
  */
 function createSystemRuntime(
   workspaceRuntime: WorkspaceRuntime,
-  configStore: ConfigStore,
   desktopActions: SystemRuntimeDesktopActions = {}
 ): SystemRuntime {
   // SystemPaths 把用户传入路径限制在合理上下文内，避免 Service 到处手写路径逻辑。
@@ -66,8 +62,6 @@ function createSystemRuntime(
   const processes = new ProcessStore()
   const ports = new PortStore(processes)
   const metrics = new ProcessMetrics(processes)
-  const defaultEditor = new DefaultEditorStore(shellEnvService)
-
   // DomainService 聚合所有系统能力，Service 层只做更靠近 UI 的转发和组合。
   return {
     systemDomainService: new SystemDomainService(
@@ -78,11 +72,9 @@ function createSystemRuntime(
       ports,
       metrics,
       new SystemSearchStore(),
-      configStore,
       shellEnvService,
       systemBackgroundTaskStore,
       systemCommandJournalStore,
-      defaultEditor,
       desktopActions.desktopPointerDriver
     ),
   }

@@ -2,10 +2,10 @@ import { MemoryTreeSchemaSql } from '@velaros-ai/memory'
 
 import type { StorageMigration } from './MigrationTypes'
 
-/** 测试版 v1 完整存储基线。 */
+/** 正式版 v1 完整存储基线。 */
 export const InitialStorageMigration: StorageMigration = {
   version: 1,
-  name: 'beta_storage_baseline',
+  name: 'stable_storage_baseline',
   upSql: `
     -- 命令历史与后台任务
     CREATE TABLE IF NOT EXISTS command_runs (
@@ -87,7 +87,7 @@ export const InitialStorageMigration: StorageMigration = {
       model TEXT,
       reasoning_level TEXT,
       prompt_features_json TEXT NOT NULL DEFAULT '[]',
-      goal_mode INTEGER NOT NULL DEFAULT 0,
+      execution_modes_json TEXT NOT NULL DEFAULT '[]',
       attachments_json TEXT NOT NULL DEFAULT '[]',
       image_attachments_json TEXT NOT NULL DEFAULT '[]',
       enabled INTEGER NOT NULL DEFAULT 1,
@@ -113,6 +113,30 @@ export const InitialStorageMigration: StorageMigration = {
 
     CREATE INDEX IF NOT EXISTS idx_scheduled_task_runs_task
       ON scheduled_task_runs(task_id, started_at DESC);
+
+    -- 建议任务
+    CREATE TABLE IF NOT EXISTS flagged_tasks (
+      id TEXT PRIMARY KEY,
+      workspace_root TEXT,
+      space TEXT,
+      title TEXT NOT NULL,
+      tldr TEXT NOT NULL,
+      prompt TEXT NOT NULL,
+      files_json TEXT NOT NULL DEFAULT '[]',
+      fingerprint TEXT NOT NULL,
+      duplicate_count INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'pending',
+      summary TEXT,
+      transcript_json TEXT,
+      source_session_id TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    ) STRICT;
+
+    CREATE INDEX IF NOT EXISTS idx_flagged_tasks_root
+      ON flagged_tasks(workspace_root, status, updated_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_flagged_tasks_fingerprint
+      ON flagged_tasks(fingerprint);
 
     -- 工作区知识库
     CREATE TABLE IF NOT EXISTS knowledge_documents (
@@ -151,9 +175,6 @@ export const InitialStorageMigration: StorageMigration = {
       document_id TEXT NOT NULL,
       chunk_index INTEGER NOT NULL,
       content TEXT NOT NULL,
-      embedding_json TEXT NOT NULL DEFAULT '',
-      embedding_model TEXT NOT NULL DEFAULT '',
-      embedding_dimensions INTEGER NOT NULL DEFAULT 0,
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL,
       FOREIGN KEY (document_id) REFERENCES knowledge_documents(id) ON DELETE CASCADE
@@ -163,6 +184,40 @@ export const InitialStorageMigration: StorageMigration = {
       ON knowledge_chunks(document_id);
     CREATE INDEX IF NOT EXISTS idx_knowledge_chunks_chunk_index
       ON knowledge_chunks(document_id, chunk_index);
+
+    CREATE TABLE IF NOT EXISTS knowledge_vector_indexes (
+      document_id TEXT NOT NULL,
+      index_text_hash TEXT NOT NULL,
+      embedding_provider TEXT NOT NULL,
+      embedding_model TEXT NOT NULL,
+      embedding_dimensions INTEGER NOT NULL,
+      profile_key TEXT NOT NULL,
+      vector_table TEXT NOT NULL,
+      chunk_count INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (
+        document_id,
+        index_text_hash,
+        embedding_provider,
+        embedding_model,
+        embedding_dimensions,
+        vector_table
+      ),
+      FOREIGN KEY (document_id) REFERENCES knowledge_documents(id) ON DELETE CASCADE
+    ) STRICT;
+
+    CREATE INDEX IF NOT EXISTS idx_knowledge_vector_indexes_active_profile
+      ON knowledge_vector_indexes(
+        embedding_provider,
+        embedding_model,
+        embedding_dimensions,
+        index_text_hash
+      );
+    CREATE INDEX IF NOT EXISTS idx_knowledge_vector_indexes_document
+      ON knowledge_vector_indexes(document_id, index_text_hash);
+    CREATE INDEX IF NOT EXISTS idx_knowledge_vector_indexes_profile_key
+      ON knowledge_vector_indexes(profile_key);
 
     CREATE VIRTUAL TABLE IF NOT EXISTS knowledge_search_fts USING fts5(
       document_id UNINDEXED,

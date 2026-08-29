@@ -4,11 +4,7 @@ export { resolveDesktopMemoryHostScope, resolveDesktopMemoryScope } from './Desk
 export { embeddingChatProviderContext } from './EmbeddingChatProviderContext'
 export { createDesktopMemoryFilesScopeRoots } from './FilesScopeRoots'
 export { createDesktopMemoryHostIdleSignal } from './HostIdleSignal'
-export { hasLegacyMemoryTreeData } from './LegacyTreeDataProbe'
 export { createMemoryRuntime } from './Runtime'
 export { SessionMemoryCaptureStore } from './storage/SessionMemoryCaptureStore'
-export {
-  createDesktopMemoryStoreRegistry,
-  createResolvedMemoryStorePort,
-} from './StoreRegistry'
+export { createDesktopMemoryStoreRegistry, createResolvedMemoryStorePort } from './StoreRegistry'
 export { createDesktopMemoryVectorBackend } from './VectorIndexBackend'

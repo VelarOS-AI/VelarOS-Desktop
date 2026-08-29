@@ -8,6 +8,7 @@ import {
   createDesktopBundledAgentModSelection,
   DesktopBundledModCatalog,
   DesktopConfigurableBundledModIds,
+  DesktopFirstUseEnabledModIds,
   listPublishedDesktopOptionalModIds,
 } from '../../../../../src/mods/catalog'
 import { DesktopAgentModPackStore } from '../../../../../src/main/storage/kernel/AgentModPackStore'
@@ -57,6 +58,25 @@ void describe('Desktop bundled Agent Mod selection', () => {
     )
   })
 
+  void test('first use enables only the minimal everyday product surface', () => {
+    const selection = createDesktopBundledAgentModSelection({
+      includeUnpublishedOptionalMods: true,
+    })
+
+    assert.deepEqual(
+      selection.bundledPacks.filter(({ defaultEnabled }) => defaultEnabled).map(({ id }) => id),
+      [...DesktopFirstUseEnabledModIds]
+    )
+    assert.equal(
+      selection.bundledPacks.find(({ id }) => id === 'velaros.image-generation')?.defaultEnabled,
+      false
+    )
+    assert.equal(
+      selection.bundledPacks.find(({ id }) => id === 'velaros.video-generation')?.defaultEnabled,
+      false
+    )
+  })
+
   void test('every delivered official Mod can be toggled through the shared Mod command path', async () => {
     const root = await mkdtemp(join(tmpdir(), 'velaros-optional-bundled-mod-'))
     const selection = createDesktopBundledAgentModSelection({
@@ -98,11 +118,6 @@ void describe('Desktop bundled Agent Mod selection', () => {
       new Set([unpublishedModId])
     )
 
-    await store.migrateLegacyBundledActivation(
-      'unpublished-release-exclusion-v1',
-      unpublishedModId,
-      true
-    )
     await assert.rejects(
       () => store.setEnabled(unpublishedModId, true),
       /由当前 Desktop 的内置 Mod 保留/u

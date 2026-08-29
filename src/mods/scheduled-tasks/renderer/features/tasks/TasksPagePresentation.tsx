@@ -21,7 +21,7 @@ import {
   TrashIcon,
   XIcon,
 } from '@phosphor-icons/react'
-import { isExecutionModeActive, resolveExecutionModes } from '@velaros-ai/agent/chat'
+import { isExecutionModeActive, normalizeExecutionModes } from '@velaros-ai/agent/chat'
 import { type ReasoningLevel, type SerializedMessage } from '@velaros-ai/agent/protocol'
 import { isEmpty, isPresent } from '@velaros-ai/core'
 import { StyleUtils } from '@velaros-ai/ui'
@@ -294,10 +294,7 @@ export function ScheduledTasksPagePresentation(scheduled: ScheduledTasksPageMode
         )}
 
         {!!(selectedTask && selectedRunThread) && (
-          <TaskWorkspacePane
-            size="replay"
-            ariaLabel={t('tasksPage.runReplayTitle')}
-          >
+          <TaskWorkspacePane size="replay" ariaLabel={t('tasksPage.runReplayTitle')}>
             <ScheduledTaskRunReplayPanel
               task={selectedTask}
               thread={selectedRunThread}
@@ -488,14 +485,14 @@ function ScheduledTaskDetailPanel({
           <TaskDetailRow
             label={t('tasksPage.taskPlan')}
             value={getScheduledTaskModeStateSummary(
-              isExecutionModeActive('plan', resolveExecutionModes(task)),
+              isExecutionModeActive('plan', normalizeExecutionModes(task.executionModes)),
               t
             )}
           />
           <TaskDetailRow
             label={t('tasksPage.taskGoal')}
             value={getScheduledTaskModeStateSummary(
-              isExecutionModeActive('goal', resolveExecutionModes(task)),
+              isExecutionModeActive('goal', normalizeExecutionModes(task.executionModes)),
               t
             )}
           />

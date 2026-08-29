@@ -111,9 +111,6 @@ interface DesktopModOverview {
  * 露面档的**唯一派生点**。
  *
  * 判据只有一条：随包件（`kind==='system'`）里，**壳显式标了可选位的**露面，其余是基础设施。
- *
- * 旧版拿 `defaultEnabled` 反推可选性（随包且默认开 → internal），把默认态与产品露面焊成一件。
- * 现在两者各占一位：当前交付的官方 Mod 均明确对用户可见可停，外部安装的 Mod 也对用户可见；
  * 可选位由随包注册侧显式给（`optionalBundledModIds`），
  * mod 仍不能自报——否则恶意 mod 自称基础设施就能把自己藏进注册表看不见的地方。
  */
@@ -375,15 +372,6 @@ class DesktopModService {
     const activated = await this.agentModRuntime.activatePack(pack)
     if (activated) await this.lifecycle.onActivated?.(id)
     return { ok, reloadRequired: !activated }
-  }
-
-  /** 启动期一次性承接旧功能自己的启用位；真正激活仍由随后的 assemble 单 owner 完成。 */
-  public async migrateLegacyBundledActivation(
-    migrationId: string,
-    modId: string,
-    legacyEnabled: boolean
-  ): Promise<void> {
-    await this.packStore.migrateLegacyBundledActivation(migrationId, modId, legacyEnabled)
   }
 
   /** 外部导入第一阶段：只读扫描并签发绑定文件摘要的短期确认票据。 */

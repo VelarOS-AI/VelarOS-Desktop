@@ -39,7 +39,6 @@ export function normalizeChatConfig(
     ...config,
     baseURL: config.baseURL.trim(),
     model: resolveDesktopProviderModel(config.provider, config.model, providerRuntimeConfigs),
-    systemPromptAppend: config.systemPromptAppend ?? '',
   }
 }
 
@@ -49,6 +48,5 @@ export function serializeChatConfig(config: ChatConfig): string {
     apiKey: config.apiKey,
     baseURL: config.baseURL,
     model: config.model,
-    systemPromptAppend: config.systemPromptAppend,
   })
 }

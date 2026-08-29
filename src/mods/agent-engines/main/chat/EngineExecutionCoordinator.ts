@@ -12,7 +12,6 @@ import type {
 } from '@velaros-ai/agent'
 import type {
   AppLocale,
-  ChatFolderRegistryEntry,
   ExecutionHasPendingInteractionResult,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
@@ -24,21 +23,15 @@ import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type { BrowserWindow } from 'electron'
 
 import type { ChatStreamBridge } from '../../../../main/chat/StreamBridge'
+import type { ChatFolderExecutionBindingRecord } from '../../../../shared/chat/folderExecutionBinding'
 import {
   resolveEngineErrorMessage,
   resolveEngineLocalizedText,
 } from '../runtime/engineLocalizedText'
-import {
-  type EngineSessionService,
-  getEngineSessionService,
-} from '../runtime/EngineSessionService'
-import type {
-  EngineLocalizedText,
-  EngineStreamItem,
-  EngineTurnOverrides,
-} from '../runtime/types'
+import { type EngineSessionService, getEngineSessionService } from '../runtime/EngineSessionService'
+import type { EngineLocalizedText, EngineStreamItem, EngineTurnOverrides } from '../runtime/types'
 
-export type EngineExecutionBinding = NonNullable<ChatFolderRegistryEntry['executionBinding']>
+export type EngineExecutionBinding = ChatFolderExecutionBindingRecord
 export type EngineStreamBridge = Pick<ChatStreamBridge, 'handleEvent' | 'handleExecutionState'>
 type EngineStreamBridgeFactory = (
   window: BrowserWindow,
@@ -484,7 +477,8 @@ export class EngineExecutionCoordinator {
         this.bridgeItem(bridge, sessionId, item)
       }
       const latest = await this.service.getLatestTurn(sessionId)
-      spanStatus = latest?.state === 'completed' ? 'ok' : latest?.state === 'failed' ? 'error' : 'aborted'
+      spanStatus =
+        latest?.state === 'completed' ? 'ok' : latest?.state === 'failed' ? 'error' : 'aborted'
       bridge.handleExecutionState(ChatRuntimeEvents.turnEnd(1))
       if (latest?.state === 'completed') bridge.handleExecutionState(ChatRuntimeEvents.done())
       else if (latest?.state === 'failed')
@@ -534,7 +528,7 @@ export class EngineExecutionCoordinator {
               sessionId,
               this.approvalMessage(sessionId, item.approval.title, item.approval.detail)
             )
-        )
+      )
       return
     }
     const { seq: _seq, ...event } = item

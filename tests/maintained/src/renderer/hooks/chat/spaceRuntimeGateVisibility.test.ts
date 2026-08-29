@@ -45,7 +45,7 @@ function listEnterableIds(probes: SpaceRuntimeGateProbes): WorkspaceSpaceKind[] 
   return listEnterableSpaces(probes).map((descriptor) => descriptor.id)
 }
 
-/** 一条外部引擎对话：folder 带执行体绑定，唯一成员落在 engine 空间。 */
+/** 一条外部引擎对话：成员带执行体绑定并落在 engine 空间。 */
 function createEngineFolderState(): ChatState {
   const member = createSession({
     id: 'engine-member',
@@ -56,15 +56,15 @@ function createEngineFolderState(): ChatState {
     createdAt: 10,
   })
   const folder = {
-    ...createFolder({
-      id: 'engine-folder',
-      createdAt: 10,
-      executionBinding: {
+    ...createFolder({ id: 'engine-folder', createdAt: 10 }),
+    memberExecutionBindings: [
+      {
+        memberSessionId: member.id,
         kind: 'engine' as const,
         engineId: 'claude-code' as const,
         workspaceRoot: '/tmp/engine-root',
       },
-    }),
+    ],
     memberSessionIds: [member.id],
     activeMemberSessionId: member.id,
   }

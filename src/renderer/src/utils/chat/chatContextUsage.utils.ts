@@ -28,7 +28,6 @@ interface BuildChatContextUsageArgs {
   turnContexts: ChatTurnContextSnapshot[]
   lastRuntimeEstimate?: LooseOptional<ChatRuntimeContextUsageEstimate>
   selectedModel: string
-  systemPromptAppend: string
   includeEmpty?: boolean
 }
 
@@ -37,7 +36,6 @@ export function buildChatContextUsageSnapshot({
   turnContexts,
   lastRuntimeEstimate = null,
   selectedModel,
-  systemPromptAppend,
   includeEmpty = false,
 }: BuildChatContextUsageArgs): Nullable<ChatContextUsageSnapshot> {
   if (!messages.length && !includeEmpty) return null
@@ -47,7 +45,7 @@ export function buildChatContextUsageSnapshot({
     !!lastRuntimeEstimate &&
     (!latestTurnContext || lastRuntimeEstimate.timestamp >= latestTurnContext.timestamp)
   const activeTurnContext = shouldUseRuntimeEstimate ? null : latestTurnContext
-  const systemPrompt = activeTurnContext?.systemPrompt ?? systemPromptAppend
+  const systemPrompt = activeTurnContext?.systemPrompt ?? ''
   const toolSchemaReserveChars = activeTurnContext
     ? (activeTurnContext.toolSchemaTelemetry?.currentSerializedChars ??
       activeTurnContext.allowedTools.length * 800)

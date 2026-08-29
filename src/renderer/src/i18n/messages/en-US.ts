@@ -81,6 +81,7 @@ export const enUSMessages = {
     profileCreditsUsed: 'Used',
     profileCreditActivity: 'Credit activity',
     profileNoCreditActivity: 'No credit activity yet.',
+    profileViewCreditsOnWebsite: 'View on website',
     profileDesktopVersion: 'VelarOS Desktop',
     profileUpdateChannelStable: 'Stable',
     profileUpdateChannelCanary: 'Preview',
@@ -167,7 +168,7 @@ export const enUSMessages = {
     feedbackSubmitFailed: 'Could not send feedback. Check the ZIP contents or your connection.',
     feedbackSuccessTitle: 'Feedback received',
     feedbackSuccessDescription: 'Thanks for taking the time. We will review it in the admin inbox.',
-    feedbackAgent: 'Ask Agent to report',
+    feedbackAgent: 'Ask Agent to report a problem',
     feedbackAgentOpening: 'Opening…',
     feedbackAgentFolder: 'Problem feedback',
     signedOutLabel: 'Not signed in',
@@ -1506,8 +1507,7 @@ export const enUSMessages = {
   },
   settings: {
     title: 'Settings',
-    tabPreferences: 'Preferences',
-    tabSystem: 'System',
+    tabPreferences: 'System',
     tabPermissions: 'Permissions',
     tabModel: 'AI Model',
     tabMemory: 'Memory',
@@ -1595,6 +1595,7 @@ export const enUSMessages = {
     cliConnectorVersion: 'Version {version}',
     languageLabel: 'Interface language',
     languageHint: 'Switch the desktop interface language.',
+    browserPreferencesTitle: 'Browser',
     browserSearchEngineLabel: 'Browser search engine',
     browserSearchEngineHint:
       'Used for keyword input in the address bar. Failed Google searches fall back to Bing.',
@@ -1627,7 +1628,7 @@ export const enUSMessages = {
       '{provider} key is encrypted in the main process and saved automatically after you stop typing.',
     webSearchApiKeyConfiguredPlaceholder: '•••••••• (configured)',
     webSearchApiKeyPlaceholder: 'Enter a {provider} API key',
-    webSearchSecureStorageUnavailable: 'System secure storage is unavailable',
+    webSearchSecureStorageUnavailable: 'Local credential storage is unavailable',
     webSearchClearAction: 'Clear',
     webSearchApiKeySaved: '{provider} API key saved securely.',
     webSearchApiKeyCleared: '{provider} API key cleared.',
@@ -1638,9 +1639,6 @@ export const enUSMessages = {
     webSearchMaxResultsTitle: 'Default result count',
     webSearchMaxResultsDescription:
       'Used when the tool call omits max_results. Allowed range: 1–8.',
-    webSearchTimeoutTitle: 'Request timeout',
-    webSearchTimeoutDescription:
-      'Maximum time in milliseconds for one search or content extraction request. Allowed range: 1000–60000.',
     webSearchIncludeAnswerTitle: 'Generate answer summary',
     webSearchIncludeAnswerDescription:
       'Ask Tavily to return a concise answer derived from the search results.',
@@ -1661,7 +1659,7 @@ export const enUSMessages = {
       '{provider} key is encrypted in the main process and saved after you stop typing.',
     mediaGenerationApiKeyConfiguredPlaceholder: '•••••••• (configured)',
     mediaGenerationApiKeyPlaceholder: 'Enter a {provider} API key',
-    mediaGenerationSecureStorageUnavailable: 'System secure storage is unavailable',
+    mediaGenerationSecureStorageUnavailable: 'Local credential storage is unavailable',
     mediaGenerationClearAction: 'Clear',
     mediaGenerationApiKeySaved: 'API key saved securely.',
     mediaGenerationApiKeyCleared: 'API key cleared.',
@@ -1679,9 +1677,6 @@ export const enUSMessages = {
     videoGenerationResolutionTitle: 'Default resolution',
     videoGenerationResolutionDescription:
       'Higher resolution usually takes longer; actual availability still depends on the provider account.',
-    mediaGenerationTimeoutTitle: 'Generation timeout',
-    mediaGenerationTimeoutDescription:
-      'Maximum milliseconds for provider queueing, generation, and download combined.',
     mediaGenerationAutoSaving: 'Saving automatically…',
     mediaGenerationAutoSaved: 'Saved automatically',
     memoryTitle: 'Memory',
@@ -1700,6 +1695,28 @@ export const enUSMessages = {
     memoryAutomaticDeepRecallLabel: 'Automatic deep recall',
     memoryAutomaticDeepRecallHint:
       'Expand the search when normal recall finds nothing. Recovered items are marked as fuzzy and potentially outdated.',
+    memoryEmbeddingTitle: 'Semantic vector enhancement',
+    memoryEmbeddingDescription:
+      'Optional embedding index shared with Knowledge, including provider credentials and vector model selection.',
+    memoryEmbeddingEnabledLabel: 'Enable vector index',
+    memoryEmbeddingEnabledHint:
+      'Improves semantic recall and creates embedding requests. Restart the app after changing this option.',
+    memoryEmbeddingProviderLabel: 'Embedding provider',
+    memoryEmbeddingProviderHint:
+      'Choose a built-in provider or a custom OpenAI-compatible endpoint.',
+    memoryEmbeddingProviderAuto: 'Automatic',
+    memoryEmbeddingProviderAutoHint:
+      'Follows the current chat provider and selects its default embedding model.',
+    memoryEmbeddingProviderCustom: 'Custom OpenAI-compatible',
+    memoryEmbeddingApiKeyLabel: 'Embedding API Key',
+    memoryEmbeddingApiKeyHint: 'Enter the API key for this embedding provider.',
+    memoryEmbeddingApiKeyOptionalHint: 'Optional for local or unauthenticated services.',
+    memoryEmbeddingBaseURLLabel: 'Embedding Base URL',
+    memoryEmbeddingBaseURLHint: 'OpenAI-compatible embedding API endpoint.',
+    memoryEmbeddingModelLabel: 'Embedding model',
+    memoryEmbeddingModelHint:
+      'The model catalog only includes embedding models. You can also type a model ID.',
+    memoryEmbeddingModelAuto: 'Select an embedding model automatically',
     memoryCaptureTitle: 'Capture sources',
     memoryCaptureDescription:
       'Only minimal task evidence is retained; screenshots, command output, and secrets are excluded.',
@@ -1729,25 +1746,20 @@ export const enUSMessages = {
     memoryBackendRebuildCompletedDescription:
       'Indexed {indexed} entries and pruned {orphans} orphans.',
     memoryBackendRebuildFailed: 'Could not rebuild the derived index',
+    systemNotificationsPermissionLabel: 'System notifications',
+    systemNotificationsPermissionHint: 'Allow this app to send system notifications.',
     workspaceSandboxEnabledLabel: 'Workspace sandbox',
     workspaceSandboxEnabledHint:
       'Allow the primary agent to run code changes in an isolated workspace before writing results back.',
     systemNotificationsEnabledLabel: 'System notifications',
     systemNotificationsEnabledHint:
       "Notify you when background work finishes while you are in another app. Can't be turned on until notification permission is granted (request it in the Permissions tab).",
-    systemNotificationsPermissionLabel: 'System notifications',
-    systemNotificationsPermissionHint: 'Allow this app to send system notifications.',
-    defaultEditorLabel: 'Default editor',
-    defaultEditorHint:
-      'Use the selected editor first when opening files, paths, or reviewing changes from chat.',
     providerValidationChecking: 'Validating API key…',
     providerValidationValid: 'API key is valid',
     providerValidationInvalid: 'API key is invalid',
     providerValidationAction: 'Verify',
-    providerValidationReset: 'Reset',
-    openRouterFreeDebugLabel: 'OpenRouter free debug',
-    openRouterFreeDebugHint:
-      'Routes OpenRouter requests through openrouter/free during development. Turn it off to use openrouter/auto with role-level allowed model lists.',
+    providerValidationCheckingAction: 'Verifying…',
+    providerValidationVerified: 'Verified',
     debugFeaturesLabel: 'Debug features',
     debugFeaturesHint:
       'Controls whether debug view, tool panel, and runtime inspection entry points are visible in the UI.',
@@ -1757,13 +1769,10 @@ export const enUSMessages = {
     permissionConfirmationModeStandardOpenLabel: 'Standard open',
     permissionConfirmationModeAskEveryTimeLabel: 'Ask every time',
     permissionConfirmationModeNeverAskLabel: 'Full access',
+    openRouterFreeDebugLabel: 'OpenRouter free debug',
+    openRouterFreeDebugHint:
+      'Routes OpenRouter requests through openrouter/free during development. Turn it off to use openrouter/auto with role-level allowed model lists.',
     languageTranslationKeysOption: 'Translation keys',
-    projectDiscoveryRootsLabel: 'Common folders',
-    projectDiscoveryRootsHint:
-      'Add the common folders you want to include in project discovery here.',
-    projectDiscoveryAddRootAction: 'Add directory',
-    projectDiscoveryRemoveRootAction: 'Remove',
-    projectDiscoveryPickingRoot: 'Picking…',
     providerLabel: 'Provider keys',
     providerHint:
       'Choose which model provider credentials to configure. Chat only shows providers that are configured and validated.',
@@ -1776,14 +1785,6 @@ export const enUSMessages = {
     baseUrlHint: 'API endpoint for a custom or local OpenAI-compatible provider.',
     modelLabel: 'Default model',
     modelHint: 'Sets the default model. Pick a suggestion or type the provider’s latest model ID.',
-    adapterProviderIdLabel: 'Adapter Provider ID',
-    adapterProviderIdHint: 'Real provider identifier passed to the JS adapter, such as acme-ai.',
-    adapterFileLabel: 'JS Adapter',
-    adapterFileHint: 'Upload a CommonJS adapter file that creates the model factory.',
-    adapterUploadLabel: 'Upload JS',
-    adapterDownloadTemplateLabel: 'Download template',
-    adapterFileMissingLabel: 'Not uploaded',
-    adapterFileMissingValidation: 'Upload the Custom Adapter JS file first.',
     modelGroupAuxiliary: 'Auxiliary model features',
     modelGroupAuxiliaryHint:
       'These features run on background auxiliary models that follow the main chat model by default. To assign a specific model, edit the config file in the data directory.',
@@ -1819,10 +1820,6 @@ export const enUSMessages = {
         hint: 'Inline code completion model used by independent editor products.',
       },
     },
-    systemPromptAppendLabel: 'Additional prompt',
-    systemPromptAppendHint:
-      'This text is appended after the built-in prompt for your long-term preferences or rules.',
-    systemPromptAppendPlaceholder: 'Add extra rules you want to keep applying…',
     permissionSystemGroupTitle: 'System permissions',
     permissionSystemGroupDescription:
       'System-level permissions this app needs. Click "Request access", then allow this app in System Settings.',
@@ -1846,28 +1843,12 @@ export const enUSMessages = {
     next: 'Next',
     close: 'Exit tour',
     skip: 'Skip tour',
-    skipStep: 'Skip this step',
-    interactionHint: 'Click the highlighted area to continue',
-    waitingHint: 'Continues automatically once done',
     anchorUnavailableHint: 'This location is not available right now; continue to the next step',
     welcomeTitle: 'Hi, welcome to VelarOS',
     welcomeTitleNamed: 'Hi, {name}',
-    welcomeBody:
-      'Welcome to VelarOS. This tour sets up your core preferences and lets you try the system, project, and browser workspaces yourself.',
     quickWelcomeBody:
       'VelarOS Desktop is more than a chat surface: AI can keep working across local projects, a controlled browser, and background tasks. This tour only covers the mechanisms that differ from an ordinary chat product.',
     welcomeCta: 'Get started',
-    themeChoiceTitle: 'Choose a theme color',
-    themeChoiceBody:
-      'Pick one of these familiar colors for a quick start, or choose any color you like.',
-    themeChoiceCta: 'Continue',
-    themeIndigo: 'Indigo',
-    themeBlue: 'Blue',
-    themeTeal: 'Teal',
-    themeGreen: 'Green',
-    themeOrange: 'Orange',
-    themeRose: 'Rose',
-    themeCustom: 'Any color',
     quickWorkspaceTitle: 'One goal can span several workspaces',
     quickWorkspaceBody:
       'A conversation group can combine system, project, and browser workspaces around the same goal. A project workspace binds a real local folder and provides only a lightweight file tree and code viewer. A browser workspace is a controlled page shared by you and AI; sign-in, verification, and other sensitive steps pause for you.',
@@ -1877,304 +1858,18 @@ export const enUSMessages = {
     quickModelTitle: 'Choose where the AI comes from first',
     quickModelBody:
       'Choose a provider here. Managed accounts select an available model directly; bring-your-own API or local providers supply a key, endpoint, and model name. The default model handles everyday work, while auxiliary models are optional. This tour never validates or requires an API.',
-    quickRuntimeTitle: 'These switches change the execution boundary',
-    quickRuntimeBody:
-      'Pay attention to confirmation mode, workspace sandboxing, browser automation, and system notifications. They determine when AI asks, where it can execute, and how it alerts you. Long-term memory and its capture sources have separate switches that you can enable as needed.',
     quickPluginTitle: 'Plugins install mature external capabilities',
     quickPluginBody:
       'Plugins connect independently downloadable and runnable projects such as speech recognition, document conversion, or Computer Use. Install, enable, or disable them under Settings → Plugins; appearing in the catalog does not grant permissions automatically.',
     quickModTitle: 'Mods are the flexible product extension layer',
     quickModBody:
       'Mods have their own page, and each Mod has its own enable switch, settings, and grants. Mods can also contribute Skills or Agents. Installed Mods remain inactive until you explicitly enable them and approve their requested permissions. You can replay this tour from the account menu.',
-    profileTitle: 'Tell me how you prefer to work',
-    profileBody:
-      'Choose your role, the Desktop workspace you want to try first, and your experience. Ecosystem capabilities such as Skills and plugins are optional; the tour only includes what you select.',
-    profileHint: 'Complete the required choices to continue',
-    profileRoleLabel: 'Your role',
-    profileRoleDeveloper: 'Developer',
-    profileRoleProduct: 'Product / Design',
-    profileRoleOperations: 'Operations / Office',
-    profileRoleStudent: 'Student',
-    profileRoleOther: 'Other',
-    profileInterestLabel: 'Workspace you want to try first',
-    profileExperienceLabel: 'Experience with AI tools',
-    profileExperienceNew: 'Just getting started',
-    profileExperienceFamiliar: 'Already familiar',
-    profileExperienceAdvanced: 'Power user',
-    profileFeatureInterestLabel: 'Which advanced features interest you?',
-    profileFeatureInterestHint:
-      'Choose any number, including none. Unselected topics stay out of this tour.',
-    profileFeatureScheduledTasks: 'Scheduled tasks',
-    profileFeatureMemory: 'Long-term memory',
-    profileFeatureOffice: 'Office documents',
-    exploreWidgetLabel: 'Widget for complex visuals',
-    exploreHtmlArtifactLabel: 'HTML Live Preview',
-    profileContinue: 'Start with my preferences',
-    profileRecommended: 'Recommended for you',
-    pluginMarketplaceTitle: 'Plugins: mature external projects',
-    pluginMarketplaceBody:
-      'This page lists external open-source projects with VelarOS integration support. Each card shows its purpose, upstream source, and version, with direct download and enable controls. Lightweight customization belongs in Mods.',
-    chatHomeTitle: 'Conversations: where everything starts',
-    chatHomeBody:
-      'Click Conversations on the left to open the workspace launcher on the right, then choose Daily tasks, Project coding, or Web work. Existing conversations still open directly from the list below.',
-    chatHomeHint: 'Click Conversations on the left',
-    workspaceLauncherTitle: 'Choose a workspace to begin',
-    workspaceLauncherBody:
-      'The page on the right is the new-user workspace launcher. Choose Daily tasks, Project coding, or Web work to create a real conversation and open the matching page.',
-    workspaceLauncherHint: 'Choose any workspace on the right',
-    workspaceSpacesTitle: 'Top Dock: a shortcut into the same workspace group',
-    workspaceSpacesBody:
-      'The top Dock and the sidebar operate on the same conversation group. Select an existing member to switch immediately, or use the item at the bottom of a menu to add Daily tasks, Project coding, or Web work. The sidebar is best for organizing groups; the Dock is faster inside the current group.',
-    workspaceSpacesCta: 'Done exploring',
-    topicChoiceBody:
-      'Choose something that interests you. I’ll put it in the real composer, where you can still edit it before sending.',
-    systemTopicTitle: 'What would you like it to handle?',
-    systemTopicFiles: 'Organize files safely',
-    systemTopicFilesPrompt:
-      'Do not change any files yet. Inspect my Downloads folder and suggest a safe organization plan.',
-    systemTopicDocuments: 'Learn about document help',
-    systemTopicDocumentsPrompt:
-      'Explain how you can help with documents on this computer and give three concrete examples.',
-    systemTopicPlan: 'Plan today’s work',
-    systemTopicPlanPrompt:
-      'Design a simple work checklist for today: 4 items you could handle for me and 3 items I should do myself, each with a one-line note.',
-    systemTopicEmail: 'Draft a work email',
-    systemTopicEmailPrompt:
-      'Draft a concise work email template that updates the team on today’s progress, risks, and next steps. Do not send it.',
-    projectTopicTitle: 'What would you like to do in this project first?',
-    projectTopicStructure: 'Understand the structure',
-    projectTopicStructurePrompt:
-      'Read this project and briefly explain its folder structure and main modules. Do not modify files.',
-    projectTopicEntry: 'Find the key entry files',
-    projectTopicEntryPrompt:
-      'Find the three best entry files to read first and explain why. Do not modify files.',
-    projectTopicRun: 'Learn how to run it',
-    projectTopicRunPrompt:
-      'Inspect this project and tell me the correct commands to run and verify it locally. Do not execute them yet.',
-    projectTopicRisk: 'Check potential risks',
-    projectTopicRiskPrompt:
-      'Inspect this project read-only, identify the three most important risks or maintenance concerns, and cite the evidence. Do not modify files.',
-    projectNewTopicGoal: 'Clarify the project goal',
-    projectNewTopicGoalPrompt:
-      'This is a newly created project with no content yet. Ask me the three most important requirement questions first, and do not create files yet.',
-    projectNewTopicScaffold: 'Build a minimal runnable scaffold',
-    projectNewTopicScaffoldPrompt:
-      'This is an empty project. Infer its purpose from the project name; if that is not enough, ask one key question, then create a simple minimal runnable scaffold.',
-    projectNewTopicReadme: 'Create the README and conventions',
-    projectNewTopicReadmePrompt:
-      'This is an empty project. Ask about its goal and technology stack first, then create a concise README, directory conventions, and a short next-task list.',
-    projectNewTopicTooling: 'Set up development and verification',
-    projectNewTopicToolingPrompt:
-      'This is an empty project. Ask which technology stack I want, then configure the smallest useful run, formatting, and test workflow.',
-    browserPageChoiceTitle: 'Open a webpage that interests you first',
-    browserPageChoiceBody:
-      'Choose a demo page or use your own URL. The URL and task stay separate: you open and explore the page on the left first, then move to the right when you are ready for AI to work.',
-    browserPageCustom: 'Enter my own URL',
-    browserPageCustomPrompt:
-      'Explore the current webpage safely and read-only, then summarize the important information and the actions you actually completed. Choose the most appropriate browser tools and steps for the current page. Do not sign in, submit forms, purchase anything, or perform other sensitive actions.',
-    browserPageTechNews: 'Browse technology news',
-    browserPageTechNewsPrompt:
-      'Browse the current Hacker News page, select three technology stories worth following, and explain why with sources. Open related pages as needed to verify the information. Choose the most appropriate browsing approach for the current page, and do not sign in or submit anything.',
-    browserPageOpenSource: 'Browse trending open source',
-    browserPageOpenSourcePrompt:
-      'Browse the current GitHub Trending page and recommend three representative projects with their purpose and highlights. Open project pages as needed to verify the information. Choose the most appropriate browsing approach for the current page, and do not sign in, star, or change anything.',
-    browserPageTutorial: 'Open a web beginner tutorial',
-    browserPageTutorialPrompt:
-      'Browse the current MDN page, find a suitable starting point for a beginner, consult related content as needed, and finish with a concise learning path and first exercise. Choose the most appropriate browsing approach for the current page.',
-    browserBrowseLeftTitle: 'Open the webpage on the left',
-    browserBrowseLeftBody:
-      'The demo URL is in the start-page field on the left; enter one first if you chose a custom URL. Press Enter in the field to open it. The tour will continue automatically to the top toolbar, so there is no second button to click.',
-    browserBrowseLeftHint: 'Press Enter in the left input to continue automatically',
-    browserAiTaskTitle: 'Then let AI work on the right',
-    browserAiTaskBody:
-      'The separate demo task is now in the composer on the right. It describes only the goal and safety boundaries; AI decides how to browse based on the current page. Edit it if you like, then continue configuring the run before you send it yourself.',
-    browserAiTaskCta: 'Configure the task',
-    browserLiveDemoTitle: 'Watch the webpage and AI together',
-    browserLiveDemoBody:
-      'The live webpage stays on the left while conversation and tool progress stay on the right. Watch AI understand the current page, choose suitable tools and steps on its own, and complete the goal within the safety boundaries. Continue after the task finishes.',
-    browserLiveDemoHint: 'Demonstrating browser automation',
-    composerAddOpenTitle: 'See what the + can add',
-    composerAddOpenBody: 'Click the + at the lower left of the composer to open task enhancements.',
-    composerAddOpenHint: 'Click + to open the menu',
-    composerAddMenuTitle: 'Add only what this task needs',
-    composerAddMenuBody:
-      'Attach files or add quick prompts, skills, and plugins. You can also enable Office documents, Widget charts or interactive visuals, and HTML Live Preview; plan and goal modes are here too. Turn on only what helps this task.',
-    composerMenuDone: 'Got it',
-    modelChoiceOpenTitle: 'Choose the model and run settings',
-    modelChoiceOpenBody:
-      'Click the current model and profile to configure this run before sending.',
-    modelChoiceOpenHint: 'Click the model and profile',
-    modelChoiceTitle: 'Decide how this run should work',
-    modelChoiceBody:
-      'The profile controls resource use, thinking depth controls reasoning effort, and the model decides who handles the task. Choose a combination, or keep the defaults.',
-    modelChoiceDone: 'Done choosing',
-    topicSendTitle: 'Review it, then send',
-    topicSendBody:
-      'The prepared task is in the composer. Edit it if you like, then click Send when ready.',
-    topicSendHint: 'Click Send to start the demo',
-    chatOutputTitle: 'Watch the complete response',
-    chatOutputBody:
-      'This is the chat output area. While the answer runs, only this region stays open; tool progress, approval cards, and the final response all remain here. You choose what happens after it fully finishes.',
-    chatOutputHint: 'Waiting for the complete response',
-    resultLinkTitle: 'Links in answers are interactive',
-    resultLinkBody:
-      'File links open the matching file in the current project or workspace. Web links create a browser workspace in the current folder, open that site, and switch to it with the side chat hidden on the first screen. Try one now or continue.',
-    chatFollowupTitle: 'What would you like to do now?',
-    chatFollowupBody: 'Choose whether to ask another question or return to the tour.',
-    chatFollowupHint: 'Choose the next action',
-    chatContinueAsking: 'Ask a follow-up',
-    chatContinueAskingHint: 'Highlight the chat area and keep talking with the agent',
-    chatContinueTour: 'Continue the tour',
-    chatContinueTourHint: 'Keep this conversation and move to the next feature',
-    chatFreeConversationTitle: 'Keep talking with the agent',
-    chatFreeConversationBody:
-      'The full chat area stays highlighted and interactive. Keep typing, sending, and asking follow-ups for as long as you like; choose “Continue the tour” when you are ready.',
-    projectChooseFolderTitle: 'Create or open a project',
-    projectChooseFolderBody:
-      'Start a new project or open an existing project from your computer. Once the folder is bound, the conversation works inside that project.',
-    projectChooseFolderHint: 'Choose New project or Open existing project',
-    browserMainPaneTitle: 'The left side is the controlled webpage',
-    browserMainPaneBody:
-      'Pages appear here. You can click and type directly, and the AI’s browser actions are shown in the same area as they happen.',
-    browserToolbarTitle: 'The top toolbar controls the page',
-    browserToolbarBody:
-      'Home, back, forward, and reload are on the left; search or enter a URL in the middle; PC/mobile and Element Picker stay visible on the right, while resolution, artifacts, scripts, screenshots, and other actions live in the rightmost More menu.',
-    browserElementPickerTitle: 'Give the agent a webpage target with Element Picker',
-    browserElementPickerBody:
-      'If a webpage is open on the left, click the cursor button to enter picking mode. If the agent did not open a page or the left side is still the start page, skip this lesson—or ask the agent below to open one, or use the address bar manually.',
-    browserElementPickerHint: 'Pick when a page is open; otherwise skip',
-    browserElementPickerPageTitle: 'Move over a target and click it',
-    browserElementPickerPageBody:
-      'A blue outline follows the pointer. A normal click records an element; hold Command on macOS or Ctrl on Windows/Linux while clicking to operate the page for real and add consecutive actions to the step chain. When finished, click the Element Picker button again.',
-    browserElementPickerPageHint: 'Pick one or more elements, then click the button again',
-    browserElementSelectionTitle: 'The selected element is attached to the composer',
-    browserElementSelectionBody:
-      'Its selector, text, position, and interaction chain will be sent to the agent with your next message. Add an instruction, remove the chip, or send it now.',
-    browserLayoutControlsTitle: 'Choose which areas stay visible',
-    browserLayoutControlsBody:
-      'The three upper-right buttons toggle the web area, auxiliary panel, and current chat. Pick one and see the layout respond.',
-    browserLayoutControlsHint: 'Try any one of the buttons',
-    sidebarPagesTitle: 'Sidebar: page navigation',
-    sidebarPagesBody:
-      'These are more than shortcuts. Select Tasks or Settings and the tour follows you into that section. Each section returns here when finished. You can also continue directly to conversation organization.',
-    sidebarPagesCta: 'Continue to conversations',
-    returnToPageNavigation: 'Back to page navigation',
-    tasksPageTitle: 'Tasks: one place for automated work',
-    tasksPageBody:
-      'Tasks separates scheduled plans from work currently running in the background. The upper area manages recurring work; the lower area shows and controls active background tasks.',
-    tasksCreateTitle: 'Create a scheduled task',
-    tasksCreateBody:
-      'The “+” in the upper right is the creation entry. Its panel defines the instruction, schedule, target workspace, model, and reasoning depth, then VelarOS runs it automatically on time.',
-    tasksManageTitle: 'Inspect, run, and manage schedules',
-    tasksManageBody:
-      'Scheduled tasks appear here. Select one for details and run history, or pause, resume, edit, run now, stop the current run, or delete it.',
-    tasksBackgroundTitle: 'Background work stays separate from schedules',
-    tasksBackgroundBody:
-      'This area shows background work started by Chat, a workspace, or the system. Refresh its state or terminate a stuck task without confusing it with a reusable schedule.',
-    settingsPageTitle: 'Settings: every capability configuration in one section',
-    settingsPageBody:
-      'The tabs divide System, Permissions, Models, Memory, Skills, Plugins, and related areas. The tour now stays inside Settings while explaining them instead of treating models or plugins as separate pages.',
-    settingsFinishTitle: 'You now know the Settings section',
-    settingsFinishBody:
-      'Models, permissions, and your selected Memory and Skills options all live in Settings, with plugins last in this section. Return here from the sidebar whenever you need to adjust a capability.',
-    sidebarSessionsOverviewTitle: 'Now meet the conversation area',
-    sidebarSessionsOverviewBody:
-      'The entries above switch between Chat, Tasks, and Settings. The conversation area below organizes the actual work. Each folder is a conversation group that can keep several workspaces, messages, and their state together around one goal.',
-    sidebarSessionNewFolderTitle: 'The folder button creates a conversation group',
-    sidebarSessionNewFolderBody:
-      'Select the folder button beside the Conversations heading to create a conversation group immediately. One group can hold Daily tasks, Project coding, and Web workspaces for the same piece of work.',
-    sidebarSessionNewFolderHint: 'Select the folder to create a conversation group',
-    sidebarWorkspacesTitle: 'Switch workspaces inside a conversation group',
-    sidebarWorkspacesBody:
-      'Each folder below is a conversation group. Member icons identify Daily tasks, Project coding, and Web workspaces. Select a member to switch the right side immediately; groups can also be collapsed, dragged, pinned, or archived.',
-    workspaceFolderAddTitle: 'Add a workspace to the conversation group',
-    workspaceFolderAddBody:
-      'Move the pointer over any conversation group, then select the “+” that appears on its right to add another workspace to that group.',
-    workspaceFolderAddHint: 'Select the + beside a conversation group',
-    workspacePickTitle: 'Choose the workspace to add',
-    workspacePickBody:
-      'Daily tasks, Project coding, and Web work here are the same three workspaces you explored earlier. Selecting one really creates and opens it; after that, select any member in this group to switch quickly. You can skip this step if you do not want to create one now.',
-    workspacePickHint: 'Choose a workspace to create, or skip this step',
-    sidebarFolderArchiveTitle: 'Archive the conversation group you just created',
-    sidebarFolderArchiveBody:
-      'Now put away the demo conversation group. Archiving only hides it from the sidebar; its workspaces, messages, and state remain intact.',
-    sidebarFolderArchiveHint: 'Select Archive beside the demo conversation group',
-    sidebarFolderArchiveConfirmTitle: 'Confirm the archive action',
-    sidebarFolderArchiveConfirmBody:
-      'After confirmation, the demo group disappears from the sidebar. The tour continues automatically when archiving has actually completed.',
-    sidebarFolderArchiveConfirmHint: 'Select Archive and wait for completion',
-    sidebarArchiveAccountTitle: 'Manage archived conversations from the lower-left menu',
-    sidebarArchiveAccountBody:
-      'Archived conversations are not lost. Open the account menu in the lower left to find the shared Archive management page.',
-    sidebarArchiveAccountHint: 'Open the lower-left account menu',
-    sidebarArchiveEntryTitle: 'Open Archive management',
-    sidebarArchiveEntryBody:
-      'Select Archive to see the demo conversation you just put away and manage other chats and legacy project records.',
-    sidebarArchiveEntryHint: 'Select Archive',
-    archiveDemoSessionTitle: 'Archive keeps the whole conversation group',
-    archiveDemoSessionBody:
-      'The demo group is here. Archive retains chats and legacy project records, supports search, and lets you restore or permanently delete each entry.',
-    archiveDemoRestoreTitle: 'Restore it to complete the archive loop',
-    archiveDemoRestoreBody:
-      'Select Unarchive to return the demo group to the sidebar with its original workspaces and messages. The tour returns to Chat automatically afterward.',
-    archiveDemoRestoreHint: 'Select Unarchive to continue automatically',
-    sidebarSessionSearchTitle: 'After the archive loop, find conversation search',
-    sidebarSessionSearchBody:
-      'Select the magnifying glass beside the Conversations heading to search every conversation by title or chat content and return to earlier work quickly.',
-    sidebarSessionSearchPanelTitle: 'The search panel is ready',
-    sidebarSessionSearchPanelBody:
-      'The input is focused automatically. Search by conversation title or message content; results retain their conversation group and workspace, and selecting one returns there directly. Press Esc to close the panel at any time.',
-    optionalMemoryTitle: 'Long-term memory: you control what persists',
-    optionalMemoryBody:
-      'Enable or disable memory here, choose sources such as chat and workspaces, and inspect runtime health. Every switch remains under your control.',
-    optionalPluginMenuTitle: 'Open Plugins to find the exact capability',
-    optionalPluginMenuBody:
-      'Select Plugins to expand the capability list. The next step will spotlight the exact control.',
-    optionalPluginMenuHint: 'Select Plugins to continue',
-    optionalOfficeTitle: 'Office: deliver editable documents',
-    optionalOfficeBody:
-      'Open “+ → Plugins → Office” in the composer. Enable the full suite or only Word, Excel, PowerPoint, PDF, or LaTeX. Give the AI the content, data, and destination, and it will create a real file you can keep editing.',
-    builtInWidgetTitle: 'Widget: complex explanations and exploration',
-    builtInWidgetBody:
-      'Widget is always available in System, Project, and Browser workspaces with no manual toggle. Markdown remains the default for ordinary explanations; the AI uses Widget for complex charts, data-driven states, multi-state or multi-step interaction, and deeper interactive explanation.',
-    builtInHtmlArtifactTitle: 'HTML Live Preview: simple effects in real time',
-    builtInHtmlArtifactBody:
-      'HTML Live Preview is built into the System workspace with no manual toggle. Markdown remains the default; the AI uses Live Preview when a simple page, card, light interaction, or immediate HTML effect is more direct.',
-    modelDeepTitle: 'Model settings that matter',
-    modelDeepBody:
-      '“Provider” decides whose models the AI uses; managed, BYOK, and local providers are all supported. “Default model” powers chat and project workspaces. “Auxiliary models” below let you assign faster models to small jobs like translation and summarization.',
-    permissionTitle: 'Permissions: ask before acting?',
-    permissionBody:
-      'This controls whether the AI asks before sensitive actions (editing files, running commands). The safe default shows an approval card; loosen it later for more autonomy. Sandbox and notification switches live here too.',
-    finishTitle: 'You’re all set',
-    finishBody:
-      'Finally, select the account entry at the bottom left to see where this onboarding tour can be replayed.',
-    finishOpenAccountHint: 'Select the account entry at the bottom left',
     finishCta: 'Done',
-    skipRestartTitle: 'Click here to restart now',
-    skipRestartBody:
-      'The lower-left account panel is open. Select the highlighted “Onboarding tour” item to restart from the first step now. Each version appears automatically only once, and you can replay it here anytime.',
     guideBadge: 'AI guide',
     guideInputPlaceholder: 'Where to? Tell me…',
     guideInputSend: 'Send',
     guideNext: 'Continue',
     guideDismiss: 'End guide',
-    exploreMemoryLabel: 'Memory',
-    exploreMemoryTitle: 'Memory: it learns you',
-    exploreMemoryBody:
-      'Manage the AI’s long-term memory here: preferences, project context, and habits persist across sessions. View, edit, or delete any entry.',
-    exploreTasksLabel: 'Scheduled tasks',
-    exploreTasksTitle: 'Tasks: AI on a schedule',
-    exploreTasksBody:
-      'Manage scheduled and background tasks — daily digests, periodic project checks. Or just say “every day at 9am…” in chat.',
-    explorePluginsLabel: 'Plugins',
-    explorePluginsTitle: 'Plugins: external open-source projects',
-    explorePluginsBody:
-      'Download external open-source projects with VelarOS integrations here: code graphs, document conversion, desktop control, and local speech.',
-    exploreModelsLabel: 'Models',
-    exploreModelsTitle: 'Models: the engine room',
-    exploreModelsBody:
-      'Configure providers and default models here, and assign separate models to auxiliary jobs like completion and translation.',
   },
   tasksPage: {
     taskTitle: 'Tasks',
@@ -2328,11 +2023,6 @@ export const enUSMessages = {
         description:
           'Collects issues the Agent finds outside the current work boundary for you to review separately.',
       },
-      feedback: {
-        title: 'Feedback',
-        description:
-          'Collects and redacts issue details and diagnostic evidence before submitting them to VelarOS.',
-      },
       memory: {
         title: 'Memory',
         description:
@@ -2424,16 +2114,6 @@ export const enUSMessages = {
     scopeAll: 'All {count}',
     scopeResident: 'Resident {count}',
     noResidentTools: 'No resident tools right now.',
-    bundleLabels: {
-      memoryKnowledge: 'Memory & knowledge',
-      controlPlane: 'General',
-    },
-    bundleDescriptions: {
-      memoryKnowledge:
-        'Search and persist long-term memory, plus search, diagnose, and sync the workspace knowledge index.',
-      controlPlane:
-        'Cross-space general tools: paging the tool surface, dispatching sub-agents, governing context and plans, user interaction and artifacts, and web lookups.',
-    },
   },
   errors: {
     peer: {
@@ -2474,6 +2154,20 @@ export const enUSMessages = {
         'The external engine workspace cannot be the filesystem root or your home directory. Please pick a specific project directory: {workspaceRoot}',
       duplicateMembership:
         'A session can belong to only one folder. Please back up and repair {path}: remove the duplicated session from the extra folder, then restart VelarOS.',
+    },
+    model: {
+      unsupportedProvider: 'Model provider {provider} is not supported by this version.',
+    },
+    storage: {
+      cloudStateVersionInvalid: 'The local account state is not supported. Please sign in again.',
+      credentialKeyInvalid:
+        'The local credential key is corrupted. Please configure the affected credentials again.',
+      credentialPayloadInvalid:
+        'The local credential data is corrupted. Please configure the affected credentials again.',
+    },
+    scheduledTask: {
+      executionModeInPromptFeatures:
+        'The scheduled task configuration is invalid: execution modes cannot be stored as prompt features.',
     },
   },
 } as const

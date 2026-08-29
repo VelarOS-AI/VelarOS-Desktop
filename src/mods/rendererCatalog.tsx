@@ -39,7 +39,6 @@ import { BrowserRendererContribution } from './browser/renderer/contribution'
 import type { ChatBrowserStageEntryPoint } from './browser/renderer/features/chat/ChatBrowserStageEntryPoint'
 import { CliConnectorsRendererContribution } from './cli-connectors/renderer/contribution'
 import { ComputerUseRendererContribution } from './computer-use/renderer/contribution'
-import { FeedbackRendererContribution } from './feedback/renderer/contribution'
 import { FlaggedTasksRendererContribution } from './flagged-tasks/renderer/contribution'
 import { ImageGenerationRendererContribution } from './image-generation/renderer/contribution'
 import { MemoryRendererContribution } from './memory/renderer/contribution'
@@ -210,7 +209,6 @@ export const DesktopOfficialRendererModContributions: readonly DesktopRendererMo
     ProjectRendererContribution,
     BrowserRendererContribution,
     FlaggedTasksRendererContribution,
-    FeedbackRendererContribution,
     MemoryRendererContribution,
     OfficeRendererContribution,
     ComputerUseRendererContribution,
@@ -373,11 +371,7 @@ function collectDesktopModConversationRenderSlots(): Readonly<Partial<Conversati
   for (const contribution of DesktopRendererModContributions) {
     for (const [slot, renderer] of Object.entries(contribution.conversationRenderSlots)) {
       // 会话卡片按 typed content.kind 竞争多实现 resolver；其他具名槽只能有一个 owner。
-      if (
-        slot === 'conversationCardContent' ||
-        slot === 'stickyDockItemContent' ||
-        !renderer
-      )
+      if (slot === 'conversationCardContent' || slot === 'stickyDockItemContent' || !renderer)
         continue
       const previousOwner = owners.get(slot)
       if (previousOwner) {

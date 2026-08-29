@@ -408,14 +408,16 @@ const ProjectReadFileResponseSchema: z.ZodType<WorkspaceProjectReadFileResult> =
 })
 
 /** `project:search-entries` 请求：按名字/路径找条目。 */
-const ProjectSearchEntriesRequestSchema: z.ZodType<WorkspaceProjectSearchEntriesRequest> = z.object({
-  ...WorkspaceProjectRequestFields,
-  query: z.string(),
-  path: z.string().optional(),
-  includeHidden: z.boolean().optional(),
-  limit: z.number().positive().optional(),
-  maxDepth: z.number().nonnegative().optional(),
-})
+const ProjectSearchEntriesRequestSchema: z.ZodType<WorkspaceProjectSearchEntriesRequest> = z.object(
+  {
+    ...WorkspaceProjectRequestFields,
+    query: z.string(),
+    path: z.string().optional(),
+    includeHidden: z.boolean().optional(),
+    limit: z.number().positive().optional(),
+    maxDepth: z.number().nonnegative().optional(),
+  }
+)
 
 /**
  * `project:search-entries` 响应。
@@ -433,15 +435,17 @@ const ProjectSearchEntriesResponseSchema: z.ZodType<WorkspaceProjectSearchEntrie
 )
 
 /** `project:search-content` 请求：全文找匹配行。 */
-const ProjectSearchContentRequestSchema: z.ZodType<WorkspaceProjectSearchContentRequest> = z.object({
-  ...WorkspaceProjectRequestFields,
-  query: z.string(),
-  path: z.string().optional(),
-  includeHidden: z.boolean().optional(),
-  limit: z.number().positive().optional(),
-  maxDepth: z.number().nonnegative().optional(),
-  maxResultsPerFile: z.number().positive().optional(),
-})
+const ProjectSearchContentRequestSchema: z.ZodType<WorkspaceProjectSearchContentRequest> = z.object(
+  {
+    ...WorkspaceProjectRequestFields,
+    query: z.string(),
+    path: z.string().optional(),
+    includeHidden: z.boolean().optional(),
+    limit: z.number().positive().optional(),
+    maxDepth: z.number().nonnegative().optional(),
+    maxResultsPerFile: z.number().positive().optional(),
+  }
+)
 
 /** 一条内容匹配；`line` / `column` 都是 1 起。 */
 const WorkspaceProjectContentSearchMatchSchema: z.ZodType<WorkspaceProjectContentSearchMatch> =
@@ -453,12 +457,14 @@ const WorkspaceProjectContentSearchMatchSchema: z.ZodType<WorkspaceProjectConten
   })
 
 /** `project:search-content` 响应。 */
-const ProjectSearchContentResponseSchema: z.ZodType<WorkspaceProjectSearchContentResult> = z.object({
-  projectRoot: z.string(),
-  query: z.string(),
-  matches: z.array(WorkspaceProjectContentSearchMatchSchema),
-  truncated: z.boolean(),
-})
+const ProjectSearchContentResponseSchema: z.ZodType<WorkspaceProjectSearchContentResult> = z.object(
+  {
+    projectRoot: z.string(),
+    query: z.string(),
+    matches: z.array(WorkspaceProjectContentSearchMatchSchema),
+    truncated: z.boolean(),
+  }
+)
 
 /* ------------------------------------------------------------------------- *
  * 会话 ↔ 项目根的绑定面（P3a-1；0005 §1「会话与工作区的关联」）
@@ -493,7 +499,6 @@ const DesktopIntegrationDescriptorSchema: z.ZodType<DesktopIntegrationDescriptor
 const BrowserSiteContextSchema: z.ZodType<BrowserSiteContext> = z.object({
   url: z.string(),
   workspaceRoot: z.string(),
-  legacyWorkspaceRoots: z.array(z.string()).readonly().optional(),
 })
 
 /**
@@ -709,9 +714,4 @@ export {
 // 推送载荷的 TS 形态随推送表一起转出：传输层只认这一个模块当 wire 权威的入口，
 // 让它为了一个类型再去认第二个模块，等于把「权威住在哪」变成两个答案。
 export type { ChatStreamGapNotice } from './chatStreamEventSchemas'
-export type {
-  SidecarChannel,
-  SidecarChannelSchema,
-  SidecarConfigGetRequest,
-  SidecarPushChannel,
-}
+export type { SidecarChannel, SidecarChannelSchema, SidecarConfigGetRequest, SidecarPushChannel }

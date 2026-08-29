@@ -122,19 +122,19 @@ class StoragePathService extends Singleton {
     return this.getBaseDataDir()
   }
 
-  /** VelarOS Cloud 设备身份、登录会话与离线授权的单一加密状态文件。 */
+  /** 应用私有凭据主密钥；不使用操作系统钥匙串。 */
+  public getCredentialStorageKeyPath(): string {
+    return join(this.getRootDir(), 'credential-storage.key')
+  }
+
+  /** VelarOS Cloud 设备身份、登录会话与离线授权的本地凭据状态。 */
   public getCloudAccountSessionPath(): string {
-    return join(this.getRootDir(), 'cloud-account-session.bin')
+    return join(this.getRootDir(), 'cloud-account-state.local-v1.bin')
   }
 
-  /** v2 遗留安装身份路径；迁移到单一加密状态后删除。 */
-  public getCloudInstallationIdentityPath(): string {
-    return join(this.getRootDir(), 'cloud-installation-identity.bin')
-  }
-
-  /** 网页 Agent 桥的设备级恢复令牌；使用系统安全存储加密。 */
+  /** 网页 Agent 桥的设备级恢复令牌；使用应用私有凭据主密钥加密。 */
   public getExternalAgentBridgeCredentialPath(): string {
-    return join(this.getRootDir(), 'external-agent-bridge-credential.bin')
+    return join(this.getRootDir(), 'external-agent-bridge-credential.local-v1.bin')
   }
 
   /** 逐会话的「自动记忆」覆盖账本（表里没有 = 跟随全局采集开关）。 */
@@ -160,16 +160,6 @@ class StoragePathService extends Singleton {
   /** SQLite 数据库文件路径。 */
   public getDatabasePath(): string {
     return join(this.getDatabaseDir(), StoragePaths.DATABASE_FILE)
-  }
-
-  /**
-   * 数据库文件是否已经存在（**不创建、不打开**）。
-   *
-   * 「这台机器以前跑过吗」是一个存量判据，配置迁移要用它决定搬迁方向。存在性检查归存储层
-   * ——main 下的持久化文件访问只在 `storage/` 里发生，别处拿这个布尔就够了。
-   */
-  public hasDatabaseFile(): boolean {
-    return existsSync(this.getDatabasePath())
   }
 
   /** 文件变更快照持久化路径。 */
@@ -209,13 +199,6 @@ class StoragePathService extends Singleton {
       this.getSafeStorageSegment(taskId, 'task'),
       'memory.md'
     )
-  }
-
-  /**
-   * Desktop 旧版资源插件根。只保留兼容扫描；新安装统一进入 VelarOS 组织级共享资源根。
-   */
-  public getPluginResourcesDir(): string {
-    return this.ensureDir(join(this.getRootDir(), StoragePaths.PLUGIN_RESOURCES_DIR))
   }
 
   /** 当前系统用户下供全部 VelarOS 产品复用的资源安装根（结构 <resource-id>/<pkg>）。 */
@@ -280,8 +263,7 @@ class StoragePathService extends Singleton {
   /**
    * mod 安装暂存根（市场下载 → 合成 pack → 交安装器落盘的中转站）。
    *
-   * 点目录前缀是刻意的：安装器扫描 legacy 平铺 pack 时跳过 dot-prefixed 目录，暂存中的半成品
-   * 因此永远不会被当成一个已装 pack 读进清单。
+   * 点目录前缀让安装中的半成品与正式版本目录保持物理隔离。
    */
   public getModStagingDir(): string {
     return this.ensureDir(join(this.getModPacksDir(), StoragePaths.MOD_STAGING_DIR))

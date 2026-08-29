@@ -1217,7 +1217,7 @@ class ChatService {
     return entries
   }
 
-  /** 读取会话调试包（委托 hook 检视域；span 账本优先、legacy turnContexts 回落）。 */
+  /** 读取会话调试包（委托 hook 检视域读取 span 账本）。 */
   public handleLoadSessionDebug(payload: {
     sessionId: string
     limit?: number

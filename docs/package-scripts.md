@@ -44,8 +44,8 @@ Platform Agent 运维使用 `velaros`，独立 VelarOS Terminal 使用 `velar`�
 | -------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
 | 自动修复架构样式     | `bun run scripts:run check:architecture:fix`     | AI 改完代码后优先运行，清理确定性的架构和代码样式问题。                                                      |
 | 验证脚本规范         | `bun run scripts:run check:scripts`              | 校验 `scripts` 下的 `.mjs` 或 `.js` 符合 JS-only、顶部用途说明、禁止原型扩展/全局对象接入的规范。            |
-| 运行 1.0 发布门禁    | `bun run scripts:run release:1.0`                | 固化 1.0 当前发布口径，覆盖组件 API、工具 schema、root typecheck、workspace preflight 与 changed arch gate。 |
-| 只查当前差异架构     | `bun run scripts:run check:architecture:changed` | 类似 eslint 的 changed-files 模式，只覆盖 git diff 和未跟踪文件。                                            |
+| 运行 1.0 发布门禁    | `bun run scripts:run release:1.0`                | 固化 1.0 当前发布口径，覆盖组件 API、工具 schema、分区 typecheck、workspace preflight 与 changed arch gate。 |
+| 只查当前差异架构     | `bun run scripts:run check:architecture:changed` | 只覆盖 git diff 和未跟踪文件。                                                                                |
 | 启动自动重启开发环境 | `bun run scripts:run dev:auto`                   | 低频 dev 变体，不挤在 root scripts 里。                                                                      |
 | 查看完整 root 命令   | `bun run scripts:help -- --full`                 | 展示 `full-root-scripts.mjs` 的完整命令表。                                                                  |
 | 验证 Agent Lab 契约  | `bun run scripts:run check:agent-lab`            | 零模型调用校验真实任务协议、CLI、验收器、驱动探针和隔离夹具。                                              |

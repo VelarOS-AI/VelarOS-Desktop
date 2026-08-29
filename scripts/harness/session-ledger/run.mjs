@@ -7,12 +7,29 @@
 //
 // 运行：bun scripts/harness/session-ledger/run.mjs [verify] [maxSessions]   # 阶段 A（默认）
 //       bun scripts/harness/session-ledger/run.mjs reconcile [maxSessions]  # 阶段 B 影子双写对账
-import { appendFileSync,cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {
+  appendFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 // kernel 簇独立发布后经 registry 安装的 dist 门面导入，不再走其它仓的 src 深路径。
-import { canonicalJsonStringify, completeLineByteLength, isSnapshotComparableEntry, readLedgerFile, SessionStore, truncateLedgerToEntryCount } from '@velaros-ai/agent'
+import {
+  canonicalJsonStringify,
+  completeLineByteLength,
+  isSnapshotComparableEntry,
+  readLedgerFile,
+  SessionStore,
+  truncateLedgerToEntryCount,
+} from '@velaros-ai/agent'
 
 import {
   ChatLedgerMirror,
@@ -27,7 +44,7 @@ import {
 import { createSessionLedgerReadSource } from '../../../src/main/storage/chat/sessionLedgerReadSource.ts'
 import { createMirrorSidecarStore } from '../../../src/main/storage/chat/sessionLedgerSidecarStore.ts'
 
-import { convertSessionToLedgerDrafts } from './legacy-converter.mjs'
+import { convertSessionToLedgerDrafts } from './session-archive-reader.mjs'
 
 const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 const DATA_SESSIONS_DIR = join(REPO_ROOT, '.data', 'storage', 'chat', 'sessions')
@@ -188,7 +205,11 @@ async function propCompactionBoundary(baseDir) {
   const a = await led.append({ type: 'message', message: { role: 'user', content: 'A' } })
   const b = await led.append({ type: 'message', message: { role: 'assistant', content: 'B' } })
   const c = await led.append({ type: 'message', message: { role: 'user', content: 'C' } })
-  const comp = await led.append({ type: 'compaction', summary: 'SUMMARY-OF-AB', replacedEntryIds: [a.id, b.id] })
+  const comp = await led.append({
+    type: 'compaction',
+    summary: 'SUMMARY-OF-AB',
+    replacedEntryIds: [a.id, b.id],
+  })
   const ctx = led.buildContextEntries()
   await led.close()
 
@@ -196,7 +217,8 @@ async function propCompactionBoundary(baseDir) {
   const aAbsent = !ids.includes(a.id)
   const bAbsent = !ids.includes(b.id)
   const summaryEntry = ctx.find((x) => x.id === comp.id)
-  const summaryPresent = summaryEntry?.type === 'compaction' && summaryEntry.summary === 'SUMMARY-OF-AB'
+  const summaryPresent =
+    summaryEntry?.type === 'compaction' && summaryEntry.summary === 'SUMMARY-OF-AB'
   const cPresent = ids.includes(c.id)
   const summaryBeforeC = ids.indexOf(comp.id) < ids.indexOf(c.id)
   return {
@@ -222,12 +244,20 @@ async function propTailCorruptionRecovery(baseDir) {
   const recoveredCount = reopened.getEntries().length
   const warned = reopened.warnings.length > 0
   // 修复后能继续 append 且重读干净。
-  await reopened.append({ type: 'message', message: { role: 'assistant', content: 'after-repair' } })
+  await reopened.append({
+    type: 'message',
+    message: { role: 'assistant', content: 'after-repair' },
+  })
   await reopened.close()
   const finalRead = await readLedgerFile(path)
   const contextOk = reopened.buildContextEntries !== undefined
 
-  const pass = recoveredCount === 4 && warned && finalRead.entries.length === 5 && !finalRead.truncatedTail && contextOk
+  const pass =
+    recoveredCount === 4 &&
+    warned &&
+    finalRead.entries.length === 5 &&
+    !finalRead.truncatedTail &&
+    contextOk
   return {
     name: 'tail-corruption-recovery',
     pass,
@@ -246,7 +276,12 @@ function aggregateGaps(sessionResults) {
         existing.sessions += 1
         existing.occurrences += gap.count
       } else {
-        agg.set(gap.kind, { kind: gap.kind, detail: gap.detail, sessions: 1, occurrences: gap.count })
+        agg.set(gap.kind, {
+          kind: gap.kind,
+          detail: gap.detail,
+          sessions: 1,
+          occurrences: gap.count,
+        })
       }
     }
   }
@@ -331,7 +366,7 @@ async function runVerify(maxSessions) {
 
 // ── 阶段 B：影子双写对账 ─────────────────────────────────────────────────────────
 //
-// 对账不改现有转换器/引擎一行；复用同一投影权威（legacy-converter → projectChatSessionToLedgerDrafts）
+// 对账复用同一投影权威（session archive reader → projectChatSessionToLedgerDrafts）。
 // 与逐字节对比逻辑（canonicalJsonStringify）。两条支路：
 //   1) 真实数据回放对账：从磁盘存档重建 ChatSessionStateSaveSnapshot，喂**真实 ChatLedgerMirror** 的
 //      影子代码路径 → 账本重建投影；与「现存快照直投」（同一投影权威直接喂裸 SessionStore）逐字节对比。
@@ -448,7 +483,12 @@ async function reconcileRealSession(sessionDir, mirrorRoot, expectedRoot) {
   try {
     expectedBytes = await directProjectionBytes(sessionId, converted.drafts, expectedLedgerDir)
   } catch (error) {
-    return { sessionId, drift: 'error', detail: `direct projection: ${error?.message ?? error}`, gaps: converted.gaps }
+    return {
+      sessionId,
+      drift: 'error',
+      detail: `direct projection: ${error?.message ?? error}`,
+      gaps: converted.gaps,
+    }
   }
 
   // 影子代码路径：重建快照 → 喂真实 ChatLedgerMirror → 读回账本字节。
@@ -465,7 +505,12 @@ async function reconcileRealSession(sessionDir, mirrorRoot, expectedRoot) {
     // 与直投基准对称过滤（P1-5）：镜像会写 session-info 头 entry，直投不写；对照只比转录可对照段。
     mirrorBytes = comparableBytes(read.entries)
   } catch (error) {
-    return { sessionId, drift: 'error', detail: `shadow mirror: ${error?.message ?? error}`, gaps: converted.gaps }
+    return {
+      sessionId,
+      drift: 'error',
+      detail: `shadow mirror: ${error?.message ?? error}`,
+      gaps: converted.gaps,
+    }
   }
 
   if (mirrorBytes === expectedBytes)
@@ -508,14 +553,25 @@ async function runShadowCodePathHarness(baseDir) {
   const mirror = new ChatLedgerMirror(deps)
   const sessionId = 'shadow-harness'
 
-  const userMsg = (id, text) => ({ id, role: 'user', timestamp: 1, blocks: [{ type: 'text', text }] })
+  const userMsg = (id, text) => ({
+    id,
+    role: 'user',
+    timestamp: 1,
+    blocks: [{ type: 'text', text }],
+  })
   const toolMsg = (id, text, tool) => ({
     id,
     role: 'assistant',
     timestamp: 1,
     blocks: [
       { type: 'text', text },
-      { type: 'tool-call', toolCallId: `${id}-c`, toolName: tool, args: {}, result: `${tool} done` },
+      {
+        type: 'tool-call',
+        toolCallId: `${id}-c`,
+        toolName: tool,
+        args: {},
+        result: `${tool} done`,
+      },
     ],
   })
   const snapshotOf = (messages) => ({
@@ -550,7 +606,8 @@ async function runShadowCodePathHarness(baseDir) {
   const entries = read.entries
   const messageEntries = entries.filter((e) => e.type === 'message')
   const toolResultEntries = messageEntries.filter(
-    (e) => Array.isArray(e.message?.content) && e.message.content.some((p) => p.type === 'tool-result')
+    (e) =>
+      Array.isArray(e.message?.content) && e.message.content.some((p) => p.type === 'tool-result')
   )
   const compactionEntries = entries.filter((e) => e.type === 'compaction')
   const compaction = compactionEntries[0]
@@ -574,13 +631,38 @@ async function runShadowCodePathHarness(baseDir) {
   const m0FoldedOut = m0EntryId ? !context.some((e) => e.id === m0EntryId) : false
 
   const checks = [
-    { name: 'dedup-no-duplicate-appends', pass: messageEntries.length === directMessageDrafts, detail: `messageEntries=${messageEntries.length} expected=${directMessageDrafts}` },
-    { name: 'tool-result-mirrored', pass: toolResultEntries.length === 2, detail: `toolResultEntries=${toolResultEntries.length}` },
-    { name: 'compaction-entry-persisted', pass: compactionEntries.length === 1 && compaction?.summary === 'SUMMARY-OF-M0-M1', detail: `compactionEntries=${compactionEntries.length} summary=${compaction?.summary ?? 'none'}` },
-    { name: 'compaction-replaced-ids-resolved', pass: Array.isArray(compaction?.replacedEntryIds) && compaction.replacedEntryIds.length >= 2, detail: `replacedEntryIds=${JSON.stringify(compaction?.replacedEntryIds ?? [])}` },
-    { name: 'context-folds-summary', pass: contextHasSummary && m0FoldedOut, detail: `hasSummary=${contextHasSummary} m0FoldedOut=${m0FoldedOut} contextTypes=[${contextTypes}]` },
+    {
+      name: 'dedup-no-duplicate-appends',
+      pass: messageEntries.length === directMessageDrafts,
+      detail: `messageEntries=${messageEntries.length} expected=${directMessageDrafts}`,
+    },
+    {
+      name: 'tool-result-mirrored',
+      pass: toolResultEntries.length === 2,
+      detail: `toolResultEntries=${toolResultEntries.length}`,
+    },
+    {
+      name: 'compaction-entry-persisted',
+      pass: compactionEntries.length === 1 && compaction?.summary === 'SUMMARY-OF-M0-M1',
+      detail: `compactionEntries=${compactionEntries.length} summary=${compaction?.summary ?? 'none'}`,
+    },
+    {
+      name: 'compaction-replaced-ids-resolved',
+      pass: Array.isArray(compaction?.replacedEntryIds) && compaction.replacedEntryIds.length >= 2,
+      detail: `replacedEntryIds=${JSON.stringify(compaction?.replacedEntryIds ?? [])}`,
+    },
+    {
+      name: 'context-folds-summary',
+      pass: contextHasSummary && m0FoldedOut,
+      detail: `hasSummary=${contextHasSummary} m0FoldedOut=${m0FoldedOut} contextTypes=[${contextTypes}]`,
+    },
   ]
-  return { name: 'shadow-code-path-harness', checks, pass: checks.every((c) => c.pass), entryCount: entries.length }
+  return {
+    name: 'shadow-code-path-harness',
+    checks,
+    pass: checks.every((c) => c.pass),
+    entryCount: entries.length,
+  }
 }
 
 // ── 阶段 C：读路径装配器（读时保险）harness ──────────────────────────────────────
@@ -595,7 +677,11 @@ function userTurn(id, text) {
 }
 
 function readSnapshotOf(messages) {
-  return { version: 1, session: { activeBranchId: 'active' }, timelines: [{ key: 'branch:active', messages }] }
+  return {
+    version: 1,
+    session: { activeBranchId: 'active' },
+    timelines: [{ key: 'branch:active', messages }],
+  }
 }
 
 /** 用影子镜像把一组消息写成账本（确定性端口），供装配器读回。 */
@@ -639,12 +725,18 @@ async function runReadPathHarness(baseDir) {
     const captured = []
     await seedLedgerViaMirror(dir, 's', [userTurn('m0', 'a'), userTurn('m1', 'b')])
     const asm = makeAssembler(dir, 'verify', captured)
-    const out = await asm.verifyRead('s', readSnapshotOf([userTurn('m0', 'a'), userTurn('m1', 'b')]))
+    const out = await asm.verifyRead(
+      's',
+      readSnapshotOf([userTurn('m0', 'a'), userTurn('m1', 'b')])
+    )
     const t = asm.telemetrySnapshot()
     add(
       'verify-consistent-serves-snapshot',
-      out.decision === 'served-snapshot' && out.drift === 'none' &&
-        out.ledgerPresent === true && t.driftTotal === 0 && captured.length === 0,
+      out.decision === 'served-snapshot' &&
+        out.drift === 'none' &&
+        out.ledgerPresent === true &&
+        t.driftTotal === 0 &&
+        captured.length === 0,
       `decision=${out.decision} drift=${out.drift} driftTotal=${t.driftTotal} logs=${captured.length}`
     )
   }
@@ -657,12 +749,18 @@ async function runReadPathHarness(baseDir) {
     await seedLedgerViaMirror(dir, 's', [userTurn('m0', 'a'), userTurn('m1', 'b')])
     const asm = makeAssembler(dir, 'verify', captured)
     // 同 id 但正文改动 → 逐字节内容 drift。
-    const out = await asm.verifyRead('s', readSnapshotOf([userTurn('m0', 'a'), userTurn('m1', 'B-CHANGED')]))
+    const out = await asm.verifyRead(
+      's',
+      readSnapshotOf([userTurn('m0', 'a'), userTurn('m1', 'B-CHANGED')])
+    )
     const t = asm.telemetrySnapshot()
     add(
       'drift-content-falls-back',
-      out.decision === 'drift-fallback' && out.drift === 'content' &&
-        t.driftTotal === 1 && t.byDrift.content === 1 && captured.length >= 1,
+      out.decision === 'drift-fallback' &&
+        out.drift === 'content' &&
+        t.driftTotal === 1 &&
+        t.byDrift.content === 1 &&
+        captured.length >= 1,
       `decision=${out.decision} drift=${out.drift} driftTotal=${t.driftTotal} logs=${captured.length}`
     )
   }
@@ -674,11 +772,13 @@ async function runReadPathHarness(baseDir) {
     const captured = []
     await seedLedgerViaMirror(dir, 's', [userTurn('m0', 'a')])
     const asm = makeAssembler(dir, 'verify', captured)
-    const out = await asm.verifyRead('s', readSnapshotOf([userTurn('m0', 'a'), userTurn('m1', 'b')]))
+    const out = await asm.verifyRead(
+      's',
+      readSnapshotOf([userTurn('m0', 'a'), userTurn('m1', 'b')])
+    )
     add(
       'drift-entry-count-falls-back',
-      out.decision === 'drift-fallback' && out.drift === 'entry-count' &&
-        captured.length >= 1,
+      out.decision === 'drift-fallback' && out.drift === 'entry-count' && captured.length >= 1,
       `decision=${out.decision} drift=${out.drift} logs=${captured.length}`
     )
   }
@@ -693,8 +793,12 @@ async function runReadPathHarness(baseDir) {
     const t = asm.telemetrySnapshot()
     add(
       'absent-ledger-not-drift',
-      out.decision === 'no-ledger' && out.drift === 'none' && out.ledgerPresent === false &&
-        t.driftTotal === 0 && t.byDecision['no-ledger'] === 1 && captured.length === 0,
+      out.decision === 'no-ledger' &&
+        out.drift === 'none' &&
+        out.ledgerPresent === false &&
+        t.driftTotal === 0 &&
+        t.byDecision['no-ledger'] === 1 &&
+        captured.length === 0,
       `decision=${out.decision} drift=${out.drift} present=${out.ledgerPresent} driftTotal=${t.driftTotal}`
     )
   }
@@ -706,12 +810,18 @@ async function runReadPathHarness(baseDir) {
     const captured = []
     await seedLedgerViaMirror(dir, 's', [userTurn('m0', 'a')])
     const asm = makeAssembler(dir, 'off', captured)
-    const out = await asm.verifyRead('s', readSnapshotOf([userTurn('m0', 'a'), userTurn('m1', 'b')]))
+    const out = await asm.verifyRead(
+      's',
+      readSnapshotOf([userTurn('m0', 'a'), userTurn('m1', 'b')])
+    )
     const t = asm.telemetrySnapshot()
     add(
       'off-mode-disabled-no-read',
-      out.decision === 'disabled' && out.drift === 'none' && out.ledgerPresent === false &&
-        t.driftTotal === 0 && captured.length === 0,
+      out.decision === 'disabled' &&
+        out.drift === 'none' &&
+        out.ledgerPresent === false &&
+        t.driftTotal === 0 &&
+        captured.length === 0,
       `decision=${out.decision} drift=${out.drift} driftTotal=${t.driftTotal}`
     )
   }
@@ -721,11 +831,19 @@ async function runReadPathHarness(baseDir) {
     const dir = join(baseDir, 'tail-window')
     mkdirp(dir)
     const captured = []
-    const full = [userTurn('m0', 'a'), userTurn('m1', 'b'), userTurn('m2', 'c'), userTurn('m3', 'd')]
+    const full = [
+      userTurn('m0', 'a'),
+      userTurn('m1', 'b'),
+      userTurn('m2', 'c'),
+      userTurn('m3', 'd'),
+    ]
     await seedLedgerViaMirror(dir, 's', full)
     const asm = makeAssembler(dir, 'verify', captured)
     // 快照仅尾窗 [m2, m3]（rehydrate 尾窗语义）。
-    const out = await asm.verifyRead('s', readSnapshotOf([userTurn('m2', 'c'), userTurn('m3', 'd')]))
+    const out = await asm.verifyRead(
+      's',
+      readSnapshotOf([userTurn('m2', 'c'), userTurn('m3', 'd')])
+    )
     add(
       'tail-window-consistent',
       out.decision === 'served-snapshot' && out.drift === 'none' && captured.length === 0,
@@ -741,7 +859,11 @@ async function runReadPathHarness(baseDir) {
     await seedLedgerViaMirror(dir, 's', [userTurn('m0', 'a'), userTurn('m1', 'b')])
     const asm = makeAssembler(dir, 'verify', captured)
     // 模拟 StateStore.rehydrateSessionForRenderer 的产物：扁平会话记录（activeBranchId + messages）。
-    const record = { id: 's', activeBranchId: 'active', messages: [userTurn('m0', 'a'), userTurn('m1', 'b')] }
+    const record = {
+      id: 's',
+      activeBranchId: 'active',
+      messages: [userTurn('m0', 'a'), userTurn('m1', 'b')],
+    }
     const out = await asm.verifyRead('s', chatSessionRecordToProjectionSnapshot(record))
     add(
       'record-to-snapshot-consistent',
@@ -757,10 +879,7 @@ async function runReadPathHarness(baseDir) {
     const captured = []
     await seedLedgerViaMirror(dir, 's', [userTurn('m0', 'ask')])
     const asm = makeAssembler(dir, 'verify', captured)
-    const messages = [
-      uTurn('m0', 'ask'),
-      aToolTurn('m1', 'working', 'system:read', false),
-    ]
+    const messages = [uTurn('m0', 'ask'), aToolTurn('m1', 'working', 'system:read', false)]
     const active = await asm.verifyRead('s', snapOf(messages, false, 'running'))
     const completed = await asm.verifyRead('s', snapOf(messages, false, 'completed'))
     add(
@@ -777,7 +896,7 @@ async function runReadPathHarness(baseDir) {
 
 /**
  * 幂等补写：账本已有非空 entry → 跳过（幂等 no-op）；否则经投影权威把 drafts 写成账本。
- * 返回 { wrote, skipped }。存量会话补写用 legacy-converter 出 drafts；本函数只管写入纪律。
+ * 返回 { wrote, skipped }。会话补写由 archive reader 产出 drafts；本函数只管写入纪律。
  */
 async function backfillSessionLedger(ledgerDir, sessionId, drafts) {
   const path = join(ledgerDir, `${sanitize(sessionId)}.jsonl`)
@@ -805,9 +924,13 @@ async function runBackfillIdempotency(baseDir) {
   const drafts = projectChatSessionToLedgerDrafts(source).drafts
 
   const first = await backfillSessionLedger(dir, sessionId, drafts)
-  const afterFirst = canonicalJsonStringify((await readLedgerFile(join(dir, `${sanitize(sessionId)}.jsonl`))).entries)
+  const afterFirst = canonicalJsonStringify(
+    (await readLedgerFile(join(dir, `${sanitize(sessionId)}.jsonl`))).entries
+  )
   const second = await backfillSessionLedger(dir, sessionId, drafts)
-  const afterSecond = canonicalJsonStringify((await readLedgerFile(join(dir, `${sanitize(sessionId)}.jsonl`))).entries)
+  const afterSecond = canonicalJsonStringify(
+    (await readLedgerFile(join(dir, `${sanitize(sessionId)}.jsonl`))).entries
+  )
 
   add(
     'backfill-first-writes',
@@ -836,9 +959,13 @@ async function runBackfillIdempotency(baseDir) {
     if (!converted.convertible || converted.drafts.length === 0) continue
     realChecked += 1
     await backfillSessionLedger(realDir, converted.sessionId, converted.drafts)
-    const a = canonicalJsonStringify((await readLedgerFile(join(realDir, `${sanitize(converted.sessionId)}.jsonl`))).entries)
+    const a = canonicalJsonStringify(
+      (await readLedgerFile(join(realDir, `${sanitize(converted.sessionId)}.jsonl`))).entries
+    )
     const again = await backfillSessionLedger(realDir, converted.sessionId, converted.drafts)
-    const b = canonicalJsonStringify((await readLedgerFile(join(realDir, `${sanitize(converted.sessionId)}.jsonl`))).entries)
+    const b = canonicalJsonStringify(
+      (await readLedgerFile(join(realDir, `${sanitize(converted.sessionId)}.jsonl`))).entries
+    )
     if (again.skipped && a === b) realIdempotent += 1
   }
   add(
@@ -909,9 +1036,12 @@ async function runReconcile(maxSessions) {
   for (const r of results) {
     driftBuckets.set(r.drift, (driftBuckets.get(r.drift) ?? 0) + 1)
   }
-  const gapAgg = aggregateGaps(results.filter((r) => Array.isArray(r.gaps)).map((r) => ({ gaps: r.gaps })))
+  const gapAgg = aggregateGaps(
+    results.filter((r) => Array.isArray(r.gaps)).map((r) => ({ gaps: r.gaps }))
+  )
   const cleanCount = driftBuckets.get('none') ?? 0
-  const overall = cleanCount === results.filter((r) => r.drift !== 'skipped').length && shadowHarness.pass
+  const overall =
+    cleanCount === results.filter((r) => r.drift !== 'skipped').length && shadowHarness.pass
 
   const report = {
     runId: RUN_ID,
@@ -1085,13 +1215,19 @@ async function restartPagingOutOfOrder(baseDir) {
   mkdirp(dir)
   const sessionId = 's-paging'
   const m = new ChatLedgerMirror(deterministicMirrorDeps(dir))
-  await m.mirrorSnapshot(sessionId, snapOf([uTurn('m1', 'b'), uTurn('m2', 'c'), uTurn('m3', 'd')], false))
+  await m.mirrorSnapshot(
+    sessionId,
+    snapOf([uTurn('m1', 'b'), uTurn('m2', 'c'), uTurn('m3', 'd')], false)
+  )
   await m.flush()
   const before = (await readLedgerEntries(dir, sessionId)).length
   const blindBefore = m.telemetrySnapshot().blindSpotSkips
 
   // 分页翻上去：窗口 [m0(新、旧位), m1(已见), m2(已见)] —— m0 在已见消息之前 → 盲区、不追加。
-  await m.mirrorSnapshot(sessionId, snapOf([uTurn('m0', 'a'), uTurn('m1', 'b'), uTurn('m2', 'c')], false))
+  await m.mirrorSnapshot(
+    sessionId,
+    snapOf([uTurn('m0', 'a'), uTurn('m1', 'b'), uTurn('m2', 'c')], false)
+  )
   await m.flush()
   await m.close()
   const after = (await readLedgerEntries(dir, sessionId)).length
@@ -1128,7 +1264,10 @@ async function restartCrashResidue(baseDir) {
 
   // 重开：对账应把 residue 截回 sidecar 已确认的 2 条，再喂 m2 干净追加。
   const b = new ChatLedgerMirror(deterministicMirrorDeps(dir))
-  await b.mirrorSnapshot(sessionId, snapOf([uTurn('m0', 'a'), uTurn('m1', 'b'), uTurn('m2', 'c')], false))
+  await b.mirrorSnapshot(
+    sessionId,
+    snapOf([uTurn('m0', 'a'), uTurn('m1', 'b'), uTurn('m2', 'c')], false)
+  )
   await b.flush()
   await b.close()
   const entries = await readLedgerEntries(dir, sessionId)
@@ -1178,7 +1317,10 @@ async function restartFtruncateByteAccurate(baseDir) {
   const store = new SessionStore(deterministicPorts(dir))
   const led = await store.create('utf8')
   for (const t of ['一段中文', 'emoji 🚀🔥', 'ascii-line']) {
-    await led.append({ type: 'message', message: { role: 'user', content: [{ type: 'text', text: t }] } })
+    await led.append({
+      type: 'message',
+      message: { role: 'user', content: [{ type: 'text', text: t }] },
+    })
   }
   await led.close()
   const path = join(dir, 'utf8.jsonl')
@@ -1186,21 +1328,34 @@ async function restartFtruncateByteAccurate(baseDir) {
   const goodBytesForThree = completeLineByteLength(goodBuffer, 3)
 
   // 崩溃在 write 中途：追加多字节半截尾行（无换行）。
-  appendFileSync(path, '{"type":"message","message":{"role":"user","content":[{"type":"text","text":"半截 🚀 no-new')
+  appendFileSync(
+    path,
+    '{"type":"message","message":{"role":"user","content":[{"type":"text","text":"半截 🚀 no-new'
+  )
 
   const reopened = await store.open('utf8')
   const recovered = reopened.getEntries().length
   const warned = reopened.warnings.length > 0
-  await reopened.append({ type: 'message', message: { role: 'assistant', content: 'after-repair' } })
+  await reopened.append({
+    type: 'message',
+    message: { role: 'assistant', content: 'after-repair' },
+  })
   await reopened.close()
 
   const repairedBuffer = readFileSync(path)
   const prefixByteIdentical =
     goodBytesForThree !== null &&
-    Buffer.compare(repairedBuffer.subarray(0, goodBytesForThree), goodBuffer.subarray(0, goodBytesForThree)) === 0
+    Buffer.compare(
+      repairedBuffer.subarray(0, goodBytesForThree),
+      goodBuffer.subarray(0, goodBytesForThree)
+    ) === 0
   const finalRead = await readLedgerFile(path)
   const pass =
-    recovered === 3 && warned && !finalRead.truncatedTail && finalRead.entries.length === 4 && prefixByteIdentical
+    recovered === 3 &&
+    warned &&
+    !finalRead.truncatedTail &&
+    finalRead.entries.length === 4 &&
+    prefixByteIdentical
   return {
     name: 'ftruncate-byte-accurate-utf8-tail-repair',
     pass,
@@ -1213,14 +1368,16 @@ async function restartTruncatePrimitive(baseDir) {
   const dir = join(baseDir, 'b7-primitive')
   mkdirp(dir)
   const path = join(dir, 'prim.jsonl')
-  const line = (t) => `${JSON.stringify({ type: 'message', id: t, parentId: null, createdAt: 1, message: { role: 'user', content: [{ type: 'text', text: t }] } })}\n`
+  const line = (t) =>
+    `${JSON.stringify({ type: 'message', id: t, parentId: null, createdAt: 1, message: { role: 'user', content: [{ type: 'text', text: t }] } })}\n`
   writeFileSync(path, line('l0') + line('l1') + line('l2'))
   const truncTo2 = await truncateLedgerToEntryCount(path, 2)
   const after2 = (await readLedgerFile(path)).entries.length
   const noop = await truncateLedgerToEntryCount(path, 2) // 已对齐 → no-op
   const truncTo0 = await truncateLedgerToEntryCount(path, 0)
   const after0 = readFileSync(path).length
-  const pass = truncTo2 === true && after2 === 2 && noop === false && truncTo0 === true && after0 === 0
+  const pass =
+    truncTo2 === true && after2 === 2 && noop === false && truncTo0 === true && after0 === 0
   return {
     name: 'truncate-primitive-count-and-empty',
     pass,
@@ -1237,21 +1394,30 @@ async function restartRuntimeStatusTerminalGate(baseDir) {
 
   await mirror.mirrorSnapshot(
     sessionId,
-    snapOf([uTurn('m0', 'ask'), aToolTurn('m1', 'first phase', 'project:read', false)], false, 'running')
+    snapOf(
+      [uTurn('m0', 'ask'), aToolTurn('m1', 'first phase', 'project:read', false)],
+      false,
+      'running'
+    )
   )
   await mirror.flush()
   const duringRun = await readLedgerEntries(dir, sessionId)
 
   await mirror.mirrorSnapshot(
     sessionId,
-    snapOf([uTurn('m0', 'ask'), aToolTurn('m1', 'final phase', 'project:read', false)], false, 'completed')
+    snapOf(
+      [uTurn('m0', 'ask'), aToolTurn('m1', 'final phase', 'project:read', false)],
+      false,
+      'completed'
+    )
   )
   await mirror.flush()
   await mirror.close()
   const afterRun = await readLedgerEntries(dir, sessionId)
   const finalTextPresent = JSON.stringify(afterRun).includes('final phase')
   const staleTextPresent = JSON.stringify(afterRun).includes('first phase')
-  const pass = duringRun.length === 1 && afterRun.length === 3 && finalTextPresent && !staleTextPresent
+  const pass =
+    duringRun.length === 1 && afterRun.length === 3 && finalTextPresent && !staleTextPresent
   return {
     name: 'runtime-status-terminal-gate-keeps-assistant-mutable',
     pass,

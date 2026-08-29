@@ -1,10 +1,6 @@
 import { useCallback } from 'react'
-import { first, Log, optionalWhen, toNullable } from '@velaros-ai/core'
-import type {
-  AgentProviderAdapterConfig,
-  ChatProviderId,
-  ModelProviderAdapterKind,
-} from '@velaros-ai/model/contracts'
+import { first, Log } from '@velaros-ai/core'
+import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
 import {
   getDesktopModelProviderPreset,
@@ -18,11 +14,9 @@ import { useAppConfig, useRendererPreferences } from '@hooks/app/provider/AppCon
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useAuxiliaryModelSettings } from '@hooks/settings/model/useAuxiliaryModelSettings'
 import {
-  buildProviderPresetChatConfigPatch,
   type ProviderValidationState,
   useProviderModelSettings,
 } from '@hooks/settings/model/useProviderModelSettings'
-import { downloadTextFile } from '@utils/dom/download.utils'
 import {
   buildVelarManagedModelOptions,
   getVelarManagedModelSelectionValue,
@@ -34,23 +28,6 @@ import {
   useCloudFeatureAccess,
   useCloudManagedModelConfig,
 } from '@/runtime/account/CloudAccountContext'
-
-const CustomAdapterTemplateFilename = 'velaros-custom-model-adapter.template.js'
-
-function createCustomAdapterTemplate(): string {
-  return `module.exports = {
-  createLanguageModelFactory({ config, helpers }) {
-    const provider = helpers.createOpenAI({
-      apiKey: config.apiKey,
-      baseURL: config.baseURL,
-      name: config.adapter?.providerId || 'custom',
-    })
-
-    return (modelId) => provider.chat(modelId)
-  },
-}
-`
-}
 
 interface UseModelSettingsReturn {
   managedByCloud: boolean
@@ -97,24 +74,13 @@ export function useModelSettings(): UseModelSettingsReturn {
   const managedByCloud = !!providerManifest.managedByCloud
   const managedModelOptions = managedModel ? buildVelarManagedModelOptions(managedModel, t) : []
   const isProviderScriptAdapter = providerManifest.adapterKind === 'provider-script'
-  const customAdapterProviderId =
-    first(
-      providerPresets
-        .filter((preset) => preset.adapterKind === ('custom-js' satisfies ModelProviderAdapterKind))
-        .map((preset) => preset.id)
-    ) ?? 'custom'
-  const isCustomAdapterProvider = providerManifest.adapterKind === 'custom-js'
-  const canConfigureBaseURL = isCustomAdapterProvider || !!providerManifest.baseURLConfigurable
-  const customRuntimeConfig = providerRuntimeConfigs.find(
-    (item) => item.provider === customAdapterProviderId
-  )
-  const customAdapter = toNullable(customRuntimeConfig?.adapter)
+  const canConfigureBaseURL = !!providerManifest.baseURLConfigurable
   const auxiliaryCard = useAuxiliaryModelSettings()
   const applyProviderPreset = providerSettings.provider.applyPreset
   const commitModelDraft = providerSettings.model.commitDraft
   const handleProviderChange = useCallback(
     (provider: ChatProviderId): void => {
-      applyProviderPreset(provider)
+      const nextConfig = applyProviderPreset(provider)
       const preset = getDesktopModelProviderPreset(provider, providerRuntimeConfigs)
       if (preset.managedByCloud) {
         void setProviderRuntimeConfig(provider, {
@@ -124,11 +90,29 @@ export function useModelSettings(): UseModelSettingsReturn {
           defaultModel: preset.defaultModel,
         })
       }
-      void updateConfig(buildProviderPresetChatConfigPatch(provider, providerRuntimeConfigs), {
+      void updateConfig(nextConfig, {
         persist: 'immediate',
       })
     },
     [applyProviderPreset, providerRuntimeConfigs, setProviderRuntimeConfig, updateConfig]
+  )
+  const handleApiKeyChange = useCallback(
+    (value: string): void => {
+      providerSettings.apiKey.update(value)
+      if (providerSettings.provider.selected !== cfg.provider) return
+
+      void updateConfig({ apiKey: value }, { persist: 'debounced' })
+    },
+    [cfg.provider, providerSettings.apiKey, providerSettings.provider.selected, updateConfig]
+  )
+  const handleBaseURLChange = useCallback(
+    (value: string): void => {
+      providerSettings.baseURL.update(value)
+      if (providerSettings.provider.selected !== cfg.provider) return
+
+      void updateConfig({ baseURL: value }, { persist: 'debounced' })
+    },
+    [cfg.provider, providerSettings.baseURL, providerSettings.provider.selected, updateConfig]
   )
   const handleDefaultModelCommit = useCallback(
     (value?: string): void => {
@@ -166,14 +150,14 @@ export function useModelSettings(): UseModelSettingsReturn {
       validationState: providerSettings.validation.currentState || undefined,
       actionLabel: providerSettings.validation.actionLabel,
       actionDisabled: providerSettings.validation.actionDisabled,
-      onChange: providerSettings.apiKey.update,
+      onChange: handleApiKeyChange,
       onBlur: providerSettings.apiKey.handleBlur,
       onValidate: providerSettings.validation.handleAction,
     },
     baseURL: {
       value: providerSettings.baseURL.value,
       visible: canConfigureBaseURL,
-      onChange: providerSettings.baseURL.update,
+      onChange: handleBaseURLChange,
     },
     model: {
       value:
@@ -187,43 +171,6 @@ export function useModelSettings(): UseModelSettingsReturn {
       onChange: managedByCloud ? handleManagedModelChange : providerSettings.model.updateDraft,
       onCommit: managedByCloud ? () => undefined : handleDefaultModelCommit,
     },
-    adapter: optionalWhen(isCustomAdapterProvider, {
-      providerId: customAdapter?.providerId ?? '',
-      filename: customAdapter?.filename ?? '',
-      onProviderIdChange: (providerId: string) => {
-        const nextAdapter: AgentProviderAdapterConfig = {
-          kind: 'js',
-          providerId,
-          filename: customAdapter?.filename ?? '',
-          source: customAdapter?.source ?? '',
-        }
-        void setProviderRuntimeConfig(customAdapterProviderId, {
-          enabled: true,
-          adapter: nextAdapter,
-        })
-      },
-      onFileImport: (file: File) => {
-        const reader = new FileReader()
-        reader.onload = (): void => {
-          const source = String(reader.result ?? '')
-          void setProviderRuntimeConfig(customAdapterProviderId, {
-            enabled: true,
-            adapter: {
-              kind: 'js',
-              providerId: customAdapter?.providerId ?? '',
-              filename: file.name,
-              source,
-            },
-          })
-        }
-        reader.readAsText(file, 'UTF-8')
-      },
-      onDownloadTemplate: () => {
-        downloadTextFile(CustomAdapterTemplateFilename, createCustomAdapterTemplate(), {
-          mimeType: 'text/javascript;charset=utf-8',
-        })
-      },
-    }),
   }
   return {
     managedByCloud,

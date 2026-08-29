@@ -1,7 +1,6 @@
 import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
-import { NumberInput } from '@velaros-ai/ui/primitives/forms/NumberInput'
 import { Select } from '@velaros-ai/ui/primitives/forms/Select'
 import {
   SettingsCard,
@@ -31,7 +30,6 @@ interface MediaSettingsForm {
   quality: 'standard' | 'high'
   durationSeconds: VideoDurationSeconds
   resolution: '720p' | '1080p'
-  requestTimeoutMs: number
 }
 
 interface MediaGenerationSettingsSectionProps {
@@ -47,7 +45,6 @@ const ImageDefaults: MediaSettingsForm = {
   quality: 'standard',
   durationSeconds: 8,
   resolution: '720p',
-  requestTimeoutMs: 180_000,
 }
 
 const VideoDefaults: MediaSettingsForm = {
@@ -56,7 +53,6 @@ const VideoDefaults: MediaSettingsForm = {
   quality: 'standard',
   durationSeconds: 8,
   resolution: '720p',
-  requestTimeoutMs: 600_000,
 }
 
 function readString(value: unknown, fallback: string): string {
@@ -120,13 +116,6 @@ function hydrateForm(
     quality: qualityValue === 'high' ? 'high' : 'standard',
     durationSeconds: normalizeVideoDuration(provider, resolution, durationValue),
     resolution,
-    requestTimeoutMs:
-      kind === 'image'
-        ? Math.min(600_000, Math.max(30_000, readNumber(values[keys.requestTimeoutMs!], 180_000)))
-        : Math.min(
-            1_200_000,
-            Math.max(60_000, readNumber(values[keys.requestTimeoutMs!], 600_000))
-          ),
   }
 }
 
@@ -201,7 +190,6 @@ export function MediaGenerationSettingsSection({
             const values: Record<string, string | number> = {
               [settingKeys.provider!]: form.provider,
               [settingKeys.aspectRatio!]: form.aspectRatio,
-              [settingKeys.requestTimeoutMs!]: Math.round(form.requestTimeoutMs),
             }
             if (kind === 'image') values[settingKeys.quality!] = form.quality
             else {
@@ -483,20 +471,6 @@ export function MediaGenerationSettingsSection({
             )}
           </>
         )}
-        <SettingsRow
-          title={t('settings.mediaGenerationTimeoutTitle')}
-          description={t('settings.mediaGenerationTimeoutDescription')}
-        >
-          <NumberInput
-            value={form.requestTimeoutMs}
-            min={kind === 'image' ? 30_000 : 60_000}
-            max={kind === 'image' ? 600_000 : 1_200_000}
-            step={30_000}
-            onChange={(requestTimeoutMs) =>
-              setForm((current) => ({ ...current, requestTimeoutMs }))
-            }
-          />
-        </SettingsRow>
       </SettingsCard>
     </SettingsSection>
   )

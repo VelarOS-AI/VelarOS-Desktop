@@ -212,7 +212,6 @@ import type {
   SessionMemoryCaptureState,
   SystemBackgroundTasksChangedEvent,
   SystemConfig,
-  SystemDefaultEditorOption,
   SystemLocalAttachmentFileRequest,
   SystemLocalAttachmentFileResult,
   SystemLocalAttachmentFileWriteRequest,
@@ -220,7 +219,6 @@ import type {
   SystemLocalSpeechTranscriptionRequest,
   SystemLocalSpeechTranscriptionResult,
   SystemNotificationPermissionStatus,
-  SystemOpenPathOptions,
   SystemRelaunchAppRequest,
   SystemSessionBackgroundTasksTerminateResult,
   SystemWindowScreenshotResult,
@@ -327,9 +325,7 @@ export interface RendererIpcMethodTable {
   getCloudAccountSnapshot: () => Promise<Result<CloudAccountSnapshot>>
   getCloudAccountRewards: () => Promise<Result<CloudAccountRewardsSnapshot>>
   getPublicModelCostCatalog: () => Promise<Result<ModelPricingCatalog>>
-  updateCloudManagedModelSelection: (
-    model: string
-  ) => Promise<Result<CloudManagedModelConfig>>
+  updateCloudManagedModelSelection: (model: string) => Promise<Result<CloudManagedModelConfig>>
   submitCloudAccountFeedback: (input: CloudFeedbackSubmission) => Promise<Result<{ id: string }>>
   openCloudWebsitePage: (target: CloudWebsitePageTarget) => Promise<Result<void>>
   openCloudAccountPage: (target: CloudAccountPageTarget) => Promise<Result<void>>
@@ -626,7 +622,6 @@ export interface RendererIpcMethodTable {
     request: SystemInstallCliConnectorRequest
   ) => Promise<Result<CliConnectorCatalog>>
   onCliConnectorsChanged: (listener: (catalog: CliConnectorCatalog) => void) => () => void
-  listDefaultEditors: () => Promise<Result<SystemDefaultEditorOption[]>>
   getBrowserWorkspaceArtifacts: (
     sessionId: string,
     options?: { kind?: BrowserWorkspaceArtifactKind; limit?: number }
@@ -728,11 +723,7 @@ export interface RendererIpcMethodTable {
     sessionId: string,
     options?: { force?: boolean }
   ) => Promise<Result<SystemSessionBackgroundTasksTerminateResult>>
-  openPath: (
-    sessionId: string,
-    path: string,
-    options?: SystemOpenPathOptions
-  ) => Promise<Result<SystemOpenPathResult>>
+  openPath: (sessionId: string, path: string) => Promise<Result<SystemOpenPathResult>>
   revealPath: (sessionId: string, path: string) => Promise<Result<SystemRevealPathResult>>
   getFileChangePreview: (
     sessionId: string,
@@ -827,10 +818,7 @@ export interface RendererIpcMethodTable {
   performProjectGitRemoteAction: (
     sessionId: string,
     action: DesktopProjectGitRemoteActionRequest['action'],
-    options?: Pick<
-      DesktopProjectGitRemoteActionRequest,
-      'githubToken' | 'privateKeyPath' | 'sshKeyPath'
-    >
+    options?: Pick<DesktopProjectGitRemoteActionRequest, 'githubToken' | 'privateKeyPath'>
   ) => Promise<Result<DesktopProjectGitRemoteActionResult>>
 }
 
@@ -1086,7 +1074,6 @@ export interface RendererIpcApi {
     | 'setSessionMemoryCapture'
     | 'listProviderModels'
     | 'validateProviderRuntime'
-    | 'listDefaultEditors'
     | 'refreshShellEnvironment'
     | 'installSystemTool'
     | 'openMicrophoneSettings'

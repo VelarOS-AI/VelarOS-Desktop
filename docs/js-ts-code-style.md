@@ -4,10 +4,8 @@
 
 ## 强制检查
 
-- `bun run lint`：ESLint，`--max-warnings=0`，警告也会失败。
-- `bun run scripts:run lint:fix`：自动修复 import 顺序、未使用 import、部分简化写法。
 - `bun run scripts:run check:architecture`：架构检查，包含本项目额外的 JS/TS 风格 guardrails。
-- `bun run check`：完整入口，已经串入 lint、架构检查、typecheck 和测试。
+- `bun run check`：完整入口，已经串入架构检查与 TypeScript 检查。
 
 ## 缺席值语义
 
@@ -104,12 +102,11 @@ await ctx.browser.captureScreenshot(options)
 
 ## 表达方式
 
-- import 由 `simple-import-sort` 统一排序，类型 import 使用 `import type`。
-- 未使用 import/变量会失败；刻意忽略的参数用 `_` 前缀。
+- import 按外部依赖、内部模块、相对路径分组，类型 import 使用 `import type`。
+- 不保留未使用的 import/变量；刻意忽略的参数用 `_` 前缀。
 - Promise 必须 `await`、`return` 或 `void`，不能悬空。
 - 单语句 guard return 不包大括号：写 `if (done) return` / `if (!item) return null`，不要写 `if (done) { return }`。
 - 对象字段用 shorthand，数组类型用 `T[]`，对象复制用 spread。
-- 不新增无说明的 `eslint-disable`；确实需要时写清楚原因。
 
 ## 显式转换
 

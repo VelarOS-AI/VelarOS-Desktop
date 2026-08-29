@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { readFile, rm } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { promisify } from 'node:util'
 
 import { isObject, isPlainObject, isString, Log } from '@velaros-ai/core'
@@ -9,9 +9,11 @@ import { writeFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
 
 import type { CloudPasswordSession } from '@velaros/ipc'
 
+import { userFacingError } from '@shared/errors/UserFacingError'
+
 import type { CloudOfflineRuntimeCache } from '../../account/CloudOfflineRuntime'
 import { storagePathService } from '../core/PathService'
-import { electronSecureStorage, type SecureStorageAdapter } from '../core/SecureStorage'
+import { appLocalSecureStorage, type SecureStorageAdapter } from '../core/SecureStorage'
 
 interface CloudAccountLocalState {
   readonly schemaVersion: 3
@@ -20,16 +22,10 @@ interface CloudAccountLocalState {
   readonly offlineRuntime: Nullable<CloudOfflineRuntimeCache>
 }
 
-interface LegacyCloudAccountLocalState {
-  readonly session: Nullable<CloudPasswordSession>
-  readonly offlineRuntime: Nullable<CloudOfflineRuntimeCache>
-}
-
 interface CloudAccountTokenStoreOptions {
-  readonly onSecureStorageAccessRejected?: (error: AppError) => void
+  readonly onCredentialStorageUnavailable?: (error: AppError) => void
   readonly secureStorage?: SecureStorageAdapter
   readonly statePath?: string
-  readonly legacyInstallationIdentityPath?: string
 }
 
 const execFileAsync = promisify(execFile)
@@ -106,7 +102,6 @@ function isCloudPasswordSession(value: unknown): value is CloudPasswordSession {
 
 export class CloudAccountTokenStore {
   readonly #path: string
-  readonly #legacyInstallationIdentityPath: string
   readonly #secureStorage: SecureStorageAdapter
   #mutationTail: Promise<void> = Promise.resolve()
   #stateLoad: Nullable<Promise<CloudAccountLocalState>> = null
@@ -114,10 +109,7 @@ export class CloudAccountTokenStore {
 
   constructor(private readonly options: CloudAccountTokenStoreOptions = {}) {
     this.#path = options.statePath ?? storagePathService.getCloudAccountSessionPath()
-    this.#legacyInstallationIdentityPath =
-      options.legacyInstallationIdentityPath ??
-      storagePathService.getCloudInstallationIdentityPath()
-    this.#secureStorage = options.secureStorage ?? electronSecureStorage
+    this.#secureStorage = options.secureStorage ?? appLocalSecureStorage
   }
 
   public async getDeviceId(): Promise<string> {
@@ -149,29 +141,28 @@ export class CloudAccountTokenStore {
   }
 
   async #loadOrCreateState(): Promise<CloudAccountLocalState> {
-    let legacyState: LegacyCloudAccountLocalState = this.#emptyLegacyState()
     try {
       const encrypted = await readFile(this.#path)
-      const parsed: unknown = JSON.parse(
-        this.#decrypt(encrypted, 'VelarOS 无法读取钥匙串中的安全状态。')
-      )
+      const parsed: unknown = JSON.parse(this.#decrypt(encrypted, 'VelarOS 无法读取本地凭据状态。'))
       const current = this.#readCurrentState(parsed)
       if (current) return current
-      legacyState = this.#readLegacyState(parsed)
+      throw userFacingError('STORAGE', 'VelarOS Cloud 安全状态版本无效。', {
+        key: 'errors.storage.cloudStateVersionInvalid',
+      })
     } catch (error) {
-      if (!isObject(error) || (error as { code?: unknown }).code !== 'ENOENT') {
-        if (error instanceof AppError) throw error
-        Log.tag('cloud-account').warn('读取本机 Cloud 安全状态失败', error)
-      }
+      if (!isObject(error) || (error as { code?: unknown }).code !== 'ENOENT')
+        throw error instanceof AppError
+          ? error
+          : new AppError('STORAGE', '读取本机 Cloud 安全状态失败。', error)
     }
 
     const state: CloudAccountLocalState = {
       schemaVersion: 3,
-      deviceId: await this.#loadOrCreateLegacyDeviceId(),
-      ...legacyState,
+      deviceId: (await deriveMachineDeviceId()) ?? crypto.randomUUID(),
+      session: null,
+      offlineRuntime: null,
     }
     await this.#persistState(state)
-    await rm(this.#legacyInstallationIdentityPath, { force: true })
     return state
   }
 
@@ -215,46 +206,29 @@ export class CloudAccountTokenStore {
     }))
   }
 
-  async #loadOrCreateLegacyDeviceId(): Promise<string> {
-    try {
-      const encrypted = await readFile(this.#legacyInstallationIdentityPath)
-      const deviceId = this.#decrypt(encrypted, 'VelarOS 无法读取钥匙串中的设备身份。')
-        .trim()
-        .toLowerCase()
-      if (!this.#isDeviceId(deviceId)) throw new AppError('SECURITY', 'VelarOS 设备身份文件无效。')
-      return deviceId
-    } catch (error) {
-      if (!isObject(error) || (error as { code?: unknown }).code !== 'ENOENT') throw error
-    }
-
-    const derived = await deriveMachineDeviceId()
-    if (derived && this.#isDeviceId(derived)) return derived
-    return crypto.randomUUID()
-  }
-
   #decrypt(encrypted: Buffer, message: string): string {
     if (!this.#secureStorage.isEncryptionAvailable())
-      throw this.#secureStorageAccessRejected(message)
+      throw this.#credentialStorageUnavailable(message)
     try {
       return this.#secureStorage.decryptString(encrypted)
     } catch (error) {
-      throw this.#secureStorageAccessRejected(message, error)
+      throw this.#credentialStorageUnavailable(message, error)
     }
   }
 
   #encrypt(value: string, message: string): Buffer {
     if (!this.#secureStorage.isEncryptionAvailable())
-      throw this.#secureStorageAccessRejected(message)
+      throw this.#credentialStorageUnavailable(message)
     try {
       return this.#secureStorage.encryptString(value)
     } catch (error) {
-      throw this.#secureStorageAccessRejected(message, error)
+      throw this.#credentialStorageUnavailable(message, error)
     }
   }
 
-  #secureStorageAccessRejected(message: string, cause?: unknown): AppError {
-    const error = new AppError('SECURE_STORAGE_ACCESS_REJECTED', message, cause)
-    this.options.onSecureStorageAccessRejected?.(error)
+  #credentialStorageUnavailable(message: string, cause?: unknown): AppError {
+    const error = new AppError('STORAGE', message, cause)
+    this.options.onCredentialStorageUnavailable?.(error)
     return error
   }
 
@@ -278,7 +252,7 @@ export class CloudAccountTokenStore {
   }
 
   async #persistState(state: CloudAccountLocalState): Promise<void> {
-    const encrypted = this.#encrypt(JSON.stringify(state), 'VelarOS 无法把安全状态保存到钥匙串。')
+    const encrypted = this.#encrypt(JSON.stringify(state), 'VelarOS 无法保存本地凭据状态。')
     await writeFileAtomically(this.#path, encrypted, { mode: 0o600 })
   }
 
@@ -294,20 +268,6 @@ export class CloudAccountTokenStore {
       session: isCloudPasswordSession(value.session) ? value.session : null,
       offlineRuntime: this.#isOfflineRuntime(value.offlineRuntime) ? value.offlineRuntime : null,
     }
-  }
-
-  #readLegacyState(value: unknown): LegacyCloudAccountLocalState {
-    if (isCloudPasswordSession(value)) return { session: value, offlineRuntime: null }
-    if (!isPlainObject(value)) return this.#emptyLegacyState()
-    if (value.schemaVersion !== 2) return this.#emptyLegacyState()
-    return {
-      session: isCloudPasswordSession(value.session) ? value.session : null,
-      offlineRuntime: this.#isOfflineRuntime(value.offlineRuntime) ? value.offlineRuntime : null,
-    }
-  }
-
-  #emptyLegacyState(): LegacyCloudAccountLocalState {
-    return { session: null, offlineRuntime: null }
   }
 
   #isOfflineRuntime(value: unknown): value is CloudOfflineRuntimeCache {

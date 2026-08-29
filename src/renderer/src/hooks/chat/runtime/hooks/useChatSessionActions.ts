@@ -550,9 +550,6 @@ export function useChatSessionActions({
     ): Promise<boolean> => {
       const folder = getChatState().folders.find((entry) => entry.id === folderId)
       if (!folder || !canSelectSessionWorkspaceContext(folderId)) return false
-      // 存量 folder 级绑定仍然是「全员共用」语义：不许往里塞别的工作区，否则那个成员会被
-      // 静默算成归该引擎执行（判据见 shared/chat/folderExecutionBinding）。
-      if (folder.executionBinding) return false
       const isEngineSpace = hasWorkspaceSpaceToolScope(space, 'engine')
       if (isEngineSpace && !options?.engineBinding) return false
 

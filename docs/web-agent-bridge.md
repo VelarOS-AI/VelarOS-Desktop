@@ -10,11 +10,8 @@ The bridge has one tool protocol and one Kernel execution path. Since `c13cbbe30
 mode is provider-owned: `WebConversationSurfaceOwner` has the single value `provider`. The website
 owns the visible conversation and the model host; VelarOS Kernel owns local execution.
 
-> Historical note: an earlier desktop-owned mode (Desktop as the conversation surface with ChatGPT
-> as model host) was removed in `c13cbbe30` together with the AI-SDK provider wrapper. A few
-> `@deprecated conversation_message` segments remain in the extension for rollback only; Desktop
-> has no caller. In the rebirth architecture this bridge is the reference consumer of the kernel
-> **execution layer** (see [kernel-contract.md](./kernel-contract.md) §3).
+This bridge is the reference consumer of the kernel **execution layer** (see
+[kernel-contract.md](./kernel-contract.md) §3).
 
 ## Provider-owned conversations
 
@@ -35,7 +32,7 @@ The provider-owned lifecycle is:
    ToolContext and returns only the allowed catalog.
 5. The extension adds the contract to the provider request without changing the text displayed in
    the website composer.
-6. If the model returns a `velaros_tool_call`, the extension withholds that compatibility turn from
+6. If the model returns a `velaros_tool_call`, the extension withholds that protocol envelope from
    the visible surface and asks Kernel to execute it.
 7. Kernel validates the contract, catalog revision, tool name, input, permission and concurrency
    boundary before execution.
@@ -52,12 +49,12 @@ Sending and receiving use provider network responses. DOM code is not part of tr
 presentation layer is allowed to:
 
 - hide tool-contract, tool-call, acknowledgement and tool-result envelopes;
-- hide intermediate compatibility messages after a page reload;
+- hide intermediate tool protocol envelopes after a page reload;
 - render normalized VelarOS tool progress and completion cards on the website.
 - add the workspace selector to the provider's native composer menu.
 
 If website markup changes, the network bridge and Kernel execution remain independent. A broken
-presentation selector may expose an ugly compatibility message, but it cannot authorize or execute
+presentation selector may expose an internal protocol envelope, but it cannot authorize or execute
 a tool.
 
 ## Tool-contract lease

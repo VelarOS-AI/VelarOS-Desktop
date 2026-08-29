@@ -12,7 +12,6 @@
  * staleModuleRecovery 硬刷新自愈，并让边界跳过 resetKeys 自动重试,避免流式更新造成重试风暴。
  */
 import React, { useState } from 'react'
-import { FeedbackModId } from '@mods/feedback/identity'
 import { Log } from '@velaros-ai/core'
 import { type RenderErrorSelfHealPort } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
@@ -25,10 +24,6 @@ import {
   isStaleModuleRecoveryLoopGuardActive,
   requestStaleModuleRecovery,
 } from '@utils/app/staleModuleRecovery'
-import {
-  isAgentModActiveInOverview,
-  useShellModOverview,
-} from '@/features/shell/contributions/useShellContributions'
 import { useI18n } from '@/i18n'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
@@ -121,8 +116,6 @@ export function ChatMessageRenderFailureAlert({
 }): React.ReactElement {
   const { t } = useI18n()
   const { submitFeedback } = useCloudAccount()
-  const modOverview = useShellModOverview()
-  const feedbackModActive = isAgentModActiveInOverview(modOverview, FeedbackModId)
   const [feedbackStatus, setFeedbackStatus] = useState<RenderErrorFeedbackStatus>('idle')
 
   const sendFeedback = async (): Promise<void> => {
@@ -200,7 +193,7 @@ export function ChatMessageRenderFailureAlert({
               {t('common.renderErrorReload')}
             </Button>
           )}
-          {feedbackModActive && feedbackAction}
+          {feedbackAction}
         </div>
       </div>
     )
@@ -217,7 +210,7 @@ export function ChatMessageRenderFailureAlert({
         <Button variant="link" onClick={onRetry}>
           {t('chat.messageRenderRetry')}
         </Button>
-        {feedbackModActive && feedbackAction}
+        {feedbackAction}
       </div>
     </div>
   )

@@ -257,7 +257,6 @@ export enum IpcChannel {
   System_ListCliConnectors = 'system:list-cli-connectors',
   System_InstallCliConnector = 'system:install-cli-connector',
   System_CliConnectorsChanged = 'system:cli-connectors-changed',
-  System_ListDefaultEditors = 'system:list-default-editors',
   // Browser
   Browser_GetWorkspaceArtifacts = 'browser:get-workspace-artifacts',
   Browser_ManageUserScripts = 'browser:manage-user-scripts',

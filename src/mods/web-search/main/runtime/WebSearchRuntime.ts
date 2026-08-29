@@ -1,12 +1,13 @@
 import { AppError } from '@velaros-ai/core/error'
 
-import { type WebSearchProviderId,WebSearchProviderIds } from '@velaros/ipc'
+import { type WebSearchProviderId, WebSearchProviderIds } from '@velaros/ipc'
 
-import { electronSecureStorage } from '../../../../main/storage/core/SecureStorage'
+import { appLocalSecureStorage } from '../../../../main/storage/core/SecureStorage'
 import {
   type WebSearchDepth,
   WebSearchModId,
   type WebSearchProviderMode,
+  WebSearchRequestTimeoutMs,
   type WebSearchRuntimeConfig,
   WebSearchSettingKeys,
 } from '../../contracts'
@@ -17,9 +18,6 @@ export type { WebSearchDepth, WebSearchProviderMode, WebSearchRuntimeConfig } fr
 export { WebSearchSettingKeys } from '../../contracts'
 
 const WebSearchDefaultMaxResults = 5
-const WebSearchMinTimeoutMs = 1_000
-const WebSearchDefaultTimeoutMs = 15_000
-const WebSearchMaxTimeoutMs = 60_000
 
 let configService: Nullable<WebSearchModSettingsPort> = null
 let credentialStore: Nullable<WebSearchCredentialStore> = null
@@ -37,7 +35,7 @@ function readBoundedInteger(value: unknown, fallback: number, min: number, max: 
 /** 由官方 Mod main service 绑定；工具每次执行现取设置，不缓存用户配置。 */
 export function bindWebSearchConfigService(service: WebSearchModSettingsPort): void {
   configService = service
-  credentialStore = new WebSearchCredentialStore(service, electronSecureStorage)
+  credentialStore = new WebSearchCredentialStore(service, appLocalSecureStorage)
 }
 
 export function readWebSearchRuntimeConfig(): WebSearchRuntimeConfig {
@@ -64,12 +62,7 @@ export function readWebSearchRuntimeConfig(): WebSearchRuntimeConfig {
       8
     ),
     includeAnswer: values[WebSearchSettingKeys.includeAnswer] !== false,
-    requestTimeoutMs: readBoundedInteger(
-      values[WebSearchSettingKeys.requestTimeoutMs],
-      WebSearchDefaultTimeoutMs,
-      WebSearchMinTimeoutMs,
-      WebSearchMaxTimeoutMs
-    ),
+    requestTimeoutMs: WebSearchRequestTimeoutMs,
   })
 }
 
@@ -94,7 +87,7 @@ export function getWebSearchCredentialStatus(): {
   return (
     credentialStore?.status() ?? {
       configuredProviders: [],
-      encryptionAvailable: electronSecureStorage.isEncryptionAvailable(),
+      encryptionAvailable: appLocalSecureStorage.isEncryptionAvailable(),
     }
   )
 }

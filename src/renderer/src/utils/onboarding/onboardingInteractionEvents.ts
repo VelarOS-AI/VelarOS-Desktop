@@ -8,30 +8,30 @@ import {
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
-export const OnboardingWorkspaceDemoSelectedEventName = 'velaros:onboarding-workspace-demo-selected'
-export const OnboardingProjectBoundEventName = 'velaros:onboarding-project-bound'
+const OnboardingWorkspaceDemoSelectedEventName = 'velaros:onboarding-workspace-demo-selected'
+const OnboardingProjectBoundEventName = 'velaros:onboarding-project-bound'
 export const OnboardingBrowserPageChoiceSelectedEventName =
   'velaros:onboarding-browser-page-choice-selected'
-export const OnboardingBrowserStartPageSubmittedEventName =
+const OnboardingBrowserStartPageSubmittedEventName =
   'velaros:onboarding-browser-start-page-submitted'
 export const OnboardingShowBrowserSideChatEventName = 'velaros:onboarding-show-browser-side-chat'
-export const OnboardingBrowserElementPickerFinishedEventName =
+const OnboardingBrowserElementPickerFinishedEventName =
   'velaros:onboarding-browser-element-picker-finished'
 export const OnboardingStopBrowserElementPickerEventName =
   'velaros:onboarding-stop-browser-element-picker'
 // 再导出 composer 事件名/派发器，保持 onboarding tour 既有消费点不破。
-export { OnboardingComposerAddMenuOpenedEventName, OnboardingComposerModelMenuOpenedEventName }
+
 export const OnboardingCloseWorkspaceDockMenusEventName =
   'velaros:onboarding-close-workspace-dock-menus'
 export const OnboardingCloseSidebarSessionSearchEventName =
   'velaros:onboarding-close-sidebar-session-search'
-export const OnboardingSidebarDemoFolderCreatedEventName =
+const OnboardingSidebarDemoFolderCreatedEventName =
   'velaros:onboarding-sidebar-demo-folder-created'
-export const OnboardingSidebarDemoFolderArchivedEventName =
+const OnboardingSidebarDemoFolderArchivedEventName =
   'velaros:onboarding-sidebar-demo-folder-archived'
-export const OnboardingSidebarDemoFolderRestoredEventName =
+const OnboardingSidebarDemoFolderRestoredEventName =
   'velaros:onboarding-sidebar-demo-folder-restored'
-export const OnboardingSidebarPageSelectedEventName = 'velaros:onboarding-sidebar-page-selected'
+const OnboardingSidebarPageSelectedEventName = 'velaros:onboarding-sidebar-page-selected'
 
 interface SidebarPageSelectedDetail {
   /** 页面注册表 id；Mod 页面同样通过这条事件进入按需教学。 */
@@ -63,7 +63,7 @@ let selectedBrowserPageChoice: Nullable<OnboardingBrowserPageChoice> = null
 let pendingBrowserStartPageDraft: Nullable<{ address: string }> = null
 let sidebarDemoFolderId: Nullable<string> = null
 
-export function resetOnboardingInteractionState(): void {
+function resetOnboardingInteractionState(): void {
   selectedProject = null
   selectedBrowserPageChoice = null
   pendingBrowserStartPageDraft = null
@@ -135,11 +135,11 @@ export function dispatchOnboardingProjectBound(
   )
 }
 
-export function readOnboardingProjectSelection(): Nullable<OnboardingProjectSelection> {
+function readOnboardingProjectSelection(): Nullable<OnboardingProjectSelection> {
   return selectedProject
 }
 
-export function dispatchOnboardingBrowserPageChoiceSelected(
+function dispatchOnboardingBrowserPageChoiceSelected(
   choice: OnboardingBrowserPageChoice
 ): void {
   selectedBrowserPageChoice = choice
@@ -151,7 +151,7 @@ export function dispatchOnboardingBrowserPageChoiceSelected(
   )
 }
 
-export function readOnboardingBrowserPageChoice(): Nullable<OnboardingBrowserPageChoice> {
+function readOnboardingBrowserPageChoice(): Nullable<OnboardingBrowserPageChoice> {
   return selectedBrowserPageChoice
 }
 
@@ -166,7 +166,7 @@ export function dispatchOnboardingBrowserStartPageSubmitted(): void {
   window.dispatchEvent(new CustomEvent(OnboardingBrowserStartPageSubmittedEventName))
 }
 
-export function dispatchOnboardingShowBrowserSideChat(): void {
+function dispatchOnboardingShowBrowserSideChat(): void {
   window.dispatchEvent(new CustomEvent(OnboardingShowBrowserSideChatEventName))
 }
 
@@ -174,18 +174,18 @@ export function dispatchOnboardingBrowserElementPickerFinished(): void {
   window.dispatchEvent(new CustomEvent(OnboardingBrowserElementPickerFinishedEventName))
 }
 
-export function dispatchOnboardingStopBrowserElementPicker(): void {
+function dispatchOnboardingStopBrowserElementPicker(): void {
   window.dispatchEvent(new CustomEvent(OnboardingStopBrowserElementPickerEventName))
 }
 
-export function dispatchOnboardingCloseComposerMenus(): void {
+function dispatchOnboardingCloseComposerMenus(): void {
   window.dispatchEvent(new CustomEvent(OnboardingCloseComposerMenusEventName))
 }
 
-export function dispatchOnboardingCloseWorkspaceDockMenus(): void {
+function dispatchOnboardingCloseWorkspaceDockMenus(): void {
   window.dispatchEvent(new CustomEvent(OnboardingCloseWorkspaceDockMenusEventName))
 }
 
-export function dispatchOnboardingCloseSidebarSessionSearch(): void {
+function dispatchOnboardingCloseSidebarSessionSearch(): void {
   window.dispatchEvent(new CustomEvent(OnboardingCloseSidebarSessionSearchEventName))
 }

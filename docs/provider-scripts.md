@@ -26,7 +26,6 @@ VelarOS 支持在**不改动应用本体**的前提下，从 `.velaros/dev.json`
 
 - `providerScripts.enabled: false` → 整体停用。
 - `scripts[]` 每项可以是字符串路径，或 `{ "path": "...", "enabled": true }`。
-- 兼容旧写法：顶层直接写 `"scripts": [...]`。
 
 以上例子对应的磁盘布局（全局安装）：
 

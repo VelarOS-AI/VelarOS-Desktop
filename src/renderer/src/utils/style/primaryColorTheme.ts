@@ -1,6 +1,6 @@
 import { isString } from '@velaros-ai/core'
 
-/** 与已退役引导中的「蓝色」预设保持一致；只用于没有有效持久化偏好时的出厂回退。 */
+/** 没有有效持久化偏好时使用的出厂主题色。 */
 export const DEFAULT_PRIMARY_COLOR = '#2563eb'
 
 type PrimaryColorThemeVariables = Record<`--${string}`, string>
@@ -13,14 +13,6 @@ interface RgbColor {
 
 const ShortHexColorPattern = /^#[\da-f]{3}$/iu
 const LongHexColorPattern = /^#[\da-f]{6}$/iu
-const LegacyPrimaryColorThemeVariables = [
-  '--brand-chrome-red-rgb',
-  '--brand-chrome-yellow-rgb',
-  '--brand-chrome-green-rgb',
-  '--brand-chrome-blue-rgb',
-  '--brand-chrome-fg',
-] as const
-
 function expandShortHexColor(color: string): string {
   return `#${color
     .slice(1)
@@ -118,9 +110,5 @@ export function applyPrimaryColorTheme(
 
   for (const [name, value] of Object.entries(variables)) {
     target.setProperty(name, value)
-  }
-
-  for (const name of LegacyPrimaryColorThemeVariables) {
-    target.removeProperty(name)
   }
 }

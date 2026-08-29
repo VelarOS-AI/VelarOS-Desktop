@@ -428,7 +428,7 @@ export class FlaggedTaskService {
     const toolPolicy = resolveUnattendedRunToolPolicy({
       space,
       promptFeatures: [],
-      goalMode: false,
+      executionModes: [],
     })
     return {
       modelSelection: createDesktopAgentModelSelection(chatConfig),

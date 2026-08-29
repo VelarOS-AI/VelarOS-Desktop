@@ -12,7 +12,7 @@
 - System：`src/mods/system/main/**`
 - Tools：`src/main/tools/Service.ts`
 - 聊天页项目面：`src/mods/project/main/project/Service.ts`
-- Solo/sub-agent execution：`packages/agent/src/kernel/execution/{SoloExecutionService,ExecutionService}.ts`（`@velaros-ai/agent` 住 VelarOS-Platform 单仓 `../VelarOS-Platform/packages/agent`）、`src/main/agent/SubAgentDispatcher.ts`
+- Solo/sub-agent execution：`@velaros-ai/agent` 提供 `SoloExecutionService`、`ExecutionService` 与 `SubAgentDispatcher`，Desktop 在 `src/main/execution/Runtime.ts` 统一装配。
 
 ## 职责
 

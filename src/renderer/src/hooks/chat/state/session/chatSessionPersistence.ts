@@ -12,7 +12,7 @@
  */
 
 import { normalizeBrowserDisplayUrl } from '@mods/browser/renderer/utils/browser/browserAddress.utils'
-import { normalizeExecutionModes, resolveStoredChatSessionFields } from '@velaros-ai/agent/chat'
+import { normalizeExecutionModes } from '@velaros-ai/agent/chat'
 import {
   type ChatFolderRegistrySnapshot,
   type ExecutionModeId,
@@ -161,7 +161,6 @@ export function deriveFoldersFromSessions(
       sidebarOrder: session.sidebarOrder,
       archivedAt: null,
       archivedMembers: [],
-      executionBinding: null,
       memberExecutionBindings: [],
       createdAt: session.createdAt,
       updatedAt: session.updatedAt,
@@ -197,8 +196,6 @@ export function createEmptyFolderInChatState(
  * 注册表缺失/损坏或有成员不在表内时，回退到 deriveFoldersFromSessions 分组兜底。
  * 成员引用按实际存在的会话收敛；空 folder 只是创建工作区期间的内存草稿，不属于可恢复数据。
  *
- * 注：存量 folders.json 里的 `kind` 死轴（历史上区分 chat/dev，dev 已随开发工作台整体移除）
- * 在这里被**读时丢弃**（不迁移文件）：归一化只写回本对象列出的字段。
  */
 export function restoreFoldersFromRegistry(
   registry: Nullable<ChatFolderRegistrySnapshot>,
@@ -215,7 +212,6 @@ export function restoreFoldersFromRegistry(
       entry.archivedMembers ?? [],
       entry.memberSessionIds
     ),
-    executionBinding: toNullable(entry.executionBinding),
     // 成员级绑定按成员关系收敛：注册表里指向已不存在成员的记录读时丢掉（与 archivedMembers 同款）。
     memberExecutionBindings: (entry.memberExecutionBindings ?? []).filter((binding) =>
       entry.memberSessionIds.includes(binding.memberSessionId)
@@ -256,36 +252,14 @@ function normalizeStoredChatProvider(value: unknown): Nullable<ChatProviderId> {
   return isString(value) && !isBlank(value) ? (value as ChatProviderId) : null
 }
 
-function stripLegacyWebConversationTitle(value: string): string {
-  return value.replace(/^ChatGPT\s*·\s*/u, '').trim()
-}
-
 function restoreConversationBackend(stored: StoredChatSession): {
   selectedProvider: Nullable<ChatProviderId>
   selectedModel: string
 } {
-  if (stored.selectedProvider !== 'web-remote')
-    return {
-      selectedProvider: normalizeStoredChatProvider(stored.selectedProvider),
-      selectedModel: (stored.selectedModel ?? '').trim(),
-    }
-
   return {
-    // 单向清理早期试验数据：网页模型不再是 Desktop 会话 Provider。
-    selectedProvider: null,
-    selectedModel: '',
+    selectedProvider: normalizeStoredChatProvider(stored.selectedProvider),
+    selectedModel: (stored.selectedModel ?? '').trim(),
   }
-}
-
-type LegacyRuntimeSource = {
-  workspaceAutoApprovalNotice?: LooseOptional<ProjectAutoApprovalNotice>
-  conversationCards?: unknown
-  stickyDockItems?: unknown
-  /**
-   * 2026-08-06 evidence 流协议链下线前的运行态账本。存量存档里可能有这个键（值恒为 `[]`
-   * ——采集面从未产出过任何一条），读时整个丢弃，不进运行态也不再写回。
-   */
-  evidenceLedger?: unknown
 }
 
 function sanitizeConversationCards(raw: unknown): ConversationCardItem[] {
@@ -322,30 +296,6 @@ function sanitizeConversationCards(raw: unknown): ConversationCardItem[] {
     }
   }
   return next
-}
-
-function restoreConversationCards(raw: LegacyRuntimeSource): ConversationCardItem[] {
-  let items = sanitizeConversationCards(raw.conversationCards)
-  for (const legacyItem of sanitizeConversationCards(raw.stickyDockItems)) {
-    if (!items.some((item) => item.id === legacyItem.id)) items.push(legacyItem)
-  }
-  const legacy = raw.workspaceAutoApprovalNotice
-  if (
-    legacy &&
-    isString(legacy.id) &&
-    !items.some((entry) => entry.kind === 'project-auto-approval')
-  ) {
-    items = [
-      ...items,
-      {
-        kind: 'project-auto-approval',
-        id: `project-auto-approval:${legacy.id}`,
-        createdAt: legacy.approvedAt,
-        notice: legacy,
-      },
-    ]
-  }
-  return items
 }
 
 type RestoredRuntimeContextUsageEstimate = NonNullable<
@@ -581,22 +531,15 @@ function normalizeRestoredHandoffSuggestion(
 function normalizeRestoredRuntime(
   session: Pick<StoredChatSession, 'isStreaming' | 'runtime'>
 ): ChatSession['runtime'] {
-  const rawRuntime = (session.runtime ?? createRuntimeState()) as LegacyRuntimeSource &
-    Partial<ChatSession['runtime']>
+  const rawRuntime = (session.runtime ?? createRuntimeState()) as Partial<ChatSession['runtime']>
   const defaultRuntime = createRuntimeState()
-  const {
-    workspaceAutoApprovalNotice: _legacy,
-    stickyDockItems: _legacyStickyDockItems,
-    evidenceLedger: _legacyEvidenceLedger,
-    ...runtimeSpread
-  } = rawRuntime as LegacyRuntimeSource & Record<string, unknown>
-  const conversationCards = restoreConversationCards(rawRuntime)
+  const conversationCards = sanitizeConversationCards(rawRuntime.conversationCards)
   const restoredPendingInteraction = resolveRestoredPendingInteraction(rawRuntime)
   const isRunningEphemeral = rawRuntime.status === 'running' || session.isStreaming
 
   return {
     ...defaultRuntime,
-    ...(runtimeSpread as Partial<ChatSession['runtime']>),
+    ...rawRuntime,
     conversationCards,
     usageTelemetry: isArray(rawRuntime.usageTelemetry) ? rawRuntime.usageTelemetry : [],
     handoffSuggestion: normalizeRestoredHandoffSuggestion(
@@ -635,38 +578,15 @@ function normalizeRestoredContextView(
 ): ChatSession['contextView'] {
   if (!contextView) return null
 
-  // 手动压缩已移除:旧落盘视图可能带 trigger:'manual' / profile:'manual-aggressive',
-  // 恢复时一律归一为 auto 口径(两个枚举值已从类型里删除)。
   const storedPipeline = contextView.pipeline
-  const storedProfile = storedPipeline ? (storedPipeline.profile as string) : null
-  const pipeline =
-    storedPipeline && storedProfile !== 'manual-aggressive'
-      ? storedPipeline
-      : {
-          ...(storedPipeline ?? {
-            stages: [],
-            budgetLanes: [],
-            notes: ['Restored legacy compacted view without pipeline metadata.'],
-          }),
-          profile: 'auto-conservative' as const,
-        }
-  const sourceGraph = contextView.sourceGraph ?? {
-    sessionId: contextView.sessionId,
-    capturedAt: contextView.createdAt,
-    sources: [
-      {
-        kind: 'visible-transcript' as const,
-        count: contextView.sourceMessageCount,
-        label: 'Visible chat transcript',
-      },
-    ],
-  }
-  const usageSource = contextView.usageSource ?? 'local-estimate'
+  if (!storedPipeline || (storedPipeline.profile as string) === 'manual-aggressive') return null
+  if (!contextView.sourceGraph || !contextView.tokenStats || !contextView.rollbackMeta) return null
+  if ((contextView.trigger as string) !== 'auto') return null
   return {
     ...contextView,
     trigger: 'auto',
     parentViewId: toNullable(contextView.parentViewId),
-    sourceGraph,
+    sourceGraph: contextView.sourceGraph,
     evidenceLedger: contextView.evidenceLedger ?? [],
     retrievalHandles: contextView.retrievalHandles ?? [],
     debugTrace: contextView.debugTrace ?? [],
@@ -674,23 +594,11 @@ function normalizeRestoredContextView(
       isString(contextView.generatedTitle) && !isBlank(contextView.generatedTitle)
         ? contextView.generatedTitle
         : null,
-    pipeline,
+    pipeline: storedPipeline,
     protectedEvidenceIds: contextView.protectedEvidenceIds ?? [],
     droppedRanges: contextView.droppedRanges ?? [],
-    tokenStats: contextView.tokenStats ?? {
-      before: contextView.estimatedBefore,
-      after: contextView.estimatedAfter,
-      source: usageSource,
-      confidence: usageSource === 'local-estimate' ? 'low' : 'high',
-    },
-    rollbackMeta: contextView.rollbackMeta ?? {
-      parentViewId: toNullable(contextView.parentViewId),
-      sourceMessageCount: contextView.sourceMessageCount,
-      sourceLastMessageId: contextView.sourceLastMessageId,
-      sourceLastMessageTimestamp: contextView.sourceLastMessageTimestamp,
-      canRollback: !!contextView.parentViewId,
-      invalidationReasons: [],
-    },
+    tokenStats: contextView.tokenStats,
+    rollbackMeta: contextView.rollbackMeta,
   }
 }
 
@@ -828,10 +736,7 @@ function normalizeBrowserWorkspaceContextUrl(value: unknown): Nullable<string> {
   return toNullable(normalizeBrowserDisplayUrl(value))
 }
 
-/**
- * 归一化多根工作区快照。旧版单根 `workspaceRef`（`{kind:'git'|'unsupported'}`）无 root 路径，
- * 无法可靠还原，统一兜底为空快照（仅对话）。新版 `workspaceSnapshot.roots[{root,commitId}]` 校验后保留。
- */
+/** 归一化多根工作区快照。 */
 function normalizeStoredWorkspaceSnapshot(value: unknown): ProjectCheckpointSnapshot {
   if (!isObject(value)) return { roots: [] }
   const rawRoots = (value as { roots?: unknown }).roots
@@ -852,17 +757,14 @@ function normalizeStoredCheckpoint(value: unknown): Nullable<ConversationCheckpo
   if (!isObject(value)) return null
   const candidate = value as Partial<ConversationCheckpoint>
   if (!isString(candidate.id) || isBlank(candidate.id)) return null
+  if (!isNumber(candidate.captureMessageCount)) return null
   const snapshot = normalizeStoredWorkspaceSnapshot(candidate.workspaceSnapshot)
   return {
     id: candidate.id,
     label: isString(candidate.label) ? candidate.label : '',
     createdAt: isNumber(candidate.createdAt) ? candidate.createdAt : 0,
     messageCount: isNumber(candidate.messageCount) ? Math.max(0, candidate.messageCount) : 0,
-    // 缺席即缺席，**不要**回落到 messageCount：它会被 run 结束推进，回退选点拿它当捕获边界会
-    // 多退一轮。旧数据没有这个字段是事实，回退侧据此降级（见 selectRestorableCheckpoint）。
-    captureMessageCount: isNumber(candidate.captureMessageCount)
-      ? Math.max(0, candidate.captureMessageCount)
-      : undefined,
+    captureMessageCount: Math.max(0, candidate.captureMessageCount),
     cutoffTimestamp: isNumber(candidate.cutoffTimestamp) ? candidate.cutoffTimestamp : 0,
     workspaceSnapshot: snapshot,
     workspaceSupported: !isEmpty(snapshot.roots),
@@ -881,74 +783,13 @@ function normalizeStoredMessagePaging(value: unknown): Nullable<ChatMessagePagin
     : null
 }
 
-function normalizeStoredBranches(
-  _branchesValue: unknown,
-  _activeValue: unknown,
-  createdAt: number
-): { branches: ChatSession['branches']; activeBranchId: string } {
-  return { branches: [], activeBranchId: `main-${createdAt}` }
-}
-
 function normalizeStoredCheckpoints(value: unknown): ConversationCheckpointTimeline {
   if (!isObject(value)) return createCheckpointTimeline()
   const stored = value as Partial<ConversationCheckpointTimeline>
   const checkpoints = (isArray(stored.checkpoints) ? stored.checkpoints : [])
     .map((checkpoint) => normalizeStoredCheckpoint(checkpoint))
     .filter((checkpoint): checkpoint is ConversationCheckpoint => isPresent(checkpoint))
-  return { checkpoints, activeCheckpointId: null }
-}
-
-// ─── 工作区自动批准：从旧版消息块提升到 runtime，避免重复渲染与进入模型上下文 ───
-
-function extractFirstProjectAutoApprovalNotice(
-  messages: ChatSession['messages']
-): Nullable<ProjectAutoApprovalNotice> {
-  for (const message of messages) {
-    for (const block of message.blocks) {
-      if (block.type === 'project-auto-approval') return block.notice
-    }
-  }
-  return null
-}
-
-/**
- * 历史会话可能把 auto-approval 存在 assistant blocks 中；统一到正文卡片队列，并剥离消息。
- */
-function liftProjectAutoApprovalNoticeFromMessages(session: ChatSession): ChatSession {
-  const lifted = extractFirstProjectAutoApprovalNotice(session.messages)
-  const nextMessages = session.messages.map((message) => ({
-    ...message,
-    blocks: message.blocks.filter((block) => block.type !== 'project-auto-approval'),
-  }))
-
-  const hasWorkspaceCard = session.runtime.conversationCards.some(
-    (item) => item.kind === 'project-auto-approval'
-  )
-
-  if (hasWorkspaceCard)
-    return nextMessages === session.messages ? session : { ...session, messages: nextMessages }
-
-  if (!lifted)
-    return nextMessages === session.messages ? session : { ...session, messages: nextMessages }
-
-  const notice = lifted
-
-  return {
-    ...session,
-    messages: nextMessages,
-    runtime: {
-      ...session.runtime,
-      conversationCards: [
-        ...session.runtime.conversationCards,
-        {
-          kind: 'project-auto-approval',
-          id: `project-auto-approval:${notice.id}`,
-          createdAt: notice.approvedAt,
-          notice,
-        },
-      ],
-    },
-  }
+  return { checkpoints }
 }
 
 // ─── 磁盘恢复 ─────────────────────────────────────────────────────────────────
@@ -999,99 +840,48 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
   const checkpoints = normalizeStoredCheckpoints(stored.checkpoints)
   const storedTitle = (stored.title ?? '').trim()
   const derivedTitle = deriveSessionTitle(messages)
-  const storedWithLegacyFields = stored as StoredChatSession & {
-    kind?: unknown
-    thinkingDepth?: unknown
-    toolSurfaceProfile?: unknown
-    permissionApprovalMode?: unknown
-    webSearchEnabled?: unknown
-    autoMemoryEnabled?: unknown
-    workspaceSandboxEnabled?: unknown
-    runProfile?: unknown
-  }
-  // 注：存量磁盘会话里的 `kind` 死轴（历史上区分 chat/dev，dev 已随开发工作台整体移除）
-  // 在这里被**读时丢弃**（不迁移文件）：显式拆出丢弃，不能只靠停用断言器——
-  // 剩余字段是 `...storedSessionFields` 原样透传，断言器不再产出 kind 不代表磁盘上的
-  // 原始值不会经这条 rest-spread 直接漏回运行态。
-  const {
-    kind: _legacyKind,
-    thinkingDepth: _legacyThinkingDepth,
-    toolSurfaceProfile: _legacyToolSurfaceProfile,
-    permissionApprovalMode: _legacyPermissionApprovalMode,
-    webSearchEnabled: _legacyWebSearchEnabled,
-    autoMemoryEnabled: _legacyAutoMemoryEnabled,
-    workspaceSandboxEnabled: _legacyProjectSandboxEnabled,
-    runProfile: _legacyRunProfile,
-    ...storedSessionFields
-  } = storedWithLegacyFields
-
-  const { scope: resolvedLegacyScope, ...resolvedStoredSessionFieldsRaw } =
-    resolveStoredChatSessionFields({
-      goalMode: stored.goalMode,
-      executionModes: stored.executionModes,
-      scope: stored.space,
-      pureChatMode: stored.pureChatMode,
-      promptFeatures: stored.promptFeatures,
-    })
-  // 内核那层的归一是**不透明**的（只去重去空白，不认识具体 feature）。已退役的 feature id
-  // （2026-08-05 处决的 `proposal`）会原样从磁盘活回会话粘性，被 hook send 的「省略字段回落
-  // session 默认」一路送回内核。读入口按 Desktop 目录再剥一次，存量会话自愈。
-  // 模式轴读入：内核已把 `executionModes` / 旧 `promptFeatures:['plan']` / 旧 `goalMode`
-  // 折算成规范数组，这里投影回 renderer 的两个布尔（存量会话迁移在此闭环，不写回磁盘）。
-  const { executionModes: restoredExecutionModes, ...resolvedStoredSessionFieldsWithoutModes } =
-    resolvedStoredSessionFieldsRaw
+  const { executionModes: _executionModes, ...storedSessionFields } = stored
+  const restoredExecutionModes = normalizeExecutionModes(stored.executionModes)
+  const resolvedSpace = resolveWorkspaceSpaceKind(stored.space)
   const resolvedStoredSessionFields = {
-    ...resolvedStoredSessionFieldsWithoutModes,
+    space: resolvedSpace,
+    pureChatMode: isTrue(stored.pureChatMode),
     goalMode: restoredExecutionModes.includes('goal'),
     planMode: restoredExecutionModes.includes('plan'),
-    promptFeatures: filterDesktopPromptFeaturesForScope(
-      resolvedStoredSessionFieldsWithoutModes.promptFeatures,
-      resolveWorkspaceSpaceKind(resolvedLegacyScope)
-    ),
+    promptFeatures: filterDesktopPromptFeaturesForScope(stored.promptFeatures, resolvedSpace),
   }
   const restoredConversationBackend = restoreConversationBackend(stored)
-  const restored = liftProjectAutoApprovalNoticeFromMessages(
-    sanitizeSessionModelPayloads({
-      ...storedSessionFields,
-      ...resolvedStoredSessionFields,
-      isPinned: isTrue(stored.isPinned),
-      isMemberPinned: isTrue(stored.isMemberPinned),
-      sidebarOrder: isFiniteNumber(stored.sidebarOrder) ? stored.sidebarOrder : null,
-      title: stripLegacyWebConversationTitle(storedTitle) || derivedTitle,
-      selectedProvider: restoredConversationBackend.selectedProvider,
-      selectedModel: restoredConversationBackend.selectedModel,
-      turnContexts: stored.turnContexts ?? [],
-      debugNetworkTrace: isArray(stored.debugNetworkTrace) ? stored.debugNetworkTrace : [],
-      debugIpcTrace: isArray(stored.debugIpcTrace) ? stored.debugIpcTrace : [],
-      executionGraph: null,
-      nextStepSuggestionCache: normalizeStoredNextStepSuggestionCache(
-        stored.nextStepSuggestionCache
-      ),
-      workerThreads: normalizeStoredWorkerThreads(stored.workerThreads),
-      rootPath:
-        normalizeProjectRef((stored as { rootPath?: unknown }).rootPath) ??
-        normalizeProjectRef(stored.workspaceSourceRoot),
-      checkpoints,
-      headSnapshot: null,
-      ...normalizeStoredBranches(
-        stored.branches,
-        stored.activeBranchId,
-        isNumber(stored.createdAt) ? stored.createdAt : Date.now()
-      ),
-      workspaceSourceRoot: isNonBlankString(stored.workspaceSourceRoot)
-        ? stored.workspaceSourceRoot
-        : null,
-      isStreaming: false,
-      runtime: normalizeRestoredRuntime(stored),
-      contextView,
-      contextViewStore: normalizeRestoredContextViewStore(stored, contextView),
-      messages,
-      messagePaging,
-      messageRunMarkers: stored.messageRunMarkers ?? [],
-      trace: stored.trace ?? [],
-      workspaceVersion: stored.workspaceVersion ?? 0,
-    }) as ChatSession
-  )
+  const restored = sanitizeSessionModelPayloads({
+    ...storedSessionFields,
+    ...resolvedStoredSessionFields,
+    isPinned: false,
+    isMemberPinned: isTrue(stored.isMemberPinned),
+    sidebarOrder: null,
+    title: storedTitle || derivedTitle,
+    selectedProvider: restoredConversationBackend.selectedProvider,
+    selectedModel: restoredConversationBackend.selectedModel,
+    turnContexts: stored.turnContexts ?? [],
+    debugNetworkTrace: isArray(stored.debugNetworkTrace) ? stored.debugNetworkTrace : [],
+    debugIpcTrace: isArray(stored.debugIpcTrace) ? stored.debugIpcTrace : [],
+    executionGraph: null,
+    nextStepSuggestionCache: normalizeStoredNextStepSuggestionCache(stored.nextStepSuggestionCache),
+    workerThreads: normalizeStoredWorkerThreads(stored.workerThreads),
+    rootPath: normalizeProjectRef(stored.rootPath),
+    checkpoints,
+    activeBranchId: stored.activeBranchId || `main-${stored.createdAt}`,
+    workspaceSourceRoot: isNonBlankString(stored.workspaceSourceRoot)
+      ? stored.workspaceSourceRoot
+      : null,
+    isStreaming: false,
+    runtime: normalizeRestoredRuntime(stored),
+    contextView,
+    contextViewStore: normalizeRestoredContextViewStore(stored, contextView),
+    messages,
+    messagePaging,
+    messageRunMarkers: stored.messageRunMarkers ?? [],
+    trace: stored.trace ?? [],
+    workspaceVersion: stored.workspaceVersion ?? 0,
+  }) as ChatSession
   // 成员即会话：恢复出的 restored 本身就是一个工作区固定的成员会话，无需再水化容器内 contexts。
   return restored
 }
@@ -1101,30 +891,14 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
 export function serializeSessionForDisk(session: ChatSession): string {
   const {
     executionGraph: _executionGraph,
-    // 执行模式轴按**规范形态**落盘（`executionModes: ExecutionModeId[]`），不落 renderer 的
-    // 两个布尔：磁盘是跨版本契约面，那里只该有一种形状。`goalMode` 仍随 `stored` 一起写出，
-    // 刻意保留——降级回旧版本时它是唯一读得懂的模式信息，且读入侧对两者取并集（幂等）。
+    // 执行模式轴只按 `executionModes: ExecutionModeId[]` 落盘。
+    goalMode: _goalMode,
     planMode: _planMode,
-    thinkingDepth: _thinkingDepth,
-    toolSurfaceProfile: _toolSurfaceProfile,
-    permissionApprovalMode: _legacyPermissionApprovalMode,
-    webSearchEnabled: _legacyWebSearchEnabled,
-    autoMemoryEnabled: _legacyAutoMemoryEnabled,
-    workspaceSandboxEnabled: _legacyProjectSandboxEnabled,
-    runProfile: _legacyRunProfile,
     // folder 级元数据唯一落盘真值是 folders.json 注册表，成员会话不再反范式落盘。
     isPinned: _folderLevelIsPinned,
     sidebarOrder: _folderLevelSidebarOrder,
     ...stored
-  } = session as ChatSession & {
-    thinkingDepth?: unknown
-    toolSurfaceProfile?: unknown
-    permissionApprovalMode?: unknown
-    webSearchEnabled?: unknown
-    autoMemoryEnabled?: unknown
-    workspaceSandboxEnabled?: unknown
-    runProfile?: unknown
-  }
+  } = session
   return JSON.stringify({
     ...stored,
     executionModes: toStoredExecutionModes(session),
@@ -1272,13 +1046,7 @@ export function moveSidebarFolderMember(
     : null
   const targetFolder = state.folders.find((folder) => folder.id === targetFolderId)
   if (!movingSession || !sourceFolder || !targetFolder) return state
-  // 绑定属于工作区，folder 只是容器：跨 folder 拖动**允许**，绑定跟着这个成员走
-  // （2026-08-07 下沉判决）。唯一仍然拦的是**存量 folder 级绑定**——那时的语义是「全员共用」，
-  // 把一个成员拖进/拖出这种 folder 会静默改变它的执行体，所以两边的 folder 级绑定必须一致。
-  if (
-    JSON.stringify(sourceFolder.executionBinding) !== JSON.stringify(targetFolder.executionBinding)
-  )
-    return state
+  // 绑定属于工作区，跨 folder 拖动时跟随成员移动。
   const movingBinding = sourceFolder.memberExecutionBindings.find(
     (binding) => binding.memberSessionId === memberSessionId
   )
@@ -1385,14 +1153,7 @@ export function deleteFolderFromChatState(state: ChatState, folderId: string): C
  * 「整条对话归档」与「对话内某个工作区归档」是两件独立的事，各自只读写自己那一格，
  * 任何一侧都**不许改写另一侧**。
  *
- * 上一版不是这样：恢复单个成员时若 folder 处于归档态，会清空 `archivedAt` 并把**其余每个成员**
- * 补写成一条独立成员归档——归档一条含 3 个工作区的对话、只恢复其中 1 个，另外 2 个就散成独立
- * 归档条目，此后再没有任何操作能把它们当作一个整体恢复（folder 级恢复按钮只在整条已归档时渲染）。
- * 那是一次**不可逆的语义降解**，且界面上没有任何提示说这次点击改写了整条对话的归档态。
- *
- * 正交之后两轴可以共存：一条已归档的对话里仍可以有单独归档的成员，folder 恢复后它们照旧
- * 保持归档。存量盘上的两种形状（含上一版降解出来的那种）都是合法取值，读回来按语义解释即可，
- * 不做文件迁移。
+ * 两轴可以共存：一条已归档的对话里仍可以有单独归档的成员，folder 恢复后它们继续保持归档。
  *
  * **唯一的例外**是 `restoreSingleMemberFromArchivedFolderInChatState`——用户在归档页明确表达
  * 「整条已归档的对话里我只要这一个工作区回来」时，两格必须一起写才自洽。它被单独拎成一个具名
@@ -1871,8 +1632,6 @@ function stripSessionSnapshotMessages(stored: Record<string, unknown>): Record<s
     ...sessionMetadata,
     messages: [],
     messagePaging: null,
-    headSnapshot: null,
-    branches: [],
     executionGraph: null,
   }
 }

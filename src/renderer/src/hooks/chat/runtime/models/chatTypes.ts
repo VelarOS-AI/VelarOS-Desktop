@@ -20,14 +20,12 @@ import type {
   StreamTurnContextPayload,
   StreamUsageTelemetryPayload,
   StreamWorkerThreadPayload,
-  ToolSurfaceProfileId,
   UserActionCard,
 } from '@velaros-ai/agent/protocol'
 import type {
   ExecutionModeId,
   ReasoningLevel,
   TeamExecutionPhase,
-  ThinkingDepth,
 } from '@velaros-ai/agent/protocol'
 import type { BrowserElementSelection } from '@velaros-ai/browser/core/contracts'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
@@ -59,7 +57,10 @@ export type ChatRunStatus =
 
 export type ChatMessageRunMarkerStatus = Exclude<ChatRunStatus, 'idle' | 'running'>
 export type ChatMessageRunMarkerTurnKind = 'turn' | 'totalTurns'
-export type ChatFolderExecutionBinding = NonNullable<ChatFolderRegistryEntry['executionBinding']>
+export type ChatFolderExecutionBinding = Omit<
+  NonNullable<ChatFolderRegistryEntry['memberExecutionBindings']>[number],
+  'memberSessionId'
+>
 /** 一条成员级执行体绑定（工作区 → 外部 agent）。 */
 export type ChatFolderMemberExecutionBinding = NonNullable<
   ChatFolderRegistryEntry['memberExecutionBindings']
@@ -166,8 +167,7 @@ interface ConversationCardHandoffSuggestionItem {
 }
 
 export type ConversationCardItem =
-  | ConversationCardProjectAutoApprovalItem
-  | ConversationCardHandoffSuggestionItem
+  ConversationCardProjectAutoApprovalItem | ConversationCardHandoffSuggestionItem
 
 export interface ChatRuntimeState {
   status: ChatRunStatus
@@ -314,7 +314,7 @@ export interface ConversationCheckpoint {
    *
    * 旧会话没有这个字段，读取时回落到 `messageCount`（对最新那个检查点会偏一轮，是已知的历史损耗）。
    */
-  captureMessageCount?: number
+  captureMessageCount: number
   /** 捕获边界时间戳，用于按时间过滤 trace / turnContexts。 */
   cutoffTimestamp: number
   /** 多根工作区文件快照（每个 git 根一个影子提交；空 = 仅对话）。 */
@@ -325,8 +325,6 @@ export interface ConversationCheckpoint {
 
 export interface ConversationCheckpointTimeline {
   checkpoints: ConversationCheckpoint[]
-  /** 旧版非破坏式游标字段；线性回退不使用，运行时始终归一为 null。 */
-  activeCheckpointId: Nullable<string>
 }
 
 export interface ChatMessagePaging {
@@ -337,57 +335,7 @@ export interface ChatMessagePaging {
 }
 
 /**
- * 旧版非破坏式回退头部快照。新运行时不创建该结构，字段仅为旧磁盘数据清理/兼容保留。
- */
-interface ChatSessionHeadSnapshot {
-  messages: ChatMessage[]
-  messagePaging?: LooseOptional<ChatMessagePaging>
-  messageRunMarkers: ChatMessageRunMarker[]
-  trace: ChatTraceEvent[]
-  turnContexts: ChatTurnContextSnapshot[]
-  /** 旧头部多根工作区快照，用于加载旧数据后清理底层 git ref。 */
-  workspaceSnapshot: ProjectCheckpointSnapshot
-  /** 头部工作区快照的检查点 id（回到头部后据此清理底层 git ref）。 */
-  workspaceCheckpointId: Nullable<string>
-}
-
-/**
- * 旧版会话分支状态。新运行时不再创建分支；字段仅为旧磁盘数据清理/兼容保留。
- */
-export interface ConversationBranchState {
-  messages: ChatMessage[]
-  messagePaging?: LooseOptional<ChatMessagePaging>
-  messageRunMarkers: ChatMessageRunMarker[]
-  trace: ChatTraceEvent[]
-  turnContexts: ChatTurnContextSnapshot[]
-  checkpoints: ConversationCheckpointTimeline
-  headSnapshot: Nullable<ChatSessionHeadSnapshot>
-  /** 旧分支 tip 的多根工作区快照，用于加载旧数据后清理底层 git ref。 */
-  workspaceSnapshot: ProjectCheckpointSnapshot
-  /** 分支 tip 工作区快照的检查点 id（删除分支时据此清理底层 git ref）。 */
-  workspaceCheckpointId: Nullable<string>
-}
-
-interface ConversationBranch {
-  id: string
-  name: string
-  /** 旧版派生来源（新运行时不再创建分支）。 */
-  parentBranchId: Nullable<string>
-  /** 旧版分叉检查点（新运行时不再创建分支）。 */
-  forkedFromCheckpointId: Nullable<string>
-  createdAt: number
-  updatedAt: number
-  /**
-   * @deprecated 已弃用：分支隔离改为「原地多根影子快照」，不再使用 worktree。
-   * 字段保留仅为持久化兼容（始终为 null）。
-   */
-  worktreePath: Nullable<string>
-  /** 旧版分支状态；新运行时归一为空数组，不再暴露可切换分支。 */
-  state: Nullable<ConversationBranchState>
-}
-
-/**
- * ChatSession：工作区固定的「会话」（由旧 ChatWorkspaceContext 提升为一等公民）。
+ * ChatSession：工作区固定的成员会话。
  * 隶属于一个 ChatFolder（folderId）；workspace 身份创建即固定。项目成员可先以 rootPath=null
  * 创建，并在首次选择目录时完成一次性绑定；绑定后的 rootPath 不再改写。
  * state.sessions 是所有成员会话的扁平表；分组由 ChatFolder.memberSessionIds 表达。
@@ -451,21 +399,14 @@ export interface ChatSession {
   workerThreads: ChatWorkerThread[]
   /** 当前 workspace context 内的线性回退检查点。 */
   checkpoints: ConversationCheckpointTimeline
-  /** 旧版头部快照字段；新运行时保持 null。 */
-  headSnapshot: Nullable<ChatSessionHeadSnapshot>
-  /** 旧版会话分支字段；新运行时保持空数组。 */
-  branches: ConversationBranch[]
   /** 线性主线 id，仍用于持久化 timeline key 与分页加载。 */
   activeBranchId: string
   workspaceSourceRoot: Nullable<string>
   messagePaging: LooseOptional<ChatMessagePaging>
 }
 
-/** 过渡别名：旧 ChatWorkspaceContext 即新 ChatSession（成员会话）。逐簇迁移完后移除。 */
-export type ChatWorkspaceContext = ChatSession
-
 /**
- * Folder（用户语义的「目录」/一段对话）：旧 ChatSession 容器收缩成的轻量分组。
+ * Folder（用户语义的「目录」/一段对话）：轻量会话分组。
  * 成员是各自工作区固定的 ChatSession；分组由 memberSessionIds 表达，活跃成员 activeMemberSessionId。
  */
 export interface ChatFolder {
@@ -483,11 +424,6 @@ export interface ChatFolder {
     memberSessionId: string
     archivedAt: number
   }>
-  /**
-   * folder 级执行体声明 —— **存量读取源**，新数据不再往这里写（2026-08-07 绑定下沉）。
-   * null = 本 folder 没有这层历史绑定。判据与解析顺序见 `shared/chat/folderExecutionBinding`。
-   */
-  executionBinding: Nullable<ChatFolderExecutionBinding>
   /**
    * **成员级执行体绑定**：哪个工作区归哪个外部 agent 执行（写入面唯一权威）。
    *
@@ -554,7 +490,6 @@ export interface QueuedChatSubmission {
 
 export type StoredChatSession = Omit<
   ChatSession,
-  | 'titleManuallyEdited'
   | 'turnContexts'
   | 'executionGraph'
   | 'workerThreads'
@@ -563,26 +498,13 @@ export type StoredChatSession = Omit<
   | 'promptFeatures'
   | 'pureChatMode'
   | 'isPinned'
-  | 'isMemberPinned'
   | 'sidebarOrder'
 > & {
-  titleManuallyEdited?: boolean
-  /** @deprecated folder 级元数据已收进 folders.json 注册表，成员不再落盘。 */
-  isPinned?: boolean
-  /** 成员级置顶：只影响所属 folder 内部排序，旧快照缺省为 false。 */
-  isMemberPinned?: boolean
-  /** @deprecated folder 级元数据已收进 folders.json 注册表，成员不再落盘。 */
-  sidebarOrder?: LooseOptional<number>
-  /** @deprecated 旧版持久化的运行策略字段；当前会话改由 `runProfile` 推导。 */
-  thinkingDepth?: ThinkingDepth
-  /** @deprecated 旧版持久化的工具参数配置字段；当前会话改由 `runProfile` 推导。 */
-  toolSurfaceProfile?: ToolSurfaceProfileId
-  /** @deprecated 已并入 `executionModes`；旧快照仍只有这一格，读入时折算。 */
-  goalMode?: boolean
+  isMemberPinned: boolean
   /** 执行模式轴的落盘规范形态（renderer 的 goalMode/planMode 两个布尔在序列化时投影成它）。 */
-  executionModes?: ExecutionModeId[]
-  promptFeatures?: ChatPromptFeatureId[]
-  pureChatMode?: boolean
+  executionModes: ExecutionModeId[]
+  promptFeatures: ChatPromptFeatureId[]
+  pureChatMode: boolean
   turnContexts?: ChatTurnContextSnapshot[]
   debugNetworkTrace?: DebugNetworkEntry[]
   debugIpcTrace?: DebugIpcTapEvent[]

@@ -1,4 +1,4 @@
-import type { AppLocale, UserActionCard, UserActionCardResult } from '@velaros-ai/agent/protocol'
+import type { AppLocale } from '@velaros-ai/agent/protocol'
 
 import { useMemoizedFn } from '@hooks/generic'
 import { detectPlanModePromptHint } from '@utils/chat/planModePromptIntent.utils'
@@ -15,10 +15,6 @@ interface UsePlanModePreflightOptions {
 }
 
 interface UsePlanModePreflightResult {
-  /** 兼容现有 composer wiring；计划意图现在不再创建预确认卡。 */
-  planModePreflightCard: Nullable<UserActionCard>
-  isPlanModePreflightPending: boolean
-  resolvePlanModePreflightCard: (result: UserActionCardResult) => void
   resolvePlanModeBeforeSend: (input: ResolvePlanModeInput) => Promise<boolean>
 }
 
@@ -54,9 +50,6 @@ export function usePlanModePreflight(
   )
 
   return {
-    planModePreflightCard: null,
-    isPlanModePreflightPending: false,
-    resolvePlanModePreflightCard: () => undefined,
     resolvePlanModeBeforeSend,
   }
 }

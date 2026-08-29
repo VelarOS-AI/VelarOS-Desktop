@@ -3,7 +3,6 @@
  * 1. 当前版本首次启动自动开播（等启动过场退场，每个版本只自动展示一次）；
  * 2. 「重新观看」请求消费（设置页按钮 → requestTourStart）；
  * 3. 步骤位置强制（step.location 不满足时替用户导航过去）；
- * 4. event 型推进规则的订阅生命周期。
  *
  * 引导只在主窗口出现：/light、/file-history、独立工作台不挂 MainApp。
  */
@@ -14,32 +13,21 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useDesktopUpdateState } from '@hooks/app/useDesktopUpdate'
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { getPageIdFromPath, getPagePath } from '@utils/app/layout.utils'
-import { requestInsertChatDraft } from '@utils/chat/chatDraftInsertion.utils'
-import {
-  dispatchOnboardingShowBrowserSideChat,
-  readOnboardingBrowserPageChoice,
-} from '@utils/onboarding/onboardingInteractionEvents'
-import { useI18n } from '@/i18n'
-import { rendererIpc } from '@/ipc'
-import { useCloudAccount, useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
+import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
-import { readOnboardingProfile } from '../model/onboardingProfileStore'
 import {
   advanceTour,
   clearTourStartRequest,
   getTourCurrentStep,
-  goToTourStep,
   retreatTour,
   shouldAutoStartTour,
-  shouldIncludeTourStepForOptionalFeatures,
   skipTour,
-  skipTourStep,
   startTour,
   tourStore,
   useTourStore,
 } from '../model/tourController'
 import { hasTourBeenShown, markTourShown } from '../model/tourProgressStore'
-import type { TourDefinition, TourEligibilityContext } from '../model/tourTypes'
+import type { TourDefinition } from '../model/tourTypes'
 import { createDesktopUpdateTour } from '../tours/desktopUpdateTour'
 import { NewUserTour } from '../tours/newUserTour'
 
@@ -51,21 +39,14 @@ function isStartupIntroPresent(): boolean {
   return !!document.querySelector('.appStartupIntro')
 }
 
-function requiresTourEligibilityContext(definition: TourDefinition): boolean {
-  return definition.steps.some((step) => !!step.when)
-}
-
 export function TourHost(): Nullable<ReactElement> {
   const navigate = useNavigate()
   const location = useLocation()
   const { state: cloudAccountState } = useCloudAccount()
-  const featureAccess = useCloudFeatureAccess()
   const desktopUpdate = useDesktopUpdateState()
   const timers = useTimerScope('TourHost')
-  const { t } = useI18n()
 
   const status = useTourStore((state) => state.status)
-  const tour = useTourStore((state) => state.tour)
   const steps = useTourStore((state) => state.steps)
   const stepIndex = useTourStore((state) => state.stepIndex)
   const requestedTourId = useTourStore((state) => state.requestedTourId)
@@ -77,47 +58,23 @@ export function TourHost(): Nullable<ReactElement> {
       : undefined
   const pendingUpdateVersionRef = useRef<Nullable<string>>(null)
 
-  /** 拉取资格上下文并按 when 过滤步骤后开播。 */
+  /** 启动当前定义的完整步骤序列。 */
   const launchTour = useMemoizedFn(
-    async (
+    (
       definition: TourDefinition,
-      startStepId?: string,
       options: {
         recordShown?: boolean
         guidanceMode?: 'manual' | 'voice'
       } = {}
-    ): Promise<void> => {
+    ): void => {
       if (tourStore.getState().status === 'running') return
-
-      let eligibleSteps = [...definition.steps]
-      if (requiresTourEligibilityContext(definition)) {
-        const [catalogResult, chatConfigResult] = await Promise.all([
-          rendererIpc.settings.listAppResourcePlugins(),
-          rendererIpc.settings.getChatConfig(),
-        ])
-        const context: TourEligibilityContext = {
-          plugins: catalogResult.ok ? catalogResult.data.plugins : [],
-          chatProvider: chatConfigResult.ok ? chatConfigResult.data.provider : null,
-          featureAccess,
-        }
-        eligibleSteps = eligibleSteps.filter((step) => !step.when || step.when(context))
-      }
-
-      if (startStepId) {
-        const selectedFeatures = readOnboardingProfile()?.featureInterests ?? []
-        eligibleSteps = eligibleSteps.filter((step) =>
-          shouldIncludeTourStepForOptionalFeatures(step, selectedFeatures)
-        )
-        const startIndex = eligibleSteps.findIndex((step) => step.id === startStepId)
-        if (startIndex >= 0) eligibleSteps = eligibleSteps.slice(startIndex)
-      }
 
       log.debug('launching tour', {
         tourId: definition.id,
-        steps: eligibleSteps.map((step) => step.id),
+        steps: definition.steps.map((step) => step.id),
       })
       if (options.recordShown) markTourShown(definition)
-      startTour(definition, eligibleSteps, options.guidanceMode)
+      startTour(definition, definition.steps, options.guidanceMode)
     }
   )
 
@@ -146,10 +103,8 @@ export function TourHost(): Nullable<ReactElement> {
     void navigate(getPagePath(target.page))
   })
 
-  // 首启自动开播：无资格条件的核心介绍不等待插件、模型或 API 配置；只有声明了 when 的
-  // 独立引导才等待功能资格解析。两者都要等启动过场退场，并且每个版本只自动展示一次。
+  // 首启自动开播：等待启动过场退场，并且每个版本只自动展示一次。
   useEffect(() => {
-    if (requiresTourEligibilityContext(NewUserTour) && !featureAccess.resolved) return
     if (!shouldAutoStartTour(NewUserTour)) return
 
     const lease = timers.every(
@@ -157,14 +112,13 @@ export function TourHost(): Nullable<ReactElement> {
       () => {
         if (isStartupIntroPresent()) return
         lease.dispose()
-        if (shouldAutoStartTour(NewUserTour))
-          void launchTour(NewUserTour, undefined, { recordShown: true })
+        if (shouldAutoStartTour(NewUserTour)) launchTour(NewUserTour, { recordShown: true })
       },
       { label: 'tour.autoStartGate' }
     )
 
     return () => lease.dispose()
-  }, [featureAccess.resolved, timers, launchTour])
+  }, [timers, launchTour])
 
   // 更新引导与新手引导共用唯一运行槽：先记住发现的目标版本，空闲后再启动。
   // 新手引导未展示时始终优先；更新引导以目标版本为 id，每个版本只出现一次。
@@ -191,7 +145,7 @@ export function TourHost(): Nullable<ReactElement> {
     }
 
     pendingUpdateVersionRef.current = null
-    void launchTour(definition, undefined, { recordShown: true })
+    launchTour(definition, { recordShown: true })
   }, [desktopUpdate.phase, desktopUpdate.targetVersion, launchTour, requestedTourId, status])
 
   // 「重新观看」请求：状态机已先卸载当前引导，无视完成记录从第一步重开。
@@ -200,95 +154,24 @@ export function TourHost(): Nullable<ReactElement> {
 
     const guidanceMode = requestedGuidanceMode
     clearTourStartRequest()
-    void launchTour(NewUserTour, undefined, { guidanceMode })
+    launchTour(NewUserTour, { guidanceMode })
   }, [requestedGuidanceMode, requestedTourId, launchTour])
-
-  // 真机演示输入框准备：可预填固定提示词，也可清空后让用户亲手输入。
-  useEffect(() => {
-    if (
-      status !== 'running' ||
-      !currentStep ||
-      (!currentStep.demoDraftKey &&
-        !currentStep.demoDraftFromBrowserPageChoice &&
-        !currentStep.resetComposer)
-    )
-      return
-
-    const prompt = currentStep.demoDraftKey
-      ? t(currentStep.demoDraftKey)
-      : currentStep.demoDraftFromBrowserPageChoice
-        ? (readOnboardingBrowserPageChoice()?.prompt ?? '')
-        : ''
-    const tryInsert = (attempt: number): void => {
-      if (requestInsertChatDraft(prompt, { replace: true }) || attempt >= 15) return
-      timers.after(250, () => tryInsert(attempt + 1), { label: 'tour.demoDraftRetry' })
-    }
-    tryInsert(0)
-  }, [status, currentStep, t, timers])
-
-  useEffect(() => {
-    if (status !== 'running' || !currentStep?.ensureBrowserSideChatOpen) return
-    dispatchOnboardingShowBrowserSideChat()
-  }, [status, currentStep])
 
   // 步骤切换时立即做一次位置强制（锚点等待期间由 TourOverlay 周期性补触发）。
   useEffect(() => {
     if (status === 'running') ensureStepLocation()
   }, [status, stepIndex, ensureStepLocation])
 
-  // event 型推进：订阅具名事件源，触发一次即推进并解绑。
-  useEffect(() => {
-    if (status !== 'running' || !currentStep || currentStep.advance.kind !== 'event') return
-
-    const eventName = currentStep.advance.event
-    const source = tour?.eventSources?.[eventName]
-    if (!source) {
-      // 步骤定义引用了不存在的事件源：视为内容缺陷，跳过该步不卡死引导。
-      log.warn('tour step references unknown event source, skipping step', {
-        stepId: currentStep.id,
-        event: eventName,
-      })
-      advanceTour()
-      return
-    }
-
-    let done = false
-    const cleanup = source(() => {
-      if (done) return
-      done = true
-      advanceTour()
-    })
-
-    return () => {
-      done = true
-      cleanup()
-    }
-  }, [status, currentStep, tour])
-
   const handleSkipTour = useMemoizedFn((): void => {
     skipTour()
   })
-
-  const handleChatFollowupChoice = useMemoizedFn(
-    (choice: 'continue' | 'next', targetStepId?: string): void => {
-      if (targetStepId) {
-        goToTourStep(targetStepId)
-        return
-      }
-      advanceTour()
-    }
-  )
 
   const handleAdvance = useMemoizedFn((): void => {
     advanceTour()
   })
 
   const handleRetreat = useMemoizedFn((): void => {
-    retreatTour(currentStep?.retreatTargetStepId)
-  })
-
-  const handleSkipStep = useMemoizedFn((targetStepId?: string): void => {
-    skipTourStep(targetStepId)
+    retreatTour()
   })
 
   if (status !== 'running' || !currentStep) return null
@@ -301,11 +184,9 @@ export function TourHost(): Nullable<ReactElement> {
       totalSteps={steps.length}
       accountDisplayName={accountDisplayName}
       onAdvance={handleAdvance}
-      onSkipStep={handleSkipStep}
       onRetreat={handleRetreat}
       onSkipTour={handleSkipTour}
       onEnsureLocation={ensureStepLocation}
-      onChatFollowupChoice={handleChatFollowupChoice}
     />
   )
 }

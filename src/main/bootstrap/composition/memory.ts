@@ -127,8 +127,7 @@ export function assembleMemoryAdapter(deps: {
  * **`derived: []` 与纯权威层逐字等价**：叠加体在没有派生索引时每个动词都是权威层的直转发
  * （包侧 `probe:vector` 锁了这条），所以开箱不装向量索引的用户拿到的行为与本批之前一模一样。
  *
- * 出厂权威层是 `files`（§九 9.6）；树后端仍然在册且**永远在册**——存量用户由配置迁移 002
- * 钉在它上面，树数据零删除零隐藏。两档同时注册，切换因此只是改一个 id，不动一个字节。
+ * 出厂权威层是 `files`（§九 9.6）；树后端作为可选实现继续注册。
  */
 function assembleMemoryStore(deps: {
   memoryRuntime: MemoryRuntime

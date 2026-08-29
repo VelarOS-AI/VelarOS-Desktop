@@ -18,7 +18,7 @@ import {
   type ObservedToolCall,
   realTaskAcceptanceRevision,
 } from '../../../../src/devtools/agent-lab/RealTaskAcceptance'
-import { DesktopLegacyMicroTaskCatalog } from '../../../../src/devtools/agent-lab/TaskCatalog'
+import { DesktopContractTaskCatalog } from '../../../../src/devtools/agent-lab/TaskCatalog'
 import { materializeCorpusFixture } from '../../../../src/devtools/agent-lab/corpus/FixtureMaterializer'
 
 const temporaryRoots: string[] = []
@@ -314,7 +314,7 @@ describe('real task external truth acceptance', () => {
   test('accepts fallback metrics with labels or in the task-specified bare value order', async () => {
     const root = await temporaryRoot()
     await mkdir(join(root, 'output'), { recursive: true })
-    const task = DesktopLegacyMicroTaskCatalog.find(
+    const task = DesktopContractTaskCatalog.find(
       (candidate) => candidate.id === 'system-053-command-failure-fallback'
     )
     assert.ok(task)

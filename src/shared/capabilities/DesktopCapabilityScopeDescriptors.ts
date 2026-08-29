@@ -189,9 +189,7 @@ const descriptors: readonly SpaceDescriptor[] = [
     turnContextSourceIds: ['task.lifecycle', 'memory.recall'],
     // 判决口径「默认不出现」：Agent Engines Mod 没激活时不进任何「用户可新建」入口。
     availability: 'gated',
-    // 用户在 Mods 页启停的就是这一个 Mod；入口、IPC 与真实执行体必须读取同一激活态。旧版这里
-    // 另读 `advancedRuntime.agentEnginesEnabled`，于是 Mods 页显示已开启，选择器却仍不出现。
-    // Mod 关着时新建入口整档缺席，存量会话仍可见可读，只把执行禁用并指向 Mods 页。
+    // 用户在 Mods 页启停的就是这一个 Mod；入口、IPC 与真实执行体读取同一激活态。
     runtimeGate: {
       kind: 'agent-mod',
       modId: AgentEnginesModId,

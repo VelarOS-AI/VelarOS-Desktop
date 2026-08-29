@@ -1,9 +1,9 @@
 import type { SystemNotificationService } from '@mods/system/main/notifications/SystemNotificationService'
 
+import { unattendedTaskChatStream } from '../../../../main/agent/unattended/UnattendedTaskChatStream'
 import type { ExecutionRuntime, WorkspaceRuntime } from '../../../../main/bootstrap/RuntimeTypes'
 import type { ConfigService } from '../../../../main/config/Service'
 import { AgentScheduledTaskRunner } from '../runtime/AgentTaskRunner'
-import { scheduledTaskChatStream } from '../runtime/ScheduledTaskChatStream'
 import { ScheduledTaskModelLedgerSummarizer } from '../runtime/ScheduledTaskLedgerSummarizer'
 import { ScheduledTaskRepository } from '../runtime/ScheduledTaskRepository'
 import { ScheduledTaskService } from '../runtime/ScheduledTaskService'
@@ -39,7 +39,7 @@ export function assembleScheduledTasksMod(deps: {
       {
         workspaceRootService: workspaceRuntime.workspaceRootService,
         browserRuntime: executionRuntime.browserRuntime,
-        stream: scheduledTaskChatStream,
+        stream: unattendedTaskChatStream,
         ledgerStore: scheduledTaskLedgerStore,
         ledgerSummarizer: scheduledTaskLedgerSummarizer,
         resolveExecutionChatConfig: executionRuntime.resolveExecutionChatConfig,

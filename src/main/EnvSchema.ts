@@ -50,8 +50,6 @@ export function validateMainProcessEnv(): void {
     VELAROS_CLOUD_URL: str({ default: '' }),
     VELAROS_FEEDBACK_EMAIL: str({ default: '' }),
     VELAROS_MARKET: str({ choices: CloudMarketChoices, default: 'auto' }),
-    // 兼容旧开发环境；新配置统一使用 VELAROS_MARKET。
-    VELAROS_CLOUD_MARKET: str({ choices: CloudMarketChoices, default: 'auto' }),
     VELAROS_STORAGE_MIGRATION_PUBLIC_KEYS_JSON: str({ default: '' }),
     VELAROS_AGENT_EXECUTION_WALL_CLOCK_TIMEOUT_MS: str({ default: '' }),
     VELAROS_AGENT_GOAL_WALL_CLOCK_TIMEOUT_MS: str({ default: '' }),
@@ -169,12 +167,7 @@ export const env = {
     return readVelarOSDeploymentConfiguration().feedbackEmail
   },
   get VELAROS_MARKET(): CloudMarketValue {
-    const raw = process.env.VELAROS_MARKET ?? process.env.VELAROS_CLOUD_MARKET
-    if (raw === 'cn' || raw === 'global') return raw
-    return 'auto'
-  },
-  get VELAROS_CLOUD_MARKET(): CloudMarketValue {
-    const raw = process.env.VELAROS_MARKET ?? process.env.VELAROS_CLOUD_MARKET
+    const raw = process.env.VELAROS_MARKET
     if (raw === 'cn' || raw === 'global') return raw
     return 'auto'
   },

@@ -17,7 +17,7 @@ export function resolveCloudAuthenticationGateMode(
     case 'signed-out':
       return 'sign-in'
     case 'local-only':
-      // 钥匙串拒绝触发主进程退出；退出完成前及其他本地降级也必须失败关闭。
+      // 本地凭据目录不可用会触发主进程退出；退出完成前及其他本地降级也必须失败关闭。
       return 'unavailable'
   }
 }

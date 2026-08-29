@@ -2,7 +2,7 @@ import type { DesktopSpaceOverview } from '@velaros/ipc'
 
 import { rendererIpc } from '@/ipc'
 
-import { type DesktopSpaceHydrationApi,ensureSessionWorkspaceHydrated } from './hydration'
+import { type DesktopSpaceHydrationApi, ensureSessionWorkspaceHydrated } from './hydration'
 
 const rendererSessionWorkspaceHydrationApi: DesktopSpaceHydrationApi = rendererIpc
 

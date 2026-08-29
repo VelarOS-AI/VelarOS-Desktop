@@ -32,10 +32,7 @@ import type {
 } from '@velaros-ai/ui/conversation'
 import { ChatToolRenderCapabilitiesProvider } from '@velaros-ai/ui/conversation'
 import { ChatThinkingVisibilityProvider } from '@velaros-ai/ui/conversation'
-import {
-  type ChatComposerControl,
-  ChatSurfaceComposer,
-} from '@velaros-ai/ui/conversation/composer'
+import { type ChatComposerControl, ChatSurfaceComposer } from '@velaros-ai/ui/conversation/composer'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { WorkspaceSessionControlProps } from '@components/business/workspace/workspaceSessionControl.shared'
@@ -52,9 +49,9 @@ type ResolveConfirmationArgs = Parameters<
 >
 
 interface ChatSessionPaneComposerCapabilities {
-  planModePreflightCard?: LooseOptional<UserActionCard>
+  preflightUserActionCard?: LooseOptional<UserActionCard>
   continueGoal: (input: string) => unknown | Promise<unknown>
-  resolvePlanModePreflightCard?: (result: UserActionCardResult) => void
+  resolvePreflightUserActionCard?: (result: UserActionCardResult) => void
   restoreMessageToInput: (message: Nullable<ChatMessage>) => Promise<void>
   submitAwaitingInput: (answer: string) => void | Promise<void>
   suggestions: {
@@ -186,7 +183,7 @@ export function ChatSessionPaneSurface({
             landingSideLayout={landingSideLayout}
             workspaceControl={landingWorkspaceControl}
             landingSuggestions={capabilities.composer.suggestions.landing}
-            preflightUserActionCard={capabilities.composer.planModePreflightCard}
+            preflightUserActionCard={capabilities.composer.preflightUserActionCard}
             showLandingWorkspaceControl={showLandingWorkspaceControl}
             scrollRef={scrollRef}
             sessionId={sessionId}
@@ -233,7 +230,7 @@ export function ChatSessionPaneSurface({
             onFollowLockedChange={onFollowLockedChange}
             onResolvePreflightUserActionCard={optionalWhen(
               !conversationReadOnly,
-              capabilities.composer.resolvePlanModePreflightCard
+              capabilities.composer.resolvePreflightUserActionCard
             )}
             onSelectLandingSuggestion={optionalWhen(
               !conversationReadOnly,

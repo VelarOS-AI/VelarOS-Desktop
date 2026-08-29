@@ -1,5 +1,6 @@
 import { resolveExternalModCommandEntry } from '@main/storage/kernel/ExternalModCommandEntry'
 import type { AgentModBindings, VelaTool } from '@velaros-ai/agent'
+import { convertMcpInputSchema } from '@velaros-ai/agent/mcp'
 import type {
   AgentModToolCategoryContribution,
   AgentModToolContribution,
@@ -43,7 +44,7 @@ function uniquePermissions(...groups: ReadonlyArray<readonly string[]>): string[
 function compileExternalToolInputSchema(
   modId: string,
   declaration: AgentModToolContribution
-): z.ZodType<Record<string, unknown>> {
+): VelaTool<Record<string, unknown>>['schema'] {
   const inputSchema = declaration.inputSchema
   if (!inputSchema) {
     throw new AppError(
@@ -59,10 +60,13 @@ function compileExternalToolInputSchema(
   }
 
   try {
-    const schema = z.fromJSONSchema(inputSchema as never)
+    const validationSchema = z.fromJSONSchema(inputSchema as never)
+    z.toJSONSchema(validationSchema, { io: 'input' })
+    // 注册面必须使用 Agent 包自己构造的 Zod 实例，不能把宿主的另一份 Zod 对象跨包传入。
+    const schema = convertMcpInputSchema(inputSchema)
     // 回转一次，确保模型面与 ToolExecutor 实际能表达同一份输入契约；失败不降级成 loose object。
     schemaToInputSchema(schema)
-    return schema as z.ZodType<Record<string, unknown>>
+    return schema
   } catch (error) {
     throw new AppError(
       'VALIDATION',
@@ -85,7 +89,7 @@ function buildExternalToolDescription(
 function createExternalToolBinding(
   tool: ResolvedExternalTool,
   declaration: AgentModToolContribution,
-  schema: z.ZodType<Record<string, unknown>>,
+  schema: VelaTool<Record<string, unknown>>['schema'],
   permissions: ExternalModCommandPermissionPort
 ): VelaTool<Record<string, unknown>> {
   return {

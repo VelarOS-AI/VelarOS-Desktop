@@ -626,7 +626,7 @@ function createDesktopHookSessionAdapters(
         model: toNullable(normalizeHookText(command.config?.model)),
         reasoningLevel: toNullable(command.config?.reasoningLevel),
         promptFeatures: command.config?.promptFeatures,
-        goalMode: command.config?.goalMode,
+        executionModes: command.config?.executionModes,
         enabled: command.enabled ?? true,
       })
       return { created: true, taskId: task.id, name: task.name }

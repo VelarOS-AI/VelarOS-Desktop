@@ -16,8 +16,7 @@ import type { SoloExecutionService } from '@velaros-ai/agent'
 import {
   ExecutionEventBus,
   isExecutionModeActive,
-  resolveExecutionModes,
-  stripExecutionModePromptFeatures,
+  normalizeExecutionModes,
 } from '@velaros-ai/agent'
 import type { StreamWorkerThreadPayload } from '@velaros-ai/agent/protocol'
 import { reasoningLevelToThinkingDepth } from '@velaros-ai/agent/protocol'
@@ -40,6 +39,7 @@ import {
   hasDesktopAgentModelSelection,
 } from '../../../../main/agent/DesktopAgentConfig'
 import { UnattendedRunTranscriptRecorder } from '../../../../main/agent/unattended/UnattendedRunTranscriptRecorder'
+import type { UnattendedTaskChatStreamSink } from '../../../../main/agent/unattended/UnattendedTaskChatStream'
 import { resolveUnattendedRunToolPolicy } from '../../../../main/agent/unattended/UnattendedTaskToolPolicy'
 import type { ConfigService } from '../../../../main/config/Service'
 import type { ExecutionChatConfigResolver } from '../../../../main/model/ExecutionChatConfig'
@@ -47,7 +47,6 @@ import type { ToolBrowserRuntimeApi } from '../../../../main/tools/ToolTypes'
 import type { ScheduledTaskLedgerStore } from '../storage/ScheduledTaskLedgerStore'
 import type { ScheduledTaskTranscriptStore } from '../storage/ScheduledTaskTranscriptStore'
 
-import type { ScheduledTaskChatStreamSink } from './ScheduledTaskChatStream'
 import {
   buildFallbackScheduledTaskLedgerUpdate,
   buildScheduledTaskLedgerDocument,
@@ -68,7 +67,7 @@ interface AgentScheduledTaskRunnerOptions {
     'runWithRootOverride' | 'runWithBrowserWorkspace' | 'getBrowserSiteContext'
   >
   browserRuntime?: Pick<ToolBrowserRuntimeApi, 'openPage' | 'closeSession'>
-  stream?: ScheduledTaskChatStreamSink
+  stream?: UnattendedTaskChatStreamSink
   ledgerStore?: ScheduledTaskLedgerStore
   ledgerSummarizer: ScheduledTaskLedgerSummarizer
 }
@@ -422,18 +421,11 @@ export class AgentScheduledTaskRunner {
       }
     )
     const reasoningLevel = toOptional(task.reasoningLevel)
-    const goalMode = Boolean(task.goalMode)
-    // 定时任务的持久形态仍是「promptFeatures + goalMode」两格（任务表没有模式列）。
-    // 在这里折成规范模式轴，下游只读 `executionModes`——存量任务里粘着的 `plan` 因此照常生效，
-    // 不需要给任务表加一列或跑数据迁移。
-    const executionModes = resolveExecutionModes({
-      promptFeatures: task.promptFeatures,
-      goalMode,
-    })
+    const executionModes = normalizeExecutionModes(task.executionModes)
     const toolPolicy = resolveUnattendedRunToolPolicy({
       space: this.resolveTaskSpace(task),
       promptFeatures: task.promptFeatures,
-      goalMode,
+      executionModes,
     })
 
     return {
@@ -454,9 +446,8 @@ export class AgentScheduledTaskRunner {
       // 无 UI 应答确认卡：低风险可自动批准，高风险/人工确认由 ToolContext 直接拒绝。
       unattended: true,
       executionIsolationEnabled: false,
-      promptFeatures: stripExecutionModePromptFeatures(toolPolicy.promptFeatures),
+      promptFeatures: toolPolicy.promptFeatures,
       executionModes,
-      goalMode,
       tools: toolPolicy.tools,
       browserActionPolicy: toolPolicy.browserActionPolicy,
       agentSurfaceId: 'unattended',
@@ -478,7 +469,7 @@ export class AgentScheduledTaskRunner {
     if (task.workspaceRoot) {
       lines.push(`关联工作区目录：${task.workspaceRoot}`)
     }
-    const executionModes = resolveExecutionModes(task)
+    const executionModes = normalizeExecutionModes(task.executionModes)
     if (isExecutionModeActive('plan', executionModes)) lines.push('计划模式：已开启')
     if (isExecutionModeActive('goal', executionModes)) lines.push('目标模式：已开启')
     if (task.attachments?.length) {

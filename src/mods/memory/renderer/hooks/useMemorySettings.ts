@@ -13,6 +13,8 @@ import type { SystemMemoryConfigPatch } from '@hooks/app/provider/appContext.sha
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { rendererIpc } from '@/ipc'
 
+import { useEmbeddingSettings } from './useEmbeddingSettings'
+
 /** 记忆树档的 id。树档专属读数只在它真的是当前权威层时才有意义。 */
 const TreeBackendId = 'tree'
 
@@ -26,6 +28,7 @@ export function useMemorySettings() {
   const [loading, setLoading] = useState(true)
   const [running, setRunning] = useState(false)
   const [rebuilding, setRebuilding] = useState(false)
+  const embedding = useEmbeddingSettings()
 
   /**
    * **读数只有一个权威源**：条数 / 待整理 / 版本一律来自当前后端自己的 `inspect()`。
@@ -146,6 +149,7 @@ export function useMemorySettings() {
   return useMemo(
     () => ({
       config,
+      embedding,
       storeOverview,
       /** 树档专属读数；非树档时为 null（不是 0，是「这个概念不存在」）。 */
       treeDiagnostics,
@@ -162,6 +166,7 @@ export function useMemorySettings() {
     [
       canConsolidate,
       config,
+      embedding,
       lastRun,
       loading,
       rebuildDerivedIndexes,

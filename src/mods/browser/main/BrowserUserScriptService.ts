@@ -28,9 +28,7 @@ const browserUserScriptMutations = new KeyedSerialQueue()
  * 否则在 A 站导入、匹配 B 站的脚本永远不会在 B 站被发现。
  *
  * 站点工作区按站点分格（`<root>/browser-sites/<site>`）之后，这一格自然升格成
- * `<root>/browser-sites/_user-scripts`——跨会话共享，与登录态全局 partition 同轴：
- * 用户昨天导入的脚本，今天新开会话仍然在。历史位置（`<session>/browser/_user-scripts`）
- * 由调用方作为只读回退根一起挂上。
+ * `<root>/browser-sites/_user-scripts`——跨会话共享，与登录态全局 partition 同轴。
  */
 function resolveBrowserUserScriptStorageRoot(siteWorkspaceRoot: string): string {
   return join(dirname(siteWorkspaceRoot), BrowserUserScriptGlobalDirectoryName)
@@ -200,10 +198,7 @@ class BrowserUserScriptService {
 
   private createManager(context: BrowserSiteContext): BrowserUserScriptManager {
     return new BrowserUserScriptManager(
-      createBrowserWorkspaceFileAccess(
-        resolveBrowserUserScriptStorageRoot(context.workspaceRoot),
-        (context.legacyWorkspaceRoots ?? []).map(resolveBrowserUserScriptStorageRoot)
-      )
+      createBrowserWorkspaceFileAccess(resolveBrowserUserScriptStorageRoot(context.workspaceRoot))
     )
   }
 }

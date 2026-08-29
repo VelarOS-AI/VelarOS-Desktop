@@ -64,12 +64,12 @@ export interface UseChatPageComposerDraftQueueSubmissionReturn {
   queuedComposerDrafts: ReturnType<typeof useQueuedComposerDrafts>
   queuedDrafts: QueuedComposerDraft[]
   guideQueuedComposerDraft: (id: string) => Promise<void>
-  isPlanModePreflightPending: boolean
-  planModePreflightCard: Nullable<UserActionCard>
+  isPreflightPending: boolean
+  preflightUserActionCard: Nullable<UserActionCard>
   preflightDecisionMessages: ChatMessage[]
   continueGoal: (input: string) => Promise<boolean>
   restoreMessageToInput: (message: Nullable<ChatMessage>) => Promise<void>
-  resolvePlanModePreflightCard: (result: UserActionCardResult) => void
+  resolvePreflightUserActionCard: (result: UserActionCardResult) => void
   returnQueuedComposerDraftToInput: (id: string) => void
   submitAwaitingInput: (answer: string) => Promise<void>
 }
@@ -158,9 +158,7 @@ export function useChatPageComposerDraftQueueSubmission(
   const composerDraftLatest = useLatest(composerDraft)
   const { draft } = composerDraft
   const resolveSelectedSkillIds = useMemoizedFn((skillIds: readonly string[]): string[] =>
-    currentSession.pureChatMode
-      ? []
-      : mergeAgentSurfaceSkillSelection(skillIds, productSkillIds)
+    currentSession.pureChatMode ? [] : mergeAgentSurfaceSkillSelection(skillIds, productSkillIds)
   )
   const activeWorkspaceSpace = composerWorkspaceSpace ?? currentSession.space
   const resolveScopedPromptFeatures = useMemoizedFn(
@@ -270,14 +268,13 @@ export function useChatPageComposerDraftQueueSubmission(
     copy: engineGoalModeCopy,
     scopeKey: composerDraftScopeKey,
   })
-  const planModePreflightCard =
-    goalModePreflight.goalModePreflightCard ?? planModePreflight.planModePreflightCard
+  const preflightUserActionCard = goalModePreflight.goalModePreflightCard
   const preflightDecisionMessages = useMemo(
     () =>
-      planModePreflightCard && pendingPreflightDecisionMessage
+      preflightUserActionCard && pendingPreflightDecisionMessage
         ? [pendingPreflightDecisionMessage]
         : [],
-    [pendingPreflightDecisionMessage, planModePreflightCard]
+    [pendingPreflightDecisionMessage, preflightUserActionCard]
   )
   const showPendingPreflightDecision = useMemoizedFn((input: string): void => {
     setPendingPreflightDecisionMessage(
@@ -472,15 +469,13 @@ export function useChatPageComposerDraftQueueSubmission(
     queuedComposerDrafts,
     queuedDrafts,
     guideQueuedComposerDraft,
-    isPlanModePreflightPending:
-      planModePreflight.isPlanModePreflightPending || goalModePreflight.isGoalModePreflightPending,
-    planModePreflightCard,
+    isPreflightPending: goalModePreflight.isGoalModePreflightPending,
+    preflightUserActionCard,
     preflightDecisionMessages,
     continueGoal,
     restoreMessageToInput,
-    resolvePlanModePreflightCard: (result) => {
+    resolvePreflightUserActionCard: (result) => {
       goalModePreflight.resolveGoalModePreflightCard(result)
-      planModePreflight.resolvePlanModePreflightCard(result)
     },
     returnQueuedComposerDraftToInput,
     submitAwaitingInput,

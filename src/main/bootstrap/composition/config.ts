@@ -1,11 +1,7 @@
-import { hasLegacyMemoryTreeData } from '@mods/memory/main'
 import { SystemNotificationService } from '@mods/system/main/notifications/SystemNotificationService'
 import { ContextGovernanceSessionRegistry } from '@velaros-ai/agent'
 import { TurnContextAppendHub } from '@velaros-ai/agent'
-import type {
-  ModelProviderCollection,
-  ProviderScriptRegistryPort,
-} from '@velaros-ai/model'
+import type { ModelProviderCollection, ProviderScriptRegistryPort } from '@velaros-ai/model'
 import { BrowserWindow, Notification } from 'electron'
 
 import {
@@ -16,7 +12,6 @@ import { ConfigService } from '../../config/Service'
 import { ConfigStore } from '../../config/Store'
 import { appResourceRuntime } from '../../resources/AppResourceRuntime'
 import { storagePathService } from '../../storage/core/PathService'
-import { migrateLegacyVelarOSResources } from '../../storage/core/VelarOSSharedResourceStore'
 import { getVelarHookTargetWindow } from '../WindowIdentity'
 
 function createSystemNotificationService(configService: ConfigService): SystemNotificationService {
@@ -57,10 +52,7 @@ export function assembleConfigFoundation(
   providerScriptRegistry: Pick<ProviderScriptRegistryPort, 'supportsProvider'>
 ) {
   // 配置和工具注册表是横向依赖，先创建，后面的运行时都会用到。
-  // 迁移环境事实在此注入：配置层只声明「我需要知道有没有旧记忆数据」，怎么问磁盘是记忆域的事。
-  const configStore = new ConfigStore(providerCollection, {
-    hasLegacyMemoryTreeData,
-  })
+  const configStore = new ConfigStore(providerCollection)
   const configService = new ConfigService(configStore, providerCollection, {
     isProviderScriptAvailable: (provider) => providerScriptRegistry.supportsProvider(provider),
   })
@@ -83,13 +75,7 @@ export function assembleConfigFoundation(
   // 资源插件运行时状态先于任何 resolver 使用方注册：
   // 用户安装根参与扫描、持久化的停用集立即生效（消费方走各 resolver 的 resolve() 收口）。
   const sharedResourcesRoot = storagePathService.getVelarOSSharedResourcesDir()
-  const legacyResourcesRoot = storagePathService.getPluginResourcesDir()
-  migrateLegacyVelarOSResources(legacyResourcesRoot, sharedResourcesRoot)
-  appResourceRuntime.registerExtraResourceRoots([
-    sharedResourcesRoot,
-    // 旧版 Desktop 安装只做兼容读取；所有新安装都写入上面的组织级共享根。
-    legacyResourcesRoot,
-  ])
+  appResourceRuntime.registerExtraResourceRoots([sharedResourcesRoot])
   appResourceRuntime.setDisabledPlugins(configService.getDisabledAppResourcePlugins())
   return {
     configStore,

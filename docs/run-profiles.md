@@ -2,12 +2,6 @@
 
 > 状态：Run Profile 是聊天页 `+` 菜单里的总开关。子 Agent 并行派发（`agent:dispatch`）在所有 profile 下默认可用。
 
-> **档位曾有第四档 `tiny`，已删除（本文不再描述它）。** `tiny` 试图用「低于 128k 上下文就换一套
-> 极简工具集」把预算档、工具表面档、启动工具白名单三件事挤进一个名字，实测很差：它同时改预算、
-> 改可见工具集与改参数复杂度，出问题时无法定位是哪一层导致的，且低窗口模型在 `compact` 下表现更好。
-> 三概念已拆开——预算归 `RunProfileDefinitions.budget`，工具表面归 `toolSurfaceProfile`，
-> 常驻工具集归各空间的 resident tool 清单。低窗口模型现在一律落 `compact`。
-
 ## 背景
 
 不同模型的上下文窗口、推理速度和 schema 理解能力差异很大。本地 Ollama 之类的小模型常见只有 32k 上下文，如果仍注入完整系统提示词、插件说明、Office/Browser/Workspace 大 schema，很容易出现：
@@ -31,10 +25,10 @@
 `runProfile.ts`）。下表数值取自 `packages/agent/src/agent/RuntimeProfiles.ts` 的
 `RunProfileDefinitions`，那里是唯一事实来源。
 
-| Profile    | 用户文案 | 适用对象                   | 默认行为                | 工作集 / 工具 / 提示词预算                                         |
-| ---------- | -------- | -------------------------- | ----------------------- | ------------------------------------------------------------------ |
-| `compact`  | 轻量     | 低于 192k 上下文模型       | fast + guided tools     | 48k tokens；48k schema chars；32 个工具；80k prompt chars          |
-| `balanced` | 均衡     | 192k-1M 上下文模型的稳定档 | balanced + direct tools | 96k tokens；96k schema chars；64 个工具；220k prompt chars         |
+| Profile    | 用户文案 | 适用对象                   | 默认行为                | 工作集 / 工具 / 提示词预算                                        |
+| ---------- | -------- | -------------------------- | ----------------------- | ----------------------------------------------------------------- |
+| `compact`  | 轻量     | 低于 192k 上下文模型       | fast + guided tools     | 48k tokens；48k schema chars；32 个工具；80k prompt chars         |
+| `balanced` | 均衡     | 192k-1M 上下文模型的稳定档 | balanced + direct tools | 96k tokens；96k schema chars；64 个工具；220k prompt chars        |
 | `expanded` | 实验模式 | 1M+ 上下文模型或显式选择   | deep + expert tools     | 192k tokens；192k schema chars；128 个工具；prompt chars 不另设限 |
 
 > 三档的 `automaticToolCategories` 目前**都是空数组**——run profile 自身不自动启用任何工具类别
@@ -56,7 +50,7 @@
 
 选择 Profile 是唯一的外层运行策略入口。插件、技能、风险确认等仍是独立能力/安全开关；运行策略、工具参数复杂度和编排默认值由 Profile 内置派生，不再作为并列会话开关。
 
-**Team 模式变更：** 旧版静态 DAG Team 已从主路径移除。复杂任务由主 Agent 通过 `agent:dispatch` 工具按需并行派发子 Agent；详见 [team-agent.md](./modules/team-agent.md)。
+复杂任务由主 Agent 通过 `agent:dispatch` 工具按需并行派发子 Agent；详见 [team-agent.md](./modules/team-agent.md)。
 
 ## Runtime 流程
 
@@ -101,7 +95,7 @@ Project 与 Browser 是互斥运行域：进入 browser site 后，browser 分�
 
 - `Run Profile` 控制“总量和运行策略”：工具数量、系统提示词长度、低优先级上下文裁剪、运行策略、工具参数复杂度。
 - 三个运行档位各内置一个工具参数复杂度：`compact -> guided`、`balanced -> direct`、`expanded -> expert`
-  （`RunProfileDefinitions[*].defaults.toolSurfaceProfile`；`preset` 档随 `tiny` 一起退役）。
+  （`RunProfileDefinitions[*].defaults.toolSurfaceProfile`）。
 - 用户和模型不再单独切换工具参数复杂度；需要更强或更省的工具表面时，统一切换运行模式。
 
 因此外层组合被简化为单个运行模式选择，例如：
@@ -114,14 +108,13 @@ Project 与 Browser 是互斥运行域：进入 browser site 后，browser 分�
 
 ## 多 Agent
 
-多 Agent 编排由 `agent:dispatch` 与 `agent:run_workflow` 提供，不再存在独立的 Team/Orchestrator
-实验开关。`expanded` 只是预算档位，不能授予额外权限或绕过工具可用性。
+多 Agent 编排由 `agent:dispatch` 与 `agent:run_workflow` 提供。`expanded` 只是预算档位，不能授予额外权限或绕过工具可用性。
 
 ## 代码结构
 
 核心定义集中在 `packages/agent/src/agent/RuntimeProfiles.ts` 的 `RunProfileDefinitions`
 （`@velaros-ai/agent` 住 **VelarOS-Platform 单仓**：`../VelarOS-Platform/packages/agent`；类型在
-`@velaros-ai/agent/protocol` 的 `RunProfileDefinition`。旧的 `packages/core/src/constants/runProfiles.ts` 已不存在），
+`@velaros-ai/agent/protocol` 的 `RunProfileDefinition`），
 每个 profile 只分三层：
 
 - `budget`：累计输入工作集、工具 schema 字符数、工具数量和系统提示词长度上限。
@@ -161,4 +154,4 @@ Project 与 Browser 是互斥运行域：进入 browser site 后，browser 分�
 ## 后续
 
 - 让模型申请升级运行模式时展示轻量卡片，避免悄悄膨胀上下文。
-- 继续把 Workspace/Browser/Office 的常用工具做成 `preset/guided` surface，让 `compact` 更可用。
+- 继续优化 Workspace/Browser/Office 在 `guided` surface 下的常用工具覆盖，让 `compact` 更可用。

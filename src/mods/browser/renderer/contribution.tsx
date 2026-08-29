@@ -1,5 +1,6 @@
-import { lazy } from 'react'
+import { lazy, Suspense } from 'react'
 
+import { defineSettingsContribution } from '@/components/settings/registry/settingsContributionRegistry'
 import { restoreConversationBlockForProduct } from '@/runtime/conversation/projectProductConversationForUi'
 
 import type { DesktopRendererModContribution } from '../../rendererCatalog'
@@ -19,11 +20,28 @@ const LazyChatBrowserStageEntryPoint = lazy(async () =>
     default: module.ChatBrowserStageEntryPoint,
   }))
 )
+const LazyBrowserPreferencesSettingsSection = lazy(async () =>
+  import('./components/settings/BrowserPreferencesSettingsSection').then((module) => ({
+    default: module.BrowserPreferencesSettingsSection,
+  }))
+)
 
 export const BrowserRendererContribution = {
   modId: BrowserModId,
   pages: [],
-  settingsSections: [],
+  settingsSections: [
+    defineSettingsContribution({
+      id: 'mod.velaros.browser.preferences',
+      domain: 'preferences',
+      order: 120,
+      source: { modId: BrowserModId, modName: 'Browser Workspace' },
+      render: () => (
+        <Suspense fallback={null}>
+          <LazyBrowserPreferencesSettingsSection />
+        </Suspense>
+      ),
+    }),
+  ],
   sidebarSlots: [],
   conversationRenderSlots: {
     browserScreenshotGroup: ({ blocks, displayMode, sessionId }) => (

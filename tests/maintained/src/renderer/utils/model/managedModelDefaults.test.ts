@@ -105,7 +105,6 @@ describe('Velar managed model defaults', () => {
       apiKey: '',
       baseURL: '',
       model: 'velar/auto',
-      systemPromptAppend: '',
     }
     const providers = buildAvailableProviderModelOptions({
       config,

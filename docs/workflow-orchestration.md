@@ -311,7 +311,7 @@ Workflow 轮次做定向真机回归。
 ### 9.4 最终验证证据
 
 - `PATH="$PWD/node_modules/.bin:$PATH" bun run check`：通过；architecture 0 error，scripts、
-  migrations、schema/security contract、全仓 lint、Node/Web typecheck 全绿。
+  migrations、schema/security contract、Node/Web typecheck 全绿。
 - `bun tools/agent-lab/inspect.mjs --session journey-project-1784418193657`（当时的入口，练习场
   已于 2026-08-01 重做，异常扫描现由包内 detector + `desktop-storage-integrity` 判据承担）：
   `fail=0 warn=0 info=0`。
@@ -350,7 +350,7 @@ Workflow 真机回归继续放在同一条 Project 连续旅程，不增加 `tes
 - 只定向重跑失败轮 `journey-project-1784419699791`：J6c 通过，新的 Workflow 真实完成 3/3
   reviewer、3/3 schema，`winner=approve`、`votes=3/2`、工具错误 0；session inspect 为
   `fail=0 warn=0 info=0`。没有重跑 J6b、Project 全旅程或 friction 全电池。
-- 稳定性锁改动后的 `check:scripts`、`check:migrations`、`check:schemas`、全仓 lint、Node/Web
+- 稳定性锁改动后的 `check:scripts`、`check:migrations`、`check:schemas`、Node/Web
   typecheck 均通过。总 `bun run check` 在 architecture 被并行开发新建且不属于本任务的
   `src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts` 唯一 error
   （renderer 禁止 `globalThis.*`）挡住；该未跟踪文件未被本任务修改或带走。9.4 记录的完整

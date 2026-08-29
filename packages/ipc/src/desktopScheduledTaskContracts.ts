@@ -7,7 +7,7 @@
  * 调度以 `rrule`（RFC 5545 RRULE）为主，表达力最强、支持自然语言生成；`interval`/`daily`
  * 作为常用预设保留，UI 可映射到 rrule 也可独立计算。
  */
-import type { ChatPromptFeatureId } from '@velaros-ai/agent/protocol'
+import type { ChatPromptFeatureId, ExecutionModeId } from '@velaros-ai/agent/protocol'
 import type { ChatProviderId, ReasoningLevel } from '@velaros-ai/model/contracts'
 
 import type { DesktopCapabilityScope as WorkspaceSpaceKind } from './desktopCapabilityContracts'
@@ -75,9 +75,7 @@ export interface ScheduledTaskRRuleSchedule {
 }
 
 export type ScheduledTaskSchedule =
-  | ScheduledTaskIntervalSchedule
-  | ScheduledTaskDailySchedule
-  | ScheduledTaskRRuleSchedule
+  ScheduledTaskIntervalSchedule | ScheduledTaskDailySchedule | ScheduledTaskRRuleSchedule
 
 export type ScheduledTaskScheduleKind = ScheduledTaskSchedule['kind']
 
@@ -121,10 +119,10 @@ export interface ScheduledTask {
   model?: Nullable<string>
   /** 可选的任务级思考深度；为空时沿用系统默认。 */
   reasoningLevel?: Nullable<ReasoningLevel>
-  /** 可选的任务级 prompt features，例如计划模式。 */
+  /** 可选的任务级能力。 */
   promptFeatures?: ChatPromptFeatureId[]
-  /** 目标模式；开启后无头执行会按目标生命周期运行。 */
-  goalMode?: boolean
+  /** 任务执行模式。 */
+  executionModes?: ExecutionModeId[]
   /** 用户创建任务时附加的文件/图片元数据。 */
   attachments?: ScheduledTaskAttachment[]
   /** 图片附件的序列化模型输入；普通文件只保留在 attachments 中。 */
@@ -169,7 +167,7 @@ export interface ScheduledTaskCreateInput {
   model?: Nullable<string>
   reasoningLevel?: Nullable<ReasoningLevel>
   promptFeatures?: ChatPromptFeatureId[]
-  goalMode?: boolean
+  executionModes?: ExecutionModeId[]
   attachments?: ScheduledTaskAttachment[]
   serializedImageAttachments?: ScheduledTaskSerializedImageAttachment[]
   enabled?: boolean
@@ -187,7 +185,7 @@ export interface ScheduledTaskUpdateInput {
   model?: Nullable<string>
   reasoningLevel?: Nullable<ReasoningLevel>
   promptFeatures?: ChatPromptFeatureId[]
-  goalMode?: boolean
+  executionModes?: ExecutionModeId[]
   attachments?: ScheduledTaskAttachment[]
   serializedImageAttachments?: ScheduledTaskSerializedImageAttachment[]
   enabled?: boolean
@@ -282,9 +280,5 @@ export interface ScheduledTaskProposal {
   model?: Nullable<string>
   /** 预选思考深度。 */
   reasoningLevel?: Nullable<ReasoningLevel>
-  /** 预选 prompt features，例如计划模式。 */
-  promptFeatures?: Nullable<ChatPromptFeatureId[]>
-  /** 预选目标模式。 */
-  goalMode?: Nullable<boolean>
   createdAt: number
 }

@@ -1,4 +1,4 @@
-import type { ChatPromptFeatureId, ReasoningLevel } from '@velaros-ai/agent/protocol'
+import type { ReasoningLevel } from '@velaros-ai/agent/protocol'
 import {
   isArray,
   isBoolean,
@@ -7,7 +7,6 @@ import {
   isNull,
   isNumber,
   isPlainObject,
-  isPresent,
   isString,
   isUndefined,
 } from '@velaros-ai/core'
@@ -27,21 +26,6 @@ import type {
   ProductConversationSystemToolInstallSuggestion,
 } from '@shared/conversation/ProductConversation'
 
-const PromptFeatureIds = new Set<string>([
-  'plan',
-  'office',
-  'office-document',
-  'office-spreadsheet',
-  'office-presentation',
-  'office-pdf-convert',
-  'office-pdf-edit',
-  'office-latex-pdf',
-  'computer-use',
-  'html-artifact',
-  'workbench-editor',
-  'widget',
-])
-
 const ReasoningLevels = new Set<string>(['off', 'low', 'medium', 'high', 'ultra'])
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -54,10 +38,6 @@ function isNullableString(value: unknown): value is Nullable<string> {
 
 function isOptionalString(value: unknown): value is LooseOptional<string> {
   return isUndefined(value) || isNullableString(value)
-}
-
-function isOptionalBoolean(value: unknown): value is LooseOptional<boolean> {
-  return isUndefined(value) || isNull(value) || isBoolean(value)
 }
 
 function isProviderId(value: unknown): value is ChatProviderId {
@@ -74,16 +54,6 @@ function isReasoningLevel(value: unknown): value is ReasoningLevel {
 
 function isOptionalReasoningLevel(value: unknown): value is LooseOptional<ReasoningLevel> {
   return isUndefined(value) || isNull(value) || isReasoningLevel(value)
-}
-
-function isPromptFeatureId(value: unknown): value is ChatPromptFeatureId {
-  return isString(value) && PromptFeatureIds.has(value)
-}
-
-function readOptionalPromptFeatures(value: unknown): LooseOptional<ChatPromptFeatureId[]> {
-  if (isUndefined(value) || isNull(value)) return value
-  if (!isArray(value) || !value.every(isPromptFeatureId)) return undefined
-  return value
 }
 
 function isOptionalWorkspaceSpace(value: unknown): value is LooseOptional<WorkspaceSpaceKind> {
@@ -169,13 +139,9 @@ function readScheduledTaskProposal(
     !isOptionalString(value.browserUrl) ||
     !isOptionalProviderId(value.provider) ||
     !isOptionalString(value.model) ||
-    !isOptionalReasoningLevel(value.reasoningLevel) ||
-    !isOptionalBoolean(value.goalMode)
+    !isOptionalReasoningLevel(value.reasoningLevel)
   )
     return null
-
-  const promptFeatures = readOptionalPromptFeatures(value.promptFeatures)
-  if (isPresent(value.promptFeatures) && !promptFeatures) return null
 
   return {
     id: value.id,
@@ -190,8 +156,6 @@ function readScheduledTaskProposal(
     provider: value.provider,
     model: value.model,
     reasoningLevel: value.reasoningLevel,
-    promptFeatures,
-    goalMode: value.goalMode,
     createdAt: value.createdAt,
   }
 }

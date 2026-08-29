@@ -18,9 +18,7 @@ import {
 import { userFacingError } from '@shared/errors/UserFacingError'
 
 import type { ExternalModCommandPermissionPort } from '../../kernel/ExternalModCommandRuntime'
-import {
-  loadExternalModHookBindings,
-} from '../../kernel/ExternalModHookBindings'
+import { loadExternalModHookBindings } from '../../kernel/ExternalModHookBindings'
 import { loadExternalModToolBindings } from '../../kernel/ExternalModToolBindings'
 import { storagePathService } from '../core/PathService'
 
@@ -40,8 +38,8 @@ import {
  * 三种来源合成一份清单：
  *  1. **managed 安装**（版本化寻址）：`storage/mods/<id>/<version>/`，活跃版本住注册表；
  *     支持回滚（保留前一版本目录）与两段式卸载。marketplace-signed 走签名门。
- *  2. **legacy 平铺目录**：`storage/mods/<id>/velaros.mod.json`（registry v1 遗留 / 手放），照读。
- *  3. **external 登记目录**：注册表登记的外部 pack 目录（原地 local-dev，不复制、不回滚）。
+ *  2. **external 登记目录**：注册表登记的外部 pack 目录（原地 local-dev，不复制、不回滚）。
+ *  3. **bundled 官方包**：随应用发布，由宿主清单直接提供。
  *
  * 蓝图 §3.4 v4 三补齐随本刀落地：**版本化寻址（去 latest-only）+ Ed25519 签名验签 + 回滚**。
  * 签名是安全门：marketplace-signed 产物验签失败即拒装 / 隔离，给可读诊断，绝不静默降级。
@@ -164,21 +162,19 @@ interface DesktopAgentModInstallEntry {
 }
 
 interface DesktopAgentModRegistryFile {
-  /** 已完成的一次性注册表迁移；与 settings 配置游标分开，因为两者是两份独立文件。 */
-  migrations?: readonly string[]
   /** 默认关闭的随包官方 pack 中，被用户显式启用的 id。 */
   enabled?: readonly string[]
   /** 显式停用的 pack id；缺省即启用。 */
   disabled?: readonly string[]
   /** 原地登记的外部 pack 目录绝对路径（local-dev）。 */
   external?: readonly string[]
-  /** managed 安装（版本化寻址）；registry v1 无此节，读时回落空表。 */
+  /** managed 安装（版本化寻址）。 */
   installed?: Readonly<Record<string, DesktopAgentModInstallEntry>>
 }
 
 interface DesktopAgentModPackManifest {
   id: string
-  version?: string
+  version: string
   displayName?: string
   description?: string
   publisher?: string
@@ -229,6 +225,10 @@ function readManifestIdentity(raw: unknown, packDirectory: string): DesktopAgent
   // 要不要过签名门，后者是设置页「来自 <mod>」的来源标注。**不能从 module 节取 displayName**：
   // 那一节的 schema 是 strictObject（上游信封校验），多一个字段整包就拒载。
   const { agent: agentSection, module, ui } = parsed.envelope
+  if (!isString(module.version) || module.version.trim().length === 0) {
+    throw new AppError('VALIDATION', `${packDirectory} 的 module.version 必须是非空字符串`)
+  }
+  const version = assertSafeSegment(module.version.trim(), 'mod 版本')
   const agent: Record<string, unknown> = isPlainObject(agentSection) ? agentSection : {}
   const trust = agent.trust
   const displayName = agent.displayName
@@ -236,7 +236,7 @@ function readManifestIdentity(raw: unknown, packDirectory: string): DesktopAgent
   const publisher = agent.publisher
   return {
     id: module.id,
-    version: module.version,
+    version,
     ...(isString(displayName) && displayName.trim().length > 0
       ? { displayName: displayName.trim() }
       : {}),
@@ -366,7 +366,7 @@ class DesktopAgentModPackStore {
     private readonly unpublishedBundledModIds: ReadonlySet<string> = new Set()
   ) {}
 
-  /** 全量清单：managed 安装 ∪ legacy 平铺 ∪ external 登记，逐个现读 manifest 取身份。 */
+  /** 全量清单：随包官方件、managed 安装与 external 登记，逐个现读 manifest 取身份。 */
   public async list(): Promise<readonly DesktopAgentModPackRecord[]> {
     const registry = await this.readRegistry()
     const enabled = new Set(registry.enabled ?? [])
@@ -403,13 +403,7 @@ class DesktopAgentModPackStore {
       if (record) records.set(record.id, record)
     }
 
-    // ② legacy 平铺：<id>/velaros.mod.json 直接落在 <id>/ 下（registry v1 遗留），managed 里没有的才收。
-    for (const directory of await this.listLegacyFlatDirectories(new Set(Object.keys(installed)))) {
-      const record = await this.readPackRecord(directory, 'user', disabled)
-      if (record && !records.has(record.id)) records.set(record.id, record)
-    }
-
-    // ③ external 登记（local-dev 原地）：开发者自己的工作副本，同 id 时让位给它（用户手写的赢）。
+    // ② external 登记（local-dev 原地）：开发者自己的工作副本，同 id 时让位给它（用户手写的赢）。
     for (const directory of registry.external ?? []) {
       const record = await this.readPackRecord(directory, 'contrib', disabled)
       if (record) records.set(record.id, record)
@@ -479,35 +473,6 @@ class DesktopAgentModPackStore {
   }
 
   /**
-   * 把旧功能自己的“已开启”位一次性折进随包 Mod 的启用表。
-   *
-   * 只迁 `true`：旧用户明确开启过的能力才保持开启；没用过/主动关过的用户继续吃 Mod 默认关闭。
-   * marker 先与启用位同一份原子写落盘，启动中途崩溃也不会反复改判用户后续选择。
-   */
-  public async migrateLegacyBundledActivation(
-    migrationId: string,
-    id: string,
-    legacyEnabled: boolean
-  ): Promise<void> {
-    if (this.unpublishedBundledModIds.has(id)) return
-
-    const registry = await this.readRegistry()
-    const migrations = new Set(registry.migrations ?? [])
-    if (migrations.has(migrationId)) return
-
-    const bundled = this.bundledPacks.find((pack) => pack.id === id)
-    if (!bundled) throw new AppError('NOT_FOUND', `找不到待迁移的随包 Mod：${id}`)
-    const enabled = new Set(registry.enabled ?? [])
-    if (legacyEnabled && bundled.defaultEnabled === false) enabled.add(id)
-    migrations.add(migrationId)
-    await this.writeRegistry({
-      ...registry,
-      migrations: [...migrations],
-      enabled: [...enabled],
-    })
-  }
-
-  /**
    * 原地登记外部（local-dev）pack：校验有可读 manifest 后登记进注册表（不复制、不回滚）。
    *
    * 目录已在安装根下（扫描即可发现）时不重复登记，只回其描述符。
@@ -524,10 +489,12 @@ class DesktopAgentModPackStore {
     const keyId = await this.assertSignatureIfClaimed(packDirectory, identity)
     const trust = this.stampRecordTrust(identity, packDirectory, !!keyId)
     const registry = await this.readRegistry()
-    const installedRoots = await this.listLegacyFlatDirectories(
-      new Set(Object.keys(registry.installed ?? {}))
+    const installedRoots = new Set(
+      Object.entries(registry.installed ?? {}).map(([id, entry]) =>
+        this.managedVersionDir(id, entry.activeVersion)
+      )
     )
-    const alreadyScanned = installedRoots.includes(packDirectory)
+    const alreadyScanned = installedRoots.has(packDirectory)
     if (!alreadyScanned) {
       const external = new Set(registry.external ?? [])
       external.add(packDirectory)
@@ -537,7 +504,7 @@ class DesktopAgentModPackStore {
     return {
       id: identity.id,
       kind: alreadyScanned ? 'user' : 'contrib',
-      version: identity.version ?? '0.0.0',
+      version: identity.version,
       displayName: identity.displayName ?? identity.id,
       description: identity.description ?? '',
       publisher: identity.publisher ?? '',
@@ -569,7 +536,7 @@ class DesktopAgentModPackStore {
     const identity = readManifestIdentity(raw, source)
     const id = assertSafeSegment(identity.id, 'mod id')
     this.assertPublishedBundledModId(id)
-    const version = assertSafeSegment(identity.version ?? '0.0.0', 'mod 版本')
+    const version = identity.version
     // 签名门：marketplace-signed 未过验签一律拒装（不静默降级为 local-dev）。
     const keyId = await this.assertSignatureIfClaimed(source, identity)
     const trust = this.stampRecordTrust(identity, source, !!keyId)
@@ -678,14 +645,12 @@ class DesktopAgentModPackStore {
     // 解除 external 登记（按 id 现读匹配；读不动的目录保守保留）。
     const remainingExternal: string[] = []
     for (const dir of registry.external ?? []) {
-      let matches = false
       try {
         const identity = readManifestIdentity(await this.readManifest(dir), dir)
-        matches = identity.id === id
+        if (identity.id !== id) remainingExternal.push(dir)
       } catch {
-        matches = false
+        remainingExternal.push(dir)
       }
-      if (!matches) remainingExternal.push(dir)
     }
 
     const hadManaged = Object.hasOwn(installed, id)
@@ -735,7 +700,7 @@ class DesktopAgentModPackStore {
       return {
         id: identity.id,
         kind,
-        version: identity.version ?? '0.0.0',
+        version: identity.version,
         displayName: identity.displayName ?? identity.id,
         description: identity.description ?? '',
         publisher: identity.publisher ?? '',
@@ -835,7 +800,7 @@ class DesktopAgentModPackStore {
     const verdict = verifyModSignature({
       signature,
       expectedModId: identity.id,
-      expectedVersion: identity.version ?? '0.0.0',
+      expectedVersion: identity.version,
       artifactDigest,
     })
     return verdict.ok ? { ok: true, keyId: verdict.keyId } : { ok: false, reason: verdict.reason }
@@ -915,27 +880,6 @@ class DesktopAgentModPackStore {
   }
 
   /**
-   * legacy 平铺目录扫描：`<id>/velaros.mod.json` 直接落在 `<id>/` 下的老结构。
-   *
-   * 排除：dot-prefixed 目录（暂存/隐藏）、managed 安装的容器目录（那是版本子目录的容器，
-   * 不是 pack 目录本身）。
-   */
-  private async listLegacyFlatDirectories(
-    managedIds: ReadonlySet<string>
-  ): Promise<readonly string[]> {
-    try {
-      const dirents = await readdir(this.packsDirectory, { withFileTypes: true })
-      return dirents
-        .filter((entry) => entry.isDirectory())
-        .filter((entry) => !entry.name.startsWith('.'))
-        .filter((entry) => !managedIds.has(entry.name))
-        .map((entry) => join(this.packsDirectory, entry.name))
-    } catch {
-      return []
-    }
-  }
-
-  /**
    * 注册表读取：**只有「文件不存在」才允许回落空表**，其余一律 fail-closed。
    *
    * 这里是安装态（installed/enabled/disabled/external）的唯一权威源。旧实现把整段
@@ -982,11 +926,8 @@ class DesktopAgentModPackStore {
       )
     }
 
-    // 顶层结构合法后，各节缺失/类型不对仍走宽容读：那是版本演进，不是损坏。
+    // 顶层结构合法后，只投影当前注册表字段。
     return {
-      ...(isArray(record.migrations)
-        ? { migrations: record.migrations.filter((id): id is string => isString(id)) }
-        : {}),
       ...(isArray(record.enabled)
         ? { enabled: record.enabled.filter((id): id is string => isString(id)) }
         : {}),
@@ -996,7 +937,6 @@ class DesktopAgentModPackStore {
       ...(isArray(record.external)
         ? { external: record.external.filter((path): path is string => isString(path)) }
         : {}),
-      // registry v1 无 installed 节：宽容读，回落空表（一次性平滑，不需要迁移器改盘）。
       ...(isPlainObject(record.installed)
         ? { installed: this.normalizeInstalled(record.installed) }
         : {}),
@@ -1024,9 +964,6 @@ class DesktopAgentModPackStore {
   private async writeRegistry(registry: DesktopAgentModRegistryFile): Promise<void> {
     await mkdir(this.packsDirectory, { recursive: true })
     const clean: DesktopAgentModRegistryFile = {
-      ...(registry.migrations && registry.migrations.length > 0
-        ? { migrations: registry.migrations }
-        : {}),
       ...(registry.enabled && registry.enabled.length > 0 ? { enabled: registry.enabled } : {}),
       ...(registry.disabled && registry.disabled.length > 0 ? { disabled: registry.disabled } : {}),
       ...(registry.external && registry.external.length > 0 ? { external: registry.external } : {}),

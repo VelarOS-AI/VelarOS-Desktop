@@ -6,8 +6,10 @@ export const ImageGenerationSettingKeys = Object.freeze({
   provider: 'provider',
   aspectRatio: 'aspectRatio',
   quality: 'quality',
-  requestTimeoutMs: 'requestTimeoutMs',
 })
+
+/** 厂商排队、生成与下载共用的固定长超时。 */
+export const ImageGenerationRequestTimeoutMs = 60 * 60 * 1_000
 
 export const ImageGenerationCredentialSettingKeys = Object.freeze({
   openai: '$credential.apiKey.openai',

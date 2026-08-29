@@ -44,12 +44,10 @@ export const DefaultChatConfig: ChatConfig = {
   apiKey: '',
   baseURL: DefaultChatProvider.defaultBaseURL,
   model: resolveDesktopProviderModel(DefaultChatProviderId, DefaultChatProvider.defaultModel),
-  systemPromptAppend: '',
 }
 
 export const DefaultSystemConfig: SystemConfig = {
   thinkingDepth: 'balanced',
-  defaultEditor: 'velaros-light',
   sessionLedgerRead: 'verify',
   disabledToolNames: [],
   prompt: { segmentOverrides: [] },
@@ -66,8 +64,6 @@ export const DefaultSystemConfig: SystemConfig = {
     automaticDeepRecallEnabled: true,
     capture: { chat: true, workspace: true, computerUse: true, execution: true },
     // 出厂权威层 = 文件后端：人可读、可手改、可 diff，且零依赖（不装任何东西也全功能）。
-    // 存量用户不受此默认影响——配置迁移 002 在升级那一次把他们显式钉回 `['tree']`，
-    // 树数据零删除零隐藏（§九 9.6/9.7）。
     storeBackends: ['files'],
     // 开箱无派生索引：语义召回要花嵌入调用，缺席时 recall 退回权威层索引行匹配，功能面不缺。
     derivedIndexBackends: [],
@@ -80,7 +76,6 @@ export const DefaultSystemConfig: SystemConfig = {
     productAnalyticsNoticeResolved: false,
     productAnalyticsConsentDecision: 'unresolved',
     productAnalyticsConsentReceiptRecorded: false,
-    agentEnginesEnabled: false,
     workspaceSandboxEnabled: false,
     systemNotificationsEnabled: false,
     systemNotificationsPermissionStatus: 'unknown',
@@ -94,7 +89,7 @@ export const DefaultSystemConfig: SystemConfig = {
 
 export const DefaultProjectConfig: DesktopProjectConfig = {
   discovery: { scanRoots: [], maxDepth: 5, excludeNames: [] },
-  git: { githubToken: '', privateKeyPath: '', sshKeyPath: '' },
+  git: { githubToken: '', privateKeyPath: '' },
 }
 
 /** 出厂值单源在浏览器包（`BrowserConfigDefaults`）；这里只做形状装配，不再写第二份字面量。 */
