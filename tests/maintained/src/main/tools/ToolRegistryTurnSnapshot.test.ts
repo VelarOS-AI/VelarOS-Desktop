@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
+import {
+  createToolTransportNamePlan,
+  ProviderToolNamePattern,
+} from '@velaros-ai/agent'
 import { z } from 'zod'
 
+import { BuiltinProvider } from '../../../../../src/main/tools/BuiltinProvider'
 import type { ToolProvider } from '../../../../../src/main/tools/Provider'
 import { ToolRegistry } from '../../../../../src/main/tools/ToolRegistry'
 import type { ToolContext, VelaTool } from '../../../../../src/main/tools/ToolTypes'
@@ -30,6 +35,20 @@ function createTool(version: string, name = 'fixture:tool'): VelaTool {
 }
 
 void describe('ToolRegistry turn capability snapshot', () => {
+  void test('all built-in tools compile to unique provider-safe transport names', () => {
+    const canonicalNames = new BuiltinProvider().listTools().map((registration) => registration.name)
+    const plan = createToolTransportNamePlan(canonicalNames)
+
+    assert.equal(Object.keys(plan.canonicalToProvider).length, canonicalNames.length)
+    assert.equal(new Set(Object.values(plan.canonicalToProvider)).size, canonicalNames.length)
+    for (const canonicalName of canonicalNames) {
+      const providerName = plan.canonicalToProvider[canonicalName]
+      assert.ok(providerName, `missing provider alias for ${canonicalName}`)
+      assert.match(providerName, ProviderToolNamePattern)
+      assert.equal(plan.providerToCanonical[providerName], canonicalName)
+    }
+  })
+
   void test('keeps descriptors and implementation identity frozen while validating the live source', async () => {
     const registry = new ToolRegistry()
     const oldTool = createTool('old')
