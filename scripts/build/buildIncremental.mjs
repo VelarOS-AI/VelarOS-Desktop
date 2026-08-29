@@ -20,6 +20,8 @@ import {
 import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { verifyElectronOutput } from './verifyElectronOutput.mjs'
+
 const ScriptDirectory = dirname(fileURLToPath(import.meta.url))
 const DesktopRoot = resolve(ScriptDirectory, '../..')
 const StateDirectory = resolve(DesktopRoot, '.velaros-workspace')
@@ -337,13 +339,22 @@ function main() {
       resolve(DesktopRoot, path)
     )
     const currentElectronOutput = outputFingerprint('electron-app', electronOutputs)
+    let electronOutputReady = false
+    try {
+      verifyElectronOutput(DesktopRoot)
+      electronOutputReady = true
+    } catch {
+      // 目录指纹只能证明 out 存在；入口缺失、为空或被 tree-shake 时必须重新构建。
+    }
     if (
+      electronOutputReady &&
       shouldSkipStage(cache, 'electron-app', electronInput, currentElectronOutput, options.force)
     ) {
       console.log('· 跳过 Electron 应用（输入与 out 均未变化）')
     } else {
       console.log('▸ 构建 Electron main / preload / renderer')
       run('bunx', ['electron-vite', 'build'], DesktopRoot)
+      verifyElectronOutput(DesktopRoot)
       recordStage(
         cache,
         'electron-app',

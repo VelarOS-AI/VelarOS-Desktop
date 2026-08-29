@@ -84,6 +84,13 @@ export default defineConfig(({ mode }) => {
           input: {
             index: resolve('src/main/index.ts'),
           },
+          // Electron 通过 package.json#main 加载 CommonJS 入口。显式固定格式和文件名，
+          // 避免构建器升级后继承外层 workspace 的 ESM 语义，产出无法启动的空 index.mjs。
+          output: {
+            format: 'cjs',
+            entryFileNames: '[name].js',
+            chunkFileNames: 'chunks/[name]-[hash].js',
+          },
           treeshake: mode === 'development' ? false : undefined,
           // @napi-rs/canvas is optional/native — keep it external
           external: (id: string) =>
@@ -115,6 +122,11 @@ export default defineConfig(({ mode }) => {
         // 显式固定根 src/preload 入口，避免构建工具默认值变化时漂移。
         rollupOptions: {
           input: resolve('src/preload/index.ts'),
+          output: {
+            format: 'cjs',
+            entryFileNames: '[name].js',
+            chunkFileNames: 'chunks/[name]-[hash].js',
+          },
         },
       },
       resolve: {

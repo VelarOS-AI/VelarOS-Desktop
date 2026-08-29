@@ -13,7 +13,7 @@
     "postinstall": "electron-rebuild -f -w better-sqlite3",
     "prepare": "husky",
     "dev": "node scripts/dev/devFast.mjs",
-    "build": "bun run check && electron-vite build",
+    "build": "bun run check && electron-vite build && node scripts/build/verifyElectronOutput.mjs",
     "build:incremental": "node scripts/build/buildIncremental.mjs",
     "build:sidecar": "bun scripts/build/buildSidecarHost.mjs",
     "release": "node scripts/package-scripts/run.mjs release:one-click",

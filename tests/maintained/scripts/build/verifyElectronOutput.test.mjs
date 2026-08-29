@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, test } from 'node:test'
+
+import { verifyElectronOutput } from '../../../../scripts/build/verifyElectronOutput.mjs'
+
+const fixtures = []
+
+afterEach(() => {
+  for (const fixture of fixtures.splice(0)) rmSync(fixture, { force: true, recursive: true })
+})
+
+function createFixture(mainSource) {
+  const root = mkdtempSync(join(tmpdir(), 'velaros-electron-output-'))
+  fixtures.push(root)
+  mkdirSync(join(root, 'out/main'), { recursive: true })
+  mkdirSync(join(root, 'out/preload'), { recursive: true })
+  mkdirSync(join(root, 'out/renderer'), { recursive: true })
+  writeFileSync(join(root, 'package.json'), '{"main":"./out/main/index.js"}\n')
+  writeFileSync(join(root, 'out/main/index.js'), mainSource)
+  writeFileSync(join(root, 'out/preload/index.js'), 'module.exports = {}\n')
+  writeFileSync(join(root, 'out/renderer/index.html'), '<main></main>\n')
+  return root
+}
+
+void test('accepts a non-empty Electron entry matching package.json#main', () => {
+  const root = createFixture("console.log('VELAROS_MAC_LAUNCH_SMOKE_OK')\n")
+  assert.doesNotThrow(() => verifyElectronOutput(root))
+})
+
+void test('rejects an empty main facade before launch or packaging', () => {
+  const root = createFixture('')
+  assert.throws(() => verifyElectronOutput(root), /Electron main 产物缺失或为空/u)
+})
+
+void test('rejects a non-empty chunk that no longer contains the real startup path', () => {
+  const root = createFixture('module.exports = {}\n')
+  assert.throws(() => verifyElectronOutput(root), /疑似被错误 tree-shake/u)
+})

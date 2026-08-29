@@ -1,0 +1,42 @@
+#!/usr/bin/env node
+
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const MainLaunchMarker = 'VELAROS_MAC_LAUNCH_SMOKE_OK'
+
+function requireNonEmptyFile(root, relativePath, label) {
+  const path = resolve(root, relativePath)
+  if (!existsSync(path) || !statSync(path).isFile() || statSync(path).size === 0) {
+    throw new Error(`${label} 产物缺失或为空：${relativePath}`)
+  }
+  return path
+}
+
+export function verifyElectronOutput(root = process.cwd()) {
+  const manifest = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'))
+  if (typeof manifest.main !== 'string' || manifest.main.trim().length === 0) {
+    throw new Error('package.json#main 必须指向 Electron 主入口。')
+  }
+
+  const mainPath = requireNonEmptyFile(root, manifest.main, 'Electron main')
+  const preloadPath = requireNonEmptyFile(root, 'out/preload/index.js', 'Electron preload')
+  const rendererPath = requireNonEmptyFile(root, 'out/renderer/index.html', 'Electron renderer')
+  if (!readFileSync(mainPath, 'utf8').includes(MainLaunchMarker)) {
+    throw new Error(`Electron main 入口没有启动标记，疑似被错误 tree-shake：${manifest.main}`)
+  }
+
+  return { mainPath, preloadPath, rendererPath }
+}
+
+const invokedPath = process.argv[1] ? resolve(process.argv[1]) : ''
+if (invokedPath === fileURLToPath(import.meta.url)) {
+  try {
+    verifyElectronOutput()
+    console.log('Electron main / preload / renderer 入口产物有效。')
+  } catch (error) {
+    console.error(`Electron 入口产物校验失败：${error.message}`)
+    process.exit(1)
+  }
+}
