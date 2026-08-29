@@ -20,6 +20,7 @@ interface CloudAccountLocalState {
   readonly deviceId: string
   readonly session: Nullable<CloudPasswordSession>
   readonly offlineRuntime: Nullable<CloudOfflineRuntimeCache>
+  readonly productAnalyticsLastAttemptAt: Nullable<string>
 }
 
 interface CloudAccountTokenStoreOptions {
@@ -161,6 +162,7 @@ export class CloudAccountTokenStore {
       deviceId: (await deriveMachineDeviceId()) ?? crypto.randomUUID(),
       session: null,
       offlineRuntime: null,
+      productAnalyticsLastAttemptAt: null,
     }
     await this.#persistState(state)
     return state
@@ -196,6 +198,23 @@ export class CloudAccountTokenStore {
         },
       }
     })
+  }
+
+  public async loadProductAnalyticsLastAttemptAt(): Promise<Nullable<number>> {
+    const value = (await this.#loadState()).productAnalyticsLastAttemptAt
+    if (!value) return null
+    const timestamp = Date.parse(value)
+    return Number.isFinite(timestamp) ? timestamp : null
+  }
+
+  public async saveProductAnalyticsLastAttemptAt(timestamp: number): Promise<void> {
+    if (!Number.isFinite(timestamp) || timestamp < 0)
+      throw new AppError('VALIDATION', '产品改进数据上传时间无效。')
+    const value = new Date(timestamp).toISOString()
+    await this.#mutate(async (state) => ({
+      ...state,
+      productAnalyticsLastAttemptAt: value,
+    }))
   }
 
   public async clear(): Promise<void> {
@@ -267,6 +286,11 @@ export class CloudAccountTokenStore {
       deviceId: value.deviceId.trim().toLowerCase(),
       session: isCloudPasswordSession(value.session) ? value.session : null,
       offlineRuntime: this.#isOfflineRuntime(value.offlineRuntime) ? value.offlineRuntime : null,
+      productAnalyticsLastAttemptAt:
+        isString(value.productAnalyticsLastAttemptAt) &&
+        Number.isFinite(Date.parse(value.productAnalyticsLastAttemptAt))
+          ? new Date(value.productAnalyticsLastAttemptAt).toISOString()
+          : null,
     }
   }
 

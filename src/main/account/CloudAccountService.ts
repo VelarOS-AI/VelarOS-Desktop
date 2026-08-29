@@ -44,7 +44,7 @@ const RefreshBeforeExpiryMs = 60_000
 const GoogleSignInWaitMaxMs = 3 * 60_000
 const PublicModelCostCatalogCacheMs = 15 * 60_000
 const DesktopDeviceIdHeader = 'X-VelarOS-Device-Id'
-const ProductAnalyticsUploadIntervalMs = 10 * 60_000
+const ProductAnalyticsUploadIntervalMs = 24 * 60 * 60_000
 const MaximumProductAnalyticsSampleSeconds = 1_800
 const FirstProductAnalyticsReportSeconds = 1_800
 
@@ -99,6 +99,8 @@ interface CloudAccountSessionStore {
   loadOfflineRuntime?(): Promise<Nullable<CloudOfflineRuntimeCache>>
   saveOfflineRuntime?(runtime: CloudOfflineRuntimeCache): Promise<void>
   consumeOfflineActiveSeconds?(seconds: number): Promise<void>
+  loadProductAnalyticsLastAttemptAt?(): Promise<Nullable<number>>
+  saveProductAnalyticsLastAttemptAt?(timestamp: number): Promise<void>
 }
 
 interface CloudAccountSessionLease {
@@ -174,7 +176,9 @@ export class CloudAccountService {
   readonly #sessionInvalidatedListeners = new Set<CloudAccountSessionInvalidatedListener>()
   readonly #productAnalyticsSessionId = crypto.randomUUID()
   #lastActiveSampleAt = Date.now()
-  #lastProductAnalyticsAttemptAt = Date.now()
+  #lastProductAnalyticsAttemptAt: Nullable<number> = null
+  #productAnalyticsRateLimitLoaded = false
+  #productAnalyticsOperationTail: Promise<void> = Promise.resolve()
   #pendingProductActiveSeconds = 0
   #lastActivityWarningAt = 0
 
@@ -302,7 +306,7 @@ export class CloudAccountService {
         onSuccess: (snapshot) => this.#applySnapshot(snapshot),
       })
 
-    await this.#recordActiveUse()
+    await this.flushProductAnalytics()
     const deviceId = await this.#tokens.getDeviceId()
     try {
       const online = await this.#authorizedJsonWithEndpoint<CloudAccountRuntimeResponse>(
@@ -992,7 +996,9 @@ export class CloudAccountService {
   }
 
   public flushProductAnalytics(): Promise<void> {
-    return this.#recordActiveUse(true)
+    const operation = this.#productAnalyticsOperationTail.then(() => this.#recordActiveUse())
+    this.#productAnalyticsOperationTail = operation.catch(() => undefined)
+    return operation
   }
 
   public async recordProductAnalyticsConsent(decision: 'allowed' | 'declined'): Promise<void> {
@@ -1016,7 +1022,7 @@ export class CloudAccountService {
     })
   }
 
-  async #recordActiveUse(forceUpload = false): Promise<void> {
+  async #recordActiveUse(): Promise<void> {
     const now = Date.now()
     const elapsedSeconds = Math.floor(
       Math.min(90, Math.max(0, (now - this.#lastActiveSampleAt) / 1_000))
@@ -1046,15 +1052,10 @@ export class CloudAccountService {
       return
     }
     if (this.#pendingProductActiveSeconds < 1) return
-    if (
-      !forceUpload &&
-      now - this.#lastProductAnalyticsAttemptAt < ProductAnalyticsUploadIntervalMs
-    )
-      return
-    this.#lastProductAnalyticsAttemptAt = now
-    const activeSeconds = this.#pendingProductActiveSeconds
-    const metrics = desktopProductAnalyticsMetrics.capture()
     try {
+      if (!(await this.#reserveProductAnalyticsUpload(now))) return
+      const activeSeconds = this.#pendingProductActiveSeconds
+      const metrics = desktopProductAnalyticsMetrics.capture()
       const installationId = await this.#tokens.getDeviceId()
       const accessToken = this.#session?.accessToken
       const workspaceRows = [...metrics.workspaces.entries()]
@@ -1113,5 +1114,21 @@ export class CloudAccountService {
         Log.tag('cloud-account').warn(`Desktop 使用状态暂未同步：${AppError.getMessage(error)}`)
       }
     }
+  }
+
+  async #reserveProductAnalyticsUpload(now: number): Promise<boolean> {
+    if (!this.#productAnalyticsRateLimitLoaded) {
+      this.#lastProductAnalyticsAttemptAt =
+        (await this.#tokens.loadProductAnalyticsLastAttemptAt?.()) ?? null
+      this.#productAnalyticsRateLimitLoaded = true
+    }
+    if (
+      this.#lastProductAnalyticsAttemptAt !== null &&
+      now - this.#lastProductAnalyticsAttemptAt < ProductAnalyticsUploadIntervalMs
+    )
+      return false
+    this.#lastProductAnalyticsAttemptAt = now
+    await this.#tokens.saveProductAnalyticsLastAttemptAt?.(now)
+    return true
   }
 }

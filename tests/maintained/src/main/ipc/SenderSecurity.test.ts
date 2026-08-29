@@ -145,6 +145,23 @@ void describe('IPC 发送方安全门', () => {
 })
 
 void describe('IPC 通道安全等级名单的防腐', () => {
+  void test('官网页面入口只接受注册页与产品改进数据说明页', () => {
+    assert.deepEqual(validateIpcRequestArgs(IpcChannel.Account_OpenWebsitePage, ['register']), [
+      'register',
+    ])
+    assert.deepEqual(
+      validateIpcRequestArgs(IpcChannel.Account_OpenWebsitePage, ['privacy-product-improvement']),
+      ['privacy-product-improvement']
+    )
+    assert.throws(
+      () =>
+        validateIpcRequestArgs(IpcChannel.Account_OpenWebsitePage, [
+          'https://evil.example/privacy',
+        ] as never),
+      /Invalid IPC request payload/
+    )
+  })
+
   void test('来源校验豁免表：每条豁免都必须写下理由', () => {
     for (const [channel, reason] of SenderTrustExemptRendererIpcChannels) {
       assert.ok(reason.trim().length >= 8, `豁免通道 ${channel} 缺少可读的豁免理由`)

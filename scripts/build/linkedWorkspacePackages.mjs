@@ -10,6 +10,12 @@ function isPathInside(path, root) {
 }
 
 function listLinkedVelarosPackageRoots(desktopRoot) {
+  return listInstalledVelarosPackageRoots(desktopRoot).filter(
+    (entry) => !isPathInside(entry.realRoot, resolve(desktopRoot, 'node_modules'))
+  )
+}
+
+function listInstalledVelarosPackageRoots(desktopRoot) {
   const manifest = JSON.parse(readFileSync(resolve(desktopRoot, 'package.json'), 'utf8'))
   const names = [
     ...Object.keys(manifest.dependencies ?? {}),
@@ -22,9 +28,7 @@ function listLinkedVelarosPackageRoots(desktopRoot) {
     const logicalRoot = resolve(desktopRoot, 'node_modules', name)
     if (!existsSync(logicalRoot)) return []
 
-    const realRoot = realpathSync(logicalRoot)
-    if (isPathInside(realRoot, resolve(desktopRoot, 'node_modules'))) return []
-    return [{ name, logicalRoot, realRoot }]
+    return [{ name, logicalRoot, realRoot: realpathSync(logicalRoot) }]
   })
 }
 
@@ -58,6 +62,8 @@ function linkedPackageDistFingerprint(entry) {
 
   const distRoot = resolve(entry.realRoot, 'dist')
   const hash = createHash('sha256')
+  hash.update(readFileSync(resolve(entry.realRoot, 'package.json')))
+  hash.update('\0')
   const visit = (directory) => {
     for (const child of readdirSync(directory, { withFileTypes: true }).sort((left, right) =>
       left.name.localeCompare(right.name)
@@ -87,6 +93,25 @@ function linkedPackageDistFingerprint(entry) {
   }
 }
 
+/**
+ * Renderer 依赖预构建缓存的版本指纹。
+ *
+ * 本地开发既可能用仓外 symlink，也可能把 Platform dist 复制覆盖进 node_modules。后者不是
+ * linked package，旧逻辑完全看不到它，Vite 就会继续复用覆盖前的 optimized deps。这里对全部已
+ * 安装 @velaros-ai 包取一个轻量 manifest + dist 元数据指纹，供启动链只在内容变化时清缓存。
+ */
+function installedVelarosPackageDistFingerprint(desktopRoot) {
+  const entries = listInstalledVelarosPackageRoots(desktopRoot)
+  const hash = createHash('sha256')
+  for (const entry of entries) {
+    hash.update(entry.name)
+    hash.update('\0')
+    hash.update(linkedPackageDistFingerprint(entry) ?? 'missing-or-incomplete')
+    hash.update('\0')
+  }
+  return hash.digest('hex')
+}
+
 function isLinkedPackageDistPath(path, entries) {
   return entries.some(
     (entry) =>
@@ -98,7 +123,9 @@ function isLinkedPackageDistPath(path, entries) {
 export {
   isLinkedPackageDistPath,
   isPathInside,
+  installedVelarosPackageDistFingerprint,
   linkedPackageDistFingerprint,
   linkedPackageExportsReady,
+  listInstalledVelarosPackageRoots,
   listLinkedVelarosPackageRoots,
 }

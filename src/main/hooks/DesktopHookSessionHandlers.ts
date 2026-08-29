@@ -64,8 +64,8 @@ function projectEpochReportForHook(report: GovernanceEpochReport): Record<string
   }
 }
 
-/** 当前挂起确认卡的轻量投影（id + 阻塞位 + 真实动作面）；补全与显式结果回填共用同一份。 */
-type HookPendingCard = { id: string; blocking: boolean; actionKinds: string[] }
+/** 当前挂起确认卡的决策投影；完整卡片由 runtime 暴露，这里只取补全动作所需字段。 */
+type HookPendingCard = { id: string; blocking: boolean; actions: Array<{ kind: string }> }
 
 /** 某张挂起卡这次没被代点，以及为什么——`cardResultCount=0` 的可读原因。 */
 interface HookUncoveredCard {
@@ -106,7 +106,10 @@ function deriveHookCardResults(
   const results: UserActionCardResult[] = []
   const uncovered: HookUncoveredCard[] = []
   for (const card of blockingHookCards(cards)) {
-    const selection = selectHeadlessCardAction(card.actionKinds, approved ? 'approve' : 'reject')
+    const selection = selectHeadlessCardAction(
+      card.actions.map((action) => action.kind),
+      approved ? 'approve' : 'reject'
+    )
     if (!selection.actionKind) {
       uncovered.push({ cardId: card.id, reason: selection.gapReason })
       continue
@@ -146,7 +149,12 @@ function resolveHookCardResults(
   approved: boolean
 ): HookCardResultResolution {
   const entries = explicitEntries ?? []
-  const actionKindsByCardId = new Map(pendingCards.map((card) => [card.id, card.actionKinds]))
+  const actionKindsByCardId = new Map(
+    pendingCards.map((card) => [
+      card.id,
+      card.actions.map((action) => action.kind),
+    ])
+  )
   const results: UserActionCardResult[] = []
   const uncovered: HookUncoveredCard[] = []
   for (const entry of entries) {

@@ -32,6 +32,7 @@ import {
   normalizeHookText,
   settleHookWindowFrame,
 } from './DesktopHookWindowRouting'
+import { redactControlPlaneConfig } from './ControlPlaneConfigRedaction'
 import { velarHookBridgeReady } from './VelarHookBridgeReady'
 import type { VelarHookCommandAdapters } from './VelarHookCommandGateway'
 import type { VelarHookGuideRelay } from './VelarHookGuideRelay'
@@ -252,7 +253,11 @@ function createDesktopHookControlPlaneAdapters(
           authorization.assertCurrent()
           broadcastConfigChangedExternally('chat')
         }
-        return { key: 'chat', patched: command.op === 'patch', config: configService.chatConfig }
+        return {
+          key: 'chat',
+          patched: command.op === 'patch',
+          config: redactControlPlaneConfig(configService.chatConfig),
+        }
       }
 
       if (command.op === 'patch') {
@@ -272,7 +277,11 @@ function createDesktopHookControlPlaneAdapters(
         // provider 同步）就会把这次补丁覆盖回去，命令层没有任何报错。
         broadcastConfigChangedExternally('system')
       }
-      return { key: 'system', patched: command.op === 'patch', config: configService.systemConfig }
+      return {
+        key: 'system',
+        patched: command.op === 'patch',
+        config: redactControlPlaneConfig(configService.systemConfig),
+      }
     },
     governanceOp: async (command, authorization) => {
       // 上下文治理实验臂控制（B3）：status 只读，set_arm/reset 落盘并推给运行中的治理器。

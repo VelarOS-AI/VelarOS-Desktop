@@ -12,6 +12,8 @@ import {
 import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 
+import styles from '@styles/components/settings/ProductAnalyticsNoticeDialog.module.css'
+
 export function ProductAnalyticsNoticeDialog(): ReactElement | null {
   const { t } = useStableGlobalMessageTranslate()
   const { config, setConfig } = useAppConfig().advancedRuntime
@@ -39,7 +41,7 @@ export function ProductAnalyticsNoticeDialog(): ReactElement | null {
   return (
     <Dialog open>
       <DialogContent
-        className="velar-confirm-dialog"
+        className={styles.dialog}
         showClose={false}
         onEscapeKeyDown={(event) => event.preventDefault()}
         onPointerDownOutside={(event) => event.preventDefault()}

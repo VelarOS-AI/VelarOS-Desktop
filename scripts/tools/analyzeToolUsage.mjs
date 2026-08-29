@@ -22,6 +22,8 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+
+import { parseToolUsageDateBoundary } from './analyzeToolUsageDates.mjs'
 // ─── schema 期望版本（镜像 src/main/storage/chat/StateStore.ts；改动那边时同步这里） ──────
 const EXPECTED_MANIFEST_VERSION = 6
 const EXPECTED_CHUNK_VERSION = 1
@@ -68,10 +70,10 @@ function parseArgs(argv) {
         opts.space = next()
         break
       case '--since':
-        opts.since = parseDateArg(next())
+        opts.since = parseToolUsageDateBoundary(next(), 'start')
         break
       case '--until':
-        opts.until = parseDateArg(next())
+        opts.until = parseToolUsageDateBoundary(next(), 'end')
         break
       case '--help':
       case '-h':
@@ -83,11 +85,6 @@ function parseArgs(argv) {
     }
   }
   return opts
-}
-function parseDateArg(v) {
-  if (!v) return undefined
-  const t = Date.parse(v)
-  return Number.isFinite(t) ? t : undefined
 }
 function printHelp() {
   console.log(`工具使用离线分析器
@@ -101,8 +98,8 @@ function printHelp() {
   --sessions <N>     会话明细最多列出 N 行（默认 40，0 表示不列）
   --no-workers       不统计子 Agent 线程里的工具调用
   --space <name>     只统计某工作区（system|project|browser）
-  --since <date>     只统计该日期之后更新的会话（如 2026-06-01）
-  --until <date>     只统计该日期之前更新的会话
+  --since <date>     从本地日期开始统计（如 2026-06-01）
+  --until <date>     统计到本地日期结束
   -h, --help         显示帮助`)
 }
 // ─── 存储根探测 ───────────────────────────────────────────────────────────────────────

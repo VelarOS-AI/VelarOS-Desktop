@@ -286,6 +286,26 @@ const askUserQuestionSchema = z.object({
     )
     .min(2)
     .max(6)
+    .superRefine((options, ctx) => {
+      const seen = new Set<string>()
+      for (const [index, option] of options.entries()) {
+        const normalized = option.label.trim().toLocaleLowerCase()
+        if (seen.has(normalized)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [index, 'label'],
+            message: '同一道问题的选项文案必须互不重复。',
+          })
+        }
+        seen.add(normalized)
+      }
+      if (options.filter((option) => option.recommended === true).length > 1) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: '同一道问题最多标记一个推荐选项。',
+        })
+      }
+    })
     .describe(parameterDescriptionText('2~6 个互斥选项；每项最好配一句 trade-off。')),
 })
 
@@ -440,4 +460,4 @@ const userActionCardTools = {
   'interaction:read_me': actionCardReadMe,
 }
 
-export { userActionCardTools }
+export { askUserSchema, userActionCardTools }

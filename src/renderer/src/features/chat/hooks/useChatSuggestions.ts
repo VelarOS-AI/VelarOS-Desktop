@@ -14,6 +14,7 @@ import {
 import { rendererIpc } from '@/ipc'
 
 import { buildChatSuggestionTranscript } from './chatSuggestionTranscript.pure'
+import { clearChatSuggestionItems } from './chatSuggestionState.pure'
 
 const log = Log.tag('chat-suggestions')
 const responseCache = new Map<string, ChatSuggestionItem[]>()
@@ -59,14 +60,14 @@ export function useChatSuggestions({
   const [selectedFollowUpId, setSelectedFollowUpId] = useState<Nullable<string>>(null)
 
   useEffect(() => {
-    setLanding([])
-    setFollowUp([])
+    setLanding(clearChatSuggestionItems)
+    setFollowUp(clearChatSuggestionItems)
     setSelectedFollowUpId(null)
   }, [currentSession.id])
 
   useEffect(() => {
     if (!enabled) {
-      setLanding([])
+      setLanding(clearChatSuggestionItems)
       return
     }
     if (isStreaming || messages.length > 0) return
@@ -80,7 +81,7 @@ export function useChatSuggestions({
       locale,
       modelConfigKey,
     ].join(':')
-    setLanding([])
+    setLanding(clearChatSuggestionItems)
     const cached = responseCache.get(cacheKey)
     if (cached) {
       setLanding(cached)
@@ -130,7 +131,7 @@ export function useChatSuggestions({
   useEffect(() => {
     const finishedAt = runtime.lastRunFinishedAt
     if (!enabled || isStreaming || runtime.status !== 'completed' || !finishedAt) {
-      setFollowUp([])
+      setFollowUp(clearChatSuggestionItems)
       setSelectedFollowUpId(null)
       return
     }
@@ -146,7 +147,7 @@ export function useChatSuggestions({
       selectedModel: currentSession.selectedModel,
       modelConfigKey,
     })
-    setFollowUp([])
+    setFollowUp(clearChatSuggestionItems)
     setSelectedFollowUpId(null)
     const applySuggestions = (suggestions: ChatSuggestionItem[]): void => {
       setFollowUp(suggestions)

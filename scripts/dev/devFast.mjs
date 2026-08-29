@@ -19,6 +19,7 @@ import {
   webAgentBridgeHotReloadEnabled,
 } from './webAgentBridgeHotReload.mjs'
 import {
+  installedVelarosPackageDistFingerprint,
   isPathInside,
   linkedPackageDistFingerprint,
   linkedPackageExportsReady,
@@ -61,6 +62,7 @@ const DesktopSourceAliases = {
 const ElectronStopTimeoutMs = 5_000
 const ElectronKillTimeoutMs = 1_000
 const DevFastElectronPidFile = join(process.cwd(), 'node_modules/.cache/velaros-dev/electron.pid')
+const RendererDependencyFingerprintFile = 'renderer-platform-packages.sha256'
 const DesktopIncrementalBuildLock = '.velaros-workspace/desktop-build-incremental.lock'
 const PlatformPackageBuildLock = '.velaros-workspace/package-build.lock'
 const LinkedPackageBuildPollMs = 250
@@ -771,6 +773,21 @@ function delay(ms) {
   return new Promise((resolveDelay) => setTimeout(resolveDelay, ms))
 }
 
+async function prepareRendererDependencyCache(root, logger) {
+  const fingerprint = installedVelarosPackageDistFingerprint(root)
+  const stateDirectory = join(root, 'node_modules/.cache/velaros-dev')
+  const statePath = join(stateDirectory, RendererDependencyFingerprintFile)
+  const previous = await readFile(statePath, 'utf8').catch(() => '')
+  if (previous.trim() === fingerprint) return
+
+  // node_modules/.vite 只有可再生的 renderer 预构建产物。Platform dist 被本地覆盖后，继续复用
+  // 旧 optimized deps 会让源码、installed dist 与窗口里真正运行的代码互相矛盾。
+  await rm(join(root, 'node_modules/.vite'), { recursive: true, force: true })
+  await mkdir(stateDirectory, { recursive: true })
+  await writeFile(statePath, `${fingerprint}\n`)
+  logger.info('renderer dependency cache refreshed after Platform package changes')
+}
+
 async function startRendererAndElectron(options) {
   process.env.NODE_ENV_ELECTRON_VITE = 'development'
   if (options.electronArgs.length) {
@@ -1127,6 +1144,7 @@ async function main() {
   }
 
   await cleanupStaleElectronProcessGroup()
+  await prepareRendererDependencyCache(options.root, logger)
   await startRendererAndElectron(options)
 }
 

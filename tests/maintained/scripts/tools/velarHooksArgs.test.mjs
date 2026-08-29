@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { parseHookFlags } from '../../../../scripts/tools/velar-hooks-args.mjs'
+import {
+  parseHookFlags,
+  validateHookChoiceFlag,
+} from '../../../../scripts/tools/velar-hooks-args.mjs'
 
 test('boolean send flags do not consume the task message', () => {
   assert.deepEqual(
@@ -50,4 +53,26 @@ test('double dash makes every following token positional', () => {
     flags: { session: 's1' },
     rest: ['--literal', 'message'],
   })
+})
+
+test('choice flags reject stale values before a hook request is sent', () => {
+  assert.equal(
+    validateHookChoiceFlag({ 'run-profile': 'compact' }, 'run-profile', [
+      'compact',
+      'balanced',
+      'expanded',
+      'auto',
+    ]),
+    'compact'
+  )
+  assert.throws(
+    () =>
+      validateHookChoiceFlag({ 'run-profile': 'tiny' }, 'run-profile', [
+        'compact',
+        'balanced',
+        'expanded',
+        'auto',
+      ]),
+    /--run-profile must be one of: compact, balanced, expanded, auto\. Received: tiny/
+  )
 })

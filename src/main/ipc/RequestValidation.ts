@@ -419,7 +419,7 @@ const IpcRequestArgSchemas = {
       .regex(/^[A-Za-z0-9][A-Za-z0-9._~:/-]*$/u)
   ),
   [IpcChannel.Account_SubmitFeedback]: single(CloudFeedbackSubmissionSchema),
-  [IpcChannel.Account_OpenWebsitePage]: single(z.literal('register')),
+  [IpcChannel.Account_OpenWebsitePage]: single(z.enum(['register', 'privacy-product-improvement'])),
   [IpcChannel.Account_OpenAccountPage]: single(z.enum(['manageDevices', 'credits'])),
   [IpcChannel.Chat_PersistSessionWorkspacePayloads]: single(
     ChatPersistSessionPayloadsRequestSchema

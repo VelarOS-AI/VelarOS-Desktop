@@ -1,0 +1,5 @@
+@reference "../../../index.css";
+
+.dialog:global(.velar-dialog-content) {
+  width: min(92vw, 36rem);
+}

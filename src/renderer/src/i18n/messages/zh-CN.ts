@@ -1543,10 +1543,12 @@ export const zhCNMessages = {
     browserAutomationModeExternalLabel: '外部浏览器（CDP）',
     primaryColorLabel: '主色',
     primaryColorHint: '可任意选择系统界面主色；编辑器继续使用自己的配色体系。',
-    productAnalyticsLabel: '帮助改进 VelarOS',
-    productAnalyticsHint: '分享软件使用过程中的非隐私数据。',
+    productAnalyticsLabel: '帮助我们改进 VelarOS',
+    productAnalyticsHint:
+      '允许我们收集 VelarOS 运行时产生的错误与诊断信息，帮助我们改进稳定性。我们不会收集您的对话、文件内容等私人信息，详情请点击右侧按钮。',
     productAnalyticsDetails: '查看产品改进数据说明',
-    productAnalyticsNoticeDescription: '分享软件使用过程中的非隐私数据，可在“设置 > 偏好”关闭。',
+    productAnalyticsNoticeDescription:
+      '允许我们收集 VelarOS 运行过程中产生的错误与必要的运行诊断信息，帮助我们定位问题并改进稳定性。我们不会收集您的对话、文件内容等私人信息，您也可以随时关闭此功能。无论您如何选择，我们保证这是最后一次因此事打扰您。',
     productAnalyticsNoticeDecline: '拒绝',
     productAnalyticsNoticeAllow: '允许',
     advancedRuntimeLabel: '高级运行时',

@@ -2,7 +2,7 @@ import { homedir, release } from 'node:os'
 
 import { ScheduledTasksModId } from '@mods/scheduled-tasks'
 import { configureAppRuntimeFacts } from '@velaros-ai/agent'
-import { Log, toNullable } from '@velaros-ai/core'
+import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import { currentSystemPlatform as platformCompatibility } from '@velaros-ai/system'
@@ -21,11 +21,7 @@ import { velarHookBridgeReady } from '../hooks/VelarHookBridgeReady'
 import type { IpcAdapter } from '../ipc/Base'
 import { storagePathService } from '../storage/core/PathService'
 
-import {
-  type MainComposition,
-  resolveVelarHookEndpointFilePath,
-  type ServiceBundle,
-} from './Composition'
+import { type MainComposition, type ServiceBundle } from './Composition'
 import { createIpcAdapters } from './IpcAdapters'
 
 const CloudSessionHeartbeatMs = 60_000
@@ -95,9 +91,6 @@ class MainServices {
         : InactiveScheduledTasksLifecycle,
       hookServer: this.services.velarHookHttpServer,
       execution: this.services.executionService,
-      onHookEndpointChanged: (endpoint) => {
-        configureAppRuntimeFacts({ velarHookHttpUrl: toNullable(endpoint?.url) })
-      },
       onSessionLocked: () => {
         velarHookBridgeReady.reset()
         return this.stopAccountBoundInteractiveResources()
@@ -131,7 +124,6 @@ class MainServices {
       shell: platformCompatibility.getPreferredShellPath(process.env),
       homeDir: homedir(),
       userDataRoot: storagePathService.getElectronUserDataDir(),
-      velarHookEndpointFilePath: resolveVelarHookEndpointFilePath(),
     })
     // Ring 0 授权账本先灌内存：判定路径是同步查表，灌入前一律未授权（fail-closed），
     // 因此必须早于 kernel start 与 mod 装载，否则启动早期的能力调用会多问用户一次。

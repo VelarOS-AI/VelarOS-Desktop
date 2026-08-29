@@ -2,7 +2,10 @@ import { homedir } from 'node:os'
 import { dirname, isAbsolute, resolve } from 'node:path'
 
 import { AppError } from '@velaros-ai/core/error'
-import { shouldSkipProjectDirectory } from '@velaros-ai/project'
+import {
+  shouldRestrictProjectModelPathSegment,
+  shouldSkipProjectDirectory,
+} from '@velaros-ai/project'
 import { toPortableProjectRelativePath as toPortableRelativePath } from '@velaros-ai/project'
 import { currentSystemPlatform as platformCompatibility } from '@velaros-ai/system'
 
@@ -92,7 +95,9 @@ class WorkspacePaths {
    *
    * app 私有存档（archive/）物理上在执行根外，resolveWithinRoot 的根禁闭
    * 已天然挡掉——不再需要保留名黑名单。这里只拦截 shouldSkipProjectDirectory
-   * 覆盖的目录（如 .git、node_modules），防止模型绕过遍历排除、直接用绝对路径读写。
+   * 覆盖的私有目录（如 .git、node_modules），防止模型绕过遍历排除、直接用绝对路径读写。
+   * build/dist/out 仅属于默认遍历排除项；它们也可能是 scripts/build 这类源码目录，明确
+   * 指定路径时不能误判为权限禁区。
    */
   public assertPathIsModelVisible(inputPath: string): void {
     const resolvedPath = this.resolveWithinRoot(inputPath)
@@ -100,7 +105,9 @@ class WorkspacePaths {
     const relativePath = getRelativePathInsideRoot(rootPath, resolvedPath)
     const normalizedRelativePath = platformCompatibility.splitPathTextSegments(relativePath ?? '')
 
-    if (normalizedRelativePath.some((segment) => shouldSkipProjectDirectory(segment))) {
+    if (
+      normalizedRelativePath.some((segment) => shouldRestrictProjectModelPathSegment(segment))
+    ) {
       throw new AppError('PERMISSION', `路径属于工具排除目录，模型不可访问：${inputPath}`)
     }
   }

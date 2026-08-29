@@ -266,6 +266,57 @@ void describe('CloudAccountService startup request sharing', () => {
     }
   })
 
+  void test('limits product analytics uploads to one attempt per rolling 24 hours across restarts', async () => {
+    const originalNow = Date.now
+    let now = originalNow()
+    let lastAttemptAt: Nullable<number> = null
+    Date.now = () => now
+    try {
+      const requests: JsonRequestOptions[] = []
+      const tokens = {
+        ...createTokenStore(async () => null),
+        loadProductAnalyticsLastAttemptAt: async (): Promise<Nullable<number>> => lastAttemptAt,
+        saveProductAnalyticsLastAttemptAt: async (timestamp: number): Promise<void> => {
+          lastAttemptAt = timestamp
+        },
+      }
+      const createAnalyticsService = (): CloudAccountService =>
+        new CloudAccountService(
+          'https://cloud.example.com/api',
+          'https://velaros.example.com',
+          createHttp(async (options) => {
+            requests.push(options)
+            return { recorded: true }
+          }),
+          tokens,
+          async () => undefined,
+          fetch,
+          () => undefined,
+          new CloudSessionAccess(),
+          () => true,
+          () => undefined,
+          { appVersion: '1.2.3', platform: 'darwin', arch: 'arm64' }
+        )
+
+      const first = createAnalyticsService()
+      now += 90_000
+      await first.flushProductAnalytics()
+      assert.equal(requests.length, 1)
+      assert.equal(lastAttemptAt, now)
+
+      const restarted = createAnalyticsService()
+      now += 23 * 60 * 60_000
+      await restarted.flushProductAnalytics()
+      assert.equal(requests.length, 1)
+
+      now += 60 * 60_000
+      await restarted.flushProductAnalytics()
+      assert.equal(requests.length, 2)
+    } finally {
+      Date.now = originalNow
+    }
+  })
+
   void test('waits for thirty active minutes and an explicit choice before first upload', async () => {
     const originalNow = Date.now
     let now = originalNow()

@@ -74,4 +74,14 @@ function parseHookFlags(args) {
   return { flags, rest }
 }
 
-export { HookBooleanFlagNames, parseHookFlags }
+function validateHookChoiceFlag(flags, name, allowedValues) {
+  const rawValue = flags[name]
+  if (typeof rawValue !== 'string' || !rawValue.trim()) return undefined
+
+  const value = rawValue.trim()
+  if (allowedValues.includes(value)) return value
+
+  throw new Error(`--${name} must be one of: ${allowedValues.join(', ')}. Received: ${value}`)
+}
+
+export { HookBooleanFlagNames, parseHookFlags, validateHookChoiceFlag }

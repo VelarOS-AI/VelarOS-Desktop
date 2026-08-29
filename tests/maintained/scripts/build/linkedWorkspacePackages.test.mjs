@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path'
 import test from 'node:test'
 
 import {
+  installedVelarosPackageDistFingerprint,
   isLinkedPackageDistPath,
   linkedPackageDistFingerprint,
   linkedPackageExportsReady,
@@ -53,6 +54,36 @@ test('linked workspace packages are watched outside node_modules and become read
 
     await writeFile(resolve(packageRoot, 'dist/core/extra.js'), 'export const value = 1\n')
     assert.notEqual(linkedPackageDistFingerprint(entry), completeFingerprint)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('copied Platform package changes invalidate the renderer dependency fingerprint', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'velaros-installed-packages-'))
+  const desktopRoot = resolve(root, 'desktop')
+  const packageRoot = resolve(desktopRoot, 'node_modules/@velaros-ai/ui')
+  try {
+    await mkdir(resolve(packageRoot, 'dist'), { recursive: true })
+    await writeFile(
+      resolve(desktopRoot, 'package.json'),
+      JSON.stringify({ dependencies: { '@velaros-ai/ui': '0.2.24' } })
+    )
+    await writeFile(
+      resolve(packageRoot, 'package.json'),
+      JSON.stringify({
+        name: '@velaros-ai/ui',
+        version: '0.2.24',
+        exports: { '.': './dist/index.js' },
+      })
+    )
+    await writeFile(resolve(packageRoot, 'dist/index.js'), 'export const version = 1\n')
+
+    const before = installedVelarosPackageDistFingerprint(desktopRoot)
+    await writeFile(resolve(packageRoot, 'dist/index.js'), 'export const version = 2\n')
+    const after = installedVelarosPackageDistFingerprint(desktopRoot)
+
+    assert.notEqual(after, before)
   } finally {
     await rm(root, { recursive: true, force: true })
   }

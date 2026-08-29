@@ -136,6 +136,10 @@ import {
 import type { SessionSearchService } from './SessionSearchService'
 import { ChatStreamBridge } from './StreamBridge'
 import { chatStreamSnapshotStore } from './StreamSnapshots'
+import {
+  type HookPendingConfirmationProjection,
+  projectHookPendingConfirmation,
+} from './HookPendingConfirmationProjection'
 
 /** kernel 会话运行态（定型接口）+ hook 寻址回传字段。 */
 type ChatHookRuntimeStatus = Awaited<
@@ -150,10 +154,7 @@ type ChatHookRuntimeStatus = Awaited<
   /** 最近一次执行事件时间；从未执行时为 null。 */
   lastExecutionEventAt: Nullable<number>
   /** 待确认时附上的确认详情（headless 批准卡结果需要真实 cardId）。 */
-  pendingConfirmation?: {
-    message: string
-    userActionCards: Array<{ id: string; title: string; blocking: boolean; actionKinds: string[] }>
-  }
+  pendingConfirmation?: HookPendingConfirmationProjection
 }
 
 /**
@@ -638,9 +639,8 @@ class ChatService {
     const status = engineBinding
       ? await this.engineExecutionCoordinator.runtimeStatus(resolved.sessionId)
       : await this.kernelSessionBridge.runtimeStatus(resolved.sessionId)
-    // 待确认时附上确认详情(消息+内嵌卡片的 id/标题/动作 kind):headless 驱动要带
-    // cardResults 批准「读卡结果决定语义」的卡(proposal_review 等),没有真实 cardId
-    // 就只能瞎猜并被「卡片已过期」校验拒绝。只投影轻量字段,避免状态轮询payload膨胀。
+    // 待确认时附上与界面同源的完整卡片契约：headless 驱动不仅需要 cardId 和动作 kind，
+    // submit_form / submit_input 还必须知道 form 字段与 action 输入约束，否则只能翻 transcript 猜值。
     let pendingConfirmation: ChatHookRuntimeStatus['pendingConfirmation']
     if (status.hasPendingConfirmation) {
       const interaction = engineBinding
@@ -652,15 +652,10 @@ class ChatService {
           ).interaction
         : await this.kernelSessionBridge.pendingInteraction(resolved.sessionId, 'confirmation')
       if (interaction?.kind === 'confirmation') {
-        pendingConfirmation = {
-          message: interaction.message.slice(0, 600),
-          userActionCards: (interaction.userActionCards ?? []).map((card) => ({
-            id: card.id,
-            title: card.title,
-            blocking: card.blocking,
-            actionKinds: card.actions.map((action) => action.kind),
-          })),
-        }
+        pendingConfirmation = projectHookPendingConfirmation(
+          interaction.message,
+          interaction.userActionCards
+        )
       }
     }
     const activity = this.velarHookRuntime?.sessionExecutionActivity(resolved.sessionId)

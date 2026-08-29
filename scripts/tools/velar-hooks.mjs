@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, extname, join, resolve } from 'node:path'
 
-import { parseHookFlags } from './velar-hooks-args.mjs'
+import { parseHookFlags, validateHookChoiceFlag } from './velar-hooks-args.mjs'
 
 const EndpointFileName = 'velaros-hooks-endpoint.json'
 /**
@@ -93,7 +93,7 @@ Usage:
 
 发送配置（send / schedule-create，等价 UI composer 的选择，省略则用上下文默认）:
   --reasoning off|low|medium|high|ultra   思考力度 5 档
-  --run-profile tiny|compact|balanced|expanded|auto   运行模式
+  --run-profile compact|balanced|expanded|auto        运行模式
   --model ID                              指定模型
   --provider ID                           指定 provider
   --prompt-features a,b,c                  逗号分隔的提示词特性
@@ -244,9 +244,20 @@ function buildSendConfig(flags) {
       .split(',')
       .map((id) => id.trim())
       .filter(Boolean)
-  const reasoningLevel = optionalFlag(flags, 'reasoning')
+  const reasoningLevel = validateHookChoiceFlag(flags, 'reasoning', [
+    'off',
+    'low',
+    'medium',
+    'high',
+    'ultra',
+  ])
   if (reasoningLevel) config.reasoningLevel = reasoningLevel
-  const runProfile = optionalFlag(flags, 'run-profile')
+  const runProfile = validateHookChoiceFlag(flags, 'run-profile', [
+    'compact',
+    'balanced',
+    'expanded',
+    'auto',
+  ])
   if (runProfile) config.runProfile = runProfile
   const model = optionalFlag(flags, 'model')
   if (model) config.model = model

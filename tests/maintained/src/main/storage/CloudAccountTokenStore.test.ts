@@ -116,4 +116,19 @@ void describe('CloudAccountTokenStore secure-state envelope', () => {
       assert.equal(rejectionCount, 2)
     })
   })
+
+  void test('persists the product analytics upload rate limit across sign-out and restarts', async () => {
+    await withStorePaths(async ({ statePath }) => {
+      const secureStorage = new CountingSecureStorage()
+      const attemptedAt = Date.parse('2026-08-29T08:00:00.000Z')
+      const first = new CloudAccountTokenStore({ secureStorage, statePath })
+
+      assert.equal(await first.loadProductAnalyticsLastAttemptAt(), null)
+      await first.saveProductAnalyticsLastAttemptAt(attemptedAt)
+      await first.clear()
+
+      const restarted = new CloudAccountTokenStore({ secureStorage, statePath })
+      assert.equal(await restarted.loadProductAnalyticsLastAttemptAt(), attemptedAt)
+    })
+  })
 })

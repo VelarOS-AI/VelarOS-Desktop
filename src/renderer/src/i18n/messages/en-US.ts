@@ -1608,11 +1608,12 @@ export const enUSMessages = {
     browserAutomationModeExternalLabel: 'External browser (CDP)',
     primaryColorLabel: 'Primary color',
     primaryColorHint: 'Choose any system UI accent color. The editor keeps its own color system.',
-    productAnalyticsLabel: 'Help improve VelarOS',
-    productAnalyticsHint: 'Share non-private data from normal software use.',
+    productAnalyticsLabel: 'Help us improve VelarOS',
+    productAnalyticsHint:
+      'Allow VelarOS to collect error and diagnostic data generated while it runs so we can improve stability. We do not collect the contents of your conversations or files, or other private information. Select the button on the right for details.',
     productAnalyticsDetails: 'View product improvement data details',
     productAnalyticsNoticeDescription:
-      'Share non-private data from normal software use. You can turn this off in Settings > Preferences.',
+      'When enabled, VelarOS collects errors and necessary runtime diagnostic data generated while it runs so we can diagnose problems and improve stability. We do not collect the contents of your conversations or files, or other private information, and you can turn this off at any time. Whatever you choose, we promise this is the last time we will interrupt you about this.',
     productAnalyticsNoticeDecline: 'Decline',
     productAnalyticsNoticeAllow: 'Allow',
     advancedRuntimeLabel: 'Advanced runtime',
