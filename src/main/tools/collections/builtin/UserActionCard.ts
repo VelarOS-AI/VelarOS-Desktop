@@ -892,6 +892,23 @@ export function readConfirmationRejectionMessage(message: Nullable<string>): Nul
   return decodeConfirmationDecisionMessage(message).rejectionMessage
 }
 
+export function getUnavailablePromptFeatureActions(
+  cards: UserActionCard[],
+  ctx: ToolContext
+): ChatPromptFeatureId[] {
+  return [
+    ...new Set(
+      cards
+        .flatMap((card) =>
+          card.actions.flatMap((action) =>
+            action.kind === 'enable_prompt_features' ? action.promptFeatures : []
+          )
+        )
+        .filter((feature) => !ctx.promptFeatures.isAvailable(feature))
+    ),
+  ]
+}
+
 export function enablePromptFeatureActions(
   cards: UserActionCard[],
   results: UserActionCardResult[],
@@ -900,13 +917,14 @@ export function enablePromptFeatureActions(
   const approvedCardIds = new Set(
     results.filter((result) => result.approved).map((result) => result.cardId)
   )
-  const features = cards
+  const requestedFeatures = cards
     .filter((card) => approvedCardIds.has(card.id))
     .flatMap((card) =>
       card.actions.flatMap((action) =>
         action.kind === 'enable_prompt_features' ? action.promptFeatures : []
       )
     ) as ChatPromptFeatureId[]
+  const features = requestedFeatures.filter((feature) => ctx.promptFeatures.isAvailable(feature))
 
   if (isEmpty(features)) return ctx.codingSession.getEnabledPromptFeatures()
 

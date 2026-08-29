@@ -55,7 +55,7 @@ import {
   TurnRunner,
   WriteLeaseCoordinator,
 } from '@velaros-ai/agent'
-import type { ExecutionRecord } from '@velaros-ai/agent/protocol'
+import type { ChatPromptFeatureId, ExecutionRecord } from '@velaros-ai/agent/protocol'
 import { ElectronBrowserRuntime } from '@velaros-ai/browser/runtime'
 import { ComputerSidecarManager } from '@velaros-ai/computer/runtime'
 import { toNullable } from '@velaros-ai/core'
@@ -177,7 +177,8 @@ function createExecutionRuntime(
    * 缺省不注入时全链 no-op，上下文组装与会话生命周期逐字节不变。
    */
   agentModSeams?: AgentModSeamDispatcher,
-  getAgentModSurface: () => Nullable<AgentModSurfaceSnapshot> = () => null
+  getAgentModSurface: () => Nullable<AgentModSurfaceSnapshot> = () => null,
+  isPromptFeatureAvailable: (feature: ChatPromptFeatureId) => boolean = () => false
 ): ExecutionRuntime {
   const executionLimits = resolveAgentExecutionLimits(readAgentExecutionLimitOverrides())
   // 提示词段注册表显式持有（等价于 ContextBuilder 的默认注册表），供 mod 装载后追加声明段。
@@ -457,6 +458,7 @@ function createExecutionRuntime(
         workspaceKernelRegistry: workspaceRuntime.workspaceKernelRegistry,
         browserRuntime,
         computerRuntime,
+        isPromptFeatureAvailable,
       } as Parameters<ToolContextBuilder['buildToolContext']>[0]),
   }
   // K2 拆仓现形(2026-07-24):@velaros-ai/agent 改经 dist d.ts 消费后,此处泛型推断

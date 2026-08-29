@@ -47,6 +47,7 @@ const ToolCapabilitySlotNames = [
   'knowledge',
   'feedback',
   'browser',
+  'promptFeatures',
   'office',
   'scheduling',
   'computer',
@@ -60,7 +61,9 @@ type ToolCapabilitySlotName = (typeof ToolCapabilitySlotNames)[number]
 /** `'full'` = 整槽位放行；字符串数组 = 只放行这些成员，其余成员访问即抛错。 */
 type ToolCapabilitySlotGrant = 'full' | readonly string[]
 
-type ToolCapabilitySlotGrants = Readonly<Partial<Record<ToolCapabilitySlotName, ToolCapabilitySlotGrant>>>
+type ToolCapabilitySlotGrants = Readonly<
+  Partial<Record<ToolCapabilitySlotName, ToolCapabilitySlotGrant>>
+>
 
 /**
  * 权限位 → 能力槽位。
@@ -116,7 +119,11 @@ const ProjectCapabilitySlotGrants: ToolCapabilitySlotGrants = {
 const CategoryCapabilitySlotGrants: Readonly<Record<string, ToolCapabilitySlotGrants>> = {
   // 交互类工具的「通知」是这一页的产品语义（确认、提问、动作卡与通知），词表里没有对应动作位；
   // 只放行 sendNotification，绝不连带整个 system（否则一张动作卡就能跑命令）。
-  interaction: { system: ['sendNotification'], browser: ['isActive'] },
+  interaction: {
+    system: ['sendNotification'],
+    browser: ['isActive'],
+    promptFeatures: ['isAvailable'],
+  },
   // 方案评审要读用户给的方案文档；浏览器空间下该文档经 browser 工作区读取。
   planning: { browser: ['isActive', 'readFile'] },
   'agent-control': { governance: 'full' },

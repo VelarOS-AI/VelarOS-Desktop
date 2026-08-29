@@ -44,6 +44,7 @@ import type { ModelRuntimeComposition } from '@velaros-ai/model/node'
 import { app } from 'electron'
 
 import { createDesktopBundledAgentModSelection } from '../../mods'
+import { isDesktopPromptFeatureAvailable } from '../../shared/capabilities/DesktopPromptFeatures'
 import { selectDesktopBundledModMainContributions } from '../../mods/mainCatalog'
 import {
   BundledDesktopModMainTrustPolicy,
@@ -357,7 +358,9 @@ class MainComposition {
       // 通知服务唯一注入点：runtime 工厂内部自行 attach 到 contextHelper。
       systemNotificationService,
       agentModRuntime.hooks,
-      () => agentModRuntime.getSurfaceSnapshot()
+      () => agentModRuntime.getSurfaceSnapshot(),
+      (feature) =>
+        isDesktopPromptFeatureAvailable(feature, (modId) => agentModRuntime.isModActive(modId))
     )
     // mod 投影落点：工具注册表与提示词段注册表。内置轴 mod 的贡献 Desktop 已直连消费，
     // 这里只落 pack 贡献（投影与直连逐项等价，载荷对象同一性由 Loader 保证）。

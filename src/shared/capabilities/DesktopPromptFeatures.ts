@@ -156,6 +156,20 @@ export function getDesktopPromptFeaturesUnavailableForActiveMods(
 }
 
 /**
+ * 服务端 prompt feature 可用性门：有 owner Mod 的能力必须以真实激活报告为准。
+ *
+ * Composer 隐藏只负责展示体验，所有会写入会话 feature 的主进程路径仍须经过此门，
+ * 防止模型手工构造插件卡后绕过 Mod 启用态，产生没有工具实现的“幽灵能力”。
+ */
+export function isDesktopPromptFeatureAvailable(
+  feature: ChatPromptFeatureId,
+  isModActive: (modId: string) => boolean
+): boolean {
+  const ownerModId = DesktopPromptFeatureById.get(feature)?.ownerModId
+  return !ownerModId || isModActive(ownerModId)
+}
+
+/**
  * Desktop prompt feature 单源：目录成员去重后与按工作区常驻的内置协议合并。
  * Widget 覆盖系统、项目和浏览器工作区；HTML Live Preview 覆盖系统工作区。
  * 会话创建、持久化回读和能力回调统一经过此处。

@@ -17,6 +17,7 @@ import {
   enablePromptFeatureActions,
   guidedUserActionCardsSchema,
   hasBlockingUserActionCard,
+  getUnavailablePromptFeatureActions,
   normalizePresetUserActionCards,
   presetUserActionCardsSchema,
   readActionCardResults,
@@ -171,6 +172,17 @@ const showUserActionCards = defineVelaTool<ShowUserActionCardsInput>({
       }
 
     const userActionCards = buildResult.cards
+    const unavailablePromptFeatures = getUnavailablePromptFeatureActions(userActionCards, ctx)
+    if (!isEmpty(unavailablePromptFeatures))
+      return {
+        shown: false,
+        blocking: false,
+        error: 'prompt_features_unavailable',
+        unavailablePromptFeatures,
+        message:
+          '请求的插件能力当前不可用；对应 Mod 未启用，未展示卡片，也未修改会话能力。请先在 Mods 页面启用对应 Mod。',
+      }
+
     const blockingCards = userActionCards.filter((card) => card.blocking)
 
     if (!isEmpty(blockingCards)) {

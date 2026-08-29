@@ -25,6 +25,7 @@ import type {
   AgentModelInputModality,
   AgentWorkflowDefinition,
   AgentWorkflowRunResult,
+  ChatPromptFeatureId,
   ToolCategoryId,
   ToolConfirmationDecisionOptions,
   ToolSurfaceProfileId,
@@ -161,6 +162,8 @@ interface BuildToolContextArgs {
   workspaceKernelRegistry: ProjectKernelRegistry
   /** 当前任务级 workspace sandbox scope；仅宿主内部使用。 */
   workspaceSandbox?: ToolContext['workspaceSandbox']
+  /** Prompt feature 的服务端可用性门，由 Mod 激活报告等宿主真值驱动。 */
+  isPromptFeatureAvailable?: (feature: ChatPromptFeatureId) => boolean
   /** 当前任务级 host execution sandbox scope；仅宿主内部使用。 */
   hostSandbox?: ToolContext['hostSandbox']
   /** 浏览器运行时；没有时浏览器工具会不可用或报错。 */
@@ -878,6 +881,9 @@ class ToolContextBuilder {
       planningMode,
       hasProjectRoot,
       isBrowserModeActive,
+      promptFeatures: {
+        isAvailable: args.isPromptFeatureAvailable ?? (() => false),
+      },
       isToolSystemEnabled: (toolName) => !disabledToolNames.has(toolName),
       codingSession: args.codingSession,
       memory,

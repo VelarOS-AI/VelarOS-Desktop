@@ -8,6 +8,7 @@
 import type { ToolSchedulingApi } from '@mods/scheduled-tasks/main/tools/SchedulingContextTypes'
 import type { ToolSystemApi } from '@mods/system/main/context/SystemContextTypes'
 import type { KernelToolContext, ToolCodingSessionApi } from '@velaros-ai/agent'
+import type { ChatPromptFeatureId } from '@velaros-ai/agent/protocol'
 import type { OfficeHostApi } from '@velaros-ai/office/contracts'
 import type { ProjectReadFileResult, ProjectSandboxPort } from '@velaros-ai/project'
 import type { ProjectToolApi } from '@velaros-ai/project/agent'
@@ -130,6 +131,10 @@ interface DesktopToolContextExtensions {
   hasProjectRoot: () => boolean
   /** 当前产品作用域是否有可用的 Browser site runtime。 */
   isBrowserModeActive: () => boolean
+  /** Prompt feature 的服务端可用性门；owner Mod 未激活时必须拒绝写入会话。 */
+  promptFeatures: {
+    isAvailable: (feature: ChatPromptFeatureId) => boolean
+  }
   /** 记忆 API。 */
   memory: ToolMemoryApi
   /** 知识 API。 */
