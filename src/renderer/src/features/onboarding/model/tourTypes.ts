@@ -17,7 +17,13 @@ export interface TourStepDefinition {
   bodyKey: MessageKey
   ctaKey?: MessageKey
   location?: TourStepLocation
-  advance: { kind: 'next' }
+  advance:
+    | { kind: 'next' }
+    | {
+        kind: 'event'
+        eventName: string
+        detailMatches?: Readonly<Record<string, string>>
+      }
   missingAnchor?: 'skip' | 'center'
   placement?: 'top' | 'bottom' | 'left' | 'right' | 'auto'
   spotlightPadding?: number

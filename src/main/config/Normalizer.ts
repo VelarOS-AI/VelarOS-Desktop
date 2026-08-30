@@ -69,9 +69,6 @@ type PersistedProviderRuntimeConfigInput = NonNullable<
 >[number]
 type PersistedMcpServersConfigInput = NonNullable<PersistedSystemConfigInput>['mcpServers']
 
-const OpenAICompatibleGatewayProviderId = 'openai-compatible-gateway' satisfies ChatProviderId
-const LegacyOpenAICompatibleGatewayProviderId = 'freellmapi'
-
 /**
  * WS2 阶段 C 账本读开关两态守卫（非法/缺省交由调用方回落默认 verify）。
  *
@@ -482,18 +479,13 @@ class ConfigNormalizer {
   private normalizeProviderId(providerId?: LooseOptional<string>): Nullable<ChatProviderId> {
     if (!isString(providerId) || isBlank(providerId)) return null
 
-    const canonicalProviderId =
-      providerId === LegacyOpenAICompatibleGatewayProviderId
-        ? OpenAICompatibleGatewayProviderId
-        : providerId
-
     return this.providerCollection
       .listPresets()
       .some(
         (preset) =>
-          preset.id === canonicalProviderId && isDesktopModelProviderPresetSupported(preset)
+          preset.id === providerId && isDesktopModelProviderPresetSupported(preset)
       )
-      ? (canonicalProviderId as ChatProviderId)
+      ? (providerId as ChatProviderId)
       : null
   }
 

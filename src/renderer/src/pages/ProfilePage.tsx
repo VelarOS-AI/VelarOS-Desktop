@@ -75,6 +75,7 @@ export default function ProfilePage(): ReactElement {
   const [now] = useState(Date.now)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [rewards, setRewards] = useState<Nullable<CloudAccountRewardsSnapshot>>(null)
+  const [inviteLinkCopied, setInviteLinkCopied] = useState(false)
   const [openingAgentFeedback, setOpeningAgentFeedback] = useState(false)
   const [manualUpdateCheck, setManualUpdateCheck] = useState<'idle' | 'current' | 'error'>('idle')
   const desktopUpdate = useDesktopUpdateState()
@@ -97,6 +98,12 @@ export default function ProfilePage(): ReactElement {
       active = false
     }
   }, [accountId, getRewards])
+
+  useEffect(() => {
+    if (!inviteLinkCopied) return
+    const timeoutId = window.setTimeout(() => setInviteLinkCopied(false), 1800)
+    return () => window.clearTimeout(timeoutId)
+  }, [inviteLinkCopied])
 
   const updateChannelLabel = import.meta.env.DEV
     ? t('account.profileUpdateChannelDevelopment')
@@ -154,6 +161,19 @@ export default function ProfilePage(): ReactElement {
     void downloadDesktopUpdate().catch((error) => {
       Log.tag('ProfilePage').caught('manual Desktop update download failed', error)
     })
+  }
+
+  const copyInviteLink = async (): Promise<void> => {
+    const inviteUrl = rewards?.referral.inviteUrl
+    if (!inviteUrl) return
+
+    try {
+      await navigator.clipboard.writeText(inviteUrl)
+      setInviteLinkCopied(true)
+    } catch (error) {
+      setInviteLinkCopied(false)
+      Log.tag('ProfilePage').caught('copy invite link failed', error)
+    }
   }
 
   const openAgentFeedback = async (): Promise<void> => {
@@ -350,7 +370,7 @@ export default function ProfilePage(): ReactElement {
 
         {rewards && (
           <section className={styles.rewardsGrid}>
-            <article className={styles.rewardCard}>
+            <article className={styles.rewardCard} data-tour-id="profile-invite">
               <div className={styles.rewardCardHeader}>
                 <UsersThreeIcon size={20} />
                 <span>{t('account.profileReferral')}</span>
@@ -366,10 +386,20 @@ export default function ProfilePage(): ReactElement {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => void navigator.clipboard.writeText(rewards.referral.inviteUrl)}
+                  onClick={() => void copyInviteLink()}
                 >
-                  <CopyIcon size={14} />
-                  {t('account.profileCopyInvite')}
+                  {inviteLinkCopied ? (
+                    <CheckCircleIcon size={14} weight="fill" />
+                  ) : (
+                    <CopyIcon size={14} />
+                  )}
+                  <span aria-live="polite">
+                    {t(
+                      inviteLinkCopied
+                        ? 'account.profileInviteLinkCopied'
+                        : 'account.profileCopyInvite'
+                    )}
+                  </span>
                 </Button>
               </div>
               <small>
@@ -471,7 +501,7 @@ export default function ProfilePage(): ReactElement {
             </div>
           </section>
 
-          <section>
+          <section data-tour-id="profile-feedback">
             <div className={styles.sectionHeader}>
               <h3>{t('account.profileSoftwareBenefits')}</h3>
             </div>

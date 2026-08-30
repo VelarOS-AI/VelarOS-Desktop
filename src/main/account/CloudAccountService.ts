@@ -95,7 +95,12 @@ interface CloudAccountSessionStore {
   getDeviceId(): Promise<string>
   load(): Promise<Nullable<CloudPasswordSession>>
   save(session: CloudPasswordSession): Promise<void>
-  clear(): Promise<void>
+  saveIfCurrent?(
+    session: CloudPasswordSession,
+    expectedRefreshToken: string
+  ): Promise<boolean>
+  /** false 表示该账号仍被同机其他 VelarOS 产品使用，不应注销服务端共享会话。 */
+  clear(): Promise<void | boolean>
   loadOfflineRuntime?(): Promise<Nullable<CloudOfflineRuntimeCache>>
   saveOfflineRuntime?(runtime: CloudOfflineRuntimeCache): Promise<void>
   consumeOfflineActiveSeconds?(seconds: number): Promise<void>
@@ -266,8 +271,9 @@ export class CloudAccountService {
     await this.#sessionAccess.waitForTransition()
     this.#onFeatureAccess(null)
     this.#onAccountSnapshot(null)
-    await this.#mutateStoredSession(() => this.#tokens.clear())
-    if (session && deviceId) await this.#releaseOfflineSeat(session, deviceId)
+    const releaseSharedSession = await this.#mutateStoredSession(() => this.#tokens.clear())
+    if (session && deviceId && releaseSharedSession !== false)
+      await this.#releaseOfflineSeat(session, deviceId)
   }
 
   public signInWithGoogle(): Promise<CloudAccountSnapshot> {
@@ -723,8 +729,9 @@ export class CloudAccountService {
     this.#requireConfigured()
     await this.#sessionMutationTail
     const revision = this.#sessionRevision
-    const session = this.#session ?? (await this.#loadStoredSession(revision))
+    const storedSession = await this.#loadStoredSession(revision)
     if (revision !== this.#sessionRevision) return this.#requireSession()
+    const session = storedSession ?? this.#session
     if (!session) {
       if (this.#pendingSessionInvalidation) {
         const reason = this.#pendingSessionInvalidation
@@ -799,8 +806,7 @@ export class CloudAccountService {
       }
       throw error
     }
-    await this.#storeSession(session, revision)
-    return session
+    return this.#storeSession(session, revision, refreshToken)
   }
 
   async #storeNewSession(session: CloudPasswordSession): Promise<void> {
@@ -821,14 +827,29 @@ export class CloudAccountService {
     })
   }
 
-  async #storeSession(session: CloudPasswordSession, revision: number): Promise<void> {
+  async #storeSession(
+    session: CloudPasswordSession,
+    revision: number,
+    expectedRefreshToken: string
+  ): Promise<CloudPasswordSession> {
+    let resolvedSession = session
     await this.#mutateStoredSession(async () => {
       this.#assertCurrentSessionRevision(revision)
-      await this.#tokens.save(session)
+      if (
+        this.#tokens.saveIfCurrent
+        && !(await this.#tokens.saveIfCurrent(session, expectedRefreshToken))
+      ) {
+        const current = await this.#tokens.load()
+        if (!current) throw new AppError('STALE_SESSION', '登录状态已被更新。')
+        resolvedSession = current
+      } else if (!this.#tokens.saveIfCurrent) {
+        await this.#tokens.save(session)
+      }
       this.#assertCurrentSessionRevision(revision)
       this.#storedSessionLoadAllowed = true
-      this.#session = session
+      this.#session = resolvedSession
     })
+    return resolvedSession
   }
 
   #applySnapshot(snapshot: CloudAccountSnapshot): void {
@@ -862,6 +883,17 @@ export class CloudAccountService {
   }
 
   async #signOutIfCurrent(lease: CloudAccountSessionLease): Promise<boolean> {
+    const storedSession = await this.#tokens.load()
+    if (
+      storedSession
+      && (
+        storedSession.accessToken !== lease.session.accessToken
+        || storedSession.refreshToken !== lease.session.refreshToken
+      )
+    ) {
+      this.#session = storedSession
+      return false
+    }
     try {
       this.#assertCurrentSessionLease(lease)
     } catch (error) {

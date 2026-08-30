@@ -435,7 +435,7 @@ export default function ModsPage(): ReactElement {
           <p className={styles.stateText}>{t('modsPage.empty')}</p>
         )}
 
-        <div className={styles.modList}>
+        <div className={styles.modList} data-tour-id="mod-configuration">
           {displayedPacks.map((pack) => (
             <ModCard
               key={pack.id}

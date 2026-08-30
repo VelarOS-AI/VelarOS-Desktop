@@ -32,6 +32,84 @@ function listInstalledVelarosPackageRoots(desktopRoot) {
   })
 }
 
+function parsePlainSemver(value) {
+  const match = /^(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?$/.exec(value.trim())
+  return match ? match.slice(1).map(Number) : null
+}
+
+function comparePlainSemver(left, right) {
+  for (let index = 0; index < 3; index += 1) {
+    if (left[index] !== right[index]) return left[index] - right[index]
+  }
+  return 0
+}
+
+function listDesktopManifestRoots(desktopRoot) {
+  const roots = [desktopRoot]
+  const packagesRoot = resolve(desktopRoot, 'packages')
+  if (!existsSync(packagesRoot)) return roots
+
+  for (const entry of readdirSync(packagesRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    const packageRoot = resolve(packagesRoot, entry.name)
+    if (existsSync(resolve(packageRoot, 'package.json'))) roots.push(packageRoot)
+  }
+  return roots
+}
+
+/** Desktop 只用 exact / caret / tilde 声明内部包；开发启动只校验这三个可判定范围。 */
+function installedVersionSatisfiesSpec(version, spec) {
+  const normalizedSpec = spec.trim()
+  if (/^(workspace:|file:|link:)/.test(normalizedSpec)) return true
+
+  const operator = normalizedSpec.startsWith('^') || normalizedSpec.startsWith('~')
+    ? normalizedSpec[0]
+    : ''
+  const minimum = parsePlainSemver(operator ? normalizedSpec.slice(1) : normalizedSpec)
+  const installed = parsePlainSemver(version)
+  if (!minimum || !installed) return version === normalizedSpec
+  if (!operator) return comparePlainSemver(installed, minimum) === 0
+  if (comparePlainSemver(installed, minimum) < 0) return false
+
+  if (operator === '~') return installed[0] === minimum[0] && installed[1] === minimum[1]
+  if (minimum[0] > 0) return installed[0] === minimum[0]
+  if (minimum[1] > 0) return installed[0] === 0 && installed[1] === minimum[1]
+  return installed[0] === 0 && installed[1] === 0 && installed[2] === minimum[2]
+}
+
+function assertInstalledVelarosPackageVersions(desktopRoot) {
+  const mismatches = listDesktopManifestRoots(desktopRoot).flatMap((manifestRoot) => {
+    const manifest = JSON.parse(readFileSync(resolve(manifestRoot, 'package.json'), 'utf8'))
+    const declared = { ...(manifest.dependencies ?? {}), ...(manifest.devDependencies ?? {}) }
+    const owner = relative(desktopRoot, manifestRoot) || '.'
+
+    return Object.entries(declared)
+      .filter(([name]) => name.startsWith('@velaros-ai/'))
+      .flatMap(([name, spec]) => {
+        const localPackageRoot = resolve(manifestRoot, 'node_modules', name)
+        const rootPackageRoot = resolve(desktopRoot, 'node_modules', name)
+        const installedRoot = existsSync(localPackageRoot) ? localPackageRoot : rootPackageRoot
+        const installed = existsSync(resolve(installedRoot, 'package.json'))
+          ? JSON.parse(readFileSync(resolve(realpathSync(installedRoot), 'package.json'), 'utf8')).version
+          : undefined
+        if (
+          typeof installed === 'string' &&
+          installedVersionSatisfiesSpec(installed, String(spec))
+        ) {
+          return []
+        }
+        return [`${owner} / ${name}：声明 ${spec}，当前 ${installed ?? '未安装'}`]
+      })
+  })
+
+  if (mismatches.length > 0) {
+    throw new Error(
+      `Platform 依赖没有同步，继续启动会运行旧组件：\n- ${mismatches.join('\n- ')}\n` +
+        '请先执行 bun install，再重新启动 Desktop。'
+    )
+  }
+}
+
 function collectExportTargets(value, targets = []) {
   if (typeof value === 'string') {
     if (value.startsWith('./dist/') && !value.includes('*')) targets.push(value)
@@ -121,6 +199,7 @@ function isLinkedPackageDistPath(path, entries) {
 }
 
 export {
+  assertInstalledVelarosPackageVersions,
   isLinkedPackageDistPath,
   isPathInside,
   installedVelarosPackageDistFingerprint,

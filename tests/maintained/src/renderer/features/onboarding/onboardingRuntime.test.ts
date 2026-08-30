@@ -6,15 +6,30 @@ import { NewUserTour } from '../../../../../../src/renderer/src/features/onboard
 void describe('new user tour', () => {
   void test('keeps the stable first-run tour short and deterministic', () => {
     assert.equal(NewUserTour.id, 'new-user')
-    assert.equal(NewUserTour.version, 45)
+    assert.equal(NewUserTour.version, 50)
     assert.deepEqual(
       NewUserTour.steps.map((step) => step.id),
-      ['welcome', 'workspace-groups', 'background-work', 'model-setup', 'plugins', 'mods']
+      [
+        'welcome',
+        'open-settings',
+        'model-setup',
+        'plugins',
+        'open-mod-menu',
+        'open-mods',
+        'mods',
+        'open-chat',
+        'workspace-picker',
+        'workspace-island',
+        'profile-feedback',
+        'profile-invite',
+      ]
     )
   })
 
-  void test('uses direct product destinations without executing live tasks', () => {
-    assert.deepEqual(NewUserTour.steps.at(-1)?.location, { page: 'mods' })
+  void test('walks through configuration and a workspace before ending on the profile page', () => {
+    assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'open-settings')?.location, {
+      page: 'chat',
+    })
     assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'model-setup')?.location, {
       page: 'settings',
       settingsTab: 'model',
@@ -24,9 +39,57 @@ void describe('new user tour', () => {
       page: 'settings',
       settingsTab: 'plugins',
     })
+    assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'mods')?.location, {
+      page: 'mods',
+    })
+    assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'open-chat')?.location, {
+      page: 'mods',
+    })
+    assert.equal(
+      NewUserTour.steps.find((step) => step.id === 'mods')?.anchorId,
+      'mod-configuration'
+    )
+    assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'profile-feedback')?.location, {
+      page: 'profile',
+    })
+    assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'profile-invite')?.location, {
+      page: 'profile',
+    })
+    assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'workspace-picker')?.location, {
+      page: 'chat',
+    })
+    assert.deepEqual(NewUserTour.steps.at(-1)?.location, { page: 'profile' })
+  })
 
-    for (const step of NewUserTour.steps) {
-      assert.equal(step.advance.kind, 'next')
-    }
+  void test('advances from the actual Settings, Mod entry, and workspace events', () => {
+    assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'open-settings')?.advance, {
+      kind: 'event',
+      eventName: 'velaros:onboarding-sidebar-page-selected',
+      detailMatches: { page: 'settings' },
+    })
+    assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'workspace-picker')?.advance, {
+      kind: 'event',
+      eventName: 'velaros:onboarding-workspace-demo-selected',
+    })
+    assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'open-chat')?.advance, {
+      kind: 'event',
+      eventName: 'velaros:onboarding-sidebar-page-selected',
+      detailMatches: { page: 'chat' },
+    })
+    assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'open-mod-menu')?.advance, {
+      kind: 'event',
+      eventName: 'velaros:onboarding-sidebar-account-menu-opened',
+    })
+    assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'open-mods')?.advance, {
+      kind: 'event',
+      eventName: 'velaros:onboarding-sidebar-page-selected',
+      detailMatches: { page: 'mods' },
+    })
+
+    assert.equal(
+      NewUserTour.steps.find((step) => step.id === 'workspace-island')?.anchorId,
+      'workspace-dock'
+    )
+    assert.equal(NewUserTour.steps.at(-1)?.anchorId, 'profile-invite')
   })
 })

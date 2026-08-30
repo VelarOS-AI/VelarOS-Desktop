@@ -25,6 +25,7 @@ export const TourAnchorSelectors = {
   'sidebar-folder-archive-confirm': '[data-tour-id="sidebar-folder-archive-confirm"]',
   /** 侧边栏底部账号入口（重开新手引导的入口）。 */
   'sidebar-account': '[data-tour-id="sidebar-account"]',
+  'sidebar-account-mods': '[data-tour-id="sidebar-account-mods"]',
   'sidebar-account-archive': '[data-tour-id="sidebar-account-archive"]',
   'sidebar-account-tour': '[data-tour-id="sidebar-account-tour"]',
   'sidebar-desktop-update': '[data-tour-id="sidebar-desktop-update"]',
@@ -38,6 +39,11 @@ export const TourAnchorSelectors = {
   'settings-navigation': '[data-tour-id="settings-navigation"]',
   /** 插件市场里的单个插件卡片。 */
   'plugin-marketplace-options': '[data-tour-id="plugin-marketplace-options"]',
+  /** 独立 Mod 配置页标题下方的完整 Mod 内容列表。 */
+  'mod-configuration': '[data-tour-id="mod-configuration"]',
+  /** 账户页里的反馈操作与邀请卡片。 */
+  'profile-feedback': '[data-tour-id="profile-feedback"]',
+  'profile-invite': '[data-tour-id="profile-invite"]',
   /** 用户主动选择后才进入的进阶功能实际页面。 */
   'scheduled-task-options': '[data-tour-id="scheduled-task-options"]',
   'scheduled-task-create': '[data-tour-id="scheduled-task-create"]',

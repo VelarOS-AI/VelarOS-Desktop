@@ -200,14 +200,14 @@ export function getLiveTraceSummary(
         : translateMessage(locale, 'trace.liveCompleted')
     case 'turn-context':
       return latest.turn
-        ? `${translateMessage(locale, 'status.phasePreparing')} · ${translateMessage(
+        ? `${translateMessage(locale, 'status.phaseBuildingPrompt')} · ${translateMessage(
             locale,
             'status.turn',
             {
               count: latest.turn,
             }
           )}`
-        : translateMessage(locale, 'status.phasePreparing')
+        : translateMessage(locale, 'status.phaseBuildingPrompt')
     case 'turn-start':
       return latest.turn
         ? `${translateMessage(locale, 'trace.liveProcessing')} · ${translateMessage(

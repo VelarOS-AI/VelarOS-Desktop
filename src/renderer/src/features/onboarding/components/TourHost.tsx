@@ -162,6 +162,31 @@ export function TourHost(): Nullable<ReactElement> {
     if (status === 'running') ensureStepLocation()
   }, [status, stepIndex, ensureStepLocation])
 
+  // 需要用户亲手操作的步骤由真实界面事件推进；浮层的“下一步”仍保留为无阻塞兜底。
+  useEffect(() => {
+    const advance = currentStep?.advance
+    if (status !== 'running' || advance?.kind !== 'event') return
+
+    const handleAdvanceEvent = (event: Event): void => {
+      const expected = advance.detailMatches
+      if (expected) {
+        const detail = (event as CustomEvent<unknown>).detail
+        if (!detail || typeof detail !== 'object') return
+        if (
+          !Object.entries(expected).every(
+            ([key, value]) => (detail as Record<string, unknown>)[key] === value
+          )
+        )
+          return
+      }
+
+      advanceTour()
+    }
+
+    window.addEventListener(advance.eventName, handleAdvanceEvent)
+    return () => window.removeEventListener(advance.eventName, handleAdvanceEvent)
+  }, [currentStep, status])
+
   const handleSkipTour = useMemoizedFn((): void => {
     skipTour()
   })

@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react'
 import { Log } from '@velaros-ai/core'
@@ -16,6 +17,7 @@ import type { CloudWebsitePageTarget } from '@velaros/ipc'
 
 import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useTimerScope } from '@hooks/generic'
+import { CloudSignInDialog } from '@/components/shell/sidebar/CloudSignInDialog'
 import { rendererIpc, rendererIpcAvailable } from '@/ipc'
 
 import {
@@ -37,10 +39,12 @@ interface CloudFeatureAccess extends CloudFeatureAccessSnapshot {
 
 interface CloudAccountContextValue {
   readonly state: CloudAccountState
-  readonly refresh: () => Promise<void>
+  readonly refresh: () => Promise<CloudAccountState>
   readonly signIn: (email: string, password: string) => Promise<void>
   readonly signInWithGoogle: () => Promise<void>
   readonly signOut: () => Promise<void>
+  /** Velar 聊天等账号能力按需调用；外部引擎会话不经过这里。 */
+  readonly requestSignIn: () => Promise<boolean>
   readonly submitFeedback: (input: FeedbackSubmission) => Promise<{ readonly id: string }>
   readonly getRewards: () => Promise<CloudAccountRewardsSnapshot>
   readonly updateManagedModelSelection: (model: string) => Promise<void>
@@ -111,29 +115,42 @@ export function CloudAccountProvider({
   const { advancedRuntime } = useAppConfig()
   const heartbeatTimers = useTimerScope('CloudAccountProvider.sessionHeartbeat')
   const [state, setState] = useState<CloudAccountState>({ status: 'loading' })
+  const [signInDialogOpen, setSignInDialogOpen] = useState(false)
+  const pendingSignInRef = useRef<Nullable<{
+    readonly promise: Promise<boolean>
+    readonly resolve: (signedIn: boolean) => void
+  }>>(null)
   const previewEnabled =
     import.meta.env.DEV &&
     new URLSearchParams(location.search).get(CloudAccountPreviewQueryKey) === 'active'
 
-  const refresh = useCallback(async (): Promise<void> => {
+  const refresh = useCallback(async (): Promise<CloudAccountState> => {
     if (previewEnabled) {
-      setState({ status: 'ready', snapshot: CloudAccountPreviewSnapshot, isPreview: true })
-      return
+      const next: CloudAccountState = {
+        status: 'ready',
+        snapshot: CloudAccountPreviewSnapshot,
+        isPreview: true,
+      }
+      setState(next)
+      return next
     }
 
     const bridge = readCloudAccountBridge()
     if (!bridge) {
-      setState({ status: 'signed-out' })
-      return
+      const next: CloudAccountState = { status: 'signed-out' }
+      setState(next)
+      return next
     }
 
     setState({ status: 'loading' })
     try {
       const snapshot = await bridge.getSnapshot()
-      setState({ status: 'ready', snapshot, isPreview: false })
+      const next: CloudAccountState = { status: 'ready', snapshot, isPreview: false }
+      setState(next)
+      return next
     } catch (error) {
       Log.tag('cloud-account').warn('Failed to load the cloud account snapshot', error)
-      setState(
+      const next: CloudAccountState =
         error instanceof AppError && error.code === 'DEVICE_REVOKED'
           ? { status: 'signed-out', reason: 'device-revoked' }
           : error instanceof AppError && error.code === 'SESSION_REPLACED'
@@ -141,7 +158,8 @@ export function CloudAccountProvider({
             : error instanceof AppError && error.code === 'AUTH'
               ? { status: 'signed-out' }
               : { status: 'local-only' }
-      )
+      setState(next)
+      return next
     }
   }, [previewEnabled])
 
@@ -182,6 +200,30 @@ export function CloudAccountProvider({
     }
     setState({ status: 'signed-out' })
   }, [previewEnabled])
+
+  const settleSignInRequest = useCallback((signedIn: boolean): void => {
+    const pending = pendingSignInRef.current
+    pendingSignInRef.current = null
+    pending?.resolve(signedIn)
+  }, [])
+
+  const requestSignIn = useCallback((): Promise<boolean> => {
+    if (state.status === 'ready') return Promise.resolve(true)
+    if (pendingSignInRef.current) return pendingSignInRef.current.promise
+    let resolveRequest: (signedIn: boolean) => void = () => undefined
+    const promise = new Promise<boolean>((resolve) => {
+      resolveRequest = resolve
+    })
+    pendingSignInRef.current = { promise, resolve: resolveRequest }
+    void refresh().then((refreshed) => {
+      if (refreshed.status === 'ready') {
+        settleSignInRequest(true)
+        return
+      }
+      setSignInDialogOpen(true)
+    })
+    return promise
+  }, [refresh, settleSignInRequest, state.status])
 
   const invokeAuthenticated = useCallback(async <T,>(operation: () => Promise<T>): Promise<T> => {
     try {
@@ -374,6 +416,7 @@ export function CloudAccountProvider({
     signIn,
     signInWithGoogle,
     signOut,
+    requestSignIn,
     submitFeedback,
     getRewards,
     updateManagedModelSelection,
@@ -381,7 +424,19 @@ export function CloudAccountProvider({
     openAccountPage,
   }
 
-  return <CloudAccountContext.Provider value={value}>{children}</CloudAccountContext.Provider>
+  return (
+    <CloudAccountContext.Provider value={value}>
+      {children}
+      <CloudSignInDialog
+        open={signInDialogOpen}
+        onOpenChange={(open) => {
+          setSignInDialogOpen(open)
+          if (!open && state.status !== 'ready') settleSignInRequest(false)
+        }}
+        onSignedIn={() => settleSignInRequest(true)}
+      />
+    </CloudAccountContext.Provider>
+  )
 }
 
 export function useCloudAccount(): CloudAccountContextValue {

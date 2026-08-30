@@ -5,12 +5,74 @@ import { join, resolve } from 'node:path'
 import test from 'node:test'
 
 import {
+  assertInstalledVelarosPackageVersions,
   installedVelarosPackageDistFingerprint,
   isLinkedPackageDistPath,
   linkedPackageDistFingerprint,
   linkedPackageExportsReady,
   listLinkedVelarosPackageRoots,
 } from '../../../../scripts/build/linkedWorkspacePackages.mjs'
+
+test('development startup rejects stale installed Platform package versions', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'velaros-stale-installed-package-'))
+  const desktopRoot = resolve(root, 'desktop')
+  const packageRoot = resolve(desktopRoot, 'node_modules/@velaros-ai/ui')
+  try {
+    await mkdir(packageRoot, { recursive: true })
+    await writeFile(
+      resolve(desktopRoot, 'package.json'),
+      JSON.stringify({ dependencies: { '@velaros-ai/ui': '^0.2.26' } })
+    )
+    await writeFile(
+      resolve(packageRoot, 'package.json'),
+      JSON.stringify({ name: '@velaros-ai/ui', version: '0.2.25' })
+    )
+
+    assert.throws(
+      () => assertInstalledVelarosPackageVersions(desktopRoot),
+      /声明 \^0\.2\.26，当前 0\.2\.25/
+    )
+    await writeFile(
+      resolve(packageRoot, 'package.json'),
+      JSON.stringify({ name: '@velaros-ai/ui', version: '0.2.26' })
+    )
+    assert.doesNotThrow(() => assertInstalledVelarosPackageVersions(desktopRoot))
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('development startup rejects stale Platform packages nested in a workspace', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'velaros-stale-workspace-package-'))
+  const desktopRoot = resolve(root, 'desktop')
+  const workspaceRoot = resolve(desktopRoot, 'packages/ipc')
+  const rootPackage = resolve(desktopRoot, 'node_modules/@velaros-ai/model')
+  const nestedPackage = resolve(workspaceRoot, 'node_modules/@velaros-ai/model')
+  try {
+    await mkdir(rootPackage, { recursive: true })
+    await mkdir(nestedPackage, { recursive: true })
+    await writeFile(resolve(desktopRoot, 'package.json'), JSON.stringify({ workspaces: ['packages/*'] }))
+    await writeFile(
+      resolve(workspaceRoot, 'package.json'),
+      JSON.stringify({ dependencies: { '@velaros-ai/model': '^0.4.12' } })
+    )
+    await writeFile(
+      resolve(rootPackage, 'package.json'),
+      JSON.stringify({ name: '@velaros-ai/model', version: '0.4.12' })
+    )
+    await writeFile(
+      resolve(nestedPackage, 'package.json'),
+      JSON.stringify({ name: '@velaros-ai/model', version: '0.4.11' })
+    )
+
+    assert.throws(
+      () => assertInstalledVelarosPackageVersions(desktopRoot),
+      /packages\/ipc \/ @velaros-ai\/model：声明 \^0\.4\.12，当前 0\.4\.11/
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
 
 test('linked workspace packages are watched outside node_modules and become ready atomically', async () => {
   const root = await mkdtemp(join(tmpdir(), 'velaros-linked-packages-'))

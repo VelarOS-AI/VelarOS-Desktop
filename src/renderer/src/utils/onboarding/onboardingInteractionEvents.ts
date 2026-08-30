@@ -8,7 +8,8 @@ import {
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
-const OnboardingWorkspaceDemoSelectedEventName = 'velaros:onboarding-workspace-demo-selected'
+export const OnboardingWorkspaceDemoSelectedEventName =
+  'velaros:onboarding-workspace-demo-selected'
 const OnboardingProjectBoundEventName = 'velaros:onboarding-project-bound'
 export const OnboardingBrowserPageChoiceSelectedEventName =
   'velaros:onboarding-browser-page-choice-selected'
@@ -31,7 +32,10 @@ const OnboardingSidebarDemoFolderArchivedEventName =
   'velaros:onboarding-sidebar-demo-folder-archived'
 const OnboardingSidebarDemoFolderRestoredEventName =
   'velaros:onboarding-sidebar-demo-folder-restored'
-const OnboardingSidebarPageSelectedEventName = 'velaros:onboarding-sidebar-page-selected'
+export const OnboardingSidebarPageSelectedEventName =
+  'velaros:onboarding-sidebar-page-selected'
+export const OnboardingSidebarAccountMenuOpenedEventName =
+  'velaros:onboarding-sidebar-account-menu-opened'
 
 interface SidebarPageSelectedDetail {
   /** 页面注册表 id；Mod 页面同样通过这条事件进入按需教学。 */
@@ -110,6 +114,10 @@ export function dispatchOnboardingSidebarPageSelected(page: string): void {
       detail: { page: normalizedPage },
     })
   )
+}
+
+export function dispatchOnboardingSidebarAccountMenuOpened(): void {
+  window.dispatchEvent(new CustomEvent(OnboardingSidebarAccountMenuOpenedEventName))
 }
 
 export function dispatchOnboardingWorkspaceDemoSelected(space: WorkspaceSpaceKind): void {

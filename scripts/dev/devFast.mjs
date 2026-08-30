@@ -19,6 +19,7 @@ import {
   webAgentBridgeHotReloadEnabled,
 } from './webAgentBridgeHotReload.mjs'
 import {
+  assertInstalledVelarosPackageVersions,
   installedVelarosPackageDistFingerprint,
   isPathInside,
   linkedPackageDistFingerprint,
@@ -1126,6 +1127,7 @@ async function main() {
   const options = parseArgs(argv)
 
   const logger = createLogger(options.logLevel)
+  assertInstalledVelarosPackageVersions(options.root)
   const elapsedMs = await buildElectronEntrypoints(options)
   logger.info(`electron main/preload built with esbuild in ${elapsedMs}ms`)
 

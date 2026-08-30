@@ -14,6 +14,10 @@ import {
 import { AnchoredPopover } from '@velaros-ai/ui/primitives/overlays/AnchoredPopover'
 import { BubbleTooltip } from '@velaros-ai/ui/primitives/overlays/Tooltip'
 
+import {
+  dispatchOnboardingSidebarAccountMenuOpened,
+  dispatchOnboardingSidebarPageSelected,
+} from '@utils/onboarding/onboardingInteractionEvents'
 import type { PageId } from '@/config/pages.config'
 import { requestTourStart } from '@/features/onboarding/model/tourController'
 import { NewUserTour } from '@/features/onboarding/tours/newUserTour'
@@ -70,6 +74,12 @@ export function SidebarAccountMenu({
   const navigate = (page: PageId): void => {
     setOpen(false)
     onNavigate(page)
+    dispatchOnboardingSidebarPageSelected(page)
+  }
+
+  const handleOpenChange = (nextOpen: boolean): void => {
+    setOpen(nextOpen)
+    if (nextOpen) dispatchOnboardingSidebarAccountMenuOpened()
   }
 
   useEffect(() => {
@@ -96,7 +106,7 @@ export function SidebarAccountMenu({
     <div className={styles.footer} data-collapsed={collapsed}>
       <AnchoredPopover
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={handleOpenChange}
         side="top"
         // 面板比触发器窄，`start` 会让它贴着侧边栏左内边距、右边空一截（真机上看着是歪的）。
         // `center` 让它对齐触发器中线，也就是居中于侧边栏。

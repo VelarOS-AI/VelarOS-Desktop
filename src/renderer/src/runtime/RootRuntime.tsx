@@ -16,7 +16,6 @@ import { I18nProvider, StaticI18nProvider } from '@/i18n/provider'
 import { AppConfigProvider } from '../hooks/app/provider/AppConfigProvider'
 
 import { CloudAccountProvider } from './account/CloudAccountContext'
-import { CloudAuthenticationGate } from './account/CloudAuthenticationGate'
 import { ModelPricingProvider } from './pricing/ModelPricingContext'
 import { StartupSequence } from './StartupSequence'
 
@@ -39,17 +38,15 @@ function RootRuntime(): ReactElement {
         <DesktopModRuntimeProviders>
           <I18nProvider>
             <CloudAccountProvider>
-              {/* 全局渲染兜底：连登录门禁也在边界内，避免账户页异常导致白屏。 */}
+              {/* 账号按能力使用时再登录；应用壳、项目与本地能力始终可以匿名启动。 */}
               <RenderErrorBoundary
                 scope="app-shell"
                 selfHeal={renderErrorSelfHealPort}
                 fallback={(error) => <AppShellRenderFailureResult error={error} />}
               >
-                <CloudAuthenticationGate>
-                  <ModelPricingProvider>
-                    <StartupSequence />
-                  </ModelPricingProvider>
-                </CloudAuthenticationGate>
+                <ModelPricingProvider>
+                  <StartupSequence />
+                </ModelPricingProvider>
               </RenderErrorBoundary>
             </CloudAccountProvider>
           </I18nProvider>

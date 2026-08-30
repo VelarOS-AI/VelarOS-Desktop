@@ -39,6 +39,7 @@ import {
 } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import type { ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
 import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
+import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 import { filterDesktopPromptFeaturesForScope } from '@/runtime/conversation/desktopPromptFeaturePolicy'
 
 import type { UseChatPageComposerSurfaceParams } from './composerSurfaceParams'
@@ -112,6 +113,7 @@ export function useChatPageComposerDraftQueueSubmission(
   }: UseChatPageComposerSurfaceParams,
   engineSession: ChatComposerEngineSession
 ): UseChatPageComposerDraftQueueSubmissionReturn {
+  const { requestSignIn } = useCloudAccount()
   const { abandonInFlightRequests, completeIfActive, isActive, start } = useMonotonicAsyncRequest()
   const composerDraftScopeKey = resolveChatComposerWorkspaceContextDraftScopeKey(currentSession)
 
@@ -334,10 +336,17 @@ export function useChatPageComposerDraftQueueSubmission(
     validateBeforeSend,
   })
 
+  const submitAuthenticatedComposerDraft = useMemoizedFn(
+    async (input: Parameters<typeof submitComposerDraft>[0]): Promise<boolean> => {
+      if (!engineSession.active && !(await requestSignIn())) return false
+      return submitComposerDraft(input)
+    }
+  )
+
   const continueGoal = useMemoizedFn(async (input: string): Promise<boolean> => {
     showPendingPreflightDecision(input)
     try {
-      return await submitComposerDraft({
+      return await submitAuthenticatedComposerDraft({
         input,
         files: [],
         browserElementSelections: [],
@@ -372,7 +381,7 @@ export function useChatPageComposerDraftQueueSubmission(
   })
 
   const submitQueuedComposerDraft = useMemoizedFn((item: QueuedComposerDraft): Promise<boolean> =>
-    submitComposerDraft({
+    submitAuthenticatedComposerDraft({
       input: item.value,
       files: item.files,
       browserElementSelections: item.browserElementSelections,
@@ -401,7 +410,7 @@ export function useChatPageComposerDraftQueueSubmission(
   const queuedDrafts = queuedComposerDrafts.drafts
 
   const submitHandoffSeedPrompt = useMemoizedFn((prompt: string): Promise<boolean> =>
-    submitComposerDraft({
+    submitAuthenticatedComposerDraft({
       input: prompt,
       files: [],
       browserElementSelections: [],
@@ -439,7 +448,7 @@ export function useChatPageComposerDraftQueueSubmission(
       resolvePromptFeatures: resolveScopedPromptFeatures,
       resolveSelectedSkillIds,
       resolveEngineTurnOverrides,
-      submitComposerDraft,
+      submitComposerDraft: submitAuthenticatedComposerDraft,
       queuedDraftContextBridge,
       onPendingPreflightDecision: showPendingPreflightDecision,
       onPendingPreflightDecisionSettled: clearPendingPreflightDecision,

@@ -17,6 +17,7 @@ import { AppResourcePluginInstaller } from '../../resources/AppResourcePluginIns
 import { AppResourcePluginService } from '../../resources/AppResourcePluginService'
 import { appResourceRuntime } from '../../resources/AppResourceRuntime'
 import { CloudAccountTokenStore } from '../../storage/account/CloudAccountTokenStore'
+import { SharedCloudAccountStore } from '../../storage/account/SharedCloudAccountStore'
 import { DesktopRoutingManifestStore } from '../../storage/account/DesktopRoutingManifestStore'
 import { httpClient } from '../../storage/core/HttpClient'
 import { DesktopUpdateService } from '../../updates/DesktopUpdateService'
@@ -61,12 +62,13 @@ export function assembleAccount(deps: {
     minimumRevision: 2,
     manifestStore: new DesktopRoutingManifestStore(cloudMarket),
   })
-  const cloudAccountStore = new CloudAccountTokenStore({
+  const localCloudAccountStore = new CloudAccountTokenStore({
     onCredentialStorageUnavailable: (error) => {
       Log.tag('cloud-account').warn('本地凭据存储不可用，退出应用', error)
       app.quit()
     },
   })
+  const cloudAccountStore = new SharedCloudAccountStore(localCloudAccountStore)
   let officialPluginAccess = false
   let currentCloudAccountSnapshot: Nullable<CloudAccountSnapshot> = null
   const cloudAccountService = new CloudAccountService(
