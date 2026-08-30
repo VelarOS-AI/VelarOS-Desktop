@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 
 import { NewUserTour } from '../../../../../../src/renderer/src/features/onboarding/tours/newUserTour'
@@ -91,5 +92,18 @@ void describe('new user tour', () => {
       'workspace-dock'
     )
     assert.equal(NewUserTour.steps.at(-1)?.anchorId, 'profile-invite')
+  })
+
+  void test('focuses the profile feedback actions instead of the software benefits card', () => {
+    const profileSource = readFileSync(
+      new URL('../../../../../../src/renderer/src/pages/ProfilePage.tsx', import.meta.url),
+      'utf8'
+    )
+
+    assert.match(
+      profileSource,
+      /<div className=\{styles\.accountActions\} data-tour-id="profile-feedback">/u
+    )
+    assert.doesNotMatch(profileSource, /<section data-tour-id="profile-feedback">/u)
   })
 })

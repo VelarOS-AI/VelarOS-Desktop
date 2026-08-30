@@ -501,7 +501,7 @@ export default function ProfilePage(): ReactElement {
             </div>
           </section>
 
-          <section data-tour-id="profile-feedback">
+          <section>
             <div className={styles.sectionHeader}>
               <h3>{t('account.profileSoftwareBenefits')}</h3>
             </div>
@@ -514,7 +514,7 @@ export default function ProfilePage(): ReactElement {
                 <p>{t('account.profileSoftwareOpenDescription')}</p>
               </div>
             </div>
-            <div className={styles.accountActions}>
+            <div className={styles.accountActions} data-tour-id="profile-feedback">
               <Button variant="outline" size="sm" onClick={() => setFeedbackOpen(true)}>
                 <ChatCircleTextIcon size={15} />
                 {t('account.menuFeedback')}

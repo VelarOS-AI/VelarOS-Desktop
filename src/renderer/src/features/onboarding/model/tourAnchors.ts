@@ -41,7 +41,7 @@ export const TourAnchorSelectors = {
   'plugin-marketplace-options': '[data-tour-id="plugin-marketplace-options"]',
   /** 独立 Mod 配置页标题下方的完整 Mod 内容列表。 */
   'mod-configuration': '[data-tour-id="mod-configuration"]',
-  /** 账户页里的反馈操作与邀请卡片。 */
+  /** 账户页里的反馈按钮组与邀请卡片。 */
   'profile-feedback': '[data-tour-id="profile-feedback"]',
   'profile-invite': '[data-tour-id="profile-invite"]',
   /** 用户主动选择后才进入的进阶功能实际页面。 */
