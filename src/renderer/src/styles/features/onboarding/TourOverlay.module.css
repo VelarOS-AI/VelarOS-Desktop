@@ -334,6 +334,78 @@
   display: none;
 }
 
+.captionStageMenu {
+  width: min(38rem, calc(100vw - var(--ui-space-6) * 2));
+  max-width: none;
+}
+
+.stageList {
+  @apply grid w-full grid-cols-2;
+  gap: var(--ui-space-3);
+  margin-top: var(--ui-space-2);
+}
+
+.stageCard {
+  @apply flex cursor-pointer items-center border text-left;
+  min-width: 0;
+  gap: var(--ui-space-3);
+  padding: 0.9rem 1rem;
+  border-color: var(--tour-hairline);
+  border-radius: var(--ui-radius-panel);
+  background: rgb(255 255 255 / 66%);
+  color: var(--tour-ink);
+  box-shadow: 0 0.35rem 1.5rem rgb(18 20 30 / 8%);
+  transition:
+    border-color var(--ui-transition-fast),
+    background var(--ui-transition-fast),
+    box-shadow var(--ui-transition-fast),
+    transform var(--ui-transition-fast);
+}
+
+.stageCard:hover,
+.stageCard:focus-visible {
+  border-color: rgba(var(--tour-control-accent-rgb), 0.48);
+  background: rgb(255 255 255 / 88%);
+  box-shadow: 0 0.55rem 2rem rgba(var(--tour-control-accent-rgb), 0.16);
+  transform: translateY(-2px);
+}
+
+.stageCard:focus-visible {
+  outline: 1px solid rgba(var(--tour-control-accent-rgb), 0.62);
+  outline-offset: 0.15rem;
+}
+
+.stageCardText {
+  @apply flex min-w-0 flex-1 flex-col;
+  gap: 0.2rem;
+}
+
+.stageCardText strong {
+  font-size: var(--ui-font-body-sm);
+  font-weight: 650;
+}
+
+.stageCardText > span {
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-default);
+  color: var(--tour-ink-soft);
+}
+
+.stageEnter,
+.stageVisited {
+  @apply inline-flex shrink-0 items-center;
+  gap: 0.25rem;
+  font-size: var(--ui-font-caption);
+  font-weight: 600;
+  color: var(--tour-control-accent);
+}
+
+@media (max-width: 680px) {
+  .stageList {
+    @apply grid-cols-1;
+  }
+}
+
 /* 引导线：从文字块指向目标的发光细线。 */
 .connector {
   position: absolute;

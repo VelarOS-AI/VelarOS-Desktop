@@ -9,17 +9,44 @@ import type { TourDefinition } from '../model/tourTypes'
 /** 首次启动只介绍 Desktop 区别于普通聊天软件的产品机制。 */
 export const NewUserTour: TourDefinition = {
   id: 'new-user',
-  version: 50,
+  version: 51,
+  stages: [
+    {
+      id: 'model',
+      titleKey: 'tour.stageModelTitle',
+      bodyKey: 'tour.stageModelBody',
+      stepIds: ['open-settings', 'model-setup'],
+    },
+    {
+      id: 'extensions',
+      titleKey: 'tour.stageExtensionsTitle',
+      bodyKey: 'tour.stageExtensionsBody',
+      stepIds: ['plugins', 'open-mod-menu', 'open-mods', 'mods'],
+    },
+    {
+      id: 'workspace',
+      titleKey: 'tour.stageWorkspaceTitle',
+      bodyKey: 'tour.stageWorkspaceBody',
+      stepIds: ['open-chat', 'workspace-picker', 'workspace-island'],
+    },
+    {
+      id: 'community',
+      titleKey: 'tour.stageCommunityTitle',
+      bodyKey: 'tour.stageCommunityBody',
+      stepIds: ['profile-feedback', 'profile-invite'],
+    },
+  ],
   steps: [
     {
       id: 'welcome',
       titleKey: 'tour.welcomeTitle',
-      bodyKey: 'tour.quickWelcomeBody',
-      ctaKey: 'tour.welcomeCta',
+      bodyKey: 'tour.stageMenuBody',
+      stageMenu: true,
       advance: { kind: 'next' },
     },
     {
       id: 'open-settings',
+      stageId: 'model',
       titleKey: 'tour.openSettingsTitle',
       bodyKey: 'tour.openSettingsBody',
       ctaKey: 'tour.doLaterCta',
@@ -35,6 +62,7 @@ export const NewUserTour: TourDefinition = {
     },
     {
       id: 'model-setup',
+      stageId: 'model',
       titleKey: 'tour.quickModelTitle',
       bodyKey: 'tour.quickModelBody',
       anchorId: 'model-provider-card',
@@ -45,6 +73,7 @@ export const NewUserTour: TourDefinition = {
     },
     {
       id: 'plugins',
+      stageId: 'extensions',
       titleKey: 'tour.quickPluginTitle',
       bodyKey: 'tour.quickPluginBody',
       ctaKey: 'tour.findModEntryCta',
@@ -56,6 +85,7 @@ export const NewUserTour: TourDefinition = {
     },
     {
       id: 'open-mod-menu',
+      stageId: 'extensions',
       titleKey: 'tour.modEntryTitle',
       bodyKey: 'tour.modEntryBody',
       ctaKey: 'tour.doLaterCta',
@@ -70,6 +100,7 @@ export const NewUserTour: TourDefinition = {
     },
     {
       id: 'open-mods',
+      stageId: 'extensions',
       titleKey: 'tour.openModConfigurationTitle',
       bodyKey: 'tour.openModConfigurationBody',
       ctaKey: 'tour.doLaterCta',
@@ -85,9 +116,9 @@ export const NewUserTour: TourDefinition = {
     },
     {
       id: 'mods',
+      stageId: 'extensions',
       titleKey: 'tour.quickModTitle',
       bodyKey: 'tour.quickModBody',
-      ctaKey: 'tour.chooseWorkspaceCta',
       anchorId: 'mod-configuration',
       location: { page: 'mods' },
       placement: 'bottom',
@@ -96,6 +127,7 @@ export const NewUserTour: TourDefinition = {
     },
     {
       id: 'open-chat',
+      stageId: 'workspace',
       titleKey: 'tour.openChatTitle',
       bodyKey: 'tour.openChatBody',
       ctaKey: 'tour.doLaterCta',
@@ -111,6 +143,7 @@ export const NewUserTour: TourDefinition = {
     },
     {
       id: 'workspace-picker',
+      stageId: 'workspace',
       titleKey: 'tour.workspacePickerTitle',
       bodyKey: 'tour.workspacePickerBody',
       ctaKey: 'tour.doLaterCta',
@@ -125,9 +158,9 @@ export const NewUserTour: TourDefinition = {
     },
     {
       id: 'workspace-island',
+      stageId: 'workspace',
       titleKey: 'tour.workspaceIslandTitle',
       bodyKey: 'tour.workspaceIslandBody',
-      ctaKey: 'tour.profileCommunityCta',
       anchorId: 'workspace-dock',
       location: { page: 'chat' },
       placement: 'bottom',
@@ -136,6 +169,7 @@ export const NewUserTour: TourDefinition = {
     },
     {
       id: 'profile-feedback',
+      stageId: 'community',
       titleKey: 'tour.profileFeedbackTitle',
       bodyKey: 'tour.profileFeedbackBody',
       anchorId: 'profile-feedback',
@@ -146,9 +180,9 @@ export const NewUserTour: TourDefinition = {
     },
     {
       id: 'profile-invite',
+      stageId: 'community',
       titleKey: 'tour.profileInviteTitle',
       bodyKey: 'tour.profileInviteBody',
-      ctaKey: 'tour.finishCta',
       anchorId: 'profile-invite',
       location: { page: 'profile' },
       placement: 'bottom',

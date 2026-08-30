@@ -2,12 +2,21 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 
+import {
+  advanceTour,
+  getTourCurrentStep,
+  leaveTourStage,
+  requestTourStart,
+  selectTourStage,
+  startTour,
+  tourStore,
+} from '../../../../../../src/renderer/src/features/onboarding/model/tourController'
 import { NewUserTour } from '../../../../../../src/renderer/src/features/onboarding/tours/newUserTour'
 
 void describe('new user tour', () => {
   void test('keeps the stable first-run tour short and deterministic', () => {
     assert.equal(NewUserTour.id, 'new-user')
-    assert.equal(NewUserTour.version, 50)
+    assert.equal(NewUserTour.version, 51)
     assert.deepEqual(
       NewUserTour.steps.map((step) => step.id),
       [
@@ -27,7 +36,43 @@ void describe('new user tour', () => {
     )
   })
 
-  void test('walks through configuration and a workspace before ending on the profile page', () => {
+  void test('lets users choose a stage and returns to the topic menu afterward', () => {
+    requestTourStart('')
+    startTour(NewUserTour, NewUserTour.steps)
+
+    assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'welcome')
+    assert.equal(getTourCurrentStep(tourStore.getState())?.stageMenu, true)
+
+    selectTourStage('model')
+    assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'open-settings')
+
+    advanceTour()
+    assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'model-setup')
+
+    advanceTour()
+    assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'welcome')
+    assert.deepEqual(tourStore.getState().visitedStageIds, ['model'])
+
+    selectTourStage('workspace')
+    assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'open-chat')
+    leaveTourStage()
+    assert.equal(getTourCurrentStep(tourStore.getState())?.id, 'welcome')
+    assert.deepEqual(tourStore.getState().visitedStageIds, ['model', 'workspace'])
+
+    requestTourStart('')
+  })
+
+  void test('groups configuration, workspace, and profile guidance into selectable stages', () => {
+    assert.deepEqual(
+      NewUserTour.stages?.map((stage) => stage.id),
+      ['model', 'extensions', 'workspace', 'community']
+    )
+    for (const stage of NewUserTour.stages ?? []) {
+      assert.deepEqual(
+        NewUserTour.steps.filter((step) => step.stageId === stage.id).map((step) => step.id),
+        stage.stepIds
+      )
+    }
     assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'open-settings')?.location, {
       page: 'chat',
     })

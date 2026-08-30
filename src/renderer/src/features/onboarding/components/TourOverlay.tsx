@@ -18,7 +18,7 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { XIcon } from '@phosphor-icons/react'
+import { CheckIcon, XIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@velaros-ai/ui'
 
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
@@ -36,7 +36,7 @@ import {
 } from '../model/bubbleGeometry'
 import { acquireStageBackdrop } from '../model/stageBackdropLock'
 import { findTourAnchorElement } from '../model/tourAnchors'
-import type { TourStepDefinition } from '../model/tourTypes'
+import type { TourStageDefinition, TourStepDefinition } from '../model/tourTypes'
 import { resolveTourWelcomeTitle } from '../model/tourWelcome'
 
 import styles from '@/styles/features/onboarding/TourOverlay.module.css'
@@ -116,9 +116,15 @@ interface TourOverlayProps {
   stepNumber: number
   totalSteps: number
   accountDisplayName?: string
+  stages: readonly TourStageDefinition[]
+  activeStageId: Nullable<string>
+  visitedStageIds: readonly string[]
   onAdvance: () => void
   onRetreat: () => void
   onSkipTour: () => void
+  onSelectStage: (stageId: string) => void
+  onLeaveStage: () => void
+  onCompleteTour: () => void
   onEnsureLocation: () => void
 }
 
@@ -127,9 +133,15 @@ export function TourOverlay({
   stepNumber,
   totalSteps,
   accountDisplayName,
+  stages,
+  activeStageId,
+  visitedStageIds,
   onAdvance,
   onRetreat,
   onSkipTour,
+  onSelectStage,
+  onLeaveStage,
+  onCompleteTour,
   onEnsureLocation,
 }: TourOverlayProps): Nullable<ReactElement> {
   // 舞台激活期间中和全应用 backdrop-filter 图层（vibrancy 侧边栏会逃出舞台模糊）。
@@ -147,6 +159,14 @@ export function TourOverlay({
   const skippedRef = useRef(false)
   const stepTitle =
     step.id === 'welcome' ? resolveTourWelcomeTitle(t, accountDisplayName) : t(step.titleKey)
+  const isStageMenu = !!step.stageMenu
+  const activeStage = activeStageId ? stages.find((stage) => stage.id === activeStageId) : undefined
+  const activeStageStepIndex = activeStage?.stepIds.indexOf(step.id) ?? -1
+  const isLastStageStep = !!activeStage && activeStageStepIndex === activeStage.stepIds.length - 1
+  const showPrevious = activeStage ? activeStageStepIndex > 0 : stepNumber > 1
+  const displayStepNumber = activeStage ? activeStageStepIndex + 1 : stepNumber
+  const displayTotalSteps = activeStage ? activeStage.stepIds.length : totalSteps
+  const showStepProgress = stages.length === 0 || !!activeStage
 
   // 步骤标记在锚点测量前同步切换，供页面按当前步骤稳定暴露目标元素。
   useLayoutEffect(() => {
@@ -332,9 +352,11 @@ export function TourOverlay({
 
   const hintText = centerFallbackActive ? t('tour.anchorUnavailableHint') : null
 
-  const ctaLabel = t(step.ctaKey ?? (stepNumber >= totalSteps ? 'tour.finishCta' : 'tour.next'))
-  const useContinuousProgress = totalSteps > SegmentedProgressLimit
-  const progressPercent = Math.min(100, Math.max(0, (stepNumber / totalSteps) * 100))
+  const ctaLabel = isLastStageStep
+    ? t('tour.returnToStageMenu')
+    : t(step.ctaKey ?? (stepNumber >= totalSteps ? 'tour.finishCta' : 'tour.next'))
+  const useContinuousProgress = displayTotalSteps > SegmentedProgressLimit
+  const progressPercent = Math.min(100, Math.max(0, (displayStepNumber / displayTotalSteps) * 100))
 
   const handleNext = (): void => {
     advanceOnce()
@@ -382,7 +404,11 @@ export function TourOverlay({
 
       <div
         ref={bubbleRef}
-        className={cx('caption', isCentered && 'captionCentered')}
+        className={cx(
+          'caption',
+          isCentered && 'captionCentered',
+          isStageMenu && 'captionStageMenu'
+        )}
         style={bubbleStyle}
         role="dialog"
         aria-label={stepTitle}
@@ -395,16 +421,50 @@ export function TourOverlay({
         )}
 
         <span className={styles.ghostNumber} aria-hidden>
-          {String(stepNumber).padStart(2, '0')}
+          {String(displayStepNumber).padStart(2, '0')}
         </span>
 
-        <div className={styles.badge}>
-          {t('tour.stepCounter', { current: stepNumber, total: totalSteps })}
-        </div>
+        {!isStageMenu && showStepProgress && (
+          <div className={styles.badge}>
+            {t('tour.stepCounter', {
+              current: displayStepNumber,
+              total: displayTotalSteps,
+            })}
+          </div>
+        )}
 
         <h3 className={styles.title}>{stepTitle}</h3>
 
         <p className={styles.body}>{t(step.bodyKey)}</p>
+
+        {isStageMenu && (
+          <div className={styles.stageList}>
+            {stages.map((stage) => {
+              const visited = visitedStageIds.includes(stage.id)
+              return (
+                <button
+                  key={stage.id}
+                  type="button"
+                  className={styles.stageCard}
+                  onClick={() => onSelectStage(stage.id)}
+                >
+                  <span className={styles.stageCardText}>
+                    <strong>{t(stage.titleKey)}</strong>
+                    <span>{t(stage.bodyKey)}</span>
+                  </span>
+                  {visited ? (
+                    <span className={styles.stageVisited}>
+                      <CheckIcon size={14} weight="bold" />
+                      {t('tour.stageVisited')}
+                    </span>
+                  ) : (
+                    <span className={styles.stageEnter}>{t('tour.stageEnter')}</span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+        )}
 
         {!!hintText && (
           <div className={styles.hint}>
@@ -414,16 +474,18 @@ export function TourOverlay({
         )}
 
         <div className={styles.footer}>
-          <button
-            type="button"
-            className={styles.ghostButton}
-            data-tour-voice-action="exit"
-            onClick={skipOnce}
-          >
-            {t('tour.skip')}
-          </button>
+          {!isStageMenu && !isLastStageStep && (
+            <button
+              type="button"
+              className={styles.ghostButton}
+              data-tour-voice-action={activeStage ? 'stage-menu' : 'exit'}
+              onClick={activeStage ? onLeaveStage : skipOnce}
+            >
+              {activeStage ? t('tour.returnToStageMenu') : t('tour.skip')}
+            </button>
+          )}
           <span className={styles.footerSpacer} />
-          {stepNumber > 1 && (
+          {!isStageMenu && showPrevious && (
             <button
               type="button"
               className={styles.ghostButton}
@@ -437,30 +499,36 @@ export function TourOverlay({
             type="button"
             className={styles.ctaButton}
             data-tour-voice-action="next"
-            onClick={handleNext}
+            onClick={isStageMenu ? onCompleteTour : handleNext}
           >
-            {centerFallbackActive ? t('tour.next') : ctaLabel}
+            {isStageMenu
+              ? t('tour.finishTourCta')
+              : centerFallbackActive
+                ? t('tour.next')
+                : ctaLabel}
           </button>
         </div>
 
-        <div className={styles.dots} aria-hidden>
-          {useContinuousProgress ? (
-            <span className={styles.progressTrack}>
-              <span className={styles.progressFill} style={{ width: `${progressPercent}%` }} />
-            </span>
-          ) : (
-            Array.from({ length: totalSteps }, (_, index) => (
-              <span
-                key={index}
-                className={cx(
-                  'dot',
-                  index < stepNumber - 1 && 'dotDone',
-                  index === stepNumber - 1 && 'dotCurrent'
-                )}
-              />
-            ))
-          )}
-        </div>
+        {showStepProgress && !isStageMenu && (
+          <div className={styles.dots} aria-hidden>
+            {useContinuousProgress ? (
+              <span className={styles.progressTrack}>
+                <span className={styles.progressFill} style={{ width: `${progressPercent}%` }} />
+              </span>
+            ) : (
+              Array.from({ length: displayTotalSteps }, (_, index) => (
+                <span
+                  key={index}
+                  className={cx(
+                    'dot',
+                    index < displayStepNumber - 1 && 'dotDone',
+                    index === displayStepNumber - 1 && 'dotCurrent'
+                  )}
+                />
+              ))
+            )}
+          </div>
+        )}
       </div>
     </div>,
     document.body

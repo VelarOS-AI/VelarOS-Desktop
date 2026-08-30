@@ -19,6 +19,10 @@ interface TourRuntimeState {
   /** 当前引导的步骤序列。 */
   steps: readonly TourStepDefinition[]
   stepIndex: number
+  /** 当前从主题选择页进入的阶段。 */
+  activeStageId: Nullable<string>
+  /** 已经完成或主动返回过的阶段，用于主题选择页反馈。 */
+  visitedStageIds: readonly string[]
   /** 「重新观看」入口发出的启动请求；由 TourHost 消费。 */
   requestedTourId: Nullable<string>
   requestedGuidanceMode: 'manual' | 'voice'
@@ -31,6 +35,8 @@ function createInitialTourState(): TourRuntimeState {
     tour: null,
     steps: [],
     stepIndex: 0,
+    activeStageId: null,
+    visitedStageIds: [],
     requestedTourId: null,
     requestedGuidanceMode: 'manual',
   }
@@ -89,6 +95,8 @@ export function startTour(
     tour,
     steps,
     stepIndex: 0,
+    activeStageId: null,
+    visitedStageIds: [],
     requestedTourId: null,
     requestedGuidanceMode: 'manual',
   })
@@ -101,10 +109,71 @@ function finishTour(status: TourFinishStatus): void {
   tourStore.setState(createInitialTourState())
 }
 
+function findStageMenuIndex(state: TourRuntimeState): number {
+  return state.steps.findIndex((step) => step.stageMenu)
+}
+
+function returnToStageMenu(markVisited: boolean): void {
+  const state = tourStore.getState()
+  if (state.status !== 'running') return
+
+  const stageMenuIndex = findStageMenuIndex(state)
+  if (stageMenuIndex < 0) return
+
+  const visitedStageIds =
+    markVisited && state.activeStageId && !state.visitedStageIds.includes(state.activeStageId)
+      ? [...state.visitedStageIds, state.activeStageId]
+      : state.visitedStageIds
+  tourStore.setState({
+    stepIndex: stageMenuIndex,
+    activeStageId: null,
+    visitedStageIds,
+  })
+}
+
+/** 从主题选择页进入一个阶段。 */
+export function selectTourStage(stageId: string): void {
+  const state = tourStore.getState()
+  if (state.status !== 'running') return
+
+  const stage = state.tour?.stages?.find((candidate) => candidate.id === stageId)
+  const firstStepId = stage?.stepIds[0]
+  if (!firstStepId) return
+
+  const stepIndex = state.steps.findIndex(
+    (step) => step.id === firstStepId && step.stageId === stageId
+  )
+  if (stepIndex < 0) return
+
+  tourStore.setState({ stepIndex, activeStageId: stageId })
+}
+
+/** 主动离开当前阶段，回到主题选择页。 */
+export function leaveTourStage(): void {
+  returnToStageMenu(true)
+}
+
+/** 在主题选择页结束整套引导。 */
+export function completeTour(): void {
+  if (tourStore.getState().status !== 'running') return
+  finishTour('completed')
+}
+
 /** 推进一步；越过最后一步即完成落盘。 */
 export function advanceTour(): void {
   const state = tourStore.getState()
   if (state.status !== 'running') return
+
+  if (state.activeStageId) {
+    const nextStep = state.steps[state.stepIndex + 1]
+    if (nextStep?.stageId === state.activeStageId) {
+      tourStore.setState({ stepIndex: state.stepIndex + 1 })
+      return
+    }
+
+    returnToStageMenu(true)
+    return
+  }
 
   if (state.stepIndex + 1 >= state.steps.length) {
     finishTour('completed')
@@ -118,6 +187,14 @@ export function advanceTour(): void {
 export function retreatTour(): void {
   const state = tourStore.getState()
   if (state.status !== 'running' || state.stepIndex <= 0) return
+
+  if (state.activeStageId) {
+    const previousStep = state.steps[state.stepIndex - 1]
+    if (previousStep?.stageId !== state.activeStageId) {
+      returnToStageMenu(false)
+      return
+    }
+  }
   tourStore.setState({ stepIndex: state.stepIndex - 1 })
 }
 

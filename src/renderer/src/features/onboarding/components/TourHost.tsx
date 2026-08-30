@@ -18,8 +18,11 @@ import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 import {
   advanceTour,
   clearTourStartRequest,
+  completeTour,
   getTourCurrentStep,
+  leaveTourStage,
   retreatTour,
+  selectTourStage,
   shouldAutoStartTour,
   skipTour,
   startTour,
@@ -52,6 +55,9 @@ export function TourHost(): Nullable<ReactElement> {
   const requestedTourId = useTourStore((state) => state.requestedTourId)
   const requestedGuidanceMode = useTourStore((state) => state.requestedGuidanceMode)
   const currentStep = useTourStore(getTourCurrentStep)
+  const stages = useTourStore((state) => state.tour?.stages ?? [])
+  const activeStageId = useTourStore((state) => state.activeStageId)
+  const visitedStageIds = useTourStore((state) => state.visitedStageIds)
   const accountDisplayName =
     cloudAccountState.status === 'ready'
       ? cloudAccountState.snapshot.account.displayName
@@ -199,6 +205,18 @@ export function TourHost(): Nullable<ReactElement> {
     retreatTour()
   })
 
+  const handleSelectStage = useMemoizedFn((stageId: string): void => {
+    selectTourStage(stageId)
+  })
+
+  const handleLeaveStage = useMemoizedFn((): void => {
+    leaveTourStage()
+  })
+
+  const handleCompleteTour = useMemoizedFn((): void => {
+    completeTour()
+  })
+
   if (status !== 'running' || !currentStep) return null
 
   return (
@@ -208,9 +226,15 @@ export function TourHost(): Nullable<ReactElement> {
       stepNumber={stepIndex + 1}
       totalSteps={steps.length}
       accountDisplayName={accountDisplayName}
+      stages={stages}
+      activeStageId={activeStageId}
+      visitedStageIds={visitedStageIds}
       onAdvance={handleAdvance}
       onRetreat={handleRetreat}
       onSkipTour={handleSkipTour}
+      onSelectStage={handleSelectStage}
+      onLeaveStage={handleLeaveStage}
+      onCompleteTour={handleCompleteTour}
       onEnsureLocation={ensureStepLocation}
     />
   )

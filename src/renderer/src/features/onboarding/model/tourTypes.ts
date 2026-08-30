@@ -10,8 +10,19 @@ interface TourStepLocation {
   settingsFocus?: SettingsFocusTarget
 }
 
+export interface TourStageDefinition {
+  id: string
+  titleKey: MessageKey
+  bodyKey: MessageKey
+  stepIds: readonly string[]
+}
+
 export interface TourStepDefinition {
   id: string
+  /** 主题选择页；由用户主动选择要浏览的阶段。 */
+  stageMenu?: boolean
+  /** 所属可选阶段；阶段最后一步推进后回到主题选择页。 */
+  stageId?: string
   anchorId?: TourAnchorId
   titleKey: MessageKey
   bodyKey: MessageKey
@@ -33,4 +44,5 @@ export interface TourDefinition {
   id: string
   version: number
   steps: readonly TourStepDefinition[]
+  stages?: readonly TourStageDefinition[]
 }
