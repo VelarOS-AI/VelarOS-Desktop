@@ -37,6 +37,7 @@ import { NewUserTour } from '../tours/newUserTour'
 import { TourOverlay } from './TourOverlay'
 
 const log = Log.tag('onboarding-tour')
+const EmptyTourStages: NonNullable<TourDefinition['stages']> = []
 /** 启动过场（StartupIntro）还在场时不开播，避免引导被 9999 层遮住。 */
 function isStartupIntroPresent(): boolean {
   return !!document.querySelector('.appStartupIntro')
@@ -55,7 +56,8 @@ export function TourHost(): Nullable<ReactElement> {
   const requestedTourId = useTourStore((state) => state.requestedTourId)
   const requestedGuidanceMode = useTourStore((state) => state.requestedGuidanceMode)
   const currentStep = useTourStore(getTourCurrentStep)
-  const stages = useTourStore((state) => state.tour?.stages ?? [])
+  const tour = useTourStore((state) => state.tour)
+  const stages = tour?.stages ?? EmptyTourStages
   const activeStageId = useTourStore((state) => state.activeStageId)
   const visitedStageIds = useTourStore((state) => state.visitedStageIds)
   const accountDisplayName =

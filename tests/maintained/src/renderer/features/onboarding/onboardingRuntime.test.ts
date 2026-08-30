@@ -151,4 +151,18 @@ void describe('new user tour', () => {
     )
     assert.doesNotMatch(profileSource, /<section data-tour-id="profile-feedback">/u)
   })
+
+  void test('keeps the optional stage list snapshot stable while no tour is running', () => {
+    const hostSource = readFileSync(
+      new URL(
+        '../../../../../../src/renderer/src/features/onboarding/components/TourHost.tsx',
+        import.meta.url
+      ),
+      'utf8'
+    )
+
+    assert.match(hostSource, /const EmptyTourStages:/u)
+    assert.match(hostSource, /const stages = tour\?\.stages \?\? EmptyTourStages/u)
+    assert.doesNotMatch(hostSource, /useTourStore\([^\n]+\?\? \[\]\)/u)
+  })
 })
