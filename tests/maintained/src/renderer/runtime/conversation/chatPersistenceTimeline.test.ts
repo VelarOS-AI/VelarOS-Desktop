@@ -3,6 +3,7 @@ import { describe, test } from 'node:test'
 
 import { isArray } from '@velaros-ai/core'
 import { isChatPersistedMessageEnvelope } from '@velaros/ipc'
+import { ChatSaveSessionStateRequestSchema } from '../../../../../../packages/ipc/src/sidecarChannelSchemas'
 
 import { projectPersistedMessageForKernelRetrieval } from '../../../../../../src/main/storage/chat/RetrievalStateStoreAdapter'
 import {
@@ -71,5 +72,48 @@ void describe('product-neutral chat persistence timeline', () => {
       () => restoreDesktopConversationMessages([unknownEnvelope]),
       /Unsupported persisted Desktop conversation message envelope/
     )
+  })
+
+  void test('keeps attachment extensions opaque across the sidecar persistence boundary', () => {
+    const userMessage = {
+      id: 'message-with-image',
+      role: 'user',
+      blocks: [{ type: 'text', text: 'Review this image.' }],
+      attachments: [
+        {
+          id: 'image-1',
+          kind: 'image',
+          name: 'screen.png',
+          mediaType: 'image/png',
+          size: 3,
+        },
+      ],
+      serialized: {
+        role: 'user',
+        textBlocks: ['Review this image.'],
+        imageAttachments: [
+          {
+            id: 'image-1',
+            kind: 'image',
+            filename: 'screen.png',
+            mediaType: 'image/png',
+            data: 'AQID',
+            size: 3,
+          },
+        ],
+        toolCalls: [],
+      },
+      timestamp: 45,
+    }
+    const parsed = ChatSaveSessionStateRequestSchema.parse({
+      sessionId: 'session-1',
+      snapshot: {
+        version: 1,
+        session: { id: 'session-1', activeBranchId: 'main' },
+        timelines: [{ key: 'branch:main', messages: [userMessage] }],
+      },
+    })
+
+    assert.deepEqual(parsed.snapshot?.timelines[0]?.messages[0], userMessage)
   })
 })

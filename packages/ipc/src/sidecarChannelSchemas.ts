@@ -209,7 +209,7 @@ const ChatLoadOlderMessagesRequestSchema: z.ZodType<ChatLoadOlderMessagesRequest
 })
 
 /** 一条落盘消息信封；`blocks` 是产品自有的块结构（约定 2），停在「是数组」。 */
-const ChatPersistedMessageEnvelopeSchema: z.ZodType<ChatPersistedMessageEnvelope> = z.object({
+const ChatPersistedMessageEnvelopeSchema: z.ZodType<ChatPersistedMessageEnvelope> = z.looseObject({
   id: z.string(),
   role: z.string(),
   blocks: z.array(z.unknown()),

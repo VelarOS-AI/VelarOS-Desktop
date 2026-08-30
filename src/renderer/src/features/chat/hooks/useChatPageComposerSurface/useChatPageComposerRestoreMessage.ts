@@ -6,6 +6,8 @@ import type { ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
 import { useMemoizedFn } from '@hooks/generic'
 import type { UseMonotonicAsyncRequestResult } from '@hooks/useMonotonicAsyncRequest'
 import {
+  createChatComposerAttachmentReferenceFile,
+  createChatComposerEmbeddedImageFile,
   getChatMessageComposerDraftText,
   getChatMessageComposerRestorableAttachments,
 } from '@utils/chat/chatComposer.utils'
@@ -44,7 +46,14 @@ export function useChatPageComposerRestoreMessage({
 
       const restoredFiles = (
         await Promise.all(
-          restorableAttachments.map(async (attachment) => {
+          restorableAttachments.map(async ({ attachment, serializedImage }) => {
+            if (serializedImage) {
+              return createChatComposerEmbeddedImageFile(attachment, serializedImage)
+            }
+            if (attachment.kind !== 'image') {
+              return createChatComposerAttachmentReferenceFile(attachment)
+            }
+
             try {
               const restored = await readLocalAttachmentFile(sessionId, attachment)
               return restored?.file ?? null

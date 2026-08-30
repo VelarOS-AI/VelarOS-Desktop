@@ -79,7 +79,7 @@ import {
 } from '@utils/model/modelOptions.utils'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useI18n } from '@/i18n'
-import { rendererIpc } from '@/ipc'
+import { rendererIpc, resolveDroppedFilePath } from '@/ipc'
 import { useCloudAccount, useCloudManagedModelConfig } from '@/runtime/account/CloudAccountContext'
 import { DesktopConversationComposerPortProvider } from '@/runtime/conversation/DesktopConversationComposerPortProvider'
 import { projectPromptFeaturesForConversationUi } from '@/runtime/conversation/projectProductConversationForUi'
@@ -125,7 +125,9 @@ export async function buildScheduledTaskAttachmentPayload(
 ): Promise<ScheduledTaskAttachmentPayload> {
   if (isEmpty(files)) return { attachments: [], serializedImageAttachments: [] }
 
-  const message = await buildComposerMessage(prompt, [...files], locale)
+  const message = await buildComposerMessage(prompt, [...files], locale, [], {
+    resolveFilePath: resolveDroppedFilePath,
+  })
   return {
     attachments: message.attachments,
     serializedImageAttachments: message.serialized.imageAttachments ?? [],

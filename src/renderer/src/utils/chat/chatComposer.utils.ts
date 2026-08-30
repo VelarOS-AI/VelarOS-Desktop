@@ -35,10 +35,100 @@ export function getChatMessageComposerDraftText(message: ChatMessage | undefined
 
 export function getChatMessageComposerRestorableAttachments(
   message: ChatMessage | undefined
-): ChatAttachmentMeta[] {
+): ChatMessageComposerRestorableAttachment[] {
   if (!message || !isConversationTurnInputMessage(message)) return []
 
-  return (message.attachments ?? []).filter((attachment) => !!attachment.path?.trim())
+  const serializedImages = message.serialized?.imageAttachments ?? []
+  const serializedImageById = new Map(serializedImages.map((image) => [image.id, image]))
+  const matchedImageIds = new Set<string>()
+  const restorable = (message.attachments ?? []).flatMap((attachment) => {
+    const serializedImage =
+      serializedImageById.get(attachment.id) ??
+      serializedImages.find(
+        (image) =>
+          image.filename === attachment.name &&
+          image.mediaType === attachment.mediaType &&
+          image.size === attachment.size
+      )
+
+    if (serializedImage) matchedImageIds.add(serializedImage.id)
+    if (!attachment.path?.trim() && !serializedImage) return []
+
+    return [{ attachment, serializedImage }]
+  })
+
+  for (const image of serializedImages) {
+    if (matchedImageIds.has(image.id)) continue
+    restorable.push({
+      attachment: {
+        id: image.id,
+        kind: 'image',
+        name: image.filename,
+        mediaType: image.mediaType,
+        size: image.size,
+      },
+      serializedImage: image,
+    })
+  }
+
+  return restorable
+}
+
+export interface ChatMessageComposerRestorableAttachment {
+  attachment: ChatAttachmentMeta
+  serializedImage?: SerializedImageAttachment
+}
+
+function defineRestoredFilePath(file: File, path: LooseOptional<string>): void {
+  const normalizedPath = path?.trim()
+  if (!normalizedPath) return
+
+  Object.defineProperty(file, 'path', {
+    configurable: true,
+    value: normalizedPath,
+  })
+}
+
+/**
+ * 非图片附件在模型请求里只使用名称、类型、大小与本地路径，不需要把原文件整份读进 renderer。
+ * 回退时恢复一个轻量引用 File，避免几百 MB 的安装包/视频把 UI 进程内存打满。
+ */
+export function createChatComposerAttachmentReferenceFile(attachment: ChatAttachmentMeta): File {
+  const file = new File([], attachment.name, {
+    type: attachment.mediaType,
+    lastModified: attachment.lastModified,
+  })
+  Object.defineProperty(file, 'size', {
+    configurable: true,
+    value: attachment.size,
+  })
+  defineRestoredFilePath(file, attachment.path)
+  return file
+}
+
+function decodeBase64Bytes(data: string): Uint8Array {
+  const binary = atob(data)
+  const bytes = new Uint8Array(binary.length)
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index)
+  }
+  return bytes
+}
+
+/** 图片原始字节已经随 user serialized payload 持久化，回退优先直接使用这份载荷。 */
+export function createChatComposerEmbeddedImageFile(
+  attachment: ChatAttachmentMeta,
+  image: SerializedImageAttachment
+): File {
+  const bytes = decodeBase64Bytes(image.data)
+  const buffer = new ArrayBuffer(bytes.byteLength)
+  new Uint8Array(buffer).set(bytes)
+  const file = new File([buffer], image.filename || attachment.name, {
+    type: image.mediaType || attachment.mediaType,
+    lastModified: attachment.lastModified,
+  })
+  defineRestoredFilePath(file, attachment.path)
+  return file
 }
 
 function formatFileSize(bytes: number): string {
@@ -51,8 +141,16 @@ function isImageFile(file: File): boolean {
   return file.type.startsWith('image/')
 }
 
-function getLocalFilePath(file: File): Nullable<string> {
-  return readStringScalar((file as File & { path?: unknown }).path)
+function getLocalFilePath(file: File, resolveFilePath?: (file: File) => string): Nullable<string> {
+  const legacyPath = readStringScalar((file as File & { path?: unknown }).path)
+  if (legacyPath) return legacyPath
+  if (!resolveFilePath) return null
+
+  try {
+    return readStringScalar(resolveFilePath(file))
+  } catch {
+    return null
+  }
 }
 
 function getAttachmentId(file: File, index: number): string {
@@ -74,8 +172,7 @@ async function fileToBase64(file: File): Promise<string> {
   return btoa(binary)
 }
 
-function buildAttachmentMetaText(file: File): string {
-  const path = getLocalFilePath(file)
+function buildAttachmentMetaText(file: File, path: Nullable<string>): string {
   const parts = [file.type || 'unknown', formatFileSize(file.size)]
   if (path) {
     parts.push(`path: ${path}`)
@@ -84,9 +181,9 @@ function buildAttachmentMetaText(file: File): string {
   return `${file.name} (${parts.join(', ')})`
 }
 
-function buildAttachmentSection(file: File, locale: AppLocale): string {
+function buildAttachmentSection(file: File, locale: AppLocale, path: Nullable<string>): string {
   return translateMessage(locale, 'composer.fileLabel', {
-    meta: buildAttachmentMetaText(file),
+    meta: buildAttachmentMetaText(file, path),
   })
 }
 
@@ -129,7 +226,10 @@ async function buildSerializedImageAttachments(
   return Promise.all(imageAttachmentTasks)
 }
 
-function buildAttachmentMetas(files: File[]): ChatAttachmentMeta[] {
+function buildAttachmentMetas(
+  files: File[],
+  resolveFilePath?: (file: File) => string
+): ChatAttachmentMeta[] {
   return files.map((file, index) => {
     const entry: ChatAttachmentMeta = {
       id: getAttachmentId(file, index),
@@ -139,7 +239,7 @@ function buildAttachmentMetas(files: File[]): ChatAttachmentMeta[] {
       size: file.size,
       lastModified: optionalWhen(Number.isFinite(file.lastModified), file.lastModified),
     }
-    const path = getLocalFilePath(file)
+    const path = getLocalFilePath(file, resolveFilePath)
     if (isPresent(path)) {
       entry.path = path
     }
@@ -164,22 +264,24 @@ export async function buildComposerMessage(
   input: string,
   files: File[],
   locale: AppLocale,
-  virtualPasteReferences: readonly ChatVirtualPasteReference[] = []
+  virtualPasteReferences: readonly ChatVirtualPasteReference[] = [],
+  options: { resolveFilePath?: (file: File) => string } = {}
 ): Promise<ChatComposerSubmission> {
   const normalizedInput = formatVirtualPasteReferencesForMessage({
     text: input,
     references: virtualPasteReferences,
     locale,
   }).trim()
-  const attachments = buildAttachmentMetas(files)
+  const attachments = buildAttachmentMetas(files, options.resolveFilePath)
+  const attachmentPathByIndex = attachments.map((attachment) => attachment.path ?? null)
   const imageAttachments = await buildSerializedImageAttachments(files, attachments)
 
   let messageText = normalizedInput
 
   if (!isEmpty(files)) {
     const segments = [translateMessage(locale, 'composer.attachmentsLabel')]
-    for (const file of files) {
-      segments.push(buildAttachmentSection(file, locale))
+    for (const [index, file] of files.entries()) {
+      segments.push(buildAttachmentSection(file, locale, attachmentPathByIndex[index] ?? null))
     }
 
     if (!isBlank(normalizedInput)) {

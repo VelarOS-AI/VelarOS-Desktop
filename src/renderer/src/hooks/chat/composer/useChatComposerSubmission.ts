@@ -31,6 +31,7 @@ import {
 import type { ChatVirtualPasteReference } from '@utils/chat/chatVirtualPasteReferences'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { translateMessage } from '@/i18n'
+import { resolveDroppedFilePath } from '@/ipc'
 
 import type { ChatComposerSubmission } from '../runtime/models/chatTypes'
 
@@ -209,7 +210,8 @@ export function useChatComposerSubmission({
         input,
         [...files],
         locale,
-        virtualPasteReferences
+        virtualPasteReferences,
+        { resolveFilePath: resolveDroppedFilePath }
       )
       const browserElementContext =
         formatBrowserElementSelectionsForPrompt(browserElementSelections)
