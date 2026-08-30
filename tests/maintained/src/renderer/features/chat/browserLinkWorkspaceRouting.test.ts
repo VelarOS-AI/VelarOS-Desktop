@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
@@ -15,6 +16,45 @@ import {
 import { shouldPresentBrowserWorkspaceStage } from '../../../../../../src/mods/browser/renderer/features/chat/browserWorkspacePresentation'
 
 void describe('browser link workspace routing', () => {
+  void test('renders the start search and address controls as one visual input layer', () => {
+    const headerSource = readFileSync(
+      new URL(
+        '../../../../../../src/mods/browser/renderer/components/chat/browser/chrome/BrowserHeaderControls.tsx',
+        import.meta.url
+      ),
+      'utf8'
+    )
+    const stageSource = readFileSync(
+      new URL(
+        '../../../../../../src/mods/browser/renderer/components/chat/browser/workspace/BrowserWorkspaceStage.tsx',
+        import.meta.url
+      ),
+      'utf8'
+    )
+
+    assert.doesNotMatch(headerSource, /primitives\/forms\/Input/u)
+    assert.doesNotMatch(stageSource, /primitives\/forms\/Input/u)
+    assert.match(headerSource, /<input\s+ref=\{addressInputRef\}/u)
+    assert.match(stageSource, /<input\s+ref=\{startPageInputRef\}/u)
+  })
+
+  void test('does not show an inert scroll navigator button on an empty linked chat', () => {
+    const pageSource = readFileSync(
+      new URL('../../../../../../src/renderer/src/pages/ChatPage.tsx', import.meta.url),
+      'utf8'
+    )
+    const panelSource = readFileSync(
+      new URL(
+        '../../../../../../src/renderer/src/features/chat/surfaces/LinkedChatPanel.tsx',
+        import.meta.url
+      ),
+      'utf8'
+    )
+
+    assert.match(pageSource, /sideChatNavigatorAvailable=\{!conversation\.isLanding\}/u)
+    assert.match(panelSource, /\{navigatorAvailable && \(/u)
+  })
+
   void test('restores the browser stage from the persisted member space alone', () => {
     assert.equal(shouldPresentBrowserWorkspaceStage(WorkspaceSpaceKind.Browser), true)
     assert.equal(shouldPresentBrowserWorkspaceStage(WorkspaceSpaceKind.System), false)

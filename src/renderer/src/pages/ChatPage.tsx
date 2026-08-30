@@ -411,6 +411,7 @@ function LocalChatPage({
               browserSiteUrl: session.browserSiteUrl,
               isLanding: conversation.isLanding,
             })}
+            sideChatNavigatorAvailable={!conversation.isLanding}
             sessionId={session.id}
             onBrowserElementPicked={composer.addBrowserElementSelection}
             onCurrentBrowserUrlChange={handleCurrentBrowserUrlChange}

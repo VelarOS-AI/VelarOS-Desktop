@@ -96,6 +96,7 @@ export interface ChatBrowserStageSurfaceProps {
   debugPane?: ReactNode
   debugSidePaneExpanded?: boolean
   initialBrowserSideChatOpen?: boolean
+  sideChatNavigatorAvailable?: boolean
   isWorkspaceMutating: boolean
   overlay?: ReactNode
   sessionId: string
@@ -118,6 +119,7 @@ export function ChatBrowserStageSurface({
   debugPane,
   debugSidePaneExpanded = false,
   initialBrowserSideChatOpen = true,
+  sideChatNavigatorAvailable = true,
   isWorkspaceMutating,
   overlay,
   sessionId,
@@ -348,6 +350,7 @@ export function ChatBrowserStageSurface({
       <LazyBrowserLinkedChatPane
         chatPane={chatPane}
         isVisible={showBrowserSidePane}
+        navigatorAvailable={sideChatNavigatorAvailable}
         onOpenPopout={chromeState.openBrowserChatPopout}
       />
     </Suspense>

@@ -15,6 +15,7 @@ interface LinkedChatPanelProps {
   chatPane: ReactNode
   openPopoutLabel: string
   toggleNavigatorLabel: string
+  navigatorAvailable?: boolean
   onOpenPopout: () => void
 }
 
@@ -32,6 +33,7 @@ export function LinkedChatPanel({
   chatPane,
   openPopoutLabel,
   toggleNavigatorLabel,
+  navigatorAvailable = true,
   onOpenPopout,
 }: LinkedChatPanelProps): ReactElement {
   const navigatorHidden = useSideChatScrollNavigatorHidden()
@@ -44,18 +46,20 @@ export function LinkedChatPanel({
           <span>{title}</span>
         </div>
         <div className={styles.actions}>
-          <IconButton
-            label={toggleNavigatorLabel}
-            title={toggleNavigatorLabel}
-            size="icon-sm"
-            variant="ghost"
-            className={styles.action}
-            aria-pressed={!navigatorHidden}
-            data-active={!navigatorHidden}
-            onClick={toggleSideChatScrollNavigator}
-          >
-            <ListMagnifyingGlassIcon size={14} />
-          </IconButton>
+          {navigatorAvailable && (
+            <IconButton
+              label={toggleNavigatorLabel}
+              title={toggleNavigatorLabel}
+              size="icon-sm"
+              variant="ghost"
+              className={styles.action}
+              aria-pressed={!navigatorHidden}
+              data-active={!navigatorHidden}
+              onClick={toggleSideChatScrollNavigator}
+            >
+              <ListMagnifyingGlassIcon size={14} />
+            </IconButton>
+          )}
           <IconButton
             label={openPopoutLabel}
             title={openPopoutLabel}

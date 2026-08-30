@@ -27,7 +27,6 @@ import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
-import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitives/overlays/Popover'
 
 import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
@@ -313,10 +312,8 @@ function BrowserHeaderControlsInner({
               resetAddressDraft()
             }}
           >
-            <Input
+            <input
               ref={addressInputRef}
-              variant="ghost"
-              size="sm"
               className={styles.addressInput}
               value={addressInputValue}
               title={addressUrl ?? addressLabel}

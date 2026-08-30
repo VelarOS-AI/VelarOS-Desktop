@@ -7,6 +7,7 @@ import { useI18n } from '@/i18n'
 interface BrowserLinkedChatPaneProps {
   chatPane: ReactNode
   isVisible: boolean
+  navigatorAvailable: boolean
   onOpenPopout: () => void
 }
 
@@ -19,6 +20,7 @@ interface BrowserLinkedChatPopoutProps {
 export function BrowserLinkedChatPane({
   chatPane,
   isVisible,
+  navigatorAvailable,
   onOpenPopout,
 }: BrowserLinkedChatPaneProps): Nullable<ReactElement> {
   const { t } = useI18n()
@@ -29,6 +31,7 @@ export function BrowserLinkedChatPane({
     <LinkedChatPanel
       title={t('browser.linkedChat')}
       chatPane={chatPane}
+      navigatorAvailable={navigatorAvailable}
       toggleNavigatorLabel={t('chat.toggleScrollNavigator')}
       openPopoutLabel={t('browser.openLinkedChatWindow')}
       onOpenPopout={onOpenPopout}

@@ -28,7 +28,6 @@ import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
-import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 
 import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useTimerScope } from '@hooks/generic'
@@ -583,10 +582,8 @@ export function BrowserWorkspaceStage({
                 <div className={styles.startPageBrand}>VelarOS</div>
                 <label className={styles.startSearchBox} data-tour-id="browser-start-search">
                   <MagnifyingGlassIcon className={styles.startSearchIcon} aria-hidden="true" />
-                  <Input
+                  <input
                     ref={startPageInputRef}
-                    variant="ghost"
-                    size="default"
                     className={styles.startSearchInput}
                     value={startPageDraft}
                     aria-label={t('browser.startSearchInput')}
