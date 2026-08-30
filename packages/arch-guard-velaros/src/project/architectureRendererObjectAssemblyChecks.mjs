@@ -1,6 +1,6 @@
 // VelarOS project architecture checks.
 import { readFileSync } from 'node:fs'
-import { basename, relative } from 'node:path'
+import { relative } from 'node:path'
 
 import ts from 'typescript'
 
@@ -540,7 +540,7 @@ function checkRendererObjectAssembly(context, report) {
   const section = report.section('Renderer object assembly')
   const typedObjectSection = report.section('Typed object assembly')
   const sourceFiles = context.allTypeScriptFiles ?? context.sourceFiles
-  const rendererFiles = context.sourceFiles.filter((file) =>
+  const rendererFiles = sourceFiles.filter((file) =>
     isInsideDirectory(file, RENDERER_ALIAS_DIR)
   )
 
@@ -558,9 +558,6 @@ function checkRendererObjectAssembly(context, report) {
     checkLargeConsumerDestructuring(file, source, section)
   }
 
-  if (rendererFiles.length === 0) {
-    section.add(`${basename(RENDERER_ALIAS_DIR)}: renderer source directory was not scanned.`)
-  }
 }
 
 export { checkRendererObjectAssembly }

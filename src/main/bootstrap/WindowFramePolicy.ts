@@ -1,4 +1,4 @@
-import type { DesktopHostPlatform } from '@shared/DesktopHostPlatform'
+import type { DesktopHostPlatform } from '@velaros/ipc'
 
 type ManagedWindowFrameOptions = Pick<
   Electron.BrowserWindowConstructorOptions,

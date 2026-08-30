@@ -1,5 +1,5 @@
 import type { RendererIpcBridge } from './IpcBridge'
-import type { DesktopHostPlatform } from '@shared/DesktopHostPlatform'
+import type { DesktopHostPlatform } from '@velaros/ipc'
 
 declare global {
   interface Window {

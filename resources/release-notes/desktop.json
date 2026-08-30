@@ -3,6 +3,28 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.26",
+      "releasedAt": "2026-08-31",
+      "title": {
+        "zh": "桌面宿主契约与发布可靠性修复",
+        "en": "Desktop host contracts and release reliability"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "桌面平台类型现在由产品 IPC 契约统一提供，预加载、主进程和渲染层保持同一边界。",
+          "修复仅检查非渲染层改动时发布门禁误报渲染源码未扫描的问题。"
+        ],
+        "en": [
+          "Desktop platform types now come from the product IPC contract, keeping preload, main, and renderer boundaries aligned.",
+          "Fixed a release-gate false positive that reported renderer sources as unscanned when only non-renderer files changed."
+        ]
+      }
+    },
+    {
       "version": "0.1.25",
       "releasedAt": "2026-08-19",
       "title": {

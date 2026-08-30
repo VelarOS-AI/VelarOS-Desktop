@@ -118,6 +118,8 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'constants/team.ts',
   'constants/toolRendering.ts',
   'constants/workspaceAgentSignals.ts',
+  // 官网市场与正式域名是 Desktop 主进程和 renderer 共用的产品路由，不属于 Platform core。
+  'VelarOSOfficialWebsite.ts',
   // 正式版可选官方 Mod 闭集同时约束主进程装配与渲染层展示，属于 Desktop 发布策略。
   'mods/DesktopModReleaseProfile.ts',
   'constants/windows.ts',
