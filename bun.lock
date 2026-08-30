@@ -135,6 +135,9 @@
       },
     },
   },
+  "patchedDependencies": {
+    "@file-viewer/ppt@0.3.3": "patches/@file-viewer%2Fppt@0.3.3.patch",
+  },
   "overrides": {
     "@codemirror/view": "6.43.9",
   },

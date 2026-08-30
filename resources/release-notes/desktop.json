@@ -3,6 +3,26 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.27",
+      "releasedAt": "2026-08-31",
+      "title": {
+        "zh": "Office 预览资源发布修复",
+        "en": "Office preview asset release fix"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "固定二进制 PPT 预览器的字体与 Worker 资源入口，防止生产包误携带 TypeScript 声明文件。"
+        ],
+        "en": [
+          "Pinned the binary PPT viewer font and Worker asset entries so production packages no longer include TypeScript declarations."
+        ]
+      }
+    },
+    {
       "version": "0.1.26",
       "releasedAt": "2026-08-31",
       "title": {
