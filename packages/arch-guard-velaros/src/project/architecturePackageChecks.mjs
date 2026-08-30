@@ -91,7 +91,7 @@ const SIBLING_PACKAGE_REPOS = new Map([
 ])
 const SIBLING_PACKAGE_NAMES = new Set(SIBLING_PACKAGE_REPOS.keys())
 const PrivatePackageSpecifierPattern = /^\^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
-// arch-guard 是**公开**包，住个人仓 Error-Zhang/VelarOS-Arch-Guard，发在 npmjs；
+// arch-guard 是**公开**包，住组织仓 VelarOS-AI/VelarOS-Arch-Guard，发在 npmjs；
 // 而 `.npmrc` 把整个 `@velaros-ai` scope 路由到 GitHub Packages（Platform 的私有包在那儿）。
 // npm/bun 的 registry 只能按 scope 配、**不能按单个包配**，所以这个 scope 事实上劈在两个
 // registry 上，`^0.2.0` 这种 range 永远会被送去 GH Packages 然后 404。

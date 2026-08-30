@@ -22,7 +22,7 @@
 
 不要再在 `scripts/checks/` 下新增 `architecture*.mjs`——历史上的 monolithic 入口 (`index.mjs` / `architectureRunner.mjs` / 19 个 `architecture*Checks.mjs`) 已经在迁移完成后整体删除。新增 / 修改架构检查请去：
 
-- 通用、可复用规则 → [VelarOS Arch Guard](https://github.com/Error-Zhang/VelarOS-Arch-Guard) 公共仓库（先发布版本，再升级本仓库固定依赖）
+- 通用、可复用规则 → [VelarOS Arch Guard](https://github.com/VelarOS-AI/VelarOS-Arch-Guard) 公共仓库（先发布版本，再升级本仓库固定依赖）
 - VelarOS 项目专属规则 → [`packages/arch-guard-velaros/src/checks/`](../../packages/arch-guard-velaros/src/checks)（VelarOS 私有目录结构、IPC 契约、renderer 注册中心等）
 
 CLI 入口（已在根 `package.json` 暴露为 npm scripts）：

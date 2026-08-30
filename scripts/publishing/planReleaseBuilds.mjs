@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 用途：在原生构建前检查私有 GitHub Release；完整同版本直接复用，避免重复构建/上传。
+// 用途：在原生构建前检查公开 GitHub Release；完整同版本直接复用，避免重复构建/上传。
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -73,10 +73,10 @@ class GitHubReleaseProbe {
     return response.status === 404 ? null : response.json()
   }
 
-  async assertPrivateRepository() {
+  async assertPublicRepository() {
     const repository = await this.api(`/repos/${this.repository}`)
-    if (repository.private !== true || repository.visibility !== 'private') {
-      throw new Error(`拒绝发布：目标仓库 ${this.repository} 不是 private`)
+    if (repository.private !== false || repository.visibility !== 'public') {
+      throw new Error(`拒绝发布：目标仓库 ${this.repository} 不是 public`)
     }
   }
 
@@ -116,7 +116,7 @@ async function createBuildPlan({ channel = 'stable', dryRun, probe, replaceExist
     throw new Error('package.json version 无效')
   }
   const plugins = await getResourcePluginCatalog()
-  if (!dryRun) await probe.assertPrivateRepository()
+  if (!dryRun) await probe.assertPublicRepository()
 
   const softwareTag = `desktop-v${desktopVersion}`
   const softwareCompleteForChannel = dryRun

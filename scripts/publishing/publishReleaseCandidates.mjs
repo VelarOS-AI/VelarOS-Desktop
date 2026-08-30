@@ -161,7 +161,7 @@ VelarOS 私有 Release 候选上传器
 
 选项：
   --dry-run                 只生成本地计划，不访问或修改 GitHub
-  --repository OWNER/REPO  私有二进制仓库（也可用 VELAROS_RELEASE_REPOSITORY）
+  --repository OWNER/REPO  公开发行仓库（也可用 VELAROS_RELEASE_REPOSITORY）
   --installers-dir PATH    三个平台安装包目录
   --plugins-dir PATH       合并后的 dist-plugins 目录
   --catalog PATH           Cloud 候选导入 JSON 输出路径
@@ -837,10 +837,10 @@ class GitHubReleaseClient {
     return response.json()
   }
 
-  async assertPrivateRepository() {
+  async assertPublicRepository() {
     const repository = await this.api(`/repos/${this.repository}`)
-    if (repository.private !== true || repository.visibility !== 'private') {
-      throw new Error(`拒绝上传：目标仓库 ${this.repository} 不是 private`)
+    if (repository.private !== false || repository.visibility !== 'public') {
+      throw new Error(`拒绝上传：目标仓库 ${this.repository} 不是 public`)
     }
   }
 
@@ -1017,7 +1017,7 @@ async function stagePlan({
       sourceRepository,
       sourceCommit,
     })
-    console.log(`created private prerelease candidate ${plan.tag} (#${release.id})`)
+    console.log(`created public prerelease candidate ${plan.tag} (#${release.id})`)
   }
 
   const remoteAssets = await client.listReleaseAssets(release.id)
@@ -1157,7 +1157,7 @@ async function publishPlan({
   }
   if (!release) {
     if (dryRun) {
-      console.log(`[dry-run] would create private prerelease candidate ${plan.tag}`)
+      console.log(`[dry-run] would create public prerelease candidate ${plan.tag}`)
       return {
         plan,
         releaseId: null,
@@ -1170,7 +1170,7 @@ async function publishPlan({
       sourceRepository,
       sourceCommit,
     })
-    console.log(`created private prerelease candidate ${plan.tag} (#${release.id})`)
+    console.log(`created public prerelease candidate ${plan.tag} (#${release.id})`)
   }
 
   const remoteAssets = await client.listReleaseAssets(release.id)
@@ -1507,7 +1507,7 @@ async function run(options) {
     repository: options.repository,
     token: options.token,
   })
-  await client.assertPrivateRepository()
+  await client.assertPublicRepository()
   const manifestDirectory = join(dirname(options.catalogPath), 'release-manifests')
   if (options.stagePlatform) {
     if (!sourceCommit) throw new Error('--stage-platform 必须提供 --source-commit 或 GITHUB_SHA')

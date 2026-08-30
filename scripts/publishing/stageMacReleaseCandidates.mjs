@@ -153,7 +153,7 @@ async function stageMacReleaseCandidates({
   const client = dryRun
     ? null
     : new GitHubReleaseClient({ repository: targetRepository, token: releaseToken })
-  if (client) await client.assertPrivateRepository()
+  if (client) await client.assertPublicRepository()
 
   const softwareDescriptor = softwarePlanDescriptor(buildPlan.software.version, channel)
   if (kind !== 'plugins' && buildPlan.software.needed) {

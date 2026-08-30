@@ -274,7 +274,7 @@ VELAROS_WEB_AGENT_BRIDGE_ARTIFACT=/absolute/path/to/VelarOS-Extension-X.Y.Z.zip 
 
 未显式指定制品时，正式打包会下载并校验脚本中锁定版本与 SHA-256 的官方 Extension Release；这是构建期取材，运行中的 Desktop 不从服务器下载网页桥。只有本地联调需要源码热更新时才设置 `VELAROS_WEB_AGENT_BRIDGE_SOURCE=/absolute/path/to/VelarOS-Extension`。
 
-插件使用完全独立的发布通道。正式发布按每个 `plugin id + version` 查询私有 GitHub Release：单个插件版本已有完成 manifest 时只跳过该插件；其余变化插件继续构建；全部插件都一致时整条 Plugins 工作流不触发。缺失版本先在本机生成并 staged 上传 `darwin-arm64`，再由独立的 Windows/Linux plugin job 构建另外两个平台。Cloud 保存 tag + asset ID，使用只读 GitHub 凭据取得下载响应；Desktop 固定通过 `/v1/plugins/*` 下载，不保存或推断上游地址。
+插件使用完全独立的发布通道。正式发布按每个 `plugin id + version` 查询公开 GitHub Release：单个插件版本已有完成 manifest 时只跳过该插件；其余变化插件继续构建；全部插件都一致时整条 Plugins 工作流不触发。缺失版本先在本机生成并 staged 上传 `darwin-arm64`，再由独立的 Windows/Linux plugin job 构建另外两个平台。Cloud 保存 tag + asset ID 并匿名读取公开资产；Desktop 固定通过 `/v1/plugins/*` 获取当前目录，不保存或推断上游地址。
 
 **端到端验证**：四个远端插件验证清单、下载、校验与即时激活；网页桥验证打包资源存在、无需登录或设置开关即可配对。
 

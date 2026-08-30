@@ -122,7 +122,7 @@ test('build-only dry-run preflight does not require target repo variable or writ
     if (key.includes('status --porcelain')) return ''
     if (key.includes('symbolic-ref')) return 'main'
     if (key.includes('rev-parse')) return 'a'.repeat(40)
-    if (key.includes('repo view --json nameWithOwner')) return 'Error-Zhang/VelarOS-Desktop'
+    if (key.includes('repo view --json nameWithOwner')) return 'VelarOS-AI/VelarOS-Desktop'
     return ''
   }
 
@@ -147,10 +147,10 @@ test('publish preflight requires only the release publisher secret in Actions', 
     if (key.includes('status --porcelain')) return ''
     if (key.includes('symbolic-ref')) return 'main'
     if (key.includes('rev-parse')) return 'a'.repeat(40)
-    if (key.includes('repo view --json nameWithOwner')) return 'Error-Zhang/VelarOS-Desktop'
+    if (key.includes('repo view --json nameWithOwner')) return 'VelarOS-AI/VelarOS-Desktop'
     if (key.includes('variable get VELAROS_RELEASE_REPOSITORY'))
-      return 'Error-Zhang/VelarOS-Releases'
-    if (key.includes('repo view Error-Zhang/VelarOS-Releases')) return 'PRIVATE'
+      return 'VelarOS-AI/VelarOS-Releases'
+    if (key.includes('repo view VelarOS-AI/VelarOS-Releases')) return 'PUBLIC'
     if (key.includes('secret list'))
       return JSON.stringify([{ name: 'VELAROS_RELEASE_REPO_TOKEN' }])
     if (key === 'gh auth token') return 'local-release-token'
@@ -163,7 +163,7 @@ test('publish preflight requires only the release publisher secret in Actions', 
     calls.some(
       (call) =>
         call.join(' ') ===
-        'gh secret list --env release-candidates --repo Error-Zhang/VelarOS-Desktop --json name'
+        'gh secret list --env release-candidates --repo VelarOS-AI/VelarOS-Desktop --json name'
     )
   )
 })
@@ -174,10 +174,10 @@ test('publish preflight reports a missing remote publisher token before dispatch
     if (key.includes('status --porcelain')) return ''
     if (key.includes('symbolic-ref')) return 'main'
     if (key.includes('rev-parse')) return 'a'.repeat(40)
-    if (key.includes('repo view --json nameWithOwner')) return 'Error-Zhang/VelarOS-Desktop'
+    if (key.includes('repo view --json nameWithOwner')) return 'VelarOS-AI/VelarOS-Desktop'
     if (key.includes('variable get VELAROS_RELEASE_REPOSITORY'))
-      return 'Error-Zhang/VelarOS-Releases'
-    if (key.includes('repo view Error-Zhang/VelarOS-Releases')) return 'PRIVATE'
+      return 'VelarOS-AI/VelarOS-Releases'
+    if (key.includes('repo view VelarOS-AI/VelarOS-Releases')) return 'PUBLIC'
     if (key.includes('secret list')) return JSON.stringify([])
     return ''
   }

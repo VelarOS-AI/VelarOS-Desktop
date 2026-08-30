@@ -202,7 +202,7 @@ async function preflight({ requirePublishConfig = true, execute = command } = {}
       '--jq',
       '.visibility',
     ])
-    if (visibility !== 'PRIVATE') throw new Error(`目标仓库 ${targetRepository} 不是 PRIVATE`)
+    if (visibility !== 'PUBLIC') throw new Error(`目标仓库 ${targetRepository} 不是 PUBLIC`)
 
     const secretNames = JSON.parse(
       await execute('gh', [

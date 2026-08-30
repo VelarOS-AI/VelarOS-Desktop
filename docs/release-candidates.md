@@ -1,24 +1,24 @@
-# 私有 Release 候选链路
+# 公开 Release 候选链路
 
-这条链路把 Desktop 主程序和资源插件作为两条独立产物线构建，并分别上传到专用的私有 GitHub 仓库。GitHub 中的产物是 `prerelease` 候选；只有 Cloud 管理后台把某个候选设为当前版本后，官网或应用内市场才会展示和下载它。
+这条链路把 Desktop 主程序和资源插件作为两条独立产物线构建，并分别上传到组织统一的公开 GitHub 仓库。GitHub 中的产物是 `prerelease` 候选；Cloud 管理后台仍独立决定官网和应用内市场使用哪个当前版本。
 
 ## 一次性准备
 
-1. 新建并初始化一个 **Private** 仓库，例如 `Error-Zhang/VelarOS-Releases`。仓库需要有默认分支；不要把安装包、插件或 token 提交到源码仓库，也不要用 Git LFS 存这些文件。
+1. 使用组织内的 **Public** 仓库 `VelarOS-AI/VelarOS-Releases`。仓库需要有默认分支；不要把源码、环境文件或 token 提交进去，也不要用 Git LFS 存发行文件。
 2. 在 `VelarOS-Desktop` 仓库的 Actions variables 中配置：
-   - `VELAROS_RELEASE_REPOSITORY=Error-Zhang/VelarOS-Releases`
+   - `VELAROS_RELEASE_REPOSITORY=VelarOS-AI/VelarOS-Releases`
    - `VELAROS_RELEASE_CATALOG_URL`：可选。Cloud 提供机器 ingest 接口后再填写完整 HTTPS URL；当前可以留空并在后台导入 JSON。
    - `VELAROS_RELEASE_ATTESTATION_KEY_ID`：可选的 Ed25519 发布密钥 id，例如 `release-2026-01`；与私钥 secret 同时配置。
-3. 在 GitHub 仓库设置中创建 `release-candidates` Environment。当前私有 GitHub Free 方案只把它作为部署记录和发布 secret 的隔离边界，不依赖 required reviewer；真实上传由 `confirm_upload` 和 Cloud 后台启用两层门禁控制。
+3. 在 GitHub 仓库设置中创建 `release-candidates` Environment，把它作为部署记录和发布 secret 的隔离边界；真实上传由 `confirm_upload` 和 Cloud 后台启用两层门禁控制。
 4. 在 `release-candidates` Environment 的 Actions secrets 中配置：
-   - `VELAROS_RELEASE_REPO_TOKEN`：只授权目标私有仓库 `Contents: Read and write` 的 fine-grained token。源码仓库的默认 `GITHUB_TOKEN` 不能跨仓库写 Release。
+   - `VELAROS_RELEASE_REPO_TOKEN`：只授权目标公开仓库 `Contents: Read and write` 的 fine-grained token。源码仓库的默认 `GITHUB_TOKEN` 不能跨仓库写 Release。
    - `VELAROS_RELEASE_INGEST_TOKEN`：可选，且必须与 catalog URL 同时配置。脚本只向 HTTPS 地址发送它，`localhost` 开发环境除外。
    - `VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY`：可选的 Ed25519 PKCS8 DER base64；只在产生可信状态的 catalog 时配置。
 5. 发布用 Mac 在本机钥匙串安装 Developer ID Application 证书，并按 [`docs/packaging.md`](./packaging.md) 配置 `APPLE_KEYCHAIN_PROFILE`。Apple 证书和公证凭据不再进入 GitHub Actions。
-6. 本机执行 `gh auth login`，并确保当前 token 对目标私有 Release 仓库有写权限；也可以只在本机设置 `VELAROS_RELEASE_REPO_TOKEN` 覆盖 `gh auth token`。
-7. Cloud 运行环境使用另一枚只读凭据读取私有 Release 资产。上传凭据和下载凭据必须分开。
+6. 本机执行 `gh auth login`，并确保当前 token 对目标公开 Release 仓库有写权限；也可以只在本机设置 `VELAROS_RELEASE_REPO_TOKEN` 覆盖 `gh auth token`。
+7. Cloud 匿名读取公开 Release 资产；写入凭据仅留在发布环境，绝不下发给 Cloud、Website 或客户端。
 
-上传器会在任何写操作前查询目标仓库；只要仓库不是 `private` 就会直接失败。
+上传器会在任何写操作前查询目标仓库；只要仓库不是 `public` 就会直接失败。
 
 工作流中的第三方 Actions 都固定到完整 commit SHA；PAT、ingest token、attestation 私钥、变量和 channel 只注入自有 Node publisher step，不会暴露给 checkout、artifact 下载或 catalog 上传步骤。
 
@@ -40,7 +40,7 @@ bun run release --channel canary --replace-existing
 删除并重传内容变化的 GitHub asset，最后生成带 `replaceExisting: true` 的 Cloud 清单；
 Cloud 原位更新同版本记录并保留当前版本状态。未传该参数时仍严格执行不可变规则。
 
-这个命令先检查版本、clean tree、upstream、Apple Silicon 宿主、`gh auth`、Apple 公证 profile、Actions variable、远端发布 secret 和目标仓库私有性。然后它把 macOS Desktop 与变化插件分别 staged，再按需触发两条互不混跑的工作流：`Release Desktop` 只处理 Windows/Linux 主程序，`Release Plugins` 只处理逐个版本检查后仍需构建的插件 ID。各平台直接上传自己的 staged 资产；汇总 job 校验三个 staged 清单的 SHA-256、大小和 source commit 后才写最终 `candidate-*.json` 并部署 Cloud catalog。
+这个命令先检查版本、clean tree、upstream、Apple Silicon 宿主、`gh auth`、Apple 公证 profile、Actions variable、远端发布 secret 和目标仓库公开性。然后它把 macOS Desktop 与变化插件分别 staged，再按需触发两条互不混跑的工作流：`Release Desktop` 只处理 Windows/Linux 主程序，`Release Plugins` 只处理逐个版本检查后仍需构建的插件 ID。各平台直接上传自己的 staged 资产；汇总 job 校验三个 staged 清单的 SHA-256、大小和 source commit 后才写最终 `candidate-*.json` 并部署 Cloud catalog。
 
 每次 Desktop 发布还必须先在 [`resources/release-notes/desktop.json`](../resources/release-notes/desktop.json) 为当前版本补齐中英文更新说明。上传器会把说明写入 staged manifest、最终候选 manifest 和 Cloud catalog，并纳入 Ed25519 签名；当前版本缺少说明、同一版本重复、或中英文条目不对应时，发布会在上传前失败。Cloud 管理员正式启用该版本后，更新说明才会出现在官网历史页。
 
@@ -58,15 +58,15 @@ Cloud 原位更新同版本记录并保留当前版本状态。未传该参数�
 
 - Desktop 的 `channel` 只支持 `stable` 或 `canary`，并在三平台构建时写入安装包。相同版本不能跨通道复用或提升；要改变通道必须提升版本并重新构建。插件仍保留独立的通道策略。
 - `dry_run=true` 只负责远端 Windows/Linux 构建验证；完整的一键 dry-run 仍应从本机执行上面的命令，以同时验证本机 macOS。
-- `confirm_upload` 默认是 `false`。只有 `dry_run=false` 且显式设置 `confirm_upload=true`，才会创建私有仓库中的 published prerelease 候选并上传资产；两者都为 `false` 时工作流会在构建前失败。
+- `confirm_upload` 默认是 `false`。只有 `dry_run=false` 且显式设置 `confirm_upload=true`，才会创建公开仓库中的 published prerelease 候选并上传资产；两者都为 `false` 时工作流会在构建前失败。
 
 真实发布不要直接从 Actions 页面起跑：必须先由同一 source commit 的本机步骤上传 `darwin-arm64` staged 资产。缺少 staged 清单时，远端最终发布会失败，而不会伪造一个只有 Windows/Linux 的完整候选。
 
 工作流只支持手动 `workflow_dispatch`，推送分支或 tag 都不会自动发布。
 
-本机和远端都会先查询私有 GitHub Release。Desktop 同版本已有完成标记时整条 Desktop 工作流跳过。插件则逐个按 `plugin id + version` 判断：相同的单个插件跳过，变化项继续，全部一致时整条 Plugins 工作流跳过。`staged-*.json` 只证明单个平台资产已按某个 source commit 就绪，不代表三平台完整；任一平台失败不会取消其他平台已经完成的 staged 上传，重跑可幂等复用。
+本机和远端都会先查询公开 GitHub Release。Desktop 同版本已有完成标记时整条 Desktop 工作流跳过。插件则逐个按 `plugin id + version` 判断：相同的单个插件跳过，变化项继续，全部一致时整条 Plugins 工作流跳过。`staged-*.json` 只证明单个平台资产已按某个 source commit 就绪，不代表三平台完整；任一平台失败不会取消其他平台已经完成的 staged 上传，重跑可幂等复用。
 
-Actions 中间构建产物只保留 1 天；最终二进制以私有 GitHub Release 为准。Cloud 导入清单和构建计划保留 7 天。
+Actions 中间构建产物只保留 1 天；最终二进制以公开 GitHub Release 为准。Cloud 导入清单和构建计划保留 7 天。
 
 本地已有完整三平台产物时可以预检：
 

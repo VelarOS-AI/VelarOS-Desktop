@@ -39,7 +39,7 @@ test('complete marker manifest is the immutable version completion boundary', as
 
 test('rejects a Desktop channel mismatch before any native rebuild', async () => {
   const probe = {
-    assertPrivateRepository: async () => {},
+    assertPublicRepository: async () => {},
     hasCompleteCandidate: async (_tag, pattern) =>
       pattern.source.includes('(?:stable|beta|canary)'),
   }
@@ -89,7 +89,7 @@ test('workflow outputs only missing plugin ids', () => {
 test('checks remote plugin versions independently and skips only unchanged ids', async () => {
   const unchanged = new Set(['codegraph', 'whisper'])
   const probe = {
-    assertPrivateRepository: async () => {},
+    assertPublicRepository: async () => {},
     hasCompleteCandidate: async (tag) => {
       if (tag.startsWith('desktop-v')) return true
       return [...unchanged].some((pluginId) => tag.startsWith(`plugin-${pluginId}-v`))
@@ -110,7 +110,7 @@ test('checks remote plugin versions independently and skips only unchanged ids',
 
 test('skips the entire plugin channel when every remote plugin version is complete', async () => {
   const probe = {
-    assertPrivateRepository: async () => {},
+    assertPublicRepository: async () => {},
     hasCompleteCandidate: async () => true,
   }
   const outputs = githubOutputs(await createBuildPlan({ dryRun: false, probe }))
@@ -121,7 +121,7 @@ test('skips the entire plugin channel when every remote plugin version is comple
 
 test('explicit replacement forces only Desktop to rebuild under the same version', async () => {
   const probe = {
-    assertPrivateRepository: async () => {},
+    assertPublicRepository: async () => {},
     hasCompleteCandidate: async () => true,
   }
   const plan = await createBuildPlan({ dryRun: false, probe, replaceExisting: true })

@@ -254,7 +254,7 @@ describe('release candidate publisher', () => {
       client,
       manifestDirectory: manifests,
       dryRun: false,
-      sourceRepository: 'Error-Zhang/VelarOS-Desktop',
+      sourceRepository: 'VelarOS-AI/VelarOS-Desktop',
       sourceCommit: 'abc1234',
     })
     assert.match(client.uploads.at(-1), /^candidate-desktop-v2\.0\.0-canary\.json$/u)
@@ -267,7 +267,7 @@ describe('release candidate publisher', () => {
       client,
       manifestDirectory: manifests,
       dryRun: false,
-      sourceRepository: 'Error-Zhang/VelarOS-Desktop',
+      sourceRepository: 'VelarOS-AI/VelarOS-Desktop',
       sourceCommit: 'abc1234',
     })
     assert.equal(client.uploads.length, firstUploadCount)
@@ -329,7 +329,7 @@ describe('release candidate publisher', () => {
       platformKey: 'darwin-arm64',
       client,
       manifestDirectory: manifests,
-      sourceRepository: 'Error-Zhang/VelarOS-Desktop',
+      sourceRepository: 'VelarOS-AI/VelarOS-Desktop',
       sourceCommit: 'a'.repeat(40),
     })
 
@@ -355,7 +355,7 @@ describe('release candidate publisher', () => {
       client,
       manifestDirectory: manifests,
       dryRun: false,
-      sourceRepository: 'Error-Zhang/VelarOS-Desktop',
+      sourceRepository: 'VelarOS-AI/VelarOS-Desktop',
       sourceCommit: 'a'.repeat(40),
     })
     const manifest = JSON.parse(
@@ -387,7 +387,7 @@ describe('release candidate publisher', () => {
       platformKey: 'darwin-arm64',
       client,
       manifestDirectory: manifests,
-      sourceRepository: 'Error-Zhang/VelarOS-Desktop',
+      sourceRepository: 'VelarOS-AI/VelarOS-Desktop',
       sourceCommit: 'a'.repeat(40),
     })
 

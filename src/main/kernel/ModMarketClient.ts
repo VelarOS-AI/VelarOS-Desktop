@@ -77,7 +77,7 @@ const ModMarketAreaProfiles = {
   },
 } as const satisfies Record<DesktopModMarketArea, ModMarketAreaProfile>
 
-const DefaultMarketBase = 'https://github.com/Error-Zhang/VelarOS-Desktop/releases/latest/download'
+const DefaultMarketBase = 'https://github.com/VelarOS-AI/VelarOS-Desktop/releases/latest/download'
 
 /** 已装 pack 的窄视图（安装状态 / 回滚窗口只需要这三件）。 */
 interface InstalledPackView {
