@@ -3,6 +3,28 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.28",
+      "releasedAt": "2026-08-31",
+      "title": {
+        "zh": "生产启动链路修复",
+        "en": "Production startup chain fix"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "Electron 运行时保持为生产主进程的外部依赖，防止候选应用启动时递归拉起自身。",
+          "产物校验会在打包前拒绝误携带 Electron 安装启动器的主进程包。"
+        ],
+        "en": [
+          "Kept Electron as an external runtime dependency in the production main process to prevent recursive self-launches.",
+          "Artifact validation now rejects main-process bundles that accidentally include Electron's installer bootstrap."
+        ]
+      }
+    },
+    {
       "version": "0.1.27",
       "releasedAt": "2026-08-31",
       "title": {

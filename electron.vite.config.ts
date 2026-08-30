@@ -92,8 +92,9 @@ export default defineConfig(({ mode }) => {
             chunkFileNames: 'chunks/[name]-[hash].js',
           },
           treeshake: mode === 'development' ? false : undefined,
-          // @napi-rs/canvas is optional/native — keep it external
+          // Electron must stay a runtime builtin; native/CLI-only packages also stay external.
           external: (id: string) =>
+            id === 'electron' ||
             id === '@napi-rs/canvas' ||
             id === 'gpt-tokenizer/encoding/o200k_base' ||
             id === '@colbymchenry/codegraph' ||

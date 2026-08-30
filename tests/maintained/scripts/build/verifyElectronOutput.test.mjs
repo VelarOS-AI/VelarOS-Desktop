@@ -39,3 +39,10 @@ void test('rejects a non-empty chunk that no longer contains the real startup pa
   const root = createFixture('module.exports = {}\n')
   assert.throws(() => verifyElectronOutput(root), /疑似被错误 tree-shake/u)
 })
+
+void test('rejects a main bundle containing the Electron installer bootstrap', () => {
+  const root = createFixture(
+    "console.log('VELAROS_MAC_LAUNCH_SMOKE_OK', 'Downloading Electron binary...')\n"
+  )
+  assert.throws(() => verifyElectronOutput(root), /递归自启动/u)
+})

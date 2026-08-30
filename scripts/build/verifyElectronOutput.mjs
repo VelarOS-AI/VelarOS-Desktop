@@ -5,6 +5,7 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const MainLaunchMarker = 'VELAROS_MAC_LAUNCH_SMOKE_OK'
+const BundledElectronBootstrapMarker = 'Downloading Electron binary...'
 
 function requireNonEmptyFile(root, relativePath, label) {
   const path = resolve(root, relativePath)
@@ -23,8 +24,12 @@ export function verifyElectronOutput(root = process.cwd()) {
   const mainPath = requireNonEmptyFile(root, manifest.main, 'Electron main')
   const preloadPath = requireNonEmptyFile(root, 'out/preload/index.js', 'Electron preload')
   const rendererPath = requireNonEmptyFile(root, 'out/renderer/index.html', 'Electron renderer')
-  if (!readFileSync(mainPath, 'utf8').includes(MainLaunchMarker)) {
+  const mainSource = readFileSync(mainPath, 'utf8')
+  if (!mainSource.includes(MainLaunchMarker)) {
     throw new Error(`Electron main 入口没有启动标记，疑似被错误 tree-shake：${manifest.main}`)
+  }
+  if (mainSource.includes(BundledElectronBootstrapMarker)) {
+    throw new Error('Electron npm 启动器被错误打进主进程产物，候选应用会递归自启动。')
   }
 
   return { mainPath, preloadPath, rendererPath }
