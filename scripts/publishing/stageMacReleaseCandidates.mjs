@@ -71,10 +71,22 @@ function isMacInstallerAsset(fileName) {
   )
 }
 
-async function collectMacInstallers() {
+function isMacInstallerAssetForVersion(fileName, version) {
+  return new Set([
+    `VelarOS-${version}-arm64.dmg`,
+    `VelarOS-${version}-arm64.dmg.blockmap`,
+    `VelarOS-${version}-arm64-mac.zip`,
+    `VelarOS-${version}-arm64-mac.zip.blockmap`,
+    'latest-mac.yml',
+  ]).has(fileName)
+}
+
+async function collectMacInstallers(version) {
   const releaseRoot = join(repoRoot, 'release')
   const entries = await readdir(releaseRoot, { withFileTypes: true })
-  const files = entries.filter((entry) => entry.isFile() && isMacInstallerAsset(entry.name))
+  const files = entries.filter(
+    (entry) => entry.isFile() && isMacInstallerAssetForVersion(entry.name, version)
+  )
   if (!files.some((entry) => entry.name.endsWith('.dmg'))) {
     throw new Error('本机 macOS 打包完成后没有找到 release/*.dmg')
   }
@@ -191,7 +203,7 @@ async function stageMacReleaseCandidates({
     await runCommand('bun', ['run', 'scripts:run', 'package:mac'], {
       env: { VELAROS_DESKTOP_UPDATE_CHANNEL: channel },
     })
-    const installersDirectory = await collectMacInstallers()
+    const installersDirectory = await collectMacInstallers(buildPlan.software.version)
     const softwarePlan = await buildSoftwarePlan({
       installersDirectory,
       version: buildPlan.software.version,
@@ -250,6 +262,7 @@ export {
   assertMacPackagingHost,
   collectMacInstallers,
   isMacInstallerAsset,
+  isMacInstallerAssetForVersion,
   preflightMacCandidateLayout,
   stageMacReleaseCandidates,
 }

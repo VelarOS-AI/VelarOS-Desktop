@@ -3,6 +3,26 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.29",
+      "releasedAt": "2026-08-31",
+      "title": {
+        "zh": "本地候选版本隔离修复",
+        "en": "Local candidate version isolation"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "本地发布器只收集当前版本的 macOS 资产，防止保留的旧安装包混入新候选。"
+        ],
+        "en": [
+          "The local publisher now collects only the current macOS version so retained installers cannot enter a new candidate."
+        ]
+      }
+    },
+    {
       "version": "0.1.28",
       "releasedAt": "2026-08-31",
       "title": {

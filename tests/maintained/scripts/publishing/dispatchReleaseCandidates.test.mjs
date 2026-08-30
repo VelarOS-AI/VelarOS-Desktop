@@ -12,6 +12,7 @@ import {
   attachSoftwareReleaseNote,
   assertMacPackagingHost,
   isMacInstallerAsset,
+  isMacInstallerAssetForVersion,
   preflightMacCandidateLayout,
 } from '../../../../scripts/publishing/stageMacReleaseCandidates.mjs'
 
@@ -88,6 +89,15 @@ test('local release accepts only the native Apple Silicon host and macOS install
   assert.equal(isMacInstallerAsset('VelarOS-0.1.0-arm64-mac.zip'), true)
   assert.equal(isMacInstallerAsset('latest-mac.yml'), true)
   assert.equal(isMacInstallerAsset('VelarOS-0.1.0.exe'), false)
+})
+
+test('local release selects only the requested Desktop version from retained artifacts', () => {
+  assert.equal(isMacInstallerAssetForVersion('VelarOS-0.1.29-arm64.dmg', '0.1.29'), true)
+  assert.equal(
+    isMacInstallerAssetForVersion('VelarOS-0.1.28-arm64-mac.zip', '0.1.29'),
+    false
+  )
+  assert.equal(isMacInstallerAssetForVersion('latest-mac.yml', '0.1.29'), true)
 })
 
 test('validates the complete macOS candidate layout before the notarized build starts', async () => {
