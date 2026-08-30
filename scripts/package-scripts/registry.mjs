@@ -109,7 +109,7 @@ const ROOT_SCRIPT_METADATA = {
   'package:win': {
     category: CATEGORY_LABELS.packaging,
     audience: AUDIENCE_LABELS.release,
-    summary: '构建应用、生成图标，并打包 Windows 安装产物。',
+    summary: '构建应用、生成图标，并打包可选择安装目录的 Windows Setup 安装程序。',
   },
   'package:linux': {
     category: CATEGORY_LABELS.packaging,

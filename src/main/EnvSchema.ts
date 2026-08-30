@@ -13,11 +13,13 @@ import type { AgentExecutionLimitOverrides } from '@velaros-ai/agent'
 import { AppError } from '@velaros-ai/core/error'
 import { cleanEnv, str } from 'envalid'
 
+import { VelarOSWebsiteOrigins } from '@shared/VelarOSOfficialWebsite'
+
 const NodeEnvChoices = ['development', 'production', 'test'] as const
 type NodeEnvValue = (typeof NodeEnvChoices)[number]
 const CloudMarketChoices = ['auto', 'cn', 'global'] as const
 type CloudMarketValue = (typeof CloudMarketChoices)[number]
-const DefaultVelarWebsiteUrl = 'https://velaros.cn'
+const DefaultVelarWebsiteUrl = VelarOSWebsiteOrigins.cn
 const DefaultVelarCloudUrl = 'https://8.152.209.233/api'
 const MaxAgentRuntimeTimerMs = 2_147_483_647
 

@@ -175,9 +175,24 @@ win:
   # 无代码签名证书：产物未签名，用户会看到 SmartScreen 提示，仍可运行。
 
 nsis:
+  # Windows 产物是有向导的 Setup.exe，不是免安装 portable exe。
+  artifactName: ${productName}-Desktop-Setup-${version}-${arch}.${ext}
   oneClick: false
+  # 显示“仅为我 / 所有用户”安装模式页；默认不要求管理员权限。
   perMachine: false
+  selectPerMachineByDefault: false
+  allowElevation: true
+  # assisted installer 的目录页允许用户选择真实安装路径。
   allowToChangeInstallationDirectory: true
+  installerLanguages:
+    - en_US
+    - zh_CN
+  multiLanguageInstaller: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: VelarOS
+  uninstallDisplayName: VelarOS Desktop ${version}
+  runAfterFinish: true
 
 linux:
   target:

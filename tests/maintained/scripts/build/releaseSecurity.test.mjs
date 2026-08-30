@@ -10,6 +10,7 @@ import {
   assertNoExternalizedVelarosPackages,
   assertSafeFileTree,
   assertSafeUnpackedTree,
+  assertWindowsSetupConfiguration,
 } from '../../../../scripts/build/releaseSecurity.mjs'
 import { assertSuccessfulMacLaunchSmoke } from '../../../../scripts/build/verifyMacLaunch.mjs'
 
@@ -91,6 +92,27 @@ test('keeps browser-process-specific V8 snapshot loading disabled', async () => 
   const builderConfig = await readFile(join(repoRoot, 'electron-builder.yml'), 'utf8')
   assert.match(builderConfig, /^\s*loadBrowserProcessSpecificV8Snapshot:\s*false\s*$/mu)
   assert.doesNotMatch(builderConfig, /^\s*loadBrowserProcessSpecificV8Snapshot:\s*true\s*$/mu)
+})
+
+test('rejects portable or incomplete Windows installer configuration before packaging', () => {
+  const validConfig = `
+win:
+  target:
+    - target: nsis
+nsis:
+  artifactName: \${productName}-Desktop-Setup-\${version}-\${arch}.\${ext}
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+`
+
+  assert.doesNotThrow(() => assertWindowsSetupConfiguration(validConfig))
+  assert.throws(
+    () => assertWindowsSetupConfiguration(validConfig.replace('target: nsis', 'target: portable')),
+    /Windows Setup/u
+  )
 })
 
 test('keeps the signed macOS WebAuthn keychain access group in release entitlements', async () => {

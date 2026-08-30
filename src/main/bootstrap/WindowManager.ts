@@ -30,6 +30,7 @@ import { typedIpc } from '../ipc/TypedIpc'
 
 import { resolveApplicationIconVariant } from './ApplicationIdentity'
 import { resolveAllowedExternalUrl } from './ExternalOpenPolicyCore'
+import { resolveManagedWindowFrameOptions } from './WindowFramePolicy'
 import { tagVelarWindow } from './WindowIdentity'
 import {
   type InternalPopoutWindowKind,
@@ -291,12 +292,16 @@ class MainWindowManager {
     defaults: WindowDefaultsOptions = {}
   ): Electron.BrowserWindowConstructorOptions {
     const includePreload = defaults.includePreload ?? true
+    const platform =
+      process.platform === 'darwin' || process.platform === 'win32' || process.platform === 'linux'
+        ? process.platform
+        : 'other'
 
     return {
       show: false,
       paintWhenInitiallyHidden: true,
       icon: this.getApplicationIcon(),
-      titleBarStyle: 'hiddenInset',
+      ...resolveManagedWindowFrameOptions(platform),
       ...(process.platform === 'darwin' && defaults.useSystemSidebarMaterial
         ? {
             backgroundColor: '#00000000',
@@ -309,7 +314,10 @@ class MainWindowManager {
       webPreferences: {
         preload: optionalWhenLazy(includePreload, () => join(__dirname, '../preload/index.js')),
         backgroundThrottling: false,
-        transparent: optionalWhen(defaults.useSystemSidebarMaterial, true),
+        transparent: optionalWhen(
+          defaults.useSystemSidebarMaterial && process.platform === 'darwin',
+          true
+        ),
         ...(windowOptions.webPreferences ?? {}),
         // 生产包从 BrowserWindow 能力层关闭 DevTools，而不只是隐藏菜单或快捷键。
         devTools: is.dev,

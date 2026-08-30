@@ -39,6 +39,7 @@ import {
 } from './CloudOfflineRuntime'
 import type { CloudSessionAccess } from './CloudSessionAccess'
 import { cloudSessionAccess } from './CloudSessionAccess'
+import { accountMarketToWebsiteMarket } from '@shared/VelarOSOfficialWebsite'
 
 const RefreshBeforeExpiryMs = 60_000
 const GoogleSignInWaitMaxMs = 3 * 60_000
@@ -95,10 +96,7 @@ interface CloudAccountSessionStore {
   getDeviceId(): Promise<string>
   load(): Promise<Nullable<CloudPasswordSession>>
   save(session: CloudPasswordSession): Promise<void>
-  saveIfCurrent?(
-    session: CloudPasswordSession,
-    expectedRefreshToken: string
-  ): Promise<boolean>
+  saveIfCurrent?(session: CloudPasswordSession, expectedRefreshToken: string): Promise<boolean>
   /** false 表示该账号仍被同机其他 VelarOS 产品使用，不应注销服务端共享会话。 */
   clear(): Promise<void | boolean>
   loadOfflineRuntime?(): Promise<Nullable<CloudOfflineRuntimeCache>>
@@ -178,6 +176,7 @@ export class CloudAccountService {
     expiresAt: number
   }> = null
   #pendingSessionInvalidation: Nullable<CloudAccountSessionInvalidatedReason> = null
+  #accountMarket: CloudAccountSnapshot['account']['market']
   readonly #sessionInvalidatedListeners = new Set<CloudAccountSessionInvalidatedListener>()
   readonly #productAnalyticsSessionId = crypto.randomUUID()
   #lastActiveSampleAt = Date.now()
@@ -426,7 +425,7 @@ export class CloudAccountService {
 
   /** 只按 renderer IPC 传入的封闭枚举打开官网公共页面。 */
   public async openWebsitePage(target: CloudWebsitePageTarget): Promise<void> {
-    const websiteOrigin = this.#endpoints.currentWebsiteOrigin(this.#websiteOrigin)
+    const websiteOrigin = this.#resolveWebsiteOrigin()
     const url = new URL(WebsitePagePaths[target], `${websiteOrigin}/`)
     await this.#openExternal(url.toString())
   }
@@ -442,7 +441,7 @@ export class CloudAccountService {
     }
     const accountPagePath = accountPagePaths[target]
     if (!accountPagePath) throw new AppError('VALIDATION', '未知账户页面。')
-    const websiteOrigin = this.#endpoints.currentWebsiteOrigin(this.#websiteOrigin)
+    const websiteOrigin = this.#resolveWebsiteOrigin()
     const url = this.#requireTrustedWebsiteUrl(
       new URL(accountPagePath, `${websiteOrigin}/`).toString()
     )
@@ -711,6 +710,13 @@ export class CloudAccountService {
     return url.origin
   }
 
+  #resolveWebsiteOrigin(): string {
+    return this.#endpoints.currentWebsiteOrigin(
+      this.#websiteOrigin,
+      accountMarketToWebsiteMarket(this.#accountMarket)
+    )
+  }
+
   #requireTrustedWebsiteUrl(value: string): URL {
     let url: URL
     try {
@@ -718,7 +724,7 @@ export class CloudAccountService {
     } catch (error) {
       throw new AppError('SECURITY', 'VelarOS 账户链接无效。', error)
     }
-    const websiteOrigin = this.#endpoints.currentWebsiteOrigin(this.#websiteOrigin)
+    const websiteOrigin = this.#resolveWebsiteOrigin()
     if (url.username || url.password || url.origin !== websiteOrigin) {
       throw new AppError('SECURITY', 'VelarOS 账户链接不受信任。')
     }
@@ -836,8 +842,8 @@ export class CloudAccountService {
     await this.#mutateStoredSession(async () => {
       this.#assertCurrentSessionRevision(revision)
       if (
-        this.#tokens.saveIfCurrent
-        && !(await this.#tokens.saveIfCurrent(session, expectedRefreshToken))
+        this.#tokens.saveIfCurrent &&
+        !(await this.#tokens.saveIfCurrent(session, expectedRefreshToken))
       ) {
         const current = await this.#tokens.load()
         if (!current) throw new AppError('STALE_SESSION', '登录状态已被更新。')
@@ -853,6 +859,7 @@ export class CloudAccountService {
   }
 
   #applySnapshot(snapshot: CloudAccountSnapshot): void {
+    this.#accountMarket = snapshot.account.market
     this.#sessionAccess.setAuthenticated(true)
     this.#onFeatureAccess(snapshot.features)
     this.#onAccountSnapshot(snapshot)
@@ -885,11 +892,9 @@ export class CloudAccountService {
   async #signOutIfCurrent(lease: CloudAccountSessionLease): Promise<boolean> {
     const storedSession = await this.#tokens.load()
     if (
-      storedSession
-      && (
-        storedSession.accessToken !== lease.session.accessToken
-        || storedSession.refreshToken !== lease.session.refreshToken
-      )
+      storedSession &&
+      (storedSession.accessToken !== lease.session.accessToken ||
+        storedSession.refreshToken !== lease.session.refreshToken)
     ) {
       this.#session = storedSession
       return false
@@ -1006,6 +1011,7 @@ export class CloudAccountService {
   }
 
   #suspendCloudAccess(): void {
+    this.#accountMarket = undefined
     this.#sessionAccess.setAuthenticated(false)
     this.#onFeatureAccess(null)
     this.#onAccountSnapshot(null)

@@ -35,7 +35,7 @@ import {
   unionSpotlightRects,
 } from '../model/bubbleGeometry'
 import { acquireStageBackdrop } from '../model/stageBackdropLock'
-import { findTourAnchorElement } from '../model/tourAnchors'
+import { findTourAnchorElement, getTourAnchorScrollBlock } from '../model/tourAnchors'
 import type { TourStageDefinition, TourStepDefinition } from '../model/tourTypes'
 import { resolveTourWelcomeTitle } from '../model/tourWelcome'
 
@@ -53,6 +53,7 @@ const HoleRadiusPx = 10
 const HoleIrisInflatePx = 42
 /** 长引导不逐项画分段，避免几十个短线形成视觉噪音。 */
 const SegmentedProgressLimit = 12
+const AnchorViewportMarginPx = 24
 
 function measureAnchorElement(element: HTMLElement): SpotlightRect {
   const baseRect = element.getBoundingClientRect()
@@ -96,6 +97,13 @@ function measureAnchorElement(element: HTMLElement): SpotlightRect {
   return { top, left, width: right - left, height: bottom - top }
 }
 
+function isSpotlightInsideViewport(rect: SpotlightRect): boolean {
+  return (
+    rect.top >= AnchorViewportMarginPx &&
+    rect.top + rect.height <= window.innerHeight - AnchorViewportMarginPx
+  )
+}
+
 interface InitialAnchorSnapshot {
   element: Nullable<HTMLElement>
   rect: Nullable<SpotlightRect>
@@ -124,7 +132,6 @@ interface TourOverlayProps {
   onSkipTour: () => void
   onSelectStage: (stageId: string) => void
   onLeaveStage: () => void
-  onCompleteTour: () => void
   onEnsureLocation: () => void
 }
 
@@ -141,7 +148,6 @@ export function TourOverlay({
   onSkipTour,
   onSelectStage,
   onLeaveStage,
-  onCompleteTour,
   onEnsureLocation,
 }: TourOverlayProps): Nullable<ReactElement> {
   // 舞台激活期间中和全应用 backdrop-filter 图层（vibrancy 侧边栏会逃出舞台模糊）。
@@ -157,6 +163,7 @@ export function TourOverlay({
   const bubbleRef = useRef<Nullable<HTMLDivElement>>(null)
   const advancedRef = useRef(false)
   const skippedRef = useRef(false)
+  const layoutScrollCorrectedRef = useRef(false)
   const stepTitle =
     step.id === 'welcome' ? resolveTourWelcomeTitle(t, accountDisplayName) : t(step.titleKey)
   const isStageMenu = !!step.stageMenu
@@ -167,9 +174,11 @@ export function TourOverlay({
   const displayStepNumber = activeStage ? activeStageStepIndex + 1 : stepNumber
   const displayTotalSteps = activeStage ? activeStage.stepIds.length : totalSteps
   const showStepProgress = stages.length === 0 || !!activeStage
+  const anchorScrollBlock = step.anchorId ? getTourAnchorScrollBlock(step.anchorId) : 'nearest'
 
   // 步骤标记在锚点测量前同步切换，供页面按当前步骤稳定暴露目标元素。
   useLayoutEffect(() => {
+    layoutScrollCorrectedRef.current = false
     document.documentElement.dataset.tourStep = step.id
     return () => {
       if (document.documentElement.dataset.tourStep === step.id)
@@ -220,7 +229,7 @@ export function TourOverlay({
       const element = findTourAnchorElement(anchorId)
       if (element) {
         setAnchorElement(element)
-        element.scrollIntoView({ block: 'nearest', behavior: 'auto' })
+        element.scrollIntoView({ block: anchorScrollBlock, inline: 'nearest', behavior: 'auto' })
       }
       return element
     }
@@ -260,7 +269,26 @@ export function TourOverlay({
       observer.disconnect()
       lease.dispose()
     }
-  }, [step, anchorElement, centerFallbackActive, timers, onEnsureLocation, advanceOnce])
+  }, [
+    step,
+    anchorElement,
+    centerFallbackActive,
+    timers,
+    onEnsureLocation,
+    advanceOnce,
+    anchorScrollBlock,
+  ])
+
+  // 首帧同步解析到的锚点不会经过上面的轮询；这里统一完成初次滚动。
+  // 账户页还会在异步资料完成后改变高度，位置跟踪会在它再次掉出视口时补一次校正。
+  useEffect(() => {
+    if (!anchorElement) return
+    anchorElement.scrollIntoView({
+      block: anchorScrollBlock,
+      inline: 'nearest',
+      behavior: 'auto',
+    })
+  }, [anchorElement, anchorScrollBlock])
 
   // 位置跟踪：观察者 + 慢速兜底轮询；元素脱挂即回到解析态重找。
   useEffect(() => {
@@ -273,7 +301,16 @@ export function TourOverlay({
         return
       }
 
-      const next = measureAnchorElement(anchorElement)
+      let next = measureAnchorElement(anchorElement)
+      if (
+        anchorScrollBlock === 'center' &&
+        !layoutScrollCorrectedRef.current &&
+        !isSpotlightInsideViewport(next)
+      ) {
+        layoutScrollCorrectedRef.current = true
+        anchorElement.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' })
+        next = measureAnchorElement(anchorElement)
+      }
       setAnchorRect((previous) => (isSameSpotlightRect(previous, next) ? previous : next))
     }
 
@@ -295,7 +332,7 @@ export function TourOverlay({
       document.removeEventListener('scroll', measure, { capture: true })
       lease.dispose()
     }
-  }, [anchorElement, timers])
+  }, [anchorElement, timers, anchorScrollBlock])
 
   // 气泡实测尺寸（定位需要）。锚定模式下气泡随 spotlight 出现才挂载，
   // 所以「有无 anchorRect」必须进依赖，否则首测扑空后永远 hidden。
@@ -498,14 +535,10 @@ export function TourOverlay({
           <button
             type="button"
             className={styles.ctaButton}
-            data-tour-voice-action="next"
-            onClick={isStageMenu ? onCompleteTour : handleNext}
+            data-tour-voice-action={isStageMenu ? 'exit' : 'next'}
+            onClick={isStageMenu ? skipOnce : handleNext}
           >
-            {isStageMenu
-              ? t('tour.finishTourCta')
-              : centerFallbackActive
-                ? t('tour.next')
-                : ctaLabel}
+            {isStageMenu ? t('tour.skip') : centerFallbackActive ? t('tour.next') : ctaLabel}
           </button>
         </div>
 

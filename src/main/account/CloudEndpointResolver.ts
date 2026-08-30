@@ -4,6 +4,11 @@ import { isArray, isBoolean, isEmpty, isPlainObject, isString, isUndefined } fro
 import { AppError } from '@velaros-ai/core/error'
 import { logRuntime } from '@velaros-ai/core/logger'
 
+import {
+  resolveVelarOSWebsiteOrigin,
+  type VelarOSWebsiteMarket,
+} from '@shared/VelarOSOfficialWebsite'
+
 export type CloudMarket = 'cn' | 'global'
 
 interface CloudOrigin {
@@ -34,7 +39,7 @@ export interface SignedCloudRoutingManifest extends CloudRoutingManifestPayload 
 
 export interface CloudEndpointProvider {
   currentBaseUrl(): string
-  currentWebsiteOrigin(fallback: string): string
+  currentWebsiteOrigin(fallback: string, market?: VelarOSWebsiteMarket): string
   candidates(): Promise<readonly string[]>
   markHealthy(baseUrl: string): void
   expectedDataSourceId(baseUrl: string): string | undefined
@@ -171,8 +176,11 @@ export class StaticCloudEndpointProvider implements CloudEndpointProvider {
     return this.#baseUrl
   }
 
-  public currentWebsiteOrigin(fallback: string): string {
-    return normalizeWebsiteOrigin(fallback)
+  public currentWebsiteOrigin(fallback: string, market?: VelarOSWebsiteMarket): string {
+    const normalizedFallback = normalizeWebsiteOrigin(fallback)
+    return market
+      ? resolveVelarOSWebsiteOrigin({ market, configuredOrigin: normalizedFallback })
+      : normalizedFallback
   }
 
   public async candidates(): Promise<readonly string[]> {
@@ -215,10 +223,19 @@ export class CloudEndpointResolver implements CloudEndpointProvider {
     return this.#healthyBaseUrl ?? this.#orderedOrigins()[0] ?? this.#embeddedBaseUrl
   }
 
-  public currentWebsiteOrigin(fallback: string): string {
-    return this.#manifest?.websiteBaseUrl
-      ? normalizeWebsiteOrigin(this.#manifest.websiteBaseUrl)
-      : normalizeWebsiteOrigin(fallback)
+  public currentWebsiteOrigin(
+    fallback: string,
+    market: VelarOSWebsiteMarket = this.#options.market
+  ): string {
+    const routedOrigin =
+      market === this.#options.market && this.#manifest?.websiteBaseUrl
+        ? normalizeWebsiteOrigin(this.#manifest.websiteBaseUrl)
+        : undefined
+    return resolveVelarOSWebsiteOrigin({
+      market,
+      configuredOrigin: normalizeWebsiteOrigin(fallback),
+      ...(routedOrigin ? { routedOrigin } : {}),
+    })
   }
 
   public async candidates(): Promise<readonly string[]> {

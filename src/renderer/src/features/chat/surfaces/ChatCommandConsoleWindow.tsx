@@ -20,6 +20,8 @@ function syncDocumentIdentity(targetDocument: Document): void {
   targetDocument.documentElement.lang = document.documentElement.lang
   targetDocument.documentElement.className = document.documentElement.className
   targetDocument.documentElement.style.cssText = document.documentElement.style.cssText
+  targetDocument.documentElement.dataset.hostPlatform =
+    document.documentElement.dataset.hostPlatform ?? 'other'
 }
 
 function cloneDocumentChrome(targetDocument: Document): void {

@@ -83,6 +83,21 @@ export const TourAnchorSelectors = {
 
 export type TourAnchorId = keyof typeof TourAnchorSelectors
 
+export type TourAnchorScrollBlock = 'nearest' | 'center'
+
+/**
+ * 页面底部的账户动作会在资料与用量加载后继续下移，首次定位不能只保证“擦边可见”。
+ * 锚点滚动策略与选择器放在同一注册表中，避免步骤和页面组件各自维护一份位置规则。
+ */
+const TourAnchorScrollBlocks: Partial<Record<TourAnchorId, TourAnchorScrollBlock>> = {
+  'profile-feedback': 'center',
+  'profile-invite': 'center',
+}
+
+export function getTourAnchorScrollBlock(id: TourAnchorId): TourAnchorScrollBlock {
+  return TourAnchorScrollBlocks[id] ?? 'nearest'
+}
+
 function hasRenderedBox(element: HTMLElement): boolean {
   const rect = element.getBoundingClientRect()
   if (rect.width > 0 && rect.height > 0) return true
@@ -95,9 +110,7 @@ function hasRenderedBox(element: HTMLElement): boolean {
   })
 }
 
-function selectCurrentAssistantResultLink(
-  outputs: readonly HTMLElement[]
-): Nullable<HTMLElement> {
+function selectCurrentAssistantResultLink(outputs: readonly HTMLElement[]): Nullable<HTMLElement> {
   // 同一聊天在全屏/分栏切换时可能短暂保留多个输出区；与滚轮桥接一致，最后挂载且
   // 仍有布局的输出区才代表当前页面。链接教学只检查其中最后一条可见助手回答：
   // 最新回答没有链接时必须跳过，不能回捞本会话早先的链接或其他页面残留的链接。

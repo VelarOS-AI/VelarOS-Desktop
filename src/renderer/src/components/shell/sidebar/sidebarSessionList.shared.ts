@@ -88,7 +88,6 @@ export interface SidebarControl {
 export interface SidebarHeaderControl {
   collapsed: boolean
   onToggleSidebar: () => void
-  onNavigateChat: () => void
 }
 
 export interface SidebarNavigationControl {

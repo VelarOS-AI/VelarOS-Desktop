@@ -128,12 +128,12 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Build Windows installer
+      - name: Build Windows Setup installer
         env:
           VELAROS_DESKTOP_UPDATE_CHANNEL: ${{ inputs.channel }}
         run: bun run scripts:run package:win
 
-      - name: Stage Windows installer directly
+      - name: Stage Windows Setup installer directly
         if: ${{ !inputs.dry_run }}
         shell: bash
         env:

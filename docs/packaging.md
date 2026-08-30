@@ -8,7 +8,7 @@
 # macOS（Apple 芯片，产出 dmg + zip）
 bun run scripts:run package:mac
 
-# Windows（x64，产出 nsis 安装包）
+# Windows（x64，产出 NSIS Setup.exe 安装向导）
 bun run scripts:run package:win
 
 # Linux（x64，产出 AppImage）
@@ -19,6 +19,7 @@ bun run scripts:run package:linux
 
 - `package:*` 会先跑 `release:1.0` 专用门禁（组件 API、工具 schema、全仓类型、workspace preflight、当前差异架构和 diff 空白检查），再执行 production build 与打包；完整仓库清理仍使用 `bun run check`。
 - 正式包必须在目标系统原生构建：macOS arm64、Windows x64、Linux x64。命令会先校验宿主，禁止从 macOS 交叉生成 Windows/Linux 包，避免把宿主机原生模块和资源误装进目标包。
+- Windows 产物不是免安装 executable；安装向导允许选择“仅为我 / 所有用户”和安装目录，并创建开始菜单与桌面快捷方式。
 - 只想快速验证打包装配、跳过重新构建：`bun run scripts:run package:dir`（用现有 `out/` 直接装配一个未压缩目录产物）。
 
 > 首次打包会自动下载对应平台的 Electron 二进制并重编译原生模块（better-sqlite3 等），稍慢。

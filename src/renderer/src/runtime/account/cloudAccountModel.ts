@@ -6,6 +6,7 @@ import type {
   CloudManagedModelRoutePolicy,
   CloudWebsitePageTarget,
 } from '@velaros/ipc'
+import { VelarOSWebsiteOrigins } from '@shared/VelarOSOfficialWebsite'
 
 interface CloudAccountIdentity {
   readonly id: string
@@ -115,7 +116,7 @@ export const CloudAccountPreviewSnapshot: CloudAccountSnapshot = {
 export const CloudAccountPreviewRewards: CloudAccountRewardsSnapshot = {
   referral: {
     code: 'VELAR2026',
-    inviteUrl: 'https://velaros.cn/register?ref=VELAR2026',
+    inviteUrl: `${VelarOSWebsiteOrigins.cn}/register?ref=VELAR2026`,
     registeredCount: 3,
     rewardedCredits: 300,
     rewardCreditsPerRegistration: 100,

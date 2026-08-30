@@ -1847,7 +1847,7 @@ export const enUSMessages = {
     skip: 'Skip tour',
     anchorUnavailableHint: 'This location is not available right now; continue to the next step',
     welcomeTitle: 'Hi, welcome to VelarOS',
-    welcomeTitleNamed: 'Hi, {name}',
+    welcomeTitleNamed: 'Hi {name}, welcome to VelarOS',
     stageMenuBody:
       'Choose any topic that interests you. You will return here afterward to explore more or start using VelarOS.',
     stageModelTitle: 'Model setup',
@@ -1861,7 +1861,6 @@ export const enUSMessages = {
     stageEnter: 'Open',
     stageVisited: 'Viewed',
     returnToStageMenu: 'Back to topics',
-    finishTourCta: 'Finish tour',
     openSettingsTitle: 'Open Settings first',
     openSettingsBody: 'Click the highlighted Settings item on the left to configure a model.',
     doLaterCta: 'Do this later',

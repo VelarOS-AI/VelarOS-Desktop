@@ -217,6 +217,7 @@ async function verifyProductionBuild(root = repoRoot) {
       throw new Error(`electron-builder.yml 缺少发布安全策略：${requiredPolicy}`)
     }
   }
+  assertWindowsSetupConfiguration(builderConfig)
 
   const macEntitlements = await readFile(
     join(root, 'resources', 'packaging', 'entitlements.mac.plist'),
@@ -268,6 +269,26 @@ async function verifyProductionBuild(root = repoRoot) {
     `release build security ok: ${fileCount} files, ${(byteCount / 1024 / 1024).toFixed(1)} MiB, no source maps`
   )
   return { fileCount, byteCount }
+}
+
+/** Windows 必须产出带安装向导的 NSIS Setup，而不是免安装 executable。 */
+function assertWindowsSetupConfiguration(builderConfig) {
+  for (const requiredPolicy of [
+    'target: nsis',
+    'artifactName: ${productName}-Desktop-Setup-${version}-${arch}.${ext}',
+    'oneClick: false',
+    'perMachine: false',
+    'allowToChangeInstallationDirectory: true',
+    'createDesktopShortcut: true',
+    'createStartMenuShortcut: true',
+  ]) {
+    if (!builderConfig.includes(requiredPolicy)) {
+      throw new Error(`electron-builder.yml 缺少 Windows Setup 策略：${requiredPolicy}`)
+    }
+  }
+  if (/^\s*-\s*target:\s*portable\s*$/mu.test(builderConfig)) {
+    throw new Error('electron-builder.yml 不得产出 Windows portable executable')
+  }
 }
 
 function resolveBuilderDependency(packageName) {
@@ -497,6 +518,7 @@ export {
   assertNoExternalizedVelarosPackages,
   assertSafeFileTree,
   assertSafeUnpackedTree,
+  assertWindowsSetupConfiguration,
   // 下面三个是给 vendor 运行时剪枝复用的**门禁判据本体**，不是新规则：
   // 剪枝方按它们剪，门禁按它们判，两边永远同一条尺子。
   forbiddenSourceExtension,

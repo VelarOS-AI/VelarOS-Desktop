@@ -38,9 +38,13 @@
 }
 
 .popoutDragSafeArea {
-  @apply h-9 shrink-0 bg-card;
+  @apply hidden shrink-0 bg-card;
   -webkit-app-region: drag;
   user-select: none;
+}
+
+:global(html[data-host-platform='darwin']) .popoutDragSafeArea {
+  @apply block h-9;
 }
 
 .popoutBody {

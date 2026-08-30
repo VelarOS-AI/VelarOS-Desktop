@@ -428,6 +428,34 @@ void describe('CloudAccountService startup request sharing', () => {
     ])
   })
 
+  void test('keeps account links on the website matching the account source', async () => {
+    const opened: string[] = []
+    const internationalSnapshot: CloudAccountSnapshot = {
+      ...Snapshot,
+      account: {
+        ...Snapshot.account,
+        market: 'en',
+      },
+    }
+    const service = new CloudAccountService(
+      'https://cloud.example.com/api',
+      'https://velaros.cn',
+      createHttp(async () => internationalSnapshot),
+      createTokenStore(async () => Session),
+      async (url) => {
+        opened.push(url)
+      },
+      fetch,
+      () => undefined,
+      new CloudSessionAccess()
+    )
+
+    await service.getSnapshot()
+    await service.openAccountPage('credits')
+
+    assert.deepEqual(opened, ['https://global.velaros.cn/account'])
+  })
+
   void test('submits product feedback with client context and a sanitized ZIP', async () => {
     let request: { url: string; authorization: Nullable<string>; form: FormData } | undefined
     const service = createService(

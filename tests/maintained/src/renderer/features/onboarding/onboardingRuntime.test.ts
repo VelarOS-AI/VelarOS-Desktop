@@ -11,12 +11,15 @@ import {
   startTour,
   tourStore,
 } from '../../../../../../src/renderer/src/features/onboarding/model/tourController'
+import { getTourAnchorScrollBlock } from '../../../../../../src/renderer/src/features/onboarding/model/tourAnchors'
 import { NewUserTour } from '../../../../../../src/renderer/src/features/onboarding/tours/newUserTour'
 
 void describe('new user tour', () => {
   void test('keeps the stable first-run tour short and deterministic', () => {
     assert.equal(NewUserTour.id, 'new-user')
     assert.equal(NewUserTour.version, 51)
+    assert.equal(NewUserTour.steps[0]?.titleKey, 'tour.welcomeTitle')
+    assert.equal(NewUserTour.steps[0]?.stageMenu, true)
     assert.deepEqual(
       NewUserTour.steps.map((step) => step.id),
       [
@@ -101,6 +104,9 @@ void describe('new user tour', () => {
     assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'profile-invite')?.location, {
       page: 'profile',
     })
+    assert.equal(getTourAnchorScrollBlock('profile-feedback'), 'center')
+    assert.equal(getTourAnchorScrollBlock('profile-invite'), 'center')
+    assert.equal(getTourAnchorScrollBlock('model-provider-card'), 'nearest')
     assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'workspace-picker')?.location, {
       page: 'chat',
     })

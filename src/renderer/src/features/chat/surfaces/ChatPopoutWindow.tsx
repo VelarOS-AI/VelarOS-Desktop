@@ -47,6 +47,8 @@ function preparePopoutDocument(popoutWindow: Window, title: string): HTMLElement
   targetDocument.title = title
   targetDocument.documentElement.lang = document.documentElement.lang
   targetDocument.documentElement.className = document.documentElement.className
+  targetDocument.documentElement.dataset.hostPlatform =
+    document.documentElement.dataset.hostPlatform ?? 'other'
   cloneDocumentChrome(targetDocument)
 
   const root = targetDocument.createElement('div')

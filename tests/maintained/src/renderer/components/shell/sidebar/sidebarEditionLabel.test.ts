@@ -10,7 +10,7 @@ void describe('sidebar edition label', () => {
   })
 
   void test('maps release channels to compact English labels', () => {
-    assert.equal(resolveSidebarEditionLabel(false, 'stable'), 'STABLE')
+    assert.equal(resolveSidebarEditionLabel(false, 'stable'), null)
     assert.equal(resolveSidebarEditionLabel(false, 'canary'), 'PREVIEW')
   })
 })

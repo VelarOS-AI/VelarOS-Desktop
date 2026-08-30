@@ -18,7 +18,6 @@ import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 import {
   advanceTour,
   clearTourStartRequest,
-  completeTour,
   getTourCurrentStep,
   leaveTourStage,
   retreatTour,
@@ -215,10 +214,6 @@ export function TourHost(): Nullable<ReactElement> {
     leaveTourStage()
   })
 
-  const handleCompleteTour = useMemoizedFn((): void => {
-    completeTour()
-  })
-
   if (status !== 'running' || !currentStep) return null
 
   return (
@@ -236,7 +231,6 @@ export function TourHost(): Nullable<ReactElement> {
       onSkipTour={handleSkipTour}
       onSelectStage={handleSelectStage}
       onLeaveStage={handleLeaveStage}
-      onCompleteTour={handleCompleteTour}
       onEnsureLocation={ensureStepLocation}
     />
   )

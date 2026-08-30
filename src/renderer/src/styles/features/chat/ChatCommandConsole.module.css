@@ -15,10 +15,14 @@
 }
 
 .windowSafeArea {
-  @apply min-w-0 shrink-0 select-none border-b;
-  height: 38px;
+  @apply hidden min-w-0 shrink-0 select-none border-b;
   border-color: color-mix(in srgb, var(--border) 72%, transparent);
   -webkit-app-region: drag;
+}
+
+:global(html[data-host-platform='darwin']) .windowSafeArea {
+  @apply block;
+  height: 38px;
 }
 
 .commandList {

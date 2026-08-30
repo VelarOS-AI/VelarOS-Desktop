@@ -31,8 +31,13 @@
 }
 
 .dragRegion {
-  @apply h-7 shrink-0;
+  @apply hidden shrink-0;
   -webkit-app-region: drag;
+}
+
+:global(html[data-host-platform='darwin']) .root.collapsed > .dragRegion {
+  /* 收起态宽度不足以与交通灯并排，品牌按钮从系统按钮下方开始。 */
+  @apply block h-8;
 }
 
 .inner {
@@ -48,6 +53,40 @@
   -webkit-app-region: drag;
 }
 
+/* 展开态让品牌与交通灯同处一行，但从最右侧系统按钮之后开始。 */
+:global(html[data-host-platform='darwin']) .root.expanded .header {
+  padding-block: 0.125rem;
+  padding-left: 4.25rem;
+}
+
+:global(html[data-host-platform='darwin']) .root.expanded .brandDisplay {
+  padding-inline: 0.125rem;
+}
+
+:global(html[data-host-platform='darwin']) .root.expanded .brandLockup {
+  gap: 0.1875rem;
+}
+
+:global(html[data-host-platform='darwin']) .root.expanded .brandEdition {
+  font-size: 0.5rem;
+}
+
+:global(html[data-host-platform='darwin']) .root.expanded .toggleButton {
+  width: 1.5rem;
+  height: 1.75rem;
+  padding: 0.25rem;
+}
+
+/* 收起态把唯一可见的品牌标记稳定居中放到交通灯下方。 */
+:global(html[data-host-platform='darwin']) .root.collapsed .header {
+  justify-content: center;
+  padding-block: 0.25rem;
+}
+
+:global(html[data-host-platform='darwin']) .root.collapsed .toggleButton {
+  display: none;
+}
+
 .brandButton {
   @apply flex h-9 shrink-0 items-center justify-start rounded-md border-transparent px-2 shadow-none transition-all duration-300;
   @apply cursor-pointer;
@@ -60,6 +99,10 @@
 
 .brandButton:hover {
   background: var(--shell-sidebar-hover-bg);
+}
+
+.brandDisplay {
+  @apply flex h-9 shrink-0 items-center justify-start px-2;
 }
 
 .brandLockup {

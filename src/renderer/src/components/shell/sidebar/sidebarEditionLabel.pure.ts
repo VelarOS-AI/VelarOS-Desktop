@@ -1,6 +1,6 @@
 import type { DesktopUpdateChannel } from '@velaros/ipc'
 
-export type SidebarEditionLabel = 'DEV' | 'STABLE' | 'PREVIEW'
+export type SidebarEditionLabel = 'DEV' | 'PREVIEW'
 
 /**
  * 侧栏展示构建身份，不允许本地开发被默认 stable 通道伪装成正式版。
@@ -8,8 +8,8 @@ export type SidebarEditionLabel = 'DEV' | 'STABLE' | 'PREVIEW'
 export function resolveSidebarEditionLabel(
   isDevelopment: boolean,
   channel: DesktopUpdateChannel
-): SidebarEditionLabel {
+): SidebarEditionLabel | null {
   if (isDevelopment) return 'DEV'
   if (channel === 'canary') return 'PREVIEW'
-  return 'STABLE'
+  return null
 }

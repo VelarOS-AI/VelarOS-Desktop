@@ -153,12 +153,6 @@ export function leaveTourStage(): void {
   returnToStageMenu(true)
 }
 
-/** 在主题选择页结束整套引导。 */
-export function completeTour(): void {
-  if (tourStore.getState().status !== 'running') return
-  finishTour('completed')
-}
-
 /** 推进一步；越过最后一步即完成落盘。 */
 export function advanceTour(): void {
   const state = tourStore.getState()

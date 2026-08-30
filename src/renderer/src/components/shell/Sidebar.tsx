@@ -190,7 +190,6 @@ export function Sidebar({ control, pageGateContext, pageDefinitions }: SidebarPr
           control={{
             collapsed,
             onToggleSidebar,
-            onNavigateChat: () => navigateToPage('chat'),
           }}
         />
 

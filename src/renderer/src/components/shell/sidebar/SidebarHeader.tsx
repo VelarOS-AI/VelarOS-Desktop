@@ -24,44 +24,49 @@ interface SidebarHeaderProps {
   control: SidebarHeaderControl
 }
 
-function SidebarBrandTitle({ edition }: { edition: SidebarEditionLabel }): ReactElement {
+function SidebarBrandTitle({ edition }: { edition: SidebarEditionLabel | null }): ReactElement {
   return (
     <span className={styles.brandLockup}>
-      <span className={styles.brandTitle}>VelarOS</span>
-      <span className={styles.brandEdition}>{edition}</span>
+      <span className={styles.brandTitle}>VelarOS Desktop</span>
+      {edition ? <span className={styles.brandEdition}>{edition}</span> : null}
     </span>
   )
 }
 
 export function SidebarHeader({ control }: SidebarHeaderProps): ReactElement {
   const { t } = useI18n()
-  const { collapsed, onToggleSidebar, onNavigateChat } = control
+  const { collapsed, onToggleSidebar } = control
   const desktopUpdate = useDesktopUpdateState()
   const edition = resolveSidebarEditionLabel(import.meta.env.DEV, desktopUpdate.channel)
 
   return (
     <Inline className={styles.header} justify="between">
-      <Button
-        {...{
-          [SidebarSessionKeyboardItemAttribute]: getSidebarSessionKeyboardItemId('header', 'brand'),
-        }}
-        variant="ghost"
-        size={collapsed ? 'icon-sm' : 'sm'}
-        className={cx('brandButton', collapsed && 'collapsed')}
-        onClick={collapsed ? onToggleSidebar : onNavigateChat}
-        title={collapsed ? t('sidebar.expand') : t('common.chat')}
-      >
-        {collapsed ? (
+      {collapsed ? (
+        <Button
+          {...{
+            [SidebarSessionKeyboardItemAttribute]: getSidebarSessionKeyboardItemId(
+              'header',
+              'brand'
+            ),
+          }}
+          variant="ghost"
+          size="icon-sm"
+          className={cx('brandButton', 'collapsed')}
+          onClick={onToggleSidebar}
+          title={t('sidebar.expand')}
+        >
           <VelarSailMark
             animated={false}
             className={styles.collapsedBrandMark}
             motion="steady"
             size="tiny"
           />
-        ) : (
+        </Button>
+      ) : (
+        <div className={styles.brandDisplay}>
           <SidebarBrandTitle edition={edition} />
-        )}
-      </Button>
+        </div>
+      )}
 
       <IconButton
         {...(!collapsed
