@@ -122,12 +122,12 @@ test('native package commands keep implicit publisher disabled', async () => {
   assert.doesNotMatch(packageScripts, /package:mac[\s\S]+bun run build/u)
   assert.match(
     getFullRootScriptCommand('package:mac') ?? '',
-    /electron-builder --mac --publish never(?: &&|$)/u
+    /runElectronBuilder\.mjs --mac --publish never(?: &&|$)/u
   )
   for (const commandName of ['package:mac', 'package:win', 'package:linux', 'package:dir']) {
     assert.match(
       getFullRootScriptCommand(commandName) ?? '',
-      /electron-builder [^\n]+ --publish never/u,
+      /runElectronBuilder\.mjs [^\n]+ --publish never/u,
       `${commandName} must never let electron-builder publish implicitly`
     )
   }

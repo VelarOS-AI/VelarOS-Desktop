@@ -123,8 +123,15 @@ export class MigrationManager {
 
     const appliedAt = Date.now()
     const applyMigration = this.database.transaction((migration: StorageMigration) => {
-      // SQL 和 schema_migrations 写入必须原子完成，否则下次启动无法准确恢复。
-      this.database.exec(migration.upSql)
+      // schema 变更和 schema_migrations 写入必须原子完成，否则下次启动无法准确恢复。
+      if (migration.up) migration.up(this.database)
+      else if (migration.upSql) this.database.exec(migration.upSql)
+      else {
+        throw new AppError(
+          'STORAGE',
+          `migration v${migration.version} (${migration.name}) has no implementation`
+        )
+      }
       this.database
         .prepare(
           `
@@ -280,6 +287,12 @@ export class MigrationManager {
           `invalid storage migration plan: v${migration.version} must be greater than v${previousVersion}`,
           undefined,
           { previousVersion, actualVersion: migration.version, name: migration.name }
+        )
+      }
+      if (Boolean(migration.upSql) === Boolean(migration.up)) {
+        throw new AppError(
+          'STORAGE',
+          `migration v${migration.version} (${migration.name}) must define exactly one of upSql or up`
         )
       }
     })

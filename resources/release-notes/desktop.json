@@ -3,6 +3,22 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.32",
+      "releasedAt": "2026-08-31",
+      "title": {
+        "zh": "数据库迁移兼容修复",
+        "en": "Database migration compatibility fix"
+      },
+      "fixed": {
+        "zh": [
+          "恢复已发布的数据库迁移编号，并安全升级早期 v2 数据，保留定时任务的目标模式设置。"
+        ],
+        "en": [
+          "Restored published database migration identities and safely upgraded earlier v2 data while preserving scheduled-task goal mode settings."
+        ]
+      }
+    },
+    {
       "version": "0.1.31",
       "releasedAt": "2026-08-31",
       "title": {

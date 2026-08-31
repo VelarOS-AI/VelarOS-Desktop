@@ -21,10 +21,10 @@ import {
 import { installDebugIpcInvokeTap } from '@hooks/debug/debugIpcTap'
 import { installDebugNetworkTrace } from '@hooks/debug/installDebugNetworkTrace'
 
-const rendererGlobalWindow = (globalThis as { window?: Window & { electron?: unknown } }).window
+const rendererGlobalWindow = (globalThis as { window?: Partial<Window> }).window
 
 export const rendererIpcAvailable = isPresent(rendererGlobalWindow?.electron)
-export const rendererHostPlatform = window.electron.hostPlatform
+export const rendererHostPlatform = rendererGlobalWindow?.electron?.hostPlatform ?? 'other'
 
 const mainIpc = new IpcEmitter<IpcToolkitMainEvents>()
 const rendererEvents = new IpcListener<IpcToolkitRendererEvents>()
