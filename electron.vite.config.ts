@@ -98,6 +98,7 @@ export default defineConfig(({ mode }) => {
           // Electron must stay a runtime builtin; native/CLI-only packages also stay external.
           external: (id: string) =>
             id === 'electron' ||
+            id === 'better-sqlite3' ||
             id === '@napi-rs/canvas' ||
             id === '@colbymchenry/codegraph' ||
             id.startsWith('@colbymchenry/codegraph-') ||

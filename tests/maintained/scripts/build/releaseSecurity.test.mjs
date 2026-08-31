@@ -88,6 +88,11 @@ test('rejects internal ESM workspaces externalized from the main-process bundle'
   )
 })
 
+test('keeps the native SQLite loader external to the main-process bundle', async () => {
+  const viteConfig = await readFile(join(repoRoot, 'electron.vite.config.ts'), 'utf8')
+  assert.match(viteConfig, /id === 'better-sqlite3'/u)
+})
+
 test('keeps browser-process-specific V8 snapshot loading disabled', async () => {
   const builderConfig = await readFile(join(repoRoot, 'electron-builder.yml'), 'utf8')
   assert.match(builderConfig, /^\s*loadBrowserProcessSpecificV8Snapshot:\s*false\s*$/mu)

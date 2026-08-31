@@ -3,6 +3,22 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.31",
+      "releasedAt": "2026-08-31",
+      "title": {
+        "zh": "数据库启动修复",
+        "en": "Database startup fix"
+      },
+      "fixed": {
+        "zh": [
+          "修复瘦身后的 macOS 安装包无法从包内正确加载 SQLite 原生运行时的问题。"
+        ],
+        "en": [
+          "Fixed native SQLite runtime loading in the slimmed macOS package."
+        ]
+      }
+    },
+    {
       "version": "0.1.30",
       "releasedAt": "2026-08-31",
       "title": {
