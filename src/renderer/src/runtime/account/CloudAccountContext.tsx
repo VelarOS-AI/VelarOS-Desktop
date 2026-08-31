@@ -429,6 +429,9 @@ export function CloudAccountProvider({
       {children}
       <CloudSignInDialog
         open={signInDialogOpen}
+        signIn={signIn}
+        signInWithGoogle={signInWithGoogle}
+        openWebsitePage={openWebsitePage}
         onOpenChange={(open) => {
           setSignInDialogOpen(open)
           if (!open && state.status !== 'ready') settleSignInRequest(false)

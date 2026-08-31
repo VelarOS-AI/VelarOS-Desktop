@@ -28,7 +28,7 @@ function SidebarBrandTitle({ edition }: { edition: SidebarEditionLabel | null })
   return (
     <span className={styles.brandLockup}>
       <span className={styles.brandTitle}>VelarOS Desktop</span>
-      {edition ? <span className={styles.brandEdition}>{edition}</span> : null}
+      {!!edition && <span className={styles.brandEdition}>{edition}</span>}
     </span>
   )
 }

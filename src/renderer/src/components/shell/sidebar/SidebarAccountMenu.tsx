@@ -41,7 +41,7 @@ export function SidebarAccountMenu({
   onNavigate,
 }: SidebarAccountMenuProps): ReactElement {
   const { t } = useI18n()
-  const { state, signOut } = useCloudAccount()
+  const { state, signIn, signInWithGoogle, signOut, openWebsitePage } = useCloudAccount()
   const desktopUpdate = useDesktopUpdate()
   const [open, setOpen] = useState(false)
   const [signInOpen, setSignInOpen] = useState(false)
@@ -244,7 +244,13 @@ export function SidebarAccountMenu({
           </button>
         </BubbleTooltip>
       )}
-      <CloudSignInDialog open={signInOpen} onOpenChange={setSignInOpen} />
+      <CloudSignInDialog
+        open={signInOpen}
+        onOpenChange={setSignInOpen}
+        signIn={signIn}
+        signInWithGoogle={signInWithGoogle}
+        openWebsitePage={openWebsitePage}
+      />
     </div>
   )
 }

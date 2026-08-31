@@ -1035,7 +1035,9 @@ export class CloudAccountService {
 
   public flushProductAnalytics(): Promise<void> {
     const operation = this.#productAnalyticsOperationTail.then(() => this.#recordActiveUse())
-    this.#productAnalyticsOperationTail = operation.catch(() => undefined)
+    this.#productAnalyticsOperationTail = operation.catch((error: unknown) => {
+      Log.tag('product-analytics').warn('产品改进数据队列执行失败', error)
+    })
     return operation
   }
 

@@ -83,7 +83,7 @@ export const TourAnchorSelectors = {
 
 export type TourAnchorId = keyof typeof TourAnchorSelectors
 
-export type TourAnchorScrollBlock = 'nearest' | 'center'
+type TourAnchorScrollBlock = 'nearest' | 'center'
 
 /**
  * 页面底部的账户动作会在资料与用量加载后继续下移，首次定位不能只保证“擦边可见”。

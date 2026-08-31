@@ -142,7 +142,6 @@ export const chatGptPluginResolver = new ChatGptPluginResolver()
 
 export {
   ChatGptPluginResolver,
-  ModulePluginResolver,
   type ChatGptPluginRuntimeSpec,
   type ModulePluginRuntimeSpec,
 }

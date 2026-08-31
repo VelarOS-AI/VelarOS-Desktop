@@ -3,6 +3,32 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.30",
+      "releasedAt": "2026-08-31",
+      "title": {
+        "zh": "按需插件与安装包瘦身",
+        "en": "On-demand plugins and a leaner installer"
+      },
+      "added": {
+        "zh": [
+          "Claude Agent、ChatGPT 与 LanceDB 现在通过插件目录按需下载，并与 Workbench 共享安装结果。"
+        ],
+        "en": [
+          "Claude Agent, ChatGPT, and LanceDB are now downloaded on demand through the plugin catalog and shared with Workbench."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "统一 Platform 依赖版本并裁剪重复原生库、tokenizer、字体与无关平台预编译文件。",
+          "构建产物集中到 .velaros、build 与 artifacts，保持仓库根目录整洁。"
+        ],
+        "en": [
+          "Aligned Platform dependency versions and trimmed duplicate native libraries, tokenizers, fonts, and unrelated prebuilt targets.",
+          "Consolidated generated output under .velaros, build, and artifacts to keep the repository root clean."
+        ]
+      }
+    },
+    {
       "version": "0.1.29",
       "releasedAt": "2026-08-31",
       "title": {

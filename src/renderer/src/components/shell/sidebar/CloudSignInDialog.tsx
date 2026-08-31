@@ -1,6 +1,7 @@
 import { type ReactElement, useState } from 'react'
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
 
+import type { CloudWebsitePageTarget } from '@velaros/ipc'
 import { useI18n } from '@/i18n'
 import { CloudSignInForm } from '@/runtime/account/CloudSignInForm'
 
@@ -9,10 +10,16 @@ import styles from '@/styles/components/shell/CloudSignInDialog.module.css'
 export function CloudSignInDialog({
   open,
   onOpenChange,
+  signIn,
+  signInWithGoogle,
+  openWebsitePage,
   onSignedIn,
 }: {
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
+  readonly signIn: (email: string, password: string) => Promise<void>
+  readonly signInWithGoogle: () => Promise<void>
+  readonly openWebsitePage: (target: CloudWebsitePageTarget) => Promise<void>
   readonly onSignedIn?: () => void
 }): ReactElement {
   const { t } = useI18n()
@@ -32,6 +39,9 @@ export function CloudSignInDialog({
       bodyClassName={styles.body}
     >
       <CloudSignInForm
+        signIn={signIn}
+        signInWithGoogle={signInWithGoogle}
+        openWebsitePage={openWebsitePage}
         onSubmittingChange={setSubmitting}
         onSignedIn={() => {
           onSignedIn?.()

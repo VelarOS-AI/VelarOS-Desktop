@@ -7,6 +7,7 @@ import { Log } from '@velaros-ai/core'
 import { installStaleModuleRecoveryListener } from '@utils/app/staleModuleRecovery'
 import { installRuntimeInspectionBuffer } from '@utils/debug/runtimeInspectionBuffer'
 
+import { rendererHostPlatform } from './ipc'
 import { RootRuntime } from './runtime/RootRuntime'
 
 import './index.css'
@@ -20,7 +21,7 @@ Log.configure({
 
 installRuntimeInspectionBuffer()
 installStaleModuleRecoveryListener()
-document.documentElement.dataset.hostPlatform = window.electron.hostPlatform
+document.documentElement.dataset.hostPlatform = rendererHostPlatform
 
 // ChatPage 等首屏后半段使用动态 import；dev profile 需要保留完整资源时序，避免
 // 浏览器默认 250 条上限把真正拖尾的模块丢掉。生产不扩大 performance entry buffer。

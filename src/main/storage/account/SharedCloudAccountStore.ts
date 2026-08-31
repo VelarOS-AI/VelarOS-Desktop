@@ -1,7 +1,7 @@
 import { mkdir, readFile, rmdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { isPlainObject, isString } from '@velaros-ai/core'
+import { isPlainObject, isString, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { writeFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
 
@@ -334,7 +334,9 @@ export class SharedCloudAccountStore {
     try {
       return await operation()
     } finally {
-      await rmdir(this.#lockPath).catch(() => undefined)
+      await rmdir(this.#lockPath).catch((error: unknown) => {
+        Log.tag('shared-cloud-account').warn('释放共享账号写入锁失败', error)
+      })
     }
   }
 }

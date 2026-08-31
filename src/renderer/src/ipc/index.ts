@@ -24,6 +24,7 @@ import { installDebugNetworkTrace } from '@hooks/debug/installDebugNetworkTrace'
 const rendererGlobalWindow = (globalThis as { window?: Window & { electron?: unknown } }).window
 
 export const rendererIpcAvailable = isPresent(rendererGlobalWindow?.electron)
+export const rendererHostPlatform = window.electron.hostPlatform
 
 const mainIpc = new IpcEmitter<IpcToolkitMainEvents>()
 const rendererEvents = new IpcListener<IpcToolkitRendererEvents>()

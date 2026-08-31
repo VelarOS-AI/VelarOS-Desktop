@@ -1,7 +1,7 @@
 {
   "note": "静默吞错逃生口的逐文件棘轮基线。任何一格只准降不准升；清理后跑 `bun run scripts:run check:silent-catch:update` 收紧。",
   "totals": {
-    "escapeComment": 119,
+    "escapeComment": 116,
     "catchToEmptyValue": 97,
     "emptyCatchBlock": 4
   },
@@ -245,7 +245,7 @@
       "escapeComment": 1
     },
     "src/mods/scheduled-tasks/main/runtime/ScheduledTaskRepository.ts": {
-      "escapeComment": 4
+      "escapeComment": 3
     },
     "src/mods/scheduled-tasks/main/runtime/ScheduledTaskService.ts": {
       "escapeComment": 1

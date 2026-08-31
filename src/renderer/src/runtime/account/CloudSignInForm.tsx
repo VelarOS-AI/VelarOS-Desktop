@@ -3,24 +3,28 @@ import { isPresent, Log } from '@velaros-ai/core'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 
+import type { CloudWebsitePageTarget } from '@velaros/ipc'
 import { GoogleBrandIcon } from '@components/brand'
 import { useI18n } from '@/i18n'
-
-import { useCloudAccount } from './CloudAccountContext'
 
 import styles from '@/styles/components/shell/CloudSignInDialog.module.css'
 
 type CloudSignInMethod = 'google' | 'password'
 
 export function CloudSignInForm({
+  signIn,
+  signInWithGoogle,
+  openWebsitePage,
   onSignedIn,
   onSubmittingChange,
 }: {
+  readonly signIn: (email: string, password: string) => Promise<void>
+  readonly signInWithGoogle: () => Promise<void>
+  readonly openWebsitePage: (target: CloudWebsitePageTarget) => Promise<void>
   readonly onSignedIn?: () => void
   readonly onSubmittingChange?: (submitting: boolean) => void
 }): ReactElement {
   const { t } = useI18n()
-  const { signIn, signInWithGoogle, openWebsitePage } = useCloudAccount()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState<Nullable<CloudSignInMethod>>(null)

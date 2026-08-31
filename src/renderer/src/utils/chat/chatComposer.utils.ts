@@ -74,7 +74,7 @@ export function getChatMessageComposerRestorableAttachments(
   return restorable
 }
 
-export interface ChatMessageComposerRestorableAttachment {
+interface ChatMessageComposerRestorableAttachment {
   attachment: ChatAttachmentMeta
   serializedImage?: SerializedImageAttachment
 }

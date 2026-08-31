@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-import { isArray, isEmpty, isNull, toNullable } from '@velaros-ai/core'
+import { isArray, isEmpty, isNull, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { asRecord, readString } from '@velaros-ai/core/utils/unknownJsonRecord'
 
@@ -64,7 +64,10 @@ export class OfficialModMarketClient {
   }
 
   public async listCatalog(): Promise<SystemOfficialModMarketCatalog> {
-    const remote = await this.fetchManifest().catch(() => null)
+    const remote = await this.fetchManifest().catch((error: unknown) => {
+      Log.tag('official-mod-market').warn('读取官方 Mod 市场清单失败', error)
+      return null
+    })
     if (!remote) return { generatedAt: this.now(), available: false, entries: [] }
     const installed = new Map(
       (await this.installer.listPacks()).packs.map((pack) => [pack.id, pack.version])
@@ -171,7 +174,10 @@ export class OfficialModMarketClient {
   private async readBytes(relativePath: string): Promise<Uint8Array> {
     const url = new URL(relativePath, this.normalizedBase())
     if (url.protocol === 'file:') return readOfficialModMarketLocalBytes(url)
-    const response = await this.fetchImpl(url).catch(() => null)
+    const response = await this.fetchImpl(url).catch((error: unknown) => {
+      Log.tag('official-mod-market').warn('下载官方 Mod 市场资源失败', error)
+      return null
+    })
     if (!response?.ok) throw new AppError('UNAVAILABLE', 'Mod 市场当前不可用。')
     const declaredBytes = Number(response.headers.get('content-length'))
     if (Number.isFinite(declaredBytes) && declaredBytes > MaxMarketDownloadBytes) {
@@ -184,5 +190,3 @@ export class OfficialModMarketClient {
     return bytes
   }
 }
-
-export type { OfficialModMarketInstallerPort }
