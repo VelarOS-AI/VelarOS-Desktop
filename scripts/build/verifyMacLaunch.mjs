@@ -5,8 +5,10 @@ import { access } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
+import { resolveGeneratedPath } from '../generatedPaths.mjs'
+
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const defaultAppPath = join(repoRoot, 'release', 'mac-arm64', 'VelarOS.app')
+const defaultAppPath = resolveGeneratedPath(repoRoot, 'desktopRelease', 'mac-arm64', 'VelarOS.app')
 const launchSmokeArgument = '--velaros-mac-launch-smoke-test'
 const launchSmokeSuccessMarker = 'VELAROS_MAC_LAUNCH_SMOKE_OK'
 

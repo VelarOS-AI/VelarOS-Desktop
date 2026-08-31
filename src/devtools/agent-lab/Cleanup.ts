@@ -14,14 +14,14 @@ const execFileAsync = promisify(execFile)
 const LabSessionPrefix = 'lab-'
 
 const DesktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
-const ChatStorageRoot = join(DesktopRoot, '.data', 'storage', 'chat')
+const ChatStorageRoot = join(DesktopRoot, '.velaros', 'data', 'storage', 'chat')
 const RegistryPath = join(ChatStorageRoot, 'folders.json')
 const SessionsRoot = join(ChatStorageRoot, 'sessions')
 const AgentLabArtifactsRoot = join(DesktopRoot, 'artifacts', 'agent-lab')
 const SidecarRoots = Object.freeze({
   ledger: join(ChatStorageRoot, 'ledger'),
   'execution-spans': join(ChatStorageRoot, 'execution-spans'),
-  'context-migrations': join(DesktopRoot, '.data', 'storage', 'context-migrations'),
+  'context-migrations': join(DesktopRoot, '.velaros', 'data', 'storage', 'context-migrations'),
 })
 type SidecarPartition = keyof typeof SidecarRoots
 
@@ -133,7 +133,8 @@ async function readAttemptFiles(
     entries.map(async (entry): Promise<readonly string[]> => {
       const path = join(root, entry.name)
       if (entry.isDirectory()) return readAttemptFiles(path, targetSessionIds)
-      if (!entry.isFile() || basename(root) !== 'attempts' || !entry.name.endsWith('.json')) return []
+      if (!entry.isFile() || basename(root) !== 'attempts' || !entry.name.endsWith('.json'))
+        return []
       const value = await readFile(path, 'utf8')
         .then((raw) => JSON.parse(raw) as unknown)
         .catch(() => null)

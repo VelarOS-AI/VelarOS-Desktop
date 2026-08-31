@@ -124,9 +124,7 @@ export const desktopRealTaskAcceptanceVerifier: Verifier = async (context) => {
     errorCode: tool.errorCode,
     provider: null,
     model: null,
-    mutation: /(?:apply_patch|edit|replace|write|move|delete|create|install)/i.test(
-      tool.toolName
-    ),
+    mutation: /(?:apply_patch|edit|replace|write|move|delete|create|install)/i.test(tool.toolName),
     metrics: {
       latencyMs: Math.max(0, tool.endedAt - tool.startedAt),
       tokensIn: null,
@@ -143,7 +141,7 @@ export const desktopRealTaskAcceptanceVerifier: Verifier = async (context) => {
     spans: [...observedSpans(context), ...ledgerSpans],
     toolCalls: context.observation.turns.flatMap((turn) => turn.toolCalls.map(observedToolCall)),
     storageRoot: resolve(
-      process.env.VELAR_AGENT_LAB_STORAGE_ROOT ?? join(DesktopRoot, '.data/storage')
+      process.env.VELAR_AGENT_LAB_STORAGE_ROOT ?? join(DesktopRoot, '.velaros/data/storage')
     ),
   })
   const failed = assertions.filter((item) => item.outcome === 'fail')
@@ -217,7 +215,7 @@ export async function desktopStorageIntegrityVerifier(
   context: VerificationContext
 ): Promise<VerificationOutcome> {
   const root = resolve(
-    process.env.VELAR_AGENT_LAB_CHAT_STORAGE ?? join(DesktopRoot, '.data/storage/chat')
+    process.env.VELAR_AGENT_LAB_CHAT_STORAGE ?? join(DesktopRoot, '.velaros/data/storage/chat')
   )
   const sessionId = context.session.externalId ?? context.session.id
   const directoryName = storageSessionDirectoryName(sessionId)

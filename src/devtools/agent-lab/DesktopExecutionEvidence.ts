@@ -73,7 +73,7 @@ function chatStorageRoot(override?: string): string {
   return resolve(
     override ??
       process.env.VELAR_AGENT_LAB_CHAT_STORAGE ??
-      join(DesktopRoot, '.data/storage/chat')
+      join(DesktopRoot, '.velaros/data/storage/chat')
   )
 }
 

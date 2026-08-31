@@ -5,6 +5,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 
+import { resolveGeneratedPath } from '../generatedPaths.mjs'
 import { WebAgentBridgeMod } from './webAgentBridgeModPackager.mjs'
 
 const ReleaseSha256 = '24b19de4e931ee80210095197fb2cd1fb6bf1943d2bf5f993a535bf9094f4ec4'
@@ -26,14 +27,14 @@ export async function resolveWebAgentBridgeReleaseArtifact({
     process.env.GITHUB_TOKEN?.trim() ||
     null,
 }) {
-  const cacheRoot = join(repositoryRoot, 'out', '.web-agent-bridge-mod')
+  const cacheRoot = resolveGeneratedPath(repositoryRoot, 'electron', '.web-agent-bridge-mod')
   const artifactPath = join(cacheRoot, ReleaseFileName)
   const cached = await readFile(artifactPath).catch(() => null)
   if (cached && sha256(cached) === ReleaseSha256) {
     return { kind: 'artifact', path: artifactPath }
   }
 
-  const resolvedToken = token || await resolveGhToken()
+  const resolvedToken = token || (await resolveGhToken())
   const requestHeaders = {
     Accept: 'application/vnd.github+json',
     'User-Agent': 'VelarOS-Desktop-build',

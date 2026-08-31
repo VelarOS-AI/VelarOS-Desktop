@@ -17,7 +17,7 @@ import { WebSocket } from 'ws'
 /** 仓库根（本文件位于 `tests/maintained/src/sidecar-host/`）。 */
 const RepositoryRoot = resolve(import.meta.dirname, '../../../..')
 /** `build:sidecar` 的产物。 */
-const BundlePath = resolve(RepositoryRoot, 'dist/sidecar-host/main.js')
+const BundlePath = resolve(RepositoryRoot, 'build/sidecar-host/main.js')
 const BuildScript = resolve(RepositoryRoot, 'scripts/build/buildSidecarHost.mjs')
 
 /**

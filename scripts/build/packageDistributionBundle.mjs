@@ -1,16 +1,18 @@
 // 用途：组装「点对点分发包」——本体 + 三个公开资源插件文件夹 + 安装 Skill，
 //       发给别人后由对方的 AI（如 Claude Code）读 INSTALL.md 完成侧载安装（不做校验）。
 //
-// 前置：先跑过 `bun run scripts:run package:mac`（产出 release/mac-<arch>/VelarOS.app）以及 `bun run build`
-//       （填好 out/resources/<tool>）。本脚本只做「组装」，不重新构建。
+// 前置：先跑过 `bun run scripts:run package:mac`（产出 artifacts/desktop/mac-<arch>/VelarOS.app）以及 `bun run build`
+//       （填好 build/electron/resources/<tool>）。本脚本只做「组装」，不重新构建。
 //
-// 产物：release/bundle/
+// 产物：artifacts/desktop/bundle/
 //   ├── VelarOS.app
 //   ├── plugins/{codegraph,markitdown,cloakbrowser}/   ← 侧载进用户数据目录 plugin-resources
 //   └── INSTALL.md
 import { access, cp, mkdir, readdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+import { resolveGeneratedPath } from '../generatedPaths.mjs'
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const APP_NAME = 'VelarOS.app'
@@ -22,7 +24,7 @@ const APP_DISPLAY_NAME = 'VelarOS Desktop'
 // 且 userData 那份 resolver 根本扫不到（见 docs/packaging.md「CloakBrowser 内置」）。
 const SIDELOAD_PLUGINS = ['codegraph', 'markitdown']
 
-const bundleDir = join(repoRoot, 'release', 'bundle')
+const bundleDir = resolveGeneratedPath(repoRoot, 'desktopRelease', 'bundle')
 
 async function exists(path) {
   return access(path)
@@ -30,9 +32,9 @@ async function exists(path) {
     .catch(() => false)
 }
 
-// 找到已构建的 .app（release/mac-arm64 或 mac-x64 等）。
+// 找到已构建的 .app（artifacts/desktop/mac-arm64 或 mac-x64 等）。
 async function findBuiltApp() {
-  const releaseDir = join(repoRoot, 'release')
+  const releaseDir = resolveGeneratedPath(repoRoot, 'desktopRelease')
   const entries = await readdir(releaseDir, { withFileTypes: true }).catch(() => [])
   for (const entry of entries) {
     if (!entry.isDirectory() || !entry.name.startsWith('mac')) continue
@@ -99,15 +101,15 @@ async function main() {
   const appPath = await findBuiltApp()
   if (!appPath) {
     console.error(
-      '✗ 找不到已构建的 VelarOS.app（release/mac-*/）。请先 `bun run scripts:run package:mac`。'
+      '✗ 找不到已构建的 VelarOS.app（artifacts/desktop/mac-*/）。请先 `bun run scripts:run package:mac`。'
     )
     process.exit(1)
   }
 
   for (const tool of SIDELOAD_PLUGINS) {
     await assertExists(
-      join(repoRoot, 'out', 'resources', tool),
-      `缺少 out/resources/${tool}，请先 \`bun run build\`。`
+      resolveGeneratedPath(repoRoot, 'electron', 'resources', tool),
+      `缺少 build/electron/resources/${tool}，请先 \`bun run build\`。`
     )
   }
 
@@ -123,13 +125,13 @@ async function main() {
   const pluginsDir = join(bundleDir, 'plugins')
   await mkdir(pluginsDir, { recursive: true })
   for (const tool of SIDELOAD_PLUGINS) {
-    await cp(join(repoRoot, 'out', 'resources', tool), join(pluginsDir, tool), { recursive: true, verbatimSymlinks: true })
+    await cp(resolveGeneratedPath(repoRoot, 'electron', 'resources', tool), join(pluginsDir, tool), { recursive: true, verbatimSymlinks: true })
   }
 
   // 安装 Skill
   await writeFile(join(bundleDir, 'INSTALL.md'), renderInstallSkill())
 
-  console.log('✓ 分发包已组装：release/bundle/')
+  console.log('✓ 分发包已组装：artifacts/desktop/bundle/')
   console.log(`  本体：${APP_NAME}`)
   console.log(`  插件：${SIDELOAD_PLUGINS.join(', ')}`)
   console.log('  安装说明：INSTALL.md')

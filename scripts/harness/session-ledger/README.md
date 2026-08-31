@@ -28,12 +28,12 @@ bun scripts/harness/session-ledger/run.mjs readpath         # 阶段 C 读路径
 bun scripts/harness/session-ledger/run.mjs restart          # 阶段 D 跨实例重启 + 终态门 + 崩溃对账电池
 ```
 
-前置:开发数据根 `.data/storage/chat/sessions/` 里有真实会话存档(日常 `bun run dev` 自然积累)。
+前置:开发数据根 `.velaros/data/storage/chat/sessions/` 里有真实会话存档(日常 `bun run dev` 自然积累)。
 无数据时真实会话段为 0 个、属性电池仍跑。
 
 ## 做什么
 
-1. **真实数据往返**:从 `.data/` 拷贝每个带 `archive/manifest.json` 的会话到 gitignored 的
+1. **真实数据往返**:从 `.velaros/data/` 拷贝每个带 `archive/manifest.json` 的会话到 gitignored 的
    `scripts/harness/session-ledger/runs/<runId>/`,经 `session-archive-reader.mjs` **只读**投影成 entry draft 序列,
    写进账本 → 关闭 → 重开 → `buildContextEntries`,与转换前投影**逐字节对比**(全量 entry 保真 + 上下文语义
    两条)。

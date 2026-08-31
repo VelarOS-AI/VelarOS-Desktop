@@ -20,11 +20,12 @@ import {
 import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { resolveGeneratedPath } from '../generatedPaths.mjs'
 import { verifyElectronOutput } from './verifyElectronOutput.mjs'
 
 const ScriptDirectory = dirname(fileURLToPath(import.meta.url))
 const DesktopRoot = resolve(ScriptDirectory, '../..')
-const StateDirectory = resolve(DesktopRoot, '.velaros-workspace')
+const StateDirectory = resolveGeneratedPath(DesktopRoot, 'workspaceState')
 const CachePath = resolve(StateDirectory, 'desktop-build-cache-v1.json')
 const LockPath = resolve(StateDirectory, 'desktop-build-incremental.lock')
 const CacheSchemaVersion = 1
@@ -35,7 +36,8 @@ const IgnoredInputDirectoryNames = new Set([
   'coverage',
   'dist',
   'node_modules',
-  'out',
+  'artifacts',
+  'build',
 ])
 
 function readJson(path) {
@@ -335,8 +337,8 @@ function main() {
     }
 
     const electronInput = electronInputFingerprint(packageDirectories)
-    const electronOutputs = ['out/main', 'out/preload', 'out/renderer'].map((path) =>
-      resolve(DesktopRoot, path)
+    const electronOutputs = ['main', 'preload', 'renderer'].map((path) =>
+      resolveGeneratedPath(DesktopRoot, 'electron', path)
     )
     const currentElectronOutput = outputFingerprint('electron-app', electronOutputs)
     let electronOutputReady = false
@@ -344,13 +346,13 @@ function main() {
       verifyElectronOutput(DesktopRoot)
       electronOutputReady = true
     } catch {
-      // 目录指纹只能证明 out 存在；入口缺失、为空或被 tree-shake 时必须重新构建。
+      // 目录指纹只能证明 Electron 构建根存在；入口缺失、为空或被 tree-shake 时必须重新构建。
     }
     if (
       electronOutputReady &&
       shouldSkipStage(cache, 'electron-app', electronInput, currentElectronOutput, options.force)
     ) {
-      console.log('· 跳过 Electron 应用（输入与 out 均未变化）')
+      console.log('· 跳过 Electron 应用（输入与 build/electron 均未变化）')
     } else {
       console.log('▸ 构建 Electron main / preload / renderer')
       run('bunx', ['electron-vite', 'build'], DesktopRoot)

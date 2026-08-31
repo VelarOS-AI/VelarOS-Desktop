@@ -6,9 +6,10 @@ import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import { WebAgentBridgeInput } from '../build/webAgentBridgeInput.mjs'
+import { GeneratedDirectories } from '../generatedPaths.mjs'
 
 const DevGenerationFile = join(
-  'out',
+  GeneratedDirectories.electron,
   'mods',
   'velaros.web-agent-bridge',
   'extension',

@@ -270,7 +270,7 @@ mod 生命周期——那两件事动的是安装物，技能页不该有第二�
 
 ### 8.6 本刀不动的部分
 
-技能市场（`SkillMarketClient` / 市场页 / `dist-skills` 产物链）**原样保留**：市场统一到 mod 分发是
+技能市场（`SkillMarketClient` / 市场页 / `artifacts/skills` 产物链）**原样保留**：市场统一到 mod 分发是
 蓝图 §8.4 里「插件市场 / AppResourcePlugin → 唯一安装器」那一行的事，属 P5 后续波。
 
 ## 九、`subAgentTypes` 轴接线（P5 第二波，蓝图 §8.4 收敛表第二行）

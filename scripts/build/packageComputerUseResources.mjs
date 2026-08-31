@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 用途：把 Computer Use Python sidecar 和依赖打包成可分发的平台包。
 // Bundle the Computer Use desktop-control Python helpers (+ a venv with their
-// dependencies) into out/resources/computer-use/computeruse-<platform>-<arch>,
+// dependencies) into build/electron/resources/computer-use/computeruse-<platform>-<arch>,
 // mirroring packageMarkItDownResources.mjs so that packagePluginArtifacts.mjs can
 // turn it into a downloadable marketplace plugin (install-to-use). The packaged
 // venv means the installed plugin runs the sidecar without the user installing
@@ -12,6 +12,7 @@ import { access, cp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { resolveGeneratedPath } from '../generatedPaths.mjs'
 import { ResourcePlugins } from './resourcePluginCatalog.mjs'
 
 const ComputerUseVersion = ResourcePlugins.find(({ id }) => id === 'computeruse').version
@@ -21,7 +22,7 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 // 继续指向 Desktop 内已移除的 packages/computer-runtime 会让 Mod 启用但资源永远 missing。
 const computerRuntimeEntry = import.meta.resolve('@velaros-ai/computer/runtime')
 const runtimeSourceDir = fileURLToPath(new URL('../../runtime/', computerRuntimeEntry))
-const outputRoot = join(repoRoot, 'out', 'resources', 'computer-use')
+const outputRoot = resolveGeneratedPath(repoRoot, 'electron', 'resources', 'computer-use')
 const packageName = `computeruse-${process.platform}-${process.arch}`
 const outputPackageRoot = join(outputRoot, packageName)
 

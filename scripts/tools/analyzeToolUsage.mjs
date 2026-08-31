@@ -31,7 +31,7 @@ const EXPECTED_WORKER_THREADS_VERSION = 1
 const EXPECTED_WORKER_DETAIL_VERSION = 1
 // ─── 磁盘布局常量（同上，来自 StateStore.ts 与 constants/storage.ts） ───────────────────
 const APP_ROOT_DIR = 'storage'
-const DEV_ROOT_DIR = '.data'
+const DEV_ROOT_DIR = '.velaros/data'
 const CHAT_SUBPATH = ['chat', 'sessions']
 const ARCHIVE_DIR = 'archive'
 const MANIFEST_FILE = 'manifest.json'
@@ -92,7 +92,7 @@ function printHelp() {
 用法: bun --conditions=source scripts/tools/analyzeToolUsage.mjs [选项]
 
 选项:
-  --root <path>      指定 storage 根（默认自动探测：开发 .data/storage，生产 userData）
+  --root <path>      指定 storage 根（默认自动探测：开发 .velaros/data/storage，生产 userData）
   --out <file>       Markdown 报告输出路径（默认 scratchpad/tool-usage-report.md）
   --json             同时输出同名 .json 结构化数据
   --sessions <N>     会话明细最多列出 N 行（默认 40，0 表示不列）

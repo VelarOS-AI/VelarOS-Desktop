@@ -15,7 +15,7 @@ function defaultRoots(): string[] {
   const packagedResourcesPath = process.resourcesPath?.trim()
   return [
     ...(packagedResourcesPath ? [join(packagedResourcesPath, 'mods', WebAgentBridgeModId)] : []),
-    resolve(process.cwd(), 'out', 'mods', WebAgentBridgeModId),
+    resolve(process.cwd(), 'build', 'electron', 'mods', WebAgentBridgeModId),
   ]
 }
 

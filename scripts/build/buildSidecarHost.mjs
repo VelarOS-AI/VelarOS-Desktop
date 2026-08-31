@@ -5,12 +5,14 @@ import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:
 import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { resolveGeneratedPath } from '../generatedPaths.mjs'
+
 const ScriptDirectory = dirname(fileURLToPath(import.meta.url))
 const RootDirectory = resolve(ScriptDirectory, '../..')
 
 /** 入口与产物落点。产物目录形状对齐语言 L3 的 service payload（`payload` 目录 + `entry` 文件）。 */
 const EntryPoint = resolve(RootDirectory, 'src/sidecar-host/index.ts')
-const OutputDirectory = resolve(RootDirectory, 'dist/sidecar-host')
+const OutputDirectory = resolveGeneratedPath(RootDirectory, 'sidecar')
 const OutputFileName = 'main.js'
 const OutputFile = resolve(OutputDirectory, OutputFileName)
 

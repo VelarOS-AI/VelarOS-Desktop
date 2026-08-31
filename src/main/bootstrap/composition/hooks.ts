@@ -40,7 +40,7 @@ function resolveVelarHookHttpPort(): number {
  * 这个文件里除了地址还有 token，**它是凭据文件而不是发现文件**，所以住 userData 而不是
  * `tmpdir()`：Linux 上 tmpdir 是 `/tmp` 这种多用户共享的粘滞位目录，固定文件名在共享目录里
  * 是符号链接攻击的经典靶子；崩溃/强杀后残留的陈旧凭据也会一直躺在那儿。
- * userData 是当前用户私有目录（开发态还会被隔离到 `.data/electron`），文件本身仍是 0600。
+ * userData 是当前用户私有目录（开发态还会被隔离到 `.velaros/data/electron`），文件本身仍是 0600。
  */
 export function resolveVelarHookEndpointFilePath(): string {
   return (

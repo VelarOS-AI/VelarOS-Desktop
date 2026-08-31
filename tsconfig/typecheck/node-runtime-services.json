@@ -3,7 +3,7 @@
   "compilerOptions": {
     "noEmit": true,
     "incremental": true,
-    "tsBuildInfoFile": "../../.velaros-workspace/typecheck/node-runtime-services.tsbuildinfo"
+    "tsBuildInfoFile": "../../.velaros/workspace/typecheck/node-runtime-services.tsbuildinfo"
   },
   "include": [
     "../../src/types/velaros-globals.d.ts",

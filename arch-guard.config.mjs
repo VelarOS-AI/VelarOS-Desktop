@@ -71,7 +71,7 @@ export default defineConfig({
       '**/node_modules/**',
       '**/dist/**',
       '**/build/**',
-      '**/out/**',
+      '**/artifacts/**',
       '**/coverage/**',
       '**/*.d.ts',
       '**/*.generated.*',

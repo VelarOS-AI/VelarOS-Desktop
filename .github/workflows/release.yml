@@ -73,6 +73,7 @@ jobs:
         run: >-
           node --test
           tests/maintained/scripts/build/assertNativePackageHost.test.mjs
+          tests/maintained/scripts/build/generatedPaths.test.mjs
           tests/maintained/scripts/build/mergePluginManifests.test.mjs
           tests/maintained/scripts/build/releaseSecurity.test.mjs
           tests/maintained/scripts/publishing/dispatchReleaseCandidates.test.mjs
@@ -89,7 +90,7 @@ jobs:
           VELAROS_RELEASE_REPO_TOKEN: ${{ secrets.VELAROS_RELEASE_REPO_TOKEN }}
           RELEASE_DRY_RUN: ${{ inputs.dry_run || 'false' }}
         run: |
-          args=(--plan dist-release/release-build-plan.json --channel "${{ inputs.channel }}")
+          args=(--plan artifacts/release-metadata/release-build-plan.json --channel "${{ inputs.channel }}")
           if [[ "$RELEASE_DRY_RUN" == "true" ]]; then
             args+=(--dry-run)
           fi
@@ -104,7 +105,7 @@ jobs:
           name: velaros-release-build-plan
           if-no-files-found: error
           retention-days: 7
-          path: dist-release/release-build-plan.json
+          path: artifacts/release-metadata/release-build-plan.json
 
   release-windows:
     name: Windows release channel
@@ -142,7 +143,7 @@ jobs:
         run: |
           args=(
             --kind software
-            --installers-dir release
+            --installers-dir artifacts/desktop
             --channel "${{ inputs.channel }}"
             --stage-platform win32-x64
           )
@@ -187,7 +188,7 @@ jobs:
         run: |
           args=(
             --kind software
-            --installers-dir release
+            --installers-dir artifacts/desktop
             --channel "${{ inputs.channel }}"
             --stage-platform linux-x64
           )
@@ -235,7 +236,7 @@ jobs:
           args=(
             --finalize-staged
             --kind software
-            --catalog dist-release/candidate-catalog-software.json
+            --catalog artifacts/release-metadata/candidate-catalog-software.json
             --channel "$RELEASE_CHANNEL"
             --require-staged-platform darwin-arm64
             --require-staged-platform win32-x64
@@ -253,4 +254,4 @@ jobs:
           name: velaros-desktop-candidate-catalog
           if-no-files-found: error
           retention-days: 7
-          path: dist-release/candidate-catalog*.json
+          path: artifacts/release-metadata/candidate-catalog*.json

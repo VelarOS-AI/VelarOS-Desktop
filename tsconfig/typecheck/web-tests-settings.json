@@ -3,7 +3,7 @@
   "compilerOptions": {
     "noEmit": true,
     "incremental": true,
-    "tsBuildInfoFile": "../../.velaros-workspace/typecheck/web-tests-settings.tsbuildinfo"
+    "tsBuildInfoFile": "../../.velaros/workspace/typecheck/web-tests-settings.tsbuildinfo"
   },
   "files": ["../../node_modules/bun-types/test.d.ts", "../../src/renderer/src/errors/index.ts"],
   "include": [

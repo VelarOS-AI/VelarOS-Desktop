@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { resolveGeneratedPath } from '../generatedPaths.mjs'
 import { createBuildPlan, GitHubReleaseProbe } from './planReleaseBuilds.mjs'
 import {
   buildPluginPlans,
@@ -17,13 +18,17 @@ import {
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const platformKey = 'darwin-arm64'
-const localCandidateRoot = join(repoRoot, 'release-candidates', 'local-mac')
+const localCandidateRoot = resolveGeneratedPath(repoRoot, 'releaseCandidates', 'local-mac')
 const localInstallersRoot = join(
   localCandidateRoot,
   'installers',
   `velaros-installer-${platformKey}`
 )
-const localManifestRoot = join(repoRoot, 'dist-release', 'local-mac-staged-manifests')
+const localManifestRoot = resolveGeneratedPath(
+  repoRoot,
+  'releaseMetadata',
+  'local-mac-staged-manifests'
+)
 
 function assertMacPackagingHost(host = { platform: process.platform, arch: process.arch }) {
   if (host.platform !== 'darwin' || host.arch !== 'arm64') {
@@ -82,16 +87,16 @@ function isMacInstallerAssetForVersion(fileName, version) {
 }
 
 async function collectMacInstallers(version) {
-  const releaseRoot = join(repoRoot, 'release')
+  const releaseRoot = resolveGeneratedPath(repoRoot, 'desktopRelease')
   const entries = await readdir(releaseRoot, { withFileTypes: true })
   const files = entries.filter(
     (entry) => entry.isFile() && isMacInstallerAssetForVersion(entry.name, version)
   )
   if (!files.some((entry) => entry.name.endsWith('.dmg'))) {
-    throw new Error('本机 macOS 打包完成后没有找到 release/*.dmg')
+    throw new Error('本机 macOS 打包完成后没有找到 artifacts/desktop/*.dmg')
   }
   if (!files.some((entry) => entry.name.endsWith('-mac.zip'))) {
-    throw new Error('本机 macOS 打包完成后没有找到 release/*-mac.zip')
+    throw new Error('本机 macOS 打包完成后没有找到 artifacts/desktop/*-mac.zip')
   }
   await rm(join(localCandidateRoot, 'installers'), { recursive: true, force: true })
   await mkdir(localInstallersRoot, { recursive: true })
@@ -227,11 +232,11 @@ async function stageMacReleaseCandidates({
 
   if (pluginsNeedingLocalBuild.length > 0) {
     const pluginIds = pluginsNeedingLocalBuild.map(({ id }) => id)
-    await rm(join(repoRoot, 'dist-plugins'), { recursive: true, force: true })
+    await rm(resolveGeneratedPath(repoRoot, 'plugins'), { recursive: true, force: true })
     await runCommand('node', ['scripts/build/buildResourcePlugins.mjs', ...pluginIds])
     await runCommand('node', ['scripts/build/packagePluginArtifacts.mjs', ...pluginIds])
     const pluginPlans = await buildPluginPlans({
-      pluginsDirectory: join(repoRoot, 'dist-plugins'),
+      pluginsDirectory: resolveGeneratedPath(repoRoot, 'plugins'),
       channel,
     })
     if (dryRun) {

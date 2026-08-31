@@ -880,7 +880,7 @@ async function analyzeSample(arguments_: Arguments): Promise<void> {
         leg.observation.turns.flatMap((turn) => turn.toolCalls.map(observedToolCall))
       ),
       storageRoot: resolve(
-        process.env.VELAR_AGENT_LAB_STORAGE_ROOT ?? join(DesktopRoot, '.data/storage')
+        process.env.VELAR_AGENT_LAB_STORAGE_ROOT ?? join(DesktopRoot, '.velaros/data/storage')
       ),
     })
     const revisedContractOutcome = assertions.some((item) => item.outcome === 'fail')

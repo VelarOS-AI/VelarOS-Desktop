@@ -21,11 +21,11 @@ const RuntimeSourceExtensions = new Set([
 const IgnoredDirectories = new Set([
   '.git',
   '.turbo',
+  'artifacts',
+  'build',
   'coverage',
   'dist',
   'node_modules',
-  'out',
-  'release',
 ])
 const HardSiblingReferencePatterns = Object.freeze([
   /(?:\.\.[\\/])+VelarOS-[A-Za-z0-9-]+(?:[\\/]|(?=$|[\s'"`)},;]))/gmu,

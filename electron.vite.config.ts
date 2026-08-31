@@ -10,6 +10,7 @@ import {
   listLinkedVelarosPackageRoots,
 } from './scripts/build/linkedWorkspacePackages.mjs'
 import mainBundledPlatformPackages from './scripts/build/mainBundledPlatformPackages.json'
+import { GeneratedDirectories } from './scripts/generatedPaths.mjs'
 import {
   createDesktopBuildTimeModCompositionPlugin,
   DesktopBuildTimeModCompositionEnv,
@@ -59,6 +60,7 @@ export default defineConfig(({ mode }) => {
   )
   const linkedWorkspacePackages =
     mode === 'development' ? listLinkedVelarosPackageRoots(resolve('.')) : []
+  const electronBuildRoot = resolve(GeneratedDirectories.electron)
 
   return {
     main: {
@@ -71,6 +73,7 @@ export default defineConfig(({ mode }) => {
         }),
       ],
       build: {
+        outDir: resolve(electronBuildRoot, 'main'),
         // Exclude internal ESM workspaces from externalization so Vite bundles
         // them as CJS-compatible code for Electron's main-process require.
         externalizeDeps: {
@@ -114,6 +117,7 @@ export default defineConfig(({ mode }) => {
     },
     preload: {
       build: {
+        outDir: resolve(electronBuildRoot, 'preload'),
         externalizeDeps: {
           exclude: ['@velaros-ai/core', '@velaros/ipc'],
         },
@@ -142,6 +146,7 @@ export default defineConfig(({ mode }) => {
       // 显式固定根 src/renderer 与 index.html，别让 renderer 工作目录依赖工具隐式默认值。
       root: resolve('src/renderer'),
       build: {
+        outDir: resolve(electronBuildRoot, 'renderer'),
         // Renderer 任何模式都不输出 map；主进程/预加载仅允许显式 dev:sourcemap 调试。
         sourcemap: false,
         minify: isProduction,

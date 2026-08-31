@@ -3,7 +3,7 @@
   "compilerOptions": {
     "noEmit": true,
     "incremental": true,
-    "tsBuildInfoFile": "../../.velaros-workspace/typecheck/node-agent-runtime-policy.tsbuildinfo"
+    "tsBuildInfoFile": "../../.velaros/workspace/typecheck/node-agent-runtime-policy.tsbuildinfo"
   },
   "files": [
     "../../src/types/velaros-globals.d.ts",

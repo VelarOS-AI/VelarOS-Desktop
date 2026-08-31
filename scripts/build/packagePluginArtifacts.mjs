@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 用途：把已构建的资源插件 runtime 打包成插件市场分发产物。
-// 把 out/resources 下已就绪的资源插件运行时打成可分发产物：
-//   dist-plugins/<tool>-<platform>-<arch>-<version>.tar.gz + manifest.json（sha256/size/version）
+// 把 build/electron/resources 下已就绪的资源插件运行时打成可分发产物：
+//   artifacts/plugins/<tool>-<platform>-<arch>-<version>.tar.gz + manifest.json（sha256/size/version）
 //
 // 产物供应用内插件市场运行时下载：
 //   - 生产：独立上传到公开 GitHub Release；Cloud 匿名读取资产，Desktop 通过 Cloud 获取当前目录
@@ -16,15 +16,16 @@ import { fileURLToPath } from 'node:url'
 
 import * as tar from 'tar'
 
+import { resolveGeneratedPath } from '../generatedPaths.mjs'
 import { getResourcePluginCatalog } from './resourcePluginCatalog.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const resourcesRoot = join(repoRoot, 'out', 'resources')
-const outputRoot = join(repoRoot, 'dist-plugins')
+const resourcesRoot = resolveGeneratedPath(repoRoot, 'electron', 'resources')
+const outputRoot = resolveGeneratedPath(repoRoot, 'plugins')
 const platformKey = `${process.platform}-${process.arch}`
 const requestedPluginIds = new Set(process.argv.slice(2).map((id) => id.trim()).filter(Boolean))
 
-// 插件 id → out/resources 下的一级目录（目录内为平台包，可能带 npm scope 层级）。
+// 插件 id → build/electron/resources 下的一级目录（目录内为平台包，可能带 npm scope 层级）。
 // 多数插件 id === 目录名；computeruse 的目录名是 computer-use，单独映射。
 const Plugins = await getResourcePluginCatalog()
 const knownPluginIds = new Set(Plugins.map(({ id }) => id))

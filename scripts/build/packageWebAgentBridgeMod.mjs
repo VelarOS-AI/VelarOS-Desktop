@@ -4,15 +4,13 @@ import { mkdir, rm } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { resolveGeneratedPath } from '../generatedPaths.mjs'
 import { WebAgentBridgeInput } from './webAgentBridgeInput.mjs'
-import {
-  WebAgentBridgeMod,
-  WebAgentBridgeModPackager,
-} from './webAgentBridgeModPackager.mjs'
+import { WebAgentBridgeMod, WebAgentBridgeModPackager } from './webAgentBridgeModPackager.mjs'
 import { resolveWebAgentBridgeReleaseArtifact } from './webAgentBridgeReleaseArtifact.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const packageRoot = join(repoRoot, 'out', 'mods', WebAgentBridgeMod.id)
+const packageRoot = resolveGeneratedPath(repoRoot, 'electron', 'mods', WebAgentBridgeMod.id)
 const configuredInput = new WebAgentBridgeInput({ repositoryRoot: repoRoot })
 const resourceInput =
   configuredInput.configuredResourceInput() ??

@@ -59,7 +59,9 @@ function storageSessionDirectoryName(sessionId: string): string {
 
 function chatStorageRoot(input?: string): string {
   return resolve(
-    input ?? process.env.VELAR_AGENT_LAB_CHAT_STORAGE ?? join(DesktopRoot, '.data/storage/chat')
+    input ??
+      process.env.VELAR_AGENT_LAB_CHAT_STORAGE ??
+      join(DesktopRoot, '.velaros/data/storage/chat')
   )
 }
 

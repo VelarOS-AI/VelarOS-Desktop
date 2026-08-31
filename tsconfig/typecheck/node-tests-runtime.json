@@ -5,7 +5,7 @@
     "incremental": true,
     "allowJs": true,
     "checkJs": false,
-    "tsBuildInfoFile": "../../.velaros-workspace/typecheck/node-tests-runtime.tsbuildinfo"
+    "tsBuildInfoFile": "../../.velaros/workspace/typecheck/node-tests-runtime.tsbuildinfo"
   },
   "files": ["../../node_modules/bun-types/test.d.ts"],
   "include": [

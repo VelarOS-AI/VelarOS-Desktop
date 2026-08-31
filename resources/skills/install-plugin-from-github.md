@@ -13,7 +13,7 @@ version: 1.0.0
 
 用户插件根目录（本应用启动后即存在）：
 
-- 开发环境：`<项目根>/.data/storage/plugin-resources/`
+- 开发环境：`<项目根>/.velaros/data/storage/plugin-resources/`
 - 打包应用：`<userData>/storage/plugin-resources/`
 
 每个插件放在 `<根>/<tool>/<平台包目录>/`，平台包目录名必须带平台与架构后缀（如 `darwin-arm64`、`win32-x64`）。放置完成后**无需重启**，应用的 resolver 会在下次使用时自动发现。
@@ -73,5 +73,5 @@ cloakbrowser/cloakbrowser-<platform>-<arch>/
 ## 注意
 
 - 目录名里的 platform/arch 必须与当前机器一致，否则 resolver 不会命中。
-- 不要把产物放进应用安装目录（out/resources 或 app 包内）；那是构建期产物区，升级会被覆盖。
+- 不要把产物放进应用安装目录（build/electron/resources 或 app 包内）；那是构建期产物区，升级会被覆盖。
 - MarkItDown 的 venv 不可跨机器复制（内含绝对路径），必须本机构建。

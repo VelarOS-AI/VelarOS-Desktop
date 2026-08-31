@@ -35,7 +35,7 @@ function buildDefaultResourceRoots(): string[] {
     roots.add(resourcesPath)
     roots.add(join(resourcesPath, 'app.asar.unpacked'))
   }
-  roots.add(resolve(process.cwd(), 'out', 'resources'))
+  roots.add(resolve(process.cwd(), 'build', 'electron', 'resources'))
   return [...roots]
 }
 

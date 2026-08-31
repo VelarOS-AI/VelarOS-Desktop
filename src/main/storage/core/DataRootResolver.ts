@@ -10,7 +10,7 @@ import { isString } from '@velaros-ai/core'
  *
  *   1. `--data-root <path>` / `--data-root=<path>` 命令行 flag（本地/预发覆盖，最高优先）；
  *   2. `VELAROS_DATA_ROOT` 环境变量；
- *   3. 宿主注入的平台默认（Desktop：prod=userData，dev=cwd/.data）。
+ *   3. 宿主注入的平台默认（Desktop：prod=userData，dev=cwd/.velaros/data）。
  *
  * 本体不依赖 Electron：平台默认由宿主计算后作为值注入，将来随 kernel-data 入包，
  * headless / kernel serve 可注入 `~/.velaros` 等自有默认。flag / env 的相对路径按
@@ -27,7 +27,7 @@ interface DataRootResolverInput {
   readonly argv: readonly string[]
   /** 环境变量表（通常 `process.env`）；读取 `VELAROS_DATA_ROOT`。外部 API 交界，值可缺省。 */
   readonly env: Readonly<Record<string, string | undefined>>
-  /** 宿主注入的平台默认数据根（Desktop：prod=userData，dev=cwd/.data）。 */
+  /** 宿主注入的平台默认数据根（Desktop：prod=userData，dev=cwd/.velaros/data）。 */
   readonly platformDefault: string
 }
 

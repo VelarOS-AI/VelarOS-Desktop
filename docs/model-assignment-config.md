@@ -25,7 +25,7 @@ server host 复用同一 config 机制的说明。
 配置持久化在数据根的 `config/settings.json`(electron-store，name=`settings`)：
 
 - 生产环境:`<userData>/config/settings.json`
-- 开发环境:`<cwd>/.data/config/settings.json`
+- 开发环境:`<cwd>/.velaros/data/config/settings.json`
 
 数据根解析见 `src/main/storage/core/PathService.ts`(`getConfigDir()`);
 读写封装见 `src/main/config/Store.ts`。文件顶层形状:

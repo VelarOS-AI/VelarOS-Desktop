@@ -49,7 +49,7 @@ Cloud 原位更新同版本记录并保留当前版本状态。未传该参数�
 ### 失败恢复规则
 
 - macOS 文件的复用身份是 `source commit + version + platform + fileName + sizeBytes + SHA-256`。身份一致时，本地文件、staged 文件和 Release 资产是同一候选，不因目录或上传状态不同而重新构建。
-- 在任何签名/公证开始前，先清理 `release/` 中其他版本的可收集资产；当前版本已经公证的文件不得在恢复过程中删除或覆盖。
+- 在任何签名/公证开始前，先清理 `artifacts/desktop/` 中其他版本的可收集资产；当前版本已经公证的文件不得在恢复过程中删除或覆盖。
 - 上传、DNS、目录、manifest/catalog、Actions 或 GitHub 计费失败，均从失败阶段继续：补传资产、补写 staged manifest，或重跑同一 source commit 的 Windows/Linux 工作流。
 - 只有文件缺失/损坏、SHA-256 不一致、source commit 或版本变化，以及签名/公证验证明确失败，才允许回退到 macOS 构建和 Apple 公证。
 - `--replace-existing` 只改变已发布同版本坏包的远端替换权限，不改变上述复用判据；内容一致的文件仍然直接复用。
@@ -72,12 +72,12 @@ Actions 中间构建产物只保留 1 天；最终二进制以公开 GitHub Rele
 
 ```bash
 bun run scripts:run release:candidates --dry-run \
-  --installers-dir release-candidates/installers \
-  --plugins-dir release-candidates/plugins \
+  --installers-dir artifacts/candidates/installers \
+  --plugins-dir artifacts/candidates/plugins \
   --channel stable
 ```
 
-本地 dry-run 不需要 token，也不会查询远端。它写出 `dist-release/candidate-catalog.plan.json`，该文件只是计划，不能导入 Cloud。
+本地 dry-run 不需要 token，也不会查询远端。它写出 `artifacts/release-metadata/candidate-catalog.plan.json`，该文件只是计划，不能导入 Cloud。
 
 ## 版本和不可变规则
 
@@ -102,7 +102,7 @@ bun run scripts:run release:candidates --dry-run \
 
 ## Cloud 管理后台导入
 
-成功上传后会生成 `dist-release/candidate-catalog.json`，Actions 也会保存同名 artifact。它的主体是：
+成功上传后会生成 `artifacts/release-metadata/candidate-catalog.json`，Actions 也会保存同名 artifact。它的主体是：
 
 ```json
 {

@@ -15,12 +15,20 @@ bun run scripts:run package:win
 bun run scripts:run package:linux
 ```
 
-产物在 `release/`（已 gitignore）。
+安装包和未打包应用在 `artifacts/desktop/`（已 gitignore）。
+
+仓库内生成内容统一收在三类目录：
+
+| 根目录       | 子目录                                                                              | 内容                                 |
+| ------------ | ----------------------------------------------------------------------------------- | ------------------------------------ |
+| `.velaros/`  | `data/`、`workspace/`                                                               | 开发数据、类型检查与构建缓存         |
+| `build/`     | `electron/`、`sidecar-host/`                                                        | 可重建的应用编译中间产物             |
+| `artifacts/` | `desktop/`、`plugins/`、`skills/`、`release-metadata/`、`candidates/`、`agent-lab/` | 安装包、市场归档、发布清单与评测归档 |
 
 - `package:*` 会先跑 `release:1.0` 专用门禁（组件 API、工具 schema、全仓类型、workspace preflight、当前差异架构和 diff 空白检查），再执行 production build 与打包；完整仓库清理仍使用 `bun run check`。
 - 正式包必须在目标系统原生构建：macOS arm64、Windows x64、Linux x64。命令会先校验宿主，禁止从 macOS 交叉生成 Windows/Linux 包，避免把宿主机原生模块和资源误装进目标包。
 - Windows 产物不是免安装 executable；安装向导允许选择“仅为我 / 所有用户”和安装目录，并创建开始菜单与桌面快捷方式。
-- 只想快速验证打包装配、跳过重新构建：`bun run scripts:run package:dir`（用现有 `out/` 直接装配一个未压缩目录产物）。
+- 只想快速验证打包装配、跳过重新构建：`bun run scripts:run package:dir`（用现有 `build/electron/` 直接装配一个未压缩目录产物）。
 
 > 首次打包会自动下载对应平台的 Electron 二进制并重编译原生模块（better-sqlite3 等），稍慢。
 
@@ -111,7 +119,7 @@ bun run release --channel canary --replace-existing
 #### 重试与公证产物复用（强制）
 
 - macOS 候选产物以 `source commit + version + platform + fileName + sizeBytes + SHA-256` 作为唯一身份。字段全部一致时，无论产物还在本机、已经 staged，还是只完成了部分上传，都必须视为同一份文件并直接复用。
-- 开始 `package:mac` 或 `bun run release` 前先检查 `release/`，把其他版本的 DMG、ZIP、blockmap 和 `latest-mac*.yml` 移出候选收集目录。不要等签名、公证完成后才处理混版文件。
+- 开始 `package:mac` 或 `bun run release` 前先检查 `artifacts/desktop/`，把其他版本的 DMG、ZIP、blockmap 和 `latest-mac*.yml` 移出候选收集目录。不要等签名、公证完成后才处理混版文件。
 - 上传、DNS、目录整理、catalog/manifest、远端 Windows/Linux 工作流或 GitHub 计费失败，不会让已签名、公证的 macOS 文件失效。重试时只补传缺失资产、补写清单或重跑失败的远端工作流，不得再次提交 Apple 公证。
 - 重试前依次核对本地 staged manifest、远端 staged manifest 与 Release 资产。只要身份字段一致，就保留当前 DMG/ZIP、blockmap、更新元数据和 staged manifest。
 - 仅当源码提交或版本变化、文件缺失/损坏、SHA-256 不一致，或签名/公证验证明确失败时，才重新构建并公证。
@@ -141,7 +149,7 @@ bun run release --channel canary --replace-existing
 
 ## 打进包的原生模块（排错参考）
 
-主进程被 vite bundle 进 `out/main`，运行时仍需从 `node_modules` external require 这些**原生模块**：`better-sqlite3`、`@napi-rs/canvas`、`@lancedb/lancedb`。`asarUnpack` 只解包实际需要 `dlopen` 的 `.node` 文件，JS loader 继续留在 ASAR 内。
+主进程被 vite bundle 进 `build/electron/main`，运行时仍需从 `node_modules` external require 这些**原生模块**：`better-sqlite3`、`@napi-rs/canvas`、`@lancedb/lancedb`。`asarUnpack` 只解包实际需要 `dlopen` 的 `.node` 文件，JS loader 继续留在 ASAR 内。
 
 > `@lancedb/lancedb` 和 `gpt-tokenizer` 是被 bundle 的 workspace 包的**传递依赖**，electron-builder 的依赖图扫不到，所以已在根 `package.json` 显式提为直接依赖——否则打包会漏掉、运行时 `Cannot find module`。以后再引入这类「只被 workspace 包用到的 external 原生/运行时依赖」，记得同样提为直接依赖。
 
@@ -175,12 +183,12 @@ CloakBrowser **随应用包分发**，不再是「装了才有」的资源插件
 安装根，而这个 resolver 读的是 Platform 侧另一个从未被接线的 `browserResourceRuntime` 单例），
 所以就算用户点了安装，运行时也起不来。内置之后 `process.resourcesPath` 这条候选根直接命中。
 
-**产物落点**：`electron-builder.yml` 的 `extraResources` 把 `out/resources/cloakbrowser` 拷进
+**产物落点**：`electron-builder.yml` 的 `extraResources` 把 `build/electron/resources/cloakbrowser` 拷进
 `VelarOS.app/Contents/Resources/cloakbrowser/`，正好对上 resolver 的 `<root>/cloakbrowser/cloakbrowser-<platform>-<arch>` 候选。
 
 - **必须在 asar 外**：resolver 用真实文件路径 `existsSync` + `import()`，asar 内的虚拟路径找不到；
   `app.asar.unpacked` 也不行——发布门禁禁止任何 JS 出现在 unpacked 目录。因此不需要 `asarUnpack`。
-- **`files:` 里的 `!out/resources/**` 保留**：那条管的是 asar，与 extraResources 不冲突。
+- **`files:` 里的 `!build/electron/resources/**` 保留**：那条管的是 asar，与 extraResources 不冲突。
 - **代价**：安装包 +361MiB（其中 352MiB 是 `Chromium.app`）。
 
 **构建期怎么拿到产物**：
@@ -222,7 +230,7 @@ VelarOS.app: invalid destination for symbolic link in bundle               # 签
 ```
 
 根因是同一个：`fs.cp` 的 **`verbatimSymlinks` 默认值会把符号链接解析成绝对路径**再写下去，于是
-`Versions/Current -> 145.0.7632.109` 这类相对链接变成指向**构建机** `out/resources/…` 的绝对路径。
+`Versions/Current -> 145.0.7632.109` 这类相对链接变成指向**构建机** `build/electron/resources/…` 的绝对路径。
 `Versions/Current` 一断，framework 结构就散了（于是 ①「未封印内容」），装到用户机上更是一包死链。
 **修在产出侧**：`packageCloakBrowserResources.mjs` 与 `packageDistributionBundle.mjs` 的 `cp`
 一律显式 `verbatimSymlinks: true`，不是在签名侧加 workaround。
@@ -244,13 +252,13 @@ entitlements 用 **inherit 档**（`resources/packaging/entitlements.mac.inherit
 
 ## 外置插件与网页桥 Mod 打包
 
-远端插件闭集只有 `codegraph`、`markitdown`、`computeruse` 与 `whisper`。它们是成熟的外置开源项目，与 Desktop 主程序分离，通过 `plugins:build [ids...]` 构建、`plugins:archive [ids...]` 归档，再由 Cloud 插件目录下载。Whisper 的源码、编译产物和模型复用 `out/.whisper-build/` 缓存，但缓存和 runtime 都不进入 Desktop 安装包。
+远端插件闭集只有 `codegraph`、`markitdown`、`computeruse` 与 `whisper`。它们是成熟的外置开源项目，与 Desktop 主程序分离，通过 `plugins:build [ids...]` 构建、`plugins:archive [ids...]` 归档，再由 Cloud 插件目录下载。Whisper 的源码、编译产物和模型复用 `build/electron/.whisper-build/` 缓存，但缓存和 runtime 都不进入 Desktop 安装包。
 
 ### 前端库「双份重复」瘦身
 
-`main` 与 `renderer` 都由 vite 打包（`out/main` + `out/renderer`），纯前端库（mermaid/@phosphor-icons/cytoscape/date-fns/shiki/react-dom/katex/d3…）已 tree-shake 进 `out/renderer`；但因它们在 `dependencies` 里，electron-builder 又把**整包原始版**塞进 asar 的 `node_modules`，运行时永不加载 = 死重量。已在 `electron-builder.yml` 的 `files` 里用 `!node_modules/<pkg>/**` 排除（约 −109M）。
+`main` 与 `renderer` 都由 vite 打包（`build/electron/main` + `build/electron/renderer`），纯前端库（mermaid/@phosphor-icons/cytoscape/date-fns/shiki/react-dom/katex/d3…）已 tree-shake 进 `build/electron/renderer`；但因它们在 `dependencies` 里，electron-builder 又把**整包原始版**塞进 asar 的 `node_modules`，运行时永不加载 = 死重量。已在 `electron-builder.yml` 的 `files` 里用 `!node_modules/<pkg>/**` 排除（约 −109M）。
 
-判据：这些包不在 `out/main` 的运行时 `require()/import()` 传递闭包内。**新增排除前务必核对闭包**，且**切勿排除动态加载的依赖**——如 `@lancedb/lancedb-<platform>`（运行时拼平台包名 require）、`pyright`（子进程 spawn），静态扫描看不到它们但必须保留。
+判据：这些包不在 `build/electron/main` 的运行时 `require()/import()` 传递闭包内。**新增排除前务必核对闭包**，且**切勿排除动态加载的依赖**——如 `@lancedb/lancedb-<platform>`（运行时拼平台包名 require）、`pyright`（子进程 spawn），静态扫描看不到它们但必须保留。
 
 **运行时怎么工作**（已有机制，无需改代码）：
 
@@ -266,7 +274,7 @@ bun run scripts:run plugins:build             # 或在后面追加指定插件 i
 bun run scripts:run plugins:archive           # 生成当前平台 tar.gz + manifest.json
 ```
 
-网页 Agent 桥不是插件，而是随 Desktop 交付的内置 Mod。打包命令把校验过的 VelarOS-Extension Release zip 封装到 `out/mods/velaros.web-agent-bridge`，再由 `extraResources` 落到应用资源目录：
+网页 Agent 桥不是插件，而是随 Desktop 交付的内置 Mod。打包命令把校验过的 VelarOS-Extension Release zip 封装到 `build/electron/mods/velaros.web-agent-bridge`，再由 `extraResources` 落到应用资源目录：
 
 ```bash
 VELAROS_WEB_AGENT_BRIDGE_ARTIFACT=/absolute/path/to/VelarOS-Extension-X.Y.Z.zip \

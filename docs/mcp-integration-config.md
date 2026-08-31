@@ -25,7 +25,7 @@
 与模型分配同一份数据根 config（`config/settings.json`，electron-store，name=`settings`）：
 
 - 生产：`<userData>/config/settings.json`
-- 开发：`<cwd>/.data/config/settings.json`
+- 开发：`<cwd>/.velaros/data/config/settings.json`
 
 顶层形状里 MCP 声明住在 `system.mcpServers`：
 

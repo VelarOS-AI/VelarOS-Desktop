@@ -5,10 +5,12 @@ import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { resolveGeneratedPath } from '../generatedPaths.mjs'
+
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const repoRequire = createRequire(join(repoRoot, 'package.json'))
 const platformPackageName = `@colbymchenry/codegraph-${process.platform}-${process.arch}`
-const outputRoot = join(repoRoot, 'out', 'resources', 'codegraph')
+const outputRoot = resolveGeneratedPath(repoRoot, 'electron', 'resources', 'codegraph')
 const outputPackageRoot = join(outputRoot, platformPackageName)
 
 function resolvePackageJson(specifier, resolver = repoRequire) {

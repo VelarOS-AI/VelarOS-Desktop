@@ -20,7 +20,7 @@ version: 1.0.0
 
 端点文件是应用 userData 目录下的 `velaros-hooks-endpoint.json`（macOS
 `~/Library/Application Support/VelarOS Desktop/`、Windows `%APPDATA%\VelarOS Desktop\`、Linux
-`~/.config/VelarOS Desktop/`；开发态被隔离到源码仓的 `.data/electron/`，也可用
+`~/.config/VelarOS Desktop/`；开发态被隔离到源码仓的 `.velaros/data/electron/`，也可用
 `VELAR_HOOKS_ENDPOINT_FILE` 覆盖），内容为 `{ "url", "token" }`，文件权限为 `0600`。
 不要输出、记录或传走 token，也不要把端点转发到局域网或公网。
 

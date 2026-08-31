@@ -1,5 +1,5 @@
 // 用途：SessionStore 树形账本引擎的**存储级验证 harness**（WS2 阶段 A）+ **影子双写对账**（阶段 B）。
-//       阶段 A（默认 / `verify`）：从 .data/ 拷贝真实会话，逐会话「转换→写账本→重读→buildContextEntries→
+//       阶段 A（默认 / `verify`）：从 .velaros/data/ 拷贝真实会话，逐会话「转换→写账本→重读→buildContextEntries→
 //       逐字节对比」+ append 幂等/branch/压缩边界/尾行恢复四属性电池，产出通过率 + 形状缺口清单。
 //       阶段 B（`reconcile`）：对拷贝的真实数据回放对账「账本重建投影(经影子镜像代码路径) vs 现存快照直投」
 //       + harness 级驱动影子模式代码路径（构造 ChatService 级保存调用序列 + 压缩，喂真实 ChatLedgerMirror）。
@@ -47,7 +47,7 @@ import { createMirrorSidecarStore } from '../../../src/main/storage/chat/session
 import { convertSessionToLedgerDrafts } from './session-archive-reader.mjs'
 
 const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url))
-const DATA_SESSIONS_DIR = join(REPO_ROOT, '.data', 'storage', 'chat', 'sessions')
+const DATA_SESSIONS_DIR = join(REPO_ROOT, '.velaros', 'data', 'storage', 'chat', 'sessions')
 const RUN_ID = new Date().toISOString().replace(/[:.]/gu, '-')
 // scratch 根：仓内 gitignored 目录（对齐 agent-lab 的 artifacts/ 先例），运行产物不脏工作树。
 const SCRATCH_ROOT = join(REPO_ROOT, 'scripts', 'harness', 'session-ledger', 'runs', RUN_ID)

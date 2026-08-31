@@ -1,6 +1,6 @@
 /** Desktop 持有存储布局，Kernel 不解释产品持久化路径。 */
 export const StoragePaths = {
-  DEV_ROOT_DIR: '.data',
+  DEV_ROOT_DIR: '.velaros/data',
   APP_ROOT_DIR: 'storage',
   ELECTRON_USER_DATA_DIR: 'electron',
   LOGS_DIR: 'logs',

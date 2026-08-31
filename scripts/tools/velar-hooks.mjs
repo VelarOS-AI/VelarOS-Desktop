@@ -10,11 +10,11 @@ import { parseHookFlags, validateHookChoiceFlag } from './velar-hooks-args.mjs'
 
 const EndpointFileName = 'velaros-hooks-endpoint.json'
 /**
- * 主进程把 endpoint 凭据写在 Electron userData 下（开发态被隔离到 `<cwd>/.data/electron`），
+ * 主进程把 endpoint 凭据写在 Electron userData 下（开发态被隔离到 `<cwd>/.velaros/data/electron`），
  * 这里按同一规则反推候选路径，取第一个存在的文件。
  */
 function resolveDefaultEndpointFiles() {
-  const devDataRoot = process.env.VELAROS_DATA_ROOT || join(process.cwd(), '.data')
+  const devDataRoot = process.env.VELAROS_DATA_ROOT || join(process.cwd(), '.velaros/data')
   const packagedUserDataRoot =
     process.platform === 'darwin'
       ? join(homedir(), 'Library', 'Application Support')

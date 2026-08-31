@@ -125,7 +125,7 @@ Website-only card rendering stays in `content/provider-surface-ui.js`.
 
 Desktop development does not assume that repository is adjacent. To opt into source hot reload,
 set `VELAROS_WEB_AGENT_BRIDGE_SOURCE` to its absolute checkout path before `bun run dev`; otherwise
-the packaged `out/mods/velaros.web-agent-bridge` path remains in use.
+the packaged `build/electron/mods/velaros.web-agent-bridge` path remains in use.
 
 Provider APIs remain private and may change. New Claude, Gemini, Kimi or GLM adapters must preserve
 the single-surface-owner invariant and the same local Kernel security boundary.

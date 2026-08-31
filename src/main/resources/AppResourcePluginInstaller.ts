@@ -38,7 +38,7 @@ interface PluginArtifactManifestEntry {
   platforms: Record<string, { file: string; sha256: string; size: number }>
 }
 
-/** 各插件在安装根下的一级目录名（与 out/resources 及各 resolver 的扫描约定一致）。 */
+/** 各插件在安装根下的一级目录名（与 build/electron/resources 及各 resolver 的扫描约定一致）。 */
 const PluginToolDirs = {
   codegraph: 'codegraph',
   markitdown: 'markitdown',
@@ -172,7 +172,9 @@ class AppResourcePluginInstaller {
 
       this.clearState(id)
     } finally {
-      await rm(stagingDir, { recursive: true, force: true }).catch(() => undefined /* arch-guard:silent-catch-ok 尽力清理暂存目录，删除失败非致命 */)
+      await rm(stagingDir, { recursive: true, force: true }).catch(
+        () => undefined /* arch-guard:silent-catch-ok 尽力清理暂存目录，删除失败非致命 */
+      )
     }
   }
 

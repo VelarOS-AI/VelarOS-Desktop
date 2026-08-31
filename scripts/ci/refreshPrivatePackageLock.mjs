@@ -13,12 +13,11 @@ const DependencyFields = [
 const IgnoredDirectories = new Set([
   '.git',
   '.turbo',
+  'artifacts',
   'build',
   'coverage',
   'dist',
   'node_modules',
-  'out',
-  'release',
 ])
 const SupportedArguments = new Set(['--validate-only'])
 const GitHubPackagesHost = 'npm.pkg.github.com'

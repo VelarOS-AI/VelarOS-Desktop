@@ -131,7 +131,7 @@ src/sidecar-host/index.ts
 - **分域点亮**。本波次只有 storage/config 与 chat 只读；agent 执行、kernel mods、account 云、
   browser 要的 Electron 替身尚未补齐，未点亮的通道一律具名拒绝，不静默透传。
 
-产物 `bun run build:sidecar` → `dist/sidecar-host/main.js`（自包含 ESM，跑在裸 Node 上；
+产物 `bun run build:sidecar` → `build/sidecar-host/main.js`（自包含 ESM，跑在裸 Node 上；
 构建脚本机械断言 bundle 内不可达 `electron` / `electron-store` / `better-sqlite3`）。
 
 ## 聊天执行主路径

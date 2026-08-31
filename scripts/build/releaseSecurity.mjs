@@ -7,6 +7,8 @@ import { basename, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 
+import { resolveGeneratedPath } from '../generatedPaths.mjs'
+
 const execFileAsync = promisify(execFile)
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const forbiddenSourceExtension = /(?:\.map|\.tsx?|\.mts|\.cts|\.tsbuildinfo)$/iu
@@ -168,9 +170,9 @@ async function assertNoExternalizedVelarosPackages(root) {
 
 async function verifyProductionBuild(root = repoRoot) {
   const requiredRoots = [
-    join(root, 'out', 'main'),
-    join(root, 'out', 'preload'),
-    join(root, 'out', 'renderer'),
+    resolveGeneratedPath(root, 'electron', 'main'),
+    resolveGeneratedPath(root, 'electron', 'preload'),
+    resolveGeneratedPath(root, 'electron', 'renderer'),
   ]
   let fileCount = 0
   let byteCount = 0
@@ -185,7 +187,7 @@ async function verifyProductionBuild(root = repoRoot) {
     fileCount += files.length
     for (const path of files) byteCount += (await stat(path)).size
   }
-  await assertNoExternalizedVelarosPackages(join(root, 'out', 'main'))
+  await assertNoExternalizedVelarosPackages(resolveGeneratedPath(root, 'electron', 'main'))
 
   const viteConfig = await readFile(join(root, 'electron.vite.config.ts'), 'utf8')
   if (!viteConfig.includes("const isProduction = mode === 'production'")) {
@@ -324,7 +326,7 @@ async function afterPack(context) {
   for (const entry of entries) failIfForbiddenSource(entry, 'app.asar')
 
   for (const entry of entries) {
-    if (!/^\/out\/(?:main|preload|renderer)\//u.test(entry)) continue
+    if (!/^\/build\/electron\/(?:main|preload|renderer)\//u.test(entry)) continue
     if (!inspectableBundleExtension.test(entry)) continue
     const source = asar.extractFile(archivePath, entry.replace(/^\//u, '')).toString('utf8')
     if (hasSourceMapDirective(source)) throw new Error(`app.asar 包含 sourceMappingURL：${entry}`)

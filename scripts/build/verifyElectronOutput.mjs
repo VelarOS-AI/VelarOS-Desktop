@@ -1,8 +1,11 @@
 #!/usr/bin/env node
+// 用途：验证 Electron main、preload 与 renderer 的关键入口均已生成且可用于启动。
 
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+import { GeneratedDirectories } from '../generatedPaths.mjs'
 
 const MainLaunchMarker = 'VELAROS_MAC_LAUNCH_SMOKE_OK'
 const BundledElectronBootstrapMarker = 'Downloading Electron binary...'
@@ -22,8 +25,16 @@ export function verifyElectronOutput(root = process.cwd()) {
   }
 
   const mainPath = requireNonEmptyFile(root, manifest.main, 'Electron main')
-  const preloadPath = requireNonEmptyFile(root, 'out/preload/index.js', 'Electron preload')
-  const rendererPath = requireNonEmptyFile(root, 'out/renderer/index.html', 'Electron renderer')
+  const preloadPath = requireNonEmptyFile(
+    root,
+    `${GeneratedDirectories.electron}/preload/index.js`,
+    'Electron preload'
+  )
+  const rendererPath = requireNonEmptyFile(
+    root,
+    `${GeneratedDirectories.electron}/renderer/index.html`,
+    'Electron renderer'
+  )
   const mainSource = readFileSync(mainPath, 'utf8')
   if (!mainSource.includes(MainLaunchMarker)) {
     throw new Error(`Electron main 入口没有启动标记，疑似被错误 tree-shake：${manifest.main}`)

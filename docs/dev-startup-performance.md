@@ -11,7 +11,7 @@
 ```text
 vite v7.3.2 building ssr environment for development...
 ✓ 791 modules transformed.
-out/main/index.js 15,130.45 kB │ map: 23,071.44 kB
+build/electron/main/index.js 15,130.45 kB │ map: 23,071.44 kB
 ✓ built in 8.71s
 ```
 
@@ -67,7 +67,7 @@ node scripts/dev/devFast.mjs
 fast path 只打包仓库源码，第三方包保持 external：
 
 ```text
-仓库源码：bundle 到 out/main/index.js
+仓库源码：bundle 到 build/electron/main/index.js
 node_modules：Electron 运行时按需 require/import
 ```
 
@@ -81,7 +81,7 @@ node_modules：Electron 运行时按需 require/import
 
 ### 3. dev 默认关闭 main/preload sourcemap
 
-普通 dev 启动不再写 `out/main/*.map`：
+普通 dev 启动不再写 `build/electron/main/*.map`：
 
 ```bash
 bun run dev

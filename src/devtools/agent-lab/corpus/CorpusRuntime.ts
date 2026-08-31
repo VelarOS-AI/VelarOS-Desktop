@@ -469,7 +469,7 @@ function scheduleFromFixture(specification: Readonly<Record<string, unknown>>): 
 }
 
 function storageRoot(): string {
-  return resolve(process.env.VELAR_AGENT_LAB_STORAGE_ROOT ?? '.data/storage')
+  return resolve(process.env.VELAR_AGENT_LAB_STORAGE_ROOT ?? '.velaros/data/storage')
 }
 
 function seedRuns(taskId: string, statuses: readonly string[]): void {

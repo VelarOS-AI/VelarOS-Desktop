@@ -66,7 +66,7 @@ jobs:
           VELAROS_RELEASE_REPO_TOKEN: ${{ secrets.VELAROS_RELEASE_REPO_TOKEN }}
           RELEASE_DRY_RUN: ${{ inputs.dry_run || 'false' }}
         run: |
-          args=(--plan dist-release/plugin-build-plan.json)
+          args=(--plan artifacts/release-metadata/plugin-build-plan.json)
           if [[ "$RELEASE_DRY_RUN" == "true" ]]; then
             args+=(--dry-run)
           fi
@@ -78,7 +78,7 @@ jobs:
           name: velaros-plugin-build-plan
           if-no-files-found: error
           retention-days: 7
-          path: dist-release/plugin-build-plan.json
+          path: artifacts/release-metadata/plugin-build-plan.json
 
   release-windows-plugins:
     name: Windows plugin channel
@@ -125,7 +125,7 @@ jobs:
         run: >-
           node scripts/publishing/publishReleaseCandidates.mjs
           --kind plugins
-          --plugins-dir dist-plugins
+          --plugins-dir artifacts/plugins
           --channel "${{ inputs.channel }}"
           --stage-platform win32-x64
 
@@ -174,7 +174,7 @@ jobs:
         run: >-
           node scripts/publishing/publishReleaseCandidates.mjs
           --kind plugins
-          --plugins-dir dist-plugins
+          --plugins-dir artifacts/plugins
           --channel "${{ inputs.channel }}"
           --stage-platform linux-x64
 
@@ -216,7 +216,7 @@ jobs:
           args=(
             --finalize-staged
             --kind plugins
-            --catalog dist-release/candidate-catalog-plugins.json
+            --catalog artifacts/release-metadata/candidate-catalog-plugins.json
             --channel "$RELEASE_CHANNEL"
             --require-staged-platform darwin-arm64
             --require-staged-platform win32-x64
@@ -234,4 +234,4 @@ jobs:
           name: velaros-plugin-candidate-catalog
           if-no-files-found: error
           retention-days: 7
-          path: dist-release/candidate-catalog-plugins.json
+          path: artifacts/release-metadata/candidate-catalog-plugins.json

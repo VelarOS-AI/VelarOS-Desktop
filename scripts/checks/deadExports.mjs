@@ -27,15 +27,10 @@ const ScanRoots = ['src/renderer/src', 'src/main']
 const ScanExtensions = new Set(['.ts', '.tsx'])
 const UsageExtensions = new Set(['.ts', '.tsx', '.mjs', '.js', '.cjs'])
 const SkipDirectoryNames = new Set([
+  'artifacts',
   'build',
   'dist',
-  'dist-plugins',
-  'dist-release',
-  'dist-skills',
   'node_modules',
-  'out',
-  'release',
-  'release-candidates',
   'runs',
   'tmp',
   'vendor',

@@ -9,7 +9,7 @@
     "preserveSymlinks": true,
     "target": "ESNext",
     "lib": ["ESNext"],
-    "outDir": "./out",
+    "outDir": "./build/electron",
     "rootDir": ".",
     "strict": true,
     "esModuleInterop": true,

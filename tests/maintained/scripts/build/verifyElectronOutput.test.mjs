@@ -15,13 +15,13 @@ afterEach(() => {
 function createFixture(mainSource) {
   const root = mkdtempSync(join(tmpdir(), 'velaros-electron-output-'))
   fixtures.push(root)
-  mkdirSync(join(root, 'out/main'), { recursive: true })
-  mkdirSync(join(root, 'out/preload'), { recursive: true })
-  mkdirSync(join(root, 'out/renderer'), { recursive: true })
-  writeFileSync(join(root, 'package.json'), '{"main":"./out/main/index.js"}\n')
-  writeFileSync(join(root, 'out/main/index.js'), mainSource)
-  writeFileSync(join(root, 'out/preload/index.js'), 'module.exports = {}\n')
-  writeFileSync(join(root, 'out/renderer/index.html'), '<main></main>\n')
+  mkdirSync(join(root, 'build/electron/main'), { recursive: true })
+  mkdirSync(join(root, 'build/electron/preload'), { recursive: true })
+  mkdirSync(join(root, 'build/electron/renderer'), { recursive: true })
+  writeFileSync(join(root, 'package.json'), '{"main":"./build/electron/main/index.js"}\n')
+  writeFileSync(join(root, 'build/electron/main/index.js'), mainSource)
+  writeFileSync(join(root, 'build/electron/preload/index.js'), 'module.exports = {}\n')
+  writeFileSync(join(root, 'build/electron/renderer/index.html'), '<main></main>\n')
   return root
 }
 

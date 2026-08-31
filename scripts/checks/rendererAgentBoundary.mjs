@@ -16,7 +16,7 @@ const RendererFacingSourceDirectories = Object.freeze([
   'packages/ipc/src',
 ])
 const SourceExtensions = new Set(['.js', '.jsx', '.mjs', '.mts', '.ts', '.tsx'])
-const IgnoredDirectories = new Set(['dist', 'node_modules', 'out'])
+const IgnoredDirectories = new Set(['artifacts', 'build', 'dist', 'node_modules'])
 const AgentRuntimeSpecifierPattern =
   /\b(?:from\s*|import\s*(?:\(\s*)?|require\s*\(\s*)['"](@velaros-ai\/agent(?:\/[^'"]+)?)['"]/gu
 

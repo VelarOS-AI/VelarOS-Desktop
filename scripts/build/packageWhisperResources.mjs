@@ -9,6 +9,7 @@ import { pipeline } from 'node:stream/promises'
 import { Readable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 
+import { resolveGeneratedPath } from '../generatedPaths.mjs'
 import { ResourcePlugins } from './resourcePluginCatalog.mjs'
 
 const WhisperCppVersion = ResourcePlugins.find(({ id }) => id === 'whisper').version
@@ -19,7 +20,7 @@ const WhisperModelUrl =
   'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const cacheRoot = join(repoRoot, 'out', '.whisper-build')
+const cacheRoot = resolveGeneratedPath(repoRoot, 'electron', '.whisper-build')
 const defaultSourceRoot = join(cacheRoot, `whisper.cpp-${WhisperCppVersion}`)
 const sourceRoot = resolve(process.env.VELAROS_WHISPER_SOURCE_DIR || defaultSourceRoot)
 const buildRoot = join(cacheRoot, `build-${process.platform}-${process.arch}`)
@@ -32,7 +33,7 @@ const cachedCmakePath = join(
   process.platform === 'win32' ? 'cmake.exe' : 'cmake'
 )
 const modelCachePath = join(cacheRoot, 'models', WhisperModelName)
-const outputRoot = join(repoRoot, 'out', 'resources', 'whisper')
+const outputRoot = resolveGeneratedPath(repoRoot, 'electron', 'resources', 'whisper')
 const packageName = `whisper-${process.platform}-${process.arch}`
 const outputPackageRoot = join(outputRoot, packageName)
 

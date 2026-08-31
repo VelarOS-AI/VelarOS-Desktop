@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 用途：把 CloakBrowser 和 Playwright Core 打包进桌面应用资源目录。
-// Bundle CloakBrowser + Playwright Core into out/resources/cloakbrowser so
+// Bundle CloakBrowser + Playwright Core into build/electron/resources/cloakbrowser so
 // background browser delegates do not depend on app runtime node_modules.
 import { spawn } from 'node:child_process'
 import { constants } from 'node:fs'
@@ -8,6 +8,7 @@ import { access, cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/pro
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { resolveGeneratedPath } from '../generatedPaths.mjs'
 import {
   forbiddenSourceExtension,
   inspectableBundleExtension,
@@ -19,7 +20,7 @@ const CloakBrowserVersion = ResourcePlugins.find(({ id }) => id === 'cloakbrowse
 const PlaywrightCoreVersion = '1.60.0'
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const packageName = `cloakbrowser-${process.platform}-${process.arch}`
-const outputRoot = join(repoRoot, 'out', 'resources', 'cloakbrowser')
+const outputRoot = resolveGeneratedPath(repoRoot, 'electron', 'resources', 'cloakbrowser')
 const outputPackageRoot = join(outputRoot, packageName)
 
 async function exists(path) {
@@ -135,7 +136,7 @@ async function copyPreparedRuntime(sourceRoot) {
   await rm(outputPackageRoot, { recursive: true, force: true })
   // verbatimSymlinks 必须开:默认值会把符号链接**解析成绝对路径**再写下去,
   // 于是 Chromium.app 里 `Versions/Current -> 145.0.7632.109` 这类相对链接会变成指向
-  // 构建机 out/resources 的绝对路径。装到用户机上全是死链,codesign 当场报
+  // 构建机 build/electron/resources 的绝对路径。装到用户机上全是死链,codesign 当场报
   // 「invalid destination for symbolic link in bundle」,framework 结构也随之散架。
   await cp(sourceRoot, outputPackageRoot, { recursive: true, verbatimSymlinks: true })
   if (!(await exists(join(outputPackageRoot, 'package.json')))) {

@@ -4,9 +4,9 @@ appId: com.velaros.desktop
 productName: VelarOS
 copyright: Copyright © 2026 VelarOS
 
-# electron-vite 产物在 out/；主进程入口是 package.json 的 main。
+# electron-vite 产物统一放在 build/electron/；主进程入口是 package.json 的 main。
 directories:
-  output: release
+  output: artifacts/desktop
   buildResources: resources/packaging
 
 # normal 相比 maximum 几乎不增加安装包体积，但明显减少压缩耗时。
@@ -38,7 +38,7 @@ electronFuses:
 # electron-builder 依赖图自动纳入（已把 @lancedb/lancedb、gpt-tokenizer 提为直接依赖，
 # 否则作为被 bundle 的 workspace 包的传递依赖会被漏掉）。
 files:
-  - out/**
+  - build/electron/**
   - package.json
   # 随包内置技能（工具契约的 usageSkillId / 提示词里的 skill:<id> 指向这里）。
   # 必须进 asar，且相对路径与仓库里一致：运行时按 app.getAppPath() + 'resources/skills' 解析
@@ -47,13 +47,13 @@ files:
   # 归档里比放在用户可改写的目录更合适。删掉这一行 = 打包版所有内置技能 404，
   # scripts/checks/toolDescriptionBudget.mjs 第⑤步会机械报红。
   - resources/skills/**
-  # out/resources、out/mods 与相应缓存目录不进 asar。
+  # build/electron/resources、build/electron/mods 与相应缓存目录不进 asar。
   # 注意 cloakbrowser 是例外：它已内置，但走下面的 extraResources 落在 asar **外**
   # （resolver 按 process.resourcesPath 拼路径找它，进了 asar 反而找不到）。
-  - '!out/resources/**'
-  - '!out/mods/**'
-  - '!out/.web-agent-bridge-mod/**'
-  - '!out/.whisper-build/**'
+  - '!build/electron/resources/**'
+  - '!build/electron/mods/**'
+  - '!build/electron/.web-agent-bridge-mod/**'
+  - '!build/electron/.whisper-build/**'
   - '!**/*.map'
   - '!**/*.ts'
   - '!**/*.tsx'
@@ -67,10 +67,11 @@ files:
   # 不做 Node 端页面渲染，这份 canvas 运行时永不加载；即便将来触发渲染，node 解析也会
   # 冒泡到顶层已打包的 @napi-rs/canvas(1.0.0)。只保留顶层一份，避免重复维护。
   - '!node_modules/pdfjs-dist/node_modules/@napi-rs/**'
-  # 纯前端库的「双份重复」瘦身：main/renderer 都被 vite 打包(out/main+out/renderer)，
-  # 这些库只在 renderer 用、已 tree-shake 进 out/renderer；但因在 dependencies 里，
+  # 纯前端库的「双份重复」瘦身：main/renderer 都被 vite 打包
+  #（build/electron/main + build/electron/renderer），这些库只在 renderer 用、已 tree-shake
+  # 进 build/electron/renderer；但因在 dependencies 里，
   # electron-builder 又把整包原始未 tree-shake 版塞进 asar/node_modules，运行时永不加载。
-  # 判据：这些包不在 out/main 的运行时 require/import 传递闭包内(已核对)。切勿排除
+  # 判据：这些包不在 build/electron/main 的运行时 require/import 传递闭包内(已核对)。切勿排除
   # @lancedb(动态拼平台包名 require)、pyright(子进程 spawn)等非静态加载的依赖。
   - '!node_modules/mermaid/**'
   - '!node_modules/@mermaid-js/**'
@@ -101,9 +102,9 @@ files:
 # 不配 filter 剪 .map/.d.ts：剪枝在构建期由 packageCloakBrowserResources.mjs 做掉了。
 # 这里再加一份 filter 只会把「产物不干净」这件事悄悄盖住，而 afterPack 的门禁应当当场报红。
 extraResources:
-  - from: out/resources/cloakbrowser
+  - from: build/electron/resources/cloakbrowser
     to: cloakbrowser
-  - from: out/mods/velaros.web-agent-bridge
+  - from: build/electron/mods/velaros.web-agent-bridge
     to: mods/velaros.web-agent-bridge
 
 # 原生模块（含 .node）不能从 asar 内 dlopen/exec，必须解包到 app.asar.unpacked。

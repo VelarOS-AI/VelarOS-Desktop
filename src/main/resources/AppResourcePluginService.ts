@@ -256,7 +256,7 @@ class AppResourcePluginService {
     if (userInstallRoot && normalized.startsWith(normalize(userInstallRoot))) return 'user-data'
 
     const resourceMarkers = [
-      join('out', 'resources'),
+      join('build', 'electron', 'resources'),
       `${sep}Resources${sep}`,
       `${sep}resources${sep}`,
       `${sep}app.asar.unpacked${sep}`,

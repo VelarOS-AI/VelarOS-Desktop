@@ -30,6 +30,7 @@ import {
   DesktopBuildTimeModCompositionEnv,
   resolveDesktopBuildTimeModComposition,
 } from '../build/desktopBuildTimeModComposition.mjs'
+import { resolveGeneratedPath } from '../generatedPaths.mjs'
 
 const require = createRequire(import.meta.url)
 
@@ -64,7 +65,8 @@ const ElectronStopTimeoutMs = 5_000
 const ElectronKillTimeoutMs = 1_000
 const DevFastElectronPidFile = join(process.cwd(), 'node_modules/.cache/velaros-dev/electron.pid')
 const RendererDependencyFingerprintFile = 'renderer-platform-packages.sha256'
-const DesktopIncrementalBuildLock = '.velaros-workspace/desktop-build-incremental.lock'
+const DesktopIncrementalBuildLock = '.velaros/workspace/desktop-build-incremental.lock'
+// Platform 仓仍拥有自己的构建锁布局；Desktop 只观察，不替它迁移。
 const PlatformPackageBuildLock = '.velaros-workspace/package-build.lock'
 const LinkedPackageBuildPollMs = 250
 const LinkedPackageBuildStableMs = 1_500
@@ -535,7 +537,9 @@ function createBuildTimeModCompositionPlugin(root) {
 
 async function buildElectronEntrypoints(options) {
   const root = options.root
-  const outDir = resolve(root, options.outDir ?? 'out')
+  const outDir = options.outDir
+    ? resolve(root, options.outDir)
+    : resolveGeneratedPath(root, 'electron')
   const alias = createAliasMap(root)
   const common = {
     absWorkingDir: root,
@@ -1137,7 +1141,9 @@ async function main() {
   if (!process.env.VELAROS_SKILL_MARKET_BASE?.trim()) {
     const { packageSkillMarket } = await import('../build/packageSkillMarket.mjs')
     await packageSkillMarket({ onlyIfChanged: true })
-    process.env.VELAROS_SKILL_MARKET_BASE = pathToFileURL(join(options.root, 'dist-skills')).href
+    process.env.VELAROS_SKILL_MARKET_BASE = pathToFileURL(
+      resolveGeneratedPath(options.root, 'skills')
+    ).href
   }
 
   if (webAgentBridgeHotReloadEnabled(options.root)) {

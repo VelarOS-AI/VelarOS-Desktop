@@ -20,5 +20,5 @@
     "src/**/*.d.ts",
     "tests/maintained/**/*.ts"
   ],
-  "exclude": ["node_modules", "out", "dist", "build"]
+  "exclude": ["node_modules", "artifacts", "dist", "build"]
 }

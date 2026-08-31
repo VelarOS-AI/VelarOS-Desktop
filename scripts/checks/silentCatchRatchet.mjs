@@ -30,10 +30,10 @@ const SCAN_ROOTS = ['src', 'packages']
 const BASELINE_PATH = resolve(SCRIPT_DIR, 'silentCatchRatchet.baseline.json')
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx'])
 const EXCLUDED_DIRECTORY_NAMES = new Set([
+  'artifacts',
   'node_modules',
   'dist',
   'build',
-  'out',
   'coverage',
   '__tests__',
   'tests',

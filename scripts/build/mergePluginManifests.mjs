@@ -4,6 +4,8 @@ import { access, cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/pro
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { GeneratedDirectories } from '../generatedPaths.mjs'
+
 async function findManifestPaths(root) {
   const manifests = []
 
@@ -83,8 +85,8 @@ async function mergePluginManifests(inputRoot, outputRoot) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
-  const inputRoot = resolve(process.argv[2] ?? 'dist-plugins-platforms')
-  const outputRoot = resolve(process.argv[3] ?? 'dist-plugins')
+  const inputRoot = resolve(process.argv[2] ?? 'artifacts/plugin-platforms')
+  const outputRoot = resolve(process.argv[3] ?? GeneratedDirectories.plugins)
   try {
     const result = await mergePluginManifests(inputRoot, outputRoot)
     console.log(`✓ 已合并 ${result.sourceCount} 份平台 manifest：${result.manifestPath}`)

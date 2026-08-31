@@ -7,11 +7,20 @@ import { basename, dirname, extname, join, relative, resolve, sep } from 'node:p
 import { fileURLToPath } from 'node:url'
 
 import { getResourcePluginCatalog } from '../build/resourcePluginCatalog.mjs'
+import { resolveGeneratedPath } from '../generatedPaths.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const DEFAULT_INSTALLERS_DIRECTORY = join(repoRoot, 'release-candidates', 'installers')
-const DEFAULT_PLUGINS_DIRECTORY = join(repoRoot, 'release-candidates', 'plugins')
-const DEFAULT_CATALOG_PATH = join(repoRoot, 'dist-release', 'candidate-catalog.json')
+const DEFAULT_INSTALLERS_DIRECTORY = resolveGeneratedPath(
+  repoRoot,
+  'releaseCandidates',
+  'installers'
+)
+const DEFAULT_PLUGINS_DIRECTORY = resolveGeneratedPath(repoRoot, 'releaseCandidates', 'plugins')
+const DEFAULT_CATALOG_PATH = resolveGeneratedPath(
+  repoRoot,
+  'releaseMetadata',
+  'candidate-catalog.json'
+)
 const DEFAULT_RELEASE_NOTES_PATH = join(repoRoot, 'resources/release-notes', 'desktop.json')
 const API_VERSION = '2022-11-28'
 const CANDIDATE_MANIFEST_SCHEMA_VERSION = 1
@@ -163,7 +172,7 @@ VelarOS 私有 Release 候选上传器
   --dry-run                 只生成本地计划，不访问或修改 GitHub
   --repository OWNER/REPO  公开发行仓库（也可用 VELAROS_RELEASE_REPOSITORY）
   --installers-dir PATH    三个平台安装包目录
-  --plugins-dir PATH       合并后的 dist-plugins 目录
+  --plugins-dir PATH       合并后的 artifacts/plugins 目录
   --catalog PATH           Cloud 候选导入 JSON 输出路径
   --attestations PATH      签名/公证验证步骤生成的 JSON；默认所有可执行产物为 unsigned
   --channel CHANNEL        stable / beta / canary，默认 stable

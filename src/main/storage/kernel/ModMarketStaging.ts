@@ -178,7 +178,7 @@ async function clearModMarketStaging(stagingDirectory: string): Promise<void> {
 /**
  * 读一份 `file:` 市场资源。
  *
- * 市场根支持 `file://`（`VELAROS_*_MARKET_BASE` 指向 `dist-skills` 那种本地产物目录）是**发布前
+ * 市场根支持 `file://`（`VELAROS_*_MARKET_BASE` 指向 `artifacts/skills` 那种本地产物目录）是**发布前
  * 自验**的通道；文件访问归 storage 层，市场客户端因此只拿这个口，不自己碰 `node:fs`。
  */
 async function readModMarketLocalResource(url: URL): Promise<string> {

@@ -21,12 +21,12 @@ const SourceExtensions = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'])
 const IgnoredDirectoryNames = new Set([
   '.git',
   '.idea',
-  '.data',
+  '.velaros',
+  'artifacts',
   'build',
   'coverage',
   'dist',
   'node_modules',
-  'out',
 ])
 
 function printHelp() {

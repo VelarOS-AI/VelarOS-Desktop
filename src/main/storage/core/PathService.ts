@@ -87,7 +87,7 @@ class StoragePathService extends Singleton {
     return this.resolvedDataRootDir
   }
 
-  /** 平台默认数据根（Electron 专属值，作为 resolver 的默认注入）：prod=userData，dev=cwd/.data。 */
+  /** 平台默认数据根（Electron 专属值，作为 resolver 的默认注入）：prod=userData，dev=cwd/.velaros/data。 */
   private getPlatformDefaultDataRoot(): string {
     return this.isDevelopmentEnvironment()
       ? this.getDevelopmentBaseDataDir()
@@ -117,7 +117,7 @@ class StoragePathService extends Singleton {
     return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.APP_ROOT_DIR))
   }
 
-  /** 数据根目录（进程级 lockfile 等运行期文件的父级）：prod=userData，dev=cwd/.data。 */
+  /** 数据根目录（进程级 lockfile 等运行期文件的父级）：prod=userData，dev=cwd/.velaros/data。 */
   public getDataRootDir(): string {
     return this.getBaseDataDir()
   }

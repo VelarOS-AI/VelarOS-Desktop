@@ -33,10 +33,10 @@ const TSCONFIG_FILE_NAMES = ['tsconfig.json', 'tsconfig.node.json', 'tsconfig.we
 const BASELINE_PATH = resolve(SCRIPT_DIR, 'normalizeKeyCoverage.baseline.json')
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx'])
 const EXCLUDED_DIRECTORY_NAMES = new Set([
+  'artifacts',
   'node_modules',
   'dist',
   'build',
-  'out',
   'coverage',
   '__tests__',
   'tests',

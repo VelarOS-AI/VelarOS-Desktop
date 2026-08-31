@@ -85,7 +85,7 @@ function expectTokenRefusal(port: number): Promise<void> {
 
 test('sidecar bundle 在裸 Node 上加载完整模块图并具名拒绝缺失环境变量', { timeout: BootTimeoutMs }, () => {
   buildSidecarBundle()
-  assert.ok(existsSync(BundlePath), 'build:sidecar 必须产出 dist/sidecar-host/main.js')
+  assert.ok(existsSync(BundlePath), 'build:sidecar 必须产出 build/sidecar-host/main.js')
 
   const bundleSource = readFileSync(BundlePath, 'utf8')
   for (const forbidden of ForbiddenRuntimeSpecifiers) {

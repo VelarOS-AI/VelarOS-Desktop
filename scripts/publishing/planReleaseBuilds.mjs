@@ -5,6 +5,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { getResourcePluginCatalog } from '../build/resourcePluginCatalog.mjs'
+import { resolveGeneratedPath } from '../generatedPaths.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const API_VERSION = '2022-11-28'
@@ -18,7 +19,7 @@ function parseArguments(argv) {
     dryRun: false,
     replaceExisting: false,
     githubOutput: process.env.GITHUB_OUTPUT ?? '',
-    planPath: join(repoRoot, 'dist-release', 'release-build-plan.json'),
+    planPath: resolveGeneratedPath(repoRoot, 'releaseMetadata', 'release-build-plan.json'),
   }
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index]

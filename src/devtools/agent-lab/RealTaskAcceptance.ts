@@ -1655,7 +1655,7 @@ async function evaluateScheduleState(
 ): Promise<RealTaskAssertion> {
   try {
     const databasePath = resolve(
-      context.storageRoot ?? process.env.VELAR_AGENT_LAB_STORAGE_ROOT ?? '.data/storage',
+      context.storageRoot ?? process.env.VELAR_AGENT_LAB_STORAGE_ROOT ?? '.velaros/data/storage',
       'db/vela.sqlite'
     )
     const database = new Database(databasePath, { readonly: true, create: false })
@@ -1746,7 +1746,9 @@ async function evaluateScheduleState(
           failures.push('latest run is missing')
         } else {
           const transcriptPath = join(
-            context.storageRoot ?? process.env.VELAR_AGENT_LAB_STORAGE_ROOT ?? '.data/storage',
+            context.storageRoot ??
+              process.env.VELAR_AGENT_LAB_STORAGE_ROOT ??
+              '.velaros/data/storage',
             'scheduled-task-runs',
             `${latestRun.id}.json`
           )

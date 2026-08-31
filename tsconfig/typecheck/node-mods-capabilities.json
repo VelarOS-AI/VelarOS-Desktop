@@ -3,7 +3,7 @@
   "compilerOptions": {
     "noEmit": true,
     "incremental": true,
-    "tsBuildInfoFile": "../../.velaros-workspace/typecheck/node-mods-capabilities.tsbuildinfo"
+    "tsBuildInfoFile": "../../.velaros/workspace/typecheck/node-mods-capabilities.tsbuildinfo"
   },
   "include": [
     "../../src/types/velaros-globals.d.ts",
