@@ -269,6 +269,11 @@ class StoragePathService extends Singleton {
     return this.ensureDir(join(this.getModPacksDir(), StoragePaths.MOD_STAGING_DIR))
   }
 
+  /** 官方 Mod 市场下载缓存；同 id 只保留一份待确认归档。 */
+  public getOfficialModMarketCacheDir(): string {
+    return this.ensureDir(join(this.getModStagingDir(), 'official-market'))
+  }
+
   /** 向量存储目录。 */
   public getVectorDir(): string {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.VECTOR_DIR))

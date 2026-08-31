@@ -35,11 +35,18 @@ electronFuses:
   grantFileProtocolExtraPrivileges: true
 
 # 只把编译产物与 package.json 打进 asar；node_modules 的生产依赖由
-# electron-builder 依赖图自动纳入（已把 @lancedb/lancedb、gpt-tokenizer 提为直接依赖，
-# 否则作为被 bundle 的 workspace 包的传递依赖会被漏掉）。
+# electron-builder 依赖图自动纳入。重型原生库与外部运行时只由插件产物携带，不能为了满足
+# workspace 包的传递引用再提为 Desktop 生产依赖。
 files:
-  - build/electron/**
   - package.json
+  # Electron 编译目录采用结构白名单，避免资源插件、市场 Mod 与临时目录被通配符顺序重新纳入。
+  - from: build/electron
+    to: build/electron
+    filter:
+      - main/**
+      - preload/**
+      - renderer/**
+      - internal-mods/**
   # 随包内置技能（工具契约的 usageSkillId / 提示词里的 skill:<id> 指向这里）。
   # 必须进 asar，且相对路径与仓库里一致：运行时按 app.getAppPath() + 'resources/skills' 解析
   # （src/main/agent/skills/BundledSkillProvider.ts），开发与打包共用一个表达式。
@@ -47,13 +54,6 @@ files:
   # 归档里比放在用户可改写的目录更合适。删掉这一行 = 打包版所有内置技能 404，
   # scripts/checks/toolDescriptionBudget.mjs 第⑤步会机械报红。
   - resources/skills/**
-  # build/electron/resources、build/electron/mods 与相应缓存目录不进 asar。
-  # 注意 cloakbrowser 是例外：它已内置，但走下面的 extraResources 落在 asar **外**
-  # （resolver 按 process.resourcesPath 拼路径找它，进了 asar 反而找不到）。
-  - '!build/electron/resources/**'
-  - '!build/electron/mods/**'
-  - '!build/electron/.web-agent-bridge-mod/**'
-  - '!build/electron/.whisper-build/**'
   - '!**/*.map'
   - '!**/*.ts'
   - '!**/*.tsx'
@@ -63,16 +63,35 @@ files:
   # codegraph 平台包不进主程序 node_modules：正式包只从用户已安装的资源插件目录解析，
   # 避免把同一套二进制同时塞进 Desktop 与独立插件 Release。
   - '!node_modules/@colbymchenry/**'
+  # Platform 包与 o200k tokenizer 已由 main bundle 收编；IPC 的类型依赖不再把 CLI/Host 链拖进
+  # 生产依赖。这里继续阻止旧锁文件中的嵌套副本进入 ASAR，正式包只保留 bundle 内的一份实现。
+  - '!node_modules/gpt-tokenizer/**'
+  # Platform 与 Desktop IPC 都已编进 main/preload/renderer，node_modules 原包不再重复交付。
+  - '!node_modules/@velaros-ai/**'
+  - '!node_modules/@velaros/**'
+  - '!node_modules/@lancedb/**'
+  - '!node_modules/@anthropic-ai/claude-agent-sdk/**'
+  - '!node_modules/@huggingface/transformers/**'
+  - '!node_modules/onnxruntime-*/**'
   # pdfjs 内嵌的 @napi-rs/canvas(0.1.100,~25M skia)不打包：本项目只用 pdfjs 提取文本、
   # 不做 Node 端页面渲染，这份 canvas 运行时永不加载；即便将来触发渲染，node 解析也会
   # 冒泡到顶层已打包的 @napi-rs/canvas(1.0.0)。只保留顶层一份，避免重复维护。
   - '!node_modules/pdfjs-dist/node_modules/@napi-rs/**'
+  - '!node_modules/@velaros-ai/office/node_modules/@napi-rs/**'
+  - '!node_modules/@velaros-ai/office/node_modules/pdfjs-dist/node_modules/@napi-rs/**'
+  # PPT 渲染器已经把这份字体作为带 hash 的 renderer asset 输出；依赖包里的原始副本不再复制。
+  - '!node_modules/@file-viewer/ppt/ppt-font-cjk.otf'
+  # 当前发布目标只保留各自平台的 better-sqlite3 预编译文件；打包包装器在依赖扫描期间隔离其它平台。
+  - '!node_modules/@velaros-ai/memory/node_modules/better-sqlite3/**'
+  - '!node_modules/better-sqlite3/deps/**'
+  - '!node_modules/better-sqlite3/src/**'
+  - '!node_modules/better-sqlite3/binding.gyp'
   # 纯前端库的「双份重复」瘦身：main/renderer 都被 vite 打包
   #（build/electron/main + build/electron/renderer），这些库只在 renderer 用、已 tree-shake
   # 进 build/electron/renderer；但因在 dependencies 里，
   # electron-builder 又把整包原始未 tree-shake 版塞进 asar/node_modules，运行时永不加载。
   # 判据：这些包不在 build/electron/main 的运行时 require/import 传递闭包内(已核对)。切勿排除
-  # @lancedb(动态拼平台包名 require)、pyright(子进程 spawn)等非静态加载的依赖。
+  # pyright(子进程 spawn)等非静态加载的依赖。
   - '!node_modules/mermaid/**'
   - '!node_modules/@mermaid-js/**'
   - '!node_modules/@phosphor-icons/**'
@@ -87,25 +106,7 @@ files:
   - '!node_modules/react-day-picker/**'
   - '!node_modules/katex/**'
 
-# 外置开源插件与 Desktop 主体分离：codegraph / markitdown / computer-use / whisper 不进应用包，
-# 由独立插件构建上传。网页 Agent 桥属于随包 Mod，对全部用户开放，也不进入远端插件发布链。
-#
-# **cloakbrowser 是唯一例外，已改为真内置**（用户拍板：直接内置使用）。理由与代价都写在
-# docs/packaging.md 的「CloakBrowser 内置」一节：后台浏览器代理是浏览器工作区的核心能力，
-# 而按需下载那条路对它一直是死的（resolver 从不扫 userData 插件目录），装了也起不来。
-# 代价是安装包 +361MiB（其中 352MiB 是 Chromium）。
-#
-# 必须落在 asar **外**：resolver 用 process.resourcesPath 拼真实文件路径再 import()，
-# asar 内的虚拟路径它 existsSync 不到；也不能走 app.asar.unpacked——发布门禁禁止 JS 出现在
-# unpacked 目录。因此这里是 extraResources，落点 Contents/Resources/cloakbrowser/。
-#
-# 不配 filter 剪 .map/.d.ts：剪枝在构建期由 packageCloakBrowserResources.mjs 做掉了。
-# 这里再加一份 filter 只会把「产物不干净」这件事悄悄盖住，而 afterPack 的门禁应当当场报红。
-extraResources:
-  - from: build/electron/resources/cloakbrowser
-    to: cloakbrowser
-  - from: build/electron/mods/velaros.web-agent-bridge
-    to: mods/velaros.web-agent-bridge
+# 外置插件与 Desktop 主体分离；资源由独立插件构建上传，默认安装包不复制这些目录。
 
 # 原生模块（含 .node）不能从 asar 内 dlopen/exec，必须解包到 app.asar.unpacked。
 # 关闭 smartUnpack，防止 electron-builder 因发现一个原生二进制就把整个依赖目录的
@@ -142,13 +143,6 @@ mac:
   hardenedRuntime: true
   entitlements: resources/packaging/entitlements.mac.plist
   entitlementsInherit: resources/packaging/entitlements.mac.inherit.plist
-  # 内置浏览器运行时（CloakBrowser 的 Chromium.app）从 electron-builder 的签名走查里排除，
-  # 改由 afterPack 按 **bundle 整体**签一次（scripts/build/releaseSecurity.mjs）。
-  # 不排除会怎样（实测）：这棵树里几千个 .pak 数据文件被**逐个** codesign，每个还带
-  # --timestamp（一次 Apple 时间戳服务往返），打包卡在签名阶段以小时计；而给数据文件单独
-  # 盖签名本身就是错的——它们本该由所属 bundle 的 CodeResources 封印覆盖。
-  signIgnore:
-    - '/Contents/Resources/cloakbrowser/'
   # Touch ID WebAuthn 使用受限 keychain-access-groups entitlement；Apple 要求
   # Developer ID 直分发包嵌入与 App ID/Team ID 匹配的 distribution profile。
   # 文件只保存在发布机本地并由发布门禁校验，不提交到仓库。

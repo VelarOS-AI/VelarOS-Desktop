@@ -56,6 +56,18 @@ const PluginCopyKeys = {
     title: 'settings.pluginWhisperTitle',
     description: 'settings.pluginWhisperDescription',
   },
+  lancedb: {
+    title: 'settings.pluginLanceDbTitle',
+    description: 'settings.pluginLanceDbDescription',
+  },
+  'claude-agent': {
+    title: 'settings.pluginClaudeAgentTitle',
+    description: 'settings.pluginClaudeAgentDescription',
+  },
+  chatgpt: {
+    title: 'settings.pluginChatGptTitle',
+    description: 'settings.pluginChatGptDescription',
+  },
 } satisfies Record<AppResourcePluginId, { title: MessageKey; description: MessageKey }>
 
 /** installer 失败原因码 → 用户可读文案。 */

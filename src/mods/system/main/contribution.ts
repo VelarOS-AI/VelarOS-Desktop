@@ -17,6 +17,7 @@ export const SystemModMainContribution = defineDesktopModMainContribution({
           services.configService,
           services.whisperTranscriptionService,
           services.modService,
+          services.officialModMarketClient,
           services.modCapabilityBroker
         ),
     },

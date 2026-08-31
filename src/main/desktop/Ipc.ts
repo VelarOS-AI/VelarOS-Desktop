@@ -105,6 +105,7 @@ import { typedIpc } from '../ipc/TypedIpc'
 import type { ModCapabilityBrokerPorts } from '../kernel/ModCapabilityBroker'
 import { invokeModCapability } from '../kernel/ModCapabilityBroker'
 import type { DesktopModService } from '../kernel/ModService'
+import type { OfficialModMarketClient } from '../kernel/OfficialModMarketClient'
 import type { AppResourcePluginInstaller } from '../resources/AppResourcePluginInstaller'
 import type { AppResourcePluginService } from '../resources/AppResourcePluginService'
 import type { WhisperTranscriptionService } from '../storage/speech/WhisperTranscriptionService'
@@ -136,6 +137,7 @@ class DesktopIpc extends IpcEndpoint {
     private readonly configService: ConfigService,
     private readonly whisperTranscriptionService: WhisperTranscriptionService,
     private readonly modService: DesktopModService,
+    private readonly officialModMarketClient: OfficialModMarketClient,
     private readonly modCapabilityBroker: ModCapabilityBrokerPorts
   ) {
     super()
@@ -199,6 +201,15 @@ class DesktopIpc extends IpcEndpoint {
   private registerModIpc(): void {
     const log = Log.tag('DesktopIpc')
     this.handleResult(IpcChannel.System_ListMods, () => this.modService.getOverview())
+    this.handleResult(IpcChannel.System_ListOfficialModMarket, () =>
+      this.officialModMarketClient.listCatalog()
+    )
+    this.handleResult(IpcChannel.System_DownloadOfficialMod, (_event, request) => {
+      if (!isString(request?.id) || isBlank(request.id)) {
+        throw new AppError('VALIDATION', 'Mod id is required')
+      }
+      return this.officialModMarketClient.downloadAndScan(request.id)
+    })
     this.handleResult(IpcChannel.System_SetModEnabled, (_event, request) => {
       if (!isString(request?.id) || isBlank(request.id)) {
         throw new AppError('VALIDATION', 'Mod id is required')

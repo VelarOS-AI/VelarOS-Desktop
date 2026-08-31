@@ -241,6 +241,8 @@ export enum IpcChannel {
 
   // System
   System_ListMods = 'system:list-mods',
+  System_ListOfficialModMarket = 'system:list-official-mod-market',
+  System_DownloadOfficialMod = 'system:download-official-mod',
   System_SetModEnabled = 'system:set-mod-enabled',
   System_ScanModArchive = 'system:scan-mod-archive',
   System_InstallScannedModArchive = 'system:install-scanned-mod-archive',

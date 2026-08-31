@@ -421,20 +421,15 @@ step('闭集外的 id 一律拒（形态合法也不行：目录里根本没有�
   assert.ok(!isAppResourcePluginId('Bad Id!'), '非法形态应拒')
   assert.ok(!isAppResourcePluginId(''), '空 id 应拒')
 })
-step('远端 4 个外置开源插件全部可解析（闭集成员）', () => {
-  assert.equal(AppResourcePluginIdList.length, 4)
+step('远端资源插件闭集全部可解析', () => {
+  assert.equal(AppResourcePluginIdList.length, 7)
   for (const id of AppResourcePluginIdList) {
     assert.ok(isAppResourcePluginId(id), `${id} 应过闭集门`)
   }
 })
 
-// CloakBrowser 已改为随应用包内置（extraResources），不再是「装了才有」的资源插件。
-// 钉住这一条：它一旦被谁加回插件目录，就等于用户又能「卸载」一个其实随包恒在的运行时，
-// 而目录里那颗安装按钮没有任何东西可装。可用性判定的家在 velaros.browser mod 的激活态。
-step('cloakbrowser 不在资源插件闭集里（已内置，不是可装插件）', () => {
-  assert.ok(!isAppResourcePluginId('cloakbrowser'))
-})
-step('网页桥 Mod 不在远端资源插件闭集', () => {
+step('ChatGPT 网页桥资源归插件，Mod 身份不与插件 id 混用', () => {
+  assert.ok(isAppResourcePluginId('chatgpt'))
   assert.ok(!isAppResourcePluginId('web-agent-bridge'))
   assert.ok(!isAppResourcePluginId('velaros.web-agent-bridge'))
 })

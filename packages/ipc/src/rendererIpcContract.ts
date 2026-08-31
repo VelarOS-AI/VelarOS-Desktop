@@ -230,10 +230,12 @@ import type {
 } from './desktopContracts'
 import type { DesktopProjectRescanResult } from './desktopProjectDiscoveryContracts'
 import type {
+  SystemDownloadOfficialModRequest,
   SystemInstallModResult,
   SystemInstallScannedModArchiveRequest,
   SystemModArchiveScanReport,
   SystemModOverview,
+  SystemOfficialModMarketCatalog,
   SystemRevokeModPermissionRequest,
   SystemRevokeModPermissionResult,
   SystemRollbackModRequest,
@@ -550,6 +552,10 @@ export interface RendererIpcMethodTable {
   getDesktopSpaceOverview: (sessionId: string) => Promise<Result<DesktopSpaceOverview>>
   listAppResourcePlugins: () => Promise<Result<AppResourcePluginCatalog>>
   listMods: () => Promise<Result<SystemModOverview>>
+  listOfficialModMarket: () => Promise<Result<SystemOfficialModMarketCatalog>>
+  downloadOfficialMod: (
+    request: SystemDownloadOfficialModRequest
+  ) => Promise<Result<SystemModArchiveScanReport>>
   setModEnabled: (request: SystemSetModEnabledRequest) => Promise<Result<SystemSetModEnabledResult>>
   scanModArchive: (
     request?: SystemScanModArchiveRequest
@@ -1036,6 +1042,8 @@ export interface RendererIpcApi {
     | 'getToolOverview'
     | 'listAppResourcePlugins'
     | 'listMods'
+    | 'listOfficialModMarket'
+    | 'downloadOfficialMod'
     | 'setModEnabled'
     | 'scanModArchive'
     | 'installScannedModArchive'

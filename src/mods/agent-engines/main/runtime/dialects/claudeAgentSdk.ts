@@ -5,11 +5,9 @@
  */
 import {
   type EffortLevel,
-  getSessionMessages,
   type ModelInfo,
   type PermissionResult,
   type Query,
-  query,
   type SDKMessage,
   type ThinkingConfig,
 } from '@anthropic-ai/claude-agent-sdk'
@@ -28,6 +26,7 @@ import {
 import { AppError } from '@velaros-ai/core/error'
 
 import { desktopAgentExtensionTools } from '../AgentEngineExtensionTools'
+import { type ClaudeAgentSdkModule, loadClaudeAgentSdk } from '../ClaudeAgentSdkPlugin'
 import {
   EngineLocalizedAppError,
   resolveEngineErrorText,
@@ -151,7 +150,8 @@ function presentClaudeTool(
   name: string,
   input: Readonly<Record<string, unknown>>
 ): { name: string; input: Readonly<Record<string, unknown>> } {
-  if (desktopAgentExtensionTools.matches(name)) return { name: desktopAgentExtensionTools.identity, input }
+  if (desktopAgentExtensionTools.matches(name))
+    return { name: desktopAgentExtensionTools.identity, input }
   if (name === 'Bash') return { name: 'project:run', input }
   if (name === 'Read') return { name: 'project:read', input }
   if (name === 'Glob') return { name: 'project:list', input }
@@ -216,7 +216,9 @@ function contentBlocks(message: SDKMessage): readonly unknown[] {
   return isArray(message.message.content) ? message.message.content : []
 }
 
-function persistedAssistantText(messages: Awaited<ReturnType<typeof getSessionMessages>>): string {
+function persistedAssistantText(
+  messages: Awaited<ReturnType<ClaudeAgentSdkModule['getSessionMessages']>>
+): string {
   const lastUserIndex = messages.findLastIndex((message) => message.type === 'user')
   return messages
     .slice(lastUserIndex + 1)
@@ -235,8 +237,13 @@ function persistedAssistantText(messages: Awaited<ReturnType<typeof getSessionMe
 }
 
 /** SDK 的 `EffortLevel` 闭集（`sdk.d.ts` 逐字对齐；改动会在 `resolveEffortLevel` 的收窄处编译红）。 */
-const ClaudeEffortLevels = ['low', 'medium', 'high', 'xhigh', 'max'] as const satisfies
-  readonly EffortLevel[]
+const ClaudeEffortLevels = [
+  'low',
+  'medium',
+  'high',
+  'xhigh',
+  'max',
+] as const satisfies readonly EffortLevel[]
 
 /**
  * SDK 的 `ModelInfo` → 中立模型项。
@@ -368,7 +375,10 @@ export class ClaudeAgentSdkDialect implements EngineDialectAdapter {
   public reattach(request: EngineReattachRequest): AsyncIterable<EngineStreamItem> {
     const output = new AsyncPushQueue<EngineStreamItem>()
     this.seq = request.lastEventSeq
-    void getSessionMessages(request.engineSessionId, { dir: request.workspaceRoot })
+    void loadClaudeAgentSdk()
+      .then((sdk) =>
+        sdk.getSessionMessages(request.engineSessionId, { dir: request.workspaceRoot })
+      )
       .then((messages) => {
         const suffix = persistedAssistantText(messages).slice(request.deliveredTextChars)
         if (suffix) output.push({ seq: this.nextSeq(), type: 'text-delta', text: suffix })
@@ -475,6 +485,8 @@ export class ClaudeAgentSdkDialect implements EngineDialectAdapter {
   public async listModels(): Promise<EngineModelCatalog> {
     let probeQuery: Nullable<Query> = null
     try {
+      const sdk = await loadClaudeAgentSdk()
+      const { query } = sdk
       const env = await getCliSpawnEnv()
       probeQuery = query({
         prompt: '',
@@ -523,6 +535,8 @@ export class ClaudeAgentSdkDialect implements EngineDialectAdapter {
     request.signal.addEventListener('abort', onAbort, { once: true })
 
     try {
+      const sdk = await loadClaudeAgentSdk()
+      const { query } = sdk
       const env = await getCliSpawnEnv()
       if (request.overrides.goalMode) {
         const objective = isNonBlankString(request.overrides.goalObjective)
@@ -616,7 +630,7 @@ export class ClaudeAgentSdkDialect implements EngineDialectAdapter {
           env,
           includePartialMessages: true,
           mcpServers: {
-            'velaros-desktop': desktopAgentExtensionTools.claudeServer(request.workspaceRoot),
+            'velaros-desktop': desktopAgentExtensionTools.claudeServer(request.workspaceRoot, sdk),
           },
           model: toOptional(request.overrides.model),
           pathToClaudeCodeExecutable: this.descriptor.connector.executable,
@@ -672,10 +686,7 @@ export class ClaudeAgentSdkDialect implements EngineDialectAdapter {
           })
         }
       } else if (event.type === 'content_block_start' && event.content_block.type === 'tool_use') {
-        this.toolUseIdsByStreamBlock.set(
-          `${message.uuid}:${event.index}`,
-          event.content_block.id
-        )
+        this.toolUseIdsByStreamBlock.set(`${message.uuid}:${event.index}`, event.content_block.id)
         const presented = presentClaudeTool(
           event.content_block.name,
           isPlainObject(event.content_block.input) ? event.content_block.input : {}
@@ -699,12 +710,8 @@ export class ClaudeAgentSdkDialect implements EngineDialectAdapter {
           seq: this.nextSeq(),
           type: 'tool-done',
           toolCallId: block.tool_use_id,
-          result: isPresent(block.content)
-            ? block.content
-            : toNullable(message.tool_use_result),
-          error: block.is_error
-            ? stringifyDetail(block.content) ?? '工具执行失败。'
-            : undefined,
+          result: isPresent(block.content) ? block.content : toNullable(message.tool_use_result),
+          error: block.is_error ? (stringifyDetail(block.content) ?? '工具执行失败。') : undefined,
         })
       }
       return

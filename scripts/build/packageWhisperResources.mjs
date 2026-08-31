@@ -16,11 +16,10 @@ const WhisperCppVersion = ResourcePlugins.find(({ id }) => id === 'whisper').ver
 const CmakeVersion = '4.4.0'
 const WhisperModelName = 'ggml-small.bin'
 const WhisperModelSha1 = '55356645c2b361a969dfd0ef2c5a50d530afd8d5'
-const WhisperModelUrl =
-  'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin'
+const WhisperModelUrl = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const cacheRoot = resolveGeneratedPath(repoRoot, 'electron', '.whisper-build')
+const cacheRoot = resolveGeneratedPath(repoRoot, 'buildCache', 'whisper')
 const defaultSourceRoot = join(cacheRoot, `whisper.cpp-${WhisperCppVersion}`)
 const sourceRoot = resolve(process.env.VELAROS_WHISPER_SOURCE_DIR || defaultSourceRoot)
 const buildRoot = join(cacheRoot, `build-${process.platform}-${process.arch}`)
@@ -63,11 +62,9 @@ async function run(command, args, options = {}) {
 }
 
 async function resolveCmakeCommand() {
-  const candidates = [
-    process.env.VELAROS_CMAKE_COMMAND?.trim(),
-    'cmake',
-    cachedCmakePath,
-  ].filter(Boolean)
+  const candidates = [process.env.VELAROS_CMAKE_COMMAND?.trim(), 'cmake', cachedCmakePath].filter(
+    Boolean
+  )
   for (const candidate of candidates) {
     try {
       await run(candidate, ['--version'], { stdio: 'ignore' })
@@ -172,7 +169,9 @@ async function downloadModel(targetPath) {
     const expectedSha1 = expectedModelSha1()
     const actualSha1 = await sha1Of(partialPath)
     if (actualSha1 !== expectedSha1) {
-      throw new Error(`Whisper model checksum mismatch: expected ${expectedSha1}, got ${actualSha1}`)
+      throw new Error(
+        `Whisper model checksum mismatch: expected ${expectedSha1}, got ${actualSha1}`
+      )
     }
     await rm(targetPath, { force: true })
     await rename(partialPath, targetPath)
@@ -221,15 +220,7 @@ async function main() {
     '-DWHISPER_BUILD_TESTS=OFF',
     '-DWHISPER_BUILD_SERVER=OFF',
   ])
-  await run(cmake, [
-    '--build',
-    buildRoot,
-    '--config',
-    'Release',
-    '--target',
-    'whisper-cli',
-    '-j',
-  ])
+  await run(cmake, ['--build', buildRoot, '--config', 'Release', '--target', 'whisper-cli', '-j'])
 
   const cliPath = await resolveBuiltCli()
   await rm(outputRoot, { recursive: true, force: true })

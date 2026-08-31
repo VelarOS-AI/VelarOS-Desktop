@@ -51,8 +51,7 @@ export function createProviderWorkspacePort(
 /**
  * 身份/可用性端口的 Desktop 实现。
  *
- * 网页桥对所有用户开放。唯一可用性来源是随包 Mod 已激活且其扩展产物完整；没有 Cloud
- * 云账号开放范围、在线复核或插件设置开关。
+ * 可用性同时受轻量宿主适配器与 ChatGPT 插件约束；扩展资源缺席或插件被停用时能力关闭。
  */
 export function createBridgeHostIdentityPort(deps: {
   isModActive: () => boolean

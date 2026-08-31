@@ -17,7 +17,6 @@ import type { ToolRenderRegistration } from '@velaros-ai/ui/conversation/tool-re
 import type { AgentEngineId, SystemModOverview } from '@velaros/ipc'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { desktopModReleaseProfile } from '@shared/mods/DesktopModReleaseProfile'
 import type { SettingsContribution } from '@components/settings/registry/settingsContributionRegistry'
 import type { ChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import {
@@ -233,19 +232,13 @@ if (
     'Desktop 官方 Mod 的环境中立 catalog 与 renderer contribution catalog 不同构。'
   )
 
-const releaseConfiguredMods = desktopModReleaseProfile.mods as Readonly<
-  Partial<Record<string, boolean>>
->
-
-function isRendererContributionDelivered(contribution: DesktopRendererModContribution): boolean {
-  const published = releaseConfiguredMods[contribution.modId]
-  return published === undefined || import.meta.env.DEV || published
-}
-
-/** 当前构建实际携带的 renderer 贡献；可配置 Mod 与主进程共用 release-mods.json 裁剪。 */
+/**
+ * 官方 renderer 适配器是轻量静态安全闭集；是否出现由运行时 Mod 安装/启用快照决定。
+ * 远端 `.velarmod` 不携带可执行 renderer JS，也不会绕过宿主的贡献注册表。
+ */
 export const DesktopRendererModContributions: readonly DesktopRendererModContribution[] =
   Object.freeze([
-    ...DesktopOfficialRendererModContributions.filter(isRendererContributionDelivered),
+    ...DesktopOfficialRendererModContributions,
     ...DesktopBuildTimeRendererContributions,
   ])
 

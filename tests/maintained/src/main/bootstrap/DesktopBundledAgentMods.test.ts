@@ -14,10 +14,10 @@ import {
 import { DesktopAgentModPackStore } from '../../../../../src/main/storage/kernel/AgentModPackStore'
 
 void describe('Desktop bundled Agent Mod selection', () => {
-  const unpublishedModId = 'velaros.unpublished-test'
+  const marketModId = 'velaros.market-test'
   void test('production consumes exactly the committed published optional Mod set', () => {
     const selection = createDesktopBundledAgentModSelection({
-      includeUnpublishedOptionalMods: false,
+      includeDevelopmentMarketMods: false,
     })
     const publishedIds = listPublishedDesktopOptionalModIds()
     const publishedIdSet = new Set<string>(publishedIds)
@@ -30,7 +30,7 @@ void describe('Desktop bundled Agent Mod selection', () => {
           userVisibility === 'mods-page' && (releasePolicy === 'required' || publishedIdSet.has(id))
       ).map(({ id }) => id)
     )
-    assert.deepEqual([...selection.unpublishedBundledModIds], excludedIds)
+    assert.deepEqual([...selection.marketModIds], excludedIds)
     assert.deepEqual(
       selection.bundledModIds,
       selection.bundledPacks.map(({ id }) => id)
@@ -41,7 +41,7 @@ void describe('Desktop bundled Agent Mod selection', () => {
 
   void test('development keeps every configurable optional Mod available', () => {
     const selection = createDesktopBundledAgentModSelection({
-      includeUnpublishedOptionalMods: true,
+      includeDevelopmentMarketMods: true,
     })
 
     assert.deepEqual(
@@ -50,8 +50,11 @@ void describe('Desktop bundled Agent Mod selection', () => {
         ({ id }) => id
       )
     )
-    assert.deepEqual([...selection.unpublishedBundledModIds], [])
-    assert.deepEqual([...selection.optionalBundledModIds], selection.bundledModIds)
+    assert.deepEqual([...selection.marketModIds], [])
+    assert.ok(
+      [...selection.optionalBundledModIds].every((id) => selection.bundledModIds.includes(id))
+    )
+    assert.ok(selection.bundledModIds.some((id) => !selection.optionalBundledModIds.has(id)))
     assert.deepEqual(
       selection.bundledModIds,
       selection.bundledPacks.map(({ id }) => id)
@@ -60,7 +63,7 @@ void describe('Desktop bundled Agent Mod selection', () => {
 
   void test('first use enables only the minimal everyday product surface', () => {
     const selection = createDesktopBundledAgentModSelection({
-      includeUnpublishedOptionalMods: true,
+      includeDevelopmentMarketMods: true,
     })
 
     assert.deepEqual(
@@ -80,7 +83,7 @@ void describe('Desktop bundled Agent Mod selection', () => {
   void test('every delivered official Mod can be toggled through the shared Mod command path', async () => {
     const root = await mkdtemp(join(tmpdir(), 'velaros-optional-bundled-mod-'))
     const selection = createDesktopBundledAgentModSelection({
-      includeUnpublishedOptionalMods: true,
+      includeDevelopmentMarketMods: true,
     })
 
     try {
@@ -89,15 +92,21 @@ void describe('Desktop bundled Agent Mod selection', () => {
         join(root, 'registry.json'),
         selection.bundledPacks,
         selection.optionalBundledModIds,
-        selection.unpublishedBundledModIds
+        selection.marketModIds
       )
 
       for (const pack of selection.bundledPacks) {
-        assert.equal(selection.optionalBundledModIds.has(pack.id), true)
         assert.equal(
           (await store.list()).find((candidate) => candidate.id === pack.id)?.enabled,
           pack.defaultEnabled
         )
+        if (!selection.optionalBundledModIds.has(pack.id)) {
+          await assert.rejects(
+            () => store.setEnabled(pack.id, !pack.defaultEnabled),
+            /不支持由用户启停/u
+          )
+          continue
+        }
         await store.setEnabled(pack.id, !pack.defaultEnabled)
         assert.equal(
           (await store.list()).find((candidate) => candidate.id === pack.id)?.enabled,
@@ -109,31 +118,16 @@ void describe('Desktop bundled Agent Mod selection', () => {
     }
   })
 
-  void test('an unpublished official identity cannot be enabled through the Mod command path', async () => {
-    const store = new DesktopAgentModPackStore(
-      undefined,
-      undefined,
-      [],
-      new Set(),
-      new Set([unpublishedModId])
-    )
-
-    await assert.rejects(
-      () => store.setEnabled(unpublishedModId, true),
-      /由当前 Desktop 的内置 Mod 保留/u
-    )
-  })
-
-  void test('a disk pack cannot restore an unpublished official identity', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'velaros-unpublished-mod-'))
-    const packDirectory = join(root, 'unpublished-pack')
+  void test('an official market identity accepts only marketplace-signed packs', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'velaros-market-mod-'))
+    const packDirectory = join(root, 'market-pack')
     await mkdir(packDirectory, { recursive: true })
     await writeFile(
       join(packDirectory, 'velaros.mod.json'),
       JSON.stringify({
-        module: { id: unpublishedModId, version: '0.1.0', apiVersion: 1 },
+        module: { id: marketModId, version: '0.1.0', apiVersion: 1 },
         agent: {
-          id: unpublishedModId,
+          id: marketModId,
           version: '0.1.0',
           manifestSchemaVersion: 1,
           engines: { velaros: '*' },
@@ -148,12 +142,12 @@ void describe('Desktop bundled Agent Mod selection', () => {
         join(root, 'registry.json'),
         [],
         new Set(),
-        new Set([unpublishedModId])
+        new Set([marketModId])
       )
 
       await assert.rejects(
         () => store.installFromDirectory(packDirectory),
-        /由当前 Desktop 的内置 Mod 保留/u
+        /只能从经过签名校验的 Mod 市场安装/u
       )
     } finally {
       await rm(root, { recursive: true, force: true })

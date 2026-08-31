@@ -6,10 +6,12 @@ export const GeneratedDirectories = Object.freeze({
   localData: '.velaros/data',
   workspaceState: '.velaros/workspace',
   electron: 'build/electron',
+  buildCache: 'build/cache',
   sidecar: 'build/sidecar-host',
   plugins: 'artifacts/plugins',
   releaseMetadata: 'artifacts/release-metadata',
   skills: 'artifacts/skills',
+  mods: 'artifacts/mods',
   desktopRelease: 'artifacts/desktop',
   releaseCandidates: 'artifacts/candidates',
 })

@@ -1,4 +1,4 @@
-// 用途：组装「点对点分发包」——本体 + 三个公开资源插件文件夹 + 安装 Skill，
+// 用途：组装「点对点分发包」——本体 + 两个公开资源插件文件夹 + 安装 Skill，
 //       发给别人后由对方的 AI（如 Claude Code）读 INSTALL.md 完成侧载安装（不做校验）。
 //
 // 前置：先跑过 `bun run scripts:run package:mac`（产出 artifacts/desktop/mac-<arch>/VelarOS.app）以及 `bun run build`
@@ -6,7 +6,7 @@
 //
 // 产物：artifacts/desktop/bundle/
 //   ├── VelarOS.app
-//   ├── plugins/{codegraph,markitdown,cloakbrowser}/   ← 侧载进用户数据目录 plugin-resources
+//   ├── plugins/{codegraph,markitdown}/   ← 侧载进用户数据目录 plugin-resources
 //   └── INSTALL.md
 import { access, cp, mkdir, readdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -19,9 +19,6 @@ const APP_NAME = 'VelarOS.app'
 // 与 Bootstrap.ts 的 APP_DISPLAY_NAME 一致；决定 Application Support 下的目录名。
 const APP_DISPLAY_NAME = 'VelarOS Desktop'
 // 侧载插件：本体不内置，靠离线包手动装进 userData。
-// cloakbrowser 已于「真内置」批次移出本表——它现在由 electron-builder 的 extraResources
-// 打进 Contents/Resources/cloakbrowser/，再侧载一份只会得到两份 361MiB 的运行时，
-// 且 userData 那份 resolver 根本扫不到（见 docs/packaging.md「CloakBrowser 内置」）。
 const SIDELOAD_PLUGINS = ['codegraph', 'markitdown']
 
 const bundleDir = resolveGeneratedPath(repoRoot, 'desktopRelease', 'bundle')
@@ -125,7 +122,11 @@ async function main() {
   const pluginsDir = join(bundleDir, 'plugins')
   await mkdir(pluginsDir, { recursive: true })
   for (const tool of SIDELOAD_PLUGINS) {
-    await cp(resolveGeneratedPath(repoRoot, 'electron', 'resources', tool), join(pluginsDir, tool), { recursive: true, verbatimSymlinks: true })
+    await cp(
+      resolveGeneratedPath(repoRoot, 'electron', 'resources', tool),
+      join(pluginsDir, tool),
+      { recursive: true, verbatimSymlinks: true }
+    )
   }
 
   // 安装 Skill

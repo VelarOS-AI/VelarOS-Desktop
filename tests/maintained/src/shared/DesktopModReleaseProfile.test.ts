@@ -13,7 +13,7 @@ void describe('Desktop Mod release profile', () => {
     assert.deepEqual(Object.keys(desktopModReleaseProfile.mods), [
       ...DesktopConfigurableBundledModIds,
     ])
-    assert.ok(listPublishedDesktopOptionalModIds().length > 0)
+    assert.deepEqual(listPublishedDesktopOptionalModIds(), [])
   })
 
   void test('rejects missing, unknown, and non-boolean Mod decisions', () => {
@@ -23,15 +23,14 @@ void describe('Desktop Mod release profile', () => {
           schemaVersion: 1,
           mods: {},
         }),
-      /缺失：velaros\.browser/u
+      /缺失：velaros\.flagged-tasks/u
     )
     assert.throws(
       () =>
         parseDesktopModReleaseProfile({
           schemaVersion: 1,
           mods: {
-            'velaros.browser': true,
-            'velaros.scheduled-tasks': false,
+            ...Object.fromEntries(DesktopConfigurableBundledModIds.map((id) => [id, false])),
             'velaros.unknown': true,
           },
         }),
@@ -42,11 +41,11 @@ void describe('Desktop Mod release profile', () => {
         parseDesktopModReleaseProfile({
           schemaVersion: 1,
           mods: {
-            'velaros.browser': 'false',
-            'velaros.scheduled-tasks': false,
+            ...Object.fromEntries(DesktopConfigurableBundledModIds.map((id) => [id, false])),
+            'velaros.flagged-tasks': 'false',
           },
         }),
-      /velaros\.browser 必须是 boolean/u
+      /velaros\.flagged-tasks 必须是 boolean/u
     )
   })
 })

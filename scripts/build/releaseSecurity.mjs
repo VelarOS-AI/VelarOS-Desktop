@@ -15,8 +15,7 @@ const forbiddenSourceExtension = /(?:\.map|\.tsx?|\.mts|\.cts|\.tsbuildinfo)$/iu
 const inspectableBundleExtension = /\.(?:[cm]?js|css)$/iu
 const trailingSourceMapDirective =
   /(?:^|\n)\s*\/\/[#@]\s*sourceMappingURL\s*=[^\r\n]*(?:\r?\n)?$|\/\*[#@]\s*sourceMappingURL\s*=.*?\*\/\s*$/u
-const requiredMacWebAuthnKeychainAccessGroup =
-  'BQLV66VD9C.com.velaros.desktop.webauthn'
+const requiredMacWebAuthnKeychainAccessGroup = 'BQLV66VD9C.com.velaros.desktop.webauthn'
 const requiredMacApplicationIdentifier = 'BQLV66VD9C.com.velaros.desktop'
 const requiredMacProvisioningProfilePath =
   'resources/packaging/VelarOS_Developer_ID.provisionprofile'
@@ -62,9 +61,7 @@ function assertMacWebAuthnProvisioningProfile(
       `macOS provisioning profile 未授权 WebAuthn keychain access group：${requiredMacWebAuthnKeychainAccessGroup}`
     )
   }
-  const expirationMatch = profilePlist.match(
-    /<key>ExpirationDate<\/key>\s*<date>([^<]+)<\/date>/u
-  )
+  const expirationMatch = profilePlist.match(/<key>ExpirationDate<\/key>\s*<date>([^<]+)<\/date>/u)
   const expirationTime = expirationMatch ? Date.parse(expirationMatch[1]) : Number.NaN
   if (!Number.isFinite(expirationTime)) {
     throw new Error('macOS provisioning profile 缺少有效的 ExpirationDate')
@@ -72,9 +69,7 @@ function assertMacWebAuthnProvisioningProfile(
   const nowTime = now instanceof Date ? now.getTime() : Number(now)
   if (!Number.isFinite(nowTime) || expirationTime - nowTime < minimumValidityMs) {
     const expiration = new Date(expirationTime).toISOString()
-    throw new Error(
-      `macOS provisioning profile 已过期或将在 30 天内过期：${expiration}`
-    )
+    throw new Error(`macOS provisioning profile 已过期或将在 30 天内过期：${expiration}`)
   }
 }
 
@@ -105,20 +100,6 @@ async function assertNoSourceMapDirective(path, label) {
   if (hasSourceMapDirective(source)) {
     throw new Error(`${label} 包含 sourceMappingURL：${path}`)
   }
-}
-
-/**
- * 把文件尾部的 sourceMappingURL 注释剪掉（返回新内容；没有就原样返回）。
- *
- * 给**第三方 vendor 运行时**的剪枝用（`packageCloakBrowserResources.mjs`）：那些包是公开 npm
- * 代码，带 map 注释既不泄露我们的源码也没用，但会让 afterPack 的 `assertSafeFileTree` 整包失败。
- * 剪枝规则必须与门禁判据同一条正则——这里导出的是**同一个** `trailingSourceMapDirective`，
- * 不允许剪枝方自己再抄一份：抄一份就会在门禁收紧时悄悄漏过。
- */
-function stripTrailingSourceMapDirective(source) {
-  if (!hasSourceMapDirective(source)) return source
-  // 只重写门禁真正检查的那 8KB 尾巴，前面的内容一个字节都不碰。
-  return source.slice(0, -8_192) + source.slice(-8_192).replace(trailingSourceMapDirective, '\n')
 }
 
 function hasSourceMapDirective(source) {
@@ -162,9 +143,17 @@ async function assertNoExternalizedVelarosPackages(root) {
     }
   }
   if (references.length > 0) {
-    throw new Error(
-      `生产主进程不得 externalize 内部 ESM workspace：${references.join(', ')}`
-    )
+    throw new Error(`生产主进程不得 externalize 内部 ESM workspace：${references.join(', ')}`)
+  }
+}
+
+async function assertNoRetiredBrowserRuntime(root) {
+  for (const path of await collectFiles(root)) {
+    if (!/\.[cm]?js$/iu.test(path)) continue
+    const source = await readFile(path, 'utf8')
+    if (/CloakBrowser|VELAROS_CLOAKBROWSER|cloakbrowser:\/\//u.test(source)) {
+      throw new Error(`生产主进程仍包含已退役浏览器运行时：${relative(root, path)}`)
+    }
   }
 }
 
@@ -188,6 +177,7 @@ async function verifyProductionBuild(root = repoRoot) {
     for (const path of files) byteCount += (await stat(path)).size
   }
   await assertNoExternalizedVelarosPackages(resolveGeneratedPath(root, 'electron', 'main'))
+  await assertNoRetiredBrowserRuntime(resolveGeneratedPath(root, 'electron', 'main'))
 
   const viteConfig = await readFile(join(root, 'electron.vite.config.ts'), 'utf8')
   if (!viteConfig.includes("const isProduction = mode === 'production'")) {
@@ -311,6 +301,42 @@ function walkAsarHeader(node, prefix = '', files = []) {
   return files
 }
 
+function assertLeanArchive(entries) {
+  const forbiddenPrefixes = [
+    '/build/electron/resources/',
+    '/build/electron/mods/',
+    '/node_modules/@velaros-ai/',
+    '/node_modules/@velaros/',
+    '/node_modules/@lancedb/',
+    '/node_modules/@anthropic-ai/claude-agent-sdk',
+    '/node_modules/@huggingface/transformers/',
+    '/node_modules/onnxruntime-',
+    '/node_modules/gpt-tokenizer/',
+  ]
+  const forbidden = entries.find((entry) =>
+    forbiddenPrefixes.some((prefix) => entry.startsWith(prefix))
+  )
+  if (forbidden) throw new Error(`app.asar 包含应由 bundle 或插件提供的重复运行时：${forbidden}`)
+  if (entries.includes('/node_modules/@file-viewer/ppt/ppt-font-cjk.otf')) {
+    throw new Error('app.asar 重复包含 PPT 原始字体；renderer 资产已经携带字体')
+  }
+
+  const sqlitePrebuilds = entries.filter((entry) =>
+    /^\/node_modules\/better-sqlite3\/prebuilds\/[^/]+\.node$/u.test(entry)
+  )
+  const expectedSqlite = `/node_modules/better-sqlite3/prebuilds/${process.platform}-${process.arch}.node`
+  if (sqlitePrebuilds.length !== 1 || sqlitePrebuilds[0] !== expectedSqlite) {
+    throw new Error(`app.asar 必须只包含当前平台 SQLite 预编译文件：${sqlitePrebuilds.join(', ')}`)
+  }
+
+  const canvasNatives = entries.filter((entry) =>
+    /\/node_modules\/(?:[^/]+\/node_modules\/)*@napi-rs\/canvas-[^/]+\/[^/]+\.node$/u.test(entry)
+  )
+  if (canvasNatives.length !== 1) {
+    throw new Error(`app.asar 必须只包含一份 Canvas 原生库：${canvasNatives.join(', ')}`)
+  }
+}
+
 async function afterPack(context) {
   const resourcesDirectory = context.packager.getResourcesDir(context.appOutDir)
   const archivePath = join(resourcesDirectory, 'app.asar')
@@ -324,6 +350,7 @@ async function afterPack(context) {
   const asar = resolveBuilderDependency('@electron/asar')
   const entries = asar.listPackage(archivePath)
   for (const entry of entries) failIfForbiddenSource(entry, 'app.asar')
+  assertLeanArchive(entries)
 
   for (const entry of entries) {
     if (!/^\/build\/electron\/(?:main|preload|renderer)\//u.test(entry)) continue
@@ -355,79 +382,9 @@ async function afterPack(context) {
     ignore: (path) =>
       path === archivePath || path === unpackedRoot || path.startsWith(`${unpackedRoot}/`),
   })
-  console.log(`afterPack security ok: ${basename(context.appOutDir)} (${entries.length} ASAR entries)`)
-  await signBundledBrowserRuntime(context)
-}
-
-/** 收集内置运行时里的嵌套 `.app`，**命中即不再深入**（整包签一次就覆盖里面的 helper）。 */
-async function collectNestedAppBundles(root) {
-  const bundles = []
-  const walk = async (directory) => {
-    let entries
-    try {
-      entries = await readdir(directory, { withFileTypes: true })
-    } catch {
-      return
-    }
-    for (const entry of entries) {
-      if (!entry.isDirectory()) continue
-      const path = join(directory, entry.name)
-      if (entry.name.endsWith('.app')) {
-        bundles.push(path)
-        continue
-      }
-      await walk(path)
-    }
-  }
-  await walk(root)
-  return bundles
-}
-
-/**
- * 给内置 CloakBrowser 的嵌套 `Chromium.app` 签一次 —— **bundle 级，不是逐文件**。
- *
- * 必须签：Developer ID 应用里嵌一份 ad-hoc 签名的可执行代码，公证会拒。
- *
- * 必须按 bundle 签（实测代价）：交给 electron-builder 的签名走查，会把这棵树里几千个 `.pak`
- * 之类的**数据文件逐个** `codesign`，每个还带 `--timestamp`（一次 Apple 时间戳服务往返），
- * 打包卡在签名阶段以小时计；给数据文件单独盖签名本身也是错的，它们本该由所属 bundle 的
- * `CodeResources` 封印覆盖。因此 `electron-builder.yml` 用 `mac.signIgnore` 把这棵树排除，
- * 由这里整包签一次（实测 ~3 秒）。afterPack 跑在签名之前，外层 app 的签名随后按哈希封印整个
- * `Resources`，嵌套签名保持有效。
- *
- * entitlements 用 **inherit 档**：Chromium 要 JIT / 可执行内存 / 关闭库校验，但**不能**带
- * `keychain-access-groups`——那一位要 provisioning profile 授权，嵌套 bundle 没有。
- *
- * > 历史坑：这一步曾报 `unsealed contents present in the root directory of an embedded
- * > framework`。根因不在签名，而在**符号链接被解析成了绝对路径**（`fs.cp` 的
- * > `verbatimSymlinks` 默认值），`Versions/Current` 一断，framework 结构就散了。
- * > 修在产出侧（`packageCloakBrowserResources.mjs`），不是在这里加 workaround。
- */
-async function signBundledBrowserRuntime(context) {
-  if (context.electronPlatformName !== 'darwin') return
-  const identity = context.packager.platformSpecificBuildOptions?.identity
-  // `--dir` 装配或本机没配签名身份：不签也不炸（安全断言已经跑完了）。
-  if (!identity) return
-
-  const runtimeRoot = join(context.packager.getResourcesDir(context.appOutDir), 'cloakbrowser')
-  if (!(await pathExists(runtimeRoot))) return
-
-  const bundles = await collectNestedAppBundles(runtimeRoot)
-  for (const bundle of bundles) {
-    await runCommand('codesign', [
-      '--sign',
-      identity,
-      '--force',
-      '--deep',
-      '--timestamp',
-      '--options',
-      'runtime',
-      '--entitlements',
-      join(repoRoot, 'resources', 'packaging', 'entitlements.mac.inherit.plist'),
-      bundle,
-    ])
-  }
-  console.log(`afterPack: 内置浏览器运行时已按 bundle 签名（${bundles.length} 个 .app）`)
+  console.log(
+    `afterPack security ok: ${basename(context.appOutDir)} (${entries.length} ASAR entries)`
+  )
 }
 
 async function runCommand(executable, args) {
@@ -465,12 +422,7 @@ async function afterSign(context) {
     throw new Error('macOS 正式包签名 TeamIdentifier 不匹配 BQLV66VD9C')
   }
   if (!/flags=.*runtime/u.test(signature)) throw new Error('macOS 正式包未启用 hardened runtime')
-  const signedEntitlements = await runCommand('codesign', [
-    '-d',
-    '--entitlements',
-    '-',
-    appPath,
-  ])
+  const signedEntitlements = await runCommand('codesign', ['-d', '--entitlements', '-', appPath])
   if (!signedEntitlements.includes(requiredMacWebAuthnKeychainAccessGroup)) {
     throw new Error(
       `macOS 正式包签名结果缺少 WebAuthn keychain access group：${requiredMacWebAuthnKeychainAccessGroup}`
@@ -478,7 +430,9 @@ async function afterSign(context) {
   }
   const provisioningProfilePath = join(appPath, 'Contents', 'embedded.provisionprofile')
   if (!(await pathExists(provisioningProfilePath))) {
-    throw new Error('macOS 正式包缺少 Contents/embedded.provisionprofile，受限 entitlement 将无法启动')
+    throw new Error(
+      'macOS 正式包缺少 Contents/embedded.provisionprofile，受限 entitlement 将无法启动'
+    )
   }
   const provisioningProfile = await runCommand('security', [
     'cms',
@@ -499,7 +453,9 @@ async function afterSign(context) {
       throw new Error(`Electron Fuse ${index}=${String(fuseWire[index])}，期望 ${expected}`)
     }
   }
-  console.log(`afterSign security ok: ${productFileName}.app (Developer ID, notarized, fuses locked)`)
+  console.log(
+    `afterSign security ok: ${productFileName}.app (Developer ID, notarized, fuses locked)`
+  )
 }
 
 async function runCli() {
@@ -521,10 +477,7 @@ export {
   assertSafeFileTree,
   assertSafeUnpackedTree,
   assertWindowsSetupConfiguration,
-  // 下面三个是给 vendor 运行时剪枝复用的**门禁判据本体**，不是新规则：
-  // 剪枝方按它们剪，门禁按它们判，两边永远同一条尺子。
   forbiddenSourceExtension,
   inspectableBundleExtension,
-  stripTrailingSourceMapDirective,
   verifyProductionBuild,
 }

@@ -260,7 +260,7 @@ function readManifestIdentity(raw: unknown, packDirectory: string): DesktopAgent
  * 中止和输出上限保护的 binding。磁盘 JS 始终不 import 进 Electron 主进程。
  */
 function createDesktopAgentModPackReader(
-  bundledPacks: readonly DesktopBundledAgentModDefinition[] = [],
+  runtimePacks: readonly DesktopBundledAgentModDefinition[] = [],
   /**
    * 磁盘 pack 的信任级解析端口（安装器所有）。缺省 = 一律 local-dev：
    * 没接上验签能力的宿主不该有能力发放 marketplace-signed，fail-closed 而不是 fail-open。
@@ -270,7 +270,8 @@ function createDesktopAgentModPackReader(
   externalCommandPermissions?: ExternalModCommandPermissionPort
 ): AgentModPackReader {
   const log = Log.tag('DesktopAgentModPackReader')
-  const bundledBySpecifier = new Map(bundledPacks.map((pack) => [pack.specifier, pack]))
+  const bundledBySpecifier = new Map(runtimePacks.map((pack) => [pack.specifier, pack]))
+  const officialRuntimeById = new Map(runtimePacks.map((pack) => [pack.id, pack]))
   return {
     readManifest: async ({ packDirectory, manifestFileName }) => {
       const bundled = bundledBySpecifier.get(packDirectory)
@@ -306,6 +307,14 @@ function createDesktopAgentModPackReader(
          * Desktop 这里只负责把随包定义交给通用 reader，不另建一套绑定或装载支路。
          */
         return bundled.bindings
+      }
+      const envelope = isPlainObject(manifest) ? manifest : null
+      const moduleSection = isPlainObject(envelope?.module) ? envelope.module : null
+      const agentSection = isPlainObject(envelope?.agent) ? envelope.agent : null
+      const modId = isString(moduleSection?.id) ? moduleSection.id : null
+      const officialRuntime = modId ? officialRuntimeById.get(modId) : undefined
+      if (officialRuntime && agentSection?.trust === 'marketplace-signed') {
+        return officialRuntime.bindings
       }
       const textBindings =
         (await loadModPackTextBindings({ packDirectory, envelope: manifest })) ?? {}
@@ -359,11 +368,11 @@ class DesktopAgentModPackStore {
      */
     private readonly optionalBundledModIds: ReadonlySet<string> = new Set(),
     /**
-     * 当前正式版明确未发布、但身份仍归官方保留的 Mod。
+     * 当前正式版不随包、由远端 Mod 市场交付的官方身份。
      *
-     * 生产包不能让用户用同 id 的磁盘 pack 绕过发布清单；DEV 传空集，继续支持全量本地开发。
+     * 这些身份只能安装经过市场签名的产物；DEV 传空集，继续支持全量本地开发。
      */
-    private readonly unpublishedBundledModIds: ReadonlySet<string> = new Set()
+    private readonly marketModIds: ReadonlySet<string> = new Set()
   ) {}
 
   /** 全量清单：随包官方件、managed 安装与 external 登记，逐个现读 manifest 取身份。 */
@@ -450,7 +459,7 @@ class DesktopAgentModPackStore {
         params: { id },
       })
     }
-    // 这道保留身份门只拦磁盘 pack / 未发布官方 id；已交付的可选随包 Mod 正是本方法要启停的对象。
+    // 这道保留身份门只拦覆盖随包 Mod；市场安装件与已交付的可选随包 Mod 都能正常启停。
     if (!bundled) this.assertPublishedBundledModId(id)
     const registry = await this.readRegistry()
     const explicitlyEnabled = new Set(registry.enabled ?? [])
@@ -486,6 +495,7 @@ class DesktopAgentModPackStore {
     const raw = await this.readManifest(packDirectory)
     const identity = readManifestIdentity(raw, packDirectory)
     this.assertPublishedBundledModId(identity.id)
+    this.assertOfficialMarketTrust(identity)
     const keyId = await this.assertSignatureIfClaimed(packDirectory, identity)
     const trust = this.stampRecordTrust(identity, packDirectory, !!keyId)
     const registry = await this.readRegistry()
@@ -536,6 +546,7 @@ class DesktopAgentModPackStore {
     const identity = readManifestIdentity(raw, source)
     const id = assertSafeSegment(identity.id, 'mod id')
     this.assertPublishedBundledModId(id)
+    this.assertOfficialMarketTrust(identity)
     const version = identity.version
     // 签名门：marketplace-signed 未过验签一律拒装（不静默降级为 local-dev）。
     const keyId = await this.assertSignatureIfClaimed(source, identity)
@@ -675,8 +686,8 @@ class DesktopAgentModPackStore {
   ): Promise<DesktopAgentModPackRecord | undefined> {
     try {
       const identity = readManifestIdentity(await this.readManifest(packDirectory), packDirectory)
-      if (this.unpublishedBundledModIds.has(identity.id)) {
-        this.log.warn('mods.unpublished_official_id_ignored', {
+      if (this.marketModIds.has(identity.id) && identity.trust !== 'marketplace-signed') {
+        this.log.warn('mods.unsigned_official_market_id_ignored', {
           packDirectory,
           modId: identity.id,
         })
@@ -744,12 +755,17 @@ class DesktopAgentModPackStore {
 
   private assertPublishedBundledModId(id: string): void {
     const bundled = this.bundledPacks.some((pack) => pack.id === id)
-    if (!bundled && !this.unpublishedBundledModIds.has(id) && id !== BuiltinAgentModId) return
+    if (!bundled && id !== BuiltinAgentModId) return
 
     throw new AppError(
       'CONFLICT',
       `Mod id「${id}」由当前 Desktop 的内置 Mod 保留，外部包不能覆盖。`
     )
+  }
+
+  private assertOfficialMarketTrust(identity: DesktopAgentModPackManifest): void {
+    if (!this.marketModIds.has(identity.id) || identity.trust === 'marketplace-signed') return
+    throw new AppError('SECURITY', `官方 Mod「${identity.id}」只能从经过签名校验的 Mod 市场安装。`)
   }
 
   private async readManifest(packDirectory: string): Promise<unknown> {

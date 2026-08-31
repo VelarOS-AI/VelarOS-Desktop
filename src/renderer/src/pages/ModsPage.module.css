@@ -28,6 +28,27 @@
   line-height: var(--ui-line-compact);
 }
 
+.marketSection {
+  @apply flex flex-col;
+  gap: 10px;
+}
+
+.sectionHeading h2,
+.sectionHeading p {
+  @apply m-0;
+}
+
+.sectionHeading h2 {
+  font-size: var(--ui-font-heading);
+  font-weight: 650;
+}
+
+.sectionHeading p {
+  @apply text-muted-foreground;
+  margin-top: 3px;
+  font-size: var(--ui-font-body-sm);
+}
+
 .dropZone {
   @apply flex cursor-pointer items-center justify-center rounded-xl border border-dashed border-border text-muted-foreground;
   min-height: 72px;

@@ -1,30 +1,20 @@
 /** Desktop 应用资源产品契约。 */
 
 /**
- * 可从 VelarOS 插件源下载的外置开源项目闭集。
+ * 可从 VelarOS 插件源下载的重型外置运行时闭集。
  *
- * 插件是成熟外置项目，VelarOS 只提供接入与下载安装能力；灵活的社区/官方自定义扩展属于
- * Mod。网页 Agent 桥属于随包 Mod，也不进入这里。
+ * 插件承载原生库、大型 SDK、浏览器扩展或外部软件运行时；轻量功能装配与贡献轴仍属于 Mod。
  */
 export type AppResourcePluginId =
-  | 'codegraph'
-  | 'markitdown'
-  | 'computeruse'
-  | 'whisper'
+  'codegraph' | 'markitdown' | 'computeruse' | 'whisper' | 'lancedb' | 'claude-agent' | 'chatgpt'
 
 export type AppResourcePluginCategory =
-  | 'development-code'
-  | 'document'
-  | 'desktop-control'
-  | 'speech'
+  'development-code' | 'document' | 'desktop-control' | 'speech' | 'memory' | 'external-agent'
 
 export type AppResourcePluginStatus = 'available' | 'disabled' | 'fallback' | 'missing'
 
 export type AppResourcePluginInstallSource =
-  | 'app-resource'
-  | 'node-package'
-  | 'user-data'
-  | 'not-installed'
+  'app-resource' | 'node-package' | 'user-data' | 'not-installed'
 
 export type AppResourcePluginCapabilityStatus = 'available' | 'fallback' | 'disabled'
 
@@ -42,11 +32,7 @@ export interface AppResourcePluginCapability {
 }
 
 export type AppResourcePluginInstallPhase =
-  | 'downloading'
-  | 'verifying'
-  | 'extracting'
-  | 'activating'
-  | 'failed'
+  'downloading' | 'verifying' | 'extracting' | 'activating' | 'failed'
 
 export interface AppResourcePluginInstallState {
   phase: AppResourcePluginInstallPhase

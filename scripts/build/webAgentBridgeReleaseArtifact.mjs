@@ -27,7 +27,7 @@ export async function resolveWebAgentBridgeReleaseArtifact({
     process.env.GITHUB_TOKEN?.trim() ||
     null,
 }) {
-  const cacheRoot = resolveGeneratedPath(repositoryRoot, 'electron', '.web-agent-bridge-mod')
+  const cacheRoot = resolveGeneratedPath(repositoryRoot, 'buildCache', 'web-agent-bridge')
   const artifactPath = join(cacheRoot, ReleaseFileName)
   const cached = await readFile(artifactPath).catch(() => null)
   if (cached && sha256(cached) === ReleaseSha256) {

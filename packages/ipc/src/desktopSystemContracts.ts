@@ -180,6 +180,27 @@ export interface SystemModOverview {
   generation: number
 }
 
+export type SystemOfficialModMarketInstallState = 'not-installed' | 'installed' | 'update-available'
+
+export interface SystemOfficialModMarketEntry {
+  id: string
+  displayName: string
+  description: string
+  version: string
+  installedVersion: Nullable<string>
+  installState: SystemOfficialModMarketInstallState
+}
+
+export interface SystemOfficialModMarketCatalog {
+  generatedAt: number
+  available: boolean
+  entries: readonly SystemOfficialModMarketEntry[]
+}
+
+export interface SystemDownloadOfficialModRequest {
+  id: string
+}
+
 export interface SystemSetModEnabledRequest {
   id: string
   enabled: boolean

@@ -7,25 +7,16 @@ import { describe, test } from 'node:test'
 import { WebAgentBridgeModArtifactStore } from '@mods/web-agent-bridge/main/WebAgentBridgeModArtifactStore'
 
 void describe('WebAgentBridgeModArtifactStore', () => {
-  void test('accepts only the bundled Mod envelope with a matching MV3 extension', async () => {
+  void test('accepts only a ChatGPT plugin package with a matching MV3 extension', async () => {
     const root = await mkdtemp(join(tmpdir(), 'velaros-web-agent-bridge-mod-'))
     const extensionRoot = join(root, 'extension')
     try {
       await mkdir(extensionRoot)
       await writeFile(
-        join(root, 'velaros.mod.json'),
+        join(root, 'package.json'),
         JSON.stringify({
-          module: {
-            id: 'velaros.web-agent-bridge',
-            version: '0.8.1',
-            provides: ['velaros.web-agent-bridge'],
-          },
-          agent: {
-            id: 'velaros.web-agent-bridge',
-            version: '0.8.1',
-            trust: 'bundled-official',
-          },
-          ui: null,
+          name: '@velaros/plugin-chatgpt',
+          version: '0.8.1',
         })
       )
       await writeFile(

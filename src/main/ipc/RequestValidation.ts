@@ -484,6 +484,9 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Project_CommitGitChanges]: optionalSingle(DesktopProjectGitCommitRequestSchema),
   [IpcChannel.Project_CreateGitBranch]: single(DesktopProjectGitCreateBranchRequestSchema),
   [IpcChannel.System_DeleteSession]: optionalSingle(OptionalSessionRequestSchema),
+  [IpcChannel.System_DownloadOfficialMod]: single(
+    z.object({ id: z.string().trim().min(1).max(160) })
+  ),
   [IpcChannel.Project_DeleteCheckpoint]: single(DesktopProjectCheckpointDeleteRequestSchema),
   [IpcChannel.System_InstallTool]: single(SystemToolInstallRequestSchema),
   [IpcChannel.System_OpenMicrophoneSettings]: EmptyArgsSchema,

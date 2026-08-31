@@ -1,5 +1,5 @@
 // 走 core/contracts（浏览器安全档）而不是 composition/mod：本文件 renderer 也读，
-// 从装配侧取常量会把 CloakBrowser 启动器等 Node 侧依赖拖进渲染层 bundle。
+// 从装配侧取常量会把 Node 侧浏览器运行时依赖拖进渲染层 bundle。
 import { AgentEnginesModId } from '@mods/agent-engines/identity'
 import { ProjectModId } from '@mods/project/identity'
 import { SystemModId } from '@mods/system/identity'

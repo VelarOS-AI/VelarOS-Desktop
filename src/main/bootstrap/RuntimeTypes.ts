@@ -54,6 +54,7 @@ import type { DesktopAgentModRuntime } from '../kernel/AgentModRuntime'
 import type { ModCapabilityBrokerPorts } from '../kernel/ModCapabilityBroker'
 import type { ModMarketClient } from '../kernel/ModMarketClient'
 import type { DesktopModService } from '../kernel/ModService'
+import type { OfficialModMarketClient } from '../kernel/OfficialModMarketClient'
 import type { KnowledgeService } from '../knowledge/Service'
 import type { ExecutionChatConfigResolver } from '../model/ExecutionChatConfig'
 import type { ModelService } from '../model/Service'
@@ -81,6 +82,8 @@ interface ServiceBundle {
   modMainContributions: readonly DesktopModMainContribution[]
   /** mod 门面：本地 pack 管理 + Agent 轴装载报告。 */
   modService: DesktopModService
+  /** 不随包的官方功能 Mod 远端目录与下载入口。 */
+  officialModMarketClient: OfficialModMarketClient
   /** 壳 UI 贡献的能力调用端口束（Ring 0 permission broker 的那条唯一出口）。 */
   modCapabilityBroker: ModCapabilityBrokerPorts
   /** Ring 0 权限授权账本：per-mod × per-权限位，设置页的查看/撤销入口读写它。 */

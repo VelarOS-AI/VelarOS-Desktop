@@ -84,6 +84,7 @@ export const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new S
   IpcChannel.Project_CommitGitChanges,
   IpcChannel.Project_CreateGitBranch,
   IpcChannel.System_DeleteSession,
+  IpcChannel.System_DownloadOfficialMod,
   IpcChannel.Project_DeleteCheckpoint,
   IpcChannel.System_InstallTool,
   IpcChannel.System_OpenMicrophoneSettings,

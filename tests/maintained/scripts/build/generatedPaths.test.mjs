@@ -12,10 +12,12 @@ test('keeps every repository-generated directory under three root groups', () =>
     localData: '.velaros/data',
     workspaceState: '.velaros/workspace',
     electron: 'build/electron',
+    buildCache: 'build/cache',
     sidecar: 'build/sidecar-host',
     plugins: 'artifacts/plugins',
     releaseMetadata: 'artifacts/release-metadata',
     skills: 'artifacts/skills',
+    mods: 'artifacts/mods',
     desktopRelease: 'artifacts/desktop',
     releaseCandidates: 'artifacts/candidates',
   })
@@ -40,7 +42,7 @@ test('wires Electron build and packaging to the consolidated directories', async
 
   assert.equal(manifest.main, './build/electron/main/index.js')
   assert.match(builderConfig, /^\s*output: artifacts\/desktop$/mu)
-  assert.match(builderConfig, /^\s*- build\/electron\/\*\*$/mu)
+  assert.match(builderConfig, /^\s*- from: build\/electron$/mu)
   for (const root of ['.velaros', 'build', 'artifacts']) {
     assert.match(ignoreSource, new RegExp(`^/${root.replace('.', '\\.')}/$`, 'mu'))
   }

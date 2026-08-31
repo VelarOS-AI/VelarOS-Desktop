@@ -26,6 +26,13 @@ import {
 } from '../storage/speech/WhisperRuntimeResolver'
 
 import { appResourceRuntime } from './AppResourceRuntime'
+import {
+  chatGptPluginResolver,
+  type ChatGptPluginRuntimeSpec,
+  claudeAgentPluginResolver,
+  lanceDbPluginResolver,
+  type ModulePluginRuntimeSpec,
+} from '../storage/resources/HeavyResourcePluginResolvers'
 
 interface AppResourceResolver<T> {
   resolve(): Nullable<T>
@@ -38,6 +45,9 @@ interface AppResourcePluginServiceDependencies {
   markItDownResolver?: AppResourceResolver<MarkItDownLaunchSpec>
   computerUseResolver?: AppResourceResolver<ComputerHelperLaunchSpec>
   whisperResolver?: AppResourceResolver<WhisperRuntimeSpec>
+  lanceDbResolver?: AppResourceResolver<ModulePluginRuntimeSpec>
+  claudeAgentResolver?: AppResourceResolver<ModulePluginRuntimeSpec>
+  chatGptResolver?: AppResourceResolver<ChatGptPluginRuntimeSpec>
   /** 用户停用集（来源：持久化配置）。 */
   disabledPlugins?: () => readonly AppResourcePluginId[]
   /** 安装进行中/失败状态（来源：AppResourcePluginInstaller）。 */
@@ -110,6 +120,32 @@ const PluginDescriptors: Record<AppResourcePluginId, AppResourcePluginDescriptor
     fallbackReason: 'chromium-web-speech',
     missingReason: 'whisper-resource-missing',
   },
+  lancedb: {
+    id: 'lancedb',
+    category: 'memory',
+    upstreamUrl: 'https://github.com/lancedb/lancedb',
+    publisher: 'LanceDB',
+    enhancedCapabilities: ['knowledge-vector-search'],
+    fallbackCapability: 'knowledge-text-search',
+    fallbackReason: 'sqlite-fts',
+    missingReason: 'lancedb-resource-missing',
+  },
+  'claude-agent': {
+    id: 'claude-agent',
+    category: 'external-agent',
+    upstreamUrl: 'https://github.com/anthropics/claude-agent-sdk-typescript',
+    publisher: 'Anthropic',
+    enhancedCapabilities: ['claude-agent-runtime'],
+    missingReason: 'claude-agent-resource-missing',
+  },
+  chatgpt: {
+    id: 'chatgpt',
+    category: 'external-agent',
+    upstreamUrl: 'https://chatgpt.com',
+    publisher: 'OpenAI',
+    enhancedCapabilities: ['chatgpt-web-session-bridge'],
+    missingReason: 'chatgpt-resource-missing',
+  },
 }
 
 /**
@@ -125,6 +161,9 @@ class AppResourcePluginService {
   private readonly markItDownResolver: AppResourceResolver<MarkItDownLaunchSpec>
   private readonly computerUseResolver: AppResourceResolver<ComputerHelperLaunchSpec>
   private readonly whisperResolver: AppResourceResolver<WhisperRuntimeSpec>
+  private readonly lanceDbResolver: AppResourceResolver<ModulePluginRuntimeSpec>
+  private readonly claudeAgentResolver: AppResourceResolver<ModulePluginRuntimeSpec>
+  private readonly chatGptResolver: AppResourceResolver<ChatGptPluginRuntimeSpec>
   private readonly disabledPlugins: () => readonly AppResourcePluginId[]
   private readonly installState: (
     id: AppResourcePluginId
@@ -140,6 +179,9 @@ class AppResourcePluginService {
     this.markItDownResolver = dependencies.markItDownResolver ?? markItDownBinaryResolver
     this.computerUseResolver = dependencies.computerUseResolver ?? computerHelperResolver
     this.whisperResolver = dependencies.whisperResolver ?? whisperRuntimeResolver
+    this.lanceDbResolver = dependencies.lanceDbResolver ?? lanceDbPluginResolver
+    this.claudeAgentResolver = dependencies.claudeAgentResolver ?? claudeAgentPluginResolver
+    this.chatGptResolver = dependencies.chatGptResolver ?? chatGptPluginResolver
     this.disabledPlugins = dependencies.disabledPlugins ?? (() => [])
     this.installState = dependencies.installState ?? (() => null)
     this.userInstallRoot =
@@ -174,6 +216,13 @@ class AppResourcePluginService {
         toComputerUseRuntime
       ),
       this.describePlugin('whisper', this.resolvePhysical(this.whisperResolver), toWhisperRuntime),
+      this.describePlugin('lancedb', this.resolvePhysical(this.lanceDbResolver), toModuleRuntime),
+      this.describePlugin(
+        'claude-agent',
+        this.resolvePhysical(this.claudeAgentResolver),
+        toModuleRuntime
+      ),
+      this.describePlugin('chatgpt', this.resolvePhysical(this.chatGptResolver), toChatGptRuntime),
     ]
     return {
       generatedAt: this.now(),
@@ -291,6 +340,22 @@ function toWhisperRuntime(spec: WhisperRuntimeSpec): AppResourcePluginRuntime {
   return {
     packageRoot: spec.packageRoot,
     command: spec.command,
+    version: spec.version,
+  }
+}
+
+function toModuleRuntime(spec: ModulePluginRuntimeSpec): AppResourcePluginRuntime {
+  return {
+    packageRoot: spec.packageRoot,
+    moduleEntry: spec.moduleEntry,
+    version: spec.version,
+  }
+}
+
+function toChatGptRuntime(spec: ChatGptPluginRuntimeSpec): AppResourcePluginRuntime {
+  return {
+    packageRoot: spec.packageRoot,
+    moduleEntry: spec.extensionRoot,
     version: spec.version,
   }
 }

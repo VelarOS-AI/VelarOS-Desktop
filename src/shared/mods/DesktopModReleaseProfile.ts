@@ -1,19 +1,33 @@
-import { BrowserModId } from '@velaros-ai/browser/core/contracts'
 import { compact, isBoolean, isEmpty, isRecord } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 import releaseProfileJson from '../../../resources/mods/release-mods.json'
 
 const ScheduledTasksModId = 'velaros.scheduled-tasks' as const
+const FlaggedTasksModId = 'velaros.flagged-tasks' as const
+const OfficeModId = 'velaros.office' as const
+const ComputerUseModId = 'velaros.computer-use' as const
+const WebSearchModId = 'velaros.web-search' as const
+const ImageGenerationModId = 'velaros.image-generation' as const
+const VideoGenerationModId = 'velaros.video-generation' as const
+const CliConnectorsModId = 'velaros.cli-connectors' as const
 
 /**
  * 可由 Desktop 发布清单决定是否随正式版交付的官方 Mod 闭集。
  *
- * System / Project / Web Agent Bridge 属宿主必需件，不进入这份名单，也不允许
- * 发布配置把它们裁掉。新增可选官方 Mod 必须先扩充此闭集；release-mods.json 少一项时门禁会
- * 直接失败，避免新能力仅因注册进 Composition 就意外进入正式版。
+ * 首次启动的 System / Project / Memory / Browser 与两个隐藏宿主适配器不进入这份名单。
+ * 其余官方 Mod 默认只发布到远端 Mod 市场；显式设为 true 才会随某个定制发行包内置。
  */
-export const DesktopConfigurableBundledModIds = [BrowserModId, ScheduledTasksModId] as const
+export const DesktopConfigurableBundledModIds = [
+  FlaggedTasksModId,
+  OfficeModId,
+  ComputerUseModId,
+  WebSearchModId,
+  ImageGenerationModId,
+  VideoGenerationModId,
+  CliConnectorsModId,
+  ScheduledTasksModId,
+] as const
 
 export type DesktopConfigurableBundledModId = (typeof DesktopConfigurableBundledModIds)[number]
 

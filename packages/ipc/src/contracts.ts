@@ -222,6 +222,7 @@ import type {
   ScreenRecordingPermissionStatus,
   SessionMemoryCaptureState,
   SystemBackgroundTasksChangedEvent,
+  SystemDownloadOfficialModRequest,
   SystemInstallModResult,
   SystemInstallScannedModArchiveRequest,
   SystemLocalAttachmentFileRequest,
@@ -232,6 +233,7 @@ import type {
   SystemLocalSpeechTranscriptionResult,
   SystemModArchiveScanReport,
   SystemModOverview,
+  SystemOfficialModMarketCatalog,
   SystemNotificationPermissionStatus,
   SystemPathActionRequest,
   SystemRelaunchAppRequest,
@@ -421,10 +423,7 @@ export type IpcRequestContracts = {
   >
   [IpcChannel.Account_SignOut]: IpcRequestContract<void, Result<void>>
   [IpcChannel.Account_GetSnapshot]: IpcRequestContract<void, Result<CloudAccountSnapshot>>
-  [IpcChannel.Account_GetRewards]: IpcRequestContract<
-    void,
-    Result<CloudAccountRewardsSnapshot>
-  >
+  [IpcChannel.Account_GetRewards]: IpcRequestContract<void, Result<CloudAccountRewardsSnapshot>>
   [IpcChannel.Account_GetPublicModelCostCatalog]: IpcRequestContract<
     void,
     Result<ModelPricingCatalog>
@@ -782,6 +781,14 @@ export type IpcRequestContracts = {
     Result<DesktopSpaceOverview>
   >
   [IpcChannel.System_ListMods]: IpcRequestContract<void, Result<SystemModOverview>>
+  [IpcChannel.System_ListOfficialModMarket]: IpcRequestContract<
+    void,
+    Result<SystemOfficialModMarketCatalog>
+  >
+  [IpcChannel.System_DownloadOfficialMod]: IpcRequestContract<
+    SystemDownloadOfficialModRequest,
+    Result<SystemModArchiveScanReport>
+  >
   [IpcChannel.System_SetModEnabled]: IpcRequestContract<
     SystemSetModEnabledRequest,
     Result<SystemSetModEnabledResult>

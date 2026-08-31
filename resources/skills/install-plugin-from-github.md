@@ -1,6 +1,6 @@
 ---
 name: 从 GitHub 安装资源插件
-description: 当用户想手动安装/修复 CodeGraph、MarkItDown、CloakBrowser 等资源插件（插件市场下载失败或想装自定义版本）时使用：从上游 GitHub/npm 获取运行时产物并放入应用的 plugin-resources 目录。
+description: 当用户想手动安装或修复 CodeGraph、MarkItDown 等资源插件（插件市场下载失败或想装自定义版本）时使用：从上游 GitHub/npm 获取运行时产物并放入应用的 plugin-resources 目录。
 spaces: system
 version: 1.0.0
 ---
@@ -49,19 +49,6 @@ python3 -m venv venv
 ```
 
 然后写 `bin/markitdown` 启动脚本调用 `venv/bin/python -c` 加载 markitdown console entry。
-
-### CloakBrowser（tool 目录：`cloakbrowser`）
-
-```
-cloakbrowser/cloakbrowser-<platform>-<arch>/
-├── package.json        # dependencies: cloakbrowser + playwright-core
-├── node_modules/cloakbrowser/…   # npm/bun install 产物
-└── cache/              # cloakbrowser install 下载的浏览器二进制
-```
-
-来源：npm 包 `cloakbrowser`（GitHub: CloakHQ/cloakbrowser）。在包目录里执行
-`bun install --production`（或 npm），再执行 `bunx cloakbrowser install`
-（环境变量 `CLOAKBROWSER_CACHE_DIR=<包目录>/cache`）。
 
 ## 操作步骤
 

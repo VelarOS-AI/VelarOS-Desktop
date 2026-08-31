@@ -1,10 +1,11 @@
-import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk'
 import { AppError } from '@velaros-ai/core/error'
 import { ProjectCodeQuerySchema, ProjectToolNames } from '@velaros-ai/project'
 import type { ProjectToolContext } from '@velaros-ai/project/agent'
 import { z } from 'zod'
 
 import { desktopProjectCodeQuery } from '../../../project/main/code/ProjectCodeQuery'
+
+import type { ClaudeAgentSdkModule } from './ClaudeAgentSdkPlugin'
 
 const ProjectCodeToolWireName = 'project_query_code'
 const ProjectCodeToolDescription =
@@ -47,13 +48,16 @@ class DesktopAgentExtensionTools {
     ]
   }
 
-  public claudeServer(projectRoot: string): ReturnType<typeof createSdkMcpServer> {
-    return createSdkMcpServer({
+  public claudeServer(
+    projectRoot: string,
+    sdk: ClaudeAgentSdkModule
+  ): ReturnType<ClaudeAgentSdkModule['createSdkMcpServer']> {
+    return sdk.createSdkMcpServer({
       name: 'velaros-desktop',
       version: '1.0.0',
       instructions: 'Read-only project structure tools contributed by VelarOS Desktop.',
       tools: [
-        tool(
+        sdk.tool(
           this.wireName,
           ProjectCodeToolDescription,
           ProjectCodeSearchShape,
@@ -73,7 +77,9 @@ class DesktopAgentExtensionTools {
 
   public async execute(projectRoot: string, toolName: string, value: unknown): Promise<unknown> {
     if (!this.matches(toolName))
-      throw new AppError('NOT_FOUND', `未知的 Desktop 扩展工具：${toolName}`, undefined, { toolName })
+      throw new AppError('NOT_FOUND', `未知的 Desktop 扩展工具：${toolName}`, undefined, {
+        toolName,
+      })
     const input = z.object(ProjectCodeSearchShape).parse(value)
     const query = ProjectCodeQuerySchema.parse({
       action: 'search_symbols',
@@ -82,7 +88,9 @@ class DesktopAgentExtensionTools {
       limit: input.limit ?? 30,
     })
     if (query.action !== 'search_symbols')
-      throw new AppError('INVARIANT', '不支持的项目代码查询类型。', undefined, { action: query.action })
+      throw new AppError('INVARIANT', '不支持的项目代码查询类型。', undefined, {
+        action: query.action,
+      })
     // 这个入口只暴露 search_symbols，其实现只读 getRootPath。其余 Project 上下文属于
     // 编辑/命令工具，外部引擎已有原生工具，因此不在这里复制或伪造。
     const context = {

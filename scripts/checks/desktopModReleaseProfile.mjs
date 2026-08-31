@@ -12,6 +12,7 @@ import { AgentEnginesModId } from '../../src/mods/agent-engines/index.ts'
 import { BrowserModId } from '../../src/mods/browser/index.ts'
 import { createDesktopBundledAgentModSelection } from '../../src/mods/catalog.ts'
 import { DesktopOfficialModIds } from '../../src/mods/identityCatalog.ts'
+import { WebAgentBridgeModId } from '../../src/mods/web-agent-bridge/index.ts'
 
 const publishedIds = listPublishedDesktopOptionalModIds(desktopModReleaseProfile)
 const excludedIds = DesktopConfigurableBundledModIds.filter((id) => !publishedIds.includes(id))
@@ -21,7 +22,7 @@ console.log(`  发布：${publishedIds.join(', ') || '无'}`)
 console.log(`  排除：${excludedIds.join(', ') || '无'}`)
 
 const developmentSelection = createDesktopBundledAgentModSelection({
-  includeUnpublishedOptionalMods: true,
+  includeDevelopmentMarketMods: true,
 })
 const bundledIds = new Set(developmentSelection.bundledPacks.map((pack) => pack.id))
 if (
@@ -30,13 +31,28 @@ if (
 ) {
   throw new Error('identityCatalog 与 bundled pack/release catalog 必须同构')
 }
-if (!bundledIds.has(BrowserModId) || !bundledIds.has(AgentEnginesModId)) {
-  throw new Error('Browser 与外部 Agent 引擎必须作为内置 Mod 进入构建图')
+if (
+  !bundledIds.has(BrowserModId) ||
+  !bundledIds.has(AgentEnginesModId) ||
+  !bundledIds.has(WebAgentBridgeModId)
+) {
+  throw new Error('Browser 与两个轻量外部能力适配器必须进入宿主构建图')
 }
-for (const modId of DesktopOfficialModIds) {
-  if (!developmentSelection.optionalBundledModIds.has(modId)) {
-    throw new Error(`${modId} 是官方 Mod，当前构建交付时必须在 Mods 页可见可停`)
-  }
+if (developmentSelection.optionalBundledModIds.has(AgentEnginesModId)) {
+  throw new Error('Agent Engines 是 Claude 插件的宿主适配器，不能在 Mods 页重复露面')
+}
+if (developmentSelection.optionalBundledModIds.has(WebAgentBridgeModId)) {
+  throw new Error('Web Agent Bridge 是 ChatGPT 插件的宿主适配器，不能在 Mods 页重复露面')
+}
+
+const productionSelection = createDesktopBundledAgentModSelection({
+  includeDevelopmentMarketMods: false,
+})
+if (
+  excludedIds.some((id) => productionSelection.bundledModIds.includes(id)) ||
+  excludedIds.some((id) => !productionSelection.marketModIds.has(id))
+) {
+  throw new Error('正式版市场 Mod 不得随包，并且必须进入远端 Mod 市场身份集合')
 }
 
 const identityCatalogSource = readFileSync(
@@ -65,4 +81,5 @@ if (!rendererCatalogSource.includes("from './identityCatalog'")) {
 
 console.log(`  同构：${DesktopOfficialModIds.length} 个官方 Mod 的 identity / bundled catalog 一致`)
 console.log('  隔离：renderer 只经 identityCatalog 校验身份，不导入 bundled catalog')
-console.log(`  露面：当前构建交付的官方 Mod 全部可单独启停（${DesktopOfficialModIds.join(', ')}）`)
+console.log(`  Mod 页：${[...developmentSelection.optionalBundledModIds].join(', ')}`)
+console.log(`  远端市场：${[...productionSelection.marketModIds].join(', ') || '无'}`)

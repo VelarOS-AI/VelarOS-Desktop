@@ -424,13 +424,6 @@ export interface ToolBrowserRuntimeApi {
     options?: Record<string, unknown>,
     abortSignal?: AbortSignal
   ) => Promise<BrowserPageWindowState>
-  /** 启动后台 CloakBrowser 页面并挂接为当前 session 的页面 driver。 */
-  launchBackgroundBrowserPage?: (
-    sessionId: string,
-    context: BrowserSiteContext,
-    options?: Record<string, unknown>,
-    abortSignal?: AbortSignal
-  ) => Promise<BrowserPageWindowState>
   /** 每回合浏览器上下文快照：同步读取缓存态，供消息发送路径与工具结果增强使用。 */
   getTurnContextSnapshot?: (sessionId: string) => Nullable<BrowserTurnContextSnapshot>
   /** 应用退出或运行时重建时释放全部 browser 资源。 */

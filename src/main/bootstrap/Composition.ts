@@ -66,6 +66,7 @@ import {
 import { DesktopAgentModRuntime } from '../kernel/AgentModRuntime'
 import type { ModCapabilityBrokerPorts } from '../kernel/ModCapabilityBroker'
 import { DesktopModService } from '../kernel/ModService'
+import { OfficialModMarketClient } from '../kernel/OfficialModMarketClient'
 import { wireKnowledgeProjectSync } from '../knowledge/ProjectSyncWiring'
 import { createKnowledgeRuntime } from '../knowledge/Runtime'
 import { KnowledgeService } from '../knowledge/Service'
@@ -289,17 +290,16 @@ class MainComposition {
       },
     })
     /**
-     * 发布清单只裁可选官方 Mod；基础设施恒随包。DEV 装全量以便继续开发，真正的打包应用严格
-     * 消费 resources/mods/release-mods.json。配置与源码同 commit，产物身份不会被临时环境变量分叉。
-     *
-     * 未发布官方 id 仍被保留：生产安装器不能靠磁盘 pack 用同 id 绕回已经排除的能力。
+     * 正式版只携带首次使用的核心 Mod 与轻量插件适配器；其余官方 Mod 进入远端市场。
+     * DEV 装全量以便继续开发，打包应用严格消费 resources/mods/release-mods.json。
+     * 市场身份只能由经过官方签名的 pack 激活，不能用同 id 的本地目录替代。
      */
     const bundledModSelection = createDesktopBundledAgentModSelection({
-      includeUnpublishedOptionalMods: !app.isPackaged,
+      includeDevelopmentMarketMods: !app.isPackaged,
     })
-    const { bundledPacks, optionalBundledModIds, unpublishedBundledModIds } = bundledModSelection
+    const { runtimePacks, bundledPacks, optionalBundledModIds, marketModIds } = bundledModSelection
     const modMainContributions = selectDesktopBundledModMainContributions(
-      bundledModSelection.bundledModIds
+      runtimePacks.map(({ id }) => id)
     )
     const resolveContributedPublicOperation = createDesktopModContributedPublicCapabilityResolver({
       contributions: modMainContributions,
@@ -313,7 +313,7 @@ class MainComposition {
       undefined,
       bundledPacks,
       optionalBundledModIds,
-      unpublishedBundledModIds
+      marketModIds
     )
     const agentModRuntime = new DesktopAgentModRuntime({
       versions: {
@@ -324,7 +324,7 @@ class MainComposition {
       // 信任级由安装器盖章（验签通过才是 marketplace-signed），Loader 读到的 manifest 里
       // 那一栏因此是宿主的判定而不是 pack 作者的自述——T3 原生档的门这才关得住。
       reader: createDesktopAgentModPackReader(
-        bundledPacks,
+        runtimePacks,
         (packDirectory) => agentModPackStore.resolveDiskTrust(packDirectory),
         {
           broker: modPermissionBroker,
@@ -539,6 +539,11 @@ class MainComposition {
     // 两个市场，一个安装器：市场只管清单 / 下载 / 校验和，落盘全部走 modService.installStagedPack
     // （版本化寻址 + 一档回滚 + 两段式卸载）。构造放在 modService 之后是**依赖方向**的要求。
     const { skillMarketClient, customAgentMarketClient } = assembleModMarkets(modService)
+    const officialModMarketClient = new OfficialModMarketClient({
+      installer: modService,
+      marketModIds,
+      cacheRoot: () => storagePathService.getOfficialModMarketCacheDir(),
+    })
     // 壳 UI 贡献的 `invoke-capability` 出口（蓝图 10.4）：四个端口在这里绑到真实的进程内
     // Kernel 与 mod 门面上——权限判定走 host 自己的 Ring 0 broker（未注入策略 = 默认 deny），
     // 装配层不提供任何「临时放行」的替代实现。
@@ -608,6 +613,7 @@ class MainComposition {
       bundledSkillProvider,
       customAgentFileStore,
       modSubAgentTypeProvider,
+      officialModMarketClient,
       customAgentMarketClient,
       skillMarketClient,
       appResourcePluginInstaller: account.appResourcePluginInstaller,

@@ -99,7 +99,6 @@ export default defineConfig(({ mode }) => {
           external: (id: string) =>
             id === 'electron' ||
             id === '@napi-rs/canvas' ||
-            id === 'gpt-tokenizer/encoding/o200k_base' ||
             id === '@colbymchenry/codegraph' ||
             id.startsWith('@colbymchenry/codegraph-') ||
             id.startsWith('@modelcontextprotocol/sdk'),
@@ -108,6 +107,7 @@ export default defineConfig(({ mode }) => {
       resolve: {
         extensions: ['.ts', '.tsx', '.mts', '.js', '.mjs', '.json'],
         alias: {
+          '@lancedb/lancedb': resolve('src/main/knowledge/LanceDbPlatformAdapter.ts'),
           '@velaros/ipc': resolve('packages/ipc/src'),
           '@main': resolve('src/main'),
           '@mods': resolve('src/mods'),

@@ -44,6 +44,9 @@ const PluginToolDirs = {
   markitdown: 'markitdown',
   computeruse: 'computer-use',
   whisper: 'whisper',
+  lancedb: 'lancedb',
+  'claude-agent': 'claude-agent',
+  chatgpt: 'chatgpt',
 } satisfies Record<AppResourcePluginId, string>
 
 interface AppResourcePluginInstallerDependencies {

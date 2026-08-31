@@ -1,4 +1,3 @@
-
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
@@ -22,6 +21,9 @@ void describe('AppResourcePluginService marketplace catalog', () => {
       markItDownResolver: missingResolver,
       computerUseResolver: missingResolver,
       whisperResolver: missingResolver,
+      lanceDbResolver: missingResolver,
+      claudeAgentResolver: missingResolver,
+      chatGptResolver: missingResolver,
       now: () => 123,
     })
 
@@ -39,5 +41,4 @@ void describe('AppResourcePluginService marketplace catalog', () => {
       assert.equal(plugin.installSource, 'not-installed')
     }
   })
-
 })

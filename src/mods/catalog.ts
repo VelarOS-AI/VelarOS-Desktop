@@ -53,7 +53,7 @@ export interface DesktopBundledModCatalogEntry {
   readonly createDefinition: BundledModFactory
   /** required 不受发行清单裁剪；release-configurable 必须在 release-mods.json 显式决定。 */
   readonly releasePolicy: DesktopBundledModReleasePolicy
-  /** hidden 仅留给宿主/私有构建基础件；正式官方 Mod 均在 Mods 页可单独启停。 */
+  /** hidden 仅留给轻量宿主适配器；普通功能 Mod 在 Mods 页按安装状态管理。 */
   readonly userVisibility: DesktopBundledModUserVisibility
 }
 
@@ -73,7 +73,7 @@ const RequiredBundledModCatalog = Object.freeze([
   {
     id: FlaggedTasksModId,
     createDefinition: createFlaggedTasksBundledModDefinition,
-    releasePolicy: 'required',
+    releasePolicy: 'release-configurable',
     // 停用后建议任务工具与结果卡一起退场。
     userVisibility: 'mods-page',
   },
@@ -85,44 +85,50 @@ const RequiredBundledModCatalog = Object.freeze([
     userVisibility: 'mods-page',
   },
   {
+    id: BrowserModId,
+    createDefinition: createBrowserBundledModDefinition,
+    releasePolicy: 'required',
+    userVisibility: 'mods-page',
+  },
+  {
     id: OfficeModId,
     createDefinition: createOfficeBundledModDefinition,
-    releasePolicy: 'required',
+    releasePolicy: 'release-configurable',
     // 停用后 Office 输入栏入口、工具与文档预览贡献一起退场。
     userVisibility: 'mods-page',
   },
   {
     id: ComputerUseModId,
     createDefinition: createComputerUseBundledModDefinition,
-    releasePolicy: 'required',
+    releasePolicy: 'release-configurable',
     // 停用后 Computer Use 输入栏入口与工具退场；平台资源仍独立管理。
     userVisibility: 'mods-page',
   },
   {
     id: WebSearchModId,
     createDefinition: createWebSearchBundledModDefinition,
-    releasePolicy: 'required',
+    releasePolicy: 'release-configurable',
     // 联网搜索依赖用户选择第三方服务并配置密钥，是明确的用户级能力 Mod，不是宿主基础设施。
     userVisibility: 'mods-page',
   },
   {
     id: ImageGenerationModId,
     createDefinition: createImageGenerationBundledModDefinition,
-    releasePolicy: 'required',
+    releasePolicy: 'release-configurable',
     // 第三方图像服务与用户密钥都由用户管理；需要时由用户从 Mods 页开启。
     userVisibility: 'mods-page',
   },
   {
     id: VideoGenerationModId,
     createDefinition: createVideoGenerationBundledModDefinition,
-    releasePolicy: 'required',
+    releasePolicy: 'release-configurable',
     // 视频生成同样是外部计费服务，不属于宿主内部基础设施。
     userVisibility: 'mods-page',
   },
   {
     id: CliConnectorsModId,
     createDefinition: createCliConnectorsBundledModDefinition,
-    releasePolicy: 'required',
+    releasePolicy: 'release-configurable',
     // 第三方 CLI 的发现、安装与授权由用户决定；标准工具装配仍走 Mod，但必须可见可停。
     userVisibility: 'mods-page',
   },
@@ -130,40 +136,27 @@ const RequiredBundledModCatalog = Object.freeze([
     id: AgentEnginesModId,
     createDefinition: createAgentEnginesBundledModDefinition,
     releasePolicy: 'required',
-    // Claude Code / Codex 是外部执行引擎接入，不属于 Desktop 内部运行基础设施。
-    userVisibility: 'mods-page',
+    // 只保留轻量宿主适配器；Claude SDK/CLI 由插件市场安装，不在 Mods 页重复露面。
+    userVisibility: 'hidden',
   },
   {
     id: WebAgentBridgeModId,
     createDefinition: createWebAgentBridgeBundledModDefinition,
     releasePolicy: 'required',
-    // 网页会话桥接依赖外部浏览器扩展与显式配对，是用户管理的外部接入能力。
+    // 只保留轻量宿主适配器；ChatGPT 扩展资源由插件市场安装。
+    userVisibility: 'hidden',
+  },
+  {
+    id: ScheduledTasksModId,
+    createDefinition: createScheduledTasksBundledModDefinition,
+    releasePolicy: 'release-configurable',
     userVisibility: 'mods-page',
   },
 ] satisfies readonly DesktopBundledModCatalogEntry[])
 
-/** 可配置闭集与发布清单的 id 联合逐项同构；新增一端未补另一端会直接编译失败。 */
-const ConfigurableBundledModCatalog = Object.freeze({
-  [BrowserModId]: {
-    id: BrowserModId,
-    createDefinition: createBrowserBundledModDefinition,
-    releasePolicy: 'release-configurable',
-    // Browser 是可裁剪的官方工作区 Mod；当前构建交付时必须可见可停。
-    userVisibility: 'mods-page',
-  },
-  [ScheduledTasksModId]: {
-    id: ScheduledTasksModId,
-    createDefinition: createScheduledTasksBundledModDefinition,
-    releasePolicy: 'release-configurable',
-    // 定时任务不是 Desktop 基础设施；开发版可从 Mods 页显式启用，正式发行默认不携带。
-    userVisibility: 'mods-page',
-  },
-} satisfies Record<DesktopConfigurableBundledModId, DesktopBundledModCatalogEntry>)
-
 /** 正式 Desktop 内置 Mod 的唯一具体名单。 */
 const DesktopOfficialBundledModCatalog: readonly DesktopBundledModCatalogEntry[] = Object.freeze([
   ...RequiredBundledModCatalog,
-  ...DesktopConfigurableBundledModIds.map((id) => ConfigurableBundledModCatalog[id]),
 ])
 
 const bundledCatalogIds = new Set(DesktopOfficialBundledModCatalog.map(({ id }) => id))
@@ -182,13 +175,15 @@ export const DesktopBundledModCatalog: readonly DesktopBundledModCatalogEntry[] 
 ])
 
 export interface DesktopBundledAgentModSelection {
+  /** 编译进宿主的轻量官方定义；市场安装包只激活这里已有的安全绑定，不加载任意主进程 JS。 */
+  readonly runtimePacks: readonly DesktopBundledAgentModDefinition[]
   readonly bundledPacks: readonly DesktopBundledAgentModDefinition[]
   /** 与 bundledPacks 同序的环境中立身份；main/renderer 各自据此选择本环境贡献。 */
   readonly bundledModIds: readonly string[]
-  /** userVisibility=mods-page 的已交付 Mod 可被普通用户启停；官方 Mod 均属此类。 */
+  /** userVisibility=mods-page 的已交付 Mod 可被普通用户启停；隐藏宿主适配器不进入此集合。 */
   readonly optionalBundledModIds: ReadonlySet<string>
-  /** 正式版保留身份但不交付的官方 Mod；安装器不得用同 id 的磁盘 pack 绕回。 */
-  readonly unpublishedBundledModIds: ReadonlySet<string>
+  /** 正式版不随包、需要从远端 Mod 市场安装的官方 Mod。 */
+  readonly marketModIds: ReadonlySet<string>
   /** 需要接宿主端口的 Mod 身份也由同一个 catalog selection 提供，Composition 不另列名单。 */
   readonly serviceModIds: Readonly<{
     scheduledTasks: typeof ScheduledTasksModId
@@ -203,33 +198,38 @@ export interface DesktopBundledAgentModSelection {
  * 发布、普通用户可见性和工厂均从同一 catalog entry 派生。
  */
 export function createDesktopBundledAgentModSelection(options: {
-  includeUnpublishedOptionalMods: boolean
+  includeDevelopmentMarketMods: boolean
 }): DesktopBundledAgentModSelection {
   const publishedIds = new Set<string>(listPublishedDesktopOptionalModIds())
   const includedEntries = DesktopBundledModCatalog.filter(
     ({ id, releasePolicy }) =>
-      releasePolicy === 'required' || options.includeUnpublishedOptionalMods || publishedIds.has(id)
+      releasePolicy === 'required' || options.includeDevelopmentMarketMods || publishedIds.has(id)
   )
-  const unpublishedIds = options.includeUnpublishedOptionalMods
+  const marketIds = options.includeDevelopmentMarketMods
     ? []
     : DesktopConfigurableBundledModIds.filter((id) => !publishedIds.has(id))
 
+  const materialize = ({ id, createDefinition }: DesktopBundledModCatalogEntry) => {
+    const definition = createDefinition()
+    const defaultEnabled = DesktopOfficialModIdSet.has(id)
+      ? DesktopFirstUseEnabledModIdSet.has(id)
+      : definition.defaultEnabled
+    return Object.freeze({ ...definition, defaultEnabled })
+  }
+  const runtimePacks = DesktopBundledModCatalog.map(materialize)
+
   return Object.freeze({
-    bundledPacks: includedEntries.map(({ id, createDefinition }) => {
-      const definition = createDefinition()
-      // 私有构建贡献沿用自己的声明；官方产品面只认上方的最小 allow-list。
-      const defaultEnabled = DesktopOfficialModIdSet.has(id)
-        ? DesktopFirstUseEnabledModIdSet.has(id)
-        : definition.defaultEnabled
-      return Object.freeze({ ...definition, defaultEnabled })
-    }),
+    runtimePacks,
+    bundledPacks: includedEntries.map(
+      (entry) => runtimePacks.find((pack) => pack.id === entry.id) ?? materialize(entry)
+    ),
     bundledModIds: includedEntries.map(({ id }) => id),
     optionalBundledModIds: new Set(
       includedEntries
         .filter(({ userVisibility }) => userVisibility === 'mods-page')
         .map(({ id }) => id)
     ),
-    unpublishedBundledModIds: new Set(unpublishedIds),
+    marketModIds: new Set(marketIds),
     serviceModIds: Object.freeze({
       scheduledTasks: ScheduledTasksModId,
       webAgentBridge: WebAgentBridgeModId,

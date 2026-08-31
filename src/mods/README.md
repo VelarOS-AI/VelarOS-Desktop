@@ -26,7 +26,8 @@
 3. Mod 可以依赖 Host 公共端口；跨 Mod 只能依赖对方公开入口或共享契约，不能反向偷取私有文件。
 4. 外部 `.velarmod` 默认是声明式能力包。`main/` 是随 Desktop 编译的受信官方代码，不能据此
    推导第三方包拥有任意 Node/Electron 执行权。
-5. 正式发行是否携带可选官方 Mod 由 `resources/mods/release-mods.json` 唯一决定；源码存在不等于内置。
+5. 正式发行只携带核心 Mod 与轻量插件适配器；其余官方 Mod 由
+   `resources/mods/release-mods.json` 决定随定制包交付或发布到远端 Mod 市场。
 6. `identityCatalog.ts` 是 main/renderer 都能读取的环境中立官方身份目录；它只导入各
    Mod `identity.ts`，不得导入 manifest、bindings 或 contribution。`catalog.ts` 是 bundled pack /
    release 工厂目录，会物化 manifest 与 bindings，只供 main/构建侧消费。`mainCatalog.ts`、
@@ -37,15 +38,16 @@
 8. `codeViewerPreviewRenderers` 等 renderer 扩展也必须由 Mod contribution 注册。文件
    查看器只消费注册表，不得静态识别 Office 或其他具体格式实现。
 
-当前官方 Mod：`system`、`project`、`browser`、`memory`、
-`web-search`、`image-generation`、`video-generation`、`office`、`computer-use`、`agent-engines`、`web-agent-bridge`、
-`scheduled-tasks`、`flagged-tasks`、`cli-connectors`。其中 Browser 是隐藏的可信内置实验；Scheduled Tasks 是开发期
-可安装 Mod，正式发行默认不携带。Memory、Office 与 Computer Use
-当前都是随产品交付但不在 Mods 页重复展示的标准能力 Mod。产品壳内置官方问题反馈 Skill 与
-`feedback:submit` 工具，并在用户确认后上传本机脱敏的诊断 ZIP。Web Search、图片生成与视频生成
-依赖用户选择第三方服务并配置密钥，会在 Mods 页显示并各自拥有独立设置页；Office 贡献文档工具与预览渲染器，Computer Use 贡献工具与权限
-组合；Computer Use 依赖的平台 runtime 仍由设置里的资源插件独立下载。Flagged Tasks 与
-CLI Connectors 也作为隐藏的必需官方 Mod 随产品交付：前者拥有 `task:flag`、问题账本服务、
-Flagged Task IPC 与 `flaggedTaskSuggestion` 对话卡（语义是建议另行处理的项目问题，不是待办/定时任务）；后者拥有
-连接器 registry、连接器工具、设置区与连接器 IPC。Agent / Kernel / chat 执行主链和
-`src/main/ports/cli/**` 的共享 CLI 进程端口仍属于 Host，不因两项能力 Mod 化而下放。
+当前官方 Mod：`system`、`project`、`browser`、`memory`、`web-search`、`image-generation`、
+`video-generation`、`office`、`computer-use`、`agent-engines`、`web-agent-bridge`、
+`scheduled-tasks`、`flagged-tasks`、`cli-connectors`。
+
+- 默认随包并首次启用：System、Project、Memory、Browser。
+- 随包的隐藏轻量适配器：Agent Engines、Web Agent Bridge。它们只把已安装资源插件接入宿主，
+  Claude Agent 与 ChatGPT 的资源由插件市场交付。
+- 默认从 Mod 市场按需下载：Flagged Tasks、Office、Computer Use、Web Search、图片生成、
+  视频生成、CLI Connectors、Scheduled Tasks。
+
+市场 Mod 仍使用静态编译进宿主的安全 bindings；下载包负责身份、版本、权限与签名，不允许把任意
+主进程 JavaScript 注入 Electron。Agent / Kernel / chat 执行主链和 `src/main/ports/cli/**`
+的共享 CLI 进程端口属于 Host。

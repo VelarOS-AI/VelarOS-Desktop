@@ -23,7 +23,12 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const resourcesRoot = resolveGeneratedPath(repoRoot, 'electron', 'resources')
 const outputRoot = resolveGeneratedPath(repoRoot, 'plugins')
 const platformKey = `${process.platform}-${process.arch}`
-const requestedPluginIds = new Set(process.argv.slice(2).map((id) => id.trim()).filter(Boolean))
+const requestedPluginIds = new Set(
+  process.argv
+    .slice(2)
+    .map((id) => id.trim())
+    .filter(Boolean)
+)
 
 // 插件 id → build/electron/resources 下的一级目录（目录内为平台包，可能带 npm scope 层级）。
 // 多数插件 id === 目录名；computeruse 的目录名是 computer-use，单独映射。
@@ -47,7 +52,7 @@ async function findPackageManifest(toolRoot) {
     const relative = stack.pop()
     const current = join(toolRoot, relative)
     const manifestPath = join(current, 'package.json')
-    if (relative && (await exists(manifestPath))) return manifestPath
+    if (await exists(manifestPath)) return manifestPath
 
     const entries = await readdir(current, { withFileTypes: true }).catch(() => [])
     for (const entry of entries) {

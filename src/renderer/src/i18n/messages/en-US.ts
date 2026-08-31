@@ -1549,6 +1549,15 @@ export const enUSMessages = {
     pluginWhisperTitle: 'Local Speech Recognition (Whisper)',
     pluginWhisperDescription:
       'Downloads whisper.cpp and the multilingual small model for offline speech-to-text. Chromium Web Speech remains the fallback when it is not installed.',
+    pluginLanceDbTitle: 'LanceDB Memory Enhancement',
+    pluginLanceDbDescription:
+      'Optional native vector database for semantic knowledge search. Without it, memory and SQLite text search continue to work.',
+    pluginClaudeAgentTitle: 'Claude Agent',
+    pluginClaudeAgentDescription:
+      'Downloads the Claude Agent SDK and the platform-specific Claude executable only when you enable the external Claude runtime.',
+    pluginChatGptTitle: 'ChatGPT',
+    pluginChatGptDescription:
+      'Downloads the browser bridge resources used to connect an authenticated ChatGPT session to VelarOS tools and workspaces.',
     pluginVersion: 'Version {version}',
     pluginUpstreamLink: 'View the upstream open-source project',
     pluginInstallAction: 'Download',
@@ -2025,6 +2034,14 @@ export const enUSMessages = {
     title: 'Mods',
     description:
       'Mods are the flexible customization layer: community-maintained extensions and playful official Mods share one system. Skills, prompts, settings, spaces, and capability composition can all travel as Mods; integrations for mature external open-source projects live under Settings · Plugins.',
+    marketTitle: 'Mod Market',
+    marketDescription:
+      'Download official feature Mods on demand. Source, permissions, and version are shown before installation.',
+    marketLoading: 'Loading the Mod market…',
+    marketUnavailable: 'The Mod market is unavailable. Installed and bundled Mods still work.',
+    marketDownload: 'Download and install',
+    marketUpdate: 'Download update',
+    marketInstalled: 'Installed',
     officialMods: {
       system: {
         title: 'System',

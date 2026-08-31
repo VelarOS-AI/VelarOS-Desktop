@@ -1487,6 +1487,15 @@ export const zhCNMessages = {
     pluginWhisperTitle: '本地语音识别（Whisper）',
     pluginWhisperDescription:
       '下载 whisper.cpp 与多语言 small 模型，在本机离线完成语音转文字；未安装时继续使用 Chromium Web Speech。',
+    pluginLanceDbTitle: 'LanceDB 记忆增强',
+    pluginLanceDbDescription:
+      '按需下载的原生向量数据库，用于知识语义检索；未安装时记忆主干与 SQLite 文本检索仍可正常使用。',
+    pluginClaudeAgentTitle: 'Claude Agent',
+    pluginClaudeAgentDescription:
+      '仅在启用外部 Claude 运行时后下载 Claude Agent SDK 与当前平台的 Claude 可执行文件。',
+    pluginChatGptTitle: 'ChatGPT',
+    pluginChatGptDescription:
+      '按需下载网页桥资源，把已登录的 ChatGPT 会话连接到 VelarOS 的工具与工作区。',
     pluginVersion: '版本 {version}',
     pluginUpstreamLink: '查看上游开源项目',
     pluginInstallAction: '下载',
@@ -1926,6 +1935,13 @@ export const zhCNMessages = {
     title: 'Mods',
     description:
       '灵活的自定义扩展统一由 Mod 承载：社区可以维护，官方也会发布有意思的 Mod。技能、提示词、设置、空间与能力编排都可以按 Mod 组合；成熟外置开源项目的接入则在「设置 · 插件」中提供。',
+    marketTitle: 'Mod 市场',
+    marketDescription: '按需下载官方功能 Mod；安装前会展示来源、权限和版本。',
+    marketLoading: '正在读取 Mod 市场…',
+    marketUnavailable: 'Mod 市场暂时不可用，已安装和随包 Mod 不受影响。',
+    marketDownload: '下载并安装',
+    marketUpdate: '下载更新',
+    marketInstalled: '已安装',
     officialMods: {
       system: {
         title: '系统',

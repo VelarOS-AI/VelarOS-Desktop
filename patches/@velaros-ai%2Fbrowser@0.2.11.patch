@@ -1,0 +1,133 @@
+diff --git a/dist/core/index.d.ts b/dist/core/index.d.ts
+index 8822e52f33b41fd61482d1ee60ff1e98bba75766..12deac33ce53758df8f3b7bb653c6b90c296baec 100644
+--- a/dist/core/index.d.ts
++++ b/dist/core/index.d.ts
+@@ -29,7 +29,6 @@ export * from './BrowserPerformanceTracing.js';
+ export * from './BrowserPlatformCompatibility.js';
+ export * from './BrowserRecipePreview.js';
+ export * from './BrowserRecipeSkeletonBuilder.js';
+-export * from './BrowserResourceRuntime.js';
+ export * from './BrowserRuntimeInternals.js';
+ export * from './BrowserSameViewNavigationBridge.js';
+ export * from './BrowserScreencastRecorder.js';
+@@ -51,7 +50,5 @@ export * from './CdpInteractionEngine.js';
+ export * from './CdpPageDataEngine.js';
+ export * from './CdpScreenshotEngine.js';
+ export * from './CdpWebSocketTransport.js';
+-export * from './CloakBrowserLauncher.js';
+-export * from './CloakBrowserRuntimeResolver.js';
+ export type * from './types.js';
+ //# sourceMappingURL=index.d.ts.map
+diff --git a/dist/core/index.js b/dist/core/index.js
+index 2dc4392b43c87f2dd6f887444834ec3dfef1054d..aa91fc0c9e94436da478c258881cedb63fbe158f 100644
+--- a/dist/core/index.js
++++ b/dist/core/index.js
+@@ -29,7 +29,6 @@ export * from './BrowserPerformanceTracing.js';
+ export * from './BrowserPlatformCompatibility.js';
+ export * from './BrowserRecipePreview.js';
+ export * from './BrowserRecipeSkeletonBuilder.js';
+-export * from './BrowserResourceRuntime.js';
+ export * from './BrowserRuntimeInternals.js';
+ export * from './BrowserSameViewNavigationBridge.js';
+ export * from './BrowserScreencastRecorder.js';
+@@ -51,6 +50,4 @@ export * from './CdpInteractionEngine.js';
+ export * from './CdpPageDataEngine.js';
+ export * from './CdpScreenshotEngine.js';
+ export * from './CdpWebSocketTransport.js';
+-export * from './CloakBrowserLauncher.js';
+-export * from './CloakBrowserRuntimeResolver.js';
+ //# sourceMappingURL=index.js.map
+diff --git a/dist/runtime/BrowserRuntimeTypes.d.ts b/dist/runtime/BrowserRuntimeTypes.d.ts
+index c046a949cd8b5e32189cc3f9919117a5cd8202da..f57eabb0ae5b87885225de2ed4efec879071c9dd 100644
+--- a/dist/runtime/BrowserRuntimeTypes.d.ts
++++ b/dist/runtime/BrowserRuntimeTypes.d.ts
+@@ -65,7 +65,6 @@ export interface BrowserExternalPageLauncher {
+ export interface ElectronBrowserRuntimeOptions {
+     createPageDriver?: BrowserPageDriverFactory;
+     externalBrowserLauncher?: LooseOptional<BrowserExternalPageLauncher>;
+-    backgroundBrowserLauncher?: LooseOptional<BrowserExternalPageLauncher>;
+     /** 可见页面优先使用的操作系统原生指针；返回 false 时由浏览器绘制统一兜底箭头。 */
+     systemPointerDriver?: LooseOptional<BrowserSystemPointerDriver>;
+     onSessionSiteChange?: (sessionId: string, url: string, navigationHistory?: LooseOptional<BrowserNavigationHistoryRestore>) => void;
+diff --git a/dist/runtime/ElectronBrowserRuntime.d.ts b/dist/runtime/ElectronBrowserRuntime.d.ts
+index 60def4e588e2807ec83d3fdbfa1e7dce4d4cee0a..ccd7656fdfef5283cfd289801e3abc0ffe5f1c2d 100644
+--- a/dist/runtime/ElectronBrowserRuntime.d.ts
++++ b/dist/runtime/ElectronBrowserRuntime.d.ts
+@@ -25,8 +25,6 @@ declare class ElectronBrowserRuntime {
+     private createPageDriver;
+     /** 外部浏览器启动器，负责启动 Chrome/Chromium 并返回 page-level CDP driver。 */
+     private externalBrowserLauncher;
+-    /** 后台浏览器启动器，默认使用 CloakBrowser/Playwright，不占用前台 WebView。 */
+-    private backgroundBrowserLauncher;
+     /** 会话和 WebContents 事件管理器。 */
+     private readonly sessionManager;
+     /** 外部浏览器页面会话；当前通过 CDP driver 接入，不依赖 Electron WebContents。 */
+@@ -93,7 +91,6 @@ declare class ElectronBrowserRuntime {
+     presentPage(sessionId: string, context: BrowserSiteContext, webContentsId: number, navigationHistory?: BrowserNavigationHistoryRestore, abortSignal?: AbortSignal): Promise<BrowserPageWindowState>;
+     /** 启动外部 CDP 浏览器窗口并挂接为当前 session 的页面 driver。 */
+     launchExternalBrowserPage(sessionId: string, context: BrowserSiteContext, options?: CdpExternalBrowserLaunchOptions, abortSignal?: AbortSignal): Promise<BrowserPageWindowState>;
+-    launchBackgroundBrowserPage(sessionId: string, context: BrowserSiteContext, options?: CdpExternalBrowserLaunchOptions, abortSignal?: AbortSignal): Promise<BrowserPageWindowState>;
+     private launchBrowserPageWithLauncher;
+     /** 接入外部浏览器页面 driver，用于 CDP/远程浏览器路径复用同一页面协议。 */
+     attachExternalPageDriver(sessionId: string, driver: BrowserPageDriver, options?: {
+diff --git a/dist/runtime/ElectronBrowserRuntime.js b/dist/runtime/ElectronBrowserRuntime.js
+index 176bc9ddaabd72145340e7ed1c0102bc4612f8e2..30c8c58f3aa853e431617e4c94da7128476c879f 100644
+--- a/dist/runtime/ElectronBrowserRuntime.js
++++ b/dist/runtime/ElectronBrowserRuntime.js
+@@ -21,8 +21,8 @@
+ //  - **`activityCoordinator` 是构造期单例依赖**：广播总线由宿主装配注入，刻意**不并入**
+ //    `options` 回调袋——并进去会经 `setOptions` / `setCallbacks` 被反复重放。
+ //
+-// ## 三种页面后端，一条驱动接口（非显然的妥协）
+-// 内嵌 WebContents / 外部 Chrome（CDP）/ 后台 CloakBrowser 都收敛到 `BrowserPageDriver`。
++// ## 两种页面后端，一条驱动接口（非显然的妥协）
++// 内嵌 WebContents / 外部 Chrome（CDP）都收敛到 `BrowserPageDriver`。
+ // 外部会话住 `externalPageSessions`，不占 Electron WebContents。两类会话的状态刷新路径
+ // （`refreshPageDriverSessionState` vs `refreshExternalPageState`）刻意分开：内嵌侧拿得到
+ // Electron 原生事件，外部侧只能靠 CDP 回读，强行合并会让其中一侧退化成轮询。
+@@ -30,7 +30,7 @@ import electron from 'electron';
+ import { AppError } from '@velaros-ai/core/error';
+ import { logRuntime } from '@velaros-ai/core/logger';
+ import { TimerScope } from '@velaros-ai/core/utils/TimerScope';
+-import { BrowserActivityCoordinator, BrowserPageScriptBuilder, BrowserPerformanceOrchestrator, BrowserSessionActionQueue, BrowserTargetRefStore, CdpExternalBrowserLauncher, CloakBrowserLauncher, } from '../core/index.js';
++import { BrowserActivityCoordinator, BrowserPageScriptBuilder, BrowserPerformanceOrchestrator, BrowserSessionActionQueue, BrowserTargetRefStore, CdpExternalBrowserLauncher, } from '../core/index.js';
+ import { getBrowserUrlCandidate, resolveBrowserSearchFallbackUrl, } from '../core/index.js';
+ import { BrowserDiagnosticsRecorder } from './BrowserDiagnosticsRecorder.js';
+ import { BrowserInteractionEngine } from './BrowserInteractionEngine.js';
+@@ -102,8 +102,6 @@ class ElectronBrowserRuntime {
+     createPageDriver;
+     /** 外部浏览器启动器，负责启动 Chrome/Chromium 并返回 page-level CDP driver。 */
+     externalBrowserLauncher;
+-    /** 后台浏览器启动器，默认使用 CloakBrowser/Playwright，不占用前台 WebView。 */
+-    backgroundBrowserLauncher;
+     /** 会话和 WebContents 事件管理器。 */
+     sessionManager;
+     /** 外部浏览器页面会话；当前通过 CDP driver 接入，不依赖 Electron WebContents。 */
+@@ -146,7 +144,6 @@ class ElectronBrowserRuntime {
+         this.createPageDriver = options.createPageDriver ?? createElectronWebContentsBrowserPageDriver;
+         this.externalBrowserLauncher =
+             options.externalBrowserLauncher ?? new CdpExternalBrowserLauncher();
+-        this.backgroundBrowserLauncher = options.backgroundBrowserLauncher ?? new CloakBrowserLauncher();
+         this.interaction.setSystemPointerDriver(options.systemPointerDriver);
+         this.sessionManager = new BrowserSessionManager({
+             callbacks: this.withActivityCallbacks(options),
+@@ -163,9 +160,6 @@ class ElectronBrowserRuntime {
+         if (options.externalBrowserLauncher) {
+             this.externalBrowserLauncher = options.externalBrowserLauncher;
+         }
+-        if (options.backgroundBrowserLauncher) {
+-            this.backgroundBrowserLauncher = options.backgroundBrowserLauncher;
+-        }
+         if ('systemPointerDriver' in options) {
+             this.interaction.setSystemPointerDriver(options.systemPointerDriver);
+         }
+@@ -418,9 +412,6 @@ class ElectronBrowserRuntime {
+     async launchExternalBrowserPage(sessionId, context, options = {}, abortSignal) {
+         return this.launchBrowserPageWithLauncher(sessionId, context, options, this.externalBrowserLauncher, { activate: true, visible: true }, abortSignal);
+     }
+-    async launchBackgroundBrowserPage(sessionId, context, options = {}, abortSignal) {
+-        return this.launchBrowserPageWithLauncher(sessionId, context, options, this.backgroundBrowserLauncher, { activate: false, visible: false }, abortSignal);
+-    }
+     async launchBrowserPageWithLauncher(sessionId, context, options, launcher, behavior, abortSignal) {
+         return this.actionQueue.run(sessionId, async () => {
+             abortSignal?.throwIfAborted();
