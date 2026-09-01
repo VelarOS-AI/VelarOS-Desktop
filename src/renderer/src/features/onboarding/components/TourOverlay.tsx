@@ -534,7 +534,7 @@ export function TourOverlay({
           )}
           <button
             type="button"
-            className={styles.ctaButton}
+            className={cx('ctaButton', isStageMenu && 'stageMenuSkipButton')}
             data-tour-voice-action={isStageMenu ? 'exit' : 'next'}
             onClick={isStageMenu ? skipOnce : handleNext}
           >

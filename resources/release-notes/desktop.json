@@ -3,6 +3,28 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.35",
+      "releasedAt": "2026-09-01",
+      "title": {
+        "zh": "桌面启动与引导细节修复",
+        "en": "Desktop startup and onboarding polish"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "修复生产包 preload 错误内联 Electron 启动器，导致界面无法获得 IPC 桥并在启动时渲染失败的问题。",
+          "将欢迎引导的跳过操作调整为更轻的线框样式，降低次要动作的视觉重量。"
+        ],
+        "en": [
+          "Fixed the production preload bundling the Electron launcher instead of the runtime module, which prevented the renderer from receiving its IPC bridge at startup.",
+          "Restyled the welcome tour skip action as a lighter outline button so the secondary action carries less visual weight."
+        ]
+      }
+    },
+    {
       "version": "0.1.34",
       "releasedAt": "2026-09-01",
       "title": {
@@ -14,7 +36,9 @@
         "en": []
       },
       "fixed": {
-        "zh": ["修复生产包 preload 错误内联 Electron 启动器，导致界面无法获得 IPC 桥并在启动时渲染失败的问题。"],
+        "zh": [
+          "修复生产包 preload 错误内联 Electron 启动器，导致界面无法获得 IPC 桥并在启动时渲染失败的问题。"
+        ],
         "en": [
           "Fixed the production preload bundling the Electron launcher instead of the runtime module, which prevented the renderer from receiving its IPC bridge at startup."
         ]
