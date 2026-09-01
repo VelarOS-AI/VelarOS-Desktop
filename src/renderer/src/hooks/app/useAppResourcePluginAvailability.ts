@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Result } from '@velaros-ai/core/result'
 
-import type { AppResourcePluginCatalog } from '@velaros/ipc'
+import type {
+  AppResourcePluginCatalog,
+  AppResourcePluginSystemPermission,
+} from '@velaros/ipc'
 import { type AppResourcePluginId } from '@velaros/ipc'
 
 import { rendererIpc, rendererIpcAvailable } from '@/ipc'
@@ -46,15 +49,22 @@ function useAppResourcePluginCatalog(): Nullable<AppResourcePluginCatalog> {
 interface AppResourcePluginAvailabilitySnapshot {
   resolved: boolean
   availableIds: ReadonlySet<AppResourcePluginId>
+  registeredSystemPermissions: ReadonlySet<AppResourcePluginSystemPermission>
 }
 
 export function useAppResourcePluginAvailabilitySnapshot(): AppResourcePluginAvailabilitySnapshot {
   const catalog = useAppResourcePluginCatalog()
   return useMemo(
-    () => ({
-      resolved: !!catalog,
-      availableIds: catalog ? getAvailableAppResourcePluginIds(catalog) : new Set(),
-    }),
+    () => {
+      const availablePlugins = catalog?.plugins.filter((plugin) => plugin.status === 'available') ?? []
+      return {
+        resolved: !!catalog,
+        availableIds: catalog ? getAvailableAppResourcePluginIds(catalog) : new Set(),
+        registeredSystemPermissions: new Set(
+          availablePlugins.flatMap((plugin) => plugin.systemPermissions)
+        ),
+      }
+    },
     [catalog]
   )
 }

@@ -94,6 +94,8 @@ interface DesktopModPackView {
    * 授权是安全事实，用户必须能看见「这个我停掉的 mod 手上还攥着 fs:write」并当场撤销。
    */
   grantedPermissions: readonly string[]
+  /** 当前 pack 版本声明的 Ring 0 权限位。 */
+  declaredPermissions: readonly string[]
 }
 
 interface DesktopModOverview {
@@ -146,6 +148,7 @@ function toBundledView(summary: DesktopAgentModPackSummary): DesktopModPackView 
     settings: null,
     shellContributions: null,
     grantedPermissions: [],
+    declaredPermissions: summary.permissions,
   }
 }
 
@@ -171,6 +174,7 @@ async function toPackView(
     specifier: pack.specifier,
     trust: summary?.trust ?? '',
     grantedPermissions,
+    declaredPermissions: pack.permissions,
   }
   if (!summary)
     return {
@@ -346,6 +350,7 @@ class DesktopModService {
       shellContributions: null,
       // 隔离项从没激活过，也就从没有过授权面；空表不是"未知"，是"确实一位都没有"。
       grantedPermissions: [],
+      declaredPermissions: [],
     }))
   }
 

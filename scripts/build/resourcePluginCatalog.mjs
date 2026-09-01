@@ -49,7 +49,7 @@ const ResourcePlugins = [
   {
     id: 'chatgpt',
     dir: 'chatgpt',
-    buildScript: 'scripts/build/packageWebAgentBridgeMod.mjs',
+    buildScript: 'scripts/build/packageChatGptPlugin.mjs',
     version: '0.8.3',
   },
 ]

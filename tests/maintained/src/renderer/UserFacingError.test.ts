@@ -12,21 +12,21 @@ void describe('user-facing error localization', () => {
   void test('keeps the technical message while translating its structured UI copy', () => {
     const error = userFacingError('CONFLICT', 'technical mod error', {
       key: 'errors.mod.bundledCannotToggle',
-      params: { id: 'agent-engines' },
+      params: { id: 'system' },
     })
 
     assert.equal(error.message, 'technical mod error')
     assert.deepEqual(readUserFacingErrorMessage(error), {
       key: 'errors.mod.bundledCannotToggle',
-      params: { id: 'agent-engines' },
+      params: { id: 'system' },
     })
     assert.equal(
       translateAppErrorMessage('zh-CN', error),
-      '内置基础 Mod「agent-engines」不支持启用或停用。'
+      '内置基础 Mod「system」不支持启用或停用。'
     )
     assert.equal(
       translateAppErrorMessage('en-US', error),
-      'Built-in core mod "agent-engines" cannot be enabled or disabled.'
+      'Built-in core mod "system" cannot be enabled or disabled.'
     )
   })
 

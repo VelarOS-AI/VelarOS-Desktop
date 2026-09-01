@@ -6,7 +6,6 @@ import releaseProfileJson from '../../../resources/mods/release-mods.json'
 const ScheduledTasksModId = 'velaros.scheduled-tasks' as const
 const FlaggedTasksModId = 'velaros.flagged-tasks' as const
 const OfficeModId = 'velaros.office' as const
-const ComputerUseModId = 'velaros.computer-use' as const
 const WebSearchModId = 'velaros.web-search' as const
 const ImageGenerationModId = 'velaros.image-generation' as const
 const VideoGenerationModId = 'velaros.video-generation' as const
@@ -21,7 +20,6 @@ const CliConnectorsModId = 'velaros.cli-connectors' as const
 export const DesktopConfigurableBundledModIds = [
   FlaggedTasksModId,
   OfficeModId,
-  ComputerUseModId,
   WebSearchModId,
   ImageGenerationModId,
   VideoGenerationModId,

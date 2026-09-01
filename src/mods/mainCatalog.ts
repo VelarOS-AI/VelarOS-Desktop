@@ -2,10 +2,8 @@ import { AppError } from '@velaros-ai/core/error'
 
 import { DesktopBuildTimeMainContributions } from '../composition/buildTimeMods/main'
 
-import { AgentEnginesModMainContribution } from './agent-engines/main'
 import { BrowserModMainContribution } from './browser/main'
 import { CliConnectorsModMainContribution } from './cli-connectors/main'
-import { ComputerUseModMainContribution } from './computer-use/main'
 import { FlaggedTasksModMainContribution } from './flagged-tasks/main'
 import { ImageGenerationModMainContribution } from './image-generation/main'
 import { MemoryModMainContribution } from './memory/main'
@@ -14,7 +12,6 @@ import { ProjectModMainContribution } from './project/main'
 import { ScheduledTasksModMainContribution } from './scheduled-tasks/main'
 import { SystemModMainContribution } from './system/main'
 import { VideoGenerationModMainContribution } from './video-generation/main'
-import { WebAgentBridgeModMainContribution } from './web-agent-bridge/main'
 import { WebSearchModMainContribution } from './web-search/main'
 import { DesktopBundledModCatalog } from './catalog'
 import type { DesktopModMainContribution } from './mainRegistry'
@@ -27,13 +24,10 @@ export const DesktopBundledModMainContributions: readonly DesktopModMainContribu
     FlaggedTasksModMainContribution,
     MemoryModMainContribution,
     OfficeModMainContribution,
-    ComputerUseModMainContribution,
     CliConnectorsModMainContribution,
     WebSearchModMainContribution,
     ImageGenerationModMainContribution,
     VideoGenerationModMainContribution,
-    AgentEnginesModMainContribution,
-    WebAgentBridgeModMainContribution,
     BrowserModMainContribution,
     ScheduledTasksModMainContribution,
     ...DesktopBuildTimeMainContributions,

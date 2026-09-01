@@ -26,13 +26,13 @@ Desktop 工具委托）。
 | 层名     | **`agent-engines`**；`ExternalAgent*` 前缀已被浏览器扩展桥占用（externalAgentContracts.ts），禁止复用                                                      |
 | 引擎 id  | `'claude-code'` \| `'codex'`（`'pi'` 预留，只留枚举口不预写代码）                                                                                          |
 | 空间     | 第五预制空间 **`engine`**（外部引擎空间），主场 surface；多宿主见 §八                                                                                      |
-| 代码归属 | v1 = 官方 Mod `src/mods/agent-engines/`；**抽取判据 = 独立消费者成真**（Workbench / `kernel/serve` headless）时按抽取地图升 Platform 包 |
+| 代码归属 | Host 编排核心位于 `src/agent-engines/`；Claude SDK 由 `claude-agent` 插件按需提供 |
 | 复用     | CLI spawn/env/probe 原语复用 Host `src/main/ports/cli/`；连接器 registry/tools/settings/IPC 则只属于 `velaros.cli-connectors`，Agent Engines 不反向依赖该 Mod |
 
 ## 三、分层与文件地图
 
 ```
-src/mods/agent-engines/main/     ← surface 中立核心（不知道谁在消费它）
+src/agent-engines/main/          ← surface 中立 Host 核心（不知道谁在消费它）
 ├─ types.ts                    契约单源：EngineId/EngineDescriptor/能力位图/
 │                              EngineDialectAdapter/EngineDriver/WAL 记录/挂起审批
 ├─ descriptors.ts              两引擎声明式描述符（纯数据：连接器+调用模板+沙箱档+能力位图）
@@ -230,9 +230,9 @@ IPC 一路带到 renderer 然后丢掉。六条判决因此固化：
    抛「未启用」。修法**不是**把门合进 `useSessionEngineBinding`——绑定的权威是 `folders.json`，
    主进程的发送路由只读它，门关着它照旧路由给引擎协调器；把门合进去等于让选择器说谎（界面给
    一套 Velar 控件，发送照样抛）。现在门有自己的读法（空间 descriptor 声明
-   `velaros.agent-engines` Mod，renderer/main 都读取同一份实时激活态），不再另设
-   `advancedRuntime.agentEnginesEnabled` 双开关。门关着时：Velar 控件照样让位、引擎能力那一跳
-   不发、输入区禁用且 placeholder 说明「到 Mods → 开发引擎重新开启」。
+   引擎描述符与插件目录；Claude 引擎读取 `claude-agent` 的实时可用态，不再另设 Mod 或
+   `advancedRuntime.agentEnginesEnabled` 双开关。插件不可用时：Velar 控件照样让位、引擎能力那一跳
+   不发、输入区禁用并引导到插件页安装或启用 Claude Agent。
 6. **`engineId` 变化即清空能力状态**。这个 hook 不按 sessionId 重挂，不清就会用上一个引擎的
    声明与型号目录渲染，且那段窗口里的自动发送（排队草稿抽干 / 转交种子 autorun）会把上一个
    引擎的 model id 发给新引擎。

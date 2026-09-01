@@ -1,6 +1,5 @@
 // 走 core/contracts（浏览器安全档）而不是 composition/mod：本文件 renderer 也读，
 // 从装配侧取常量会把 Node 侧浏览器运行时依赖拖进渲染层 bundle。
-import { AgentEnginesModId } from '@mods/agent-engines/identity'
 import { ProjectModId } from '@mods/project/identity'
 import { SystemModId } from '@mods/system/identity'
 import { BrowserModId } from '@velaros-ai/browser/core/contracts'
@@ -187,15 +186,9 @@ const descriptors: readonly SpaceDescriptor[] = [
     // 最小集 = 跨空间共有的两源。项目根/文件触碰两源刻意不给：引擎自己在同一个根上跑工具，
     // 它比 Velar 的 watcher 更早知道自己改了什么，再拼一份 chips 只会自相矛盾。
     turnContextSourceIds: ['task.lifecycle', 'memory.recall'],
-    // 判决口径「默认不出现」：Agent Engines Mod 没激活时不进任何「用户可新建」入口。
-    availability: 'gated',
-    // 用户在 Mods 页启停的就是这一个 Mod；入口、IPC 与真实执行体读取同一激活态。
-    runtimeGate: {
-      kind: 'agent-mod',
-      modId: AgentEnginesModId,
-      settingsPath: 'Mods → 开发引擎',
-      settingsCommand: 'node scripts/tools/velar-hooks.mjs navigate --page mods',
-    },
+    // 引擎工作区属于 Desktop 宿主；具体引擎各自按资源插件可用性注册。
+    availability: 'default',
+    runtimeGate: null,
   },
 ]
 

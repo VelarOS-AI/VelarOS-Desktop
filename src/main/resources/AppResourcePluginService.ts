@@ -17,6 +17,7 @@ import {
   type AppResourcePluginInstallState,
   type AppResourcePluginRecord,
   type AppResourcePluginRuntime,
+  type AppResourcePluginSystemPermission,
 } from '@velaros/ipc'
 
 import { storagePathService } from '../storage/core/PathService'
@@ -78,6 +79,8 @@ interface AppResourcePluginDescriptor {
   fallbackCapability?: string
   fallbackReason?: string
   missingReason: string
+  /** 插件启用后才注册；设置页按 id 合并重复权限。 */
+  systemPermissions?: readonly AppResourcePluginSystemPermission[]
 }
 
 // 闭集目录：键类型即 id 闭集，少一条编译红、多一条也编译红——`PluginDescriptors[id]` 因此
@@ -107,6 +110,7 @@ const PluginDescriptors: Record<AppResourcePluginId, AppResourcePluginDescriptor
     upstreamUrl: 'https://github.com/asweigart/pyautogui',
     publisher: 'PyAutoGUI',
     enhancedCapabilities: ['desktop-control'],
+    systemPermissions: ['screenRecording', 'accessibility'],
     // 无兜底：未安装 = 桌面控制整体不可用（由权限网关引导安装）。
     missingReason: 'computeruse-resource-missing',
   },
@@ -116,6 +120,7 @@ const PluginDescriptors: Record<AppResourcePluginId, AppResourcePluginDescriptor
     upstreamUrl: 'https://github.com/ggml-org/whisper.cpp',
     publisher: 'whisper.cpp',
     enhancedCapabilities: ['local-speech-to-text'],
+    systemPermissions: ['microphone'],
     fallbackCapability: 'chromium-web-speech',
     fallbackReason: 'chromium-web-speech',
     missingReason: 'whisper-resource-missing',
@@ -265,6 +270,7 @@ class AppResourcePluginService {
       publisher: descriptor.publisher,
       upstreamUrl: optionalWhen(!isBlank(descriptor.upstreamUrl), descriptor.upstreamUrl),
       capabilities: this.describeCapabilities(descriptor, { installed, enabled }),
+      systemPermissions: enabled ? [...(descriptor.systemPermissions ?? [])] : [],
     }
 
     if (fallbackAvailable && descriptor.fallbackReason)

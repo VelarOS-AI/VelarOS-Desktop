@@ -15,7 +15,7 @@ describe('Mod migration architecture guard adaptations', () => {
   test('accepts frozen Mod tool collections while retaining the reserved suffix', async () => {
     await withFixture(
       {
-        'src/mods/computer-use/main/tools/ComputerUse.tool.ts': [
+        'src/plugins/computeruse/main/tools/ComputerUse.tool.ts': [
           'type ComputerUseToolCollection = Record<string, unknown>',
           'export const ComputerUseTools = Object.freeze<ComputerUseToolCollection>(',
           "  Object.fromEntries([['computer:click', {}]])",
@@ -90,7 +90,7 @@ describe('Mod migration architecture guard adaptations', () => {
     )
     const readinessFile = resolve(
       repositoryRoot,
-      'src/mods/computer-use/main/runtime/ComputerUseReadiness.ts'
+      'src/plugins/computeruse/main/runtime/ComputerUseReadiness.ts'
     )
     const messages: string[] = []
     const report = {

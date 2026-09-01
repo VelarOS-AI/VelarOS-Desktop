@@ -1,4 +1,4 @@
-import type { EngineSessionLedger, EngineSessionService } from '@mods/agent-engines/main/runtime'
+import type { EngineSessionLedger, EngineSessionService } from '@agent-engines/main/runtime'
 import type { FlaggedTaskService } from '@mods/flagged-tasks/main'
 import type { SessionMemoryCaptureStore } from '@mods/memory/main/storage/SessionMemoryCaptureStore'
 import type {
@@ -13,7 +13,7 @@ import type { ProjectSurfaceService } from '@mods/project/main/project/Service'
 import type { ProjectSandboxService, ProjectWritebackCoordinator } from '@mods/project/main/sandbox'
 import type { ScheduledTaskService } from '@mods/scheduled-tasks/main/runtime/ScheduledTaskService'
 import type { SystemDomainService } from '@mods/system/main/domain/Service'
-import type { ExternalAgentBridgeService } from '@mods/web-agent-bridge/main/runtime/ExternalAgentBridgeService'
+import type { ExternalAgentBridgeService } from '@plugins/chatgpt/main/runtime/ExternalAgentBridgeService'
 import type {
   ExecutionSpanScopeFactory,
   KernelBackgroundJobManager,

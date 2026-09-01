@@ -17,14 +17,14 @@
     "../../src/mods/mainRegistry.ts"
   ],
   "exclude": [
-    "../../src/mods/agent-engines/**",
+    "../../src/agent-engines/**",
     "../../src/mods/browser/**",
     "../../src/mods/flagged-tasks/**",
     "../../src/mods/memory/**",
     "../../src/mods/project/**",
     "../../src/mods/scheduled-tasks/**",
     "../../src/mods/system/**",
-    "../../src/mods/web-agent-bridge/**",
+    "../../src/plugins/chatgpt/**",
     "../../src/mods/**/renderer/**"
   ]
 }

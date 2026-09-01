@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Log } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
 
@@ -9,8 +9,14 @@ import {
 } from '@velaros/ipc'
 
 import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useAppResourcePluginAvailabilitySnapshot } from '@hooks/app/useAppResourcePluginAvailability'
 import { useMemoizedFn } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import {
+  collectRegisteredSystemPermissionIds,
+  type RegisteredSystemPermissionId,
+} from './systemPermissionRegistry'
+import { useShellModOverview } from '@/features/shell/contributions/useShellContributions'
 import { rendererIpc } from '@/ipc'
 
 import {
@@ -21,7 +27,7 @@ import {
 const log = Log.tag('permission-settings')
 
 interface SystemPermissionItem {
-  id: string
+  id: RegisteredSystemPermissionId
   title: string
   description: string
   granted: boolean
@@ -42,6 +48,8 @@ interface UsePermissionSettingsReturn {
  */
 export function usePermissionSettings(): UsePermissionSettingsReturn {
   const { t } = useStableGlobalMessageTranslate()
+  const modOverview = useShellModOverview()
+  const plugins = useAppResourcePluginAvailabilitySnapshot()
   const {
     advancedRuntime: { setConfig: setAdvancedRuntimeConfig },
   } = useAppConfig()
@@ -115,10 +123,19 @@ export function usePermissionSettings(): UsePermissionSettingsReturn {
     void setAdvancedRuntimeConfig({ systemNotificationsPermissionStatus: status })
   })
 
+  const registeredPermissions = useMemo(
+    () =>
+      collectRegisteredSystemPermissionIds({
+        modOverview,
+        pluginPermissions: plugins.registeredSystemPermissions,
+      }),
+    [modOverview, plugins.registeredSystemPermissions]
+  )
+
   return {
     title: t('settings.permissionSystemGroupTitle'),
     description: t('settings.permissionSystemGroupDescription'),
-    items: [
+    items: ([
       {
         id: 'microphone',
         title: t('settings.permissionMicrophoneTitle'),
@@ -174,6 +191,6 @@ export function usePermissionSettings(): UsePermissionSettingsReturn {
           void handleRequestNotification()
         },
       },
-    ],
+    ] satisfies SystemPermissionItem[]).filter((item) => registeredPermissions.has(item.id)),
   }
 }

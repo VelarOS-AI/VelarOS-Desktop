@@ -18,6 +18,13 @@ export type AppResourcePluginInstallSource =
 
 export type AppResourcePluginCapabilityStatus = 'available' | 'fallback' | 'disabled'
 
+/** 插件启用后向 Desktop 注册的 macOS/Windows 系统权限入口。 */
+export type AppResourcePluginSystemPermission =
+  | 'microphone'
+  | 'screenRecording'
+  | 'accessibility'
+  | 'notification'
+
 export interface AppResourcePluginRuntime {
   packageRoot?: string
   command?: string
@@ -59,6 +66,8 @@ export interface AppResourcePluginRecord {
   install?: AppResourcePluginInstallState
   runtime?: AppResourcePluginRuntime
   capabilities: AppResourcePluginCapability[]
+  /** 由插件目录唯一声明；仅 available 插件会把这些权限注册到设置页。 */
+  systemPermissions: AppResourcePluginSystemPermission[]
 }
 
 export interface AppResourcePluginCatalog {

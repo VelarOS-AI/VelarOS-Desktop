@@ -1,8 +1,8 @@
 import type {
   BridgeHostIdentityPort,
   ProviderWorkspacePort,
-} from '@mods/web-agent-bridge/main/runtime/ExternalAgentHostPorts'
-import { webAgentBridgeModArtifactStore } from '@mods/web-agent-bridge/main/WebAgentBridgeModArtifactStore'
+} from '@plugins/chatgpt/main/runtime/ExternalAgentHostPorts'
+import { chatGptPluginArtifactStore } from '@plugins/chatgpt/main/ChatGptPluginArtifactStore'
 import { isPresent, toNullable } from '@velaros-ai/core'
 import { app } from 'electron'
 
@@ -51,14 +51,12 @@ export function createProviderWorkspacePort(
 /**
  * 身份/可用性端口的 Desktop 实现。
  *
- * 可用性同时受轻量宿主适配器与 ChatGPT 插件约束；扩展资源缺席或插件被停用时能力关闭。
+ * ChatGPT 插件是唯一可用性来源；扩展资源缺席或插件被停用时能力关闭。
  */
-export function createBridgeHostIdentityPort(deps: {
-  isModActive: () => boolean
-}): BridgeHostIdentityPort {
+export function createBridgeHostIdentityPort(): BridgeHostIdentityPort {
   return {
-    isAvailable: () => deps.isModActive() && isPresent(webAgentBridgeModArtifactStore.resolve()),
-    resolveExtensionRoot: () => toNullable(webAgentBridgeModArtifactStore.resolve()?.extensionRoot),
+    isAvailable: () => isPresent(chatGptPluginArtifactStore.resolve()),
+    resolveExtensionRoot: () => toNullable(chatGptPluginArtifactStore.resolve()?.extensionRoot),
     appVersion: app.getVersion(),
     appEdition: resolveApplicationEdition(app.isPackaged, InstalledDesktopUpdateChannel),
   }

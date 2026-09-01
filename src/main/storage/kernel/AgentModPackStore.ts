@@ -112,6 +112,7 @@ interface DesktopAgentModPackRecord extends AgentModPackDescriptorLike {
   readonly description: string
   readonly publisher: string
   readonly enabled: boolean
+  readonly permissions: readonly string[]
   /** 本 pack **出厂**是否默认启用（不是当前启停态）。 */
   readonly defaultEnabled: boolean
   /**
@@ -180,6 +181,7 @@ interface DesktopAgentModPackManifest {
   publisher?: string
   trust?: string
   provides: readonly string[]
+  permissions: readonly string[]
   hasAgentSection: boolean
   ui?: unknown
 }
@@ -246,6 +248,7 @@ function readManifestIdentity(raw: unknown, packDirectory: string): DesktopAgent
     ...(isString(publisher) && publisher.trim().length > 0 ? { publisher: publisher.trim() } : {}),
     ...(isString(trust) ? { trust } : {}),
     provides: module.provides.map((token) => token.id),
+    permissions: module.permissions,
     hasAgentSection: agentSection !== undefined,
     // `ui` 是信封的兄弟节，不在 module 节内——从 raw 顶层取，原样透传。
     ui,
@@ -397,6 +400,7 @@ class DesktopAgentModPackStore {
         defaultEnabled: pack.defaultEnabled,
         optional: this.optionalBundledModIds.has(pack.id),
         enabled: pack.defaultEnabled ? !disabled.has(pack.id) : enabled.has(pack.id),
+        permissions: pack.permissions ?? [],
         provides: pack.provides ?? [],
         hasAgentSection: true,
         specifier: pack.specifier,
@@ -523,6 +527,7 @@ class DesktopAgentModPackStore {
       // 非随包件的可见性由 kind 决定，可选位对它们没有意义（恒可见、恒可卸）。
       optional: false,
       enabled: !disabled.has(identity.id),
+      permissions: identity.permissions,
       provides: identity.provides,
       hasAgentSection: identity.hasAgentSection,
       specifier: packDirectory,
@@ -584,6 +589,7 @@ class DesktopAgentModPackStore {
       defaultEnabled: true,
       optional: false,
       enabled: !disabled.has(id),
+      permissions: identity.permissions,
       provides: identity.provides,
       hasAgentSection: identity.hasAgentSection,
       specifier: targetDir,
@@ -718,6 +724,7 @@ class DesktopAgentModPackStore {
         defaultEnabled: true,
         optional: false,
         enabled: !disabled.has(identity.id),
+        permissions: identity.permissions,
         provides: identity.provides,
         hasAgentSection: identity.hasAgentSection,
         specifier: packDirectory,

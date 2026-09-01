@@ -711,7 +711,8 @@ managed 安装按 `<modId>/<version>/` 版本化寻址，保留一档 previous v
 | --------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------- |
 | 标准包、扫描、信任确认、权限勾选        | **可用**                       | 已有拖拽/选择、摘要复扫、阻断项、安装与授权事务                                 |
 | 启停、卸载、回滚、诊断四态              | **可用**                       | 进程内即时投影，数据与启停分离                                                  |
-| 官方工具/Skill/生命周期 Mod             | **可用**                       | System、Project、Browser、Memory、Web Search、Office、Computer Use 等已走此路径 |
+| 官方工具/Skill/生命周期 Mod             | **可用**                       | System、Project、Browser、Memory、Web Search、Office 等已走此路径              |
+| 重型或外部资源插件                      | **可用**                       | Computer Use、LanceDB、Claude Agent、ChatGPT 按需下载后注册能力                |
 | 官方动态页面                            | **可用**                       | 页面 owner 自动门控；Scheduled Tasks 已验证独立侧边栏页                         |
 | 官方产品 Agent 表面                     | **可用**                       | Platform 定义 surface/Skill/context 语义，Desktop 复用现有会话、执行和确认链    |
 | module-private 持久状态                 | **可用**                       | Kernel 绑定 namespace，Desktop 每 module 独立 SQLite，只暴露 JSON KV 动词       |

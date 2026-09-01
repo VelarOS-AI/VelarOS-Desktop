@@ -2,12 +2,15 @@
 // 用途：打包期间只暴露当前平台的 better-sqlite3 预编译文件，并在结束后恢复开发依赖树。
 import { spawn } from 'node:child_process'
 import { mkdir, readdir, rename, rm } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { resolveGeneratedPath } from '../generatedPaths.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+const requireFromBuildScript = createRequire(import.meta.url)
+const electronBuilderCli = requireFromBuildScript.resolve('electron-builder/cli.js')
 const prebuildRoot = join(repoRoot, 'node_modules', 'better-sqlite3', 'prebuilds')
 const cacheRoot = resolveGeneratedPath(repoRoot, 'buildCache', 'better-sqlite3-prebuilds')
 const canvasScopeRoot = join(repoRoot, 'node_modules', '@napi-rs')
@@ -84,8 +87,11 @@ async function isolateCurrentPrebuild() {
 
 async function runBuilder(args) {
   await new Promise((resolveRun, rejectRun) => {
-    const executable = process.platform === 'win32' ? 'electron-builder.cmd' : 'electron-builder'
-    const child = spawn(executable, args, { cwd: repoRoot, env: process.env, stdio: 'inherit' })
+    const child = spawn(process.execPath, [electronBuilderCli, ...args], {
+      cwd: repoRoot,
+      env: process.env,
+      stdio: 'inherit',
+    })
     child.once('error', rejectRun)
     child.once('exit', (code, signal) => {
       if (code === 0) resolveRun()

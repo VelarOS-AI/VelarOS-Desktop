@@ -12,7 +12,7 @@ export const MemoryRendererContribution = {
     defineSettingsContribution({
       id: 'memory.settings',
       domain: 'memory',
-      source: { modId: MemoryModId, modName: '记忆' },
+      source: { kind: 'mod', modId: MemoryModId, name: '记忆' },
       render: () => <MemorySettingsSection />,
     }),
   ],

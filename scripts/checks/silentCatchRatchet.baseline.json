@@ -147,7 +147,7 @@
     "src/main/storage/kernel/ModPermissionGrantStore.ts": {
       "escapeComment": 1
     },
-    "src/mods/agent-engines/main/runtime/EngineSessionLedger.ts": {
+    "src/agent-engines/main/runtime/EngineSessionLedger.ts": {
       "escapeComment": 1
     },
     "src/mods/browser/main/BrowserUserScriptService.ts": {
@@ -162,7 +162,7 @@
     "src/mods/browser/renderer/utils/browser/browserAddress.utils.ts": {
       "escapeComment": 4
     },
-    "src/mods/computer-use/main/runtime/ComputerUseReadiness.ts": {
+    "src/plugins/computeruse/main/runtime/ComputerUseReadiness.ts": {
       "escapeComment": 1
     },
     "src/mods/flagged-tasks/main/runtime/FlaggedTaskService.ts": {
@@ -186,7 +186,7 @@
     "src/mods/memory/main/FilesScopeRoots.ts": {
       "escapeComment": 1
     },
-    "src/mods/memory/main/VectorIndexBackend.ts": {
+    "src/plugins/lancedb/main/MemoryVectorBackend.ts": {
       "escapeComment": 1
     },
     "src/mods/memory/main/storage/SessionMemoryCaptureStore.ts": {
@@ -265,13 +265,13 @@
     "src/mods/system/main/storage/SearchStore.ts": {
       "catchToEmptyValue": 7
     },
-    "src/mods/web-agent-bridge/main/runtime/ExternalAgentBridgeService.ts": {
+    "src/plugins/chatgpt/main/runtime/ExternalAgentBridgeService.ts": {
       "escapeComment": 1
     },
-    "src/mods/web-agent-bridge/main/runtime/ProviderWorkspaceCatalog.ts": {
+    "src/plugins/chatgpt/main/runtime/ProviderWorkspaceCatalog.ts": {
       "escapeComment": 1
     },
-    "src/mods/web-agent-bridge/main/storage/ExternalAgentBridgeCredentialStore.ts": {
+    "src/plugins/chatgpt/main/storage/ChatGptPluginCredentialStore.ts": {
       "escapeComment": 2
     },
     "src/mods/web-search/main/runtime/WebSearchCredentialStore.ts": {

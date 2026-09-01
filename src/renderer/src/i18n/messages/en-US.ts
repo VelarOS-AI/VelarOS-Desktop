@@ -565,11 +565,11 @@ export const enUSMessages = {
   },
   chat: {
     workspaceAriaLabel: 'Chat workspace',
-    externalAgentBridgeLabel: 'Web Agent Bridge',
-    externalAgentBridgeConnectTitle: 'Connect Web Agent',
-    externalAgentBridgeConnectedTitle: 'Web Agent connected',
+    externalAgentBridgeLabel: 'ChatGPT Bridge',
+    externalAgentBridgeConnectTitle: 'Connect ChatGPT',
+    externalAgentBridgeConnectedTitle: 'ChatGPT connected',
     externalAgentBridgeDisconnected: 'The extension is disconnected. Pair it again.',
-    externalAgentBridgeTitle: 'Web Agent Bridge',
+    externalAgentBridgeTitle: 'ChatGPT Bridge',
     externalAgentBridgeFirstUse:
       'First use: enable Developer mode at chrome://extensions and choose “Load unpacked”.',
     externalAgentBridgeLocateExtension: 'Reveal extension folder',
@@ -1708,7 +1708,7 @@ export const enUSMessages = {
       'Expand the search when normal recall finds nothing. Recovered items are marked as fuzzy and potentially outdated.',
     memoryEmbeddingTitle: 'Semantic vector enhancement',
     memoryEmbeddingDescription:
-      'Optional embedding index shared with Knowledge, including provider credentials and vector model selection.',
+      'Embedding index injected by the LanceDB plugin and shared with Knowledge providers, credentials, and vector model selection.',
     memoryEmbeddingEnabledLabel: 'Enable vector index',
     memoryEmbeddingEnabledHint:
       'Improves semantic recall and creates embedding requests. Restart the app after changing this option.',
@@ -2034,14 +2034,6 @@ export const enUSMessages = {
     title: 'Mods',
     description:
       'Mods are the flexible customization layer: community-maintained extensions and playful official Mods share one system. Skills, prompts, settings, spaces, and capability composition can all travel as Mods; integrations for mature external open-source projects live under Settings · Plugins.',
-    marketTitle: 'Mod Market',
-    marketDescription:
-      'Download official feature Mods on demand. Source, permissions, and version are shown before installation.',
-    marketLoading: 'Loading the Mod market…',
-    marketUnavailable: 'The Mod market is unavailable. Installed and bundled Mods still work.',
-    marketDownload: 'Download and install',
-    marketUpdate: 'Download update',
-    marketInstalled: 'Installed',
     officialMods: {
       system: {
         title: 'System',
@@ -2078,10 +2070,6 @@ export const enUSMessages = {
         description:
           'Creates, edits, converts, and previews documents, spreadsheets, presentations, and PDFs.',
       },
-      computerUse: {
-        title: 'Computer Use',
-        description: 'Observes the desktop and controls native mouse and keyboard input on demand.',
-      },
       webSearch: {
         title: 'Web Search',
         description: 'Provides configurable web search, source reading, and online research.',
@@ -2095,15 +2083,6 @@ export const enUSMessages = {
         title: 'Video Generation',
         description:
           'Connects video generation services, shows progress in chat, and provides system playback.',
-      },
-      agentEngines: {
-        title: 'Coding Engines',
-        description:
-          'Connects Claude Code and Codex through unified session, approval, and recovery rules.',
-      },
-      webAgentBridge: {
-        title: 'Web Agent Bridge',
-        description: 'Connects web sessions such as ChatGPT to the local VelarOS Kernel.',
       },
       scheduledTasks: {
         title: 'Scheduled Tasks',

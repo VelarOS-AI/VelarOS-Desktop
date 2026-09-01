@@ -1,16 +1,16 @@
-import { ExternalAgentBridgeService } from '@mods/web-agent-bridge/main/runtime/ExternalAgentBridgeService'
+import { ExternalAgentBridgeService } from '@plugins/chatgpt/main/runtime/ExternalAgentBridgeService'
 import type {
   BridgeHostIdentityPort,
   ProviderWorkspacePort,
-} from '@mods/web-agent-bridge/main/runtime/ExternalAgentHostPorts'
+} from '@plugins/chatgpt/main/runtime/ExternalAgentHostPorts'
 import {
   bindProviderWorkspaceTarget,
   createProviderProjectWorkspaceTarget,
   resolveProviderWorkspaceTargets,
-} from '@mods/web-agent-bridge/main/runtime/ProviderWorkspaceCatalog'
-import type { WebConversationSessionPort } from '@mods/web-agent-bridge/main/runtime/WebConversationSessionPort'
-import { WebConversationToolService } from '@mods/web-agent-bridge/main/runtime/WebConversationToolService'
-import { ExternalAgentBridgeCredentialStore } from '@mods/web-agent-bridge/main/storage/ExternalAgentBridgeCredentialStore'
+} from '@plugins/chatgpt/main/runtime/ProviderWorkspaceCatalog'
+import type { WebConversationSessionPort } from '@plugins/chatgpt/main/runtime/WebConversationSessionPort'
+import { WebConversationToolService } from '@plugins/chatgpt/main/runtime/WebConversationToolService'
+import { ChatGptPluginCredentialStore } from '@plugins/chatgpt/main/storage/ChatGptPluginCredentialStore'
 import { Log, toNullable } from '@velaros-ai/core'
 import { dialog } from 'electron'
 
@@ -41,7 +41,7 @@ export function assembleExternalAgent(deps: {
   const externalAgentBridgeService = new ExternalAgentBridgeService({
     isAvailable: () => identityPort.isAvailable(),
     resolveExtensionRoot: () => identityPort.resolveExtensionRoot(),
-    credentialStore: new ExternalAgentBridgeCredentialStore(),
+    credentialStore: new ChatGptPluginCredentialStore(),
     appVersion: identityPort.appVersion,
     appEdition: identityPort.appEdition,
     resolveWebConversationToolCatalog: async ({ sessionId, workspaceSpace, readOnly }) =>

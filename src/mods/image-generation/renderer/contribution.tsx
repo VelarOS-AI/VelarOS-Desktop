@@ -9,9 +9,9 @@ import { ImageGenerationCredentialSettingKeys, ImageGenerationSettingKeys } from
 import { ImageGenerationModId } from '../identity'
 
 const LazyMediaGenerationSettingsSection = lazy(async () =>
-  import('../shared/renderer/MediaGenerationSettingsSection').then(
-    (module) => ({ default: module.MediaGenerationSettingsSection })
-  )
+  import('../shared/renderer/MediaGenerationSettingsSection').then((module) => ({
+    default: module.MediaGenerationSettingsSection,
+  }))
 )
 const LazyMediaGenerationToolCard = lazy(async () =>
   import('../shared/renderer/MediaGenerationToolCard').then((module) => ({
@@ -44,7 +44,7 @@ export const ImageGenerationRendererContribution = {
       id: 'mod.velaros.image-generation.settings',
       domain: buildModOwnedSettingsTabId(ImageGenerationModId),
       order: 81,
-      source: { modId: ImageGenerationModId, modName: 'Image Generation' },
+      source: { kind: 'mod', modId: ImageGenerationModId, name: 'Image Generation' },
       tabLabelKey: 'settings.imageGenerationTitle',
       render: () => (
         <Suspense fallback={null}>

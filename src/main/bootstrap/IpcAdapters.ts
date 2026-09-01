@@ -2,6 +2,8 @@ import {
   BundledDesktopModMainTrustPolicy,
   createDesktopModMainIpcAdapters,
 } from '../../mods/mainRegistry'
+import { AgentEngineIpc } from '@agent-engines/main/runtime/Ipc'
+import { ExternalAgentBridgeIpc } from '@plugins/chatgpt/main/runtime/Ipc'
 import { CloudAccountIpc } from '../account/Ipc'
 import { CustomAgentIpc } from '../agent/custom-agents/Ipc'
 import { SkillIpc } from '../agent/skills/Ipc'
@@ -46,6 +48,21 @@ const IpcDefinitions = [
     id: 'chat',
     // TODO[主链路-07]: 聊天主链路的 IPC 入口在 ChatIpc；后续 chat:send 会从这里进入 ChatService。
     create: (services): IpcAdapter => new ChatIpc(services.chatService),
+  },
+  {
+    id: 'agent-engines',
+    create: (services): IpcAdapter =>
+      new AgentEngineIpc(services.engineSessionService, (engineId) => {
+        if (engineId !== 'claude-code') return true
+        return services.appResourcePluginService
+          .listCatalog()
+          .plugins.some((plugin) => plugin.id === 'claude-agent' && plugin.status === 'available')
+      }),
+  },
+  {
+    id: 'chatgpt-plugin',
+    create: (services): IpcAdapter =>
+      new ExternalAgentBridgeIpc(services.externalAgentBridgeService),
   },
   {
     id: 'velar-hooks',

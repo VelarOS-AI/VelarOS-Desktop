@@ -18,6 +18,7 @@ const missingPlugin: AppResourcePluginRecord = {
   publisher: 'PyAutoGUI',
   upstreamUrl: 'https://github.com/asweigart/pyautogui',
   capabilities: [{ id: 'desktop-control', status: 'disabled' }],
+  systemPermissions: [],
 }
 
 void describe('plugin marketplace records', () => {

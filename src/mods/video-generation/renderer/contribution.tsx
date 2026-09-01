@@ -42,7 +42,7 @@ export const VideoGenerationRendererContribution = {
       id: 'mod.velaros.video-generation.settings',
       domain: buildModOwnedSettingsTabId(VideoGenerationModId),
       order: 82,
-      source: { modId: VideoGenerationModId, modName: 'Video Generation' },
+      source: { kind: 'mod', modId: VideoGenerationModId, name: 'Video Generation' },
       tabLabelKey: 'settings.videoGenerationTitle',
       render: () => (
         <Suspense fallback={null}>

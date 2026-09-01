@@ -34,7 +34,7 @@ export const BrowserRendererContribution = {
       id: 'mod.velaros.browser.preferences',
       domain: 'preferences',
       order: 120,
-      source: { modId: BrowserModId, modName: 'Browser Workspace' },
+      source: { kind: 'mod', modId: BrowserModId, name: 'Browser Workspace' },
       render: () => (
         <Suspense fallback={null}>
           <LazyBrowserPreferencesSettingsSection />

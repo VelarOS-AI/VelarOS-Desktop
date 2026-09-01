@@ -4,10 +4,9 @@ import { describe, test } from 'node:test'
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
   DesktopPluginPromptFeatures,
-  getDesktopPromptFeaturesUnavailableForActiveMods,
+  getDesktopPromptFeaturesUnavailableForOwners,
   normalizeDesktopPromptFeatures,
 } from '@shared/capabilities/DesktopPromptFeatures'
-import { ComputerUseModId } from '@mods/computer-use/identity'
 import { OfficeModId } from '@mods/office/identity'
 
 import { getUnavailableDesktopPromptFeaturesForScope } from '../../../../../../src/renderer/src/runtime/conversation/desktopPromptFeaturePolicy'
@@ -38,29 +37,45 @@ void describe('composer prompt feature workspace scope', () => {
     }
   })
 
-  void test('removes Office and Computer Use menu entries with their owning Mods', () => {
+  void test('removes Office and Computer Use menu entries with their owning Mod or plugin', () => {
     const officeFeatures = DesktopPluginPromptFeatures.filter((feature) =>
       feature.startsWith('office')
     )
-    const noneActive = getDesktopPromptFeaturesUnavailableForActiveMods(new Set())
+    const noneActive = getDesktopPromptFeaturesUnavailableForOwners({
+      activeModIds: new Set(),
+      availablePluginIds: new Set(),
+    })
     assert.deepEqual(noneActive, DesktopPluginPromptFeatures)
 
-    assert.deepEqual(getDesktopPromptFeaturesUnavailableForActiveMods(new Set([OfficeModId])), [
-      'computer-use',
-    ])
     assert.deepEqual(
-      getDesktopPromptFeaturesUnavailableForActiveMods(new Set([ComputerUseModId])),
+      getDesktopPromptFeaturesUnavailableForOwners({
+        activeModIds: new Set([OfficeModId]),
+        availablePluginIds: new Set(),
+      }),
+      ['computer-use']
+    )
+    assert.deepEqual(
+      getDesktopPromptFeaturesUnavailableForOwners({
+        activeModIds: new Set(),
+        availablePluginIds: new Set(['computeruse']),
+      }),
       officeFeatures
     )
     assert.deepEqual(
-      getDesktopPromptFeaturesUnavailableForActiveMods(new Set([OfficeModId, ComputerUseModId])),
+      getDesktopPromptFeaturesUnavailableForOwners({
+        activeModIds: new Set([OfficeModId]),
+        availablePluginIds: new Set(['computeruse']),
+      }),
       []
     )
   })
 
-  void test('registers Computer Use as an explicit unselected composer plugin', () => {
+  void test('registers Computer Use only while its plugin is available', () => {
     const unavailable = new Set(
-      getDesktopPromptFeaturesUnavailableForActiveMods(new Set([ComputerUseModId]))
+      getDesktopPromptFeaturesUnavailableForOwners({
+        activeModIds: new Set(),
+        availablePluginIds: new Set(['computeruse']),
+      })
     )
     assert.equal(unavailable.has('computer-use'), false)
     assert.equal(DesktopPluginPromptFeatures.includes('computer-use'), true)

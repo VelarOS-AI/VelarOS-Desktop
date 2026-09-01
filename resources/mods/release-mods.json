@@ -3,7 +3,6 @@
   "mods": {
     "velaros.flagged-tasks": false,
     "velaros.office": false,
-    "velaros.computer-use": false,
     "velaros.web-search": false,
     "velaros.image-generation": false,
     "velaros.video-generation": false,

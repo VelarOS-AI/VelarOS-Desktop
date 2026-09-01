@@ -1,9 +1,6 @@
-import { EngineExecutionCoordinator } from '@mods/agent-engines/main/chat/EngineExecutionCoordinator'
-import { withEngineHookEvents } from '@mods/agent-engines/main/chat/EngineHookEventBridge'
-import {
-  getEngineSessionLedger,
-  getEngineSessionService,
-} from '@mods/agent-engines/main/runtime'
+import { EngineExecutionCoordinator } from '@agent-engines/main/chat/EngineExecutionCoordinator'
+import { withEngineHookEvents } from '@agent-engines/main/chat/EngineHookEventBridge'
+import { getEngineSessionLedger, getEngineSessionService } from '@agent-engines/main/runtime'
 import { createBrowserCurrentPageSource } from '@mods/browser/main/turn-context/BrowserCurrentPageSource'
 import { createProjectRootsSource } from '@mods/project/main/turn-context/ProjectRootsSource'
 import type { TurnContextAppendHub } from '@velaros-ai/agent'

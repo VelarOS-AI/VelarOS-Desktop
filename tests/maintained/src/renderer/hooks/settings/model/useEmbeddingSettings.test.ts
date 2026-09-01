@@ -2,7 +2,7 @@ import type { ChatProviderId } from '@velaros-ai/model'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { createEmbeddingModelCatalogRequest } from '../../../../../../../src/mods/memory/renderer/hooks/useEmbeddingSettings'
+import { createEmbeddingModelCatalogRequest } from '../../../../../../../src/plugins/lancedb/renderer/useEmbeddingSettings'
 
 void test('embedding settings request an embedding-only model catalog', () => {
   const request = createEmbeddingModelCatalogRequest({

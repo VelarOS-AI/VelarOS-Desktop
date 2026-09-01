@@ -3,7 +3,7 @@
  *
  * 依赖聊天组合器组件和草稿队列提交钩子。
  */
-import type { EngineComposerSurface } from '@mods/agent-engines/renderer/features/chat/buildEngineComposerSurface'
+import type { EngineComposerSurface } from '@agent-engines/renderer/features/chat/buildEngineComposerSurface'
 import type {
   ChatPromptFeatureId,
   ChatSuggestionItem,

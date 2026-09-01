@@ -58,6 +58,7 @@ interface AppResourcePluginInstallerDependencies {
 }
 
 type InstallListener = () => void
+type RuntimeSynchronizer = () => Promise<void> | void
 
 /**
  * 资源插件下载安装器。
@@ -76,6 +77,7 @@ class AppResourcePluginInstaller {
   private readonly states = new Map<AppResourcePluginId, AppResourcePluginInstallState>()
   private readonly inflight = new Map<AppResourcePluginId, Promise<void>>()
   private readonly listeners = new Set<InstallListener>()
+  private readonly runtimeSynchronizers = new Map<AppResourcePluginId, Set<RuntimeSynchronizer>>()
 
   constructor(dependencies: AppResourcePluginInstallerDependencies) {
     this.installRoot =
@@ -90,6 +92,17 @@ class AppResourcePluginInstaller {
   public subscribe(listener: InstallListener): () => void {
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)
+  }
+
+  /** 插件能力 owner 注册自己的启停收敛；安装、启用和停用均走这一条生命周期。 */
+  public registerRuntimeSynchronizer(
+    id: AppResourcePluginId,
+    synchronizer: RuntimeSynchronizer
+  ): () => void {
+    const registrations = this.runtimeSynchronizers.get(id) ?? new Set<RuntimeSynchronizer>()
+    registrations.add(synchronizer)
+    this.runtimeSynchronizers.set(id, registrations)
+    return () => registrations.delete(synchronizer)
   }
 
   public installState(id: AppResourcePluginId): Nullable<AppResourcePluginInstallState> {
@@ -117,7 +130,7 @@ class AppResourcePluginInstaller {
   /** 启停或账号身份变化后，重新同步依赖该插件的内存运行时。 */
   public async synchronizeRuntime(id: AppResourcePluginId): Promise<void> {
     try {
-      await this.onPluginInstalled(id)
+      await this.synchronizeRegisteredRuntime(id)
       this.notify()
     } catch (error) {
       const reason = error instanceof AppError ? error.message : 'plugin-activation-failed'
@@ -171,7 +184,7 @@ class AppResourcePluginInstaller {
       await rename(extractDir, toolDir)
 
       this.setState(id, { phase: 'activating' })
-      await this.onPluginInstalled(id)
+      await this.synchronizeRegisteredRuntime(id)
 
       this.clearState(id)
     } finally {
@@ -179,6 +192,11 @@ class AppResourcePluginInstaller {
         () => undefined /* arch-guard:silent-catch-ok 尽力清理暂存目录，删除失败非致命 */
       )
     }
+  }
+
+  private async synchronizeRegisteredRuntime(id: AppResourcePluginId): Promise<void> {
+    await this.onPluginInstalled(id)
+    for (const synchronize of this.runtimeSynchronizers.get(id) ?? []) await synchronize()
   }
 
   /** 拉取 manifest 并定位当前平台产物。 */

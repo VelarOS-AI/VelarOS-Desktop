@@ -1,18 +1,16 @@
 #!/usr/bin/env bun
 // 用途：发布门禁——严格解析 Desktop 官方可选 Mod 发布清单，并守住纯身份目录
 // 与 bundled pack 工厂目录的进程边界，阻止未知、缺失或非布尔配置进入产物。
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import {
   DesktopConfigurableBundledModIds,
   desktopModReleaseProfile,
   listPublishedDesktopOptionalModIds,
 } from '../../src/shared/mods/DesktopModReleaseProfile.ts'
 
-import { AgentEnginesModId } from '../../src/mods/agent-engines/index.ts'
 import { BrowserModId } from '../../src/mods/browser/index.ts'
 import { createDesktopBundledAgentModSelection } from '../../src/mods/catalog.ts'
 import { DesktopOfficialModIds } from '../../src/mods/identityCatalog.ts'
-import { WebAgentBridgeModId } from '../../src/mods/web-agent-bridge/index.ts'
 
 const publishedIds = listPublishedDesktopOptionalModIds(desktopModReleaseProfile)
 const excludedIds = DesktopConfigurableBundledModIds.filter((id) => !publishedIds.includes(id))
@@ -31,18 +29,26 @@ if (
 ) {
   throw new Error('identityCatalog 与 bundled pack/release catalog 必须同构')
 }
-if (
-  !bundledIds.has(BrowserModId) ||
-  !bundledIds.has(AgentEnginesModId) ||
-  !bundledIds.has(WebAgentBridgeModId)
-) {
-  throw new Error('Browser 与两个轻量外部能力适配器必须进入宿主构建图')
+if (!bundledIds.has(BrowserModId)) throw new Error('Browser 必须进入宿主构建图')
+
+const repositoryRoot = new URL('../../', import.meta.url)
+for (const retiredModDirectory of ['agent-engines', 'computer-use', 'web-agent-bridge']) {
+  if (existsSync(new URL(`src/mods/${retiredModDirectory}/`, repositoryRoot))) {
+    throw new Error(`重复归属回潮：src/mods/${retiredModDirectory} 不得重新出现`)
+  }
 }
-if (developmentSelection.optionalBundledModIds.has(AgentEnginesModId)) {
-  throw new Error('Agent Engines 是 Claude 插件的宿主适配器，不能在 Mods 页重复露面')
+for (const requiredOwnerDirectory of [
+  'src/agent-engines/',
+  'src/plugins/computeruse/',
+  'src/plugins/chatgpt/',
+  'src/plugins/lancedb/',
+]) {
+  if (!existsSync(new URL(requiredOwnerDirectory, repositoryRoot))) {
+    throw new Error(`唯一能力 owner 缺失：${requiredOwnerDirectory}`)
+  }
 }
-if (developmentSelection.optionalBundledModIds.has(WebAgentBridgeModId)) {
-  throw new Error('Web Agent Bridge 是 ChatGPT 插件的宿主适配器，不能在 Mods 页重复露面')
+if (existsSync(new URL('src/mods/memory/main/VectorIndexBackend.ts', repositoryRoot))) {
+  throw new Error('重复归属回潮：记忆向量后端必须由 src/plugins/lancedb 注入')
 }
 
 const productionSelection = createDesktopBundledAgentModSelection({
@@ -81,5 +87,6 @@ if (!rendererCatalogSource.includes("from './identityCatalog'")) {
 
 console.log(`  同构：${DesktopOfficialModIds.length} 个官方 Mod 的 identity / bundled catalog 一致`)
 console.log('  隔离：renderer 只经 identityCatalog 校验身份，不导入 bundled catalog')
+console.log('  单一归属：Agent Engines 属于 Host；Computer Use、LanceDB 与 ChatGPT 属于插件')
 console.log(`  Mod 页：${[...developmentSelection.optionalBundledModIds].join(', ')}`)
 console.log(`  远端市场：${[...productionSelection.marketModIds].join(', ') || '无'}`)

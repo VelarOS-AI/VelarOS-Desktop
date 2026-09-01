@@ -428,10 +428,12 @@ step('远端资源插件闭集全部可解析', () => {
   }
 })
 
-step('ChatGPT 网页桥资源归插件，Mod 身份不与插件 id 混用', () => {
-  assert.ok(isAppResourcePluginId('chatgpt'))
+step('外部与重型能力只使用资源插件身份', () => {
+  for (const id of ['computeruse', 'lancedb', 'claude-agent', 'chatgpt']) {
+    assert.ok(isAppResourcePluginId(id), `${id} 必须由资源插件目录管理`)
+  }
   assert.ok(!isAppResourcePluginId('web-agent-bridge'))
-  assert.ok(!isAppResourcePluginId('velaros.web-agent-bridge'))
+  assert.ok(!isAppResourcePluginId('computer-use'))
 })
 
 // ── ⑨ 市场入口走唯一安装器（裸 md → 合成 pack → 版本化 / 正文 / 卸载） ──────────

@@ -29,18 +29,18 @@
         "@phosphor-icons/react": "^2.1.10",
         "@velaros-ai/agent": "^0.6.7",
         "@velaros-ai/agent-lab": "^0.1.0",
-        "@velaros-ai/browser": "^0.2.12",
-        "@velaros-ai/computer": "^0.2.8",
+        "@velaros-ai/browser": "^0.2.13",
+        "@velaros-ai/computer": "^0.2.9",
         "@velaros-ai/core": "^0.4.0",
-        "@velaros-ai/development": "^1.0.3",
+        "@velaros-ai/development": "^1.0.4",
         "@velaros-ai/html-artifacts": "^0.1.4",
         "@velaros-ai/kernel": "^0.2.1",
-        "@velaros-ai/memory": "^0.3.11",
+        "@velaros-ai/memory": "^0.3.12",
         "@velaros-ai/model": "^0.4.12",
-        "@velaros-ai/office": "^1.1.1",
-        "@velaros-ai/project": "^2.0.5",
+        "@velaros-ai/office": "^1.1.3",
+        "@velaros-ai/project": "^2.0.6",
         "@velaros-ai/surface-protocol": "^0.1.0",
-        "@velaros-ai/system": "^1.1.2",
+        "@velaros-ai/system": "^1.1.3",
         "@velaros-ai/ui": "^0.2.28",
         "@velaros/ipc": "workspace:*",
         "ahooks": "^3.9.7",
@@ -124,12 +124,12 @@
       "devDependencies": {
         "@types/node": "^26.4.0",
         "@velaros-ai/agent": "^0.6.7",
-        "@velaros-ai/browser": "^0.2.12",
-        "@velaros-ai/cli": "^0.2.13",
-        "@velaros-ai/memory": "^0.3.11",
+        "@velaros-ai/browser": "^0.2.13",
+        "@velaros-ai/cli": "^0.2.14",
+        "@velaros-ai/memory": "^0.3.12",
         "@velaros-ai/model": "^0.4.12",
-        "@velaros-ai/project": "^2.0.5",
-        "@velaros-ai/system": "^1.1.2",
+        "@velaros-ai/project": "^2.0.6",
+        "@velaros-ai/system": "^1.1.3",
         "typescript": "^5.7.0",
       },
     },
@@ -817,35 +817,31 @@
 
     "@velaros-ai/arch-guard": ["@velaros-ai/arch-guard@0.3.0", "https://npm.pkg.github.com/download/@velaros-ai/arch-guard/0.3.0/1d321c72435ff603a840d68d9a0d1bd620555377", { "dependencies": { "picomatch": "^4.0.3", "typescript": "^5.7.0" }, "bin": { "arch-guard": "bin/arch-guard.mjs" } }, "sha512-fSHYSNxKMXWWPh+OYtQdU2uEWuXOK1XX6Uetd8n0ppHho2aB+Bcb6IhbZ7m55E7tOtt4OK6LfDiiwvwbQZdLJg=="],
 
-    "@velaros-ai/browser": ["@velaros-ai/browser@0.2.12", "https://npm.pkg.github.com/download/@velaros-ai/browser/0.2.12/4a5c0501006ef1cb0fb5f0939377652cfb2b9f5d", { "dependencies": { "@velaros-ai/agent": "0.6.7", "@velaros-ai/core": "0.4.0", "@velaros-ai/kernel": "0.2.1", "gifenc": "^1.0.3", "zod": "^4.3.6" }, "peerDependencies": { "@types/react": "^19.0.0", "electron": ">=41.0.0", "react": "^19.0.0" } }, "sha512-gyYrWr1MPH6AhSqLg6UKzET1gt/J2mord9cBRbz8xCFqBYOZJyCHzxuOrAPB/AjrCEqNjHTJ8FutFRNYyOMM3w=="],
+    "@velaros-ai/browser": ["@velaros-ai/browser@0.2.13", "https://npm.pkg.github.com/download/@velaros-ai/browser/0.2.13/66f476aee52f879271cdf81ea5ec2de59d3519fc", { "dependencies": { "@velaros-ai/core": "0.4.0", "@velaros-ai/kernel": "0.2.1", "gifenc": "^1.0.3", "zod": "^4.3.6" }, "peerDependencies": { "@types/react": "^19.0.0", "@velaros-ai/agent": "0.6.7", "electron": ">=41.0.0", "react": "^19.0.0" } }, "sha512-FgoU5uHVGOLF/ZXHjcr8079FC3llW0ur8d9V6LY1Xa3eZKA+zBpk4FzYkfAsWZp/ATHSdnLtVo1CvfVWzi5TJw=="],
 
-    "@velaros-ai/cli": ["@velaros-ai/cli@0.2.13", "https://npm.pkg.github.com/download/@velaros-ai/cli/0.2.13/f6cda6fd65595ccdecc2c3dfec90cc7bc38dd800", { "dependencies": { "@velaros-ai/core": "0.4.0", "@velaros-ai/serve-host": "0.2.2" }, "bin": { "velaros": "dist/bin.js" } }, "sha512-RI3y7wM/9aA5rKEKtV7wwVZyxv7Qs+aG/IEE1nxwx94SiF1Od+xaZz7qM5+X4rhonfgCH9iFW8iEACtNdBsAcA=="],
+    "@velaros-ai/cli": ["@velaros-ai/cli@0.2.14", "https://npm.pkg.github.com/download/@velaros-ai/cli/0.2.14/925a979164f30bc0416e156c8584412bc2ffc32c", { "dependencies": { "@velaros-ai/core": "0.4.0" }, "bin": { "velaros": "dist/bin.js" } }, "sha512-xRGWbH95P7rmPYCg840xQwRAVtc26WCPo/KrpGsEAHI0a2PZsBsoNV6p9v8JgZkGSpu4brxoQdeA0BxeMQqfDg=="],
 
-    "@velaros-ai/computer": ["@velaros-ai/computer@0.2.8", "https://npm.pkg.github.com/download/@velaros-ai/computer/0.2.8/e2710859310f668fa01e62f786ad877b81b30a45", { "dependencies": { "@velaros-ai/agent": "0.6.7", "@velaros-ai/core": "0.4.0", "@velaros-ai/kernel": "0.2.1", "zod": "^4.3.6" } }, "sha512-TYqDphitlEMIrZ3eIaD+gd8ADkTibUnSWPl5tnNA772Wu/Am4LzI4Dh/Oen1sEAW6O3nKPWdZRpSqdw12DVCOg=="],
+    "@velaros-ai/computer": ["@velaros-ai/computer@0.2.9", "https://npm.pkg.github.com/download/@velaros-ai/computer/0.2.9/3c6b96b610046ea93a17c86b0dbf3eadcda042a1", { "dependencies": { "@velaros-ai/core": "0.4.0", "@velaros-ai/kernel": "0.2.1", "zod": "^4.3.6" }, "peerDependencies": { "@velaros-ai/agent": "0.6.7" } }, "sha512-tC7I3rNXaAYfBH01WcLMNjDUtyAPScGckfv1jEJgqRX34GdVkTadZdfKeI5+Sr8nQD5vNeIjODjw8Xr6UIQnwg=="],
 
     "@velaros-ai/core": ["@velaros-ai/core@0.4.0", "https://npm.pkg.github.com/download/@velaros-ai/core/0.4.0/cd2528479b34ace04dad491f32ef419c5be441a2", {}, "sha512-DpDMnQshiyNCW8EffbryTyGyQVDmz5Tv5qlhqOePf6VT/lNGZP//mQyLuvbTsH+uNbvqkOUrdIV88K0PISrTyA=="],
 
-    "@velaros-ai/development": ["@velaros-ai/development@1.0.3", "https://npm.pkg.github.com/download/@velaros-ai/development/1.0.3/356dd53d245937bb0523a9868f49408ae194d146", { "dependencies": { "@codemirror/lang-python": "^6.2.1", "@velaros-ai/agent": "0.6.7", "@velaros-ai/core": "0.4.0", "@velaros-ai/project": "2.0.5", "zod": "^4.3.6" } }, "sha512-p43fj2Lku91bso0zRH5nhs+tEHB4wqgp7sf3TfWdL71ows5eYPQIXMYculDaYrl5fx1loBNx/Dk5dq8TZbPb9g=="],
+    "@velaros-ai/development": ["@velaros-ai/development@1.0.4", "https://npm.pkg.github.com/download/@velaros-ai/development/1.0.4/0c72d06e70a86448849f7774756ec95993467fb3", { "dependencies": { "@codemirror/lang-python": "^6.2.1", "@velaros-ai/core": "0.4.0", "@velaros-ai/project": "2.0.6", "zod": "^4.3.6" }, "peerDependencies": { "@velaros-ai/agent": "0.6.7" } }, "sha512-AKTIN6IAUl/J9AKyw3/LTmMHP0ar2tx8FVrWvM1s9PTCVsHlMcxzXU8mWMKv8hQnWaqmqbo7qr0Pqe/ZyFGFiQ=="],
 
     "@velaros-ai/html-artifacts": ["@velaros-ai/html-artifacts@0.1.4", "https://npm.pkg.github.com/download/@velaros-ai/html-artifacts/0.1.4/6305480255717b719e77bf84e44b395ab3869f1a", {}, "sha512-T0IPnqRmZrLkTlh8HUgEHpDgcice7Yw7yPUyzIU5yekLdyJYIuh8Dzpy5xVWB0W60FJZIW0+LOBthR+lNVAMVg=="],
 
     "@velaros-ai/kernel": ["@velaros-ai/kernel@0.2.1", "https://npm.pkg.github.com/download/@velaros-ai/kernel/0.2.1/baa0fcacf200bec183ed87441025c7c0ba192766", { "dependencies": { "@velaros-ai/core": "0.4.0", "ws": "^8.18.3", "zod": "^4.3.6" }, "bin": { "velaros-kernel-daemon": "dist/serve/main.js" } }, "sha512-y3dkEb/twu5+9OjcVxC0PKH84GIiCVr4snXskWH08jJyl2hVcf+BvuuBF4QdmZN5jRrYCL0NNauYfTC1kWhkiQ=="],
 
-    "@velaros-ai/memory": ["@velaros-ai/memory@0.3.11", "https://npm.pkg.github.com/download/@velaros-ai/memory/0.3.11/038fda6392526d2a7e1c322f1bab8d875779befd", { "dependencies": { "@velaros-ai/agent": "0.6.7", "@velaros-ai/core": "0.4.0", "@velaros-ai/kernel": "0.2.1", "better-sqlite3": "^13.0.3", "zod": "^4.3.6" }, "peerDependencies": { "@lancedb/lancedb": "^0.27.2" } }, "sha512-HHnCFMRicHgE3wktBUgpw1WnrkISIB1GVY7e8DrTvAXLqOlWXUE11uAh56Uj+xauP5A4I08zJ6TBTJ5JPVL/KQ=="],
+    "@velaros-ai/memory": ["@velaros-ai/memory@0.3.12", "https://npm.pkg.github.com/download/@velaros-ai/memory/0.3.12/321e3a46bc7f81715fdde83a984f56fb1af21f3f", { "dependencies": { "@velaros-ai/core": "0.4.0", "@velaros-ai/kernel": "0.2.1", "better-sqlite3": "^13.0.3", "zod": "^4.3.6" }, "peerDependencies": { "@lancedb/lancedb": "^0.27.2", "@velaros-ai/agent": "0.6.7" } }, "sha512-y2dDiUbd/aC8tbpYBtNxwI1XKNqsWwAtlZ+Wl+QxlERrhFjgV4+We45UamX/A22bDTv414hG37y2UBz7SgVeiA=="],
 
     "@velaros-ai/model": ["@velaros-ai/model@0.4.12", "https://npm.pkg.github.com/download/@velaros-ai/model/0.4.12/33de7b4caa698b93146281eb31ac1c2940027515", { "dependencies": { "@ai-sdk/anthropic": "^3.0.71", "@ai-sdk/google": "^3.0.64", "@ai-sdk/openai": "^3.0.53", "@ai-sdk/provider": "3.0.8", "@velaros-ai/core": "0.4.0", "@velaros-ai/kernel": "0.2.1", "ai": "^6.0.168" } }, "sha512-cwJibXYycfdMvYnwsqwOYsI7dO8fvs4uKJiMID37Pr9udS/7bmLW1vKSnZ71TNg6KYI6pG23wIKG1uDC41mGZg=="],
 
-    "@velaros-ai/office": ["@velaros-ai/office@1.1.1", "https://npm.pkg.github.com/download/@velaros-ai/office/1.1.1/77c738bddf92ffcfd72faebecb253436c5c8768c", { "dependencies": { "@napi-rs/canvas": "1.0.8", "@velaros-ai/agent": "0.6.7", "@velaros-ai/core": "0.4.0", "@velaros-ai/kernel": "0.2.1", "docx": "^9.6.1", "exceljs": "^4.4.0", "jszip": "^3.10.1", "mammoth": "^1.12.0", "pdf-lib": "1.17.1", "pdfjs-dist": "5.4.394", "pptxgenjs": "^4.0.1", "zod": "^4.3.6" } }, "sha512-+P4Hj2iEqTZ8r3Yfjoc1vR+fGlBzSXs36nAPt/P+fw3ZOedrocCIrB477W/msL2+XJQg52vzYkN0+7SyDWjNWA=="],
+    "@velaros-ai/office": ["@velaros-ai/office@1.1.3", "https://npm.pkg.github.com/download/@velaros-ai/office/1.1.3/613fef82312678b05a11c4bcdc167bba18b9d960", { "dependencies": { "@napi-rs/canvas": "1.0.8", "@velaros-ai/core": "0.4.0", "@velaros-ai/kernel": "0.2.1", "docx": "^9.6.1", "exceljs": "^4.4.0", "jszip": "^3.10.1", "mammoth": "^1.12.0", "pdf-lib": "1.17.1", "pdfjs-dist": "6.2.108", "pptxgenjs": "^4.0.1", "zod": "^4.3.6" }, "peerDependencies": { "@velaros-ai/agent": "0.6.7" } }, "sha512-aOSqq9pL4wiVyk1nxgi9jhuO4RfkD9/j0m0OhRzmz7jw/7xndV3Bh015WRut+1vXdXFxQbV67JTOkg6SQRJLsA=="],
 
-    "@velaros-ai/project": ["@velaros-ai/project@2.0.5", "https://npm.pkg.github.com/download/@velaros-ai/project/2.0.5/89cf7426e7cb6ac80d446c30769e07fd286d66dc", { "dependencies": { "@velaros-ai/agent": "0.6.7", "@velaros-ai/core": "0.4.0", "@velaros-ai/kernel": "0.2.1", "diff": "^8.0.4", "execa": "^9.6.1", "iconv-lite": "^0.7.2", "picomatch": "^4.0.3", "typescript": "^5.0.0", "zod": "^4.3.6" } }, "sha512-45cTIFDnvjBVNDG18rCTfuBe+kZlt/voSopfawjPNbJMQothaknLfSjgTmfyvMQg++FEKUAbrgIQwOGsDUz7oQ=="],
-
-    "@velaros-ai/remote-host": ["@velaros-ai/remote-host@0.1.0", "https://npm.pkg.github.com/download/@velaros-ai/remote-host/0.1.0/fa5d7fa7c84c9e0ad49cbe57e6536148eb5dea9f", { "dependencies": { "@modelcontextprotocol/sdk": "^1.29.0", "@velaros-ai/agent": "0.6.0", "@velaros-ai/core": "0.4.0", "@velaros-ai/kernel": "0.2.0", "ws": "^8.18.3", "zod": "^4.3.6" }, "bin": { "velaros-remote-mcp": "dist/mcp/bin.js" } }, "sha512-FMtS85iRTLuBGyZzlB2sL2uk6HVV75xPj3j63K4QDEvcvFnhinIIMILMJpr3GMvjt4qM7K4IPvh03unUttPHng=="],
-
-    "@velaros-ai/serve-host": ["@velaros-ai/serve-host@0.2.2", "https://npm.pkg.github.com/download/@velaros-ai/serve-host/0.2.2/e690053d0676b78c8fa0581889a39d2b7ccddcd5", { "dependencies": { "@velaros-ai/agent": "0.6.0", "@velaros-ai/computer": "0.2.6", "@velaros-ai/core": "0.4.0", "@velaros-ai/kernel": "0.2.0", "@velaros-ai/project": "2.0.2", "@velaros-ai/remote-host": "0.1.0", "@velaros-ai/surface-protocol": "0.1.0", "@velaros-ai/system": "1.1.0", "ws": "^8.18.3", "zod": "^4.3.6" } }, "sha512-OZIFGCNCOtNyKZrUF5avQRptrUiT0wiSJ+NvoXorCNsLJUqhzwSpHaX6kFf22//nhjfxc1C/EbLu9+wYY9oJbA=="],
+    "@velaros-ai/project": ["@velaros-ai/project@2.0.6", "https://npm.pkg.github.com/download/@velaros-ai/project/2.0.6/2a55ec540e87359b79884b562bf11024e25ab7e0", { "dependencies": { "@velaros-ai/core": "0.4.0", "@velaros-ai/kernel": "0.2.1", "diff": "^8.0.4", "execa": "^9.6.1", "iconv-lite": "^0.7.2", "picomatch": "^4.0.3", "typescript": "^5.0.0", "zod": "^4.3.6" }, "peerDependencies": { "@velaros-ai/agent": "0.6.7" } }, "sha512-i6u5p/ZyTrxyUDQpTUKm+WEFNUNNvEyVgYcOciKnRiR97MNZqYMVj4JmENdz4ZdgNsQa+WRxTaBpMvs+0mnAkA=="],
 
     "@velaros-ai/surface-protocol": ["@velaros-ai/surface-protocol@0.1.0", "https://npm.pkg.github.com/download/@velaros-ai/surface-protocol/0.1.0/a3bfdc2d1577bd03cd893e5a89d52304ac3b06ed", { "dependencies": { "zod": "^4.3.6" } }, "sha512-F3leTLDQkp5wTL60PKNTltCSWIwNvJh8iA49PE1vstKh4mFs+Oibu1CNGCp/ohjMaWBsPFyv8KP75n7X/xM1gA=="],
 
-    "@velaros-ai/system": ["@velaros-ai/system@1.1.2", "https://npm.pkg.github.com/download/@velaros-ai/system/1.1.2/4f286c0bfebaad5b6abce507ee760e13337235f8", { "dependencies": { "@velaros-ai/agent": "0.6.7", "@velaros-ai/core": "0.4.0", "@velaros-ai/kernel": "0.2.1", "zod": "^4.3.6" } }, "sha512-q2cy3BuaoXQfFUq39+R0Reg6JXZ6CNIMuzqlKkZ4TQSG0o/vlLw80LKQNk9VDVCdxPw4FUl/OaRz98nwJ5guQg=="],
+    "@velaros-ai/system": ["@velaros-ai/system@1.1.3", "https://npm.pkg.github.com/download/@velaros-ai/system/1.1.3/a9ac1baa5fcf8de8c80671ad7fc52715e168f3db", { "dependencies": { "@velaros-ai/core": "0.4.0", "@velaros-ai/kernel": "0.2.1", "zod": "^4.3.6" }, "peerDependencies": { "@velaros-ai/agent": "0.6.7" } }, "sha512-eNoa5RA+qvYx3XOtHRqvwqxamaDQ3UvNn8t99eXJVFMzCvmMkCUswBzt7eTZ1Ib9dOPcm4p7YQcw/4dV4FjyBQ=="],
 
     "@velaros-ai/ui": ["@velaros-ai/ui@0.2.28", "https://npm.pkg.github.com/download/@velaros-ai/ui/0.2.28/7ed2ba73bebb9ae1eb9d166c39c365ce317409af", { "dependencies": { "@phosphor-icons/react": "^2.1.10", "@radix-ui/react-dialog": "^1.1.15", "@radix-ui/react-label": "^2.1.8", "@radix-ui/react-select": "^2.2.6", "@radix-ui/react-separator": "^1.1.8", "@radix-ui/react-slot": "^1.2.4", "@radix-ui/react-switch": "^1.2.6", "@radix-ui/react-tabs": "^1.1.13", "@radix-ui/react-tooltip": "^1.2.8", "@streamdown/cjk": "^1.0.3", "@streamdown/code": "^1.1.1", "@streamdown/math": "^1.0.2", "@streamdown/mermaid": "^1.0.2", "@velaros-ai/html-artifacts": "0.1.4", "ahooks": "^3.9.7", "class-variance-authority": "^0.7.1", "clsx": "^2.1.1", "react-day-picker": "^9.14.0", "streamdown": "^2.5.0", "tailwind-merge": "^3.5.0", "type-fest": "^4.41.0" }, "peerDependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" } }, "sha512-gpyPLAjWGaYbxJKzgSOYXkoBLYHQyxFMZ0Xn6hG4k2lir6Pj5goAthWMnqRx7Mocf6rsYYefMHhZv8VjGh4ORA=="],
 
@@ -2277,8 +2273,6 @@
 
     "@velaros-ai/model/@ai-sdk/provider": ["@ai-sdk/provider@3.0.8", "", { "dependencies": { "json-schema": "^0.4.0" } }, "sha512-oGMAgGoQdBXbZqNG0Ze56CHjDZ1IDYOwGYxYjO5KLSlz5HiNQ9udIXsPZ61VWaHGZ5XW/jyjmr6t2xz2jGVwbQ=="],
 
-    "@velaros-ai/office/pdfjs-dist": ["pdfjs-dist@5.4.394", "", { "optionalDependencies": { "@napi-rs/canvas": "^0.1.81" } }, "sha512-9ariAYGqUJzx+V/1W4jHyiyCep6IZALmDzoaTLZ6VNu8q9LWi1/ukhzHgE2Xsx96AZi0mbZuK4/ttIbqSbLypg=="],
-
     "@velaros-ai/office/zod": ["zod@4.5.2", "", {}, "sha512-XkYXCol10+ba/6F/cueWV+TezUeOqXW0hdeJt5CdXjTYeAgAQg5N03RQdJ80mhfFE72+pblvYMW4wy2Qp4Qbrg=="],
 
     "@velaros-ai/project/diff": ["diff@8.0.4", "", {}, "sha512-DPi0FmjiSU5EvQV0++GFDOJ9ASQUVFh5kD+OzOnYdi7n3Wpm9hWWGfB/O2blfHcMVTL5WkQXSnRiK9makhrcnw=="],
@@ -2286,24 +2280,6 @@
     "@velaros-ai/project/execa": ["execa@9.6.1", "", { "dependencies": { "@sindresorhus/merge-streams": "^4.0.0", "cross-spawn": "^7.0.6", "figures": "^6.1.0", "get-stream": "^9.0.0", "human-signals": "^8.0.1", "is-plain-obj": "^4.1.0", "is-stream": "^4.0.1", "npm-run-path": "^6.0.0", "pretty-ms": "^9.2.0", "signal-exit": "^4.1.0", "strip-final-newline": "^4.0.0", "yoctocolors": "^2.1.1" } }, "sha512-9Be3ZoN4LmYR90tUoVu2te2BsbzHfhJyfEiAVfz7N5/zv+jduIfLrV2xdQXOHbaD6KgpGdO9PRPM1Y4Q9QkPkA=="],
 
     "@velaros-ai/project/zod": ["zod@4.5.2", "", {}, "sha512-XkYXCol10+ba/6F/cueWV+TezUeOqXW0hdeJt5CdXjTYeAgAQg5N03RQdJ80mhfFE72+pblvYMW4wy2Qp4Qbrg=="],
-
-    "@velaros-ai/remote-host/@velaros-ai/agent": ["@velaros-ai/agent@0.6.0", "https://npm.pkg.github.com/download/@velaros-ai/agent/0.6.0/07249fb9400e96e86e9d701e7f60cf887df0c4d4", { "dependencies": { "@modelcontextprotocol/sdk": "^1.29.0", "@velaros-ai/core": "0.4.0", "@velaros-ai/kernel": "0.2.0", "ai": "^6.0.168", "execa": "^9.6.1", "gpt-tokenizer": "^3.0.1", "typescript": "^5.7.0", "zod": "^4.3.6" } }, "sha512-yFWzqDsMyQlA4euhvm8FaJmMZAuXgvbW2JHPhDIXa14B/qo7940pg0FZx8JJWOaqtnYe2imNd0hEHDDbZQgUeA=="],
-
-    "@velaros-ai/remote-host/@velaros-ai/kernel": ["@velaros-ai/kernel@0.2.0", "https://npm.pkg.github.com/download/@velaros-ai/kernel/0.2.0/9c35e2634d2a446413f7a7caa86ed1c8841ff3fd", { "dependencies": { "@velaros-ai/core": "0.4.0", "zod": "^4.3.6" }, "bin": { "velaros-kernel-daemon": "dist/serve/main.js" } }, "sha512-HKEINrqtdH7vLQy+e6b1FgeI+8cztFn5o6oWGigRlXaNVbhZjoNhrODVNuRfHMSySdwXQh9WbHfly7g5YjrowA=="],
-
-    "@velaros-ai/remote-host/zod": ["zod@4.5.2", "", {}, "sha512-XkYXCol10+ba/6F/cueWV+TezUeOqXW0hdeJt5CdXjTYeAgAQg5N03RQdJ80mhfFE72+pblvYMW4wy2Qp4Qbrg=="],
-
-    "@velaros-ai/serve-host/@velaros-ai/agent": ["@velaros-ai/agent@0.6.0", "https://npm.pkg.github.com/download/@velaros-ai/agent/0.6.0/07249fb9400e96e86e9d701e7f60cf887df0c4d4", { "dependencies": { "@modelcontextprotocol/sdk": "^1.29.0", "@velaros-ai/core": "0.4.0", "@velaros-ai/kernel": "0.2.0", "ai": "^6.0.168", "execa": "^9.6.1", "gpt-tokenizer": "^3.0.1", "typescript": "^5.7.0", "zod": "^4.3.6" } }, "sha512-yFWzqDsMyQlA4euhvm8FaJmMZAuXgvbW2JHPhDIXa14B/qo7940pg0FZx8JJWOaqtnYe2imNd0hEHDDbZQgUeA=="],
-
-    "@velaros-ai/serve-host/@velaros-ai/computer": ["@velaros-ai/computer@0.2.6", "https://npm.pkg.github.com/download/@velaros-ai/computer/0.2.6/d7c87c5a76bd30dd7e3e6e1a69e0256a36ffff9a", { "dependencies": { "@velaros-ai/agent": "0.6.0", "@velaros-ai/core": "0.4.0", "@velaros-ai/kernel": "0.2.0", "zod": "^4.3.6" } }, "sha512-rQ5oOR6OoEyMb6H5guLy1ZdRUeGSutbUd9aw6BDvjBS8MGDCfjMTH4s8iaRTWFZ9KPUv66BQv6BeTLB2dsCeCg=="],
-
-    "@velaros-ai/serve-host/@velaros-ai/kernel": ["@velaros-ai/kernel@0.2.0", "https://npm.pkg.github.com/download/@velaros-ai/kernel/0.2.0/9c35e2634d2a446413f7a7caa86ed1c8841ff3fd", { "dependencies": { "@velaros-ai/core": "0.4.0", "zod": "^4.3.6" }, "bin": { "velaros-kernel-daemon": "dist/serve/main.js" } }, "sha512-HKEINrqtdH7vLQy+e6b1FgeI+8cztFn5o6oWGigRlXaNVbhZjoNhrODVNuRfHMSySdwXQh9WbHfly7g5YjrowA=="],
-
-    "@velaros-ai/serve-host/@velaros-ai/project": ["@velaros-ai/project@2.0.2", "https://npm.pkg.github.com/download/@velaros-ai/project/2.0.2/a42f67cea5a55e07d721ff98de0212fc2d377916", { "dependencies": { "@velaros-ai/agent": "0.6.0", "@velaros-ai/core": "0.4.0", "@velaros-ai/kernel": "0.2.0", "diff": "^8.0.4", "execa": "^9.6.1", "iconv-lite": "^0.7.2", "picomatch": "^4.0.3", "typescript": "^5.0.0", "zod": "^4.3.6" } }, "sha512-ofLkyPgzYg4wbAnZCENDSEwpr7L7rvd62fk3RPigonpF5YDKET+RG12muXSkdzWL4Bt4ISmfL4CqvTqb5+DutA=="],
-
-    "@velaros-ai/serve-host/@velaros-ai/system": ["@velaros-ai/system@1.1.0", "https://npm.pkg.github.com/download/@velaros-ai/system/1.1.0/bfe0bae287548a885dcba6879883d45799770336", { "dependencies": { "@velaros-ai/agent": "0.6.0", "@velaros-ai/core": "0.4.0", "@velaros-ai/kernel": "0.2.0", "zod": "^4.3.6" } }, "sha512-MI5tCjTiTBWt13KRQKOo+XErYmBiAUIk45jOMHr8QzLs7JfvCyG4jMN2vN6bE41e1/aQEchBx0cyDL5dGq6izg=="],
-
-    "@velaros-ai/serve-host/zod": ["zod@4.5.2", "", {}, "sha512-XkYXCol10+ba/6F/cueWV+TezUeOqXW0hdeJt5CdXjTYeAgAQg5N03RQdJ80mhfFE72+pblvYMW4wy2Qp4Qbrg=="],
 
     "@velaros-ai/system/zod": ["zod@4.5.2", "", {}, "sha512-XkYXCol10+ba/6F/cueWV+TezUeOqXW0hdeJt5CdXjTYeAgAQg5N03RQdJ80mhfFE72+pblvYMW4wy2Qp4Qbrg=="],
 
@@ -2539,16 +2515,6 @@
 
     "@types/ws/@types/node/undici-types": ["undici-types@6.21.0", "", {}, "sha512-iwDZqg0QAGrg9Rav5H4n0M64c3mkR59cJ6wQp+7C4nI0gsmExaedaYLNO44eT4AtBBwjbTiGPMlt2Md0T9H9JQ=="],
 
-    "@velaros-ai/office/pdfjs-dist/@napi-rs/canvas": ["@napi-rs/canvas@0.1.100", "", { "optionalDependencies": { "@napi-rs/canvas-android-arm64": "0.1.100", "@napi-rs/canvas-darwin-arm64": "0.1.100", "@napi-rs/canvas-darwin-x64": "0.1.100", "@napi-rs/canvas-linux-arm-gnueabihf": "0.1.100", "@napi-rs/canvas-linux-arm64-gnu": "0.1.100", "@napi-rs/canvas-linux-arm64-musl": "0.1.100", "@napi-rs/canvas-linux-riscv64-gnu": "0.1.100", "@napi-rs/canvas-linux-x64-gnu": "0.1.100", "@napi-rs/canvas-linux-x64-musl": "0.1.100", "@napi-rs/canvas-win32-arm64-msvc": "0.1.100", "@napi-rs/canvas-win32-x64-msvc": "0.1.100" } }, "sha512-xglYA6q3XO5P3BNJYxVZ1IV7DLVjp1Py6nwag88YntrS+3vKHyYcMqXVS4ZztJmwz2uGvz1FWhI/4LgbR5uQDA=="],
-
-    "@velaros-ai/remote-host/@velaros-ai/agent/execa": ["execa@9.6.1", "", { "dependencies": { "@sindresorhus/merge-streams": "^4.0.0", "cross-spawn": "^7.0.6", "figures": "^6.1.0", "get-stream": "^9.0.0", "human-signals": "^8.0.1", "is-plain-obj": "^4.1.0", "is-stream": "^4.0.1", "npm-run-path": "^6.0.0", "pretty-ms": "^9.2.0", "signal-exit": "^4.1.0", "strip-final-newline": "^4.0.0", "yoctocolors": "^2.1.1" } }, "sha512-9Be3ZoN4LmYR90tUoVu2te2BsbzHfhJyfEiAVfz7N5/zv+jduIfLrV2xdQXOHbaD6KgpGdO9PRPM1Y4Q9QkPkA=="],
-
-    "@velaros-ai/serve-host/@velaros-ai/agent/execa": ["execa@9.6.1", "", { "dependencies": { "@sindresorhus/merge-streams": "^4.0.0", "cross-spawn": "^7.0.6", "figures": "^6.1.0", "get-stream": "^9.0.0", "human-signals": "^8.0.1", "is-plain-obj": "^4.1.0", "is-stream": "^4.0.1", "npm-run-path": "^6.0.0", "pretty-ms": "^9.2.0", "signal-exit": "^4.1.0", "strip-final-newline": "^4.0.0", "yoctocolors": "^2.1.1" } }, "sha512-9Be3ZoN4LmYR90tUoVu2te2BsbzHfhJyfEiAVfz7N5/zv+jduIfLrV2xdQXOHbaD6KgpGdO9PRPM1Y4Q9QkPkA=="],
-
-    "@velaros-ai/serve-host/@velaros-ai/project/diff": ["diff@8.0.4", "", {}, "sha512-DPi0FmjiSU5EvQV0++GFDOJ9ASQUVFh5kD+OzOnYdi7n3Wpm9hWWGfB/O2blfHcMVTL5WkQXSnRiK9makhrcnw=="],
-
-    "@velaros-ai/serve-host/@velaros-ai/project/execa": ["execa@9.6.1", "", { "dependencies": { "@sindresorhus/merge-streams": "^4.0.0", "cross-spawn": "^7.0.6", "figures": "^6.1.0", "get-stream": "^9.0.0", "human-signals": "^8.0.1", "is-plain-obj": "^4.1.0", "is-stream": "^4.0.1", "npm-run-path": "^6.0.0", "pretty-ms": "^9.2.0", "signal-exit": "^4.1.0", "strip-final-newline": "^4.0.0", "yoctocolors": "^2.1.1" } }, "sha512-9Be3ZoN4LmYR90tUoVu2te2BsbzHfhJyfEiAVfz7N5/zv+jduIfLrV2xdQXOHbaD6KgpGdO9PRPM1Y4Q9QkPkA=="],
-
     "apache-arrow/@types/node/undici-types": ["undici-types@6.21.0", "", {}, "sha512-iwDZqg0QAGrg9Rav5H4n0M64c3mkR59cJ6wQp+7C4nI0gsmExaedaYLNO44eT4AtBBwjbTiGPMlt2Md0T9H9JQ=="],
 
     "app-builder-lib/@electron/get/fs-extra": ["fs-extra@8.1.0", "", { "dependencies": { "graceful-fs": "^4.2.0", "jsonfile": "^4.0.0", "universalify": "^0.1.0" } }, "sha512-yhlQgA6mnOJUKOsRUFsgJdQCvkKhcz8tlZG5HBQfReYZy46OwLcY+Zia0mtdHsOo9y/hP+CxMN0TU9QxoOtG4g=="],
@@ -2630,28 +2596,6 @@
     "@electron/asar/minimatch/brace-expansion/balanced-match": ["balanced-match@1.0.2", "", {}, "sha512-3oSeUO0TMV67hN1AmbXsK4yaqU7tjiHlbxRDZOpH0KW9+CeX4bRAaX0Anxt0tx2MrpRpWwQaPwIlISEJhYU5Pw=="],
 
     "@electron/universal/minimatch/brace-expansion/balanced-match": ["balanced-match@1.0.2", "", {}, "sha512-3oSeUO0TMV67hN1AmbXsK4yaqU7tjiHlbxRDZOpH0KW9+CeX4bRAaX0Anxt0tx2MrpRpWwQaPwIlISEJhYU5Pw=="],
-
-    "@velaros-ai/office/pdfjs-dist/@napi-rs/canvas/@napi-rs/canvas-android-arm64": ["@napi-rs/canvas-android-arm64@0.1.100", "", { "os": "android", "cpu": "arm64" }, "sha512-hjhCKhntPv9+t4ckHymdx0phYNcVW+GKQR6Lzw2zE+pOVjOplSmtx9nNNknTjbEDLcuLZqA1y8ufKg1XfgftzQ=="],
-
-    "@velaros-ai/office/pdfjs-dist/@napi-rs/canvas/@napi-rs/canvas-darwin-arm64": ["@napi-rs/canvas-darwin-arm64@0.1.100", "", { "os": "darwin", "cpu": "arm64" }, "sha512-2PcswRaC7Ly645DGt88///zuFDhJxJYdKAs1uU3mfk1atYkXufgcgLfBpk6Tm12nCQBaNt1wpybuPZ4qOhTo8A=="],
-
-    "@velaros-ai/office/pdfjs-dist/@napi-rs/canvas/@napi-rs/canvas-darwin-x64": ["@napi-rs/canvas-darwin-x64@0.1.100", "", { "os": "darwin", "cpu": "x64" }, "sha512-ePNZtj7pNIva/siZMg+HmbeozkIjqUIYdoymH8HaA3qK7LfzFN4WMBM8G6HQ9ZC+H3+Dnn5pqtiXpgLykaPOhw=="],
-
-    "@velaros-ai/office/pdfjs-dist/@napi-rs/canvas/@napi-rs/canvas-linux-arm-gnueabihf": ["@napi-rs/canvas-linux-arm-gnueabihf@0.1.100", "", { "os": "linux", "cpu": "arm" }, "sha512-d5cDB48oWFGU8/XPhUOFAlySgb/VAu7D+s8fi55K1Pcfg8aPplHWqMgibhVLU8ky7Pyg/fuiVLz4Nf3JrSTuUA=="],
-
-    "@velaros-ai/office/pdfjs-dist/@napi-rs/canvas/@napi-rs/canvas-linux-arm64-gnu": ["@napi-rs/canvas-linux-arm64-gnu@0.1.100", "", { "os": "linux", "cpu": "arm64" }, "sha512-rDxgxRu69RvDlX/bh9o22DxLsGr8EqsNgotL9+RwQE1S0b0cqeatqsw6aW45mukm0B42DIAaAacKaYQ8cqS1nw=="],
-
-    "@velaros-ai/office/pdfjs-dist/@napi-rs/canvas/@napi-rs/canvas-linux-arm64-musl": ["@napi-rs/canvas-linux-arm64-musl@0.1.100", "", { "os": "linux", "cpu": "arm64" }, "sha512-K3mDW66N+xT2/V439u1alFANiBUjdEx2gLiNYnCmUsva5jZMxWTjafBYwTzYK+EMFMHrUoabuU+T1BIP5CgbYQ=="],
-
-    "@velaros-ai/office/pdfjs-dist/@napi-rs/canvas/@napi-rs/canvas-linux-riscv64-gnu": ["@napi-rs/canvas-linux-riscv64-gnu@0.1.100", "", { "os": "linux", "cpu": "none" }, "sha512-mooqUBTIsccZpnoQC4NgrC1v6C1vof39etLNMnBwCY+p0gajWJvAHLGQ6g/gGyS5YrpDW+GefSN4+Cvcr08UWw=="],
-
-    "@velaros-ai/office/pdfjs-dist/@napi-rs/canvas/@napi-rs/canvas-linux-x64-gnu": ["@napi-rs/canvas-linux-x64-gnu@0.1.100", "", { "os": "linux", "cpu": "x64" }, "sha512-1eCvkDCazm7FFhsT7DfGOdSaHgZVK3bt/dSBl5EWHOWmnz+I7j8tPseJqqD81NF+MH21jKUK4wQSDjN0mdhnTg=="],
-
-    "@velaros-ai/office/pdfjs-dist/@napi-rs/canvas/@napi-rs/canvas-linux-x64-musl": ["@napi-rs/canvas-linux-x64-musl@0.1.100", "", { "os": "linux", "cpu": "x64" }, "sha512-20arT6lnI19S68qNlii73TSEDbECNgzMz2EpldC1V3mZFuRkeujXkcebRk0LRJe9SEUAooYiLokfMViY8IX7yA=="],
-
-    "@velaros-ai/office/pdfjs-dist/@napi-rs/canvas/@napi-rs/canvas-win32-arm64-msvc": ["@napi-rs/canvas-win32-arm64-msvc@0.1.100", "", { "os": "win32", "cpu": "arm64" }, "sha512-DZFFT1wIAg37LJw37yhMRFfjATd3vTQzjZ1Yki8u2vhO6Hi5VE6BVaGQ1aaDu7xb4iMErz+9EOwjpS7xcxFeBw=="],
-
-    "@velaros-ai/office/pdfjs-dist/@napi-rs/canvas/@napi-rs/canvas-win32-x64-msvc": ["@napi-rs/canvas-win32-x64-msvc@0.1.100", "", { "os": "win32", "cpu": "x64" }, "sha512-MyT1j3mHC2+Lu4pBi9mKyMJhtP6U7k7EldY7sj/uS5gJA65gTXt8MefJQXLJo5d/vZbuWmfxzkEUNc/urV3pHA=="],
 
     "app-builder-lib/@electron/get/fs-extra/jsonfile": ["jsonfile@4.0.0", "", { "optionalDependencies": { "graceful-fs": "^4.1.6" } }, "sha512-m6F1R3z8jjlf2imQHS2Qez5sjKWQzbuuhuJ/FKYFRZvPE3PuHcSMVZzfsLhGVOkfd20obL5SWEBew5ShlquNxg=="],
 

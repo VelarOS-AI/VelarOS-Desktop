@@ -1,7 +1,5 @@
-import { AgentEnginesModId } from '@mods/agent-engines/identity'
 import { BrowserModId } from '@mods/browser/identity'
 import { CliConnectorsModId } from '@mods/cli-connectors/identity'
-import { ComputerUseModId } from '@mods/computer-use/identity'
 import { FlaggedTasksModId } from '@mods/flagged-tasks/identity'
 import { DesktopOfficialModIds } from '@mods/identityCatalog'
 import { ImageGenerationModId } from '@mods/image-generation/identity'
@@ -11,7 +9,6 @@ import { ProjectModId } from '@mods/project/identity'
 import { ScheduledTasksModId } from '@mods/scheduled-tasks/identity'
 import { SystemModId } from '@mods/system/identity'
 import { VideoGenerationModId } from '@mods/video-generation/identity'
-import { WebAgentBridgeModId } from '@mods/web-agent-bridge/identity'
 import { WebSearchModId } from '@mods/web-search/identity'
 
 import type { MessageKey, TranslateParams } from '@/i18n'
@@ -53,10 +50,6 @@ const OfficialModPresentationKeysById = Object.freeze({
     title: 'modsPage.officialMods.office.title',
     description: 'modsPage.officialMods.office.description',
   },
-  [ComputerUseModId]: {
-    title: 'modsPage.officialMods.computerUse.title',
-    description: 'modsPage.officialMods.computerUse.description',
-  },
   [WebSearchModId]: {
     title: 'modsPage.officialMods.webSearch.title',
     description: 'modsPage.officialMods.webSearch.description',
@@ -68,14 +61,6 @@ const OfficialModPresentationKeysById = Object.freeze({
   [VideoGenerationModId]: {
     title: 'modsPage.officialMods.videoGeneration.title',
     description: 'modsPage.officialMods.videoGeneration.description',
-  },
-  [AgentEnginesModId]: {
-    title: 'modsPage.officialMods.agentEngines.title',
-    description: 'modsPage.officialMods.agentEngines.description',
-  },
-  [WebAgentBridgeModId]: {
-    title: 'modsPage.officialMods.webAgentBridge.title',
-    description: 'modsPage.officialMods.webAgentBridge.description',
   },
   [ScheduledTasksModId]: {
     title: 'modsPage.officialMods.scheduledTasks.title',

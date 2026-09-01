@@ -26,8 +26,7 @@ void describe('Desktop bundled Agent Mod selection', () => {
     assert.deepEqual(
       [...selection.optionalBundledModIds],
       DesktopBundledModCatalog.filter(
-        ({ id, releasePolicy, userVisibility }) =>
-          userVisibility === 'mods-page' && (releasePolicy === 'required' || publishedIdSet.has(id))
+        ({ id, releasePolicy }) => releasePolicy === 'required' || publishedIdSet.has(id)
       ).map(({ id }) => id)
     )
     assert.deepEqual([...selection.marketModIds], excludedIds)
@@ -46,15 +45,12 @@ void describe('Desktop bundled Agent Mod selection', () => {
 
     assert.deepEqual(
       [...selection.optionalBundledModIds],
-      DesktopBundledModCatalog.filter(({ userVisibility }) => userVisibility === 'mods-page').map(
-        ({ id }) => id
-      )
+      DesktopBundledModCatalog.map(({ id }) => id)
     )
     assert.deepEqual([...selection.marketModIds], [])
     assert.ok(
       [...selection.optionalBundledModIds].every((id) => selection.bundledModIds.includes(id))
     )
-    assert.ok(selection.bundledModIds.some((id) => !selection.optionalBundledModIds.has(id)))
     assert.deepEqual(
       selection.bundledModIds,
       selection.bundledPacks.map(({ id }) => id)

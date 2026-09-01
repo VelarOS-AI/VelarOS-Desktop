@@ -14,10 +14,10 @@ import { build as esbuild } from 'esbuild'
 import { createLogger, createServer } from 'vite'
 
 import {
-  packageWebAgentBridgeForDev,
-  resolveWebAgentBridgeHotReloadSource,
-  webAgentBridgeHotReloadEnabled,
-} from './webAgentBridgeHotReload.mjs'
+  packageChatGptPluginForDev,
+  resolveChatGptPluginHotReloadSource,
+  chatGptPluginHotReloadEnabled,
+} from './chatGptPluginHotReload.mjs'
 import {
   assertInstalledVelarosPackageVersions,
   installedVelarosPackageDistFingerprint,
@@ -67,7 +67,7 @@ const DevFastElectronPidFile = join(process.cwd(), 'node_modules/.cache/velaros-
 const RendererDependencyFingerprintFile = 'renderer-platform-packages.sha256'
 const DesktopIncrementalBuildLock = '.velaros/workspace/desktop-build-incremental.lock'
 // Platform 仓仍拥有自己的构建锁布局；Desktop 只观察，不替它迁移。
-const PlatformPackageBuildLock = '.velaros-workspace/package-build.lock'
+const PlatformPackageBuildLock = '.velaros/workspace/package-build.lock'
 const LinkedPackageBuildPollMs = 250
 const LinkedPackageBuildStableMs = 1_500
 const LinkedPackageBuildReadyTimeoutMs = 30_000
@@ -807,8 +807,8 @@ async function startRendererAndElectron(options) {
 
   const server = await createServer(rendererConfig)
   await server.listen()
-  if (webAgentBridgeHotReloadEnabled(options.root)) {
-    watchWebAgentBridgeExtension(options, server)
+  if (chatGptPluginHotReloadEnabled(options.root)) {
+    watchChatGptPluginExtension(options, server)
   }
   const serverConfig = server.config.server
   const protocol = serverConfig.https ? 'https:' : 'http:'
@@ -1000,8 +1000,8 @@ function watchLinkedWorkspacePackages(options, server, electronRuntime) {
   }
 }
 
-function watchWebAgentBridgeExtension(options, server) {
-  const sourceRoot = resolveWebAgentBridgeHotReloadSource(options.root)
+function watchChatGptPluginExtension(options, server) {
+  const sourceRoot = resolveChatGptPluginHotReloadSource(options.root)
   server.watcher.add(sourceRoot)
 
   let timer
@@ -1014,14 +1014,14 @@ function watchWebAgentBridgeExtension(options, server) {
       packageChain = packageChain
         .catch(() => undefined)
         .then(async () => {
-          await packageWebAgentBridgeForDev(options.root)
+          await packageChatGptPluginForDev(options.root)
           server.config.logger.info(
-            'web agent bridge extension updated; refresh the ChatGPT page to load it'
+            'ChatGPT plugin extension updated; refresh the ChatGPT page to load it'
           )
         })
         .catch((error) => {
           server.config.logger.error(
-            `error updating web agent bridge extension:\n${error.stack ?? error.message}`
+            `error updating ChatGPT plugin extension:\n${error.stack ?? error.message}`
           )
         })
     }, 100)
@@ -1146,9 +1146,9 @@ async function main() {
     ).href
   }
 
-  if (webAgentBridgeHotReloadEnabled(options.root)) {
-    await packageWebAgentBridgeForDev(options.root)
-    logger.info('web agent bridge extension hot reload is active')
+  if (chatGptPluginHotReloadEnabled(options.root)) {
+    await packageChatGptPluginForDev(options.root)
+    logger.info('ChatGPT plugin extension hot reload is active')
   }
 
   await cleanupStaleElectronProcessGroup()

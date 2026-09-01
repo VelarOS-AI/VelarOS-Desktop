@@ -390,7 +390,11 @@ managed 安装使用 `mods/<id>/<version>/`；活跃版本由注册表的 `insta
 
 ### 10.4 外置插件闭集（AppResourcePluginId）
 
-`AppResourcePluginId` 是 CodeGraph、MarkItDown、Computer Use runtime 与 Whisper 四个成熟外置开源项目的闭集；描述符、目录、文案与安装器保持穷举。Computer Use 的工具和权限身份属于 `velaros.computer-use` Mod，资源插件只下载平台 runtime。网页 Agent 桥使用 `velaros.web-agent-bridge` Mod 身份，不进入远端插件闭集。
+`AppResourcePluginId` 是 CodeGraph、MarkItDown、Computer Use、Whisper、LanceDB、Claude Agent
+与 ChatGPT 七类重型/外部运行时的闭集；描述符、权限注册、目录、文案与安装器保持穷举。
+Computer Use 的工具、原生运行时和系统权限由 `computeruse` 插件按启用态统一注册。
+LanceDB、Claude Agent 与 ChatGPT 也只拥有插件身份，不再建立
+同名 Mod manifest、catalog 条目或启停入口。
 
 ### 10.5 三旧通道的处置（各自去留）
 

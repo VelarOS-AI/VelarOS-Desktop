@@ -102,7 +102,7 @@ const TypecheckPartitions = Object.freeze([
     group: 'node',
     config: 'tsconfig/typecheck/node-mods-agent.json',
     paths: [
-      'src/mods/agent-engines/main/',
+      'src/agent-engines/main/',
       'src/mods/flagged-tasks/main/',
       'src/mods/scheduled-tasks/main/',
     ],
@@ -116,7 +116,8 @@ const TypecheckPartitions = Object.freeze([
       'src/mods/memory/main/',
       'src/mods/project/main/',
       'src/mods/system/main/',
-      'src/mods/web-agent-bridge/main/',
+      'src/plugins/chatgpt/main/',
+      'src/plugins/lancedb/main/',
     ],
   },
   {
@@ -125,7 +126,7 @@ const TypecheckPartitions = Object.freeze([
     config: 'tsconfig/typecheck/node-mods-services.json',
     paths: [
       'src/mods/cli-connectors/',
-      'src/mods/computer-use/',
+      'src/plugins/computeruse/',
       'src/mods/image-generation/',
       'src/mods/office/',
       'src/mods/video-generation/',
@@ -183,6 +184,9 @@ const TypecheckPartitions = Object.freeze([
     config: 'tsconfig/typecheck/web-app.json',
     paths: [
       'src/renderer/',
+      'src/agent-engines/renderer/',
+      'src/plugins/chatgpt/renderer/',
+      'src/plugins/lancedb/renderer/',
       'src/mods/',
       'src/composition/buildTimeMods/renderer.tsx',
       'src/shared/',

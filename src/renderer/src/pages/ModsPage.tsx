@@ -20,7 +20,6 @@ import type {
   SystemModArchiveScanReport,
   SystemModPackDescriptor,
   SystemModPermissionRisk,
-  SystemOfficialModMarketEntry,
 } from '@velaros/ipc'
 
 import { ModSettingsGroupSection } from '@components/settings/registry/ModSettingsGroupSection'
@@ -225,8 +224,8 @@ function ModImportDialog({
  * 以及已授权的 Ring 0 权限。逐轴贡献计数与装载诊断都已删除——那是给 mod 作者和排障用的
  * 内部账目，不是用户要在这一页读的东西（要看走 headless 与调试面板）。
  *
- * 随包的日常核心 Mod 与从市场安装的官方 Mod 共用一套启停、权限和卸载生命周期；
- * `internal` 只留给插件宿主适配器，不在 Mods 页重复露面。
+ * 随包与本地安装的 Mod 共用一套启停、权限和卸载生命周期；`internal` 只留给插件宿主
+ * 适配器，不在 Mods 页重复露面。
  */
 
 /**
@@ -239,44 +238,6 @@ const SignedModTrustLevels: ReadonlySet<string> = new Set([
   'bundled-official',
   'marketplace-signed',
 ])
-
-function MarketModCard({
-  entry,
-  busy,
-  t,
-  onDownload,
-}: {
-  entry: SystemOfficialModMarketEntry
-  busy: boolean
-  t: Translate
-  onDownload: (id: string) => void
-}): ReactElement {
-  const installed = entry.installState === 'installed'
-  return (
-    <SettingsCard>
-      <SettingsRow
-        title={entry.displayName}
-        description={entry.description}
-        action={<SettingsStatus>{`v${entry.version}`}</SettingsStatus>}
-      >
-        <Button
-          variant={installed ? 'ghost' : 'outline'}
-          size="sm"
-          disabled={busy || installed}
-          onClick={() => onDownload(entry.id)}
-        >
-          {t(
-            installed
-              ? 'modsPage.marketInstalled'
-              : entry.installState === 'update-available'
-                ? 'modsPage.marketUpdate'
-                : 'modsPage.marketDownload'
-          )}
-        </Button>
-      </SettingsRow>
-    </SettingsCard>
-  )
-}
 
 interface ModCardProps {
   pack: SystemModPackDescriptor
@@ -388,11 +349,10 @@ function ModCard({
 export default function ModsPage(): ReactElement {
   const { t } = useI18n()
   const modSettings = useModSettings()
-  const { overview, market, busy, message, pendingImport } = modSettings.state
+  const { overview, busy, message, pendingImport } = modSettings.state
   const {
     refresh,
     scanArchive,
-    downloadMarketMod,
     cancelImport,
     installPendingImport,
     setEnabled,
@@ -411,11 +371,8 @@ export default function ModsPage(): ReactElement {
     if (path) scanArchive(path)
   }
 
-  /**
-   * 完整展示 pack 清单。当前官方 pack 全部是 user；internal 只可能来自宿主私有构建注入。
-   * `overview.bundled` 是不经过 pack 注册表的 Loader 内核包，不属于 Desktop 的用户 Mod 管理面。
-   */
-  const displayedPacks = overview?.packs ?? []
+  /** Mods 页只展示用户可管理的 Mod；宿主基础设施不进入此目录。 */
+  const displayedPacks = overview?.packs.filter((pack) => pack.visibility === 'user') ?? []
 
   return (
     <div className={styles.root}>
@@ -437,28 +394,6 @@ export default function ModsPage(): ReactElement {
             </IconButton>
           </div>
         </header>
-
-        <section className={styles.marketSection}>
-          <div className={styles.sectionHeading}>
-            <h2>{t('modsPage.marketTitle')}</h2>
-            <p>{t('modsPage.marketDescription')}</p>
-          </div>
-          {market === null && <p className={styles.stateText}>{t('modsPage.marketLoading')}</p>}
-          {market !== null && !market.available && (
-            <p className={styles.stateText}>{t('modsPage.marketUnavailable')}</p>
-          )}
-          <div className={styles.modList}>
-            {market?.entries.map((entry) => (
-              <MarketModCard
-                key={entry.id}
-                entry={entry}
-                busy={busy}
-                t={t}
-                onDownload={downloadMarketMod}
-              />
-            ))}
-          </div>
-        </section>
 
         <div
           className={`${styles.dropZone} ${dragging ? styles.dropZoneActive : ''}`}

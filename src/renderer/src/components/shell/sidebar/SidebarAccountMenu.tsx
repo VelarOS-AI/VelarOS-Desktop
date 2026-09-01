@@ -1,5 +1,6 @@
 import { type CSSProperties, type ReactElement, useEffect, useRef, useState } from 'react'
 import { DesktopModSidebarAccountFooterSlots } from '@mods/rendererCatalog'
+import { GlobalExternalAgentBridgeButton } from '@plugins/chatgpt/renderer/components/GlobalExternalAgentBridgeButton'
 import {
   ArchiveIcon,
   ArrowClockwiseIcon,
@@ -215,6 +216,7 @@ export function SidebarAccountMenu({
         </nav>
       </AnchoredPopover>
       <DesktopModSidebarAccountFooterSlots />
+      <GlobalExternalAgentBridgeButton />
       {updateVisible && (
         <BubbleTooltip content={updateLabel} ariaLabel={updateLabel} side="top" sideOffset={7}>
           <button

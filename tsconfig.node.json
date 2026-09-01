@@ -36,7 +36,9 @@
       "@velaros-ai/kernel": ["./node_modules/@velaros-ai/kernel/dist/index.d.ts"],
       "@velaros-ai/kernel/*": ["./node_modules/@velaros-ai/kernel/dist/*"],
       "@main/*": ["./src/main/*"],
+      "@agent-engines/*": ["./src/agent-engines/*"],
       "@mods/*": ["./src/mods/*"],
+      "@plugins/*": ["./src/plugins/*"],
       "@shared/*": ["./src/shared/*"]
     }
   },

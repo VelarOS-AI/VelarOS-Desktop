@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Result } from '@velaros-ai/core/result'
 
-import type { AppResourcePluginCatalog, DesktopToolOverview } from '@velaros/ipc'
+import type { DesktopToolOverview } from '@velaros/ipc'
 
 import type { ToolCatalogCategory } from '@components/business/tool'
 import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
@@ -9,10 +8,6 @@ import { useResult } from '@hooks/app/useResult'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
-import {
-  AllAppResourceToolNames,
-  buildAppResourceHiddenToolNames,
-} from './appResourceToolVisibility'
 import { buildToolCatalogCategories } from './toolSettingsViewModel'
 
 interface UseToolSettingsReturn {
@@ -25,9 +20,6 @@ export function useToolSettings(): UseToolSettingsReturn {
   const { tools } = useAppConfig()
   const { isEnabled: isToolEnabled, setEnabled: setToolEnabled } = tools
   const [overview, setOverview] = useState<Nullable<DesktopToolOverview>>(null)
-  const [hiddenToolNames, setHiddenToolNames] = useState<ReadonlySet<string>>(
-    () => new Set(AllAppResourceToolNames)
-  )
   const { run, error } = useResult()
 
   useEffect(() => {
@@ -38,34 +30,6 @@ export function useToolSettings(): UseToolSettingsReturn {
       }
     )
   }, [run])
-
-  useEffect(() => {
-    let mounted = true
-    const applyCatalog = (catalog: AppResourcePluginCatalog): void => {
-      if (!mounted) return
-      setHiddenToolNames(buildAppResourceHiddenToolNames(catalog))
-    }
-
-    void rendererIpc.settings.listAppResourcePlugins().then((result) => {
-      if (!mounted) return
-
-      Result.match(result, {
-        ok: (catalog) => {
-          applyCatalog(catalog)
-        },
-        fail: () => {
-          setHiddenToolNames(new Set(AllAppResourceToolNames))
-        },
-      })
-    })
-
-    const unsubscribe = rendererIpc.settings.onAppResourcePluginsChanged(applyCatalog)
-
-    return () => {
-      mounted = false
-      unsubscribe()
-    }
-  }, [])
 
   const categories = overview?.categories ?? []
   if (error)
@@ -87,7 +51,6 @@ export function useToolSettings(): UseToolSettingsReturn {
       t,
       isToolEnabled,
       setToolEnabled,
-      hiddenToolNames,
     }),
   }
 }

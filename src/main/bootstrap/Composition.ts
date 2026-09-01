@@ -19,11 +19,9 @@
 //  - 后段：进程内 Kernel（能力模块注册 → mod 服务 → IPC 面）。
 //  - **进程内装栈**（kernel-contract §15：完整宿主不经 client 子路径、不拉 daemon）。
 import { createWorkspaceRuntime } from '@main/host/composition/createWorkspaceRuntime'
-import { AgentEnginesModId } from '@mods/agent-engines/identity'
 import { assembleFlaggedTasksMod } from '@mods/flagged-tasks/main'
 import { MemoryModId } from '@mods/memory/identity'
 import {
-  createDesktopMemoryVectorBackend,
   createMemoryRuntime,
   SessionMemoryCaptureStore,
 } from '@mods/memory/main'
@@ -33,6 +31,8 @@ import { codeIntelligenceService } from '@mods/project/main/code/Runtime'
 import { ProjectSurfaceService } from '@mods/project/main/project/Service'
 import { assembleScheduledTasksMod } from '@mods/scheduled-tasks/main'
 import { createSystemRuntime, type SystemRuntimeDesktopActions } from '@mods/system/main/Runtime'
+import { ComputerUsePluginToolProvider } from '@plugins/computeruse/main/ComputerUsePluginToolProvider'
+import { createLanceDbMemoryVectorBackend } from '@plugins/lancedb/main/MemoryVectorBackend'
 import { createAgentKernelModule } from '@velaros-ai/agent'
 import { renderTurnContextBlock, TurnContextMidRunNoteLead } from '@velaros-ai/agent'
 import { AgentCapabilityApiVersion } from '@velaros-ai/agent/protocol/agent-capability'
@@ -41,6 +41,7 @@ import { Kernel } from '@velaros-ai/kernel/runtime'
 import { MemoryVectorBackendId } from '@velaros-ai/memory/vector'
 import { createModelKernelModule } from '@velaros-ai/model'
 import type { ModelRuntimeComposition } from '@velaros-ai/model/node'
+import type { AppResourcePluginId } from '@velaros/ipc'
 import { app } from 'electron'
 
 import { createDesktopBundledAgentModSelection } from '../../mods'
@@ -174,6 +175,21 @@ class MainComposition {
 
     // Phase 3：工具注册表与内置工具引导器（执行 runtime / web 会话工具 / ToolService 共用同一份）。
     const { toolRegistry, toolBootstrap } = assembleTools(this.modelRuntime.providerScriptRegistry)
+    const isAppResourcePluginAvailable = (id: AppResourcePluginId): boolean =>
+      account.appResourcePluginService
+        .listCatalog()
+        .plugins.some((plugin) => plugin.id === id && plugin.status === 'available')
+    const computerUsePluginTools = new ComputerUsePluginToolProvider()
+    const synchronizeComputerUsePlugin = (): void => {
+      if (isAppResourcePluginAvailable('computeruse'))
+        toolRegistry.registerProvider(computerUsePluginTools)
+      else toolRegistry.unregisterProvider(computerUsePluginTools.id)
+    }
+    account.appResourcePluginInstaller.registerRuntimeSynchronizer(
+      'computeruse',
+      synchronizeComputerUsePlugin
+    )
+    synchronizeComputerUsePlugin()
 
     // Phase 4：领域 runtime 工厂按领域拆分，便于阅读每个子系统的存储和领域服务组合。
     // 这些领域对象早于 Agent Mod Loader 构造，惰性引用让它们在真正运行时问同一份激活真值。
@@ -225,12 +241,12 @@ class MainComposition {
 
     // Phase 6：记忆适配器（三端口一处 mount）+ 后端分层装配（权威层 + 可摘的派生索引）。
     //
-    // 派生索引在**宿主侧**构造：包内的嵌入端口是纯注入面（零 provider 假设），钥匙与向量模型
-    // 只有壳知道。嵌入没配好时它返回 null → 派生层为空 → 叠加体与纯权威层逐字等价。
+    // 语义派生索引由 LanceDB 插件注册：配置项与插件运行时同时可用才注入；基础 Memory Mod
+    // 只保留权威层与文本检索，不拥有第二份向量增强入口。
     const memoryVectorIndex = configService.systemConfig.memory.derivedIndexBackends.includes(
       MemoryVectorBackendId
     )
-      ? createDesktopMemoryVectorBackend({
+      ? createLanceDbMemoryVectorBackend({
           configStore,
           providerCollection: this.modelRuntime.providerCollection,
           modelAdapterRegistry: this.modelRuntime.modelAdapterRegistry,
@@ -290,7 +306,7 @@ class MainComposition {
       },
     })
     /**
-     * 正式版只携带首次使用的核心 Mod 与轻量插件适配器；其余官方 Mod 进入远端市场。
+     * 正式版只携带首次使用的核心 Mod；其余官方 Mod 进入远端市场。
      * DEV 装全量以便继续开发，打包应用严格消费 resources/mods/release-mods.json。
      * 市场身份只能由经过官方签名的 pack 激活，不能用同 id 的本地目录替代。
      */
@@ -360,7 +376,10 @@ class MainComposition {
       agentModRuntime.hooks,
       () => agentModRuntime.getSurfaceSnapshot(),
       (feature) =>
-        isDesktopPromptFeatureAvailable(feature, (modId) => agentModRuntime.isModActive(modId))
+        isDesktopPromptFeatureAvailable(feature, {
+          isModActive: (modId) => agentModRuntime.isModActive(modId),
+          isPluginAvailable: isAppResourcePluginAvailable,
+        })
     )
     // mod 投影落点：工具注册表与提示词段注册表。内置轴 mod 的贡献 Desktop 已直连消费，
     // 这里只落 pack 贡献（投影与直连逐项等价，载荷对象同一性由 Loader 保证）。
@@ -410,10 +429,7 @@ class MainComposition {
         workspaceRuntime,
       }),
       workspacePort: createProviderWorkspacePort(workspaceRuntime),
-      identityPort: createBridgeHostIdentityPort({
-        isModActive: () =>
-          agentModRuntime.isModActive(bundledModSelection.serviceModIds.webAgentBridge),
-      }),
+      identityPort: createBridgeHostIdentityPort(),
       toolRegistry,
     })
 
@@ -439,7 +455,7 @@ class MainComposition {
       assembleChat({
         executionRuntime,
         configService,
-        isEngineRuntimeEnabled: () => agentModRuntime.isModActive(AgentEnginesModId),
+        isEngineRuntimeEnabled: () => true,
         workspaceRuntime,
         velarHookRuntime,
         memoryAdapter,
@@ -451,6 +467,15 @@ class MainComposition {
         sessionSearchService,
         turnContextAppendHub,
       })
+
+    account.appResourcePluginInstaller.registerRuntimeSynchronizer('claude-agent', async () => {
+      if (!isAppResourcePluginAvailable('claude-agent'))
+        await chatService.disposeEnginePluginRuntime('claude-code')
+    })
+    account.appResourcePluginInstaller.registerRuntimeSynchronizer('chatgpt', async () => {
+      if (isAppResourcePluginAvailable('chatgpt')) await externalAgentBridgeService.initialize()
+      else externalAgentBridgeService.dispose()
+    })
 
     // velaros.agent 能力：进程内 module host 的 Agent 模块，实现仍是本进程
     // SoloExecutionService（唯一执行路）。聊天不经这里——它直连 Solo；本模块服务的是

@@ -34,7 +34,7 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { useSessionEngineBinding } from '@mods/agent-engines/renderer/hooks/useSessionEngineBinding'
+import { useSessionEngineBinding } from '@agent-engines/renderer/hooks/useSessionEngineBinding'
 import { renderDesktopModWorkspaceStage } from '@mods/rendererCatalog'
 import { isEmpty, isFunction, optionalWhen, toNullable } from '@velaros-ai/core'
 import type { ProjectRootEntry } from '@velaros-ai/project/contracts'

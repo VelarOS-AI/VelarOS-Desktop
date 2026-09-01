@@ -52,6 +52,8 @@ export interface ToolCatalogGroup {
 interface ToolCatalogPanelProps {
   categories: ToolCatalogCategory[]
   stateMessage?: string
+  /** 详细工具说明只属于调试视图；工具身份、注册数和启停控制始终可见。 */
+  showToolDescriptions: boolean
 }
 
 /** 视图口径：`all` 看全量工具面，`resident` 只看每轮常驻的那一小撮。 */
@@ -75,7 +77,11 @@ function filterResidentCategories(categories: ToolCatalogCategory[]): ToolCatalo
     .filter((category) => !isEmpty(category.tools))
 }
 
-function ToolCatalogPanelImpl({ categories, stateMessage }: ToolCatalogPanelProps): ReactElement {
+function ToolCatalogPanelImpl({
+  categories,
+  stateMessage,
+  showToolDescriptions,
+}: ToolCatalogPanelProps): ReactElement {
   const { t } = useI18n()
   const [scope, setScope] = useState<ToolCatalogScope>('all')
   const residentCount = useMemo(
@@ -139,11 +145,21 @@ function ToolCatalogPanelImpl({ categories, stateMessage }: ToolCatalogPanelProp
                       <p className={styles.groupDescription}>{group.description}</p>
                     )}
                     {group.tools.map((tool) => (
-                      <ToolCatalogRow key={tool.id} tool={tool} />
+                      <ToolCatalogRow
+                        key={tool.id}
+                        tool={tool}
+                        showDescription={showToolDescriptions}
+                      />
                     ))}
                   </div>
                 ))
-              : category.tools.map((tool) => <ToolCatalogRow key={tool.id} tool={tool} />)}
+              : category.tools.map((tool) => (
+                  <ToolCatalogRow
+                    key={tool.id}
+                    tool={tool}
+                    showDescription={showToolDescriptions}
+                  />
+                ))}
           </Disclosure>
         ))
       )}
@@ -151,7 +167,13 @@ function ToolCatalogPanelImpl({ categories, stateMessage }: ToolCatalogPanelProp
   )
 }
 
-function ToolCatalogRow({ tool }: { tool: ToolCatalogItem }): ReactElement {
+function ToolCatalogRow({
+  tool,
+  showDescription,
+}: {
+  tool: ToolCatalogItem
+  showDescription: boolean
+}): ReactElement {
   return (
     <div className={cx('toolRow', tool.overridden && 'toolRowOverridden')}>
       <Stack className={styles.toolCopy} gap="xs">
@@ -168,7 +190,7 @@ function ToolCatalogRow({ tool }: { tool: ToolCatalogItem }): ReactElement {
             </span>
           )}
         </div>
-        <p className={styles.toolDescription}>{tool.description}</p>
+        {showDescription && <p className={styles.toolDescription}>{tool.description}</p>}
         {!!tool.meta && <p className={styles.toolMeta}>{tool.meta}</p>}
       </Stack>
 

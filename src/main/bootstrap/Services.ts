@@ -194,6 +194,7 @@ class MainServices {
     await this.services.desktopUpdateService.dispose()
     await this.cloudAuthenticatedRuntime.disposeAsync()
     await this.services.chatService.disposeEngineRuntime()
+    this.services.externalAgentBridgeService.dispose()
     await this.services.chatService.flushPendingWrites()
     await this.services.executionService.disposeAsync()
     await this.services.toolService.disposeAsync()
@@ -212,6 +213,7 @@ class MainServices {
     this.cloudUpdateUnsubscribe = null
     this.cloudSessionHeartbeatTimers.dispose()
     void this.services.cloudAccountService.flushProductAnalytics()
+    this.services.externalAgentBridgeService.dispose()
     this.cloudAuthenticatedRuntime.dispose()
     void this.modMainServiceInitializers.dispose().catch((error) => {
       this.log.warn('Failed to dispose Desktop Mod main services', error)

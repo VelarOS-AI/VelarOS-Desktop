@@ -17,8 +17,8 @@
 > （共享靠 `velaros serve` 部署模式，见 kernel-contract §15.3）。
 
 > **【2026-07-29 同日两项配套判决，均为「用既有轴装，零新机制」】**
-> ① **记忆后端 mod 化** —— 后端三档（`memory-files` bundled 恒装·权威层 / `memory-vector` 市场可选·
-> 派生索引 / `memory-tree` 未来档），向量库降位可选派生索引，卸载只删索引、权威内容零丢失，
+> ① **记忆后端与增强分层** —— `memory-files` 是 bundled 权威层，`memory-tree` 是未来后端档；
+> 语义向量能力由 `lancedb` 资源插件按需注册，插件索引只保存派生数据，权威内容零丢失，
 > 项目记忆随 git 住 `.velaros/memory/`。**不新增贡献轴**，走 capability token。全文见
 > **[§九 记忆后端 mod](#九记忆后端-mod2026-07-29-判决)**，上游 kernel-contract §15.7。
 > ② **设置页 mod 化** —— mod 经 `ui` 节 `ui.settings` 声明式贡献设置，产品壳解析、装了才出现、
@@ -30,13 +30,13 @@
 > Project、Computer、System、Office、Browser、Memory 是可注入模块，Desktop/Workbench
 > 只做产品装配。模块 Host 不拥有领域 manifest 或 extension API。
 
-> **【2026-08-24 Desktop 实施基线】**：官方 Mod 源码闭集是 `system`、`project`、`browser`、
-> `memory`、`web-search`、`office`、`computer-use`、`agent-engines`、
-> `web-agent-bridge`、`scheduled-tasks`、`flagged-tasks`、`cli-connectors`。每个目录都强制持有 identity / manifest / main / renderer
+> **Desktop 实施基线**：官方 Mod 源码闭集是 `system`、`project`、`browser`、
+> `memory`、`web-search`、`office`、`scheduled-tasks`、`flagged-tasks`、`cli-connectors`。
+> 每个目录都强制持有 identity / manifest / main / renderer
 > 三个注册点，空轴也明确注册，不以特殊 import 替代。Memory、Web Search 与 Scheduled
 > Tasks 的 tools / toolCategories / skills 由 manifest 声明并由 bindings 绑定；Office 同时
-> 贡献 tools 与 `codeViewerPreviewRenderers`；Computer Use Mod 负责工具和权限组合，
-> 其平台 runtime 由资源插件单独下载。Flagged Tasks 拥有 `task:flag`、问题账本服务、IPC
+> 贡献 tools 与 `codeViewerPreviewRenderers`。Computer Use 的工具、权限和平台 runtime 统一归属
+> `computeruse` 插件。Flagged Tasks 拥有 `task:flag`、问题账本服务、IPC
 > 与 `flaggedTaskSuggestion` 对话建议卡（不是待办/定时任务）；CLI Connectors 拥有 connector registry、tools、settings 与 IPC。
 > 代码理解是 Project Mod 的内置能力；`@velaros-ai/development` 仅保留可复用语言服务运行时，
 > CodeGraph 安装后增强同一个 `project:query-code` 工具，不形成第二个 Mod 或工具身份。
@@ -186,7 +186,9 @@ runtime 分离。明确不照搬 giant `ExtensionContext`、同进程无沙箱�
 
 安全模型与产品分类正交：签名、T3 原生档、Ring 0 权限、沙箱和供应链门继续按产物实际能力执法。随包基础设施 Mod 使用 `internal` 可见性恒不展示，官方可选 Mod 才进入 Mods 页。
 
-具体落位见 [mod-registry-settings-organization.md](./mod-registry-settings-organization.md) §12/§14：网页 Agent 桥与 Browser 都是随 Desktop 交付、对用户隐藏的受信内置 Mod；System、Project、Browser 的 Host 无关核心归 Platform。个人实验在私有 `VelarOS-Labs` 中按同一规范开发，Platform 与 Desktop 不得反向依赖 Labs。
+具体落位见 [mod-registry-settings-organization.md](./mod-registry-settings-organization.md) §12/§14：
+Browser 是随 Desktop 交付的受信内置 Mod；ChatGPT、Claude Agent 与 Computer Use 只属于插件。
+System、Project、Browser 的 Host 无关核心归 Platform。个人实验在私有 `VelarOS-Labs` 中按同一规范开发，Platform 与 Desktop 不得反向依赖 Labs。
 
 **【2026-08-21 Desktop 多注册点产品壳裁决】** Desktop 官方 Mod 的源码单元统一住
 `src/mods/<id>/`，但会按进程边界接入多个注册点：`manifest.ts` 进入 Agent 主干 Loader；
@@ -198,10 +200,10 @@ renderer 贡献并由 `renderer/index.ts` 公开；根 `index.ts` 提供环境�
 获得不同能力；受信原生 main/renderer 轴不可用时必须拒载或 partial activation，不能绕过 Loader
 直接启动代码。Browser 是随正式产品交付、对普通用户隐藏的内置 Mod；Scheduled Tasks 是官方可安装
 Mod，正式发行默认不携带，只有通过统一发布/安装链进入当前产品时才注册其能力与界面。
-Memory、Web Search、Office 与 Computer Use 当前作为隐藏必需能力 Mod 随产品装配：
+Memory、Web Search 与 Office 当前作为标准能力 Mod 随产品装配：
 用户调整它们的功能设置或资源可用性，不通过 Mods 页停用 Agent 主链所依赖的
-标准能力包。Computer Use 的资源插件只交付平台 runtime，不拥有 Mod 的工具声明、
-权限身份或 renderer 注册面。Flagged Tasks 与 CLI Connectors 当前同样是隐藏的必需官方 Mod。
+标准能力包。Computer Use 只有 `computeruse` 插件身份，插件启用后注册工具、权限与 runtime。
+Flagged Tasks 与 CLI Connectors 当前同样是隐藏的必需官方 Mod。
 Flagged Tasks 的 `task:flag`、账本 runtime/storage、Flagged Task IPC 与 renderer
 `flaggedTaskSuggestion` 对话卡必须由 `velaros.flagged-tasks` 同一身份注册；CLI Connectors 的 registry、
 工具、设置 renderer 与连接器 IPC 必须由 `velaros.cli-connectors` 同一身份注册。两者只能消费
@@ -670,16 +672,16 @@ lockfile 格式 + 官方默认整合包(= 当前完整产品形态,最好的自�
 > 3.7 数据生命周期契约**一字不改**。记忆后端是**第一个完全用既有轴装出来的能力域**,它的价值恰恰
 > 在于「没为它改任何机制」——这是 mod 龙骨够不够用的第一次真检验。
 
-### 9.1 三后端三档
+### 9.1 权威后端与资源插件
 
-| 档 | mod | 分发 | 角色 | 依赖 | 缺席时 |
+| 档 | 归属 | 分发 | 角色 | 依赖 | 缺席时 |
 | --- | --- | --- | --- | --- | --- |
 | **默认档** | `memory-files` | **bundled 恒装**(= 编译期依赖,走构建图不走安装器,见 kernel-contract §15.2) | **权威层**:markdown + frontmatter;索引常驻注入、全文按需读 | 零(无模型、无原生模块) | 不存在——恒装 |
-| **增强档** | `memory-vector` | **市场可选** | **派生索引**:语义召回增强 | 嵌入模型 + 向量库原生模块 | recall 退回文件索引 + 全文检索,**功能面不缺**只是召回变笨 |
+| **增强档** | `lancedb` 资源插件 | **插件市场按需下载** | **派生索引**:语义召回增强 | 嵌入模型 + LanceDB 原生模块 | recall 退回文件索引 + 全文检索,**功能面不缺**只是召回变笨 |
 | **未来档** | `memory-tree` | 市场可选(未发布) | 加密树后端(Evidence / Dream / TreeDiff / 可证明擦除),WS3 资产归宿 | 模型(Dream / 抽取)+ 密钥体系 | 不存在——未发布 |
 
 - **默认档为什么是文件**:权威层有三条硬要求——人可读、可手改、可 diff 可版本化;向量库一条都不满足。
-- **为什么是「档」不是「三选一」**:三档**叠加**(见 9.2)。替换语义会逼用户在「语义召回」与
+- **为什么是「档」不是「三选一」**:后端与增强能力**叠加**(见 9.2)。替换语义会逼用户在「语义召回」与
   「数据可读可搬」之间二选一,而这两件事本来不冲突。
 - **memory-tree 的产品判决不变**:五物理根、Evidence 溯源、Dream、TreeDiff、crypto-shred
   (密钥体系不可后补)全部原样成立;改的只有**宿主形态**——它从「记忆库本体」变成一个后端档。
@@ -687,9 +689,9 @@ lockfile 格式 + 官方默认整合包(= 当前完整产品形态,最好的自�
 ### 9.2 叠加语义(权威层恒在,派生层可摘)
 
 - **files = 权威层,恒在**:所有记忆内容的唯一真相住在文件里。
-- **vector 装后**:capture **双写**(文件权威 + 索引派生);recall **并联**(语义命中 → **回文件取全文**)。
+- **LanceDB 插件启用后**:capture **双写**(文件权威 + 索引派生);recall **并联**(语义命中 → **回文件取全文**)。
   **为什么回文件取全文**:让索引永远只持有指针与向量,不持有内容副本——否则「删索引」就变成了删内容。
-- **卸载 vector = 只删派生索引,权威内容零丢失**。
+- **清理 LanceDB 插件索引 = 只删派生索引,权威内容零丢失**。
   **为什么这条要写死**:它是 3.7 `orphaned-but-preserved` 的**标准案例**——派生物可以随 mod 走,
   权威内容永远不随 mod 走。记忆是用户资产,不是缓存。
 
@@ -709,10 +711,10 @@ lockfile 格式 + 官方默认整合包(= 当前完整产品形态,最好的自�
 | 3.7 动作 | 记忆后端的落法 | 为什么 |
 | --- | --- | --- |
 | **install** | 注册后端,不触碰任何既有记忆数据 | 装一个索引不该改动权威内容 |
-| **enable / disable** | disable `memory-vector` → 派生索引进 orphaned-but-preserved,权威文件零变化;重新 enable **重建即可** | 派生物天生可重建,不需要「复活」语义——这是它比一般孤儿数据更轻的地方 |
-| **uninstall** | 两段式照旧;`memory-vector` 的「清理数据」**删的只是索引**。`memory-files` 恒装,**不提供卸载路径** | 卸载权威层 = 删记忆本体,那不是卸载语义,是删数据,必须走记忆产品自己的擦除动词 |
+| **enable / disable** | disable `lancedb` → 派生索引进 orphaned-but-preserved,权威文件零变化;重新 enable **重建即可** | 派生物天生可重建,不需要「复活」语义——这是它比一般孤儿数据更轻的地方 |
+| **uninstall** | 两段式照旧;`lancedb` 的「清理数据」**删的只是索引**。`memory-files` 恒装,**不提供卸载路径** | 卸载权威层 = 删记忆本体,那不是卸载语义,是删数据,必须走记忆产品自己的擦除动词 |
 | **upgrade** | 索引 schema 变更走**重建**而非迁移 | 派生物的升级就是重建;为派生物写迁移器是白付成本 |
-| **ownerModId 归属索引** | 打在**派生索引**一侧;权威文件**不打 mod 标签** | 权威内容不属于任何 mod——一旦打上,卸载语义就又变回「数据跟着 mod 走」 |
+| **owner 归属索引** | 打在 `lancedb` 插件的**派生索引**一侧;权威文件**不打插件标签** | 权威内容不属于任何插件——一旦打上,卸载语义就会变成「数据跟着插件走」 |
 
 ### 9.5 项目记忆随 git
 
@@ -723,7 +725,7 @@ lockfile 格式 + 官方默认整合包(= 当前完整产品形态,最好的自�
 
 ### 9.6 产品默认与市场首样板
 
-- **新用户开箱 = files-only**;`memory-vector` 是**引导中的推荐安装项**。
+- **新用户开箱 = files-only**;`lancedb` 是插件市场中的按需增强项。
 - **为什么让它当首样板**:市场链路需要一个真消费者才不是幻觉(裁决 6 自食狗粮),而
   「可选 / 可卸 / 卸了不丢数据」的索引 mod 恰好**同时**验证安装链路与 3.7 生命周期契约。
 
@@ -733,7 +735,7 @@ lockfile 格式 + 官方默认整合包(= 当前完整产品形态,最好的自�
 | --- | --- | --- |
 | **P0'**(本批) | 判决并入契约文档:本节 + kernel-contract §15.7 + 记忆族文档接缝 + 索引 | 单源无二义;冲突处**显式标注取代**(9.8 / §15.6);**零代码** |
 | **批一** | `memory-files` 落地 + 记忆端口收窄到窄端口 | 新用户 files-only 全链路可用(capture / recall);**零嵌入依赖**;记忆内容人可读可手改 |
-| **批二** | `memory-vector` 作为市场 mod | 装卸往返验收:**卸载只删索引、权威内容零丢失**(3.7 硬验收) |
+| **批二** | `lancedb` 作为资源插件 | 装卸往返验收:**卸载只删索引、权威内容零丢失**(3.7 硬验收) |
 | **批三** | 默认权威层翻成 files + 存量语义;旧向量地基退役 | 新装 files-only;存量**钉在树上零隐藏**;记忆工具与自动采集同一权威层。**本行的「既有记忆数据 → files 内容迁移」与「旧地基物理删除」已被 9.9 改判** |
 
 - **与既有排期的接缝**:M0/M2c 的「memoryScope 收编推迟到**记忆重构 landing 后**」这条排序裁决
@@ -746,8 +748,8 @@ lockfile 格式 + 官方默认整合包(= 当前完整产品形态,最好的自�
 | 被取代表述 | 出处 | 现判决 |
 | --- | --- | --- |
 | 「记忆库**本体 = 嵌入式记忆树引擎**」(memory-tree 即记忆后端本身) | kernel-contract §8「形态:双态一核」 | memory-tree = **未来后端档**;默认后端 = `memory-files`(§15.7 裁决四 / 9.1) |
-| 「记忆检索以 **SQLite + LanceDB 为底座**」(向量层是记忆地基) | kernel-evolution-plan §当前基础 | 向量层 = **可选派生索引**,住 `memory-vector` mod;不装则零嵌入依赖全功能(§15.7 裁决三) |
-| 「记忆域向量层是**产品内部件**(随记忆产品发行)」 | §8 knowledge 降级一条在记忆域的外推 | 记忆域向量层 = **独立可选 mod**;knowledge 自身向量层不在本判决范围(§15.7 裁决三) |
+| 「记忆检索以 **SQLite + LanceDB 为底座**」(向量层是记忆地基) | kernel-evolution-plan §当前基础 | 向量层 = `lancedb` 插件注入的**可选派生索引**;不装则零嵌入依赖全功能(§15.7 裁决三) |
+| 「记忆域向量层是**产品内部件**(随记忆产品发行)」 | §8 knowledge 降级一条在记忆域的外推 | 记忆域与 Knowledge 的向量增强统一归 `lancedb` 资源插件(§15.7 裁决三) |
 
 ### 9.9 存量数据语义(2026-07-30 批三收官判决,改判 9.7 批三行)
 

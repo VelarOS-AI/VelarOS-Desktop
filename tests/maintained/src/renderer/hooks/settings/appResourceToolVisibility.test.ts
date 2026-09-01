@@ -26,6 +26,7 @@ void describe('app resource tool visibility', () => {
           missingReason: 'codegraph-resource-missing',
           publisher: 'CodeGraph',
           capabilities: [{ id: 'language-service-fallback', status: 'fallback' }],
+          systemPermissions: [],
         },
       ],
     })

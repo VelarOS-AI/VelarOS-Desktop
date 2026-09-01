@@ -21,7 +21,7 @@ export const WebSearchRendererContribution = {
       id: 'mod.velaros.web-search.settings',
       domain: buildModOwnedSettingsTabId(WebSearchModId),
       order: 80,
-      source: { modId: WebSearchModId, modName: 'Web Search' },
+      source: { kind: 'mod', modId: WebSearchModId, name: 'Web Search' },
       tabLabelKey: 'settings.webSearchTitle',
       render: () => (
         <Suspense fallback={null}>

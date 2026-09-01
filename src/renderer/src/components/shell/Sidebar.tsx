@@ -1,5 +1,6 @@
 import { type ReactElement } from 'react'
 import { notifyDesktopModsLeavingCustomSession } from '@mods/rendererCatalog'
+import { notifyLeavingChatGptPluginSession } from '@plugins/chatgpt/renderer/contribution'
 import { optionalWhenLazy } from '@velaros-ai/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Divider } from '@velaros-ai/ui/primitives/layout/Divider'
@@ -51,6 +52,11 @@ interface SidebarProps {
 
 const cx = StyleUtils.bindCx(styles)
 
+function notifyLeavingCustomSession(): void {
+  notifyDesktopModsLeavingCustomSession()
+  notifyLeavingChatGptPluginSession()
+}
+
 export function Sidebar({ control, pageGateContext, pageDefinitions }: SidebarProps): ReactElement {
   const {
     activePageId,
@@ -93,7 +99,7 @@ export function Sidebar({ control, pageGateContext, pageDefinitions }: SidebarPr
     routeToDefaultPage()
   }
   const navigateToPage = (pageId: PageId): void => {
-    notifyDesktopModsLeavingCustomSession()
+    notifyLeavingCustomSession()
     const pageDefinition = getPageDefinition(pageId, pageDefinitions)
 
     if (!isPageVisible(pageDefinition, pageGateContext)) {
@@ -135,7 +141,7 @@ export function Sidebar({ control, pageGateContext, pageDefinitions }: SidebarPr
   const sessionListActions = {
     onNavigateChat: () => routeToSessionKind('chat'),
     onStartNewFolder: (): string => {
-      notifyDesktopModsLeavingCustomSession()
+      notifyLeavingCustomSession()
       const kind = resolveSidebarNewSessionKind({
         requestedKind: activeSessionKind ?? 'chat',
       })
@@ -144,7 +150,7 @@ export function Sidebar({ control, pageGateContext, pageDefinitions }: SidebarPr
       return folderId
     },
     onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind): void => {
-      notifyDesktopModsLeavingCustomSession()
+      notifyLeavingCustomSession()
       // 外部 agent 先选引擎与目录：弹窗回来才建成员（绑定属于工作区，见 shared/chat）。
       if (hasWorkspaceSpaceToolScope(space, 'engine')) {
         onRequestEngineWorkspace?.(folderId)
@@ -166,7 +172,7 @@ export function Sidebar({ control, pageGateContext, pageDefinitions }: SidebarPr
     onSetFolderPinned: chatSessionList.setSidebarFolderPinned,
     onSetSessionPinned: chatSessionList.setSidebarFolderMemberPinned,
     onSelectSession: (sessionId: string, memberSessionId?: LooseOptional<string>): void => {
-      notifyDesktopModsLeavingCustomSession()
+      notifyLeavingCustomSession()
       chatSessionList.selectSession(sessionId, memberSessionId)
     },
     onArchiveFolder: chatSessionList.archiveSession,

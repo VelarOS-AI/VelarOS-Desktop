@@ -12,7 +12,7 @@
 > 当前基线：Kernel 库优先，`velaros serve` 为可选部署组合；Agent 是唯一执行主干；
 > 扩展统一走 mod 轴；Core 只保留纯 primitives；Kernel 单包提供
 > contracts/runtime/client/serve。平台源码位于 `../VelarOS-Platform/packages/**`。
-> 记忆默认后端是 `memory-files`，向量索引是可选派生 mod。
+> 记忆默认后端是 `memory-files`，向量索引由 `lancedb` 资源插件按需注入。
 
 ## 演进目标
 

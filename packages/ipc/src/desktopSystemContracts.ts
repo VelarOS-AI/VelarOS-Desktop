@@ -166,6 +166,8 @@ export interface SystemModPackDescriptor {
    * 一位都没授权（Ring 0 默认 deny），不是"未知"。
    */
   grantedPermissions: readonly string[]
+  /** 当前版本声明的 Ring 0 权限；设置页只据激活 Mod 的声明注册对应系统权限。 */
+  declaredPermissions: readonly string[]
 }
 
 export interface SystemModOverview {

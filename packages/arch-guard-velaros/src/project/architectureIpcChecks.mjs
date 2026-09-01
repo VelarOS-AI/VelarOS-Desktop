@@ -127,9 +127,13 @@ function checkIpcChannelCoverage(ipcMembers, report) {
   const coverageSection = report.section('IPC channel wiring coverage')
   const rendererIpcSource = stripCodeComments(readFileSync(RENDERER_IPC_FILE, 'utf-8'))
   const modsSourceDir = resolve(ROOT_DIR, 'src/mods')
+  const pluginsSourceDir = resolve(ROOT_DIR, 'src/plugins')
+  const agentEnginesSourceDir = resolve(ROOT_DIR, 'src/agent-engines')
   const ipcProducerSource = [
     ...collectFilesIfExists(MAIN_SOURCE_DIR, SOURCE_EXTENSIONS),
     ...collectFilesIfExists(modsSourceDir, SOURCE_EXTENSIONS),
+    ...collectFilesIfExists(pluginsSourceDir, SOURCE_EXTENSIONS),
+    ...collectFilesIfExists(agentEnginesSourceDir, SOURCE_EXTENSIONS),
   ]
     .map((filePath) => stripCodeComments(readFileSync(filePath, 'utf-8')))
     .join('\n')

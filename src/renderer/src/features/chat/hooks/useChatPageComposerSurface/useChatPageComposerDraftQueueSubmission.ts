@@ -8,7 +8,7 @@ import {
   buildEngineTurnOverrides,
   type ChatComposerEngineSession,
   resolveEngineComposerSelection,
-} from '@mods/agent-engines/renderer/features/chat/buildEngineComposerSurface'
+} from '@agent-engines/renderer/features/chat/buildEngineComposerSurface'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,

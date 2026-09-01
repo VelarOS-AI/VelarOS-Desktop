@@ -3,6 +3,34 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.38",
+      "releasedAt": "2026-09-01",
+      "title": {
+        "zh": "插件归属与按需能力统一",
+        "en": "Unified plugin ownership and on-demand capabilities"
+      },
+      "added": {
+        "zh": [
+          "系统权限与工具改为按已启用的 Mod、插件动态注册，重复权限合并为一个入口。",
+          "LanceDB 统一注入记忆和知识的语义向量增强及其设置。"
+        ],
+        "en": [
+          "System permissions and tools now register dynamically from active Mods and plugins, with duplicate permissions merged into one entry.",
+          "LanceDB now injects semantic vector enhancement and settings for memory and knowledge through one plugin owner."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "统一 Computer Use、Claude Agent、ChatGPT 与 LanceDB 的插件安装、启停和运行时入口，并按需下载重型资源。",
+          "收拢构建产物目录并精简桌面安装包中的重复原生库、字体、tokenizer 与非当前平台预编译文件。"
+        ],
+        "en": [
+          "Unified installation, activation, and runtime entry points for Computer Use, Claude Agent, ChatGPT, and LanceDB with on-demand heavy resource downloads.",
+          "Consolidated generated output directories and reduced duplicate native libraries, fonts, tokenizers, and foreign-platform prebuilds in the desktop package."
+        ]
+      }
+    },
+    {
       "version": "0.1.37",
       "releasedAt": "2026-09-01",
       "title": {

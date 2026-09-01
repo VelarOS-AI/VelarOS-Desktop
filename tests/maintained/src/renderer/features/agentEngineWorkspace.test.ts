@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
 import { WorkspaceSpaceKind } from '../../../../../src/shared/capabilities/DesktopCapabilityScopes'
-import { AgentEnginesModId } from '../../../../../src/mods/agent-engines/identity'
 import { getSpaceDescriptor } from '../../../../../src/shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { getWorkspaceSpaceDescriptor } from '../../../../../src/renderer/src/components/business/workspace/workspaceSpaceDescriptors'
 import {
@@ -21,16 +20,11 @@ const BaseWorkspace = {
 }
 
 void describe('external agent engine workspace gate', () => {
-  void test('uses the Agent Engines Mod as its only entry gate', () => {
-    assert.deepEqual(getSpaceDescriptor(WorkspaceSpaceKind.Engine).runtimeGate, {
-      kind: 'agent-mod',
-      modId: AgentEnginesModId,
-      settingsPath: 'Mods → 开发引擎',
-      settingsCommand: 'node scripts/tools/velar-hooks.mjs navigate --page mods',
-    })
+  void test('keeps the host workspace independent from plugin lifecycle', () => {
+    assert.equal(getSpaceDescriptor(WorkspaceSpaceKind.Engine).runtimeGate, null)
   })
 
-  void test('keeps the fifth segment absent by default and adds it with one creation action', () => {
+  void test('adds the engine workspace with one creation action', () => {
     const baseInput = {
       t: (key: string) => key,
       workspace: BaseWorkspace,
@@ -38,19 +32,11 @@ void describe('external agent engine workspace gate', () => {
         WorkspaceSpaceKind.System,
         WorkspaceSpaceKind.Project,
         WorkspaceSpaceKind.Browser,
+        WorkspaceSpaceKind.Engine,
       ],
     }
     assert.deepEqual(
       resolveChatSpaceSwitcherItems(baseInput).map((item) => item.space),
-      [WorkspaceSpaceKind.System, WorkspaceSpaceKind.Project, WorkspaceSpaceKind.Browser]
-    )
-
-    const enabledInput = {
-      ...baseInput,
-      enterableSpaces: [...baseInput.enterableSpaces, WorkspaceSpaceKind.Engine],
-    }
-    assert.deepEqual(
-      resolveChatSpaceSwitcherItems(enabledInput).map((item) => item.space),
       [
         WorkspaceSpaceKind.System,
         WorkspaceSpaceKind.Project,
@@ -58,7 +44,8 @@ void describe('external agent engine workspace gate', () => {
         WorkspaceSpaceKind.Engine,
       ]
     )
-    const engineActions = resolveChatSpaceSwitcherMenuActions(enabledInput).filter(
+
+    const engineActions = resolveChatSpaceSwitcherMenuActions(baseInput).filter(
       (action) => action.space === WorkspaceSpaceKind.Engine
     )
     assert.deepEqual(

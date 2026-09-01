@@ -33,11 +33,9 @@ import type { PageDefinition } from '@/pages/registry/pageTypes'
 
 import { DesktopBuildTimeRendererContributions } from '../composition/buildTimeMods/renderer'
 
-import { AgentEnginesRendererContribution } from './agent-engines/renderer/contribution'
 import { BrowserRendererContribution } from './browser/renderer/contribution'
 import type { ChatBrowserStageEntryPoint } from './browser/renderer/features/chat/ChatBrowserStageEntryPoint'
 import { CliConnectorsRendererContribution } from './cli-connectors/renderer/contribution'
-import { ComputerUseRendererContribution } from './computer-use/renderer/contribution'
 import { FlaggedTasksRendererContribution } from './flagged-tasks/renderer/contribution'
 import { ImageGenerationRendererContribution } from './image-generation/renderer/contribution'
 import { MemoryRendererContribution } from './memory/renderer/contribution'
@@ -46,7 +44,6 @@ import { ProjectRendererContribution } from './project/renderer/contribution'
 import { ScheduledTasksRendererContribution } from './scheduled-tasks/renderer/contribution'
 import { SystemRendererContribution } from './system/renderer/contribution'
 import { VideoGenerationRendererContribution } from './video-generation/renderer/contribution'
-import { WebAgentBridgeRendererContribution } from './web-agent-bridge/renderer/contribution'
 import { WebSearchRendererContribution } from './web-search/renderer/contribution'
 import { DesktopOfficialModIds } from './identityCatalog'
 
@@ -210,13 +207,10 @@ export const DesktopOfficialRendererModContributions: readonly DesktopRendererMo
     FlaggedTasksRendererContribution,
     MemoryRendererContribution,
     OfficeRendererContribution,
-    ComputerUseRendererContribution,
     CliConnectorsRendererContribution,
     WebSearchRendererContribution,
     ImageGenerationRendererContribution,
     VideoGenerationRendererContribution,
-    AgentEnginesRendererContribution,
-    WebAgentBridgeRendererContribution,
     ScheduledTasksRendererContribution,
   ] satisfies readonly DesktopRendererModContribution[])
 
@@ -260,7 +254,9 @@ export const DesktopModPages = Object.freeze(
 export const DesktopModSettingsSections = Object.freeze(
   DesktopRendererModContributions.flatMap(({ modId, settingsSections }) =>
     settingsSections.map((section) =>
-      section.source === null ? { ...section, source: { modId, modName: modId } } : section
+      section.source === null
+        ? { ...section, source: { kind: 'mod' as const, modId, name: modId } }
+        : section
     )
   )
 )

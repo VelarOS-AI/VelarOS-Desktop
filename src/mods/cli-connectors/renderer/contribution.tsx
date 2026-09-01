@@ -19,7 +19,7 @@ export const CliConnectorsRendererContribution = {
       id: 'mod.velaros.cli-connectors.settings',
       domain: 'connectors',
       order: 120,
-      source: { modId: CliConnectorsModId, modName: 'CLI Connectors' },
+      source: { kind: 'mod', modId: CliConnectorsModId, name: 'CLI Connectors' },
       tabLabelKey: 'settings.tabConnectors',
       render: () => (
         <Suspense fallback={null}>

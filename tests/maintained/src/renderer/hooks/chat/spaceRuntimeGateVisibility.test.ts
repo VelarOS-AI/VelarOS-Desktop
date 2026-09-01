@@ -11,7 +11,6 @@ import { describe, test } from 'node:test'
 
 import { BrowserModId } from '@velaros-ai/browser/core/contracts'
 
-import { AgentEnginesModId } from '@mods/agent-engines/identity'
 import { ProjectModId } from '@mods/project/identity'
 import { SystemModId } from '@mods/system/identity'
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
@@ -29,14 +28,13 @@ import {
 } from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 
 function createProbes(
-  open: { system?: boolean; project?: boolean; browser?: boolean; engines?: boolean } = {}
+  open: { system?: boolean; project?: boolean; browser?: boolean } = {}
 ): SpaceRuntimeGateProbes {
   return {
     isAgentModActive: (modId) =>
       (modId === SystemModId && open.system !== false) ||
       (modId === ProjectModId && open.project !== false) ||
-      (modId === BrowserModId && open.browser !== false) ||
-      (modId === AgentEnginesModId && !!open.engines),
+      (modId === BrowserModId && open.browser !== false),
     isAdvancedRuntimeFlagEnabled: () => false,
   }
 }
@@ -81,14 +79,6 @@ void describe('space runtime gate — product entries', () => {
       WorkspaceSpaceKind.System,
       WorkspaceSpaceKind.Project,
       WorkspaceSpaceKind.Browser,
-    ])
-  })
-
-  void test('adds each gated space exactly when its own declared gate opens', () => {
-    assert.deepEqual(listEnterableIds(createProbes({ engines: true })), [
-      WorkspaceSpaceKind.System,
-      WorkspaceSpaceKind.Project,
-      WorkspaceSpaceKind.Browser,
       WorkspaceSpaceKind.Engine,
     ])
   })
@@ -97,33 +87,23 @@ void describe('space runtime gate — product entries', () => {
     assert.deepEqual(listEnterableIds(createProbes({ system: false })), [
       WorkspaceSpaceKind.Project,
       WorkspaceSpaceKind.Browser,
+      WorkspaceSpaceKind.Engine,
     ])
     assert.deepEqual(listEnterableIds(createProbes({ project: false })), [
       WorkspaceSpaceKind.System,
       WorkspaceSpaceKind.Browser,
+      WorkspaceSpaceKind.Engine,
     ])
     assert.deepEqual(listEnterableIds(createProbes({ browser: false })), [
       WorkspaceSpaceKind.System,
       WorkspaceSpaceKind.Project,
+      WorkspaceSpaceKind.Engine,
     ])
-  })
-
-  void test('the engine gate points to its user-visible Mod instead of the retired runtime toggle', () => {
-    const probes = createProbes()
-    // 引擎门的界面轴有值：补救文案直接引用 Mods 页，不再指向已删除的系统设置开关。
-    assert.equal(
-      resolveClosedSpaceRuntimeGate(WorkspaceSpaceKind.Engine, probes)?.settingsPath,
-      'Mods → 开发引擎'
-    )
-    assert.equal(
-      resolveClosedSpaceRuntimeGate(WorkspaceSpaceKind.Engine, createProbes({ engines: true })),
-      null
-    )
   })
 })
 
 void describe('space runtime gate — existing data stays visible', () => {
-  void test('keeps a gated workspace in the list projection and stamps only its member row', () => {
+  void test('keeps an engine workspace visible without a Mod gate stamp', () => {
     const state = createEngineFolderState()
     const groups = toSidebarFolderGroups(state.sessions, state.folders, (space) =>
       resolveClosedSpaceRuntimeGate(space, createProbes())
@@ -137,17 +117,6 @@ void describe('space runtime gate — existing data stays visible', () => {
       groups[0].members.map((member) => member.memberSessionId),
       ['engine-member']
     )
-    assert.equal(groups[0].members[0]?.runtimeGate?.space, WorkspaceSpaceKind.Engine)
-    assert.equal(groups[0].members[0]?.runtimeGate?.reasonCode, 'mod-disabled')
-  })
-
-  void test('drops the member disabled state once the gate opens, without touching the rows', () => {
-    const state = createEngineFolderState()
-    const groups = toSidebarFolderGroups(state.sessions, state.folders, (space) =>
-      resolveClosedSpaceRuntimeGate(space, createProbes({ engines: true }))
-    )
-
-    assert.equal(groups.length, 1)
     assert.equal(groups[0].members[0]?.runtimeGate, null)
   })
 

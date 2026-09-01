@@ -49,9 +49,10 @@ CLI spawn/env/probe 这种被 Agent Engines 与 CLI Connectors 共同消费的�
 
 当前具体组合的唯一注册面：Memory、Web Search 与 Scheduled Tasks 在各自
 `manifest.ts` 声明 tools / toolCategories / skills，并在同 Mod `bindings` 绑定实体；
-Office、Computer Use、Flagged Tasks 与 CLI Connectors 也从各自 Mod 声明工具、类别和权限。
+Office、Flagged Tasks 与 CLI Connectors 从各自 Mod 声明工具、类别和权限；Computer Use
+只由 `computeruse` 插件 provider 注册工具和系统权限。
 Flagged Tasks 的账本/IPC/renderer 决策卡与 CLI Connectors 的 registry/settings/IPC 分别由
-同一 Mod 持有。Computer Use 的资源插件只下载平台 runtime，不拥有或复制 `computer:*` 注册面。
+同一 Mod 持有。`computeruse` 插件同时拥有 `computer:*` 注册面与平台 runtime 生命周期。
 
 ## 注册与执行
 

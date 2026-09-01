@@ -10,16 +10,16 @@ import { useMemo } from 'react'
 import {
   buildEngineComposerSurface,
   type ChatComposerEngineSession,
-} from '@mods/agent-engines/renderer/features/chat/buildEngineComposerSurface'
-import { useEngineComposerCapabilities } from '@mods/agent-engines/renderer/hooks/useEngineComposerCapabilities'
-import { useSessionEngineBinding } from '@mods/agent-engines/renderer/hooks/useSessionEngineBinding'
+} from '@agent-engines/renderer/features/chat/buildEngineComposerSurface'
+import { useEngineComposerCapabilities } from '@agent-engines/renderer/hooks/useEngineComposerCapabilities'
+import { useSessionEngineBinding } from '@agent-engines/renderer/hooks/useSessionEngineBinding'
 import type { ChatPromptFeatureId, UserActionCardResult } from '@velaros-ai/agent/protocol'
 import type { BrowserElementSelection } from '@velaros-ai/browser/core/contracts'
 import { isPresent, toNullable, toOptional } from '@velaros-ai/core'
 import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
 
-import { getDesktopPromptFeaturesUnavailableForActiveMods } from '@shared/capabilities/DesktopPromptFeatures'
+import { getDesktopPromptFeaturesUnavailableForOwners } from '@shared/capabilities/DesktopPromptFeatures'
 import { useAppResourcePluginAvailabilitySnapshot } from '@hooks/app/useAppResourcePluginAvailability'
 import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'
 import type { ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
@@ -129,21 +129,22 @@ export function useChatPageComposerSurface(
 
   const composerWorkspaceSpace = params.composerWorkspaceSpace ?? params.currentSession.space
   // 提示特性可用性收敛到装配层单源（pass-5：ChatInput 不再自读插件快照/空间枚举）：空间不支持的特性
-  // ∪ owner Mod 未激活。Computer Use 的 composer 注册面由 Mod 激活态决定；资源插件与
-  // 系统权限是真正执行时的 fail-closed 门，不能把“还没安装运行时”偷换成“Mod 没有贡献过选项”。
-  // 否则 Mod 明明已启用，用户却无法在「插件」菜单中显式选择 Computer Use。
+  // ∪ owner Mod 未激活 ∪ owner 插件不可用。Computer Use 只有插件 owner，安装并启用后才
+  // 注册工具和 composer 入口；系统权限仍在实际执行时 fail-closed。
   const appResourcePlugins = useAppResourcePluginAvailabilitySnapshot()
   const modOverview = useShellModOverview()
   const unavailablePromptFeatures = useMemo(() => {
     const unavailable = new Set<ChatPromptFeatureId>(
       getUnavailableDesktopPromptFeaturesForScope(composerWorkspaceSpace)
     )
-    for (const feature of getDesktopPromptFeaturesUnavailableForActiveMods(
-      getActiveAgentModIdsInOverview(modOverview)
-    ))
+    for (const feature of
+      getDesktopPromptFeaturesUnavailableForOwners({
+        activeModIds: getActiveAgentModIdsInOverview(modOverview),
+        availablePluginIds: appResourcePlugins.availableIds,
+      }))
       unavailable.add(feature)
     return [...unavailable]
-  }, [composerWorkspaceSpace, modOverview])
+  }, [appResourcePlugins.availableIds, composerWorkspaceSpace, modOverview])
   const suggestions = useChatSuggestions({
     currentSession: params.currentSession,
     locale: params.locale,

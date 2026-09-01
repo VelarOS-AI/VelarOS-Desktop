@@ -7,13 +7,13 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-import { ExternalAgentBridgeService } from '@mods/web-agent-bridge/main/runtime/ExternalAgentBridgeService.ts'
-import { normalizeWebWireToolCallEnvelope } from '@mods/web-agent-bridge/main/runtime/WebConversationProtocol.ts'
+import { ExternalAgentBridgeService } from '@plugins/chatgpt/main/runtime/ExternalAgentBridgeService.ts'
+import { normalizeWebWireToolCallEnvelope } from '@plugins/chatgpt/main/runtime/WebConversationProtocol.ts'
 import {
   observeInboundToolCall,
   resetWireParityObservations,
-} from '@mods/web-agent-bridge/main/runtime/WireContractObserver.ts'
-import { WebConversationToolService } from '@mods/web-agent-bridge/main/runtime/WebConversationToolService.ts'
+} from '@plugins/chatgpt/main/runtime/WireContractObserver.ts'
+import { WebConversationToolService } from '@plugins/chatgpt/main/runtime/WebConversationToolService.ts'
 
 let assertions = 0
 function step(name, run) {
@@ -113,7 +113,7 @@ step('⑤ disposeSession 只收自己那条，别的会话不受牵连', () => {
 
 step('⑥ 构造面保持两格：宿主运行时不许回流进服务', () => {
   const source = readFileSync(
-    'src/mods/web-agent-bridge/main/runtime/WebConversationToolService.ts',
+    'src/plugins/chatgpt/main/runtime/WebConversationToolService.ts',
     'utf8'
   )
   const options = source.slice(
@@ -153,7 +153,7 @@ function createBridge(isAvailable) {
 }
 
 await (async () => {
-  // 随包 Mod 产物缺失或未激活时不绑端口：损坏的安装不能凭空多一个本机监听。
+  // ChatGPT 插件缺失或未启用时不绑端口：损坏的安装不能凭空多一个本机监听。
   const idle = createBridge(() => false)
   await idle.initialize()
   const idleStatus = await idle.getStatus('probe')
@@ -161,9 +161,9 @@ await (async () => {
   assert.equal(idleStatus.phase, 'disabled')
   await idle.dispose()
   assertions += 1
-  console.log('  ok - ⑦ 随包 Mod 不完整时开机不绑端口')
+  console.log('  ok - ⑦ ChatGPT 插件不可用时开机不绑端口')
 
-  // 可用性会翻转（Mod 产物恢复 / 激活完成）：空初始化不许被缓存成永久关闭。
+  // 可用性会翻转（插件资源恢复 / 激活完成）：空初始化不许被缓存成永久关闭。
   let available = false
   const flipping = createBridge(() => available)
   await flipping.initialize()
@@ -207,11 +207,7 @@ step('⑫ wire 观察器只观察不拒绝，且不回传任何载荷值', () =>
   const payloadValues = ['42', 'not-an-object', 'secret-token']
   const serialized = JSON.stringify(bad)
   for (const issue of bad.issues) {
-    assert.deepEqual(
-      Object.keys(issue).sort(),
-      ['code', 'path'],
-      '问题项只许有 path 与 code'
-    )
+    assert.deepEqual(Object.keys(issue).sort(), ['code', 'path'], '问题项只许有 path 与 code')
   }
   for (const value of payloadValues)
     assert.ok(!serialized.includes(value), `报告不得包含载荷值：${value}`)
@@ -244,7 +240,7 @@ step('⑪ 领域层不再 import Desktop 的 tools/ 与主进程模块', () => {
     'ExternalAgentHostPorts.ts',
   ]
   for (const file of domainFiles) {
-    const source = readFileSync(`src/mods/web-agent-bridge/main/runtime/${file}`, 'utf8')
+    const source = readFileSync(`src/plugins/chatgpt/main/runtime/${file}`, 'utf8')
     for (const line of source.split('\n')) {
       if (!line.startsWith('import')) continue
       assert.ok(
@@ -256,10 +252,7 @@ step('⑪ 领域层不再 import Desktop 的 tools/ 与主进程模块', () => {
 })
 
 step('⑨ 桥的装配面不点名任何 Desktop 运行时', () => {
-  const source = readFileSync(
-    'src/main/bootstrap/composition/externalAgent.ts',
-    'utf8'
-  )
+  const source = readFileSync('src/main/bootstrap/composition/externalAgent.ts', 'utf8')
   const signature = source.slice(
     source.indexOf('export function assembleExternalAgent(deps: {'),
     source.indexOf('const { sessionPort')
@@ -274,10 +267,7 @@ step('⑨ 桥的装配面不点名任何 Desktop 运行时', () => {
     'ConfigService',
     'CloudAccountService',
   ])
-    assert.ok(
-      !signature.includes(banned),
-      `${banned} 不得回到桥的装配面——它属于某个端口的实现方`
-    )
+    assert.ok(!signature.includes(banned), `${banned} 不得回到桥的装配面——它属于某个端口的实现方`)
 })
 
 console.log(`OK: externalAgentWiring 探针全绿，共 ${assertions} 个断言点。`)

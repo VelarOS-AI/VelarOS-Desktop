@@ -1,3 +1,4 @@
+export * from './appResourcePluginSettingsContributions'
 export * from './builtinSettingsContributions'
 export * from './modSettingsContributions'
 export * from './ModSettingsGroupSection'

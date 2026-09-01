@@ -33,7 +33,7 @@ function resolveCloudMarket(): CloudMarket {
 /**
  * 账号 + 云端 + 托管资源插件装配。
  *
- * 网页 Agent 桥已经是全开放随包 Mod，不再读取 Cloud feature 或插件目录。
+ * 账号域同时提供应用资源插件的下载与启停目录。
  */
 export function assembleAccount(deps: {
   configService: ConfigService

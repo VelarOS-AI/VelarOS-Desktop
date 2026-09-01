@@ -108,7 +108,7 @@ export function getVisibleSettingsTabDefinitions(
   /*
    * mod 自建 tab —— 运行期追加在产品自有 tab **之后**。
    *
-   * 标签取贡献自带的 `source.modName`（mod 的展示名），不走 MessageKey：它是运行时字面量，
+   * 标签取 Mod 贡献自带的展示名，不走 MessageKey：它是运行时字面量，
    * 编译期不可能有键。顺序按 tab id 字典序，保证同一批 mod 每次渲染的位置一致。
    */
   const modTabs: SettingsTabDefinition[] = []
@@ -117,7 +117,7 @@ export function getVisibleSettingsTabDefinitions(
     modTabs.push({
       value: domain,
       labelKey: toNullable(contributions[0]?.tabLabelKey),
-      label: contributions[0]?.source?.modName ?? domain,
+      label: contributions[0]?.source?.name ?? domain,
       debugOnly: false,
       contributions,
     })

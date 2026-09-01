@@ -10,12 +10,14 @@ import { TabsContent } from '@velaros-ai/ui/primitives/layout/Tabs'
 
 import {
   BuiltinSettingsContributions,
+  collectAppResourcePluginSettingsContributions,
   filterActiveModSettingsContributions,
   materializeModSettingsContributions,
   SettingsTabsFrame,
 } from '@components/settings'
 import { RenderErrorBoundary, renderErrorSelfHealPort } from '@components/shell/RenderErrorBoundary'
 import { useModSettingValues } from '@hooks/settings/useModSettingValues'
+import { useAppResourcePluginAvailabilitySnapshot } from '@hooks/app/useAppResourcePluginAvailability'
 import {
   type SettingsFocusTarget,
   type SettingsTab,
@@ -43,17 +45,19 @@ function SettingsPage({
   // `components/settings` 必须保持 render-only——两侧目录边界夹出来的唯一合法落点就是这里。
   // 与页面/侧栏等 Mod 表面共用同一份运行态快照；启停通知到达时 CLI 页签当场增删。
   const overview = useShellModOverview()
+  const appResourcePlugins = useAppResourcePluginAvailabilitySnapshot()
   const { values, setValue } = useModSettingValues()
   const contributions = useMemo(
     () =>
       filterActiveModSettingsContributions(
         [
           ...BuiltinSettingsContributions,
+          ...collectAppResourcePluginSettingsContributions(appResourcePlugins.availableIds),
           ...materializeModSettingsContributions(overview, values, setValue),
         ],
         overview
       ),
-    [overview, setValue, values]
+    [appResourcePlugins.availableIds, overview, setValue, values]
   )
   const model = useSettingsPageModel({
     contributions,
@@ -92,7 +96,7 @@ function SettingsPage({
               fallback={(error) => (
                 <div role="alert">
                   {t('settings.contributionRenderFailed', {
-                    source: contribution.source?.modName ?? contribution.id,
+                    source: contribution.source?.name ?? contribution.id,
                     reason: error.message,
                   })}
                 </div>

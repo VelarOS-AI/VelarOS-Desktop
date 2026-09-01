@@ -11,7 +11,7 @@ import { appendFile, mkdir, readFile, rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
 // 端口类型走具体模块而非 barrel：type-only import 编译期即擦除，不会和账本形成运行时环。
-import type { EngineTurnWalStore } from '@mods/agent-engines/main/runtime/EngineSessionLedger'
+import type { EngineTurnWalStore } from '@agent-engines/main/runtime/EngineSessionLedger'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { writeTextFileAtomically } from '@velaros-ai/core/utils/FilePersistence'

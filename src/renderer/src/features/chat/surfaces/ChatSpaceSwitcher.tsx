@@ -1,5 +1,5 @@
 import { type ReactElement, useEffect, useState } from 'react'
-import { useSessionEngineBinding } from '@mods/agent-engines/renderer/hooks/useSessionEngineBinding'
+import { useSessionEngineBinding } from '@agent-engines/renderer/hooks/useSessionEngineBinding'
 import { CaretDownIcon, CheckIcon, PlusIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'

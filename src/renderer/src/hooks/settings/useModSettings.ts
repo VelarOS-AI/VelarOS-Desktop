@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 
-import type {
-  SystemModArchiveScanReport,
-  SystemModOverview,
-  SystemOfficialModMarketCatalog,
-} from '@velaros/ipc'
+import type { SystemModArchiveScanReport, SystemModOverview } from '@velaros/ipc'
 
 import { useMemoizedFn } from '@hooks/generic'
 import { notifyShellModContributionsChanged } from '@utils/shell/shellContributionEvents'
@@ -15,7 +11,6 @@ interface ModSettingsViewModel {
   state: {
     /** null = 首次读取尚未回来。 */
     overview: Nullable<SystemModOverview>
-    market: Nullable<SystemOfficialModMarketCatalog>
     busy: boolean
     message: Nullable<string>
     pendingImport: Nullable<SystemModArchiveScanReport>
@@ -23,7 +18,6 @@ interface ModSettingsViewModel {
   actions: {
     refresh: () => void
     scanArchive: (path?: string) => void
-    downloadMarketMod: (id: string) => void
     cancelImport: () => void
     installPendingImport: (grantedPermissions: readonly string[], trustConfirmed: boolean) => void
     setEnabled: (id: string, enabled: boolean) => void
@@ -45,26 +39,17 @@ interface ModSettingsViewModel {
 export function useModSettings(): ModSettingsViewModel {
   const { locale, t } = useI18n()
   const [overview, setOverview] = useState<Nullable<SystemModOverview>>(null)
-  const [market, setMarket] = useState<Nullable<SystemOfficialModMarketCatalog>>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<Nullable<string>>(null)
   const [pendingImport, setPendingImport] = useState<Nullable<SystemModArchiveScanReport>>(null)
 
   const load = useCallback(async () => {
-    const [overviewResult, marketResult] = await Promise.all([
-      rendererIpc.settings.listMods(),
-      rendererIpc.settings.listOfficialModMarket(),
-    ])
+    const overviewResult = await rendererIpc.settings.listMods()
     if (!overviewResult.ok) {
       setMessage(translateAppErrorMessage(locale, overviewResult.error))
       return
     }
     setOverview(overviewResult.data)
-    setMarket(
-      marketResult.ok
-        ? marketResult.data
-        : { generatedAt: Date.now(), available: false, entries: [] }
-    )
     // 壳三轴（Dock / 右侧按钮 / 右侧栏）也吃这份快照：启停 mod 后界面上的注册项当场增删，
     // 不用重启，也不用第二条通知链（蓝图 §10.6「装了才出现」在壳轴上的落法）。
     notifyShellModContributionsChanged()
@@ -83,21 +68,6 @@ export function useModSettings(): ModSettingsViewModel {
     setMessage(null)
     void rendererIpc.settings
       .scanModArchive(path ? { path } : undefined)
-      .then((result) => {
-        if (!result.ok) {
-          setMessage(translateAppErrorMessage(locale, result.error))
-          return
-        }
-        setPendingImport(result.data)
-      })
-      .finally(() => setBusy(false))
-  })
-
-  const downloadMarketMod = useMemoizedFn((id: string): void => {
-    setBusy(true)
-    setMessage(null)
-    void rendererIpc.settings
-      .downloadOfficialMod({ id })
       .then((result) => {
         if (!result.ok) {
           setMessage(translateAppErrorMessage(locale, result.error))
@@ -211,11 +181,10 @@ export function useModSettings(): ModSettingsViewModel {
   })
 
   return {
-    state: { overview, market, busy, message, pendingImport },
+    state: { overview, busy, message, pendingImport },
     actions: {
       refresh,
       scanArchive,
-      downloadMarketMod,
       cancelImport,
       installPendingImport,
       setEnabled,

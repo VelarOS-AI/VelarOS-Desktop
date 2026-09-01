@@ -10,15 +10,15 @@ import {
   type WebWireToolCatalogSnapshot,
 } from '@velaros/ipc'
 
-import { ExternalAgentBridgeService } from '@mods/web-agent-bridge/main/runtime/ExternalAgentBridgeService'
+import { ExternalAgentBridgeService } from '@plugins/chatgpt/main/runtime/ExternalAgentBridgeService'
 import type {
   ExternalAgentBridgeCredential,
-  ExternalAgentBridgeCredentialStoreLike,
-} from '@mods/web-agent-bridge/main/storage/ExternalAgentBridgeCredentialStore'
+  ChatGptPluginCredentialStoreLike,
+} from '@plugins/chatgpt/main/storage/ChatGptPluginCredentialStore'
 
 const ExtensionOrigin = 'chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 
-class MemoryCredentialStore implements ExternalAgentBridgeCredentialStoreLike {
+class MemoryCredentialStore implements ChatGptPluginCredentialStoreLike {
   credential: ExternalAgentBridgeCredential | null = null
 
   async load(): Promise<ExternalAgentBridgeCredential | null> {

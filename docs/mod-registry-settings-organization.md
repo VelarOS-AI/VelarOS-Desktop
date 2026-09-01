@@ -699,11 +699,11 @@ export const ModSettingsDomains = [
 - **安全等级与产品分类正交**。签名、信任级、Ring 0 权限、沙箱和代码准入继续按实际能力执法，不能再拿这些安全事实反推界面上该叫插件还是 Mod。
 - **内置基础设施 Mod**（如 `velaros.system` / `project` / `browser`）仍为 `internal`，不在 Mods 页展示。代码理解已归入 Project Mod，不再保留独立 Development Mod。官方可选 Mod 才进入 Mods 页。
 
-现有外置资源插件闭集是 CodeGraph、MarkItDown、Computer Use runtime 与本地 Whisper。
+现有外置资源插件闭集是 CodeGraph、MarkItDown、Computer Use、本地 Whisper、LanceDB、
+Claude Agent 与 ChatGPT。
 它们的新安装产物统一进入 VelarOS 组织级共享资源根；每个产品保留自己的启停配置与缓存，
 但 Desktop 与 Workbench 不各自复制一份 CodeGraph。
-Computer Use 同时有一个隐藏官方 Mod：Mod 拥有工具、类别与权限组合，资源插件只负责
-下载平台 runtime；两层不在 Mods 页重复展示。网页 Agent 桥是随 Desktop 交付的内置 Mod。
+Computer Use 的工具、类别、权限与 runtime 全部由 `computeruse` 插件持有，不再建立同名 Mod。
 CLI 连接器继续表示“探测并接入用户本机已有 CLI”，现在由标准官方 Mod
 `velaros.cli-connectors` 注册 connector registry、tools、settings 与 IPC；这不意味着把
 被探测的外部 CLI 伪装成插件或 Mod 安装。共享 CLI process port 仍属于 Host。
@@ -732,13 +732,17 @@ CLI 连接器继续表示“探测并接入用户本机已有 CLI”，现在由
 
 ---
 
-## 十四、网页 Agent 桥与 Browser 落位（2026-08-21 边界修订）
+## 十四、ChatGPT 插件与 Browser 落位
 
-1. **网页 Agent 桥是内置 Mod。** Mod id 为 `velaros.web-agent-bridge`，随 Desktop 打包，默认激活且作为内部基础设施不出现在设置或 Mods 页；运行时不读取插件安装态。
-2. **网页桥对所有用户开放。** 不读取 Cloud 账号 entitlement，不设管理员授权、有效期或设置开关；这里的“开放”不取消本机配对、会话绑定、Kernel 权限与审计边界。
-3. **发布链独立。** 远端插件候选只包含外置开源插件；网页桥扩展以校验过的 Extension 制品封装进 Desktop 的 Mod 资源，跟随 Desktop 候选身份。
-4. **Browser 是隐藏、受信的内置 Mod。** System、Project 与 Browser 的 Host 无关核心归公开 Platform；Desktop 只持有 Electron、WebView、窗口、产品 UI 与本机策略适配。
-5. **个人实验只进私有 Labs。** `VelarOS-Labs` 通过公开 Platform 契约产出标准 Mod；Platform 与 Desktop 不得反向依赖 Labs。
+1. **ChatGPT 只属于插件。** `chatgpt` 是远端按需安装的应用资源插件；扩展、凭据、会话桥、
+   renderer 入口和运行时启停都在 `src/plugins/chatgpt/**` 收口，由资源插件注册表统一管理。
+2. **插件启用后才接入。** 本机配对、会话绑定、Kernel 权限与审计边界继续生效；插件停用时立即
+   清理桥运行时和远端会话投影。
+3. **发布链独立。** 校验过的 Extension 制品封装为 ChatGPT 插件，经插件市场按需下载。
+4. **Browser 是受信内置 Mod。** System、Project 与 Browser 的 Host 无关核心归公开 Platform；
+   Desktop 只持有 Electron、WebView、窗口、产品 UI 与本机策略适配。
+5. **个人实验只进私有 Labs。** `VelarOS-Labs` 通过公开 Platform 契约产出标准 Mod；Platform 与
+   Desktop 不得反向依赖 Labs。
 
 ---
 
@@ -799,15 +803,14 @@ mod 自称 `bundled-official`。宿主持有、模块无法命名的只有 `call
    里，`builtin.plugins` 直接注册 `AppResourcePluginMarketplacePanel`。因此系统设置中
    应该能直接看到「插件」；不得再把它并入「扩展」后只留深链重定向。
 2. **Mods 与资源插件是两个管理面。** Mods 管理 `.velarmod` 身份、贡献、权限和
-   启停；「插件」tab 管理 CodeGraph、MarkItDown、Computer Use runtime 与 Whisper
-   等需下载的外部项目。Computer Use Mod 隐藏且随产品交付，不代替插件页的 runtime
-   安装状态。
+   启停；「插件」tab 管理 CodeGraph、MarkItDown、Computer Use、Whisper、LanceDB、Claude Agent
+   与 ChatGPT 等需下载的外部项目。Computer Use 只有插件入口。
 3. **官方 Mod 闭集必须同构。** `identityCatalog.ts` 只存环境中立 id/version；
    `catalog.ts` 是 main/构建侧 bundled pack + release 工厂目录；main 与 renderer 贡献目录
    均对纯身份目录做同构校验，renderer 不导入 manifest/bindings。
 4. **组合能力不再有 Host 静态副本。** Memory / Web Search / Scheduled Tasks 的
    tools + toolCategories + skills 来自各自 manifest/bindings；Office 的文档预览来自
-   `codeViewerPreviewRenderers`；Computer Use 的工具与权限组合来自其 Mod。
+   `codeViewerPreviewRenderers`；Computer Use 的工具与系统权限来自其插件 provider。
 5. **CLI 页签与 CLI Connectors Mod 是同一个生命周期。** `connectors` 已恢复为独立的
    「CLI」tab，不再重定向到通用「扩展」；设置贡献按主进程激活报告物化，Mod 停用、拒载或
    激活快照未知时页面入口与内容都消失。工具由 Agent Mod Loader 摘除，常驻 IPC 即使被陈旧

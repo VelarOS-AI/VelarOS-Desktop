@@ -2,7 +2,11 @@ import { toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ReactElement, RefObject } from 'react'
 
-import { isModOwnedSettingsTabId, type ModOwnedSettingsTabId } from '@velaros/ipc'
+import {
+  type AppResourcePluginId,
+  isModOwnedSettingsTabId,
+  type ModOwnedSettingsTabId,
+} from '@velaros/ipc'
 
 import type { MessageKey, TranslateParams } from '@/i18n'
 import type { SettingsTab } from '@/pages/registry/settingsRouteContract'
@@ -33,12 +37,19 @@ import type { SettingsTab } from '@/pages/registry/settingsRouteContract'
  */
 export type SettingsDomain = SettingsTab | ModOwnedSettingsTabId
 
-/** 分区来源标注：缺省（null）即产品内置分区，有值即来自某个 mod。 */
-interface SettingsContributionSource {
-  modId: string
-  /** 展示名（manifest `module.displayName`，缺省回落 id）。 */
-  modName: string
-}
+/** 分区来源标注：Mod 与资源插件是两套生命周期，注册表里也保留这条边界。 */
+type SettingsContributionSource =
+  | {
+      kind: 'mod'
+      modId: string
+      /** 展示名（manifest `module.displayName`，缺省回落 id）。 */
+      name: string
+    }
+  | {
+      kind: 'plugin'
+      pluginId: AppResourcePluginId
+      name: string
+    }
 
 interface SettingsContributionRenderContext {
   providerCardRef: RefObject<LooseOptional<HTMLDivElement>>

@@ -1,5 +1,5 @@
 import { type ReactElement } from 'react'
-import { useSessionEngineBinding } from '@mods/agent-engines/renderer/hooks/useSessionEngineBinding'
+import { useSessionEngineBinding } from '@agent-engines/renderer/hooks/useSessionEngineBinding'
 
 import { AgentEngineBrandIcon, hasAgentEngineBrandIcon, VelarSailMark } from '@components/brand'
 
@@ -38,12 +38,7 @@ export function ChatRunningRuntimeMark({
   return (
     <span className={styles.sailMark}>
       <span className={styles.sailMarkScale}>
-        <VelarSailMark
-          decorative
-          motion="steady"
-          showWindLines={false}
-          size="tiny"
-        />
+        <VelarSailMark decorative motion="steady" showWindLines={false} size="tiny" />
       </span>
     </span>
   )

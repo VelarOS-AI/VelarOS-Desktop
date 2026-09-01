@@ -3,6 +3,7 @@ import type { ToolCategoryId } from '@velaros-ai/agent/protocol'
 import { AppError } from '@velaros-ai/core/error'
 
 import { expandToolSpaceCategoryList } from '@shared/capabilities/DesktopToolSpacePolicy'
+import { ComputerUseTools } from '@plugins/computeruse/main/tools/ComputerUse.tool'
 
 import {
   agentControlTools,
@@ -60,7 +61,7 @@ const ToolCollectionsByCategory = {
   'system-execution': {},
   'system-processes': {},
   'system-desktop': {},
-  // Computer Use 的工具及资源/权限门控由 Computer Use Mod 贡献。
+  // Computer Use 工具由插件 provider 动态注册；这里仅保留类别身份。
   'computer-control': {},
   // 定时任务工具由可选 scheduled-tasks Mod 贡献；宿主只保留类别身份。
   scheduling: {},
@@ -87,6 +88,11 @@ function isKnownToolCategoryId(value: string): value is ToolCategoryId {
 const ToolCategoryNameSets = Object.fromEntries(
   Object.keys(ToolCollectionsByCategory).map((categoryId) => [categoryId, new Set<string>()])
 ) as Record<ToolCategoryId, Set<string>>
+
+// 插件工具不进入 BuiltinProvider，但角色授权与类别策略必须读取同一份工具对象的名字。
+for (const toolName of Object.keys(ComputerUseTools)) {
+  ToolCategoryNameSets['computer-control'].add(toolName)
+}
 
 // 扫描所有集合，按最终类别把工具名收集起来。
 Object.entries(ToolCollectionsByCategory).forEach(([categoryId, tools]) => {

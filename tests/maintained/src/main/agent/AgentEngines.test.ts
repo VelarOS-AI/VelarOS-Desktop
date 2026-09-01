@@ -12,19 +12,19 @@ import type {
 } from '@velaros-ai/agent/protocol'
 import type { BrowserWindow } from 'electron'
 
-import { CLAUDE_CODE_ENGINE, CODEX_ENGINE } from '@mods/agent-engines/main/runtime/descriptors'
-import type { EngineDriver } from '@mods/agent-engines/main/runtime/EngineDriver'
+import { CLAUDE_CODE_ENGINE, CODEX_ENGINE } from '@agent-engines/main/runtime/descriptors'
+import type { EngineDriver } from '@agent-engines/main/runtime/EngineDriver'
 import {
   EngineSessionLedger,
   type EngineTurnWalStore,
-} from '@mods/agent-engines/main/runtime/EngineSessionLedger'
-import { EngineSessionService } from '@mods/agent-engines/main/runtime/EngineSessionService'
-import type { EngineStreamItem, EngineTurnRequest } from '@mods/agent-engines/main/runtime/types'
+} from '@agent-engines/main/runtime/EngineSessionLedger'
+import { EngineSessionService } from '@agent-engines/main/runtime/EngineSessionService'
+import type { EngineStreamItem, EngineTurnRequest } from '@agent-engines/main/runtime/types'
 import {
   convergeDisabledEngineRuntime,
   EngineExecutionCoordinator,
   type EngineStreamBridge,
-} from '@mods/agent-engines/main/chat/EngineExecutionCoordinator'
+} from '@agent-engines/main/chat/EngineExecutionCoordinator'
 import { ChatFolderRegistryStore } from '../../../../../src/main/storage/chat/FolderRegistryStore'
 
 class MemoryWalStore implements EngineTurnWalStore {

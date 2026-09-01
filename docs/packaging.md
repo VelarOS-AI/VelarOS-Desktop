@@ -36,11 +36,11 @@ bun run scripts:run package:linux
 
 官方 Mod 的交付位置由
 [`resources/mods/release-mods.json`](../resources/mods/release-mods.json) 唯一决定。System、Project、
-Memory、Browser 是默认随包核心 Mod；Agent Engines 与 Web Agent Bridge 是随包的隐藏轻量适配器。
+Memory、Browser 是默认随包核心 Mod。
 其余官方 Mod 默认发布到 `artifacts/mods/` 对应的远端 Mod 市场。
 
-- Computer Use Mod 交付工具、权限和界面编排，平台 runtime 由设置「插件」页独立下载的
-  `computeruse` 资源插件提供。
+- `computeruse` 插件统一交付工具注册、系统权限声明和平台 runtime；Mods 清单中没有
+  Computer Use 身份。
 - 每个可配置 Mod 都必须显式写 `true` 或 `false`。新增身份但漏配、写入未知身份或非 boolean 值时，
   `check:release-mods` 与 `release:1.0` 会直接失败。
 - `false` 表示该官方 Mod 不进入应用包，Mods 页从远端市场下载经过签名的同 id `.velarmod`。
@@ -213,13 +213,13 @@ ChatGPT 插件把校验过的 VelarOS-Extension Release zip 封装到
 `build/electron/resources/chatgpt`：
 
 ```bash
-VELAROS_WEB_AGENT_BRIDGE_ARTIFACT=/absolute/path/to/VelarOS-Extension-X.Y.Z.zip \
-  node scripts/build/packageWebAgentBridgeMod.mjs
+VELAROS_CHATGPT_PLUGIN_ARTIFACT=/absolute/path/to/VelarOS-Extension-X.Y.Z.zip \
+  node scripts/build/packageChatGptPlugin.mjs
 ```
 
 未显式指定制品时，插件构建会下载并校验脚本中锁定版本与 SHA-256 的官方 Extension Release。
 本地联调需要源码热更新时可设置
-`VELAROS_WEB_AGENT_BRIDGE_SOURCE=/absolute/path/to/VelarOS-Extension`。
+`VELAROS_CHATGPT_PLUGIN_SOURCE=/absolute/path/to/VelarOS-Extension`。
 
 插件使用完全独立的发布通道。正式发布按每个 `plugin id + version` 查询公开 GitHub Release：单个插件版本已有完成 manifest 时只跳过该插件；其余变化插件继续构建；全部插件都一致时整条 Plugins 工作流不触发。缺失版本先在本机生成并 staged 上传 `darwin-arm64`，再由独立的 Windows/Linux plugin job 构建另外两个平台。Cloud 保存 tag + asset ID 并匿名读取公开资产；Desktop 固定通过 `/v1/plugins/*` 获取当前目录，不保存或推断上游地址。
 

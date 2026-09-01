@@ -1,7 +1,7 @@
-import { ComputerUseModId } from '@mods/computer-use/identity'
 import { OfficeModId } from '@mods/office/identity'
 import type { ChatPromptFeatureId, ToolCategoryId } from '@velaros-ai/agent/protocol'
 import { normalizePromptFeatures as normalizeOpaquePromptFeatures } from '@velaros-ai/agent/protocol'
+import type { AppResourcePluginId } from '@velaros/ipc'
 
 import { WorkspaceSpaceKind as Scope, type WorkspaceSpaceKind } from './DesktopCapabilityScopes'
 
@@ -16,6 +16,8 @@ interface DesktopPromptFeatureDefinition {
   office?: boolean
   /** 关闭对应 Mod 时，输入栏必须把该能力入口与已选态一起移除。 */
   ownerModId?: string
+  /** 插件未安装或停用时，输入栏必须把该能力入口与已选态一起移除。 */
+  ownerPluginId?: AppResourcePluginId
   allowedScopes?: readonly WorkspaceSpaceKind[]
 }
 
@@ -105,7 +107,7 @@ const DesktopPromptFeatureDefinitions: readonly DesktopPromptFeatureDefinition[]
     categoryIds: ['computer-control'],
     defaultForCategory: true,
     plugin: true,
-    ownerModId: ComputerUseModId,
+    ownerPluginId: 'computeruse',
     allowedScopes: SystemOnly,
   },
   {
@@ -146,12 +148,17 @@ export const DesktopPluginPromptFeatures = DesktopPromptFeatureDefinitions.filte
   (definition) => definition.plugin
 ).map((definition) => definition.id)
 
-/** 返回当前 Mod 激活集合下必须从 composer 退场的能力。 */
-export function getDesktopPromptFeaturesUnavailableForActiveMods(
-  activeModIds: ReadonlySet<string>
+/** 返回当前 Mod/插件 owner 状态下必须从 composer 退场的能力。 */
+export function getDesktopPromptFeaturesUnavailableForOwners(
+  owners: {
+    activeModIds: ReadonlySet<string>
+    availablePluginIds: ReadonlySet<AppResourcePluginId>
+  }
 ): ChatPromptFeatureId[] {
   return DesktopPromptFeatureDefinitions.filter(
-    (definition) => definition.ownerModId && !activeModIds.has(definition.ownerModId)
+    (definition) =>
+      (definition.ownerModId && !owners.activeModIds.has(definition.ownerModId)) ||
+      (definition.ownerPluginId && !owners.availablePluginIds.has(definition.ownerPluginId))
   ).map((definition) => definition.id)
 }
 
@@ -163,10 +170,15 @@ export function getDesktopPromptFeaturesUnavailableForActiveMods(
  */
 export function isDesktopPromptFeatureAvailable(
   feature: ChatPromptFeatureId,
-  isModActive: (modId: string) => boolean
+  owners: {
+    isModActive: (modId: string) => boolean
+    isPluginAvailable: (pluginId: AppResourcePluginId) => boolean
+  }
 ): boolean {
-  const ownerModId = DesktopPromptFeatureById.get(feature)?.ownerModId
-  return !ownerModId || isModActive(ownerModId)
+  const definition = DesktopPromptFeatureById.get(feature)
+  if (definition?.ownerModId && !owners.isModActive(definition.ownerModId)) return false
+  if (definition?.ownerPluginId && !owners.isPluginAvailable(definition.ownerPluginId)) return false
+  return true
 }
 
 /**

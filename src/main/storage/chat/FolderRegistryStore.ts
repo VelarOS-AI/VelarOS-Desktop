@@ -129,11 +129,17 @@ class ChatFolderRegistryStore {
   }
 
   /** 启用门关闭时的权威清单：所有 engine folder 成员都必须收敛 WAL，即使尚未创建 driver。 */
-  public async listEngineMemberSessionIds(): Promise<string[]> {
+  public async listEngineMemberSessionIds(engineId?: string): Promise<string[]> {
     const snapshot = await this.loadAuthoritativeSnapshot()
     if (!snapshot) return []
     this.assertUniqueMemberOwnership(snapshot)
-    return snapshot.folders.flatMap(listFolderEngineMemberSessionIds)
+    if (!engineId) return snapshot.folders.flatMap(listFolderEngineMemberSessionIds)
+    return snapshot.folders.flatMap((folder) =>
+      (folder.memberExecutionBindings ?? [])
+        .filter((binding) => binding.engineId === engineId)
+        .map((binding) => binding.memberSessionId)
+        .filter((memberSessionId) => folder.memberSessionIds.includes(memberSessionId))
+    )
   }
 
   public loadSync(): Nullable<ChatFolderRegistrySnapshot> {

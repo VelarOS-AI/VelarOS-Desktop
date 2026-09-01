@@ -31,7 +31,7 @@ function isActivePack(pack: SystemModPackDescriptor): boolean {
 /**
  * 用主进程 Mod 激活报告裁剪所有带来源标记的设置贡献。
  *
- * 官方编译期 Mod 与外部 Mod 在注册表里都只靠 `source.modId` 表明归属，因此这里不认识任何具体
+ * 官方编译期 Mod 与外部 Mod 在注册表里都只靠 Mod 来源标记表明归属，因此这里不认识任何具体
  * Mod。快照未到时只保留 Host 自有分区；停用、拒载或启用但未成功激活的 Mod 都没有界面残留。
  */
 export function filterActiveModSettingsContributions(
@@ -45,7 +45,8 @@ export function filterActiveModSettingsContributions(
   )
 
   return contributions.filter(
-    (contribution) => contribution.source === null || activeModIds.has(contribution.source.modId)
+    (contribution) =>
+      contribution.source?.kind !== 'mod' || activeModIds.has(contribution.source.modId)
   )
 }
 

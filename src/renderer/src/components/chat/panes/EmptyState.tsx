@@ -1,4 +1,4 @@
-import { useSessionEngineBinding } from '@mods/agent-engines/renderer/hooks/useSessionEngineBinding'
+import { useSessionEngineBinding } from '@agent-engines/renderer/hooks/useSessionEngineBinding'
 import type { ChatSuggestionItem } from '@velaros-ai/agent/protocol'
 import { isEmpty } from '@velaros-ai/core'
 import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
@@ -74,9 +74,7 @@ export const EmptyState = ({
                 })
               : t(workspaceDescriptor.startTitleKey)}
           </h1>
-          {!engineBinding && (
-            <p className={styles.subtitle}>{t(workspaceDescriptor.hintKey)}</p>
-          )}
+          {!engineBinding && <p className={styles.subtitle}>{t(workspaceDescriptor.hintKey)}</p>}
         </div>
         {!isEmpty(suggestions) && !!onSelectSuggestion && (
           <section className={styles.promptSection} aria-label={t('chat.memorySuggestionsTitle')}>

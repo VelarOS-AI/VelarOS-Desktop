@@ -1,7 +1,5 @@
-import { AgentEnginesModId } from './agent-engines/identity'
 import { BrowserModId } from './browser/identity'
 import { CliConnectorsModId } from './cli-connectors/identity'
-import { ComputerUseModId } from './computer-use/identity'
 import { FlaggedTasksModId } from './flagged-tasks/identity'
 import { ImageGenerationModId } from './image-generation/identity'
 import { MemoryModId } from './memory/identity'
@@ -10,7 +8,6 @@ import { ProjectModId } from './project/identity'
 import { ScheduledTasksModId } from './scheduled-tasks/identity'
 import { SystemModId } from './system/identity'
 import { VideoGenerationModId } from './video-generation/identity'
-import { WebAgentBridgeModId } from './web-agent-bridge/identity'
 import { WebSearchModId } from './web-search/identity'
 
 /**
@@ -27,11 +24,8 @@ export const DesktopOfficialModIds = Object.freeze([
   FlaggedTasksModId,
   MemoryModId,
   OfficeModId,
-  ComputerUseModId,
   WebSearchModId,
   ImageGenerationModId,
   VideoGenerationModId,
-  AgentEnginesModId,
-  WebAgentBridgeModId,
   ScheduledTasksModId,
 ] as const)

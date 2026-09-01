@@ -30,23 +30,24 @@ export function materializeModSettingsContributions(
   values: ModSettingsValuesByMod,
   onChange: (modId: string, key: string, value: ModSettingValue) => void
 ): readonly SettingsContribution[] {
-  return collectModSettingsGroupBindings(overview, 'settings-page').map(({ modId, modName, group }) =>
-    defineSettingsContribution({
-      id: `mod.${modId}.${group.id}`,
-      // 声明了 `ownTab` 就落自己的 tab；否则落它点名的功能领域。
-      domain: group.ownTab ? buildModOwnedSettingsTabId(modId) : group.domain,
-      order: group.order,
-      source: { modId, modName },
-      render: ({ t }) => (
-        <ModSettingsGroupSection
-          modId={modId}
-          modName={modName}
-          group={group}
-          values={values[modId] ?? {}}
-          onChange={onChange}
-          t={t}
-        />
-      ),
-    })
+  return collectModSettingsGroupBindings(overview, 'settings-page').map(
+    ({ modId, modName, group }) =>
+      defineSettingsContribution({
+        id: `mod.${modId}.${group.id}`,
+        // 声明了 `ownTab` 就落自己的 tab；否则落它点名的功能领域。
+        domain: group.ownTab ? buildModOwnedSettingsTabId(modId) : group.domain,
+        order: group.order,
+        source: { kind: 'mod', modId, name: modName },
+        render: ({ t }) => (
+          <ModSettingsGroupSection
+            modId={modId}
+            modName={modName}
+            group={group}
+            values={values[modId] ?? {}}
+            onChange={onChange}
+            t={t}
+          />
+        ),
+      })
   )
 }

@@ -1,7 +1,7 @@
 import type {
   WebConversationSessionBinding,
   WebConversationSessionPort,
-} from '@mods/web-agent-bridge/main/runtime/WebConversationSessionPort'
+} from '@plugins/chatgpt/main/runtime/WebConversationSessionPort'
 import { ExecutionEventBus, type PrimaryAgentProfile } from '@velaros-ai/agent'
 import { toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
@@ -167,9 +167,7 @@ export function createWebConversationSessionPort(deps: {
         query: async () => {
           throw new AppError('PERMISSION', '网页会话不提供 query 快捷执行入口。')
         },
-        dispatchSubAgent: allowSubAgents
-          ? (input) => dispatchSubAgent(input, context)
-          : undefined,
+        dispatchSubAgent: allowSubAgents ? (input) => dispatchSubAgent(input, context) : undefined,
       })
       codingSession.attachToolContext(context)
       return {

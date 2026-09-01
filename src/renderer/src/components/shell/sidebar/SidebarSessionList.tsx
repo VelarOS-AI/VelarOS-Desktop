@@ -10,6 +10,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { DesktopModSidebarSessionListBeforeSlots } from '@mods/rendererCatalog'
+import { SidebarRemoteSessions } from '@plugins/chatgpt/renderer/components/SidebarRemoteSessions'
 import {
   ArchiveIcon,
   CaretDownIcon,
@@ -951,6 +952,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
         {!collapsed && (
           <>
             <DesktopModSidebarSessionListBeforeSlots onNavigateChat={actions.onNavigateChat} />
+            <SidebarRemoteSessions onNavigateChat={actions.onNavigateChat} />
             <Stack asChild gap="xs">
               <ul
                 className={`${styles.sessionList} ${

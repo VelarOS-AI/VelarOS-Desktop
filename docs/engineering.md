@@ -80,7 +80,7 @@ Workbench 产品代码已迁至 sibling 仓 `../VelarOS-Workbench`；Desktop 只
 | `@velaros-ai/project`               | `packages/project`                                                              | workspace 独立包；`/contracts` 浏览器契约 + 根能力 + `/agent` 可选适配                      |
 | `@velaros-ai/system`                | `packages/system`                                                               | system tools；`/contracts` 与 `/platform-compatibility` 可供 browser 使用                   |
 | `@velaros-ai/office`                | `packages/office`                                                               | office/document tools                                                                       |
-| `@velaros-ai/computer/tools`        | `packages/computer/src/tools`                                                   | 桌面控制工具实体；Desktop 由 Computer Use Mod 注册，资源插件只下载 runtime            |
+| `@velaros-ai/computer/tools`        | `packages/computer/src/tools`                                                   | 桌面控制工具实体；Desktop 由 `computeruse` 插件 provider 按启用态注册                  |
 | `@velaros-ai/computer/runtime`      | `packages/computer/src/runtime`                                                 | 桌面控制运行时                                                                              |
 | `@velaros-ai/cli`                   | `packages/cli`                                                                  | CLI 入口                                                                                    |
 | `@velaros-ai/core`                  | `packages/core`                                                                 | 无领域语义的断言、错误、日志、类型守卫与通用 primitives                                    |

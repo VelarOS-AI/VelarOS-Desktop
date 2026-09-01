@@ -14,6 +14,7 @@ import {
   DesktopModBrowserWorkspaceSurface,
   DesktopModChatSessionBoundaries,
 } from '@mods/rendererCatalog'
+import { ChatGptPluginChatSessionBoundary } from '@plugins/chatgpt/renderer/contribution'
 import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros-ai/agent/protocol'
 import { last, Log, optionalWhenLazy, toNullable } from '@velaros-ai/core'
 import type { ChatInputSkillOption } from '@velaros-ai/ui/conversation/composer'
@@ -435,9 +436,11 @@ function LocalChatPage({
 
 function ChatPage(props: ChatPageProps): ReactElement {
   return (
-    <DesktopModChatSessionBoundaries>
-      <LocalChatPage {...props} />
-    </DesktopModChatSessionBoundaries>
+    <ChatGptPluginChatSessionBoundary>
+      <DesktopModChatSessionBoundaries>
+        <LocalChatPage {...props} />
+      </DesktopModChatSessionBoundaries>
+    </ChatGptPluginChatSessionBoundary>
   )
 }
 

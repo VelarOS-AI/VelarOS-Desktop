@@ -545,11 +545,11 @@ export const zhCNMessages = {
   },
   chat: {
     workspaceAriaLabel: '聊天区域',
-    externalAgentBridgeLabel: '网页 Agent 桥',
-    externalAgentBridgeConnectTitle: '连接网页 Agent',
-    externalAgentBridgeConnectedTitle: '网页 Agent 已连接',
+    externalAgentBridgeLabel: 'ChatGPT 桥',
+    externalAgentBridgeConnectTitle: '连接 ChatGPT',
+    externalAgentBridgeConnectedTitle: 'ChatGPT 已连接',
     externalAgentBridgeDisconnected: '扩展已断开，请重新配对。',
-    externalAgentBridgeTitle: '网页 Agent 桥',
+    externalAgentBridgeTitle: 'ChatGPT 桥',
     externalAgentBridgeFirstUse:
       '首次使用：在 chrome://extensions 开启开发者模式，选择“加载已解压的扩展程序”。',
     externalAgentBridgeLocateExtension: '定位扩展目录',
@@ -1627,7 +1627,8 @@ export const zhCNMessages = {
     memoryAutomaticDeepRecallHint:
       '普通召回无结果时自动扩大范围，找到的内容会标记为可能过时的模糊记忆。',
     memoryEmbeddingTitle: '语义向量增强',
-    memoryEmbeddingDescription: '可选的 embedding 索引，与知识库共用供应商、凭证和向量模型。',
+    memoryEmbeddingDescription:
+      '由 LanceDB 插件注入的 embedding 索引，与知识库共用供应商、凭证和向量模型。',
     memoryEmbeddingEnabledLabel: '启用向量索引',
     memoryEmbeddingEnabledHint: '提升语义召回；会产生 embedding 请求，重启应用后生效。',
     memoryEmbeddingProviderLabel: 'Embedding 供应商',
@@ -1935,13 +1936,6 @@ export const zhCNMessages = {
     title: 'Mods',
     description:
       '灵活的自定义扩展统一由 Mod 承载：社区可以维护，官方也会发布有意思的 Mod。技能、提示词、设置、空间与能力编排都可以按 Mod 组合；成熟外置开源项目的接入则在「设置 · 插件」中提供。',
-    marketTitle: 'Mod 市场',
-    marketDescription: '按需下载官方功能 Mod；安装前会展示来源、权限和版本。',
-    marketLoading: '正在读取 Mod 市场…',
-    marketUnavailable: 'Mod 市场暂时不可用，已安装和随包 Mod 不受影响。',
-    marketDownload: '下载并安装',
-    marketUpdate: '下载更新',
-    marketInstalled: '已安装',
     officialMods: {
       system: {
         title: '系统',
@@ -1971,10 +1965,6 @@ export const zhCNMessages = {
         title: 'Office',
         description: '提供文档、表格、演示文稿和 PDF 的创建、编辑、转换与内嵌预览。',
       },
-      computerUse: {
-        title: 'Computer Use',
-        description: '按需观察桌面并控制原生鼠标和键盘输入。',
-      },
       webSearch: {
         title: '联网搜索',
         description: '提供可配置的网页检索、来源读取和联网研究能力。',
@@ -1986,14 +1976,6 @@ export const zhCNMessages = {
       videoGeneration: {
         title: '视频生成',
         description: '连接视频生成服务，在聊天中展示进度并提供系统播放入口。',
-      },
-      agentEngines: {
-        title: '开发引擎',
-        description: '以统一的会话、审批和恢复规则接入 Claude Code 与 Codex。',
-      },
-      webAgentBridge: {
-        title: '网页 Agent 桥',
-        description: '把 ChatGPT 等网页会话连接到本机 VelarOS Kernel。',
       },
       scheduledTasks: {
         title: '定时任务',

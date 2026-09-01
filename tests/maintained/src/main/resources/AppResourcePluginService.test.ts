@@ -39,6 +39,31 @@ void describe('AppResourcePluginService marketplace catalog', () => {
       assert.equal(plugin.enabled, false)
       assert.equal(plugin.canInstall, true)
       assert.equal(plugin.installSource, 'not-installed')
+      assert.deepEqual(plugin.systemPermissions, [])
     }
+  })
+
+  void test('registers system permissions only while the owning plugin is available', () => {
+    const computerUseSpec = {
+      pythonCommand: '/plugin/python',
+      helperScript: '/plugin/helper.py',
+      runtimeDir: '/plugin',
+      packageRoot: '/plugin/computeruse',
+      version: '1.0.0',
+      bundledVenv: true,
+    }
+    const service = new AppResourcePluginService({
+      ...enablementStubs,
+      codeGraphResolver: missingResolver,
+      markItDownResolver: missingResolver,
+      computerUseResolver: { resolve: () => computerUseSpec },
+      whisperResolver: missingResolver,
+      lanceDbResolver: missingResolver,
+      claudeAgentResolver: missingResolver,
+      chatGptResolver: missingResolver,
+    })
+
+    const computerUse = service.listCatalog().plugins.find((plugin) => plugin.id === 'computeruse')
+    assert.deepEqual(computerUse?.systemPermissions, ['screenRecording', 'accessibility'])
   })
 })

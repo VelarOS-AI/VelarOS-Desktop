@@ -26,7 +26,7 @@
 3. Mod 可以依赖 Host 公共端口；跨 Mod 只能依赖对方公开入口或共享契约，不能反向偷取私有文件。
 4. 外部 `.velarmod` 默认是声明式能力包。`main/` 是随 Desktop 编译的受信官方代码，不能据此
    推导第三方包拥有任意 Node/Electron 执行权。
-5. 正式发行只携带核心 Mod 与轻量插件适配器；其余官方 Mod 由
+5. 正式发行只携带核心 Mod；其余官方 Mod 由
    `resources/mods/release-mods.json` 决定随定制包交付或发布到远端 Mod 市场。
 6. `identityCatalog.ts` 是 main/renderer 都能读取的环境中立官方身份目录；它只导入各
    Mod `identity.ts`，不得导入 manifest、bindings 或 contribution。`catalog.ts` 是 bundled pack /
@@ -39,14 +39,15 @@
    查看器只消费注册表，不得静态识别 Office 或其他具体格式实现。
 
 当前官方 Mod：`system`、`project`、`browser`、`memory`、`web-search`、`image-generation`、
-`video-generation`、`office`、`computer-use`、`agent-engines`、`web-agent-bridge`、
-`scheduled-tasks`、`flagged-tasks`、`cli-connectors`。
+`video-generation`、`office`、`scheduled-tasks`、`flagged-tasks`、
+`cli-connectors`。
 
 - 默认随包并首次启用：System、Project、Memory、Browser。
-- 随包的隐藏轻量适配器：Agent Engines、Web Agent Bridge。它们只把已安装资源插件接入宿主，
-  Claude Agent 与 ChatGPT 的资源由插件市场交付。
-- 默认从 Mod 市场按需下载：Flagged Tasks、Office、Computer Use、Web Search、图片生成、
+- 默认从 Mod 市场按需下载：Flagged Tasks、Office、Web Search、图片生成、
   视频生成、CLI Connectors、Scheduled Tasks。
+
+开发引擎编排属于 Host；Claude Agent 运行时和 ChatGPT 会话接入完整归属插件，由插件市场安装、
+启停并注册能力。插件实现放在 `src/plugins/<plugin-id>/`，不得再创建同名 Mod 身份或管理入口。
 
 市场 Mod 仍使用静态编译进宿主的安全 bindings；下载包负责身份、版本、权限与签名，不允许把任意
 主进程 JavaScript 注入 Electron。Agent / Kernel / chat 执行主链和 `src/main/ports/cli/**`

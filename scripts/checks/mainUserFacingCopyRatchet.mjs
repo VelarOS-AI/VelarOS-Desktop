@@ -47,11 +47,19 @@ function toPosix(filePath) {
   return relative(ROOT_DIR, filePath).split(sep).join('/')
 }
 
-/** 主进程源码 = `src/main/**` 全部 + `src/mods/**` 里落在 `main` 目录段下的部分。 */
+/**
+ * 主进程源码 = 宿主、Agent 引擎，以及 Mod/插件各自 `main` 目录段下的部分。
+ *
+ * 这些根目录共同组成 Desktop 主进程。能力迁移到插件或宿主引擎后仍必须接受同一棘轮检查，
+ * 不能因为物理目录改变而从用户可见错误文案门禁中消失。
+ */
 function isMainProcessSource(posixPath) {
   if (posixPath.startsWith('src/main/')) return true
-  if (!posixPath.startsWith('src/mods/')) return false
-  return posixPath.split('/').includes('main')
+  if (posixPath.startsWith('src/agent-engines/main/')) return true
+  if (posixPath.startsWith('src/mods/') || posixPath.startsWith('src/plugins/')) {
+    return posixPath.split('/').includes('main')
+  }
+  return false
 }
 
 function collectSourceFiles(directory, results = []) {

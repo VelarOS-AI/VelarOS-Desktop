@@ -2,7 +2,7 @@ import {
   convergeDisabledEngineRuntime,
   type EngineExecutionBinding,
   EngineExecutionCoordinator,
-} from '@mods/agent-engines/main/chat/EngineExecutionCoordinator'
+} from '@agent-engines/main/chat/EngineExecutionCoordinator'
 import {
   type ChatContextRetrievalService,
   ChatKernelSessionBridge,
@@ -245,7 +245,7 @@ interface ChatServiceOptions {
   /** 回合开始记忆自动召回：send accept 后异步触发，投递走 turn-context 协议。 */
   memoryTurnRecall?: Pick<MemoryTurnRecallCoordinator, 'notifyUserMessage' | 'recallUserMessage'>
   engineExecutionCoordinator?: EngineExecutionCoordinator
-  /** 开发引擎唯一启用真值；Desktop 装配接 Agent Engines Mod 的实时激活态。 */
+  /** Desktop 引擎宿主是否可运行；具体引擎资源由各自插件判定。 */
   isEngineRuntimeEnabled?: () => boolean
   /** 主进程 Evidence 采集桥；替代 renderer 自动记忆。 */
   memoryEvidenceBridge?: Pick<
@@ -1057,6 +1057,13 @@ class ChatService {
   /** 主进程退出前让外部引擎逐条走完 aborted 终态并释放子进程。 */
   public disposeEngineRuntime(): Promise<void> {
     return this.disableEngineRuntime()
+  }
+
+  public async disposeEnginePluginRuntime(
+    engineId: EngineExecutionBinding['engineId']
+  ): Promise<void> {
+    const boundSessionIds = await this.folderRegistryStore.listEngineMemberSessionIds(engineId)
+    await this.engineExecutionCoordinator.disableEngine(engineId, boundSessionIds)
   }
 
   /**

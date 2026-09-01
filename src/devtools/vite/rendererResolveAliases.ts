@@ -26,7 +26,9 @@ function createRendererResolveAliases(rootDir = process.cwd()): AliasOptions {
     { find: '@features', replacement: fromRoot('src/renderer/src/features') },
     { find: '@pages', replacement: fromRoot('src/renderer/src/pages') },
     { find: '@styles', replacement: fromRoot('src/renderer/src/styles') },
+    { find: '@agent-engines', replacement: fromRoot('src/agent-engines') },
     { find: '@mods', replacement: fromRoot('src/mods') },
+    { find: '@plugins', replacement: fromRoot('src/plugins') },
     { find: '@', replacement: fromRoot('src/renderer/src') },
     { find: '@shared', replacement: fromRoot('src/shared') },
     {

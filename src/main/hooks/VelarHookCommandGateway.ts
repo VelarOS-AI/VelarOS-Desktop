@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import { ENGINE_DESCRIPTORS } from '@mods/agent-engines/main/runtime'
+import { ENGINE_DESCRIPTORS } from '@agent-engines/main/runtime'
 import { isBoolean, isNonBlankString, isPlainObject, isPresent } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 

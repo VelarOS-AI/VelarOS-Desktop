@@ -12,6 +12,7 @@
     "../../src/mods/memory/main/**/*.ts",
     "../../src/mods/project/main/**/*.ts",
     "../../src/mods/system/main/**/*.ts",
-    "../../src/mods/web-agent-bridge/main/**/*.ts"
+    "../../src/plugins/chatgpt/main/**/*.ts",
+    "../../src/plugins/lancedb/main/**/*.ts"
   ]
 }

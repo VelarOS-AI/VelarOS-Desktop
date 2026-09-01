@@ -15,9 +15,12 @@ import {
 import { shouldPresentBrowserWorkspaceStage } from '@mods/browser/renderer/features/chat/browserWorkspacePresentation'
 import {
   renderDesktopModTopBarStatus,
-  renderDesktopModWorkspaceCreationDialog,
   renderDesktopModWorkspaceSetupPlaceholder,
 } from '@mods/rendererCatalog'
+import {
+  renderAgentEngineTopBarStatus,
+  renderAgentEngineWorkspaceCreationDialog,
+} from '@agent-engines/renderer/contribution'
 import { isFunction, optionalWhen, optionalWhenLazy, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
@@ -514,10 +517,16 @@ function MainApp(): ReactElement {
   // 引擎可用状态挂在顶栏左上角，与右侧按钮同一行；非引擎会话时组件自己回 null。
   const chatTopBarStatus = optionalWhen(
     isBrowserLayoutCapablePage && !!chatTopBarSession,
-    renderDesktopModTopBarStatus({
-      sessionId: chatShellSession.currentSessionId,
-      space: chatShellSession.currentSessionSpace,
-    })
+    <>
+      {renderDesktopModTopBarStatus({
+        sessionId: chatShellSession.currentSessionId,
+        space: chatShellSession.currentSessionSpace,
+      })}
+      {renderAgentEngineTopBarStatus({
+        sessionId: chatShellSession.currentSessionId,
+        space: chatShellSession.currentSessionSpace,
+      })}
+    </>
   )
   const appHeader = (
     <div className={styles.appHeaderLayer}>
@@ -638,8 +647,7 @@ function MainApp(): ReactElement {
         <TourHost />
         <DynamicGuideHost />
       </RenderErrorBoundary>
-      {renderDesktopModWorkspaceCreationDialog({
-        kind: 'agent-engine',
+      {renderAgentEngineWorkspaceCreationDialog({
         open: canCreateEngineWorkspace && engineSetupOpen,
         onOpenChange: setEngineSetupOpen,
         onConfirm: createEngineWorkspace,

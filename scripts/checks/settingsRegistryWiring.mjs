@@ -82,17 +82,17 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
     assert.equal(typeof builtin.order, 'number')
     const modContribution = contribution('mod.acme.general', 'extensions', {
       order: 42,
-      source: { modId: 'acme', modName: 'Acme' },
+      source: { kind: 'mod', modId: 'acme', name: 'Acme' },
     })
     assert.equal(modContribution.order, 42)
-    assert.deepEqual(modContribution.source, { modId: 'acme', modName: 'Acme' })
+    assert.deepEqual(modContribution.source, { kind: 'mod', modId: 'acme', name: 'Acme' })
   })
 
   step('① 领域分组：同领域多条分区共存（builtin + mod 同构，非一 tab 一渲染器）', () => {
     const index = buildFull([
       contribution('mod.acme.preferences', 'preferences', {
         order: 500,
-        source: { modId: 'acme', modName: 'Acme' },
+        source: { kind: 'mod', modId: 'acme', name: 'Acme' },
       }),
     ])
     const preferencesBucket = index.get('preferences')
@@ -107,11 +107,11 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
     const index = buildFull([
       contribution('mod.zzz.a', 'preferences', {
         order: 5,
-        source: { modId: 'zzz', modName: 'Z' },
+        source: { kind: 'mod', modId: 'zzz', name: 'Z' },
       }),
       contribution('mod.aaa.a', 'preferences', {
         order: 5,
-        source: { modId: 'aaa', modName: 'A' },
+        source: { kind: 'mod', modId: 'aaa', name: 'A' },
       }),
     ])
     assert.deepEqual(
@@ -253,7 +253,7 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
   step('② 浏览器偏好由 Browser Mod 注入，搜索引擎只在内嵌模式出现', () => {
     assert.match(browserContributionSource, /id: 'mod\.velaros\.browser\.preferences'/u)
     assert.match(browserContributionSource, /domain: 'preferences'/u)
-    assert.match(browserContributionSource, /source: \{ modId: BrowserModId/u)
+    assert.match(browserContributionSource, /source: \{ kind: 'mod', modId: BrowserModId/u)
     assert.match(browserPreferencesSource, /automationMode\.value === 'webview'/u)
     assert.match(systemContributionSource, /settingsSections: \[\]/u)
   })
@@ -319,10 +319,10 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
   step('③ 编译期 Mod 设置贡献同样按激活报告裁剪，快照未知时 fail closed', () => {
     const builtin = contribution('builtin.preferences', 'preferences')
     const active = contribution('mod.acme.notes.official', 'connectors', {
-      source: { modId: 'acme.notes', modName: 'Acme Notes' },
+      source: { kind: 'mod', modId: 'acme.notes', name: 'Acme Notes' },
     })
     const inactive = contribution('mod.acme.off.official', 'connectors', {
-      source: { modId: 'acme.off', modName: 'Acme Off' },
+      source: { kind: 'mod', modId: 'acme.off', name: 'Acme Off' },
     })
 
     assert.deepEqual(
@@ -353,7 +353,7 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
       contribution('builtin.memory', 'memory'),
       contribution(`mod.${bindings[0].modId}.${bindings[0].group.id}`, bindings[0].group.domain, {
         order: bindings[0].group.order,
-        source: { modId: bindings[0].modId, modName: bindings[0].modName },
+        source: { kind: 'mod', modId: bindings[0].modId, name: bindings[0].modName },
       }),
     ])
     assert.deepEqual(
@@ -361,8 +361,9 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
       ['builtin.memory', 'mod.acme.notes.general']
     )
     assert.deepEqual(index.get('memory')[1].source, {
+      kind: 'mod',
       modId: 'acme.notes',
-      modName: 'Acme Notes',
+      name: 'Acme Notes',
     })
   })
 

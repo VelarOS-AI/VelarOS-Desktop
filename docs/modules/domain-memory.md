@@ -5,8 +5,8 @@
 > 本仓 `packages/` 下不含其源码。本文只描述 Desktop 宿主接入，产品愿景与冻结规范见
 > [Memory 产品接入](../memory-product.md)。
 >
-> **后端 mod 化定位（2026-07-29 判决，指针）**：本文描述的记忆树链路属于**未来后端档 `memory-tree`**；
-> 默认后端改判为 `memory-files`（bundled 恒装、权威层），向量索引降位为可选 mod `memory-vector`。
+> **后端与插件定位**：本文描述的记忆树链路属于**未来后端档 `memory-tree`**；
+> 默认后端是 `memory-files`（bundled 恒装、权威层），语义向量索引由 `lancedb` 资源插件按需注入。
 > 本文正文（Evidence / Dream / Recall / 存储表）**不因判决重写**——改的是后端住在哪、怎么装，
 > 不是记忆树自身的模型。判决见 [kernel-contract §15.7](../kernel-contract.md#157-记忆后端-mod-化2026-07-29)
 > 与 [mod 蓝图 §九](../mod-architecture-blueprint.md#九记忆后端-mod2026-07-29-判决)。
@@ -17,6 +17,7 @@
 - 记忆工具：`packages/memory/src/tools/memory/**`
 - Desktop Mod 接入：`src/mods/memory/main/**`
 - Desktop 设置贡献：`src/mods/memory/renderer/**`
+- LanceDB 插件运行时与设置贡献：`src/plugins/lancedb/**`
 - 数据 schema：`packages/memory/src/memory-tree/schema/MemoryTreeSchema.ts`（由 v1 存储基线通过公开包导出引用）
 - Knowledge：`packages/memory/src/knowledge/**` 与 `src/main/knowledge/**`
 - Kernel 接线：`packages/memory/src/adapter-kernel/**`

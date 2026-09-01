@@ -88,7 +88,10 @@ bun run scripts:run release:candidates --dry-run \
   `--replace-existing` 的 Desktop 故障修复流程可以删除并重传远端资产。
 - 本机先上传不代表完成的 `staged-*-darwin-arm64.json`，内容绑定 source commit、平台资产 SHA-256 和大小。远端最后上传带 channel 的确定性 `candidate-*-<channel>.json`；只有它才是完整候选标记。最后上传可让中途失败的 Release 在重跑时补齐，而不会把只有 macOS 的候选误认为完整。
 
-主程序不携带 codegraph、markitdown、computer-use 或 whisper；它们由 `plugins:build [ids...]` 独立构建，再由 `plugins:archive [ids...]` 归档。网页 Agent 桥作为 `velaros.web-agent-bridge` 内置 Mod 随 Desktop 候选交付，其版本与扩展制品校验属于 Desktop 构建门禁；同一 Desktop 候选身份不得因桥制品已上传或目录变化而重建。
+主程序不携带 codegraph、markitdown、computer-use、whisper、LanceDB、Claude Agent SDK 或
+ChatGPT 扩展；它们由 `plugins:build [ids...]` 独立构建，再由 `plugins:archive [ids...]` 归档。
+ChatGPT 扩展制品只封装进 `chatgpt` 插件，版本与制品校验属于插件构建门禁；Desktop 候选中
+不得再生成同一能力的 Mod 包。
 
 软件资产全部保留，为后续自动更新预留数据：
 

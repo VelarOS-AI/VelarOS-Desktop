@@ -16,7 +16,7 @@
  * 别把 `ChatSessionPaneCapabilities` 摊平成扁平总线（那正是 `UseChatReturn` 51 成员的老路，§4.1）。
  */
 import { type ReactElement, type ReactNode, type RefObject, useMemo } from 'react'
-import { useSessionEngineBinding } from '@mods/agent-engines/renderer/hooks/useSessionEngineBinding'
+import { useSessionEngineBinding } from '@agent-engines/renderer/hooks/useSessionEngineBinding'
 import type { BrowserScreenshotDisplayMode } from '@mods/browser/renderer/components/chat/BrowserScreenshotGroup'
 import type {
   ChatSuggestionItem,
