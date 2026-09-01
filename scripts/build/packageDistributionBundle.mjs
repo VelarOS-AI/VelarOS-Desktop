@@ -1,11 +1,11 @@
 // 用途：组装「点对点分发包」——本体 + 两个公开资源插件文件夹 + 安装 Skill，
 //       发给别人后由对方的 AI（如 Claude Code）读 INSTALL.md 完成侧载安装（不做校验）。
 //
-// 前置：先跑过 `bun run scripts:run package:mac`（产出 artifacts/desktop/mac-<arch>/VelarOS.app）以及 `bun run build`
+// 前置：先跑过 `bun run scripts:run package:mac`（产出 artifacts/desktop/mac-<arch>/VelarOS Desktop.app）以及 `bun run build`
 //       （填好 build/electron/resources/<tool>）。本脚本只做「组装」，不重新构建。
 //
 // 产物：artifacts/desktop/bundle/
-//   ├── VelarOS.app
+//   ├── VelarOS Desktop.app
 //   ├── plugins/{codegraph,markitdown}/   ← 侧载进用户数据目录 plugin-resources
 //   └── INSTALL.md
 import { access, cp, mkdir, readdir, rm, writeFile } from 'node:fs/promises'
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { resolveGeneratedPath } from '../generatedPaths.mjs'
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const APP_NAME = 'VelarOS.app'
+const APP_NAME = 'VelarOS Desktop.app'
 // 与 Bootstrap.ts 的 APP_DISPLAY_NAME 一致；决定 Application Support 下的目录名。
 const APP_DISPLAY_NAME = 'VelarOS Desktop'
 // 侧载插件：本体不内置，靠离线包手动装进 userData。
@@ -98,7 +98,7 @@ async function main() {
   const appPath = await findBuiltApp()
   if (!appPath) {
     console.error(
-      '✗ 找不到已构建的 VelarOS.app（artifacts/desktop/mac-*/）。请先 `bun run scripts:run package:mac`。'
+      '✗ 找不到已构建的 VelarOS Desktop.app（artifacts/desktop/mac-*/）。请先 `bun run scripts:run package:mac`。'
     )
     process.exit(1)
   }

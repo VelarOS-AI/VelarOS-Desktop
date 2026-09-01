@@ -136,15 +136,30 @@ test('native package commands keep implicit publisher disabled', async () => {
 test('Windows release builds an assisted Setup installer with install mode and directory pages', async () => {
   const builderConfig = await readFile(resolve(repoRoot, 'electron-builder.yml'), 'utf8')
 
+  assert.match(builderConfig, /^productName: VelarOS Desktop$/mu)
   assert.match(builderConfig, /^win:\n(?: {2}.*\n)*? {4}- target: nsis$/mu)
   assert.doesNotMatch(builderConfig, /^ {4}- target: portable$/mu)
   assert.match(
     builderConfig,
-    /^ {2}artifactName: \$\{productName\}-Desktop-Setup-\$\{version\}-\$\{arch\}\.\$\{ext\}$/mu
+    /^ {2}artifactName: VelarOS-Desktop-Setup-\$\{version\}-\$\{arch\}\.\$\{ext\}$/mu
   )
   assert.match(builderConfig, /^ {2}oneClick: false$/mu)
   assert.match(builderConfig, /^ {2}perMachine: false$/mu)
   assert.match(builderConfig, /^ {2}allowToChangeInstallationDirectory: true$/mu)
   assert.match(builderConfig, /^ {2}createDesktopShortcut: true$/mu)
   assert.match(builderConfig, /^ {2}createStartMenuShortcut: true$/mu)
+  assert.match(builderConfig, /^ {2}shortcutName: VelarOS Desktop$/mu)
+})
+
+test('Desktop package and update artifacts use the full product name', async () => {
+  const builderConfig = await readFile(resolve(repoRoot, 'electron-builder.yml'), 'utf8')
+
+  assert.match(
+    builderConfig,
+    /^ {2}artifactName: VelarOS-Desktop-\$\{version\}-\$\{arch\}-mac\.\$\{ext\}$/mu
+  )
+  assert.match(
+    builderConfig,
+    /^ {2}artifactName: VelarOS-Desktop-\$\{version\}-\$\{arch\}\.\$\{ext\}$/mu
+  )
 })

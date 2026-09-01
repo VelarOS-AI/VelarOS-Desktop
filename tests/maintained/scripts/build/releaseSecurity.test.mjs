@@ -105,12 +105,13 @@ win:
   target:
     - target: nsis
 nsis:
-  artifactName: \${productName}-Desktop-Setup-\${version}-\${arch}.\${ext}
+  artifactName: VelarOS-Desktop-Setup-\${version}-\${arch}.\${ext}
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
+  shortcutName: VelarOS Desktop
 `
 
   assert.doesNotThrow(() => assertWindowsSetupConfiguration(validConfig))

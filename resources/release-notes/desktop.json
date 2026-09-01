@@ -3,6 +3,30 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.36",
+      "releasedAt": "2026-09-01",
+      "title": {
+        "zh": "产品名称与桌面体验统一",
+        "en": "Unified product identity and desktop experience"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "将应用包、安装器、快捷方式和更新产物统一命名为 VelarOS Desktop。",
+          "修复生产包 preload 错误内联 Electron 启动器，导致界面无法获得 IPC 桥并在启动时渲染失败的问题。",
+          "将欢迎引导的跳过操作调整为更轻的线框样式，降低次要动作的视觉重量。"
+        ],
+        "en": [
+          "Unified the app bundle, installers, shortcuts, and update artifacts under the VelarOS Desktop name.",
+          "Fixed the production preload bundling the Electron launcher instead of the runtime module, which prevented the renderer from receiving its IPC bridge at startup.",
+          "Restyled the welcome tour skip action as a lighter outline button so the secondary action carries less visual weight."
+        ]
+      }
+    },
+    {
       "version": "0.1.35",
       "releasedAt": "2026-09-01",
       "title": {

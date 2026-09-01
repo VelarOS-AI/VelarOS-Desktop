@@ -78,10 +78,10 @@ function isMacInstallerAsset(fileName) {
 
 function isMacInstallerAssetForVersion(fileName, version) {
   return new Set([
-    `VelarOS-${version}-arm64.dmg`,
-    `VelarOS-${version}-arm64.dmg.blockmap`,
-    `VelarOS-${version}-arm64-mac.zip`,
-    `VelarOS-${version}-arm64-mac.zip.blockmap`,
+    `VelarOS-Desktop-${version}-arm64.dmg`,
+    `VelarOS-Desktop-${version}-arm64.dmg.blockmap`,
+    `VelarOS-Desktop-${version}-arm64-mac.zip`,
+    `VelarOS-Desktop-${version}-arm64-mac.zip.blockmap`,
     'latest-mac.yml',
   ]).has(fileName)
 }
@@ -110,10 +110,10 @@ async function preflightMacCandidateLayout({ version, channel }) {
   const root = await mkdtemp(join(tmpdir(), 'velaros-mac-candidate-preflight-'))
   const installersDirectory = join(root, 'velaros-installer-darwin-arm64')
   const expectedFiles = [
-    `VelarOS-${version}-arm64.dmg`,
-    `VelarOS-${version}-arm64.dmg.blockmap`,
-    `VelarOS-${version}-arm64-mac.zip`,
-    `VelarOS-${version}-arm64-mac.zip.blockmap`,
+    `VelarOS-Desktop-${version}-arm64.dmg`,
+    `VelarOS-Desktop-${version}-arm64.dmg.blockmap`,
+    `VelarOS-Desktop-${version}-arm64-mac.zip`,
+    `VelarOS-Desktop-${version}-arm64-mac.zip.blockmap`,
     'latest-mac.yml',
   ]
   try {

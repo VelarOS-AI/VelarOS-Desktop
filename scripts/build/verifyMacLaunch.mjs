@@ -8,7 +8,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { resolveGeneratedPath } from '../generatedPaths.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const defaultAppPath = resolveGeneratedPath(repoRoot, 'desktopRelease', 'mac-arm64', 'VelarOS.app')
+const defaultAppPath = resolveGeneratedPath(
+  repoRoot,
+  'desktopRelease',
+  'mac-arm64',
+  'VelarOS Desktop.app'
+)
 const launchSmokeArgument = '--velaros-mac-launch-smoke-test'
 const launchSmokeSuccessMarker = 'VELAROS_MAC_LAUNCH_SMOKE_OK'
 
@@ -21,7 +26,7 @@ function assertSuccessfulMacLaunchSmoke({ code, signal, output }) {
 }
 
 async function verifyMacLaunch(appPath = defaultAppPath) {
-  const executablePath = join(appPath, 'Contents', 'MacOS', 'VelarOS')
+  const executablePath = join(appPath, 'Contents', 'MacOS', 'VelarOS Desktop')
   await access(executablePath)
 
   const child = spawn(executablePath, [launchSmokeArgument], {

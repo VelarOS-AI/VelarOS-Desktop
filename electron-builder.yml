@@ -1,7 +1,7 @@
 # electron-builder 打包配置。
 # Desktop 携带主体运行时代码与内置 Mod；独立资源插件由 GitHub Release + Cloud 下载链路分发。
 appId: com.velaros.desktop
-productName: VelarOS
+productName: VelarOS Desktop
 copyright: Copyright © 2026 VelarOS
 
 # electron-vite 产物统一放在 build/electron/；主进程入口是 package.json 的 main。
@@ -118,6 +118,7 @@ asarUnpack:
   - '**/*.node'
 
 mac:
+  artifactName: VelarOS-Desktop-${version}-${arch}-mac.${ext}
   category: public.app-category.developer-tools
   # Info.plist 用途说明。Computer Use（桌面控制）需要「屏幕录制」权限来截屏观察桌面、
   # 需要「辅助功能」权限来合成鼠标/键盘输入。真正的授权仍由用户在「系统设置 → 隐私与安全性」
@@ -152,6 +153,7 @@ mac:
   gatekeeperAssess: false
 
 dmg:
+  artifactName: VelarOS-Desktop-${version}-${arch}.${ext}
   title: ${productName}
   # 简单拖拽安装布局。
   contents:
@@ -171,7 +173,7 @@ win:
 
 nsis:
   # Windows 产物是有向导的 Setup.exe，不是免安装 portable exe。
-  artifactName: ${productName}-Desktop-Setup-${version}-${arch}.${ext}
+  artifactName: VelarOS-Desktop-Setup-${version}-${arch}.${ext}
   oneClick: false
   # 显示“仅为我 / 所有用户”安装模式页；默认不要求管理员权限。
   perMachine: false
@@ -185,11 +187,12 @@ nsis:
   multiLanguageInstaller: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: VelarOS
+  shortcutName: VelarOS Desktop
   uninstallDisplayName: VelarOS Desktop ${version}
   runAfterFinish: true
 
 linux:
+  artifactName: VelarOS-Desktop-${version}-${arch}.${ext}
   target:
     - target: AppImage
       arch:

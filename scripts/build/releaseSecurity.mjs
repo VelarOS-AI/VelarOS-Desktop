@@ -267,12 +267,13 @@ async function verifyProductionBuild(root = repoRoot) {
 function assertWindowsSetupConfiguration(builderConfig) {
   for (const requiredPolicy of [
     'target: nsis',
-    'artifactName: ${productName}-Desktop-Setup-${version}-${arch}.${ext}',
+    'artifactName: VelarOS-Desktop-Setup-${version}-${arch}.${ext}',
     'oneClick: false',
     'perMachine: false',
     'allowToChangeInstallationDirectory: true',
     'createDesktopShortcut: true',
     'createStartMenuShortcut: true',
+    'shortcutName: VelarOS Desktop',
   ]) {
     if (!builderConfig.includes(requiredPolicy)) {
       throw new Error(`electron-builder.yml 缺少 Windows Setup 策略：${requiredPolicy}`)
