@@ -114,6 +114,13 @@ class FakeGitHubClient {
 }
 
 describe('release candidate publisher', () => {
+  test('keeps the current Desktop release note publishable', async () => {
+    const packageJson = JSON.parse(await readFile('package.json', 'utf8'))
+    const releaseNote = await loadDesktopReleaseNote(packageJson.version)
+
+    assert.equal(releaseNote.version, packageJson.version)
+  })
+
   test('classifies every software distribution asset and ignores builder diagnostics', async () => {
     const root = await temporaryRoot()
     const installers = join(root, 'installers')

@@ -3,6 +3,24 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.33",
+      "releasedAt": "2026-09-01",
+      "title": {
+        "zh": "本地发布修复",
+        "en": "Local release fix"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": ["补齐正式发布说明的双语字段校验，确保本地签名、公证与候选上传流程可以完整执行。"],
+        "en": [
+          "Completed bilingual release-note validation so local signing, notarization, and candidate upload can run end to end."
+        ]
+      }
+    },
+    {
       "version": "0.1.32",
       "releasedAt": "2026-08-31",
       "title": {
@@ -10,9 +28,7 @@
         "en": "Database migration compatibility fix"
       },
       "fixed": {
-        "zh": [
-          "恢复已发布的数据库迁移编号，并安全升级早期 v2 数据，保留定时任务的目标模式设置。"
-        ],
+        "zh": ["恢复已发布的数据库迁移编号，并安全升级早期 v2 数据，保留定时任务的目标模式设置。"],
         "en": [
           "Restored published database migration identities and safely upgraded earlier v2 data while preserving scheduled-task goal mode settings."
         ]
@@ -26,12 +42,8 @@
         "en": "Database startup fix"
       },
       "fixed": {
-        "zh": [
-          "修复瘦身后的 macOS 安装包无法从包内正确加载 SQLite 原生运行时的问题。"
-        ],
-        "en": [
-          "Fixed native SQLite runtime loading in the slimmed macOS package."
-        ]
+        "zh": ["修复瘦身后的 macOS 安装包无法从包内正确加载 SQLite 原生运行时的问题。"],
+        "en": ["Fixed native SQLite runtime loading in the slimmed macOS package."]
       }
     },
     {
@@ -72,9 +84,7 @@
         "en": []
       },
       "fixed": {
-        "zh": [
-          "本地发布器只收集当前版本的 macOS 资产，防止保留的旧安装包混入新候选。"
-        ],
+        "zh": ["本地发布器只收集当前版本的 macOS 资产，防止保留的旧安装包混入新候选。"],
         "en": [
           "The local publisher now collects only the current macOS version so retained installers cannot enter a new candidate."
         ]
@@ -162,9 +172,7 @@
         ]
       },
       "fixed": {
-        "zh": [
-          "受限命令在当前系统缺少可用隔离后端时会明确拒绝执行，不再静默退回未隔离进程。"
-        ],
+        "zh": ["受限命令在当前系统缺少可用隔离后端时会明确拒绝执行，不再静默退回未隔离进程。"],
         "en": [
           "Restricted commands now fail closed when the current system has no usable confinement backend instead of silently falling back to an unconfined process."
         ]
@@ -322,9 +330,7 @@
         "en": "Product experience and stability updates"
       },
       "added": {
-        "zh": [
-          "加入新手引导调试 hooks，以及面向演示录制的屏幕与音频辅助能力。"
-        ],
+        "zh": ["加入新手引导调试 hooks，以及面向演示录制的屏幕与音频辅助能力。"],
         "en": [
           "Added onboarding debug hooks plus screen and audio helpers for guided demonstrations."
         ]
@@ -376,17 +382,13 @@
         "en": "Refined onboarding and update guidance"
       },
       "added": {
-        "zh": [
-          "恢复窗口和桌面陪伴体验开始遵循真实登录状态。"
-        ],
+        "zh": ["恢复窗口和桌面陪伴体验开始遵循真实登录状态。"],
         "en": [
           "Restored windows and companion surfaces now follow the real authentication lifecycle."
         ]
       },
       "fixed": {
-        "zh": [
-          "修正自动配置后的引导节奏、背景上下文和返回步骤行为。"
-        ],
+        "zh": ["修正自动配置后的引导节奏、背景上下文和返回步骤行为。"],
         "en": [
           "Fixed onboarding pacing, background context, and previous-step behavior after automatic setup."
         ]
@@ -410,9 +412,7 @@
         ]
       },
       "fixed": {
-        "zh": [
-          "修正引导锚点缺失时的定位和完成判定。"
-        ],
+        "zh": ["修正引导锚点缺失时的定位和完成判定。"],
         "en": [
           "Fixed positioning and completion checks when an onboarding anchor is temporarily unavailable."
         ]
@@ -454,12 +454,8 @@
         ]
       },
       "fixed": {
-        "zh": [
-          "修正浏览器头部控件在不同视口模式下的布局与状态同步。"
-        ],
-        "en": [
-          "Fixed browser header layout and state synchronization across viewport modes."
-        ]
+        "zh": ["修正浏览器头部控件在不同视口模式下的布局与状态同步。"],
+        "en": ["Fixed browser header layout and state synchronization across viewport modes."]
       }
     },
     {
@@ -544,9 +540,7 @@
         ]
       },
       "fixed": {
-        "zh": [
-          "收敛 Agent Lab 旅程并修正更新源、账户刷新和工作区根目录同步。"
-        ],
+        "zh": ["收敛 Agent Lab 旅程并修正更新源、账户刷新和工作区根目录同步。"],
         "en": [
           "Streamlined Agent Lab journeys and fixed update-source, account-refresh, and workspace-root synchronization."
         ]
@@ -588,9 +582,7 @@
         "en": "Product experience and stability updates"
       },
       "added": {
-        "zh": [
-          "加入可恢复的重点任务、设备席位、完整新手引导和 AI 指南控制链路。"
-        ],
+        "zh": ["加入可恢复的重点任务、设备席位、完整新手引导和 AI 指南控制链路。"],
         "en": [
           "Added resumable flagged tasks, device seats, full onboarding, and the AI guidance control path."
         ]
@@ -614,22 +606,15 @@
         "en": "Plugin marketplace and capability installation"
       },
       "added": {
-        "zh": [
-          "向用户开放标准插件市场与本地能力安装体验。",
-          "完善插件发现、安装与可用状态展示。"
-        ],
+        "zh": ["向用户开放标准插件市场与本地能力安装体验。", "完善插件发现、安装与可用状态展示。"],
         "en": [
           "Opened the standard plugin marketplace and local capability installation experience.",
           "Improved plugin discovery, installation, and availability status."
         ]
       },
       "fixed": {
-        "zh": [
-          "修正插件安装状态与账号权益同步。"
-        ],
-        "en": [
-          "Fixed plugin installation state and account entitlement synchronization."
-        ]
+        "zh": ["修正插件安装状态与账号权益同步。"],
+        "en": ["Fixed plugin installation state and account entitlement synchronization."]
       }
     },
     {
@@ -658,12 +643,8 @@
         "en": "Account security and release-channel binding"
       },
       "added": {
-        "zh": [
-          "加入系统安全存储、离线身份快照与登录状态恢复。"
-        ],
-        "en": [
-          "Added system secure storage, offline identity snapshots, and session recovery."
-        ]
+        "zh": ["加入系统安全存储、离线身份快照与登录状态恢复。"],
+        "en": ["Added system secure storage, offline identity snapshots, and session recovery."]
       },
       "fixed": {
         "zh": [
