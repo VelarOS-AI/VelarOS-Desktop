@@ -11,6 +11,7 @@ import {
   assertSafeFileTree,
   assertSafeUnpackedTree,
   assertWindowsSetupConfiguration,
+  normalizeAsarEntry,
 } from '../../../../scripts/build/releaseSecurity.mjs'
 import { assertSuccessfulMacLaunchSmoke } from '../../../../scripts/build/verifyMacLaunch.mjs'
 
@@ -91,6 +92,13 @@ test('rejects internal ESM workspaces externalized from the main-process bundle'
 test('keeps the native SQLite loader external to the main-process bundle', async () => {
   const viteConfig = await readFile(join(repoRoot, 'electron.vite.config.ts'), 'utf8')
   assert.match(viteConfig, /id === 'better-sqlite3'/u)
+})
+
+test('normalizes Windows ASAR entries before applying archive policies', () => {
+  assert.equal(
+    normalizeAsarEntry('\\node_modules\\better-sqlite3\\prebuilds\\win32-x64.node'),
+    '/node_modules/better-sqlite3/prebuilds/win32-x64.node'
+  )
 })
 
 test('keeps browser-process-specific V8 snapshot loading disabled', async () => {

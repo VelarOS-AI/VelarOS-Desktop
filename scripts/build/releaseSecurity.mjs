@@ -302,6 +302,10 @@ function walkAsarHeader(node, prefix = '', files = []) {
   return files
 }
 
+function normalizeAsarEntry(entry) {
+  return entry.replaceAll('\\', '/')
+}
+
 function assertLeanArchive(entries) {
   const forbiddenPrefixes = [
     '/build/electron/resources/',
@@ -349,7 +353,10 @@ async function afterPack(context) {
   }
 
   const asar = resolveBuilderDependency('@electron/asar')
-  const entries = asar.listPackage(archivePath)
+  // @electron/asar builds entry names with node:path, so Windows returns
+  // backslashes while macOS/Linux return forward slashes. Keep every archive
+  // policy platform-neutral before matching or extracting an entry.
+  const entries = asar.listPackage(archivePath).map(normalizeAsarEntry)
   for (const entry of entries) failIfForbiddenSource(entry, 'app.asar')
   assertLeanArchive(entries)
 
@@ -480,5 +487,6 @@ export {
   assertWindowsSetupConfiguration,
   forbiddenSourceExtension,
   inspectableBundleExtension,
+  normalizeAsarEntry,
   verifyProductionBuild,
 }
