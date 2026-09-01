@@ -3,6 +3,24 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.42",
+      "releasedAt": "2026-09-01",
+      "title": {
+        "zh": "Windows 候选产物归一",
+        "en": "Unified Windows candidate artifacts"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": ["正式发布只登记可分发的 Windows Setup 与更新元数据，不再把解包目录中的应用和辅助程序识别为第二个安装入口。"],
+        "en": [
+          "Release staging now registers only the distributable Windows Setup and update metadata instead of treating executables inside the unpacked app as additional installer entries."
+        ]
+      }
+    },
+    {
       "version": "0.1.41",
       "releasedAt": "2026-09-01",
       "title": {

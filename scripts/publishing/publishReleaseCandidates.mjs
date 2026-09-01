@@ -278,6 +278,16 @@ function softwareArtifactRoleKey({ platform, arch, artifactRole, format, fileNam
     : baseKey
 }
 
+function isSoftwareDistributionAsset(filePath, installersDirectory) {
+  const pathSegments = relative(installersDirectory, filePath).split(sep)
+  if (pathSegments.slice(0, -1).some((segment) => segment.endsWith('-unpacked'))) return false
+  if (basename(filePath).includes('.__uninstaller.')) return false
+
+  const extension = extname(filePath)
+  if (!SOFTWARE_INSTALLER_EXTENSIONS.has(extension)) return false
+  return extension !== '.yml' || basename(filePath).startsWith('latest')
+}
+
 function validateVersion(version, label) {
   if (typeof version !== 'string' || !/^[0-9][0-9A-Za-z.+_-]*$/u.test(version)) {
     throw new Error(`${label} 版本号无效：${String(version)}`)
@@ -401,11 +411,9 @@ async function buildSoftwarePlan({ installersDirectory, version, channel }) {
     throw new Error(`软件安装包目录不存在：${installersDirectory}`)
   }
 
-  const files = (await collectFiles(installersDirectory)).filter((path) => {
-    const extension = extname(path)
-    if (!SOFTWARE_INSTALLER_EXTENSIONS.has(extension)) return false
-    return extension !== '.yml' || basename(path).startsWith('latest')
-  })
+  const files = (await collectFiles(installersDirectory)).filter((path) =>
+    isSoftwareDistributionAsset(path, installersDirectory)
+  )
   if (files.length === 0) {
     throw new Error(
       `没有找到 .dmg / .zip / .exe / .AppImage / .yml / .blockmap：${installersDirectory}`

@@ -184,6 +184,52 @@ describe('release candidate publisher', () => {
     )
   })
 
+  test('ignores unpacked Windows executables and the temporary NSIS uninstaller', async () => {
+    const root = await temporaryRoot()
+    const installers = join(root, 'installers')
+    await writeFileWithParents(
+      join(installers, 'VelarOS-Desktop-Setup-0.1.0-x64.exe'),
+      'setup'
+    )
+    await writeFileWithParents(
+      join(installers, 'VelarOS-Desktop-Setup-0.1.0-x64.exe.blockmap'),
+      'blockmap'
+    )
+    await writeFileWithParents(join(installers, 'latest.yml'), 'metadata')
+    await writeFileWithParents(
+      join(installers, 'win-unpacked', 'VelarOS Desktop.exe'),
+      'application'
+    )
+    await writeFileWithParents(
+      join(installers, 'win-unpacked', 'resources', 'elevate.exe'),
+      'helper'
+    )
+    await writeFileWithParents(
+      join(installers, 'VelarOS-Desktop-Setup-0.1.0-x64.__uninstaller.exe'),
+      'temporary-uninstaller'
+    )
+
+    const plan = await buildSoftwarePlan({
+      installersDirectory: installers,
+      version: '0.1.0',
+      channel: 'stable',
+    })
+
+    assert.deepEqual(
+      plan.artifacts.map(({ artifactRole, format }) => [artifactRole, format]).sort(),
+      [
+        ['installer', 'exe'],
+        ['update-metadata', 'blockmap'],
+        ['update-metadata', 'yml'],
+      ]
+    )
+    assert.ok(
+      plan.artifacts.some(
+        ({ fileName }) => fileName === 'VelarOS-Desktop-Setup-0.1.0-x64.exe'
+      )
+    )
+  })
+
   test('classifies a macOS dmg blockmap from a flat upload directory', async () => {
     const root = await temporaryRoot()
     const installers = join(root, 'installers')
