@@ -3,6 +3,24 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.40",
+      "releasedAt": "2026-09-01",
+      "title": {
+        "zh": "Windows 正式包校验修复",
+        "en": "Windows release package validation fix"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": ["统一三平台 ASAR 路径校验，确保 Windows 安装包正确保留唯一的当前平台 SQLite 原生库。"],
+        "en": [
+          "Unified cross-platform ASAR path validation so the Windows installer retains exactly one native SQLite library for its current platform."
+        ]
+      }
+    },
+    {
       "version": "0.1.39",
       "releasedAt": "2026-09-01",
       "title": {
