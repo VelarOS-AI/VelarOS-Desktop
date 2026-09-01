@@ -38,13 +38,15 @@ const ResourcePlugins = [
     id: 'lancedb',
     dir: 'lancedb',
     buildScript: 'scripts/build/packageLanceDbResources.mjs',
-    packageName: '@lancedb/lancedb',
+    version: '0.27.3',
+    runtimePackageName: '@lancedb/lancedb',
   },
   {
     id: 'claude-agent',
     dir: 'claude-agent',
     buildScript: 'scripts/build/packageClaudeAgentResources.mjs',
-    packageName: '@anthropic-ai/claude-agent-sdk',
+    version: '0.3.252',
+    runtimePackageName: '@anthropic-ai/claude-agent-sdk',
   },
   {
     id: 'chatgpt',

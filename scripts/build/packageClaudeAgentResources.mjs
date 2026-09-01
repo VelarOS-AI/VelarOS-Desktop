@@ -7,11 +7,16 @@ import { fileURLToPath } from 'node:url'
 
 import { resolveGeneratedPath } from '../generatedPaths.mjs'
 import { copyPackageClosure, resolvePackageManifestPath } from './resourcePackageHelpers.mjs'
+import { ResourcePlugins } from './resourcePluginCatalog.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const outputRoot = resolveGeneratedPath(repoRoot, 'electron', 'resources', 'claude-agent')
 const resolver = createRequire(join(repoRoot, 'package.json'))
-const sdkPackage = '@anthropic-ai/claude-agent-sdk'
+const plugin = ResourcePlugins.find(({ id }) => id === 'claude-agent')
+if (!plugin?.version || !plugin.runtimePackageName) {
+  throw new Error('Claude Agent 插件目录缺少制品版本或运行库包名')
+}
+const sdkPackage = plugin.runtimePackageName
 const platformPackage = `${sdkPackage}-${process.platform}-${process.arch}`
 const sdkManifest = JSON.parse(
   await readFile(await resolvePackageManifestPath(sdkPackage, resolver), 'utf8')
@@ -35,9 +40,12 @@ await writeFile(
   `${JSON.stringify(
     {
       name: '@velaros/plugin-claude-agent',
-      version: sdkManifest.version,
+      version: plugin.version,
       private: true,
       type: 'module',
+      velaros: {
+        runtimePackage: { name: sdkPackage, version: sdkManifest.version },
+      },
     },
     null,
     2
@@ -46,5 +54,5 @@ await writeFile(
 )
 
 console.log(
-  `packaged Claude Agent plugin ${sdkManifest.version} for ${process.platform}-${process.arch}`
+  `packaged Claude Agent plugin ${plugin.version} with ${sdkPackage}@${sdkManifest.version} for ${process.platform}-${process.arch}`
 )

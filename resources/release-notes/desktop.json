@@ -3,6 +3,26 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.39",
+      "releasedAt": "2026-09-01",
+      "title": {
+        "zh": "插件制品版本统一",
+        "en": "Unified plugin artifact versioning"
+      },
+      "added": {
+        "zh": ["重型插件使用独立制品版本，并在清单中记录实际第三方运行库版本。"],
+        "en": [
+          "Heavy plugins now use independent artifact versions while recording their actual third-party runtime versions in the manifest."
+        ]
+      },
+      "fixed": {
+        "zh": ["统一 LanceDB 与 Claude Agent 的插件构建、市场版本和多平台发布身份。"],
+        "en": [
+          "Aligned LanceDB and Claude Agent plugin builds, marketplace versions, and cross-platform release identities."
+        ]
+      }
+    },
+    {
       "version": "0.1.38",
       "releasedAt": "2026-09-01",
       "title": {

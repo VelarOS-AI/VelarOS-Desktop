@@ -7,11 +7,16 @@ import { fileURLToPath } from 'node:url'
 
 import { resolveGeneratedPath } from '../generatedPaths.mjs'
 import { copyPackageClosure, resolvePackageManifestPath } from './resourcePackageHelpers.mjs'
+import { ResourcePlugins } from './resourcePluginCatalog.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const outputRoot = resolveGeneratedPath(repoRoot, 'electron', 'resources', 'lancedb')
 const resolver = createRequire(join(repoRoot, 'package.json'))
-const packageName = '@lancedb/lancedb'
+const plugin = ResourcePlugins.find(({ id }) => id === 'lancedb')
+if (!plugin?.version || !plugin.runtimePackageName) {
+  throw new Error('LanceDB 插件目录缺少制品版本或运行库包名')
+}
+const packageName = plugin.runtimePackageName
 const platformSuffix = {
   darwin: `${process.arch}`,
   win32: `${process.arch}-msvc`,
@@ -35,9 +40,12 @@ await writeFile(
   `${JSON.stringify(
     {
       name: '@velaros/plugin-lancedb',
-      version: manifest.version,
+      version: plugin.version,
       private: true,
       type: 'commonjs',
+      velaros: {
+        runtimePackage: { name: packageName, version: manifest.version },
+      },
     },
     null,
     2
@@ -45,4 +53,6 @@ await writeFile(
   'utf8'
 )
 
-console.log(`packaged LanceDB plugin ${manifest.version} for ${process.platform}-${process.arch}`)
+console.log(
+  `packaged LanceDB plugin ${plugin.version} with ${packageName}@${manifest.version} for ${process.platform}-${process.arch}`
+)
