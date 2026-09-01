@@ -69,7 +69,11 @@ function scanDistribution(
 
   const excludedDirectories = excludedSubtrees.map((entry) => resolve(distributionDir, entry))
   for (const file of collectFiles(distributionDir, SourceExtensions)) {
-    if (excludedDirectories.some((entry) => file.startsWith(`${entry}/`))) continue
+    const normalizedFile = normalizePathSeparators(file)
+    const isExcluded = excludedDirectories.some((entry) =>
+      normalizedFile.startsWith(`${normalizePathSeparators(entry)}/`)
+    )
+    if (isExcluded) continue
     const source = stripCodeComments(context.cache.readSource(file))
     const lines = source.split('\n')
     const relativeFile = normalizePathSeparators(relative(context.rootDir, file))
