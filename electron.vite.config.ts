@@ -133,6 +133,9 @@ export default defineConfig(({ mode }) => {
             entryFileNames: '[name].js',
             chunkFileNames: 'chunks/[name]-[hash].js',
           },
+          // Preload 运行在 Electron 提供的受限 CommonJS 环境中；这里必须解析到运行时
+          // builtin，而不能把 npm 的 electron 启动器内联成一个可执行文件路径字符串。
+          external: (id: string) => id === 'electron',
         },
       },
       resolve: {

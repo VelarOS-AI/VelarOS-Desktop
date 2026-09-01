@@ -3,6 +3,24 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.34",
+      "releasedAt": "2026-09-01",
+      "title": {
+        "zh": "桌面启动修复",
+        "en": "Desktop startup fix"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": ["修复生产包 preload 错误内联 Electron 启动器，导致界面无法获得 IPC 桥并在启动时渲染失败的问题。"],
+        "en": [
+          "Fixed the production preload bundling the Electron launcher instead of the runtime module, which prevented the renderer from receiving its IPC bridge at startup."
+        ]
+      }
+    },
+    {
       "version": "0.1.33",
       "releasedAt": "2026-09-01",
       "title": {

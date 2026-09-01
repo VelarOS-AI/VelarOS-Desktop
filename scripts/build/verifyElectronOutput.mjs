@@ -36,11 +36,15 @@ export function verifyElectronOutput(root = process.cwd()) {
     'Electron renderer'
   )
   const mainSource = readFileSync(mainPath, 'utf8')
+  const preloadSource = readFileSync(preloadPath, 'utf8')
   if (!mainSource.includes(MainLaunchMarker)) {
     throw new Error(`Electron main 入口没有启动标记，疑似被错误 tree-shake：${manifest.main}`)
   }
   if (mainSource.includes(BundledElectronBootstrapMarker)) {
     throw new Error('Electron npm 启动器被错误打进主进程产物，候选应用会递归自启动。')
+  }
+  if (preloadSource.includes(BundledElectronBootstrapMarker)) {
+    throw new Error('Electron npm 启动器被错误打进 preload 产物，renderer 将无法获得 IPC 桥。')
   }
 
   return { mainPath, preloadPath, rendererPath }

@@ -12,7 +12,7 @@ afterEach(() => {
   for (const fixture of fixtures.splice(0)) rmSync(fixture, { force: true, recursive: true })
 })
 
-function createFixture(mainSource) {
+function createFixture(mainSource, preloadSource = 'module.exports = {}\n') {
   const root = mkdtempSync(join(tmpdir(), 'velaros-electron-output-'))
   fixtures.push(root)
   mkdirSync(join(root, 'build/electron/main'), { recursive: true })
@@ -20,7 +20,7 @@ function createFixture(mainSource) {
   mkdirSync(join(root, 'build/electron/renderer'), { recursive: true })
   writeFileSync(join(root, 'package.json'), '{"main":"./build/electron/main/index.js"}\n')
   writeFileSync(join(root, 'build/electron/main/index.js'), mainSource)
-  writeFileSync(join(root, 'build/electron/preload/index.js'), 'module.exports = {}\n')
+  writeFileSync(join(root, 'build/electron/preload/index.js'), preloadSource)
   writeFileSync(join(root, 'build/electron/renderer/index.html'), '<main></main>\n')
   return root
 }
@@ -45,4 +45,12 @@ void test('rejects a main bundle containing the Electron installer bootstrap', (
     "console.log('VELAROS_MAC_LAUNCH_SMOKE_OK', 'Downloading Electron binary...')\n"
   )
   assert.throws(() => verifyElectronOutput(root), /递归自启动/u)
+})
+
+void test('rejects a preload bundle containing the Electron installer bootstrap', () => {
+  const root = createFixture(
+    "console.log('VELAROS_MAC_LAUNCH_SMOKE_OK')\n",
+    "console.log('Downloading Electron binary...')\n"
+  )
+  assert.throws(() => verifyElectronOutput(root), /renderer 将无法获得 IPC 桥/u)
 })
