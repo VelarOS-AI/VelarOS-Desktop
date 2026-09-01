@@ -1,10 +1,10 @@
-import type * as LanceDb from '@lancedb/lancedb'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
+import type { KnowledgeLanceDbModule } from '@velaros-ai/memory/knowledge'
 
 import { loadLanceDbPlugin } from './LanceDbPlugin'
 
-type LanceDbModule = typeof LanceDb
+type LanceDbModule = KnowledgeLanceDbModule
 type LanceDbConnection = Awaited<ReturnType<LanceDbModule['connect']>>
 
 const log = Log.tag('LanceDbPlatformAdapter')
@@ -61,8 +61,8 @@ class OptionalLanceDbConnection {
 }
 
 /**
- * 兼容已发布 Platform Memory 的静态 LanceDB import，同时把真正的原生模块改为插件懒加载。
- * 新版 Platform Memory 直接消费 loadLanceDb port；该版本发布并升级后即可移除此适配层。
+ * 向 Platform Memory 提供始终可连接的可选门面：启动时没有插件就保持空向量层，安装后第一次
+ * 实际读写再即时加载原生模块。这样插件缺席不会阻断 Desktop 启动，也不牺牲免重启安装。
  */
 export function connect(path: string): Promise<OptionalLanceDbConnection> {
   return Promise.resolve(new OptionalLanceDbConnection(path))
@@ -75,4 +75,9 @@ export const Index = {
     requireActiveModule().Index.bitmap(...args),
   ivfFlat: (...args: Parameters<LanceDbModule['Index']['ivfFlat']>) =>
     requireActiveModule().Index.ivfFlat(...args),
+}
+
+/** Platform Memory 的可选 loader 端口；返回的是惰性门面，不在 warmup 阶段强制加载插件。 */
+export function loadOptionalLanceDb(): Promise<LanceDbModule> {
+  return Promise.resolve({ connect, Index })
 }

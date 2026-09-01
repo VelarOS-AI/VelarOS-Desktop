@@ -18,7 +18,7 @@ import { databaseManager } from '../storage/core/Database'
 import type { HttpClient } from '../storage/core/HttpClient'
 import { storagePathService } from '../storage/core/PathService'
 
-import { loadLanceDbPlugin } from './LanceDbPlugin'
+import { loadOptionalLanceDb } from './LanceDbPlatformAdapter'
 
 /**
  * 创建知识库 runtime。
@@ -46,11 +46,11 @@ function createKnowledgeRuntime(
     httpClient,
     databaseProvider: () => databaseManager.getInstance(),
     storagePathProvider: storagePathService,
-    loadLanceDb: loadLanceDbPlugin,
+    loadLanceDb: loadOptionalLanceDb,
     embeddingRequestFactory: createKnowledgeEmbeddingRequestFactory(modelAdapterRegistry),
     codeIntelligence: codeIntelligenceService,
   } as Parameters<typeof createKnowledgePackageRuntime>[0] & {
-    loadLanceDb: typeof loadLanceDbPlugin
+    loadLanceDb: typeof loadOptionalLanceDb
   })
 }
 

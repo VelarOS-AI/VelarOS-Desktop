@@ -3,6 +3,26 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.37",
+      "releasedAt": "2026-09-01",
+      "title": {
+        "zh": "可选向量插件启动修复",
+        "en": "Optional vector plugin startup fix"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "修复未安装 LanceDB 增强插件时，从 Finder 或 LaunchServices 启动 VelarOS Desktop 会提前退出的问题；知识与记忆保持可用的非向量模式，插件安装后可即时启用。"
+        ],
+        "en": [
+          "Fixed VelarOS Desktop exiting early when launched from Finder or LaunchServices without the optional LanceDB enhancement plugin; knowledge and memory now remain available without vectors and can activate the plugin immediately after installation."
+        ]
+      }
+    },
+    {
       "version": "0.1.36",
       "releasedAt": "2026-09-01",
       "title": {
