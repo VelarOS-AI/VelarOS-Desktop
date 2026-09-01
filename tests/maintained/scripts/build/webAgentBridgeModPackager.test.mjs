@@ -94,7 +94,7 @@ describe('WebAgentBridgeModPackager', () => {
 })
 
 describe('WebAgentBridgeReleaseArtifact', () => {
-  it('reads a private GitHub Release asset through the API and verifies its digest', async () => {
+  it('reads the official GitHub Release asset through the API and verifies its digest', async () => {
     const fixture = await createFixture()
     const bytes = Buffer.from('verified-extension-artifact')
     const requests = []

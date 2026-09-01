@@ -17,7 +17,7 @@ const ExtensionSourceEntries = Object.freeze([
 
 export const WebAgentBridgeMod = Object.freeze({
   id: 'velaros.web-agent-bridge',
-  version: '0.8.1',
+  version: '0.8.3',
 })
 
 export class WebAgentBridgeModPackager {

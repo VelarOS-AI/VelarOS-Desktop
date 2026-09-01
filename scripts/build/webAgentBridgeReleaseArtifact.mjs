@@ -8,10 +8,10 @@ import { promisify } from 'node:util'
 import { resolveGeneratedPath } from '../generatedPaths.mjs'
 import { WebAgentBridgeMod } from './webAgentBridgeModPackager.mjs'
 
-const ReleaseSha256 = '24b19de4e931ee80210095197fb2cd1fb6bf1943d2bf5f993a535bf9094f4ec4'
+const ReleaseSha256 = 'd49377aa732f9d5323412c8b6a9e3391513ef5834eca5d03366bb7ee6df59461'
 const ReleaseFileName = `VelarOS-Extension-${WebAgentBridgeMod.version}.zip`
 const ReleaseMetadataUrl = new URL(
-  `https://api.github.com/repos/VelarOS-AI/VelarOS-Extension/releases/tags/v${WebAgentBridgeMod.version}`
+  `https://api.github.com/repos/VelarOS-AI/VelarOS-Releases/releases/tags/extension-v${WebAgentBridgeMod.version}`
 )
 const execFileAsync = promisify(execFile)
 
@@ -42,9 +42,7 @@ export async function resolveWebAgentBridgeReleaseArtifact({
   }
   const metadataResponse = await fetchImpl(ReleaseMetadataUrl, { headers: requestHeaders })
   if (!metadataResponse.ok) {
-    throw new Error(
-      `读取网页 Agent 桥 Mod Release 失败：HTTP ${metadataResponse.status}；私有仓库需配置 VELAROS_RELEASE_REPO_TOKEN 或登录 gh`
-    )
+    throw new Error(`读取网页 Agent 桥正式制品失败：HTTP ${metadataResponse.status}`)
   }
   const metadata = await metadataResponse.json()
   const asset = Array.isArray(metadata?.assets)
