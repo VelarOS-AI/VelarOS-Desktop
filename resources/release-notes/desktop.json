@@ -3,6 +3,24 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.41",
+      "releasedAt": "2026-09-01",
+      "title": {
+        "zh": "Windows 归档读取修复",
+        "en": "Windows archive reading fix"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": ["分离跨平台归档策略路径与原生读取路径，修复 Windows 安装器的正式归档校验。"],
+        "en": [
+          "Separated cross-platform archive policy paths from native lookup paths to fix release archive validation for the Windows installer."
+        ]
+      }
+    },
+    {
       "version": "0.1.40",
       "releasedAt": "2026-09-01",
       "title": {

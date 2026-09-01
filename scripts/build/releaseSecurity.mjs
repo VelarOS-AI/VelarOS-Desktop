@@ -306,6 +306,13 @@ function normalizeAsarEntry(entry) {
   return entry.replaceAll('\\', '/')
 }
 
+function describeAsarEntry(rawEntry) {
+  return {
+    path: normalizeAsarEntry(rawEntry),
+    lookupPath: rawEntry.replace(/^[\\/]/u, ''),
+  }
+}
+
 function assertLeanArchive(entries) {
   const forbiddenPrefixes = [
     '/build/electron/resources/',
@@ -354,17 +361,19 @@ async function afterPack(context) {
 
   const asar = resolveBuilderDependency('@electron/asar')
   // @electron/asar builds entry names with node:path, so Windows returns
-  // backslashes while macOS/Linux return forward slashes. Keep every archive
-  // policy platform-neutral before matching or extracting an entry.
-  const entries = asar.listPackage(archivePath).map(normalizeAsarEntry)
+  // backslashes while macOS/Linux return forward slashes. Policies compare a
+  // normalized path, while extraction keeps the archive's native lookup path.
+  const archiveEntries = asar.listPackage(archivePath).map(describeAsarEntry)
+  const entries = archiveEntries.map((entry) => entry.path)
   for (const entry of entries) failIfForbiddenSource(entry, 'app.asar')
   assertLeanArchive(entries)
 
-  for (const entry of entries) {
-    if (!/^\/build\/electron\/(?:main|preload|renderer)\//u.test(entry)) continue
-    if (!inspectableBundleExtension.test(entry)) continue
-    const source = asar.extractFile(archivePath, entry.replace(/^\//u, '')).toString('utf8')
-    if (hasSourceMapDirective(source)) throw new Error(`app.asar 包含 sourceMappingURL：${entry}`)
+  for (const entry of archiveEntries) {
+    if (!/^\/build\/electron\/(?:main|preload|renderer)\//u.test(entry.path)) continue
+    if (!inspectableBundleExtension.test(entry.path)) continue
+    const source = asar.extractFile(archivePath, entry.lookupPath).toString('utf8')
+    if (hasSourceMapDirective(source))
+      throw new Error(`app.asar 包含 sourceMappingURL：${entry.path}`)
   }
 
   const { header } = asar.getRawHeader(archivePath)
@@ -480,6 +489,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
 export {
   afterPack,
   afterSign,
+  describeAsarEntry,
   assertMacWebAuthnProvisioningProfile,
   assertNoExternalizedVelarosPackages,
   assertSafeFileTree,

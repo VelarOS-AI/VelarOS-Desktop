@@ -11,6 +11,7 @@ import {
   assertSafeFileTree,
   assertSafeUnpackedTree,
   assertWindowsSetupConfiguration,
+  describeAsarEntry,
   normalizeAsarEntry,
 } from '../../../../scripts/build/releaseSecurity.mjs'
 import { assertSuccessfulMacLaunchSmoke } from '../../../../scripts/build/verifyMacLaunch.mjs'
@@ -98,6 +99,13 @@ test('normalizes Windows ASAR entries before applying archive policies', () => {
   assert.equal(
     normalizeAsarEntry('\\node_modules\\better-sqlite3\\prebuilds\\win32-x64.node'),
     '/node_modules/better-sqlite3/prebuilds/win32-x64.node'
+  )
+  assert.deepEqual(
+    describeAsarEntry('\\build\\electron\\main\\index.js'),
+    {
+      path: '/build/electron/main/index.js',
+      lookupPath: 'build\\electron\\main\\index.js',
+    }
   )
 })
 
