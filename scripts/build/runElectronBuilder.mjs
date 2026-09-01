@@ -10,6 +10,8 @@ import { resolveGeneratedPath } from '../generatedPaths.mjs'
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const prebuildRoot = join(repoRoot, 'node_modules', 'better-sqlite3', 'prebuilds')
 const cacheRoot = resolveGeneratedPath(repoRoot, 'buildCache', 'better-sqlite3-prebuilds')
+const canvasScopeRoot = join(repoRoot, 'node_modules', '@napi-rs')
+const canvasCacheRoot = resolveGeneratedPath(repoRoot, 'buildCache', 'canvas-native-packages')
 const supportedPlatforms = new Set(['darwin', 'linux', 'win32'])
 const supportedArchitectures = new Set(['arm64', 'x64'])
 
@@ -26,6 +28,42 @@ async function restoreCachedPrebuilds() {
     await moveFileIfAbsent(join(cacheRoot, name), join(prebuildRoot, name))
   }
   await rm(cacheRoot, { recursive: true, force: true })
+}
+
+async function restoreCachedCanvasPackages() {
+  await mkdir(canvasScopeRoot, { recursive: true })
+  const cached = await readdir(canvasCacheRoot).catch(() => [])
+  for (const name of cached) {
+    await moveFileIfAbsent(join(canvasCacheRoot, name), join(canvasScopeRoot, name))
+  }
+  await rm(canvasCacheRoot, { recursive: true, force: true })
+}
+
+function currentCanvasPackageName() {
+  if (process.platform === 'darwin') return `canvas-darwin-${process.arch}`
+  if (process.platform === 'win32') return `canvas-win32-${process.arch}-msvc`
+  const configuredLibc = process.env.VELAROS_LIBC
+  const detectedLibc = process.report.getReport().header.glibcVersionRuntime ? 'gnu' : 'musl'
+  const libc = configuredLibc ?? detectedLibc
+  if (libc !== 'gnu' && libc !== 'musl') {
+    throw new Error(`不支持的 Linux libc：${libc}`)
+  }
+  return `canvas-linux-${process.arch}-${libc}`
+}
+
+async function isolateCurrentCanvasPackage() {
+  await restoreCachedCanvasPackages()
+  await mkdir(canvasCacheRoot, { recursive: true })
+  const expected = currentCanvasPackageName()
+  const available = (await readdir(canvasScopeRoot, { withFileTypes: true }))
+    .filter((entry) => entry.isDirectory() && entry.name.startsWith('canvas-'))
+    .map((entry) => entry.name)
+  if (!available.includes(expected)) throw new Error(`缺少 Canvas 原生包：@napi-rs/${expected}`)
+  for (const name of available) {
+    if (name === expected) continue
+    await moveFileIfAbsent(join(canvasScopeRoot, name), join(canvasCacheRoot, name))
+  }
+  console.log(`packaging Canvas with @napi-rs/${expected}`)
 }
 
 async function isolateCurrentPrebuild() {
@@ -61,7 +99,8 @@ async function runBuilder(args) {
 
 try {
   await isolateCurrentPrebuild()
+  await isolateCurrentCanvasPackage()
   await runBuilder(process.argv.slice(2))
 } finally {
-  await restoreCachedPrebuilds()
+  await Promise.all([restoreCachedPrebuilds(), restoreCachedCanvasPackages()])
 }
