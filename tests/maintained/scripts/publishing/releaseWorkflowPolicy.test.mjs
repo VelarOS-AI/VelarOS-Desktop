@@ -111,6 +111,11 @@ test('one public release entry dispatches Desktop and plugin workflows selective
   assert.match(dispatcher, /changedPluginIds\.length > 0/u)
   assert.match(dispatcher, /all plugin versions already complete; skipped plugin workflow/u)
   assert.match(dispatcher, /APPLE_KEYCHAIN_PROFILE\?\.trim\(\) \|\| 'velaros-notary'/u)
+  assert.doesNotMatch(
+    dispatcher,
+    /notarytool[\s\S]+history/u,
+    'release preflight must not read Keychain credentials before the actual notarization step'
+  )
 })
 
 test('native package commands keep implicit publisher disabled', async () => {

@@ -114,16 +114,8 @@ async function inheritedCommand(executable, args, options = {}) {
   })
 }
 
-async function ensureNotaryProfile(execute = command) {
+function configureNotaryProfile() {
   const profile = process.env.APPLE_KEYCHAIN_PROFILE?.trim() || 'velaros-notary'
-  await execute('xcrun', [
-    'notarytool',
-    'history',
-    '--keychain-profile',
-    profile,
-    '--output-format',
-    'json',
-  ])
   process.env.APPLE_KEYCHAIN_PROFILE = profile
   return profile
 }
@@ -246,7 +238,7 @@ async function preflight({ requirePublishConfig = true, execute = command } = {}
 async function run(options) {
   assertMacPackagingHost()
   const context = await preflight({ requirePublishConfig: !options.dryRun })
-  const notaryProfile = await ensureNotaryProfile()
+  const notaryProfile = configureNotaryProfile()
   console.log(
     `preflight ok: ${context.sourceRepository}@${context.localHead.slice(0, 12)}${context.targetRepository ? ` -> ${context.targetRepository}` : ' (build-only dry-run)'}`
   )
@@ -325,8 +317,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
 
 export {
   buildDispatchInputs,
+  configureNotaryProfile,
   dispatchWorkflow,
-  ensureNotaryProfile,
   parseArguments,
   preflight,
   run,
