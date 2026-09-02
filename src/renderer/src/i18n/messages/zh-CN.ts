@@ -450,7 +450,7 @@ export const zhCNMessages = {
     updateAvailableLabel: '下载 VelarOS {version}',
     updateRequiredAvailableLabel: 'VelarOS {version} 是强制更新，正在准备自动下载',
     updateDownloadingLabel: '正在下载更新',
-    updateRequiredDownloadingLabel: '正在自动下载强制更新',
+    updateRequiredDownloadingLabel: '正在自动下载更新',
     updateRetryLabel: '重试下载 VelarOS {version}',
     updateDownloadedTitle: '更新已下载',
     updateDownloadedDescription: 'VelarOS {version} 将在下次启动时应用。',

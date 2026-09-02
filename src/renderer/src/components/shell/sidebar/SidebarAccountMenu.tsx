@@ -236,7 +236,7 @@ export function SidebarAccountMenu({
             {desktopUpdate.state.phase === 'downloading' ? (
               <span className={styles.updateProgress} aria-hidden="true">
                 <span className={styles.updateProgressRing} />
-                <span className={styles.updateProgressValue}>{updatePercent}%</span>
+                <span className={styles.updateProgressValue}>{updatePercent}</span>
               </span>
             ) : desktopUpdate.state.phase === 'error' ? (
               <ArrowClockwiseIcon size={16} weight="bold" />
