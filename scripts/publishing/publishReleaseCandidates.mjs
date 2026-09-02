@@ -1340,6 +1340,7 @@ function buildCloudImportCatalog(
         if (!assetId) throw new Error('无法为未上传的 dry-run 资产生成 Cloud 导入清单')
         return {
           kind: artifact.kind,
+          ...(artifact.kind === 'software' ? { softwareProduct: 'desktop' } : {}),
           ...(artifact.pluginId ? { pluginId: artifact.pluginId } : {}),
           version: artifact.version,
           channel: plan.channel,

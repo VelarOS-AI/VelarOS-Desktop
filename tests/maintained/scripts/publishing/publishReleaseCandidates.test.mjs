@@ -332,6 +332,7 @@ describe('release candidate publisher', () => {
       artifacts: [
         {
           kind: 'software',
+          softwareProduct: 'desktop',
           version: '2.0.0',
           channel: 'canary',
           platform: 'darwin',
