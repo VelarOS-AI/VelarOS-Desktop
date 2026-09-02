@@ -10,6 +10,8 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { DesktopModSidebarSessionListBeforeSlots } from '@mods/rendererCatalog'
+import { AgentEngineBrandIcon } from '@agent-engines/renderer/brand/AgentEngineBrandIcon'
+import { useAvailableAgentEnginePluginContributions } from '@agent-engines/renderer/hooks/useAvailableAgentEnginePluginContributions'
 import { SidebarRemoteSessions } from '@plugins/chatgpt/renderer/components/SidebarRemoteSessions'
 import {
   ArchiveIcon,
@@ -107,6 +109,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const { t } = useI18n()
   // folder「+」弹层的取值域：与启动页同一份（注册表 + 运行门），门控空间开了门才出现。
   const enterableSpaces = useEnterableWorkspaceSpaces()
+  const engineContributions = useAvailableAgentEnginePluginContributions()
   const timers = useTimerScope('SidebarSessionList')
   const {
     collapsed,
@@ -995,6 +998,21 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
                   </button>
                 )
               })}
+              {engineContributions.map((engine) => (
+                <button
+                  key={engine.pluginId}
+                  type="button"
+                  className={styles.folderAddItem}
+                  title={engine.displayName}
+                  onClick={() => {
+                    actions.onAddEngineWorkspaceToFolder(addMenu.folderId, engine.engineId)
+                    setAddMenu(null)
+                  }}
+                >
+                  <AgentEngineBrandIcon engineId={engine.engineId} size={15} />
+                  <span className={styles.folderAddItemTip}>{engine.displayName}</span>
+                </button>
+              ))}
             </div>,
             document.body
           )

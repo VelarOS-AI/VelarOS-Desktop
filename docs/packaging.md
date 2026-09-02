@@ -34,6 +34,10 @@ bun run scripts:run package:linux
 
 ## 正式版 Mod 发布清单
 
+Mod 只承载轻量、可组合、用户可自定义且受宿主贡献点约束的能力。需要外部软件、SDK、原生运行
+库、独立运行环境、浏览器桥或更深系统集成的能力必须作为资源插件独立交付；同一能力不得同时以
+Mod 和插件两种身份发布。
+
 官方 Mod 的交付位置由
 [`resources/mods/release-mods.json`](../resources/mods/release-mods.json) 唯一决定。System、Project、
 Memory、Browser 是默认随包核心 Mod。
@@ -174,7 +178,7 @@ SQLite 每个平台只保留当前目标的预编译文件。LanceDB 由资源�
 ## 外置插件与 Mod 市场打包
 
 资源插件用于大型原生依赖、外部可执行程序和独立运行环境。当前目录包含 `codegraph`、
-`markitdown`、`computeruse`、`whisper`、`lancedb`、`claude-agent` 与 `chatgpt`；它们通过
+`markitdown`、`computeruse`、`whisper`、`lancedb`、`claude-agent`、`codex-agent` 与 `chatgpt`；它们通过
 `plugins:build [ids...]` 构建、`plugins:archive [ids...]` 归档，再由 Cloud 插件目录下载。
 Whisper 的构建缓存位于 `build/cache/whisper/`，缓存和 runtime 都不进入 Desktop 安装包。
 
@@ -209,7 +213,7 @@ bun run scripts:run plugins:build             # 或在后面追加指定插件 i
 bun run scripts:run plugins:archive           # 生成当前平台 tar.gz + manifest.json
 ```
 
-ChatGPT 插件把校验过的 VelarOS-Extension Release zip 封装到
+`chatgpt` 是 ChatGPT 网页桥；它把校验过的 VelarOS-Extension Release zip 封装到
 `build/electron/resources/chatgpt`：
 
 ```bash
@@ -220,6 +224,10 @@ VELAROS_CHATGPT_PLUGIN_ARTIFACT=/absolute/path/to/VelarOS-Extension-X.Y.Z.zip \
 未显式指定制品时，插件构建会下载并校验脚本中锁定版本与 SHA-256 的官方 Extension Release。
 本地联调需要源码热更新时可设置
 `VELAROS_CHATGPT_PLUGIN_SOURCE=/absolute/path/to/VelarOS-Extension`。
+
+`claude-agent` 与 `codex-agent` 分别交付 Claude SDK/CLI 和 Codex SDK/CLI。安装并启用后，它们
+通过同一开发引擎注册表注入 Claude 与 ChatGPT 工作区入口；未安装或停用时入口不存在。网页桥
+不注册 Codex 开发引擎，三者没有重复身份或管理入口。
 
 插件使用完全独立的发布通道。正式发布按每个 `plugin id + version` 查询公开 GitHub Release：单个插件版本已有完成 manifest 时只跳过该插件；其余变化插件继续构建；全部插件都一致时整条 Plugins 工作流不触发。缺失版本先在本机生成并 staged 上传 `darwin-arm64`，再由独立的 Windows/Linux plugin job 构建另外两个平台。Cloud 保存 tag + asset ID 并匿名读取公开资产；Desktop 固定通过 `/v1/plugins/*` 获取当前目录，不保存或推断上游地址。
 

@@ -49,6 +49,13 @@ const ResourcePlugins = [
     runtimePackageName: '@anthropic-ai/claude-agent-sdk',
   },
   {
+    id: 'codex-agent',
+    dir: 'codex-agent',
+    buildScript: 'scripts/build/packageCodexAgentResources.mjs',
+    packageName: '@openai/codex-sdk',
+    runtimePackageName: '@openai/codex-sdk',
+  },
+  {
     id: 'chatgpt',
     dir: 'chatgpt',
     buildScript: 'scripts/build/packageChatGptPlugin.mjs',

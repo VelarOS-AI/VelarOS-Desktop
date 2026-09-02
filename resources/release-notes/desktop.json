@@ -3,6 +3,34 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.43",
+      "releasedAt": "2026-09-02",
+      "title": {
+        "zh": "扩展注册与按需运行时统一",
+        "en": "Unified extension registration and on-demand runtimes"
+      },
+      "added": {
+        "zh": [
+          "新增独立 Codex SDK 插件，安装并启用后向开发工作区注册 ChatGPT 引擎。",
+          "未安装的官方轻量 Mod 可直接在 Mods 页按需下载和授权。"
+        ],
+        "en": [
+          "Added a standalone Codex SDK plugin that registers the ChatGPT coding engine when installed and enabled.",
+          "Official lightweight Mods can now be downloaded and authorized on demand directly from the Mods page."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "Claude、ChatGPT 开发引擎入口只由对应 SDK 插件注册，并与 ChatGPT 网页桥保持独立。",
+          "统一 Mod 与插件的产品边界、注册来源和管理入口。"
+        ],
+        "en": [
+          "Claude and ChatGPT coding-engine entries now come only from their SDK plugins and remain distinct from the ChatGPT web bridge.",
+          "Unified the product boundary, registration source, and management entry point for Mods and plugins."
+        ]
+      }
+    },
+    {
       "version": "0.1.42",
       "releasedAt": "2026-09-01",
       "title": {
@@ -14,7 +42,9 @@
         "en": []
       },
       "fixed": {
-        "zh": ["正式发布只登记可分发的 Windows Setup 与更新元数据，不再把解包目录中的应用和辅助程序识别为第二个安装入口。"],
+        "zh": [
+          "正式发布只登记可分发的 Windows Setup 与更新元数据，不再把解包目录中的应用和辅助程序识别为第二个安装入口。"
+        ],
         "en": [
           "Release staging now registers only the distributable Windows Setup and update metadata instead of treating executables inside the unpacked app as additional installer entries."
         ]
@@ -50,7 +80,9 @@
         "en": []
       },
       "fixed": {
-        "zh": ["统一三平台 ASAR 路径校验，确保 Windows 安装包正确保留唯一的当前平台 SQLite 原生库。"],
+        "zh": [
+          "统一三平台 ASAR 路径校验，确保 Windows 安装包正确保留唯一的当前平台 SQLite 原生库。"
+        ],
         "en": [
           "Unified cross-platform ASAR path validation so the Windows installer retains exactly one native SQLite library for its current platform."
         ]

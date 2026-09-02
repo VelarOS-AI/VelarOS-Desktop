@@ -281,9 +281,10 @@ export const enUSMessages = {
     engineRootHint: 'Let ChatGPT or Claude take on this project',
     engineStartTitle: 'Let ChatGPT or Claude do the work',
     engineStartTitleNamed: 'Let {name} work with you',
-    engineSetupTitle: 'New coding engine workspace',
+    engineSetupTitle: 'New {engine} workspace',
     engineSetupDescription:
-      'Choose the engine and the only project folder it may work in. This binding cannot be changed later.',
+      'Choose the only project folder this coding engine may work in. This binding cannot be changed later.',
+    enginePluginStartHint: 'Use the installed {engine} coding engine for this project',
     engineSelectLabel: 'Execution engine',
     engineFolderLabel: 'Project folder',
     engineChooseFolder: 'Choose a project folder',
@@ -300,7 +301,8 @@ export const enUSMessages = {
     engineLoginFailed: 'Sign-in incomplete — click to retry',
     engineLoginFailedHint:
       '{name} sign-in did not complete (authorization cancelled, or the CLI needs an interactive terminal).',
-    engineProbeFailedHint: 'Check the local CLI installation, then try again.',
+    engineProbeFailedHint:
+      'Confirm that the corresponding SDK plugin is installed and enabled in Settings · Plugins, then try again.',
     engineProbeRetry: 'Check again',
     folderRegistrySaveFailed: 'Failed to save conversation folders',
     folderRegistrySaveFailedHint:
@@ -1534,7 +1536,7 @@ export const enUSMessages = {
       'Settings section from "{source}" failed to render and was skipped: {reason}',
     pluginMarketplaceTitle: 'Plugins',
     pluginMarketplaceDescription:
-      'Integrations for mature external open-source projects. VelarOS provides verified downloads and capability adapters; use Mods for flexible custom extensions.',
+      'Plugins carry external software, SDKs, native runtimes, web bridges, and system-level integrations. They are downloaded, verified, enabled, and registered independently, and may change system behavior or request deeper capabilities.',
     pluginCatalogLoading: 'Reading plugin status…',
     pluginCatalogEmpty: 'No plugin resources to show.',
     pluginCodeGraphTitle: 'CodeGraph',
@@ -1552,12 +1554,15 @@ export const enUSMessages = {
     pluginLanceDbTitle: 'LanceDB Memory Enhancement',
     pluginLanceDbDescription:
       'Optional native vector database for semantic knowledge search. Without it, memory and SQLite text search continue to work.',
-    pluginClaudeAgentTitle: 'Claude Agent',
+    pluginClaudeAgentTitle: 'Claude SDK',
     pluginClaudeAgentDescription:
-      'Downloads the Claude Agent SDK and the platform-specific Claude executable only when you enable the external Claude runtime.',
-    pluginChatGptTitle: 'ChatGPT',
+      'Downloads the Claude Agent SDK and platform-specific Claude executable, then registers the Claude coding engine.',
+    pluginCodexAgentTitle: 'Codex SDK',
+    pluginCodexAgentDescription:
+      'Downloads the Codex SDK and platform-specific Codex executable, then registers the ChatGPT coding engine.',
+    pluginChatGptTitle: 'ChatGPT Web Bridge',
     pluginChatGptDescription:
-      'Downloads the browser bridge resources used to connect an authenticated ChatGPT session to VelarOS tools and workspaces.',
+      'Connects an authenticated ChatGPT web session. It provides web-session bridging, not the Codex coding engine.',
     pluginVersion: 'Version {version}',
     pluginUpstreamLink: 'View the upstream open-source project',
     pluginInstallAction: 'Download',
@@ -2033,7 +2038,7 @@ export const enUSMessages = {
   modsPage: {
     title: 'Mods',
     description:
-      'Mods are the flexible customization layer: community-maintained extensions and playful official Mods share one system. Skills, prompts, settings, spaces, and capability composition can all travel as Mods; integrations for mature external open-source projects live under Settings · Plugins.',
+      'Mods are lightweight, composable capability units that users can customize within host-defined contribution points and constrained permissions. Official Mods not yet installed can be downloaded here; extensions that require external software, native runtimes, or system-level integration belong under Settings · Plugins.',
     officialMods: {
       system: {
         title: 'System',
@@ -2091,6 +2096,7 @@ export const enUSMessages = {
       },
     },
     install: 'Import Mod package',
+    download: 'Download',
     dropArchive: 'Drop a .velarmod here, or click to choose a file',
     archiveFormatHint: 'Every Mod must be a VelarOS package archive',
     importTitle: 'Import “{name}”',
@@ -2140,6 +2146,10 @@ export const enUSMessages = {
     noResidentTools: 'No resident tools right now.',
   },
   errors: {
+    agentEngine: {
+      pluginUnavailable:
+        'The required coding-engine plugin is not installed or enabled. Open Settings · Plugins to finish setup.',
+    },
     peer: {
       notInFolder: 'This session is not part of any conversation, so it has no peer sessions.',
       selfTarget: 'A session cannot message itself. Pick another session in this conversation.',

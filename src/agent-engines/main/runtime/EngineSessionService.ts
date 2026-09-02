@@ -22,10 +22,10 @@
 import { isPresent, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
-import { getEngineDescriptor } from './descriptors'
 import { EngineDriver } from './EngineDriver'
 import { EngineLocalizedAppError } from './engineLocalizedText'
 import { type EngineSessionLedger, getEngineSessionLedger } from './EngineSessionLedger'
+import { getEnginePluginRuntimeDescriptor } from './pluginRuntimeDescriptor'
 import type {
   EngineApprovalVerdict,
   EngineId,
@@ -71,12 +71,12 @@ export class EngineSessionService {
   constructor(
     private readonly ledger: EngineSessionLedger = getEngineSessionLedger(),
     private readonly createDriver: (engineId: EngineId) => EngineDriver = (engineId) =>
-      new EngineDriver(getEngineDescriptor(engineId))
+      new EngineDriver(getEnginePluginRuntimeDescriptor(engineId))
   ) {}
 
   /** 探测某引擎的就绪度。不需要会话，设置页与探针引导卡都走它。 */
   public probe(engineId: EngineId): Promise<EngineProbeReport> {
-    return new EngineDriver(getEngineDescriptor(engineId)).probe()
+    return new EngineDriver(getEnginePluginRuntimeDescriptor(engineId)).probe()
   }
 
   /**
@@ -86,7 +86,7 @@ export class EngineSessionService {
    * ——那张表的 key 是 Velar 会话 id，登录跟会话没关系。
    */
   public login(engineId: EngineId): Promise<EngineProbeReport> {
-    return new EngineDriver(getEngineDescriptor(engineId)).login()
+    return new EngineDriver(getEnginePluginRuntimeDescriptor(engineId)).login()
   }
 
   /** 该会话当前是否有一轮在跑（surface 据此禁用发送，不要自己数状态）。 */

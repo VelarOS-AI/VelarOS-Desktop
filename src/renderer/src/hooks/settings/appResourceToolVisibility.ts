@@ -15,6 +15,7 @@ const ResourceToolNamesByPlugin = {
   whisper: [],
   lancedb: [],
   'claude-agent': [],
+  'codex-agent': [],
   chatgpt: [],
 } as const satisfies Record<AppResourcePluginId, readonly string[]>
 

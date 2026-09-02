@@ -25,12 +25,14 @@ export function renderAgentEngineTopBarStatus(context: {
 }
 
 export function renderAgentEngineWorkspaceCreationDialog(context: {
+  readonly engineId: AgentEngineId
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
-  readonly onConfirm: (engineId: AgentEngineId, workspaceRoot: string) => Promise<void>
+  readonly onConfirm: (workspaceRoot: string) => Promise<void>
 }) {
   return (
     <EngineFolderSetupDialog
+      engineId={context.engineId}
       open={context.open}
       onOpenChange={context.onOpenChange}
       onConfirm={context.onConfirm}

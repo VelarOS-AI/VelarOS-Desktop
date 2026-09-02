@@ -13,6 +13,10 @@
 Desktop 对开发者只有一个 Mod 入口：一份 `velaros.mod.json`，经同一个安装、信任、启停与
 生命周期门进入宿主。下面两档只是**入口内部按信任级选择的载荷执行方式**，不是两套注册协议：
 
+Mod 的职责边界是轻量、可组合、用户可自定义的有限能力：只能使用宿主明确开放的贡献点、受控
+执行环境和可审计权限。需要外部软件、SDK、原生运行库、独立运行环境、浏览器桥或更深系统集成，
+并可能改变系统运行行为的扩展，必须使用资源插件系统，不得同时声明同名 Mod 或复制第二套入口。
+
 | 载荷档               | 适合谁                                   | 代码在哪里运行                                                                          | 当前能力上限                                                                                         |
 | -------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | **官方编译期 Mod**   | Desktop 自带能力、可信实验、产品级工作台 | 随 Desktop 编译，可进入 main 与 renderer                                                | 工具、Skill、页面、设置、IPC、服务、生命周期、Kernel module、能力、工作区和产品壳注册点              |
@@ -707,26 +711,26 @@ managed 安装按 `<modId>/<version>/` 版本化寻址，保留一档 previous v
 
 ## 7. 当前能力成熟度
 
-| 能力                                    | 成熟度                         | 说明                                                                            |
-| --------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------- |
-| 标准包、扫描、信任确认、权限勾选        | **可用**                       | 已有拖拽/选择、摘要复扫、阻断项、安装与授权事务                                 |
-| 启停、卸载、回滚、诊断四态              | **可用**                       | 进程内即时投影，数据与启停分离                                                  |
-| 官方工具/Skill/生命周期 Mod             | **可用**                       | System、Project、Browser、Memory、Web Search、Office 等已走此路径              |
-| 重型或外部资源插件                      | **可用**                       | Computer Use、LanceDB、Claude Agent、ChatGPT 按需下载后注册能力                |
-| 官方动态页面                            | **可用**                       | 页面 owner 自动门控；Scheduled Tasks 已验证独立侧边栏页                         |
-| 官方产品 Agent 表面                     | **可用**                       | Platform 定义 surface/Skill/context 语义，Desktop 复用现有会话、执行和确认链    |
-| module-private 持久状态                 | **可用**                       | Kernel 绑定 namespace，Desktop 每 module 独立 SQLite，只暴露 JSON KV 动词       |
-| owner-bound 页面能力/设置               | **可用**                       | 页面不能填写其他 modId；能力调用仍经激活、权限、超时和审计链                    |
-| 外部提示词/Skill/子 Agent 文本          | **可用**                       | 纯文本绑定，不执行外部 main 代码                                                |
-| 外部设置与壳 UI                         | **可用**                       | `settings/dock/actions/sidePanels/pages/toolCards/slots` 已有解析、注册和检查   |
-| 外部 T2 自定义界面                      | **可用**                       | iframe 沙箱，仍需遵守入口体积和资源策略                                         |
-| 外部 T3 原生 React                      | **受限可用**                   | 仅官方内置公钥认可的签名包；普通未签名侧载不可用                                |
-| 外部完整页面                            | **可用**                       | Host 派生命名空间；生命周期、冲突与深链都 fail closed；内容走同一三档梯         |
-| 外部 Hook 代码绑定                      | **受控可用**                   | command 子进程适配为通用 binding；权限/约束/超时/上限全部 fail-closed           |
-| 外部工具代码绑定                        | **受控可用**                   | JSON Schema + command handler 物化为标准 VelaTool，继续走 Loader/ToolExecutor   |
-| 外部 main 服务/IPC/Kernel module        | **未开放**                     | 需要先有可审计的隔离执行环境，不能直接放开 Electron/Node                        |
-| `turnContextSources` / `executionModes` | **Desktop 未接线**             | Platform 有协议，Desktop 必须先建立真实消费落点                                 |
-| 市场签发/吊销闭环                       | **宿主侧仍受官方基础设施约束** | 本地验签和隔离已在，公开发布者签发与吊销仍需市场服务闭环                        |
+| 能力                                    | 成熟度                         | 说明                                                                          |
+| --------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------- |
+| 标准包、扫描、信任确认、权限勾选        | **可用**                       | 已有拖拽/选择、摘要复扫、阻断项、安装与授权事务                               |
+| 启停、卸载、回滚、诊断四态              | **可用**                       | 进程内即时投影，数据与启停分离                                                |
+| 官方工具/Skill/生命周期 Mod             | **可用**                       | System、Project、Browser、Memory、Web Search、Office 等已走此路径             |
+| 重型或外部资源插件                      | **可用**                       | Computer Use、LanceDB、Claude Agent、ChatGPT 按需下载后注册能力               |
+| 官方动态页面                            | **可用**                       | 页面 owner 自动门控；Scheduled Tasks 已验证独立侧边栏页                       |
+| 官方产品 Agent 表面                     | **可用**                       | Platform 定义 surface/Skill/context 语义，Desktop 复用现有会话、执行和确认链  |
+| module-private 持久状态                 | **可用**                       | Kernel 绑定 namespace，Desktop 每 module 独立 SQLite，只暴露 JSON KV 动词     |
+| owner-bound 页面能力/设置               | **可用**                       | 页面不能填写其他 modId；能力调用仍经激活、权限、超时和审计链                  |
+| 外部提示词/Skill/子 Agent 文本          | **可用**                       | 纯文本绑定，不执行外部 main 代码                                              |
+| 外部设置与壳 UI                         | **可用**                       | `settings/dock/actions/sidePanels/pages/toolCards/slots` 已有解析、注册和检查 |
+| 外部 T2 自定义界面                      | **可用**                       | iframe 沙箱，仍需遵守入口体积和资源策略                                       |
+| 外部 T3 原生 React                      | **受限可用**                   | 仅官方内置公钥认可的签名包；普通未签名侧载不可用                              |
+| 外部完整页面                            | **可用**                       | Host 派生命名空间；生命周期、冲突与深链都 fail closed；内容走同一三档梯       |
+| 外部 Hook 代码绑定                      | **受控可用**                   | command 子进程适配为通用 binding；权限/约束/超时/上限全部 fail-closed         |
+| 外部工具代码绑定                        | **受控可用**                   | JSON Schema + command handler 物化为标准 VelaTool，继续走 Loader/ToolExecutor |
+| 外部 main 服务/IPC/Kernel module        | **未开放**                     | 需要先有可审计的隔离执行环境，不能直接放开 Electron/Node                      |
+| `turnContextSources` / `executionModes` | **Desktop 未接线**             | Platform 有协议，Desktop 必须先建立真实消费落点                               |
+| 市场签发/吊销闭环                       | **宿主侧仍受官方基础设施约束** | 本地验签和隔离已在，公开发布者签发与吊销仍需市场服务闭环                      |
 
 外部页面仍不等于开放 Desktop 私有 React/路由 API：`.velarmod` 只能交受控 descriptor；普通未签名
 包的 T3 在主进程解析期即丢弃，T2 继续由既有 sandbox iframe 承载。

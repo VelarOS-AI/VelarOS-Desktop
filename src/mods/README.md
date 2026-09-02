@@ -3,6 +3,10 @@
 当前可用接口、官方/外部接入步骤与能力边界见
 [`docs/mod-integration-guide.md`](../../docs/mod-integration-guide.md)。本文件只规定源码物理边界。
 
+Mod 是轻量、可组合、用户可自定义的有限能力单元，只能进入 Host 明确开放的贡献点并使用受限
+权限。需要外部软件、SDK、原生运行库、独立运行环境、浏览器桥或更深系统集成的能力属于插件；
+同一能力只能由一套注册表和一个管理入口拥有，禁止同时建立 Mod 与插件身份。
+
 `src/mods/<mod-id>/` 是 Desktop 官方 Mod 的唯一业务实现目录。这里不是 manifest 挂名层；
 一个 Mod 必须拥有自己的声明、主进程实现和产品界面，宿主只通过公开入口装配。
 
@@ -46,8 +50,9 @@
 - 默认从 Mod 市场按需下载：Flagged Tasks、Office、Web Search、图片生成、
   视频生成、CLI Connectors、Scheduled Tasks。
 
-开发引擎编排属于 Host；Claude Agent 运行时和 ChatGPT 会话接入完整归属插件，由插件市场安装、
-启停并注册能力。插件实现放在 `src/plugins/<plugin-id>/`，不得再创建同名 Mod 身份或管理入口。
+开发引擎持久化模型与注册面属于 Host；Claude SDK、Codex SDK 与 ChatGPT 网页桥分别归属资源
+插件，由插件市场安装、启停并注册能力。资源型插件由插件目录和构建脚本共同定义；有产品代码的
+插件实现放在 `src/plugins/<plugin-id>/`。两种形态都不得再创建同名 Mod 身份或第二个管理入口。
 
 市场 Mod 仍使用静态编译进宿主的安全 bindings；下载包负责身份、版本、权限与签名，不允许把任意
 主进程 JavaScript 注入 Electron。Agent / Kernel / chat 执行主链和 `src/main/ports/cli/**`

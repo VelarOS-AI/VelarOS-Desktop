@@ -106,6 +106,7 @@ test('checks remote plugin versions independently and skips only unchanged ids',
     'computeruse',
     'lancedb',
     'claude-agent',
+    'codex-agent',
     'chatgpt',
   ])
 })

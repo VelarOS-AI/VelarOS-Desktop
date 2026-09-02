@@ -186,8 +186,8 @@ const descriptors: readonly SpaceDescriptor[] = [
     // 最小集 = 跨空间共有的两源。项目根/文件触碰两源刻意不给：引擎自己在同一个根上跑工具，
     // 它比 Velar 的 watcher 更早知道自己改了什么，再拼一份 chips 只会自相矛盾。
     turnContextSourceIds: ['task.lifecycle', 'memory.recall'],
-    // 引擎工作区属于 Desktop 宿主；具体引擎各自按资源插件可用性注册。
-    availability: 'default',
+    // 持久化空间属于宿主；创建入口由 Claude/Codex 资源插件分别注册，不发布通用引擎入口。
+    availability: 'gated',
     runtimeGate: null,
   },
 ]

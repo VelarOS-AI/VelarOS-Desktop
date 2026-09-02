@@ -79,7 +79,6 @@ void describe('space runtime gate — product entries', () => {
       WorkspaceSpaceKind.System,
       WorkspaceSpaceKind.Project,
       WorkspaceSpaceKind.Browser,
-      WorkspaceSpaceKind.Engine,
     ])
   })
 
@@ -87,17 +86,14 @@ void describe('space runtime gate — product entries', () => {
     assert.deepEqual(listEnterableIds(createProbes({ system: false })), [
       WorkspaceSpaceKind.Project,
       WorkspaceSpaceKind.Browser,
-      WorkspaceSpaceKind.Engine,
     ])
     assert.deepEqual(listEnterableIds(createProbes({ project: false })), [
       WorkspaceSpaceKind.System,
       WorkspaceSpaceKind.Browser,
-      WorkspaceSpaceKind.Engine,
     ])
     assert.deepEqual(listEnterableIds(createProbes({ browser: false })), [
       WorkspaceSpaceKind.System,
       WorkspaceSpaceKind.Project,
-      WorkspaceSpaceKind.Engine,
     ])
   })
 })

@@ -46,6 +46,7 @@ const PluginToolDirs = {
   whisper: 'whisper',
   lancedb: 'lancedb',
   'claude-agent': 'claude-agent',
+  'codex-agent': 'codex-agent',
   chatgpt: 'chatgpt',
 } satisfies Record<AppResourcePluginId, string>
 

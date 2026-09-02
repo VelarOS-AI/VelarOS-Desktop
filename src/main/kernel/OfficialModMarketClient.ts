@@ -15,7 +15,8 @@ import {
   saveOfficialModMarketArchive,
 } from '../storage/kernel/OfficialModMarketCache'
 
-const DefaultMarketBase = 'https://github.com/VelarOS-AI/VelarOS-Desktop/releases/latest/download'
+const DefaultMarketBase =
+  'https://github.com/VelarOS-AI/VelarOS-Releases/releases/download/official-mods-v1'
 const ManifestFileName = 'mods-manifest.json'
 const SafeMarketArchiveName = /^[a-zA-Z0-9][a-zA-Z0-9._-]*\.velarmod$/u
 const Sha256Pattern = /^[a-f0-9]{64}$/u

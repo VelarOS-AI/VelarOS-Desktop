@@ -5,6 +5,10 @@ import { WorkspaceSpaceKind } from '../../../../../src/shared/capabilities/Deskt
 import { getSpaceDescriptor } from '../../../../../src/shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { getWorkspaceSpaceDescriptor } from '../../../../../src/renderer/src/components/business/workspace/workspaceSpaceDescriptors'
 import {
+  getAgentEnginePluginId,
+  listAvailableAgentEnginePluginContributions,
+} from '../../../../../src/agent-engines/shared/pluginContributions'
+import {
   resolveChatSpaceSwitcherItems,
   resolveChatSpaceSwitcherMenuActions,
 } from '../../../../../src/renderer/src/features/chat/surfaces/chatSpaceSwitcherModel'
@@ -22,27 +26,39 @@ const BaseWorkspace = {
 void describe('external agent engine workspace gate', () => {
   void test('keeps the host workspace independent from plugin lifecycle', () => {
     assert.equal(getSpaceDescriptor(WorkspaceSpaceKind.Engine).runtimeGate, null)
+    assert.equal(getSpaceDescriptor(WorkspaceSpaceKind.Engine).availability, 'gated')
   })
 
-  void test('adds the engine workspace with one creation action', () => {
+  void test('maps SDK plugins to engines without treating the web bridge as a runtime', () => {
+    assert.equal(getAgentEnginePluginId('claude-code'), 'claude-agent')
+    assert.equal(getAgentEnginePluginId('codex'), 'codex-agent')
+    assert.deepEqual(listAvailableAgentEnginePluginContributions(new Set(['chatgpt'])), [])
+  })
+
+  void test('keeps an existing engine workspace visible without exposing a generic add action', () => {
     const baseInput = {
       t: (key: string) => key,
       workspace: BaseWorkspace,
-      enterableSpaces: [
-        WorkspaceSpaceKind.System,
-        WorkspaceSpaceKind.Project,
-        WorkspaceSpaceKind.Browser,
-        WorkspaceSpaceKind.Engine,
-      ],
+      enterableSpaces: [WorkspaceSpaceKind.System, WorkspaceSpaceKind.Project],
+      currentSession: {
+        id: 'engine-session',
+        kind: 'chat' as const,
+        space: WorkspaceSpaceKind.Engine,
+        projectRef: '/project',
+        workspaceContexts: [
+          {
+            id: 'engine-session',
+            space: WorkspaceSpaceKind.Engine,
+            title: 'ChatGPT',
+            rootPath: '/project',
+            browserSiteUrl: null,
+          },
+        ],
+      },
     }
     assert.deepEqual(
       resolveChatSpaceSwitcherItems(baseInput).map((item) => item.space),
-      [
-        WorkspaceSpaceKind.System,
-        WorkspaceSpaceKind.Project,
-        WorkspaceSpaceKind.Browser,
-        WorkspaceSpaceKind.Engine,
-      ]
+      [WorkspaceSpaceKind.System, WorkspaceSpaceKind.Project, WorkspaceSpaceKind.Engine]
     )
 
     const engineActions = resolveChatSpaceSwitcherMenuActions(baseInput).filter(
@@ -50,7 +66,7 @@ void describe('external agent engine workspace gate', () => {
     )
     assert.deepEqual(
       engineActions.map((action) => action.kind),
-      ['add-engine']
+      ['project-root']
     )
     assert.equal(getWorkspaceSpaceDescriptor(WorkspaceSpaceKind.Engine).supportsGoalMode, false)
   })

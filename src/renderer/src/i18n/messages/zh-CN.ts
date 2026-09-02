@@ -274,8 +274,9 @@ export const zhCNMessages = {
     engineStartTitle: '让 ChatGPT、Claude 帮你工作',
     // 会话已经绑定执行体时用它：是哪家就写哪家（空状态此时只留这一行，不要眉标与副标题）。
     engineStartTitleNamed: '让 {name} 协助你工作',
-    engineSetupTitle: '新建开发引擎工作区',
-    engineSetupDescription: '选择执行引擎与它唯一可操作的项目目录。创建后绑定不可更改。',
+    engineSetupTitle: '新建 {engine} 工作区',
+    engineSetupDescription: '选择这个开发引擎唯一可操作的项目目录。创建后绑定不可更改。',
+    enginePluginStartHint: '使用已安装的 {engine} 开发引擎处理项目',
     engineSelectLabel: '执行引擎',
     engineFolderLabel: '项目目录',
     engineChooseFolder: '选择项目目录',
@@ -291,7 +292,7 @@ export const zhCNMessages = {
     engineLoginWaiting: '等待浏览器授权…',
     engineLoginFailed: '登录未完成，点击重试',
     engineLoginFailedHint: '{name} 登录没有完成（可能取消了授权，或该 CLI 需要在终端交互登录）。',
-    engineProbeFailedHint: '请检查本机 CLI 安装状态后重试。',
+    engineProbeFailedHint: '请在「设置 · 插件」确认对应 SDK 插件已安装并启用，然后重试。',
     engineProbeRetry: '重新检查',
     folderRegistrySaveFailed: '会话目录保存失败',
     folderRegistrySaveFailedHint: '磁盘写入失败；本次目录变更没有生效，请修复后重试。',
@@ -1474,7 +1475,7 @@ export const zhCNMessages = {
     contributionRenderFailed: '「{source}」的设置区渲染失败，本次未显示：{reason}',
     pluginMarketplaceTitle: '插件',
     pluginMarketplaceDescription:
-      '接入较成熟的外置开源项目。VelarOS 提供经过校验的下载安装与能力接入；灵活的自定义扩展请使用 Mod。',
+      '插件承载外部软件、SDK、原生运行库、网页桥与系统级集成。它们独立下载、校验、启停和注册，可以改变系统运行行为并申请更深层能力。',
     pluginCatalogLoading: '正在读取插件状态…',
     pluginCatalogEmpty: '暂无可展示的插件资源。',
     pluginCodeGraphTitle: 'CodeGraph',
@@ -1490,12 +1491,15 @@ export const zhCNMessages = {
     pluginLanceDbTitle: 'LanceDB 记忆增强',
     pluginLanceDbDescription:
       '按需下载的原生向量数据库，用于知识语义检索；未安装时记忆主干与 SQLite 文本检索仍可正常使用。',
-    pluginClaudeAgentTitle: 'Claude Agent',
+    pluginClaudeAgentTitle: 'Claude SDK',
     pluginClaudeAgentDescription:
-      '仅在启用外部 Claude 运行时后下载 Claude Agent SDK 与当前平台的 Claude 可执行文件。',
-    pluginChatGptTitle: 'ChatGPT',
+      '下载 Claude Agent SDK 与当前平台的 Claude 可执行文件，并向开发工作区注册 Claude 引擎。',
+    pluginCodexAgentTitle: 'Codex SDK',
+    pluginCodexAgentDescription:
+      '下载 Codex SDK 与当前平台的 Codex 可执行文件，并向开发工作区注册 ChatGPT 引擎。',
+    pluginChatGptTitle: 'ChatGPT 网页桥',
     pluginChatGptDescription:
-      '按需下载网页桥资源，把已登录的 ChatGPT 会话连接到 VelarOS 的工具与工作区。',
+      '连接已登录的 ChatGPT 网页会话；它提供网页会话桥接，不提供 Codex 开发引擎。',
     pluginVersion: '版本 {version}',
     pluginUpstreamLink: '查看上游开源项目',
     pluginInstallAction: '下载',
@@ -1935,7 +1939,7 @@ export const zhCNMessages = {
   modsPage: {
     title: 'Mods',
     description:
-      '灵活的自定义扩展统一由 Mod 承载：社区可以维护，官方也会发布有意思的 Mod。技能、提示词、设置、空间与能力编排都可以按 Mod 组合；成熟外置开源项目的接入则在「设置 · 插件」中提供。',
+      'Mod 是轻量、可组合、用户可自定义的有限能力单元，只在宿主开放的贡献点和受限权限内工作。未安装的官方 Mod 可在这里按需下载；需要外部软件、原生运行库或系统级集成的扩展归入「设置 · 插件」。',
     officialMods: {
       system: {
         title: '系统',
@@ -1983,6 +1987,7 @@ export const zhCNMessages = {
       },
     },
     install: '导入 Mod 包',
+    download: '下载',
     dropArchive: '拖拽 .velarmod 到这里，或点击选择文件',
     archiveFormatHint: '每个 Mod 必须是一个 VelarOS 标准压缩包',
     importTitle: '导入“{name}”',
@@ -2036,6 +2041,9 @@ export const zhCNMessages = {
    * 只进日志的技术文案不进这张表。
    */
   errors: {
+    agentEngine: {
+      pluginUnavailable: '对应的开发引擎插件尚未安装或启用，请前往「设置 · 插件」完成配置。',
+    },
     peer: {
       notInFolder: '当前会话不属于任何对话组，没有可以通信的同组会话。',
       selfTarget: '不能给自己发同组消息，请选择对话组里的另一条会话。',

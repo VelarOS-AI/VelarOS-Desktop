@@ -23,6 +23,7 @@ void describe('AppResourcePluginService marketplace catalog', () => {
       whisperResolver: missingResolver,
       lanceDbResolver: missingResolver,
       claudeAgentResolver: missingResolver,
+      codexAgentResolver: missingResolver,
       chatGptResolver: missingResolver,
       now: () => 123,
     })
@@ -60,6 +61,7 @@ void describe('AppResourcePluginService marketplace catalog', () => {
       whisperResolver: missingResolver,
       lanceDbResolver: missingResolver,
       claudeAgentResolver: missingResolver,
+      codexAgentResolver: missingResolver,
       chatGptResolver: missingResolver,
     })
 

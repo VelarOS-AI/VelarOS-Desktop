@@ -32,7 +32,13 @@ if (
 if (!bundledIds.has(BrowserModId)) throw new Error('Browser 必须进入宿主构建图')
 
 const repositoryRoot = new URL('../../', import.meta.url)
-for (const retiredModDirectory of ['agent-engines', 'computer-use', 'web-agent-bridge']) {
+for (const retiredModDirectory of [
+  'agent-engines',
+  'claude-agent',
+  'codex-agent',
+  'computer-use',
+  'web-agent-bridge',
+]) {
   if (existsSync(new URL(`src/mods/${retiredModDirectory}/`, repositoryRoot))) {
     throw new Error(`重复归属回潮：src/mods/${retiredModDirectory} 不得重新出现`)
   }
@@ -49,6 +55,18 @@ for (const requiredOwnerDirectory of [
 }
 if (existsSync(new URL('src/mods/memory/main/VectorIndexBackend.ts', repositoryRoot))) {
   throw new Error('重复归属回潮：记忆向量后端必须由 src/plugins/lancedb 注入')
+}
+const enginePluginContributionSource = readFileSync(
+  new URL('../../src/agent-engines/shared/pluginContributions.ts', import.meta.url),
+  'utf8'
+)
+for (const requiredPluginId of ['claude-agent', 'codex-agent']) {
+  if (!enginePluginContributionSource.includes(`pluginId: '${requiredPluginId}'`)) {
+    throw new Error(`开发引擎插件缺少唯一注册映射：${requiredPluginId}`)
+  }
+}
+if (enginePluginContributionSource.includes("pluginId: 'chatgpt'")) {
+  throw new Error('ChatGPT 网页桥不得注册为 Codex 开发引擎')
 }
 
 const productionSelection = createDesktopBundledAgentModSelection({
@@ -87,6 +105,8 @@ if (!rendererCatalogSource.includes("from './identityCatalog'")) {
 
 console.log(`  同构：${DesktopOfficialModIds.length} 个官方 Mod 的 identity / bundled catalog 一致`)
 console.log('  隔离：renderer 只经 identityCatalog 校验身份，不导入 bundled catalog')
-console.log('  单一归属：Agent Engines 属于 Host；Computer Use、LanceDB 与 ChatGPT 属于插件')
+console.log(
+  '  单一归属：引擎模型属于 Host；Claude SDK、Codex SDK、ChatGPT 网页桥、Computer Use 与 LanceDB 属于插件'
+)
 console.log(`  Mod 页：${[...developmentSelection.optionalBundledModIds].join(', ')}`)
 console.log(`  远端市场：${[...productionSelection.marketModIds].join(', ') || '无'}`)

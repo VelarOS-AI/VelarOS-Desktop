@@ -64,6 +64,10 @@ const PluginCopyKeys = {
     title: 'settings.pluginClaudeAgentTitle',
     description: 'settings.pluginClaudeAgentDescription',
   },
+  'codex-agent': {
+    title: 'settings.pluginCodexAgentTitle',
+    description: 'settings.pluginCodexAgentDescription',
+  },
   chatgpt: {
     title: 'settings.pluginChatGptTitle',
     description: 'settings.pluginChatGptDescription',

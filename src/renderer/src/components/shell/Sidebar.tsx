@@ -6,9 +6,10 @@ import { StyleUtils } from '@velaros-ai/ui'
 import { Divider } from '@velaros-ai/ui/primitives/layout/Divider'
 import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
 
+import type { AgentEngineId } from '@velaros/ipc'
+
 import { type WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
-  hasWorkspaceSpaceToolScope,
   isRootBoundSpace,
   isSiteBoundSpace,
 } from '@components/business/workspace/workspaceSpaceDescriptors'
@@ -151,11 +152,6 @@ export function Sidebar({ control, pageGateContext, pageDefinitions }: SidebarPr
     },
     onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind): void => {
       notifyLeavingCustomSession()
-      // 外部 agent 先选引擎与目录：弹窗回来才建成员（绑定属于工作区，见 shared/chat）。
-      if (hasWorkspaceSpaceToolScope(space, 'engine')) {
-        onRequestEngineWorkspace?.(folderId)
-        return
-      }
       const projectOptions = optionalWhenLazy(isRootBoundSpace(space), () => ({
         deferProjectBinding: true,
         forceNew: true,
@@ -166,6 +162,10 @@ export function Sidebar({ control, pageGateContext, pageDefinitions }: SidebarPr
         // 浏览器工作区:成员已建好,翻开浏览器起始页进入浏览器视图。
         if (isSiteBoundSpace(space)) onShowBrowserStartPage?.()
       })
+    },
+    onAddEngineWorkspaceToFolder: (folderId: string, engineId: AgentEngineId): void => {
+      notifyLeavingCustomSession()
+      onRequestEngineWorkspace?.(folderId, engineId)
     },
     onReorderFolders: chatSessionList.reorderSidebarFolders,
     onMoveSession: chatSessionList.moveSidebarFolderMember,

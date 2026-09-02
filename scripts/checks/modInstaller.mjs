@@ -422,14 +422,14 @@ step('闭集外的 id 一律拒（形态合法也不行：目录里根本没有�
   assert.ok(!isAppResourcePluginId(''), '空 id 应拒')
 })
 step('远端资源插件闭集全部可解析', () => {
-  assert.equal(AppResourcePluginIdList.length, 7)
+  assert.equal(AppResourcePluginIdList.length, 8)
   for (const id of AppResourcePluginIdList) {
     assert.ok(isAppResourcePluginId(id), `${id} 应过闭集门`)
   }
 })
 
 step('外部与重型能力只使用资源插件身份', () => {
-  for (const id of ['computeruse', 'lancedb', 'claude-agent', 'chatgpt']) {
+  for (const id of ['computeruse', 'lancedb', 'claude-agent', 'codex-agent', 'chatgpt']) {
     assert.ok(isAppResourcePluginId(id), `${id} 必须由资源插件目录管理`)
   }
   assert.ok(!isAppResourcePluginId('web-agent-bridge'))

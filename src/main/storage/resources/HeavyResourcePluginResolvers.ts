@@ -12,6 +12,7 @@ import { appResourceRuntime } from '../../resources/AppResourceRuntime'
 interface ModulePluginRuntimeSpec {
   packageRoot: string
   moduleEntry: string
+  command?: string
   version: string
 }
 
@@ -54,9 +55,10 @@ class ModulePluginResolver {
   private readonly configuredRoots: Nullable<readonly string[]>
 
   public constructor(
-    private readonly id: Extract<AppResourcePluginId, 'lancedb' | 'claude-agent'>,
+    private readonly id: Extract<AppResourcePluginId, 'lancedb' | 'claude-agent' | 'codex-agent'>,
     private readonly directory: string,
     private readonly moduleRelativePath: string,
+    private readonly commandRelativePath?: string,
     roots?: readonly string[]
   ) {
     this.configuredRoots = toNullable(roots)
@@ -72,7 +74,16 @@ class ModulePluginResolver {
       const packageRoot = join(root, this.directory)
       const moduleEntry = join(packageRoot, this.moduleRelativePath)
       if (!existsSync(join(packageRoot, 'package.json')) || !existsSync(moduleEntry)) continue
-      return { packageRoot, moduleEntry, version: readVersion(packageRoot) }
+      const command = this.commandRelativePath
+        ? join(packageRoot, this.commandRelativePath)
+        : undefined
+      if (command && !existsSync(command)) continue
+      return {
+        packageRoot,
+        moduleEntry,
+        ...(command ? { command } : {}),
+        version: readVersion(packageRoot),
+      }
     }
     return null
   }
@@ -136,12 +147,26 @@ export const lanceDbPluginResolver = new ModulePluginResolver(
 export const claudeAgentPluginResolver = new ModulePluginResolver(
   'claude-agent',
   'claude-agent',
-  'node_modules/@anthropic-ai/claude-agent-sdk/sdk.mjs'
+  'node_modules/@anthropic-ai/claude-agent-sdk/sdk.mjs',
+  `node_modules/@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}/claude${process.platform === 'win32' ? '.exe' : ''}`
+)
+const CodexTargetTriple: Readonly<Record<string, string>> = {
+  'darwin-arm64': 'aarch64-apple-darwin',
+  'darwin-x64': 'x86_64-apple-darwin',
+  'linux-arm64': 'aarch64-unknown-linux-musl',
+  'linux-x64': 'x86_64-unknown-linux-musl',
+  'win32-arm64': 'aarch64-pc-windows-msvc',
+  'win32-x64': 'x86_64-pc-windows-msvc',
+}
+const codexTargetTriple = CodexTargetTriple[`${process.platform}-${process.arch}`]
+export const codexAgentPluginResolver = new ModulePluginResolver(
+  'codex-agent',
+  'codex-agent',
+  'node_modules/@openai/codex-sdk/dist/index.js',
+  codexTargetTriple
+    ? `node_modules/@openai/codex-${process.platform}-${process.arch}/vendor/${codexTargetTriple}/bin/codex${process.platform === 'win32' ? '.exe' : ''}`
+    : '__unsupported_platform__'
 )
 export const chatGptPluginResolver = new ChatGptPluginResolver()
 
-export {
-  ChatGptPluginResolver,
-  type ChatGptPluginRuntimeSpec,
-  type ModulePluginRuntimeSpec,
-}
+export { ChatGptPluginResolver, type ChatGptPluginRuntimeSpec, type ModulePluginRuntimeSpec }

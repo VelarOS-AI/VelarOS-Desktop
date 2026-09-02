@@ -16,6 +16,7 @@ export const AppResourcePluginIdList = [
   'whisper',
   'lancedb',
   'claude-agent',
+  'codex-agent',
   'chatgpt',
 ] as const satisfies readonly AppResourcePluginId[]
 

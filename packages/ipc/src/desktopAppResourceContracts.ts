@@ -6,7 +6,14 @@
  * 插件承载原生库、大型 SDK、浏览器扩展或外部软件运行时；轻量功能装配与贡献轴仍属于 Mod。
  */
 export type AppResourcePluginId =
-  'codegraph' | 'markitdown' | 'computeruse' | 'whisper' | 'lancedb' | 'claude-agent' | 'chatgpt'
+  | 'codegraph'
+  | 'markitdown'
+  | 'computeruse'
+  | 'whisper'
+  | 'lancedb'
+  | 'claude-agent'
+  | 'codex-agent'
+  | 'chatgpt'
 
 export type AppResourcePluginCategory =
   'development-code' | 'document' | 'desktop-control' | 'speech' | 'memory' | 'external-agent'
@@ -20,10 +27,7 @@ export type AppResourcePluginCapabilityStatus = 'available' | 'fallback' | 'disa
 
 /** 插件启用后向 Desktop 注册的 macOS/Windows 系统权限入口。 */
 export type AppResourcePluginSystemPermission =
-  | 'microphone'
-  | 'screenRecording'
-  | 'accessibility'
-  | 'notification'
+  'microphone' | 'screenRecording' | 'accessibility' | 'notification'
 
 export interface AppResourcePluginRuntime {
   packageRoot?: string

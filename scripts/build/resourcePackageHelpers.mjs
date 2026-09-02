@@ -13,6 +13,17 @@ async function resolvePackageManifestPath(packageName, resolver) {
   } catch {
     // 部分 ESM 包通过 exports 隐藏 package.json；从公开入口向上寻找同名 manifest。
   }
+  // 只有 `import` export、没有 `require` export 的纯 ESM 包无法被 createRequire.resolve 入口解析。
+  // 先沿 Node 的 package lookup roots 找真实包目录，避免为每个插件写一份硬编码路径。
+  for (const lookupRoot of resolver.resolve.paths(packageName) ?? []) {
+    const manifestPath = join(lookupRoot, ...packageName.split('/'), 'package.json')
+    try {
+      const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+      if (manifest.name === packageName) return manifestPath
+    } catch {
+      // 继续检查下一个 Node 查找根。
+    }
+  }
   let current = dirname(resolver.resolve(packageName))
   while (true) {
     const manifestPath = join(current, 'package.json')

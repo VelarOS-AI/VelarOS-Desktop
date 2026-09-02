@@ -3,6 +3,7 @@ import {
   createDesktopModMainIpcAdapters,
 } from '../../mods/mainRegistry'
 import { AgentEngineIpc } from '@agent-engines/main/runtime/Ipc'
+import { findAgentEnginePluginContribution } from '@agent-engines/shared/pluginContributions'
 import { ExternalAgentBridgeIpc } from '@plugins/chatgpt/main/runtime/Ipc'
 import { CloudAccountIpc } from '../account/Ipc'
 import { CustomAgentIpc } from '../agent/custom-agents/Ipc'
@@ -53,10 +54,13 @@ const IpcDefinitions = [
     id: 'agent-engines',
     create: (services): IpcAdapter =>
       new AgentEngineIpc(services.engineSessionService, (engineId) => {
-        if (engineId !== 'claude-code') return true
+        const contribution = findAgentEnginePluginContribution(engineId)
+        if (!contribution) return false
         return services.appResourcePluginService
           .listCatalog()
-          .plugins.some((plugin) => plugin.id === 'claude-agent' && plugin.status === 'available')
+          .plugins.some(
+            (plugin) => plugin.id === contribution.pluginId && plugin.status === 'available'
+          )
       }),
   },
   {

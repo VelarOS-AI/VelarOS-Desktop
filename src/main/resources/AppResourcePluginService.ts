@@ -31,6 +31,7 @@ import {
   chatGptPluginResolver,
   type ChatGptPluginRuntimeSpec,
   claudeAgentPluginResolver,
+  codexAgentPluginResolver,
   lanceDbPluginResolver,
   type ModulePluginRuntimeSpec,
 } from '../storage/resources/HeavyResourcePluginResolvers'
@@ -48,6 +49,7 @@ interface AppResourcePluginServiceDependencies {
   whisperResolver?: AppResourceResolver<WhisperRuntimeSpec>
   lanceDbResolver?: AppResourceResolver<ModulePluginRuntimeSpec>
   claudeAgentResolver?: AppResourceResolver<ModulePluginRuntimeSpec>
+  codexAgentResolver?: AppResourceResolver<ModulePluginRuntimeSpec>
   chatGptResolver?: AppResourceResolver<ChatGptPluginRuntimeSpec>
   /** 用户停用集（来源：持久化配置）。 */
   disabledPlugins?: () => readonly AppResourcePluginId[]
@@ -143,6 +145,14 @@ const PluginDescriptors: Record<AppResourcePluginId, AppResourcePluginDescriptor
     enhancedCapabilities: ['claude-agent-runtime'],
     missingReason: 'claude-agent-resource-missing',
   },
+  'codex-agent': {
+    id: 'codex-agent',
+    category: 'external-agent',
+    upstreamUrl: 'https://github.com/openai/codex',
+    publisher: 'OpenAI',
+    enhancedCapabilities: ['codex-agent-runtime'],
+    missingReason: 'codex-agent-resource-missing',
+  },
   chatgpt: {
     id: 'chatgpt',
     category: 'external-agent',
@@ -168,6 +178,7 @@ class AppResourcePluginService {
   private readonly whisperResolver: AppResourceResolver<WhisperRuntimeSpec>
   private readonly lanceDbResolver: AppResourceResolver<ModulePluginRuntimeSpec>
   private readonly claudeAgentResolver: AppResourceResolver<ModulePluginRuntimeSpec>
+  private readonly codexAgentResolver: AppResourceResolver<ModulePluginRuntimeSpec>
   private readonly chatGptResolver: AppResourceResolver<ChatGptPluginRuntimeSpec>
   private readonly disabledPlugins: () => readonly AppResourcePluginId[]
   private readonly installState: (
@@ -186,6 +197,7 @@ class AppResourcePluginService {
     this.whisperResolver = dependencies.whisperResolver ?? whisperRuntimeResolver
     this.lanceDbResolver = dependencies.lanceDbResolver ?? lanceDbPluginResolver
     this.claudeAgentResolver = dependencies.claudeAgentResolver ?? claudeAgentPluginResolver
+    this.codexAgentResolver = dependencies.codexAgentResolver ?? codexAgentPluginResolver
     this.chatGptResolver = dependencies.chatGptResolver ?? chatGptPluginResolver
     this.disabledPlugins = dependencies.disabledPlugins ?? (() => [])
     this.installState = dependencies.installState ?? (() => null)
@@ -225,6 +237,11 @@ class AppResourcePluginService {
       this.describePlugin(
         'claude-agent',
         this.resolvePhysical(this.claudeAgentResolver),
+        toModuleRuntime
+      ),
+      this.describePlugin(
+        'codex-agent',
+        this.resolvePhysical(this.codexAgentResolver),
         toModuleRuntime
       ),
       this.describePlugin('chatgpt', this.resolvePhysical(this.chatGptResolver), toChatGptRuntime),
@@ -353,6 +370,7 @@ function toWhisperRuntime(spec: WhisperRuntimeSpec): AppResourcePluginRuntime {
 function toModuleRuntime(spec: ModulePluginRuntimeSpec): AppResourcePluginRuntime {
   return {
     packageRoot: spec.packageRoot,
+    ...(spec.command ? { command: spec.command } : {}),
     moduleEntry: spec.moduleEntry,
     version: spec.version,
   }

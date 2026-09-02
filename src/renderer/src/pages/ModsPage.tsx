@@ -20,6 +20,7 @@ import type {
   SystemModArchiveScanReport,
   SystemModPackDescriptor,
   SystemModPermissionRisk,
+  SystemOfficialModMarketEntry,
 } from '@velaros/ipc'
 
 import { ModSettingsGroupSection } from '@components/settings/registry/ModSettingsGroupSection'
@@ -346,13 +347,41 @@ function ModCard({
   )
 }
 
+function MarketModCard({
+  entry,
+  busy,
+  t,
+  onDownload,
+}: {
+  entry: SystemOfficialModMarketEntry
+  busy: boolean
+  t: Translate
+  onDownload: (id: string) => void
+}): ReactElement {
+  return (
+    <SettingsCard>
+      <SettingsRow
+        title={entry.displayName}
+        description={entry.description}
+        action={<SettingsStatus>{`v${entry.version}`}</SettingsStatus>}
+      >
+        <Button variant="outline" size="sm" disabled={busy} onClick={() => onDownload(entry.id)}>
+          <DownloadSimpleIcon size={14} />
+          {t('modsPage.download')}
+        </Button>
+      </SettingsRow>
+    </SettingsCard>
+  )
+}
+
 export default function ModsPage(): ReactElement {
   const { t } = useI18n()
   const modSettings = useModSettings()
-  const { overview, busy, message, pendingImport } = modSettings.state
+  const { overview, market, busy, message, pendingImport } = modSettings.state
   const {
     refresh,
     scanArchive,
+    downloadOfficialMod,
     cancelImport,
     installPendingImport,
     setEnabled,
@@ -373,6 +402,8 @@ export default function ModsPage(): ReactElement {
 
   /** Mods 页只展示用户可管理的 Mod；宿主基础设施不进入此目录。 */
   const displayedPacks = overview?.packs.filter((pack) => pack.visibility === 'user') ?? []
+  const installedIds = new Set(displayedPacks.map((pack) => pack.id))
+  const downloadableMods = market?.entries.filter((entry) => !installedIds.has(entry.id)) ?? []
 
   return (
     <div className={styles.root}>
@@ -426,7 +457,7 @@ export default function ModsPage(): ReactElement {
         )}
         {!!message && <p className={styles.stateText}>{message}</p>}
 
-        {overview !== null && isEmpty(displayedPacks) && (
+        {overview !== null && isEmpty(displayedPacks) && isEmpty(downloadableMods) && (
           <p className={styles.stateText}>{t('modsPage.empty')}</p>
         )}
 
@@ -442,6 +473,15 @@ export default function ModsPage(): ReactElement {
               onUninstall={(id) => uninstall(id, false)}
               onRevokePermission={revokePermission}
               onSettingChange={settingValues.setValue}
+            />
+          ))}
+          {downloadableMods.map((entry) => (
+            <MarketModCard
+              key={entry.id}
+              entry={entry}
+              busy={busy}
+              t={t}
+              onDownload={downloadOfficialMod}
             />
           ))}
         </div>

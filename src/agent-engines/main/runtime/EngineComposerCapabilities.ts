@@ -16,6 +16,7 @@ import { AppError } from '@velaros-ai/core/error'
 import { getEngineDescriptor } from './descriptors'
 import { EngineDriver } from './EngineDriver'
 import { resolveEngineErrorText } from './engineLocalizedText'
+import { getEnginePluginRuntimeDescriptor } from './pluginRuntimeDescriptor'
 import type { EngineComposerDeclaration, EngineId, EngineModelCatalog } from './types'
 
 const log = Log.tag('EngineComposerCapabilities')
@@ -85,7 +86,7 @@ export class EngineComposerCapabilityReader {
   private async probeModels(engineId: EngineId): Promise<EngineModelCatalog> {
     // 一次性 driver：只用来问目录，问完立刻关。会话 driver 归 EngineSessionService 独占，
     // 借它的实例来查目录会把「一条会话一个 driver」这条判决弄脏。
-    const driver = new EngineDriver(getEngineDescriptor(engineId))
+    const driver = new EngineDriver(getEnginePluginRuntimeDescriptor(engineId))
     try {
       return await driver.listModels()
     } catch (error) {

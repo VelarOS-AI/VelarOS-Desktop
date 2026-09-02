@@ -1,8 +1,11 @@
 import { type ReactElement, useState } from 'react'
+import { AgentEngineBrandIcon } from '@agent-engines/renderer/brand/AgentEngineBrandIcon'
+import { useAvailableAgentEnginePluginContributions } from '@agent-engines/renderer/hooks/useAvailableAgentEnginePluginContributions'
 import { SpinnerGapIcon } from '@phosphor-icons/react'
 import { Log } from '@velaros-ai/core'
 
 import { type WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'
+import type { AgentEngineId } from '@velaros/ipc'
 import { getWorkspaceSpaceDescriptor, WorkspaceSpaceIcon } from '@components/business/workspace'
 import { useEnterableWorkspaceSpaces } from '@hooks/workspace/useSpaceRuntimeGates'
 import { dispatchOnboardingWorkspaceDemoSelected } from '@utils/onboarding/onboardingInteractionEvents'
@@ -15,6 +18,7 @@ const log = Log.tag('chat-empty-placeholder')
 
 interface ChatEmptyPlaceholderProps {
   onLaunchWorkspace: (space: WorkspaceSpaceKindValue) => Promise<void>
+  onLaunchEngine: (engineId: AgentEngineId) => void
 }
 
 /**
@@ -23,6 +27,7 @@ interface ChatEmptyPlaceholderProps {
  */
 export function ChatEmptyPlaceholder({
   onLaunchWorkspace,
+  onLaunchEngine,
 }: ChatEmptyPlaceholderProps): ReactElement {
   const { t } = useI18n()
   const [launchingSpace, setLaunchingSpace] = useState<Nullable<WorkspaceSpaceKindValue>>(null)
@@ -30,6 +35,7 @@ export function ChatEmptyPlaceholder({
   // 启动页列表 = 注册表按「暴露档 + 运行门」筛出来的可新建集合（顺序即注册表顺序）。
   // 这里不再拼「常设三档 + 引擎特判」：那份拼装认不出后来新注册的 gated 空间。
   const visibleSpaces = useEnterableWorkspaceSpaces()
+  const engineContributions = useAvailableAgentEnginePluginContributions()
 
   const launchWorkspace = async (space: WorkspaceSpaceKindValue): Promise<void> => {
     if (launchingSpace) return
@@ -93,6 +99,27 @@ export function ChatEmptyPlaceholder({
                 </button>
               )
             })}
+            {engineContributions.map((engine) => (
+              <button
+                key={engine.pluginId}
+                type="button"
+                className={styles.workspaceButton}
+                data-space="engine"
+                disabled={!!launchingSpace}
+                onClick={() => onLaunchEngine(engine.engineId)}
+              >
+                <span className={styles.workspaceIcon} aria-hidden="true">
+                  <AgentEngineBrandIcon engineId={engine.engineId} size={17} />
+                </span>
+                <span className={styles.workspaceCopy}>
+                  <span className={styles.workspaceTitle}>{engine.displayName}</span>
+                  <span className={styles.workspaceHint}>
+                    {t('workspace.enginePluginStartHint', { engine: engine.displayName })}
+                  </span>
+                </span>
+                <span className={styles.workspaceArrow} aria-hidden="true" />
+              </button>
+            ))}
           </div>
 
           {launchFailed && (

@@ -162,6 +162,17 @@ function listSystemWorkspaceContexts(
   return currentSession?.workspaceContexts?.filter((context) => isUnboundSpace(context.space)) ?? []
 }
 
+/** 可新建集合之外，已存在的成员也必须继续可见，避免停用插件后历史会话从界面消失。 */
+function listVisibleSpaceKinds(
+  currentSession: LooseOptional<ChatSpaceSwitcherSessionContext>,
+  enterableSpaces: readonly WorkspaceSpaceKind[]
+): WorkspaceSpaceKind[] {
+  const spaces = new Set(enterableSpaces)
+  for (const context of currentSession?.workspaceContexts ?? []) spaces.add(context.space)
+  if (currentSession?.space) spaces.add(currentSession.space)
+  return [...spaces]
+}
+
 function getWorkspaceContextLabel(
   context: ChatSpaceSwitcherWorkspaceContextSummary,
   fallback: string
@@ -210,7 +221,8 @@ export function resolveChatSpaceSwitcherItems({
   t,
   workspace,
 }: ResolveChatSpaceSwitcherItemsInput): ChatSpaceSwitcherItem[] {
-  const enterableSpaceSet = new Set(enterableSpaces)
+  const visibleSpaces = listVisibleSpaceKinds(currentSession, enterableSpaces)
+  const visibleSpaceSet = new Set(visibleSpaces)
   const activeBrowserUrl = toNullable(workspace.activeBrowserSiteContext?.url)
   const isBrowserStartPageActive = !!workspace.isBrowserStartPageActive && !activeBrowserUrl
   const activeWorkspaceContext = getActiveWorkspaceContext(currentSession)
@@ -271,8 +283,8 @@ export function resolveChatSpaceSwitcherItems({
       targetUrl: toOptional(browserUrl),
       targetContextId: toOptional(activeBrowserWorkspaceContext?.id),
     },
-  ].filter((item) => enterableSpaceSet.has(item.space))
-  for (const space of enterableSpaces) {
+  ].filter((item) => visibleSpaceSet.has(item.space))
+  for (const space of visibleSpaces) {
     if (BaseWorkspaceSpaceKinds.has(space)) continue
     if (!isRootBoundSpace(space)) continue
     const contexts = listWorkspaceContextsForSpace(currentSession, space)
@@ -301,6 +313,8 @@ export function resolveChatSpaceSwitcherMenuActions({
   workspace,
 }: ResolveChatSpaceSwitcherItemsInput): ChatSpaceSwitcherMenuAction[] {
   const enterableSpaceSet = new Set(enterableSpaces)
+  const visibleSpaces = listVisibleSpaceKinds(currentSession, enterableSpaces)
+  const visibleSpaceSet = new Set(visibleSpaces)
   const activeBrowserUrl = toNullable(workspace.activeBrowserSiteContext?.url)
   const isBrowserStartPageActive = !!workspace.isBrowserStartPageActive && !activeBrowserUrl
   const activeWorkspaceContext = getActiveWorkspaceContext(currentSession)
@@ -314,7 +328,7 @@ export function resolveChatSpaceSwitcherMenuActions({
   const actions: ChatSpaceSwitcherMenuAction[] = []
 
   // 只列出真实存在的成员；空分类由末尾唯一的「添加工作区」负责创建，避免重复入口。
-  if (enterableSpaceSet.has(WorkspaceSpaceKind.System)) {
+  if (visibleSpaceSet.has(WorkspaceSpaceKind.System)) {
     listSystemWorkspaceContexts(currentSession).forEach((context) => {
       const active = context.id === activeMemberSessionId && !isBrowserWorkspaceActive
       actions.push({
@@ -327,17 +341,18 @@ export function resolveChatSpaceSwitcherMenuActions({
         targetContextId: context.id,
       })
     })
-    actions.push({
-      kind: 'add-system',
-      space: WorkspaceSpaceKind.System,
-      label: t('workspace.add'),
-      detail: t('workspace.add'),
-      active: false,
-      disabled: workspace.isMutating,
-    })
+    if (enterableSpaceSet.has(WorkspaceSpaceKind.System))
+      actions.push({
+        kind: 'add-system',
+        space: WorkspaceSpaceKind.System,
+        label: t('workspace.add'),
+        detail: t('workspace.add'),
+        active: false,
+        disabled: workspace.isMutating,
+      })
   }
   // Folder+Session 模型：每个项目成员会话 = 一个项目工作区；选中即切到该成员会话。
-  if (enterableSpaceSet.has(WorkspaceSpaceKind.Project)) {
+  if (visibleSpaceSet.has(WorkspaceSpaceKind.Project)) {
     listProjectWorkspaceContexts(currentSession).forEach((context) => {
       const active = context.id === activeMemberSessionId && !isBrowserWorkspaceActive
       actions.push({
@@ -358,7 +373,7 @@ export function resolveChatSpaceSwitcherMenuActions({
     })
   }
 
-  const browserContexts = enterableSpaceSet.has(WorkspaceSpaceKind.Browser)
+  const browserContexts = visibleSpaceSet.has(WorkspaceSpaceKind.Browser)
     ? listBrowserWorkspaceContexts(currentSession)
     : []
   // 一个会话一个浏览器工作区：下拉只列「浏览器成员会话」（每个成员 = 一个浏览器工作区，URL=当前页），
@@ -394,7 +409,7 @@ export function resolveChatSpaceSwitcherMenuActions({
       active: false,
       disabled: workspace.isMutating,
     })
-  for (const space of enterableSpaces) {
+  for (const space of visibleSpaces) {
     if (BaseWorkspaceSpaceKinds.has(space)) continue
     if (!isRootBoundSpace(space)) continue
     listWorkspaceContextsForSpace(currentSession, space).forEach((context) => {
@@ -413,7 +428,7 @@ export function resolveChatSpaceSwitcherMenuActions({
         targetContextId: context.id,
       })
     })
-    if (hasWorkspaceSpaceToolScope(space, 'engine')) {
+    if (enterableSpaceSet.has(space) && hasWorkspaceSpaceToolScope(space, 'engine')) {
       actions.push({
         kind: 'add-engine',
         space,

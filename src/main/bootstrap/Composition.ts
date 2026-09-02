@@ -21,10 +21,7 @@
 import { createWorkspaceRuntime } from '@main/host/composition/createWorkspaceRuntime'
 import { assembleFlaggedTasksMod } from '@mods/flagged-tasks/main'
 import { MemoryModId } from '@mods/memory/identity'
-import {
-  createMemoryRuntime,
-  SessionMemoryCaptureStore,
-} from '@mods/memory/main'
+import { createMemoryRuntime, SessionMemoryCaptureStore } from '@mods/memory/main'
 import { ProjectModId } from '@mods/project/identity'
 import { ProjectCodeIndexLifecycle } from '@mods/project/main/code/indexing/ProjectCodeIndexLifecycle'
 import { codeIntelligenceService } from '@mods/project/main/code/Runtime'
@@ -471,6 +468,10 @@ class MainComposition {
     account.appResourcePluginInstaller.registerRuntimeSynchronizer('claude-agent', async () => {
       if (!isAppResourcePluginAvailable('claude-agent'))
         await chatService.disposeEnginePluginRuntime('claude-code')
+    })
+    account.appResourcePluginInstaller.registerRuntimeSynchronizer('codex-agent', async () => {
+      if (!isAppResourcePluginAvailable('codex-agent'))
+        await chatService.disposeEnginePluginRuntime('codex')
     })
     account.appResourcePluginInstaller.registerRuntimeSynchronizer('chatgpt', async () => {
       if (isAppResourcePluginAvailable('chatgpt')) await externalAgentBridgeService.initialize()

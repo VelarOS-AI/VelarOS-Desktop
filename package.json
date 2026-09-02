@@ -1,6 +1,6 @@
 {
   "name": "velaros-desktop",
-  "version": "0.1.42",
+  "version": "0.1.43",
   "description": "VelarOS Desktop - Desktop runtime for VelarOS",
   "author": "VelarOS",
   "packageManager": "bun@1.4.0",
@@ -23,11 +23,12 @@
     "format": "prettier --write ."
   },
   "devDependencies": {
-    "@babel/core": "^8.0.1",
     "@anthropic-ai/claude-agent-sdk": "0.3.251",
-    "@lancedb/lancedb": "0.27.2",
+    "@babel/core": "^8.0.1",
     "@electron-toolkit/utils": "^4.0.0",
     "@electron/rebuild": "^4.2.0",
+    "@lancedb/lancedb": "0.27.2",
+    "@openai/codex-sdk": "0.152.1",
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.3",
     "@types/babel__core": "^7.20.5",
