@@ -6,7 +6,7 @@ const log = Log.tag('CliRuntimeError')
 
 /** CLI 执行错误详情。 */
 interface CliExecutionErrorDetails {
-  connectorId?: string
+  targetId?: string
   executable: string
   args?: readonly string[]
   cwd?: string
@@ -24,7 +24,7 @@ interface CliExecutionErrorDetails {
  * 携带 executable / 退出码 / stdout / stderr，便于把失败原因原样透传给 agent。
  */
 export class CliExecutionError extends Error {
-  readonly connectorId?: string
+  readonly targetId?: string
   readonly executable: string
   readonly args: string[]
   readonly cwd?: string
@@ -38,7 +38,7 @@ export class CliExecutionError extends Error {
   constructor(message: string, details: CliExecutionErrorDetails) {
     super(message)
     this.name = 'CliExecutionError'
-    this.connectorId = details.connectorId
+    this.targetId = details.targetId
     this.executable = details.executable
     this.args = [...(details.args ?? [])]
     this.cwd = details.cwd
@@ -52,7 +52,7 @@ export class CliExecutionError extends Error {
 
   public static fromResult(message: string, result: CliCommandResult): CliExecutionError {
     return new CliExecutionError(message, {
-      connectorId: result.connectorId,
+      targetId: result.targetId,
       executable: result.executable,
       args: result.args,
       cwd: result.cwd,
@@ -74,7 +74,7 @@ function formatErrorCode(error: Error): string {
 export function formatCliError(error: unknown): string {
   if (error instanceof CliExecutionError) {
     const parts = ['CliExecutionError']
-    if (error.connectorId) parts.push(`[connector=${error.connectorId}]`)
+    if (error.targetId) parts.push(`[target=${error.targetId}]`)
     if (isPresent(error.exitCode)) parts.push(`[exit=${error.exitCode}]`)
     if (error.timedOut) parts.push('[timeout]')
     if (error.aborted) parts.push('[aborted]')

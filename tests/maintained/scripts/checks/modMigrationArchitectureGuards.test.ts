@@ -253,27 +253,6 @@ describe('Mod migration architecture guard adaptations', () => {
     )
   })
 
-  test('rejects CLI connector service and settings implementations returning to Host', async () => {
-    await withFixture(
-      {
-        'src/main/desktop/Ipc.ts': 'const service = new CliConnectorService()\n',
-        'src/renderer/src/hooks/settings/useCliConnectorSettings.ts':
-          'export function useCliConnectorSettings() {}\n',
-      },
-      async (repositoryRoot) => {
-        const messages = await runChecks(repositoryRoot, [capabilityOwnershipBoundary])
-        expect(messages).toContainEqual(
-          expect.stringContaining(
-            'registry/service/marketplace runtime 已归 velaros.cli-connectors Mod'
-          )
-        )
-        expect(messages).toContainEqual(
-          expect.stringContaining('CLI Connectors renderer 已迁入官方 Mod')
-        )
-      }
-    )
-  })
-
   test('rejects Flagged Tasks service, tool and conversation card returning to Host', async () => {
     await withFixture(
       {

@@ -256,9 +256,6 @@ export enum IpcChannel {
   System_InstallAppResourcePlugin = 'system:install-app-resource-plugin',
   System_SetAppResourcePluginEnabled = 'system:set-app-resource-plugin-enabled',
   System_AppResourcePluginsChanged = 'system:app-resource-plugins-changed',
-  System_ListCliConnectors = 'system:list-cli-connectors',
-  System_InstallCliConnector = 'system:install-cli-connector',
-  System_CliConnectorsChanged = 'system:cli-connectors-changed',
   // Browser
   Browser_GetWorkspaceArtifacts = 'browser:get-workspace-artifacts',
   Browser_ManageUserScripts = 'browser:manage-user-scripts',

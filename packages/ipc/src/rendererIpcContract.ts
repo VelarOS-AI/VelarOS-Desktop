@@ -69,7 +69,6 @@ import type {
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactsOverview,
 } from '@velaros-ai/browser/core/contracts'
-import type { CliConnectorCatalog } from '@velaros-ai/cli'
 import type { Result } from '@velaros-ai/core/result'
 import type {
   MemoryDreamRunResult as MemoryTreeDreamRunSummary,
@@ -121,8 +120,6 @@ import type {
   DesktopUpdateState,
   SkillIdRequest,
   SystemInstallAppResourcePluginRequest,
-  SystemInstallCliConnectorRequest,
-  SystemListCliConnectorsRequest,
   SystemSetAppResourcePluginEnabledRequest,
 } from './contracts'
 import type {
@@ -621,13 +618,6 @@ export interface RendererIpcMethodTable {
   onAppResourcePluginsChanged: (listener: (catalog: AppResourcePluginCatalog) => void) => () => void
   /** 主进程侧改了配置（如 hook 控制面 config_op）后的失效通知；收到即重读，别沿用手上的快照。 */
   onConfigChangedExternally: (listener: (event: { key: 'chat' | 'system' }) => void) => () => void
-  listCliConnectors: (
-    request?: SystemListCliConnectorsRequest
-  ) => Promise<Result<CliConnectorCatalog>>
-  installCliConnector: (
-    request: SystemInstallCliConnectorRequest
-  ) => Promise<Result<CliConnectorCatalog>>
-  onCliConnectorsChanged: (listener: (catalog: CliConnectorCatalog) => void) => () => void
   getBrowserWorkspaceArtifacts: (
     sessionId: string,
     options?: { kind?: BrowserWorkspaceArtifactKind; limit?: number }
@@ -1055,9 +1045,6 @@ export interface RendererIpcApi {
     | 'setAppResourcePluginEnabled'
     | 'onAppResourcePluginsChanged'
     | 'onConfigChangedExternally'
-    | 'listCliConnectors'
-    | 'installCliConnector'
-    | 'onCliConnectorsChanged'
     | 'listSkills'
     | 'readSkill'
     | 'deleteSkill'

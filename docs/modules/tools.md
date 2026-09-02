@@ -37,22 +37,20 @@ Agent Mod Loader 生成一份原子的 `AgentModSurfaceSnapshot`。同一 genera
 | Memory / Knowledge | `@velaros-ai/memory` | `memory:*` / `knowledge:*` |
 | Scheduled Tasks | `src/mods/scheduled-tasks/main/tools/**` | `schedule:*` |
 | Flagged Tasks | `src/mods/flagged-tasks/main/tools/**` | `task:flag` |
-| CLI Connectors | `src/mods/cli-connectors/main/tools/**` | `cli.github:run` / `cli.lark:run` / `cli.gmail:run` |
 | Agent 机制 | `@velaros-ai/agent` | `agent:*`、`plan:*`、`goal:*`、`job:*`、`directive:*`、`tooling:*`、`context:*` |
 
 `@velaros-ai/development` 仅是 `project:query-code` 的内置语言服务实现库，不再拥有 Mod 或工具身份；
 CodeGraph 作为资源插件覆盖同一工具的增强 action。Desktop Host 仅保留真正跨 Mod 的工具装配、
 交互协议、渲染制品等产品壳能力。Flagged Tasks
-的交互卡/问题账本与 CLI connector 工具都归对应官方 Mod，不以“产品专属”为由留在 Host；
-CLI spawn/env/probe 这种被 Agent Engines 与 CLI Connectors 共同消费的进程原语则留在
-`src/main/ports/cli/**` 窄端口。
+的交互卡与问题账本归对应官方 Mod，不以“产品专属”为由留在 Host；
+Agent Engines 使用的 CLI spawn/env/probe 进程原语留在 `src/main/ports/cli/**` 窄端口。
 
 当前具体组合的唯一注册面：Memory、Web Search 与 Scheduled Tasks 在各自
 `manifest.ts` 声明 tools / toolCategories / skills，并在同 Mod `bindings` 绑定实体；
-Office、Flagged Tasks 与 CLI Connectors 从各自 Mod 声明工具、类别和权限；Computer Use
+Office 与 Flagged Tasks 从各自 Mod 声明工具、类别和权限；Computer Use
 只由 `computeruse` 插件 provider 注册工具和系统权限。
-Flagged Tasks 的账本/IPC/renderer 决策卡与 CLI Connectors 的 registry/settings/IPC 分别由
-同一 Mod 持有。`computeruse` 插件同时拥有 `computer:*` 注册面与平台 runtime 生命周期。
+Flagged Tasks 的账本、IPC 与 renderer 决策卡由同一 Mod 持有。`computeruse` 插件同时拥有
+`computer:*` 注册面与平台 runtime 生命周期。
 
 ## 注册与执行
 

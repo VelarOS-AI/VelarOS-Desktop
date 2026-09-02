@@ -230,7 +230,6 @@ rejected 态三处差别：卡边框换 `--status-red-soft`；诊断区**默认�
 | inactive（有其它 code 的诊断） | danger | 加载失败 |
 | trust bundled-official / marketplace-signed / local-dev | neutral（仅档 3）/ info / warning | 随包官方 / 市场签名 / 本地开发 |
 | 权限 granted | success | 已授权 |
-| 连接器 ready / unauthenticated / error / missing / checking | success / warning / danger / neutral / neutral+Spin | 已就绪 / 待登录 / 探测失败 / 未安装 / 检测中 |
 | 插件 installed / 下载中 / 失败 | success / info+Progress / danger | 已安装 / 下载中 / 安装失败 |
 | 技能·Agent 启停 | success / neutral | 已启用 / 已停用 |
 
@@ -313,7 +312,7 @@ definePage({
 | `model` | 模型 | 服务商 / 主模型 / 辅助模型 / 实时语音 | 不动 |
 | `memory` | 记忆 | 记忆库 / 采集与遗忘 / 召回（6 个内层 section 标 `level={2}`） | 见 §3.10 |
 | `agents` | 智能体 | 执行行为 / 自定义 Agent / **工具目录（吸收自 tools）** | 见下 |
-| `extensions` | 扩展 | 插件市场 / 技能 / CLI 连接器 / *声明了 domain 的 mod 设置* | 删 `InstalledExtensionsOverviewSection`，顶部保留一行入口 |
+| `extensions` | 扩展 | 插件市场 / 技能 / *声明了 domain 的 mod 设置* | 删 `InstalledExtensionsOverviewSection`，顶部保留一行入口 |
 | `permissions` | 隐私与权限 | 系统权限（OS 4 项）/ 工具确认策略（自 system 迁入）/ **扩展授权（权威可写）** | 扩容；顺带修 `CapabilityAutoApprovalNoticeCard` 那条跳过来找不到控件的死链 |
 
 **tab id 一个不改**（驳回改成 `general`/`privacy`）：`ProductManual.ts` 的 `settingsTab?: string` 是弱类型，改 id 不会编译红、只会让旧深链指向空位置；tour 锚点与文档也全写死字符串。改文案零风险、改 id 零收益。
@@ -339,7 +338,7 @@ definePage({
 
 本稿改法：
 
-1. `resolveSettingsTabRoute(tab): SettingsTabRouteId` **签名一字不动**，`tools → agents`、`plugins/connectors/skills → extensions` 照旧折叠。`mods` 在这张表里折向 `extensions`（一个安全的 tab 兜底，永不空白）。
+1. `resolveSettingsTabRoute(tab): SettingsTabRouteId` **签名一字不动**，`tools → agents`、`plugins/skills → extensions` 照旧折叠。`mods` 在这张表里折向 `extensions`（一个安全的 tab 兜底，永不空白）。
 2. 同文件新增 `resolveSettingsTabExternalRoute(tab): string | null`——`mods → '/mods'`，其余 `null`。两个函数共用同一份重定向数据，仍是单一判定源。
 3. **渲染层与主进程各自在导航入口先问外部路由**：`App.tsx` 解析 `?tab=` 时若拿到 `/mods` 就 `navigate('/mods')`，根本不交给 `SettingsPage`；`DesktopHookControlPlaneHandlers` 同法，`resolved` 如实回报 `{ page: 'mods' }`（**不撒谎**是这条闭集住 IPC 的初衷）。读侧折叠两处零改动。
 4. `SettingsTabRouteIds` 一个 id 都不删；`SettingsTabLabelKeys` **11 条全保留**，只改 6 个渲染 tab 的文案——保住「漏一个即编译红」这条既有保证（F1 的方案 A）。
@@ -442,7 +441,7 @@ definePage({
 
 **空态**：统一 `Empty imageSize="sm"` + L4 一行 + L5 一行 + 最多一个 `Button size="sm"` 放 `extra`，**渲染在 `SettingsCard` 内部**（容器与非空态一致是空态规范第一条）。二级空态：分组带内 0 条 → 整条分组带消失。
 
-**卡片密度两档**，判据 = 条目是否有独立生命周期：**设置表**（条目只是配置值，一卡多行）用于 system/model/memory/permissions；**实体卡**（条目能启停/删除/有状态）用于插件/技能/Agent/连接器/mod。工具 tab 的「一分类一卡」归入设置表 + `Disclosure surface="muted"`（该变体注释原文就写着为设置面板而设，至今零消费），不是第三档。
+**卡片密度两档**，判据 = 条目是否有独立生命周期：**设置表**（条目只是配置值，一卡多行）用于 system/model/memory/permissions；**实体卡**（条目能启停/删除/有状态）用于插件/技能/Agent/mod。工具 tab 的「一分类一卡」归入设置表 + `Disclosure surface="muted"`（该变体注释原文就写着为设置面板而设，至今零消费），不是第三档。
 
 四份逐字重复的实体卡 CSS 收敛成 Desktop 本地 `components/settings/layout/SettingsEntityCard.tsx` + 同名 module.css（不进 Platform：形态封闭门会判带 className 的新组件红，且它消费 Desktop 独有的产品语义）。**同一批还要收第二层重复（S-C6）**：`useInstalledExtensionsOverview` 的四套 `[...].filter(Boolean).join(' · ')` 加 `describePack` 是第五份；四个面板各自还留着自己的 meta 拼串。`SettingsEntityCard` 的 meta 插槽收 `ReactNode[]` 分段渲染（事实词灰字 + 状态词走 `SettingsStatus`），四家迁卡时一并换掉，否则卡片统一了、`·` join 还在五处。
 
@@ -486,9 +485,9 @@ definePage({
 
 15 格闭集 = Agent 九轴 + 壳六轴。**权限不算贡献轴、不计入贡献数**（它是安全事实，单列）。中文名住 `settings.modsAxis*`。分类**不给 mod 自定义**——第三方作者不用想「我该分几类」，200 个 mod 的详情结构逐字一致。
 
-**「装了多少个」的唯一口径**：单一 selector `selectInstalledModCount()` = `visibility === 'user'` 的 pack 数（含停用、不含 quarantine、不含 internal）。今天 `useInstalledExtensionsOverview` 内部四种口径全部作废（其中「探针未返回时三条连接器全算已装」是明确错报）。
+**「装了多少个」的唯一口径**：单一 selector `selectInstalledModCount()` = `visibility === 'user'` 的 pack 数（含停用、不含 quarantine、不含 internal）。`useInstalledExtensionsOverview` 内部的旧口径全部作废。
 
-**入口一行的措辞修正（R6）**：扩展 tab 顶部那行写 **`Mods · 已安装 N 个 →`**，不写「已安装 N 个扩展」——数字只数 mod pack，而这个 tab 里还装着插件/技能/连接器面板，用旧措辞会指向对不上的东西。
+**入口一行的措辞修正（R6）**：扩展 tab 顶部那行写 **`Mods · 已安装 N 个 →`**，不写「已安装 N 个扩展」——数字只数 mod pack，而这个 tab 里还装着插件/技能面板，用旧措辞会指向对不上的东西。
 
 ### 4.2 判据与决定权
 
@@ -523,7 +522,7 @@ export const ModSettingsDomains = [
 
 **保留 `agents`（K7）**：上一版要摘掉它，理由「工具目录由轴投影、不接受手工分区」不成立——工具目录是 builtin 贡献，与 mod 能否往这个领域贡献自己的分区是两件事。今天 `agents` 在闭集内且是真渲染 tab，摘掉会让已装第三方 mod 的设置在升级后**从设置页消失**。
 
-**移除 `skills` / `connectors`**：它们今天在闭集内、却在重定向表里被折走，mod 声明它们会得到「点了 tab 跳走、分区永不渲染」的死路。改成 `satisfies readonly SettingsTabRouteId[]` 的显式渲染集子集后，**bug 被契约结构消灭**，不需要加门。（`DefaultModSettingsDomain` 常量随之删除。）
+**移除 `skills`**：它在闭集内、却在重定向表里被折走，mod 声明它会得到「点了 tab 跳走、分区永不渲染」的死路。改成 `satisfies readonly SettingsTabRouteId[]` 的显式渲染集子集后，**bug 被契约结构消灭**，不需要加门。（`DefaultModSettingsDomain` 常量随之删除。）
 
 不做的 DSL 扩展：`label` 的 i18n 映射（见 §10-6）；第五第六种字段类型（DSL 的价值恰在它小到可以被搜索、被重置、被同步）。
 
@@ -638,7 +637,7 @@ export const ModSettingsDomains = [
 验收：账户菜单可进；四类实体卡视觉一致；`navigate --page mods --mod velaros.browser` 可达并截图自证。
 
 **批 5 · 设置页 IA 重组（desktop 簇）** — tab 6 格、hook 四处闭集、`resolveSettingsTabExternalRoute` 双侧接线、section 改名、tab 条重排、`ModsSettingsSection` 与 overview section 删除、工具目录默认常驻、tour 锚点 `settings-tab-plugins/skills` 重指 `extensions` 并改对应 tour 步（今天这两个锚点已死——`SettingsTabsFrame` 只给可见 tab 产出 `data-tour-id`，而这三格零贡献被滤掉，6 步高亮框已降级居中）、四处文档 + `ProductManual` 正文。
-验收：冷启动 `/settings?tab=mods` 落 `/mods`；`--tab tools` 落 agents；`--tab skills/plugins/connectors` 落 extensions；6 tab 全有内容、无装配期 throw；旧设置深链与界面一致。
+验收：冷启动 `/settings?tab=mods` 落 `/mods`；`--tab tools` 落 agents；`--tab skills/plugins` 落 extensions；6 tab 全有内容、无装配期 throw；旧设置深链与界面一致。
 
 **批 6 · 机械门（infra 簇，单独提交）** — **必须排在批 5 之前**改探针⑤（否则批 5 一合并当场红在 infra 簇，而 infra 与 desktop 不能同笔提交），门 2/3 可在批 5 之后。
 验收：故意退化一处（加回 `[data-slot=` 的 width 补丁）能被红。
@@ -652,7 +651,7 @@ export const ModSettingsDomains = [
 1. **不让 mod 建设置页 tab。** 理由改为诚实版：产品判断（导航一致性、200 mod 时顶栏噪音、VS Code 先例），不是技术不可能。列入 §11-1。
 2. **不加 `declaredPermissions` 与「授权」按钮。** 交付即恒空（`AgentModPackStore` 给随包 mod 硬写 `permissions: []`，reader 不取 `module.permissions`），且无 grant IPC。恒空字段配恒不渲染的按钮，会让下一个读契约的人以为链路已通。
 3. **不加 `homepage`。** 同上：manifest 今天没有这个字段。
-4. **不把 App 资源插件归并成 mod；CLI 连接器能力归 `velaros.cli-connectors`。** 插件产物是二进制/venv/浏览器运行时，仍由资源插件安装器管理。CLI Connectors Mod 管理的是 connector registry、工具、设置与 IPC，不把用户本机 CLI 冒充成 `.velarmod` 产物，也不接管 CLI 自身的安装/卸载生命周期；实际 spawn/probe 继续复用 Host `src/main/ports/cli/**` 窄端口。
+4. **不把 App 资源插件归并成 mod。** 二进制、venv、浏览器运行时与外部 SDK 仍由资源插件安装器管理。
 5. **不在 Mods 页之外再列一份 mod 清单。** 扩展 tab 顶部保留**一行**入口（`Mods · 已安装 N 个 →`），数字由唯一 selector 出。一行不是镜像，是入口。
 6. **不给 mod 文案加 i18n 映射（v1）。** 要改协议层 + 解析器 + 探针三处，而今天真声明 `ui.settings` 的 mod 只有 remote-host 一个、4 个字段。v2 用宽容原语 `label: string | Record<AppLocale, string>` 一次性解决。
 7. **不写 `docs/mod-diagnostics.md` 逐 code 一节（v1）。** 上游过半诊断今天没有 code（两个宽容解析器是手写中文句子），v1 只给两个粗粒度 code，逐条归档等有第三方作者时再做。
@@ -704,10 +703,6 @@ Claude Agent 与 ChatGPT。
 它们的新安装产物统一进入 VelarOS 组织级共享资源根；每个产品保留自己的启停配置与缓存，
 但 Desktop 与 Workbench 不各自复制一份 CodeGraph。
 Computer Use 的工具、类别、权限与 runtime 全部由 `computeruse` 插件持有，不再建立同名 Mod。
-CLI 连接器继续表示“探测并接入用户本机已有 CLI”，现在由标准官方 Mod
-`velaros.cli-connectors` 注册 connector registry、tools、settings 与 IPC；这不意味着把
-被探测的外部 CLI 伪装成插件或 Mod 安装。共享 CLI process port 仍属于 Host。
-
 ---
 
 ## 十三、技能与自定义 Agent 并入 mod 规范（2026-08-07 追加，用户拍板）
@@ -811,7 +806,3 @@ mod 自称 `bundled-official`。宿主持有、模块无法命名的只有 `call
 4. **组合能力不再有 Host 静态副本。** Memory / Web Search / Scheduled Tasks 的
    tools + toolCategories + skills 来自各自 manifest/bindings；Office 的文档预览来自
    `codeViewerPreviewRenderers`；Computer Use 的工具与系统权限来自其插件 provider。
-5. **CLI 页签与 CLI Connectors Mod 是同一个生命周期。** `connectors` 已恢复为独立的
-   「CLI」tab，不再重定向到通用「扩展」；设置贡献按主进程激活报告物化，Mod 停用、拒载或
-   激活快照未知时页面入口与内容都消失。工具由 Agent Mod Loader 摘除，常驻 IPC 即使被陈旧
-   renderer 调到也会再次回查 `velaros.cli-connectors` 激活态并 fail closed。

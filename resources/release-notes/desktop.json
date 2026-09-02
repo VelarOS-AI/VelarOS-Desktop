@@ -3,6 +3,26 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.45",
+      "releasedAt": "2026-09-02",
+      "title": {
+        "zh": "扩展能力精简",
+        "en": "Streamlined extensions"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "清理 CLI Connectors 的 Mod、工具、设置与 IPC 注册链，保持扩展管理入口单一。"
+        ],
+        "en": [
+          "Consolidated extension management by removing the CLI Connectors Mod, tools, settings, and IPC registration chain."
+        ]
+      }
+    },
+    {
       "version": "0.1.44",
       "releasedAt": "2026-09-02",
       "title": {

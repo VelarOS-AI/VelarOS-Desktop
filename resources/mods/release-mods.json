@@ -6,7 +6,6 @@
     "velaros.web-search": false,
     "velaros.image-generation": false,
     "velaros.video-generation": false,
-    "velaros.cli-connectors": false,
     "velaros.scheduled-tasks": false
   }
 }

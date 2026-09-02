@@ -73,7 +73,6 @@ import type {
   BrowserViewportResult,
   BrowserWorkspaceArtifactsOverview,
 } from '@velaros-ai/browser/core/contracts'
-import type { CliConnectorCatalog } from '@velaros-ai/cli'
 import type { Result } from '@velaros-ai/core/result'
 import type {
   MemoryDreamRunResult as MemoryTreeDreamRunSummary,
@@ -303,15 +302,6 @@ export interface IpcEventContract<Payload> {
 
 export interface SystemInstallAppResourcePluginRequest {
   id: AppResourcePluginId
-}
-
-export interface SystemInstallCliConnectorRequest {
-  id: string
-}
-
-export interface SystemListCliConnectorsRequest {
-  /** 显式刷新：重探全部连接器；缺省则复用缓存（首次会自动探一次）。 */
-  refresh?: boolean
 }
 
 export interface SkillIdRequest {
@@ -829,14 +819,6 @@ export type IpcRequestContracts = {
     SystemSetAppResourcePluginEnabledRequest,
     Result<AppResourcePluginCatalog>
   >
-  [IpcChannel.System_ListCliConnectors]: IpcRequestContract<
-    SystemListCliConnectorsRequest,
-    Result<CliConnectorCatalog>
-  >
-  [IpcChannel.System_InstallCliConnector]: IpcRequestContract<
-    SystemInstallCliConnectorRequest,
-    Result<CliConnectorCatalog>
-  >
   [IpcChannel.Browser_GetWorkspaceArtifacts]: IpcRequestContract<
     DesktopBrowserWorkspaceArtifactsRequest,
     Result<BrowserWorkspaceArtifactsOverview>
@@ -1106,7 +1088,6 @@ export type IpcEventContracts = {
   [IpcChannel.System_BackgroundTasksChanged]: IpcEventContract<SystemBackgroundTasksChangedEvent>
   [IpcChannel.Config_ChangedExternally]: IpcEventContract<{ key: 'chat' | 'system' }>
   [IpcChannel.System_AppResourcePluginsChanged]: IpcEventContract<AppResourcePluginCatalog>
-  [IpcChannel.System_CliConnectorsChanged]: IpcEventContract<CliConnectorCatalog>
   [IpcChannel.Skill_Changed]: IpcEventContract<DesktopSkillSummary[]>
   [IpcChannel.Skill_MarketChanged]: IpcEventContract<DesktopModMarketCatalog>
   [IpcChannel.CustomAgent_Changed]: IpcEventContract<DesktopCustomAgentDescriptor[]>

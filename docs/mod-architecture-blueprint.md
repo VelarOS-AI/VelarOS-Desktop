@@ -31,13 +31,13 @@
 > 只做产品装配。模块 Host 不拥有领域 manifest 或 extension API。
 
 > **Desktop 实施基线**：官方 Mod 源码闭集是 `system`、`project`、`browser`、
-> `memory`、`web-search`、`office`、`scheduled-tasks`、`flagged-tasks`、`cli-connectors`。
+> `memory`、`web-search`、`office`、`scheduled-tasks`、`flagged-tasks`。
 > 每个目录都强制持有 identity / manifest / main / renderer
 > 三个注册点，空轴也明确注册，不以特殊 import 替代。Memory、Web Search 与 Scheduled
 > Tasks 的 tools / toolCategories / skills 由 manifest 声明并由 bindings 绑定；Office 同时
 > 贡献 tools 与 `codeViewerPreviewRenderers`。Computer Use 的工具、权限和平台 runtime 统一归属
 > `computeruse` 插件。Flagged Tasks 拥有 `task:flag`、问题账本服务、IPC
-> 与 `flaggedTaskSuggestion` 对话建议卡（不是待办/定时任务）；CLI Connectors 拥有 connector registry、tools、settings 与 IPC。
+> 与 `flaggedTaskSuggestion` 对话建议卡（不是待办/定时任务）。
 > 代码理解是 Project Mod 的内置能力；`@velaros-ai/development` 仅保留可复用语言服务运行时，
 > CodeGraph 安装后增强同一个 `project:query-code` 工具，不形成第二个 Mod 或工具身份。
 > Kernel/Agent loop/chat/execution/security/storage、资源插件安装器、Mod Loader 与共享 CLI
@@ -66,7 +66,7 @@
 
 ### 1.1 三阶段演变
 - **阶段一(硬编码)**:system/project/browser 三空间以枚举 `WorkspaceSpaceKind` 贯穿全仓,今仍有大量具体分派点(重灾区:会话成员身份 system=序号/project=路径/browser=URL 散写在 chatSessionFactories/Persistence、切换器 chatSpaceSwitcherModel、scheduler、memoryScope、onboarding)。**注:方案不再引用「约 400 处/127 文件」这类未经机械口径界定的数字——迁移里以棘轮基线(见 3.6)机械计数为准。**
-- **阶段二(声明式碎片自发生长)**:toolSpacePolicy(工具↔空间规则表)、PromptFeatureManifest(执行模式声明)、definePage(路由注册)、TourDefinition(引导声明)、skills 文件式、CliConnectorDefinition、AppResourcePlugin——地基已铺半张,但彼此孤立,无共用 manifest。
+- **阶段二(声明式碎片自发生长)**:toolSpacePolicy(工具↔空间规则表)、PromptFeatureManifest(执行模式声明)、definePage(路由注册)、TourDefinition(引导声明)、skills 文件式、AppResourcePlugin——地基已铺半张,但彼此孤立,无共用 manifest。
 - **教训实锤**:browser 空间「声明 space vs 运行态推断」双脑分裂→工具全隐身死锁(ToolContext.ts isBrowserModeActive 合取)。空间判定不单源,三空间就打架;mod 化不先单源则 bug 面 ×N。**修正认知(评审 C9):这条死锁病灶的真身是 ToolContext 里的运行态推断,不是被冻结的「七门决策模型」——后者是发现层的诊断投影,不是空间判定引擎。收敛病灶必须单独排期(见 M0)。**
 - **阶段三(用户定调,2026-07-19)**:万物皆 mod 的个人 AIOS。官方设计内核+维护壳,一切功能作为 mod 声明并经注册机组合;设置页变 mod 注册表;开放 modApi;内置三空间自身也走 mod 注册。
 
@@ -141,7 +141,7 @@ Agent 模块、能力模块和产品壳。旧 ModManifest 必须迁移为
 
 ### 裁决 6 — 官方功能自食狗粮(v2 按轴分层验收)
 **【v2 修正 C1/C4】** 第一轮实锤:「官方外部同构、唯一区别签名信任级」在壳层原样失效——壳级贡献(pages/settings 渲染器/surfaces)携带 React 组件引用,是编译进 renderer 的代码,不是数据;外部 mod 贡献 UI 需要 renderer 侧代码加载+沙箱(VS Code 为此造了 extension host + webview 整套)。裁决按轴分层:
-- **能力模块轴**(tools/toolCategories/promptFeatures/skills/connectors/providers/hookCommands/
+- **能力模块轴**(tools/toolCategories/promptFeatures/skills/providers/hookCommands/
   schedulerTasks/turnContextSources):由 Agent 与相应能力 owner module 校验和派发；验收铁标 =
   **删除专有代码路径、纯 manifest 数据 + 白名单内钩子重建**。
 - **壳级 UI 轴**(pages/settings 自定义渲染器/surfaces/**tours【v4 归入】**):v1 **显式 bundled-only**;官方 mod 仍走「硬编码引用→注册表收集」;验收铁标=**硬编码引用路径删除、经注册表收集重建**。外部 mod 的 UI 扩展机制(代码加载/沙箱/React 版本契约)**另立项**,进待裁决,不进 v1。
@@ -203,12 +203,10 @@ Mod，正式发行默认不携带，只有通过统一发布/安装链进入当�
 Memory、Web Search 与 Office 当前作为标准能力 Mod 随产品装配：
 用户调整它们的功能设置或资源可用性，不通过 Mods 页停用 Agent 主链所依赖的
 标准能力包。Computer Use 只有 `computeruse` 插件身份，插件启用后注册工具、权限与 runtime。
-Flagged Tasks 与 CLI Connectors 当前同样是隐藏的必需官方 Mod。
+Flagged Tasks 当前是隐藏的必需官方 Mod。
 Flagged Tasks 的 `task:flag`、账本 runtime/storage、Flagged Task IPC 与 renderer
-`flaggedTaskSuggestion` 对话卡必须由 `velaros.flagged-tasks` 同一身份注册；CLI Connectors 的 registry、
-工具、设置 renderer 与连接器 IPC 必须由 `velaros.cli-connectors` 同一身份注册。两者只能消费
-Host 已有的 Agent/Kernel/chat 主链及 `src/main/ports/cli/**` 共享 CLI 进程端口，不能各自复制
-执行循环、会话权威或 spawn/probe 基建。
+`flaggedTaskSuggestion` 对话卡必须由 `velaros.flagged-tasks` 同一身份注册。它只能消费
+Host 已有的 Agent/Kernel/chat 主链，不能复制执行循环或会话权威。
 
 ---
 
@@ -256,7 +254,7 @@ ModManifest {
   locale?: <mod 自带文案包>                    // i18n 字段形状 v1 定,运行时合并链随 M5(裁决 C10/3.8)
   contributes: {
     // —— 能力模块轴（由 Agent 与相应 owner module 校验、派发）——
-    tools?, toolCategories?, connectors?, providers?, promptFeatures?, skills?,
+    tools?, toolCategories?, providers?, promptFeatures?, skills?,
     hookCommands?, schedulerTasks?,
     turnContextSources?,                     // Agent/Context 模块轴；信封与 rendererVisible 语义进 Agent protocol
     spaces?,                                  // 【v3】混合轴:数据部分 kernel-isomorphic,
@@ -269,7 +267,7 @@ ModManifest {
   // 【v3】depends/conflicts 不预置:M5 前零消费者,需要时靠 manifestSchemaVersion 平滑加(裁决4)
 }
 ```
-关键约束:每轴复用现成契约(ToolProvider/PromptFeatureManifest/TourDefinition/definePage/CliConnectorDefinition/toolSpacePolicy 规则),manifest 是聚合器;贡献点是**封闭集合**由官方演进,mod 不能发明新贡献点;代码钩子只存在于 tool handler / hook command handler / provider 注入(fail-closed)/ **壳级组件引用(bundled-only 第四类,裁决7)** 四处。**【v4 补】** 加上裁决 9 的拦截 seam 挂接与开放数据面 custom entry/message,构成完整贡献面,但 seam 与数据面仍是**封闭机制集合**(约 15 个钩子 + 两条数据通道),mod 只能挂接不能发明新钩子。
+关键约束:每轴复用现成契约(ToolProvider/PromptFeatureManifest/TourDefinition/definePage/toolSpacePolicy 规则),manifest 是聚合器;贡献点是**封闭集合**由官方演进,mod 不能发明新贡献点;代码钩子只存在于 tool handler / hook command handler / provider 注入(fail-closed)/ **壳级组件引用(bundled-only 第四类,裁决7)** 四处。**【v4 补】** 加上裁决 9 的拦截 seam 挂接与开放数据面 custom entry/message,构成完整贡献面,但 seam 与数据面仍是**封闭机制集合**(约 15 个钩子 + 两条数据通道),mod 只能挂接不能发明新钩子。
 
 **【v3 注:permissions 的 enforcement 现实】** 取证 access-decision.ts:七门(catalog/capability/runtime/security/approval/residency/plugin)的输入只有 categoryAllowed/role/runtimeAvailable/requiresApproval,无任何 capability-scope 字段,且 securityGate() 直接 `return 'granted'`(空门)。故 manifest.permissions **不能声称「走七门」**——七门管的是工具类别可见性,不 enforce mod 能力 scope。真正的能力 enforcement 是裁决 8 明列的「尚未建的层」,随 M5;v1 permissions 仅作声明与审计元数据。
 
@@ -463,7 +461,7 @@ mod 壳级/descriptor 文案不能全走编译期闭集 MessageKey。manifest �
 | 2b | 设置页 | 中 | 3.5:拆 config 分片 + settings 注册表 + 迁移器;命名口径已在 M0 定 |
 | 2b | scheduler/辅助工具面 | 近(VelaTool + ctx.scheduling) | 工具集+能力接口+存储命名空间入 manifest |
 | 2c | 三工作区 | 中(SpaceContribution) | 每空间一官方 mod;**并入 memoryScope 收编**(M0 推迟至此,前提=记忆重构已 landing);验收=裁决6空间轴双条件(棘轮归零 + 影子第四空间实验用非持久化/复用 system 分区) |
-| 2c | skills/connectors/插件闭集 | 近 | 三 registry 归一 manifest 轴;AppResourcePlugin 闭集→开放注册表(**签名/版本化寻址/回滚在拆浏览器仓时落地【v4】**) |
+| 2c | skills/插件闭集 | 近 | registry 归一 manifest 轴;AppResourcePlugin 闭集→开放注册表(**签名/版本化寻址/回滚在拆浏览器仓时落地【v4】**) |
 | 2d | hooks 能力层 | 最深(union+adapters+switch 三处) | 每命令一贡献点(kind+schema+handler+gate);此步定义 mod RPC 贡献协议 |
 | 2d | workbench 编辑器 | 深(对外面已收敛为 工具+surface+页面) | 三轴贡献声明再注册为「project 空间官方 mod」;编辑器/引擎运行时主体不动(裁决2#9) |
 
@@ -628,7 +626,7 @@ lockfile 格式 + 官方默认整合包(= 当前完整产品形态,最好的自�
 
 | 扩展系统 | 现状 | 轴归属 | 收敛时机 |
 | --- | --- | --- | --- |
-| **skills** | `storage/skills/*.md` 文件式独立系统,自有 descriptor / 按需注入 / 市场页 | `agent` 节 `skills` 轴 | 随 **M2c**「skills/connectors/插件闭集」批(该批原本就要把三 registry 归一) |
+| **skills** | `storage/skills/*.md` 文件式独立系统,自有 descriptor / 按需注入 / 市场页 | `agent` 节 `skills` 轴 | 随 **M2c**「skills/插件闭集」批 |
 | **自定义 agent** | 文件式 subagent 定义 + dispatch,独立定义面 | `agent` 节 `subAgentTypes` 轴 | 随 **M2c** 同批(与 skills 同一 registry 归一工位) |
 | **插件市场 / AppResourcePlugin** | 固定 id 闭集 + latest-only、无签名、无回滚的安装器 | **唯一安装器**(版本化寻址 + 签名 + 回滚)+ 唯一注册表 | 安装器基建随**第一个非 bundled 消费者**落地(v4 修订 3 的时点判决不变);id 闭集开放化随 **M2c** |
 | **agent pack** | `velaros.agent.mod.json` + Kernel ModStore 持久状态,自成一套 pack 面 | 折叠进分节单文件 `velaros.mod.json` 的 `agent` 节 | 随 **§8.3 落地批**——manifest 一分节,该系统即消失 |

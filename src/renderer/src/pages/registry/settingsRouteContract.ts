@@ -30,7 +30,6 @@ const SettingsTabLabelKeys = {
   model: 'settings.tabModel',
   memory: 'settings.tabMemory',
   plugins: 'settings.tabPlugins',
-  connectors: 'settings.tabConnectors',
   extensions: 'settings.tabExtensions',
   tools: 'settings.tabTools',
 } as const satisfies Record<SettingsTab, MessageKey>
@@ -59,7 +58,6 @@ export const SettingsDomainOrder = SettingsTabRouteDefinitions.map(
  */
 export const ConditionalSettingsDomains = [
   'memory',
-  'connectors',
   'extensions',
 ] as const satisfies readonly SettingsTab[]
 

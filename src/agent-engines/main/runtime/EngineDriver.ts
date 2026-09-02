@@ -13,7 +13,7 @@
 import {
   type CliProbeResult,
   type CliRunner,
-  probeCliConnector,
+  probeCliTarget,
   runCliCommand,
 } from '@main/ports/cli'
 import { toNullable } from '@velaros-ai/core'
@@ -43,9 +43,7 @@ const EngineLoginTimeoutMs = 600_000
 /**
  * 把声明的 setup 步骤投影成引导信封：按当前平台过滤命令，去掉平台标注。
  *
- * 读的是 `descriptor.setup`（多语）而**不是** `connector.setup`——后者已从
- * `EngineConnectorDefinition` 结构性删除（判据见 types.ts）：CLI 连接器那一份引导是给 agent 看的
- * 成品单语字符串，这一份直通就绪卡，必须每种语言一份。
+ * 安装与鉴权引导只保留在 `descriptor.setup` 这一处，并以多语文案直通就绪卡。
  */
 function toSetupGuidance(
   action: EngineSetupGuidance['action'],
@@ -96,11 +94,10 @@ export class EngineDriver {
   /**
    * 探测引擎的安装与鉴权就绪度，并附上该状态下的自救引导。
    *
-   * 纯组合：探针语义与 `connectors/cli` 逐字一致（missing/error/available/unauthenticated/ready），
-   * 引擎侧不另立一套状态词——两套词表一定会漂。
+   * 纯组合：引擎统一使用 missing/error/available/unauthenticated/ready 这一套探针状态。
    */
   public async probe(): Promise<EngineProbeReport> {
-    const probe = await probeCliConnector(this.descriptor.connector, this.runner)
+    const probe = await probeCliTarget(this.descriptor.connector, this.runner)
     return {
       engineId: this.descriptor.id,
       engineName: this.descriptor.name,
@@ -134,7 +131,7 @@ export class EngineDriver {
       })
 
     await this.runner({
-      connectorId: connector.id,
+      targetId: connector.id,
       executable: connector.executable,
       args: loginArgs,
       // 浏览器那一跳是人在操作：超时按「人去点授权」的节奏给，不按命令行的 60s。

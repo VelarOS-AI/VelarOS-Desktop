@@ -1,5 +1,4 @@
 import { BrowserModId } from '@mods/browser/identity'
-import { CliConnectorsModId } from '@mods/cli-connectors/identity'
 import { FlaggedTasksModId } from '@mods/flagged-tasks/identity'
 import { DesktopOfficialModIds } from '@mods/identityCatalog'
 import { ImageGenerationModId } from '@mods/image-generation/identity'
@@ -33,10 +32,6 @@ const OfficialModPresentationKeysById = Object.freeze({
   [BrowserModId]: {
     title: 'modsPage.officialMods.browser.title',
     description: 'modsPage.officialMods.browser.description',
-  },
-  [CliConnectorsModId]: {
-    title: 'modsPage.officialMods.cliConnectors.title',
-    description: 'modsPage.officialMods.cliConnectors.description',
   },
   [FlaggedTasksModId]: {
     title: 'modsPage.officialMods.flaggedTasks.title',

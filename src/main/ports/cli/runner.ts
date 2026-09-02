@@ -15,7 +15,7 @@ const CLI_FORCE_KILL_DELAY_MS = 1_000
 /**
  * 合并 spawn 环境变量。
  *
- * 基座用登录 shell 抓到的真实环境（含用户 PATH），再叠加 connector 声明的 env。
+ * 基座用登录 shell 抓到的真实环境（含用户 PATH），再叠加调用方声明的 env。
  * value 显式缺省时删除该键。
  */
 export async function getCliSpawnEnv(
@@ -33,7 +33,7 @@ export async function getCliSpawnEnv(
 }
 
 /**
- * 多个官方 Mod 共用的 argv CLI 执行端口。
+ * 外部 Agent 引擎共用的 argv CLI 执行端口。
  *
  * 刻意不经过 shell 字符串拼接：参数以数组直传，避免命令注入。
  * 环境来自登录 shell（复用 ShellEnv 缓存），因此 Electron 缺失 PATH 时也能找到 CLI。
@@ -48,7 +48,7 @@ export const runCliCommand: CliRunner = async (
 
   if (request.signal?.aborted) {
     throw new CliExecutionError('CLI 命令在启动前已被取消。', {
-      connectorId: request.connectorId,
+      targetId: request.targetId,
       executable: request.executable,
       args,
       cwd: request.cwd,
@@ -115,7 +115,7 @@ export const runCliCommand: CliRunner = async (
       settle(() => {
         reject(
           new CliExecutionError(`启动 CLI 命令失败：${formatCliError(error)}`, {
-            connectorId: request.connectorId,
+            targetId: request.targetId,
             executable: request.executable,
             args,
             cwd: request.cwd,
@@ -129,7 +129,7 @@ export const runCliCommand: CliRunner = async (
 
     child.once('close', (exitCode) => {
       const result: CliCommandResult = {
-        connectorId: request.connectorId,
+        targetId: request.targetId,
         executable: request.executable,
         args,
         cwd: request.cwd,

@@ -370,9 +370,6 @@ export const rendererIpc = {
     onAppResourcePluginsChanged: (listener) =>
       onIpc(IpcChannel.System_AppResourcePluginsChanged, listener),
     onConfigChangedExternally: (listener) => onIpc(IpcChannel.Config_ChangedExternally, listener),
-    listCliConnectors: (request?) => invokeIpc(IpcChannel.System_ListCliConnectors, request ?? {}),
-    installCliConnector: (request) => invokeIpc(IpcChannel.System_InstallCliConnector, request),
-    onCliConnectorsChanged: (listener) => onIpc(IpcChannel.System_CliConnectorsChanged, listener),
     listSkills: (request?: SkillListRequest) => invokeIpc(IpcChannel.Skill_List, request),
     readSkill: (request) => invokeIpc(IpcChannel.Skill_Read, request),
     deleteSkill: (request) => invokeIpc(IpcChannel.Skill_Delete, request),

@@ -38,17 +38,6 @@ const RetiredMainBusinessDirectories = [
   'src/main/workspace',
 ] as const
 
-const RetiredRendererBusinessFiles = [
-  'src/renderer/src/components/settings/sections/CliConnectorMarketplacePanel.tsx',
-  'src/renderer/src/hooks/settings/useCliConnectorSettings.ts',
-  'src/renderer/src/styles/components/settings/CliConnectorMarketplacePanel.module.css',
-] as const
-
-const CliConnectorsHostImplementationPattern =
-  /\b(?:DEFAULT_CLI_CONNECTORS|CliConnectorService|CliConnectorRegistry|registerCliConnectorIpc)\b/u
-const CliConnectorsRendererImplementationPattern =
-  /\b(?:CliConnectorMarketplacePanel|useCliConnectorSettings)\b/u
-
 /** Renderer 壳只做公共组合；这些旧目录的业务实现已经归各自 Mod renderer。 */
 const RetiredRendererBusinessDirectories = [
   'src/renderer/src/components/business/git',
@@ -158,23 +147,6 @@ const capabilityOwnershipBoundary = defineCheck({
         const relativePath = normalizePathSeparators(relative(context.rootDir, file))
         if (
           relativePath.startsWith('src/main/') &&
-          !relativePath.startsWith('src/main/ports/cli/') &&
-          CliConnectorsHostImplementationPattern.test(source)
-        ) {
-          section.add(
-            `${relativePath}: CLI connector registry/service/marketplace runtime 已归 velaros.cli-connectors Mod；Host 只能保留 src/main/ports/cli 公共进程端口。`
-          )
-        }
-        if (
-          relativePath.startsWith('src/renderer/') &&
-          CliConnectorsRendererImplementationPattern.test(source)
-        ) {
-          section.add(
-            `${relativePath}: CLI Connectors 设置实现只能位于 src/mods/cli-connectors/renderer，由 rendererCatalog 注册。`
-          )
-        }
-        if (
-          relativePath.startsWith('src/main/') &&
           FlaggedTasksHostImplementationPattern.test(source)
         ) {
           section.add(
@@ -272,11 +244,6 @@ const capabilityOwnershipBoundary = defineCheck({
     for (const retiredFile of RetiredMainBusinessFiles) {
       if (!existsSync(resolve(context.rootDir, retiredFile))) continue
       section.add(`${retiredFile}: 该实现已迁入独立 Mod，不得在 Desktop main Host 中重建。`)
-    }
-
-    for (const retiredFile of RetiredRendererBusinessFiles) {
-      if (!existsSync(resolve(context.rootDir, retiredFile))) continue
-      section.add(`${retiredFile}: CLI Connectors renderer 已迁入官方 Mod，不得在 Host 中重建。`)
     }
 
     for (const retiredFile of RetiredFlaggedTasksRendererFiles) {

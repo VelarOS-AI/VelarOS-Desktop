@@ -241,8 +241,7 @@ orphaned-but-preserved 保留。
 
 设置分组默认只在 Mods 管理页该 Mod 名下出现；可以：
 
-- 通过 `domain` 额外投影到 `preferences`、`system`、`permissions`、`model`、`memory`、
-  `connectors` 或 `extensions`；
+- 通过 `domain` 额外投影到 `preferences`、`permissions`、`model`、`memory` 或 `extensions`；
 - 通过 `ownTab: true` 创建 `mod.<modId>` 设置标签；
 - 读写 `mods.<modId>.<key>` 自己的设置分片。
 

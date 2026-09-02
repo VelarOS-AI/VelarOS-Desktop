@@ -17,9 +17,7 @@ export const SettingsTabRouteIds = [
   'model',
   'memory',
   'plugins',
-  // CLI 连接器由 velaros.cli-connectors Mod 独占贡献；Mod 停用时这一格随贡献一起消失。
-  'connectors',
-  // 「扩展」是通用 Mod 设置声明没给领域提示（或给了闭集外的值）时的落点，不承载 CLI 专属能力。
+  // 「扩展」是通用 Mod 设置声明没给领域提示（或给了闭集外的值）时的落点。
   'extensions',
   'tools',
 ] as const

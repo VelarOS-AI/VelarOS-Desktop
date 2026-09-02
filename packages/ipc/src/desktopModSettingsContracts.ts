@@ -79,7 +79,6 @@ export const ModSettingsDomains = [
   'permissions',
   'model',
   'memory',
-  'connectors',
   'extensions',
 ] as const
 

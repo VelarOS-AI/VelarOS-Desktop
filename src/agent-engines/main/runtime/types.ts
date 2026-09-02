@@ -118,11 +118,8 @@ export interface EngineInvocationTemplate {
  * 去掉 `toolName` 是判决：引擎**不暴露成 agent 工具**。把引擎包成 Velar 的一把手就回到了
  * 「双 agent loop 打架」，正是接入形态否决掉的路。
  *
- * 不复用 CLI Connectors Mod 的 setup：那一族文案是**给 agent 看的**
- * （gh / lark-cli / gog 探针失败时把引导原样塞进工具结果，模型自己照着装），成品单语字符串在那里
- * 是对的。引擎的同一份文案却直通 renderer 的就绪卡，于是 en-US 界面里出现中文。两个消费者对
- * 「文案该长什么形状」的答案相反，所以不共用一格：引擎的引导走 {@link EngineSetupDeclaration}
- * （多语），并把 `setup` 从这一格**结构性删除**——留着就还会有人往里写第二份，而删掉是编译红。
+ * 安装与鉴权引导走 {@link EngineSetupDeclaration}（多语），不在连接面重复声明；这样探针与
+ * renderer 就绪卡共享同一份事实，不会长出第二套安装说明。
  */
 export interface EngineConnectorDefinition extends CliProbeTarget {
   name: string
@@ -381,8 +378,7 @@ export interface EngineDescriptor {
   /**
    * 安装 / 鉴权引导（**多语，直通就绪卡**）。
    *
-   * 与 `connector` 分开的判据见 {@link EngineConnectorDefinition}：CLI 连接器那一份引导是给 agent
-   * 看的成品字符串，这一份是给人看的界面文案。
+   * 与 `connector` 分开：连接面只管可执行文件和探针，这一份是给人看的界面文案。
    */
   setup: EngineSetupDeclaration
   dialect: EngineDialectId

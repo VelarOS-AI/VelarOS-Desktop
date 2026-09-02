@@ -43,12 +43,11 @@ Mod 是轻量、可组合、用户可自定义的有限能力单元，只能进�
    查看器只消费注册表，不得静态识别 Office 或其他具体格式实现。
 
 当前官方 Mod：`system`、`project`、`browser`、`memory`、`web-search`、`image-generation`、
-`video-generation`、`office`、`scheduled-tasks`、`flagged-tasks`、
-`cli-connectors`。
+`video-generation`、`office`、`scheduled-tasks`、`flagged-tasks`。
 
 - 默认随包并首次启用：System、Project、Memory、Browser。
 - 默认从 Mod 市场按需下载：Flagged Tasks、Office、Web Search、图片生成、
-  视频生成、CLI Connectors、Scheduled Tasks。
+  视频生成、Scheduled Tasks。
 
 开发引擎持久化模型与注册面属于 Host；Claude SDK、Codex SDK 与 ChatGPT 网页桥分别归属资源
 插件，由插件市场安装、启停并注册能力。资源型插件由插件目录和构建脚本共同定义；有产品代码的

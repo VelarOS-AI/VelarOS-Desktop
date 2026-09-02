@@ -125,7 +125,6 @@ const TypecheckPartitions = Object.freeze([
     group: 'node',
     config: 'tsconfig/typecheck/node-mods-services.json',
     paths: [
-      'src/mods/cli-connectors/',
       'src/plugins/computeruse/',
       'src/mods/image-generation/',
       'src/mods/office/',

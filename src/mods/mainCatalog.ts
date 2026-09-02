@@ -3,7 +3,6 @@ import { AppError } from '@velaros-ai/core/error'
 import { DesktopBuildTimeMainContributions } from '../composition/buildTimeMods/main'
 
 import { BrowserModMainContribution } from './browser/main'
-import { CliConnectorsModMainContribution } from './cli-connectors/main'
 import { FlaggedTasksModMainContribution } from './flagged-tasks/main'
 import { ImageGenerationModMainContribution } from './image-generation/main'
 import { MemoryModMainContribution } from './memory/main'
@@ -24,7 +23,6 @@ export const DesktopBundledModMainContributions: readonly DesktopModMainContribu
     FlaggedTasksModMainContribution,
     MemoryModMainContribution,
     OfficeModMainContribution,
-    CliConnectorsModMainContribution,
     WebSearchModMainContribution,
     ImageGenerationModMainContribution,
     VideoGenerationModMainContribution,

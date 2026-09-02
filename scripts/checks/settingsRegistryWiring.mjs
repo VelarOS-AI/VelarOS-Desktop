@@ -7,8 +7,7 @@
 //  ① 注册表收集：builtin 与 mod 分区经**同一个** defineSettingsContribution 出口；
 //     领域分组 + 稳定排序（order → id）；id 重复 / 未知领域 / 非豁免领域零分区一律拒绝；
 //  ② builtin 注册 ↔ 渲染清单等价：真实 builtin 注册文件覆盖了全部非豁免领域；
-//     「插件」保持独立顶层 tab；CLI 只由 CLI Connectors Mod 贡献并跟随激活态；
-//     插件保持独立顶层 tab；CLI 只由 CLI Connectors Mod 贡献并跟随激活态；
+//     「插件」保持独立顶层 tab，通用扩展按激活 Mod 的声明出现；
 //  ③ mod 声明物化：激活态才出分区、来源标注跟随、停用即消失（装了才出现）；
 //  ④ 分片存储：patchModSettings 只碰一个 mod 的命名空间，别的 mod 与孤儿键原样保留；
 //  ⑤ 宽容解析：形态宽容（坏形状降级不拒载）× 语义零宽容（缺 key / 未知 type 丢弃 + 可读诊断）；
@@ -149,9 +148,8 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
     for (const domain of SettingsDomainsAllowedEmpty) {
       assert.equal(index.has(domain), false, `豁免领域「${domain}」不该被占位`)
     }
-    assert.deepEqual(ConditionalSettingsDomains, ['memory', 'connectors', 'extensions'])
+    assert.deepEqual(ConditionalSettingsDomains, ['memory', 'extensions'])
     assert.ok(SettingsDomainsAllowedEmpty.includes('memory'))
-    assert.ok(SettingsDomainsAllowedEmpty.includes('connectors'))
     assert.ok(SettingsDomainsAllowedEmpty.includes('extensions'))
   })
 }
@@ -231,12 +229,11 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
     }
   })
 
-  step('② 插件与 CLI 独立成页，通用扩展允许按需出现', () => {
+  step('② 插件独立成页，通用扩展允许按需出现', () => {
     assert.ok(declaredDomains.includes('plugins'), '「插件」顶层 tab 必须有 builtin 市场分区')
-    assert.ok(declaredDomains.includes('connectors'), 'CLI Connectors Mod 必须贡献「CLI」领域')
     assert.ok(
       !declaredDomains.includes('extensions'),
-      '通用「扩展」只按激活 Mod 的设置声明出现，不得保留 CLI 空壳分区'
+      '通用「扩展」只按激活 Mod 的设置声明出现，不得保留空壳分区'
     )
     assert.ok(!SettingsDomainOrder.includes('skills'))
     assert.ok(!SettingsDomainOrder.includes('agents'))
@@ -318,10 +315,10 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
 
   step('③ 编译期 Mod 设置贡献同样按激活报告裁剪，快照未知时 fail closed', () => {
     const builtin = contribution('builtin.preferences', 'preferences')
-    const active = contribution('mod.acme.notes.official', 'connectors', {
+    const active = contribution('mod.acme.notes.official', 'extensions', {
       source: { kind: 'mod', modId: 'acme.notes', name: 'Acme Notes' },
     })
-    const inactive = contribution('mod.acme.off.official', 'connectors', {
+    const inactive = contribution('mod.acme.off.official', 'extensions', {
       source: { kind: 'mod', modId: 'acme.off', name: 'Acme Off' },
     })
 

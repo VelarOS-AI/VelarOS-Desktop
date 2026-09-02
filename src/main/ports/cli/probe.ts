@@ -13,7 +13,7 @@ async function runProbeCommand(
 ): Promise<{ launched: boolean; ok: boolean; output?: string; error?: string }> {
   try {
     const result = await runner({
-      connectorId: definition.id,
+      targetId: definition.id,
       executable: definition.executable,
       args,
       cwd: definition.defaultCwd,
@@ -43,7 +43,7 @@ async function runProbeCommand(
  * - unauthenticated：装了但 auth 命令失败。
  * - ready：装了且已鉴权。
  */
-export async function probeCliConnector(
+export async function probeCliTarget(
   definition: CliProbeTarget,
   runner: CliRunner
 ): Promise<CliProbeResult> {
@@ -53,7 +53,7 @@ export async function probeCliConnector(
 
   const versionResult = await runProbeCommand(definition, runner, versionArgs, timeoutMs)
   if (!versionResult.launched) return {
-      connectorId: definition.id,
+      targetId: definition.id,
       executable: definition.executable,
       available: false,
       authStatus: 'unknown',
@@ -61,7 +61,7 @@ export async function probeCliConnector(
       error: versionResult.error,
     }
   if (!versionResult.ok) return {
-      connectorId: definition.id,
+      targetId: definition.id,
       executable: definition.executable,
       available: false,
       authStatus: 'unknown',
@@ -71,7 +71,7 @@ export async function probeCliConnector(
     }
 
   if (!authArgs) return {
-      connectorId: definition.id,
+      targetId: definition.id,
       executable: definition.executable,
       available: true,
       authStatus: 'unknown',
@@ -81,7 +81,7 @@ export async function probeCliConnector(
 
   const authResult = await runProbeCommand(definition, runner, authArgs, timeoutMs)
   return {
-    connectorId: definition.id,
+    targetId: definition.id,
     executable: definition.executable,
     available: true,
     authStatus: authResult.ok ? 'authenticated' : 'unauthenticated',

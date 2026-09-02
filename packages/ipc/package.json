@@ -41,7 +41,6 @@
   "devDependencies": {
     "@velaros-ai/agent": "^0.6.7",
     "@velaros-ai/browser": "^0.2.13",
-    "@velaros-ai/cli": "^0.2.14",
     "@velaros-ai/memory": "^0.3.12",
     "@velaros-ai/model": "^0.4.12",
     "@velaros-ai/project": "^2.0.6",

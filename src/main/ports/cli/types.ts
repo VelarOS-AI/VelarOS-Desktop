@@ -1,4 +1,4 @@
-/** 多个官方 Mod 共用的 CLI 进程探针配置，不含 marketplace、安装或工具语义。 */
+/** 外部 Agent 引擎使用的 CLI 进程探针配置，不含安装或产品界面语义。 */
 export interface CliProbeDefinition {
   /** 判断已安装的命令参数，默认 ['--version']。exitCode=0 视为已安装。 */
   versionArgs?: readonly string[]
@@ -16,7 +16,7 @@ export interface CliProbeDefinition {
   timeoutMs?: number
 }
 
-/** 探针只需要的稳定公共形状；领域名称、安装流程与工具 id 由各 Mod 自持。 */
+/** 探针只需要的稳定公共形状；引擎名称与安装流程由引擎描述符自持。 */
 export interface CliProbeTarget {
   id: string
   executable: string
@@ -27,7 +27,7 @@ export interface CliProbeTarget {
 
 /** 单次 CLI 命令请求。 */
 export interface CliCommandRequest {
-  connectorId?: string
+  targetId?: string
   executable: string
   args?: readonly string[]
   cwd?: string
@@ -39,7 +39,7 @@ export interface CliCommandRequest {
 
 /** 单次 CLI 命令结果。 */
 export interface CliCommandResult {
-  connectorId?: string
+  targetId?: string
   executable: string
   args: string[]
   cwd?: string
@@ -59,7 +59,7 @@ type CliAuthStatus = 'authenticated' | 'unauthenticated' | 'unknown'
 
 /** 探针结果。 */
 export interface CliProbeResult {
-  connectorId: string
+  targetId: string
   executable: string
   available: boolean
   authStatus: CliAuthStatus

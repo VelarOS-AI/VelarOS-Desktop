@@ -31,9 +31,7 @@ export interface AgentEngineSetupCommand {
  * 上一版是 main 侧的成品中文，en-US 界面必然出中文。把字段类型从 `string` 改成多语记录后，
  * 新接一个引擎往里塞单语字符串就是编译红——比新增字符串扫描脚本便宜且不会腐。
  *
- * **注意它与 CLI 连接器那一份 setup 不是同一格**：`CliConnectorDefinition.setup` 的文案是给
- * **agent** 看的（gh / lark-cli / gog 探针失败时把引导塞进工具结果让模型自己装），单语在那里是
- * 对的；引擎的 `connector` 因此结构性去掉了 `setup`，不留第二处可写。
+ * 安装与鉴权引导只在引擎描述符中声明；`connector` 仅承载可执行文件与探针，不留第二处说明。
  */
 export interface AgentEngineSetupGuidance {
   action: 'install' | 'auth'

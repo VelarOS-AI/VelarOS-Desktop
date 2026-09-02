@@ -35,7 +35,6 @@ import { DesktopBuildTimeRendererContributions } from '../composition/buildTimeM
 
 import { BrowserRendererContribution } from './browser/renderer/contribution'
 import type { ChatBrowserStageEntryPoint } from './browser/renderer/features/chat/ChatBrowserStageEntryPoint'
-import { CliConnectorsRendererContribution } from './cli-connectors/renderer/contribution'
 import { FlaggedTasksRendererContribution } from './flagged-tasks/renderer/contribution'
 import { ImageGenerationRendererContribution } from './image-generation/renderer/contribution'
 import { MemoryRendererContribution } from './memory/renderer/contribution'
@@ -207,7 +206,6 @@ export const DesktopOfficialRendererModContributions: readonly DesktopRendererMo
     FlaggedTasksRendererContribution,
     MemoryRendererContribution,
     OfficeRendererContribution,
-    CliConnectorsRendererContribution,
     WebSearchRendererContribution,
     ImageGenerationRendererContribution,
     VideoGenerationRendererContribution,

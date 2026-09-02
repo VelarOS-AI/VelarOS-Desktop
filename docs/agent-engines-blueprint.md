@@ -27,7 +27,7 @@ Desktop 工具委托）。
 | 引擎 id  | `'claude-code'` \| `'codex'`（`'pi'` 预留，只留枚举口不预写代码）                                                                                          |
 | 空间     | 第五预制空间 **`engine`**（外部引擎空间），主场 surface；多宿主见 §八                                                                                      |
 | 代码归属 | Host 编排核心位于 `src/agent-engines/`；Claude SDK 由 `claude-agent` 插件按需提供 |
-| 复用     | CLI spawn/env/probe 原语复用 Host `src/main/ports/cli/`；连接器 registry/tools/settings/IPC 则只属于 `velaros.cli-connectors`，Agent Engines 不反向依赖该 Mod |
+| 复用     | CLI spawn/env/probe 原语复用 Host `src/main/ports/cli/` |
 
 ## 三、分层与文件地图
 
@@ -65,8 +65,7 @@ type EngineId = 'claude-code' | 'codex' | 'pi' // pi 只占枚举，不实现
 interface EngineDescriptor {
   id: EngineId
   name: string
-  connector: Omit<CliConnectorDefinition, 'toolName'> // 复用 executable/probe/setup；去掉
-  // toolName——引擎不暴露成 agent 工具（地基批修正）
+  connector: EngineConnectorDefinition // 只含 executable/probe；引擎不暴露成 agent 工具
   dialect: 'claude-agent-sdk' | 'codex-app-server' | 'jsonl-exec' // 富档×2 + 朴素档(pi 预留)
   invocation: {
     // 全部是数据；旗标漂移改声明不改代码
@@ -325,11 +324,8 @@ Codex / Claude Code。组件库侧新增 `renderAgentIcon` 端口（与 `renderB
    引擎会话**每次挂载输入区都重 spawn 一次 CLI 探针**（延迟 + 持续发热）。
 3. **单语文案禁入 = 改字段类型**。`EngineSetupGuidance` 与 `EnginePendingApproval` 的 title /
    description / commands[].label / nextSteps / detail 全部从 `string` 改成 `EngineLocalizedText`
-   （IPC 镜像同批）。同时把 `setup` 从 `EngineConnectorDefinition` **结构性删除**
-   （`Omit<CliConnectorDefinition, 'toolName' | 'setup'>`），引擎的引导改走
-   `EngineDescriptor.setup`：CLI 连接器那一份引导是给 **agent** 看的（gh / lark-cli / gog 把它塞进
-   工具结果让模型自愈），单语在那里是对的；引擎那一份直通就绪卡，必须多语。两个消费者答案相反，
-   所以不共用一格，且旧格删掉后**没有第二处可写**。
+   （IPC 镜像同批）。安装与鉴权引导只由 `EngineDescriptor.setup` 提供；CLI 连接面只保留
+   executable/probe，避免同一份引导出现第二个声明源。
    确认卡的语言由 `EngineExecutionCoordinator` 按会话最近一次发送的 `ChatSendRequest.locale`
    解析（语言是展示事实不是执行事实，刻意不进 WAL）。
 
@@ -480,29 +476,6 @@ Codex / Claude Code。组件库侧新增 `renderAgentIcon` 端口（与 `renderB
    > IPC `Result` 回渲染层的抛错是**另一条通道**（全仓通病）；`descriptors.ts` 的
    > `EngineLocalizedAppError` 过 IPC 也只剩 `.message`（zh-CN 那格）。本轮的修法之所以成立，
    > 正是因为它**不依赖**那条通道变多语——它把「这句话该谁说」判对了。
-
-3. **`CliConnectorDefinition.setup` 的单语：查证后维持原判，不改**（第四轮 ③ 那条判决的复核）。
-   第四轮把引擎的就绪引导从 CLI 连接器那一格结构性删除时说过「连接器那一份是给 **agent** 看的，
-   单语在那里是对的」。本轮把这句话核实了一遍——**问题从来不是「它是不是单语」，而是「有没有
-   第二个消费者是人」**。全链只有三处从 `setup` 取值：
-   - `service.ts` 的 `pickPlatformInstallCommand` 取 `install.commands[].command` 去**执行**；
-   - 同处把 `documentationUrl` 摊成 `upstreamUrl` → 设置页连接器卡渲染成一个链接图标
-     （URL 语言中立，不是文案）；
-   - `toRecord` 把整段摊成 `CliConnectorRecord.setupInstall / setupAuth` 过 IPC 到 renderer，
-     而 `useCliConnectorSettings` → `CliConnectorMarketplacePanel` **一格都没消费**。
-
-   所以**没有第二个人类消费者**，处置 = 不改，只把判据与查证清单写进 `types.ts` 现场
-   （`CliConnectorSetup` 的注释）。**登记两条**：
-   - `setupInstall / setupAuth` 是过了 IPC 却零消费的投影（§2.10 邻域：声明面没有消费者）。
-     刻意不删——删它要动 Platform 的 `packages/core` 共享类型并重建 dist，收益低于风险；
-     但**哪天要把它渲染进设置页，必须先把这一族改成多语再渲染**。
-   - **邻域发现（同一张卡上真的有一句给 agent 写的中文渲染给了人）**：
-     `CliConnectorDefinition.description` —— 它是**工具描述**（正文写的是「参数以字符串数组传入，
-     例如 ["pr","list"]…」），却被 `toRecord` → 卡片正文原样渲染在设置页的连接器卡上，
-     en-US 界面同样是中文。这不属于 `setup` 那一格，修它需要产品判断（给连接器补一格面向人的
-     多语简介，还是卡片干脆不显示描述），两条现成的错解都要先否掉：**不许**在 renderer 按连接器
-     id 建一张文案表（那就是「抄一份闭集，它不跟着注册表长」），也**不许**把给 agent 的那段直接
-     多语化（本条 ③ 的判据）。本批刻意不做，登记在此。
 
 ## 六、执行链路
 

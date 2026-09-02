@@ -9,7 +9,6 @@ const OfficeModId = 'velaros.office' as const
 const WebSearchModId = 'velaros.web-search' as const
 const ImageGenerationModId = 'velaros.image-generation' as const
 const VideoGenerationModId = 'velaros.video-generation' as const
-const CliConnectorsModId = 'velaros.cli-connectors' as const
 
 /**
  * 可由 Desktop 发布清单决定是否随正式版交付的官方 Mod 闭集。
@@ -23,7 +22,6 @@ export const DesktopConfigurableBundledModIds = [
   WebSearchModId,
   ImageGenerationModId,
   VideoGenerationModId,
-  CliConnectorsModId,
   ScheduledTasksModId,
 ] as const
 

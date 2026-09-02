@@ -9,7 +9,6 @@ import {
 } from '../shared/mods/DesktopModReleaseProfile'
 
 import { BrowserModId, createBrowserBundledModDefinition } from './browser'
-import { CliConnectorsModId, createCliConnectorsBundledModDefinition } from './cli-connectors'
 import { createFlaggedTasksBundledModDefinition, FlaggedTasksModId } from './flagged-tasks'
 import { DesktopOfficialModIds } from './identityCatalog'
 import { createImageGenerationBundledModDefinition, ImageGenerationModId } from './image-generation'
@@ -102,12 +101,6 @@ const RequiredBundledModCatalog = Object.freeze([
     createDefinition: createVideoGenerationBundledModDefinition,
     releasePolicy: 'release-configurable',
     // 视频生成同样是外部计费服务，不属于宿主内部基础设施。
-  },
-  {
-    id: CliConnectorsModId,
-    createDefinition: createCliConnectorsBundledModDefinition,
-    releasePolicy: 'release-configurable',
-    // 第三方 CLI 的发现、安装与授权由用户决定；标准工具装配仍走 Mod，但必须可见可停。
   },
   {
     id: ScheduledTasksModId,

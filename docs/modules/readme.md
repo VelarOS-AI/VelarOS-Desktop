@@ -39,7 +39,6 @@
 | Office             | `src/mods/office/{main,renderer}/**`、`../VelarOS-Platform/packages/office/src/**`                                                                                                  | [renderer.md](./renderer.md)                                |
 | Computer Use       | `src/plugins/computeruse/main/**`、`../VelarOS-Platform/packages/computer/src/**`；插件统一交付工具注册与 runtime                                        | [tools.md](./tools.md)                                      |
 | Flagged Tasks      | `src/mods/flagged-tasks/{main,renderer}/**`；拥有 `task:flag`、问题账本、IPC 与 `flaggedTaskSuggestion` 对话建议卡                                      | [tools.md](./tools.md)                                      |
-| CLI Connectors     | `src/mods/cli-connectors/{main,renderer}/**`；拥有 connector registry、工具、设置与 IPC                                      | [../mod-architecture-blueprint.md](../mod-architecture-blueprint.md) |
 | System             | `src/mods/system/{main,renderer}/**`、`packages/system/src/**`                                                                                                      | [domain-system.md](./domain-system.md)                      |
 | Browser runtime    | `src/mods/browser/{main,renderer}/**`、`packages/browser/src/{runtime,core,tools,composition}/**`                                                                   | [infrastructure-browser.md](./infrastructure-browser.md)    |
 | Storage            | `src/main/storage/**`、feature storage 子目录                                                                                                                                        | [storage.md](./storage.md)                                  |
@@ -57,12 +56,11 @@
 - 修改模块前先读对应文档的职责、入口和验证要求。
 - 新增官方业务先建立完整 `src/mods/<id>` 骨架；空 main/renderer 轴也必须显式导出空 contribution，
   禁止内置专用装载旁路。当前官方闭集为 System / Project / Browser /
-  Memory / Web Search / Office / Scheduled Tasks / Flagged Tasks / CLI Connectors。
+  Memory / Web Search / Office / Scheduled Tasks / Flagged Tasks。
   正式发行是否携带可配置 Mod 只由 `resources/mods/release-mods.json` 决定，不能因源码存在
   而自动进入发行包。
-- Memory / Web Search / Scheduled Tasks 的工具与 Skill、Office 的文件预览渲染器、
-  Flagged Tasks 的 `task:flag`/账本/IPC/`flaggedTaskSuggestion` 对话卡，以及
-  CLI Connectors 的 registry/tools/settings/IPC，都以各自 manifest + bindings/contribution
+- Memory / Web Search / Scheduled Tasks 的工具与 Skill、Office 的文件预览渲染器，以及
+  Flagged Tasks 的 `task:flag`/账本/IPC/`flaggedTaskSuggestion` 对话卡，都以各自 manifest + bindings/contribution
   为唯一注册源。Computer Use 由 `computeruse` 插件统一注册工具、权限和 runtime；LanceDB、
   Claude Agent、ChatGPT 也只从插件目录按需安装。Agent Engines 与 `src/main/ports/cli/**`
   属于 Host。

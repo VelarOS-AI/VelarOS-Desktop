@@ -7,7 +7,7 @@
 代码分成三层：Electron 宿主壳（主进程 `src/main/**` + renderer 壳 `src/renderer/src/**`）、
 Desktop 官方 Mod `src/mods/<id>/**`，以及可独立安装、host 无关的平台包。Agent loop、执行、派发与
 tool-library 归 `@velaros-ai/agent`；`src/main` / `src/renderer/src` 只承担宿主装配与公共产品壳，
-System、Project、Browser、Memory、Web Search、Office、Flagged Tasks、CLI Connectors 等
+System、Project、Browser、Memory、Web Search、Office、Flagged Tasks 等
 官方业务实现从各自 Mod 的注册入口接入。Computer Use、LanceDB、Claude Agent 与 ChatGPT
 从资源插件目录按需安装并注册。Kernel/Agent loop、chat/execution、
 security/storage、资源插件安装器、Mod Loader 与共享 CLI 进程端口仍是 Host 地基，
@@ -18,11 +18,10 @@ security/storage、资源插件安装器、Mod Loader 与共享 CLI 进程端口
 未激活时正常工作，不能通过静态直连把它重新变成隐式内置能力。
 
 官方 Mod 闭集为 `system / project / browser / memory / web-search / office /
-scheduled-tasks / flagged-tasks / cli-connectors`。Memory、Web Search、Office、Flagged Tasks
-与 CLI Connectors 是标准能力 Mod。Computer Use 完整归属 `computeruse` 插件：插件启用后
+scheduled-tasks / flagged-tasks`。Memory、Web Search、Office 与 Flagged Tasks
+是标准能力 Mod。Computer Use 完整归属 `computeruse` 插件：插件启用后
 统一注册工具、类别、系统权限和平台 runtime，不再保留 Mod 身份。Flagged Tasks
-拥有 `task:flag`、问题账本、对应 IPC 与 `flaggedTaskSuggestion` 对话建议卡（不是待办/定时任务）；CLI Connectors 拥有连接器 registry、
-工具、设置区与对应 IPC。二者都只接入既有 Host 主链与公共端口，不拥有 Agent、Kernel
+拥有 `task:flag`、问题账本、对应 IPC 与 `flaggedTaskSuggestion` 对话建议卡（不是待办/定时任务）。它只接入既有 Host 主链与公共端口，不拥有 Agent、Kernel
 或 chat 的生命周期。
 
 > **包位置**：所有 `@velaros-ai/*` 位于 `../VelarOS-Platform/packages/**`，按单版本火车发布。
@@ -61,12 +60,11 @@ src/renderer/src + src/main + preload = Desktop 产品壳；shared contracts 被
 | `src/mods/office/`                                                                           | `manifest.ts`、`main/tools/**`、`renderer/code-viewer/**`              | Office 工具、类别、权限与 `codeViewerPreviewRenderers` 贡献                                | 文件查看器基建、静态格式特判                    |
 | `src/plugins/computeruse/`                                                                   | `main/ComputerUsePluginToolProvider.ts`、`main/{tools,runtime}/**`     | Computer Use 工具注册、系统权限与 runtime readiness                                      | Mod 身份、第二个启停入口                            |
 | `src/mods/flagged-tasks/`                                                                    | `manifest.ts`、`main/{runtime,storage,tools}/**`、`renderer/**`        | `task:flag`、问题账本服务、Flagged Task IPC 与 `flaggedTaskSuggestion` 对话建议卡         | Agent/chat 主链、通用数据库基建                      |
-| `src/mods/cli-connectors/`                                                                   | `manifest.ts`、`main/{runtime,tools}/**`、`renderer/**`                | CLI connector registry、工具、设置区与连接器 IPC                                          | CLI 进程原语、Agent Engines 生命周期                |
 | `src/main/chat/`                                                                             | `Service.ts`、`ExecutionCoordinator.ts`、`RunPlan.ts`                   | 聊天 IPC 后的请求级编排                                                                           | 模型 loop 细节                                       |
 | `src/main/execution/`                                                                        | `Runtime.ts`、`sandbox/**`                                               | 宿主侧 execution 装配与 sandbox；执行三件套和工具契约门面本体已入包                               | prompt、工具实现、loop 算法                          |
 | `src/main/agent/`                                                                            | `AgentRunner.ts`、`context/ToolContext.ts`                              | 宿主上下文装配、角色、skills、main 能力桥接                                                       | 通用 loop 算法和模型 adapter                         |
 | `src/main/security/`                                                                         | `RendererIpcAdmission.ts`、`RendererPermissionRequestGateway.ts`        | renderer IPC 权限准入、defaultSession permission request 单一派发入口                             | agent tool 权限策略、browser pending permission 交互 |
-| `src/main/ports/cli/`                                                                        | `index.ts`、`types.ts`、`runner.ts`、`probe.ts`                         | Agent Engines 与 CLI Connectors 共用的 CLI spawn/env/probe 窄端口                         | 具体连接器 registry、工具、设置或安装状态            |
+| `src/main/ports/cli/`                                                                        | `index.ts`、`types.ts`、`runner.ts`、`probe.ts`                         | Agent Engines 使用的 CLI spawn/env/probe 窄端口                                            | 引擎协议、会话生命周期或安装界面                     |
 | `packages/agent`（Platform） / `@velaros-ai/agent`                                                        | `src/index.ts`、`src/node/index.ts`                                     | agent loop、turn、history、execution 三件套、dispatch、team、tool-library、tool policy 与 Node Host 工具契约门面 | Electron / 产品 service                  |
 | `packages/kernel/src/contracts/protocol`（Platform） / `@velaros-ai/kernel/contracts/protocol`                | `index.ts`                                                              | transport 无关内核契约：执行信封、租约、会话 entry、schema 快照、握手                             | 实现、Electron、记忆表形状                           |
 | `packages/model`（Platform） / `@velaros-ai/model`                                                        | `src/index.ts`                                                          | 模型解析、provider adapter、请求路由与 embedding factory                                          | prompt / tool schema                                 |
@@ -213,7 +211,7 @@ ToolService.warmup()
   -> ToolRegistry.registerProvider()
 ```
 
-generic 工具实体位于 `packages/agent/src/tool-library/**`（实体在 `builtin/`；同目录另有 `mcp/` MCP 客户端、`context/` 上下文类型、`network/` fetch 安全辅助）。Project（含代码理解）、System、Browser、Memory、Web Search、Office、Scheduled Tasks、Flagged Tasks 与 CLI Connectors 工具由各自 Mod manifest 声明、由同 Mod `bindings` 提供实体；Computer Use 工具只由 `computeruse` 插件 provider 注册。Memory、Web Search 与 Scheduled Tasks 的 Skill 走 manifest + bindings 注册面。richOutput、widget 等产品专属工具仍在宿主 collection。当前工具来源：
+generic 工具实体位于 `packages/agent/src/tool-library/**`（实体在 `builtin/`；同目录另有 `mcp/` MCP 客户端、`context/` 上下文类型、`network/` fetch 安全辅助）。Project（含代码理解）、System、Browser、Memory、Web Search、Office、Scheduled Tasks 与 Flagged Tasks 工具由各自 Mod manifest 声明、由同 Mod `bindings` 提供实体；Computer Use 工具只由 `computeruse` 插件 provider 注册。Memory、Web Search 与 Scheduled Tasks 的 Skill 走 manifest + bindings 注册面。richOutput、widget 等产品专属工具仍在宿主 collection。当前工具来源：
 
 | 分类                                | 实体来源                                                                                                                                                                             |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -228,7 +226,6 @@ generic 工具实体位于 `packages/agent/src/tool-library/**`（实体在 `bui
 | office                              | `src/mods/office/main/tools/**` 适配 `packages/office/src/**`                                                                                                                 |
 | scheduling                          | `src/mods/scheduled-tasks/main/tools/**`（正式发行默认不携带）                                                                                                  |
 | flagged tasks                       | `src/mods/flagged-tasks/main/tools/**`（`task:flag`；账本与决策闭环由同 Mod runtime/storage/IPC 持有）                                                         |
-| CLI connectors                      | `src/mods/cli-connectors/main/tools/**`（`cli.github:run` / `cli.lark:run` / `cli.gmail:run`；声明与 registry 由同 Mod 持有，spawn/probe 复用 Host CLI port） |
 
 工具执行策略、orchestrator gate、result effects 在 `packages/agent/src/tools/**`。Node Host 门面 `@velaros-ai/agent/node` 的 `ToolContractExecutionFacade` 复用 `ToolRegistry` / `ToolExecutionPolicy` / `ToolExecutor`，收口「只借手脚」host（ChatGPT 插件见 `src/plugins/chatgpt/main/**`）的单条工具执行路径，形状走 `@velaros-ai/agent/protocol`；Desktop 只提供 ToolContext、可见目录投影与 session scope。
 
