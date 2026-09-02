@@ -1181,6 +1181,7 @@ async function publishPlan({
   sourceRepository,
   sourceCommit,
   replaceExisting = false,
+  refreshCandidateManifest = false,
 }) {
   const manifestArtifact = await writeCandidateManifest(plan, manifestDirectory)
   const expectedArtifacts = [...plan.artifacts, manifestArtifact]
@@ -1227,6 +1228,17 @@ async function publishPlan({
 
   if (replaceExisting) {
     await deleteCandidateManifestsForReplacement({ client, plan, remoteByName })
+  }
+
+  const existingManifest = remoteByName.get(manifestArtifact.fileName)
+  if (
+    refreshCandidateManifest &&
+    existingManifest &&
+    !(await remoteAssetMatches(client, existingManifest, manifestArtifact))
+  ) {
+    await client.deleteAsset(existingManifest.id)
+    remoteByName.delete(manifestArtifact.fileName)
+    console.log(`refresh ${plan.tag}: removed stale completion manifest ${manifestArtifact.fileName}`)
   }
 
   let remoteManifest = await reconcileRemoteAsset({
@@ -1587,6 +1599,7 @@ async function run(options) {
         sourceRepository: options.sourceRepository,
         sourceCommit,
         replaceExisting: options.replaceExisting,
+        refreshCandidateManifest: options.finalizeStaged && plan.kind === 'plugin',
       })
     )
   }

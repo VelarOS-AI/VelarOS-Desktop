@@ -467,14 +467,23 @@ describe('release candidate publisher', () => {
       pluginsDirectory: plugins,
       channel: 'stable',
     })
+    const stagedMacPlan = {
+      ...stagedPlan,
+      artifacts: stagedPlan.artifacts.filter(({ platform }) => platform === 'darwin'),
+    }
     await stagePlan({
-      plan: {
-        ...stagedPlan,
-        artifacts: stagedPlan.artifacts.filter(({ platform }) => platform === 'darwin'),
-      },
+      plan: stagedMacPlan,
       platformKey: 'darwin-arm64',
       client,
       manifestDirectory: manifests,
+      sourceRepository: 'VelarOS-AI/VelarOS-Desktop',
+      sourceCommit: 'a'.repeat(40),
+    })
+    await publishPlan({
+      plan: stagedMacPlan,
+      client,
+      manifestDirectory: manifests,
+      dryRun: false,
       sourceRepository: 'VelarOS-AI/VelarOS-Desktop',
       sourceCommit: 'a'.repeat(40),
     })
@@ -490,6 +499,25 @@ describe('release candidate publisher', () => {
     assert.equal(finalPlan.artifacts.length, 1)
     assert.equal(finalPlan.artifacts[0].format, 'tar.gz')
     assert.equal(finalPlan.artifacts[0].signatureStatus, 'verified')
+
+    await publishPlan({
+      plan: finalPlan,
+      client,
+      manifestDirectory: manifests,
+      dryRun: false,
+      sourceRepository: 'VelarOS-AI/VelarOS-Desktop',
+      sourceCommit: 'a'.repeat(40),
+      refreshCandidateManifest: true,
+    })
+    assert.ok(client.deletes.includes('candidate-plugin-codegraph-v1.2.3-stable.json'))
+    assert.equal(
+      JSON.parse(
+        client.assets
+          .find(({ name }) => name === 'candidate-plugin-codegraph-v1.2.3-stable.json')
+          .content.toString('utf8')
+      ).artifacts[0].signatureStatus,
+      'verified'
+    )
   })
 
   test('keeps a Desktop version on the channel embedded by its installer build', async () => {
