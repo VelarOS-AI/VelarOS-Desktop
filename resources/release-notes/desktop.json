@@ -3,6 +3,26 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.44",
+      "releasedAt": "2026-09-02",
+      "title": {
+        "zh": "模型选择显示优化",
+        "en": "Compact model selection"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "聊天输入区的模型选择器优先显示模型名称，为计划与目标状态保留空间。"
+        ],
+        "en": [
+          "The chat composer model selector now prioritizes the model name and leaves room for plan and goal status."
+        ]
+      }
+    },
+    {
       "version": "0.1.43",
       "releasedAt": "2026-09-02",
       "title": {
