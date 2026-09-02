@@ -19,7 +19,8 @@
 | Kernel 库 | `@velaros-ai/kernel`（`./contracts`、`./runtime`、`./client`、`./serve`） | `Platform/packages/kernel` |
 | Agent 主干 | `@velaros-ai/agent`（`./protocol` `./chat-stream`） | `Platform/packages/agent` |
 | 能力 mod | `@velaros-ai/browser`、`@velaros-ai/computer`、`@velaros-ai/model`、`@velaros-ai/memory`、`@velaros-ai/html-artifacts` | `Platform/packages/<name>` |
-| 能力 mod | `@velaros-ai/project`、`@velaros-ai/system`、`@velaros-ai/office`、`@velaros-ai/cli` | `Platform/packages/<name>` |
+| 能力 mod | `@velaros-ai/project`、`@velaros-ai/system`、`@velaros-ai/office` | `Platform/packages/<name>` |
+| 运维命令 | `@velaros-ai/cli` | `Platform/packages/cli` |
 | UI | `@velaros-ai/ui`（`./primitives` `./product` `./conversation` `./styles` `./i18n`） | `Platform/packages/ui` |
 
 ## 2. 仍留在 Desktop 的内容

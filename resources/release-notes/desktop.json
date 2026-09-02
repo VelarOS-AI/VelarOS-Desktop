@@ -3,6 +3,26 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.46",
+      "releasedAt": "2026-09-02",
+      "title": {
+        "zh": "扩展能力归一",
+        "en": "Unified extension ownership"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "CLI Connectors 的 Mod、工具、设置、IPC 与发布门禁已归一清理。"
+        ],
+        "en": [
+          "Unified the CLI Connectors cleanup across Mod, tools, settings, IPC, and release gates."
+        ]
+      }
+    },
+    {
       "version": "0.1.45",
       "releasedAt": "2026-09-02",
       "title": {

@@ -79,7 +79,6 @@ const SIBLING_PACKAGE_REPOS = new Map([
   ['@velaros-ai/agent', 'VelarOS-Platform'],
   ['@velaros-ai/agent-lab', 'VelarOS-Platform'],
   ['@velaros-ai/browser', 'VelarOS-Platform'],
-  ['@velaros-ai/cli', 'VelarOS-Platform'],
   ['@velaros-ai/computer', 'VelarOS-Platform'],
   ['@velaros-ai/core', 'VelarOS-Platform'],
   ['@velaros-ai/memory', 'VelarOS-Platform'],

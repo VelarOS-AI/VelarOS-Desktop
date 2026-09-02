@@ -786,7 +786,7 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
 - **Kernel 是独立领域包**：`@velaros-ai/kernel` 是唯一 Kernel 身份，`contracts`、`runtime`、
   `client`、`serve` 是同一包内的职责切片，不拆成平铺包。
 - **领域契约回到 owner**：Agent 消息、会话、工具、上下文与执行契约归 `@velaros-ai/agent`；
-  模型计价归 `@velaros-ai/model`；CLI 连接契约归 `@velaros-ai/cli`。
+  模型计价归 `@velaros-ai/model`；平台运维命令的路由与分发契约归 `@velaros-ai/cli`。
 - **依赖单向**：Kernel 可以依赖 Core，Core 不得依赖 Kernel。Kernel 的 contracts 不认识实现，
   runtime 不认识 client/serve，client 不触达 runtime/serve，updater 不触达其它切片。
 - **clean break**：删除旧包、旧入口、兼容别名与迁移白名单；不合法持久化数据由所属边界拒绝或清除。
