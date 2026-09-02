@@ -3,6 +3,26 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.47",
+      "releasedAt": "2026-09-02",
+      "title": {
+        "zh": "macOS 安全分发",
+        "en": "Trusted macOS distribution"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "macOS 安装包完成 Developer ID 签名、Apple 公证与票据装订。"
+        ],
+        "en": [
+          "The macOS installer now carries a Developer ID signature, Apple notarization, and a stapled ticket."
+        ]
+      }
+    },
+    {
       "version": "0.1.46",
       "releasedAt": "2026-09-02",
       "title": {
