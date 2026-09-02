@@ -456,6 +456,42 @@ describe('release candidate publisher', () => {
     )
   })
 
+  test('marks hash-verified staged plugin archives as verified', async () => {
+    const root = await temporaryRoot()
+    const plugins = join(root, 'plugins')
+    const manifests = join(root, 'manifests')
+    await mkdir(plugins, { recursive: true })
+    await writePluginCatalog(plugins)
+    const client = new FakeGitHubClient()
+    const [stagedPlan] = await buildPluginPlans({
+      pluginsDirectory: plugins,
+      channel: 'stable',
+    })
+    await stagePlan({
+      plan: {
+        ...stagedPlan,
+        artifacts: stagedPlan.artifacts.filter(({ platform }) => platform === 'darwin'),
+      },
+      platformKey: 'darwin-arm64',
+      client,
+      manifestDirectory: manifests,
+      sourceRepository: 'VelarOS-AI/VelarOS-Desktop',
+      sourceCommit: 'a'.repeat(40),
+    })
+
+    const finalPlan = { ...stagedPlan, artifacts: [] }
+    await hydratePlanFromStagedPlatforms({
+      plan: finalPlan,
+      platformKeys: ['darwin-arm64'],
+      client,
+      sourceCommit: 'a'.repeat(40),
+    })
+
+    assert.equal(finalPlan.artifacts.length, 1)
+    assert.equal(finalPlan.artifacts[0].format, 'tar.gz')
+    assert.equal(finalPlan.artifacts[0].signatureStatus, 'verified')
+  })
+
   test('keeps a Desktop version on the channel embedded by its installer build', async () => {
     const root = await temporaryRoot()
     const installers = join(root, 'installers')

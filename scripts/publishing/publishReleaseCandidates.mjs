@@ -1148,9 +1148,26 @@ function mergeStagedArtifacts(plan, stagedArtifacts) {
 
 async function hydratePlanFromStagedPlatforms({ plan, platformKeys, client, sourceCommit }) {
   for (const platformKey of platformKeys) {
+    const stagedArtifacts = await loadStagedArtifacts({
+      plan,
+      platformKey,
+      client,
+      sourceCommit,
+      required: true,
+    })
+    if (plan.kind === 'plugin') {
+      for (const artifact of stagedArtifacts) {
+        if (artifact.format !== 'tar.gz') {
+          throw new Error(`${plan.tag}/${artifact.fileName} 插件候选必须使用 tar.gz 格式`)
+        }
+        // loadStagedArtifacts has matched the staged manifest to the immutable
+        // GitHub asset and verified its bytes against the recorded SHA-256.
+        artifact.signatureStatus = 'verified'
+      }
+    }
     mergeStagedArtifacts(
       plan,
-      await loadStagedArtifacts({ plan, platformKey, client, sourceCommit, required: true })
+      stagedArtifacts
     )
   }
   return plan

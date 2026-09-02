@@ -88,6 +88,16 @@ test('plugin workflow skips by plugin id and never mixes Desktop assets', async 
   assertPinnedActions(workflow)
 })
 
+test('staged plugin recovery is independent from the Desktop package version', async () => {
+  const workflow = await readFile(
+    resolve(repoRoot, '.github/workflows/finalize-staged-release.yml'),
+    'utf8'
+  )
+  assert.match(workflow, /RELEASE_KIND: \$\{\{ inputs\.kind \}\}/u)
+  assert.match(workflow, /if \[\[ "\$RELEASE_KIND" = "software" \]\]; then/u)
+  assert.match(workflow, /current_version=.*source_version=/su)
+})
+
 test('one public release entry dispatches Desktop and plugin workflows selectively', async () => {
   const packageJson = JSON.parse(await readFile(resolve(repoRoot, 'package.json'), 'utf8'))
   assert.equal(
