@@ -1477,60 +1477,6 @@ async function writeDryRunPlan(plans, catalogPath, sourceCommit) {
   return planPath
 }
 
-async function maybeIngestCatalog(catalog) {
-  const url = process.env.VELAROS_RELEASE_CATALOG_URL ?? ''
-  const token = process.env.VELAROS_RELEASE_INGEST_TOKEN ?? ''
-  if (!url && !token) {
-    console.log('Cloud machine ingest is not configured; import candidate-catalog.json in admin.')
-    return false
-  }
-  if (!url || !token) {
-    console.warn('Cloud machine ingest 配置不完整；保留 candidate-catalog.json，改由管理后台导入。')
-    return false
-  }
-
-  let destination
-  try {
-    destination = new URL(url)
-  } catch {
-    console.warn('Cloud machine ingest URL 无效；拒绝发送 token，请在管理后台导入 JSON。')
-    return false
-  }
-  const localDevelopmentHost = new Set(['localhost', '127.0.0.1', '::1']).has(destination.hostname)
-  if (
-    destination.protocol !== 'https:' &&
-    !(destination.protocol === 'http:' && localDevelopmentHost)
-  ) {
-    console.warn('Cloud machine ingest 只允许 HTTPS（localhost 开发例外）；拒绝发送 token。')
-    return false
-  }
-
-  try {
-    const response = await fetch(destination, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-        'Idempotency-Key': createHash('sha256').update(JSON.stringify(catalog)).digest('hex'),
-      },
-      body: JSON.stringify(catalog),
-    })
-    if (!response.ok) {
-      console.warn(
-        `Cloud candidate ingest 失败：HTTP ${response.status}；请在管理后台导入 candidate-catalog.json。`
-      )
-      return false
-    }
-  } catch (error) {
-    console.warn(
-      `Cloud candidate ingest 失败：${error instanceof Error ? error.message : String(error)}；请在管理后台导入 candidate-catalog.json。`
-    )
-    return false
-  }
-  console.log('Cloud candidate catalog ingested; it is still inactive until admin promotion.')
-  return true
-}
-
 async function resolveGitCommit(sourceCommit) {
   if (sourceCommit) return sourceCommit
   const { execFile } = await import('node:child_process')
@@ -1684,7 +1630,6 @@ async function run(options) {
   await mkdir(dirname(options.catalogPath), { recursive: true })
   await writeFile(options.catalogPath, `${JSON.stringify(catalog, null, 2)}\n`)
   console.log(`Cloud candidate import catalog written: ${options.catalogPath}`)
-  await maybeIngestCatalog(catalog)
   return { plans, catalog, catalogPath: options.catalogPath }
 }
 

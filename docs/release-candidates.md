@@ -1,18 +1,16 @@
 # 公开 Release 候选链路
 
-这条链路把 Desktop 主程序和资源插件作为两条独立产物线构建，并分别上传到组织统一的公开 GitHub 仓库。GitHub 中的产物是 `prerelease` 候选；Cloud 管理后台仍独立决定官网和应用内市场使用哪个当前版本。
+这条链路把 Desktop 主程序和资源插件作为两条独立产物线构建，并分别上传到组织统一的公开 GitHub 仓库。GitHub 中的产物是 `prerelease` 候选；Agent 使用 Cloud 的生产发布命令精确同步并设置官网和应用内市场的当前版本。
 
 ## 一次性准备
 
 1. 使用组织内的 **Public** 仓库 `VelarOS-AI/VelarOS-Releases`。仓库需要有默认分支；不要把源码、环境文件或 token 提交进去，也不要用 Git LFS 存发行文件。
 2. 在 `VelarOS-Desktop` 仓库的 Actions variables 中配置：
    - `VELAROS_RELEASE_REPOSITORY=VelarOS-AI/VelarOS-Releases`
-   - `VELAROS_RELEASE_CATALOG_URL`：可选。Cloud 提供机器 ingest 接口后再填写完整 HTTPS URL；当前可以留空并在后台导入 JSON。
    - `VELAROS_RELEASE_ATTESTATION_KEY_ID`：可选的 Ed25519 发布密钥 id，例如 `release-2026-01`；与私钥 secret 同时配置。
-3. 在 GitHub 仓库设置中创建 `release-candidates` Environment，把它作为部署记录和发布 secret 的隔离边界；真实上传由 `confirm_upload` 和 Cloud 后台启用两层门禁控制。
+3. 在 GitHub 仓库设置中创建 `release-candidates` Environment，把它作为部署记录和发布 secret 的隔离边界；真实上传由 `confirm_upload` 门禁控制，Cloud 发布由 Agent 的精确产品、版本和 tag 命令控制。
 4. 在 `release-candidates` Environment 的 Actions secrets 中配置：
    - `VELAROS_RELEASE_REPO_TOKEN`：只授权目标公开仓库 `Contents: Read and write` 的 fine-grained token。源码仓库的默认 `GITHUB_TOKEN` 不能跨仓库写 Release。
-   - `VELAROS_RELEASE_INGEST_TOKEN`：可选，且必须与 catalog URL 同时配置。脚本只向 HTTPS 地址发送它，`localhost` 开发环境除外。
    - `VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY`：可选的 Ed25519 PKCS8 DER base64；只在产生可信状态的 catalog 时配置。
 5. 发布用 Mac 在本机钥匙串安装 Developer ID Application 证书，并按 [`docs/packaging.md`](./packaging.md) 配置 `APPLE_KEYCHAIN_PROFILE`。Apple 证书和公证凭据不再进入 GitHub Actions。
 6. 本机执行 `gh auth login`，并确保当前 token 对目标公开 Release 仓库有写权限；也可以只在本机设置 `VELAROS_RELEASE_REPO_TOKEN` 覆盖 `gh auth token`。
@@ -153,7 +151,7 @@ ChatGPT 扩展制品只封装进 `chatgpt` 插件，版本与制品校验属于�
 
 `attestation` 可选。签名内容严格为递归对象键排序后的 canonical JSON：`{schemaVersion,releaseNotes,artifacts}`；数组顺序保持不变。没有发布密钥时只允许生成全部 `unsigned` 的候选 catalog。只要任一资产是 `signed`、`notarized` 或 `verified`，缺少私钥或 key id 就会失败。
 
-没有配置 machine ingest、配置不完整或 ingest 请求失败时，上传器仍保留这份 JSON，并提示去管理后台手动导入。导入只创建候选，不会自动设置 `isCurrent`。官网只能读取后台明确启用的 `installer`。
+上传器不再调用第二套 machine-ingest 或管理后台导入流程。Cloud 生产命令从公开 Release 读取 `catalog-*.json`，使用部署机已有的非交互凭据完成同步和发布，并在命令结束前校验当前版本。
 
 Cloud 持久化 GitHub tag 与 asset ID，并使用独立的只读 GitHub 凭据实时取得下载响应；不会把会过期的 GitHub 重定向签名 URL 固化进 catalog。上传 token 与服务器下载 token 必须继续分离。
 
