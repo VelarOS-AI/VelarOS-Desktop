@@ -605,6 +605,20 @@ function isCandidateManifestFileNameForPlan(plan, fileName) {
   return fileName.startsWith(prefix) && fileName.endsWith('.json')
 }
 
+function catalogManifestFileName(plan) {
+  return plan.kind === 'software'
+    ? `catalog-desktop-v${plan.version}-${plan.channel}.json`
+    : `catalog-plugin-${plan.pluginId}-v${plan.version}-${plan.channel}.json`
+}
+
+function isCatalogManifestFileNameForPlan(plan, fileName) {
+  const prefix =
+    plan.kind === 'software'
+      ? `catalog-desktop-v${plan.version}-`
+      : `catalog-plugin-${plan.pluginId}-v${plan.version}-`
+  return fileName.startsWith(prefix) && fileName.endsWith('.json')
+}
+
 function stagedArtifactRecord(artifact) {
   return {
     kind: artifact.kind,
@@ -1165,10 +1179,7 @@ async function hydratePlanFromStagedPlatforms({ plan, platformKeys, client, sour
         artifact.signatureStatus = 'verified'
       }
     }
-    mergeStagedArtifacts(
-      plan,
-      stagedArtifacts
-    )
+    mergeStagedArtifacts(plan, stagedArtifacts)
   }
   return plan
 }
@@ -1218,6 +1229,7 @@ async function publishPlan({
       !expectedNames.has(asset.name) &&
       !allowedChannelManifests.has(asset.name) &&
       !isStagedManifestFileNameForPlan(plan, asset.name) &&
+      !isCatalogManifestFileNameForPlan(plan, asset.name) &&
       !(replaceExisting && isCandidateManifestFileNameForPlan(plan, asset.name))
   )
   if (unexpected.length > 0) {
@@ -1238,7 +1250,9 @@ async function publishPlan({
   ) {
     await client.deleteAsset(existingManifest.id)
     remoteByName.delete(manifestArtifact.fileName)
-    console.log(`refresh ${plan.tag}: removed stale completion manifest ${manifestArtifact.fileName}`)
+    console.log(
+      `refresh ${plan.tag}: removed stale completion manifest ${manifestArtifact.fileName}`
+    )
   }
 
   let remoteManifest = await reconcileRemoteAsset({
@@ -1393,6 +1407,55 @@ function buildCloudImportCatalog(
   return signingConfig
     ? { ...payload, attestation: signCatalogPayload(payload, signingConfig) }
     : payload
+}
+
+async function publishCloudImportCatalog({
+  result,
+  client,
+  manifestDirectory,
+  sourceCommit,
+  signingOptions,
+  replaceExisting = false,
+}) {
+  const catalog = buildCloudImportCatalog([result], sourceCommit, signingOptions, {
+    replaceExisting,
+  })
+  const path = join(manifestDirectory, catalogManifestFileName(result.plan))
+  await mkdir(dirname(path), { recursive: true })
+  await writeFile(path, `${JSON.stringify(catalog, null, 2)}\n`)
+  const artifact = await createArtifact({
+    path,
+    fileName: basename(path),
+    platform: 'metadata',
+    arch: 'any',
+    kind: result.plan.kind,
+    pluginId: result.plan.pluginId,
+    version: result.plan.version,
+    artifactRole: 'catalog',
+    format: 'json',
+  })
+  const release = await client.getReleaseByTag(result.plan.tag)
+  if (!release || release.draft || !release.prerelease) {
+    throw new Error(
+      `${result.plan.tag} 不是 published prerelease candidate，拒绝上传 Cloud catalog`
+    )
+  }
+  const remoteByName = new Map(
+    (await client.listReleaseAssets(release.id)).map((asset) => [asset.name, asset])
+  )
+  const existing = await reconcileRemoteAsset({
+    client,
+    remoteByName,
+    artifact,
+    replaceExisting,
+  })
+  if (existing) {
+    console.log(`skip unchanged ${result.plan.tag}/${artifact.fileName}`)
+  } else {
+    await client.uploadAsset(release.id, artifact)
+    console.log(`uploaded ${result.plan.tag}/${artifact.fileName} last`)
+  }
+  return catalog
 }
 
 async function writeDryRunPlan(plans, catalogPath, sourceCommit) {
@@ -1604,6 +1667,17 @@ async function run(options) {
     )
   }
 
+  for (const result of results) {
+    await publishCloudImportCatalog({
+      result,
+      client,
+      manifestDirectory,
+      sourceCommit,
+      signingOptions: catalogSigningOptions,
+      replaceExisting: options.replaceExisting,
+    })
+  }
+
   const catalog = buildCloudImportCatalog(results, sourceCommit, catalogSigningOptions, {
     replaceExisting: options.replaceExisting,
   })
@@ -1641,6 +1715,7 @@ export {
   loadStagedArtifacts,
   loadDesktopReleaseNote,
   parseArguments,
+  publishCloudImportCatalog,
   publishPlan,
   run,
   stagedManifestFileName,

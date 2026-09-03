@@ -17,6 +17,7 @@ import {
   isTrustedGitHubAssetHost,
   loadDesktopReleaseNote,
   parseArguments,
+  publishCloudImportCatalog,
   publishPlan,
   stagePlan,
   validateSourceCommit,
@@ -187,10 +188,7 @@ describe('release candidate publisher', () => {
   test('ignores unpacked Windows executables and the temporary NSIS uninstaller', async () => {
     const root = await temporaryRoot()
     const installers = join(root, 'installers')
-    await writeFileWithParents(
-      join(installers, 'VelarOS-Desktop-Setup-0.1.0-x64.exe'),
-      'setup'
-    )
+    await writeFileWithParents(join(installers, 'VelarOS-Desktop-Setup-0.1.0-x64.exe'), 'setup')
     await writeFileWithParents(
       join(installers, 'VelarOS-Desktop-Setup-0.1.0-x64.exe.blockmap'),
       'blockmap'
@@ -224,9 +222,7 @@ describe('release candidate publisher', () => {
       ]
     )
     assert.ok(
-      plan.artifacts.some(
-        ({ fileName }) => fileName === 'VelarOS-Desktop-Setup-0.1.0-x64.exe'
-      )
+      plan.artifacts.some(({ fileName }) => fileName === 'VelarOS-Desktop-Setup-0.1.0-x64.exe')
     )
   })
 
@@ -889,6 +885,56 @@ describe('release candidate publisher', () => {
       ),
       false
     )
+  })
+
+  test('uploads one signed Cloud catalog beside the completion marker', async () => {
+    const root = await temporaryRoot()
+    const client = new FakeGitHubClient()
+    client.release = { id: 7, draft: false, prerelease: true }
+    const { privateKey } = generateKeyPairSync('ed25519')
+    const plan = {
+      kind: 'software',
+      version: '6.1.0',
+      channel: 'stable',
+      tag: 'desktop-v6.1.0',
+      releaseNote: {
+        version: '6.1.0',
+        releasedAt: '2026-09-03',
+        title: { zh: '命令发布', en: 'Command publishing' },
+        added: { zh: ['新增可信目录'], en: ['Added trusted catalog'] },
+        fixed: { zh: [], en: [] },
+      },
+    }
+    const artifact = {
+      kind: 'software',
+      version: plan.version,
+      platform: 'darwin',
+      arch: 'arm64',
+      fileName: 'VelarOS-6.1.0.dmg',
+      sha256: 'a'.repeat(64),
+      sizeBytes: 10,
+      signatureStatus: 'notarized',
+      artifactRole: 'installer',
+      format: 'dmg',
+    }
+    const catalog = await publishCloudImportCatalog({
+      result: {
+        plan,
+        releaseId: '7',
+        assets: [{ artifact, assetId: '610', uploaded: true }],
+      },
+      client,
+      manifestDirectory: root,
+      sourceCommit: 'abcdef0',
+      signingOptions: {
+        privateKeyBase64: privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64'),
+        keyId: 'release-2026-01',
+      },
+    })
+
+    assert.deepEqual(client.uploads, ['catalog-desktop-v6.1.0-stable.json'])
+    assert.equal(catalog.attestation.keyId, 'release-2026-01')
+    assert.equal(catalog.artifacts[0].assetId, '610')
   })
 
   test('rejects trusted artifact statuses without a catalog signing key', () => {

@@ -40,7 +40,7 @@ bun run release --channel canary --replace-existing
 删除并重传内容变化的 GitHub asset，最后生成带 `replaceExisting: true` 的 Cloud 清单；
 Cloud 原位更新同版本记录并保留当前版本状态。未传该参数时仍严格执行不可变规则。
 
-这个命令先检查版本、clean tree、upstream、Apple Silicon 宿主、`gh auth`、Apple 公证 profile、Actions variable、远端发布 secret 和目标仓库公开性。然后它把 macOS Desktop 与变化插件分别 staged，再按需触发两条互不混跑的工作流：`Release Desktop` 只处理 Windows/Linux 主程序，`Release Plugins` 只处理逐个版本检查后仍需构建的插件 ID。各平台直接上传自己的 staged 资产；汇总 job 校验三个 staged 清单的 SHA-256、大小和 source commit 后才写最终 `candidate-*.json` 并部署 Cloud catalog。
+这个命令先检查版本、clean tree、upstream、Apple Silicon 宿主、`gh auth`、Apple 公证 profile、Actions variable、远端发布 secret 和目标仓库公开性。然后它把 macOS Desktop 与变化插件分别 staged，再按需触发两条互不混跑的工作流：`Release Desktop` 只处理 Windows/Linux 主程序，`Release Plugins` 只处理逐个版本检查后仍需构建的插件 ID。各平台直接上传自己的 staged 资产；汇总 job 校验三个 staged 清单的 SHA-256、大小和 source commit 后写入 `candidate-*.json` 完成标记，并自动上传带 Ed25519 attestation 的 `catalog-*.json` Cloud 可信目录。
 
 每次 Desktop 发布还必须先在 [`resources/release-notes/desktop.json`](../resources/release-notes/desktop.json) 为当前版本补齐中英文更新说明。上传器会把说明写入 staged manifest、最终候选 manifest 和 Cloud catalog，并纳入 Ed25519 签名；当前版本缺少说明、同一版本重复、或中英文条目不对应时，发布会在上传前失败。Cloud 管理员正式启用该版本后，更新说明才会出现在官网历史页。
 
@@ -86,7 +86,7 @@ bun run scripts:run release:candidates --dry-run \
 - Release 已有同名、同大小、同 SHA-256 的资产时跳过上传。
 - 同一个版本下只要文件大小或 SHA-256 改变，脚本默认失败并要求提升版本号；只有显式
   `--replace-existing` 的 Desktop 故障修复流程可以删除并重传远端资产。
-- 本机先上传不代表完成的 `staged-*-darwin-arm64.json`，内容绑定 source commit、平台资产 SHA-256 和大小。远端最后上传带 channel 的确定性 `candidate-*-<channel>.json`；只有它才是完整候选标记。最后上传可让中途失败的 Release 在重跑时补齐，而不会把只有 macOS 的候选误认为完整。
+- 本机先上传不代表完成的 `staged-*-darwin-arm64.json`，内容绑定 source commit、平台资产 SHA-256 和大小。远端最后上传带 channel 的确定性 `candidate-*-<channel>.json` 作为完整候选标记；资产和完成标记都就绪后，再自动上传 `catalog-*-<channel>.json`。Cloud 只读取这个带 Ed25519 attestation、GitHub asset ID 和完整校验信息的可信目录。三类清单各自只有一个职责，重跑时均可幂等复用。
 
 主程序不携带 codegraph、markitdown、computer-use、whisper、LanceDB、Claude Agent SDK 或
 ChatGPT 扩展；它们由 `plugins:build [ids...]` 独立构建，再由 `plugins:archive [ids...]` 归档。
@@ -103,9 +103,9 @@ ChatGPT 扩展制品只封装进 `chatgpt` 插件，版本与制品校验属于�
 | electron-builder `.blockmap`                    | `update-metadata` | `blockmap` |
 | 插件 `.tar.gz`                                  | `plugin-package`  | `tar.gz`   |
 
-## Cloud 管理后台导入
+## Agent 命令发布到 Cloud
 
-成功上传后会生成 `artifacts/release-metadata/candidate-catalog.json`，Actions 也会保存同名 artifact。它的主体是：
+候选上传成功后会生成本地汇总文件 `artifacts/release-metadata/candidate-catalog.json`，同时把每个 Release 对应的 `catalog-*.json` 自动上传到公开候选仓库。Agent 随后直接运行 Cloud 的 `release:software:production` 命令完成精确同步、发布和线上校验，不需要打开管理后台，也不需要输入密码。目录主体是：
 
 ```json
 {
