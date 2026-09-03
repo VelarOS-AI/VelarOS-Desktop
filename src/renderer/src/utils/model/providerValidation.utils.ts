@@ -13,6 +13,9 @@ type CachedProviderValidation = {
 
 const ProviderValidationCacheStorageKey = 'velaros.provider-validation-cache.v1'
 const log = Log.tag('provider-validation-cache')
+// 同一 renderer 写 localStorage 不会产生 storage 事件；用 revision 显式唤醒已挂载的模型选择器。
+let providerValidationRevision = 0
+const providerValidationListeners = new Set<() => void>()
 const providerValidationCacheStore = createLocalStorageJsonStore<
   Record<string, CachedProviderValidation>
 >({
@@ -72,6 +75,20 @@ function writeProviderValidationCache(cache: Record<string, CachedProviderValida
   providerValidationCacheStore.write(cache)
 }
 
+export function getProviderValidationRevision(): number {
+  return providerValidationRevision
+}
+
+export function subscribeProviderValidation(listener: () => void): () => void {
+  providerValidationListeners.add(listener)
+  return () => providerValidationListeners.delete(listener)
+}
+
+function publishProviderValidationChange(): void {
+  providerValidationRevision += 1
+  for (const listener of providerValidationListeners) listener()
+}
+
 export function getCachedProviderValidation(signature: string): Nullable<CachedProviderValidation> {
   return toNullable(readProviderValidationCache()[signature])
 }
@@ -88,4 +105,5 @@ export function rememberProviderValidation(
     validatedAt: Date.now(),
   }
   writeProviderValidationCache(cache)
+  publishProviderValidationChange()
 }

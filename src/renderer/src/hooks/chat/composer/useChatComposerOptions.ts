@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 import type { SkillSummary } from '@velaros-ai/agent/protocol'
 import { isEmpty, Log } from '@velaros-ai/core'
 import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model/contracts'
@@ -16,6 +16,10 @@ import {
   parseVelarManagedModelOptionValue,
   resolveEffectiveProviderModelSelection,
 } from '@utils/model/modelOptions.utils'
+import {
+  getProviderValidationRevision,
+  subscribeProviderValidation,
+} from '@utils/model/providerValidation.utils'
 import { useI18n } from '@/i18n'
 import { useCloudAccount, useCloudManagedModelConfig } from '@/runtime/account/CloudAccountContext'
 
@@ -57,6 +61,11 @@ export function useChatComposerOptions({
   const { t } = useI18n()
   const { updateManagedModelSelection } = useCloudAccount()
   const managedModel = useCloudManagedModelConfig()
+  const providerValidationRevision = useSyncExternalStore(
+    subscribeProviderValidation,
+    getProviderValidationRevision,
+    getProviderValidationRevision
+  )
   const { availableSkillOptions, enabledSkillIds } = useMemo(
     () => buildUserSelectableSkillOptions(skills, workspaceSpace),
     [skills, workspaceSpace]
@@ -93,6 +102,7 @@ export function useChatComposerOptions({
       effectiveSelection.provider,
       managedModel,
       providerCatalog,
+      providerValidationRevision,
       providerRuntimeConfigs,
       selectedModel,
       selectedProvider,
