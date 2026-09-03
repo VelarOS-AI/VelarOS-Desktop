@@ -285,7 +285,6 @@ export function BrowserWorkspaceStage({
   const attachWebviewRef = (element: Nullable<HTMLWebViewElement>): void => {
     const webview = element as Nullable<BrowserWebviewElement>
     webviewRef.current = webview
-    webview?.setAttribute('allowpopups', 'true')
   }
   const submitStartPage = (): void => {
     const nextUrl = resolveBrowserSearchOrNavigationInput(startPageDraft, {
@@ -496,6 +495,7 @@ export function BrowserWorkspaceStage({
               <webview
                 key={webviewPartition}
                 ref={attachWebviewRef}
+                allowpopups
                 partition={webviewPartition}
                 src="about:blank"
                 className={styles.webview}

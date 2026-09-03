@@ -38,6 +38,19 @@ void describe('browser link workspace routing', () => {
     assert.match(stageSource, /<input\s+ref=\{startPageInputRef\}/u)
   })
 
+  void test('enables popup events when the Electron webview guest is first created', () => {
+    const stageSource = readFileSync(
+      new URL(
+        '../../../../../../src/mods/browser/renderer/components/chat/browser/workspace/BrowserWorkspaceStage.tsx',
+        import.meta.url
+      ),
+      'utf8'
+    )
+
+    assert.match(stageSource, /<webview[\s\S]*?\sallowpopups\s+[\s\S]*?\/>/u)
+    assert.doesNotMatch(stageSource, /setAttribute\(['"]allowpopups['"]/u)
+  })
+
   void test('does not show an inert scroll navigator button on an empty linked chat', () => {
     const pageSource = readFileSync(
       new URL('../../../../../../src/renderer/src/pages/ChatPage.tsx', import.meta.url),
