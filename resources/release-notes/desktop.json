@@ -3,6 +3,26 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.48",
+      "releasedAt": "2026-09-03",
+      "title": {
+        "zh": "更新状态显示优化",
+        "en": "Cleaner update status"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "精简自动更新下载提示，并让侧栏进度图标只显示清晰的数字。"
+        ],
+        "en": [
+          "Simplified automatic update messaging and made the sidebar progress indicator show a clean numeric value."
+        ]
+      }
+    },
+    {
       "version": "0.1.47",
       "releasedAt": "2026-09-02",
       "title": {
