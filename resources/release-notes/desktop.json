@@ -3,6 +3,32 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.49",
+      "releasedAt": "2026-09-03",
+      "title": {
+        "zh": "浏览器视图与模型刷新",
+        "en": "Browser views and model refresh"
+      },
+      "added": {
+        "zh": [
+          "浏览器截图现在会直接加入当前聊天输入框，保留已有文字和附件，等待确认后发送。"
+        ],
+        "en": [
+          "Browser screenshots now enter the current chat input while preserving existing text and attachments for review before sending."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "模型配置验证通过后，已打开工作区的模型选择器会立即刷新。",
+          "手机与电脑视图恢复独立设备模拟，分辨率菜单按当前设备分类并严格应用所选尺寸。"
+        ],
+        "en": [
+          "Open workspaces now refresh their model selectors immediately after a model provider passes validation.",
+          "Mobile and desktop views now use distinct device emulation, with device-specific resolution menus that apply the selected dimensions exactly."
+        ]
+      }
+    },
+    {
       "version": "0.1.48",
       "releasedAt": "2026-09-03",
       "title": {
