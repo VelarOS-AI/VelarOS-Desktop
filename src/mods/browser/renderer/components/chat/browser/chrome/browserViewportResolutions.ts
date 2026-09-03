@@ -1,8 +1,16 @@
 import type { BrowserViewportOptions } from '@velaros-ai/browser/core/contracts'
 
+import type { BrowserViewMode } from '../../../../hooks/chat/browser/browserPageStage.shared'
+import {
+  type BrowserViewportWithDeviceMode,
+  readBrowserViewportMobile,
+} from '../../../../../shared/browserViewport'
+
 interface BrowserViewportResolutionPreset extends BrowserViewportOptions {
   id: string
   label: string
+  mode: BrowserViewMode
+  mobile: boolean
   nameKey:
     | 'browser.viewportPresetDesktopFhd'
     | 'browser.viewportPresetMacBook14'
@@ -23,6 +31,8 @@ export const BrowserViewportResolutionPresets: BrowserViewportResolutionPreset[]
     label: '1920 × 1080',
     width: 1920,
     height: 1080,
+    mode: 'desktop',
+    mobile: false,
   },
   {
     id: 'macbook-14',
@@ -30,6 +40,8 @@ export const BrowserViewportResolutionPresets: BrowserViewportResolutionPreset[]
     label: '1512 × 982',
     width: 1512,
     height: 982,
+    mode: 'desktop',
+    mobile: false,
   },
   {
     id: 'laptop-1440',
@@ -37,6 +49,8 @@ export const BrowserViewportResolutionPresets: BrowserViewportResolutionPreset[]
     label: '1440 × 900',
     width: 1440,
     height: 900,
+    mode: 'desktop',
+    mobile: false,
   },
   {
     id: 'laptop-1366',
@@ -44,6 +58,8 @@ export const BrowserViewportResolutionPresets: BrowserViewportResolutionPreset[]
     label: '1366 × 768',
     width: 1366,
     height: 768,
+    mode: 'desktop',
+    mobile: false,
   },
   {
     id: 'ipad-air',
@@ -51,6 +67,8 @@ export const BrowserViewportResolutionPresets: BrowserViewportResolutionPreset[]
     label: '820 × 1180',
     width: 820,
     height: 1180,
+    mode: 'mobile',
+    mobile: true,
   },
   {
     id: 'ipad-pro-11',
@@ -58,6 +76,8 @@ export const BrowserViewportResolutionPresets: BrowserViewportResolutionPreset[]
     label: '834 × 1194',
     width: 834,
     height: 1194,
+    mode: 'mobile',
+    mobile: true,
   },
   {
     id: 'iphone-pro-max',
@@ -65,6 +85,8 @@ export const BrowserViewportResolutionPresets: BrowserViewportResolutionPreset[]
     label: '430 × 932',
     width: 430,
     height: 932,
+    mode: 'mobile',
+    mobile: true,
   },
   {
     id: 'iphone-standard',
@@ -72,6 +94,8 @@ export const BrowserViewportResolutionPresets: BrowserViewportResolutionPreset[]
     label: '390 × 844',
     width: 390,
     height: 844,
+    mode: 'mobile',
+    mobile: true,
   },
   {
     id: 'pixel-7',
@@ -79,6 +103,8 @@ export const BrowserViewportResolutionPresets: BrowserViewportResolutionPreset[]
     label: '412 × 915',
     width: 412,
     height: 915,
+    mode: 'mobile',
+    mobile: true,
   },
   {
     id: 'galaxy-s20',
@@ -86,14 +112,24 @@ export const BrowserViewportResolutionPresets: BrowserViewportResolutionPreset[]
     label: '360 × 800',
     width: 360,
     height: 800,
+    mode: 'mobile',
+    mobile: true,
   },
 ]
 
+export function listBrowserViewportResolutionPresets(
+  mode: BrowserViewMode
+): BrowserViewportResolutionPreset[] {
+  return BrowserViewportResolutionPresets.filter((preset) => preset.mode === mode)
+}
+
 export function normalizeBrowserViewportResolution(
-  viewport: BrowserViewportOptions
-): BrowserViewportOptions {
+  viewport: BrowserViewportWithDeviceMode
+): BrowserViewportWithDeviceMode {
+  const mobile = readBrowserViewportMobile(viewport)
   return {
     width: Math.min(3840, Math.max(320, Math.round(viewport.width))),
     height: Math.min(2160, Math.max(240, Math.round(viewport.height))),
+    ...(mobile === undefined ? {} : { mobile }),
   }
 }

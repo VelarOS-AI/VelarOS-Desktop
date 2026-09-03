@@ -7,6 +7,7 @@ import type {
 import { isConversationTurnInputMessage } from '@velaros-ai/agent/protocol'
 import { isBlank, isEmpty, isPresent, optionalWhen, truncate } from '@velaros-ai/core'
 import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
+import { mergeChatInputFiles, normalizeIncomingFile } from '@velaros-ai/ui/conversation/composer'
 
 import type { ChatComposerSubmission, ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
 import { translateMessage } from '@/i18n'
@@ -15,6 +16,17 @@ import {
   type ChatVirtualPasteReference,
   formatVirtualPasteReferencesForMessage,
 } from './chatVirtualPasteReferences'
+
+/** 与 ChatInput 的文件选择/粘贴入口保持同一套标准化、顺序与去重语义。 */
+export function mergeChatComposerFiles(
+  currentFiles: File[],
+  incomingFiles: Iterable<File>
+): File[] {
+  const normalizedFiles = Array.from(incomingFiles, (file, index) =>
+    normalizeIncomingFile(file, index)
+  )
+  return mergeChatInputFiles(currentFiles, normalizedFiles)
+}
 
 export function getChatMessageComposerDraftText(message: ChatMessage | undefined): string {
   if (!message || !isConversationTurnInputMessage(message)) return ''

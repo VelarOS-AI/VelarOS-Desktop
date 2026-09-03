@@ -27,29 +27,19 @@ export function resolveBrowserScrollbarLayoutThickness(displayScale: number): nu
 
 /**
  * 保持浏览器工作区外框尺寸不变，只在内部缩放目标 CSS viewport。
- * 浏览模式按宽度铺满；模型或用户显式设置的 viewport 同时受宽高约束；
- * 普通的 side-pane fit 维持原来的仅按宽度压缩语义。
+ * 固定 viewport 同时受宽高约束、只缩小不放大并在工作区居中；普通的 side-pane fit
+ * 维持原来的仅按宽度压缩语义。
  */
 export function computeBrowserViewportPresentation(
   available: BrowserViewportOptions,
   viewport: Nullable<BrowserViewportOptions>,
-  fitViewportWidth: boolean,
-  fillViewportWidth = false
+  fitViewportWidth: boolean
 ): BrowserViewportPresentation {
   if (viewport) {
-    const availableWidth = Math.max(
-      0,
-      available.width - (fillViewportWidth ? 0 : EmulatedViewportGutter)
-    )
-    const availableHeight = Math.max(
-      0,
-      available.height - (fillViewportWidth ? 0 : EmulatedViewportGutter)
-    )
-    const displayScale = fillViewportWidth
-      ? availableWidth > 0
-        ? availableWidth / viewport.width
-        : 1
-      : availableWidth > 0 && availableHeight > 0
+    const availableWidth = Math.max(0, available.width - EmulatedViewportGutter)
+    const availableHeight = Math.max(0, available.height - EmulatedViewportGutter)
+    const displayScale =
+      availableWidth > 0 && availableHeight > 0
         ? Math.min(1, availableWidth / viewport.width, availableHeight / viewport.height)
         : 1
     return {

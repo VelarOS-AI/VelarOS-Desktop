@@ -33,10 +33,7 @@ import { rendererIpc } from '@/ipc'
 
 import { resolveBrowserNavigationInput } from '../../../utils/browser/browserAddress.utils'
 
-import type {
-  BrowserPageDisplayState,
-  BrowserWebviewElement,
-} from './browserPageStage.shared'
+import type { BrowserPageDisplayState, BrowserWebviewElement } from './browserPageStage.shared'
 import { resolveBrowserViewportIntentRestore } from './browserViewportIntent'
 
 const log = Log.tag('browser-page-stage-attachment')
@@ -112,6 +109,7 @@ export function useBrowserPageStageAttachment({
       return {
         ...state,
         viewport: {
+          ...viewport,
           width: restoredViewport.width,
           height: restoredViewport.height,
         },

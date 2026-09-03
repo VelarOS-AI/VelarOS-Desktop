@@ -1,6 +1,7 @@
 import type {
   BrowserAutomationMode,
   BrowserNavigationHistoryEntry,
+  BrowserScreenshotArtifact,
   BrowserSiteContext,
 } from '@velaros-ai/browser/core/contracts'
 
@@ -14,6 +15,10 @@ export interface UseChatBrowserWorkspaceSurfaceOptions {
   persistedBrowserNavigationHistoryIndex: number
   persistedBrowserSiteUrls: string[]
   sessionId: string
+  onScreenshotCaptured?: (
+    sessionId: string,
+    screenshot: BrowserScreenshotArtifact
+  ) => boolean | Promise<boolean>
 }
 
 /**

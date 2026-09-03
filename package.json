@@ -80,7 +80,7 @@
     "@phosphor-icons/react": "^2.1.10",
     "@velaros-ai/agent": "^0.6.7",
     "@velaros-ai/agent-lab": "^0.1.0",
-    "@velaros-ai/browser": "^0.2.13",
+    "@velaros-ai/browser": "^0.2.14",
     "@velaros-ai/computer": "^0.2.9",
     "@velaros-ai/core": "^0.4.0",
     "@velaros-ai/development": "^1.0.4",

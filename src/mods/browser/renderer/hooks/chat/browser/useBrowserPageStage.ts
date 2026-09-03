@@ -19,6 +19,7 @@ import type {
   BrowserNavigationHistoryRestore,
   BrowserPageNavigationAction,
   BrowserPageZoomOptions,
+  BrowserScreenshotArtifact,
   BrowserSiteContext,
   BrowserViewportOptions,
 } from '@velaros-ai/browser/core/contracts'
@@ -28,6 +29,7 @@ import { useLatest, useMemoizedFn } from '@hooks/generic'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
+import { areBrowserViewportsEqual } from '../../../../shared/browserViewport'
 import {
   areBrowserSiteUrlsEquivalent,
   formatBrowserAddressLabel,
@@ -46,19 +48,9 @@ import { useBrowserPageStageActions } from './useBrowserPageStageActions'
 import { useBrowserPageStageAttachment } from './useBrowserPageStageAttachment'
 import { useBrowserPageStageLoadingDelays } from './useBrowserPageStageLoadingDelays'
 
-export type {
-  BrowserViewMode,
-  BrowserWebviewElement,
-} from './browserPageStage.shared'
+export type { BrowserViewMode, BrowserWebviewElement } from './browserPageStage.shared'
 
 const log = Log.tag('browser-page-stage')
-
-function areBrowserViewportsEqual(
-  left: Nullable<BrowserViewportOptions>,
-  right: Nullable<BrowserViewportOptions>
-): boolean {
-  return !!left && !!right && left.width === right.width && left.height === right.height
-}
 
 interface BrowserPageStageOptions {
   sessionId: string
@@ -67,6 +59,10 @@ interface BrowserPageStageOptions {
   browserAutomationMode: BrowserAutomationMode
   navigationHistory?: BrowserNavigationHistoryRestore
   onExit?: () => Promise<void> | void
+  onScreenshotCaptured?: (
+    sessionId: string,
+    screenshot: BrowserScreenshotArtifact
+  ) => boolean | Promise<boolean>
 }
 
 export interface BrowserPageStageController {
@@ -108,6 +104,7 @@ export function useBrowserPageStage({
   browserAutomationMode,
   navigationHistory,
   onExit,
+  onScreenshotCaptured,
 }: BrowserPageStageOptions): BrowserPageStageController {
   const { t } = useI18n()
   const viewportRef = useRef<HTMLDivElement>(null)
@@ -243,6 +240,7 @@ export function useBrowserPageStage({
     viewportRef,
     webviewRef,
     onExit,
+    onScreenshotCaptured,
     setPageState,
     setPresentationError,
     resetPageLoadingState,

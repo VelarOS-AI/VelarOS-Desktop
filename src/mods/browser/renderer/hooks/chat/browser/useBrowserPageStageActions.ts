@@ -41,6 +41,7 @@ import {
   type BrowserElementSelection,
   type BrowserPageNavigationAction,
   type BrowserPageZoomOptions,
+  type BrowserScreenshotArtifact,
   type BrowserSiteContext,
   type BrowserViewportOptions,
   buildBrowserScreenshotOptions,
@@ -864,6 +865,10 @@ interface UseBrowserPageStageActionsOptions {
   viewportRef: RefObject<Nullable<HTMLDivElement>>
   webviewRef: RefObject<Nullable<BrowserWebviewElement>>
   onExit?: () => Promise<void> | void
+  onScreenshotCaptured?: (
+    sessionId: string,
+    screenshot: BrowserScreenshotArtifact
+  ) => boolean | Promise<boolean>
   setPageState: Dispatch<SetStateAction<BrowserPageDisplayState>>
   setPresentationError: Dispatch<SetStateAction<Nullable<string>>>
   resetPageLoadingState: () => void
@@ -897,6 +902,7 @@ export function useBrowserPageStageActions({
   viewportRef,
   webviewRef,
   onExit,
+  onScreenshotCaptured,
   setPageState,
   setPresentationError,
   resetPageLoadingState,
@@ -907,6 +913,7 @@ export function useBrowserPageStageActions({
   const sessionIdRef = useLatest(sessionId)
   const scopeIdRef = useLatest(scopeId)
   const onExitLatest = useLatest(onExit)
+  const onScreenshotCapturedLatest = useLatest(onScreenshotCaptured)
 
   const [isCapturing, setIsCapturing] = useState(false)
   const isCapturingRef = useLatest(isCapturing)
@@ -1032,8 +1039,28 @@ export function useBrowserPageStageActions({
 
       if (!isCurrentBrowserStageScope(targetSessionId, targetScopeId)) return
 
+      let addedToComposer = false
+      if (onScreenshotCapturedLatest.current) {
+        try {
+          addedToComposer = await onScreenshotCapturedLatest.current(targetSessionId, screenshot)
+        } catch (error) {
+          if (!isCurrentBrowserStageScope(targetSessionId, targetScopeId)) return
+
+          messageLatest.current.error({
+            title: tLatest.current('browser.screenshotAttachFailed'),
+            description: AppError.from(error).message,
+            showClose: true,
+          })
+          return
+        }
+      }
+
+      if (!isCurrentBrowserStageScope(targetSessionId, targetScopeId)) return
+
       messageLatest.current.success({
-        title: tLatest.current('browser.screenshotSaved'),
+        title: tLatest.current(
+          addedToComposer ? 'browser.screenshotAddedToComposer' : 'browser.screenshotSaved'
+        ),
         description: screenshot.relativePath,
         actionLabel: tLatest.current('browser.openScreenshot'),
         showClose: true,
@@ -1190,7 +1217,11 @@ export function useBrowserPageStageActions({
 
           setPageState((previous) => ({
             ...previous,
-            viewport: { width: result.width, height: result.height },
+            viewport: {
+              ...viewport,
+              width: result.width,
+              height: result.height,
+            },
           }))
           return true
         } catch (err) {

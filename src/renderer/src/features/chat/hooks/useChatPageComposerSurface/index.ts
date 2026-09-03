@@ -16,6 +16,7 @@ import { useSessionEngineBinding } from '@agent-engines/renderer/hooks/useSessio
 import type { ChatPromptFeatureId, UserActionCardResult } from '@velaros-ai/agent/protocol'
 import type { BrowserElementSelection } from '@velaros-ai/browser/core/contracts'
 import { isPresent, toNullable, toOptional } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
 
@@ -26,6 +27,11 @@ import type { ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
 import { useChatTurnContext } from '@hooks/chat/turncontext/useChatTurnContext'
 import { useMemoizedFn } from '@hooks/generic'
 import { useSpaceRuntimeAvailability } from '@hooks/workspace/useSpaceRuntimeGates'
+import { mergeChatComposerFiles } from '@utils/chat/chatComposer.utils'
+import {
+  formatChatComposerLimitViolation,
+  getChatComposerDraftLimitViolation,
+} from '@utils/chat/chatComposerLimits'
 import {
   getActiveAgentModIdsInOverview,
   useShellModOverview,
@@ -51,6 +57,7 @@ export type { UseChatPageComposerSurfaceParams } from './composerSurfaceParams'
 
 export interface UseChatPageComposerSurfaceReturn {
   addBrowserElementSelection: (selection: BrowserElementSelection) => void
+  attachFiles: (files: Iterable<File>) => boolean
   clearBrowserElementSelections: () => void
   control: ChatComposerControl
   preflightUserActionCard: ReturnType<
@@ -137,11 +144,10 @@ export function useChatPageComposerSurface(
     const unavailable = new Set<ChatPromptFeatureId>(
       getUnavailableDesktopPromptFeaturesForScope(composerWorkspaceSpace)
     )
-    for (const feature of
-      getDesktopPromptFeaturesUnavailableForOwners({
-        activeModIds: getActiveAgentModIdsInOverview(modOverview),
-        availablePluginIds: appResourcePlugins.availableIds,
-      }))
+    for (const feature of getDesktopPromptFeaturesUnavailableForOwners({
+      activeModIds: getActiveAgentModIdsInOverview(modOverview),
+      availablePluginIds: appResourcePlugins.availableIds,
+    }))
       unavailable.add(feature)
     return [...unavailable]
   }, [appResourcePlugins.availableIds, composerWorkspaceSpace, modOverview])
@@ -197,8 +203,32 @@ export function useChatPageComposerSurface(
     },
     wiring,
   })
+  const attachFiles = useMemoizedFn((files: Iterable<File>): boolean => {
+    const attachments = control.input.attachments
+    if (!attachments.onFilesChange) return false
+
+    const mergedFiles = mergeChatComposerFiles(attachments.files, files)
+    const violation = getChatComposerDraftLimitViolation({
+      input: control.input.input.value,
+      files: mergedFiles,
+    })
+    if (violation) {
+      throw new AppError(
+        'VALIDATION',
+        formatChatComposerLimitViolation(violation, (key, values) =>
+          translateMessage(params.locale, key, values)
+        )
+      )
+    }
+
+    if (mergedFiles.length !== attachments.files.length) {
+      attachments.onFilesChange(mergedFiles)
+    }
+    return true
+  })
   return {
     addBrowserElementSelection: wiring.composerDraft.addBrowserElementSelection,
+    attachFiles,
     clearBrowserElementSelections: wiring.composerDraft.clearBrowserElementSelections,
     control,
     preflightUserActionCard: wiring.preflightUserActionCard,

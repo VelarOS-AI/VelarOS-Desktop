@@ -356,6 +356,8 @@ export const zhCNMessages = {
     openScreenshot: '打开截图',
     screenshotGroup: '浏览器截图',
     screenshotGroupCount: '{count} 张',
+    screenshotAddedToComposer: '截图已添加到聊天输入框',
+    screenshotAttachFailed: '截图已保存，但无法添加到聊天输入框',
     screenshotSaved: '截图已保存',
     screenshotFailed: '截图失败',
     pickElement: '选择页面元素',

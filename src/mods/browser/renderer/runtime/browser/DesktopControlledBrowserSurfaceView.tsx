@@ -62,10 +62,12 @@ export function DesktopControlledBrowserSurfaceView({
       hasPresentedPage={!!stage.pageState.url}
       isNavigating={stage.isNavigating}
       isPagePending={stage.isPagePending}
+      isSettingViewport={stage.isSettingViewport}
       isZooming={stage.isZooming}
       isZoomOverlayVisible={stage.isZoomOverlayVisible}
       pageZoomFactor={stage.pageZoomFactor}
       viewport={stage.pageState.viewport}
+      browserViewMode={stage.browserViewMode}
       presentationError={stage.presentationError}
       renderWebview={browserSurface.browserAutomationMode === 'webview'}
       toolbarSlot={toolbar}
@@ -73,6 +75,7 @@ export function DesktopControlledBrowserSurfaceView({
       onNavigateAddress={browserSurface.openBrowserLink}
       onReload={() => void stage.navigate('reload')}
       onPageZoom={stage.setPageZoom}
+      onViewportResize={stage.setViewport}
     />
   )
 }

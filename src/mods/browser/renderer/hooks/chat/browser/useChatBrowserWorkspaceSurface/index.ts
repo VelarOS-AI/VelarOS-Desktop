@@ -34,6 +34,7 @@ export function useChatBrowserWorkspaceSurface({
   persistedBrowserNavigationHistoryIndex,
   persistedBrowserSiteUrls,
   sessionId,
+  onScreenshotCaptured,
 }: UseChatBrowserWorkspaceSurfaceOptions): ChatBrowserWorkspaceSurfaceModel {
   const {
     browser: { config: browserConfig },
@@ -59,6 +60,7 @@ export function useChatBrowserWorkspaceSurface({
     browserAutomationMode: browserConfig.automationMode,
     navigationHistory: browserNavigationHistory,
     onExit: leaveBrowserSite,
+    onScreenshotCaptured,
   })
   const openOrSelectBrowserSite = useMemoizedFn((url: string): void => {
     if (browserContext) {

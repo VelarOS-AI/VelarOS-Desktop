@@ -47,6 +47,7 @@ export function resolveDraggedBrowserViewport(
   const heightDelta = drag.direction.includes('n') ? -verticalDelta : verticalDelta
 
   return {
+    ...drag.startViewport,
     width: changesWidth
       ? clampBrowserViewportDimension(
           drag.startViewport.width + widthDelta,
@@ -70,6 +71,7 @@ export function resolveKeyboardResizedBrowserViewport(
   step: number
 ): BrowserViewportOptions {
   return {
+    ...viewport,
     width:
       key === 'ArrowLeft' || key === 'ArrowRight'
         ? clampBrowserViewportDimension(

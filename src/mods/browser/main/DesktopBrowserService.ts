@@ -48,6 +48,10 @@ import { resolveBrowserRuntimeSessionId } from '@velaros/ipc'
 
 import type { DesktopSpaceSessions } from '../../../main/desktop/DesktopSpaceSessions'
 
+import {
+  type BrowserViewportWithDeviceMode,
+  readBrowserViewportMobile,
+} from '../shared/browserViewport'
 import { BrowserToolContext } from './context/BrowserTools'
 import { BrowserUserScriptService } from './BrowserUserScriptService'
 
@@ -157,10 +161,13 @@ class DesktopBrowserService {
   ): Promise<BrowserViewportResult> {
     const runtimeSessionId = resolveBrowserRuntimeSessionId(request)
     const browserContext = this.getBrowserContext(request.sessionId)
-    return this.browserRuntime.setViewport(runtimeSessionId, browserContext, {
+    const mobile = readBrowserViewportMobile(request)
+    const viewport: BrowserViewportWithDeviceMode = {
       width: request.width,
       height: request.height,
-    })
+      ...(mobile === undefined ? {} : { mobile }),
+    }
+    return this.browserRuntime.setViewport(runtimeSessionId, browserContext, viewport)
   }
 
   /** 进入一个浏览器网站工作区，并返回最新系统 overview。 */

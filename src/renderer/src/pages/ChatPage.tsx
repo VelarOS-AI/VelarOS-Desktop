@@ -16,13 +16,16 @@ import {
 } from '@mods/rendererCatalog'
 import { ChatGptPluginChatSessionBoundary } from '@plugins/chatgpt/renderer/contribution'
 import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros-ai/agent/protocol'
+import type { BrowserScreenshotArtifact } from '@velaros-ai/browser/core/contracts'
 import { last, Log, optionalWhenLazy, toNullable } from '@velaros-ai/core'
 import type { ChatInputSkillOption } from '@velaros-ai/ui/conversation/composer'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { ChatWindow } from '@components/chat/ChatWindow'
-import { useMemoizedFn } from '@hooks/generic'
+import { readLocalAttachmentFile } from '@hooks/chat/runtime/ipc/chatAttachmentIpcEffects'
+import { useLatest, useMemoizedFn } from '@hooks/generic'
 import { useSpaceRuntimeAvailability } from '@hooks/workspace/useSpaceRuntimeGates'
+import { attachBrowserScreenshotToCurrentComposer } from '@utils/chat/browserScreenshotComposerAttachment.utils'
 import { findWorkspaceRootForPath } from '@utils/workspace/workspacePath.utils'
 import { useChatPageSurface } from '@/features/chat/hooks/useChatPageSurface'
 import { ChatCommandConsoleEntryPoint } from '@/features/chat/surfaces/ChatCommandConsoleEntryPoint'
@@ -122,6 +125,17 @@ function LocalChatPage({
     leaveBrowserSite,
     persistedWorkspace,
   } = browser
+  const activeSessionIdRef = useLatest(session.id)
+  const handleBrowserScreenshotCaptured = useMemoizedFn(
+    async (targetSessionId: string, screenshot: BrowserScreenshotArtifact): Promise<boolean> =>
+      attachBrowserScreenshotToCurrentComposer({
+        targetSessionId,
+        screenshot,
+        getActiveSessionId: () => activeSessionIdRef.current,
+        readAttachmentFile: readLocalAttachmentFile,
+        attachFiles: composer.attachFiles,
+      })
+  )
   const browserModAvailable = useSpaceRuntimeAvailability(WorkspaceSpaceKind.Browser).available
   const isBrowserLayoutActive =
     browserModAvailable && shouldPresentBrowserWorkspaceStage(session.space)
@@ -415,6 +429,7 @@ function LocalChatPage({
             sideChatNavigatorAvailable={!conversation.isLanding}
             sessionId={session.id}
             onBrowserElementPicked={composer.addBrowserElementSelection}
+            onScreenshotCaptured={handleBrowserScreenshotCaptured}
             onCurrentBrowserUrlChange={handleCurrentBrowserUrlChange}
             onOpenBrowserHome={onOpenBrowserStartPage}
             requestedBrowserWorkspacePath={requestedBrowserWorkspacePath}

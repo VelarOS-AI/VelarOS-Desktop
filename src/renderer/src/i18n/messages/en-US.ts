@@ -368,6 +368,8 @@ export const enUSMessages = {
     openScreenshot: 'Open screenshot',
     screenshotGroup: 'Browser screenshots',
     screenshotGroupCount: '{count} images',
+    screenshotAddedToComposer: 'Screenshot added to the chat input',
+    screenshotAttachFailed: 'Screenshot saved, but could not be added to the chat input',
     screenshotSaved: 'Screenshot saved',
     screenshotFailed: 'Screenshot failed',
     pickElement: 'Pick page element',

@@ -1,11 +1,6 @@
 import type { BrowserViewportOptions } from '@velaros-ai/browser/core/contracts'
 
-function areBrowserViewportDimensionsEqual(
-  left: Nullable<BrowserViewportOptions>,
-  right: Nullable<BrowserViewportOptions>
-): boolean {
-  return !!left && !!right && left.width === right.width && left.height === right.height
-}
+import { areBrowserViewportsEqual } from '../../../../shared/browserViewport'
 
 /**
  * 浏览器工作区保持挂载时，内部 WebView 仍可能因返回主页等操作被重建。
@@ -16,8 +11,7 @@ export function resolveBrowserViewportIntentRestore(
   attachedViewport: Nullable<BrowserViewportOptions>,
   viewportIntent: Nullable<BrowserViewportOptions>
 ): Nullable<BrowserViewportOptions> {
-  if (!viewportIntent || areBrowserViewportDimensionsEqual(attachedViewport, viewportIntent))
-    return null
+  if (!viewportIntent || areBrowserViewportsEqual(attachedViewport, viewportIntent)) return null
 
   return viewportIntent
 }

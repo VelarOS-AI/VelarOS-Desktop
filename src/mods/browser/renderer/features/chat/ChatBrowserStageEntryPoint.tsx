@@ -45,6 +45,7 @@ export function ChatBrowserStageEntryPoint({
   forceBrowserLayoutActive = false,
   browserElementSelection = null,
   onBrowserElementPicked,
+  onScreenshotCaptured,
   isWorkspaceMutating,
   sessionId,
   ...surfaceProps
@@ -57,6 +58,7 @@ export function ChatBrowserStageEntryPoint({
     persistedBrowserNavigationHistoryIndex,
     persistedBrowserSiteUrls,
     sessionId,
+    onScreenshotCaptured,
   })
   const browserSurface = useMemo(
     () =>

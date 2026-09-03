@@ -142,8 +142,7 @@ export function BrowserWorkspaceStage({
   const viewportPresentation = computeBrowserViewportPresentation(
     viewportSize,
     presentedViewport,
-    fitViewportWidth,
-    !!browserViewMode
+    fitViewportWidth
   )
   const {
     displayScale,
@@ -491,7 +490,6 @@ export function BrowserWorkspaceStage({
           style={viewportStyle}
           data-fit-viewport={fitViewportWidth}
           data-emulated-viewport={emulated}
-          data-browser-view-mode={!!browserViewMode}
         >
           {renderWebview && (
             <div className={styles.webviewFrame}>

@@ -11,8 +11,9 @@ import { useI18n } from '@/i18n'
 
 import type { BrowserPageStageController } from '../../../../hooks/chat/browser/useBrowserPageStage'
 
+import { resolveBrowserViewportMode } from './browserViewportModes'
 import {
-  BrowserViewportResolutionPresets,
+  listBrowserViewportResolutionPresets,
   normalizeBrowserViewportResolution,
 } from './browserViewportResolutions'
 
@@ -34,7 +35,9 @@ export function BrowserViewportResolutionButton({
   const viewport = controller.pageState.viewport
   const viewportHeight = viewport?.height
   const viewportWidth = viewport?.width
-  const resolutionModeActive = !controller.browserViewMode && !!viewport
+  const currentMode = controller.browserViewMode ?? resolveBrowserViewportMode(viewport)
+  const resolutionPresets = listBrowserViewportResolutionPresets(currentMode)
+  const resolutionModeActive = !!viewport
 
   useEffect(() => {
     if (!open || viewportHeight === undefined || viewportWidth === undefined) return
@@ -43,10 +46,14 @@ export function BrowserViewportResolutionButton({
   }, [open, viewportHeight, viewportWidth])
 
   const applyViewport = (nextViewport: BrowserViewportOptions): void => {
-    const normalized = normalizeBrowserViewportResolution(nextViewport)
+    const normalized = normalizeBrowserViewportResolution({
+      width: nextViewport.width,
+      height: nextViewport.height,
+      mobile: currentMode === 'mobile',
+    })
     setWidthDraft(String(normalized.width))
     setHeightDraft(String(normalized.height))
-    void controller.setViewport(normalized)
+    void controller.setBrowserViewMode(currentMode, normalized)
   }
 
   const handleCustomSubmit = (event: FormEvent<HTMLFormElement>): void => {
@@ -93,7 +100,7 @@ export function BrowserViewportResolutionButton({
           </Text>
         </div>
         <div className={styles.viewportResolutionPresets}>
-          {BrowserViewportResolutionPresets.map((preset) => {
+          {resolutionPresets.map((preset) => {
             const selected =
               resolutionModeActive &&
               viewport?.width === preset.width &&
