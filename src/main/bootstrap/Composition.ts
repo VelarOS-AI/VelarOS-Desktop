@@ -59,6 +59,7 @@ import { AgentFeedbackService } from '../feedback/AgentFeedbackService'
 import { VelarHookRuntime } from '../hooks/VelarHookRuntime'
 import {
   createDesktopAgentExecutionScope,
+  createDesktopImplicitBackgroundWait,
   DesktopAgentCapabilityRuntime,
 } from '../kernel/AgentCapabilityRuntime'
 import { DesktopAgentModRuntime } from '../kernel/AgentModRuntime'
@@ -507,10 +508,7 @@ class MainComposition {
             bindBackgroundJobs: (sessionId) => {
               const jobs = executionRuntime.backgroundJobManager
               return {
-                awaitPendingBackgroundJobs: async () => {
-                  const snapshots = await jobs.waitForSession(sessionId, {})
-                  return snapshots.length > 0
-                },
+                awaitPendingBackgroundJobs: createDesktopImplicitBackgroundWait(jobs, sessionId),
                 readBackgroundJobOutput: async (input) => {
                   const record = input as { jobId: string; mode: 'incremental' | 'snapshot' }
                   const reader =

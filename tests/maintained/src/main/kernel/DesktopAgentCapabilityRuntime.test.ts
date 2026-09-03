@@ -8,6 +8,7 @@ import type {
 import { AgentCapabilityExecutionEventType } from '@velaros-ai/agent/protocol/agent-capability'
 
 import {
+  createDesktopImplicitBackgroundWait,
   DesktopAgentCapabilityRuntime,
 } from '../../../../../src/main/kernel/AgentCapabilityRuntime'
 
@@ -21,6 +22,50 @@ function deferred(): {
   })
   return { promise, resolve }
 }
+
+void test('prefers wait-any and forwards the optional parking controls', async () => {
+  const controller = new AbortController()
+  const onWaiting = () => undefined
+  let fallbackCalls = 0
+  let observedSessionId: string | undefined
+  let observedInput: { signal?: AbortSignal; onWaiting?: () => void } | undefined
+  const wait = createDesktopImplicitBackgroundWait(
+    {
+      waitForSession: async () => {
+        fallbackCalls += 1
+        return []
+      },
+      waitForNextTerminalForSession: async (sessionId, input) => {
+        observedSessionId = sessionId
+        observedInput = input
+        return { job: { id: 'job-1' } }
+      },
+    },
+    'session-wait-any'
+  )
+
+  assert.equal(await wait({ signal: controller.signal, onWaiting }), true)
+  assert.equal(fallbackCalls, 0)
+  assert.equal(observedSessionId, 'session-wait-any')
+  assert.equal(observedInput?.signal, controller.signal)
+  assert.equal(observedInput?.onWaiting, onWaiting)
+})
+
+void test('falls back to the 0.6.7 zero-argument wait-all port', async () => {
+  const calls: Array<{ sessionId: string; input: Record<string, never> }> = []
+  const wait = createDesktopImplicitBackgroundWait(
+    {
+      waitForSession: async (sessionId, input) => {
+        calls.push({ sessionId, input })
+        return [{ job: { id: 'job-legacy' } }]
+      },
+    },
+    'session-legacy'
+  )
+
+  assert.equal(await wait(), true)
+  assert.deepEqual(calls, [{ sessionId: 'session-legacy', input: {} }])
+})
 
 void test('waits for ordered Kernel event delivery before Agent execution settles', async () => {
   const deliveryGate = deferred()

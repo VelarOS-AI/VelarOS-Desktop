@@ -38,7 +38,6 @@ import {
   type ExecutionEventBus,
   ExecutionService,
   FileSkillProvider,
-  InMemoryKernelBackgroundJobOutputStore,
   KernelBackgroundJobManager,
   LedgerExecutionSpanScopeFactory,
   ModelRuntime,
@@ -109,6 +108,7 @@ import {
 import { defaultRendererPermissionRequestGateway } from '../security/RendererPermissionRequestGateway'
 import type { ActiveContextStore } from '../storage/chat/ActiveContextStore'
 import type { ChatPayloadStore } from '../storage/chat/PayloadStore'
+import { DesktopKernelBackgroundJobOutputStore } from '../storage/chat/KernelBackgroundJobOutputStore'
 import { storagePathService } from '../storage/core/PathService'
 import {
   getToolCategoryId,
@@ -404,7 +404,7 @@ function createExecutionRuntime(
   )
   const backgroundJobManager = new KernelBackgroundJobManager({
     stalledAfterMs: KernelBackgroundJobStalledAfterMs,
-    outputStore: new InMemoryKernelBackgroundJobOutputStore(),
+    outputStore: new DesktopKernelBackgroundJobOutputStore(),
     turnContextAppendHub,
     onTerminal: (job) => {
       if (!systemNotificationService) return
@@ -414,7 +414,8 @@ function createExecutionRuntime(
           job.status === 'completed'
             ? 'Background task completed'
             : 'Background task needs attention',
-        body: buildBackgroundJobNotificationBody(job),
+        // 系统通知只报控制面事实；完整结果留在私有 artifact，由主 Agent 按 jobId 主动读取。
+        body: job.label,
         urgency: job.status === 'completed' ? 'normal' : 'attention',
       })
     },
@@ -581,16 +582,6 @@ function createExecutionRuntime(
       void executionSpanScopeFactory.close()
     },
   }
-}
-
-function buildBackgroundJobNotificationBody(job: {
-  label: string
-  result?: string
-  error?: string
-}): string {
-  const detail = job.result?.trim() || job.error?.trim()
-  if (!detail) return job.label
-  return `${job.label}: ${detail}`
 }
 
 function notifyExecutionFinished(

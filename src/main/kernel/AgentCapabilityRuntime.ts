@@ -7,7 +7,7 @@ import {
   type SoloExecutionService,
 } from '@velaros-ai/agent'
 import { parseAgentCapabilityExecuteEnvelopeV1 } from '@velaros-ai/agent/protocol/agent-capability'
-import { Log } from '@velaros-ai/core'
+import { isFunction, isPresent, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ModelMessage } from 'ai'
 import { z } from 'zod'
@@ -107,10 +107,50 @@ interface DesktopAgentCapabilityHooks {
     space: WorkspaceSpaceKind
   ): (() => string | null) | undefined
   bindBackgroundJobs?(sessionId: string): {
-    awaitPendingBackgroundJobs?: () => Promise<boolean>
+    awaitPendingBackgroundJobs?: DesktopAwaitPendingBackgroundJobs
     readBackgroundJobOutput?: (input: unknown) => Promise<unknown>
     waitBackgroundJobs?: (input: unknown) => Promise<unknown>
     cancelBackgroundJob?: (input: unknown) => Promise<unknown>
+  }
+}
+
+interface DesktopImplicitBackgroundWaitInput {
+  signal?: AbortSignal
+  onWaiting?: () => void
+}
+
+type DesktopAwaitPendingBackgroundJobs = (
+  input?: DesktopImplicitBackgroundWaitInput
+) => Promise<boolean>
+
+/**
+ * 已发布的 agent 0.6.7 只有 wait-all；新 runtime 额外提供隐式收尾专用的 wait-any。
+ * 这里采用结构化能力探测，让 Desktop 可以先落装配代码而不依赖尚未发布的新类型。
+ */
+interface DesktopBackgroundJobWaitCompatibilityPort {
+  waitForSession(sessionId: string, input: Record<string, never>): Promise<readonly unknown[]>
+  waitForNextTerminalForSession?(
+    sessionId: string,
+    input?: DesktopImplicitBackgroundWaitInput
+  ): Promise<unknown>
+}
+
+function createDesktopImplicitBackgroundWait(
+  jobs: DesktopBackgroundJobWaitCompatibilityPort,
+  sessionId: string
+): DesktopAwaitPendingBackgroundJobs {
+  return async (input = {}) => {
+    const waitForNextTerminal = jobs.waitForNextTerminalForSession
+    if (isFunction(waitForNextTerminal)) {
+      const snapshot = await waitForNextTerminal.call(jobs, sessionId, {
+        signal: input.signal,
+        onWaiting: input.onWaiting,
+      })
+      return isPresent(snapshot)
+    }
+
+    const snapshots = await jobs.waitForSession(sessionId, {})
+    return snapshots.length > 0
   }
 }
 
@@ -261,4 +301,8 @@ class DesktopAgentCapabilityRuntime implements AgentCapabilityRuntime {
   }
 }
 
-export { createDesktopAgentExecutionScope, DesktopAgentCapabilityRuntime }
+export {
+  createDesktopAgentExecutionScope,
+  createDesktopImplicitBackgroundWait,
+  DesktopAgentCapabilityRuntime,
+}

@@ -78,8 +78,14 @@ type BrowserPreviewFrameSource = Pick<
 
 interface ChatExecutionCoordinatorRunOptions {
   internalFollowUps?: readonly ModelMessage[]
-  /** 隐式等待：收尾前若仍有后台子 agent 在跑则阻塞等待（返回 true），不让对话结束。 */
-  awaitPendingBackgroundJobs?: () => Promise<boolean>
+  /**
+   * 隐式停泊：新 Agent runtime 会传入中止信号与“确实进入等待”的观察回调；
+   * 两个字段和整个参数都保持可选，因此仍兼容 0.6.7 的零参调用。
+   */
+  awaitPendingBackgroundJobs?: (input?: {
+    signal?: AbortSignal
+    onWaiting?: () => void
+  }) => Promise<boolean>
   readBackgroundJobOutput?: ToolContext['readBackgroundJobOutput']
   waitBackgroundJobs?: ToolContext['waitBackgroundJobs']
   cancelBackgroundJob?: ToolContext['cancelBackgroundJob']
