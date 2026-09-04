@@ -3,6 +3,28 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.50",
+      "releasedAt": "2026-09-04",
+      "title": {
+        "zh": "浏览器跳转与后台任务稳定性",
+        "en": "Browser navigation and background task reliability"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "修复部分站点点击链接或调用 window.open 时跳转无效，以及新窗口创建导致主进程异常退出的问题。",
+          "改进异步子 Agent 的完成收尾与后台任务结果持久化，减少任务结束时的竞态和结果丢失。"
+        ],
+        "en": [
+          "Fixed links and window.open calls that sometimes failed to navigate, along with a main-process crash when creating a new window.",
+          "Improved asynchronous sub-agent completion and background-result persistence to prevent shutdown races and lost results."
+        ]
+      }
+    },
+    {
       "version": "0.1.49",
       "releasedAt": "2026-09-03",
       "title": {
