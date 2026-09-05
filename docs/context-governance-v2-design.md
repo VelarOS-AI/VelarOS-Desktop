@@ -129,6 +129,11 @@ handoff 卡（比 v1 的 runway 采样干净；35% 阈值留作扫参对象）�
    LLM **不**参与：逐轮准入、逐出排序、骨架抽取——这些必须机械、免费、确定（[A2]：高频
    决策上 LLM 反而更差且贵）。
 
+工具空间的反馈与本轮可见性一致：`tooling:replace` 将已经可见的具体工具列入
+`alreadyResidentTools`，有此类目标时 `activeThisTurn` 为 true，提示本轮直接调用。
+`preparedTools` 表达需要下一轮暴露 schema 的新换入目标，`effectiveTurn: 'next'` 描述这次
+驻留修改的生效边界。混合请求分别列明两组工具及其调用时机。
+
 ## 6. 生死簿（v1 → v2，单一实现裁决的落实）
 
 | v1 部件                                               | 判决                                                               |
@@ -513,8 +518,12 @@ epoch 不经任何 hook**，`compact_session` 只能透出手动请求的那一�
   （watermark｜model-tool｜host-request｜overflow-recovery）。手动/缺页 epoch 量纲缺席时
   回落「最近一次编译实测值」，不回落 cap 与 4 字符/token。转交布防只统计当代报告；
   转交阈值进配置 `handoff.{lowSavingStreak,occupancyPercent}`（三层镜像同步）。
-- 账本重建后模型 epoch 请求的消费游标按 **toolCallId**（跨代稳定）对齐，重摄入带回的旧
-  `context:distill` 不再被二次消费，同 sync 新到的请求不被误吞（评审 R3 修正）。
+- 模型 epoch 请求按 **toolCallId** 做摄入差分：重建前先对照当前账本，回滚或改写带回的
+  既有 `context:distill` 属于历史；独立的新调用排入下一次治理边界。同一边界的请求合并为
+  一次 epoch，回滚移出尚待消费的请求时撤销该信号。
+- 分支切换额外保留最近 **128 个新观察请求 ID**，重放时保持窗口顺序。当前账本中的既有
+  身份始终由摄入差分识别；请求同时离开当前历史与近期窗口后，再次导入按新观察处理，
+  最多重新请求一次 epoch。该边界限定了跨分支去重的内存成本；水位触发独立运行。
 
 ### 16.2 量账与投影判决（S2 + 评审 R1/R2/R5/R7）
 

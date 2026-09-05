@@ -7,7 +7,7 @@
 
 - Platform 包：`packages/model/src/**`
 - Main façade：`src/main/model/Service.ts`、`src/main/model/Ipc.ts`
-- Backend auxiliary request boundary：`packages/model/src/ModelRequestService.ts`
+- 通用请求边界：`packages/model/src/ModelRequestClient.ts`；构造与 DI 兼容别名：`ModelRequestService.ts`
 - AI SDK transport：`packages/model/src/AiSdkModelRequestTransport.ts`
 - Main composition：`src/main/bootstrap/Bootstrap.ts` 创建 `ModelRuntimeComposition`，`src/main/execution/Runtime.ts` 注入 agent runtime
 - 上游：`AgentRunner`、`TeamModelRouter`、memory/system 等需要模型能力的服务
@@ -21,7 +21,7 @@
 - OpenAI-compatible Gateway 作为通用 provider 归入 OpenAI-compatible 适配路径，可配置任意兼容地址。
 - 提供 embedding 请求能力。
 - 解析 agent runtime 使用的 provider/model。
-- 统一后端辅助模型请求的接口方法、prompt 组织、发送和响应收集。
+- 统一 text / object / stream 请求接口、请求策略、发送和响应收集；场景 prompt 由产品 owner 组织。
 - 将 AI SDK 传输适配限制在 transport 层。
 
 ## 不负责
@@ -37,7 +37,8 @@
 - `packages/model/src/AgentModelResolver.ts`
 - `packages/model/src/ModelAdapterRegistry.ts`
 - `packages/model/src/ProviderScriptRegistry.ts`
-- `packages/model/src/ModelRequestService.ts`：后端辅助模型请求的服务层入口。外部只能调用具体方法，例如 `translateThinkingText`、`generateGitCommitMessage`、`createChatQaMemoryDraft`、`curateMemoryDrafts`、`planSubAgentGuidanceRelay`、`requestToolAllocatorAdvice`、`summarizeContextSemantics`、`openAgentStreamTurn`、`openAgentQueryTurn`。
+- `packages/model/src/ModelRequestClient.ts`：通用请求入口，提供 `generateText`、`generateObject`、`streamText`、`collectTextStream`。
+- `packages/model/src/ModelRequestService.ts`：deprecated 的构造与类型兼容别名，具有同一组通用请求方法。
 - `packages/model/src/AiSdkModelRequestTransport.ts`：唯一直接适配 AI SDK `generateText` / `streamText` / structured output 的传输层。
 - `packages/model/src/*ModelAdapter.ts`
 - `src/main/model/Service.ts`：配置校验和 IPC 调用 façade。
@@ -45,25 +46,28 @@
 ## 主流程
 
 ```text
-AgentRunner / TeamModelRouter / MemoryService
-  -> AgentModelResolver / modelAdapterRegistry        packages/model
-  -> provider adapter
-  -> AI SDK model factory / embedding request
-  -> ModelRequestService named methods / embeddings
+场景 owner 读取产品配置
+  -> AgentModelResolver / modelAdapterRegistry 解析 provider 与 model
+  -> owner 组织 endpoint、prompt、schema、超时与回退
+  -> ModelRequestClient.generateText / generateObject / streamText / collectTextStream
+  -> ModelRequestTransport（默认 AiSdkModelRequestTransport）
+  -> 模型响应交回场景 owner
 ```
 
-所有后端辅助模型请求（主 agent turn、子 agent query turn、语义摘要、工具分配顾问，以及 main 侧记忆提炼、记忆清洗、thinking 翻译、Git 提交标题、sub-agent guidance relay）必须经过：
+场景职责沿已有产品模块维护：
 
-```text
-业务服务
-  -> AgentModelResolver 解析模型
-  -> packages/model/src/ModelRequestService.ts 具体接口方法
-  -> packages/model/src/AiSdkModelRequestTransport.ts
-  -> AI SDK generateText / streamText
-  -> 原始 stream、结构化对象或完整文本返回业务服务
-```
+- `src/main/chat/ChatAuxiliaryModelTasks.ts`：思考翻译、会话交接简报、聊天建议；语言、建议阶段、记忆 scope 与输出 schema 在同一 owner。
+- `src/main/agent/SubAgentGuidanceRelayService.ts`：引导 relay 的模型请求和输出校验。
+- `src/main/agent/context/ContextDistillerWiring.ts`：上下文蒸馏模型选择与摘要请求。
+- `src/main/chat/PureChatExecutionService.ts`：纯聊 prompt 和流式事件投影。
+- `src/mods/scheduled-tasks/main/runtime/ScheduleRuleGenerator.ts`：自然语言调度规则与 RRULE 回环验证。
+- `src/mods/scheduled-tasks/main/runtime/ScheduledTaskLedgerSummarizer.ts`：任务账本 prompt 和输出解析。
+- `src/mods/project/main/project/ProjectGitMessage.ts`：Git 提交标题请求与本地回退。
+- Workbench 的 `src/main/workspace/language/WorkbenchInlineCompletion.ts`：行内补全请求、长度上限与输出清洗。
 
-业务/runtime 模块不得调用 `requestObject`、`requestText`、`requestStreamText`、`openStream` 这类泛用 helper；这些只属于 `ModelRequestService` 内部实现。新增辅助请求时先在 `ModelRequestService` 增加一个命名方法，再由业务层调用该方法。
+新增场景在对应 owner 组合通用请求，不扩展 Model 的产品方法。纯聊与账本将请求策略直接交给
+`ModelRequestClient` 统一应用，显式请求值优先。Agent 主循环通过 Agent 自有的
+`AgentModelRequestPort` 发起工具回合；它的执行语义仍归 Agent，Model 提供解析和传输机制。
 
 ## 配置校验
 

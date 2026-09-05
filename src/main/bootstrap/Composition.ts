@@ -34,6 +34,7 @@ import { createAgentKernelModule } from '@velaros-ai/agent'
 import { renderTurnContextBlock, TurnContextMidRunNoteLead } from '@velaros-ai/agent'
 import { AgentCapabilityApiVersion } from '@velaros-ai/agent/protocol/agent-capability'
 import { Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import { Kernel } from '@velaros-ai/kernel/runtime'
 import { MemoryVectorBackendId } from '@velaros-ai/memory/vector'
 import { createModelKernelModule } from '@velaros-ai/model'
@@ -393,6 +394,14 @@ class MainComposition {
     const modToolProvider = new ModToolProvider()
     const registeredModSegmentIds = new Set<string>()
     agentModRuntime.bindSinks({
+      prepare: (projection) => {
+        const candidate = new ModToolProvider()
+        const diagnostics = candidate.setSurface(projection.tools, projection.surface)
+        if (diagnostics.length > 0)
+          throw new AppError('VALIDATION', diagnostics.map((entry) => entry.message).join('\n'))
+        toolRegistry.assertProviderRegistration(candidate)
+        executionRuntime.promptRegistry.clone().registerMany([...projection.surface.promptSegments])
+      },
       surface: (surface) => {
         setAgentModToolCatalog(surface)
         toolRegistry.setAgentModSurface(surface)

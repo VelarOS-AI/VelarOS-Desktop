@@ -2,7 +2,6 @@ import {
   createDesktopMemoryFilesScopeRoots,
   createDesktopMemoryHostIdleSignal,
   createDesktopMemoryStoreRegistry,
-  createResolvedMemoryStorePort,
   resolveDesktopMemoryHostScope,
   type SessionMemoryCaptureStore,
 } from '@mods/memory/main'
@@ -70,7 +69,7 @@ export function assembleMemoryAdapter(deps: {
   sessionCaptureStore: SessionMemoryCaptureStore
 }) {
   const { memoryRuntime, configService, workspaceRuntime } = deps
-  const storeAssembly = assembleMemoryStore({
+  const memoryStore = assembleMemoryStore({
     memoryRuntime,
     configService,
     workspaceRuntime,
@@ -78,9 +77,12 @@ export function assembleMemoryAdapter(deps: {
   })
 
   const memoryAdapter = mountMemoryAdapter({
-    domain: memoryRuntime.memoryDomainService,
-    idleSignal: createDesktopMemoryHostIdleSignal(),
-    store: storeAssembly.port,
+    backend: memoryStore.store,
+    // Desktop 保留既有树资料的治理入口；它与当前采集/召回权威后端分别由宿主选择。
+    tree: {
+      domain: memoryRuntime.memoryDomainService,
+      idleSignal: createDesktopMemoryHostIdleSignal(),
+    },
     config: {
       isEnabled: () => deps.isModActive() && configService.systemConfig.memory.enabled,
       isBackgroundGrowthEnabled: () => configService.systemConfig.memory.backgroundGrowthEnabled,
@@ -112,7 +114,7 @@ export function assembleMemoryAdapter(deps: {
       environmentContextBlockOpenTag: '<environment-context>',
     },
   })
-  return { memoryAdapter, memoryStore: storeAssembly.assembly }
+  return { memoryAdapter, memoryStore }
 }
 
 /**
@@ -134,10 +136,7 @@ function assembleMemoryStore(deps: {
   configService: ConfigService
   workspaceRuntime: WorkspaceRuntime
   derivedIndexBackends: readonly MemoryDerivedIndexBackend[]
-}): {
-  port: ReturnType<typeof createResolvedMemoryStorePort>
-  assembly: DesktopMemoryStoreAssembly
-} {
+}): DesktopMemoryStoreAssembly {
   const { memoryRuntime, configService, workspaceRuntime, derivedIndexBackends } = deps
   const memoryConfig = configService.systemConfig.memory
 
@@ -186,11 +185,8 @@ function assembleMemoryStore(deps: {
   })
 
   return {
-    port: createResolvedMemoryStorePort(store),
-    assembly: {
-      store,
-      registered: listRegisteredMemoryStoreBackends(registry, registry.backendIds),
-      canRebuildDerivedIndexes: resolveAuthorityEnumeration(authority) !== undefined,
-    },
+    store,
+    registered: listRegisteredMemoryStoreBackends(registry, registry.backendIds),
+    canRebuildDerivedIndexes: resolveAuthorityEnumeration(authority) !== undefined,
   }
 }

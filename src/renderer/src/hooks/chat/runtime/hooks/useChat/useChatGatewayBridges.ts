@@ -169,7 +169,7 @@ export function useChatGatewayBridges({
 
   const handleHookSendTask = useMemoizedFn(async (event: ChatHookSendTaskEvent): Promise<void> => {
     const messageText = event.message.trim()
-    if (isBlank(messageText)) return
+    if (isBlank(messageText)) throw new AppError('VALIDATION', 'Hook task message is empty.')
     let targetSession = resolveHookTargetMemberSession(getChatState(), event)
     if (!targetSession) {
       // hook 发往不存在的目标：把调用方给的 id 作为成员(工作区/chat 单元)会话 id。执行层按成员 id
@@ -364,7 +364,7 @@ export function useChatGatewayBridges({
         userMessage
       )
     )
-    void (async () => {
+    try {
       // 与 UI 发送路径一致：先把工作区上下文同步到 main（project root 注册 /
       // browser 站点绑定 / system 同步）。hook 会话缺这一步时 main 侧无工作区——
       // 浏览器常驻工具集、browser mode、fs watcher 的 root 门控全部失效。
@@ -424,6 +424,7 @@ export function useChatGatewayBridges({
         // arch-guard:silent-catch-ok 冻结失败不阻塞发送(退回无环境块,与旧行为一致)。
       }
       await rendererIpc.chat.sendChat({
+        hookSubmission: event.hookSubmission,
         sessionId: memberId,
         workspaceRoot: event.workspaceRoot?.trim() || sessionForSend.rootPath || undefined,
         messages: effectiveMessages,
@@ -442,14 +443,15 @@ export function useChatGatewayBridges({
         selectedSkillIds: config.selectedSkillIds,
         turnContextReceipt: toNullable(turnContextReceipt),
       })
-    })().catch((error) => {
+    } catch (error) {
       const message = AppError.getMessage(error)
       log.error('hook send task failed', { error, sessionId: memberId })
       setPendingClientRequest(streamScopeId, null)
       markSessionStreaming(streamScopeId, false)
       discardSessionStreamState(streamScopeId)
       updateChatSession(memberId, (session) => applyExecutionFailureToSession(session, message))
-    })
+      throw error
+    }
   })
 
   /** hook provide_guidance:把引导消息落进目标会话页(内核 steer 由主进程完成,这里只管可见+持久化)。 */
@@ -526,7 +528,20 @@ export function useChatGatewayBridges({
   useEffect(() => {
     if (!isDiskSessionHydrated) return
 
-    const unsubscribe = rendererIpc.chat.onHookSendTask(handleHookSendTask)
+    const unsubscribe = rendererIpc.chat.onHookSendTask((event) => {
+      void handleHookSendTask(event).catch(async (error) => {
+        log.error('hook task submission failed', { error, sessionId: event.sessionId })
+        if (!event.hookSubmission) return
+        try {
+          await rendererIpc.chat.hookTaskFailed({
+            ...event.hookSubmission,
+            error: AppError.getMessage(error),
+          })
+        } catch (reportError) {
+          log.warn('hook task failure receipt failed', { error: reportError, sessionId: event.sessionId })
+        }
+      })
+    })
     // 会话选中通知与 send_task 同 effect:主进程在窗口前置后先发选中、再发任务,顺序投递。
     const unsubscribeFocus = rendererIpc.chat.onHookFocusSession(handleHookFocusSession)
     // 桥活性 ping/pong 与 send_task 订阅同一 effect 同生共死:pong 能回=本代订阅真挂着,

@@ -11,30 +11,39 @@
  */
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
 import type { ChatSessionPayloadSnapshot } from '@velaros-ai/agent/protocol'
+import { branchTimelineKey, DEFAULT_ACTIVE_BRANCH_ID } from '@velaros-ai/agent/protocol'
+import type { ChatSessionStateSaveSnapshot } from '@velaros/ipc'
 
 import {
   ChatPayloadStore,
   PayloadRootDirectoryName,
 } from '../../../../../src/main/storage/chat/PayloadStore'
 import { storagePathService } from '../../../../../src/main/storage/core/PathService'
+import { ChatStateStore } from '../../../../../src/main/storage/chat/StateStore'
 
 const SessionId = 'session-payload-empty'
 const UserBlobKey = `ctx-user-payload:${SessionId}:hash-1`
+
+function useTemporaryDataRoot(dataRoot: string): () => void {
+  const previous = Reflect.get(storagePathService, 'resolvedDataRootDir')
+  Reflect.set(storagePathService, 'resolvedDataRootDir', dataRoot)
+  return () => Reflect.set(storagePathService, 'resolvedDataRootDir', previous)
+}
 
 function emptySnapshot(): ChatSessionPayloadSnapshot {
   return { sessionId: SessionId, userMessages: {}, assistantMessages: {}, toolResults: {} }
 }
 
 void test('增量保存保留超大 user 正文 blob，显式清空则连它一起清掉（R4）', async () => {
-  // 数据根必须在 storagePathService 首次解析之前落定（解析惰性发生在第一次取路径时）。
+  // 每条回归隔离进程级路径缓存，清理的根必须就是实际写入的根。
   const dataRoot = await mkdtemp(join(tmpdir(), 'velaros-payload-store-'))
-  process.env.VELAROS_DATA_ROOT = dataRoot
+  const restoreDataRoot = useTemporaryDataRoot(dataRoot)
   const store = new ChatPayloadStore()
 
   try {
@@ -87,6 +96,164 @@ void test('增量保存保留超大 user 正文 blob，显式清空则连它一�
     assert.deepEqual(Object.keys(afterClear.toolResults), [])
     assert.equal(existsSync(payloadRoot), false, 'payload 根目录必须随空快照被删掉')
   } finally {
+    restoreDataRoot()
+    await rm(dataRoot, { recursive: true, force: true })
+  }
+})
+
+void test('同步UI快照插入时，在途工具结果按最新盘面合并后提交', async () => {
+  const dataRoot = await mkdtemp(join(tmpdir(), 'velaros-payload-rebase-'))
+  const restoreDataRoot = useTemporaryDataRoot(dataRoot)
+  const store = new ChatPayloadStore()
+  let resume!: () => void
+  let entered!: () => void
+  let attempts = 0
+  const gate = new Promise<void>((resolve) => {
+    resume = resolve
+  })
+  const ready = new Promise<void>((resolve) => {
+    entered = resolve
+  })
+  try {
+    const pending = store.mutateSessionPayloads(SessionId, async (snapshot) => {
+      attempts += 1
+      if (attempts === 1) {
+        entered()
+        await gate
+      }
+      return {
+        ...snapshot,
+        toolResults: {
+          ...snapshot.toolResults,
+          'tool-1': { serializedResult: 'tool result', displayResult: 'tool result' },
+        },
+      }
+    })
+    await ready
+    store.saveSessionPayloadsSync({
+      ...emptySnapshot(),
+      assistantMessages: {
+        latest: {
+          messageId: 'latest',
+          role: 'assistant',
+          timestamp: 2,
+          textBlocks: ['最新正文'],
+          toolCalls: [],
+        },
+      },
+    })
+    resume()
+    await pending
+    const saved = await store.loadSessionPayloads(SessionId)
+    assert.equal(attempts, 2)
+    assert.equal(saved.toolResults['tool-1']?.serializedResult, 'tool result')
+    assert.deepEqual(saved.assistantMessages.latest?.textBlocks, ['最新正文'])
+  } finally {
+    resume()
+    restoreDataRoot()
+    await rm(dataRoot, { recursive: true, force: true })
+  }
+})
+
+void test('较早会话的chunk和manifest暂存不会覆盖同步新转录，回执准确报告未提交', async () => {
+  const dataRoot = await mkdtemp(join(tmpdir(), 'velaros-transcript-save-'))
+  const restoreDataRoot = useTemporaryDataRoot(dataRoot)
+  const store = new ChatStateStore()
+  const originalWriteChunks = Reflect.get(store, 'writeChangedChunks').bind(store)
+  let resume!: () => void
+  let entered!: () => void
+  const gate = new Promise<void>((resolve) => {
+    resume = resolve
+  })
+  const ready = new Promise<void>((resolve) => {
+    entered = resolve
+  })
+  const snapshot = (text: string): ChatSessionStateSaveSnapshot => ({
+    version: 1,
+    session: { id: SessionId, activeBranchId: DEFAULT_ACTIVE_BRANCH_ID },
+    timelines: [
+      {
+        key: branchTimelineKey(DEFAULT_ACTIVE_BRANCH_ID),
+        messages: [
+          { id: 'answer', role: 'assistant', timestamp: 1, blocks: [{ type: 'text', text }] },
+        ],
+      },
+    ],
+  })
+  Reflect.set(store, 'writeChangedChunks', async (...args: unknown[]) => {
+    await originalWriteChunks(...args)
+    entered()
+    await gate
+  })
+  try {
+    const old = store.saveSession(SessionId, snapshot('old'))
+    await ready
+    assert.deepEqual(store.saveSessionSync(SessionId, snapshot('new')), { status: 'committed' })
+    resume()
+    assert.deepEqual(await old, { status: 'not-committed', reason: 'not-applied' })
+    assert.deepEqual((await store.loadSessionMessages(SessionId))[0]?.blocks, [
+      { type: 'text', text: 'new' },
+    ])
+    assert.deepEqual(await store.saveSession(SessionId, snapshot('new')), { status: 'committed' })
+    const invalid = snapshot('bad')
+    Reflect.set(invalid, 'version', 0)
+    assert.deepEqual(await store.saveSession(SessionId, invalid), {
+      status: 'not-committed',
+      reason: 'not-applied',
+    })
+  } finally {
+    resume()
+    restoreDataRoot()
+    await rm(dataRoot, { recursive: true, force: true })
+  }
+})
+
+void test('并行blob准备失败会等其余准备结束后清理，不发布正文或遗留暂存文件', async () => {
+  const dataRoot = await mkdtemp(join(tmpdir(), 'velaros-payload-preparation-'))
+  const restoreDataRoot = useTemporaryDataRoot(dataRoot)
+  const store = new ChatPayloadStore()
+  const originalWrite = Reflect.get(store, 'writeJsonBlobIfChanged').bind(store)
+  const preparations: Promise<void>[] = []
+  Reflect.set(store, 'writeJsonBlobIfChanged', (...args: unknown[]) => {
+    const pending: Promise<void> = originalWrite(...args)
+    preparations.push(pending)
+    return pending
+  })
+  const message = {
+    messageId: 'good',
+    role: 'assistant' as const,
+    timestamp: 1,
+    textBlocks: ['正文'],
+    toolCalls: [],
+  }
+  const invalid = { ...message, messageId: 'invalid' }
+  const circular: unknown[] = []
+  circular.push(circular)
+  Reflect.set(invalid, 'textBlocks', circular)
+  try {
+    await assert.rejects(
+      store.saveSessionPayloads({
+        ...emptySnapshot(),
+        assistantMessages: { good: message, invalid },
+      })
+    )
+    // 也等待被测调用启动的全部准备，使旧实现的提前返回/清理竞态确定地暴露。
+    await Promise.allSettled(preparations)
+    const files = await readdir(storagePathService.getSessionArchivePath(SessionId), {
+      recursive: true,
+    })
+    assert.equal(
+      files.some((file) => file.endsWith('.pending')),
+      false
+    )
+    assert.deepEqual((await store.loadSessionPayloads(SessionId)).assistantMessages, {})
+    await store.saveSessionPayloads({
+      ...emptySnapshot(),
+      assistantMessages: { good: message },
+    })
+    assert.deepEqual((await store.loadSessionPayloads(SessionId)).assistantMessages.good, message)
+  } finally {
+    restoreDataRoot()
     await rm(dataRoot, { recursive: true, force: true })
   }
 })

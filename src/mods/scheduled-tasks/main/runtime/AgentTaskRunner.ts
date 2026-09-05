@@ -39,10 +39,14 @@ import {
   hasDesktopAgentModelSelection,
 } from '../../../../main/agent/DesktopAgentConfig'
 import { UnattendedRunTranscriptRecorder } from '../../../../main/agent/unattended/UnattendedRunTranscriptRecorder'
-import type { UnattendedTaskChatStreamSink } from '../../../../main/agent/unattended/UnattendedTaskChatStream'
+import type {
+  UnattendedTaskChatStreamReceipt,
+  UnattendedTaskChatStreamSink,
+} from '../../../../main/agent/unattended/UnattendedTaskChatStream'
 import { resolveUnattendedRunToolPolicy } from '../../../../main/agent/unattended/UnattendedTaskToolPolicy'
 import type { ConfigService } from '../../../../main/config/Service'
 import type { ExecutionChatConfigResolver } from '../../../../main/model/ExecutionChatConfig'
+import type { StorageCommitReceipt } from '../../../../main/storage/core/StorageCommitReceipt'
 import type { ToolBrowserRuntimeApi } from '../../../../main/tools/ToolTypes'
 import type { ScheduledTaskLedgerStore } from '../storage/ScheduledTaskLedgerStore'
 import type { ScheduledTaskTranscriptStore } from '../storage/ScheduledTaskTranscriptStore'
@@ -72,6 +76,15 @@ interface AgentScheduledTaskRunnerOptions {
   ledgerSummarizer: ScheduledTaskLedgerSummarizer
 }
 
+/** 回执只在主进程运行 owner 之间传递，不进入 IPC 的任务运行 DTO。 */
+export interface AgentScheduledTaskRunResult {
+  status: ScheduledTaskRunStatus
+  detail?: string
+  recovery?: UnattendedTaskChatStreamReceipt
+  /** 本次 run 的最终转录写入结果；流中间快照不能代替终态提交。 */
+  transcriptCommit?: StorageCommitReceipt
+}
+
 export class AgentScheduledTaskRunner {
   private readonly ledgerSummarizer: ScheduledTaskLedgerSummarizer
 
@@ -89,15 +102,25 @@ export class AgentScheduledTaskRunner {
     task: ScheduledTask,
     signal: AbortSignal,
     runId: string
-  ): Promise<{ status: ScheduledTaskRunStatus; detail?: string }> {
+  ): Promise<AgentScheduledTaskRunResult> {
     const startedAt = Date.now()
     const sourceSessionId = `${ScheduledTaskSessionPrefix}${task.id}`
+    const recoveryAbort = new AbortController()
+    const executionSignal = AbortSignal.any([signal, recoveryAbort.signal])
     const recorder = new UnattendedRunTranscriptRecorder()
     const previousLedger = this.loadTaskLedger(task.id)
+    let recovery: UnattendedTaskChatStreamReceipt | undefined
     try {
       if (signal.aborted) {
         const detail = '执行前已被取消。'
-        this.persistTranscript(task, runId, startedAt, 'skipped', detail, recorder)
+        const transcriptCommit = this.persistTranscript(
+          task,
+          runId,
+          startedAt,
+          'skipped',
+          detail,
+          recorder
+        )
         await this.updateLedgerAfterRun(
           task,
           runId,
@@ -107,14 +130,21 @@ export class AgentScheduledTaskRunner {
           recorder,
           previousLedger
         )
-        return { status: 'skipped', detail: '执行前已被取消。' }
+        return { status: 'skipped', detail: '执行前已被取消。', transcriptCommit }
       }
 
       const config = this.buildAgentConfig(task)
       const hasModelConfig = hasDesktopAgentModelSelection(config)
       const missingModelDetail = '尚未配置模型供应商或模型，已跳过本次定时任务。'
       if (!hasModelConfig) {
-        this.persistTranscript(task, runId, startedAt, 'skipped', missingModelDetail, recorder)
+        const transcriptCommit = this.persistTranscript(
+          task,
+          runId,
+          startedAt,
+          'skipped',
+          missingModelDetail,
+          recorder
+        )
         await this.updateLedgerAfterRun(
           task,
           runId,
@@ -124,12 +154,19 @@ export class AgentScheduledTaskRunner {
           recorder,
           previousLedger
         )
-        return { status: 'skipped', detail: missingModelDetail }
+        return { status: 'skipped', detail: missingModelDetail, transcriptCommit }
       }
 
       const workspaceRuntimeIssue = this.resolveWorkspaceRuntimeIssue(task)
       if (workspaceRuntimeIssue) {
-        this.persistTranscript(task, runId, startedAt, 'skipped', workspaceRuntimeIssue, recorder)
+        const transcriptCommit = this.persistTranscript(
+          task,
+          runId,
+          startedAt,
+          'skipped',
+          workspaceRuntimeIssue,
+          recorder
+        )
         await this.updateLedgerAfterRun(
           task,
           runId,
@@ -139,11 +176,13 @@ export class AgentScheduledTaskRunner {
           recorder,
           previousLedger
         )
-        return { status: 'skipped', detail: workspaceRuntimeIssue }
+        return { status: 'skipped', detail: workspaceRuntimeIssue, transcriptCommit }
       }
 
       const messages: ModelMessage[] = [this.buildTaskUserMessage(task, previousLedger)]
-      this.options.stream?.start(sourceSessionId)
+      recovery =
+        this.options.stream?.start(sourceSessionId, (error) => recoveryAbort.abort(error)) ||
+        undefined
       this.emitWorkerLifecycle(task, runId, sourceSessionId, 'started', 'running', startedAt, null)
       if (this.options.stream) {
         this.persistTranscriptSnapshot(task, runId, startedAt, null, 'success', null, recorder)
@@ -170,19 +209,27 @@ export class AgentScheduledTaskRunner {
           }
         })
 
-      await this.runInTaskWorkspace(task, sourceSessionId, signal, async () => {
+      await this.runInTaskWorkspace(task, sourceSessionId, executionSignal, async () => {
         await this.soloExecutionService.run({
           sourceSessionId,
           messages,
           config,
-          abortSignal: signal,
+          abortSignal: executionSignal,
           events,
         })
       })
 
+      recoveryAbort.signal.throwIfAborted()
       if (signal.aborted) {
         const detail = getAbortDetail(signal)
-        this.persistTranscript(task, runId, startedAt, 'skipped', detail, recorder)
+        const transcriptCommit = this.persistTranscript(
+          task,
+          runId,
+          startedAt,
+          'skipped',
+          detail,
+          recorder
+        )
         await this.updateLedgerAfterRun(
           task,
           runId,
@@ -205,13 +252,20 @@ export class AgentScheduledTaskRunner {
           sourceSessionId,
           ChatRuntimeEvents.aborted(detail, undefined, 'EXECUTION_ABORTED')
         )
-        return { status: 'skipped', detail }
+        return { status: 'skipped', detail, recovery, transcriptCommit }
       }
 
       const outcome = resolveScheduledTaskRunOutcome(recorder.getBlocks())
       if (outcome.status !== 'success') {
         const detail = outcome.detail ?? '定时任务未确认完成。'
-        this.persistTranscript(task, runId, startedAt, outcome.status, detail, recorder)
+        const transcriptCommit = this.persistTranscript(
+          task,
+          runId,
+          startedAt,
+          outcome.status,
+          detail,
+          recorder
+        )
         await this.updateLedgerAfterRun(
           task,
           runId,
@@ -231,10 +285,17 @@ export class AgentScheduledTaskRunner {
           detail
         )
         this.options.stream?.emitRuntime(sourceSessionId, ChatRuntimeEvents.error(detail))
-        return outcome
+        return { ...outcome, recovery, transcriptCommit }
       }
 
-      this.persistTranscript(task, runId, startedAt, 'success', null, recorder)
+      const transcriptCommit = this.persistTranscript(
+        task,
+        runId,
+        startedAt,
+        'success',
+        null,
+        recorder
+      )
       await this.updateLedgerAfterRun(
         task,
         runId,
@@ -254,11 +315,18 @@ export class AgentScheduledTaskRunner {
         null
       )
       this.options.stream?.emitRuntime(sourceSessionId, ChatRuntimeEvents.done())
-      return { status: 'success' }
+      return { status: 'success', recovery, transcriptCommit }
     } catch (error) {
       if (signal.aborted) {
         const detail = getAbortDetail(signal)
-        this.persistTranscript(task, runId, startedAt, 'skipped', detail, recorder)
+        const transcriptCommit = this.persistTranscript(
+          task,
+          runId,
+          startedAt,
+          'skipped',
+          detail,
+          recorder
+        )
         await this.updateLedgerAfterRun(
           task,
           runId,
@@ -281,11 +349,18 @@ export class AgentScheduledTaskRunner {
           sourceSessionId,
           ChatRuntimeEvents.aborted(detail, undefined, 'EXECUTION_ABORTED')
         )
-        return { status: 'skipped', detail }
+        return { status: 'skipped', detail, recovery, transcriptCommit }
       }
       const message = AppError.getMessage(error)
       log.warn('定时任务执行失败', { taskId: task.id, error: message })
-      this.persistTranscript(task, runId, startedAt, 'failed', message, recorder)
+      const transcriptCommit = this.persistTranscript(
+        task,
+        runId,
+        startedAt,
+        'failed',
+        message,
+        recorder
+      )
       await this.updateLedgerAfterRun(
         task,
         runId,
@@ -305,7 +380,7 @@ export class AgentScheduledTaskRunner {
         message
       )
       this.options.stream?.emitRuntime(sourceSessionId, ChatRuntimeEvents.error(message))
-      return { status: 'failed', detail: message }
+      return { status: 'failed', detail: message, recovery, transcriptCommit }
     }
   }
 
@@ -317,8 +392,16 @@ export class AgentScheduledTaskRunner {
     status: ScheduledTaskRunTranscript['status'],
     detail: Nullable<string>,
     recorder: UnattendedRunTranscriptRecorder
-  ): void {
-    this.persistTranscriptSnapshot(task, runId, startedAt, Date.now(), status, detail, recorder)
+  ): StorageCommitReceipt {
+    return this.persistTranscriptSnapshot(
+      task,
+      runId,
+      startedAt,
+      Date.now(),
+      status,
+      detail,
+      recorder
+    )
   }
 
   private persistTranscriptSnapshot(
@@ -329,9 +412,9 @@ export class AgentScheduledTaskRunner {
     status: ScheduledTaskRunTranscript['status'],
     detail: Nullable<string>,
     recorder: UnattendedRunTranscriptRecorder
-  ): void {
-    if (!this.transcriptStore) return
-    this.transcriptStore.save(
+  ): StorageCommitReceipt {
+    if (!this.transcriptStore) return { status: 'not-committed', reason: 'unavailable' }
+    return this.transcriptStore.save(
       this.buildTranscriptSnapshot(task, runId, startedAt, finishedAt, status, detail, recorder)
     )
   }

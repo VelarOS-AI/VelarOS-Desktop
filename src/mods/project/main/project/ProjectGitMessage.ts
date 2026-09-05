@@ -5,7 +5,7 @@ import {
   type AgentModelResolver,
   type ModelRequestLanguageModel,
   type ModelRequestOptions,
-  ModelRequestService,
+  ModelRequestClient,
 } from '@velaros-ai/model'
 import type { ProjectGitLineStats, ProjectGitStatusResult } from '@velaros-ai/project'
 
@@ -32,7 +32,7 @@ class ProjectGitMessageGenerator {
     private readonly workspaceDomainService: WorkspaceDomainService,
     private readonly configService: ConfigService,
     private readonly modelResolver: AgentModelResolver,
-    private readonly modelRequestService: ModelRequestService = new ModelRequestService()
+    private readonly modelRequestService: ModelRequestClient = new ModelRequestClient()
   ) {}
 
   /**
@@ -96,11 +96,19 @@ class ProjectGitMessageGenerator {
     prompt: string
     locale: AppLocale
   }): Promise<string> {
-    return this.modelRequestService.generateGitCommitMessage({
+    return this.modelRequestService.collectTextStream({
+      endpoint: 'system.git-commit-message',
+      system: [
+        'You write concise Git commit subject lines.',
+        'Return exactly one line. Do not wrap it in quotes. Do not output markdown.',
+        'Use imperative mood when writing English. Keep it under 72 characters.',
+        args.locale === 'zh-CN'
+          ? 'Prefer concise Simplified Chinese unless the changed files are clearly English-only.'
+          : 'Prefer concise English unless the changed files are clearly Chinese-only.',
+      ].join('\n'),
       model: args.model,
       modelRequestOptions: args.modelRequestOptions,
-      prompt: args.prompt,
-      locale: args.locale,
+      messages: [{ role: 'user', content: args.prompt }],
       maxRetries: AiSdkMaxRetries,
       onError: () => undefined,
       stopWhen: (text) => text.length > CommitSubjectMaxChars * 3,

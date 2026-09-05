@@ -4,6 +4,8 @@ import { Result } from '@velaros-ai/core/result'
 
 import { DefaultSystemConfig } from '@shared/constants/config'
 import { rendererIpc } from '@/ipc'
+import { getChatState } from '../../runtime/models/chatStore'
+import { captureChatStreamRecoveryPendingState } from '../../runtime/models/chatStreamingStore'
 
 import { reconcileSessionsPendingInteractionWithMain } from '../../runtime/ipc/chatSessionPendingInteractionEffects'
 import type { ChatSession, ChatState, StoredChatSession } from '../../runtime/models/chatTypes'
@@ -34,16 +36,25 @@ export function saveSessionToDisk(
   session: ChatSession,
   options: { truncateTimelines?: boolean } = {}
 ): void {
-  void rendererIpc.chat.saveSessionState({
-    sessionId: session.id,
-    snapshot: serializeSessionForDiskSnapshot(session, options),
-  })
+  // 事件应用可能同步触发多次 store 订阅；等当前投影步骤提交游标后再取同一份会话。
+  void Promise.resolve().then(async () => {
+    const latest = getChatState().sessions.find((entry) => entry.id === session.id)
+    if (!latest) return
+    const snapshot = serializeSessionForDiskSnapshot(latest, options)
+    snapshot.session.streamRecoveryPendingState = captureChatStreamRecoveryPendingState(latest.id)
+    Result.unwrap(await rendererIpc.chat.saveSessionState({
+      sessionId: latest.id,
+      snapshot,
+    }))
+  }).catch((error) => Log.tag('chat-persistence').error('会话快照写入失败，恢复日志尚未确认回收', { error, sessionId: session.id }))
 }
 
 export function saveSessionToDiskSync(session: ChatSession): void {
+  const snapshot = serializeSessionForDiskSnapshot(session)
+  snapshot.session.streamRecoveryPendingState = captureChatStreamRecoveryPendingState(session.id)
   rendererIpc.chat.saveSessionStateSync({
     sessionId: session.id,
-    snapshot: serializeSessionForDiskSnapshot(session),
+    snapshot,
   })
 }
 

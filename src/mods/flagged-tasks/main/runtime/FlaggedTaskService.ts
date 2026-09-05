@@ -289,7 +289,7 @@ export class FlaggedTaskService {
           taskId: record.suggestion.id,
           error: AppError.getMessage(error),
         })
-        this.#transition(record.suggestion.id, 'failed', AppError.getMessage(error))
+        // 终态提交失败时保留原记录与恢复日志；不得另写一份缺少正文的终态并广播。
       })
       .finally(() => {
         lane.runningCount -= 1
@@ -313,7 +313,7 @@ export class FlaggedTaskService {
     const sourceSessionId = `${FlaggedTaskSessionPrefix}${suggestion.id}`
     const recorder = new UnattendedRunTranscriptRecorder()
     const summaryRecorder = createSummaryRecorder()
-    this.stream?.start(sourceSessionId)
+    const recovery = this.stream?.start(sourceSessionId, (error) => abortController.abort(error))
     this.#emitWorkerLifecycle(record, sourceSessionId, 'started', 'running', Date.now(), null)
     const streamBus = this.stream
       ? new ExecutionEventBus({
@@ -338,6 +338,8 @@ export class FlaggedTaskService {
         }
       })
     const messages: ModelMessage[] = [{ role: 'user', content: this.#buildTaskPrompt(suggestion) }]
+    let status: 'completed' | 'failed' = 'completed'
+    let summary: string
 
     try {
       const runAction = async (): Promise<void> => {
@@ -358,28 +360,38 @@ export class FlaggedTaskService {
       } else {
         await runAction()
       }
-      this.repository.saveTranscript(suggestion.id, recorder.getBlocks())
-      const completed = this.#transition(
-        suggestion.id,
-        'completed',
-        summaryRecorder.read() ?? '执行完成，但 agent 未产出文字结论。'
-      )
-      this.#emitWorkerLifecycle(
-        completed,
-        sourceSessionId,
-        'completed',
-        'completed',
-        Date.now(),
-        completed.summary
-      )
-      this.stream?.emitRuntime(sourceSessionId, ChatRuntimeEvents.done())
+      abortController.signal.throwIfAborted()
+      summary = summaryRecorder.read() ?? '执行完成，但 agent 未产出文字结论。'
     } catch (error) {
-      // arch-guard:silent-catch-ok 错误已落 transcript 并转 failed 状态（带 AppError 消息），非静默
-      this.repository.saveTranscript(suggestion.id, recorder.getBlocks())
-      const message = AppError.getMessage(error)
-      const failed = this.#transition(suggestion.id, 'failed', message)
-      this.#emitWorkerLifecycle(failed, sourceSessionId, 'failed', 'failed', Date.now(), message)
-      this.stream?.emitRuntime(sourceSessionId, ChatRuntimeEvents.error(message))
+      // arch-guard:silent-catch-ok 执行错误在下方与 transcript 一起提交为 failed，非静默。
+      status = 'failed'
+      summary = AppError.getMessage(error)
+    }
+    const receipt = this.repository.finishRun({
+      taskId: suggestion.id,
+      status,
+      summary: summary.slice(0, MaxSummaryChars),
+      blocks: recorder.getBlocks(),
+      updatedAt: Date.now(),
+    })
+    this.#broadcast(receipt.record)
+    this.#emitWorkerLifecycle(
+      receipt.record,
+      sourceSessionId,
+      status,
+      status,
+      Date.now(),
+      receipt.record.summary
+    )
+    this.stream?.emitRuntime(
+      sourceSessionId,
+      status === 'completed' ? ChatRuntimeEvents.done() : ChatRuntimeEvents.error(summary)
+    )
+    // owner 已在同一事务保存正文与终态；仍在本轮车道内完成确认。
+    try {
+      await recovery?.confirmPersisted()
+    } catch (error) {
+      log.warn('建议任务恢复日志确认失败，保留未确认内容', { taskId: suggestion.id, error })
     }
   }
 

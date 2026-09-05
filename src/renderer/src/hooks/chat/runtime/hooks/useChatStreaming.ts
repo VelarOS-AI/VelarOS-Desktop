@@ -1,6 +1,8 @@
 import { Log } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
+import type { ChatStreamSnapshot } from '@velaros-ai/agent/protocol'
 
+import { useMemoizedFn } from '@hooks/ahooks'
 import { useChatStreamSnapshotRecovery } from '@hooks/chat/runtime/hooks/useChatStreamSnapshotRecovery'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import { rendererIpc } from '@/ipc'
@@ -100,13 +102,20 @@ export function useChatStreaming({
     pacer,
   })
 
+  const applyRecoveredStreamSnapshot = useMemoizedFn((snapshot: ChatStreamSnapshot): void => {
+    // 入口序号已经交付的直播字符仍可能在 Pacer 中；先投影它们，再回放恢复后缀。
+    pacer.flushImmediate(snapshot.sourceSessionId)
+    applicators.applyStreamSnapshot(snapshot)
+  })
+
   useChatStreamSnapshotRecovery({
-    applyStreamSnapshot: applicators.applyStreamSnapshot,
+    applyStreamSnapshot: applyRecoveredStreamSnapshot,
   })
 
   useChatStreamingListen({
     registry,
     pacer,
+    applyStreamSnapshot: applyRecoveredStreamSnapshot,
     replayPendingLog: applicators.flushSessionCache,
     onPromptFeaturesEnabled,
   })

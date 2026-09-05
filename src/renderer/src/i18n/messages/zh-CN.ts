@@ -2014,6 +2014,9 @@ export const zhCNMessages = {
    * 只进日志的技术文案不进这张表。
    */
   errors: {
+    memory: {
+      treeGovernanceUnavailable: '当前记忆配置未启用树治理功能。',
+    },
     agentEngine: {
       pluginUnavailable: '对应的开发引擎插件尚未安装或启用，请前往「设置 · 插件」完成配置。',
     },
@@ -2025,6 +2028,7 @@ export const zhCNMessages = {
       serviceUnavailable: '同组会话协调服务尚未就绪，请稍后重试。',
     },
     mod: {
+      projectionUnavailable: 'Mod 能力装配失败，请查看诊断信息并修正声明或绑定后重试。',
       archivePickCancelled: '已取消选择 Mod 安装包。',
       bundledCannotToggle: '内置基础 Mod「{id}」不支持启用或停用。',
       bundledCannotUninstall: '随包官方 Mod「{id}」只能停用，不能卸载。',
@@ -2053,6 +2057,9 @@ export const zhCNMessages = {
       unsupportedProvider: '当前版本不支持模型供应商 {provider}。',
     },
     storage: {
+      sessionClosed: '会话已删除，无法继续保存。',
+      streamRecoveryUnavailable: '聊天流保存或恢复失败，请查看错误详情，并检查磁盘空间和权限。',
+      streamRecoveryInterrupted: '应用已重启，上一轮执行已中断。已保存的内容已恢复。',
       cloudStateVersionInvalid: '本地账号状态版本不受支持，请重新登录。',
       credentialKeyInvalid: '本地凭据密钥已损坏，请重新配置相关凭据。',
       credentialPayloadInvalid: '本地凭据数据已损坏，请重新配置相关凭据。',

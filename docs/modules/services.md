@@ -8,7 +8,7 @@
 - Config：`src/main/config/Service.ts`
 - Knowledge：`../VelarOS-Platform/packages/memory/src/knowledge/**`（产品域）、`src/main/knowledge/{Service,Runtime}.ts`（宿主接入）
 - Memory：`../VelarOS-Platform/packages/memory/src/**`（产品域）、`src/mods/memory/main/Runtime.ts`（Memory Mod 的 Desktop 接入）
-- Model：`src/main/model/Service.ts`、`packages/model/src/ModelRequestService.ts`、`packages/model/src/AiSdkModelRequestTransport.ts`（`@velaros-ai/model` 住 VelarOS-Platform 单仓 `../VelarOS-Platform/packages/model`）
+- Model：`src/main/model/Service.ts`、`packages/model/src/ModelRequestClient.ts`、`packages/model/src/AiSdkModelRequestTransport.ts`（`@velaros-ai/model` 住 VelarOS-Platform 单仓 `../VelarOS-Platform/packages/model`）
 - System：`src/mods/system/main/**`
 - Tools：`src/main/tools/Service.ts`
 - 聊天页项目面：`src/mods/project/main/project/Service.ts`
@@ -20,7 +20,7 @@
 - 做请求级编排、配置读取、事件桥接。
 - 暴露可单测方法。
 - 聚合多个 domain/runtime 能力，但不拥有底层状态。
-- 需要发起辅助模型请求时，只能调用 `packages/model/src/ModelRequestService.ts` 暴露的具体接口方法，业务 service 不直接调用 AI SDK，也不调用底层 transport。
+- 辅助模型场景由对应 service 组织 endpoint、prompt、输出 schema 和产品回退，再调用 `ModelRequestClient` 的通用请求方法。Model 统一负责请求策略和 transport，业务 service 不直接调用 AI SDK。
 
 ## 不负责
 

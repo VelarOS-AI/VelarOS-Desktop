@@ -5,7 +5,15 @@
  * 业务校验/持久化仍在 service 层。每次 mutation 后向所有窗口广播 Scheduler_TasksChanged，
  * 让 renderer 的任务面板自动刷新。
  */
-import type { GeneratedScheduleRule, GenerateScheduleRuleInput, ScheduledTask, ScheduledTaskCreateInput, ScheduledTaskRun, ScheduledTaskRunTranscript, ScheduledTaskUpdateInput } from '@velaros/ipc'
+import type {
+  GeneratedScheduleRule,
+  GenerateScheduleRuleInput,
+  ScheduledTask,
+  ScheduledTaskCreateInput,
+  ScheduledTaskRun,
+  ScheduledTaskRunTranscript,
+  ScheduledTaskUpdateInput,
+} from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
 
 import { IpcEndpoint } from '../../../../main/ipc/Base'
@@ -24,13 +32,11 @@ class SchedulerIpc extends IpcEndpoint {
 
   /** 注册定时任务 CRUD、立即运行和运行历史通道。 */
   protected registerHandlers(): void {
-    this.handleResult(
-      IpcChannel.Scheduler_ListTasks,
-      (): ScheduledTask[] => this.scheduledTaskService.listTasks()
+    this.handleResult(IpcChannel.Scheduler_ListTasks, (): ScheduledTask[] =>
+      this.scheduledTaskService.listTasks()
     )
-    this.handleResult(
-      IpcChannel.Scheduler_GetTask,
-      (_event, id: string): ScheduledTask => this.scheduledTaskService.getTask(id)
+    this.handleResult(IpcChannel.Scheduler_GetTask, (_event, id: string): ScheduledTask =>
+      this.scheduledTaskService.getTask(id)
     )
     this.handleResult(
       IpcChannel.Scheduler_CreateTask,
@@ -50,8 +56,8 @@ class SchedulerIpc extends IpcEndpoint {
     )
     this.handleResult(
       IpcChannel.Scheduler_DeleteTask,
-      (_event, id: string): void => {
-        this.scheduledTaskService.deleteTask(id)
+      async (_event, id: string): Promise<void> => {
+        await this.scheduledTaskService.deleteTask(id)
         this.broadcastTasksChanged([id])
       }
     )
@@ -64,14 +70,11 @@ class SchedulerIpc extends IpcEndpoint {
         return run
       }
     )
-    this.handleResult(
-      IpcChannel.Scheduler_TerminateRun,
-      (_event, id: string): boolean => {
-        const terminated = this.scheduledTaskService.terminateRun(id)
-        if (terminated) this.broadcastTasksChanged([id])
-        return terminated
-      }
-    )
+    this.handleResult(IpcChannel.Scheduler_TerminateRun, (_event, id: string): boolean => {
+      const terminated = this.scheduledTaskService.terminateRun(id)
+      if (terminated) this.broadcastTasksChanged([id])
+      return terminated
+    })
     this.handleResult(
       IpcChannel.Scheduler_ListRuns,
       (_event, taskId: string, limit?: number): ScheduledTaskRun[] =>

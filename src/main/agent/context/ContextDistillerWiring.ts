@@ -2,7 +2,7 @@ import type { ContextDistiller, ContextDistillInput, ContextRecord } from '@vela
 import { isArray, isEmpty, isRecord, isString, toOptional, truncate } from '@velaros-ai/core'
 import { logRuntime } from '@velaros-ai/core/logger'
 import type { AgentModelResolver } from '@velaros-ai/model'
-import { ModelRequestService } from '@velaros-ai/model'
+import { ModelRequestClient } from '@velaros-ai/model'
 
 import type { ConfigService } from '../../config/Service'
 import { resolveBackgroundModelRuntime } from '../../model/AuxiliaryModelRuntime'
@@ -32,7 +32,7 @@ const DistillSystemPrompt = [
 interface DesktopContextDistillerOptions {
   configService: ConfigService
   modelResolver: AgentModelResolver
-  modelRequestService?: ModelRequestService
+  modelRequestService?: ModelRequestClient
 }
 
 /**
@@ -59,7 +59,7 @@ interface DesktopContextDistillerOptions {
 export function createDesktopContextDistiller(
   options: DesktopContextDistillerOptions
 ): ContextDistiller {
-  const modelRequestService = options.modelRequestService ?? new ModelRequestService()
+  const modelRequestService = options.modelRequestService ?? new ModelRequestClient()
 
   return async (input: ContextDistillInput): Promise<string> => {
     const { configService } = options
@@ -76,7 +76,8 @@ export function createDesktopContextDistiller(
     })
 
     const startedAt = Date.now()
-    const text = await modelRequestService.summarizeContextSemantics({
+    const text = await modelRequestService.generateText({
+      endpoint: 'agent.context-semantic-summary',
       model: runtime.provider(runtime.model, withSessionRuntimeContext(runtime, input.sessionId)),
       system: DistillSystemPrompt,
       prompt: buildDistillPrompt(input),

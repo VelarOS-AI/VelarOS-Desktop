@@ -136,6 +136,8 @@ import {
 import type { SessionSearchService } from './SessionSearchService'
 import { ChatStreamBridge } from './StreamBridge'
 import { chatStreamSnapshotStore } from './StreamSnapshots'
+import { SessionExecutionResolver } from './SessionExecutionPort'
+import { readChatStreamRecoveryCheckpoint } from '../../shared/conversation/ChatStreamRecoveryCheckpoint'
 import {
   type HookPendingConfirmationProjection,
   projectHookPendingConfirmation,
@@ -289,7 +291,7 @@ class ChatService {
   private readonly pendingWrites = new Set<Promise<void>>()
   private readonly auxiliaryModelTasks: ChatAuxiliaryModelTasks
   private readonly hookInspection: ChatHookInspectionService
-  private readonly kernelSessionBridge: ChatKernelSessionBridge<BrowserWindow>
+  private readonly sessionExecutionResolver: SessionExecutionResolver
   private readonly velarHookRuntime: Nullable<VelarHookRuntime>
   private readonly turnContextFanIn: Nullable<ChatTurnContextFanIn>
   private readonly memoryTurnRecall: Nullable<
@@ -359,7 +361,8 @@ class ChatService {
       new EngineExecutionCoordinator(
         undefined,
         this.isEngineRuntimeEnabled,
-        (window, sourceSessionId) => new ChatStreamBridge({ window, sourceSessionId })
+        (window, sourceSessionId, onRecoveryFailure) =>
+          new ChatStreamBridge({ window, sourceSessionId, onRecoveryFailure })
       )
     this.memoryEvidenceBridge = toNullable(options.memoryEvidenceBridge)
     this.chatLedgerMirror = toNullable(options.chatLedgerMirror)
@@ -372,27 +375,53 @@ class ChatService {
       .catch((error: unknown) => {
         this.log.error('孤儿旁分区清理失败', AppError.from(error))
       })
-    this.kernelSessionBridge =
+    const kernelSessionBridge =
       options.kernelSessionBridge ??
       new ChatKernelSessionBridge<BrowserWindow>({
         executionService,
         executionCoordinator,
         backgroundJobManager: options.backgroundJobManager,
       })
+    this.sessionExecutionResolver = new SessionExecutionResolver({
+      bindings: this.folderRegistryStore,
+      agent: kernelSessionBridge,
+      engine: this.engineExecutionCoordinator,
+      toModelMessages: (messages) => this.executionCoordinator.toModelMessages(messages),
+      beforeAgentSubmit: (payload) => this.triggerMemoryTurnRecall(payload),
+      prepareEnginePrompt: async (payload, binding) => {
+        await this.engineStartupCleanup
+        return this.buildEnginePrompt(payload, binding)
+      },
+    })
   }
 
   /**
    * 发起一轮 agent 聊天。
-   * 不 await 模型细节——Coordinator 内部 Solo run + stream 异步完成。
+   * 两类运行时均在真实准入后返回；本条执行收尾由独立回执观察，终态由执行流投影。
    */
-  public async handleSend(win: BrowserWindow, payload: ChatSendRequest): Promise<void> {
-    const engineBinding = await this.folderRegistryStore.resolveExecutionBinding(payload.sessionId)
-    this.recordHookEvent('chat.send.accepted', payload.sessionId, {
-      messageCount: isArray(payload.messages) ? payload.messages.length : 0,
-      workspaceRoot: toNullable(payload.workspaceRoot),
-      agentSurfaceId: toNullable(payload.agentSurfaceId),
-      source: 'chat-service',
-    })
+  public async handleSend(
+    win: BrowserWindow,
+    payload: ChatSendRequest,
+    onSubmitted?: (completed: Promise<void>) => void
+  ): Promise<void> {
+    if (payload.hookSubmission) {
+      const folders = (await this.folderRegistryStore.load())?.folders ?? []
+      if (!folders.some((folder) => folder.memberSessionIds.includes(payload.sessionId)))
+        throw new AppError('VALIDATION', 'Hook target session is not registered.')
+    }
+    const runtime = await this.sessionExecutionResolver.resolve(payload.sessionId)
+    if (payload.hookSubmission && payload.space === 'engine' && runtime.kind !== 'engine')
+      throw new AppError('VALIDATION', 'Hook engine session has no execution binding.')
+    const confirmSubmitted = (): void => {
+      this.recordHookEvent('chat.send.accepted', payload.sessionId, {
+        commandId: toNullable(payload.hookSubmission?.commandId),
+        messageCount: isArray(payload.messages) ? payload.messages.length : 0,
+        workspaceRoot: toNullable(payload.workspaceRoot),
+        agentSurfaceId: toNullable(payload.agentSurfaceId),
+        source: 'chat-service',
+      })
+      onSubmitted?.(submission.completed)
+    }
     // 环境回合上下文：renderer 冻结的 receipt 在 accept 后立即提交（整向量幂等），
     // 保证 run 第一轮的 mid-run peek 不会重复投递已冻结进消息的 delta。
     if (payload.turnContextReceipt) {
@@ -400,29 +429,16 @@ class ChatService {
     }
     this.memoryEvidenceBridge?.captureUserMessage(this.toMemoryUserMessageEvent(payload))
 
-    if (engineBinding) {
-      await this.engineStartupCleanup
-      const prompt = await this.buildEnginePrompt(payload, engineBinding)
-      await this.engineExecutionCoordinator.run(win, {
+    const submission = runtime.submit(win, payload)
+    // accepted 与 completed 分别观察：Hook 不提前确认，执行失败也不会成为未处理拒绝。
+    void submission.completed.catch((error) => {
+      this.log.error('Session execution completed with an error', {
         sessionId: payload.sessionId,
-        binding: engineBinding,
-        prompt,
-        // 只搬 `engineOverrides` 这一格。payload 里的 provider / model / reasoningLevel /
-        // runProfile / promptFeatures / selectedSkillIds 是 Velar 执行链的参数，外部引擎一个都
-        // 不读——刻意不做"顺手映射一下"，那会让界面显示的档与真实跑的档不一致。
-        overrides: payload.engineOverrides ?? {},
-        // 界面语言是**展示**参数（原生确认卡按它把引擎声明的多语文案落成一句话），与上面那句
-        // 「不顺手映射 Velar 执行参数」不冲突：它不进引擎请求，只决定卡上显示哪一种语言。
-        locale: payload.locale ?? 'zh-CN',
-        rootInputId:
-          [...payload.messages].reverse().find((message) => message.role === 'user')?.messageId ??
-          null,
+        error: AppError.from(error),
       })
-      return
-    }
-
-    this.triggerMemoryTurnRecall(payload)
-    await this.kernelSessionBridge.send(win, payload)
+    })
+    await submission.accepted
+    confirmSubmitted()
   }
 
   /** 外部引擎只拿本轮用户消息；冻结环境块已在 renderer 写入 textBlocks，记忆在此加只读前缀。 */
@@ -548,11 +564,8 @@ class ChatService {
    * 按 sessionId 定位当前活跃 execution。
    */
   public async handleProvideInput(payload: ExecutionProvideInputRequest): Promise<void> {
-    if (await this.folderRegistryStore.resolveExecutionBinding(payload.sessionId)) {
-      await this.engineExecutionCoordinator.provideInput(payload)
-      return
-    }
-    await this.kernelSessionBridge.answer(payload)
+    const runtime = await this.sessionExecutionResolver.resolve(payload.sessionId)
+    await runtime.input(payload.answer)
   }
 
   /**
@@ -563,14 +576,8 @@ class ChatService {
     payload: ExecutionProvideGuidanceRequest,
     authorization?: { assertCurrent(): void }
   ): Promise<void> {
-    if (await this.folderRegistryStore.resolveExecutionBinding(payload.sessionId))
-      throw new AppError('UNAVAILABLE', '外部引擎会话不支持运行中引导；请中止后重新发送。')
-    const [message] = this.executionCoordinator.toModelMessages([payload.message])
-    if (!message || message.role !== 'user') {
-      throw new AppError('VALIDATION', '引导消息为空或不是用户消息。')
-    }
-
-    await this.kernelSessionBridge.provideGuidance(payload, message, authorization)
+    const runtime = await this.sessionExecutionResolver.resolve(payload.sessionId)
+    await runtime.guidance(payload.message, authorization)
   }
 
   /** 中断指定子智能体 worker，不影响主 execution。 */
@@ -593,11 +600,8 @@ class ChatService {
   public async handleResolveConfirmation(
     payload: ExecutionResolveConfirmationRequest
   ): Promise<void> {
-    if (await this.folderRegistryStore.resolveExecutionBinding(payload.sessionId)) {
-      await this.engineExecutionCoordinator.resolveConfirmation(payload)
-      return
-    }
-    await this.kernelSessionBridge.approve(payload)
+    const runtime = await this.sessionExecutionResolver.resolve(payload.sessionId)
+    await runtime.approve(payload)
   }
 
   /**
@@ -607,26 +611,8 @@ class ChatService {
     payload: ExecutionHasPendingInteractionRequest,
     window?: LooseOptional<BrowserWindow>
   ): Promise<ExecutionHasPendingInteractionResult> {
-    const engineBinding = await this.folderRegistryStore.resolveExecutionBinding(payload.sessionId)
-    if (engineBinding) {
-      if (window && this.isEngineRuntimeEnabled())
-        await this.engineExecutionCoordinator.ensureReattached(
-          window,
-          payload.sessionId,
-          engineBinding
-        )
-      return this.engineExecutionCoordinator.pendingInteraction(payload.sessionId, payload.kind)
-    }
-    const interaction = await this.kernelSessionBridge.pendingInteraction(
-      payload.sessionId,
-      payload.kind
-    )
-    if (!interaction) return { available: false }
-
-    return {
-      available: true,
-      interaction,
-    }
+    const runtime = await this.sessionExecutionResolver.resolve(payload.sessionId)
+    return runtime.pending(payload.kind, toOptional(window))
   }
 
   /**
@@ -635,22 +621,13 @@ class ChatService {
    */
   public async handleRuntimeStatus(payload: { sessionId: string }): Promise<ChatHookRuntimeStatus> {
     const resolved = await this.hookInspection.resolveHookMemberSessionId(payload.sessionId)
-    const engineBinding = await this.folderRegistryStore.resolveExecutionBinding(resolved.sessionId)
-    const status = engineBinding
-      ? await this.engineExecutionCoordinator.runtimeStatus(resolved.sessionId)
-      : await this.kernelSessionBridge.runtimeStatus(resolved.sessionId)
+    const runtime = await this.sessionExecutionResolver.resolve(resolved.sessionId)
+    const status = await runtime.status()
     // 待确认时附上与界面同源的完整卡片契约：headless 驱动不仅需要 cardId 和动作 kind，
     // submit_form / submit_input 还必须知道 form 字段与 action 输入约束，否则只能翻 transcript 猜值。
     let pendingConfirmation: ChatHookRuntimeStatus['pendingConfirmation']
     if (status.hasPendingConfirmation) {
-      const interaction = engineBinding
-        ? (
-            await this.engineExecutionCoordinator.pendingInteraction(
-              resolved.sessionId,
-              'confirmation'
-            )
-          ).interaction
-        : await this.kernelSessionBridge.pendingInteraction(resolved.sessionId, 'confirmation')
+      const { interaction } = await runtime.pending('confirmation')
       if (interaction?.kind === 'confirmation') {
         pendingConfirmation = projectHookPendingConfirmation(
           interaction.message,
@@ -692,7 +669,7 @@ class ChatService {
     authorization?.assertCurrent()
     const resolved = await this.hookInspection.resolveHookMemberSessionId(payload.sessionId)
     authorization?.assertCurrent()
-    const engineBinding = await this.folderRegistryStore.resolveExecutionBinding(resolved.sessionId)
+    const runtime = await this.sessionExecutionResolver.resolve(resolved.sessionId)
     // 启动宽限：hook 的 send 是即发即回的（发完 IPC 立刻 accepted），从命令返回到内核真的
     // running=true 之间要走完 renderer 建会话 → 配置解析 → 内核 admit，远不止一两百毫秒。
     // 这段窗口里 running=false **不代表跑完了**，直接判空闲就会在任务还没起跑时返回"已空闲"。
@@ -724,9 +701,7 @@ class ChatService {
 
     for (;;) {
       authorization?.assertCurrent()
-      const status = engineBinding
-        ? await this.engineExecutionCoordinator.runtimeStatus(resolved.sessionId)
-        : await this.kernelSessionBridge.runtimeStatus(resolved.sessionId)
+      const status = await runtime.status()
       authorization?.assertCurrent()
       const busy = isRuntimeStatusBusy(status)
       const activity = toNullable(hookEvents?.sessionExecutionActivity(resolved.sessionId))
@@ -824,10 +799,8 @@ class ChatService {
       reason: toNullable(payload.reason),
     })
 
-    const engineBinding = await this.folderRegistryStore.resolveExecutionBinding(payload.sessionId)
-    const result = engineBinding
-      ? { aborted: await this.engineExecutionCoordinator.cancel(payload.sessionId), engine: true }
-      : { ...(await this.kernelSessionBridge.cancel(payload)), engine: false }
+    const runtime = await this.sessionExecutionResolver.resolve(payload.sessionId)
+    const result = { ...(await runtime.cancel()), engine: runtime.kind === 'engine' }
 
     if (result.aborted && !result.engine && window && !window.isDestroyed()) {
       this.emitSourceSessionStreamAborted(window, payload.sessionId, '用户停止了运行。')
@@ -856,11 +829,15 @@ class ChatService {
     )
 
     for (const event of streamEvents) {
-      typedIpc.renderer.send(
-        window.webContents,
-        IpcChannel.Chat_StreamEvent,
-        chatStreamSnapshotStore.recordEvent(sourceSessionId, event)
-      )
+      void chatStreamSnapshotStore
+        .recordEvent(sourceSessionId, event)
+        .then((envelope) => {
+          if (!window.isDestroyed())
+            typedIpc.renderer.send(window.webContents, IpcChannel.Chat_StreamEvent, envelope)
+        })
+        .catch((error) =>
+          this.log.error('聊天中止事件未能持久化或推送', { error, sourceSessionId })
+        )
     }
   }
 
@@ -1044,6 +1021,11 @@ class ChatService {
       }
     }
 
+    try {
+      await chatStreamSnapshotStore.flush()
+    } catch (error) {
+      firstError ??= error
+    }
     if (firstError) {
       throw firstError
     }
@@ -1096,14 +1078,18 @@ class ChatService {
     const write = (async () => {
       const input = payload.snapshot
       if (!input) return
-      await this.sessionStateStore.saveSession(payload.sessionId, input)
+      const receipt = await this.sessionStateStore.saveSession(payload.sessionId, input)
+      if (receipt.status !== 'committed') return
+      this.mirrorSessionSnapshot(payload)
       this.memoryEvidenceBridge?.captureSessionSnapshot(
         this.toMemorySessionSnapshot(payload.sessionId, input)
       )
       this.recordSessionSavedHookEvent(payload.sessionId, input)
+      await chatStreamSnapshotStore.acknowledge(
+        payload.sessionId,
+        readChatStreamRecoveryCheckpoint(input.session.streamRecoveryCheckpoint).sequence
+      )
     })()
-    // 影子镜像旁路追加（观察者，恒不抛）：独立于主保存 promise，另行纳入 pendingWrites 供退出前 flush。
-    this.mirrorSessionSnapshot(payload)
     return this.trackPendingWrite(write)
   }
 
@@ -1113,7 +1099,12 @@ class ChatService {
     const write = (async () => {
       // 顺序铁律：先关影子账本的 append 句柄，再删盘。反过来的话这一刀删掉的文件会被
       // 仍然开着的 fd 在下一次 append 时复活——「删除会话」删了个寂寞。
-      await this.chatLedgerMirror?.closeSession(payload.sessionId)
+      await Promise.all([
+        this.sessionStateStore.closeSessionWrites(payload.sessionId),
+        this.workspacePayloadStore.closeSessionWrites(payload.sessionId),
+        chatStreamSnapshotStore.closeSession(payload.sessionId),
+        this.chatLedgerMirror?.closeSession(payload.sessionId, { deleted: true }),
+      ])
       await this.sessionStateStore.deleteSession(payload.sessionId)
       this.memoryEvidenceBridge?.markSessionSourceDeleted(payload.sessionId)
     })()
@@ -1128,16 +1119,22 @@ class ChatService {
     try {
       const input = payload.snapshot
       if (!input) return
-      this.sessionStateStore.saveSessionSync(payload.sessionId, input)
+      const receipt = this.sessionStateStore.saveSessionSync(payload.sessionId, input)
+      if (receipt.status !== 'committed') return
+      this.mirrorSessionSnapshot(payload)
       this.memoryEvidenceBridge?.captureSessionSnapshot(
         this.toMemorySessionSnapshot(payload.sessionId, input)
       )
       this.recordSessionSavedHookEvent(payload.sessionId, input)
+      void this.trackPendingWrite(
+        chatStreamSnapshotStore.acknowledge(
+          payload.sessionId,
+          readChatStreamRecoveryCheckpoint(input.session.streamRecoveryCheckpoint).sequence
+        )
+      )
     } catch (error) {
       this.log.error('session state sync write failed', { error, sessionId: payload.sessionId })
     }
-    // 影子镜像是异步（SessionStore async）：sendSync 路径最佳努力调度，退出前 flush 保证落地。
-    this.mirrorSessionSnapshot(payload)
   }
 
   /**
@@ -1179,10 +1176,8 @@ class ChatService {
     sessionId: string,
     snapshot: ChatSessionStateSaveSnapshot
   ): Promise<void> {
-    const engineBinding = await this.folderRegistryStore.resolveExecutionBinding(sessionId)
-    const status = engineBinding
-      ? await this.engineExecutionCoordinator.runtimeStatus(sessionId)
-      : await this.kernelSessionBridge.runtimeStatus(sessionId)
+    const runtime = await this.sessionExecutionResolver.resolve(sessionId)
+    const status = await runtime.status()
     await assembler.verifyRead(sessionId, snapshot, {
       executionBusy: isRuntimeStatusBusy(status),
     })
@@ -1400,7 +1395,8 @@ class ChatService {
 
   /** 外部引擎自管上下文与续跑；主进程按 folders.json 拒绝其误入 Solo 治理面。 */
   private async assertNotEngineSession(sessionId: string, feature: string): Promise<void> {
-    if (!(await this.folderRegistryStore.resolveExecutionBinding(sessionId))) return
+    const runtime = await this.sessionExecutionResolver.resolve(sessionId)
+    if (runtime.capabilities.contextGovernance) return
     throw new AppError('UNAVAILABLE', `外部引擎会话不进入${feature}。`)
   }
 

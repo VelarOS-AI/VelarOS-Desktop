@@ -3,6 +3,8 @@ import type {
   ChatPromptFeatureId,
   ChatStreamDeltaEnvelope,
   ChatStreamEventEnvelope,
+  ChatStreamSnapshot,
+  ChatStreamSnapshotItem,
 } from '@velaros-ai/agent/protocol'
 
 import { useMemoizedFn } from '@hooks/ahooks'
@@ -18,7 +20,13 @@ import {
   chatStreamingStore,
   clearChatStreamDeferredTerminal,
   getChatStreamConsumer,
+  getChatStreamIngressOrder,
+  getChatStreamProjectionCheckpoint,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
+import { rendererIpc } from '@/ipc'
+import { Log } from '@velaros-ai/core'
+import { useMemo } from 'react'
+import { chatStore } from '../../models/chatStore'
 
 import type { ChatStreamingSessionRegistry } from './types'
 import type { ChatStreamPacerApi } from './useChatStreamPacer'
@@ -26,6 +34,7 @@ import type { ChatStreamPacerApi } from './useChatStreamPacer'
 interface UseChatStreamingListenOptions {
   registry: ChatStreamingSessionRegistry
   pacer: ChatStreamPacerApi
+  applyStreamSnapshot: (snapshot: ChatStreamSnapshot) => void
   /** 回放某会话积压的流日志（drain pending → 应用 → 提交 + 收尾）。终止后台会话时用。 */
   replayPendingLog: (sessionId: string) => void
   /** 宿主开启 prompt features（tool-result 副作用，到达即应用，不随帧队列节流）。 */
@@ -46,7 +55,7 @@ const DeferredTerminalGraceMs = 1_500
  *  1. **没有任何 surface 在看的会话** → 只入 consumer 的积压日志；直到终止事件到达才
  *     `replayPendingLog` 就地 drain + 收尾落盘。**这是并发会话的答案不丢的唯一保证**：
  *     不在此收尾，答案只会在用户下次切回该会话时才回放，headless / 后台 run 永久丢失
- *     （只临时驻留主进程 2 分钟 TTL 快照）。
+ *     主进程恢复日志会一直保留未确认部分，后台收尾让权威会话快照及时落盘并确认回收。
  *  2. **等待用户交互的会话** → 按序直写（`*InOrder`）。此时没有流式节奏可言，直写才能让
  *     确认卡与其后的内容保持顺序。
  *  3. **已停但可恢复的会话**（断连后重新有事件）→ 先 `markSessionRecoveredStreaming` 把
@@ -67,6 +76,7 @@ const DeferredTerminalGraceMs = 1_500
 export function useChatStreamingListen({
   registry,
   pacer,
+  applyStreamSnapshot,
   replayPendingLog,
   onPromptFeaturesEnabled,
 }: UseChatStreamingListenOptions): void {
@@ -108,14 +118,14 @@ export function useChatStreamingListen({
       if (isSessionAwaitingInteraction(streamScopeId)) {
         if (!consumer.acceptAppliedSequence(sequence)) return
 
-        pacer.applyCachedInOrder(streamScopeId, event)
+        pacer.applyCachedInOrder(streamScopeId, event, sequence)
         return
       }
 
       if (!shouldRecoverStoppedSessionForStreamEvent(event)) {
         if (!consumer.acceptAppliedSequence(sequence)) return
 
-        pacer.applyCachedInOrder(streamScopeId, event)
+        pacer.applyCachedInOrder(streamScopeId, event, sequence)
         return
       }
 
@@ -164,7 +174,7 @@ export function useChatStreamingListen({
     }
   )
 
-  const handleStreamDelta = useMemoizedFn((envelope: ChatStreamDeltaEnvelope): void => {
+  const processOrderedDelta = useMemoizedFn((envelope: ChatStreamDeltaEnvelope): void => {
     const { sourceSessionId, text, sequence } = envelope
     const streamScopeId = sourceSessionId
     const consumer = getChatStreamConsumer(streamScopeId)
@@ -186,7 +196,7 @@ export function useChatStreamingListen({
       if (isSessionAwaitingInteraction(streamScopeId)) {
         if (!consumer.acceptAppliedSequence(sequence)) return
 
-        pacer.appendTextInOrder(streamScopeId, text)
+        pacer.appendTextInOrder(streamScopeId, text, sequence)
         return
       }
 
@@ -205,7 +215,7 @@ export function useChatStreamingListen({
     flushDeferredTerminalIfReady(streamScopeId, consumer)
   })
 
-  const handleStreamEvent = useMemoizedFn((envelope: ChatStreamEventEnvelope): void => {
+  const processOrderedEvent = useMemoizedFn((envelope: ChatStreamEventEnvelope): void => {
     const { sourceSessionId, event, sequence } = envelope
     const streamScopeId = sourceSessionId
     const consumer = getChatStreamConsumer(streamScopeId)
@@ -214,13 +224,78 @@ export function useChatStreamingListen({
     if (
       isTerminalStreamEvent(event) &&
       !consumer.wasUserAborted &&
-      consumer.hasSequenceGapBefore(sequence)
+      typeof sequence === 'number' &&
+      getChatStreamIngressOrder(streamScopeId).latestContiguousSequence < sequence - 1
     ) {
       deferActiveTerminal(streamScopeId, envelope)
       return
     }
 
     processStreamEvent(envelope)
+  })
+
+  const dispatchOrderedItems = useMemoizedFn(
+    (sessionId: string, items: ChatStreamSnapshotItem[]): void => {
+      for (const item of items) {
+        if (item.kind === 'delta')
+          processOrderedDelta({
+            sourceSessionId: sessionId,
+            text: item.text,
+            sequence: item.sequence,
+          })
+        else
+          processOrderedEvent({
+            sourceSessionId: sessionId,
+            event: item.event,
+            sequence: item.sequence,
+          })
+      }
+    }
+  )
+  const recoveringGaps = useMemo(() => new Set<string>(), [])
+  const acceptIncomingItem = useMemoizedFn(
+    (sessionId: string, item: ChatStreamSnapshotItem): void => {
+      const order = getChatStreamIngressOrder(sessionId)
+      if (getChatStreamProjectionCheckpoint(sessionId).offsetOf(item.sequence) > 0) {
+        applyStreamSnapshot({
+          sourceSessionId: sessionId,
+          latestSequence: item.sequence,
+          isStreaming: item.kind === 'delta' || !isTerminalStreamEvent(item.event),
+          items: [item],
+        })
+      } else dispatchOrderedItems(sessionId, order.ingest(item))
+      if (item.sequence <= order.latestContiguousSequence || recoveringGaps.has(sessionId)) return
+      recoveringGaps.add(sessionId)
+      void rendererIpc.chat
+        .getChatStreamSnapshots({
+          cursors: [{ sessionId, afterSequence: order.latestContiguousSequence }],
+        })
+        .then((snapshots) => {
+          for (const snapshot of snapshots) applyStreamSnapshot(snapshot)
+        })
+        .catch((error) =>
+          Log.tag('chat-stream-recovery').error('聊天流缺口恢复失败', { error, sessionId })
+        )
+        .finally(() => recoveringGaps.delete(sessionId))
+    }
+  )
+  const handleStreamDelta = useMemoizedFn((envelope: ChatStreamDeltaEnvelope): void => {
+    if (!chatStore.getState().diskSessionHydrated) return
+    if (typeof envelope.sequence !== 'number') return processOrderedDelta(envelope)
+    acceptIncomingItem(envelope.sourceSessionId, {
+      kind: 'delta',
+      text: envelope.text,
+      sequence: envelope.sequence,
+    })
+  })
+  const handleStreamEvent = useMemoizedFn((envelope: ChatStreamEventEnvelope): void => {
+    if (!chatStore.getState().diskSessionHydrated) return
+    if (typeof envelope.sequence !== 'number') return processOrderedEvent(envelope)
+    acceptIncomingItem(envelope.sourceSessionId, {
+      kind: 'event',
+      event: envelope.event,
+      sequence: envelope.sequence,
+    })
   })
 
   useStreamListener({

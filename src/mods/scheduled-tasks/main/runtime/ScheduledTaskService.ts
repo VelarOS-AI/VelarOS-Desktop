@@ -27,6 +27,7 @@ import type {
   SystemNotificationRequest,
   SystemNotificationResult,
 } from '@velaros/ipc'
+import { ScheduledTaskSessionPrefix } from '@velaros/ipc'
 
 import {
   getSpaceDescriptor,
@@ -40,7 +41,12 @@ import { userFacingError } from '@shared/errors/UserFacingError'
 
 import type { CloudSessionAccess } from '../../../../main/account/CloudSessionAccess'
 import { cloudSessionAccess } from '../../../../main/account/CloudSessionAccess'
+import type { StorageCommitReceipt } from '../../../../main/storage/core/StorageCommitReceipt'
 import { isUnattendedRunSupportedSpace } from '../../../../main/agent/unattended/UnattendedTaskToolPolicy'
+import type {
+  UnattendedTaskChatStreamReceipt,
+  UnattendedTaskChatStreamSink,
+} from '../../../../main/agent/unattended/UnattendedTaskChatStream'
 import type { ScheduledTaskLedgerStore } from '../storage/ScheduledTaskLedgerStore'
 import type { ScheduledTaskTranscriptStore } from '../storage/ScheduledTaskTranscriptStore'
 
@@ -52,6 +58,7 @@ import {
   normalizeRRuleBody,
 } from './ScheduleComputation'
 import type { ScheduledTaskStore } from './ScheduledTaskRepository'
+import type { AgentScheduledTaskRunResult } from './AgentTaskRunner'
 
 const log = Log.tag('ScheduledTaskService')
 
@@ -76,6 +83,7 @@ interface ScheduledTaskExecutionMetadata {
 }
 
 interface ScheduledTaskServiceOptions {
+  stream?: UnattendedTaskChatStreamSink
   /** 注入时钟，便于单测；默认 Date.now。 */
   now?: () => number
   /** tick 周期；默认 30s。 */
@@ -96,6 +104,10 @@ interface ScheduledTaskServiceOptions {
   sessionAccess?: Pick<CloudSessionAccess, 'authenticated' | 'assertAuthenticated'>
 }
 
+interface ScheduledTaskPersistenceRunner extends ScheduledTaskRunner {
+  run(task: ScheduledTask, signal: AbortSignal, runId: string): Promise<AgentScheduledTaskRunResult>
+}
+
 /**
  * 定时任务服务。
  *
@@ -108,6 +120,9 @@ export class ScheduledTaskService {
   private readonly tickIntervalMs: number
   private readonly timers: TimerScope
   private readonly inFlightControllers = new Map<string, AbortController>()
+  private readonly inFlightRuns = new Map<string, Promise<ScheduledTaskRun>>()
+  private readonly deletingTasks = new Set<string>()
+  private readonly stream: UnattendedTaskChatStreamSink | undefined
   private readonly transcriptStore: Nullable<ScheduledTaskTranscriptStore>
   private readonly ledgerStore: Nullable<Pick<ScheduledTaskLedgerStore, 'delete'>>
   private readonly systemNotificationService: Nullable<
@@ -122,7 +137,7 @@ export class ScheduledTaskService {
 
   constructor(
     private readonly repository: ScheduledTaskStore,
-    private readonly runner: ScheduledTaskRunner,
+    private readonly runner: ScheduledTaskPersistenceRunner,
     options: ScheduledTaskServiceOptions = {}
   ) {
     this.now = options.now ?? (() => Date.now())
@@ -133,6 +148,7 @@ export class ScheduledTaskService {
     this.ledgerStore = options.ledgerStore ?? null
     this.systemNotificationService = toNullable(options.systemNotificationService)
     this.sessionAccess = options.sessionAccess ?? cloudSessionAccess
+    this.stream = options.stream
   }
 
   /** 启动周期 tick；幂等。 */
@@ -220,6 +236,7 @@ export class ScheduledTaskService {
       updatedAt: now,
     }
     this.repository.upsertTask(task)
+    this.stream?.reopenSession?.(`${ScheduledTaskSessionPrefix}${task.id}`)
     return task
   }
 
@@ -270,11 +287,23 @@ export class ScheduledTaskService {
     return updated
   }
 
-  public deleteTask(id: string): void {
-    this.repository.deleteTask(id)
-    this.ledgerStore?.delete(id)
-    // 删除任务后其运行历史一并消失，对应 transcript 文件成为孤儿，顺手清理。
-    this.pruneTranscripts()
+  public async deleteTask(id: string): Promise<void> {
+    this.deletingTasks.add(id)
+    try {
+      this.terminateRun(id)
+      const running = this.inFlightRuns.get(id)
+      if (running)
+        await running.catch((error) =>
+          log.warn('删除定时任务前等待运行收尾失败', { taskId: id, error })
+        )
+      await this.stream?.closeSession?.(`${ScheduledTaskSessionPrefix}${id}`)
+      this.repository.deleteTask(id)
+      this.ledgerStore?.delete(id)
+      // 删除任务后其运行历史一并消失，对应 transcript 文件成为孤儿，顺手清理。
+      this.pruneTranscripts()
+    } finally {
+      this.deletingTasks.delete(id)
+    }
   }
 
   /** 读取某次运行的 transcript（供回放）；存储未注入或不存在时返回 null。 */
@@ -307,7 +336,10 @@ export class ScheduledTaskService {
     const runs: ScheduledTaskRun[] = []
     // 串行触发，避免一个 tick 内多个任务同时抢占模型/资源。
     for (const task of due) {
-      runs.push(await this.fireTask(task))
+      const latest = this.repository.getTask(task.id)
+      if (!latest || this.deletingTasks.has(task.id) || !isScheduledTaskDue(latest, this.now()))
+        continue
+      runs.push(await this.fireTask(latest))
     }
     return runs
   }
@@ -326,19 +358,32 @@ export class ScheduledTaskService {
 
   private async fireTask(task: ScheduledTask): Promise<ScheduledTaskRun> {
     this.sessionAccess.assertAuthenticated()
-    if (this.inFlightControllers.has(task.id)) {
+    if (this.inFlightControllers.has(task.id) || this.deletingTasks.has(task.id)) {
       const skipped: ScheduledTaskRun = {
         id: this.idFactory(),
         taskId: task.id,
         startedAt: this.now(),
         finishedAt: this.now(),
         status: 'skipped',
-        detail: '上一次执行尚未结束，已跳过本次触发。',
+        detail: this.deletingTasks.has(task.id)
+          ? '任务正在删除，已跳过本次触发。'
+          : '上一次执行尚未结束，已跳过本次触发。',
       }
       this.repository.recordRun(skipped)
       return skipped
     }
 
+    const running = this.runTask(task)
+    this.inFlightRuns.set(task.id, running)
+    try {
+      return await running
+    } finally {
+      this.inFlightRuns.delete(task.id)
+      this.inFlightControllers.delete(task.id)
+    }
+  }
+
+  private async runTask(task: ScheduledTask): Promise<ScheduledTaskRun> {
     const abortController = new AbortController()
     this.inFlightControllers.set(task.id, abortController)
     const startedAt = this.now()
@@ -354,10 +399,14 @@ export class ScheduledTaskService {
 
     let status: ScheduledTaskRunStatus = 'failed'
     let detail: Nullable<string> = null
+    let recovery: UnattendedTaskChatStreamReceipt | undefined
+    let transcriptCommit: StorageCommitReceipt | undefined
     try {
       const result = await this.runner.run(task, abortController.signal, runId)
       status = result.status
       detail = result.detail ?? null
+      recovery = result.recovery
+      transcriptCommit = result.transcriptCommit
     } catch (error) {
       // arch-guard:silent-catch-ok 错误已折入 run 结果 status/detail 并落账本，非静默
       if (abortController.signal.aborted) {
@@ -367,8 +416,6 @@ export class ScheduledTaskService {
         status = 'failed'
         detail = AppError.getMessage(error)
       }
-    } finally {
-      this.inFlightControllers.delete(task.id)
     }
 
     const finishedAt = this.now()
@@ -380,7 +427,7 @@ export class ScheduledTaskService {
       status,
       detail,
     }
-    this.repository.recordRun(finishedRun)
+    const runCommit = this.repository.recordRun(finishedRun)
 
     // 重新读取最新任务（执行期间可能被改），再推进 lastRun / nextRun。
     const latest = this.repository.getTask(task.id)
@@ -392,6 +439,19 @@ export class ScheduledTaskService {
         nextRunAt: advanceNextRunAt(latest.schedule, latest.enabled, finishedAt),
         updatedAt: finishedAt,
       })
+    }
+    // 只接受本次终态写入的 owner 回执；确认仍在 task 互斥内，不能裁掉下一轮日志。
+    if (
+      recovery &&
+      latest &&
+      transcriptCommit?.status === 'committed' &&
+      runCommit.status === 'committed'
+    ) {
+      try {
+        await recovery.confirmPersisted()
+      } catch (error) {
+        log.warn('定时任务恢复日志确认失败，保留未确认内容', { taskId: task.id, runId, error })
+      }
     }
     this.notifyTaskFinished(task, status, detail)
     this.taskFinishedListeners.forEach((listener) => {

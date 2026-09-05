@@ -19,13 +19,11 @@ import type {
   KernelBackgroundJobManager,
   PrimaryAgentProfile,
   PromptRegistry,
-  RunContext,
   SkillFileStore,
   SubAgentDispatcher,
   WriteLeaseCoordinator,
 } from '@velaros-ai/agent'
 import type { ExecutionService } from '@velaros-ai/agent'
-import type { ModelRuntime } from '@velaros-ai/agent'
 import type { SoloExecutionService } from '@velaros-ai/agent'
 import type { ElectronBrowserRuntime } from '@velaros-ai/browser/runtime'
 import type { ComputerSidecarManager } from '@velaros-ai/computer/runtime'
@@ -121,7 +119,7 @@ interface ServiceBundle {
   /** 项目知识库 ingestion/query/maintenance。 */
   knowledgeService: KnowledgeService
   /** 记忆库 mutation/query/maintenance。 */
-  memoryService: MemoryService
+  memoryService: Nullable<MemoryService>
   /** 记忆后端的分层装配读数（跑在哪个后端上 / 在册后端 / 派生索引状态与重建）。 */
   memoryStore: DesktopMemoryStoreAssembly
   /** 逐会话的「自动记忆」覆盖账本（表里没有 = 跟随全局采集开关）。 */
@@ -219,8 +217,6 @@ interface ExecutionRuntime {
   subAgentDispatcher: SubAgentDispatcher
   writeLeaseCoordinator: WriteLeaseCoordinator
   contextHelper: ToolContextBuilder
-  runContextHelper: RunContext
-  runtimeHelper: ModelRuntime
   agentModelResolver: AgentModelResolver
   resolveExecutionChatConfig: ExecutionChatConfigResolver
   primaryAgentProfile: PrimaryAgentProfile

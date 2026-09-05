@@ -64,6 +64,12 @@ ConfigService / runtime factories
 
 ## 当前重点
 
+- 聊天 `StateStore`、`PayloadStore`、`FolderRegistryStore` 通过 `SnapshotWriteQueue` 协调异步快照与退出时的同步保存：先异步暂存，同步提交段内发布文件并执行 GC；同步保存成功后，旧的在途和排队快照失效。该机制保证单进程写入顺序，多文件提交不具备断电事务语义。
+- `StateStore.saveSession` / `saveSessionSync` 返回实际提交回执：`true` 为已提交或盘面内容一致，`false` 为输入拒绝或被更新的同步快照替代。恢复日志只能在成功保存对应投影后推进确认位置。
+- 影子账本只观察成功提交的快照；删除时以 `closeSession(sessionId, { deleted: true })` 排空并封闭，迟到观察不会重建旁账本。普通句柄关闭仍保留按需重开的缓存语义。
+- Payload 读改写遇到同步保存会重新读取盘面、重算合并，保留在途工具结果；回调仅做数据转换。并行准备全部结束后才清理暂存文件，失败不能发布部分准备结果。
+- 删除成员前先调用 State/Payload 的 `closeSessionWrites` 并等待恢复写入源一起排空，再移除成员目录。关闭同步封闭该 sessionId、取消在途和排队快照；工具读改写不能再重算，迟到的同步写被拒绝。关闭标记只在本进程保留，该会话 ID 不复用，其他会话照常保存。
+- 定时任务和建议任务由任务 owner 在最终 transcript 与运行状态保存后确认本轮恢复回执，并在确认结束后释放运行互斥；写入失败保留日志。本轮回执只确认本轮终态，不能跨过旧轮未确认区间。删除定时任务先取消并排空运行，再关闭对应日志和删除任务；显式重新创建同 ID 任务后才重新开放写入。
 - Knowledge 的 LanceDB profile/vector 存储由 `@velaros-ai/memory/knowledge` 独立拥有；Desktop 只注入路径、数据库、HTTP 和 embedding request factory。
 - v1 发布后不再改写基线；新增 migration 从 v2 开始追加，并按当前 schema 和 repository 语义推进。
 - workspace 文件读写/search/symbols 已由 `@velaros-ai/project` kernel 承担；Desktop storage 只保留 Git、命令、路径和 preview/cache 等宿主能力。

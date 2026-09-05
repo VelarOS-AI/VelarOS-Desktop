@@ -22,6 +22,8 @@ export interface ChatSendRequest extends Omit<
   KernelChatSendRequest,
   'provider' | 'resourceId' | 'scope'
 > {
+  /** 外部 Hook 的投递票据；main 接管本请求后才确认 send_task 已接受。 */
+  hookSubmission?: ChatHookTaskSubmission
   workspaceRoot?: LooseOptional<string>
   space?: DesktopCapabilityScope
   provider?: ChatProviderId
@@ -35,6 +37,15 @@ export interface ChatSendRequest extends Omit<
    * 「这条会话由谁执行」在类型上就分得清——复用会让 engine 会话看起来配好了模型，实际全丢。
    */
   engineOverrides?: AgentEngineTurnOverrides
+}
+
+export interface ChatHookTaskSubmission {
+  commandId: string
+  deliveryId: string
+}
+
+export interface ChatHookTaskFailureRequest extends ChatHookTaskSubmission {
+  error: string
 }
 
 export interface ChatTranslateThinkingRequest extends Omit<
@@ -85,6 +96,7 @@ export interface ChatHookSendTaskEvent extends Omit<
   KernelChatHookSendTaskEvent,
   'capabilityContext' | 'config'
 > {
+  hookSubmission?: ChatHookTaskSubmission
   workspaceRoot?: LooseOptional<string>
   space?: DesktopCapabilityScope
   folderId?: LooseOptional<string>

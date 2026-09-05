@@ -145,6 +145,24 @@ void describe('IPC 发送方安全门', () => {
 })
 
 void describe('IPC 通道安全等级名单的防腐', () => {
+  void test('Hook 提交必须携带匹配命令的实际用户输入，失败回报必须带完整票据', () => {
+    const request = {
+      sessionId: 'session-a',
+      hookSubmission: { commandId: 'command-a', deliveryId: 'delivery-a' },
+      messages: [{ role: 'user' as const, messageId: 'command-a', textBlocks: ['Run this task'], toolCalls: [] }],
+    }
+    assert.deepEqual(validateIpcRequestArgs(IpcChannel.Chat_Send, [request]), [request])
+    assert.throws(() => validateIpcRequestArgs(IpcChannel.Chat_Send, [{ ...request, messages: [] }]),
+      /Invalid IPC request payload/u)
+    assert.throws(() => validateIpcRequestArgs(IpcChannel.Chat_Send, [{
+      ...request,
+      messages: [{ ...request.messages[0]!, messageId: 'another-command' }],
+    }]), /Invalid IPC request payload/u)
+    assert.throws(() => validateIpcRequestArgs(IpcChannel.Chat_HookTaskFailed, [{
+      commandId: 'command-a', deliveryId: '', error: 'preparation failed',
+    }]), /Invalid IPC request payload/u)
+  })
+
   void test('官网页面入口只接受注册页与产品改进数据说明页', () => {
     assert.deepEqual(validateIpcRequestArgs(IpcChannel.Account_OpenWebsitePage, ['register']), [
       'register',

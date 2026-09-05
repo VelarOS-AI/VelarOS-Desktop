@@ -1,9 +1,10 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 
 import type { ScheduledTaskService } from '@mods/scheduled-tasks/main/runtime/ScheduledTaskService'
 import type { SystemRuntimeDesktopActions } from '@mods/system/main/Runtime'
 import type { ContextGovernanceSessionRegistry, GovernanceEpochReport } from '@velaros-ai/agent'
+import { canonicalJsonStringify } from '@velaros-ai/agent'
 import type { UserActionCardResult } from '@velaros-ai/agent/protocol'
 import { isEmpty, optionalWhen, toNullable, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
@@ -36,6 +37,7 @@ import {
   settleHookWindowFrame,
 } from './DesktopHookWindowRouting'
 import { velarHookBridgePing } from './VelarHookBridgeReady'
+import { velarHookTaskDelivery } from './VelarHookTaskDelivery'
 import type { VelarHookCommandAdapters, VelarHookSendTargetInput } from './VelarHookCommandGateway'
 import type { VelarHookGuideRelay } from './VelarHookGuideRelay'
 import type { VelarHookRuntime } from './VelarHookRuntime'
@@ -345,21 +347,45 @@ function createDesktopHookSessionAdapters(
         .filter((item) => !!item?.data?.trim() && item.mediaType?.startsWith('image/'))
         .slice(0, 4)
 
-      typedIpc.renderer.send(window.webContents, IpcChannel.Chat_HookSendTask, {
+      const commandId = command.id?.trim() || `hook:${randomUUID()}`
+      const task = {
         sessionId,
         workspaceRoot: toOptional(normalizeHookText(command.workspaceRoot)),
         space: toOptional(command.space),
         folderId: toOptional(normalizeHookText(command.folderId)),
         browserSiteUrl: toOptional(normalizeHookText(command.browserSiteUrl)),
         engineId: toOptional(command.engineId),
-        messageId: command.id?.trim() || `hook:${randomUUID()}`,
+        messageId: commandId,
         message: command.message.trim(),
-        timestamp: Date.now(),
         config: toOptional(command.config),
         imageAttachments: isEmpty(imageAttachments) ? undefined : imageAttachments,
+      }
+      await velarHookTaskDelivery.deliver({
+        commandId,
+        sessionId,
+        fingerprint: createHash('sha256').update(canonicalJsonStringify({
+          ...task,
+          // CLI 每次读取同一张图片会生成新的 UI attachment id；内容一致仍是同一逻辑任务。
+          imageAttachments: imageAttachments.map((image) => ({
+            kind: image.kind,
+            filename: image.filename,
+            mediaType: image.mediaType,
+            data: image.data,
+            size: image.size,
+          })),
+        })).digest('hex'),
+        sender: window.webContents,
+        authorization,
+        dispatch: (hookSubmission) => typedIpc.renderer.send(
+          window.webContents,
+          IpcChannel.Chat_HookSendTask,
+          { ...task, timestamp: Date.now(), hookSubmission }
+        ),
       })
       return {
         accepted: true,
+        commandId,
+        messageId: commandId,
         sessionId,
         surface,
         windowFocused: true,

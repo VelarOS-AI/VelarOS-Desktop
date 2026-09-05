@@ -2117,6 +2117,9 @@ export const enUSMessages = {
     noResidentTools: 'No resident tools right now.',
   },
   errors: {
+    memory: {
+      treeGovernanceUnavailable: 'Tree governance is not enabled in the current memory configuration.',
+    },
     agentEngine: {
       pluginUnavailable:
         'The required coding-engine plugin is not installed or enabled. Open Settings · Plugins to finish setup.',
@@ -2130,6 +2133,8 @@ export const enUSMessages = {
       serviceUnavailable: 'Peer coordination is not ready yet. Please try again shortly.',
     },
     mod: {
+      projectionUnavailable:
+        'Mod capabilities could not be applied. Review the diagnostics, correct the declarations or bindings, and try again.',
       archivePickCancelled: 'Mod package selection was cancelled.',
       bundledCannotToggle: 'Built-in core mod "{id}" cannot be enabled or disabled.',
       bundledCannotUninstall: 'Bundled official mod "{id}" can only be disabled, not uninstalled.',
@@ -2164,6 +2169,11 @@ export const enUSMessages = {
       unsupportedProvider: 'Model provider {provider} is not supported by this version.',
     },
     storage: {
+      sessionClosed: 'This session was deleted and can no longer be saved.',
+      streamRecoveryUnavailable:
+        'The chat stream could not be saved or recovered. Review the error details and check disk space and permissions.',
+      streamRecoveryInterrupted:
+        'The app restarted and the previous run was interrupted. Saved content has been recovered.',
       cloudStateVersionInvalid: 'The local account state is not supported. Please sign in again.',
       credentialKeyInvalid:
         'The local credential key is corrupted. Please configure the affected credentials again.',

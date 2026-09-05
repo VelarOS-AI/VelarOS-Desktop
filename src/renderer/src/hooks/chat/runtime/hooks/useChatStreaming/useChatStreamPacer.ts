@@ -3,7 +3,11 @@ import type { ChatStreamEvent } from '@velaros-ai/agent/protocol'
 import { ChatStreamPacer } from '@velaros-ai/ui/conversation'
 import type { ChatStreamEvent as ConversationChatStreamEvent } from '@velaros-ai/ui/conversation/contracts'
 
-import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
+import {
+  chatStreamingStore,
+  getChatStreamProjectionCheckpoint,
+  publishChatStreamProjectionCheckpoint,
+} from '@hooks/chat/runtime/models/chatStreamingStore'
 import { getReasoningAppendText } from '@hooks/chat/state/stream/chatStreamTextState'
 import { projectChatStreamEventForConversationUi } from '@/runtime/conversation/projectProductConversationForUi'
 
@@ -24,9 +28,9 @@ export interface ChatStreamPacerApi {
   enqueueText: (sessionId: string, sequence: number, text: string) => void
   enqueueLiveEvent: (sessionId: string, sequence: number, event: ChatStreamEvent) => void
   /** 直写事件：排空积压后以 cached 应用（awaiting / 已停会话用）。 */
-  applyCachedInOrder: (sessionId: string, event: ChatStreamEvent) => void
+  applyCachedInOrder: (sessionId: string, event: ChatStreamEvent, sequence?: number) => void
   /** 直写正文：排空积压后追加并释放 pending 文本（awaiting 用）。 */
-  appendTextInOrder: (sessionId: string, text: string) => void
+  appendTextInOrder: (sessionId: string, text: string, sequence?: number) => void
 }
 
 /**
@@ -44,49 +48,134 @@ export interface ChatStreamPacerApi {
  * 这类丢失在真机上只表现为「某些卡片偶尔缺内容」，极难定位。
  * （`reasoning` 是唯一免登记项：两侧形状逐字相同，且它在快照恢复路径上会绕过入队直接出现。）
  */
+export function createDesktopChatStreamPacer(
+  { applicator, registry, typing }: UseChatStreamPacerOptions,
+  ports: {
+    checkpointFor?: typeof getChatStreamProjectionCheckpoint
+    publishCheckpoint?: typeof publishChatStreamProjectionCheckpoint
+    timers?: ConstructorParameters<typeof ChatStreamPacer>[0]['timers']
+  } = {}
+): ChatStreamPacerApi {
+  const checkpointFor = ports.checkpointFor ?? getChatStreamProjectionCheckpoint
+  const publishCheckpoint = ports.publishCheckpoint ?? publishChatStreamProjectionCheckpoint
+
+  const sourceEvents = new WeakMap<object, ChatStreamEvent>()
+  const sourceSequences = new WeakMap<object, number>()
+  const pendingTerminals = new Map<string, ConversationChatStreamEvent[]>()
+  let registeringReasoning: { sessionId: string; sequence: number; id: string } | null = null
+  const applyProjectedEvent = (
+    sessionId: string,
+    event: ConversationChatStreamEvent,
+    apply: (sessionId: string, event: ChatStreamEvent) => void
+  ): void => {
+    const source = restoreEvent(event)
+    apply(sessionId, source)
+    const terminals = pendingTerminals.get(sessionId)
+    if (terminals) {
+      const remaining = terminals.filter((entry) => entry !== event)
+      if (remaining.length) pendingTerminals.set(sessionId, remaining)
+      else pendingTerminals.delete(sessionId)
+    }
+    const checkpoint = checkpointFor(sessionId)
+    const sequence = sourceSequences.get(event)
+    if (sequence) checkpoint.complete(sequence)
+    else if (event.type === 'reasoning')
+      checkpoint.consumeText(`reasoning:${event.payload.id}`, event.payload.text.length)
+    publishCheckpoint(sessionId)
+  }
+  const projectEvent = (event: ChatStreamEvent): ConversationChatStreamEvent => {
+    const projected = projectChatStreamEventForConversationUi(event)
+    sourceEvents.set(projected, event)
+    return projected
+  }
+  const restoreEvent = (event: ConversationChatStreamEvent): ChatStreamEvent => {
+    const source = sourceEvents.get(event)
+    if (source) return source
+    if (event.type === 'reasoning') return event
+    throw new TypeError(`Conversation stream event lost its Desktop source: ${event.type}`)
+  }
+  const conversationPacer = new ChatStreamPacer<ConversationChatStreamEvent>({
+    timers: ports.timers ?? chatStreamingStore.timers,
+    applyTextChunk: typing.applyTextChunk,
+    applyDeferredLiveEvent: (sessionId, event) =>
+      applyProjectedEvent(sessionId, event, applicator.applyDeferredLive.bind(applicator)),
+    applyImmediateLiveEvent: (sessionId, event) =>
+      applyProjectedEvent(sessionId, event, applicator.applyLive.bind(applicator)),
+    applyCachedEvent: (sessionId, event) =>
+      applyProjectedEvent(sessionId, event, applicator.applyCached.bind(applicator)),
+    appendImmediateText: typing.appendPendingText,
+    isSessionStreaming: registry.isSessionStreaming,
+    getReasoningAppendText: (previous, incoming) => {
+      const text = getReasoningAppendText(previous, incoming)
+      if (registeringReasoning) {
+        const { sessionId, sequence, id } = registeringReasoning
+        checkpointFor(sessionId).registerText(
+          `reasoning:${id}`,
+          sequence,
+          incoming,
+          incoming.length - text.length
+        )
+      }
+      return text
+    },
+  })
+
+  const flushImmediate = (sessionId: string): void => {
+    conversationPacer.flushImmediate(sessionId)
+    // 包侧 flushImmediate 排空正文块；已接收的 done/end 仍须在新 turn 前实际投影。
+    for (const event of [...(pendingTerminals.get(sessionId) ?? [])]) {
+      applyProjectedEvent(sessionId, event, applicator.applyCached.bind(applicator))
+    }
+  }
+
+  return {
+    clearSession: (sessionId: string) => {
+      conversationPacer.clearSession(sessionId)
+      pendingTerminals.delete(sessionId)
+      checkpointFor(sessionId).discardPendingFragments()
+    },
+    flushImmediate,
+    enqueueText: (sessionId: string, sequence: number, text: string) => {
+      checkpointFor(sessionId).registerText('text', sequence, text)
+      conversationPacer.enqueueText(sessionId, sequence, text)
+    },
+    enqueueLiveEvent: (sessionId: string, sequence: number, event: ChatStreamEvent) => {
+      const projected = projectEvent(event)
+      sourceSequences.set(projected, sequence)
+      if (event.type === 'end' || (event.type === 'state' && event.payload.kind === 'done')) {
+        pendingTerminals.set(sessionId, [...(pendingTerminals.get(sessionId) ?? []), projected])
+      }
+      registeringReasoning =
+        event.type === 'reasoning' ? { sessionId, sequence, id: event.payload.id } : null
+      try {
+        conversationPacer.enqueueLiveEvent(sessionId, sequence, projected)
+      } finally {
+        registeringReasoning = null
+      }
+    },
+    applyCachedInOrder: (sessionId: string, event: ChatStreamEvent, sequence = 0) => {
+      flushImmediate(sessionId)
+      const projected = projectEvent(event)
+      sourceSequences.set(projected, sequence)
+      conversationPacer.applyCachedInOrder(sessionId, projected)
+    },
+    appendTextInOrder: (sessionId: string, text: string, sequence = 0) => {
+      flushImmediate(sessionId)
+      checkpointFor(sessionId).registerText('text', sequence, text)
+      conversationPacer.appendTextInOrder(sessionId, text)
+    },
+  } satisfies ChatStreamPacerApi
+}
+
 export function useChatStreamPacer({
   applicator,
   registry,
   typing,
 }: UseChatStreamPacerOptions): ChatStreamPacerApi {
-  const pacer = useMemo(() => {
-    const sourceEvents = new WeakMap<object, ChatStreamEvent>()
-    const projectEvent = (event: ChatStreamEvent): ConversationChatStreamEvent => {
-      const projected = projectChatStreamEventForConversationUi(event)
-      sourceEvents.set(projected, event)
-      return projected
-    }
-    const restoreEvent = (event: ConversationChatStreamEvent): ChatStreamEvent => {
-      const source = sourceEvents.get(event)
-      if (source) return source
-      if (event.type === 'reasoning') return event
-      throw new TypeError(`Conversation stream event lost its Desktop source: ${event.type}`)
-    }
-    const conversationPacer = new ChatStreamPacer<ConversationChatStreamEvent>({
-      timers: chatStreamingStore.timers,
-      applyTextChunk: typing.applyTextChunk,
-      applyDeferredLiveEvent: (sessionId, event) =>
-        applicator.applyDeferredLive(sessionId, restoreEvent(event)),
-      applyImmediateLiveEvent: (sessionId, event) =>
-        applicator.applyLive(sessionId, restoreEvent(event)),
-      applyCachedEvent: (sessionId, event) =>
-        applicator.applyCached(sessionId, restoreEvent(event)),
-      appendImmediateText: typing.appendPendingText,
-      isSessionStreaming: registry.isSessionStreaming,
-      getReasoningAppendText,
-    })
-
-    return {
-      clearSession: conversationPacer.clearSession.bind(conversationPacer),
-      flushImmediate: conversationPacer.flushImmediate.bind(conversationPacer),
-      enqueueText: conversationPacer.enqueueText.bind(conversationPacer),
-      enqueueLiveEvent: (sessionId: string, sequence: number, event: ChatStreamEvent) =>
-        conversationPacer.enqueueLiveEvent(sessionId, sequence, projectEvent(event)),
-      applyCachedInOrder: (sessionId: string, event: ChatStreamEvent) =>
-        conversationPacer.applyCachedInOrder(sessionId, projectEvent(event)),
-      appendTextInOrder: conversationPacer.appendTextInOrder.bind(conversationPacer),
-    } satisfies ChatStreamPacerApi
-  }, [applicator, registry.isSessionStreaming, typing.applyTextChunk, typing.appendPendingText])
+  const pacer = useMemo(
+    () => createDesktopChatStreamPacer({ applicator, registry, typing }),
+    [applicator, registry.isSessionStreaming, typing.applyTextChunk, typing.appendPendingText]
+  )
 
   // 挂载 / 热重载恢复：提交 await/replay 残留的 pending 文本，或为已收尾的 done/end 收口。
   // （流式状态跨 HMR 保留在模块级 store，组件重挂时缓冲可能停在半路，没有这一步就永不落地。）

@@ -130,6 +130,7 @@ export class EngineSessionService {
 
   /** 跑一轮；WAL、互斥和检查点都在会话层收口，方言只负责产流。 */
   public async *run(request: EngineSessionRunRequest): AsyncGenerator<EngineStreamItem> {
+    request.signal.throwIfAborted()
     const driver = this.acquireDriver(request.velarSessionId, request.engineId)
     this.beginExclusiveRun(request.velarSessionId)
 
@@ -148,7 +149,9 @@ export class EngineSessionService {
     // 抛在 try 外面就会把互斥永久留在手里，这条会话之后再也发不出消息。
     try {
       const turnSeq = await this.ledger.nextTurnSeq(request.velarSessionId)
+      request.signal.throwIfAborted()
       const engineSessionId = await this.resolveResumeHandle(request.velarSessionId)
+      request.signal.throwIfAborted()
 
       await this.ledger.appendTurnStart({
         velarSessionId: request.velarSessionId,
@@ -164,6 +167,8 @@ export class EngineSessionService {
       openedTurnSeq = turnSeq
       let persistedEngineSessionId = engineSessionId
 
+      // WAL 等待期间也可取消；已落盘的轮由 finally 收敛，原生引擎不得再启动。
+      request.signal.throwIfAborted()
       for await (const item of driver.startTurn({
         velarSessionId: request.velarSessionId,
         turnSeq,
@@ -201,7 +206,10 @@ export class EngineSessionService {
       }
       settledState = request.signal.aborted ? 'aborted' : 'completed'
     } catch (error) {
-      settledState = request.signal.aborted ? 'aborted' : 'failed'
+      settledState =
+        request.signal.aborted || AppError.from(error).code === 'EXECUTION_ABORTED'
+          ? 'aborted'
+          : 'failed'
       throw error
     } finally {
       if (isPresent(openedTurnSeq))
@@ -292,6 +300,7 @@ export class EngineSessionService {
     workspaceRoot: string
     signal: AbortSignal
   }): AsyncGenerator<EngineStreamItem> {
+    input.signal.throwIfAborted()
     const record = await this.prepareReattach(input.velarSessionId)
     if (!record) return
 
@@ -303,6 +312,16 @@ export class EngineSessionService {
       return
     }
 
+    if (input.signal.aborted) {
+      await this.settleTurn(
+        input.velarSessionId,
+        record.turnSeq,
+        'aborted',
+        record.lastEventSeq,
+        record.deliveredTextChars
+      )
+      input.signal.throwIfAborted()
+    }
     const driver = this.acquireDriver(input.velarSessionId, record.engineId)
     this.beginExclusiveRun(input.velarSessionId)
     let terminalState: Extract<EngineTurnState, 'completed' | 'aborted' | 'failed'> =
@@ -345,13 +364,16 @@ export class EngineSessionService {
         yield item
       }
     } catch (error) {
-      terminalState = input.signal.aborted ? 'aborted' : 'failed'
+      terminalState =
+        input.signal.aborted || AppError.from(error).code === 'EXECUTION_ABORTED'
+          ? 'aborted'
+          : 'failed'
       throw error
     } finally {
       await this.settleTurn(
         input.velarSessionId,
         record.turnSeq,
-        terminalState,
+        input.signal.aborted ? 'aborted' : terminalState,
         lastEventSeq,
         deliveredTextChars
       )

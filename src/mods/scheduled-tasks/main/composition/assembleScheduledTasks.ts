@@ -49,6 +49,7 @@ export function assembleScheduledTasksMod(deps: {
       transcriptStore: scheduledTaskTranscriptStore,
       ledgerStore: scheduledTaskLedgerStore,
       systemNotificationService,
+      stream: unattendedTaskChatStream,
     }
   )
   executionRuntime.contextHelper.attachSchedulingService(scheduledTaskService)

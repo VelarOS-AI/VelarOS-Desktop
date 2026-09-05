@@ -389,7 +389,17 @@ const ROOT_SCRIPT_METADATA = {
   'check:typecheck-partitions': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
-    summary: '禁止整仓单 Program 类型检查，并验证分区增量缓存契约。',
+    summary: '验证本地、PR 与 CI 分区选择及增量缓存契约，禁止整仓单 Program 类型检查。',
+  },
+  'check:chat-stream-recovery': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '验证聊天流的实际投影游标、磁盘恢复与确认回收生命周期。',
+  },
+  'check:task-persistence-receipts': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '验证后台任务提交回执、失败保留日志、确认顺序与终态事务。',
   },
   'typecheck:node': {
     category: CATEGORY_LABELS.typecheck,
@@ -404,12 +414,13 @@ const ROOT_SCRIPT_METADATA = {
   'typecheck:all': {
     category: CATEGORY_LABELS.typecheck,
     audience: AUDIENCE_LABELS.release,
-    summary: '发布时顺序运行全部独立增量类型分区。',
+    summary: '发布或 CI 顺序运行全部独立增量类型分区。',
   },
   typecheck: {
     category: CATEGORY_LABELS.typecheck,
     audience: AUDIENCE_LABELS.ai,
-    summary: '低优先级检查当前改动命中的增量类型分区，每区有内存与时间上限。',
+    summary:
+      '本地检查当前改动分区；--base 检查 PR 差分；CI 无基线时检查全部分区，每区保留资源上限。',
   },
   'rebuild:native': {
     category: CATEGORY_LABELS.install,

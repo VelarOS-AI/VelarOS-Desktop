@@ -34,6 +34,7 @@ import {
 } from '@shared/capabilities/DesktopCapabilityScopes'
 
 import { databaseManager } from '../../../../main/storage/core/Database'
+import type { StorageCommittedReceipt } from '../../../../main/storage/core/StorageCommitReceipt'
 
 type SQLiteDatabase = InstanceType<typeof BetterSqlite3>
 
@@ -81,7 +82,7 @@ export interface ScheduledTaskStore {
   getTask(id: string): Nullable<ScheduledTask>
   upsertTask(task: ScheduledTask): void
   deleteTask(id: string): void
-  recordRun(run: ScheduledTaskRun): void
+  recordRun(run: ScheduledTaskRun): StorageCommittedReceipt
   listRuns(taskId: string, limit: number): ScheduledTaskRun[]
 }
 
@@ -167,7 +168,7 @@ export class ScheduledTaskRepository implements ScheduledTaskStore {
     this.db.prepare('DELETE FROM scheduled_tasks WHERE id = ?').run(id)
   }
 
-  public recordRun(run: ScheduledTaskRun): void {
+  public recordRun(run: ScheduledTaskRun): StorageCommittedReceipt {
     this.db
       .prepare(
         `INSERT INTO scheduled_task_runs (id, task_id, started_at, finished_at, status, detail)
@@ -198,6 +199,7 @@ export class ScheduledTaskRepository implements ScheduledTaskStore {
            )`
       )
       .run(run.taskId, run.taskId, MaxRunsPerTask)
+    return { status: 'committed' }
   }
 
   public listRuns(taskId: string, limit: number): ScheduledTaskRun[] {

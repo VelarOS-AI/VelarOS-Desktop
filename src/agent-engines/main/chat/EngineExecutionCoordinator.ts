@@ -17,7 +17,7 @@ import type {
   ExecutionResolveConfirmationRequest,
 } from '@velaros-ai/agent/protocol'
 import { ChatRuntimeEvents } from '@velaros-ai/agent/protocol'
-import { toNullable } from '@velaros-ai/core'
+import { isString, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type { BrowserWindow } from 'electron'
@@ -35,7 +35,8 @@ export type EngineExecutionBinding = ChatFolderExecutionBindingRecord
 export type EngineStreamBridge = Pick<ChatStreamBridge, 'handleEvent' | 'handleExecutionState'>
 type EngineStreamBridgeFactory = (
   window: BrowserWindow,
-  sourceSessionId: string
+  sourceSessionId: string,
+  onRecoveryFailure: (error: unknown) => void
 ) => EngineStreamBridge
 
 function externalToolCategory(toolName: string): Nullable<string> {
@@ -201,13 +202,16 @@ export class EngineExecutionCoordinator {
     input: {
       sessionId: string
       binding: EngineExecutionBinding
-      prompt: string
+      /** 准备任务也属于本轮；回调在注册可取消的运行后调用。 */
+      prompt: string | (() => Promise<string>)
       /** 输入区控件产生的本轮覆盖项；协调器只搬运，翻译在方言。 */
       overrides: EngineTurnOverrides
       /** 本次发送的界面语言；确认卡按它把引擎声明的多语文案落成一句话。 */
       locale: AppLocale
       /** 触发本轮的真实用户消息 id；用于把任务和执行账本稳定关联。 */
       rootInputId?: Nullable<string>
+      /** 同步内部回执：在准入与 active run 注册完成后通知提交方。 */
+      onSubmitted?: () => void
     }
   ): Promise<void> {
     if (!this.isEnabled()) throw new AppError('UNAVAILABLE', '开发引擎当前未启用。')
@@ -217,7 +221,7 @@ export class EngineExecutionCoordinator {
     this.localesBySession.set(input.sessionId, input.locale)
 
     const abortController = new AbortController()
-    const bridge = this.requireStreamBridge(window, input.sessionId)
+    const bridge = this.requireStreamBridge(window, input.sessionId, abortController)
     const active: ActiveEngineRun = {
       bridge,
       engineId: input.binding.engineId,
@@ -226,6 +230,7 @@ export class EngineExecutionCoordinator {
     }
     this.activeRuns.set(input.sessionId, active)
     active.promise = this.consumeRun(bridge, input, abortController)
+    input.onSubmitted?.()
     await active.promise
   }
 
@@ -251,7 +256,7 @@ export class EngineExecutionCoordinator {
       if (!orphaned || this.activeRuns.has(sessionId)) return
 
       const abortController = new AbortController()
-      const bridge = this.requireStreamBridge(window, sessionId)
+      const bridge = this.requireStreamBridge(window, sessionId, abortController)
       const active: ActiveEngineRun = {
         bridge,
         engineId: binding.engineId,
@@ -405,7 +410,7 @@ export class EngineExecutionCoordinator {
     input: {
       sessionId: string
       binding: EngineExecutionBinding
-      prompt: string
+      prompt: string | (() => Promise<string>)
       overrides: EngineTurnOverrides
       rootInputId?: Nullable<string>
     },
@@ -421,10 +426,13 @@ export class EngineExecutionCoordinator {
     let spanStatus: ExecutionSpanStatus = 'ok'
     bridge.handleExecutionState(ChatRuntimeEvents.turnStart(1))
     try {
+      abortController.signal.throwIfAborted()
+      const prompt = isString(input.prompt) ? input.prompt : await input.prompt()
+      abortController.signal.throwIfAborted()
       for await (const item of this.service.run({
         velarSessionId: input.sessionId,
         engineId: input.binding.engineId,
-        prompt: input.prompt,
+        prompt,
         workspaceRoot: input.binding.workspaceRoot,
         // 审批档：输入区选的那一格**落到唯一的安全轴**（方言只读 `sandboxProfile`）。
         // 不在 overrides 里再留一份让方言自己去读——安全轴两个权威源的后果就是
@@ -436,9 +444,11 @@ export class EngineExecutionCoordinator {
         observation.observe(item)
         this.bridgeItem(bridge, input.sessionId, item)
       }
+      // 方言可以在取消后正常结束生成器；流终态与观测账本必须采用同一个结果。
+      spanStatus = abortController.signal.aborted ? 'aborted' : 'ok'
       bridge.handleExecutionState(ChatRuntimeEvents.turnEnd(1))
       bridge.handleExecutionState(
-        abortController.signal.aborted
+        spanStatus === 'aborted'
           ? ChatRuntimeEvents.aborted(
               this.terminalMessage(input.sessionId, EngineRunTerminalText.aborted),
               undefined,
@@ -519,10 +529,11 @@ export class EngineExecutionCoordinator {
         )
     } catch (error) {
       const appError = AppError.from(error)
-      spanStatus = abortController.signal.aborted ? 'aborted' : 'error'
+      const aborted = abortController.signal.aborted || appError.code === 'EXECUTION_ABORTED'
+      spanStatus = aborted ? 'aborted' : 'error'
       bridge.handleExecutionState(ChatRuntimeEvents.turnEnd(1))
       bridge.handleExecutionState(
-        abortController.signal.aborted
+        aborted
           ? ChatRuntimeEvents.aborted(
               this.terminalMessage(sessionId, EngineRunTerminalText.aborted),
               undefined,
@@ -591,12 +602,26 @@ export class EngineExecutionCoordinator {
     return this.localesBySession.get(sessionId) ?? DefaultEngineLocale
   }
 
-  private requireStreamBridge(window: BrowserWindow, sourceSessionId: string): EngineStreamBridge {
+  private requireStreamBridge(
+    window: BrowserWindow,
+    sourceSessionId: string,
+    abortController: AbortController
+  ): EngineStreamBridge {
     if (!this.createStreamBridge)
       throw new AppError(
         'INVARIANT',
         'EngineExecutionCoordinator 缺少 chat stream bridge factory。'
       )
-    return this.createStreamBridge(window, sourceSessionId)
+    return this.createStreamBridge(window, sourceSessionId, (error) => {
+      abortController.abort(error)
+      // 迟到的旧流写盘失败只能终止旧轮，不能按 sessionId 取消后续新轮。
+      if (this.activeRuns.get(sourceSessionId)?.abortController !== abortController) return
+      void this.service.cancel(sourceSessionId).catch((cancelError) => {
+        Log.tag('EngineExecutionCoordinator').error('聊天流写盘失败后的引擎取消失败', {
+          error: cancelError,
+          sourceSessionId,
+        })
+      })
+    })
   }
 }

@@ -20,10 +20,7 @@ import {
   trimmedStringOrEmpty,
 } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import {
-  writeJsonFileAtomically,
-  writeJsonFileAtomicallySync,
-} from '@velaros-ai/core/utils/FilePersistence'
+import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
 
 import {
@@ -33,7 +30,7 @@ import {
 } from '../../../shared/chat/folderExecutionBinding'
 import { userFacingError } from '../../../shared/errors/UserFacingError'
 import { storagePathService } from '../core/PathService'
-import { KeyedSerialQueue } from '../core/SerialQueue'
+import { SnapshotWriteQueue } from '../core/SnapshotWriteQueue'
 
 const FolderRegistrySchemaVersion = 1
 
@@ -55,7 +52,7 @@ class ChatFolderRegistryStore {
    * 并发两次 save 时后写方读到的是前写方落盘**之前**的快照——绑定不可变校验在它眼里无事发生
    * （安全不变量被绕过），落盘又把前写方的文件夹结构整体覆盖（lost update）。
    */
-  private readonly writes = new KeyedSerialQueue()
+  private readonly writes = new SnapshotWriteQueue()
 
   constructor(
     private readonly resolveRegistryPath: () => string = () =>
@@ -63,7 +60,7 @@ class ChatFolderRegistryStore {
   ) {}
 
   public async save(snapshot: ChatFolderRegistrySnapshot): Promise<void> {
-    await this.writes.run(FolderRegistryWriteKey, async () => {
+    await this.writes.run(FolderRegistryWriteKey, async (batch) => {
       const normalized = this.normalizeSnapshot(snapshot, { strictExecutionBindings: true })
       if (!normalized)
         throw userFacingError('VALIDATION', 'folder 注册表快照无效，已拒绝写入 folders.json。', {
@@ -71,7 +68,7 @@ class ChatFolderRegistryStore {
         })
       this.assertUniqueMemberOwnership(normalized)
       this.assertExecutionBindingsImmutable(await this.loadAuthoritativeSnapshot(), normalized)
-      await writeJsonFileAtomically(this.resolveRegistryPath(), normalized, {
+      await batch.stageJson(this.resolveRegistryPath(), normalized, {
         trailingNewline: true,
       })
     })
@@ -80,10 +77,7 @@ class ChatFolderRegistryStore {
   /**
    * beforeunload 同步保存。
    *
-   * 同步方法进不了 Promise 队列，所以它与 `save()` 之间仍有一条窄窗口：异步写已完成权威读、
-   * 尚未落盘时，本方法写下的内容会被随后落地的异步写覆盖。本方法自身的读-改-写是原子的
-   * （同步 IO 期间事件循环不推进），窗口只存在于「同步保存与在途异步保存交叠」这一种情形。
-   * 根治要么让写队列可同步排空，要么按判决让同步 IPC 落盘整体退役。
+   * 校验通过后换代并同步落盘；先前异步快照的暂存文件不会再发布到正式路径。
    */
   public saveSync(snapshot: ChatFolderRegistrySnapshot): void {
     const normalized = this.normalizeSnapshot(snapshot, { strictExecutionBindings: true })
@@ -93,8 +87,10 @@ class ChatFolderRegistryStore {
       })
     this.assertUniqueMemberOwnership(normalized)
     this.assertExecutionBindingsImmutable(this.loadAuthoritativeSnapshotSync(), normalized)
-    writeJsonFileAtomicallySync(this.resolveRegistryPath(), normalized, {
-      trailingNewline: true,
+    this.writes.runSync(FolderRegistryWriteKey, () => {
+      writeJsonFileAtomicallySync(this.resolveRegistryPath(), normalized, {
+        trailingNewline: true,
+      })
     })
   }
 

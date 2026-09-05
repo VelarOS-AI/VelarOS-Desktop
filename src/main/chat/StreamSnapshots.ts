@@ -1,4 +1,5 @@
-import { ChatStreamSessionLog } from '@velaros-ai/agent'
+import { join } from 'node:path'
+
 import type {
   ChatStreamDeltaEnvelope,
   ChatStreamEvent,
@@ -6,159 +7,88 @@ import type {
   ChatStreamSnapshot,
   ChatStreamSnapshotCursor,
 } from '@velaros-ai/agent/protocol'
-import { isEmpty } from '@velaros-ai/core'
-import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { Log } from '@velaros-ai/core'
 
-/** 流进入 terminal 状态后，内存 snapshot 保留时长（供重连拉取），之后 delete session。 */
-const TerminalSnapshotTtlMs = 2 * 60 * 1000
+import { listStreamRecoveryPaths, StreamRecoveryStore } from '../storage/chat/StreamRecoveryStore'
+import { storagePathService } from '../storage/core/PathService'
 
-/**
- * 单个 session 在 store 中的托管结构。
- */
-interface ManagedSnapshotSession {
-  /** 内部 stream 作用域 key；同一 source session 的不同 workspace context 互不重启。 */
-  scopeKey: string
-  /** 追加 delta/event、生成 snapshot 的有序日志。 */
-  log: ChatStreamSessionLog
-  /** terminal 后延迟清理的 timer；新 delta/event 会 cancel。 */
-  cleanupTimer: Nullable<TimerLease>
-}
+const RecoveryFileName = 'stream-recovery-v1.jsonl'
+const log = Log.tag('ChatStreamSnapshots')
 
-/**
- * 主进程 **Stream Snapshot** 存储：支持 `renderer` 断线重连按 `cursor` 补发。
- *
- * ## 为何需要
- * `Chat_StreamDelta`/`Event` 是 `fire-and-forget` `IPC`；若 `renderer` 刷新或 `HMR`，
- * 可通过 `Chat_GetStreamSnapshots` + `afterSequence` 拉取遗漏项。
- *
- * ## 生命周期
- * ```
- * start(sessionId)     — 新 run 开始，log.restart()
- * recordDelta/Event    — 每次 IPC 前写入 log
- * terminal event       — scheduleCleanup(TerminalSnapshotTtlMs)
- * TTL 到期且 log 已关闭 — sessions.delete(sessionId)
- * ```
- *
- * 导出单例 {@link chatStreamSnapshotStore}。
- */
+/** 单一流序号/恢复入口：持久化成功后交出信封，权威转录仍由会话 StateStore 保存。 */
 class ChatStreamSnapshotStore {
-  /** stream scope key → 托管 log + cleanup timer。 */
-  private readonly sessions = new Map<string, ManagedSnapshotSession>()
+  constructor(private readonly recovery: StreamRecoveryStore) {}
 
-  private readonly timers = new TimerScope({ name: 'ChatStreamSnapshotStore' })
-
-  /**
-   * 新一轮执行开始：取消 pending cleanup，log.restart()。
-   * 若 session 不存在则新建 ChatStreamSessionLog。
-   */
-  public start(sourceSessionId: string): void {
-    const scopeKey = sourceSessionId
-    const existing = this.sessions.get(scopeKey)
-    if (existing?.cleanupTimer) {
-      existing.cleanupTimer.cancel()
+  public start(
+    sourceSessionId: string,
+    onRecoveryFailure?: (error: unknown) => void
+  ): Promise<number | null> {
+    const reportFailure = (error: unknown): null => {
+      log.error('聊天流恢复日志初始化失败', { error, sourceSessionId })
+      onRecoveryFailure?.(error)
+      return null
     }
-
-    const log = existing?.log ?? new ChatStreamSessionLog(sourceSessionId)
-    log.restart()
-
-    this.sessions.set(scopeKey, {
-      scopeKey,
-      log,
-      cleanupTimer: null,
-    })
-  }
-
-  /**
-   * 追加文本 delta，返回带 sequence 的 envelope（同时作为 IPC payload）。
-   */
-  public recordDelta(sourceSessionId: string, text: string): ChatStreamDeltaEnvelope {
-    return this.getOrCreate(sourceSessionId).log.appendDelta(text)
-  }
-
-  /**
-   * 追加结构化 stream event。
-   * 若 appendEvent 报告 reachedTerminal，启动 TerminalSnapshotTtlMs 后清理。
-   */
-  public recordEvent(sourceSessionId: string, event: ChatStreamEvent): ChatStreamEventEnvelope {
-    const managed = this.getOrCreate(sourceSessionId)
-    const result = managed.log.appendEvent(event)
-    if (result.reachedTerminal) {
-      this.scheduleCleanup(managed)
+    try {
+      return this.recovery.start(sourceSessionId).catch(reportFailure)
+    } catch (error) {
+      return Promise.resolve(reportFailure(error))
     }
-    return result.envelope
   }
 
-  /**
-   * 按 `cursor` 批量返回 `snapshot`。
-   *
-   * @param cursors 指定 `sessionId` + `afterSequence`；省略则返回全部非空 `session`
-   * @returns 仅包含 `isStreaming` 或 `items` 非空的 `snapshot`（过滤已清空的无用项）
-   */
-  public getSnapshots(cursors?: ChatStreamSnapshotCursor[]): ChatStreamSnapshot[] {
-    const cursorMap = new Map<string, number>()
-    for (const cursor of cursors ?? []) {
-      cursorMap.set(this.createCursorScopeKey(cursor), Math.max(0, cursor.afterSequence ?? 0))
-    }
-
-    const sessions =
-      !!cursors && !isEmpty(cursors)
-        ? cursors.flatMap((cursor) => this.findSessionsForCursor(cursor))
-        : [...this.sessions.values()]
-
-    return sessions
-      .map((managed) => managed.log.snapshot(cursorMap.get(managed.scopeKey) ?? 0))
-      .filter((snapshot) => snapshot.isStreaming || !isEmpty(snapshot.items))
+  public async recordDelta(
+    sourceSessionId: string,
+    text: string
+  ): Promise<ChatStreamDeltaEnvelope> {
+    const sequence = await this.recovery.appendDelta(sourceSessionId, text)
+    return { sourceSessionId, text, sequence }
   }
 
-  /**
-   * 获取或懒创建 session；任何写入都会 cancel 已有 cleanupTimer（流仍在进行）。
-   */
-  private getOrCreate(sourceSessionId: string): ManagedSnapshotSession {
-    const scopeKey = sourceSessionId
-    const existing = this.sessions.get(scopeKey)
-    if (existing) {
-      if (existing.cleanupTimer) {
-        existing.cleanupTimer.cancel()
-        existing.cleanupTimer = null
-      }
-      return existing
-    }
-
-    const managed: ManagedSnapshotSession = {
-      scopeKey,
-      log: new ChatStreamSessionLog(sourceSessionId),
-      cleanupTimer: null,
-    }
-    this.sessions.set(scopeKey, managed)
-    return managed
+  public async recordEvent(
+    sourceSessionId: string,
+    event: ChatStreamEvent
+  ): Promise<ChatStreamEventEnvelope> {
+    const sequence = await this.recovery.appendEvent(sourceSessionId, event)
+    return { sourceSessionId, event, sequence }
   }
 
-  private createCursorScopeKey(cursor: ChatStreamSnapshotCursor): string {
-    return cursor.sessionId
+  public getSnapshots(cursors?: ChatStreamSnapshotCursor[]): Promise<ChatStreamSnapshot[]> {
+    return this.recovery.getSnapshots(cursors)
   }
 
-  private findSessionsForCursor(cursor: ChatStreamSnapshotCursor): ManagedSnapshotSession[] {
-    const session = this.sessions.get(this.createCursorScopeKey(cursor))
-    return session ? [session] : []
+  public acknowledge(
+    sourceSessionId: string,
+    sequence: number,
+    afterSequence?: number
+  ): Promise<void> {
+    return this.recovery.acknowledge(sourceSessionId, sequence, afterSequence)
   }
 
-  /**
-   * terminal 后 TerminalSnapshotTtlMs 删除 session（若期间无新 run 且 log 仍 closed）。
-   */
-  private scheduleCleanup(managed: ManagedSnapshotSession): void {
-    if (managed.cleanupTimer) {
-      managed.cleanupTimer.cancel()
-    }
+  public closeSession(sourceSessionId: string): Promise<void> {
+    return this.recovery.closeSession(sourceSessionId)
+  }
 
-    managed.cleanupTimer = this.timers.after(TerminalSnapshotTtlMs, () => {
-      const current = this.sessions.get(managed.scopeKey)
-      if (!current || current !== managed || current.log.isOpen) return
-      this.sessions.delete(managed.scopeKey)
-    })
+  public reopenSession(sourceSessionId: string): void {
+    this.recovery.reopenSession(sourceSessionId)
+  }
+
+  public flush(): Promise<void> {
+    return this.recovery.flush()
   }
 }
 
-/** 全进程唯一的 stream snapshot 存储。 */
-const chatStreamSnapshotStore = new ChatStreamSnapshotStore()
+const chatStreamSnapshotStore = new ChatStreamSnapshotStore(
+  new StreamRecoveryStore({
+    pathOf: (sessionId) =>
+      join(storagePathService.getSessionArchivePath(sessionId), RecoveryFileName),
+    listPaths: () =>
+      listStreamRecoveryPaths(
+        storagePathService.getChatSessionsPath(),
+        RecoveryFileName,
+        (error, path) => log.error('会话流恢复目录不可读', { error, path })
+      ),
+    reportError: (error, sourceSessionId) =>
+      log.error('聊天流持久化/恢复失败', { error, sourceSessionId }),
+  })
+)
 
 export { chatStreamSnapshotStore }

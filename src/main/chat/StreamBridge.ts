@@ -1,3 +1,4 @@
+import { userFacingError } from '@shared/errors/UserFacingError'
 import { chatStreamProtocol } from '@velaros-ai/agent'
 import type {
   AgentEvent,
@@ -19,6 +20,7 @@ import { chatStreamSnapshotStore } from './StreamSnapshots'
  * {@link ChatStreamBridge} 构造参数。
  */
 interface ChatStreamBridgeOptions {
+  onRecoveryFailure?: (error: unknown) => void
   /** stream 事件推送目标窗口（发起 chat:send 的窗口）。 */
   window: BrowserWindow
   /** 逻辑会话 id，与 snapshot store 键一致。 */
@@ -41,10 +43,11 @@ interface ChatStreamBridgeOptions {
  * ```
  *
  * 每个 {@link ChatExecutionCoordinator.run} 创建独立 Bridge 实例；
- * 构造时调用 snapshotStore.start(sessionId) 重置/复用该 session 的 log。
+ * 构造时调用 snapshotStore.start(sessionId) 保留未确认日志并开启本轮。
  */
 class ChatStreamBridge {
   private readonly log = Log.tag('ChatRuntime')
+  private recoveryFailureReported = false
 
   /** 将 protocol 层错误 payload 转为 renderer 可序列化的 SerializedError。 */
   private readonly serializeError = (payload: {
@@ -58,7 +61,7 @@ class ChatStreamBridge {
   })
 
   constructor(private readonly options: ChatStreamBridgeOptions) {
-    chatStreamSnapshotStore.start(options.sourceSessionId)
+    chatStreamSnapshotStore.start(options.sourceSessionId, (error) => this.reportRecoveryFailure(error))
   }
 
   /**
@@ -119,27 +122,51 @@ class ChatStreamBridge {
    * envelope 含 sequence，供 renderer cursor 重连。
    */
   private sendDelta(text: string): void {
-    this.sendToWindow(
-      IpcChannel.Chat_StreamDelta,
-      chatStreamSnapshotStore.recordDelta(this.options.sourceSessionId, text)
+    void chatStreamSnapshotStore.recordDelta(this.options.sourceSessionId, text).then(
+      (envelope) => this.sendToWindow(IpcChannel.Chat_StreamDelta, envelope),
+      (error) => this.reportRecoveryFailure(error)
     )
   }
 
   /**
    * 发送结构化流事件：写入 snapshot 后 IPC Chat_StreamEvent。
-   * terminal 事件会触发 snapshot store 清理计时。
+   * 已产生事件合批持久化成功后才推送；回收由会话快照落盘确认驱动。
    */
   private sendEvent(event: ChatStreamEvent): void {
-    this.sendToWindow(
-      IpcChannel.Chat_StreamEvent,
-      chatStreamSnapshotStore.recordEvent(this.options.sourceSessionId, event)
+    void chatStreamSnapshotStore.recordEvent(this.options.sourceSessionId, event).then(
+      (envelope) => this.sendToWindow(IpcChannel.Chat_StreamEvent, envelope),
+      (error) => this.reportRecoveryFailure(error)
     )
   }
 
-  /** 窗口未 destroy 时才 send；避免关窗后 IPC 抛错。 */
+  private reportRecoveryFailure(error: unknown): void {
+    this.log.error('聊天流未能持久化，不能确认可恢复', { error, sourceSessionId: this.options.sourceSessionId })
+    if (this.recoveryFailureReported) return
+    this.recoveryFailureReported = true
+    try {
+      this.options.onRecoveryFailure?.(error)
+    } catch (cancelError) {
+      this.log.error('聊天流写盘失败后的取消回调失败', {
+        error: cancelError,
+        sourceSessionId: this.options.sourceSessionId,
+      })
+    }
+    this.sendToWindow(IpcChannel.Chat_StreamEvent, {
+      sourceSessionId: this.options.sourceSessionId,
+      event: { type: 'error', payload: userFacingError('STORAGE_WRITE_FAILED', '聊天流写入失败，后续内容无法保证恢复。请检查磁盘空间和权限。', { key: 'errors.storage.streamRecoveryUnavailable' }).toJSON() },
+    })
+  }
+
+  /** 窗口销毁或重载时保留已写盘事件，等待恢复请求；发送失败不能变成未处理的 Promise rejection。 */
   private sendToWindow<C extends IpcEventChannel>(channel: C, payload: IpcEventPayload<C>): void {
-    if (!this.options.window.isDestroyed()) {
+    try {
+      if (this.options.window.isDestroyed() || this.options.window.webContents.isDestroyed()) return
       typedIpc.renderer.send(this.options.window.webContents, channel, payload)
+    } catch (error) {
+      this.log.warn('聊天流 IPC 发送失败，等待窗口恢复后重放', {
+        error,
+        sourceSessionId: this.options.sourceSessionId,
+      })
     }
   }
 }

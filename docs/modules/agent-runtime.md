@@ -27,10 +27,12 @@
 
 ## 入口文件
 
-- `src/main/agent/AgentRunner.ts`：main 侧 agent 执行入口和宿主上下文装配。
+- `src/main/execution/Runtime.ts`：Desktop 宿主装配入口，通过 Platform `createAgentExecutionStack` 配置共享执行栈，再由 `createRunner` 连接宿主端口；`src/main/agent/AgentRunner.ts` 只提供宿主泛型类型。
+- `packages/agent/src/agent/runner/AgentExecutionStack.ts`：包内默认装配工厂，配对 ModelRuntime、TurnRunner、RunContext、SoloLoop 及按需启用的 QueryLoop；工具面、治理登记处、提示词策略和执行限制由同一份配置连接。
+- `src/main/chat/SessionExecutionPort.ts`：会话控制面；`SessionExecutionResolver` 只按 folder execution binding 选择 Agent 或原生引擎，统一准入/完成回执、运行状态、交互和取消，各运行时继续拥有队列与恢复状态。
 - `src/main/agent/context/ToolContext.ts`：构建工具可见的 main facade。
 - `packages/agent/src/agent/run-context/RunContext.ts`：准备 system prompt、turn context 和 coding signals。
-- `@velaros-ai/agent` 的 `ModelRuntime`：由 `src/main/execution/Runtime.ts` 注入 `ModelRuntimeComposition`。
+- `@velaros-ai/agent` 的 `ModelRuntime`：由默认执行栈工厂创建；Desktop 向工厂注入 `ModelRuntimeComposition.agentModelRuntime`。
 - `src/main/agent/CodingSessionTracker.ts`：给包内 tracker 注入 main 工具分类和 workspace path 规则。
 - `packages/agent/src/agent/RoleRegistry.ts`：内置角色、工具白名单和 role prompt（角色引擎已入包）；main 侧 role 桥接在 `src/main/agent/AgentRoleEngine.ts`。
 - `packages/agent/src/agent/SoloLoop.ts`：solo stream loop。
@@ -42,6 +44,8 @@
 - `packages/agent/src/prompts/**`、`reminders/**`、`agent/history/**`、`agent/context/**`：prompt、提醒、history、上下文治理。
 
 ## 主流程
+
+`Chat_Send` 在本条 `accepted` 后返回，两类引擎含义一致。`completed` 只属于本条输入的执行收尾，业务成功/失败由原执行流投影；Hook 用真实完成回执开始去重保留期。Platform `ChatKernelSessionBridge.submit` 分开提供两个 Promise，兼容 `send` 仍只等准入；wake 合并与 steer 不合并排队输入的完成回执，排队取消或准备失败必须结清本条回执。
 
 ```text
 ExecutionService / SubAgentDispatcher
@@ -56,6 +60,10 @@ ExecutionService / SubAgentDispatcher
   -> VelaTool.execute()
   -> history / events / reminders / verification
 ```
+
+## 提交与持久化边界
+
+执行的 completed 与存储的 committed 分属不同 owner。`StorageCommitReceipt` 由存储层返回；聊天 StateStore 提交成功后，ChatService 才确认同份快照的实际应用 checkpoint。定时任务 runner 带回本轮 transcript 提交回执，Service 在运行记录保存成功后确认恢复日志；建议任务的 `finishRun` 在同一 SQLite 事务内提交正文与终态，再确认本轮回执。日志确认结束后释放任务运行互斥。
 
 ## ReAct 链路关键约束
 
@@ -75,19 +83,15 @@ ExecutionService / SubAgentDispatcher
 
 - 新增 reminder 类别：在 `reminders/types.ts` 加 trigger、由宿主经 `agent/runner/host-ports.ts` 的 `reminderProducers` 注册 producer，再到 `tickLoopReminders` 把 phase 映射到 trigger，loop 体不需要碰。
 
-### 终止与兜底（删除了可调 maxSteps，保留隐藏步数熔断 + 墙钟）
+### 终止、输入与目标收尾
 
-- **删除的是「可调 maxSteps」**：不再把步数预算暴露给用户/模型当配置或 prompt 信号——对齐主流（Cursor / Codex / Claude Code）。但仍保留一层**隐藏步数熔断**作纯内部安全兜底。
-- **两道兜底互补**：墙钟兜「慢挂」（某一步卡很久），隐藏步数兜「快转」（大量便宜轮次飞速烧 token，墙钟还没到就已失控）。
-- **隐藏步数熔断（软收尾，不暴露）**：到软上限（`硬上限 - AgentTurnCapWindDownMargin`）时循环注入一条收尾提醒让模型停手；之后最多再放行 `AgentTurnCapWindDownMargin`（2）轮工具调用即强制收尾。硬上限：`SoloLoopMaxTurnsHardCap`（solo 150）、`SubAgentMaxTurnsHardCap`（子 Agent 80）。solo 直接结束本次执行（返回 `completed`，模型收尾轮文本已推流），子 Agent 带当前进展返回父 Agent。
-- finishing reminder 仍有循环护栏：收尾轮注入提醒最多 `MaxFinishingReminderRounds`（2）轮，超过即强制收尾，避免 reminder 生产者出现循环时无限轮询。
-- 子 Agent **运行软上限（时间或步数，先到先触发，均不硬杀）**：`SubAgentDispatcher` 给每个子 Agent 算一个 `softDeadlineAt = now + DefaultSubAgentSoftDeadlineMs`（5 分钟）透传进 `QueryLoop`；同时步数到 `SubAgentMaxTurnsHardCap - AgentTurnCapWindDownMargin` 也触发同一收尾。触发后注入收尾提醒（要求模型立即停止调工具、汇报进展/卡点/下一步并结束），子 Agent 带着**当前进展**正常返回父 Agent，由父 Agent 决定续派或接手——中断权在父线程，不在 dispatcher。若模型无视提醒继续调工具，最多再放行 `AgentTurnCapWindDownMargin`（2）轮即强制收尾返回。
-- **能力证据不拥有终止权**：意图分类、能力规划、陈旧证据恢复和提示词可以鼓励模型读取、执行或验证当前状态，但不得以“本次执行缺少某类成功工具调用”为由阻止模型收尾。无可用工具、权限被拒、能力缺页、工具失败或任务本来无需外部证据时，模型可以如实说明现状并正常结束；`fresh-evidence-required` 与其专用 `AgentRunEvidenceTracker` 已删除。
-- **目标模式生命周期**：目标模式不再只是 prompt 文案或墙钟放宽。模型必须通过 `goal:get` / `goal:create` / `goal:update` 维护当前 session 的活动目标；目标存入 active-context 的 session requirement artifact（`metadata.goal=true`），因此能随 active context 注入与历史压缩保留。模型可用 `status:"paused"` / `status:"active"` 自主暂停与恢复，用 `status:"complete"` 完成、`status:"blocked"` 报告真实阻碍，并只在用户取消或目标明确废弃时用 `status:"cancelled"` 结束目标；暂停和终态都会让本次 Solo 推进收口。若目标缺失或仍是 active，`SoloFinishingGate` 注入内部 follow-up 并继续下一轮。
-- **计划生命周期**：`plan:update` 不只创建和更新步骤，也可用 `lifecycle:"paused"` / `lifecycle:"active"` 暂停与恢复，以 `lifecycle:"completed"` 完成计划，或在用户改变目标、废弃旧方案时以 `lifecycle:"archived"` 结束并归档；`plan:get` 会返回持久化后的当前 lifecycle。
-- **最终硬熔断**是整次执行墙钟：普通执行使用 `DefaultExecutionWallClockDeadlineMs`（20 分钟），目标模式使用 `GoalExecutionWallClockDeadlineMs`（60 分钟），超时 abort 整条链路，含所有子 Agent。目标模式会启用上述目标生命周期门，并放宽墙钟，但不关闭隐藏步数熔断、子 Agent 软期限或子 Agent 轮次上限。
-- **人类只控制父线程**：用户点停止 → 父 `abortSignal` 触发 → 沿 `parentCtx.abortSignal` 级联结束所有在跑的子 Agent。子 Agent 不再被 dispatcher 单独定时强杀。
-- 相关上限定义在 `packages/agent/src/agent/ExecutionLimits.ts`（`DefaultAgentExecutionLimits` / `resolveAgentExecutionLimits`，Desktop 侧可由 `src/main/EnvSchema.ts` 的环境变量覆盖）与 `packages/agent/src/agent/LoopSurface.ts`（`AgentTurnCapWindDownMargin`）。本节文字里的具体分钟数/轮数是旧口径，以这两个文件的当前默认值为准。
+- 执行限制由 Platform `ExecutionLimits.ts` 定义，Desktop 通过 `EnvSchema.ts` 注入覆盖值。默认普通执行墙钟 24 小时、目标执行 7 天、子 Agent 软收尾 4 小时、模型流空闲判死 5 分钟；主/子 Agent 的轮次上限默认均为 `null`。有限轮次配置由 `LoopWindDownGuard` 负责软收尾。
+- 用户停止主执行后，取消沿父信号传播到子 Agent、工具准备与实际执行。工具前置钩子的等待包含在取消作用域内，审批完成后、工具副作用发生前再次检查取消。
+- 用户运行中追加的原文立即进入主控队列并触发抢占；子 Agent relay 规划异步进行，结果返回后核对授权、当前 execution 所有权与终态。
+- `ExecutionGuidanceQueue.port()` 在执行启动时创建输入通道；已清理通道不会被迟到消息或旧端口回调重新创建。
+- `SoloFinishingGate` 先完成所有可能继续运行的检查，再原子消费末次输入或封口。目标检查期间到达的用户输入优先消费；可完成目标在封口后提交，提交失败按执行错误收束。
+- 目标存入 active-context 的 session requirement artifact。`goal:update` 支持 `active / paused / complete / blocked / cancelled`；活动目标含失败步骤时继续推进并保持输入通道开放。
+- `plan:update` 支持 `active / paused / completed / archived`，`plan:get` 读取持久化生命周期。
 
 ### 连接重试策略
 
@@ -108,20 +112,21 @@ ExecutionService / SubAgentDispatcher
 
 ### 工具执行不变量
 
-实现位置：`packages/agent/src/tools/Executor.ts`。
+实现位置：Platform `tools/Executor.ts`、`tools/ExecutionPolicy.ts` 与 `kernel/tool-loop-guard.ts`。
 
-- **Tool-call / tool-result 配对不变量**：`collectAll` 进入 `while (this.hasPending)` 但 `promises.isEmpty` 时立即 `throw new AppError('TOOL_INVARIANT', ...)`，绝不静默 break；否则历史会留下没有 tool-result 的 tool-call，触发 provider 端 validation 错误。
-- **两阶段调度**：`drainQueue` 先派发 `isConcurrencySafe === true` 的工具一批并发执行，再串行派发非 safe 工具。前者类似 read 操作可叠加，后者覆盖写改类副作用。
-- **`ToolExecutionPolicy` 单实例化**：每轮 `new ToolExecutor(toolContext, events, this.executionPolicy)`，policy 在 loop 构造时初始化一次共享，避免无状态策略对象每轮重建。
+- 工具按接收顺序调度；并发安全的相邻工具可并行，写操作按序独占执行。每个接受的 tool-call 都必须形成 tool-result，收集完成后检查配对完整性。
+- 前置钩子、策略门与审批共同使用工具取消作用域；取消发生在任何异步准备期间，都不得继续启动副作用。
+- 结果物化、存储或发布失败时保留可配对的内存结果并记录 `TOOL_RESULT_FINALIZATION_FAILED`，取消同轮后续工具。历史先写入工具结果，再上抛终止错误；诊断明确提示操作可能已生效，恢复前检查实际状态。
+- Executor 按轮创建，`KernelToolLoopGuard` 按完整 solo/query 执行创建并透传，重试也复用。连续同参写成功两次后拦截重复；成功读取或不同写操作开启新的状态序列。连续失败批次跨轮累计，重复收集同一批结果不会重复计数。
+- 工具曝光与执行策略使用同一轮的能力快照，执行前检查注册身份，保持模型看到的 schema 与实际执行契约一致。
 
-### History sanitize / compaction 契约
+### 上下文编译与压缩
 
-详细规则见 [../tool-result-compaction.md](../tool-result-compaction.md) 与 [../context-compaction.md](../context-compaction.md)。要点：
+详见 [context-governance-v2-design.md](../context-governance-v2-design.md) 与 [tool-result-compaction.md](../tool-result-compaction.md)。
 
-- `LoopHistory.prepareHistory` 用 `sanitizeHistory({ skipPerMessageBudget: true })`，把 per-message budget sanitize 推到 `sanitizeHistoryForProvider` 单一调用点，避免双次截断。
-- `LoopHistory.buildContextUsageOptions` 优先用 `toolRegistry.estimateToolsSerializedChars(toolContext, allowedTools)` 精确测量 schema 体积；缺省回退到 `tools.length × 800` 启发式。
-- `compactHistory` 当前 `minRecentTurnsToKeep = 2`（之前是 1），保留更多围绕 tool output 的上下文，避免压扁后丢失下一步决策依据。
-- `sanitizeModelHistory` 触发 aggregate tool-result 截断时通过 `logRuntime.tag('HistorySanitize')` warn，附 `truncatedCount` / `bytesSaved` / `budgetCharsCap` / `protectedRecentCount`，便于排查"窗口里到底丢了什么"。
+- `TurnRunner` 把历史交给 `ProviderRequestCompiler`，通过宿主共享的 `ContextGovernanceSessionRegistry` 编译模型请求；loop 不直接改写历史来压缩上下文。
+- 驻留账本按会话/子 Agent 独立治理键维护。历史重建与新增 `context:distill` 请求通过稳定调用身份区分。
+- 工具原文由 payload store 保留，模型侧使用可召回引用；存储失败属于显式执行错误。
 
 ### Solo coding signals 节奏刷新
 
@@ -170,10 +175,16 @@ ExecutionService / SubAgentDispatcher
 
 ## 常见风险
 
-- main 的 `AgentRunner` 只做宿主装配，不要把通用 loop 再搬回 main。
+- Desktop 的 `execution/Runtime.ts` 负责宿主装配；通用 `AgentRunner`、loop 与工具执行机制由 Platform 持有。
 - `ToolContext` 外部形状会影响所有工具，改动要跑 tools/team/agent 相关测试。
 - prompt、role、tool visibility 相互影响，新增工具要同步角色白名单和分类映射。
 - 改 reminder 控制流时不要回退到 loop 体里 `if (hasToolUse) buildXxx() else buildYyy()` 的散落写法；统一走 `tickLoopReminders` 是契约。
 - 如果验证结果和实际运行表现不一致，注意确认 `@velaros-ai/*` 解析到的是本仓 `node_modules` 里的 Platform 产物（根 `tsconfig.json` 只把 `@velaros-ai/core` 钉成单实例），必要时重建 Platform dist，并同时跑 `bun run typecheck` 与 `bun run scripts:run check:architecture`。
 - 给任何"会跑用户命令"的 helper 加 abort 时，必须把 `AbortSignal` 传到底层 command runner；只在 helper 入口检查会重新引入“取消后当前命令继续烧”的问题。
 - 修改 `ToolRegistry` 注册/卸载链路时必须配套清 `schemaSerializedCharsCache`；override 后再 restore 旧工具的路径不会走 `register()`，跳过 cache delete 会让 schema 字节估算固化在被 override 工具的体积上。
+
+## 当前安装来源
+
+Desktop 通过 GitHub Packages 消费 `@velaros-ai/agent@0.6.9`，版本要求和发布包完整性由 `package.json`、`bun.lock` 共同记录。执行工厂、提交回执、取消、工具结果收尾与上下文治理均由该公共包提供；Desktop 在宿主层接入模型、工具可见性、存储和产品策略。
+
+版本升级需同时检查安装包的公共入口、执行回归与消费者类型/构建。Platform 的发布和跨仓升级流程见 [本轮架构交付记录](../architecture-review-2026-09-05.md)。

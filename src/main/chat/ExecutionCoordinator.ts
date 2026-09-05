@@ -141,9 +141,11 @@ class ChatExecutionCoordinator {
     request: ChatSendRequest,
     options: ChatExecutionCoordinatorRunOptions = {}
   ): Promise<void> {
+    const recoveryAbort = new AbortController()
     const streamBridge = new ChatStreamBridge({
       window,
       sourceSessionId: request.sessionId,
+      onRecoveryFailure: (error) => recoveryAbort.abort(error),
     })
     const observedToolCalls = new Map<
       string,
@@ -220,6 +222,7 @@ class ChatExecutionCoordinator {
             async () => {
               await this.pureChatExecutionService.run({
                 sourceSessionId: request.sessionId,
+                abortSignal: recoveryAbort.signal,
                 messages: modelMessages,
                 config: {
                   provider: effectiveChatConfig.provider,
@@ -296,6 +299,7 @@ class ChatExecutionCoordinator {
           async () => {
             await this.soloExecutionService.run({
               ...executionParams,
+              abortSignal: recoveryAbort.signal,
               config: {
                 ...executionParams.config,
                 consumeTurnContextNote: this.buildConsumeTurnContextNote(

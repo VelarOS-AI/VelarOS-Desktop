@@ -180,6 +180,13 @@ class ToolRegistry {
     return this
   }
 
+  /** 宿主 Mod 提交前的只读预检；与实际注册使用同一套冲突与工具契约判据。 */
+  public assertProviderRegistration(provider: ToolProvider): void {
+    this.assertMutableRegistry()
+    const registrations = [...provider.listTools()]
+    this.assertProviderCanRegister(provider, registrations)
+  }
+
   public setAgentModSurface(surface: AgentModSurfaceSnapshot): void {
     this.assertMutableRegistry()
     this.modSurface = surface
@@ -856,6 +863,12 @@ class ToolRegistry {
 
     const names = new Set<string>()
     for (const registration of registrations) {
+      this.assertToolRegistrationContract(
+        registration.name,
+        registration.tool,
+        registration.categoryId,
+        provider
+      )
       if (names.has(registration.name)) {
         throw new AppError('VALIDATION', `工具名已被重复注册：${registration.name}`, undefined, {
           toolName: registration.name,

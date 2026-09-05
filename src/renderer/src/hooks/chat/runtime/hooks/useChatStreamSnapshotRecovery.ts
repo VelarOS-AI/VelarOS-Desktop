@@ -2,8 +2,9 @@ import { useEffect } from 'react'
 import type { ChatStreamSnapshot } from '@velaros-ai/agent/protocol'
 import { Log } from '@velaros-ai/core'
 
-import { getChatState } from '@hooks/chat/runtime/models/chatStore'
-import { getChatStreamConsumer } from '@hooks/chat/runtime/models/chatStreamingStore'
+import { getChatState, useChatStore } from '@hooks/chat/runtime/models/chatStore'
+import { getChatStreamProjectionCheckpoint } from '@hooks/chat/runtime/models/chatStreamingStore'
+import { saveSessionToDisk } from '@hooks/chat/state/session/chatSessionDiskIO'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 
@@ -16,6 +17,8 @@ interface UseChatStreamSnapshotRecoveryOptions {
 export function useChatStreamSnapshotRecovery({
   applyStreamSnapshot,
 }: UseChatStreamSnapshotRecoveryOptions): void {
+  const hydrated = useChatStore((state) => state.diskSessionHydrated)
+  const sessionIds = useChatStore((state) => state.chat.sessions.map((session) => session.id).join('\0'))
   const {
     abandonInFlightRequests,
     completeIfActive,
@@ -24,13 +27,14 @@ export function useChatStreamSnapshotRecovery({
   } = useMonotonicAsyncRequest()
 
   useEffect(() => {
+    if (!hydrated) return
     const generation = start()
 
     const recoverSnapshots = async (): Promise<void> => {
       try {
         const cursors = getChatState().sessions.map((session) => ({
           sessionId: session.id,
-          afterSequence: getChatStreamConsumer(session.id).latestAppliedSequence,
+          afterSequence: getChatStreamProjectionCheckpoint(session.id).snapshot().sequence,
         }))
         const snapshots = await rendererIpc.chat.getChatStreamSnapshots({ cursors })
 
@@ -38,9 +42,11 @@ export function useChatStreamSnapshotRecovery({
 
         for (const snapshot of snapshots) {
           applyStreamSnapshot(snapshot)
+          const session = getChatState().sessions.find((entry) => entry.id === snapshot.sourceSessionId)
+          if (session) saveSessionToDisk(session)
         }
       } catch (error) {
-        log.debug('恢复聊天流快照失败，等待后续流事件修正状态', {
+        log.error('恢复聊天流快照失败，恢复数据尚未确认；重新连接后可重试', {
           error: String(error),
         })
         return
@@ -54,5 +60,5 @@ export function useChatStreamSnapshotRecovery({
     return () => {
       abandonInFlightRequests()
     }
-  }, [abandonInFlightRequests, applyStreamSnapshot, completeIfActive, isActive, start])
+  }, [abandonInFlightRequests, applyStreamSnapshot, completeIfActive, hydrated, isActive, sessionIds, start])
 }

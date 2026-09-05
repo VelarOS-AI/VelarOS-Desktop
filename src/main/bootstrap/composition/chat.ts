@@ -149,9 +149,9 @@ export function assembleChat(deps: {
     isEngineRuntimeEnabled,
     // 引擎流桥外面套一层 hook 事件记账：不套的话 events/stream/follow 对引擎会话整体失明
     //（流只经引擎协调器，从不路过 Solo 协调器那条唯一的记账点）。
-    (window, sourceSessionId) =>
+    (window, sourceSessionId, onRecoveryFailure) =>
       withEngineHookEvents(
-        new ChatStreamBridge({ window, sourceSessionId }),
+        new ChatStreamBridge({ window, sourceSessionId, onRecoveryFailure }),
         sourceSessionId,
         velarHookRuntime
       ),

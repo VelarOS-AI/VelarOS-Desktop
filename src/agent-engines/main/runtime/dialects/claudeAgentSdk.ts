@@ -219,7 +219,16 @@ function contentBlocks(message: SDKMessage): readonly unknown[] {
 function persistedAssistantText(
   messages: Awaited<ReturnType<ClaudeAgentSdkModule['getSessionMessages']>>
 ): string {
-  const lastUserIndex = messages.findLastIndex((message) => message.type === 'user')
+  // SDK 的工具结果也使用 user role；字符游标累计整轮 assistant 文本，边界必须是用户输入。
+  const lastUserIndex = messages.findLastIndex((message) => {
+    if (message.type !== 'user' || !isPlainObject(message.message)) return false
+    const content = message.message.content
+    return (
+      isString(content) ||
+      (isArray(content) &&
+        content.some((block) => isPlainObject(block) && block.type !== 'tool_result'))
+    )
+  })
   return messages
     .slice(lastUserIndex + 1)
     .filter((message) => message.type === 'assistant' && isPlainObject(message.message))
@@ -373,13 +382,16 @@ export class ClaudeAgentSdkDialect implements EngineDialectAdapter {
   }
 
   public reattach(request: EngineReattachRequest): AsyncIterable<EngineStreamItem> {
+    request.signal.throwIfAborted()
     const output = new AsyncPushQueue<EngineStreamItem>()
     this.seq = request.lastEventSeq
     void loadClaudeAgentSdk()
-      .then((sdk) =>
-        sdk.getSessionMessages(request.engineSessionId, { dir: request.workspaceRoot })
-      )
+      .then((sdk) => {
+        request.signal.throwIfAborted()
+        return sdk.getSessionMessages(request.engineSessionId, { dir: request.workspaceRoot })
+      })
       .then((messages) => {
+        request.signal.throwIfAborted()
         const suffix = persistedAssistantText(messages).slice(request.deliveredTextChars)
         if (suffix) output.push({ seq: this.nextSeq(), type: 'text-delta', text: suffix })
         output.push({
@@ -535,9 +547,12 @@ export class ClaudeAgentSdkDialect implements EngineDialectAdapter {
     request.signal.addEventListener('abort', onAbort, { once: true })
 
     try {
+      request.signal.throwIfAborted()
       const sdk = await loadClaudeAgentSdk()
+      abortController.signal.throwIfAborted()
       const { query } = sdk
       const env = await getCliSpawnEnv()
+      abortController.signal.throwIfAborted()
       if (request.overrides.goalMode) {
         const objective = isNonBlankString(request.overrides.goalObjective)
           ? request.overrides.goalObjective

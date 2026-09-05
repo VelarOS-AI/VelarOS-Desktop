@@ -7,15 +7,17 @@
  * 保留策略与运行历史一致：删除不在保留集合里的孤儿 transcript 文件，避免无限增长。
  * 所有文件 IO 都被兜底——transcript 是诊断/回放用途，绝不能让它的失败影响调度 tick。
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
+import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'
 
 import type { ScheduledTaskRunTranscript } from '@velaros/ipc'
 
 import { storagePathService } from '../../../../main/storage/core/PathService'
+import type { StorageCommitReceipt } from '../../../../main/storage/core/StorageCommitReceipt'
 
 const log = Log.tag('ScheduledTaskTranscriptStore')
 
@@ -25,7 +27,7 @@ const log = Log.tag('ScheduledTaskTranscriptStore')
  */
 export interface ScheduledTaskTranscriptStore {
   /** 写入（覆盖）一次运行的 transcript。 */
-  save(transcript: ScheduledTaskRunTranscript): void
+  save(transcript: ScheduledTaskRunTranscript): StorageCommitReceipt
   /** 读取一次运行的 transcript；不存在或损坏返回 null。 */
   load(runId: string): Nullable<ScheduledTaskRunTranscript>
   /** 删除一次运行的 transcript 文件。 */
@@ -36,17 +38,19 @@ export interface ScheduledTaskTranscriptStore {
 
 /** 文件后端实现。路径由 {@link storagePathService} 统一生成。 */
 export class ScheduledTaskTranscriptFileStore implements ScheduledTaskTranscriptStore {
-  public save(transcript: ScheduledTaskRunTranscript): void {
+  public save(transcript: ScheduledTaskRunTranscript): StorageCommitReceipt {
     try {
       const path = storagePathService.getScheduledTaskRunTranscriptPath(transcript.runId)
       const dir = dirname(path)
       if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
-      writeFileSync(path, JSON.stringify(transcript), 'utf8')
+      writeJsonFileAtomicallySync(path, transcript)
+      return { status: 'committed' }
     } catch (error) {
       log.warn('写入定时任务 transcript 失败', {
         runId: transcript.runId,
         error: AppError.getMessage(error),
       })
+      return { status: 'not-committed', reason: 'write-failed' }
     }
   }
 

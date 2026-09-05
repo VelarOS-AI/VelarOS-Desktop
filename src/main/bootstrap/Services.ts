@@ -147,7 +147,7 @@ class MainServices {
     void initialCloudSessionRefresh.finally(() => this.services.desktopUpdateService.start())
     await Promise.all([
       this.services.knowledgeService.warmup(),
-      this.services.memoryService.warmup(),
+      this.services.memoryService?.warmup(),
     ])
   }
 
@@ -226,7 +226,7 @@ class MainServices {
       .finally(() => this.services.kernelStateBackend.close())
     this.services.executionRuntime.dispose()
     this.services.knowledgeService.close()
-    this.services.memoryService.close()
+    this.services.memoryService?.close()
   }
 
   /** renderer 关闭后仍由 main 定时续期并核验账号，避免后台任务沿用过期登录态。 */

@@ -15,8 +15,13 @@ import { type FlaggedTaskStatus, type ScheduledTaskTranscriptBlock } from '@vela
 import { parseOptionalWorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
 import { databaseManager } from '../../../../main/storage/core/Database'
+import type { StorageCommittedReceipt } from '../../../../main/storage/core/StorageCommitReceipt'
 
 type SQLiteDatabase = InstanceType<typeof BetterSqlite3>
+
+export interface FlaggedTaskRunCommitReceipt extends StorageCommittedReceipt {
+  record: FlaggedTaskRecord
+}
 
 interface FlaggedTaskRow {
   id: string
@@ -60,6 +65,10 @@ function parseJsonArray<T>(value: Nullable<string>): T[] {
     // arch-guard:silent-catch-ok 单行损坏不应让整库读取失败，按空数组降级。
     return []
   }
+}
+
+function missingFlaggedTask(): AppError {
+  return new AppError('NOT_FOUND', '改进项不存在或已被清理。')
 }
 
 export class FlaggedTaskRepository {
@@ -176,9 +185,9 @@ export class FlaggedTaskRepository {
          WHERE id = @id`
       )
       .run({ id: taskId, status, summary, updated_at: updatedAt })
-    if (result.changes !== 1) throw new AppError('NOT_FOUND', '改进项不存在或已被清理。')
+    if (result.changes !== 1) throw missingFlaggedTask()
     const record = this.get(taskId)
-    if (!record) throw new AppError('NOT_FOUND', '改进项不存在或已被清理。')
+    if (!record) throw missingFlaggedTask()
     return record
   }
 
@@ -191,10 +200,40 @@ export class FlaggedTaskRepository {
     return this.get(taskId)
   }
 
-  public saveTranscript(taskId: string, blocks: ScheduledTaskTranscriptBlock[]): void {
-    this.db
-      .prepare('UPDATE flagged_tasks SET transcript_json = ? WHERE id = ?')
-      .run(JSON.stringify(blocks), taskId)
+  /** 正文与终态属于同一行；回执只在 SQLite 事务提交后产生。 */
+  public finishRun(input: {
+    taskId: string
+    status: 'completed' | 'failed'
+    summary: string
+    blocks: ScheduledTaskTranscriptBlock[]
+    updatedAt: number
+  }): FlaggedTaskRunCommitReceipt {
+    const db = this.db
+    const record = db.transaction(() => {
+      const result = db
+        .prepare(
+          `UPDATE flagged_tasks
+         SET transcript_json = @transcript_json,
+             status = @status,
+             summary = @summary,
+             updated_at = MAX(@updated_at, updated_at + 1)
+         WHERE id = @id`
+        )
+        .run({
+          id: input.taskId,
+          transcript_json: JSON.stringify(input.blocks),
+          status: input.status,
+          summary: input.summary,
+          updated_at: input.updatedAt,
+        })
+      if (result.changes !== 1) throw missingFlaggedTask()
+      const row = db
+        .prepare('SELECT * FROM flagged_tasks WHERE id = ? LIMIT 1')
+        .get(input.taskId) as FlaggedTaskRow | undefined
+      if (!row) throw missingFlaggedTask()
+      return this.mapRecord(row)
+    })()
+    return { status: 'committed', record }
   }
 
   public getTranscript(taskId: string): ScheduledTaskTranscriptBlock[] {

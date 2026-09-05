@@ -30,10 +30,14 @@ import type { StreamingMarkdownBlockBuffer } from '@velaros-ai/ui/conversation/m
 
 import type { HtmlArtifactProtocolStreamState } from '@hooks/chat/state/stream/chatHtmlArtifactProtocolState'
 
-import { updateChatSession } from './chatStore'
+import { getChatState, updateChatSession } from './chatStore'
+import { ChatStreamProjectionCheckpoint } from './ChatStreamProjectionCheckpoint'
+import { ChatStreamIngressOrder } from './ChatStreamIngressOrder'
 import type { ChatSession } from './chatTypes'
 
 interface ChatStreamingStore {
+  ingressOrders: Map<string, ChatStreamIngressOrder>
+  projectionCheckpoints: Map<string, ChatStreamProjectionCheckpoint>
   pendingClientRequests: Map<string, SerializedMessage[]>
   /** 每个 stream scope 的 IPC 消费侧状态（lifecycle + pending + applied sequence）。 */
   streamConsumers: Map<string, ChatStreamConsumer>
@@ -61,6 +65,8 @@ export interface PendingStreamSessionState {
 
 function createChatStreamingStore(): ChatStreamingStore {
   return {
+    ingressOrders: new Map(),
+    projectionCheckpoints: new Map(),
     pendingClientRequests: new Map(),
     streamConsumers: new Map(),
     streamSessions: new Map(),
@@ -73,6 +79,8 @@ function normalizeChatStreamingStore(candidate?: Partial<ChatStreamingStore>): C
   if (!candidate) return createChatStreamingStore()
 
   const nextStore: ChatStreamingStore = {
+    ingressOrders: candidate.ingressOrders instanceof Map ? candidate.ingressOrders : new Map(),
+    projectionCheckpoints: candidate.projectionCheckpoints instanceof Map ? candidate.projectionCheckpoints : new Map(),
     pendingClientRequests:
       candidate.pendingClientRequests instanceof Map ? candidate.pendingClientRequests : new Map(),
     streamConsumers:
@@ -94,6 +102,42 @@ const hotData = import.meta.hot?.data as LooseOptional<{
 }>
 
 const store = normalizeChatStreamingStore(hotData?.chatStreamingStore)
+
+export function getChatStreamIngressOrder(sessionId: string): ChatStreamIngressOrder {
+  let order = store.ingressOrders.get(sessionId)
+  if (!order) {
+    order = new ChatStreamIngressOrder(getChatStreamProjectionCheckpoint(sessionId).snapshot())
+    store.ingressOrders.set(sessionId, order)
+  }
+  return order
+}
+
+export function getChatStreamProjectionCheckpoint(sessionId: string): ChatStreamProjectionCheckpoint {
+  let checkpoint = store.projectionCheckpoints.get(sessionId)
+  if (!checkpoint) {
+    checkpoint = new ChatStreamProjectionCheckpoint(getChatState().sessions.find((session) => session.id === sessionId)?.streamRecoveryCheckpoint)
+    store.projectionCheckpoints.set(sessionId, checkpoint)
+  }
+  return checkpoint
+}
+
+/** 在真实投影步骤结束后更新游标；异步保存入口在当前 JS 步骤完成后取同一份最新会话。 */
+export function publishChatStreamProjectionCheckpoint(sessionId: string): void {
+  const checkpoint = getChatStreamProjectionCheckpoint(sessionId).snapshot()
+  updateChatSession(sessionId, (session) => ({ ...session, streamRecoveryCheckpoint: checkpoint, streamRecoveryPendingState: store.streamSessions.has(sessionId) ? session.streamRecoveryPendingState : null }))
+}
+
+/** 只在实际保存快照时复制协议缓冲，逐帧推进游标不序列化整份 HTML 制品。 */
+export function captureChatStreamRecoveryPendingState(sessionId: string): Record<string, unknown> | null {
+  const pending = store.streamSessions.get(sessionId)
+  return pending ? JSON.parse(JSON.stringify({
+    htmlArtifactProtocolState: pending.htmlArtifactProtocolState,
+    htmlArtifactProtocolEnabled: pending.htmlArtifactProtocolEnabled,
+    emittedTextTail: pending.emittedTextTail,
+    pendingDonePayload: pending.pendingDonePayload,
+    pendingStreamEnd: pending.pendingStreamEnd,
+  }, (_key, value: unknown) => value instanceof Set ? [...value] : value)) as Record<string, unknown> : null
+}
 
 if (import.meta.hot) {
   import.meta.hot.data.chatStreamingStore = store

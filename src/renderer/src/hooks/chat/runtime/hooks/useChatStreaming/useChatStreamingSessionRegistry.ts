@@ -95,6 +95,39 @@ export function useChatStreamingSessionRegistry(): ChatStreamingSessionRegistry 
       }
 
       const next = createPendingStreamSessionState(getSessionTextTail(streamScopeId))
+      const restored = getChatState().sessions.find(
+        (entry) => entry.id === streamScopeId
+      )?.streamRecoveryPendingState
+      if (restored) {
+        const protocol = restored.htmlArtifactProtocolState as
+          typeof next.htmlArtifactProtocolState | undefined
+        if (
+          protocol &&
+          typeof protocol.buffer === 'string' &&
+          typeof protocol.enabled === 'boolean'
+        ) {
+          next.htmlArtifactProtocolState = structuredClone(protocol)
+          if (next.htmlArtifactProtocolState.activeAction) {
+            const diagnostics: unknown =
+              next.htmlArtifactProtocolState.activeAction.emittedDiagnostics
+            next.htmlArtifactProtocolState.activeAction.emittedDiagnostics = (
+              Array.isArray(diagnostics)
+                ? diagnostics
+                : diagnostics instanceof Set
+                  ? [...diagnostics]
+                  : []
+            ).filter((value): value is string => typeof value === 'string')
+          }
+          next.htmlArtifactProtocolEnabled = protocol.enabled
+        }
+        next.emittedTextTail =
+          typeof restored.emittedTextTail === 'string'
+            ? restored.emittedTextTail
+            : next.emittedTextTail
+        next.pendingDonePayload =
+          (restored.pendingDonePayload as typeof next.pendingDonePayload) ?? null
+        next.pendingStreamEnd = restored.pendingStreamEnd === true
+      }
       setPendingHtmlArtifactProtocolEnabled(next, sessionEnabled)
       s.streamSessions.set(streamScopeId, next)
       return next

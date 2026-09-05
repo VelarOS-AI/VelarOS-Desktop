@@ -8,6 +8,8 @@ import { useMemoizedFn } from '@hooks/ahooks'
 import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatStreamingStore'
 import {
   chatStreamingStore,
+  getChatStreamProjectionCheckpoint,
+  publishChatStreamProjectionCheckpoint,
   updateChatStreamScopeSession,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
@@ -74,6 +76,8 @@ export function useChatStreamingTypingFlush({
       updateChatStreamScopeSession(streamScopeId, (session) =>
         applyHtmlArtifactProtocolDeltaToSession(session, pending.htmlArtifactProtocolState, text)
       )
+      getChatStreamProjectionCheckpoint(streamScopeId).consumeText('text', text.length)
+      publishChatStreamProjectionCheckpoint(streamScopeId)
     }
   )
 

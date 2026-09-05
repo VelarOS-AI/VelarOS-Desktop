@@ -48,7 +48,7 @@ Usage:
   node scripts/tools/velar-hooks.mjs list                                                   # 列出所有对话+成员(id/space/标题/活跃/archivedAt/executionBinding)
   node scripts/tools/velar-hooks.mjs ping [--timeout-ms N]                                   # renderer hook 桥活性探测(ping/pong 往返;零副作用,不建会话)
   node scripts/tools/velar-hooks.mjs events [--after N] [--session ID] [--kind KIND]           # 事件账;--session 同样支持 folder id
-  node scripts/tools/velar-hooks.mjs send --session ID [目标空间] [发送配置] <message>          # 每次都把会话窗口带到前台聚焦（操作可见）
+  node scripts/tools/velar-hooks.mjs send --session ID [--command-id ID] [目标空间] [发送配置] <message> # 重试保留 command-id；每次聚焦窗口
   node scripts/tools/velar-hooks.mjs guide --session ID <message>                              # 运行中追加引导（外部引擎会话不支持）
   node scripts/tools/velar-hooks.mjs input --session ID <answer>                              # 应答会话的"等待输入"追问（等价前端输入框回答）
   node scripts/tools/velar-hooks.mjs focus --session ID                                       # 窗口前置+把目标会话切成界面当前选中（纯界面导航，不发消息；归档对话不切）
@@ -423,6 +423,7 @@ async function main() {
     printCommandResult(
       await postHookCommand({
         ...buildScopedCommand('send_task', flags, message),
+        id: optionalFlag(flags, 'command-id'),
         workspaceRoot: optionalFlag(flags, 'workspace-root'),
         // 目标空间：只在会话不存在需要新建时生效。合法值不在这里抄一份闭集——宿主注册表是
         // 单源，传错时网关的错误信息会把全表列出来（CLI 抄一份必然随新空间漂）。

@@ -109,6 +109,8 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   // 「这个工作区归哪个外部 agent 执行」的解析规则：主进程路由与 renderer 显示必须逐字一致，
   // 所以住 shared。语义是 Desktop 私有的（folder/成员/执行体绑定三者的关系），core 无对应物。
   'chat/folderExecutionBinding.ts',
+  // Desktop 的会话快照与打字投影共同使用的保存游标，含半条文本偏移；不是 Platform 通用流协议。
+  'conversation/ChatStreamRecoveryCheckpoint.ts',
   'conversation/DesktopChatPersistenceAdapter.ts',
   'conversation/ProductConversation.ts',
   'constants/appResourcePlugins.ts',

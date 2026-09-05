@@ -130,6 +130,7 @@ class VelarHookCommandGateway {
     authorization.assertCurrent()
     const resolvedCommand = {
       ...command,
+      id: commandId,
       sessionId: resolved.sessionId,
     } as VelarHookCommand
 

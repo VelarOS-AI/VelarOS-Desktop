@@ -9,6 +9,8 @@ import type { MemoryService } from '@velaros-ai/memory/adapter-kernel'
 import type { MemoryBackendDescriptor, MemoryBackendStats } from '@velaros-ai/memory/backend'
 import { supportsMemoryBackendVerb } from '@velaros-ai/memory/backend'
 
+import { userFacingError } from '@shared/errors/UserFacingError'
+
 import type {
   MemoryDerivedIndexRebuildSummary,
   MemoryDerivedIndexView,
@@ -31,7 +33,7 @@ import { requireMemoryBackendVerb } from './BackendVerbs'
  */
 class MemoryIpc extends IpcEndpoint {
   constructor(
-    private readonly memoryService: MemoryService,
+    private readonly memoryService: Nullable<MemoryService>,
     private readonly memoryStore: DesktopMemoryStoreAssembly,
     private readonly sessionCaptureStore: SessionMemoryCaptureStore,
     private readonly configService: ConfigService
@@ -41,10 +43,10 @@ class MemoryIpc extends IpcEndpoint {
 
   protected registerHandlers(): void {
     this.handleResult(IpcChannel.Memory_GetTreeDiagnostics, (): MemoryTreeDiagnosticsSnapshot =>
-      this.memoryService.getDiagnostics()
+      this.requireTreeService().getDiagnostics()
     )
     this.handleResult(IpcChannel.Memory_ConsolidateNow, (): MemoryTreeDreamRunSummary =>
-      this.memoryService.runDreamNow()
+      this.requireTreeService().runDreamNow()
     )
     this.handleResult(IpcChannel.Memory_GetStoreOverview, async (): Promise<MemoryStoreOverview> =>
       this.readStoreOverview()
@@ -72,6 +74,15 @@ class MemoryIpc extends IpcEndpoint {
         return this.readSessionCapture(sessionId)
       }
     )
+  }
+
+  private requireTreeService(): MemoryService {
+    if (!this.memoryService) {
+      throw userFacingError('UNAVAILABLE', '当前宿主未挂载记忆树治理服务。', {
+        key: 'errors.memory.treeGovernanceUnavailable',
+      })
+    }
+    return this.memoryService
   }
 
   /**

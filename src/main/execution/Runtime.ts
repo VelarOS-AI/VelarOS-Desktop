@@ -1,22 +1,7 @@
-// 域：Desktop 侧**执行栈装配**（把 Platform 的 agent 主干零件组装成能跑的 AgentRunner 与两个
-// 执行服务）。本文件几乎全是接线，判决都在「用哪个实现、按什么顺序注入」上。
-//
-// ## 三处必须知道的接线判据（改了会破什么）
-//  1. **两个 loop 都要收 `agentModSeams`**：`SoloStreamLoop` 与 `QueryLoop` 的构造末参。
-//     ToolExecutor 每轮新建，seam 派发器只能沿装配链透传——漏传即 mod 的工具钩子静默失效
-//     （不报错，只是钩子永不触发；这条已立为 Platform 侧判据）。
-//  2. **`promptRegistry` 显式持有**：等价于 ContextBuilder 的默认注册表，但显式化是为了让 mod
-//     装载后能往里追加声明段；改回默认注册表 = mod 的 promptSegments 轴无落点。
-//  3. **模型运行时直接注入 Model capability**：Agent 的 `ModelRuntime` 是唯一剥壳边界，负责
-//     把自身的 `modelSelection`/`modelRuntimeContext` 外层配置收窄后交给 Model domain。
-//
-// ## 组织
-//  工具上下文与注册表 → 回合/运行上下文助手 → 两个 loop → AgentRunner →
-//  ExecutionService（会话互斥与持久化）+ SoloExecutionService（Coordinator 的入口）。
-//
-//  上下文治理只有一个注入位：`contextGovernanceSessions`（宿主级单实例）同时喂 `TurnRunner`
-//  （编译期治理）与两个 loop（缺页降级时强开 epoch）。v1 的 `AgentHistoryHelper` 注入已随
-//  压缩机器整台拆除——loop 层不再改写历史。
+// Desktop 执行装配：提供模型、工具、角色、权限策略与持久化端口，
+// 由 Platform 工厂统一构造主/子 Agent 执行栈并维护内部接线。
+// promptRegistry 由宿主持有以接收 Mod 的提示词贡献；治理注册表、limits 与 seams
+// 只注入一次，由执行栈在主/子回合之间保持一致。
 import { BrowserAutoSnapshotService } from '@mods/browser/main/BrowserSnapshot'
 import { BrowserUserScriptService } from '@mods/browser/main/BrowserUserScriptService'
 import { selectBrowserWebAuthnAccount } from '@mods/browser/main/security/BrowserWebAuthnAccountSelection'
@@ -29,35 +14,27 @@ import type { TurnContextAppendHub } from '@velaros-ai/agent'
 import {
   type AgentModSeamDispatcher,
   type AgentModSurfaceSnapshot,
-  AgentRunner,
   AgentSkillRepository,
   type ChatContextRetrievalService,
-  ContextBuilder,
   type ContextGovernanceSessionRegistry,
+  createAgentExecutionStack,
   createBuiltInPromptRegistry,
-  type ExecutionEventBus,
   ExecutionService,
   FileSkillProvider,
   KernelBackgroundJobManager,
   LedgerExecutionSpanScopeFactory,
-  ModelRuntime,
   PrimaryAgentProfile,
-  QueryLoop,
   resolveAgentExecutionLimits,
-  RunContext,
   type RunnerToolContextBuilder,
   SoloExecutionService,
-  SoloStreamLoop,
   SubAgentDispatcher,
   SubAgentGuidanceRelayRegistry,
   TeamModelRouter,
-  TurnRunner,
   WriteLeaseCoordinator,
 } from '@velaros-ai/agent'
 import type { ChatPromptFeatureId, ExecutionRecord } from '@velaros-ai/agent/protocol'
 import { ElectronBrowserRuntime } from '@velaros-ai/browser/runtime'
 import { ComputerSidecarManager } from '@velaros-ai/computer/runtime'
-import { toNullable } from '@velaros-ai/core'
 import type { ModelRuntimeComposition } from '@velaros-ai/model/node'
 import { BrowserWindow, dialog } from 'electron'
 
@@ -72,7 +49,7 @@ import { IpcChannel } from '@velaros/ipc'
 import { cloudSessionAccess } from '../account/CloudSessionAccess'
 import { AgentRoleEngine } from '../agent/AgentRoleEngine'
 import { createDesktopContextDistiller } from '../agent/context/ContextDistillerWiring'
-import { type CodingContextSignals, ToolContextBuilder } from '../agent/context/ToolContext'
+import { ToolContextBuilder } from '../agent/context/ToolContext'
 import { customAgentFileStore } from '../agent/custom-agents/CustomAgentFileStore'
 import type { ToolFeedbackApi } from '../feedback/FeedbackContextTypes'
 import {
@@ -183,7 +160,6 @@ function createExecutionRuntime(
   const executionLimits = resolveAgentExecutionLimits(readAgentExecutionLimitOverrides())
   // 提示词段注册表显式持有（等价于 ContextBuilder 的默认注册表），供 mod 装载后追加声明段。
   const promptRegistry = createBuiltInPromptRegistry()
-  const contextBuilder = new ContextBuilder(promptRegistry, toNullable(agentModSeams))
   // 技能库一个、来源三条。装配序即重名裁决：技能库「后注册者覆盖先注册者」，因此这个顺序读作
   //   用户手写文件 > mod（含技能市场装来的） > 随包内置
   // 判据是意图的显式程度：手写 > 显式安装 > 缺省随包。随包内置排最前 = 谁都能覆盖它，
@@ -206,7 +182,7 @@ function createExecutionRuntime(
     // 会话没了，它的治理账本也没有存在意义：整本账本持有全部 ModelMessage 引用，不显式失效
     // 就要等 128 个会话的 LRU 才被挤掉；同一 id 万一被复用，转交卡还会拿上一段对话的信号
     // 误布防（审计 U16）。失效是幂等的，删除路径上多调一次没有代价。
-    contextGovernanceSessions.invalidateSession(sessionId)
+    executionStack.clearSession(sessionId)
     // 检索索引与治理账本同处境：缓存判据只有源指纹，同一 id 被复用（或目录被恢复到旧 mtime）
     // 时进程内会继续供上一段对话的索引，且 LRU 槽位让它活很久（审计 R8）。两个一起清。
     contextRetrievalService.invalidateSession(sessionId)
@@ -215,10 +191,6 @@ function createExecutionRuntime(
   if (systemNotificationService) {
     contextHelper.attachSystemNotificationService(systemNotificationService)
   }
-  // Model is an injected capability owned by the product composition root.
-  // Agent Runtime no longer imports or discovers a concrete provider registry.
-  const runtimeHelper = new ModelRuntime(modelRuntime.agentModelRuntime)
-  const turnHelper = new TurnRunner(toolRegistry, contextGovernanceSessions)
   // 上下文治理 v2 · I2 蒸馏器的**唯一**注入点（B2）。
   //
   // 注册表在装配 Phase 0 就造好，那时模型运行时还不存在——所以蒸馏器是**晚绑**进去的，
@@ -350,7 +322,7 @@ function createExecutionRuntime(
   })
   // 主 Agent 提示词里的「可派发的自定义子智能体」清单：两来源同列（本地文件 + mod 贡献的类型），
   // 与设置页看到的是同一份——用户装了什么，模型就知道能派什么。
-  const runContextHelper = new RunContext(contextBuilder, DesktopPromptFeaturePolicy, () => [
+  const listCustomSubAgents = () => [
     ...customAgentFileStore.listDescriptors().map((descriptor) => ({
       id: descriptor.id,
       description: descriptor.description,
@@ -361,7 +333,7 @@ function createExecutionRuntime(
       description: entry.description,
       base: entry.base,
     })),
-  ])
+  ]
   const modelRouter = new TeamModelRouter(createDesktopTeamModelRoutingPort(modelRuntime))
   const writeLeaseCoordinator = new WriteLeaseCoordinator()
   const guidanceRelayRegistry = new SubAgentGuidanceRelayRegistry()
@@ -462,74 +434,47 @@ function createExecutionRuntime(
         isPromptFeatureAvailable,
       } as Parameters<ToolContextBuilder['buildToolContext']>[0]),
   }
-  // K2 拆仓现形(2026-07-24):@velaros-ai/agent 改经 dist d.ts 消费后,此处泛型推断
-  // 会退化坍缩到约束默认 RunnerToolContext(src 直连时代推断为 ToolContext),连带
-  // subAgentDispatcher/bindAgentRunner 两处误报不兼容。显式钉死 TToolContext=ToolContext
-  // (即 src 时代的推断结果),类型语义与行为零变。
-  const agentRunner = new AgentRunner<ToolContext>(
-    {
-      runtimeHelper,
-      contextHelper: runnerContextHelper,
-      primaryAgentStreamLoop: new SoloStreamLoop<ToolContext, ExecutionEventBus>(
-        runtimeHelper,
-        turnHelper,
-        contextGovernanceSessions,
-        runContextHelper,
-        toolRegistry,
-        executionSpanScopeFactory,
-        executionLimits,
-        toNullable(agentModSeams)
-      ),
-      queryLoop: new QueryLoop<ToolContext, ExecutionEventBus, CodingContextSignals>(
-        runtimeHelper,
-        turnHelper,
-        contextGovernanceSessions,
-        runContextHelper,
-        roleEngine,
-        toolRegistry,
-        getToolNamesForCategories,
-        // 观测（#37 阶段 C 片 2）：子 Agent 委派产独立顶层 run span，落父会话同一执行 span 账本。
-        executionSpanScopeFactory,
-        executionLimits,
-        toNullable(agentModSeams)
-      ),
-      primaryAgentProfile,
-      subAgentDispatcher,
+  const executionStack = createAgentExecutionStack<ToolContext>({
+    model: modelRuntime.agentModelRuntime,
+    toolRegistry,
+    governanceSessions: contextGovernanceSessions,
+    promptRegistry,
+    promptFeaturePolicy: DesktopPromptFeaturePolicy,
+    listCustomSubAgents,
+    spanScopeFactory: executionSpanScopeFactory,
+    executionLimitOverrides: executionLimits,
+    seams: agentModSeams,
+    query: { roleEngine, getToolNamesForCategories },
+  })
+  const agentRunner = executionStack.createRunner({
+    contextHelper: runnerContextHelper,
+    primaryAgentProfile,
+    subAgentDispatcher,
+    executionEnvironment: {
+      run: ({ sessionId }, action) =>
+        workspaceRuntime.workspaceRootService.runWithSessionContext(sessionId, () =>
+          action({
+            resourceId:
+              workspaceRuntime.workspaceRootService.getActiveRootPath(sessionId) ??
+              workspaceRuntime.workspaceRootService.getBrowserSiteContext(sessionId)
+                ?.workspaceRoot ??
+              workspaceRuntime.workspaceRootService.getSystemWorkspaceRootPath(sessionId),
+            metadata: {
+              browserSiteUrl:
+                workspaceRuntime.workspaceRootService.getBrowserSiteContext(sessionId)?.url,
+            },
+          })
+        ),
     },
-    {
-      executionEnvironment: {
-        run: ({ sessionId }, action) =>
-          workspaceRuntime.workspaceRootService.runWithSessionContext(sessionId, () =>
-            action({
-              resourceId:
-                workspaceRuntime.workspaceRootService.getActiveRootPath(sessionId) ??
-                workspaceRuntime.workspaceRootService.getBrowserSiteContext(sessionId)
-                  ?.workspaceRoot ??
-                workspaceRuntime.workspaceRootService.getSystemWorkspaceRootPath(sessionId),
-              metadata: {
-                browserSiteUrl:
-                  workspaceRuntime.workspaceRootService.getBrowserSiteContext(sessionId)?.url,
-              },
-            })
-          ),
-      },
+    capabilityPorts: desktopAgentCapabilityPorts,
+    configService: agentRuntimeConfigService,
+    codingSessionPolicy: {
+      toolCategoryToolNames: ToolCategoryToolNames,
+      externalTouchCooldownMs: ProjectKernelExternalTouchCooldownMs,
+      normalizeResourceId: normalizeWorkspaceRelativePath,
     },
-    {
-      capabilityPorts: desktopAgentCapabilityPorts,
-      executionLimitOverrides: executionLimits,
-      configService: agentRuntimeConfigService,
-      toolRegistry,
-      // 桌面编码会话策略束（原 Desktop CodingSessionTracker 子类硬编码值，改为宿主注入基类追踪器）。
-      codingSessionPolicy: {
-        promptFeaturePolicy: DesktopPromptFeaturePolicy,
-        toolCategoryToolNames: ToolCategoryToolNames,
-        externalTouchCooldownMs: ProjectKernelExternalTouchCooldownMs,
-        normalizeResourceId: normalizeWorkspaceRelativePath,
-      },
-      surfaceProfileProvider: new DesktopAgentSurfaceProfileProvider(),
-    }
-  )
-  subAgentDispatcher.bindAgentRunner(agentRunner)
+    surfaceProfileProvider: new DesktopAgentSurfaceProfileProvider(),
+  })
 
   const executionService = new ExecutionService(
     {
@@ -564,8 +509,6 @@ function createExecutionRuntime(
     subAgentDispatcher,
     writeLeaseCoordinator,
     contextHelper,
-    runContextHelper,
-    runtimeHelper,
     agentModelResolver: modelRuntime.agentModelResolver,
     resolveExecutionChatConfig: executionChatConfigResolver,
     primaryAgentProfile,

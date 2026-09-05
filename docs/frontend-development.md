@@ -31,7 +31,7 @@
 ## TypeScript 与导入
 
 - 路径别名见 `tsconfig.web.json`（与 `electron.vite.config.ts` renderer 对齐）：`@components/*`、`@utils/*`、`@hooks/*`、**`@features/*`、 `@pages/*`、 `@styles/*`**、`@/*`、`@shared/*`、`@velaros-ai/ui`。短前缀与 `@/…` 等价（例如 `@features/chat` 与 `@/features/chat`）。
-- `tsconfig.node.json` 与 `tsconfig.web.json` 只保留编译选项；门禁不允许对它们做整仓单 Program 检查。可执行的分区在 `tsconfig/typecheck/`：`bun run typecheck` 与常规 `check` 只低优先级检查改动命中的分区，发布或 CI 才显式顺序调度全部分区。每个分区限 2GB / 45s，超限直接停止并要求继续拆分。
+- `tsconfig.node.json` 与 `tsconfig.web.json` 只保留编译选项；门禁不允许对它们做整仓单 Program 检查。可执行的分区在 `tsconfig/typecheck/`：本地 `bun run typecheck` 与常规 `check` 检查工作区改动（含暂存、未跟踪、删除与重命名）命中的分区；PR 使用 `bun run typecheck --base <base-sha>` 检查 merge-base 至 HEAD 的差分并包含本地改动；CI 无基线时顺序检查全部分区，发布入口显式调用 `typecheck:all`。每个分区限 2GB / 45s，并以低 CPU 优先级执行，超限直接停止并要求继续拆分。
 - **不要**在 `paths` 里新增「单文件一条」的别名；统一用目录别名指向真实文件。
 - Renderer **不得**依赖 `src/main/**`；与主进程通信只走 preload 暴露的 API。
 

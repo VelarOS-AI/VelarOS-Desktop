@@ -267,6 +267,7 @@ export const rendererIpc = {
     hookBridgeReady: () => invokeIpc(IpcChannel.Chat_HookBridgeReady),
     onHookBridgePing: (listener) => onIpc(IpcChannel.Chat_HookBridgePing, listener),
     hookBridgePong: (payload) => invokeIpc(IpcChannel.Chat_HookBridgePong, payload),
+    hookTaskFailed: (payload) => invokeIpc(IpcChannel.Chat_HookTaskFailed, payload),
     onHookProvideGuidance: (listener) => onIpc(IpcChannel.Chat_HookProvideGuidance, listener),
     onHookResolveConfirmation: (listener) =>
       onIpc(IpcChannel.Chat_HookResolveConfirmation, listener),

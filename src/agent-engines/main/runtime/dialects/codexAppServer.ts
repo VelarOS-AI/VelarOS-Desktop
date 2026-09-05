@@ -514,12 +514,14 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
     this.activeWorkspaceRoot = request.workspaceRoot
     this.activeVelarTurnSeq = request.turnSeq
     const onAbort = () => {
-      void this.cancel()
+      void this.cancel().catch((error: unknown) => output.fail(AppError.from(error)))
     }
     request.signal.addEventListener('abort', onAbort, { once: true })
 
     try {
-      const client = await this.ensureClient()
+      request.signal.throwIfAborted()
+      const client = await this.ensureClient(request.signal)
+      request.signal.throwIfAborted()
       const { approvalPolicy, sandbox, sandboxPolicy } = resolveCodexSandbox(
         request.sandboxProfile,
         request.workspaceRoot
@@ -560,8 +562,10 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
         })
       this.activeThreadId = threadId
       await request.onEngineSessionId(threadId)
+      request.signal.throwIfAborted()
 
       await this.applyThreadGoal(client, threadId, request)
+      request.signal.throwIfAborted()
 
       const terminal = this.createTerminalWaiter()
       const turn = turnFromResult(
@@ -579,6 +583,11 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
       )
       this.activeTurnId = turn ? readString(turn, 'id') : null
       const state = await terminal
+      if (state === 'aborted')
+        throw new EngineLocalizedAppError('EXECUTION_ABORTED', {
+          'zh-CN': 'Codex turn 已中止。',
+          'en-US': 'The Codex turn was stopped.',
+        })
       if (state === 'failed')
         throw new EngineLocalizedAppError('EXECUTION_FAILED', {
           'zh-CN': 'Codex turn 执行失败。',
@@ -654,12 +663,14 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
     this.activeWorkspaceRoot = request.workspaceRoot
     this.activeVelarTurnSeq = request.turnSeq
     const onAbort = () => {
-      void this.cancel()
+      void this.cancel().catch((error: unknown) => output.fail(AppError.from(error)))
     }
     request.signal.addEventListener('abort', onAbort, { once: true })
 
     try {
-      const client = await this.ensureClient()
+      request.signal.throwIfAborted()
+      const client = await this.ensureClient(request.signal)
+      request.signal.throwIfAborted()
       this.activeThreadId = request.engineSessionId
       const terminal = this.createTerminalWaiter()
       // 重连是**回去收一轮已经在跑/已经结束的结果**，不是起新活：这里恒用最紧的一档
@@ -672,6 +683,7 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
         approvalsReviewer: 'user',
         sandbox: 'workspace-write',
       })
+      request.signal.throwIfAborted()
 
       const thread = threadFromResult(
         await client.request('thread/read', {
@@ -680,6 +692,7 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
         })
       )
       const turn = thread ? latestTurn(thread) : null
+      request.signal.throwIfAborted()
       if (!turn)
         throw new EngineLocalizedAppError('EXECUTION_FAILED', {
           'zh-CN': 'Codex reattach 未读到原生 turn。',
@@ -709,9 +722,9 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
     }
   }
 
-  private async ensureClient(): Promise<CodexAppServerClient> {
+  private async ensureClient(signal?: AbortSignal): Promise<CodexAppServerClient> {
     if (this.client) return this.client
-    const client = await CodexAppServerClient.create(this.descriptor)
+    const client = await CodexAppServerClient.create(this.descriptor, signal)
     this.client = client
     this.removeClientListener = client.onEnvelope((envelope) => this.handleEnvelope(envelope))
     return client

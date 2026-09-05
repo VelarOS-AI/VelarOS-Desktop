@@ -1,0 +1,215 @@
+import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
+import { describe, test } from 'node:test'
+
+import type { ChatHookTaskSubmission } from '@velaros/ipc'
+
+import { VelarHookTaskDeliveryRegistry } from '../../../../../src/main/hooks/VelarHookTaskDelivery'
+
+class Renderer extends EventEmitter {
+  public readonly id = 7
+  private destroyed = false
+  public isDestroyed(): boolean {
+    return this.destroyed
+  }
+  public destroy(): void {
+    this.destroyed = true
+    this.emit('destroyed')
+  }
+}
+
+function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve!: () => void
+  const promise = new Promise<void>((settle) => {
+    resolve = settle
+  })
+  return { promise, resolve }
+}
+
+function delivery(
+  registry: VelarHookTaskDeliveryRegistry,
+  sender = new Renderer()
+): {
+  input: Parameters<VelarHookTaskDeliveryRegistry['deliver']>[0]
+  submission: () => ChatHookTaskSubmission
+  dispatchCount: () => number
+} {
+  let submission!: ChatHookTaskSubmission
+  let count = 0
+  return {
+    input: {
+      commandId: 'command-a',
+      sessionId: 'session-a',
+      fingerprint: 'task-a',
+      sender,
+      authorization: { assertCurrent: (): void => {} },
+      dispatch: (value): void => {
+        submission = value
+        count += 1
+      },
+    },
+    submission: () => submission,
+    dispatchCount: () => count,
+  }
+}
+
+void describe('Hook task submission receipts', () => {
+  void test('retains deduplication through the real completion after admission-only Chat_Send returns', async () => {
+    const registry = new VelarHookTaskDeliveryRegistry(100, 0, 1)
+    const task = delivery(registry)
+    const accepted = registry.deliver(task.input)
+    const completed = deferred()
+    await registry.submit(7, task.submission(), 'session-a', async (onSubmitted) => {
+      onSubmitted(completed.promise)
+    })
+    await accepted
+    assert.equal(registry.deliver(task.input), accepted)
+    assert.throws(() => registry.deliver({ ...task.input, commandId: 'command-b' }), /capacity/u)
+    completed.resolve()
+    await completed.promise
+    await Promise.resolve()
+    const next = registry.deliver({ ...task.input, commandId: 'command-b' })
+    registry.fail(7, { ...task.submission(), error: 'probe finished' })
+    await assert.rejects(next, /probe finished/u)
+  })
+
+  void test('waits for main admission, coalesces retries, and survives renderer reload after acceptance', async () => {
+    const registry = new VelarHookTaskDeliveryRegistry()
+    const renderer = new Renderer()
+    const task = delivery(registry, renderer)
+    const receipt = registry.deliver(task.input)
+    let accepted = false
+    void receipt.then(() => {
+      accepted = true
+    })
+    assert.equal(registry.deliver(task.input), receipt)
+    assert.equal(task.dispatchCount(), 1)
+
+    const admission = deferred()
+    const run = deferred()
+    let starts = 0
+    const execution = registry.submit(
+      renderer.id,
+      task.submission(),
+      'session-a',
+      async (onSubmitted) => {
+        starts += 1
+        await admission.promise
+        onSubmitted()
+        await run.promise
+      }
+    )
+    assert.equal(
+      registry.submit(renderer.id, task.submission(), 'session-a', async () => {
+        assert.fail('duplicate submission must not execute')
+      }),
+      execution
+    )
+    await Promise.resolve()
+    assert.equal(accepted, false)
+    admission.resolve()
+    await receipt
+    assert.equal(accepted, true)
+    renderer.destroy()
+    assert.equal(registry.deliver(task.input), receipt)
+    assert.equal(starts, 1)
+    run.resolve()
+    await execution
+  })
+
+  void test('reports asynchronous admission errors without accepting the task', async () => {
+    const registry = new VelarHookTaskDeliveryRegistry()
+    const task = delivery(registry)
+    const receipt = registry.deliver(task.input)
+    const failedReceipt = assert.rejects(receipt, /invalid execution binding/u)
+    const execution = registry.submit(7, task.submission(), 'session-a', async () => {
+      await Promise.resolve()
+      throw new Error('invalid execution binding')
+    })
+    await assert.rejects(execution, /invalid execution binding/u)
+    await failedReceipt
+  })
+
+  void test('revokes timed out delivery tickets and accepts a retry only with its new ticket', async () => {
+    const registry = new VelarHookTaskDeliveryRegistry(5)
+    const task = delivery(registry)
+    const receipt = registry.deliver(task.input)
+    const stale = task.submission()
+    await assert.rejects(receipt, /timed out/u)
+    const retried = registry.deliver(task.input)
+    assert.notEqual(task.submission().deliveryId, stale.deliveryId)
+    assert.throws(
+      () =>
+        registry.submit(7, stale, 'session-a', async () => {
+          assert.fail('stale renderer must not execute')
+        }),
+      /expired/u
+    )
+    await registry.submit(7, task.submission(), 'session-a', async (onSubmitted) => {
+      onSubmitted()
+    })
+    await retried
+  })
+
+  void test('reports renderer preparation/destruction failures and ignores foreign acknowledgments', async () => {
+    const registry = new VelarHookTaskDeliveryRegistry()
+    const renderer = new Renderer()
+    const task = delivery(registry, renderer)
+    const receipt = registry.deliver(task.input)
+    registry.fail(99, { ...task.submission(), error: 'foreign failure' })
+    assert.throws(
+      () => registry.submit(99, task.submission(), 'session-a', async () => {}),
+      /renderer/u
+    )
+    registry.fail(renderer.id, { ...task.submission(), error: 'workspace preparation failed' })
+    await assert.rejects(receipt, /workspace preparation failed/u)
+
+    const retry = registry.deliver(task.input)
+    renderer.destroy()
+    await assert.rejects(retry, /destroyed/u)
+  })
+
+  void test('rejects command ID reuse for another task and preserves receipts at capacity', async () => {
+    const registry = new VelarHookTaskDeliveryRegistry(100, 60_000, 1)
+    const task = delivery(registry)
+    const receipt = registry.deliver(task.input)
+    assert.throws(
+      () => registry.deliver({ ...task.input, fingerprint: 'another-task' }),
+      /another task/u
+    )
+    await registry.submit(7, task.submission(), 'session-a', async (onSubmitted) => {
+      onSubmitted()
+    })
+    await receipt
+    assert.throws(() => registry.deliver({ ...task.input, commandId: 'command-b' }), /capacity/u)
+    assert.equal(registry.deliver(task.input), receipt)
+    assert.equal(task.dispatchCount(), 1)
+  })
+
+  void test('releases expired completed receipts and rechecks the original authorization before submission', async () => {
+    const registry = new VelarHookTaskDeliveryRegistry(100, 0, 1)
+    const task = delivery(registry)
+    const receipt = registry.deliver(task.input)
+    await registry.submit(7, task.submission(), 'session-a', async (onSubmitted) => {
+      onSubmitted()
+    })
+    await receipt
+    let authorized = true
+    const next = registry.deliver({
+      ...task.input,
+      commandId: 'command-b',
+      authorization: {
+        assertCurrent: (): void => {
+          if (!authorized) throw new Error('signed out')
+        },
+      },
+    })
+    authorized = false
+    assert.throws(
+      () => registry.submit(7, task.submission(), 'session-a', async () => {}),
+      /signed out/u
+    )
+    registry.fail(7, { ...task.submission(), error: 'signed out' })
+    await assert.rejects(next, /signed out/u)
+  })
+})

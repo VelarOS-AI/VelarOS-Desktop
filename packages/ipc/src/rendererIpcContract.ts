@@ -132,6 +132,7 @@ import type {
   ChatGenerateSuggestionsRequest as DesktopChatGenerateSuggestionsRequest,
   ChatGenerateSuggestionsResponse as DesktopChatGenerateSuggestionsResponse,
   ChatHookSendTaskEvent as DesktopChatHookSendTaskEvent,
+  ChatHookTaskFailureRequest,
   ChatSendRequest as DesktopChatSendRequest,
   ChatSummarizeForHandoffRequest as DesktopChatSummarizeForHandoffRequest,
   ChatTranslateThinkingRequest as DesktopChatTranslateThinkingRequest,
@@ -467,6 +468,7 @@ export interface RendererIpcMethodTable {
   onHookBridgePing: (cb: (event: ChatHookBridgePingEvent) => void) => () => void
   /** hook 桥活性 pong 回执：以同 nonce 回应 ping，证明桥监听真在消费事件。 */
   hookBridgePong: (payload: ChatHookBridgePingEvent) => Promise<void>
+  hookTaskFailed: (payload: ChatHookTaskFailureRequest) => Promise<void>
   onHookProvideGuidance: (cb: (event: ChatHookProvideGuidanceEvent) => void) => () => void
   onHookResolveConfirmation: (cb: (event: ChatHookResolveConfirmationEvent) => void) => () => void
   onHookArmHandoff: (cb: (event: ChatHookArmHandoffEvent) => void) => () => void
@@ -914,6 +916,7 @@ export interface RendererIpcApi {
     | 'hookBridgeReady'
     | 'onHookBridgePing'
     | 'hookBridgePong'
+    | 'hookTaskFailed'
     | 'onHookProvideGuidance'
     | 'onHookResolveConfirmation'
     | 'onHookArmHandoff'

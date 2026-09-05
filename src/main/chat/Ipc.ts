@@ -41,11 +41,13 @@ import type {
   ExecutionResolveConfirmationRequest,
 } from '@velaros-ai/agent/protocol'
 import { toNullable } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import { BrowserWindow } from 'electron'
 
 import type { ChatBrowserPreviewStreamRequest } from '@velaros/ipc'
 import {
   type ChatGenerateSuggestionsRequest,
+  type ChatHookTaskFailureRequest,
   type ChatLoadOlderMessagesRequest,
   type ChatSaveSessionStateRequest,
   type ChatSendRequest,
@@ -58,6 +60,7 @@ import { IpcChannel } from '@velaros/ipc'
 
 import { cloudSessionAccess } from '../account/CloudSessionAccess'
 import { velarHookBridgePing, velarHookBridgeReady } from '../hooks/VelarHookBridgeReady'
+import { velarHookTaskDelivery } from '../hooks/VelarHookTaskDelivery'
 import { IpcEndpoint } from '../ipc/Base'
 import { typedIpc } from '../ipc/TypedIpc'
 
@@ -86,7 +89,12 @@ class ChatIpc extends IpcEndpoint {
     this.handleRaw(IpcChannel.Chat_Send, async (event, payload: ChatSendRequest) => {
       cloudSessionAccess.assertAuthenticated()
       const win = BrowserWindow.fromWebContents(event.sender)
-      if (!win) return
+      if (!win) throw new AppError('UNAVAILABLE', 'Chat sender window is unavailable.')
+      if (payload.hookSubmission) {
+        await velarHookTaskDelivery.submit(event.sender.id, payload.hookSubmission, payload.sessionId,
+          (onSubmitted) => this.chatService.handleSend(win, payload, onSubmitted))
+        return
+      }
       await this.chatService.handleSend(win, payload)
     })
 
@@ -175,6 +183,11 @@ class ChatIpc extends IpcEndpoint {
         velarHookBridgePing.resolvePong(payload.nonce)
       }
     )
+
+    this.handleRaw(IpcChannel.Chat_HookTaskFailed, (event, payload: ChatHookTaskFailureRequest): void => {
+      cloudSessionAccess.assertAuthenticated()
+      velarHookTaskDelivery.fail(event.sender.id, payload)
+    })
 
     this.handleRaw(
       IpcChannel.Chat_GetStreamSnapshots,

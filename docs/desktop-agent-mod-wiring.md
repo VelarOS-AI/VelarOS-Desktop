@@ -33,7 +33,7 @@ Composition.createServiceBundle
   │    └ new ExecutionService(…, { seams })                     // session:start / session:end
   ├ kernelRuntime.registerModule(createModelKernelModule({ registry: modelAdapterRegistry }))
   ├ kernelRuntime.registerModule(createBrowserKernelModule({ runtime: browserRuntime }))
-  ├ agentModRuntime.bindSinks({ tools, promptSegments })   // 投影落点
+  ├ agentModRuntime.bindSinks({ prepare, surface, tools, promptSegments, skills, subAgentTypes })
   ├ kernelRuntime.registerModule(createAgentKernelModule({ runtime: DesktopAgentCapabilityRuntime }))
   └ new DesktopModService(agentModPackStore, agentModRuntime)  // 设置页门面
 
@@ -52,7 +52,8 @@ MainServices.warmup
   身份执行一次」的 mod 消费者；**聊天不走它**——聊天直连 Solo（§4）。
 - **为什么 Loader 构造与装载分离**：拦截 seam 派发器必须在 `ContextBuilder` / `ExecutionService`
   构造**之前**就位，而 pack 清单要读盘才有。因此构造期建空 Loader，warmup 期把 pack 装进同一个
-  Loader；`assembleAgentMods({ loader })` 支持这条路径，`activatePack()` 走同一入口做增量装载。
+  Loader；`activatePack()` 经 `discoverAgentModPackages` 完成 IO 后，在同一同步段内完成 Loader
+  注册、宿主预检/提交与失败撤销，候选 hooks 不跨异步边界泄出。
 
 ## 二、宿主自述（AgentModHostProfile）
 
@@ -101,8 +102,27 @@ mod 轴落地，mod 轴这一份没有读者。宁可注册表页多一行「未
 （`ModUiSettings` 解析器拒绝 mod 声明 `$` 前缀字段），贡献级停用位就落在那里（见 §八）。
 
 **落点可以回诊断**：`DesktopAgentModSinks.skills` / `.subAgentTypes` 的返回值是一批 `AgentModDiagnostic`，由
-`applyAxis` 并进 overview。理由是「轴接住了」不等于「每条贡献都落了地」——缺绑定、档位降级、
+完整投影提交后并进 overview。理由是「轴接住了」不等于「每条贡献都落了地」——缺绑定、档位降级、
 重名被盖住这些差额必须回到 mod 注册表页，否则 mod 作者只能靠猜。
+
+**宿主落地是激活成功的必要条件**：每个 pack 独立预检并提交完整投影。`prepare` 用临时
+`ModToolProvider`、`ToolRegistry.assertProviderRegistration` 与 `PromptRegistry.clone()` 校验工具
+类别、撞名、契约及提示词约束，通过后才更新 live surface/tool/prompt 等注册表。工具 provider 的
+整批契约也在任何注册修改前完成校验，后项非法不会留下前项。
+
+工具冲突或 sink 抛错属于装载失败，该 Mod 的全部 Loader 贡献与 hooks 一起撤销，宿主 overview
+显示 `rejected`、空 `activeAxes` 与具名原因，`activatePack()` 返回 false。意外提交错误会回放上一份
+完整投影；回放也失败时上抛 `MOD_PROJECTION_ROLLBACK_FAILED`，并保留全局 `degradedReason` 与
+`desktop.mod.projection-unavailable` 诊断。此时 pack 状态按拒载呈现，策略与 Surface 读口不再宣称
+pack 可用，增量启停返回 `MOD_PROJECTION_RECOVERY_REQUIRED`；完整 `assemble()` 先恢复投影，
+全部提交成功才清除故障状态。sink 必须实现
+完整快照替换语义，正常提交和回放都不能把新旧贡献追加混合。既有 `requiredAxes` 硬拒与可选轴缺席的
+`partial` 语义保持一致；工具冲突不按可选缺席处理。修正声明或绑定后可重新启用，当前生效结果取代该
+Mod 的旧拒载状态，其他 pack 的已提交贡献保持可用。
+
+发现阶段的诊断按 pack 保留当前尝试：清单读取、信封校验或绑定加载失败会在 overview 中显示
+拒载及原始诊断原因，激活返回 false；缺少 Agent 节和用户停用按原发现码报告跳过事实。下一次
+发现替换该 pack 的旧诊断，成功装载或停用清除此前发现错误。
 
 ## 三、内置行为零变化
 
@@ -113,7 +133,7 @@ mod 轴落地，mod 轴这一份没有读者。宁可注册表页多一行「未
 （`bun run scripts:run check:agent-mods`，挂进 `bun run check` 链），零 Electron / IO 全注入，
 覆盖本文接线契约（合法/非法 manifest、requiredAxes 拒载、未接线轴诊断、清单不可读降级、
 builtin 投影同一性、mod 门面四态 + 进程内启停免重启、skills 轴接线、subAgentTypes 轴接线、
-未接线 seam 诊断 + 贡献级停用闭环共十一组）；
+未接线 seam 诊断、贡献级停用闭环、宿主落地提交/回滚与发现阶段诊断共十三组）；
 不再是一次性构造探针。
 进程内 Kernel 组装本身另有一门 [`scripts/checks/kernelAssembly.mjs`](../scripts/checks/kernelAssembly.mjs)
 （`check:kernel-assembly`）：module host 起→三能力注册→调用→dispose，零 socket 零子进程。

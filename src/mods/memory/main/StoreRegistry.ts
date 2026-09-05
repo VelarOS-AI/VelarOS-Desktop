@@ -25,40 +25,7 @@ interface DesktopMemoryStoreRegistry extends MemoryStoreCapabilityRegistry {
   readonly backendIds: readonly string[]
 }
 
-/**
- * 把一个**已经装配好**的后端包成适配器要的解析端口。
- *
- * `mountMemoryAdapter` 只收 `{registry, preference}`、自己再解析一次——它没有「直接收一个后端」
- * 的入口。而叠加编排是宿主的装配决定（谁当权威层、叠哪几个派生索引），必须在递进去之前完成。
- * 于是这里给它一张**只有一格**的表：解析结果只可能是刚装配好的那一个。
- *
- * 为什么不把叠加体塞回 {@link DesktopMemoryStoreRegistry}：那张表回答的是「装了哪些后端」
- * （设置页的诊断面读它），塞进去会让叠加体冒充成一个已注册的后端档。
- */
-export function createResolvedMemoryStorePort(backend: MemoryStoreBackend): {
-  registry: MemoryStoreCapabilityRegistry
-  preference: readonly string[]
-} {
-  const capabilityId = memoryStoreCapabilityId(backend.descriptor.id)
-  const service: MemoryStoreCapabilityService = Object.freeze({ backend })
-  return {
-    registry: {
-      getOptionalService: <TService extends object>(
-        token: CapabilityToken<TService>
-      ): TService | undefined =>
-        token.id === capabilityId ? readAs<TService>(service) : undefined,
-    },
-    preference: [backend.descriptor.id],
-  }
-}
-
-/**
- * token → 服务的类型收窄，**只在这两处发生**。
- *
- * `getOptionalService` 是按服务类型泛型化的（一张表装各种能力），而这两张表只装一种服务。
- * 收窄发生在取值这一刻，且入口是 `object`——调用方给的 token 决定它拿到什么类型，
- * 和真正的 kernel service store 逐字同构。
- */
+/** token 对应的服务类型只在宿主注册表读取边界收窄。 */
 function readAs<TService extends object>(service?: object): TService | undefined {
   return service as TService | undefined
 }

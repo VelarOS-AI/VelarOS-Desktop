@@ -10,7 +10,7 @@ import {
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
-import { type AgentModelResolver, ModelRequestService } from '@velaros-ai/model'
+import { type AgentModelResolver, ModelRequestClient } from '@velaros-ai/model'
 
 import type { ConfigService } from '../config/Service'
 import { resolveAuxiliaryModelRuntime } from '../model/AuxiliaryModelRuntime'
@@ -39,7 +39,7 @@ class SubAgentGuidanceRelayService {
   constructor(
     private readonly configService: ConfigService,
     private readonly modelResolver: AgentModelResolver,
-    private readonly modelRequestService: ModelRequestService = new ModelRequestService()
+    private readonly modelRequestService: ModelRequestClient = new ModelRequestClient()
   ) {}
 
   public async planRelay(
@@ -89,13 +89,26 @@ class SubAgentGuidanceRelayService {
       modelResolver: this.modelResolver,
       providerCollection: this.configService.modelProviders,
     })
-    return this.modelRequestService.planSubAgentGuidanceRelay<unknown>({
+    return this.modelRequestService.generateObject<unknown>({
+      endpoint: 'agent.sub-agent-guidance-relay',
+      system: [
+        'You are the coordinating main agent in a multi-threaded desktop coding assistant.',
+        'The user appended non-blocking guidance while sub-agents are still running.',
+        'Interpret the guidance, then produce relay messages for only the relevant active sub-agents.',
+        'Never copy the user guidance verbatim into relay messages.',
+        'Return structured JSON only.',
+      ].join('\n'),
       model: runtime.provider(runtime.model, runtime.modelRequestOptions),
       modelRequestOptions: runtime.modelRequestOptions,
-      prompt: buildGuidanceRelayPrompt({
-        userGuidance: input.userGuidance,
-        workers: input.workers,
-      }),
+      messages: [
+        {
+          role: 'user',
+          content: buildGuidanceRelayPrompt({
+            userGuidance: input.userGuidance,
+            workers: input.workers,
+          }),
+        },
+      ],
       schema: GuidanceRelayPlanSchema,
       schemaName: 'sub_agent_guidance_relay_plan',
       schemaDescription:

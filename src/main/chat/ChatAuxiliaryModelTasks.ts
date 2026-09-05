@@ -2,6 +2,7 @@ import type {
   ChatSummarizeForHandoffResponse,
   ChatTranslateThinkingResponse,
   ThinkingDepth,
+  AppLocale,
 } from '@velaros-ai/agent/protocol'
 import { resolveThinkingDepth } from '@velaros-ai/agent/protocol'
 import { isBlank, truncate } from '@velaros-ai/core'
@@ -13,7 +14,7 @@ import {
   type ChatProviderId,
   type ModelRequestLanguageModel,
   type ModelRequestOptions,
-  ModelRequestService,
+  ModelRequestClient,
   type ModelRequestStreamText,
 } from '@velaros-ai/model'
 
@@ -63,7 +64,7 @@ interface ChatAuxiliaryModelTasksOptions {
   modelResolver: AgentModelResolver
   resolveExecutionChatConfig: ExecutionChatConfigResolver
   thinkingTranslationTimeoutMs?: number
-  modelRequestService?: ModelRequestService
+  modelRequestService?: ModelRequestClient
   streamText?: ModelRequestStreamText
 }
 
@@ -75,7 +76,7 @@ interface ChatAuxiliaryModelTasksOptions {
 class ChatAuxiliaryModelTasks {
   private readonly modelResolver: AgentModelResolver
   private readonly resolveExecutionChatConfig: ExecutionChatConfigResolver
-  private readonly modelRequestService: ModelRequestService
+  private readonly modelRequestService: ModelRequestClient
   private readonly thinkingTranslationTimeoutMs: number
 
   constructor(
@@ -91,7 +92,7 @@ class ChatAuxiliaryModelTasks {
       options.thinkingTranslationTimeoutMs ?? ThinkingTranslationTimeoutMs
     )
     this.modelRequestService =
-      options.modelRequestService ?? new ModelRequestService({ streamText: options.streamText })
+      options.modelRequestService ?? new ModelRequestClient({ streamText: options.streamText })
   }
 
   /**
@@ -119,11 +120,17 @@ class ChatAuxiliaryModelTasks {
       label: 'chat.thinkingTranslation',
       timeoutMessage: '思考过程翻译请求超时。',
       execute: ({ model, modelRequestOptions, abortSignal }) =>
-        this.modelRequestService.translateThinkingText({
+        this.modelRequestService.collectTextStream({
+          endpoint: 'chat.thinking-translation',
+          system: [
+            'You translate model reasoning text for display in a desktop chat UI.',
+            `Translate the input into ${targetLanguage}.`,
+            'Return only the translated text. Do not summarize, explain, redact, add markdown fences, or change code/path/API literals.',
+            'Preserve line breaks and list structure as much as possible.',
+          ].join('\n'),
           model,
           modelRequestOptions,
-          sourceText: truncate(sourceText, ThinkingTranslationMaxChars),
-          targetLanguage,
+          messages: [{ role: 'user', content: truncate(sourceText, ThinkingTranslationMaxChars) }],
           maxRetries: AiSdkMaxRetries,
           abortSignal,
           onError: () => undefined,
@@ -159,12 +166,12 @@ class ChatAuxiliaryModelTasks {
       label: 'chat.sessionHandoffBrief',
       timeoutMessage: '续跑简报生成请求超时。',
       execute: ({ model, modelRequestOptions, abortSignal }) =>
-        this.modelRequestService.generateSessionHandoffBrief({
+        this.modelRequestService.collectTextStream({
+          endpoint: 'chat.session-handoff-brief',
+          system: buildHandoffBriefSystemPrompt(payload.locale, payload.workspaceHint?.trim()),
           model,
           modelRequestOptions,
-          transcript: truncate(transcript, HandoffBriefMaxChars),
-          workspaceHint: payload.workspaceHint?.trim() || undefined,
-          locale: payload.locale,
+          messages: [{ role: 'user', content: truncate(transcript, HandoffBriefMaxChars) }],
           maxRetries: AiSdkMaxRetries,
           abortSignal,
           onError: () => undefined,
@@ -239,12 +246,12 @@ class ChatAuxiliaryModelTasks {
       label: `chat.suggestions.${payload.phase}`,
       timeoutMessage: '聊天建议生成请求超时。',
       execute: ({ model, modelRequestOptions, abortSignal }) =>
-        this.modelRequestService.generateChatSuggestions<ChatSuggestionDraftSet>({
+        this.modelRequestService.generateObject<ChatSuggestionDraftSet>({
+          endpoint: `chat.suggestions.${payload.phase}`,
+          system: buildChatSuggestionsSystemPrompt(payload.phase, payload.locale),
           model,
           modelRequestOptions,
-          phase: payload.phase,
-          locale: payload.locale,
-          prompt: promptSections.join('\n\n'),
+          messages: [{ role: 'user', content: promptSections.join('\n\n') }],
           schema: ChatSuggestionDraftSetSchema,
           schemaName: 'ChatSuggestionSet',
           schemaDescription: 'Ordered optional chat composer suggestions with confidence scores.',
@@ -341,3 +348,48 @@ function isTimeoutOrAbortError(error: unknown): boolean {
 
 export { ChatAuxiliaryModelTasks }
 export type { ChatSuggestionMemorySource }
+
+function buildHandoffBriefSystemPrompt(locale: AppLocale, workspaceHint?: string): string {
+  const language = locale === 'zh-CN' ? 'Simplified Chinese' : 'English'
+  const workspaceLine = !!workspaceHint
+    ? `The continuation runs in this workspace: ${workspaceHint}.`
+    : 'The continuation runs in a fresh session in the same workspace.'
+
+  return [
+    'You write a concise handoff brief so a FRESH chat session can continue an unfinished task without the prior conversation.',
+    `Write in ${language}.`,
+    workspaceLine,
+    'Structure the brief with short sections: Goal, Done so far, Open threads / next steps, Key decisions & constraints.',
+    'Be specific: keep file paths, commands, identifiers, and URLs verbatim. Do not invent facts not present in the input.',
+    'Write it as a direct instruction to the new session (second person). No preamble, no markdown code fences.',
+    'Keep it under ~350 words.',
+  ].join('\n')
+}
+
+function buildChatSuggestionsSystemPrompt(
+  phase: ChatGenerateSuggestionsRequest['phase'],
+  locale: AppLocale
+): string {
+  const language = locale === 'zh-CN' ? 'Simplified Chinese' : 'English'
+  const phaseGuidance =
+    phase === 'new-session'
+      ? [
+          'Infer a few useful things the user may want to do now from the supplied long-term memories.',
+          'Only suggest intentions strongly supported by multiple memories. Do not expose private memory details or pretend certainty.',
+        ]
+      : [
+          'Suggest the most likely useful next actions after the completed assistant turn in the supplied recent conversation.',
+          'Do not repeat work that the assistant already completed. Prefer concrete continuation, verification, review, or follow-up actions.',
+          'Each prompt is shown directly as a one-line composer completion. Make it concise and actionable; do not write a heading plus description inside the prompt.',
+        ]
+
+  return [
+    'You generate short, optional suggestion cards for a desktop chat composer.',
+    `Write in ${language}.`,
+    ...phaseGuidance,
+    'Return 2 to 4 suggestions ordered by estimated likelihood, highest first.',
+    'Each prompt must be a complete first-person user message that can be sent as-is.',
+    'Keep titles short, reasons to one short sentence, and confidence between 0 and 1.',
+    'Return structured JSON only. Never include markdown fences.',
+  ].join('\n')
+}

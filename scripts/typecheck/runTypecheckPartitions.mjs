@@ -1,77 +1,17 @@
 #!/usr/bin/env node
 // 用途：顺序运行独立增量类型检查分区，避免整仓单 Program 占满内存。
 
-import { execFileSync, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { TypecheckPartitions } from './partitions.mjs'
+import { selectTypecheckPartitions } from './selection.mjs'
 
 const ScriptDirectory = dirname(fileURLToPath(import.meta.url))
 const DesktopRoot = resolve(ScriptDirectory, '../..')
 const NativeTypeScriptCli = resolve(DesktopRoot, 'node_modules/@typescript/native/bin/tsc')
 const JavaScriptTypeScriptCli = resolve(DesktopRoot, 'node_modules/typescript/bin/tsc')
-
-function readOption(name) {
-  const index = process.argv.indexOf(name)
-  return index >= 0 ? process.argv[index + 1] : null
-}
-
-function selectPartitions() {
-  if (process.argv.includes('--changed')) {
-    const changedFiles = listChangedFiles()
-    const affectsEveryPartition = changedFiles.some((path) =>
-      [
-        'package.json',
-        'bun.lock',
-        'tsconfig.json',
-        'scripts/typecheck/partitions.mjs',
-        'scripts/typecheck/runTypecheckPartitions.mjs',
-      ].includes(path)
-    )
-    return TypecheckPartitions.filter(
-      (partition) =>
-        affectsEveryPartition ||
-        changedFiles.includes(partition.config) ||
-        changedFiles.includes(`tsconfig.${partition.group}.json`) ||
-        partition.paths.some((prefix) => changedFiles.some((path) => path.startsWith(prefix)))
-    )
-  }
-  const requestedGroup = readOption('--group') ?? 'all'
-  const requestedPartition = readOption('--partition')
-  if (!['all', 'node', 'web'].includes(requestedGroup)) {
-    throw new Error(`未知类型检查分组：${requestedGroup}`)
-  }
-  const selected = TypecheckPartitions.filter(
-    (partition) =>
-      (requestedGroup === 'all' || partition.group === requestedGroup) &&
-      (!requestedPartition || partition.name === requestedPartition)
-  )
-  if (selected.length === 0) {
-    throw new Error(`没有匹配的类型检查分区：${requestedPartition ?? requestedGroup}`)
-  }
-  return selected
-}
-
-function listChangedFiles() {
-  const tracked = execFileSync('git', ['diff', '--name-only', '--diff-filter=ACMRTUXB', 'HEAD'], {
-    cwd: DesktopRoot,
-    encoding: 'utf8',
-  })
-  const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard'], {
-    cwd: DesktopRoot,
-    encoding: 'utf8',
-  })
-  return [
-    ...new Set(
-      `${tracked}\n${untracked}`
-        .split(/\r?\n/u)
-        .map((path) => path.trim())
-        .filter(Boolean)
-    ),
-  ]
-}
 
 function formatDuration(milliseconds) {
   return `${(milliseconds / 1000).toFixed(1)}s`
@@ -82,7 +22,11 @@ if (!useNativeCompiler && !existsSync(JavaScriptTypeScriptCli)) {
   throw new Error('未安装本地 TypeScript 编译器。')
 }
 
-const selected = selectPartitions()
+const { partitions: selected, scope } = selectTypecheckPartitions({
+  root: DesktopRoot,
+  argv: process.argv.slice(2),
+})
+process.stdout.write(`typecheck scope: ${scope}\n`)
 if (selected.length === 0) {
   process.stdout.write('typecheck: no changed TypeScript partitions\n')
   process.exit(0)

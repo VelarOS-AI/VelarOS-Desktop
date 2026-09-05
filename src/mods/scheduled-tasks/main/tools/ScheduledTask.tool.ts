@@ -683,7 +683,7 @@ const deleteScheduledTask = defineVelaTool<{ taskId: string }>({
           : '用户拒绝删除该定时任务。',
       }
 
-    scheduling.deleteTask(taskId)
+    await scheduling.deleteTask(taskId)
     return {
       available: true,
       deleted: true,

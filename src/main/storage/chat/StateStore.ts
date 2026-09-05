@@ -21,10 +21,7 @@ import {
   numberOrNull,
   toNullable,
 } from '@velaros-ai/core'
-import {
-  writeJsonFileAtomically,
-  writeJsonFileAtomicallySync,
-} from '@velaros-ai/core/utils/FilePersistence'
+import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'
 import { asRecord, readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 
 import {
@@ -41,7 +38,8 @@ import { StoragePaths } from '@shared/constants/storage'
 
 import { deriveSidecarPath } from '../../chat/ledger'
 import { storagePathService } from '../core/PathService'
-import { KeyedSerialQueue } from '../core/SerialQueue'
+import { SnapshotWriteQueue, type SnapshotWriteBatch } from '../core/SnapshotWriteQueue'
+import type { StorageCommitReceipt } from '../core/StorageCommitReceipt'
 
 /**
  * 测试版 v1 会话 manifest，位于成员目录的 archive/ 私有存档区。
@@ -224,25 +222,33 @@ interface ParsedSessionSaveInput {
  *
  */
 class ChatStateStore {
-  private readonly sessionWrites = new KeyedSerialQueue()
+  private readonly sessionWrites = new SnapshotWriteQueue()
 
   /**
    * 异步保存会话状态。
    *
    * @param input 当前基线的 {@link ChatSessionStateSaveSnapshot}
    *
-   * 无内容变化（manifest fingerprint 相同）时 early return，不写盘。
+   * committed 表示已提交，或盘面已包含同一状态；输入拒绝及被新快照替代不产生提交回执。
+   * 无内容变化（manifest fingerprint 相同）时不重写；调用者只能用成功回执确认恢复游标。
    */
-  public async saveSession(sessionId: string, input: ChatSessionStateSaveSnapshot): Promise<void> {
-    return this.sessionWrites.run(sessionId.trim(), () => this.saveSessionNow(sessionId, input))
+  public async saveSession(
+    sessionId: string,
+    input: ChatSessionStateSaveSnapshot
+  ): Promise<StorageCommitReceipt> {
+    const committed = await this.sessionWrites.run(sessionId.trim(), (batch) =>
+      this.saveSessionNow(sessionId, input, batch)
+    )
+    return committed ? { status: 'committed' } : { status: 'not-committed', reason: 'not-applied' }
   }
 
   private async saveSessionNow(
     sessionId: string,
-    input: ChatSessionStateSaveSnapshot
-  ): Promise<void> {
+    input: ChatSessionStateSaveSnapshot,
+    batch: SnapshotWriteBatch
+  ): Promise<boolean> {
     const parsed = this.parseSessionSaveInput(sessionId, input)
-    if (!parsed) return
+    if (!parsed) return false
 
     const dir = storagePathService.getSessionArchiveDir(sessionId)
     const manifestPath = this.getManifestPathInDir(dir)
@@ -252,7 +258,7 @@ class ChatStateStore {
       Log.tag('ChatStateStore').warn('ignored empty session snapshot over existing messages', {
         sessionId,
       })
-      return
+      return false
     }
     const next = await this.buildNextSavePlan({
       existing: manifest,
@@ -270,26 +276,43 @@ class ChatStateStore {
       this.hashJson(next.workerThreads)
     const manifestChanged =
       this.manifestContentFingerprint(manifest) !== this.manifestContentFingerprint(next.manifest)
-    if (!manifestChanged && !workerThreadSummariesChanged && !workerThreadDetailsChanged) return
+    if (!manifestChanged && !workerThreadSummariesChanged && !workerThreadDetailsChanged)
+      return true
 
     await mkdir(this.getMessageChunkDir(dir), { recursive: true })
     if (manifestChanged) {
-      await this.writeChangedChunks(dir, next, manifest)
-      await this.deleteUnreferencedTimelines(dir, next.manifest.timelines)
-      await writeJsonFileAtomically(manifestPath, next.manifest)
+      await this.writeChangedChunks(dir, next, manifest, batch)
+      await this.deleteUnreferencedTimelines(dir, next.manifest.timelines, batch)
+      await batch.stageJson(manifestPath, next.manifest)
     }
     if (workerThreadSummariesChanged) {
-      await this.writeWorkerThreadsFile(workerThreadsPath, sessionId, next.workerThreadSummaries)
+      await this.writeWorkerThreadsFile(
+        workerThreadsPath,
+        sessionId,
+        next.workerThreadSummaries,
+        batch
+      )
     }
     if (workerThreadDetailsChanged) {
-      await this.writeWorkerThreadDetailFiles(dir, sessionId, next.workerThreads)
+      await this.writeWorkerThreadDetailFiles(dir, sessionId, next.workerThreads, batch)
     }
+    return true
   }
 
   /** beforeunload 同步保存；逻辑同 {@link saveSession}，使用 sync IO。 */
-  public saveSessionSync(sessionId: string, input: ChatSessionStateSaveSnapshot): void {
+  public saveSessionSync(
+    sessionId: string,
+    input: ChatSessionStateSaveSnapshot
+  ): StorageCommitReceipt {
+    const committed = this.sessionWrites.runSync(sessionId.trim(), () =>
+      this.saveSessionSyncNow(sessionId, input)
+    )
+    return committed ? { status: 'committed' } : { status: 'not-committed', reason: 'not-applied' }
+  }
+
+  private saveSessionSyncNow(sessionId: string, input: ChatSessionStateSaveSnapshot): boolean {
     const parsed = this.parseSessionSaveInput(sessionId, input)
-    if (!parsed) return
+    if (!parsed) return false
 
     const dir = storagePathService.getSessionArchiveDir(sessionId)
     const manifestPath = this.getManifestPathInDir(dir)
@@ -299,7 +322,7 @@ class ChatStateStore {
       Log.tag('ChatStateStore').warn('ignored empty session snapshot over existing messages', {
         sessionId,
       })
-      return
+      return false
     }
     const next = this.buildNextSavePlanSync({
       existing: manifest,
@@ -317,7 +340,8 @@ class ChatStateStore {
       this.hashJson(next.workerThreads)
     const manifestChanged =
       this.manifestContentFingerprint(manifest) !== this.manifestContentFingerprint(next.manifest)
-    if (!manifestChanged && !workerThreadSummariesChanged && !workerThreadDetailsChanged) return
+    if (!manifestChanged && !workerThreadSummariesChanged && !workerThreadDetailsChanged)
+      return true
 
     if (manifestChanged) {
       this.writeChangedChunksSync(dir, next, manifest)
@@ -330,6 +354,7 @@ class ChatStateStore {
     if (workerThreadDetailsChanged) {
       this.writeWorkerThreadDetailFilesSync(dir, sessionId, next.workerThreads)
     }
+    return true
   }
 
   /**
@@ -411,10 +436,16 @@ class ChatStateStore {
    * 删除是不可逆安全边界：宁可多删两条我方自己写的旁账本，也不留半闭环。
    */
   public async deleteSession(sessionId: string): Promise<void> {
+    await this.closeSessionWrites(sessionId)
     await rm(storagePathService.getMemberSessionPath(sessionId), { recursive: true, force: true })
     await Promise.all(
       resolveSessionSidePartitionPaths(sessionId).map((path) => rm(path, { force: true }))
     )
+  }
+
+  /** 删除协调先封闭各 store；在途准备排空后才允许移除共享的成员目录。 */
+  public closeSessionWrites(sessionId: string): Promise<void> {
+    return this.sessionWrites.close(sessionId.trim())
   }
 
   /**
@@ -975,9 +1006,10 @@ class ChatStateStore {
   private async writeWorkerThreadsFile(
     path: string,
     sessionId: string,
-    workerThreads: Array<Record<string, unknown>>
+    workerThreads: Array<Record<string, unknown>>,
+    batch: SnapshotWriteBatch
   ): Promise<void> {
-    await writeJsonFileAtomically(
+    await batch.stageJson(
       path,
       {
         version: 1,
@@ -1007,22 +1039,23 @@ class ChatStateStore {
   private async writeWorkerThreadDetailFiles(
     sessionDir: string,
     sessionId: string,
-    workerThreads: Array<Record<string, unknown>>
+    workerThreads: Array<Record<string, unknown>>,
+    batch: SnapshotWriteBatch
   ): Promise<void> {
     const detailDir = this.getWorkerThreadDetailsDir(sessionDir)
     if (isEmpty(workerThreads)) {
-      await rm(detailDir, { recursive: true, force: true })
+      batch.remove(detailDir, true)
       return
     }
 
     const referenced = new Set<string>()
-    await Promise.all(
+    await batch.prepareAll(
       workerThreads.map(async (thread) => {
         const threadId = readStringScalar(thread.threadId)
         if (!threadId) return
 
         referenced.add(this.workerThreadDetailFileName(threadId))
-        await writeJsonFileAtomically(
+        await batch.stageJson(
           this.getWorkerThreadDetailPath(sessionDir, threadId),
           {
             version: 1,
@@ -1034,7 +1067,7 @@ class ChatStateStore {
         )
       })
     )
-    await this.deleteUnreferencedWorkerThreadDetailFiles(detailDir, referenced)
+    await this.deleteUnreferencedWorkerThreadDetailFiles(detailDir, referenced, batch)
   }
 
   private writeWorkerThreadDetailFilesSync(
@@ -1070,13 +1103,14 @@ class ChatStateStore {
 
   private async deleteUnreferencedWorkerThreadDetailFiles(
     detailDir: string,
-    referenced: Set<string>
+    referenced: Set<string>,
+    batch: SnapshotWriteBatch
   ): Promise<void> {
     const names = await readdir(detailDir).catch(() => [])
     await Promise.all(
       names
         .filter((name) => name.endsWith('.json') && !referenced.has(name))
-        .map((name) => rm(join(detailDir, name), { force: true }))
+        .map((name) => batch.remove(join(detailDir, name)))
     )
   }
 
@@ -1096,7 +1130,8 @@ class ChatStateStore {
   private async writeChangedChunks(
     dir: string,
     plan: SessionSavePlan,
-    existing: Nullable<SessionManifest>
+    existing: Nullable<SessionManifest>,
+    batch: SnapshotWriteBatch
   ): Promise<void> {
     for (const timeline of plan.manifest.timelines) {
       const messagesForTimeline = plan.timelines.get(timeline.key) ?? []
@@ -1106,7 +1141,7 @@ class ChatStateStore {
         }
         const chunkPath = this.getChunkPath(dir, timeline.key, ref.id)
         const messages = messagesForTimeline.slice(ref.start, ref.end)
-        await writeJsonFileAtomically(chunkPath, {
+        await batch.stageJson(chunkPath, {
           version: MessageChunkSchemaVersion,
           sessionId: plan.manifest.sessionId,
           timelineKey: timeline.key,
@@ -1116,7 +1151,7 @@ class ChatStateStore {
           messages,
         } satisfies StoredMessageChunk)
       }
-      await this.deleteUnreferencedChunks(dir, timeline)
+      await this.deleteUnreferencedChunks(dir, timeline, batch)
     }
   }
 
@@ -1506,7 +1541,8 @@ class ChatStateStore {
   /** 删除 timeline 目录下 manifest 未引用的 orphan chunk 文件。 */
   private async deleteUnreferencedChunks(
     sessionDir: string,
-    timeline: MessageTimelineRef
+    timeline: MessageTimelineRef,
+    batch: SnapshotWriteBatch
   ): Promise<void> {
     const chunkDir = this.getTimelineChunkDir(sessionDir, timeline.key)
     const referenced = new Set(timeline.chunks.map((ref) => `${ref.id}.json`))
@@ -1514,7 +1550,7 @@ class ChatStateStore {
     await Promise.all(
       names
         .filter((name) => name.endsWith('.json') && !referenced.has(name))
-        .map((name) => rm(join(chunkDir, name), { force: true }))
+        .map((name) => batch.remove(join(chunkDir, name)))
     )
   }
 
@@ -1534,7 +1570,8 @@ class ChatStateStore {
   /** 删除 messages/ 下 manifest 未引用的 orphan timeline 子目录。 */
   private async deleteUnreferencedTimelines(
     sessionDir: string,
-    timelines: MessageTimelineRef[]
+    timelines: MessageTimelineRef[],
+    batch: SnapshotWriteBatch
   ): Promise<void> {
     const root = this.getMessageChunkDir(sessionDir)
     const referenced = new Set(
@@ -1544,7 +1581,7 @@ class ChatStateStore {
     await Promise.all(
       names
         .filter((entry) => entry.isDirectory() && !referenced.has(entry.name))
-        .map((entry) => rm(join(root, entry.name), { recursive: true, force: true }))
+        .map((entry) => batch.remove(join(root, entry.name), true))
     )
   }
 

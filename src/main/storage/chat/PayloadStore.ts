@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, rmdirSync, rmSync } from 'node:fs'
-import { mkdir, readdir, readFile, rm, rmdir } from 'node:fs/promises'
+import { mkdir, readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { compactToolResultForDisplay } from '@velaros-ai/agent'
@@ -22,13 +22,10 @@ import {
   Log,
   numberOrNull,
 } from '@velaros-ai/core'
-import {
-  writeJsonFileAtomically,
-  writeJsonFileAtomicallySync,
-} from '@velaros-ai/core/utils/FilePersistence'
+import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'
 
 import { storagePathService } from '../core/PathService'
-import { KeyedSerialQueue } from '../core/SerialQueue'
+import { SnapshotWriteQueue, type SnapshotWriteBatch } from '../core/SnapshotWriteQueue'
 
 /** 隐藏系统工作区下 payload 根目录名。 */
 const PayloadRootDirectoryName = 'payloads'
@@ -118,7 +115,12 @@ interface SaveSessionPayloadOptions {
  * {@link ChatContextPayloadStoreAdapter}、{@link ContextRetrievalIndexFileStore}（指纹）。
  */
 class ChatPayloadStore {
-  private readonly sessionWrites = new KeyedSerialQueue()
+  private readonly sessionWrites = new SnapshotWriteQueue()
+
+  /** 删除前封闭该会话的快照和读改写，排空暂存；之后的工具结果不能复活成员目录。 */
+  public closeSessionWrites(sessionId: string): Promise<void> {
+    return this.sessionWrites.close(sessionId.trim())
+  }
 
   /**
    * 异步保存整包 workspace payload snapshot。
@@ -128,25 +130,26 @@ class ChatPayloadStore {
     snapshot: ChatSessionPayloadSnapshot,
     options: SaveSessionPayloadOptions = {}
   ): Promise<void> {
-    return this.sessionWrites.run(snapshot.sessionId.trim(), () =>
-      this.saveSessionPayloadsNow(snapshot, options)
+    await this.sessionWrites.run(snapshot.sessionId.trim(), (batch) =>
+      this.saveSessionPayloadsNow(snapshot, batch, options)
     )
   }
 
   private async saveSessionPayloadsNow(
     snapshot: ChatSessionPayloadSnapshot,
+    batch: SnapshotWriteBatch,
     options: SaveSessionPayloadOptions = {}
   ): Promise<void> {
     const normalized = await this.normalizeSnapshotForSave(snapshot, options)
     const root = this.getPayloadRootPath(normalized.sessionId)
 
     if (this.isEmptySnapshot(normalized)) {
-      await rm(root, { recursive: true, force: true })
-      await this.removeSessionWorkspaceIfEmpty(normalized.sessionId)
+      batch.remove(root, true)
+      batch.afterCommit(() => this.removeSessionWorkspaceIfEmptySync(normalized.sessionId))
       return
     }
 
-    await Promise.all([
+    await batch.prepareAll([
       mkdir(this.getUserMessagePayloadDir(normalized.sessionId, { ensureSessionDir: true }), {
         recursive: true,
       }),
@@ -161,22 +164,26 @@ class ChatPayloadStore {
       }),
     ])
 
-    await Promise.all([
+    await batch.prepareAll([
       this.writeMessageBlobs(
         this.getUserMessagePayloadDir(normalized.sessionId, { ensureSessionDir: true }),
-        normalized.userMessages
+        normalized.userMessages,
+        batch
       ),
       this.writeMessageBlobs(
         this.getAssistantMessagePayloadDir(normalized.sessionId, { ensureSessionDir: true }),
-        normalized.assistantMessages
+        normalized.assistantMessages,
+        batch
       ),
       this.writeToolBlobs(
         this.getToolPayloadDir(normalized.sessionId, { ensureSessionDir: true }),
-        normalized.toolResults
+        normalized.toolResults,
+        batch
       ),
       this.writeWidgetArtifactBlobs(
         this.getWidgetArtifactPayloadDir(normalized.sessionId, { ensureSessionDir: true }),
-        normalized.widgetArtifacts ?? {}
+        normalized.widgetArtifacts ?? {},
+        batch
       ),
     ])
   }
@@ -184,11 +191,18 @@ class ChatPayloadStore {
   /**
    * beforeunload 同步保存；逻辑同 {@link saveSessionPayloads}。
    *
-   * **不过串行队列**：Electron 的 `beforeunload` 不 await promise，异步落盘会被进程退出截断，
-   * 所以这条路径只能走 `*Sync` IO。代价是它可能与在飞的异步写交叉——可接受，因为退出时刻
-   * renderer 已停止产生新写入，且同步版写的是同一份全量 snapshot（最后写赢即最新状态）。
+   * 同步提交换代，较早的全量快照不能继续发布或清理 blob；工具结果的读改写会基于最新盘面重算。
    */
   public saveSessionPayloadsSync(
+    snapshot: ChatSessionPayloadSnapshot,
+    options: SaveSessionPayloadOptions = {}
+  ): void {
+    this.sessionWrites.runSync(snapshot.sessionId.trim(), () =>
+      this.saveSessionPayloadsSyncNow(snapshot, options)
+    )
+  }
+
+  private saveSessionPayloadsSyncNow(
     snapshot: ChatSessionPayloadSnapshot,
     options: SaveSessionPayloadOptions = {}
   ): void {
@@ -227,7 +241,8 @@ class ChatPayloadStore {
    * 于是并发落盘的工具 blob 被当成孤儿删掉（`context:recall` 从此 found=false，转录里工具卡
    * 还在、正文没了）。把三步收进队列，读到的必然是最新盘面，GC 的键集也就必然是全集。
    *
-   * `mutate` 返回 null = 无改动，直接跳过写盘（省一次全量重写 + GC）。
+   * `mutate` 返回 null = 无改动。同步保存插入时会重新读取盘面并调用 mutate；回调只做数据合并，
+   * 不可执行命令、模型请求或其他外部副作用。这样在途工具结果不会被新的 UI 快照丢弃。
    */
   public async mutateSessionPayloads(
     sessionId: string,
@@ -236,13 +251,13 @@ class ChatPayloadStore {
     ) => Promise<Nullable<ChatSessionPayloadSnapshot>> | Nullable<ChatSessionPayloadSnapshot>
   ): Promise<void> {
     const normalizedSessionId = sessionId.trim()
-    return this.sessionWrites.run(normalizedSessionId, async () => {
+    return this.sessionWrites.update(normalizedSessionId, async (batch) => {
       const current = await this.loadSessionPayloads(normalizedSessionId)
       const next = await mutate(current)
       if (!next) return
 
       // 已在队列内，直接走 *Now：再进一次 run 会自死锁（同 key 等自己）。
-      await this.saveSessionPayloadsNow(next)
+      await this.saveSessionPayloadsNow(next, batch)
     })
   }
 
@@ -320,19 +335,24 @@ class ChatPayloadStore {
   /** 异步写入 user/assistant message blob 集合并清理 orphan 文件。 */
   private async writeMessageBlobs(
     dir: string,
-    messages: Record<string, SerializedMessage>
+    messages: Record<string, SerializedMessage>,
+    batch: SnapshotWriteBatch
   ): Promise<void> {
     const keys = new Set(Object.keys(messages))
-    await Promise.all(
+    await batch.prepareAll(
       Object.entries(messages).map(([key, message]) =>
-        this.writeJsonBlobIfChanged(this.getBlobPath(dir, key), {
-          version: PayloadBlobVersion,
-          key,
-          message,
-        } satisfies StoredMessagePayloadBlob)
+        this.writeJsonBlobIfChanged(
+          this.getBlobPath(dir, key),
+          {
+            version: PayloadBlobVersion,
+            key,
+            message,
+          } satisfies StoredMessagePayloadBlob,
+          batch
+        )
       )
     )
-    await this.deleteUnreferencedBlobs(dir, keys)
+    await this.deleteUnreferencedBlobs(dir, keys, batch)
   }
 
   /** {@link writeMessageBlobs} 同步版。 */
@@ -351,19 +371,24 @@ class ChatPayloadStore {
   /** 异步写入 tool result blob 集合并清理 orphan 文件。 */
   private async writeToolBlobs(
     dir: string,
-    toolResults: Record<string, ChatSessionToolResultPayload>
+    toolResults: Record<string, ChatSessionToolResultPayload>,
+    batch: SnapshotWriteBatch
   ): Promise<void> {
     const keys = new Set(Object.keys(toolResults))
-    await Promise.all(
+    await batch.prepareAll(
       Object.entries(toolResults).map(([key, payload]) =>
-        this.writeJsonBlobIfChanged(this.getBlobPath(dir, key), {
-          version: PayloadBlobVersion,
-          key,
-          payload,
-        } satisfies StoredToolPayloadBlob)
+        this.writeJsonBlobIfChanged(
+          this.getBlobPath(dir, key),
+          {
+            version: PayloadBlobVersion,
+            key,
+            payload,
+          } satisfies StoredToolPayloadBlob,
+          batch
+        )
       )
     )
-    await this.deleteUnreferencedBlobs(dir, keys)
+    await this.deleteUnreferencedBlobs(dir, keys, batch)
   }
 
   /** {@link writeToolBlobs} 同步版。 */
@@ -385,19 +410,24 @@ class ChatPayloadStore {
   /** 异步写入 widget artifact 版本 blob 集合并清理 orphan 文件。 */
   private async writeWidgetArtifactBlobs(
     dir: string,
-    artifacts: Record<string, ChatSessionWidgetArtifactVersion>
+    artifacts: Record<string, ChatSessionWidgetArtifactVersion>,
+    batch: SnapshotWriteBatch
   ): Promise<void> {
     const keys = new Set(Object.keys(artifacts))
-    await Promise.all(
+    await batch.prepareAll(
       Object.entries(artifacts).map(([key, artifact]) =>
-        this.writeJsonBlobIfChanged(this.getBlobPath(dir, key), {
-          version: PayloadBlobVersion,
-          key,
-          artifact,
-        } satisfies StoredWidgetArtifactPayloadBlob)
+        this.writeJsonBlobIfChanged(
+          this.getBlobPath(dir, key),
+          {
+            version: PayloadBlobVersion,
+            key,
+            artifact,
+          } satisfies StoredWidgetArtifactPayloadBlob,
+          batch
+        )
       )
     )
-    await this.deleteUnreferencedBlobs(dir, keys)
+    await this.deleteUnreferencedBlobs(dir, keys, batch)
   }
 
   /** {@link writeWidgetArtifactBlobs} 同步版。 */
@@ -565,14 +595,16 @@ class ChatPayloadStore {
   }
 
   /** 删除目录中 snapshot 未引用的 orphan blob（按 sha256(key).json 文件名）。 */
-  private async deleteUnreferencedBlobs(dir: string, keys: Set<string>): Promise<void> {
+  private async deleteUnreferencedBlobs(
+    dir: string,
+    keys: Set<string>,
+    batch: SnapshotWriteBatch
+  ): Promise<void> {
     const referenced = new Set(Array.from(keys, (key) => `${this.hashKey(key)}.json`))
     const files = await this.listBlobFiles(dir)
-    await Promise.all(
-      files
-        .filter((file) => !referenced.has(file))
-        .map((file) => rm(join(dir, file), { force: true }))
-    )
+    for (const file of files) {
+      if (!referenced.has(file)) batch.remove(join(dir, file))
+    }
   }
 
   /** {@link deleteUnreferencedBlobs} 同步版。 */
@@ -592,11 +624,15 @@ class ChatPayloadStore {
   }
 
   /** 内容未变则 skip 写盘，避免无意义 mtime 更新。 */
-  private async writeJsonBlobIfChanged<T>(path: string, payload: T): Promise<void> {
+  private async writeJsonBlobIfChanged<T>(
+    path: string,
+    payload: T,
+    batch: SnapshotWriteBatch
+  ): Promise<void> {
     const content = JSON.stringify(payload)
     const existing = await readFile(path, 'utf-8').catch(() => null)
     if (existing === content) return
-    await writeJsonFileAtomically(path, payload)
+    await batch.stageJson(path, payload)
   }
 
   /** {@link writeJsonBlobIfChanged} 同步版。 */
@@ -653,12 +689,6 @@ class ChatPayloadStore {
     options: { ensureSessionDir?: boolean } = {}
   ): string {
     return join(this.getPayloadRootPath(sessionId, options), WidgetArtifactPayloadDirectoryName)
-  }
-
-  private async removeSessionWorkspaceIfEmpty(sessionId: string): Promise<void> {
-    await rmdir(storagePathService.getSessionArchivePath(sessionId)).catch(
-      () => undefined /* arch-guard:silent-catch-ok 空会话归档目录不存在或非空时忽略 */
-    )
   }
 
   private removeSessionWorkspaceIfEmptySync(sessionId: string): void {

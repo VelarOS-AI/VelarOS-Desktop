@@ -70,14 +70,22 @@ export class CodexAppServerClient {
     })
   }
 
-  public static async create(descriptor: EngineDescriptor): Promise<CodexAppServerClient> {
+  public static async create(
+    descriptor: EngineDescriptor,
+    signal?: AbortSignal
+  ): Promise<CodexAppServerClient> {
+    signal?.throwIfAborted()
     const env = await getCliSpawnEnv()
+    signal?.throwIfAborted()
     const child = spawn(descriptor.connector.executable, [...descriptor.invocation.dialectArgs], {
       detached: shouldDetachCliProcess(),
       env,
       stdio: ['pipe', 'pipe', 'pipe'],
     })
     const client = new CodexAppServerClient(child)
+    // 初始化尚未返回时方言还没有 client；取消在这里关闭传输，避免晚到的连接继续启动 turn。
+    const onAbort = () => client.close()
+    signal?.addEventListener('abort', onAbort, { once: true })
     try {
       await client.request('initialize', {
         clientInfo: {
@@ -90,11 +98,14 @@ export class CodexAppServerClient {
           requestAttestation: false,
         },
       })
+      signal?.throwIfAborted()
       client.notify('initialized')
       return client
     } catch (error) {
       client.close()
       throw error
+    } finally {
+      signal?.removeEventListener('abort', onAbort)
     }
   }
 

@@ -64,7 +64,7 @@ const ActiveBranchId = 'main'
  * 脚本化 provider 的源码。
  *
  * 形状是 AI SDK 的 `LanguageModelV3`（与 `tests/maintained/src/main/agent/StreamTurnAbort.test.ts`
- * 里那个内联假模型同款），因为链路最深处 `ModelRequestService.openPureChatStream` 要的就是它。
+ * 里那个内联假模型同款），因为链路最深处 `ModelRequestClient.streamText` 要的就是它。
  * 只实现 `doStream`：纯净聊天路只走流式，`doGenerate` 被调到就是链路走错了，所以让它抛。
  *
  * `abortSignal` 在每个分块前后各查一次：中止用例要的正是"停在半路"，而不是"跑完再丢弃"。

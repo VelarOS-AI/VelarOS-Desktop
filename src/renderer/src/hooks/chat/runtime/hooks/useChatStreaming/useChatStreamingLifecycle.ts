@@ -181,6 +181,10 @@ export function useChatStreamingLifecycle({
   // 开流前必须清场：残留的 pending 缓冲/暂缓终止事件会被新流当成自己的尾巴收进去。
   const prepareSessionStreamStart = useMemoizedFn(
     (streamScopeId: string, options: PrepareSessionStreamStartOptions = {}): void => {
+      // 上一轮可能已经结束执行、屏显仍在追赶；先提交旧正文和done/end再开启新轮。
+      pacer.flushImmediate(streamScopeId)
+      flushPendingTextDelta(streamScopeId)
+      typing.finalizePendingStop(streamScopeId)
       pacer.clearSession(streamScopeId)
       clearPendingStreamState(streamScopeId)
       clearChatStreamDeferredTerminal(streamScopeId)

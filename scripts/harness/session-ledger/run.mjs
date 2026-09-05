@@ -1491,6 +1491,32 @@ async function restartReadSourceRejectsLegacySidecar(baseDir) {
   }
 }
 
+/** 删除关闭排空先前写入并拒收迟到观察；普通关闭仍允许下一次镜像重开。 */
+async function restartDeletedSessionStaysClosed(baseDir) {
+  const dir = join(baseDir, 'b11-delete-close')
+  mkdirp(dir)
+  const mirror = new ChatLedgerMirror(deterministicMirrorDeps(dir))
+  const snapshot = snapOf([uTurn('m0', 'saved before deletion')], false)
+  const pending = mirror.mirrorSnapshot('deleted', snapshot)
+  const closing = mirror.closeSession('deleted', { deleted: true })
+  await mirror.mirrorSnapshot('deleted', snapOf([uTurn('late', 'late observation')], false))
+  await Promise.all([pending, closing])
+  rmSync(dir, { recursive: true, force: true })
+  await mirror.mirrorSnapshot('deleted', snapshot)
+  await mirror.flush()
+  const deletedStayedClosed = !existsSync(dir)
+  await mirror.mirrorSnapshot('live', snapshot)
+  await mirror.closeSession('live')
+  await mirror.mirrorSnapshot('live', snapOf([uTurn('m0', 'saved before deletion'), uTurn('m1', 'new observation')], false))
+  await mirror.close()
+  const live = await readLedgerEntries(dir, 'live')
+  return {
+    name: 'delete-close-rejects-late-observation',
+    pass: deletedStayedClosed && live.length === 2,
+    detail: `deletedStayedClosed=${deletedStayedClosed} liveEntries=${live.length}(want 2)`,
+  }
+}
+
 async function runRestart() {
   mkdirp(SCRATCH_ROOT)
   const root = join(SCRATCH_ROOT, 'restart')
@@ -1507,6 +1533,7 @@ async function runRestart() {
     await restartRuntimeStatusTerminalGate(root),
     await restartFingerprintMutationRewinds(root),
     await restartReadSourceRejectsLegacySidecar(root),
+    await restartDeletedSessionStaysClosed(root),
   ]
   const overall = batteries.every((b) => b.pass)
 

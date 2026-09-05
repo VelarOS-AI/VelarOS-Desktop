@@ -1,6 +1,6 @@
 import { isBlank, isPresent, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import { type AgentModelResolver, ModelRequestService } from '@velaros-ai/model'
+import { type AgentModelResolver, ModelRequestClient } from '@velaros-ai/model'
 import { z } from 'zod'
 
 import type { GeneratedScheduleRule } from '@velaros/ipc'
@@ -21,7 +21,7 @@ const GeneratedRuleSchema = z.object({
 
 interface ScheduleRuleGeneratorDeps {
   modelResolver: AgentModelResolver
-  modelRequestService?: ModelRequestService
+  modelRequestService?: ModelRequestClient
 }
 
 /** 解析宿主时区。 */
@@ -43,14 +43,14 @@ function hostTimezone(): string {
  */
 export class ScheduleRuleGenerator {
   private readonly modelResolver: AgentModelResolver
-  private readonly modelRequestService: ModelRequestService
+  private readonly modelRequestService: ModelRequestClient
 
   constructor(
     private readonly configService: ConfigService,
     deps: ScheduleRuleGeneratorDeps
   ) {
     this.modelResolver = deps.modelResolver
-    this.modelRequestService = deps.modelRequestService ?? new ModelRequestService()
+    this.modelRequestService = deps.modelRequestService ?? new ModelRequestClient()
   }
 
   public async generate(input: GenerateScheduleRuleInput): Promise<GeneratedScheduleRule> {
@@ -66,14 +66,27 @@ export class ScheduleRuleGenerator {
         this.configService.chatConfig,
         this.configService.systemConfig
       )
-      const result = await this.modelRequestService.generateScheduleRule<{
+      const result = await this.modelRequestService.generateObject<{
         status: 'ok' | 'unknown'
         rrule?: Nullable<string>
         description?: string
       }>({
+        endpoint: 'scheduler.rule-generate',
+        system: [
+          "You convert a user's natural-language schedule request into one RFC 5545 RRULE body.",
+          'Return one RRULE body only (no "RRULE:" prefix, no DTSTART/RDATE/EXDATE/timezone — the app stores start time and timezone separately).',
+          'Prefer constructs supported by rrule.js: FREQ, INTERVAL, BYDAY, BYMONTHDAY, BYHOUR, BYMINUTE, BYSECOND, COUNT.',
+          '- "every N minutes" -> FREQ=MINUTELY;INTERVAL=N; "every N hours" -> FREQ=HOURLY;INTERVAL=N.',
+          '- "every Wednesday" -> FREQ=WEEKLY;BYDAY=WE; "every weekday at 9am" -> FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=9;BYMINUTE=0.',
+          '- "1st of each month at 10:00" -> FREQ=MONTHLY;BYMONTHDAY=1;BYHOUR=10;BYMINUTE=0.',
+          '- Use BYHOUR/BYMINUTE only when the user states an explicit time. Do not use COUNT/UNTIL unless the user asks for a finite/ending schedule.',
+          'If the input is NOT about a schedule, recurrence, time, date, or cadence, return status "unknown", rrule null, and a short description saying so.',
+          'Otherwise return status "ok". The description must be a concise natural-language interpretation of the rule, in the same language as the user input.',
+          'Return structured JSON only.',
+        ].join('\n'),
         model: runtime.provider(runtime.model, runtime.modelRequestOptions),
         modelRequestOptions: runtime.modelRequestOptions,
-        prompt: this.buildPrompt(text, timezone, startAt),
+        messages: [{ role: 'user', content: this.buildPrompt(text, timezone, startAt) }],
         schema: GeneratedRuleSchema,
         schemaName: 'generated_schedule_rule',
         schemaDescription:

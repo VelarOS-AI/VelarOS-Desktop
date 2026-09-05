@@ -495,11 +495,16 @@ ChatService.handleSend（src/main/chat/Service.ts:292）
 - turn-context chips 与记忆召回结果改为**文本前缀**拼进发给引擎的 prompt（引擎无感知）。
 - engine 的记忆召回是可等待入口，但有 **≤2s 硬预算**；超时即跳过注入，本轮不阻塞、不重试，
   任意召回失败都不得拦发送。Solo 继续走原 fire-and-forget 行为，零变化。
+- 外部引擎在 prompt 准备前就登记本轮可取消运行；取消覆盖启动清理等待、记忆召回、WAL 准备、SDK/CLI 初始化。
+  每个异步准备阶段结束后都检查取消状态，原生进程/turn 的启动边界也检查已取消的 signal。
+  Codex 初始化连接尚未交给方言时，由传输创建作用域负责关闭取消中的进程。
 - EngineExecutionCoordinator 继承 ExecutionCoordinator 头注释的三条不变量 + 多宿主一条：
   1. **流事件只走 chatStreamProtocol 帧**（经 ChatStreamBridge，不旁路——否则复刻「后台会话答案永不落盘」事故）；
   2. **一次发送一次 run**（per-session 互斥在 EngineSessionService）；
   3. **中止/失败也走完终态帧**；
   4. **一条引擎会话只有一个 driver 实例/一把互斥/一条流**，surface 只做视图，关面板不杀 turn（reattach 语义覆盖「关了再开」）。
+  5. **终态一致**：正常结束生成器仍需核对取消状态，UI 和 run/turn span 使用同一结果；原生
+     Codex `interrupted` 作为 `EXECUTION_ABORTED` 传到会话层，发送与恢复路径的 WAL 同样记录 aborted。
 
 ## 七、审批桥与持久化
 
@@ -516,6 +521,9 @@ ChatService.handleSend（src/main/chat/Service.ts:292）
     RPC id 写 WAL、重建可操作确认卡并续跑；
   - **Claude Code**：原 SDK 进程亡故后旧 `canUseTool` resolver 不可恢复；只补收已持久化结果，
     清掉失效审批，发 `aborted` 终态并复用「上一轮已中断，请重新发送」提示，**禁止伪装可批**。
+- Claude 恢复的 `deliveredTextChars` 与整轮 assistant 文本使用相同坐标。轮起点取真正的用户输入；
+  SDK 使用 `user` role 承载的 `tool_result` 继续属于当前轮，不能重置文本起点。恢复读取结束后
+  再检查取消状态，防止已停止的恢复继续投递回答。
 
 ## 八、空间 spine（engine 第五空间）与治理边界
 
@@ -564,6 +572,8 @@ engine 的执行体是外部进程）；`WebConversationWorkspaceSpace` **不扩
 **folder 边界**：`executionBinding`（engineId + workspaceRoot）创建后不可变；换引擎或目录必须新建
 folder。renderer 的拖动/合并原语对 engine↔solo、不同 engine 或不同 workspaceRoot 一律拒绝，
 主进程保存门还会逐 member 比较前后绑定并拒绝重复归属，避免绕过 UI 后让一条会话混入两种执行账本。
+
+**控制面落点**：`SessionExecutionResolver` 从该 binding 解析 `SessionExecutionPort`，集中派发 submit、status、pending、input、guidance、approval 和 cancel。`ChatService` 负责 Hook/记忆等产品编排；端口不持有第二份运行状态。两类 `Chat_Send` 都在真实 accepted 后返回，completed 独立观察并供 Hook 保留去重；原生引擎仍只消费 `engineOverrides`，准备回调继续在 active run 注册后执行，pending 带窗口时沿原 coordinator 恢复路径查询。
 新绑定的 `workspaceRoot` 必须存在且是目录，并拒绝文件系统根与用户主目录。存量数据若已有重复成员
 归属，主进程不猜测删除哪一份：错误会带出 `folders.json` 路径，要求先备份、从重复 folder 中移除
 该 member id 后重启；在修复前所有权威写入与受影响路由保持 fail-closed。

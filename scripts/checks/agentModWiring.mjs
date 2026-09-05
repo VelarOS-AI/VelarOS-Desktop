@@ -27,6 +27,7 @@ import {
   collectBuiltinAgentModTools,
   createBuiltInPromptSegments,
   listExecutionModes,
+  PromptRegistry,
 } from '@velaros-ai/agent'
 
 import { ModSkillProvider } from '../../src/main/agent/skills/ModSkillProvider.ts'
@@ -34,6 +35,8 @@ import { CompositeSubAgentTypeProvider } from '../../src/main/agent/sub-agents/C
 import { ModSubAgentTypeProvider } from '../../src/main/agent/sub-agents/ModSubAgentTypeProvider.ts'
 import { DesktopAgentModRuntime } from '../../src/main/kernel/AgentModRuntime.ts'
 import { DesktopModService } from '../../src/main/kernel/ModService.ts'
+import { ModToolProvider } from '../../src/main/tools/ModToolProvider.ts'
+import { ToolRegistry } from '../../src/main/tools/ToolRegistry.ts'
 
 let assertions = 0
 function step(name, fn) {
@@ -1016,6 +1019,242 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
 
   step('⑪ 不是 mod 技能的 id 一律不命中（调用方据此回落本地文件技能）', () => {
     assert.equal(overridesSkillProvider.setEnabled('probe.not-a-mod-skill', false), false)
+  })
+  step('⑪ 停用 Mod 后，未接线诊断随当前激活状态消失', () => {
+    assert.equal(runtime.deactivate('probe.overrides'), true)
+    assert.ok(!runtime.getOverview().diagnostics.some((entry) =>
+      entry.code === 'desktop.mod.axis-unrouted' && entry.modId === 'probe.overrides'))
+  })
+}
+
+// ─── ⑫：宿主落地提交失败必须撤销整 Mod，保留此前完整投影 ──────────────────────
+{
+  const directory = (id) => `/virtual/${id}`
+  const fixture = (id, toolName, required = true) => ({
+    manifest: envelope({
+      id, version: '1.0.0', manifestSchemaVersion: 1,
+      engines: { velaros: '*', agent: '*' }, trust: 'bundled-official',
+      requiredAxes: required ? ['tools'] : [],
+      contributes: {
+        tools: [{ name: toolName, categoryId: 'system' }],
+        promptSegments: [{ id: `${id}.prompt`, stability: 'stable', priority: 500, text: id }],
+        hooks: [{ id: `${id}.hook`, event: 'session:start' }],
+      },
+    }),
+    bindings: { tools: { [toolName]: fakeTool(toolName) }, hooks: { [`${id}.hook`]: () => undefined } },
+  })
+  const fixtures = {
+    [directory('probe.healthy')]: fixture('probe.healthy', 'probe:healthy'),
+    [directory('probe.required-clash')]: fixture('probe.required-clash', 'host:clash'),
+    [directory('probe.optional-clash')]: fixture('probe.optional-clash', 'host:clash', false),
+    [directory('probe.commit-error')]: fixture('probe.commit-error', 'probe:commit_error'),
+    [directory('probe.after-error')]: fixture('probe.after-error', 'probe:after_error'),
+  }
+  const runtime = createProbeRuntime(fixtures)
+  const registry = new ToolRegistry()
+  const hostTool = fakeTool('host:clash')
+  registry.register('host:clash', hostTool, 'system')
+  const provider = new ModToolProvider()
+  const promptRegistry = new PromptRegistry()
+  let liveSurface = null
+  let livePrompts = []
+  let writes = 0
+  runtime.bindSinks({
+    prepare: (projection) => {
+      const candidate = new ModToolProvider()
+      assert.deepEqual(candidate.setSurface(projection.tools, projection.surface), [])
+      registry.assertProviderRegistration(candidate)
+      promptRegistry.clone().registerMany([...projection.surface.promptSegments])
+    },
+    surface: (surface) => { liveSurface = surface; writes += 1 },
+    tools: (records, surface) => {
+      const diagnostics = provider.setSurface(records, surface)
+      registry.registerProvider(provider)
+      return diagnostics
+    },
+    promptSegments: (segments) => {
+      livePrompts = segments.map((segment) => segment.id)
+      if (livePrompts.includes('probe.commit-error.prompt')) throw new Error('probe: unexpected prompt sink failure')
+    },
+  })
+  await runtime.assemble({ packs: [packDescriptor('probe.healthy', directory('probe.healthy'))] })
+  assert.ok(runtime.isModActive('probe.healthy'), JSON.stringify(runtime.getOverview()))
+  const baselineWrites = writes
+  const requiredAccepted = await runtime.activatePack(packDescriptor('probe.required-clash', directory('probe.required-clash')))
+  step('⑫ required tools 撞名：预检拒载且 surface/prompt/tool 未发生半提交', () => {
+    assert.equal(requiredAccepted, false)
+    assert.equal(writes, baselineWrites, '只读预检失败不得写 live surface')
+    assert.equal(runtime.isModActive('probe.required-clash'), false)
+    assert.deepEqual(livePrompts, ['probe.healthy.prompt'])
+    assert.ok(registry.get('probe:healthy'))
+    assert.equal(registry.get('host:clash').execute !== undefined, true)
+    assert.ok(!runtime.hooks.list('session:start').some((entry) => entry.modId === 'probe.required-clash'))
+    const summary = runtime.getOverview().mods.find((mod) => mod.modId === 'probe.required-clash')
+    assert.equal(summary.status, 'rejected')
+    assert.deepEqual(summary.activeAxes, [])
+    assert.equal(summary.contributionCount, 0)
+    assert.ok(summary.reasons.some((reason) => reason.includes('host:clash')))
+    assert.ok(runtime.getOverview().diagnostics.some((entry) => entry.modId === 'probe.required-clash' && entry.code === 'desktop.mod.activation-failed'))
+  })
+  const optionalAccepted = await runtime.activatePack(packDescriptor('probe.optional-clash', directory('probe.optional-clash')))
+  step('⑫ 可选轴的工具冲突仍属 resolve 错误；不伪装为可用 partial', () => {
+    assert.equal(optionalAccepted, false)
+    assert.equal(runtime.getOverview().mods.find((mod) => mod.modId === 'probe.optional-clash').status, 'rejected')
+    assert.equal(writes, baselineWrites)
+  })
+  const failedCommitAccepted = await runtime.activatePack(packDescriptor('probe.commit-error', directory('probe.commit-error')))
+  step('⑫ 意外 sink 提交异常：回放之前完整投影并撤销候选 hooks', () => {
+    assert.equal(failedCommitAccepted, false)
+    assert.ok(registry.get('probe:healthy'))
+    assert.equal(registry.get('probe:commit_error'), undefined)
+    assert.deepEqual(livePrompts, ['probe.healthy.prompt'])
+    assert.ok(!liveSurface.promptSegments.some((segment) => segment.id === 'probe.commit-error.prompt'))
+    assert.ok(!runtime.hooks.list('session:start').some((entry) => entry.modId === 'probe.commit-error'))
+    assert.equal(runtime.getOverview().mods.find((mod) => mod.modId === 'probe.commit-error').status, 'rejected')
+  })
+  const afterAccepted = await runtime.activatePack(packDescriptor('probe.after-error', directory('probe.after-error')))
+  step('⑫ 拒载后健康 pack 继续激活，已有工具与提示词保持可用', () => {
+    assert.equal(afterAccepted, true)
+    assert.ok(registry.get('probe:healthy'))
+    assert.ok(registry.get('probe:after_error'))
+    assert.deepEqual(livePrompts, ['probe.healthy.prompt', 'probe.after-error.prompt'])
+  })
+  fixtures[directory('probe.required-clash')] = fixture('probe.required-clash', 'probe:fixed')
+  fixtures[directory('probe.required-clash')].manifest.agent.engines.velaros = '<0.1.0'
+  const invalidRetryAccepted = await runtime.activatePack(packDescriptor('probe.required-clash', directory('probe.required-clash')))
+  step('⑫ 重试被 Loader 拒载时，显示这次拒载原因', () => {
+    assert.equal(invalidRetryAccepted, false)
+    const summaries = runtime.getOverview().mods.filter((mod) => mod.modId === 'probe.required-clash')
+    assert.equal(summaries.length, 1)
+    assert.ok(summaries[0].reasons.some((reason) => reason.includes('<0.1.0')))
+    assert.ok(!summaries[0].reasons.some((reason) => reason.includes('host:clash')))
+  })
+  fixtures[directory('probe.required-clash')] = fixture('probe.required-clash', 'probe:fixed')
+  const retryAccepted = await runtime.activatePack(packDescriptor('probe.required-clash', directory('probe.required-clash')))
+  step('⑫ 修正冲突后原 Mod 可重试，旧 rejected 结果被当前生效状态取代', () => {
+    assert.equal(retryAccepted, true)
+    assert.equal(runtime.getOverview().mods.find((mod) => mod.modId === 'probe.required-clash').status, 'active')
+    assert.equal(runtime.getOverview().mods.filter((mod) => mod.modId === 'probe.required-clash').length, 1)
+    assert.ok(registry.get('probe:fixed'))
+  })
+  const invalidProvider = {
+    id: 'invalid-batch', kind: 'plugin', label: 'invalid',
+    listTools: () => [
+      { name: 'probe:first_valid', tool: fakeTool('probe:first_valid'), categoryId: 'system' },
+      { name: 'probe:second_invalid', tool: fakeTool('probe:wrong_contract'), categoryId: 'system' },
+    ],
+  }
+  step('⑫ 整 provider 的契约先校验，后项非法不残留前项注册', () => {
+    assert.throws(() => registry.registerProvider(invalidProvider), /契约名不一致/)
+    assert.equal(registry.get('probe:first_valid'), undefined)
+  })
+
+  let broken = false
+  runtime.bindSinks({
+    promptSegments: (segments) => {
+      if (broken) throw new Error('probe: restore failed')
+      if (segments.some((segment) => segment.id === 'probe.commit-error.prompt')) {
+        broken = true
+        throw new Error('probe: commit failed')
+      }
+    },
+  })
+  await assert.rejects(
+    runtime.activatePack(packDescriptor('probe.commit-error', directory('probe.commit-error'))),
+    (error) => error.code === 'MOD_PROJECTION_ROLLBACK_FAILED'
+  )
+  step('⑫ 提交和回放均失败：全局降级可见，不宣称 pack 投影仍可用', () => {
+    const overview = runtime.getOverview()
+    assert.match(overview.degradedReason, /需要重新装配/)
+    assert.ok(overview.diagnostics.some((entry) => entry.code === 'desktop.mod.projection-unavailable'))
+    assert.equal(runtime.isModActive('probe.healthy'), false)
+    assert.equal(runtime.isModActive(BuiltinAgentModId), true)
+    assert.deepEqual(overview.mods.find((mod) => mod.modId === 'probe.healthy').activeAxes, [])
+    assert.ok(!runtime.getSurfaceSnapshot().promptSegments.some((segment) => segment.id === 'probe.healthy.prompt'))
+  })
+  await assert.rejects(
+    runtime.activatePack(packDescriptor('probe.after-error', directory('probe.after-error'))),
+    (error) => error.code === 'MOD_PROJECTION_RECOVERY_REQUIRED'
+  )
+  await assert.rejects(runtime.assemble())
+  step('⑫ 损坏期间阻止增量激活，重装失败保留降级状态', () => {
+    assert.match(runtime.getOverview().degradedReason, /需要重新装配/)
+    assert.equal(runtime.isModActive('probe.healthy'), false)
+  })
+  broken = false
+  await runtime.assemble()
+  step('⑫ 完整重装成功才清除降级，之前健康 pack 再次可用', () => {
+    assert.equal(runtime.getOverview().degradedReason, null)
+    assert.equal(runtime.isModActive('probe.healthy'), true)
+    assert.ok(!runtime.getOverview().diagnostics.some((entry) => entry.code === 'desktop.mod.projection-unavailable'))
+  })
+}
+
+// ─── ⑬：发现阶段失败和跳过事实按 pack 当前尝试报告 ────────────────────────────
+{
+  const id = 'probe.discovery'
+  const pack = packDescriptor(id, `/virtual/${id}`)
+  const manifest = envelope({
+    id, version: '1.0.0', manifestSchemaVersion: 1,
+    engines: { velaros: '*', agent: '*' }, trust: 'bundled-official',
+    contributes: { promptSegments: [{ id: `${id}.prompt`, stability: 'stable', priority: 1, text: 'discovered' }] },
+  })
+  let mode = 'unreadable'
+  const runtime = new DesktopAgentModRuntime({
+    versions: { velarosVersion: '0.3.0', agentApiVersion: '1.0.0', shellVersion: '1.0.0' },
+    reader: {
+      readManifest: () => {
+        if (mode === 'unreadable') throw new Error('probe: manifest unavailable')
+        if (mode === 'envelope-invalid') return { module: { id } }
+        if (mode === 'agent-absent') return { module: manifest.module }
+        return manifest
+      },
+      loadBindings: () => {
+        if (mode === 'bindings-unloadable') throw new Error('probe: bindings unavailable')
+        return undefined
+      },
+    },
+  })
+  const diagnostics = () => runtime.getOverview().diagnostics.filter((entry) => entry.modId === id)
+  const summary = () => runtime.getOverview().mods.find((mod) => mod.modId === id)
+  assert.equal(await runtime.activatePack(pack), false)
+  step('⑬ 清单读取失败进入 overview 的当前拒载原因与原始发现码', () => {
+    assert.equal(summary().status, 'rejected')
+    assert.deepEqual(summary().activeAxes, [])
+    assert.ok(summary().reasons.some((reason) => reason.includes('manifest unavailable')))
+    assert.deepEqual(diagnostics().map((entry) => entry.code), ['mod.pack-unreadable'])
+  })
+  mode = 'bindings-unloadable'
+  assert.equal(await runtime.activatePack(pack), false)
+  step('⑬ 绑定加载失败替换同 pack 上一次发现诊断', () => {
+    assert.equal(summary().status, 'rejected')
+    assert.ok(summary().reasons.some((reason) => reason.includes('bindings unavailable')))
+    assert.deepEqual(diagnostics().map((entry) => entry.code), ['mod.pack-bindings-unloadable'])
+  })
+  mode = 'envelope-invalid'
+  assert.equal(await runtime.activatePack(pack), false)
+  step('⑬ 非法信封展示发现阶段验证原因', () => {
+    assert.equal(summary().status, 'rejected')
+    assert.ok(summary().reasons.length > 0)
+    assert.ok(diagnostics().length > 0)
+    assert.ok(!diagnostics().some((entry) => entry.code === 'mod.pack-bindings-unloadable'))
+  })
+  mode = 'agent-absent'
+  assert.equal(await runtime.activatePack(pack), false)
+  step('⑬ 缺 Agent 节只报告 owner 跳过，不伪装成拒载', () => {
+    assert.equal(summary(), undefined)
+    assert.deepEqual(diagnostics().map((entry) => entry.code), ['mod.pack-agent-section-absent'])
+  })
+  assert.equal(await runtime.activatePack({ ...pack, enabled: false }), false)
+  step('⑬ 用户停用替换跳过原因，不留下此前拒载状态', () => {
+    assert.equal(summary(), undefined)
+    assert.deepEqual(diagnostics().map((entry) => entry.code), ['mod.pack-disabled'])
+  })
+  mode = 'healthy'
+  assert.equal(await runtime.activatePack(pack), true)
+  step('⑬ 修正发现失败后成功激活，旧发现诊断清除', () => {
+    assert.equal(summary().status, 'active')
+    assert.deepEqual(diagnostics(), [])
   })
 }
 

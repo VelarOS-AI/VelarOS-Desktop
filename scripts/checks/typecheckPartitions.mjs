@@ -2,13 +2,16 @@
 // 用途：禁止恢复整仓单 Program 类型检查，并验证每个分区的独立增量缓存。
 
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 
 import { getFullRootScriptCommand } from '../package-scripts/full-root-scripts.mjs'
 import { TypecheckPartitions } from '../typecheck/partitions.mjs'
+import { selectTypecheckPartitions } from '../typecheck/selection.mjs'
 
 const ScriptDirectory = dirname(fileURLToPath(import.meta.url))
 const DesktopRoot = resolve(ScriptDirectory, '../..')
@@ -49,13 +52,18 @@ assert.equal(getFullRootScriptCommand('typecheck'), `${expectedRunner} --changed
 assert.equal(getFullRootScriptCommand('typecheck:all'), `${expectedRunner} --group all`)
 assert.equal(getFullRootScriptCommand('typecheck:node'), `${expectedRunner} --group node`)
 assert.equal(getFullRootScriptCommand('typecheck:web'), `${expectedRunner} --group web`)
+assert.match(getFullRootScriptCommand('release:1.0'), /run\.mjs typecheck:all(?:\s|$)/u)
 
 const packageScripts = readJson('package.json').scripts ?? {}
-assert.match(packageScripts.check ?? '', /run\.mjs typecheck$/u, '常规 check 必须只检查改动分区')
+assert.match(
+  packageScripts.check ?? '',
+  /run\.mjs typecheck$/u,
+  '常规 check 必须使用区分本地与 CI 的入口'
+)
 assert.doesNotMatch(
   packageScripts.check ?? '',
   /typecheck:all/u,
-  '常规 check 不得触发全部类型检查分区'
+  '常规 check 不得硬编码全量入口，选择范围由本地或 CI 上下文决定'
 )
 
 const runnerSource = readFileSync(
@@ -69,16 +77,6 @@ assert.match(
   runnerSource,
   /node_modules\/@typescript\/native\/bin\/tsc/u,
   '类型检查必须优先使用项目内原生编译器'
-)
-assert.match(
-  runnerSource,
-  /changedFiles\.includes\(partition\.config\)/u,
-  '分区配置变更必须命中自身'
-)
-assert.match(
-  runnerSource,
-  /tsconfig\.\$\{partition\.group\}\.json/u,
-  'Node/Web 基础配置变更必须命中对应分组'
 )
 assert.match(runnerSource, /timeout:\s*45_000/u, '单分区必须在 45 秒后停止')
 assert.match(runnerSource, /spawnSync\('nice', \['-n', '10'/u, 'POSIX 类型检查必须低优先级运行')
@@ -96,6 +94,148 @@ for (const command of registeredCommands) {
     false,
     `禁止整仓单 Program 类型检查：${command}`
   )
+}
+
+const prWorkflow = readFileSync(resolve(DesktopRoot, '.github/workflows/pr.yml'), 'utf8')
+assert.match(prWorkflow, /fetch-depth: 0/u, 'PR 差分必须有完整提交历史')
+assert.match(prWorkflow, /TYPECHECK_BASE: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/u)
+assert.match(prWorkflow, /bun run typecheck --base "\$TYPECHECK_BASE"/u, 'PR base 必须传给调度器')
+const nightlyWorkflow = readFileSync(resolve(DesktopRoot, '.github/workflows/nightly.yml'), 'utf8')
+assert.match(nightlyWorkflow, /CI: 'true'/u, 'nightly 必须启用全部分区选择')
+
+// 在独占临时 Git 仓库复现 clean checkout、PR 分叉以及真实删除/重命名；不启动编译器。
+const fixtureRoot = mkdtempSync(resolve(tmpdir(), 'velaros-typecheck-selection-'))
+const namesOf = (partitions) => partitions.map((partition) => partition.name).sort()
+const allNames = namesOf(TypecheckPartitions)
+const fixtureGit = (...args) =>
+  execFileSync('git', args, {
+    cwd: fixtureRoot,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+const writeFixture = (path, content = 'export const value = 1\n') => {
+  const absolutePath = resolve(fixtureRoot, path)
+  mkdirSync(dirname(absolutePath), { recursive: true })
+  writeFileSync(absolutePath, content)
+}
+const commitFixture = () => {
+  fixtureGit('add', '--all')
+  fixtureGit(
+    '-c',
+    'core.hooksPath=/dev/null',
+    '-c',
+    'commit.gpgsign=false',
+    'commit',
+    '-m',
+    'fixture'
+  )
+}
+const selectFixture = (argv = ['--changed'], environment = {}) =>
+  namesOf(selectTypecheckPartitions({ root: fixtureRoot, argv, environment }).partitions)
+try {
+  fixtureGit('init', '--initial-branch=main')
+  fixtureGit('config', 'user.name', 'Typecheck Probe')
+  fixtureGit('config', 'user.email', 'typecheck-probe@example.invalid')
+  writeFixture('src/main/chat/changed.ts')
+  writeFixture('src/main/chat/deleted.ts')
+  writeFixture('src/main/model/renamed.ts')
+  commitFixture()
+  const base = fixtureGit('rev-parse', 'HEAD').trim()
+  assert.deepEqual(selectFixture(), [], '本地干净工作区可跳过')
+  assert.deepEqual(selectFixture(['--changed'], { CI: 'true' }), allNames, 'CI 干净检出必须全分区')
+  assert.deepEqual(selectFixture(['--changed'], { GITHUB_ACTIONS: 'true' }), allNames)
+  assert.deepEqual(selectFixture(['--changed'], { CI: 'false' }), [])
+  assert.deepEqual(selectFixture(['--group', 'all']), allNames, '本地发布入口必须全分区')
+
+  fixtureGit('checkout', '-b', 'pr')
+  writeFixture('src/main/chat/changed.ts', 'export const value = 2\n')
+  commitFixture()
+  assert.deepEqual(selectFixture(), [], '已提交的 PR 在工作区层面是干净的')
+  assert.deepEqual(selectFixture(['--changed', '--base', base], { CI: 'true' }), ['node-chat'])
+
+  // 新文件名含空格、Unicode 与换行，验证 NUL 路径解析不依赖 Git 引号显示。
+  const renamedPath =
+    process.platform === 'win32'
+      ? 'src/renderer/跨分区 空格 renamed.ts'
+      : 'src/renderer/跨分区 空格\nrenamed.ts'
+  mkdirSync(resolve(fixtureRoot, 'src/renderer'), { recursive: true })
+  renameSync(resolve(fixtureRoot, 'src/main/model/renamed.ts'), resolve(fixtureRoot, renamedPath))
+  rmSync(resolve(fixtureRoot, 'src/main/chat/deleted.ts'))
+  assert.deepEqual(selectFixture(), ['node-chat', 'node-core', 'web-app'])
+  fixtureGit('add', '--all')
+  assert.deepEqual(
+    selectFixture(),
+    ['node-chat', 'node-core', 'web-app'],
+    '暂存删除和重命名两端都要检查'
+  )
+  commitFixture()
+  assert.deepEqual(selectFixture(['--base', base], { CI: 'true' }), [
+    'node-chat',
+    'node-core',
+    'web-app',
+  ])
+
+  fixtureGit('checkout', 'main')
+  writeFixture('src/devtools/base-only.ts')
+  commitFixture()
+  fixtureGit('checkout', 'pr')
+  assert.deepEqual(
+    selectFixture(['--base', 'main']),
+    ['node-chat', 'node-core', 'web-app'],
+    'PR 必须使用 merge-base，不能包含基线分支独有改动'
+  )
+
+  writeFixture('src/main/hooks/untracked.ts')
+  assert.deepEqual(selectFixture(), ['node-runtime-services'])
+  assert.deepEqual(selectFixture(['--base', base]), [
+    'node-chat',
+    'node-core',
+    'node-runtime-services',
+    'web-app',
+  ])
+  rmSync(resolve(fixtureRoot, 'src/main/hooks/untracked.ts'))
+
+  for (const [path, expected] of [
+    [
+      'tsconfig.node.json',
+      namesOf(TypecheckPartitions.filter((partition) => partition.group === 'node')),
+    ],
+    [
+      'tsconfig.web.json',
+      namesOf(TypecheckPartitions.filter((partition) => partition.group === 'web')),
+    ],
+    [TypecheckPartitions[0].config, [TypecheckPartitions[0].name]],
+    ['tsconfig.json', allNames],
+    ['tsconfig/new-shared.json', allNames],
+    ['package.json', allNames],
+    ['bun.lock', allNames],
+    ['scripts/typecheck/selection.mjs', allNames],
+    ['src/types/global.d.ts', allNames],
+    ['patches/dependency.patch', allNames],
+    ['src/new-boundary/entry.ts', allNames],
+    ['docs/typecheck.md', []],
+  ]) {
+    writeFixture(path)
+    assert.deepEqual(selectFixture(), expected, `${path} 选择范围不正确`)
+    rmSync(resolve(fixtureRoot, path))
+  }
+  writeFixture('docs/typecheck.md')
+  commitFixture()
+  const docsBase = fixtureGit('rev-parse', 'HEAD~1').trim()
+  assert.deepEqual(
+    selectFixture(['--base', docsBase], { CI: 'true' }),
+    [],
+    '只有文档的 PR 可以跳过'
+  )
+  assert.throws(
+    () => selectFixture(['--base', 'missing-ref']),
+    /Command failed/u,
+    '缺失基线必须报错，不能当作零改动'
+  )
+  assert.throws(() => selectFixture(['--base']), /缺少值/u)
+  assert.throws(() => selectFixture(['--changed', '--group', 'all']), /不能同时指定/u)
+} finally {
+  rmSync(fixtureRoot, { recursive: true, force: true })
 }
 
 process.stdout.write(`typecheck partition gate ok (${TypecheckPartitions.length} partitions)\n`)

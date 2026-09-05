@@ -1,7 +1,4 @@
-import type {
-  ChatAbortRequest,
-  ChatStreamSnapshotRequest,
-} from '@velaros-ai/agent/protocol'
+import type { ChatAbortRequest, ChatStreamSnapshotRequest } from '@velaros-ai/agent/protocol'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ListProviderModelsRequest, ValidateProviderRuntimeRequest } from '@velaros-ai/model'
@@ -24,6 +21,8 @@ import {
   type SidecarChannel,
   SidecarChannelSchemas,
 } from '@velaros/ipc/sidecarChannelSchemas'
+
+import { userFacingError } from '@shared/errors/UserFacingError'
 
 import type { SidecarDomains } from './SidecarComposition'
 import { resolveSidecarAppVersion } from './SidecarHostIdentity'
@@ -84,7 +83,17 @@ class SidecarChannelRouter {
         const request = payload as ChatSaveSessionStateRequest
         // 快照缺席 = 只登记会话存在（与 Electron 侧同解）；写路径自己处理这一档。
         if (request.snapshot) {
-          await domains.chatStateStore.saveSession(request.sessionId, request.snapshot)
+          const receipt = await domains.chatStateStore.saveSession(
+            request.sessionId,
+            request.snapshot
+          )
+          if (receipt.status !== 'committed')
+            throw userFacingError(
+              'STORAGE_WRITE_FAILED',
+              '会话快照未提交。',
+              { key: 'errors.storage.streamRecoveryUnavailable' },
+              { context: { sessionId: request.sessionId, reason: receipt.reason } }
+            )
         }
         return null
       },

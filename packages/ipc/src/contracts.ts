@@ -129,6 +129,7 @@ import type {
   ChatGenerateSuggestionsRequest as DesktopChatGenerateSuggestionsRequest,
   ChatGenerateSuggestionsResponse as DesktopChatGenerateSuggestionsResponse,
   ChatHookSendTaskEvent as DesktopChatHookSendTaskEvent,
+  ChatHookTaskFailureRequest,
   ChatSendRequest as DesktopChatSendRequest,
   ChatSummarizeForHandoffRequest as DesktopChatSummarizeForHandoffRequest,
   ChatTranslateThinkingRequest as DesktopChatTranslateThinkingRequest,
@@ -432,6 +433,7 @@ export type IpcRequestContracts = {
   [IpcChannel.Chat_Send]: IpcRequestContract<DesktopChatSendRequest, void>
   [IpcChannel.Chat_HookBridgeReady]: IpcRequestContract<void, void>
   [IpcChannel.Chat_HookBridgePong]: IpcRequestContract<ChatHookBridgePingEvent, void>
+  [IpcChannel.Chat_HookTaskFailed]: IpcRequestContract<ChatHookTaskFailureRequest, void>
   [IpcChannel.Chat_Abort]: IpcRequestContract<ChatAbortRequest, void>
   [IpcChannel.Chat_TranslateThinking]: IpcRequestContract<
     DesktopChatTranslateThinkingRequest,

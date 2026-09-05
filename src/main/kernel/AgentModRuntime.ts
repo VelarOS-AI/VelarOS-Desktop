@@ -13,10 +13,14 @@ import {
   assembleAgentMods,
   BuiltinAgentModId,
   createAgentModSurfaceSnapshot,
+  discoverAgentModPackages,
 } from '@velaros-ai/agent'
 import type { AgentModContributionAxisName, AgentModDiagnostic } from '@velaros-ai/agent/protocol'
 import { AgentModContributionAxisNames } from '@velaros-ai/agent/protocol'
+import { isEmpty } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 
+import { userFacingError } from '../../shared/errors/UserFacingError'
 import type { ModSkillContributionRecord } from '../agent/skills/ModSkillProvider'
 import type { ModSubAgentTypeContributionRecord } from '../agent/sub-agents/ModSubAgentTypeProvider'
 import type { ModToolContributionRecord } from '../tools/ModToolProvider'
@@ -148,6 +152,8 @@ interface DesktopAgentModLandingContext {
 }
 
 interface DesktopAgentModSinks {
+  /** 只读预检完整候选投影；冲突与契约错误必须在 live 注册表修改前抛出。 */
+  prepare?(projection: DesktopAgentModProjection): void
   /** 一代完整 Surface；类别、空间、执行模式和上下文源必须一起更新。 */
   surface?(snapshot: AgentModSurfaceSnapshot): void
   /** 回本次落地诊断（声明缺绑定 / 声明了未注册的工具类别被兜底归类）。 */
@@ -272,10 +278,17 @@ class DesktopAgentModRuntime {
   private readonly host: AgentModHostProfile
   private readonly reader: AgentModPackReader
   private readonly hostDiagnostics: AgentModDiagnostic[] = []
+  private readonly hostRejections = new Map<string, DesktopAgentModPackSummary>()
+  private readonly hostDiscoveries = new Map<
+    string,
+    { pack: AgentModPackDescriptorLike; diagnostics: readonly AgentModDiagnostic[] }
+  >()
   private readonly landingContext: DesktopAgentModLandingContext
+  private committedProjection: DesktopAgentModProjection
   private sinks: DesktopAgentModSinks = {}
   private assembled = false
   private degradedReason: Nullable<string> = null
+  private projectionFailure: Nullable<string> = null
 
   public constructor(options: {
     versions: DesktopAgentModHostVersions
@@ -299,6 +312,7 @@ class DesktopAgentModRuntime {
       host: this.host,
       ...(options.onDiagnostic ? { onDiagnostic: options.onDiagnostic } : {}),
     })
+    this.committedProjection = this.projectPackContributions()
   }
 
   /** mod 设置分片的只读快照（`ui.settings` 落盘值的运行态读出口）。 */
@@ -323,6 +337,7 @@ class DesktopAgentModRuntime {
 
   /** Synchronous activation truth for policy, context and shell gates. */
   public isModActive(modId: string): boolean {
+    if (this.projectionFailure && modId !== BuiltinAgentModId) return false
     return this.loader
       .getReport()
       .activated.some(
@@ -339,14 +354,14 @@ class DesktopAgentModRuntime {
   public async assemble(
     input: { packs?: readonly AgentModPackDescriptorLike[] } = {}
   ): Promise<DesktopAgentModOverview> {
-    const packs = input.packs ?? []
-    await assembleAgentMods({
-      host: this.host,
-      loader: this.loader,
-      ...(packs.length > 0 ? { packs, reader: this.reader } : {}),
-    })
+    if (!this.isModActive(BuiltinAgentModId))
+      await assembleAgentMods({ host: this.host, loader: this.loader })
     this.assembled = true
-    this.applyProjection()
+    if (this.projectionFailure) this.commitProjection(this.projectPackContributions())
+    // 每个 pack 独立完成预检与提交：一份坏载荷不会把同批健康 pack 一起拒掉。
+    for (const pack of input.packs ?? []) await this.loadPack(pack)
+    this.commitProjection(this.projectPackContributions())
+    this.projectionFailure = null
     return this.getOverview()
   }
 
@@ -359,39 +374,83 @@ class DesktopAgentModRuntime {
   /**
    * 增量装载一个 pack（启用 / 安装的当场生效路径）。
    *
-   * Loader 的 `load()` 在既有注册表之上追加，因此这里只喂这一个 pack、显式关掉 bundled，
+   * Loader 的 `load()` 在既有注册表之上追加，因此这里只发现并装载这一个 pack，
    * 已激活的 mod 不会被重复注册。返回是否真的进了激活表——没进（拒载 / 不含 Agent 轴）
    * 由调用方回落「重启后生效」提示。
    */
   public async activatePack(pack: AgentModPackDescriptorLike): Promise<boolean> {
-    await assembleAgentMods({
-      host: this.host,
-      loader: this.loader,
-      bundled: [],
+    if (this.projectionFailure)
+      throw userFacingError('MOD_PROJECTION_RECOVERY_REQUIRED', this.projectionFailure, {
+        key: 'errors.mod.projectionUnavailable',
+      })
+    return this.loadPack(pack)
+  }
+
+  private async loadPack(pack: AgentModPackDescriptorLike): Promise<boolean> {
+    const discovery = await discoverAgentModPackages({
       packs: [pack],
       reader: this.reader,
     })
+    this.hostRejections.delete(pack.id)
+    if (!isEmpty(discovery.diagnostics))
+      this.hostDiscoveries.set(pack.id, { pack, diagnostics: discovery.diagnostics })
+    else this.hostDiscoveries.delete(pack.id)
     this.assembled = true
-    this.applyProjection()
+    if (isEmpty(discovery.packages)) return false
+    const previousIds = new Set(this.loader.getReport().activated.map((state) => state.modId))
+    // IO 完成后，Loader 注册、宿主预检/提交与失败撤销之间没有 await；候选 hooks 不跨异步边界泄出。
+    this.loader.load(discovery.packages)
+    const added = this.loader.getReport().activated.filter((state) => !previousIds.has(state.modId))
+    try {
+      this.commitProjection(this.projectPackContributions())
+    } catch (error) {
+      if (isEmpty(added)) throw error
+      for (const state of added) {
+        this.loader.deactivate(state.modId)
+        this.hostRejections.set(state.modId, {
+          ...state,
+          status: 'rejected',
+          activeAxes: [],
+          absentAxes: [],
+          unroutedAxes: [],
+          contributionCount: 0,
+          contributionsByAxis: {},
+          reasons: [
+            `宿主落地失败，已撤销该 Mod 的全部贡献；请修正声明或绑定后重新启用：${AppError.getMessage(error)}`,
+          ],
+        })
+      }
+      if (AppError.from(error).code === 'MOD_PROJECTION_ROLLBACK_FAILED') throw error
+      return false
+    }
+    for (const state of added) this.hostRejections.delete(state.modId)
     return this.loader.getReport().activated.some((state) => state.origin === pack.specifier)
   }
 
   /** 停用一个 mod：贡献摘除，持久化数据按孤儿保全语义保留。 */
   public deactivate(modId: string): boolean {
+    if (this.projectionFailure)
+      throw userFacingError('MOD_PROJECTION_RECOVERY_REQUIRED', this.projectionFailure, {
+        key: 'errors.mod.projectionUnavailable',
+      })
+    if (!this.isModActive(modId)) {
+      const discoveryRemoved = this.hostDiscoveries.delete(modId)
+      return this.hostRejections.delete(modId) || discoveryRemoved
+    }
+    const next = partitionSnapshotByOwner(
+      this.loader.snapshot(),
+      (owner) => owner !== BuiltinAgentModId && owner !== modId
+    )
+    // 先验证并落地移除后的完整投影；提交失败时 Loader 与旧投影一同保留。
+    this.commitProjection(projectAgentModSnapshot(next))
     const removed = this.loader.deactivate(modId)
-    if (removed) this.applyProjection()
+    this.hostRejections.delete(modId)
+    this.hostDiscoveries.delete(modId)
     return removed
   }
 
   public getOverview(): DesktopAgentModOverview {
     const report = this.loader.getReport()
-    const rejectedReasons = new Map<string, string[]>()
-    for (const rejection of report.rejected) {
-      const key = rejection.modId ?? rejection.origin
-      const reasons = rejection.diagnostics.map((diagnostic) => diagnostic.message)
-      rejectedReasons.set(key, [...(rejectedReasons.get(key) ?? []), ...reasons])
-    }
-
     const mods: DesktopAgentModPackSummary[] = report.activated.map((state) => ({
       modId: state.modId,
       version: state.version,
@@ -411,7 +470,22 @@ class DesktopAgentModRuntime {
       contributionsByAxis: state.contributionsByAxis,
       reasons: [],
     }))
-    for (const rejection of report.rejected) {
+    if (this.projectionFailure) {
+      for (const mod of mods) {
+        if (mod.modId === BuiltinAgentModId) continue
+        mod.status = 'rejected'
+        mod.activeAxes = []
+        mod.contributionCount = 0
+        mod.contributionsByAxis = {}
+        mod.reasons = [this.projectionFailure]
+      }
+    }
+    const latestRejections = new Map(
+      report.rejected.map((rejection) => [rejection.modId ?? rejection.origin, rejection])
+    )
+    for (const rejection of latestRejections.values()) {
+      if (this.hostDiscoveries.has(rejection.modId ?? rejection.origin)) continue
+      if (mods.some((mod) => mod.modId === (rejection.modId ?? rejection.origin))) continue
       mods.push({
         modId: rejection.modId ?? rejection.origin,
         version: '',
@@ -432,13 +506,64 @@ class DesktopAgentModRuntime {
         reasons: rejection.diagnostics.map((diagnostic) => diagnostic.message),
       })
     }
+    for (const rejection of this.hostRejections.values()) {
+      const index = mods.findIndex((mod) => mod.modId === rejection.modId)
+      if (index >= 0) mods.splice(index, 1)
+      mods.push(rejection)
+    }
+    for (const { pack, diagnostics } of this.hostDiscoveries.values()) {
+      if (report.activated.some((state) => state.modId === pack.id)) continue
+      const reasons = diagnostics
+        .filter(
+          (diagnostic) =>
+            diagnostic.code !== 'mod.pack-disabled' &&
+            diagnostic.code !== 'mod.pack-agent-section-absent'
+        )
+        .map((diagnostic) => diagnostic.message)
+      // 没有 Agent 节和用户停用只是 owner 的跳过事实；读取/信封/绑定错误才是拒载。
+      if (isEmpty(reasons)) continue
+      const index = mods.findIndex((mod) => mod.modId === pack.id)
+      if (index >= 0) mods.splice(index, 1)
+      mods.push({
+        modId: pack.id,
+        version: pack.version,
+        displayName: pack.id,
+        description: '',
+        publisher: '',
+        origin: pack.specifier,
+        source: 'pack',
+        trust: '',
+        permissions: [],
+        status: 'rejected',
+        activeAxes: [],
+        absentAxes: [],
+        unroutedAxes: [],
+        contributionCount: 0,
+        contributionsByAxis: {},
+        reasons,
+      })
+    }
 
     return {
       generation: report.generation,
       assembled: this.assembled,
-      degradedReason: this.degradedReason,
+      degradedReason: this.projectionFailure ?? this.degradedReason,
       mods,
-      diagnostics: [...report.diagnostics, ...this.hostDiagnostics],
+      diagnostics: [
+        ...report.diagnostics,
+        ...this.hostDiagnostics,
+        ...[...this.hostDiscoveries.values()].flatMap((discovery) => discovery.diagnostics),
+        ...this.getUnroutedAxisDiagnostics(),
+        ...(this.projectionFailure
+          ? [{ code: 'desktop.mod.projection-unavailable', message: this.projectionFailure }]
+          : []),
+        ...[...this.hostRejections.values()].map((mod) => ({
+          code: 'desktop.mod.activation-failed',
+          modId: mod.modId,
+          origin: mod.origin,
+          message: mod.reasons.join('\n'),
+        })),
+      ],
     }
   }
 
@@ -458,46 +583,72 @@ class DesktopAgentModRuntime {
 
   /** 当前 generation 的完整 Agent Surface；调用方不得拆轴读 Loader。 */
   public getSurfaceSnapshot(): AgentModSurfaceSnapshot {
-    return createAgentModSurfaceSnapshot(this.loader.snapshot())
+    const snapshot = this.loader.snapshot()
+    return createAgentModSurfaceSnapshot(
+      this.projectionFailure
+        ? partitionSnapshotByOwner(snapshot, (modId) => modId === BuiltinAgentModId)
+        : snapshot
+    )
   }
 
-  private applyProjection(): void {
-    const projection = this.projectPackContributions()
+  private commitProjection(projection: DesktopAgentModProjection): void {
+    this.sinks.prepare?.(projection)
+    let diagnostics: AgentModDiagnostic[]
+    try {
+      diagnostics = this.writeProjection(projection)
+    } catch (error) {
+      // sink 是完整快照替换；意外提交失败时回放上一份完整投影，不能保留新旧轴混装。
+      try {
+        this.writeProjection(this.committedProjection)
+      } catch (rollbackError) {
+        this.projectionFailure = `Mod 投影提交和恢复均失败，宿主注册表需要重新装配：${AppError.getMessage(rollbackError)}`
+        throw userFacingError(
+          'MOD_PROJECTION_ROLLBACK_FAILED',
+          this.projectionFailure,
+          { key: 'errors.mod.projectionUnavailable' },
+          { context: { commitError: AppError.getMessage(error) } }
+        )
+      }
+      throw error
+    }
+    this.committedProjection = projection
     this.hostDiagnostics.length = 0
-    this.recordUnroutedAxisDiagnostics()
+    this.hostDiagnostics.push(...diagnostics)
+  }
+
+  private writeProjection(projection: DesktopAgentModProjection): AgentModDiagnostic[] {
+    const diagnostics: AgentModDiagnostic[] = []
     this.applyAxis('spaces', () => this.sinks.surface?.(projection.surface))
-    // 逐轴隔离：一个轴的落地失败（如工具名撞上 Desktop 原生工具）只废掉该轴并留诊断，
-    // 不牵连其余轴，也不把整次装载拖成失败。
     this.applyAxis('tools', () => {
       // 落点回的诊断并入 overview：轴接住了不等于每条贡献都落了地，差额必须可见。
-      this.hostDiagnostics.push(...(this.sinks.tools?.(projection.tools, projection.surface) ?? []))
+      diagnostics.push(...(this.sinks.tools?.(projection.tools, projection.surface) ?? []))
     })
     this.applyAxis('promptSegments', () =>
       this.sinks.promptSegments?.(projection.surface.promptSegments)
     )
     this.applyAxis('skills', () => {
       // 落点回的诊断并入 overview：轴接住了不等于每条贡献都落了地，差额必须可见。
-      this.hostDiagnostics.push(
-        ...(this.sinks.skills?.(projection.skills, this.landingContext) ?? [])
-      )
+      diagnostics.push(...(this.sinks.skills?.(projection.skills, this.landingContext) ?? []))
     })
     this.applyAxis('subAgentTypes', () => {
-      this.hostDiagnostics.push(...(this.sinks.subAgentTypes?.(projection.subAgentTypes) ?? []))
+      diagnostics.push(...(this.sinks.subAgentTypes?.(projection.subAgentTypes) ?? []))
     })
+    return diagnostics
   }
 
   /**
    * 按 mod 记「未接线轴」诊断。
    *
    * 只挑 {@link DesktopAgentModUnroutedAxes} 那一档：`absentAxes` 里其余成因（将来可能有的
-   * 按信任级/按壳裁剪）不该借用这句话。诊断随每次投影重算，因此停用一个 mod 后它的那几条
+   * 按信任级/按壳裁剪）不该借用这句话。诊断随当前激活表现算，因此停用一个 mod 后它的那几条
    * 当场消失，不会在注册表页留残影。
    */
-  private recordUnroutedAxisDiagnostics(): void {
+  private getUnroutedAxisDiagnostics(): AgentModDiagnostic[] {
+    const diagnostics: AgentModDiagnostic[] = []
     for (const state of this.loader.getReport().activated) {
       for (const axis of state.absentAxes) {
         if (!DesktopAgentModUnroutedAxisSet.has(axis)) continue
-        this.hostDiagnostics.push({
+        diagnostics.push({
           code: 'desktop.mod.axis-unrouted',
           message: `mod「${state.modId}」贡献了 ${axis} 轴，但 Desktop 还没有把这条轴接进任何运行时消费者：本轴的贡献已被裁剪，今天不会生效。`,
           path: `contributes.${axis}`,
@@ -506,19 +657,19 @@ class DesktopAgentModRuntime {
         })
       }
     }
+    return diagnostics
   }
 
   private applyAxis(axis: AgentModContributionAxisName, apply: () => void): void {
     try {
       apply()
     } catch (error) {
-      this.hostDiagnostics.push({
-        code: 'desktop.mod.axis-landing-failed',
-        message: `${axis} 轴投影落地失败，该轴本次不生效：${
-          error instanceof Error ? error.message : String(error)
-        }`,
-        path: `contributes.${axis}`,
-      })
+      throw userFacingError(
+        'MOD_AXIS_LANDING_FAILED',
+        `${axis} 轴投影落地失败：${AppError.getMessage(error)}`,
+        { key: 'errors.mod.projectionUnavailable' },
+        { context: { axis } }
+      )
     }
   }
 }

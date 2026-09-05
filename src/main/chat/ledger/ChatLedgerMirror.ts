@@ -74,6 +74,8 @@ export class ChatLedgerMirror {
   private readonly now: () => number
   private readonly maxOpenSessions: number
   private readonly states = new Map<string, SessionMirrorState>()
+  /** 会话删除后，迟到的保存观察不能再惰性重开旁账本。 */
+  private readonly deletedSessionIds = new Set<string>()
   /** 正在驱逐/关闭的会话 → 其关闭 promise：re-open 必须排在关闭之后，避免双开断言（P1-10）撞车。 */
   private readonly closing = new Map<string, Promise<void>>()
   private readonly telemetry: ChatLedgerMirrorTelemetry = {
@@ -146,9 +148,10 @@ export class ChatLedgerMirror {
    *
    * 影子账本是 append-only 长句柄：删文件时句柄还开着的话，后续一次 append 会把已删文件
    * 在盘上复活（unlink 后 fd 仍可写，Windows 上更直接删不掉），于是「删除会话」把全量转录
-   * 又写回来了。关闭后再镜像会惰性重开——语义与 LRU 驱逐一致，本方法不额外发明状态。
+   * 又写回来了。普通关闭允许惰性重开；删除关闭会在本进程内封闭该会话 ID。
    */
-  public async closeSession(sessionId: string): Promise<void> {
+  public async closeSession(sessionId: string, options: { deleted?: boolean } = {}): Promise<void> {
+    if (options.deleted) this.deletedSessionIds.add(sessionId)
     const state = this.states.get(sessionId)
     if (state) {
       this.states.delete(sessionId)
@@ -381,6 +384,7 @@ export class ChatLedgerMirror {
 
   /** 每会话串行 op 链：投影去重 + append 的读改写必须原子，不能与同会话另一次保存交错。 */
   private enqueue(sessionId: string, op: (open: OpenSession) => Promise<void>): Promise<void> {
+    if (this.deletedSessionIds.has(sessionId)) return Promise.resolve()
     const state = this.ensureState(sessionId)
     state.lastTouchedAt = this.now()
     state.inFlight += 1
