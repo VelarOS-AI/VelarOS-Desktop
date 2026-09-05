@@ -18,7 +18,10 @@ import {
   useProviderModelSettings,
 } from '@hooks/settings/model/useProviderModelSettings'
 import { useI18n } from '@/i18n'
-import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
+import {
+  useCloudFeatureAccess,
+  useCloudManagedModelConfigs,
+} from '@/runtime/account/CloudAccountContext'
 
 interface UseModelSettingsReturn {
   providerCard: {
@@ -36,12 +39,19 @@ export function useModelSettings(): UseModelSettingsReturn {
   const { t } = useI18n()
   const { debugFeaturesEnabled } = useRendererPreferences()
   const cloudFeatures = useCloudFeatureAccess()
+  const managedModels = useCloudManagedModelConfigs()
   const { modelProvider } = useAppConfig()
   const { providerRuntimeConfigs, setProviderRuntimeConfig } = modelProvider
   const { config: cfg, error: chatConfigError, saveState, updateConfig } = useChatConfig()
   const providerPresets = listDesktopModelProviderPresets(providerRuntimeConfigs)
+  const configuredProviderPreset = getDesktopModelProviderPreset(
+    cfg.provider,
+    providerRuntimeConfigs
+  )
   const settingsProvider =
-    cloudFeatures.resolved && !cloudFeatures.managedModel && cfg.provider === 'velar'
+    cloudFeatures.resolved &&
+    configuredProviderPreset.managedByCloud &&
+    !cloudFeatures.managedProviderIds.some((providerId) => providerId === cfg.provider)
       ? (first(
           providerPresets.filter((preset) => !preset.managedByCloud).map((preset) => preset.id)
         ) ?? cfg.provider)
@@ -51,7 +61,7 @@ export function useModelSettings(): UseModelSettingsReturn {
     providerRuntimeConfigs,
     setProviderRuntimeConfig,
     includeDebugProviders: debugFeaturesEnabled,
-    includeManagedProviders: cloudFeatures.managedModel,
+    includeManagedProviders: cloudFeatures.managedProviderIds,
     t,
   })
   const providerPreset = getDesktopModelProviderPreset(
@@ -68,19 +78,35 @@ export function useModelSettings(): UseModelSettingsReturn {
     (provider: ChatProviderId): void => {
       const nextConfig = applyProviderPreset(provider)
       const preset = getDesktopModelProviderPreset(provider, providerRuntimeConfigs)
+      const cloudManagedModel = managedModels.find((entry) => entry.providerId === provider)
+      const defaultModel =
+        cloudManagedModel?.providerId === 'velar-dev'
+          ? (cloudManagedModel.defaultModel ??
+            cloudManagedModel.models.find((model) => model.status === 'available')?.id ??
+            '')
+          : nextConfig.model
       if (preset.managedByCloud) {
         void setProviderRuntimeConfig(provider, {
           enabled: true,
           apiKey: preset.defaultApiKey ?? '',
           baseURL: '',
-          defaultModel: preset.defaultModel,
+          defaultModel,
         })
       }
-      void updateConfig(nextConfig, {
-        persist: 'immediate',
-      })
+      void updateConfig(
+        { ...nextConfig, model: defaultModel },
+        {
+          persist: 'immediate',
+        }
+      )
     },
-    [applyProviderPreset, providerRuntimeConfigs, setProviderRuntimeConfig, updateConfig]
+    [
+      applyProviderPreset,
+      managedModels,
+      providerRuntimeConfigs,
+      setProviderRuntimeConfig,
+      updateConfig,
+    ]
   )
   const handleApiKeyChange = useCallback(
     (value: string): void => {

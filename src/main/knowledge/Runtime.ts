@@ -91,6 +91,7 @@ function resolveKnowledgeEmbeddingRuntime(
     baseURL: runtime?.baseURL ?? '',
     configured:
       !!runtime &&
+      provider !== 'velar-dev' &&
       providerCollection.isRuntimeConfigured({
         runtimeConfig: runtime,
         providerRuntimeConfigs: store.system.providerRuntimeConfigs,

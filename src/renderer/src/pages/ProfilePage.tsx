@@ -37,7 +37,7 @@ import { useI18n } from '@/i18n'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 import {
   formatAccountDate,
-  isVelarModelServiceAuthorized,
+  getAuthorizedCloudManagedModels,
 } from '@/runtime/account/cloudAccountModel'
 import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'
 
@@ -284,7 +284,8 @@ export default function ProfilePage(): ReactElement {
     )
 
   const registeredAt = snapshot.account.registeredAt
-  const managedModelAuthorized = isVelarModelServiceAuthorized(snapshot)
+  const managedModels = getAuthorizedCloudManagedModels(snapshot)
+  const managedModelAuthorized = managedModels.length > 0
   const maximumBucketTokens = Math.max(0, ...overview.buckets.map((bucket) => bucket.totalTokens))
   const activityBuckets = isEmpty(overview.buckets)
     ? []
@@ -356,7 +357,11 @@ export default function ProfilePage(): ReactElement {
                 ? t('account.profileModelAuthorized')
                 : t('account.profileModelUnauthorized')}
             </strong>
-            <span>{t('account.profileVelarModelAccess')}</span>
+            <span>
+              {managedModels.length > 0
+                ? managedModels.map((config) => config.displayName).join(' · ')
+                : t('account.profileVelarModelAccess')}
+            </span>
           </div>
           <div>
             <strong>{registeredAt ? formatAccountDate(locale, registeredAt) : '—'}</strong>

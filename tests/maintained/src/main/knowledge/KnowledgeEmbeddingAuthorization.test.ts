@@ -40,4 +40,8 @@ describe('knowledge embedding authorization', () => {
   test('keeps user-configured vector providers independent from Velar access', () => {
     assert.equal(createRuntime('openai').configured, true)
   })
+
+  test('never treats Velar Dev as an embedding provider', () => {
+    assert.equal(createRuntime('velar-dev', true).configured, false)
+  })
 })

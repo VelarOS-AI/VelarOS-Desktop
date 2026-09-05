@@ -9,11 +9,12 @@ import type { ChatInputSkillOption } from '@velaros-ai/ui/conversation/composer'
 import type { ChatConfig } from '@velaros/ipc'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import {
   buildAvailableProviderModelOptions,
-  getVelarManagedModelSelectionValue,
+  getCloudManagedModelSelectionValue,
   getVelarManagedModelUseCase,
-  parseVelarManagedModelOptionValue,
+  parseCloudManagedModelOptionValue,
   resolveEffectiveProviderModelSelection,
 } from '@utils/model/modelOptions.utils'
 import {
@@ -21,7 +22,7 @@ import {
   subscribeProviderValidation,
 } from '@utils/model/providerValidation.utils'
 import { useI18n } from '@/i18n'
-import { useCloudAccount, useCloudManagedModelConfig } from '@/runtime/account/CloudAccountContext'
+import { useCloudAccount, useCloudManagedModelConfigs } from '@/runtime/account/CloudAccountContext'
 
 import { buildUserSelectableSkillOptions } from './skillWorkspaceScope'
 import { useChatProviderModelCatalog } from './useChatProviderModelCatalog'
@@ -59,8 +60,9 @@ export function useChatComposerOptions({
   workspaceSpace,
 }: UseChatComposerOptionsInput): UseChatComposerOptionsReturn {
   const { t } = useI18n()
+  const { setProviderRuntimeConfig } = useAppConfig().modelProvider
   const { updateManagedModelSelection } = useCloudAccount()
-  const managedModel = useCloudManagedModelConfig()
+  const managedModels = useCloudManagedModelConfigs()
   const providerValidationRevision = useSyncExternalStore(
     subscribeProviderValidation,
     getProviderValidationRevision,
@@ -85,6 +87,9 @@ export function useChatComposerOptions({
     provider: effectiveSelection.provider,
     providerRuntimeConfigs,
   })
+  const managedModel = managedModels.find(
+    (entry) => entry.providerId === effectiveSelection.provider
+  )
   const providerModelOptions = useMemo(
     () =>
       buildAvailableProviderModelOptions({
@@ -92,7 +97,7 @@ export function useChatComposerOptions({
         providerRuntimeConfigs,
         selectedProvider,
         selectedModel,
-        managedModel,
+        managedModels,
         providerCatalogs: providerCatalog ? { [effectiveSelection.provider]: providerCatalog } : {},
         workspaceSpace,
         t,
@@ -100,7 +105,7 @@ export function useChatComposerOptions({
     [
       config,
       effectiveSelection.provider,
-      managedModel,
+      managedModels,
       providerCatalog,
       providerValidationRevision,
       providerRuntimeConfigs,
@@ -111,31 +116,37 @@ export function useChatComposerOptions({
     ]
   )
   const execution: ChatInputExecutionControl = {}
-  const visibleModel =
-    effectiveSelection.provider === 'velar' && managedModel
-      ? getVelarManagedModelSelectionValue(
-          managedModel,
-          getVelarManagedModelUseCase(workspaceSpace),
-          selectedModel
-        )
-      : effectiveSelection.model
+  const visibleModel = managedModel
+    ? getCloudManagedModelSelectionValue(
+        managedModel,
+        getVelarManagedModelUseCase(workspaceSpace),
+        selectedModel
+      )
+    : effectiveSelection.model
   const handleModelSelectionChange = useCallback(
     (provider: ChatProviderId, model: string): void => {
-      const managedSelection =
-        provider === 'velar' ? parseVelarManagedModelOptionValue(model) : undefined
-      if (managedSelection && managedModel) {
+      const providerManagedModel = managedModels.find((entry) => entry.providerId === provider)
+      const managedSelection = providerManagedModel
+        ? parseCloudManagedModelOptionValue(providerManagedModel.providerId, model)
+        : undefined
+      if (managedSelection && providerManagedModel) {
         onModelSelectionChange(provider, managedSelection)
-        void updateManagedModelSelection(managedSelection).catch((error) => {
-          Log.tag('cloud-account').warn('Failed to update the managed model selection', error)
+        void setProviderRuntimeConfig(provider, {
+          enabled: true,
+          defaultModel: managedSelection,
         })
+        if (providerManagedModel.providerId === 'velar')
+          void updateManagedModelSelection(managedSelection).catch((error) => {
+            Log.tag('cloud-account').warn('Failed to update the managed model selection', error)
+          })
         return
       }
       onModelSelectionChange(provider, model)
     },
-    [managedModel, onModelSelectionChange, updateManagedModelSelection]
+    [managedModels, onModelSelectionChange, setProviderRuntimeConfig, updateManagedModelSelection]
   )
   useEffect(() => {
-    if (effectiveSelection.provider === 'velar' || !providerCatalog) return
+    if (managedModel || !providerCatalog) return
     if (visibleModel.trim() && visibleModel.trim().toLowerCase() !== 'auto') return
 
     const providerOptions = providerModelOptions.find(
@@ -147,6 +158,7 @@ export function useChatComposerOptions({
   }, [
     effectiveSelection.provider,
     handleModelSelectionChange,
+    managedModel,
     providerCatalog,
     providerModelOptions,
     visibleModel,

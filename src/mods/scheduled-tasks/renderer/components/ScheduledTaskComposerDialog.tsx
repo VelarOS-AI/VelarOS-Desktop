@@ -72,15 +72,15 @@ import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
 import { formatChatComposerLimitViolation } from '@utils/chat/chatComposerLimits'
 import {
   buildAvailableProviderModelOptions,
-  getVelarManagedModelSelectionValue,
+  getCloudManagedModelSelectionValue,
   getVelarManagedModelUseCase,
-  parseVelarManagedModelOptionValue,
+  parseCloudManagedModelOptionValue,
   resolveEffectiveProviderModelSelection,
 } from '@utils/model/modelOptions.utils'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useI18n } from '@/i18n'
 import { rendererIpc, resolveDroppedFilePath } from '@/ipc'
-import { useCloudAccount, useCloudManagedModelConfig } from '@/runtime/account/CloudAccountContext'
+import { useCloudAccount, useCloudManagedModelConfigs } from '@/runtime/account/CloudAccountContext'
 import { DesktopConversationComposerPortProvider } from '@/runtime/conversation/DesktopConversationComposerPortProvider'
 import { projectPromptFeaturesForConversationUi } from '@/runtime/conversation/projectProductConversationForUi'
 
@@ -815,30 +815,33 @@ function useScheduledTaskModelControls({
   const { t } = useI18n()
   const { updateManagedModelSelection } = useCloudAccount()
   const { config, isSaving } = useChatConfig()
-  const { modelProvider } = useAppConfig()
-  const managedModel = useCloudManagedModelConfig()
+  const { providerRuntimeConfigs, setProviderRuntimeConfig } = useAppConfig().modelProvider
+  const managedModels = useCloudManagedModelConfigs()
   const providerModelOptions = useMemo(
     () =>
       buildAvailableProviderModelOptions({
         config,
-        providerRuntimeConfigs: modelProvider.providerRuntimeConfigs,
+        providerRuntimeConfigs,
         selectedProvider: provider,
         selectedModel: model,
-        managedModel,
+        managedModels,
         workspaceSpace: space,
         t,
       }),
-    [config, managedModel, model, modelProvider.providerRuntimeConfigs, provider, space, t]
+    [config, managedModels, model, provider, providerRuntimeConfigs, space, t]
   )
   const effectiveSelection = useMemo(
     () =>
       resolveEffectiveProviderModelSelection({
         config,
-        providerRuntimeConfigs: modelProvider.providerRuntimeConfigs,
+        providerRuntimeConfigs,
         selectedProvider: provider,
         selectedModel: model,
       }),
-    [config, model, modelProvider.providerRuntimeConfigs, provider]
+    [config, model, provider, providerRuntimeConfigs]
+  )
+  const managedModel = managedModels.find(
+    (entry) => entry.providerId === effectiveSelection.provider
   )
 
   useEffect(() => {
@@ -857,26 +860,32 @@ function useScheduledTaskModelControls({
     return {
       label: t('chat.selectModel'),
       provider: effectiveSelection.provider,
-      model:
-        effectiveSelection.provider === 'velar' && managedModel
-          ? getVelarManagedModelSelectionValue(
-              managedModel,
-              getVelarManagedModelUseCase(space),
-              model
-            )
-          : effectiveSelection.model,
+      model: managedModel
+        ? getCloudManagedModelSelectionValue(
+            managedModel,
+            getVelarManagedModelUseCase(space),
+            model
+          )
+        : effectiveSelection.model,
       providers: providerModelOptions,
       disabled: disabled || isSaving,
       onChange: (nextProvider, nextModel) => {
         const provider = nextProvider as ChatProviderId
-        const managedSelection =
-          provider === 'velar' ? parseVelarManagedModelOptionValue(nextModel) : undefined
-        if (managedSelection && managedModel) {
-          // 具体 VelarOS 模型写入任务，保证不同工作区按各自擅长方向稳定执行。
+        const providerManagedModel = managedModels.find((entry) => entry.providerId === provider)
+        const managedSelection = providerManagedModel
+          ? parseCloudManagedModelOptionValue(providerManagedModel.providerId, nextModel)
+          : undefined
+        if (managedSelection && providerManagedModel) {
+          // 具体 Cloud 模型写入任务，保证不同任务按各自选择稳定执行。
           onModelSelectionChange(provider, managedSelection)
-          void updateManagedModelSelection(managedSelection).catch((error) => {
-            Log.tag('cloud-account').warn('Failed to update the managed model selection', error)
+          void setProviderRuntimeConfig(provider, {
+            enabled: true,
+            defaultModel: managedSelection,
           })
+          if (providerManagedModel.providerId === 'velar')
+            void updateManagedModelSelection(managedSelection).catch((error) => {
+              Log.tag('cloud-account').warn('Failed to update the managed model selection', error)
+            })
           return
         }
         onModelSelectionChange(provider, nextModel)
@@ -888,9 +897,11 @@ function useScheduledTaskModelControls({
     effectiveSelection.provider,
     isSaving,
     managedModel,
+    managedModels,
     onModelSelectionChange,
     providerModelOptions,
     space,
+    setProviderRuntimeConfig,
     t,
     updateManagedModelSelection,
   ])

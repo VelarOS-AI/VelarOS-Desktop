@@ -207,6 +207,94 @@ void describe('CloudAccountService startup request sharing', () => {
     assert.equal(request?.headers?.Authorization, `Bearer ${Session.accessToken}`)
   })
 
+  void test('routes Velar Dev through its isolated authenticated Cloud path', async () => {
+    let captured:
+      | {
+          readonly url: string
+          readonly authorization: Nullable<string>
+          readonly idempotency: Nullable<string>
+        }
+      | undefined
+    const service = createService(
+      async () => Session,
+      async () => Snapshot,
+      (async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+        const headers = new Headers(init?.headers)
+        captured = {
+          url: input instanceof Request ? input.url : input.toString(),
+          authorization: headers.get('authorization'),
+          idempotency: headers.get('idempotency-key'),
+        }
+        return Response.json({ id: 'response-1' })
+      }) as typeof fetch
+    )
+
+    assert.equal(
+      service.getManagedModelBaseUrl('velar-dev'),
+      'https://cloud.example.com/api/v1/velar-dev'
+    )
+    const response = await service.fetchManagedModelForProvider(
+      'velar-dev',
+      'https://cloud.example.com/api/v1/velar-dev/chat/completions',
+      { method: 'POST' }
+    )
+
+    assert.equal(response.status, 200)
+    assert.equal(captured?.url, 'https://cloud.example.com/api/v1/velar-dev/chat/completions')
+    assert.equal(captured?.authorization, `Bearer ${Session.accessToken}`)
+    assert.ok(captured?.idempotency)
+    await assert.rejects(
+      service.fetchManagedModelForProvider(
+        'velar-dev',
+        'https://cloud.example.com/api/v1/model/chat/completions'
+      ),
+      { code: 'SECURITY' }
+    )
+    await assert.rejects(
+      service.fetchManagedModel('https://cloud.example.com/api/v1/velar-dev/chat/completions'),
+      { code: 'SECURITY' }
+    )
+  })
+
+  void test('refreshes the account authorization snapshot after a managed-model 403', async () => {
+    const refreshedSnapshots: CloudAccountSnapshot[] = []
+    let accountRequestCount = 0
+    const service = new CloudAccountService(
+      'https://cloud.example.com/api',
+      'https://velaros.example.com',
+      createHttp(async () => {
+        accountRequestCount += 1
+        return { ...Snapshot, managedModels: [] }
+      }),
+      createTokenStore(async () => Session),
+      async () => undefined,
+      (async (): Promise<Response> => new Response('forbidden', { status: 403 })) as typeof fetch,
+      () => undefined,
+      new CloudSessionAccess(),
+      () => true,
+      (snapshot) => {
+        if (snapshot) refreshedSnapshots.push(snapshot)
+      }
+    )
+
+    const [response, concurrentResponse] = await Promise.all([
+      service.fetchManagedModelForProvider(
+        'velar-dev',
+        'https://cloud.example.com/api/v1/velar-dev/chat/completions'
+      ),
+      service.fetchManagedModelForProvider(
+        'velar-dev',
+        'https://cloud.example.com/api/v1/velar-dev/chat/completions'
+      ),
+    ])
+
+    assert.equal(response.status, 403)
+    assert.equal(concurrentResponse.status, 403)
+    assert.equal(accountRequestCount, 1)
+    assert.equal(refreshedSnapshots.length, 1)
+    assert.deepEqual(refreshedSnapshots[0]?.managedModels, [])
+  })
+
   void test('flushes one coarse anonymous foreground-usage sample', async () => {
     const originalNow = Date.now
     let now = originalNow()

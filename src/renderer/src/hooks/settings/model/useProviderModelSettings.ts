@@ -31,7 +31,7 @@ interface UseProviderModelSettingsOptions {
     patch: Partial<AgentProviderRuntimeConfig>
   ) => Promise<Result<void>>
   includeDebugProviders?: boolean
-  includeManagedProviders?: boolean
+  includeManagedProviders?: readonly ChatProviderId[]
   t: Translate
 }
 
@@ -143,19 +143,19 @@ function buildProviderSettingsOptions({
   selectedProvider,
   providerRuntimeConfigs,
   includeDebugProviders,
-  includeManagedProviders = false,
+  includeManagedProviders = [],
 }: {
   presets: readonly ModelProviderPreset[]
   selectedProvider: ChatProviderId
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   includeDebugProviders: boolean
-  includeManagedProviders?: boolean
+  includeManagedProviders?: readonly ChatProviderId[]
 }): Array<{ value: ChatProviderId; label: string; description: string }> {
   const visiblePresets = presets.filter(
     (preset) =>
       isProviderAvailableForModelSelection(preset.id, providerRuntimeConfigs) &&
       (!preset.debugOnly || includeDebugProviders || preset.id === selectedProvider) &&
-      (!preset.managedByCloud || includeManagedProviders)
+      (!preset.managedByCloud || includeManagedProviders.includes(preset.id))
   )
   const orderedPresets = [
     ...visiblePresets.filter((preset) => !preset.debugOnly),
@@ -174,7 +174,7 @@ export function useProviderModelSettings({
   providerRuntimeConfigs,
   setProviderRuntimeConfig,
   includeDebugProviders = false,
-  includeManagedProviders = false,
+  includeManagedProviders = [],
   t,
 }: UseProviderModelSettingsOptions): UseProviderModelSettingsReturn {
   const [selectedProvider, setSelectedProvider] = useState<ChatProviderId>(initialProvider)

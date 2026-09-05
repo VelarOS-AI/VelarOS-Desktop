@@ -4,7 +4,7 @@
  */
 
 import { useCallback } from 'react'
-import { isBlank, optionalWhenLazy, toNullable } from '@velaros-ai/core'
+import { isBlank, isEmpty, optionalWhenLazy, toNullable } from '@velaros-ai/core'
 import type { ChatNoticeMeta } from '@velaros-ai/ui/conversation'
 
 import {
@@ -15,9 +15,9 @@ import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import {
-  getVelarManagedModelSelectionValue,
+  getCloudManagedModelSelectionValue,
   getVelarManagedModelUseCase,
-  parseVelarManagedModelOptionValue,
+  parseCloudManagedModelOptionValue,
 } from '@utils/model/modelOptions.utils'
 import {
   getCachedProviderValidation,
@@ -26,7 +26,7 @@ import {
   validateProviderRuntimeConfig,
 } from '@utils/model/providerValidation.utils'
 import { useI18n } from '@/i18n'
-import { useCloudManagedModelConfig } from '@/runtime/account/CloudAccountContext'
+import { useCloudManagedModelConfigs } from '@/runtime/account/CloudAccountContext'
 
 interface ProviderPreflightResult {
   notice?: ChatNoticeMeta
@@ -41,7 +41,7 @@ export function useProviderPreflightValidation(): {
   const { providerRuntimeConfigs } = modelProvider
   const { config } = useChatConfig()
   const { currentSession } = useChat()
-  const managedModel = useCloudManagedModelConfig()
+  const managedModels = useCloudManagedModelConfigs()
 
   const validateProviderPreflight = useCallback(async (): Promise<ProviderPreflightResult> => {
     const effectiveProvider = currentSession.selectedProvider ?? config.provider
@@ -69,8 +69,9 @@ export function useProviderPreflightValidation(): {
       effectiveBaseURL
     )
 
-    if (effectiveProvider === 'velar') {
-      if (!managedModel?.enabled || managedModel.models.length !== 1)
+    if (providerPreset.managedByCloud) {
+      const managedModel = managedModels.find((entry) => entry.providerId === effectiveProvider)
+      if (!managedModel?.enabled || isEmpty(managedModel.models))
         return {
           focus: 'provider',
           notice: {
@@ -79,16 +80,18 @@ export function useProviderPreflightValidation(): {
             description: t('chat.modelTierDisabledByAdministrator'),
           },
         }
-      const selectedManagedModelId = parseVelarManagedModelOptionValue(
-        getVelarManagedModelSelectionValue(
+      const selectedManagedModelId = parseCloudManagedModelOptionValue(
+        managedModel.providerId,
+        getCloudManagedModelSelectionValue(
           managedModel,
           getVelarManagedModelUseCase(currentSession.space),
           currentSession.selectedModel
         )
       )
-      const selectedManagedModel = managedModel.routePolicy.models.find(
-        (model) => model.id === selectedManagedModelId
-      )
+      const selectedManagedModel =
+        managedModel.providerId === 'velar'
+          ? managedModel.routePolicy.models.find((model) => model.id === selectedManagedModelId)
+          : managedModel.models.find((model) => model.id === selectedManagedModelId)
       if (!selectedManagedModel || selectedManagedModel.status !== 'available')
         return {
           focus: 'provider',
@@ -158,7 +161,7 @@ export function useProviderPreflightValidation(): {
     currentSession.selectedModel,
     currentSession.selectedProvider,
     currentSession.space,
-    managedModel,
+    managedModels,
     providerRuntimeConfigs,
     t,
   ])

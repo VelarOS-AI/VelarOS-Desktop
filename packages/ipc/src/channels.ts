@@ -31,6 +31,7 @@ export enum IpcChannel {
   Account_OpenWebsitePage = 'account:open-website-page',
   Account_OpenAccountPage = 'account:open-account-page',
   Account_SessionInvalidated = 'account:session-invalidated',
+  Account_SnapshotChanged = 'account:snapshot-changed',
 
   // 外部 Agent 引擎（不要使用已归浏览器扩展桥占用的 ExternalAgent 前缀）
   AgentEngine_Probe = 'agent-engine:probe',

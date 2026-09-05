@@ -106,6 +106,8 @@ export const rendererIpc = {
       openCloudAccountPage: (target) => invokeIpc(IpcChannel.Account_OpenAccountPage, target),
       onCloudAccountSessionInvalidated: (listener) =>
         onIpc(IpcChannel.Account_SessionInvalidated, listener),
+      onCloudAccountSnapshotChanged: (listener) =>
+        onIpc(IpcChannel.Account_SnapshotChanged, listener),
     },
   },
   browser: {

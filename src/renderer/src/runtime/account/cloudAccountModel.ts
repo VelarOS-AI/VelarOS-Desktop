@@ -3,7 +3,10 @@ import type { ModelPricingCatalog } from '@velaros-ai/model/contracts'
 import type {
   CloudAccountPageTarget,
   CloudAccountRewardsSnapshot,
-  CloudManagedModelRoutePolicy,
+  CloudAccountRuntimeStatus,
+  CloudManagedModelConfig,
+  CloudManagedModelProviderId,
+  CloudVelarManagedModelConfig,
   CloudWebsitePageTarget,
 } from '@velaros/ipc'
 import { VelarOSWebsiteOrigins } from '@shared/VelarOSOfficialWebsite'
@@ -34,27 +37,15 @@ export const StandardCloudFeatureAccess: CloudFeatureAccessSnapshot = {
 export interface CloudAccountSnapshot {
   readonly account: CloudAccountIdentity
   readonly features: CloudFeatureAccessSnapshot
-  readonly managedModel?: ManagedModelConfig
+  readonly managedModels?: readonly ManagedModelConfig[]
+  /** Rolling-upgrade fallback for Cloud versions that only expose Velar. */
+  readonly managedModel?: CloudVelarManagedModelConfig
   readonly updatedAt: string
+  readonly runtime?: CloudAccountRuntimeStatus
 }
 
-export interface ManagedModelConfig {
-  readonly enabled: boolean
-  readonly access: 'admin-authorized'
-  readonly providerId: 'velar'
-  readonly displayName: 'VelarOS'
-  readonly managed: true
-  readonly protocol: 'openai-chat-completions'
-  readonly endpointPath: '/v1/model'
-  readonly defaultModel: 'velar/auto'
-  readonly routePolicy: CloudManagedModelRoutePolicy
-  readonly unavailableReason?: 'not-authorized' | 'disabled' | 'not-configured'
-  readonly models: ReadonlyArray<{
-    readonly id: 'velar/auto'
-    readonly label: 'Velar Auto'
-    readonly task: 'auto'
-  }>
-}
+export type ManagedModelConfig = CloudManagedModelConfig
+type VelarManagedModelConfig = CloudVelarManagedModelConfig
 
 export type CloudAccountState =
   | { readonly status: 'loading' }
@@ -88,7 +79,7 @@ export interface CloudAccountBridge {
   getSnapshot(): Promise<CloudAccountSnapshot>
   getRewards(): Promise<CloudAccountRewardsSnapshot>
   getPublicModelCostCatalog(): Promise<ModelPricingCatalog>
-  updateManagedModelSelection(model: string): Promise<ManagedModelConfig>
+  updateManagedModelSelection(model: string): Promise<VelarManagedModelConfig>
   signOut(): Promise<void>
   submitFeedback(input: FeedbackSubmission): Promise<{ readonly id: string }>
   openWebsitePage(target: CloudWebsitePageTarget): Promise<void>
@@ -96,6 +87,7 @@ export interface CloudAccountBridge {
   onSessionInvalidated(
     listener: (event: { readonly reason: 'session-replaced' | 'device-revoked' }) => void
   ): () => void
+  onSnapshotChanged?(listener: (snapshot: CloudAccountSnapshot) => void): () => void
 }
 
 export const CloudAccountPreviewQueryKey = 'accountPreview'
@@ -150,13 +142,49 @@ export const CloudAccountPreviewRewards: CloudAccountRewardsSnapshot = {
   updatedAt: '2026-08-21T08:00:00.000Z',
 }
 
+/** Rolling-upgrade normalization: new Cloud uses `managedModels`, old Cloud only has Velar. */
+export function getCloudManagedModels(
+  snapshot: CloudAccountSnapshot
+): readonly ManagedModelConfig[] {
+  if (snapshot.runtime?.connection === 'offline-grace') return []
+  if (!snapshot.managedModels) return snapshot.managedModel ? [snapshot.managedModel] : []
+  if (
+    snapshot.managedModel &&
+    !snapshot.managedModels.some((config) => config.providerId === 'velar')
+  )
+    return [...snapshot.managedModels, snapshot.managedModel]
+  return snapshot.managedModels
+}
+
+/** Authorization is explicit Cloud data and is never inferred from account roles. */
+function isManagedModelServiceAuthorized(config: ManagedModelConfig): boolean {
+  if (config.unavailableReason === 'not-authorized') return false
+  return (
+    config.enabled ||
+    config.unavailableReason === 'disabled' ||
+    config.unavailableReason === 'not-configured' ||
+    config.unavailableReason === 'catalog-unavailable'
+  )
+}
+
+export function getAuthorizedCloudManagedModels(
+  snapshot: CloudAccountSnapshot
+): readonly ManagedModelConfig[] {
+  return getCloudManagedModels(snapshot).filter(isManagedModelServiceAuthorized)
+}
+
+export function getAuthorizedCloudManagedModel(
+  snapshot: CloudAccountSnapshot,
+  providerId: CloudManagedModelProviderId
+): ManagedModelConfig | undefined {
+  return getAuthorizedCloudManagedModels(snapshot).find(
+    (config) => config.providerId === providerId
+  )
+}
+
 /** Velar 模型服务的授权真值只来自 Cloud 返回的托管模型配置。 */
 export function isVelarModelServiceAuthorized(snapshot: CloudAccountSnapshot): boolean {
-  return (
-    snapshot.managedModel?.enabled === true ||
-    snapshot.managedModel?.unavailableReason === 'disabled' ||
-    snapshot.managedModel?.unavailableReason === 'not-configured'
-  )
+  return !!getAuthorizedCloudManagedModel(snapshot, 'velar')
 }
 
 export function formatAccountDate(locale: string, value: string): string {

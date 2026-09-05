@@ -1,16 +1,22 @@
 import { describe, expect, test } from 'bun:test'
 
-import type { ChatConfig, CloudManagedModelConfig } from '@velaros/ipc'
+import type {
+  ChatConfig,
+  CloudVelarDevManagedModelConfig,
+  CloudVelarManagedModelConfig,
+} from '@velaros/ipc'
 import { DefaultChatConfig } from '@shared/constants/config'
 import { resolveDesktopProviderModel } from '@shared/model/DesktopModelCatalog'
 
 import {
   buildAvailableProviderModelOptions,
+  buildVelarDevManagedModelOptions,
   buildVelarManagedModelOptions,
+  getCloudManagedModelSelectionValue,
   getVelarManagedModelSelectionValue,
 } from '../../../../../../src/renderer/src/utils/model/modelOptions.utils'
 
-const ManagedModel: CloudManagedModelConfig = {
+const ManagedModel: CloudVelarManagedModelConfig = {
   enabled: true,
   access: 'admin-authorized',
   providerId: 'velar',
@@ -64,6 +70,37 @@ const ManagedModel: CloudManagedModelConfig = {
     ],
   },
   models: [{ id: 'velar/auto', label: 'Velar Auto', task: 'auto' }],
+}
+
+const DevManagedModel: CloudVelarDevManagedModelConfig = {
+  enabled: true,
+  access: 'admin-authorized',
+  providerId: 'velar-dev',
+  displayName: 'Velar Dev',
+  managed: true,
+  protocol: 'openai-chat-completions',
+  endpointPath: '/v1/velar-dev',
+  defaultModel: 'velar-dev/Z3B0LTUuNi1zb2w',
+  models: [
+    {
+      id: 'velar-dev/Z3B0LTUuNi1zb2w',
+      label: 'GPT-5.6 Sol',
+      status: 'available',
+      ownedBy: 'openai',
+      pricing: {
+        currency: 'USD',
+        inputUsdPerMillion: 1,
+        outputUsdPerMillion: 4,
+        source: 'velar-dev-config',
+        updatedAt: '2026-09-05T00:00:00.000Z',
+      },
+    },
+    {
+      id: 'velar-dev/Z3B0LWltYWdlLTE',
+      label: 'GPT Image 1',
+      status: 'not-configured',
+    },
+  ],
 }
 
 const translate = (key: string): string => key
@@ -120,6 +157,53 @@ describe('Velar managed model defaults', () => {
     ).not.toContain('velar/embedding')
   })
 
+  test('shows Velar Dev only from the authorized dynamic Cloud catalog', () => {
+    expect(buildVelarDevManagedModelOptions(DevManagedModel, translate)).toEqual([
+      {
+        value: 'velar-dev/Z3B0LTUuNi1zb2w',
+        label: 'GPT-5.6 Sol',
+        disabled: false,
+        description: 'openai',
+      },
+      {
+        value: 'velar-dev/Z3B0LWltYWdlLTE',
+        label: 'GPT Image 1',
+        disabled: true,
+        description: 'chat.modelTierNotConfigured',
+      },
+    ])
+    expect(getCloudManagedModelSelectionValue(DevManagedModel)).toBe('velar-dev/Z3B0LTUuNi1zb2w')
+
+    const config: ChatConfig = {
+      provider: 'openrouter',
+      apiKey: '',
+      baseURL: '',
+      model: '',
+    }
+    const authorized = buildAvailableProviderModelOptions({
+      config,
+      providerRuntimeConfigs: [],
+      selectedProvider: null,
+      selectedModel: '',
+      managedModels: [DevManagedModel],
+      t: translate,
+    })
+    expect(authorized.find((provider) => provider.value === 'velar-dev')).toMatchObject({
+      label: 'Velar Dev',
+      defaultModel: 'velar-dev/Z3B0LTUuNi1zb2w',
+    })
+
+    const unauthorized = buildAvailableProviderModelOptions({
+      config,
+      providerRuntimeConfigs: [],
+      selectedProvider: null,
+      selectedModel: '',
+      managedModels: [ManagedModel],
+      t: translate,
+    })
+    expect(unauthorized.some((provider) => provider.value === 'velar-dev')).toBeFalse()
+  })
+
   test('uses the chat-fetched gateway catalog and removes the auto placeholder', () => {
     const config: ChatConfig = {
       provider: 'openai-compatible-gateway',
@@ -155,9 +239,7 @@ describe('Velar managed model defaults', () => {
       t: translate,
     })
 
-    const gateway = providers.find(
-      (provider) => provider.value === 'openai-compatible-gateway'
-    )
+    const gateway = providers.find((provider) => provider.value === 'openai-compatible-gateway')
     expect(gateway?.defaultModel).toBe('gpt-5.6-sol')
     expect(gateway?.models.map((model) => model.value)).toEqual(['gpt-5.6-sol'])
   })

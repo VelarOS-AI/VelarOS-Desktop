@@ -23,7 +23,12 @@ export interface CloudSoftwareFeatureAccessSnapshot {
 export interface CloudAccountSnapshot {
   account: CloudAccountIdentitySnapshot
   features: CloudSoftwareFeatureAccessSnapshot
-  managedModel?: CloudManagedModelConfig
+  /**
+   * Cloud-managed providers visible to this account. Unauthorized providers are omitted.
+   * `managedModel` remains during the rolling upgrade for older Cloud deployments.
+   */
+  managedModels?: readonly CloudManagedModelConfig[]
+  managedModel?: CloudVelarManagedModelConfig
   updatedAt: string
   /** 仅供 Desktop 展示的连接状态；Cloud 响应本身不包含该字段。 */
   runtime?: CloudAccountRuntimeStatus
@@ -97,7 +102,7 @@ export interface CloudAccountRuntimeResponse {
   offlineLease: CloudSignedOfflineAccountLease
 }
 
-export interface CloudManagedModelConfig {
+export interface CloudVelarManagedModelConfig {
   enabled: boolean
   access: 'admin-authorized'
   providerId: 'velar'
@@ -114,6 +119,38 @@ export interface CloudManagedModelConfig {
     task: 'auto'
   }>
 }
+
+export interface CloudVelarDevManagedModelConfig {
+  enabled: boolean
+  access: 'admin-authorized'
+  providerId: 'velar-dev'
+  displayName: 'Velar Dev'
+  managed: true
+  protocol: 'openai-chat-completions'
+  endpointPath: '/v1/velar-dev'
+  defaultModel?: string
+  unavailableReason?: 'not-authorized' | 'disabled' | 'not-configured' | 'catalog-unavailable'
+  models: ReadonlyArray<{
+    /** Cloud 下发的不透明公开模型 ID。 */
+    id: string
+    label: string
+    status: 'available' | 'not-configured'
+    created?: number
+    ownedBy?: string
+    pricing?: {
+      currency: 'USD'
+      inputUsdPerMillion: number
+      outputUsdPerMillion: number
+      source: 'velar-dev-config'
+      updatedAt: string
+    }
+  }>
+  catalogUpdatedAt?: string
+  catalogStale?: boolean
+}
+
+export type CloudManagedModelProviderId = 'velar' | 'velar-dev'
+export type CloudManagedModelConfig = CloudVelarManagedModelConfig | CloudVelarDevManagedModelConfig
 
 export type CloudManagedModelTier = 'free' | 'lite' | 'balance' | 'pro' | 'extra'
 export type CloudManagedModelUseCase = 'daily' | 'project' | 'browser'

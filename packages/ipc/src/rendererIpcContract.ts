@@ -147,7 +147,7 @@ import type {
   CloudAccountSignInRequest,
   CloudAccountSnapshot,
   CloudFeedbackSubmission,
-  CloudManagedModelConfig,
+  CloudVelarManagedModelConfig,
   CloudWebsitePageTarget,
   DesktopBrowserConfig,
   DesktopBrowserPageLaunchRequest,
@@ -324,13 +324,14 @@ export interface RendererIpcMethodTable {
   getCloudAccountSnapshot: () => Promise<Result<CloudAccountSnapshot>>
   getCloudAccountRewards: () => Promise<Result<CloudAccountRewardsSnapshot>>
   getPublicModelCostCatalog: () => Promise<Result<ModelPricingCatalog>>
-  updateCloudManagedModelSelection: (model: string) => Promise<Result<CloudManagedModelConfig>>
+  updateCloudManagedModelSelection: (model: string) => Promise<Result<CloudVelarManagedModelConfig>>
   submitCloudAccountFeedback: (input: CloudFeedbackSubmission) => Promise<Result<{ id: string }>>
   openCloudWebsitePage: (target: CloudWebsitePageTarget) => Promise<Result<void>>
   openCloudAccountPage: (target: CloudAccountPageTarget) => Promise<Result<void>>
   onCloudAccountSessionInvalidated: (
     listener: (event: { readonly reason: 'session-replaced' | 'device-revoked' }) => void
   ) => () => void
+  onCloudAccountSnapshotChanged: (listener: (snapshot: CloudAccountSnapshot) => void) => () => void
 
   // Chat
   sendChat: (request: DesktopChatSendRequest) => Promise<void>
@@ -853,6 +854,7 @@ export interface RendererIpcApi {
       | 'openCloudWebsitePage'
       | 'openCloudAccountPage'
       | 'onCloudAccountSessionInvalidated'
+      | 'onCloudAccountSnapshotChanged'
     >
   }
   chat: RendererIpcMethodPick<

@@ -87,6 +87,7 @@ export function assembleAccount(deps: {
       currentCloudAccountSnapshot = snapshot
       officialPluginAccess =
         snapshot?.account.membershipLevel === 'ultra' || !!snapshot?.account.administrator
+      if (snapshot) typedIpc.renderer.broadcast(IpcChannel.Account_SnapshotChanged, snapshot)
     },
     {
       appVersion: app.getVersion(),
@@ -193,9 +194,15 @@ export function assembleAccount(deps: {
     currentVersion: app.getVersion(),
     isPackaged: app.isPackaged,
   })
-  velarCloudRuntime.register({
+  velarCloudRuntime.registerProvider('velar', {
     baseURL: cloudAccountService.getManagedModelBaseUrl(),
-    fetch: (input, init) => cloudAccountService.fetchManagedModel(input, init),
+    fetch: (input: string | URL | Request, init?: RequestInit) =>
+      cloudAccountService.fetchManagedModel(input, init),
+  })
+  velarCloudRuntime.registerProvider('velar-dev', {
+    baseURL: cloudAccountService.getManagedModelBaseUrl('velar-dev'),
+    fetch: (input: string | URL | Request, init?: RequestInit) =>
+      cloudAccountService.fetchManagedModelForProvider('velar-dev', input, init),
   })
   const appResourcePluginInstaller = new AppResourcePluginInstaller({
     artifactBase: () => cloudAccountService.getPluginArtifactBaseUrl(),

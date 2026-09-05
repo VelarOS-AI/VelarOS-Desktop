@@ -144,7 +144,7 @@ import type {
   CloudAccountSignInRequest,
   CloudAccountSnapshot,
   CloudFeedbackSubmission,
-  CloudManagedModelConfig,
+  CloudVelarManagedModelConfig,
   CloudWebsitePageTarget,
   DesktopBrowserPageLaunchRequest,
   DesktopBrowserPageNavigationRequest,
@@ -420,7 +420,7 @@ export type IpcRequestContracts = {
   >
   [IpcChannel.Account_UpdateManagedModelSelection]: IpcRequestContract<
     string,
-    Result<CloudManagedModelConfig>
+    Result<CloudVelarManagedModelConfig>
   >
   [IpcChannel.Account_SubmitFeedback]: IpcRequestContract<
     CloudFeedbackSubmission,
@@ -1064,6 +1064,7 @@ export type IpcEventContracts = {
   [IpcChannel.Account_SessionInvalidated]: IpcEventContract<{
     readonly reason: 'session-replaced' | 'device-revoked'
   }>
+  [IpcChannel.Account_SnapshotChanged]: IpcEventContract<CloudAccountSnapshot>
   [IpcChannel.Chat_StreamDelta]: IpcEventContract<ChatStreamDeltaEnvelope>
   [IpcChannel.Chat_StreamEvent]: IpcEventContract<ChatStreamEventEnvelope>
   [IpcChannel.Chat_HookSendTask]: IpcEventContract<DesktopChatHookSendTaskEvent>

@@ -163,7 +163,11 @@ export function resolveOfflineAccountSnapshot(
   }
   const remaining = Math.max(0, payload.maxOfflineActiveSeconds - cache.consumedActiveSeconds)
   return {
-    ...cache.snapshot,
+    account: cache.snapshot.account,
+    features: cache.snapshot.features,
+    updatedAt: cache.snapshot.updatedAt,
+    // 托管模型必须实时验证账户授权和积分；签名 lease 只保留 Desktop 离线能力。
+    managedModels: [],
     runtime: {
       connection: 'offline-grace',
       endpoint: cache.endpoint,

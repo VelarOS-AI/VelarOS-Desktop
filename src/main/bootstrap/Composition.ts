@@ -38,7 +38,7 @@ import { Kernel } from '@velaros-ai/kernel/runtime'
 import { MemoryVectorBackendId } from '@velaros-ai/memory/vector'
 import { createModelKernelModule } from '@velaros-ai/model'
 import type { ModelRuntimeComposition } from '@velaros-ai/model/node'
-import type { AppResourcePluginId } from '@velaros/ipc'
+import type { AppResourcePluginId, CloudAccountSnapshot } from '@velaros/ipc'
 import { app } from 'electron'
 
 import { createDesktopBundledAgentModSelection } from '../../mods'
@@ -105,6 +105,15 @@ import type {
   SystemRuntime,
   WorkspaceRuntime,
 } from './RuntimeTypes'
+
+function isOnlineVelarManagedModelAvailable(snapshot: Nullable<CloudAccountSnapshot>): boolean {
+  if (!snapshot || snapshot.runtime?.connection === 'offline-grace') return false
+  return Boolean(
+    snapshot.managedModels?.some(
+      (managedModel) => managedModel.providerId === 'velar' && managedModel.enabled
+    ) || snapshot.managedModel?.enabled
+  )
+}
 
 /**
  * 主进程依赖组装器。
@@ -216,7 +225,7 @@ class MainComposition {
       this.modelRuntime.providerCollection,
       {
         isManagedModelAvailable: () =>
-          account.getCurrentCloudAccountSnapshot()?.managedModel?.enabled === true,
+          isOnlineVelarManagedModelAvailable(account.getCurrentCloudAccountSnapshot()),
       }
     )
     const knowledgeService = new KnowledgeService(knowledgeRuntime.knowledgeDomainService)
@@ -250,7 +259,7 @@ class MainComposition {
           modelAdapterRegistry: this.modelRuntime.modelAdapterRegistry,
           httpClient,
           isManagedModelAvailable: () =>
-            account.getCurrentCloudAccountSnapshot()?.managedModel?.enabled === true,
+            isOnlineVelarManagedModelAvailable(account.getCurrentCloudAccountSnapshot()),
         })
       : null
     const sessionMemoryCaptureStore = new SessionMemoryCaptureStore(

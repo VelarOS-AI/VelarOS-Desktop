@@ -13,7 +13,13 @@ import type {
   ProviderModelCatalog,
 } from '@velaros-ai/model/contracts'
 
-import type { CloudManagedModelConfig, CloudManagedModelUseCase } from '@velaros/ipc'
+import type {
+  CloudManagedModelConfig,
+  CloudManagedModelProviderId,
+  CloudManagedModelUseCase,
+  CloudVelarDevManagedModelConfig,
+  CloudVelarManagedModelConfig,
+} from '@velaros/ipc'
 import type { ChatConfig } from '@velaros/ipc'
 
 import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
@@ -75,7 +81,7 @@ export function getVelarManagedModelUseCase(
 }
 
 export function getVelarManagedModelSelectionValue(
-  managedModel: CloudManagedModelConfig,
+  managedModel: CloudVelarManagedModelConfig,
   useCase?: CloudManagedModelUseCase,
   sessionModel?: string
 ): string {
@@ -95,7 +101,7 @@ export function getVelarManagedModelSelectionValue(
   return selectedModel ? toVelarManagedModelOptionValue(selectedModel) : managedModel.defaultModel
 }
 
-export function parseVelarManagedModelOptionValue(value: string): string | undefined {
+function parseVelarManagedModelOptionValue(value: string): string | undefined {
   if (!value.startsWith(VelarManagedModelOptionPrefix)) return undefined
   const model = value.slice(VelarManagedModelOptionPrefix.length).trim()
   return model || undefined
@@ -109,7 +115,7 @@ function formatManagedModelPrice(value: number): string {
 }
 
 function buildManagedModelCapabilityLabels(
-  model: CloudManagedModelConfig['routePolicy']['models'][number],
+  model: CloudVelarManagedModelConfig['routePolicy']['models'][number],
   t: Translate
 ): string[] {
   const modalities = new Set(model.inputModalities ?? [])
@@ -130,7 +136,7 @@ function buildManagedModelCapabilityLabels(
 }
 
 function buildManagedModelHelp(
-  model: CloudManagedModelConfig['routePolicy']['models'][number],
+  model: CloudVelarManagedModelConfig['routePolicy']['models'][number],
   pricingDescription: string | undefined,
   t: Translate
 ): string | undefined {
@@ -149,7 +155,7 @@ function buildManagedModelHelp(
 }
 
 export function buildVelarManagedModelOptions(
-  managedModel: CloudManagedModelConfig,
+  managedModel: CloudVelarManagedModelConfig,
   t: Translate,
   useCase?: CloudManagedModelUseCase
 ): ModelSelectOption[] {
@@ -180,6 +186,60 @@ export function buildVelarManagedModelOptions(
               : model.upstreamName,
       }
     })
+}
+
+export function buildVelarDevManagedModelOptions(
+  managedModel: CloudVelarDevManagedModelConfig,
+  t: Translate
+): ModelSelectOption[] {
+  return managedModel.models.map((model) => ({
+    value: model.id,
+    label: model.label,
+    disabled: model.status !== 'available',
+    description:
+      model.status === 'not-configured' ? t('chat.modelTierNotConfigured') : model.ownedBy,
+  }))
+}
+
+export function getCloudManagedModelSelectionValue(
+  managedModel: CloudManagedModelConfig,
+  useCase?: CloudManagedModelUseCase,
+  sessionModel?: string
+): string {
+  if (managedModel.providerId === 'velar')
+    return getVelarManagedModelSelectionValue(managedModel, useCase, sessionModel)
+
+  const candidates = [
+    sessionModel,
+    managedModel.defaultModel,
+    managedModel.models.find((model) => model.status === 'available')?.id,
+  ]
+  return (
+    candidates.find(
+      (candidate): candidate is string =>
+        !!candidate &&
+        managedModel.models.some((model) => model.id === candidate && model.status === 'available')
+    ) ?? ''
+  )
+}
+
+export function parseCloudManagedModelOptionValue(
+  providerId: CloudManagedModelProviderId,
+  value: string
+): string | undefined {
+  return providerId === 'velar'
+    ? parseVelarManagedModelOptionValue(value)
+    : value.trim() || undefined
+}
+
+function buildCloudManagedModelOptions(
+  managedModel: CloudManagedModelConfig,
+  t: Translate,
+  useCase?: CloudManagedModelUseCase
+): ModelSelectOption[] {
+  return managedModel.providerId === 'velar'
+    ? buildVelarManagedModelOptions(managedModel, t, useCase)
+    : buildVelarDevManagedModelOptions(managedModel, t)
 }
 
 function createModelSelectOption(
@@ -306,6 +366,7 @@ function isProviderRuntimeVisibleInChat(
   if (!isProviderRuntimeSelectableInChat(runtimeConfig, providerRuntimeConfigs)) return false
 
   const manifest = getDesktopModelProviderPreset(runtimeConfig.provider, providerRuntimeConfigs)
+  if (manifest.managedByCloud) return true
   const effectiveApiKey = runtimeConfig.apiKey || manifest.defaultApiKey || ''
   if (isBlank(effectiveApiKey)) return false
 
@@ -353,7 +414,7 @@ export function buildAvailableProviderModelOptions({
   providerRuntimeConfigs,
   selectedProvider,
   selectedModel,
-  managedModel,
+  managedModels,
   providerCatalogs = {},
   workspaceSpace,
   t,
@@ -362,7 +423,7 @@ export function buildAvailableProviderModelOptions({
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   selectedProvider: Nullable<ChatProviderId>
   selectedModel: string
-  managedModel?: CloudManagedModelConfig
+  managedModels?: readonly CloudManagedModelConfig[]
   providerCatalogs?: Partial<Record<ChatProviderId, ProviderModelCatalog>>
   workspaceSpace?: WorkspaceSpaceKindValue
   t: Translate
@@ -373,13 +434,26 @@ export function buildAvailableProviderModelOptions({
     selectedProvider,
     selectedModel,
   })
+  const resolvedManagedModels = managedModels ?? []
 
   return listDesktopModelProviderPresets(providerRuntimeConfigs).flatMap(
     (preset): ProviderModelSelectOption[] => {
-      // Velar 是后台授权能力。没有 Cloud 下发的有效配置时必须彻底隐藏，不能回退到
-      // Platform 共享目录，否则会把内部 auto / embedding 别名暴露成用户选项。
-      if (preset.id === 'velar' && (!managedModel || !managedModel.enabled)) return []
-      const runtimeConfig = resolveRuntimeConfig(preset.id, config, providerRuntimeConfigs)
+      const cloudManagedModel = preset.managedByCloud
+        ? resolvedManagedModels.find((entry) => entry.providerId === preset.id)
+        : undefined
+      // Cloud 托管 provider 必须由当前账号快照显式下发并启用；不能从 Platform 的共享
+      // 静态目录回退，否则撤权后仍会暴露内部模型。
+      if (
+        preset.managedByCloud &&
+        (!cloudManagedModel ||
+          !cloudManagedModel.enabled ||
+          cloudManagedModel.unavailableReason === 'not-authorized')
+      )
+        return []
+      const resolvedRuntimeConfig = resolveRuntimeConfig(preset.id, config, providerRuntimeConfigs)
+      const runtimeConfig = cloudManagedModel
+        ? { ...resolvedRuntimeConfig, enabled: true }
+        : resolvedRuntimeConfig
       const isEffectiveSelectionProvider = effectiveSelection.provider === preset.id
       if (
         !isProviderRuntimeVisibleInChat(runtimeConfig, providerRuntimeConfigs) &&
@@ -410,24 +484,23 @@ export function buildAvailableProviderModelOptions({
               (model, index, list) =>
                 isChatModelOptionVisible(model) && list.indexOf(model) === index
             )
-      const baseOptions =
-        preset.id === 'velar' && managedModel
-          ? buildVelarManagedModelOptions(
-              managedModel,
-              t,
-              workspaceSpace ? getVelarManagedModelUseCase(workspaceSpace) : undefined
+      const baseOptions = cloudManagedModel
+        ? buildCloudManagedModelOptions(
+            cloudManagedModel,
+            t,
+            workspaceSpace ? getVelarManagedModelUseCase(workspaceSpace) : undefined
+          )
+        : providerCatalog?.provider === preset.id && !isEmpty(providerCatalog.models)
+          ? providerCatalog.models
+              .filter((entry) => isChatModelOptionVisible(entry.id))
+              .map((entry) => ({
+                value: entry.id,
+                label: entry.label || entry.id,
+                disabled: isFalse(entry.available),
+              }))
+          : modelValues.map((model) =>
+              createModelSelectOption(preset.id, model, t, providerRuntimeConfigs)
             )
-          : providerCatalog?.provider === preset.id && providerCatalog.models.length > 0
-            ? providerCatalog.models
-                .filter((entry) => isChatModelOptionVisible(entry.id))
-                .map((entry) => ({
-                  value: entry.id,
-                  label: entry.label || entry.id,
-                  disabled: entry.available === false,
-                }))
-            : modelValues.map((model) =>
-                createModelSelectOption(preset.id, model, t, providerRuntimeConfigs)
-              )
       const models = buildComposerModelOptions({
         provider: preset.id,
         defaultModel,
@@ -443,16 +516,15 @@ export function buildAvailableProviderModelOptions({
           value: preset.id,
           label: preset.label,
           description: preset.description,
-          defaultModel:
-            preset.id === 'velar' && managedModel
-              ? getVelarManagedModelSelectionValue(
-                  managedModel,
-                  workspaceSpace ? getVelarManagedModelUseCase(workspaceSpace) : undefined,
-                  selectedModel
-                )
-              : isChatModelOptionVisible(defaultModel)
-                ? defaultModel
-                : (models.find((model) => !model.disabled)?.value ?? ''),
+          defaultModel: cloudManagedModel
+            ? getCloudManagedModelSelectionValue(
+                cloudManagedModel,
+                workspaceSpace ? getVelarManagedModelUseCase(workspaceSpace) : undefined,
+                selectedModel
+              )
+            : isChatModelOptionVisible(defaultModel)
+              ? defaultModel
+              : (models.find((model) => !model.disabled)?.value ?? ''),
           models,
         },
       ]

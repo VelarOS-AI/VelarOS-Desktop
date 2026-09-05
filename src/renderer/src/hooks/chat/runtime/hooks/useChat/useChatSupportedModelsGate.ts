@@ -8,11 +8,11 @@ import {
 } from '@shared/model/DesktopModelCatalog'
 import { setChatState } from '@hooks/chat/runtime/models/chatStore'
 import {
-  getVelarManagedModelSelectionValue,
+  getCloudManagedModelSelectionValue,
   getVelarManagedModelUseCase,
-  parseVelarManagedModelOptionValue,
+  parseCloudManagedModelOptionValue,
 } from '@utils/model/modelOptions.utils'
-import { useCloudManagedModelConfig } from '@/runtime/account/CloudAccountContext'
+import { useCloudManagedModelConfigs } from '@/runtime/account/CloudAccountContext'
 
 export function useChatSupportedModelsGateEffect(params: {
   chatProvider: ChatProviderId
@@ -21,7 +21,7 @@ export function useChatSupportedModelsGateEffect(params: {
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
 }): void {
   const { chatProvider, chatModel, isChatConfigReady, providerRuntimeConfigs } = params
-  const managedModel = useCloudManagedModelConfig()
+  const managedModels = useCloudManagedModelConfigs()
 
   useEffect(() => {
     if (!isChatConfigReady) return
@@ -40,20 +40,32 @@ export function useChatSupportedModelsGateEffect(params: {
       let didChange = false
       const sessions = prev.sessions.map((session) => {
         const provider = session.selectedProvider ?? chatProvider
-        if (provider === 'velar' && managedModel) {
-          const selectedModel = session.selectedModel || (chatProvider === 'velar' ? chatModel : '')
+        const providerPreset = getDesktopModelProviderPreset(provider, providerRuntimeConfigs)
+        if (providerPreset.managedByCloud) {
+          const managedModel = managedModels.find((entry) => entry.providerId === provider)
+          if (!managedModel?.enabled) return session
+          const selectedModel =
+            session.selectedModel || (chatProvider === provider ? chatModel : '')
           const useCase = getVelarManagedModelUseCase(session.space)
           const allowedModels = new Set(
-            managedModel.routePolicy.models
-              .filter((model) => model.useCases.includes(useCase))
-              .map((model) => model.id)
+            managedModel.providerId === 'velar'
+              ? managedModel.routePolicy.models
+                  .filter(
+                    (model) => model.status === 'available' && model.useCases.includes(useCase)
+                  )
+                  .map((model) => model.id)
+              : managedModel.models
+                  .filter((model) => model.status === 'available')
+                  .map((model) => model.id)
           )
           if (allowedModels.has(selectedModel)) return session
 
-          const nextSelectedModel = parseVelarManagedModelOptionValue(
-            getVelarManagedModelSelectionValue(managedModel, useCase, selectedModel)
+          const nextSelectedModel = parseCloudManagedModelOptionValue(
+            managedModel.providerId,
+            getCloudManagedModelSelectionValue(managedModel, useCase, selectedModel)
           )
-          if (!nextSelectedModel || nextSelectedModel === selectedModel) return session
+          if (!nextSelectedModel) return session
+          if (nextSelectedModel === selectedModel) return session
 
           didChange = true
           return {
@@ -95,5 +107,5 @@ export function useChatSupportedModelsGateEffect(params: {
           }
         : prev
     })
-  }, [chatModel, chatProvider, isChatConfigReady, managedModel, providerRuntimeConfigs])
+  }, [chatModel, chatProvider, isChatConfigReady, managedModels, providerRuntimeConfigs])
 }

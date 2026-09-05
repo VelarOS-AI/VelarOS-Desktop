@@ -3,6 +3,32 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.51",
+      "releasedAt": "2026-09-05",
+      "title": {
+        "zh": "Velar Dev 授权模型服务",
+        "en": "Authorized Velar Dev models"
+      },
+      "added": {
+        "zh": [
+          "新增与 Velar 并列的 Velar Dev 模型服务；仅管理后台授权的账户可见和选择，模型目录随 Cloud 账户动态更新。",
+          "Velar Dev 的具体模型按工作区或计划任务保存在本地，并通过 Cloud 统一鉴权、积分计费和请求转发。"
+        ],
+        "en": [
+          "Added Velar Dev alongside Velar; it is visible and selectable only for accounts authorized in the admin console, with its model catalog updated dynamically from Cloud.",
+          "Selected Velar Dev models are stored locally per workspace or scheduled task and use Cloud for shared authorization, credit billing, and request routing."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "账户授权刷新后，已打开的工作区会立即同步 Velar Dev 的可用状态和模型列表。"
+        ],
+        "en": [
+          "Open workspaces now synchronize Velar Dev availability and models immediately after account authorization refreshes."
+        ]
+      }
+    },
+    {
       "version": "0.1.50",
       "releasedAt": "2026-09-04",
       "title": {

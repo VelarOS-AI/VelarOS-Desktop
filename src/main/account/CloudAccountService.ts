@@ -14,9 +14,10 @@ import {
   type CloudFeedbackSubmission,
   type CloudGoogleDesktopSession,
   type CloudGoogleDesktopStart,
-  type CloudManagedModelConfig,
+  type CloudManagedModelProviderId,
   type CloudPasswordSession,
   type CloudSoftwareFeatureAccessSnapshot,
+  type CloudVelarManagedModelConfig,
   type CloudWebsitePageTarget,
 } from '@velaros/ipc'
 
@@ -168,6 +169,7 @@ export class CloudAccountService {
   #sessionMutationTail: Promise<void> = Promise.resolve()
   #storedSessionLoad: Nullable<RevisionBoundRequest<Nullable<CloudPasswordSession>>> = null
   #snapshotRequest: Nullable<RevisionBoundRequest<CloudAccountSnapshot>> = null
+  #forbiddenSnapshotRefresh: Nullable<Promise<void>> = null
   #sessionRefresh: Nullable<Promise<CloudPasswordSession>> = null
   #storedSessionLoadAllowed = true
   #googleSignIn: Nullable<Promise<CloudAccountSnapshot>> = null
@@ -386,8 +388,8 @@ export class CloudAccountService {
     }
   }
 
-  public async updateManagedModelSelection(model: string): Promise<CloudManagedModelConfig> {
-    return this.#authorizedJson<CloudManagedModelConfig>('/v1/model/config', {
+  public async updateManagedModelSelection(model: string): Promise<CloudVelarManagedModelConfig> {
+    return this.#authorizedJson<CloudVelarManagedModelConfig>('/v1/model/config', {
       method: 'PATCH',
       body: { model },
     })
@@ -453,9 +455,9 @@ export class CloudAccountService {
     return `${this.#endpoints.currentBaseUrl()}/v1/plugins/`
   }
 
-  public getManagedModelBaseUrl(): string {
+  public getManagedModelBaseUrl(providerId: CloudManagedModelProviderId = 'velar'): string {
     this.#requireConfigured()
-    return `${this.#endpoints.currentBaseUrl()}/v1/model`
+    return `${this.#endpoints.currentBaseUrl()}${this.#managedModelEndpointPath(providerId)}`
   }
 
   /** 读取公开/当前账号可见的 Desktop 当前版本目录，并保留实际命中的可信 Cloud 源站。 */
@@ -540,18 +542,32 @@ export class CloudAccountService {
     input: string | URL | Request,
     init?: RequestInit
   ): Promise<Response> {
+    return this.fetchManagedModelForProvider('velar', input, init)
+  }
+
+  public async fetchManagedModelForProvider(
+    providerId: CloudManagedModelProviderId,
+    input: string | URL | Request,
+    init?: RequestInit
+  ): Promise<Response> {
     const target = new URL(input instanceof Request ? input.url : input.toString())
+    const endpointPath = this.#managedModelEndpointPath(providerId)
     const candidates = await this.#endpoints.candidates()
     const trustedBase = candidates
-      .map((baseUrl) => new URL(`${baseUrl}/v1/model/`))
+      .map((baseUrl) => new URL(`${baseUrl}${endpointPath}/`))
       .find(
         (baseUrl) =>
           target.origin === baseUrl.origin && target.pathname.startsWith(baseUrl.pathname)
       )
     if (!trustedBase) {
-      throw new AppError('SECURITY', 'Velar 模型请求地址不受信任。')
+      throw new AppError(
+        'SECURITY',
+        providerId === 'velar-dev'
+          ? 'Velar Dev 模型请求地址不受信任。'
+          : 'Velar 模型请求地址不受信任。'
+      )
     }
-    const activeBase = new URL(`${this.getManagedModelBaseUrl()}/`)
+    const activeBase = new URL(`${this.getManagedModelBaseUrl(providerId)}/`)
     const activeTarget = new URL(
       `${target.pathname.slice(trustedBase.pathname.length)}${target.search}`,
       activeBase
@@ -565,9 +581,49 @@ export class CloudAccountService {
     const requestInput = input instanceof Request ? new Request(activeTarget, input) : activeTarget
     const response = await this.#fetch(requestInput, { ...init, headers })
     if (response.status === 401) {
-      await this.#throwAuthenticationError(response, lease, 'Velar 模型请求')
+      await this.#throwAuthenticationError(
+        response,
+        lease,
+        providerId === 'velar-dev' ? 'Velar Dev 模型请求' : 'Velar 模型请求'
+      )
+    }
+    if (response.status === 403) {
+      // 管理后台可能刚撤销授权。先刷新 Cloud 快照并广播给已打开 renderer，随后保留
+      // 原始 403 让本次模型调用明确失败，不能回退到另一个 provider。
+      try {
+        await this.#refreshAuthorizationAfterForbiddenResponse()
+      } catch (error) {
+        Log.tag('cloud-account').warn('模型授权被拒绝后刷新账户快照失败', error)
+      }
     }
     return response
+  }
+
+  #managedModelEndpointPath(providerId: CloudManagedModelProviderId): string {
+    return providerId === 'velar-dev' ? '/v1/velar-dev' : '/v1/model'
+  }
+
+  async #refreshAuthorizationAfterForbiddenResponse(): Promise<void> {
+    if (this.#forbiddenSnapshotRefresh) return this.#forbiddenSnapshotRefresh
+    const operation = this.#performForbiddenSnapshotRefresh().finally(() => {
+      if (this.#forbiddenSnapshotRefresh === operation) this.#forbiddenSnapshotRefresh = null
+    })
+    this.#forbiddenSnapshotRefresh = operation
+    return operation
+  }
+
+  async #performForbiddenSnapshotRefresh(): Promise<void> {
+    // 如果已有账户刷新，先让它完成，再强制开始下一轮。这样旧请求不会在撤权快照之后
+    // 才返回并把 renderer 覆盖回过期授权；多个并发 403 则共享同一个后继刷新。
+    const inFlightSnapshot = this.#snapshotRequest?.promise
+    if (inFlightSnapshot) {
+      try {
+        await inFlightSnapshot
+      } catch (error) {
+        Log.tag('cloud-account').warn('等待旧账户快照刷新失败，继续强制刷新授权真值', error)
+      }
+    }
+    await this.getSnapshot()
   }
 
   public async fetchPluginResource(

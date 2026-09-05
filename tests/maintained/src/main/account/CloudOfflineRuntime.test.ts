@@ -27,6 +27,25 @@ const Snapshot: CloudAccountSnapshot = {
     pluginMarketplace: true,
     experimentalFeatures: true,
   },
+  managedModels: [
+    {
+      enabled: true,
+      access: 'admin-authorized',
+      providerId: 'velar-dev',
+      displayName: 'Velar Dev',
+      managed: true,
+      protocol: 'openai-chat-completions',
+      endpointPath: '/v1/velar-dev',
+      defaultModel: 'velar-dev/Z3B0LTUuNg',
+      models: [
+        {
+          id: 'velar-dev/Z3B0LTUuNg',
+          label: 'GPT-5.6',
+          status: 'available',
+        },
+      ],
+    },
+  ],
   updatedAt: '2026-07-14T00:00:00.000Z',
 }
 
@@ -82,6 +101,8 @@ void describe('Cloud offline account runtime', () => {
       new Date('2026-07-15T00:00:00.000Z')
     )
     assert.equal(offline.runtime?.connection, 'offline-grace')
+    assert.deepEqual(offline.managedModels, [])
+    assert.equal(offline.managedModel, undefined)
     assert.equal(offline.runtime?.offlineActiveSecondsRemaining, 210)
     assert.equal(offline.runtime?.revalidationRecommended, true)
   })
