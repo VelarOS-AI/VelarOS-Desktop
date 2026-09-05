@@ -975,5 +975,5 @@ class ToolContextBuilder {
   }
 }
 
-export type { BuildToolContextArgs, CodingContextSignals }
+export type { BuildToolContextArgs }
 export { ToolContextBuilder }

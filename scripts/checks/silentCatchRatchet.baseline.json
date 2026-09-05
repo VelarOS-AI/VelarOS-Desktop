@@ -1,11 +1,14 @@
 {
   "note": "静默吞错逃生口的逐文件棘轮基线。任何一格只准降不准升；清理后跑 `bun run scripts:run check:silent-catch:update` 收紧。",
   "totals": {
-    "escapeComment": 116,
+    "escapeComment": 115,
     "catchToEmptyValue": 97,
     "emptyCatchBlock": 4
   },
   "files": {
+    "src/agent-engines/main/runtime/EngineSessionLedger.ts": {
+      "escapeComment": 1
+    },
     "src/devtools/agent-lab/AttemptRecovery.ts": {
       "catchToEmptyValue": 1
     },
@@ -117,7 +120,7 @@
       "catchToEmptyValue": 1
     },
     "src/main/storage/chat/PayloadStore.ts": {
-      "escapeComment": 3,
+      "escapeComment": 2,
       "catchToEmptyValue": 6
     },
     "src/main/storage/chat/StateStore.ts": {
@@ -147,9 +150,6 @@
     "src/main/storage/kernel/ModPermissionGrantStore.ts": {
       "escapeComment": 1
     },
-    "src/agent-engines/main/runtime/EngineSessionLedger.ts": {
-      "escapeComment": 1
-    },
     "src/mods/browser/main/BrowserUserScriptService.ts": {
       "escapeComment": 1
     },
@@ -161,9 +161,6 @@
     },
     "src/mods/browser/renderer/utils/browser/browserAddress.utils.ts": {
       "escapeComment": 4
-    },
-    "src/plugins/computeruse/main/runtime/ComputerUseReadiness.ts": {
-      "escapeComment": 1
     },
     "src/mods/flagged-tasks/main/runtime/FlaggedTaskService.ts": {
       "escapeComment": 1
@@ -184,9 +181,6 @@
       "catchToEmptyValue": 2
     },
     "src/mods/memory/main/FilesScopeRoots.ts": {
-      "escapeComment": 1
-    },
-    "src/plugins/lancedb/main/MemoryVectorBackend.ts": {
       "escapeComment": 1
     },
     "src/mods/memory/main/storage/SessionMemoryCaptureStore.ts": {
@@ -265,6 +259,9 @@
     "src/mods/system/main/storage/SearchStore.ts": {
       "catchToEmptyValue": 7
     },
+    "src/mods/web-search/main/runtime/WebSearchCredentialStore.ts": {
+      "escapeComment": 1
+    },
     "src/plugins/chatgpt/main/runtime/ExternalAgentBridgeService.ts": {
       "escapeComment": 1
     },
@@ -274,7 +271,10 @@
     "src/plugins/chatgpt/main/storage/ChatGptPluginCredentialStore.ts": {
       "escapeComment": 2
     },
-    "src/mods/web-search/main/runtime/WebSearchCredentialStore.ts": {
+    "src/plugins/computeruse/main/runtime/ComputerUseReadiness.ts": {
+      "escapeComment": 1
+    },
+    "src/plugins/lancedb/main/MemoryVectorBackend.ts": {
       "escapeComment": 1
     },
     "src/renderer/src/components/debug/panel/DebugNetworkRow.tsx": {

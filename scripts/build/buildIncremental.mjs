@@ -364,6 +364,7 @@ function main() {
         outputFingerprint('electron-app', electronOutputs)
       )
     }
+    run('node', ['scripts/build/checkBundleBudgets.mjs'], DesktopRoot)
 
     console.log('完成：Platform、Desktop packages 与 Electron 应用均已是当前输入对应产物。')
   } finally {

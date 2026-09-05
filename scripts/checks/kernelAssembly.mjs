@@ -23,6 +23,7 @@ import { AgentCapability, createAgentKernelModule, KernelBackgroundJobManager } 
 import { BrowserRuntimeCapability, createBrowserKernelModule } from '@velaros-ai/browser/runtime'
 import {
   listRegisteredMemoryStoreBackends,
+  mountMemoryAdapter,
   resolveMemoryDerivedIndexBackends,
   resolveMemoryStoreBackend,
 } from '@velaros-ai/memory/adapter-kernel'
@@ -34,10 +35,7 @@ import { Kernel } from '@velaros-ai/kernel/runtime'
 import { ChatTurnContextFanIn } from '../../src/main/chat/turncontext/FanIn.ts'
 import { resolveDesktopMemoryScope } from '../../src/mods/memory/main/DesktopMemoryScope.ts'
 import { createDesktopMemoryFilesScopeRoots } from '../../src/mods/memory/main/FilesScopeRoots.ts'
-import {
-  createDesktopMemoryStoreRegistry,
-  createResolvedMemoryStorePort,
-} from '../../src/mods/memory/main/StoreRegistry.ts'
+import { createDesktopMemoryStoreRegistry } from '../../src/mods/memory/main/StoreRegistry.ts'
 import { spaceRegistry } from '../../src/shared/capabilities/DesktopCapabilityScopeDescriptors.ts'
 import { WorkspaceSpaceKind as Scope } from '../../src/shared/capabilities/DesktopCapabilityScopes.ts'
 import { resolveTurnContextSourceScopes } from '../../src/shared/capabilities/DesktopTurnContextPolicy.ts'
@@ -364,19 +362,33 @@ step('⑥ 空 scopes 直接拒载，不留「注册成功但恒不投递」的�
     assert.equal(stackedStats.details['derived:probe-vector:stale'], 'yes')
   })
 
-  step('⑦ 装配好的叠加体经解析端口原样递给适配器（不会退化成裸权威层）', () => {
+  step('⑦ 装配好的叠加体经 backend 入口原样递给适配器（不会退化成裸权威层）', () => {
     const layered = createLayeredMemoryStoreBackend({
       authority: authorityBackend(),
       derived: [derivedBackend()],
     })
-    const port = createResolvedMemoryStorePort(layered)
-    assert.deepEqual([...port.preference], [layered.descriptor.id])
-    assert.equal(resolveMemoryStoreBackend(port), layered)
-    // 只有一格：问别的 id 一律落空，端口不会替适配器猜第二个后端。
-    assert.equal(
-      resolveMemoryStoreBackend({ registry: port.registry, preference: ['probe-vector'] }),
-      undefined
-    )
+    const mounted = mountMemoryAdapter({
+      backend: layered,
+      config: {
+        isEnabled: () => false,
+        isBackgroundGrowthEnabled: () => false,
+        allowBatteryGrowth: () => false,
+        isAutomaticDeepRecallEnabled: () => false,
+        isChatCaptureEnabled: () => false,
+        isWorkspaceCaptureEnabled: () => false,
+        isComputerUseCaptureEnabled: () => false,
+        isExecutionCaptureEnabled: () => false,
+      },
+      hostContext: {
+        resolveScope: () => {
+          throw new Error('probe: scope resolution is not expected during assembly')
+        },
+        turnContextScopes: [],
+      },
+    })
+    assert.equal(mounted.store, layered)
+    assert.equal(mounted.storeDescriptor, layered.descriptor)
+    assert.equal(mounted.service, null)
   })
 }
 

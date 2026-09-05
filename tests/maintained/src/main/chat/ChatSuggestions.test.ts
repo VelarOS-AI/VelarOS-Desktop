@@ -80,8 +80,20 @@ void describe('chat suggestion memory scope', () => {
   })
 })
 
+type RecordedSuggestionRequest = Pick<
+  ModelRequestObjectInput,
+  | 'endpoint'
+  | 'model'
+  | 'system'
+  | 'messages'
+  | 'schemaName'
+  | 'maxRetries'
+  | 'modelRequestOptions'
+  | 'abortSignal'
+>
+
 class SuggestionRequestRecorder extends ModelRequestClient {
-  public readonly requests: ModelRequestObjectInput<unknown>[] = []
+  public readonly requests: RecordedSuggestionRequest[] = []
 
   public override async generateObject<TOutput = unknown>(
     request: ModelRequestObjectInput<TOutput>

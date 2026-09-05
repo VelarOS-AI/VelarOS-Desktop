@@ -1193,6 +1193,7 @@ async function publishPlan({
   sourceCommit,
   replaceExisting = false,
   refreshCandidateManifest = false,
+  deferCompletionManifest = false,
 }) {
   const manifestArtifact = await writeCandidateManifest(plan, manifestDirectory)
   const expectedArtifacts = [...plan.artifacts, manifestArtifact]
@@ -1287,7 +1288,9 @@ async function publishPlan({
     })
   }
 
-  if (remoteManifest) {
+  if (deferCompletionManifest) {
+    console.log(`deferred ${plan.tag}/${manifestArtifact.fileName} until catalog publication`)
+  } else if (remoteManifest) {
     console.log(`skip unchanged ${plan.tag}/${manifestArtifact.fileName}`)
   } else if (dryRun) {
     console.log(`[dry-run] would upload ${plan.tag}/${manifestArtifact.fileName} last`)
@@ -1296,7 +1299,37 @@ async function publishPlan({
     console.log(`uploaded ${plan.tag}/${manifestArtifact.fileName} last`)
   }
 
-  return { plan, releaseId: String(release.id), assets: publishedAssets }
+  return {
+    plan,
+    releaseId: String(release.id),
+    assets: publishedAssets,
+    completion: { artifact: manifestArtifact, remoteAsset: remoteManifest },
+  }
+}
+
+async function publishCompletionManifest({ result, client }) {
+  const { artifact, remoteAsset } = result.completion ?? {}
+  if (!artifact) throw new Error(`${result.plan.tag} 缺少 completion manifest`)
+  if (remoteAsset) {
+    console.log(`skip unchanged ${result.plan.tag}/${artifact.fileName}`)
+    return remoteAsset
+  }
+  const release = await client.getReleaseByTag(result.plan.tag)
+  if (!release || release.draft || !release.prerelease) {
+    throw new Error(`${result.plan.tag} 不是 published prerelease candidate，拒绝完成发布`)
+  }
+  const remoteByName = new Map(
+    (await client.listReleaseAssets(release.id)).map((asset) => [asset.name, asset])
+  )
+  const existing = remoteByName.get(artifact.fileName)
+  if (existing) {
+    await verifyRemoteAsset(client, existing, artifact)
+    console.log(`skip unchanged ${result.plan.tag}/${artifact.fileName}`)
+    return existing
+  }
+  const uploaded = await client.uploadAsset(release.id, artifact)
+  console.log(`uploaded ${result.plan.tag}/${artifact.fileName} as completion receipt last`)
+  return uploaded
 }
 
 function canonicalize(value) {
@@ -1453,7 +1486,7 @@ async function publishCloudImportCatalog({
     console.log(`skip unchanged ${result.plan.tag}/${artifact.fileName}`)
   } else {
     await client.uploadAsset(release.id, artifact)
-    console.log(`uploaded ${result.plan.tag}/${artifact.fileName} last`)
+    console.log(`uploaded ${result.plan.tag}/${artifact.fileName} before completion receipt`)
   }
   return catalog
 }
@@ -1608,7 +1641,8 @@ async function run(options) {
         sourceRepository: options.sourceRepository,
         sourceCommit,
         replaceExisting: options.replaceExisting,
-        refreshCandidateManifest: options.finalizeStaged && plan.kind === 'plugin',
+        refreshCandidateManifest: options.finalizeStaged,
+        deferCompletionManifest: true,
       })
     )
   }
@@ -1622,6 +1656,7 @@ async function run(options) {
       signingOptions: catalogSigningOptions,
       replaceExisting: options.replaceExisting,
     })
+    await publishCompletionManifest({ result, client })
   }
 
   const catalog = buildCloudImportCatalog(results, sourceCommit, catalogSigningOptions, {
@@ -1661,6 +1696,7 @@ export {
   loadDesktopReleaseNote,
   parseArguments,
   publishCloudImportCatalog,
+  publishCompletionManifest,
   publishPlan,
   run,
   stagedManifestFileName,

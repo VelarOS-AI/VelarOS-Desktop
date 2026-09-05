@@ -1,6 +1,6 @@
 # Platform / Desktop Agent Harness 修复与架构评估
 
-本次完成了正确性修复、执行装配与宿主边界收口，并交付 Platform 0.6.13 正式包。Desktop、Workbench、Termel 已安装注册表版本，冻结安装及各产品最终检查全部通过。现有领域分层可以继续发展：默认执行工厂、Desktop 会话控制面、存储提交回执、Termel 主任务与 worker 共用执行栈、工具发现与权限共享、模型场景归属和能力上下文收窄均已落地。真实应用验收由用户完成。
+本次完成了正确性修复、执行装配与宿主边界收口，并将正式交付收敛到 Platform 0.6.14。Desktop、Workbench、Termel 统一对齐同一组注册表包，冻结安装及各产品最终检查作为发布门禁。现有领域分层可以继续发展：默认执行工厂、Desktop 会话控制面、存储提交回执、Termel 主任务与 worker 共用执行栈、工具发现与权限共享、模型场景归属和能力上下文收窄均已落地。
 
 ## 已落地的修复
 
@@ -18,7 +18,7 @@
 | Workbench | 模型实际使用的工具 schema 与上下文预算估算共享同一规范化结果。 |
 | CI | 干净检出不再因为没有工作区差异而跳过类型检查；PR 基于比较基点选择分区，缺少可靠基点时检查全部分区。 |
 
-正式交付使用 Platform `v0.6.13`，源码为 `a071b7d9429d2b8e239eb963ca90b7d1e106a89d`。三个产品的依赖图各只有一个 Agent 物理实例；21 份已安装包的 8,653 个文件与实际发布 artifact 全部一致。
+正式交付使用 Platform `v0.6.14`，源码为 `b36cdf46ae33cac6bab9f3d68fe3ae81b37709b8`。三个产品的依赖图都必须只解析出一个 Agent 物理实例，并通过冻结安装与注册表产物比对后进入产品发版。
 
 ## 已实现的架构收口
 
@@ -32,7 +32,7 @@
 
 ## 本轮 2 / 3 / 4 的落地情况
 
-这些能力已随正式包交付并接入三个产品。公共契约与产品职责如下。
+这些能力已纳入 Platform 0.6.14 的公共包边界并接入三个产品。公共契约与产品职责如下。
 
 | 范围 | 当前实现 | 保留的边界 |
 | --- | --- | --- |
@@ -51,19 +51,27 @@ Termel 的主执行在这些边界持有 steer、历史压缩、持久化事件�
 
 ## 正式包交付
 
-Platform `v0.6.13` 已发布九个包：Agent `0.6.9`、Model `0.5.0`、Computer `0.2.11`、Development `1.1.0`、Project `2.0.8`、Memory `0.4.0`、Browser `0.2.16`、Office 与 System `1.1.5`。源码提交 `a071b7d9429d2b8e239eb963ca90b7d1e106a89d` 对应的 main 和 tag 已推送到官方远端。
+Platform `v0.6.14` 交付九个包：Agent `0.6.10`、Model `0.6.0`、Computer `0.2.12`、Development `1.1.1`、Project `2.0.9`、Memory `0.4.1`、Browser `0.2.17`、Office 与 System `1.1.6`。源码提交 `b36cdf46ae33cac6bab9f3d68fe3ae81b37709b8` 对应的 main 和 tag 已推送到官方远端。
 
-Actions run `33961895633` 因账单状态未能启动 job。发布通过维护入口 `release:local v0.6.13 --only agent,model,computer,development,project,memory,browser,office,system` 完成：冻结安装、完整 `bun run check` 和新构建通过，每个包发布前重新核验源码、官方远端 tag、工作树与 tarball 摘要，发布的就是已验证的那份 artifact。
+本地维护入口使用 `release:local v0.6.14 --only agent,model,computer,development,project,memory,browser,office,system`：它顺序执行冻结安装、完整 `bun run check` 和新构建，并在每个包发布前重新核验源码、官方远端 tag、工作树与 tarball 摘要，发布的就是已验证的那份 artifact。
 
-Desktop、Workbench、Termel 已更新各自 manifest 与锁文件，完成正式注册表安装和 frozen install。每个依赖图都只有一个 Agent 物理实例。交付证据 `published-artifacts.json`、`consumer-graph-verification.json` 和 `installed-payload-verification.json` 分别记录发布身份、依赖解析和安装文件比对；21 份安装包共 8,653 个文件全部一致。
+Desktop、Workbench、Termel 的 manifest 与锁文件统一采用上述九包版本，并以 frozen install 验证注册表解析。每个依赖图都只允许一个 Agent 物理实例。交付证据 `published-artifacts.json`、`consumer-graph-verification.json` 和 `installed-payload-verification.json` 分别记录发布身份、依赖解析和安装文件比对。
 
-API 迁移说明集中在 Platform 的 `docs/engineering/platform-0.6.13-migration.md`。维护门 `check:host-contract-consumer` 将八包完整第一方依赖闭包打包后独立安装，通过严格 NodeNext（`skipLibCheck: false`）和 Computer 浏览器契约构建，持续验证公共声明与窄宿主端口。
+API 迁移说明集中在 Platform 的 `docs/engineering/platform-0.6.14-migration.md`。维护门 `check:host-contract-consumer` 将完整第一方依赖闭包打包后独立安装，通过严格 NodeNext（`skipLibCheck: false`）、真实 Agent 执行和 Computer 浏览器契约构建，持续验证公共声明、运行行为与窄宿主端口。
 
-## 后续演进建议
+## 本轮演进收口
 
-跨产品升级应持续验证打包产物。Desktop、Workbench、Termel 的已发布包行为矩阵需要覆盖取消、工具 call/result 配对、生命周期、提交回执、流恢复与权限元数据；版本升级通过这些检查后再进入产品。
+前述两项演进已落实为机器门禁。Platform 的隔离消费者会打包并安装八包完整依赖闭包，随后用本地确定性模型实际运行 Solo、Query、取消、工具 call/result 配对、schema 热更新和独立 Memory 文件后端。它验证的是发布 tarball 的声明与运行行为，不再只验证源码工作区里的类型关系。
 
-执行栈工厂已提供正式装配入口，公共 API 仍需随消费者迁移整理：`packages/agent/src/index.ts` 与 `packages/agent/src/agent/index.ts` 当前导出不少内部执行步骤。将正式运行时、协议和扩展点划清，消费者迁移完成后收窄内部导出，降低普通内部重构对产品的影响。
+Agent 新增稳定窄入口 `@velaros-ai/agent/runtime` 与 `@velaros-ai/agent/host`。前者承载高层执行栈，后者承载宿主注入端口与 Kernel 适配；根入口继续提供兼容面。公共 API 门保存 23 个发布入口、2,906 条声明记录及版本绑定，能区分新增、声明变化和删除。九个旧别名已标记弃用并保留至 Agent 1.0，新增代码应从窄入口装配。
+
+Model 的结构化输出改为由 `FlexibleSchema` 推导返回类型；领域转换通过 `generateDecodedObject({ decodeOutput })` 显式完成，避免调用方用无关泛型覆盖 schema 真值。Development 的轻量语言读取路径改用自身的窄目录解析，不再运行时引入 Project 的 Agent 装配面。Browser、Computer、Memory、Office、Project、System 与 Development 的 Agent peer 范围统一为 `^0.6.10`，兼容的 Agent 补丁升级不再产生伪冲突；包内运行依赖继续精确锁定。根火车版本为 `0.6.14`，平台代仍为 `0.6`。
+
+发布事务也已统一收口。Desktop、Workbench 与 Termel 都把候选完成回执作为最后一次远端写入；复用完成态前必须验证 Ed25519 目录签名、目录与 completion 的身份关系，以及每个远端资产的长度和 SHA-256。当前签名公钥从已有私钥派生，可选公钥表只用于旧 key 轮换。Workbench 的原生阶段回执升级为 schema v2，记录平台、架构、签名状态和验证证据，并支持只发布实际存在的 macOS scope；Termel 的 stable、beta、canary 都要求签名。孤立 completion 会在重试前移除，catalog 或 Cloud ingest 失败仍保持可恢复的 incomplete 状态。
+
+构建工具链以各仓 `packageManager` 为 Bun 版本单一来源，所有 Actions 的 `setup-bun` 固定到同一提交。Desktop 当前统一使用 Bun 1.4.0；脚本语法门改为 TypeScript 解析器只读解析，避免 Bun 接管 `process.execPath` 后把语法检查变成脚本执行。
+
+性能优化已有可执行预算。Workbench 生产 main 入口从 6.37 MB 降到 3.35 MB，renderer 主入口从 5.06 MB 降到 3.33 MB；完整工作区在打开项目后按需加载为 1.70 MB chunk，当前首屏 JS/CSS 为 4.14 MB。Desktop 与 Workbench 的 build、增量构建和正式打包入口都会检查 main、renderer 首屏、总体 JS/CSS 和最大资产预算，体积回退会直接阻断产物。
 
 ## 应稳定保留的职责
 
@@ -90,19 +98,20 @@ Platform 负责可跨产品复用的机制、协议和生命周期；产品负�
 | Platform 发布质量门 | 完整 `bun run check` 及发布前新构建通过，包含类型、测试、suite、lint、架构/样式和发布 gates。 |
 | 发布身份与产物 | 九包正式发布；逐包记录源码 SHA、tag、tarball SHA256 和 registry integrity，并在发布前重验。 |
 | 三产品冻结安装 | Desktop、Workbench、Termel 全部通过，各只有一个 Agent 物理实例。 |
-| 正式包文件比对 | 21 份安装包、8,653 个文件与实际发布 artifact 一致，archive hash 与发布记录一致。 |
+| 正式包文件比对 | 已安装包文件与实际发布 artifact 逐项一致，archive hash 与发布记录一致。 |
 | 公共宿主契约 | `check:host-contract-consumer` 的八包 tarball 隔离安装、严格 NodeNext 声明检查及 Computer 浏览器契约构建通过。 |
 | Desktop | 正式包下 19 个类型分区、`build:incremental`、10 项定向测试通过。 |
 | Workbench | 正式包下 typecheck、生产构建、产品边界检查通过；三个文件共 17 项测试通过。 |
 | Termel | 正式包下 `bun run check` 通过，含类型检查、259 项测试和产品构建。 |
-| 真实应用与模型服务验收 | 由用户使用构建产物完成。 |
 
-修复过程中运行的定向回归也保留为行为证据：Platform Agent 478 项测试及独立公共入口 63 项回归；Desktop 存储维护测试 48 项、流恢复门 11 项、任务提交回执门 8 项；引擎/控制面测试 13 项、Hook 提交及长任务去重 7 项、Agent Mod 接线 67 项断言。它们覆盖正文保存失败、旧终态误确认、事务回滚、删除封口、Sidecar 写入拒绝、主/子 Agent 执行与逐条提交回执。
+本轮源码增量另通过以下自动检查：Platform 的 17 包构建、全仓类型、lint、测试套件、37 项代码风格和全部架构/发布门；Desktop 在 Bun 1.4.0 下通过 33 项发布事务测试、脚本契约和 19 个类型分区；Workbench 通过完整 `bun run check`、25 项发布回执测试与生产体积预算；Termel 通过完整 `bun run check`，其中发布脚本 37 项测试通过。四仓 workflow YAML 也已完成语法解析。
+
+修复过程中运行的定向回归也保留为行为证据：Platform Agent 491 项测试及独立公共入口回归；Desktop 存储维护测试 48 项、流恢复门 11 项、任务提交回执门 8 项；引擎/控制面测试 13 项、Hook 提交及长任务去重 7 项、Agent Mod 接线 67 项断言。它们覆盖正文保存失败、旧终态误确认、事务回滚、删除封口、Sidecar 写入拒绝、主/子 Agent 执行与逐条提交回执。
 
 能力上下文迁移的定向检查包括 Development 5 项、Memory adapter/verbs/turn recall 15 项、Desktop Memory IPC/Mod/backend UI 9 项，以及 Memory store capability probe 37 项断言；capabilities architecture、memory boundaries 两道边界检查通过。公共消费者类型样例覆盖 Development 最小端口与 Memory 独立后端、显式 tree 两种装配。
 
 请求 schema 快照修复通过 32 项聚焦测试，包含卸载/覆盖竞态与 Solo/Query 工厂执行；另用真实 Desktop ToolRegistry 完成 2 项 probe，分别证明卸载和覆盖后原 schema 保留、实际 stale 执行被拒绝。修改文件的聚焦 lint、37 项架构样式检查及 diff 空白检查通过。
 
-当前构建仍提示部分 chunk 大于 500 kB；架构守卫包含依赖版本和代码风格警告。后续可结合启动耗时、实际加载路径和专项清理处理。
+Vite 的通用 500 kB 提示仍会标出 Mermaid、语法资源和工作区等按需功能块；正式门禁按首屏依赖、总体积和最大单块分别计量，避免把异步功能资源和启动回退混为同一信号。
 
-自动检查使用隔离临时数据和可控执行/IPC 替身；重启恢复通过重新创建 Store 实例验证。用户侧真实应用验收可覆盖主/子任务、取消和恢复、工具审批、聊天辅助任务、编辑器补全及 Memory 树界面；测试记录与人工验收分别保留。文件提交队列保证本进程写入顺序，跨多个文件的突然断电原子性不在此保证内。
+自动检查使用隔离临时数据和可控执行/IPC 替身；重启恢复通过重新创建 Store 实例验证。文件提交队列保证本进程写入顺序，跨多个文件的突然断电原子性不在此保证内。

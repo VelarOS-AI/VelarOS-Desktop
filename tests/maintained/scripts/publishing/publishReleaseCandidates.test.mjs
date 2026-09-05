@@ -18,6 +18,7 @@ import {
   loadDesktopReleaseNote,
   parseArguments,
   publishCloudImportCatalog,
+  publishCompletionManifest,
   publishPlan,
   stagePlan,
   validateSourceCommit,
@@ -516,6 +517,77 @@ describe('release candidate publisher', () => {
     )
   })
 
+  test('refreshes stale staged Desktop completion before catalog publication', async () => {
+    const root = await temporaryRoot()
+    const installers = join(root, 'installers')
+    const manifests = join(root, 'manifests')
+    await writeFileWithParents(
+      join(installers, 'velaros-installer-darwin-arm64', 'VelarOS-2.0.3.dmg'),
+      'same-notarized-binary'
+    )
+    const plan = await buildSoftwarePlan({
+      installersDirectory: installers,
+      version: '2.0.3',
+      channel: 'stable',
+    })
+    const client = new FakeGitHubClient()
+    await publishPlan({
+      plan,
+      client,
+      manifestDirectory: manifests,
+      dryRun: false,
+      sourceRepository: 'VelarOS-AI/VelarOS-Desktop',
+      sourceCommit: 'a'.repeat(40),
+    })
+
+    const [artifact] = plan.artifacts
+    applyAttestations([plan], {
+      schemaVersion: 1,
+      artifacts: {
+        [artifact.fileName]: {
+          sha256: artifact.sha256,
+          signatureStatus: 'notarized',
+        },
+      },
+    })
+    const result = await publishPlan({
+      plan,
+      client,
+      manifestDirectory: manifests,
+      dryRun: false,
+      sourceRepository: 'VelarOS-AI/VelarOS-Desktop',
+      sourceCommit: 'a'.repeat(40),
+      refreshCandidateManifest: true,
+      deferCompletionManifest: true,
+    })
+
+    assert.ok(client.deletes.includes('candidate-desktop-v2.0.3-stable.json'))
+    assert.equal(client.deletes.includes(artifact.fileName), false)
+    assert.equal(
+      client.assets.some(({ name }) => name === 'candidate-desktop-v2.0.3-stable.json'),
+      false
+    )
+
+    const { privateKey } = generateKeyPairSync('ed25519')
+    await publishCloudImportCatalog({
+      result,
+      client,
+      manifestDirectory: manifests,
+      sourceCommit: 'a'.repeat(40),
+      signingOptions: {
+        privateKeyBase64: privateKey
+          .export({ format: 'der', type: 'pkcs8' })
+          .toString('base64'),
+        keyId: 'release-fixture',
+      },
+    })
+    await publishCompletionManifest({ result, client })
+    assert.deepEqual(client.uploads.slice(-2), [
+      'catalog-desktop-v2.0.3-stable.json',
+      'candidate-desktop-v2.0.3-stable.json',
+    ])
+  })
+
   test('keeps a Desktop version on the channel embedded by its installer build', async () => {
     const root = await temporaryRoot()
     const installers = join(root, 'installers')
@@ -935,6 +1007,90 @@ describe('release candidate publisher', () => {
     assert.deepEqual(client.uploads, ['catalog-desktop-v6.1.0-stable.json'])
     assert.equal(catalog.attestation.keyId, 'release-2026-01')
     assert.equal(catalog.artifacts[0].assetId, '610')
+  })
+
+  test('publishes the signed catalog before the completion receipt and resumes after failure', async () => {
+    const root = await temporaryRoot()
+    const installers = join(root, 'installers')
+    const manifests = join(root, 'manifests')
+    await writeFileWithParents(
+      join(installers, 'velaros-installer-darwin-arm64', 'VelarOS-6.2.0.dmg'),
+      'notarized-candidate'
+    )
+    const plan = await buildSoftwarePlan({
+      installersDirectory: installers,
+      version: '6.2.0',
+      channel: 'stable',
+    })
+    const [artifact] = plan.artifacts
+    applyAttestations([plan], {
+      schemaVersion: 1,
+      artifacts: {
+        [artifact.fileName]: {
+          sha256: artifact.sha256,
+          signatureStatus: 'notarized',
+        },
+      },
+    })
+    const client = new FakeGitHubClient()
+    const result = await publishPlan({
+      plan,
+      client,
+      manifestDirectory: manifests,
+      dryRun: false,
+      sourceRepository: 'VelarOS-AI/VelarOS-Desktop',
+      sourceCommit: 'a'.repeat(40),
+      deferCompletionManifest: true,
+    })
+    assert.equal(
+      client.uploads.includes('candidate-desktop-v6.2.0-stable.json'),
+      false
+    )
+
+    const { privateKey } = generateKeyPairSync('ed25519')
+    const upload = client.uploadAsset.bind(client)
+    client.uploadAsset = async (releaseId, candidate) => {
+      if (candidate.fileName.startsWith('catalog-')) throw new Error('catalog upload failed')
+      return upload(releaseId, candidate)
+    }
+    await assert.rejects(
+      publishCloudImportCatalog({
+        result,
+        client,
+        manifestDirectory: manifests,
+        sourceCommit: 'a'.repeat(40),
+        signingOptions: {
+          privateKeyBase64: privateKey
+            .export({ format: 'der', type: 'pkcs8' })
+            .toString('base64'),
+          keyId: 'release-fixture',
+        },
+      }),
+      /catalog upload failed/u
+    )
+    assert.equal(
+      client.uploads.includes('candidate-desktop-v6.2.0-stable.json'),
+      false
+    )
+
+    client.uploadAsset = upload
+    await publishCloudImportCatalog({
+      result,
+      client,
+      manifestDirectory: manifests,
+      sourceCommit: 'a'.repeat(40),
+      signingOptions: {
+        privateKeyBase64: privateKey
+          .export({ format: 'der', type: 'pkcs8' })
+          .toString('base64'),
+        keyId: 'release-fixture',
+      },
+    })
+    await publishCompletionManifest({ result, client })
+    assert.deepEqual(client.uploads.slice(-2), [
+      'catalog-desktop-v6.2.0-stable.json',
+      'candidate-desktop-v6.2.0-stable.json',
+    ])
   })
 
   test('rejects trusted artifact statuses without a catalog signing key', () => {

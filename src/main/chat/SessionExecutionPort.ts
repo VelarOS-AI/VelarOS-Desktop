@@ -17,7 +17,7 @@ import type { BrowserWindow } from 'electron'
 
 import type { ChatSendRequest } from '@velaros/ipc'
 
-export interface SessionExecutionSubmission {
+interface SessionExecutionSubmission {
   /** 本条输入已获运行时准入；不等模型执行完成。 */
   accepted: Promise<void>
   /** 本条运行已收尾；业务终态通过既有执行流投影。 */

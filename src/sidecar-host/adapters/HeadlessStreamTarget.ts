@@ -11,7 +11,7 @@ import type { BrowserWindow } from 'electron'
  * | --- | --- | --- |
  * | `window.id` | 写进 `AgentExecutionConfig.windowId`（诊断字段）与流桥日志 | 恒为 {@link HeadlessStreamTargetId}：sidecar 只有一个流目标 |
  * | `window.isDestroyed()` | 关窗后不再 send，避免 IPC 抛错 | 恒 false：连接的生死由 transport 的连接表管，不由这里 |
- * | `window.webContents` | `typedIpc.renderer.send` 的收件人 | 被 headless typed-ipc 丢弃（推送面向全部已握手连接） |
+ * | `window.webContents` | `typedIpc.renderer.send` 的收件人，并检查其销毁态 | id 被 headless typed-ipc 丢弃；销毁态恒 false，连接由 transport 管理 |
  *
  * 三样都不需要 Electron。所以这里给的不是「假窗口」，是一枚只满足这三处读取的令牌——
  * 名字照实叫 stream target，免得下一个读代码的人以为 sidecar 里真有窗口。
@@ -30,13 +30,13 @@ const HeadlessStreamTargetId = 0
 interface HeadlessStreamTarget {
   readonly id: number
   isDestroyed(): boolean
-  readonly webContents: { readonly id: number }
+  readonly webContents: { readonly id: number; isDestroyed(): boolean }
 }
 
 const headlessStreamTarget: HeadlessStreamTarget = {
   id: HeadlessStreamTargetId,
   isDestroyed: () => false,
-  webContents: { id: HeadlessStreamTargetId },
+  webContents: { id: HeadlessStreamTargetId, isDestroyed: () => false },
 }
 
 /**

@@ -101,6 +101,11 @@ const ROOT_SCRIPT_METADATA = {
     summary:
       '从各 package 的 @velaros/* 依赖派生真实依赖图，拓扑排序后依序构建；加 --for <pkg> 只建某包的依赖闭包+自身。',
   },
+  'check:bundle-budget': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.release,
+    summary: '验证生产 Electron 入口、renderer 启动依赖和总体积没有突破预算。',
+  },
   'package:mac': {
     category: CATEGORY_LABELS.packaging,
     audience: AUDIENCE_LABELS.release,

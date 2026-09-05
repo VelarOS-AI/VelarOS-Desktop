@@ -7,7 +7,8 @@
 1. 使用组织内的 **Public** 仓库 `VelarOS-AI/VelarOS-Releases`。仓库需要有默认分支；不要把源码、环境文件或 token 提交进去，也不要用 Git LFS 存发行文件。
 2. 在 `VelarOS-Desktop` 仓库的 Actions variables 中配置：
    - `VELAROS_RELEASE_REPOSITORY=VelarOS-AI/VelarOS-Releases`
-   - `VELAROS_RELEASE_ATTESTATION_KEY_ID`：可选的 Ed25519 发布密钥 id，例如 `release-2026-01`；与私钥 secret 同时配置。
+   - `VELAROS_RELEASE_ATTESTATION_KEY_ID`：当前 Ed25519 发布密钥 id，例如 `release-2026-01`；与私钥 secret 同时配置。
+   - `VELAROS_RELEASE_ATTESTATION_PUBLIC_KEYS`：可选的旧 `keyId:base64-SPKI` 公钥集合，只用于密钥轮换后继续验证历史 catalog。构建计划始终从当前私钥派生当前公钥。
 3. 在 GitHub 仓库设置中创建 `release-candidates` Environment，把它作为部署记录和发布 secret 的隔离边界；真实上传由 `confirm_upload` 门禁控制，Cloud 发布由 Agent 的精确产品、版本和 tag 命令控制。
 4. 在 `release-candidates` Environment 的 Actions secrets 中配置：
    - `VELAROS_RELEASE_REPO_TOKEN`：只授权目标公开仓库 `Contents: Read and write` 的 fine-grained token。源码仓库的默认 `GITHUB_TOKEN` 不能跨仓库写 Release。
@@ -38,7 +39,7 @@ bun run release --channel canary --replace-existing
 删除并重传内容变化的 GitHub asset，最后生成带 `replaceExisting: true` 的 Cloud 清单；
 Cloud 原位更新同版本记录并保留当前版本状态。未传该参数时仍严格执行不可变规则。
 
-这个命令先检查版本、clean tree、upstream、Apple Silicon 宿主、`gh auth`、Apple 公证 profile、Actions variable、远端发布 secret 和目标仓库公开性。然后它把 macOS Desktop 与变化插件分别 staged，再按需触发两条互不混跑的工作流：`Release Desktop` 只处理 Windows/Linux 主程序，`Release Plugins` 只处理逐个版本检查后仍需构建的插件 ID。各平台直接上传自己的 staged 资产；汇总 job 校验三个 staged 清单的 SHA-256、大小和 source commit 后写入 `candidate-*.json` 完成标记，并自动上传带 Ed25519 attestation 的 `catalog-*.json` Cloud 可信目录。
+这个命令先检查版本、clean tree、upstream、Apple Silicon 宿主、`gh auth`、Apple 公证 profile、Actions variable、远端发布 secret 和目标仓库公开性。然后它把 macOS Desktop 与变化插件分别 staged，再按需触发两条互不混跑的工作流：`Release Desktop` 只处理 Windows/Linux 主程序，`Release Plugins` 只处理逐个版本检查后仍需构建的插件 ID。各平台直接上传自己的 staged 资产；汇总 job 校验三个 staged 清单的 SHA-256、大小和 source commit，先上传带 Ed25519 attestation 的 `catalog-*.json` Cloud 可信目录，再把 `candidate-*.json` 作为最后一笔完成回执。
 
 每次 Desktop 发布还必须先在 [`resources/release-notes/desktop.json`](../resources/release-notes/desktop.json) 为当前版本补齐中英文更新说明。上传器会把说明写入 staged manifest、最终候选 manifest 和 Cloud catalog，并纳入 Ed25519 签名；当前版本缺少说明、同一版本重复、或中英文条目不对应时，发布会在上传前失败。Cloud 管理员正式启用该版本后，更新说明才会出现在官网历史页。
 
@@ -62,7 +63,7 @@ Cloud 原位更新同版本记录并保留当前版本状态。未传该参数�
 
 工作流只支持手动 `workflow_dispatch`，推送分支或 tag 都不会自动发布。
 
-本机和远端都会先查询公开 GitHub Release。Desktop 同版本已有完成标记时整条 Desktop 工作流跳过。插件则逐个按 `plugin id + version` 判断：相同的单个插件跳过，变化项继续，全部一致时整条 Plugins 工作流跳过。`staged-*.json` 只证明单个平台资产已按某个 source commit 就绪，不代表三平台完整；任一平台失败不会取消其他平台已经完成的 staged 上传，重跑可幂等复用。
+本机和远端都会先查询公开 GitHub Release。只有完成回执、匹配的 catalog、catalog 签名和每个远端资产摘要全部通过校验，Desktop 或单个插件版本才会跳过；单独存在旧完成文件的中断发布会继续恢复。插件仍逐个按 `plugin id + version` 判断，变化项继续，全部一致时整条 Plugins 工作流跳过。`staged-*.json` 只证明单个平台资产已按某个 source commit 就绪，不代表三平台完整；任一平台失败不会取消其他平台已经完成的 staged 上传，重跑可幂等复用。
 
 Actions 中间构建产物只保留 1 天；最终二进制以公开 GitHub Release 为准。Cloud 导入清单和构建计划保留 7 天。
 
@@ -84,7 +85,7 @@ bun run scripts:run release:candidates --dry-run \
 - Release 已有同名、同大小、同 SHA-256 的资产时跳过上传。
 - 同一个版本下只要文件大小或 SHA-256 改变，脚本默认失败并要求提升版本号；只有显式
   `--replace-existing` 的 Desktop 故障修复流程可以删除并重传远端资产。
-- 本机先上传不代表完成的 `staged-*-darwin-arm64.json`，内容绑定 source commit、平台资产 SHA-256 和大小。远端最后上传带 channel 的确定性 `candidate-*-<channel>.json` 作为完整候选标记；资产和完成标记都就绪后，再自动上传 `catalog-*-<channel>.json`。Cloud 只读取这个带 Ed25519 attestation、GitHub asset ID 和完整校验信息的可信目录。三类清单各自只有一个职责，重跑时均可幂等复用。
+- 本机先上传不代表完成的 `staged-*-darwin-arm64.json`，内容绑定 source commit、平台资产 SHA-256 和大小。汇总端先上传 `catalog-*-<channel>.json`，随后把带 channel 的确定性 `candidate-*-<channel>.json` 作为最后一笔完整候选回执。Cloud 只读取带 Ed25519 attestation、GitHub asset ID 和完整校验信息的可信目录。三类清单各自只有一个职责，重跑时均可幂等复用。
 
 主程序不携带 codegraph、markitdown、computer-use、whisper、LanceDB、Claude Agent SDK 或
 ChatGPT 扩展；它们由 `plugins:build [ids...]` 独立构建，再由 `plugins:archive [ids...]` 归档。

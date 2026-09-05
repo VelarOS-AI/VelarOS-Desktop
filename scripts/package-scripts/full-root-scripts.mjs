@@ -9,27 +9,31 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['dev:smoke', 'node scripts/dev/devElectronSmoke.mjs'],
   ['dev:startup-profile', 'node scripts/dev/devStartupProfile.mjs'],
   ['dev:sourcemap', 'node scripts/dev/devFast.mjs --sourcemap'],
-  ['build', 'bun run check && electron-vite build && node scripts/build/verifyElectronOutput.mjs'],
+  [
+    'build',
+    'bun run check && electron-vite build && node scripts/build/verifyElectronOutput.mjs && node scripts/build/checkBundleBudgets.mjs',
+  ],
   ['build:incremental', 'node scripts/build/buildIncremental.mjs'],
   // headless sidecar-host 的自包含产物（build/sidecar-host/）；跑在裸 Node 上，不进 Electron 打包链。
   ['build:sidecar', 'bun scripts/build/buildSidecarHost.mjs'],
   ['build:icon', 'node scripts/build/generateAppIcon.mjs'],
   ['build:packages', 'node scripts/build/buildPackageTopology.mjs'],
+  ['check:bundle-budget', 'node scripts/build/checkBundleBudgets.mjs'],
   [
     'package:mac',
-    'node scripts/build/assertNativePackageHost.mjs darwin && bun run scripts:run release:1.0 && bun scripts/build/packageBundledMods.mjs && electron-vite build && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && node scripts/build/runElectronBuilder.mjs --mac --publish never && node scripts/build/verifyMacLaunch.mjs',
+    'node scripts/build/assertNativePackageHost.mjs darwin && bun run scripts:run release:1.0 && bun scripts/build/packageBundledMods.mjs && electron-vite build && node scripts/build/checkBundleBudgets.mjs && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && node scripts/build/runElectronBuilder.mjs --mac --publish never && node scripts/build/verifyMacLaunch.mjs',
   ],
   [
     'package:win',
-    'node scripts/build/assertNativePackageHost.mjs win32 && bun run scripts:run release:1.0 && bun scripts/build/packageBundledMods.mjs && electron-vite build && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && node scripts/build/runElectronBuilder.mjs --win --publish never',
+    'node scripts/build/assertNativePackageHost.mjs win32 && bun run scripts:run release:1.0 && bun scripts/build/packageBundledMods.mjs && electron-vite build && node scripts/build/checkBundleBudgets.mjs && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && node scripts/build/runElectronBuilder.mjs --win --publish never',
   ],
   [
     'package:linux',
-    'node scripts/build/assertNativePackageHost.mjs linux && bun run scripts:run release:1.0 && bun scripts/build/packageBundledMods.mjs && electron-vite build && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && node scripts/build/runElectronBuilder.mjs --linux --publish never',
+    'node scripts/build/assertNativePackageHost.mjs linux && bun run scripts:run release:1.0 && bun scripts/build/packageBundledMods.mjs && electron-vite build && node scripts/build/checkBundleBudgets.mjs && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && node scripts/build/runElectronBuilder.mjs --linux --publish never',
   ],
   [
     'package:dir',
-    'bun scripts/build/packageBundledMods.mjs && node scripts/build/releaseSecurity.mjs && node scripts/build/runElectronBuilder.mjs --dir --publish never',
+    'bun scripts/build/packageBundledMods.mjs && node scripts/build/checkBundleBudgets.mjs && node scripts/build/releaseSecurity.mjs && node scripts/build/runElectronBuilder.mjs --dir --publish never',
   ],
   ['package:bundle', 'node scripts/build/packageDistributionBundle.mjs'],
   ['release:mac', 'bun run scripts:run package:mac && bun run scripts:run package:bundle'],

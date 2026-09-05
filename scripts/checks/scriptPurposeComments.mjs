@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // 用途：检查 scripts 下每个 JS/MJS 脚本的文件类型、用途说明和运行时依赖边界。
-import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { extname, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+import ts from 'typescript'
 
 const SCRIPT_DIR = resolve(fileURLToPath(import.meta.url), '..')
 const ROOT_DIR = resolve(SCRIPT_DIR, '../..')
@@ -90,17 +91,24 @@ const missingPurposeComments = scriptFiles
   .filter((filePath) => SCRIPT_EXTENSIONS.has(extname(filePath)))
   .filter((filePath) => !hasTopPurposeComment(readFileSync(filePath, 'utf8')))
 
-// 语法门：本门此前只核文件类型、用途说明与运行时依赖边界，**不解析语法**，
-// 于是 velar-hooks.mjs 里一对未转义的反引号（提前终止 usage 模板字符串）一路通过全部门禁
-// 提交推送，直到真机跑 CLI 才发现「整个命令行工具起不来」。
-// 用 `node --check` 纯解析（不执行——脚本大多有顶层副作用，import 进来等于跑一遍）。
+// 语法门：只解析而不执行（脚本大多有顶层副作用，import 进来等于跑一遍）。使用进程内
+// TypeScript JS parser，避免 `bun run`/bunx 把 `node` 与 process.execPath 替换成 Bun 后，
+// `--check` 被错误当成执行参数并真的启动待检查脚本。
 const syntaxErrors = scriptFiles
   .filter((filePath) => SCRIPT_EXTENSIONS.has(extname(filePath)))
   .flatMap((filePath) => {
-    const result = spawnSync(process.execPath, ['--check', filePath], { encoding: 'utf8' })
-    if (result.status === 0) return []
-    const firstLine = (result.stderr || '').split('\n').find((line) => /Error|error/.test(line))
-    return [`${normalizePath(filePath)}: ${firstLine?.trim() ?? '语法解析失败'}`]
+    const sourceFile = ts.createSourceFile(
+      filePath,
+      readFileSync(filePath, 'utf8'),
+      ts.ScriptTarget.Latest,
+      true,
+      ts.ScriptKind.JS
+    )
+    return sourceFile.parseDiagnostics.map((diagnostic) => {
+      const position = sourceFile.getLineAndCharacterOfPosition(diagnostic.start ?? 0)
+      const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, ' ')
+      return `${normalizePath(filePath)}:${position.line + 1}:${position.character + 1}: ${message}`
+    })
   })
 
 const runtimeBoundaryViolations = scriptFiles
@@ -128,7 +136,7 @@ if (missingPurposeComments.length > 0) {
 }
 
 if (syntaxErrors.length > 0) {
-  console.error('以下脚本语法解析失败（node --check）：')
+  console.error('以下脚本语法解析失败：')
   for (const violation of syntaxErrors) {
     console.error(`- ${violation}`)
   }

@@ -66,11 +66,7 @@ export class ScheduleRuleGenerator {
         this.configService.chatConfig,
         this.configService.systemConfig
       )
-      const result = await this.modelRequestService.generateObject<{
-        status: 'ok' | 'unknown'
-        rrule?: Nullable<string>
-        description?: string
-      }>({
+      const result = await this.modelRequestService.generateObject({
         endpoint: 'scheduler.rule-generate',
         system: [
           "You convert a user's natural-language schedule request into one RFC 5545 RRULE body.",
@@ -92,8 +88,6 @@ export class ScheduleRuleGenerator {
         schemaDescription:
           'An RFC 5545 RRULE body derived from a natural-language schedule request.',
         maxRetries: GenerateMaxRetries,
-        mapOutput: (output) =>
-          output as { status: 'ok' | 'unknown'; rrule?: Nullable<string>; description?: string },
       })
 
       if (result.status !== 'ok' || !result.rrule)

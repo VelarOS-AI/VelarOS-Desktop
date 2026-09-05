@@ -3,6 +3,34 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.53",
+      "releasedAt": "2026-09-05",
+      "title": {
+        "zh": "运行时与发布可靠性升级",
+        "en": "Runtime and release reliability improvements"
+      },
+      "added": {
+        "zh": [
+          "加入生产构建体积预算，在安装包生成前检查主进程与首屏资源，持续控制启动负担。"
+        ],
+        "en": [
+          "Added production bundle budgets that check the main process and startup resources before packaging to keep startup costs controlled."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "升级 Agent、模型请求与各领域能力包，改进取消处理和结构化模型输出的一致性。",
+          "强化候选目录、签名与完成回执校验，避免不完整或内容不一致的资产进入可用版本。",
+          "统一 Bun 工具链版本来源，并修复 Bun 1.4 下脚本语法检查可能误执行脚本的问题。"
+        ],
+        "en": [
+          "Updated Agent, model requests, and capability packages to improve cancellation handling and structured-output consistency.",
+          "Hardened candidate catalogs, signatures, and completion receipts so incomplete or inconsistent assets cannot become an available release.",
+          "Unified the Bun toolchain version source and fixed script syntax checks that could execute scripts under Bun 1.4."
+        ]
+      }
+    },
+    {
       "version": "0.1.52",
       "releasedAt": "2026-09-05",
       "title": {

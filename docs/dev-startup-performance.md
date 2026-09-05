@@ -168,6 +168,22 @@ bun run scripts:run dev:auto
 | `bun run scripts:run dev:main-build`          | 只构建 main/preload，用于测速                         |
 | `bun run scripts:run dev:smoke`               | 跑 Electron dev smoke                                 |
 | `bun run scripts:run dev:startup-profile`     | 采样 renderer 首屏、开屏动画退场和关键资源加载时序    |
+| `bun run scripts:run check:bundle-budget`     | 检查最近一次生产构建的入口、首屏依赖和总体积预算      |
+
+## 生产构建预算
+
+`bun run build` 和三平台正式打包入口都会运行生产体积门。预算直接读取
+`build/electron`，其中 renderer 启动体积只累计 `index.html` 实际引用的 JS/CSS，
+不会把按需语言、预览和 Mod 功能块误算成首屏依赖。
+
+| 指标 | 当前基线 | 上限 |
+| --- | ---: | ---: |
+| main 入口 | 14.04 MB | 15.50 MB |
+| main JavaScript | 16.78 MB | 18.50 MB |
+| renderer 启动依赖 | 4.13 MB | 4.75 MB |
+| renderer JavaScript | 21.53 MB | 24.00 MB |
+| renderer CSS | 0.97 MB | 1.20 MB |
+| renderer 最大功能块 | 2.14 MB | 2.50 MB |
 
 ## 风险控制
 
@@ -177,7 +193,8 @@ bun run scripts:run dev:auto
 bun run build
 ```
 
-生产仍然走 `electron-vite build`，因此 release 产物不吃 fast dev launcher 的风险。
+生产仍然走 `electron-vite build`，并在 Electron Builder 前执行上述预算门，因此 release
+产物不吃 fast dev launcher 的风险，也不会绕过生产体积回归检查。
 
 ## 对外表述
 
