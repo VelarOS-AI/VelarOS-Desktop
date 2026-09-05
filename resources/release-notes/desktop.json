@@ -3,7 +3,7 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
-      "version": "0.1.53",
+      "version": "0.1.54",
       "releasedAt": "2026-09-05",
       "title": {
         "zh": "运行时与发布可靠性升级",

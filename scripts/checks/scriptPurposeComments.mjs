@@ -4,13 +4,13 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { extname, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import ts from 'typescript'
+import { parseScriptSyntax } from './scriptSyntaxParser.mjs'
 
 const SCRIPT_DIR = resolve(fileURLToPath(import.meta.url), '..')
 const ROOT_DIR = resolve(SCRIPT_DIR, '../..')
 const SCRIPTS_DIR = resolve(ROOT_DIR, 'scripts')
 const SCRIPT_EXTENSIONS = new Set(['.js', '.mjs'])
-const FORBIDDEN_SCRIPT_EXTENSIONS = new Set(['.ts'])
+const FORBIDDEN_SCRIPT_EXTENSIONS = new Set(['.ts', '.tsx'])
 const PURPOSE_COMMENT_PATTERN = /^\/\/\s*用途：\S/u
 const CORE_PACKAGE_NAME = '@velaros-ai/core'
 
@@ -92,22 +92,13 @@ const missingPurposeComments = scriptFiles
   .filter((filePath) => !hasTopPurposeComment(readFileSync(filePath, 'utf8')))
 
 // 语法门：只解析而不执行（脚本大多有顶层副作用，import 进来等于跑一遍）。使用进程内
-// TypeScript JS parser，避免 `bun run`/bunx 把 `node` 与 process.execPath 替换成 Bun 后，
-// `--check` 被错误当成执行参数并真的启动待检查脚本。
+// Babel parser 覆盖 ECMAScript early errors，避免 `bun run`/bunx 把 `node` 与
+// process.execPath 替换成 Bun 后，`--check` 被错误当成执行参数并真的启动待检查脚本。
 const syntaxErrors = scriptFiles
   .filter((filePath) => SCRIPT_EXTENSIONS.has(extname(filePath)))
   .flatMap((filePath) => {
-    const sourceFile = ts.createSourceFile(
-      filePath,
-      readFileSync(filePath, 'utf8'),
-      ts.ScriptTarget.Latest,
-      true,
-      ts.ScriptKind.JS
-    )
-    return sourceFile.parseDiagnostics.map((diagnostic) => {
-      const position = sourceFile.getLineAndCharacterOfPosition(diagnostic.start ?? 0)
-      const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, ' ')
-      return `${normalizePath(filePath)}:${position.line + 1}:${position.character + 1}: ${message}`
+    return parseScriptSyntax(filePath, readFileSync(filePath, 'utf8')).map((diagnostic) => {
+      return `${normalizePath(filePath)}:${diagnostic.line}:${diagnostic.column}: ${diagnostic.message}`
     })
   })
 
