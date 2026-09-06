@@ -189,7 +189,7 @@ describe('Velar managed model defaults', () => {
       t: translate,
     })
     expect(authorized.find((provider) => provider.value === 'velar-dev')).toMatchObject({
-      label: 'Velar Dev',
+      label: 'VelarOS-Dev',
       defaultModel: 'velar-dev/Z3B0LTUuNi1zb2w',
     })
 
@@ -242,5 +242,34 @@ describe('Velar managed model defaults', () => {
     const gateway = providers.find((provider) => provider.value === 'openai-compatible-gateway')
     expect(gateway?.defaultModel).toBe('gpt-5.6-sol')
     expect(gateway?.models.map((model) => model.value)).toEqual(['gpt-5.6-sol'])
+  })
+
+  test('keeps the enabled Dev catalog independent of a disabled production service', () => {
+    const providers = buildAvailableProviderModelOptions({
+      config: {
+        provider: 'velar-dev',
+        apiKey: '',
+        baseURL: '',
+        model: DevManagedModel.defaultModel!,
+      },
+      providerRuntimeConfigs: [],
+      selectedProvider: null,
+      selectedModel: '',
+      managedModels: [
+        { ...ManagedModel, enabled: false, unavailableReason: 'disabled', models: [] },
+        DevManagedModel,
+      ],
+      t: translate,
+    })
+
+    expect(providers.some((provider) => provider.value === 'velar')).toBeFalse()
+    expect(providers.find((provider) => provider.value === 'velar-dev')).toMatchObject({
+      label: 'VelarOS-Dev',
+      defaultModel: DevManagedModel.defaultModel,
+      models: [
+        { value: DevManagedModel.models[0].id, label: 'GPT-5.6 Sol', disabled: false },
+        { value: DevManagedModel.models[1].id, label: 'GPT Image 1', disabled: true },
+      ],
+    })
   })
 })

@@ -43,6 +43,12 @@ export const BuiltInDesktopModelProviderPresets: readonly ModelProviderPreset[] 
           : sharedSuggestions
       return {
         ...manifest,
+        label:
+          manifest.id === 'velar'
+            ? 'VelarOS'
+            : manifest.id === 'velar-dev'
+              ? 'VelarOS-Dev'
+              : manifest.label,
         description:
           manifest.id === 'openai-compatible-gateway'
             ? '连接任意 OpenAI-compatible 聚合网关或本地服务。'

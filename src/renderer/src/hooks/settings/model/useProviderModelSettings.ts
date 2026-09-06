@@ -6,6 +6,9 @@ import type {
   ChatProviderId,
   ModelProviderPreset,
 } from '@velaros-ai/model/contracts'
+import type { SelectOption } from '@velaros-ai/ui/primitives/forms/Select'
+
+import type { CloudManagedModelConfig } from '@velaros/ipc'
 
 import {
   getDesktopDefaultProviderRuntimeConfig,
@@ -20,6 +23,7 @@ import {
 import { isProviderAvailableForModelSelection } from '@utils/model/modelOptions.utils'
 import { getProviderValidationSignature } from '@utils/model/providerValidation.utils'
 import type { MessageKey } from '@/i18n'
+import { isManagedModelServiceAuthorized } from '@/runtime/account/cloudAccountModel'
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 
@@ -31,14 +35,14 @@ interface UseProviderModelSettingsOptions {
     patch: Partial<AgentProviderRuntimeConfig>
   ) => Promise<Result<void>>
   includeDebugProviders?: boolean
-  includeManagedProviders?: readonly ChatProviderId[]
+  managedModels?: readonly CloudManagedModelConfig[]
   t: Translate
 }
 
 interface UseProviderModelSettingsReturn {
   provider: {
     selected: ChatProviderId
-    options: Array<{ value: ChatProviderId; label: string; description: string }>
+    options: Array<SelectOption<ChatProviderId>>
     applyPreset: (provider: ChatProviderId) => ProviderPresetChatConfigPatch
   }
   apiKey: {
@@ -138,35 +142,62 @@ function buildProviderPresetChatConfigPatch(
   }
 }
 
-function buildProviderSettingsOptions({
+export function buildProviderSettingsOptions({
   presets,
   selectedProvider,
   providerRuntimeConfigs,
   includeDebugProviders,
-  includeManagedProviders = [],
+  managedModels = [],
+  t,
 }: {
   presets: readonly ModelProviderPreset[]
   selectedProvider: ChatProviderId
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   includeDebugProviders: boolean
-  includeManagedProviders?: readonly ChatProviderId[]
-}): Array<{ value: ChatProviderId; label: string; description: string }> {
+  managedModels?: readonly CloudManagedModelConfig[]
+  t: Translate
+}): Array<SelectOption<ChatProviderId>> {
+  const authorizedManagedModels = managedModels.filter(isManagedModelServiceAuthorized)
   const visiblePresets = presets.filter(
     (preset) =>
       isProviderAvailableForModelSelection(preset.id, providerRuntimeConfigs) &&
       (!preset.debugOnly || includeDebugProviders || preset.id === selectedProvider) &&
-      (!preset.managedByCloud || includeManagedProviders.includes(preset.id))
+      (!preset.managedByCloud ||
+        authorizedManagedModels.some((model) => model.providerId === preset.id))
   )
   const orderedPresets = [
     ...visiblePresets.filter((preset) => !preset.debugOnly),
     ...visiblePresets.filter((preset) => preset.debugOnly),
   ]
 
-  return orderedPresets.map((preset) => ({
-    value: preset.id,
-    label: preset.label,
-    description: preset.description,
-  }))
+  return orderedPresets.map((preset) => {
+    const managedModel = preset.managedByCloud
+      ? authorizedManagedModels.find((model) => model.providerId === preset.id)
+      : undefined
+    const disabled = !!managedModel && !managedModel.enabled
+    const description = disabled
+      ? t(
+          managedModel.unavailableReason === 'disabled'
+            ? 'settings.modelProviderServiceDisabled'
+            : managedModel.unavailableReason === 'not-configured'
+              ? 'settings.modelProviderServiceNotConfigured'
+              : 'settings.modelProviderServiceCatalogUnavailable'
+        )
+      : preset.description
+    return {
+      value: preset.id,
+      label: preset.label,
+      description,
+      disabled,
+    }
+  })
+}
+
+export function isProviderSettingsSelectionEnabled(
+  provider: ChatProviderId,
+  options: readonly SelectOption<ChatProviderId>[]
+): boolean {
+  return options.some((option) => option.value === provider && !option.disabled)
 }
 
 export function useProviderModelSettings({
@@ -174,7 +205,7 @@ export function useProviderModelSettings({
   providerRuntimeConfigs,
   setProviderRuntimeConfig,
   includeDebugProviders = false,
-  includeManagedProviders = [],
+  managedModels = [],
   t,
 }: UseProviderModelSettingsOptions): UseProviderModelSettingsReturn {
   const [selectedProvider, setSelectedProvider] = useState<ChatProviderId>(initialProvider)
@@ -226,7 +257,8 @@ export function useProviderModelSettings({
     selectedProvider,
     providerRuntimeConfigs,
     includeDebugProviders,
-    includeManagedProviders,
+    managedModels,
+    t,
   })
 
   useEffect(() => {

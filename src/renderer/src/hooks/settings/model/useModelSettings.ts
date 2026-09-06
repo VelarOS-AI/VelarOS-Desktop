@@ -14,6 +14,7 @@ import { useAppConfig, useRendererPreferences } from '@hooks/app/provider/AppCon
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useAuxiliaryModelSettings } from '@hooks/settings/model/useAuxiliaryModelSettings'
 import {
+  isProviderSettingsSelectionEnabled,
   type ProviderValidationState,
   useProviderModelSettings,
 } from '@hooks/settings/model/useProviderModelSettings'
@@ -61,7 +62,7 @@ export function useModelSettings(): UseModelSettingsReturn {
     providerRuntimeConfigs,
     setProviderRuntimeConfig,
     includeDebugProviders: debugFeaturesEnabled,
-    includeManagedProviders: cloudFeatures.managedProviderIds,
+    managedModels,
     t,
   })
   const providerPreset = getDesktopModelProviderPreset(
@@ -74,8 +75,11 @@ export function useModelSettings(): UseModelSettingsReturn {
   const canConfigureBaseURL = !!providerManifest.baseURLConfigurable
   const auxiliaryCard = useAuxiliaryModelSettings()
   const applyProviderPreset = providerSettings.provider.applyPreset
+  const providerOptions = providerSettings.provider.options
   const handleProviderChange = useCallback(
     (provider: ChatProviderId): void => {
+      if (!isProviderSettingsSelectionEnabled(provider, providerOptions)) return
+
       const nextConfig = applyProviderPreset(provider)
       const preset = getDesktopModelProviderPreset(provider, providerRuntimeConfigs)
       const cloudManagedModel = managedModels.find((entry) => entry.providerId === provider)
@@ -103,6 +107,7 @@ export function useModelSettings(): UseModelSettingsReturn {
     [
       applyProviderPreset,
       managedModels,
+      providerOptions,
       providerRuntimeConfigs,
       setProviderRuntimeConfig,
       updateConfig,
@@ -130,7 +135,7 @@ export function useModelSettings(): UseModelSettingsReturn {
     managedByCloud,
     provider: {
       value: providerSettings.provider.selected,
-      options: providerSettings.provider.options,
+      options: providerOptions,
       onChange: handleProviderChange,
     },
     apiKey: {

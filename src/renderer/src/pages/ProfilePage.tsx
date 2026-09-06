@@ -21,6 +21,7 @@ import { useNavigate } from 'react-router-dom'
 import type { CloudAccountRewardsSnapshot } from '@velaros/ipc'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import { getDesktopModelProviderPreset } from '@shared/model/DesktopModelCatalog'
 import { FeedbackDialog } from '@components/account/FeedbackDialog'
 import {
   checkDesktopUpdates,
@@ -359,7 +360,9 @@ export default function ProfilePage(): ReactElement {
             </strong>
             <span>
               {managedModels.length > 0
-                ? managedModels.map((config) => config.displayName).join(' · ')
+                ? managedModels
+                    .map((config) => getDesktopModelProviderPreset(config.providerId).label)
+                    .join(' · ')
                 : t('account.profileVelarModelAccess')}
             </span>
           </div>

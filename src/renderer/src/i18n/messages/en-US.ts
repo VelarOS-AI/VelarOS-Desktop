@@ -1766,6 +1766,9 @@ export const enUSMessages = {
       'Routes OpenRouter requests through openrouter/free during development. Turn it off to use openrouter/auto with role-level allowed model lists.',
     languageTranslationKeysOption: 'Translation keys',
     providerLabel: 'Provider keys',
+    modelProviderServiceDisabled: 'This model service is disabled',
+    modelProviderServiceNotConfigured: 'This model service is not configured',
+    modelProviderServiceCatalogUnavailable: 'The model catalog is temporarily unavailable',
     providerHint:
       'Choose which model provider credentials to configure. Chat only shows providers that are configured and validated.',
     apiKeyLabel: 'API Key',

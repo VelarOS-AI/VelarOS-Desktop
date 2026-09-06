@@ -3,6 +3,30 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.55",
+      "releasedAt": "2026-09-06",
+      "title": {
+        "zh": "工具调用与模型选择可靠性升级",
+        "en": "Tool execution and model selection reliability"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "加强工具参数校验与执行状态反馈，减少无效调用和重复执行。",
+          "修复工具切换冲突与租约续期，改进进程、端口和后台任务筛选。",
+          "按账户授权同步模型服务可见性和不可用原因，避免选择当前不可用的模型。"
+        ],
+        "en": [
+          "Improved tool argument validation and execution status reporting to reduce invalid calls and duplicate execution.",
+          "Fixed conflicting tool replacements and residency renewal, and improved filtering of processes, ports, and background tasks.",
+          "Synchronized model service visibility and availability details with account authorization to prevent selecting unavailable models."
+        ]
+      }
+    },
+    {
       "version": "0.1.54",
       "releasedAt": "2026-09-05",
       "title": {

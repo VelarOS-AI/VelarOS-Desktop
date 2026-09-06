@@ -157,7 +157,7 @@ export function getCloudManagedModels(
 }
 
 /** Authorization is explicit Cloud data and is never inferred from account roles. */
-function isManagedModelServiceAuthorized(config: ManagedModelConfig): boolean {
+export function isManagedModelServiceAuthorized(config: ManagedModelConfig): boolean {
   if (config.unavailableReason === 'not-authorized') return false
   return (
     config.enabled ||
