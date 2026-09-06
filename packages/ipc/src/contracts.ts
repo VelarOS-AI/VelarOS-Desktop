@@ -292,6 +292,10 @@ import type {
 } from './projectWorkspace'
 import type { WebSearchCredentialStatus, WebSearchSetApiKeyRequest } from './webSearchContracts'
 
+export type DesktopBackgroundTaskQueryOptions = SystemBackgroundTaskQueryOptions & {
+  filter?: string
+}
+
 export interface IpcRequestContract<Req, Res> {
   request: Req
   response: Res
@@ -970,11 +974,11 @@ export type IpcRequestContracts = {
   >
   [IpcChannel.System_DeleteSession]: IpcRequestContract<DesktopSessionRequest, Result<void>>
   [IpcChannel.System_ListBackgroundTasks]: IpcRequestContract<
-    SystemBackgroundTaskQueryOptions,
+    DesktopBackgroundTaskQueryOptions,
     Result<SystemBackgroundTaskRecord[]>
   >
   [IpcChannel.System_ListAllBackgroundTasks]: IpcRequestContract<
-    { onlyRunning?: boolean; limit?: number } | undefined,
+    Omit<DesktopBackgroundTaskQueryOptions, 'sessionId' | 'sessionIds'> | undefined,
     Result<SystemBackgroundTaskRecord[]>
   >
   [IpcChannel.System_TerminateBackgroundTask]: IpcRequestContract<

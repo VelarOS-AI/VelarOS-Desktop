@@ -17,8 +17,60 @@ import type { ProcessStore } from './Processes'
 
 const execFileAsync = promisify(execFile)
 const MAX_COMMAND_BUFFER = 8 * 1024 * 1024
-const DEFAULT_LIST_LIMIT = 30
+const DEFAULT_LIST_LIMIT = 50
 const MAX_LIST_LIMIT = 100
+
+type OpenPortQueryOptions = SystemOpenPortQueryOptions & { filter?: string }
+
+/** 在结果截断前应用端口查询的全部过滤与稳定排序。 */
+function applyOpenPortQuery(
+  entries: SystemOpenPortInfo[],
+  options: OpenPortQueryOptions
+): SystemOpenPortInfo[] {
+  const portValues = (options.ports ?? []).filter((port) => Number.isInteger(port) && port > 0)
+  const portSet = !isEmpty(portValues) ? new Set(portValues) : null
+  const rangeStart = toNullable(options.rangeStart)
+  const rangeEnd = toNullable(options.rangeEnd)
+  const normalizedFilter = toNullable(options.filter?.trim().toLowerCase())
+  const normalizedProcessName = toNullable(options.processName?.trim().toLowerCase())
+  const limit = Math.max(1, Math.min(options.limit ?? DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT))
+
+  return entries
+    .filter((entry) => {
+      if (
+        normalizedFilter &&
+        !`${entry.processName ?? ''}\0${entry.command ?? ''}`
+          .toLowerCase()
+          .includes(normalizedFilter)
+      )
+        return false
+
+      if (options.pid && entry.pid !== options.pid) return false
+
+      if (options.port && entry.port !== options.port) return false
+
+      if (portSet && !portSet.has(entry.port)) return false
+
+      if (isPresent(rangeStart) && entry.port < rangeStart) return false
+
+      if (isPresent(rangeEnd) && entry.port > rangeEnd) return false
+
+      if (
+        normalizedProcessName &&
+        !(entry.processName ?? '').toLowerCase().includes(normalizedProcessName)
+      )
+        return false
+
+      return true
+    })
+    .sort(
+      (left, right) =>
+        left.port - right.port ||
+        (left.processName ?? '').localeCompare(right.processName ?? '', 'en') ||
+        (left.pid ?? 0) - (right.pid ?? 0)
+    )
+    .slice(0, limit)
+}
 
 /**
  * 系统监听端口存储。
@@ -31,46 +83,17 @@ class PortStore {
 
   /** 列出系统监听端口。 */
   public async listOpenPorts(
-    options: SystemOpenPortQueryOptions = {}
+    options: OpenPortQueryOptions = {}
   ): Promise<SystemOpenPortInfo[]> {
     const shellEnv = await shellEnvService.getShellEnv()
     const { stdout } = await this.runOpenPortInspection(shellEnv)
     const rawEntries = parseOpenPortEntries(stdout, platformCompatibility.getPlatform())
     const processInfoByPid = await this.loadProcessInfo(rawEntries, !!options.includeCwd)
-    const portSet = this.normalizePortSet(options)
-    const rangeStart = toNullable(options.rangeStart)
-    const rangeEnd = toNullable(options.rangeEnd)
-    const normalizedProcessName = toNullable(options.processName?.trim().toLowerCase())
-    const limit = this.normalizeLimit(options.limit)
 
-    return rawEntries
-      .map((entry) => this.toPortInfo(entry, processInfoByPid))
-      .filter((entry) => {
-        if (options.pid && entry.pid !== options.pid) return false
-
-        if (options.port && entry.port !== options.port) return false
-
-        if (portSet && !portSet.has(entry.port)) return false
-
-        if (isPresent(rangeStart) && entry.port < rangeStart) return false
-
-        if (isPresent(rangeEnd) && entry.port > rangeEnd) return false
-
-        if (
-          normalizedProcessName &&
-          !(entry.processName ?? '').toLowerCase().includes(normalizedProcessName)
-        )
-          return false
-
-        return true
-      })
-      .sort(
-        (left, right) =>
-          left.port - right.port ||
-          (left.processName ?? '').localeCompare(right.processName ?? '', 'en') ||
-          (left.pid ?? 0) - (right.pid ?? 0)
-      )
-      .slice(0, limit)
+    return applyOpenPortQuery(
+      rawEntries.map((entry) => this.toPortInfo(entry, processInfoByPid)),
+      options
+    )
   }
 
   /**
@@ -113,11 +136,17 @@ class PortStore {
     ]
     if (isEmpty(pids)) return new Map()
 
-    const processes = await this.processes.listProcesses({
-      pids,
-      includeCwd,
-      limit: pids.length,
-    })
+    const processes: SystemProcessInfo[] = []
+    for (let offset = 0; offset < pids.length; offset += MAX_LIST_LIMIT) {
+      const batch = pids.slice(offset, offset + MAX_LIST_LIMIT)
+      processes.push(
+        ...(await this.processes.listProcesses({
+          pids: batch,
+          includeCwd,
+          limit: batch.length,
+        }))
+      )
+    }
 
     return new Map(processes.map((processInfo) => [processInfo.pid, processInfo]))
   }
@@ -140,17 +169,6 @@ class PortStore {
       cwd: toNullable(processInfo?.cwd),
     }
   }
-
-  /** 归一化 ports 过滤集合。 */
-  private normalizePortSet(options: SystemOpenPortQueryOptions): Nullable<Set<number>> {
-    const values = (options.ports ?? []).filter((port) => Number.isInteger(port) && port > 0)
-    return !isEmpty(values) ? new Set(values) : null
-  }
-
-  /** 限制端口列表长度。 */
-  private normalizeLimit(limit?: number): number {
-    return Math.max(1, Math.min(limit ?? DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT))
-  }
 }
 
-export { PortStore }
+export { applyOpenPortQuery, PortStore }

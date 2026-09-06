@@ -7,7 +7,6 @@ import {
 import { isArray, isEmpty, isNumber, isObject, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type {
-  SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
   SystemBackgroundTaskStatus,
   SystemBackgroundTaskTerminateRequest,
@@ -18,6 +17,7 @@ import type {
 import type BetterSqlite3 from 'better-sqlite3'
 
 import type {
+  DesktopBackgroundTaskQueryOptions,
   SystemSessionBackgroundTasksTerminateRequest,
   SystemSessionBackgroundTasksTerminateResult,
 } from '@velaros/ipc'
@@ -25,7 +25,7 @@ import type { SystemBackgroundTasksChangedEvent } from '@velaros/ipc'
 
 import { databaseManager } from '../../storage/core/Database'
 
-const DEFAULT_LIST_LIMIT = 20
+const DEFAULT_LIST_LIMIT = 50
 const MAX_LIST_LIMIT = 100
 const MAX_RECENT_OUTPUT_BYTES = 4_000
 const log = Log.tag('BackgroundTasks')
@@ -53,6 +53,11 @@ interface BackgroundTaskRow {
   output_preview: string
   started_at: number
   updated_at: number
+}
+
+interface SelectedBackgroundTaskRow {
+  row: BackgroundTaskRow
+  status?: SystemBackgroundTaskStatus
 }
 
 interface BackgroundTasksOptions {
@@ -177,13 +182,14 @@ class BackgroundTasks {
   /**
    * 列出最近后台任务。
    *
-   * 先多取一些候选，再根据 onlyRunning 做运行态过滤，避免数据库里无法直接判断进程是否还活着。
+   * filter 与 onlyRunning 都必须先于结果上限执行。整个 keyset 扫描放在同一个 SQLite
+   * 只读快照里，避免并发插入或删除让页边界漂移；相同 started_at 再按 id 稳定排序。
    */
   public async listBackgroundTasks(
-    options: SystemBackgroundTaskQueryOptions = {}
+    options: DesktopBackgroundTaskQueryOptions = {}
   ): Promise<SystemBackgroundTaskRecord[]> {
     const limit = this.normalizeLimit(options.limit)
-    const candidateLimit = Math.min(limit * 5, MAX_LIST_LIMIT)
+    const normalizedFilter = options.filter?.trim().toLowerCase() || null
     const whereParts: string[] = []
     const params: Array<string | number> = []
     const sessionIds = this.normalizeSessionIds(options.sessionIds)
@@ -195,30 +201,84 @@ class BackgroundTasks {
       params.push(options.sessionId)
     }
 
+    if (options.taskId) {
+      whereParts.push('id = ?')
+      params.push(options.taskId)
+    }
+
     if (!isEmpty(sessionIds)) {
       whereParts.push(`session_id IN (${sessionIds.map(() => '?').join(', ')})`)
       params.push(...sessionIds)
     }
 
+    const database = this.db
     const whereClause = !isEmpty(whereParts) ? `WHERE ${whereParts.join(' AND ')}` : ''
-    const rows = this.db
-      .prepare(
-        `
-      SELECT *
-      FROM background_tasks
-      ${whereClause}
-      ORDER BY started_at DESC
-      LIMIT ?
-    `
-      )
-      .all(...params, candidateLimit) as BackgroundTaskRow[]
+    const cursorWhereParts = [
+      ...whereParts,
+      '(started_at < ? OR (started_at = ? AND id < ?))',
+    ]
+    const cursorWhereClause = `WHERE ${cursorWhereParts.join(' AND ')}`
+    const firstPageStatement = database.prepare(
+      `
+        SELECT *
+        FROM background_tasks
+        ${whereClause}
+        ORDER BY started_at DESC, id DESC
+        LIMIT ?
+      `
+    )
+    const nextPageStatement = database.prepare(
+      `
+        SELECT *
+        FROM background_tasks
+        ${cursorWhereClause}
+        ORDER BY started_at DESC, id DESC
+        LIMIT ?
+      `
+    )
 
-    const records = await Promise.all(rows.map((row) => this.mapBackgroundTaskRow(row)))
-    const filtered = options.onlyRunning
-      ? records.filter((record) => record.status === 'running')
-      : records
+    const selectRows = database.transaction((): SelectedBackgroundTaskRow[] => {
+      const selected: SelectedBackgroundTaskRow[] = []
+      let cursor: Nullable<Pick<BackgroundTaskRow, 'id' | 'started_at'>> = null
 
-    return filtered.slice(0, limit)
+      while (selected.length < limit) {
+        const rows = (cursor
+          ? nextPageStatement.all(
+              ...params,
+              cursor.started_at,
+              cursor.started_at,
+              cursor.id,
+              MAX_LIST_LIMIT
+            )
+          : firstPageStatement.all(...params, MAX_LIST_LIMIT)) as BackgroundTaskRow[]
+        if (isEmpty(rows)) break
+
+        for (const row of rows) {
+          if (normalizedFilter && !row.command.toLowerCase().includes(normalizedFilter)) continue
+
+          if (options.onlyRunning) {
+            const status = this.resolveStatus(row)
+            if (status !== 'running') continue
+            selected.push({ row, status })
+          } else {
+            selected.push({ row })
+          }
+
+          if (selected.length >= limit) break
+        }
+
+        if (selected.length >= limit || rows.length < MAX_LIST_LIMIT) break
+        const lastRow = rows.at(-1)
+        if (!lastRow) break
+        cursor = { id: lastRow.id, started_at: lastRow.started_at }
+      }
+
+      return selected
+    })
+
+    return Promise.all(
+      selectRows().map(({ row, status }) => this.mapBackgroundTaskRow(row, status))
+    )
   }
 
   /** 终止单个受管后台任务。 */
@@ -321,7 +381,10 @@ class BackgroundTasks {
   }
 
   /** 把数据库行转换成领域记录，并补充实时状态和最近输出。 */
-  private async mapBackgroundTaskRow(row: BackgroundTaskRow): Promise<SystemBackgroundTaskRecord> {
+  private async mapBackgroundTaskRow(
+    row: BackgroundTaskRow,
+    resolvedStatus?: SystemBackgroundTaskStatus
+  ): Promise<SystemBackgroundTaskRecord> {
     const recentOutput = await this.readRecentOutput(row.log_path, row.output_preview)
 
     return {
@@ -342,7 +405,7 @@ class BackgroundTasks {
       autoStarted: row.auto_started === 1,
       startedAt: row.started_at,
       updatedAt: row.updated_at,
-      status: this.resolveStatus(row),
+      status: resolvedStatus ?? this.resolveStatus(row),
       recentOutput,
     }
   }

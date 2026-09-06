@@ -6,6 +6,7 @@ import { isEmpty, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import {
   currentSystemPlatform as platformCompatibility,
+  type ParsedProcessRow,
   type SystemProcessInfo,
   type SystemProcessQueryOptions,
 } from '@velaros-ai/system'
@@ -15,8 +16,59 @@ import { shellEnvService } from '../../../../../main/storage/core/ShellEnv'
 
 const execFileAsync = promisify(execFile)
 const MAX_COMMAND_BUFFER = 8 * 1024 * 1024
-const DEFAULT_LIST_LIMIT = 30
+const DEFAULT_LIST_LIMIT = 50
 const MAX_LIST_LIMIT = 100
+
+type ProcessQueryOptions = SystemProcessQueryOptions & { filter?: string }
+
+/** 在结果截断前应用进程查询的全部过滤与稳定排序。 */
+function applyProcessQuery(
+  rows: ParsedProcessRow[],
+  options: ProcessQueryOptions,
+  expectedUser: Nullable<string>
+): ParsedProcessRow[] {
+  const pidValues = [...(options.pid ? [options.pid] : []), ...(options.pids ?? [])].filter(
+    (pid) => Number.isInteger(pid) && pid > 0
+  )
+  const pidSet = !isEmpty(pidValues) ? new Set(pidValues) : null
+  const normalizedFilter = toNullable(options.filter?.trim().toLowerCase())
+  const normalizedName = toNullable(options.name?.trim().toLowerCase())
+  const normalizedCommand = toNullable(options.commandContains?.trim().toLowerCase())
+  const minCpuPercent = options.minCpuPercent ?? 0
+  const minMemoryBytes = options.minMemoryBytes ?? 0
+  const defaultLimit = pidSet?.size || DEFAULT_LIST_LIMIT
+  const limit = Math.max(1, Math.min(options.limit ?? defaultLimit, MAX_LIST_LIMIT))
+
+  return rows
+    .filter((row) => {
+      if (
+        normalizedFilter &&
+        !`${row.name}\0${row.command}`.toLowerCase().includes(normalizedFilter)
+      )
+        return false
+
+      if (pidSet && !pidSet.has(row.pid)) return false
+
+      if (expectedUser && row.user !== expectedUser) return false
+
+      if (normalizedName && !row.name.toLowerCase().includes(normalizedName)) return false
+
+      if (normalizedCommand && !row.command.toLowerCase().includes(normalizedCommand)) return false
+
+      if (row.cpuPercent < minCpuPercent) return false
+
+      if (row.memoryBytes < minMemoryBytes) return false
+
+      return true
+    })
+    .sort(
+      (left, right) =>
+        right.cpuPercent - left.cpuPercent ||
+        right.memoryBytes - left.memoryBytes ||
+        left.pid - right.pid
+    )
+    .slice(0, limit)
+}
 
 /**
  * 系统进程存储。
@@ -29,7 +81,7 @@ class ProcessStore {
 
   /** 查询进程列表。 */
   public async listProcesses(
-    options: SystemProcessQueryOptions = {}
+    options: ProcessQueryOptions = {}
   ): Promise<SystemProcessInfo[]> {
     const commandSpec = platformCompatibility.getProcessListCommandSpec()
     if (!commandSpec) {
@@ -42,38 +94,13 @@ class ProcessStore {
       maxBuffer: MAX_COMMAND_BUFFER,
     })
 
-    const pidSet = this.normalizePidSet(options)
     const expectedUser = this.resolveExpectedUser(options)
-    const normalizedName = toNullable(options.name?.trim().toLowerCase())
-    const normalizedCommand = toNullable(options.commandContains?.trim().toLowerCase())
-    const minCpuPercent = options.minCpuPercent ?? 0
-    const minMemoryBytes = options.minMemoryBytes ?? 0
-    const limit = this.normalizeLimit(options.limit, pidSet?.size)
 
-    const rows = parseProcessRows(stdout, platformCompatibility.getPlatform())
-      .filter((row) => {
-        if (pidSet && !pidSet.has(row.pid)) return false
-
-        if (expectedUser && row.user !== expectedUser) return false
-
-        if (normalizedName && !row.name.toLowerCase().includes(normalizedName)) return false
-
-        if (normalizedCommand && !row.command.toLowerCase().includes(normalizedCommand))
-          return false
-
-        if (row.cpuPercent < minCpuPercent) return false
-
-        if (row.memoryBytes < minMemoryBytes) return false
-
-        return true
-      })
-      .sort(
-        (left, right) =>
-          right.cpuPercent - left.cpuPercent ||
-          right.memoryBytes - left.memoryBytes ||
-          left.pid - right.pid
-      )
-      .slice(0, limit)
+    const rows = applyProcessQuery(
+      parseProcessRows(stdout, platformCompatibility.getPlatform()),
+      options,
+      expectedUser
+    )
 
     // cwd 查询成本较高，只有调用方明确需要时才额外执行。
     const cwdByPid = options.includeCwd
@@ -124,15 +151,6 @@ class ProcessStore {
     }
   }
 
-  /** 把 pid 和 pids 两种筛选入参合并成去重集合。 */
-  private normalizePidSet(options: SystemProcessQueryOptions): Nullable<Set<number>> {
-    const values = [...(options.pid ? [options.pid] : []), ...(options.pids ?? [])].filter(
-      (pid) => Number.isInteger(pid) && pid > 0
-    )
-
-    return !isEmpty(values) ? new Set(values) : null
-  }
-
   /** 解析用户过滤条件；onlyCurrentUser 会回退到当前系统用户。 */
   private resolveExpectedUser(options: SystemProcessQueryOptions): Nullable<string> {
     if (options.user?.trim()) return options.user.trim()
@@ -146,12 +164,6 @@ class ProcessStore {
       return toNullable(process.env.USER ?? process.env.LOGNAME ?? process.env.USERNAME)
     }
   }
-
-  /** 查询指定 pid 时默认返回 pid 数量，否则返回常规列表长度。 */
-  private normalizeLimit(limit?: number, fallback?: number): number {
-    const normalizedFallback = fallback && fallback > 0 ? fallback : DEFAULT_LIST_LIMIT
-    return Math.max(1, Math.min(limit ?? normalizedFallback, MAX_LIST_LIMIT))
-  }
 }
 
-export { ProcessStore }
+export { applyProcessQuery, ProcessStore }

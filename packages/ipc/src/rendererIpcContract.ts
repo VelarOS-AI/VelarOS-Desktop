@@ -89,7 +89,6 @@ import type {
 } from '@velaros-ai/model/contracts'
 import type { ProjectReadFileResult } from '@velaros-ai/project/contracts'
 import type {
-  SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
   SystemBackgroundTaskTerminateResult,
   SystemOpenPathResult,
@@ -117,6 +116,7 @@ import type {
   AppOpenSettingsWindowRequest,
   CustomAgentIdRequest,
   CustomAgentSaveRequest,
+  DesktopBackgroundTaskQueryOptions,
   DesktopUpdateState,
   SkillIdRequest,
   SystemInstallAppResourcePluginRequest,
@@ -706,12 +706,11 @@ export interface RendererIpcMethodTable {
   deleteSession: (sessionId: string) => Promise<Result<void>>
   listBackgroundTasks: (
     sessionIdOrSessionIds: string | string[],
-    options?: Omit<SystemBackgroundTaskQueryOptions, 'sessionId' | 'sessionIds'>
+    options?: Omit<DesktopBackgroundTaskQueryOptions, 'sessionId' | 'sessionIds'>
   ) => Promise<Result<SystemBackgroundTaskRecord[]>>
-  listAllBackgroundTasks: (options?: {
-    onlyRunning?: boolean
-    limit?: number
-  }) => Promise<Result<SystemBackgroundTaskRecord[]>>
+  listAllBackgroundTasks: (
+    options?: Omit<DesktopBackgroundTaskQueryOptions, 'sessionId' | 'sessionIds'>
+  ) => Promise<Result<SystemBackgroundTaskRecord[]>>
   onBackgroundTasksChanged: (cb: (event: SystemBackgroundTasksChangedEvent) => void) => () => void
   terminateBackgroundTask: (
     sessionId: string,

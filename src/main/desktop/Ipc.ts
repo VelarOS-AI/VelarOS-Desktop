@@ -16,7 +16,6 @@ import { isArray, isBlank, isString, isTrue, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ProjectReadFileResult } from '@velaros-ai/project'
 import type {
-  SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
   SystemBackgroundTaskTerminateRequest,
   SystemBackgroundTaskTerminateResult,
@@ -27,7 +26,11 @@ import type {
   SystemToolInstallResult,
 } from '@velaros-ai/system'
 
-import type { DesktopProjectRescanResult, DesktopSpaceOverview } from '@velaros/ipc'
+import type {
+  DesktopBackgroundTaskQueryOptions,
+  DesktopProjectRescanResult,
+  DesktopSpaceOverview,
+} from '@velaros/ipc'
 import type {
   DesktopBrowserPageLaunchRequest,
   DesktopBrowserPageNavigationRequest,
@@ -323,7 +326,7 @@ class DesktopIpc extends IpcEndpoint {
       IpcChannel.System_ListBackgroundTasks,
       (
         event,
-        request?: SystemBackgroundTaskQueryOptions
+        request?: DesktopBackgroundTaskQueryOptions
       ): Promise<SystemBackgroundTaskRecord[]> => {
         const normalized = request?.sessionIds?.length
           ? request
@@ -336,13 +339,10 @@ class DesktopIpc extends IpcEndpoint {
       IpcChannel.System_ListAllBackgroundTasks,
       (
         _event,
-        request?: { onlyRunning?: boolean; limit?: number }
+        request?: Omit<DesktopBackgroundTaskQueryOptions, 'sessionId' | 'sessionIds'>
       ): Promise<SystemBackgroundTaskRecord[]> =>
         // 不绑定会话，列出全部受管后台任务，供「任务」面板做全局视图。
-        this.desktopSpaceService.listBackgroundTasks({
-          onlyRunning: request?.onlyRunning,
-          limit: request?.limit,
-        })
+        this.desktopSpaceService.listBackgroundTasks(request)
     )
 
     this.handleResult(
