@@ -3,6 +3,32 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.56",
+      "releasedAt": "2026-09-07",
+      "title": {
+        "zh": "工具与文档处理安全升级",
+        "en": "Safer tools and document processing"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "随 Platform 0.6.17 加强工具参数处理、危险命令识别与跨平台执行边界。",
+          "加强浏览器和系统脚本的字面量编码与命令路径约束，降低不可信输入触发脚本或命令注入的风险。",
+          "净化 Office 文档预览中的链接、嵌入图片和 HTML 内容，阻止可执行内容与外部资源进入预览。",
+          "将路径、命令和输出解析改为稳定的线性扫描，避免异常长输入拖慢搜索与上下文检索。"
+        ],
+        "en": [
+          "Adopted Platform 0.6.17 hardening for tool arguments, dangerous-command detection, and cross-platform execution boundaries.",
+          "Strengthened literal encoding and command-path constraints for browser and system scripts to reduce script and command injection from untrusted input.",
+          "Sanitized links, embedded images, and HTML in Office document previews to keep executable content and external resources out of previews.",
+          "Moved path, command, and output parsing to stable linear scans so unusually long input cannot stall search or context retrieval."
+        ]
+      }
+    },
+    {
       "version": "0.1.55",
       "releasedAt": "2026-09-06",
       "title": {

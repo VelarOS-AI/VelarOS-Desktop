@@ -56,7 +56,7 @@ if (!registry.get('desktop-real-task-acceptance')) fail('real-task verifier is n
 if (!registry.get('desktop-storage-integrity')) fail('storage integrity verifier is not registered')
 
 const packageManifest = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'))
-if (packageManifest.dependencies?.['@velaros-ai/agent-lab'] !== '^0.1.0') {
+if (packageManifest.dependencies?.['@velaros-ai/agent-lab'] !== '^0.1.1') {
   fail('Desktop must consume the published Platform package boundary')
 }
 

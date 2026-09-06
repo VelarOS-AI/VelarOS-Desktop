@@ -83,8 +83,7 @@ class BuiltInIntegration implements SystemIntegration {
     const commandSpec = platformCompatibility.getOpenApplicationCommandSpec(
       application,
       args,
-      targetPath,
-      process.env
+      targetPath
     )
 
     await this.spawnCommand(commandSpec.file, commandSpec.args)
