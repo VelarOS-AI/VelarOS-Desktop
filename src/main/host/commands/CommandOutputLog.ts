@@ -5,9 +5,10 @@ import { dirname, join } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
 
 import { Log } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type { SystemCommandOutputCapture } from '@velaros-ai/system/contracts'
+
+import { userFacingError } from '@shared/errors/UserFacingError'
 
 const MaximumLogBytes = 8 * 1024 * 1024
 const MaximumQueueBytes = 256 * 1024
@@ -44,7 +45,9 @@ class CommandOutputLog {
 
   constructor(prefix: string, baseDir = tmpdir(), options: CommandOutputLogOptions = {}) {
     if (ActiveLogPaths.size >= MaximumActiveLogs)
-      throw new AppError('PLATFORM', '同时运行的命令已达到输出采集上限。')
+      throw userFacingError('PLATFORM', '同时运行的命令已达到输出采集上限。', {
+        key: 'errors.command.outputCaptureLimit',
+      })
     this.path =
       options.path ??
       join(baseDir, `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.log`)
@@ -100,7 +103,11 @@ class CommandOutputLog {
       timers.after(
         2_000,
         () => {
-          this.fail(new AppError('TIMEOUT', '命令日志写入超时。'))
+          this.fail(
+            userFacingError('TIMEOUT', '命令日志写入超时。', {
+              key: 'errors.command.outputLogTimeout',
+            })
+          )
           this.stream.destroy()
         },
         { label: 'close-output-log-deadline' }

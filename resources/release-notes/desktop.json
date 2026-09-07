@@ -3,6 +3,28 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.57",
+      "releasedAt": "2026-09-07",
+      "title": {
+        "zh": "执行可靠性与 Platform 兼容升级",
+        "en": "Execution reliability and Platform compatibility"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "升级至 Platform 0.6.21 的 Agent、Memory、Office、Project、System 与 UI 包，统一最新运行时合同。",
+          "统一 Windows 进程控制与控制台恢复逻辑，改进终止进程和异常退出后的可靠性。"
+        ],
+        "en": [
+          "Updated Agent, Memory, Office, Project, System, and UI packages to the Platform 0.6.21 release train and aligned the latest runtime contracts.",
+          "Unified Windows process control and console recovery to improve process termination and recovery after abnormal exits."
+        ]
+      }
+    },
+    {
       "version": "0.1.56",
       "releasedAt": "2026-09-07",
       "title": {

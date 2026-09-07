@@ -28,6 +28,7 @@ import {
   type ModArtifactEntry,
   ModSignatureFileName,
   parseModSignatureFile,
+  type TrustedModSigningKey,
   verifyModSignature,
 } from './ModSignature'
 
@@ -375,7 +376,9 @@ class DesktopAgentModPackStore {
      *
      * 这些身份只能安装经过市场签名的产物；DEV 传空集，继续支持全量本地开发。
      */
-    private readonly marketModIds: ReadonlySet<string> = new Set()
+    private readonly marketModIds: ReadonlySet<string> = new Set(),
+    /** 构造级探针可注入临时信任锚；产品装配省略时仍只认随包钉死的官方密钥。 */
+    private readonly trustedSigningKeys?: readonly TrustedModSigningKey[]
   ) {}
 
   /** 全量清单：随包官方件、managed 安装与 external 登记，逐个现读 manifest 取身份。 */
@@ -825,6 +828,7 @@ class DesktopAgentModPackStore {
       expectedModId: identity.id,
       expectedVersion: identity.version,
       artifactDigest,
+      ...(this.trustedSigningKeys ? { trustedKeys: this.trustedSigningKeys } : {}),
     })
     return verdict.ok ? { ok: true, keyId: verdict.keyId } : { ok: false, reason: verdict.reason }
   }

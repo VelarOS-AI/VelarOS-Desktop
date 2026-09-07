@@ -431,7 +431,7 @@ step('⑥ 空 scopes 直接拒载，不留「注册成功但恒不投递」的�
     source.activeRoot = '/repos/velaros'
     source.siteUrl = 'https://example.com'
     const roots = readRoots()
-    assert.equal(findRoot(roots, 'project:/repos/velaros').directory, '/repos/velaros/.velaros/memory')
+    assert.equal(findRoot(roots, 'project:/repos/velaros').directory, join('/repos/velaros', '.velaros', 'memory'))
     assert.equal(findRoot(roots, 'system').directory, '/userData/storage/memory')
     assert.ok(findRoot(roots, 'site:https://example.com').directory.startsWith('/userData/storage/memory/sites/'))
   })

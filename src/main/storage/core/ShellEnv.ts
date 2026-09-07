@@ -11,6 +11,8 @@ import {
   type ResolvedSystemShell,
 } from '@velaros-ai/system/execution'
 
+import { userFacingError } from '@shared/errors/UserFacingError'
+
 import { Singleton } from './Singleton'
 
 const log = Log.tag('ShellEnvService')
@@ -166,9 +168,10 @@ class ShellEnvService extends Singleton {
           }
           timers.dispose()
           reject(
-            new AppError(
+            userFacingError(
               'SHELL_ENV_TIMEOUT',
-              `登录 shell 抓取环境变量超时（${shell}, ${SHELL_ENV_CAPTURE_TIMEOUT_MS}ms）`
+              `登录 shell 抓取环境变量超时（${shell}, ${SHELL_ENV_CAPTURE_TIMEOUT_MS}ms）`,
+              { key: 'errors.command.shellEnvironmentTimeout' }
             )
           )
         },
@@ -185,7 +188,11 @@ class ShellEnvService extends Singleton {
           child.kill('SIGKILL')
           child.stdout.destroy()
           child.stderr.destroy()
-          reject(new AppError('SHELL_ENV_LIMIT', '登录环境输出超过 2 MiB 限额'))
+          reject(
+            userFacingError('SHELL_ENV_LIMIT', '登录环境输出超过 2 MiB 限额', {
+              key: 'errors.command.shellEnvironmentLimit',
+            })
+          )
           return
         }
         stdoutChunks.push(buffer)

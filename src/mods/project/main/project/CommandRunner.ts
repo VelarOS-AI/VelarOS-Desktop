@@ -8,6 +8,8 @@ import { AppError } from '@velaros-ai/core/error'
 import { Log } from '@velaros-ai/core'
 import type { SystemShellDescriptor } from '@velaros-ai/system/contracts'
 
+import { userFacingError } from '@shared/errors/UserFacingError'
+
 import type {
   WorkspaceProjectCancelCommandRequest,
   WorkspaceProjectCommandOutputEvent,
@@ -67,7 +69,9 @@ class CommandRunner {
     const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)
     const cwdPath = await this.pathResolver.resolveInsideProject(projectRoot, request.cwd ?? '.')
     if (!(await stat(cwdPath.realPath)).isDirectory()) {
-      throw new AppError('VALIDATION', '项目命令运行目录必须是目录。')
+      throw userFacingError('VALIDATION', '项目命令运行目录必须是目录。', {
+        key: 'errors.command.projectDirectoryRequired',
+      })
     }
     const command = this.commandHelper.validateCommand(request.command, false)
     const active = [...this.runs.values()].filter((run) => !run.result)
@@ -75,11 +79,19 @@ class CommandRunner {
       active.some((run) => run.sessionId === request.sessionId) ||
       active.length >= MaximumActiveRuns
     ) {
-      throw new AppError('CONFLICT', '已有命令正在运行，请等待完成或停止该命令。')
+      throw userFacingError('CONFLICT', '已有命令正在运行，请等待完成或停止该命令。', {
+        key: 'errors.command.alreadyRunning',
+      })
     }
     const runId = request.runId ?? randomUUID()
-    if (!runId.trim() || runId.length > 256) throw new AppError('VALIDATION', '命令运行标识无效。')
-    if (this.runs.has(runId)) throw new AppError('CONFLICT', '命令运行标识已存在。')
+    if (!runId.trim() || runId.length > 256)
+      throw userFacingError('VALIDATION', '命令运行标识无效。', {
+        key: 'errors.command.invalidRunId',
+      })
+    if (this.runs.has(runId))
+      throw userFacingError('CONFLICT', '命令运行标识已存在。', {
+        key: 'errors.command.duplicateRunId',
+      })
     this.pruneRuns()
     const maximumChars = Math.min(request.maxOutputChars ?? OutputChars, OutputChars)
     const run: ConsoleRun = {
@@ -180,7 +192,11 @@ class CommandRunner {
   public cancelCommand(request: WorkspaceProjectCancelCommandRequest): boolean {
     const run = this.requireRun(request.sessionId, request.runId)
     if (run.result) return false
-    run.controller.abort(new AppError('ABORTED', '命令已被用户停止。'))
+    run.controller.abort(
+      userFacingError('ABORTED', '命令已被用户停止。', {
+        key: 'errors.command.stopped',
+      })
+    )
     return true
   }
 
@@ -212,7 +228,9 @@ class CommandRunner {
   private requireRun(sessionId: string, runId: string): ConsoleRun {
     const run = this.runs.get(runId)
     if (!run || run.sessionId !== sessionId)
-      throw new AppError('PERMISSION', '当前会话无法访问该命令。')
+      throw userFacingError('PERMISSION', '当前会话无法访问该命令。', {
+        key: 'errors.command.sessionAccessDenied',
+      })
     return run
   }
 

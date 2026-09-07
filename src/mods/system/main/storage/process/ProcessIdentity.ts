@@ -1,10 +1,11 @@
-import { AppError } from '@velaros-ai/core/error'
 import type { SystemBackgroundTaskStatus } from '@velaros-ai/system'
 import {
   captureSystemProcessIdentity,
   getManagedSystemProcess,
   resolveSystemProcessStatus,
 } from '@velaros-ai/system/execution'
+
+import { userFacingError } from '@shared/errors/UserFacingError'
 
 type Awaitable<T> = T | Promise<T>
 
@@ -41,11 +42,15 @@ class ProcessIdentityStore implements BackgroundTaskProcessController {
   ): Promise<void> {
     const owned = getManagedSystemProcess(pid)
     if (!expectedStartedAt || !owned || owned.identity !== expectedStartedAt) {
-      throw new AppError('PERMISSION', '无法确认后台进程的受管身份，已拒绝终止当前 PID。')
+      throw userFacingError('PERMISSION', '无法确认后台进程的受管身份，已拒绝终止当前 PID。', {
+        key: 'errors.command.processIdentityUnverified',
+      })
     }
     if (owned.exited) return
     if (!(await owned.stop(signal))) {
-      throw new AppError('PLATFORM', '后台进程终止未在期限内确认；请检查进程清理状态。')
+      throw userFacingError('PLATFORM', '后台进程终止未在期限内确认；请检查进程清理状态。', {
+        key: 'errors.command.processStopTimeout',
+      })
     }
   }
 }

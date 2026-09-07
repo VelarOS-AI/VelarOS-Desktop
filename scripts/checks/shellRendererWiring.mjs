@@ -19,6 +19,7 @@
 //     导出解析、装载缓存键、装载机制红线（不 eval 字符串 / Blob import / 用完撤销）。
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import {
@@ -400,7 +401,7 @@ console.log(
   step('⑤ 路径解析：pack 目录内放行；越界 / 绝对路径 / 非白名单扩展名一律拒', () => {
     const ok = resolveModPackAssetPath(packRoot, 'panels/board.html', 'html')
     assert.equal(ok.ok, true)
-    assert.equal(ok.path, `${packRoot}/panels/board.html`)
+    assert.equal(ok.path, resolve(packRoot, 'panels/board.html'))
     assert.equal(resolveModPackAssetPath(packRoot, './board.htm', 'html').ok, true)
 
     for (const evil of [
@@ -422,7 +423,7 @@ console.log(
   step('⑤ 目录内的 `..` 回折不算越界（规范化后仍在 pack 内）', () => {
     const outcome = resolveModPackAssetPath(packRoot, 'panels/../board.html', 'html')
     assert.equal(outcome.ok, true)
-    assert.equal(outcome.path, `${packRoot}/board.html`)
+    assert.equal(outcome.path, resolve(packRoot, 'board.html'))
   })
 
   await asyncStep('⑤ 资产解析：entry 读成 html；越界的贡献整条丢弃 + 诊断', async () => {
@@ -443,7 +444,7 @@ console.log(
         },
       }
     )
-    assert.deepEqual(reads, [`${packRoot}/panels/board.html`])
+    assert.deepEqual(reads, [resolve(packRoot, 'panels/board.html')])
     assert.deepEqual(
       resolved.declaration.sidePanels.map((panel) => [panel.id, panel.renderer]),
       [
@@ -468,7 +469,7 @@ console.log(
       {
         packDirectory: packRoot,
         readAsset: async (path) => {
-          assert.equal(path, `${packRoot}/panels/library.html`)
+          assert.equal(path, resolve(packRoot, 'panels/library.html'))
           return '<p>library</p>'
         },
       }
@@ -872,7 +873,7 @@ console.log(
         return 'export default () => null'
       },
     })
-    assert.deepEqual(reads, [`${packRoot}/panels/board.js`])
+    assert.deepEqual(reads, [resolve(packRoot, 'panels/board.js')])
     assert.deepEqual(resolved.declaration.sidePanels[0].renderer, {
       tier: 't3',
       module: { moduleId: 'acme.board', source: 'export default () => null' },

@@ -14,7 +14,7 @@
 //      安装状态/回滚窗口在市场目录可见 → 市场页卸载走两段式；未签名产物走 local-dev **不冒充 signed**；
 //      穿越 id 与缺 description 的条目一律拒装（不留「装了却看不见」的坑）。
 import assert from 'node:assert/strict'
-import { createPrivateKey, createPublicKey, sign as signBytes } from 'node:crypto'
+import { createPublicKey, generateKeyPairSync, sign as signBytes } from 'node:crypto'
 import {
   existsSync,
   mkdirSync,
@@ -24,8 +24,8 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
-import { join, relative, resolve, sep } from 'node:path'
+import { tmpdir } from 'node:os'
+import { join, relative, sep } from 'node:path'
 
 import JSZip from 'jszip'
 
@@ -48,18 +48,6 @@ import {
   isAppResourcePluginId,
 } from '../../src/shared/constants/appResourcePlugins.ts'
 
-const SIGNING_KEY_PATH = resolve(
-  process.env.VELAROS_MOD_SIGNING_KEY_PATH ??
-    join(
-      homedir(),
-      'Library',
-      'Application Support',
-      'VelarOS Developer',
-      'Desktop',
-      'keys',
-      'invite-signing-key.pem'
-    )
-)
 const KEY_ID = 'velaros-mod-signing-v1'
 
 let assertions = 0
@@ -88,7 +76,21 @@ function toInstallerPort(store) {
 function makeStore() {
   const root = mkdtempSync(join(tmpdir(), 'mod-installer-probe-'))
   const modsDir = join(root, 'mods')
-  const store = new DesktopAgentModPackStore(modsDir, join(modsDir, 'mod-registry.json'))
+  const store = new DesktopAgentModPackStore(
+    modsDir,
+    join(modsDir, 'mod-registry.json'),
+    [],
+    new Set(),
+    new Set(),
+    [
+      {
+        keyId: KEY_ID,
+        publicKeySpki,
+        notBefore: '2026-01-01T00:00:00.000Z',
+        notAfter: '2030-01-01T00:00:00.000Z',
+      },
+    ]
+  )
   return { root, modsDir, store }
 }
 
@@ -124,7 +126,8 @@ function readEntries(dir) {
   return entries
 }
 
-const privateKey = createPrivateKey(readFileSync(SIGNING_KEY_PATH, 'utf8'))
+// 构造级探针只验证签名合同，使用进程内临时密钥，不能依赖开发者机器上的生产签发材料。
+const { privateKey } = generateKeyPairSync('ed25519')
 const publicKeySpki = createPublicKey(privateKey)
   .export({ format: 'der', type: 'spki' })
   .toString('base64')

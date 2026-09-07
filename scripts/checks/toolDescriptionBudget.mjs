@@ -237,7 +237,8 @@ for (const [name, tool] of overBudget) {
 //    `files:` 收不收这个目录。少了那一行，开发版照常绿、打包版每个指针全 404——正是本次事故
 //    那一类「两种形态行为不同」的断链，只能由门抓。
 const builderConfigPath = resolve(RootDirectory, 'electron-builder.yml')
-const builderFilesBlock = /\nfiles:\n((?:[ \t]+.*\n|\n)*)/u.exec(readFileSync(builderConfigPath, 'utf8'))
+const builderConfig = readFileSync(builderConfigPath, 'utf8').replace(/\r\n?/gu, '\n')
+const builderFilesBlock = /\nfiles:\n((?:[ \t]+.*\n|\n)*)/u.exec(builderConfig)
 const bundledSkillsGlob = `${BundledSkillsDirectoryName}/**`
 const packagedGlobPattern = new RegExp(
   `^[ \\t]*-[ \\t]*['"]?${BundledSkillsDirectoryName}/\\*\\*['"]?[ \\t]*$`,

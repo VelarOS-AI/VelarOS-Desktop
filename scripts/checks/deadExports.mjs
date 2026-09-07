@@ -172,7 +172,8 @@ function fixDeadExports(entries, scopePrefix) {
 
 /** 采集导出名 → 声明所在行号（用于就近豁免注释）。 */
 function collectExportedNames(source) {
-  const lines = source.split(/\r?\n/u)
+  const normalizedSource = source.replace(/\r\n?/gu, '\n')
+  const lines = normalizedSource.split('\n')
   const lineStarts = []
   let offset = 0
   for (const line of lines) {
@@ -198,12 +199,12 @@ function collectExportedNames(source) {
   for (const pattern of DeclarationExportPatterns) {
     pattern.lastIndex = 0
     let match
-    while ((match = pattern.exec(source))) remember(match[1], match.index)
+    while ((match = pattern.exec(normalizedSource))) remember(match[1], match.index)
   }
 
   BracedExportPattern.lastIndex = 0
   let bracedMatch
-  while ((bracedMatch = BracedExportPattern.exec(source))) {
+  while ((bracedMatch = BracedExportPattern.exec(normalizedSource))) {
     for (const entry of bracedMatch[1].split(',')) {
       const alias = entry.trim().split(/\s+as\s+/u).at(-1)?.trim() ?? ''
       if (alias === 'default' || !/^[A-Za-z_$][\w$]*$/u.test(alias)) continue

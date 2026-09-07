@@ -1,8 +1,8 @@
 {
   "note": "静默吞错逃生口的逐文件棘轮基线。任何一格只准降不准升；清理后跑 `bun run scripts:run check:silent-catch:update` 收紧。",
   "totals": {
-    "escapeComment": 115,
-    "catchToEmptyValue": 97,
+    "escapeComment": 114,
+    "catchToEmptyValue": 95,
     "emptyCatchBlock": 4
   },
   "files": {
@@ -89,12 +89,6 @@
       "escapeComment": 1
     },
     "src/main/hooks/VelarHookRuntime.ts": {
-      "escapeComment": 1
-    },
-    "src/main/host/commands/BackgroundTasks.ts": {
-      "catchToEmptyValue": 2
-    },
-    "src/main/host/commands/CommandHelper.ts": {
       "escapeComment": 1
     },
     "src/main/ipc/TypedIpc.ts": {

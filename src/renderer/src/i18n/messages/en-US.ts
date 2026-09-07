@@ -2123,6 +2123,20 @@ export const enUSMessages = {
     noResidentTools: 'No resident tools right now.',
   },
   errors: {
+    command: {
+      outputCaptureLimit: 'Too many commands are running. Wait for some commands to finish and try again.',
+      outputLogTimeout: 'Writing the command output log timed out. Please try again.',
+      shellEnvironmentTimeout: 'Reading the login environment timed out, so this shell environment is unavailable.',
+      shellEnvironmentLimit: 'The login environment output was too large and reading was stopped.',
+      processIdentityUnverified: 'The background process identity could not be verified, so termination was refused.',
+      processStopTimeout: 'The background process did not stop in time. Check its current status.',
+      projectDirectoryRequired: 'The command must run in a directory inside the project.',
+      alreadyRunning: 'A command is already running. Wait for it to finish or stop it first.',
+      invalidRunId: 'The command run identifier is invalid.',
+      duplicateRunId: 'The command run identifier already exists.',
+      stopped: 'The command was stopped.',
+      sessionAccessDenied: 'This session cannot access the command.',
+    },
     memory: {
       treeGovernanceUnavailable:
         'Tree governance is not enabled in the current memory configuration.',

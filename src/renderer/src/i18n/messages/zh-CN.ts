@@ -2020,6 +2020,20 @@ export const zhCNMessages = {
    * 只进日志的技术文案不进这张表。
    */
   errors: {
+    command: {
+      outputCaptureLimit: '同时运行的命令过多，请等待部分命令完成后重试。',
+      outputLogTimeout: '命令输出日志写入超时，请重试。',
+      shellEnvironmentTimeout: '读取登录环境超时，将无法使用该 Shell 环境。',
+      shellEnvironmentLimit: '登录环境输出过大，已停止读取。',
+      processIdentityUnverified: '无法确认后台进程身份，已拒绝终止该进程。',
+      processStopTimeout: '后台进程未能及时停止，请检查进程状态。',
+      projectDirectoryRequired: '命令运行位置必须是项目内的目录。',
+      alreadyRunning: '已有命令正在运行，请等待完成或先停止该命令。',
+      invalidRunId: '命令运行标识无效。',
+      duplicateRunId: '命令运行标识已存在。',
+      stopped: '命令已停止。',
+      sessionAccessDenied: '当前会话无法访问该命令。',
+    },
     memory: {
       treeGovernanceUnavailable: '当前记忆配置未启用树治理功能。',
     },

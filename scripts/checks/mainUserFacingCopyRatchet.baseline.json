@@ -1,6 +1,6 @@
 {
   "note": "主进程 AppError 中文硬编码文案的逐文件棘轮基线。只准降不准升；新增用户可见错误请走 userFacingError(@shared/errors/UserFacingError)。清理后跑 `bun run scripts:run check:main-user-copy:update` 收紧。",
-  "total": 448,
+  "total": 445,
   "files": {
     "src/agent-engines/main/chat/EngineExecutionCoordinator.ts": 4,
     "src/agent-engines/main/runtime/AgentEngineExtensionTools.ts": 2,
@@ -57,7 +57,6 @@
     "src/main/storage/chat/FolderRegistryStore.ts": 6,
     "src/main/storage/core/HttpClient.ts": 3,
     "src/main/storage/core/PathService.ts": 3,
-    "src/main/storage/core/ShellEnv.ts": 1,
     "src/main/storage/kernel/AgentModPackStore.ts": 9,
     "src/main/storage/kernel/ExternalModCommandEntry.ts": 3,
     "src/main/storage/kernel/ModMarketStaging.ts": 4,
@@ -87,7 +86,6 @@
     "src/mods/project/main/code/indexing/ProjectCodeIndexLifecycle.ts": 3,
     "src/mods/project/main/collaboration/Coordinator.ts": 1,
     "src/mods/project/main/domain/Service.ts": 1,
-    "src/mods/project/main/project/CommandRunner.ts": 2,
     "src/mods/project/main/project/DirectoryListing.ts": 1,
     "src/mods/project/main/project/FileReader.ts": 2,
     "src/mods/project/main/project/PathResolver.ts": 10,
