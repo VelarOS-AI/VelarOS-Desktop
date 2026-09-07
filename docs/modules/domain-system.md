@@ -49,5 +49,14 @@ System Mod manifest
 
 ## 验证锚点
 
+Windows Shell 检测、健康检查、环境刷新和原生 argv 适配由 Platform
+`@velaros-ai/system/execution` 统一提供。Git Bash 优先，依次降级到本机可用 Shell，并返回安装建议。
+健康检查失败可以选择下一候选；用户命令执行一次，执行结果保持原始退出码。
+
+前台和后台进程共享有界生命周期管理。Windows 安装包携带 Job Object 宿主，以单次运行为单位
+管理后代进程和父进程退出回收；其他可用环境使用进程树清理并报告实际能力。
+输出日志、内存预览和 IPC 各自有容量限制，采集失败与命令退出分别记录。
+详细约束见 [Windows 执行](../windows-execution.md)。
+
 - Platform：`bun run --cwd packages/system test`
 - Desktop：`bun run typecheck`、`bun run scripts:run check:architecture`

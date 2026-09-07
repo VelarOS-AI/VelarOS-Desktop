@@ -1,3 +1,6 @@
+import type { SystemCommandOutputCapture } from '@velaros-ai/system'
+import type { SystemProcessOwnership } from '@velaros-ai/system/execution'
+
 /** 外部 Agent 引擎使用的 CLI 进程探针配置，不含安装或产品界面语义。 */
 export interface CliProbeDefinition {
   /** 判断已安装的命令参数，默认 ['--version']。exitCode=0 视为已安装。 */
@@ -49,6 +52,10 @@ export interface CliCommandResult {
   durationMs: number
   timedOut: boolean
   aborted: boolean
+  cleanupIncomplete?: boolean
+  truncated?: boolean
+  capture?: SystemCommandOutputCapture
+  ownership?: SystemProcessOwnership
 }
 
 export type CliRunner = (request: CliCommandRequest) => Promise<CliCommandResult>

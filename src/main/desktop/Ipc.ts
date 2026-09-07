@@ -347,7 +347,10 @@ class DesktopIpc extends IpcEndpoint {
 
     this.handleResult(
       IpcChannel.System_TerminateBackgroundTask,
-      (event, request: SystemBackgroundTaskTerminateRequest): SystemBackgroundTaskTerminateResult =>
+      (
+        event,
+        request: SystemBackgroundTaskTerminateRequest
+      ): Promise<SystemBackgroundTaskTerminateResult> =>
         this.desktopSpaceService.terminateBackgroundTask(withResolvedDesktopSession(event, request))
     )
 

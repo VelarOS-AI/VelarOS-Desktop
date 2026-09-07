@@ -425,7 +425,7 @@ class DesktopSpaceService {
 
   public terminateBackgroundTask(
     request: SystemBackgroundTaskTerminateRequest
-  ): SystemBackgroundTaskTerminateResult {
+  ): Promise<SystemBackgroundTaskTerminateResult> {
     return this.systemDomainService.terminateBackgroundTask(request)
   }
 
@@ -441,7 +441,7 @@ class DesktopSpaceService {
       let progressed = false
       for (const task of tasks) {
         try {
-          const result = this.systemDomainService.terminateBackgroundTask({
+          const result = await this.systemDomainService.terminateBackgroundTask({
             taskId: task.id,
             force: true,
           })

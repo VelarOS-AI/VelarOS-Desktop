@@ -279,6 +279,9 @@ import type {
   WorkspaceProjectCodeGraphSyncRequest,
   WorkspaceProjectCodeGraphSyncResult,
   WorkspaceProjectCommandOutputEvent,
+  WorkspaceProjectCancelCommandRequest,
+  WorkspaceProjectCommandRunRequest,
+  WorkspaceProjectCommandRunSnapshot,
   WorkspaceProjectListDirectoryRequest,
   WorkspaceProjectListDirectoryResult,
   WorkspaceProjectReadFileRequest,
@@ -766,6 +769,14 @@ export type IpcRequestContracts = {
   [IpcChannel.Project_SearchContent]: IpcRequestContract<
     WorkspaceProjectSearchContentRequest,
     Result<WorkspaceProjectSearchContentResult>
+  >
+  [IpcChannel.Project_CancelCommand]: IpcRequestContract<
+    WorkspaceProjectCancelCommandRequest,
+    Result<boolean>
+  >
+  [IpcChannel.Project_GetCommandRun]: IpcRequestContract<
+    WorkspaceProjectCommandRunRequest,
+    Result<Nullable<WorkspaceProjectCommandRunSnapshot>>
   >
   [IpcChannel.Project_RunCommand]: IpcRequestContract<
     WorkspaceProjectRunCommandRequest,

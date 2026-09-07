@@ -13,6 +13,7 @@ import { systemToolEnvironmentStore } from '@main/host/commands/ToolEnv'
 import { Log, optionalWhenLazy, toNullable, toOptional, truncate } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { SystemCommandResult, SystemRunCommandOptions } from '@velaros-ai/system'
+import { describeSystemNativeCommand } from '@velaros-ai/system/execution'
 
 import { storagePathService } from '../../../../../main/storage/core/PathService'
 import { shellEnvService } from '../../../../../main/storage/core/ShellEnv'
@@ -49,7 +50,10 @@ class SystemCommands {
     allowDangerous = false,
     abortSignal?: AbortSignal
   ): Promise<SystemCommandResult> {
-    const normalizedCommand = this.commandHelper.validateCommand(command, allowDangerous)
+    const normalizedCommand = this.commandHelper.validateCommand(
+      options.nativeCommand ? describeSystemNativeCommand(options.nativeCommand) : command,
+      allowDangerous
+    )
     const cwdPath = this.systemPaths.resolveCommandCwd(options.cwd)
     const timeoutMs = this.commandHelper.normalizeTimeoutMs(options.timeoutMs)
     const shellEnv = await shellEnvService.getShellEnv()
@@ -85,11 +89,14 @@ class SystemCommands {
         shellPath,
         startedAt,
         options.maxOutputChars,
-        sessionId
+        sessionId,
+        options.nativeCommand,
+        abortSignal
       )
 
     const processResult = await this.processRunner.runForeground({
       command: normalizedCommand,
+      nativeCommand: options.nativeCommand,
       cwd: cwdPath,
       shellPath,
       env: shellEnv,
@@ -137,6 +144,10 @@ class SystemCommands {
       truncated: processResult.truncated,
       success: processResult.success,
       confinement: processResult.confinement,
+      capture: processResult.capture,
+      cleanupIncomplete: processResult.cleanupIncomplete,
+      ownership: processResult.ownership,
+      shell: processResult.shell,
       verification: this.commandVerification.summarize(
         normalizedCommand,
         processResult.stdout,
@@ -172,7 +183,9 @@ class SystemCommands {
     shellPath: string,
     startedAt: number,
     maxOutputChars?: number,
-    sessionId: Nullable<string> = null
+    sessionId: Nullable<string> = null,
+    nativeCommand?: SystemRunCommandOptions['nativeCommand'],
+    abortSignal?: AbortSignal
   ): Promise<SystemCommandResult> {
     const logBaseDir = await this.resolveCommandLogDir()
     const logPath = join(
@@ -181,6 +194,8 @@ class SystemCommands {
     )
     const processResult = await this.processRunner.launchBackground({
       command,
+      nativeCommand,
+      abortSignal,
       cwd: cwdPath,
       shellPath,
       env: shellEnv,
@@ -188,6 +203,23 @@ class SystemCommands {
       logPath,
       startedAt,
       unsupportedMessage: '当前平台暂不支持以后台方式启动系统命令。',
+      onCompletion: (completion) => {
+        this.safeCompleteCommandRun(runId, {
+          ...completion,
+          command,
+          cwd: cwdPath,
+          logPath: toOptional(completion.logPath),
+          verification: this.commandVerification.summarize(
+            command,
+            completion.stdout,
+            completion.stderr,
+            completion.timedOut,
+            completion.success,
+            completion.truncated,
+            completion.aborted
+          ),
+        })
+      },
       sandbox: this.resolveSystemCommandSandbox(),
     })
 
@@ -218,11 +250,15 @@ class SystemCommands {
       stdout: processResult.stdout,
       stderr: processResult.stderr,
       durationMs: processResult.durationMs,
-      timedOut: false,
-      aborted: false,
+      timedOut: processResult.timedOut,
+      aborted: processResult.aborted,
       truncated: processResult.truncated,
       success: processResult.success,
       confinement: processResult.confinement,
+      capture: processResult.capture,
+      cleanupIncomplete: processResult.cleanupIncomplete,
+      ownership: processResult.ownership,
+      shell: processResult.shell,
       backgroundProcess: {
         taskId: runId,
         sessionId,

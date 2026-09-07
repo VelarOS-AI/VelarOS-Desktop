@@ -1333,6 +1333,9 @@ export const enUSMessages = {
     title: 'Console',
     commandPlaceholder: 'Run a command in this project, for example bun run check',
     runCommand: 'Run',
+    stopCommand: 'Stop',
+    installGitBash: 'Install Git Bash (recommended)',
+    outputIncomplete: 'Some output could not be fully saved or decoded.',
     noRecentCommands: 'No commands run yet',
     commandFailed: 'Command failed to run',
   },
@@ -2121,7 +2124,8 @@ export const enUSMessages = {
   },
   errors: {
     memory: {
-      treeGovernanceUnavailable: 'Tree governance is not enabled in the current memory configuration.',
+      treeGovernanceUnavailable:
+        'Tree governance is not enabled in the current memory configuration.',
     },
     agentEngine: {
       pluginUnavailable:

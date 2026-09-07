@@ -4,6 +4,12 @@ import { isBlank, isEmpty, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import { currentSystemPlatform as platformCompatibility } from '@velaros-ai/system'
+import {
+  refreshWindowsEnvironment,
+  resolveSystemShell,
+  resolveSystemShellReady,
+  type ResolvedSystemShell,
+} from '@velaros-ai/system/execution'
 
 import { Singleton } from './Singleton'
 
@@ -23,6 +29,9 @@ class ShellEnvService extends Singleton {
   private cachedEnv: Nullable<NodeJS.ProcessEnv> = null
   // 并发请求共用同一个加载 Promise，避免同时启动多个登录 shell。
   private inflight: Nullable<Promise<NodeJS.ProcessEnv>> = null
+  private revision = 0
+  private resolvedShell: Nullable<ResolvedSystemShell> = null
+  private readonly listeners = new Set<() => void>()
 
   constructor() {
     super()
@@ -33,13 +42,14 @@ class ShellEnvService extends Singleton {
     if (this.cachedEnv) return { ...this.cachedEnv }
 
     if (!this.inflight) {
+      const revision = this.revision
       this.inflight = this.loadShellEnv()
         .then((env) => {
-          this.cachedEnv = env
+          if (revision === this.revision) this.cachedEnv = env
           return env
         })
         .finally(() => {
-          this.inflight = null
+          if (revision === this.revision) this.inflight = null
         })
     }
 
@@ -47,21 +57,56 @@ class ShellEnvService extends Singleton {
     return { ...env }
   }
 
-  /** 根据环境选择首选 POSIX shell。 */
+  /** 使用已完成检测的 Shell，确保提示和执行采用同一种语法。 */
   public getShellPath(env?: NodeJS.ProcessEnv): string {
-    return platformCompatibility.getPreferredShellPath(env ?? process.env)
+    return resolveSystemShell({ env: env ?? this.cachedEnv ?? process.env }).shellPath
+  }
+
+  public async getResolvedShell(): Promise<ResolvedSystemShell> {
+    const env = await this.getShellEnv()
+    return this.resolvedShell ?? resolveSystemShellReady({ env })
+  }
+
+  public getRevision(): number {
+    return this.revision
+  }
+
+  public subscribe(listener: () => void): () => void {
+    this.listeners.add(listener)
+    return () => {
+      this.listeners.delete(listener)
+    }
   }
 
   /** 清空缓存并重新加载 shell 环境。 */
   public async refreshShellEnv(): Promise<NodeJS.ProcessEnv> {
+    this.revision += 1
+    const revision = this.revision
     this.cachedEnv = null
     this.inflight = null
+    this.resolvedShell = null
     const env = await this.getShellEnv()
+    if (revision === this.revision) {
+      for (const listener of this.listeners) {
+        try {
+          listener()
+        } catch (error) {
+          log.warn('环境刷新订阅处理失败', { error })
+        }
+      }
+    }
     return { ...env }
   }
 
   /** 依次尝试候选登录 shell，全部失败时回退 process.env。 */
   private async loadShellEnv(): Promise<NodeJS.ProcessEnv> {
+    if (platformCompatibility.isWindows()) {
+      const revision = this.revision
+      const refreshed = await refreshWindowsEnvironment(process.env)
+      const shell = await resolveSystemShellReady({ env: refreshed.env })
+      if (revision === this.revision) this.resolvedShell = shell
+      return shell.env
+    }
     const shells = platformCompatibility.getLoginShellCandidates(process.env)
     if (isEmpty(shells)) return { ...process.env }
 
@@ -100,6 +145,7 @@ class ShellEnvService extends Singleton {
 
       const stdoutChunks: Buffer[] = []
       let stderr = ''
+      let stdoutBytes = 0
       let settled = false
 
       /**
@@ -130,11 +176,23 @@ class ShellEnvService extends Singleton {
       )
 
       child.stdout.on('data', (chunk: Buffer | string) => {
-        stdoutChunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))
+        if (settled) return
+        const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+        stdoutBytes += buffer.length
+        if (stdoutBytes > 2 * 1024 * 1024) {
+          settled = true
+          timers.dispose()
+          child.kill('SIGKILL')
+          child.stdout.destroy()
+          child.stderr.destroy()
+          reject(new AppError('SHELL_ENV_LIMIT', '登录环境输出超过 2 MiB 限额'))
+          return
+        }
+        stdoutChunks.push(buffer)
       })
 
       child.stderr.on('data', (chunk: Buffer | string) => {
-        stderr += chunk.toString()
+        stderr = (stderr + chunk.toString()).slice(-16_384)
       })
 
       child.on('error', (error) => {

@@ -75,6 +75,21 @@ WebStorm 里优先把 Tailwind 入口显式配置为 `src/renderer/src/index.css
 
 ## 包管理器
 
+### Windows 命令执行环境
+
+Windows 命令环境按 **Git Bash → PowerShell 7 → Windows PowerShell → CMD** 的顺序检测并验证。
+应用使用当前可用的 Shell，并推荐安装 [Git for Windows（包含 Git Bash）](https://git-scm.com/download/win)。
+实际 Shell 会进入 Agent 的运行时提示；命令生成和执行应使用同一种语法。
+
+Git Bash 支持系统安装、当前用户安装及 PATH 中的安装。自定义位置可通过
+`VELAROS_GIT_BASH` 指向 `bin/bash.exe` 或 `usr/bin/bash.exe`。安装工具后刷新执行环境，
+应用会重读 Windows 环境并更新已打开会话使用的运行时信息。
+
+命令以非交互 Shell 执行，使用 UTF-8 环境与流式输出解码。需要交互输入的终端程序应在独立
+终端中运行。原生工具的输出编码由工具本身决定，使用这类工具时应启用它提供的 UTF-8 选项。
+
+### 开发依赖
+
 本项目明确使用 `Bun`。
 
 - 安装依赖：`bun install`

@@ -1,15 +1,21 @@
-import { execFileSync } from 'node:child_process'
-import { createWriteStream, type WriteStream } from 'node:fs'
-import { rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import { analyzeCommandExecution } from '@velaros-ai/project'
 import { shouldReapForegroundProcessGroupAfterExit } from '@velaros-ai/system'
 import { currentSystemPlatform as platformCompatibility } from '@velaros-ai/system'
+import {
+  createSystemOutputDecoder as createCommandOutputDecoder,
+  resolveSystemShellReady,
+  terminateSystemProcessTree,
+} from '@velaros-ai/system/execution'
+import type {
+  SystemCommandOutputCapture,
+  SystemShellDescriptor,
+} from '@velaros-ai/system/contracts'
+import type { CommandSpec } from '@velaros-ai/system'
+
+import { CommandOutputLog, type CommandOutputLogOptions } from './CommandOutputLog'
 
 const DEFAULT_COMMAND_TIMEOUT_MS = 60_000
 const DEFAULT_COMMAND_OUTPUT_CHARS = 20_000
@@ -22,19 +28,13 @@ interface WorkspaceCommandBuffer {
   text: string
   truncated: boolean
   maxChars: number
+  totalChars: number
 }
 
 /** 平台兼容层返回的 shell 执行规格。 */
-interface WorkspaceShellSpec {
-  file: string
-  args: string[]
-}
-
-/** 完整命令输出日志；短缓冲截断时才会保留这个文件路径。 */
-interface WorkspaceCommandOutputLog {
-  path: string
-  stream: WriteStream
-  failed: boolean
+interface WorkspaceShellSpec extends CommandSpec {
+  env: NodeJS.ProcessEnv
+  shell: SystemShellDescriptor
 }
 
 // 后台启动包装命令会把真实 pid 用这行标记写到 stdout，便于解析。
@@ -63,6 +63,7 @@ class CommandHelper {
       text: '',
       truncated: false,
       maxChars: this.normalizeMaxOutputChars(maxOutputChars),
+      totalChars: 0,
     }
   }
 
@@ -102,9 +103,22 @@ class CommandHelper {
    * 超过 maxChars 时保留末尾内容，因为错误信息通常出现在输出末尾。
    */
   public appendOutput(buffer: WorkspaceCommandBuffer, chunk: string): void {
+    buffer.totalChars += chunk.length
     const nextText = `${buffer.text}${chunk}`
     if (nextText.length > buffer.maxChars) {
-      buffer.text = nextText.slice(-buffer.maxChars)
+      let start = nextText.length - buffer.maxChars
+      const firstCodeUnit = nextText.charCodeAt(start)
+      const previousCodeUnit = nextText.charCodeAt(start - 1)
+      // 截断点落在代理对中间时跳过整个字符，同时保持输出长度上界。
+      if (
+        firstCodeUnit >= 0xdc00 &&
+        firstCodeUnit <= 0xdfff &&
+        previousCodeUnit >= 0xd800 &&
+        previousCodeUnit <= 0xdbff
+      ) {
+        start += 1
+      }
+      buffer.text = nextText.slice(start)
       buffer.truncated = true
       return
     }
@@ -112,59 +126,48 @@ class CommandHelper {
     buffer.text = nextText
   }
 
-  /** 创建完整输出日志，只有返回内容被截断时才会保留下来。 */
-  public createOutputLog(prefix: string, baseDir?: string): WorkspaceCommandOutputLog {
-    const dir = baseDir ?? tmpdir()
-    const logPath = join(
-      dir,
-      `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.log`
-    )
-    const stream = createWriteStream(logPath, { flags: 'a' })
-    const outputLog: WorkspaceCommandOutputLog = {
-      path: logPath,
-      stream,
-      failed: false,
-    }
-
-    // 日志写入失败不影响命令本身，最终 close 时会丢弃这个日志路径。
-    stream.on('error', () => {
-      outputLog.failed = true
-    })
-
-    return outputLog
+  /** 创建有容量上限的命令日志，供完成后取回输出。 */
+  public createOutputLog(
+    prefix: string,
+    baseDir?: string,
+    options?: CommandOutputLogOptions
+  ): CommandOutputLog {
+    return new CommandOutputLog(prefix, baseDir, options)
   }
 
-  /** 把 stdout/stderr 原样追加到完整日志。 */
-  public appendOutputLog(outputLog: WorkspaceCommandOutputLog, chunk: string): void {
-    if (outputLog.failed || !chunk) return
-
-    outputLog.stream.write(chunk)
+  /** 有限队列保护主进程内存，背压由日志写入器处理。 */
+  public appendOutputLog(outputLog: CommandOutputLog, text: string): void {
+    outputLog.append(text)
   }
 
-  /**
-   * 关闭输出日志。
-   *
-   * keep=false 或日志写失败时会删除临时文件，避免无用日志堆积在系统临时目录。
-   */
-  public async closeOutputLog(
-    outputLog: WorkspaceCommandOutputLog,
-    keep: boolean
-  ): Promise<Nullable<string>> {
-    await new Promise<void>((resolve) => {
-      outputLog.stream.end(() => resolve())
-    })
+  /** 日志由保留期策略管理，短输出也保留可供命令流水取回的产物。 */
+  public closeOutputLog(outputLog: CommandOutputLog, _keep: boolean): Promise<Nullable<string>> {
+    return outputLog.close()
+  }
 
-    if (keep && !outputLog.failed) return outputLog.path
+  public getOutputCapture(
+    outputLog: CommandOutputLog,
+    decodeErrors = 0
+  ): SystemCommandOutputCapture {
+    return outputLog.capture(decodeErrors)
+  }
 
-    await rm(outputLog.path, { force: true }).catch(
-      () => undefined /* arch-guard:silent-catch-ok 尽力清理输出日志文件，删除失败非致命 */
-    )
-    return null
+  public createOutputDecoder(): ReturnType<typeof createCommandOutputDecoder> {
+    return createCommandOutputDecoder()
   }
 
   /** 获取当前平台应该如何调用 shell 执行这条命令。 */
-  public getShellSpec(command: string, shellPath?: string): WorkspaceShellSpec {
-    return platformCompatibility.getShellCommandSpec(command, { shellPath, env: process.env })
+  public async getShellSpec(
+    command: string,
+    shellPath?: string,
+    env: NodeJS.ProcessEnv = process.env
+  ): Promise<WorkspaceShellSpec> {
+    const shell = await resolveSystemShellReady({ shellPath, env })
+    return {
+      ...platformCompatibility.getShellCommandSpec(command, shell),
+      env: shell.env,
+      shell,
+    }
   }
 
   /** 前台命令是否应以独立进程组启动，方便超时时整体终止。 */
@@ -177,59 +180,17 @@ class CommandHelper {
    *
    * 在支持进程组的平台先杀进程组；如果进程组不存在，再回退到 shell 进程本身。
    */
-  public terminateForegroundProcess(
+  public async terminateForegroundProcess(
     pid: number | undefined,
     signal: NodeJS.Signals = 'SIGTERM'
-  ): boolean {
-    if (!pid) return false
-
-    const treeKillSpec = platformCompatibility.getProcessTreeKillCommandSpec(pid, signal)
-    if (treeKillSpec) {
-      try {
-        execFileSync(treeKillSpec.file, treeKillSpec.args, { stdio: 'ignore' })
-        return true
-      } catch (error) {
-        if (!platformCompatibility.isProcessMissingError(error)) {
-          log.debug('终止 Windows 前台进程树失败，回退到进程 pid', {
-            pid,
-            signal,
-            error,
-          })
-        }
-      }
-    }
-
-    const killPid = platformCompatibility.getProcessKillPid(pid)
-    try {
-      process.kill(killPid, signal)
-      return true
-    } catch (error) {
-      if (!platformCompatibility.isProcessMissingError(error)) {
-        log.debug('终止前台进程组失败，回退到进程 pid', {
-          pid,
-          killPid,
-          signal,
-          error,
-        })
-      }
-      // Fall back to the shell process if the process group is already gone.
-    }
-
-    if (killPid === pid) return false
-
-    try {
-      process.kill(pid, signal)
-      return true
-    } catch (error) {
-      if (!platformCompatibility.isProcessMissingError(error)) {
-        log.debug('按 pid 终止前台进程失败', { pid, signal, error })
-      }
-      // Process may have exited between timeout scheduling and delivery.
-      return false
-    }
+  ): Promise<boolean> {
+    return terminateSystemProcessTree(pid ?? 0, signal)
   }
 
-  public reapForegroundProcessGroupAfterExit(pid: number | undefined, command: string): void {
+  public async reapForegroundProcessGroupAfterExit(
+    pid: number | undefined,
+    command: string
+  ): Promise<void> {
     if (!pid) return
     if (!this.shouldDetachForegroundProcess()) return
     if (!shouldReapForegroundProcessGroupAfterExit(command)) return

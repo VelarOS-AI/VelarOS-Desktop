@@ -7,6 +7,7 @@ import {
   type CommandSpec,
   type SystemProcessConfinementEvidence,
   type SystemProcessConfinementMode,
+  type SystemProcessConfinementProvider,
 } from '@velaros-ai/system'
 
 type CommandSandboxMode = 'off' | 'read-only' | 'workspace-write'
@@ -14,6 +15,7 @@ type CommandSandboxReason = string
 
 interface CommandSandboxSpec {
   mode: CommandSandboxMode
+  provider?: SystemProcessConfinementProvider
   writeRoots?: readonly string[]
   network?: boolean
 }
@@ -135,6 +137,7 @@ function buildCommandSandboxSpawnSpec(
     buildSystemProcessConfinementSpawnSpec(
       { spec: shellSpec, policy: resolvePolicy(options) },
       {
+        provider: options.provider,
         platform: options.platform,
         sandboxExecPath: options.sandboxExecPath,
         sandboxExecAvailable: options.sandboxExecAvailable,

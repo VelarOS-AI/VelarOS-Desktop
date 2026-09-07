@@ -95,11 +95,7 @@ void test('query defaults use 50 while an exact PID set keeps its pre-limit card
 
   assert.equal(applyProcessQuery(processes, {}, null).length, 50)
   assert.equal(
-    applyProcessQuery(
-      processes,
-      { pids: processes.map((process) => process.pid) },
-      null
-    ).length,
+    applyProcessQuery(processes, { pids: processes.map((process) => process.pid) }, null).length,
     60
   )
   assert.equal(applyOpenPortQuery(ports, {}).length, 50)
@@ -158,9 +154,11 @@ void test('background-task keyset scan keeps a stable snapshot across page-bound
     let pageReads = 0
     let wroteAcrossBoundary = false
     const database = {
+      exec: (sql: string) => reader.exec(sql),
       prepare: (sql: string) => {
         const statement = reader.prepare(sql)
         return {
+          get: (...params: Array<string | number>) => statement.get(...params),
           all: (...params: Array<string | number>) => {
             const rows = statement.all(...params)
             if (sql.includes('LIMIT ?')) {

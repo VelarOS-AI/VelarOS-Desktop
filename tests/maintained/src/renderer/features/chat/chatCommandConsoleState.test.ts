@@ -4,6 +4,7 @@ import { describe, test } from 'node:test'
 import {
   type ChatCommandConsoleEntry,
   ChatCommandConsoleStateStore,
+  commandOutputDisplayLimit,
 } from '../../../../../../src/renderer/src/features/chat/surfaces/ChatCommandConsoleState'
 
 function createRunningEntry(runId: string, command: string): ChatCommandConsoleEntry {
@@ -30,6 +31,35 @@ function createRunningEntry(runId: string, command: string): ChatCommandConsoleE
 }
 
 void describe('chat command console state', () => {
+  void test('keeps the command display boundary outside an emoji surrogate pair', () => {
+    const text = `${'x'.repeat(5_999)}🙂tail`
+    assert.equal(commandOutputDisplayLimit(text), 5_999)
+    assert.equal(text.slice(0, commandOutputDisplayLimit(text)), 'x'.repeat(5_999))
+    assert.equal(commandOutputDisplayLimit(`${'x'.repeat(6_000)}🙂`), 6_000)
+  })
+  void test('bounds streaming output and rejects stale recovery snapshots', () => {
+    const store = new ChatCommandConsoleStateStore(100)
+    store.begin('session-a', 'run-a', createRunningEntry('run-a', 'output'))
+    store.appendOutput({ runId: 'run-a', stream: 'stdout', chunk: '🙂'.repeat(10_000) })
+    assert.equal(store.getSessionState('session-a').entries[0]?.stdout?.length, 12_000)
+    const snapshot = {
+      sessionId: 'session-a',
+      runId: 'run-a',
+      sequence: 2,
+      command: 'output',
+      cwd: '/project',
+      startedAt: 1,
+      stdout: '新输出',
+      stderr: '',
+      stdoutOmittedChars: 10,
+      stderrOmittedChars: 0,
+      running: true,
+      result: null,
+    }
+    assert.equal(store.applySnapshot(snapshot), true)
+    assert.equal(store.applySnapshot({ ...snapshot, sequence: 1, stdout: '旧输出' }), false)
+    assert.equal(store.getSessionState('session-a').entries[0]?.stdout, '新输出')
+  })
   void test('keeps command state across window subscriber teardown', () => {
     const store = new ChatCommandConsoleStateStore(100)
     let notifications = 0

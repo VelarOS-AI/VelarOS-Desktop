@@ -10,6 +10,7 @@ import type BetterSqlite3 from 'better-sqlite3'
 
 import { databaseManager } from '../../storage/core/Database'
 import { Singleton } from '../../storage/core/Singleton'
+import { parseCommandExecutionMetadata } from './CommandExecutionMetadata'
 
 const DEFAULT_LIST_LIMIT = 20
 const MAX_LIST_LIMIT = 100
@@ -20,6 +21,7 @@ type SQLiteDatabase = InstanceType<typeof BetterSqlite3>
 
 /** SQLite 中 command_runs 表的一行。 */
 interface CommandRunRow {
+  metadata_json?: string
   id: string
   session_id: Nullable<string>
   scope: SystemCommandScope
@@ -98,6 +100,8 @@ class CommandJournal extends Singleton {
 
   /** 命令结束后更新 exitCode、耗时、输出预览和验证摘要。 */
   public completeCommandRun(runId: string, result: SystemCommandResult): void {
+    const startingBackground =
+      !!result.backgroundProcess && !isPresent(result.exitCode) && result.success
     this.db
       .prepare(
         `
@@ -109,7 +113,7 @@ class CommandJournal extends Singleton {
         signal = ?,
         timed_out = ?,
         success = ?,
-        pid = ?,
+        pid = COALESCE(?, pid),
         log_path = ?,
         stdout_preview = ?,
         stderr_preview = ?,
@@ -121,21 +125,42 @@ class CommandJournal extends Singleton {
     `
       )
       .run(
-        Date.now(),
+        startingBackground ? null : Date.now(),
         result.durationMs,
         result.exitCode,
         result.signal,
         result.timedOut ? 1 : 0,
-        result.success ? 1 : 0,
+        result.success && !startingBackground ? 1 : 0,
         toNullable(result.backgroundProcess?.pid),
         toNullable(result.backgroundProcess?.logPath ?? result.logPath),
         this.truncatePreview(result.stdout),
         this.truncatePreview(result.stderr),
-        result.truncated ? 1 : 0,
+        result.truncated ||
+          result.stdout.length > MAX_OUTPUT_PREVIEW_CHARS ||
+          result.stderr.length > MAX_OUTPUT_PREVIEW_CHARS
+          ? 1
+          : 0,
         result.verification.kind,
         result.verification.status,
         JSON.stringify(result.verification.issues ?? []),
         runId
+      )
+    this.db
+      .prepare(
+        `
+      INSERT INTO command_execution_details (run_id, metadata_json) VALUES (?, ?)
+      ON CONFLICT(run_id) DO UPDATE SET metadata_json = excluded.metadata_json
+    `
+      )
+      .run(
+        runId,
+        JSON.stringify({
+          capture: result.capture,
+          aborted: result.aborted,
+          cleanupIncomplete: result.cleanupIncomplete,
+          ownership: result.ownership,
+          confinement: result.confinement,
+        })
       )
   }
 
@@ -172,8 +197,9 @@ class CommandJournal extends Singleton {
     const rows = this.db
       .prepare(
         `
-      SELECT *
+      SELECT command_runs.*, command_execution_details.metadata_json
       FROM command_runs
+      LEFT JOIN command_execution_details ON command_execution_details.run_id = command_runs.id
       ${whereClause}
       ORDER BY started_at DESC
       LIMIT ?
@@ -187,6 +213,7 @@ class CommandJournal extends Singleton {
   /** 把数据库行转换成前端/诊断使用的命令记录。 */
   private mapCommandRunRow(row: CommandRunRow): SystemCommandRunRecord {
     return {
+      ...parseCommandExecutionMetadata(row.metadata_json),
       id: row.id,
       sessionId: row.session_id,
       scope: row.scope,
@@ -240,7 +267,13 @@ class CommandJournal extends Singleton {
   private truncatePreview(value: string): string {
     if (value.length <= MAX_OUTPUT_PREVIEW_CHARS) return value
 
-    return value.slice(0, MAX_OUTPUT_PREVIEW_CHARS)
+    const boundary = value.charCodeAt(MAX_OUTPUT_PREVIEW_CHARS - 1)
+    const next = value.charCodeAt(MAX_OUTPUT_PREVIEW_CHARS)
+    const end =
+      boundary >= 0xd800 && boundary <= 0xdbff && next >= 0xdc00 && next <= 0xdfff
+        ? MAX_OUTPUT_PREVIEW_CHARS - 1
+        : MAX_OUTPUT_PREVIEW_CHARS
+    return value.slice(0, end)
   }
 
   /** 限制查询数量。 */

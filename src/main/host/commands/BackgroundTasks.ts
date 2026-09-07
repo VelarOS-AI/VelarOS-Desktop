@@ -1,10 +1,8 @@
-import { open } from 'node:fs/promises'
-
 import {
   type BackgroundTaskProcessController,
   processIdentityStore,
 } from '@mods/system/main/storage/process/ProcessIdentity'
-import { isArray, isEmpty, isNumber, isObject, Log, toNullable } from '@velaros-ai/core'
+import { isArray, isEmpty, isNumber, isObject, isPresent, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type {
   SystemBackgroundTaskRecord,
@@ -15,6 +13,7 @@ import type {
   SystemCommandScope,
 } from '@velaros-ai/system'
 import type BetterSqlite3 from 'better-sqlite3'
+import { getManagedSystemProcess } from '@velaros-ai/system/execution'
 
 import type {
   DesktopBackgroundTaskQueryOptions,
@@ -24,6 +23,7 @@ import type {
 import type { SystemBackgroundTasksChangedEvent } from '@velaros/ipc'
 
 import { databaseManager } from '../../storage/core/Database'
+import { readCommandLogTail } from './CommandLogTail'
 
 const DEFAULT_LIST_LIMIT = 50
 const MAX_LIST_LIMIT = 100
@@ -73,7 +73,16 @@ type BackgroundTasksChangeListener = (event: SystemBackgroundTasksChangedEvent) 
  * 前台命令只存在于命令流水表；后台命令还需要保留 pid、日志路径和终止命令，
  * 方便 UI 随时展示当前任务状态和最近输出。
  */
+interface BackgroundCompletionRow {
+  exit_code: Nullable<number>
+  signal: Nullable<string>
+  finished_at: number
+  cleanup_incomplete: number
+  spawn_error: Nullable<string>
+}
+
 class BackgroundTasks {
+  private readonly completionSchemas = new WeakMap<object, boolean>()
   private readonly databaseProvider: () => SQLiteDatabase
   private readonly processController: BackgroundTaskProcessController
   private readonly changeListeners = new Set<BackgroundTasksChangeListener>()
@@ -89,7 +98,7 @@ class BackgroundTasks {
         ((pid, expectedStartedAt) => processIdentityStore.resolveStatus(pid, expectedStartedAt)),
       terminate:
         options.processController?.terminate ??
-        ((pid, signal) => processIdentityStore.terminate(pid, signal)),
+        ((pid, signal, identity) => processIdentityStore.terminate(pid, signal, identity)),
     }
   }
 
@@ -151,7 +160,7 @@ class BackgroundTasks {
         input.result.command,
         input.result.cwd,
         processInfo.pid,
-        this.processController.captureProcessStartedAt(processInfo.pid),
+        toNullable(getManagedSystemProcess(processInfo.pid)?.identity),
         processInfo.logPath,
         JSON.stringify(processInfo.ports ?? []),
         processInfo.reason,
@@ -164,6 +173,61 @@ class BackgroundTasks {
         input.startedAt,
         Date.now()
       )
+
+    const owned = getManagedSystemProcess(processInfo.pid)
+    if (owned)
+      void owned.completion
+        .then((completion) => {
+          if (!this.ensureCompletionSchema()) return
+          const finishedAt = Date.now()
+          this.db
+            .prepare(
+              `INSERT OR REPLACE INTO background_task_completions
+        (task_id, exit_code, signal, finished_at, cleanup_incomplete, spawn_error)
+        VALUES (?, ?, ?, ?, ?, ?)`
+            )
+            .run(
+              input.runId,
+              completion.exitCode,
+              completion.signal,
+              finishedAt,
+              completion.cleanupIncomplete ? 1 : 0,
+              toNullable(completion.spawnError?.message)
+            )
+          const success =
+            completion.exitCode === 0 &&
+            !completion.aborted &&
+            !completion.timedOut &&
+            !completion.cleanupIncomplete &&
+            !completion.spawnError
+          this.db
+            .prepare(
+              `UPDATE command_runs SET finished_at = ?, duration_ms = ?, exit_code = ?, signal = ?,
+        timed_out = ?, success = ?, verification_status = ? WHERE id = ?`
+            )
+            .run(
+              finishedAt,
+              finishedAt - input.startedAt,
+              completion.exitCode,
+              completion.signal,
+              completion.timedOut ? 1 : 0,
+              success ? 1 : 0,
+              completion.aborted
+                ? 'aborted'
+                : completion.timedOut
+                  ? 'timed-out'
+                  : success
+                    ? 'passed'
+                    : 'failed',
+              input.runId
+            )
+          this.publishChange({
+            changeKind: 'terminated',
+            sessionId: toNullable(processInfo.sessionId),
+            taskIds: [input.runId],
+          })
+        })
+        .catch((error) => log.warn('后台任务完成记录保存失败', error))
 
     this.publishChange({
       changeKind: 'recorded',
@@ -196,6 +260,12 @@ class BackgroundTasks {
 
     if (options.sessionIds && isEmpty(sessionIds)) return []
 
+    if (options.onlyRunning && this.ensureCompletionSchema()) {
+      whereParts.push(
+        'NOT EXISTS (SELECT 1 FROM background_task_completions WHERE task_id = background_tasks.id)'
+      )
+    }
+
     if (options.sessionId) {
       whereParts.push('session_id = ?')
       params.push(options.sessionId)
@@ -213,10 +283,7 @@ class BackgroundTasks {
 
     const database = this.db
     const whereClause = !isEmpty(whereParts) ? `WHERE ${whereParts.join(' AND ')}` : ''
-    const cursorWhereParts = [
-      ...whereParts,
-      '(started_at < ? OR (started_at = ? AND id < ?))',
-    ]
+    const cursorWhereParts = [...whereParts, '(started_at < ? OR (started_at = ? AND id < ?))']
     const cursorWhereClause = `WHERE ${cursorWhereParts.join(' AND ')}`
     const firstPageStatement = database.prepare(
       `
@@ -241,33 +308,29 @@ class BackgroundTasks {
       const selected: SelectedBackgroundTaskRow[] = []
       let cursor: Nullable<Pick<BackgroundTaskRow, 'id' | 'started_at'>> = null
 
-      while (selected.length < limit) {
-        const rows = (cursor
-          ? nextPageStatement.all(
-              ...params,
-              cursor.started_at,
-              cursor.started_at,
-              cursor.id,
-              MAX_LIST_LIMIT
-            )
-          : firstPageStatement.all(...params, MAX_LIST_LIMIT)) as BackgroundTaskRow[]
+      while (options.onlyRunning || selected.length < limit) {
+        const rows = (
+          cursor
+            ? nextPageStatement.all(
+                ...params,
+                cursor.started_at,
+                cursor.started_at,
+                cursor.id,
+                MAX_LIST_LIMIT
+              )
+            : firstPageStatement.all(...params, MAX_LIST_LIMIT)
+        ) as BackgroundTaskRow[]
         if (isEmpty(rows)) break
 
         for (const row of rows) {
           if (normalizedFilter && !row.command.toLowerCase().includes(normalizedFilter)) continue
 
-          if (options.onlyRunning) {
-            const status = this.resolveStatus(row)
-            if (status !== 'running') continue
-            selected.push({ row, status })
-          } else {
-            selected.push({ row })
-          }
-
-          if (selected.length >= limit) break
+          selected.push({ row })
+          if (!options.onlyRunning && selected.length >= limit) break
         }
 
-        if (selected.length >= limit || rows.length < MAX_LIST_LIMIT) break
+        if ((!options.onlyRunning && selected.length >= limit) || rows.length < MAX_LIST_LIMIT)
+          break
         const lastRow = rows.at(-1)
         if (!lastRow) break
         cursor = { id: lastRow.id, started_at: lastRow.started_at }
@@ -276,15 +339,20 @@ class BackgroundTasks {
       return selected
     })
 
-    return Promise.all(
-      selectRows().map(({ row, status }) => this.mapBackgroundTaskRow(row, status))
-    )
+    const selected: SelectedBackgroundTaskRow[] = []
+    for (const { row } of selectRows()) {
+      const status = await this.resolveStatus(row)
+      if (options.onlyRunning && status !== 'running') continue
+      selected.push({ row, status })
+      if (selected.length >= limit) break
+    }
+    return Promise.all(selected.map(({ row, status }) => this.mapBackgroundTaskRow(row, status)))
   }
 
   /** 终止单个受管后台任务。 */
-  public terminateBackgroundTask(
+  public async terminateBackgroundTask(
     request: SystemBackgroundTaskTerminateRequest
-  ): SystemBackgroundTaskTerminateResult {
+  ): Promise<SystemBackgroundTaskTerminateResult> {
     const taskId = request.taskId.trim()
     if (!taskId) {
       throw new AppError('VALIDATION', '后台任务 id 不能为空。')
@@ -305,14 +373,19 @@ class BackgroundTasks {
       })
     }
 
-    const statusBefore = this.resolveStatus(row)
+    const statusBefore = await this.resolveStatus(row)
     const signal = request.force ? 'SIGKILL' : 'SIGTERM'
     let terminated = false
-    let message = statusBefore === 'running' ? '后台进程已发送终止信号。' : '后台进程已经不在运行。'
+    let message =
+      statusBefore === 'running'
+        ? '后台进程已确认退出。'
+        : statusBefore === 'unknown'
+          ? '后台进程身份不可确认，未执行终止。'
+          : '后台进程已经不在运行。'
 
     if (statusBefore === 'running') {
       try {
-        this.processController.terminate(row.pid, signal)
+        await this.processController.terminate(row.pid, signal, row.process_started_at)
         terminated = true
       } catch (error) {
         if (this.isProcessMissingError(error)) {
@@ -331,7 +404,7 @@ class BackgroundTasks {
       .prepare('UPDATE background_tasks SET updated_at = ? WHERE id = ?')
       .run(Date.now(), row.id)
 
-    const statusAfter = this.resolveStatus(row)
+    const statusAfter = await this.resolveStatus(row)
     this.publishChange({
       changeKind: 'terminated',
       sessionId: row.session_id,
@@ -359,22 +432,30 @@ class BackgroundTasks {
       throw new AppError('VALIDATION', '会话 id 不能为空。')
     }
 
-    const tasks = await this.listBackgroundTasks({
-      sessionId,
-      onlyRunning: true,
-      limit: MAX_LIST_LIMIT,
-    })
-    const results = tasks.map((task) =>
-      this.terminateBackgroundTask({
-        taskId: task.id,
-        sessionId,
-        force: request.force,
-      })
-    )
+    const results: SystemBackgroundTaskTerminateResult[] = []
+    const attempted = new Set<string>()
+    while (true) {
+      const tasks = (
+        await this.listBackgroundTasks({ sessionId, onlyRunning: true, limit: MAX_LIST_LIMIT })
+      ).filter((task) => !attempted.has(task.id))
+      if (isEmpty(tasks)) break
+      for (const task of tasks) attempted.add(task.id)
+      results.push(
+        ...(await Promise.all(
+          tasks.map((task) =>
+            this.terminateBackgroundTask({
+              taskId: task.id,
+              sessionId,
+              force: request.force,
+            })
+          )
+        ))
+      )
+    }
 
     return {
       sessionId,
-      requestedCount: tasks.length,
+      requestedCount: attempted.size,
       terminatedCount: results.filter((result) => result.terminated).length,
       results,
     }
@@ -405,7 +486,8 @@ class BackgroundTasks {
       autoStarted: row.auto_started === 1,
       startedAt: row.started_at,
       updatedAt: row.updated_at,
-      status: resolvedStatus ?? this.resolveStatus(row),
+      status: resolvedStatus ?? (await this.resolveStatus(row)),
+      ...this.completionFields(row),
       recentOutput,
     }
   }
@@ -413,12 +495,59 @@ class BackgroundTasks {
   /**
    * 解析后台任务真实运行态。
    * 新任务会记录 process_started_at，因此 pid 被系统复用时不会被当成原任务。
-   * 老数据库行没有进程启动时间时，仍按 pid 存活性降级判断。
+   * 缺少身份或当前宿主已丢失受管句柄时返回 unknown，禁止仅凭 PID 自动终止。
    */
-  private resolveStatus(
-    row: Pick<BackgroundTaskRow, 'pid' | 'process_started_at'>
-  ): SystemBackgroundTaskStatus {
+  private async resolveStatus(
+    row: Pick<BackgroundTaskRow, 'id' | 'pid' | 'process_started_at'>
+  ): Promise<SystemBackgroundTaskStatus> {
+    const completion = this.readCompletion(row.id)
+    if (completion) return completion.cleanup_incomplete ? 'unknown' : 'exited'
     return this.processController.resolveStatus(row.pid, row.process_started_at)
+  }
+
+  private ensureCompletionSchema(): boolean {
+    const db = this.db
+    const existing = this.completionSchemas.get(db)
+    if (isPresent(existing)) return existing
+    try {
+      db.exec(`CREATE TABLE IF NOT EXISTS background_task_completions (
+        task_id TEXT PRIMARY KEY, exit_code INTEGER, signal TEXT, finished_at INTEGER NOT NULL,
+        cleanup_incomplete INTEGER NOT NULL DEFAULT 0, spawn_error TEXT
+      )`)
+      this.completionSchemas.set(db, true)
+      return true
+    } catch (error) {
+      this.completionSchemas.set(db, false)
+      log.warn('后台任务完成记录存储不可用', error)
+      return false
+    }
+  }
+
+  private readCompletion(taskId: string): Nullable<BackgroundCompletionRow> {
+    if (!this.ensureCompletionSchema()) return null
+    return toNullable(
+      this.db
+        .prepare('SELECT * FROM background_task_completions WHERE task_id = ?')
+        .get(taskId) as LooseOptional<BackgroundCompletionRow>
+    )
+  }
+
+  private completionFields(row: BackgroundTaskRow) {
+    const stored = this.readCompletion(row.id)
+    if (stored)
+      return {
+        exitCode: stored.exit_code,
+        signal: stored.signal,
+        finishedAt: stored.finished_at,
+        cleanupIncomplete: !!stored.cleanup_incomplete,
+      }
+    const owned = getManagedSystemProcess(row.pid)
+    if (owned?.identity !== row.process_started_at || !owned.result) return {}
+    return {
+      exitCode: owned.result.exitCode,
+      signal: owned.result.signal,
+      cleanupIncomplete: owned.result.cleanupIncomplete,
+    }
   }
 
   private isProcessMissingError(error: unknown): boolean {
@@ -436,21 +565,9 @@ class BackgroundTasks {
   ): Promise<Nullable<string>> {
     if (!logPath) return fallbackOutput.trim() || null
 
-    const handle = await open(logPath, 'r').catch(() => null)
-    if (!handle) return fallbackOutput.trim() || null
-
-    try {
-      const stats = await handle.stat()
-      const bytesToRead = Math.min(stats.size, MAX_RECENT_OUTPUT_BYTES)
-      if (bytesToRead <= 0) return fallbackOutput.trim() || null
-
-      const buffer = Buffer.alloc(bytesToRead)
-      await handle.read(buffer, 0, bytesToRead, Math.max(stats.size - bytesToRead, 0))
-      const content = buffer.toString('utf8').trim()
-      return content || fallbackOutput.trim() || null
-    } finally {
-      await handle.close().catch(() => null)
-    }
+    return (
+      (await readCommandLogTail(logPath, MAX_RECENT_OUTPUT_BYTES)) || fallbackOutput.trim() || null
+    )
   }
 
   /** 创建数据库里的短输出预览，优先保存 stderr。 */

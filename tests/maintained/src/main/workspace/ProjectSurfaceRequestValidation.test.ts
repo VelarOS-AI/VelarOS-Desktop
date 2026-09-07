@@ -19,6 +19,29 @@ const ProjectRequests = [
 ] as const
 
 void describe('Desktop 项目侧栏 IPC 请求校验', () => {
+  void test('命令取消与快照恢复要求会话，恢复游标必须是非负整数', () => {
+    assert.throws(
+      () => validateIpcRequestArgs(IpcChannel.Project_CancelCommand, [{ runId: 'run' }] as never),
+      /Invalid IPC request payload/
+    )
+    assert.throws(
+      () =>
+        validateIpcRequestArgs(IpcChannel.Project_GetCommandRun, [
+          { sessionId: SessionId, afterSequence: -1 },
+        ] as never),
+      /Invalid IPC request payload/
+    )
+    assert.doesNotThrow(() =>
+      validateIpcRequestArgs(IpcChannel.Project_CancelCommand, [
+        { sessionId: SessionId, runId: 'run' },
+      ] as never)
+    )
+    assert.doesNotThrow(() =>
+      validateIpcRequestArgs(IpcChannel.Project_GetCommandRun, [
+        { sessionId: SessionId, acknowledgeSequence: 2 },
+      ] as never)
+    )
+  })
   for (const [channel, request] of ProjectRequests) {
     void test(`${channel} 要求显式会话与项目根`, () => {
       assert.throws(

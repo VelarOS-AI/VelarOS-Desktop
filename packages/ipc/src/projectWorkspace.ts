@@ -1,3 +1,9 @@
+import type {
+  SystemCommandOutputCapture,
+  SystemProcessConfinementEvidence,
+  SystemShellDescriptor,
+} from '@velaros-ai/system/contracts'
+
 /**
  * Desktop 聊天页项目侧栏的窄 IPC 契约。
  *
@@ -97,6 +103,7 @@ export interface WorkspaceProjectRunCommandRequest {
 }
 
 export interface WorkspaceProjectRunCommandResult {
+  runId: string
   projectRoot: string
   command: string
   cwd: string
@@ -106,10 +113,45 @@ export interface WorkspaceProjectRunCommandResult {
   stderr: string
   durationMs: number
   timedOut: boolean
+  aborted: boolean
   truncated: boolean
   success: boolean
   startedAt: number
   finishedAt: number
+  logPath?: string
+  capture?: SystemCommandOutputCapture
+  shell?: SystemShellDescriptor
+  confinement?: SystemProcessConfinementEvidence
+  cleanupIncomplete?: boolean
+  error?: string
+}
+
+export interface WorkspaceProjectCommandRunRequest {
+  sessionId: string
+  runId?: string
+  afterSequence?: number
+  acknowledgeSequence?: number
+}
+
+export interface WorkspaceProjectCancelCommandRequest {
+  sessionId: string
+  runId: string
+}
+
+export interface WorkspaceProjectCommandRunSnapshot {
+  sessionId: string
+  runId: string
+  sequence: number
+  command: string
+  cwd: string
+  startedAt: number
+  stdout: string
+  stderr: string
+  stdoutOmittedChars: number
+  stderrOmittedChars: number
+  running: boolean
+  shell?: SystemShellDescriptor
+  result: Nullable<WorkspaceProjectRunCommandResult>
 }
 
 export interface WorkspaceProjectCommandOutputEvent {
@@ -119,6 +161,9 @@ export interface WorkspaceProjectCommandOutputEvent {
   closed?: boolean
   exitCode?: LooseOptional<number>
   signal?: LooseOptional<string>
+  sessionId?: string
+  sequence?: number
+  snapshot?: WorkspaceProjectCommandRunSnapshot
 }
 
 export interface WorkspaceProjectCodeGraphSyncRequest extends WorkspaceProjectRequest {}

@@ -166,6 +166,11 @@ dmg:
       path: /Applications
 
 win:
+  extraResources:
+    - from: build/electron/windows-execution
+      to: windows-execution
+      filter:
+        - velaros-process-host.exe
   target:
     - target: nsis
       arch:

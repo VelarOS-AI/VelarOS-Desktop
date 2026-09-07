@@ -83,22 +83,31 @@ const HookTaskSubmissionSchema = z.object({
   commandId: RequiredStringSchema,
   deliveryId: RequiredStringSchema,
 })
-const ChatSendRequestSchema = z.looseObject({
-  sessionId: RequiredStringSchema,
-  hookSubmission: HookTaskSubmissionSchema.optional(),
-  messages: z.array(z.looseObject({
-    messageId: z.string().optional(),
-    role: z.enum(['user', 'assistant']),
-    textBlocks: z.array(z.string()),
-    toolCalls: z.array(LooseRecordSchema),
-  })),
-}).superRefine((request, context) => {
-  if (!request.hookSubmission) return
-  const latestUser = [...request.messages].reverse().find((message) => message.role === 'user')
-  if (latestUser?.messageId !== request.hookSubmission.commandId
-    || !latestUser.textBlocks.some((text) => !isBlank(text)))
-    context.addIssue({ code: 'custom', message: 'Hook submission must include its command input.' })
-})
+const ChatSendRequestSchema = z
+  .looseObject({
+    sessionId: RequiredStringSchema,
+    hookSubmission: HookTaskSubmissionSchema.optional(),
+    messages: z.array(
+      z.looseObject({
+        messageId: z.string().optional(),
+        role: z.enum(['user', 'assistant']),
+        textBlocks: z.array(z.string()),
+        toolCalls: z.array(LooseRecordSchema),
+      })
+    ),
+  })
+  .superRefine((request, context) => {
+    if (!request.hookSubmission) return
+    const latestUser = [...request.messages].reverse().find((message) => message.role === 'user')
+    if (
+      latestUser?.messageId !== request.hookSubmission.commandId ||
+      !latestUser.textBlocks.some((text) => !isBlank(text))
+    )
+      context.addIssue({
+        code: 'custom',
+        message: 'Hook submission must include its command input.',
+      })
+  })
 
 const OptionalSessionRequestSchema = SessionRequestSchema.optional()
 
@@ -296,7 +305,7 @@ const WorkspaceProjectSearchContentRequestSchema = withSession({
 const WorkspaceProjectRunCommandRequestSchema = withSession({
   projectRoot: RequiredStringSchema.optional(),
   command: RequiredStringSchema,
-  runId: z.string().optional(),
+  runId: RequiredStringSchema.max(256).optional(),
   cwd: z.string().optional(),
   timeoutMs: z.number().positive().optional(),
   maxOutputChars: z.number().positive().optional(),
@@ -443,9 +452,11 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Account_OpenWebsitePage]: single(z.enum(['register', 'privacy-product-improvement'])),
   [IpcChannel.Account_OpenAccountPage]: single(z.enum(['manageDevices', 'credits'])),
   [IpcChannel.Chat_Send]: single(ChatSendRequestSchema),
-  [IpcChannel.Chat_HookTaskFailed]: single(HookTaskSubmissionSchema.extend({
-    error: RequiredStringSchema,
-  })),
+  [IpcChannel.Chat_HookTaskFailed]: single(
+    HookTaskSubmissionSchema.extend({
+      error: RequiredStringSchema,
+    })
+  ),
   [IpcChannel.Chat_PersistSessionWorkspacePayloads]: single(
     ChatPersistSessionPayloadsRequestSchema
   ),
@@ -556,6 +567,14 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Project_SearchContent]: single(WorkspaceProjectSearchContentRequestSchema),
   [IpcChannel.Project_SyncCodeGraph]: single(withSession({ projectRoot: RequiredStringSchema })),
   [IpcChannel.Project_RunCommand]: single(WorkspaceProjectRunCommandRequestSchema),
+  [IpcChannel.Project_CancelCommand]: single(withSession({ runId: RequiredStringSchema.max(256) })),
+  [IpcChannel.Project_GetCommandRun]: single(
+    withSession({
+      runId: RequiredStringSchema.max(256).optional(),
+      afterSequence: z.number().int().nonnegative().optional(),
+      acknowledgeSequence: z.number().int().nonnegative().optional(),
+    })
+  ),
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>
 
 const IpcRequestArgSchemaRegistry = IpcRequestArgSchemas as Partial<

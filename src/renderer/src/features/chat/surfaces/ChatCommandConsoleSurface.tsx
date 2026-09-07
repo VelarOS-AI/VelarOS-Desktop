@@ -8,9 +8,7 @@
 //     因此关闭/重开原生窗口不会丢正在运行的命令与结果。
 //
 // ## 时序（改这些会破什么）
-//  - **stdout/stderr 是流式增量，结果是一次性快照**：`onProjectCommandOutput` 按 runId 往行里追加分片，
-//    命令结束后再用返回值整体覆盖 stdout/stderr。runtime 在发起前安装一次应用生命周期订阅，
-//    不能把订阅退回窗口 mount effect，否则关窗期间会漏分片。`stream === 'system'` 的分片不入正文。
+//  - 输出以带序号的有限快照传递，renderer 确认接收后主进程才继续推送；运行快照支持重开后恢复。
 //  - **`sessionId` 必须进 submit 回调的依赖表**：命令是按会话授权与定位的，漏了它会拿上一个会话的
 //    id 去跑当前会话的命令（曾经就是这么错的）。会话切换会关闭窗口，但闭包不会自己更新。
 //  - **行的 key 带运行态**：`running → idle` 时 key 变化会重挂该行，从而让 `defaultOpen={isRunning}`
@@ -67,9 +65,11 @@ import { resolveChatCommandConsoleProjectRoot } from './chatCommandConsoleProjec
 import {
   type ChatCommandConsoleEntry,
   runChatCommandConsoleCommand,
+  cancelChatCommandConsoleCommand,
   useChatCommandConsoleSessionState,
 } from './chatCommandConsoleRuntime'
 import { ChatCommandConsoleWindow } from './ChatCommandConsoleWindow'
+import { commandOutputDisplayLimit } from './ChatCommandConsoleState'
 
 import styles from '@/styles/features/chat/ChatCommandConsole.module.css'
 
@@ -184,8 +184,12 @@ const ChatCommandConsoleRow = memo(function ChatCommandConsoleRow({
   const titleText = displayCommand || entry.block.toolName
   const stdoutSource = entry.stdout ?? entry.result?.stdout ?? ''
   const stderrSource = entry.stderr ?? entry.result?.stderr ?? ''
-  const stdout = stdoutSource ? truncateLocalizedCommandOutput(stdoutSource, locale) : ''
-  const stderr = stderrSource ? truncateLocalizedCommandOutput(stderrSource, locale) : ''
+  const stdout = stdoutSource
+    ? truncateLocalizedCommandOutput(stdoutSource, locale, commandOutputDisplayLimit(stdoutSource))
+    : ''
+  const stderr = stderrSource
+    ? truncateLocalizedCommandOutput(stderrSource, locale, commandOutputDisplayLimit(stderrSource))
+    : ''
   const runningTaskId = toNullable(entry.runningBackgroundTask?.id)
   const canTerminateBackgroundTask = !!runningTaskId && !backgroundTaskTerminated
   const terminateBackgroundButtonLabel = backgroundTaskTerminated
@@ -274,6 +278,26 @@ const ChatCommandConsoleRow = memo(function ChatCommandConsoleRow({
         }
         meta={cardMeta}
       >
+        {entry.shell && (
+          <div className={styles.cardMeta}>
+            <span>{entry.shell.name}</span>
+            {entry.shell.recommendation?.code === 'INSTALL_GIT_BASH' && (
+              <button
+                type="button"
+                className={styles.terminateButton}
+                onClick={() =>
+                  window.open('https://git-scm.com/downloads/win', '_blank', 'noopener,noreferrer')
+                }
+              >
+                {t('commandConsole.installGitBash')}
+              </button>
+            )}
+          </div>
+        )}
+        {entry.result?.capture &&
+          (entry.result.capture.status !== 'complete' || entry.result.capture.decodeErrors > 0) && (
+            <p role="status">{t('commandConsole.outputIncomplete')}</p>
+          )}
         <CommandToolRenderDetails
           block={conversationStatusBlock}
           cwd={entry.cwd}
@@ -319,8 +343,7 @@ export function ChatCommandConsoleSurface({
     activeProjectRootPath,
     sessionRootPath,
   })
-  const canRunHumanCommand =
-    !!humanCommandInput.trim() && !humanCommandRunId
+  const canRunHumanCommand = !!humanCommandInput.trim() && !humanCommandRunId
 
   useEffect(() => {
     if (!runningEntryId) return undefined
@@ -366,6 +389,18 @@ export function ChatCommandConsoleSurface({
     [commandProjectRoot, humanCommandInput, humanCommandRunId, messageLatest, sessionId, tLatest]
   )
 
+  const handleHumanCommandCancel = useCallback(async (): Promise<void> => {
+    if (!humanCommandRunId) return
+    try {
+      await cancelChatCommandConsoleCommand(sessionId, humanCommandRunId)
+    } catch (error) {
+      messageLatest.current.error({
+        title: tLatest.current('commandConsole.commandFailed'),
+        description: AppError.from(error).message,
+      })
+    }
+  }, [humanCommandRunId, sessionId, messageLatest, tLatest])
+
   return (
     <ChatCommandConsoleWindow
       activationRequest={activationRequest}
@@ -402,17 +437,18 @@ export function ChatCommandConsoleSurface({
               onChange={(event) => setHumanCommandInput(event.currentTarget.value)}
             />
             <button
-              type="submit"
+              type={humanCommandRunId ? 'button' : 'submit'}
               className={styles.commandInputSubmit}
-              disabled={!canRunHumanCommand}
-              aria-label={t('commandConsole.runCommand')}
-              title={t('commandConsole.runCommand')}
-            >
-              {humanCommandRunId ? (
-                <SpinnerGapIcon size={13} className={styles.spinIcon} />
-              ) : (
-                <ArrowUpIcon size={13} />
+              disabled={!humanCommandRunId && !canRunHumanCommand}
+              onClick={humanCommandRunId ? handleHumanCommandCancel : undefined}
+              aria-label={t(
+                humanCommandRunId ? 'commandConsole.stopCommand' : 'commandConsole.runCommand'
               )}
+              title={t(
+                humanCommandRunId ? 'commandConsole.stopCommand' : 'commandConsole.runCommand'
+              )}
+            >
+              {humanCommandRunId ? <StopIcon size={13} /> : <ArrowUpIcon size={13} />}
             </button>
           </form>
         </div>

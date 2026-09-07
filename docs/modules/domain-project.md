@@ -59,6 +59,12 @@ Desktop 不维护第二份 Project 工具白名单，也不提供旧名兼容映
 
 ## 验证锚点
 
+控制台和 `project:run` 共享进程执行器、取消契约与有界输出。Windows 优先 Git Bash，
+依次使用可用的 PowerShell 7、Windows PowerShell、CMD；模型根据实际 Shell 生成命令。
+项目能力声明的 `workspace-write` 仍需要宿主提供对应隔离后端，起始目录校验与进程回收各自独立。
+stdout/stderr 分别流式解码；实时控制台通过带序号和接收确认的有限快照更新，并可恢复运行状态。
+完整执行策略和 Windows 实机验证项见 [Windows 执行](../windows-execution.md)。
+
 - Platform：`bun run build`、`bun run check:capabilities-arch`、`bun run check:capabilities-schemas`
 - Project：`bun run --cwd packages/project check`
 - Desktop：`bun run typecheck`、`bun run scripts:run check:architecture`

@@ -5,7 +5,6 @@ import { configureAppRuntimeFacts } from '@velaros-ai/agent'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
-import { currentSystemPlatform as platformCompatibility } from '@velaros-ai/system'
 import { app } from 'electron'
 
 import {
@@ -20,6 +19,7 @@ import { cloudSessionAccess } from '../account/CloudSessionAccess'
 import { velarHookBridgeReady } from '../hooks/VelarHookBridgeReady'
 import type { IpcAdapter } from '../ipc/Base'
 import { storagePathService } from '../storage/core/PathService'
+import { shellEnvService } from '../storage/core/ShellEnv'
 
 import { type MainComposition, type ServiceBundle } from './Composition'
 import { createIpcAdapters } from './IpcAdapters'
@@ -56,6 +56,7 @@ class MainServices {
   private readonly cloudSessionHeartbeatTimers = new TimerScope({
     name: 'MainServices.cloudSessionHeartbeat',
   })
+  private shellEnvironmentUnsubscribe: Nullable<() => void> = null
   private cloudUpdateUnsubscribe: Nullable<() => void> = null
   private cloudSessionHeartbeatRunning = false
 
@@ -111,19 +112,32 @@ class MainServices {
     }
   }
 
-  /** 应用 ready 后的预热入口：注册内置工具并恢复知识/记忆索引。 */
-  public async warmup(): Promise<void> {
-    await this.modMainServiceInitializers.initialize()
-    this.services.toolService.warmup()
-    // app 自述事实：首轮提示词必须先给出真实 OS / 架构 / shell，避免模型用错命令语法后再探测。
+  private async configureRuntimeShellFacts(): Promise<void> {
+    let shell = 'unavailable; inspect the execution environment before running commands'
+    try {
+      const resolved = await shellEnvService.getResolvedShell()
+      shell = `${resolved.name} (${resolved.shellPath})`
+    } catch (error) {
+      this.log.warn('命令环境不可用，保留应用入口以便安装和修复', error)
+    }
     configureAppRuntimeFacts({
       appVersion: app.getVersion(),
       platform: process.platform,
       arch: process.arch,
       osRelease: release(),
-      shell: platformCompatibility.getPreferredShellPath(process.env),
+      shell,
       homeDir: homedir(),
       userDataRoot: storagePathService.getElectronUserDataDir(),
+    })
+  }
+
+  /** 应用 ready 后的预热入口：注册内置工具并恢复知识/记忆索引。 */
+  public async warmup(): Promise<void> {
+    await this.modMainServiceInitializers.initialize()
+    this.services.toolService.warmup()
+    await this.configureRuntimeShellFacts()
+    this.shellEnvironmentUnsubscribe = shellEnvService.subscribe(() => {
+      void this.configureRuntimeShellFacts()
     })
     // Ring 0 授权账本先灌内存：判定路径是同步查表，灌入前一律未授权（fail-closed），
     // 因此必须早于 kernel start 与 mod 装载，否则启动早期的能力调用会多问用户一次。
@@ -209,6 +223,8 @@ class MainServices {
 
   /** 应用退出时释放所有长期资源。 */
   public dispose(): void {
+    this.shellEnvironmentUnsubscribe?.()
+    this.shellEnvironmentUnsubscribe = null
     this.cloudUpdateUnsubscribe?.()
     this.cloudUpdateUnsubscribe = null
     this.cloudSessionHeartbeatTimers.dispose()

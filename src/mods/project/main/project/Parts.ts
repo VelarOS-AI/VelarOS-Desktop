@@ -1,4 +1,5 @@
 import { CommandHelper } from '@main/host/commands/CommandHelper'
+import { systemCommandJournalStore } from '@main/host/commands/Journal'
 
 import { CommandRunner } from './CommandRunner'
 import { DirectoryListing } from './DirectoryListing'
@@ -23,7 +24,7 @@ function createProjectSurfaceParts(): ProjectSurfaceParts {
     directories: new DirectoryListing(paths, entries),
     files: new ProjectFileReader(paths),
     search: new SearchIndex(paths, entries),
-    commands: new CommandRunner(paths, commandHelper),
+    commands: new CommandRunner(paths, commandHelper, systemCommandJournalStore),
   }
 }
 

@@ -232,6 +232,8 @@ export enum IpcChannel {
   Project_SearchEntries = 'project:search-entries',
   Project_SearchContent = 'project:search-content',
   Project_RunCommand = 'project:run-command',
+  Project_CancelCommand = 'project:cancel-command',
+  Project_GetCommandRun = 'project:get-command-run',
   Project_CommandOutput = 'project:command-output',
 
   // Models

@@ -40,6 +40,9 @@ interface BuildProjectCommandResultOptions {
   aborted: boolean
   truncated: boolean
   success: boolean
+  capture?: ProjectCommandResult['capture']
+  cleanupIncomplete?: boolean
+  ownership?: ProjectCommandResult['ownership']
   backgroundProcess?: LooseOptional<ProjectBackgroundProcessInfo>
 }
 
@@ -123,7 +126,8 @@ class CommandRunner {
           startedAt,
           options.maxOutputChars,
           absoluteCwd,
-          sessionId
+          sessionId,
+          abortSignal
         )
 
       const logBaseDir = await this.resolveCommandLogDir()
@@ -175,6 +179,9 @@ class CommandRunner {
         aborted: processResult.aborted,
         truncated: processResult.truncated,
         success: processResult.success,
+        capture: processResult.capture,
+        cleanupIncomplete: processResult.cleanupIncomplete,
+        ownership: processResult.ownership,
       })
 
       this.safeCompleteCommandRun(runId, result)
@@ -255,7 +262,8 @@ class CommandRunner {
     startedAt: number,
     maxOutputChars?: number,
     sandboxFallbackRoot?: string,
-    sessionId: Nullable<string> = null
+    sessionId: Nullable<string> = null,
+    abortSignal?: AbortSignal
   ): Promise<ProjectCommandResult> {
     const logBaseDir = await this.resolveCommandLogDir()
     const logPath = join(
@@ -264,12 +272,24 @@ class CommandRunner {
     )
     const processResult = await this.processRunner.launchBackground({
       command,
+      abortSignal,
       cwd: cwdPath,
       shellPath,
       env: shellEnv,
       sandbox: this.resolveWorkspaceCommandSandbox(sandboxFallbackRoot ?? absoluteCwd),
       maxOutputChars,
       logPath,
+      onCompletion: (completion) => {
+        this.safeCompleteCommandRun(
+          runId,
+          this.buildCommandResult({
+            ...completion,
+            command,
+            cwd: absoluteCwd,
+            logPath: toOptional(completion.logPath),
+          })
+        )
+      },
       startedAt,
       unsupportedMessage: '当前平台暂不支持以后台方式启动命令。',
     })
@@ -301,10 +321,13 @@ class CommandRunner {
       stdout: processResult.stdout,
       stderr: processResult.stderr,
       durationMs: processResult.durationMs,
-      timedOut: false,
-      aborted: false,
+      timedOut: processResult.timedOut,
+      aborted: processResult.aborted,
       truncated: processResult.truncated,
       success: processResult.success,
+      capture: processResult.capture,
+      cleanupIncomplete: processResult.cleanupIncomplete,
+      ownership: processResult.ownership,
       backgroundProcess: this.buildBackgroundProcessInfo(
         command,
         processResult.pid,
@@ -345,6 +368,9 @@ class CommandRunner {
     truncated,
     success,
     backgroundProcess,
+    capture,
+    cleanupIncomplete,
+    ownership,
   }: BuildProjectCommandResultOptions): ProjectCommandResult {
     return {
       command,
@@ -360,6 +386,9 @@ class CommandRunner {
       truncated,
       success,
       backgroundProcess: toOptional(backgroundProcess),
+      capture,
+      cleanupIncomplete,
+      ownership,
       verification: this.commandVerification.summarize(
         command,
         stdout,

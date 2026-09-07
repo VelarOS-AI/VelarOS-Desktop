@@ -90,7 +90,7 @@ class RuntimeResources {
   /** 终止单个受管后台任务。 */
   public terminateBackgroundTask(
     request: SystemBackgroundTaskTerminateRequest
-  ): SystemBackgroundTaskTerminateResult {
+  ): Promise<SystemBackgroundTaskTerminateResult> {
     return this.systemBackgroundTaskStore.terminateBackgroundTask(request)
   }
 

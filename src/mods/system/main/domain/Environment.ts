@@ -1,6 +1,4 @@
-import { existsSync } from 'node:fs'
 import { homedir, release } from 'node:os'
-import { isAbsolute, join } from 'node:path'
 
 import { systemToolEnvironmentStore } from '@main/host/commands/ToolEnv'
 import { isEmpty, toNullable } from '@velaros-ai/core'
@@ -15,6 +13,7 @@ import {
   type SystemToolInstallSuggestion,
   type SystemToolPromptHint,
 } from '@velaros-ai/system'
+import { resolveSystemCommand, type ResolvedSystemShell } from '@velaros-ai/system/execution'
 
 import type { ShellEnvService } from '../../../../main/storage/core/ShellEnv'
 import type { SystemCommands } from '../storage/commands/Runner'
@@ -32,11 +31,14 @@ class EnvironmentAnalyzer {
 
   /** 刷新 shell 环境缓存，并返回 shell 路径和变量数量。 */
   public async refreshShellEnvironment(): Promise<SystemShellEnvironmentRefreshResult> {
-    const shellEnv = await this.shellEnvService.refreshShellEnv()
+    await this.shellEnvService.refreshShellEnv()
+    const shell = await this.shellEnvService.getResolvedShell()
     return {
-      shell: this.shellEnvService.getShellPath(shellEnv),
-      variableCount: Object.keys(shellEnv).length,
+      shell: shell.shellPath,
+      variableCount: Object.keys(shell.env).length,
       refreshedAt: Date.now(),
+      revision: String(this.shellEnvService.getRevision()),
+      runtime: this.toShellStatus(shell),
     }
   }
 
@@ -46,13 +48,22 @@ class EnvironmentAnalyzer {
    * 会先检查内置工具命令是否存在于 PATH，再交给 ToolEnvironment 记录状态和生成提示。
    */
   public async getSystemToolPromptHints(): Promise<SystemToolPromptHint[]> {
-    const shellEnv = await this.shellEnvService.getShellEnv()
-    const pathEntries = this.resolvePathEntries(shellEnv)
-    const availability = systemToolEnvironmentStore
-      .getKnownCommands()
-      .map((commandName) => this.inspectCommand(commandName, pathEntries, shellEnv.PATHEXT))
-
-    return systemToolEnvironmentStore.getPromptHints(availability)
+    const shell = await this.shellEnvService.getResolvedShell()
+    const availability = await this.inspectCommands(
+      systemToolEnvironmentStore.getKnownCommands(),
+      shell
+    )
+    return [
+      {
+        toolId: 'execution-shell',
+        label: shell.name,
+        commands: [shell.kind],
+        availableCommand: shell.kind,
+        path: shell.shellPath,
+        prompt: `本轮实际命令环境为 ${shell.name} (${shell.shellPath})，请使用对应语法。${shell.recommendation?.message ?? ''}`,
+      },
+      ...systemToolEnvironmentStore.getPromptHints(availability),
+    ]
   }
 
   /** 主动为某个缺失工具命令生成安装建议。 */
@@ -92,16 +103,10 @@ class EnvironmentAnalyzer {
 
     // 安装后必须刷新 shellEnv，否则 PATH 缓存可能还看不到新命令。
     await this.refreshShellEnvironment()
-    const shellEnv = await this.shellEnvService.getShellEnv()
-    const pathEntries = this.resolvePathEntries(shellEnv)
+    const shell = await this.shellEnvService.getResolvedShell()
     const definition = systemToolEnvironmentStore.findDefinitionByCommand(suggestion.command)
-    const availability = definition
-      ? toNullable(
-          definition.commands
-            .map((commandName) => this.inspectCommand(commandName, pathEntries, shellEnv.PATHEXT))
-            .find((entry) => entry.available)
-        )
-      : this.inspectCommand(suggestion.command, pathEntries, shellEnv.PATHEXT)
+    const checked = await this.inspectCommands(definition?.commands ?? [suggestion.command], shell)
+    const availability = toNullable(checked.find((entry) => entry.available) ?? checked[0])
     const installed = !!availability?.available
 
     if (installed && availability) {
@@ -140,12 +145,12 @@ class EnvironmentAnalyzer {
     _sessionId: string,
     commands?: string[]
   ): Promise<SystemEnvironmentInspection> {
-    const shellEnv = await this.shellEnvService.getShellEnv()
-    const shellPath = this.shellEnvService.getShellPath(shellEnv)
+    const shell = await this.shellEnvService.getResolvedShell()
+    const { env: shellEnv, shellPath } = shell
     const pathEntries = this.resolvePathEntries(shellEnv)
-    const commandTargets = this.resolveInspectableCommands(commands)
-    const commandAvailability = commandTargets.map((commandName) =>
-      this.inspectCommand(commandName, pathEntries, shellEnv.PATHEXT)
+    const commandAvailability = await this.inspectCommands(
+      this.resolveInspectableCommands(commands),
+      shell
     )
 
     const availableToolIds = new Set(
@@ -175,9 +180,11 @@ class EnvironmentAnalyzer {
         homeDir: homedir(),
       },
       shell: {
+        ...this.toShellStatus(shell),
         path: shellPath,
         variableCount: Object.keys(shellEnv).length,
         pathEntries,
+        revision: String(this.shellEnvService.getRevision()),
       },
       commands: commandAvailability,
     }
@@ -192,46 +199,38 @@ class EnvironmentAnalyzer {
     })
   }
 
-  /** 检查单个命令是否能在 PATH 中找到。 */
-  private inspectCommand(
-    commandName: string,
-    pathEntries: string[],
-    pathExtValue?: string
-  ): SystemEnvironmentCommandAvailability {
-    const resolvedPath = this.findCommandPath(
-      this.getCommandLookupCandidates(commandName),
-      pathEntries,
-      pathExtValue
-    )
+  private toShellStatus(shell: ResolvedSystemShell) {
     return {
-      name: commandName,
-      available: !!resolvedPath,
-      path: resolvedPath,
+      kind: shell.kind,
+      name: shell.name,
+      shellPath: shell.shellPath,
+      args: [...shell.args],
+      readiness: shell.readiness,
+      version: shell.version,
+      recommendation: shell.recommendation,
     }
   }
 
-  /** 在 PATH 条目中查找命令，Windows 会考虑 PATHEXT 候选扩展。 */
-  private findCommandPath(
-    commandNames: string[],
-    pathEntries: string[],
-    pathExtValue?: string
-  ): Nullable<string> {
-    for (const commandName of commandNames) {
-      if (isAbsolute(commandName) && existsSync(commandName)) return commandName
-
-      const candidates = platformCompatibility.buildExecutableCandidates(commandName, {
-        PATHEXT: pathExtValue,
-      })
-
-      for (const entry of pathEntries) {
-        for (const candidate of candidates) {
-          const fullPath = join(entry, candidate)
-          if (existsSync(fullPath)) return fullPath
-        }
-      }
+  /** 每批最多四个探测，避免工具清单引发瞬时进程风暴。 */
+  private async inspectCommands(
+    names: string[],
+    shell: ResolvedSystemShell
+  ): Promise<SystemEnvironmentCommandAvailability[]> {
+    const results: SystemEnvironmentCommandAvailability[] = []
+    for (let offset = 0; offset < names.length; offset += 4) {
+      results.push(
+        ...(await Promise.all(
+          names.slice(offset, offset + 4).map(async (name) => {
+            for (const candidate of this.getCommandLookupCandidates(name)) {
+              const result = await resolveSystemCommand(candidate, shell)
+              if (result.available) return { ...result, name }
+            }
+            return { name, available: false, path: null }
+          })
+        ))
+      )
     }
-
-    return null
+    return results
   }
 
   /** 没有显式传 commands 时，使用平台默认的一组常见命令。 */

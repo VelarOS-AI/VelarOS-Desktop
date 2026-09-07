@@ -7,6 +7,39 @@ import { buildCommandSandboxSpawnSpec } from '@main/host/commands/CommandSandbox
 
 const ShellSpec = { file: '/bin/sh', args: ['-lc', 'pwd'] }
 
+void test('Desktop forwards an explicit Windows confinement provider', () => {
+  const result = buildCommandSandboxSpawnSpec(ShellSpec, {
+    mode: 'workspace-write',
+    platform: 'win32',
+    writeRoots: ['/workspace'],
+    homeDir: '',
+    provider: {
+      confine: (request) => ({
+        spec: { file: 'host.exe', args: [request.spec.file, ...request.spec.args] },
+        evidence: {
+          mode: request.policy.mode,
+          enforcement: 'full',
+          backend: 'host',
+          reason: 'test-provider',
+          writableRoots: ['/workspace'],
+        },
+      }),
+    },
+  })
+  assert.equal(result.spec.file, 'host.exe')
+  assert.equal(result.sandboxed, true)
+})
+
+void test('a partial provider cannot satisfy the workspace isolation contract', () => {
+  assert.throws(() => buildCommandSandboxSpawnSpec(ShellSpec, {
+    mode: 'workspace-write', platform: 'win32', writeRoots: ['/workspace'], homeDir: '',
+    provider: { confine: ({ spec, policy }) => ({
+      spec, evidence: { mode: policy.mode, enforcement: 'partial', backend: 'host',
+        reason: 'missing-filesystem-boundary', writableRoots: [] },
+    }) },
+  }), /完整进程约束/)
+})
+
 void test('Desktop system commands report explicit full access instead of a fictional sandbox', () => {
   const result = buildCommandSandboxSpawnSpec(ShellSpec, {
     mode: 'off',
@@ -47,10 +80,11 @@ void test('Desktop policy is carried into the shared Seatbelt backend with obser
 
 void test('Desktop cannot silently downgrade a requested confined process', () => {
   assert.throws(
-    () => buildCommandSandboxSpawnSpec(ShellSpec, {
-      mode: 'read-only',
-      platform: 'win32',
-    }),
+    () =>
+      buildCommandSandboxSpawnSpec(ShellSpec, {
+        mode: 'read-only',
+        platform: 'win32',
+      }),
     (error: unknown) =>
       error instanceof AppError && error.code === 'SYSTEM_PROCESS_CONFINEMENT_UNAVAILABLE'
   )

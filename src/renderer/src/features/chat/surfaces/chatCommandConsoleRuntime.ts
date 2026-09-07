@@ -1,10 +1,14 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import type { ToolCallBlock } from '@velaros-ai/agent/protocol'
+import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 import type { ProjectCommandResult } from '@velaros-ai/project/contracts'
 
-import type { WorkspaceProjectRunCommandResult } from '@velaros/ipc'
+import type {
+  WorkspaceProjectCommandRunSnapshot,
+  WorkspaceProjectRunCommandResult,
+} from '@velaros/ipc'
 
 import { rendererIpc } from '@/ipc'
 
@@ -94,12 +98,21 @@ function toProjectCommandResult(result: WorkspaceProjectRunCommandResult): Proje
     stderr: result.stderr,
     durationMs: result.durationMs,
     timedOut: result.timedOut,
-    aborted: false,
+    aborted: result.aborted,
     truncated: result.truncated,
+    capture: result.capture,
+    cleanupIncomplete: result.cleanupIncomplete,
+    logPath: result.logPath,
     success: result.success,
     verification: {
       kind: 'unknown',
-      status: result.timedOut ? 'timed-out' : result.success ? 'passed' : 'failed',
+      status: result.aborted
+        ? 'aborted'
+        : result.timedOut
+          ? 'timed-out'
+          : result.success
+            ? 'passed'
+            : 'failed',
       issues: [],
     },
   }
@@ -108,7 +121,76 @@ function toProjectCommandResult(result: WorkspaceProjectRunCommandResult): Proje
 function ensureOutputSubscription(): void {
   if (outputSubscriptionInstalled) return
   outputSubscriptionInstalled = true
-  rendererIpc.project.onProjectCommandOutput((event) => stateStore.appendOutput(event))
+  rendererIpc.project.onProjectCommandOutput((event) => {
+    if (!event.snapshot) {
+      stateStore.appendOutput(event)
+      return
+    }
+    consumeSnapshot(event.snapshot)
+    void rendererIpc.project
+      .getProjectCommandRun({
+        sessionId: event.snapshot.sessionId,
+        runId: event.runId,
+        afterSequence: event.snapshot.sequence,
+        acknowledgeSequence: event.snapshot.sequence,
+      })
+      .then((response) => {
+        if (!response.ok) {
+          Log.tag('CommandConsole').debug('确认命令输出失败，保留当前快照', {
+            runId: event.runId,
+            error: response.error,
+          })
+        } else if (response.data) consumeSnapshot(response.data)
+      })
+      .catch((error) => {
+        Log.tag('CommandConsole').debug('命令输出确认请求失败，保留当前快照', {
+          runId: event.runId,
+          error,
+        })
+      })
+  })
+}
+
+function consumeSnapshot(snapshot: WorkspaceProjectCommandRunSnapshot): void {
+  const state = stateStore.getSessionState(snapshot.sessionId)
+  if (!state.entries.some((entry) => entry.block.toolCallId === snapshot.runId)) {
+    if (
+      !stateStore.begin(
+        snapshot.sessionId,
+        snapshot.runId,
+        createManualCommandEntry({
+          runId: snapshot.runId,
+          command: snapshot.command,
+          projectRoot: snapshot.cwd,
+          startedAt: snapshot.startedAt,
+        })
+      )
+    )
+      return
+  }
+  if (!stateStore.applySnapshot(snapshot) || !snapshot.result) return
+  const result = toProjectCommandResult(snapshot.result)
+  stateStore.settle(snapshot.sessionId, snapshot.runId, (entry) => ({
+    ...entry,
+    block: createManualCommandBlock({
+      runId: snapshot.runId,
+      command: snapshot.command,
+      cwd: snapshot.cwd,
+      startedAt: snapshot.startedAt,
+      isRunning: false,
+      result,
+      error: snapshot.result?.error,
+      finishedAt: snapshot.result?.finishedAt,
+    }),
+    result,
+    isRunning: false,
+    stdout: result.stdout,
+    stderr: result.stderr,
+  }))
+}
+
+async function cancelChatCommandConsoleCommand(sessionId: string, runId: string): Promise<void> {
+  Result.unwrap(await rendererIpc.project.cancelProjectCommand({ sessionId, runId }))
 }
 
 async function runChatCommandConsoleCommand({
@@ -150,6 +232,7 @@ async function runChatCommandConsoleCommand({
         startedAt,
         isRunning: false,
         result,
+        error: commandResult.error,
         finishedAt: commandResult.finishedAt,
       }),
       result,
@@ -157,6 +240,7 @@ async function runChatCommandConsoleCommand({
       isRunning: false,
       stdout: result.stdout,
       stderr: result.stderr,
+      shell: commandResult.shell,
     }))
   } catch (error) {
     const appError = AppError.from(error)
@@ -179,6 +263,22 @@ async function runChatCommandConsoleCommand({
 }
 
 function useChatCommandConsoleSessionState(sessionId: string): ChatCommandConsoleSessionState {
+  useEffect(() => {
+    ensureOutputSubscription()
+    void rendererIpc.project
+      .getProjectCommandRun({ sessionId })
+      .then((response) => {
+        if (!response.ok) {
+          Log.tag('CommandConsole').debug('恢复命令快照失败，保留本地记录', {
+            sessionId,
+            error: response.error,
+          })
+        } else if (response.data) consumeSnapshot(response.data)
+      })
+      .catch((error) => {
+        Log.tag('CommandConsole').debug('命令快照恢复请求失败，保留本地记录', { sessionId, error })
+      })
+  }, [sessionId])
   return useSyncExternalStore(
     stateStore.subscribe,
     () => stateStore.getSessionState(sessionId),
@@ -186,5 +286,9 @@ function useChatCommandConsoleSessionState(sessionId: string): ChatCommandConsol
   )
 }
 
-export { runChatCommandConsoleCommand, useChatCommandConsoleSessionState }
+export {
+  runChatCommandConsoleCommand,
+  cancelChatCommandConsoleCommand,
+  useChatCommandConsoleSessionState,
+}
 export type { ChatCommandConsoleEntry }

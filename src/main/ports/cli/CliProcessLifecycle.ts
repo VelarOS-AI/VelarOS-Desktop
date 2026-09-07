@@ -1,11 +1,10 @@
-import { execFileSync } from 'node:child_process'
-
-import { Log } from '@velaros-ai/core'
 import { SystemPlatformCompatibility } from '@velaros-ai/system'
+import { resolveSystemShellReady, terminateSystemProcessTree } from '@velaros-ai/system/execution'
 
 interface CliCommandSpec {
   file: string
   args: string[]
+  env: NodeJS.ProcessEnv
 }
 
 type CliProcessTreeTerminationPlan =
@@ -21,15 +20,17 @@ type CliProcessTreeTerminationPlan =
       signal: NodeJS.Signals
     }
 
-const log = Log.tag('CliProcessLifecycle')
-
 /** 解析安装向导命令在目标平台上的真实 Shell 调用方式。 */
-function resolveCliShellCommandSpec(
+async function resolveCliShellCommandSpec(
   command: string,
   env: NodeJS.ProcessEnv = process.env,
   platform: NodeJS.Platform = process.platform
-): CliCommandSpec {
-  return new SystemPlatformCompatibility({ env, platform }).getShellCommandSpec(command, { env })
+): Promise<CliCommandSpec> {
+  const shell = await resolveSystemShellReady({ env, platform })
+  return {
+    ...new SystemPlatformCompatibility({ env, platform }).getShellCommandSpec(command, shell),
+    env: shell.env,
+  }
 }
 
 /** POSIX 用独立进程组，Windows 交给 taskkill 终止整棵进程树。 */
@@ -56,31 +57,11 @@ function buildCliProcessTreeTerminationPlan(
 }
 
 /** 终止 CLI 及其派生进程；进程已退出属于正常竞态。 */
-function terminateCliProcessTree(
-  pid: number | undefined,
+async function terminateCliProcessTree(
+  pid: LooseOptional<number>,
   signal: NodeJS.Signals = 'SIGTERM'
-): boolean {
-  if (!pid) return false
-  const plan = buildCliProcessTreeTerminationPlan(pid, signal)
-
-  try {
-    if (plan.kind === 'command') {
-      execFileSync(plan.file, plan.args, { stdio: 'ignore', windowsHide: true })
-      return true
-    }
-
-    try {
-      process.kill(plan.pid, plan.signal)
-      return true
-    } catch (error) {
-      if (!plan.fallbackPid) throw error
-      process.kill(plan.fallbackPid, plan.signal)
-      return true
-    }
-  } catch (error) {
-    log.debug('CLI 进程树终止时目标已退出或不可访问', { pid, signal, error })
-    return false
-  }
+): Promise<boolean> {
+  return terminateSystemProcessTree(pid ?? 0, signal)
 }
 
 export {

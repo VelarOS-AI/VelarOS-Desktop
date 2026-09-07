@@ -4,6 +4,9 @@ import type {
   WorkspaceProjectCodeGraphSyncRequest,
   WorkspaceProjectCodeGraphSyncResult,
   WorkspaceProjectCommandOutputEvent,
+  WorkspaceProjectCancelCommandRequest,
+  WorkspaceProjectCommandRunRequest,
+  WorkspaceProjectCommandRunSnapshot,
   WorkspaceProjectListDirectoryRequest,
   WorkspaceProjectListDirectoryResult,
   WorkspaceProjectReadFileRequest,
@@ -73,6 +76,17 @@ class ProjectSurfaceService {
       ? this.resolveAuthorizedProjectRoot(request.sessionId, requestedProjectRoot)
       : this.workspaceRootService.getExecutionRootPath(request.sessionId)
     return this.parts.commands.runCommand({ ...request, projectRoot }, onOutput)
+  }
+
+  public cancelCommand(request: WorkspaceProjectCancelCommandRequest): boolean {
+    return this.parts.commands.cancelCommand(request)
+  }
+
+  public getCommandRun(
+    request: WorkspaceProjectCommandRunRequest,
+    onOutput?: (event: WorkspaceProjectCommandOutputEvent) => void
+  ): Nullable<WorkspaceProjectCommandRunSnapshot> {
+    return this.parts.commands.getCommandRun(request, onOutput)
   }
 
   public async syncCodeGraph(

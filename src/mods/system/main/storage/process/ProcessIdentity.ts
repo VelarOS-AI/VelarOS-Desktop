@@ -1,124 +1,54 @@
-import { execFileSync } from 'node:child_process'
-
-import { isObject, Log, toNullable } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import type { SystemBackgroundTaskStatus } from '@velaros-ai/system'
 import {
-  currentSystemPlatform as platformCompatibility,
-  type SystemBackgroundTaskStatus,
-  SystemPlatformCompatibility as PlatformCompatibility,
-} from '@velaros-ai/system'
+  captureSystemProcessIdentity,
+  getManagedSystemProcess,
+  resolveSystemProcessStatus,
+} from '@velaros-ai/system/execution'
 
-const MAX_PROCESS_START_TIME_BUFFER = 32 * 1024
-const log = Log.tag('ProcessIdentityStore')
+type Awaitable<T> = T | Promise<T>
 
 interface BackgroundTaskProcessController {
-  captureProcessStartedAt(pid: number): Nullable<string>
-  resolveStatus(pid: number, expectedStartedAt: Nullable<string>): SystemBackgroundTaskStatus
-  terminate(pid: number, signal: NodeJS.Signals): void
+  captureProcessStartedAt(pid: number): Awaitable<Nullable<string>>
+  resolveStatus(
+    pid: number,
+    expectedStartedAt: Nullable<string>
+  ): Awaitable<SystemBackgroundTaskStatus>
+  terminate(
+    pid: number,
+    signal: NodeJS.Signals,
+    expectedStartedAt?: LooseOptional<string>
+  ): Awaitable<void>
 }
 
-interface ProcessIdentityStoreOptions {
-  platform?: NodeJS.Platform
-  execFileSync?: typeof execFileSync
-  kill?: typeof process.kill
-}
-
-/**
- * 后台任务进程身份采样器。
- *
- * pid 只能说明“现在有一个进程占着这个数字”，不能证明它仍是当初启动的后台任务。
- * 在支持 `ps lstart` 的平台上记录启动时间，并在查询/终止前校验 pid + startTime。
- */
+/** 通过受管生命周期和不可变执行身份确认终止权限。 */
 class ProcessIdentityStore implements BackgroundTaskProcessController {
-  private readonly platform: NodeJS.Platform
-  private readonly platformTools: PlatformCompatibility
-  private readonly execFileSync: typeof execFileSync
-  private readonly kill: typeof process.kill
-
-  constructor(options: ProcessIdentityStoreOptions = {}) {
-    this.platform = options.platform ?? platformCompatibility.getPlatform()
-    this.platformTools = new PlatformCompatibility({ platform: this.platform, env: process.env })
-    this.execFileSync = options.execFileSync ?? execFileSync
-    this.kill = options.kill ?? process.kill
-  }
-
-  public captureProcessStartedAt(pid: number): Nullable<string> {
-    const commandSpec = this.platformTools.getProcessStartTimeCommandSpec(pid)
-    if (!commandSpec) return null
-
-    try {
-      const output = this.execFileSync(commandSpec.file, commandSpec.args, {
-        encoding: 'utf8',
-        maxBuffer: MAX_PROCESS_START_TIME_BUFFER,
-      })
-      return toNullable(output.trim())
-    } catch (error) {
-      log.debug('读取进程启动时间失败', { pid, error })
-      return null
-    }
+  public captureProcessStartedAt(pid: number): Promise<Nullable<string>> {
+    return captureSystemProcessIdentity(pid)
   }
 
   public resolveStatus(
     pid: number,
     expectedStartedAt: Nullable<string>
-  ): SystemBackgroundTaskStatus {
-    const existence = this.resolvePidExistence(pid)
-    if (existence !== 'running') return existence
-
-    if (!expectedStartedAt) return 'running'
-
-    const currentStartedAt = this.captureProcessStartedAt(pid)
-    if (!currentStartedAt) return 'unknown'
-
-    return currentStartedAt === expectedStartedAt ? 'running' : 'exited'
+  ): Promise<SystemBackgroundTaskStatus> {
+    return resolveSystemProcessStatus(pid, expectedStartedAt)
   }
 
-  public terminate(pid: number, signal: NodeJS.Signals): void {
-    const treeKillSpec = this.platformTools.getProcessTreeKillCommandSpec(pid, signal)
-    if (treeKillSpec) {
-      this.execFileSync(treeKillSpec.file, treeKillSpec.args, { stdio: 'ignore' })
-      return
+  public async terminate(
+    pid: number,
+    signal: NodeJS.Signals,
+    expectedStartedAt?: LooseOptional<string>
+  ): Promise<void> {
+    const owned = getManagedSystemProcess(pid)
+    if (!expectedStartedAt || !owned || owned.identity !== expectedStartedAt) {
+      throw new AppError('PERMISSION', '无法确认后台进程的受管身份，已拒绝终止当前 PID。')
     }
-
-    const killPid = this.platformTools.getProcessKillPid(pid)
-    try {
-      this.kill(killPid, signal)
-      return
-    } catch (error) {
-      if (killPid === pid) throw error
-      log.debug('终止后台进程组失败，回退到进程 pid', {
-        pid,
-        killPid,
-        signal,
-        error,
-      })
-    }
-
-    this.kill(pid, signal)
-  }
-
-  private resolvePidExistence(pid: number): SystemBackgroundTaskStatus {
-    try {
-      this.kill(pid, 0)
-      return 'running'
-    } catch (error) {
-      if (isObject(error) && error) {
-        const code = String((error as { code?: unknown }).code)
-        switch (code) {
-          case 'ESRCH':
-            return 'exited'
-          case 'EPERM':
-            return 'running'
-          default:
-            break
-        }
-      }
-
-      log.debug('探测进程存在性失败', { pid, error })
-      return 'unknown'
+    if (owned.exited) return
+    if (!(await owned.stop(signal))) {
+      throw new AppError('PLATFORM', '后台进程终止未在期限内确认；请检查进程清理状态。')
     }
   }
 }
 
 export const processIdentityStore = new ProcessIdentityStore()
-
 export type { BackgroundTaskProcessController }

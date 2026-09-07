@@ -130,7 +130,7 @@ describe('storage migration release compatibility', () => {
       assert.ok(knowledgeColumns.every(({ name }) => !name.startsWith('embedding_')))
       assert.deepEqual(
         database.query('SELECT version FROM schema_migrations ORDER BY version').all(),
-        [{ version: 1 }, { version: 2 }, { version: 3 }, { version: 4 }]
+        [{ version: 1 }, { version: 2 }, { version: 3 }, { version: 4 }, { version: 5 }]
       )
     } finally {
       database.close()
@@ -153,7 +153,7 @@ describe('storage migration release compatibility', () => {
       assert.ok(scheduledColumns.every(({ name }) => name !== 'goal_mode'))
       assert.deepEqual(
         database.query('SELECT version FROM schema_migrations ORDER BY version').all(),
-        [{ version: 1 }, { version: 2 }, { version: 3 }, { version: 4 }]
+        [{ version: 1 }, { version: 2 }, { version: 3 }, { version: 4 }, { version: 5 }]
       )
     } finally {
       database.close()

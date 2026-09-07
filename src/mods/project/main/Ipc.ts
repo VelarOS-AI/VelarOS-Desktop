@@ -4,6 +4,8 @@ import type {
   WorkspaceProjectCodeGraphSyncRequest,
   WorkspaceProjectCodeGraphSyncResult,
   WorkspaceProjectCommandOutputEvent,
+  WorkspaceProjectCancelCommandRequest,
+  WorkspaceProjectCommandRunRequest,
   WorkspaceProjectListDirectoryRequest,
   WorkspaceProjectListDirectoryResult,
   WorkspaceProjectReadFileRequest,
@@ -76,6 +78,22 @@ class ProjectSurfaceIpc extends IpcEndpoint {
         this.projectSurfaceService.syncCodeGraph(withResolvedDesktopSession(event, request))
     )
 
+    this.handleResult(
+      IpcChannel.Project_CancelCommand,
+      (event, request: WorkspaceProjectCancelCommandRequest) =>
+        this.projectSurfaceService.cancelCommand(withResolvedDesktopSession(event, request))
+    )
+    this.handleResult(
+      IpcChannel.Project_GetCommandRun,
+      (event, request: WorkspaceProjectCommandRunRequest) =>
+        this.projectSurfaceService.getCommandRun(
+          withResolvedDesktopSession(event, request),
+          (outputEvent) => {
+            if (!event.sender.isDestroyed())
+              typedIpc.renderer.send(event.sender, IpcChannel.Project_CommandOutput, outputEvent)
+          }
+        )
+    )
     this.handleResult(
       IpcChannel.Project_RunCommand,
       (

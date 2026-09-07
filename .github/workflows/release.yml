@@ -132,6 +132,16 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Build and verify Windows process host
+        shell: pwsh
+        run: |
+          $installation = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          & "$installation\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          node node_modules/@velaros-ai/system/native/build.mjs build/electron/windows-execution
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/build/checkWindowsExecution.mjs build/electron/windows-execution/velaros-process-host.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Build Windows Setup installer
         env:
           VELAROS_DESKTOP_UPDATE_CHANNEL: ${{ inputs.channel }}

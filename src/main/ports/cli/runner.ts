@@ -2,7 +2,13 @@ import { spawn } from 'node:child_process'
 
 import { shellEnvService } from '@main/storage/core/ShellEnv'
 import { isPresent } from '@velaros-ai/core'
-import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import {
+  buildSystemNativeCommandSpec,
+  buildSystemOwnedProcessSpec,
+  createSystemOutputDecoder as createCommandOutputDecoder,
+  manageSystemProcess,
+  resolveSystemShellReady,
+} from '@velaros-ai/system/execution'
 
 import { shouldDetachCliProcess, terminateCliProcessTree } from './CliProcessLifecycle'
 import { CliExecutionError, formatCliError } from './errors'
@@ -10,7 +16,7 @@ import type { CliCommandRequest, CliCommandResult, CliRunner } from './types'
 
 /** 单个 CLI 命令的默认硬超时。 */
 const DEFAULT_CLI_TIMEOUT_MS = 60_000
-const CLI_FORCE_KILL_DELAY_MS = 1_000
+const MAX_CLI_OUTPUT_CHARS = 50_000
 
 /**
  * 合并 spawn 环境变量。
@@ -57,93 +63,76 @@ export const runCliCommand: CliRunner = async (
   }
 
   const env = await getCliSpawnEnv(request.env)
-  const timers = new TimerScope({ name: 'CliRunner.runCliCommand' })
-
-  return new Promise<CliCommandResult>((resolve, reject) => {
-    let settled = false
-    let timedOut = false
-    let aborted = false
-    const stdoutChunks: string[] = []
-    const stderrChunks: string[] = []
-
-    const child = spawn(request.executable, args, {
-      cwd: request.cwd,
-      detached: shouldDetachCliProcess(),
-      env,
-      stdio: ['pipe', 'pipe', 'pipe'],
-    })
-
-    const killChild = () => {
-      terminateCliProcessTree(child.pid, 'SIGTERM')
-      timers.after(
-        CLI_FORCE_KILL_DELAY_MS,
-        () => {
-          if (!settled) terminateCliProcessTree(child.pid, 'SIGKILL')
-        },
-        { label: 'cli-force-kill', unref: true }
-      )
-    }
-
-    const onAbort = () => {
-      aborted = true
-      killChild()
-    }
-
-    const settle = (callback: () => void) => {
-      if (settled) return
-      settled = true
-      timers.dispose()
-      request.signal?.removeEventListener('abort', onAbort)
-      callback()
-    }
-
-    timers.after(timeoutMs, () => {
-      timedOut = true
-      killChild()
-    })
-
-    if (request.signal) request.signal.addEventListener('abort', onAbort, { once: true })
-
-    child.stdout.on('data', (chunk: Buffer) => {
-      stdoutChunks.push(chunk.toString('utf-8'))
-    })
-    child.stderr.on('data', (chunk: Buffer) => {
-      stderrChunks.push(chunk.toString('utf-8'))
-    })
-
-    child.once('error', (error) => {
-      settle(() => {
-        reject(
-          new CliExecutionError(`启动 CLI 命令失败：${formatCliError(error)}`, {
-            targetId: request.targetId,
-            executable: request.executable,
-            args,
-            cwd: request.cwd,
-            stdout: stdoutChunks.join(''),
-            stderr: stderrChunks.join(''),
-            cause: error,
-          })
-        )
-      })
-    })
-
-    child.once('close', (exitCode) => {
-      const result: CliCommandResult = {
-        targetId: request.targetId,
-        executable: request.executable,
-        args,
-        cwd: request.cwd,
-        exitCode,
-        stdout: stdoutChunks.join(''),
-        stderr: stderrChunks.join(''),
-        durationMs: Date.now() - startedAt,
-        timedOut,
-        aborted,
-      }
-      settle(() => resolve(result))
-    })
-
-    if (isPresent(request.input)) child.stdin.end(request.input)
-    else child.stdin.end()
+  request.signal?.throwIfAborted()
+  const shell = await resolveSystemShellReady({ env })
+  request.signal?.throwIfAborted()
+  const nativeSpec = buildSystemNativeCommandSpec({ file: request.executable, args }, shell)
+  const ownedSpec = buildSystemOwnedProcessSpec(nativeSpec, { env: nativeSpec.env })
+  const child = spawn(ownedSpec.spec.file, ownedSpec.spec.args, {
+    cwd: request.cwd,
+    detached: shouldDetachCliProcess(),
+    env: nativeSpec.env,
+    stdio: ['pipe', 'pipe', 'pipe'],
+    windowsHide: true,
+    windowsVerbatimArguments:
+      ownedSpec.ownership.backend === 'process-tree' && nativeSpec.windowsVerbatimArguments,
   })
+  const owned = manageSystemProcess(child, {
+    timeoutMs,
+    abortSignal: request.signal,
+    terminate: (signal) => terminateCliProcessTree(child.pid, signal),
+  })
+  const decoders = { stdout: createCommandOutputDecoder(), stderr: createCommandOutputDecoder() }
+  const output = { stdout: '', stderr: '' }
+  let truncated = false
+  let totalBytes = 0
+  const append = (stream: 'stdout' | 'stderr', text: string): void => {
+    totalBytes += Buffer.byteLength(text)
+    const combined = output[stream] + text
+    if (combined.length > MAX_CLI_OUTPUT_CHARS) truncated = true
+    output[stream] = combined.slice(-MAX_CLI_OUTPUT_CHARS)
+    if (/^[\uDC00-\uDFFF]/u.test(output[stream])) output[stream] = output[stream].slice(1)
+  }
+  for (const stream of ['stdout', 'stderr'] as const)
+    child[stream].on('data', (chunk: Buffer) => append(stream, decoders[stream].write(chunk)))
+  child.stdin.on('error', () => {
+    /* 子进程可能在读完输入之前关闭标准输入。 */
+  })
+  child.stdin.end(request.input)
+  const result = await owned.completion
+  for (const stream of ['stdout', 'stderr'] as const) append(stream, decoders[stream].end())
+  if (result.spawnError)
+    throw new CliExecutionError(`启动 CLI 命令失败：${formatCliError(result.spawnError)}`, {
+      targetId: request.targetId,
+      executable: request.executable,
+      args,
+      cwd: request.cwd,
+      stdout: output.stdout,
+      stderr: output.stderr,
+      cause: result.spawnError,
+    })
+  const storedBytes = Buffer.byteLength(output.stdout) + Buffer.byteLength(output.stderr)
+  return {
+    ...result,
+    targetId: request.targetId,
+    executable: request.executable,
+    args,
+    cwd: request.cwd,
+    stdout: output.stdout,
+    stderr: output.stderr,
+    durationMs: Date.now() - startedAt,
+    truncated,
+    ownership: ownedSpec.ownership,
+    capture: {
+      status: result.cleanupIncomplete ? 'failed' : truncated ? 'truncated' : 'complete',
+      ...(result.cleanupIncomplete
+        ? { error: 'Process cleanup or output drain could not be confirmed before the deadline.' }
+        : {}),
+      encoding: 'utf-8',
+      totalBytes,
+      storedBytes,
+      omittedBytes: Math.max(0, totalBytes - storedBytes),
+      decodeErrors: decoders.stdout.decodeErrors + decoders.stderr.decodeErrors,
+    },
+  }
 }

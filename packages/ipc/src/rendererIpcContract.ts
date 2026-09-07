@@ -267,6 +267,9 @@ import type {
   WorkspaceProjectCodeGraphSyncRequest,
   WorkspaceProjectCodeGraphSyncResult,
   WorkspaceProjectCommandOutputEvent,
+  WorkspaceProjectCancelCommandRequest,
+  WorkspaceProjectCommandRunRequest,
+  WorkspaceProjectCommandRunSnapshot,
   WorkspaceProjectListDirectoryRequest,
   WorkspaceProjectListDirectoryResult,
   WorkspaceProjectReadFileRequest,
@@ -451,6 +454,10 @@ export interface RendererIpcMethodTable {
   searchProjectContent: (
     request: WorkspaceProjectSearchContentRequest
   ) => Promise<Result<WorkspaceProjectSearchContentResult>>
+  cancelProjectCommand: (request: WorkspaceProjectCancelCommandRequest) => Promise<Result<boolean>>
+  getProjectCommandRun: (
+    request: WorkspaceProjectCommandRunRequest
+  ) => Promise<Result<Nullable<WorkspaceProjectCommandRunSnapshot>>>
   runProjectCommand: (
     request: WorkspaceProjectRunCommandRequest
   ) => Promise<Result<WorkspaceProjectRunCommandResult>>
@@ -969,6 +976,8 @@ export interface RendererIpcApi {
     | 'searchProjectEntries'
     | 'searchProjectContent'
     | 'runProjectCommand'
+    | 'cancelProjectCommand'
+    | 'getProjectCommandRun'
     | 'onProjectCommandOutput'
     | 'syncProjectCodeGraph'
     | 'createProjectDirectory'

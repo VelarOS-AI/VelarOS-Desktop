@@ -117,6 +117,8 @@ export const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new S
   IpcChannel.System_TerminateSessionBackgroundTasks,
   IpcChannel.System_WriteLocalAttachmentFile,
   IpcChannel.Project_RunCommand,
+  IpcChannel.Project_CancelCommand,
+  IpcChannel.Project_GetCommandRun,
 ])
 
 /**

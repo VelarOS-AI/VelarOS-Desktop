@@ -1,5 +1,5 @@
-import { spawn } from 'node:child_process'
-import { closeSync, openSync } from 'node:fs'
+import { spawn, type ChildProcessByStdio } from 'node:child_process'
+import type { Readable } from 'node:stream'
 
 import type { CommandHelper } from '@main/host/commands/CommandHelper'
 import {
@@ -8,10 +8,22 @@ import {
   type CommandSandboxSpec,
   FailClosedCommandSandboxSpec,
 } from '@main/host/commands/CommandSandbox'
-import { isPresent, Log, toNullable, truncate } from '@velaros-ai/core'
+import { Log, truncate } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
-import type { CommandSpec, SystemProcessConfinementEvidence } from '@velaros-ai/system'
+import type {
+  CommandSpec,
+  SystemProcessConfinementEvidence,
+  SystemCommandOutputCapture,
+  SystemShellDescriptor,
+} from '@velaros-ai/system'
+import {
+  buildSystemNativeCommandSpec,
+  buildSystemOwnedProcessSpec,
+  createSystemOutputDecoder as createCommandOutputDecoder,
+  manageSystemProcess,
+  waitForSystemProcessSpawn,
+  type SystemProcessOwnership,
+} from '@velaros-ai/system/execution'
 
 type CommandOutputBuffer = ReturnType<CommandHelper['createOutputBuffer']>
 type CommandOutputLog = ReturnType<CommandHelper['createOutputLog']>
@@ -25,7 +37,8 @@ interface BaseCommandProcessOptions {
   command: string
   cwd: string
   env: NodeJS.ProcessEnv
-  shellPath: string
+  shellPath?: string
+  nativeCommand?: { file: string; args: string[]; env?: Record<string, string> }
   maxOutputChars?: number
   startedAt?: number
   /**
@@ -43,11 +56,15 @@ interface CommandForegroundRunOptions extends BaseCommandProcessOptions {
   outputLogDir?: string
   timerName: string
   abortSignal?: AbortSignal
+  onShellReady?: (shell: SystemShellDescriptor) => void
+  onOutput?: (event: { stream: 'stdout' | 'stderr'; chunk: string }) => void
 }
 
 interface CommandBackgroundLaunchOptions extends BaseCommandProcessOptions {
   logPath: string
   unsupportedMessage: string
+  abortSignal?: AbortSignal
+  onCompletion?: (result: CommandProcessRunResult) => void | Promise<void>
 }
 
 interface CommandProcessRunResult {
@@ -63,6 +80,10 @@ interface CommandProcessRunResult {
   success: boolean
   spawnError: Nullable<Error>
   confinement: SystemProcessConfinementEvidence
+  cleanupIncomplete?: boolean
+  shell?: SystemShellDescriptor
+  ownership?: SystemProcessOwnership
+  capture?: SystemCommandOutputCapture
 }
 
 interface CommandBackgroundLaunchResult extends CommandProcessRunResult {
@@ -78,222 +99,241 @@ interface CommandBackgroundLaunchResult extends CommandProcessRunResult {
 class CommandProcessRunner {
   constructor(private readonly commandHelper: CommandHelper) {}
 
-  public runForeground(options: CommandForegroundRunOptions): Promise<CommandProcessRunResult> {
+  public async runForeground(
+    options: CommandForegroundRunOptions
+  ): Promise<CommandProcessRunResult> {
     const startedAt = options.startedAt ?? Date.now()
-    const shellSpec = this.commandHelper.getShellSpec(
+    options.abortSignal?.throwIfAborted()
+    const shellSpec = await this.commandHelper.getShellSpec(
       options.command,
-      options.shellPath || undefined
+      options.shellPath || undefined,
+      options.env
     )
-    const spawnSpec = this.resolveSpawnSpec(shellSpec, options)
-    const outputBuffers = this.createOutputBuffers(options.maxOutputChars)
+    options.abortSignal?.throwIfAborted()
+    try {
+      options.onShellReady?.(shellSpec.shell)
+    } catch (error) {
+      Log.tag('CommandProcessRunner').warn('shell observer failed', error)
+    }
+    options.abortSignal?.throwIfAborted()
+    const commandSpec: CommandSpec & { env: NodeJS.ProcessEnv } = options.nativeCommand
+      ? buildSystemNativeCommandSpec(options.nativeCommand, {
+          ...shellSpec.shell,
+          env: shellSpec.env,
+        })
+      : shellSpec
+    const spawnSpec = this.resolveSpawnSpec(commandSpec, options)
+    const ownedSpec = buildSystemOwnedProcessSpec(spawnSpec.spec, { env: commandSpec.env })
     const outputLog = this.commandHelper.createOutputLog(
       options.outputLogPrefix,
       options.outputLogDir
     )
-    const detached = this.commandHelper.shouldDetachForegroundProcess()
-    const timers = new TimerScope({ name: options.timerName })
-
-    return new Promise<CommandProcessRunResult>((resolve) => {
-      let timedOut = false
-      let aborted = false
-      let settled = false
-
-      const child = spawn(spawnSpec.spec.file, spawnSpec.spec.args, {
+    const buffers = this.createOutputBuffers(options.maxOutputChars)
+    let child: ChildProcessByStdio<null, Readable, Readable>
+    try {
+      child = spawn(ownedSpec.spec.file, ownedSpec.spec.args, {
         cwd: options.cwd,
-        detached,
-        env: options.env,
+        env: commandSpec.env,
+        detached: this.commandHelper.shouldDetachForegroundProcess(),
         stdio: ['ignore', 'pipe', 'pipe'],
+        windowsHide: true,
+        windowsVerbatimArguments:
+          ownedSpec.ownership.backend === 'process-tree' && commandSpec.windowsVerbatimArguments,
       })
-
-      const terminateChild = (signal: NodeJS.Signals): void => {
-        this.commandHelper.terminateForegroundProcess(child.pid, signal)
-        timers.after(
-          this.commandHelper.getForceKillDelayMs(),
-          () => {
-            if (!settled) {
-              this.commandHelper.terminateForegroundProcess(child.pid, 'SIGKILL')
-            }
-          },
-          { label: `${options.timerName}.force-kill`, unref: true }
-        )
-      }
-
-      const onAbort = (): void => {
-        if (settled) return
-        aborted = true
-        terminateChild('SIGTERM')
-      }
-
-      if (options.abortSignal?.aborted) {
-        onAbort()
-      } else {
-        options.abortSignal?.addEventListener('abort', onAbort, { once: true })
-      }
-
-      const timeoutHandle = timers.after(options.timeoutMs, () => {
-        timedOut = true
-        terminateChild('SIGTERM')
-      })
-
-      child.stdout.on('data', (chunk: Buffer | string) => {
-        this.appendOutput(outputBuffers.stdout, chunk, outputLog)
-      })
-
-      child.stderr.on('data', (chunk: Buffer | string) => {
-        this.appendOutput(outputBuffers.stderr, chunk, outputLog)
-      })
-
-      child.on('error', async (error) => {
-        if (settled) return
-        settled = true
-        options.abortSignal?.removeEventListener('abort', onAbort)
-        timeoutHandle.cancel()
-        timers.dispose()
-
-        const truncated = this.hasTruncatedOutput(outputBuffers)
-        const logPath = await this.commandHelper.closeOutputLog(outputLog, truncated)
-        resolve({
-          exitCode: null,
-          signal: null,
-          stdout: outputBuffers.stdout.text,
-          stderr: outputBuffers.stderr.text,
-          logPath,
-          durationMs: Date.now() - startedAt,
-          timedOut: false,
-          aborted,
-          truncated,
-          success: false,
-          spawnError: error,
-          confinement: spawnSpec.evidence,
-        })
-      })
-
-      child.on('close', async (exitCode, signal) => {
-        if (settled) return
-        settled = true
-        options.abortSignal?.removeEventListener('abort', onAbort)
-        timeoutHandle.cancel()
-        this.commandHelper.reapForegroundProcessGroupAfterExit(child.pid, options.command)
-        timers.dispose()
-
-        const durationMs = Date.now() - startedAt
-        const truncated = this.hasTruncatedOutput(outputBuffers)
-        const logPath = await this.commandHelper.closeOutputLog(outputLog, truncated)
-        const success = !timedOut && !aborted && exitCode === 0
-
-        resolve({
-          exitCode,
-          signal,
-          stdout: outputBuffers.stdout.text,
-          stderr: outputBuffers.stderr.text,
-          logPath,
-          durationMs,
-          timedOut,
-          aborted,
-          truncated,
-          success,
-          spawnError: null,
-          confinement: spawnSpec.evidence,
-        })
-      })
+    } catch (error) {
+      await this.commandHelper.closeOutputLog(outputLog, true)
+      throw error
+    }
+    const owned = manageSystemProcess(child, {
+      timeoutMs: options.timeoutMs,
+      abortSignal: options.abortSignal,
+      terminate: (signal) => this.commandHelper.terminateForegroundProcess(child.pid, signal),
     })
+    const capture = this.captureOutput(child, buffers, outputLog, options.onOutput)
+    const result = await owned.completion
+    capture.finish()
+    const logPath = await this.commandHelper.closeOutputLog(outputLog, true)
+    const outputCapture = this.commandHelper.getOutputCapture(outputLog, capture.decodeErrors())
+    if (result.cleanupIncomplete) {
+      outputCapture.status = 'failed'
+      outputCapture.error = 'Process output drain did not complete before its deadline'
+    }
+    return {
+      ...result,
+      stdout: buffers.stdout.text,
+      stderr: buffers.stderr.text,
+      logPath,
+      durationMs: Date.now() - startedAt,
+      truncated: this.hasTruncatedOutput(buffers) || outputCapture.status !== 'complete',
+      capture: outputCapture,
+      success:
+        !result.timedOut &&
+        !result.aborted &&
+        !result.cleanupIncomplete &&
+        !result.spawnError &&
+        result.exitCode === 0,
+      confinement: spawnSpec.evidence,
+      ownership: ownedSpec.ownership,
+      shell: shellSpec.shell,
+    }
   }
 
-  public launchBackground(
+  public async launchBackground(
     options: CommandBackgroundLaunchOptions
   ): Promise<CommandBackgroundLaunchResult> {
-    const supportedLaunch = this.commandHelper.createBackgroundLaunchCommand(
-      options.command,
-      options.shellPath,
-      options.logPath
-    )
-    if (!supportedLaunch) {
-      throw new AppError('PLATFORM', options.unsupportedMessage)
-    }
-
     const startedAt = options.startedAt ?? Date.now()
-    const shellSpec = this.commandHelper.getShellSpec(
+    options.abortSignal?.throwIfAborted()
+    const shellSpec = await this.commandHelper.getShellSpec(
       options.command,
-      options.shellPath || undefined
+      options.shellPath || undefined,
+      options.env
     )
-    const spawnSpec = this.resolveSpawnSpec(shellSpec, options)
-    const outputBuffers = this.createOutputBuffers(options.maxOutputChars)
-
-    return new Promise<CommandBackgroundLaunchResult>((resolve) => {
-      let settled = false
-      let launched = false
-      let logFd: Nullable<number> = null
-      const closeLogFd = (): void => {
-        if (!isPresent(logFd)) return
-        closeSync(logFd)
-        logFd = null
-      }
-
-      logFd = openSync(options.logPath, 'a')
-      const child = spawn(spawnSpec.spec.file, spawnSpec.spec.args, {
-        cwd: options.cwd,
-        env: options.env,
-        detached: this.commandHelper.shouldDetachForegroundProcess(),
-        stdio: ['ignore', logFd, logFd],
-      })
-      child.unref()
-
-      child.on('error', (error) => {
-        if (launched) {
-          Log.tag('CommandProcessRunner').warn('background command process failed after launch', {
-            command: options.command,
-            cwd: options.cwd,
-            error,
-          })
-          return
-        }
-        if (settled) return
-        settled = true
-        closeLogFd()
-
-        resolve({
-          exitCode: null,
-          signal: null,
-          stdout: outputBuffers.stdout.text,
-          stderr: outputBuffers.stderr.text,
-          logPath: null,
-          durationMs: Date.now() - startedAt,
-          timedOut: false,
-          aborted: false,
-          truncated: this.hasTruncatedOutput(outputBuffers),
-          success: false,
-          spawnError: error,
-          pid: null,
-          confinement: spawnSpec.evidence,
+    options.abortSignal?.throwIfAborted()
+    const commandSpec: CommandSpec & { env: NodeJS.ProcessEnv } = options.nativeCommand
+      ? buildSystemNativeCommandSpec(options.nativeCommand, {
+          ...shellSpec.shell,
+          env: shellSpec.env,
         })
-      })
-
-      setImmediate(() => {
-        if (settled) return
-        settled = true
-        launched = true
-        closeLogFd()
-
-        const pid = toNullable(child.pid)
-        const success = !!pid
-
-        resolve({
-          exitCode: success ? 0 : null,
-          signal: null,
-          stdout: outputBuffers.stdout.text,
-          stderr: outputBuffers.stderr.text,
-          logPath: options.logPath,
-          durationMs: Date.now() - startedAt,
-          timedOut: false,
-          aborted: false,
-          truncated: this.hasTruncatedOutput(outputBuffers),
-          success,
-          spawnError: null,
-          pid,
-          confinement: spawnSpec.evidence,
-        })
-      })
+      : shellSpec
+    const spawnSpec = this.resolveSpawnSpec(commandSpec, options)
+    const buffers = this.createOutputBuffers(options.maxOutputChars)
+    const ownedSpec = buildSystemOwnedProcessSpec(spawnSpec.spec, { env: commandSpec.env })
+    const outputLog = this.commandHelper.createOutputLog('background', undefined, {
+      path: options.logPath,
     })
+    let child: ChildProcessByStdio<null, Readable, Readable>
+    try {
+      child = spawn(ownedSpec.spec.file, ownedSpec.spec.args, {
+        cwd: options.cwd,
+        env: commandSpec.env,
+        detached: this.commandHelper.shouldDetachForegroundProcess(),
+        stdio: ['ignore', 'pipe', 'pipe'],
+        windowsHide: true,
+        windowsVerbatimArguments:
+          ownedSpec.ownership.backend === 'process-tree' && commandSpec.windowsVerbatimArguments,
+      })
+    } catch (error) {
+      await this.commandHelper.closeOutputLog(outputLog, true)
+      throw error
+    }
+    const owned = manageSystemProcess(child, {
+      abortSignal: options.abortSignal,
+      terminate: (signal) => this.commandHelper.terminateForegroundProcess(child.pid, signal),
+    })
+    const capture = this.captureOutput(child, buffers, outputLog)
+    void owned.completion
+      .then(async (result) => {
+        capture.finish()
+        const logPath = await this.commandHelper.closeOutputLog(outputLog, true)
+        const outputCapture = this.commandHelper.getOutputCapture(outputLog, capture.decodeErrors())
+        if (result.cleanupIncomplete) {
+          outputCapture.status = 'failed'
+          outputCapture.error =
+            'Process cleanup or output drain could not be confirmed before the deadline'
+        }
+        await options.onCompletion?.({
+          ...result,
+          stdout: buffers.stdout.text,
+          stderr: buffers.stderr.text,
+          logPath,
+          durationMs: Date.now() - startedAt,
+          truncated: this.hasTruncatedOutput(buffers) || outputCapture.status !== 'complete',
+          capture: outputCapture,
+          success:
+            result.exitCode === 0 &&
+            !result.spawnError &&
+            !result.aborted &&
+            !result.timedOut &&
+            !result.cleanupIncomplete,
+          confinement: spawnSpec.evidence,
+          ownership: ownedSpec.ownership,
+          shell: shellSpec.shell,
+        })
+      })
+      .catch((error) =>
+        Log.tag('CommandProcessRunner').warn('background output finalization failed', error)
+      )
+    try {
+      await waitForSystemProcessSpawn(child)
+      options.abortSignal?.throwIfAborted()
+    } catch (error) {
+      await owned.stop('SIGKILL')
+      const result = await owned.completion
+      capture.finish()
+      const logPath = await this.commandHelper.closeOutputLog(outputLog, true)
+      return {
+        ...result,
+        spawnError: error instanceof Error ? error : AppError.from(error),
+        stdout: buffers.stdout.text,
+        stderr: buffers.stderr.text,
+        logPath,
+        durationMs: Date.now() - startedAt,
+        truncated: this.hasTruncatedOutput(buffers),
+        capture: this.commandHelper.getOutputCapture(outputLog, capture.decodeErrors()),
+        success: false,
+        pid: null,
+        confinement: spawnSpec.evidence,
+        ownership: ownedSpec.ownership,
+        shell: shellSpec.shell,
+      }
+    }
+    const result = owned.result
+    return {
+      exitCode: result?.exitCode ?? null,
+      signal: result?.signal ?? null,
+      stdout: buffers.stdout.text,
+      stderr: buffers.stderr.text,
+      logPath: outputLog.path,
+      durationMs: Date.now() - startedAt,
+      timedOut: result?.timedOut ?? false,
+      aborted: result?.aborted ?? false,
+      cleanupIncomplete: result?.cleanupIncomplete ?? false,
+      truncated: this.hasTruncatedOutput(buffers),
+      capture: this.commandHelper.getOutputCapture(outputLog, capture.decodeErrors()),
+      success:
+        !result?.spawnError &&
+        !result?.aborted &&
+        !result?.cleanupIncomplete &&
+        (!result || result.exitCode === 0),
+      spawnError: result?.spawnError ?? null,
+      pid: child.pid ?? null,
+      confinement: spawnSpec.evidence,
+      ownership: ownedSpec.ownership,
+      shell: shellSpec.shell,
+    }
+  }
+
+  private captureOutput(
+    child: ChildProcessByStdio<null, Readable, Readable>,
+    buffers: CommandOutputBuffers,
+    outputLog: CommandOutputLog,
+    onOutput?: (event: { stream: 'stdout' | 'stderr'; chunk: string }) => void
+  ) {
+    const decoders = { stdout: createCommandOutputDecoder(), stderr: createCommandOutputDecoder() }
+    let finished = false
+    const append = (stream: 'stdout' | 'stderr', text: string): void => {
+      if (!text) return
+      this.commandHelper.appendOutput(buffers[stream], text)
+      this.commandHelper.appendOutputLog(outputLog, text)
+      try {
+        onOutput?.({ stream, chunk: text })
+      } catch (error) {
+        Log.tag('CommandProcessRunner').warn('command output observer failed', error)
+      }
+    }
+    for (const stream of ['stdout', 'stderr'] as const) {
+      child[stream].on('data', (chunk: Buffer) => {
+        if (!finished) append(stream, decoders[stream].write(chunk))
+      })
+    }
+    return {
+      finish: (): void => {
+        if (finished) return
+        finished = true
+        for (const stream of ['stdout', 'stderr'] as const) append(stream, decoders[stream].end())
+      },
+      decodeErrors: (): number => decoders.stdout.decodeErrors + decoders.stderr.decodeErrors,
+    }
   }
 
   /**
@@ -326,18 +366,6 @@ class CommandProcessRunner {
     return {
       stdout: this.commandHelper.createOutputBuffer(maxOutputChars),
       stderr: this.commandHelper.createOutputBuffer(maxOutputChars),
-    }
-  }
-
-  private appendOutput(
-    buffer: CommandOutputBuffer,
-    chunk: Buffer | string,
-    outputLog?: CommandOutputLog
-  ): void {
-    const text = chunk.toString()
-    this.commandHelper.appendOutput(buffer, text)
-    if (outputLog) {
-      this.commandHelper.appendOutputLog(outputLog, text)
     }
   }
 

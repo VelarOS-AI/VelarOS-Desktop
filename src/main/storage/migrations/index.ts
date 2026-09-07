@@ -3,6 +3,7 @@ import { FlaggedTasksMigration } from '@mods/flagged-tasks/main/storage/Migratio
 import { InitialStorageMigration } from './Migration001Initial'
 import { EmbeddingProfileIsolationMigration } from './Migration003EmbeddingProfileIsolation'
 import { StableSchemaCompatibilityMigration } from './Migration004StableSchemaCompatibility'
+import { CommandExecutionDetailsMigration } from './Migration005CommandExecutionDetails'
 import type { StorageMigration } from './MigrationTypes'
 
 /**
@@ -21,4 +22,5 @@ export const StorageMigrations: StorageMigration[] = [
   FlaggedTasksMigration,
   EmbeddingProfileIsolationMigration,
   StableSchemaCompatibilityMigration,
+  CommandExecutionDetailsMigration,
 ]
