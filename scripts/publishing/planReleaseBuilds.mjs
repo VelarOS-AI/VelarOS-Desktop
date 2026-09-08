@@ -11,6 +11,7 @@ import { resolveGeneratedPath } from '../generatedPaths.mjs'
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const API_VERSION = '2022-11-28'
 const repositoryPattern = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u
+const NATIVE_SOFTWARE_PLATFORMS = ['darwin-arm64', 'win32-x64', 'linux-x64']
 
 function canonicalize(value) {
   if (Array.isArray(value)) return value.map(canonicalize)
@@ -211,7 +212,7 @@ class GitHubReleaseProbe {
     return createHash('sha256').update(await this.readAsset(asset)).digest('hex')
   }
 
-  async hasCompleteCandidate(tag, manifestPattern) {
+  async hasCompleteCandidate(tag, manifestPattern, { requireAllNativePlatforms = false } = {}) {
     const release = await this.releaseByTag(tag)
     if (!release) return false
     if (release.draft || !release.prerelease) {
@@ -228,7 +229,14 @@ class GitHubReleaseProbe {
       this.readJsonAsset(completionAsset),
       this.readJsonAsset(catalogAsset),
     ])
-    return this.assertCompleteCandidate({ tag, completion, catalog, assets })
+    const complete = await this.assertCompleteCandidate({ tag, completion, catalog, assets })
+    if (!complete || !requireAllNativePlatforms) return complete
+    const installers = new Set(
+      catalog.artifacts
+        .filter((artifact) => artifact.kind === 'software' && artifact.artifactRole === 'installer')
+        .map((artifact) => `${artifact.platform}-${artifact.arch}`)
+    )
+    return NATIVE_SOFTWARE_PLATFORMS.every((platform) => installers.has(platform))
   }
 
   async assertCompleteCandidate({ tag, completion, catalog, assets }) {
@@ -324,11 +332,12 @@ async function createBuildPlan({ channel = 'stable', dryRun, probe, replaceExist
   if (!dryRun) await probe.assertPublicRepository()
 
   const softwareTag = `desktop-v${desktopVersion}`
-  const softwareCompleteForChannel = dryRun
+const softwareCompleteForChannel = dryRun
     ? false
     : await probe.hasCompleteCandidate(
         softwareTag,
-        new RegExp(`^candidate-desktop-v${escapeRegExp(desktopVersion)}-${channel}\\.json$`, 'u')
+        new RegExp(`^candidate-desktop-v${escapeRegExp(desktopVersion)}-${channel}\\.json$`, 'u'),
+        { requireAllNativePlatforms: true }
       )
   if (
     !dryRun &&

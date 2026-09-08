@@ -30,6 +30,7 @@ const ALLOWED_CHANNELS = new Set(['stable', 'beta', 'canary'])
 const ALLOWED_KINDS = new Set(['all', 'software', 'plugins'])
 const ALLOWED_SIGNATURE_STATUSES = new Set(['unsigned', 'signed', 'notarized', 'verified'])
 const PLATFORM_KEY_PATTERN = /^(darwin|win32|linux)-(arm64|x64)$/u
+const NATIVE_PLATFORM_KEYS = ['darwin-arm64', 'win32-x64', 'linux-x64']
 const SOFTWARE_INSTALLER_EXTENSIONS = new Map([
   ['.dmg', { platform: 'darwin', artifactRole: 'installer', format: 'dmg' }],
   ['.exe', { platform: 'win32', artifactRole: 'installer', format: 'exe' }],
@@ -143,9 +144,6 @@ function parseArguments(argv) {
   if (options.stagePlatform && options.requiredStagedPlatforms.length > 0) {
     throw new Error('--stage-platform 不能同时读取其他 staged 平台')
   }
-  if (options.finalizeStaged && options.requiredStagedPlatforms.length === 0) {
-    throw new Error('--finalize-staged 至少需要一个 --require-staged-platform')
-  }
   if (options.finalizeStaged && options.dryRun) {
     throw new Error('--finalize-staged 需要读取远端 staged 资产，不能与 --dry-run 同时使用')
   }
@@ -180,7 +178,7 @@ VelarOS 私有 Release 候选上传器
   --replace-existing       显式替换同版本 Desktop 资产；默认仍禁止覆盖，且不支持插件
   --stage-platform PLATFORM-ARCH
                            只上传当前原生平台资产和 staged 清单，不生成完整候选
-  --finalize-staged        不读取本地产物，只合并各平台 staged 清单并生成完整候选
+  --finalize-staged        不读取本地产物；未指定必需平台时合并已就绪的平台
   --plugin-id ID           staged 汇总时只处理指定插件；可重复指定
   --require-staged-platform PLATFORM-ARCH
                            合并并校验已由目标平台上传的 staged 资产；可重复指定
@@ -1184,6 +1182,32 @@ async function hydratePlanFromStagedPlatforms({ plan, platformKeys, client, sour
   return plan
 }
 
+async function hydratePlanFromAvailableStagedPlatforms({ plan, client, sourceCommit }) {
+  const available = []
+  for (const platformKey of NATIVE_PLATFORM_KEYS) {
+    const stagedArtifacts = await loadStagedArtifacts({
+      plan,
+      platformKey,
+      client,
+      sourceCommit,
+      required: false,
+    })
+    if (!stagedArtifacts) continue
+    available.push(platformKey)
+    if (plan.kind === 'plugin') {
+      for (const artifact of stagedArtifacts) {
+        if (artifact.format !== 'tar.gz') {
+          throw new Error(`${plan.tag}/${artifact.fileName} 插件候选必须使用 tar.gz 格式`)
+        }
+        artifact.signatureStatus = 'verified'
+      }
+    }
+    mergeStagedArtifacts(plan, stagedArtifacts)
+  }
+  if (available.length === 0) throw new Error(`${plan.tag} 没有任何已就绪的平台 staged 清单`)
+  return available
+}
+
 async function publishPlan({
   plan,
   client,
@@ -1449,6 +1473,7 @@ async function publishCloudImportCatalog({
   sourceCommit,
   signingOptions,
   replaceExisting = false,
+  refreshExisting = false,
 }) {
   const catalog = buildCloudImportCatalog([result], sourceCommit, signingOptions, {
     replaceExisting,
@@ -1476,7 +1501,14 @@ async function publishCloudImportCatalog({
   const remoteByName = new Map(
     (await client.listReleaseAssets(release.id)).map((asset) => [asset.name, asset])
   )
-  const existing = await reconcileRemoteAsset({
+  let existing = remoteByName.get(artifact.fileName)
+  if (refreshExisting && existing && !(await remoteAssetMatches(client, existing, artifact))) {
+    await client.deleteAsset(existing.id)
+    remoteByName.delete(artifact.fileName)
+    existing = null
+    console.log(`refresh ${result.plan.tag}: removed stale catalog ${artifact.fileName}`)
+  }
+  existing = await reconcileRemoteAsset({
     client,
     remoteByName,
     artifact,
@@ -1617,12 +1649,16 @@ async function run(options) {
     return { plans, stagedResults }
   }
   for (const plan of plans) {
-    await hydratePlanFromStagedPlatforms({
-      plan,
-      platformKeys: options.requiredStagedPlatforms,
-      client,
-      sourceCommit,
-    })
+    if (options.requiredStagedPlatforms.length > 0) {
+      await hydratePlanFromStagedPlatforms({
+        plan,
+        platformKeys: options.requiredStagedPlatforms,
+        client,
+        sourceCommit,
+      })
+    } else {
+      await hydratePlanFromAvailableStagedPlatforms({ plan, client, sourceCommit })
+    }
   }
   if (attestations && options.finalizeStaged) applyAttestations(plans, attestations)
   const signingConfig = parseCatalogSigningConfig(catalogSigningOptions)
@@ -1655,6 +1691,7 @@ async function run(options) {
       sourceCommit,
       signingOptions: catalogSigningOptions,
       replaceExisting: options.replaceExisting,
+      refreshExisting: options.finalizeStaged,
     })
     await publishCompletionManifest({ result, client })
   }
@@ -1691,6 +1728,7 @@ export {
   canonicalJson,
   GitHubReleaseClient,
   hydratePlanFromStagedPlatforms,
+  hydratePlanFromAvailableStagedPlatforms,
   isTrustedGitHubAssetHost,
   loadStagedArtifacts,
   loadDesktopReleaseNote,

@@ -3,6 +3,22 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.58",
+      "releasedAt": "2026-09-08",
+      "title": {
+        "zh": "按平台独立发布",
+        "en": "Independent platform releases"
+      },
+      "added": {
+        "zh": ["Windows、macOS 和 Linux 现在可以分别完成候选发布与官网同步，其他平台失败或尚未就绪时不再阻塞。"],
+        "en": ["Windows, macOS, and Linux can now complete candidate publication and website synchronization independently without waiting for other platforms."]
+      },
+      "fixed": {
+        "zh": ["后续补发平台会从全部已验证的 staged 清单重建目录，保留先前平台资产并刷新完成回执。"],
+        "en": ["Later platform additions rebuild the catalog from every verified staged receipt, preserving earlier assets while refreshing completion metadata."]
+      }
+    },
+    {
       "version": "0.1.57",
       "releasedAt": "2026-09-07",
       "title": {

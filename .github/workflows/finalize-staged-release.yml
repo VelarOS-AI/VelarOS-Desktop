@@ -104,10 +104,14 @@ jobs:
             --catalog "artifacts/release-metadata/recovered-${RELEASE_KIND}-catalog.json"
             --channel "$RELEASE_CHANNEL"
             --source-commit "$SOURCE_COMMIT"
-            --require-staged-platform darwin-arm64
-            --require-staged-platform win32-x64
-            --require-staged-platform linux-x64
           )
+          if [[ "$RELEASE_KIND" = "plugins" ]]; then
+            args+=(
+              --require-staged-platform darwin-arm64
+              --require-staged-platform win32-x64
+              --require-staged-platform linux-x64
+            )
+          fi
           for plugin_id in $PLUGIN_IDS; do
             args+=(--plugin-id "$plugin_id")
           done

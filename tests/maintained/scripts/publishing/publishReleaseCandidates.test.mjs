@@ -13,6 +13,7 @@ import {
   buildSoftwarePlan,
   buildStagedOnlyPlans,
   canonicalJson,
+  hydratePlanFromAvailableStagedPlatforms,
   hydratePlanFromStagedPlatforms,
   isTrustedGitHubAssetHost,
   loadDesktopReleaseNote,
@@ -453,6 +454,39 @@ describe('release candidate publisher', () => {
     )
   })
 
+  test('finalizes whichever native platforms are staged without requiring the others', async () => {
+    const root = await temporaryRoot()
+    const installers = join(root, 'installers')
+    const manifests = join(root, 'manifests')
+    await writeFileWithParents(
+      join(installers, 'velaros-installer-win32-x64', 'VelarOS-2.0.4.exe'),
+      'windows-only'
+    )
+    const client = new FakeGitHubClient()
+    const stagedPlan = await buildSoftwarePlan({
+      installersDirectory: installers,
+      version: '2.0.4',
+      channel: 'stable',
+    })
+    await stagePlan({
+      plan: stagedPlan,
+      platformKey: 'win32-x64',
+      client,
+      manifestDirectory: manifests,
+      sourceRepository: 'VelarOS-AI/VelarOS-Desktop',
+      sourceCommit: 'a'.repeat(40),
+    })
+
+    const finalPlan = { ...stagedPlan, artifacts: [] }
+    const available = await hydratePlanFromAvailableStagedPlatforms({
+      plan: finalPlan,
+      client,
+      sourceCommit: 'a'.repeat(40),
+    })
+    assert.deepEqual(available, ['win32-x64'])
+    assert.deepEqual([...new Set(finalPlan.artifacts.map(({ platform }) => platform))], ['win32'])
+  })
+
   test('marks hash-verified staged plugin archives as verified', async () => {
     const root = await temporaryRoot()
     const plugins = join(root, 'plugins')
@@ -831,10 +865,7 @@ describe('release candidate publisher', () => {
     ])
     assert.equal(finalizeOptions.finalizeStaged, true)
     assert.deepEqual(finalizeOptions.pluginIds, ['codegraph'])
-    assert.throws(
-      () => parseArguments(['--finalize-staged']),
-      /至少需要一个 --require-staged-platform/u
-    )
+    assert.deepEqual(parseArguments(['--finalize-staged']).requiredStagedPlatforms, [])
     assert.throws(
       () =>
         parseArguments([

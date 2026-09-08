@@ -1,6 +1,6 @@
 // 用途：锁定 Desktop 三平台与插件独立通道、发布凭据边界和单一 release 入口。
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readFile as readRawFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -8,6 +8,11 @@ import { fileURLToPath } from 'node:url'
 import { getFullRootScriptCommand } from '../../../../scripts/package-scripts/full-root-scripts.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
+
+async function readFile(...arguments_) {
+  const value = await readRawFile(...arguments_)
+  return typeof value === 'string' ? value.replace(/\r\n/gu, '\n') : value
+}
 
 function assertPinnedActions(workflow) {
   const actionReferences = [...workflow.matchAll(/uses:\s+([^\s#]+)(?:\s+#\s*(v\d+))?/gu)]
@@ -18,7 +23,7 @@ function assertPinnedActions(workflow) {
   }
 }
 
-test('Desktop release keeps three platform channels independent and excludes plugin deployment', async () => {
+test('Desktop release finalizes every available platform independently and excludes plugins', async () => {
   const workflow = await readFile(resolve(repoRoot, '.github/workflows/release.yml'), 'utf8')
   assert.match(workflow, /^name: Release Desktop$/mu)
   assert.match(workflow, /^on:\n {2}workflow_dispatch:/mu)
@@ -41,16 +46,14 @@ test('Desktop release keeps three platform channels independent and excludes plu
     2
   )
   assert.match(workflow, /--plan artifacts\/release-metadata\/release-build-plan\.json --channel/u)
-  assert.equal(
-    (workflow.match(/--require-staged-platform (?:darwin-arm64|win32-x64|linux-x64)/gu) ?? [])
-      .length,
-    3
-  )
+  assert.doesNotMatch(workflow, /--require-staged-platform/u)
   assert.match(workflow, /--finalize-staged\n {12}--kind software/u)
   assert.doesNotMatch(workflow, /buildResourcePlugins|packagePluginArtifacts|--kind plugins/u)
   assert.doesNotMatch(workflow, /runs-on: macos-/u)
   assert.doesNotMatch(workflow, /secrets\.(?:CSC_|APPLE_)/u)
-  assert.match(workflow, /name: Finalize staged Desktop candidate and deploy catalog/u)
+  assert.match(workflow, /name: Finalize available Desktop platforms and deploy catalog/u)
+  assert.doesNotMatch(workflow, /needs\.release-windows\.result == 'success'/u)
+  assert.doesNotMatch(workflow, /needs\.release-linux\.result == 'success'/u)
 })
 
 test('plugin workflow skips by plugin id and never mixes Desktop assets', async () => {
@@ -96,6 +99,7 @@ test('staged plugin recovery is independent from the Desktop package version', a
   assert.match(workflow, /RELEASE_KIND: \$\{\{ inputs\.kind \}\}/u)
   assert.match(workflow, /if \[\[ "\$RELEASE_KIND" = "software" \]\]; then/u)
   assert.match(workflow, /current_version=.*source_version=/su)
+  assert.match(workflow, /if \[\[ "\$RELEASE_KIND" = "plugins" \]\]; then/u)
 })
 
 test('one public release entry dispatches Desktop and plugin workflows selectively', async () => {

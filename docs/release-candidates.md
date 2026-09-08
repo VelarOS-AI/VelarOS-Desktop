@@ -1,5 +1,9 @@
 # 公开 Release 候选链路
 
+## 平台独立完成
+
+Desktop 的 macOS、Windows 与 Linux 原生包分别形成 immutable staged 回执。最终发布会发现并合并当前已经就绪的平台；任一平台尚未构建或 runner 失败，不再阻止其他平台生成签名 catalog、完成回执和 Cloud 候选。后续补发同一版本的其他平台时，发布器会重新验证全部 staged 资产并增量刷新 catalog，已经发布的平台二进制保持不可变。
+
 这条链路把 Desktop 主程序和资源插件作为两条独立产物线构建，并分别上传到组织统一的公开 GitHub 仓库。GitHub 中的产物是 `prerelease` 候选；Agent 使用 Cloud 的生产发布命令精确同步并设置官网和应用内市场的当前版本。
 
 ## 一次性准备

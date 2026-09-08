@@ -1,6 +1,6 @@
 {
   "name": "velaros-desktop",
-  "version": "0.1.57",
+  "version": "0.1.58",
   "description": "VelarOS Desktop - Desktop runtime for VelarOS",
   "author": "VelarOS",
   "packageManager": "bun@1.4.0",
@@ -91,7 +91,7 @@
     "@velaros-ai/office": "^1.1.10",
     "@velaros-ai/project": "^2.0.13",
     "@velaros-ai/surface-protocol": "^0.1.1",
-    "@velaros-ai/system": "^1.1.11",
+    "@velaros-ai/system": "^1.1.12",
     "@velaros-ai/ui": "^0.2.32",
     "@velaros/ipc": "workspace:*",
     "ahooks": "^3.9.7",
