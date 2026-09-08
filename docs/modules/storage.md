@@ -28,9 +28,9 @@
 - `src/main/storage/migrations/**`
 - `src/main/config/{Store,Schema,Normalizer}.ts`
 - `src/main/storage/chat/{StateStore,PayloadStore,ActiveContextStore,ContextRetrievalIndexStore}.ts`
-- `src/main/workspace/storage/**`
-- `src/main/system/storage/**`
-- `src/main/workspace/RuntimeWorkspaceStore.ts`（沙箱运行时工作区存储）
+- `src/mods/project/main/storage/**`
+- `src/mods/system/main/storage/**`
+- `src/mods/project/main/RuntimeWorkspaceStore.ts`（沙箱运行时工作区存储）
 - `../VelarOS-Platform/packages/memory/src/**`（含 `knowledge/` 分区）
 
 ## 主流程示例
@@ -64,6 +64,9 @@ ConfigService / runtime factories
 
 ## 当前重点
 
+- 数据根由独立 `run/velaros-lock.sqlite` 的排他事务互斥。该文件保持稳定，不删除或替换；连接关闭和进程退出自动释放操作系统锁。`velaros.lock` 只存本次 owner 元数据，未知持锁者也拒绝启动。旧版本宿主并行启动的兼容边界见系统审查矩阵。
+- Knowledge 同步只在扫描与读取完整成功后删除确认缺失文档；目录暂不可达、文件读取失败、删除失败不记录成功 TTL，同工作区并行同步合并。
+
 - 聊天 `StateStore`、`PayloadStore`、`FolderRegistryStore` 通过 `SnapshotWriteQueue` 协调异步快照与退出时的同步保存：先异步暂存，同步提交段内发布文件并执行 GC；同步保存成功后，旧的在途和排队快照失效。该机制保证单进程写入顺序，多文件提交不具备断电事务语义。
 - `StateStore.saveSession` / `saveSessionSync` 返回实际提交回执：`true` 为已提交或盘面内容一致，`false` 为输入拒绝或被更新的同步快照替代。恢复日志只能在成功保存对应投影后推进确认位置。
 - 影子账本只观察成功提交的快照；删除时以 `closeSession(sessionId, { deleted: true })` 排空并封闭，迟到观察不会重建旁账本。普通句柄关闭仍保留按需重开的缓存语义。
@@ -78,7 +81,7 @@ ConfigService / runtime factories
 
 - 新增持久化表：schema、migration、repository、domain 顺序推进。
 - 新增 workspace 基础能力：优先判断属于 `@velaros-ai/project` kernel 还是 Desktop 宿主 storage；Desktop 侧 store/helper 先实现，domain 再暴露业务语义。
-- 新增平台命令：system/workspace command runner 统一封装；workspace Git 命令执行优先扩展 `src/main/workspace/storage/git/**`。
+- 新增平台命令：system/workspace command runner 统一封装；workspace Git 命令执行优先扩展 `src/mods/project/main/storage/git/**`。
 - 新增 workspace Git line stats 或文件 stage/unstage/discard 行为：优先扩展 `LineStats.ts`、`FileActions.ts` 或 `Store.ts`，保持 `GitStore` façade 稳定。
 - 新增 config 字段：先同步 `src/main/config/Schema.ts` 和 shared config 类型，再扩展 `ConfigStoreNormalizer`，保持 `ConfigStore` 只做持久化 façade。
 

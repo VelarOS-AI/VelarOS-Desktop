@@ -174,7 +174,10 @@ const ChatSendResponseSchema = z.null()
 /** `chat:abort` 请求：按会话中止当前活跃执行。 */
 const ChatAbortRequestSchema = z.object({ sessionId: z.string().min(1) })
 /** `chat:abort` 响应：是否真的中止了一条在跑的执行（没有在跑 = false，不是错误）。 */
-const ChatAbortResponseSchema = z.boolean()
+const ChatAbortResponseSchema = z.object({
+  aborted: z.boolean(),
+  retainedInputIds: z.array(z.string()).optional(),
+})
 
 /**
  * `chat:get-stream-snapshots` 请求：重放游标，可省。

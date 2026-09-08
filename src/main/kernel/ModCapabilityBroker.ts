@@ -46,6 +46,8 @@ interface ModCapabilityOriginFacts {
 }
 
 export interface ModCapabilityBrokerPorts {
+  acquireOriginLease(modId: string): Nullable<ModCapabilityOriginLease>
+  acquirePermissionLease(modId: string, permission: string): { isCurrent(): boolean }
   /** 能力解析：进程内 Kernel 的服务注册表查询；未注册返回 null。 */
   resolveCapability(capabilityId: string): Nullable<KernelCallableCapabilityService>
   /**
@@ -74,6 +76,11 @@ export interface ModCapabilityBrokerPorts {
     operation: string
   ) => Nullable<{ readonly ownerModId: string }>
   audit(entry: ModCapabilityAuditEntry): void
+}
+
+export interface ModCapabilityOriginLease {
+  readonly signal: AbortSignal
+  isCurrent(): boolean
 }
 
 /** 单次调用的墙钟上限：能力实现挂住不许把渲染层的按钮永远吊在那里。 */
@@ -153,9 +160,10 @@ export async function invokeModCapability(
       reason: 'invoke-capability 的 input 必须是对象',
     })
 
+  const lease = ports.acquireOriginLease(modId)
   const origin = await ports.resolveOrigin(modId)
   // 停用 / 卸载后残留的界面仍可能派发意图——激活态是调用资格的一部分，不只是渲染条件。
-  if (!origin?.active)
+  if (!origin?.active || !lease?.isCurrent())
     return finish({
       status: 'denied',
       reason: `mod「${modId}」不在激活列表内，能力调用已拒绝`,
@@ -189,6 +197,11 @@ export async function invokeModCapability(
     })
 
   const permissions = metadata.permissions
+  const permissionLeases = permissions.map((permission) =>
+    ports.acquirePermissionLease(modId, permission)
+  )
+  const isCurrent = () =>
+    lease.isCurrent() && permissionLeases.every((permissionLease) => permissionLease.isCurrent())
   const declaredPermissions = new Set(origin.declaredPermissions)
   const undeclaredPermissions = permissions.filter(
     (permission) => !declaredPermissions.has(permission)
@@ -214,15 +227,34 @@ export async function invokeModCapability(
     )
     if (decision.status === 'denied')
       return finish({ status: 'denied', reason: decision.reason }, permissions)
+    if (!isCurrent())
+      return finish(
+        { status: 'denied', reason: 'Mod lifecycle changed during permission approval' },
+        permissions
+      )
   }
+
+  if (!isCurrent())
+    return finish(
+      { status: 'denied', reason: 'Mod lifecycle changed before capability execution' },
+      permissions
+    )
 
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), ModCapabilityInvocationTimeoutMs)
   try {
-    const result = await capability.invoke(operation, undefined, request.input, controller.signal)
+    const result = await capability.invoke(
+      operation,
+      undefined,
+      request.input,
+      AbortSignal.any([controller.signal, lease.signal])
+    )
     return finish({ status: 'ok', result }, permissions)
   } catch (error) {
-    return finish({ status: 'failed', reason: describeError(error) }, permissions)
+    const reason = lease.isCurrent()
+      ? describeError(error)
+      : `Operation outcome was not confirmed after the Mod lifecycle changed: ${describeError(error)}`
+    return finish({ status: 'failed', reason }, permissions)
   } finally {
     clearTimeout(timeout)
   }

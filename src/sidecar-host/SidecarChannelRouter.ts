@@ -37,7 +37,7 @@ import { resolveSidecarAppVersion } from './SidecarHostIdentity'
  * 表里没有的通道一律拒绝，不做「先透传着看看」——那等于把 252 个通道名全部当成已实现。
  *
  * ## 发送是「受理」不是「执行完」
- * `chat:send` 立刻答 `null`，一轮执行的全部结果经推送通道下行（与 Electron 侧
+ * `chat:send` 在标准会话桥确认准入后答 `null`，一轮执行的全部结果经推送通道下行（与 Electron 侧
  * `IpcRequestContract<…, void>` 同解）。若改成等 run 结束再答：一次多分钟的执行会占住一个
  * 请求 id，中途断线时壳既拿不到响应、也丢了这段流——而流本来是可重放的。
  *
@@ -55,8 +55,12 @@ type SidecarChannelHandler = (payload: unknown) => Promise<unknown>
 class SidecarChannelRouter {
   private readonly log = Log.tag('SidecarChannelRouter')
   private readonly handlers: Readonly<Record<SidecarChannel, SidecarChannelHandler>>
+  private closing = false
+  private shutdownCompletion: Nullable<Promise<void>> = null
+  private readonly dispatches = new Set<Promise<unknown>>()
+  private readonly submissions = new Map<Promise<void>, string>()
 
-  constructor(domains: SidecarDomains) {
+  constructor(private readonly domains: SidecarDomains) {
     const { chatExecution, projectRead } = domains
 
     this.handlers = {
@@ -104,18 +108,21 @@ class SidecarChannelRouter {
         // 「受理了」再在流上看到 error 终态——对一个从一开始就不可能跑的请求，前者更诚实。
         chatExecution.authGate.assertAuthenticated()
         const request = payload as ChatSendRequest
-        // 不 await：协调器内部已把失败折成流上的 error 终态帧。这里的 catch 只兜住
-        // 协调器自身的意外抛出（它 catch 之外的那一小段），免得变成未处理的 rejection。
-        void chatExecution.executionCoordinator
-          .run(chatExecution.streamTarget, request)
-          .catch((error: unknown) => {
-            this.log.error('chat 执行在协调器之外抛出', AppError.from(error))
-          })
+        const submission = chatExecution.sessionBridge.submit(chatExecution.streamTarget, request)
+        this.submissions.set(submission.completed, request.sessionId)
+        void submission.completed.then(
+          () => this.submissions.delete(submission.completed),
+          (error: unknown) => {
+            this.submissions.delete(submission.completed)
+            this.log.warn('侧车聊天提交已结束并返回错误', AppError.from(error))
+          }
+        )
+        await submission.accepted
         return null
       },
       [IpcChannel.Chat_Abort]: async (payload) => {
         const request = payload as ChatAbortRequest
-        return chatExecution.executionService.abortSourceSession(request.sessionId)
+        return chatExecution.sessionBridge.cancel(request.sessionId)
       },
       [IpcChannel.Chat_GetStreamSnapshots]: async (payload) => {
         const request = payload as Nullable<ChatStreamSnapshotRequest>
@@ -182,6 +189,36 @@ class SidecarChannelRouter {
    * 「点名了通道、点名了失败在哪一侧」的消息。
    */
   public async dispatch(channel: string, payload: unknown): Promise<unknown> {
+    if (this.closing) throw new AppError('UNAVAILABLE', 'Sidecar is shutting down.')
+    const operation = this.dispatchAccepted(channel, payload)
+    this.dispatches.add(operation)
+    try { return await operation } finally { this.dispatches.delete(operation) }
+  }
+
+  /** 关闭准入后收束已提交执行和在途写请求，最后提交流恢复日志。 */
+  public shutdown(): Promise<void> {
+    this.closing = true
+    this.shutdownCompletion ??= Promise.resolve().then(async () => {
+      const { chatExecution } = this.domains
+      // disposeAsync 同步关闭执行准入，防准备期请求在退出过程中迟到启动。
+      const disposal = chatExecution.executionService.disposeAsync()
+      const cancellations = [...new Set(this.submissions.values())].map((sessionId) =>
+        chatExecution.sessionBridge.cancel(sessionId)
+      )
+      const settling = [...this.dispatches, ...this.submissions.keys()]
+      const cleanupResults = await Promise.allSettled([disposal, ...cancellations])
+      // 执行/请求拒绝本身已有各自回执，退出只需等待它们完成清理。
+      await Promise.allSettled(settling)
+      const flushResults = await Promise.allSettled([chatExecution.snapshotStore.flush()])
+      const failures = [...cleanupResults, ...flushResults].flatMap((result) =>
+        result.status === 'rejected' ? [result.reason] : []
+      )
+      if (failures.length) throw new AggregateError(failures, 'Sidecar shutdown did not complete cleanly.')
+    })
+    return this.shutdownCompletion
+  }
+
+  private async dispatchAccepted(channel: string, payload: unknown): Promise<unknown> {
     if (!isSidecarChannel(channel))
       throw new AppError(
         'NOT_FOUND',

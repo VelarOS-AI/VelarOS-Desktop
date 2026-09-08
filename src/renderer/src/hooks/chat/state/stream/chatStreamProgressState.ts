@@ -110,6 +110,8 @@ export function applyContextUsageEstimateState(
   return {
     session: createRuntimeUpdatedSession(session, {
       lastContextUsageEstimate: {
+        mediaTokenCoverage: payload.mediaTokenCoverage,
+        mediaPartCount: payload.mediaPartCount,
         turn,
         model,
         estimatedTokens,
@@ -237,12 +239,14 @@ export function applyDoneState(
   const turnMeta = getRunMarkerTurnMeta(session, 'completed')
   const stoppedSession = createStoppedSession(session, {
     activeTurn: null,
+    verification: payload.verification,
+    goalStatus: payload.goalStatus,
     status: getCompletedRuntimeStatus(session),
     teamPhase: 'completed',
     lastRunFinishedAt: session.runtime.lastRunFinishedAt ?? finishedAt,
   })
   const completedSessionBase =
-    stoppedSession.runtime.status === 'completed'
+    getCompletedRuntimeStatus(session) === 'completed'
       ? setLastAssistantMessageRunMarker(
           stoppedSession,
           'completed',

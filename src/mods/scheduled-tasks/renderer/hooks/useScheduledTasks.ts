@@ -37,12 +37,14 @@ export function useScheduledTasks({ onError }: UseScheduledTasksOptions): UseSch
   const [runningTaskIds, setRunningTaskIds] = useState<ReadonlySet<string>>(() => new Set())
   const [loading, setLoading] = useState(true)
   const mounted = useRef(true)
+  const refreshSequence = useRef(0)
   const onErrorRef = useRef(onError)
   onErrorRef.current = onError
 
   const refresh = useCallback(async (): Promise<void> => {
+    const sequence = ++refreshSequence.current
     const result = await rendererIpc.scheduler.listScheduledTasks()
-    if (!mounted.current) return
+    if (!mounted.current || sequence !== refreshSequence.current) return
     if (result.ok) {
       setTasks(result.data)
     } else {

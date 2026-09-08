@@ -18,6 +18,7 @@ import type { ScheduledTaskRunTranscript } from '@velaros/ipc'
 
 import { storagePathService } from '../../../../main/storage/core/PathService'
 import type { StorageCommitReceipt } from '../../../../main/storage/core/StorageCommitReceipt'
+import { parseScheduledTaskRunStatus } from '../runtime/ScheduledTaskRunState'
 
 const log = Log.tag('ScheduledTaskTranscriptStore')
 
@@ -61,7 +62,11 @@ export class ScheduledTaskTranscriptFileStore implements ScheduledTaskTranscript
       const raw = readFileSync(path, 'utf8')
       const parsed = JSON.parse(raw) as ScheduledTaskRunTranscript
       if (parsed.version !== 1 || parsed.runId !== runId) return null
-      return parsed
+      return {
+        ...parsed,
+        status: parseScheduledTaskRunStatus(parsed.status) ?? 'failed',
+        detail: parsed.detail ?? (String(parsed.status) === 'aborted' ? '该运行已终止。' : null),
+      }
     } catch (error) {
       log.warn('读取定时任务 transcript 失败', { runId, error: AppError.getMessage(error) })
       return null

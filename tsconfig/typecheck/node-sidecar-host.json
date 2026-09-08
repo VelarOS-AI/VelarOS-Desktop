@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.node.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "incremental": true,
+    "tsBuildInfoFile": "../../.velaros/workspace/typecheck/node-sidecar-host.tsbuildinfo"
+  },
+  "include": [
+    "../../src/types/velaros-globals.d.ts",
+    "../../src/types/bun-sqlite.d.ts",
+    "../../src/sidecar-host/**/*.ts",
+    "../../tests/maintained/src/sidecar-host/**/*.ts"
+  ]
+}

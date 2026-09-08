@@ -706,10 +706,14 @@ export class DesktopCorpusRuntimeManager {
     const status = dataRecord(statusResponse)
     const state = this.states.get(session.id)
     if (status?.hasPendingConfirmation === true) {
-      const scripted = state?.scriptedConfirmations.shift()
+      const confirmationId = record(status.pendingConfirmation)?.confirmationId
+      if (typeof confirmationId !== 'string' || !confirmationId)
+        throw new Error('Pending confirmation has no identity; refresh the observed request.')
+      const scripted = state?.scriptedConfirmations[0]
       const response = await client.command({
         kind: 'resolve_confirmation',
         sessionId,
+        confirmationId,
         approved: true,
         ...(scripted
           ? {
@@ -727,6 +731,7 @@ export class DesktopCorpusRuntimeManager {
       if (!response.ok) {
         throw new Error(`Failed to resolve pending confirmation: ${JSON.stringify(response.error)}`)
       }
+      if (scripted) state?.scriptedConfirmations.shift()
       return true
     }
     if (status?.hasPendingInput === true) {

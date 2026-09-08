@@ -5,7 +5,6 @@ import {
   backgroundJobTools,
   categoriesTools,
   confirmationTools,
-  contextDistillTools,
   contextRetrievalTools,
   dispatchAgentTools,
   goalTools,
@@ -47,11 +46,10 @@ const agentControlTools = structureToolDescriptionsForCategory(
   'agent-control'
 )
 
-/** 上下文召回、蒸馏与长期约束——这一轮该记住什么、该忘掉什么。 */
+/** 上下文检索、证据召回与持续生效的任务约束。 */
 const contextControlTools = structureToolDescriptionsForCategory(
   {
     ...contextRetrievalTools,
-    ...contextDistillTools,
     ...activeDirectiveTools,
   },
   'context'

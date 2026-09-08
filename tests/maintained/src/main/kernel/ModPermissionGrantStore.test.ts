@@ -16,6 +16,7 @@ import {
   DesktopModPermissionGrantStore,
   ModPermissionGrantFileName as FileName,
 } from '../../../../../src/main/storage/kernel/ModPermissionGrantStore'
+import { DesktopModPermissionBroker } from '@main/kernel/ModPermissionBroker'
 
 async function withTempRoot(run: (root: string) => Promise<void>): Promise<void> {
   const root = await mkdtemp(join(tmpdir(), 'velaros-mod-permissions-'))
@@ -89,5 +90,44 @@ void test('revokeAll clears a mod entirely (uninstall must not leave a standing 
 
     const onDisk: unknown = JSON.parse(await readFile(join(root, FileName), 'utf8'))
     assert.deepEqual(onDisk, { 'mod-b': ['fs:read'] })
+  })
+})
+
+void test('revoking a pending permission invalidates its late approval, and a new request can be approved', async () => {
+  await withTempRoot(async (root) => {
+    const store = new DesktopModPermissionGrantStore(root, FileName)
+    await store.load()
+    let answer!: (approved: boolean) => void
+    const approval = new Promise<boolean>((resolve) => {
+      answer = resolve
+    })
+    let asks = 0
+    const broker = new DesktopModPermissionBroker({
+      grants: store,
+      prompt: { requestGrant: async () => (++asks === 1 ? approval : true) },
+    })
+    const request = { moduleId: 'mod-a', generation: 1, permission: 'fs:read' }
+    const pending = broker.request(request)
+    assert.equal(await store.revoke('mod-a', 'fs:read'), false)
+    answer(true)
+    assert.equal((await pending).status, 'denied')
+    assert.equal(store.isGranted('mod-a', 'fs:read'), false)
+    assert.equal((await broker.request(request)).status, 'granted')
+    assert.equal(store.isGranted('mod-a', 'fs:read'), true)
+  })
+})
+
+void test('concurrent grant and revoke persist the final revoked state in write order', async () => {
+  await withTempRoot(async (root) => {
+    const store = new DesktopModPermissionGrantStore(root, FileName)
+    await store.load()
+    const lease = store.createGrantLease('mod-a', 'fs:read')
+    const grant = lease.grant()
+    const revoke = store.revoke('mod-a', 'fs:read')
+    assert.equal(await grant, false)
+    assert.equal(await revoke, true)
+    const reloaded = new DesktopModPermissionGrantStore(root, FileName)
+    await reloaded.load()
+    assert.equal(reloaded.isGranted('mod-a', 'fs:read'), false)
   })
 })

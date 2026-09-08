@@ -6,7 +6,7 @@ import type { ChatComposerSubmission } from '@hooks/chat/runtime/models/chatType
 import type { ChatRunStatus } from '@hooks/chat/runtime/models/chatTypes'
 import type { QueuedChatSubmission } from '@hooks/chat/runtime/models/chatTypes'
 
-import { removeQueuedSubmission } from './pure'
+import { removeQueuedSubmission, restoreUnacceptedQueuedSubmission } from './pure'
 
 export function selectQueuedSubmissionsForSession(
   queue: Record<string, QueuedChatSubmission[]>,
@@ -22,9 +22,10 @@ function shouldDrainQueuedSubmission(input: {
   activeWorkspaceContextStreamActive: boolean
   runtimeStatus: ChatRunStatus
 }): boolean {
-  if (!input.nextQueuedSubmission) return false
+  if (!input.nextQueuedSubmission || input.nextQueuedSubmission.message.guidanceStatus === 'paused') return false
   if (input.isDraining) return false
   if (input.activeWorkspaceContextStreamActive) return false
+  if (input.runtimeStatus === 'stopping' || input.runtimeStatus === 'aborted' || input.runtimeStatus === 'failed') return false
   // 排队提交只让运行态挡；上下文治理在 main 进程回合内完成，渲染层没有需要等的治理窗口。
   return !ACTIVE_CHAT_RUN_STATUSES.has(input.runtimeStatus)
 }
@@ -34,7 +35,7 @@ export function useChatQueuedSubmissionDrainEffect(params: {
   currentSessionId: string
   runtimeStatus: ChatRunStatus
   activeWorkspaceContextStreamActive: boolean
-  sendMessageRef: MutableRefObject<(submission: ChatComposerSubmission) => Promise<void>>
+  sendMessageRef: MutableRefObject<(submission: ChatComposerSubmission, options?: { sessionId?: LooseOptional<string> }) => Promise<boolean>>
   queueDrainVersion: number
   setQueuedSubmissionsBySession: Dispatch<SetStateAction<Record<string, QueuedChatSubmission[]>>>
   setQueueDrainVersion: Dispatch<SetStateAction<number>>
@@ -70,7 +71,10 @@ export function useChatQueuedSubmissionDrainEffect(params: {
       removeQueuedSubmission(prev, currentSessionId, queuedSubmission.id)
     )
 
-    void sendMessageRef.current(queuedSubmission.submission).finally(() => {
+    void sendMessageRef.current(queuedSubmission.submission, { sessionId: currentSessionId }).then((accepted) => {
+      if (accepted) return
+      setQueuedSubmissionsBySession((queue) => restoreUnacceptedQueuedSubmission(queue, queuedSubmission))
+    }).finally(() => {
       isDrainingQueuedSubmissionRef.current = false
       setQueueDrainVersion((value) => value + 1)
     })

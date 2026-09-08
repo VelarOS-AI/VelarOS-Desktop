@@ -72,8 +72,8 @@ class SkillIpc extends IpcEndpoint {
       // 三来源同一个开关口：mod 贡献的技能落该 mod 设置分片里的贡献级停用位；本地文件技能
       // **与随包内置技能**都落文件仓库的停用状态文件——那个文件按 id 记录、不要求同名文件存在，
       // 因此随包技能（在只读的应用包里，旁边写不了状态）复用它就够了，不需要第三条开关通道。
-      // 先问 mod 供应方（它认得这个 id 才算命中），没命中再落文件仓库。
-      if (!this.modSkills.setEnabled(id, request.enabled)) {
+      // 与列表和正文读取共用来源优先级：本地同名文件胜出时，只修改用户正在查看的版本。
+      if (this.store.get(id) || !this.modSkills.setEnabled(id, request.enabled)) {
         this.store.setSkillEnabled(id, request.enabled)
       }
       return this.listSummaries({ includeDisabled: true })

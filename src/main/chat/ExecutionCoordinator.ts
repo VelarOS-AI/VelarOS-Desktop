@@ -560,7 +560,7 @@ class ChatExecutionCoordinator {
       })
       if (!block) return null
 
-      fanIn.commit(sessionId, snapshot.observedThrough)
+      fanIn.commit(sessionId, snapshot.observedThrough, snapshot.deltas)
       return `${TurnContextMidRunNoteLead}\n${block}`
     }
   }

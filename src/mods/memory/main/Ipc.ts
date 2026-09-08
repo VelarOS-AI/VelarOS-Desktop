@@ -1,4 +1,5 @@
 import type { DesktopMemoryStoreAssembly } from '@main/bootstrap/composition/memory'
+import { typedIpc } from '@main/ipc/TypedIpc'
 import type { ConfigService } from '@main/config/Service'
 import { IpcEndpoint } from '@main/ipc/Base'
 import type {
@@ -69,8 +70,18 @@ class MemoryIpc extends IpcEndpoint {
     )
     this.handleResult(
       IpcChannel.Memory_SetSessionCapture,
-      (_event, sessionId: string, override: Nullable<boolean>): SessionMemoryCaptureState => {
-        this.sessionCaptureStore.write(sessionId, override)
+      (
+        _event,
+        sessionId: string,
+        override: Nullable<boolean>,
+        kind: 'capture' | 'recall' = 'capture'
+      ): SessionMemoryCaptureState => {
+        if (kind !== 'capture' && kind !== 'recall')
+          throw userFacingError('VALIDATION', '记忆偏好类型无效。', {
+            key: 'errors.taskLifecycle.memoryPreferenceInvalid',
+          })
+        this.sessionCaptureStore.writePreference(sessionId, kind, override)
+        typedIpc.renderer.broadcast(IpcChannel.Chat_TurnContextChanged, { sessionId })
         return this.readSessionCapture(sessionId)
       }
     )
@@ -93,7 +104,12 @@ class MemoryIpc extends IpcEndpoint {
   private readSessionCapture(sessionId: string): SessionMemoryCaptureState {
     const globalEnabled = this.configService.systemConfig.memory.capture.chat
     const override = this.sessionCaptureStore.read(sessionId)
+    const globalRecallEnabled = this.configService.systemConfig.memory.enabled
+    const recallOverride = this.sessionCaptureStore.readPreferences(sessionId).recall ?? null
     return {
+      recallEnabled: globalRecallEnabled && this.sessionCaptureStore.isRecallAllowed(sessionId),
+      globalRecallEnabled,
+      recallOverride,
       enabled: globalEnabled && (override ?? true),
       globalEnabled,
       override,

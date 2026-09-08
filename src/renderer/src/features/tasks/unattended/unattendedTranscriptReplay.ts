@@ -1,7 +1,7 @@
 import type { ChatMessage, ContentBlock } from '@velaros-ai/agent/protocol'
 import { isBlank, isEmpty, isNull, isPresent, isString, optionalWhen } from '@velaros-ai/core'
 
-import type { ScheduledTaskTranscriptBlock } from '@velaros/ipc'
+import type { ScheduledTaskRunStatus, ScheduledTaskTranscriptBlock } from '@velaros/ipc'
 
 import type { ChatWorkerThread } from '@hooks/chat'
 
@@ -12,7 +12,7 @@ interface UnattendedTranscriptReplayInput {
   prompt: string
   startedAt: number
   finishedAt: Nullable<number>
-  status: 'success' | 'failed' | 'skipped'
+  status: ScheduledTaskRunStatus
   detail: Nullable<string>
   blocks: ScheduledTaskTranscriptBlock[]
 }
@@ -21,7 +21,8 @@ interface UnattendedTranscriptReplayInput {
 export function unattendedTranscriptToWorkerThread(
   transcript: UnattendedTranscriptReplayInput
 ): ChatWorkerThread {
-  const isRunning = isNull(transcript.finishedAt)
+  const isInterrupted = transcript.status === 'interrupted'
+  const isRunning = isNull(transcript.finishedAt) && !isInterrupted
   const userMessage: ChatMessage = {
     id: `${transcript.runId}:coordinator`,
     role: 'user',
@@ -74,7 +75,7 @@ export function unattendedTranscriptToWorkerThread(
     agentName: null,
     roleId: null,
     phase: null,
-    status: isRunning ? 'running' : failed ? 'failed' : 'completed',
+    status: isInterrupted ? null : isRunning ? 'running' : failed ? 'failed' : 'completed',
     workspaceTarget: null,
     dag: null,
     subagentType: null,

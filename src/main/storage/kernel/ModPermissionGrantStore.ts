@@ -35,6 +35,30 @@ class DesktopModPermissionGrantStore {
   private readonly log = Log.tag('DesktopModPermissionGrantStore')
   private readonly grants = new Map<string, Set<string>>()
   private loaded = false
+  private readonly revocations = new Map<string, number>()
+  private persistenceTail: Promise<void> = Promise.resolve()
+
+  private invalidate(modId: string, permission = ''): void {
+    const key = `${modId}\u0000${permission}`
+    this.revocations.set(key, (this.revocations.get(key) ?? 0) + 1)
+  }
+
+  public createGrantLease(modId: string, permission: string) {
+    const modKey = `${modId}\u0000`
+    const key = `${modId}\u0000${permission}`
+    const modRevision = this.revocations.get(modKey)
+    const revision = this.revocations.get(key)
+    const isCurrent = () =>
+      this.revocations.get(modKey) === modRevision && this.revocations.get(key) === revision
+    return Object.freeze({
+      isCurrent,
+      grant: async (): Promise<boolean> => {
+        if (!isCurrent()) return false
+        await this.grant(modId, permission)
+        return isCurrent() && this.isGranted(modId, permission)
+      },
+    })
+  }
 
   public constructor(
     private readonly directory: string = storagePathService.getModPacksDir(),
@@ -107,6 +131,7 @@ class DesktopModPermissionGrantStore {
 
   /** 导入/更新确认页的完整裁决：未勾选的旧授权也会被收回。 */
   public async replaceGrantsForMod(modId: string, permissions: readonly string[]): Promise<void> {
+    this.invalidate(modId)
     const normalized = new Set(
       permissions
         .map((permission) => permission.trim())
@@ -119,6 +144,7 @@ class DesktopModPermissionGrantStore {
 
   /** 撤销一位；撤销后该 mod 下次用到它会重新弹授权卡。 */
   public async revoke(modId: string, permission: string): Promise<boolean> {
+    this.invalidate(modId, permission)
     const existing = this.grants.get(modId)
     if (!existing?.delete(permission)) return false
     if (existing.size === 0) this.grants.delete(modId)
@@ -128,6 +154,7 @@ class DesktopModPermissionGrantStore {
 
   /** 撤销某 mod 的全部授权（卸载时调用：装回来是一个新的信任决定）。 */
   public async revokeAll(modId: string): Promise<boolean> {
+    this.invalidate(modId)
     if (!this.grants.delete(modId)) return false
     await this.persist()
     return true
@@ -139,13 +166,17 @@ class DesktopModPermissionGrantStore {
       if (permissions.size === 0) continue
       file[modId] = [...permissions].sort()
     }
-    try {
-      await mkdir(this.directory, { recursive: true })
-      await writeFile(this.filePath, stringifyPretty(file), 'utf8')
-    } catch (error) {
-      // 写盘失败不回滚内存：用户刚刚亲口同意了，本次进程内不该再骚扰他。
-      this.log.warn('mod_permissions.persist_failed', { error: AppError.getMessage(error) })
-    }
+    const write = this.persistenceTail.then(async () => {
+      try {
+        await mkdir(this.directory, { recursive: true })
+        await writeFile(this.filePath, stringifyPretty(file), 'utf8')
+      } catch (error) {
+        // 写盘失败不回滚内存；诊断保留，下一次持久化继续按调用顺序执行。
+        this.log.warn('mod_permissions.persist_failed', { error: AppError.getMessage(error) })
+      }
+    })
+    this.persistenceTail = write
+    await write
   }
 }
 

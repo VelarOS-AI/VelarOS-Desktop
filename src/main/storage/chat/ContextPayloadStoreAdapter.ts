@@ -18,7 +18,8 @@ import type { ChatPayloadStore } from './PayloadStore'
 type ChatPayloadStoreLike = Pick<
   ChatPayloadStore,
   'loadSessionPayloads' | 'mutateSessionPayloads'
->
+> &
+  Partial<Pick<ChatPayloadStore, 'loadToolPayload'>>
 
 /**
  * 用户长文 blob 借用 toolResults 表落盘时的合成 toolName。
@@ -200,8 +201,33 @@ class ChatContextPayloadStoreAdapter implements ContextPayloadStore {
     sessionId: string,
     hash: string
   ): Promise<Nullable<ContextUserTextRecord>> {
+    return (await this.findUserTextsByHash(sessionId, [hash])).get(hash) ?? null
+  }
+
+  /** 已存长文按内容地址直读；其余条目共用一次快照查找。每次重查盘面，清空后不留陈旧命中。 */
+  public async findUserTextsByHash(
+    sessionId: string,
+    hashes: readonly string[]
+  ): Promise<Map<string, ContextUserTextRecord>> {
+    const records = new Map<string, ContextUserTextRecord>()
+    const missing: string[] = []
+    for (const hash of new Set(hashes)) {
+      const payloadRef = createContextUserTextRef(sessionId, hash)
+      const payload = await this.payloadStore.loadToolPayload?.(sessionId, payloadRef)
+      if (payload?.toolName === ContextUserTextToolName && payload.hash === hash) {
+        records.set(hash, this.toUserTextFromToolPayload(sessionId, hash, payloadRef, payload))
+      } else {
+        missing.push(hash)
+      }
+    }
+    if (missing.length === 0) return records
+
     const snapshot = await this.payloadStore.loadSessionPayloads(sessionId)
-    return this.findUserTextInSnapshot(snapshot, sessionId, hash)
+    for (const hash of missing) {
+      const record = this.findUserTextInSnapshot(snapshot, sessionId, hash)
+      if (record) records.set(hash, record)
+    }
+    return records
   }
 
   /**
@@ -226,17 +252,26 @@ class ChatContextPayloadStoreAdapter implements ContextPayloadStore {
 
     const toolPayload = this.findStoredPayloadByHash(snapshot, hash)
     if (toolPayload?.payload.toolName === ContextUserTextToolName)
-      return {
-        sessionId,
-        hash,
-        payloadRef: toolPayload.payload.payloadRef || toolPayload.key,
-        messageKey: toolPayload.payload.toolCallId || toolPayload.key,
-        text: toolPayload.payload.serializedResult,
-        chars: toolPayload.payload.serializedResult.length,
-        createdAt: 0,
-      }
+      return this.toUserTextFromToolPayload(sessionId, hash, toolPayload.key, toolPayload.payload)
 
     return null
+  }
+
+  private toUserTextFromToolPayload(
+    sessionId: string,
+    hash: string,
+    key: string,
+    payload: ChatSessionToolResultPayload
+  ): ContextUserTextRecord {
+    return {
+      sessionId,
+      hash,
+      payloadRef: payload.payloadRef || key,
+      messageKey: payload.toolCallId || key,
+      text: payload.serializedResult,
+      chars: payload.serializedResult.length,
+      createdAt: 0,
+    }
   }
 
   public async putUserText(record: ContextUserTextRecord): Promise<ContextUserTextRecord> {

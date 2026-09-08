@@ -13,7 +13,6 @@ export const ResidentControlToolNames = [
   'tooling:read',
   'tooling:replace',
   'context:recall',
-  'context:distill',
   'directive:list',
   'directive:upsert',
   'directive:archive',

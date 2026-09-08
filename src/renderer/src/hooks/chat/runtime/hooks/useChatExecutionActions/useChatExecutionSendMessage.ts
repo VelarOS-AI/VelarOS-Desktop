@@ -6,10 +6,12 @@ import {
   isEmpty,
   isNumber,
   isPresent,
+  Log,
   optionalWhen,
   optionalWhenLazy,
   toNullable,
 } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
@@ -32,7 +34,7 @@ import {
   isAwaitingInputRunStatus,
   repairOrphanStreamingClaim,
 } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
-import { getChatState, updateChatSession } from '@hooks/chat/runtime/models/chatStore'
+import { chatStore, getChatState, setQueuedChatSubmissionsBySession, updateChatSession } from '@hooks/chat/runtime/models/chatStore'
 import {
   chatStreamingStore,
   getChatStreamConsumer,
@@ -55,6 +57,8 @@ import { rendererIpc } from '@/ipc'
 import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
 import { hasDesktopHtmlArtifactPromptFeature } from '@/runtime/conversation/desktopPromptFeaturePolicy'
 
+import { resumeQueuedSubmissionsForSession } from '../useChat/pure'
+import { isCurrentPreparedSubmission } from '../../../state/session/chatSubmissionLifecycle.pure'
 import {
   applyAwaitingInputSubmitToSession,
   applyGuidanceAcceptedToSession,
@@ -65,6 +69,7 @@ import {
   genId,
   genRunId,
   getActiveSession,
+  formatChatErrorMessage,
   makeTextBlock,
   resolveLatestMessageRunScope,
   resolveNewUserMessageConversationKind,
@@ -169,34 +174,46 @@ interface UseChatExecutionSendMessageParams {
   runWorkspaceMutationQueued: <T>(action: () => Promise<T>) => Promise<T>
 }
 
-export function useChatExecutionSendMessage({
-  locale,
-  prepareSessionStreamStart,
-  discardSessionStreamState,
-  enqueueDeferredSubmission,
-  ensureSessionWorkspacePayloadsHydrated,
-  markSessionStreaming,
-  setPendingClientRequest,
-  handleExecutionFailureForSession,
-  runWorkspaceMutationQueued,
-}: UseChatExecutionSendMessageParams): (
+interface ChatExecutionSendPorts {
+  prepareWorkspace: typeof prepareWorkspaceForOutboundMessage
+  captureCheckpoint: typeof captureProjectCheckpoint
+  deleteCheckpoints: typeof deleteProjectCheckpoints
+  sendRequest: typeof sendChatExecutionRequest
+  provideGuidance: typeof provideChatExecutionGuidance
+  provideInput: typeof provideChatExecutionInput
+}
+
+export type ChatExecutionSendMessage = (
   submission: ChatComposerSubmission,
   options?: { sessionId?: LooseOptional<string> }
-) => Promise<void> {
-  const featureAccess = useCloudFeatureAccess()
-  return useMemoizedFn(
-    async (
-      submission: ChatComposerSubmission,
-      options?: { sessionId?: LooseOptional<string> }
-    ): Promise<void> => {
-      // 目标会话：显式 sessionId（hook / 后台 surface 投递）优先，缺席才落到当前活跃会话。
-      // 显式 id 找不到时**刻意**回落活跃会话而非静默丢弃：投递失败比发错会话更难被用户察觉。
-      const targetSessionId = toNullable(options?.sessionId?.trim())
-      const currentSession =
-        (targetSessionId
-          ? getChatState().sessions.find((session) => session.id === targetSessionId)
-          : null) ?? getActiveSession(getChatState())
+) => Promise<boolean>
+
+/** 可注入外部副作用的发送用例；React 与回归测试使用同一条准入路径。 */
+export function createChatExecutionSendMessage({
+  locale, prepareSessionStreamStart, discardSessionStreamState, enqueueDeferredSubmission,
+  ensureSessionWorkspacePayloadsHydrated, markSessionStreaming, setPendingClientRequest,
+  handleExecutionFailureForSession, runWorkspaceMutationQueued,
+}: UseChatExecutionSendMessageParams, options: {
+  experimentalFeatures?: boolean
+  ports?: Partial<ChatExecutionSendPorts>
+} = {}): ChatExecutionSendMessage {
+  const ports: ChatExecutionSendPorts = {
+    prepareWorkspace: prepareWorkspaceForOutboundMessage, captureCheckpoint: captureProjectCheckpoint,
+    deleteCheckpoints: deleteProjectCheckpoints, sendRequest: sendChatExecutionRequest,
+    provideGuidance: provideChatExecutionGuidance, provideInput: provideChatExecutionInput,
+    ...options.ports,
+  }
+  const send: ChatExecutionSendMessage = async (submission, target) => {
+      const state = getChatState()
+      const placeholder = chatStore.getState().placeholder?.session
+      const targetSessionId = target?.sessionId?.trim()
+      const currentSession = isPresent(target?.sessionId)
+        ? state.sessions.find((session) => session.id === targetSessionId) ??
+          (placeholder?.id === targetSessionId ? placeholder : undefined)
+        : getActiveSession(state) ?? placeholder
+      if (!currentSession) return false
       const sessionId = currentSession.id
+      if (currentSession.runtime.status === 'stopping') return false
       const normalizedText = submission.displayText.trim()
       const effectiveWorkspaceRoot =
         submission.workspaceRootOverride?.trim() || currentSession.rootPath
@@ -253,8 +270,9 @@ export function useChatExecutionSendMessage({
       }
 
       const hasActiveStream = activeWorkspaceContextStreamActive && !streamClaimIsStale
+      if (submission.isGuidance && !hasActiveStream) return false
       if (hasActiveStream && !isAwaitingInputRunStatus(sessionForStreamingChecks.runtime.status)) {
-        if (!shouldAppendUserMessage) return
+        if (!shouldAppendUserMessage) return false
 
         if (activeWorkspaceContextStreamActive && submission.isGuidance) {
           const message = createUserMessage(
@@ -264,16 +282,17 @@ export function useChatExecutionSendMessage({
             resolveLatestMessageRunScope(sessionForStreamingChecks.messages)
           )
           const [serializedGuidance] = serializeMessages([message])
-          if (!serializedGuidance) return
+          if (!serializedGuidance) return false
 
-          await provideChatExecutionGuidance({
-            sessionId,
-            message: serializedGuidance,
-          })
-          updateChatSession(sessionId, (session) =>
-            applyGuidanceAcceptedToSession(session, message)
-          )
-          return
+          try {
+            await ports.provideGuidance({ sessionId, message: serializedGuidance })
+            updateChatSession(sessionId, (session) => applyGuidanceAcceptedToSession(session, message))
+            return true
+          } catch (error) {
+            updateChatSession(sessionId, (session) => session.runtime.lastRunStartedAt === currentSession.runtime.lastRunStartedAt
+              ? { ...session, runtime: { ...session.runtime, lastError: formatChatErrorMessage(AppError.from(error), locale) } } : session)
+            return false
+          }
         }
 
         const message = createUserMessage(
@@ -288,11 +307,11 @@ export function useChatExecutionSendMessage({
           message,
           submission,
         })
-        return
+        return true
       }
 
       if (isAwaitingInputRunStatus(sessionForStreamingChecks.runtime.status)) {
-        if (isBlank(normalizedText)) return
+        if (isBlank(normalizedText)) return false
 
         const userMessage: ChatMessage = {
           id: genId(),
@@ -314,17 +333,18 @@ export function useChatExecutionSendMessage({
         markSessionStreaming(sessionId, true)
 
         try {
-          await provideChatExecutionInput({
+          await ports.provideInput({
             sessionId,
             answer: normalizedText,
           })
+          return true
         } catch (error) {
           handleExecutionFailureForSession(sessionId, error)
+          return false
         }
-        return
       }
 
-      if (!shouldAppendUserMessage) return
+      if (!shouldAppendUserMessage) return false
 
       const continuesInterruptedRun =
         shouldContinueInterruptedConversation(sessionForStreamingChecks)
@@ -379,8 +399,10 @@ export function useChatExecutionSendMessage({
         )
       )
 
+      const stillPreparing = () => isCurrentPreparedSubmission(
+        getChatState().sessions.find((entry) => entry.id === sessionId), userMessage.id)
       try {
-        await prepareWorkspaceForOutboundMessage(sessionId, {
+        await ports.prepareWorkspace(sessionId, {
           ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
           activeWorkspaceContextRootPath: effectiveWorkspaceRoot,
           activeWorkspaceContextBrowserSiteUrl: currentSession.browserSiteUrl,
@@ -388,9 +410,10 @@ export function useChatExecutionSendMessage({
           spaceSelectionApi: rendererIpc,
         })
       } catch (error) {
-        handleExecutionFailureForSession(sessionId, error)
-        return
+        if (stillPreparing()) handleExecutionFailureForSession(sessionId, error)
+        return false
       }
+      if (!stillPreparing()) return false
 
       // 本回合开始前自动捕获工作区 + 对话边界检查点，用于之后的线性回退。
       const checkpointId = genId()
@@ -406,7 +429,7 @@ export function useChatExecutionSendMessage({
       let checkpointCapture: Awaited<ReturnType<typeof captureProjectCheckpoint>>
       try {
         checkpointCapture = await runWorkspaceMutationQueued(() =>
-          captureProjectCheckpoint({
+          ports.captureCheckpoint({
             sessionId,
             checkpointId,
             label: checkpointLabel,
@@ -414,15 +437,15 @@ export function useChatExecutionSendMessage({
           })
         )
       } catch (error) {
-        handleExecutionFailureForSession(sessionId, error)
-        return
+        if (stillPreparing()) handleExecutionFailureForSession(sessionId, error)
+        return false
       }
 
-      if (wasChatStreamUserAborted(sessionId)) {
-        void deleteProjectCheckpoints(sessionId, [
+      if (!stillPreparing() || wasChatStreamUserAborted(sessionId)) {
+        void ports.deleteCheckpoints(sessionId, [
           { checkpointId, snapshot: checkpointCapture.snapshot },
         ])
-        return
+        return false
       }
 
       updateChatSession(sessionId, (session) =>
@@ -442,7 +465,7 @@ export function useChatExecutionSendMessage({
           workspaceSupported: checkpointCapture.supported,
         })
         if (!isEmpty(evicted)) {
-          void deleteProjectCheckpoints(
+          void ports.deleteCheckpoints(
             sessionId,
             evicted.map((entry) => ({
               checkpointId: entry.id,
@@ -462,7 +485,8 @@ export function useChatExecutionSendMessage({
       const effectiveGoalMode = isSystemSpace
         ? false
         : (submission.goalMode ?? currentSession.goalMode)
-      void sendChatExecutionRequest({
+      try {
+        await ports.sendRequest({
         sessionId,
         workspaceRoot: effectiveWorkspaceRoot || undefined,
         messages: requestPayload,
@@ -483,7 +507,7 @@ export function useChatExecutionSendMessage({
         model: currentSession.selectedModel || undefined,
         runProfile: pureChatMode
           ? 'auto'
-          : submission.runProfile === 'expanded' && !featureAccess.experimentalFeatures
+          : submission.runProfile === 'expanded' && !options.experimentalFeatures
             ? 'balanced'
             : submission.runProfile,
         reasoningLevel: submission.thinkingDepth,
@@ -499,10 +523,28 @@ export function useChatExecutionSendMessage({
           planMode: effectivePlanMode,
         }),
         turnContextReceipt: toNullable(turnContextFreeze?.turnContext.receipt),
-      }).catch((error) => {
+        })
+        updateChatSession(sessionId, (session) => session.runtime.pendingSubmissionId === userMessage.id
+          ? { ...session, runtime: { ...session.runtime, pendingSubmissionId: undefined } } : session)
+        setQueuedChatSubmissionsBySession((queue) => resumeQueuedSubmissionsForSession(queue, sessionId))
+        return true
+      } catch (error) {
+        const latest = getChatState().sessions.find((entry) => entry.id === sessionId)
+        if (latest?.runtime.pendingSubmissionId !== userMessage.id) return false
         setPendingClientRequest(sessionId, null)
-        handleExecutionFailureForSession(sessionId, error)
-      })
+        if (stillPreparing()) handleExecutionFailureForSession(sessionId, error)
+        return false
+      }
+  }
+  return async (submission, target) => {
+    try { return await send(submission, target) } catch (error) {
+      Log.tag('ChatSubmission').warn('聊天输入未被接收', { error })
+      return false
     }
-  )
+  }
+}
+
+export function useChatExecutionSendMessage(params: UseChatExecutionSendMessageParams): ChatExecutionSendMessage {
+  const featureAccess = useCloudFeatureAccess()
+  return useMemoizedFn(createChatExecutionSendMessage(params, { experimentalFeatures: featureAccess.experimentalFeatures }))
 }

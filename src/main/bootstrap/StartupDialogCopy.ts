@@ -1,4 +1,5 @@
 import { app } from 'electron'
+import type { DataRootLockHolder } from '../storage/core/DataRootLock'
 
 /**
  * 启动期阻断对话框的**主进程双语文案**。
@@ -30,13 +31,7 @@ function labelledLine(label: Record<StartupDialogLocale, string>, value: unknown
   return `${pick(label)}${pick({ 'zh-CN': '：', 'en-US': ': ' })}${String(value)}`
 }
 
-interface DataRootLockedDialogInput {
-  readonly pid: number | string
-  readonly version: string
-  readonly startedAt: string
-}
-
-export function buildDataRootLockedDialog(input: DataRootLockedDialogInput): {
+export function buildDataRootLockedDialog(input: DataRootLockHolder): {
   title: string
   detail: string
 } {
@@ -52,9 +47,16 @@ export function buildDataRootLockedDialog(input: DataRootLockedDialogInput): {
           'Another VelarOS process is using this data directory. Startup was cancelled to prevent data corruption.',
       }),
       '',
-      labelledLine({ 'zh-CN': '占用进程 PID', 'en-US': 'Holder PID' }, input.pid),
-      labelledLine({ 'zh-CN': '版本', 'en-US': 'Version' }, input.version),
-      labelledLine({ 'zh-CN': '启动时间', 'en-US': 'Started at' }, input.startedAt),
+      ...('unknown' in input
+        ? [pick({
+            'zh-CN': '另一进程正在初始化或持有数据目录，持锁者信息暂不可用。请等待或退出其它 VelarOS 进程后重试。',
+            'en-US': 'Another process is initializing or holding the data directory. Holder details are not yet available. Wait or quit other VelarOS processes before retrying.',
+          })]
+        : [
+            labelledLine({ 'zh-CN': '占用进程 PID', 'en-US': 'Holder PID' }, input.pid),
+            labelledLine({ 'zh-CN': '版本', 'en-US': 'Version' }, input.version),
+            labelledLine({ 'zh-CN': '启动时间', 'en-US': 'Started at' }, input.startedAt),
+          ]),
     ].join('\n'),
   }
 }

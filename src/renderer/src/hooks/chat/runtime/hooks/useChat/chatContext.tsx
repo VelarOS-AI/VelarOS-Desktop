@@ -56,12 +56,13 @@ export interface UseChatReturn {
   sendMessage: (
     submission: ChatComposerSubmission,
     options?: { sessionId?: LooseOptional<string> }
-  ) => Promise<void>
+  ) => Promise<boolean>
   resolveConfirmation: (
     approved: boolean,
     rejectionMessage?: LooseOptional<string>,
     options?: {
       sessionId?: LooseOptional<string>
+      confirmationId?: string
       userActionCardResults?: UserActionCardResult[]
     }
   ) => Promise<void>

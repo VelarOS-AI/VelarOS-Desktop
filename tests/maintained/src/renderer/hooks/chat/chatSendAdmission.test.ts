@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import { createChatExecutionSendMessage } from '../../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChatExecutionActions/useChatExecutionSendMessage'
+import { chatStore, getChatState, setChatState, updateChatSession } from '../../../../../../src/renderer/src/hooks/chat/runtime/models/chatStore'
+import { getChatStreamConsumer } from '../../../../../../src/renderer/src/hooks/chat/runtime/models/chatStreamingStore'
+import type { ChatComposerSubmission } from '../../../../../../src/renderer/src/hooks/chat/runtime/models/chatTypes'
+import { createFreshFolder } from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
+import { restoreUnacceptedQueuedSubmission } from '../../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChat/pure'
+import { beginChatStop } from '../../../../../../src/renderer/src/hooks/chat/state/stream/chatStopSettlement.pure'
+
+function gate() {
+  let resolve!: () => void
+  const promise = new Promise<void>((done) => { resolve = done })
+  return { promise, resolve }
+}
+function submission(overrides: Partial<ChatComposerSubmission> = {}): ChatComposerSubmission {
+  return { displayText: 'do work', summary: 'do work', attachments: [], serialized: { role: 'user', textBlocks: ['do work'], toolCalls: [] }, ...overrides }
+}
+function fixture(ports: NonNullable<Parameters<typeof createChatExecutionSendMessage>[1]>['ports'] = {}) {
+  const { session, folder } = createFreshFolder()
+  setChatState({ sessions: [session], folders: [folder], activeFolderId: folder.id })
+  const calls: string[] = []
+  const send = createChatExecutionSendMessage({
+    locale: 'en-US',
+    prepareSessionStreamStart: (id) => { getChatStreamConsumer(id).prepareForStreamStart() },
+    discardSessionStreamState: (id) => { getChatStreamConsumer(id).resetToIdle() },
+    enqueueDeferredSubmission: () => { calls.push('queued') },
+    ensureSessionWorkspacePayloadsHydrated: async () => {},
+    markSessionStreaming() {}, setPendingClientRequest() {},
+    handleExecutionFailureForSession: () => { calls.push('failure') },
+    runWorkspaceMutationQueued: async (action) => action(),
+  }, { ports: {
+    prepareWorkspace: async () => { calls.push('prepare') },
+    captureCheckpoint: async (input) => ({ checkpointId: input.checkpointId, snapshot: { roots: [] }, supported: false }),
+    deleteCheckpoints: async () => { calls.push('cleanup') },
+    sendRequest: async (payload) => { calls.push(`admit:${payload.sessionId}`) },
+    provideGuidance: async () => { calls.push('guidance') },
+    provideInput: async () => { calls.push('input') },
+    ...ports,
+  } })
+  return { session, calls, send }
+}
+
+void test('send returns true only when the real accepted IPC promise resolves', async () => {
+  const accepted = gate()
+  const reached = gate()
+  const f = fixture({ sendRequest: async () => { reached.resolve(); await accepted.promise } })
+  let settled = false
+  const pending = f.send(submission(), { sessionId: f.session.id }).then((value) => { settled = true; return value })
+  await reached.promise
+  assert.equal(settled, false)
+  accepted.resolve()
+  assert.equal(await pending, true)
+})
+
+void test('backend admission and preparation failures return false', async () => {
+  for (const stage of ['prepareWorkspace', 'captureCheckpoint', 'sendRequest'] as const) {
+    const f = fixture({ [stage]: async () => { throw new Error(`${stage} rejected`) } })
+    assert.equal(await f.send(submission(), { sessionId: f.session.id }), false)
+    assert.equal(f.calls.includes('failure'), true)
+  }
+})
+
+void test('a missing explicit session fails before effects and never falls back to the selected session', async () => {
+  const f = fixture()
+  assert.equal(await f.send(submission(), { sessionId: 'deleted-session' }), false)
+  assert.equal(await f.send(submission(), { sessionId: '   ' }), false)
+  assert.deepEqual(f.calls, [])
+  assert.equal(getChatState().sessions[0]?.messages.length, 0)
+})
+
+void test('the exact current placeholder may materialize while a stale placeholder id cannot redirect', async () => {
+  const f = fixture()
+  setChatState({ sessions: [], folders: [], activeFolderId: '' })
+  const id = chatStore.getState().placeholder!.session.id
+  assert.equal(await f.send(submission(), { sessionId: id }), true)
+  assert.equal(getChatState().sessions.some((session) => session.id === id), true)
+  assert.equal(await f.send(submission(), { sessionId: `${id}-stale` }), false)
+})
+
+void test('stop or session deletion during preparation returns false and prevents admission', async () => {
+  for (const stop of [true, false]) {
+    const ready = gate()
+    const entered = gate()
+    const f = fixture({ prepareWorkspace: async () => { entered.resolve(); await ready.promise } })
+    const pending = f.send(submission(), { sessionId: f.session.id })
+    await entered.promise
+    if (stop) updateChatSession(f.session.id, beginChatStop)
+    else setChatState((state) => ({ ...state, sessions: [] }))
+    ready.resolve()
+    assert.equal(await pending, false)
+    assert.equal(f.calls.some((call) => call.startsWith('admit:')), false)
+  }
+})
+
+void test('guidance requires the original run to be active and reports its actual receive result', async () => {
+  const idle = fixture()
+  assert.equal(await idle.send(submission({ isGuidance: true }), { sessionId: idle.session.id }), false)
+  assert.deepEqual(idle.calls, [])
+  for (const accepted of [true, false]) {
+    const f = fixture({ provideGuidance: async () => { if (!accepted) throw new Error('guidance rejected') } })
+    getChatStreamConsumer(f.session.id).prepareForStreamStart()
+    updateChatSession(f.session.id, (session) => ({ ...session, isStreaming: true, runtime: { ...session.runtime, status: 'running', lastRunStartedAt: Date.now() } }))
+    assert.equal(await f.send(submission({ isGuidance: true }), { sessionId: f.session.id }), accepted)
+    assert.equal(getChatState().sessions[0]?.runtime.status, 'running')
+    assert.equal(getChatState().sessions[0]?.messages.length, accepted ? 1 : 0)
+  }
+})
+
+void test('awaiting input returns the actual receive result and empty drafts return false', async () => {
+  const empty = fixture()
+  assert.equal(await empty.send(submission({ displayText: '', serialized: { role: 'user', textBlocks: [], toolCalls: [] } }), { sessionId: empty.session.id }), false)
+  assert.deepEqual(empty.calls, [])
+  for (const accepted of [true, false]) {
+    const f = fixture({ provideInput: async () => { if (!accepted) throw new Error('answer rejected') } })
+    getChatStreamConsumer(f.session.id).prepareForStreamStart()
+    updateChatSession(f.session.id, (session) => ({ ...session, isStreaming: true, runtime: { ...session.runtime, status: 'awaiting-input', awaitingInputExecutionId: 'execution', awaitingInputQuestion: 'answer?', lastRunStartedAt: Date.now() } }))
+    assert.equal(await f.send(submission(), { sessionId: f.session.id }), accepted)
+  }
+})
+
+void test('a failed deferred receipt preserves its exact submission and explicit accepted continuation resumes only its queue', async () => {
+  const f = fixture()
+  const original = submission({ serialized: { role: 'user', textBlocks: ['retained'], toolCalls: [], imageAttachments: [{ id: 'image', filename: 'image.png', kind: 'image', mediaType: 'image/png', data: 'AQID', size: 3 }] } })
+  const queued = { id: 'retained', sessionId: f.session.id, submission: original, message: { id: 'retained', role: 'user' as const, blocks: [{ type: 'text' as const, text: 'retained' }], timestamp: 1 } }
+  const queue = restoreUnacceptedQueuedSubmission({}, queued)
+  assert.strictEqual(queue[f.session.id]?.[0]?.submission, original)
+  assert.equal(queue[f.session.id]?.[0]?.message.guidanceStatus, 'paused')
+  chatStore.setState({ queuedSubmissionsBySession: { ...queue, unrelated: [{ ...queued, sessionId: 'unrelated', message: { ...queued.message, guidanceStatus: 'paused' } }] } })
+  assert.equal(await f.send(submission(), { sessionId: f.session.id }), true)
+  const resumed = chatStore.getState().queuedSubmissionsBySession
+  assert.equal(resumed[f.session.id]?.[0]?.message.guidanceStatus, 'pending')
+  assert.strictEqual(resumed[f.session.id]?.[0]?.submission, original)
+  assert.equal(resumed.unrelated?.[0]?.message.guidanceStatus, 'paused')
+})

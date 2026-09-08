@@ -6,6 +6,7 @@
  */
 
 import type {
+  TaskApprovalRecord,
   ActiveContextArtifact,
   ActiveContextGovernanceApplyResult,
   ActiveContextGovernanceReport,
@@ -441,7 +442,13 @@ export type IpcRequestContracts = {
   [IpcChannel.Chat_HookBridgeReady]: IpcRequestContract<void, void>
   [IpcChannel.Chat_HookBridgePong]: IpcRequestContract<ChatHookBridgePingEvent, void>
   [IpcChannel.Chat_HookTaskFailed]: IpcRequestContract<ChatHookTaskFailureRequest, void>
-  [IpcChannel.Chat_Abort]: IpcRequestContract<ChatAbortRequest, void>
+  [IpcChannel.Chat_Abort]: IpcRequestContract<
+    ChatAbortRequest,
+    {
+      aborted: boolean
+      retainedInputIds?: string[]
+    }
+  >
   [IpcChannel.Chat_TranslateThinking]: IpcRequestContract<
     DesktopChatTranslateThinkingRequest,
     Result<ChatTranslateThinkingResponse>
@@ -454,9 +461,30 @@ export type IpcRequestContracts = {
     DesktopChatGenerateSuggestionsRequest,
     Result<DesktopChatGenerateSuggestionsResponse>
   >
+  [IpcChannel.Chat_TaskApprovals]: IpcRequestContract<
+    { sessionId: string },
+    Result<TaskApprovalRecord[]>
+  >
+  [IpcChannel.Chat_RevokeTaskApproval]: IpcRequestContract<
+    { sessionId: string; id: string },
+    Result<TaskApprovalRecord[]>
+  >
   [IpcChannel.Chat_TurnContextPeek]: IpcRequestContract<
     DesktopChatTurnContextPeekRequest,
     Nullable<DesktopTurnContextPeekSnapshot>
+  >
+  [IpcChannel.Chat_SetTurnContextSourcePaused]: IpcRequestContract<
+    DesktopChatTurnContextPeekRequest & { sourceId: string; paused: boolean },
+    Result<DesktopTurnContextPeekSnapshot>
+  >
+  [IpcChannel.Chat_TransferHandoffContext]: IpcRequestContract<
+    { sourceSessionId: string; targetSessionId: string },
+    Result<{
+      context: string
+      artifactCount: number
+      evidenceCount: number
+      hasActiveGoal: boolean
+    }>
   >
   [IpcChannel.Chat_FlaggedTaskList]: IpcRequestContract<
     { sessionId: string },
@@ -735,7 +763,7 @@ export type IpcRequestContracts = {
     Result<SessionMemoryCaptureState>
   >
   [IpcChannel.Memory_SetSessionCapture]: IpcRequestContract<
-    [sessionId: string, override: Nullable<boolean>],
+    [sessionId: string, override: Nullable<boolean>, kind?: 'capture' | 'recall'],
     Result<SessionMemoryCaptureState>
   >
 
@@ -1093,6 +1121,7 @@ export type IpcEventContracts = {
   [IpcChannel.Chat_HookResolveHandoff]: IpcEventContract<ChatHookResolveHandoffEvent>
   [IpcChannel.Onboarding_GuideCommand]: IpcEventContract<OnboardingGuideCommandEvent>
   [IpcChannel.Chat_BrowserPreviewEvent]: IpcEventContract<BrowserPagePreviewStreamEvent>
+  [IpcChannel.Chat_TaskApprovalsChanged]: IpcEventContract<{ sessionId: string }>
   [IpcChannel.Chat_TurnContextChanged]: IpcEventContract<ChatTurnContextChangedEvent>
   [IpcChannel.Chat_ActiveDirectivesChanged]: IpcEventContract<ChatActiveDirectivesChangedEvent>
   [IpcChannel.Chat_FlaggedTaskChanged]: IpcEventContract<FlaggedTaskChangedEvent>

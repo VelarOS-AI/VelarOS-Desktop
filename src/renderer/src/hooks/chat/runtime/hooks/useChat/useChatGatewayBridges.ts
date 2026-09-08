@@ -40,6 +40,8 @@ import type {
   ChatState,
 } from '@hooks/chat/runtime/models/chatTypes'
 import { useMemoizedFn } from '@hooks/generic'
+import { isChatSessionBusy } from '../../models/chatRuntimeLifecycle'
+import { isCurrentPreparedSubmission } from '../../../state/session/chatSubmissionLifecycle.pure'
 import {
   prepareWorkspaceForOutboundMessage,
   syncSelectedWorkspaceContextForSpace,
@@ -52,6 +54,7 @@ import {
 } from '@/utils/chat/turnContextFreeze'
 
 import {
+  applyConfirmationResolveToSession,
   applyExecutionFailureToSession,
   applyOptimisticUserMessageToSession,
 } from '../../../state/session/chatExecutionActions'
@@ -128,46 +131,31 @@ interface UseChatGatewayBridgesOptions {
   ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
 }
 
-export function useChatGatewayBridges({
-  locale,
-  prepareSessionStreamStart,
-  markSessionStreaming,
-  setPendingClientRequest,
-  discardSessionStreamState,
-  flushSessionCache,
-  ensureSessionWorkspacePayloadsHydrated,
-}: UseChatGatewayBridgesOptions): void {
-  const isDiskSessionHydrated = useChatStore((state) => state.diskSessionHydrated)
+interface HookSendPorts {
+  prepareWorkspace: typeof prepareWorkspaceForOutboundMessage
+  peekTurnContext: typeof rendererIpc.chat.turnContextPeek
+  sendChat: typeof rendererIpc.chat.sendChat
+}
 
-  /**
-   * hook 可见性操作(focus/send/screenshot/approve…)的会话选中:主进程窗口前置后发来
-   * Chat_HookFocusSession,这里把目标会话切成 UI 当前选中——等价侧边栏点击(选中+版本 bump+
-   * 积压回放+工作区同步四件套同款)。缺这一步时 focus/send 对已存在会话只有 OS 级窗口聚焦,
-   * 界面永远停在原成员(真机踩坑;send 只在新建分支里激活过 folder)。
-   */
-  const handleHookFocusSession = useMemoizedFn((event: ChatHookFocusSessionEvent): void => {
-    // 选中只有在聊天页才可见:主窗口停在设置/归档等页面时,先拉回聊天页(hash 路由)。
-    if (!window.location.hash.startsWith('#/chat')) {
-      window.location.hash = '#/chat'
-    }
-    const target = resolveHookTargetMemberSession(getChatState(), event)
-    // 目标不存在:send 新建路径会自己激活;纯 focus 的 sessionFound 已在命令层回给调用方。
-    if (!target) return
-    const state = getChatState()
-    const folder = state.folders.find((entry) => entry.id === target.folderId)
-    if (!folder || isPresent(folder.archivedAt)) return
-    if (state.activeFolderId === target.folderId && folder.activeMemberSessionId === target.id)
-      return
-
-    setChatState((prev) => selectFolderMemberSession(prev, target.id))
-    bumpChatConversationVersion()
-    flushSessionCache(target.id)
-    // 与 UI 选中路径同款:工作区上下文跟随选中同步到 main,防「声明 vs 运行态」双脑分裂
-    //（按空间绑定语义分派,宪章 §2 查表化）。
-    void syncSelectedWorkspaceContextForSpace(target, rendererIpc)
-  })
-
-  const handleHookSendTask = useMemoizedFn(async (event: ChatHookSendTaskEvent): Promise<void> => {
+/** Hook 与组合器共享准备态所有权：只有当前输入能启动执行并结算自己的失败。 */
+export function createHookSendTask(
+  {
+    locale,
+    prepareSessionStreamStart,
+    markSessionStreaming,
+    setPendingClientRequest,
+    discardSessionStreamState,
+    ensureSessionWorkspacePayloadsHydrated,
+  }: Omit<UseChatGatewayBridgesOptions, 'flushSessionCache'>,
+  overrides: Partial<HookSendPorts> = {}
+): (event: ChatHookSendTaskEvent) => Promise<void> {
+  const ports: HookSendPorts = {
+    prepareWorkspace: prepareWorkspaceForOutboundMessage,
+    peekTurnContext: (request) => rendererIpc.chat.turnContextPeek(request),
+    sendChat: (request) => rendererIpc.chat.sendChat(request),
+    ...overrides,
+  }
+  return async (event: ChatHookSendTaskEvent): Promise<void> => {
     const messageText = event.message.trim()
     if (isBlank(messageText)) throw new AppError('VALIDATION', 'Hook task message is empty.')
     let targetSession = resolveHookTargetMemberSession(getChatState(), event)
@@ -267,6 +255,17 @@ export function useChatGatewayBridges({
         targetSession = session
       }
     }
+    // 新建落盘可能让出执行权：重新读取目标，防删除或另一轮准备期间使用旧快照。
+    const targetId = targetSession.id
+    const latestTarget = getChatState().sessions.find((session) => session.id === targetId)
+    if (!latestTarget)
+      throw new AppError('EXECUTION_ABORTED', 'Hook task target was deleted during preparation.')
+    if (isChatSessionBusy(latestTarget))
+      throw new AppError(
+        'VALIDATION',
+        'Hook task target is busy; use guidance or wait for the current run.'
+      )
+    targetSession = latestTarget
     // 浏览器工作区的站点上下文随 hook 本轮显式目标前进。成员会话本身保持不变，避免每次
     // 本地夹具换端口都新建一个“Workspace”；后续用户从 UI 继续发送时也沿用最近站点。
     const nextBrowserSiteUrl = event.browserSiteUrl?.trim()
@@ -323,7 +322,9 @@ export function useChatGatewayBridges({
       timestamp,
     }
     const nextMessages = targetSession.messages.some((message) => message.id === userMessage.id)
-      ? targetSession.messages
+      ? targetSession.messages.map((message) =>
+          message.id === userMessage.id ? userMessage : message
+        )
       : [...targetSession.messages, userMessage]
     const requestPayload = serializeMessages(nextMessages)
     const streamScopeId = memberId
@@ -357,6 +358,9 @@ export function useChatGatewayBridges({
       applyOptimisticUserMessageToSession(
         {
           ...session,
+          messages: session.messages.map((message) =>
+            message.id === userMessage.id ? userMessage : message
+          ),
           promptFeatures: effectivePromptFeatures,
           goalMode: isSystemSpace ? false : effectiveExecutionModes.includes('goal'),
           planMode: effectiveExecutionModes.includes('plan'),
@@ -364,27 +368,41 @@ export function useChatGatewayBridges({
         userMessage
       )
     )
+    // messageId 随同 commandId 重试复用；本次 runId 才能区分超时前后的投递世代。
+    const ownsSubmission = (session: ChatSession | undefined): boolean =>
+      session?.runtime.pendingSubmissionId === userMessage.id &&
+      session.messages.some((message) => message.id === userMessage.id && message.runId === runId)
+    const stillPreparing = (): boolean => {
+      const session = getChatState().sessions.find((entry) => entry.id === memberId)
+      return ownsSubmission(session) && isCurrentPreparedSubmission(session, userMessage.id)
+    }
+    const assertPreparing = (): void => {
+      if (!stillPreparing())
+        throw new AppError('EXECUTION_ABORTED', 'Hook task preparation was stopped or superseded.')
+    }
     try {
       // 与 UI 发送路径一致：先把工作区上下文同步到 main（project root 注册 /
       // browser 站点绑定 / system 同步）。hook 会话缺这一步时 main 侧无工作区——
       // 浏览器常驻工具集、browser mode、fs watcher 的 root 门控全部失效。
-      await prepareWorkspaceForOutboundMessage(memberId, {
+      await ports.prepareWorkspace(memberId, {
         ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
         activeWorkspaceContextRootPath: event.workspaceRoot?.trim() || sessionForSend.rootPath,
         activeWorkspaceContextBrowserSiteUrl: sessionForSend.browserSiteUrl,
         activeWorkspaceContextSpace: sessionForSend.space,
         spaceSelectionApi: rendererIpc,
       })
+      assertPreparing()
       // 环境回合上下文冻结:hook 发送与 composer 同协议(此前 hook 路径从不冻结,
       // anchors 永远到不了 hook 会话——包括片8的项目根 anchors)。peek 必须在
       // prepareWorkspaceForOutboundMessage 之后:新会话的 root 此刻才注册进 main。
       let effectiveMessages = requestPayload
       let turnContextReceipt: LooseOptional<ContextDeltaReceipt>
       try {
-        const snapshot = await rendererIpc.chat.turnContextPeek({
+        const snapshot = await ports.peekTurnContext({
           sessionId: memberId,
           space: sessionForSend.space,
         })
+        assertPreparing()
         const freeze = freezeTurnContextForSend({
           snapshot: toNullable(snapshot),
           dismissedDeltaIds: [],
@@ -423,7 +441,8 @@ export function useChatGatewayBridges({
       } catch {
         // arch-guard:silent-catch-ok 冻结失败不阻塞发送(退回无环境块,与旧行为一致)。
       }
-      await rendererIpc.chat.sendChat({
+      assertPreparing()
+      await ports.sendChat({
         hookSubmission: event.hookSubmission,
         sessionId: memberId,
         workspaceRoot: event.workspaceRoot?.trim() || sessionForSend.rootPath || undefined,
@@ -443,16 +462,99 @@ export function useChatGatewayBridges({
         selectedSkillIds: config.selectedSkillIds,
         turnContextReceipt: toNullable(turnContextReceipt),
       })
+      updateChatSession(memberId, (session) =>
+        ownsSubmission(session)
+          ? { ...session, runtime: { ...session.runtime, pendingSubmissionId: undefined } }
+          : session
+      )
     } catch (error) {
       const message = AppError.getMessage(error)
       log.error('hook send task failed', { error, sessionId: memberId })
-      setPendingClientRequest(streamScopeId, null)
-      markSessionStreaming(streamScopeId, false)
-      discardSessionStreamState(streamScopeId)
-      updateChatSession(memberId, (session) => applyExecutionFailureToSession(session, message))
+      // 外部回执仍报告原提交失败；旧轮的迟到异常不覆盖停止或下一轮的状态。
+      if (stillPreparing()) {
+        setPendingClientRequest(streamScopeId, null)
+        markSessionStreaming(streamScopeId, false)
+        discardSessionStreamState(streamScopeId)
+        updateChatSession(memberId, (session) => applyExecutionFailureToSession(session, message))
+      }
       throw error
     }
+  }
+}
+
+/** headless 确认结果与界面点击共用状态转换，过期卡不能复活或覆盖当前轮。 */
+export function resumeHookConfirmation(
+  event: ChatHookResolveConfirmationEvent,
+  {
+    prepareSessionStreamStart,
+    markSessionStreaming,
+  }: Pick<UseChatGatewayBridgesOptions, 'prepareSessionStreamStart' | 'markSessionStreaming'>
+): void {
+  const sessionId = event.sessionId.trim()
+  if (!sessionId) return
+  const targetSession = getChatState().sessions.find((session) => session.id === sessionId)
+  if (
+    !event.confirmationId ||
+    targetSession?.runtime.awaitingConfirmationId !== event.confirmationId ||
+    targetSession.runtime.status !== 'awaiting-confirmation'
+  )
+    return
+  updateChatSession(sessionId, applyConfirmationResolveToSession)
+  prepareSessionStreamStart(sessionId, {
+    htmlArtifactProtocolEnabled: hasDesktopHtmlArtifactPromptFeature(targetSession.promptFeatures),
   })
+  markSessionStreaming(sessionId, true)
+}
+
+export function useChatGatewayBridges({
+  locale,
+  prepareSessionStreamStart,
+  markSessionStreaming,
+  setPendingClientRequest,
+  discardSessionStreamState,
+  flushSessionCache,
+  ensureSessionWorkspacePayloadsHydrated,
+}: UseChatGatewayBridgesOptions): void {
+  const isDiskSessionHydrated = useChatStore((state) => state.diskSessionHydrated)
+
+  /**
+   * hook 可见性操作(focus/send/screenshot/approve…)的会话选中:主进程窗口前置后发来
+   * Chat_HookFocusSession,这里把目标会话切成 UI 当前选中——等价侧边栏点击(选中+版本 bump+
+   * 积压回放+工作区同步四件套同款)。缺这一步时 focus/send 对已存在会话只有 OS 级窗口聚焦,
+   * 界面永远停在原成员(真机踩坑;send 只在新建分支里激活过 folder)。
+   */
+  const handleHookFocusSession = useMemoizedFn((event: ChatHookFocusSessionEvent): void => {
+    // 选中只有在聊天页才可见:主窗口停在设置/归档等页面时,先拉回聊天页(hash 路由)。
+    if (!window.location.hash.startsWith('#/chat')) {
+      window.location.hash = '#/chat'
+    }
+    const target = resolveHookTargetMemberSession(getChatState(), event)
+    // 目标不存在:send 新建路径会自己激活;纯 focus 的 sessionFound 已在命令层回给调用方。
+    if (!target) return
+    const state = getChatState()
+    const folder = state.folders.find((entry) => entry.id === target.folderId)
+    if (!folder || isPresent(folder.archivedAt)) return
+    if (state.activeFolderId === target.folderId && folder.activeMemberSessionId === target.id)
+      return
+
+    setChatState((prev) => selectFolderMemberSession(prev, target.id))
+    bumpChatConversationVersion()
+    flushSessionCache(target.id)
+    // 与 UI 选中路径同款:工作区上下文跟随选中同步到 main,防「声明 vs 运行态」双脑分裂
+    //（按空间绑定语义分派,宪章 §2 查表化）。
+    void syncSelectedWorkspaceContextForSpace(target, rendererIpc)
+  })
+
+  const handleHookSendTask = useMemoizedFn(
+    createHookSendTask({
+      locale,
+      prepareSessionStreamStart,
+      markSessionStreaming,
+      setPendingClientRequest,
+      discardSessionStreamState,
+      ensureSessionWorkspacePayloadsHydrated,
+    })
+  )
 
   /** hook provide_guidance:把引导消息落进目标会话页(内核 steer 由主进程完成,这里只管可见+持久化)。 */
   const handleHookProvideGuidance = useMemoizedFn((event: ChatHookProvideGuidanceEvent): void => {
@@ -482,24 +584,9 @@ export function useChatGatewayBridges({
     bumpChatConversationVersion()
   })
 
-  /**
-   * hook resolve_confirmation：主进程 headless 放行确认后,让目标会话重新进入 streaming 态。
-   * UI 点按钮走 useChatExecutionResolveConfirmation 会自己 prepare+markStreaming;hook 批准
-   * 绕过 renderer,不补这一步则批准后的恢复流(tool-result+后续回答)被当迟到输入丢弃、
-   * 不落 state store（archive 完整但 UI/transcript 冻结在确认点）。与 send_task 桥同款 re-prime。
-   */
   const handleHookResolveConfirmation = useMemoizedFn(
     (event: ChatHookResolveConfirmationEvent): void => {
-      const sessionId = event.sessionId.trim()
-      if (!sessionId) return
-      const streamScopeId = sessionId
-      const sessionFeatures = resolveHookTargetMemberSession(getChatState(), {
-        sessionId,
-      })?.promptFeatures
-      prepareSessionStreamStart(sessionId, {
-        htmlArtifactProtocolEnabled: hasDesktopHtmlArtifactPromptFeature(sessionFeatures),
-      })
-      markSessionStreaming(streamScopeId, true)
+      resumeHookConfirmation(event, { prepareSessionStreamStart, markSessionStreaming })
     }
   )
 
@@ -538,7 +625,10 @@ export function useChatGatewayBridges({
             error: AppError.getMessage(error),
           })
         } catch (reportError) {
-          log.warn('hook task failure receipt failed', { error: reportError, sessionId: event.sessionId })
+          log.warn('hook task failure receipt failed', {
+            error: reportError,
+            sessionId: event.sessionId,
+          })
         }
       })
     })

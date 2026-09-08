@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 
 import { getFullRootScriptCommand } from '../package-scripts/full-root-scripts.mjs'
+import { collectTypecheckCoverage } from '../typecheck/coverage.mjs'
 import { TypecheckPartitions } from '../typecheck/partitions.mjs'
 import { selectTypecheckPartitions } from '../typecheck/selection.mjs'
 
@@ -46,6 +47,12 @@ for (const partition of TypecheckPartitions) {
   )
   buildInfoPaths.add(buildInfoPath)
 }
+
+// 选择全部分区不会自动纳入未知文件；生产源码允许依赖闭包，测试必须是编译根。
+const coverage = collectTypecheckCoverage({ root: DesktopRoot, partitions: TypecheckPartitions })
+assert.deepEqual(coverage.uncoveredProduction, [], '生产源码没有进入任何分区的编译依赖闭包')
+assert.deepEqual(coverage.unrootedTests, [], '维护测试没有纳入任何分区的编译根')
+assert.deepEqual(coverage.uncoveredSelections, [], '文件改动选中的分区没有实际编译该文件')
 
 const expectedRunner = 'node scripts/typecheck/runTypecheckPartitions.mjs'
 assert.equal(getFullRootScriptCommand('typecheck'), `${expectedRunner} --changed`)
@@ -133,6 +140,78 @@ const commitFixture = () => {
 const selectFixture = (argv = ['--changed'], environment = {}) =>
   namesOf(selectTypecheckPartitions({ root: fixtureRoot, argv, environment }).partitions)
 try {
+  // 配置解析和模块解析只证明归属，不创建 TypeScript Program。
+  const coveragePartition = [
+    { name: 'fixture', group: 'node', config: 'tsconfig/coverage.json', paths: ['src/'] },
+  ]
+  const writeCoverageConfig = (files) =>
+    writeFixture(
+      'tsconfig/coverage.json',
+      JSON.stringify({
+        compilerOptions: { module: 'ESNext', moduleResolution: 'Bundler' },
+        files,
+      })
+    )
+  writeCoverageConfig(['../src/entry.ts'])
+  writeFixture(
+    'src/entry.ts',
+    "import './leaf'; import '../tests/maintained/imported.test'; void import('./dynamic')\n"
+  )
+  writeFixture('src/leaf.ts')
+  writeFixture('src/dynamic.ts')
+  writeFixture('src/orphan.ts')
+  writeFixture('src/globals.d.ts', 'type FixtureGlobal = string\n')
+  writeFixture('tests/maintained/imported.test.ts')
+  const challengePath = 'src/devtools/agent-lab/tasks/example/workspace/broken.ts'
+  writeFixture(challengePath, 'a deliberately broken challenge\n')
+  const missingCoverage = collectTypecheckCoverage({
+    root: fixtureRoot,
+    partitions: coveragePartition,
+  })
+  assert.deepEqual(missingCoverage.uncoveredProduction, ['src/globals.d.ts', 'src/orphan.ts'])
+  assert.deepEqual(
+    missingCoverage.unrootedTests,
+    ['tests/maintained/imported.test.ts'],
+    '测试即使被其他源码导入也必须有明确的编译根'
+  )
+  assert.deepEqual(missingCoverage.fixtures, [challengePath])
+  assert.equal(missingCoverage.reachedFiles.has('src/leaf.ts'), true)
+  assert.equal(missingCoverage.reachedFiles.has('src/dynamic.ts'), true)
+  writeCoverageConfig([
+    '../src/entry.ts',
+    '../src/orphan.ts',
+    '../src/globals.d.ts',
+    '../tests/maintained/imported.test.ts',
+  ])
+  const completeCoverage = collectTypecheckCoverage({
+    root: fixtureRoot,
+    partitions: coveragePartition,
+  })
+  assert.deepEqual(completeCoverage.uncoveredProduction, [])
+  assert.deepEqual(completeCoverage.unrootedTests, [])
+  assert.deepEqual(completeCoverage.uncoveredSelections, [])
+  writeFixture('tsconfig/wrong-owner.json', JSON.stringify({ files: ['../src/leaf.ts'] }))
+  const mismatchedCoverage = collectTypecheckCoverage({
+    root: fixtureRoot,
+    partitions: [
+      { ...coveragePartition[0], paths: ['src/leaf.ts'] },
+      {
+        name: 'wrong-owner',
+        group: 'node',
+        config: 'tsconfig/wrong-owner.json',
+        paths: ['src/entry.ts'],
+      },
+    ],
+  })
+  assert.deepEqual(mismatchedCoverage.uncoveredProduction, [])
+  assert.deepEqual(mismatchedCoverage.unrootedTests, [])
+  assert.deepEqual(mismatchedCoverage.uncoveredSelections, [
+    { path: 'src/entry.ts', partitions: ['wrong-owner'] },
+  ])
+  for (const directory of ['src', 'tests', 'tsconfig']) {
+    rmSync(resolve(fixtureRoot, directory), { recursive: true, force: true })
+  }
+
   fixtureGit('init', '--initial-branch=main')
   fixtureGit('config', 'user.name', 'Typecheck Probe')
   fixtureGit('config', 'user.email', 'typecheck-probe@example.invalid')
@@ -210,6 +289,16 @@ try {
     ['package.json', allNames],
     ['bun.lock', allNames],
     ['scripts/typecheck/selection.mjs', allNames],
+    ['src/sidecar-host/SidecarComposition.ts', ['node-sidecar-host']],
+    ['tests/maintained/src/sidecar-host/chatStreamEventWireSchemas.test.ts', ['node-sidecar-host']],
+    ['src/main/index.ts', ['node-bootstrap']],
+    ['src/mods/index.ts', ['node-mods-services', 'web-app']],
+    ['src/preload/index.d.ts', ['node-shell', 'web-app']],
+    ['src/main/bootstrap/Composition.ts', ['node-bootstrap', 'node-shell']],
+    ['tests/maintained/src/devtools/RendererCsp.test.ts', ['node-devtools']],
+    ['tests/maintained/src/main/EnvSchema.test.ts', ['node-tests-core']],
+    ['tests/maintained/src/shared/DesktopToolSpacePolicy.test.ts', ['node-tests-core']],
+    ['tests/maintained/src/renderer/UserFacingError.test.ts', ['web-tests-settings']],
     ['src/types/global.d.ts', allNames],
     ['patches/dependency.patch', allNames],
     ['src/new-boundary/entry.ts', allNames],

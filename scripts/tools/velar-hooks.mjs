@@ -55,8 +55,8 @@ Usage:
   node scripts/tools/velar-hooks.mjs screenshot [--session ID] [--out-dir DIR]                 # 截主窗口存 PNG。省略 --session = 拍当前界面(navigate 之后必须省略,否则会被拉回聊天页)
   node scripts/tools/velar-hooks.mjs preview --session ID [--scope BROWSER_SCOPE] [--title TITLE] # 画中画观察窗;返回体 frameSource 告诉你到底会不会出帧
   node scripts/tools/velar-hooks.mjs abort --session ID [reason]                               # 返回 aborted 告诉你当时到底有没有活跃执行
-  node scripts/tools/velar-hooks.mjs approve --session ID [卡片结果]                           # 批准待确认的工具调用
-  node scripts/tools/velar-hooks.mjs reject --session ID [卡片结果] [reason]                   # 拒绝待确认的工具调用
+  node scripts/tools/velar-hooks.mjs approve --session ID --confirmation-id ID [卡片结果]                           # 批准待确认的工具调用
+  node scripts/tools/velar-hooks.mjs reject --session ID --confirmation-id ID [卡片结果] [reason]                   # 拒绝待确认的工具调用
   node scripts/tools/velar-hooks.mjs runtime --session ID                                      # 实时运行态（running/待确认(含卡 id/动作)/待输入/排队/后台job）
   node scripts/tools/velar-hooks.mjs wait --session ID [--timeout-ms N] [--startup-grace-ms N]  # 长轮询到空闲/待确认/待输入/超时；结论看 settleReason(completed|already-idle|never-ran|…)
   node scripts/tools/velar-hooks.mjs stream --session ID [--keep] [--timeout-ms N]            # SSE 实时进度流：运行事件+心跳(idleMs)逐行推送，默认遇终态自动结束
@@ -76,7 +76,6 @@ Usage:
   node scripts/tools/velar-hooks.mjs governance status [--session ID]                          # 治理生效配置+实验臂反查（+该会话 epoch 账）
   node scripts/tools/velar-hooks.mjs governance set-arm A3-adaptive [--overrides-json '<JSON>'] # 切实验臂（落盘+推给运行中治理器；只对新会话生效）
   node scripts/tools/velar-hooks.mjs governance reset                                          # 治理配置清回全默认
-  node scripts/tools/velar-hooks.mjs compact --session ID                                    # 测试驱动:跑一次内部上下文压缩循环（手动压缩功能已移除,headless 验证压缩链路）
   node scripts/tools/velar-hooks.mjs arm-handoff --session ID                                  # 测试驱动：直接布防转交建议卡（绕过降级判定）
   node scripts/tools/velar-hooks.mjs resolve-handoff --session ID approve|reject               # 等价点击转交卡「开新会话续跑/暂不」
 
@@ -103,8 +102,9 @@ Usage:
 
 卡片结果（approve / reject；省略时主进程按当前挂起卡的**真实动作面**补一条同向的无载荷动作）:
   reject 的理由（末尾位置参数）与自动补的卡结果**并存**：理由随卡结果进同一个信封下发，
-  逐卡 message 缺席时由信封级理由兜底 —— 所以 reject --session S "理由" 这个简写就是对的。
+  逐卡 message 缺席时由信封级理由兜底 —— 所以 reject --session S --confirmation-id C "理由" 这个简写就是对的。
   补不出来的卡（卡上没有同向动作 / 那条动作要用户填值）逐张列在回执的 uncoveredCards 里。
+  --confirmation-id ID    本次确认请求 ID —— 从 runtime 的 pendingConfirmation.confirmationId 读
   --card ID[,ID2]         目标卡 id —— 从 runtime 返回的 pendingConfirmation.userActionCards[].id 读
   --action-kind KIND      卡片动作 kind；省略时主进程按该卡动作面解析（别自己猜默认值）
   --card-values '<JSON>'  submit_form / submit_input 的字段值
@@ -666,11 +666,6 @@ async function main() {
     return
   }
 
-  if (command === 'compact') {
-    printCommandResult(await postHookCommand(buildScopedCommand('compact_session', flags)))
-    return
-  }
-
   if (command === 'arm-handoff') {
     printCommandResult(await postHookCommand(buildScopedCommand('arm_handoff', flags)))
     return
@@ -706,6 +701,7 @@ async function main() {
     printCommandResult(
       await postHookCommand({
         ...buildScopedCommand('resolve_confirmation', flags),
+        confirmationId: flags['confirmation-id'],
         approved,
         rejectionMessage: !approved ? rest.join(' ').trim() || undefined : undefined,
         cardResults: buildCardResults(flags, approved),
@@ -853,7 +849,10 @@ async function main() {
         if (autoApprove) {
           // 批准结果必须看：命令级失败走 HTTP 200 + ok:false，不看就会打出一行"已批准"
           // 而实际上被平台层拒了（如卡片已过期），后面的等待再也等不到东西。
-          const approval = await post('resolve_confirmation', { approved: true })
+          const approval = await post('resolve_confirmation', {
+            approved: true,
+            confirmationId: s.pendingConfirmation?.confirmationId,
+          })
           if (approval?.ok === false) {
             log(`⚠ auto-approve 被拒: [${approval.error?.code}] ${approval.error?.message}`)
           } else {
@@ -863,7 +862,7 @@ async function main() {
           }
         } else {
           log(
-            `⏸ PENDING CONFIRMATION — approve: node scripts/tools/velar-hooks.mjs approve --session ${sessionId}`
+            `⏸ PENDING CONFIRMATION — approve: node scripts/tools/velar-hooks.mjs approve --session ${sessionId} --confirmation-id ${s.pendingConfirmation?.confirmationId}`
           )
         }
       }

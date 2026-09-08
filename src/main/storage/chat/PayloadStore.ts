@@ -798,6 +798,7 @@ class ChatPayloadStore {
     const preserved = Object.fromEntries(
       Object.entries(existing.toolResults).filter(
         ([key, payload]) =>
+          !!payload.handoff ||
           this.isUserTextContentAddressedPayload(key, payload) ||
           (this.isContentAddressedToolPayload(key, payload) &&
             (nextHashes.has(
@@ -946,6 +947,15 @@ class ChatPayloadStore {
     if (toolName) normalized.toolName = toolName
     if (payloadRef) normalized.payloadRef = payloadRef
     if (hash) normalized.hash = hash
+    if (isPlainObject(payload.handoff)) {
+      const sourceSessionId = this.optionalTrimmedString(payload.handoff.sourceSessionId)
+      const sourceRef = this.optionalTrimmedString(payload.handoff.sourceRef)
+      if (sourceSessionId && sourceRef) normalized.handoff = { sourceSessionId, sourceRef,
+        ...(Array.isArray(payload.handoff.sourceRefs) ? {
+          sourceRefs: payload.handoff.sourceRefs.filter((ref): ref is string => typeof ref === 'string' && ref.length > 0),
+        } : {}),
+      }
+    }
 
     return normalized
   }

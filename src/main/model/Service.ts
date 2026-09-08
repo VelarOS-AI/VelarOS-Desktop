@@ -1,9 +1,4 @@
-import {
-  isBlank,
-  isPresent,
-  Log,
-  optionalWhenLazy,
-} from '@velaros-ai/core'
+import { isBlank, isPresent, Log, optionalWhenLazy } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type {
@@ -25,6 +20,7 @@ interface ModelServiceOptions {
   websiteOrigin: string
   providerCollection: ModelProviderCollection
   providerScriptRegistry: ProviderScriptRegistryPort
+  providerModelCatalogService?: ProviderModelCatalogService
   providerValidationTimeoutMs?: number
 }
 
@@ -65,14 +61,20 @@ class ModelService {
       1,
       options.providerValidationTimeoutMs ?? DefaultProviderValidationTimeoutMs
     )
-    this.providerModelCatalogService = new ProviderModelCatalogService({
-      providerCollection: options.providerCollection,
-      providerScriptRegistry: options.providerScriptRegistry,
-      timeoutMs: this.providerValidationTimeoutMs,
-      attribution: {
-        referer: this.websiteOrigin,
-        title: 'VelarOS Desktop',
-      },
+    this.providerModelCatalogService =
+      options.providerModelCatalogService ??
+      new ProviderModelCatalogService({
+        providerCollection: options.providerCollection,
+        providerScriptRegistry: options.providerScriptRegistry,
+        timeoutMs: this.providerValidationTimeoutMs,
+        attribution: {
+          referer: this.websiteOrigin,
+          title: 'VelarOS Desktop',
+        },
+      })
+    this.providerModelCatalogService.setAttribution({
+      referer: this.websiteOrigin,
+      title: 'VelarOS Desktop',
     })
   }
 
@@ -87,8 +89,7 @@ class ModelService {
     const preset = this.providerCollection
       .listPresets()
       .find(
-        (candidate) =>
-          candidate.id === provider && isDesktopModelProviderPresetSupported(candidate)
+        (candidate) => candidate.id === provider && isDesktopModelProviderPresetSupported(candidate)
       )
     if (preset) return preset
     throw new AppError('VALIDATION', `未知模型 provider：${provider}`)
@@ -270,7 +271,6 @@ class ModelService {
       return isBlank(text) ? `HTTP ${status}` : text.slice(0, 160)
     }
   }
-
 }
 
 export { ModelService }

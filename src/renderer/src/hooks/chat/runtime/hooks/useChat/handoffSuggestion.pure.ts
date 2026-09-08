@@ -82,3 +82,22 @@ export function buildHandoffTranscript(
   // 续跑最关心近况：超长时保留尾部。
   return transcript.slice(transcript.length - maxChars)
 }
+
+/** Structured current goals supersede free-form summaries; ordinary tasks keep a sourced summary. */
+export function buildHandoffContinuationPrompt(input: {
+  context: string
+  hasActiveGoal: boolean
+  brief?: string
+  latestRequest: string
+  sourceSessionId: string
+}): string {
+  return [
+    input.context,
+    !input.hasActiveGoal && input.brief?.trim()
+      ? `Task summary from source session ${input.sourceSessionId}:\nUse the current task state, latest user revisions, and source preferences to interpret this summary. Resolve uncertainty from the local evidence index.\n${input.brief.trim()}`
+      : '',
+    input.latestRequest.trim() ? `Latest user request:\n${input.latestRequest.trim()}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+}

@@ -78,6 +78,7 @@ export function ScheduledTasksPagePresentation(scheduled: ScheduledTasksPageMode
   const [deleteTarget, setDeleteTarget] = useState<Nullable<ScheduledTask>>(null)
   const [selectedTaskId, setSelectedTaskId] = useState<Nullable<string>>(null)
   const [selectedRunId, setSelectedRunId] = useState<Nullable<string>>(null)
+  const [selectedRunUnconfirmed, setSelectedRunUnconfirmed] = useState(false)
   const [scheduledRunThreadsById, setScheduledRunThreadsById] = useState<
     Record<string, ChatWorkerThread>
   >({})
@@ -161,6 +162,7 @@ export function ScheduledTasksPagePresentation(scheduled: ScheduledTasksPageMode
 
   const handleOpenRunReplay = useCallback(
     async (run: ScheduledTaskRun): Promise<void> => {
+      setSelectedRunUnconfirmed(run.status === 'interrupted')
       const liveThread = scheduledRunThreadsById[run.id]
       if (liveThread) {
         setSelectedRunId(run.id)
@@ -298,6 +300,7 @@ export function ScheduledTasksPagePresentation(scheduled: ScheduledTasksPageMode
             <ScheduledTaskRunReplayPanel
               task={selectedTask}
               thread={selectedRunThread}
+              resultUnconfirmed={selectedRunUnconfirmed}
               sessionId={getScheduledTaskSourceSessionId(selectedTask.id)}
               onClose={() => setSelectedRunId(null)}
               onTerminateRun={(task) => {
@@ -523,6 +526,7 @@ function ScheduledTaskDetailPanel({
 interface ScheduledTaskRunReplayPanelProps {
   task: ScheduledTask
   thread: ChatWorkerThread
+  resultUnconfirmed: boolean
   sessionId: string
   onClose: () => void
   onTerminateRun: (task: ScheduledTask) => void
@@ -532,6 +536,7 @@ interface ScheduledTaskRunReplayPanelProps {
 function ScheduledTaskRunReplayPanel({
   task,
   thread,
+  resultUnconfirmed,
   sessionId,
   onClose,
   onTerminateRun,
@@ -571,12 +576,13 @@ function ScheduledTaskRunReplayPanel({
       </TaskReplayHeader>
 
       <TaskReplayBody>
+        {resultUnconfirmed && <p role="status">{t('tasksPage.runStatus.interrupted')}</p>}
         <WorkerThreadThreadBody
           sessionId={sessionId}
           thread={thread}
           shouldScrollThreadBody
           activeProjectRoot={task.workspaceRoot}
-          showGuidanceInput
+          showGuidanceInput={!resultUnconfirmed && task.running === true && thread.status === 'running'}
           fillHeight
           onSendGuidance={onSendGuidance}
           t={t}

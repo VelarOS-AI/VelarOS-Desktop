@@ -51,6 +51,8 @@ type WindowDefaultsOptions = {
 }
 
 interface MainWindowManagerOptions {
+  /** 读取进程唯一退出状态，禁止退出期间新建或重新唤醒窗口。 */
+  isShuttingDown?: () => boolean
   /** 主窗口关闭后的回调，用于释放浏览器会话等资源。 */
   onMainWindowClosed?: () => void
 }
@@ -170,6 +172,8 @@ class MainWindowManager {
     }: ManagedWindowOptions,
     defaults: WindowDefaultsOptions = {}
   ): Promise<BrowserWindow> {
+    if (this.options.isShuttingDown?.())
+      throw new AppError('UNAVAILABLE', 'Application is shutting down.')
     const window = new BrowserWindow(this.createWindowOptions(windowOptions, defaults))
 
     if (defaults.useSystemSidebarMaterial) {
@@ -179,6 +183,7 @@ class MainWindowManager {
 
     onCreated?.(window)
     window.on('ready-to-show', () => {
+      if (this.options.isShuttingDown?.()) return
       const shouldShow = isFunction(showWhenReady) ? showWhenReady() : showWhenReady
       if (shouldShow) {
         window.show()
@@ -589,13 +594,16 @@ class MainWindowManager {
 
   /** 单实例锁二次启动时：把已存在的主窗口恢复并前置（无存活窗口则重建）。 */
   public readonly focusMainWindow = async (): Promise<void> => {
+    if (this.options.isShuttingDown?.()) return
     const window = await this.getOrCreateMainWindow()
     this.openWindow(window)
   }
 
   /** 把主窗口切到指定 hash 路由，并确保窗口可见、聚焦。 */
   private async focusMainWindowAtHash(pagePath: string): Promise<void> {
+    if (this.options.isShuttingDown?.()) return
     const window = await this.getOrCreateMainWindow()
+    if (this.options.isShuttingDown?.()) return
 
     try {
       await window.webContents.executeJavaScript(
@@ -606,13 +614,7 @@ class MainWindowManager {
       this.log.caught('main window page navigation failed', error)
     }
 
-    if (window.isMinimized()) {
-      window.restore()
-    }
-    if (!window.isVisible()) {
-      window.show()
-    }
-    window.focus()
+    this.openWindow(window)
   }
 
   /** 控制新窗口打开策略：只允许受限的内部 portal 弹窗，其余 URL 交给系统浏览器。 */
@@ -630,6 +632,7 @@ class MainWindowManager {
     })
 
     window.webContents.setWindowOpenHandler((details) => {
+      if (this.options.isShuttingDown?.()) return { action: 'deny' }
       const internalPopoutKind = resolveInternalPopoutWindowKind(details)
 
       if (internalPopoutKind)
@@ -755,6 +758,7 @@ class MainWindowManager {
   }
 
   private openWindow(window: BrowserWindow): void {
+    if (this.options.isShuttingDown?.() || window.isDestroyed()) return
     if (window.isMinimized()) {
       window.restore()
     }
@@ -789,6 +793,7 @@ class MainWindowManager {
 
   /** macOS Dock 激活但没有窗口时需要重新拉起主窗口。 */
   private readonly handleAppActivate = (): void => {
+    if (this.options.isShuttingDown?.()) return
     if (isEmpty(BrowserWindow.getAllWindows())) {
       void this.createMainWindow().catch((error) => {
         this.log.caught('main window recreate failed', error)

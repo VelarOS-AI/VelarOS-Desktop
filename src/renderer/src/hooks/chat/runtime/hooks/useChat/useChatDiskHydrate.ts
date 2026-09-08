@@ -1,14 +1,14 @@
 import { useEffect } from 'react'
-import type { ChatFolderRegistrySnapshot, ThinkingDepth } from '@velaros-ai/agent/protocol'
-import { isPresent, Log } from '@velaros-ai/core'
+import type { ThinkingDepth } from '@velaros-ai/agent/protocol'
+import { Log } from '@velaros-ai/core'
 
 import { listFolderEngineMemberSessionIds } from '@shared/chat/folderExecutionBinding'
 import {
+  getChatState,
   setChatDiskSessionHydrated,
   setChatState,
   useChatStore,
 } from '@hooks/chat/runtime/models/chatStore'
-import type { ChatFolder, ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { hydrateDebugTraceStoreFromSessions } from '@hooks/debug/debugTraceSessionStore'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 
@@ -17,81 +17,11 @@ import {
   loadFolderRegistryFromDisk,
   loadStartupSessionFromDisk,
 } from '../../../state/session/chatSessionDiskIO'
-import { restoreFoldersFromRegistry } from '../../../state/session/chatSessionState'
 
-import { mergeDiskSessionsPreservingInMemory } from './chatDiskHydrateMerge.pure'
+import { ChatDiskHydrationMerge } from './chatDiskHydrateMerge.pure'
 
 function markChatStartup(name: string): void {
   globalThis.performance?.mark(`velaros:${name}`)
-}
-
-function isGlobalRestorableFolder(folder: ChatFolder): boolean {
-  return !isPresent(folder.archivedAt)
-}
-
-/** 活跃 folder：注册表记录优先，其次活跃成员的 folderId，最后回退首个 folder。 */
-function resolveActiveFolderId(
-  prev: ChatState,
-  folders: readonly ChatFolder[],
-  sessions: readonly ChatSession[],
-  activeMemberId: string,
-  registry: Nullable<ChatFolderRegistrySnapshot>
-): string {
-  const registryActiveFolderId = registry?.activeFolderId
-  if (registry && !registryActiveFolderId) return ''
-  if (
-    registryActiveFolderId &&
-    folders.some(
-      (folder) => folder.id === registryActiveFolderId && isGlobalRestorableFolder(folder)
-    )
-  )
-    return registryActiveFolderId
-
-  const folderById = new Map(folders.map((folder) => [folder.id, folder]))
-  const getGlobalFolderId = (folderId: string): string => {
-    const folder = folderById.get(folderId)
-    return folder && isGlobalRestorableFolder(folder) ? folder.id : ''
-  }
-
-  return (
-    getGlobalFolderId(sessions.find((session) => session.id === activeMemberId)?.folderId ?? '') ||
-    getGlobalFolderId(prev.activeFolderId) ||
-    folders.find(isGlobalRestorableFolder)?.id ||
-    ''
-  )
-}
-
-function selectMergedActiveSessionId(
-  prev: ChatState,
-  merged: ChatSession[],
-  preferredActiveSessionId: string
-): string {
-  if (merged.some((session) => session.id === preferredActiveSessionId))
-    return preferredActiveSessionId
-
-  if (merged.some((session) => session.id === prev.activeFolderId)) return prev.activeFolderId
-
-  return merged[0]?.id ?? prev.activeFolderId
-}
-
-function buildHydratedChatStateFromDisk({
-  prev,
-  sessions,
-  activeMemberId,
-  registry,
-}: {
-  prev: ChatState
-  sessions: ChatSession[]
-  activeMemberId: string
-  registry: Nullable<ChatFolderRegistrySnapshot>
-}): ChatState {
-  const folders = restoreFoldersFromRegistry(registry, sessions)
-  return {
-    ...prev,
-    folders,
-    sessions,
-    activeFolderId: resolveActiveFolderId(prev, folders, sessions, activeMemberId, registry),
-  }
 }
 
 export function useChatDiskHydrateEffect(defaultRunStrategy: ThinkingDepth): boolean {
@@ -108,6 +38,7 @@ export function useChatDiskHydrateEffect(defaultRunStrategy: ThinkingDepth): boo
     if (isHydrated) return
 
     const generation = startDiskSessionHydrate()
+    const merge = new ChatDiskHydrationMerge(getChatState())
 
     void (async (): Promise<void> => {
       markChatStartup('chat-disk-hydrate:started')
@@ -125,21 +56,14 @@ export function useChatDiskHydrateEffect(defaultRunStrategy: ThinkingDepth): boo
 
       if (startupState) {
         setChatState((prev) => {
-          const merged = mergeDiskSessionsPreservingInMemory(prev, [startupState.session])
-          queueMicrotask(() => {
-            hydrateDebugTraceStoreFromSessions(merged)
-          })
-          const activeMemberId = selectMergedActiveSessionId(
-            prev,
-            merged,
-            startupState.activeSessionId
-          )
-          return buildHydratedChatStateFromDisk({
-            prev,
-            sessions: merged,
-            activeMemberId,
+          const next = merge.merge({
+            current: prev,
+            diskSessions: [startupState.session],
+            activeMemberId: startupState.activeSessionId,
             registry,
           })
+          queueMicrotask(() => hydrateDebugTraceStoreFromSessions(next.sessions))
+          return next
         })
         markChatStartup('chat-startup-session:committed-to-store')
       }
@@ -150,9 +74,9 @@ export function useChatDiskHydrateEffect(defaultRunStrategy: ThinkingDepth): boo
       if (!diskState) {
         if (registry) {
           setChatState((prev) =>
-            buildHydratedChatStateFromDisk({
-              prev,
-              sessions: mergeDiskSessionsPreservingInMemory(prev, []),
+            merge.merge({
+              current: prev,
+              diskSessions: [],
               activeMemberId: '',
               registry,
             })
@@ -162,17 +86,14 @@ export function useChatDiskHydrateEffect(defaultRunStrategy: ThinkingDepth): boo
       }
 
       setChatState((prev) => {
-        const merged = mergeDiskSessionsPreservingInMemory(prev, diskState.sessions)
-        queueMicrotask(() => {
-          hydrateDebugTraceStoreFromSessions(merged)
-        })
-        const activeMemberId = selectMergedActiveSessionId(prev, merged, prev.activeFolderId)
-        return buildHydratedChatStateFromDisk({
-          prev,
-          sessions: merged,
-          activeMemberId,
+        const next = merge.merge({
+          current: prev,
+          diskSessions: diskState.sessions,
+          activeMemberId: diskState.activeSessionId,
           registry,
         })
+        queueMicrotask(() => hydrateDebugTraceStoreFromSessions(next.sessions))
+        return next
       })
       markChatStartup('chat-all-sessions:committed-to-store')
     })()

@@ -5,17 +5,14 @@
  * 常规治理完全静默：main 进程可以继续记录 `governance.handoffArmed` 供诊断，但不再自动向用户
  * 插入转交卡。只有模型显式调用 `context:handoff`（或开发调试入口）才会布防：
  *  1. 卡片经 `handoffSuggestionResolvePort`（typed kind + onResolve 正路）回传批准/拒绝——
- *     - 批准：辅助模型生成续跑简报 → 最佳努力写记忆 → 在同空间新建 folder+成员会话 →
+ *     - 批准：在同空间新建 folder+成员会话 → 转移当前目标与证据，普通任务补来源简报 →
  *       写转交种子（autorun）→ 旧会话标记 handed-off；
  *     - 拒绝：置 snoozed，本会话不再重弹。
  *
  * 这样上下文压力由后台驻留、召回和升温闭环消化，不把治理责任推给用户。
  */
 import { useEffect } from 'react'
-import type {
-  AppLocale,
-  UserActionCard,
-} from '@velaros-ai/agent/protocol'
+import type { AppLocale, UserActionCard } from '@velaros-ai/agent/protocol'
 import { isConversationTurnInputMessage } from '@velaros-ai/agent/protocol'
 import { isBlank, isNonBlankString, Log, toNullable, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
@@ -25,10 +22,7 @@ import { resolveMemberExecutionBinding } from '@shared/chat/folderExecutionBindi
 import { isRootBoundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import type { UseChatSessionActionsReturn } from '@hooks/chat/runtime/hooks/useChatSessionActions'
-import {
-  getChatState,
-  updateChatSession,
-} from '@hooks/chat/runtime/models/chatStore'
+import { getChatState, updateChatSession } from '@hooks/chat/runtime/models/chatStore'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import { getActiveSession } from '@hooks/chat/state/session/chatSessionState'
 import { useLatest, useMemoizedFn } from '@hooks/generic'
@@ -37,6 +31,7 @@ import { rendererIpc } from '@/ipc'
 
 import {
   buildHandoffTranscript,
+  buildHandoffContinuationPrompt,
   decideExplicitHandoffArm,
   HandoffSuggestionCardIdPrefix,
 } from './handoffSuggestion.pure'
@@ -138,22 +133,20 @@ export function forceArmHandoffSuggestionForSession(sessionId: string, locale: A
 }
 
 function buildDeterministicHandoffBrief(session: ChatSession, locale: AppLocale): string {
-  const lastUser = [...session.messages]
-    .reverse()
-    .find(isConversationTurnInputMessage)
+  const lastUser = [...session.messages].reverse().find(isConversationTurnInputMessage)
   const lastUserText =
     lastUser?.blocks
       .map((block) => (block.type === 'text' ? block.text.trim() : ''))
       .filter((text) => !isBlank(text))
       .join('\n') ?? ''
-  const workspaceHint =
-    session.rootPath?.trim() || session.browserSiteUrl?.trim() || ''
+  const workspaceHint = session.rootPath?.trim() || session.browserSiteUrl?.trim() || ''
 
-  if (locale === 'zh-CN') return [
+  if (locale === 'zh-CN')
+    return [
       '这是从一个上下文已明显变长的会话转交过来的续跑任务，请无缝接着做。',
       workspaceHint ? `工作区：${workspaceHint}` : '',
       lastUserText ? `最近一次用户诉求：\n${lastUserText}` : '',
-      '请先回顾本工作区相关记忆，确认目标与未决事项后继续推进。',
+      '按当前有效任务状态继续；若最近诉求依赖上文，先读取本地证据索引，恢复仍有效的目标与未决事项。',
     ]
       .filter((line) => !isBlank(line))
       .join('\n\n')
@@ -162,7 +155,7 @@ function buildDeterministicHandoffBrief(session: ChatSession, locale: AppLocale)
     'This task is handed off from a session whose context grew too long. Continue it seamlessly.',
     workspaceHint ? `Workspace: ${workspaceHint}` : '',
     lastUserText ? `Most recent user request:\n${lastUserText}` : '',
-    'Recall workspace-scoped memory first, confirm the goal and open threads, then continue.',
+    'Continue from the current task state. If the latest request depends on earlier context, read the local evidence index to recover the effective goal and open work.',
   ]
     .filter((line) => !isBlank(line))
     .join('\n\n')
@@ -206,44 +199,44 @@ export function useChatHandoffSuggestion({
     }))
   })
 
-  const generateHandoffBrief = useMemoizedFn(async (session: ChatSession): Promise<string> => {
-    const workspaceHint =
-      session.rootPath?.trim() || session.browserSiteUrl?.trim() || undefined
-    try {
-      const transcript = buildHandoffTranscript(session.messages)
-      if (isBlank(transcript)) return buildDeterministicHandoffBrief(session, localeRef.current)
+  const generateHandoffBrief = useMemoizedFn(
+    async (session: ChatSession, currentContext: string): Promise<string> => {
+      const workspaceHint = session.rootPath?.trim() || session.browserSiteUrl?.trim() || undefined
+      try {
+        const transcript = buildHandoffTranscript(session.messages)
+        if (isBlank(transcript)) return buildDeterministicHandoffBrief(session, localeRef.current)
 
-      const response = await rendererIpc.chat.summarizeSessionForHandoff({
-        sessionId: session.id,
-        transcript,
-        workspaceHint,
-        locale: localeRef.current,
-        provider: toOptional(session.selectedProvider),
-        model: session.selectedModel || chatConfigRef.current.model,
-      })
-      const brief = Result.unwrap(response).brief.trim()
-      return isBlank(brief) ? buildDeterministicHandoffBrief(session, localeRef.current) : brief
-    } catch (error) {
-      log.debug('续跑简报生成失败，回退到确定性模板', {
-        sessionId: session.id,
-        error: AppError.getMessage(error),
-      })
-      return buildDeterministicHandoffBrief(session, localeRef.current)
+        const response = await rendererIpc.chat.summarizeSessionForHandoff({
+          sessionId: session.id,
+          transcript: `${transcript}\n\nHost current task state (authoritative):\n${currentContext}`,
+          workspaceHint,
+          locale: localeRef.current,
+          provider: toOptional(session.selectedProvider),
+          model: session.selectedModel || chatConfigRef.current.model,
+        })
+        const brief = Result.unwrap(response).brief.trim()
+        return isBlank(brief) ? buildDeterministicHandoffBrief(session, localeRef.current) : brief
+      } catch (error) {
+        log.debug('续跑简报生成失败，回退到确定性模板', {
+          sessionId: session.id,
+          error: AppError.getMessage(error),
+        })
+        return buildDeterministicHandoffBrief(session, localeRef.current)
+      }
     }
-  })
+  )
 
   const approveHandoff = useMemoizedFn(async (sourceSessionId: string): Promise<void> => {
-    await ensureSessionWorkspacePayloadsHydrated(sourceSessionId).catch(() => undefined /* arch-guard:silent-catch-ok 水合是尽力而为的前置：失败时按内存态继续转交流程 */)
-    const source = toNullable(
-      getChatState().sessions.find((entry) => entry.id === sourceSessionId)
+    await ensureSessionWorkspacePayloadsHydrated(sourceSessionId).catch(
+      () =>
+        undefined /* arch-guard:silent-catch-ok 水合是尽力而为的前置：失败时按内存态继续转交流程 */
     )
+    const source = toNullable(getChatState().sessions.find((entry) => entry.id === sourceSessionId))
     if (!source || isEngineSession(source)) return
 
-    const brief = await generateHandoffBrief(source)
     const actions = sessionActionsRef.current
     const folderId = actions.startNewFolder()
-    const projectRef =
-      isRootBoundSpace(source.space) ? toNullable(source.rootPath?.trim()) : null
+    const projectRef = isRootBoundSpace(source.space) ? toNullable(source.rootPath?.trim()) : null
     const created = await actions.addWorkspaceToFolder(folderId, source.space, {
       projectRef,
     })
@@ -255,12 +248,35 @@ export function useChatHandoffSuggestion({
     const newMember = toNullable(getActiveSession(getChatState()))
     if (!newMember) return
 
-    writeSessionHandoffSeed({
+    const transferred = Result.unwrap(
+      await rendererIpc.chat.transferHandoffContext({
+        sourceSessionId,
+        targetSessionId: newMember.id,
+      })
+    )
+    const latestSource =
+      getChatState().sessions.find((entry) => entry.id === sourceSessionId) ?? source
+    const brief = transferred.hasActiveGoal
+      ? undefined
+      : await generateHandoffBrief(latestSource, transferred.context)
+    const latestRequest =
+      [...latestSource.messages]
+        .reverse()
+        .find(isConversationTurnInputMessage)
+        ?.blocks.flatMap((block) => (block.type === 'text' ? [block.text] : []))
+        .join('\n') ?? ''
+    const seed = writeSessionHandoffSeed({
       targetMemberSessionId: newMember.id,
       sourceSessionId,
-      prompt: brief,
+      prompt: buildHandoffContinuationPrompt({
+        ...transferred,
+        brief,
+        latestRequest,
+        sourceSessionId,
+      }),
       autorun: true,
     })
+    if (!seed) throw new AppError('INTERNAL', '无法保存任务续跑提示词。')
 
     updateChatSession(sourceSessionId, (current) => ({
       ...current,
@@ -289,7 +305,23 @@ export function useChatHandoffSuggestion({
     }
 
     removeHandoffConversationCard(request.sessionId, request.cardId)
-    void approveHandoff(request.sessionId)
+    void approveHandoff(request.sessionId).catch((error) => {
+      log.warn('Task handoff did not complete; source task remains available', {
+        error: AppError.getMessage(error),
+      })
+      updateChatSession(request.sessionId, (current) => ({
+        ...current,
+        runtime: {
+          ...current.runtime,
+          handoffSuggestion: {
+            ...current.runtime.handoffSuggestion,
+            status: 'idle',
+            armedCardId: null,
+          },
+        },
+      }))
+      forceArmHandoffSuggestionForSession(request.sessionId, localeRef.current)
+    })
   })
 
   useEffect(() => handoffSuggestionResolvePort.register(handleResolve), [handleResolve])

@@ -15,7 +15,8 @@ import { Log } from '@velaros-ai/core'
 
 import {
   SessionHandoffSeedWrittenEventName,
-  takeSessionHandoffSeed,
+  readSessionHandoffSeed,
+  acknowledgeSessionHandoffSeed,
 } from '@hooks/chat/runtime/hooks/useChat/sessionHandoffStore'
 import { useEventListener, useMemoizedFn } from '@hooks/generic'
 
@@ -25,6 +26,7 @@ interface UseSessionHandoffAutorunOptions {
   sessionId: string
   /** 当前会话空闲、可安全自动提交时为 true。 */
   canAutorun: boolean
+  hasMessages?: boolean
   submitPrompt: (prompt: string) => Promise<boolean>
   prefillPrompt: (prompt: string) => void
 }
@@ -32,6 +34,7 @@ interface UseSessionHandoffAutorunOptions {
 export function useSessionHandoffAutorun({
   sessionId,
   canAutorun,
+  hasMessages = false,
   submitPrompt,
   prefillPrompt,
 }: UseSessionHandoffAutorunOptions): void {
@@ -44,19 +47,26 @@ export function useSessionHandoffAutorun({
     if (!sessionId || !canAutorun) return
     if (consumedSessionIdsRef.current.has(sessionId)) return
 
-    const seed = takeSessionHandoffSeed(sessionId)
+    const seed = readSessionHandoffSeed(sessionId)
     if (!seed) return
+    // 准入成功到种子确认之间发生崩溃时，恢复后不能重复提交续跑任务。
+    if (hasMessages) {
+      acknowledgeSessionHandoffSeed(sessionId, seed.id)
+      return
+    }
 
     consumedSessionIdsRef.current.add(sessionId)
 
     if (!seed.autorun) {
       prefillPromptLatest(seed.prompt)
+      acknowledgeSessionHandoffSeed(sessionId, seed.id)
       return
     }
 
     void submitPromptLatest(seed.prompt)
       .then((ok) => {
         if (!ok) prefillPromptLatest(seed.prompt)
+        acknowledgeSessionHandoffSeed(sessionId, seed.id)
       })
       .catch((error) => {
         log.debug('转交续跑自动提交失败，回退为回填', {
@@ -64,12 +74,13 @@ export function useSessionHandoffAutorun({
           error: String(error),
         })
         prefillPromptLatest(seed.prompt)
+        acknowledgeSessionHandoffSeed(sessionId, seed.id)
       })
   })
 
   useEffect(() => {
     claimSeed()
-  }, [canAutorun, claimSeed, sessionId])
+  }, [canAutorun, claimSeed, hasMessages, sessionId])
 
   useEventListener(SessionHandoffSeedWrittenEventName, () => claimSeed())
 }

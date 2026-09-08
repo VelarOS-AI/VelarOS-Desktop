@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import { isNotUndefined } from '@velaros-ai/core'
 
 import { assertUnattendedShellCommandAllowed } from '../../../../main/agent/context/UnattendedToolPolicy'
@@ -28,6 +29,7 @@ class SystemToolContext {
     const { abortSignal, sessionId, systemDomainService } = args
 
     return {
+      resolveCommandCwd: (cwd) => resolve(cwd ?? args.hostSandbox?.current.root ?? process.cwd()),
       globalSearch: (options, searchAbortSignal) =>
         systemDomainService.globalSearch(sessionId, options, searchAbortSignal ?? abortSignal),
       listProcesses: (options) => systemDomainService.listProcesses(options),

@@ -668,6 +668,8 @@ export function projectConversationMessageRunMarkerForUi(
     startedAt: marker.startedAt,
     durationMs: marker.durationMs,
     goalMode: marker.goalMode,
+    goalStatus: marker.goalStatus,
+    verification: marker.verification,
     workspaceCheckpointDiff: marker.workspaceCheckpointDiff,
     timestamp: marker.timestamp,
   }
@@ -745,6 +747,8 @@ export function projectConversationRuntimeForUi(
   )
   const runtimeView = {
     status: runtime.status,
+    verification: runtime.verification,
+    goalStatus: runtime.goalStatus,
     teamPhase:
       runtime.teamPhase && isConversationTeamExecutionPhase(runtime.teamPhase)
         ? runtime.teamPhase
@@ -763,6 +767,7 @@ export function projectConversationRuntimeForUi(
     awaitingConfirmationUserActionCards: runtime.awaitingConfirmationUserActionCards.map(
       projectUserActionCardForConversationUi
     ),
+    awaitingConfirmationId: runtime.awaitingConfirmationId,
     awaitingConfirmationExecutionId: runtime.awaitingConfirmationExecutionId,
     // 结构化信封是闭集判别联合，包侧契约与 agent 协议同形，直接透传（未知 kind 由卡片回落散文）。
     awaitingConfirmationDetail: runtime.awaitingConfirmationDetail,

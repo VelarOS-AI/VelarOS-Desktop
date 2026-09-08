@@ -68,6 +68,7 @@ interface UseChatComposerDraftStateOptions {
 }
 
 interface UseChatComposerDraftStateReturn {
+  scopeId: string
   addBrowserElementSelection: (selection: BrowserElementSelection) => void
   appendPrompt: (prompt: string) => void
   clearMessageDraft: () => void
@@ -456,6 +457,7 @@ export function useChatComposerDraftState({
   }, [draft.files, isAwaitingInput, setDraft])
 
   return {
+    scopeId,
     addBrowserElementSelection,
     appendPrompt,
     clearMessageDraft,

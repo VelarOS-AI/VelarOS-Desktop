@@ -424,6 +424,8 @@ function createExecutionRuntime(
         ...args,
         memoryDomainService: memoryRuntime.memoryDomainService,
         memoryStoreBackend: memoryRuntime.memoryStoreBackend,
+        isSessionMemoryReadAllowed: memoryRuntime.isSessionMemoryReadAllowed,
+        isSessionMemoryWriteAllowed: memoryRuntime.isSessionMemoryWriteAllowed,
         knowledgeDomainService: knowledgeRuntime.knowledgeDomainService,
         systemDomainService: systemRuntime.systemDomainService,
         workspaceRootService: workspaceRuntime.workspaceRootService,
@@ -499,9 +501,13 @@ function createExecutionRuntime(
       ...(agentModSeams ? { seams: agentModSeams } : {}),
     }
   )
+  const removeApprovalDeleteListener = desktopSpaceSessions.addDeleteListener((sessionId) => {
+    agentRunner.clearTaskApprovals(sessionId)
+  })
   const soloExecutionService = new SoloExecutionService(executionService, agentRunner)
 
   return {
+    taskApprovals: agentRunner,
     executionService,
     soloExecutionService,
     executionSpanScopeFactory,
@@ -517,6 +523,7 @@ function createExecutionRuntime(
     backgroundJobManager,
     dispose: () => {
       removeSessionDeleteListener()
+      removeApprovalDeleteListener()
       workspaceRuntime.workspaceAgentSignals.dispose()
       browserAutoSnapshotService.dispose()
       computerRuntime.dispose()

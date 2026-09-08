@@ -15,9 +15,14 @@ interface MainProcessLifecycleOptions {
  * 并在正常退出时走 graceful quit 以 flush renderer 存储。
  */
 class MainProcessLifecycle {
-  private isQuitting = false
+  private shutdownCompletion: Nullable<Promise<void>> = null
+  private readyToQuit = false
 
   constructor(private readonly options: MainProcessLifecycleOptions) {}
+
+  public get isShuttingDown(): boolean {
+    return this.shutdownCompletion !== null
+  }
 
   /** 绑定所有进程/应用级退出入口。须在 app ready 之前调用。 */
   public bind(): void {
@@ -29,11 +34,13 @@ class MainProcessLifecycle {
   }
 
   /** 主进程唯一退出通道：先释放资源，再 flush 日志并退出。 */
-  public async shutdown(exitCode: number): Promise<void> {
-    if (this.isQuitting) return
+  public shutdown(exitCode: number): Promise<void> {
+    // 先登记退出回执，重复退出和信号入口共同等待这一轮真实清理。
+    this.shutdownCompletion ??= Promise.resolve().then(() => this.finishShutdown(exitCode))
+    return this.shutdownCompletion
+  }
 
-    this.isQuitting = true
-
+  private async finishShutdown(exitCode: number): Promise<void> {
     try {
       await this.options.disposeResources()
     } catch (error) {
@@ -43,6 +50,8 @@ class MainProcessLifecycle {
     try {
       await Log.dispose()
     } finally {
+      // 只有资源与日志收尾之后，才允许 Electron 进入 will-quit 并释放数据根锁。
+      this.readyToQuit = true
       // app.exit() 是硬退出，会立即 SIGKILL renderer 进程，导致：
       //   1. renderer 的 beforeunload 不触发
       //   2. Chromium localStorage 的异步 flush 被中断，磁盘上是旧数据
@@ -60,7 +69,7 @@ class MainProcessLifecycle {
   }
 
   private readonly handleBeforeQuit = (event: Electron.Event): void => {
-    if (this.isQuitting) return
+    if (this.readyToQuit) return
 
     event.preventDefault()
     void this.shutdown(0)

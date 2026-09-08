@@ -194,6 +194,7 @@ const ExecutionProvideGuidanceRequestSchema = withSession({
 })
 
 const ExecutionResolveConfirmationRequestSchema = withSession({
+  confirmationId: z.string().min(1).optional(),
   approved: z.boolean(),
   rejectionMessage: OptionalStringSchema,
   userActionCardResults: z.array(LooseRecordSchema).nullish(),
@@ -465,11 +466,34 @@ const IpcRequestArgSchemas = {
   ),
   [IpcChannel.Chat_StartBrowserPreviewStream]: single(ChatBrowserPreviewStreamRequestSchema),
   [IpcChannel.Chat_StopBrowserPreviewStream]: EmptyArgsSchema,
+  [IpcChannel.Chat_SetTurnContextSourcePaused]: single(
+    z.object({
+      sessionId: RequiredStringSchema,
+      space: z.enum(WorkspaceSpaceKindValues),
+      sourceId: z.string().min(1).max(160),
+      paused: z.boolean(),
+    })
+  ),
+  [IpcChannel.Chat_TransferHandoffContext]: single(
+    z.object({
+      sourceSessionId: RequiredStringSchema,
+      targetSessionId: RequiredStringSchema,
+    })
+  ),
+  [IpcChannel.Memory_SetSessionCapture]: z.tuple([
+    RequiredStringSchema,
+    z.boolean().nullable(),
+    z.enum(['capture', 'recall']).optional(),
+  ]),
   [IpcChannel.Chat_ListActiveDirectives]: single(SessionRequestSchema),
   [IpcChannel.Chat_ArchiveActiveDirective]: single(
     withSession({ ids: z.array(RequiredStringSchema).min(1).max(8) })
   ),
   [IpcChannel.Chat_UpdateGoalLifecycle]: single(ChatUpdateGoalLifecycleRequestSchema),
+  [IpcChannel.Chat_TaskApprovals]: single(SessionRequestSchema),
+  [IpcChannel.Chat_RevokeTaskApproval]: single(
+    z.object({ sessionId: RequiredStringSchema, id: RequiredStringSchema })
+  ),
   [IpcChannel.Chat_GetGoalLifecycle]: single(SessionRequestSchema),
   [IpcChannel.ExternalAgent_GetStatus]: single(SessionRequestSchema),
   [IpcChannel.ExternalAgent_StartPairing]: single(ExternalAgentDeviceRequestSchema),

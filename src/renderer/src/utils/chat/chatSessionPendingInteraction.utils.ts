@@ -2,6 +2,18 @@ import type { ExecutionPendingInteractionSnapshot } from '@velaros-ai/agent/prot
 
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 
+/** 点击必须仍指向界面当时展示的卡；查询新卡不能把旧点击升级成新授权。 */
+export function isPendingConfirmationCurrent(
+  session: ChatSession,
+  confirmationId?: string
+): boolean {
+  return (
+    !!confirmationId &&
+    session.runtime.status === 'awaiting-confirmation' &&
+    session.runtime.awaitingConfirmationId === confirmationId
+  )
+}
+
 function applyRestoredConfirmationInteraction(
   session: ChatSession,
   interaction: Extract<ExecutionPendingInteractionSnapshot, { kind: 'confirmation' }>
@@ -15,6 +27,7 @@ function applyRestoredConfirmationInteraction(
       teamPhase: 'waiting-confirmation',
       activeTurn: null,
       lastError: null,
+      awaitingConfirmationId: interaction.confirmationId,
       awaitingConfirmationExecutionId: interaction.executionId,
       awaitingConfirmationMessage: interaction.message,
       awaitingConfirmationUserActionCards: interaction.userActionCards ?? [],
@@ -37,6 +50,7 @@ function applyRestoredInputInteraction(
       teamPhase: 'waiting-confirmation',
       activeTurn: null,
       lastError: null,
+      awaitingConfirmationId: null,
       awaitingConfirmationExecutionId: null,
       awaitingConfirmationMessage: null,
       awaitingConfirmationUserActionCards: [],
@@ -58,6 +72,7 @@ export function clearRestoredPendingInteraction(session: ChatSession): ChatSessi
       ...session.runtime,
       status: 'idle',
       teamPhase: null,
+      awaitingConfirmationId: null,
       awaitingConfirmationExecutionId: null,
       awaitingConfirmationMessage: null,
       awaitingConfirmationUserActionCards: [],

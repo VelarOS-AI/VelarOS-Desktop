@@ -32,7 +32,11 @@ interface SessionExecutionAuthorization {
 export interface SessionExecutionPort {
   readonly kind: 'agent' | 'engine'
   readonly capabilities: { readonly guidance: boolean; readonly contextGovernance: boolean }
-  submit(window: BrowserWindow, payload: ChatSendRequest): SessionExecutionSubmission
+  submit(
+    window: BrowserWindow,
+    payload: ChatSendRequest,
+    onAccepted?: () => void
+  ): SessionExecutionSubmission
   status(): Promise<KernelRuntimeStatus>
   pending(
     kind: ExecutionHasPendingInteractionRequest['kind'],
@@ -44,7 +48,7 @@ export interface SessionExecutionPort {
     authorization?: SessionExecutionAuthorization
   ): Promise<void>
   approve(input: Omit<ExecutionResolveConfirmationRequest, 'sessionId'>): Promise<void>
-  cancel(): Promise<{ aborted: boolean }>
+  cancel(): Promise<{ aborted: boolean; retainedInputIds?: string[] }>
 }
 
 interface SessionExecutionResolverOptions {
@@ -97,9 +101,13 @@ class AgentSessionExecutionPort implements SessionExecutionPort {
     private readonly options: SessionExecutionResolverOptions
   ) {}
 
-  public submit(window: BrowserWindow, payload: ChatSendRequest): SessionExecutionSubmission {
+  public submit(
+    window: BrowserWindow,
+    payload: ChatSendRequest,
+    onAccepted?: () => void
+  ): SessionExecutionSubmission {
     this.options.beforeAgentSubmit(payload)
-    return this.options.agent.submit(window, payload)
+    return this.options.agent.submit(window, payload, onAccepted)
   }
 
   public status(): Promise<KernelRuntimeStatus> {
@@ -136,7 +144,7 @@ class AgentSessionExecutionPort implements SessionExecutionPort {
     return this.options.agent.approve({ ...input, sessionId: this.sessionId })
   }
 
-  public cancel(): Promise<{ aborted: boolean }> {
+  public cancel(): Promise<{ aborted: boolean; retainedInputIds?: string[] }> {
     return this.options.agent.cancel(this.sessionId)
   }
 }
@@ -151,7 +159,11 @@ class EngineSessionExecutionPort implements SessionExecutionPort {
     private readonly options: SessionExecutionResolverOptions
   ) {}
 
-  public submit(window: BrowserWindow, payload: ChatSendRequest): SessionExecutionSubmission {
+  public submit(
+    window: BrowserWindow,
+    payload: ChatSendRequest,
+    onAccepted?: () => void
+  ): SessionExecutionSubmission {
     let submitted = false
     let accept!: () => void
     let reject!: (error: unknown) => void
@@ -171,6 +183,7 @@ class EngineSessionExecutionPort implements SessionExecutionPort {
         [...payload.messages].reverse().find((message) => message.role === 'user')?.messageId ??
         null,
       onSubmitted: () => {
+        onAccepted?.()
         submitted = true
         accept()
       },

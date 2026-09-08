@@ -233,6 +233,7 @@ export function buildChatPageComposerControl({
         },
         disabled:
           isPresent(engineGateClosedNotice) ||
+          runtime.status === 'stopping' ||
           wiring.isAwaitingInteraction ||
           wiring.isPreflightPending,
         onValueChange: wiring.composerDraft.setInput,
@@ -250,12 +251,28 @@ export function buildChatPageComposerControl({
         ),
       },
       queue: {
+        canEnqueue:
+          isRunActive &&
+          runtime.status !== 'stopping' &&
+          !wiring.isAwaitingInteraction &&
+          !wiring.isPreflightPending,
+        canGuideCurrentTask: executor.kind === 'velar',
+        isPaused: wiring.queuedComposerDrafts.isPaused,
+        errorMessage: wiring.queuedComposerDrafts.errorMessage,
+        onResume: wiring.queuedComposerDrafts.resume,
         queuedDrafts: wiring.queuedComposerDrafts.drafts,
         isQueueDraining: wiring.queuedComposerDrafts.isDraining,
+        drainingId: wiring.queuedComposerDrafts.drainingId,
         onQueuedDraftMove: wiring.queuedComposerDrafts.moveDraft,
         onQueuedDraftRemove: wiring.queuedComposerDrafts.removeDraft,
         onQueuedDraftUpdate: wiring.queuedComposerDrafts.updateDraft,
-        onQueuedDraftGuide: wiring.guideQueuedComposerDraft,
+        onQueuedDraftGuide: optionalWhen(
+          executor.kind === 'velar' &&
+            runtime.status !== 'stopping' &&
+            !wiring.isAwaitingInteraction &&
+            !wiring.isPreflightPending,
+          wiring.guideQueuedComposerDraft
+        ),
         onQueuedDraftReturnToInput: wiring.returnQueuedComposerDraftToInput,
         onQueuedDraftRunNow: wiring.queuedComposerDrafts.runDraftNow,
       },

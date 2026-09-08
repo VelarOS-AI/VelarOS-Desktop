@@ -1,3 +1,4 @@
+import { userFacingError } from '@shared/errors/UserFacingError'
 /**
  * 域：按 sessionId 服务的**引擎会话唯一 owner**——driver 实例注册表、per-session 互斥、
  * WAL 编排、审批路由、reattach 入口。
@@ -20,6 +21,12 @@
  * 不解释 Claude / Codex 方言载荷。
  */
 import { isPresent, Log, toNullable } from '@velaros-ai/core'
+import {
+  EngineRunUnconfirmedError,
+  EngineStopUnconfirmedError,
+  isEngineRunUnconfirmedError,
+} from './EngineStopConfirmation'
+
 import { AppError } from '@velaros-ai/core/error'
 
 import { EngineDriver } from './EngineDriver'
@@ -148,6 +155,10 @@ export class EngineSessionService {
     // 整段包在 try 里（而不是只包流循环）：WAL 前奏本身也会抛（重复 turnSeq、盘写不进去），
     // 抛在 try 外面就会把互斥永久留在手里，这条会话之后再也发不出消息。
     try {
+      if ((await this.ledger.listUnfinishedTurns(request.velarSessionId)).length > 0)
+        throw userFacingError('CONFLICT', '上一轮原生执行尚未确认结束，请先恢复会话。', {
+          key: 'errors.taskLifecycle.recoveryRequired',
+        })
       const turnSeq = await this.ledger.nextTurnSeq(request.velarSessionId)
       request.signal.throwIfAborted()
       const engineSessionId = await this.resolveResumeHandle(request.velarSessionId)
@@ -206,8 +217,9 @@ export class EngineSessionService {
       }
       settledState = request.signal.aborted ? 'aborted' : 'completed'
     } catch (error) {
-      settledState =
-        request.signal.aborted || AppError.from(error).code === 'EXECUTION_ABORTED'
+      settledState = isEngineRunUnconfirmedError(error)
+        ? 'orphaned'
+        : request.signal.aborted || AppError.from(error).code === 'EXECUTION_ABORTED'
           ? 'aborted'
           : 'failed'
       throw error
@@ -270,24 +282,21 @@ export class EngineSessionService {
     await driver.provideInput(pending[0]!.inputId, answer)
   }
 
-  /** 中止当前轮。driver 不在（已经跑完/还没跑）时只纠正账本，不炸调用方。 */
+  /** 只有原生 driver 确认终态边界后，取消请求才成功返回。 */
   public async cancel(velarSessionId: string): Promise<void> {
     const driver = this.drivers.get(velarSessionId)
-    let cancelError: unknown = null
-    try {
-      if (driver) await driver.cancel()
-    } catch (error) {
-      cancelError = error
+    if (driver) {
+      await driver.cancel()
+      // 活跃 run/reattach 负责最终落账，保留真实的完成或中止结果。
+      if (this.isRunning(velarSessionId)) return
     }
-
-    // 关门可能发生在 app 重启后、reattach 尚未创建 driver 之前；orphaned 也必须终结并清卡。
     const unfinished = await this.ledger.listUnfinishedTurns(velarSessionId)
     for (const turn of unfinished)
       await this.ledger.updateTurn(velarSessionId, turn.turnSeq, {
-        state: 'aborted',
+        state: turn.engineSessionId ? 'orphaned' : 'aborted',
         pendingApprovals: [],
       })
-    if (cancelError) throw cancelError
+    if (unfinished.some((turn) => !!turn.engineSessionId)) throw new EngineStopUnconfirmedError()
   }
 
   /**
@@ -312,20 +321,11 @@ export class EngineSessionService {
       return
     }
 
-    if (input.signal.aborted) {
-      await this.settleTurn(
-        input.velarSessionId,
-        record.turnSeq,
-        'aborted',
-        record.lastEventSeq,
-        record.deliveredTextChars
-      )
-      input.signal.throwIfAborted()
-    }
+    if (input.signal.aborted) throw new EngineStopUnconfirmedError(input.signal.reason)
     const driver = this.acquireDriver(input.velarSessionId, record.engineId)
     this.beginExclusiveRun(input.velarSessionId)
-    let terminalState: Extract<EngineTurnState, 'completed' | 'aborted' | 'failed'> =
-      record.engineId === 'claude-code' ? 'aborted' : 'failed'
+    let terminalState: EngineTurnState = record.engineId === 'claude-code' ? 'aborted' : 'orphaned'
+    let confirmedTerminalState = false
     let lastEventSeq = record.lastEventSeq
     let deliveredTextChars = record.deliveredTextChars
     let lastCheckpointSeq = lastEventSeq
@@ -343,6 +343,7 @@ export class EngineSessionService {
         signal: input.signal,
         onTerminalState: (state) => {
           terminalState = state
+          confirmedTerminalState = true
         },
       })) {
         if ('kind' in item && item.kind === 'approval-request' && 'approval' in item) {
@@ -363,17 +364,24 @@ export class EngineSessionService {
         }
         yield item
       }
+      if (record.engineId === 'codex' && !confirmedTerminalState)
+        throw new EngineRunUnconfirmedError()
     } catch (error) {
-      terminalState =
-        input.signal.aborted || AppError.from(error).code === 'EXECUTION_ABORTED'
-          ? 'aborted'
-          : 'failed'
+      if (record.engineId === 'codex' && !confirmedTerminalState) {
+        terminalState = 'orphaned'
+        throw isEngineRunUnconfirmedError(error) ? error : new EngineRunUnconfirmedError(error)
+      }
+      if (!confirmedTerminalState)
+        terminalState =
+          input.signal.aborted || AppError.from(error).code === 'EXECUTION_ABORTED'
+            ? 'aborted'
+            : 'failed'
       throw error
     } finally {
       await this.settleTurn(
         input.velarSessionId,
         record.turnSeq,
-        input.signal.aborted ? 'aborted' : terminalState,
+        terminalState,
         lastEventSeq,
         deliveredTextChars
       )

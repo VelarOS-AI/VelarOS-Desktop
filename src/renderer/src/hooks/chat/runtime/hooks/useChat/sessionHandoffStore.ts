@@ -17,7 +17,7 @@ const SESSION_HANDOFF_SEED_STORAGE_KEY = 'velaros.session-handoff-seed.v1'
  * 消费端监听本事件即重查，消除对 effect 时序的依赖。
  */
 export const SessionHandoffSeedWrittenEventName = 'velaros:session-handoff-seed-written'
-const DEFAULT_SEED_MAX_AGE_MS = 5 * 60_000
+const DEFAULT_SEED_MAX_AGE_MS = Number.POSITIVE_INFINITY
 
 interface SessionHandoffSeed {
   id: string
@@ -95,12 +95,26 @@ export function writeSessionHandoffSeed(input: {
     ...pruneStaleSeeds(current),
     [seed.targetMemberSessionId]: seed,
   }))
+  if (sessionHandoffSeedStore.read()[seed.targetMemberSessionId]?.id !== seed.id) return null
   window.dispatchEvent(
     new CustomEvent(SessionHandoffSeedWrittenEventName, {
       detail: { targetMemberSessionId: seed.targetMemberSessionId },
     })
   )
   return seed
+}
+
+/** Read without consuming. The seed remains durable until submission accepts or the draft receives it. */
+export function readSessionHandoffSeed(targetMemberSessionId: string): Nullable<SessionHandoffSeed> {
+  return sessionHandoffSeedStore.read()[targetMemberSessionId] ?? null
+}
+
+export function acknowledgeSessionHandoffSeed(targetMemberSessionId: string, seedId: string): void {
+  sessionHandoffSeedStore.update((current) => {
+    if (current[targetMemberSessionId]?.id !== seedId) return current
+    const { [targetMemberSessionId]: _acknowledged, ...rest } = current
+    return rest
+  })
 }
 
 /** 认领并移除某个会话的转交种子；过期或不存在返回 null。 */

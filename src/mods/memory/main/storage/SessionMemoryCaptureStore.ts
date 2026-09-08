@@ -1,78 +1,174 @@
 import { readFileSync } from 'node:fs'
 
-import { isObject, Log } from '@velaros-ai/core'
 import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'
 
-/**
- * 「这条会话要不要自动记忆」的**逐会话覆盖账本**。
- *
- * 只存**显式覆盖**，不存跟随态：表里没有这条会话 = 跟随全局采集开关。写成「每条会话都落一个
- * 布尔」会让全局开关失去意义——用户后来改了全局设置，所有老会话还钉在改之前那一档。
- *
- * 采集门是同步调用（每条证据都要过一次），所以整张表**常驻内存**，落盘只在写入时发生。
- */
+export interface SessionContextPreferences {
+  capture?: boolean
+  recall?: boolean
+  pausedSourceIds?: string[]
+}
+
+/** 任务偏好的持久化存储；旧布尔条目继续只控制记忆采集。 */
 export class SessionMemoryCaptureStore {
-  private readonly log = Log.tag('session-memory-capture')
-  private overrides: Nullable<Map<string, boolean>> = null
+  private sessions: Map<string, SessionContextPreferences> | null = null
+  private readonly edits = new Map<string, Map<string, object>>()
 
   constructor(private readonly filePath: string) {}
 
-  /** `null` = 没有覆盖（跟随全局）。 */
   public read(sessionId: string): Nullable<boolean> {
-    const key = sessionId.trim()
-    if (!key) return null
-
-    return this.load().get(key) ?? null
+    return this.readPreferences(sessionId).capture ?? null
   }
 
-  /** 传 `null` 撤销覆盖，回到跟随全局。 */
   public write(sessionId: string, allowed: Nullable<boolean>): void {
+    this.writePreference(sessionId, 'capture', allowed)
+  }
+
+  public readPreferences(sessionId: string): SessionContextPreferences {
+    return structuredClone(this.load().get(sessionId.trim()) ?? {})
+  }
+
+  public writePreference(
+    sessionId: string,
+    kind: 'capture' | 'recall',
+    allowed: Nullable<boolean>
+  ): void {
+    const next = this.readPreferences(sessionId)
+    if (kind === 'recall')
+      next.pausedSourceIds = next.pausedSourceIds?.filter((id) => id !== 'memory.recall')
+    if (allowed === null) delete next[kind]
+    else next[kind] = allowed
+    this.persistPreferences(sessionId, next)
+    this.markEdited(sessionId, kind)
+  }
+
+  public setSourcePaused(sessionId: string, sourceId: string, paused: boolean): void {
+    if (sourceId === 'memory.recall') {
+      this.writePreference(sessionId, 'recall', !paused)
+      return
+    }
+    const next = this.readPreferences(sessionId)
+    const ids = new Set(next.pausedSourceIds ?? [])
+    if (paused) ids.add(sourceId)
+    else ids.delete(sourceId)
+    next.pausedSourceIds = [...ids].sort()
+    this.persistPreferences(sessionId, next)
+    this.markEdited(sessionId, `source:${sourceId}`)
+  }
+
+  public replacePreferences(sessionId: string, preferences: SessionContextPreferences): void {
+    this.persistPreferences(sessionId, preferences)
+    for (const field of ['capture', 'recall', 'pausedSourceIds']) this.markEdited(sessionId, field)
+  }
+
+  /** 交接只继承目标任务未主动修改的设置；显式恢复默认也算一次用户选择。 */
+  public prepareInheritance(sessionId: string): (inherited: SessionContextPreferences) => void {
+    const key = sessionId.trim()
+    const initial = this.readPreferences(key)
+    const initialEdits = new Map(this.edits.get(key))
+    return (inherited) => {
+      const current = this.readPreferences(key)
+      const edits = this.edits.get(key) ?? new Map<string, object>()
+      const changed = (field: string): boolean => edits.get(field) !== initialEdits.get(field)
+      const next = structuredClone(inherited)
+      for (const field of ['capture', 'recall'] as const) {
+        if (Object.hasOwn(initial, field) || changed(field)) {
+          if (Object.hasOwn(current, field)) next[field] = current[field]
+          else delete next[field]
+        }
+      }
+      const paused = new Set([
+        ...(inherited.pausedSourceIds ?? []),
+        ...(initial.pausedSourceIds ?? []),
+      ])
+      if (changed('pausedSourceIds')) {
+        paused.clear()
+        for (const sourceId of current.pausedSourceIds ?? []) paused.add(sourceId)
+      } else {
+        for (const field of edits.keys()) {
+          if (!field.startsWith('source:') || !changed(field)) continue
+          const sourceId = field.slice('source:'.length)
+          if (current.pausedSourceIds?.includes(sourceId)) paused.add(sourceId)
+          else paused.delete(sourceId)
+        }
+      }
+      // memory.recall的旧暂停键与新的独立记忆开关共用同一选择，不能互相覆盖。
+      if (Object.hasOwn(initial, 'recall') || changed('recall')) paused.delete('memory.recall')
+      if (paused.size || inherited.pausedSourceIds || current.pausedSourceIds)
+        next.pausedSourceIds = [...paused].sort()
+      else delete next.pausedSourceIds
+      this.persistPreferences(key, next)
+    }
+  }
+
+  private markEdited(sessionId: string, field: string): void {
+    const key = sessionId.trim()
+    const edits = this.edits.get(key) ?? new Map<string, object>()
+    edits.set(field, {})
+    this.edits.set(key, edits)
+  }
+
+  private persistPreferences(sessionId: string, preferences: SessionContextPreferences): void {
     const key = sessionId.trim()
     if (!key) return
-
-    const overrides = this.load()
-    if (allowed === null) {
-      if (!overrides.delete(key)) return
-    } else {
-      if (overrides.get(key) === allowed) return
-      overrides.set(key, allowed)
-    }
-    this.persist(overrides)
+    const next = new Map(this.load())
+    next.set(key, structuredClone(preferences))
+    // 写盘成功后才发布内存状态，保存失败不能呈现为偏好已持久化。
+    writeJsonFileAtomicallySync(
+      this.filePath,
+      { version: 2, sessions: Object.fromEntries(next) },
+      {
+        space: 2,
+        trailingNewline: true,
+      }
+    )
+    this.sessions = next
   }
 
-  /**
-   * 采集门读的就是这里：没有覆盖时回 `true`，把「记不记」交还给全局开关求合取。
-   * 绝不在这里读全局配置——两个门各答各的问题，合并会让「跟随」这一档消失。
-   */
   public isCaptureAllowed(sessionId: string): boolean {
     return this.read(sessionId) ?? true
   }
 
-  private load(): Map<string, boolean> {
-    if (this.overrides) return this.overrides
+  public isRecallAllowed(sessionId: string): boolean {
+    const preferences = this.readPreferences(sessionId)
+    return preferences.recall !== false && !preferences.pausedSourceIds?.includes('memory.recall')
+  }
 
-    this.overrides = new Map()
+  private load(): Map<string, SessionContextPreferences> {
+    if (this.sessions) return this.sessions
+    this.sessions = new Map()
     try {
       const parsed: unknown = JSON.parse(readFileSync(this.filePath, 'utf8'))
-      if (isObject(parsed)) {
-        for (const [sessionId, allowed] of Object.entries(parsed)) {
-          if (typeof allowed === 'boolean') this.overrides.set(sessionId, allowed)
+      if (!parsed || typeof parsed !== 'object') return this.sessions
+      const root = parsed as Record<string, unknown>
+      const entries =
+        root.version === 2 && root.sessions && typeof root.sessions === 'object'
+          ? root.sessions
+          : root
+      for (const [sessionId, value] of Object.entries(entries)) {
+        if (typeof value === 'boolean') this.sessions.set(sessionId, { capture: value })
+        else if (value && typeof value === 'object') {
+          const item = value as Record<string, unknown>
+          this.sessions.set(sessionId, {
+            ...(typeof item.capture === 'boolean' ? { capture: item.capture } : {}),
+            ...(typeof item.recall === 'boolean' ? { recall: item.recall } : {}),
+            ...(Array.isArray(item.pausedSourceIds)
+              ? {
+                  pausedSourceIds: [
+                    ...new Set(
+                      item.pausedSourceIds.filter(
+                        (id): id is string =>
+                          typeof id === 'string' && id.length > 0 && id.length <= 160
+                      )
+                    ),
+                  ],
+                }
+              : {}),
+          })
         }
       }
     } catch {
-      // arch-guard:silent-catch-ok 首次启动或文件损坏时按「全部跟随全局」起步，不阻塞采集链路。
+      // arch-guard:silent-catch-ok 偏好文件缺失或格式损坏时沿用既有默认设置。
     }
-    return this.overrides
-  }
-
-  private persist(overrides: Map<string, boolean>): void {
-    try {
-      writeJsonFileAtomicallySync(this.filePath, Object.fromEntries(overrides), {
-        space: 2,
-        trailingNewline: true,
-      })
-    } catch (error) {
-      this.log.warn('会话记忆开关写盘失败', error)
-    }
+    return this.sessions
   }
 }

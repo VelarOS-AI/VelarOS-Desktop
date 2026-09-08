@@ -12,7 +12,9 @@ import type {
 } from '@velaros-ai/agent/protocol'
 import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model/contracts'
 import type {
-  ChatInputManualTestPromptOption, ChatInputSkillDetailHandler, } from '@velaros-ai/ui/conversation/composer'
+  ChatInputManualTestPromptOption,
+  ChatInputSkillDetailHandler,
+} from '@velaros-ai/ui/conversation/composer'
 
 import type { ChatConfig } from '@velaros/ipc'
 
@@ -44,7 +46,10 @@ export interface UseChatPageComposerSurfaceParams {
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   queuedMessages: ChatMessage[]
   runtime: ChatRuntimeState
-  sendMessage: (submission: ChatComposerSubmission) => Promise<void>
+  sendMessage: (
+    submission: ChatComposerSubmission,
+    options?: { sessionId?: LooseOptional<string> }
+  ) => Promise<boolean>
   startNewChat?: (options?: StartNewChatOptions) => string
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   /** 产品表面强制选中的 capability Skill；仅对非纯聊天轮次生效。 */

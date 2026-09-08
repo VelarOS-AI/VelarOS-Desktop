@@ -5,8 +5,8 @@ import { describe, test } from 'node:test'
 
 import type { AppUpdater, UpdateCheckResult, UpdateInfo } from 'electron-updater'
 
-
 import { DesktopUpdateService } from '../../../../../src/main/updates/DesktopUpdateService'
+import { ReleaseFeedServer } from '../../../../../src/main/updates/ReleaseFeedServer'
 import type {
   CurrentSoftwareReleaseArtifact,
   ResolvedSoftwareReleaseCatalog,
@@ -264,4 +264,129 @@ void describe('DesktopUpdateService', () => {
     assert.equal(updater.allowPrerelease, true)
     await service.dispose()
   })
+})
+
+void test('a catalog received after disposal cannot start or publish a new update feed', async () => {
+  const { source, catalog } = createReleaseSource()
+  let release!: (value: ResolvedSoftwareReleaseCatalog) => void
+  const pendingCatalog = new Promise<ResolvedSoftwareReleaseCatalog>((resolve) => {
+    release = resolve
+  })
+  const updater = new FakeUpdater()
+  const service = new DesktopUpdateService(
+    {
+      ...source,
+      getCurrentSoftwareReleases: () => pendingCatalog,
+    },
+    updater as unknown as AppUpdater,
+    {
+      channel: 'stable',
+      currentVersion: '0.1.7',
+      isPackaged: true,
+      platform: 'darwin',
+      arch: 'arm64',
+    }
+  )
+  const checking = service.checkForUpdates()
+  try {
+    await service.dispose()
+    const disposedState = service.getState()
+    release(catalog)
+    await checking
+    assert.equal(updater.feedUrl, '')
+    assert.deepEqual(service.getState(), disposedState)
+  } finally {
+    release(catalog)
+    await checking.catch(() => undefined)
+    await service.dispose()
+  }
+})
+
+void test('disposal waits for an already listening feed and closes it before sharing completion', async () => {
+  const { source } = createReleaseSource()
+  let release!: () => void
+  const allowed = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let listening!: (url: string) => void
+  const ready = new Promise<string>((resolve) => {
+    listening = resolve
+  })
+  const originalListen = ReleaseFeedServer.prototype.listen
+  ReleaseFeedServer.prototype.listen = async function () {
+    const url = await originalListen.call(this)
+    listening(url)
+    await allowed
+    return url
+  }
+  const updater = new FakeUpdater()
+  const service = new DesktopUpdateService(source, updater as unknown as AppUpdater, {
+    channel: 'stable',
+    currentVersion: '0.1.7',
+    isPackaged: true,
+    platform: 'darwin',
+    arch: 'arm64',
+  })
+  const checking = service.checkForUpdates()
+  try {
+    const url = await ready
+    let disposed = false
+    const closing = service.dispose()
+    assert.equal(service.dispose(), closing)
+    void closing.then(() => {
+      disposed = true
+    })
+    await Promise.resolve()
+    assert.equal(disposed, false)
+    release()
+    await closing
+    await checking
+    assert.equal(updater.feedUrl, '')
+    await assert.rejects(fetch(`${url}latest-mac.yml`, { signal: AbortSignal.timeout(1_000) }))
+    assert.throws(() => service.checkForUpdates(), { code: 'UNAVAILABLE' })
+    assert.throws(() => service.downloadUpdate(), { code: 'UNAVAILABLE' })
+    assert.throws(() => service.restartToUpdate(), { code: 'UNAVAILABLE' })
+  } finally {
+    release()
+    await checking.catch(() => undefined)
+    await service.dispose()
+    ReleaseFeedServer.prototype.listen = originalListen
+  }
+})
+
+void test('late updater errors are consumed without state changes while its admitted check settles', async () => {
+  const { source } = createReleaseSource()
+  const updater = new FakeUpdater()
+  let entered!: () => void
+  const checkingStarted = new Promise<void>((resolve) => {
+    entered = resolve
+  })
+  let fail!: (error: Error) => void
+  updater.checkForUpdates = () => {
+    entered()
+    return new Promise<UpdateCheckResult>((_resolve, reject) => {
+      fail = reject
+    })
+  }
+  const service = new DesktopUpdateService(source, updater as unknown as AppUpdater, {
+    channel: 'stable',
+    currentVersion: '0.1.7',
+    isPackaged: true,
+    platform: 'darwin',
+    arch: 'arm64',
+  })
+  const checking = service.checkForUpdates()
+  await checkingStarted
+  await service.dispose()
+  const disposedState = service.getState()
+  const error = new Error('check completed after shutdown')
+  try {
+    assert.doesNotThrow(() => updater.emit('error', error))
+  } finally {
+    fail(error)
+    await checking
+  }
+  assert.deepEqual(service.getState(), disposedState)
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  assert.equal(updater.listenerCount('error'), 0)
 })

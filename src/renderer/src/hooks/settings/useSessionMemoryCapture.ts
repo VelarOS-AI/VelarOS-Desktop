@@ -1,50 +1,110 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { SessionMemoryCaptureState } from '@velaros/ipc'
 
+import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
 interface SessionMemoryCaptureControl {
   state: Nullable<SessionMemoryCaptureState>
   pending: boolean
-  /**
-   * 勾上 = 允许自动记忆，取消 = 本会话不记。
-   *
-   * 「跟随全局」不是第三个可点的档：用户点的永远是「要 / 不要」，只有当这个选择与全局一致时
-   * 才把覆盖撤掉（写 `null`）——这样后来改全局设置，没被单独指定过的会话会跟着走。
-   */
+  error: Nullable<string>
+  setRecallEnabled: (enabled: boolean) => Promise<void>
+  /** 选择与全局默认一致时清除会话覆盖值。 */
   setEnabled: (enabled: boolean) => Promise<void>
 }
 
-/** 单条会话的「自动记忆」开关；默认跟随全局采集开关。 */
+/** 当前任务独立选择是否使用已有记忆、是否保存本次会话。 */
 export function useSessionMemoryCapture(sessionId: string): SessionMemoryCaptureControl {
-  const [state, setState] = useState<Nullable<SessionMemoryCaptureState>>(null)
-  const [pending, setPending] = useState(false)
+  const { t } = useI18n()
+  const scope = useMemo(() => ({ sessionId, request: 0, active: true }), [sessionId])
+  const currentScope = useRef(scope)
+  currentScope.current = scope
+  const [view, setView] = useState<{
+    scope: typeof scope
+    state: Nullable<SessionMemoryCaptureState>
+    pending: boolean
+    error: Nullable<string>
+  }>({ scope, state: null, pending: false, error: null })
+  const currentView =
+    view.scope === scope ? view : { scope, state: null, pending: false, error: null }
 
   useEffect(() => {
-    let active = true
-    void rendererIpc.settings.getSessionMemoryCapture(sessionId).then((result) => {
-      if (active) setState(result.ok ? result.data : null)
+    scope.active = true
+    const refresh = async (): Promise<void> => {
+      const request = ++scope.request
+      try {
+        const result = await rendererIpc.settings.getSessionMemoryCapture(sessionId)
+        if (scope.active && currentScope.current === scope && request === scope.request)
+          setView((previous) => ({
+            scope,
+            state: result.ok ? result.data : null,
+            pending: previous.scope === scope && previous.pending,
+            error: result.ok ? null : result.error.message,
+          }))
+      } catch (cause) {
+        if (scope.active && currentScope.current === scope && request === scope.request)
+          setView({
+            scope,
+            state: null,
+            pending: false,
+            error: cause instanceof Error ? cause.message : t('chat.sessionMemoryUpdateFailed'),
+          })
+      }
+    }
+    void refresh()
+    const unsubscribe = rendererIpc.chat.onTurnContextChanged((event) => {
+      if (event.sessionId === sessionId) void refresh()
     })
     return () => {
-      active = false
+      scope.active = false
+      unsubscribe()
     }
-  }, [sessionId])
+  }, [scope, sessionId, t])
 
-  const setEnabled = useCallback(
-    async (enabled: boolean): Promise<void> => {
-      setPending(true)
+  const update = useCallback(
+    async (kind: 'capture' | 'recall', enabled: boolean): Promise<void> => {
+      const request = ++scope.request
+      const state = view.scope === scope ? view.state : null
+      const globalEnabled =
+        (kind === 'recall' ? state?.globalRecallEnabled : state?.globalEnabled) ?? true
+      setView({ scope, state, pending: true, error: null })
       try {
-        const globalEnabled = state?.globalEnabled ?? true
-        const override = enabled === globalEnabled ? null : enabled
-        const result = await rendererIpc.settings.setSessionMemoryCapture(sessionId, override)
-        if (result.ok) setState(result.data)
+        const result = await rendererIpc.settings.setSessionMemoryCapture(
+          sessionId,
+          enabled === globalEnabled ? null : enabled,
+          kind
+        )
+        if (scope.active && currentScope.current === scope && request === scope.request)
+          setView({
+            scope,
+            state: result.ok ? result.data : state,
+            pending: false,
+            error: result.ok ? null : result.error.message,
+          })
+      } catch (cause) {
+        if (scope.active && currentScope.current === scope)
+          setView({
+            scope,
+            state,
+            pending: false,
+            error: cause instanceof Error ? cause.message : t('chat.sessionMemoryUpdateFailed'),
+          })
       } finally {
-        setPending(false)
+        if (scope.active && currentScope.current === scope)
+          setView((previous) =>
+            previous.scope === scope ? { ...previous, pending: false } : previous
+          )
       }
     },
-    [sessionId, state?.globalEnabled]
+    [scope, sessionId, view, t]
   )
 
-  return { state, pending, setEnabled }
+  return {
+    state: currentView.state,
+    pending: currentView.pending,
+    error: currentView.error,
+    setEnabled: (enabled) => update('capture', enabled),
+    setRecallEnabled: (enabled) => update('recall', enabled),
+  }
 }

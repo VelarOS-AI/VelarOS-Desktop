@@ -1,5 +1,4 @@
 import { BrowserToolContext } from '@mods/browser/main/context/BrowserTools'
-import { requireMemoryBackendVerb } from '@mods/memory/main/BackendVerbs'
 import { resolveDesktopMemoryScope } from '@mods/memory/main/DesktopMemoryScope'
 import { ProjectToolContextBuilder } from '@mods/project/main/context/ProjectTools'
 import type {
@@ -81,13 +80,10 @@ import type {
 import type { AgentRoleResolution } from '../AgentRoleEngine'
 
 import { ComputerToolContext } from './ComputerTools'
-import {
-  resolveConfirmationRiskScope,
-  resolveReusableConfirmationKey,
-  resolveRiskScopeToRemember,
-  shouldAutoApproveToolConfirmation,
-} from './ToolConfirmationPolicy'
+import { createSessionMemoryToolApi } from './SessionMemoryTools'
+import { shouldAutoApproveToolConfirmation } from './ToolConfirmationPolicy'
 import { resolveUnattendedConfirmationRejection } from './UnattendedToolPolicy'
+import { createTaskApprovalPort } from '@velaros-ai/agent/tool-contract'
 
 interface CodingContextSignals {
   /** 当前工作区根路径。 */
@@ -146,6 +142,9 @@ interface BuildToolContextArgs {
    * 各写各的库、互相召不回——一个看起来在工作的分裂产品。
    */
   memoryStoreBackend: MemoryStoreBackend
+  /** 每次操作读取会话偏好，运行中的工具同样遵守即时变更。 */
+  isSessionMemoryReadAllowed?: (sessionId: string) => boolean
+  isSessionMemoryWriteAllowed?: (sessionId: string) => boolean
   /** 知识领域服务。 */
   knowledgeDomainService: KnowledgeDomain
   /** 系统设置里禁用的工具名。 */
@@ -295,20 +294,6 @@ class ToolContextBuilder {
     })
   }
 
-  private recordVisibleConfirmationCard(codingSession: ToolCodingSessionApi): void {
-    codingSession.recordConfirmationCard?.()
-  }
-
-  private recordApprovedRiskScope(
-    codingSession: ToolCodingSessionApi,
-    options?: ToolConfirmationDecisionOptions
-  ): void {
-    const riskScope = resolveRiskScopeToRemember(options)
-    if (!riskScope) return
-
-    codingSession.grantConfirmedRiskScope?.(riskScope)
-  }
-
   private buildSessionExecutionApi(
     execution: LooseOptional<ToolExecutionApi>,
     codingSession: ToolCodingSessionApi,
@@ -316,98 +301,27 @@ class ToolContextBuilder {
     unattended: boolean
   ): Nullable<ToolExecutionApi> {
     if (!execution) return null
-
-    const pendingConfirmations = new Map<string, Promise<void>>()
-    const pendingConfirmationDecisions = new Map<
-      string,
-      ReturnType<ToolExecutionApi['awaitConfirmationDecision']>
-    >()
-
-    // 标准开放模式只自动放行显式低风险和已确认同类风险；其它模式在同一入口调整确认强度。
+    const approval = createTaskApprovalPort(execution, codingSession, {
+      shouldAutoApprove: (options) =>
+        this.shouldAutoApproveConfirmation(
+          codingSession,
+          permissionConfirmationMode,
+          unattended,
+          options
+        ),
+      rejectionReason: (options) =>
+        resolveUnattendedConfirmationRejection(unattended, options)?.reason ?? null,
+    })
     return {
       ...execution,
+      ...approval,
       awaitUserInput: async (question, abortSignal) => {
-        if (unattended) {
+        if (unattended)
           throw new AppError(
             'PERMISSION',
             '后台定时任务不能等待用户输入；请在当前上下文内完成或明确报告阻塞原因。'
           )
-        }
         return execution.awaitUserInput(question, abortSignal)
-      },
-      awaitConfirmation: async (message, abortSignal, options) => {
-        const unattendedRejection = resolveUnattendedConfirmationRejection(unattended, options)
-        if (unattendedRejection) {
-          throw new AppError('PERMISSION', unattendedRejection.reason, undefined, {
-            riskScope: resolveConfirmationRiskScope(options),
-          })
-        }
-        if (
-          this.shouldAutoApproveConfirmation(
-            codingSession,
-            permissionConfirmationMode,
-            unattended,
-            options
-          )
-        )
-          return
-
-        const reusableKey = resolveReusableConfirmationKey(options)
-        const pending = reusableKey ? pendingConfirmations.get(reusableKey) : null
-        if (pending) return pending
-
-        const confirmation = (async () => {
-          try {
-            this.recordVisibleConfirmationCard(codingSession)
-            await execution.awaitConfirmation(message, abortSignal, options)
-            this.recordApprovedRiskScope(codingSession, options)
-          } finally {
-            if (reusableKey) pendingConfirmations.delete(reusableKey)
-          }
-        })()
-        if (reusableKey) pendingConfirmations.set(reusableKey, confirmation)
-        return confirmation
-      },
-      awaitConfirmationDecision: async (message, abortSignal, options) => {
-        const unattendedRejection = resolveUnattendedConfirmationRejection(unattended, options)
-        if (unattendedRejection)
-          return {
-            approved: false,
-            message: unattendedRejection.reason,
-            autoApproved: false,
-          }
-        if (
-          this.shouldAutoApproveConfirmation(
-            codingSession,
-            permissionConfirmationMode,
-            unattended,
-            options
-          )
-        )
-          return {
-            approved: true,
-            message: null,
-            autoApproved: true,
-          }
-
-        const reusableKey = resolveReusableConfirmationKey(options)
-        const pending = reusableKey ? pendingConfirmationDecisions.get(reusableKey) : null
-        if (pending) return pending
-
-        const decision = (async () => {
-          try {
-            this.recordVisibleConfirmationCard(codingSession)
-            const result = await execution.awaitConfirmationDecision(message, abortSignal, options)
-            if (result.approved) {
-              this.recordApprovedRiskScope(codingSession, options)
-            }
-            return result
-          } finally {
-            if (reusableKey) pendingConfirmationDecisions.delete(reusableKey)
-          }
-        })()
-        if (reusableKey) pendingConfirmationDecisions.set(reusableKey, decision)
-        return decision
       },
     }
   }
@@ -562,51 +476,13 @@ class ToolContextBuilder {
       searchKnowledge: (query, options) =>
         args.knowledgeDomainService.searchKnowledge(query, options),
     } satisfies ToolContext['knowledge']
-    const memory = {
-      // 后端自述是工具分档措辞与返回字段的唯一依据（见 Memory.tool.ts）：工具契约本身后端无关，
-      // 但「这条记忆现在就能召回还是要等整理」必须按真实后端回答，不能对所有后端说树档的话。
-      describeBackend: () => ({
-        id: args.memoryStoreBackend.descriptor.id,
-        verbs: args.memoryStoreBackend.descriptor.verbs,
-      }),
-      // 工具只入队记忆，不在调用内同步触发整理：整理交给后台调度器（受「后台记忆生长」开关
-      // 门控）和下一次会话采集的批量续跑，避免 memory:save 绕过开关并阻塞工具调用。
-      // 走 captureBatch 而不是 capture，正是为了带上 `consolidate: false`——窄端口只在批量
-      // 动词上暴露这个选项，单条 capture 会落回后端默认（树档默认即时整理）。
-      captureEvidence: async (input) => {
-        const batch = await args.memoryStoreBackend.captureBatch([input], { consolidate: false })
-        const evidence = batch.evidence[0]
-        if (!evidence) throw new AppError('INTERNAL', '记忆写入未返回证据记录。')
-        return { evidence, inserted: batch.insertedCount > 0 }
-      },
-      recall: (query, options) => args.memoryStoreBackend.recall(query, options),
-      getMemory: (memoryId) => args.memoryStoreBackend.getItem(memoryId),
-      getTreeState: () => args.memoryDomainService.getTreeState(),
-      getTreeStateAtVersion: (version) => args.memoryDomainService.getTreeStateAtVersion(version),
-      verifyTreeIntegrity: () => args.memoryDomainService.verifyTreeIntegrity(),
-      getDiagnostics: () => args.memoryDomainService.getDiagnostics(),
-      runDream: (options) => args.memoryDomainService.runDream(options),
-      archiveMemory: (memoryId) =>
-        requireMemoryBackendVerb(
-          args.memoryStoreBackend,
-          'archive',
-          (backend) => backend.archive
-        )(memoryId),
-      // govern 走**后端**而不是树领域：默认文件后端没有证据可用性状态机，直连树领域等于对着
-      // 一个没在跑的库写状态——调用方看到「成功」，用户的记忆一条也没被排除。
-      setEvidenceEligibility: (evidenceId, state) =>
-        requireMemoryBackendVerb(
-          args.memoryStoreBackend,
-          'govern',
-          (backend) => backend.governEvidenceEligibility
-        )(evidenceId, state),
-      setSessionEvidenceEligibility: (governedSessionId, state) =>
-        requireMemoryBackendVerb(
-          args.memoryStoreBackend,
-          'govern',
-          (backend) => backend.governSourceEligibility
-        )(governedSessionId, state),
-    } satisfies ToolContext['memory']
+    const memory = createSessionMemoryToolApi({
+      memoryDomainService: args.memoryDomainService,
+      memoryStoreBackend: args.memoryStoreBackend,
+      isReadAllowed: () => args.isSessionMemoryReadAllowed?.(sessionId) ?? true,
+      isWriteAllowed: () => args.isSessionMemoryWriteAllowed?.(sessionId) ?? true,
+      abortSignal: args.abortController.signal,
+    })
     const getConversationService = () =>
       args.contextRetrievalService ?? this.contextRetrievalService
     const getActiveContextWorkspaceRoot = (): Nullable<string> => {

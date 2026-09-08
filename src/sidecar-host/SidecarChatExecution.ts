@@ -1,6 +1,7 @@
 import {
   type AuthGatePort,
   ChatMessageHelper,
+  ChatKernelSessionBridge,
   ExecutionService,
   type SoloExecutionAgentRunner,
   SoloExecutionService,
@@ -82,6 +83,8 @@ interface SidecarChatExecutionDomain {
   readonly executionService: ExecutionService
   /** 一次发送的唯一入口；内部 new 出 `ChatStreamBridge` 与 `ExecutionEventBus`。 */
   readonly executionCoordinator: ChatExecutionCoordinator
+  /** 与标准发送入口共用准入、排队、取消及完成回执。 */
+  readonly sessionBridge: ChatKernelSessionBridge<BrowserWindow>
   /** 交给协调器的流目标令牌（不是窗口，见 HeadlessStreamTarget 头注）。 */
   readonly streamTarget: BrowserWindow
   /** 重放读取面；与流桥写入的是同一个进程级单例。 */
@@ -180,6 +183,7 @@ function composeSidecarChatExecution(
     authGate,
     executionCoordinator,
     executionService,
+    sessionBridge: new ChatKernelSessionBridge({ executionCoordinator, executionService }),
     snapshotStore: chatStreamSnapshotStore,
     streamTarget: resolveHeadlessStreamTarget(),
   }

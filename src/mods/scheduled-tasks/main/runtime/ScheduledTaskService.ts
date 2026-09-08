@@ -68,6 +68,7 @@ const MaxRunHistoryLimit = 100
 const MinIntervalMs = 60_000
 const MinutesPerDay = 24 * 60
 const TerminatedRunDetail = '定时任务运行已被终止。'
+const InterruptedRunDetail = '上次运行的最终状态未确认，自动调度已暂停。请检查已发生的结果后，选择立即运行或重新启用任务。'
 
 interface ScheduledTaskExecutionMetadata {
   space: WorkspaceSpaceKind
@@ -122,6 +123,7 @@ export class ScheduledTaskService {
   private readonly inFlightControllers = new Map<string, AbortController>()
   private readonly inFlightRuns = new Map<string, Promise<ScheduledTaskRun>>()
   private readonly deletingTasks = new Set<string>()
+  private readonly rescheduledRuns = new Set<string>()
   private readonly stream: UnattendedTaskChatStreamSink | undefined
   private readonly transcriptStore: Nullable<ScheduledTaskTranscriptStore>
   private readonly ledgerStore: Nullable<Pick<ScheduledTaskLedgerStore, 'delete'>>
@@ -131,9 +133,14 @@ export class ScheduledTaskService {
   private readonly sessionAccess: Pick<CloudSessionAccess, 'authenticated' | 'assertAuthenticated'>
   private tickLease: Nullable<TimerLease> = null
   private ticking = false
+  private schedulingPaused = false
+  private stopped = false
+  private scheduleGeneration = 0
+  private recoveredInterruptedRuns = false
   private readonly taskFinishedListeners = new Set<
     (task: ScheduledTask, run: ScheduledTaskRun) => void
   >()
+  private readonly tasksChangedListeners = new Set<(taskIds: string[]) => void>()
 
   constructor(
     private readonly repository: ScheduledTaskStore,
@@ -153,7 +160,9 @@ export class ScheduledTaskService {
 
   /** 启动周期 tick；幂等。 */
   public start(): void {
-    if (this.tickLease || !this.sessionAccess.authenticated) return
+    if (this.stopped || this.tickLease || !this.sessionAccess.authenticated) return
+    this.recoverInterruptedRuns()
+    this.schedulingPaused = false
     this.tickLease = this.timers.every(this.tickIntervalMs, () => {
       void this.tick()
     })
@@ -166,8 +175,15 @@ export class ScheduledTaskService {
     return () => this.taskFinishedListeners.delete(listener)
   }
 
+  public subscribeTasksChanged(listener: (taskIds: string[]) => void): () => void {
+    this.tasksChangedListeners.add(listener)
+    return () => this.tasksChangedListeners.delete(listener)
+  }
+
   /** 暂停 tick 并中止在跑任务；保留计时器作用域，后续登录可恢复。 */
   public pause(reason = TerminatedRunDetail): void {
+    this.schedulingPaused = true
+    this.scheduleGeneration++
     this.tickLease?.cancel()
     this.tickLease = null
     for (const controller of this.inFlightControllers.values()) {
@@ -178,6 +194,7 @@ export class ScheduledTaskService {
   /** 永久停止调度器并释放计时器。 */
   public stop(): void {
     this.pause()
+    this.stopped = true
     this.timers.dispose()
   }
 
@@ -237,6 +254,7 @@ export class ScheduledTaskService {
     }
     this.repository.upsertTask(task)
     this.stream?.reopenSession?.(`${ScheduledTaskSessionPrefix}${task.id}`)
+    this.emitTasksChanged([task.id])
     return task
   }
 
@@ -284,6 +302,8 @@ export class ScheduledTaskService {
       updatedAt: now,
     }
     this.repository.upsertTask(updated)
+    if (scheduleChanged && this.inFlightControllers.has(input.id)) this.rescheduledRuns.add(input.id)
+    this.emitTasksChanged([input.id])
     return updated
   }
 
@@ -301,6 +321,7 @@ export class ScheduledTaskService {
       this.ledgerStore?.delete(id)
       // 删除任务后其运行历史一并消失，对应 transcript 文件成为孤儿，顺手清理。
       this.pruneTranscripts()
+      this.emitTasksChanged([id])
     } finally {
       this.deletingTasks.delete(id)
     }
@@ -308,12 +329,20 @@ export class ScheduledTaskService {
 
   /** 读取某次运行的 transcript（供回放）；存储未注入或不存在时返回 null。 */
   public loadRunTranscript(runId: string): Nullable<ScheduledTaskRunTranscript> {
-    return this.transcriptStore?.load(runId) ?? null
+    const transcript = this.transcriptStore?.load(runId) ?? null
+    if (!transcript) return null
+    const run = this.repository.listRuns(transcript.taskId, MaxRunHistoryLimit)
+      .find((candidate) => candidate.id === runId)
+    // 运行账本的恢复状态优先；transcript 修复写入失败也不能回放成仍在运行或已完成。
+    return run?.status === 'interrupted'
+      ? { ...transcript, status: run.status, finishedAt: null, detail: run.detail }
+      : transcript
   }
 
   /** 手动立即触发一次（不改变既有调度节奏之外的语义，仍会推进 nextRunAt）。 */
   public async runNow(id: string): Promise<ScheduledTaskRun> {
     this.sessionAccess.assertAuthenticated()
+    this.recoverInterruptedRuns()
     const task = this.requireTask(id)
     return this.fireTask(task)
   }
@@ -323,12 +352,16 @@ export class ScheduledTaskService {
     const controller = this.inFlightControllers.get(id)
     if (!controller) return false
     if (!controller.signal.aborted) controller.abort(TerminatedRunDetail)
+    this.emitTasksChanged([id])
     return true
   }
 
   /** 扫描并串行触发当前所有到期任务；返回本次触发产生的运行记录。 */
   public async runDueTasks(): Promise<ScheduledTaskRun[]> {
     this.sessionAccess.assertAuthenticated()
+    if (this.schedulingPaused || this.stopped) return []
+    this.recoverInterruptedRuns()
+    const generation = this.scheduleGeneration
     const now = this.now()
     const due = this.repository
       .listTasks()
@@ -336,6 +369,8 @@ export class ScheduledTaskService {
     const runs: ScheduledTaskRun[] = []
     // 串行触发，避免一个 tick 内多个任务同时抢占模型/资源。
     for (const task of due) {
+      // pause 后即使立即恢复，旧批次也不能借用新一代调度器的准入。
+      if (generation !== this.scheduleGeneration || this.schedulingPaused || this.stopped) break
       const latest = this.repository.getTask(task.id)
       if (!latest || this.deletingTasks.has(task.id) || !isScheduledTaskDue(latest, this.now()))
         continue
@@ -356,8 +391,36 @@ export class ScheduledTaskService {
     }
   }
 
+  /** 重启后的旧执行没有可证明的终态；保留证据并暂停，不能自动重放可能已有副作用的任务。 */
+  private recoverInterruptedRuns(): void {
+    if (this.recoveredInterruptedRuns) return
+    for (const task of this.repository.listTasks()) {
+      if (this.inFlightControllers.has(task.id)) continue
+      const unfinished = this.repository.listRuns(task.id, MaxRunHistoryLimit)
+        .filter((run) => run.finishedAt === null && run.status !== 'interrupted')
+      if (unfinished.length === 0) continue
+      this.repository.upsertTask({
+        ...task, enabled: false, nextRunAt: null, lastRunAt: unfinished[0]!.startedAt,
+        lastRunStatus: 'interrupted', updatedAt: this.now(),
+      })
+      for (const run of unfinished) {
+        this.repository.recordRun({ ...run, status: 'interrupted', detail: InterruptedRunDetail })
+        const transcript = this.transcriptStore?.load(run.id)
+        if (transcript) this.transcriptStore?.save({
+          ...transcript, status: 'interrupted', finishedAt: null, detail: InterruptedRunDetail,
+        })
+      }
+      this.emitTasksChanged([task.id])
+    }
+    this.recoveredInterruptedRuns = true
+  }
+
   private async fireTask(task: ScheduledTask): Promise<ScheduledTaskRun> {
     this.sessionAccess.assertAuthenticated()
+    if (this.schedulingPaused || this.stopped)
+      throw userFacingError('UNAVAILABLE', '定时任务调度器已暂停，当前不能开始新的执行。', {
+        key: 'errors.scheduledTask.schedulerPaused',
+      })
     if (this.inFlightControllers.has(task.id) || this.deletingTasks.has(task.id)) {
       const skipped: ScheduledTaskRun = {
         id: this.idFactory(),
@@ -370,16 +433,20 @@ export class ScheduledTaskService {
           : '上一次执行尚未结束，已跳过本次触发。',
       }
       this.repository.recordRun(skipped)
+      this.emitTasksChanged([task.id])
       return skipped
     }
 
     const running = this.runTask(task)
     this.inFlightRuns.set(task.id, running)
+    this.emitTasksChanged([task.id])
     try {
       return await running
     } finally {
       this.inFlightRuns.delete(task.id)
       this.inFlightControllers.delete(task.id)
+      this.rescheduledRuns.delete(task.id)
+      this.emitTasksChanged([task.id])
     }
   }
 
@@ -393,7 +460,7 @@ export class ScheduledTaskService {
       taskId: task.id,
       startedAt,
       finishedAt: null,
-      status: 'failed',
+      status: 'running',
       detail: null,
     })
 
@@ -436,7 +503,9 @@ export class ScheduledTaskService {
         ...latest,
         lastRunAt: startedAt,
         lastRunStatus: status,
-        nextRunAt: advanceNextRunAt(latest.schedule, latest.enabled, finishedAt),
+        nextRunAt: this.rescheduledRuns.has(task.id)
+          ? latest.nextRunAt
+          : advanceNextRunAt(latest.schedule, latest.enabled, finishedAt),
         updatedAt: finishedAt,
       })
     }
@@ -489,6 +558,13 @@ export class ScheduledTaskService {
         taskId: task.id,
         error: AppError.getMessage(error),
       })
+    }
+  }
+
+  private emitTasksChanged(taskIds: string[]): void {
+    for (const listener of this.tasksChangedListeners) {
+      try { listener(taskIds) }
+      catch (error) { log.warn('定时任务状态变更通知失败', { taskIds, error }) }
     }
   }
 

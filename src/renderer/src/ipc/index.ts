@@ -199,7 +199,14 @@ export const rendererIpc = {
     summarizeSessionForHandoff: (request) =>
       invokeIpc(IpcChannel.Chat_SummarizeForHandoff, request),
     generateChatSuggestions: (request) => invokeIpc(IpcChannel.Chat_GenerateSuggestions, request),
+    onTaskApprovalsChanged: (listener) => onIpc(IpcChannel.Chat_TaskApprovalsChanged, listener),
+    getTaskApprovals: (sessionId) => invokeIpc(IpcChannel.Chat_TaskApprovals, { sessionId }),
+    revokeTaskApproval: (sessionId, id) =>
+      invokeIpc(IpcChannel.Chat_RevokeTaskApproval, { sessionId, id }),
     turnContextPeek: (request) => invokeIpc(IpcChannel.Chat_TurnContextPeek, request),
+    setTurnContextSourcePaused: (request) =>
+      invokeIpc(IpcChannel.Chat_SetTurnContextSourcePaused, request),
+    transferHandoffContext: (request) => invokeIpc(IpcChannel.Chat_TransferHandoffContext, request),
     onTurnContextChanged: (listener) => onIpc(IpcChannel.Chat_TurnContextChanged, listener),
     listFlaggedTasks: (sessionId) => invokeIpc(IpcChannel.Chat_FlaggedTaskList, { sessionId }),
     listAllFlaggedTasks: () => invokeIpc(IpcChannel.Chat_FlaggedTaskListAll),
@@ -396,8 +403,8 @@ export const rendererIpc = {
     excludeSessionFromMemory: (sessionId) => invokeIpc(IpcChannel.Memory_ExcludeSession, sessionId),
     getSessionMemoryCapture: (sessionId) =>
       invokeIpc(IpcChannel.Memory_GetSessionCapture, sessionId),
-    setSessionMemoryCapture: (sessionId, override) =>
-      invokeIpc(IpcChannel.Memory_SetSessionCapture, sessionId, override),
+    setSessionMemoryCapture: (sessionId, override, kind) =>
+      invokeIpc(IpcChannel.Memory_SetSessionCapture, sessionId, override, kind),
     listProviderModels: (request) => invokeIpc(IpcChannel.Model_ListProviderModels, request),
     validateProviderRuntime: (request) =>
       invokeIpc(IpcChannel.Model_ValidateProviderRuntime, request),

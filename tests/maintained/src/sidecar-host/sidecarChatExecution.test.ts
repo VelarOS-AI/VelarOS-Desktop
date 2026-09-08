@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -380,7 +380,7 @@ test('流中途 chat:abort：停在半路、收敛到 aborted 终态、之后不
       )
 
       const aborted = await client.requestOk('abort-1', 'chat:abort', { sessionId })
-      assert.equal(aborted, true, 'chat:abort 对一条在跑的执行应答 true')
+      assert.equal((aborted as { aborted: boolean }).aborted, true, 'chat:abort 对一条在跑的执行应确认 aborted')
 
       await client.waitForPushes(
         (pushes) => hasStateKind(pushes, 'aborted'),
@@ -421,6 +421,24 @@ test('流中途 chat:abort：停在半路、收敛到 aborted 终态、之后不
   } finally {
     await shutdown(sidecar)
   }
+})
+
+test('SIGTERM 等待真实执行终止并落盘恢复终态后退出', { timeout: BootTimeoutMs }, async () => {
+  buildSidecarBundle()
+  const sidecar = await bootScriptedSidecar(Array.from({ length: 40 }, (_, index) => `chunk-${index}`), 100)
+  const client = await SidecarClient.connect(sidecar.port, FakeToken)
+  try {
+    await selectScriptedProvider(client)
+    await client.requestOk('send-shutdown', 'chat:send', scriptedSendRequest('sess-shutdown', '继续输出'))
+    await client.waitForPushes((pushes) => deltaEnvelopes(pushes).length > 0, '执行已开始', BootTimeoutMs)
+    assert.equal(await terminate(sidecar.child), 0)
+    const recoveryFiles = readdirSync(sidecar.dataRoot, { recursive: true })
+      .filter((path): path is string => typeof path === 'string' && path.endsWith('stream-recovery-v1.jsonl'))
+    assert.equal(recoveryFiles.length, 1)
+    const recovery = readFileSync(join(sidecar.dataRoot, recoveryFiles[0]!), 'utf8')
+    assert.match(recovery, /"kind"\s*:\s*"aborted"/u, '进程退出前必须提交实际取消终态')
+    assert.equal(hasStateKind(client.pushes, 'aborted'), true, '摘出口前仍应下行取消终态')
+  } finally { client.close(); await shutdown(sidecar) }
 })
 
 test('分页转录读取：按用户消息边界对齐，loadedFromIndex 即下一页游标', { timeout: BootTimeoutMs }, async () => {

@@ -14,14 +14,11 @@ import type { WithWorkspaceMutationLock } from '../workspaceMutationLock'
 export interface UseChatExecutionActionsOptions {
   locale: AppLocale
   pendingClientRequestRef: { current: Nullable<SerializedMessage[]> }
-  prepareSessionStreamStart: (
-    sessionId: string,
-    options?: PrepareSessionStreamStartOptions
-  ) => void
+  prepareSessionStreamStart: (sessionId: string, options?: PrepareSessionStreamStartOptions) => void
   interruptActiveStream: (
     summary: string,
     options?: { sessionId?: LooseOptional<string> }
-  ) => void
+  ) => Promise<void>
   discardSessionStreamState: (sessionId: string) => void
   enqueueDeferredSubmission: (queued: QueuedChatSubmission) => void
   ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
@@ -38,12 +35,13 @@ export interface UseChatExecutionActionsReturn {
   sendMessage: (
     submission: ChatComposerSubmission,
     options?: { sessionId?: LooseOptional<string> }
-  ) => Promise<void>
+  ) => Promise<boolean>
   resolveConfirmation: (
     approved: boolean,
     rejectionMessage?: LooseOptional<string>,
     options?: {
       sessionId?: LooseOptional<string>
+      confirmationId?: string
       userActionCardResults?: UserActionCardResult[]
     }
   ) => Promise<void>

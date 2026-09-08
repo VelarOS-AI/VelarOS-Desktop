@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
 import type { ChatSessionHandoffSuggestionState } from '../../../../../../src/renderer/src/hooks/chat/runtime/models/chatTypes'
-import { decideExplicitHandoffArm } from '../../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChat/handoffSuggestion.pure'
+import { buildHandoffContinuationPrompt, decideExplicitHandoffArm } from '../../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChat/handoffSuggestion.pure'
 import { enUSMessages } from '../../../../../../src/renderer/src/i18n/messages/en-US'
 import { zhCNMessages } from '../../../../../../src/renderer/src/i18n/messages/zh-CN'
 
@@ -43,5 +43,24 @@ describe('explicit handoff approval-card lifecycle', () => {
     assert.equal(zhCNMessages.chat.handoffSuggestionReject, '拒绝')
     assert.equal(enUSMessages.chat.handoffSuggestionApprove, 'Approve')
     assert.equal(enUSMessages.chat.handoffSuggestionReject, 'Reject')
+  })
+})
+
+describe('current handoff intent', () => {
+  test('current structured goals determine continuation without a stale free-form brief', () => {
+    const prompt = buildHandoffContinuationPrompt({ context: 'Current goal: ship the parser', hasActiveGoal: true,
+      brief: 'Old task: replace the UI', latestRequest: 'Keep the parser API stable', sourceSessionId: 'source' })
+    assert.ok(prompt.includes('ship the parser'))
+    assert.ok(prompt.includes('Keep the parser API stable'))
+    assert.ok(!prompt.includes('replace the UI'))
+  })
+
+  test('ordinary task continuation preserves a sourced goal when the latest request only says continue', () => {
+    const prompt = buildHandoffContinuationPrompt({ context: 'Evidence index: local-ref', hasActiveGoal: false,
+      brief: 'Finish the parser migration and verify the exported API', latestRequest: 'Continue', sourceSessionId: 'source' })
+    assert.ok(prompt.includes('Finish the parser migration'))
+    assert.ok(prompt.includes('source session source'))
+    assert.ok(prompt.includes('latest user revisions'))
+    assert.ok(prompt.includes('Evidence index: local-ref'))
   })
 })

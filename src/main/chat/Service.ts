@@ -1,3 +1,5 @@
+import { userFacingError } from '@shared/errors/UserFacingError'
+import type { TaskApprovalRecord } from '@velaros-ai/agent/protocol'
 import {
   convergeDisabledEngineRuntime,
   type EngineExecutionBinding,
@@ -119,6 +121,8 @@ import { ChatFolderRegistryStore } from '../storage/chat/FolderRegistryStore'
 import type { ChatPayloadStore } from '../storage/chat/PayloadStore'
 import type { ChatStateStore } from '../storage/chat/StateStore'
 
+import type { SessionMemoryCaptureStore } from '@mods/memory/main/storage/SessionMemoryCaptureStore'
+import { transferHandoffContext } from './ContextHandoffTransfer'
 import type { ChatTurnContextFanIn } from './turncontext/FanIn'
 import { ChatAuxiliaryModelTasks, type ChatSuggestionMemorySource } from './ChatAuxiliaryModelTasks'
 import {
@@ -234,6 +238,11 @@ function isRuntimeStatusBusy(status: {
 }
 
 interface ChatServiceOptions {
+  taskApprovals?: {
+    subscribeTaskApprovals(listener: (sessionId: string) => void): () => void
+    getTaskApprovalRecords(sessionId: string): TaskApprovalRecord[]
+    revokeTaskApproval(sessionId: string, id: string): boolean
+  }
   modelResolver: AgentModelResolver
   resolveExecutionChatConfig: ExecutionChatConfigResolver
   thinkingTranslationTimeoutMs?: number
@@ -243,6 +252,7 @@ interface ChatServiceOptions {
   backgroundJobManager?: KernelBackgroundJobManager
   velarHookRuntime?: VelarHookRuntime
   /** 环境回合上下文 fan-in：pre-send peek + accept 后 cursor 提交。 */
+  sessionContextPreferences?: SessionMemoryCaptureStore
   turnContextFanIn?: ChatTurnContextFanIn
   /** 回合开始记忆自动召回：send accept 后异步触发，投递走 turn-context 协议。 */
   memoryTurnRecall?: Pick<MemoryTurnRecallCoordinator, 'notifyUserMessage' | 'recallUserMessage'>
@@ -285,6 +295,7 @@ interface ChatServiceOptions {
  * | hook 检视 | `resolveHook*` / `handleListHookSessions` / `handleLoadSession{Debug,Transcript}` | {@link ChatHookInspectionService} |
  */
 class ChatService {
+  private readonly taskApprovals: ChatServiceOptions['taskApprovals']
   private readonly log = Log.tag('ChatService')
   /** folder 注册表（虚拟文件夹元数据唯一落盘真值）；无状态，直接内部持有。 */
   private readonly folderRegistryStore = new ChatFolderRegistryStore()
@@ -293,6 +304,7 @@ class ChatService {
   private readonly hookInspection: ChatHookInspectionService
   private readonly sessionExecutionResolver: SessionExecutionResolver
   private readonly velarHookRuntime: Nullable<VelarHookRuntime>
+  private readonly sessionContextPreferences: Nullable<SessionMemoryCaptureStore>
   private readonly turnContextFanIn: Nullable<ChatTurnContextFanIn>
   private readonly memoryTurnRecall: Nullable<
     Pick<MemoryTurnRecallCoordinator, 'notifyUserMessage' | 'recallUserMessage'>
@@ -335,6 +347,7 @@ class ChatService {
     private readonly configService: ConfigService,
     options: ChatServiceOptions
   ) {
+    this.taskApprovals = options.taskApprovals
     this.auxiliaryModelTasks = new ChatAuxiliaryModelTasks(
       configService,
       toNullable(options.memorySuggestionSource),
@@ -353,6 +366,7 @@ class ChatService {
         toNullable(this.sessionLedgerReadAssembler?.telemetrySnapshot()),
     })
     this.velarHookRuntime = toNullable(options.velarHookRuntime)
+    this.sessionContextPreferences = toNullable(options.sessionContextPreferences)
     this.turnContextFanIn = toNullable(options.turnContextFanIn)
     this.memoryTurnRecall = toNullable(options.memoryTurnRecall)
     this.isEngineRuntimeEnabled = options.isEngineRuntimeEnabled ?? (() => false)
@@ -422,14 +436,13 @@ class ChatService {
       })
       onSubmitted?.(submission.completed)
     }
-    // 环境回合上下文：renderer 冻结的 receipt 在 accept 后立即提交（整向量幂等），
-    // 保证 run 第一轮的 mid-run peek 不会重复投递已冻结进消息的 delta。
-    if (payload.turnContextReceipt) {
-      this.turnContextFanIn?.commit(payload.sessionId, payload.turnContextReceipt.observedThrough)
-    }
-    this.memoryEvidenceBridge?.captureUserMessage(this.toMemoryUserMessageEvent(payload))
 
-    const submission = runtime.submit(win, payload)
+    // 由运行时在准入成功、开始执行前同步确认；准入失败时保留待投递事件，
+    // 首轮 mid-run peek 也不会重复投递已经冻结进用户消息的 delta。
+    const submission = runtime.submit(win, payload, () => {
+      this.memoryEvidenceBridge?.captureUserMessage(this.toMemoryUserMessageEvent(payload))
+      this.turnContextFanIn?.acceptTurn(payload.sessionId, payload.turnContextReceipt)
+    })
     // accepted 与 completed 分别观察：Hook 不提前确认，执行失败也不会成为未处理拒绝。
     void submission.completed.catch((error) => {
       this.log.error('Session execution completed with an error', {
@@ -463,6 +476,8 @@ class ChatService {
           })
         : { summaries: [] }
     if (isEmpty(memory.summaries)) return prompt
+    if ('sources' in memory && memory.sources?.length)
+      this.turnContextFanIn?.commit(payload.sessionId, {}, memory.sources)
 
     return [
       '<memory-context>',
@@ -552,6 +567,50 @@ class ChatService {
   }
 
   /** 环境回合上下文 pre-send peek：纯内存同步聚合，供 composer chips 渲染与发送冻结。 */
+  public async handleTransferHandoffContext(payload: {
+    sourceSessionId: string
+    targetSessionId: string
+  }): Promise<{
+    context: string
+    artifactCount: number
+    evidenceCount: number
+    hasActiveGoal: boolean
+  }> {
+    await this.assertNotEngineSession(payload.sourceSessionId, '任务交接')
+    await this.assertNotEngineSession(payload.targetSessionId, '任务交接')
+    if (!this.sessionContextPreferences)
+      throw new AppError('UNAVAILABLE', 'Task preferences are unavailable')
+    const result = await transferHandoffContext(
+      {
+        activeContext: this.activeContextStore,
+        payloads: this.workspacePayloadStore,
+        state: this.sessionStateStore,
+        preferences: this.sessionContextPreferences,
+      },
+      payload.sourceSessionId,
+      payload.targetSessionId
+    )
+    this.contextRetrievalService.invalidateSession(payload.targetSessionId)
+    return result
+  }
+
+  public handleSetTurnContextSourcePaused(payload: {
+    sessionId: string
+    space: WorkspaceSpaceKind
+    sourceId: string
+    paused: boolean
+  }): TurnContextPeekSnapshot {
+    if (!this.turnContextFanIn) throw new AppError('UNAVAILABLE', 'Context sources are unavailable')
+    if (typeof payload.paused !== 'boolean')
+      throw new AppError('VALIDATION', 'Invalid source preference')
+    return this.turnContextFanIn.setSourcePaused(
+      payload.sessionId,
+      payload.space,
+      payload.sourceId,
+      payload.paused
+    )
+  }
+
   public handleTurnContextPeek(payload: {
     sessionId: string
     space: WorkspaceSpaceKind
@@ -597,6 +656,23 @@ class ChatService {
   /**
    * 用户对 permission/confirmation 卡片的 approve/reject。
    */
+  public subscribeTaskApprovals(listener: (sessionId: string) => void): () => void {
+    return this.taskApprovals?.subscribeTaskApprovals(listener) ?? (() => undefined)
+  }
+
+  public handleTaskApprovals(sessionId: string): TaskApprovalRecord[] {
+    return this.taskApprovals?.getTaskApprovalRecords(sessionId) ?? []
+  }
+
+  public handleRevokeTaskApproval(sessionId: string, id: string): TaskApprovalRecord[] {
+    if (!this.taskApprovals?.revokeTaskApproval(sessionId, id)) {
+      throw userFacingError('NOT_FOUND', '该授权记录已失效，请刷新后重试。', {
+        key: 'errors.taskLifecycle.approvalExpired',
+      })
+    }
+    return this.taskApprovals.getTaskApprovalRecords(sessionId)
+  }
+
   public async handleResolveConfirmation(
     payload: ExecutionResolveConfirmationRequest
   ): Promise<void> {
@@ -631,7 +707,8 @@ class ChatService {
       if (interaction?.kind === 'confirmation') {
         pendingConfirmation = projectHookPendingConfirmation(
           interaction.message,
-          interaction.userActionCards
+          interaction.userActionCards,
+          interaction.confirmationId
         )
       }
     }
@@ -791,7 +868,7 @@ class ChatService {
   public async handleAbortAndReport(
     window: Nullable<BrowserWindow>,
     payload: ChatAbortRequest & { reason?: LooseOptional<string> }
-  ): Promise<{ aborted: boolean; engine: boolean }> {
+  ): Promise<{ aborted: boolean; engine: boolean; retainedInputIds?: string[] }> {
     if (!payload?.sessionId) return { aborted: false, engine: false }
 
     this.recordHookEvent('chat.abort.requested', payload.sessionId, {
@@ -811,7 +888,7 @@ class ChatService {
         sessionId: payload.sessionId,
       })
     }
-    return { aborted: result.aborted, engine: result.engine }
+    return result
   }
 
   private emitSourceSessionStreamAborted(
@@ -1102,6 +1179,7 @@ class ChatService {
       await Promise.all([
         this.sessionStateStore.closeSessionWrites(payload.sessionId),
         this.workspacePayloadStore.closeSessionWrites(payload.sessionId),
+        this.activeContextStore.closeSessionWrites(payload.sessionId),
         chatStreamSnapshotStore.closeSession(payload.sessionId),
         this.chatLedgerMirror?.closeSession(payload.sessionId, { deleted: true }),
       ])

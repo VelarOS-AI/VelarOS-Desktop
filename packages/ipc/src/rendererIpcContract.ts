@@ -1,3 +1,6 @@
+import type { IpcChannel } from './channels'
+
+import type { TaskApprovalRecord } from '@velaros-ai/agent/protocol'
 import type {
   ActiveContextArtifact,
   ActiveContextGovernanceApplyResult,
@@ -118,6 +121,7 @@ import type {
   CustomAgentSaveRequest,
   DesktopBackgroundTaskQueryOptions,
   DesktopUpdateState,
+  IpcResponse,
   SkillIdRequest,
   SystemInstallAppResourcePluginRequest,
   SystemSetAppResourcePluginEnabledRequest,
@@ -339,7 +343,7 @@ export interface RendererIpcMethodTable {
 
   // Chat
   sendChat: (request: DesktopChatSendRequest) => Promise<void>
-  abortChat: (input: string | { sessionId: string }) => Promise<void>
+  abortChat: (input: string | { sessionId: string }) => Promise<IpcResponse<IpcChannel.Chat_Abort>>
   translateThinking: (
     request: DesktopChatTranslateThinkingRequest
   ) => Promise<Result<ChatTranslateThinkingResponse>>
@@ -349,9 +353,26 @@ export interface RendererIpcMethodTable {
   generateChatSuggestions: (
     request: DesktopChatGenerateSuggestionsRequest
   ) => Promise<Result<DesktopChatGenerateSuggestionsResponse>>
+  onTaskApprovalsChanged: (listener: (event: { sessionId: string }) => void) => () => void
+  getTaskApprovals: (sessionId: string) => Promise<Result<TaskApprovalRecord[]>>
+  revokeTaskApproval: (sessionId: string, id: string) => Promise<Result<TaskApprovalRecord[]>>
   turnContextPeek: (
     request: DesktopChatTurnContextPeekRequest
   ) => Promise<Nullable<DesktopTurnContextPeekSnapshot>>
+  setTurnContextSourcePaused: (
+    request: DesktopChatTurnContextPeekRequest & { sourceId: string; paused: boolean }
+  ) => Promise<Result<DesktopTurnContextPeekSnapshot>>
+  transferHandoffContext: (request: {
+    sourceSessionId: string
+    targetSessionId: string
+  }) => Promise<
+    Result<{
+      context: string
+      artifactCount: number
+      evidenceCount: number
+      hasActiveGoal: boolean
+    }>
+  >
   onTurnContextChanged: (cb: (event: ChatTurnContextChangedEvent) => void) => () => void
   listFlaggedTasks: (sessionId: string) => Promise<Result<FlaggedTaskRecord[]>>
   listAllFlaggedTasks: () => Promise<Result<FlaggedTaskRecord[]>>
@@ -543,7 +564,8 @@ export interface RendererIpcMethodTable {
   /** 写会话覆盖；`null` = 撤销覆盖，跟回全局。 */
   setSessionMemoryCapture: (
     sessionId: string,
-    override: Nullable<boolean>
+    override: Nullable<boolean>,
+    kind?: 'capture' | 'recall'
   ) => Promise<Result<SessionMemoryCaptureState>>
 
   // Tools
@@ -871,7 +893,12 @@ export interface RendererIpcApi {
     | 'translateThinking'
     | 'summarizeSessionForHandoff'
     | 'generateChatSuggestions'
+    | 'onTaskApprovalsChanged'
+    | 'getTaskApprovals'
+    | 'revokeTaskApproval'
     | 'turnContextPeek'
+    | 'setTurnContextSourcePaused'
+    | 'transferHandoffContext'
     | 'onTurnContextChanged'
     | 'listFlaggedTasks'
     | 'listAllFlaggedTasks'

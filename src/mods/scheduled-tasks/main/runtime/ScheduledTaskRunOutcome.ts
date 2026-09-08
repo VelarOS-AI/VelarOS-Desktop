@@ -1,7 +1,7 @@
 import type { ScheduledTaskRunStatus, ScheduledTaskTranscriptBlock } from '@velaros/ipc'
 
 interface ScheduledTaskRunOutcome {
-  readonly status: ScheduledTaskRunStatus
+  readonly status: Extract<ScheduledTaskRunStatus, 'success' | 'failed' | 'skipped'>
   readonly detail?: string
 }
 

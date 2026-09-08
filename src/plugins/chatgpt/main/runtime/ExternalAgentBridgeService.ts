@@ -53,6 +53,7 @@ import type {
   ExternalAgentBridgeCredential,
   ChatGptPluginCredentialStoreLike,
 } from '../storage/ChatGptPluginCredentialStore'
+import { userFacingError } from '@shared/errors/UserFacingError'
 
 import type { ProviderWorkspaceTarget } from './ProviderWorkspaceCatalog'
 import { normalizeWebWireToolCallEnvelope } from './WebConversationProtocol'
@@ -201,7 +202,8 @@ function boundedRemoteToolValue(value: unknown): unknown {
 export class ExternalAgentBridgeService {
   private readonly log = Log.tag('ExternalAgentBridge')
   private readonly listeners = new Set<BridgeEventListener>()
-  private readonly timers = new TimerScope({ name: 'ExternalAgentBridgeService' })
+  private timers = new TimerScope({ name: 'ExternalAgentBridgeService' })
+  private lifecycleGeneration = 0
   private readonly additionalProviderWorkspaceTargets = new Map<string, ProviderWorkspaceTarget>()
   private device: Nullable<BridgeDeviceRuntime> = null
   private pairing: Nullable<PendingPairing> = null
@@ -251,16 +253,20 @@ export class ExternalAgentBridgeService {
     // 缓存了就再也拉不起来了。四个入口（status / pairing / resume / pair）都会先 initialize，
     // 翻转之后下一次调用自然把服务器带起来。
     if (this.options.isAvailable && !this.options.isAvailable()) return
+    if (this.timers.isDisposed) this.timers = new TimerScope({ name: 'ExternalAgentBridgeService' })
+    const generation = this.lifecycleGeneration
     const operation = (async () => {
-      await this.ensureServer()
+      await this.ensureServer(generation)
       const credential = await this.options.credentialStore?.load()
+      this.assertLifecycleCurrent(generation)
       if (credential && !this.device) this.device = this.createDeviceRuntime(credential)
     })()
     this.initialization = operation
     try {
       await operation
     } catch (error) {
-      if (this.initialization === operation) this.initialization = null
+      // 只清理本次仍拥有的运行态；旧初始化迟到不能关闭重新启用后创建的新监听。
+      if (this.initialization === operation) this.dispose()
       throw error
     }
   }
@@ -328,7 +334,9 @@ export class ExternalAgentBridgeService {
     if (this.options.isAvailable && !this.options.isAvailable()) {
       throw new AppError('UNAVAILABLE', 'ChatGPT 插件缺失或尚未启用。')
     }
+    const generation = this.lifecycleGeneration
     await this.initialize()
+    this.assertLifecycleCurrent(generation)
     let code: string
     do code = String(randomInt(100_000, 1_000_000))
     while (this.pairing?.code === code)
@@ -364,6 +372,7 @@ export class ExternalAgentBridgeService {
   }
 
   public dispose(): void {
+    this.lifecycleGeneration++
     this.clearPairing()
     if (this.device) this.clearDeviceRuntime(this.device, '网页模型桥已关闭。')
     this.loopbackServer?.close()
@@ -432,18 +441,32 @@ export class ExternalAgentBridgeService {
     }
   }
 
-  private async ensureServer(): Promise<void> {
+  private assertLifecycleCurrent(generation: number): void {
+    if (
+      generation !== this.lifecycleGeneration ||
+      (this.options.isAvailable && !this.options.isAvailable())
+    ) {
+      throw userFacingError('UNAVAILABLE', 'ChatGPT 插件已停用，本次桥接初始化已取消。', {
+        key: 'errors.externalAgent.lifecycleCancelled',
+      })
+    }
+  }
+
+  private async ensureServer(generation: number): Promise<void> {
     if (this.loopbackServer && this.endpoint) return
     const server = new ExternalAgentBridgeLoopbackServer({
       onConnection: (socket) => this.acceptWebSocket(socket),
       onError: (error) => this.log.debug('local extension bridge transport error', error),
     })
     try {
-      this.endpoint = await server.start()
+      const endpoint = await server.start()
+      this.assertLifecycleCurrent(generation)
+      this.endpoint = endpoint
       this.loopbackServer = server
       this.log.info('local extension bridge listening', { endpoint: this.endpoint })
     } catch (error) {
       server.close()
+      if (error instanceof AppError && error.code === 'UNAVAILABLE') throw error
       throw new AppError('NETWORK', '无法启动本地网页 Agent 桥。', error)
     }
   }

@@ -31,7 +31,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "clean": "rm -rf dist",
-    "build": "bun run clean && tsc -p tsconfig.build.json && node ../../scripts/build/copy-velaros-globals-to-dist.mjs",
+    "build": "bun run clean && node ../../node_modules/typescript/bin/tsc -p tsconfig.build.json && node ../../scripts/build/copy-velaros-globals-to-dist.mjs",
     "prepack": "node ../../scripts/build/buildPackageTopology.mjs --for @velaros/ipc"
   },
   "dependencies": {

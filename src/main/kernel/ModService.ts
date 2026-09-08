@@ -24,6 +24,7 @@ import type {
 import { type ModShellAssetReader, resolveModShellContributionAssets } from './ModShellAssets'
 import { parseModShellContributions } from './ModShellContributions'
 import { parseModUiSettings } from './ModUiSettings'
+import type { ModCapabilityOriginLease } from './ModCapabilityBroker'
 
 type DesktopModPack = DesktopAgentModPackRecord
 
@@ -240,6 +241,46 @@ async function toPackView(
 class DesktopModService {
   private readonly log = Log.tag('DesktopModService')
   private readonly archiveImporter = new VelarModArchiveImporter()
+  private mutationTail: Promise<unknown> = Promise.resolve()
+  private readonly lifecycleStates = new Map<
+    string,
+    { controller: AbortController; pending: boolean }
+  >()
+
+  private beginLifecycleChange(modId: string) {
+    this.lifecycleStates.get(modId)?.controller.abort()
+    const state = { controller: new AbortController(), pending: true }
+    this.lifecycleStates.set(modId, state)
+    return state
+  }
+
+  private finishLifecycleChange(
+    modId: string,
+    state: { controller: AbortController; pending: boolean }
+  ): void {
+    if (this.lifecycleStates.get(modId) === state) state.pending = false
+  }
+
+  public acquireCapabilityLease(modId: string): Nullable<ModCapabilityOriginLease> {
+    if (!this.isModActive(modId)) return null
+    let state = this.lifecycleStates.get(modId)
+    if (!state) {
+      state = { controller: new AbortController(), pending: false }
+      this.lifecycleStates.set(modId, state)
+    }
+    const signal = state.controller.signal
+    return Object.freeze({ signal, isCurrent: () => !signal.aborted && this.isModActive(modId) })
+  }
+
+  /** 持久位、贡献投影和领域生命周期共享提交顺序，后来的停用不能被迟到装载覆盖。 */
+  private mutate<T>(action: () => Promise<T>): Promise<T> {
+    const result = this.mutationTail.then(action, action)
+    this.mutationTail = result.then(
+      () => undefined,
+      () => undefined
+    )
+    return result
+  }
 
   public constructor(
     private readonly packStore: DesktopAgentModPackStore,
@@ -266,7 +307,7 @@ class DesktopModService {
    * 要断言的永远是后者。
    */
   public isModActive(modId: string): boolean {
-    return this.agentModRuntime.isModActive(modId)
+    return !this.lifecycleStates.get(modId)?.pending && this.agentModRuntime.isModActive(modId)
   }
 
   /** 本地 pack 清单；读不动时返回空清单并留降级原因。 */
@@ -365,18 +406,22 @@ class DesktopModService {
     id: string,
     enabled: boolean
   ): Promise<{ ok: boolean; reloadRequired: boolean }> {
-    const ok = await this.packStore.setEnabled(id, enabled)
-    if (!enabled) {
-      this.agentModRuntime.deactivate(id)
-      await this.lifecycle.onDisabled?.(id)
-      return { ok, reloadRequired: false }
-    }
-    const { packs } = await this.listPacks()
-    const pack = packs.find((candidate) => candidate.id === id)
-    if (!pack) return { ok, reloadRequired: true }
-    const activated = await this.agentModRuntime.activatePack(pack)
-    if (activated) await this.lifecycle.onActivated?.(id)
-    return { ok, reloadRequired: !activated }
+    const lifecycleState = this.beginLifecycleChange(id)
+    return this.mutate(async () => {
+      const ok = await this.packStore.setEnabled(id, enabled)
+      if (!enabled) {
+        this.agentModRuntime.deactivate(id)
+        await this.lifecycle.onDisabled?.(id)
+        return { ok, reloadRequired: false }
+      }
+      const { packs } = await this.listPacks()
+      const pack = packs.find((candidate) => candidate.id === id)
+      if (!pack) return { ok, reloadRequired: true }
+      const activated = await this.agentModRuntime.activatePack(pack)
+      this.finishLifecycleChange(id, lifecycleState)
+      if (activated) await this.lifecycle.onActivated?.(id)
+      return { ok, reloadRequired: !activated }
+    })
   }
 
   /** 外部导入第一阶段：只读扫描并签发绑定文件摘要的短期确认票据。 */
@@ -391,27 +436,33 @@ class DesktopModService {
   public async installScannedArchive(
     request: SystemInstallScannedModArchiveRequest
   ): Promise<{ pack: DesktopModPack; reloadRequired: boolean }> {
-    const prepared = await this.archiveImporter.prepareInstall(request)
-    try {
-      const pack = await this.packStore.installStagedPack(prepared.stagingDirectory)
-      if (pack.id !== prepared.report.mod.id) {
-        throw userFacingError('SECURITY', '安装阶段的 Mod 身份与扫描结果不一致。', {
-          key: 'errors.mod.installIdentityMismatch',
-        })
-      }
+    return this.mutate(async () => {
+      const prepared = await this.archiveImporter.prepareInstall(request)
+      const lifecycleState = this.beginLifecycleChange(prepared.report.mod.id)
+      try {
+        const pack = await this.packStore.installStagedPack(prepared.stagingDirectory)
+        if (pack.id !== prepared.report.mod.id) {
+          throw userFacingError('SECURITY', '安装阶段的 Mod 身份与扫描结果不一致。', {
+            key: 'errors.mod.installIdentityMismatch',
+          })
+        }
 
-      // 更新同 id 包时，取消勾选意味着明确收回上一版权限，不保留历史扩大面。
-      await this.permissionGrants.replaceGrantsForMod(pack.id, prepared.grantedPermissions)
-      if (request.enable === false) {
-        await this.packStore.setEnabled(pack.id, false)
-        return { pack: { ...pack, enabled: false }, reloadRequired: false }
+        // 更新同 id 包时，取消勾选意味着明确收回上一版权限，不保留历史扩大面。
+        await this.permissionGrants.replaceGrantsForMod(pack.id, prepared.grantedPermissions)
+        if (request.enable === false) {
+          await this.packStore.setEnabled(pack.id, false)
+          this.agentModRuntime.deactivate(pack.id)
+          await this.lifecycle.onDisabled?.(pack.id)
+          return { pack: { ...pack, enabled: false }, reloadRequired: false }
+        }
+        const activated = await this.agentModRuntime.activatePack(pack)
+        this.finishLifecycleChange(pack.id, lifecycleState)
+        if (activated) await this.lifecycle.onActivated?.(pack.id)
+        return { pack, reloadRequired: !activated }
+      } finally {
+        await prepared.cleanup()
       }
-      const activated = await this.agentModRuntime.activatePack(pack)
-      if (activated) await this.lifecycle.onActivated?.(pack.id)
-      return { pack, reloadRequired: !activated }
-    } finally {
-      await prepared.cleanup()
-    }
+    })
   }
 
   /**
@@ -421,19 +472,29 @@ class DesktopModService {
   public async installStagedPack(
     stagingDirectory: string
   ): Promise<{ pack: DesktopModPack; reloadRequired: boolean }> {
-    const pack = await this.packStore.installStagedPack(stagingDirectory)
-    if (!pack.enabled) return { pack, reloadRequired: false }
-    const activated = await this.agentModRuntime.activatePack(pack)
-    return { pack, reloadRequired: !activated }
+    return this.mutate(async () => {
+      const pack = await this.packStore.installStagedPack(stagingDirectory)
+      const lifecycleState = this.beginLifecycleChange(pack.id)
+      if (!pack.enabled) return { pack, reloadRequired: false }
+      const activated = await this.agentModRuntime.activatePack(pack)
+      this.finishLifecycleChange(pack.id, lifecycleState)
+      if (activated) await this.lifecycle.onActivated?.(pack.id)
+      return { pack, reloadRequired: !activated }
+    })
   }
 
   /** 回滚到前一版本：先摘除当前激活（换目录换 specifier），再增量装回退目录。 */
   public async rollback(id: string): Promise<{ pack: DesktopModPack; reloadRequired: boolean }> {
-    const pack = await this.packStore.rollback(id)
-    this.agentModRuntime.deactivate(id)
-    if (!pack.enabled) return { pack, reloadRequired: false }
-    const activated = await this.agentModRuntime.activatePack(pack)
-    return { pack, reloadRequired: !activated }
+    const lifecycleState = this.beginLifecycleChange(id)
+    return this.mutate(async () => {
+      const pack = await this.packStore.rollback(id)
+      this.agentModRuntime.deactivate(id)
+      if (!pack.enabled) return { pack, reloadRequired: false }
+      const activated = await this.agentModRuntime.activatePack(pack)
+      this.finishLifecycleChange(id, lifecycleState)
+      if (activated) await this.lifecycle.onActivated?.(pack.id)
+      return { pack, reloadRequired: !activated }
+    })
   }
 
   /**
@@ -444,14 +505,17 @@ class DesktopModService {
     id: string,
     options: { clearData?: boolean } = {}
   ): Promise<DesktopAgentModUninstallResult> {
-    await this.packStore.setEnabled(id, false)
-    this.agentModRuntime.deactivate(id)
-    await this.lifecycle.onDisabled?.(id)
-    const result = await this.packStore.uninstall(id, options)
-    // 授权集随卸载一起清：留着等于「装回来即自动拥有上次的全部权限」，
-    // 那是一次用户从没做过的授权决定（`clearData` 管的是 mod 自己的数据，不是宿主的安全判定）。
-    await this.lifecycle.onUninstalled?.(id)
-    return result
+    this.beginLifecycleChange(id)
+    return this.mutate(async () => {
+      await this.packStore.setEnabled(id, false)
+      this.agentModRuntime.deactivate(id)
+      await this.lifecycle.onDisabled?.(id)
+      const result = await this.packStore.uninstall(id, options)
+      // 授权集随卸载一起清：留着等于「装回来即自动拥有上次的全部权限」，
+      // 那是一次用户从没做过的授权决定（`clearData` 管的是 mod 自己的数据，不是宿主的安全判定）。
+      await this.lifecycle.onUninstalled?.(id)
+      return result
+    })
   }
 
   /**
@@ -469,7 +533,7 @@ class DesktopModService {
     if (!summary) return null
 
     return {
-      active: summary.status === 'active' || summary.status === 'partial',
+      active: this.isModActive(modId),
       trust: summary.trust,
       declaredPermissions: summary.permissions,
     }
@@ -492,9 +556,16 @@ class DesktopModService {
   /** 启动后的一次性装载：本地 pack 清单 → Agent 领域 Loader。 */
   /** Host 启动时唯一的 Mod 装载入口；内部再按 section 路由给各领域 owner。 */
   public async assemble(): Promise<DesktopAgentModOverview> {
-    const { packs, error } = await this.listPacks()
-    if (error !== null) return this.agentModRuntime.assembleDegraded(error)
-    return this.agentModRuntime.assemble({ packs })
+    const states = [...this.lifecycleStates.keys()].map(
+      (id) => [id, this.beginLifecycleChange(id)] as const
+    )
+    return this.mutate(async () => {
+      const { packs, error } = await this.listPacks()
+      if (error !== null) return this.agentModRuntime.assembleDegraded(error)
+      const overview = await this.agentModRuntime.assemble({ packs })
+      for (const [id, state] of states) this.finishLifecycleChange(id, state)
+      return overview
+    })
   }
 }
 

@@ -82,6 +82,9 @@ class ChatIpc extends IpcEndpoint {
 
   /** 注册 chat + execution 相关全部 IPC handler。 */
   protected registerHandlers(): void {
+    this.chatService.subscribeTaskApprovals((sessionId) => {
+      typedIpc.renderer.broadcast(IpcChannel.Chat_TaskApprovalsChanged, { sessionId })
+    })
     this.chatService.subscribeActiveDirectivesChanged((sessionId) => {
       typedIpc.renderer.broadcast(IpcChannel.Chat_ActiveDirectivesChanged, { sessionId })
     })
@@ -91,8 +94,12 @@ class ChatIpc extends IpcEndpoint {
       const win = BrowserWindow.fromWebContents(event.sender)
       if (!win) throw new AppError('UNAVAILABLE', 'Chat sender window is unavailable.')
       if (payload.hookSubmission) {
-        await velarHookTaskDelivery.submit(event.sender.id, payload.hookSubmission, payload.sessionId,
-          (onSubmitted) => this.chatService.handleSend(win, payload, onSubmitted))
+        await velarHookTaskDelivery.submit(
+          event.sender.id,
+          payload.hookSubmission,
+          payload.sessionId,
+          (onSubmitted) => this.chatService.handleSend(win, payload, onSubmitted)
+        )
         return
       }
       await this.chatService.handleSend(win, payload)
@@ -140,9 +147,9 @@ class ChatIpc extends IpcEndpoint {
         this.chatService.handleRelaySubAgentGuidance(payload)
     )
 
-    this.handleRaw(IpcChannel.Chat_Abort, (event, payload: ChatAbortRequest): void => {
+    this.handleRaw(IpcChannel.Chat_Abort, async (event, payload: ChatAbortRequest) => {
       const win = BrowserWindow.fromWebContents(event.sender)
-      this.chatService.handleAbort(toNullable(win), payload)
+      return this.chatService.handleAbortAndReport(toNullable(win), payload)
     })
 
     this.handleResult(
@@ -163,8 +170,22 @@ class ChatIpc extends IpcEndpoint {
         this.chatService.handleGenerateSuggestions(payload)
     )
 
+    this.handleResult(IpcChannel.Chat_TaskApprovals, (_event, payload) =>
+      this.chatService.handleTaskApprovals(payload.sessionId)
+    )
+    this.handleResult(IpcChannel.Chat_RevokeTaskApproval, (_event, payload) =>
+      this.chatService.handleRevokeTaskApproval(payload.sessionId, payload.id)
+    )
+
     this.handleRaw(IpcChannel.Chat_TurnContextPeek, (_event, payload: ChatTurnContextPeekRequest) =>
       this.chatService.handleTurnContextPeek(payload)
+    )
+
+    this.handleResult(IpcChannel.Chat_SetTurnContextSourcePaused, (_event, payload) =>
+      this.chatService.handleSetTurnContextSourcePaused(payload)
+    )
+    this.handleResult(IpcChannel.Chat_TransferHandoffContext, (_event, payload) =>
+      this.chatService.handleTransferHandoffContext(payload)
     )
 
     // hook 桥就绪上报：主进程据此决定何时可以向该窗口投递 Chat_HookSendTask。
@@ -184,10 +205,13 @@ class ChatIpc extends IpcEndpoint {
       }
     )
 
-    this.handleRaw(IpcChannel.Chat_HookTaskFailed, (event, payload: ChatHookTaskFailureRequest): void => {
-      cloudSessionAccess.assertAuthenticated()
-      velarHookTaskDelivery.fail(event.sender.id, payload)
-    })
+    this.handleRaw(
+      IpcChannel.Chat_HookTaskFailed,
+      (event, payload: ChatHookTaskFailureRequest): void => {
+        cloudSessionAccess.assertAuthenticated()
+        velarHookTaskDelivery.fail(event.sender.id, payload)
+      }
+    )
 
     this.handleRaw(
       IpcChannel.Chat_GetStreamSnapshots,

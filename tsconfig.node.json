@@ -24,7 +24,7 @@
       "@ai-sdk/provider-utils": ["./node_modules/@ai-sdk/provider-utils/dist/index.d.ts"],
       "@velaros-ai/arch-guard": ["./node_modules/@velaros-ai/arch-guard/dist/index.d.ts"],
       "@velaros-ai/arch-guard/*": ["./node_modules/@velaros-ai/arch-guard/dist/*"],
-      // @velaros-ai/* 由 VelarOS-Platform 单版本火车统一发版，只从 GitHub Packages 安装，
+      // @velaros-ai/* 由 VelarOS-Platform 按包独立 semver 发版，只从 GitHub Packages 安装，
       // 走 node_modules dist+types 解析，不切换到 sibling Platform 源码。
       "@velaros/ipc": ["./packages/ipc/src/index.ts"],
       "@velaros/ipc/*": ["./packages/ipc/src/*"],

@@ -1,3 +1,4 @@
+import { userFacingError } from '@shared/errors/UserFacingError'
 // 域：外部引擎执行协调器。它是 ChatExecutionCoordinator 的同级兄弟，不进入 Solo 执行路。
 //
 // 同样继承三条不变量：一条 chatStreamProtocol 流、一次发送一次 run、中止/失败也走完终态帧。
@@ -18,6 +19,8 @@ import type {
 } from '@velaros-ai/agent/protocol'
 import { ChatRuntimeEvents } from '@velaros-ai/agent/protocol'
 import { isString, Log, toNullable } from '@velaros-ai/core'
+import { isEngineRunUnconfirmedError } from '../runtime/EngineStopConfirmation'
+
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type { BrowserWindow } from 'electron'
@@ -38,6 +41,27 @@ type EngineStreamBridgeFactory = (
   sourceSessionId: string,
   onRecoveryFailure: (error: unknown) => void
 ) => EngineStreamBridge
+
+async function preparePrompt(
+  prompt: string | (() => Promise<string>),
+  signal: AbortSignal
+): Promise<string> {
+  signal.throwIfAborted()
+  if (isString(prompt)) return prompt
+  let onAbort: () => void = () => {}
+  try {
+    return await Promise.race([
+      prompt(),
+      new Promise<never>((_, reject) => {
+        onAbort = () => reject(signal.reason)
+        signal.addEventListener('abort', onAbort, { once: true })
+        if (signal.aborted) onAbort()
+      }),
+    ])
+  } finally {
+    signal.removeEventListener('abort', onAbort)
+  }
+}
 
 function externalToolCategory(toolName: string): Nullable<string> {
   if (toolName === 'apply_patch' || toolName === 'project:edit') return 'project-changes'
@@ -289,6 +313,11 @@ export class EngineExecutionCoordinator {
         { sessionId: payload.sessionId, pendingCount: pending.length }
       )
     const [approval] = pending
+    if (payload.confirmationId !== `${approval.turnSeq}:${approval.approvalId}`) {
+      throw userFacingError('VALIDATION', '确认卡片已过期，请刷新当前确认请求后重试。', {
+        key: 'errors.taskLifecycle.confirmationExpired',
+      })
+    }
     await this.service.approve(payload.sessionId, approval.turnSeq, approval.approvalId, {
       approved: payload.approved,
       message: toNullable(payload.rejectionMessage),
@@ -328,6 +357,7 @@ export class EngineExecutionCoordinator {
       interaction: {
         kind: 'confirmation',
         executionId: sessionId,
+        confirmationId: `${approval.turnSeq}:${approval.approvalId}`,
         message: this.approvalMessage(sessionId, approval.title, approval.detail),
       },
     }
@@ -365,6 +395,7 @@ export class EngineExecutionCoordinator {
     const active = this.activeRuns.get(sessionId)
     active?.abortController.abort()
     await this.service.cancel(sessionId)
+    if (active) await active.promise
     return !!active
   }
 
@@ -427,7 +458,7 @@ export class EngineExecutionCoordinator {
     bridge.handleExecutionState(ChatRuntimeEvents.turnStart(1))
     try {
       abortController.signal.throwIfAborted()
-      const prompt = isString(input.prompt) ? input.prompt : await input.prompt()
+      const prompt = await preparePrompt(input.prompt, abortController.signal)
       abortController.signal.throwIfAborted()
       for await (const item of this.service.run({
         velarSessionId: input.sessionId,
@@ -458,13 +489,13 @@ export class EngineExecutionCoordinator {
       )
     } catch (error) {
       const appError = AppError.from(error)
-      spanStatus =
-        abortController.signal.aborted || appError.code === 'EXECUTION_ABORTED'
-          ? 'aborted'
-          : 'error'
+      const aborted =
+        !isEngineRunUnconfirmedError(error) &&
+        (abortController.signal.aborted || appError.code === 'EXECUTION_ABORTED')
+      spanStatus = aborted ? 'aborted' : 'error'
       bridge.handleExecutionState(ChatRuntimeEvents.turnEnd(1))
       bridge.handleExecutionState(
-        abortController.signal.aborted || appError.code === 'EXECUTION_ABORTED'
+        aborted
           ? ChatRuntimeEvents.aborted(
               this.errorMessage(input.sessionId, appError) ||
                 this.terminalMessage(input.sessionId, EngineRunTerminalText.aborted),
@@ -529,7 +560,9 @@ export class EngineExecutionCoordinator {
         )
     } catch (error) {
       const appError = AppError.from(error)
-      const aborted = abortController.signal.aborted || appError.code === 'EXECUTION_ABORTED'
+      const aborted =
+        !isEngineRunUnconfirmedError(error) &&
+        (abortController.signal.aborted || appError.code === 'EXECUTION_ABORTED')
       spanStatus = aborted ? 'aborted' : 'error'
       bridge.handleExecutionState(ChatRuntimeEvents.turnEnd(1))
       bridge.handleExecutionState(
@@ -558,7 +591,10 @@ export class EngineExecutionCoordinator {
           ? ChatRuntimeEvents.awaitingInput(sessionId, item.input.question)
           : ChatRuntimeEvents.awaitingConfirmation(
               sessionId,
-              this.approvalMessage(sessionId, item.approval.title, item.approval.detail)
+              this.approvalMessage(sessionId, item.approval.title, item.approval.detail),
+              undefined,
+              undefined,
+              `${item.approval.turnSeq}:${item.approval.approvalId}`
             )
       )
       return

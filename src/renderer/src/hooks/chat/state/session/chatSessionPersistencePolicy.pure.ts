@@ -80,6 +80,7 @@ function buildRuntimeInteractionFingerprint(session: ChatSession): Record<string
     lastError: runtime.lastError,
     lastRunStartedAt: runtime.lastRunStartedAt,
     lastRunFinishedAt: runtime.lastRunFinishedAt,
+    awaitingConfirmationId: runtime.awaitingConfirmationId,
     awaitingConfirmationExecutionId: runtime.awaitingConfirmationExecutionId,
     awaitingConfirmationMessage: runtime.awaitingConfirmationMessage,
     awaitingConfirmationUserActionCardCount: runtime.awaitingConfirmationUserActionCards.length,

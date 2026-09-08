@@ -30,6 +30,7 @@ import { storagePathService } from '../../storage/core/PathService'
 import type { ExecutionRuntime, MemoryRuntime, WorkspaceRuntime } from '../RuntimeTypes'
 
 import type { DesktopMemoryAdapter } from './memory'
+import type { SessionMemoryCaptureStore } from '@mods/memory/main/storage/SessionMemoryCaptureStore'
 
 /**
  * 聊天门面装配：环境回合上下文聚合 + 执行协调器 + ChatService。
@@ -51,6 +52,7 @@ export function assembleChat(deps: {
   contextRetrievalService: ChatContextRetrievalService
   sessionSearchService: SessionSearchService
   turnContextAppendHub: TurnContextAppendHub
+  sessionCaptureStore: SessionMemoryCaptureStore
 }) {
   const {
     executionRuntime,
@@ -75,8 +77,9 @@ export function assembleChat(deps: {
   turnContextAppendHub.subscribe((sessionId) => turnContextChangedBroadcaster.notify(sessionId))
   // cursor 前进（pre-send accept / mid-run 消费）同样要通知：只挂在 append 上的话，renderer 手上
   // 那份含已冻结 delta 的快照永不作废，下一条消息会把同一批 delta 再冻一遍（审计 U13）。
-  const turnContextFanIn = new ChatTurnContextFanIn((sessionId) =>
-    turnContextChangedBroadcaster.notify(sessionId)
+  const turnContextFanIn = new ChatTurnContextFanIn(
+    (sessionId) => turnContextChangedBroadcaster.notify(sessionId),
+    deps.sessionCaptureStore
   )
   for (const source of workspaceRuntime.workspaceAgentSignals.createTurnContextSources()) {
     turnContextFanIn.register(source)
@@ -167,12 +170,14 @@ export function assembleChat(deps: {
     sessionSearchService,
     configService,
     {
+      taskApprovals: executionRuntime.taskApprovals,
       modelResolver: executionRuntime.agentModelResolver,
       resolveExecutionChatConfig: executionRuntime.resolveExecutionChatConfig,
       backgroundJobManager: executionRuntime.backgroundJobManager,
       velarHookRuntime,
       turnContextFanIn,
       memoryTurnRecall: memoryAdapter.turnRecall,
+      sessionContextPreferences: deps.sessionCaptureStore,
       engineExecutionCoordinator,
       isEngineRuntimeEnabled,
       memoryEvidenceBridge: memoryAdapter.evidenceBridge,

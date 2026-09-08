@@ -3,7 +3,7 @@ import { timingSafeEqual } from 'node:crypto'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
-import { type RawData, type WebSocket, WebSocketServer } from 'ws'
+import { type RawData, WebSocket, WebSocketServer } from 'ws'
 
 import { IpcChannel } from '@velaros/ipc'
 import type { ChatStreamGapNotice } from '@velaros/ipc/sidecarChannelSchemas'
@@ -103,6 +103,9 @@ class SidecarTransport {
   private readonly readyConnections = new Map<WebSocket, PushConnectionState>()
   /** 握手期限计时；进程收敛时随作用域一起释放。 */
   private readonly handshakeTimers = new TimerScope({ name: 'SidecarTransport.handshake' })
+  private accepting = true
+  private closeCompletion: Nullable<Promise<void>> = null
+  private readonly requests = new Set<Promise<void>>()
 
   constructor(options: SidecarTransportOptions) {
     this.environment = options.environment
@@ -233,25 +236,31 @@ class SidecarTransport {
   }
 
   /**
-   * 收敛：停止接新连接、关掉在途连接、释放计时作用域。
-   *
-   * SIGTERM 之后语言侧留 30s 才 SIGKILL；这里不等任何在途请求——它们全是读操作，
-   * 半路丢弃不留下半截磁盘状态。
+   * 收敛：停止准入，等待在途请求写入及响应，再关闭连接与计时作用域。
+   * 执行终态和恢复日志由组合根先收束，传输层在此之前继续承载最后的推送。
    */
   public close(): Promise<void> {
-    this.handshakeTimers.dispose()
-    for (const socket of this.readyConnections.keys())
-      socket.close(1001, 'sidecar-host shutting down')
-    this.readyConnections.clear()
-
-    return new Promise((resolveClose) => {
-      this.server.close(() => resolveClose())
-      for (const client of this.server.clients) client.terminate()
+    this.stopAccepting()
+    this.closeCompletion ??= Promise.resolve().then(async () => {
+      await Promise.allSettled([...this.requests])
+      this.handshakeTimers.dispose()
+      for (const socket of this.readyConnections.keys()) socket.close(1001, 'sidecar-host shutting down')
+      this.readyConnections.clear()
+      await new Promise<void>((resolveClose) => {
+        this.server.close(() => resolveClose())
+        for (const client of this.server.clients) client.terminate()
+      })
     })
+    return this.closeCompletion
+  }
+
+  public stopAccepting(): void {
+    this.accepting = false
   }
 
   /** 新连接：先挂握手期限，再等首帧。 */
   private acceptConnection(socket: WebSocket): void {
+    if (!this.accepting) { socket.close(1001, 'sidecar-host shutting down'); return }
     let handshakeCompleted = false
     const deadline = this.handshakeTimers.after(
       HandshakeDeadlineMs,
@@ -271,10 +280,19 @@ class SidecarTransport {
 
     socket.on('message', (raw) => {
       if (handshakeCompleted) {
-        void this.handleRequestFrame(socket, raw)
+        const operation = this.handleRequestFrame(socket, raw)
+        this.requests.add(operation)
+        void operation.then(
+          () => this.requests.delete(operation),
+          (error: unknown) => {
+            this.requests.delete(operation)
+            this.log.warn('侧车请求回执发送失败', { error })
+          }
+        )
         return
       }
 
+      if (!this.accepting) { socket.close(1001, 'sidecar-host shutting down'); return }
       if (!this.completeHandshake(socket, raw)) return
       handshakeCompleted = true
       deadline.cancel()
@@ -335,19 +353,25 @@ class SidecarTransport {
 
     const channel = frame.channel
     if (typeof channel !== 'string') {
-      socket.send(
-        JSON.stringify({ id, ok: false, error: serializeFailure(channelMissingError(), 'unknown') })
-      )
+      await this.sendResponse(socket, { id, ok: false, error: serializeFailure(channelMissingError(), 'unknown') })
       return
     }
 
     try {
+      if (!this.accepting) throw new AppError('UNAVAILABLE', 'Sidecar is shutting down.')
       const result = await this.router.dispatch(channel, normalizePayload(frame.payload))
-      socket.send(JSON.stringify({ id, ok: true, result }))
+      await this.sendResponse(socket, { id, ok: true, result })
     } catch (error) {
       this.log.warn('channel dispatch failed', { channel, error })
-      socket.send(JSON.stringify({ id, ok: false, error: serializeFailure(error, channel) }))
+      await this.sendResponse(socket, { id, ok: false, error: serializeFailure(error, channel) })
     }
+  }
+
+  private async sendResponse(socket: WebSocket, frame: unknown): Promise<void> {
+    if (socket.readyState !== WebSocket.OPEN) return
+    await new Promise<void>((resolveSend, rejectSend) => {
+      socket.send(JSON.stringify(frame), (error) => error ? rejectSend(error) : resolveSend())
+    })
   }
 }
 

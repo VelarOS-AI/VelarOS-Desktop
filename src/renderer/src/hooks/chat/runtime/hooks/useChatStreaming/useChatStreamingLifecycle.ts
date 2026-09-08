@@ -3,26 +3,21 @@ import { last } from '@velaros-ai/core'
 import { useMemoizedFn } from '@hooks/ahooks'
 import { abortChatStream } from '@hooks/chat/runtime/ipc/chatStreamingIpcEffects'
 import { isChatSessionBusy } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
-import { getChatState, updateChatSession } from '@hooks/chat/runtime/models/chatStore'
+import { getChatState, setQueuedChatSubmissionsBySession, updateChatSession } from '@hooks/chat/runtime/models/chatStore'
 import { setPendingHtmlArtifactProtocolEnabled } from '@hooks/chat/runtime/models/chatStreamingPendingState'
 import {
   chatStreamingStore,
   clearChatStreamDeferredTerminal,
   getChatStreamConsumer,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
-import type { ChatMessageRunMarker, ChatSession } from '@hooks/chat/runtime/models/chatTypes'
+import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 
-import { appendTraceEvent, createTraceEvent } from '../../../state/session/chatSessionState'
 import {
   applyHtmlArtifactProtocolDeltaToSession,
   finalizeHtmlArtifactProtocolSession,
 } from '../../../state/stream/chatHtmlArtifactProtocolState'
-import {
-  findLastAssistantMessage,
-  getRunMarkerTurnMeta,
-} from '../../../state/stream/chatStreamRuntime.shared'
 import { findCurrentVisibleTextBlockIndex } from '../../../state/stream/chatStreamTextState'
-import { markRunningToolCallsFinishedOnInterrupt } from '../../../state/stream/chatStreamToolState'
+import { beginChatStop, settleChatStop } from '../../../state/stream/chatStopSettlement.pure'
 
 import type { ChatStreamingSessionRegistry } from './types'
 import type { PrepareSessionStreamStartOptions } from './types'
@@ -63,7 +58,7 @@ interface UseChatStreamingLifecycleOptions {
 }
 
 interface ChatStreamingLifecycleApi {
-  interruptActiveStream: (summary: string, options?: { sessionId?: LooseOptional<string> }) => void
+  interruptActiveStream: (summary: string, options?: { sessionId?: LooseOptional<string> }) => Promise<void>
   discardSessionStreamState: (streamScopeId: string) => void
   prepareSessionStreamStart: (sessionId: string, options?: PrepareSessionStreamStartOptions) => void
   flushAllPendingText: () => void
@@ -73,13 +68,9 @@ interface ChatStreamingLifecycleApi {
  * 域：一条流的**生命周期边界动作**——开流前清场、用户中断收尾、丢弃状态、退出前排空缓冲。
  * 流中途的事件应用与节奏不在这里（见 ChatStreamEventApplicator / ChatStreamPacer）。
  *
- * ## 中断路径的顺序是硬要求（`interruptActiveStream`，改序会破什么）
- *  1. 先排空节奏队列与正文缓冲 —— 晚于第 3 步做，缓冲会被当作「已停会话的迟到输入」丢弃，
- *     用户看到的回答被截断在最后一次 tick。
- *  2. 再给 html-artifact 协议封口 —— 中断不走 `finalizePendingStop`，漏封则制品块永久卡
- *     「生成中」（内联占位不落、全屏层反复自动拉起）。
- *  3. 最后才写 aborted 终态、标记 consumer 用户中止、清 pending、发 IPC abort。
- *     `markUserAborted` 必须早于 IPC 返回：主进程随后送达的尾包要能被判定为「用户已中止」而丢弃。
+ * ## 停止请求与确认
+ * 先标记 stopping 并保留流和已发生的结果；取消 IPC 等待主执行与后台 worker 收束。
+ * 收到回执后才封口制品、标记终态并清理流。失败会恢复可重试的运行态并显示原因。
  *
  * ## 缺席即无事可做
  * 会话不在流式**且**无活跃 run 时直接返回：中断一个已收尾的会话不应写入任何终态，否则会把
@@ -102,70 +93,49 @@ export function useChatStreamingLifecycle({
   const flushPendingTextDelta = typing.flushPendingTextDelta
 
   const interruptActiveStream = useMemoizedFn(
-    (summary: string, options?: { sessionId?: LooseOptional<string> }): void => {
+    async (summary: string, options?: { sessionId?: LooseOptional<string> }): Promise<void> => {
       const streamScopeId = options?.sessionId?.trim() || getActiveSessionId()
       const session = getChatState().sessions.find((entry) => entry.id === streamScopeId)
-
-      if (!isSessionStreaming(streamScopeId) && !(session && isChatSessionBusy(session))) return
-
+      if (!session || session.runtime.status === 'stopping') return
+      if (!isSessionStreaming(streamScopeId) && !isChatSessionBusy(session)) return
+      const startedAt = session.runtime.lastRunStartedAt
       pacer.flushImmediate(streamScopeId)
       flushPendingTextDelta(streamScopeId)
-      // 中止时把仍在流式态的 html-artifact 协议就地封口:漏封会让制品块永久卡 isStreaming
-      // (内联占位不落、全屏层反复自动拉起),截断的半成品定格为最终内容与正常收流同轨。
-      typing.sealHtmlArtifactProtocol(streamScopeId)
-      setPendingClientRequest(streamScopeId, null)
-
-      const markAborted = (targetSession: ChatSession): ChatSession => {
-        const turnMeta = getRunMarkerTurnMeta(targetSession, 'aborted')
-        const lastAssistantMessage = findLastAssistantMessage(targetSession)
-        const nextMarkers: ChatMessageRunMarker[] = lastAssistantMessage
-          ? [
-              ...targetSession.messageRunMarkers.filter(
-                (m) => m.messageId !== lastAssistantMessage.id
-              ),
-              {
-                messageId: lastAssistantMessage.id,
-                status: 'aborted' as const,
-                detail: summary,
-                turnCount: turnMeta.turnCount,
-                turnKind: turnMeta.turnKind,
-                timestamp: Date.now(),
-              } satisfies ChatMessageRunMarker,
-            ]
-          : targetSession.messageRunMarkers
-
-        return markRunningToolCallsFinishedOnInterrupt(
-          {
-            ...targetSession,
-            isStreaming: false,
-            updatedAt: Date.now(),
-            messageRunMarkers: nextMarkers,
-            runtime: {
-              ...targetSession.runtime,
-              status: 'aborted',
-              teamPhase: null,
-              activeTurn: null,
-              lastError: summary,
-              lastRunFinishedAt: Date.now(),
-              awaitingConfirmationExecutionId: null,
-              awaitingConfirmationMessage: null,
-              awaitingConfirmationUserActionCards: [],
-              awaitingInputExecutionId: null,
-              awaitingInputQuestion: null,
-            },
-            trace: appendTraceEvent(targetSession.trace, createTraceEvent('aborted', { summary })),
-          },
-          summary
-        )
+      updateChatSession(streamScopeId, beginChatStop)
+      setQueuedChatSubmissionsBySession((queue) => ({
+        ...queue,
+        [streamScopeId]: (queue[streamScopeId] ?? []).map((entry) => ({
+          ...entry, message: { ...entry.message, guidanceStatus: 'paused' },
+        })),
+      }))
+      try {
+        const receipt = await abortChatStream(streamScopeId)
+        const current = getChatState().sessions.find((entry) => entry.id === streamScopeId)
+        if (!current || current.runtime.lastRunStartedAt !== startedAt) return
+        pacer.flushImmediate(streamScopeId)
+        flushPendingTextDelta(streamScopeId)
+        typing.sealHtmlArtifactProtocol(streamScopeId)
+        updateChatSession(streamScopeId, (latest) => settleChatStop(latest, receipt, summary))
+        setPendingClientRequest(streamScopeId, null)
+        if (receipt.aborted) getChatStreamConsumer(streamScopeId).markUserAborted()
+        markSessionStreaming(streamScopeId, false)
+        clearPendingStreamState(streamScopeId)
+        clearChatStreamDeferredTerminal(streamScopeId)
+      } catch (error) {
+        updateChatSession(streamScopeId, (latest) => {
+          if (latest.runtime.lastRunStartedAt !== startedAt || latest.runtime.status !== 'stopping') return latest
+          return { ...latest, runtime: {
+            ...latest.runtime, status: latest.runtime.lastRunFinishedAt ? 'failed' : 'running',
+            lastError: error instanceof Error ? error.message : String(error),
+          } }
+        })
+        const latest = getChatState().sessions.find((entry) => entry.id === streamScopeId)
+        if (latest?.runtime.lastRunStartedAt === startedAt && latest.runtime.status === 'failed') {
+          markSessionStreaming(streamScopeId, false)
+          clearPendingStreamState(streamScopeId)
+          clearChatStreamDeferredTerminal(streamScopeId)
+        }
       }
-
-      updateChatSession(streamScopeId, markAborted)
-      getChatStreamConsumer(streamScopeId).markUserAborted()
-      markSessionStreaming(streamScopeId, false)
-      clearPendingStreamState(streamScopeId)
-      // 取消暂缓中的终止事件：不取消的话 grace 定时器会在中断后触发，把已收敛的会话再收一次尾。
-      clearChatStreamDeferredTerminal(streamScopeId)
-      abortChatStream(streamScopeId)
     }
   )
 

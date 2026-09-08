@@ -12,7 +12,7 @@ import type { TurnContextPeekSnapshot } from '@velaros/ipc'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { TurnContextAnchorHeartbeatUserTurns } from '@shared/capabilities/DesktopTurnContextPolicy'
-import type { ChatMessage } from '@hooks/chat'
+import type { ProductConversationMessage as ChatMessage } from '@shared/conversation/ProductConversation'
 
 import { groupTurnContextChips } from './turnContextChipGroups.utils'
 

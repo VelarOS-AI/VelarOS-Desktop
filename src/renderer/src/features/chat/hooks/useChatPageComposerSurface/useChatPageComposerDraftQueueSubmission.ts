@@ -23,11 +23,11 @@ import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
 import { usePromptFeaturesEnabledBridge } from '@hooks/chat/bridges/usePromptFeaturesEnabledBridge'
 import { useWidgetPromptBridge } from '@hooks/chat/bridges/useWidgetPromptBridge'
+import { submitWidgetPrompt } from '@hooks/chat/bridges/widgetPromptSubmission.pure'
 import { useChatComposerDraftState } from '@hooks/chat/composer/useChatComposerDraftState'
 import { useChatComposerOptions } from '@hooks/chat/composer/useChatComposerOptions'
 import { useChatComposerSubmission } from '@hooks/chat/composer/useChatComposerSubmission'
 import { useGoalModePreflight } from '@hooks/chat/composer/useGoalModePreflight'
-import { usePlanModePreflight } from '@hooks/chat/composer/usePlanModePreflight'
 import {
   type QueuedComposerDraft,
   useQueuedComposerDrafts,
@@ -125,7 +125,8 @@ export function useChatPageComposerDraftQueueSubmission(
   const isAwaitingInteraction = isChatInteractionAwaiting(interactionState)
   const hasActiveRun = isChatInteractionRunActive(interactionState)
   const hasDeferredQueuedMessages = queuedMessages.length > 0
-  const canQueueComposerDraft = hasActiveRun && !isAwaitingInteraction
+  const canQueueComposerDraft =
+    hasActiveRun && !isAwaitingInteraction && runtime.status !== 'stopping'
   const [pendingPreflightDecisionMessage, setPendingPreflightDecisionMessage] =
     useState<Nullable<ChatMessage>>(null)
 
@@ -158,6 +159,7 @@ export function useChatPageComposerDraftQueueSubmission(
     scopeId: composerDraftScopeKey,
   })
   const composerDraftLatest = useLatest(composerDraft)
+  const composerRunStartedAtLatest = useLatest(runtime.lastRunStartedAt)
   const { draft } = composerDraft
   const resolveSelectedSkillIds = useMemoizedFn((skillIds: readonly string[]): string[] =>
     currentSession.pureChatMode ? [] : mergeAgentSurfaceSkillSelection(skillIds, productSkillIds)
@@ -233,28 +235,11 @@ export function useChatPageComposerDraftQueueSubmission(
     setPendingDeveloperContext,
   }
 
-  useWidgetPromptBridge({
-    clearPreflightNotice,
-    isAwaitingInteraction,
-    locale,
-    onFallbackDraft: composerDraft.replaceWithPrompt,
-    sendMessage,
-    validateBeforeSend,
-  })
-
   // HTML artifact 自动修复已彻底移除（2026-07 用户裁定）：曾用预览错误事件触发一次
   // 可见的引导对话往返修复,但触发信号是 iframe 的任意 window.onerror/unhandledrejection——
   // 渲染正常的页面照样抛良性运行时错误,导致对话被无意义的「异步修复收尾请求」污染。
   // 现改为:渲染真损坏时只在 artifact 卡片上显示不打扰的重试提示（HtmlArtifactBlock）,由用户决定。
 
-  // 外部引擎会话**不做 Velar 的计划模式发送前询问**：引擎侧只搬 engineOverrides，
-  // promptFeatures 一律不读（chat/Service.ts），弹一张「要不要开计划模式」只会给用户一个
-  // 引擎根本不执行的开关。
-  const planModePreflight = usePlanModePreflight({
-    enabled: !engineSession.active,
-    locale,
-    scopeKey: composerDraftScopeKey,
-  })
   // 目标模式的发送前询问卡只在这条会话**真的提供**目标模式时才有意义：引擎会话按声明判
   // （声明还没到 = 先不问），否则会弹一张「要不要开目标模式」而输入区里根本没有这个开关。
   const isGoalModeOffered = engineSession.active
@@ -309,12 +294,7 @@ export function useChatPageComposerDraftQueueSubmission(
       goalMode: boolean
       planMode: boolean
     }> => {
-      // 两个 preflight 现在各自只碰自己那一格模式，能力轴原样透传（拆轴前 plan preflight
-      // 会往 promptFeatures 里追加 id，等于一个意图检测顺手改了能力集合）。
-      const resolvedPlanMode = await planModePreflight.resolvePlanModeBeforeSend({
-        input,
-        planMode,
-      })
+      // 模式来自用户选择。任务正文中的领域词（如“计划任务”）不改变执行方式。
       const resolvedGoalMode = await goalModePreflight.resolveGoalModeBeforeSend({
         input,
         goalMode,
@@ -323,12 +303,14 @@ export function useChatPageComposerDraftQueueSubmission(
       return {
         promptFeatures,
         goalMode: resolvedGoalMode,
-        planMode: resolvedPlanMode,
+        planMode,
       }
     }
   )
 
   const { submitComposerDraft, submitAwaitingInput } = useChatComposerSubmission({
+    sessionId: currentSession.id,
+    runStartedAt: runtime.lastRunStartedAt,
     clearPreflightNotice,
     locale,
     resolveComposerOptionsBeforeSend,
@@ -338,7 +320,14 @@ export function useChatPageComposerDraftQueueSubmission(
 
   const submitAuthenticatedComposerDraft = useMemoizedFn(
     async (input: Parameters<typeof submitComposerDraft>[0]): Promise<boolean> => {
+      const submittingScope = composerDraftLatest.current.scopeId
+      const submittingRunStartedAt = composerRunStartedAtLatest.current
       if (!engineSession.active && !(await requestSignIn())) return false
+      if (
+        composerDraftLatest.current.scopeId !== submittingScope ||
+        composerRunStartedAtLatest.current !== submittingRunStartedAt
+      )
+        return false
       return submitComposerDraft(input)
     }
   )
@@ -385,7 +374,7 @@ export function useChatPageComposerDraftQueueSubmission(
       input: item.value,
       files: item.files,
       browserElementSelections: item.browserElementSelections,
-      isGuidance: true,
+      isGuidance: false,
       runProfile: item.runProfile,
       thinkingDepth: item.thinkingDepth,
       promptFeatures: resolveScopedPromptFeatures(item.promptFeatures),
@@ -404,10 +393,46 @@ export function useChatPageComposerDraftQueueSubmission(
 
   const queuedComposerDrafts = useQueuedComposerDrafts({
     isRunBlocked: hasActiveRun || hasDeferredQueuedMessages || isAwaitingInteraction,
+    pauseAutomaticDrain: ['stopping', 'aborted', 'failed'].includes(runtime.status),
     scopeId: composerDraftScopeKey,
     submitDraft: submitQueuedComposerDraft,
   })
   const queuedDrafts = queuedComposerDrafts.drafts
+
+  useWidgetPromptBridge((prompt) => {
+    const isGuidance = canQueueComposerDraft && !engineSession.active
+    void submitWidgetPrompt({
+      draft: {
+        value: prompt,
+        files: [],
+        browserElementSelections: [],
+        virtualPasteReferences: [],
+        runProfile: draft.runProfile,
+        thinkingDepth: draft.thinkingDepth,
+        promptFeatures: resolveScopedPromptFeatures(draft.promptFeatures),
+        goalMode: draft.goalMode,
+        planMode: draft.planMode,
+        selectedSkillIds: resolveSelectedSkillIds(draft.selectedSkillIds),
+        agentSurfaceId: toNullable(agentSurfaceId),
+        surfaceContextBlock: toNullable(surfaceContextBlock),
+        developerContext: toNullable(developerContext),
+      },
+      delivery:
+        isAwaitingInteraction || runtime.status === 'stopping'
+          ? 'paused'
+          : canQueueComposerDraft && engineSession.active
+            ? 'after-current'
+            : 'current',
+      queue: queuedComposerDrafts,
+      submit: (item) =>
+        submitAuthenticatedComposerDraft({
+          ...item,
+          input: item.value,
+          isGuidance,
+          engineOverrides: resolveEngineTurnOverrides(item.goalMode, item.planMode),
+        }),
+    })
+  })
 
   const submitHandoffSeedPrompt = useMemoizedFn((prompt: string): Promise<boolean> =>
     submitAuthenticatedComposerDraft({
@@ -431,6 +456,7 @@ export function useChatPageComposerDraftQueueSubmission(
 
   useSessionHandoffAutorun({
     sessionId: currentSession.id,
+    hasMessages: currentSession.messages.length > 0,
     canAutorun: !hasActiveRun && !isAwaitingInteraction && !hasDeferredQueuedMessages,
     submitPrompt: submitHandoffSeedPrompt,
     prefillPrompt: composerDraft.replaceWithPrompt,
@@ -440,6 +466,7 @@ export function useChatPageComposerDraftQueueSubmission(
     useChatPageComposerDraftInteractions({
       draft,
       canQueueComposerDraft,
+      canGuideCurrentTask: canQueueComposerDraft && !engineSession.active,
       composerDraftLatest,
       surfaceContextBlock,
       developerContext,

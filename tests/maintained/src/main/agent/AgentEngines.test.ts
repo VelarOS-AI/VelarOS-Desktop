@@ -18,6 +18,7 @@ import {
   EngineSessionLedger,
   type EngineTurnWalStore,
 } from '@agent-engines/main/runtime/EngineSessionLedger'
+import { EngineStopUnconfirmedError } from '@agent-engines/main/runtime/EngineStopConfirmation'
 import { EngineSessionService } from '@agent-engines/main/runtime/EngineSessionService'
 import type { EngineStreamItem, EngineTurnRequest } from '@agent-engines/main/runtime/types'
 import {
@@ -226,7 +227,63 @@ void describe('external agent engine contracts', () => {
     })
   })
 
-  void test('converges orphaned WAL and stale approvals when the engine gate closes', async () => {
+  void test('cancel waits for the active generator after a driver acknowledges interruption', async () => {
+    const ledger = new EngineSessionLedger(new MemoryWalStore())
+    const release = submissionGate()
+    let acknowledged = false
+    let entered = false
+    const driver = createFakeDriver(async function* (request) {
+      entered = true
+      await request.onEngineSessionId('native-thread')
+      yield { seq: 1, type: 'text-delta', text: 'retained output' }
+      await release.promise
+    })
+    driver.cancel = async () => { acknowledged = true }
+    const service = new EngineSessionService(ledger, () => driver)
+    const events: ChatStreamEvent[] = []
+    const coordinator = new EngineExecutionCoordinator(service, () => true, () => createRecordingStreamBridge(events))
+    const run = coordinator.run({} as BrowserWindow, {
+      sessionId: 'settling', binding: { kind: 'engine', engineId: 'codex', workspaceRoot: '/project' },
+      prompt: 'work', overrides: {}, locale: 'en-US',
+    })
+    await waitUntil(async () => entered)
+    let settled = false
+    const stop = coordinator.cancel('settling').then((value) => { settled = true; return value })
+    await waitUntil(async () => acknowledged)
+    assert.equal(settled, false)
+    assert.equal((await ledger.getTurn('settling', 1))?.state, 'running')
+    release.resolve()
+    assert.equal(await stop, true)
+    await run
+    assert.equal((await ledger.getTurn('settling', 1))?.state, 'aborted')
+  })
+
+  void test('unconfirmed cancellation emits failure and retains an orphaned native WAL for recovery', async () => {
+    const ledger = new EngineSessionLedger(new MemoryWalStore())
+    let entered = false
+    const driver = createFakeDriver(async function* (request) {
+      await request.onEngineSessionId('native-thread')
+      entered = true
+      await new Promise<void>((resolve) => request.signal.addEventListener('abort', () => resolve(), { once: true }))
+      throw new EngineStopUnconfirmedError()
+    })
+    driver.cancel = async () => { throw new EngineStopUnconfirmedError() }
+    const service = new EngineSessionService(ledger, () => driver)
+    const events: ChatStreamEvent[] = []
+    const coordinator = new EngineExecutionCoordinator(service, () => true, () => createRecordingStreamBridge(events))
+    const run = coordinator.run({} as BrowserWindow, {
+      sessionId: 'unconfirmed', binding: { kind: 'engine', engineId: 'codex', workspaceRoot: '/project' },
+      prompt: 'work', overrides: {}, locale: 'en-US',
+    })
+    await waitUntil(async () => entered)
+    await assert.rejects(coordinator.cancel('unconfirmed'), EngineStopUnconfirmedError)
+    await run
+    assert.equal((await ledger.getTurn('unconfirmed', 1))?.state, 'orphaned')
+    assert.equal(events.some((event) => event.type === 'state' && event.payload.kind === 'aborted'), false)
+    assert.equal(events.some((event) => event.type === 'error'), true)
+  })
+
+  void test('keeps unconfirmed native WAL recoverable and clears stale approvals when the engine gate closes', async () => {
     const store = new MemoryWalStore()
     const ledger = new EngineSessionLedger(store)
     const service = new EngineSessionService(ledger)
@@ -254,9 +311,9 @@ void describe('external agent engine contracts', () => {
       state: 'orphaned',
     })
 
-    await service.cancel(sessionId)
+    await assert.rejects(service.cancel(sessionId), /无法确认原生引擎已停止/)
     const settled = await ledger.getTurn(sessionId, 1)
-    assert.equal(settled?.state, 'aborted')
+    assert.equal(settled?.state, 'orphaned')
     assert.deepEqual(settled?.pendingApprovals, [])
   })
 
@@ -388,7 +445,7 @@ void describe('external agent engine contracts', () => {
         state: 'orphaned',
       })
       await convergeDisabledEngineRuntime(registry, coordinator)
-      assert.equal((await ledger.getTurn(sessionId, 2))?.state, 'aborted')
+      assert.equal((await ledger.getTurn(sessionId, 2))?.state, 'orphaned')
       assert.deepEqual((await ledger.getTurn(sessionId, 2))?.pendingApprovals, [])
     } finally {
       await rm(directory, { recursive: true, force: true })
@@ -689,9 +746,12 @@ function portFixture(): {
   const options: ConstructorParameters<typeof SessionExecutionResolver>[0] = {
     bindings: { resolveExecutionBinding: async () => null },
     agent: {
-      submit: (_window, payload) => {
+      submit: (_window, payload, onAccepted) => {
         calls.push({ method: 'agent.submit', input: payload })
-        return { accepted: admission.promise, completed: completion.promise }
+        return {
+          accepted: admission.promise.then(() => { onAccepted?.() }),
+          completed: completion.promise,
+        }
       },
       runtimeStatus: async (id) => {
         calls.push({ method: 'agent.status', input: id })
@@ -741,6 +801,60 @@ function portFixture(): {
 }
 
 void describe('session execution control plane', () => {
+  void test('Agent context receipt waits for admission and is confirmed before accepted resolves', async () => {
+    const f = portFixture()
+    const port = await new SessionExecutionResolver(f.options).resolve('member')
+    let consumed = false
+    const submission = port.submit(
+      {} as BrowserWindow,
+      { sessionId: 'member', messages: [] },
+      () => { consumed = true }
+    )
+    await Promise.resolve()
+    assert.equal(consumed, false)
+    f.admission.resolve()
+    await submission.accepted
+    assert.equal(consumed, true)
+    f.completion.resolve()
+    await submission.completed
+  })
+
+  void test('native admission failure leaves the context receipt unconsumed', async () => {
+    const f = portFixture()
+    f.options.bindings.resolveExecutionBinding = async () => ({
+      kind: 'engine', engineId: 'codex', workspaceRoot: '/project',
+    })
+    f.options.engine = new EngineExecutionCoordinator(undefined, () => false)
+    const port = await new SessionExecutionResolver(f.options).resolve('disabled')
+    let consumed = false
+    const submission = port.submit(
+      {} as BrowserWindow,
+      { sessionId: 'disabled', messages: [] },
+      () => { consumed = true }
+    )
+    await assert.rejects(submission.accepted, /未启用/u)
+    await assert.rejects(submission.completed, /未启用/u)
+    assert.equal(consumed, false)
+  })
+
+  void test('native admission confirms context before reporting accepted', async () => {
+    const f = portFixture()
+    f.options.bindings.resolveExecutionBinding = async () => ({
+      kind: 'engine', engineId: 'codex', workspaceRoot: '/project',
+    })
+    const port = await new SessionExecutionResolver(f.options).resolve('native')
+    let consumed = false
+    const submission = port.submit(
+      {} as BrowserWindow,
+      { sessionId: 'native', messages: [] },
+      () => { consumed = true }
+    )
+    await submission.accepted
+    assert.equal(consumed, true)
+    f.completion.resolve()
+    await submission.completed
+  })
+
   void test('binding selects the Agent owner and all commands use the bound member ID', async () => {
     const f = portFixture()
     const port = await new SessionExecutionResolver(f.options).resolve('member')

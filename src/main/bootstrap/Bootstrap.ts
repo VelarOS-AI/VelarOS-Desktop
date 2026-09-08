@@ -1,8 +1,5 @@
 import { Log } from '@velaros-ai/core'
-import {
-  createModelRuntimeComposition,
-  type ModelRuntimeComposition,
-} from '@velaros-ai/model/node'
+import { createModelRuntimeComposition, type ModelRuntimeComposition } from '@velaros-ai/model/node'
 import { app, dialog } from 'electron'
 
 import { dataRootLock } from '../storage/core/DataRootLock'
@@ -14,10 +11,7 @@ import { MainProcessEnvironment } from './ProcessEnvironment'
 import { MainProcessLifecycle } from './ProcessLifecycle'
 import { MainServices } from './Services'
 import { SingleInstanceGuard } from './SingleInstanceGuard'
-import {
-  buildDataRootLockedDialog,
-  buildSchemaGenerationBlockedDialog,
-} from './StartupDialogCopy'
+import { buildDataRootLockedDialog, buildSchemaGenerationBlockedDialog } from './StartupDialogCopy'
 import { MainWindowManager } from './WindowManager'
 
 const APP_DISPLAY_NAME = resolveAppDisplayName(app.isPackaged)
@@ -41,6 +35,7 @@ class MainBootstrap {
   private mainProcessServices: Nullable<MainServices> = null
   /** 桌面窗口管理器；负责 BrowserWindow 生命周期与窗口相关 IPC。 */
   private readonly windowManager = new MainWindowManager({
+    isShuttingDown: () => this.lifecycle.isShuttingDown,
     onMainWindowClosed: () => this.mainProcessServices?.disposeBrowserSessions(),
   })
   /** 单实例锁：拦同一 app 双开；二次启动把已存在主窗口前置。 */
@@ -53,7 +48,6 @@ class MainBootstrap {
     log: this.log,
     disposeResources: async () => {
       await this.mainProcessServices?.disposeAsync()
-      dataRootLock.release()
     },
   })
   /** 防止 start() 被重复调用导致 IPC handler / window 重复注册。 */
@@ -90,7 +84,7 @@ class MainBootstrap {
       app.exit(1)
       return
     }
-    // 尽力释放锁：graceful 退出走 lifecycle.disposeResources；will-quit 与硬退出兜底。
+    // 保持数据根所有权直到 renderer beforeunload 的最后一次写入结束，再在进程退出时释放。
     app.on('will-quit', () => dataRootLock.release())
     process.once('exit', () => dataRootLock.release())
 
@@ -108,6 +102,7 @@ class MainBootstrap {
 
     try {
       await app.whenReady()
+      if (this.lifecycle.isShuttingDown) return
       this.environment.prepareAfterReady({
         applyDockIcon: () => this.windowManager.applyDockIcon(),
       })
@@ -115,6 +110,7 @@ class MainBootstrap {
       this.windowManager.registerIpcHandlers()
       // TODO[主链路-02]: Electron ready 后进入后端正式入口；这里会创建 ExecutionRuntime/AgentRunner，并注册 chat:send 等 IPC handler。
       await this.initializeMainServices()
+      if (this.lifecycle.isShuttingDown) return
       // 迁移在 warmup 内首开 DB 时已同步跑完：落定/升级数据根代际标记（fresh 初始化、旧代际升级）。
       dataRootSchemaGuard.commit()
       await this.windowManager.createMainWindow()
@@ -127,13 +123,10 @@ class MainBootstrap {
   /** 创建 ServiceBundle，预热知识/记忆/工具，再注册各模块 IPC。 */
   private async initializeMainServices(): Promise<void> {
     const services = new MainServices(
-      new MainComposition(
-        this.modelRuntime,
-        {
-          focusMainWindowAtPagePath: this.windowManager.focusMainWindowAtPagePath,
-          showBrowserPreviewWindow: this.windowManager.showBrowserPreviewWindow,
-        }
-      )
+      new MainComposition(this.modelRuntime, {
+        focusMainWindowAtPagePath: this.windowManager.focusMainWindowAtPagePath,
+        showBrowserPreviewWindow: this.windowManager.showBrowserPreviewWindow,
+      })
     )
     this.mainProcessServices = services
 

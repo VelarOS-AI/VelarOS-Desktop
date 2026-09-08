@@ -34,7 +34,7 @@ import type { WithWorkspaceMutationLock } from '../workspaceMutationLock'
 interface UseChatExecutionStopRewindParams {
   locale: AppLocale
   pendingClientRequestRef: { current: any }
-  interruptActiveStream: (summary: string, options?: { sessionId?: LooseOptional<string> }) => void
+  interruptActiveStream: (summary: string, options?: { sessionId?: LooseOptional<string> }) => Promise<void>
   bumpConversationVersion: () => void
   runWorkspaceMutationExclusive: WithWorkspaceMutationLock
 }
@@ -55,7 +55,7 @@ export function useChatExecutionStopRewind({
   bumpConversationVersion,
   runWorkspaceMutationExclusive,
 }: UseChatExecutionStopRewindParams): {
-  stopStreaming: (options?: { sessionId?: LooseOptional<string> }) => void
+  stopStreaming: (options?: { sessionId?: LooseOptional<string> }) => Promise<void>
   buildRewindPlanForMessage: (
     messageId: string,
     options?: { sessionId?: LooseOptional<string> }
@@ -65,8 +65,8 @@ export function useChatExecutionStopRewind({
     options?: { restoreFiles?: boolean; sessionId?: LooseOptional<string> }
   ) => Promise<Nullable<ChatMessage>>
 } {
-  const stopStreaming = useMemoizedFn((options?: { sessionId?: LooseOptional<string> }): void => {
-    interruptActiveStream(readMessage(locale, 'chat.userStoppedRun'), options)
+  const stopStreaming = useMemoizedFn((options?: { sessionId?: LooseOptional<string> }): Promise<void> => {
+    return interruptActiveStream(readMessage(locale, 'chat.userStoppedRun'), options)
   })
 
   /**

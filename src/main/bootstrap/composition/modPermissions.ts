@@ -8,6 +8,7 @@ import {
   type ModPermissionPromptRequest,
 } from '../../kernel/ModPermissionBroker'
 import { DesktopModPermissionGrantStore } from '../../storage/kernel/ModPermissionGrantStore'
+import type { ModCapabilityOriginLease } from '../../kernel/ModCapabilityBroker'
 
 /**
  * Ring 0 权限 broker 的宿主装配 —— 「默认 deny」的**正规放行面**在这里接上电。
@@ -95,7 +96,9 @@ class ElectronModPermissionPrompt implements ModPermissionPrompt {
  * 账本未灌入时 `isGranted` 恒 false，最坏情况是启动极早期的一次能力调用多问用户一次
  * ——fail-closed 方向的降级。反过来（等盘上读完再建 Kernel）会把一次 IO 塞进启动关键路径。
  */
-export function assembleModPermissions(): {
+export function assembleModPermissions(
+  acquireCallerLease: (modId: string) => Nullable<ModCapabilityOriginLease>
+): {
   modPermissionGrantStore: DesktopModPermissionGrantStore
   modPermissionBroker: DesktopModPermissionBroker
 } {
@@ -103,6 +106,7 @@ export function assembleModPermissions(): {
   const modPermissionBroker = new DesktopModPermissionBroker({
     grants: modPermissionGrantStore,
     prompt: new ElectronModPermissionPrompt(),
+    acquireCallerLease,
     audit: (entry) => {
       log.info('mod.permission_decision', { ...entry })
     },

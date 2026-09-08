@@ -423,6 +423,8 @@ function normalizeRuntimeContextUsageEstimate(
   }
 
   return {
+    mediaTokenCoverage: record.mediaTokenCoverage === 'unknown' ? 'unknown' : 'none',
+    mediaPartCount: isFiniteNumber(record.mediaPartCount) ? record.mediaPartCount : undefined,
     turn,
     model,
     estimatedTokens,
@@ -444,6 +446,7 @@ function normalizeRuntimeContextUsageEstimate(
 
 type RestoredPendingInteractionFields = Pick<
   ChatSession['runtime'],
+  | 'awaitingConfirmationId'
   | 'awaitingConfirmationExecutionId'
   | 'awaitingConfirmationMessage'
   | 'awaitingConfirmationDetail'
@@ -460,6 +463,7 @@ function resolveRestoredPendingInteraction(
   >
 } {
   const cleared: RestoredPendingInteractionFields = {
+    awaitingConfirmationId: null,
     awaitingConfirmationExecutionId: null,
     awaitingConfirmationMessage: null,
     awaitingConfirmationDetail: null,
@@ -474,6 +478,7 @@ function resolveRestoredPendingInteraction(
   )
     return {
       restoreStatus: 'awaiting-confirmation',
+      awaitingConfirmationId: toNullable(rawRuntime.awaitingConfirmationId),
       awaitingConfirmationExecutionId: rawRuntime.awaitingConfirmationExecutionId,
       awaitingConfirmationMessage: toNullable(rawRuntime.awaitingConfirmationMessage),
       awaitingConfirmationDetail: toNullable(rawRuntime.awaitingConfirmationDetail),
@@ -534,13 +539,22 @@ function normalizeRestoredRuntime(
   const rawRuntime = (session.runtime ?? createRuntimeState()) as Partial<ChatSession['runtime']>
   const defaultRuntime = createRuntimeState()
   const conversationCards = sanitizeConversationCards(rawRuntime.conversationCards)
-  const restoredPendingInteraction = resolveRestoredPendingInteraction(rawRuntime)
-  const isRunningEphemeral = rawRuntime.status === 'running' || session.isStreaming
+  const restoredPendingInteraction = resolveRestoredPendingInteraction(
+    rawRuntime.status === 'stopping' ? {} : rawRuntime
+  )
+  const isRunningEphemeral =
+    rawRuntime.status === 'running' || rawRuntime.status === 'stopping' || session.isStreaming
 
   return {
     ...defaultRuntime,
     ...rawRuntime,
     conversationCards,
+    unmatchedAppliedInputIds: [],
+    pendingSubmissionId: undefined,
+    pendingSubmissionStopRequested: undefined,
+    lastError: isRunningEphemeral
+      ? 'The previous execution disconnected before its final state was confirmed.'
+      : (rawRuntime.lastError ?? null),
     usageTelemetry: isArray(rawRuntime.usageTelemetry) ? rawRuntime.usageTelemetry : [],
     handoffSuggestion: normalizeRestoredHandoffSuggestion(
       rawRuntime.handoffSuggestion,
@@ -552,7 +566,7 @@ function normalizeRestoredRuntime(
     status: restoredPendingInteraction.restoreStatus
       ? restoredPendingInteraction.restoreStatus
       : isRunningEphemeral
-        ? 'idle'
+        ? 'failed'
         : (rawRuntime.status ?? defaultRuntime.status),
     teamPhase: restoredPendingInteraction.restoreStatus
       ? 'waiting-confirmation'
@@ -563,6 +577,7 @@ function normalizeRestoredRuntime(
     connectionRetryAttempt: null,
     connectionRetryMaxAttempts: null,
     connectionRetryMessage: null,
+    awaitingConfirmationId: restoredPendingInteraction.awaitingConfirmationId,
     awaitingConfirmationExecutionId: restoredPendingInteraction.awaitingConfirmationExecutionId,
     awaitingConfirmationMessage: restoredPendingInteraction.awaitingConfirmationMessage,
     awaitingConfirmationDetail: restoredPendingInteraction.awaitingConfirmationDetail,
@@ -816,7 +831,15 @@ function sealStreamingHtmlArtifactBlocks(
 
 export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
   // 成员即会话：每条磁盘记录就是一个工作区固定的成员会话，无需容器内 context 隔离元数据校验。
-  const allMessages = sealStreamingHtmlArtifactBlocks(stored.messages ?? [])
+  const interrupted =
+    stored.isStreaming ||
+    stored.runtime?.status === 'running' ||
+    stored.runtime?.status === 'stopping'
+  const allMessages = sealStreamingHtmlArtifactBlocks(stored.messages ?? []).map((message) =>
+    interrupted && message.guidanceStatus === 'accepted'
+      ? { ...message, guidanceStatus: 'paused' as const }
+      : message
+  )
   const totalCount = allMessages.length
   const storedMessagePaging = normalizeStoredMessagePaging(stored.messagePaging)
   const needsPaging = totalCount > getMessageFullLoadThreshold()

@@ -2,7 +2,7 @@ import type {
   StreamAwaitingConfirmationPayload,
   StreamAwaitingInputPayload,
 } from '@velaros-ai/agent/protocol'
-import { isEmpty } from '@velaros-ai/core'
+import { isEmpty, toNullable } from '@velaros-ai/core'
 
 import type { ChatSession } from '@hooks/chat'
 
@@ -25,9 +25,7 @@ function appendAwaitingUserActionCardMessages(
 
   const existingCardIds = new Set(
     session.messages.flatMap((message) =>
-      message.blocks.flatMap((block) =>
-        block.type === 'user-action-card' ? [block.card.id] : []
-      )
+      message.blocks.flatMap((block) => (block.type === 'user-action-card' ? [block.card.id] : []))
     )
   )
   const newCards = cards.filter((card) => card.id && !existingCardIds.has(card.id))
@@ -40,7 +38,8 @@ function appendAwaitingUserActionCardMessages(
   const lastAssistantMessageIndex = session.messages.findLastIndex(
     (message) => message.role === 'assistant'
   )
-  if (lastAssistantMessageIndex < 0) return [
+  if (lastAssistantMessageIndex < 0)
+    return [
       ...session.messages,
       {
         id: genId(),
@@ -81,15 +80,13 @@ export function applyAwaitingConfirmationState(
             teamPhase: 'waiting-confirmation',
             activeTurn: null,
             lastError: null,
+            awaitingConfirmationId: payload.confirmationId,
             awaitingConfirmationExecutionId:
               payload.executionId ?? session.runtime.awaitingConfirmationExecutionId,
             awaitingConfirmationMessage:
               payload.confirmationMessage ?? session.runtime.awaitingConfirmationMessage,
-            // 结构化信封与散文同一批到达；缺席时保留上一次（同一次确认可能被重放）。
-            awaitingConfirmationDetail:
-              payload.confirmationDetail ?? session.runtime.awaitingConfirmationDetail,
-            awaitingConfirmationUserActionCards:
-              payload.userActionCards ?? session.runtime.awaitingConfirmationUserActionCards,
+            awaitingConfirmationDetail: toNullable(payload.confirmationDetail),
+            awaitingConfirmationUserActionCards: payload.userActionCards ?? [],
           }
         ),
         'awaiting-confirmation',

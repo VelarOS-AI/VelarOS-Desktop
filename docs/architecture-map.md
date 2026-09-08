@@ -18,13 +18,13 @@ security/storage、资源插件安装器、Mod Loader 与共享 CLI 进程端口
 未激活时正常工作，不能通过静态直连把它重新变成隐式内置能力。
 
 官方 Mod 闭集为 `system / project / browser / memory / web-search / office /
-scheduled-tasks / flagged-tasks`。Memory、Web Search、Office 与 Flagged Tasks
+scheduled-tasks / flagged-tasks / image-generation / video-generation`，以 `identityCatalog.ts` 为单源。Memory、Web Search、Office 与 Flagged Tasks
 是标准能力 Mod。Computer Use 完整归属 `computeruse` 插件：插件启用后
 统一注册工具、类别、系统权限和平台 runtime，不再保留 Mod 身份。Flagged Tasks
 拥有 `task:flag`、问题账本、对应 IPC 与 `flaggedTaskSuggestion` 对话建议卡（不是待办/定时任务）。它只接入既有 Host 主链与公共端口，不拥有 Agent、Kernel
 或 chat 的生命周期。
 
-> **包位置**：所有 `@velaros-ai/*` 位于 `../VelarOS-Platform/packages/**`，按单版本火车发布。
+> **包位置**：所有 `@velaros-ai/*` 位于 `../VelarOS-Platform/packages/**`，按火车协调发布，各包独立遵循 semver。
 > Kernel 是单一包，contracts/runtime/client/serve 是子路径；其他领域遵循相同归拢原则。
 > Workbench 位于 `../VelarOS-Workbench`；本仓只保留 Desktop 宿主与 `packages/ipc`、
 > `packages/arch-guard-velaros`。
@@ -242,6 +242,12 @@ generic 工具实体位于 `packages/agent/src/tool-library/**`（实体在 `bui
 - `src/mods/project/main/storage/commands/Runner.ts`
 - `src/mods/system/main/storage/commands/Runner.ts`
 - `src/mods/system/main/storage/process/ProcessIdentity.ts`
+
+## 全系统生命周期
+
+跨域状态和本次审查证据见 [系统语义与审查矩阵](system-semantics-audit-2026-09-08.md)。
+用户操作的接收、实际执行、持久化和界面投影分别拥有回执。异步流程跨等待点后必须检查原操作的
+会话、运行代次或当前生命周期；退出由 `MainServiceShutdown` 按依赖顺序收束，等待执行结束再关闭存储。
 
 ## 文档同步触发点
 

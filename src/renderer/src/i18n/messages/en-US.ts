@@ -184,6 +184,8 @@ export const enUSMessages = {
     loadingWorkspace: 'Loading workspace',
   },
   topBar: {
+    contextUsageMediaUnknown: 'Media usage unknown',
+    contextUsageTextEstimate: 'Text ≈ ',
     contextUsage: 'Context',
     contextUsageEstimate: 'Current request context usage (estimate)',
     contextTokenEstimate: 'Tokens',
@@ -515,6 +517,7 @@ export const enUSMessages = {
     previewGreeting: 'Hello',
     previewComplexityPrompt: 'Analyze the complexity of the current project',
     deleteWhileStreaming: 'A session cannot be deleted while streaming is in progress.',
+    lifecycleRestoring: 'Tasks are still restoring. Try deleting again shortly.',
     deleteAlreadyInProgress: 'Another session is currently being deleted. Please wait a moment.',
     archiveConfirmAction: 'Archive',
     archiveWhileStreaming: 'A session cannot be archived while streaming is in progress.',
@@ -588,7 +591,25 @@ export const enUSMessages = {
     externalAgentBridgeGenerateCode: 'Pair this VelarOS once',
     externalAgentBridgeRepair: 'Pair again',
     topBarMoreActions: 'More',
-    sessionMemoryCapture: 'Remember automatically',
+    sessionMemoryCapture: 'Save this conversation to memory',
+    sessionMemoryUpdateFailed: 'Could not update memory settings. Please try again.',
+    sessionMemoryRecall: 'Use existing memories',
+    contextSourceFiles: 'Project file changes',
+    contextSourceProjects: 'Current projects',
+    contextSourceTasks: 'Background task status',
+    contextSourceBrowserActivity: 'Browser activity',
+    contextSourceBrowserPage: 'Current page',
+    contextSourceOther: 'Extension context',
+    contextSourcesUpdateFailed: 'Could not update context sources. Please try again.',
+    contextSources: 'Context sources',
+    contextSourcesUsed: 'Used this turn',
+    contextSourcesEmpty: 'No environment or memory sources attached this turn',
+    contextSourcesAutomatic: 'Automatic sources',
+    contextSourcesPause: 'Pause for this task',
+    contextSourcesResume: 'Resume automatic context',
+    contextSourcesDescription:
+      'Pauses last for this task and follow task handoffs. Earlier context remains part of the conversation history.',
+    contextIgnoreOnce: 'Ignore this time',
     toggleScrollNavigator: 'Scroll navigator',
     linkedChat: 'Linked chat',
     openLinkedChatWindow: 'Open chat in a separate window',
@@ -736,6 +757,11 @@ export const enUSMessages = {
     suggestionOpenHint: 'Open',
     suggestionCycleHint: '{index}/{total}',
     sendMessage: 'Send message',
+    guideCurrentTask: 'Guide the current task',
+    sendAfterCurrent: 'Run after the current task',
+    queuedInputsPaused: 'Queued inputs are paused',
+    resumeQueuedInputs: 'Resume queued inputs',
+    runQueuedInput: 'Run this input',
     sendingMessage: 'Submitting…',
     stopStreaming: 'Stop generation',
     codeBlockExpand: 'Expand code',
@@ -784,7 +810,10 @@ export const enUSMessages = {
     richUserProfileTitle: 'User profile',
     richMemoryRunning: 'Reading memories…',
     awaitingUserDecision: 'Waiting for your decision',
-    guidedConversation: 'Guided',
+    guidedConversation: 'Guidance sent',
+    guidanceAccepted: 'Received; waiting to enter context',
+    guidanceApplied: 'Added to execution context',
+    guidancePaused: 'Paused; not yet executed',
     guidingConversation: 'Guiding',
     peerMessageFrom: 'From peer session {name}',
     copyPrompt: 'Copy prompt',
@@ -825,7 +854,8 @@ export const enUSMessages = {
     composerGoalMode: 'Goal mode',
     composerGoalModeHint:
       'Keeps this session running without time or step caps until the goal is complete, you stop it, or it reaches a clear blocker.',
-    goalDockContinueGuidance: 'Continue working on the current goal.',
+    goalDockContinueGuidance:
+      'Continue the original goal from the current actual state. Preserve completed work and check remaining work and unexecuted inputs before proceeding.',
     composerPlugins: 'Plugins',
     composerPluginCount: '{count} available plugins',
     composerSkills: 'Skills',
@@ -970,7 +1000,7 @@ export const enUSMessages = {
     connectionInterruptedAfterRetry:
       'The connection dropped and retries did not recover it. Check your network or try again later.',
     contextCapacityExceeded:
-      'The model context is full, so this request could not be sent. Shorten the message, remove large attachments, or compact/start a new chat before trying again.',
+      'This request exceeds the model’s available context capacity. Reduce the input or large attachments, or continue in a new chat.',
     runTerminated: 'Run terminated',
     stalePendingInteraction:
       'The previous run was interrupted after restart. Approval or reply is no longer available. Send a new task to continue.',
@@ -1367,7 +1397,19 @@ export const enUSMessages = {
   status: {
     idle: 'Ready',
     running: 'Running',
-    completed: 'Completed',
+    stopping: 'Stopping',
+    stoppingDescription:
+      'Waiting for current operations and subtasks to settle. Existing results are retained.',
+    completed: 'Execution ended',
+    verification: {
+      'not-run': 'Not verified',
+      stale: 'Latest changes not verified',
+      passed: 'Verification passed',
+      failed: 'Verification failed',
+      'timed-out': 'Verification timed out',
+      aborted: 'Verification aborted',
+      unknown: 'Verification result unknown',
+    },
     aborted: 'Aborted',
     failed: 'Failed',
     reconnecting: 'Reconnecting {attempt}/{count}',
@@ -1430,6 +1472,10 @@ export const enUSMessages = {
     toolCategoryTool: 'Triggered by: {tool}',
     mcpToolTitle: 'External MCP tool call',
     mcpToolDescription: 'The model wants to call “{tool}” on server “{server}”.',
+    mcpToolArguments: 'Arguments: {arguments}',
+    mcpToolCallScope: 'Approval applies to this call only.',
+    mcpToolSessionScope:
+      'Approval allows further calls to this tool in this session, including calls with different arguments.',
     skillLoadTitle: 'Skill load request',
     skillLoadDescription:
       'The model wants to read the full body of skill “{label}”; approving stops the prompts for this session.',
@@ -1984,9 +2030,11 @@ export const enUSMessages = {
     bgDuration: 'Duration',
     bgStarted: 'Started',
     runStatus: {
+      running: 'Running',
       success: 'Success',
       failed: 'Failed',
       skipped: 'Skipped',
+      interrupted: 'Result unconfirmed',
     },
   },
   flaggedTasksPage: {
@@ -2137,6 +2185,42 @@ export const enUSMessages = {
       stopped: 'The command was stopped.',
       sessionAccessDenied: 'This session cannot access the command.',
     },
+    desktopUpdate: {
+      closed: 'The update service is closed. Reopen the app and try again.',
+    },
+    commandLifecycle: {
+      outputCapacity: 'Too many commands are collecting output. Wait for one to finish.',
+      outputTimeout: 'Writing command output timed out.',
+      shellOutputLimit: 'The login shell produced more than 2 MiB of output.',
+      directoryRequired: 'The command working directory must be a directory.',
+      busy: 'A command is already running. Wait for it to finish or stop it.',
+      invalidRun: 'Invalid command run identifier.',
+      duplicateRun: 'This command run identifier already exists.',
+      stopped: 'The command was stopped by the user.',
+      accessDenied: 'This session cannot access the command.',
+      identityUnknown:
+        'The background process identity could not be confirmed. No termination was requested.',
+      terminationUnconfirmed:
+        'Background process termination could not be confirmed. Check its cleanup status.',
+    },
+    externalAgent: {
+      lifecycleCancelled:
+        'The ChatGPT plugin was disabled. This bridge initialization was cancelled.',
+    },
+    taskLifecycle: {
+      confirmationExpired:
+        'This confirmation has expired. Refresh the current request and try again.',
+      recoveryRequired:
+        'The previous execution has no confirmed outcome. Recover the session before continuing.',
+      approvalExpired: 'This approval is no longer available. Refresh and try again.',
+      contextWriteFailed: 'Task context could not be confirmed as saved. Please try again.',
+      memoryPreferenceInvalid: 'Invalid memory preference.',
+      memoryReadPaused:
+        'Using existing memory is paused for this task. Resume it in session settings to try again.',
+      memoryWritePaused:
+        'Saving memory is paused for this task. Resume it in session settings to try again.',
+      memoryWriteFailed: 'Memory could not be confirmed as saved. Please try again.',
+    },
     memory: {
       treeGovernanceUnavailable:
         'Tree governance is not enabled in the current memory configuration.',
@@ -2204,6 +2288,27 @@ export const enUSMessages = {
     scheduledTask: {
       executionModeInPromptFeatures:
         'The scheduled task configuration is invalid: execution modes cannot be stored as prompt features.',
+      schedulerPaused: 'The scheduled task scheduler is paused and cannot start a new execution.',
     },
+  },
+  taskApproval: {
+    loading: 'Loading task permissions…',
+    title: 'Task permissions',
+    description:
+      'Review operations you approved or declined for this task. Revoking permission applies to subsequent main and child Agent calls. Use Stop to cancel operations in progress.',
+    empty:
+      'No task permissions to manage. Low risk operations and explicit auto approval follow your settings.',
+    loadError: 'Unable to load task permissions. Please try again.',
+    target: 'Target: {target}',
+    requester: 'Requested by: {requester}',
+    mainAgent: 'Main Agent',
+    operationScope: 'Scope: the same operation and target in this task.',
+    denialContinues:
+      'Declining skips this operation. The Agent can continue with another approach.',
+    approved: 'Approved',
+    denied: 'Declined',
+    revoked: 'Revoked',
+    revoke: 'Revoke permission',
+    clearDenial: 'Allow another request',
   },
 } as const

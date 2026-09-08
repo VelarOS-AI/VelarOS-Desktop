@@ -1,3 +1,4 @@
+import { userFacingError } from '@shared/errors/UserFacingError'
 import { existsSync, rmdirSync, rmSync } from 'node:fs'
 import { readFile, rm, rmdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -32,14 +33,11 @@ import {
   trimmedStringOrEmpty,
 } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import {
-  writeJsonFileAtomically,
-  writeJsonFileAtomicallySync,
-} from '@velaros-ai/core/utils/FilePersistence'
+import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'
 
 import { AppRuntimeConfig } from '../../config/AppRuntimeConfig'
 import { storagePathService } from '../core/PathService'
-import { KeyedSerialQueue } from '../core/SerialQueue'
+import { SnapshotWriteQueue, type SnapshotWriteBatch } from '../core/SnapshotWriteQueue'
 
 const activeContextStoreFile = AppRuntimeConfig.activeContext.storage
 /** 治理默认阈值：maxActiveArtifacts、staleAfterMs 等，来自 AppRuntimeConfig。 */
@@ -115,7 +113,8 @@ interface ActiveContextGovernanceDecisionRecord {
  */
 class ActiveContextStore {
   private readonly log = Log.tag('ActiveContextStore')
-  private readonly sessionMutations = new KeyedSerialQueue()
+  private readonly sessionMutations = new SnapshotWriteQueue()
+  private readonly closedSessions = new Set<string>()
   private readonly changeListeners = new Set<
     (sessionId: string, changedArtifacts: ActiveContextArtifact[]) => void
   >()
@@ -136,8 +135,9 @@ class ActiveContextStore {
     sessionId: string,
     options: ActiveContextListOptions = {}
   ): Promise<ActiveContextArtifact[]> {
+    if (this.closedSessions.has(sessionId.trim())) return []
     const artifacts = await this.loadArtifacts(sessionId)
-    return this.filterArtifacts(artifacts, options)
+    return this.closedSessions.has(sessionId.trim()) ? [] : this.filterArtifacts(artifacts, options)
   }
 
   /** 新增或覆盖会话活动上下文条目，保持同一职责条目的稳定标识。 */
@@ -145,12 +145,13 @@ class ActiveContextStore {
     sessionId: string,
     input: ActiveContextUpsertInput
   ): Promise<ActiveContextArtifact> {
-    return this.sessionMutations.run(sessionId.trim(), () => this.upsertNow(sessionId, input))
+    return this.mutate(sessionId, (batch) => this.upsertNow(sessionId, input, batch))
   }
 
   private async upsertNow(
     sessionId: string,
-    input: ActiveContextUpsertInput
+    input: ActiveContextUpsertInput,
+    batch: SnapshotWriteBatch
   ): Promise<ActiveContextArtifact> {
     const normalizedSessionId = sessionId.trim()
     const artifacts = await this.loadArtifacts(normalizedSessionId)
@@ -185,8 +186,10 @@ class ActiveContextStore {
       artifacts.push(artifact)
     }
 
-    await this.saveArtifacts(normalizedSessionId, artifacts)
-    this.notifyChanged(normalizedSessionId, existing ? [existing, artifact] : [artifact])
+    await this.saveArtifacts(normalizedSessionId, artifacts, batch)
+    batch.afterCommit(() =>
+      this.notifyChanged(normalizedSessionId, existing ? [existing, artifact] : [artifact])
+    )
     return artifact
   }
 
@@ -195,12 +198,13 @@ class ActiveContextStore {
     sessionId: string,
     filter: ActiveContextArchiveFilter
   ): Promise<ActiveContextArtifact[]> {
-    return this.sessionMutations.run(sessionId.trim(), () => this.archiveNow(sessionId, filter))
+    return this.mutate(sessionId, (batch) => this.archiveNow(sessionId, filter, batch))
   }
 
   private async archiveNow(
     sessionId: string,
-    filter: ActiveContextArchiveFilter
+    filter: ActiveContextArchiveFilter,
+    batch: SnapshotWriteBatch
   ): Promise<ActiveContextArtifact[]> {
     const normalizedSessionId = sessionId.trim()
     const artifacts = await this.loadArtifacts(normalizedSessionId)
@@ -220,8 +224,8 @@ class ActiveContextStore {
     })
 
     if (!isEmpty(archived)) {
-      await this.saveArtifacts(normalizedSessionId, nextArtifacts)
-      this.notifyChanged(normalizedSessionId, archived)
+      await this.saveArtifacts(normalizedSessionId, nextArtifacts, batch)
+      batch.afterCommit(() => this.notifyChanged(normalizedSessionId, archived))
     }
 
     return archived
@@ -285,16 +289,17 @@ class ActiveContextStore {
     input: ActiveContextApplyGovernanceDecisionInput,
     options: ActiveContextGovernanceOptions = {}
   ): Promise<ActiveContextGovernanceApplyResult> {
-    return this.sessionMutations.run(sessionId.trim(), () =>
-      this.applyGovernanceDecisionNow(sessionId, input, options)
+    const artifact = await this.mutate(sessionId, (batch) =>
+      this.applyGovernanceDecisionNow(sessionId, input, batch)
     )
+    return { artifact, report: await this.assessGovernance(sessionId, options) }
   }
 
   private async applyGovernanceDecisionNow(
     sessionId: string,
     input: ActiveContextApplyGovernanceDecisionInput,
-    options: ActiveContextGovernanceOptions = {}
-  ): Promise<ActiveContextGovernanceApplyResult> {
+    batch: SnapshotWriteBatch
+  ): Promise<Nullable<ActiveContextArtifact>> {
     const normalizedSessionId = sessionId.trim()
     const now = Date.now()
     const artifacts = await this.loadArtifacts(normalizedSessionId)
@@ -302,11 +307,7 @@ class ActiveContextStore {
     const action = this.normalizeGovernanceAction(input.action)
     const decision = this.normalizeGovernanceDecision(input.decision)
 
-    if (index < 0 || !action || !decision)
-      return {
-        artifact: null,
-        report: await this.assessGovernance(normalizedSessionId, options),
-      }
+    if (index < 0 || !action || !decision) return null
 
     const artifact = artifacts[index]
     const decisionRecord: ActiveContextGovernanceDecisionRecord = {
@@ -318,23 +319,50 @@ class ActiveContextStore {
     }
     const nextArtifact = this.applyGovernanceDecisionToArtifact(artifact, decisionRecord, now)
     artifacts[index] = nextArtifact
-    await this.saveArtifacts(normalizedSessionId, artifacts)
-    this.notifyChanged(normalizedSessionId, [artifact, nextArtifact])
+    await this.saveArtifacts(normalizedSessionId, artifacts, batch)
+    batch.afterCommit(() => this.notifyChanged(normalizedSessionId, [artifact, nextArtifact]))
+    return nextArtifact
+  }
 
-    return {
-      artifact: nextArtifact,
-      report: await this.assessGovernance(normalizedSessionId, options),
-    }
+  /** 写入换代时重新读取最新条目；仅提交后的变化才能通知运行器。 */
+  private async mutate<T>(
+    sessionId: string,
+    prepare: (batch: SnapshotWriteBatch) => Promise<T>
+  ): Promise<T> {
+    const result: { committed?: { value: T } } = {}
+    await this.sessionMutations.update(sessionId.trim(), async (batch) => {
+      result.committed = { value: await prepare(batch) }
+    })
+    if (!result.committed)
+      throw userFacingError('INTERNAL', '活动上下文写入未返回结果。', {
+        key: 'errors.taskLifecycle.contextWriteFailed',
+      })
+    return result.committed.value
+  }
+
+  /** 真删除前封闭读写并排空暂存；恢复运行使用新会话ID，不重新开放已删除的ID。 */
+  public closeSessionWrites(sessionId: string): Promise<void> {
+    const normalizedSessionId = sessionId.trim()
+    this.closedSessions.add(normalizedSessionId)
+    return this.sessionMutations.close(normalizedSessionId)
   }
 
   /** 删除 session 时清理活动上下文文件。 */
   public async deleteSession(sessionId: string): Promise<void> {
+    await this.closeSessionWrites(sessionId)
     await rm(this.getFilePath(sessionId), { force: true })
     await this.removeSessionWorkspaceIfEmpty(sessionId)
   }
 
   /** 同步删除指定会话的活动上下文持久化文件，供关闭流程使用。 */
   public deleteSessionSync(sessionId: string): void {
+    // close同步封闭新写入；在途暂存结束后再清一次目录，避免同步删除后留下临时空目录。
+    void this.closeSessionWrites(sessionId)
+      .then(() => {
+        rmSync(this.getFilePath(sessionId), { force: true })
+        this.removeSessionWorkspaceIfEmptySync(sessionId)
+      })
+      .catch((error) => this.log.error('删除活动上下文暂存清理失败', { sessionId, error }))
     rmSync(this.getFilePath(sessionId), { force: true })
     this.removeSessionWorkspaceIfEmptySync(sessionId)
   }
@@ -342,13 +370,14 @@ class ActiveContextStore {
   /** 从磁盘读取并 normalize 全部 artifact；文件缺失或损坏返回 []。 */
   private async loadArtifacts(sessionId: string): Promise<ActiveContextArtifact[]> {
     const normalizedSessionId = sessionId.trim()
-    if (!normalizedSessionId) return []
+    if (!normalizedSessionId || this.closedSessions.has(normalizedSessionId)) return []
 
     const filePath = this.getFilePath(normalizedSessionId)
     if (!existsSync(filePath)) return []
 
     try {
       const raw = await readFile(filePath, 'utf-8')
+      if (this.closedSessions.has(normalizedSessionId)) return []
       const parsed = JSON.parse(raw) as Partial<StoredActiveContextFile>
       if (parsed.version !== activeContextStoreFile.schemaVersion || !isArray(parsed.artifacts))
         return []
@@ -365,7 +394,8 @@ class ActiveContextStore {
   /** 原子写 artifact 列表；空列表时删除文件。 */
   private async saveArtifacts(
     sessionId: string,
-    artifacts: ActiveContextArtifact[]
+    artifacts: ActiveContextArtifact[],
+    batch: SnapshotWriteBatch
   ): Promise<void> {
     const filePath = this.getFilePath(sessionId)
     const normalizedArtifacts = artifacts
@@ -373,12 +403,12 @@ class ActiveContextStore {
       .filter((artifact): artifact is ActiveContextArtifact => !!artifact)
 
     if (isEmpty(normalizedArtifacts)) {
-      await rm(filePath, { force: true })
-      await this.removeSessionWorkspaceIfEmpty(sessionId)
+      batch.remove(filePath)
+      batch.afterCommit(() => this.removeSessionWorkspaceIfEmptySync(sessionId))
       return
     }
 
-    await writeJsonFileAtomically(filePath, {
+    await batch.stageJson(filePath, {
       version: activeContextStoreFile.schemaVersion,
       savedAt: Date.now(),
       artifacts: normalizedArtifacts,
@@ -387,6 +417,12 @@ class ActiveContextStore {
 
   /** 同步保存活动上下文条目，供 beforeunload 等同步通道落盘。 */
   public saveArtifactsSync(sessionId: string, artifacts: ActiveContextArtifact[]): void {
+    this.sessionMutations.runSync(sessionId.trim(), () =>
+      this.saveArtifactsSyncNow(sessionId, artifacts)
+    )
+  }
+
+  private saveArtifactsSyncNow(sessionId: string, artifacts: ActiveContextArtifact[]): void {
     const filePath = this.getFilePath(sessionId)
     const normalizedArtifacts = artifacts
       .map((artifact) => this.normalizeArtifact(artifact, sessionId))

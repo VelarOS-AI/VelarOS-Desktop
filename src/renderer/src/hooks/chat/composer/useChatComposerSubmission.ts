@@ -1,4 +1,3 @@
-import { useCallback } from 'react'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
@@ -22,7 +21,7 @@ import {
 
 import type { AgentEngineTurnOverrides } from '@velaros/ipc'
 
-import { useLatest } from '@hooks/generic'
+import { useLatest, useMemoizedFn } from '@hooks/generic'
 import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
 import {
   formatChatComposerLimitViolation,
@@ -56,6 +55,8 @@ interface SubmitComposerDraftInput {
 }
 
 interface UseChatComposerSubmissionOptions {
+  sessionId: string
+  runStartedAt: Nullable<number>
   clearPreflightNotice: () => void
   locale: AppLocale
   resolveComposerOptionsBeforeSend?: (input: {
@@ -68,7 +69,10 @@ interface UseChatComposerSubmissionOptions {
     goalMode: boolean
     planMode: boolean
   }>
-  sendMessage: (submission: ChatComposerSubmission) => Promise<void>
+  sendMessage: (
+    submission: ChatComposerSubmission,
+    options: { sessionId: string }
+  ) => Promise<boolean>
   validateBeforeSend: () => Promise<boolean>
 }
 
@@ -150,164 +154,169 @@ function buildBrowserElementDisplayFallback(
   )}`
 }
 
-export function useChatComposerSubmission({
+export function createChatComposerSubmission({
+  sessionId,
+  runStartedAt,
   clearPreflightNotice,
   locale,
   resolveComposerOptionsBeforeSend,
   sendMessage,
   validateBeforeSend,
-}: UseChatComposerSubmissionOptions): UseChatComposerSubmissionReturn {
-  const clearPreflightNoticeLatest = useLatest(clearPreflightNotice)
-  const message = useGlobalMessage()
-  const messageLatest = useLatest(message)
-  const resolveComposerOptionsBeforeSendLatest = useLatest(resolveComposerOptionsBeforeSend)
-  const sendMessageLatest = useLatest(sendMessage)
-  const validateBeforeSendLatest = useLatest(validateBeforeSend)
-
-  const showLimitViolation = useCallback(
-    (message: string): void => {
-      messageLatest.current.warning({
-        title: translateMessage(locale, 'chat.composerLimitTitle'),
-        description: message,
-      })
-    },
-    [locale, messageLatest]
-  )
-
-  const submitComposerDraft = useCallback(
-    async ({
+  getCurrentSessionId,
+  getCurrentRunStartedAt,
+  showLimitViolation,
+  buildMessage = buildComposerMessage,
+}: UseChatComposerSubmissionOptions & {
+  getCurrentSessionId: () => string
+  getCurrentRunStartedAt: () => Nullable<number>
+  showLimitViolation: (message: string) => void
+  buildMessage?: typeof buildComposerMessage
+}): UseChatComposerSubmissionReturn {
+  const isCurrentSession = (): boolean =>
+    getCurrentSessionId() === sessionId && getCurrentRunStartedAt() === runStartedAt
+  const submitComposerDraft = async ({
+    input,
+    files,
+    browserElementSelections,
+    dismissedTurnContextDeltaIds,
+    isGuidance = false,
+    runProfile,
+    thinkingDepth,
+    promptFeatures,
+    goalMode,
+    planMode,
+    engineOverrides,
+    selectedSkillIds,
+    virtualPasteReferences,
+    agentSurfaceId,
+    surfaceContextBlock,
+    developerContext,
+  }: SubmitComposerDraftInput): Promise<boolean> => {
+    if (!isCurrentSession()) return false
+    const violation = getChatComposerDraftLimitViolation({
       input,
       files,
-      browserElementSelections,
-      dismissedTurnContextDeltaIds,
-      isGuidance = false,
+    })
+    if (violation) {
+      showLimitViolation(
+        formatChatComposerLimitViolation(violation, (key, params) =>
+          translateMessage(locale, key, params)
+        )
+      )
+      return false
+    }
+
+    const baseSubmission = await buildMessage(input, [...files], locale, virtualPasteReferences, {
+      resolveFilePath: resolveDroppedFilePath,
+    })
+    if (!isCurrentSession()) return false
+    const browserElementContext = formatBrowserElementSelectionsForPrompt(browserElementSelections)
+    const submission: ChatComposerSubmission = {
+      ...baseSubmission,
+      displayText: baseSubmission.displayText,
+      summary: isBlank(baseSubmission.summary)
+        ? buildBrowserElementDisplayFallback(browserElementSelections)
+        : baseSubmission.summary,
+      browserElementSelections: optionalWhenLazy(!isEmpty(browserElementSelections), () => [
+        ...browserElementSelections!,
+      ]),
+      dismissedTurnContextDeltaIds: optionalWhenLazy(
+        !!dismissedTurnContextDeltaIds && !isEmpty(dismissedTurnContextDeltaIds),
+        () => [...dismissedTurnContextDeltaIds!]
+      ),
+      serialized: {
+        ...baseSubmission.serialized,
+        textBlocks: [
+          ...baseSubmission.serialized.textBlocks,
+          ...(browserElementContext ? [browserElementContext] : []),
+          ...(surfaceContextBlock?.trim() ? [surfaceContextBlock.trim()] : []),
+        ],
+      },
       runProfile,
       thinkingDepth,
       promptFeatures,
       goalMode,
       planMode,
-      engineOverrides,
-      selectedSkillIds,
-      virtualPasteReferences,
-      agentSurfaceId,
-      surfaceContextBlock,
-      developerContext,
-    }: SubmitComposerDraftInput): Promise<boolean> => {
-      const violation = getChatComposerDraftLimitViolation({
-        input,
-        files,
-      })
-      if (violation) {
-        showLimitViolation(
-          formatChatComposerLimitViolation(violation, (key, params) =>
-            translateMessage(locale, key, params)
-          )
-        )
-        return false
-      }
+      engineOverrides: toOptional(engineOverrides),
+      selectedSkillIds: [...selectedSkillIds],
+      agentSurfaceId: toNullable(agentSurfaceId),
+      developerContext: toNullable(developerContext),
+      isGuidance,
+    }
+    if (
+      isBlank(submission.displayText) &&
+      isEmpty(submission.attachments) &&
+      isEmpty(submission.serialized.textBlocks)
+    )
+      return false
 
-      const baseSubmission = await buildComposerMessage(
-        input,
-        [...files],
-        locale,
-        virtualPasteReferences,
-        { resolveFilePath: resolveDroppedFilePath }
-      )
-      const browserElementContext =
-        formatBrowserElementSelectionsForPrompt(browserElementSelections)
-      const submission: ChatComposerSubmission = {
-        ...baseSubmission,
-        displayText: baseSubmission.displayText,
-        summary: isBlank(baseSubmission.summary)
-          ? buildBrowserElementDisplayFallback(browserElementSelections)
-          : baseSubmission.summary,
-        browserElementSelections: optionalWhenLazy(!isEmpty(browserElementSelections), () => [
-          ...browserElementSelections!,
-        ]),
-        dismissedTurnContextDeltaIds: optionalWhenLazy(
-          !!dismissedTurnContextDeltaIds && !isEmpty(dismissedTurnContextDeltaIds),
-          () => [...dismissedTurnContextDeltaIds!]
-        ),
-        serialized: {
-          ...baseSubmission.serialized,
-          textBlocks: [
-            ...baseSubmission.serialized.textBlocks,
-            ...(browserElementContext ? [browserElementContext] : []),
-            ...(surfaceContextBlock?.trim() ? [surfaceContextBlock.trim()] : []),
-          ],
-        },
-        runProfile,
-        thinkingDepth,
-        promptFeatures,
-        goalMode,
-        planMode,
-        engineOverrides: toOptional(engineOverrides),
-        selectedSkillIds: [...selectedSkillIds],
-        agentSurfaceId: toNullable(agentSurfaceId),
-        developerContext: toNullable(developerContext),
-        isGuidance,
-      }
-      if (
-        isBlank(submission.displayText) &&
-        isEmpty(submission.attachments) &&
-        isEmpty(submission.serialized.textBlocks)
-      )
-        return false
+    const canProceed = await validateBeforeSend()
+    if (!canProceed || !isCurrentSession()) return false
 
-      const canProceed = await validateBeforeSendLatest.current()
-      if (!canProceed) return false
+    const resolvedOptions = (await resolveComposerOptionsBeforeSend?.({
+      input,
+      promptFeatures,
+      goalMode,
+      planMode,
+    })) ?? { promptFeatures, goalMode, planMode }
 
-      const resolvedOptions = (await resolveComposerOptionsBeforeSendLatest.current?.({
-        input,
-        promptFeatures,
-        goalMode,
-        planMode,
-      })) ?? { promptFeatures, goalMode, planMode }
-
-      clearPreflightNoticeLatest.current()
-      await sendMessageLatest.current({
+    if (!isCurrentSession()) return false
+    clearPreflightNotice()
+    return await sendMessage(
+      {
         ...submission,
         promptFeatures: resolvedOptions.promptFeatures,
         goalMode: resolvedOptions.goalMode,
         planMode: resolvedOptions.planMode,
-      })
-      return true
-    },
-    [
-      clearPreflightNoticeLatest,
-      locale,
-      resolveComposerOptionsBeforeSendLatest,
-      sendMessageLatest,
-      showLimitViolation,
-      validateBeforeSendLatest,
-    ]
-  )
+      },
+      { sessionId }
+    )
+  }
 
-  const submitAwaitingInput = useCallback(
-    async (answer: string): Promise<void> => {
-      const violation = getChatComposerDraftLimitViolation({
-        input: answer,
-        files: [],
-      })
-      if (violation) {
-        showLimitViolation(
-          formatChatComposerLimitViolation(violation, (key, params) =>
-            translateMessage(locale, key, params)
-          )
+  const submitAwaitingInput = async (answer: string): Promise<void> => {
+    if (!isCurrentSession()) return
+    const violation = getChatComposerDraftLimitViolation({
+      input: answer,
+      files: [],
+    })
+    if (violation) {
+      showLimitViolation(
+        formatChatComposerLimitViolation(violation, (key, params) =>
+          translateMessage(locale, key, params)
         )
-        return
-      }
+      )
+      return
+    }
 
-      const submission = await buildComposerMessage(answer, [], locale)
-
-      clearPreflightNoticeLatest.current()
-      await sendMessageLatest.current(submission)
-    },
-    [clearPreflightNoticeLatest, locale, sendMessageLatest, showLimitViolation]
-  )
+    const submission = await buildMessage(answer, [], locale)
+    if (!isCurrentSession()) return
+    clearPreflightNotice()
+    await sendMessage(submission, { sessionId })
+  }
 
   return {
     submitAwaitingInput,
     submitComposerDraft,
+  }
+}
+
+export function useChatComposerSubmission(
+  options: UseChatComposerSubmissionOptions
+): UseChatComposerSubmissionReturn {
+  const message = useGlobalMessage()
+  const latest = useLatest(options)
+  const actions = createChatComposerSubmission({
+    ...options,
+    getCurrentSessionId: () => latest.current.sessionId,
+    getCurrentRunStartedAt: () => latest.current.runStartedAt,
+    showLimitViolation: (description) =>
+      message.warning({
+        title: translateMessage(options.locale, 'chat.composerLimitTitle'),
+        description,
+      }),
+  })
+  return {
+    submitComposerDraft: useMemoizedFn(actions.submitComposerDraft),
+    submitAwaitingInput: useMemoizedFn(actions.submitAwaitingInput),
   }
 }

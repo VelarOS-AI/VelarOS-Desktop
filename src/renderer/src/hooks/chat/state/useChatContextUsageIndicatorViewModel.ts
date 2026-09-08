@@ -65,11 +65,12 @@ export function useChatContextUsageIndicatorViewModel(
    * 色阶的两条阈值也正是按这把尺子定义的，见 {@link resolveChatContextUsageTone}。
    */
   const percent = usage?.percent ?? 0
-  const percentLabel = usage ? formatChatContextUsagePercent(percent) : ''
-  const usedTokenLabel = usage ? formatRoundedKNumber(locale, usage.estimatedTokens) : ''
+  const unknownMedia = usage?.mediaTokenCoverage === 'unknown'
+  const percentLabel = unknownMedia ? t('topBar.contextUsageMediaUnknown') : usage ? formatChatContextUsagePercent(percent) : ''
+  const usedTokenLabel = usage ? `${unknownMedia ? t('topBar.contextUsageTextEstimate') : ''}${formatRoundedKNumber(locale, usage.estimatedTokens)}` : ''
   const totalTokenLabel = usage ? formatRoundedKNumber(locale, usage.usableContextWindow) : ''
   const progressStyle = {
-    '--usage-progress': usage ? formatChatContextUsageRingProgress(percent) : '0%',
+    '--usage-progress': usage && !unknownMedia ? formatChatContextUsageRingProgress(percent) : '0%',
   } as CSSProperties
 
   return {

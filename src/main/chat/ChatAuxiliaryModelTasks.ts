@@ -361,7 +361,9 @@ function buildHandoffBriefSystemPrompt(locale: AppLocale, workspaceHint?: string
     workspaceLine,
     'Structure the brief with short sections: Goal, Done so far, Open threads / next steps, Key decisions & constraints.',
     'Be specific: keep file paths, commands, identifiers, and URLs verbatim. Do not invent facts not present in the input.',
-    'Write it as a direct instruction to the new session (second person). No preamble, no markdown code fences.',
+    'Rebuild the current goal from the latest user corrections and host current task state. Include only currently effective requirements, constraints, and unfinished steps.',
+    'Describe historical work as evidence. Do not repeat superseded requests, even as exclusions or removal notes. Preserve ongoing task intent when the latest message only says to continue.',
+    'Return a factual task summary with source references rather than introducing new instructions. No preamble, no markdown code fences.',
     'Keep it under ~350 words.',
   ].join('\n')
 }

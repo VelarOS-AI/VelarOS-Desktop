@@ -1,6 +1,6 @@
 import { type ReactElement, useEffect, useState } from 'react'
-import { CheckCircleIcon, ProhibitIcon, WarningCircleIcon } from '@phosphor-icons/react'
-import { isEmpty } from '@velaros-ai/core'
+import { CheckCircleIcon, ClockIcon, ProhibitIcon, QuestionIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import { isEmpty, Log } from '@velaros-ai/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Spin } from '@velaros-ai/ui/primitives/display/Spin'
 
@@ -8,8 +8,10 @@ import type { ScheduledTaskRun } from '@velaros/ipc'
 import { type ScheduledTaskRunStatus } from '@velaros/ipc'
 
 import { useI18n } from '@/i18n'
+import { rendererIpc } from '@/ipc'
 
 import { formatTaskRunExecutionDuration } from '../models/runHistoryPresentation'
+import { subscribeScheduledTaskRunHistory } from '../models/runHistorySubscription'
 import { formatTimestamp } from '../models/scheduleFormat'
 
 import styles from '../styles/TasksPage.module.css'
@@ -17,9 +19,11 @@ import styles from '../styles/TasksPage.module.css'
 const cx = StyleUtils.bindCx(styles)
 
 const RunStatusIcon: Record<ScheduledTaskRunStatus, typeof CheckCircleIcon> = {
+  running: ClockIcon,
   success: CheckCircleIcon,
   failed: WarningCircleIcon,
   skipped: ProhibitIcon,
+  interrupted: QuestionIcon,
 }
 
 interface ScheduledTaskRunHistoryProps {
@@ -40,16 +44,16 @@ export function ScheduledTaskRunHistory({
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    let active = true
     setLoading(true)
-    void listRuns(taskId, 10).then((result) => {
-      if (!active) return
-      setRuns(result)
-      setLoading(false)
+    return subscribeScheduledTaskRunHistory(taskId, {
+      listRuns,
+      subscribe: (listener) => rendererIpc.scheduler.onScheduledTasksChanged(listener),
+      onRuns: (result) => { setRuns(result); setLoading(false) },
+      onError: (error) => {
+        Log.tag('ScheduledTaskRunHistory').warn('读取定时任务运行历史失败', { taskId, error })
+        setLoading(false)
+      },
     })
-    return () => {
-      active = false
-    }
   }, [taskId, listRuns])
 
   const statusLabel = (status: ScheduledTaskRunStatus): string =>
@@ -82,7 +86,8 @@ export function ScheduledTaskRunHistory({
           Date.now(),
           t
         )
-        const durationLabel = t('tasksPage.runExecutionDuration', { duration })
+        const durationLabel = run.status === 'interrupted' && run.finishedAt === null
+          ? '—' : t('tasksPage.runExecutionDuration', { duration })
         const StatusIcon = RunStatusIcon[run.status]
         const replayLabel = detail
           ? `${statusLabel(run.status)} · ${startedAtLabel} · ${durationLabel} · ${detail}`
@@ -103,6 +108,7 @@ export function ScheduledTaskRunHistory({
             >
               <StatusIcon size={15} weight="regular" />
             </span>
+            <span>{statusLabel(run.status)}</span>
             <span>{startedAtLabel}</span>
             <span className={cx('runDuration')}>{durationLabel}</span>
             <span className={cx('runDetail')} title={detail}>

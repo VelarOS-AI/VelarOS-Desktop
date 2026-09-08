@@ -18,11 +18,25 @@ import {
 } from './chatStreamProgressState'
 import { type ChatStreamSessionUpdateResult } from './chatStreamRuntime.shared'
 
-export function applyStreamStateToSession(
+function reduceStreamStateToSession(
   session: ChatSession,
   payload: StreamStatePayload
 ): ChatStreamSessionUpdateResult {
   switch (payload.kind) {
+    case 'input-applied': {
+      const found = session.messages.some((message) => message.id === payload.inputId)
+      return {
+        session: {
+          ...session,
+          messages: session.messages.map((message) => message.id === payload.inputId
+            ? { ...message, guidanceStatus: 'applied' } : message),
+          runtime: found ? session.runtime : {
+            ...session.runtime,
+            unmatchedAppliedInputIds: [...new Set([...(session.runtime.unmatchedAppliedInputIds ?? []), payload.inputId])],
+          },
+        },
+      }
+    }
     case 'phase':
       return applyPhaseState(session, payload)
     case 'usage-telemetry':
@@ -47,6 +61,17 @@ export function applyStreamStateToSession(
       return applyErrorState(session, payload)
     case 'done':
       return applyDoneState(session, payload)
+  }
+}
+
+export function applyStreamStateToSession(session: ChatSession, payload: StreamStatePayload): ChatStreamSessionUpdateResult {
+  const result = reduceStreamStateToSession(session, payload)
+  // 终态流帧可先于 worker 清理到达；停止中的可见终态由取消回执提交。
+  if (session.runtime.status !== 'stopping') return result
+  return {
+    ...result,
+    shouldStopStreaming: false,
+    session: { ...result.session, runtime: { ...result.session.runtime, status: 'stopping' } },
   }
 }
 

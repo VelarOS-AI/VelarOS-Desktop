@@ -14,24 +14,9 @@ import {
 } from '../../../../packages/ipc/src/chatStreamEventSchemas'
 
 /**
- * `ChatStreamEvent` wire 权威的契约测试（0003 规格裁决 2）。
- *
- * 裁决 2 承诺两件事：**TS 类型单源约束 zod 形状**，以及**生成器由此产出 11-case 判别联合**。
- * 前一件由 `z.ZodType<T>` 的标注在编译期兜住（schema 漂离协议就编译不过），后一件需要一条
- * 运行期断言——本文件就是那条。
- *
- * ## 两处闭集靠编译期而不是靠人抄
- *  - 事件 `type` 的 11 支：样本表声明成 `Record<ChatStreamEvent['type'], unknown>`。协议加一支
- *    case，这张表就少一个键，**当场编译失败**——而不是等到某天壳收到一个自己不认识的 type。
- *  - `state.kind` 的 12 支：直接遍历协议导出的 `ALL_STREAM_RUNTIME_STATE_KINDS`。
- *
- * 换句话说：这个文件不维护第二份清单，它只是把协议自己的清单跑一遍。
- *
- * ## P2a-1 之后多守一件事：12 = 9 + 3 这条划分
- * `state` 的十二支现在分住两处——九支在 `StreamStateCheckedPayloadSchema`（真判别联合，生成器
- * 由它产出壳侧的判别类型），三支在文件内部那支 kind-pinned union。**受理面必须逐值不变**，
- * 否则这次拆分就悄悄改了 wire 契约。下面三条测试分别守：划分是完备的、整支 union 的受理面
- * 没变、以及拆分换来的那件事（失败消息点名到支）真的兑现了。
+ * ChatStreamEvent wire 契约：样本表的键由协议类型约束，测试逐支验证 schema。
+ * z.ZodType<T> 只检查输出可赋值，union 子集也可通过；完整覆盖必须由这里验证。
+ * state 的逐字段分支与三支 kind-pinned 分支共同覆盖协议导出的全部 runtime kind。
  */
 
 /** 每一支 case 的最小合法样本；键集由 TS 强制等于协议的 11 支。 */
@@ -61,7 +46,7 @@ const EventSamples: Record<ChatStreamEvent['type'], ChatStreamEvent> = {
   },
 }
 
-/** `state` 的 12 支 runtime kind 的最小合法样本；键集由协议的常量遍历核对。 */
+/** 每个 runtime kind 的最小合法样本；键集由协议类型约束并由协议常量遍历核对。 */
 const StateSamples: Record<StreamStatePayload['kind'], StreamStatePayload> = {
   aborted: { kind: 'aborted', message: '用户停止' },
   'awaiting-confirmation': {
@@ -89,6 +74,7 @@ const StateSamples: Record<StreamStatePayload['kind'], StreamStatePayload> = {
   },
   done: { kind: 'done' },
   error: { kind: 'error', message: '炸了' },
+  'input-applied': { inputId: 'input-1', kind: 'input-applied' },
   phase: { kind: 'phase', teamPhase: 'planning' },
   reconnecting: { attempt: 1, kind: 'reconnecting' },
   'retrying-turn': { attempt: 1, kind: 'retrying-turn', turn: 2 },
@@ -130,7 +116,7 @@ test('未登记的事件 type 被拒绝（闭集不是开放式透传）', () =>
   assert.equal(parsed.success, false, '不在闭集里的 type 必须被拒')
 })
 
-test('state 的 12 支 runtime kind 与协议常量逐支对齐', () => {
+test('state runtime kind 与协议常量逐支对齐', () => {
   for (const kind of ALL_STREAM_RUNTIME_STATE_KINDS) {
     const sample = StateSamples[kind]
     assert.ok(sample, `协议登记了 runtime kind ${kind}，但样本表里没有它`)
@@ -152,20 +138,14 @@ test('state 的 12 支 runtime kind 与协议常量逐支对齐', () => {
   assert.equal(rejected.success, false, '未登记的 runtime kind 必须被拒')
 })
 
-/**
- * 走第 2 档的三支 state kind（P2a-1）。
- *
- * 这张清单是本文件里**唯一**一份手写的 kind 名单，它的正确性不靠人盯：下面那条测试用它把
- * 协议的十二支切成两半，两半的数目、并集与「判别联合收不收」三件事互相咬合——名单错一个字，
- * 断言就红。
- */
+/** 仅校验判别字段的三支状态；其余分支必须由逐字段 schema 受理。 */
 const OpaqueStateKinds = [
   'usage-telemetry',
   'context-usage-estimate',
   'awaiting-confirmation',
 ] as const
 
-test('state 的十二支按校验深度切成 9 + 3，两半合起来正好是协议的闭集', () => {
+test('两种校验深度的状态分支合起来完整覆盖协议闭集', () => {
   const opaque = new Set<string>(OpaqueStateKinds)
   let checked = 0
   for (const kind of ALL_STREAM_RUNTIME_STATE_KINDS) {
@@ -187,24 +167,22 @@ test('state 的十二支按校验深度切成 9 + 3，两半合起来正好是�
     checked += 1
   }
 
-  // 9 是 P2a-1 裁决 a 明写的数字（「把能判别的九支拆成 z.discriminatedUnion」）。
-  assert.equal(checked, 9, `判别联合应当恰好收九支，实际 ${checked} 支`)
   assert.equal(
     checked + opaque.size,
     ALL_STREAM_RUNTIME_STATE_KINDS.length,
-    '两半的并集必须就是协议的十二支：漏掉的那一支在整支 union 上也无人受理'
+    '两类分支的并集必须完整覆盖协议状态'
   )
 })
 
-test('拆分不改受理面：整支 union 仍然一支不落地收下十二支', () => {
+test('完整 union 接收每一个协议状态', () => {
   for (const kind of ALL_STREAM_RUNTIME_STATE_KINDS) {
     const parsed = StreamStatePayloadSchema.safeParse(StateSamples[kind])
-    assert.equal(parsed.success, true, `拆分后 ${kind} 被整支 union 拒了：不变量是受理面逐值不变`)
+    assert.equal(parsed.success, true, `协议状态 ${kind} 被完整 union 拒绝`)
   }
 })
 
-test('判别联合让失败点名到支，而不是把九份错误堆在一起', () => {
-  // 拆分前这一次 safeParse 会得到十二支各自的抱怨；现在按 kind 只挑中 done 那一支。
+test('判别联合将校验错误定位到对应分支字段', () => {
+  // 按 kind 只校验 done 分支。
   const wrongField = StreamStateCheckedPayloadSchema.safeParse({ kind: 'done', message: 42 })
   assert.equal(wrongField.success, false, 'done 的 message 不是字符串，必须被拒')
   assert.equal(
@@ -218,10 +196,18 @@ test('判别联合让失败点名到支，而不是把九份错误堆在一起',
     '错误要落在那一支的那一格上，这正是 union 给不出来的东西'
   )
 
-  // 判别不中时点名 kind 本身，并把九支的清单列给读者。
+  // 未登记的判别值直接定位到 kind 字段。
   const wrongKind = StreamStateCheckedPayloadSchema.safeParse({ kind: 'invented-kind' })
-  assert.equal(wrongKind.success, false, '不在九支里的 kind 必须被判别联合拒')
+  assert.equal(wrongKind.success, false, '未登记的 kind 必须被判别联合拒')
   assert.deepEqual(wrongKind.error?.issues[0]?.path, ['kind'], '判别不中的错误落在判别字段上')
+})
+
+test('输入消费回执保留输入身份，并拒绝缺失或错误的身份字段', () => {
+  const event = { payload: StateSamples['input-applied'], type: 'state' }
+  assert.deepEqual(ChatStreamEventSchema.parse(event), event)
+  for (const payload of [{ kind: 'input-applied' }, { inputId: 42, kind: 'input-applied' }]) {
+    assert.equal(ChatStreamEventSchema.safeParse({ payload, type: 'state' }).success, false)
+  }
 })
 
 test('深层载荷停在判别字段：kind 对就收，kind 错就拒', () => {
@@ -293,9 +279,5 @@ test('快照条目与推送同形：delta / event 两支，各自带 sequence', 
     latestSequence: 1,
     sourceSessionId: 's',
   })
-  assert.equal(
-    missingSequence.success,
-    false,
-    '快照条目的 sequence 是重放游标的依据，不能缺席'
-  )
+  assert.equal(missingSequence.success, false, '快照条目的 sequence 是重放游标的依据，不能缺席')
 })

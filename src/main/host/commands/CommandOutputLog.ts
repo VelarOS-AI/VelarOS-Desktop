@@ -1,3 +1,4 @@
+import { userFacingError } from '@shared/errors/UserFacingError'
 import { createWriteStream, type WriteStream } from 'node:fs'
 import { readdir, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -7,8 +8,6 @@ import { StringDecoder } from 'node:string_decoder'
 import { Log } from '@velaros-ai/core'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type { SystemCommandOutputCapture } from '@velaros-ai/system/contracts'
-
-import { userFacingError } from '@shared/errors/UserFacingError'
 
 const MaximumLogBytes = 8 * 1024 * 1024
 const MaximumQueueBytes = 256 * 1024
@@ -46,7 +45,7 @@ class CommandOutputLog {
   constructor(prefix: string, baseDir = tmpdir(), options: CommandOutputLogOptions = {}) {
     if (ActiveLogPaths.size >= MaximumActiveLogs)
       throw userFacingError('PLATFORM', '同时运行的命令已达到输出采集上限。', {
-        key: 'errors.command.outputCaptureLimit',
+        key: 'errors.commandLifecycle.outputCapacity',
       })
     this.path =
       options.path ??
@@ -105,7 +104,7 @@ class CommandOutputLog {
         () => {
           this.fail(
             userFacingError('TIMEOUT', '命令日志写入超时。', {
-              key: 'errors.command.outputLogTimeout',
+              key: 'errors.commandLifecycle.outputTimeout',
             })
           )
           this.stream.destroy()

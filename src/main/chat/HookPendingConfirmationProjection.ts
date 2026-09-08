@@ -1,6 +1,7 @@
 import type { UserActionCard } from '@velaros-ai/agent/protocol'
 
 interface HookPendingConfirmationProjection {
+  confirmationId?: string
   message: string
   userActionCards: UserActionCard[]
 }
@@ -11,9 +12,11 @@ interface HookPendingConfirmationProjection {
  */
 function projectHookPendingConfirmation(
   message: string,
-  cards?: Nullable<readonly UserActionCard[]>
+  cards?: Nullable<readonly UserActionCard[]>,
+  confirmationId?: string
 ): HookPendingConfirmationProjection {
   return {
+    confirmationId,
     message: message.slice(0, 600),
     userActionCards: [...(cards ?? [])],
   }

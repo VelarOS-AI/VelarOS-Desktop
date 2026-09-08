@@ -282,6 +282,15 @@ class MainComposition {
     const resolvedMemoryRuntime: ResolvedMemoryRuntime = {
       ...memoryRuntime,
       memoryStoreBackend: memoryStore.store,
+      isSessionMemoryReadAllowed: (sessionId) =>
+        agentModRuntimeRef.current?.isModActive(MemoryModId) === true &&
+        configService.systemConfig.memory.enabled &&
+        sessionMemoryCaptureStore.isRecallAllowed(sessionId),
+      isSessionMemoryWriteAllowed: (sessionId) =>
+        agentModRuntimeRef.current?.isModActive(MemoryModId) === true &&
+        configService.systemConfig.memory.enabled &&
+        configService.systemConfig.memory.capture.chat &&
+        sessionMemoryCaptureStore.isCaptureAllowed(sessionId),
     }
 
     // Phase 6.5：进程内 Kernel + Agent 领域 mod 装载器。
@@ -295,7 +304,10 @@ class MainComposition {
     // ——那不是 fail-closed，是没有出路的砖。注入的 broker 保留默认 deny 铁律，只是补上出路：
     // 查 per-mod 已授权集 → 未授权则弹原生授权模态 → 批准记忆化 → 设置页可撤销。
     // **这不是「临时放行」**：每一位仍需用户显式 grant，可审计、可撤销、不跨 mod 泛化。
-    const { modPermissionGrantStore, modPermissionBroker } = assembleModPermissions()
+    let permissionModService: Nullable<DesktopModService> = null
+    const { modPermissionGrantStore, modPermissionBroker } = assembleModPermissions(
+      (modId) => permissionModService?.acquireCapabilityLease(modId) ?? null
+    )
     const kernelStateBackend = new DesktopKernelStateBackend((moduleId) =>
       storagePathService.getKernelModuleStateDatabasePath(moduleId)
     )
@@ -475,6 +487,7 @@ class MainComposition {
         workspaceRuntime,
         velarHookRuntime,
         memoryAdapter,
+        sessionCaptureStore: sessionMemoryCaptureStore,
         memoryRuntime,
         chatPayloadStore,
         chatStateStore,
@@ -520,7 +533,7 @@ class MainComposition {
                 deltas: snapshot.deltas,
               })
               if (!block) return null
-              turnContextFanIn.commit(sessionId, snapshot.observedThrough)
+              turnContextFanIn.commit(sessionId, snapshot.observedThrough, snapshot.deltas)
               return `${TurnContextMidRunNoteLead}\n${block}`
             },
             bindBackgroundJobs: (sessionId) => {
@@ -564,6 +577,7 @@ class MainComposition {
         },
       }
     )
+    permissionModService = modService
     // Phase 11：Velar Hooks 引导中继 / 命令网关 / 本机 loopback HTTP 服务。
     const { velarHookGuideRelay, velarHookCommandGateway, velarHookHttpServer } = assembleHooks({
       velarHookRuntime,
@@ -590,6 +604,11 @@ class MainComposition {
     // Kernel 与 mod 门面上——权限判定走 host 自己的 Ring 0 broker（未注入策略 = 默认 deny），
     // 装配层不提供任何「临时放行」的替代实现。
     const modCapabilityBroker: ModCapabilityBrokerPorts = {
+      acquireOriginLease: (modId) => modService.acquireCapabilityLease(modId),
+      acquirePermissionLease: (modId, permission) => {
+        const lease = modPermissionGrantStore.createGrantLease(modId, permission)
+        return { isCurrent: lease.isCurrent }
+      },
       resolveCapability: (capabilityId) => kernelRuntime.resolveCallableCapability(capabilityId),
       requestPermission: (capabilityId, request, attribution) =>
         kernelRuntime.requestCapabilityPermission(capabilityId, request, attribution),
@@ -646,6 +665,7 @@ class MainComposition {
         websiteOrigin: deploymentConfiguration.websiteOrigin,
         providerCollection: this.modelRuntime.providerCollection,
         providerScriptRegistry: this.modelRuntime.providerScriptRegistry,
+        providerModelCatalogService: this.modelRuntime.providerModelCatalogService,
       }),
       scheduledTaskService,
       flaggedTaskService,

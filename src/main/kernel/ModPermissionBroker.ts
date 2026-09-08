@@ -4,6 +4,7 @@ import type {
   KernelPermissionDecision,
   KernelPermissionRequest,
 } from '@velaros-ai/kernel/contracts/abi'
+import type { ModCapabilityOriginLease } from './ModCapabilityBroker'
 
 /**
  * Ring 0 权限 broker 的 Desktop 实现 —— 「默认 deny」这条铁律的**正规放行面**。
@@ -192,11 +193,16 @@ export interface ModPermissionPrompt {
 export interface ModPermissionGrantLedger {
   isGranted(modId: string, permission: string): boolean
   grant(modId: string, permission: string): Promise<void>
+  createGrantLease(
+    modId: string,
+    permission: string
+  ): { isCurrent(): boolean; grant(): Promise<boolean> }
 }
 
 interface ModPermissionBrokerPorts {
   grants: ModPermissionGrantLedger
   prompt: ModPermissionPrompt
+  acquireCallerLease?: (modId: string) => Nullable<ModCapabilityOriginLease>
   /** 每条判定都留痕：granted 与 denied 各一条，「哪些副作用可能发生」必须可枚举。 */
   audit?: (entry: ModPermissionAuditEntry) => void
 }
@@ -206,7 +212,8 @@ interface ModPermissionAuditEntry {
   permission: string
   decision: KernelPermissionDecision['status']
   /** 判定的来源：未知位拒绝 / 已落盘授权 / 本次用户批准 / 用户拒绝。 */
-  source: 'unknown-permission' | 'stored-grant' | 'user-approved' | 'user-denied'
+  source:
+    'unknown-permission' | 'stored-grant' | 'user-approved' | 'user-denied' | 'stale-lifecycle'
 }
 
 function normalize(value: string): string {
@@ -222,7 +229,7 @@ function normalize(value: string): string {
  */
 export class DesktopModPermissionBroker implements KernelPermissionBroker {
   /** 同一 (mod, 权限位) 在飞的询问；合流用，见类注释不变量 3。 */
-  private readonly inFlight = new Map<string, Promise<boolean>>()
+  private readonly inFlight = new Map<string, { task: Promise<boolean>; isCurrent(): boolean }>()
 
   public constructor(private readonly ports: ModPermissionBrokerPorts) {}
 
@@ -249,12 +256,23 @@ export class DesktopModPermissionBroker implements KernelPermissionBroker {
       }
     }
 
+    const needsCallerLease = !!request.callerModuleId && !!this.ports.acquireCallerLease
+    const callerLease = needsCallerLease ? this.ports.acquireCallerLease?.(modId) : null
+    if (needsCallerLease && !callerLease?.isCurrent()) {
+      this.ports.audit?.({ modId, permission, decision: 'denied', source: 'stale-lifecycle' })
+      return { status: 'denied', reason: 'Mod lifecycle changed before permission approval' }
+    }
     if (this.ports.grants.isGranted(modId, permission)) {
       this.ports.audit?.({ modId, permission, decision: 'granted', source: 'stored-grant' })
       return { status: 'granted' }
     }
 
-    const approved = await this.askOnce(modId, permission, request)
+    const decisionLease = this.ports.grants.createGrantLease(modId, permission)
+    const approved = await this.askOnce(modId, permission, request, callerLease)
+    if (!decisionLease.isCurrent() || (callerLease && !callerLease.isCurrent())) {
+      this.ports.audit?.({ modId, permission, decision: 'denied', source: 'stale-lifecycle' })
+      return { status: 'denied', reason: 'Mod lifecycle or permission changed during approval' }
+    }
     if (!approved) {
       this.ports.audit?.({ modId, permission, decision: 'denied', source: 'user-denied' })
       return {
@@ -270,11 +288,14 @@ export class DesktopModPermissionBroker implements KernelPermissionBroker {
   private async askOnce(
     modId: string,
     permission: string,
-    request: KernelPermissionRequest
+    request: KernelPermissionRequest,
+    callerLease: LooseOptional<Nullable<ModCapabilityOriginLease>>
   ): Promise<boolean> {
-    const key = `${modId}\u0000${permission}`
+    const key = `${modId}\u0000${permission}\u0000${request.callerModuleId ? 'caller' : 'provider'}`
     const pending = this.inFlight.get(key)
-    if (pending) return pending
+    if (pending?.isCurrent()) return pending.task
+    const grantLease = this.ports.grants.createGrantLease(modId, permission)
+    const isCurrent = () => grantLease.isCurrent() && (!callerLease || callerLease.isCurrent())
 
     const task = (async (): Promise<boolean> => {
       const approved = await this.ports.prompt
@@ -286,15 +307,16 @@ export class DesktopModPermissionBroker implements KernelPermissionBroker {
         })
         // 端口自己应当吞掉异常；这里再兜一层，保证"出错 = 拒绝"而不是把异常抛进 Ring 0。
         .catch(() => false)
-      if (approved) await this.ports.grants.grant(modId, permission)
-      return approved
+      if (!approved || !isCurrent()) return false
+      const granted = await grantLease.grant()
+      return granted && isCurrent()
     })()
 
-    this.inFlight.set(key, task)
+    this.inFlight.set(key, { task, isCurrent })
     try {
       return await task
     } finally {
-      this.inFlight.delete(key)
+      if (this.inFlight.get(key)?.task === task) this.inFlight.delete(key)
     }
   }
 }

@@ -190,7 +190,7 @@ class ShellEnvService extends Singleton {
           child.stderr.destroy()
           reject(
             userFacingError('SHELL_ENV_LIMIT', '登录环境输出超过 2 MiB 限额', {
-              key: 'errors.command.shellEnvironmentLimit',
+              key: 'errors.commandLifecycle.shellOutputLimit',
             })
           )
           return

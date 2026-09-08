@@ -1,0 +1,34 @@
+.panel {
+  width: min(440px, calc(100vw - 32px));
+  max-height: min(580px, 75vh);
+  overflow: auto;
+  padding: 16px;
+}
+.panel h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.panel p {
+  margin: 6px 0;
+  font-size: 12px;
+}
+.list {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+}
+.record {
+  display: grid;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid currentColor;
+  font-size: 12px;
+}
+.record pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  max-height: 120px;
+  overflow: auto;
+}

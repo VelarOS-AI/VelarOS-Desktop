@@ -313,6 +313,8 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
     const invoked = []
     const permissionRequests = []
     const ports = {
+      acquireOriginLease: () => ({ signal: new AbortController().signal, isCurrent: () => true }),
+      acquirePermissionLease: () => ({ isCurrent: () => true }),
       resolveCapability: () => ({
         getOperationMetadata: (operation) =>
           operation === 'close_session' ? { permissions: [] } : undefined,
@@ -563,9 +565,7 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
     // mod B 静默复用那张批准——「批准不跨 mod 泛化」这条不变量在装配上直接失效，而单看
     // broker 的代码它还是对的。所以钉在这里：三处只要有一处把参数丢了，本条即红。
     assert.ok(
-      /\{ callerModuleId: modId \}/u.test(
-        readSource('src/main/kernel/ModCapabilityBroker.ts')
-      ),
+      /\{ callerModuleId: modId \}/u.test(readSource('src/main/kernel/ModCapabilityBroker.ts')),
       'ModCapabilityBroker 必须把回查过的发起方 modId 作为 callerModuleId 传给 Ring 0，否则授权记在能力提供方头上'
     )
     assert.ok(
@@ -600,7 +600,8 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
     const brokerSource = readSource('src/main/kernel/ModPermissionBroker.ts')
     assert.ok(
       /isGranted\(modId, permission\)/u.test(brokerSource) &&
-        /grant\(modId, permission\)/u.test(brokerSource),
+        /createGrantLease\(modId, permission\)/u.test(brokerSource) &&
+        /grantLease\.grant\(\)/u.test(brokerSource),
       '查与记都必须带上 (modId, permission) 二元组：批准不跨 mod、不跨权限位泛化'
     )
     const contractSource = readSource('packages/ipc/src/rendererIpcContract.ts')
@@ -625,6 +626,13 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
     const broker = new DesktopModPermissionBroker({
       grants: {
         isGranted: () => storedGrant,
+        createGrantLease: (modId, permission) => ({
+          isCurrent: () => true,
+          grant: async () => {
+            written.push([modId, permission])
+            return true
+          },
+        }),
         grant: async (modId, permission) => {
           written.push([modId, permission])
         },

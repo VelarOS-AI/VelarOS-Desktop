@@ -119,4 +119,4 @@ function selectTypecheckPartitions({ root, argv = [], environment = process.env 
   }
 }
 
-export { selectTypecheckPartitions }
+export { matchesPartition, selectTypecheckPartitions }

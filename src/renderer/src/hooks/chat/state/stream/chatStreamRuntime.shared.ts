@@ -1,4 +1,4 @@
-import { isFiniteNumber, isPresent, isTrue,toNullable } from '@velaros-ai/core'
+import { isFiniteNumber, isPresent, isTrue, toNullable } from '@velaros-ai/core'
 import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 
 import type {
@@ -25,6 +25,7 @@ interface ChatMessageRunMarkerTurnMeta {
 
 function clearPendingRuntimeState(): Pick<
   ChatRuntimeState,
+  | 'awaitingConfirmationId'
   | 'awaitingConfirmationExecutionId'
   | 'awaitingConfirmationMessage'
   | 'awaitingConfirmationDetail'
@@ -36,6 +37,7 @@ function clearPendingRuntimeState(): Pick<
   | 'connectionRetryMessage'
 > {
   return {
+    awaitingConfirmationId: null,
     awaitingConfirmationExecutionId: null,
     awaitingConfirmationMessage: null,
     awaitingConfirmationDetail: null,
@@ -58,6 +60,7 @@ export function createRuntimeUpdatedSession(
     runtime: {
       ...session.runtime,
       ...runtimePatch,
+      ...(session.runtime.status === 'stopping' ? { status: 'stopping' as const } : {}),
     },
   }
 }
@@ -74,6 +77,7 @@ export function createStoppedSession(
       ...session.runtime,
       ...clearPendingRuntimeState(),
       ...runtimePatch,
+      ...(session.runtime.status === 'stopping' ? { status: 'stopping' as const } : {}),
     },
   }
 }
@@ -83,7 +87,8 @@ export function clearConnectionRetryState(session: ChatSession): ChatSession {
     !isPresent(session.runtime.connectionRetryAttempt) &&
     !isPresent(session.runtime.connectionRetryMaxAttempts) &&
     !isPresent(session.runtime.connectionRetryMessage)
-  ) return session
+  )
+    return session
 
   return createRuntimeUpdatedSession(session, {
     connectionRetryAttempt: null,
@@ -107,17 +112,20 @@ export function getRunMarkerTurnMeta(
   session: ChatSession,
   status: ChatMessageRunMarkerStatus
 ): ChatMessageRunMarkerTurnMeta {
-  if (status === 'completed' && session.runtime.completedTurns > 0) return {
+  if (status === 'completed' && session.runtime.completedTurns > 0)
+    return {
       turnCount: session.runtime.completedTurns,
       turnKind: 'totalTurns',
     }
 
-  if (session.runtime.activeTurn && session.runtime.activeTurn > 0) return {
+  if (session.runtime.activeTurn && session.runtime.activeTurn > 0)
+    return {
       turnCount: session.runtime.activeTurn,
       turnKind: 'turn',
     }
 
-  if (session.runtime.completedTurns > 0) return {
+  if (session.runtime.completedTurns > 0)
+    return {
       turnCount: session.runtime.completedTurns,
       turnKind: 'totalTurns',
     }
@@ -165,13 +173,13 @@ export function setLastAssistantMessageRunMarker(
     messageId: lastAssistantMessage.id,
     status,
     detail: normalizedDetail,
-    turnCount:isFiniteNumber(turnMeta.turnCount)
-        ? turnMeta.turnCount
-        : null,
-    turnKind: (toNullable(turnMeta.turnKind)),
+    turnCount: isFiniteNumber(turnMeta.turnCount) ? turnMeta.turnCount : null,
+    turnKind: toNullable(turnMeta.turnKind),
     startedAt,
     durationMs: isFiniteNumber(startedAt) ? timestamp - startedAt : undefined,
     goalMode: isTrue(session.goalMode),
+    goalStatus: session.runtime.goalStatus,
+    verification: session.runtime.verification,
     timestamp,
   }
   const existingIndex = session.messageRunMarkers.findIndex(
@@ -190,8 +198,11 @@ export function setLastAssistantMessageRunMarker(
       currentMarker.turnKind === nextMarker.turnKind &&
       currentMarker.startedAt === nextMarker.startedAt &&
       currentMarker.durationMs === nextMarker.durationMs &&
-      currentMarker.goalMode === nextMarker.goalMode
-    ) return session
+      currentMarker.goalMode === nextMarker.goalMode &&
+      currentMarker.goalStatus === nextMarker.goalStatus &&
+      currentMarker.verification === nextMarker.verification
+    )
+      return session
 
     return {
       ...session,
@@ -208,5 +219,7 @@ export function setLastAssistantMessageRunMarker(
 }
 
 export function getCompletedRuntimeStatus(session: ChatSession): ChatRuntimeState['status'] {
-  return session.runtime.status === 'running' ? 'completed' : session.runtime.status
+  return session.runtime.status === 'running' || session.runtime.status === 'stopping'
+    ? 'completed'
+    : session.runtime.status
 }

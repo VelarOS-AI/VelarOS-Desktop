@@ -32,6 +32,7 @@ function applyAwaitingInputSubmitToSession(
       connectionRetryAttempt: null,
       connectionRetryMaxAttempts: null,
       connectionRetryMessage: null,
+      awaitingConfirmationId: null,
       awaitingConfirmationExecutionId: null,
       awaitingConfirmationMessage: null,
       awaitingConfirmationUserActionCards: [],
@@ -62,7 +63,12 @@ function applySendStartToSession(
       teamPhase: 'creating-task',
       usageTelemetry: session.runtime.usageTelemetry,
       conversationCards: session.runtime.conversationCards,
-      lastRunStartedAt: startedAt,
+      lastRunStartedAt: session.runtime.lastRunStartedAt ?? startedAt,
+      pendingSubmissionId: session.runtime.pendingSubmissionId,
+      pendingSubmissionStopRequested: session.runtime.pendingSubmissionStopRequested,
+      verification: undefined,
+      goalStatus: undefined,
+      unmatchedAppliedInputIds: [],
     },
     trace: appendTraceEvent(
       session.trace,
@@ -102,36 +108,58 @@ function applyOptimisticUserMessageToSession(
       connectionRetryAttempt: null,
       connectionRetryMaxAttempts: null,
       connectionRetryMessage: null,
+      awaitingConfirmationId: null,
       awaitingConfirmationExecutionId: null,
       awaitingConfirmationMessage: null,
       awaitingConfirmationUserActionCards: [],
       awaitingInputExecutionId: null,
       awaitingInputQuestion: null,
       lastRunStartedAt: startedAt,
+      pendingSubmissionId: userMessage.id,
+      pendingSubmissionStopRequested: false,
+      verification: undefined,
+      goalStatus: undefined,
+      unmatchedAppliedInputIds: [],
       lastRunFinishedAt: null,
     },
   }
 }
 
 function applyGuidanceAcceptedToSession(session: ChatSession, message: ChatMessage): ChatSession {
+  const applied = session.runtime.unmatchedAppliedInputIds?.includes(message.id) ?? false
+  const paused = session.runtime.unmatchedPausedInputIds?.includes(message.id) ?? false
+  const runtime = {
+    ...session.runtime,
+    unmatchedAppliedInputIds: session.runtime.unmatchedAppliedInputIds?.filter(
+      (id) => id !== message.id
+    ),
+    unmatchedPausedInputIds: session.runtime.unmatchedPausedInputIds?.filter(
+      (id) => id !== message.id
+    ),
+  }
   const acceptedMessage: ChatMessage = {
     ...message,
     conversationKind: 'run-guidance',
-    guidanceStatus: 'sent',
+    guidanceStatus: applied ? 'applied' : paused ? 'paused' : 'accepted',
   }
   const existingIndex = session.messages.findIndex((entry) => entry.id === message.id)
 
   if (existingIndex >= 0) {
     const existingMessage = session.messages[existingIndex]
 
-    if (existingMessage.guidanceStatus === 'sent') return session
+    if (existingMessage.guidanceStatus === 'applied') return { ...session, runtime }
 
     return {
       ...session,
       updatedAt: Date.now(),
+      runtime,
       messages: session.messages.map((entry, index) =>
         index === existingIndex
-          ? { ...entry, conversationKind: 'run-guidance', guidanceStatus: 'sent' }
+          ? {
+              ...entry,
+              conversationKind: 'run-guidance',
+              guidanceStatus: acceptedMessage.guidanceStatus,
+            }
           : entry
       ),
     }
@@ -140,6 +168,7 @@ function applyGuidanceAcceptedToSession(session: ChatSession, message: ChatMessa
   return {
     ...session,
     updatedAt: Date.now(),
+    runtime,
     messages: [...session.messages, acceptedMessage],
   }
 }
@@ -179,6 +208,7 @@ function applyConfirmationResolveToSession(session: ChatSession): ChatSession {
       connectionRetryAttempt: null,
       connectionRetryMaxAttempts: null,
       connectionRetryMessage: null,
+      awaitingConfirmationId: null,
       awaitingConfirmationExecutionId: null,
       awaitingConfirmationMessage: null,
       awaitingConfirmationUserActionCards: [],
@@ -228,6 +258,7 @@ function applyExecutionFailureToSession(session: ChatSession, message: string): 
       connectionRetryMaxAttempts: null,
       connectionRetryMessage: null,
       lastRunFinishedAt: Date.now(),
+      awaitingConfirmationId: null,
       awaitingConfirmationExecutionId: null,
       awaitingConfirmationMessage: null,
       awaitingConfirmationUserActionCards: [],

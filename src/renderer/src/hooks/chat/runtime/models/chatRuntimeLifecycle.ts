@@ -2,6 +2,7 @@ import type { ChatRunStatus, ChatSession } from '@hooks/chat/runtime/models/chat
 
 export const ACTIVE_CHAT_RUN_STATUSES: ReadonlySet<ChatRunStatus> = new Set([
   'running',
+  'stopping',
   'awaiting-confirmation',
   'awaiting-input',
 ])
@@ -19,6 +20,7 @@ export type ChatSessionInteractionState =
   | 'idle'
   | 'streaming'
   | 'running'
+  | 'stopping'
   | 'awaiting-confirmation'
   | 'awaiting-input'
 
@@ -26,6 +28,7 @@ export function resolveChatInteractionState(
   isStreaming: boolean,
   status: ChatRunStatus
 ): ChatSessionInteractionState {
+  if (status === 'stopping') return 'stopping'
   if (status === 'awaiting-confirmation' || status === 'awaiting-input') return status
   if (isStreaming) return 'streaming'
   if (status === 'running') return 'running'
@@ -45,7 +48,7 @@ export function isChatInteractionBusy(state: ChatSessionInteractionState): boole
 
 /** run 是否在推进（流式或运行中）；等待交互不算推进（阻塞态由用户解锁）。 */
 export function isChatInteractionRunActive(state: ChatSessionInteractionState): boolean {
-  return state === 'streaming' || state === 'running'
+  return state === 'streaming' || state === 'running' || state === 'stopping'
 }
 
 export function isChatInteractionAwaiting(state: ChatSessionInteractionState): boolean {

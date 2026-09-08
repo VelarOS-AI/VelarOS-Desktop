@@ -32,6 +32,8 @@ class SchedulerIpc extends IpcEndpoint {
 
   /** 注册定时任务 CRUD、立即运行和运行历史通道。 */
   protected registerHandlers(): void {
+    // adapter 与运行时同属应用生命周期；自动触发、工具入口和 IPC 共用服务 owner 的通知。
+    this.scheduledTaskService.subscribeTasksChanged((taskIds) => this.broadcastTasksChanged(taskIds))
     this.handleResult(IpcChannel.Scheduler_ListTasks, (): ScheduledTask[] =>
       this.scheduledTaskService.listTasks()
     )
@@ -42,7 +44,6 @@ class SchedulerIpc extends IpcEndpoint {
       IpcChannel.Scheduler_CreateTask,
       (_event, input: ScheduledTaskCreateInput): ScheduledTask => {
         const task = this.scheduledTaskService.createTask(input)
-        this.broadcastTasksChanged([task.id])
         return task
       }
     )
@@ -50,7 +51,6 @@ class SchedulerIpc extends IpcEndpoint {
       IpcChannel.Scheduler_UpdateTask,
       (_event, input: ScheduledTaskUpdateInput): ScheduledTask => {
         const task = this.scheduledTaskService.updateTask(input)
-        this.broadcastTasksChanged([task.id])
         return task
       }
     )
@@ -58,21 +58,17 @@ class SchedulerIpc extends IpcEndpoint {
       IpcChannel.Scheduler_DeleteTask,
       async (_event, id: string): Promise<void> => {
         await this.scheduledTaskService.deleteTask(id)
-        this.broadcastTasksChanged([id])
       }
     )
     this.handleResult(
       IpcChannel.Scheduler_RunNow,
       async (_event, id: string): Promise<ScheduledTaskRun> => {
         const run = await this.scheduledTaskService.runNow(id)
-        // 运行会推进 lastRun/nextRun，任务列表需要刷新。
-        this.broadcastTasksChanged([id])
         return run
       }
     )
     this.handleResult(IpcChannel.Scheduler_TerminateRun, (_event, id: string): boolean => {
       const terminated = this.scheduledTaskService.terminateRun(id)
-      if (terminated) this.broadcastTasksChanged([id])
       return terminated
     })
     this.handleResult(

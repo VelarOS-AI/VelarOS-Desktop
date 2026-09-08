@@ -6,6 +6,8 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 
+import { Log } from '@velaros-ai/core'
+
 import { getCliSpawnEnv } from '@main/ports/cli'
 import { shouldDetachCliProcess, terminateCliProcessTree } from '@main/ports/cli/CliProcessLifecycle'
 
@@ -30,6 +32,8 @@ type EnvelopeListener = (envelope: CodexRpcEnvelope) => void
  * 这三条都会经方言的 `output.fail` 落到运行终态帧上渲染，所以它们是**用户可见文案**而不是内部
  * 诊断；成品中文在 en-US 界面里就是那批「英文界面混中文」的一员。
  */
+const log = Log.tag('CodexAppServerClient')
+
 const ClosedText = {
   'zh-CN': 'Codex app-server 已关闭。',
   'en-US': 'The Codex app-server is closed.',
@@ -46,8 +50,11 @@ export class CodexAppServerClient {
   private nextId = 1
   private stderrTail = ''
   private closed = false
+  private readonly processClosed: Promise<void>
+  private closing: Promise<void> | null = null
 
   private constructor(private readonly child: ChildProcessWithoutNullStreams) {
+    this.processClosed = new Promise((resolve) => child.once('close', () => resolve()))
     const lines = createInterface({ input: child.stdout })
     lines.on('line', (line) => this.receiveLine(line))
     child.stderr.on('data', (chunk: Buffer) => {
@@ -84,7 +91,7 @@ export class CodexAppServerClient {
     })
     const client = new CodexAppServerClient(child)
     // 初始化尚未返回时方言还没有 client；取消在这里关闭传输，避免晚到的连接继续启动 turn。
-    const onAbort = () => client.close()
+    const onAbort = () => { void client.close().catch((error) => log.warn('Codex process close failed', { error })) }
     signal?.addEventListener('abort', onAbort, { once: true })
     try {
       await client.request('initialize', {
@@ -102,7 +109,7 @@ export class CodexAppServerClient {
       client.notify('initialized')
       return client
     } catch (error) {
-      client.close()
+      await client.close()
       throw error
     } finally {
       signal?.removeEventListener('abort', onAbort)
@@ -131,11 +138,16 @@ export class CodexAppServerClient {
     this.write({ id, result })
   }
 
-  public close(): void {
-    if (this.closed) return
+  public close(): Promise<void> {
+    if (this.closing) return this.closing
+    if (this.closed) return this.processClosed
     this.closed = true
-    terminateCliProcessTree(this.child.pid, 'SIGKILL')
     this.failAll(new EngineLocalizedAppError('EXECUTION_ABORTED', ClosedText))
+    this.closing = (async () => {
+      await terminateCliProcessTree(this.child.pid, 'SIGKILL')
+      await this.processClosed
+    })()
+    return this.closing
   }
 
   private write(envelope: CodexRpcEnvelope): void {

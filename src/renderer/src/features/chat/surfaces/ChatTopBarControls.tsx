@@ -57,6 +57,7 @@ export function ChatTopBarControls({
     return (
       <ChatTopBarOverflowMenu
         sessionId={currentSession.id}
+        space={currentSession.space}
         sessionStarted={showWorkspaceSwitcher}
         directivesSupported={!isVelarToolFreeSpace(currentSession.space)}
         debugOpen={debugOpen}

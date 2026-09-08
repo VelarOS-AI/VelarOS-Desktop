@@ -41,10 +41,8 @@ export function buildChatContextUsageSnapshot({
   if (!messages.length && !includeEmpty) return null
 
   const latestTurnContext = last(turnContexts)
-  const shouldUseRuntimeEstimate =
-    !!lastRuntimeEstimate &&
-    (!latestTurnContext || lastRuntimeEstimate.timestamp >= latestTurnContext.timestamp)
-  const activeTurnContext = shouldUseRuntimeEstimate ? null : latestTurnContext
+  // main 的请求计量优先；debug 接收时间来自 renderer，不能跨两种时间戳推翻实际发送估算。
+  const activeTurnContext = lastRuntimeEstimate ? null : latestTurnContext
   const systemPrompt = activeTurnContext?.systemPrompt ?? ''
   const toolSchemaReserveChars = activeTurnContext
     ? (activeTurnContext.toolSchemaTelemetry?.currentSerializedChars ??
@@ -85,7 +83,7 @@ export function buildChatContextUsageSnapshot({
     ...usage,
     model,
     isRuntimeBacked,
-    isEarlyEstimate: !isRuntimeBacked,
+    isEarlyEstimate: !lastRuntimeEstimate,
   }
 }
 
@@ -97,6 +95,8 @@ function mapRuntimeContextUsageEstimate(
   const percent = estimate.percent
 
   return {
+    mediaTokenCoverage: estimate.mediaTokenCoverage,
+    mediaPartCount: estimate.mediaPartCount,
     estimatedTokens: estimate.estimatedTokens,
     estimatedChars: estimate.estimatedChars,
     contextWindow: estimate.contextWindow,
@@ -108,15 +108,9 @@ function mapRuntimeContextUsageEstimate(
   }
 }
 
-/**
- * 色阶。
- *
- * 两条阈值都是按**占模型可用窗口**定义的（送核门的高水位与红线），所以喂进来的必须也是这把
- * 尺子的数。治理器那套「占治理窗口 G」的占用率不是它——两者可以差一个量级，用错色阶就会在
- * 远未接近门红线时报警，或反过来。
- */
+/** 按完整输入占可用容量的比例显示；颜色只表示余量，压缩决策由运行时自动完成。 */
 export function resolveChatContextUsageTone(percent: number): ChatContextUsageTone {
-  if (percent >= ContextUsageCompactionPercent) return 'danger'
+  if (percent > ContextUsageCompactionPercent) return 'danger'
 
   if (percent >= ContextUsageHighWatermarkPercent) return 'warning'
 

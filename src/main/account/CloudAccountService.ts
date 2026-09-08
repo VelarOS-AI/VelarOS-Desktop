@@ -295,7 +295,7 @@ export class CloudAccountService {
     const revision = this.#sessionRevision
     if (this.#snapshotRequest?.revision === revision) return this.#snapshotRequest.promise
 
-    const operation = this.#loadSnapshot()
+    const operation = this.#loadSnapshot(revision)
     const shared = operation.finally(() => {
       if (this.#snapshotRequest?.promise === shared) this.#snapshotRequest = null
     })
@@ -307,20 +307,25 @@ export class CloudAccountService {
     return this.#authorizedJson<CloudAccountRewardsSnapshot>('/v1/account/rewards')
   }
 
-  async #loadSnapshot(): Promise<CloudAccountSnapshot> {
+  async #loadSnapshot(revision: number): Promise<CloudAccountSnapshot> {
+    this.#assertCurrentSessionRevision(revision)
     if (!this.#tokens.loadOfflineRuntime || !this.#tokens.saveOfflineRuntime)
       return this.#authorizedJson<CloudAccountSnapshot>('/v1/account/usage', {
-        onSuccess: (snapshot) => this.#applySnapshot(snapshot),
+        onSuccess: (snapshot) => this.#applySnapshot(snapshot, revision),
       })
 
     await this.flushProductAnalytics()
+    this.#assertCurrentSessionRevision(revision)
     const deviceId = await this.#tokens.getDeviceId()
+    this.#assertCurrentSessionRevision(revision)
     try {
       const online = await this.#authorizedJsonWithEndpoint<CloudAccountRuntimeResponse>(
         '/v1/account/runtime',
         { headers: { [DesktopDeviceIdHeader]: deviceId } }
       )
+      this.#assertCurrentSessionRevision(revision)
       const previous = await this.#tokens.loadOfflineRuntime()
+      this.#assertCurrentSessionRevision(revision)
       const cache = acceptOnlineAccountRuntime(
         online.value,
         online.baseUrl,
@@ -330,19 +335,27 @@ export class CloudAccountService {
         this.#session?.sessionFamilyId,
         deviceId
       )
-      await this.#tokens.saveOfflineRuntime(cache)
+      // 离线授权与登录凭据共享提交顺序；退出/切账号的 clear 必须排在旧写入之后。
+      await this.#mutateStoredSession(async () => {
+        this.#assertCurrentSessionRevision(revision)
+        await this.#tokens.saveOfflineRuntime?.(cache)
+        this.#assertCurrentSessionRevision(revision)
+      })
       const snapshot: CloudAccountSnapshot = {
         ...online.value.snapshot,
         runtime: { connection: 'online', endpoint: online.baseUrl },
       }
-      this.#applySnapshot(snapshot)
+      this.#applySnapshot(snapshot, revision)
       return snapshot
     } catch (error) {
+      // 旧请求的失败同样不能锁住新账号，也不能从旧缓存重新开启已经退出的会话。
+      this.#assertCurrentSessionRevision(revision)
       if (!this.#isOfflineFallbackError(error)) {
         if (error instanceof AppError && error.code === 'SECURITY') this.#suspendCloudAccess()
         throw error
       }
       const cache = await this.#tokens.loadOfflineRuntime()
+      this.#assertCurrentSessionRevision(revision)
       if (!cache) {
         this.#suspendCloudAccess()
         throw error
@@ -354,7 +367,7 @@ export class CloudAccountService {
         this.#suspendCloudAccess()
         throw offlineError
       }
-      this.#applySnapshot(snapshot)
+      this.#applySnapshot(snapshot, revision)
       return snapshot
     }
   }
@@ -914,7 +927,8 @@ export class CloudAccountService {
     return resolvedSession
   }
 
-  #applySnapshot(snapshot: CloudAccountSnapshot): void {
+  #applySnapshot(snapshot: CloudAccountSnapshot, revision: number): void {
+    this.#assertCurrentSessionRevision(revision)
     this.#accountMarket = snapshot.account.market
     this.#sessionAccess.setAuthenticated(true)
     this.#onFeatureAccess(snapshot.features)

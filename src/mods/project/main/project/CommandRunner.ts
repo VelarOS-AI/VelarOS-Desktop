@@ -1,3 +1,4 @@
+import { userFacingError } from '@shared/errors/UserFacingError'
 import { randomUUID } from 'node:crypto'
 import { stat } from 'node:fs/promises'
 
@@ -7,8 +8,6 @@ import { CommandProcessRunner } from '@main/host/commands/ProcessRunner'
 import { AppError } from '@velaros-ai/core/error'
 import { Log } from '@velaros-ai/core'
 import type { SystemShellDescriptor } from '@velaros-ai/system/contracts'
-
-import { userFacingError } from '@shared/errors/UserFacingError'
 
 import type {
   WorkspaceProjectCancelCommandRequest,
@@ -70,7 +69,7 @@ class CommandRunner {
     const cwdPath = await this.pathResolver.resolveInsideProject(projectRoot, request.cwd ?? '.')
     if (!(await stat(cwdPath.realPath)).isDirectory()) {
       throw userFacingError('VALIDATION', '项目命令运行目录必须是目录。', {
-        key: 'errors.command.projectDirectoryRequired',
+        key: 'errors.commandLifecycle.directoryRequired',
       })
     }
     const command = this.commandHelper.validateCommand(request.command, false)
@@ -80,17 +79,17 @@ class CommandRunner {
       active.length >= MaximumActiveRuns
     ) {
       throw userFacingError('CONFLICT', '已有命令正在运行，请等待完成或停止该命令。', {
-        key: 'errors.command.alreadyRunning',
+        key: 'errors.commandLifecycle.busy',
       })
     }
     const runId = request.runId ?? randomUUID()
     if (!runId.trim() || runId.length > 256)
       throw userFacingError('VALIDATION', '命令运行标识无效。', {
-        key: 'errors.command.invalidRunId',
+        key: 'errors.commandLifecycle.invalidRun',
       })
     if (this.runs.has(runId))
       throw userFacingError('CONFLICT', '命令运行标识已存在。', {
-        key: 'errors.command.duplicateRunId',
+        key: 'errors.commandLifecycle.duplicateRun',
       })
     this.pruneRuns()
     const maximumChars = Math.min(request.maxOutputChars ?? OutputChars, OutputChars)
@@ -193,9 +192,7 @@ class CommandRunner {
     const run = this.requireRun(request.sessionId, request.runId)
     if (run.result) return false
     run.controller.abort(
-      userFacingError('ABORTED', '命令已被用户停止。', {
-        key: 'errors.command.stopped',
-      })
+      userFacingError('ABORTED', '命令已被用户停止。', { key: 'errors.commandLifecycle.stopped' })
     )
     return true
   }
@@ -229,7 +226,7 @@ class CommandRunner {
     const run = this.runs.get(runId)
     if (!run || run.sessionId !== sessionId)
       throw userFacingError('PERMISSION', '当前会话无法访问该命令。', {
-        key: 'errors.command.sessionAccessDenied',
+        key: 'errors.commandLifecycle.accessDenied',
       })
     return run
   }

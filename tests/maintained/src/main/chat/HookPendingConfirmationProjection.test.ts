@@ -22,8 +22,9 @@ void describe('hook pending confirmation projection', () => {
       createdAt: 1,
     }
 
-    const projection = projectHookPendingConfirmation('确认详情', [card])
+    const projection = projectHookPendingConfirmation('确认详情', [card], 'observed-confirmation')
 
+    assert.equal(projection.confirmationId, 'observed-confirmation')
     assert.equal(projection.userActionCards[0]?.actions[0]?.kind, 'submit_form')
     assert.equal(projection.userActionCards[0]?.form?.fields[0]?.id, 'q0')
     assert.equal(projection.userActionCards[0]?.form?.fields[0]?.required, true)

@@ -17,12 +17,16 @@ import {
   requestChatCommandConsoleOpen,
   useChatCommandConsoleOpen,
 } from './chatCommandConsoleOpenStore'
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import { ContextSourcesNotebook } from './ContextSourcesNotebook'
 import { WorkspaceDirectiveNotebook } from './WorkspaceDirectiveNotebook'
+import { SessionApprovalPanel } from './SessionApprovalPanel'
 
 import styles from '@/styles/features/chat/ChatTopBarControls.module.css'
 
 interface ChatTopBarOverflowMenuProps {
   sessionId: string
+  space: WorkspaceSpaceKind
   /** 会话是否已经开始：没开始的会话不提供会话级自动记忆开关，也没有指令可看。 */
   sessionStarted: boolean
   /** 当前空间是否有 Velar 侧的工作区指令（外部引擎空间没有）。 */
@@ -42,6 +46,7 @@ interface ChatTopBarOverflowMenuProps {
  */
 export function ChatTopBarOverflowMenu({
   sessionId,
+  space,
   sessionStarted,
   directivesSupported,
   debugOpen,
@@ -52,7 +57,7 @@ export function ChatTopBarOverflowMenu({
   const commandConsoleOpen = useChatCommandConsoleOpen()
   const memoryCapture = useSessionMemoryCapture(sessionId)
   const [open, setOpen] = useState(false)
-  const showMemoryItem = sessionStarted
+  const showMemoryItem = !!sessionId
   const showDirectivesItem = sessionStarted && directivesSupported
   const showDebugItem = debugFeaturesEnabled && !!onToggleDebugPane
 
@@ -89,26 +94,44 @@ export function ChatTopBarOverflowMenu({
         className={styles.overflowPanel}
       >
         <nav className={styles.overflowMenuList} aria-label={menuLabel}>
-          {showMemoryItem && (
-            <button
-              type="button"
-              role="menuitemcheckbox"
-              aria-checked={memoryCapture.state?.enabled ?? true}
-              disabled={memoryCapture.pending || !memoryCapture.state}
-              onClick={() => void memoryCapture.setEnabled(!(memoryCapture.state?.enabled ?? true))}
-            >
-              <HardDrivesIcon size={17} />
-              <span>{t('chat.sessionMemoryCapture')}</span>
-              <span
-                className={styles.overflowCheck}
-                data-checked={memoryCapture.state?.enabled ?? true}
-                aria-hidden="true"
+          {showMemoryItem &&
+            [
+              {
+                key: 'recall',
+                label: t('chat.sessionMemoryRecall'),
+                enabled: memoryCapture.state?.recallEnabled ?? true,
+                set: memoryCapture.setRecallEnabled,
+              },
+              {
+                key: 'capture',
+                label: t('chat.sessionMemoryCapture'),
+                enabled: memoryCapture.state?.enabled ?? true,
+                set: memoryCapture.setEnabled,
+              },
+            ].map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={item.enabled}
+                disabled={memoryCapture.pending || !memoryCapture.state}
+                onClick={() => void item.set(!item.enabled)}
               >
-                {!!(memoryCapture.state?.enabled ?? true) && <CheckIcon size={12} weight="bold" />}
-              </span>
-            </button>
-          )}
+                <HardDrivesIcon size={17} />
+                <span>{item.label}</span>
+                <span
+                  className={styles.overflowCheck}
+                  data-checked={item.enabled}
+                  aria-hidden="true"
+                >
+                  {item.enabled && <CheckIcon size={12} weight="bold" />}
+                </span>
+              </button>
+            ))}
+          {showMemoryItem && memoryCapture.error && <p role="alert">{memoryCapture.error}</p>}
+          <ContextSourcesNotebook sessionId={sessionId} space={space} />
           {showDirectivesItem && <WorkspaceDirectiveNotebook sessionId={sessionId} />}
+          {showDirectivesItem && <SessionApprovalPanel sessionId={sessionId} />}
           <button
             type="button"
             role="menuitem"

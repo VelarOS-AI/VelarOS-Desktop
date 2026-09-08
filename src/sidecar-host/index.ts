@@ -7,6 +7,7 @@ import { attachHeadlessPushSink, detachHeadlessPushSink } from './adapters/Headl
 import { SidecarChannelRouter } from './SidecarChannelRouter'
 import { composeSidecarDomains } from './SidecarComposition'
 import { readSidecarEnvironment } from './SidecarEnvironment'
+import { createSidecarShutdown } from './SidecarShutdown'
 import { SidecarTransport } from './transport'
 
 /**
@@ -37,8 +38,8 @@ function reportToStandardError(message: string): void {
   process.stderr.write(`${message}\n`)
 }
 
-/** 启动 sidecar-host；返回 transport 供收敛钩子使用。 */
-async function startSidecarHost(): Promise<SidecarTransport> {
+/** 启动 sidecar-host；返回完整收束端口供信号钩子使用。 */
+async function startSidecarHost(): Promise<{ shutdown(): Promise<void> }> {
   const environment = readSidecarEnvironment(process.env)
 
   // 数据根锁：任何进程共享同一数据根都会打碎磁盘状态（sqlite 单连接、folders.json 整快照
@@ -47,8 +48,10 @@ async function startSidecarHost(): Promise<SidecarTransport> {
   if (!lockAcquisition.acquired) {
     const { heldBy } = lockAcquisition
     reportToStandardError(
-      `数据根 ${environment.dataRoot} 正被 pid ${heldBy.pid}（版本 ${heldBy.version}，` +
-        `自 ${heldBy.startedAt}）占用。同一数据根同一时刻只允许一个写者；` +
+      ('unknown' in heldBy
+        ? `数据根 ${environment.dataRoot} 正由另一进程初始化或持有，持锁者信息暂不可用。`
+        : `数据根 ${environment.dataRoot} 正被 pid ${heldBy.pid}（版本 ${heldBy.version}，自 ${heldBy.startedAt}）占用。`) +
+        '同一数据根同一时刻只允许一个写者；' +
         '请先退出占用它的进程（通常是 VelarOS Desktop 本体）。'
     )
     process.exit(DataRootLockedExitCode)
@@ -68,9 +71,10 @@ async function startSidecarHost(): Promise<SidecarTransport> {
   }
 
   const domains = composeSidecarDomains()
+  const router = new SidecarChannelRouter(domains)
   const transport = new SidecarTransport({
     environment,
-    router: new SidecarChannelRouter(domains),
+    router,
   })
   await transport.listen()
 
@@ -81,26 +85,25 @@ async function startSidecarHost(): Promise<SidecarTransport> {
 
   // 迁移已在组合期（ConfigStore 首读）跑完：落定数据根代际标记。
   dataRootSchemaGuard.commit()
-  return transport
+  return { shutdown: createSidecarShutdown({ transport, domains: router, detachPushSink: detachHeadlessPushSink }) }
 }
 
-/** 绑定 SIGTERM / SIGINT：关 transport、释放数据根锁、正常码退出。 */
-function bindConvergence(transport: SidecarTransport): void {
+/** 绑定 SIGTERM / SIGINT：准入关闭、执行与存储收束、断开连接后才释放锁。 */
+function bindConvergence(host: { shutdown(): Promise<void> }): void {
   let converging = false
   const converge = (signal: NodeJS.Signals): void => {
     if (converging) return
     converging = true
-    // 先摘出口再关连接：在途执行的流桥仍可能发帧，而 transport 关掉后往已关的连接写
-    // 只会变成一串无意义的 warn。摘掉之后那些帧按「出口未装」记账丢弃。
-    detachHeadlessPushSink()
-    void transport
-      .close()
+    let exitCode = 0
+    void host
+      .shutdown()
       .catch((error: unknown) => {
+        exitCode = BootFailureExitCode
         reportToStandardError(`sidecar-host 收敛时出错（${signal}）：${AppError.getMessage(error)}`)
       })
       .finally(() => {
         dataRootLock.release()
-        process.exit(0)
+        process.exit(exitCode)
       })
   }
 

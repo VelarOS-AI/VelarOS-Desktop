@@ -13,6 +13,7 @@
     "../../src/mods/project/main/**/*.ts",
     "../../src/mods/system/main/**/*.ts",
     "../../src/plugins/chatgpt/main/**/*.ts",
+    "../../src/plugins/chatgpt/index.ts",
     "../../src/plugins/lancedb/main/**/*.ts"
   ]
 }

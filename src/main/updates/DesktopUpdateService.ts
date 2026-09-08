@@ -1,3 +1,4 @@
+import { userFacingError } from '@shared/errors/UserFacingError'
 import { isEmpty, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { AppUpdater, ProgressInfo, UpdateDownloadedEvent, UpdateInfo } from 'electron-updater'
@@ -49,6 +50,10 @@ export class DesktopUpdateService {
   #checkPromise: Nullable<Promise<DesktopUpdateState>> = null
   #downloadPromise: Nullable<Promise<DesktopUpdateState>> = null
   #availableUpdatePolicy: DesktopUpdatePolicy = 'optional'
+  #disposed = false
+  #disposePromise: Nullable<Promise<void>> = null
+  #feedStartup: Nullable<Promise<Nullable<string>>> = null
+  #feedClosing: Promise<void> = Promise.resolve()
 
   public constructor(
     private readonly releases: SoftwareReleaseSource,
@@ -90,19 +95,21 @@ export class DesktopUpdateService {
   }
 
   public subscribe(listener: DesktopUpdateListener): () => void {
+    if (this.#disposed) return () => undefined
     this.#listeners.add(listener)
     return () => this.#listeners.delete(listener)
   }
 
   /** 启动检查不阻塞首屏；未打包开发环境和不支持的平台保持静默。 */
   public start(): void {
-    if (!this.#isPackaged || !expectedUpdateFiles(this.#platform)) return
+    if (this.#disposed || !this.#isPackaged || !expectedUpdateFiles(this.#platform)) return
     void this.checkForUpdates().catch((error) => {
       this.#log.caught('startup update check failed', error)
     })
   }
 
   public checkForUpdates(): Promise<DesktopUpdateState> {
+    this.#assertOpen()
     if (
       this.#downloadPromise ||
       this.#state.phase === 'downloading' ||
@@ -119,6 +126,7 @@ export class DesktopUpdateService {
   }
 
   public downloadUpdate(): Promise<DesktopUpdateState> {
+    this.#assertOpen()
     if (this.#downloadPromise) return this.#downloadPromise
     if (
       this.#state.phase !== 'available' &&
@@ -136,6 +144,7 @@ export class DesktopUpdateService {
       percent: 0,
       transferredBytes: 0,
     })
+    if (this.#disposed) return Promise.resolve(this.getState())
     const operation = this.updater
       .downloadUpdate()
       .then(() => this.getState())
@@ -151,20 +160,41 @@ export class DesktopUpdateService {
   }
 
   public restartToUpdate(): void {
+    this.#assertOpen()
     if (this.#state.phase !== 'downloaded') {
       throw new AppError('CONFLICT', 'Desktop 更新尚未下载完成。')
     }
     this.updater.quitAndInstall(true, true)
   }
 
-  public async dispose(): Promise<void> {
+  public dispose(): Promise<void> {
+    if (this.#disposePromise) return this.#disposePromise
+    this.#disposed = true
+    // 关闭回执只等待本地 feed 收束；远端目录请求迟到时由关闭态拒绝继续初始化。
+    this.#disposePromise = Promise.resolve().then(async () => {
+      const closing = this.#replaceFeed(null)
+      await Promise.allSettled(this.#feedStartup ? [this.#feedStartup] : [])
+      await closing
+      await this.#replaceFeed(null)
+    })
     this.updater.removeListener('update-available', this.#handleUpdateAvailable)
     this.updater.removeListener('update-not-available', this.#handleUpdateNotAvailable)
     this.updater.removeListener('download-progress', this.#handleDownloadProgress)
     this.updater.removeListener('update-downloaded', this.#handleUpdateDownloaded)
-    this.updater.removeListener('error', this.#handleUpdaterError)
-    await this.#replaceFeed(null)
+    // electron-updater 仍可能为已发出的请求发出 error；在其回执结束前保留静默接收者。
+    void Promise.allSettled([this.#checkPromise, this.#downloadPromise]).then(() => {
+      this.updater.removeListener('error', this.#handleUpdaterError)
+    })
     this.#listeners.clear()
+    return this.#disposePromise
+  }
+
+  #assertOpen(): void {
+    if (this.#disposed) {
+      throw userFacingError('UNAVAILABLE', 'Desktop update service has been disposed.', {
+        key: 'errors.desktopUpdate.closed',
+      })
+    }
   }
 
   async #performUpdateCheck(): Promise<DesktopUpdateState> {
@@ -177,6 +207,7 @@ export class DesktopUpdateService {
         platform: this.#platform,
         arch: this.#arch,
       })
+      if (this.#disposed) return this.getState()
       if (isEmpty(releases.catalog.artifacts)) {
         await this.#replaceFeed(null)
         this.#setState({ phase: 'idle', currentVersion: this.#currentVersion })
@@ -185,9 +216,8 @@ export class DesktopUpdateService {
       this.#validateReleaseCatalog(releases)
       this.#availableUpdatePolicy = releases.catalog.updatePolicy
 
-      const feed = new ReleaseFeedServer(this.releases, releases)
-      const feedUrl = await feed.listen()
-      await this.#replaceFeed(feed)
+      const feedUrl = await this.#startFeed(releases)
+      if (this.#disposed || !feedUrl) return this.getState()
       this.updater.setFeedURL({
         provider: 'generic',
         url: feedUrl,
@@ -195,6 +225,7 @@ export class DesktopUpdateService {
         useMultipleRangeRequest: false,
       })
       const result = await this.updater.checkForUpdates()
+      if (this.#disposed) return this.getState()
       if (!result?.isUpdateAvailable) {
         this.#availableUpdatePolicy = 'optional'
         await this.#replaceFeed(null)
@@ -202,8 +233,35 @@ export class DesktopUpdateService {
       return this.getState()
     } catch (error) {
       await this.#replaceFeed(null)
+      if (this.#disposed) return this.getState()
       this.#setError(error)
       throw error
+    }
+  }
+
+  async #startFeed(releases: ResolvedSoftwareReleaseCatalog): Promise<Nullable<string>> {
+    const feed = new ReleaseFeedServer(this.releases, releases)
+    // 先登记启动回执，再进入 listen；发布前与发布后均核对当前生命周期。
+    const startup = Promise.resolve().then(async () => {
+      if (this.#disposed) return null
+      try {
+        const url = await feed.listen()
+        if (this.#disposed) {
+          await this.#closeFeed(feed)
+          return null
+        }
+        await this.#replaceFeed(feed)
+        return this.#disposed ? null : url
+      } catch (error) {
+        if (this.#feed !== feed) await this.#closeFeed(feed)
+        throw error
+      }
+    })
+    this.#feedStartup = startup
+    try {
+      return await startup
+    } finally {
+      if (this.#feedStartup === startup) this.#feedStartup = null
     }
   }
 
@@ -256,7 +314,16 @@ export class DesktopUpdateService {
   async #replaceFeed(next: Nullable<ReleaseFeedServer>): Promise<void> {
     const previous = this.#feed
     this.#feed = next
-    if (previous && previous !== next) await previous.close()
+    if (previous && previous !== next) await this.#closeFeed(previous)
+    else await this.#feedClosing
+  }
+
+  #closeFeed(feed: ReleaseFeedServer): Promise<void> {
+    const closing = this.#feedClosing.then(() => feed.close())
+    this.#feedClosing = closing.catch((error) => {
+      this.#log.caught('update feed close failed', error)
+    })
+    return closing
   }
 
   readonly #handleUpdateAvailable = (info: UpdateInfo): void => {
@@ -266,7 +333,7 @@ export class DesktopUpdateService {
       targetVersion: info.version,
       updatePolicy: this.#availableUpdatePolicy,
     })
-    if (this.#availableUpdatePolicy === 'required') {
+    if (!this.#disposed && this.#availableUpdatePolicy === 'required') {
       void this.downloadUpdate().catch((error) => {
         this.#log.caught('required update download failed', error)
       })
@@ -302,7 +369,7 @@ export class DesktopUpdateService {
   }
 
   readonly #handleUpdaterError = (error: Error): void => {
-    if (this.#state.phase === 'downloaded') return
+    if (this.#disposed || this.#state.phase === 'downloaded') return
     this.#setError(error, this.#state.targetVersion)
   }
 
@@ -317,6 +384,7 @@ export class DesktopUpdateService {
   }
 
   #setState(state: Omit<DesktopUpdateState, 'revision' | 'channel'>): void {
+    if (this.#disposed) return
     const nextState = { ...state, channel: this.#channel }
     const { revision: _revision, ...currentState } = this.#state
     if (JSON.stringify(currentState) === JSON.stringify(nextState)) return

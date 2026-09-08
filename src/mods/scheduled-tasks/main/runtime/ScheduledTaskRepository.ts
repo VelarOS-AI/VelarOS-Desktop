@@ -36,6 +36,8 @@ import {
 import { databaseManager } from '../../../../main/storage/core/Database'
 import type { StorageCommittedReceipt } from '../../../../main/storage/core/StorageCommitReceipt'
 
+import { parseScheduledTaskRunStatus } from './ScheduledTaskRunState'
+
 type SQLiteDatabase = InstanceType<typeof BetterSqlite3>
 
 interface ScheduledTaskRow {
@@ -248,7 +250,7 @@ export class ScheduledTaskRepository implements ScheduledTaskStore {
       startedAt: row.started_at,
       finishedAt: row.finished_at,
       status: this.parseRunStatus(row.status) ?? 'failed',
-      detail: row.detail,
+      detail: row.detail ?? (row.status === 'aborted' ? '该运行已终止。' : null),
     }
   }
 
@@ -266,7 +268,7 @@ export class ScheduledTaskRepository implements ScheduledTaskStore {
   }
 
   private parseRunStatus(raw: Nullable<string>): Nullable<ScheduledTaskRunStatus> {
-    return raw === 'success' || raw === 'failed' || raw === 'skipped' ? raw : null
+    return parseScheduledTaskRunStatus(raw)
   }
 
   private resolveTaskSpace(task: ScheduledTask): WorkspaceSpaceKind {

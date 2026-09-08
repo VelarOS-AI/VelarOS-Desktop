@@ -51,7 +51,6 @@ interface VelarHookCommandAdapters {
   getRuntimeStatus: VelarHookCommandAdapter<'get_runtime_status'>
   waitForIdle: VelarHookCommandAdapter<'wait_for_idle'>
   listSessions: VelarHookCommandAdapter<'list_sessions'>
-  compactSession: VelarHookCommandAdapter<'compact_session'>
   governanceOp: VelarHookCommandAdapter<'governance_op'>
   armHandoff: VelarHookCommandAdapter<'arm_handoff'>
   resolveHandoff: VelarHookCommandAdapter<'resolve_handoff'>
@@ -303,8 +302,6 @@ class VelarHookCommandGateway {
         return this.adapters.waitForIdle(command, authorization)
       case 'list_sessions':
         return this.adapters.listSessions(command, authorization)
-      case 'compact_session':
-        return this.adapters.compactSession(command, authorization)
       case 'governance_op':
         return this.adapters.governanceOp(command, authorization)
       case 'arm_handoff':
@@ -496,6 +493,15 @@ class VelarHookCommandGateway {
         if (isPresent(command.locale) && command.locale !== 'zh-CN' && command.locale !== 'en-US')
           return { code: 'INVALID_LOCALE', message: 'locale must be zh-CN or en-US.' }
         return null
+      case 'resolve_confirmation':
+        if (!this.isNonBlank(command.confirmationId))
+          return {
+            code: 'INVALID_CONFIRMATION',
+            message: 'confirmationId from runtime is required.',
+          }
+        if (!isBoolean(command.approved))
+          return { code: 'INVALID_APPROVED', message: 'approved must be a boolean.' }
+        return null
       case 'resolve_handoff':
         if (!isBoolean(command.approved))
           return { code: 'INVALID_APPROVED', message: 'approved must be a boolean.' }
@@ -505,10 +511,8 @@ class VelarHookCommandGateway {
       case 'get_status':
       case 'get_transcript':
       case 'get_debug':
-      case 'resolve_confirmation':
       case 'get_runtime_status':
       case 'wait_for_idle':
-      case 'compact_session':
       case 'arm_handoff':
         return null
       default:

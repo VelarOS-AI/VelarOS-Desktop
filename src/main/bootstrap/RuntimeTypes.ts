@@ -1,3 +1,4 @@
+import type { TaskApprovalRecord } from '@velaros-ai/agent/protocol'
 import type { EngineSessionLedger, EngineSessionService } from '@agent-engines/main/runtime'
 import type { FlaggedTaskService } from '@mods/flagged-tasks/main'
 import type { SessionMemoryCaptureStore } from '@mods/memory/main/storage/SessionMemoryCaptureStore'
@@ -198,6 +199,8 @@ interface MemoryRuntime {
  */
 interface ResolvedMemoryRuntime extends MemoryRuntime {
   memoryStoreBackend: MemoryStoreBackend
+  isSessionMemoryReadAllowed?: (sessionId: string) => boolean
+  isSessionMemoryWriteAllowed?: (sessionId: string) => boolean
 }
 
 /** 知识 runtime：项目文档/代码片段索引与向量库。 */
@@ -208,6 +211,11 @@ interface KnowledgeRuntime {
 
 /** Agent 执行 runtime：聊天执行、子 Agent 派发和内嵌浏览器会话。 */
 interface ExecutionRuntime {
+  taskApprovals: {
+    subscribeTaskApprovals(listener: (sessionId: string) => void): () => void
+    getTaskApprovalRecords(sessionId: string): TaskApprovalRecord[]
+    revokeTaskApproval(sessionId: string, id: string): boolean
+  }
   executionService: ExecutionService
   soloExecutionService: SoloExecutionService
   /** Shared execution observation sink used by built-in and external executors. */

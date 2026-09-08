@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
-// 用途：把 headless sidecar-host 打成可在裸 Node 上跑的自包含 bundle，并机械证明它不可达 Electron。
+// 用途：把 headless sidecar-host 打成可在裸 Node 24+ 上跑的自包含 bundle，并机械证明它不可达 Electron。
+// Node 24 与语言宿主 packages/desktop/src/config.ts 的内置运行时契约一致；进程锁使用 node:sqlite。
 
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, relative, resolve } from 'node:path'
@@ -40,10 +41,14 @@ const PathModuleSubstitutions = new Map([
     resolve(RootDirectory, 'src/main/ipc/TypedIpc.ts'),
     resolve(RootDirectory, 'src/sidecar-host/adapters/HeadlessTypedIpc.ts'),
   ],
+  [
+    resolve(RootDirectory, 'src/main/storage/core/DataRootLockConnection.ts'),
+    resolve(RootDirectory, 'src/sidecar-host/adapters/HeadlessDataRootLockConnection.ts'),
+  ],
 ])
 
 /** `PathModuleSubstitutions` 的 specifier 末段过滤器（先便宜地筛一道，再做路径解析）。 */
-const PathSubstitutionPattern = /(?:^|\/)ipc\/TypedIpc$/u
+const PathSubstitutionPattern = /(?:^|\/)(?:ipc\/TypedIpc|DataRootLockConnection)$/u
 
 /** tsconfig paths 的等价物；打包器不读 tsconfig，别名在这里显式钉死。 */
 const PathAliasPrefixes = [
@@ -214,7 +219,7 @@ assertNoForbiddenRuntimeSpecifiers(bundleSource)
 // 少了它，`node main.js` 会先按 CJS 解析失败再重解析成 ESM——一次可见的警告加一次白花的开销。
 writeFileSync(
   resolve(OutputDirectory, 'package.json'),
-  `${JSON.stringify({ name: 'velaros-sidecar-host', private: true, type: 'module', main: OutputFileName, version: appVersion }, undefined, 2)}\n`,
+  `${JSON.stringify({ name: 'velaros-sidecar-host', private: true, type: 'module', main: OutputFileName, version: appVersion, engines: { node: '>=24' } }, undefined, 2)}\n`,
   'utf8'
 )
 

@@ -90,6 +90,8 @@ export interface ChatTurnContextPeekRequest extends Omit<
 
 export interface TurnContextPeekSnapshot extends Omit<KernelTurnContextPeekSnapshot, 'scope'> {
   space: DesktopCapabilityScope
+  sources?: Array<{ sourceId: string; paused: boolean }>
+  usedSources?: Array<{ sourceId: string; label: string }>
 }
 
 export interface ChatHookSendTaskEvent extends Omit<

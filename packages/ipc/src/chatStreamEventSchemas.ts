@@ -26,10 +26,11 @@ import { z } from 'zod'
  * 产出。platform 的发版列车比 P2 的波次慢，等它 = 壳侧要么手抄一份联合（第二真值），要么
  * 停工等车。裁决 2 因此把 wire 权威先放在 `@velaros/ipc`，platform 后续收编。
  *
- * ## TS 单源约束 zod（本文件唯一的机械保证）
+ * ## TS 输出约束与闭集回归
  * 每个导出的 schema 都以 `z.ZodType<T>` 标注，`T` 取自 `@velaros-ai/agent/protocol` 的 TS 类型。
- * 于是 zod 形状漂离 TS 类型时**当场编译失败**——协议加一个 case、改一个字段名，这里就红。
- * 反过来不成立（zod 可以比 TS 松），所以下面对每处「松」都写明松到哪一层、为什么。
+ * 标注检查 schema 输出能否赋给协议类型；它不能证明 union 的每个分支均被覆盖。
+ * 分支完备性由类型检查覆盖的样本表及逐项遍历协议常量的 wire 契约测试共同保证。
+ * zod 也可以比 TS 松，下面说明每处校验的深度与原因。
  *
  * ## 三档校验深度（判据：这一格 P2a 的壳读不读）
  *  1. **逐字段**——`reasoning` / `tool-*` / `state` / `end` / `error` / `notice`。壳按它们
@@ -144,9 +145,8 @@ const StreamWorkerThreadPayloadSchema: z.ZodType<StreamWorkerThreadPayload> =
  * 在 wire schema 里重写这两张表 = 给执行记录做第二份定义，漂移时消费方还以为自己拿到了
  * 强类型。判别 `kind` 已足够让壳把它路由进 debug 面板。
  */
-const StreamDebugPayloadSchema: z.ZodType<StreamDebugPayload> = kindPinnedPayload<StreamDebugPayload>(
-  ['turn-context', 'assistant-raw', 'execution-graph']
-)
+const StreamDebugPayloadSchema: z.ZodType<StreamDebugPayload> =
+  kindPinnedPayload<StreamDebugPayload>(['turn-context', 'assistant-raw', 'execution-graph'])
 
 /**
  * 走第 2 档的三支 state kind：载荷是治理 / 记账 / 确认卡投影，P2a 的壳一格都不读。
@@ -156,33 +156,22 @@ const StreamDebugPayloadSchema: z.ZodType<StreamDebugPayload> = kindPinnedPayloa
  * `ConfirmationRequestDetail` 与 `UserActionCard[]`。三者都在 `@velaros-ai/agent/protocol`
  * 有权威定义，在这里深写一遍只会制造一份必然漂移的副本。
  *
- * 抽成具名类型是为了让下面那句 `Exclude` 有话可说：**第 1 档 = 十二支减去这三支**。
+ * 第 1 档由协议联合排除这三支得到。
  */
 type StreamStateOpaqueKind = 'usage-telemetry' | 'context-usage-estimate' | 'awaiting-confirmation'
 
-/** 第 1 档的九支：逐字段校验，也正是能写成 zod 判别联合的那九支。 */
+/** 第 1 档逐字段校验，以 zod 判别联合表达。 */
 type StreamStateCheckedPayload = Exclude<StreamStatePayload, { kind: StreamStateOpaqueKind }>
 
 /**
- * `StreamStatePayload` 里**能判别的九支**（P2a-1 裁决 a）。
- *
- * 这九支是**第 1 档里最要紧的**：`done` / `aborted` / `error` 是流的终态，壳靠它们收敛
- * 「执行中」态并停掉 Pacer；`phase` / `turn-*` 驱动进度显示。三个终态 kind 与协议的
- * `TERMINAL_STREAM_RUNTIME_STATE_KINDS` 同集（协议改了这里就编译失败）。
- *
- * ## 为什么它是独立的一份导出，而不是就地写在下面那个 union 里
- * zod 的 `discriminatedUnion` 只收对象分支，而十二支里有三支必须是 `z.custom`（上面那条），
- * 所以整支 `StreamStatePayload` 只能是 `z.union`——**而 `z.union` 的记录联合没有判别字段，
- * L4 生成器对它无从下手**，`state` 事件的 payload 因此落成 `unknown`（P2a-1）。把能判别的九支
- * 单独立成一份导出之后，生成器在这条路径上看到的是一个货真价实的判别联合，于是壳侧拿到的是
- * 九支带 tag 枚举的判别联合，而不是一个手抄的读取类型。
- *
- * 顺带把 sidecar 侧的失败消息也修好了：`z.union` 只会把十二份错误堆在一起，
- * `discriminatedUnion` 按 `kind` 挑中唯一一支，点名「是这一支的哪一格不合」。
+ * 逐字段校验的状态分支。终态用于收束执行，进度状态用于展示，input-applied 确认输入被消费。
+ * 独立导出对象判别联合供 L4 生成器产出带 tag 的类型；包含 z.custom 的完整 union 保持另行导出。
+ * 判别联合按 kind 报告具体字段错误，wire 测试遍历协议常量验证完整覆盖。
  */
 const StreamStateCheckedPayloadSchema: z.ZodType<StreamStateCheckedPayload> = z.discriminatedUnion(
   'kind',
   [
+    z.object({ kind: z.literal('input-applied'), inputId: z.string() }),
     // teamPhase 是能力包登记的开放标量，不发明闭集。
     z.object({ kind: z.literal('phase'), teamPhase: z.string() }),
     z.object({ kind: z.literal('turn-start'), turn: z.number() }),
@@ -226,7 +215,7 @@ const StreamStateCheckedPayloadSchema: z.ZodType<StreamStateCheckedPayload> = z.
  *
  * **不导出**是有意的：它是 `z.custom`，生成器对它只能是一条 `unknownDegrade`，导出一份只会
  * 让消费方的 manifest 多写一条豁免，换不来任何可读的类型。它在这里的职责只有一个——让
- * `StreamStatePayloadSchema` 的运行期受理面与协议的十二支**一格不差**。
+ * `StreamStatePayloadSchema` 的运行期受理面完整覆盖协议状态。
  */
 const StreamStateOpaquePayloadSchema: z.ZodType<
   Extract<StreamStatePayload, { kind: StreamStateOpaqueKind }>
@@ -241,11 +230,8 @@ const StreamStateOpaquePayloadSchema: z.ZodType<
 ])
 
 /**
- * `StreamStatePayload`（= `ChatRuntimeEvent`）的十二支：九支判别 + 三支 kind-pinned。
- *
- * 受理面与拆分前逐值相同——这是本次改动的**唯一**不变量，`StreamStateCheckedPayloadSchema`
- * 的九支与 `StreamStateOpaquePayloadSchema` 的三支加起来就是协议的十二支（契约测试按
- * `ALL_STREAM_RUNTIME_STATE_KINDS` 逐支跑一遍）。
+ * `StreamStatePayload`（= `ChatRuntimeEvent`）由逐字段校验与三支 kind-pinned 状态共同覆盖。
+ * 契约测试按 `ALL_STREAM_RUNTIME_STATE_KINDS` 逐支验证，不维护状态总数的另一份定义。
  */
 const StreamStatePayloadSchema: z.ZodType<StreamStatePayload> = z.union([
   StreamStateCheckedPayloadSchema,

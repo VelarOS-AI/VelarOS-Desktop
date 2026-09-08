@@ -30,7 +30,7 @@ export interface UseChatStreamingReturn {
   interruptActiveStream: (
     summary: string,
     options?: { sessionId?: LooseOptional<string> }
-  ) => void
+  ) => Promise<void>
   discardSessionStreamState: (streamScopeId: string) => void
   flushSessionCache: (sessionId: string) => void
   markSessionStreaming: (streamScopeId: string, streaming: boolean) => void

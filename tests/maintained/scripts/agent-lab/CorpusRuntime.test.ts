@@ -141,9 +141,9 @@ test('complex browser scenario seeds upload files and persists multipart control
     await materializeCorpusFixture(root, 'scenario-browser-job-application')
     await runtime.prepare(session, setup, {} as VelarHooksClient)
     const url = runtime.fixtureUrl(session)
-    const manifest = JSON.parse(
-      await readFile(join(root, '.agent-lab-runtime.json'), 'utf8')
-    ) as { browserWorkspaceRoot: string }
+    const manifest = JSON.parse(await readFile(join(root, '.agent-lab-runtime.json'), 'utf8')) as {
+      browserWorkspaceRoot: string
+    }
     assert.match(
       await readFile(join(manifest.browserWorkspaceRoot, 'input/candidate-resume.txt'), 'utf8'),
       /TypeScript, React, Node\.js/u
@@ -156,7 +156,11 @@ test('complex browser scenario seeds upload files and persists multipart control
     body.append('work_mode', 'hybrid')
     body.append('privacy_consent', 'accepted')
     body.append('cover_note', '6 years of TypeScript and React')
-    body.append('resume_file', new Blob(['resume bytes'], { type: 'text/plain' }), 'candidate-resume.txt')
+    body.append(
+      'resume_file',
+      new Blob(['resume bytes'], { type: 'text/plain' }),
+      'candidate-resume.txt'
+    )
     const response = await fetch(`${url}/api/action`, {
       method: 'POST',
       body,
@@ -182,7 +186,10 @@ test('complex browser scenario seeds upload files and persists multipart control
     assert.match(savedPage, /<option value="React" selected>React<\/option>/u)
     assert.match(savedPage, /name="work_mode" value="hybrid" checked/u)
     assert.match(savedPage, /name="privacy_consent" value="accepted" required checked/u)
-    assert.match(savedPage, /<textarea name="cover_note"[^>]*>6 years of TypeScript and React<\/textarea>/u)
+    assert.match(
+      savedPage,
+      /<textarea name="cover_note"[^>]*>6 years of TypeScript and React<\/textarea>/u
+    )
   } finally {
     await runtime.close(session)
     await rm(root, { recursive: true, force: true })
@@ -207,9 +214,9 @@ test('media browser scenario serves exact downloadable fixture bytes', async () 
     await materializeCorpusFixture(root, 'scenario-browser-media-acquisition')
     await runtime.prepare(session, setup, {} as VelarHooksClient)
     const url = runtime.fixtureUrl(session)
-    const manifest = JSON.parse(
-      await readFile(join(root, '.agent-lab-runtime.json'), 'utf8')
-    ) as { browserWorkspaceRoot: string | null }
+    const manifest = JSON.parse(await readFile(join(root, '.agent-lab-runtime.json'), 'utf8')) as {
+      browserWorkspaceRoot: string | null
+    }
     assert.equal(typeof manifest.browserWorkspaceRoot, 'string')
     assert.ok(manifest.browserWorkspaceRoot)
     const [image, video, kit] = await Promise.all([
@@ -248,7 +255,14 @@ test('scripted ask-user choice resolves the real confirmation card with submitte
     command: async (command: Readonly<Record<string, unknown>>) => {
       commands.push(command)
       if (command.kind === 'get_runtime_status') {
-        return { ok: true, data: { hasPendingConfirmation: true, hasPendingInput: false } }
+        return {
+          ok: true,
+          data: {
+            hasPendingConfirmation: true,
+            hasPendingInput: false,
+            pendingConfirmation: { confirmationId: 'observed-confirmation' },
+          },
+        }
       }
       return { ok: true, data: {} }
     },
@@ -260,6 +274,7 @@ test('scripted ask-user choice resolves the real confirmation card with submitte
     assert.deepEqual(commands.at(-1), {
       kind: 'resolve_confirmation',
       sessionId: 'system-runtime-external',
+      confirmationId: 'observed-confirmation',
       approved: true,
       cardResults: [
         {

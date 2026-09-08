@@ -14,7 +14,9 @@ const showWidget = defineVelaTool<ShowWidgetInput>({
   summary: '在对话中渲染 sandboxed widget。',
   suitable: ['需要展示复杂图表、数据驱动界面、多状态交互、Canvas/WebGL、仪表盘、计算器或小游戏。'],
   forbidden: ['不要用 Markdown 代码块触发 widget 预览。'],
-  protocol: ['复杂 widget 先读取 skill:widget-visual-output；再传 title、widget_code 和可选尺寸。'],
+  protocol: [
+    '传 title、widget_code 和可选尺寸；复杂 widget 在当前技能目录可读取 skill:widget-visual-output 时先读该技能。',
+  ],
   usage: ['传 title、widget_code；按需传 display_title、width、height。'],
   examples: [{ title: 'sales_chart', widget_code: '<svg>...</svg>' }],
   notes: ['HTML widget 可通过 sendPrompt(text) 请求后续对话。'],

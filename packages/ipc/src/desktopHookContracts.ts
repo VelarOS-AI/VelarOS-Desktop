@@ -40,7 +40,6 @@ export type VelarHookCommandKind =
   | 'get_runtime_status'
   | 'wait_for_idle'
   | 'list_sessions'
-  | 'compact_session'
   | 'governance_op'
   | 'arm_handoff'
   | 'resolve_handoff'
@@ -277,6 +276,8 @@ export interface VelarHookGetDebugCommand extends VelarHookBaseCommand {
 /** 程序化 resolve 工具确认流（permission/confirmation 卡片），等价前端点「批准/拒绝」。 */
 export interface VelarHookResolveConfirmationCommand extends VelarHookBaseCommand {
   kind: 'resolve_confirmation'
+  /** runtime 返回的当前确认请求 ID；回执仅作用于该请求。 */
+  confirmationId?: string
   /** true=批准，false=拒绝。 */
   approved: boolean
   /** 拒绝时给模型的说明（可选）。 */
@@ -402,19 +403,6 @@ export interface VelarHookSessionFolderSummary {
 export interface VelarHookListSessionsData extends Record<string, unknown> {
   folderCount: number
   folders: VelarHookSessionFolderSummary[]
-}
-
-/**
- * 手动开一次治理 epoch（上下文治理 v2）。
- *
- * 语义与模型调 `context:distill` 完全一致——**请求开一次 epoch**：绕过水位触发线，但反空转、
- * 尾保护、达标即停等器械纪律一条不减。手动不等于强拆，压不下去的出路是转交而非压尾。
- *
- * 就地在 main 进程做完（账本与治理器都住在那里），不再绕 renderer 跑压缩循环。返回 epoch
- * 报告摘要；目标会话还没编译过（没有账本）时 `applied:false` + `reason:'no-ledger'`，不是错误。
- */
-export interface VelarHookCompactSessionCommand extends VelarHookBaseCommand {
-  kind: 'compact_session'
 }
 
 /**
@@ -716,7 +704,6 @@ export type VelarHookCommand =
   | VelarHookGetRuntimeStatusCommand
   | VelarHookWaitForIdleCommand
   | VelarHookListSessionsCommand
-  | VelarHookCompactSessionCommand
   | VelarHookGovernanceOpCommand
   | VelarHookArmHandoffCommand
   | VelarHookResolveHandoffCommand

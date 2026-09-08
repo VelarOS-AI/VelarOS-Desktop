@@ -158,6 +158,8 @@ export function createWebConversationSessionPort(deps: {
         disabledToolNames: systemConfig.disabledToolNames,
         memoryDomainService: memoryRuntime.memoryDomainService,
         memoryStoreBackend: memoryRuntime.memoryStoreBackend,
+        isSessionMemoryReadAllowed: memoryRuntime.isSessionMemoryReadAllowed,
+        isSessionMemoryWriteAllowed: memoryRuntime.isSessionMemoryWriteAllowed,
         knowledgeDomainService: knowledgeRuntime.knowledgeDomainService,
         systemDomainService: systemRuntime.systemDomainService,
         workspaceRootService: workspaceRuntime.workspaceRootService,

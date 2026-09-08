@@ -98,8 +98,8 @@ export interface GenerateScheduleRuleInput {
   startAt?: number
 }
 
-/** 单次触发的结果状态。 */
-export type ScheduledTaskRunStatus = 'success' | 'failed' | 'skipped'
+/** running 表示已准入；interrupted 表示执行连接中断、实际结果未确认。 */
+export type ScheduledTaskRunStatus = 'running' | 'success' | 'failed' | 'skipped' | 'interrupted'
 
 export interface ScheduledTask {
   id: string
@@ -143,9 +143,10 @@ export interface ScheduledTaskRun {
   id: string
   taskId: string
   startedAt: number
+  /** 已确认的结束时间；运行中或结果未确认时保留 null。 */
   finishedAt: Nullable<number>
   status: ScheduledTaskRunStatus
-  /** 失败原因或跳过说明。 */
+  /** 失败、跳过或结果未确认的说明。 */
   detail: Nullable<string>
 }
 
@@ -201,7 +202,7 @@ export interface ScheduledTaskRunner {
     signal: AbortSignal,
     /** 本次运行的 id；执行器据此把 transcript 持久化到单文件。 */
     runId: string
-  ) => Promise<{ status: ScheduledTaskRunStatus; detail?: string }>
+  ) => Promise<{ status: Extract<ScheduledTaskRunStatus, 'success' | 'failed' | 'skipped'>; detail?: string }>
 }
 
 /** 定时任务发生增删改/触发后向 renderer 广播的事件，UI 据此刷新列表。 */

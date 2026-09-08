@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os'
 
 import type { ScheduledTaskService } from '@mods/scheduled-tasks/main/runtime/ScheduledTaskService'
 import type { SystemRuntimeDesktopActions } from '@mods/system/main/Runtime'
-import type { ContextGovernanceSessionRegistry, GovernanceEpochReport } from '@velaros-ai/agent'
 import { canonicalJsonStringify } from '@velaros-ai/agent'
 import type { UserActionCardResult } from '@velaros-ai/agent/protocol'
 import { isEmpty, optionalWhen, toNullable, toOptional } from '@velaros-ai/core'
@@ -42,30 +41,6 @@ import type { VelarHookCommandAdapters, VelarHookSendTargetInput } from './Velar
 import type { VelarHookGuideRelay } from './VelarHookGuideRelay'
 import type { VelarHookRuntime } from './VelarHookRuntime'
 
-/** `compact_session` 回传多少条历史 epoch 摘要（B3 只需要近况，全量在迁移事件 JSONL 里）。 */
-const MaxHookEpochReports = 8
-
-/** epoch 报告 → hook 可见的紧凑投影（丢掉 headless 用不上的绝对 token 与时刻字段）。 */
-function projectEpochReportForHook(report: GovernanceEpochReport): Record<string, unknown> {
-  return {
-    epoch: report.epoch,
-    applied: report.applied,
-    trigger: report.trigger,
-    // 记账口径随报告出门：同一本账本用不同密度/不同代跑出来的 before/after 不可比，
-    // 离线重放与扫参必须能从报告本身读出用的是哪把尺子（审计 V9 / U34）。
-    source: report.source,
-    charsPerToken: report.charsPerToken,
-    ledgerGeneration: report.ledgerGeneration,
-    skipReason: report.skipReason,
-    savingPercent: report.savingPercent,
-    beforePercent: report.beforePercent,
-    afterPercent: report.afterPercent,
-    reachedTarget: report.reachedTarget,
-    byInstrument: report.byInstrument,
-    distill: report.distill,
-  }
-}
-
 /** 当前挂起确认卡的决策投影；完整卡片由 runtime 暴露，这里只取补全动作所需字段。 */
 type HookPendingCard = { id: string; blocking: boolean; actions: Array<{ kind: string }> }
 
@@ -85,10 +60,16 @@ interface HookCardResultResolution {
 /** 读当前挂起确认的卡面；没有挂起确认（或它压根不带卡）时为空数组。 */
 async function readHookPendingCards(
   chatService: ChatService,
-  sessionId: string
+  sessionId: string,
+  confirmationId: string | undefined
 ): Promise<HookPendingCard[]> {
   const status = await chatService.handleRuntimeStatus({ sessionId })
-  return status.pendingConfirmation?.userActionCards ?? []
+  if (!confirmationId || status.pendingConfirmation?.confirmationId !== confirmationId)
+    throw new AppError(
+      'VALIDATION',
+      'Confirmation changed. Read runtime and reply with its confirmationId.'
+    )
+  return status.pendingConfirmation.userActionCards ?? []
 }
 
 /**
@@ -152,10 +133,7 @@ function resolveHookCardResults(
 ): HookCardResultResolution {
   const entries = explicitEntries ?? []
   const actionKindsByCardId = new Map(
-    pendingCards.map((card) => [
-      card.id,
-      card.actions.map((action) => action.kind),
-    ])
+    pendingCards.map((card) => [card.id, card.actions.map((action) => action.kind)])
   )
   const results: UserActionCardResult[] = []
   const uncovered: HookUncoveredCard[] = []
@@ -208,8 +186,6 @@ function blockingHookCards(cards: HookPendingCard[]): HookPendingCard[] {
 
 interface DesktopHookSessionHandlerDependencies {
   velarHookRuntime: VelarHookRuntime
-  /** 治理会话登记处：`compact_session` 的落点（手动开一次 epoch）。 */
-  contextGovernanceSessions: ContextGovernanceSessionRegistry
   chatService: ChatService
   scheduledTaskService: Nullable<ScheduledTaskService>
   windowRouter: DesktopHookWindowRouter
@@ -236,7 +212,7 @@ type DesktopHookSessionAdapters = Omit<
 >
 
 /**
- * hook 会话域命令实现：发任务/引导/输入/聚焦/截图/观测/确认/压缩/转交/定时任务/活性探测。
+ * hook 会话域命令实现：发任务/引导/输入/聚焦/截图/观测/确认/转交/定时任务/活性探测。
  * 全部指令回旋到正式 chat/kernel 入口；窗口先行策略见 {@link DesktopHookWindowRouter}。
  */
 function createDesktopHookSessionAdapters(
@@ -244,7 +220,6 @@ function createDesktopHookSessionAdapters(
 ): DesktopHookSessionAdapters {
   const {
     velarHookRuntime,
-    contextGovernanceSessions,
     chatService,
     scheduledTaskService,
     windowRouter,
@@ -363,24 +338,29 @@ function createDesktopHookSessionAdapters(
       await velarHookTaskDelivery.deliver({
         commandId,
         sessionId,
-        fingerprint: createHash('sha256').update(canonicalJsonStringify({
-          ...task,
-          // CLI 每次读取同一张图片会生成新的 UI attachment id；内容一致仍是同一逻辑任务。
-          imageAttachments: imageAttachments.map((image) => ({
-            kind: image.kind,
-            filename: image.filename,
-            mediaType: image.mediaType,
-            data: image.data,
-            size: image.size,
-          })),
-        })).digest('hex'),
+        fingerprint: createHash('sha256')
+          .update(
+            canonicalJsonStringify({
+              ...task,
+              // CLI 每次读取同一张图片会生成新的 UI attachment id；内容一致仍是同一逻辑任务。
+              imageAttachments: imageAttachments.map((image) => ({
+                kind: image.kind,
+                filename: image.filename,
+                mediaType: image.mediaType,
+                data: image.data,
+                size: image.size,
+              })),
+            })
+          )
+          .digest('hex'),
         sender: window.webContents,
         authorization,
-        dispatch: (hookSubmission) => typedIpc.renderer.send(
-          window.webContents,
-          IpcChannel.Chat_HookSendTask,
-          { ...task, timestamp: Date.now(), hookSubmission }
-        ),
+        dispatch: (hookSubmission) =>
+          typedIpc.renderer.send(window.webContents, IpcChannel.Chat_HookSendTask, {
+            ...task,
+            timestamp: Date.now(),
+            hookSubmission,
+          }),
       })
       return {
         accepted: true,
@@ -567,26 +547,27 @@ function createDesktopHookSessionAdapters(
       const sessionId = command.sessionId.trim()
       const rejectionMessage = toOptional(normalizeHookText(command.rejectionMessage))
       // 挂起卡的真实动作面：缺席补全与「显式结果省略 actionKind」都读它，取一次共用。
-      const pendingCards = await readHookPendingCards(chatService, sessionId)
+      const pendingCards = await readHookPendingCards(
+        chatService,
+        sessionId,
+        command.confirmationId
+      )
       authorization.assertCurrent()
       const resolution = resolveHookCardResults(command.cardResults, pendingCards, command.approved)
-      // 先让 renderer 重进 streaming 态,再放行 resume:UI 点按钮会自己 re-prime,hook 批准
-      // 绕过 renderer,不补则批准后的恢复流被当迟到输入丢弃、不落 state store（见桥注释）。
-      // 仅批准需要(拒绝会终止/非终止跳过,不产生后续恢复流)。fire-and-forget:re-prime 在
-      // 恢复流的模型输出之前(有模型延迟)几乎必然先落地;waitBridgeReady 保事件不早于订阅。
-      if (command.approved) {
-        const { window } = await resolveAndFocusHookWindow(sessionId, {
-          waitBridgeReady: true,
-          assertCurrent: () => authorization.assertCurrent(),
-        })
-        authorization.assertCurrent()
-        typedIpc.renderer.send(window.webContents, IpcChannel.Chat_HookResolveConfirmation, {
-          sessionId,
-        })
-      }
+      // 批准和拒绝均让任务继续；先恢复对应卡片的流消费，再投递决定。
+      const { window } = await resolveAndFocusHookWindow(sessionId, {
+        waitBridgeReady: true,
+        assertCurrent: () => authorization.assertCurrent(),
+      })
+      authorization.assertCurrent()
+      typedIpc.renderer.send(window.webContents, IpcChannel.Chat_HookResolveConfirmation, {
+        sessionId,
+        confirmationId: command.confirmationId,
+      })
       authorization.assertCurrent()
       await chatService.handleResolveConfirmation({
         sessionId,
+        confirmationId: command.confirmationId,
         approved: command.approved,
         rejectionMessage,
         userActionCardResults: optionalWhen(!isEmpty(resolution.results), resolution.results),
@@ -664,42 +645,6 @@ function createDesktopHookSessionAdapters(
         enabled: command.enabled ?? true,
       })
       return { created: true, taskId: task.id, name: task.name }
-    },
-    compactSession: async (command, authorization) => {
-      // 上下文治理 v2：手动开一次 epoch，**就地在 main 进程做完**。
-      //
-      // v1 这里要把事件发给 renderer 再由 React 跑压缩循环——治理住在渲染层的那条路已下线，
-      // 现在账本与治理器都在 main，绕窗口一圈只会引入一个"窗口没就绪就压不了"的假失败。
-      // 语义与模型调 context:distill 一致：请求开一次 epoch，反空转/尾保护/达标即停一条不减。
-      const sessionId = command.sessionId.trim()
-      authorization.assertCurrent()
-      const report = await Promise.resolve(contextGovernanceSessions.requestEpoch(sessionId))
-      // 报告缺席 = 该会话还没编译过（没有账本）。这不是错误，是"没什么可压的"。
-      if (!report) return { dispatched: true, sessionId, applied: false, reason: 'no-ledger' }
-
-      return {
-        dispatched: true,
-        sessionId,
-        applied: report.applied,
-        epoch: report.epoch,
-        savingPercent: report.savingPercent,
-        beforePercent: report.beforePercent,
-        afterPercent: report.afterPercent,
-        trigger: report.trigger,
-        skipReason: report.skipReason,
-        reachedTarget: report.reachedTarget,
-        migrationCount: report.migrationCount,
-        byInstrument: report.byInstrument,
-        // I2 分账（B2）：B3 测量电池按这块读接受/拒收/超时与 adaptive 判据取值 —— RQ3 的因变量
-        // 全在这里，不透出来就只能靠事后翻 JSONL 反推。
-        distill: report.distill,
-        // 历次 epoch 摘要（B2）：**水位触发**的 epoch 不经任何 hook，报告只活在治理器内存里。
-        // 只透出手动这一次，等于把三条实验臂里最常见的那类 epoch 变成盲区。
-        recentEpochs: contextGovernanceSessions
-          .epochReports(sessionId)
-          .slice(-MaxHookEpochReports)
-          .map(projectEpochReportForHook),
-      }
     },
     armHandoff: async (command, authorization) => {
       const sessionId = command.sessionId.trim()

@@ -95,6 +95,7 @@ export function assembleMemoryAdapter(deps: {
       isExecutionCaptureEnabled: () => configService.systemConfig.memory.capture.execution,
       // 会话级豁免与类别开关并列：类别开关答「这类事件记不记」，这一格答「这条会话记不记」。
       isSessionCaptureAllowed: (sessionId) => deps.sessionCaptureStore.isCaptureAllowed(sessionId),
+      isSessionRecallAllowed: (sessionId) => deps.sessionCaptureStore.isRecallAllowed(sessionId),
     },
     hostContext: {
       // gate2 的 scopes 与 gate1 的空间白名单同底反查，避免两处各自硬编码漂移。

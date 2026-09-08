@@ -43,13 +43,12 @@ class ProcessIdentityStore implements BackgroundTaskProcessController {
     const owned = getManagedSystemProcess(pid)
     if (!expectedStartedAt || !owned || owned.identity !== expectedStartedAt) {
       throw userFacingError('PERMISSION', '无法确认后台进程的受管身份，已拒绝终止当前 PID。', {
-        key: 'errors.command.processIdentityUnverified',
+        key: 'errors.commandLifecycle.identityUnknown',
       })
     }
-    if (owned.exited) return
     if (!(await owned.stop(signal))) {
       throw userFacingError('PLATFORM', '后台进程终止未在期限内确认；请检查进程清理状态。', {
-        key: 'errors.command.processStopTimeout',
+        key: 'errors.commandLifecycle.terminationUnconfirmed',
       })
     }
   }

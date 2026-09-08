@@ -9,10 +9,12 @@ import {
   isEmpty,
   isNonBlankString,
   isString,
+  Log,
   toNullable,
   toOptional,
 } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
+import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import { asRecord, readRawString as readString } from '@velaros-ai/core/utils/unknownJsonRecord'
 
 import { desktopAgentExtensionTools } from '../AgentEngineExtensionTools'
@@ -22,6 +24,7 @@ import {
   sameEngineText,
 } from '../engineLocalizedText'
 import { withEngineModeInstructions } from '../engineModeInstructions'
+import { EngineConnectionLostError, EngineStopUnconfirmedError, isEngineRunUnconfirmedError } from '../EngineStopConfirmation'
 import type {
   EngineApprovalKind,
   EngineApprovalVerdict,
@@ -319,13 +322,25 @@ function approvalDetail(params: Record<string, unknown>): Nullable<EngineLocaliz
   return { 'zh-CN': compose('工作目录：'), 'en-US': compose('Working directory: ') }
 }
 
+type CodexClientPort = Pick<CodexAppServerClient, 'request' | 'notify' | 'respond' | 'onEnvelope' | 'close'>
+
+interface CodexDialectDependencies {
+  createClient?: (descriptor: EngineDescriptor, signal?: AbortSignal) => Promise<CodexClientPort>
+  stopConfirmationTimeoutMs?: number
+}
+
 export class CodexAppServerDialect implements EngineDialectAdapter {
   public readonly dialect = 'codex-app-server' as const
+  private readonly log = Log.tag('CodexAppServerDialect')
 
-  private client: Nullable<CodexAppServerClient> = null
+  private client: Nullable<CodexClientPort> = null
   private removeClientListener: Nullable<() => void> = null
   private output: Nullable<AsyncPushQueue<EngineStreamItem>> = null
   private terminalWaiter: Nullable<TerminalWaiter> = null
+  private terminalPromise: Nullable<Promise<'completed' | 'aborted' | 'failed'>> = null
+  private cancellation: Nullable<Promise<void>> = null
+  private activeTransportError: Nullable<EngineConnectionLostError> = null
+  private pendingTurnEnvelopes: CodexRpcEnvelope[] = []
   private readonly pendingApprovals = new Map<string, PendingRpcApproval>()
   private readonly pendingInputs = new Map<string, PendingRpcInput>()
   private activeThreadId: Nullable<string> = null
@@ -335,7 +350,10 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
   private activeWorkspaceRoot: Nullable<string> = null
   private seq = 0
 
-  constructor(private readonly descriptor: EngineDescriptor) {}
+  constructor(
+    private readonly descriptor: EngineDescriptor,
+    private readonly dependencies: CodexDialectDependencies = {}
+  ) {}
 
   public startTurn(request: EngineTurnRequest): AsyncIterable<EngineStreamItem> {
     const output = new AsyncPushQueue<EngineStreamItem>()
@@ -419,38 +437,54 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
     )
   }
 
-  public async cancel(): Promise<void> {
+  public cancel(): Promise<void> {
+    if (this.cancellation) return this.cancellation
+    const cancellation = this.confirmCancellation()
+    this.cancellation = cancellation
+    const clear = () => {
+      if (this.cancellation === cancellation) this.cancellation = null
+    }
+    void cancellation.then(clear, clear)
+    return cancellation
+  }
+
+  private async confirmCancellation(): Promise<void> {
     const client = this.client
-    // resolver 随 turn 一起失效；原生 interrupt/传输关闭负责解除 app-server 的等待。
+    const terminal = this.terminalPromise
     this.pendingApprovals.clear()
     for (const pending of this.pendingInputs.values())
-      client?.respond(
-        pending.rpcId,
-        pending.responseKind === 'mcp' ? { action: 'cancel' } : { answers: {} }
-      )
+      client?.respond(pending.rpcId,
+        pending.responseKind === 'mcp' ? { action: 'cancel' } : { answers: {} })
     this.pendingInputs.clear()
+    if (!client) return
 
-    if (!client) {
-      this.terminalWaiter?.resolve('aborted')
-      return
-    }
-    if (!this.activeThreadId || !this.activeTurnId) {
-      // turn/start 尚未回包时没有可 interrupt 的 id；关闭传输才能硬性打断挂起请求。
-      this.removeClientListener?.()
-      this.removeClientListener = null
-      client.close()
-      if (this.client === client) this.client = null
-      this.terminalWaiter?.resolve('aborted')
-      return
-    }
-
+    const timers = new TimerScope({ name: 'CodexStopConfirmation' })
     try {
-      await client.request('turn/interrupt', {
-        threadId: this.activeThreadId,
-        turnId: this.activeTurnId,
-      })
+      const stop = async () => {
+        if (!this.activeThreadId || !this.activeTurnId) {
+          // Before a native turn id exists, wait for the owned process to exit.
+          this.removeClientListener?.()
+          this.removeClientListener = null
+          await client.close()
+          if (this.client === client) this.client = null
+          this.terminalWaiter?.resolve('aborted')
+          return
+        }
+        await client.request('turn/interrupt', {
+          threadId: this.activeThreadId, turnId: this.activeTurnId,
+        })
+        // RPC acceptance is not a terminal acknowledgement.
+        if (!terminal) throw new EngineStopUnconfirmedError()
+        await terminal
+      }
+      await timers.withTimeout(this.dependencies.stopConfirmationTimeoutMs ?? 15_000, stop)
+    } catch (error) {
+      const failure = error instanceof EngineStopUnconfirmedError
+        ? error : new EngineStopUnconfirmedError(error)
+      this.terminalWaiter?.reject(failure)
+      throw failure
     } finally {
-      this.terminalWaiter?.resolve('aborted')
+      timers.dispose()
     }
   }
 
@@ -499,7 +533,7 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
     await this.cancel()
     this.removeClientListener?.()
     this.removeClientListener = null
-    this.client?.close()
+    await this.client?.close()
     this.client = null
     this.pendingApprovals.clear()
     this.pendingInputs.clear()
@@ -510,6 +544,10 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
     output: AsyncPushQueue<EngineStreamItem>
   ): Promise<void> {
     this.output = output
+    this.activeTransportError = null
+    this.activeTurnId = null
+    this.activeThreadId = request.engineSessionId
+    this.pendingTurnEnvelopes = []
     this.activeSignal = request.signal
     this.activeWorkspaceRoot = request.workspaceRoot
     this.activeVelarTurnSeq = request.turnSeq
@@ -581,7 +619,7 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
           sandboxPolicy,
         })
       )
-      this.activeTurnId = turn ? readString(turn, 'id') : null
+      this.activateTurn(turn ? readString(turn, 'id') : null)
       const state = await terminal
       if (state === 'aborted')
         throw new EngineLocalizedAppError('EXECUTION_ABORTED', {
@@ -595,7 +633,11 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
         })
       output.end()
     } catch (error) {
-      if (request.signal.aborted) output.end()
+      if (this.activeTransportError) error = this.activeTransportError
+      if (request.signal.aborted && this.cancellation) {
+        try { await this.cancellation } catch (failure) { error = failure }
+      }
+      if (request.signal.aborted && !isEngineRunUnconfirmedError(error)) output.end()
       else output.fail(AppError.from(error))
     } finally {
       request.signal.removeEventListener('abort', onAbort)
@@ -613,7 +655,7 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
    * 失败只留 notice 不中断本轮——目标面是增强，不是发消息的前提。
    */
   private async applyThreadGoal(
-    client: CodexAppServerClient,
+    client: CodexClientPort,
     threadId: string,
     request: EngineTurnRequest
   ): Promise<void> {
@@ -659,6 +701,10 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
     output: AsyncPushQueue<EngineStreamItem>
   ): Promise<void> {
     this.output = output
+    this.activeTransportError = null
+    this.activeTurnId = null
+    this.activeThreadId = request.engineSessionId
+    this.pendingTurnEnvelopes = []
     this.activeSignal = request.signal
     this.activeWorkspaceRoot = request.workspaceRoot
     this.activeVelarTurnSeq = request.turnSeq
@@ -698,7 +744,7 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
           'zh-CN': 'Codex reattach 未读到原生 turn。',
           'en-US': 'Codex reattach could not read the native turn.',
         })
-      this.activeTurnId = readString(turn, 'id')
+      this.activateTurn(readString(turn, 'id'))
 
       const suffix = turnText(turn).slice(request.deliveredTextChars)
       if (suffix) output.push({ seq: this.nextSeq(), type: 'text-delta', text: suffix })
@@ -713,8 +759,11 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
         })
       output.end()
     } catch (error) {
-      request.onTerminalState(request.signal.aborted ? 'aborted' : 'failed')
-      if (request.signal.aborted) output.end()
+      if (this.activeTransportError) error = this.activeTransportError
+      if (request.signal.aborted && this.cancellation) {
+        try { await this.cancellation } catch (failure) { error = failure }
+      }
+      if (request.signal.aborted && !isEngineRunUnconfirmedError(error)) output.end()
       else output.fail(AppError.from(error))
     } finally {
       request.signal.removeEventListener('abort', onAbort)
@@ -722,18 +771,52 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
     }
   }
 
-  private async ensureClient(signal?: AbortSignal): Promise<CodexAppServerClient> {
+  private async ensureClient(signal?: AbortSignal): Promise<CodexClientPort> {
     if (this.client) return this.client
-    const client = await CodexAppServerClient.create(this.descriptor, signal)
+    const client = await (this.dependencies.createClient ?? CodexAppServerClient.create)(this.descriptor, signal)
     this.client = client
-    this.removeClientListener = client.onEnvelope((envelope) => this.handleEnvelope(envelope))
+    this.removeClientListener = client.onEnvelope((envelope) => {
+      if (this.client === client) this.handleEnvelope(envelope)
+    })
     return client
+  }
+
+  /** turn/start 或 thread/read 的返回值是当前原生轮次的身份权威。 */
+  private activateTurn(turnId: Nullable<string>): void {
+    if (!turnId) throw new EngineLocalizedAppError('EXECUTION_FAILED', {
+      'zh-CN': 'Codex 未返回可识别的 turn id。',
+      'en-US': 'Codex returned no identifiable turn id.',
+    })
+    this.activeTurnId = turnId
+    const pending = this.pendingTurnEnvelopes
+    this.pendingTurnEnvelopes = []
+    for (const envelope of pending) this.handleEnvelope(envelope)
   }
 
   private handleEnvelope(envelope: CodexRpcEnvelope): void {
     const method = envelope.method
     const params = asRecord(envelope.params)
     if (!method || !params) return
+
+    if (method === 'transport/error') {
+      this.removeClientListener?.()
+      this.removeClientListener = null
+      this.client = null
+      const failure = new EngineConnectionLostError(params.error)
+      this.activeTransportError = failure
+      this.terminalWaiter?.reject(failure)
+      return
+    }
+    const threadId = readString(params, 'threadId')
+    if (threadId && this.activeThreadId && threadId !== this.activeThreadId) return
+    // 通知可以先于 start/read RPC 回包；等身份确定后再按当前轮次投影。
+    if (this.output && !this.activeTurnId) {
+      this.pendingTurnEnvelopes.push(envelope)
+      return
+    }
+    const turn = method.startsWith('turn/') ? asRecord(params.turn) : null
+    const turnId = readString(params, 'turnId') ?? (turn ? readString(turn, 'id') : null)
+    if (turnId && this.activeTurnId && turnId !== this.activeTurnId) return
 
     if (envelope.id !== undefined && this.isApprovalMethod(method)) {
       this.handleApprovalRequest(method, envelope.id, params)
@@ -831,19 +914,7 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
       )
       return
     }
-    if (method === 'transport/error') {
-      this.terminalWaiter?.reject(
-        new EngineLocalizedAppError(
-          'EXECUTION_FAILED',
-          {
-            'zh-CN': 'Codex app-server 连接已断开。',
-            'en-US': 'The Codex app-server connection dropped.',
-          },
-          undefined,
-          params
-        )
-      )
-    }
+
   }
 
   private handleApprovalRequest(
@@ -1131,14 +1202,22 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
   }
 
   private createTerminalWaiter(): Promise<'completed' | 'aborted' | 'failed'> {
-    return new Promise((resolve, reject) => {
+    const terminal = new Promise<'completed' | 'aborted' | 'failed'>((resolve, reject) => {
       this.terminalWaiter = { resolve, reject }
     })
+    this.terminalPromise = terminal
+    // A transport can fail while turn/start is still pending.
+    void terminal.catch((error) => this.log.debug('Codex terminal observation failed', { error }))
+    return terminal
   }
 
   private clearActiveRun(output: AsyncPushQueue<EngineStreamItem>): void {
-    if (this.output === output) this.output = null
+    if (this.output !== output) return
+    this.output = null
+    this.activeTransportError = null
+    this.pendingTurnEnvelopes = []
     this.terminalWaiter = null
+    this.terminalPromise = null
     this.activeSignal = null
     this.activeWorkspaceRoot = null
     this.activeTurnId = null

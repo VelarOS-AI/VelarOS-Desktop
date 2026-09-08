@@ -7,8 +7,8 @@
 >
 > **包位置提醒**：下表与各模块文档里的 `packages/<pkg>/**` 一律住 **VelarOS-Platform 单仓**
 > （`../VelarOS-Platform/packages/**`）——Core、Agent、Model、Memory（含 `knowledge` / `adapter-kernel`
-> 分区）、Browser、Computer、UI，以及 Workspace、System、Office、CLI（原 `packages/capabilities/` 子目录，2026-07-30 已提至顶层）；
-> 它们按 **Platform 单版本火车**整体发布，不再各自发版。下文 `packages/**` 路径指该仓内结构，本仓
+> 分区）、Browser、Computer、UI，以及 Project、System、Office、CLI（原 `packages/capabilities/` 子目录，2026-07-30 已提至顶层）；
+> 它们按 **Platform 火车**协调发布，各包版本独立遵循 semver。下文 `packages/**` 路径指该仓内结构，本仓
 > `packages/` 下不含其源码，只保留 `packages/ipc` 与 `packages/arch-guard-velaros`；Workbench 仍是
 > sibling 仓 `../VelarOS-Workbench`。详见
 > [../ecosystem-repo-topology.md](../ecosystem-repo-topology.md)。
@@ -22,9 +22,10 @@
 | IPC 与 preload 边界 | `src/main/*/Ipc.ts`、`src/main/ipc/**`、`src/preload/**`                | [ipc.md](./ipc.md)                         |
 | Host 应用服务门面   | `src/main/{chat,config,knowledge,model,tools}/**`；Memory Desktop adapter 属于 `src/mods/memory/main/**` | [services.md](./services.md)               |
 | Agent runtime       | `src/main/agent/**`、`packages/agent/src/**`                                                      | [agent-runtime.md](./agent-runtime.md)     |
+| 会话上下文控制 | `src/main/chat/turncontext/**`、会话记忆偏好与交接 | [agent-context-controls.md](./agent-context-controls.md) |
 | Agent reminders     | `packages/agent/src/reminders/**`                                                                              | [agent-reminders.md](./agent-reminders.md) |
 | Team agent          | `src/main/execution/Runtime.ts`、`packages/agent/src/{kernel/dispatch,sub-agent,team}/**`          | [team-agent.md](./team-agent.md)           |
-| 工具系统            | `src/main/tools/**`、`packages/agent/src/tool-library/**`、`packages/*-tools/src/**` | [tools.md](./tools.md)                     |
+| 工具系统            | `src/main/tools/**`、`packages/agent/src/tool-library/**`、`packages/{project,system,office,computer,browser}/src/**` | [tools.md](./tools.md)                     |
 | 模型运行时          | `src/main/model/**`、`packages/model/src/**`                                                      | [model-runtime.md](./model-runtime.md)     |
 | 事件总线            | `packages/agent/src/kernel/execution/ExecutionEventBus.ts`                                                     | [events.md](./events.md)                   |
 
@@ -44,6 +45,17 @@
 | Storage            | `src/main/storage/**`、feature storage 子目录                                                                                                                                        | [storage.md](./storage.md)                                  |
 | Shared contracts   | `src/shared/**`、`packages/core/src/**`                                                                                                                                              | [shared-contracts.md](./shared-contracts.md)                |
 
+系统状态、操作回执和跨域审查覆盖见 [系统语义与审查矩阵](../system-semantics-audit-2026-09-08.md)。
+
+## 账号、能力与生命周期
+
+| 模块 | 所有者与入口 | 语义 |
+| --- | --- | --- |
+| Cloud 账号与授权 | `src/main/account/CloudAccountService.ts`、`bootstrap/CloudAuthenticatedRuntimeController.ts` | 快照和离线凭据绑定会话代次；账号变化控制后台准入 |
+| 资源插件 | `src/main/resources/AppResourcePluginService.ts`、`AppResourcePluginInstaller.ts`、`src/plugins/**` | 安装、启用和运行时就绪分别由对应 owner 负责 |
+| Mod 生命周期 | `src/main/kernel/ModService.ts` | 启停、安装和更新排序；caller 租约跨停用失效 |
+| Mod 权限 | `ModCapabilityBroker.ts`、`ModPermissionBroker.ts`、`src/main/storage/kernel/ModPermissionGrantStore.ts` | 能力调用校验 caller 身份、声明权限与当前撤销代次 |
+
 ## 产品侧与验证
 
 | 模块                 | 代码范围                                                                                           | 文档                                                                                         |
@@ -56,7 +68,8 @@
 - 修改模块前先读对应文档的职责、入口和验证要求。
 - 新增官方业务先建立完整 `src/mods/<id>` 骨架；空 main/renderer 轴也必须显式导出空 contribution，
   禁止内置专用装载旁路。当前官方闭集为 System / Project / Browser /
-  Memory / Web Search / Office / Scheduled Tasks / Flagged Tasks。
+  Memory / Web Search / Office / Scheduled Tasks / Flagged Tasks / Image Generation / Video Generation，
+  以 `src/mods/identityCatalog.ts` 为单源。
   正式发行是否携带可配置 Mod 只由 `resources/mods/release-mods.json` 决定，不能因源码存在
   而自动进入发行包。
 - Memory / Web Search / Scheduled Tasks 的工具与 Skill、Office 的文件预览渲染器，以及

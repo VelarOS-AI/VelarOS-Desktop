@@ -20,6 +20,7 @@ import type {
   StreamTurnContextPayload,
   StreamUsageTelemetryPayload,
   StreamWorkerThreadPayload,
+  StreamVerificationSummary,
   UserActionCard,
 } from '@velaros-ai/agent/protocol'
 import type {
@@ -50,13 +51,14 @@ export type ChatMessage = ProductConversationMessage
 export type ChatRunStatus =
   | 'idle'
   | 'running'
+  | 'stopping'
   | 'completed'
   | 'aborted'
   | 'failed'
   | 'awaiting-confirmation'
   | 'awaiting-input'
 
-export type ChatMessageRunMarkerStatus = Exclude<ChatRunStatus, 'idle' | 'running'>
+export type ChatMessageRunMarkerStatus = Exclude<ChatRunStatus, 'idle' | 'running' | 'stopping'>
 export type ChatMessageRunMarkerTurnKind = 'turn' | 'totalTurns'
 export type ChatFolderExecutionBinding = Omit<
   NonNullable<ChatFolderRegistryEntry['memberExecutionBindings']>[number],
@@ -85,11 +87,15 @@ export interface ChatMessageRunMarker {
   startedAt?: number
   durationMs?: number
   goalMode?: boolean
+  goalStatus?: 'active' | 'paused' | 'complete' | 'blocked' | 'cancelled' | 'removed'
+  verification?: StreamVerificationSummary
   workspaceCheckpointDiff?: ChatMessageProjectCheckpointDiff
   timestamp: number
 }
 
 export interface ChatRuntimeContextUsageEstimate {
+  mediaTokenCoverage?: 'none' | 'unknown'
+  mediaPartCount?: number
   turn: Nullable<number>
   model: string
   estimatedTokens: number
@@ -108,9 +114,8 @@ export interface ChatRuntimeContextUsageEstimate {
   /**
    * 治理状态投影(上下文治理 v2):main 进程的治理器是唯一权威,这里是它推给渲染层的**只读**投影。
    *
-   * 渲染层不再自己判断"该压了吗/该转交了吗"——v1 把 80% 水位监视放在 React effect 里的
-   * 那条路已下线。`governance.handoffArmed` 仅是诊断信号，不会再自动布防转交卡；
-   * 交接只能由显式 `context:handoff` 工具调用请求。
+   * 运行时依据完整请求容量自动治理；渲染层只展示估算和治理回执。
+   * `governance.handoffArmed` 是诊断信号，交接由显式 `context:handoff` 请求并经用户批准。
    */
   governance?: LooseOptional<StreamContextGovernanceState>
   timestamp: number
@@ -172,6 +177,13 @@ export type ConversationCardItem =
 
 export interface ChatRuntimeState {
   status: ChatRunStatus
+  /** 消费回执可能先于发送 IPC 返回；消息入表时按身份合并。 */
+  unmatchedAppliedInputIds?: string[]
+  unmatchedPausedInputIds?: string[]
+  pendingSubmissionId?: string
+  pendingSubmissionStopRequested?: boolean
+  verification?: StreamVerificationSummary
+  goalStatus?: ChatMessageRunMarker['goalStatus']
   teamPhase: Nullable<TeamExecutionPhase>
   activeTurn: Nullable<number>
   completedTurns: number
@@ -185,6 +197,7 @@ export interface ChatRuntimeState {
   connectionRetryMessage: Nullable<string>
   lastRunStartedAt: Nullable<number>
   lastRunFinishedAt: Nullable<number>
+  awaitingConfirmationId?: LooseOptional<string>
   awaitingConfirmationExecutionId: Nullable<string>
   /** 兜底散文：结构化信封缺席（旧存档 / 模型自由撰写）时确认卡渲染它。 */
   awaitingConfirmationMessage: Nullable<string>

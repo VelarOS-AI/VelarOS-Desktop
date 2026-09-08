@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { AppLocale, UserActionCard, UserActionCardResult } from '@velaros-ai/agent/protocol'
 
 import { useMemoizedFn } from '@hooks/generic'
-import { shouldRequestGoalModePreflight } from '@utils/chat/planModePromptIntent.utils'
+import { shouldRequestGoalModePreflight } from '@utils/chat/goalModePromptIntent.utils'
 import { translateMessage } from '@/i18n'
 
 interface ResolveGoalModeInput {

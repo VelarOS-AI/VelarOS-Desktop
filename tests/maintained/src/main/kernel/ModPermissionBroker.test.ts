@@ -22,6 +22,15 @@ import {
 
 class MemoryGrantLedger implements ModPermissionGrantLedger {
   private readonly grants = new Map<string, Set<string>>()
+  public createGrantLease(modId: string, permission: string) {
+    return {
+      isCurrent: () => true,
+      grant: async () => {
+        await this.grant(modId, permission)
+        return true
+      },
+    }
+  }
 
   public isGranted(modId: string, permission: string): boolean {
     return this.grants.get(modId)?.has(permission) ?? false
@@ -51,8 +60,41 @@ class ScriptedPrompt implements ModPermissionPrompt {
   }
 }
 
+void test('a late prompt from a disabled caller cannot grant or coalesce into a new lifecycle request', async () => {
+  const grants = new MemoryGrantLedger()
+  let controller = new AbortController()
+  let answer!: (approved: boolean) => void
+  const oldApproval = new Promise<boolean>((resolve) => {
+    answer = resolve
+  })
+  const prompt = new ScriptedPrompt(() => (prompt.asked.length === 1 ? oldApproval : true))
+  const broker = new DesktopModPermissionBroker({
+    grants,
+    prompt,
+    acquireCallerLease: () => {
+      const signal = controller.signal
+      return { signal, isCurrent: () => !signal.aborted }
+    },
+  })
+  const old = broker.request(requestFor('mod-a', 'fs:read'))
+  controller.abort()
+  controller = new AbortController()
+  const current = broker.request(requestFor('mod-a', 'fs:read'))
+  assert.equal((await current).status, 'granted')
+  answer(true)
+  assert.equal((await old).status, 'denied')
+  assert.equal(prompt.asked.length, 2)
+})
+
 function requestFor(moduleId: string, permission: string) {
-  return { moduleId, generation: 1, permission, reason: 'probe', details: { operation: 'read' } }
+  return {
+    moduleId,
+    callerModuleId: moduleId,
+    generation: 1,
+    permission,
+    reason: 'probe',
+    details: { operation: 'read' },
+  }
 }
 
 void test('denies when the user declines, and keeps denying (no silent memoization of refusals into grants)', async () => {

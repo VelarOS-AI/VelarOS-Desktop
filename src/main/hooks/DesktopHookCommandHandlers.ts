@@ -65,7 +65,6 @@ function createDesktopHookCommandGateway(
   return new VelarHookCommandGateway(deps.velarHookRuntime, {
     ...createDesktopHookSessionAdapters({
       velarHookRuntime: deps.velarHookRuntime,
-      contextGovernanceSessions: deps.contextGovernanceSessions,
       chatService: deps.chatService,
       scheduledTaskService: deps.scheduledTaskService,
       windowRouter,

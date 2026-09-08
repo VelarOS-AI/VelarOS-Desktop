@@ -78,7 +78,7 @@ interface AgentScheduledTaskRunnerOptions {
 
 /** 回执只在主进程运行 owner 之间传递，不进入 IPC 的任务运行 DTO。 */
 export interface AgentScheduledTaskRunResult {
-  status: ScheduledTaskRunStatus
+  status: Extract<ScheduledTaskRunStatus, 'success' | 'failed' | 'skipped'>
   detail?: string
   recovery?: UnattendedTaskChatStreamReceipt
   /** 本次 run 的最终转录写入结果；流中间快照不能代替终态提交。 */
@@ -185,7 +185,7 @@ export class AgentScheduledTaskRunner {
         undefined
       this.emitWorkerLifecycle(task, runId, sourceSessionId, 'started', 'running', startedAt, null)
       if (this.options.stream) {
-        this.persistTranscriptSnapshot(task, runId, startedAt, null, 'success', null, recorder)
+        this.persistTranscriptSnapshot(task, runId, startedAt, null, 'running', null, recorder)
       }
 
       // 旁路监听执行流累积 transcript；tap 自身被兜底，绝不让记录失败打断执行。
@@ -200,7 +200,7 @@ export class AgentScheduledTaskRunner {
         .withAgentTap((event) => {
           try {
             recorder.handle(event)
-            this.persistTranscriptSnapshot(task, runId, startedAt, null, 'success', null, recorder)
+            this.persistTranscriptSnapshot(task, runId, startedAt, null, 'running', null, recorder)
           } catch (tapError) {
             log.warn('定时任务 transcript 记录失败', {
               taskId: task.id,
@@ -551,6 +551,9 @@ export class AgentScheduledTaskRunner {
     }
     if (task.workspaceRoot) {
       lines.push(`关联工作区目录：${task.workspaceRoot}`)
+    }
+    if (task.lastRunStatus === 'interrupted') {
+      lines.push('上次运行的实际结果未确认。本次由用户重新发起；先核对当前状态与已发生的变更，避免重复执行已有副作用的操作。')
     }
     const executionModes = normalizeExecutionModes(task.executionModes)
     if (isExecutionModeActive('plan', executionModes)) lines.push('计划模式：已开启')
