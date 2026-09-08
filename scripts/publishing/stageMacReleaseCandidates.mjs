@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 用途：在本机原生构建并幂等上传 macOS 软件与资源插件 staged 资产，交给远端 Windows/Linux 工作流补齐最终候选。
-import { cp, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { resolveGeneratedPath } from '../generatedPaths.mjs'
 import { createBuildPlan, GitHubReleaseProbe } from './planReleaseBuilds.mjs'
 import {
+  applyAttestations,
   buildPluginPlans,
   buildSoftwarePlan,
   GitHubReleaseClient,
@@ -29,6 +30,26 @@ const localManifestRoot = resolveGeneratedPath(
   'releaseMetadata',
   'local-mac-staged-manifests'
 )
+const macReleaseAttestationsPath = resolveGeneratedPath(
+  repoRoot,
+  'releaseMetadata',
+  'mac-release-attestations.json'
+)
+
+async function applyMacReleaseAttestations(
+  plan,
+  { attestationsPath = macReleaseAttestationsPath, read = readFile } = {}
+) {
+  const attestations = JSON.parse(await read(attestationsPath, 'utf8'))
+  applyAttestations([plan], attestations)
+  const unattested = plan.artifacts.filter(({ signatureStatus }) => signatureStatus === 'unsigned')
+  if (unattested.length > 0) {
+    throw new Error(
+      `macOS 候选缺少真实校验 attestation：${unattested.map(({ fileName }) => fileName).join(', ')}`
+    )
+  }
+  return plan
+}
 
 function assertMacPackagingHost(host = { platform: process.platform, arch: process.arch }) {
   if (host.platform !== 'darwin' || host.arch !== 'arm64') {
@@ -215,6 +236,7 @@ async function stageMacReleaseCandidates({
       channel,
     })
     softwarePlan.releaseNote = softwareDescriptor.releaseNote
+    await applyMacReleaseAttestations(softwarePlan)
     if (dryRun) {
       console.log(`dry-run: local ${platformKey} software candidate validated; no upload`)
     } else {
@@ -263,6 +285,7 @@ async function stageMacReleaseCandidates({
 }
 
 export {
+  applyMacReleaseAttestations,
   attachSoftwareReleaseNote,
   assertMacPackagingHost,
   collectMacInstallers,

@@ -154,6 +154,8 @@ mac:
   gatekeeperAssess: false
 
 dmg:
+  # electron-builder 先对 DMG 做 Developer ID 签名；随后的最终门再公证、装订并重建 blockmap。
+  sign: true
   artifactName: VelarOS-Desktop-${version}-${arch}.${ext}
   title: ${productName}
   # 简单拖拽安装布局。

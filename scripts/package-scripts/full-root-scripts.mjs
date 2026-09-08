@@ -21,7 +21,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['check:bundle-budget', 'node scripts/build/checkBundleBudgets.mjs'],
   [
     'package:mac',
-    'node scripts/build/assertNativePackageHost.mjs darwin && bun run scripts:run release:1.0 && bun scripts/build/packageBundledMods.mjs && electron-vite build && node scripts/build/checkBundleBudgets.mjs && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && node scripts/build/runElectronBuilder.mjs --mac --publish never && node scripts/build/verifyMacLaunch.mjs',
+    'node scripts/build/assertNativePackageHost.mjs darwin && bun run scripts:run release:1.0 && bun scripts/build/packageBundledMods.mjs && electron-vite build && node scripts/build/checkBundleBudgets.mjs && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && node scripts/build/runElectronBuilder.mjs --mac --publish never && node scripts/build/verifyMacLaunch.mjs && node scripts/build/finalizeMacDmg.mjs',
   ],
   [
     'package:win',

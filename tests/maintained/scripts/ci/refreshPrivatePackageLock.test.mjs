@@ -21,6 +21,12 @@ afterEach(async () => {
 describe('PrivatePackageLockRefresher', () => {
   test('resolves every workspace manifest without mutating dependency declarations', async () => {
     const repositoryRoot = await createFixture()
+    const ignoredScratchpad = path.join(repositoryRoot, 'scratchpad/local-copy')
+    await mkdir(ignoredScratchpad, { recursive: true })
+    await writeFile(
+      path.join(ignoredScratchpad, 'package.json'),
+      JSON.stringify({ dependencies: { '@velaros-ai/agent': '^0.1.0' } })
+    )
     const commands = []
     const refresher = createRefresher(repositoryRoot, {
       runCommand: (command, args, options) => {

@@ -18,6 +18,7 @@ const IgnoredDirectories = new Set([
   'coverage',
   'dist',
   'node_modules',
+  'scratchpad',
 ])
 const SupportedArguments = new Set(['--validate-only'])
 const GitHubPackagesHost = 'npm.pkg.github.com'

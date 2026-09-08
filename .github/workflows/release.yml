@@ -73,6 +73,7 @@ jobs:
         run: >-
           node --test
           tests/maintained/scripts/build/assertNativePackageHost.test.mjs
+          tests/maintained/scripts/build/finalizeMacDmg.test.mjs
           tests/maintained/scripts/build/generatedPaths.test.mjs
           tests/maintained/scripts/build/mergePluginManifests.test.mjs
           tests/maintained/scripts/build/releaseSecurity.test.mjs
@@ -80,6 +81,7 @@ jobs:
           tests/maintained/scripts/publishing/planReleaseBuilds.test.mjs
           tests/maintained/scripts/publishing/publishReleaseCandidates.test.mjs
           tests/maintained/scripts/publishing/releaseWorkflowPolicy.test.mjs
+          tests/maintained/scripts/publishing/stageMacReleaseCandidates.test.mjs
           tests/maintained/testLocationPolicy.test.mjs
 
       - name: Check immutable versions before native builds
