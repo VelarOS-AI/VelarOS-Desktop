@@ -1,29 +1,9 @@
-name: Release Desktop
+name: '[DISABLED] Release Desktop - local platform only'
 
-# Desktop 专属通道：macOS 由本机 staged；Windows/Linux 独立构建并 staged，最后只汇总主程序。
+# GitHub Actions 发布已停用。各原生平台必须在对应发布机本地构建、上传和汇总 catalog。
+# 保留文件仅用于审计历史实现；没有任何触发器。
 
-on:
-  workflow_dispatch:
-    inputs:
-      channel:
-        description: Candidate channel (activation still requires Cloud admin)
-        type: choice
-        options:
-          - stable
-          - canary
-        default: stable
-      dry_run:
-        description: Build and validate without touching the public release repository
-        type: boolean
-        default: false
-      confirm_upload:
-        description: Explicitly confirm writing candidates to the public release repository
-        type: boolean
-        default: false
-      replace_existing:
-        description: Explicitly replace Desktop assets under the current version
-        type: boolean
-        default: false
+on: []
 
 permissions:
   contents: read
@@ -77,7 +57,7 @@ jobs:
           tests/maintained/scripts/build/generatedPaths.test.mjs
           tests/maintained/scripts/build/mergePluginManifests.test.mjs
           tests/maintained/scripts/build/releaseSecurity.test.mjs
-          tests/maintained/scripts/publishing/dispatchReleaseCandidates.test.mjs
+          tests/maintained/scripts/publishing/releaseLocalMacCandidates.test.mjs
           tests/maintained/scripts/publishing/planReleaseBuilds.test.mjs
           tests/maintained/scripts/publishing/publishReleaseCandidates.test.mjs
           tests/maintained/scripts/publishing/releaseWorkflowPolicy.test.mjs

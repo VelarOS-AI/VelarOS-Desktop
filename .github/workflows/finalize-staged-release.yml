@@ -1,38 +1,9 @@
-name: Finalize Staged Release Candidates
+name: '[DISABLED] Finalize Staged Release Candidates - local only'
 
-# Recovery path for immutable candidates whose native platform assets are complete but whose
-# catalog finalization job did not run. Current release tooling reads the exact source identity
-# from the staged manifests and never rebuilds or replaces native assets.
+# GitHub Actions 发布已停用。staged 恢复与 catalog 汇总必须在受控发布机本地执行。
+# 保留文件仅用于审计历史实现；没有任何触发器。
 
-on:
-  workflow_dispatch:
-    inputs:
-      source_commit:
-        description: Exact source commit recorded in every staged manifest
-        type: string
-        required: true
-      kind:
-        description: Candidate kind to finalize
-        type: choice
-        options:
-          - software
-          - plugins
-        required: true
-      plugin_ids:
-        description: Space-separated plugin ids when kind is plugins
-        type: string
-        default: ''
-      channel:
-        description: Candidate channel
-        type: choice
-        options:
-          - stable
-          - canary
-        default: stable
-      confirm_upload:
-        description: Explicitly confirm catalog publication
-        type: boolean
-        default: false
+on: []
 
 permissions:
   contents: read

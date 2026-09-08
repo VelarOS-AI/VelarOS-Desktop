@@ -54,7 +54,10 @@ function parseCatalogVerificationConfig({
     }
   }
 
-  for (const entry of publicKeys.split(',').map((item) => item.trim()).filter(Boolean)) {
+  for (const entry of publicKeys
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean)) {
     const separator = entry.indexOf(':')
     if (separator <= 0 || separator === entry.length - 1) {
       throw new Error('VELAROS_RELEASE_ATTESTATION_PUBLIC_KEYS 格式无效')
@@ -74,9 +77,9 @@ function parseCatalogVerificationConfig({
     const existing = keys.get(keyId)
     if (
       existing &&
-      !existing.export({ format: 'der', type: 'spki' }).equals(
-        publicKey.export({ format: 'der', type: 'spki' })
-      )
+      !existing
+        .export({ format: 'der', type: 'spki' })
+        .equals(publicKey.export({ format: 'der', type: 'spki' }))
     ) {
       throw new Error(`Release catalog 公钥 ${keyId} 与当前私钥派生公钥冲突`)
     }
@@ -209,7 +212,9 @@ class GitHubReleaseProbe {
     if (typeof asset.digest === 'string' && /^sha256:[a-f0-9]{64}$/u.test(asset.digest)) {
       return asset.digest.slice('sha256:'.length)
     }
-    return createHash('sha256').update(await this.readAsset(asset)).digest('hex')
+    return createHash('sha256')
+      .update(await this.readAsset(asset))
+      .digest('hex')
   }
 
   async hasCompleteCandidate(tag, manifestPattern, { requireAllNativePlatforms = false } = {}) {
@@ -332,20 +337,23 @@ async function createBuildPlan({ channel = 'stable', dryRun, probe, replaceExist
   if (!dryRun) await probe.assertPublicRepository()
 
   const softwareTag = `desktop-v${desktopVersion}`
-const softwareCompleteForChannel = dryRun
+  const softwareCompleteForChannel = dryRun
     ? false
     : await probe.hasCompleteCandidate(
         softwareTag,
         new RegExp(`^candidate-desktop-v${escapeRegExp(desktopVersion)}-${channel}\\.json$`, 'u'),
         { requireAllNativePlatforms: true }
       )
+  const conflictingChannels = ['stable', 'beta', 'canary'].filter(
+    (candidateChannel) => candidateChannel !== channel
+  )
   if (
     !dryRun &&
     !softwareCompleteForChannel &&
     (await probe.hasCompleteCandidate(
       softwareTag,
       new RegExp(
-        `^candidate-desktop-v${escapeRegExp(desktopVersion)}-(?:stable|beta|canary)\\.json$`,
+        `^candidate-desktop-v${escapeRegExp(desktopVersion)}-(?:${conflictingChannels.join('|')})\\.json$`,
         'u'
       )
     ))

@@ -24,17 +24,17 @@ Platform Agent 运维使用 `velaros`，独立 VelarOS Terminal 使用 `velar`�
 
 ## 日常优先入口
 
-| 需求             | 命令                              | 说明                                                                                      |
-| ---------------- | --------------------------------- | ----------------------------------------------------------------------------------------- |
-| 启动桌面开发环境 | `bun run dev`                     | 日常开发入口。                                                                            |
-| 完整仓库门禁     | `bun run check`                   | 发布前或高风险跨层改动再跑。                                                              |
-| 1.0 发布门禁     | `bun run scripts:run release:1.0` | 组件 API、工具 schema、全仓类型、workspace preflight、当前差异架构和 diff 空白检查。      |
-| 构建桌面应用     | `bun run build`                   | 会先跑完整 `check`，用于全仓清理与完整构建。                                              |
-| 一键发布三平台   | `bun run release`                 | 本机签名、公证并分通道上传 macOS，GitHub 独立构建 Windows/Linux；Desktop 与插件互不影响。 |
-| 使用统一 CLI     | `velaros help`                    | `@velaros-ai/cli` 提供的正式命令行门面。                                                     |
-| 查看脚本说明     | `bun run scripts:help`            | 默认只看常用命令；加 `-- --full` 查看完整命令表。                                         |
+| 需求              | 命令                                                              | 说明                                                                                                 |
+| ----------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| 启动桌面开发环境  | `bun run dev`                                                     | 日常开发入口。                                                                                       |
+| 完整仓库门禁      | `bun run check`                                                   | 发布前或高风险跨层改动再跑。                                                                         |
+| 1.0 发布门禁      | `bun run scripts:run release:1.0`                                 | 组件 API、工具 schema、全仓类型、workspace preflight、当前差异架构和 diff 空白检查。                 |
+| 构建桌面应用      | `bun run build`                                                   | 会先跑完整 `check`，用于全仓清理与完整构建。                                                         |
+| 本机发布 macOS    | `bun run release`                                                 | 仅在 Apple Silicon Mac 构建、公证、上传 darwin-arm64 并本地签署 catalog；不触发 Actions。            |
+| 使用统一 CLI      | `velaros help`                                                    | `@velaros-ai/cli` 提供的正式命令行门面。                                                             |
+| 查看脚本说明      | `bun run scripts:help`                                            | 默认只看常用命令；加 `-- --full` 查看完整命令表。                                                    |
 | 上线前 Agent 场景 | `bun run agent-lab sample --provider <id> --model <id> --count 3` | 从大型独立场景中做可复现分层随机抽样；外部监督用 `observe` / `abort`，事后用 `analyze-sample` 汇总。 |
-| 审计 Agent 任务  | `bun run agent-lab audit --session <id>` | 零模型调用审计真实任务；复现问题用显式 `promote` / `replay`。                       |
+| 审计 Agent 任务   | `bun run agent-lab audit --session <id>`                          | 零模型调用审计真实任务；复现问题用显式 `promote` / `replay`。                                        |
 
 ## 完整命令表
 
@@ -45,23 +45,23 @@ Platform Agent 运维使用 `velaros`，独立 VelarOS Terminal 使用 `velar`�
 | 自动修复架构样式     | `bun run scripts:run check:architecture:fix`     | AI 改完代码后优先运行，清理确定性的架构和代码样式问题。                                                      |
 | 验证脚本规范         | `bun run scripts:run check:scripts`              | 校验 `scripts` 下的 `.mjs` 或 `.js` 符合 JS-only、顶部用途说明、禁止原型扩展/全局对象接入的规范。            |
 | 运行 1.0 发布门禁    | `bun run scripts:run release:1.0`                | 固化 1.0 当前发布口径，覆盖组件 API、工具 schema、分区 typecheck、workspace preflight 与 changed arch gate。 |
-| 只查当前差异架构     | `bun run scripts:run check:architecture:changed` | 只覆盖 git diff 和未跟踪文件。                                                                                |
+| 只查当前差异架构     | `bun run scripts:run check:architecture:changed` | 只覆盖 git diff 和未跟踪文件。                                                                               |
 | 启动自动重启开发环境 | `bun run scripts:run dev:auto`                   | 低频 dev 变体，不挤在 root scripts 里。                                                                      |
 | 查看完整 root 命令   | `bun run scripts:help -- --full`                 | 展示 `full-root-scripts.mjs` 的完整命令表。                                                                  |
-| 验证 Agent Lab 契约  | `bun run scripts:run check:agent-lab`            | 零模型调用校验真实任务协议、CLI、验收器、驱动探针和隔离夹具。                                              |
+| 验证 Agent Lab 契约  | `bun run scripts:run check:agent-lab`            | 零模型调用校验真实任务协议、CLI、验收器、驱动探针和隔离夹具。                                                |
 
 ## VelarOS CLI 入口
 
 Agent 制品观测走 Platform CLI；独立 Host 运维归 VelarOS Terminal。模型工具不复制为 CLI runner：
 
-| 需求                    | 命令                                             | 说明                                     |
-| ----------------------- | ------------------------------------------------ | ---------------------------------------- |
-| 查看 Agent CLI manifest | `velaros agent manifest --json`                  | 查看内置 Agent CLI 门面的稳定命令清单。  |
-| 查看 Agent 任务状态     | `velaros agent status --workspace-root . --json` | 读取 workspace 中最近一次任务 artifact。 |
-| 更新 Platform CLI       | 合并 Platform 发布后生成的升级 PR               | 从 GitHub Packages 更新 `velaros` bin 与锁文件。 |
-| 启动 Terminal TUI       | `velar --project-root .`                         | 启动独立终端产品，不启动 Desktop。        |
-| 查看 Terminal 状态      | `velar status --json`                            | 通过本机 IPC 读取 Terminal 进程状态。     |
-| 启动确定性无头模式      | `velar --headless --project-root .`              | 保留适合脚本与 CI 的 ANSI-free 输出。     |
+| 需求                    | 命令                                             | 说明                                             |
+| ----------------------- | ------------------------------------------------ | ------------------------------------------------ |
+| 查看 Agent CLI manifest | `velaros agent manifest --json`                  | 查看内置 Agent CLI 门面的稳定命令清单。          |
+| 查看 Agent 任务状态     | `velaros agent status --workspace-root . --json` | 读取 workspace 中最近一次任务 artifact。         |
+| 更新 Platform CLI       | 合并 Platform 发布后生成的升级 PR                | 从 GitHub Packages 更新 `velaros` bin 与锁文件。 |
+| 启动 Terminal TUI       | `velar --project-root .`                         | 启动独立终端产品，不启动 Desktop。               |
+| 查看 Terminal 状态      | `velar status --json`                            | 通过本机 IPC 读取 Terminal 进程状态。            |
+| 启动确定性无头模式      | `velar --headless --project-root .`              | 保留适合脚本与 CI 的 ANSI-free 输出。            |
 
 ## Packages 通用脚本
 

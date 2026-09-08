@@ -1,26 +1,9 @@
-name: Release Plugins
+name: '[DISABLED] Release Plugins - local platform only'
 
-# 插件专属通道：按 plugin id + version 逐个跳过，绝不与 Desktop 构建或候选汇总混跑。
+# GitHub Actions 发布已停用。插件必须在对应原生发布机本地构建和上传。
+# 保留文件仅用于审计历史实现；没有任何触发器。
 
-on:
-  workflow_dispatch:
-    inputs:
-      channel:
-        description: Candidate channel (activation still requires Cloud admin)
-        type: choice
-        options:
-          - stable
-          - beta
-          - canary
-        default: stable
-      dry_run:
-        description: Build and validate changed plugins without uploading
-        type: boolean
-        default: false
-      confirm_upload:
-        description: Explicitly confirm writing plugin candidates
-        type: boolean
-        default: false
+on: []
 
 permissions:
   contents: read

@@ -103,7 +103,7 @@ APPLE_KEYCHAIN_PROFILE=velaros-notary bun run scripts:run release:mac
 完整候选发布使用同一个本机钥匙串 profile：
 
 ```bash
-bun run release --channel canary
+APPLE_KEYCHAIN_PROFILE=velaros-notary bun run release --channel stable
 ```
 
 Desktop 只允许 `stable` 与 `canary` 两种安装通道。发布脚本会把通道编译进主进程：官网稳定版安装包只跟随 stable，预览版安装包只跟随 canary；客户端配置不能改写。直接运行单平台打包命令时默认生成 stable，预览版必须从带 `--channel canary` 的一键发布入口构建。
@@ -114,7 +114,7 @@ Desktop 只允许 `stable` 与 `canary` 两种安装通道。发布脚本会把�
 bun run release --channel canary --replace-existing
 ```
 
-`release` 会自动使用 `APPLE_KEYCHAIN_PROFILE`，未设置时默认检查 `velaros-notary`。它先在本机构建、公证并 staged 上传 macOS 资产，再分别触发 Desktop 与 Plugins 两条 GitHub 工作流；Apple 证书和公证凭据不进入 GitHub。如果本机 `gh auth token` 无权写目标私有 Release 仓库，可仅在当前终端设置 `VELAROS_RELEASE_REPO_TOKEN`。
+`release` 会自动使用 `APPLE_KEYCHAIN_PROFILE`，未设置时默认检查 `velaros-notary`。它只在当前 Apple Silicon Mac 本机构建、公证、staged 上传 `darwin-arm64`，再用 Keychain 内的 catalog attestation 私钥在本地汇总候选；不会触发 GitHub Actions。静态 Release API 上传只使用当前 `gh auth token`。
 
 一键入口会先完成候选资产布局与远端配置预检，再开始耗时的 macOS 签名/公证。公证仍必须发生在最终 DMG/ZIP 生成之前，确保安装包内是已经装订票据的应用。
 
@@ -122,11 +122,11 @@ bun run release --channel canary --replace-existing
 
 - macOS 候选产物以 `source commit + version + platform + fileName + sizeBytes + SHA-256` 作为唯一身份。字段全部一致时，无论产物还在本机、已经 staged，还是只完成了部分上传，都必须视为同一份文件并直接复用。
 - 开始 `package:mac` 或 `bun run release` 前先检查 `artifacts/desktop/`，把其他版本的 DMG、ZIP、blockmap 和 `latest-mac*.yml` 移出候选收集目录。不要等签名、公证完成后才处理混版文件。
-- 上传、DNS、目录整理、catalog/manifest、远端 Windows/Linux 工作流或 GitHub 计费失败，不会让已签名、公证的 macOS 文件失效。重试时只补传缺失资产、补写清单或重跑失败的远端工作流，不得再次提交 Apple 公证。
+- 上传、DNS、目录整理或 catalog/manifest 失败，不会让已签名、公证的 macOS 文件失效。重试时只补传缺失资产或补写清单，不得再次提交 Apple 公证。
 - 重试前依次核对本地 staged manifest、远端 staged manifest 与 Release 资产。只要身份字段一致，就保留当前 DMG/ZIP、blockmap、更新元数据和 staged manifest。
 - 仅当源码提交或版本变化、文件缺失/损坏、SHA-256 不一致，或签名/公证验证明确失败时，才重新构建并公证。
 
-如果失败发生在 macOS staged 完成之后，重跑相同 source commit 的发布入口会直接复用远端 staged 资产。若失败发生在 staged 上传完成之前，先从上传/清单阶段恢复并完成 staged，不能直接重跑一键入口触发新的 macOS 构建。
+如果失败发生在 macOS staged 完成之后，重跑相同 source commit 的发布入口会直接复用远端 staged 资产。Windows 与 Linux 必须由各自受控发布机从同一 source commit 独立 staged，并在本地刷新 catalog，不能从 Mac 交叉构建。
 
 签名并公证成功的正式包可直接打开，不应要求用户执行 `xattr` 绕过 Gatekeeper。
 
@@ -229,9 +229,9 @@ VELAROS_CHATGPT_PLUGIN_ARTIFACT=/absolute/path/to/VelarOS-Extension-X.Y.Z.zip \
 通过同一开发引擎注册表注入 Claude 与 ChatGPT 工作区入口；未安装或停用时入口不存在。网页桥
 不注册 Codex 开发引擎，三者没有重复身份或管理入口。
 
-插件使用完全独立的发布通道。正式发布按每个 `plugin id + version` 查询公开 GitHub Release：单个插件版本已有完成 manifest 时只跳过该插件；其余变化插件继续构建；全部插件都一致时整条 Plugins 工作流不触发。缺失版本先在本机生成并 staged 上传 `darwin-arm64`，再由独立的 Windows/Linux plugin job 构建另外两个平台。Cloud 保存 tag + asset ID 并匿名读取公开资产；Desktop 固定通过 `/v1/plugins/*` 获取当前目录，不保存或推断上游地址。
+插件使用完全独立的发布通道。正式发布按每个 `plugin id + version` 查询公开 GitHub Release：单个插件版本已有完成 manifest 时只跳过该插件，其余变化插件继续构建。每个平台的插件只能由对应受控发布机生成并 staged 上传，随后在该发布机本地刷新 catalog；GitHub Actions 不参与。Cloud 保存 tag + asset ID 并匿名读取公开资产；Desktop 固定通过 `/v1/plugins/*` 获取当前目录，不保存或推断上游地址。
 
 **端到端验证**：资源插件验证清单、下载、校验与即时激活；Mod 市场验证远端清单、签名、
 权限确认与免重启激活。
 
-> 本地执行 `plugins:archive` 仍只生成当前机器的平台。一键发布会先把有变化的 darwin-arm64 插件 staged 上传；`Release Plugins` 工作流只处理这些插件 ID 的 win32-x64、linux-x64 产物，并从三个 staged 清单汇总部署。
+> 本地执行 `plugins:archive` 只生成当前机器的平台；后续平台用相同 source commit 补充自己的 staged 回执并本地重建签名 catalog。

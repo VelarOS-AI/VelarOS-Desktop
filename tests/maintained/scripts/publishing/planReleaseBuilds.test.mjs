@@ -22,7 +22,9 @@ function canonicalize(value) {
   if (Array.isArray(value)) return value.map(canonicalize)
   if (!value || typeof value !== 'object') return value
   return Object.fromEntries(
-    Object.keys(value).sort().map((key) => [key, canonicalize(value[key])])
+    Object.keys(value)
+      .sort()
+      .map((key) => [key, canonicalize(value[key])])
   )
 }
 
@@ -65,17 +67,23 @@ test('completion requires a matching catalog and verified remote asset digest', 
     channel: 'canary',
     artifacts: [artifact],
   }
-  const catalog = attestCatalog({
-    schemaVersion: 2,
-    artifacts: [{
-      ...artifact,
-      softwareProduct: 'desktop',
-      channel: 'canary',
-      assetId: '1',
-      githubTag: 'desktop-v1.2.3',
-      sourceCommit: 'a'.repeat(40),
-    }],
-  }, 'fixture-key', privateKey)
+  const catalog = attestCatalog(
+    {
+      schemaVersion: 2,
+      artifacts: [
+        {
+          ...artifact,
+          softwareProduct: 'desktop',
+          channel: 'canary',
+          assetId: '1',
+          githubTag: 'desktop-v1.2.3',
+          sourceCommit: 'a'.repeat(40),
+        },
+      ],
+    },
+    'fixture-key',
+    privateKey
+  )
   const request = async (url) => {
     if (url.includes('/releases/tags/desktop-v1.2.3'))
       return response(200, { id: 7, draft: false, prerelease: true })
@@ -143,14 +151,16 @@ test('completion verifies the signed catalog when trusted release keys are confi
   }
   const payload = {
     schemaVersion: 2,
-    artifacts: [{
-      ...artifact,
-      softwareProduct: 'desktop',
-      channel: 'stable',
-      assetId: '41',
-      githubTag: 'desktop-v1.2.4',
-      sourceCommit: 'b'.repeat(40),
-    }],
+    artifacts: [
+      {
+        ...artifact,
+        softwareProduct: 'desktop',
+        channel: 'stable',
+        assetId: '41',
+        githubTag: 'desktop-v1.2.4',
+        sourceCommit: 'b'.repeat(40),
+      },
+    ],
   }
   const catalog = attestCatalog(payload, 'fixture-key', privateKey)
   const completion = {
@@ -164,15 +174,19 @@ test('completion verifies the signed catalog when trusted release keys are confi
   const probe = new GitHubReleaseProbe({
     repository: 'owner/releases',
     token: 'token',
-    request: async () => { throw new Error('unexpected network access') },
+    request: async () => {
+      throw new Error('unexpected network access')
+    },
     trustedCatalogKeys: new Map([['fixture-key', publicKey]]),
   })
-  const assets = [{
-    id: 41,
-    name: artifact.fileName,
-    size: bytes.length,
-    digest: `sha256:${artifact.sha256}`,
-  }]
+  const assets = [
+    {
+      id: 41,
+      name: artifact.fileName,
+      size: bytes.length,
+      digest: `sha256:${artifact.sha256}`,
+    },
+  ]
   await probe.assertCompleteCandidate({
     tag: 'desktop-v1.2.4',
     completion,
@@ -214,15 +228,16 @@ test('planner derives the current verification key and treats rotation keys as e
     rotated.publicKey.export({ format: 'der', type: 'spki' })
   )
   assert.throws(
-    () => parseCatalogVerificationConfig({
-      privateKeyBase64: current.privateKey
-        .export({ format: 'der', type: 'pkcs8' })
-        .toString('base64'),
-      keyId: 'current-key',
-      publicKeys: `current-key:${rotated.publicKey
-        .export({ format: 'der', type: 'spki' })
-        .toString('base64')}`,
-    }),
+    () =>
+      parseCatalogVerificationConfig({
+        privateKeyBase64: current.privateKey
+          .export({ format: 'der', type: 'pkcs8' })
+          .toString('base64'),
+        keyId: 'current-key',
+        publicKeys: `current-key:${rotated.publicKey
+          .export({ format: 'der', type: 'spki' })
+          .toString('base64')}`,
+      }),
     /公钥 current-key/u
   )
 })
@@ -232,7 +247,9 @@ test('planner without the held current key leaves a signed receipt incomplete', 
   const probe = new GitHubReleaseProbe({
     repository: 'owner/releases',
     token: 'token',
-    request: async () => { throw new Error('unexpected network access') },
+    request: async () => {
+      throw new Error('unexpected network access')
+    },
     catalogVerification: {
       currentKeyId: null,
       trustedKeys: new Map([['old-key', old.publicKey]]),
@@ -241,14 +258,16 @@ test('planner without the held current key leaves a signed receipt incomplete', 
   const artifact = {}
   const payload = {
     schemaVersion: 2,
-    artifacts: [{
-      softwareProduct: 'desktop',
-      channel: 'stable',
-      assetId: '1',
-      githubTag: 'desktop-v1.2.5',
-      sourceCommit: 'c'.repeat(40),
-      ...artifact,
-    }],
+    artifacts: [
+      {
+        softwareProduct: 'desktop',
+        channel: 'stable',
+        assetId: '1',
+        githubTag: 'desktop-v1.2.5',
+        sourceCommit: 'c'.repeat(40),
+        ...artifact,
+      },
+    ],
   }
   assert.equal(
     await probe.assertCompleteCandidate({
@@ -271,14 +290,26 @@ test('planner without the held current key leaves a signed receipt incomplete', 
 test('rejects a Desktop channel mismatch before any native rebuild', async () => {
   const probe = {
     assertPublicRepository: async () => {},
-    hasCompleteCandidate: async (_tag, pattern) =>
-      pattern.source.includes('(?:stable|beta|canary)'),
+    hasCompleteCandidate: async (_tag, pattern) => pattern.source.includes('(?:beta|canary)'),
   }
 
   await assert.rejects(
     createBuildPlan({ channel: 'stable', dryRun: false, probe }),
     /已固定为其他 Desktop 更新通道/u
   )
+})
+
+test('keeps the same Desktop channel resumable while another native platform is missing', async () => {
+  const probe = {
+    assertPublicRepository: async () => {},
+    hasCompleteCandidate: async (_tag, pattern, options) => {
+      if (options?.requireAllNativePlatforms) return false
+      return pattern.source.includes('stable')
+    },
+  }
+
+  const plan = await createBuildPlan({ channel: 'stable', dryRun: false, probe })
+  assert.equal(plan.software.needed, true)
 })
 
 test('partial release without final manifest must be rebuilt and resumed', async () => {

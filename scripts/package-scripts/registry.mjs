@@ -144,7 +144,12 @@ const ROOT_SCRIPT_METADATA = {
   'release:one-click': {
     category: CATEGORY_LABELS.packaging,
     audience: AUDIENCE_LABELS.release,
-    summary: '实现 release 入口：Desktop 三平台独立 staged，插件逐个跳过并走独立工作流。',
+    summary: '已禁用的 GitHub Actions 发布入口；调用时只返回迁移提示。',
+  },
+  'release:local-mac': {
+    category: CATEGORY_LABELS.packaging,
+    audience: AUDIENCE_LABELS.release,
+    summary: '在 Apple Silicon Mac 本机构建、公证、上传 darwin-arm64 staged 资产并签署 catalog。',
   },
   'plugins:archive': {
     category: CATEGORY_LABELS.packaging,

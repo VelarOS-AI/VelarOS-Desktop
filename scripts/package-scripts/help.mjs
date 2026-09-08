@@ -5,10 +5,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import {
-  ROOT_PACKAGE_DIRECT_SCRIPT_NAMES,
-  getFullRootScriptEntries,
-} from './full-root-scripts.mjs'
+import { ROOT_PACKAGE_DIRECT_SCRIPT_NAMES, getFullRootScriptEntries } from './full-root-scripts.mjs'
 import { getPackageRole, getScriptMetadata } from './registry.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
@@ -277,7 +274,7 @@ function printMarkdown(rows) {
 | --- | --- |
 | 启动桌面开发环境 | \`bun run dev\` |
 | 完整发布门禁 | \`bun run check\` |
-| 发布 Desktop 三平台与独立插件通道 | \`bun run release --channel canary\` |
+| 在当前 Mac 本地发布 darwin-arm64 | \`bun run release --channel stable\` |
 | 查看脚本说明 | \`bun run scripts:help\` |
 | 运行完整命令表 | \`bun run scripts:run <script>\` |
 

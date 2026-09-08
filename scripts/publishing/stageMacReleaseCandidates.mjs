@@ -176,6 +176,7 @@ async function stageMacReleaseCandidates({
   targetRepository = '',
   releaseToken = '',
   replaceExisting = false,
+  catalogVerification,
   runCommand,
 }) {
   assertMacPackagingHost()
@@ -186,7 +187,11 @@ async function stageMacReleaseCandidates({
 
   const probe = dryRun
     ? null
-    : new GitHubReleaseProbe({ repository: targetRepository, token: releaseToken })
+    : new GitHubReleaseProbe({
+        repository: targetRepository,
+        token: releaseToken,
+        ...(catalogVerification ? { catalogVerification } : {}),
+      })
   const buildPlan = await createBuildPlan({ channel, dryRun, probe, replaceExisting })
   const client = dryRun
     ? null
