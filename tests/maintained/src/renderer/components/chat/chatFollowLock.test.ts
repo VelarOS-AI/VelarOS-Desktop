@@ -32,24 +32,17 @@ void describe('chat follow lock', () => {
     })
   })
 
-  void test('broadcasts upward wheel intent before the browser scrolls', () => {
+  void test('reuses the Platform-owned scroll state machine', () => {
     const source = readFileSync(
       new URL(
-        '../../../../../../src/renderer/src/hooks/ui/useScrollToBottom.ts',
+        '../../../../../../src/renderer/src/hooks/chat/conversation/useChatConversationViewModel.ts',
         import.meta.url
       ),
       'utf8'
     )
-    const wheelDecisionIndex = source.indexOf('if (!decision.shouldSuspendAutoScroll) return')
-    const wheelCallbackEndIndex = source.indexOf('\n    []\n  )', wheelDecisionIndex)
-    const wheelBranch = source.slice(wheelDecisionIndex, wheelCallbackEndIndex)
 
-    assert.ok(wheelDecisionIndex >= 0)
-    assert.ok(wheelCallbackEndIndex > wheelDecisionIndex)
-    assert.match(
-      wheelBranch,
-      /dispatchEvent\(new Event\(AutoScrollSuspendEventName, \{ bubbles: true \}\)\)/u
-    )
+    assert.match(source, /\{ type ConversationView, useScrollToBottom \}/u)
+    assert.doesNotMatch(source, /@hooks\/ui\/useScrollToBottom/u)
   })
 
   void test('does not reclaim the bottom after a large upward movement', () => {

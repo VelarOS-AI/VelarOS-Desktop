@@ -3,6 +3,30 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.62",
+      "releasedAt": "2026-09-08",
+      "title": {
+        "zh": "聊天体验统一与稳定性修复",
+        "en": "Unified and more reliable chat"
+      },
+      "added": {
+        "zh": ["Desktop 与 Workbench 复用同一套 Platform 聊天组件和交互逻辑。"],
+        "en": [
+          "Desktop and Workbench now share the same Platform chat components and interaction logic."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "修复执行期间无法滚动、终止无响应及右侧导航闪烁或遮挡内容的问题。",
+          "统一气泡与内容宽度、短内容展开行为，并将下载状态收纳到底部状态栏。"
+        ],
+        "en": [
+          "Fixed blocked scrolling, unresponsive stop actions, and a flashing or overlapping right-side navigator during execution.",
+          "Aligned bubble and content widths, short-content expansion behavior, and compacted download progress into the bottom status bar."
+        ]
+      }
+    },
+    {
       "version": "0.1.61",
       "releasedAt": "2026-09-08",
       "title": {

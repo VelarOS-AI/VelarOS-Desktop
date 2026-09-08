@@ -1,10 +1,10 @@
 /**
- * 通用舞台的**侧边聊天宽度机制**（钳制 + 拖拽 + CSS 变量），供采用左右分栏的舞台复用。
+ * 通用舞台的**侧边聊天宽度策略**（钳制 + CSS 变量），供采用左右分栏的舞台复用。
  *
  * ## 判决：为什么共用而不是各写一套
- * 「画面在左、聊天在右」的舞台统一复用这条机制。真正会漂的不是 JSX，是这几个数字与
- * 那段 pointer 记账：主区最小宽度、侧栏上下限、拖拽时的 `body.style` 还原。两份拷贝在第一次
- * 调手感时就会分家，表现成不同舞台的拖拽上下限不一致。
+ * 「画面在左、聊天在右」的 Desktop 舞台统一复用这组宿主布局数字：主区最小宽度、
+ * 侧栏上下限与 CSS 变量。pointer 生命周期、光标和选择态还原由 Platform `usePointerResize`
+ * 统一维护，宽度方向与边界仍属于 Desktop 舞台。
  *
  * ## 镜像 ref 是必需的，不是优化
  * 拖拽回调要在**同一帧**读到新宽度，而 state 下一帧才到。少了 ref，快速拖动会用上一帧的宽度
@@ -12,6 +12,7 @@
  */
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
+import { usePointerResize } from '@velaros-ai/ui/hooks/usePointerResize'
 
 /** 侧边聊天默认 / 上下限宽度，以及主区必须保住的最小宽度（px）。 */
 const DefaultStageSideChatWidth = 456
@@ -19,7 +20,7 @@ const MinimumStageSideChatWidth = 352
 const MaximumStageSideChatWidth = 720
 const MinimumStageMainPaneWidth = 520
 
-function clampStageSideChatWidth(width: number, containerWidth = window.innerWidth): number {
+export function clampStageSideChatWidth(width: number, containerWidth = window.innerWidth): number {
   const availableMaximumWidth =
     containerWidth > 0
       ? Math.max(
@@ -29,6 +30,20 @@ function clampStageSideChatWidth(width: number, containerWidth = window.innerWid
       : MaximumStageSideChatWidth
 
   return Math.max(MinimumStageSideChatWidth, Math.min(availableMaximumWidth, width))
+}
+
+export function resolveStageSideChatResizeWidth(
+  startWidth: number,
+  deltaX: number,
+  containerWidth: number
+): number {
+  // 把手挂在侧栏**左沿**，所以往左拖是变宽：水平偏移取反。
+  return clampStageSideChatWidth(startWidth - deltaX, containerWidth)
+}
+
+interface StageSideChatResizeContext {
+  containerWidth: number
+  startWidth: number
 }
 
 interface StageSideChatWidthModel {
@@ -63,39 +78,29 @@ export function useStageSideChatWidth(active: boolean): StageSideChatWidthModel 
     }
   }, [active, syncWidth])
 
-  const onResizePointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>): void => {
-    event.preventDefault()
-
-    const startX = event.clientX
-    const startWidth = widthRef.current
-    const containerWidth = window.innerWidth
-    const previousCursor = document.body.style.cursor
-    const previousUserSelect = document.body.style.userSelect
-    document.body.style.cursor = 'col-resize'
-    document.body.style.userSelect = 'none'
-
-    const handlePointerMove = (moveEvent: PointerEvent): void => {
-      // 把手挂在侧栏**左沿**，所以往左拖是变宽：偏移取反。
-      const nextWidth = clampStageSideChatWidth(
-        startWidth - (moveEvent.clientX - startX),
-        containerWidth
+  const beginResize = usePointerResize<'side-chat', StageSideChatResizeContext>({
+    cursor: 'col-resize',
+    onResizeStart: () => ({
+      startWidth: widthRef.current,
+      containerWidth: window.innerWidth,
+    }),
+    onResize: (_target, move, context) => {
+      const nextWidth = resolveStageSideChatResizeWidth(
+        context.startWidth,
+        move.deltaX,
+        context.containerWidth
       )
       widthRef.current = nextWidth
       setWidth(nextWidth)
-    }
+    },
+  })
 
-    const handlePointerUp = (): void => {
-      document.body.style.cursor = previousCursor
-      document.body.style.userSelect = previousUserSelect
-      document.removeEventListener('pointermove', handlePointerMove)
-      document.removeEventListener('pointerup', handlePointerUp)
-      document.removeEventListener('pointercancel', handlePointerUp)
-    }
-
-    document.addEventListener('pointermove', handlePointerMove)
-    document.addEventListener('pointerup', handlePointerUp)
-    document.addEventListener('pointercancel', handlePointerUp)
-  }, [])
+  const onResizePointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>): void => {
+      beginResize('side-chat', event)
+    },
+    [beginResize]
+  )
 
   return {
     width,

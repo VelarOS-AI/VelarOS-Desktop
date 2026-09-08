@@ -68,6 +68,47 @@ void describe('browser link workspace routing', () => {
     assert.match(panelSource, /\{navigatorAvailable && \(/u)
   })
 
+  void test('shares the Platform-owned navigator visibility behavior across the side header and pane', () => {
+    const storeSource = readFileSync(
+      new URL(
+        '../../../../../../src/renderer/src/features/chat/surfaces/chatScrollNavigatorStore.ts',
+        import.meta.url
+      ),
+      'utf8'
+    )
+    const panelSource = readFileSync(
+      new URL(
+        '../../../../../../src/renderer/src/features/chat/surfaces/LinkedChatPanel.tsx',
+        import.meta.url
+      ),
+      'utf8'
+    )
+    const paneSource = readFileSync(
+      new URL(
+        '../../../../../../src/renderer/src/features/chat/surfaces/ChatSessionPaneSurface.tsx',
+        import.meta.url
+      ),
+      'utf8'
+    )
+
+    assert.match(storeSource, /createChatScrollNavigatorVisibilityStore\(\)/u)
+    assert.doesNotMatch(storeSource, /useSyncExternalStore|new Set/u)
+    assert.match(
+      panelSource,
+      /useChatScrollNavigatorHidden\(sideChatScrollNavigatorVisibilityStore\)/u
+    )
+    assert.match(panelSource, /<ChatScrollNavigatorVisibilityToggle/u)
+    assert.match(
+      panelSource,
+      /onHiddenChange=\{sideChatScrollNavigatorVisibilityStore\.setHidden\}/u
+    )
+    assert.doesNotMatch(panelSource, /ListMagnifyingGlassIcon/u)
+    assert.match(
+      paneSource,
+      /useChatScrollNavigatorHidden\([\s\S]*sideChatScrollNavigatorVisibilityStore/u
+    )
+  })
+
   void test('restores the browser stage from the persisted member space alone', () => {
     assert.equal(shouldPresentBrowserWorkspaceStage(WorkspaceSpaceKind.Browser), true)
     assert.equal(shouldPresentBrowserWorkspaceStage(WorkspaceSpaceKind.System), false)

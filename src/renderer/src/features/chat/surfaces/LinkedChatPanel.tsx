@@ -1,12 +1,13 @@
-import { ArrowSquareOutIcon, ChatCircleIcon, ListMagnifyingGlassIcon } from '@phosphor-icons/react'
+import { ArrowSquareOutIcon, ChatCircleIcon } from '@phosphor-icons/react'
+import {
+  ChatScrollNavigatorVisibilityToggle,
+  useChatScrollNavigatorHidden,
+} from '@velaros-ai/ui/conversation'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import type { ReactElement, ReactNode } from 'react'
 
 import { ChatPopoutWindow } from './ChatPopoutWindow'
-import {
-  toggleSideChatScrollNavigator,
-  useSideChatScrollNavigatorHidden,
-} from './chatScrollNavigatorStore'
+import { sideChatScrollNavigatorVisibilityStore } from './chatScrollNavigatorStore'
 
 import styles from './LinkedChatPanel.module.css'
 
@@ -36,7 +37,7 @@ export function LinkedChatPanel({
   navigatorAvailable = true,
   onOpenPopout,
 }: LinkedChatPanelProps): ReactElement {
-  const navigatorHidden = useSideChatScrollNavigatorHidden()
+  const navigatorHidden = useChatScrollNavigatorHidden(sideChatScrollNavigatorVisibilityStore)
 
   return (
     <section className={styles.panel} aria-label={title}>
@@ -47,18 +48,16 @@ export function LinkedChatPanel({
         </div>
         <div className={styles.actions}>
           {navigatorAvailable && (
-            <IconButton
+            <ChatScrollNavigatorVisibilityToggle
+              hidden={navigatorHidden}
               label={toggleNavigatorLabel}
               title={toggleNavigatorLabel}
+              iconSize={14}
               size="icon-sm"
               variant="ghost"
               className={styles.action}
-              aria-pressed={!navigatorHidden}
-              data-active={!navigatorHidden}
-              onClick={toggleSideChatScrollNavigator}
-            >
-              <ListMagnifyingGlassIcon size={14} />
-            </IconButton>
+              onHiddenChange={sideChatScrollNavigatorVisibilityStore.setHidden}
+            />
           )}
           <IconButton
             label={openPopoutLabel}

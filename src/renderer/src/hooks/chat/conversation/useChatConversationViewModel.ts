@@ -3,10 +3,9 @@ import { type AppLocale, isConversationTurnInputMessage } from '@velaros-ai/agen
 import { isBlank, isEmpty, last, optionalWhen } from '@velaros-ai/core'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 import type { ProjectRootEntry } from '@velaros-ai/project/contracts'
-import type { ConversationView } from '@velaros-ai/ui/conversation'
+import { type ConversationView, useScrollToBottom } from '@velaros-ai/ui/conversation'
 
 import { getWorkspaceSpaceDescriptor } from '@components/business/workspace/workspaceSpaceDescriptors'
-import { useScrollToBottom } from '@hooks/ui/useScrollToBottom'
 import { getLiveTraceSummary } from '@utils/chat/chatTrace.utils'
 import { getThinkingStageLabel } from '@utils/chat/thinkingStageLabel.pure'
 import {

@@ -3,7 +3,14 @@ import { basename, resolve } from 'node:path'
 import { defineCheck } from '@velaros-ai/arch-guard/plugin'
 import { formatShortList } from '@velaros-ai/arch-guard/plugin'
 
-import { collectInterpolationParams, listLocaleFiles, readLocaleMessageLeaves } from './_locale'
+import {
+  collectInterpolationParams,
+  listLocaleFiles,
+  readLocaleMessageDefinition,
+  readSharedConversationCatalogs,
+  resolveLocaleMessageLeaves,
+  type SharedConversationCatalogExport,
+} from './_locale'
 
 /**
  * 通用规则：locale 文件之间的 key 集合和插值参数必须一致。
@@ -30,17 +37,24 @@ const localeKeyParity = defineCheck({
     const messagesDir = resolve(context.rootDir, messagesDirOption)
 
     const namePattern =
-      context.options.namePattern instanceof RegExp
-        ? (context.options.namePattern)
-        : /Messages$/
+      context.options.namePattern instanceof RegExp ? context.options.namePattern : /Messages$/
 
     const localeFiles = listLocaleFiles(messagesDir)
     if (localeFiles.length === 0) return
 
     const localeMessages = new Map<string, Map<string, string>>()
+    let sharedCatalogs:
+      ReadonlyMap<SharedConversationCatalogExport, ReadonlyMap<string, string>> | undefined
     for (const file of localeFiles) {
       try {
-        localeMessages.set(basename(file).replace(/\.ts$/, ''), readLocaleMessageLeaves(file, namePattern))
+        const definition = readLocaleMessageDefinition(file, namePattern)
+        let messages = new Map(definition.localLeaves)
+        if (definition.sharedCatalogExport) {
+          const catalogs = sharedCatalogs || readSharedConversationCatalogs(context.rootDir)
+          sharedCatalogs = catalogs
+          messages = resolveLocaleMessageLeaves(definition, catalogs)
+        }
+        localeMessages.set(basename(file).replace(/\.ts$/, ''), messages)
       } catch (error) {
         report.section('Locale parse errors').add({
           ruleId: 'parse-error',
@@ -53,7 +67,7 @@ const localeKeyParity = defineCheck({
 
     const canonical =
       typeof context.options.canonicalLocale === 'string'
-        ? (context.options.canonicalLocale)
+        ? context.options.canonicalLocale
         : localeMessages.has('zh-CN')
           ? 'zh-CN'
           : localeMessages.keys().next().value

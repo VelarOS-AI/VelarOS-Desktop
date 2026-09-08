@@ -30,8 +30,11 @@ import type {
   ConversationRewindPlan,
   ConversationView,
 } from '@velaros-ai/ui/conversation'
-import { ChatToolRenderCapabilitiesProvider } from '@velaros-ai/ui/conversation'
-import { ChatThinkingVisibilityProvider } from '@velaros-ai/ui/conversation'
+import {
+  ChatThinkingVisibilityProvider,
+  ChatToolRenderCapabilitiesProvider,
+  useChatScrollNavigatorHidden,
+} from '@velaros-ai/ui/conversation'
 import { type ChatComposerControl, ChatSurfaceComposer } from '@velaros-ai/ui/conversation/composer'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
@@ -41,7 +44,7 @@ import type { ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
 import { createLiveChatToolRenderCapabilities } from '@hooks/chat/toolRender/createLiveChatToolRenderCapabilities'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'
-import { useSideChatScrollNavigatorHidden } from '@/features/chat/surfaces/chatScrollNavigatorStore'
+import { sideChatScrollNavigatorVisibilityStore } from '@/features/chat/surfaces/chatScrollNavigatorStore'
 import { DesktopConversationComposerPortProvider } from '@/runtime/conversation/DesktopConversationComposerPortProvider'
 
 type ResolveConfirmationArgs = Parameters<
@@ -142,7 +145,9 @@ export function ChatSessionPaneSurface({
   onFollowLockedChange,
 }: ChatSessionPaneSurfaceProps): ReactElement {
   const globalMessage = useGlobalMessage()
-  const sideChatNavigatorHidden = useSideChatScrollNavigatorHidden()
+  const sideChatNavigatorHidden = useChatScrollNavigatorHidden(
+    sideChatScrollNavigatorVisibilityStore
+  )
   const toolRenderCapabilities = useMemo(
     () => createLiveChatToolRenderCapabilities((notice) => globalMessage.open(notice)),
     [globalMessage]
