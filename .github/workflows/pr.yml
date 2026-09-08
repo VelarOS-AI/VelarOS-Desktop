@@ -1,41 +1,13 @@
-name: PR Gate
+name: '[DISABLED] PR gate - local only'
 
-# PR 阻塞门禁：运行架构与类型检查。
+# GitHub Actions is disabled. Pull-request checks run on a local development host.
+on: []
 
-on:
-  pull_request:
-
-concurrency:
-  group: pr-${{ github.ref }}
-  cancel-in-progress: true
-
-permissions:
-  contents: read
-  packages: read
-
-env:
-  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+permissions: {}
 
 jobs:
-  quality:
+  disabled:
+    if: ${{ false }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: package.json
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Architecture
-        run: bun run scripts:run check:architecture:verify
-
-      - name: Typecheck PR partitions
-        env:
-          TYPECHECK_BASE: ${{ github.event.pull_request.base.sha }}
-        run: bun run typecheck --base "$TYPECHECK_BASE"
+      - run: echo 'Disabled; run the maintained local checks before pushing.'

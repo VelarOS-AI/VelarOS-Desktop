@@ -1,64 +1,13 @@
-name: Refresh private package lock
+name: '[DISABLED] Refresh private package lock - local only'
 
-on:
-  workflow_dispatch:
-    inputs:
-      source_ref:
-        description: Branch, tag, or commit to resolve
-        required: true
-        default: main
-        type: string
-      expected_sha:
-        description: Exact 40-character source commit SHA
-        required: true
-        type: string
+# GitHub Actions and self-hosted workflow dispatch are disabled. Refresh the lock locally.
+on: []
 
-permissions:
-  contents: read
-  packages: read
+permissions: {}
 
 jobs:
-  lockfile:
-    runs-on: [self-hosted, macOS, ARM64, velaros-package-publish]
+  disabled:
+    if: ${{ false }}
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          ref: ${{ inputs.source_ref }}
-      - name: Verify source identity
-        shell: bash
-        env:
-          EXPECTED_SHA: ${{ inputs.expected_sha }}
-        run: |
-          if [[ ! "$EXPECTED_SHA" =~ ^[0-9a-fA-F]{40}$ ]]; then
-            echo "expected_sha must be exactly 40 hexadecimal characters" >&2
-            exit 1
-          fi
-          actual_sha="$(git rev-parse HEAD)"
-          normalized_expected="$(printf '%s' "$EXPECTED_SHA" | tr 'A-F' 'a-f')"
-          if [[ "$actual_sha" != "$normalized_expected" ]]; then
-            echo "Checked-out HEAD does not match expected_sha" >&2
-            exit 1
-          fi
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: package.json
-      - name: Test private package lock refresher
-        run: bun test tests/maintained/scripts/ci/refreshPrivatePackageLock.test.mjs
-      - name: Resolve private package versions
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: bun scripts/ci/refreshPrivatePackageLock.mjs
-      - name: Verify lockfile and repository scope
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          git diff --exit-code -- . ':(exclude)bun.lock'
-          bun scripts/ci/refreshPrivatePackageLock.mjs --validate-only
-          bun install --frozen-lockfile --ignore-scripts
-      - uses: actions/upload-artifact@v4
-        with:
-          name: desktop-bun-lock-${{ inputs.expected_sha }}
-          path: bun.lock
-          if-no-files-found: error
-          retention-days: 7
+      - run: echo 'Disabled; run the private package lock refresher locally.'

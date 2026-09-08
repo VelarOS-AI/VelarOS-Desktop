@@ -665,9 +665,10 @@ asRecord/readRecord 克隆，单源 unknownJsonRecord.ts）` → 附录 A A-8（
 > - 命令字符串单源 = `scripts/package-scripts/full-root-scripts.mjs`（根 `package.json` 只留少数
 >   入口，经 `scripts/package-scripts/run.mjs` 派发）；中文说明表 = `registry.mjs`。**新门要同时
 >   登记这两处**，否则 `bun run scripts:help` 报"还没有登记中文说明"。
-> - **CI PR 门只跑 `check:architecture:verify` + `typecheck`（不是全链）**，全链在 nightly。
+> - GitHub Actions 门禁已禁用；推送前在本机运行 `check:architecture:verify`、`typecheck` 与
+>   完整 `bun run check`。
 > - root `typecheck` 只调度 `tsconfig/typecheck/` 中的独立增量分区；禁止用 `tsconfig.node.json` / `tsconfig.web.json` 重建整仓单 Program。
->   所以"只挂 check 不挂 PR 的门"要到夜里才喊红——立门时明确它属于哪一档。
+>   因此新增门必须进入本机 `bun run check`，不能依赖远端或夜间调度补跑。
 > - `release:1.0` 用 `--no-baseline` 跑变更面架构检查：**发布不吃存量豁免**。
 >
 > **现状差距**：`check:agent-mods` / `check:kernel-assembly` / `check:mod-installer` 已在

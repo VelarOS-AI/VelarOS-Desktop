@@ -103,12 +103,14 @@ for (const command of registeredCommands) {
   )
 }
 
-const prWorkflow = readFileSync(resolve(DesktopRoot, '.github/workflows/pr.yml'), 'utf8')
-assert.match(prWorkflow, /fetch-depth: 0/u, 'PR 差分必须有完整提交历史')
-assert.match(prWorkflow, /TYPECHECK_BASE: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/u)
-assert.match(prWorkflow, /bun run typecheck --base "\$TYPECHECK_BASE"/u, 'PR base 必须传给调度器')
-const nightlyWorkflow = readFileSync(resolve(DesktopRoot, '.github/workflows/nightly.yml'), 'utf8')
-assert.match(nightlyWorkflow, /CI: 'true'/u, 'nightly 必须启用全部分区选择')
+for (const workflowPath of ['.github/workflows/pr.yml', '.github/workflows/nightly.yml']) {
+  const workflow = readFileSync(resolve(DesktopRoot, workflowPath), 'utf8')
+  assert.match(workflow, /^name: '\[DISABLED\]/mu, `${workflowPath} 必须明确标记为禁用`)
+  assert.match(workflow, /^on: \[\]$/mu, `${workflowPath} 不得保留触发器`)
+  assert.match(workflow, /^permissions: \{\}$/mu, `${workflowPath} 不得保留 GitHub 权限`)
+  assert.match(workflow, /^ {4}if: \$\{\{ false \}\}$/mu, `${workflowPath} 必须静态跳过`)
+  assert.doesNotMatch(workflow, /github\.|secrets\.|vars\.|uses:/u)
+}
 
 // 在独占临时 Git 仓库复现 clean checkout、PR 分叉以及真实删除/重命名；不启动编译器。
 const fixtureRoot = mkdtempSync(resolve(tmpdir(), 'velaros-typecheck-selection-'))

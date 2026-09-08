@@ -10,10 +10,9 @@ Desktop 的原生包只允许在对应平台的受控发布机上构建、签名
 - 每台发布机在上传自己的 immutable staged 回执后，使用同一 source commit 和同一 catalog
   attestation 身份在本地重新汇总当前已经就绪的平台。
 
-GitHub Actions 发布路线已关闭。.github/workflows/release.yml、
-.github/workflows/release-plugins.yml 和 .github/workflows/finalize-staged-release.yml
-均没有触发器；旧 scripts/publishing/dispatchReleaseCandidates.mjs 只会返回禁用错误。
-不得从 Actions 页面触发构建、上传或 catalog 汇总。
+仓库内所有 GitHub Actions 路线均为零权限、静态跳过的禁用哨兵；旧
+scripts/publishing/dispatchReleaseCandidates.mjs 只会返回禁用错误。构建、检查、上传和
+catalog 汇总统一从受控本机执行。
 
 公开候选仍托管在 VelarOS-AI/VelarOS-Releases。GitHub 只承担静态 Release API 与下载，
 不承担任何构建任务。Cloud 的 production current 切换是候选上传后的独立串行步骤。

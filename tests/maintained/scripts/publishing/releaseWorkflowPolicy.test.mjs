@@ -9,8 +9,11 @@ import { getFullRootScriptCommand } from '../../../../scripts/package-scripts/fu
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
 
-test('every GitHub Actions release route has no trigger', async () => {
+test('every GitHub Actions route is an inert local-only sentinel', async () => {
   for (const relativePath of [
+    '.github/workflows/nightly.yml',
+    '.github/workflows/pr.yml',
+    '.github/workflows/refresh-private-lock-self-hosted.yml',
     '.github/workflows/release.yml',
     '.github/workflows/release-plugins.yml',
     '.github/workflows/finalize-staged-release.yml',
@@ -18,7 +21,12 @@ test('every GitHub Actions release route has no trigger', async () => {
     const workflow = await readFile(resolve(repoRoot, relativePath), 'utf8')
     assert.match(workflow, /^name: '\[DISABLED\]/mu)
     assert.match(workflow, /^on: \[\]$/mu)
-    assert.doesNotMatch(workflow, /^ {2}workflow_dispatch:/mu)
+    assert.match(workflow, /^permissions: \{\}$/mu)
+    assert.match(workflow, /^ {4}if: \$\{\{ false \}\}$/mu)
+    assert.doesNotMatch(workflow, /workflow_dispatch:|schedule:|pull_request:|push:/u)
+    assert.doesNotMatch(workflow, /^\s*-?\s*uses:/mu)
+    assert.doesNotMatch(workflow, /\$\{\{\s*(?:secrets|vars)\./u)
+    assert.doesNotMatch(workflow, /^\s*runs-on:.*self-hosted/mu)
     assert.match(workflow, /本地|local/u)
   }
 })
