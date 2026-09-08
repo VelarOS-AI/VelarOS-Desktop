@@ -58,9 +58,9 @@ test('loads the local catalog signing identity from the dedicated Keychain entri
   const execute = async (command, args) => {
     calls.push([command, ...args])
     const service = args[args.indexOf('-s') + 1]
-    if (service.endsWith('.key-id')) return signing.keyId
-    if (service.endsWith('.private-key')) return signing.privateKey
-    if (service.endsWith('.public-key')) return signing.publicKey
+    if (service === 'com.velaros.release.attestation.key-id') return signing.keyId
+    if (service === 'com.velaros.release.attestation.private-key') return signing.privateKey
+    if (service === 'com.velaros.release.attestation.public-key') return signing.publicKey
     throw new Error('unexpected service')
   }
 
@@ -98,9 +98,9 @@ test('preflight uses only local credentials and the static Release API target', 
     if (key.includes('repo view VelarOS-AI/VelarOS-Releases')) return 'PUBLIC'
     if (key.includes('repo view --json nameWithOwner')) return 'VelarOS-AI/VelarOS-Desktop'
     if (key.includes('auth token')) return 'local-gh-token'
-    if (key.includes('velaros-release-attestation.key-id')) return signing.keyId
-    if (key.includes('velaros-release-attestation.private-key')) return signing.privateKey
-    if (key.includes('velaros-release-attestation.public-key')) return signing.publicKey
+    if (key.includes('com.velaros.release.attestation.key-id')) return signing.keyId
+    if (key.includes('com.velaros.release.attestation.private-key')) return signing.privateKey
+    if (key.includes('com.velaros.release.attestation.public-key')) return signing.publicKey
     return ''
   }
 

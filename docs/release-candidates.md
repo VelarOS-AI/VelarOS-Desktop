@@ -40,9 +40,9 @@ GitHub Actions 发布路线已关闭。.github/workflows/release.yml、
 - Developer ID Application 证书和与 Team ID 匹配的 provisioning profile；
 - notarytool Keychain profile，默认名称 velaros-notary；
 - Keychain account mac-local-release 下的三个 generic-password 条目：
-  - velaros-release-attestation.key-id
-  - velaros-release-attestation.private-key
-  - velaros-release-attestation.public-key
+  - com.velaros.release.attestation.key-id
+  - com.velaros.release.attestation.private-key
+  - com.velaros.release.attestation.public-key
 
 入口只从 Keychain 读取 catalog 密钥，并只把值注入本地 publisher 子进程。它不会读取
 GitHub Actions variable 或 secret。Release API token 默认来自 gh auth token。

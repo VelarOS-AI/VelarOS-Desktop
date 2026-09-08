@@ -17,9 +17,9 @@ const repositoryPattern = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u
 const defaultReleaseRepository = 'VelarOS-AI/VelarOS-Releases'
 const signingKeychainAccount = 'mac-local-release'
 const signingKeychainServices = Object.freeze({
-  keyId: 'velaros-release-attestation.key-id',
-  privateKey: 'velaros-release-attestation.private-key',
-  publicKey: 'velaros-release-attestation.public-key',
+  keyId: 'com.velaros.release.attestation.key-id',
+  privateKey: 'com.velaros.release.attestation.private-key',
+  publicKey: 'com.velaros.release.attestation.public-key',
 })
 const defaultCatalogPath = resolveGeneratedPath(
   repoRoot,
