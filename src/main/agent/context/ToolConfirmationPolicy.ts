@@ -16,7 +16,7 @@ function resolveApprovalRisk(options?: ToolConfirmationDecisionOptions): ToolApp
 }
 
 /** 风险类别标识；空白视作缺席。 */
-export function resolveConfirmationRiskScope(
+function resolveConfirmationRiskScope(
   options?: ToolConfirmationDecisionOptions
 ): Nullable<string> {
   const scope = options?.riskScope?.trim()
@@ -82,7 +82,7 @@ export function shouldAutoApproveToolConfirmation(input: {
 }
 
 /** 批准后是否把该风险类别记进会话（人工硬门与显式 rememberRiskScope:false 一律不记）。 */
-export function resolveRiskScopeToRemember(
+function resolveRiskScopeToRemember(
   options?: ToolConfirmationDecisionOptions
 ): Nullable<string> {
   if (options?.requireManualApproval || isFalse(options?.rememberRiskScope)) return null
