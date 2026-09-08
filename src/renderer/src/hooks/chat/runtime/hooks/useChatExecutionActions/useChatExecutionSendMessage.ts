@@ -183,7 +183,7 @@ interface ChatExecutionSendPorts {
   provideInput: typeof provideChatExecutionInput
 }
 
-export type ChatExecutionSendMessage = (
+type ChatExecutionSendMessage = (
   submission: ChatComposerSubmission,
   options?: { sessionId?: LooseOptional<string> }
 ) => Promise<boolean>

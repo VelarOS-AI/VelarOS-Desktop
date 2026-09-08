@@ -35,16 +35,16 @@
     "prepack": "node ../../scripts/build/buildPackageTopology.mjs --for @velaros/ipc"
   },
   "dependencies": {
-    "@velaros-ai/core": "^0.4.1",
+    "@velaros-ai/core": "^0.4.2",
     "zod": "^4.5.2"
   },
   "devDependencies": {
-    "@velaros-ai/agent": "^0.6.15",
-    "@velaros-ai/browser": "^0.2.19",
-    "@velaros-ai/memory": "^0.4.5",
-    "@velaros-ai/model": "0.6.2",
-    "@velaros-ai/project": "^2.0.14",
-    "@velaros-ai/system": "^1.1.13",
+    "@velaros-ai/agent": "^0.6.16",
+    "@velaros-ai/browser": "^0.2.20",
+    "@velaros-ai/memory": "^0.4.6",
+    "@velaros-ai/model": "0.6.3",
+    "@velaros-ai/project": "^2.0.15",
+    "@velaros-ai/system": "^1.1.15",
     "@types/node": "^26.4.0",
     "typescript": "^5.7.0"
   }

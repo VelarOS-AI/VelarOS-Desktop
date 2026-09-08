@@ -136,7 +136,7 @@ export function getRunMarkerTurnMeta(
   }
 }
 
-export function findLastAssistantMessage(
+function findLastAssistantMessage(
   session: ChatSession
 ): ChatSession['messages'][number] | undefined {
   for (let index = session.messages.length - 1; index >= 0; index -= 1) {

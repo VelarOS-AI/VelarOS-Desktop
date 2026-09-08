@@ -117,28 +117,6 @@ export function acknowledgeSessionHandoffSeed(targetMemberSessionId: string, see
   })
 }
 
-/** 认领并移除某个会话的转交种子；过期或不存在返回 null。 */
-export function takeSessionHandoffSeed(
-  targetMemberSessionId: string,
-  now = Date.now(),
-  maxAgeMs = DEFAULT_SEED_MAX_AGE_MS
-): Nullable<SessionHandoffSeed> {
-  const id = targetMemberSessionId.trim()
-  if (!id) return null
-
-  let taken: Nullable<SessionHandoffSeed> = null
-  sessionHandoffSeedStore.update((current) => {
-    const pruned = pruneStaleSeeds(current, now, maxAgeMs)
-    const seed = pruned[id]
-    if (!seed) return pruned
-
-    const { [id]: _removed, ...rest } = pruned
-    taken = now - seed.createdAt <= maxAgeMs ? seed : null
-    return rest
-  })
-  return taken
-}
-
 function pruneStaleSeeds(
   map: SessionHandoffSeedMap,
   now = Date.now(),

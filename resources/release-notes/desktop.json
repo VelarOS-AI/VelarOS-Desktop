@@ -3,6 +3,28 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.59",
+      "releasedAt": "2026-09-08",
+      "title": {
+        "zh": "Platform 0.6.32 兼容升级",
+        "en": "Platform 0.6.32 compatibility update"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "升级至 Platform 0.6.32 的最新运行时包，纳入项目事务状态、模型目录以及 Windows 本地进程与端口兼容修复。",
+          "原生安装包继续由对应平台的受控本机独立构建、签名、验证和发布。"
+        ],
+        "en": [
+          "Updated to the latest Platform 0.6.32 runtime packages, including project transaction state, model catalog, and Windows local process and port compatibility fixes.",
+          "Native installers continue to be built, signed, verified, and published independently on a controlled host for each platform."
+        ]
+      }
+    },
+    {
       "version": "0.1.58",
       "releasedAt": "2026-09-08",
       "title": {

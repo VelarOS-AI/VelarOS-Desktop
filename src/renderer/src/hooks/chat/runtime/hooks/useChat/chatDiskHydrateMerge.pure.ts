@@ -37,7 +37,7 @@ function shouldKeepInMemorySession(
   return inMemorySession.updatedAt > diskSession.updatedAt
 }
 
-export function mergeDiskSessionsPreservingInMemory(
+function mergeDiskSessionsPreservingInMemory(
   prev: ChatState,
   diskSessions: ChatSession[]
 ): ChatSession[] {
