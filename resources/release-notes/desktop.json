@@ -3,6 +3,28 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.60",
+      "releasedAt": "2026-09-08",
+      "title": {
+        "zh": "Platform 0.6.34 兼容升级",
+        "en": "Platform 0.6.34 compatibility update"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "升级至 Platform 0.6.34 的 System 1.1.16，避免 Windows 原生进程检查因 CIM 查询长时间挂起。",
+          "macOS 候选继续由受控 Mac 主机独立构建、签名、公证并发布。"
+        ],
+        "en": [
+          "Updated to System 1.1.16 from Platform 0.6.34 to prevent Windows native process inspection from hanging on CIM queries.",
+          "The macOS candidate continues to be built, signed, notarized, and published independently on a controlled Mac host."
+        ]
+      }
+    },
+    {
       "version": "0.1.59",
       "releasedAt": "2026-09-08",
       "title": {

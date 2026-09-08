@@ -44,7 +44,7 @@
     "@velaros-ai/memory": "^0.4.6",
     "@velaros-ai/model": "0.6.3",
     "@velaros-ai/project": "^2.0.15",
-    "@velaros-ai/system": "^1.1.15",
+    "@velaros-ai/system": "^1.1.16",
     "@types/node": "^26.4.0",
     "typescript": "^5.7.0"
   }
