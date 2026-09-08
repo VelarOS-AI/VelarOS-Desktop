@@ -3,6 +3,22 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.61",
+      "releasedAt": "2026-09-08",
+      "title": {
+        "zh": "Windows 发布收尾",
+        "en": "Windows release finalization"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": ["清理未使用的确认策略导出，并基于 Platform 0.6.34 完成 Windows 本地发布验证。"],
+        "en": ["Removed unused confirmation-policy exports and completed Windows local release validation on Platform 0.6.34."]
+      }
+    },
+    {
       "version": "0.1.60",
       "releasedAt": "2026-09-08",
       "title": {
