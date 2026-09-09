@@ -25,6 +25,7 @@ import { CloudSignInDialog } from '@/components/shell/sidebar/CloudSignInDialog'
 import { rendererIpc, rendererIpcAvailable } from '@/ipc'
 
 import {
+  buildManagedModelLabelIndex,
   type CloudAccountBridge,
   CloudAccountPreviewQueryKey,
   CloudAccountPreviewRewards,
@@ -124,10 +125,12 @@ export function CloudAccountProvider({
   const heartbeatTimers = useTimerScope('CloudAccountProvider.sessionHeartbeat')
   const [state, setState] = useState<CloudAccountState>({ status: 'loading' })
   const [signInDialogOpen, setSignInDialogOpen] = useState(false)
-  const pendingSignInRef = useRef<Nullable<{
-    readonly promise: Promise<boolean>
-    readonly resolve: (signedIn: boolean) => void
-  }>>(null)
+  const pendingSignInRef = useRef<
+    Nullable<{
+      readonly promise: Promise<boolean>
+      readonly resolve: (signedIn: boolean) => void
+    }>
+  >(null)
   const previewEnabled =
     import.meta.env.DEV &&
     new URLSearchParams(location.search).get(CloudAccountPreviewQueryKey) === 'active'
@@ -520,6 +523,20 @@ export function useCloudManagedModelConfigs(): readonly ManagedModelConfig[] {
   const { state } = useCloudAccount()
   return useMemo(
     () => (state.status === 'ready' ? getAuthorizedCloudManagedModels(state.snapshot) : []),
+    [state]
+  )
+}
+
+const EmptyManagedModelLabels: ReadonlyMap<string, string> = new Map()
+
+/** 托管模型 id → 展示名，供用量统计一类「只拿得到 id」的界面回译模型名。 */
+export function useCloudManagedModelLabels(): ReadonlyMap<string, string> {
+  const { state } = useCloudAccount()
+  return useMemo(
+    () =>
+      state.status === 'ready'
+        ? buildManagedModelLabelIndex(state.snapshot)
+        : EmptyManagedModelLabels,
     [state]
   )
 }

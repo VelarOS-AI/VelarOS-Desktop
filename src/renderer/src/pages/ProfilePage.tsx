@@ -35,7 +35,7 @@ import { getChatState } from '@hooks/chat/runtime/models/chatStore'
 import { getActiveSessionOrNull } from '@hooks/chat/state/session/chatSessionState'
 import { getPagePath } from '@utils/app/layout.utils'
 import { useI18n } from '@/i18n'
-import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
+import { useCloudAccount, useCloudManagedModelLabels } from '@/runtime/account/CloudAccountContext'
 import {
   formatAccountDate,
   getAuthorizedCloudManagedModels,
@@ -70,6 +70,7 @@ export default function ProfilePage(): ReactElement {
   const { locale, t } = useI18n()
   const { state, refresh, getRewards, openAccountPage } = useCloudAccount()
   const { catalog: pricingCatalog } = useModelPricing()
+  const modelLabels = useCloudManagedModelLabels()
   const sessions = useChatStore((store) => store.chat.sessions)
   const chatSessionList = useChatSessionList()
   const hydrated = useChatStore((store) => store.diskSessionHydrated)
@@ -218,8 +219,9 @@ export default function ProfilePage(): ReactElement {
         minimumDate,
         now,
         pricingCatalog,
+        modelLabels,
       }),
-    [locale, minimumDate, now, pricingCatalog, sessions]
+    [locale, minimumDate, modelLabels, now, pricingCatalog, sessions]
   )
 
   if (state.status === 'loading')

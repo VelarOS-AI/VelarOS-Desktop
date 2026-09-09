@@ -182,6 +182,37 @@ export function getAuthorizedCloudManagedModel(
   )
 }
 
+/**
+ * 托管模型 id → 展示名。
+ *
+ * Cloud 下发的托管模型 id 是不透明串（形如 `Z3B0LTUuNi1zb2w`），只有 `label` 是人读得懂的名字；
+ * 用量遥测里落的是 id，界面必须回译，否则「常用模型」会显示成一串编码。
+ *
+ * 这里**不按授权/在线状态过滤**：历史用量里的模型可能早就停用或掉出目录了，名字照样得显示得出来。
+ */
+export function buildManagedModelLabelIndex(
+  snapshot: CloudAccountSnapshot
+): ReadonlyMap<string, string> {
+  const labels = new Map<string, string>()
+  const collect = (entries: ReadonlyArray<{ id: string; label: string }>): void => {
+    for (const entry of entries) {
+      const label = entry.label.trim()
+      if (label && !labels.has(entry.id)) labels.set(entry.id, label)
+    }
+  }
+
+  const configs = [...(snapshot.managedModels ?? []), snapshot.managedModel].filter(
+    (config): config is ManagedModelConfig => !!config
+  )
+  for (const config of configs) {
+    collect(config.models)
+    // Velar 托管的真实可选模型挂在路由策略里，顶层 `models` 只有一个 `velar/auto` 门面。
+    if (config.providerId === 'velar') collect(config.routePolicy.models)
+  }
+
+  return labels
+}
+
 /** Velar 模型服务的授权真值只来自 Cloud 返回的托管模型配置。 */
 export function isVelarModelServiceAuthorized(snapshot: CloudAccountSnapshot): boolean {
   return !!getAuthorizedCloudManagedModel(snapshot, 'velar')

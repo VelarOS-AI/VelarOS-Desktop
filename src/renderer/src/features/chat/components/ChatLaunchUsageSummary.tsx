@@ -5,6 +5,7 @@ import { useChatStore } from '@hooks/chat/runtime/models/chatStore'
 import { useI18n } from '@/i18n'
 import type { TokenUsageBucket } from '@/pages/tokenUsagePage.model'
 import { buildTokenUsageOverview, formatLocalDateInput } from '@/pages/tokenUsagePage.model'
+import { useCloudManagedModelLabels } from '@/runtime/account/CloudAccountContext'
 import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'
 
 import styles from '@/styles/features/chat/ChatEmptyPlaceholder.module.css'
@@ -87,6 +88,7 @@ function createWeekdayLabels(locale: string): string[] {
 export function ChatLaunchUsageSummary(): ReactElement {
   const { locale, t } = useI18n()
   const { catalog: pricingCatalog } = useModelPricing()
+  const modelLabels = useCloudManagedModelLabels()
   const sessions = useChatStore((state) => state.chat.sessions)
   const hydrated = useChatStore((state) => state.diskSessionHydrated)
   const [now] = useState(Date.now)
@@ -98,8 +100,9 @@ export function ChatLaunchUsageSummary(): ReactElement {
         locale,
         now,
         pricingCatalog,
+        modelLabels,
       }),
-    [locale, now, pricingCatalog, sessions]
+    [locale, modelLabels, now, pricingCatalog, sessions]
   )
   const calendarRows = useMemo(() => buildCalendarRows(overview.buckets), [overview.buckets])
   const weekdayLabels = useMemo(() => createWeekdayLabels(locale), [locale])

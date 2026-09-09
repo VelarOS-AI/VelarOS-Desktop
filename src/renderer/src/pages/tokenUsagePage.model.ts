@@ -310,7 +310,8 @@ function resolveUsageRecord(
   session: TokenUsageSourceSession,
   usage: StreamUsageTelemetryPayload,
   locale: AppLocale,
-  pricingCatalog?: LooseOptional<ModelPricingCatalog>
+  pricingCatalog?: LooseOptional<ModelPricingCatalog>,
+  modelLabels?: LooseOptional<ReadonlyMap<string, string>>
 ): Nullable<ResolvedUsageRecord> {
   if (!Number.isFinite(usage.timestamp) || usage.timestamp < 0) return null
 
@@ -347,7 +348,8 @@ function resolveUsageRecord(
     timestamp: usage.timestamp,
     provider: resolvedModel.providerLabel,
     model: resolvedModel.model,
-    label: formatModelLabel(resolvedModel.model, locale),
+    // 托管模型落在遥测里的是不透明 id，只有目录里的 label 是人读得懂的名字；查不到才回落到 id 美化。
+    label: modelLabels?.get(resolvedModel.model) ?? formatModelLabel(resolvedModel.model, locale),
     inputTokens,
     outputTokens,
     totalTokens,
@@ -421,6 +423,8 @@ export function buildTokenUsageOverview(input: {
   minimumDate?: string
   now?: number
   pricingCatalog?: LooseOptional<ModelPricingCatalog>
+  /** 托管模型 id → 展示名；缺席时模型名回落到 id 美化。 */
+  modelLabels?: LooseOptional<ReadonlyMap<string, string>>
 }): TokenUsageOverview {
   const now = input.now ?? Date.now()
   const range = resolveRange(input.selection, now, input.minimumDate)
@@ -436,7 +440,13 @@ export function buildTokenUsageOverview(input: {
   input.sessions.forEach((session) => {
     session.runtime.usageTelemetry.forEach((usage) => {
       if (usage.timestamp < range.start.getTime() || usage.timestamp > range.end.getTime()) return
-      const record = resolveUsageRecord(session, usage, input.locale, input.pricingCatalog)
+      const record = resolveUsageRecord(
+        session,
+        usage,
+        input.locale,
+        input.pricingCatalog,
+        input.modelLabels
+      )
       if (!record) return
 
       inputTokens += record.inputTokens

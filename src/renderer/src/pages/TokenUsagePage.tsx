@@ -27,7 +27,7 @@ import { SegmentedControl } from '@velaros-ai/ui/primitives/forms/SegmentedContr
 
 import { useChatStore } from '@hooks/chat/runtime/models/chatStore'
 import { useI18n } from '@/i18n'
-import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
+import { useCloudAccount, useCloudManagedModelLabels } from '@/runtime/account/CloudAccountContext'
 import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'
 
 import {
@@ -318,6 +318,7 @@ export default function TokenUsagePage(): ReactElement {
   const { locale, t } = useI18n()
   const { state: accountState } = useCloudAccount()
   const { catalog: pricingCatalog } = useModelPricing()
+  const modelLabels = useCloudManagedModelLabels()
   const sessions = useChatStore((state) => state.chat.sessions)
   const hydrated = useChatStore((state) => state.diskSessionHydrated)
   const [now] = useState(Date.now)
@@ -340,8 +341,9 @@ export default function TokenUsagePage(): ReactElement {
         minimumDate,
         now,
         pricingCatalog,
+        modelLabels,
       }),
-    [locale, minimumDate, now, pricingCatalog, rangeSelection, sessions]
+    [locale, minimumDate, modelLabels, now, pricingCatalog, rangeSelection, sessions]
   )
   const rangeOptions: Array<{ value: TokenUsageRangeMode; label: string }> = [
     { value: 'day', label: t('account.tokenUsageDay') },
