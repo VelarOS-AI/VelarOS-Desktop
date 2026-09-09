@@ -3,6 +3,28 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.63",
+      "releasedAt": "2026-09-09",
+      "title": {
+        "zh": "菜单面板与用量显示修复",
+        "en": "Menu panel and usage display fixes"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "重做「⋯」菜单里的「上下文来源」与「任务授权」面板：补齐分组、开关与滚动结构，面板不再压住菜单。",
+          "「本月使用概览」的常用模型显示真实模型名，不再是一串编码。"
+        ],
+        "en": [
+          "Reworked the context sources and task approvals panels in the overflow menu with proper grouping, toggles, and scrolling, and they no longer cover the menu.",
+          "The monthly usage overview now shows the real model name instead of an encoded id."
+        ]
+      }
+    },
+    {
       "version": "0.1.62",
       "releasedAt": "2026-09-08",
       "title": {
