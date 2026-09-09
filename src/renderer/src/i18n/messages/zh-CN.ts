@@ -1746,5 +1746,6 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     revoked: '已收回',
     revoke: '收回授权',
     clearDenial: '允许重新申请',
+    mainAgent: '主 Agent',
   },
 })

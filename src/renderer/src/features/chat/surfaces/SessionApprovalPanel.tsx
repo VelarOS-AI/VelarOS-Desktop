@@ -81,48 +81,94 @@ export function SessionApprovalPanel({ sessionId }: { sessionId: string }): Reac
 
   const visibleRecords = owner === sessionId ? records : []
   const visibleError = owner === sessionId ? error : null
+  const title = t('taskApproval.title')
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
+      {/*
+        触发器是溢出菜单里的一行；面板往左弹（side="left"），否则会盖住把它叫出来的那张菜单。
+      */}
       <PopoverAnchor asChild>
-        <button type="button" role="menuitem" onClick={() => setOpen(!open)}>
+        <button
+          type="button"
+          role="menuitem"
+          title={title}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          data-active={open}
+          onClick={() => setOpen(!open)}
+        >
           <ShieldCheckIcon size={17} />
-          <span>{t('taskApproval.title')}</span>
+          <span>{title}</span>
         </button>
       </PopoverAnchor>
-      <PopoverContent align="end" className={styles.panel}>
-        <h3>{t('taskApproval.title')}</h3>
-        <p>{t('taskApproval.description')}</p>
-        {visibleError && <p role="alert">{visibleError}</p>}
-        {loading && <p role="status">{t('taskApproval.loading')}</p>}
-        {!loading && visibleRecords.length === 0 && <p>{t('taskApproval.empty')}</p>}
-        <ul className={styles.list}>
-          {visibleRecords.map((record) => (
-            <li key={record.id} className={styles.record}>
-              <strong>{record.label}</strong>
-              {record.target && <pre>{record.target}</pre>}
-              <span>{t(`taskApproval.${record.status}`)}</span>
-              <span>
-                {record.requester?.label ??
-                  record.requester?.agentId ??
-                  t('taskApproval.mainAgent')}
-              </span>
-              {record.reason && <p>{record.reason}</p>}
-              {record.status !== 'revoked' && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={pending !== null}
-                  onClick={() => void revoke(record.id)}
-                >
-                  {t(
-                    record.status === 'denied' ? 'taskApproval.clearDenial' : 'taskApproval.revoke'
-                  )}
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
+      <PopoverContent
+        side="left"
+        align="start"
+        sideOffset={8}
+        widthStrategy="content"
+        className={styles.popover}
+      >
+        <section className={styles.panel} aria-busy={loading}>
+          <header className={styles.header}>
+            <h2 className={styles.title}>{title}</h2>
+          </header>
+
+          <div className={styles.body}>
+            <p className={styles.description}>{t('taskApproval.description')}</p>
+            {loading && (
+              <p className={styles.state} role="status">
+                {t('taskApproval.loading')}
+              </p>
+            )}
+            {!loading && visibleRecords.length === 0 && (
+              <p className={styles.state}>{t('taskApproval.empty')}</p>
+            )}
+            {visibleRecords.length > 0 && (
+              <ul className={styles.list}>
+                {visibleRecords.map((record) => (
+                  <li key={record.id} className={styles.record}>
+                    <div className={styles.recordHeader}>
+                      <strong className={styles.recordLabel}>{record.label}</strong>
+                      <span className={styles.status} data-status={record.status}>
+                        {t(`taskApproval.${record.status}`)}
+                      </span>
+                    </div>
+                    {record.target && <pre className={styles.target}>{record.target}</pre>}
+                    <p className={styles.meta}>
+                      {record.requester?.label ??
+                        record.requester?.agentId ??
+                        t('taskApproval.mainAgent')}
+                    </p>
+                    {record.reason && <p className={styles.meta}>{record.reason}</p>}
+                    {record.status !== 'revoked' && (
+                      <div className={styles.actions}>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={pending !== null}
+                          onClick={() => void revoke(record.id)}
+                        >
+                          {t(
+                            record.status === 'denied'
+                              ? 'taskApproval.clearDenial'
+                              : 'taskApproval.revoke'
+                          )}
+                        </Button>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {visibleError && (
+            <p className={styles.error} role="alert">
+              {visibleError}
+            </p>
+          )}
+        </section>
       </PopoverContent>
     </Popover>
   )

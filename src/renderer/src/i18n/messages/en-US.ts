@@ -1855,5 +1855,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     revoked: 'Revoked',
     revoke: 'Revoke permission',
     clearDenial: 'Allow another request',
+    mainAgent: 'Main agent',
   },
 })

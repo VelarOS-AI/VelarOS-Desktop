@@ -1,0 +1,141 @@
+/*
+  「上下文来源」浮层：上半段是**本轮实际参考了什么**（只读回执），
+  下半段是**自动附加开关**（可操作）。两段必须有可见的分组边界——
+  没有分组时整张面板读起来就是一串并排的短句，看不出哪句是状态、哪句是开关。
+
+  面板结构与「长期指令」记账本对齐（头部 / 可滚动主体 / 底部错误条），
+  这样溢出菜单里弹出的几张面板是同一种东西的不同内容，而不是几种控件。
+*/
+
+.popover {
+  width: min(360px, calc(100vw - 32px));
+  padding: 0;
+  overflow: hidden;
+}
+
+.panel {
+  display: grid;
+  max-height: min(520px, calc(100vh - 92px));
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 15px 16px 13px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+}
+
+.title {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 20px;
+}
+
+.body {
+  display: grid;
+  min-height: 0;
+  align-content: start;
+  gap: 16px;
+  padding: 13px 16px 15px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.section {
+  display: grid;
+  gap: 8px;
+}
+
+.sectionTitle {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 16px;
+}
+
+/* 已参考的来源是一组短标签，横向排比逐行列出更省高度，也更像「清单回执」。 */
+.usedList {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+}
+
+.usedItem {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+  padding: 3px 8px;
+  color: color-mix(in srgb, var(--foreground) 88%, var(--muted-foreground));
+  background: var(--muted);
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.sourceList {
+  display: grid;
+  margin: 0 -6px;
+  padding: 0;
+  gap: 1px;
+  list-style: none;
+}
+
+.sourceRow {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-radius: 7px;
+  padding: 5px 6px 5px 8px;
+}
+
+.sourceRow:hover {
+  background: color-mix(in srgb, var(--muted) 62%, transparent);
+}
+
+.sourceName {
+  min-width: 0;
+  color: var(--foreground);
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+/* 暂停的来源压暗名字：开关本身已经关了，名字再跟着退到次要色，一眼能扫出哪几路停了。 */
+.sourceRow[data-paused='true'] .sourceName {
+  color: var(--muted-foreground);
+}
+
+.hint {
+  margin: 2px 0 0;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.error {
+  margin: 0;
+  padding: 8px 16px 10px;
+  color: var(--destructive);
+  border-top: 1px solid color-mix(in srgb, var(--destructive) 20%, transparent);
+  background: color-mix(in srgb, var(--destructive) 5%, transparent);
+  font-size: 11px;
+  line-height: 16px;
+}

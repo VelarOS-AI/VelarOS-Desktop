@@ -1,34 +1,157 @@
+/*
+  「任务授权」浮层：与「上下文来源」「长期指令」同一套面板骨架
+  （头部 / 可滚动主体 / 底部错误条），因为它们是同一张溢出菜单里弹出的三张面板。
+
+  每条授权是一张小卡：动作名 + 状态标签在一行，命令原文单独成块（等宽、可滚），
+  发起方与理由退到次要色。原来全靠默认标签样式堆叠，读起来分不出哪段是命令、哪段是解释。
+*/
+
+.popover {
+  width: min(420px, calc(100vw - 32px));
+  padding: 0;
+  overflow: hidden;
+}
+
 .panel {
-  width: min(440px, calc(100vw - 32px));
-  max-height: min(580px, 75vh);
-  overflow: auto;
-  padding: 16px;
+  display: grid;
+  max-height: min(560px, calc(100vh - 92px));
+  grid-template-rows: auto minmax(0, 1fr) auto;
 }
-.panel h3 {
-  margin: 0 0 8px;
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 15px 16px 13px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+}
+
+.title {
+  margin: 0;
+  color: var(--foreground);
   font-size: 14px;
+  font-weight: 650;
+  line-height: 20px;
 }
-.panel p {
-  margin: 6px 0;
+
+.body {
+  display: grid;
+  min-height: 0;
+  align-content: start;
+  gap: 12px;
+  padding: 12px 16px 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.description {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.state {
+  margin: 0;
+  padding: 6px 0 2px;
+  color: var(--muted-foreground);
   font-size: 12px;
+  line-height: 18px;
 }
+
 .list {
   display: grid;
-  gap: 12px;
+  margin: 0;
   padding: 0;
+  gap: 10px;
   list-style: none;
 }
+
 .record {
   display: grid;
   gap: 6px;
-  padding-top: 10px;
-  border-top: 1px solid currentColor;
-  font-size: 12px;
+  border: 1px solid color-mix(in srgb, var(--border) 58%, transparent);
+  border-radius: 9px;
+  padding: 10px 11px 11px;
 }
-.record pre {
-  white-space: pre-wrap;
+
+.recordHeader {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.recordLabel {
+  min-width: 0;
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 18px;
   overflow-wrap: anywhere;
+}
+
+.status {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  border-radius: 5px;
+  padding: 2px 6px;
+  color: var(--muted-foreground);
+  background: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 14px;
+}
+
+.status[data-status='approved'] {
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+
+.status[data-status='denied'] {
+  color: var(--destructive);
+  background: color-mix(in srgb, var(--destructive) 9%, transparent);
+}
+
+.target {
+  max-height: 108px;
   margin: 0;
-  max-height: 120px;
+  border-radius: 6px;
+  padding: 6px 8px;
+  color: color-mix(in srgb, var(--foreground) 84%, var(--muted-foreground));
+  background: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: pre-wrap;
   overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+
+.meta {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 1px;
+}
+
+.error {
+  margin: 0;
+  padding: 8px 16px 10px;
+  color: var(--destructive);
+  border-top: 1px solid color-mix(in srgb, var(--destructive) 20%, transparent);
+  background: color-mix(in srgb, var(--destructive) 5%, transparent);
+  font-size: 11px;
+  line-height: 16px;
 }
