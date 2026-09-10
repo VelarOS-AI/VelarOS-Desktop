@@ -39,7 +39,7 @@
     "zod": "^4.5.2"
   },
   "devDependencies": {
-    "@velaros-ai/agent": "^0.6.17",
+    "@velaros-ai/agent": "^0.6.18",
     "@velaros-ai/browser": "^0.2.20",
     "@velaros-ai/memory": "^0.4.6",
     "@velaros-ai/model": "0.6.3",
