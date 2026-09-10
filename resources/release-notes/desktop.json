@@ -3,6 +3,32 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.65",
+      "releasedAt": "2026-09-10",
+      "title": {
+        "zh": "子 Agent 模型与对话状态修复",
+        "en": "Sub-agent model and conversation status fixes"
+      },
+      "added": {
+        "zh": [
+          "主 Agent 派出子 Agent 时，可以指定当前模型厂商下已配置的任意模型；不指定时沿用主模型。"
+        ],
+        "en": [
+          "When the main agent dispatches a sub-agent, it can pick any configured model from the current provider; otherwise the sub-agent uses the main model."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "子 Agent 不再一派发就报「模型 selection.provider 必须显式提供」。",
+          "发出新一轮消息后，运行状态显示在新消息下方，不再先出现在上一轮回复里。"
+        ],
+        "en": [
+          "Sub-agents no longer fail on dispatch with a missing model provider error.",
+          "After you send a new message, the run status appears below it instead of briefly showing on the previous reply."
+        ]
+      }
+    },
+    {
       "version": "0.1.64",
       "releasedAt": "2026-09-10",
       "title": {
