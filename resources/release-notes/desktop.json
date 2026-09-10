@@ -3,6 +3,32 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.64",
+      "releasedAt": "2026-09-10",
+      "title": {
+        "zh": "代码块与对话状态修复",
+        "en": "Code block and conversation status fixes"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "回复输出过程中代码块不再反复刷新：点开的代码块保持展开，页面不再抖动。",
+          "短代码块直接完整显示，只有超过高度上限的代码块才显示展开箭头。",
+          "鼠标停在代码块或表格上时，页面可以正常滚动。",
+          "模型长时间思考时显示「思考中」，只有真正断网重试时才显示「重连中」。"
+        ],
+        "en": [
+          "Code blocks no longer refresh repeatedly while a reply streams, so an expanded block stays open and the page stops jumping.",
+          "Short code blocks are shown in full; the expand arrow only appears when a block exceeds the height limit.",
+          "The page now scrolls normally while the pointer is over a code block or table.",
+          "Long model pauses now show “Thinking”; “Reconnecting” only appears when a real network retry happens."
+        ]
+      }
+    },
+    {
       "version": "0.1.63",
       "releasedAt": "2026-09-09",
       "title": {
