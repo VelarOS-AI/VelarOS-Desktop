@@ -17,6 +17,10 @@ mock.module('../../../../../src/main/ipc/Base', () => ({
     }
   },
 }))
+// Ipc 还会经 TypedIpc 广播回合上下文变化；那条路径直接取 electron 的 ipcMain，测试进程里没有。
+mock.module('../../../../../src/main/ipc/TypedIpc', () => ({
+  typedIpc: { main: { handle() {}, on() {} }, renderer: { send() {}, broadcast() {} } },
+}))
 
 const { MemoryIpc } = await import('../../../../../src/mods/memory/main/Ipc')
 
