@@ -8,7 +8,11 @@ import {
   isUndefined,
   toNullable,
 } from '@velaros-ai/core'
-import { buildFileDiffSummary, type FileDiffSummary } from '@velaros-ai/ui/conversation'
+import {
+  buildFileDiffSummary,
+  buildFileDiffSummaryFromUnifiedPatch,
+  type FileDiffSummary,
+} from '@velaros-ai/ui/conversation'
 
 import type { DesktopProjectFileChangePreviewResult } from '@velaros/ipc'
 import type { ProjectCheckpointFileDiff } from '@velaros/ipc'
@@ -352,80 +356,5 @@ export function buildMessageFileChangeSummaryModel(
     changeIds,
     totalAdded: entries.reduce((total, entry) => total + entry.added, 0),
     totalRemoved: entries.reduce((total, entry) => total + entry.removed, 0),
-  }
-}
-
-function buildFileDiffSummaryFromUnifiedPatch(
-  patch: string,
-  options: {
-    additions: number
-    deletions: number
-    binary: boolean
-  }
-): FileDiffSummary {
-  if (options.binary)
-    return {
-      added: options.additions,
-      removed: options.deletions,
-      rows: [
-        {
-          kind: 'context',
-          oldLineNumber: null,
-          newLineNumber: null,
-          text: 'Binary file changed',
-        },
-      ],
-    }
-
-  const rows: FileDiffSummary['rows'] = []
-  let oldLineNumber = 0
-  let newLineNumber = 0
-
-  for (const rawLine of patch.split(/\r?\n/u)) {
-    const hunkMatch = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/u.exec(rawLine)
-    if (hunkMatch) {
-      oldLineNumber = +hunkMatch[1]
-      newLineNumber = +hunkMatch[2]
-      continue
-    }
-
-    if (oldLineNumber <= 0 && newLineNumber <= 0) continue
-    if (rawLine.startsWith('+++') || rawLine.startsWith('---')) continue
-
-    if (rawLine.startsWith('+')) {
-      rows.push({
-        kind: 'add',
-        oldLineNumber: null,
-        newLineNumber: newLineNumber++,
-        text: rawLine.slice(1),
-      })
-      continue
-    }
-
-    if (rawLine.startsWith('-')) {
-      rows.push({
-        kind: 'remove',
-        oldLineNumber: oldLineNumber++,
-        newLineNumber: null,
-        text: rawLine.slice(1),
-      })
-      continue
-    }
-
-    if (rawLine.startsWith('\\')) continue
-
-    const contextText = rawLine.startsWith(' ') ? rawLine.slice(1) : rawLine
-    rows.push({
-      kind: 'context',
-      oldLineNumber: oldLineNumber++,
-      newLineNumber: newLineNumber++,
-      text: contextText,
-    })
-  }
-
-  return {
-    added: rows.filter((row) => row.kind === 'add').length || options.additions,
-    removed: rows.filter((row) => row.kind === 'remove').length || options.deletions,
-    rows,
   }
 }
