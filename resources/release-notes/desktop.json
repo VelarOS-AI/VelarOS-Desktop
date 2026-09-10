@@ -3,6 +3,28 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.66",
+      "releasedAt": "2026-09-10",
+      "title": {
+        "zh": "本轮改动卡修复",
+        "en": "Run change card fixes"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "「本轮改动」卡里，以 `--` 或 `++` 开头的增删行（例如 SQL 注释）不再被漏掉。",
+          "同一个文件相隔较远的两处改动之间，会折叠显示中间未改动的行数，不再首尾相接。"
+        ],
+        "en": [
+          "The run change card no longer drops added or removed lines that start with `--` or `++`, such as SQL comments.",
+          "Separate changes in the same file now show a folded count of the unchanged lines between them instead of running together."
+        ]
+      }
+    },
+    {
       "version": "0.1.65",
       "releasedAt": "2026-09-10",
       "title": {
