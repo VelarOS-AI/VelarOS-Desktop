@@ -8,14 +8,19 @@ import {
   type SubAgentTypeDescriptor,
   type SubAgentTypeProvider,
   type TeamModelRoutingPort,
+  type TeamSelectableModel,
 } from '@velaros-ai/agent'
 import type {
   AgentSurfaceId,
   ToolCategoryDefinition,
   ToolCategoryId,
 } from '@velaros-ai/agent/protocol'
+import { isEmpty, Log } from '@velaros-ai/core'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
+import type { ChatProviderId } from '@velaros-ai/model'
 import type { ModelRuntimeComposition } from '@velaros-ai/model/node'
+
+import type { CloudAccountSnapshot } from '@velaros/ipc'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { resolveWorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
@@ -521,10 +526,74 @@ class DesktopSubAgentTypeProvider implements SubAgentTypeProvider {
   }
 }
 
-/** 把 Desktop 当前模型选择适配成 Kernel 的同步团队路由端口。 */
+/** 读模型选择里的字符串字段；选择是产品自有形状，经 IPC 过来时按不透明值对待。 */
+function readSelectionString(record: Nullable<Record<string, unknown>>, key: string): string {
+  const value = record?.[key]
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+/**
+ * 可选模型目录缓存几分钟：调度器每次派发子 Agent 都会问一次（沿用主模型时也要把可选项回报给
+ * 主 Agent），而厂商目录的 `listProviderModels` 每次都强制刷新远端 /models。读失败（null）不缓存。
+ */
+const SelectableModelCatalogTtlMs = 5 * 60 * 1000
+
+function createSelectableModelCatalogCache(): (
+  key: string,
+  load: () => Promise<Nullable<TeamSelectableModel[]>>
+) => Promise<Nullable<TeamSelectableModel[]>> {
+  const entries = new Map<
+    string,
+    { expiresAt: number; models: Promise<Nullable<TeamSelectableModel[]>> }
+  >()
+  return (key, load) => {
+    const cached = entries.get(key)
+    if (cached && cached.expiresAt > Date.now()) return cached.models
+    const models = load()
+    entries.set(key, { expiresAt: Date.now() + SelectableModelCatalogTtlMs, models })
+    void models.then((resolved) => {
+      if (!resolved && entries.get(key)?.models === models) entries.delete(key)
+    })
+    return models
+  }
+}
+
+/**
+ * 托管厂商在账户快照里下发的可用模型——与聊天输入框的托管模型选择器同一来源。
+ * Velar 走路由策略里的具体模型（外加 Velar Auto），Velar Dev 走 Cloud 动态目录。
+ */
+function listManagedSelectableModels(
+  snapshot: Nullable<CloudAccountSnapshot>,
+  providerId: 'velar' | 'velar-dev'
+): Nullable<TeamSelectableModel[]> {
+  const config = snapshot?.managedModels?.find((entry) => entry.providerId === providerId)
+  if (!config?.enabled) return null
+  const models =
+    config.providerId === 'velar'
+      ? [
+          ...config.models.map(({ id, label }) => ({ id, label })),
+          ...config.routePolicy.models
+            .filter((model) => model.status === 'available')
+            .map(({ id, label }) => ({ id, label })),
+        ]
+      : config.models
+          .filter((model) => model.status === 'available')
+          .map(({ id, label }) => ({ id, label }))
+  return isEmpty(models) ? null : models
+}
+
+/**
+ * 把 Desktop 当前模型选择适配成 Kernel 的团队路由端口。
+ *
+ * 子 Agent 默认沿用主模型；主 Agent 用 `agent:dispatch.model` 指定时，可选范围是主模型所在厂商下
+ * 宿主已配置可用的模型（与聊天输入框的模型选择器同一来源）。自定义端点接受任意模型 id，
+ * 拿不到目录（未登录、目录请求失败）时也返回 null——调度器据此按原样透传指定值。
+ */
 function createDesktopTeamModelRoutingPort(
-  modelRuntime: ModelRuntimeComposition
+  modelRuntime: ModelRuntimeComposition,
+  readCloudAccountSnapshot: () => Nullable<CloudAccountSnapshot> = () => null
 ): TeamModelRoutingPort {
+  const cachedCatalog = createSelectableModelCatalogCache()
   return {
     resolve: ({ selection, workerType, category }) => {
       const record = asRecord(selection)
@@ -540,6 +609,38 @@ function createDesktopTeamModelRoutingPort(
         },
         trace: { source: 'desktop-current-selection', workerType, category, providerId, model },
       }
+    },
+    listSelectableModels: async (selection) => {
+      const record = asRecord(selection)
+      const provider = readSelectionString(record, 'provider')
+      if (!provider || provider === 'custom') return null
+      if (provider === 'velar' || provider === 'velar-dev')
+        return listManagedSelectableModels(readCloudAccountSnapshot(), provider)
+
+      const apiKey = readSelectionString(record, 'apiKey')
+      const baseURL = readSelectionString(record, 'baseURL')
+      return cachedCatalog(JSON.stringify([provider, baseURL, apiKey]), async () => {
+        const catalog = await modelRuntime.providerModelCatalogService
+          ?.listProviderModels({
+            provider: provider as ChatProviderId,
+            apiKey,
+            baseURL,
+            defaultModel: readSelectionString(record, 'model'),
+            purpose: 'chat',
+          })
+          .catch((error: unknown) => {
+            // 目录读不到不拦派发：返回 null 让调度器按原样透传主 Agent 指定的模型。
+            Log.tag('DesktopTeamModelRouting').warn('读取子 Agent 可选模型目录失败', {
+              provider,
+              error: String(error),
+            })
+            return null
+          })
+        const models = (catalog?.models ?? [])
+          .filter((entry) => entry.available !== false)
+          .map(({ id, label }) => ({ id, label }))
+        return isEmpty(models) ? null : models
+      })
     },
   }
 }

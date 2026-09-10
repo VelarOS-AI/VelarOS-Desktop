@@ -39,6 +39,7 @@ import type { ModelRuntimeComposition } from '@velaros-ai/model/node'
 import { BrowserWindow, dialog } from 'electron'
 
 import {
+  type CloudAccountSnapshot,
   type DesktopBrowserSiteChangedEvent,
   type DesktopBrowserViewportChangedEvent,
   type DesktopProjectRootsChangedEvent,
@@ -155,7 +156,9 @@ function createExecutionRuntime(
    */
   agentModSeams?: AgentModSeamDispatcher,
   getAgentModSurface: () => Nullable<AgentModSurfaceSnapshot> = () => null,
-  isPromptFeatureAvailable: (feature: ChatPromptFeatureId) => boolean = () => false
+  isPromptFeatureAvailable: (feature: ChatPromptFeatureId) => boolean = () => false,
+  /** 当前账户快照：托管厂商（Velar / Velar Dev）供子 Agent 选用的模型目录只在这里。 */
+  readCloudAccountSnapshot: () => Nullable<CloudAccountSnapshot> = () => null
 ): ExecutionRuntime {
   const executionLimits = resolveAgentExecutionLimits(readAgentExecutionLimitOverrides())
   // 提示词段注册表显式持有（等价于 ContextBuilder 的默认注册表），供 mod 装载后追加声明段。
@@ -334,7 +337,9 @@ function createExecutionRuntime(
       base: entry.base,
     })),
   ]
-  const modelRouter = new TeamModelRouter(createDesktopTeamModelRoutingPort(modelRuntime))
+  const modelRouter = new TeamModelRouter(
+    createDesktopTeamModelRoutingPort(modelRuntime, readCloudAccountSnapshot)
+  )
   const writeLeaseCoordinator = new WriteLeaseCoordinator()
   const guidanceRelayRegistry = new SubAgentGuidanceRelayRegistry()
   const guidanceRelayService = new SubAgentGuidanceRelayService(

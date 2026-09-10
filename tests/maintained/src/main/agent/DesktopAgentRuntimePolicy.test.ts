@@ -6,6 +6,9 @@ import {
   resolveCapabilityCategoryDefinitions,
 } from '@velaros-ai/agent'
 import type { ToolCategoryDefinition } from '@velaros-ai/agent/protocol'
+import type { ModelRuntimeComposition } from '@velaros-ai/model/node'
+
+import type { CloudAccountSnapshot } from '@velaros/ipc'
 
 import {
   expandDesktopAgentSurfaceAllowedCategories,
@@ -15,7 +18,10 @@ import { resolveDesktopToolResidency } from '../../../../../src/main/agent/Deskt
 import { resolveUnattendedRunToolPolicy } from '../../../../../src/main/agent/unattended/UnattendedTaskToolPolicy'
 import { DesktopWorkspacePromptContributor } from '../../../../../src/main/agent/DesktopWorkspacePromptContributor'
 import { DesktopWorkspaceIntentClassifier } from '../../../../../src/main/agent/DesktopWorkspaceIntentClassifier'
-import { createDesktopAgentCapabilityPorts } from '../../../../../src/main/agent/DesktopAgentRuntimePolicy'
+import {
+  createDesktopAgentCapabilityPorts,
+  createDesktopTeamModelRoutingPort,
+} from '../../../../../src/main/agent/DesktopAgentRuntimePolicy'
 
 function modSurface(): AgentModSurfaceSnapshot {
   return {
@@ -244,4 +250,98 @@ void test('uses the active Mod definition when a built-in host category has the 
     createDesktopAgentCapabilityPorts(() => surface)
   )
   assert.deepEqual(definitions.web, web)
+})
+
+void describe('Desktop sub-agent model routing', () => {
+  const catalogRuntime = (
+    listProviderModels: (request: { provider: string; apiKey: string }) => Promise<unknown>
+  ): ModelRuntimeComposition =>
+    ({ providerModelCatalogService: { listProviderModels } }) as unknown as ModelRuntimeComposition
+
+  void test('offers the configured models of the main model provider, not other providers', async () => {
+    const requests: Array<{ provider: string; apiKey: string }> = []
+    const port = createDesktopTeamModelRoutingPort(
+      catalogRuntime(async (request) => {
+        requests.push(request)
+        return {
+          provider: request.provider,
+          source: 'remote',
+          fetchedAt: 0,
+          models: [
+            { id: 'openai/gpt-5.5', label: 'GPT-5.5' },
+            { id: 'openai/retired', label: 'Retired', available: false },
+          ],
+        }
+      })
+    )
+
+    assert.deepEqual(
+      await port.listSelectableModels?.({
+        provider: 'openrouter',
+        model: 'openai/gpt-5.5',
+        apiKey: 'sk-test',
+        baseURL: 'https://openrouter.ai/api/v1',
+      }),
+      [{ id: 'openai/gpt-5.5', label: 'GPT-5.5' }]
+    )
+    // 每次派发都会问：同一厂商 + 凭据在缓存期内只打一次远端目录。
+    await port.listSelectableModels?.({
+      provider: 'openrouter',
+      model: 'openai/gpt-5.5',
+      apiKey: 'sk-test',
+      baseURL: 'https://openrouter.ai/api/v1',
+    })
+    assert.deepEqual(
+      requests.map(({ provider, apiKey }) => ({ provider, apiKey })),
+      [{ provider: 'openrouter', apiKey: 'sk-test' }]
+    )
+    // 自定义端点接受任意 id：不给目录，调度器按原样透传。
+    assert.equal(await port.listSelectableModels?.({ provider: 'custom', model: 'x' }), null)
+  })
+
+  void test('falls back to pass-through when the provider catalog cannot be read', async () => {
+    const port = createDesktopTeamModelRoutingPort(
+      catalogRuntime(async () => {
+        throw new Error('catalog offline')
+      })
+    )
+    assert.equal(await port.listSelectableModels?.({ provider: 'openai', model: 'gpt-5' }), null)
+  })
+
+  void test('reads managed providers from the signed-in account snapshot', async () => {
+    const snapshot = {
+      managedModels: [
+        {
+          providerId: 'velar-dev',
+          enabled: true,
+          models: [
+            { id: 'velar-dev/gpt-5.6-sol', label: 'gpt-5.6-sol', status: 'available' },
+            { id: 'velar-dev/pending', label: 'pending', status: 'not-configured' },
+          ],
+        },
+        {
+          providerId: 'velar',
+          enabled: true,
+          models: [{ id: 'velar/auto', label: 'Velar Auto', task: 'auto' }],
+          routePolicy: {
+            models: [
+              { id: 'anthropic/claude-sonnet-5', label: 'Sonnet 5', status: 'available' },
+              { id: 'openai/gpt-off', label: 'Off', status: 'disabled' },
+            ],
+          },
+        },
+      ],
+    } as unknown as CloudAccountSnapshot
+    const port = createDesktopTeamModelRoutingPort(catalogRuntime(async () => null), () => snapshot)
+
+    assert.deepEqual(await port.listSelectableModels?.({ provider: 'velar-dev', model: 'x' }), [
+      { id: 'velar-dev/gpt-5.6-sol', label: 'gpt-5.6-sol' },
+    ])
+    assert.deepEqual(await port.listSelectableModels?.({ provider: 'velar', model: 'velar/auto' }), [
+      { id: 'velar/auto', label: 'Velar Auto' },
+      { id: 'anthropic/claude-sonnet-5', label: 'Sonnet 5' },
+    ])
+    const signedOut = createDesktopTeamModelRoutingPort(catalogRuntime(async () => null))
+    assert.equal(await signedOut.listSelectableModels?.({ provider: 'velar-dev', model: 'x' }), null)
+  })
 })

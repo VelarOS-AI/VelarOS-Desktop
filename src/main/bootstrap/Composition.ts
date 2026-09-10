@@ -399,7 +399,8 @@ class MainComposition {
         isDesktopPromptFeatureAvailable(feature, {
           isModActive: (modId) => agentModRuntime.isModActive(modId),
           isPluginAvailable: isAppResourcePluginAvailable,
-        })
+        }),
+      () => account.getCurrentCloudAccountSnapshot()
     )
     // mod 投影落点：工具注册表与提示词段注册表。内置轴 mod 的贡献 Desktop 已直连消费，
     // 这里只落 pack 贡献（投影与直连逐项等价，载荷对象同一性由 Loader 保证）。
