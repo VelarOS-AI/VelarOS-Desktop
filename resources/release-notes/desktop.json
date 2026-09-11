@@ -3,6 +3,26 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.67",
+      "releasedAt": "2026-09-11",
+      "title": {
+        "zh": "维护更新",
+        "en": "Maintenance update"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "运行中状态行的思考阶段提示改用与 Workbench 共用的实现，两边显示一致。"
+        ],
+        "en": [
+          "The thinking-stage hint in the run status line now uses the same implementation as Workbench, so both apps show it the same way."
+        ]
+      }
+    },
+    {
       "version": "0.1.66",
       "releasedAt": "2026-09-10",
       "title": {
