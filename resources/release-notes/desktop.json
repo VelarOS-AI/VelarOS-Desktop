@@ -3,6 +3,26 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.69",
+      "releasedAt": "2026-09-11",
+      "title": {
+        "zh": "思考内容不再重复、不再吞字",
+        "en": "Thinking no longer repeats itself or drops letters"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "模型的思考内容不再逐段重复一遍，也不再吞掉连着的相同字母（例如 well 变成 wel、1200 变成 120）：每段思考只从一个来源取，界面按到达顺序直接拼接。"
+        ],
+        "en": [
+          "The model's thinking no longer repeats every chunk or drops repeated letters (well turning into wel, 1200 into 120): each stream's thinking now comes from a single source and is appended exactly as it arrives."
+        ]
+      }
+    },
+    {
       "version": "0.1.68",
       "releasedAt": "2026-09-11",
       "title": {
