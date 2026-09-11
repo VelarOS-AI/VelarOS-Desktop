@@ -543,9 +543,23 @@ function projectTurnContextForUi(
   }
 }
 
+/**
+ * 投影按源消息对象缓存：会话状态按不可变方式更新，没变的消息沿用同一个投影对象。消息气泡按
+ * 引用判等——每次重建会话视图都新建投影，会让整段对话随每个 token 重画一遍。
+ */
+const ProjectedConversationMessages = new WeakMap<ProductConversationMessage, ConversationChatMessage>()
+
 export function projectProductConversationMessageForUi(
   message: ProductConversationMessage
 ): ConversationChatMessage {
+  const cached = ProjectedConversationMessages.get(message)
+  if (cached) return cached
+  const projected = buildConversationMessageForUi(message)
+  ProjectedConversationMessages.set(message, projected)
+  return projected
+}
+
+function buildConversationMessageForUi(message: ProductConversationMessage): ConversationChatMessage {
   return {
     id: message.id,
     role: message.role,

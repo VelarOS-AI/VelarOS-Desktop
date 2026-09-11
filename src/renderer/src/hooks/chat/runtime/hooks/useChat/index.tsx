@@ -86,6 +86,35 @@ function useCurrentChatSession(): ChatSession {
   return getActiveSessionOrNull(chat) ?? placeholder!.session
 }
 
+function selectCurrentChatSession(state: {
+  chat: Parameters<typeof getActiveSessionOrNull>[0]
+  placeholder: Nullable<{ session: ChatSession }>
+}): ChatSession {
+  return getActiveSessionOrNull(state.chat) ?? state.placeholder!.session
+}
+
+/**
+ * 当前会话的外壳：身份、运行状态与工作区坐标——ChatProvider 只看这些。订阅整份会话的话，流式输出
+ * 每一帧改消息内容，Provider 都要把全部 hook 重跑一遍、多出一次提交；逐字段取原始值，内容变化
+ * 不再唤醒它。
+ */
+function useCurrentChatSessionShell(): {
+  id: string
+  status: ChatSession['runtime']['status']
+  workspaceVersion: ChatSession['workspaceVersion']
+  rootPath: ChatSession['rootPath']
+  browserSiteUrl: ChatSession['browserSiteUrl']
+  space: ChatSession['space']
+} {
+  const id = useChatStore((state) => selectCurrentChatSession(state).id)
+  const status = useChatStore((state) => selectCurrentChatSession(state).runtime.status)
+  const workspaceVersion = useChatStore((state) => selectCurrentChatSession(state).workspaceVersion)
+  const rootPath = useChatStore((state) => selectCurrentChatSession(state).rootPath)
+  const browserSiteUrl = useChatStore((state) => selectCurrentChatSession(state).browserSiteUrl)
+  const space = useChatStore((state) => selectCurrentChatSession(state).space)
+  return { id, status, workspaceVersion, rootPath, browserSiteUrl, space }
+}
+
 function ChatProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const { locale } = useI18n()
   const { execution, modelProvider } = useAppConfig()
@@ -226,7 +255,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     }))
   })
 
-  const currentSession = useCurrentChatSession()
+  const currentSession = useCurrentChatSessionShell()
   const queuedSubmissionsBySession = useChatStore((state) => state.queuedSubmissionsBySession)
   const queueDrainVersion = useChatStore((state) => state.queueDrainVersion)
   const nextQueuedSubmission = toNullable(
@@ -240,7 +269,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   useChatQueuedSubmissionDrainEffect({
     nextQueuedSubmission,
     currentSessionId: currentSession.id,
-    runtimeStatus: currentSession.runtime.status,
+    runtimeStatus: currentSession.status,
     activeWorkspaceContextStreamActive: isSessionStreaming(currentSession.id),
     sendMessageRef,
     queueDrainVersion,
