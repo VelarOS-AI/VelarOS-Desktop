@@ -627,10 +627,15 @@ class WorkspaceDomainService {
   }
 
   private assertPreviewRevertAvailable(
-    entry: { preview: DesktopProjectFileChangePreviewResult },
+    entry: {
+      preview: DesktopProjectFileChangePreviewResult
+      previews?: DesktopProjectFileChangePreviewResult[]
+    },
     message: string
   ): void {
-    if (isFalse(entry.preview.revertAvailable)) {
+    // 整事务重放会逐个文件写回：任何一个文件拿不到原文，都不能让这次重放把它截空。
+    const previews = entry.previews?.length ? entry.previews : [entry.preview]
+    if (previews.some((preview) => isFalse(preview.revertAvailable))) {
       throw new AppError('NOT_FOUND', message)
     }
   }

@@ -33,6 +33,14 @@ function createsMissingFile(patch: PreparedPatch): boolean {
 }
 
 /**
+ * 按路径回退要写回原文，所以只有拿得到原文（或本来就是新建、回退即删除）的文件才可回退。
+ * 覆盖或删除二进制/超限文件时内核取不到原文，写回空串会把文件截空——与内核回滚前置预检同一条判据。
+ */
+function canRevertToOriginal(patch: PreparedPatch): boolean {
+  return createsMissingFile(patch) || isString(patch.oldContent)
+}
+
+/**
  * 内存中的已准备或已应用工作区事务索引。
  *
  * 渲染层通过事务标识查询差异预览或调用回滚、重放接口。该缓存独立于
@@ -69,6 +77,7 @@ function readStoredPreview(value: any): Nullable<DesktopProjectFileChangePreview
   const created = value['created']
   const deleted = value['deleted']
   const rolledBack = value['rolledBack']
+  const revertAvailable = value['revertAvailable']
   const beforeContent = value['beforeContent']
   const afterContent = value['afterContent']
 
@@ -89,7 +98,8 @@ function readStoredPreview(value: any): Nullable<DesktopProjectFileChangePreview
     created,
     deleted: optionalWhen(isBoolean, deleted, false),
     rolledBack,
-    revertAvailable: true,
+    // 旧版持久化条目没有这一位，沿用当时的「可回退」语义。
+    revertAvailable: optionalWhen(isBoolean, revertAvailable, true),
     beforeContent,
     afterContent,
   }
@@ -173,7 +183,7 @@ class WorkspaceTransactionPreviewCache {
           created: createsMissingFile(firstPatch),
           deleted: this.isDeletePatch(lastPatch),
           rolledBack: false,
-          revertAvailable: true,
+          revertAvailable: canRevertToOriginal(firstPatch),
           beforeContent: firstPatch.oldContent ?? '',
           afterContent: lastPatch.newContent ?? '',
         }) satisfies DesktopProjectFileChangePreviewResult

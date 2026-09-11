@@ -99,7 +99,28 @@ void describe('WorkspaceTransactionPreviewCache', () => {
 
     // 覆盖既有文件不是新建：按路径回退要写回原文，而不是把文件删掉。
     assert.equal(preview?.created, false)
+    assert.equal(preview?.revertAvailable, true)
     assert.equal(preview?.beforeContent, '{"a":1}\n')
     assert.equal(preview?.afterContent, '{"a":2}\n')
+  })
+
+  void test('refuses to offer a revert when the original bytes were never captured', async () => {
+    const { kernel, root } = await createKernel({})
+    await writeFile(join(root, 'data.bin'), Buffer.from([0, 1, 2, 3, 0, 255, 254, 0, 9, 8]))
+    const tx = await kernel.prepareEdit({
+      operations: [
+        {
+          operation: { type: 'create_file', path: 'data.bin', content: 'text\n', overwrite: true },
+        },
+      ],
+    })
+    // 前提：内核取不到二进制原文，补丁里没有 oldContent。
+    assert.equal(tx.patches[0]?.oldContent, undefined)
+
+    const cache = new WorkspaceTransactionPreviewCache()
+    cache.recordPrepared(root, tx, 'session-1')
+
+    // 写回空串会把文件截空，所以这条预览只能展示、不能回退。
+    assert.equal(cache.get(tx.transactionId)?.preview.revertAvailable, false)
   })
 })
