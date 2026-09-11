@@ -3,6 +3,34 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.68",
+      "releasedAt": "2026-09-11",
+      "title": {
+        "zh": "回答输出更顺滑、更省资源",
+        "en": "Answers stream more smoothly and with far less work"
+      },
+      "added": {
+        "zh": [
+          "回答内容积压多时，输出速度平稳加速、追上后平稳减速回到平时的节奏，不再忽快忽慢；新出现的字带淡入，切换会话回来不会重播。"
+        ],
+        "en": [
+          "When a lot of text piles up, the output speed now eases up and then back down to the usual pace instead of jumping, and new text fades in without replaying when you switch back to a conversation."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "长回答输出时的渲染开销大幅降低：已有的消息、段落末尾的状态标记不再随每个字重绘，滚动位置也不再每次滚动都写一次存储。",
+          "子 Agent 卡片与派发调用的对应更准确：并行派发、续跑时不再错挂到别的调用下或多出一张卡。",
+          "发送多行的提问后，回答输出时聊天不再停在原处、需要手动往下滚。"
+        ],
+        "en": [
+          "Streaming long answers takes far less rendering work: earlier messages and the status mark at the end of a paragraph no longer re-render with every token, and the scroll position is no longer written to storage on every scroll.",
+          "Sub-agent cards line up with their dispatch calls more reliably and no longer land under another call or show up twice when agents run in parallel or are resumed.",
+          "After sending a multi-line message, the chat now keeps following the answer instead of staying put until you scroll down."
+        ]
+      }
+    },
+    {
       "version": "0.1.67",
       "releasedAt": "2026-09-11",
       "title": {
