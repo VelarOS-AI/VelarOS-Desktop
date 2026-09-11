@@ -1,9 +1,8 @@
-import { isEmpty, isFalse, isPresent, optionalWhenLazy } from '@velaros-ai/core'
+import { isEmpty, optionalWhenLazy } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { Logger } from '@velaros-ai/core/logger'
 import type {
   ApplyResult,
-  PreparedPatch,
   PreparedTransaction,
   ProjectKernel,
   RollbackResult,
@@ -20,7 +19,7 @@ import type { CodeIntelligenceService } from '../code/Service'
 import type { WorkspacePaths } from '../Paths'
 import type { CommandRunner } from '../storage/commands/Runner'
 
-import type { WorkspaceTransactionPreviewCache } from './PreviewCache'
+import { createsMissingFile, type WorkspaceTransactionPreviewCache } from './PreviewCache'
 
 /** 内核修订计算策略：元数据模式轻量快速，内容模式读取全文做内容哈希。 */
 export type WorkspaceRevisionStrategy = 'metadata' | 'content'
@@ -218,26 +217,9 @@ class ProjectKernelRegistry {
     })
   }
 
-  /** 检测创建文件事务准备时尚不存在的文件。 */
+  /** 检测事务在写入前不存在的路径上新建的文件；同一文件的首尾相接补丁只算一次。 */
   private getNewFilePaths(tx: PreparedTransaction): string[] {
-    const baseSnapshotExistsByPath = new Map(
-      tx.baseSnapshots.map((snapshot) => [snapshot.path, snapshot.exists])
-    )
-    return tx.patches
-      .filter((patch) => this.isNewFilePatch(patch, baseSnapshotExistsByPath))
-      .map((patch) => patch.path)
-  }
-
-  private isNewFilePatch(
-    patch: PreparedPatch,
-    baseSnapshotExistsByPath: ReadonlyMap<string, boolean>
-  ): boolean {
-    if (!isPresent(patch.oldContent)) return true
-
-    const op = patch.metadata?.op
-    if (op !== 'create_file') return false
-
-    return isFalse(baseSnapshotExistsByPath.get(patch.path))
+    return [...new Set(tx.patches.filter(createsMissingFile).map((patch) => patch.path))]
   }
 
   // ---------------------------------------------------------------------------

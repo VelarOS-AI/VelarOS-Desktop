@@ -68,7 +68,7 @@ import type { CommandRunner } from '../storage/commands/Runner'
 import type { GitStore } from '../storage/git/Store'
 
 import type { ProjectKernelRegistry } from './KernelRegistry'
-import type { WorkspaceTransactionPreviewCache } from './PreviewCache'
+import { createsMissingFile, type WorkspaceTransactionPreviewCache } from './PreviewCache'
 import { createUnknownProjectInfo, readWorkspacePackageJson } from './ProjectMetadata'
 
 const DEFAULT_LIST_LIMIT = 200
@@ -508,8 +508,7 @@ class WorkspaceDomainService {
     return {
       path: patch?.path ?? filePath,
       bytes: patch?.newContent ? new TextEncoder().encode(patch.newContent).length : 0,
-      // 修复语义：patch.oldContent === undefined 才表示文件是新建的；空字符串只是空文件覆盖。
-      created: !isPresent(patch?.oldContent),
+      created: isPresent(patch) && createsMissingFile(patch),
       changed: true,
     }
   }

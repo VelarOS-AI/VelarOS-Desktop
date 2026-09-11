@@ -7,16 +7,30 @@ import {
   isPlainObject,
   isPresent,
   isString,
+  isTrue,
   Log,
   optionalWhen,
   trimmedStringOrEmpty,
 } from '@velaros-ai/core'
 import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'
-import type { PreparedTransaction } from '@velaros-ai/project'
+import type { PreparedPatch, PreparedTransaction } from '@velaros-ai/project'
 
 import type { DesktopProjectFileChangePreviewResult } from '@velaros/ipc'
 
 const log = Log.tag('WorkspaceTransactionPreviewCache')
+
+/**
+ * 补丁是否在写入前不存在的路径上新建文件——与内核回滚删文件的判据同一条：新建类补丁且没有覆盖
+ * 既有文件。不能用 oldContent 缺席来判断：新建文件的 oldContent 是空串，而覆盖二进制/超限文件的
+ * create_file 取不到原文、oldContent 反而缺席，把它当新建会在回滚时删掉原文件。
+ */
+function createsMissingFile(patch: PreparedPatch): boolean {
+  const op = patch.metadata?.op
+  return (
+    (op === 'create_file' || op === 'rename_file_create') &&
+    !isTrue(patch.metadata?.replacesExisting)
+  )
+}
 
 /**
  * 内存中的已准备或已应用工作区事务索引。
@@ -127,6 +141,10 @@ class WorkspaceTransactionPreviewCache {
    * 在准备编辑之后调用。一个事务可能包含多个文件补丁；
    * entry.preview 保留第一项作为旧调用默认值，entry.previews 保存完整文件级预览。
    *
+   * 内核让同一文件的多个补丁首尾相接（后一个的 oldContent 是前一个的 newContent），
+   * 所以预览按路径收成一条净变化：前内容取该路径首个补丁的原文，后内容取末个补丁的产出。
+   * 逐补丁各记一条会让界面出现同一文件的中间态，按路径恢复时还会写回中间内容。
+   *
    * 同一事务标识重复调用直接跳过：如果直接写入，映射会把键重排到末尾，
    * 在容量上限时反而把其它真正较旧的事务挤出去；同时也会丢掉之前记录的应用或回滚状态。
    */
@@ -138,19 +156,26 @@ class WorkspaceTransactionPreviewCache {
 
     if (this.cache.has(tx.transactionId)) return
 
-    const previews = tx.patches.map(
-      (patch) =>
+    const netPatchesByPath = new Map<
+      string,
+      { firstPatch: PreparedPatch; lastPatch: PreparedPatch }
+    >()
+    for (const patch of tx.patches) {
+      const firstPatch = netPatchesByPath.get(patch.path)?.firstPatch ?? patch
+      netPatchesByPath.set(patch.path, { firstPatch, lastPatch: patch })
+    }
+    const previews = [...netPatchesByPath.values()].map(
+      ({ firstPatch, lastPatch }) =>
         ({
           changeId: tx.transactionId,
           rootPath,
-          path: patch.path,
-          // 与 WorkspaceDomainService.writeFile 保持一致：undefined ⇒ 新建文件。
-          created: !isPresent(patch.oldContent),
-          deleted: this.isDeletePatch(patch),
+          path: firstPatch.path,
+          created: createsMissingFile(firstPatch),
+          deleted: this.isDeletePatch(lastPatch),
           rolledBack: false,
           revertAvailable: true,
-          beforeContent: patch.oldContent ?? '',
-          afterContent: patch.newContent ?? '',
+          beforeContent: firstPatch.oldContent ?? '',
+          afterContent: lastPatch.newContent ?? '',
         }) satisfies DesktopProjectFileChangePreviewResult
     )
     const firstPreview = previews[0]
@@ -220,7 +245,7 @@ class WorkspaceTransactionPreviewCache {
     return normalizedPath.replace(/^\/+/, '')
   }
 
-  private isDeletePatch(patch: PreparedTransaction['patches'][number]): boolean {
+  private isDeletePatch(patch: PreparedPatch): boolean {
     const op = patch.metadata?.op
     return op === 'delete_file' || op === 'rename_file_delete'
   }
@@ -276,4 +301,4 @@ class WorkspaceTransactionPreviewCache {
   }
 }
 
-export { WorkspaceTransactionPreviewCache }
+export { createsMissingFile, WorkspaceTransactionPreviewCache }

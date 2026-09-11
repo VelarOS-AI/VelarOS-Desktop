@@ -33,6 +33,10 @@ const requiredFuseValues = new Map([
   // Renderer 仍通过 loadFile(file://) 加载；迁移 app:// 后再把该 Fuse 关闭。
   [7, 49], // GrantFileProtocolExtraPrivileges: enabled
 ])
+// TypeScript 标准库声明以 extraResources 落在 <resources>/typescript/lib（@velaros-ai/development
+// 的约定目录）。它们是 typescript 包公开的 lib*.d.ts，不是本仓源码，是源码门禁唯一的豁免目录。
+const packagedTypeScriptLibraryDirectory = join('typescript', 'lib')
+const typeScriptStandardLibraryFile = /^lib[\w.-]*\.d\.ts$/u
 
 async function pathExists(path) {
   return stat(path).then(
@@ -131,6 +135,40 @@ async function assertSafeUnpackedTree(root) {
   return files
 }
 
+function resolveTypeScriptLibraryDirectory(root = repoRoot) {
+  const rootRequire = createRequire(join(root, 'package.json'))
+  return join(dirname(rootRequire.resolve('typescript/package.json')), 'lib')
+}
+
+/**
+ * 打包版 language_diagnostics 只能从这里拿标准库：缺任何一个被引用的 lib 文件，
+ * TypeScriptProjectHost 就判定引用闭包不完整、整体降级。所以要求文件集合与仓库 typescript
+ * 包逐一相同；同时目录里只准出现 lib*.d.ts，豁免不能变成夹带源码的口子。
+ */
+async function assertPackagedTypeScriptStandardLibrary(
+  directory,
+  sourceDirectory = resolveTypeScriptLibraryDirectory()
+) {
+  if (!(await pathExists(directory))) {
+    throw new Error(`发布包缺少 TypeScript 标准库目录：${directory}`)
+  }
+  const entries = await readdir(directory, { withFileTypes: true })
+  const unexpected = entries
+    .filter((entry) => !entry.isFile() || !typeScriptStandardLibraryFile.test(entry.name))
+    .map((entry) => entry.name)
+  if (unexpected.length > 0) {
+    throw new Error(`TypeScript 标准库目录只能包含 lib*.d.ts：${unexpected.join(', ')}`)
+  }
+  const packaged = new Set(entries.map((entry) => entry.name))
+  const missing = (await readdir(sourceDirectory))
+    .filter((name) => typeScriptStandardLibraryFile.test(name) && !packaged.has(name))
+    .sort()
+  if (missing.length > 0) {
+    throw new Error(`发布包 TypeScript 标准库不完整，缺少：${missing.join(', ')}`)
+  }
+  return packaged.size
+}
+
 async function assertNoExternalizedVelarosPackages(root) {
   const references = []
   for (const path of await collectFiles(root)) {
@@ -193,6 +231,15 @@ async function verifyProductionBuild(root = repoRoot) {
   const builderConfig = await readFile(join(root, 'electron-builder.yml'), 'utf8')
   if (!/^asar:\s*\n\s+smartUnpack:\s+false\s*$/mu.test(builderConfig)) {
     throw new Error('electron-builder.yml 必须关闭 smartUnpack，并由 asarUnpack 精确控制解包范围')
+  }
+  if (
+    !/^extraResources:\s*\n\s+- from: node_modules\/typescript\/lib\s*\n\s+to: typescript\/lib\s*\n\s+filter:\s*\n\s+- lib\*\.d\.ts\s*$/mu.test(
+      builderConfig
+    )
+  ) {
+    throw new Error(
+      'electron-builder.yml 必须以 extraResources 携带 TypeScript 标准库：node_modules/typescript/lib → typescript/lib'
+    )
   }
   if (/identity:\s*['"]Developer ID Application:/u.test(builderConfig)) {
     throw new Error('electron-builder 26 的 identity 不得包含 Developer ID Application: 前缀')
@@ -396,12 +443,19 @@ async function afterPack(context) {
     await assertSafeUnpackedTree(unpackedRoot)
   }
 
+  const typeScriptLibraryDirectory = join(resourcesDirectory, packagedTypeScriptLibraryDirectory)
+  const typeScriptLibraryFileCount = await assertPackagedTypeScriptStandardLibrary(
+    typeScriptLibraryDirectory
+  )
   await assertSafeFileTree(resourcesDirectory, '应用 resources', {
     ignore: (path) =>
-      path === archivePath || path === unpackedRoot || path.startsWith(`${unpackedRoot}/`),
+      path === archivePath ||
+      path === unpackedRoot ||
+      path.startsWith(`${unpackedRoot}/`) ||
+      path === typeScriptLibraryDirectory,
   })
   console.log(
-    `afterPack security ok: ${basename(context.appOutDir)} (${entries.length} ASAR entries)`
+    `afterPack security ok: ${basename(context.appOutDir)} (${entries.length} ASAR entries, ${typeScriptLibraryFileCount} TypeScript lib files)`
   )
 }
 
@@ -493,6 +547,7 @@ export {
   describeAsarEntry,
   assertMacWebAuthnProvisioningProfile,
   assertNoExternalizedVelarosPackages,
+  assertPackagedTypeScriptStandardLibrary,
   assertSafeFileTree,
   assertSafeUnpackedTree,
   assertWindowsSetupConfiguration,

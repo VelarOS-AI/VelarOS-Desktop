@@ -118,6 +118,18 @@ asarUnpack:
   # 只解包 dlopen 必需的原生二进制；JS loader 继续留在带完整性校验的 app.asar。
   - '**/*.node'
 
+# 打包版 language_diagnostics 的 TypeScript 标准库。上面 files 的 '!**/*.ts' 会剔除
+# node_modules/typescript/lib 下全部 lib*.d.ts；@velaros-ai/development 的 TypeScriptProjectHost
+# 在 typescript 包自身目录找不到完整标准库时，按约定改读 <process.resourcesPath>/typescript/lib，
+# 两处都没有就降级为不做类型检查。标准库之间有 /// <reference lib> 引用闭包，必须整套携带；
+# afterPack（scripts/build/releaseSecurity.mjs）核对打包出的文件集合与仓库 typescript 包一致。
+# win 段的 extraResources 与这里合并生效，不会互相覆盖。
+extraResources:
+  - from: node_modules/typescript/lib
+    to: typescript/lib
+    filter:
+      - lib*.d.ts
+
 mac:
   artifactName: VelarOS-Desktop-${version}-${arch}-mac.${ext}
   category: public.app-category.developer-tools

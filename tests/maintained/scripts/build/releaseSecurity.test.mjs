@@ -8,6 +8,7 @@ import { afterEach, test } from 'node:test'
 import {
   assertMacWebAuthnProvisioningProfile,
   assertNoExternalizedVelarosPackages,
+  assertPackagedTypeScriptStandardLibrary,
   assertSafeFileTree,
   assertSafeUnpackedTree,
   assertWindowsSetupConfiguration,
@@ -87,6 +88,46 @@ test('rejects internal ESM workspaces externalized from the main-process bundle'
   await assert.rejects(
     assertNoExternalizedVelarosPackages(brokenRoot),
     /@velaros-ai\/html-artifacts/u
+  )
+})
+
+test('carries the complete TypeScript standard library as packaged resources', async () => {
+  const builderConfig = await readFile(join(repoRoot, 'electron-builder.yml'), 'utf8')
+  assert.match(
+    builderConfig,
+    /^extraResources:\s*\n\s+- from: node_modules\/typescript\/lib\s*\n\s+to: typescript\/lib\s*\n\s+filter:\s*\n\s+- lib\*\.d\.ts\s*$/mu
+  )
+
+  const source = await fixture({
+    'lib.d.ts': '/// <reference lib="es5" />',
+    'lib.es5.d.ts': 'interface Array<T> {}',
+    'typescript.js': 'module.exports={}',
+  })
+  const complete = await fixture({
+    'lib.d.ts': '/// <reference lib="es5" />',
+    'lib.es5.d.ts': 'interface Array<T> {}',
+  })
+  assert.equal(await assertPackagedTypeScriptStandardLibrary(complete, source), 2)
+
+  const incomplete = await fixture({ 'lib.d.ts': '/// <reference lib="es5" />' })
+  await assert.rejects(
+    assertPackagedTypeScriptStandardLibrary(incomplete, source),
+    /不完整，缺少：lib\.es5\.d\.ts/u
+  )
+
+  const smuggled = await fixture({
+    'lib.d.ts': '/// <reference lib="es5" />',
+    'lib.es5.d.ts': 'interface Array<T> {}',
+    'index.ts': 'export {}',
+  })
+  await assert.rejects(
+    assertPackagedTypeScriptStandardLibrary(smuggled, source),
+    /只能包含 lib\*\.d\.ts：index\.ts/u
+  )
+
+  await assert.rejects(
+    assertPackagedTypeScriptStandardLibrary(join(complete, 'missing'), source),
+    /缺少 TypeScript 标准库目录/u
   )
 })
 
