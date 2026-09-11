@@ -165,7 +165,6 @@ check(
         sessionId: id,
         original,
         checkpoint: replay.checkpoint,
-        session: replay.session(),
         apply: (_sessionId, item) => {
           if (item.kind === 'delta') replay.applyText(id, item.text)
           else replay.applyEvent(id, item.event)
@@ -354,7 +353,6 @@ check('reload 后实时尾事件触发缺口恢复，只重放尚未保存的正
       sessionId: id,
       original,
       checkpoint: projection.checkpoint,
-      session: projection.session(),
       apply: (_sessionId, item) => {
         if (item.kind === 'delta') projection.applyText(id, item.text)
         else projection.applyEvent(id, item.event)
@@ -392,7 +390,6 @@ check('快照回放先排空实时 Pacer backlog，文本顺序与确认序号�
       sessionId: id,
       original,
       checkpoint: projection.checkpoint,
-      session: projection.session(),
       apply: (_sessionId, item) => {
         if (item.kind === 'delta') projection.applyText(id, item.text)
         else projection.applyEvent(id, item.event)

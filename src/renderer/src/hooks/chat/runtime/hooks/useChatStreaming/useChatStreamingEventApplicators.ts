@@ -17,8 +17,6 @@ import {
 } from '@hooks/chat/runtime/models/chatStreamingStore'
 
 import { ChatStreamEventApplicator } from '../../effects/ChatStreamEventApplicator'
-import { getChatState } from '../../models/chatStore'
-import type { ChatSession } from '../../models/chatTypes'
 import type { ChatStreamProjectionCheckpoint } from '../../models/ChatStreamProjectionCheckpoint'
 
 import type { ChatStreamingSessionRegistry, UseChatStreamingOptions } from './types'
@@ -39,34 +37,26 @@ interface ChatStreamingEventApplicatorsApi {
   applyStreamSnapshot: (snapshot: ChatStreamSnapshot) => void
 }
 
-/** 直播缺口、启动快照与后台积压共用相同的已投影前缀处理。 */
+/**
+ * 直播缺口、启动快照与后台积压共用相同的已投影前缀处理：已投影的前缀切掉，剩下的后缀
+ * （思考也一样）原样按增量应用。
+ */
 export function replayChatStreamProjectionItem({
   sessionId,
   original,
   checkpoint,
-  session,
   apply,
   publish,
 }: {
   sessionId: string
   original: ChatStreamSnapshot['items'][number]
   checkpoint: ChatStreamProjectionCheckpoint
-  session?: ChatSession
   apply: (sessionId: string, item: ChatStreamSnapshot['items'][number]) => void
   publish: () => void
 }): void {
   const item = checkpoint.remainingItem(original)
   if (!item) return
   if (original.kind === 'delta') checkpoint.registerText('text', original.sequence, original.text)
-  if (
-    item.kind === 'event' &&
-    item.event.type === 'reasoning' &&
-    checkpoint.offsetOf(item.sequence) > 0
-  ) {
-    const lastBlock = session?.messages.at(-1)?.blocks.at(-1)
-    if (lastBlock?.type === 'thinking')
-      item.event.payload.text = lastBlock.text + item.event.payload.text
-  }
   apply(sessionId, item)
   if (item.kind === 'event') {
     checkpoint.complete(item.sequence)
@@ -131,7 +121,6 @@ export function useChatStreamingEventApplicators({
         sessionId,
         original,
         checkpoint: getChatStreamProjectionCheckpoint(sessionId),
-        session: getChatState().sessions.find((entry) => entry.id === sessionId),
         apply: (id, item) => applicator.replayLogEntry(id, item),
         publish: () => publishChatStreamProjectionCheckpoint(sessionId),
       })

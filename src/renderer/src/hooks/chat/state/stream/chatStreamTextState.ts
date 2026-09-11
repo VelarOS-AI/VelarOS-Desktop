@@ -36,46 +36,29 @@ export function findCurrentVisibleTextBlockIndex(blocks: readonly ContentBlock[]
   return -1
 }
 
-const MAX_REASONING_OVERLAP_SCAN_LENGTH = 4096
-
-function findSuffixPrefixOverlap(left: string, right: string): number {
-  const maxLength = Math.min(left.length, right.length, MAX_REASONING_OVERLAP_SCAN_LENGTH)
-
-  for (let length = maxLength; length > 0; length -= 1) {
-    if (left.endsWith(right.slice(0, length))) return length
-  }
-
-  return 0
-}
-
+/**
+ * 起搏器入队时的思考去重（全链只在这一处）：到达原文以同 id 已登记原文开头时是累计快照，
+ * 只取差量；其余一律是增量，原样返回。不能按尾部重叠裁剪——增量本来就可能以已有文本的
+ * 结尾字符开头（"wel" + "l"、"120" + "0"），裁掉就吞字。
+ */
 export function getReasoningAppendText(previousText: string, nextText: string): string {
-  if (!nextText) return ''
+  if (previousText && nextText.startsWith(previousText)) return nextText.slice(previousText.length)
 
-  if (!previousText) return nextText
-
-  if (nextText.startsWith(previousText)) return nextText.slice(previousText.length)
-
-  if (previousText.endsWith(nextText)) return ''
-
-  const overlapLength = findSuffixPrefixOverlap(previousText, nextText)
-  return nextText.slice(overlapLength)
+  return nextText
 }
 
+/**
+ * 到这里的思考都是增量（起搏器吐出的切片、缓存与恢复回放的日志项；上游 StreamConsumer 保证
+ * 每条流的思考只有一个来源），直接拼接、不再去重。
+ */
 function updateLastThinkingBlock(
   lastBlock: ThinkingBlock,
   payload: StreamReasoningPayload
 ): ThinkingBlock {
-  const appendText = getReasoningAppendText(lastBlock.text, payload.text)
-
-  if (!appendText) return {
-      ...lastBlock,
-      streamId: lastBlock.streamId ?? payload.id,
-    }
-
   return {
     ...lastBlock,
     streamId: lastBlock.streamId ?? payload.id,
-    text: lastBlock.text + appendText,
+    text: lastBlock.text + payload.text,
   }
 }
 
@@ -83,8 +66,7 @@ function findMergeableThinkingBlockIndex(blocks: readonly ContentBlock[]): numbe
   // 纯按「相邻」判定,不看 id:只有紧邻的最后一块是思考块才续写。
   //   - 中间夹了 tool-call/文本 → 是模型的另一段思考,自然拆成新块(修掉了旧代码
   //     跨过 tool-call 向前找、把工具前后两段不同思考并成一块的 bug)。
-  //   - 不引入 id 拆分:部分 provider 几乎每个 reasoning 增量都换一个 id,
-  //     一旦按 id 拆,一整段思考会被打散成大量碎块。id 在这里不可靠,一律忽略。
+  //   - 紧邻的思考就是同一段,id 只在新建块时记下。
   const lastIndex = blocks.length - 1
   const lastBlock = blocks[lastIndex]
   if (!lastBlock || lastBlock.type !== 'thinking') return -1
