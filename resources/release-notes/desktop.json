@@ -3,6 +3,38 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.73",
+      "releasedAt": "2026-09-13",
+      "title": {
+        "zh": "工具气泡说清做了什么，费用按整次执行估算",
+        "en": "Tool bubbles say what ran, and costs cover the whole run"
+      },
+      "added": {
+        "zh": [
+          "工具调用行悬停时弹出详情气泡：写明实际执行的操作（例如 append、find_references、replace_text）和对象，归并的 ×N 行逐次列出每次调用的命令与耗时；气泡与行等宽、可以移进去选中文字。",
+          "子 Agent 可以跨轮续跑：主 Agent 用上次返回的 thread_id 接着使用同一个子 Agent（它保留着读过的上下文），追问、补做、修复后复验不再从头重读；需要独立复核时才新派。删除会话时一并释放。"
+        ],
+        "en": [
+          "Hovering a tool call row opens a detail bubble that names the operation that actually ran (for example append, find_references, replace_text) and its target; merged ×N rows list each call with its command and duration. The bubble is as wide as the row and you can move into it to select text.",
+          "Sub-agents can be continued across turns: the main agent reuses a sub-agent through its thread_id, keeping what it already read, so follow-ups, fixes and re-checks no longer start from scratch; a fresh one is only started for an independent review. Deleting a conversation releases them."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "回答末尾的费用估算只按可见的问答文字算；现在按整次执行（全部轮次加子 Agent，推理与缓存分开）估价。",
+          "运行结束后「已处理」不再自动收起。",
+          "一次调用多个工具时，排在后面的工具把排队等待的时间也算成自己的耗时。",
+          "AI 用 project:edit 改过的文件没有计入「已编辑」。"
+        ],
+        "en": [
+          "The cost estimate under an answer only counted the visible question and answer text; it now prices the whole run (every turn plus sub-agents, with reasoning and cached tokens priced separately).",
+          "\"Processed\" no longer collapsed on its own after a run finished.",
+          "When several tools were called at once, a queued tool counted its waiting time as its own duration.",
+          "Files changed through project:edit were not counted as edited."
+        ]
+      }
+    },
+    {
       "version": "0.1.72",
       "releasedAt": "2026-09-12",
       "title": {
