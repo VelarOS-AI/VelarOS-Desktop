@@ -3,6 +3,30 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.74",
+      "releasedAt": "2026-09-13",
+      "title": {
+        "zh": "「本轮改动」只算 AI 的，回溯不再撤掉你自己的修改",
+        "en": "Round changes count only the AI's edits, and rewind keeps yours"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "文件改动卡片把运行期间你在编辑器、终端里的修改，以及别的程序、别的会话写的文件也算成 AI 的；现在只列 AI 改过的文件（含它跑的命令生成的），两边都改过的注明「含 AI 之外的改动」。",
+          "回溯并选择同时回退文件时，会把整个项目恢复到那一刻，连你自己的修改一起撤掉；现在只撤回 AI 改过、之后没人再动过的文件，两边都改过或事后又改过的保留原样，并在回溯说明里列出。这个版本之前的旧会话仍按原方式整体还原。",
+          "AI 运行中，本会话文件卡片上的撤销 / 恢复没有被拦下（冲突检查读错了项目根）；现在要等这一轮跑完才能用。"
+        ],
+        "en": [
+          "The file changes card counted edits you made in the editor or terminal during a run, and files written by other programs or conversations, as the AI's. It now lists only the files the AI changed, including output of its commands, and marks files also edited outside the AI.",
+          "Rewinding with files restored the whole project to that point and reverted your own edits too. It now undoes only files the AI changed that nobody touched since; files edited on both sides or afterwards are kept and listed in the rewind note. Conversations from earlier versions still restore the whole project.",
+          "Undo and redo on a file card were not blocked while the conversation's own agent was running (the conflict check read the wrong project root); they now wait until the run finishes."
+        ]
+      }
+    },
+    {
       "version": "0.1.73",
       "releasedAt": "2026-09-13",
       "title": {
