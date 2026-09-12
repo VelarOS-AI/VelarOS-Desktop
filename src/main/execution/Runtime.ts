@@ -508,6 +508,8 @@ function createExecutionRuntime(
   )
   const removeApprovalDeleteListener = desktopSpaceSessions.addDeleteListener((sessionId) => {
     agentRunner.clearTaskApprovals(sessionId)
+    // 子 Agent 线程按父会话保留（跨轮可用 thread_id 续跑）；会话删了，保留的线程一并丢掉。
+    subAgentDispatcher.releaseParentSession(sessionId)
   })
   const soloExecutionService = new SoloExecutionService(executionService, agentRunner)
 
