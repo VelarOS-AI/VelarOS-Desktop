@@ -3,6 +3,40 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.71",
+      "releasedAt": "2026-09-12",
+      "title": {
+        "zh": "审批更轻、危险操作每次确认，往上翻聊天不再被拽回底部",
+        "en": "Lighter approvals, risky commands confirmed every time, and scrolling up in the chat stays put"
+      },
+      "added": {
+        "zh": [
+          "能完整回滚的写入、覆盖、删除和重命名不再请求批准；递归删除文件夹，以及会丢掉未提交改动的 Git 操作（如 git reset --hard、git checkout -- 路径、git clean）算作危险命令。",
+          "危险命令不论在哪个权限档位都每次询问，批准只对这一次有效，不会被记住。"
+        ],
+        "en": [
+          "Writes, overwrites, deletes and renames that can be fully rolled back no longer ask for approval. Deleting a folder recursively and Git operations that discard uncommitted work (such as git reset --hard, git checkout -- <path> or git clean) count as risky commands.",
+          "Risky commands ask every time in every permission mode, and an approval covers only that one run instead of being remembered."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "更新或重开后，AI 运行时往上翻聊天会被一次次拽回底部，发新消息也不管用，要等内容足够长才恢复正常。",
+          "AI 把对话历史里被省略的内容当成真实代码写进文件时，会在执行前被拦下，并提示它写出完整内容。",
+          "同一轮里先建目标再更新计划时，目标没有显示在顶部。",
+          "AI 查看代码诊断时把语言写成 typescript，会什么都不检查。",
+          "AI 删除或重命名 UTF-16、GBK 等非 UTF-8 编码的文件后，回滚会改变文件的编码。"
+        ],
+        "en": [
+          "After updating or reopening the app, scrolling up in the chat while the AI was running kept snapping back to the bottom, even after sending a new message, until the conversation grew long enough.",
+          "If the AI writes the placeholder for content omitted from the chat history instead of real code, the edit is stopped before it runs and the AI is told to write the full content.",
+          "A goal created in the same round as a plan update did not show at the top.",
+          "Code diagnostics checked nothing when the AI named the language \"typescript\".",
+          "Rolling back a deleted or renamed file in a non-UTF-8 encoding such as UTF-16 or GBK changed its encoding."
+        ]
+      }
+    },
+    {
       "version": "0.1.70",
       "releasedAt": "2026-09-12",
       "title": {
