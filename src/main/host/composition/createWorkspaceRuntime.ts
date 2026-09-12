@@ -13,6 +13,7 @@ import { WorkspacePaths } from '@mods/project/main/Paths'
 import { ProjectDiscoveryService } from '@mods/project/main/project/ProjectDiscovery'
 import { ProjectDiscoveryStore } from '@mods/project/main/project/ProjectDiscoveryStore'
 import { ProjectSandboxService, ProjectWritebackCoordinator } from '@mods/project/main/sandbox'
+import { WorkspaceRunAttribution } from '@mods/project/main/snapshot/WorkspaceRunAttribution'
 import { WorkspaceSnapshotService } from '@mods/project/main/snapshot/WorkspaceSnapshotService'
 import { CommandRunner } from '@mods/project/main/storage/commands/Runner'
 import { GitNewFileTracker } from '@mods/project/main/storage/git/NewFileTracker'
@@ -69,18 +70,6 @@ function createWorkspaceRuntime(
   const gitParser = new GitParser()
   const gitNewFileTracker = new GitNewFileTracker()
 
-  const commandRunner = new CommandRunner(
-    commandHelper,
-    workspacePaths,
-    commandVerification,
-    workspaceCollaborationCoordinator
-  )
-  const gitStore = new GitStore(gitParser, workspacePaths)
-
-  const workspaceTransactionPreviewCache = new WorkspaceTransactionPreviewCache(
-    storagePathService.getFileChangeSnapshotPath()
-  )
-
   const notifyWorkspaceFilesChanged = (event: WorkspaceFilesChangedEventPayload): void => {
     const changeEvent: DesktopProjectFilesChangedEvent = {
       kind: 'velaros.projectFilesChanged',
@@ -90,6 +79,31 @@ function createWorkspaceRuntime(
     options.onProjectFilesChanged?.(changeEvent)
     emitWorkspaceFilesChanged(changeEvent)
   }
+
+  const workspaceAgentSignals = new WorkspaceAgentSignalsCoordinator(
+    workspaceRootService,
+    // 文件监听只负责刷新与外部触达；自动 git add 仅由 Workbench Agent 事务和手动新建触发。
+    async () => undefined,
+    notifyWorkspaceFilesChanged,
+    workspaceCollaborationCoordinator,
+    options.turnContextAppendHub
+  )
+  // 每轮改动的归属账本：文件监听报原始事件，内核写入与 Agent 命令报 Agent 的动手痕迹，用户在界面上的
+  // 操作报 AI 之外的改动；「本轮改动」与回溯据此只认 Agent 的改动。
+  const workspaceRunAttribution = new WorkspaceRunAttribution(workspaceAgentSignals)
+
+  const commandRunner = new CommandRunner(
+    commandHelper,
+    workspacePaths,
+    commandVerification,
+    workspaceCollaborationCoordinator,
+    workspaceRunAttribution
+  )
+  const gitStore = new GitStore(gitParser, workspacePaths)
+
+  const workspaceTransactionPreviewCache = new WorkspaceTransactionPreviewCache(
+    storagePathService.getFileChangeSnapshotPath()
+  )
 
   const workspaceKernelRegistry = new ProjectKernelRegistry(
     workspacePaths,
@@ -103,10 +117,11 @@ function createWorkspaceRuntime(
     codeIntelligenceService,
     () => workspaceRootService.getCurrentSessionId(),
     notifyWorkspaceFilesChanged,
-    () => workspaceRootService.getCurrentAgentSurfaceId() === 'workbench-ai'
+    () => workspaceRootService.getCurrentAgentSurfaceId() === 'workbench-ai',
+    workspaceRunAttribution
   )
 
-  const workspaceSnapshotService = new WorkspaceSnapshotService()
+  const workspaceSnapshotService = new WorkspaceSnapshotService(undefined, workspaceRunAttribution)
   const workspaceSandboxService = new ProjectSandboxService()
   const workspaceWritebackCoordinator = new ProjectWritebackCoordinator(workspaceSandboxService)
   const workspaceDomainService = new WorkspaceDomainService(
@@ -117,17 +132,10 @@ function createWorkspaceRuntime(
     workspaceTransactionPreviewCache,
     workspaceSnapshotService,
     notifyWorkspaceFilesChanged,
-    workspaceCollaborationCoordinator
+    workspaceCollaborationCoordinator,
+    workspaceRunAttribution
   )
 
-  const workspaceAgentSignals = new WorkspaceAgentSignalsCoordinator(
-    workspaceRootService,
-    // 文件监听只负责刷新与外部触达；自动 git add 仅由 Workbench Agent 事务和手动新建触发。
-    async () => undefined,
-    notifyWorkspaceFilesChanged,
-    workspaceCollaborationCoordinator,
-    options.turnContextAppendHub
-  )
   workspaceAgentSignals.start()
   const projectDiscoveryService = new ProjectDiscoveryService(
     workspaceRootService,
@@ -142,6 +150,7 @@ function createWorkspaceRuntime(
     workspaceKernelRegistry,
     workspaceAgentSignals,
     workspaceCollaborationCoordinator,
+    workspaceRunAttribution,
     workspaceSandboxService,
     workspaceWritebackCoordinator,
     projectDiscoveryService,

@@ -12,6 +12,7 @@ import type {
 import type { ProjectDiscoveryService } from '@mods/project/main/project/ProjectDiscovery'
 import type { ProjectSurfaceService } from '@mods/project/main/project/Service'
 import type { ProjectSandboxService, ProjectWritebackCoordinator } from '@mods/project/main/sandbox'
+import type { WorkspaceRunAttribution } from '@mods/project/main/snapshot/WorkspaceRunAttribution'
 import type { ScheduledTaskService } from '@mods/scheduled-tasks/main/runtime/ScheduledTaskService'
 import type { SystemDomainService } from '@mods/system/main/domain/Service'
 import type { ExternalAgentBridgeService } from '@plugins/chatgpt/main/runtime/ExternalAgentBridgeService'
@@ -174,6 +175,8 @@ interface WorkspaceRuntime {
   workspaceKernelRegistry: ProjectKernelRegistry
   workspaceAgentSignals: WorkspaceAgentSignalsCoordinator
   workspaceCollaborationCoordinator: WorkspaceCollaborationCoordinator
+  /** 每轮改动的归属账本：「本轮改动」与回溯只认 Agent 的改动。 */
+  workspaceRunAttribution: WorkspaceRunAttribution
   workspaceSandboxService: ProjectSandboxService
   workspaceWritebackCoordinator: ProjectWritebackCoordinator
   projectDiscoveryService: ProjectDiscoveryService

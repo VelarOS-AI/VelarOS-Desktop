@@ -5,6 +5,10 @@ import type { TurnContextDeltaSource } from '@velaros-ai/agent/protocol'
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
 import type { WorkspaceCollaborationCoordinator } from '../../collaboration'
+import type {
+  WorkspaceRawPathObserver,
+  WorkspaceRawPathSource,
+} from '../../snapshot/WorkspaceRunAttribution'
 
 import { WorkspaceAgentSignalsStore } from './Store'
 import type { WorkspaceAgentCodingSessionSink, WorkspaceAgentTurnHints } from './Types'
@@ -19,7 +23,7 @@ import {
  * - 文件系统监听器到触达累加器。
  * - 模型轮次排空触达到编码会话，并构建提示用线索。
  */
-class WorkspaceAgentSignalsCoordinator {
+class WorkspaceAgentSignalsCoordinator implements WorkspaceRawPathSource {
   private readonly store: WorkspaceAgentSignalsStore
   private readonly watcher: WorkspaceFilesystemWatcher
 
@@ -45,6 +49,14 @@ class WorkspaceAgentSignalsCoordinator {
 
   public beginExecutionSession(sessionId: string): () => void {
     return this.watcher.retainSession(sessionId)
+  }
+
+  /** 改动归属账本听原始文件事件的入口：与会话持有的根共用同一个递归监听。 */
+  public observeRawPaths(
+    workspaceRoot: string,
+    observer: WorkspaceRawPathObserver
+  ): Promise<{ stop: () => void }> {
+    return this.watcher.observeRawPaths(workspaceRoot, observer)
   }
 
   public dispose(): void {

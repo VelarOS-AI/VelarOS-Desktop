@@ -650,10 +650,14 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     scheduledTaskCardDescription: '复核并按需修改，确认后将创建该定时任务。',
     scheduledTaskCardCreatedTitle: '已创建定时任务',
     scheduledTaskCardCreatedDescription: '已创建「{name}」，可在任务面板查看。',
+    // 回溯只撤回 Agent 的改动（见 chatRewindFilePlan.utils），不是把项目根整个恢复到那一刻。
+    rewindDialogRestoreFilesHint: '同时撤回这几轮里 AI 对文件的改动，你自己的改动会保留。',
     rewindAppliedFilesOnly: '文件已回退，但对话没能截断，请刷新后重试。',
     rewindNoticeListOverflow: '{items} 等 {rest} 项',
     rewindNoticeSummaryDiverged: '已回退 {turns} 轮对话（{messages} 条消息）· 文件未回退',
     rewindNoticeSummaryRestored: '已回退 {turns} 轮对话（{messages} 条消息）· 文件已还原',
+    rewindNoticeSummaryRestoredWithKept:
+      '已回退 {turns} 轮对话（{messages} 条消息）· AI 的改动已撤回，{kept} 个文件因有 AI 之外的改动未回退',
     rewindNoticeRemoved:
       '［会话回退］此处起的 {turns} 轮对话（共 {messages} 条消息）已被用户从历史中移除。这些轮次里发起过 {tools} 次工具调用：{toolNames}。',
     rewindNoticeRemovedNoTools:
@@ -666,6 +670,10 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
       '这几轮没有记录到文件改动；工具调用在文件之外产生的影响没有被撤销。',
     rewindNoticeFilesRestored:
       '文件已还原：{roots} 个项目根已恢复到该时点。命令行执行、网络请求、git 提交、浏览器操作等文件之外的影响不在快照里，没有被撤销。',
+    rewindNoticeFilesRestoredAgentChanges:
+      '文件已还原：这几轮里 AI 改过的文件已撤回到它动手之前；AI 之外的改动（用户自己的修改、别的程序或会话写的文件）原样保留。命令行执行、网络请求、git 提交、浏览器操作等文件之外的影响没有被撤销。',
+    rewindNoticeFilesKeptOutsideEdits:
+      '以下文件在 AI 之外也被改过，为保住这些改动没有回退，内容仍是当前的样子（可能还带着被移除轮次里 AI 的改动）—— {files}。',
     rewindNoticeFilesPartiallyFailed:
       '文件只还原了 {restored} 个根，以下根还原失败，其状态未知 —— {failed}。',
     rewindNoticeGuidance:
@@ -731,6 +739,7 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     fileChangeSummaryUnavailable: '变更摘要加载失败',
     fileChangeSummaryUndoErrorTitle: '撤销文件更改失败',
     fileChangeSummaryRestoreErrorTitle: '恢复文件更改失败',
+    fileChangeSummaryMixedPathSuffix: '（含 AI 之外的改动）',
     preflightProviderTitle: '当前供应商不可用',
     preflightProviderMissingDescription: '请先填写并验证当前供应商的 API Key。',
     preflightProviderInvalidDescription: '当前供应商的 API Key 校验未通过，请先修正后再开始对话。',

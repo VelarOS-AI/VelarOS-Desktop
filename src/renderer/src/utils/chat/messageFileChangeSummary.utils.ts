@@ -191,6 +191,8 @@ export interface MessageFileChangeSummaryEntry {
   removed: number
   created: boolean
   rolledBack: boolean
+  /** 这一轮里 AI 之外也改过它：差异里混着两边的改动，回溯这一轮时不回退它。 */
+  mixed: boolean
 }
 
 export interface MessageFileChangeSummaryModel {
@@ -237,6 +239,7 @@ function createMessageFileChangeSummaryEntry(
     removed: 0,
     created: false,
     rolledBack,
+    mixed: false,
   }
 }
 
@@ -268,6 +271,13 @@ export async function visitFileChangeIdsInToggleOrder(
   }
 }
 
+/**
+ * 一条消息的文件改动卡：写文件工具的逐次预览，加上这一轮收尾时的工作区改动。
+ *
+ * 带归属的工作区改动只含 Agent 改过的文件（运行期间用户自己、别的程序、别的会话改的不在里面），
+ * 两边都改过的标着 `mixed`：它的差异混着两边的改动，写文件工具留下过预览的仍按 Agent 自己那几次改动
+ * 显示行数与差异。早于改动归属的旧记录照旧整个并进来。
+ */
 export function buildMessageFileChangeSummaryModel(
   previews: DesktopProjectFileChangePreviewResult[],
   workspaceDiffs: ProjectCheckpointFileDiff[] = []
@@ -336,14 +346,21 @@ export function buildMessageFileChangeSummaryModel(
       : entriesByPath.has(fallbackEntryKey)
         ? fallbackEntryKey
         : entryKey
+    const mixed = diff.attribution === 'mixed'
+    const previewed = entriesByPath.get(existingKey)
+    // 两边都改过、写文件工具留下过预览：行数与差异按 Agent 自己那几次改动算，不拿混着两边改动的 diff 覆盖。
+    if (mixed && previewed && !isEmpty(previewed.previews)) {
+      previewed.mixed = true
+      return
+    }
     const existing =
-      entriesByPath.get(existingKey) ??
-      createMessageFileChangeSummaryEntry(existingKey, diff.root, absolutePath, false)
+      previewed ?? createMessageFileChangeSummaryEntry(existingKey, diff.root, absolutePath, false)
 
     applyDisplayDiffSummary(existing, diffSummary)
     existing.rootPath = toNullable(existing.rootPath ?? diff.root)
     existing.created = existing.created || diff.status === 'added'
     existing.rolledBack = isEmpty(existing.changeIds) ? false : existing.rolledBack
+    existing.mixed = existing.mixed || mixed
     entriesByPath.set(existingKey, existing)
   })
 

@@ -36,6 +36,9 @@ import type {
   ProjectCheckpointDiffFailure,
   ProjectCheckpointFileDiff,
   ProjectCheckpointSnapshot,
+  ProjectCheckpointTreeEntry,
+  ProjectRunAttributionBasis,
+  ProjectRunFileAttribution,
 } from '@velaros/ipc'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
@@ -76,6 +79,11 @@ export interface ChatMessageProjectCheckpointDiff {
   changes: ProjectCheckpointFileDiff[]
   failedRoots: ProjectCheckpointDiffFailure[]
   error: Nullable<string>
+  /**
+   * 这份改动的归属依据：有它，`changes` 只含这一轮 Agent 改过的文件，两边都改过的带
+   * `attribution: 'mixed'`。早于改动归属的旧记录没有它——整个 diff 都算这一轮的。
+   */
+  attributionBasis?: ProjectRunAttributionBasis
 }
 
 export interface ChatMessageRunMarker {
@@ -304,6 +312,31 @@ export interface ChatWorkerThreadWorkspaceTarget {
   browserSessionId?: LooseOptional<string>
 }
 
+/** 一轮里 Agent 改过的一个文件，连同它在这一轮开跑前 / 收尾时的样子（不存在为 null）：回溯按路径撤回靠它。 */
+export interface ConversationCheckpointRunFile {
+  root: string
+  /** 相对 `root` 的路径。 */
+  path: string
+  attribution: ProjectRunFileAttribution
+  before: Nullable<ProjectCheckpointTreeEntry>
+  after: Nullable<ProjectCheckpointTreeEntry>
+}
+
+/**
+ * 一轮的改动归属记录，挂在这一轮开跑前的检查点上：
+ * - `pending`：开跑前已开账，收尾采集还没写下（还在跑，或中止后还没补采）；
+ * - `captured`：收尾采集认定的这一轮 Agent 改动（`files` 为空 = 这一轮 Agent 没改文件，
+ *   或这一轮已被回溯移除、改动不再归到它头上）。
+ */
+export type ConversationCheckpointRunChanges =
+  | { status: 'pending' }
+  | {
+      status: 'captured'
+      capturedAt: number
+      basis: ProjectRunAttributionBasis
+      files: ConversationCheckpointRunFile[]
+    }
+
 /**
  * 线性回退检查点（轻量、按边界而非快照消息）。
  *
@@ -335,6 +368,11 @@ export interface ConversationCheckpoint {
   workspaceSnapshot: ProjectCheckpointSnapshot
   /** 工作区是否支持文件级还原（false 表示仅对话回退）。 */
   workspaceSupported: boolean
+  /**
+   * 这一轮的改动归属（回溯只撤回 Agent 的改动）。缺席 = 早于改动归属的旧检查点——回溯照旧把
+   * 整个项目根还原到它的快照。
+   */
+  runChanges?: ConversationCheckpointRunChanges
 }
 
 export interface ConversationCheckpointTimeline {

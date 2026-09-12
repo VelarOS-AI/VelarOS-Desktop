@@ -3,7 +3,9 @@ import { Result } from '@velaros-ai/core/result'
 
 import type {
   DesktopProjectCheckpointCaptureResult,
-  DesktopProjectCheckpointDiffResult,
+  DesktopProjectCheckpointPathRestoreResult,
+  DesktopProjectRunChangesCaptureResult,
+  ProjectCheckpointPathRestore,
   ProjectCheckpointSnapshot,
 } from '@velaros/ipc'
 
@@ -23,6 +25,8 @@ export async function captureProjectCheckpoint(input: {
   checkpointId: string
   label: string
   rootPath?: LooseOptional<string>
+  /** 一轮开跑前的检查点：主进程同时为这一轮开改动归属账本。 */
+  openRun?: boolean
 }): Promise<DesktopProjectCheckpointCaptureResult> {
   try {
     return Result.unwrap(await rendererIpc.project.captureProjectCheckpoint(input))
@@ -66,12 +70,43 @@ export async function restoreProjectCheckpoint(
   }
 }
 
-export async function diffProjectCheckpoint(input: {
+/**
+ * 回溯时按路径撤回 Agent 的改动，同样返回实际结果而不抛错：通道失败时这些路径所在的根都算没撤回、
+ * 状态未知。
+ */
+export async function restoreProjectCheckpointPaths(
+  sessionId: string,
+  paths: ProjectCheckpointPathRestore[]
+): Promise<DesktopProjectCheckpointPathRestoreResult> {
+  if (isEmpty(paths)) return { restoredPaths: [], changedSince: [], failedRoots: [] }
+
+  try {
+    return Result.unwrap(
+      await rendererIpc.project.restoreProjectCheckpointPaths({ sessionId, paths })
+    )
+  } catch (error) {
+    Log.tag('chatCheckpointEffects').warn('restore agent paths from checkpoints failed', {
+      sessionId,
+      error: String(error),
+    })
+    return {
+      restoredPaths: [],
+      changedSince: [],
+      failedRoots: [...new Set(paths.map((item) => item.root))].map((root) => ({
+        root,
+        error: String(error),
+      })),
+    }
+  }
+}
+
+/** 一轮收尾的「本轮改动」（只含这一轮 Agent 改过的文件）；失败抛出，由调用方记进卡片。 */
+export async function captureProjectRunChanges(input: {
   sessionId: string
+  checkpointId: string
   before: ProjectCheckpointSnapshot
-  after: ProjectCheckpointSnapshot
-}): Promise<DesktopProjectCheckpointDiffResult> {
-  return Result.unwrap(await rendererIpc.project.diffProjectCheckpoint(input))
+}): Promise<DesktopProjectRunChangesCaptureResult> {
+  return Result.unwrap(await rendererIpc.project.captureProjectRunChanges(input))
 }
 
 export async function deleteProjectCheckpoints(

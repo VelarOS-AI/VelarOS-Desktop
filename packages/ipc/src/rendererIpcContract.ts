@@ -264,8 +264,12 @@ import type {
   DesktopProjectCheckpointDeleteRequest,
   DesktopProjectCheckpointDiffRequest,
   DesktopProjectCheckpointDiffResult,
+  DesktopProjectCheckpointPathRestoreRequest,
+  DesktopProjectCheckpointPathRestoreResult,
   DesktopProjectCheckpointRestoreRequest,
   DesktopProjectCheckpointRestoreResult,
+  DesktopProjectRunChangesCaptureRequest,
+  DesktopProjectRunChangesCaptureResult,
 } from './projectCheckpointContracts'
 import type {
   WorkspaceProjectCodeGraphSyncRequest,
@@ -777,6 +781,12 @@ export interface RendererIpcMethodTable {
     request: DesktopProjectCheckpointDiffRequest
   ) => Promise<Result<DesktopProjectCheckpointDiffResult>>
   deleteProjectCheckpoint: (request: DesktopProjectCheckpointDeleteRequest) => Promise<Result<void>>
+  captureProjectRunChanges: (
+    request: DesktopProjectRunChangesCaptureRequest
+  ) => Promise<Result<DesktopProjectRunChangesCaptureResult>>
+  restoreProjectCheckpointPaths: (
+    request: DesktopProjectCheckpointPathRestoreRequest
+  ) => Promise<Result<DesktopProjectCheckpointPathRestoreResult>>
   refreshShellEnvironment: () => Promise<Result<SystemShellEnvironmentRefreshResult>>
   installSystemTool: (request: SystemToolInstallRequest) => Promise<Result<SystemToolInstallResult>>
   pickDirectory: () => Promise<Result<Nullable<string>>>
@@ -1021,6 +1031,8 @@ export interface RendererIpcApi {
     | 'restoreProjectCheckpoint'
     | 'diffProjectCheckpoint'
     | 'deleteProjectCheckpoint'
+    | 'captureProjectRunChanges'
+    | 'restoreProjectCheckpointPaths'
     | 'getProjectGitSummary'
     | 'getProjectGitSummaries'
     | 'getProjectGitLineStats'

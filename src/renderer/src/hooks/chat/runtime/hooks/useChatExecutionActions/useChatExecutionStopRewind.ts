@@ -4,10 +4,8 @@ import { AppError } from '@velaros-ai/core/error'
 import type { ConversationRewindPlan } from '@velaros-ai/ui/conversation'
 
 import { useMemoizedFn } from '@hooks/ahooks'
-import {
-  deleteProjectCheckpoints,
-  restoreProjectCheckpoint,
-} from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
+import { deleteProjectCheckpoints } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
+import { restoreRewoundRunChanges } from '@hooks/chat/runtime/effects/chatRunChangesEffects'
 import { persistRewoundChatSessionToDiskNow } from '@hooks/chat/runtime/hooks/useChatPersistence'
 import { isChatSessionBusy } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import { getChatState, updateChatSession } from '@hooks/chat/runtime/models/chatStore'
@@ -83,7 +81,7 @@ export function useChatExecutionStopRewind({
       const preview = rewindSessionWorkspaceContextBeforeMessage(session, session.id, messageId)
       if (!preview) return null
 
-      const survey = surveyRewindRemoval(preview.removedMessages)
+      const survey = surveyRewindRemoval(preview.removedMessages, preview.removedRoundCheckpoints)
 
       return buildRewindPlan({
         survey,
@@ -122,7 +120,7 @@ export function useChatExecutionStopRewind({
       }
 
       const rewoundMessage = toNullable(preview.removedMessages[0])
-      const survey = surveyRewindRemoval(preview.removedMessages)
+      const survey = surveyRewindRemoval(preview.removedMessages, preview.removedRoundCheckpoints)
       const fileCapability = resolveRewindFileCapability({
         space: currentSession.space,
         checkpoint: preview.workspaceCheckpoint,
@@ -132,12 +130,15 @@ export function useChatExecutionStopRewind({
 
       let fileOutcome: RewindFileOutcome = NoRewindFileOutcome
       if (options?.restoreFiles && fileCapability.kind === 'restorable') {
-        // 持工作区互斥锁：还原是 `git read-tree -m -u` 整树切换，不能与发送路径的检查点捕获
-        // 或别的工作区变更并发跑。
-        const restored = await runWorkspaceMutationExclusive(() =>
-          restoreProjectCheckpoint(currentSession.id, preview.workspaceCheckpoint!.workspaceSnapshot)
+        // 只撤回被移除各轮里 Agent 的改动（旧检查点照旧整根还原）。持工作区互斥锁：还原要改工作树，
+        // 不能与发送路径的检查点捕获、收尾采集或别的工作区变更并发跑。
+        fileOutcome = await runWorkspaceMutationExclusive(() =>
+          restoreRewoundRunChanges({
+            sessionId: currentSession.id,
+            removedRounds: preview.removedRoundCheckpoints,
+            restoreTarget: preview.workspaceCheckpoint!,
+          })
         )
-        fileOutcome = { attempted: true, ...restored }
       }
 
       const fidelity = resolveRewindFidelity({ survey, fileOutcome })

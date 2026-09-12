@@ -83,6 +83,7 @@ import {
   rewindSessionBeforeMessage,
   type RewindSessionBeforeMessageResult,
 } from './chatSessionMessageState'
+import { normalizeStoredCheckpointRunChanges } from './chatProjectCheckpointDiff.pure'
 import { normalizeStoredNextStepSuggestionCache } from './chatSessionSuggestionCache.pure'
 import { sanitizeSessionModelPayloads } from './chatSessionWorkspacePayloads'
 import { createCheckpointTimeline } from './conversationCheckpoints.pure'
@@ -783,6 +784,7 @@ function normalizeStoredCheckpoint(value: unknown): Nullable<ConversationCheckpo
     cutoffTimestamp: isNumber(candidate.cutoffTimestamp) ? candidate.cutoffTimestamp : 0,
     workspaceSnapshot: snapshot,
     workspaceSupported: !isEmpty(snapshot.roots),
+    runChanges: normalizeStoredCheckpointRunChanges(candidate.runChanges),
   }
 }
 

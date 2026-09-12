@@ -90,8 +90,12 @@ import type {
   DesktopProjectCheckpointDeleteRequest,
   DesktopProjectCheckpointDiffRequest,
   DesktopProjectCheckpointDiffResult,
+  DesktopProjectCheckpointPathRestoreRequest,
+  DesktopProjectCheckpointPathRestoreResult,
   DesktopProjectCheckpointRestoreRequest,
   DesktopProjectCheckpointRestoreResult,
+  DesktopProjectRunChangesCaptureRequest,
+  DesktopProjectRunChangesCaptureResult,
 } from '@velaros/ipc'
 
 import type { ConfigService } from '../config/Service'
@@ -241,6 +245,7 @@ class DesktopSpaceService {
         checkpointId: request.checkpointId,
         label: request.label,
         rootPath: request.rootPath,
+        openRun: request.openRun,
       })
     )
   }
@@ -270,6 +275,29 @@ class DesktopSpaceService {
         sessionId: request.sessionId,
         checkpointId: request.checkpointId,
         snapshot: request.snapshot,
+      })
+    )
+  }
+
+  public captureProjectRunChanges(
+    request: DesktopProjectRunChangesCaptureRequest
+  ): Promise<DesktopProjectRunChangesCaptureResult> {
+    return this.workspaceRootService.runWithSessionContext(request.sessionId, () =>
+      this.workspaceDomainService.captureProjectRunChanges({
+        sessionId: request.sessionId,
+        checkpointId: request.checkpointId,
+        before: request.before,
+      })
+    )
+  }
+
+  public restoreProjectCheckpointPaths(
+    request: DesktopProjectCheckpointPathRestoreRequest
+  ): Promise<DesktopProjectCheckpointPathRestoreResult> {
+    return this.workspaceRootService.runWithSessionContext(request.sessionId, () =>
+      this.workspaceDomainService.restoreProjectCheckpointPaths({
+        sessionId: request.sessionId,
+        paths: request.paths,
       })
     )
   }

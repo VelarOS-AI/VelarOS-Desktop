@@ -6,6 +6,7 @@ import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes
 import { isRootBoundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 import type { ChatMessage, ConversationCheckpoint } from '@hooks/chat/runtime/models/chatTypes'
 
+import { collectRewindRoundChangedPaths } from './chatRewindFilePlan.utils'
 import {
   extractMessageChangedFilePaths,
   extractMessageToolCallNames,
@@ -20,8 +21,9 @@ import {
  * ③ 回完之后世界和对话对不对得上（保真度，决定要不要给模型留说明）。
  *
  * 判据全部建立在**能证明的东西**上：被移除消息里的工具调用、工具真实产出的 changedFiles、
- * 检查点的存在性、还原的实际结果。不查工具名单、不猜工具语义——协议里的 `effectKind` 全仓
- * 几乎没人填，任何基于它或基于硬编码只读工具表的分类都会在下一个新工具上悄悄失准。
+ * 被移除各轮收尾时认定的 Agent 改动、检查点的存在性、还原的实际结果。不查工具名单、不猜工具语义——
+ * 协议里的 `effectKind` 全仓几乎没人填，任何基于它或基于硬编码只读工具表的分类都会在下一个新工具上
+ * 悄悄失准。
  */
 
 /** 被移除区间的世界改动清点。 */
@@ -34,7 +36,10 @@ export interface RewindRemovalSurvey {
   toolCallCount: number
   /** 调用过的工具名（去重、按首次出现序）。 */
   toolNames: string[]
-  /** 被改动过的文件路径（去重、按首次出现序）。 */
+  /**
+   * 被改动过的文件路径（去重、按首次出现序）：写文件工具产出的 changedFiles，加上被移除各轮收尾时认定的
+   * Agent 改动（含命令改出来的文件）。AI 之外的改动不在里面。
+   */
   changedFilePaths: string[]
   /**
    * 被一并移除的**上一次回退说明**条数。
@@ -47,7 +52,10 @@ export interface RewindRemovalSurvey {
   removedNoticeCount: number
 }
 
-export function surveyRewindRemoval(removedMessages: readonly ChatMessage[]): RewindRemovalSurvey {
+export function surveyRewindRemoval(
+  removedMessages: readonly ChatMessage[],
+  removedRounds: readonly ConversationCheckpoint[] = []
+): RewindRemovalSurvey {
   const toolNames = new Set<string>()
   const changedFilePaths = new Set<string>()
   let toolCallCount = 0
@@ -63,6 +71,7 @@ export function surveyRewindRemoval(removedMessages: readonly ChatMessage[]): Re
     }
     for (const path of extractMessageChangedFilePaths(message)) changedFilePaths.add(path)
   }
+  for (const path of collectRewindRoundChangedPaths(removedRounds)) changedFilePaths.add(path)
 
   return {
     removedMessageCount: removedMessages.length,
@@ -123,12 +132,21 @@ export interface RewindFileOutcome {
   restoredRootCount: number
   /** 还原失败的根；非空 = 这些根的状态未知。 */
   failedRoots: string[]
+  /**
+   * `agent-changes`：只撤回了这几轮里 Agent 的改动，AI 之外的改动原样保留；`checkpoint`：被移除的轮次里
+   * 有早于改动归属的旧检查点，照旧把整个项目根还原到了检查点。
+   */
+  scope: 'agent-changes' | 'checkpoint'
+  /** Agent 改过、但 AI 之外也改过而没有回退的文件（相对项目根）。 */
+  keptPaths: string[]
 }
 
 export const NoRewindFileOutcome: RewindFileOutcome = {
   attempted: false,
   restoredRootCount: 0,
   failedRoots: [],
+  scope: 'agent-changes',
+  keptPaths: [],
 }
 
 /**
@@ -136,8 +154,9 @@ export const NoRewindFileOutcome: RewindFileOutcome = {
  *
  * - `clean`：被移除的区间里一次工具都没调过——世界压根没被动过，回溯就是干净的时光倒流，
  *   不留任何痕迹。
- * - `files-restored`：文件已按快照整根还原成功。**仍然不等于世界回到了过去**：命令行执行、
- *   网络请求、git 提交、浏览器操作、写进记忆的东西都不在快照里。
+ * - `files-restored`：文件已还原成功（这几轮里 Agent 的改动撤回了；旧检查点照旧整根还原）。
+ *   **仍然不等于世界回到了过去**：命令行执行、网络请求、git 提交、浏览器操作、写进记忆的东西都不在
+ *   快照里，AI 之外也改过的文件保留了当前内容。
  * - `diverged`：对话回到了 T，世界停在 T+n（用户选择不回文件、没有快照，或还原部分失败）。
  *
  * 只有 `clean` 不需要给模型留说明。这条判据故意保守：宁可多说一句「这几轮调用过 read_file」，

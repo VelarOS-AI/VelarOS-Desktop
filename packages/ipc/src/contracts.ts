@@ -273,8 +273,12 @@ import type {
   DesktopProjectCheckpointDeleteRequest,
   DesktopProjectCheckpointDiffRequest,
   DesktopProjectCheckpointDiffResult,
+  DesktopProjectCheckpointPathRestoreRequest,
+  DesktopProjectCheckpointPathRestoreResult,
   DesktopProjectCheckpointRestoreRequest,
   DesktopProjectCheckpointRestoreResult,
+  DesktopProjectRunChangesCaptureRequest,
+  DesktopProjectRunChangesCaptureResult,
 } from './projectCheckpointContracts'
 import type {
   WorkspaceProjectCodeGraphSyncRequest,
@@ -996,6 +1000,14 @@ export type IpcRequestContracts = {
   [IpcChannel.Project_DeleteCheckpoint]: IpcRequestContract<
     DesktopProjectCheckpointDeleteRequest,
     Result<void>
+  >
+  [IpcChannel.Project_CaptureRunChanges]: IpcRequestContract<
+    DesktopProjectRunChangesCaptureRequest,
+    Result<DesktopProjectRunChangesCaptureResult>
+  >
+  [IpcChannel.Project_RestoreCheckpointPaths]: IpcRequestContract<
+    DesktopProjectCheckpointPathRestoreRequest,
+    Result<DesktopProjectCheckpointPathRestoreResult>
   >
   [IpcChannel.System_RefreshShellEnvironment]: IpcRequestContract<
     void,

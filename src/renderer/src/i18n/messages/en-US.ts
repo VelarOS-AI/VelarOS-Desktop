@@ -676,6 +676,9 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       'Review and edit as needed; confirm to create this scheduled task.',
     scheduledTaskCardCreatedTitle: 'Scheduled task created',
     scheduledTaskCardCreatedDescription: 'Created “{name}”. You can find it on the Tasks board.',
+    // 回溯只撤回 Agent 的改动（见 chatRewindFilePlan.utils），不是把项目根整个恢复到那一刻。
+    rewindDialogRestoreFilesHint:
+      "Also undo the AI's file changes from these turns. Your own edits are kept.",
     rewindAppliedFilesOnly:
       'Files were rolled back, but the conversation could not be truncated. Reload and try again.',
     rewindMessageNotFound: 'The message to rewind to could not be found.',
@@ -683,6 +686,8 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     rewindNoticeSummaryDiverged:
       'Rewound {turns} turn(s), {messages} message(s) · files not rolled back',
     rewindNoticeSummaryRestored: 'Rewound {turns} turn(s), {messages} message(s) · files restored',
+    rewindNoticeSummaryRestoredWithKept:
+      'Rewound {turns} turn(s), {messages} message(s) · AI changes undone, {kept} file(s) with outside edits kept',
     rewindNoticeRemoved:
       '[conversation rewind] The {turns} turn(s) starting here — {messages} message(s) — were removed from the history by the user. Those turns issued {tools} tool call(s): {toolNames}.',
     rewindNoticeRemovedNoTools:
@@ -695,6 +700,10 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       'No file changes were recorded in those turns; whatever those tool calls did outside the filesystem was not undone.',
     rewindNoticeFilesRestored:
       'Files were restored: {roots} project root(s) were reset to this point. Effects outside the filesystem — shell commands, network requests, git commits, browser actions — are not in the snapshot and were not undone.',
+    rewindNoticeFilesRestoredAgentChanges:
+      "Files were restored: the files the AI changed in those turns were put back to how they were before it changed them; changes made outside the AI (the user's own edits, files written by other programs or sessions) were left as they are. Effects outside the filesystem — shell commands, network requests, git commits, browser actions — were not undone.",
+    rewindNoticeFilesKeptOutsideEdits:
+      "These files were also changed outside the AI, so they were not rolled back and keep their current content (which may still include the AI's changes from the removed turns) — {files}.",
     rewindNoticeFilesPartiallyFailed:
       'Only {restored} root(s) were restored; these roots failed and their state is unknown — {failed}.',
     rewindNoticeGuidance:
@@ -759,6 +768,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     fileChangeSummaryUnavailable: 'Failed to load change summary',
     fileChangeSummaryUndoErrorTitle: 'Failed to undo file changes',
     fileChangeSummaryRestoreErrorTitle: 'Failed to restore file changes',
+    fileChangeSummaryMixedPathSuffix: ' (also edited outside the AI)',
     preflightProviderTitle: 'Current model provider is unavailable',
     preflightProviderMissingDescription:
       'Enter and verify the current provider API key before starting the chat.',

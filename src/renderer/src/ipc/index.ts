@@ -512,6 +512,9 @@ export const rendererIpc = {
     restoreProjectCheckpoint: (request) => invokeIpc(IpcChannel.Project_RestoreCheckpoint, request),
     diffProjectCheckpoint: (request) => invokeIpc(IpcChannel.Project_DiffCheckpoint, request),
     deleteProjectCheckpoint: (request) => invokeIpc(IpcChannel.Project_DeleteCheckpoint, request),
+    captureProjectRunChanges: (request) => invokeIpc(IpcChannel.Project_CaptureRunChanges, request),
+    restoreProjectCheckpointPaths: (request) =>
+      invokeIpc(IpcChannel.Project_RestoreCheckpointPaths, request),
     getProjectGitSummary: (sessionId) => invokeIpc(IpcChannel.Project_GetGitSummary, { sessionId }),
     getProjectGitSummaries: (sessionId) =>
       invokeIpc(IpcChannel.Project_GetGitSummaries, { sessionId }),

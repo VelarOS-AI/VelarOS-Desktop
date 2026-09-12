@@ -2,9 +2,11 @@ import { isEmpty, optionalWhenLazy } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { Logger } from '@velaros-ai/core/logger'
 import type {
+  ApplyEditInput,
   ApplyResult,
   PreparedTransaction,
   ProjectKernel,
+  RollbackInput,
   RollbackResult,
 } from '@velaros-ai/project'
 import type { CommandProvider, FileFilterProvider, LoggerProvider } from '@velaros-ai/project'
@@ -17,6 +19,10 @@ import type { DesktopProjectFilesChangedEvent } from '@velaros/ipc'
 
 import type { CodeIntelligenceService } from '../code/Service'
 import type { WorkspacePaths } from '../Paths'
+import type {
+  WorkspaceAgentFileWriteReport,
+  WorkspaceRunAttribution,
+} from '../snapshot/WorkspaceRunAttribution'
 import type { CommandRunner } from '../storage/commands/Runner'
 
 import { createsMissingFile, type WorkspaceTransactionPreviewCache } from './PreviewCache'
@@ -47,7 +53,9 @@ class ProjectKernelRegistry {
     private readonly codeIntelligenceService?: CodeIntelligenceService,
     private readonly resolveCurrentSessionId: () => Nullable<string> = () => null,
     private readonly notifyWorkspaceFilesChanged?: NotifyWorkspaceFilesChanged,
-    private readonly shouldTrackNewFiles: () => boolean = () => true
+    private readonly shouldTrackNewFiles: () => boolean = () => true,
+    /** 每轮改动的归属账本：内核替 Agent 写的文件经它记成这一轮 Agent 的改动。缺省不上报（探针、测试）。 */
+    private readonly runAttribution?: WorkspaceRunAttribution
   ) {}
 
   /**
@@ -141,6 +149,7 @@ class ProjectKernelRegistry {
     log.info('Workspace kernel ready', { rootPath })
     installProjectApprovalProvider(space.kernel)
     this.registerTransactionCacheHooks(space.kernel, rootPath, log)
+    this.registerRunAttributionHooks(space.kernel, rootPath, log)
     return space
   }
 
@@ -199,6 +208,83 @@ class ProjectKernelRegistry {
         if (!result?.transactionId) return
         this.txPreviewCache.markRolledBack(result.transactionId)
         this.newFilesByTransactionId.delete(result.transactionId)
+      },
+    })
+  }
+
+  /**
+   * 内核每次替 Agent 写文件（应用、回滚事务）的起止报给改动归属账本：开写前交出打算写的路径（账本先看一眼
+   * 它们这一轮里有没有被 AI 之外改过），写完交出实际改过的路径与内核 rebase 过的路径（准备之后被别人
+   * 改过的文件）。用户在界面上撤销 / 恢复一处改动走同一个内核，但在用户操作的调用链里，不算 Agent 的。
+   * 钩子抛错会中止写入，所以这里只记日志、从不外抛。
+   */
+  private registerRunAttributionHooks(kernel: ProjectKernel, rootPath: string, log: Logger): void {
+    const attribution = this.runAttribution
+    if (!attribution) return
+    const finishes = new Map<string, (report: WorkspaceAgentFileWriteReport) => void>()
+
+    const begin = async (transactionId: string): Promise<void> => {
+      // 同一事务上一次没写成（校验、审批、写盘失败不会有「写完」钩子）：那扇时间窗就此关上。
+      finishes.get(transactionId)?.({ changedPaths: [] })
+      finishes.delete(transactionId)
+      const sessionId = this.resolveCurrentSessionId()?.trim()
+      if (!sessionId || attribution.isUserMutation()) return
+      try {
+        const plannedPaths = kernel.getTransaction(transactionId)?.changedFiles ?? []
+        finishes.set(
+          transactionId,
+          await attribution
+            .activityFor({ projectRoot: rootPath, sessionId })
+            .beginFileWrite(plannedPaths)
+        )
+      } catch (error) {
+        log.warn('run attribution skipped for a kernel write', {
+          transactionId,
+          error: String(error),
+        })
+      }
+    }
+    const finish = (transactionId: string, report: WorkspaceAgentFileWriteReport): void => {
+      const done = finishes.get(transactionId)
+      finishes.delete(transactionId)
+      done?.(report)
+    }
+
+    kernel.registerHook({
+      id: 'velaros.runAttribution.beforeApplyEdit',
+      event: 'BeforeApplyEdit',
+      run: async (ctx) => {
+        const input = ctx.data as ApplyEditInput | undefined
+        if (input?.transactionId) await begin(input.transactionId)
+      },
+    })
+    kernel.registerHook({
+      id: 'velaros.runAttribution.afterApplyEdit',
+      event: 'AfterApplyEdit',
+      run: (ctx) => {
+        const result = ctx.data as ApplyResult | undefined
+        if (!result?.transactionId) return
+        finish(result.transactionId, {
+          changedPaths: result.changedFiles,
+          concurrentlyChangedPaths: result.rebasedFiles ?? [],
+        })
+      },
+    })
+    kernel.registerHook({
+      id: 'velaros.runAttribution.beforeRollback',
+      event: 'BeforeRollback',
+      run: async (ctx) => {
+        const input = ctx.data as RollbackInput | undefined
+        if (input?.transactionId) await begin(input.transactionId)
+      },
+    })
+    kernel.registerHook({
+      id: 'velaros.runAttribution.afterRollback',
+      event: 'AfterRollback',
+      run: (ctx) => {
+        const result = ctx.data as RollbackResult | undefined
+        if (result?.transactionId)
+          finish(result.transactionId, { changedPaths: result.changedFiles })
       },
     })
   }

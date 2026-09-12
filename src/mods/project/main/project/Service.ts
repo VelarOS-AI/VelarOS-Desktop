@@ -21,6 +21,7 @@ import type {
 
 import type { ProjectCodeIndexLifecycle } from '../code/indexing/ProjectCodeIndexLifecycle'
 import type { WorkspaceRootService } from '../domain'
+import type { WorkspaceRunAttribution } from '../snapshot/WorkspaceRunAttribution'
 
 import type { ProjectSurfaceParts } from './Parts'
 import { createProjectSurfaceParts } from './Parts'
@@ -36,7 +37,9 @@ class ProjectSurfaceService {
 
   constructor(
     private readonly projectCodeIndexLifecycle: ProjectCodeIndexLifecycle,
-    private readonly workspaceRootService: WorkspaceRootService
+    private readonly workspaceRootService: WorkspaceRootService,
+    /** 每轮改动的归属账本：聊天命令台是用户亲手跑的命令，它改的文件不算正在跑的那一轮 Agent 的。 */
+    private readonly runAttribution?: WorkspaceRunAttribution
   ) {}
 
   public async listDirectory(
@@ -75,7 +78,11 @@ class ProjectSurfaceService {
     const projectRoot = requestedProjectRoot
       ? this.resolveAuthorizedProjectRoot(request.sessionId, requestedProjectRoot)
       : this.workspaceRootService.getExecutionRootPath(request.sessionId)
-    return this.parts.commands.runCommand({ ...request, projectRoot }, onOutput)
+    const run = (): Promise<WorkspaceProjectRunCommandResult> =>
+      this.parts.commands.runCommand({ ...request, projectRoot }, onOutput)
+    return this.runAttribution
+      ? this.runAttribution.runUserMutation({ workspaceRoot: projectRoot }, run)
+      : run()
   }
 
   public cancelCommand(request: WorkspaceProjectCancelCommandRequest): boolean {

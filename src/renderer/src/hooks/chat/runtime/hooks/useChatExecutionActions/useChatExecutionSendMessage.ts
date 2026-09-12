@@ -21,6 +21,7 @@ import {
   captureProjectCheckpoint,
   deleteProjectCheckpoints,
 } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
+import { finalizePendingRunChanges } from '@hooks/chat/runtime/effects/chatRunChangesEffects'
 import type { PrepareSessionStreamStartOptions } from '@hooks/chat/runtime/hooks/useChatStreaming/types'
 import {
   provideChatExecutionGuidance,
@@ -176,6 +177,8 @@ interface UseChatExecutionSendMessageParams {
 
 interface ChatExecutionSendPorts {
   prepareWorkspace: typeof prepareWorkspaceForOutboundMessage
+  /** 上一轮若还等着收尾采集，这一轮开账前先补采（见 finalizePendingRunChanges）。 */
+  finalizePendingRunChanges: typeof finalizePendingRunChanges
   captureCheckpoint: typeof captureProjectCheckpoint
   deleteCheckpoints: typeof deleteProjectCheckpoints
   sendRequest: typeof sendChatExecutionRequest
@@ -198,7 +201,8 @@ export function createChatExecutionSendMessage({
   ports?: Partial<ChatExecutionSendPorts>
 } = {}): ChatExecutionSendMessage {
   const ports: ChatExecutionSendPorts = {
-    prepareWorkspace: prepareWorkspaceForOutboundMessage, captureCheckpoint: captureProjectCheckpoint,
+    prepareWorkspace: prepareWorkspaceForOutboundMessage, finalizePendingRunChanges,
+    captureCheckpoint: captureProjectCheckpoint,
     deleteCheckpoints: deleteProjectCheckpoints, sendRequest: sendChatExecutionRequest,
     provideGuidance: provideChatExecutionGuidance, provideInput: provideChatExecutionInput,
     ...options.ports,
@@ -428,14 +432,18 @@ export function createChatExecutionSendMessage({
       )
       let checkpointCapture: Awaited<ReturnType<typeof captureProjectCheckpoint>>
       try {
-        checkpointCapture = await runWorkspaceMutationQueued(() =>
-          ports.captureCheckpoint({
+        checkpointCapture = await runWorkspaceMutationQueued(async () => {
+          // 上一轮若没等到收尾采集（采集失败、应用中途重启），先补采：它的账本要在这一轮开账前关掉。
+          await ports.finalizePendingRunChanges(sessionId)
+          // 这一轮的检查点同时开改动归属账本：收尾时「本轮改动」、回溯时撤回的都只认 Agent 的改动。
+          return ports.captureCheckpoint({
             sessionId,
             checkpointId,
             label: checkpointLabel,
             rootPath: effectiveWorkspaceRoot,
+            openRun: true,
           })
-        )
+        })
       } catch (error) {
         if (stillPreparing()) handleExecutionFailureForSession(sessionId, error)
         return false
@@ -463,6 +471,7 @@ export function createChatExecutionSendMessage({
           cutoffTimestamp: userMessage.timestamp,
           workspaceSnapshot: checkpointCapture.snapshot,
           workspaceSupported: checkpointCapture.supported,
+          runChanges: checkpointCapture.supported ? { status: 'pending' } : undefined,
         })
         if (!isEmpty(evicted)) {
           void ports.deleteCheckpoints(

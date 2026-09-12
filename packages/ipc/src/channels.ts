@@ -309,6 +309,8 @@ export enum IpcChannel {
   Project_RestoreCheckpoint = 'project:restore-checkpoint',
   Project_DiffCheckpoint = 'project:diff-checkpoint',
   Project_DeleteCheckpoint = 'project:delete-checkpoint',
+  Project_CaptureRunChanges = 'project:capture-run-changes',
+  Project_RestoreCheckpointPaths = 'project:restore-checkpoint-paths',
   System_RefreshShellEnvironment = 'system:refresh-shell-environment',
   System_InstallTool = 'system:install-tool',
   System_PickDirectory = 'system:pick-directory',

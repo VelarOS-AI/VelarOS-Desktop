@@ -629,14 +629,21 @@ class ProjectGitService {
     return activeRoot
   }
 
+  /**
+   * Git 界面上的每个改动操作都经这里：套上协作租约，并记成用户亲手做的工作区改动——拉取、切分支、
+   * 丢弃改动写到的文件，正在跑的一轮不能算成 Agent 的，回溯也不能替用户撤掉。只按这段时间认
+   * （文件的改动时刻落在里面才算）：暂存、提交不动工作树文件，不能把租约里的路径都记成用户改过的。
+   */
   private async runGitMutation<T>(
     rootPath: string,
     sessionId: string,
     resourceKind: CollaborationResourceKind,
     operation: string,
-    action: () => Promise<T>,
+    runAction: () => Promise<T>,
     paths?: readonly string[]
   ): Promise<T> {
+    const action = (): Promise<T> =>
+      this.workspaceDomainService.runUserWorkspaceMutation(rootPath, null, runAction)
     if (!this.workspaceCollaborationCoordinator) return action()
 
     const actor = this.workspaceCollaborationCoordinator.registerActor({

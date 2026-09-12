@@ -93,8 +93,12 @@ import type {
   DesktopProjectCheckpointDeleteRequest,
   DesktopProjectCheckpointDiffRequest,
   DesktopProjectCheckpointDiffResult,
+  DesktopProjectCheckpointPathRestoreRequest,
+  DesktopProjectCheckpointPathRestoreResult,
   DesktopProjectCheckpointRestoreRequest,
   DesktopProjectCheckpointRestoreResult,
+  DesktopProjectRunChangesCaptureRequest,
+  DesktopProjectRunChangesCaptureResult,
 } from '@velaros/ipc'
 import type { AppResourcePluginCatalog } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
@@ -603,6 +607,28 @@ class DesktopIpc extends IpcEndpoint {
       IpcChannel.Project_DeleteCheckpoint,
       (event, request: DesktopProjectCheckpointDeleteRequest): Promise<void> =>
         this.desktopSpaceService.deleteProjectCheckpoint(withResolvedDesktopSession(event, request))
+    )
+
+    this.handleResult(
+      IpcChannel.Project_CaptureRunChanges,
+      (
+        event,
+        request: DesktopProjectRunChangesCaptureRequest
+      ): Promise<DesktopProjectRunChangesCaptureResult> =>
+        this.desktopSpaceService.captureProjectRunChanges(
+          withResolvedDesktopSession(event, request)
+        )
+    )
+
+    this.handleResult(
+      IpcChannel.Project_RestoreCheckpointPaths,
+      (
+        event,
+        request: DesktopProjectCheckpointPathRestoreRequest
+      ): Promise<DesktopProjectCheckpointPathRestoreResult> =>
+        this.desktopSpaceService.restoreProjectCheckpointPaths(
+          withResolvedDesktopSession(event, request)
+        )
     )
   }
 

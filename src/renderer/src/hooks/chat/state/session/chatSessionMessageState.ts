@@ -41,6 +41,11 @@ export interface RewindSessionBeforeMessageResult {
   removedMessages: ChatMessage[]
   workspaceCheckpoint: Nullable<ConversationCheckpoint>
   evictedCheckpoints: ConversationCheckpoint[]
+  /**
+   * 被移除的各轮各自开跑前的检查点（时间线顺序，最早的在前）：回溯到的那一轮自己的检查点（若有）加上
+   * 它之后的每一个。回溯只撤回这几轮里 Agent 的改动。
+   */
+  removedRoundCheckpoints: ConversationCheckpoint[]
 }
 
 interface FormatChatErrorMessageOptions {
@@ -353,6 +358,11 @@ export function rewindSessionBeforeMessage(
   )
   const evictedCheckpoints = session.checkpoints.checkpoints.filter(isAfterTarget)
   const workspaceCheckpoint = toNullable(last(keptCheckpoints))
+  const isTargetRound = (checkpoint: ConversationCheckpoint): boolean =>
+    boundaries.get(checkpoint.id) === absoluteTargetIndex
+  const removedRoundCheckpoints = session.checkpoints.checkpoints.filter(
+    (checkpoint) => isTargetRound(checkpoint) || isAfterTarget(checkpoint)
+  )
 
   return {
     session: {
@@ -376,7 +386,16 @@ export function rewindSessionBeforeMessage(
       trace: session.trace.filter((event) => event.timestamp < cutoffTimestamp),
       turnContexts: session.turnContexts.filter((context) => context.timestamp < cutoffTimestamp),
       checkpoints: {
-        checkpoints: keptCheckpoints,
+        // 回溯到的那一轮的检查点留着当还原点，但那一轮已经不在了：它的改动不再归到任何一轮头上，
+        // 以后再回溯过它时不能拿这份旧记录去拼改动链。
+        checkpoints: keptCheckpoints.map((checkpoint) =>
+          isTargetRound(checkpoint) && checkpoint.runChanges
+            ? {
+                ...checkpoint,
+                runChanges: { status: 'captured', capturedAt: now, basis: 'unknown', files: [] },
+              }
+            : checkpoint
+        ),
       },
       executionGraph: null,
       workerThreads: [],
@@ -388,5 +407,6 @@ export function rewindSessionBeforeMessage(
     removedMessages,
     workspaceCheckpoint,
     evictedCheckpoints,
+    removedRoundCheckpoints,
   }
 }

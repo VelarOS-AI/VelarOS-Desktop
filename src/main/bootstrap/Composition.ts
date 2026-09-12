@@ -656,7 +656,8 @@ class MainComposition {
       ),
       projectSurfaceService: new ProjectSurfaceService(
         projectCodeIndexLifecycle,
-        workspaceRuntime.workspaceRootService
+        workspaceRuntime.workspaceRootService,
+        workspaceRuntime.workspaceRunAttribution
       ),
       knowledgeService,
       memoryService: memoryAdapter.service,

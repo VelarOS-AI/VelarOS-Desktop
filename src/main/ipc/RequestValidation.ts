@@ -325,6 +325,7 @@ const DesktopProjectCheckpointCaptureRequestSchema = withSession({
   checkpointId: RequiredStringSchema,
   label: z.string().optional(),
   rootPath: OptionalStringSchema,
+  openRun: z.boolean().optional(),
 })
 
 const DesktopProjectCheckpointRestoreRequestSchema = withSession({
@@ -334,6 +335,34 @@ const DesktopProjectCheckpointRestoreRequestSchema = withSession({
 const DesktopProjectCheckpointDeleteRequestSchema = withSession({
   checkpointId: RequiredStringSchema,
   snapshot: LooseRecordSchema,
+})
+
+const ProjectCheckpointSnapshotSchema = z.object({
+  roots: z.array(z.object({ root: RequiredStringSchema, commitId: RequiredStringSchema })),
+})
+
+const DesktopProjectRunChangesCaptureRequestSchema = withSession({
+  checkpointId: RequiredStringSchema,
+  before: ProjectCheckpointSnapshotSchema,
+})
+
+/** git 快照条目：文件模式 + 对象 id（sha1 40 位 / sha256 64 位）。 */
+const ProjectCheckpointTreeEntrySchema = z
+  .object({
+    mode: z.string().regex(/^[0-7]{6}$/u),
+    oid: z.string().regex(/^[0-9a-f]{40,64}$/u),
+  })
+  .nullable()
+
+const DesktopProjectCheckpointPathRestoreRequestSchema = withSession({
+  paths: z.array(
+    z.object({
+      root: RequiredStringSchema,
+      path: RequiredStringSchema,
+      expected: ProjectCheckpointTreeEntrySchema,
+      target: ProjectCheckpointTreeEntrySchema,
+    })
+  ),
 })
 
 const SystemToolInstallRequestSchema = z.looseObject({
@@ -548,6 +577,10 @@ const IpcRequestArgSchemas = {
     z.object({ id: z.string().trim().min(1).max(160) })
   ),
   [IpcChannel.Project_DeleteCheckpoint]: single(DesktopProjectCheckpointDeleteRequestSchema),
+  [IpcChannel.Project_CaptureRunChanges]: single(DesktopProjectRunChangesCaptureRequestSchema),
+  [IpcChannel.Project_RestoreCheckpointPaths]: single(
+    DesktopProjectCheckpointPathRestoreRequestSchema
+  ),
   [IpcChannel.System_InstallTool]: single(SystemToolInstallRequestSchema),
   [IpcChannel.System_OpenMicrophoneSettings]: EmptyArgsSchema,
   [IpcChannel.System_GetMicrophonePermissionStatus]: EmptyArgsSchema,

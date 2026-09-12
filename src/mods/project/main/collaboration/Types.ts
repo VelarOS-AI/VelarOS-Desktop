@@ -28,6 +28,11 @@ interface CollaborationActorInput {
   actorId?: string
   kind: CollaborationActorKind
   rootPath?: LooseOptional<string>
+  /**
+   * Platform 执行域登记主 Agent 时用执行资源 id 表达它在哪个根上干活（`ExecutionCollaborationActorInput`），
+   * 没有 `rootPath` 时按它认根。
+   */
+  resourceId?: LooseOptional<string>
   sessionId?: LooseOptional<string>
   executionId?: LooseOptional<string>
   threadId?: LooseOptional<string>

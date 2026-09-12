@@ -56,7 +56,8 @@ function requestCodeGraphSyncForCompletedRun(completedSession: ChatSession): voi
  *              ├─▶ pacer（节奏与顺序的唯一权威）─▶ applicator（事件→会话 reducer）
  *              └─▶ replayPendingLog（后台积压就地收尾）
  * registry（寻址与状态查询） ◀── 上述各件共用
- * typing（缓冲释放 + 终态收口） ─▶ onRunCompleted ─▶ 工作区 diff / CodeGraph 同步
+ * typing（缓冲释放 + 终态收口） ─▶ onRunCompleted ─▶ CodeGraph 同步
+ * 会话从忙变闲（store 订阅） ─▶ 本轮改动采集
  * lifecycle（开流清场 / 中断 / 丢弃 / 退出前排空）
  * ```
  *
@@ -71,14 +72,12 @@ export function useChatStreaming({
 }: UseChatStreamingOptions): UseChatStreamingReturn {
   const registry = useChatStreamingSessionRegistry()
 
-  const workspaceCheckpointDiff = useChatProjectCheckpointDiffCapture({
-    runWorkspaceMutationQueued,
-  })
+  // 「本轮改动」在会话从忙变闲时采（跑完、中止、失败都算），不挂在某一条收尾路径上。
+  useChatProjectCheckpointDiffCapture({ runWorkspaceMutationQueued })
 
   const typing = useChatStreamingTypingFlush({
     registry,
-    onRunCompleted: (streamScopeId, completedSession) => {
-      workspaceCheckpointDiff.captureCompletedRunWorkspaceDiff(streamScopeId, completedSession)
+    onRunCompleted: (_streamScopeId, completedSession) => {
       requestCodeGraphSyncForCompletedRun(completedSession)
     },
   })

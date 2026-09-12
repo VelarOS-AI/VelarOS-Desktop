@@ -158,7 +158,9 @@ export function assembleChat(deps: {
         sourceSessionId,
         velarHookRuntime
       ),
-    executionRuntime.executionSpanScopeFactory
+    executionRuntime.executionSpanScopeFactory,
+    // 引擎工具调用的时间窗报给改动归属账本：「本轮改动」与回溯据此认出引擎改的文件。
+    workspaceRuntime.workspaceRunAttribution
   )
   const chatService = new ChatService(
     executionRuntime.executionService,

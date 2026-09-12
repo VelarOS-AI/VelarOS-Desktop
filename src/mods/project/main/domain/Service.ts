@@ -53,7 +53,10 @@ import type { DesktopProjectFileChangePreviewResult } from '@velaros/ipc'
 import type {
   DesktopProjectCheckpointCaptureResult,
   DesktopProjectCheckpointDiffResult,
+  DesktopProjectCheckpointPathRestoreResult,
   DesktopProjectCheckpointRestoreResult,
+  DesktopProjectRunChangesCaptureResult,
+  ProjectCheckpointPathRestore,
   ProjectCheckpointSnapshot,
 } from '@velaros/ipc'
 import {
@@ -63,6 +66,7 @@ import {
 } from '@velaros/ipc'
 
 import type { WorkspaceCollaborationCoordinator } from '../collaboration'
+import type { WorkspaceRunAttribution } from '../snapshot/WorkspaceRunAttribution'
 import type { WorkspaceSnapshotService } from '../snapshot/WorkspaceSnapshotService'
 import type { CommandRunner } from '../storage/commands/Runner'
 import type { GitStore } from '../storage/git/Store'
@@ -226,7 +230,9 @@ class WorkspaceDomainService {
     private readonly txPreviewCache: WorkspaceTransactionPreviewCache,
     private readonly snapshotService: WorkspaceSnapshotService,
     private readonly notifyWorkspaceFilesChanged?: NotifyWorkspaceFilesChanged,
-    private readonly workspaceCollaborationCoordinator?: WorkspaceCollaborationCoordinator
+    private readonly workspaceCollaborationCoordinator?: WorkspaceCollaborationCoordinator,
+    /** 每轮改动的归属账本：用户在界面上亲手做的改动（撤销 / 恢复、Git 操作）经它记成 AI 之外的。 */
+    private readonly runAttribution?: WorkspaceRunAttribution
   ) {}
 
   // ── Kernel access ──────────────────────────────────────────────────────
@@ -459,6 +465,22 @@ class WorkspaceDomainService {
     commitSha: string
   ): Promise<Nullable<ProjectGitRestoreResult>> {
     return this.gitStore.restoreCommitToWorkingTree(commitSha)
+  }
+
+  /**
+   * 跑一次用户在 Desktop 界面上亲手做的工作区改动（Git 操作等）：这期间变的文件、给出的路径都记成
+   * AI 之外的改动，正在跑的一轮不把它们算成 Agent 的，回溯也不会替用户撤掉。
+   */
+  public runUserWorkspaceMutation<T>(
+    rootPath: string,
+    paths: LooseOptional<readonly string[]>,
+    action: () => Promise<T>
+  ): Promise<T> {
+    if (!this.runAttribution) return action()
+    return this.runAttribution.runUserMutation(
+      { workspaceRoot: rootPath, paths: paths ?? [] },
+      action
+    )
   }
 
   // ── Commands ───────────────────────────────────────────────────────────
@@ -741,7 +763,8 @@ class WorkspaceDomainService {
     action: () => Promise<T>
   ): Promise<T> {
     const coordinator = this.workspaceCollaborationCoordinator
-    if (!coordinator) return action()
+    if (!coordinator)
+      return this.runUserWorkspaceMutation(entry.rootPath, this.collectPreviewPaths(entry), action)
 
     const sessionId = this.resolvePreviewSessionId(entry)
     coordinator.assertNoActiveActors({
@@ -761,15 +784,21 @@ class WorkspaceDomainService {
     })
 
     try {
-      return await coordinator.withLease(
-        {
-          actorId: actor.actorId,
-          rootPath: entry.rootPath,
-          resourceKind: 'path-write',
-          operation,
-          paths: this.collectPreviewPaths(entry),
-        },
-        action
+      // 撤销 / 恢复一处改动是用户亲手做的：内核这次写入不算 Agent 的，改到的文件记成 AI 之外的改动。
+      return await this.runUserWorkspaceMutation(
+        entry.rootPath,
+        this.collectPreviewPaths(entry),
+        () =>
+          coordinator.withLease(
+            {
+              actorId: actor.actorId,
+              rootPath: entry.rootPath,
+              resourceKind: 'path-write',
+              operation,
+              paths: this.collectPreviewPaths(entry),
+            },
+            action
+          )
       )
     } finally {
       actor.complete()
@@ -822,12 +851,14 @@ class WorkspaceDomainService {
     checkpointId: string
     label?: LooseOptional<string>
     rootPath?: LooseOptional<string>
+    openRun?: LooseOptional<boolean>
   }): Promise<DesktopProjectCheckpointCaptureResult> {
     const snapshot = await this.snapshotService.capture({
       roots: this.listSessionCheckpointRoots(input.sessionId, input.rootPath),
       sessionId: input.sessionId,
       checkpointId: input.checkpointId,
       label: input.label,
+      openRun: input.openRun,
     })
     return {
       checkpointId: input.checkpointId,
@@ -848,6 +879,43 @@ class WorkspaceDomainService {
     after: ProjectCheckpointSnapshot
   }): Promise<DesktopProjectCheckpointDiffResult> {
     return this.snapshotService.diff(input)
+  }
+
+  /**
+   * 一轮收尾的「本轮改动」：只留这一轮 Agent 改过的文件（见 {@link WorkspaceSnapshotService.captureRunChanges}）。
+   * 快照里不属于这个会话的根不采。
+   */
+  public async captureProjectRunChanges(input: {
+    sessionId: string
+    checkpointId: string
+    before: ProjectCheckpointSnapshot
+  }): Promise<DesktopProjectRunChangesCaptureResult> {
+    const sessionRoots = new Set(this.listSessionCheckpointRoots(input.sessionId))
+    return this.snapshotService.captureRunChanges({
+      sessionId: input.sessionId,
+      checkpointId: input.checkpointId,
+      before: { roots: input.before.roots.filter((entry) => sessionRoots.has(entry.root)) },
+    })
+  }
+
+  /** 回溯时按路径撤回 Agent 的改动；只接受这个会话登记过的根。 */
+  public async restoreProjectCheckpointPaths(input: {
+    sessionId: string
+    paths: readonly ProjectCheckpointPathRestore[]
+  }): Promise<DesktopProjectCheckpointPathRestoreResult> {
+    const sessionRoots = new Set(this.listSessionCheckpointRoots(input.sessionId))
+    const foreignRoot = input.paths.find((item) => !sessionRoots.has(item.root))
+    if (foreignRoot)
+      throw new AppError(
+        'PERMISSION',
+        'Checkpoint path restore targets a root outside the session.',
+        undefined,
+        {
+          root: foreignRoot.root,
+          sessionId: input.sessionId,
+        }
+      )
+    return this.snapshotService.restorePaths({ paths: input.paths })
   }
 
   /** 删除某检查点对应的底层快照对象（会话删除或超出保留上限时调用，幂等）。 */

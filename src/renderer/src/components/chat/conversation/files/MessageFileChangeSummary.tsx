@@ -1,4 +1,4 @@
-import React, { memo } from 'react'
+import React, { memo, useMemo } from 'react'
 import {
   ArrowClockwiseIcon,
   ArrowCounterClockwiseIcon,
@@ -37,6 +37,18 @@ export const MessageFileChangeSummary = memo(
   }: MessageFileChangeSummaryProps): Nullable<React.ReactElement> => {
     const { t } = useI18n()
     const summary = useMessageFileChangeSummaryViewModel({ message, runMarker, sessionId })
+    const mixedPathSuffix = t('chat.fileChangeSummaryMixedPathSuffix')
+    // AI 之外也改过的文件在路径后面注明：它的差异里混着两边的改动，回溯这一轮时不回退它。
+    const formatEntryPath = useMemo(() => {
+      const mixedPaths = new Set(
+        summary.entries.filter((entry) => entry.mixed).map((entry) => entry.path)
+      )
+      if (mixedPaths.size === 0) return formatPathForDisplay
+      return (path: string): string => {
+        const displayPath = formatPathForDisplay ? formatPathForDisplay(path) : path
+        return mixedPaths.has(path) ? `${displayPath}${mixedPathSuffix}` : displayPath
+      }
+    }, [formatPathForDisplay, mixedPathSuffix, summary.entries])
 
     if (!summary.hasDescriptors) return null
 
@@ -109,7 +121,7 @@ export const MessageFileChangeSummary = memo(
         <FileChangeSummaryList
           entries={summary.entries}
           expandedKeys={summary.expandedKeys}
-          formatPathForDisplay={formatPathForDisplay}
+          formatPathForDisplay={formatEntryPath}
           onOpenEntry={(entry) => {
             if (onOpenEntry) {
               void onOpenEntry(entry)

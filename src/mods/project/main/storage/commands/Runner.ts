@@ -12,6 +12,7 @@ import { CommandProcessRunner } from '@main/host/commands/ProcessRunner'
 import { systemToolEnvironmentStore } from '@main/host/commands/ToolEnv'
 import { Log, optionalWhenLazy, toNullable, toOptional, truncate } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
+import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type {
   ProjectBackgroundProcessInfo,
   ProjectCommandResult,
@@ -24,8 +25,15 @@ import {
   type WorkspaceCollaborationCoordinator,
 } from '../../collaboration'
 import type { WorkspacePaths } from '../../Paths'
+import type { WorkspaceAgentProjectActivitySource } from '../../snapshot/WorkspaceRunAttribution'
 
 const log = Log.tag('CommandRunner')
+/**
+ * 后台命令起来之后，它的时间窗最多再开这么久（先跑完的在跑完时关）：启动时生成的文件算这条命令的；
+ * 长驻进程（开发服务器、watch 构建）之后的写入多半是对别处改动的反应，这段时间里用户在外面改的文件
+ * 也不能被算成 Agent 的、回溯时替用户撤掉。
+ */
+const BackgroundCommandWindowMs = 10_000
 
 interface BuildProjectCommandResultOptions {
   command: string
@@ -59,7 +67,9 @@ class CommandRunner {
     private readonly commandHelper: CommandHelper,
     private readonly workspacePaths: WorkspacePaths,
     private readonly commandVerification: CommandVerification,
-    private readonly workspaceCollaborationCoordinator?: WorkspaceCollaborationCoordinator
+    private readonly workspaceCollaborationCoordinator?: WorkspaceCollaborationCoordinator,
+    /** 改动归属账本的上报面：会话里 Agent 跑的命令把运行时间窗报过去，这段时间里改的文件算它的副作用。 */
+    private readonly projectActivity?: WorkspaceAgentProjectActivitySource
   ) {
     this.processRunner = new CommandProcessRunner(commandHelper)
   }
@@ -90,6 +100,13 @@ class CommandRunner {
       absoluteCwd,
       sessionId
     )
+    // 会话里 Agent 跑的命令：从开跑到结束记成这一轮 Agent 命令的时间窗（后台命令见 BackgroundCommandWindowMs）。
+    const endCommand = sessionId
+      ? this.projectActivity
+          ?.activityFor({ projectRoot: this.workspacePaths.getRootPath(), sessionId })
+          .beginCommand()
+      : undefined
+    let endCommandOnCompletion = false
 
     try {
       const shellEnv = await shellEnvService.getShellEnv()
@@ -115,8 +132,8 @@ class CommandRunner {
       })
 
       // 后台命令走独立路径：返回 pid、日志路径和终止命令，而不是长时间占住请求。
-      if (options.background)
-        return await this.runBackgroundCommand(
+      if (options.background) {
+        const result = await this.runBackgroundCommand(
           runId,
           normalizedCommand,
           cwdPath,
@@ -127,8 +144,17 @@ class CommandRunner {
           options.maxOutputChars,
           absoluteCwd,
           sessionId,
-          abortSignal
+          abortSignal,
+          () => endCommand?.()
         )
+        endCommandOnCompletion = !!result.backgroundProcess?.pid
+        if (endCommandOnCompletion && endCommand)
+          void TimerScope.sleep(BackgroundCommandWindowMs, {
+            label: 'CommandRunner.backgroundCommandWindow',
+            unref: true,
+          }).then(endCommand)
+        return result
+      }
 
       const logBaseDir = await this.resolveCommandLogDir()
       const processResult = await this.processRunner.runForeground({
@@ -199,6 +225,8 @@ class CommandRunner {
       return result
     } finally {
       releaseCollaboration()
+      // 后台命令起来了就等它跑完（或窗口到期）再关时间窗；没起来或前台命令在这里关。
+      if (!endCommandOnCompletion) endCommand?.()
     }
   }
 
@@ -263,7 +291,8 @@ class CommandRunner {
     maxOutputChars?: number,
     sandboxFallbackRoot?: string,
     sessionId: Nullable<string> = null,
-    abortSignal?: AbortSignal
+    abortSignal?: AbortSignal,
+    onProcessEnded?: () => void
   ): Promise<ProjectCommandResult> {
     const logBaseDir = await this.resolveCommandLogDir()
     const logPath = join(
@@ -280,6 +309,7 @@ class CommandRunner {
       maxOutputChars,
       logPath,
       onCompletion: (completion) => {
+        onProcessEnded?.()
         this.safeCompleteCommandRun(
           runId,
           this.buildCommandResult({

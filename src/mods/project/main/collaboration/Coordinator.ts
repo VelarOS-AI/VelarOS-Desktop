@@ -117,10 +117,13 @@ class WorkspaceCollaborationCoordinator {
   public registerActor(input: CollaborationActorInput): CollaborationActorHandle {
     const actorId = compact(input.actorId) ?? `actor-${randomUUID()}`
     const now = Date.now()
+    // 主 Agent 由 Platform 登记，只带执行资源 id：不认它，主 Agent 就没有根，「运行中不许撤销 / 恢复
+    // 它的改动」这道闸永远拦不住。
+    const rootPath = compact(input.rootPath) ?? compact(input.resourceId)
     this.actors.set(actorId, {
       actorId,
       kind: input.kind,
-      rootPath: input.rootPath ? normalizeRootPath(input.rootPath) : null,
+      rootPath: rootPath ? normalizeRootPath(rootPath) : null,
       sessionId: compact(input.sessionId),
       executionId: compact(input.executionId),
       threadId: compact(input.threadId),
