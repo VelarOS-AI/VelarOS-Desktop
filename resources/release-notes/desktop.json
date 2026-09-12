@@ -3,6 +3,26 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.72",
+      "releasedAt": "2026-09-12",
+      "title": {
+        "zh": "顶部的目标和计划两行对齐",
+        "en": "The goal and plan rows at the top line up"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "顶部的目标和计划两行没有对齐：目标图标带着底色、比文字高，计划标题显示成 plan:update。"
+        ],
+        "en": [
+          "The goal and plan rows at the top were misaligned: the goal icon had a background and sat above its text, and the plan was titled plan:update."
+        ]
+      }
+    },
+    {
       "version": "0.1.71",
       "releasedAt": "2026-09-12",
       "title": {
