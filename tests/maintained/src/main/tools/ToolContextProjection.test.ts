@@ -82,7 +82,7 @@ void test('read declarations keep their narrow host ports even in built-in categ
     assert.throws(() => read.system.runCommand, /未声明的能力/)
     assert.throws(() => read.project.runCommand, /未声明的能力/)
     assert.throws(() => read.project.prepareMutation, /未声明的能力/)
-    assert.equal(await (await read.project.kernel()).read({}), 'read')
+    assert.equal(await (await read.project.kernel()).read({ path: 'README.md' }), 'read')
     assert.throws(
       () => (read.office.project as unknown as Record<string, unknown>).prepareMutation,
       /未声明的能力/
