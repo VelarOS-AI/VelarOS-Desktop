@@ -19,11 +19,13 @@
   gap: var(--ui-space-control-x-sm);
 }
 
+/*
+ * 浏览器 chrome 的按钮（导航、地址栏两侧、右侧操作、缩放）都是共享 Button / IconButton 原语：尺寸、圆角、
+ * 边框、默认配色、过渡、禁用透明度与聚焦环都随原语的档位与变体，这里只写原语没有的部分（悬停与激活底色、
+ * 禁用配色、在地址栏里的摆放）。
+ */
 .navButton {
-  @apply inline-flex items-center justify-center border-0 bg-transparent p-0 text-muted-foreground outline-none transition-colors;
-  width: var(--ui-icon-button-sm);
-  height: var(--ui-icon-button-sm);
-  border-radius: var(--ui-radius-control-sm);
+  @apply p-0;
   line-height: 0;
 }
 
@@ -32,14 +34,9 @@
   background: var(--background-muted);
 }
 
-.navButton:focus-visible {
-  box-shadow: 0 0 0 3px rgba(var(--status-blue-rgb), 0.16);
-}
-
 .navButton:disabled {
   @apply cursor-default;
   color: var(--foreground-tertiary);
-  opacity: 0.38;
 }
 
 .addressForm {
@@ -82,23 +79,14 @@
 }
 
 .addressExternalButton {
-  @apply absolute inline-flex shrink-0 items-center justify-center border-0 p-0 text-muted-foreground outline-none;
+  @apply absolute p-0;
   top: 0;
   right: 2.05rem;
   z-index: 4;
-  width: calc(var(--ui-control-height-xs) + 0.2rem);
-  height: var(--ui-control-height-xs);
-  border-radius: 0;
   line-height: 0;
   opacity: 0;
   pointer-events: none;
   transform: translateX(0.25rem);
-  background: var(--control-gray-bg);
-  transition:
-    opacity 140ms ease,
-    transform 140ms ease,
-    background-color 140ms ease,
-    color 140ms ease;
 }
 
 .addressForm:hover .addressExternalButton:not(:disabled),
@@ -115,16 +103,15 @@
 
 .addressExternalButton:focus-visible {
   color: var(--foreground);
-  box-shadow: inset 0 0 0 2px rgba(var(--status-blue-rgb), 0.2);
 }
 
 .addressExternalButton:disabled {
   @apply cursor-default text-muted-foreground;
-  opacity: 0.42;
 }
 
+/* 字号、行高与颜色随共享 Text 原语的默认色阶。 */
 .addressExternalTooltip {
-  @apply absolute whitespace-nowrap bg-card px-3 text-sm font-semibold text-foreground;
+  @apply absolute whitespace-nowrap bg-card px-3 font-semibold;
   right: 50%;
   bottom: calc(100% + 0.5rem);
   min-height: var(--ui-control-height-sm);
@@ -149,8 +136,7 @@
 }
 
 .addressSwitchButton {
-  @apply inline-flex h-full shrink-0 items-center justify-center border-0 bg-transparent px-2.5 text-muted-foreground outline-none transition-colors;
-  border-left: 1px solid var(--border);
+  @apply px-2.5;
   line-height: 0;
 }
 
@@ -159,23 +145,18 @@
   background: var(--background-muted);
 }
 
-.addressSwitchButton:focus-visible {
-  box-shadow: inset 0 0 0 2px rgba(var(--status-blue-rgb), 0.2);
-}
-
 .addressSwitchButton:disabled {
   @apply cursor-default;
   color: var(--foreground-tertiary);
-  opacity: 0.42;
 }
 
 .addressMenuAnchor {
   @apply inline-flex h-full shrink-0;
 }
 
+/* 菜单的内边距、条目的排布、间距、圆角与配色都随共享浮层与 block 档按钮原语。 */
 .addressMenu {
   min-width: 0;
-  padding: 6px;
 }
 
 .addressMenuList {
@@ -183,8 +164,7 @@
 }
 
 .addressMenuItem {
-  @apply flex w-full min-w-0 items-center justify-between gap-3 rounded-md border-0 bg-transparent px-2.5 py-2 text-left outline-none transition-colors;
-  color: var(--foreground);
+  @apply w-full px-2.5 py-2 text-left;
 }
 
 .addressMenuItem:hover:not(:disabled),
@@ -200,12 +180,13 @@
   @apply flex min-w-0 flex-1 flex-col gap-0.5;
 }
 
+/* 两行文字的字号、行高与颜色随共享 Text 原语的默认色阶，只用字重区分。 */
 .addressMenuItemLabel {
-  @apply min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] font-semibold leading-4;
+  @apply overflow-hidden text-ellipsis whitespace-nowrap font-semibold;
 }
 
 .addressMenuItemUrl {
-  @apply min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[11px] font-medium leading-4 text-muted-foreground;
+  @apply overflow-hidden text-ellipsis whitespace-nowrap font-medium;
 }
 
 .addressMenuItemCheck {
@@ -223,7 +204,6 @@
 
 .browserActionsOverflowMenu {
   min-width: 0;
-  padding: 6px;
 }
 
 .browserActionsOverflowPalette {
@@ -236,10 +216,7 @@
 }
 
 .chromeActionButton {
-  @apply inline-flex items-center justify-center border-0 bg-transparent p-0 text-muted-foreground outline-none transition-colors;
-  width: var(--ui-icon-button-sm);
-  height: var(--ui-icon-button-sm);
-  border-radius: var(--ui-radius-control-sm);
+  @apply p-0;
   line-height: 0;
 }
 
@@ -258,21 +235,16 @@
   background: var(--background-muted-strong);
 }
 
-.chromeActionButton:focus-visible {
-  box-shadow: 0 0 0 3px rgba(var(--status-blue-rgb), 0.16);
-}
-
 .chromeActionButton:disabled {
   @apply cursor-default;
   color: var(--foreground-tertiary);
-  opacity: 0.42;
 }
 
+/* 面板内边距随共享浮层原语；文字的字号、行高与颜色随共享 Text 原语的默认色阶。 */
 .viewportResolutionMenu {
   width: min(24rem, calc(100vw - 1rem));
   max-height: calc(100vh - 1rem);
   overflow-y: auto;
-  padding: 0.75rem;
 }
 
 .viewportResolutionHeader {
@@ -283,15 +255,7 @@
 }
 
 .viewportResolutionTitle {
-  font-size: var(--ui-font-body);
   font-weight: 700;
-  color: var(--foreground);
-}
-
-.viewportResolutionDescription {
-  font-size: var(--ui-font-caption);
-  line-height: 1.45;
-  color: var(--muted-foreground);
 }
 
 .viewportResolutionPresets {
@@ -300,13 +264,10 @@
   gap: 0.4rem;
 }
 
+/* 预设是 ghost 变体的 sm 档按钮：横向内边距、边框、底色与居中排布随原语，高度由这里的最小高度撑起。 */
 .viewportResolutionPreset {
   min-height: 3.1rem;
-  height: auto;
-  justify-content: flex-start;
-  padding: 0.45rem 0.65rem;
-  border: 1px solid transparent;
-  background: var(--background-muted);
+  padding-block: 0.45rem;
   text-align: left;
   font-variant-numeric: tabular-nums;
 }
@@ -322,20 +283,12 @@
 .viewportResolutionPresetName {
   max-width: 100%;
   overflow: hidden;
-  color: var(--foreground);
-  font-size: var(--ui-font-body);
   font-weight: 650;
-  line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.viewportResolutionPresetSize {
-  color: var(--muted-foreground);
-  font-size: var(--ui-font-caption);
-  line-height: 1.2;
-}
-
+/* 与 ghost 的悬停同为两个类且写在其后：选中的预设悬停时仍保留选中底色。 */
 .viewportResolutionPreset[data-selected='true'] {
   border-color: color-mix(in srgb, var(--status-blue) 38%, var(--border));
   color: var(--foreground);
@@ -566,8 +519,9 @@
   pointer-events: none;
 }
 
+/* 字号、行高与颜色随共享 Text 原语的默认色阶。 */
 .viewportBadge {
-  @apply pointer-events-none absolute inline-flex items-center justify-center font-semibold text-muted-foreground;
+  @apply pointer-events-none absolute inline-flex items-center justify-center font-semibold;
   top: 0.55rem;
   left: 50%;
   z-index: 35;
@@ -578,8 +532,6 @@
   box-shadow:
     var(--shadow-xs),
     inset 0 0 0 1px color-mix(in srgb, var(--border) 78%, transparent);
-  font-size: var(--ui-font-caption);
-  line-height: 1;
   transform: translateX(-50%);
 }
 
@@ -629,10 +581,7 @@
 }
 
 .zoomButton {
-  @apply inline-flex items-center justify-center border-0 bg-transparent p-0 text-muted-foreground outline-none transition-colors;
-  width: var(--ui-icon-button-sm);
-  height: var(--ui-icon-button-sm);
-  border-radius: var(--ui-radius-control-sm);
+  @apply p-0;
   line-height: 0;
 }
 
@@ -642,14 +591,9 @@
   background: var(--background-muted);
 }
 
-.zoomButton:focus-visible {
-  box-shadow: 0 0 0 3px rgba(var(--status-blue-rgb), 0.16);
-}
-
 .zoomButton:disabled {
   @apply cursor-default;
   color: var(--foreground-tertiary);
-  opacity: 0.42;
 }
 
 .zoomIcon {
@@ -657,11 +601,10 @@
   height: var(--ui-font-heading);
 }
 
+/* 字号、行高、颜色与最小宽度随共享 Text 原语。 */
 .zoomValue {
-  @apply inline-flex items-center justify-center text-sm font-semibold text-foreground;
-  min-width: 3.2rem;
+  @apply inline-flex items-center justify-center font-semibold;
   height: var(--ui-icon-button-sm);
-  line-height: 1;
 }
 
 .browserErrorPage {
@@ -702,9 +645,9 @@
   line-height: 1.18;
 }
 
+/* 说明与错误码是共享 Paragraph 原语：字号、行高、颜色与外边距随它的默认色阶。 */
 .browserErrorDescription {
-  @apply m-0 text-sm font-medium text-muted-foreground;
-  line-height: 1.55;
+  @apply font-medium;
 }
 
 .browserErrorSuggestions {
@@ -724,7 +667,7 @@
 }
 
 .browserErrorCode {
-  @apply m-0 text-xs font-semibold uppercase tracking-normal text-muted-foreground;
+  @apply font-semibold uppercase tracking-normal;
   letter-spacing: 0;
 }
 
@@ -736,24 +679,17 @@
   margin-top: 0.35rem;
 }
 
+/* 重新加载是 outline 变体的 sm 档按钮：排布、间距、字号、字重、边框与默认底色随原语。 */
 .browserErrorReloadButton {
-  @apply inline-flex items-center justify-center gap-2 border-0 px-4 text-sm font-semibold text-foreground outline-none transition-colors;
   min-height: var(--ui-control-height-sm);
-  border-radius: var(--ui-radius-control);
-  background: var(--background-muted);
 }
 
 .browserErrorReloadButton:hover:not(:disabled) {
   background: var(--background-muted-strong);
 }
 
-.browserErrorReloadButton:focus-visible {
-  box-shadow: 0 0 0 3px rgba(var(--status-blue-rgb), 0.16);
-}
-
 .browserErrorReloadButton:disabled {
   @apply cursor-default text-muted-foreground;
-  opacity: 0.52;
 }
 
 .browserErrorReloadIcon {
@@ -961,11 +897,6 @@
     gap: var(--ui-space-control-x-sm);
   }
 
-  .navButton {
-    width: var(--ui-icon-button-sm);
-    height: var(--ui-icon-button-sm);
-  }
-
   .addressForm {
     justify-self: stretch;
   }
@@ -978,11 +909,6 @@
     gap: var(--ui-space-control-x-sm);
   }
 
-  .chromeActionButton {
-    width: var(--ui-icon-button-sm);
-    height: var(--ui-icon-button-sm);
-  }
-
   .chromeIcon {
     width: var(--ui-font-body-lg);
     height: var(--ui-font-body-lg);
@@ -991,11 +917,6 @@
   .zoomOverlay {
     top: 0.65rem;
     right: 0.65rem;
-  }
-
-  .zoomButton {
-    width: var(--ui-icon-button-sm);
-    height: var(--ui-icon-button-sm);
   }
 
   .zoomIcon {

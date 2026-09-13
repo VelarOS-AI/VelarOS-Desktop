@@ -95,9 +95,7 @@ export function BrowserViewportResolutionButton({
       >
         <div className={styles.viewportResolutionHeader}>
           <Text className={styles.viewportResolutionTitle}>{t('browser.viewportResolution')}</Text>
-          <Text className={styles.viewportResolutionDescription}>
-            {t('browser.viewportResolutionDescription')}
-          </Text>
+          <Text>{t('browser.viewportResolutionDescription')}</Text>
         </div>
         <div className={styles.viewportResolutionPresets}>
           {resolutionPresets.map((preset) => {
@@ -118,7 +116,7 @@ export function BrowserViewportResolutionButton({
               >
                 <span className={styles.viewportResolutionPresetContent}>
                   <Text className={styles.viewportResolutionPresetName}>{t(preset.nameKey)}</Text>
-                  <Text className={styles.viewportResolutionPresetSize}>{preset.label}</Text>
+                  <Text>{preset.label}</Text>
                 </span>
               </Button>
             )

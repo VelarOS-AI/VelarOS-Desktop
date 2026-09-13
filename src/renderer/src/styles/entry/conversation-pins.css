@@ -1,0 +1,16 @@
+/*
+ * 共享对话 UI（@velaros-ai/ui/conversation）里有两处组件样式，以前一直被同特异性的全局原语盖住，Desktop 里
+ * 看到的是原语的样子；全局样式表改到所有 CSS Module 之前加载（见 globalStyles.ts）后它们会生效，这里按原样
+ * 钉住（取值就是原语自己的令牌），留给共享包定夺：
+ * - 用户气泡正文（Paragraph 原语）：共享包 `.textContent` 写的行高是 24px，放在 12px 字上接近双倍行距；
+ * - 消息列表（Stack 原语 gap-lg）：共享包写的消息间距主会话 20px、侧栏 12px。
+ * 按共享包 CSS Module 类名里的 `_<local>` 片段选中，并带上原语类，只命中这两个位置；两个类比共享包的单类
+ * 更具体，与加载顺序无关。
+ */
+.velar-paragraph[class*='_textContent'] {
+  line-height: var(--ui-line-default);
+}
+
+.velar-stack-gap-lg[class*='_messageListInner'] {
+  gap: var(--ui-space-4);
+}
