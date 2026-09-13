@@ -78,7 +78,7 @@
 }
 
 .folderDrawerHeader:hover,
-.folderDrawerHeader:focus-within,
+.folderDrawerHeader:is(:focus-visible, :has(:focus-visible)),
 .folderDrawer[data-expanded='true'] .folderDrawerHeader {
   background: color-mix(in srgb, var(--muted) 45%, transparent);
 }
@@ -156,7 +156,7 @@
 }
 
 .workspacePreviewRow:hover .workspacePreviewActions,
-.workspacePreviewRow:focus-within .workspacePreviewActions {
+.workspacePreviewRow:is(:focus-visible, :has(:focus-visible)) .workspacePreviewActions {
   @apply pointer-events-auto opacity-100;
   transform: translateX(0);
 }
@@ -178,7 +178,7 @@
 }
 
 .sessionRow:hover,
-.sessionRow:focus-within {
+.sessionRow:is(:focus-visible, :has(:focus-visible)) {
   background: color-mix(in srgb, var(--muted) 45%, transparent);
 }
 
@@ -224,9 +224,9 @@
 }
 
 .sessionRow:hover .sessionActions,
-.sessionRow:focus-within .sessionActions,
+.sessionRow:is(:focus-visible, :has(:focus-visible)) .sessionActions,
 .folderDrawerHeader:hover .sessionActions,
-.folderDrawerHeader:focus-within .sessionActions {
+.folderDrawerHeader:is(:focus-visible, :has(:focus-visible)) .sessionActions {
   @apply pointer-events-auto opacity-100;
 }
 

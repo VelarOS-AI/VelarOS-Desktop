@@ -220,20 +220,20 @@ button.navItem.collapsed {
 }
 
 .body:hover,
-.body:focus-within,
+.body:is(:focus-visible, :has(:focus-visible)),
 .bodyScrollActive {
   scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
 .body:hover::-webkit-scrollbar-thumb,
-.body:focus-within::-webkit-scrollbar-thumb,
+.body:is(:focus-visible, :has(:focus-visible))::-webkit-scrollbar-thumb,
 .bodyScrollActive::-webkit-scrollbar-thumb {
   background: var(--scrollbar-thumb);
   border-radius: 999px;
 }
 
 .body:hover::-webkit-scrollbar-thumb:hover,
-.body:focus-within::-webkit-scrollbar-thumb:hover,
+.body:is(:focus-visible, :has(:focus-visible))::-webkit-scrollbar-thumb:hover,
 .bodyScrollActive::-webkit-scrollbar-thumb:hover {
   background: var(--scrollbar-thumb-hover);
 }
@@ -590,7 +590,7 @@ button.sessionFolderMain {
 
 .sessionFolderHeader:hover .folderAddControl,
 .sessionListKeyboardActive .sessionFolderHeader:focus-within .folderAddControl,
-.folderAddControl:focus-within {
+.folderAddControl:is(:focus-visible, :has(:focus-visible)) {
   width: var(--shell-sidebar-action-size);
   opacity: 1;
   pointer-events: auto;
@@ -786,7 +786,7 @@ button.sessionMain {
 }
 
 .sessionItemRuntimeDisabled:hover .sessionRuntimeGateStatus,
-.sessionItemRuntimeDisabled:focus-within .sessionRuntimeGateStatus {
+.sessionItemRuntimeDisabled:is(:focus-visible, :has(:focus-visible)) .sessionRuntimeGateStatus {
   width: 0;
   opacity: 0;
 }
@@ -817,7 +817,7 @@ button.sessionMain {
 }
 
 .sessionItem:hover .sessionRunIndicator,
-.sessionItem:focus-within .sessionRunIndicator {
+.sessionItem:is(:focus-visible, :has(:focus-visible)) .sessionRunIndicator {
   opacity: 0;
   transform: scale(0.65);
 }
@@ -835,7 +835,7 @@ button.sessionMain {
 }
 
 .sessionItem:hover .sessionActions,
-.sessionItem:focus-within .sessionActions {
+.sessionItem:is(:focus-visible, :has(:focus-visible)) .sessionActions {
   width: calc(var(--shell-sidebar-action-size) * 2 + 2px);
   opacity: 1;
   pointer-events: auto;
@@ -847,7 +847,7 @@ button.sessionMain {
   pointer-events: auto;
 }
 
-.sessionItem:not(:hover):not(:focus-within)
+.sessionItem:not(:hover):not(:focus-visible, :has(:focus-visible))
   .sessionActions[data-member-pinned='true']:not(.sessionActionsWithStatus)
   .sessionAction:not(.sessionMemberPinButton) {
   display: none;
@@ -860,29 +860,31 @@ button.sessionMain {
   pointer-events: auto;
 }
 
-.sessionItem:not(:hover):not(:focus-within)
+.sessionItem:not(:hover):not(:focus-visible, :has(:focus-visible))
   .sessionActionsWithStatus
   .sessionAction:not(.sessionTerminateBackgroundButton) {
   display: none;
 }
 
 .sessionItem:hover .sessionActions[data-can-rename='true'],
-.sessionItem:focus-within .sessionActions[data-can-rename='true'] {
+.sessionItem:is(:focus-visible, :has(:focus-visible)) .sessionActions[data-can-rename='true'] {
   width: calc(var(--shell-sidebar-action-size) * 3 + 4px);
 }
 
 .sessionItem:hover .sessionActionsWithStatus,
-.sessionItem:focus-within .sessionActionsWithStatus {
+.sessionItem:is(:focus-visible, :has(:focus-visible)) .sessionActionsWithStatus {
   width: calc(var(--shell-sidebar-action-size) * 3 + 4px);
 }
 
 .sessionItem:hover .sessionActionsWithStatus[data-can-rename='true'],
-.sessionItem:focus-within .sessionActionsWithStatus[data-can-rename='true'] {
+.sessionItem:is(:focus-visible, :has(:focus-visible))
+  .sessionActionsWithStatus[data-can-rename='true'] {
   width: calc(var(--shell-sidebar-action-size) * 4 + 6px);
 }
 
 .sessionItemRuntimeDisabled:hover .sessionActionsRuntimeDisabled,
-.sessionItemRuntimeDisabled:focus-within .sessionActionsRuntimeDisabled {
+.sessionItemRuntimeDisabled:is(:focus-visible, :has(:focus-visible))
+  .sessionActionsRuntimeDisabled {
   width: var(--shell-sidebar-action-size);
   opacity: 1;
   pointer-events: auto;

@@ -39,7 +39,7 @@
 }
 
 .backgroundTaskCard:hover,
-.backgroundTaskCard:focus-within {
+.backgroundTaskCard:is(:focus-visible, :has(:focus-visible)) {
   background: var(--shell-sidebar-hover-bg);
 }
 
