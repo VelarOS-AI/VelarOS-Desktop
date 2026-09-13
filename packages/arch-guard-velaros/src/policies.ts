@@ -300,7 +300,24 @@ const VelarosCodeStyleSkipPatterns: readonly string[] = [
   '^packages/core/src/typeGuards\\.ts$',
 ]
 
-/** 单条规则的文件级豁免（键为公开包的 check id）。 */
+/**
+ * 单属性条件对象展开门的扫描面：全部产品源码根。
+ *
+ * 通用 runtime 根停在模块化改造前的布局（main / preload / renderer / shared），mods、plugins、
+ * agent-engines 等后来的产品源码不进通用 code-style 族；这条门单独放宽到全部产品根——
+ * 同一种写法在一处被禁、在另一处放行，等于没禁。
+ */
+const VelarosSinglePropertyConditionalSpreadRoots: readonly string[] = [
+  ...VelarosCodeStyleRuntimeRoots,
+  'src/agent-engines/',
+  'src/composition/',
+  'src/mods/',
+  'src/plugins/',
+  'src/sidecar-host/',
+  'packages/ipc/src/',
+]
+
+/** 单条规则的文件级豁免与扫描面（键为公开包的 check id）。 */
 const VelarosCodeStylePerCheckOptions: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   'code-style/forbid-console': {
     allowFiles: ['src/renderer/src/utils/debug/runtimeInspectionBuffer.ts'],
@@ -311,6 +328,9 @@ const VelarosCodeStylePerCheckOptions: Readonly<Record<string, Readonly<Record<s
   'code-style/require-chinese-comments': {
     // 已显式产出的英文 i18n 字典不参与团队语言约束（公开 API JSDoc 由规则自身分档豁免）。
     skipPatterns: [...VelarosCodeStyleSkipPatterns, '/i18n/messages/en-US\\.ts$'],
+  },
+  'code-style/forbid-single-property-conditional-spread': {
+    runtimeRoots: VelarosSinglePropertyConditionalSpreadRoots,
   },
 }
 

@@ -56,6 +56,10 @@ export default defineConfig({
     // 存量由 .arch-guard/baseline.json 逐条豁免，只降不升；新增即红。
     'code-style/forbid-double-cast-bridge': { severity: 'error' },
     'code-style/forbid-undefined-coalescing': { severity: 'error' },
+    // 单属性条件对象展开（`...(c ? { k: v } : {})` 一族）已全仓清零、零豁免：直接写字段，
+    // 键缺席有语义时先构造对象再用 if 赋值。扫描面放宽到全部产品源码根，
+    // 见 policies.ts 的 VelarosSinglePropertyConditionalSpreadRoots。
+    'code-style/forbid-single-property-conditional-spread': { severity: 'error' },
     // 一行转发门从 info 提牙到 warn（覆盖面已扩到 local const 箭头转发）。
     'code-style/forbid-trivial-function-wrapper': { severity: 'warning' },
     // forbid-explicit-undefined-union / forbid-swallowed-errors 走 plugin 默认降级（error→warning）
