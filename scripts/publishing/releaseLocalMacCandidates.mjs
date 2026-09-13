@@ -164,14 +164,13 @@ async function loadLocalCatalogSigning({ environment = process.env, execute = co
     keyId,
     publicKeys,
   })
-  return {
-    verification,
-    environment: {
-      VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY: privateKeyBase64,
-      VELAROS_RELEASE_ATTESTATION_KEY_ID: keyId,
-      ...(publicKeys ? { VELAROS_RELEASE_ATTESTATION_PUBLIC_KEYS: publicKeys } : {}),
-    },
+  // 这组变量会展开到子进程环境之上：没有公钥时不写这个键，免得盖掉继承来的值。
+  const signingEnvironment = {
+    VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY: privateKeyBase64,
+    VELAROS_RELEASE_ATTESTATION_KEY_ID: keyId,
   }
+  if (publicKeys) signingEnvironment.VELAROS_RELEASE_ATTESTATION_PUBLIC_KEYS = publicKeys
+  return { verification, environment: signingEnvironment }
 }
 
 async function preflight({

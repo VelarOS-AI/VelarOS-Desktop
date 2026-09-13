@@ -35,11 +35,12 @@ export async function resolveChatGptPluginReleaseArtifact({
   }
 
   const resolvedToken = token || (await resolveGhToken())
+  // 请求头里写 undefined 会被当成字符串 "undefined" 发出去：没有令牌就不带这个头。
   const requestHeaders = {
     Accept: 'application/vnd.github+json',
     'User-Agent': 'VelarOS-Desktop-build',
-    ...(resolvedToken ? { Authorization: `Bearer ${resolvedToken}` } : {}),
   }
+  if (resolvedToken) requestHeaders.Authorization = `Bearer ${resolvedToken}`
   const metadataResponse = await fetchImpl(ReleaseMetadataUrl, { headers: requestHeaders })
   if (!metadataResponse.ok) {
     throw new Error(`读取网页 Agent 桥正式制品失败：HTTP ${metadataResponse.status}`)

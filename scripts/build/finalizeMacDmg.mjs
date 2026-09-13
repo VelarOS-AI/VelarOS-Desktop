@@ -77,11 +77,9 @@ function resolveNotarizationCredentials(environment = process.env) {
   const keychainProfile =
     readCredential(environment, 'APPLE_KEYCHAIN_PROFILE') ?? defaultNotaryProfile
   const keychain = readCredential(environment, 'APPLE_KEYCHAIN')
-  return {
-    tool: 'notarytool',
-    keychainProfile,
-    ...(keychain ? { keychain } : {}),
-  }
+  const credentials = { tool: 'notarytool', keychainProfile }
+  if (keychain) credentials.keychain = keychain
+  return credentials
 }
 
 async function executeCommand(executable, args) {

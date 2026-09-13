@@ -185,13 +185,10 @@ async function stageMacReleaseCandidates({
     throw new Error(`macOS staged kind 无效：${kind}`)
   }
 
-  const probe = dryRun
-    ? null
-    : new GitHubReleaseProbe({
-        repository: targetRepository,
-        token: releaseToken,
-        ...(catalogVerification ? { catalogVerification } : {}),
-      })
+  // 没有显式校验配置时不传这个键，交给 GitHubReleaseProbe 的默认值解析。
+  const probeOptions = { repository: targetRepository, token: releaseToken }
+  if (catalogVerification) probeOptions.catalogVerification = catalogVerification
+  const probe = dryRun ? null : new GitHubReleaseProbe(probeOptions)
   const buildPlan = await createBuildPlan({ channel, dryRun, probe, replaceExisting })
   const client = dryRun
     ? null

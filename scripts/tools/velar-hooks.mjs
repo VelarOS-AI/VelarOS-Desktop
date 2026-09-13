@@ -278,12 +278,9 @@ function buildSendConfig(flags) {
 }
 
 function buildScopedCommand(kind, flags, message) {
-  return {
-    kind,
-    source: 'codex',
-    sessionId: requireFlag(flags, 'session'),
-    ...(message ? { message } : {}),
-  }
+  const command = { kind, source: 'codex', sessionId: requireFlag(flags, 'session') }
+  if (message) command.message = message
+  return command
 }
 
 /**
@@ -320,12 +317,12 @@ function buildCardResults(flags, approved) {
     return undefined
   }
   const values = valuesJson ? JSON.parse(valuesJson) : undefined
-  return cardIds.map((cardId) => ({
-    cardId,
-    ...(actionKindFlag ? { actionKind: actionKindFlag } : {}),
-    approved,
-    ...(values ? { values } : {}),
-  }))
+  return cardIds.map((cardId) => {
+    const cardResult = { cardId, approved }
+    if (actionKindFlag) cardResult.actionKind = actionKindFlag
+    if (values) cardResult.values = values
+    return cardResult
+  })
 }
 
 const HookImageMediaTypes = {
@@ -900,13 +897,10 @@ async function main() {
     const limit = limitFlag ? Number(limitFlag) : undefined
     // debug --full：未截断完整上下文（系统提示词逐段全文/工具全表/控制面账本/各 telemetry）。
     const full = kind === 'get_debug' && optionalBooleanFlag(flags, 'full') === true
-    printCommandResult(
-      await postHookCommand({
-        ...buildScopedCommand(kind, flags),
-        ...(Number.isFinite(limit) ? { limit } : {}),
-        ...(full ? { full: true } : {}),
-      })
-    )
+    const request = buildScopedCommand(kind, flags)
+    if (Number.isFinite(limit)) request.limit = limit
+    if (full) request.full = true
+    printCommandResult(await postHookCommand(request))
     return
   }
 
@@ -921,12 +915,9 @@ async function main() {
     // renderer hook 桥活性探测(ping/pong 往返):不建会话、不发消息、不聚焦窗口。
     // 取代旧的「回一个字:好」send 探针;alive=false 多为 HMR 杀桥/renderer 编译错误。
     const timeoutMs = Number.parseInt(optionalFlag(flags, 'timeout-ms') ?? '', 10)
-    printCommandResult(
-      await postHookCommand({
-        kind: 'bridge_ping',
-        ...(Number.isFinite(timeoutMs) ? { timeoutMs } : {}),
-      })
-    )
+    const request = { kind: 'bridge_ping' }
+    if (Number.isFinite(timeoutMs)) request.timeoutMs = timeoutMs
+    printCommandResult(await postHookCommand(request))
     return
   }
 
