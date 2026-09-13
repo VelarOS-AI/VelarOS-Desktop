@@ -676,9 +676,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       'Review and edit as needed; confirm to create this scheduled task.',
     scheduledTaskCardCreatedTitle: 'Scheduled task created',
     scheduledTaskCardCreatedDescription: 'Created “{name}”. You can find it on the Tasks board.',
-    // 回溯只撤回 Agent 的改动（见 chatRewindFilePlan.utils），不是把项目根整个恢复到那一刻。
-    rewindDialogRestoreFilesHint:
-      "Also undo the AI's file changes from these turns. Your own edits are kept.",
     rewindAppliedFilesOnly:
       'Files were rolled back, but the conversation could not be truncated. Reload and try again.',
     rewindMessageNotFound: 'The message to rewind to could not be found.',

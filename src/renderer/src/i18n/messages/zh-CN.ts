@@ -650,8 +650,6 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     scheduledTaskCardDescription: '复核并按需修改，确认后将创建该定时任务。',
     scheduledTaskCardCreatedTitle: '已创建定时任务',
     scheduledTaskCardCreatedDescription: '已创建「{name}」，可在任务面板查看。',
-    // 回溯只撤回 Agent 的改动（见 chatRewindFilePlan.utils），不是把项目根整个恢复到那一刻。
-    rewindDialogRestoreFilesHint: '同时撤回这几轮里 AI 对文件的改动，你自己的改动会保留。',
     rewindAppliedFilesOnly: '文件已回退，但对话没能截断，请刷新后重试。',
     rewindNoticeListOverflow: '{items} 等 {rest} 项',
     rewindNoticeSummaryDiverged: '已回退 {turns} 轮对话（{messages} 条消息）· 文件未回退',
