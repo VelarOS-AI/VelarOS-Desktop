@@ -257,3 +257,32 @@ void test('并行blob准备失败会等其余准备结束后清理，不发布�
     await rm(dataRoot, { recursive: true, force: true })
   }
 })
+
+
+void test('original tool input survives incremental save and reload while its call remains', async () => {
+  const dataRoot = await mkdtemp(join(tmpdir(), 'velaros-input-recall-'))
+  const restoreDataRoot = useTemporaryDataRoot(dataRoot)
+  const key = `ctx-payload:${SessionId}:inputhash`
+  const serializedResult = JSON.stringify({ newText: '中文🙂\r\n'.repeat(4000) })
+  try {
+    const store = new ChatPayloadStore()
+    await store.saveSessionPayloads({ ...emptySnapshot(), toolResults: {
+      [key]: { serializedResult, displayResult: null, toolCallId: 'input:edit-1', payloadRef: key },
+    } })
+    const visible: ChatSessionPayloadSnapshot = { ...emptySnapshot(), assistantMessages: {
+      message: { role: 'assistant', textBlocks: [], toolCalls: [{ toolCallId: 'edit-1', toolName: 'project:edit', args: { __historyInputRef: 'input:edit-1' } }] },
+    } }
+    await store.saveSessionPayloads(visible, { preserveContentAddressedToolResults: true })
+    const reloaded = new ChatPayloadStore()
+    assert.equal((await reloaded.loadToolPayload(SessionId, key))?.serializedResult, serializedResult)
+    reloaded.saveSessionPayloadsSync(visible, { preserveContentAddressedToolResults: true })
+    assert.equal((await reloaded.loadToolPayload(SessionId, key))?.serializedResult, serializedResult)
+    await reloaded.saveSessionPayloads({ ...emptySnapshot(), assistantMessages: {
+      message: { role: 'assistant', textBlocks: ['another turn'], toolCalls: [] },
+    } }, { preserveContentAddressedToolResults: true })
+    assert.equal(await reloaded.loadToolPayload(SessionId, key), null)
+  } finally {
+    restoreDataRoot()
+    await rm(dataRoot, { recursive: true, force: true })
+  }
+})

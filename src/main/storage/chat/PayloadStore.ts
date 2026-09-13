@@ -794,6 +794,18 @@ class ChatPayloadStore {
         (payload) => payload.hash ?? this.hashSerializedToolResult(payload.serializedResult)
       )
     )
+    // 输入副本与原调用同生命周期，失败的调用也一样保留。
+    const referencedToolInputs = new Set(
+      [
+        ...Object.keys(next.toolResults),
+        ...Object.values(next.toolResults).flatMap((payload) =>
+          payload.toolCallId ? [payload.toolCallId] : []
+        ),
+        ...Object.values(next.assistantMessages).flatMap((message) =>
+          message.toolCalls.map((call) => call.toolCallId)
+        ),
+      ].map((toolCallId) => `input:${toolCallId}`)
+    )
     const referencedKeys = this.collectReferencedContextPayloadKeys(next)
     const preserved = Object.fromEntries(
       Object.entries(existing.toolResults).filter(
@@ -804,7 +816,8 @@ class ChatPayloadStore {
             (nextHashes.has(
               payload.hash ?? this.hashSerializedToolResult(payload.serializedResult)
             ) ||
-              referencedKeys.has(key)))
+              referencedKeys.has(key) ||
+              (payload.toolCallId && referencedToolInputs.has(payload.toolCallId))))
       )
     )
     const preservedUserMessages = Object.fromEntries(
