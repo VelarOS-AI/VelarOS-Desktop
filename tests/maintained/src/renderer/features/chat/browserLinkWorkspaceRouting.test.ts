@@ -91,7 +91,8 @@ void describe('browser link workspace routing', () => {
       'utf8'
     )
 
-    assert.match(storeSource, /createChatScrollNavigatorVisibilityStore\(\)/u)
+    // 侧边聊天的楼层导航默认收起，点头部的开关才出来。
+    assert.match(storeSource, /createChatScrollNavigatorVisibilityStore\(true\)/u)
     assert.doesNotMatch(storeSource, /useSyncExternalStore|new Set/u)
     assert.match(
       panelSource,
