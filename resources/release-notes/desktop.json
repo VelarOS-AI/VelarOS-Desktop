@@ -3,6 +3,46 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.75",
+      "releasedAt": "2026-09-13",
+      "title": {
+        "zh": "问题反馈自动带上技能，对话组件恢复设计样式，AI 改文件更稳",
+        "en": "Problem feedback keeps its skill, chat components look as designed, and AI file edits are steadier"
+      },
+      "added": {
+        "zh": [
+          "项目空间里 AI 可以按行号改文件：读文件时自动带上行号，改动绑定读到的文件版本，文件在别处被改过会先要求重读。",
+          "失败编辑的完整参数会随会话保留。历史被压缩之后，AI 仍能取回原来的内容，修正后直接重试，不必重新生成。"
+        ],
+        "en": [
+          "In the project space the AI can edit files by line number: reads show line numbers, and each edit is tied to the version it read, so a file changed elsewhere is re-read first.",
+          "A failed edit's full input is kept with the conversation. After history compaction the AI can still recover it, fix it and retry instead of generating it again."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "个人页「让 Agent 反馈问题」进入对话后没有自动带上「问题反馈」技能；在对话里选好的技能，离开对话页再回来也不会再被清空。",
+          "共享样式表改为最先加载，对话里一批此前没生效的组件样式恢复设计效果：滚动导航按钮、文件改动列表的展开箭头与增删行数配色、文件操作按钮、消息和卡片按钮；新建项目弹窗恢复设计宽度。",
+          "悬停才出现的按钮（侧栏会话、归档、后台任务、文件改动卡片等）点过之后一直留在那里；现在鼠标移开就收起，用 Tab 键走到时照样显示。",
+          "输入框工具栏、模型选择和文件改动卡片里的按钮用 Tab 键聚焦时看不到焦点框。",
+          "浏览器空间侧边聊天的滚动导航一直压着正文；现在默认收起，点头部的「滚动导航」按钮才显示。",
+          "工具行的悬停气泡重新带上指向工具行的小箭头；和工具行内容完全一样的气泡不再弹出；计划、目标、浏览器等工具行补上了具体在做什么。",
+          "重命名、删除或回滚后重建的文件保留原来的权限（例如可执行脚本）和编码（例如 UTF-16）；一批改动失败并恢复之后可以直接重试。",
+          "失败的编辑卡片不再显示「未知文件」。"
+        ],
+        "en": [
+          "Ask Agent to report a problem opened the chat without the Problem feedback skill attached; skills picked in a conversation are no longer cleared after leaving the chat page.",
+          "Shared styles now load first, so chat components look as designed: the scroll navigator, file change chevrons and +/- colors, file action buttons, message and card buttons; the new project dialog is back to its designed width.",
+          "Buttons that appear on hover (sidebar conversations, archive, background tasks, file change cards) stayed visible after a click; they now hide when the pointer leaves and still show when you Tab to them.",
+          "The composer toolbar, model picker and file change card buttons showed no focus ring when reached with Tab.",
+          "The side chat's scroll navigator in the browser space sat over the conversation; it now starts hidden and the Scroll navigation button in its header shows it.",
+          "Tool row bubbles point at their row again, bubbles that only repeat the row no longer open, and plan, goal, browser and other tool rows now say what they acted on.",
+          "Files recreated by a rename, delete or rollback keep their permissions (such as executable scripts) and encoding (such as UTF-16); a failed batch of changes can be retried once it is recovered.",
+          "Failed edit cards no longer show an unknown file."
+        ]
+      }
+    },
+    {
       "version": "0.1.74",
       "releasedAt": "2026-09-13",
       "title": {
