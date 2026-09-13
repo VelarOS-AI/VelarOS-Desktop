@@ -2,13 +2,35 @@ import type { JourneySpec } from '@velaros-ai/agent-lab/protocol'
 import { parseJourneySpec } from '@velaros-ai/agent-lab/protocol'
 import type { RealTaskCase } from '@velaros-ai/agent-lab/workload'
 
-import { scenarioProfile } from './scenarios/Definition'
+import { type DesktopScenarioProfile, scenarioProfile } from './scenarios/Definition'
 import type { DesktopAgentLabModelSelection } from './ModelSelection'
 import { realTaskAcceptanceRevision } from './RealTaskAcceptance'
 import { taskWorkspaceIsolation } from './SessionTopology'
 
 interface ReplayJourneyOptions {
   readonly modelSelection?: DesktopAgentLabModelSelection | null
+}
+
+/**
+ * 复跑 leg 的驱动参数：只有显式选了模型才下发；长任务场景再带执行模式与剧本事件。
+ *
+ * 参数要过 JSON schema 校验（undefined 不是合法 JSON 值），可选键按条件赋值。
+ */
+function replayDriverParameters(
+  modelSelection: ReplayJourneyOptions['modelSelection'],
+  scenario: DesktopScenarioProfile | null
+): Record<string, unknown> {
+  if (!modelSelection) return {}
+  const config: Record<string, unknown> = {
+    provider: modelSelection.provider,
+    model: modelSelection.model,
+  }
+  const parameters: Record<string, unknown> = { config }
+  if (scenario) {
+    config.executionModes = [scenario.executionMode === 'plan-reviewed' ? 'plan' : 'goal']
+    parameters.scenarioEvents = scenario.userEvents
+  }
+  return parameters
 }
 
 export function replayJourney(
@@ -66,22 +88,7 @@ export function replayJourney(
         blocking: true,
         budget: null,
         continueOn: [],
-        driverParameters: options.modelSelection
-          ? {
-              config: {
-                provider: options.modelSelection.provider,
-                model: options.modelSelection.model,
-                ...(scenario
-                  ? {
-                      executionModes: [
-                        scenario.executionMode === 'plan-reviewed' ? 'plan' : 'goal',
-                      ],
-                    }
-                  : {}),
-              },
-              ...(scenario ? { scenarioEvents: scenario.userEvents } : {}),
-            }
-          : {},
+        driverParameters: replayDriverParameters(options.modelSelection, scenario),
         criteria: [
           {
             id: 'native-execution-terminal',

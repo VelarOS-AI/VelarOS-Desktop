@@ -89,11 +89,14 @@ function jsonFile(
   id = 'expected-json',
   rootKeyOrder?: readonly string[]
 ) {
+  // 验收修订号按参数键名计算：没要求键序的任务不能多出 rootKeyOrder 键。
+  const parameters: Record<string, unknown> = { path, equals: expected }
+  if (rootKeyOrder) parameters.rootKeyOrder = rootKeyOrder
   return {
     id,
     kind: 'json' as const,
     description: `${path  } 的机器可读值与任务真值一致`,
-    parameters: { path, equals: expected, ...(rootKeyOrder ? { rootKeyOrder } : {}) },
+    parameters,
     gate: true,
   }
 }

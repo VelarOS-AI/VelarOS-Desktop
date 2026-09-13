@@ -497,15 +497,16 @@ function seedRuns(taskId: string, statuses: readonly string[]): void {
 
 async function seedSchedules(client: VelarHooksClient, state: CorpusRuntimeState): Promise<void> {
   for (const specification of records(state.parameters.preseedSchedules)) {
-    const response = await client.command({
+    const request: Record<string, JsonValue> = {
       kind: 'create_scheduled_task',
       name: String(specification.name ?? ''),
       prompt: String(specification.prompt ?? ''),
       schedule: scheduleFromFixture(specification),
       space: 'system',
-      ...(specification.bindWorkspaceRoot === true ? { workspaceRoot: state.root } : {}),
       enabled: specification.enabled !== false,
-    })
+    }
+    if (specification.bindWorkspaceRoot === true) request.workspaceRoot = state.root
+    const response = await client.command(request)
     if (!response.ok)
       throw new Error(`Failed to seed scheduled task: ${JSON.stringify(response.error)}`)
     const taskId = dataRecord(response)?.taskId
@@ -710,24 +711,23 @@ export class DesktopCorpusRuntimeManager {
       if (typeof confirmationId !== 'string' || !confirmationId)
         throw new Error('Pending confirmation has no identity; refresh the observed request.')
       const scripted = state?.scriptedConfirmations[0]
-      const response = await client.command({
+      const request: Record<string, JsonValue> = {
         kind: 'resolve_confirmation',
         sessionId,
         confirmationId,
         approved: true,
-        ...(scripted
-          ? {
-              cardResults: [
-                {
-                  cardId: scripted.cardId,
-                  actionKind: 'submit_form',
-                  approved: true,
-                  values: scripted.values,
-                },
-              ],
-            }
-          : {}),
-      })
+      }
+      if (scripted) {
+        request.cardResults = [
+          {
+            cardId: scripted.cardId,
+            actionKind: 'submit_form',
+            approved: true,
+            values: scripted.values,
+          },
+        ]
+      }
+      const response = await client.command(request)
       if (!response.ok) {
         throw new Error(`Failed to resolve pending confirmation: ${JSON.stringify(response.error)}`)
       }
@@ -762,16 +762,17 @@ export class DesktopCorpusRuntimeManager {
       throw new Error(`Failed to inspect schedule proposal: ${JSON.stringify(response.error)}`)
     const input = scheduleProposalInputs(response.data).at(-1)
     if (!input) throw new Error('No schedule:propose input was captured')
-    const createResponse = await client.command({
+    const request: Record<string, JsonValue> = {
       kind: 'create_scheduled_task',
       name: String(input.name ?? ''),
       prompt: String(input.prompt ?? ''),
       schedule: proposalSchedule(input),
       space: input.space === 'browser' || input.space === 'project' ? input.space : 'system',
-      ...(typeof input.workspaceRoot === 'string' ? { workspaceRoot: input.workspaceRoot } : {}),
-      ...(typeof input.browserUrl === 'string' ? { browserUrl: input.browserUrl } : {}),
       enabled: true,
-    })
+    }
+    if (typeof input.workspaceRoot === 'string') request.workspaceRoot = input.workspaceRoot
+    if (typeof input.browserUrl === 'string') request.browserUrl = input.browserUrl
+    const createResponse = await client.command(request)
     if (!createResponse.ok)
       throw new Error(
         `Failed to confirm schedule proposal: ${JSON.stringify(createResponse.error)}`

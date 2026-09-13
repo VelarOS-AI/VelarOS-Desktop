@@ -345,29 +345,28 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
       readonly workspaceState: 'reset' | 'preserved'
     }
   >()
-  const commandExtras: JsonObject = {
-    ...(external ? { engineId: executorId } : {}),
-    ...(options.sessionTarget ? { folderId: options.sessionTarget.folderId } : {}),
-  }
+  // 命令参数走 JSON：可选键按条件赋值，不写 undefined。
+  const commandExtras: Record<string, JsonValue> = {}
+  if (external) commandExtras.engineId = executorId
+  if (options.sessionTarget) commandExtras.folderId = options.sessionTarget.folderId
   const base = createVelarHooksDriver({
     id: `desktop-hooks:${executorId}`,
     identity: identity(executorId, options.trial),
     client,
     commandExtras,
-    ...(options.sessionTarget
-      ? { createSessionId: () => options.sessionTarget!.memberSessionId }
-      : {}),
+    createSessionId: options.sessionTarget
+      ? () => options.sessionTarget!.memberSessionId
+      : undefined,
     resolveWorkspaceRoot: (spec) => resolveFixtureRoot(spec, options.sessionTarget?.workspaceKey),
     resolveSpace: () => (external ? 'engine' : options.journey.space),
     sendParameters: (session, leg) => {
       const imageAttachment = corpusRuntime.imageAttachment(session)
-      return {
-        ...hookParameters(leg),
-        ...(options.journey.space === 'browser'
-          ? { browserSiteUrl: corpusRuntime.fixtureUrl(session) }
-          : {}),
-        ...(imageAttachment ? { imageAttachments: [imageAttachment] } : {}),
+      const parameters: Record<string, JsonValue> = { ...hookParameters(leg) }
+      if (options.journey.space === 'browser') {
+        parameters.browserSiteUrl = corpusRuntime.fixtureUrl(session)
       }
+      if (imageAttachment) parameters.imageAttachments = [imageAttachment]
+      return parameters
     },
     classifyUnavailable: external ? externalExecutorUnavailable : modelInputUnavailable,
     observationScope: DesktopAgentLabObservationScope,

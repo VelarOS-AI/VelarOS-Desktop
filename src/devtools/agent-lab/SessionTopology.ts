@@ -51,6 +51,6 @@ export function sessionTargetForTask(
     folderId,
     memberSessionId,
     workspaceKey,
-    ...(attempt ? { attempt } : {}),
+    attempt,
   }
 }
