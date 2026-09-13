@@ -168,11 +168,10 @@ async function resolveNativeModule(
   )
   if (source === null) return null
 
-  return {
-    moduleId: module.moduleId,
-    ...(module.exportName === undefined ? {} : { exportName: module.exportName }),
-    source,
-  }
+  // 与解析期草案同形：没声明导出名就不带 exportName 键。
+  const resolved: ModShellNativeModule = { moduleId: module.moduleId, source }
+  if (module.exportName) resolved.exportName = module.exportName
+  return resolved
 }
 
 async function resolveRenderer(

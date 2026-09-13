@@ -1,3 +1,4 @@
+import { optionalWhen } from '@velaros-ai/core'
 import { SystemPlatformCompatibility } from '@velaros-ai/system'
 import { resolveSystemShellReady, terminateSystemProcessTree } from '@velaros-ai/system/execution'
 
@@ -51,7 +52,7 @@ function buildCliProcessTreeTerminationPlan(
   return {
     kind: 'signal',
     pid: killPid,
-    ...(killPid === pid ? {} : { fallbackPid: pid }),
+    fallbackPid: optionalWhen(killPid !== pid, pid),
     signal,
   }
 }

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 
 import type { ChatSessionToolResultPayload } from '@velaros-ai/agent/protocol'
+import { optionalWhen } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 import type { SessionMemoryCaptureStore } from '@mods/memory/main/storage/SessionMemoryCaptureStore'
@@ -148,7 +149,7 @@ export async function transferHandoffContext(
       kind: artifact.kind,
       title: artifact.title,
       content: artifact.content,
-      ...(artifact.metadata?.goal ? { goal: artifact.metadata } : {}),
+      goal: optionalWhen(artifact.metadata?.goal, artifact.metadata),
     }))
   return {
     context: [

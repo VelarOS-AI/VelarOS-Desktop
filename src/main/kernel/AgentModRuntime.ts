@@ -310,7 +310,7 @@ class DesktopAgentModRuntime {
     }
     this.loader = new AgentModLoader({
       host: this.host,
-      ...(options.onDiagnostic ? { onDiagnostic: options.onDiagnostic } : {}),
+      onDiagnostic: options.onDiagnostic,
     })
     this.committedProjection = this.projectPackContributions()
   }

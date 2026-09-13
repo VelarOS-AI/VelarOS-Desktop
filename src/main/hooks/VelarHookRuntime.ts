@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import { isNonBlankString } from '@velaros-ai/core'
+import { isNonBlankString, toOptional } from '@velaros-ai/core'
 
 import type { VelarHookEvent, VelarHookEventKind } from '@velaros/ipc'
 import {
@@ -77,12 +77,8 @@ class VelarHookRuntime {
       timestamp: input.timestamp ?? this.now(),
       kind: input.kind,
       source: input.source,
-      ...(this.normalizeOptionalText(input.sessionId)
-        ? { sessionId: this.normalizeOptionalText(input.sessionId) as string }
-        : {}),
-      ...(this.normalizeOptionalText(input.executionId)
-        ? { executionId: this.normalizeOptionalText(input.executionId) as string }
-        : {}),
+      sessionId: toOptional(this.normalizeOptionalText(input.sessionId)),
+      executionId: toOptional(this.normalizeOptionalText(input.executionId)),
       payload: { ...input.payload },
     }
     this.nextSequence += 1

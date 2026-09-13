@@ -1,7 +1,7 @@
 import { type ChildProcess, spawn } from 'node:child_process'
 
 import { buildCommandSandboxSpawnSpec } from '@main/host/commands/CommandSandbox'
-import { isEmpty, isNotNull, Log } from '@velaros-ai/core'
+import { isEmpty, isNotNull, Log, optionalWhen } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type { KernelPermissionBroker } from '@velaros-ai/kernel/contracts/abi'
@@ -145,7 +145,7 @@ function buildExternalModProcessTreeTerminationPlan(
   return {
     kind: 'signal',
     pid: killPid,
-    ...(killPid === pid ? {} : { fallbackPid: pid }),
+    fallbackPid: optionalWhen(killPid !== pid, pid),
     signal,
   }
 }

@@ -1,5 +1,5 @@
 import { userFacingError } from '@shared/errors/UserFacingError'
-import { isEmpty, Log } from '@velaros-ai/core'
+import { isEmpty, Log, optionalWhen } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { AppUpdater, ProgressInfo, UpdateDownloadedEvent, UpdateInfo } from 'electron-updater'
 
@@ -378,7 +378,7 @@ export class DesktopUpdateService {
       phase: 'error',
       currentVersion: this.#currentVersion,
       targetVersion,
-      ...(targetVersion ? { updatePolicy: this.#state.updatePolicy } : {}),
+      updatePolicy: optionalWhen(targetVersion, this.#state.updatePolicy),
       error: AppError.getMessage(error),
     })
   }

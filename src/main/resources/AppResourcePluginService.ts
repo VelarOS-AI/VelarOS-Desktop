@@ -370,7 +370,7 @@ function toWhisperRuntime(spec: WhisperRuntimeSpec): AppResourcePluginRuntime {
 function toModuleRuntime(spec: ModulePluginRuntimeSpec): AppResourcePluginRuntime {
   return {
     packageRoot: spec.packageRoot,
-    ...(spec.command ? { command: spec.command } : {}),
+    command: spec.command,
     moduleEntry: spec.moduleEntry,
     version: spec.version,
   }

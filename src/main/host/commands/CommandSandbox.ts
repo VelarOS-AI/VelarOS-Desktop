@@ -113,7 +113,7 @@ function toDesktopResult(
     sandboxed: result.evidence.enforcement !== 'none',
     reason: result.evidence.reason,
     evidence: result.evidence,
-    ...(result.profile ? { profile: result.profile } : {}),
+    profile: result.profile,
   }
 }
 

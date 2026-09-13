@@ -963,10 +963,13 @@ class ChatPayloadStore {
     if (isPlainObject(payload.handoff)) {
       const sourceSessionId = this.optionalTrimmedString(payload.handoff.sourceSessionId)
       const sourceRef = this.optionalTrimmedString(payload.handoff.sourceRef)
-      if (sourceSessionId && sourceRef) normalized.handoff = { sourceSessionId, sourceRef,
-        ...(Array.isArray(payload.handoff.sourceRefs) ? {
-          sourceRefs: payload.handoff.sourceRefs.filter((ref): ref is string => typeof ref === 'string' && ref.length > 0),
-        } : {}),
+      if (sourceSessionId && sourceRef) {
+        normalized.handoff = { sourceSessionId, sourceRef }
+        if (Array.isArray(payload.handoff.sourceRefs)) {
+          normalized.handoff.sourceRefs = payload.handoff.sourceRefs.filter(
+            (ref): ref is string => typeof ref === 'string' && ref.length > 0
+          )
+        }
       }
     }
 

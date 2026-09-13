@@ -503,7 +503,7 @@ function createExecutionRuntime(
         notifyExecutionFinished(systemNotificationService, execution)
       },
       // session:start / session:end 拦截 seam；未注入时 ExecutionService 走原路径。
-      ...(agentModSeams ? { seams: agentModSeams } : {}),
+      seams: agentModSeams,
     }
   )
   const removeApprovalDeleteListener = desktopSpaceSessions.addDeleteListener((sessionId) => {

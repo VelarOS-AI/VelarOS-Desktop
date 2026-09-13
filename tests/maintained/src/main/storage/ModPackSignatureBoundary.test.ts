@@ -189,7 +189,7 @@ void test('签名密钥可吊销 / 可设有效期，单张签名可按序列号
       artifactDigest: 'digest',
       trustedKeys: keys,
       now: new Date(now),
-      ...(revocations === undefined ? {} : { revocations }),
+      revocations,
     })
 
   const liveKey: TrustedModSigningKey = {

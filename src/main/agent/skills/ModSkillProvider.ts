@@ -295,11 +295,10 @@ class ModSkillProvider implements AgentSkillProvider {
       sourceResourceId: _sourceResourceId,
       ...portable
     } = payload
-    return {
+    const skill: AgentSkillDefinition = {
       ...portable,
       id: record.key,
       label,
-      ...(description ? { description } : {}),
       sourceKind: this.kind,
       sourceId: this.id,
       roleIds: isEmpty(payloadRoleIds) ? [...this.deps.roleIds] : [...payloadRoleIds],
@@ -310,6 +309,9 @@ class ModSkillProvider implements AgentSkillProvider {
       enabled: !isFalse(payload.enabled),
       userVisible: !isFalse(payload.userVisible),
     }
+    // 规范化后的描述为空时不覆盖：保留 payload 展开进来的原值。
+    if (description) skill.description = description
+    return skill
   }
 }
 

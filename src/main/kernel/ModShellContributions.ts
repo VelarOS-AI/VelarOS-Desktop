@@ -229,8 +229,11 @@ function parseNativeModule(
     return null
   }
 
+  // 没声明导出名的模块不带 exportName 键（渲染层按缺席回落 default）。
+  const draft: ModShellNativeModuleDraft = { moduleId, entry }
   const exportName = parseOptionalText(raw.exportName)
-  return { moduleId, entry, ...(exportName === null ? {} : { exportName }) }
+  if (exportName) draft.exportName = exportName
+  return draft
 }
 
 /**

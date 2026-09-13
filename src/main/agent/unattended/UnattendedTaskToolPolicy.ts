@@ -2,7 +2,7 @@ import { isExecutionModeActive, normalizeExecutionModes } from '@velaros-ai/agen
 import type { ChatPromptFeatureId } from '@velaros-ai/agent/protocol'
 import { normalizePromptFeatures } from '@velaros-ai/agent/protocol'
 import type { BrowserActionPolicyConfig } from '@velaros-ai/browser/core'
-import { isEmpty } from '@velaros-ai/core'
+import { isEmpty, optionalWhen } from '@velaros-ai/core'
 
 import { type ScheduledTask } from '@velaros/ipc'
 
@@ -236,8 +236,6 @@ export function resolveUnattendedRunToolPolicy(input: {
   return {
     tools: [...tools],
     promptFeatures,
-    ...(spaceToolScope === 'browser'
-      ? { browserActionPolicy: UnattendedRunBrowserActionPolicy }
-      : {}),
+    browserActionPolicy: optionalWhen(spaceToolScope === 'browser', UnattendedRunBrowserActionPolicy),
   }
 }

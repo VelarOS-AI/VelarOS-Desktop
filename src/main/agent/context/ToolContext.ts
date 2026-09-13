@@ -290,7 +290,7 @@ class ToolContextBuilder {
       permissionConfirmationMode,
       unattended,
       hasConfirmedRiskScope: (riskScope) => !!codingSession.hasConfirmedRiskScope?.(riskScope),
-      ...(options === undefined ? {} : { options }),
+      options,
     })
   }
 

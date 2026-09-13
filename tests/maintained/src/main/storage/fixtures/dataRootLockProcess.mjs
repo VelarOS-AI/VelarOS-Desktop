@@ -74,13 +74,9 @@ try {
     dataRootLock.release();
     extra = { foreignMetadataPreserved: existsSync(metadataPath) };
   }
-  writeFileSync(resultPath, JSON.stringify({
-    pid: process.pid,
-    sqliteOperations,
-    ...acquisition,
-    ...extra,
-    ...!acquisition.acquired ? { dialog: buildDataRootLockedDialog(acquisition.heldBy) } : {}
-  }));
+  const result = { pid: process.pid, sqliteOperations, ...acquisition, ...extra };
+  if (!acquisition.acquired) result.dialog = buildDataRootLockedDialog(acquisition.heldBy);
+  writeFileSync(resultPath, JSON.stringify(result));
   if (mode === "hold")
     waitFor(() => existsSync(join(root, `release-${process.pid}`)));
   dataRootLock.release();

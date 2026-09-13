@@ -234,7 +234,7 @@ export class CloudEndpointResolver implements CloudEndpointProvider {
     return resolveVelarOSWebsiteOrigin({
       market,
       configuredOrigin: normalizeWebsiteOrigin(fallback),
-      ...(routedOrigin ? { routedOrigin } : {}),
+      routedOrigin,
     })
   }
 

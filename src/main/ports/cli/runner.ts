@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 
 import { shellEnvService } from '@main/storage/core/ShellEnv'
-import { isPresent } from '@velaros-ai/core'
+import { isPresent, optionalWhen } from '@velaros-ai/core'
 import {
   buildSystemNativeCommandSpec,
   buildSystemOwnedProcessSpec,
@@ -125,9 +125,10 @@ export const runCliCommand: CliRunner = async (
     ownership: ownedSpec.ownership,
     capture: {
       status: result.cleanupIncomplete ? 'failed' : truncated ? 'truncated' : 'complete',
-      ...(result.cleanupIncomplete
-        ? { error: 'Process cleanup or output drain could not be confirmed before the deadline.' }
-        : {}),
+      error: optionalWhen(
+        result.cleanupIncomplete,
+        'Process cleanup or output drain could not be confirmed before the deadline.'
+      ),
       encoding: 'utf-8',
       totalBytes,
       storedBytes,

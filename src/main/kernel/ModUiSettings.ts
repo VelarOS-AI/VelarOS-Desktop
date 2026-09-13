@@ -1,3 +1,4 @@
+import { isNonBlankString, optionalWhen } from '@velaros-ai/core'
 import { z } from 'zod'
 
 import {
@@ -228,9 +229,7 @@ function parseGroup(
   return {
     id,
     title,
-    ...(typeof raw.description === 'string' && raw.description.trim().length > 0
-      ? { description: raw.description.trim() }
-      : {}),
+    description: optionalWhen(isNonBlankString, raw.description)?.trim(),
     domain,
     // `ownTab: true` = 这个分组自己占一个 tab（落 `mod.<modId>`），不进任何功能领域。
     ownTab: raw.ownTab === true,

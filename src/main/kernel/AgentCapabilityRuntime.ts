@@ -171,9 +171,7 @@ function parseDesktopAgentExecuteInput(input: unknown): DesktopAgentExecuteInput
   return {
     executionId: envelope.execution.id,
     source: envelope.execution.source,
-    ...(envelope.execution.scopeMetadata === undefined
-      ? {}
-      : { sourceScopeMetadata: envelope.execution.scopeMetadata }),
+    sourceScopeMetadata: envelope.execution.scopeMetadata,
     messages: [...envelope.messages],
     config: parseAgentConfig(envelope.config),
   }
@@ -236,9 +234,7 @@ class DesktopAgentCapabilityRuntime implements AgentCapabilityRuntime {
       {
         id: input.executionId,
         source: input.source,
-        ...(input.sourceScopeMetadata === undefined
-          ? {}
-          : { scopeMetadata: input.sourceScopeMetadata }),
+        scopeMetadata: input.sourceScopeMetadata,
       },
       (error) => {
         this.log.debug('Kernel Agent event delivery failed', { error })
@@ -272,14 +268,14 @@ class DesktopAgentCapabilityRuntime implements AgentCapabilityRuntime {
     } = input.config
     const config: AgentExecutionConfig = {
       ...restConfig,
-      ...(surfaceProfile === undefined ? {} : { surfaceProfile: surfaceProfile as never }),
+      surfaceProfile: surfaceProfile as never,
       scope: space,
       agentSurfaceId: (requestedSurfaceId as AgentExecutionConfig['agentSurfaceId']) ?? 'chat',
       // 安全轴一律宿主解析：调用方（mod / 外部执行体 / 未来第三方 pack）无从参与。
       permissionConfirmationMode:
         this.hooks?.resolvePermissionConfirmationMode?.() ?? 'standard-open',
       unattended: requestedUnattended ?? false,
-      ...(consumeTurnContextNote === undefined ? {} : { consumeTurnContextNote }),
+      consumeTurnContextNote,
       ...backgroundHooks,
     } as AgentExecutionConfig
     const run = () =>

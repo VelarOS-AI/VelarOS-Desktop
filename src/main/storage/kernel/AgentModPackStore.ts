@@ -7,7 +7,16 @@ import type {
   AgentModPackReader,
 } from '@velaros-ai/agent'
 import { BuiltinAgentModId } from '@velaros-ai/agent'
-import { isArray, isPlainObject, isString, Log } from '@velaros-ai/core'
+import {
+  isArray,
+  isEmpty,
+  isNonBlankString,
+  isPlainObject,
+  isString,
+  Log,
+  mapDefined,
+  optionalWhen,
+} from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { writeJsonFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
 import {
@@ -240,14 +249,10 @@ function readManifestIdentity(raw: unknown, packDirectory: string): DesktopAgent
   return {
     id: module.id,
     version,
-    ...(isString(displayName) && displayName.trim().length > 0
-      ? { displayName: displayName.trim() }
-      : {}),
-    ...(isString(description) && description.trim().length > 0
-      ? { description: description.trim() }
-      : {}),
-    ...(isString(publisher) && publisher.trim().length > 0 ? { publisher: publisher.trim() } : {}),
-    ...(isString(trust) ? { trust } : {}),
+    displayName: optionalWhen(isNonBlankString, displayName)?.trim(),
+    description: optionalWhen(isNonBlankString, description)?.trim(),
+    publisher: optionalWhen(isNonBlankString, publisher)?.trim(),
+    trust: optionalWhen(isString, trust),
     provides: module.provides.map((token) => token.id),
     permissions: module.permissions,
     hasAgentSection: agentSection !== undefined,
@@ -337,12 +342,16 @@ function createDesktopAgentModPackReader(
         ...textBindings,
         ...toolBindings,
         ...hookBindings,
-        ...(textBindings.tools || toolBindings.tools
-          ? { tools: { ...textBindings.tools, ...toolBindings.tools } }
-          : {}),
-        ...(textBindings.hooks || hookBindings.hooks
-          ? { hooks: { ...textBindings.hooks, ...hookBindings.hooks } }
-          : {}),
+        // 三路装载器各管各的轴（钩子装载器不产 tools，工具装载器不产 hooks），
+        // 这里只把可能来自两路的 tools / hooks 合并；两路都没有时为 undefined。
+        tools: optionalWhen(textBindings.tools || toolBindings.tools, {
+          ...textBindings.tools,
+          ...toolBindings.tools,
+        }),
+        hooks: optionalWhen(textBindings.hooks || hookBindings.hooks, {
+          ...textBindings.hooks,
+          ...hookBindings.hooks,
+        }),
       }
     },
   }
@@ -574,9 +583,9 @@ class DesktopAgentModPackStore {
     }
     installed[id] = {
       activeVersion: version,
-      ...(prior && prior.activeVersion !== version ? { previousVersion: prior.activeVersion } : {}),
+      previousVersion: optionalWhen(prior?.activeVersion !== version, prior?.activeVersion),
       trust,
-      ...(keyId ? { keyId } : {}),
+      keyId,
       installedAt: new Date().toISOString(),
     }
     await this.writeRegistry({ ...registry, installed })
@@ -597,7 +606,7 @@ class DesktopAgentModPackStore {
       hasAgentSection: identity.hasAgentSection,
       specifier: targetDir,
       trust,
-      ...(installed[id].previousVersion ? { previousVersion: installed[id].previousVersion } : {}),
+      previousVersion: installed[id].previousVersion,
       ui: identity.ui,
     }
   }
@@ -732,7 +741,7 @@ class DesktopAgentModPackStore {
         hasAgentSection: identity.hasAgentSection,
         specifier: packDirectory,
         trust: this.stampRecordTrust(identity, packDirectory, signatureVerified),
-        ...(previousVersion ? { previousVersion } : {}),
+        previousVersion,
         ui: identity.ui,
       }
     } catch (error) {
@@ -828,7 +837,7 @@ class DesktopAgentModPackStore {
       expectedModId: identity.id,
       expectedVersion: identity.version,
       artifactDigest,
-      ...(this.trustedSigningKeys ? { trustedKeys: this.trustedSigningKeys } : {}),
+      trustedKeys: this.trustedSigningKeys,
     })
     return verdict.ok ? { ok: true, keyId: verdict.keyId } : { ok: false, reason: verdict.reason }
   }
@@ -955,18 +964,14 @@ class DesktopAgentModPackStore {
 
     // 顶层结构合法后，只投影当前注册表字段。
     return {
-      ...(isArray(record.enabled)
-        ? { enabled: record.enabled.filter((id): id is string => isString(id)) }
-        : {}),
-      ...(isArray(record.disabled)
-        ? { disabled: record.disabled.filter((id): id is string => isString(id)) }
-        : {}),
-      ...(isArray(record.external)
-        ? { external: record.external.filter((path): path is string => isString(path)) }
-        : {}),
-      ...(isPlainObject(record.installed)
-        ? { installed: this.normalizeInstalled(record.installed) }
-        : {}),
+      enabled: optionalWhen(isArray, record.enabled)?.filter((id): id is string => isString(id)),
+      disabled: optionalWhen(isArray, record.disabled)?.filter((id): id is string => isString(id)),
+      external: optionalWhen(isArray, record.external)?.filter(
+        (path): path is string => isString(path)
+      ),
+      installed: mapDefined(optionalWhen(isPlainObject, record.installed), (installed) =>
+        this.normalizeInstalled(installed)
+      ),
     }
   }
 
@@ -979,9 +984,9 @@ class DesktopAgentModPackStore {
       if (!isString(value.activeVersion)) continue
       out[id] = {
         activeVersion: value.activeVersion,
-        ...(isString(value.previousVersion) ? { previousVersion: value.previousVersion } : {}),
+        previousVersion: optionalWhen(isString, value.previousVersion),
         trust: isString(value.trust) ? value.trust : 'local-dev',
-        ...(isString(value.keyId) ? { keyId: value.keyId } : {}),
+        keyId: optionalWhen(isString, value.keyId),
         installedAt: isString(value.installedAt) ? value.installedAt : '',
       }
     }
@@ -990,13 +995,12 @@ class DesktopAgentModPackStore {
 
   private async writeRegistry(registry: DesktopAgentModRegistryFile): Promise<void> {
     await mkdir(this.packsDirectory, { recursive: true })
+    // 空表不落盘：JSON 序列化会丢掉值为 undefined 的键。
     const clean: DesktopAgentModRegistryFile = {
-      ...(registry.enabled && registry.enabled.length > 0 ? { enabled: registry.enabled } : {}),
-      ...(registry.disabled && registry.disabled.length > 0 ? { disabled: registry.disabled } : {}),
-      ...(registry.external && registry.external.length > 0 ? { external: registry.external } : {}),
-      ...(registry.installed && Object.keys(registry.installed).length > 0
-        ? { installed: registry.installed }
-        : {}),
+      enabled: optionalWhen(!isEmpty(registry.enabled ?? []), registry.enabled),
+      disabled: optionalWhen(!isEmpty(registry.disabled ?? []), registry.disabled),
+      external: optionalWhen(!isEmpty(registry.external ?? []), registry.external),
+      installed: optionalWhen(!isEmpty(Object.keys(registry.installed ?? {})), registry.installed),
     }
     // 必须原子写（临时文件 + rename）：直写会在进程被杀时留下半截 JSON，
     // 而注册表是安装态的唯一权威源，半截 JSON 等于全部安装态不可读。

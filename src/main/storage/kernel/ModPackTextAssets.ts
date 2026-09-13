@@ -5,7 +5,7 @@ import type { AgentModBindings } from '@velaros-ai/agent'
 import type { AgentSkillDefinition } from '@velaros-ai/agent'
 import type { SubAgentTypeDescriptor } from '@velaros-ai/agent'
 import { parseFrontmatter } from '@velaros-ai/agent'
-import { isArray, isEmpty, isNull, Log } from '@velaros-ai/core'
+import { isArray, isEmpty, isNull, Log, optionalWhen } from '@velaros-ai/core'
 import { asRecord, readString } from '@velaros-ai/core/utils/unknownJsonRecord'
 
 /**
@@ -127,10 +127,12 @@ async function loadModPackTextBindings(input: {
     subAgentTypes[key] = { promptAppend } as SubAgentTypeDescriptor
   }
 
-  if (isEmpty(Object.keys(skills)) && isEmpty(Object.keys(subAgentTypes))) return undefined
+  const hasSkills = !isEmpty(Object.keys(skills))
+  const hasSubAgentTypes = !isEmpty(Object.keys(subAgentTypes))
+  if (!hasSkills && !hasSubAgentTypes) return undefined
   return {
-    ...(isEmpty(Object.keys(skills)) ? {} : { skills }),
-    ...(isEmpty(Object.keys(subAgentTypes)) ? {} : { subAgentTypes }),
+    skills: optionalWhen(hasSkills, skills),
+    subAgentTypes: optionalWhen(hasSubAgentTypes, subAgentTypes),
   }
 }
 

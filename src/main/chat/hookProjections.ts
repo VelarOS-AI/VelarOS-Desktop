@@ -5,6 +5,9 @@ import {
   isPlainObject,
   isPresent,
   isString,
+  mapDefined,
+  optionalWhen,
+  toOptional,
 } from '@velaros-ai/core'
 import { z } from 'zod'
 
@@ -100,13 +103,14 @@ function compactHookTranscriptBlock(block: unknown): Nullable<Record<string, unk
       : isPresent(call.result)
         ? JSON.stringify(call.result)
         : null
+    const errorText = optionalWhen(isNonBlankString, call.error)
     return {
       kind: 'tool',
       tool: isString(call.toolName) ? call.toolName : 'unknown',
       args: call.args ?? {},
-      ...(call.isRunning ? { running: true } : {}),
-      ...(isNonBlankString(call.error) ? { error: truncateHookText(call.error, 600) } : {}),
-      ...(resultText ? { result: truncateHookText(resultText, 4000) } : {}),
+      running: optionalWhen(call.isRunning, true),
+      error: mapDefined(errorText, (text) => truncateHookText(text, 600)),
+      result: mapDefined(toOptional(resultText), (text) => truncateHookText(text, 4000)),
     }
   }
   // 其余块（确认卡 / HTML 制品 / 定时任务提案 / flagged-task / 生成文件 / 各产品 notice）

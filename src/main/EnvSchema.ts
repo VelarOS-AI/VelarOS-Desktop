@@ -258,13 +258,11 @@ export function readAgentExecutionLimitOverrides(): AgentExecutionLimitOverrides
   )
 
   return {
-    ...(standardExecutionWallClockTimeoutMs === undefined
-      ? {}
-      : { standardExecutionWallClockTimeoutMs }),
-    ...(goalExecutionWallClockTimeoutMs === undefined ? {} : { goalExecutionWallClockTimeoutMs }),
-    ...(primaryMaxTurns === undefined ? {} : { primaryMaxTurns }),
-    ...(subAgentSoftDeadlineMs === undefined ? {} : { subAgentSoftDeadlineMs }),
-    ...(subAgentMaxTurns === undefined ? {} : { subAgentMaxTurns }),
-    ...(modelStreamIdleTimeoutMs === undefined ? {} : { modelStreamIdleTimeoutMs }),
+    standardExecutionWallClockTimeoutMs,
+    goalExecutionWallClockTimeoutMs,
+    primaryMaxTurns,
+    subAgentSoftDeadlineMs,
+    subAgentMaxTurns,
+    modelStreamIdleTimeoutMs,
   }
 }

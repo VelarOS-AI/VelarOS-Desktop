@@ -660,50 +660,46 @@ class ToolRegistry {
     const surfaces = toolDefinition.surfaces
     const { isAvailable, unavailableReason } = toolDefinition
 
-    return {
+    // 只替换工具自己声明过的入口：没声明的键保持原样（缺席就缺席），不写成 undefined 盖掉展开值。
+    const projected: AnyVelaTool = {
       ...toolDefinition,
-      ...(isAvailable
-        ? {
-            isAvailable: (ctx: ToolContext) => {
-              try {
-                return isAvailable(project(ctx))
-              } catch (error) {
-                this.logCapabilityProjectionDenial(name, 'isAvailable', error)
-                return false
-              }
-            },
-          }
-        : {}),
-      ...(unavailableReason
-        ? {
-            unavailableReason: (ctx: ToolContext) => {
-              try {
-                return unavailableReason(project(ctx))
-              } catch (error) {
-                this.logCapabilityProjectionDenial(name, 'unavailableReason', error)
-                return '工具访问了未声明的能力，已被权限投影拦下；请检查其权限声明。'
-              }
-            },
-          }
-        : {}),
-      ...(surfaces
-        ? {
-            surfaces: Object.fromEntries(
-              Object.entries(surfaces).map(([profileId, surface]) => [
-                profileId,
-                surface?.normalize
-                  ? {
-                      ...surface,
-                      normalize: (input: any, ctx: ToolContext) =>
-                        surface.normalize!(input, project(ctx)),
-                    }
-                  : surface,
-              ])
-            ) as AnyVelaTool['surfaces'],
-          }
-        : {}),
       execute: (input, ctx: ToolContext) => toolDefinition.execute(input, project(ctx)),
     }
+    if (isAvailable) {
+      projected.isAvailable = (ctx: ToolContext) => {
+        try {
+          return isAvailable(project(ctx))
+        } catch (error) {
+          this.logCapabilityProjectionDenial(name, 'isAvailable', error)
+          return false
+        }
+      }
+    }
+    if (unavailableReason) {
+      projected.unavailableReason = (ctx: ToolContext) => {
+        try {
+          return unavailableReason(project(ctx))
+        } catch (error) {
+          this.logCapabilityProjectionDenial(name, 'unavailableReason', error)
+          return '工具访问了未声明的能力，已被权限投影拦下；请检查其权限声明。'
+        }
+      }
+    }
+    if (surfaces) {
+      projected.surfaces = Object.fromEntries(
+        Object.entries(surfaces).map(([profileId, surface]) => [
+          profileId,
+          surface?.normalize
+            ? {
+                ...surface,
+                normalize: (input: any, ctx: ToolContext) =>
+                  surface.normalize!(input, project(ctx)),
+              }
+            : surface,
+        ])
+      ) as AnyVelaTool['surfaces']
+    }
+    return projected
   }
 
   private logCapabilityProjectionDenial(name: string, stage: string, error: unknown): void {

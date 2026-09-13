@@ -1,6 +1,6 @@
 import { createHash, createPublicKey, verify } from 'node:crypto'
 
-import { isArray, isPlainObject, isString } from '@velaros-ai/core'
+import { isArray, isPlainObject, isString, isUndefined } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 /**
@@ -86,10 +86,11 @@ export function parseModSignatureRevocationList(raw: unknown): ModSignatureRevoc
   const serials = raw.serials
   if (keyIds !== undefined && !(isArray(keyIds) && keyIds.every(isString))) return null
   if (serials !== undefined && !(isArray(serials) && serials.every(isString))) return null
-  return {
-    ...(keyIds === undefined ? {} : { keyIds }),
-    ...(serials === undefined ? {} : { serials }),
-  }
+  // 归一只校验不补键：原名单没写的字段，结果里也不出现。
+  const revocations: { keyIds?: readonly string[]; serials?: readonly string[] } = {}
+  if (!isUndefined(keyIds)) revocations.keyIds = keyIds
+  if (!isUndefined(serials)) revocations.serials = serials
+  return revocations
 }
 
 /**

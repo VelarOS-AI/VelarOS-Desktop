@@ -8,7 +8,14 @@ import type { ShowUserActionCardsInput } from './UserActionCard'
 
 const parameterDescriptionText = (text: string): string =>
   renderParameterDescription({ description: text })
-import { isArray, isEmpty, isPresent, toOptional, trimmedStringOrEmpty } from '@velaros-ai/core'
+import {
+  isArray,
+  isEmpty,
+  isPresent,
+  optionalWhen,
+  toOptional,
+  trimmedStringOrEmpty,
+} from '@velaros-ai/core'
 
 import { ActionCardGuideModules, getActionCardGuide } from './ActionCardGuide'
 import {
@@ -346,7 +353,7 @@ function buildAskUserCards(input: AskUserInput): ShowUserActionCardsInput {
                 value: option.label,
                 label: option.label,
                 description: toOptional(option.description),
-                ...(option.recommended ? { recommended: true } : {}),
+                recommended: optionalWhen(option.recommended, true),
               })),
             },
             {

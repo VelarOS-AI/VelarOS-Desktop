@@ -6,7 +6,7 @@ import {
   readSpanLedgerFile,
 } from '@velaros-ai/agent'
 import type { ChatFolderRegistrySnapshot } from '@velaros-ai/agent/protocol'
-import { isEmpty, Log, toNullable } from '@velaros-ai/core'
+import { isEmpty, isPositiveNumber, Log, optionalWhen, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 import { type ChatSessionStateDiskEntry, type VelarHookListSessionsData } from '@velaros/ipc'
@@ -292,7 +292,7 @@ class ChatHookInspectionService {
       const projection = projectExecutionSpanDebug(read.spans, {
         full: options.full,
         promptAudit,
-        ...(options.limit && options.limit > 0 ? { limit: options.limit } : {}),
+        limit: optionalWhen(isPositiveNumber, options.limit),
       })
       return { ...projection, truncatedTail: read.truncatedTail }
     } catch (error) {

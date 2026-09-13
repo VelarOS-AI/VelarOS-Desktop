@@ -81,7 +81,7 @@ class ModulePluginResolver {
       return {
         packageRoot,
         moduleEntry,
-        ...(command ? { command } : {}),
+        command,
         version: readVersion(packageRoot),
       }
     }

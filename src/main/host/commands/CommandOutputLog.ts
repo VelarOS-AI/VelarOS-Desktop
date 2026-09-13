@@ -79,7 +79,7 @@ class CommandOutputLog {
   }
 
   capture(decodeErrors = 0): SystemCommandOutputCapture {
-    return {
+    const capture: SystemCommandOutputCapture = {
       status: this.failed
         ? 'failed'
         : this.limited || this.totalBytes > this.storedBytes + this.pendingBytes
@@ -90,8 +90,10 @@ class CommandOutputLog {
       storedBytes: this.storedBytes,
       omittedBytes: Math.max(0, this.totalBytes - this.storedBytes - this.pendingBytes),
       decodeErrors,
-      ...(this.failure ? { error: this.failure } : {}),
     }
+    // error 键只在写盘失败时出现：没有错误的采集记录不带这个键。
+    if (this.failure) capture.error = this.failure
+    return capture
   }
 
   close(): Promise<Nullable<string>> {

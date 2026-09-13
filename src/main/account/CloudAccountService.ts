@@ -1113,13 +1113,9 @@ export class CloudAccountService {
 
   public async recordProductAnalyticsConsent(decision: 'allowed' | 'declined'): Promise<void> {
     const installationId = await this.#tokens.getDeviceId()
-    const accessToken = this.#session?.accessToken
     await this.#requestJsonAcrossEndpoints<{ readonly recorded: true }>('/v1/analytics/consent', {
       method: 'POST',
-      headers: {
-        [DesktopDeviceIdHeader]: installationId,
-        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-      },
+      headers: this.#productAnalyticsHeaders(installationId),
       body: {
         eventId: crypto.randomUUID(),
         installationId,
@@ -1167,7 +1163,7 @@ export class CloudAccountService {
       const activeSeconds = this.#pendingProductActiveSeconds
       const metrics = desktopProductAnalyticsMetrics.capture()
       const installationId = await this.#tokens.getDeviceId()
-      const accessToken = this.#session?.accessToken
+      const headers = this.#productAnalyticsHeaders(installationId)
       const workspaceRows = [...metrics.workspaces.entries()]
         .slice(0, 32)
         .map(([workspacePath, workspace]) => ({
@@ -1186,10 +1182,7 @@ export class CloudAccountService {
         '/v1/analytics/activity',
         {
           method: 'POST',
-          headers: {
-            [DesktopDeviceIdHeader]: installationId,
-            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-          },
+          headers,
           body: {
             eventId: crypto.randomUUID(),
             sessionId: this.#productAnalyticsSessionId,
@@ -1224,6 +1217,19 @@ export class CloudAccountService {
         Log.tag('cloud-account').warn(`Desktop 使用状态暂未同步：${AppError.getMessage(error)}`)
       }
     }
+  }
+
+  /**
+   * 产品改进上报的请求头：已登录才附带 Authorization。
+   *
+   * 请求头里「键缺席」与「值为 undefined」不等价（后者会被序列化成字符串 "undefined"），
+   * 所以先构造对象、再按条件赋值。
+   */
+  #productAnalyticsHeaders(installationId: string): Record<string, string> {
+    const headers: Record<string, string> = { [DesktopDeviceIdHeader]: installationId }
+    const accessToken = this.#session?.accessToken
+    if (accessToken) headers.Authorization = `Bearer ${accessToken}`
+    return headers
   }
 
   async #reserveProductAnalyticsUpload(now: number): Promise<boolean> {
