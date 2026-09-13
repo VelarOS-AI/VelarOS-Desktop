@@ -36,13 +36,15 @@ interface UseChatComposerOptionsInput {
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   selectedProvider: Nullable<ChatProviderId>
   selectedModel: string
-  skills: SkillSummary[]
+  /** `null` = 技能目录还没到（见 useInstalledSkills）。 */
+  skills: Nullable<SkillSummary[]>
   workspaceSpace: WorkspaceSpaceKind
 }
 
 interface UseChatComposerOptionsReturn {
   availableSkillOptions: ChatInputSkillOption[]
-  enabledSkillIds: string[]
+  /** `null` = 本空间可选技能尚未知，已选技能此时不得按它收敛。 */
+  enabledSkillIds: Nullable<string[]>
   execution: ChatInputExecutionControl
   modelSelector?: ChatComposerModelSelectorControl
 }
