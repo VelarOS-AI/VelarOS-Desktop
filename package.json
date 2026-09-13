@@ -38,7 +38,7 @@
     "@types/react-dom": "^19.2.5",
     "@types/ws": "8.18.1",
     "@typescript/native": "npm:typescript@7.0.2",
-    "@velaros-ai/arch-guard": "^0.3.0",
+    "@velaros-ai/arch-guard": "^0.3.2",
     "@velaros/arch-guard-velaros": "workspace:*",
     "@vitejs/plugin-react": "^6.1.1",
     "bun-types": "^1.4.0",

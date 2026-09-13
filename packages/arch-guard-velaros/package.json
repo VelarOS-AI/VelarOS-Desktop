@@ -35,7 +35,7 @@
     "prepack": "node ../../scripts/build/buildPackageTopology.mjs --for @velaros/arch-guard-velaros"
   },
   "dependencies": {
-    "@velaros-ai/arch-guard": "^0.3.0"
+    "@velaros-ai/arch-guard": "^0.3.2"
   },
   "devDependencies": {
     "@types/node": "^26.4.0",
