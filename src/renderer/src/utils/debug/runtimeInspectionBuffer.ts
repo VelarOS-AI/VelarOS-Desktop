@@ -171,7 +171,7 @@ export function subscribeRuntimeInspectionConsoleEntries(
   return (
     window.__VELAROS_RUNTIME_INSPECTOR__?.subscribe(listener) ??
     (() => {
-      // No runtime inspection bridge is installed yet.
+      // 运行时检查桥还没装上。
     })
   )
 }

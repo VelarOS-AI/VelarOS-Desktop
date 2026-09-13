@@ -1,9 +1,8 @@
 /**
- * Task-level execution ledger storage.
+ * 任务级执行账本存储。
  *
- * The ledger is long-lived task memory. It is intentionally separate from per-run
- * transcripts: transcripts are detailed replay data, while this file is compact
- * context injected before the next scheduled run.
+ * 账本是长期留存的任务记忆，刻意与单次运行的转录分开：转录是完整的回放数据，
+ * 这份文件则是下一次定时运行前注入的精简上下文。
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'

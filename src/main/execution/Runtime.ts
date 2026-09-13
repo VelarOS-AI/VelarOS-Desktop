@@ -226,8 +226,8 @@ function createExecutionRuntime(
     },
     { getToolCategoryId }
   )
-  // Desktop composition owns one Computer singleton. Agent tool contexts and
-  // the injected Kernel capability both receive this same runtime instance.
+  // Desktop 装配只持有一个 Computer 单例：Agent 工具上下文与注入给 Kernel 的能力
+  // 拿到的是同一个 runtime 实例。
   const computerRuntime = new ComputerSidecarManager()
   let systemPointerAvailability = { available: false, checkedAt: 0 }
   const browserRuntime = new ElectronBrowserRuntime(

@@ -755,7 +755,7 @@ class ProjectCodeIndexLifecycle {
       const parsed = JSON.parse(file.content)
       return isObject(parsed) ? parsed : null
     } catch {
-      // arch-guard:silent-catch-ok package metadata is optional for CodeGraph warmup.
+      // arch-guard:silent-catch-ok package 元数据对 CodeGraph 预热是可选的，读不出按缺席处理。
       return null
     }
   }

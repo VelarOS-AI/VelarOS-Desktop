@@ -69,7 +69,7 @@ function externalToolCategory(toolName: string): Nullable<string> {
   return null
 }
 
-/** Bridges an external engine stream into the same append-only execution ledger as Solo. */
+/** 把外部引擎的事件流接进与 Solo 相同的只追加执行账本。 */
 class EngineRunSpanObservation {
   private readonly runScope: Nullable<RunSpanScope>
   private readonly turnScope: Nullable<TurnSpanScope>
@@ -101,7 +101,7 @@ class EngineRunSpanObservation {
   public observe(item: EngineStreamItem): void {
     if (!('type' in item) || !this.turnScope) return
     if (item.type === 'tool-start') {
-      // Duplicate starts are an engine/protocol defect; close the prior span so the ledger exposes it.
+      // 重复的 tool-start 是引擎 / 协议缺陷：先以错误结束前一个 span，让账本把问题暴露出来。
       this.toolSpans.get(item.toolCallId)?.end({
         status: 'error',
         errorCode: 'ENGINE_DUPLICATE_TOOL_START',

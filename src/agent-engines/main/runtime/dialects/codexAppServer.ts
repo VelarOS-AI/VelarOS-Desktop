@@ -462,7 +462,7 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
     try {
       const stop = async () => {
         if (!this.activeThreadId || !this.activeTurnId) {
-          // Before a native turn id exists, wait for the owned process to exit.
+          // 原生 turn id 还没出现时，等自己拉起的进程退出。
           this.removeClientListener?.()
           this.removeClientListener = null
           await client.close()
@@ -473,7 +473,7 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
         await client.request('turn/interrupt', {
           threadId: this.activeThreadId, turnId: this.activeTurnId,
         })
-        // RPC acceptance is not a terminal acknowledgement.
+        // RPC 被受理不等于已确认终止。
         if (!terminal) throw new EngineStopUnconfirmedError()
         await terminal
       }
@@ -1206,7 +1206,7 @@ export class CodexAppServerDialect implements EngineDialectAdapter {
       this.terminalWaiter = { resolve, reject }
     })
     this.terminalPromise = terminal
-    // A transport can fail while turn/start is still pending.
+    // turn/start 还在等待时，传输层就可能失败。
     void terminal.catch((error) => this.log.debug('Codex terminal observation failed', { error }))
     return terminal
   }

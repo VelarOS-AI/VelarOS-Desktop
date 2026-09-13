@@ -81,7 +81,7 @@ interface PageRouteSharedContext {
 }
 
 /** 原生 Mod 页面拿到的能力调用口已绑定 owner；页面不能自行填写或切换 modId。 */
-// check:dead-export-ok trusted build-time Mod compositions consume this public page port structurally.
+// check:dead-export-ok 受信的构建期 Mod 装配按结构消费这个公开页面端口。
 export interface PageOwnedModCapabilityInvoker {
   invoke(request: {
     capabilityId: string
@@ -90,12 +90,12 @@ export interface PageOwnedModCapabilityInvoker {
   }): Promise<ModCapabilityInvocationResult>
 }
 
-// check:dead-export-ok trusted build-time Mod compositions consume this public page port structurally.
+// check:dead-export-ok 受信的构建期 Mod 装配按结构消费这个公开页面端口。
 export type PageOwnedModSettingsResult =
   { status: 'ok'; values: Readonly<Record<string, unknown>> } | { status: 'failed'; reason: string }
 
 /** Mod page settings are permanently bound to the page owner namespace. */
-// check:dead-export-ok trusted build-time Mod compositions consume this public page port structurally.
+// check:dead-export-ok 受信的构建期 Mod 装配按结构消费这个公开页面端口。
 export interface PageOwnedModSettings {
   read(): Promise<PageOwnedModSettingsResult>
   patch(values: Readonly<Record<string, ModSettingValue>>): Promise<PageOwnedModSettingsResult>

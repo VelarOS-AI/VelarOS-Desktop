@@ -127,7 +127,7 @@ export enum IpcChannel {
   /** 读取当前目标生命周期状态，包括 completed/blocked 终态。 */
   Chat_GetGoalLifecycle = 'chat:get-goal-lifecycle',
 
-  // External web Agent bridge (local extension transport)
+  // 外部网页 Agent 桥（本机扩展传输）
   ExternalAgent_GetStatus = 'external-agent:get-status',
   ExternalAgent_StartPairing = 'external-agent:start-pairing',
   ExternalAgent_Disconnect = 'external-agent:disconnect',

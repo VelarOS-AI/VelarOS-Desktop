@@ -59,7 +59,7 @@ function isRendererBroadcastTargetLive(window: BrowserWindow): boolean {
     const mainFrame = window.webContents.mainFrame
     return !mainFrame.isDestroyed() && !mainFrame.detached
   } catch {
-    // arch-guard:silent-catch-ok Electron teardown can invalidate the native frame between reads.
+    // arch-guard:silent-catch-ok Electron 拆除窗口时，两次读取之间原生 frame 可能已经失效。
     return false
   }
 }

@@ -111,7 +111,7 @@ function sortedTrieKeys(map: Map<string, BranchTrieNode>): string[] {
   return [...map.keys()].sort((a, b) => a.localeCompare(b))
 }
 
-/** Root-level folders (`fix/…`) first; flat branches (`main`) last. */
+/** 顶层分组（`fix/…`）排前，扁平分支（`main`）排后。 */
 function partitionRootTrieKeys(branchTrie: Map<string, BranchTrieNode>): {
   groupKeys: string[]
   leafKeys: string[]

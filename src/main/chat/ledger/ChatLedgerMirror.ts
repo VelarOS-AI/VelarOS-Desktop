@@ -474,9 +474,8 @@ export function chatSaveSnapshotToProjectionSource(
 }
 
 /**
- * Snapshot-level activity is shared by the mirror terminal gate and the read
- * verifier. Comparing an append-only terminal ledger against an evolving
- * assistant draft would otherwise report expected in-flight state as drift.
+ * 快照级「是否在跑」的判定由镜像终态门与读校验器共用：否则拿只追加的终态账本去比对
+ * 仍在生成的助手草稿，会把预期中的进行态误报成漂移。
  */
 function isChatSnapshotActive(snapshot: ChatSessionStateSaveSnapshot): boolean {
   const session = isRecord(snapshot.session) ? snapshot.session : {}

@@ -5,7 +5,7 @@ import type { ToolComputerApi } from '../../tools/ToolTypes'
 
 interface BuildComputerToolContextArgs {
   abortSignal: AbortSignal
-  /** Long-lived desktop-control sidecar; absent when Computer Use is not wired. */
+  /** 长生命周期的桌面控制 sidecar；未接入 Computer Use 时缺省。 */
   computerRuntime?: ComputerSidecarManager
 }
 

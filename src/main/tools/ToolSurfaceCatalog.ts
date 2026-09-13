@@ -353,9 +353,8 @@ class ToolSurfaceCatalog {
     try {
       computed = schemaToInputSchema(selectedSurface.schema)
     } catch (error) {
-      // Keep provider request serialization safe even when a custom/transform schema
-      // cannot be represented as JSON schema. Runtime validation still uses the real
-      // Zod schema in createInputSchema().
+      // 自定义 / transform schema 表达不成 JSON schema 时，也要保证发给供应方的请求能序列化；
+      // 运行期校验仍走 createInputSchema() 里真正的 Zod schema。
       computed = UnsupportedToolInputJsonSchema
       this.log.warn('工具 input schema 转换失败，使用不可调用兜底 schema', {
         name,
@@ -391,8 +390,8 @@ class ToolSurfaceCatalog {
     try {
       chars += JSON.stringify(this.providerSchemaJsonForSurface(name, selectedSurface)).length
     } catch (error) {
-      // A few custom schemas cannot be converted to JSON schema. Cache the fallback so one
-      // unsupported schema does not warn on every model turn.
+      // 少数自定义 schema 转不成 JSON schema：把兜底估算缓存下来，免得一个不支持的 schema
+      // 每轮模型请求都告警一次。
       chars += 800
       this.log.warn('计算工具结构大小失败，使用兜底估算', {
         name,

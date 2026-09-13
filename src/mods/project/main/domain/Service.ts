@@ -147,7 +147,7 @@ function simpleGlobMatch(path: string, glob: string): boolean {
   return new RegExp(`^${pattern}$`).test(path)
 }
 
-/** Read package.json and return basic project info. */
+/** 读取 package.json，返回基础工程信息。 */
 async function detectProjectInfo(kernel: ProjectKernel, rootPath: string): Promise<ProjectInfo> {
   const pkg = await readWorkspacePackageJson(kernel, rootPath, log)
   if (!pkg) return createUnknownProjectInfo()
@@ -249,13 +249,13 @@ class WorkspaceDomainService {
   // ── Root ───────────────────────────────────────────────────────────────
 
   public getRootPath(): string {
-    // Reads the current execution root from AsyncLocalStorage context.
-    // All external callers (IPC, browser, agent) must wrap calls inside
-    // workspaceRootService.runWithSessionContext() to populate this context.
+    // 从 AsyncLocalStorage 上下文读取当前执行根。
+    // 所有外部调用方（IPC、浏览器、Agent）都必须包在
+    // workspaceRootService.runWithSessionContext() 里调用，这个上下文才有值。
     return this.workspaceRootService.getExecutionRootPath()
   }
 
-  // ── File listing / searching — all via workspace kernel ─────────────────
+  // ── 文件列举 / 搜索：一律经工作区内核 ─────────────────
 
   public async listFiles(options: ProjectListOptions = {}): Promise<ProjectFileEntry[]> {
     const kernel = await this.getKernel()

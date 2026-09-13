@@ -13,7 +13,7 @@ interface SQLiteStatement {
   run(...parameters: readonly unknown[]): SQLiteRunResult
 }
 
-// check:dead-export-ok exported only as the injected host-adapter conformance-test seam.
+// check:dead-export-ok 只作为注入式宿主适配器一致性测试的接缝导出。
 export interface DesktopKernelStateDatabase {
   prepare(sql: string): SQLiteStatement
   pragma(source: string): unknown

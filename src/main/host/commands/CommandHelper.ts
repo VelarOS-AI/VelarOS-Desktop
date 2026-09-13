@@ -195,9 +195,8 @@ class CommandHelper {
     if (!this.shouldDetachForegroundProcess()) return
     if (!shouldReapForegroundProcessGroupAfterExit(command)) return
 
-    // The shell is already closed here. Only its detached process group can
-    // still own descendants; falling back to the now-dead pid risks signalling
-    // an unrelated process if the pid gets reused.
+    // 走到这里 shell 已经退出，只有它脱离出去的进程组还可能挂着子孙进程；
+    // 回退到已死的 pid 发信号，一旦 pid 被复用就可能误伤无关进程。
     const groupPid = platformCompatibility.getProcessKillPid(pid)
     if (groupPid === pid) return
     if (!this.trySignalExitedProcessGroup(groupPid, pid, 'SIGTERM')) return
