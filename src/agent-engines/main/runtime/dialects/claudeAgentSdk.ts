@@ -158,7 +158,10 @@ function presentClaudeTool(
   if (name === 'Grep') return { name: 'project:search', input }
   if (['Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(name)) {
     const path = input.file_path ?? input.notebook_path
-    return { name: 'project:edit', input: { ...input, ...(path ? { path } : {}) } }
+    // 只有取到路径才补 path：没有时保留原输入自带的 path，不写成 undefined 盖掉。
+    const editInput: Record<string, unknown> = { ...input }
+    if (path) editInput.path = path
+    return { name: 'project:edit', input: editInput }
   }
   if (name === 'WebSearch') return { name: 'web:search', input }
   if (name === 'WebFetch') return { name: 'web:read', input }

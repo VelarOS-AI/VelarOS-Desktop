@@ -148,22 +148,20 @@ export class SessionMemoryCaptureStore {
         if (typeof value === 'boolean') this.sessions.set(sessionId, { capture: value })
         else if (value && typeof value === 'object') {
           const item = value as Record<string, unknown>
-          this.sessions.set(sessionId, {
-            ...(typeof item.capture === 'boolean' ? { capture: item.capture } : {}),
-            ...(typeof item.recall === 'boolean' ? { recall: item.recall } : {}),
-            ...(Array.isArray(item.pausedSourceIds)
-              ? {
-                  pausedSourceIds: [
-                    ...new Set(
-                      item.pausedSourceIds.filter(
-                        (id): id is string =>
-                          typeof id === 'string' && id.length > 0 && id.length <= 160
-                      )
-                    ),
-                  ],
-                }
-              : {}),
-          })
+          // 交接继承按 Object.hasOwn 区分「用户设过」与「没设过」：文件里没有的键，读出来也不能有。
+          const preferences: SessionContextPreferences = {}
+          if (typeof item.capture === 'boolean') preferences.capture = item.capture
+          if (typeof item.recall === 'boolean') preferences.recall = item.recall
+          if (Array.isArray(item.pausedSourceIds)) {
+            preferences.pausedSourceIds = [
+              ...new Set(
+                item.pausedSourceIds.filter(
+                  (id): id is string => typeof id === 'string' && id.length > 0 && id.length <= 160
+                )
+              ),
+            ]
+          }
+          this.sessions.set(sessionId, preferences)
         }
       }
     } catch {

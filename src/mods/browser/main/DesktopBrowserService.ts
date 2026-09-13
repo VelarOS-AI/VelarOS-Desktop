@@ -165,7 +165,7 @@ class DesktopBrowserService {
     const viewport: BrowserViewportWithDeviceMode = {
       width: request.width,
       height: request.height,
-      ...(mobile === undefined ? {} : { mobile }),
+      mobile,
     }
     return this.browserRuntime.setViewport(runtimeSessionId, browserContext, viewport)
   }

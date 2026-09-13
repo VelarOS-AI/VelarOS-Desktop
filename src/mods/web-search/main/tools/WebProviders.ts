@@ -1,3 +1,4 @@
+import { isNonBlankString, optionalWhen } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
@@ -151,7 +152,7 @@ async function searchTavily(
   const rawResults = asRecords(payload.results)
   return {
     query: text(payload.query) || normalizeSnippet(query),
-    ...(text(payload.answer) ? { answer: text(payload.answer) } : {}),
+    answer: optionalWhen(isNonBlankString, text(payload.answer)),
     source: 'tavily',
     results: rawResults
       .map((item, index) => {

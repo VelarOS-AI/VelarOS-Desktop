@@ -6,7 +6,7 @@ import type { CommandHelper } from '@main/host/commands/CommandHelper'
 import type { CommandJournal } from '@main/host/commands/Journal'
 import { CommandProcessRunner } from '@main/host/commands/ProcessRunner'
 import { AppError } from '@velaros-ai/core/error'
-import { Log } from '@velaros-ai/core'
+import { Log, toOptional } from '@velaros-ai/core'
 import type { SystemShellDescriptor } from '@velaros-ai/system/contracts'
 
 import type {
@@ -152,12 +152,12 @@ class CommandRunner {
         success: result.success,
         startedAt: run.startedAt,
         finishedAt: Date.now(),
-        ...(result.logPath ? { logPath: result.logPath } : {}),
+        logPath: toOptional(result.logPath),
         capture: result.capture,
         confinement: result.confinement,
         shell: result.shell,
         cleanupIncomplete: result.cleanupIncomplete,
-        ...(result.spawnError ? { error: result.spawnError.message } : {}),
+        error: result.spawnError?.message,
       }
     } catch (error) {
       const failure = AppError.from(error)

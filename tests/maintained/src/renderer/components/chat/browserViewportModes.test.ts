@@ -251,6 +251,6 @@ void describe('browser viewport modes', () => {
     assert.doesNotMatch(workspaceStageSource, /data-browser-view-mode/u)
     assert.doesNotMatch(workspaceStageStyles, /data-browser-view-mode/u)
     assert.match(desktopBrowserServiceSource, /readBrowserViewportMobile\(request\)/u)
-    assert.match(desktopBrowserServiceSource, /mobile === undefined \? \{\} : \{ mobile \}/u)
+    assert.match(desktopBrowserServiceSource, /height: request\.height,\s*mobile,/u)
   })
 })

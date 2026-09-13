@@ -1,6 +1,6 @@
 import { type ReactElement, useMemo, useRef, useState } from 'react'
 import type { ChatMessage, ToolCallBlock } from '@velaros-ai/agent/protocol'
-import { toOptional } from '@velaros-ai/core'
+import { optionalWhen, toOptional } from '@velaros-ai/core'
 import type { ConversationView } from '@velaros-ai/ui/conversation'
 
 import type { ExternalAgentRemoteSession } from '@velaros/ipc'
@@ -29,10 +29,11 @@ function remoteSessionMessages(session: ExternalAgentRemoteSession): ChatMessage
       isRunning: tool.status === 'running',
       startedAt: tool.startedAt,
       finishedAt: toOptional(tool.finishedAt),
-      ...(tool.status === 'success' ? { result: tool.output } : {}),
-      ...(tool.status === 'error' || tool.status === 'denied'
-        ? { error: tool.error ?? '工具执行失败。' }
-        : {}),
+      result: optionalWhen(tool.status === 'success', tool.output),
+      error: optionalWhen(
+        tool.status === 'error' || tool.status === 'denied',
+        tool.error ?? '工具执行失败。'
+      ),
     }
     return {
       id: `remote-tool:${tool.toolCallId}`,

@@ -19,6 +19,7 @@ import {
   isPresent,
   isString,
   Log,
+  optionalWhen,
   toNullable,
 } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
@@ -437,7 +438,7 @@ export class ExternalAgentBridgeService {
         }
     return {
       binding: { ...binding, toolContract: contract, updatedAt: now },
-      ...(needsRenewal ? { toolCatalog } : {}),
+      toolCatalog: optionalWhen(needsRenewal, toolCatalog),
     }
   }
 

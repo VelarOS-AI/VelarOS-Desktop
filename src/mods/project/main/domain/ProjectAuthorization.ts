@@ -1,7 +1,7 @@
 import { dirname, isAbsolute, relative, resolve } from 'node:path'
 
 import type { WorkspaceRootService } from '@main/host/workspaces/WorkspaceBindingService'
-import { toNullable } from '@velaros-ai/core'
+import { toNullable, toOptional } from '@velaros-ai/core'
 import type {
   ProjectAuthorizationDecision,
   ProjectAutoApprovalNotice,
@@ -113,9 +113,7 @@ class DesktopProjectAuthorization {
       rejectionMessage: toNullable(input.rejectionMessage),
       deferred: !!input.deferred,
       message: input.message,
-      ...(input.projectAutoApprovalNotice != null
-        ? { projectAutoApprovalNotice: input.projectAutoApprovalNotice }
-        : {}),
+      projectAutoApprovalNotice: toOptional(input.projectAutoApprovalNotice),
       autoApproved: !!input.autoApproved,
       authorizationScope: input.authorizationScope,
     }
