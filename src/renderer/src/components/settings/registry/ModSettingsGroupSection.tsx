@@ -1,3 +1,4 @@
+import { isNonBlankString, optionalWhen } from '@velaros-ai/core'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import { NumberInput } from '@velaros-ai/ui/primitives/forms/NumberInput'
 import { Select } from '@velaros-ai/ui/primitives/forms/Select'
@@ -67,7 +68,7 @@ function ModSettingsFieldControl({
           options={field.options.map((option) => ({
             value: option.value,
             label: option.label,
-            ...(option.description ? { description: option.description } : {}),
+            description: option.description,
           }))}
           onChange={onChange}
         />
@@ -76,8 +77,8 @@ function ModSettingsFieldControl({
       return (
         <Input
           value={value as string}
-          {...(field.placeholder ? { placeholder: field.placeholder } : {})}
-          {...(field.maxLength === undefined ? {} : { maxLength: field.maxLength })}
+          placeholder={optionalWhen(isNonBlankString, field.placeholder)}
+          maxLength={field.maxLength}
           onChange={(event) => onChange(event.target.value)}
         />
       )
@@ -89,7 +90,7 @@ function ModSettingsFieldControl({
           // 用安全整数边界兜底，绝不因为 mod 没写区间就把控件卡在 0。
           min={field.min ?? Number.MIN_SAFE_INTEGER}
           max={field.max ?? Number.MAX_SAFE_INTEGER}
-          {...(field.step === undefined ? {} : { step: field.step })}
+          step={field.step}
           // 整数档从声明里推断：step / default 任一是小数就按小数处理，
           // 否则按整数（控件默认）——不让 mod 多写一个字段来表达显而易见的事。
           integer={Number.isInteger(field.step ?? 1) && Number.isInteger(field.default)}
@@ -123,7 +124,7 @@ export function ModSettingsGroupSection({
           <SettingsRow
             key={field.key}
             title={field.label}
-            {...(field.description ? { description: field.description } : {})}
+            description={field.description}
             control={ModSettingsFieldControlWidth[field.type]}
           >
             <ModSettingsFieldControl

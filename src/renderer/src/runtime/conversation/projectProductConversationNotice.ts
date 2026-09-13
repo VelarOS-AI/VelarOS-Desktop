@@ -2,6 +2,7 @@ import type { ReasoningLevel } from '@velaros-ai/agent/protocol'
 import {
   isArray,
   isBoolean,
+  isEmpty,
   isNonBlankString,
   isNotNull,
   isNull,
@@ -9,6 +10,7 @@ import {
   isPlainObject,
   isString,
   isUndefined,
+  optionalWhenLazy,
 } from '@velaros-ai/core'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
@@ -118,7 +120,7 @@ function readSystemToolInstallSuggestion(
       scope: value.triggeredBy.scope,
       command: value.triggeredBy.command,
     },
-    ...(alternatives.length > 0 ? { alternatives: alternatives.filter(isNotNull) } : {}),
+    alternatives: optionalWhenLazy(!isEmpty(alternatives), () => alternatives.filter(isNotNull)),
   }
 }
 

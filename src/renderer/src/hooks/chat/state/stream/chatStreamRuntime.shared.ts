@@ -50,6 +50,16 @@ function clearPendingRuntimeState(): Pick<
   }
 }
 
+/** 把补丁合并进运行态；停止中的会话保持 stopping，不被中途到达的补丁改回别的状态。 */
+function mergeRuntimePatch(
+  runtime: ChatRuntimeState,
+  runtimePatch: Partial<ChatRuntimeState>
+): ChatRuntimeState {
+  const merged: ChatRuntimeState = { ...runtime, ...runtimePatch }
+  if (runtime.status === 'stopping') merged.status = 'stopping'
+  return merged
+}
+
 export function createRuntimeUpdatedSession(
   session: ChatSession,
   runtimePatch: Partial<ChatRuntimeState>
@@ -57,11 +67,7 @@ export function createRuntimeUpdatedSession(
   return {
     ...session,
     updatedAt: Date.now(),
-    runtime: {
-      ...session.runtime,
-      ...runtimePatch,
-      ...(session.runtime.status === 'stopping' ? { status: 'stopping' as const } : {}),
-    },
+    runtime: mergeRuntimePatch(session.runtime, runtimePatch),
   }
 }
 
@@ -73,12 +79,7 @@ export function createStoppedSession(
     ...session,
     isStreaming: false,
     updatedAt: Date.now(),
-    runtime: {
-      ...session.runtime,
-      ...clearPendingRuntimeState(),
-      ...runtimePatch,
-      ...(session.runtime.status === 'stopping' ? { status: 'stopping' as const } : {}),
-    },
+    runtime: mergeRuntimePatch(session.runtime, { ...clearPendingRuntimeState(), ...runtimePatch }),
   }
 }
 

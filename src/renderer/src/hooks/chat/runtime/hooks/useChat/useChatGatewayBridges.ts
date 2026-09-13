@@ -16,7 +16,15 @@ import type {
   ContextDeltaReceipt,
   SerializedMessage,
 } from '@velaros-ai/agent/protocol'
-import { AppError, isBlank, isPresent, Log, toNullable } from '@velaros-ai/core'
+import {
+  AppError,
+  isBlank,
+  isPresent,
+  Log,
+  optionalWhen,
+  toNullable,
+  toOptional,
+} from '@velaros-ai/core'
 
 import type { ChatHookSendTaskEvent } from '@velaros/ipc'
 
@@ -178,10 +186,11 @@ export function createHookSendTask(
       const selectedBinding = getWorkspaceSpaceBinding(selectedSpace)
       const memberSpaceOptions = {
         space: selectedSpace,
-        ...(selectedBinding === 'root' && hookProjectRoot ? { projectRef: hookProjectRoot } : {}),
-        ...(selectedBinding === 'site' && hookBrowserSite
-          ? { browserSiteUrl: hookBrowserSite }
-          : {}),
+        projectRef: optionalWhen(selectedBinding === 'root' && hookProjectRoot, hookProjectRoot),
+        browserSiteUrl: optionalWhen(
+          selectedBinding === 'site' && hookBrowserSite,
+          hookBrowserSite
+        ),
       }
       // 给了 folderId 且该 folder 存在 → 作为**新成员**追加进该 folder（一 folder 多工作区成员）；
       // 否则新建独立 folder + 单成员（现状）。
@@ -301,7 +310,7 @@ export function createHookSendTask(
       // 下游按它判信任级别——记忆证据桥少了它就会把机器写的协调消息当用户原话入库。
       // `conversationKind` 保持 turn-input：同伴消息**确实**起一轮真实执行，不能被排除出
       // 分页 / 回卷 / 「最近一次用户请求」这些按 turn-input 判定的语义。
-      ...(event.peerOrigin ? { peerOrigin: event.peerOrigin } : {}),
+      peerOrigin: toOptional(event.peerOrigin),
       ...(hookImages.length
         ? {
             attachments: hookImages.map((image) => ({

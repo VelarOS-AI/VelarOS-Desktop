@@ -87,13 +87,9 @@ function captured(files: ConversationCheckpointRunFile[]): ConversationCheckpoin
 }
 
 function message(id: string, role: 'user' | 'assistant', text = id): ChatMessage {
-  return {
-    id,
-    role,
-    ...(role === 'user' ? { conversationKind: 'turn-input' as const } : {}),
-    blocks: [{ type: 'text', text }],
-    timestamp: 1,
-  } as ChatMessage
+  const built = { id, role, blocks: [{ type: 'text', text }], timestamp: 1 } as ChatMessage
+  if (role === 'user') built.conversationKind = 'turn-input'
+  return built
 }
 
 function change(
@@ -409,7 +405,7 @@ void describe('file change card with attributed round changes', () => {
       deletions: lines.deletions,
       status: 'modified',
       binary: false,
-      ...(attribution ? { attribution } : {}),
+      attribution,
     }
   }
 

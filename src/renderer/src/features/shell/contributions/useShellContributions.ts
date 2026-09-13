@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
-import { Log } from '@velaros-ai/core'
+import { Log, toOptional } from '@velaros-ai/core'
 import { HTML_PREVIEW_PROMPT_EVENT } from '@velaros-ai/ui/conversation/html-preview/htmlPreviewConstants'
 
 import type { SystemModOverview } from '@velaros/ipc'
@@ -198,7 +198,7 @@ async function invokeShellModCapability(request: ShellCapabilityInvocationReques
     operation,
     contributionId: origin.contributionId,
     modId: origin.modId,
-    ...(input ? { input } : {}),
+    input: toOptional(input),
   })
   if (!result.ok) {
     log.warn('shell_capability_invocation_failed', {

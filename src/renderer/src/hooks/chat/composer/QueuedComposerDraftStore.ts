@@ -94,10 +94,12 @@ export class QueuedComposerDraftStore {
     options: { paused?: boolean } = {}
   ): string {
     const id = crypto.randomUUID()
+    const current = this.snapshot(scopeId)
     this.update(scopeId, {
-      ...(options.paused ? { blockedId: this.snapshot(scopeId).blockedId ?? id } : {}),
+      // 补丁会合并到当前快照上：不暂停时原样带回 blockedId，不能写成 undefined 把卡点抹掉。
+      blockedId: options.paused ? (current.blockedId ?? id) : current.blockedId,
       drafts: [
-        ...this.snapshot(scopeId).drafts,
+        ...current.drafts,
         {
           ...input,
           id,

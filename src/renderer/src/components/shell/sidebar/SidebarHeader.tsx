@@ -1,4 +1,5 @@
 import { SidebarSimpleIcon } from '@phosphor-icons/react'
+import { optionalWhenLazy } from '@velaros-ai/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
@@ -69,14 +70,12 @@ export function SidebarHeader({ control }: SidebarHeaderProps): ReactElement {
       )}
 
       <IconButton
-        {...(!collapsed
-          ? {
-              [SidebarSessionKeyboardItemAttribute]: getSidebarSessionKeyboardItemId(
-                'header',
-                'collapse'
-              ),
-            }
-          : {})}
+        {...{
+          // 收起时按钮隐藏，不进键盘导航：值为 undefined 时 React 不渲染这个属性。
+          [SidebarSessionKeyboardItemAttribute]: optionalWhenLazy(!collapsed, () =>
+            getSidebarSessionKeyboardItemId('header', 'collapse')
+          ),
+        }}
         label={t('sidebar.collapse')}
         size="icon-sm"
         className={cx('toggleButton', collapsed && 'hidden')}

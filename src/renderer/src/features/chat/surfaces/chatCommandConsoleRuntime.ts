@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import type { ToolCallBlock } from '@velaros-ai/agent/protocol'
-import { Log } from '@velaros-ai/core'
+import { isNonBlankString, Log, optionalWhen, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 import type { ProjectCommandResult } from '@velaros-ai/project/contracts'
@@ -49,7 +49,7 @@ function createManualCommandBlock(input: {
     args: {
       command: input.command,
       timeoutMs: ManualCommandTimeoutMs,
-      ...(input.cwd ? { cwd: input.cwd } : {}),
+      cwd: optionalWhen(isNonBlankString, input.cwd),
     },
     isRunning: input.isRunning,
     startedAt: input.startedAt,
@@ -215,7 +215,7 @@ async function runChatCommandConsoleCommand({
     const commandResult = Result.unwrap(
       await rendererIpc.project.runProjectCommand({
         sessionId,
-        ...(projectRoot ? { projectRoot } : {}),
+        projectRoot: toOptional(projectRoot),
         command,
         runId,
         timeoutMs: ManualCommandTimeoutMs,

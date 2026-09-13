@@ -91,6 +91,7 @@ void describe('Desktop product conversation projection', () => {
           installAvailable: true,
           detectedAt: 12,
           triggeredBy: { scope: 'project', command: 'rg --files' },
+          alternatives: undefined,
         },
       }
     )
