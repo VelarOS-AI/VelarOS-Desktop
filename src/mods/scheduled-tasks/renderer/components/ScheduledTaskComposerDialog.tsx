@@ -746,7 +746,7 @@ export function ScheduledTaskComposerBody({
               widthStrategy="content"
               className={cx('scheduledTaskToolbarPopover', 'skillImportPopover')}
             >
-              {isEmpty(installedSkills) ? (
+              {!installedSkills || isEmpty(installedSkills) ? (
                 <div className={cx('skillImportEmpty')}>{t('tasksPage.skillImportEmpty')}</div>
               ) : (
                 <div className={cx('skillImportList')}>

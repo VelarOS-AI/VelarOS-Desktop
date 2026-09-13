@@ -67,7 +67,8 @@ export interface UseChatPageComposerSurfaceParams {
   ) => void
   setSessionGoalMode: (enabled: ChatSession['goalMode']) => void
   setSessionPureChatMode?: (enabled: ChatSession['pureChatMode']) => void
-  skills: SkillSummary[]
+  /** 已安装技能目录；`null` = 主进程的目录还没到（见 useInstalledSkills）。 */
+  skills: Nullable<SkillSummary[]>
   stopStreaming: () => void
   validateBeforeSend: () => Promise<boolean>
 }

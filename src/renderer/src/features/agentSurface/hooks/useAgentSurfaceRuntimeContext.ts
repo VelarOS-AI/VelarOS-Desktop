@@ -48,7 +48,8 @@ type ChatRuntimePick = Pick<
 export interface UseAgentSurfaceRuntimeContextResult {
   i18n: Pick<ReturnType<typeof useI18n>, 't' | 'locale'>
   system: {
-    skillsEntries: SkillSummary[]
+    /** `null` = 主进程的技能目录还没到（见 useInstalledSkills）。 */
+    skillsEntries: Nullable<SkillSummary[]>
     providerRuntimeConfigs: ReturnType<
       typeof useAppConfig
     >['modelProvider']['providerRuntimeConfigs']

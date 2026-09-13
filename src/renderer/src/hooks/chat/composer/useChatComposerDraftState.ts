@@ -8,6 +8,8 @@ import type { ChatInputSelectionRange } from '@velaros-ai/ui/conversation/compos
 import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
 import type { ChatVirtualPasteReference } from '@utils/chat/chatVirtualPasteReferences'
 
+import { retainSelectableSkillIds } from './skillWorkspaceScope'
+
 /**
  * 外部引擎会话的输入区选择（模型 / 推理档 / 语气 / 审批档）。
  *
@@ -62,7 +64,8 @@ interface ComposerQueuedDraftLike {
 
 interface UseChatComposerDraftStateOptions {
   defaultGoalMode: boolean
-  enabledSkillIds: string[]
+  /** 本空间可选技能；`null` = 技能目录还没到，已选技能原样保留。 */
+  enabledSkillIds: Nullable<readonly string[]>
   isAwaitingInput: boolean
   scopeId: string
 }
@@ -442,8 +445,7 @@ export function useChatComposerDraftState({
     [setDraft]
   )
   useEffect(() => {
-    const enabledIds = new Set(enabledSkillIds)
-    const nextSelectedSkillIds = draft.selectedSkillIds.filter((id) => enabledIds.has(id))
+    const nextSelectedSkillIds = retainSelectableSkillIds(draft.selectedSkillIds, enabledSkillIds)
 
     if (nextSelectedSkillIds.length !== draft.selectedSkillIds.length) {
       setDraft({ selectedSkillIds: nextSelectedSkillIds })
