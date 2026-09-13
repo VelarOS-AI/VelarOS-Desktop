@@ -17,6 +17,7 @@ import {
   resolveDesktopBuildTimeModComposition,
 } from './src/devtools/vite/desktopBuildTimeModComposition'
 import { createRendererBuildCspPlugin, rendererDevCsp } from './src/devtools/vite/rendererCsp'
+import { createRendererGlobalStylesheetPlugin } from './src/devtools/vite/rendererGlobalStylesheet'
 import {
   createDevBindDataComponentVitePlugin,
   createDevScopedName,
@@ -217,6 +218,7 @@ export default defineConfig(({ mode }) => {
           composition: buildTimeModComposition,
         }),
         createRendererBuildCspPlugin(),
+        createRendererGlobalStylesheetPlugin(),
         ...(enableDevBindDataComponent ? [createDevBindDataComponentVitePlugin()] : []),
         react(),
         tailwindcss(),

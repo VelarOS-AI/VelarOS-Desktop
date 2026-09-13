@@ -1,4 +1,6 @@
 /** Electron 渲染进程入口：配置日志、挂载根组件。 */
+// 全局样式表必须先于一切应用模块求值，组件样式才排在共享原语之后（见 globalStyles.ts）。
+import './globalStyles'
 import './errors'
 
 import ReactDOM from 'react-dom/client'
@@ -9,8 +11,6 @@ import { installRuntimeInspectionBuffer } from '@utils/debug/runtimeInspectionBu
 
 import { rendererHostPlatform } from './ipc'
 import { RootRuntime } from './runtime/RootRuntime'
-
-import './index.css'
 
 Log.configure({
   appName: 'VelarOS Desktop',

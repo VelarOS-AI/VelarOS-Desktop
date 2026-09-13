@@ -13,12 +13,14 @@
     "../../src/preload/index.d.ts",
     "../../tests/maintained/setup.ts",
     "../../tests/maintained/src/renderer/UserFacingError.test.ts",
+    "../../tests/maintained/src/renderer/globalStyles.test.ts",
     "../../tests/maintained/src/renderer/codeViewer/**/*.ts",
     "../../tests/maintained/src/renderer/hooks/settings/**/*.ts",
     "../../tests/maintained/src/renderer/i18n/**/*.ts",
     "../../tests/maintained/src/renderer/mods/**/*.ts",
     "../../tests/maintained/src/renderer/pages/**/*.ts",
     "../../tests/maintained/src/renderer/runtime/**/*.ts",
+    "../../tests/maintained/src/renderer/styles/**/*.ts",
     "../../tests/maintained/src/renderer/utils/**/*.ts"
   ]
 }

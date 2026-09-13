@@ -9,6 +9,9 @@ import { GeneratedDirectories } from '../generatedPaths.mjs'
 
 const MainLaunchMarker = 'VELAROS_MAC_LAUNCH_SMOKE_OK'
 const BundledElectronBootstrapMarker = 'Downloading Electron binary...'
+// 全局样式表的产物名来自 src/devtools/vite/rendererGlobalStylesheet.ts 的块名 `global-styles`。
+const RendererGlobalStylesheetHref = /\bhref="[^"]*\/global-styles-[\w-]+\.css"/u
+const StylesheetLinkPattern = /<link\b[^>]*\brel="stylesheet"[^>]*>/u
 
 function requireNonEmptyFile(root, relativePath, label) {
   const path = resolve(root, relativePath)
@@ -45,6 +48,12 @@ export function verifyElectronOutput(root = process.cwd()) {
   }
   if (preloadSource.includes(BundledElectronBootstrapMarker)) {
     throw new Error('Electron npm 启动器被错误打进 preload 产物，renderer 将无法获得 IPC 桥。')
+  }
+  const firstStylesheet = readFileSync(rendererPath, 'utf8').match(StylesheetLinkPattern)?.[0] ?? ''
+  if (!RendererGlobalStylesheetHref.test(firstStylesheet)) {
+    throw new Error(
+      'renderer 的第一张样式表不是全局样式表，组件样式会被同特异性的共享原语盖掉：检查 rendererGlobalStylesheet 插件。'
+    )
   }
 
   return { mainPath, preloadPath, rendererPath }

@@ -12,7 +12,19 @@ afterEach(() => {
   for (const fixture of fixtures.splice(0)) rmSync(fixture, { force: true, recursive: true })
 })
 
-function createFixture(mainSource, preloadSource = 'module.exports = {}\n') {
+const RendererHtml = [
+  '<head>',
+  '  <link rel="stylesheet" crossorigin href="./assets/global-styles-Ab1_c.css">',
+  '  <link rel="stylesheet" crossorigin href="./assets/MessageBubble-Cd2-e.css">',
+  '</head>',
+  '',
+].join('\n')
+
+function createFixture(
+  mainSource,
+  preloadSource = 'module.exports = {}\n',
+  rendererHtml = RendererHtml
+) {
   const root = mkdtempSync(join(tmpdir(), 'velaros-electron-output-'))
   fixtures.push(root)
   mkdirSync(join(root, 'build/electron/main'), { recursive: true })
@@ -21,7 +33,7 @@ function createFixture(mainSource, preloadSource = 'module.exports = {}\n') {
   writeFileSync(join(root, 'package.json'), '{"main":"./build/electron/main/index.js"}\n')
   writeFileSync(join(root, 'build/electron/main/index.js'), mainSource)
   writeFileSync(join(root, 'build/electron/preload/index.js'), preloadSource)
-  writeFileSync(join(root, 'build/electron/renderer/index.html'), '<main></main>\n')
+  writeFileSync(join(root, 'build/electron/renderer/index.html'), rendererHtml)
   return root
 }
 
@@ -53,4 +65,19 @@ void test('rejects a preload bundle containing the Electron installer bootstrap'
     "console.log('Downloading Electron binary...')\n"
   )
   assert.throws(() => verifyElectronOutput(root), /renderer 将无法获得 IPC 桥/u)
+})
+
+void test('rejects a renderer whose first stylesheet is not the global stylesheet', () => {
+  const root = createFixture(
+    "console.log('VELAROS_MAC_LAUNCH_SMOKE_OK')\n",
+    undefined,
+    [
+      '<head>',
+      '  <link rel="stylesheet" crossorigin href="./assets/MessageBubble-Cd2-e.css">',
+      '  <link rel="stylesheet" crossorigin href="./assets/global-styles-Ab1_c.css">',
+      '</head>',
+      '',
+    ].join('\n')
+  )
+  assert.throws(() => verifyElectronOutput(root), /第一张样式表不是全局样式表/u)
 })

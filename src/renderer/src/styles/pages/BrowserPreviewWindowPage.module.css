@@ -33,7 +33,7 @@
 }
 
 .viewport:hover::after,
-.viewport:focus-within::after {
+.viewport:is(:focus-visible, :has(:focus-visible))::after {
   visibility: visible;
 }
 
@@ -69,7 +69,7 @@
 }
 
 .viewport:hover .floatingControls,
-.viewport:focus-within .floatingControls {
+.viewport:is(:focus-visible, :has(:focus-visible)) .floatingControls {
   visibility: visible;
 }
 
