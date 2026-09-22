@@ -340,6 +340,8 @@ class ProjectKernelRegistry {
         const result = await runner.runCommand(cmd, {
           cwd: input.cwd,
           timeoutMs: input.timeoutMs,
+          stdin: input.stdin,
+          env: input.env,
         })
         const toolRequirements = optionalWhenLazy(result.systemToolSuggestion, () => {
           const suggestion = result.systemToolSuggestion!
@@ -358,6 +360,7 @@ class ProjectKernelRegistry {
           stderr: result.stderr,
           durationMs: result.durationMs,
           timedOut: result.timedOut,
+          truncated: result.truncated,
           toolRequirements,
         }
       },

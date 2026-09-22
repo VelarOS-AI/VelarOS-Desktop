@@ -51,9 +51,9 @@ const UnattendedRunProjectToolNames = [
   'project:read',
   'project:list',
   'project:search',
-  'project:write',
+  'project:file',
   'project:edit',
-  'project:rollback',
+  'project:change',
   'project:run',
 ] as const
 

@@ -1727,6 +1727,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
   },
   errors: {
     command: {
+      stdinRequiresForeground: 'Commands with standard input must run in the foreground.',
       outputCaptureLimit:
         'Too many commands are running. Wait for some commands to finish and try again.',
       outputLogTimeout: 'Writing the command output log timed out. Please try again.',

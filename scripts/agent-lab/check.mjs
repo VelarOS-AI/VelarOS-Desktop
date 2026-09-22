@@ -22,6 +22,7 @@ import { DesktopCorpusTaskCatalog } from '../../src/devtools/agent-lab/corpus/in
 import { scenarioProfile } from '../../src/devtools/agent-lab/scenarios/Definition.ts'
 import { DesktopScenarioDefinitions } from '../../src/devtools/agent-lab/scenarios/ScenarioDefinitions.ts'
 import { sampleScenarios } from '../../src/devtools/agent-lab/scenarios/Sampler.ts'
+import { assertPublishedAgentLabDependency } from './publishedDependency.mjs'
 
 const root = resolve(import.meta.dirname, '../..')
 const fail = (message) => {
@@ -56,9 +57,13 @@ if (!registry.get('desktop-real-task-acceptance')) fail('real-task verifier is n
 if (!registry.get('desktop-storage-integrity')) fail('storage integrity verifier is not registered')
 
 const packageManifest = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'))
-if (packageManifest.dependencies?.['@velaros-ai/agent-lab'] !== '^0.1.3') {
-  fail('Desktop must consume the published Platform package boundary')
-}
+const installedAgentLab = JSON.parse(
+  await readFile(resolve(root, 'node_modules/@velaros-ai/agent-lab/package.json'), 'utf8')
+)
+assertPublishedAgentLabDependency(
+  packageManifest.dependencies?.['@velaros-ai/agent-lab'],
+  installedAgentLab.version
+)
 
 if (DesktopRealTaskCatalog.length !== DesktopScenarioDefinitions.length) {
   fail('real scenario catalog and maintained definitions differ')

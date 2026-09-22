@@ -665,6 +665,10 @@ class ToolRegistry {
       ...toolDefinition,
       execute: (input, ctx: ToolContext) => toolDefinition.execute(input, project(ctx)),
     }
+    if (toolDefinition.migrateReusedInput) {
+      projected.migrateReusedInput = (request, ctx: ToolContext) =>
+        toolDefinition.migrateReusedInput!(request, project(ctx))
+    }
     if (isAvailable) {
       projected.isAvailable = (ctx: ToolContext) => {
         try {

@@ -122,3 +122,78 @@ test('background spawn failure cannot return an accepted running PID', async () 
     await rm(directory, { recursive: true, force: true })
   }
 })
+
+test('foreground stdin delivers Unicode and NUL exactly and closes empty or omitted input', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'velaros-foreground-stdin-'))
+  try {
+    const source =
+      "process.stdin.setEncoding('utf8');let value='';process.stdin.on('data',chunk=>value+=chunk);process.stdin.on('end',()=>process.stdout.write(value))"
+    for (const stdin of [undefined, '', '路径/中文.ts\0literal\\n🙂\r\n'.repeat(512)]) {
+      const runner = new CommandProcessRunner(new FixtureHelper(source))
+      const result = await runner.runForeground({
+        command: 'stdin fixture',
+        cwd: directory,
+        env: {},
+        stdin,
+        timeoutMs: 5000,
+        outputLogPrefix: 'stdin',
+        outputLogDir: directory,
+        timerName: 'stdin',
+        maxOutputChars: 65536,
+        sandbox: { mode: 'off' },
+      })
+      assert.equal(result.success, true)
+      assert.equal(result.exitCode, 0)
+      assert.equal(result.stdout, stdin ?? '')
+      assert.equal(result.timedOut, false)
+      assert.equal(result.capture?.decodeErrors, 0)
+      assert.equal(result.capture?.status, 'complete')
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test('foreground early exit and spawn failure settle safely while large stdin is pending', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'velaros-foreground-stdin-exit-'))
+  try {
+    for (const exitCode of [0, 7]) {
+      const runner = new CommandProcessRunner(
+        new FixtureHelper(`process.stdout.write('done');process.exit(${exitCode})`)
+      )
+      const result = await runner.runForeground({
+        command: 'early exit fixture',
+        cwd: directory,
+        env: {},
+        stdin: '中文🙂'.repeat(256 * 1024),
+        timeoutMs: 5000,
+        outputLogPrefix: 'stdin-exit',
+        outputLogDir: directory,
+        timerName: 'stdin-exit',
+        sandbox: { mode: 'off' },
+      })
+      assert.equal(result.exitCode, exitCode)
+      assert.equal(result.success, exitCode === 0)
+      assert.equal(result.stdout, 'done')
+      assert.equal(result.timedOut, false)
+      assert.equal(result.spawnError, null)
+      assert.equal(result.cleanupIncomplete, false)
+    }
+    const runner = new CommandProcessRunner(new FixtureHelper('process.exit(0)'))
+    const failed = await runner.runForeground({
+      command: 'spawn failure fixture',
+      cwd: join(directory, 'missing'),
+      env: {},
+      stdin: 'input',
+      timeoutMs: 5000,
+      outputLogPrefix: 'stdin-failure',
+      outputLogDir: directory,
+      timerName: 'stdin-failure',
+      sandbox: { mode: 'off' },
+    })
+    assert.equal(failed.success, false)
+    assert.ok(failed.spawnError)
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})

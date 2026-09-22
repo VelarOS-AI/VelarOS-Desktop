@@ -45,6 +45,18 @@ const PayloadBlobVersion = 1
  * {@link ChatPayloadStore.mergeContentAddressedToolResults}。
  */
 const ContextUserTextPayloadRefPrefix = 'ctx-user-payload:'
+const SessionRuntimeArchiveToolNames = new Set([
+  '__file_snapshot__',
+  '__file_rename__',
+  '__file_observation__',
+  '__tool_attempt_input__',
+  '__tool_attempt_outcome__',
+  '__tool_attempt_claim__',
+  '__project_edit_target__',
+  '__project_file_reference__',
+  '__project_change__',
+  '__project_list-page__',
+])
 
 /** user/assistant serialized message 磁盘格式。 */
 interface StoredMessagePayloadBlob {
@@ -812,6 +824,9 @@ class ChatPayloadStore {
         ([key, payload]) =>
           !!payload.handoff ||
           this.isUserTextContentAddressedPayload(key, payload) ||
+          // 运行时档案随会话保留；renderer 的可见转录不携带这些内部引用。
+          (SessionRuntimeArchiveToolNames.has(payload.toolName ?? '') &&
+            this.isContentAddressedToolPayload(key, payload)) ||
           (this.isContentAddressedToolPayload(key, payload) &&
             (nextHashes.has(
               payload.hash ?? this.hashSerializedToolResult(payload.serializedResult)

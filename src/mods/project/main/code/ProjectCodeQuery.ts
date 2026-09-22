@@ -1,5 +1,5 @@
 /**
- * `project:query-code` 的 Desktop CodeGraph 增强 action 实现。
+ * `project:code` 与 `project:code-analysis` 的 Desktop CodeGraph action 实现。
  */
 import { toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
@@ -345,7 +345,7 @@ async function executeProjectCodeIndexQuery(
     }
     default:
       parsed satisfies never
-      throw new AppError('VALIDATION', 'Unsupported project:query-code CodeGraph action.')
+      throw new AppError('VALIDATION', 'Unsupported Project CodeGraph action.')
   }
 }
 

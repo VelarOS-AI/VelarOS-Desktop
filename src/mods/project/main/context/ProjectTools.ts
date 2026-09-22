@@ -4,6 +4,7 @@ import { withProjectApproval } from '@velaros-ai/project/composition'
 import { assertUnattendedShellCommandAllowed } from '../../../../main/agent/context/UnattendedToolPolicy'
 import type { DesktopToolProjectApi } from '../../../../main/tools/ToolTypes'
 import { desktopProjectCodeQuery } from '../code/ProjectCodeQuery'
+import { codeIntelligenceService } from '../code/Runtime'
 import type {
   DesktopProjectAuthorizationArgs,
   ProjectKernelRegistry,
@@ -70,6 +71,8 @@ class ProjectToolContextBuilder {
         )
       },
       queryCode: desktopProjectCodeQuery,
+      codeAnalysisAvailable: () =>
+        codeIntelligenceService.isProjectEnabled(args.workspaceDomainService.getRootPath()),
     }
   }
 }

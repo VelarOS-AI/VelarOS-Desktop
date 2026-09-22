@@ -15,18 +15,25 @@ Desktop 的 `workspace/` 目录是多种产品空间共用的宿主基础设施�
 
 ## 模型工具合同
 
-Project 空间暴露八个 canonical 工具：
+Project 空间由八个核心 canonical 工具组成，按任务加载：
 
-- `project:read`、`project:list`、`project:search`、`project:query-code`
-- `project:write`、`project:edit`、`project:rollback`
+- `project:read`、`project:list`、`project:search`、`project:code`
+- `project:file`、`project:edit`、`project:change`
 - `project:run`
 
-`project:edit` 在包内完成事务准备、整份 staged transaction 校验、应用与失败丢弃；校验失败不写盘，
-高风险事务缺少宿主审批端口时 fail-closed。结果直接返回 diff、changedLines 与 risk，模型不再参与
-prepare/commit/validate 或独立 diff 等分阶段协议。
-`project:query-code` 默认由内置语言服务提供符号、引用与诊断；CodeGraph 安装并启用后覆盖同一
-工具的图谱、依赖、调用链和索引 action。普通文本搜索仍归 `project:search`。Git 与简单 CLI
-操作不复制为模型工具。
+`project:read` 和搜索结果把行号与原始源码分开呈现，只为模型实际看到的窗口签发 `fileRef`。
+`project:edit` 使用该引用及 `replace` / `insert` 编辑；`range` 可写为 `51`、`[51]` 或 `[42,45]`，
+与唯一字面 `match` 组合定位。批次统一使用原版本坐标，未展示区域、重叠和版本冲突会在写入前拒绝。
+歧义与空白差异返回候选供模型补充精确定位，失败重试可用 `reuse` + `changes` 保留原始正文。
+
+`project:file` 负责 create、overwrite、move、delete；`project:change` 用 apply 组合文件动作与编辑，
+并用回执的 `changeRef` inspect 或 undo。同一次请求在包内完成准备、整组校验、原子应用和失败恢复，
+结果返回实际差异、变更摘要及 `changeRef`。修改后的旧源码快照归档，新版本按可见窗口进入上下文；
+历史原文与参数保留召回入口。
+
+`project:code` 默认由内置语言服务提供符号、引用与诊断，CodeGraph 安装并启用后增强依赖和调用链。
+此时按需工具 `project:code-analysis` 提供图谱分析和索引管理。普通文本搜索归 `project:search`，
+Git 与简单 CLI 操作使用 `project:run`。
 
 ## 职责
 

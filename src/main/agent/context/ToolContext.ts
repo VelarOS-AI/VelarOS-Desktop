@@ -1,3 +1,4 @@
+import { registerProjectFileContext } from '@velaros-ai/project/agent'
 import { BrowserToolContext } from '@mods/browser/main/context/BrowserTools'
 import { resolveDesktopMemoryScope } from '@mods/memory/main/DesktopMemoryScope'
 import { ProjectToolContextBuilder } from '@mods/project/main/context/ProjectTools'
@@ -179,6 +180,7 @@ interface BuildToolContextArgs {
   query: (task: string, opts?: SubAgentOptions) => Promise<string>
   /** 主智能体按需派发子智能体。 */
   dispatchSubAgent?: (input: SubAgentDispatchInput) => Promise<string>
+  getSubAgentDispatchCatalog?: ToolContext['getSubAgentDispatchCatalog']
   /** 主智能体执行声明式多 Agent Workflow。 */
   runAgentWorkflow?: (input: AgentWorkflowDefinition) => Promise<AgentWorkflowRunResult>
   /** 读取当前会话拥有的内核后台 job 输出。 */
@@ -407,6 +409,14 @@ class ToolContextBuilder {
       workspaceDomainService: args.workspaceDomainService,
       workspaceKernelRegistry: args.workspaceKernelRegistry,
     })
+    if (hasProjectRoot())
+      registerProjectFileContext({
+        project,
+        codingSession: args.codingSession,
+        sessionId,
+        contextPayloadStore: this.contextPayloadStore,
+        abortSignal: args.abortController.signal,
+      })
     const browser = this.browserContextHelper.buildBrowser({
       abortSignal: args.abortController.signal,
       browserActionPolicy: toOptional(args.config.browserActionPolicy),
@@ -801,6 +811,7 @@ class ToolContextBuilder {
       setSupportedModelInputModalities,
       query: args.query,
       dispatchSubAgent: args.dispatchSubAgent,
+      getSubAgentDispatchCatalog: args.getSubAgentDispatchCatalog,
       runAgentWorkflow: args.runAgentWorkflow,
       readBackgroundJobOutput: args.readBackgroundJobOutput,
       waitBackgroundJobs: args.waitBackgroundJobs,

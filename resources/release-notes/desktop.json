@@ -3,6 +3,40 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.76",
+      "releasedAt": "2026-09-14",
+      "title": {
+        "zh": "AI 项目编辑升级，批量改动与失败重试更可靠",
+        "en": "More reliable project edits, large batches, and retries"
+      },
+      "added": {
+        "zh": [
+          "AI 修改源码时可组合行范围和原文精确定位；多个文件、多个已读窗口的改动可以一次提交，文件创建、移动、删除也能与编辑一起处理。",
+          "文件修改后，旧快照归档，新版可见内容进入上下文；需要时可以召回旧版原文和历史调用参数。",
+          "AI 可以按需把多个文件统一转换为指定编码和换行（默认 UTF-8、无 BOM、LF），文件正文不变，整组转换可以撤销。"
+        ],
+        "en": [
+          "The AI can combine line ranges with exact source text to locate an edit. Changes across files and visible windows can be submitted together, including file creation, moves, and deletion.",
+          "After an edit, previous file snapshots are archived and visible content from the new version enters the conversation context. Earlier source and tool inputs remain available for recall.",
+          "The AI can convert many files to a chosen encoding and line ending on request (UTF-8 without BOM and LF by default). File text stays the same and the whole batch can be undone."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "编辑匹配到多处、缩进或换行不一致时，先返回候选供 AI 确认；重试只需修正定位信息，原有大段正文会被保留。",
+          "加强大型编辑的版本冲突、可见范围和重叠检查；一批改动失败时恢复整组，保护文件编码和权限。",
+          "保存聊天时保留文件引用、变更回执和原始参数的召回入口，避免历史压缩影响后续编辑或撤销。",
+          "按需代码分析工具能够正确通过宿主能力检查；计划完成状态与实际执行结果保持一致。"
+        ],
+        "en": [
+          "Ambiguous matches and whitespace or line-ending differences return candidates for the AI to confirm. A retry can correct the location while retaining its original large replacement text.",
+          "Stronger version, visibility, and overlap checks protect large edits. Failed batches recover together while retaining file encoding and permissions.",
+          "Saving a conversation preserves file references, change receipts, and recall handles for original inputs, keeping later edits and undo reliable after history compaction.",
+          "On-demand code analysis passes the correct host capability checks, and plan completion stays aligned with execution results."
+        ]
+      }
+    },
+    {
       "version": "0.1.75",
       "releasedAt": "2026-09-13",
       "title": {
@@ -364,7 +398,9 @@
         "en": "Unified and more reliable chat"
       },
       "added": {
-        "zh": ["Desktop 与 Workbench 复用同一套 Platform 聊天组件和交互逻辑。"],
+        "zh": [
+          "Desktop 与 Workbench 复用同一套 Platform 聊天组件和交互逻辑。"
+        ],
         "en": [
           "Desktop and Workbench now share the same Platform chat components and interaction logic."
         ]
@@ -392,8 +428,12 @@
         "en": []
       },
       "fixed": {
-        "zh": ["清理未使用的确认策略导出，并基于 Platform 0.6.34 完成 Windows 本地发布验证。"],
-        "en": ["Removed unused confirmation-policy exports and completed Windows local release validation on Platform 0.6.34."]
+        "zh": [
+          "清理未使用的确认策略导出，并基于 Platform 0.6.34 完成 Windows 本地发布验证。"
+        ],
+        "en": [
+          "Removed unused confirmation-policy exports and completed Windows local release validation on Platform 0.6.34."
+        ]
       }
     },
     {
@@ -448,12 +488,20 @@
         "en": "Independent platform releases"
       },
       "added": {
-        "zh": ["Windows、macOS 和 Linux 现在可以分别完成候选发布与官网同步，其他平台失败或尚未就绪时不再阻塞。"],
-        "en": ["Windows, macOS, and Linux can now complete candidate publication and website synchronization independently without waiting for other platforms."]
+        "zh": [
+          "Windows、macOS 和 Linux 现在可以分别完成候选发布与官网同步，其他平台失败或尚未就绪时不再阻塞。"
+        ],
+        "en": [
+          "Windows, macOS, and Linux can now complete candidate publication and website synchronization independently without waiting for other platforms."
+        ]
       },
       "fixed": {
-        "zh": ["后续补发平台会从全部已验证的 staged 清单重建目录，保留先前平台资产并刷新完成回执。"],
-        "en": ["Later platform additions rebuild the catalog from every verified staged receipt, preserving earlier assets while refreshing completion metadata."]
+        "zh": [
+          "后续补发平台会从全部已验证的 staged 清单重建目录，保留先前平台资产并刷新完成回执。"
+        ],
+        "en": [
+          "Later platform additions rebuild the catalog from every verified staged receipt, preserving earlier assets while refreshing completion metadata."
+        ]
       }
     },
     {

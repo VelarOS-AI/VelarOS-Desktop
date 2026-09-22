@@ -36,7 +36,7 @@ function sanitizeSerializedMessageToolInputs(message: SerializedMessage): Serial
     ...message,
     toolCalls: message.toolCalls.map((toolCall) => ({
       ...toolCall,
-      args: compactToolInputForModel(toolCall.args),
+      args: compactToolInputForModel(toolCall.args, toolCall.toolCallId),
     })),
   }
 }
@@ -44,7 +44,10 @@ function sanitizeSerializedMessageToolInputs(message: SerializedMessage): Serial
 function sanitizeToolCallBlockInput(block: ToolCallBlock): ToolCallBlock {
   return {
     ...block,
-    args: block.toolName === 'ui:show_widget' ? block.args : compactToolInputForModel(block.args),
+    args:
+      block.toolName === 'ui:show_widget'
+        ? block.args
+        : compactToolInputForModel(block.args, block.toolCallId),
   }
 }
 
@@ -53,7 +56,7 @@ function sanitizeTraceEventToolInput(event: ChatTraceEvent): ChatTraceEvent {
 
   return {
     ...event,
-    args: compactToolInputForModel(event.args),
+    args: compactToolInputForModel(event.args, event.toolCallId),
   }
 }
 

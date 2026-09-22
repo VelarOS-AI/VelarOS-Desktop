@@ -72,6 +72,7 @@ const ProjectReadMembers = [
   'readFile',
   'readFiles',
   'queryCode',
+  'codeAnalysisAvailable',
 ] as const
 const ProjectWriteMembers = [...ProjectReadMembers, 'runWithApproval', 'prepareMutation'] as const
 const OfficeProjectReadMembers = ['getRootPath', 'runInDirectory'] as const

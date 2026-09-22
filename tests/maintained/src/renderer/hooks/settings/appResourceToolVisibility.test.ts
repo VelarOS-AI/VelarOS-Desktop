@@ -31,7 +31,7 @@ void describe('app resource tool visibility', () => {
       ],
     })
 
-    assert.equal(AllAppResourceToolNames.includes(ProjectToolNames.queryCode), false)
-    assert.equal(hidden.has(ProjectToolNames.queryCode), false)
+    assert.equal(AllAppResourceToolNames.includes(ProjectToolNames.code), false)
+    assert.equal(hidden.has(ProjectToolNames.code), false)
   })
 })

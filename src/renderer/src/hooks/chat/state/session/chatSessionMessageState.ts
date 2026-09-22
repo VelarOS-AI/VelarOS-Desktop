@@ -304,7 +304,7 @@ export function serializeMessages(messages: ChatMessage[]): SerializedMessage[] 
         .map((block) => ({
           toolCallId: block.toolCallId,
           toolName: block.toolName,
-          args: compactToolInputForModel(block.args),
+          args: compactToolInputForModel(block.args, block.toolCallId),
           // 回放走全保真档:超模型预算的部分由 main 侧 sanitize 统一重裁,存储层不预裁。
           serializedResult: block.serializedResult ?? serializeToolResultForRecall(block.result),
         }))

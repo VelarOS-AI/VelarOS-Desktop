@@ -7,7 +7,7 @@ import { desktopProjectCodeQuery } from '@mods/project/main/code/ProjectCodeQuer
 
 import type { ClaudeAgentSdkModule } from './ClaudeAgentSdkPlugin'
 
-const ProjectCodeToolWireName = 'project_query_code'
+const ProjectCodeToolWireName = 'project_code'
 const ProjectCodeToolDescription =
   'Search project symbols through the shared VelarOS project code index. Use native file tools for ordinary text search and editing.'
 const ProjectCodeSearchShape = {
@@ -20,11 +20,11 @@ const ProjectCodeSearchShape = {
  * Desktop 给外部引擎的宿主扩展工具。
  *
  * 两家引擎共用这一个执行器；只补它们没有的项目结构查询，不重复注入读文件、编辑、
- * 命令或网络工具。对外展示恒用 Platform 的 `project:query-code` 稳定身份；wire alias
+ * 命令或网络工具。对外展示恒用 Platform 的 `project:code` 稳定身份；wire alias
  * 只是适配 provider 对 function name 的限制。
  */
 class DesktopAgentExtensionTools {
-  public readonly identity = ProjectToolNames.queryCode
+  public readonly identity = ProjectToolNames.code
   public readonly wireName = ProjectCodeToolWireName
 
   public codexSpecs(): ReadonlyArray<Record<string, unknown>> {
@@ -69,7 +69,7 @@ class DesktopAgentExtensionTools {
               },
             ],
           }),
-          { searchHint: 'project symbols code graph dependencies', alwaysLoad: false }
+          { searchHint: 'project symbols definitions symbol name', alwaysLoad: false }
         ),
       ],
     })

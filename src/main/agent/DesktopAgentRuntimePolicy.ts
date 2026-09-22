@@ -412,6 +412,7 @@ const ProjectMutateLeaseScope = 'project-mutate'
 const DesktopSubAgentDescriptors: readonly SubAgentTypeDescriptor[] = [
   {
     id: 'explore',
+    description: '搜索、阅读并归纳项目结构。',
     workerType: 'scout',
     roleId: 'operator',
     routeCategory: 'scout',
@@ -424,6 +425,7 @@ const DesktopSubAgentDescriptors: readonly SubAgentTypeDescriptor[] = [
   },
   {
     id: 'edit',
+    description: '修改项目文件并运行验证。',
     workerType: 'coder',
     roleId: 'coder',
     routeCategory: 'writer',
@@ -442,6 +444,7 @@ const DesktopSubAgentDescriptors: readonly SubAgentTypeDescriptor[] = [
   },
   {
     id: 'verify',
+    description: '运行检查并汇总验证证据。',
     workerType: 'verifier',
     roleId: 'coder',
     routeCategory: 'verifier',
@@ -457,6 +460,7 @@ const DesktopSubAgentDescriptors: readonly SubAgentTypeDescriptor[] = [
   },
   {
     id: 'general',
+    description: '阅读资料并综合独立子任务结论。',
     workerType: 'synthesizer',
     roleId: 'chat',
     routeCategory: 'synthesizer',
@@ -469,6 +473,7 @@ const DesktopSubAgentDescriptors: readonly SubAgentTypeDescriptor[] = [
   },
   {
     id: 'browser',
+    description: '浏览网页并完成浏览器任务。',
     workerType: 'browser',
     roleId: 'browser',
     routeCategory: 'browser',
@@ -481,6 +486,7 @@ const DesktopSubAgentDescriptors: readonly SubAgentTypeDescriptor[] = [
   },
   {
     id: 'shell',
+    description: '运行项目命令并报告结果。',
     workerType: 'executor',
     roleId: 'operator',
     routeCategory: 'writer',
@@ -493,6 +499,7 @@ const DesktopSubAgentDescriptors: readonly SubAgentTypeDescriptor[] = [
   },
   {
     id: 'review',
+    description: '阅读改动并提出代码审查意见。',
     workerType: 'verifier',
     roleId: 'coder',
     routeCategory: 'verifier',

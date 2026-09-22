@@ -1,0 +1,55 @@
+{
+  "name": "@velaros-ai/document-renderer",
+  "version": "0.2.0",
+  "private": true,
+  "velaros": {
+    "capabilityPack": true
+  },
+  "description": "Independent command capability pack for rendering Office documents and PDF pages.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./contracts": {
+      "types": "./dist/contracts.d.ts",
+      "import": "./dist/contracts.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "clean": "rm -rf dist",
+    "build": "bun run clean && tsc -p tsconfig.build.json && node ../../scripts/capabilities/build/fix-esm-extensions.mjs dist && node ../../scripts/build/normalize-package-declarations.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "bun test spec/acceptance.test.ts test/renderer.test.ts",
+    "prepack": "bun run build"
+  },
+  "dependencies": {
+    "@velaros-ai/core": "^0.4.2",
+    "@velaros-ai/office": "^1.1.11",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.4.0",
+    "typescript": "^5.7.0",
+    "exceljs": "^4.4.0",
+    "pdf-lib": "1.17.1",
+    "bun-types": "^1.4.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/VelarOS-AI/VelarOS-Desktop.git",
+    "directory": "packages/document-renderer"
+  }
+}

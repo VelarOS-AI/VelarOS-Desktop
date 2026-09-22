@@ -39,7 +39,8 @@
 > `computeruse` 插件。Flagged Tasks 拥有 `task:flag`、问题账本服务、IPC
 > 与 `flaggedTaskSuggestion` 对话建议卡（不是待办/定时任务）。
 > 代码理解是 Project Mod 的内置能力；`@velaros-ai/development` 仅保留可复用语言服务运行时，
-> CodeGraph 安装后增强同一个 `project:query-code` 工具，不形成第二个 Mod 或工具身份。
+> CodeGraph 安装后增强 `project:code` 查询，并使按需工具 `project:code-analysis` 可用；
+> 两者统一归 Project Mod 装配。
 > Kernel/Agent loop/chat/execution/security/storage、资源插件安装器、Mod Loader 与共享 CLI
 > process port 仍是 Host 地基，不下放给业务 Mod。
 > `identityCatalog.ts` 是 renderer/main 可共读的纯身份闭集；`catalog.ts` 会物化 bundled

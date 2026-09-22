@@ -27,12 +27,12 @@ function modSurface(): AgentModSurfaceSnapshot {
   return {
     generation: 1,
     tools: {
-      'project:write': {} as never,
+      'project:file': {} as never,
       'system:write': {} as never,
       'tooling:map': {} as never,
     },
     toolCategoryByName: {
-      'project:write': 'project-changes',
+      'project:file': 'project-changes',
       'system:write': 'system-files',
     },
     toolCategories: {
@@ -187,19 +187,19 @@ void describe('Desktop agent tool residency', () => {
       getToolNamesForCategories: (categoryIds) =>
         categoryIds.flatMap((categoryId) =>
           categoryId === 'project'
-            ? ['project:write']
+            ? ['project:file']
             : categoryId === 'system'
               ? ['system:write']
               : categoryId === 'project-changes'
-                ? ['project:write']
+                ? ['project:file']
                 : categoryId === 'system-files'
                   ? ['system:write']
                   : []
         ),
     })
 
-    assert.equal(residency.residentToolNames.includes('project:write'), false)
-    assert.equal(residency.excludedToolNames.includes('project:write'), false)
+    assert.equal(residency.residentToolNames.includes('project:file'), false)
+    assert.equal(residency.excludedToolNames.includes('project:file'), false)
     assert.equal(residency.excludedToolNames.includes('system:write'), true)
     assert.equal(residency.excludedToolNames.includes('tooling:map'), false)
     assert.equal(residency.residentToolNames.includes('directive:list'), true)

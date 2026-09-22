@@ -33,7 +33,7 @@ version: 1.0.0
 | 浏览器 | `browser:inspect_page` / `browser:extract_page_content` |
 | 通用 | `web:search` / `web:read` / `memory:search` / `context:recall` |
 
-此阶段**不要**碰：`project:write` / `project:edit` / `system:write` / `system:edit`，
+此阶段**不要**碰：`project:file` / `project:edit` / `project:change` 的 apply、undo / `system:write` / `system:edit`，
 以及任何会改变外部状态的 `project:run` / `system:run` 命令（安装、迁移、部署、`git` 写操作……）。
 只读命令（`git log`、`git diff`、`ls`、测试的 dry-run）是可以的。
 

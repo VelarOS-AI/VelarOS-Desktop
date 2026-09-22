@@ -28,7 +28,7 @@ Agent Mod Loader 生成一份原子的 `AgentModSurfaceSnapshot`。同一 genera
 
 | 空间或职责 | 包 | 模型表面 |
 | --- | --- | --- |
-| Project 文件/代码理解/变更/执行 | `@velaros-ai/project` | `project:*` 八工具（含 `project:query-code`） |
+| Project 文件/代码理解/变更/执行 | `@velaros-ai/project` | `project:*` 八个核心工具与按需代码分析工具 |
 | System 文件/执行/进程/桌面 | `@velaros-ai/system` | `system:*` 十一工具 |
 | Browser 会话与自动化 | `@velaros-ai/browser` | `browser:*` |
 | Office 文档语义 | `@velaros-ai/office` | `office:*` |
@@ -39,8 +39,8 @@ Agent Mod Loader 生成一份原子的 `AgentModSurfaceSnapshot`。同一 genera
 | Flagged Tasks | `src/mods/flagged-tasks/main/tools/**` | `task:flag` |
 | Agent 机制 | `@velaros-ai/agent` | `agent:*`、`plan:*`、`goal:*`、`job:*`、`directive:*`、`tooling:*`、`context:*` |
 
-`@velaros-ai/development` 仅是 `project:query-code` 的内置语言服务实现库，不再拥有 Mod 或工具身份；
-CodeGraph 作为资源插件覆盖同一工具的增强 action。Desktop Host 仅保留真正跨 Mod 的工具装配、
+`@velaros-ai/development` 为 `project:code` 提供内置语言服务。CodeGraph 资源插件增强符号、依赖
+与调用链查询；安装并启用后，`project:code-analysis` 按需提供图谱分析和索引管理。Desktop Host 仅保留真正跨 Mod 的工具装配、
 交互协议、渲染制品等产品壳能力。Flagged Tasks
 的交互卡与问题账本归对应官方 Mod，不以“产品专属”为由留在 Host；
 Agent Engines 使用的 CLI spawn/env/probe 进程原语留在 `src/main/ports/cli/**` 窄端口。
@@ -70,7 +70,7 @@ Bundled/installed Mod definitions
 `isKernelWriteLikeTool()` 把它当 loop-guard 的「写型」启发式分类。真正的授权门只有一处：
 kernel 侧 `manifest.permissions` + Ring 0 permission broker（`DesktopModPermissionBroker`，默认 deny）。
 单轮调用先并发执行 `isConcurrencySafe === true` 的只读工具，再串行执行有副作用工具；
-`project:edit`、`project:rollback`、`project:run` 与 System 写/执行工具都不得误标为并发安全。
+`project:file`、`project:edit`、`project:change`、`project:run` 与 System 写/执行工具都不得误标为并发安全。
 
 工具调用与结果必须严格配对。历史里保存 canonical id，因此切换 provider 不会造成持久化名字漂移。
 clean break 前的非 canonical 历史名只在当次请求生成不可执行 schema 占位，不进入 transport compiler。

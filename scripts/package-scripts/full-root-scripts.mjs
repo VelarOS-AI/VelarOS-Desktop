@@ -1,5 +1,34 @@
 // 用途：集中登记低频 root package scripts 的完整执行命令。
 const FULL_ROOT_SCRIPT_COMMANDS = new Map([
+  [
+    'check:document-renderer',
+    'bun run --cwd packages/document-renderer test && node --test scripts/document-renderer/*.test.mjs && bun run scripts:run check:module-ownership',
+  ],
+  [
+    'check:module-ownership',
+    'bun scripts/ownership/check-module-ownership.mjs',
+  ],
+  [
+    'build:document-renderer',
+    'bun run --cwd packages/document-renderer build',
+  ],
+  [
+    'release:document-renderer',
+    'node scripts/document-renderer/release-product.mjs',
+  ],
+  [
+    'release:document-renderer:mac',
+    'node scripts/document-renderer/release-product.mjs --local-macos',
+  ],
+  [
+    'release:document-renderer:win',
+    'node scripts/document-renderer/release-product.mjs --local-windows',
+  ],
+  [
+    'release:document-renderer:linux',
+    'node scripts/document-renderer/release-product.mjs --local-linux',
+  ],
+
   ['postinstall', 'electron-rebuild -f -w better-sqlite3'],
   ['prepare', 'husky'],
   ['dev', 'node scripts/dev/devFast.mjs'],
@@ -18,6 +47,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['build:sidecar', 'bun scripts/build/buildSidecarHost.mjs'],
   ['build:icon', 'node scripts/build/generateAppIcon.mjs'],
   ['build:packages', 'node scripts/build/buildPackageTopology.mjs'],
+  ['check:project-prompts', 'node scripts/checks/projectPrompts.mjs'],
   ['check:bundle-budget', 'node scripts/build/checkBundleBudgets.mjs'],
   [
     'package:mac',
@@ -56,12 +86,12 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   [
     // 平台 schema、协议快照与 UI 契约门由 VelarOS-Platform 各 owner 包自持。
     'check',
-    'node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:script-contract && node scripts/package-scripts/run.mjs check:typecheck-partitions && node scripts/package-scripts/run.mjs check:chat-stream-recovery && node scripts/package-scripts/run.mjs check:task-persistence-receipts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:agent-lab && node scripts/package-scripts/run.mjs check:renderer-agent && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:agent-mods && node scripts/package-scripts/run.mjs check:release-mods && node scripts/package-scripts/run.mjs check:kernel-assembly && node scripts/package-scripts/run.mjs check:mod-installer && node scripts/package-scripts/run.mjs check:settings-registry && node scripts/package-scripts/run.mjs check:external-agent && node scripts/package-scripts/run.mjs check:tool-identities && node scripts/package-scripts/run.mjs check:tool-budget && node scripts/package-scripts/run.mjs check:shell-contributions && node scripts/package-scripts/run.mjs check:shell-renderers && node scripts/package-scripts/run.mjs check:shell-slots-broker && node scripts/package-scripts/run.mjs check:dead-exports && node scripts/package-scripts/run.mjs check:normalize-keys && node scripts/package-scripts/run.mjs check:ipc-risk && node scripts/package-scripts/run.mjs check:silent-catch && node scripts/package-scripts/run.mjs check:main-user-copy && node scripts/package-scripts/run.mjs typecheck',
+    'node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:script-contract && node scripts/package-scripts/run.mjs check:typecheck-partitions && node scripts/package-scripts/run.mjs check:chat-stream-recovery && node scripts/package-scripts/run.mjs check:task-persistence-receipts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:agent-lab && node scripts/package-scripts/run.mjs check:renderer-agent && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:agent-mods && node scripts/package-scripts/run.mjs check:release-mods && node scripts/package-scripts/run.mjs check:project-prompts && node scripts/package-scripts/run.mjs check:kernel-assembly && node scripts/package-scripts/run.mjs check:mod-installer && node scripts/package-scripts/run.mjs check:settings-registry && node scripts/package-scripts/run.mjs check:external-agent && node scripts/package-scripts/run.mjs check:tool-identities && node scripts/package-scripts/run.mjs check:tool-budget && node scripts/package-scripts/run.mjs check:shell-contributions && node scripts/package-scripts/run.mjs check:shell-renderers && node scripts/package-scripts/run.mjs check:shell-slots-broker && node scripts/package-scripts/run.mjs check:dead-exports && node scripts/package-scripts/run.mjs check:normalize-keys && node scripts/package-scripts/run.mjs check:ipc-risk && node scripts/package-scripts/run.mjs check:silent-catch && node scripts/package-scripts/run.mjs check:main-user-copy && node scripts/package-scripts/run.mjs typecheck',
   ],
   [
     // Project preflight 与 UI 组件目录门由 VelarOS-Platform 各 owner 包自持。
     'release:1.0',
-    'node scripts/package-scripts/run.mjs check:release-mods && node scripts/package-scripts/run.mjs typecheck:all && node scripts/package-scripts/run.mjs check:architecture:changed --no-baseline && git diff --check',
+    'node scripts/package-scripts/run.mjs check:release-mods && node scripts/package-scripts/run.mjs check:project-prompts && node scripts/package-scripts/run.mjs typecheck:all && node scripts/package-scripts/run.mjs check:architecture:changed --no-baseline && git diff --check',
   ],
   ['arch-guard:velaros-plugin-build', 'bun run --cwd packages/arch-guard-velaros build'],
   // `--no-prune-stale-baseline`：门不许改棘轮。arch-guard `run` 默认 prune —— 它会把指纹失配的

@@ -1644,6 +1644,7 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
    */
   errors: {
     command: {
+      stdinRequiresForeground: '带标准输入的命令必须以前台方式执行。',
       outputCaptureLimit: '同时运行的命令过多，请等待部分命令完成后重试。',
       outputLogTimeout: '命令输出日志写入超时，请重试。',
       shellEnvironmentTimeout: '读取登录环境超时，将无法使用该 Shell 环境。',

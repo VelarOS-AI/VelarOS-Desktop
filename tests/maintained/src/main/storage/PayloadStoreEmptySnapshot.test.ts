@@ -258,7 +258,6 @@ void test('并行blob准备失败会等其余准备结束后清理，不发布�
   }
 })
 
-
 void test('original tool input survives incremental save and reload while its call remains', async () => {
   const dataRoot = await mkdtemp(join(tmpdir(), 'velaros-input-recall-'))
   const restoreDataRoot = useTemporaryDataRoot(dataRoot)
@@ -266,21 +265,128 @@ void test('original tool input survives incremental save and reload while its ca
   const serializedResult = JSON.stringify({ newText: '中文🙂\r\n'.repeat(4000) })
   try {
     const store = new ChatPayloadStore()
-    await store.saveSessionPayloads({ ...emptySnapshot(), toolResults: {
-      [key]: { serializedResult, displayResult: null, toolCallId: 'input:edit-1', payloadRef: key },
-    } })
-    const visible: ChatSessionPayloadSnapshot = { ...emptySnapshot(), assistantMessages: {
-      message: { role: 'assistant', textBlocks: [], toolCalls: [{ toolCallId: 'edit-1', toolName: 'project:edit', args: { __historyInputRef: 'input:edit-1' } }] },
-    } }
+    await store.saveSessionPayloads({
+      ...emptySnapshot(),
+      toolResults: {
+        [key]: {
+          serializedResult,
+          displayResult: null,
+          toolCallId: 'input:edit-1',
+          payloadRef: key,
+        },
+      },
+    })
+    const visible: ChatSessionPayloadSnapshot = {
+      ...emptySnapshot(),
+      assistantMessages: {
+        message: {
+          role: 'assistant',
+          textBlocks: [],
+          toolCalls: [
+            {
+              toolCallId: 'edit-1',
+              toolName: 'project:edit',
+              args: { __historyInputRef: 'input:edit-1' },
+            },
+          ],
+        },
+      },
+    }
     await store.saveSessionPayloads(visible, { preserveContentAddressedToolResults: true })
     const reloaded = new ChatPayloadStore()
-    assert.equal((await reloaded.loadToolPayload(SessionId, key))?.serializedResult, serializedResult)
+    assert.equal(
+      (await reloaded.loadToolPayload(SessionId, key))?.serializedResult,
+      serializedResult
+    )
     reloaded.saveSessionPayloadsSync(visible, { preserveContentAddressedToolResults: true })
-    assert.equal((await reloaded.loadToolPayload(SessionId, key))?.serializedResult, serializedResult)
-    await reloaded.saveSessionPayloads({ ...emptySnapshot(), assistantMessages: {
-      message: { role: 'assistant', textBlocks: ['another turn'], toolCalls: [] },
-    } }, { preserveContentAddressedToolResults: true })
+    assert.equal(
+      (await reloaded.loadToolPayload(SessionId, key))?.serializedResult,
+      serializedResult
+    )
+    await reloaded.saveSessionPayloads(
+      {
+        ...emptySnapshot(),
+        assistantMessages: {
+          message: { role: 'assistant', textBlocks: ['another turn'], toolCalls: [] },
+        },
+      },
+      { preserveContentAddressedToolResults: true }
+    )
     assert.equal(await reloaded.loadToolPayload(SessionId, key), null)
+  } finally {
+    restoreDataRoot()
+    await rm(dataRoot, { recursive: true, force: true })
+  }
+})
+
+void test('file version archives survive renderer updates and restart, then disappear on explicit clear', async () => {
+  const dataRoot = await mkdtemp(join(tmpdir(), 'velaros-file-snapshot-'))
+  const restoreDataRoot = useTemporaryDataRoot(dataRoot)
+  const toolNames = [
+    '__file_snapshot__',
+    '__file_rename__',
+    '__file_observation__',
+    '__tool_attempt_input__',
+    '__tool_attempt_outcome__',
+    '__tool_attempt_claim__',
+    '__project_edit_target__',
+    '__project_file_reference__',
+    '__project_change__',
+    '__project_list-page__',
+  ]
+  const archived = toolNames.map((toolName, index) => ({
+    key: `ctx-payload:${SessionId}:filehash${index}`,
+    toolName,
+    serializedResult: JSON.stringify({
+      kind: toolName,
+      path: 'src/a.ts',
+      revision: 'A',
+      content: 'old source',
+    }),
+  }))
+  try {
+    const store = new ChatPayloadStore()
+    await store.saveSessionPayloads({
+      ...emptySnapshot(),
+      toolResults: Object.fromEntries(
+        archived.map(({ key, toolName, serializedResult }) => [
+          key,
+          {
+            serializedResult,
+            displayResult: null,
+            toolName,
+            toolCallId: `file-snapshot:${key}`,
+            payloadRef: key,
+          },
+        ])
+      ),
+    })
+    const visible: ChatSessionPayloadSnapshot = {
+      ...emptySnapshot(),
+      assistantMessages: {
+        message: { role: 'assistant', textBlocks: ['Continuing the task'], toolCalls: [] },
+      },
+    }
+    await store.saveSessionPayloads(visible, { preserveContentAddressedToolResults: true })
+    const reloaded = new ChatPayloadStore()
+    for (const { key, serializedResult } of archived) {
+      assert.equal(
+        (await reloaded.loadToolPayload(SessionId, key))?.serializedResult,
+        serializedResult
+      )
+    }
+    reloaded.saveSessionPayloadsSync(visible, { preserveContentAddressedToolResults: true })
+    for (const { key, serializedResult } of archived) {
+      assert.equal(
+        (await reloaded.loadToolPayload(SessionId, key))?.serializedResult,
+        serializedResult
+      )
+    }
+    await reloaded.saveSessionPayloads(emptySnapshot(), {
+      preserveContentAddressedToolResults: true,
+    })
+    for (const { key } of archived)
+      assert.equal(await reloaded.loadToolPayload(SessionId, key), null)
   } finally {
     restoreDataRoot()
     await rm(dataRoot, { recursive: true, force: true })

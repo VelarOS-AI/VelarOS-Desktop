@@ -1,5 +1,5 @@
 import { spawn, type ChildProcessByStdio } from 'node:child_process'
-import type { Readable } from 'node:stream'
+import type { Readable, Writable } from 'node:stream'
 
 import type { CommandHelper } from '@main/host/commands/CommandHelper'
 import {
@@ -8,7 +8,7 @@ import {
   type CommandSandboxSpec,
   FailClosedCommandSandboxSpec,
 } from '@main/host/commands/CommandSandbox'
-import { Log, truncate } from '@velaros-ai/core'
+import { isPresent, Log, truncate } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type {
   CommandSpec,
@@ -51,6 +51,8 @@ interface BaseCommandProcessOptions {
 }
 
 interface CommandForegroundRunOptions extends BaseCommandProcessOptions {
+  /** 提供时以 UTF-8 写入标准输入并发送 EOF；空串也会建立并关闭管道。 */
+  stdin?: string
   timeoutMs: number
   outputLogPrefix: string
   outputLogDir?: string
@@ -129,17 +131,25 @@ class CommandProcessRunner {
       options.outputLogDir
     )
     const buffers = this.createOutputBuffers(options.maxOutputChars)
-    let child: ChildProcessByStdio<null, Readable, Readable>
+    let child: ChildProcessByStdio<Nullable<Writable>, Readable, Readable>
     try {
-      child = spawn(ownedSpec.spec.file, ownedSpec.spec.args, {
+      const spawnOptions = {
         cwd: options.cwd,
         env: commandSpec.env,
         detached: this.commandHelper.shouldDetachForegroundProcess(),
-        stdio: ['ignore', 'pipe', 'pipe'],
         windowsHide: true,
         windowsVerbatimArguments:
           ownedSpec.ownership.backend === 'process-tree' && commandSpec.windowsVerbatimArguments,
-      })
+      }
+      child = isPresent(options.stdin)
+        ? spawn(ownedSpec.spec.file, ownedSpec.spec.args, {
+            ...spawnOptions,
+            stdio: ['pipe', 'pipe', 'pipe'],
+          })
+        : spawn(ownedSpec.spec.file, ownedSpec.spec.args, {
+            ...spawnOptions,
+            stdio: ['ignore', 'pipe', 'pipe'],
+          })
     } catch (error) {
       await this.commandHelper.closeOutputLog(outputLog, true)
       throw error
@@ -150,6 +160,16 @@ class CommandProcessRunner {
       terminate: (signal) => this.commandHelper.terminateForegroundProcess(child.pid, signal),
     })
     const capture = this.captureOutput(child, buffers, outputLog, options.onOutput)
+    if (child.stdin) {
+      // 接收方可以正常提前退出；写入前监听 EPIPE 等错误，进程完成状态仍由 owned 统一收敛。
+      child.stdin.on('error', (error: NodeJS.ErrnoException) => {
+        Log.tag('CommandProcessRunner').debug('前台命令标准输入管道已关闭', {
+          code: error.code,
+          message: error.message,
+        })
+      })
+      child.stdin.end(options.stdin, 'utf8')
+    }
     const result = await owned.completion
     capture.finish()
     const logPath = await this.commandHelper.closeOutputLog(outputLog, true)
@@ -304,7 +324,7 @@ class CommandProcessRunner {
   }
 
   private captureOutput(
-    child: ChildProcessByStdio<null, Readable, Readable>,
+    child: ChildProcessByStdio<Nullable<Writable>, Readable, Readable>,
     buffers: CommandOutputBuffers,
     outputLog: CommandOutputLog,
     onOutput?: (event: { stream: 'stdout' | 'stderr'; chunk: string }) => void

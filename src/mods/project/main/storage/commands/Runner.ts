@@ -10,7 +10,15 @@ import type { CommandVerification } from '@main/host/commands/CommandVerificatio
 import { systemCommandJournalStore } from '@main/host/commands/Journal'
 import { CommandProcessRunner } from '@main/host/commands/ProcessRunner'
 import { systemToolEnvironmentStore } from '@main/host/commands/ToolEnv'
-import { Log, optionalWhenLazy, toNullable, toOptional, truncate } from '@velaros-ai/core'
+import { userFacingError } from '@shared/errors/UserFacingError'
+import {
+  isPresent,
+  Log,
+  optionalWhenLazy,
+  toNullable,
+  toOptional,
+  truncate,
+} from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type {
@@ -34,6 +42,12 @@ const log = Log.tag('CommandRunner')
  * 也不能被算成 Agent 的、回溯时替用户撤掉。
  */
 const BackgroundCommandWindowMs = 10_000
+
+/** 内核供应方可传入结构化 stdin/env；模型项目命令仍使用公开工具参数。 */
+interface ProjectCommandExecutionOptions extends ProjectRunCommandOptions {
+  stdin?: string
+  env?: NodeJS.ProcessEnv
+}
 
 interface BuildProjectCommandResultOptions {
   command: string
@@ -85,11 +99,15 @@ class CommandRunner {
    */
   public async runCommand(
     command: string,
-    options: ProjectRunCommandOptions = {},
+    options: ProjectCommandExecutionOptions = {},
     allowDangerous = false,
     abortSignal?: AbortSignal
   ): Promise<ProjectCommandResult> {
     const normalizedCommand = this.commandHelper.validateCommand(command, allowDangerous)
+    if (options.background && isPresent(options.stdin))
+      throw userFacingError('VALIDATION', '带标准输入的内部命令必须以前台方式执行。', {
+        key: 'errors.command.stdinRequiresForeground',
+      })
     const cwdPath = this.workspacePaths.resolveWithinRoot(options.cwd ?? '.')
     this.workspacePaths.assertPathIsModelVisible(cwdPath)
     const absoluteCwd = this.workspacePaths.toAbsolutePath(cwdPath)
@@ -109,7 +127,7 @@ class CommandRunner {
     let endCommandOnCompletion = false
 
     try {
-      const shellEnv = await shellEnvService.getShellEnv()
+      const shellEnv = { ...(await shellEnvService.getShellEnv()), ...options.env }
       const shellPath = shellEnvService.getShellPath(shellEnv)
       const startedAt = Date.now()
       const runId = randomUUID()
@@ -159,6 +177,7 @@ class CommandRunner {
       const logBaseDir = await this.resolveCommandLogDir()
       const processResult = await this.processRunner.runForeground({
         command: normalizedCommand,
+        stdin: options.stdin,
         cwd: cwdPath,
         shellPath,
         env: shellEnv,

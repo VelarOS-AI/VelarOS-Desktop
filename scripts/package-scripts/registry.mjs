@@ -25,10 +25,47 @@ const AUDIENCE_LABELS = {
 const PACKAGE_ROLE_HINTS = {
   'velaros-desktop': 'Electron 桌面应用根包。日常开发、构建和通用检查优先走这里的根命令。',
   '@velaros/arch-guard-velaros': 'VelarOS 项目专属 arch-guard 插件。',
+  '@velaros-ai/document-renderer': 'Desktop 自持的独立文档渲染命令能力包。',
   '@velaros/ipc': '桌面 IPC channel、类型契约和 renderer IPC surface。',
 }
 
 const ROOT_SCRIPT_METADATA = {
+  'check:document-renderer': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.packageMaintainer,
+    summary: '核验文档渲染协议、真实渲染、独立发布和模块边界。',
+  },
+  'check:module-ownership': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.packageMaintainer,
+    summary: '核验 Desktop 自持包的模块所有权。',
+  },
+  'build:document-renderer': {
+    category: CATEGORY_LABELS.build,
+    audience: AUDIENCE_LABELS.packageMaintainer,
+    summary: '构建独立文档渲染包。',
+  },
+  'release:document-renderer': {
+    category: CATEGORY_LABELS.packaging,
+    audience: AUDIENCE_LABELS.packageMaintainer,
+    summary: '发布当前原生平台的文档渲染产品。',
+  },
+  'release:document-renderer:mac': {
+    category: CATEGORY_LABELS.packaging,
+    audience: AUDIENCE_LABELS.packageMaintainer,
+    summary: '在 macOS 签名、公证并发布文档渲染产品。',
+  },
+  'release:document-renderer:win': {
+    category: CATEGORY_LABELS.packaging,
+    audience: AUDIENCE_LABELS.packageMaintainer,
+    summary: '在 Windows 发布文档渲染产品。',
+  },
+  'release:document-renderer:linux': {
+    category: CATEGORY_LABELS.packaging,
+    audience: AUDIENCE_LABELS.packageMaintainer,
+    summary: '在 Linux 发布文档渲染产品。',
+  },
+
   postinstall: {
     category: CATEGORY_LABELS.install,
     audience: AUDIENCE_LABELS.internal,
@@ -100,6 +137,12 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.release,
     summary:
       '从各 package 的 @velaros/* 依赖派生真实依赖图，拓扑排序后依序构建；加 --for <pkg> 只建某包的依赖闭包+自身。',
+  },
+  'check:project-prompts': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.release,
+    summary:
+      '验证 Desktop 实际注入提示词、随包技能、只读角色与 provider 工具 schema 使用当前 Project 协议。',
   },
   'check:bundle-budget': {
     category: CATEGORY_LABELS.quality,

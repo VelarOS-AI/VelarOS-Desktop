@@ -50,3 +50,7 @@ electron.vite.config.*.mjs
 
 # 临时探索脚本与一次性截图产物（docs/rules.md「本地自测文件」：写进 scratchpad/，不提交）
 scratchpad/
+
+# Document Renderer standalone product
+dist-document-renderer/
+release/document-renderer/
