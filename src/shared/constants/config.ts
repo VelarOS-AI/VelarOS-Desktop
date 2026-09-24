@@ -49,14 +49,9 @@ export const DefaultSystemConfig: SystemConfig = {
   thinkingDepth: 'balanced',
   providerRuntimeConfigs: createDesktopDefaultProviderRuntimeConfigs(),
   openRouter: { useFreeModelsForDebug: false },
-  memoryEmbedding: { provider: 'auto', model: '' },
   auxiliaryModels: createDefaultAuxiliaryModelConfigs(),
   appResourcePlugins: { disabled: [] },
-  memory: {
-    enabled: true,
-    // 开箱无派生索引：语义召回要花嵌入调用，缺席时 recall 退回权威层索引行匹配，功能面不缺。
-    derivedIndexBackends: [],
-  },
+  memory: { enabled: true },
   advancedRuntime: {
     runProfileOverride: 'auto',
     maxConcurrentSubAgents: 4,

@@ -26,7 +26,6 @@
     "@babel/core": "^8.0.1",
     "@electron-toolkit/utils": "^4.0.0",
     "@electron/rebuild": "^4.2.0",
-    "@lancedb/lancedb": "0.27.2",
     "@openai/codex-sdk": "0.152.1",
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.3",

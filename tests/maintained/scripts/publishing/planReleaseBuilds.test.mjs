@@ -366,7 +366,6 @@ test('checks remote plugin versions independently and skips only unchanged ids',
   assert.deepEqual(githubOutputs(plan).plugin_ids.split(' '), [
     'markitdown',
     'computeruse',
-    'lancedb',
     'claude-agent',
     'codex-agent',
     'chatgpt',

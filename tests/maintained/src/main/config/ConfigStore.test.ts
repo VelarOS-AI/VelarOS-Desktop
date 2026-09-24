@@ -118,7 +118,7 @@ test('invalid writes do not change disk and environment values come from explici
   )
 })
 
-test('normalization keeps only current context and embedding settings', () => {
+test('normalization drops retired context, embedding and memory settings', () => {
   const normalizer = createConfigNormalizer(createTestModelProviderCollection())
   const result = normalizer.normalizeStore({
     system: {
@@ -127,9 +127,16 @@ test('normalization keeps only current context and embedding settings', () => {
       contextSummarizer: { provider: 'custom', model: 'retired' },
       knowledgeEmbedding: { provider: 'custom', model: 'retired' },
       memoryEmbedding: { provider: 'auto', model: 'memory-model' },
+      memory: { enabled: false, derivedIndexBackends: ['vector'], capture: { chat: false } },
     },
   } as never)
-  for (const key of ['prompt', 'contextGovernance', 'contextSummarizer', 'knowledgeEmbedding'])
+  for (const key of [
+    'prompt',
+    'contextGovernance',
+    'contextSummarizer',
+    'knowledgeEmbedding',
+    'memoryEmbedding',
+  ])
     assert.equal(Object.hasOwn(result.system, key), false)
-  assert.deepEqual(result.system.memoryEmbedding, { provider: 'auto', model: 'memory-model' })
+  assert.deepEqual(result.system.memory, { enabled: false })
 })

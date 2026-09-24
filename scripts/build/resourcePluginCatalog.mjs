@@ -35,13 +35,6 @@ const ResourcePlugins = [
     version: '1.8.6',
   },
   {
-    id: 'lancedb',
-    dir: 'lancedb',
-    buildScript: 'scripts/build/packageLanceDbResources.mjs',
-    version: '0.27.3',
-    runtimePackageName: '@lancedb/lancedb',
-  },
-  {
     id: 'claude-agent',
     dir: 'claude-agent',
     buildScript: 'scripts/build/packageClaudeAgentResources.mjs',

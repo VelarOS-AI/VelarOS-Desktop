@@ -12,7 +12,6 @@ import type {
   DesktopBrowserConfig,
   DesktopProjectDiscoveryConfig,
   DesktopProjectGitConfig,
-  MemoryEmbeddingConfig,
   SystemAdvancedRuntimeConfig,
   SystemConfig,
   SystemMemoryConfig,
@@ -46,7 +45,6 @@ interface UseAppConfigActionsReturn {
   ) => Promise<Result<void>>
   setGitConfig: (patch: Partial<DesktopProjectGitConfig>) => Promise<Result<void>>
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
-  setMemoryEmbeddingConfig: (patch: Partial<MemoryEmbeddingConfig>) => Promise<Result<void>>
   setAuxiliaryModelConfig: (
     taskId: AuxiliaryModelTaskId,
     patch: Partial<AuxiliaryModelConfig>
@@ -130,19 +128,6 @@ export function useAppConfigActions({
         openRouter: {
           ...current.openRouter,
           ...patch,
-        },
-      })),
-    [persistConfig]
-  )
-
-  const setMemoryEmbeddingConfig = useCallback(
-    async (patch: Partial<MemoryEmbeddingConfig>): Promise<Result<void>> =>
-      persistConfig((current) => ({
-        ...current,
-        memoryEmbedding: {
-          ...current.memoryEmbedding,
-          ...patch,
-          model: isUndefined(patch.model) ? current.memoryEmbedding.model : patch.model.trim(),
         },
       })),
     [persistConfig]
@@ -263,7 +248,6 @@ export function useAppConfigActions({
     setGitConfig,
     setProjectDiscoveryConfig,
     setOpenRouterConfig,
-    setMemoryEmbeddingConfig,
     setAuxiliaryModelConfig,
     setProviderRuntimeConfig,
     setBrowserConfig,

@@ -21,7 +21,6 @@ export interface StoragePathOptions {
 /** Desktop 产品数据布局；Path 只计算路径，Dir 会尽力创建所需目录。 */
 export interface StoragePathServiceApi {
   getExecutionRecordsPath(): string
-  getLanceDatabasePath(): string
   getConfigDir(): string
   getElectronUserDataDir(): string
   getDataRootDir(): string
@@ -150,13 +149,6 @@ class StoragePathService implements StoragePathServiceApi {
   public getExecutionRecordsPath(): string {
     const directory = this.ensureDir(join(this.getRootDir(), StoragePaths.EXECUTION_DIR))
     return join(directory, StoragePaths.EXECUTION_RECORDS_FILE)
-  }
-
-  /** 知识库向量索引目录；由知识包经宿主端口消费。 */
-  public getLanceDatabasePath(): string {
-    return this.ensureDir(
-      join(this.getRootDir(), StoragePaths.VECTOR_DIR, StoragePaths.LANCE_DATABASE_DIR)
-    )
   }
 
   /** 定时任务运行 transcript 目录（每个 runId 一个 JSON 文件）。 */

@@ -5,17 +5,12 @@
  * 每个 tab 的内容来自**设置分区注册表**（蓝图 §3.5：builtin 与 mod 贡献同一机制），
  * 逐分区包错误边界——一个 mod 的坏设置区不许把整页设置炸成白屏（§3.4 / §十 10.1 铁律 3）。
  */
-import { type ReactElement, useMemo } from 'react'
+import type { ReactElement } from 'react'
 import { isDesktopModConnected } from '@mods/identityCatalog'
 import { TabsContent } from '@velaros-ai/ui/primitives/layout/Tabs'
 
-import {
-  BuiltinSettingsContributions,
-  collectAppResourcePluginSettingsContributions,
-  SettingsTabsFrame,
-} from '@components/settings'
+import { BuiltinSettingsContributions, SettingsTabsFrame } from '@components/settings'
 import { RenderErrorBoundary, renderErrorSelfHealPort } from '@components/shell/RenderErrorBoundary'
-import { useAppResourcePluginAvailabilitySnapshot } from '@hooks/app/useAppResourcePluginAvailability'
 import {
   type SettingsFocusTarget,
   type SettingsTab,
@@ -25,6 +20,14 @@ import { useI18n } from '@/i18n'
 import { getVisibleSettingsTabDefinitions } from '@/pages/registry/settingsPageTabs'
 
 export type { SettingsFocusTarget, SettingsTab } from '@hooks/settings/useSettingsPageModel'
+
+// 注册清单的合成落在页面层：`hooks/settings` 不得 import `components/settings`，而
+// `components/settings` 必须保持 render-only——两侧目录边界夹出来的唯一合法落点就是这里。
+// 官方 Mod 的分区只在它接回当前 Platform 之后出现。
+const VisibleSettingsContributions = BuiltinSettingsContributions.filter(
+  (contribution) =>
+    contribution.source?.kind !== 'mod' || isDesktopModConnected(contribution.source.modId)
+)
 
 interface SettingsPageProps {
   requestedTab?: SettingsTab
@@ -38,23 +41,8 @@ function SettingsPage({
   requestedKey = 0,
 }: SettingsPageProps): ReactElement {
   const { t } = useI18n()
-  // 注册清单的合成落在页面层：`hooks/settings` 不得 import `components/settings`，而
-  // `components/settings` 必须保持 render-only——两侧目录边界夹出来的唯一合法落点就是这里。
-  // 官方 Mod 的分区只在它接回当前 Platform 之后出现。
-  const appResourcePlugins = useAppResourcePluginAvailabilitySnapshot()
-  const contributions = useMemo(
-    () =>
-      [
-        ...BuiltinSettingsContributions,
-        ...collectAppResourcePluginSettingsContributions(appResourcePlugins.availableIds),
-      ].filter(
-        (contribution) =>
-          contribution.source?.kind !== 'mod' || isDesktopModConnected(contribution.source.modId)
-      ),
-    [appResourcePlugins.availableIds]
-  )
   const model = useSettingsPageModel({
-    contributions,
+    contributions: VisibleSettingsContributions,
     requestedFocus,
     requestedKey,
     requestedTab,

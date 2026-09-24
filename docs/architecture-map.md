@@ -12,7 +12,7 @@
 Desktop 官方 Mod `src/mods/<id>/**`，以及可独立安装、host 无关的平台包。Agent loop、执行、派发与
 tool-library 归 `@velaros-ai/agent`；`src/main` / `src/renderer/src` 只承担宿主装配与公共产品壳，
 System、Project、Browser、Memory、Web Search、Office、Flagged Tasks 等
-官方业务实现从各自 Mod 的注册入口接入。Computer Use、LanceDB、Claude Agent 与 ChatGPT
+官方业务实现从各自 Mod 的注册入口接入。Computer Use、Claude Agent 与 ChatGPT
 从资源插件目录按需安装并注册。Kernel/Agent loop、chat/execution、
 security/storage、资源插件安装器、Mod Loader 与共享 CLI 进程端口仍是 Host 地基，
 不因业务 Mod 拆分而分叉出第二条执行主链。

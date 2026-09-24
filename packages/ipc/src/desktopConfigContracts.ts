@@ -17,7 +17,6 @@ export interface ChatConfig {
   model: string
 }
 
-export type EmbeddingProviderTarget = 'auto' | 'chat-config' | ChatProviderId
 export type AuxiliaryModelProviderTarget = '' | ChatProviderId
 export type AuxiliaryModelTaskId =
   | 'thinkingTranslation'
@@ -27,10 +26,6 @@ export type AuxiliaryModelTaskId =
   | 'webAgentDispatch'
   | 'editorTabCompletion'
 
-export interface MemoryEmbeddingConfig {
-  provider: EmbeddingProviderTarget
-  model: string
-}
 /**
  * 带用户可切换开关的辅助任务闭集 —— **`enabled` 轴的唯一权威**。
  *
@@ -149,11 +144,6 @@ export interface SystemAdvancedRuntimeConfig {
 export interface SystemMemoryConfig {
   /** 长期记忆总开关：关掉后对话里不再读写记忆，已有的记忆留在盘上。 */
   enabled: boolean
-  /**
-   * LanceDB 插件的向量索引开关（插件 id 在列即开）。当前 Platform 的记忆没有向量层，这一项
-   * 只剩插件设置页在读写，随 LanceDB 插件一起清理。
-   */
-  derivedIndexBackends: string[]
 }
 export type DesktopUpdateChannel = 'stable' | 'canary'
 export type DesktopUpdatePolicy = 'optional' | 'required'
@@ -170,7 +160,6 @@ export interface SystemConfig {
   thinkingDepth: ThinkingDepth
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   openRouter: OpenRouterRoutingConfig
-  memoryEmbedding: MemoryEmbeddingConfig
   auxiliaryModels: AuxiliaryModelConfigs
   appResourcePlugins: SystemAppResourcePluginConfig
   memory: SystemMemoryConfig

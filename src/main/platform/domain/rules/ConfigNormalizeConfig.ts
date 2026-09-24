@@ -212,30 +212,7 @@ export function normalizeAppResourcePluginConfig(
 /** 归一化记忆配置。 */
 export function normalizeMemoryConfig(input: PersistedMemoryConfigInput): SystemConfig['memory'] {
   const defaults = DefaultSystemConfig.memory
-  return {
-    enabled: isBoolean(input?.enabled) ? input.enabled : defaults.enabled,
-    derivedIndexBackends: normalizeBackendIdList(
-      input?.derivedIndexBackends,
-      defaults.derivedIndexBackends
-    ),
-  }
-}
-
-/**
- * 后端 id 列表归一：去空白 / 去重 / 保序。
- *
- * **未提供**才回落默认；显式给了空数组就是空数组（「我不要派生索引」是一个合法答案，
- * 不该被默认值覆写回去）。认不出的 id 原样留着——解析期落空即「那个后端没装」。
- */
-function normalizeBackendIdList(input: unknown, fallback: readonly string[]): string[] {
-  if (!isArray(input)) return [...fallback]
-  const ids: string[] = []
-  for (const entry of input) {
-    if (!isString(entry)) continue
-    const id = entry.trim()
-    if (id.length > 0 && !ids.includes(id)) ids.push(id)
-  }
-  return ids
+  return { enabled: isBoolean(input?.enabled) ? input.enabled : defaults.enabled }
 }
 
 /** 归一化高级运行时控制。 */

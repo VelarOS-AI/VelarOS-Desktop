@@ -11,7 +11,6 @@ import type {
   DesktopBrowserConfig,
   DesktopProjectDiscoveryConfig,
   DesktopProjectGitConfig,
-  MemoryEmbeddingConfig,
   SystemAdvancedRuntimeConfig,
   SystemMemoryConfig,
   ToggleableAuxiliaryModelTaskId,
@@ -46,10 +45,8 @@ interface AppConfigGitContextValue {
 interface AppConfigModelProviderContextValue {
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   openRouter: OpenRouterRoutingConfig
-  memoryEmbedding: MemoryEmbeddingConfig
   auxiliaryModels: AuxiliaryModelConfigs
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
-  setMemoryEmbeddingConfig: (patch: Partial<MemoryEmbeddingConfig>) => Promise<Result<void>>
   setAuxiliaryModelConfig: (
     taskId: AuxiliaryModelTaskId,
     patch: Partial<AuxiliaryModelConfig>

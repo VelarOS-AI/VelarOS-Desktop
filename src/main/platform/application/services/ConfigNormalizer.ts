@@ -25,7 +25,6 @@ import type {
   PersistedConfigStoreInput,
   PersistedChatConfigInput,
   PersistedSystemConfigInput,
-  PersistedMemoryEmbeddingConfigInput,
   PersistedAuxiliaryModelConfigsInput,
   PersistedProviderRuntimeConfigInput,
   ConfigStoreShape,
@@ -168,7 +167,6 @@ class ConfigNormalizer implements ConfigNormalizerApi {
         persistedDynamicProviderIds
       ),
       openRouter: normalizeOpenRouterConfig(input?.openRouter),
-      memoryEmbedding: this.normalizeMemoryEmbeddingConfig(input?.memoryEmbedding),
       auxiliaryModels: this.normalizeAuxiliaryModelConfigs(input?.auxiliaryModels),
       appResourcePlugins: normalizeAppResourcePluginConfig(input?.appResourcePlugins),
       memory: normalizeMemoryConfig(input?.memory),
@@ -303,24 +301,6 @@ class ConfigNormalizer implements ConfigNormalizerApi {
       provider,
       baseURL,
     })
-  }
-
-  /** 归一化知识库向量模型配置。 */
-  private normalizeMemoryEmbeddingConfig(
-    input: PersistedMemoryEmbeddingConfigInput
-  ): SystemConfig['memoryEmbedding'] {
-    const raw = input?.provider?.trim()
-    const model = input?.model?.trim() || DefaultSystemConfig.memoryEmbedding.model
-    const fallback = DefaultSystemConfig.memoryEmbedding.provider
-    if (!raw) return { provider: fallback, model }
-
-    if (raw === 'auto') return { provider: 'auto', model }
-    if (raw === 'chat-config') return { provider: 'auto', model }
-
-    const provider = this.normalizeProviderId(raw)
-    if (provider) return { provider, model }
-
-    return { provider: fallback, model }
   }
 
   /** 归一化后台辅助任务模型配置。 */

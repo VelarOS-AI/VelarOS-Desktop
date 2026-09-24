@@ -99,10 +99,8 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
     modelProvider: {
       providerRuntimeConfigs: runtimeConfig.providerRuntimeConfigs,
       openRouter: runtimeConfig.openRouter,
-      memoryEmbedding: runtimeConfig.memoryEmbedding,
       auxiliaryModels: runtimeConfig.auxiliaryModels,
       setOpenRouterConfig: appConfigActions.setOpenRouterConfig,
-      setMemoryEmbeddingConfig: appConfigActions.setMemoryEmbeddingConfig,
       setAuxiliaryModelConfig: appConfigActions.setAuxiliaryModelConfig,
       setAuxiliaryModelEnabled: appConfigActions.setAuxiliaryModelEnabled,
       setProviderRuntimeConfig: appConfigActions.setProviderRuntimeConfig,

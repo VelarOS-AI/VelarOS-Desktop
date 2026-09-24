@@ -13,7 +13,6 @@ import {
   chatGptPluginResolver,
   claudeAgentPluginResolver,
   codexAgentPluginResolver,
-  lanceDbPluginResolver,
 } from './SharedResources'
 import { whisperRuntimeResolver } from './SharedResources'
 import { appResourceRuntime, computerHelperLocator, markItDownLocator } from './SharedResources'
@@ -52,7 +51,6 @@ export function assembleAppResources(config: ConfigServiceApi, account: CloudAcc
         : null
     },
     whisper: () => whisperRuntimeResolver.resolveIgnoringDisabled(),
-    lancedb: () => lanceDbPluginResolver.resolveIgnoringDisabled(),
     'claude-agent': () => claudeAgentPluginResolver.resolveIgnoringDisabled(),
     'codex-agent': () => codexAgentPluginResolver.resolveIgnoringDisabled(),
     chatgpt: () => {

@@ -112,7 +112,6 @@ export default defineConfig(({ mode }) => {
       resolve: {
         extensions: ['.ts', '.tsx', '.mts', '.js', '.mjs', '.json'],
         alias: {
-          '@lancedb/lancedb': resolve('src/main/knowledge/LanceDbPlatformAdapter.ts'),
           '@velaros/ipc': resolve('packages/ipc/src'),
           '@main': resolve('src/main'),
           '@agent-engines': resolve('src/agent-engines'),

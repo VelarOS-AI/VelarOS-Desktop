@@ -56,10 +56,6 @@ const PluginCopyKeys = {
     title: 'settings.pluginWhisperTitle',
     description: 'settings.pluginWhisperDescription',
   },
-  lancedb: {
-    title: 'settings.pluginLanceDbTitle',
-    description: 'settings.pluginLanceDbDescription',
-  },
   'claude-agent': {
     title: 'settings.pluginClaudeAgentTitle',
     description: 'settings.pluginClaudeAgentDescription',

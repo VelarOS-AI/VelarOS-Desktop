@@ -32,7 +32,7 @@ AI 应用提供可复用的执行、能力、记忆、权限、上下文、状�
 - UI：Radix UI、CSS Modules、Tailwind CSS 4、Phosphor Icons
 - 状态与工具：ahooks、zod、clsx、class-variance-authority
 - AI / Agent：Vercel AI SDK、OpenAI / Anthropic / Google provider SDK
-- 本地存储：better-sqlite3、electron-store、LanceDB、Apache Arrow
+- 本地存储：better-sqlite3、electron-store
 
 ## 目录概览
 

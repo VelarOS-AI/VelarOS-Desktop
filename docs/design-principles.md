@@ -24,9 +24,9 @@
 
 ## 6. 记忆能力只从同一根基生长
 
-项目记忆、任务记忆、用户画像、兴趣、偏好、方法、主动建议和跨产品 AI 身份，都必须建立在 [Memory 产品接入](./memory-product.md) 指向的统一记忆模型（`@velaros-ai/memory`，住 Platform 单仓）之上，经三端口消费，不绕过端口直连后端。
+项目记忆、任务记忆、用户画像、兴趣、偏好、方法、主动建议和跨产品 AI 身份，都必须建立在 [Memory 产品接入](./memory-product.md) 指向的统一记忆模型（`@velaros-ai/velaros/memory`，住 Platform 单仓）之上，经宿主给的作用域读写，不绕过它另存一份。
 
-> **当前后端形态**：`memory-files` 是 Memory Mod 的默认权威层；语义向量索引由 `lancedb` 资源插件按需注册并注入；`memory-tree` 是未来后端档。「确定性投影产出版本化 TreeSnapshot / TreeDiff」是 **memory-tree 这一档**的能力，不是所有后端的当下现状。见 [kernel-contract.md §15.7](./kernel-contract.md#157-记忆后端-mod-化2026-07-29)。
+> **当前形态**：记忆是一个作用域一个目录的 Markdown（Platform ADR 0010），没有向量层与记忆树；Desktop 的接线见 [Memory 产品接入](./memory-product.md)。
 
 不得新增与其平行的画像库、项目大摘要、独立长期记忆缓存、前端临时关系真相或 surface 私有召回模型。新语义应扩展统一模型；旧能力迁移完成后删除兼容路径并增加防回潮测试。
 

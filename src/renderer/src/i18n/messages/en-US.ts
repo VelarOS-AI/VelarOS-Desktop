@@ -1052,9 +1052,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     pluginWhisperTitle: 'Local Speech Recognition (Whisper)',
     pluginWhisperDescription:
       'Downloads whisper.cpp and the multilingual small model for offline speech-to-text. Chromium Web Speech remains the fallback when it is not installed.',
-    pluginLanceDbTitle: 'LanceDB Memory Enhancement',
-    pluginLanceDbDescription:
-      'Optional native vector database for semantic memory search. Without it, memory and SQLite text search continue to work.',
     pluginClaudeAgentTitle: 'Claude SDK',
     pluginClaudeAgentDescription:
       'Downloads the Claude Agent SDK and platform-specific Claude executable, then registers the Claude coding engine.',
@@ -1195,28 +1192,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     memoryRemoved: 'Deleted "{title}"',
     memoryLoadFailed: 'Could not read memories',
     memoryRemoveFailed: 'Could not delete the memory',
-    memoryEmbeddingTitle: 'Semantic vector enhancement',
-    memoryEmbeddingDescription:
-      'Embedding index injected by the LanceDB plugin and shared with Knowledge providers, credentials, and vector model selection.',
-    memoryEmbeddingEnabledLabel: 'Enable vector index',
-    memoryEmbeddingEnabledHint:
-      'Improves semantic recall and creates embedding requests. Restart the app after changing this option.',
-    memoryEmbeddingProviderLabel: 'Embedding provider',
-    memoryEmbeddingProviderHint:
-      'Choose a built-in provider or a custom OpenAI-compatible endpoint.',
-    memoryEmbeddingProviderAuto: 'Automatic',
-    memoryEmbeddingProviderAutoHint:
-      'Follows the current chat provider and selects its default embedding model.',
-    memoryEmbeddingProviderCustom: 'Custom OpenAI-compatible',
-    memoryEmbeddingApiKeyLabel: 'Embedding API Key',
-    memoryEmbeddingApiKeyHint: 'Enter the API key for this embedding provider.',
-    memoryEmbeddingApiKeyOptionalHint: 'Optional for local or unauthenticated services.',
-    memoryEmbeddingBaseURLLabel: 'Embedding Base URL',
-    memoryEmbeddingBaseURLHint: 'OpenAI-compatible embedding API endpoint.',
-    memoryEmbeddingModelLabel: 'Embedding model',
-    memoryEmbeddingModelHint:
-      'The model catalog only includes embedding models. You can also type a model ID.',
-    memoryEmbeddingModelAuto: 'Select an embedding model automatically',
     memoryConfigSaveFailed: 'Could not save memory settings',
     systemNotificationsPermissionLabel: 'System notifications',
     systemNotificationsPermissionHint: 'Allow this app to send system notifications.',

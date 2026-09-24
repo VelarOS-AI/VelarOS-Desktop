@@ -135,12 +135,6 @@
   `@velaros-ai/core`；`src/types/velaros-globals.d.ts` 只剩纯类型别名。守门脚本仍旧只用原生 JS 写法
   （门：`check:scripts`）。
 
-### `@lancedb/lancedb` 需要显式安装 `apache-arrow`
-
-- **现象**：只装 `@lancedb/lancedb` 时，类型检查或运行时容易遇到 Arrow 相关类型/依赖问题
-- **根因**：`@lancedb/lancedb` 当前把 `apache-arrow` 声明成 peer dependency，不会总是跟着主包一起落到项目依赖里
-- **解决**：项目依赖里显式安装兼容版本的 `apache-arrow`，并在接入时优先用 LanceDB 自己的 `Connection / Table / vectorSearch` API，不要自己猜内部类型
-
 ### `PRAGMA journal_mode = WAL` 不能放在 migration 事务里
 
 - **现象**：应用启动时抛出 `cannot change into wal mode from within a transaction`

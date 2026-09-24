@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { velarosSharedResources } from '@velaros-ai/core/platform/shared-resources'
 import BetterSqlite3 from 'better-sqlite3'
 import electron from 'electron'
-import { MemoryConfig, StoragePaths } from '@shared/constants/storage'
+import { DatabaseConfig, StoragePaths } from '@shared/constants/storage'
 import { createDataRootLock } from '../../infrastructure/storage/DataRootLock'
 import { createProjectDirectoryStore } from '../../infrastructure/storage/ProjectDirectoryStore'
 import { createDatabaseManager } from '../../infrastructure/storage/DatabaseManager'
@@ -63,7 +63,7 @@ export const dataRootSchemaGuard = createDataRootSchemaGuard({
 export const databaseManager = createDatabaseManager({
   open: () =>
     new BetterSqlite3(storagePathService.getDatabasePath(), {
-      timeout: MemoryConfig.SQLITE_BUSY_TIMEOUT_MS,
+      timeout: DatabaseConfig.SQLITE_BUSY_TIMEOUT_MS,
     }),
   initialize: (database) => {
     database.pragma('foreign_keys = ON')
@@ -113,13 +113,6 @@ export const markItDownLocator = createMarkItDownLocator({ resources: appResourc
 export const codeGraphBinaryResolver = new CodeGraphBinaryResolver({ resources: appResourceRuntime })
 
 const resourceRoots = () => appResourceRuntime.extraResourceRoots()
-
-export const lanceDbPluginResolver = new ModulePluginResolver({
-  directory: 'lancedb',
-  moduleRelativePath: 'node_modules/@lancedb/lancedb/dist/index.js',
-  resourceRoots,
-  isDisabled: () => appResourceRuntime.isDisabled('lancedb'),
-})
 
 export const claudeAgentPluginResolver = new ModulePluginResolver({
   directory: 'claude-agent',

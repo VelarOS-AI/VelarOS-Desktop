@@ -20,6 +20,7 @@
     "../../tests/maintained/src/main/chat/**/*.ts",
     "../../tests/maintained/src/main/hooks/**/*.ts",
     "../../tests/maintained/src/main/ipc/**/*.ts",
+    "../../tests/maintained/src/main/memory/**/*.ts",
     "../../tests/maintained/src/main/system/**/*.ts",
     "../../tests/maintained/src/main/workspace/**/*.ts",
     "../../tests/maintained/scripts/**/*.ts"

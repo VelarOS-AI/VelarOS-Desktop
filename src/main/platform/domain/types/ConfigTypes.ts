@@ -20,8 +20,6 @@ export type PersistedProjectDiscoveryConfigInput =
 export type PersistedGitConfigInput = NonNullable<PersistedProjectConfigInput>['git']
 export type PersistedOpenRouterRoutingConfigInput =
   NonNullable<PersistedSystemConfigInput>['openRouter']
-export type PersistedMemoryEmbeddingConfigInput =
-  NonNullable<PersistedSystemConfigInput>['memoryEmbedding']
 export type PersistedAuxiliaryModelConfigsInput =
   NonNullable<PersistedSystemConfigInput>['auxiliaryModels']
 export type PersistedBrowserConfigInput = PersistedConfigStoreInput['browser']

@@ -382,7 +382,6 @@ function assertLeanArchive(entries) {
     '/build/electron/resources/',
     '/build/electron/mods/',
     '/node_modules/@velaros/',
-    '/node_modules/@lancedb/',
     '/node_modules/@anthropic-ai/claude-agent-sdk',
     '/node_modules/@openai/codex',
     '/node_modules/@huggingface/transformers/',

@@ -48,12 +48,6 @@ const PersistedOpenRouterRoutingConfigSchema = z.object({
   useFreeModelsForDebug: z.boolean().default(false),
 })
 
-/** 知识库向量模型配置。 */
-const PersistedMemoryEmbeddingConfigSchema = z.object({
-  provider: z.string().trim().optional(),
-  model: z.string().default(''),
-})
-
 /** 后台辅助任务模型配置。 */
 const PersistedAuxiliaryModelConfigSchema = z.object({
   provider: z.string().trim().optional(),
@@ -85,9 +79,6 @@ const PersistedAdvancedRuntimeConfigSchema = z
 const PersistedMemoryConfigSchema = z
   .object({
     enabled: z.boolean().optional(),
-    // 后端 id 是开放集合（插件装什么就有什么），因此不做 enum 收敛：认不出的 id 在解析期
-    // 自然落空（= 那个后端没装），比在持久层把用户的选择抹掉好。
-    derivedIndexBackends: z.array(z.string()).optional(),
   })
   .partial()
 
@@ -163,7 +154,6 @@ const PersistedSystemConfigSchema = z.looseObject({
   // Normalizer 回落 verify，不卡配置加载。
   providerRuntimeConfigs: z.array(PersistedProviderRuntimeConfigSchema).optional(),
   openRouter: PersistedOpenRouterRoutingConfigSchema.optional(),
-  memoryEmbedding: PersistedMemoryEmbeddingConfigSchema.optional(),
   auxiliaryModels: z.record(z.string(), PersistedAuxiliaryModelConfigSchema).optional(),
   appResourcePlugins: PersistedAppResourcePluginConfigSchema.optional(),
   memory: PersistedMemoryConfigSchema.optional(),

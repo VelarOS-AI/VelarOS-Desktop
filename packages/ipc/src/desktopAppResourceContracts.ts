@@ -10,13 +10,12 @@ export type AppResourcePluginId =
   | 'markitdown'
   | 'computeruse'
   | 'whisper'
-  | 'lancedb'
   | 'claude-agent'
   | 'codex-agent'
   | 'chatgpt'
 
 export type AppResourcePluginCategory =
-  'development-code' | 'document' | 'desktop-control' | 'speech' | 'memory' | 'external-agent'
+  'development-code' | 'document' | 'desktop-control' | 'speech' | 'external-agent'
 
 export type AppResourcePluginStatus = 'available' | 'disabled' | 'fallback' | 'missing'
 

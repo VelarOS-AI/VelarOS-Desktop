@@ -13,7 +13,6 @@ const ResourceToolNamesByPlugin = {
     'computer:key',
   ],
   whisper: [],
-  lancedb: [],
   'claude-agent': [],
   'codex-agent': [],
   chatgpt: [],
