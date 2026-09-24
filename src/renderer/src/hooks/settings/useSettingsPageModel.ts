@@ -1,90 +1,45 @@
-import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
+import { type RefObject, useEffect, useRef, useState } from 'react'
 
-import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { requestScrollIntoView } from '@utils/dom/scroll.utils'
 import {
-  buildSettingsTabContributionIndex,
   DefaultSettingsTab,
-  getSettingsFocusElement,
   getSettingsTabForFocusTarget,
-  isSettingsTabVisible,
-  type SettingsContribution,
-  type SettingsDomain,
   type SettingsFocusTarget,
   type SettingsTab,
-  type SettingsTabVisibilityContext,
-} from '@/pages/registry/settingsPageTabs'
-import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
-
-type ProviderCardRef = RefObject<LooseOptional<HTMLDivElement>>
+} from '@/pages/registry/settingsRouteContract'
 
 interface UseSettingsPageModelInput {
   requestedTab?: SettingsTab
   requestedFocus?: SettingsFocusTarget
   requestedKey?: number
-  /**
-   * 全部注册分区（builtin + 激活 mod 贡献）。
-   *
-   * 由页面注入而不是本 hook 自取：`hooks/settings` 不得 import `components/settings`
-   * （架构守卫的目录边界），而注册清单天然住在组件树那侧（见 `useSettingsContributions`）。
-   */
-  contributions: readonly SettingsContribution[]
 }
 
 interface SettingsPageModel {
-  activeTab: SettingsDomain
-  providerCardRef: ProviderCardRef
-  /** 领域 → 分区序列 + 可见性输入，供页面折成 tab 与内容。 */
-  visibility: SettingsTabVisibilityContext
-  setActiveTab(tab: SettingsDomain): void
+  activeTab: SettingsTab
+  providerCardRef: RefObject<Nullable<HTMLDivElement>>
+  setActiveTab(tab: SettingsTab): void
 }
 
 export function useSettingsPageModel({
   requestedTab,
   requestedFocus,
   requestedKey = 0,
-  contributions,
 }: UseSettingsPageModelInput): SettingsPageModel {
-  const { debugFeaturesEnabled } = useRendererPreferences()
-  const featureAccess = useCloudFeatureAccess()
-  const [activeTab, setActiveTab] = useState<SettingsDomain>(DefaultSettingsTab)
-  const providerCardRef = useRef<LooseOptional<HTMLDivElement>>(null)
-
-  const visibility = useMemo<SettingsTabVisibilityContext>(
-    () => ({
-      debugFeaturesEnabled,
-      featureAccess,
-      contributionIndex: buildSettingsTabContributionIndex(contributions),
-    }),
-    [contributions, debugFeaturesEnabled, featureAccess]
-  )
-
-  // 关闭调试能力、或某个领域的分区全没了时，当前 tab 会变不可见：拉回默认，避免空路由。
-  useEffect(() => {
-    if (!isSettingsTabVisible(activeTab, visibility)) setActiveTab(DefaultSettingsTab)
-  }, [activeTab, visibility])
+  const [activeTab, setActiveTab] = useState<SettingsTab>(DefaultSettingsTab)
+  const providerCardRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const requested =
+    const nextTab =
       requestedTab ?? (requestedFocus ? getSettingsTabForFocusTarget(requestedFocus) : null)
-    const nextTab = requested ?? null
-
-    if (!nextTab || !isSettingsTabVisible(nextTab, visibility)) return
+    if (!nextTab) return
 
     setActiveTab(nextTab)
 
     // Deep link：下一帧滚动到提供商卡片锚点，`requestedKey` 变化可重复触发。
-    if (requestedFocus) {
-      requestScrollIntoView(() => getSettingsFocusElement(requestedFocus, { providerCardRef }))
-    }
-  }, [requestedFocus, requestedKey, requestedTab, visibility])
+    if (requestedFocus === 'provider') requestScrollIntoView(() => providerCardRef.current)
+  }, [requestedFocus, requestedKey, requestedTab])
 
-  return {
-    activeTab,
-    providerCardRef,
-    visibility,
-    setActiveTab,
-  }
+  return { activeTab, providerCardRef, setActiveTab }
 }
 
 export type { SettingsFocusTarget, SettingsTab }

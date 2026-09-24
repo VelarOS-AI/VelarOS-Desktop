@@ -1,5 +1,4 @@
 import { useCallback, useSyncExternalStore } from 'react'
-import { normalizeBrowserDisplayUrl } from '@mods/browser/renderer/utils/browser/browserAddress.utils'
 import type { AppLocale } from '@velaros/ipc/protocol'
 import { isBlank, isPresent, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
@@ -37,6 +36,7 @@ import {
 } from '@hooks/workspace/sessionWorkspacePersistence'
 import { readMessage } from '@/i18n'
 import { rendererIpc } from '@/ipc'
+import { normalizeBrowserDisplayUrl } from '@utils/workspace/browserAddress.utils'
 
 import type { SidebarFolderMemberMoveRequest } from '../../state/session/chatSessionState'
 import {

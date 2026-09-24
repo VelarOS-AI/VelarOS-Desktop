@@ -1,30 +1,26 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { CodeViewerPreviewRendererRegistry } from '../../../../../src/renderer/src/features/codeViewer/codeViewerPreviewRegistry'
+import {
+  getCodeViewerPreviewRenderer,
+  resolveCodeViewerPreviewRenderer,
+} from '../../../../../src/renderer/src/features/codeViewer/codeViewerPreviewRegistry'
 
-void describe('Code Viewer Mod preview lifecycle', () => {
-  void test('removes a registered preview from both lookup paths while its owner is inactive', () => {
-    let active = false
-    const registration = {
-      id: 'test.mod-lifecycle-preview',
-      extensions: ['lifecycle-preview'],
-      isAvailable: () => active,
-      component: () => null,
-    }
-    CodeViewerPreviewRendererRegistry.register(registration)
-
-    assert.equal(CodeViewerPreviewRendererRegistry.resolve('/tmp/example.lifecycle-preview'), null)
-    assert.equal(CodeViewerPreviewRendererRegistry.get(registration.id), null)
-
-    active = true
+void describe('code viewer preview renderers', () => {
+  void test('previews Office documents by extension or media type', () => {
+    assert.equal(resolveCodeViewerPreviewRenderer('/tmp/report.DOCX')?.id, 'office')
     assert.equal(
-      CodeViewerPreviewRendererRegistry.resolve('/tmp/example.lifecycle-preview')?.id,
-      registration.id
+      resolveCodeViewerPreviewRenderer(
+        '/tmp/download',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      )?.id,
+      'office'
     )
-    assert.equal(CodeViewerPreviewRendererRegistry.get(registration.id)?.id, registration.id)
+    assert.equal(getCodeViewerPreviewRenderer('office')?.id, 'office')
+  })
 
-    active = false
-    assert.equal(CodeViewerPreviewRendererRegistry.get(registration.id), null)
+  void test('leaves other files to the default preview chain', () => {
+    assert.equal(resolveCodeViewerPreviewRenderer('/tmp/notes.md', 'text/markdown'), null)
+    assert.equal(getCodeViewerPreviewRenderer('missing'), null)
   })
 })

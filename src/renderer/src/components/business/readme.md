@@ -22,11 +22,8 @@ Domain-specific entries are also allowed when they make ownership clearer:
 
 ```ts
 import { WorkspaceSessionControl } from '@/components/business/workspace'
-import { WorkspaceGitCommitControl } from '@/components/business/git'
 import { ModelSelectionControl } from '@/components/business/model'
-import { PermissionToggleCard } from '@/components/business/system'
 import { SessionStickyDock } from '@/components/business/session'
-import { SkillManagementPanel } from '@/components/business/skill'
 import { ToolResultSummaryList } from '@/components/business/tool-result'
 ```
 

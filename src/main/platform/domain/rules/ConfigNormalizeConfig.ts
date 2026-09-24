@@ -12,12 +12,7 @@ import {
 } from '@velaros-ai/core'
 import { type AgentProviderRuntimeConfig, type ChatProviderId } from '@velaros-ai/model'
 
-import type {
-  DesktopBrowserConfig,
-  DesktopProjectConfig,
-  ModSettingsValuesByMod,
-  SystemConfig,
-} from '@velaros/ipc'
+import type { DesktopBrowserConfig, DesktopProjectConfig, SystemConfig } from '@velaros/ipc'
 
 import {
   DefaultBrowserConfig,
@@ -26,7 +21,6 @@ import {
 } from '@shared/constants/config'
 
 import type {
-  PersistedConfigStoreInput,
   PersistedSystemConfigInput,
   PersistedProjectConfigInput,
   PersistedProjectDiscoveryConfigInput,
@@ -38,25 +32,6 @@ import type {
   PersistedProviderRuntimeConfigInput,
   PersistedMcpServersConfigInput,
 } from '../types/ConfigTypes'
-/**
- * mod 设置分片的归一化：只做形态兜底，**不碰内容**。
- *
- * 宽容解析铁律（形态宽容 / 语义零宽容）在持久层的落法——分片整体不是对象就回落空容器，
- * 单个 mod 的分片不是对象就跳过那一个（不牵连其余 mod）；能认出是对象的，键值**逐字保留**，
- * 包括当前没有任何字段声明认领的孤儿值。
- */
-export function normalizeModSettingsShards(
-  input: PersistedConfigStoreInput['mods']
-): ModSettingsValuesByMod {
-  if (!isPlainObject(input)) return {}
-  const shards: Record<string, Readonly<Record<string, unknown>>> = {}
-  for (const [modId, shard] of Object.entries(input)) {
-    if (!isPlainObject(shard)) continue
-    shards[modId] = shard as Readonly<Record<string, unknown>>
-  }
-  return shards
-}
-
 /**
  * 从持久化 providerRuntimeConfigs 收集 provider-script 动态 provider id。
  *

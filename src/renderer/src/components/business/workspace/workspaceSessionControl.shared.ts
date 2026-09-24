@@ -1,11 +1,11 @@
 import { currentPlatform as platformCompatibility } from '@velaros-ai/core/platform'
-import { formatBrowserAddressLabel } from '@mods/browser/renderer/utils/browser/browserAddress.utils'
 import type { BrowserSiteContext } from '@velaros-ai/velaros/browser/contracts'
 import type { ProjectRootEntry } from '@velaros/ipc'
 
 import type { MessageKey } from '@/i18n'
+import { formatBrowserAddressLabel } from '@utils/workspace/browserAddress.utils'
 
-export { normalizeBrowserWorkspaceUrls } from '@mods/browser/renderer/utils/browser/browserAddress.utils'
+export { normalizeBrowserWorkspaceUrls } from '@utils/workspace/browserAddress.utils'
 
 export type WorkspaceSessionControlVariant = 'default' | 'plain'
 

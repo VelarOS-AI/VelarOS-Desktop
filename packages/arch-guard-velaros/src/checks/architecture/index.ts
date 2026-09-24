@@ -1,7 +1,6 @@
 import type { Check } from '@velaros-ai/arch-guard'
 
 import { browserCompositionBoundary } from './browserCompositionBoundary'
-import { capabilityOwnershipBoundary } from './capabilityOwnershipBoundary'
 import { mainBundlePlatformPackages } from './mainBundlePlatformPackages'
 import { memoryProductBoundary } from './memoryProductBoundary'
 import { modelProviderBindings } from './modelProviderBindings'
@@ -21,7 +20,6 @@ import { workstreamOwnership } from './workstreamOwnership'
 
 const architectureChecks: readonly Check[] = [
   browserCompositionBoundary,
-  capabilityOwnershipBoundary,
   mainBundlePlatformPackages,
   memoryProductBoundary,
   modelProviderBindings,
@@ -39,7 +37,6 @@ const architectureChecks: readonly Check[] = [
 export {
   architectureChecks,
   browserCompositionBoundary,
-  capabilityOwnershipBoundary,
   mainBundlePlatformPackages,
   memoryProductBoundary,
   modelProviderBindings,

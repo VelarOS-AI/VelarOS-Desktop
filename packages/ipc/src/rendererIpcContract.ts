@@ -119,8 +119,6 @@ import type {
   DesktopProjectRootsChangedEvent,
   DesktopProjectRootScope,
   DesktopSpaceOverview,
-  ModSettingsPatchRequest,
-  ModSettingsValuesByMod,
   OnboardingGuideCommandEvent,
   SystemBackgroundTasksChangedEvent,
   SystemConfig,
@@ -288,10 +286,6 @@ export interface RendererIpcMethodTable {
   setProjectConfig: (config: DesktopProjectConfig) => Promise<Result<void>>
   getBrowserConfig: () => Promise<Result<DesktopBrowserConfig>>
   setBrowserConfig: (config: DesktopBrowserConfig) => Promise<Result<void>>
-  /** mod 设置值全量分片（`mods.<modId>.*`）；值原样保真，类型归一在渲染取值那一刻。 */
-  getModSettings: () => Promise<Result<ModSettingsValuesByMod>>
-  /** 只合并进一个 mod 的分片，回写后的全量视图当返回值，免二次拉取。 */
-  patchModSettings: (request: ModSettingsPatchRequest) => Promise<Result<ModSettingsValuesByMod>>
 
   // 长期记忆：有记忆的作用域、作用域里的条目、删一条
   listMemoryScopes: () => Promise<Result<MemoryScopeSummary[]>>
@@ -566,8 +560,6 @@ export interface RendererIpcApi {
     | 'setBrowserConfig'
     | 'getChatConfig'
     | 'setChatConfig'
-    | 'getModSettings'
-    | 'patchModSettings'
     | 'onConfigChangedExternally'
     | 'listMemoryScopes'
     | 'listMemoryEntries'

@@ -1,0 +1,674 @@
+import {
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import {
+  ArrowCounterClockwiseIcon,
+  ArrowsClockwiseIcon,
+  FileXIcon,
+  MagnifyingGlassIcon,
+  MagnifyingGlassMinusIcon,
+  MagnifyingGlassPlusIcon,
+} from '@phosphor-icons/react'
+import type { BrowserPageZoomOptions, BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
+import { isNull, Log, toNullable } from '@velaros-ai/core'
+import type { TimerLease } from '@velaros-ai/core/utils/TimerScope'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
+import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
+import { Text } from '@velaros-ai/ui/primitives/display/Text'
+
+import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useTimerScope } from '@hooks/generic'
+import {
+  consumeOnboardingBrowserStartPageDraft,
+  dispatchOnboardingBrowserStartPageSubmitted,
+  OnboardingBrowserPageChoiceSelectedEventName,
+} from '@utils/onboarding/onboardingInteractionEvents'
+import { useI18n } from '@/i18n'
+import {
+  formatBrowserAddressLabel,
+  resolveBrowserSearchOrNavigationInput,
+} from '@utils/workspace/browserAddress.utils'
+
+import type { BrowserViewMode, BrowserWebviewElement } from '../hooks/useBrowserPageStage'
+
+import {
+  computeBrowserViewportPresentation,
+  resolveBrowserScrollbarLayoutThickness,
+} from './browserViewportPresentation'
+import {
+  type BrowserViewportResizeDirection,
+  BrowserViewportResizeDirections,
+  type BrowserViewportResizeDrag,
+  resolveDraggedBrowserViewport,
+  resolveKeyboardResizedBrowserViewport,
+} from './browserViewportResize'
+
+import styles from './BrowserWorkspaceStage.module.css'
+
+const log = Log.tag('browser-workspace-stage')
+
+interface BrowserWorkspaceStageProps {
+  viewportRef: RefObject<Nullable<HTMLDivElement>>
+  webviewRef: RefObject<Nullable<BrowserWebviewElement>>
+  webviewPartition: string
+  currentUrl?: LooseOptional<string>
+  currentUrlLabel?: LooseOptional<string>
+  fitViewportWidth?: boolean
+  hasPresentedPage?: boolean
+  isNavigating?: boolean
+  isPagePending?: boolean
+  isSettingViewport?: boolean
+  isZooming?: boolean
+  isZoomOverlayVisible?: boolean
+  pageZoomFactor?: number
+  viewport?: LooseOptional<BrowserViewportOptions>
+  browserViewMode?: LooseOptional<BrowserViewMode>
+  onReload?: () => void
+  onNavigateAddress?: (url: string) => void
+  onPageZoom?: (options: BrowserPageZoomOptions) => Promise<void> | void
+  onViewportResize?: (viewport: BrowserViewportOptions) => Promise<unknown> | unknown
+  presentationError?: LooseOptional<string>
+  renderWebview?: boolean
+  toolbarSlot?: ReactNode
+}
+
+export function BrowserWorkspaceStage({
+  viewportRef,
+  webviewRef,
+  webviewPartition,
+  currentUrl,
+  currentUrlLabel,
+  fitViewportWidth = false,
+  hasPresentedPage = false,
+  isNavigating = false,
+  isPagePending = false,
+  isSettingViewport = false,
+  isZooming = false,
+  isZoomOverlayVisible = false,
+  pageZoomFactor = 1,
+  viewport = null,
+  browserViewMode = null,
+  onReload,
+  onNavigateAddress,
+  onPageZoom,
+  onViewportResize,
+  presentationError,
+  renderWebview = true,
+  toolbarSlot,
+}: BrowserWorkspaceStageProps): ReactElement {
+  const { t } = useI18n()
+  const {
+    browser: { config: browserConfig },
+  } = useAppConfig()
+  const timers = useTimerScope('BrowserWorkspaceStage')
+  const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 })
+  const [draftViewport, setDraftViewport] = useState<Nullable<BrowserViewportOptions>>(null)
+  const viewportResizeDragRef = useRef<Nullable<BrowserViewportResizeDrag>>(null)
+  const viewportResizeFrameRef = useRef<Nullable<TimerLease>>(null)
+  const pendingViewportResizeRef = useRef<Nullable<BrowserViewportOptions>>(null)
+  const isFlushingViewportResizeRef = useRef(false)
+  const clearViewportDraftAfterFlushRef = useRef(false)
+  const isViewportResizeDisposedRef = useRef(false)
+  const onViewportResizeRef = useRef(onViewportResize)
+  onViewportResizeRef.current = onViewportResize
+  const [startPageDraft, setStartPageDraft] = useState('')
+  const startPageInputRef = useRef<HTMLInputElement>(null)
+  const errorSiteLabel = currentUrl
+    ? formatBrowserAddressLabel(currentUrl, currentUrl)
+    : currentUrlLabel || t('browser.stageTitle')
+  const errorCode = toNullable(presentationError?.match(/\b[A-Z][A-Z0-9_]{2,}\b/)?.[0])
+  const showInitialLoading = isPagePending && !hasPresentedPage && !presentationError
+  const showNavigationProgress = isPagePending && hasPresentedPage && !presentationError
+  const showStartPage = !currentUrl && !isPagePending && !presentationError
+  const normalizedZoomPercent = Math.round(pageZoomFactor * 100)
+  const showZoomOverlay = !!onPageZoom && (isZoomOverlayVisible || isZooming)
+  const presentedViewport = draftViewport ?? viewport
+  const viewportPresentation = computeBrowserViewportPresentation(
+    viewportSize,
+    presentedViewport,
+    fitViewportWidth
+  )
+  const {
+    displayScale,
+    emulated,
+    layoutHeight: frameHeight,
+    layoutWidth: frameWidth,
+  } = viewportPresentation
+  const viewportStyle = useMemo(
+    () =>
+      ({
+        '--browser-stage-display-scale': String(displayScale),
+        '--browser-stage-display-width': `${Math.max(0, frameWidth * displayScale)}px`,
+        '--browser-stage-display-height': `${Math.max(0, frameHeight * displayScale)}px`,
+        '--browser-stage-layout-width': frameWidth > 0 ? `${frameWidth}px` : '100%',
+        '--browser-stage-layout-height': frameHeight > 0 ? `${frameHeight}px` : '100%',
+      }) as CSSProperties,
+    [displayScale, frameHeight, frameWidth]
+  )
+  const flushViewportResizeQueue = (): void => {
+    if (isFlushingViewportResizeRef.current || isViewportResizeDisposedRef.current) return
+
+    if (!onViewportResizeRef.current) {
+      pendingViewportResizeRef.current = null
+      clearViewportDraftAfterFlushRef.current = false
+      setDraftViewport(null)
+      return
+    }
+
+    isFlushingViewportResizeRef.current = true
+    const run = async (): Promise<void> => {
+      while (pendingViewportResizeRef.current && !isViewportResizeDisposedRef.current) {
+        const nextViewport = pendingViewportResizeRef.current
+        pendingViewportResizeRef.current = null
+
+        try {
+          await onViewportResizeRef.current?.(nextViewport)
+        } catch (error) {
+          log.warn('实时调整浏览器 viewport 失败', { error: String(error), nextViewport })
+        }
+      }
+    }
+
+    void run().finally(() => {
+      isFlushingViewportResizeRef.current = false
+      if (isViewportResizeDisposedRef.current) return
+      if (pendingViewportResizeRef.current) {
+        flushViewportResizeQueue()
+        return
+      }
+      if (!clearViewportDraftAfterFlushRef.current) return
+
+      clearViewportDraftAfterFlushRef.current = false
+      setDraftViewport(null)
+    })
+  }
+  const scheduleLiveViewportResize = (nextViewport: BrowserViewportOptions): void => {
+    pendingViewportResizeRef.current = nextViewport
+    if (viewportResizeFrameRef.current) return
+
+    viewportResizeFrameRef.current = timers.nextFrame(
+      () => {
+        viewportResizeFrameRef.current = null
+        flushViewportResizeQueue()
+      },
+      { label: 'browser.viewport.resize.live' }
+    )
+  }
+  const commitViewportResize = (nextViewport: BrowserViewportOptions): void => {
+    viewportResizeFrameRef.current?.cancel()
+    viewportResizeFrameRef.current = null
+    pendingViewportResizeRef.current = nextViewport
+    clearViewportDraftAfterFlushRef.current = true
+    setDraftViewport(nextViewport)
+    flushViewportResizeQueue()
+  }
+  const handleViewportResizePointerDown = (
+    direction: BrowserViewportResizeDirection,
+    event: ReactPointerEvent<HTMLButtonElement>
+  ): void => {
+    if (!presentedViewport || !onViewportResize) return
+
+    event.preventDefault()
+    event.stopPropagation()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    viewportResizeDragRef.current = {
+      direction,
+      displayScale,
+      pointerId: event.pointerId,
+      startViewport: presentedViewport,
+      startX: event.clientX,
+      startY: event.clientY,
+      viewport: presentedViewport,
+    }
+    setDraftViewport(presentedViewport)
+  }
+  const handleViewportResizePointerMove = (event: ReactPointerEvent<HTMLButtonElement>): void => {
+    const drag = viewportResizeDragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+
+    const nextViewport = resolveDraggedBrowserViewport(drag, event.clientX, event.clientY)
+    drag.viewport = nextViewport
+    setDraftViewport(nextViewport)
+    scheduleLiveViewportResize(nextViewport)
+  }
+  const handleViewportResizePointerUp = (event: ReactPointerEvent<HTMLButtonElement>): void => {
+    const drag = viewportResizeDragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+
+    viewportResizeDragRef.current = null
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+    commitViewportResize(drag.viewport)
+  }
+  const handleViewportResizePointerCancel = (event: ReactPointerEvent<HTMLButtonElement>): void => {
+    const drag = viewportResizeDragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+
+    viewportResizeDragRef.current = null
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+    commitViewportResize(drag.startViewport)
+  }
+  const handleViewportResizeKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>): void => {
+    if (!presentedViewport || !onViewportResize) return
+    if (
+      event.key !== 'ArrowLeft' &&
+      event.key !== 'ArrowRight' &&
+      event.key !== 'ArrowUp' &&
+      event.key !== 'ArrowDown'
+    )
+      return
+
+    event.preventDefault()
+    commitViewportResize(
+      resolveKeyboardResizedBrowserViewport(presentedViewport, event.key, event.shiftKey ? 50 : 10)
+    )
+  }
+  const attachWebviewRef = (element: Nullable<HTMLWebViewElement>): void => {
+    const webview = element as Nullable<BrowserWebviewElement>
+    webviewRef.current = webview
+  }
+  const submitStartPage = (): void => {
+    const nextUrl = resolveBrowserSearchOrNavigationInput(startPageDraft, {
+      searchEngine: browserConfig.searchEngine,
+    })
+    if (!nextUrl || !onNavigateAddress) return
+
+    onNavigateAddress(nextUrl)
+    dispatchOnboardingBrowserStartPageSubmitted()
+  }
+
+  useEffect(() => {
+    const applyPendingTourDraft = (): void => {
+      const address = consumeOnboardingBrowserStartPageDraft()
+      if (isNull(address)) return
+
+      setStartPageDraft(address)
+      timers.nextFrame(
+        () => {
+          startPageInputRef.current?.focus()
+          startPageInputRef.current?.select()
+        },
+        { label: 'browser.startPage.focusTourDraft' }
+      )
+    }
+
+    applyPendingTourDraft()
+    window.addEventListener(OnboardingBrowserPageChoiceSelectedEventName, applyPendingTourDraft)
+    return () =>
+      window.removeEventListener(
+        OnboardingBrowserPageChoiceSelectedEventName,
+        applyPendingTourDraft
+      )
+  }, [timers])
+
+  useEffect(() => {
+    if (!renderWebview) {
+      webviewRef.current = null
+    }
+  }, [renderWebview, webviewRef])
+
+  useEffect(() => {
+    const viewport = viewportRef.current
+    if (!viewport) return
+
+    const updateViewportSize = (): void => {
+      const rect = viewport.getBoundingClientRect()
+      setViewportSize({
+        width: Math.max(0, Math.round(rect.width)),
+        height: Math.max(0, Math.round(rect.height)),
+      })
+    }
+
+    updateViewportSize()
+
+    if (!window.ResizeObserver) {
+      window.addEventListener('resize', updateViewportSize)
+      return () => {
+        window.removeEventListener('resize', updateViewportSize)
+      }
+    }
+
+    const observer = new ResizeObserver(updateViewportSize)
+    observer.observe(viewport)
+
+    return () => {
+      observer.disconnect()
+    }
+  }, [viewportRef])
+
+  useEffect(() => {
+    if (!viewportResizeDragRef.current) setDraftViewport(null)
+  }, [viewport?.height, viewport?.width])
+
+  useEffect(() => {
+    isViewportResizeDisposedRef.current = false
+    return () => {
+      isViewportResizeDisposedRef.current = true
+      viewportResizeFrameRef.current?.cancel()
+      viewportResizeFrameRef.current = null
+      pendingViewportResizeRef.current = null
+      viewportResizeDragRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    const webview = webviewRef.current
+    if (browserViewMode !== 'mobile' || !renderWebview || !webview?.insertCSS) return
+
+    let disposed = false
+    const insertedCssKeys = new Set<string>()
+    const scrollbarThickness = resolveBrowserScrollbarLayoutThickness(displayScale)
+    const scrollbarCss = `
+      html {
+        scrollbar-color: rgba(127, 127, 127, 0.48) transparent !important;
+      }
+      html::-webkit-scrollbar,
+      body::-webkit-scrollbar {
+        width: ${scrollbarThickness.toFixed(2)}px !important;
+        height: ${scrollbarThickness.toFixed(2)}px !important;
+        background: transparent !important;
+      }
+      html::-webkit-scrollbar-track,
+      body::-webkit-scrollbar-track {
+        background: transparent !important;
+      }
+      html::-webkit-scrollbar-thumb,
+      body::-webkit-scrollbar-thumb {
+        border-radius: 999px !important;
+        background: rgba(127, 127, 127, 0.48) !important;
+      }
+    `
+    const removeScrollbarStyle = (key: string): void => {
+      try {
+        void webview.removeInsertedCSS?.(key).catch((error) => {
+          log.debug('移除浏览器滚动条样式失败', { error: String(error) })
+        })
+      } catch (error) {
+        log.debug('浏览器尚未就绪，跳过移除滚动条样式', { error: String(error) })
+      }
+    }
+    const applyScrollbarStyle = (): void => {
+      try {
+        const insertCssPromise = webview.insertCSS?.(scrollbarCss)
+        if (!insertCssPromise) return
+
+        void insertCssPromise
+          .then((key) => {
+            if (disposed) {
+              removeScrollbarStyle(key)
+              return
+            }
+            insertedCssKeys.add(key)
+          })
+          .catch((error) => {
+            log.debug('浏览器页面尚未就绪，等待 dom-ready 后注入滚动条样式', {
+              error: String(error),
+            })
+          })
+      } catch (error) {
+        log.debug('浏览器页面尚未就绪，暂缓注入滚动条样式', { error: String(error) })
+      }
+    }
+
+    if (hasPresentedPage) {
+      applyScrollbarStyle()
+    }
+    webview.addEventListener('dom-ready', applyScrollbarStyle)
+    return () => {
+      disposed = true
+      webview.removeEventListener('dom-ready', applyScrollbarStyle)
+      for (const key of insertedCssKeys) {
+        removeScrollbarStyle(key)
+      }
+      insertedCssKeys.clear()
+    }
+  }, [browserViewMode, displayScale, hasPresentedPage, renderWebview, webviewPartition, webviewRef])
+
+  useEffect(() => {
+    if (!onPageZoom) return
+
+    const shouldUseZoomModifier = (event: KeyboardEvent): boolean => event.metaKey || event.ctrlKey
+
+    const isTypingTarget = (target: Nullable<EventTarget>): boolean =>
+      target instanceof HTMLElement && !!target.closest('input, textarea, [contenteditable="true"]')
+
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (!shouldUseZoomModifier(event) || event.altKey) return
+      if (isTypingTarget(event.target)) return
+
+      const key = event.key
+      const code = event.code
+      const action: Nullable<BrowserPageZoomOptions['action']> =
+        key === '+' || key === '=' || code === 'Equal' || code === 'NumpadAdd'
+          ? 'in'
+          : key === '-' || key === '_' || code === 'Minus' || code === 'NumpadSubtract'
+            ? 'out'
+            : key === '0' || code === 'Digit0' || code === 'Numpad0'
+              ? 'reset'
+              : null
+
+      if (!action) return
+
+      event.preventDefault()
+      event.stopPropagation()
+      void onPageZoom({ action })
+    }
+
+    window.addEventListener('keydown', handleKeyDown, true)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown, true)
+    }
+  }, [onPageZoom])
+
+  return (
+    <section className={styles.root} aria-label={t('browser.stageTitle')}>
+      {!!toolbarSlot && <div className={styles.stageToolbar}>{toolbarSlot}</div>}
+      <div className={styles.viewportShell}>
+        <div
+          ref={viewportRef}
+          className={styles.viewportMount}
+          style={viewportStyle}
+          data-fit-viewport={fitViewportWidth}
+          data-emulated-viewport={emulated}
+        >
+          {renderWebview && (
+            <div className={styles.webviewFrame}>
+              <webview
+                key={webviewPartition}
+                ref={attachWebviewRef}
+                allowpopups
+                partition={webviewPartition}
+                src="about:blank"
+                className={styles.webview}
+                data-loading={showInitialLoading}
+                aria-busy={isPagePending}
+              />
+            </div>
+          )}
+          {showInitialLoading && (
+            <div
+              className={styles.loadingOverlay}
+              role="status"
+              aria-live="polite"
+              aria-label={t('browser.stageLoading')}
+            >
+              <div className={styles.browserSkeleton} aria-hidden="true">
+                <div className={styles.browserSkeletonBody}>
+                  <span className={styles.browserSkeletonHero} />
+                  <span className={styles.browserSkeletonLine} />
+                  <span className={styles.browserSkeletonLineShort} />
+                  <div className={styles.browserSkeletonGrid}>
+                    <span className={styles.browserSkeletonCard} />
+                    <span className={styles.browserSkeletonCard} />
+                    <span className={styles.browserSkeletonCard} />
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+          {showNavigationProgress && (
+            <div className={styles.navigationProgress} aria-hidden="true">
+              <span />
+            </div>
+          )}
+          {presentationError && (
+            <div className={styles.browserErrorPage} role="status" aria-live="polite">
+              <div className={styles.browserErrorBody}>
+                <span className={styles.browserErrorFileIcon} aria-hidden="true">
+                  <FileXIcon weight="light" />
+                </span>
+                <h2 className={styles.browserErrorTitle}>{t('browser.pageUnavailable')}</h2>
+                <Paragraph spacing="none" className={styles.browserErrorDescription}>
+                  {t('browser.pageUnavailableDescription', { site: errorSiteLabel })}
+                </Paragraph>
+                <div className={styles.browserErrorSuggestions}>
+                  <Text>{t('browser.pageUnavailableTry')}</Text>
+                  <ul>
+                    <li>{t('browser.pageUnavailableCheckNetwork')}</li>
+                    <li>{t('browser.pageUnavailableCheckProxy')}</li>
+                  </ul>
+                </div>
+                {errorCode && (
+                  <Paragraph spacing="none" className={styles.browserErrorCode}>
+                    {errorCode}
+                  </Paragraph>
+                )}
+                <div className={styles.browserErrorActions}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className={styles.browserErrorReloadButton}
+                    disabled={isNavigating || !onReload}
+                    onClick={() => onReload?.()}
+                  >
+                    <ArrowsClockwiseIcon className={styles.browserErrorReloadIcon} />
+                    <Text>{t('browser.reload')}</Text>
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+          {showStartPage && (
+            <div className={styles.startPage} role="region" aria-label={t('browser.startPage')}>
+              <form
+                className={styles.startPageForm}
+                aria-label={t('browser.startSearchInput')}
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  submitStartPage()
+                }}
+              >
+                <div className={styles.startPageBrand}>VelarOS</div>
+                <label className={styles.startSearchBox} data-tour-id="browser-start-search">
+                  <MagnifyingGlassIcon className={styles.startSearchIcon} aria-hidden="true" />
+                  <input
+                    ref={startPageInputRef}
+                    className={styles.startSearchInput}
+                    value={startPageDraft}
+                    aria-label={t('browser.startSearchInput')}
+                    placeholder={t('browser.startSearchPlaceholder')}
+                    spellCheck={false}
+                    onChange={(event) => setStartPageDraft(event.target.value)}
+                  />
+                </label>
+              </form>
+            </div>
+          )}
+          <div className={styles.fallback} aria-hidden="true" />
+          {!!(
+            renderWebview &&
+            hasPresentedPage &&
+            !presentationError &&
+            presentedViewport &&
+            !browserViewMode &&
+            onViewportResize
+          ) && (
+            <div
+              className={styles.viewportResizeFrame}
+              role="group"
+              aria-label={t('browser.resizeViewport')}
+            >
+              {BrowserViewportResizeDirections.map((direction) => (
+                <button
+                  key={direction}
+                  type="button"
+                  className={styles.viewportResizeHandle}
+                  data-direction={direction}
+                  aria-label={t('browser.resizeViewport')}
+                  disabled={isSettingViewport && !viewportResizeDragRef.current}
+                  onPointerDown={(event) => handleViewportResizePointerDown(direction, event)}
+                  onPointerMove={handleViewportResizePointerMove}
+                  onPointerUp={handleViewportResizePointerUp}
+                  onPointerCancel={handleViewportResizePointerCancel}
+                  onKeyDown={handleViewportResizeKeyDown}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+        {presentedViewport && !browserViewMode && (
+          <Text className={styles.viewportBadge} aria-label={t('browser.emulatedViewport')}>
+            {presentedViewport.width} × {presentedViewport.height}
+          </Text>
+        )}
+        {showZoomOverlay && (
+          <div className={styles.zoomOverlay} role="toolbar" aria-label={t('browser.pageZoom')}>
+            <IconButton
+              variant="ghost"
+              size="icon-sm"
+              className={styles.zoomButton}
+              label={t('browser.zoomOut')}
+              title={t('browser.zoomOut')}
+              disabled={isZooming}
+              onClick={() => {
+                void onPageZoom?.({ action: 'out' })
+              }}
+            >
+              <MagnifyingGlassMinusIcon className={styles.zoomIcon} />
+            </IconButton>
+            <Text className={styles.zoomValue}>{normalizedZoomPercent}%</Text>
+            <IconButton
+              variant="ghost"
+              size="icon-sm"
+              className={styles.zoomButton}
+              label={t('browser.resetZoom')}
+              title={t('browser.resetZoom')}
+              disabled={isZooming || normalizedZoomPercent === 100}
+              onClick={() => {
+                void onPageZoom?.({ action: 'reset' })
+              }}
+            >
+              <ArrowCounterClockwiseIcon className={styles.zoomIcon} />
+            </IconButton>
+            <IconButton
+              variant="ghost"
+              size="icon-sm"
+              className={styles.zoomButton}
+              label={t('browser.zoomIn')}
+              title={t('browser.zoomIn')}
+              disabled={isZooming}
+              onClick={() => {
+                void onPageZoom?.({ action: 'in' })
+              }}
+            >
+              <MagnifyingGlassPlusIcon className={styles.zoomIcon} />
+            </IconButton>
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}

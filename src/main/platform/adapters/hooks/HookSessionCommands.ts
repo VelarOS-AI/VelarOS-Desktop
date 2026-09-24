@@ -6,10 +6,7 @@ import { IpcChannel } from '@velaros/ipc'
 import type { AppBrowserPreviewWindowRequest } from '@velaros/ipc'
 import { inferWorkspaceSpaceFromBindings } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { parseOptionalWorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import {
-  resolveSpaceRuntimeAvailability,
-  type SpaceRuntimeGateProbes,
-} from '@shared/capabilities/DesktopSpaceRuntimeGates'
+import { resolveSpaceRuntimeAvailability } from '@shared/capabilities/DesktopSpaceRuntimeGates'
 import type { SessionExecutionResolver } from '../../domain/types/ConversationTypes'
 import type { SessionInspectionApi } from '../../application/services/SessionInspectionService'
 import type { RuntimeInspectionApi } from '../../application/services/RuntimeInspectionService'
@@ -40,7 +37,6 @@ export interface HookSessionCommandsOptions {
   guides: Pick<HookGuideCommandsApi, 'requestApproval'>
   delivery: Pick<HookTaskDeliveryApi, 'deliver'>
   peers: PeerCoordinationApi
-  spaceRuntimeGateProbes: SpaceRuntimeGateProbes
   resolveWindow(): Nullable<BrowserWindow>
   abort(
     window: Nullable<BrowserWindow>,
@@ -76,8 +72,7 @@ export class HookSessionCommands implements HookSessionCommandsApi {
       resolveSpaceRuntimeAvailability(
         (await this.options.sessions.resolveHookSessionSpace(input.sessionId)) ??
           parseOptionalWorkspaceSpaceKind(input.requestedSpace, 'hook.send_task.space') ??
-          inferWorkspaceSpaceFromBindings(input),
-        this.options.spaceRuntimeGateProbes
+          inferWorkspaceSpaceFromBindings(input)
       )
 
   public readonly sendTask: HookSessionCommandsApi['sendTask'] = async (command, authorization) => {

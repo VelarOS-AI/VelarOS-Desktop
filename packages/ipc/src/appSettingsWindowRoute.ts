@@ -11,32 +11,12 @@ import type { AppOpenSettingsWindowRequest } from './contracts'
  * 渲染层只补它独有的文案轴（`settingsRouteContract.ts` 的 label 表按本清单 `satisfies`
  * 咬合，漏一个即编译红）。
  */
-export const SettingsTabRouteIds = [
-  'preferences',
-  'permissions',
-  'model',
-  'memory',
-  // 「扩展」是通用 Mod 设置声明没给领域提示（或给了闭集外的值）时的落点。
-  'extensions',
-] as const
+export const SettingsTabRouteIds = ['preferences', 'permissions', 'model', 'memory'] as const
 
 export type SettingsTabRouteId = (typeof SettingsTabRouteIds)[number]
 
-/**
- * 只在**调试档**下渲染的 tab。
- *
- * 暂无仅在调试档显示的设置页签。
- */
-export const DebugOnlySettingsTabRouteIds = [] as const satisfies readonly SettingsTabRouteId[]
-
-const debugOnlySettingsTabRouteIdSet: ReadonlySet<string> = new Set(DebugOnlySettingsTabRouteIds)
-
 export function isSettingsTabRouteId(value: unknown): value is SettingsTabRouteId {
   return typeof value === 'string' && (SettingsTabRouteIds as readonly string[]).includes(value)
-}
-
-export function isDebugOnlySettingsTabRoute(value: SettingsTabRouteId): boolean {
-  return debugOnlySettingsTabRouteIdSet.has(value)
 }
 
 function appendSearchParam(params: URLSearchParams, key: string, value: unknown): void {

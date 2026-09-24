@@ -1,7 +1,7 @@
 import { isEmpty, isPresent } from '@velaros-ai/core'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import type { ClosedSpaceRuntimeGate } from '@shared/capabilities/DesktopSpaceRuntimeGates'
+import { resolveClosedSpaceRuntimeGate } from '@shared/capabilities/DesktopSpaceRuntimeGates'
 
 import {
   findArchivedFolderMember,
@@ -31,10 +31,7 @@ function resolveWorkspaceContextUpdatedAt(context: ChatSession): number {
  * 一个成员会话 → 一个列表项。`id` = folderId（分组/会话维度），`memberSessionId` = 成员会话 id
  * （选择维度，selectSession(folderId, memberId) 用）。同 folder 的成员项共享 id，天然可按 folder 分组。
  */
-function toChatSessionListItems(
-  session: ChatSession,
-  resolveSpaceRuntimeGate: SidebarWorkspaceRuntimeGateResolver
-): ChatSessionListItem[] {
+function toChatSessionListItems(session: ChatSession): ChatSessionListItem[] {
   return [
     {
       id: session.folderId,
@@ -44,7 +41,7 @@ function toChatSessionListItems(
       workspaceSpace: session.space as WorkspaceSpaceKind,
       workspaceRoot: session.rootPath,
       browserSiteUrl: session.browserSiteUrl,
-      runtimeGate: resolveSpaceRuntimeGate(session.space as WorkspaceSpaceKind),
+      runtimeGate: resolveClosedSpaceRuntimeGate(session.space as WorkspaceSpaceKind),
       isMemberPinned: session.isMemberPinned,
       kind: 'chat',
       title: session.title,
@@ -66,8 +63,7 @@ function toChatSessionListItems(
  */
 export function aggregateFolderListItems(
   sessions: readonly ChatSession[],
-  folders: readonly ChatFolder[],
-  resolveSpaceRuntimeGate: SidebarWorkspaceRuntimeGateResolver = () => null
+  folders: readonly ChatFolder[]
 ): ChatSessionListItem[] {
   const folderById = new Map(folders.map((folder) => [folder.id, folder]))
   const activeMemberByFolder = new Map(
@@ -75,9 +71,7 @@ export function aggregateFolderListItems(
   )
   const items: ChatSessionListItem[] = []
   const indexByFolder = new Map<string, number>()
-  for (const item of sessions.flatMap((session) =>
-    toChatSessionListItems(session, resolveSpaceRuntimeGate)
-  )) {
+  for (const item of sessions.flatMap((session) => toChatSessionListItems(session))) {
     const folder = folderById.get(item.id)
     if (folder && findArchivedFolderMember(folder, item.memberSessionId)) continue
     const existingIndex = indexByFolder.get(item.id)
@@ -116,11 +110,6 @@ export interface SidebarFolderGroup {
   activeMemberItemId: string
 }
 
-/** 装配层注入的门查询器；纯函数默认无门（测试与纯投影场景不必装配探针）。 */
-export type SidebarWorkspaceRuntimeGateResolver = (
-  space: WorkspaceSpaceKind
-) => Nullable<ClosedSpaceRuntimeGate>
-
 function orderFolderMemberSessions(
   folder: ChatFolder,
   sessions: readonly ChatSession[]
@@ -141,8 +130,7 @@ function orderFolderMemberSessions(
  */
 export function toSidebarFolderGroups(
   sessions: readonly ChatSession[],
-  folders: readonly ChatFolder[],
-  resolveSpaceRuntimeGate: SidebarWorkspaceRuntimeGateResolver = () => null
+  folders: readonly ChatFolder[]
 ): SidebarFolderGroup[] {
   const sessionById = new Map(sessions.map((session) => [session.id, session]))
   const orderedFolders = [...folders].sort((left, right) => {
@@ -175,15 +163,13 @@ export function toSidebarFolderGroups(
     const memberSessions = allMemberSessions.filter((session) =>
       visibleMemberSessionIds.has(session.id)
     )
-    const members = memberSessions.flatMap((session) =>
-      toChatSessionListItems(session, resolveSpaceRuntimeGate)
-    )
+    const members = memberSessions.flatMap((session) => toChatSessionListItems(session))
     const archivedMembers = allMemberSessions.flatMap((session) => {
       const archived = findArchivedFolderMember(folder, session.id)
       return archived
         ? [
             {
-              member: toChatSessionListItems(session, resolveSpaceRuntimeGate)[0],
+              member: toChatSessionListItems(session)[0],
               archivedAt: archived.archivedAt,
             },
           ]

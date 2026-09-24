@@ -44,10 +44,6 @@ void test('paths cache their own root and keep Electron and conversation state i
     assert.equal(existsSync(archive), false)
     assert.equal(paths.getSessionArchiveDir('../session'), archive)
     assert.equal(existsSync(archive), true)
-    assert.notEqual(
-      paths.getKernelModuleStateDatabasePath('a:b'),
-      paths.getKernelModuleStateDatabasePath('a-b')
-    )
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

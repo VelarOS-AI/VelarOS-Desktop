@@ -11,10 +11,5 @@
     "../../src/preload/index.d.ts",
     "../../src/renderer/src/main.tsx"
   ],
-  "include": [
-    "../../src/renderer/**/*.ts",
-    "../../src/renderer/**/*.tsx",
-    "../../src/mods/**/renderer/**/*.ts",
-    "../../src/mods/**/renderer/**/*.tsx"
-  ]
+  "include": ["../../src/renderer/**/*.ts", "../../src/renderer/**/*.tsx"]
 }

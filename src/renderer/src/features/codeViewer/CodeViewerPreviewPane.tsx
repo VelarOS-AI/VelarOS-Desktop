@@ -13,7 +13,7 @@ import { Text } from '@velaros-ai/ui/primitives/display/Text'
 
 import { useI18n } from '@/i18n'
 
-import { CodeViewerPreviewRendererRegistry } from './codeViewerPreviewRegistry'
+import { getCodeViewerPreviewRenderer } from './codeViewerPreviewRegistry'
 import type { CodeViewerPreviewTab } from './codeViewerTypes'
 
 import styles from '@/styles/features/codeViewer/CodeViewer.module.css'
@@ -55,7 +55,7 @@ export function CodeViewerPreviewPane({
 }: CodeViewerPreviewPaneProps): ReactElement {
   const { t } = useI18n()
   const openLabel = t('codeViewer.previewOpenExternally')
-  const renderer = CodeViewerPreviewRendererRegistry.get(tab.rendererId)
+  const renderer = getCodeViewerPreviewRenderer(tab.rendererId)
 
   const fallbackCard = (message: string): ReactElement => (
     <PreviewFallbackCard

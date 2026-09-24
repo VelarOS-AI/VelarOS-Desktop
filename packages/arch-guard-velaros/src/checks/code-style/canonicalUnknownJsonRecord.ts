@@ -29,7 +29,7 @@ const canonicalUnknownJsonRecord = defineCheck({
     'JSON payload 收窄与字段读取必须直接使用 @velaros-ai/core/utils/unknownJsonRecord，避免 renderer 根级总桶扩大启动依赖图。',
   verifies: [
     '除权威文件外，禁止声明 canonical record/字段读取器的同名函数、方法与 const 箭头克隆。',
-    'renderer 与 Mod renderer 直接从 @velaros-ai/core/utils/unknownJsonRecord 取用字段读取器，不经根级 @utils 总桶。',
+    'renderer 直接从 @velaros-ai/core/utils/unknownJsonRecord 取用字段读取器，不经根级 @utils 总桶。',
   ],
   tags: ['code-style', 'json', 'architecture'],
   defaultSeverity: 'error',

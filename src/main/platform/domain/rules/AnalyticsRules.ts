@@ -2,7 +2,6 @@ import type { ChatSessionStateSaveSnapshot } from '@velaros/ipc'
 import type {
   CounterName,
   ModelMetrics,
-  WorkspaceMetrics,
   SessionSummary,
   DesktopProductAnalyticsMetricsSnapshot,
   ProductAnalyticsConsentState,
@@ -103,8 +102,6 @@ function toolCounters(toolName: string): CounterName[] {
   if (normalized.includes('terminal') || normalized.includes('command')) {
     counters.push('features.terminal')
   }
-  if (normalized.includes('voice') || normalized.includes('speech')) counters.push('features.voice')
-  if (normalized.includes('plugin') || normalized.includes('mod')) counters.push('features.mods')
   if (normalized.includes('mcp')) counters.push('features.mcp')
   if (/(read|open|view).*(file|project)|(file|project).*(read|open|view)/u.test(normalized)) {
     counters.push('files.read')

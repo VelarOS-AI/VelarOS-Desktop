@@ -15,7 +15,6 @@ import {
   type RefObject,
   useEffect,
 } from 'react'
-import type { BrowserScreenshotDisplayMode } from '@mods/browser/renderer/components/chat/BrowserScreenshotGroup'
 import type {
   ChatSuggestionItem,
   UserActionCard,
@@ -36,6 +35,7 @@ import {
   useChatConversationPaneLazyLoad,
 } from '@/features/chat/hooks/useChatConversationPaneLazyLoad'
 import { projectUserActionCardForConversationUi } from '@/runtime/conversation/projectProductConversationForUi'
+import type { BrowserScreenshotDisplayMode } from '@/features/browser/BrowserScreenshotGroup'
 
 type ChatConversationSurfaceVariant = 'default' | 'side'
 

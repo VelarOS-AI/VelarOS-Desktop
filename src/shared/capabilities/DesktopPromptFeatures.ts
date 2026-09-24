@@ -1,20 +1,13 @@
-import { OfficeModId } from '@mods/office/identity'
-import type { ChatPromptFeatureId, ToolCategoryId } from '@velaros/ipc/protocol'
+import type { ChatPromptFeatureId } from '@velaros/ipc/protocol'
 import { normalizePromptFeatures as normalizeOpaquePromptFeatures } from '@velaros/ipc/protocol'
 
 import { WorkspaceSpaceKind as Scope, type WorkspaceSpaceKind } from './DesktopCapabilityScopes'
 
 interface DesktopPromptFeatureDefinition {
   id: ChatPromptFeatureId
-  label: string
-  categoryIds: readonly ToolCategoryId[]
-  defaultForCategory?: boolean
   /** 宿主常驻协议，只参与运行时装配，不进入用户可选的插件能力面。 */
   builtIn?: boolean
   plugin?: boolean
-  office?: boolean
-  /** 对应 Mod 未接回当前 Platform 时，输入栏必须把该能力入口与已选态一起移除。 */
-  ownerModId?: string
   allowedScopes?: readonly WorkspaceSpaceKind[]
 }
 
@@ -34,87 +27,11 @@ const BuiltInWidgetScopes = [Scope.System, Scope.Project, Scope.Browser] as cons
  * 两条路径合起来即完成存量迁移。
  */
 const DesktopPromptFeatureDefinitions: readonly DesktopPromptFeatureDefinition[] = [
-  {
-    id: 'office',
-    label: 'Office',
-    categoryIds: ['office'],
-    defaultForCategory: true,
-    plugin: true,
-    office: true,
-    ownerModId: OfficeModId,
-    allowedScopes: SystemOnly,
-  },
-  {
-    id: 'office-document',
-    label: 'Word',
-    categoryIds: ['office'],
-    plugin: true,
-    office: true,
-    ownerModId: OfficeModId,
-    allowedScopes: SystemOnly,
-  },
-  {
-    id: 'office-spreadsheet',
-    label: 'Excel',
-    categoryIds: ['office'],
-    plugin: true,
-    office: true,
-    ownerModId: OfficeModId,
-    allowedScopes: SystemOnly,
-  },
-  {
-    id: 'office-presentation',
-    label: 'PowerPoint',
-    categoryIds: ['office'],
-    plugin: true,
-    office: true,
-    ownerModId: OfficeModId,
-    allowedScopes: SystemOnly,
-  },
-  {
-    id: 'office-pdf-convert',
-    label: 'PDF Convert',
-    categoryIds: ['office'],
-    plugin: true,
-    office: true,
-    ownerModId: OfficeModId,
-    allowedScopes: SystemOnly,
-  },
-  {
-    id: 'office-pdf-edit',
-    label: 'PDF Edit',
-    categoryIds: ['office'],
-    plugin: true,
-    office: true,
-    ownerModId: OfficeModId,
-    allowedScopes: SystemOnly,
-  },
-  {
-    id: 'office-latex-pdf',
-    label: 'LaTeX PDF',
-    categoryIds: ['office'],
-    plugin: true,
-    office: true,
-    ownerModId: OfficeModId,
-    allowedScopes: SystemOnly,
-  },
-  {
-    id: 'widget',
-    label: 'Widget',
-    categoryIds: ['interaction'],
-    builtIn: true,
-    allowedScopes: BuiltInWidgetScopes,
-  },
-  {
-    id: 'html-artifact',
-    label: 'HTML Live Preview',
-    categoryIds: [],
-    builtIn: true,
-    allowedScopes: SystemOnly,
-  },
+  { id: 'widget', builtIn: true, allowedScopes: BuiltInWidgetScopes },
+  { id: 'html-artifact', builtIn: true, allowedScopes: SystemOnly },
   // 「AI 操控编辑器」仍在开发中（输入区开关硬关着），但 id 已经在会话投影两处白名单里流转；
   // 归一改成「按目录剥除未登记 id」后，不登记它等于把开发中的开关静默剥掉。
-  { id: 'workbench-editor', label: 'Workbench Editor Control', categoryIds: [] },
+  { id: 'workbench-editor' },
 ]
 
 const DesktopPromptFeatureById = new Map(
@@ -124,15 +41,6 @@ const DesktopPromptFeatureById = new Map(
 export const DesktopPluginPromptFeatures = DesktopPromptFeatureDefinitions.filter(
   (definition) => definition.plugin
 ).map((definition) => definition.id)
-
-/** 返回 owner Mod 未接回时必须从 composer 退场的能力。 */
-export function getDesktopPromptFeaturesUnavailableForOwners(owners: {
-  isModConnected: (modId: string) => boolean
-}): ChatPromptFeatureId[] {
-  return DesktopPromptFeatureDefinitions.filter(
-    (definition) => definition.ownerModId && !owners.isModConnected(definition.ownerModId)
-  ).map((definition) => definition.id)
-}
 
 /**
  * Desktop prompt feature 单源：目录成员去重后与按工作区常驻的内置协议合并。
@@ -151,41 +59,10 @@ export function normalizeDesktopPromptFeatures(
   )
 }
 
-export function getDesktopPromptFeatureLabel(feature: ChatPromptFeatureId): string {
-  return DesktopPromptFeatureById.get(feature)?.label ?? feature
-}
-
 export function shouldDescribeDesktopPromptFeatureAsSelected(
   feature: ChatPromptFeatureId
 ): boolean {
   return !DesktopPromptFeatureById.get(feature)?.builtIn
-}
-
-export function getDesktopToolCategoriesForPromptFeatures(
-  features: readonly ChatPromptFeatureId[] = []
-): ToolCategoryId[] {
-  return [
-    ...new Set(
-      normalizeDesktopPromptFeatures(features).flatMap(
-        (feature) => DesktopPromptFeatureById.get(feature)?.categoryIds ?? []
-      )
-    ),
-  ]
-}
-
-export function getDesktopPromptFeaturesForToolCategories(
-  categories: readonly ToolCategoryId[] = []
-): ChatPromptFeatureId[] {
-  const categorySet = new Set(categories)
-  return DesktopPromptFeatureDefinitions.filter(
-    (definition) =>
-      definition.defaultForCategory &&
-      definition.categoryIds.some((categoryId) => categorySet.has(categoryId))
-  ).map((definition) => definition.id)
-}
-
-export function isDesktopOfficePromptFeature(feature: ChatPromptFeatureId): boolean {
-  return !!DesktopPromptFeatureById.get(feature)?.office
 }
 
 export function filterDesktopPromptFeaturesForScope(

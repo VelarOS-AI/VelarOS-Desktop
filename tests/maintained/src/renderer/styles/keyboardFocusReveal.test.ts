@@ -34,9 +34,9 @@ function focusWithinSelectors(path: string): string[] {
  * 点完移开它们也不消失。
  */
 const AllowedFocusWithin = [
-  'src/mods/browser/renderer/styles/components/chat/browser/workspace/BrowserWorkspaceStage.module.css .addressForm:focus-within',
-  'src/mods/browser/renderer/styles/components/chat/browser/workspace/BrowserWorkspaceStage.module.css .addressForm:focus-within .addressInput',
-  'src/mods/browser/renderer/styles/components/chat/browser/workspace/BrowserWorkspaceStage.module.css .startSearchBox:focus-within',
+  'src/renderer/src/features/browser/workspace/BrowserWorkspaceStage.module.css .addressForm:focus-within',
+  'src/renderer/src/features/browser/workspace/BrowserWorkspaceStage.module.css .addressForm:focus-within .addressInput',
+  'src/renderer/src/features/browser/workspace/BrowserWorkspaceStage.module.css .startSearchBox:focus-within',
   'src/renderer/src/pages/ArchivePage.module.css .searchField:focus-within',
   'src/renderer/src/styles/components/shell/Sidebar.module.css .sessionListKeyboardActive .sessionItem:focus-within',
   'src/renderer/src/styles/components/shell/Sidebar.module.css .sessionListKeyboardActive .sessionFolderHeader:focus-within',
@@ -49,10 +49,7 @@ const AllowedFocusWithin = [
 
 void describe('keyboard focus reveal', () => {
   void test('only input controls and the keyboard session cursor react to :focus-within', () => {
-    const selectors = ['src/renderer', 'src/mods']
-      .flatMap(listStylesheets)
-      .flatMap(focusWithinSelectors)
-      .sort()
+    const selectors = listStylesheets('src/renderer').flatMap(focusWithinSelectors).sort()
 
     assert.deepEqual(selectors, [...AllowedFocusWithin].sort())
   })

@@ -3,8 +3,8 @@ import { SpinnerGapIcon } from '@phosphor-icons/react'
 import { Log } from '@velaros-ai/core'
 
 import { type WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'
+import { EnterableWorkspaceSpaces } from '@shared/capabilities/DesktopSpaceRuntimeGates'
 import { getWorkspaceSpaceDescriptor, WorkspaceSpaceIcon } from '@components/business/workspace'
-import { useEnterableWorkspaceSpaces } from '@hooks/workspace/useSpaceRuntimeGates'
 import { dispatchOnboardingWorkspaceDemoSelected } from '@utils/onboarding/onboardingInteractionEvents'
 import { ChatLaunchUsageSummary } from '@/features/chat/components/ChatLaunchUsageSummary'
 import { useI18n } from '@/i18n'
@@ -27,8 +27,6 @@ export function ChatEmptyPlaceholder({
   const { t } = useI18n()
   const [launchingSpace, setLaunchingSpace] = useState<Nullable<WorkspaceSpaceKindValue>>(null)
   const [launchFailed, setLaunchFailed] = useState(false)
-  // 启动页列表 = 注册表按运行门筛出来的可新建集合（顺序即注册表顺序）。
-  const visibleSpaces = useEnterableWorkspaceSpaces()
 
   const launchWorkspace = async (space: WorkspaceSpaceKindValue): Promise<void> => {
     if (launchingSpace) return
@@ -62,7 +60,7 @@ export function ChatEmptyPlaceholder({
             aria-label={t('workspace.launchAriaLabel')}
             data-tour-id="workspace-launcher-options"
           >
-            {visibleSpaces.map((space) => {
+            {EnterableWorkspaceSpaces.map((space) => {
               const descriptor = getWorkspaceSpaceDescriptor(space)
               const isLaunching = launchingSpace === space
               return (

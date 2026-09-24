@@ -18,7 +18,7 @@
 | 模块                | 代码范围                                                                                                       | 文档                                       |
 | ------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
 | 主进程启动与装配    | `src/main/platform/bootstrap/**`                                             | [bootstrap.md](./bootstrap.md)             |
-| 官方 Mod 注册       | `src/mods/<id>/{identity.ts,manifest.ts,index.ts,main/{contribution,index}.ts,renderer/{contribution,index}.ts(x)}` + `src/mods/identityCatalog.ts` | [../mod-integration-guide.md](../mod-integration-guide.md) |
+| 官方 Mod 注册       | `src/mods/<id>/{identity.ts,manifest.ts,index.ts,main/{contribution,index}.ts,renderer/{contribution,index}.ts(x)}` + `src/mods/identityCatalog.ts` | ../mod-integration-guide.md |
 | IPC 与 preload 边界 | `src/main/*/Ipc.ts`、`src/main/platform/ipc/**`、`src/preload/**`                | [ipc.md](./ipc.md)                         |
 | Host 应用服务门面   | `src/main/{chat,config,knowledge,model,tools}/**`；Memory Desktop adapter 属于 `src/mods/memory/main/**` | [services.md](./services.md)               |
 | Agent runtime       | `src/main/agent/**`、`packages/agent/src/**`                                                      | [agent-runtime.md](./agent-runtime.md)     |

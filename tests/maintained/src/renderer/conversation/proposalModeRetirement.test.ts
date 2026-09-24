@@ -57,7 +57,7 @@ void describe('retired proposal prompt feature is stripped from stored state', (
     assert.equal(DesktopPluginPromptFeatures.includes('html-artifact'), false)
     assert.equal(shouldDescribeDesktopPromptFeatureAsSelected('widget'), false)
     assert.equal(shouldDescribeDesktopPromptFeatureAsSelected('html-artifact'), false)
-    assert.equal(shouldDescribeDesktopPromptFeatureAsSelected('office'), true)
+    assert.equal(shouldDescribeDesktopPromptFeatureAsSelected('workbench-editor'), true)
   })
 
   void test('scope filter inherits the strip, so a stuck feature cannot survive one more hop', () => {

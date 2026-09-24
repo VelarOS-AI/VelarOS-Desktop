@@ -6,7 +6,7 @@
 >
 > 内核边界以 [kernel-contract.md](./kernel-contract.md) 为准，仓库与包拓扑见
 > [ecosystem-repo-topology.md](./ecosystem-repo-topology.md)，贡献点模型见
-> [mod-architecture-blueprint.md](./mod-architecture-blueprint.md)。本文只定义 Durable Execution、
+> mod-architecture-blueprint.md。本文只定义 Durable Execution、
 > Capability Registry、Policy Engine、Kernel API、Memory、Planner 和 Observability 的纵向目标。
 >
 > 当前基线：Kernel 库优先，`velaros serve` 为可选部署组合；Agent 是唯一执行主干；

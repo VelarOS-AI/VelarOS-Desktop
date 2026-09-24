@@ -11,7 +11,6 @@
 //  - **空分类不列占位项**：某类一个成员都没有时下拉里只有「添加」，不再列一个"空的分类入口"——
 //    重复入口是历史 bug 的来源（同 host 不同 URL 列出多条浏览器项）。
 //  - **浏览器条目按成员 id 去重，不按 URL**：一个浏览器成员 = 一个工作区，URL 只是它当前停的页。
-import { areBrowserSiteUrlsEquivalent } from '@mods/browser/renderer/utils/browser/browserAddress.utils'
 import { toNullable, toOptional } from '@velaros-ai/core'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
@@ -27,6 +26,7 @@ import {
   isUnboundSpace,
 } from '@components/business/workspace/workspaceSpaceDescriptors'
 import type { MessageKey } from '@/i18n'
+import { areBrowserSiteUrlsEquivalent } from '@utils/workspace/browserAddress.utils'
 
 type ChatSpaceSwitcherMenuActionKind =
   'system' | 'project-root' | 'browser-site' | 'add-system' | 'add-project' | 'add-browser'

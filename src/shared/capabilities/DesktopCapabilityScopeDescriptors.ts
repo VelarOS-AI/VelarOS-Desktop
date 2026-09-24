@@ -1,6 +1,3 @@
-// 走 core/contracts（浏览器安全档）而不是 composition/mod：本文件 renderer 也读，
-// 从装配侧取常量会把 Node 侧浏览器运行时依赖拖进渲染层 bundle。
-import { BrowserModId } from '@mods/browser/identity'
 import { AppError } from '@velaros-ai/core/error'
 
 import { WorkspaceSpaceKind as Scope, type WorkspaceSpaceKind } from './DesktopCapabilityScopes'
@@ -8,18 +5,6 @@ import { WorkspaceSpaceKind as Scope, type WorkspaceSpaceKind } from './DesktopC
 export type SpaceBinding = 'root' | 'site' | 'none'
 export type SpaceToolScope = 'system' | 'project' | 'browser'
 export type SpaceMemoryScopeKind = 'system' | 'project-root' | 'site-origin'
-
-/**
- * 空间的**运行期**启用门：此刻它的工具到底开着没有。门关着时新建入口不出现、send 被拒，已存在的
- * 会话照旧可见可读——不然 headless 网关照着「值合法」放行，驱动方拿到 ok:true，对着一个跑不起来
- * 的会话。
- *
- * 门的种类只是**声明**：真去问的是 `DesktopSpaceRuntimeGates` 的探针，装配层才接官方 Mod
- * 接入名单。shared 层不认识那些服务，也就不会被它们的加载顺序绑架。
- */
-export type SpaceRuntimeGate =
-  /** 空间背后的官方 Mod 还没接回当前 Platform → 这个空间的会话跑不起来，用户也无从开启。 */
-  { kind: 'desktop-mod'; modId: string }
 
 export interface SpaceDescriptor {
   id: WorkspaceSpaceKind
@@ -35,11 +20,13 @@ export interface SpaceDescriptor {
   /** Agent 每轮只需知道的当前空间契约。 */
   agentWorkspaceContract: string
   /**
-   * 该空间此刻能不能干活由谁说了算；`null` = 无门，随包即用。
+   * 空间背后的能力是否已接回当前 Platform。没接回的空间新建入口不出现、send 被拒，已存在的会话
+   * 照旧可见可读——不然 headless 网关照着「值合法」放行，驱动方拿到 ok:true，对着一个跑不起来的
+   * 会话。
    *
    * 刻意**不是可选字段**：新增空间必须显式回答这一栏，忘记写是编译错误。
    */
-  runtimeGate: Nullable<SpaceRuntimeGate>
+  connected: boolean
 }
 
 const descriptors: readonly SpaceDescriptor[] = [
@@ -56,8 +43,7 @@ const descriptors: readonly SpaceDescriptor[] = [
     memoryScope: 'system',
     agentWorkspaceContract:
       '当前是系统工作区：处理本机文件、进程、桌面、Office 与计划任务。以当前系统状态为准，并用可验证结果收口。',
-    // 会话由当前 Platform 执行，文件与命令能力随会话就绪，不设门。
-    runtimeGate: null,
+    connected: true,
   },
   {
     id: Scope.Project,
@@ -72,7 +58,7 @@ const descriptors: readonly SpaceDescriptor[] = [
     memoryScope: 'project-root',
     agentWorkspaceContract:
       '当前是项目工作区：在已绑定项目根内阅读、修改、运行和验证。先理解相关代码与约束，再完成最小充分改动。',
-    runtimeGate: null,
+    connected: true,
   },
   {
     id: Scope.Browser,
@@ -88,9 +74,9 @@ const descriptors: readonly SpaceDescriptor[] = [
     agentWorkspaceContract:
       '当前是浏览器工作区：基于当前页面完成观察和操作。动作前读取实时页面状态，页面变化后重新确认关键结果。',
     // 浏览器运行时接回当前 Platform 之前，新建入口不出现、send 被判 SPACE_UNAVAILABLE，而**已存在的
-    // 浏览器会话照旧可见可读**（见 listEnterableSpaces 的「入口 ≠ 数据面」）。没有这道门，空间照常
-    // 建得出来却一个浏览器工具都没有——那才是真的 brick。
-    runtimeGate: { kind: 'desktop-mod', modId: BrowserModId },
+    // 浏览器会话照旧可见可读**（见 EnterableWorkspaceSpaces 的「入口 ≠ 数据面」）。没有这道门，空间
+    // 照常建得出来却一个浏览器工具都没有——那才是真的 brick。
+    connected: false,
   },
 ]
 

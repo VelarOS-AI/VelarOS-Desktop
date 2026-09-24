@@ -3,9 +3,7 @@ export const GeneratedDirectories: Readonly<{
   workspaceState: '.velaros/workspace'
   electron: 'build/electron'
   buildCache: 'build/cache'
-  plugins: 'artifacts/plugins'
   releaseMetadata: 'artifacts/release-metadata'
-  skills: 'artifacts/skills'
   desktopRelease: 'artifacts/desktop'
   releaseCandidates: 'artifacts/candidates'
 }>

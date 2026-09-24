@@ -9,7 +9,6 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { DesktopModSidebarSessionListBeforeSlots } from '@mods/rendererCatalog'
 import {
   ArchiveIcon,
   CaretDownIcon,
@@ -37,12 +36,12 @@ import {
 } from '@velaros-ai/ui/primitives/overlays/Dialog'
 
 import { type WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import { EnterableWorkspaceSpaces } from '@shared/capabilities/DesktopSpaceRuntimeGates'
 import { getWorkspaceSpaceDescriptor } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
 import type { ChatSessionListItem } from '@hooks/chat'
 import { useTimerScope } from '@hooks/generic'
 import { useSidebarSessionBackgroundTasks } from '@hooks/shell/useSidebarSessionBackgroundTasks'
-import { useEnterableWorkspaceSpaces } from '@hooks/workspace/useSpaceRuntimeGates'
 import {
   dispatchOnboardingSidebarDemoFolderArchived,
   OnboardingCloseSidebarSessionSearchEventName,
@@ -104,8 +103,6 @@ function hasTransferType(event: DragEvent<HTMLElement>, type: string): boolean {
 
 export function SidebarSessionList({ control }: SidebarSessionListProps): ReactElement {
   const { t } = useI18n()
-  // folder「+」弹层的取值域：与启动页同一份（注册表 + 运行门），空间开了门才出现。
-  const enterableSpaces = useEnterableWorkspaceSpaces()
   const timers = useTimerScope('SidebarSessionList')
   const {
     collapsed,
@@ -948,7 +945,6 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       >
         {!collapsed && (
           <>
-            <DesktopModSidebarSessionListBeforeSlots onNavigateChat={actions.onNavigateChat} />
             <Stack asChild gap="xs">
               <ul
                 className={`${styles.sessionList} ${
@@ -975,7 +971,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
               onMouseLeave={scheduleAddMenuClose}
             >
               {/* 取值域 = 注册表按运行门筛出的可新建集合，不在这里另写一份空间清单。 */}
-              {enterableSpaces.map((space) => {
+              {EnterableWorkspaceSpaces.map((space) => {
                 const descriptor = getWorkspaceSpaceDescriptor(space)
                 return (
                   <button

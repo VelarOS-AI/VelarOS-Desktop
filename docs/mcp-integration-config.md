@@ -125,7 +125,7 @@ MCP server（`echo-server.mjs`，两个工具覆盖只读 / 写两种 riskClass�
 
 终局形态下，MCP 服务器应可作为 **mod manifest 的一个贡献轴**声明，而非只走数据根 config 文件。
 该轴已于 2026-07-30 登记为 `velaros.mod.json` **`agent` 节的第十轴 `mcpServers`**（判决与安全约束
-见 [mod-architecture-blueprint.md §8.4](./mod-architecture-blueprint.md#84-改判三--五套扩展系统收敛为单一-mod-轴)）：
+见 mod-architecture-blueprint.md §8.4）：
 
 - manifest 的 `mcpServers` 贡献点形状与本文 `McpServerConfig` 对齐（name/command/args/
   env/cwd/enabled/autoApprove），外加 mod 元信息（来源、entitlement、签名）。

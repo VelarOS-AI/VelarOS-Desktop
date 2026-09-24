@@ -14,6 +14,7 @@ import {
 } from '@velaros-ai/ui/product/menus/BusinessCascadingMenu'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import { EnterableWorkspaceSpaces } from '@shared/capabilities/DesktopSpaceRuntimeGates'
 import {
   getWorkspaceSpaceBinding,
   getWorkspaceSpaceDescriptor,
@@ -23,7 +24,6 @@ import {
 } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
-import { useEnterableWorkspaceSpaces } from '@hooks/workspace/useSpaceRuntimeGates'
 import { useWorkspaceSessionControlViewModel } from '@hooks/workspace/useWorkspaceSessionControlViewModel'
 import { OnboardingCloseWorkspaceDockMenusEventName } from '@utils/onboarding/onboardingInteractionEvents'
 import { buildChatSpaceDockContributions } from '@/features/shell/contributions/builtinShellContributions'
@@ -79,9 +79,6 @@ export function ChatSpaceSwitcher({
   const [menuOpen, setMenuOpen] = useState(false)
   const [openDockMenuSpace, setOpenDockMenuSpace] = useState<Nullable<WorkspaceSpaceKind>>(null)
   const { debugFeaturesEnabled } = useRendererPreferences()
-  // 分类段与「添加工作区」入口都读同一份实时可新建集合。default 空间也可以有
-  // Mod 运行门，因此不能只传「gated 那一档」，否则 System/Project/Browser 关闭后仍会留入口。
-  const enterableSpaces = useEnterableWorkspaceSpaces()
 
   useEffect(() => {
     const closeWorkspaceMenus = (): void => {
@@ -111,7 +108,7 @@ export function ChatSpaceSwitcher({
       isBrowserStartPageActive: browserStartPageActive,
     },
     t,
-    enterableSpaces,
+    enterableSpaces: EnterableWorkspaceSpaces,
   })
   const menuActions = resolveChatSpaceSwitcherMenuActions({
     currentSession,
@@ -120,7 +117,7 @@ export function ChatSpaceSwitcher({
       isBrowserStartPageActive: browserStartPageActive,
     },
     t,
-    enterableSpaces,
+    enterableSpaces: EnterableWorkspaceSpaces,
   })
   const menuActionsForSpace = (space: WorkspaceSpaceKind): ChatSpaceSwitcherMenuAction[] =>
     menuActions.filter((action) => action.space === space)

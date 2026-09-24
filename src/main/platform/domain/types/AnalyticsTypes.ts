@@ -7,8 +7,6 @@ export type CounterName =
   | 'files.deleted'
   | 'features.browser'
   | 'features.terminal'
-  | 'features.voice'
-  | 'features.mods'
   | 'features.mcp'
   | 'errors'
 
@@ -21,7 +19,7 @@ export interface ModelMetrics {
   outputTokens: number
 }
 
-export interface WorkspaceMetrics {
+interface WorkspaceMetrics {
   activeSeconds: number
   conversationCount: number
   toolCallCount: number

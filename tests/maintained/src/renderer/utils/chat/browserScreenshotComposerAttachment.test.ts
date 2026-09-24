@@ -70,7 +70,7 @@ void describe('browser screenshot composer attachment', () => {
   void test('wires capture completion to the current composer without sending it', () => {
     const actionSource = readFileSync(
       new URL(
-        '../../../../../../src/mods/browser/renderer/hooks/chat/browser/useBrowserPageStageActions.ts',
+        '../../../../../../src/renderer/src/features/browser/hooks/useBrowserPageStageActions.ts',
         import.meta.url
       ),
       'utf8'

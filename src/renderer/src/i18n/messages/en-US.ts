@@ -917,18 +917,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     tabPermissions: 'Permissions',
     tabModel: 'AI Model',
     tabMemory: 'Memory',
-    tabExtensions: 'Extensions',
-    modsInstalled: 'Installed {id}.',
-    modsStatusActive: 'Loaded',
-    modsStatusPartial: 'Partially loaded',
-    modsStatusRejected: 'Rejected',
-    modsStatusInactive: 'Not loaded',
-    modsReloadRequired: 'Saved, but reloading in place failed. Restart the app to apply.',
-    modsUninstalledPreserved: 'Uninstalled "{id}"; data preserved.',
-    modsUninstalledCleared: 'Uninstalled "{id}" and cleared its data.',
-    modsRolledBack: 'Rolled back "{id}".',
-    modsPermissionRevoked: 'Revoked "{permission}" from "{id}".',
-    modSettingsSource: 'From {mod}',
     contributionRenderFailed:
       'Settings section from "{source}" failed to render and was skipped: {reason}',
     languageLabel: 'Interface language',
@@ -1199,24 +1187,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
         'Session {sessionId} is not in this conversation. Peer messages stay within one conversation.',
       noWindow: 'The main window is unavailable, so the peer message could not be delivered.',
       serviceUnavailable: 'Peer coordination is not ready yet. Please try again shortly.',
-    },
-    mod: {
-      projectionUnavailable:
-        'Mod capabilities could not be applied. Review the diagnostics, correct the declarations or bindings, and try again.',
-      archivePickCancelled: 'Mod package selection was cancelled.',
-      bundledCannotToggle: 'Built-in core mod "{id}" cannot be enabled or disabled.',
-      bundledCannotUninstall: 'Bundled official mod "{id}" can only be disabled, not uninstalled.',
-      noRollbackTarget: 'Mod "{id}" has no previous version to roll back to.',
-      rollbackArtifactMissing:
-        'The artifact directory for mod "{id}" version {version} is missing, so it cannot be rolled back.',
-      installIdentityMismatch:
-        'The mod identity at install time does not match the scan result. Installation was aborted.',
-      registryUnreadable:
-        'The mod registry could not be read. Continuing with an empty registry was refused because it would wipe every installed mod. Please back up and repair {path}, then restart VelarOS.',
-      registryCorrupted:
-        'The mod registry JSON is corrupted. Continuing with an empty registry was refused because it would wipe every installed mod. Please back up and repair {path}, then restart VelarOS.',
-      registryShapeInvalid:
-        'The mod registry has an invalid shape. Continuing with an empty registry was refused because it would wipe every installed mod. Please back up and repair {path}, then restart VelarOS.',
     },
     chatFolder: {
       snapshotInvalid: 'The folder data is invalid, so writing folders.json was refused.',

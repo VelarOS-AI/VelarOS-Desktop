@@ -21,9 +21,9 @@ import { AppError } from '@velaros-ai/core/error'
  * ## 使用方式
  * 主进程（会经 IPC 回到渲染层、且用户真的要读懂的错误）：
  * ```ts
- * throw userFacingError('CONFLICT', `内置基础 Mod「${id}」不支持由用户启停。`, {
- *   key: 'errors.mod.bundledCannotToggle',
- *   params: { id },
+ * throw userFacingError('VALIDATION', `会话 ${sessionId} 不在本对话组内。`, {
+ *   key: 'errors.peer.outsideFolder',
+ *   params: { sessionId },
  * })
  * ```
  * 渲染层：用 `translateAppErrorMessage(locale, error)` 取显示文案——命中 key 就翻译，

@@ -12,7 +12,7 @@ import {
   shouldAdmitRendererIpcPermission,
 } from '../../adapters/ipc'
 import { Notification, session, shell } from 'electron'
-import { BrowserWebviewPartitions } from '@mods/browser/shared/browserWebviewPartition'
+import { BrowserWebviewPartitions } from '@shared/browser/browserWebviewPartition'
 import {
   DesktopPermissionService,
   type DesktopPermissionServiceApi,

@@ -4,10 +4,6 @@
  * 只负责：规范化后的 {@link PersistedSessionWorkspace} 读写、与 {@link DesktopSpaceOverview} 的投影（toPersisted）。
  * 不涉及主进程 IPC、也不派发 UI 事件；调用方在需要时自行组合 sessionSync / hydration。
  */
-import {
-  getBrowserSiteKey,
-  normalizeBrowserDisplayUrl,
-} from '@mods/browser/renderer/utils/browser/browserAddress.utils'
 import type { BrowserNavigationHistoryEntry, BrowserNavigationHistoryRestore } from '@velaros-ai/velaros/browser/contracts'
 import {
   isArray,
@@ -27,6 +23,10 @@ import { isProjectRootSource } from '@velaros/ipc'
 import type { DesktopSpaceOverview } from '@velaros/ipc'
 
 import { createLocalStorageJsonStore } from '@utils/storage'
+import {
+  getBrowserSiteKey,
+  normalizeBrowserDisplayUrl,
+} from '@utils/workspace/browserAddress.utils'
 
 const log = Log.tag('session-workspace-persistence')
 

@@ -104,8 +104,6 @@ export enum IpcChannel {
   Config_Set = 'config:set',
   // mod 设置值分片（`mods.<modId>.*`）：整读一次、按 mod 分片写，
   // 免得两个 mod 的写入互相覆盖（chat/system 那种整块替换在这里会丢别人的值）。
-  Config_GetModSettings = 'config:get-mod-settings',
-  Config_PatchModSettings = 'config:patch-mod-settings',
   /**
    * 主进程侧改了配置后的失效通知（renderer 收到即重读）。
    *

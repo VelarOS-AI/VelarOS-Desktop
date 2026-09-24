@@ -13,7 +13,6 @@ import {
   type PageRouteContext,
   type PageRuntimeSessionKind,
   type PageSessionKind,
-  RequiredHostPageIds,
 } from './pageTypes'
 
 export function buildStaticPageDefinitions(
@@ -46,7 +45,7 @@ export function buildStaticPageDefinitions(
     seenPaths.add(definition.path)
   }
 
-  for (const pageId of RequiredHostPageIds) {
+  for (const pageId of PageIds) {
     if (!seenIds.has(pageId)) {
       violations.push(`${pageId}: 缺少页面定义。`)
     }

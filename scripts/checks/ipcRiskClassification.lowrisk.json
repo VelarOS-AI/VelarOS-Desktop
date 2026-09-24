@@ -40,7 +40,6 @@
     "Chat_SearchSessions": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "Chat_Send": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "Config_Get": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
-    "Config_GetModSettings": "存量：已登记 zod 参数 schema，参数面已收窄；门禁引入时冻结为低危。",
     "Desktop_GetSpaceOverview": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "Development_GetWorkspaceRoot": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "Execution_HasPendingInteraction": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",

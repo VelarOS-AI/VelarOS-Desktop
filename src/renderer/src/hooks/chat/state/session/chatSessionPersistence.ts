@@ -1,8 +1,3 @@
-import {
-  branchTimelineKey,
-  DEFAULT_ACTIVE_BRANCH_ID,
-  ChatSessionStorageVersion,
-} from '@velaros/ipc'
 /**
  * `chatSessionPersistence.ts` — 聊天会话持久化
  *
@@ -15,14 +10,18 @@ import {
  *
  *  不再使用 `localStorage` / `sessionStorage` / `warmup` 缓存。
  */
-
-import { normalizeBrowserDisplayUrl } from '@mods/browser/renderer/utils/browser/browserAddress.utils'
-import { isConversationPreviewId } from '@shared/conversation/ConversationText'
-import { normalizeExecutionModes } from '@velaros/ipc/protocol'
+import {
+  branchTimelineKey,
+  type ChatSessionStateSaveSnapshot,
+  type ChatSessionStateTimelineSnapshot,
+  ChatSessionStorageVersion,
+  DEFAULT_ACTIVE_BRANCH_ID,
+} from '@velaros/ipc'
 import {
   type ChatFolderRegistrySnapshot,
   type ExecutionModeId,
   isConversationTurnInputMessage,
+  normalizeExecutionModes,
 } from '@velaros/ipc/protocol'
 import {
   isArray,
@@ -41,14 +40,13 @@ import {
 } from '@velaros-ai/core'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
-import type { ChatSessionStateSaveSnapshot, ChatSessionStateTimelineSnapshot } from '@velaros/ipc'
-
 import {
   resolveStoredWorkspaceSpaceKind,
   type WorkspaceSpaceKind,
 } from '@shared/capabilities/DesktopCapabilityScopes'
 import { filterDesktopPromptFeaturesForScope } from '@shared/capabilities/DesktopPromptFeatures'
 import { DefaultSystemConfig } from '@shared/constants/config'
+import { isConversationPreviewId } from '@shared/conversation/ConversationText'
 import { createDesktopChatTimelineSnapshot } from '@shared/conversation/DesktopChatPersistenceAdapter'
 import type {
   ProductConversationMessage as ChatMessage,
@@ -58,6 +56,7 @@ import {
   isRootBoundSpace,
   isSiteBoundSpace,
 } from '@components/business/workspace/workspaceSpaceDescriptors'
+import { normalizeBrowserDisplayUrl } from '@utils/workspace/browserAddress.utils'
 
 import type {
   ChatFolder,

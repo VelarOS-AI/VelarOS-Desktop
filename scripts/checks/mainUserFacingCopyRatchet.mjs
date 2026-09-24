@@ -47,18 +47,9 @@ function toPosix(filePath) {
   return relative(ROOT_DIR, filePath).split(sep).join('/')
 }
 
-/**
- * 主进程源码 = 宿主，以及 Mod 各自 `main` 目录段下的部分。
- *
- * 这些根目录共同组成 Desktop 主进程。能力换了物理目录后仍必须接受同一棘轮检查，
- * 不能因为目录改变而从用户可见错误文案门禁中消失。
- */
+/** 主进程源码只住 `src/main/`。 */
 function isMainProcessSource(posixPath) {
-  if (posixPath.startsWith('src/main/')) return true
-  if (posixPath.startsWith('src/mods/')) {
-    return posixPath.split('/').includes('main')
-  }
-  return false
+  return posixPath.startsWith('src/main/')
 }
 
 function collectSourceFiles(directory, results = []) {

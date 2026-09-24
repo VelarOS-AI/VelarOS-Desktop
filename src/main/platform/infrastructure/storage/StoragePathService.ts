@@ -1,6 +1,5 @@
 import { existsSync, mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { AppError } from '@velaros-ai/core/error'
 import { logRuntime } from '@velaros-ai/core/logger'
 import { StoragePaths } from '@shared/constants/storage'
 import {
@@ -30,7 +29,6 @@ export interface StoragePathServiceApi {
   getDatabasePath(): string
   getFileChangeSnapshotPath(): string
   getAgentsDir(): string
-  getKernelModuleStateDatabasePath(moduleId: string): string
   getMemoryDir(): string
   getLogsDir(): string
   getMainLogPath(): string
@@ -142,28 +140,6 @@ class StoragePathService implements StoragePathServiceApi {
   /** 文件式自定义子智能体目录（每个 agent 一个 markdown 文件）。 */
   public getAgentsDir(): string {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.AGENTS_DIR))
-  }
-
-  /**
-   * Kernel module 私有状态库路径。
-   *
-   * module id 只参与宿主生成的可读段与摘要，调用方不能提供任意路径。摘要始终存在，避免
-   * `a:b` 与 `a-b` 这类清洗后同名的 module 误用同一份状态。
-   */
-  public getKernelModuleStateDatabasePath(moduleId: string): string {
-    const normalized = moduleId.trim()
-    if (!normalized) throw new AppError('VALIDATION', 'Kernel module id 不能为空')
-    const digest = sha256Hex(normalized).slice(0, 16)
-    const readable = getSafeStorageSegment(normalized, 'module').slice(0, 64)
-    const directory = this.ensureDir(
-      join(
-        this.getRootDir(),
-        StoragePaths.MOD_DATA_DIR,
-        StoragePaths.KERNEL_MODULE_STATE_DIR,
-        `${readable}-${digest}`
-      )
-    )
-    return join(directory, 'state.sqlite')
   }
 
   /**

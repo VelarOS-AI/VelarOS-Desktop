@@ -283,8 +283,6 @@ export const rendererIpc = {
     getChatConfig: () =>
       invokeIpc(IpcChannel.Config_Get, ConfigKey.CHAT) as Promise<Result<ChatConfig>>,
     setChatConfig: (config) => invokeIpc(IpcChannel.Config_Set, ConfigKey.CHAT, config),
-    getModSettings: () => invokeIpc(IpcChannel.Config_GetModSettings),
-    patchModSettings: (request) => invokeIpc(IpcChannel.Config_PatchModSettings, request),
     onConfigChangedExternally: (listener) => onIpc(IpcChannel.Config_ChangedExternally, listener),
     listMemoryScopes: () => invokeIpc(IpcChannel.Memory_ListScopes),
     listMemoryEntries: (scope) => invokeIpc(IpcChannel.Memory_ListEntries, { scope }),

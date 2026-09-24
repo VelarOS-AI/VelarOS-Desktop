@@ -31,7 +31,6 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { renderDesktopModWorkspaceStage } from '@mods/rendererCatalog'
 import { isEmpty, isFunction, optionalWhen, toNullable } from '@velaros-ai/core'
 import type { ProjectRootEntry } from '@velaros/ipc'
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
@@ -71,6 +70,16 @@ import {
 
 import styles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
 
+const LazyChatProjectWorkspaceStage = lazy(async () =>
+  import('@/features/project/ChatProjectWorkspaceStage').then((module) => ({
+    default: module.ChatProjectWorkspaceStage,
+  }))
+)
+const LazyChatSystemWorkspaceStage = lazy(async () =>
+  import('@/features/system/ChatSystemWorkspaceStage').then((module) => ({
+    default: module.ChatSystemWorkspaceStage,
+  }))
+)
 const LazyWorkerThreadEditorPanel = lazy(async () =>
   import('@components/chat/conversation/worker-threads/WorkerThreadEditorPanel').then((module) => ({
     default: module.WorkerThreadEditorPanel,
@@ -851,33 +860,42 @@ export function ChatWorkspaceStageChrome({
             />
             <div ref={stagePaneRef} className={styles.stagePane}>
               <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
-                {!shouldMountWorkspaceStage
-                  ? null
-                  : renderDesktopModWorkspaceStage({
-                      kind: workspaceRootPath ? 'project' : 'system',
-                      instanceKey: workspaceStageKey,
-                      sessionId,
-                      workspaceRootPath,
-                      auxiliaryTabs: workspaceStageAuxiliaryTabs,
-                      requestedWorkspacePath,
-                      requestedSystemWorkspacePath,
-                      requestedFileChangeEntry: pendingFileChangeEntry,
-                      requestedReviewFileChangeEntries: pendingReviewFileChangeEntries,
-                      embeddedChrome: {
-                        filePanelWidth,
-                        isFilePanelInline: isWorkspaceStageFilePanelInline,
-                        isFilePanelOpen: isWorkspaceStageFilePanelOpen,
-                        onFilePanelResizePointerDown: handleWorkspaceFilePanelResizePointerDown,
-                      },
-                      onFileActionsChange: setStageFileActions,
-                      onRequestedFileChangeConsumed: () => setPendingFileChangeEntry(null),
-                      onRequestedReviewFileChangesConsumed: () =>
-                        setPendingReviewFileChangeEntries(null),
-                      onStageHasEditorTabsChange: setWorkspaceStageHasEditorTabs,
-                      onStageAuxiliaryTabsInactive: deactivateWorkspaceStageAuxiliaryTab,
-                      onRequestedWorkspacePathConsumed,
-                      onRequestedSystemWorkspacePathConsumed,
-                    })}
+                {!shouldMountWorkspaceStage ? null : workspaceRootPath ? (
+                  <LazyChatProjectWorkspaceStage
+                    key={workspaceStageKey}
+                    sessionId={sessionId}
+                    workspaceRootPath={workspaceRootPath}
+                    activeWorkspacePath={requestedWorkspacePath}
+                    auxiliaryTabs={workspaceStageAuxiliaryTabs}
+                    requestedFileChangeEntry={pendingFileChangeEntry}
+                    requestedReviewFileChangeEntries={pendingReviewFileChangeEntries}
+                    requestedWorkspacePath={requestedWorkspacePath}
+                    embeddedChrome={{
+                      filePanelWidth,
+                      isFilePanelInline: isWorkspaceStageFilePanelInline,
+                      isFilePanelOpen: isWorkspaceStageFilePanelOpen,
+                      onFilePanelResizePointerDown: handleWorkspaceFilePanelResizePointerDown,
+                    }}
+                    onFileActionsChange={setStageFileActions}
+                    onRequestedFileChangeConsumed={() => setPendingFileChangeEntry(null)}
+                    onRequestedReviewFileChangesConsumed={() =>
+                      setPendingReviewFileChangeEntries(null)
+                    }
+                    onStageHasEditorTabsChange={setWorkspaceStageHasEditorTabs}
+                    onStageAuxiliaryTabsInactive={deactivateWorkspaceStageAuxiliaryTab}
+                    onRequestedWorkspacePathConsumed={onRequestedWorkspacePathConsumed}
+                  />
+                ) : (
+                  <LazyChatSystemWorkspaceStage
+                    sessionId={sessionId}
+                    auxiliaryTabs={workspaceStageAuxiliaryTabs}
+                    requestedWorkspacePath={requestedSystemWorkspacePath}
+                    onFileActionsChange={setStageFileActions}
+                    onStageHasEditorTabsChange={setWorkspaceStageHasEditorTabs}
+                    onStageAuxiliaryTabsInactive={deactivateWorkspaceStageAuxiliaryTab}
+                    onRequestedWorkspacePathConsumed={onRequestedSystemWorkspacePathConsumed}
+                  />
+                )}
               </Suspense>
             </div>
           </>

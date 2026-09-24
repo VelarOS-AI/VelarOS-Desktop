@@ -380,7 +380,6 @@ function describeAsarEntry(rawEntry) {
 function assertLeanArchive(entries) {
   const forbiddenPrefixes = [
     '/build/electron/resources/',
-    '/build/electron/mods/',
     '/node_modules/@velaros/',
     '/node_modules/@huggingface/transformers/',
     '/node_modules/onnxruntime-',

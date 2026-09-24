@@ -12,12 +12,6 @@ import {
   useRef,
   useState,
 } from 'react'
-import { shouldPresentBrowserWorkspaceStage } from '@mods/browser/renderer/features/chat/browserWorkspacePresentation'
-import { isDesktopModConnected } from '@mods/identityCatalog'
-import {
-  renderDesktopModTopBarStatus,
-  renderDesktopModWorkspaceSetupPlaceholder,
-} from '@mods/rendererCatalog'
 import { isFunction, optionalWhen, optionalWhenLazy, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
@@ -25,6 +19,7 @@ import { AppShell } from '@velaros-ai/ui/product/layout/AppShell'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import { EnterableWorkspaceSpaces } from '@shared/capabilities/DesktopSpaceRuntimeGates'
 import {
   getWorkspaceSpaceBinding,
   isRootBoundSpace,
@@ -53,6 +48,11 @@ import {
   type PageSessionKind,
   renderPageRoute,
 } from '@/pages/registry/pageRegistry'
+import {
+  BrowserWorkspaceConnected,
+  shouldPresentBrowserWorkspaceStage,
+} from '@/features/browser/browserWorkspacePresentation'
+import { ProjectWorkspaceSetupPlaceholder } from '@/features/project/ProjectWorkspaceSetupPlaceholder'
 
 import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
 import { scheduleChatConversationPanePreload } from './features/chat/hooks/useChatConversationPaneLazyLoad'
@@ -66,7 +66,6 @@ import { useLayout } from './hooks/app/navigation/useLayout'
 import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValues'
 import { useRendererPreferences } from './hooks/app/provider/AppConfigProvider'
 import { ChatProvider, useChatAppShell } from './hooks/chat/runtime/hooks/useChat'
-import { useEnterableWorkspaceSpaces } from './hooks/workspace/useSpaceRuntimeGates'
 import {
   dispatchOnboardingProjectBound,
   type OnboardingProjectSource,
@@ -117,10 +116,6 @@ function MainApp(): ReactElement {
   const { sidebarCollapsed, toggleSidebar } = useLayout()
   const [chatDebugPanelOpen, setChatDebugPanelOpenState] = useState(false)
   const { debugFeaturesEnabled } = useRendererPreferences()
-  // 「此刻能新建哪些空间」的唯一来源：注册表暴露档 + descriptor.runtimeGate 探针。
-  // 外壳因此不再内联读任何一个运行开关，也不认识任何具体门控空间。
-  const enterableSpaces = useEnterableWorkspaceSpaces()
-  const browserWorkspaceAvailable = enterableSpaces.includes(WorkspaceSpaceKind.Browser)
   const [browserLayoutActive, setBrowserLayoutActive] = useState(false)
   const [browserStartPageActive, setBrowserStartPageActive] = useState(false)
   // App 外壳只订阅低频切片：流式 delta 不触发根组件重渲染（值比较 selector）。
@@ -136,7 +131,7 @@ function MainApp(): ReactElement {
   const pageDefinition = getPageDefinition(page)
   const isChatPage = page === 'chat'
   const pageGateContext = useMemo<PageGateContext>(
-    () => ({ debugFeaturesEnabled, isModConnected: isDesktopModConnected }),
+    () => ({ debugFeaturesEnabled }),
     [debugFeaturesEnabled]
   )
   const isBrowserLayoutCapablePage = isChatPage
@@ -148,7 +143,7 @@ function MainApp(): ReactElement {
   // 浏览器起始页只属于当前浏览器成员。切到/新建 system 或 project 成员时，即使全局开关
   // 还保留着上一个浏览器成员的恢复意图，也不能继续把浏览器舞台投影到新成员上。
   const isCurrentBrowserWorkspace =
-    browserWorkspaceAvailable &&
+    BrowserWorkspaceConnected &&
     shouldPresentBrowserWorkspaceStage(chatShellSession.currentSessionSpace)
   const effectiveBrowserStartPageActive =
     isBrowserLayoutCapablePage &&
@@ -211,10 +206,10 @@ function MainApp(): ReactElement {
   }, [])
   const launchWorkspace = useCallback(
     async (space: WorkspaceSpaceKind): Promise<void> => {
-      // 门是可用性门：能不能**新建**按注册表现问一次。启动页给的选项已经过同一道筛，
-      // 这里复查一遍是为了拦住引导/深链这类不经过列表的入口，而不是替它们猜一个回落空间。
-      if (!enterableSpaces.includes(space))
-        throw new AppError('UNAVAILABLE', '该工作区当前未启用，请先在设置里开启后再创建。')
+      // 启动页给的选项已经过同一道筛；这里复查一遍是为了拦住引导/深链这类不经过列表的入口，
+      // 而不是替它们猜一个回落空间。
+      if (!EnterableWorkspaceSpaces.includes(space))
+        throw new AppError('UNAVAILABLE', '该工作区还没有接回，暂时不能创建。')
       // 空间可组装（宪章 §2）：启动行为按绑定语义分派——none 直接开聊，root 先建未绑定成员，
       // site 建成员后翻开起始页。
       const binding = getWorkspaceSpaceBinding(space)
@@ -237,7 +232,7 @@ function MainApp(): ReactElement {
       const added = await addWorkspaceToFolder(folderId, space)
       if (added && binding === 'site') setBrowserStartPageActive(true)
     },
-    [addWorkspaceToFolder, enterableSpaces, startNewChat, startNewFolder]
+    [addWorkspaceToFolder, startNewChat, startNewFolder]
   )
   const bindActiveProjectWorkspaceFolder = useCallback(
     async (projectRef: string, source: OnboardingProjectSource): Promise<void> => {
@@ -420,22 +415,9 @@ function MainApp(): ReactElement {
       {chatTopBarActions}
     </>
   )
-  // 空间的运行状态挂在顶栏左上角，与右侧按钮同一行；没有可报的状态时组件自己回 null。
-  const chatTopBarStatus = optionalWhen(
-    isBrowserLayoutCapablePage && !!chatTopBarSession,
-    renderDesktopModTopBarStatus({
-      sessionId: chatShellSession.currentSessionId,
-      space: chatShellSession.currentSessionSpace,
-    })
-  )
   const appHeader = (
     <div className={styles.appHeaderLayer}>
-      <TopBar
-        meta={{ contextControl: chatTopBarStatus }}
-        actions={{
-          rightSlot: topBarRightSlot,
-        }}
-      />
+      <TopBar rightSlot={topBarRightSlot} />
       {chatSpaceDock}
     </div>
   )
@@ -478,11 +460,10 @@ function MainApp(): ReactElement {
       >
         <div className={styles.pageTransitionRoot}>
           {isUnboundProjectWorkspaceActive && isChatPage ? (
-            renderDesktopModWorkspaceSetupPlaceholder({
-              kind: 'project',
-              onCreateFolder: createPendingProjectWorkspaceFolder,
-              onOpenFolder: openPendingProjectWorkspaceFolder,
-            })
+            <ProjectWorkspaceSetupPlaceholder
+              onCreateFolder={createPendingProjectWorkspaceFolder}
+              onOpenFolder={openPendingProjectWorkspaceFolder}
+            />
           ) : !chatShellSession.hasConversation && isChatPage ? (
             <ChatEmptyPlaceholder onLaunchWorkspace={launchWorkspace} />
           ) : (

@@ -36,10 +36,6 @@ export const StoragePaths = {
   SANDBOX_WORKTREE_DIR: 'sandbox-worktrees',
   LANGUAGE_GRAMMARS_DIR: 'language-grammars',
   AGENTS_DIR: 'agents',
-  /** Mod 自有用户数据；与可删除/替换的安装产物目录物理分离。 */
-  MOD_DATA_DIR: 'mod-data',
-  /** Kernel module 的宿主管理状态；每个 module 一库，绝不并入全局记忆或业务表。 */
-  KERNEL_MODULE_STATE_DIR: 'kernel-state',
   /**
    * 长期记忆库：一个作用域一个子目录，一条记忆一个 Markdown 文件，人可读、可手改。
    * 旧版记忆住在 `memory/`（`MEMORY.md` 加 `entries/`），留在原处、不迁移，所以新库另起一个目录。

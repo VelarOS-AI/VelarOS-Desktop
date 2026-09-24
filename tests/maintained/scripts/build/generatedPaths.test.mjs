@@ -14,8 +14,6 @@ test('keeps every repository-generated directory under three root groups', () =>
     electron: 'build/electron',
     buildCache: 'build/cache',
     releaseMetadata: 'artifacts/release-metadata',
-    skills: 'artifacts/skills',
-    mods: 'artifacts/mods',
     desktopRelease: 'artifacts/desktop',
     releaseCandidates: 'artifacts/candidates',
   })

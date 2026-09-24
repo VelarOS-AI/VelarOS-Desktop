@@ -38,7 +38,6 @@ import {
   normalizeBrowserConfig,
   normalizeMemoryConfig,
   normalizeAdvancedRuntimeConfig,
-  normalizeModSettingsShards,
 } from '../../domain/rules/ConfigNormalizeConfig'
 
 /** 依据当前模型目录及产品配置生成运行态快照。 */
@@ -60,7 +59,6 @@ class ConfigNormalizer implements ConfigNormalizerApi {
       system: this.defaultSystemConfig,
       project: DefaultProjectConfig,
       browser: DefaultBrowserConfig,
-      mods: {},
     }
   }
 
@@ -72,14 +70,7 @@ class ConfigNormalizer implements ConfigNormalizerApi {
     const project = normalizeProjectConfig(input.project)
     const browser = normalizeBrowserConfig(input.browser)
 
-    return {
-      chat,
-      system,
-      project,
-      browser,
-      // 原样透传：归一化对 mod 分片的内容零意见，只保证容器存在（见 ConfigStoreShape.mods）。
-      mods: normalizeModSettingsShards(input.mods),
-    }
+    return { chat, system, project, browser }
   }
 
   /** 构造默认聊天配置，并解析 provider 默认模型/baseURL/API Key。 */

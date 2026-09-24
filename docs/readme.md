@@ -23,10 +23,6 @@
 | [package-extraction-map.md](./package-extraction-map.md) | 通用能力进入 Platform 的归属与 intake 门 |
 | [design-principles.md](./design-principles.md) | 新增机制前的收敛判据 |
 | [kernel-evolution-plan.md](./kernel-evolution-plan.md) | Kernel 长期演进方向，不覆盖当前契约 |
-| [mod-architecture-blueprint.md](./mod-architecture-blueprint.md) | Mod manifest、权限、加载、注册点与安全边界 |
-| [mod-integration-guide.md](./mod-integration-guide.md) | 当前有哪些 Mod 接口、内外部怎样接入、能力到什么程度 |
-| [desktop-agent-mod-wiring.md](./desktop-agent-mod-wiring.md) | Desktop Host 如何装配 Mod |
-| [mod-registry-settings-organization.md](./mod-registry-settings-organization.md) | Mods 管理页、设置贡献与内部模块可见性 |
 | [workbench-product-architecture.md](./workbench-product-architecture.md) | 独立 Workbench 与 Desktop 的产品边界 |
 
 ## Agent、上下文与状态

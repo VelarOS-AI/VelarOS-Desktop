@@ -1,5 +1,4 @@
 import { type ComponentPropsWithoutRef, type ReactElement, type ReactNode, useState } from 'react'
-import { areBrowserSiteUrlsEquivalent } from '@mods/browser/renderer/utils/browser/browserAddress.utils'
 import { CaretDownIcon, CaretRightIcon, CheckIcon } from '@phosphor-icons/react'
 import { isEmpty, optionalWhenLazy } from '@velaros-ai/core'
 import { isProjectRootSource } from '@velaros/ipc'
@@ -21,6 +20,7 @@ import {
 } from '@velaros-ai/ui/product/menus/BusinessCascadingMenu'
 
 import { useI18n } from '@/i18n'
+import { areBrowserSiteUrlsEquivalent } from '@utils/workspace/browserAddress.utils'
 
 import {
   getBrowserWorkspaceLabel,

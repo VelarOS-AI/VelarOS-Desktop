@@ -1,5 +1,6 @@
-# Renderer Host
+# Renderer
 
-`src/renderer/src` 只拥有 Desktop App Shell、通用聊天/工作区、注册表、IPC facade、错误边界和公共 UI。
-System、Project、Browser、外部引擎、网页桥、定时任务等产品实现位于 `src/mods/<id>/renderer`，
-由宿主通过 renderer contribution/public entry 装配。
+`src/renderer/src` 是 Desktop 渲染进程：应用外壳、聊天与工作区、设置、IPC facade、错误边界和公共 UI。
+各空间的舞台与专属功能是内置的 feature 目录：`features/system`、`features/project`、`features/browser`、
+`features/memory`，Office 文件预览在 `features/codeViewer/office`。浏览器运行时接回当前 Platform 之前，
+浏览器相关界面按 `BrowserWorkspaceConnected` 统一隐藏。

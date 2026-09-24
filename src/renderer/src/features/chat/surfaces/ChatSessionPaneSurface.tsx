@@ -16,7 +16,6 @@
  * 别把 `ChatSessionPaneCapabilities` 摊平成扁平总线（那正是 `UseChatReturn` 51 成员的老路，§4.1）。
  */
 import { type ReactElement, type ReactNode, type RefObject, useMemo } from 'react'
-import type { BrowserScreenshotDisplayMode } from '@mods/browser/renderer/components/chat/BrowserScreenshotGroup'
 import type {
   ChatSuggestionItem,
   UserActionCard,
@@ -45,6 +44,7 @@ import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'
 import { sideChatScrollNavigatorVisibilityStore } from '@/features/chat/surfaces/chatScrollNavigatorStore'
 import { DesktopConversationComposerPortProvider } from '@/runtime/conversation/DesktopConversationComposerPortProvider'
+import type { BrowserScreenshotDisplayMode } from '@/features/browser/BrowserScreenshotGroup'
 
 type ResolveConfirmationArgs = Parameters<
   NonNullable<ChatConversationPaneProps['onResolveConfirmation']>

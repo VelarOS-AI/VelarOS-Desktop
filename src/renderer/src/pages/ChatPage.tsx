@@ -5,15 +5,6 @@
  * 浏览器、组合器、会话区、会话、执行和调试。
  */
 import { lazy, type ReactElement, Suspense, useEffect, useRef, useState } from 'react'
-import {
-  resolveBrowserLinkWorkspaceAction,
-  shouldOpenBrowserSideChatInitially,
-} from '@mods/browser/renderer/features/chat/browserLinkWorkspaceRouting'
-import { shouldPresentBrowserWorkspaceStage } from '@mods/browser/renderer/features/chat/browserWorkspacePresentation'
-import {
-  DesktopModBrowserWorkspaceSurface,
-  DesktopModChatSessionBoundaries,
-} from '@mods/rendererCatalog'
 import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros/ipc/protocol'
 import type { BrowserScreenshotArtifact } from '@velaros-ai/velaros/browser/contracts'
 import { last, Log, optionalWhenLazy, toNullable } from '@velaros-ai/core'
@@ -22,9 +13,16 @@ import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes
 import { ChatWindow } from '@components/chat/ChatWindow'
 import { readLocalAttachmentFile } from '@hooks/chat/runtime/ipc/chatAttachmentIpcEffects'
 import { useLatest, useMemoizedFn } from '@hooks/generic'
-import { useSpaceRuntimeAvailability } from '@hooks/workspace/useSpaceRuntimeGates'
 import { attachBrowserScreenshotToCurrentComposer } from '@utils/chat/browserScreenshotComposerAttachment.utils'
 import { findWorkspaceRootForPath } from '@utils/workspace/workspacePath.utils'
+import {
+  resolveBrowserLinkWorkspaceAction,
+  shouldOpenBrowserSideChatInitially,
+} from '@/features/browser/browserLinkWorkspaceRouting'
+import {
+  BrowserWorkspaceConnected,
+  shouldPresentBrowserWorkspaceStage,
+} from '@/features/browser/browserWorkspacePresentation'
 import { useChatPageSurface } from '@/features/chat/hooks/useChatPageSurface'
 import { ChatCommandConsoleEntryPoint } from '@/features/chat/surfaces/ChatCommandConsoleEntryPoint'
 import { ChatDebugSplitSurface } from '@/features/chat/surfaces/ChatDebugSplitSurface'
@@ -35,6 +33,11 @@ import {
 } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { rendererIpc } from '@/ipc'
 
+const LazyChatBrowserStageEntryPoint = lazy(async () =>
+  import('@/features/browser/ChatBrowserStageEntryPoint').then((module) => ({
+    default: module.ChatBrowserStageEntryPoint,
+  }))
+)
 const LazyChatDebugPaneSurface = lazy(async () =>
   import('@/features/chat/surfaces/ChatDebugPaneSurface').then((module) => ({
     default: module.ChatDebugPaneSurface,
@@ -61,7 +64,7 @@ interface ChatPageProps {
   onDebugOpenChange?: (open: boolean) => void
 }
 
-function LocalChatPage({
+function ChatPage({
   conversationRefreshKey,
   browserStartPageActive = false,
   agentSurfaceId = null,
@@ -102,9 +105,8 @@ function LocalChatPage({
         attachFiles: composer.attachFiles,
       })
   )
-  const browserModAvailable = useSpaceRuntimeAvailability(WorkspaceSpaceKind.Browser).available
   const isBrowserLayoutActive =
-    browserModAvailable && shouldPresentBrowserWorkspaceStage(session.space)
+    BrowserWorkspaceConnected && shouldPresentBrowserWorkspaceStage(session.space)
   const browserLinkOpenInFlightRef = useRef<Nullable<string>>(null)
   const currentBrowserPageUrlRef = useRef<Nullable<string>>(
     toNullable(browserContext?.url ?? session.browserSiteUrl)
@@ -122,7 +124,7 @@ function LocalChatPage({
       targetUrl: url,
     })
     if (action.kind === 'ignore' || browserLinkOpenInFlightRef.current === action.url) return
-    if (!browserModAvailable) {
+    if (!BrowserWorkspaceConnected) {
       window.open(action.url, '_blank', 'noopener,noreferrer')
       return
     }
@@ -360,7 +362,7 @@ function LocalChatPage({
       <ChatCommandConsoleEntryPoint messages={session.messages} sessionId={session.id} />
       {isBrowserLayoutActive ? (
         <Suspense fallback={<ChatWindow mainPane={workspaceChromeChatPane} />}>
-          <DesktopModBrowserWorkspaceSurface
+          <LazyChatBrowserStageEntryPoint
             key={session.id}
             browserContext={browserContext}
             enterBrowserSite={enterBrowserSite}
@@ -402,14 +404,6 @@ function LocalChatPage({
         <ChatWindow mainPane={workspaceChromeChatPane} />
       )}
     </>
-  )
-}
-
-function ChatPage(props: ChatPageProps): ReactElement {
-  return (
-    <DesktopModChatSessionBoundaries>
-      <LocalChatPage {...props} />
-    </DesktopModChatSessionBoundaries>
   )
 }
 

@@ -29,7 +29,7 @@
 - main / preload / renderer 与 IPC transport（`packages/ipc`）；
 - Desktop 产品状态与各能力 adapter（装配层，不是能力实现）；
 - 产品壳独家解释的 mod `ui` 节（设置分区 / 壳 UI 三轴 / 渲染三档梯，见
-  [desktop-agent-mod-wiring.md](./desktop-agent-mod-wiring.md)）；
+  desktop-agent-mod-wiring.md）；
 - Desktop 自持的架构检查（`packages/arch-guard-velaros`）与聊天页轻量项目侧边栏。
 
 完整 Workbench、Workspace 实现、模型实现、设备工具、Browser、Memory 与 UI 组件源码**均不在

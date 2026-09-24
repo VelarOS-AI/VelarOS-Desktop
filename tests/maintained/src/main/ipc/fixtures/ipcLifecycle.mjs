@@ -542,7 +542,7 @@ if (process.argv[2] === 'desktop-domains') {
     resolve(root, 'src/main/platform/bootstrap/assembly/RendererIntegration.ts')
   )
   const { BrowserWebviewPartitions } = await import(
-    resolve(root, 'src/mods/browser/shared/browserWebviewPartition.ts')
+    resolve(root, 'src/shared/browser/browserWebviewPartition.ts')
   )
   const captures = new Map()
   resolvePermissionSession = (partition) => {

@@ -9,7 +9,6 @@ export * from '../desktopConfigContracts'
 export * from '../desktopHookContracts'
 export type * from '../desktopMemoryContracts'
 // 值导出（领域闭集常量），故非 `export type *`。
-export * from '../desktopModSettingsContracts'
 export type * from '../desktopProjectContracts'
 export type * from '../desktopSpaceContracts'
 export type * from '../desktopSystemContracts'

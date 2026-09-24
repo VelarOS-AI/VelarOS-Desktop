@@ -231,7 +231,6 @@ function createRendererResolveAliases(): AliasOptions {
     { find: '@features', replacement: resolve('src/renderer/src/features') },
     { find: '@pages', replacement: resolve('src/renderer/src/pages') },
     { find: '@styles', replacement: resolve('src/renderer/src/styles') },
-    { find: '@mods', replacement: resolve('src/mods') },
     { find: '@', replacement: resolve('src/renderer/src') },
     { find: '@shared', replacement: resolve('src/shared') },
     { find: /^@velaros\/ipc$/, replacement: resolve('packages/ipc/src/index.ts') },
@@ -303,7 +302,6 @@ export default defineConfig(({ mode }) => {
         alias: {
           '@velaros/ipc': resolve('packages/ipc/src'),
           '@main': resolve('src/main'),
-          '@mods': resolve('src/mods'),
           '@shared': resolve('src/shared'),
         },
       },

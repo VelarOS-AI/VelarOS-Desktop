@@ -8,8 +8,6 @@
  */
 
 import { useEffect, useMemo } from 'react'
-import { shouldPresentBrowserWorkspaceStage } from '@mods/browser/renderer/features/chat/browserWorkspacePresentation'
-import { useChatPageChromeState } from '@mods/browser/renderer/hooks/chat/browser/useChatPageChromeState'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
@@ -20,6 +18,8 @@ import { isEmpty, optionalWhenLazy, toNullable } from '@velaros-ai/core'
 import { useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
 import { useChatPageComposerSurface } from '@/features/chat/hooks/useChatPageComposerSurface'
 import { buildChatManualTestPrompts } from '@/features/chat/models/chatManualTestPrompts'
+import { shouldPresentBrowserWorkspaceStage } from '@/features/browser/browserWorkspacePresentation'
+import { useChatPageChromeState } from '@/features/browser/hooks/useChatPageChromeState'
 
 import type { UseChatPageChatContextSliceResult } from './useChatPageChatContextSlice'
 import type { UseChatPageWorkspaceSliceResult } from './useChatPageWorkspaceSlice'

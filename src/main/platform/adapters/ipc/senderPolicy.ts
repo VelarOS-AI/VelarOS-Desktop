@@ -36,7 +36,6 @@ export const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new S
   IpcChannel.Chat_SaveFolderRegistry,
   IpcChannel.Chat_SaveFolderRegistrySync,
   IpcChannel.Config_Set,
-  IpcChannel.Config_PatchModSettings,
   IpcChannel.Execution_ProvideGuidance,
   IpcChannel.Execution_ProvideInput,
   IpcChannel.Execution_ResolveConfirmation,

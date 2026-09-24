@@ -32,7 +32,6 @@
       "@pages/*": ["./src/renderer/src/pages/*"],
       "@styles/*": ["./src/renderer/src/styles/*"],
       "@/*": ["./src/renderer/src/*"],
-      "@mods/*": ["./src/mods/*"],
       "@shared/*": ["./src/shared/*"],
       // @velaros-ai/* 由 VelarOS-Platform 单版本火车统一发版，只从 GitHub Packages 安装，
       // 走 node_modules dist+types 解析，不切换到 sibling Platform 源码。@velaros-ai/core

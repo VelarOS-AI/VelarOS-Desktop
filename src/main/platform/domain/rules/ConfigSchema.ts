@@ -1,11 +1,6 @@
 import { IpcChannel, ConfigKey, type IpcRequestChannel } from '@velaros/ipc'
 import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
-import {
-  LooseRecordSchema,
-  EmptyArgsSchema,
-  single,
-  tuple,
-} from '../../adapters/ipc/schemaPrimitives'
+import { LooseRecordSchema, tuple } from '../../adapters/ipc/schemaPrimitives'
 
 import { BrowserAutomationModes, BrowserSearchEngineIds } from '@velaros-ai/velaros/browser/contracts'
 import { z } from 'zod'
@@ -154,35 +149,12 @@ const PersistedSystemConfigSchema = z.looseObject({
   mcpServers: z.array(PersistedMcpServerConfigSchema).optional().catch(undefined),
 })
 
-/**
- * mod 设置值分片：`mods.<modId>.<key>`（蓝图 §3.5 修订第 4 条）。
- *
- * 值刻意留 `z.unknown()`——**不在持久层做类型收敛**：
- *  - 停用 / 卸载后按 §3.7 走 orphaned-but-preserved，字段声明消失了值也**不得被写回抹掉**；
- *  - 字段类型改版（toggle→select）时旧值同样要保住，等用户或迁移器处置。
- * 类型归一由读取它的设置分区在取值那一刻做。
- * 每个 mod 一格 record：一个 mod 的分片坏掉不牵连别的 mod。
- */
-const PersistedModSettingsShardSchema = z
-  .record(z.string(), z.unknown())
-  .optional()
-  .catch(undefined)
-
 /** 完整 settings 文件 schema。 */
 export const PersistedConfigStoreSchema = z.looseObject({
   chat: PersistedChatConfigSchema.optional(),
   system: PersistedSystemConfigSchema.optional(),
   project: PersistedProjectConfigSchema.optional(),
   browser: PersistedBrowserConfigSchema.optional(),
-  // 分片容器：per-mod 命名空间，避免单体 schema 成为跨 mod 共改热点。
-  mods: z.record(z.string(), PersistedModSettingsShardSchema).optional().catch(undefined),
-})
-
-export const ModSettingValueSchema = z.union([z.boolean(), z.string(), z.number().finite()])
-
-export const ModSettingsPatchRequestSchema = z.object({
-  modId: z.string().trim().min(1),
-  values: z.record(z.string().min(1), ModSettingValueSchema),
 })
 
 export const ConfigKeySchema = z.enum([
@@ -194,6 +166,4 @@ export const ConfigKeySchema = z.enum([
 
 export const ConfigIpcRequestArgSchemas = {
   [IpcChannel.Config_Set]: tuple([ConfigKeySchema, LooseRecordSchema]),
-  [IpcChannel.Config_GetModSettings]: EmptyArgsSchema,
-  [IpcChannel.Config_PatchModSettings]: single(ModSettingsPatchRequestSchema),
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>

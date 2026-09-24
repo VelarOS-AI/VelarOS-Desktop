@@ -1,14 +1,8 @@
-import { isBlank, Log } from '@velaros-ai/core'
+import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ChatProviderId, ModelProviderCollectionApi } from '@velaros-ai/model'
 
-import type {
-  DesktopBrowserConfig,
-  DesktopProjectConfig,
-  ModSettingsValuesByMod,
-  ModSettingValue,
-  SystemConfig,
-} from '@velaros/ipc'
+import type { DesktopBrowserConfig, DesktopProjectConfig, SystemConfig } from '@velaros/ipc'
 import type { ChatConfig } from '@velaros/ipc'
 import { type AppConfigMap, ConfigKey, type ConfigKeyValue } from '@velaros/ipc'
 import { isDesktopModelProviderPresetSupported } from '@shared/model/DesktopModelCatalog'
@@ -41,12 +35,6 @@ export interface ConfigServiceApi {
   selectChatProviderDefault(provider: ChatProviderId, model?: string): void
   getConfigByKeyPublic(key: string): AppConfigMap[ConfigKeyValue]
   setConfigByKeyPublic(key: string, value: unknown): void
-  getModSettings(): ModSettingsValuesByMod
-  readModSettings(modId: string): Readonly<Record<string, unknown>>
-  patchModSettings(
-    modId: string,
-    values: Readonly<Record<string, ModSettingValue>>
-  ): ModSettingsValuesByMod
 }
 
 class ConfigService implements ConfigServiceApi {
@@ -195,50 +183,6 @@ class ConfigService implements ConfigServiceApi {
     this.getConfigBinding(key).set(value)
 
     this.log.info('config saved', { key })
-  }
-
-  /** mod 设置值全量分片（`mods.<modId>.*`），原样保真。 */
-  public getModSettings(): ModSettingsValuesByMod {
-    return this.configStore.store.mods
-  }
-
-  /**
-   * 单个 mod 的设置分片只读快照——`ui.settings` 贡献轴的**运行态读出口**。
-   *
-   * 在这条方法出现之前，`mods.<modId>.*` 只有设置页自己读得回来：用户拨动一个 mod 声明的开关，
-   * 值确实落了盘，然后没有任何运行态读者。装配层把本方法包成 `DesktopAgentModSettingsPort`
-   * 交给 mod 投影落点，闭环才成立。
-   *
-   * **现取现用不缓存**：调用方每次都拿到当下的值，因此不需要额外的 change 事件，也不会出现
-   * 「设置页显示 A、运行态用着 B」的分叉。
-   */
-  public readModSettings(modId: string): Readonly<Record<string, unknown>> {
-    return this.configStore.store.mods[modId.trim()] ?? {}
-  }
-
-  /**
-   * 只合并进一个 mod 的分片，其余 mod 一字不动。
-   *
-   * 为什么不复用 chat/system 那种整块替换：那是单 owner 的大对象，而 `mods` 是多 owner
-   * 共享容器——整块写会让两个设置区的并发保存互相覆盖。分片写是这条通道存在的全部理由。
-   * 同一 mod 内也是**合并**而非替换：调用方只传它改动的键，声明里其余字段的既有值（含
-   * 已被移除字段的孤儿值）都留着。
-   */
-  public patchModSettings(
-    modId: string,
-    values: Readonly<Record<string, ModSettingValue>>
-  ): ModSettingsValuesByMod {
-    const trimmedId = modId.trim()
-    if (isBlank(trimmedId)) throw new AppError('VALIDATION', 'mod id 不能为空')
-
-    const store = this.configStore.store
-    const mods: Record<string, Readonly<Record<string, unknown>>> = {
-      ...store.mods,
-      [trimmedId]: { ...store.mods[trimmedId], ...values },
-    }
-    this.writeStore({ ...store, mods })
-    this.log.info('mod settings saved', { modId: trimmedId, keys: Object.keys(values) })
-    return mods
   }
 
   private getConfigBinding(key: string): ConfigBinding {

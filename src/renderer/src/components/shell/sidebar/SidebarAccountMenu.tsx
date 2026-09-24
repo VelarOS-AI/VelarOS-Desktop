@@ -1,5 +1,4 @@
 import { type CSSProperties, type ReactElement, useEffect, useRef, useState } from 'react'
-import { DesktopModSidebarAccountFooterSlots } from '@mods/rendererCatalog'
 import {
   ArchiveIcon,
   ArrowClockwiseIcon,
@@ -196,7 +195,6 @@ export function SidebarAccountMenu({
           )}
         </nav>
       </AnchoredPopover>
-      <DesktopModSidebarAccountFooterSlots />
       {updateVisible && (
         <BubbleTooltip content={updateLabel} ariaLabel={updateLabel} side="top" sideOffset={7}>
           <button

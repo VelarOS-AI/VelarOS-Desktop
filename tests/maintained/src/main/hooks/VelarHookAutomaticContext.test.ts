@@ -178,8 +178,8 @@ void test('closed runtime gates return an explained rejection', async () => {
     resolveSendTargetSpaceAvailability: async () => ({
       space: 'browser',
       available: false,
-      reasonCode: 'mod-disconnected',
-      reason: 'not connected',
+      reasonCode: 'not-connected',
+      reason: 'it is not connected to the current Platform yet, so it cannot run.',
     }),
   })
   const result = await f.gateway.execute({

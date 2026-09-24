@@ -1,21 +1,10 @@
 import { isString } from '@velaros-ai/core'
 
-import {
-  isDebugOnlySettingsTabRoute,
-  isSettingsTabRouteId,
-  type SettingsTabRouteId,
-  SettingsTabRouteIds,
-} from '@velaros/ipc'
+import { isSettingsTabRouteId, type SettingsTabRouteId, SettingsTabRouteIds } from '@velaros/ipc'
 
 import type { MessageKey } from '@/i18n'
 
 export type SettingsTab = SettingsTabRouteId
-
-interface SettingsTabRouteDefinitionBase {
-  value: SettingsTab
-  labelKey: MessageKey
-  debugOnly: boolean
-}
 
 /**
  * tab → 标签键。
@@ -29,49 +18,19 @@ const SettingsTabLabelKeys = {
   permissions: 'settings.tabPermissions',
   model: 'settings.tabModel',
   memory: 'settings.tabMemory',
-  extensions: 'settings.tabExtensions',
 } as const satisfies Record<SettingsTab, MessageKey>
 
-export const SettingsTabRouteDefinitions: readonly SettingsTabRouteDefinitionBase[] =
-  SettingsTabRouteIds.map((value) => ({
-    value,
-    labelKey: SettingsTabLabelKeys[value],
-    debugOnly: isDebugOnlySettingsTabRoute(value),
-  }))
+export const SettingsTabRouteDefinitions: readonly { value: SettingsTab; labelKey: MessageKey }[] =
+  SettingsTabRouteIds.map((value) => ({ value, labelKey: SettingsTabLabelKeys[value] }))
 
 export const DefaultSettingsTab = 'preferences' satisfies SettingsTab
 
-/** 领域闭集（= tab 值清单），供设置分区注册表校验声明领域。 */
-export const SettingsDomainOrder = SettingsTabRouteDefinitions.map(
-  (definition) => definition.value
-) as readonly SettingsTab[]
-
-/**
- * 允许零注册分区的领域。
- *
- * 官方 Mod 领域只有对应 Mod 激活后才物化分区，通用扩展领域也只在激活
- * Mod 投入设置声明时出现，不保留空壳页签。
- *
- * 其余领域为空即 builtin 分区漏注册，注册表仍会当场抛错而不是渲染一个空白 tab。
- */
-const ConditionalSettingsDomains = [
-  'memory',
-  'extensions',
-] as const satisfies readonly SettingsTab[]
-
-export const SettingsDomainsAllowedEmpty: readonly SettingsTab[] = ConditionalSettingsDomains
-
-interface SettingsFocusTargetDefinitionBase {
-  value: string
-  tab: SettingsTab
-}
-
-export const SettingsFocusTargetDefinitions = [
+const SettingsFocusTargetDefinitions = [
   {
     value: 'provider',
     tab: 'model',
   },
-] as const satisfies readonly SettingsFocusTargetDefinitionBase[]
+] as const satisfies readonly { value: string; tab: SettingsTab }[]
 
 export type SettingsFocusTarget = (typeof SettingsFocusTargetDefinitions)[number]['value']
 

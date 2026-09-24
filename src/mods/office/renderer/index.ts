@@ -1,1 +1,0 @@
-export { OfficeRendererContribution } from './contribution'

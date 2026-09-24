@@ -1,4 +1,3 @@
-import { normalizeBrowserDisplayUrl } from '@mods/browser/renderer/utils/browser/browserAddress.utils'
 import type {
   ChatMessage,
   ChatPromptFeatureId,
@@ -18,6 +17,7 @@ import {
   isSiteBoundSpace,
 } from '@components/business/workspace/workspaceSpaceDescriptors'
 import type { ChatFolder, ChatRuntimeState, ChatSession } from '@hooks/chat'
+import { normalizeBrowserDisplayUrl } from '@utils/workspace/browserAddress.utils'
 
 let msgCounter = 0
 let traceCounter = 0

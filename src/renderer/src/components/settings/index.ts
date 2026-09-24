@@ -1,5 +1,4 @@
 export * from './layout/SettingsTabsFrame'
 export * from './model/ModelSettingsSection'
-export * from './registry'
 export * from './sections/PermissionsSettingsSection'
 export * from './sections/PreferencesSettingsSection'

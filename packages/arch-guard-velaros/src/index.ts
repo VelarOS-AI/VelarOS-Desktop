@@ -230,7 +230,6 @@ export { VelarosPaths, velarosPlugin }
 export {
   architectureChecks,
   browserCompositionBoundary,
-  capabilityOwnershipBoundary,
   memoryProductBoundary,
   modelProviderBindings,
   rendererPortablePackageBoundary,

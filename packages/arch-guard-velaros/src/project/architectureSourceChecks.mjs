@@ -91,7 +91,6 @@ const RENDERER_ROOT_BARREL_IMPORTS = new Set([
   '@/components',
   '@/features',
   '@/hooks',
-  '@/mods',
   '@/pages',
   '@/shared',
   '@/styles',
@@ -100,7 +99,6 @@ const RENDERER_ROOT_BARREL_IMPORTS = new Set([
   '@components',
   '@features',
   '@hooks',
-  '@mods',
   '@pages',
   '@shared',
   '@styles',
@@ -145,12 +143,7 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
 const NODE_FILE_SYSTEM_IMPORTS = new Set(['fs', 'fs/promises', 'node:fs', 'node:fs/promises'])
 
 function isRendererRuntimeSource(file) {
-  const normalizedFile = normalizePathSeparators(file)
-  return (
-    normalizedFile.includes('/src/renderer/src/') ||
-    /\/src\/mods\/[^/]+\/renderer\//.test(normalizedFile) ||
-    normalizedFile.endsWith('/src/mods/rendererCatalog.tsx')
-  )
+  return normalizePathSeparators(file).includes('/src/renderer/src/')
 }
 
 function runtimeModuleResolutionKeys(file) {
@@ -159,13 +152,6 @@ function runtimeModuleResolutionKeys(file) {
   return basename(withoutExtension) === 'index'
     ? [withoutExtension, dirname(withoutExtension)]
     : [withoutExtension]
-}
-
-function resolveRendererRuntimeImport(file, specifier) {
-  if (specifier === '@mods') return resolve(ROOT_DIR, 'src/mods')
-  if (specifier.startsWith('@mods/'))
-    return resolve(ROOT_DIR, 'src/mods', specifier.slice('@mods/'.length))
-  return resolveImport(file, specifier)
 }
 
 function extractRuntimeImports(file, source) {
@@ -218,7 +204,7 @@ function findRendererRuntimeImportCycles(sourceFiles) {
   const graph = new Map()
   for (const file of rendererFiles) {
     const dependencies = extractRuntimeImports(file, readFileSync(file, 'utf-8'))
-      .map((specifier) => resolveRendererRuntimeImport(file, specifier))
+      .map((specifier) => resolveImport(file, specifier))
       .map((resolvedImport) => moduleFileByKey.get(resolvedImport))
       .filter(Boolean)
     graph.set(file, [...new Set(dependencies)])
@@ -301,9 +287,6 @@ function checkNonIndexReExportShims(file, source, report) {
   if (isIndexSourceFile(file)) return
 
   const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
-  // Mod identity 是 renderer/main 都可消费的环境中立窄入口；部分能力身份直接由 Platform
-  // composition 拥有，因此这里允许动态枚举出的任意 Mod 使用纯 re-export，而不是逐个加白名单。
-  if (/^src\/mods\/[^/]+\/identity\.ts$/.test(relativeFile)) return
   if (ALLOWED_NON_INDEX_REEXPORT_SHIMS.has(relativeFile)) return
 
   if (!isPureReExportSource(source)) return
@@ -367,10 +350,8 @@ function checkRedundantStringOptionalFallback(file, source, report) {
 }
 
 function checkRendererCanonicalImports(file, source, imports, sourceLayer, report) {
+  if (sourceLayer !== 'renderer') return
   const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
-  const isRendererSource =
-    sourceLayer === 'renderer' || /^src\/mods\/[^/]+\/renderer\//.test(relativeFile)
-  if (!isRendererSource) return
 
   const canonicalSection = report.section('Renderer canonical imports')
 
@@ -386,8 +367,6 @@ function checkRendererCanonicalImports(file, source, imports, sourceLayer, repor
       )
     }
   }
-
-  if (sourceLayer !== 'renderer') return
 
   if (
     new RegExp(

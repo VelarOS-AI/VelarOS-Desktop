@@ -1,5 +1,4 @@
 import { type ReactElement } from 'react'
-import { notifyDesktopModsLeavingCustomSession } from '@mods/rendererCatalog'
 import { optionalWhenLazy } from '@velaros-ai/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Divider } from '@velaros-ai/ui/primitives/layout/Divider'
@@ -48,10 +47,6 @@ interface SidebarProps {
 
 const cx = StyleUtils.bindCx(styles)
 
-function notifyLeavingCustomSession(): void {
-  notifyDesktopModsLeavingCustomSession()
-}
-
 export function Sidebar({ control, pageGateContext }: SidebarProps): ReactElement {
   const { activePageId, onNavigate, collapsed, onToggleSidebar, onShowBrowserStartPage } = control
   const visibleNavigationPages = getVisibleNavigationPageDefinitions(pageGateContext)
@@ -84,7 +79,6 @@ export function Sidebar({ control, pageGateContext }: SidebarProps): ReactElemen
     routeToDefaultPage()
   }
   const navigateToPage = (pageId: PageId): void => {
-    notifyLeavingCustomSession()
     const pageDefinition = getPageDefinition(pageId)
 
     if (!isPageVisible(pageDefinition, pageGateContext)) {
@@ -126,7 +120,6 @@ export function Sidebar({ control, pageGateContext }: SidebarProps): ReactElemen
   const sessionListActions = {
     onNavigateChat: () => routeToSessionKind('chat'),
     onStartNewFolder: (): string => {
-      notifyLeavingCustomSession()
       const kind = resolveSidebarNewSessionKind({
         requestedKind: activeSessionKind ?? 'chat',
       })
@@ -135,7 +128,6 @@ export function Sidebar({ control, pageGateContext }: SidebarProps): ReactElemen
       return folderId
     },
     onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind): void => {
-      notifyLeavingCustomSession()
       const projectOptions = optionalWhenLazy(isRootBoundSpace(space), () => ({
         deferProjectBinding: true,
         forceNew: true,
@@ -152,7 +144,6 @@ export function Sidebar({ control, pageGateContext }: SidebarProps): ReactElemen
     onSetFolderPinned: chatSessionList.setSidebarFolderPinned,
     onSetSessionPinned: chatSessionList.setSidebarFolderMemberPinned,
     onSelectSession: (sessionId: string, memberSessionId?: LooseOptional<string>): void => {
-      notifyLeavingCustomSession()
       chatSessionList.selectSession(sessionId, memberSessionId)
     },
     onArchiveFolder: chatSessionList.archiveSession,

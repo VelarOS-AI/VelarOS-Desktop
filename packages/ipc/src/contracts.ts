@@ -132,8 +132,6 @@ import type {
   DesktopSpaceOverview,
   DesktopUpdateChannel,
   DesktopUpdatePolicy,
-  ModSettingsPatchRequest,
-  ModSettingsValuesByMod,
   OnboardingGuideCommandEvent,
   SystemBackgroundTasksChangedEvent,
   SystemLocalAttachmentFileRequest,
@@ -379,11 +377,6 @@ export type IpcRequestContracts = {
   [IpcChannel.Config_Set]: IpcRequestContract<
     [key: ConfigKeyValue, value: AppConfigMap[ConfigKeyValue]],
     Result<void>
-  >
-  [IpcChannel.Config_GetModSettings]: IpcRequestContract<void, Result<ModSettingsValuesByMod>>
-  [IpcChannel.Config_PatchModSettings]: IpcRequestContract<
-    ModSettingsPatchRequest,
-    Result<ModSettingsValuesByMod>
   >
 
   [IpcChannel.Memory_ListScopes]: IpcRequestContract<void, Result<MemoryScopeSummary[]>>

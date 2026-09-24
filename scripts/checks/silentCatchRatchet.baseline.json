@@ -30,23 +30,20 @@
     "src/main/platform/infrastructure/native/AccountDevice.ts": {
       "escapeComment": 2
     },
-    "src/mods/browser/renderer/hooks/chat/browser/useBrowserPageStageActions.ts": {
-      "emptyCatchBlock": 4
-    },
-    "src/mods/browser/renderer/hooks/chat/browser/useBrowserUserScriptsPanel.ts": {
-      "escapeComment": 1
-    },
-    "src/mods/browser/renderer/utils/browser/browserAddress.utils.ts": {
-      "escapeComment": 4
-    },
-    "src/mods/project/renderer/features/chat/ChatProjectWorkspaceStage.tsx": {
-      "escapeComment": 1
-    },
     "src/renderer/src/components/debug/panel/DebugNetworkRow.tsx": {
       "escapeComment": 1
     },
     "src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts": {
       "escapeComment": 5
+    },
+    "src/renderer/src/features/browser/hooks/useBrowserPageStageActions.ts": {
+      "emptyCatchBlock": 4
+    },
+    "src/renderer/src/features/browser/hooks/useBrowserUserScriptsPanel.ts": {
+      "escapeComment": 1
+    },
+    "src/renderer/src/features/project/ChatProjectWorkspaceStage.tsx": {
+      "escapeComment": 1
     },
     "src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatGatewayBridges.ts": {
       "escapeComment": 2
@@ -71,6 +68,9 @@
     },
     "src/renderer/src/utils/debug/runtimeInspectionBuffer.ts": {
       "escapeComment": 1
+    },
+    "src/renderer/src/utils/workspace/browserAddress.utils.ts": {
+      "escapeComment": 4
     }
   }
 }

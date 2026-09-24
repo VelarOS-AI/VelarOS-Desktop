@@ -6,11 +6,12 @@
  *   └─ useChatBrowserWorkspaceSurface   → useBrowserPageStage
  */
 
+import { toNullable } from '@velaros-ai/core'
+
 import {
   type ChatBrowserWorkspaceSurfaceModel,
   useChatBrowserWorkspaceSurface,
-} from '@mods/browser/renderer/hooks/chat/browser/useChatBrowserWorkspaceSurface'
-import { toNullable } from '@velaros-ai/core'
+} from '@/features/browser/hooks/useChatBrowserWorkspaceSurface'
 
 import {
   useChatPageWorkspaceSlice,

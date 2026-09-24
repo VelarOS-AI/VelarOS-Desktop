@@ -19,15 +19,11 @@ import {
   RENDERER_PAGE_TYPES_FILE,
   RENDERER_PAGES_CONFIG_FILE,
   RENDERER_PAGES_DIR,
-  RENDERER_SETTINGS_PAGE_FILE,
-  RENDERER_SETTINGS_PAGE_TABS_FILE,
-  RENDERER_SETTINGS_ROUTE_GUARDS_FILE,
   RENDERER_SIDEBAR_FILE,
   RENDERER_SIDEBAR_NAVIGATION_FILE,
   RENDERER_TOOL_CALL_BLOCK_FILE,
   RENDERER_TOOL_RENDER_REGISTRATIONS_DIR,
   RENDERER_TOOL_RENDERS_DIR,
-  SRC_DIR,
 } from './architecturePaths.mjs'
 
 function checkToolRenderRegistry(context, report) {
@@ -122,10 +118,6 @@ function checkRendererPageRegistry(report) {
   const rendererPageDefinitionsSource = existsSync(rendererPageDefinitionsFile)
     ? readFileSync(rendererPageDefinitionsFile, 'utf-8')
     : ''
-  const rendererModCatalogSource = readFileSync(
-    resolve(SRC_DIR, 'mods/rendererCatalog.tsx'),
-    'utf-8'
-  )
   const hostTasksPageSource = readFileSync(resolve(RENDERER_PAGES_DIR, 'TasksPage.tsx'), 'utf-8')
   const rendererPageRegistrationFiles = collectFilesIfExists(RENDERER_PAGES_DIR, new Set(['.tsx']))
     .filter((file) => file.endsWith('.page.tsx'))
@@ -139,16 +131,6 @@ function checkRendererPageRegistry(report) {
   ) {
     pageSection.add(
       'pages/registry/pageRegistry.tsx 必须消费 pages/registry/pageDefinitions.tsx，并暴露路由与侧栏辅助方法。'
-    )
-  }
-
-  if (
-    !rendererPageTypesSource.includes('ownerModId') ||
-    !rendererPageTypesSource.includes('isModConnected') ||
-    !rendererModCatalogSource.includes('pages.map((page) => ({ ...page, ownerModId: modId }))')
-  ) {
-    pageSection.add(
-      'Mod 页面必须由 renderer catalog 自动注入 ownerModId，并由统一页面门禁按接入名单控制；侧边栏与路由不得各自维护 Mod 特判。'
     )
   }
 
@@ -233,66 +215,6 @@ function checkRendererPageRegistry(report) {
   }
 }
 
-function checkSettingsPageRegistry(report) {
-  const settingsSection = report.section('Settings page registry')
-  const rendererSettingsPageSource = readFileSync(RENDERER_SETTINGS_PAGE_FILE, 'utf-8')
-  const rendererSettingsPageTabsSource = readFileSync(RENDERER_SETTINGS_PAGE_TABS_FILE, 'utf-8')
-  const rendererSettingsRouteGuardsSource = readFileSync(
-    RENDERER_SETTINGS_ROUTE_GUARDS_FILE,
-    'utf-8'
-  )
-
-  if (
-    !rendererSettingsPageTabsSource.includes('SettingsTabDefinitions') ||
-    !rendererSettingsPageTabsSource.includes('SettingsFocusTargetDefinitions') ||
-    !rendererSettingsPageTabsSource.includes('getSettingsFocusElement')
-  ) {
-    settingsSection.add(
-      'pages/registry/settingsPageTabs.tsx 必须作为设置页 tab、focus、label、可见性和渲染器的单一注册表。'
-    )
-  }
-
-  // 蓝图 §3.5(2026-07-29 实施细则修订第 3 条)：tab 内容从「一 tab 一渲染器」改为
-  // **分区注册表收集**——builtin 与 mod 贡献同一机制，一个 tab 渲染 N 条分区。
-  // 因此这里要的不再是 `definition.render`，而是「按注册表逐条分区渲染」。
-  if (
-    !rendererSettingsPageSource.includes('getVisibleSettingsTabDefinitions') ||
-    !rendererSettingsPageSource.includes('definition.contributions') ||
-    !rendererSettingsPageSource.includes('contribution.render')
-  ) {
-    settingsSection.add(
-      'SettingsPage 必须根据 pages/registry/settingsPageTabs.tsx 的定义逐条渲染注册表分区。'
-    )
-  }
-
-  // 逐分区错误边界（§3.4 / §十 10.1 铁律 3）：一个 mod 的坏设置区不许把整页设置炸成白屏。
-  if (!rendererSettingsPageSource.includes('RenderErrorBoundary')) {
-    settingsSection.add('SettingsPage 必须给每条设置分区包错误边界，防止单个 mod 贡献拖垮整页。')
-  }
-
-  if (
-    /export\s+type\s+SettingsTab\s*=/.test(rendererSettingsPageSource) ||
-    /\bconst\s+tabs\s*=\s*\[/.test(rendererSettingsPageSource)
-  ) {
-    settingsSection.add(
-      'SettingsPage 不得重新声明 SettingsTab 或硬编码 tabs 数组；请改 pages/registry/settingsPageTabs.tsx。'
-    )
-  }
-
-  const settingsRouteGuardsUseRouteRegistry =
-    rendererSettingsRouteGuardsSource.includes("from '@/pages/registry/settingsPageTabs'") ||
-    rendererSettingsRouteGuardsSource.includes("from '@/pages/registry/settingsRouteContract'")
-
-  if (
-    /value\s*===\s*['"]/.test(rendererSettingsRouteGuardsSource) ||
-    !settingsRouteGuardsUseRouteRegistry
-  ) {
-    settingsSection.add(
-      'settingsRouteGuards 必须从 pages/registry/settingsPageTabs.tsx 或纯 settingsRouteContract 转出守卫，不得重复 tab/focus 字面量。'
-    )
-  }
-}
-
 function checkBusinessComponentCatalog(report) {
   const businessSection = report.section('Business component catalog')
   const businessCatalogSource = readFileSync(RENDERER_BUSINESS_COMPONENT_CATALOG_FILE, 'utf-8')
@@ -361,7 +283,6 @@ function checkRendererRegistries(context, report) {
   checkToolRenderRegistry(context, report)
   checkPromptFeatureManifests(report)
   checkRendererPageRegistry(report)
-  checkSettingsPageRegistry(report)
   checkBusinessComponentCatalog(report)
 }
 

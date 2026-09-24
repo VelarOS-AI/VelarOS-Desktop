@@ -31,10 +31,10 @@ function fixture(t: TestContext) {
 test('configuration uses real files, atomic snapshots and private file permissions', (t) => {
   const f = fixture(t)
   const first = f.store.store
-  first.mods = { 'fixture.mod': { keep: 'value' } }
+  first.project.git.githubToken = 'value'
   f.store.writeStore(first)
-  first.mods = { 'fixture.mod': { keep: 'mutated elsewhere' } }
-  assert.deepEqual(f.store.store.mods, { 'fixture.mod': { keep: 'value' } })
+  first.project.git.githubToken = 'mutated elsewhere'
+  assert.equal(f.store.store.project.git.githubToken, 'value')
   const disk = f.read()
   disk.project.git.githubToken = 'manual-edit'
   writeFileSync(f.filePath, JSON.stringify(disk))

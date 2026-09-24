@@ -94,13 +94,16 @@ const VelarosCanonicalCoreDirectImports: Readonly<Record<string, string>> =
   buildSharedCoreDirectImportMap()
 
 const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
+  // 浏览器 webview 分区登记与视口设备语义：主进程装权限基线、渲染层挂 webview 共用同一份。
+  'browser/browserViewport.ts',
+  'browser/browserWebviewPartition.ts',
   'bun-test.d.ts',
   'capabilities/DesktopCapabilityScopeDescriptors.ts',
   'capabilities/DesktopCapabilityScopes.ts',
   'capabilities/DesktopPromptFeatures.ts',
   'capabilities/DesktopResidentTools.ts',
-  // 空间「此刻能不能干活」的运行期门判定：判据是 Desktop 空间 descriptor 的 runtimeGate
-  // 声明 + 宿主产品服务（mod 装载报告 / 系统设置开关），全是 app 私有语义，core 无对应物。
+  // 空间「此刻能不能干活」的运行期门判定：判据是 Desktop 空间 descriptor 的 connected 声明，
+  // 全是 app 私有语义，core 无对应物。
   'capabilities/DesktopSpaceRuntimeGates.ts',
   'capabilities/DesktopToolCategoryOverrides.ts',
   'capabilities/DesktopToolSpacePolicy.ts',
@@ -299,16 +302,9 @@ const VelarosCodeStyleSkipPatterns: readonly string[] = [
   '^packages/core/src/typeGuards\\.ts$',
 ]
 
-/**
- * 单属性条件对象展开门的扫描面：全部产品源码根。
- *
- * 通用 runtime 根停在模块化改造前的布局（main / preload / renderer / shared），mods 等后来的
- * 产品源码不进通用 code-style 族；这条门单独放宽到全部产品根——同一种写法在一处被禁、在另一处
- * 放行，等于没禁。
- */
+/** 单属性条件对象展开门的扫描面：全部产品源码根（runtime 根之外再加 IPC 契约包）。 */
 const VelarosSinglePropertyConditionalSpreadRoots: readonly string[] = [
   ...VelarosCodeStyleRuntimeRoots,
-  'src/mods/',
   'packages/ipc/src/',
 ]
 

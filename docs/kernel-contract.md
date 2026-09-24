@@ -725,7 +725,7 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
   （与 `mod-architecture-blueprint` §3.5「不给普通用户强加 mod 心智」同一裁决）。
   **设置页同轴 mod 化（2026-07-29 用户裁决）**：mod 经 `ui` 节的 `ui.settings` 声明式贡献设置、
   由**产品壳**解析（不进通用协议）、**装了才出现**、停用后设置值 orphaned-but-preserved；细则见
-  [`mod-architecture-blueprint` §3.5 2026-07-29 修订](./mod-architecture-blueprint.md#35-设置页--mod-注册表v2-缓和用户心智)。
+  `mod-architecture-blueprint` §3.5 2026-07-29 修订。
 - **为什么**：五套并行扩展系统 = 五份发现/校验/信任级/生命周期/孤儿语义，每加一个能力域成本 ×5，
   且五份安全门里最弱的那份决定实际安全水位。
 
@@ -820,7 +820,7 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
 > Dream 消化器 / TreeDiff 版本化投影 / 可证明擦除 / BYO-Model 端口）**一条未改**；本节只回答
 > 「记忆后端住在哪、怎么装、装几个、卸载时数据怎么办」。
 > **落到 mod 龙骨的档位表、叠加语义与实施批次**见
-> [mod-architecture-blueprint.md §九](./mod-architecture-blueprint.md#九记忆后端-mod2026-07-29-判决)。
+> mod-architecture-blueprint.md §九。
 > **边界**：本节只写裁决与边界，不写实现。
 
 - **裁决一 —— 契约层只留窄记忆端口，零实现假设**：契约面 = §7 三端口 + §8 六动词面这一**动词
@@ -875,7 +875,7 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
 （Agent capability protocol，不进 Kernel protocol），**渲染**走壳的三档梯——两者是正交的两条缝。
 
 判决全文、词表与真实代码对照、槽位清单与实施波次见
-[mod-architecture-blueprint.md §十](./mod-architecture-blueprint.md#十壳-ui-贡献轴族2026-07-29-判决)。
+mod-architecture-blueprint.md §十。
 
 ---
 

@@ -30,7 +30,7 @@ test('invalid Hook command reports a dotted nested field path', () => {
 
 function fixture(t: TestContext) {
   let current = true
-  let available = true
+  let space: 'system' | 'browser' = 'system'
   const authorization = {
     assertCurrent: () => {
       if (!current) throw new Error('revoked')
@@ -85,7 +85,7 @@ function fixture(t: TestContext) {
       },
     },
     sessions: {
-      resolveHookSessionSpace: async () => 'browser',
+      resolveHookSessionSpace: async () => space,
       handleLoadSessionTranscript: async () => {
         throw new Error('unused transcript')
       },
@@ -154,7 +154,6 @@ function fixture(t: TestContext) {
     },
     runtime: { listEvents: () => ({ events: [], nextSequence: 1, droppedBeforeSequence: 0 }) },
     delivery,
-    spaceRuntimeGateProbes: { isDesktopModConnected: () => available },
     resolveWindow: () => window,
     abort: async () => ({ aborted: true }),
   }
@@ -170,8 +169,8 @@ function fixture(t: TestContext) {
     revoke: () => {
       current = false
     },
-    disable: () => {
-      available = false
+    moveToDisconnectedSpace: () => {
+      space = 'browser'
     },
   }
 }
@@ -306,10 +305,10 @@ test('send uses real admission receipt and deduplicates repeated command ids', a
   assert.equal(f.calls.filter((call) => call.kind === IpcChannel.Chat_HookSendTask).length, 1)
 })
 
-test('a space disabled while focusing cannot receive a task after the old gate passed', async (t) => {
+test('a session that moves to a disconnected space while focusing cannot receive the task', async (t) => {
   const f = fixture(t)
   f.options.windows.focus = async () => {
-    f.disable()
+    f.moveToDisconnectedSpace()
     return { window: f.window, surface: 'chat' }
   }
   await assert.rejects(

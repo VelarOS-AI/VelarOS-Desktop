@@ -19,7 +19,7 @@ function ruleBodies(styles: string, selector: string): string[] {
 }
 
 const BrowserStageStyles =
-  'src/mods/browser/renderer/styles/components/chat/browser/workspace/BrowserWorkspaceStage.module.css'
+  'src/renderer/src/features/browser/workspace/BrowserWorkspaceStage.module.css'
 const SharedConversation = 'node_modules/@velaros-ai/ui/dist/conversation'
 
 void describe('shared stylesheet cascade decisions', () => {
@@ -52,9 +52,7 @@ void describe('shared stylesheet cascade decisions', () => {
 
   void test('leaves the browser chrome button metrics to the button primitives', () => {
     const stage = readSource(BrowserStageStyles)
-    const picker = readSource(
-      'src/mods/browser/renderer/styles/components/chat/browser/browserComposerButton.module.css'
-    )
+    const picker = readSource('src/renderer/src/features/browser/browserComposerButton.module.css')
 
     // 这些按钮一直显示的是共享原语的尺寸、圆角、边框、默认配色与过渡；类里不再写一套从未生效的。
     const primitiveOwned =

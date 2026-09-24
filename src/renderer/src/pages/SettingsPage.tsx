@@ -2,32 +2,51 @@
  * 设置页：分段 Tabs + Deep link（查询串驱动 tab/focus）。
  * `requestedKey` 用时间戳避免相同 tab 重复跳转时不触发滚动复位。
  *
- * 每个 tab 的内容来自**设置分区注册表**（蓝图 §3.5：builtin 与 mod 贡献同一机制），
- * 逐分区包错误边界——一个 mod 的坏设置区不许把整页设置炸成白屏（§3.4 / §十 10.1 铁律 3）。
+ * 每个 tab 的内容包一层错误边界：一个坏掉的设置区只变成一行提示，不把整页设置炸成白屏。
  */
-import type { ReactElement } from 'react'
-import { isDesktopModConnected } from '@mods/identityCatalog'
+import type { ReactElement, RefObject } from 'react'
 import { TabsContent } from '@velaros-ai/ui/primitives/layout/Tabs'
 
-import { BuiltinSettingsContributions, SettingsTabsFrame } from '@components/settings'
+import {
+  ModelSettingsSection,
+  PermissionsSettingsSection,
+  PreferencesSettingsSection,
+  SettingsTabsFrame,
+} from '@components/settings'
 import { RenderErrorBoundary, renderErrorSelfHealPort } from '@components/shell/RenderErrorBoundary'
 import {
   type SettingsFocusTarget,
   type SettingsTab,
   useSettingsPageModel,
 } from '@hooks/settings/useSettingsPageModel'
+import { BrowserPreferencesSettingsSection } from '@/features/browser/BrowserPreferencesSettingsSection'
+import { BrowserWorkspaceConnected } from '@/features/browser/browserWorkspacePresentation'
+import { MemorySettingsSection } from '@/features/memory/MemorySettingsSection'
 import { useI18n } from '@/i18n'
-import { getVisibleSettingsTabDefinitions } from '@/pages/registry/settingsPageTabs'
+import { SettingsTabRouteDefinitions } from '@/pages/registry/settingsRouteContract'
 
 export type { SettingsFocusTarget, SettingsTab } from '@hooks/settings/useSettingsPageModel'
 
-// 注册清单的合成落在页面层：`hooks/settings` 不得 import `components/settings`，而
-// `components/settings` 必须保持 render-only——两侧目录边界夹出来的唯一合法落点就是这里。
-// 官方 Mod 的分区只在它接回当前 Platform 之后出现。
-const VisibleSettingsContributions = BuiltinSettingsContributions.filter(
-  (contribution) =>
-    contribution.source?.kind !== 'mod' || isDesktopModConnected(contribution.source.modId)
-)
+function renderSettingsTab(
+  tab: SettingsTab,
+  providerCardRef: RefObject<Nullable<HTMLDivElement>>
+): ReactElement {
+  switch (tab) {
+    case 'preferences':
+      return (
+        <>
+          <PreferencesSettingsSection />
+          {BrowserWorkspaceConnected && <BrowserPreferencesSettingsSection />}
+        </>
+      )
+    case 'permissions':
+      return <PermissionsSettingsSection />
+    case 'model':
+      return <ModelSettingsSection providerCardRef={providerCardRef} />
+    case 'memory':
+      return <MemorySettingsSection />
+  }
+}
 
 interface SettingsPageProps {
   requestedTab?: SettingsTab
@@ -41,52 +60,34 @@ function SettingsPage({
   requestedKey = 0,
 }: SettingsPageProps): ReactElement {
   const { t } = useI18n()
-  const model = useSettingsPageModel({
-    contributions: VisibleSettingsContributions,
-    requestedFocus,
-    requestedKey,
-    requestedTab,
-  })
-  const visibleTabDefinitions = getVisibleSettingsTabDefinitions(model.visibility)
-  // 产品自有 tab 走编译期文案键，mod 自建 tab 走它自己的展示名——两者只有取标签这一处不同。
-  const tabs = visibleTabDefinitions.map(({ value, labelKey, label }) => ({
-    value,
-    label: labelKey ? t(labelKey) : (label ?? value),
-  }))
-  const renderContext = {
-    providerCardRef: model.providerCardRef,
-    t,
-    openDomain: model.setActiveTab,
-  }
+  const model = useSettingsPageModel({ requestedFocus, requestedKey, requestedTab })
 
   return (
     <SettingsTabsFrame
       title={t('settings.title')}
-      tabs={tabs}
+      tabs={SettingsTabRouteDefinitions.map(({ value, labelKey }) => ({
+        value,
+        label: t(labelKey),
+      }))}
       value={model.activeTab}
       onValueChange={(value) => model.setActiveTab(value as SettingsTab)}
     >
-      {visibleTabDefinitions.map((definition) => (
-        <TabsContent key={definition.value} value={definition.value}>
-          {definition.contributions.map((contribution) => (
-            <RenderErrorBoundary
-              key={contribution.id}
-              scope={`settings-contribution:${contribution.id}`}
-              selfHeal={renderErrorSelfHealPort}
-              resetKeys={[contribution]}
-              // 逐贡献降级：坏分区变成一行可读提示，同 tab 的其余分区照常渲染。
-              fallback={(error) => (
-                <div role="alert">
-                  {t('settings.contributionRenderFailed', {
-                    source: contribution.source?.name ?? contribution.id,
-                    reason: error.message,
-                  })}
-                </div>
-              )}
-            >
-              {contribution.render(renderContext)}
-            </RenderErrorBoundary>
-          ))}
+      {SettingsTabRouteDefinitions.map(({ value, labelKey }) => (
+        <TabsContent key={value} value={value}>
+          <RenderErrorBoundary
+            scope={`settings-tab:${value}`}
+            selfHeal={renderErrorSelfHealPort}
+            fallback={(error) => (
+              <div role="alert">
+                {t('settings.contributionRenderFailed', {
+                  source: t(labelKey),
+                  reason: error.message,
+                })}
+              </div>
+            )}
+          >
+            {renderSettingsTab(value, model.providerCardRef)}
+          </RenderErrorBoundary>
         </TabsContent>
       ))}
     </SettingsTabsFrame>

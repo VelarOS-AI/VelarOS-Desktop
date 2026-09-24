@@ -97,7 +97,7 @@ Desktop 不再依赖旧的已发布 Platform 包，全部改连当前 Platform�
 - 产品聊天协议（聊天请求、流事件信封、会话载荷、Hook 事件与 `chatStreamProtocol`）原来借用旧 `@velaros-ai/agent/protocol`，现由 `@velaros/ipc/protocol` 持有；主进程、共享代码与后端测试已改用它。
 - 主进程组合根只装配当前能用的服务：配置、账号、资源、反馈、Hook、主聊天、产品历史、辅助任务、附件、更新、权限、模型服务与工作区根目录。已断开：旧 Mod 宿主（旧 kernel、Mod 运行时、服务、市场、能力代理与权限）、旧工具注册表与技能、旧 memory 与向量索引、旧浏览器运行时与预览、project 与 system Mod 的主进程服务、旧执行 span 诊断。
 - 旧代码已删除：`src/main/kernel`、`src/main/tools`、`src/main/agent`，各 Mod 与插件的主进程部分（`src/mods/*/main`、`manifest.ts`、根 `index.ts` 与 Mod 目录/注册表），构建期 Mod 组合的主进程部分，随包技能 `resources/skills` 与 Mod 发布清单 `resources/mods`，以及只为它们存在的检查脚本、打包脚本、测试（含只测旧 `@velaros-ai/browser` 包的测试）和类型分区。主进程只剩 `src/main/platform`；`src/mods/*` 与 `src/plugins/*` 只剩渲染层与身份常量，前端改造时一起处理。
-- **技能体系与 Mod 体系之后重新设计**，不按旧实现恢复。旧设计文档（`docs/mod-architecture-blueprint.md`、`mod-integration-guide.md`、`desktop-agent-mod-wiring.md`、`mod-registry-settings-organization.md`）加了状态说明，只作重新设计时的参考；旧实现与随包技能文本可从删除前的提交取回。
+- **技能体系不按旧实现恢复，Mod 体系整个拆掉**（用户裁决：以后只设计一个扩展入口，现在不为它预留任何东西）。旧设计文档与旧实现可从删除前的提交取回。
 - IPC：主进程一侧已删、渲染层还在引用的通道登记在 `scripts/checks/ipcDisconnectedChannels.json`（现剩 16 条）。它们没有主进程处理者，调用由 Electron 直接拒绝；`check:architecture` 的接线覆盖与 `check:ipc-risk` 的高危 schema 要求对名单内通道暂免。领域接回时移出名单（接上处理者后 `check:architecture` 会提示）；前端删掉引用后连同通道一起删除。
 - 渲染层：
   - 协议与聊天辅助：`@velaros-ai/agent/protocol`、`chat-stream` 的导入全部改为 `@velaros/ipc/protocol`，渲染侧流消费器 `ChatStreamConsumer` 与执行模式归一化一并收进协议；目标卡的视图模型类型取自 ui 的会话卡片内容；工具参数原样保存，工具结果只做 `serializeToolResult` 序列化（主进程历史仍以它存储、去重），不再按旧回放档位裁剪。
@@ -106,10 +106,9 @@ Desktop 不再依赖旧的已发布 Platform 包，全部改连当前 Platform�
   - 休眠界面：浏览器配方等界面还在，调用已断开的通道会失败。它们按领域接回或删除。
 - Mod 与技能界面下线（两套体系重新设计）：
   - 删除：Mods 管理页与账户菜单入口、外部 Mod 页、Mod 外壳贡献（T1 卡片、沙箱框、原生模块、插槽、打开面板意图、Mod 工具卡）、Mod 智能体侧栏与它专用的 agent surface 会话、声明式 Mod 设置分区、技能列表与市场与预览、输入区的技能选择（草稿、队列、发送合同、Hook `send --skills` 里的 `selectedSkillIds`）、个人页「让 Agent 反馈问题」（依赖问题反馈技能）、定时任务的「从 Skill 导入」、新手引导里进 Mods 页的三步、Hook 的 `mod_op` 命令与 CLI 的 `mod` 子命令；22 条 IPC 通道及其契约（`desktopSkillContracts`、`desktopModMarketContracts`、`desktopModShellContracts`、协议里的 `mods.ts`、`types/skill.ts` 与 product-surface 契约），以及只为它们存在的存储路径与文案。
-  - 官方功能的界面（页面、工作区舞台、设置分区、会话卡片、提示特性、浏览器面）改按 `src/mods/identityCatalog.ts` 的 `isDesktopModConnected` 判定：某个领域接回当前 Platform 后把它的身份加进名单，界面才出现。目前名单里有 Project 与 Memory。
-  - 空间可用性门：系统与项目空间的会话由当前 Platform 执行，不再设门；浏览器空间在浏览器运行时接回前关着（门种类 `desktop-mod`，原因码 `mod-disconnected`，没有补救指令，侧栏提示「当前版本暂不可用」）。此前断开后三个空间都按已断开的 Mod 概览判为不可用，启动页和「添加工作区」一个空间都不列，这里一并修正。
-  - 页面注册表只剩静态页表，页面按 owner 是否接回决定显示；壳贡献注册表只剩内置件（Dock、按钮、侧栏三根轴与 `when` 条件）。
-  - 保留：`Config_GetModSettings` / `Config_PatchModSettings`（官方功能自己的设置存储）与 `mod.<modId>` 自建设置页签。
+  - Mod 机制拆除（2026-09-25）：官方功能全部改为内置。`src/mods` 整个目录、身份目录与接入名单、renderer 贡献目录（页面、设置分区、工具卡、侧栏插槽、会话槽与会话卡、运行时 Provider、特殊窗口、品牌图标、工作区舞台、会话边界、顶栏状态、项目占位页、浏览器面、导航钩子、预览渲染器共 15 根贡献轴）、构建期 Mod 组合、`@mods` 别名、页面的 `ownerModId`、`Config_GetModSettings` / `Config_PatchModSettings` 与配置里的 `mods` 分片（存量值读时丢弃）、`mod.<id>` 设置页签与「扩展」页签、Hook 的 `mods` 页、`mod-data/kernel-state` 路径、埋点计数 `features.mods` / `features.voice`、只为 Mod 存在的 arch-guard 规则、四份 Mod 设计文档一并删除。代码按功能归入渲染层：`features/system`、`features/project`、`features/browser`、`features/memory`，Office 预览进 `features/codeViewer/office`，webview 分区与视口语义进 `src/shared/browser`，浏览器地址工具进 `utils/workspace`。宿主直接引用这些组件，不再经注册表。
+  - 空间可用性门改成空间描述里的静态 `connected` 标记：系统与项目为真，浏览器为假（原因码 `not-connected`）；探针接口与渲染层的门 hook 删除，入口列表是常量 `EnterableWorkspaceSpaces`。浏览器相关界面（舞台、预览窗口、运行时 Provider、截图分组、浏览器设置）统一看 `BrowserWorkspaceConnected`，接回时把浏览器的 `connected` 改成真即可。
+  - 行为变化：系统空间的工作区舞台此前被门关着、舞台格是空的，现在显示文件查看器；Office 文档（docx / xlsx / pptx）预览从此内置可用；Office 的 7 个提示能力入口（Office / Word / Excel / PowerPoint / PDF 转换 / PDF 编辑 / LaTeX PDF）删除，等 Office 工具接回当前 Platform 时再加。设置页改成静态的 tab → 分区表（系统 / 权限 / AI 模型 / 记忆），分区注册表删除；顶栏只剩右侧按钮区（左侧的状态位从未有人填）。
 - 领域接回：
   - 路径的打开与定位（`System_OpenPath` / `System_RevealPath`）：主进程 `WorkspaceIpc` 先按会话 `resolveWorkspaceRootPath` 解析（绝对路径原样，相对路径落在会话执行根：项目会话是项目根，系统会话是系统工作区），再交给 Electron `shell`；定位前确认路径存在。打不开、找不到时返回带 `errors.systemPaths.*` 的用户可见错误，聊天消息里的打开动作按它显示本地化文案。
   - 同组的 `System_RefreshShellEnvironment`（没有调用方）与 `System_InstallTool`（旧运行时在命令缺工具时发的安装建议卡的安装动作，当前 Platform 不再产生这种卡）连同 Desktop 的安装卡件一起删除；卡片的数据投影随聊天展示按 ScriptAct 重做时处理。

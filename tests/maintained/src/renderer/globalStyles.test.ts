@@ -48,10 +48,7 @@ void describe('renderer global stylesheet order', () => {
 
   void test('has a single owner for the global stylesheets', () => {
     // 别处再引一次，全局样式表就可能被重新排到组件模块后面（或者被加载两次）。
-    const owners = [
-      ...listSources('src/renderer/src', /\.(?:ts|tsx)$/u),
-      ...listSources('src/mods', /\.(?:ts|tsx)$/u),
-    ].filter((file) =>
+    const owners = listSources('src/renderer/src', /\.(?:ts|tsx)$/u).filter((file) =>
       /['"](?:@velaros-ai\/ui\/styles\/|(?:\.\.?\/)+index\.css['"])/u.test(readSource(file))
     )
 

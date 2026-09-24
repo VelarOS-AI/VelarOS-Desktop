@@ -1,5 +1,4 @@
 # electron-builder 打包配置。
-# Desktop 携带主体运行时代码与内置 Mod；独立资源插件由 GitHub Release + Cloud 下载链路分发。
 appId: com.velaros.desktop
 productName: VelarOS Desktop
 copyright: Copyright © 2026 VelarOS

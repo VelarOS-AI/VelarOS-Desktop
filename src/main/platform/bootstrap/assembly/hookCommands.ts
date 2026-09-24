@@ -1,7 +1,5 @@
 import { tmpdir } from 'node:os'
 import type { BrowserWindow } from 'electron'
-import { isDesktopModConnected } from '@mods/identityCatalog'
-import type { SpaceRuntimeGateProbes } from '@shared/capabilities/DesktopSpaceRuntimeGates'
 import type { PeerCoordinationApi } from '../../adapters/hooks/PeerCoordinationService'
 import type { SessionExecutionResolver } from '../../domain/types/ConversationTypes'
 import type { ChatService } from '../../application/services/ChatService'
@@ -73,17 +71,6 @@ export function assembleHookCommands(
     controlPlaneAccess: deps.controlPlaneAccess,
   })
 
-  /**
-   * 空间运行期门的真值源。
-   *
-   * 运行开关刻意用**闭包每次现问**而不是装配期取值：`config patch` 能在进程活着时改变它，
-   * 取一次快照的门会一直守着启动那一刻的世界，而 headless 驱动最常见的自愈动作恰恰就是
-   * "开了门再试一次"。官方 Mod 接入名单构建期固定，与 renderer 读同一份。
-   */
-  const spaceRuntimeGateProbes: SpaceRuntimeGateProbes = {
-    isDesktopModConnected,
-  }
-
   const sessionCommands = new HookSessionCommands({
     runtime: deps.velarHookRuntime,
     sessions: deps.sessionInspection,
@@ -93,7 +80,6 @@ export function assembleHookCommands(
     guides: guideCommands,
     delivery: deps.hookTaskDelivery,
     peers: deps.peerCoordination,
-    spaceRuntimeGateProbes,
     resolveWindow: deps.resolveHookTargetWindow,
     abort: (window, input, authorization) =>
       deps.chatService.handleAbortAndReport(window, input, authorization),

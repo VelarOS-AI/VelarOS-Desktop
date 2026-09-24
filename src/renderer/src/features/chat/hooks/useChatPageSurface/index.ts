@@ -5,8 +5,6 @@
  * 对外按浏览器、组合器、会话区、会话、执行和调试分组，让页面只做布局拼装。
  */
 
-import { type useChatPageChromeState } from '@mods/browser/renderer/hooks/chat/browser/useChatPageChromeState'
-import { getActiveProjectWorkspaceRootPath } from '@mods/project/renderer/hooks/activeProjectRoot'
 import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros/ipc/protocol'
 import type { BrowserSiteContext } from '@velaros-ai/velaros/browser/contracts'
 import { toNullable } from '@velaros-ai/core'
@@ -17,6 +15,8 @@ import { type useChat } from '@hooks/chat'
 import { type useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import { type useChatPageComposerSurface } from '@/features/chat/hooks/useChatPageComposerSurface'
+import { type useChatPageChromeState } from '@/features/browser/hooks/useChatPageChromeState'
+import { getActiveProjectWorkspaceRootPath } from '@/features/project/activeProjectRoot'
 
 import { useChatPageChatContextSlice } from './useChatPageChatContextSlice'
 import { useChatPageSessionVmSlice } from './useChatPageSessionVmSlice'

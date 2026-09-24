@@ -169,7 +169,7 @@ export class VelarHookCommandGateway implements VelarHookCommandGatewayApi {
     return this.options.adapters.resolveSessionId(command.sessionId.trim())
   }
 
-  /** 已寻址成员的运行门由宿主按当前配置和 Mod 状态查询。 */
+  /** 已寻址成员所在空间没接回当前 Platform 时，拒绝发送。 */
   private async rejectClosedSpaceRuntimeGate(
     command: Extract<VelarHookCommand, { kind: 'send_task' }>
   ): Promise<

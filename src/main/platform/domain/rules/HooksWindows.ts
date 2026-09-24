@@ -8,6 +8,5 @@ export const HookPageRoutes = {
   archive: '/archive',
   profile: '/account/profile',
   'token-usage': '/account/token-usage',
-  mods: '/mods',
   settings: '/settings',
 } as const

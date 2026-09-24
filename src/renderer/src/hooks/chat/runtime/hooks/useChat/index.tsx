@@ -36,7 +36,6 @@ import type { ChatMessage, ChatSession } from '@hooks/chat/runtime/models/chatTy
 import { registerDebugTracePersistenceSink } from '@hooks/debug/debugTracePersistence'
 import { exportDebugTraceStoreForSession } from '@hooks/debug/debugTraceSessionStore'
 import { useLatest, useMemoizedFn } from '@hooks/generic'
-import { useClosedSpaceRuntimeGateResolver } from '@hooks/workspace/useSpaceRuntimeGates'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
@@ -60,7 +59,6 @@ import {
   aggregateFolderListItems,
   areChatSessionListStateSlicesEqual,
   type ChatSessionListStateSlice,
-  type SidebarWorkspaceRuntimeGateResolver,
   toSidebarFolderGroups,
 } from './chatSessionListItems.pure'
 import { useChatDiskHydrateEffect } from './useChatDiskHydrate'
@@ -383,15 +381,12 @@ function useRequiredChatActions(): ChatRuntimeActionsContextValue {
  * 看不到也删不掉。门关着的工作区成员照常列出，只在对应成员项带 `runtimeGate` 裁决；同 folder
  * 的其他成员不受连带影响。
  */
-function selectChatSessionListStateSlice(
-  state: ChatStoreState,
-  resolveSpaceRuntimeGate: SidebarWorkspaceRuntimeGateResolver
-): ChatSessionListStateSlice {
+function selectChatSessionListStateSlice(state: ChatStoreState): ChatSessionListStateSlice {
   const folders = state.chat.folders
   const visibleFolderIds = new Set(folders.map((folder) => folder.id))
   const sessions = state.chat.sessions.filter((session) => visibleFolderIds.has(session.folderId))
-  const items = aggregateFolderListItems(sessions, folders, resolveSpaceRuntimeGate)
-  const allFolderGroups = toSidebarFolderGroups(sessions, folders, resolveSpaceRuntimeGate)
+  const items = aggregateFolderListItems(sessions, folders)
+  const allFolderGroups = toSidebarFolderGroups(sessions, folders)
   const activeFolderId = state.chat.activeFolderId
   const activeSession = resolveSelectedChatSession(state)
   return {
@@ -410,11 +405,9 @@ function selectChatSessionListStateSlice(
 
 function useChatSessionList(): ChatSessionListContextValue & ChatContextSessionActionSlice {
   const actions = useRequiredChatActions()
-  const resolveSpaceRuntimeGate: SidebarWorkspaceRuntimeGateResolver =
-    useClosedSpaceRuntimeGateResolver()
   const listSlice = useStoreWithEqualityFn(
     chatStore,
-    (state) => selectChatSessionListStateSlice(state, resolveSpaceRuntimeGate),
+    selectChatSessionListStateSlice,
     areChatSessionListStateSlicesEqual
   )
 

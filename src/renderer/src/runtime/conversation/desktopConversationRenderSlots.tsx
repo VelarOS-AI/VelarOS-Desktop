@@ -1,8 +1,4 @@
 import { lazy, type ReactElement, Suspense } from 'react'
-import {
-  DesktopModConversationRenderSlots,
-  renderDesktopModConversationCard,
-} from '@mods/rendererCatalog'
 import type {
   ConversationRenderSlots,
   ConversationStickyDockContent,
@@ -19,8 +15,14 @@ import {
   RenderErrorBoundary,
   renderErrorSelfHealPort,
 } from '@components/shell/RenderErrorBoundary'
+import { BrowserScreenshotGroup } from '@/features/browser/BrowserScreenshotGroup'
+import { BrowserWorkspaceConnected } from '@/features/browser/browserWorkspacePresentation'
+import { ProjectAutoApprovalNoticeCard } from '@/features/project/ProjectAutoApprovalNoticeCard'
 
-import { restoreConversationWorkerThreadForProduct } from './projectProductConversationForUi'
+import {
+  restoreConversationBlockForProduct,
+  restoreConversationWorkerThreadForProduct,
+} from './projectProductConversationForUi'
 
 const LazyWorkerThreadPanel = lazy(async () =>
   import('@components/chat/conversation/worker-threads/WorkerThreadPanel').then((module) => ({
@@ -31,10 +33,9 @@ const LazyWorkerThreadPanel = lazy(async () =>
 const renderConversationCardContent = (
   content: ConversationStickyDockContent
 ): Nullable<ReactElement> => {
-  const modContent = renderDesktopModConversationCard(content)
-  if (modContent) return modContent
-
   switch (content.kind) {
+    case 'project-auto-approval':
+      return <ProjectAutoApprovalNoticeCard notice={content.notice} onDismiss={content.onDismiss} />
     case 'preflight-action':
       return (
         <UserActionCard
@@ -71,10 +72,18 @@ type CompatibleConversationRenderSlots = ConversationRenderSlots &
  */
 const desktopConversationRenderSlotsImplementation: CompatibleConversationRenderSlots = {
   capabilityAutoApprovalNotice: ({ block }) => <CapabilityAutoApprovalNoticeCard block={block} />,
+  // 旧会话里存着的定时任务提案与标记任务块只读不画。
   scheduledTaskProposal: () => null,
-  // 由 Flagged Tasks Mod 注册；缺席时保持安全的空渲染。
   flaggedTaskSuggestion: () => null,
-  browserScreenshotGroup: () => null,
+  browserScreenshotGroup: ({ blocks, displayMode, sessionId }) =>
+    BrowserWorkspaceConnected ? (
+      <BrowserScreenshotGroup
+        key="browser-screenshots"
+        blocks={blocks.map(restoreConversationBlockForProduct)}
+        displayMode={displayMode}
+        sessionId={sessionId}
+      />
+    ) : null,
   workerThreadPanel: ({ threads, sessionId, variant, selectedThreadId, onOpenThread }) => (
     <Suspense fallback={null}>
       <LazyWorkerThreadPanel
@@ -130,7 +139,6 @@ const desktopConversationRenderSlotsImplementation: CompatibleConversationRender
   messageFileChangeSummary: () => null,
   // 运行中那一行的执行体标记（替换槽）：画 Velar 帆标。
   runningRuntimeMark: () => <ChatRunningRuntimeMark />,
-  ...DesktopModConversationRenderSlots,
 }
 
 export const desktopConversationRenderSlots: ConversationRenderSlots =

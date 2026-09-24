@@ -4,7 +4,7 @@ import { join, relative, resolve } from 'node:path'
 import { describe, test } from 'node:test'
 
 import { SessionPermissionService, type PermissionSession, type SessionPermissionRequestHandler } from '@main/platform/application/services/SessionPermissionService'
-import { BrowserWebviewPartitions } from '@mods/browser/shared/browserWebviewPartition'
+import { BrowserWebviewPartitions } from '@shared/browser/browserWebviewPartition'
 
 interface CapturedHandlers {
   permissionRequest: Nullable<
@@ -105,7 +105,7 @@ void describe('webview partition permission policy', () => {
   // 任何地方再手写一个 'persist:xxx' 都会红，逼着新分区走同一条装策略的路径。
   void test('keeps persistent partition names declared only in the shared registry', () => {
     const sourceRoot = resolve(import.meta.dirname, '../../../../../src')
-    const registryFile = join(sourceRoot, 'mods/browser/shared/browserWebviewPartition.ts')
+    const registryFile = join(sourceRoot, 'shared/browser/browserWebviewPartition.ts')
     const offenders: string[] = []
 
     const visit = (directory: string): void => {

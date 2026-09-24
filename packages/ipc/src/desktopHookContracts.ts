@@ -343,7 +343,7 @@ export interface VelarHookListSessionsData extends Record<string, unknown> {
  * INVALID_PAGE（能力搬走了就不许继续宣称，见 code-standard §2.10）。
  */
 export type VelarHookNavigatePageId =
-  'chat' | 'tasks' | 'archive' | 'profile' | 'token-usage' | 'mods' | 'settings'
+  'chat' | 'tasks' | 'archive' | 'profile' | 'token-usage' | 'settings'
 
 /**
  * 把主窗口导航到指定页面（AI 操控应用的基础动作之一）。page=settings 时可带

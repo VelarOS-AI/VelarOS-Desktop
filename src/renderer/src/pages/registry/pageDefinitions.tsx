@@ -1,5 +1,4 @@
 import { lazy, Suspense } from 'react'
-import { DesktopModPages } from '@mods/rendererCatalog'
 import {
   ArchiveIcon,
   ChartLineUpIcon,
@@ -56,7 +55,6 @@ export const PageDefinitionList = [
       </Suspense>
     ),
   }),
-  ...DesktopModPages,
   definePage({
     id: 'archive',
     path: '/archive',

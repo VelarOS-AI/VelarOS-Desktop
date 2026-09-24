@@ -119,7 +119,7 @@ const workbenchProductBoundary = defineCheck({
     }
 
     for (const requiredPath of [
-      'src/mods/project/renderer/features/chat/ChatProjectWorkspaceStage.tsx',
+      'src/renderer/src/features/project/ChatProjectWorkspaceStage.tsx',
       'src/renderer/src/features/codeViewer/CodeViewerFileTree.tsx',
     ]) {
       if (!existsSync(resolve(context.rootDir, requiredPath))) {

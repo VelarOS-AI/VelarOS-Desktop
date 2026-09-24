@@ -7,15 +7,13 @@
  */
 
 import { useMemo } from 'react'
-import { isDesktopModConnected } from '@mods/identityCatalog'
-import type { ChatPromptFeatureId, UserActionCardResult } from '@velaros/ipc/protocol'
+import type { UserActionCardResult } from '@velaros/ipc/protocol'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 import { toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
 
-import { getDesktopPromptFeaturesUnavailableForOwners } from '@shared/capabilities/DesktopPromptFeatures'
 import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'
 import type { ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
 import { useMemoizedFn } from '@hooks/generic'
@@ -63,18 +61,11 @@ export function useChatPageComposerSurface(
   const wiring = useChatPageComposerDraftQueueSubmission(params)
 
   const composerWorkspaceSpace = params.composerWorkspaceSpace ?? params.currentSession.space
-  // 提示特性可用性收敛到装配层单源（pass-5：ChatInput 不再自读空间枚举）：空间不支持的特性
-  // ∪ owner Mod 未接回。
-  const unavailablePromptFeatures = useMemo(() => {
-    const unavailable = new Set<ChatPromptFeatureId>(
-      getUnavailableDesktopPromptFeaturesForScope(composerWorkspaceSpace)
-    )
-    for (const feature of getDesktopPromptFeaturesUnavailableForOwners({
-      isModConnected: isDesktopModConnected,
-    }))
-      unavailable.add(feature)
-    return [...unavailable]
-  }, [composerWorkspaceSpace])
+  // 提示特性可用性收敛到装配层单源（pass-5：ChatInput 不再自读空间枚举）：空间不支持的特性。
+  const unavailablePromptFeatures = useMemo(
+    () => getUnavailableDesktopPromptFeaturesForScope(composerWorkspaceSpace),
+    [composerWorkspaceSpace]
+  )
   const suggestions = useChatSuggestions({
     currentSession: params.currentSession,
     locale: params.locale,
