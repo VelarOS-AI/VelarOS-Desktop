@@ -286,6 +286,7 @@ type RestoredRuntimeContextUsageEstimate = NonNullable<
 type RestoredRuntimeContextUsageEstimateSource = RestoredRuntimeContextUsageEstimate['source']
 type RestoredRuntimeContextUsagePressureKind = RestoredRuntimeContextUsageEstimate['pressureKind']
 const RuntimeContextUsageEstimateSources = new Set<RestoredRuntimeContextUsageEstimateSource>([
+  'provider-usage',
   'provider-request-compiler',
 ])
 const RuntimeContextUsagePressureKinds = new Set<RestoredRuntimeContextUsagePressureKind>([
