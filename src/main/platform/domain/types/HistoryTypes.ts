@@ -2,7 +2,7 @@ import type {
   ChatSessionToolResultPayload,
   ChatSessionWidgetArtifactVersion,
   SerializedMessage,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import type { PayloadBlobVersion } from '../rules/HistoryPayloads'
 import type { ChatPersistedMessageEnvelope } from '@velaros/ipc'
 import type {

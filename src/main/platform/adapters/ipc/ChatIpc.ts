@@ -26,7 +26,7 @@ import type {
   ExecutionProvideInputRequest,
   ExecutionRelaySubAgentGuidanceRequest,
   ExecutionResolveConfirmationRequest,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import { toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { BrowserWindow } from 'electron'

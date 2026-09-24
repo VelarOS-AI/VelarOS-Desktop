@@ -48,7 +48,7 @@ import type {
   EngineComposerCapabilitiesReadyState,
   EngineComposerCapabilitiesState,
 } from '@agent-engines/renderer/hooks/useEngineComposerCapabilities'
-import type { AppLocale } from '@velaros-ai/agent/protocol'
+import type { AppLocale } from '@velaros/ipc/protocol'
 import { isEmpty, isPresent, isString, Log, optionalWhenLazy, toOptional } from '@velaros-ai/core'
 import type {
   ChatComposerCapabilityControl,

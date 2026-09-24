@@ -16,8 +16,8 @@ import {
   IpcChannel,
 } from '@velaros/ipc'
 
-import productionAppIconPath from '../../../renderer/public/velaros-icon.png?asset'
-import developmentAppIconPath from '../../../renderer/public/velaros-icon-dev.png?asset'
+import productionAppIconPath from '../../../../renderer/public/velaros-icon.png?asset'
+import developmentAppIconPath from '../../../../renderer/public/velaros-icon-dev.png?asset'
 import { IpcEndpoint } from '../ipc'
 
 import { resolveApplicationIconVariant } from '../../utils/application'
@@ -147,6 +147,8 @@ class WindowManager extends IpcEndpoint {
 
   /** 创建主窗口；实际显示等待 renderer ready-to-show，避免用户看到白屏。 */
   public async createMainWindow(): Promise<BrowserWindow> {
+    // 窗口 closed 之后 webContents 已销毁，命令台的所有者身份要在创建时记下
+    let ownerContentsId = 0
     return this.createManagedWindow(
       {
         ...this.DEFAULT_VELAROS_WINDOW_SIZE,
@@ -158,11 +160,12 @@ class WindowManager extends IpcEndpoint {
         onCreated: (window) => {
           tagVelarWindow(window, 'main')
           this.mainWindow = window
+          ownerContentsId = window.webContents.id
         },
         onClosed: (window) => {
           if (this.mainWindow === window) {
             this.mainWindow = null
-            this.commandConsoleWindows.releaseOwner(window.webContents.id)
+            this.commandConsoleWindows.releaseOwner(ownerContentsId)
             this.browserPreview.closeAll()
             this.options.onMainWindowClosed?.()
           }

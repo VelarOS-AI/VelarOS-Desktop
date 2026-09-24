@@ -1,5 +1,5 @@
 import { modelCatalog } from '@velaros-ai/model/catalog'
-import { assertThinkingDepth } from '@velaros-ai/agent/protocol'
+import { assertThinkingDepth } from '@velaros/ipc/protocol'
 
 import { isBlank, isBoolean, isNotUndefined, isString } from '@velaros-ai/core'
 import {

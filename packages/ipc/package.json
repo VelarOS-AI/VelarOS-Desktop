@@ -18,6 +18,10 @@
     "./contracts": {
       "types": "./dist/contracts.d.ts",
       "import": "./dist/contracts.js"
+    },
+    "./protocol": {
+      "types": "./dist/protocol/index.d.ts",
+      "import": "./dist/protocol/index.js"
     }
   },
   "files": [
@@ -31,16 +35,12 @@
     "prepack": "node ../../scripts/build/buildPackageTopology.mjs --for @velaros/ipc"
   },
   "dependencies": {
-    "@velaros-ai/core": "^0.4.2"
+    "@velaros-ai/core": "link:@velaros-ai/core"
   },
   "devDependencies": {
     "@velaros-ai/velaros": "link:@velaros-ai/velaros",
-    "@velaros-ai/agent": "^0.6.28",
-    "@velaros-ai/browser": "^0.2.20",
-    "@velaros-ai/memory": "^0.4.6",
+    "@velaros-ai/agent": "link:@velaros-ai/agent",
     "@velaros-ai/model": "link:@velaros-ai/model",
-    "@velaros-ai/project": "^2.1.0",
-    "@velaros-ai/system": "^1.1.17",
     "@types/node": "^26.4.0",
     "typescript": "^5.7.0"
   }

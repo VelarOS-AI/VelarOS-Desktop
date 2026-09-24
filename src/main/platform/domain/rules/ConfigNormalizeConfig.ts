@@ -1,9 +1,6 @@
-import { resolveRunProfileSelectionId } from '@velaros-ai/agent/protocol'
+import { resolveRunProfileSelectionId } from '@velaros/ipc/protocol'
 
-import {
-  resolveBrowserAutomationMode,
-  resolveBrowserSearchEngineId,
-} from '@velaros-ai/browser/core/contracts'
+import { BrowserAutomationModes, BrowserSearchEngineIds } from '@velaros-ai/velaros/browser/contracts'
 import {
   isArray,
   isBlank,
@@ -189,19 +186,17 @@ export function normalizeOpenRouterConfig(
 /**
  * 归一化浏览器配置。
  *
- * 合法值判定走浏览器包导出的守卫，**不在这里手写字面量复检**：那份复检既不是 schema
- * 也不是常量，漏改时的表现是"设置页选中的值下次读盘被静默打回 google"，没有任何日志。
+ * 合法值闭集取自浏览器包导出的常量，**不在这里手写字面量**：漏改时的表现是
+ * "设置页选中的值下次读盘被静默打回默认值"，没有任何日志。认不出的值回落默认值。
  */
 export function normalizeBrowserConfig(input: PersistedBrowserConfigInput): DesktopBrowserConfig {
+  const searchEngine = input?.searchEngine
+  const automationMode = input?.automationMode
   return {
-    searchEngine: resolveBrowserSearchEngineId(
-      input?.searchEngine,
-      DefaultBrowserConfig.searchEngine
-    ),
-    automationMode: resolveBrowserAutomationMode(
-      input?.automationMode,
-      DefaultBrowserConfig.automationMode
-    ),
+    searchEngine: BrowserSearchEngineIds.find((id) => id === searchEngine) ?? DefaultBrowserConfig.searchEngine,
+    automationMode:
+      BrowserAutomationModes.find((mode) => mode === automationMode) ??
+      DefaultBrowserConfig.automationMode,
   }
 }
 

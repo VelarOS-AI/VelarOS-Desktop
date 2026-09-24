@@ -3,7 +3,7 @@ import { readChatStreamRecoveryCheckpoint } from '@shared/conversation/ChatStrea
 import type {
   ChatFolderRegistrySnapshot,
   ChatSessionPayloadSnapshot,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import type {
   ChatSaveSessionStateRequest,
   ChatSessionStateDiskEntry,

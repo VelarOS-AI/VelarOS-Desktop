@@ -1,4 +1,4 @@
-import type { UserActionCardResult, UserActionCardAction } from '@velaros-ai/agent/protocol'
+import type { UserActionCardResult, UserActionCardAction } from '@velaros/ipc/protocol'
 import type {
   VelarHookResolveConfirmationCommand,
   VelarHookSessionFolderSummary,

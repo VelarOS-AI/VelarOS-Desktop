@@ -13,7 +13,7 @@ import type {
   ChatFolderRegistrySnapshot,
   ChatStreamEvent,
   StreamStatePayload,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import type { BrowserWindow } from 'electron'
 
 import { CLAUDE_CODE_ENGINE, CODEX_ENGINE } from '@agent-engines/main/runtime/descriptors'

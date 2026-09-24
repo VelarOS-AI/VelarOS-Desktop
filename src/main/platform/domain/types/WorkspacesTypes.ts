@@ -1,5 +1,5 @@
 import type { DesktopIntegrationDescriptor } from '@velaros/ipc'
-import type { AgentSurfaceId } from '@velaros-ai/agent/protocol'
+import type { AgentSurfaceId } from '@velaros/ipc/protocol'
 import type {
   BrowserNavigationHistoryRestore,
   BrowserSearchEngineId,

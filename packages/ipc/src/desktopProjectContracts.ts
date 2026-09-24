@@ -1,6 +1,6 @@
 /** Desktop Project 空间 IPC contracts. */
 
-import type { AppLocale } from '@velaros-ai/agent/protocol'
+import type { AppLocale } from './protocol'
 import type {
   ProjectGitBranch,
   ProjectGitCommitResult,

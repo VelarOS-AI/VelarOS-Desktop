@@ -1,5 +1,5 @@
 import { isNull } from '@velaros-ai/core'
-import type { UserActionCard } from '@velaros-ai/agent/protocol'
+import type { UserActionCard } from '@velaros/ipc/protocol'
 import type { ChatHookWaitSettleReason, HookPendingConfirmationProjection } from '../types/InspectionTypes'
 
 import type { ChatHookSessionRecord } from '../types/InspectionTypes'

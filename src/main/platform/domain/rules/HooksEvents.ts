@@ -4,7 +4,7 @@ import type {
   AgentEvent,
   StreamExecutionGraphPayload,
   StreamStatePayload,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import type { VelarHookEvent } from '@velaros/ipc'
 
 /** Hook 查询使用固定窗口，避免一次读取放大事件账。 */

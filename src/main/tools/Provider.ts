@@ -1,4 +1,4 @@
-import type { ToolCategoryId, ToolProviderDescriptor, ToolProviderKind } from '@velaros-ai/agent/protocol'
+import type { ToolCategoryId, ToolProviderDescriptor, ToolProviderKind } from '@velaros/ipc/protocol'
 
 import type { VelaTool } from './ToolTypes'
 

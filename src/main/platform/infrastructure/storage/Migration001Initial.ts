@@ -1,6 +1,6 @@
-import { MemoryTreeSchemaSql } from '@velaros-ai/memory'
-
 import type { SqliteMigration } from '@velaros-ai/core/utils/SqliteMigrations'
+
+import { LegacyMemoryTreeSchemaSql } from './Migration001MemoryTreeSchema'
 
 /** 正式版 v1 完整存储基线。 */
 export const InitialStorageMigration: SqliteMigration = {
@@ -75,6 +75,6 @@ export const InitialStorageMigration: SqliteMigration = {
       ON background_tasks(pid, process_started_at);
 
     -- 记忆树
-    ${MemoryTreeSchemaSql}
+    ${LegacyMemoryTreeSchemaSql}
   `,
 }

@@ -8,7 +8,7 @@ import type {
   ChatSessionToolResultPayload,
   ChatSessionWidgetArtifactVersion,
   SerializedMessage,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import type {
   StoredMessagePayloadBlob,
   StoredToolPayloadBlob,

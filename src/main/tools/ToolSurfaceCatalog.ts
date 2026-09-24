@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-import type { ToolSurfaceProfileId } from '@velaros-ai/agent/protocol'
+import type { ToolSurfaceProfileId } from '@velaros/ipc/protocol'
 import {
   canonicalizeProviderInputSchema,
   schemaToInputSchema,

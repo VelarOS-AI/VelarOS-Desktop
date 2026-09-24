@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 
-import type { ChatFolderRegistrySnapshot } from '@velaros-ai/agent/protocol'
+import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 
 import { ChatFolderRegistryStore } from '../../../../../../src/main/platform/application/state/ChatFolderRegistryStore'
 import { createSnapshotWriteQueue } from '../../../../../../src/main/platform/infrastructure/storage/SnapshotWriteQueue'

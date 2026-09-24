@@ -1,5 +1,5 @@
 import { userFacingError } from '@shared/errors/UserFacingError'
-import { chatStreamProtocol } from '@velaros-ai/agent'
+import { chatStreamProtocol } from '@velaros/ipc/protocol'
 import type {
   AgentEvent,
   ChatStreamEvent,
@@ -7,7 +7,7 @@ import type {
   ChatStreamEventEnvelope,
   StreamDebugPayload,
   StreamStatePayload,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import { Log, toOptional } from '@velaros-ai/core'
 import type { SerializedError } from '@velaros-ai/core/error'
 import type { BrowserWindow } from 'electron'

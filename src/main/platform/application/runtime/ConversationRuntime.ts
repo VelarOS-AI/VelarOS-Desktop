@@ -20,7 +20,7 @@ import { ConversationSessionStore } from '../state/ConversationSessionStore'
 import { WorkspaceSession } from './WorkspaceSession'
 import { buildHostInstructions, toConversationInput } from '../../domain/rules/ConversationRules'
 import type { SessionExecutionPort } from '../../domain/types/ConversationTypes'
-import type { AgentEvent, StreamStatePayload } from '@velaros-ai/agent/protocol'
+import type { AgentEvent, StreamStatePayload } from '@velaros/ipc/protocol'
 import type { CodeRunnerApi } from '@velaros-ai/script'
 import type {
   ConversationControlOptions,

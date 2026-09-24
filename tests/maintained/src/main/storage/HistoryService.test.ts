@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { HistoryService, type HistoryServiceOptions } from '@main/platform/application/services/HistoryService'
 import { ChatSessionStorageVersion, type ChatSaveSessionStateRequest } from '@velaros/ipc'
-import type { ChatSessionPayloadSnapshot } from '@velaros-ai/agent/protocol'
+import type { ChatSessionPayloadSnapshot } from '@velaros/ipc/protocol'
 import type { MemoryHostSessionSnapshot } from '@velaros-ai/memory/adapter-kernel'
 import { createMemoryHistoryObserver } from '@mods/memory/main/history'
 

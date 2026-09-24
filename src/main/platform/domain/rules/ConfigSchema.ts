@@ -7,7 +7,7 @@ import {
   tuple,
 } from '../../adapters/ipc/schemaPrimitives'
 
-import { BrowserAutomationModes, BrowserSearchEngineIds } from '@velaros-ai/browser/core/contracts'
+import { BrowserAutomationModes, BrowserSearchEngineIds } from '@velaros-ai/velaros/browser/contracts'
 import { z } from 'zod'
 
 const PersistedProviderScriptManifestSchema = z.object({
@@ -107,7 +107,7 @@ const PersistedMemoryConfigSchema = z
 /**
  * 浏览器默认行为配置。
  *
- * 两个闭集从 `@velaros-ai/browser/core/contracts` 取——加一个搜索引擎只改浏览器包一处，
+ * 两个闭集从 `@velaros-ai/velaros/browser/contracts` 取——加一个搜索引擎只改浏览器包一处，
  * 持久层不再各写一份字面量（类型对齐了但校验没对齐，等于没对齐）。
  */
 const PersistedBrowserConfigSchema = z

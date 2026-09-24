@@ -26,7 +26,7 @@
 // 是把词表污染成槽位名的同义词；因此这类由 {@link CategoryCapabilitySlotGrants} 按类别授予，
 // 并且**只放行具体成员**（如 `system: ['sendNotification']`），不整槽位放行。
 
-import type { ToolCategoryId, ToolPermission } from '@velaros-ai/agent/protocol'
+import type { ToolCategoryId, ToolPermission } from '@velaros/ipc/protocol'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 

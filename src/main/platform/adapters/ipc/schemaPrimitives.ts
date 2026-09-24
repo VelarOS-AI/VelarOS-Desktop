@@ -1,4 +1,4 @@
-import { ReasoningLevelValues } from '@velaros-ai/agent/protocol'
+import { ReasoningLevelValues } from '@velaros/ipc/protocol'
 import { z } from 'zod'
 import type { IpcRequestArgsSchema } from './types'
 

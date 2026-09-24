@@ -1,7 +1,7 @@
 import type { AgentModAxisRecord } from '@velaros-ai/agent'
 import type { AgentModSurfaceSnapshot } from '@velaros-ai/agent'
-import type { AgentModDiagnostic } from '@velaros-ai/agent/protocol'
-import type { ToolCategoryId } from '@velaros-ai/agent/protocol'
+import type { AgentModDiagnostic } from '@velaros/ipc/protocol'
+import type { ToolCategoryId } from '@velaros/ipc/protocol'
 
 import type { ToolProvider, ToolRegistration } from './Provider'
 import { isKnownToolCategoryId } from './ToolCollections'

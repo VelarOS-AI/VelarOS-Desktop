@@ -48,7 +48,7 @@ import type {
   ExecutionResolveConfirmationRequest,
   SkillListRequest,
   SkillSetEnabledRequest,
-} from '@velaros-ai/agent/protocol'
+} from './protocol'
 import type {
   BrowserSaveRecipeStepRequest,
   BrowserSaveRecipeStepResult,

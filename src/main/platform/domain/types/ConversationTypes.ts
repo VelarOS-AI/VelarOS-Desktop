@@ -5,7 +5,7 @@ import type {
   ExecutionProvideGuidanceRequest,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import type { VelarosRuntimeOptions, VelarosSession } from '@velaros-ai/velaros'
 import type { ActEventProjectorApi, ActPresentation } from '@velaros-ai/velaros/renderer'
 import type { ChatSendRequest } from '@velaros/ipc'

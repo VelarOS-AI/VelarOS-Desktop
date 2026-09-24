@@ -3,12 +3,9 @@ import { IpcEndpoint, type IpcAdapter } from './'
 import { withResolvedDesktopSession } from '../windows/native'
 import type { WorkspaceRootServiceApi } from '../../application/services/WorkspaceRootService'
 
-/** 工作区操作只借用浏览器释放端口，页面运行由宿主拥有。 */
+/** 会话工作区的根目录与空间切换。 */
 class WorkspaceIpc extends IpcEndpoint implements IpcAdapter {
-  constructor(
-    private readonly roots: WorkspaceRootServiceApi,
-    private readonly leaveSite: (sessionId: string) => Promise<unknown>
-  ) {
+  constructor(private readonly roots: WorkspaceRootServiceApi) {
     super()
   }
 
@@ -34,9 +31,8 @@ class WorkspaceIpc extends IpcEndpoint implements IpcAdapter {
       this.roots.setActiveRoot(normalized.sessionId, normalized.path)
       return this.roots.getOverview(normalized.sessionId)
     })
-    this.handleResult(IpcChannel.System_SetSystemWorkspaceActive, async (event, request) => {
+    this.handleResult(IpcChannel.System_SetSystemWorkspaceActive, (event, request) => {
       const { sessionId } = withResolvedDesktopSession(event, request)
-      if (this.roots.isBrowserModeActive(sessionId)) await this.leaveSite(sessionId)
       this.roots.setSystemWorkspaceActive(sessionId)
       return this.roots.getOverview(sessionId)
     })
@@ -44,9 +40,6 @@ class WorkspaceIpc extends IpcEndpoint implements IpcAdapter {
 }
 
 /** 工作区 IPC 由应用注册器统一安装和释放。 */
-export function createWorkspaceIpc(
-  roots: WorkspaceRootServiceApi,
-  leaveSite: (sessionId: string) => Promise<unknown>
-): IpcAdapter {
-  return new WorkspaceIpc(roots, leaveSite)
+export function createWorkspaceIpc(roots: WorkspaceRootServiceApi): IpcAdapter {
+  return new WorkspaceIpc(roots)
 }

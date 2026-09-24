@@ -1,4 +1,4 @@
-import type { SerializedMessage, ActiveContextArtifact } from '@velaros-ai/agent/protocol'
+import type { SerializedMessage, ActiveContextArtifact } from '@velaros/ipc/protocol'
 import { AppError } from '@velaros-ai/core/error'
 import type { GoalState } from '@velaros-ai/velaros/contracts'
 import type { ConversationHostInstructionOptions, ConversationInput } from '../types/ConversationTypes'

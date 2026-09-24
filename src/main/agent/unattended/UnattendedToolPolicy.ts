@@ -1,4 +1,4 @@
-import type { ToolConfirmationDecisionOptions } from '@velaros-ai/agent/protocol'
+import type { ToolConfirmationDecisionOptions } from '@velaros/ipc/protocol'
 import { AppError } from '@velaros-ai/core/error'
 import { isSystemShellCommandReadOnly } from '@velaros-ai/system'
 

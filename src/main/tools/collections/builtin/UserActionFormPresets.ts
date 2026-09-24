@@ -1,4 +1,4 @@
-import type { UserActionForm } from '@velaros-ai/agent/protocol'
+import type { UserActionForm } from '@velaros/ipc/protocol'
 import { toNullable } from '@velaros-ai/core'
 
 export const UserActionFormPresetIds = [

@@ -30,7 +30,6 @@ function fixture() {
     recordHistoryEvent: () => {},
     loadAllSessions: async () => [entry('old', 'folder', 1), entry('new', 'folder', 2)],
     loadFolderRegistry: async () => null,
-    readSpanDebug: async () => null,
   }
   return { options, service: new SessionInspectionService(options) }
 }
@@ -127,15 +126,17 @@ test('catalog and transcript do not expose deleted sessions from stale disk entr
 test('debug read finishing after deletion does not expose the deleted session', async () => {
   const f = fixture()
   const entered = Promise.withResolvers<void>()
-  const gate = Promise.withResolvers<null>()
-  f.options.readSpanDebug = () => {
+  const gate = Promise.withResolvers<void>()
+  const load = f.options.loadAllSessions
+  f.options.loadAllSessions = async () => {
     entered.resolve()
-    return gate.promise
+    await gate.promise
+    return load()
   }
   const reading = f.service.handleLoadSessionDebug({ sessionId: 'new' })
   await entered.promise
   f.service.deleting('new')
-  gate.resolve(null)
+  gate.resolve()
   assert.deepEqual(await reading, { found: false, sessionId: 'new' })
 })
 

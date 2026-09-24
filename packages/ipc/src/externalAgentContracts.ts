@@ -1,4 +1,4 @@
-import type { ReasoningLevel } from '@velaros-ai/agent/protocol'
+import type { ReasoningLevel } from './protocol'
 import {
   isArray,
   isBoolean,

@@ -3,7 +3,7 @@
 import type { ToolSchedulingApi } from '@mods/scheduled-tasks/main/tools/SchedulingContextTypes'
 import type { ToolSystemApi } from '@mods/system/main/context/SystemContextTypes'
 import type { KernelToolContext, ToolCodingSessionApi } from '@velaros-ai/agent'
-import type { ChatPromptFeatureId } from '@velaros-ai/agent/protocol'
+import type { ChatPromptFeatureId } from '@velaros/ipc/protocol'
 import type { ToolComputerApi } from '@velaros-ai/computer/tools'
 import type { MemoryApi } from '@velaros-ai/memory'
 import type { OfficeHostApi } from '@velaros-ai/office/contracts'
@@ -60,7 +60,7 @@ export type {
   ToolDescriptor,
   ToolExecutionApi,
   ToolPermission,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 
 export interface DesktopToolProjectApi extends ProjectToolApi {
   readFile: (

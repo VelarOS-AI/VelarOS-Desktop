@@ -12,16 +12,12 @@ import { storagePathService } from './SharedResources'
 import type { WorkspaceRootServiceApi } from '../../application/services/WorkspaceRootService'
 import { createDesktopScriptRunner } from '../../infrastructure/process/ScriptRunner'
 import workerPath from '../../infrastructure/process/script-worker.ts?modulePath'
-import { compactToolResultForDisplay } from '@velaros-ai/agent'
 import { mergeContentAddressedToolResults } from '../../domain/rules/HistoryPayloads'
-import { isConversationTurnInputMessage } from '@velaros-ai/agent/protocol'
+import { isConversationTurnInputMessage } from '@velaros/ipc/protocol'
 import { ChatFolderRegistryStore } from '../../application/state/ChatFolderRegistryStore'
 import { ChatStateStore } from '../../application/state/ChatStateStore'
 import { ChatPayloadStore } from '../../application/state/ChatPayloadStore'
 import { SessionSearchService } from '../../application/services/SessionSearchService'
-import { LedgerExecutionSpanScopeFactory } from '@velaros-ai/agent'
-import { SessionDebugReader } from '../../application/services/SessionDebugReader'
-import type { HistoryObserver } from '../../application/services/HistoryService'
 /** 独立组装主聊天的模型配置、工作区和流交付。 */
 export function assembleConversation(deps: {
   configService: ConfigServiceApi
@@ -56,6 +52,7 @@ export function assembleChatHistory() {
   const chatStateStore = new ChatStateStore({
     paths: storagePathService,
     isTurnInput: isConversationTurnInputMessage,
+    // 旧执行账本与提示词审计随会话一起删除；新运行时的上下文在 Platform 会话目录里
     sidePartitionPaths: (sessionId) => {
       return [
         storagePathService.getExecutionSpanLedgerPath(sessionId),
@@ -71,7 +68,8 @@ export function assembleChatHistory() {
   )
   const chatPayloadStore = new ChatPayloadStore({
     resolveArchivePath: (sessionId) => storagePathService.getSessionArchivePath(sessionId),
-    compactToolResult: compactToolResultForDisplay,
+    // 新运行时不再产生旧式工具结果；旧会话的结果在当初保存时已经压缩过，按原样读写
+    compactToolResult: (value) => value,
     preserveRuntimePayloads: mergeContentAddressedToolResults,
   })
   const sessionSearchService = new SessionSearchService({
@@ -79,21 +77,4 @@ export function assembleChatHistory() {
     folders: chatFolderRegistryStore,
   })
   return { chatStateStore, chatFolderRegistryStore, chatPayloadStore, sessionSearchService }
-}
-
-/** 执行 span 与提示词审计的诊断装配，由历史服务统一关闭。 */
-export function assembleExecutionDiagnostics() {
-  const spans = new LedgerExecutionSpanScopeFactory({
-    resolveLedgerPath: (id) => storagePathService.getExecutionSpanLedgerPath(id),
-    resolvePromptAuditPath: (id) => storagePathService.getPromptAuditLedgerPath(id),
-  })
-  const observer: HistoryObserver = {
-    name: 'execution-diagnostics',
-    close: () => spans.close(),
-  }
-  const debugReader = new SessionDebugReader({
-    spans: (id) => storagePathService.getExecutionSpanLedgerPath(id),
-    prompts: (id) => storagePathService.getPromptAuditLedgerPath(id),
-  })
-  return { observer, spans, readSpanDebug: debugReader.read.bind(debugReader) }
 }

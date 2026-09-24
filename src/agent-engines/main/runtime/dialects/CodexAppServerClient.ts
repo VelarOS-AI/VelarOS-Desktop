@@ -3,14 +3,14 @@
  *
  * 只负责进程、相关性与 request/notification 分发；事件翻译与审批语义留在方言适配器。
  */
-import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process'
+import { type ChildProcessWithoutNullStreams, execFile, spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
+import { promisify } from 'node:util'
 
 import { Log } from '@velaros-ai/core'
 
 import { shellEnvironment } from '@main/platform/bootstrap/assembly/SharedResources'
 import { currentPlatform } from '@velaros-ai/core/platform'
-import { terminateSystemProcessTree } from '@velaros-ai/system/execution'
 
 import { EngineLocalizedAppError } from '../engineLocalizedText'
 import type { EngineDescriptor } from '../types'
@@ -145,10 +145,24 @@ export class CodexAppServerClient {
     this.closed = true
     this.failAll(new EngineLocalizedAppError('EXECUTION_ABORTED', ClosedText))
     this.closing = (async () => {
-      await terminateSystemProcessTree(this.child.pid ?? 0, 'SIGKILL')
+      await this.terminateProcessTree()
       await this.processClosed
     })()
     return this.closing
+  }
+
+  /** 结束 app-server 及其子进程：POSIX 下它在独立进程组里，Windows 用 taskkill 结束进程树。 */
+  private async terminateProcessTree(): Promise<void> {
+    const pid = this.child.pid ?? 0
+    if (!Number.isInteger(pid) || pid <= 0) return
+    const command = currentPlatform.getProcessTreeKillCommandSpec(pid, 'SIGKILL')
+    try {
+      if (command) await promisify(execFile)(command.file, [...command.args])
+      else process.kill(-pid, 'SIGKILL')
+    } catch (error) {
+      // 进程可能已经自行退出；关闭仍等待真实的退出回执
+      Log.tag('CodexAppServerClient').debug('app-server 进程树终止未确认', error)
+    }
   }
 
   private write(envelope: CodexRpcEnvelope): void {

@@ -1,12 +1,10 @@
 import type { SessionExecutionStatus } from './ConversationTypes'
-import type { UserActionCard } from '@velaros-ai/agent/protocol'
+import type { UserActionCard } from '@velaros/ipc/protocol'
 import type { z } from 'zod'
-import type { ExecutionSpanDebugProjection } from '@velaros-ai/agent'
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { ChatHookSessionRecordSchema, projectHookPlatformDebug } from '../rules/InspectionProjections'
 
 export type ChatHookSessionRecord = z.infer<typeof ChatHookSessionRecordSchema>
-export type SessionSpanDebug = ExecutionSpanDebugProjection & { truncatedTail: boolean }
 
 /** 产品历史观察事件，由组装层投递到 Hook 事件账。 */
 export interface SessionHistoryEvent {
@@ -22,11 +20,8 @@ export type ChatHookDebugData = {
   sessionId: string
   error?: 'session_data_parse_failed'
   space?: unknown
-  turnCount?: number
-  turns?: ExecutionSpanDebugProjection['turns']
   context?: Record<string, unknown>
   platform?: ReturnType<typeof projectHookPlatformDebug>
-  executionSpans?: LooseOptional<SessionSpanDebug>
 }
 
 export interface HookSessionIndexEntry {

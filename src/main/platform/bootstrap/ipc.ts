@@ -1,16 +1,10 @@
-import { createBrowserPreviewIpc } from '../adapters/ipc/BrowserPreviewIpc'
 import { createAssistanceIpc } from '../adapters/ipc/AssistanceIpc'
 import { createHistoryIpc } from '../adapters/ipc/HistoryIpc'
 import { createAttachmentIpc } from '../adapters/ipc/AttachmentIpc'
 import { createWorkspaceIpc } from '../adapters/ipc/WorkspaceIpc'
-import {
-  BundledDesktopModMainTrustPolicy,
-  createDesktopModMainIpcAdapters,
-} from '../../../mods/mainRegistry'
 import { AgentEngineIpc } from '@agent-engines/main/runtime/Ipc'
 import { findAgentEnginePluginContribution } from '@agent-engines/shared/pluginContributions'
 import { createCloudAccountIpc } from '../adapters/ipc/CloudAccountIpc'
-import { SkillIpc } from '../../agent/skills/Ipc'
 import { ChatIpc } from '../adapters/ipc/ChatIpc'
 import { createConfigIpc } from '../adapters/ipc/ConfigIpc'
 import { createVelarHooksIpc } from '../adapters/ipc/VelarHooksIpc'
@@ -31,7 +25,6 @@ import type { ServiceBundle } from './assembly/RuntimeTypes'
 export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegistryApi {
   return createIpcRegistry({
     adapters: [
-      createBrowserPreviewIpc(services.browserPreviewService),
       createAssistanceIpc(services.assistanceService),
       createHistoryIpc({
         service: services.historyService,
@@ -41,9 +34,7 @@ export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegist
         search: services.sessionSearchService,
       }),
       createAttachmentIpc(services.attachmentService),
-      createWorkspaceIpc(services.workspaceRootService, (sessionId) =>
-        services.browserService.leaveBrowserSite(sessionId)
-      ),
+      createWorkspaceIpc(services.workspaceRootService),
       createDesktopUpdateIpc(services.desktopUpdateService),
       createCloudAccountIpc(services.cloudAccountService),
       createConfigIpc(services.configService),
@@ -72,18 +63,7 @@ export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegist
         services.velarHookGuideRelay,
         sessionAccess
       ),
-      new SkillIpc(
-        services.skillFileStore,
-        services.skillMarketClient,
-        services.modSkillProvider,
-        services.bundledSkillProvider
-      ),
       new ModelIpc(services.modelService),
-      ...createDesktopModMainIpcAdapters({
-        contributions: services.modMainContributions,
-        services,
-        trustPolicy: BundledDesktopModMainTrustPolicy,
-      }),
     ],
   })
 }

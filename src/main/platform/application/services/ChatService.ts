@@ -5,8 +5,8 @@ import type {
   ChatSetWorkingNoteResidentRequest,
 } from '@velaros/ipc'
 import { userFacingError } from '@shared/errors/UserFacingError'
-import type { TaskApprovalRecord } from '@velaros-ai/agent/protocol'
-import { chatStreamProtocol, type ExecutionService } from '@velaros-ai/agent'
+import type { TaskApprovalRecord } from '@velaros/ipc/protocol'
+import { chatStreamProtocol } from '@velaros/ipc/protocol'
 import { goalArtifact } from '../../domain/rules/ConversationRules'
 import type {
   ChatAbortRequest,
@@ -22,16 +22,12 @@ import type {
   ExecutionRelaySubAgentGuidanceRequest,
   ExecutionRelaySubAgentGuidanceResult,
   ExecutionResolveConfirmationRequest,
-} from '@velaros-ai/agent/protocol'
-import type { ChatStreamSnapshotRequest, ChatStreamEventEnvelope } from '@velaros-ai/agent/protocol'
-import { ChatRuntimeEvents } from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
+import type { ChatStreamSnapshotRequest, ChatStreamEventEnvelope } from '@velaros/ipc/protocol'
+import { ChatRuntimeEvents } from '@velaros/ipc/protocol'
 import { isArray, isPresent, Log, toNullable, toOptional } from '@velaros-ai/core'
 import type { SerializedError } from '@velaros-ai/core/error'
 import { AppError } from '@velaros-ai/core/error'
-import type {
-  MemoryEvidenceBridge,
-  MemoryHostUserMessageEvent,
-} from '@velaros-ai/memory/adapter-kernel'
 import { type BrowserWindow } from 'electron'
 
 import {
@@ -51,8 +47,6 @@ interface ChatServiceOptions {
   streamRecovery: Pick<StreamRecoveryStoreApi, 'recordEvent' | 'getSnapshots'>
   sendStreamEvent(window: BrowserWindow, envelope: ChatStreamEventEnvelope): void
   execution: SessionExecutionRouterApi
-  /** 主进程 Evidence 采集桥；替代 renderer 自动记忆。 */
-  memoryEvidenceBridge?: Pick<MemoryEvidenceBridge, 'captureUserMessage'>
 }
 
 /**
@@ -77,13 +71,11 @@ class ChatService {
   /** 产品文件夹注册表及其写队列由组合根注入。 */
   private readonly folderRegistryStore: ChatFolderRegistryStore
   private readonly hookEventRecorder: Nullable<(event: VelarHookEventInput) => void>
-  private readonly memoryEvidenceBridge: Nullable<Pick<MemoryEvidenceBridge, 'captureUserMessage'>>
 
   constructor(private readonly options: ChatServiceOptions) {
     this.folderRegistryStore = options.folderRegistryStore
     this.conversationRuntime = options.conversationRuntime
     this.hookEventRecorder = toNullable(options.recordHookEvent)
-    this.memoryEvidenceBridge = toNullable(options.memoryEvidenceBridge)
   }
 
   /**
@@ -118,9 +110,7 @@ class ChatService {
 
     // 由运行时在准入成功、开始执行前同步确认。
     authorization.assertCurrent()
-    const submission = runtime.submit(win, payload, () => {
-      this.memoryEvidenceBridge?.captureUserMessage(this.toMemoryUserMessageEvent(payload))
-    })
+    const submission = runtime.submit(win, payload)
     // accepted 与 completed 分别观察：Hook 不提前确认，执行失败也不会成为未处理拒绝。
     void submission.completed.catch((error) => {
       this.log.error('Session execution completed with an error', {
@@ -130,21 +120,6 @@ class ChatService {
     })
     await submission.accepted
     confirmSubmitted()
-  }
-
-  private toMemoryUserMessageEvent(payload: ChatSendRequest): MemoryHostUserMessageEvent {
-    return {
-      sessionId: payload.sessionId,
-      workspaceRoot: payload.workspaceRoot,
-      contextId: payload.space,
-      agentSurfaceId: payload.agentSurfaceId,
-      messages: payload.messages.map((message) => ({
-        role: message.role,
-        textBlocks: message.textBlocks,
-        messageId: message.messageId,
-        timestamp: message.timestamp,
-      })),
-    }
   }
 
   /**

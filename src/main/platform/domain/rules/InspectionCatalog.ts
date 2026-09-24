@@ -7,7 +7,7 @@ import type { HookSessionIndexEntry } from '../types/InspectionTypes'
 import type {
   ChatFolderRegistryEntry,
   ChatFolderRegistrySnapshot,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import { isArray, isNumber, toNullable } from '@velaros-ai/core'
 import { asRecord, readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 

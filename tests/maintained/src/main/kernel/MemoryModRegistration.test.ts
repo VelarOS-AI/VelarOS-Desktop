@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 
-import { parseAgentModManifest } from '@velaros-ai/agent/protocol'
+import { parseAgentModManifest } from '@velaros/ipc/protocol'
 
 import { createMemoryBundledModDefinition, MemoryModId } from '../../../../../src/mods/memory'
 

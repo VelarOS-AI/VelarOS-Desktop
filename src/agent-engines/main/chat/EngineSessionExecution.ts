@@ -5,7 +5,7 @@ import type {
   ExecutionHasPendingInteractionResult,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import type { ChatSendRequest } from '@velaros/ipc'
 import type { SessionExecutionPort, SessionExecutionSubmission, SessionExecutionStatus } from '../../../main/platform/domain/types/ConversationTypes'
 import type {

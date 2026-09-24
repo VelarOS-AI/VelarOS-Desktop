@@ -3,8 +3,8 @@ import type {
   AgentSkillDefinition,
   AgentSkillProvider,
 } from '@velaros-ai/agent'
-import type { AgentModDiagnostic } from '@velaros-ai/agent/protocol'
-import type { AgentRoleId } from '@velaros-ai/agent/protocol'
+import type { AgentModDiagnostic } from '@velaros/ipc/protocol'
+import type { AgentRoleId } from '@velaros/ipc/protocol'
 import { isEmpty, isFalse } from '@velaros-ai/core'
 
 import type { DesktopAgentModLandingContext } from '../../kernel/AgentModRuntime'

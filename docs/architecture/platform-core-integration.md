@@ -84,6 +84,18 @@ bun install
 
 发布前需将本地 link 换成已发布、可重现安装的版本，并验证包含隔离执行器资源的应用包。
 
+## 旧包断开（2026-09-24）
+
+Desktop 不再依赖旧的已发布 Platform 包，全部改连当前 Platform；断开的功能按领域逐个重新接入。本轮先整理主进程，渲染层随后改。
+
+- 依赖：`@velaros-ai/agent`、`kernel`、`agent-lab` 与 `core`、`model`、`script`、`velaros` 一样链接当前 Platform；`browser`、`computer`、`development`、`html-artifacts`、`memory`、`office`、`project`、`surface-protocol`、`system` 已从依赖移除（能力在 `@velaros-ai/velaros` 的子路径里）。`ui` 与 `document-renderer` 属于渲染层，下一步处理。
+- 产品聊天协议（聊天请求、流事件信封、会话载荷、Hook 事件与 `chatStreamProtocol`）原来借用旧 `@velaros-ai/agent/protocol`，现由 `@velaros/ipc/protocol` 持有；主进程、共享代码与后端测试已改用它。
+- 主进程组合根只装配当前能用的服务：配置、账号、资源、反馈、Hook、主聊天、产品历史、辅助任务、外部引擎、附件、更新、语音、权限、模型服务与工作区根目录。已断开：旧 Mod 宿主（旧 kernel、Mod 运行时、服务、市场、能力代理与权限）、旧工具注册表与技能、旧 memory 与向量索引、旧浏览器运行时与预览、project 与 system Mod 的主进程服务、旧执行 span 诊断。Hook 的 Mod 操作如实回答「Mod 宿主已断开」，依赖 Mod 的空间视为不可用。
+- 外部引擎：去掉旧 span 记录；项目符号查询扩展工具暂不提供，入口保留；Codex app-server 的进程树终止改用 core 平台命令描述。
+- 仍在仓库、但主进程已走不到的旧代码：`src/main/kernel`、`src/main/tools`、`src/main/agent`，以及各 Mod 与插件的主进程部分，下一步删除并调整对应门禁。
+- 数据：初始迁移里的记忆树建表 SQL 逐字取自当年执行的 memory 0.4.6，保证新装与老用户的 v1 迁移一致。
+- 验证：node-core、node-shell、node-bootstrap 类型分区通过；devFast 主进程构建通过；临时数据目录启动收到成功标记并以 0 退出。顺带修复主窗口 closed 回调读取已销毁的 webContents 抛出异常、开发态弹框导致退出挂起的问题。
+
 ## 迁移边界
 
 | 当前部分 | 实际调用方 | 后续迁移单元 |

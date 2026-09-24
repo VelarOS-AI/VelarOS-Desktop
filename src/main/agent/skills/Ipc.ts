@@ -1,6 +1,6 @@
 import type { SkillFileStore } from '@velaros-ai/agent'
 import { formatSkillDisplayMarkdown } from '@velaros-ai/agent'
-import type { SkillListRequest } from '@velaros-ai/agent/protocol'
+import type { SkillListRequest } from '@velaros/ipc/protocol'
 import { isFalse, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { dialog, shell } from 'electron'

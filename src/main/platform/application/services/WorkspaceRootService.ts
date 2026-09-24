@@ -5,7 +5,7 @@ import { rm } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { isEmpty, Log, toNullable } from '@velaros-ai/core'
 import { userFacingError } from '@shared/errors/UserFacingError'
-import type { AgentSurfaceId } from '@velaros-ai/agent/protocol'
+import type { AgentSurfaceId } from '@velaros/ipc/protocol'
 import type {
   BrowserNavigationHistoryRestore,
   BrowserSiteContext,

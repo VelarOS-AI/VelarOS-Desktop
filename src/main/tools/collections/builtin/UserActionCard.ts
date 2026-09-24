@@ -4,7 +4,7 @@ import type {
   UserActionCardResult,
   UserActionForm,
   UserActionFormValue,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import {
   isArray,
   isBlank,

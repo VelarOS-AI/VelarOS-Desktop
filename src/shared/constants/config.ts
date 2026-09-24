@@ -1,7 +1,7 @@
 import {
   DefaultBrowserAutomationMode,
   DefaultBrowserSearchEngine,
-} from '@velaros-ai/browser/core/contracts'
+} from '@velaros-ai/velaros/browser/contracts'
 
 import type {
   ChatConfig,

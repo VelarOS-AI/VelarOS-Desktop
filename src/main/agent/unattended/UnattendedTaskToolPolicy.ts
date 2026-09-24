@@ -1,6 +1,6 @@
 import { isExecutionModeActive, normalizeExecutionModes } from '@velaros-ai/agent'
-import type { ChatPromptFeatureId } from '@velaros-ai/agent/protocol'
-import { normalizePromptFeatures } from '@velaros-ai/agent/protocol'
+import type { ChatPromptFeatureId } from '@velaros/ipc/protocol'
+import { normalizePromptFeatures } from '@velaros/ipc/protocol'
 import type { BrowserActionPolicyConfig } from '@velaros-ai/browser/core'
 import { isEmpty, optionalWhen } from '@velaros-ai/core'
 

@@ -3,7 +3,7 @@ import type {
   ContentBlock as KernelContentBlock,
   ConversationCardResolution,
   ReasoningLevel,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import type { BrowserElementSelection } from '@velaros-ai/browser/core/contracts'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 

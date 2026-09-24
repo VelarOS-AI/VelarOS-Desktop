@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import type { ChatStreamEvent, StreamStatePayload } from '@velaros-ai/agent/protocol'
+import type { ChatStreamEvent, StreamStatePayload } from '@velaros/ipc/protocol'
 import {
   ALL_STREAM_RUNTIME_STATE_KINDS,
   TERMINAL_STREAM_RUNTIME_STATE_KINDS,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 
 import {
   ChatStreamEventSchema,

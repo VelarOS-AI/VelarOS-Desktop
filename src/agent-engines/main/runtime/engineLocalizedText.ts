@@ -27,7 +27,7 @@
  * 消费只有一处：协调器按会话的界面语言把它落成一句话（见 `resolveEngineErrorText`）。
  * 不带多语的错误（命令行原文、第三方库抛的）如实按引擎原文透传——那是引擎的话，不是产品的。
  */
-import type { AppLocale } from '@velaros-ai/agent/protocol'
+import type { AppLocale } from '@velaros/ipc/protocol'
 import { AppError, type ErrorCode, type ErrorContext } from '@velaros-ai/core/error'
 
 import type { EngineLocalizedText } from './types'

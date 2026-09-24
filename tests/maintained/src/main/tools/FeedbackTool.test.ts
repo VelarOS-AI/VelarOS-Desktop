@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 
-import type { ToolConfirmationDecisionOptions } from '@velaros-ai/agent/protocol'
+import type { ToolConfirmationDecisionOptions } from '@velaros/ipc/protocol'
 
 import { scanBundledSkills } from '../../../../../src/main/agent/skills/BundledSkillCatalog'
 import { AllToolCollections } from '../../../../../src/main/tools/ToolCollections'

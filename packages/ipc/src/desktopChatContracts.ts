@@ -10,7 +10,7 @@ import type {
   ChatHookSendTaskEvent as KernelChatHookSendTaskEvent,
   ChatSendRequest as KernelChatSendRequest,
   ChatTranslateThinkingRequest as KernelChatTranslateThinkingRequest,
-} from '@velaros-ai/agent/protocol'
+} from './protocol'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
 import type { AgentEngineId, AgentEngineTurnOverrides } from './desktopAgentEngineContracts'

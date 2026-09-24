@@ -1,4 +1,4 @@
-import type { UserActionCardResult } from '@velaros-ai/agent/protocol'
+import type { UserActionCardResult } from '@velaros/ipc/protocol'
 import { isEmpty, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type {

@@ -14,7 +14,7 @@ import type {
   StreamToolProgressPayload,
   StreamToolResultPayload,
   StreamWorkerThreadPayload,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import type { SerializedError } from '@velaros-ai/core/error'
 import { z } from 'zod'
 

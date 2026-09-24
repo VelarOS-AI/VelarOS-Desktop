@@ -1,13 +1,3 @@
 [
-  "@velaros-ai/agent",
-  "@velaros-ai/browser",
-  "@velaros-ai/computer",
-  "@velaros-ai/core",
-  "@velaros-ai/kernel",
-  "@velaros-ai/development",
-  "@velaros-ai/memory",
-  "@velaros-ai/office",
-  "@velaros-ai/system",
-  "@velaros-ai/project",
-  "@velaros-ai/surface-protocol"
+  "@velaros-ai/core"
 ]

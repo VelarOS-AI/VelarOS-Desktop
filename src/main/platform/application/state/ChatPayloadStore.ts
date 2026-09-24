@@ -7,7 +7,7 @@ import type {
   ChatSessionToolResultPayload,
   ChatSessionWidgetArtifactVersion,
   SerializedMessage,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import { Log } from '@velaros-ai/core'
 import { userFacingError } from '@shared/errors/UserFacingError'
 import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'

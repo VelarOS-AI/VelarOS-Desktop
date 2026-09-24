@@ -14,8 +14,8 @@ import {
   createAgentModSurfaceSnapshot,
   discoverAgentModPackages,
 } from '@velaros-ai/agent'
-import type { AgentModContributionAxisName, AgentModDiagnostic } from '@velaros-ai/agent/protocol'
-import { AgentModContributionAxisNames } from '@velaros-ai/agent/protocol'
+import type { AgentModContributionAxisName, AgentModDiagnostic } from '@velaros/ipc/protocol'
+import { AgentModContributionAxisNames } from '@velaros/ipc/protocol'
 import { isEmpty } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 

@@ -6,7 +6,7 @@ import {
   type AgentSkillProvider,
   createSkillDefinition,
 } from '@velaros-ai/agent'
-import type { AgentRoleId } from '@velaros-ai/agent/protocol'
+import type { AgentRoleId } from '@velaros/ipc/protocol'
 import { logRuntime } from '@velaros-ai/core/logger'
 import { app } from 'electron'
 

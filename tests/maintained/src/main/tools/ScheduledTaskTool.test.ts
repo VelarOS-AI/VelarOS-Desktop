@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import type { ToolConfirmationDecisionOptions } from '@velaros-ai/agent/protocol'
+import type { ToolConfirmationDecisionOptions } from '@velaros/ipc/protocol'
 import type { ScheduledTask } from '@velaros/ipc'
 
 import { scheduledTaskManagementTools } from '@mods/scheduled-tasks/main/tools/ScheduledTask.tool'

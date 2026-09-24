@@ -1,6 +1,6 @@
 import { Log, toNullable } from '@velaros-ai/core'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
-import type { ChatFolderRegistrySnapshot } from '@velaros-ai/agent/protocol'
+import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 import type {
   ChatSessionStateDiskEntry,
   ChatSessionStateSaveSnapshot,
@@ -13,7 +13,6 @@ import type {
   ChatHookDebugData,
   ChatHookTranscriptData,
   HookSessionIndexEntry,
-  SessionSpanDebug,
   SessionHistoryEvent,
   SessionCatalogEntry,
 } from '../../domain/types/InspectionTypes'
@@ -34,10 +33,6 @@ export interface SessionInspectionOptions {
   recordHistoryEvent(event: SessionHistoryEvent): void
   loadAllSessions(): Promise<ChatSessionStateDiskEntry[]>
   loadFolderRegistry(): Promise<Nullable<ChatFolderRegistrySnapshot>>
-  readSpanDebug(
-    sessionId: string,
-    options: { full: boolean; limit?: number }
-  ): Promise<Nullable<SessionSpanDebug>>
 }
 
 /** 会话寻址、目录、转录和调试的只读产品接口。 */
@@ -220,24 +215,16 @@ export class SessionInspectionService implements SessionInspectionApi {
       full: !!payload.full,
       limit: payload.limit,
     })
-    const spanProjection = await this.deps.readSpanDebug(sessionId, {
-      full: !!payload.full,
-      limit: payload.limit,
-    })
-    if (this.deletedSessions.has(sessionId)) return { found: false, sessionId }
     return {
       found: true,
       sessionId,
       space: session.space,
-      turnCount: spanProjection?.turnCount ?? 0,
       platform,
-      turns: spanProjection?.turns ?? [],
       // full=true 是"把这一轮的全部可观测性交出来"的既有语义，用量遥测同样按它放宽窗口
       // （运行态最多保留 200 条，取满即等于全量）。
       context: projectHookSessionContextState(session, {
         usageTelemetryLimit: payload.full ? 200 : 12,
       }),
-      executionSpans: toNullable(spanProjection),
     }
   }
 

@@ -27,12 +27,10 @@ export function assembleApplication(): ApplicationApi {
     appDisplayName: resolveAppDisplayName(app.isPackaged),
     providerScriptRegistry: modelRuntime.providerScriptRegistry,
   })
-  let services: MainServicesApi | undefined
   const windows = new WindowManager({
     requestRelaunch: (reason) => application.requestRelaunch(reason),
     isShuttingDown: () => application.isShuttingDown,
     canOpenWindows: () => application.canOpenWindows,
-    onMainWindowClosed: () => services?.disposeBrowserSessions(),
   })
   const application: ApplicationApi = createApplication({
     development: configuration.development,
@@ -57,15 +55,12 @@ export function assembleApplication(): ApplicationApi {
       return true
     },
     commitStorage: () => dataRootSchemaGuard.commit(),
-    createServices: () => {
-      services = new MainServices(
-        new MainComposition(modelRuntime, sessionPermissions, configuration.deployment, {
+    createServices: (): MainServicesApi =>
+      new MainServices(
+        new MainComposition(modelRuntime, configuration.deployment, {
           focusMainWindowAtPagePath: windows.focusMainWindowAtPagePath,
-          showBrowserPreviewWindow: windows.showBrowserPreviewWindow,
         }).createServiceBundle()
-      )
-      return services
-    },
+      ),
     prepareWindows: () => {
       windows.registerAppHandlers()
       app.once('will-quit', windows.register())

@@ -7,7 +7,7 @@ import {
   truncate,
 } from '@velaros-ai/core'
 import { stringifyPretty } from '@velaros-ai/core/utils/json'
-import type { ChatFolderRegistryEntry } from '@velaros-ai/agent/protocol'
+import type { ChatFolderRegistryEntry } from '@velaros/ipc/protocol'
 import type { ChatPersistedMessageEnvelope, ChatSessionSearchResultGroup } from '@velaros/ipc'
 import {
   createSearchSnippet,

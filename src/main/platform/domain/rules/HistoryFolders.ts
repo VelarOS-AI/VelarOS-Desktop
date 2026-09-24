@@ -2,7 +2,7 @@ import { isAbsolute, resolve } from 'node:path'
 import type {
   ChatFolderRegistryEntry,
   ChatFolderRegistrySnapshot,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import {
   isArray,
   isEmpty,

@@ -1,6 +1,6 @@
 import { OfficeModId } from '@mods/office/identity'
-import type { ChatPromptFeatureId, ToolCategoryId } from '@velaros-ai/agent/protocol'
-import { normalizePromptFeatures as normalizeOpaquePromptFeatures } from '@velaros-ai/agent/protocol'
+import type { ChatPromptFeatureId, ToolCategoryId } from '@velaros/ipc/protocol'
+import { normalizePromptFeatures as normalizeOpaquePromptFeatures } from '@velaros/ipc/protocol'
 import type { AppResourcePluginId } from '@velaros/ipc'
 
 import { WorkspaceSpaceKind as Scope, type WorkspaceSpaceKind } from './DesktopCapabilityScopes'
@@ -31,7 +31,7 @@ const BuiltInWidgetScopes = [Scope.System, Scope.Project, Scope.Browser] as cons
  * 与能力包在组装层共同定义。
  *
  * 2026-08-06 拆轴：`plan` 从本目录移出——它是执行模式不是能力，轴在
- * `ExecutionModeId`（`@velaros-ai/agent/protocol`）。因此本目录的归一
+ * `ExecutionModeId`（`@velaros/ipc/protocol`）。因此本目录的归一
  * （{@link normalizeDesktopPromptFeatures}「剥除未登记 id」）会顺手把存量会话里
  * 粘着的 `plan` 从能力轴剥掉——模式那一半已由 `resolveStoredChatSessionFields` 折进模式轴，
  * 两条路径合起来即完成存量迁移。

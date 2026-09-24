@@ -1,7 +1,7 @@
 /** Desktop Hook 产品契约。 */
 
-import type { ChatPromptFeatureId, ExecutionModeId } from '@velaros-ai/agent/protocol'
-import type { RunProfileSelectionId } from '@velaros-ai/agent/protocol'
+import type { ChatPromptFeatureId, ExecutionModeId } from './protocol'
+import type { RunProfileSelectionId } from './protocol'
 import type { ChatProviderId, ReasoningLevel } from '@velaros-ai/model/contracts'
 
 import type { AgentEngineId } from './desktopAgentEngineContracts'

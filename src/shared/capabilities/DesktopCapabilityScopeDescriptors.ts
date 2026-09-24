@@ -2,7 +2,7 @@
 // 从装配侧取常量会把 Node 侧浏览器运行时依赖拖进渲染层 bundle。
 import { ProjectModId } from '@mods/project/identity'
 import { SystemModId } from '@mods/system/identity'
-import { BrowserModId } from '@velaros-ai/browser/core/contracts'
+import { BrowserModId } from '@mods/browser/identity'
 import { AppError } from '@velaros-ai/core/error'
 
 import type { SystemAdvancedRuntimeConfig } from '@velaros/ipc'

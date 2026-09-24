@@ -1,4 +1,4 @@
-import type { ChatFolderRegistryEntry } from '@velaros-ai/agent/protocol'
+import type { ChatFolderRegistryEntry } from '@velaros/ipc/protocol'
 
 /**
  * 域：**执行体绑定的解析规则**——「这个工作区归谁执行」的唯一算法，主进程与 renderer 共用一份。

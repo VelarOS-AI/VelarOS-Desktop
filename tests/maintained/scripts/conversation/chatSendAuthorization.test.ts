@@ -54,7 +54,6 @@ function fixture() {
   const completed = deferred<void>()
   const submitted = deferred<void>()
   const events: unknown[][] = []
-  const captures: unknown[] = []
   const errors: unknown[][] = []
   let submissions = 0
   const payload = {
@@ -66,10 +65,9 @@ function fixture() {
   const folders = { folders: [{ memberSessionIds: [payload.sessionId] }] }
   const runtime = {
     kind: 'conversation',
-    submit(_win: unknown, request: unknown, onAccepted: () => void) {
+    submit(_win: unknown, request: unknown) {
       assert.equal(request, payload)
       submissions += 1
-      onAccepted()
       submitted.resolve()
       return { accepted: accepted.promise, completed: completed.promise }
     },
@@ -78,12 +76,10 @@ function fixture() {
     folderRegistryStore: { load: async () => folders },
     options: { execution: { resolve: async () => runtime } },
     recordHookEvent: (...args: unknown[]) => events.push(args),
-    memoryEvidenceBridge: { captureUserMessage: (event: unknown) => captures.push(event) },
-    toMemoryUserMessageEvent: (request: unknown) => request,
     log: { error: (...args: unknown[]) => errors.push(args) },
   }
   return {
-    access, authorization, accepted, completed, submitted, events, captures,
+    access, authorization, accepted, completed, submitted, events,
     errors, payload, folders, runtime, context, submissions: () => submissions,
   }
 }
@@ -121,7 +117,6 @@ for (const waitAt of ['folder', 'binding'] as const) {
     assert.equal(f.submissions(), 0)
     assert.equal(confirmed, false)
     assert.deepEqual(f.events, [])
-    assert.deepEqual(f.captures, [])
   })
 }
 
@@ -137,7 +132,6 @@ void test('ChatService preserves admission and completion receipts for the curre
   assert.equal(returned, false)
   assert.equal(receipt, undefined)
   assert.deepEqual(f.events, [])
-  assert.deepEqual(f.captures, [f.payload])
 
   f.accepted.resolve()
   await sending

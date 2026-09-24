@@ -1,5 +1,5 @@
 import type { AgentModSurfaceSnapshot } from '@velaros-ai/agent'
-import type { ToolCategoryId } from '@velaros-ai/agent/protocol'
+import type { ToolCategoryId } from '@velaros/ipc/protocol'
 import { AppError } from '@velaros-ai/core/error'
 
 import { expandToolSpaceCategoryList } from '@shared/capabilities/DesktopToolSpacePolicy'

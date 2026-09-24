@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { test, type TestContext } from 'node:test'
-import type { UserActionCard } from '@velaros-ai/agent/protocol'
+import type { UserActionCard } from '@velaros/ipc/protocol'
 import type { BrowserWindow } from 'electron'
 import { IpcChannel } from '@velaros/ipc'
 import type { VelarHookSendTaskCommand } from '@velaros/ipc'

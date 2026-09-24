@@ -8,12 +8,14 @@ Desktop app IPC 的唯一契约包。
 - 定义 main/renderer 共享的 request、response、event 类型。
 - 定义 renderer IPC client 可见的 `RendererIpcApi`。
 - 定义产品聊天持久化消息外框、快照版本和时间线键；main 存储、镜像与 renderer 序列化共用。
+- 持有产品聊天协议（`protocol/`）：聊天请求、流事件信封、会话载荷、Hook 事件与流协议工具。它原来放在旧 `@velaros-ai/agent/protocol`，Platform 移除后由 Desktop 自己持有。
 
 ## Public Imports
 
 - `@velaros/ipc`
 - `@velaros/ipc/channels`
 - `@velaros/ipc/contracts`
+- `@velaros/ipc/protocol`：产品聊天协议与 `chatStreamProtocol`
 
 ## Boundary
 

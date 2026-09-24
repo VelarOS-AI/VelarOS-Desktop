@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import type { ChatStreamEvent } from '@velaros-ai/agent/protocol'
+import type { ChatStreamEvent } from '@velaros/ipc/protocol'
 import { StreamRecoveryFileName } from '@main/platform/domain/rules/StreamingRules'
 import { StreamRecoveryStore } from '@main/platform/application/state/StreamRecoveryStore'
 

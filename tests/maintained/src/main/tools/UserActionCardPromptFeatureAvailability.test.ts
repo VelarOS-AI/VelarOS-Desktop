@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import type { ChatPromptFeatureId, ToolCategoryId } from '@velaros-ai/agent/protocol'
+import type { ChatPromptFeatureId, ToolCategoryId } from '@velaros/ipc/protocol'
 
 import {
   buildUserActionCards,

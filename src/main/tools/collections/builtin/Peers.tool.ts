@@ -1,4 +1,4 @@
-import type { UserActionCard } from '@velaros-ai/agent/protocol'
+import type { UserActionCard } from '@velaros/ipc/protocol'
 import { createManualApprovalOptions } from '@velaros-ai/agent/tool-contract'
 import { z } from 'zod'
 

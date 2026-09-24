@@ -5,7 +5,7 @@ import type {
   ChatRuntimeEvent,
   ChatStreamEvent,
   StreamErrorPayload,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import { Log, toOptional } from '@velaros-ai/core'
 import type { SerializedError } from '@velaros-ai/core/error'
 

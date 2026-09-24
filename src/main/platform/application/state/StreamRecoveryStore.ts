@@ -7,7 +7,7 @@ import type {
   ChatStreamSnapshot,
   ChatStreamSnapshotItem,
   ChatStreamSnapshotCursor,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import { textFileIo } from '@velaros-ai/core/text-files'
 import { isEmpty, isPresent, isString } from '@velaros-ai/core'

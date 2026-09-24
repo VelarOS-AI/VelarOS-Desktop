@@ -1,12 +1,9 @@
-import type { BrowserPreviewServiceApi } from '../../application/services/BrowserPreviewService'
 import { tmpdir } from 'node:os'
 import type { BrowserWindow } from 'electron'
-import type { SystemRuntimeDesktopActions } from '@mods/system/main/Runtime'
 import type { SpaceRuntimeGateProbes } from '@shared/capabilities/DesktopSpaceRuntimeGates'
 import type { PeerCoordinationApi } from '../../adapters/hooks/PeerCoordinationService'
 import type { SessionExecutionRouterApi } from '../../application/runtime/SessionExecutionRouter'
 import type { ChatService } from '../../application/services/ChatService'
-import type { DesktopModService } from '../../../kernel/ModService'
 import type { SessionAccessApi } from '../../application/runtime/SessionAccess'
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
 import type { SessionInspectionApi } from '../../application/services/SessionInspectionService'
@@ -16,7 +13,7 @@ import type { AppResourcePluginInstallerApi } from '../../infrastructure/resourc
 import type { AppResourcePluginServiceApi } from '../../infrastructure/resources/AppResourcePluginService'
 import { HookCaptureStore } from '../../adapters/hooks/HookCaptureStore'
 import { HookSessionCommands } from '../../adapters/hooks/HookSessionCommands'
-import { HookControlCommands } from '../../adapters/hooks/HookControlCommands'
+import { HookControlCommands, type HookModAccess } from '../../adapters/hooks/HookControlCommands'
 import { HookGuideCommands } from '../../adapters/hooks/HookGuideCommands'
 import { HookWindowCommands } from '../../adapters/hooks/HookWindowCommands'
 import { VelarHookCommandGateway, type VelarHookCommandGatewayApi } from '../../adapters/hooks/VelarHookCommandGateway'
@@ -25,25 +22,25 @@ import { type HookCommandPolicy } from '../../domain/types/HooksTypes'
 import { type HookTaskDeliveryApi } from '../../adapters/hooks/VelarHookTaskDeliveryRegistry'
 import { type VelarHookGuideRelayApi } from '../../adapters/hooks/VelarHookGuideRelay'
 import { type VelarHookRuntimeApi } from '../../adapters/hooks/VelarHookRuntime'
+import type { DesktopActions } from './RuntimeTypes'
 
 interface HookCommandCompositionOptions {
   velarHookRuntime: VelarHookRuntimeApi
   sessionAccess: Pick<SessionAccessApi, 'createLease'>
   commandPolicy: HookCommandPolicy
-  browserPreviewService: BrowserPreviewServiceApi
   chatService: ChatService
   sessionInspection: SessionInspectionApi
   runtimeInspection: RuntimeInspectionApi
   appResourcePluginService: AppResourcePluginServiceApi
   appResourcePluginInstaller: AppResourcePluginInstallerApi
   configService: ConfigServiceApi
-  modService: DesktopModService
+  mods: HookModAccess
   guideRelay: VelarHookGuideRelayApi
   hookBridge: HookBridgeApi
   hookTaskDelivery: HookTaskDeliveryApi
   /** 控制面 op 内测门控（official/administrator）。 */
   controlPlaneAccess: () => boolean
-  desktopActions: SystemRuntimeDesktopActions
+  desktopActions: DesktopActions
   /** hook 目标窗口窄查询（WindowIdentity 标签判定，装配层注入）。 */
   resolveHookTargetWindow: () => Nullable<BrowserWindow>
   /** 同组会话横向协调；装配根建好后同时交给本网关与 `peer:*` 工具，两边共用一个实例。 */
@@ -78,7 +75,7 @@ export function assembleHookCommands(
     config: deps.configService,
     resources: deps.appResourcePluginService,
     installer: deps.appResourcePluginInstaller,
-    mods: deps.modService,
+    mods: deps.mods,
     renderer: typedIpc.renderer,
     controlPlaneAccess: deps.controlPlaneAccess,
   })
@@ -91,7 +88,8 @@ export function assembleHookCommands(
    * 而 headless 驱动最常见的自愈动作恰恰就是"开了门再试一次"。
    */
   const spaceRuntimeGateProbes: SpaceRuntimeGateProbes = {
-    isAgentModActive: (modId) => deps.modService.isModActive(modId),
+    // Mod 宿主已断开，依赖 Mod 的空间一律不可用
+    isAgentModActive: () => false,
     isAdvancedRuntimeFlagEnabled: (flag) => deps.configService.systemConfig.advancedRuntime[flag],
   }
 
@@ -108,12 +106,6 @@ export function assembleHookCommands(
     resolveWindow: deps.resolveHookTargetWindow,
     abort: (window, input, authorization) =>
       deps.chatService.handleAbortAndReport(window, input, authorization),
-    browserPreview: deps.desktopActions.showBrowserPreviewWindow
-      ? {
-          show: deps.desktopActions.showBrowserPreviewWindow,
-          describe: () => deps.browserPreviewService.describe(),
-        }
-      : undefined,
   })
 
   return new VelarHookCommandGateway({

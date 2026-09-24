@@ -1,6 +1,6 @@
 /** Desktop 持久化配置与设置 IPC 契约。 */
 
-import type { AppLocale, RunProfileSelectionId } from '@velaros-ai/agent/protocol'
+import type { AppLocale, RunProfileSelectionId } from './protocol'
 import type {
   BrowserAutomationMode,
   BrowserSearchEngineId,

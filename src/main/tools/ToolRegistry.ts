@@ -8,13 +8,13 @@ import {
   ToolCapabilityRegistry,
   ToolRegistryHelper,
 } from '@velaros-ai/agent'
-import type { ToolSurfaceProfileId } from '@velaros-ai/agent/protocol'
+import type { ToolSurfaceProfileId } from '@velaros/ipc/protocol'
 import type {
   ToolAvailabilityScope,
   ToolCategoryOverview,
   ToolDescriptor,
   ToolProviderDescriptor,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import { assertCanonicalToolId } from '@velaros-ai/agent/tool-contract'
 import { isEmpty, isNumber, isPresent, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'

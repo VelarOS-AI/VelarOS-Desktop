@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import type { UserActionCard } from '@velaros-ai/agent/protocol'
+import type { UserActionCard } from '@velaros/ipc/protocol'
 
 import { projectHookPendingConfirmation } from '../../../../../src/main/platform/domain/rules/InspectionProjections'
 

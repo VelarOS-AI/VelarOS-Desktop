@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-import type { ChatSessionPayloadSnapshot } from '@velaros-ai/agent/protocol'
+import type { ChatSessionPayloadSnapshot } from '@velaros/ipc/protocol'
 import { branchTimelineKey, DEFAULT_ACTIVE_BRANCH_ID } from '@velaros/ipc'
 import type { ChatSessionStateSaveSnapshot } from '@velaros/ipc'
 

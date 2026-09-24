@@ -2,7 +2,7 @@ import type {
   ChatStreamEvent,
   ChatStreamSnapshotItem,
   StreamStatePayload,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import type { TimerLease } from '@velaros-ai/core/utils/TimerScope'
 
 export interface RecoveryState {

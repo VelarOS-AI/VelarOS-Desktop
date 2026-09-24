@@ -5,7 +5,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import type { ChatSessionPayloadSnapshot } from '@velaros-ai/agent/protocol'
+import type { ChatSessionPayloadSnapshot } from '@velaros/ipc/protocol'
 import { ChatPayloadStore, type ChatPayloadStoreOptions } from '@main/platform/application/state/ChatPayloadStore'
 
 async function fixture(overrides: Partial<ChatPayloadStoreOptions> = {}) {

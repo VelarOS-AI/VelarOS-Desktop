@@ -6,8 +6,8 @@ import type {
   AgentModToolContribution,
   ToolCategoryDefinition,
   ToolCategoryId,
-} from '@velaros-ai/agent/protocol'
-import { parseAgentModManifest } from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
+import { parseAgentModManifest } from '@velaros/ipc/protocol'
 import { schemaToInputSchema } from '@velaros-ai/agent/tool-contract'
 import { isEmpty, isPlainObject } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'

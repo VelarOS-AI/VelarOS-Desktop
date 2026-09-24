@@ -5,8 +5,8 @@ import type {
   AgentModHookHandler,
   AgentModHookOutcomeMap,
 } from '@velaros-ai/agent'
-import type { AgentModHookEvent } from '@velaros-ai/agent/protocol'
-import { parseAgentModManifest } from '@velaros-ai/agent/protocol'
+import type { AgentModHookEvent } from '@velaros/ipc/protocol'
+import { parseAgentModManifest } from '@velaros/ipc/protocol'
 import { isArray, isEmpty, isNumber, isPlainObject, isString, isUndefined } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { parseVelarosModEnvelope } from '@velaros-ai/kernel/contracts/protocol'
